@@ -63,3 +63,28 @@ func TestTeleportTakesMobOutOfBoatOrMinecart(t *testing.T) {
 		}
 	}
 }
+
+// A teleported mob that was not riding gets no boarding cooldown, so a
+// rolling cart still takes it aboard.
+// vanilla: Entity.removeVehicle
+func TestTeleportKeepsFreeMobBoardable(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Teleporter", servertest.OpsListing(t, "Teleporter"))
+	servertest.HoldTicks(t, srv)
+	c.Settle()
+	servertest.CartRails(t, srv, 2, 14)
+	cart := srv.SpawnMinecart(2.7, 64.0625, 1.5)
+	pig := srv.SpawnMob("minecraft:pig", 30.5, 64, 30.5)
+	c.ChatCommand(`tp @e[type=pig] 6.5 64 1.5`)
+	c.Settle()
+	servertest.RunTicks(t, srv, 2)
+	c.Settle()
+	srv.SetMinecartMotion(cart, 0.4, 0, 0)
+	for range 20 {
+		srv.TickMinecarts(1)
+		if slices.Contains(srv.MinecartPassengerIDs(cart), pig) {
+			return
+		}
+	}
+	t.Fatalf("cart passengers %v, want the teleported pig %d taken aboard", srv.MinecartPassengerIDs(cart), pig)
+}

@@ -1756,9 +1756,12 @@ func (s *Server) removeMobFromBoat(ent *mobEntity, reposition bool) {
 	}
 	s.boatsMu.Unlock()
 	s.mobsMu.Lock()
-	ent.vehicle = nil
-	ent.mob.RidesVehicle = false
-	ent.mob.BoardingCooldown = boardingCooldown
+	// vanilla: Entity.removeVehicle sets the cooldown only when it was riding
+	if found || ent.vehicle != nil {
+		ent.vehicle = nil
+		ent.mob.RidesVehicle = false
+		ent.mob.BoardingCooldown = boardingCooldown
+	}
 	if found && reposition {
 		m := ent.mob
 		x, y, z := rules.BoatDismountSpot(w, bx, by, bz, m.Yaw,
