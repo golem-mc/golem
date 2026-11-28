@@ -2826,6 +2826,7 @@ func (s *Server) teleportMob(ent *mobEntity, to player.Position, yaw, pitch floa
 // even while ticks are frozen.
 // vanilla: TeleportCommand.performTeleport, Entity.teleportSameDimension
 func (s *Server) turnTeleportMob(ent *mobEntity, move command.Move, by string) {
+	s.leaveBoatOrCartSeat(ent)
 	s.mobsMu.Lock()
 	// A relative turn is worked out from the mob's angles now, which an
 	// earlier target in the command may have changed.
