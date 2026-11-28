@@ -70,7 +70,7 @@ func TestDataMergeSetsAShulkerBulletsFlight(t *testing.T) {
 	srv.RunLine("summon minecraft:shulker_bullet 5.5 100 5.5 {NoGravity:1b}")
 	sel := "@e[type=minecraft:shulker_bullet,limit=1]"
 	srv.RunLine("data merge entity " + sel + " {Steps:4,TXD:0.3d,TYD:0.1d,TZD:-0.2d,Dir:2}")
-	for path, want := range map[string]string{"Steps": "4", "TXD": "0.3d", "TYD": "0.1d", "TZD": "-0.2d", "Dir": "2"} {
+	for path, want := range map[string]string{"Steps": "4", "TXD": "0.3d", "TYD": "0.1d", "TZD": "-0.2d", "Dir": "2b"} {
 		var got string
 		for _, text := range srv.RunLine("data get entity " + sel + " " + path) {
 			if text.Translate == "commands.data.entity.query" && len(text.With) == 2 {

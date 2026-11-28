@@ -1159,6 +1159,9 @@ func (s *Server) portalTwinOfThrown(it *thrownEntity, to *dimension, arrival wor
 		Y: float64(arrival.Y),
 		Z: float64(arrival.Z) + 0.5,
 	})
+	if twin == nil {
+		return nil
+	}
 	// The arrival's own cooldown, the projectile's 2 ticks (vanilla:
 	// Projectile.getDimensionChangingDelay), holding off a bounce back.
 	twin.portal = rules.EntityPortal{Cooldown: projectileCooldownTicks}
@@ -1195,6 +1198,9 @@ func (s *Server) finishThrownTravel(it *thrownEntity, kind rules.PortalKind) {
 	}
 	s.crossPortal(it.w, it.throwable.ID, pos, kind, func(to *dimension, spot world.SpawnPos, exitAxis [2]int32) func() {
 		twin := s.portalTwinOfThrown(it, to, spot, kind, exitAxis)
+		if twin == nil {
+			return nil
+		}
 		return func() {
 			twin.throwable.OwnerID = s.resolveOwner(twin.ownerUUID)
 			s.registerThrown(twin)
