@@ -477,6 +477,25 @@ func (s *Server) boltHurt(it *boltEffect) {
 		mannequinHits = append(mannequinHits, ent)
 	}
 	s.mannequinsMu.Unlock()
+	// Any damage destroys a shulker bullet.
+	// vanilla: ShulkerBullet.hurtServer
+	type bulletHit struct {
+		id      int32
+		x, y, z float64
+	}
+	var bulletHits []bulletHit
+	s.arrowsMu.Lock()
+	for _, ent := range s.thrown {
+		t := ent.throwable
+		if ent.w != w || t.Dead || t.Kind != entity.ThrownShulkerBullet || !box.Hits(boxOf(t.BlastBox())) {
+			continue
+		}
+		it.markHit(t.ID)
+		struck = append(struck, "minecraft:shulker_bullet")
+		t.Dead = true
+		bulletHits = append(bulletHits, bulletHit{t.ID, t.X, t.Y, t.Z})
+	}
+	s.arrowsMu.Unlock()
 	cause := it.cause
 	if cause != uuid.Nil && len(struck) > 0 {
 		if c := s.clientByUUID(cause); c != nil {
@@ -530,6 +549,9 @@ func (s *Server) boltHurt(it *boltEffect) {
 	// vanilla: EndCrystal.hurtServer
 	for _, id := range crystalHits {
 		s.projectileHitEndCrystal(crystalProjectileHit{w: w, crystalID: id})
+	}
+	for _, h := range bulletHits {
+		s.bulletStruck(w, h.id, h.x, h.y, h.z)
 	}
 }
 
