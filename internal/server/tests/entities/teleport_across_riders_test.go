@@ -2,7 +2,6 @@ package entities
 
 import (
 	"testing"
-	"time"
 
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/internal/server/world"
@@ -14,10 +13,11 @@ import (
 func TestATeleportedMobStackCrossesWhole(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.HostileTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
+	servertest.HoldTicks(t, srv)
 	c.MoveToGround(0.5, 64, 0.5, true)
 	srv.RunLine(`summon cow 4.5 64 4.5 {NoAI:1b,Passengers:[{id:"pig",NoAI:1b,Passengers:[{id:"chicken",NoAI:1b}]}]}`)
 	c.ChatCommand("execute as @e[type=cow] in minecraft:the_nether run tp @s 0 100 0")
-	servertest.PollUntil(t, 20*time.Second, func() bool { return len(srv.MobsInDimension(world.NetherName)) == 3 })
+	servertest.UntilTicks(t, srv, 40, "the stack in the nether", func() bool { return len(srv.MobsInDimension(world.NetherName)) == 3 })
 	if left := srv.MobsInDimension(world.DimensionName); len(left) != 0 {
 		t.Errorf("mobs left in the overworld = %v, want none", left)
 	}
@@ -44,11 +44,12 @@ func TestATeleportedMountCarriesItsPlayerRider(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			srv, c := servertest.Join(t, servertest.HostileTestConfig(), "Rider", servertest.OpsListing(t, "Rider"))
+			servertest.HoldTicks(t, srv)
 			c.MoveToGround(0.5, 64, 0.5, true)
 			srv.RunLine(tc.summon)
 			srv.RunLine("ride Rider mount @e[type=" + tc.sel + ",limit=1]")
 			srv.RunLine("execute as @e[type=" + tc.sel + "] in minecraft:the_nether run tp @s 8.5 100 0.5")
-			servertest.PollUntil(t, 20*time.Second, func() bool {
+			servertest.UntilTicks(t, srv, 40, "the rider riding in the nether", func() bool {
 				return srv.PlayerDimension("Rider") == world.NetherName && srv.PlayerRides("Rider")
 			})
 		})
