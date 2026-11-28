@@ -164,6 +164,14 @@ func (s *Server) mobLeftItsVehicle(ent *mobEntity) {
 	s.mobLeftItsMinecart(ent)
 }
 
+// leaveBoatOrCartSeat ends a boat or cart seat before a teleport, leaving the
+// mob where it is: the destination is where it goes. Called without mobsMu.
+// vanilla: Entity.teleport stops the riding
+func (s *Server) leaveBoatOrCartSeat(ent *mobEntity) {
+	s.removeMobFromBoat(ent, false)
+	s.removeMobFromMinecart(ent, false)
+}
+
 // mobTookOverMinecart moves a converted body's seat after the replacement's
 // spawn, so Set Passengers can name the new entity ID.
 // vanilla: ConversionType.SINGLE.convert

@@ -2265,6 +2265,7 @@ func (e *entitySnapshot) WithAttributes(fn func(a *player.Attributes)) {
 }
 
 func (s *Server) teleportMobAcross(ref *mobEntity, to *dimension, at player.Position, yaw, pitch float32) (alive bool, from *world.World, oldID int32, register func(), severed []seatNews) {
+	s.leaveBoatOrCartSeat(ref)
 	s.mobsMu.Lock()
 	h := s.herdOf(ref.w)
 	var twin *mobEntity
