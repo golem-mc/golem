@@ -493,7 +493,6 @@ func (s *Server) boltHurt(it *boltEffect) {
 		it.markHit(t.ID)
 		struck = append(struck, "minecraft:shulker_bullet")
 		t.Dead = true
-		s.entityDestroyed(ent.uuid)
 		bulletHits = append(bulletHits, bulletHit{t.ID, t.X, t.Y, t.Z})
 	}
 	s.arrowsMu.Unlock()
