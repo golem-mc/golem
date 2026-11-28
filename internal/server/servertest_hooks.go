@@ -1382,6 +1382,12 @@ func (s *Server) PlayerDimension(name string) string {
 	return c.dimension().name
 }
 
+// PlayerRides reports whether the named online player sits on a vehicle of any kind.
+func (s *Server) PlayerRides(name string) bool {
+	c := s.playerClient(name)
+	return c != nil && c.isPassenger()
+}
+
 // TravelByEndPortalFrom runs, on the caller, the named player's end portal
 // travel as fired from a portal in the named dimension: the travel a loaded
 // machine can run late, once the body has already crossed.

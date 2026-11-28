@@ -1205,41 +1205,7 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 			}
 		}
 	case *boatEntity:
-		s.boatsMu.Lock()
-		var twin *boatEntity
-		var leftHolder int32
-		var mobs []*mobEntity
-		var turn float32
-		if alive = !ref.boat.Dead && slices.Contains(s.boats, ref); alive {
-			if twin = s.boatTwinAt(ref, to, at); twin != nil {
-				// The husk left behind marks itself dead with its loot handed over (the
-				// twin carries it), so the serving pass breaks nothing; its players step
-				// off where they sat, done by the pass, and its mobs are taken off here,
-				// before the pass can eject them, to follow as twins.
-				ref.boat.Dead = true
-				ref.boat.NoLoot = true
-				ref.scoresSettled = true // the twin keeps the UUID's scores
-				ref.cargo = nil
-				mobs, turn = ref.takeMobs(), yaw-ref.boat.Yaw
-				// Its lead went with the twin: the husk lets go without
-				// laying the item.
-				// vanilla: Entity.removeAfterChangingDimensions
-				leftHolder = ref.untie()
-			}
-		}
-		s.boatsMu.Unlock()
-		if leftHolder != 0 {
-			s.leashLetGo(ref.w, ref.boat.ID, leftHolder)
-		}
-		if twin != nil {
-			twin.boat.VX, twin.boat.VY, twin.boat.VZ = 0, 0, 0
-			twin.boat.Yaw = yaw
-			from, oldID = ref.w, ref.boat.ID
-			register = func() {
-				s.registerBoat(twin)
-				s.reseatBoatMobs(mobs, ref, twin, turn)
-			}
-		}
+		alive, from, oldID, register = s.teleportBoatAcross(ref, to, at, yaw)
 	case *minecartEntity:
 		alive, from, oldID, register = s.teleportCartAcross(ref, to, at, yaw, pitch)
 	case *fallingEntity:
@@ -2269,6 +2235,7 @@ func (s *Server) teleportMobAcross(ref *mobEntity, to *dimension, at player.Posi
 	s.mobsMu.Lock()
 	h := s.herdOf(ref.w)
 	var twin *mobEntity
+	travel := mobPortalTravel{ent: ref}
 	if alive = h.book[ref.mob] == ref && !ref.mob.Dead; alive {
 		if twin = s.mobTwinAt(ref, to, at); twin != nil {
 			// A travelling body's ride ends: the mount stays, the passenger is set down.
@@ -2277,15 +2244,12 @@ func (s *Server) teleportMobAcross(ref *mobEntity, to *dimension, at player.Posi
 				entity.Dismount(veh, ref.mob)
 				severed = append(severed, mobSeatNews(ref, veh, rules.GameEventEntityDismount))
 			}
-			if riding := slices.Clone(ref.mob.Passengers); len(riding) > 0 {
-				n := seatNews{w: ref.w, vehicle: ref.mob.ID}
-				for _, p := range riding {
-					entity.Dismount(ref.mob, p)
-					if ent := h.book[p]; ent != nil {
-						n.event(rules.GameEventEntityDismount, ref.mob.X, ref.mob.Y, ref.mob.Z, rules.GameEventContext{Mob: ent.uuid})
-					}
-				}
-				severed = append(severed, n)
+			// Its riders cross with it, off the herd as the portal pass takes them.
+			// vanilla: Entity.teleportCrossDimension
+			var crossing map[*entity.Mob]bool
+			travel.riders = h.takeRiders(ref.mob, &crossing)
+			for p := range crossing {
+				h.remove(p)
 			}
 			h.remove(ref.mob)
 			h.forget(ref.mob)
@@ -2298,7 +2262,14 @@ func (s *Server) teleportMobAcross(ref *mobEntity, to *dimension, at player.Posi
 		m.VX, m.VY, m.VZ = 0, 0, 0
 		m.Yaw, m.HeadYaw, m.Pitch = yaw, yaw, pitch
 		from, oldID = ref.w, ref.mob.ID
-		register = func() { s.addMob(twin) }
+		stack := travel.twins(s, to, twin, []*mobEntity{twin})
+		register = func() {
+			s.addMob(stack...)
+			travel.carryPlayers(s, to)
+			if len(stack) > 1 {
+				s.broadcastWorld(from, protocol.IDPlayRemoveEntities, removeEntitiesPayload(riderIDs(travel.riders, nil)))
+			}
+		}
 	}
 	return
 }
@@ -2416,4 +2387,64 @@ func (s *Server) struckLootEntities(w *world.World, ids []int32) []rules.LootEnt
 		out[i] = command.LootEntityOf(b)
 	}
 	return out
+}
+
+func (s *Server) teleportBoatAcross(ref *boatEntity, to *dimension, at player.Position, yaw float32) (alive bool, from *world.World, oldID int32, register func()) {
+	s.boatsMu.Lock()
+	var twin *boatEntity
+	var leftHolder int32
+	var mobs []*mobEntity
+	var riders []*client
+	var turn float32
+	if alive = !ref.boat.Dead && slices.Contains(s.boats, ref); alive {
+		if twin = s.boatTwinAt(ref, to, at); twin != nil {
+			// The husk left behind marks itself dead with its loot handed over (the
+			// twin carries it), so the serving pass breaks nothing; its players step
+			// off where they sat, done by the pass, and its mobs are taken off here,
+			// before the pass can eject them, to follow as twins.
+			ref.boat.Dead = true
+			ref.boat.NoLoot = true
+			ref.scoresSettled = true // the twin keeps the UUID's scores
+			ref.cargo = nil
+			for _, p := range ref.passengers {
+				if p.c != nil {
+					riders = append(riders, p.c)
+				}
+			}
+			mobs, turn = ref.takeMobs(), yaw-ref.boat.Yaw
+			// Its lead went with the twin: the husk lets go without
+			// laying the item.
+			// vanilla: Entity.removeAfterChangingDimensions
+			leftHolder = ref.untie()
+		}
+	}
+	s.boatsMu.Unlock()
+	if leftHolder != 0 {
+		s.leashLetGo(ref.w, ref.boat.ID, leftHolder)
+	}
+	if twin != nil {
+		twin.boat.VX, twin.boat.VY, twin.boat.VZ = 0, 0, 0
+		twin.boat.Yaw = yaw
+		from, oldID = ref.w, ref.boat.ID
+		// Players cross first, stepping off the husk.
+		// vanilla: Entity.teleportCrossDimension's passengers
+		var crossed []*client
+		for _, r := range riders {
+			if err := r.enterDimension(to, command.Move{Pos: at}, respawnNone, false); err != nil {
+				r.log.Debug("carrying a rider across a boat's teleport failed", "error", err)
+				continue
+			}
+			if r.dimension() == to {
+				crossed = append(crossed, r)
+			}
+		}
+		register = func() {
+			s.registerBoat(twin)
+			for _, r := range crossed {
+				s.mountBoat(r, twin, true)
+			}
+			s.reseatBoatMobs(mobs, ref, twin, turn)
+		}
+	}
+	return
 }
