@@ -29,6 +29,8 @@ type mannequinEntity struct {
 	tags   nbt.StringSet
 	custom customName
 	look   entityLook
+	// portal is the mannequin's portal state.
+	portal rules.EntityPortal
 	// sync is the state of each mannequinFields entry, by position.
 	sync  []mannequinSynched
 	shown mannequinShown
@@ -56,9 +58,11 @@ var mannequinTracker = trackedKind[*mannequinEntity, struct{}]{
 		m := ent.mannequin
 		return bodyPose{x: m.X, y: m.Y, z: m.Z, yaw: m.Yaw, pitch: m.Pitch, onGround: m.OnGround}
 	},
-	pairing:         mannequinPairing,
-	delta:           mannequinDelta,
-	dirtyAttributes: mannequinDirtyAttributes,
+	pairing: mannequinPairing,
+	// vanilla: EntityType.MANNEQUIN sized 0.6 x 1.8
+	portalDimensions: func(*mannequinEntity) (float64, float64) { return 0.6, 1.8 },
+	delta:            mannequinDelta,
+	dirtyAttributes:  mannequinDirtyAttributes,
 	motion: func(ent *mannequinEntity) (float64, float64, float64) {
 		return ent.mannequin.VX, ent.mannequin.VY, ent.mannequin.VZ
 	},
@@ -136,7 +140,35 @@ func (s *Server) tickMannequins() {
 	// vanilla: ServerChunkCache.tick, ChunkMap.tick
 	mannequinTracker.pass(s, s.trackingWatchers(), true)
 	var effects []mannequinTickEffect
+	var travels []mannequinPortalTravel
+	var gates []gatewayTouch
+	gate := s.newEntityGate()
 	s.lockTick(&s.mannequinsMu)
+	// The portal pass runs ahead of the step, as for items.
+	// vanilla: Entity.baseTick, handlePortal
+	alive := s.mannequins[:0]
+	for _, ent := range s.mannequins {
+		if ent.mannequin.Dead {
+			alive = append(alive, ent)
+			continue
+		}
+		m := ent.mannequin
+		state, kind, due := gate.stepPortal(ent.w, m.X, m.Y, m.Z, &ent.portal, portalCooldownTicks)
+		s.notePortalTouch(nil, ent.uuid, ent.w, m.X, m.Y, m.Z, state)
+		if due {
+			mannequinTracker.unfile(ent)
+			travels = append(travels, mannequinPortalTravel{ent: ent, kind: kind})
+			continue
+		}
+		if state == rules.EndGatewayState {
+			gatewayTouchAt(&gates, ent.w, m.X, m.Y, m.Z, gatewayTouch{
+				mu: &s.mannequinsMu, portal: &ent.portal, cooldown: portalCooldownTicks,
+				move: func(to player.Position) { s.gatewayMoveMannequin(ent, to) },
+			})
+		}
+		alive = append(alive, ent)
+	}
+	s.mannequins = alive
 	for _, ent := range s.mannequins {
 		step := ent.mannequin.Step(ent.w)
 		var hurts []mannequinHurt
@@ -154,6 +186,10 @@ func (s *Server) tickMannequins() {
 		}
 	}
 	s.unlockTick(&s.mannequinsMu)
+	for _, tr := range travels {
+		s.finishMannequinTravel(tr.ent, tr.kind)
+	}
+	s.touchGateways(gates)
 	s.applyMannequinPushes(pushes)
 	for _, fx := range effects {
 		if fx.drowned {
@@ -181,6 +217,27 @@ func (s *Server) tickMannequins() {
 			s.hurtMannequin(fx.ent, fx.step.Damage, fx.step.DamageType, 0, 0, nil, false)
 		}
 	}
+}
+
+// mannequinPortalTravel is one mannequin the portal pass is sending across.
+type mannequinPortalTravel struct {
+	ent  *mannequinEntity
+	kind rules.PortalKind
+}
+
+// finishMannequinTravel sends one mannequin the portal pass caught across its
+// portal.
+func (s *Server) finishMannequinTravel(ent *mannequinEntity, kind rules.PortalKind) {
+	mannequinTracker.crossPortal(s, ent, kind, s.registerMannequin, func(to *world.World, at player.Position) (*mannequinEntity, bool) {
+		at.Pitch = ent.mannequin.Pitch
+		twin := s.mannequinTwinAt(ent, s.dimensionOfWorld(to), command.Move{Pos: at})
+		return twin, twin != nil
+	}, nil)
+}
+
+// gatewayMoveMannequin puts a mannequin at a gateway's landing.
+func (s *Server) gatewayMoveMannequin(ent *mannequinEntity, to player.Position) {
+	mannequinTracker.teleport(s, ent, func() { ent.mannequin.SetPos(to.X, to.Y, to.Z) })
 }
 
 type mannequinTickEffect struct {
@@ -401,6 +458,7 @@ func (s *Server) mannequinTwinAt(ent *mannequinEntity, to *dimension, move comma
 	if twin == nil {
 		return nil
 	}
+	twin.portal = ent.portal
 	pos := move.Pos
 	m := twin.mannequin
 	m.SetPos(pos.X, pos.Y, pos.Z)

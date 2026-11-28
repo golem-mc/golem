@@ -1294,6 +1294,8 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 			from, oldID = ref.w, ref.mannequin.ID
 			register = func() { s.registerMannequin(twin) }
 		}
+	case *endCrystalEntity:
+		alive, from, oldID, register = s.teleportEndCrystalAcross(ref, to, at)
 	case *cloudEntity:
 		s.arrowsMu.Lock()
 		var twin *cloudEntity

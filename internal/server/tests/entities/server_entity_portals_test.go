@@ -7,6 +7,7 @@ import (
 
 	"math"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -355,4 +356,96 @@ func TestAMobsPortalCooldownRunsDownWithNoPortalBlockLoaded(t *testing.T) {
 	servertest.UntilTicks(t, srv, 10, "the pig's cooldown to reach 0", func() bool {
 		return srv.MobPortalCooldown(id) == 0
 	})
+}
+
+// portalCensusFound reports whether the command line finds a body: a
+// conditional pass in its output.
+func portalCensusFound(srv *server.Server, line string) bool {
+	return strings.Contains(fmt.Sprint(srv.RunLine(line)), "conditional.pass")
+}
+
+// TestFireworksCrystalsAndMannequinsCrossPortals sends each kind through a lit
+// nether portal, an end portal floor and an end gateway with an exit set, and
+// finds it at the destination and no longer where it started.
+// vanilla: Entity.baseTick, handlePortal, EndCrystal.tick
+func TestFireworksCrystalsAndMannequinsCrossPortals(t *testing.T) {
+	t.Parallel()
+	nether := []string{
+		"fill 2 64 1 2 68 4 obsidian",
+		"fill 2 65 2 2 67 3 nether_portal[axis=z]",
+	}
+	endFloor := []string{"fill 1 63 1 3 63 3 end_portal"}
+	gateway := []string{"setblock 2 64 2 end_gateway{exit_portal:[I;20,70,20],exact_teleport:1b,Age:300L}"}
+	bodies := map[string]string{
+		"firework_rocket": "summon firework_rocket 2.5 65 2.5 {LifeTime:400,NoGravity:1b}",
+		"end_crystal":     "summon end_crystal 2.5 65 2.5 {ShowBottom:0b}",
+		"mannequin":       "summon mannequin 2.5 65 2.5 {}",
+	}
+	for _, tc := range []struct {
+		name, kind, dim string
+		setup           []string
+		// at is the selector the body is found by at the destination; a
+		// gateway's landing is searched near its exit, off the tick.
+		at string
+	}{
+		{"firework nether", "firework_rocket", "the_nether", nether, "x=2,y=65,z=2,distance=..300"},
+		{"crystal nether", "end_crystal", "the_nether", nether, "x=2,y=65,z=2,distance=..300"},
+		{"mannequin nether", "mannequin", "the_nether", nether, "x=2,y=65,z=2,distance=..300"},
+		{"mannequin end", "mannequin", "the_end", endFloor, "x=2,y=65,z=2,distance=..300"},
+		{"crystal gateway", "end_crystal", "overworld", gateway, "x=18,y=64,z=18,distance=..8"},
+		{"mannequin gateway", "mannequin", "overworld", gateway, "x=18,y=64,z=18,distance=..8"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, _ := servertest.Join(t, servertest.CrossingTestConfig(t), "Sailor", servertest.OpsListing(t, "Sailor"))
+			servertest.HoldTicks(t, srv)
+			for _, line := range tc.setup {
+				srv.RunLine(line)
+			}
+			summon := bodies[tc.kind]
+			if tc.dim == "the_end" {
+				summon = strings.Replace(summon, "2.5 65 2.5", "2.5 63.5 2.5", 1)
+			}
+			if tc.dim == "overworld" {
+				summon = strings.Replace(summon, "2.5 65 2.5", "2.5 64 2.5", 1)
+			}
+			srv.RunLine(summon)
+			find := fmt.Sprintf("execute in minecraft:%s if entity @e[type=%s,%s]", tc.dim, tc.kind, tc.at)
+			servertest.UntilTicks(t, srv, 400, "the body to arrive in "+tc.dim, func() bool {
+				srv.WaitGatewayMoves() // a gateway's landing search runs off the tick
+				return portalCensusFound(srv, find)
+			})
+			if tc.dim != "overworld" {
+				home := fmt.Sprintf("execute in minecraft:overworld if entity @e[type=%s,x=2,y=65,z=2,distance=..20]", tc.kind)
+				if portalCensusFound(srv, home) {
+					t.Errorf("a %s is still in the overworld portal after arriving in %s", tc.kind, tc.dim)
+				}
+			}
+			if err := srv.ChunkIndexDrift(); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+// TestAnEndCrystalTeleportedAcrossADimensionArrives moves a crystal with
+// /execute in ... run tp.
+// vanilla: Entity.teleportCrossDimension
+func TestAnEndCrystalTeleportedAcrossADimensionArrives(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Join(t, servertest.CrossingTestConfig(t), "Sailor", servertest.OpsListing(t, "Sailor"))
+	servertest.HoldTicks(t, srv)
+	// No player is in the nether, so the arrival's chunk is held for it.
+	srv.RunLine("execute in minecraft:the_nether run forceload add 0 0")
+	srv.RunLine("summon end_crystal 2.5 65 2.5 {ShowBottom:0b}")
+	srv.RunLine("execute as @e[type=end_crystal,limit=1] in minecraft:the_nether run tp @s 0 100 0")
+	servertest.UntilTicks(t, srv, 100, "the crystal to arrive in the nether", func() bool {
+		return portalCensusFound(srv, "execute in minecraft:the_nether if entity @e[type=end_crystal,x=0,y=100,z=0,distance=..4]")
+	})
+	if portalCensusFound(srv, "execute in minecraft:overworld if entity @e[type=end_crystal,x=2,y=65,z=2,distance=..20]") {
+		t.Error("the crystal is still in the overworld")
+	}
+	if err := srv.ChunkIndexDrift(); err != nil {
+		t.Error(err)
+	}
 }
