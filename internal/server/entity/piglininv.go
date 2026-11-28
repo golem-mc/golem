@@ -34,6 +34,17 @@ func (m *Mob) inventorySlots() []protocol.ItemStack {
 	return m.barter.Inventory[:]
 }
 
+// CarrierInventory is the live slots /item reaches as mob.inventory.N: those
+// of a villager, wandering trader, piglin or pillager, nil for any other kind.
+// vanilla: AbstractVillager.getSlot, Piglin.getSlot, Pillager.getSlot
+func (m *Mob) CarrierInventory() []protocol.ItemStack {
+	switch m.Type {
+	case TypeVillager, TypeWanderingTrader, TypePiglin, TypePillager:
+		return m.inventorySlots()
+	}
+	return nil
+}
+
 // canAddToInventory is SimpleContainer.canAddItem: a free slot or an
 // unfilled stack of the same item.
 func (m *Mob) canAddToInventory(stack protocol.ItemStack) bool {

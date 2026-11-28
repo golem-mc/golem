@@ -583,6 +583,8 @@ func (e *entitySnapshot) ItemIn(slot command.ItemSlot) (protocol.ItemStack, bool
 		}
 		e.srv.unpackBoatLoot(ref, lootOpener{})
 		return ref.cargo[slot], true
+	case *minecartEntity:
+		return e.srv.cartItemIn(ref, slot)
 	case *itemEntity:
 		if slot != command.ItemSlotContents {
 			return protocol.ItemStack{}, false
@@ -624,6 +626,7 @@ func (e *entitySnapshot) ItemIn(slot command.ItemSlot) (protocol.ItemStack, bool
 		case command.ItemSlotSaddle:
 			return ref.mob.EquipmentSlot(protocol.EquipSaddle), true
 		}
+		return mobStorageIn(ref, slot)
 	case *armorStandEntity:
 		e.srv.armorStandsMu.Lock()
 		defer e.srv.armorStandsMu.Unlock()
@@ -671,6 +674,14 @@ func (e *entitySnapshot) SetItemIn(slot command.ItemSlot, stack protocol.ItemSta
 		e.srv.boatsMu.Unlock()
 		e.srv.syncBoatViewers(ref)
 		return true
+	}
+	if ref, ok := e.ref.(*minecartEntity); ok {
+		return e.srv.cartSetItemIn(ref, slot, stack)
+	}
+	if ref, ok := e.ref.(*mobEntity); ok {
+		if handled, took := e.srv.mobSetStorage(ref, slot, stack); handled {
+			return took
+		}
 	}
 	if slot == command.ItemSlotContents {
 		return e.setContents(stack)
