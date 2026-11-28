@@ -80,6 +80,8 @@ var fireworkTracker = trackedKind[*fireworkEntity, struct{}]{
 		return bodyPose{x: r.X, y: r.Y, z: r.Z, yaw: r.Yaw, pitch: r.Pitch}
 	},
 	pairing: fireworkPairing,
+	// vanilla: EntityType.FIREWORK_ROCKET sized 0.25 x 0.25
+	portalDimensions: func(*fireworkEntity) (float64, float64) { return 0.25, 0.25 },
 }
 
 // handleUseFirework launches a gliding player's rocket attached to them for
@@ -288,6 +290,20 @@ func (s *Server) teleportFirework(it *fireworkEntity, to player.Position, by str
 		it.rocket.VX, it.rocket.VY, it.rocket.VZ = 0, 0, 0
 	})
 	logTeleported("firework", to, by)
+}
+
+// fireworkPortalTravel is one rocket the portal pass is sending across.
+type fireworkPortalTravel struct {
+	it   *fireworkEntity
+	kind rules.PortalKind
+}
+
+// finishFireworkTravel sends one rocket the portal pass caught across its
+// portal, its flight intact.
+func (s *Server) finishFireworkTravel(it *fireworkEntity, kind rules.PortalKind) {
+	fireworkTracker.crossPortal(s, it, kind, s.registerFirework, func(to *world.World, at player.Position) (*fireworkEntity, bool) {
+		return s.fireworkTwinAt(it, s.dimensionOfWorld(to), at), true
+	}, nil)
 }
 
 // fireworkTwinAt builds the rocket that continues this one in another
@@ -566,6 +582,26 @@ func (s *Server) tickFireworks() {
 	s.lockTick(&s.mobsMu)
 	var mobQuery fireworkMobQuery
 	targets := s.fireworkTargets[:0]
+	// The portal pass runs ahead of the tick, as for items: a rocket the
+	// portal is sending across leaves the list here. A boost rocket rides
+	// its carrier and takes no portal.
+	// vanilla: Entity.baseTick, handlePortal
+	var travels []fireworkPortalTravel
+	portalAlive := s.fireworks[:0]
+	for _, it := range s.fireworks {
+		if it.rocket.Dead || it.skipStep || it.spawning || it.rocket.AttachedTo != 0 {
+			portalAlive = append(portalAlive, it)
+			continue
+		}
+		_, kind, due := gate.stepPortal(it.w, it.rocket.X, it.rocket.Y, it.rocket.Z, &it.portal, projectileCooldownTicks)
+		if due {
+			fireworkTracker.unfile(it)
+			travels = append(travels, fireworkPortalTravel{it: it, kind: kind})
+			continue
+		}
+		portalAlive = append(portalAlive, it)
+	}
+	s.fireworks = portalAlive
 	alive := s.fireworks[:0]
 	for _, it := range s.fireworks {
 		if it.rocket.Dead {
@@ -634,9 +670,6 @@ func (s *Server) tickFireworks() {
 			}
 		}
 
-		if it.portal.Cooldown > 0 {
-			it.portal.Cooldown--
-		}
 		from := it.rocket.Box()
 		first := it.rocket.Life == 0
 		it.queue(&shots, it.w, it.rocket.X, it.rocket.Y, it.rocket.Z, it.ownerUUID)
@@ -741,6 +774,9 @@ func (s *Server) tickFireworks() {
 	}
 	s.unlockTick(&s.mobsMu)
 	s.unlockTick(&s.fireworksMu)
+	for _, tr := range travels {
+		s.finishFireworkTravel(tr.it, tr.kind)
+	}
 	applyEach(s, splashes, (*Server).splashProjectile)
 	applyEach(s, deflects, (*Server).playBreezeDeflect)
 	s.touchGateways(gates)

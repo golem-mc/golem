@@ -28,6 +28,8 @@ type endCrystalEntity struct {
 	tags   nbt.StringSet
 	custom customName
 	look   entityLook
+	// portal is the crystal's portal state.
+	portal rules.EntityPortal
 	bodyTrack[struct{}]
 }
 
@@ -53,6 +55,8 @@ var endCrystalTracker = trackedKind[*endCrystalEntity, struct{}]{
 		return bodyPose{x: c.X, y: c.Y, z: c.Z, vx: c.VX, vy: c.VY, vz: c.VZ}
 	},
 	pairing: endCrystalPairing,
+	// vanilla: EntityType.END_CRYSTAL sized 2.0 x 2.0
+	portalDimensions: func(*endCrystalEntity) (float64, float64) { return 2, 2 },
 }
 
 func (s *Server) newEndCrystalEntity(w *world.World, x, y, z float64) *endCrystalEntity {
@@ -138,8 +142,8 @@ func (s *Server) removeEndCrystalLocked(ent *endCrystalEntity) {
 	s.entityDestroyed(ent.uuid)
 }
 
-// tickEndCrystals lights the fire a crystal stands in, then settles who sees
-// which crystal with the same pass a frozen world runs.
+// tickEndCrystals runs the portal pass, lights the fire a crystal stands in,
+// then settles who sees which crystal with the same pass a frozen world runs.
 // vanilla: EndCrystal.tick
 func (s *Server) tickEndCrystals() {
 	watchers := s.trackingWatchers()
@@ -148,21 +152,79 @@ func (s *Server) tickEndCrystals() {
 		x, y, z int32
 	}
 	var fires []spot
+	var travels []endCrystalTravel
+	var gates []gatewayTouch
+	gate := s.newEntityGate()
 	s.lockTick(&s.endCrystalsMu)
+	alive := s.endCrystals[:0]
 	for _, ent := range s.endCrystals {
+		if ent.crystal.Dead {
+			alive = append(alive, ent)
+			continue
+		}
+		c := ent.crystal
+		state, kind, due := gate.stepPortal(ent.w, c.X, c.Y, c.Z, &ent.portal, portalCooldownTicks)
+		s.notePortalTouch(nil, ent.uuid, ent.w, c.X, c.Y, c.Z, state)
+		if due {
+			endCrystalTracker.unfile(ent)
+			travels = append(travels, endCrystalTravel{ent: ent, kind: kind})
+			continue
+		}
+		if state == rules.EndGatewayState {
+			gatewayTouchAt(&gates, ent.w, c.X, c.Y, c.Z, gatewayTouch{
+				mu: &s.endCrystalsMu, portal: &ent.portal, cooldown: portalCooldownTicks,
+				move: func(to player.Position) { s.gatewayMoveEndCrystal(ent, to) },
+			})
+		}
+		alive = append(alive, ent)
 		if ent.fight == nil {
 			continue
 		}
-		x, y, z := ent.crystal.FireCell()
+		x, y, z := c.FireCell()
 		fires = append(fires, spot{ent.w, x, y, z})
 	}
+	s.endCrystals = alive
 	s.unlockTick(&s.endCrystalsMu)
+	for _, tr := range travels {
+		s.finishEndCrystalTravel(tr.ent, tr.kind)
+	}
+	s.touchGateways(gates)
 	for _, f := range fires {
 		if f.w.ChunkLoadedAt(f.x, f.z) && rules.IsAir(f.w.BlockAt(f.x, f.y, f.z)) {
 			s.setBlockAndTell(f.w, f.x, f.y, f.z, rules.FireStateForPlacement(f.w, f.x, f.y, f.z))
 		}
 	}
 	endCrystalTracker.frozenPass(s, watchers)
+}
+
+// endCrystalTravel is one crystal the portal pass is sending across.
+type endCrystalTravel struct {
+	ent  *endCrystalEntity
+	kind rules.PortalKind
+}
+
+// finishEndCrystalTravel sends one crystal the portal pass caught across its
+// portal; the arrival's own tick lights the fire there.
+func (s *Server) finishEndCrystalTravel(ent *endCrystalEntity, kind rules.PortalKind) {
+	endCrystalTracker.crossPortal(s, ent, kind, s.registerEndCrystal, func(to *world.World, at player.Position) (*endCrystalEntity, bool) {
+		at.Pitch = ent.look.pitch
+		twin := s.endCrystalTwinAt(ent, to, at)
+		return twin, twin != nil
+	}, nil)
+}
+
+// endCrystalTwinAt is a copy of ent, a new entity with the same UUID, at pos
+// in the world to; nil when the round trip fails.
+// vanilla: Entity.teleportCrossDimension
+func (s *Server) endCrystalTwinAt(ent *endCrystalEntity, to *world.World, pos player.Position) *endCrystalEntity {
+	twin := endCrystalOfTag(s, to, endCrystalTag(ent).Entries())
+	if twin == nil {
+		return nil
+	}
+	twin.crystal.SetPos(pos.X, pos.Y, pos.Z)
+	twin.look.yaw, twin.look.pitch = pos.Yaw, pos.Pitch
+	twin.portal = ent.portal
+	return twin
 }
 
 // destroyEndCrystal takes a crystal out of the world and tells its watchers;
@@ -566,6 +628,33 @@ func (s *Server) teleportEndCrystal(ent *endCrystalEntity, to player.Position, b
 		ent.crystal.SetPos(to.X, to.Y, to.Z)
 		ent.look.yaw, ent.look.pitch = to.Yaw, to.Pitch
 	})
+}
+
+// gatewayMoveEndCrystal puts a crystal at a gateway's landing.
+func (s *Server) gatewayMoveEndCrystal(ent *endCrystalEntity, to player.Position) {
+	endCrystalTracker.teleport(s, ent, func() { ent.crystal.SetPos(to.X, to.Y, to.Z) })
+}
+
+// teleportEndCrystalAcross takes a crystal out of its list and raises its twin
+// at pos in dimension to; register is nil when the crystal is gone or the twin
+// could not be built.
+// vanilla: Entity.teleportCrossDimension
+func (s *Server) teleportEndCrystalAcross(ent *endCrystalEntity, to *dimension, pos player.Position) (alive bool, from *world.World, oldID int32, register func()) {
+	s.endCrystalsMu.Lock()
+	var twin *endCrystalEntity
+	if alive = !ent.crystal.Dead && slices.Contains(s.endCrystals, ent); alive {
+		if twin = s.endCrystalTwinAt(ent, to.w, pos); twin != nil {
+			ent.crystal.Dead = true
+			endCrystalTracker.unfile(ent)
+			s.endCrystals = slices.DeleteFunc(s.endCrystals, func(o *endCrystalEntity) bool { return o == ent })
+		}
+	}
+	s.endCrystalsMu.Unlock()
+	if twin == nil {
+		return alive, nil, 0, nil
+	}
+	twin.crystal.VX, twin.crystal.VY, twin.crystal.VZ = 0, 0, 0
+	return alive, ent.w, ent.crystal.ID, func() { s.registerEndCrystal(twin) }
 }
 
 func (s *Server) endCrystalSnapshot(ent *endCrystalEntity, q *entityQuery) *entitySnapshot {
