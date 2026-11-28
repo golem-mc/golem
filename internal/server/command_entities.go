@@ -494,9 +494,11 @@ func (e *entitySnapshot) SetDataTag(tag nbt.CompoundTag) bool {
 		return true
 	case *thrownEntity:
 		owner := e.srv.resolveOwner(entityUUIDFieldOf(data, "Owner"))
+		target := e.srv.resolveOwner(entityUUIDFieldOf(data, "Target"))
 		e.srv.arrowsMu.Lock()
 		applyThrownTag(body, data)
 		body.throwable.OwnerID = owner
+		body.throwable.SetBulletTarget(target)
 		payload := thrownMetadataPayload(body, true)
 		watchers := trackedWatchers(body.tracked)
 		w := body.w

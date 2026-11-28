@@ -73,8 +73,11 @@ func readBulletFields(t *entity.Thrown, compound nbt.Compound) uuid.UUID {
 		return uuid.Nil
 	}
 	dir := int8(-1)
-	if b, ok := nbt.Get[nbt.Byte](compound, "Dir"); ok {
-		dir = int8(b)
+	if d, ok := nbt.Get[nbt.Tag](compound, "Dir"); ok {
+		if v, ok := nbt.IntValue(d); ok {
+			// vanilla: Direction.from3DDataValue wraps by abs(data % 6)
+			dir = int8(max(v%6, -(v % 6)))
+		}
 	}
 	t.RestoreBullet(0, intFieldOr(compound, "Steps", 0), dir,
 		nbt.DoubleFieldOr(compound, "TXD", 0), nbt.DoubleFieldOr(compound, "TYD", 0), nbt.DoubleFieldOr(compound, "TZD", 0))

@@ -415,6 +415,7 @@ func applyThrownRest(it *thrownEntity, compound nbt.Compound) {
 	it.invulnerable = nbt.BoolField(compound, "Invulnerable")
 	t.FireTicks = fireOfTag(compound)
 	readFireballFields(t, compound)
+	it.targetUUID = readBulletFields(t, compound)
 	it.tags.Reset(tagsOfTag(compound))
 	it.custom = customNameOfTag(compound)
 	it.look = entityLookOf(compound).dataOnly()
