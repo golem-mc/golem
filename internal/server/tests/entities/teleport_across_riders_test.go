@@ -16,7 +16,7 @@ func TestATeleportedMobStackCrossesWhole(t *testing.T) {
 	servertest.HoldTicks(t, srv)
 	c.MoveToGround(0.5, 64, 0.5, true)
 	srv.RunLine(`summon cow 4.5 64 4.5 {NoAI:1b,Passengers:[{id:"pig",NoAI:1b,Passengers:[{id:"chicken",NoAI:1b}]}]}`)
-	c.ChatCommand("execute as @e[type=cow] in minecraft:the_nether run tp @s 0 100 0")
+	srv.RunLine("execute as @e[type=cow] in minecraft:the_nether run tp @s 0 100 0")
 	servertest.UntilTicks(t, srv, 40, "the stack in the nether", func() bool { return len(srv.MobsInDimension(world.NetherName)) == 3 })
 	if left := srv.MobsInDimension(world.DimensionName); len(left) != 0 {
 		t.Errorf("mobs left in the overworld = %v, want none", left)
