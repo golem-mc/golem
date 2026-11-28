@@ -2530,11 +2530,14 @@ func (s *Server) boatTwinAt(src *boatEntity, to *dimension, pos player.Position)
 		tags:      nbt.NewStringSet(src.tags.Values()),
 
 		custom: src.custom,
+		look:   src.look,
 
 		// The lead crosses as a saved one, re-tied on the far side.
 		// vanilla: Entity.restoreFrom
 		leash: src.leash,
 	}
+	twin.boat.NoGravity = src.boat.NoGravity
+	twin.boat.Invulnerable = src.boat.Invulnerable
 	twin.firstX, twin.firstY, twin.firstZ = pos.X, pos.Y, pos.Z
 	if entity.IsChestBoat(src.kind) && twin.cargo == nil {
 		twin.cargo = make([]protocol.ItemStack, entity.BoatCargoSlots)

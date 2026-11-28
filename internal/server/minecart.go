@@ -712,6 +712,7 @@ func (s *Server) minecartTwinAt(src *minecartEntity, to *dimension, pos player.P
 	twin.tags = nbt.NewStringSet(src.tags.Values())
 	twin.cargo = src.cargo
 	twin.custom = src.custom
+	twin.look = src.look
 	twin.enabled = src.enabled
 	twin.tnt = src.tnt
 	if src.command != nil {
@@ -727,6 +728,7 @@ func (s *Server) minecartTwinAt(src *minecartEntity, to *dimension, pos player.P
 	}
 	twin.displayState, twin.displayOffset = src.displayState, src.displayOffset
 	twin.cart.NoGravity = src.cart.NoGravity
+	twin.cart.Invulnerable = src.cart.Invulnerable
 	twin.cart.Flipped = src.cart.Flipped
 	twin.cart.FirstTick = src.cart.FirstTick
 	return twin

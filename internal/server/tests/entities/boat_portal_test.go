@@ -47,3 +47,31 @@ func TestBoatCrossesPortals(t *testing.T) {
 		})
 	}
 }
+
+// TestVehicleKeepsFlagsAcrossDimension: a boat and a minecart keep Silent,
+// Glowing, Invulnerable and NoGravity when a command moves them to the nether.
+// vanilla: Entity.teleportCrossDimension, Entity.restoreFrom
+func TestVehicleKeepsFlagsAcrossDimension(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"oak_boat", "oak_chest_boat", "minecart", "chest_minecart"} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			cfg := servertest.CrossingTestConfig(t)
+			srv, c := servertest.Join(t, cfg, "Sailor", servertest.OpsListing(t, "Sailor"))
+			servertest.HoldTicks(t, srv)
+			srv.RunLine("execute in minecraft:the_nether run forceload add 0 0")
+			srv.RunLine("summon " + kind + " 2.5 65 2.5 {Silent:1b,Glowing:1b,Invulnerable:1b,NoGravity:1b,Tags:[\"vflag\"]}")
+			srv.RunLine("execute as @e[tag=vflag] in minecraft:the_nether run tp @s 2.5 100 2.5")
+			servertest.UntilTicks(t, srv, 100, "the vehicle to arrive", func() bool {
+				out := srv.RunLine("execute as @e[tag=vflag] at @s if dimension minecraft:the_nether")
+				return strings.Contains(fmt.Sprint(out), "conditional.pass")
+			})
+			for _, field := range []string{"Silent", "Glowing", "Invulnerable", "NoGravity"} {
+				got := standCommandText(t, c, "data get entity @e[tag=vflag,limit=1] "+field, "commands.data.entity.query").With[1].Plain()
+				if got != "1b" {
+					t.Errorf("%s lost %s: %q", kind, field, got)
+				}
+			}
+		})
+	}
+}
