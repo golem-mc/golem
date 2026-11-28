@@ -179,6 +179,21 @@ func (m *Mob) fitChest() {
 	m.Horse.Items = make([]protocol.ItemStack, 3*m.ChestColumns())
 }
 
+// SetChest fits or removes a chested mount's chest; removing it drops the
+// stored items without spilling them.
+// vanilla: AbstractChestedHorse.getSlot(499), AbstractHorse.createInventory
+func (m *Mob) SetChest(on bool) {
+	if on == m.Horse.Chest {
+		return
+	}
+	if on {
+		m.fitChest()
+		return
+	}
+	m.SetMetadataHorseChest(false)
+	m.Horse.Items = nil
+}
+
 // Wears reports whether the stack goes in the mount's "saddle" or "body"
 // slot: an equippable piece for that slot its kind may wear, the saddle
 // only on a living tame adult.
