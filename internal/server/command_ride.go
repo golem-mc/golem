@@ -196,7 +196,6 @@ func (s *Server) seatMobOnBoat(ent *mobEntity, it *boatEntity, sendEvent bool) b
 		s.mobsMu.Unlock()
 		return false
 	}
-	animal := entity.IsAnimal(ent.mob.Type)
 	s.mobsMu.Unlock()
 
 	s.boatsMu.Lock()
@@ -205,7 +204,9 @@ func (s *Server) seatMobOnBoat(ent *mobEntity, it *boatEntity, sendEvent bool) b
 		return false
 	}
 	it.passengers = append(it.passengers, &boatPassenger{ent: ent})
-	x, y, z := it.seatOf(len(it.passengers), len(it.passengers)-1, animal)
+	s.mobsMu.Lock()
+	x, y, z := it.mobSeatOf(len(it.passengers), len(it.passengers)-1, ent.mob)
+	s.mobsMu.Unlock()
 	w, boatID, ids, riders := it.w, it.boat.ID, it.passengerIDs(), it.playersAboard()
 	bx, by, bz := it.boat.X, it.boat.Y, it.boat.Z
 	s.boatsMu.Unlock()

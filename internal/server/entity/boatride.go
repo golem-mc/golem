@@ -65,6 +65,15 @@ func BoatPlayerSeat(kind registry.EntityType, count, index int, x, y, z float64,
 	return x, y - playerVehicleY, z
 }
 
+// BoatMobSeat is the feet of a mob at the hull's passenger attachment: the
+// seat point less the mob's vehicle attachment.
+// vanilla: Entity.positionRider
+func BoatMobSeat(kind registry.EntityType, count, index int, m *Mob, x, y, z float64, yaw float32) (float64, float64, float64) {
+	x, y, z = BoatSeat(kind, count, index, IsAnimal(m.Type), x, y, z, yaw)
+	ax, ay, az := riderVehiclePoint(m, 2*BoatHalfWidth)
+	return x - ax, y - ay, z - az
+}
+
 // HeldBoat reads the boat entity name an item places (entities are named
 // after their items) and whether it is in the minecraft:boats tag at all,
 // chest boats included.

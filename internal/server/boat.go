@@ -189,16 +189,10 @@ func (it *boatEntity) driver() *client {
 	return nil
 }
 
-// seatAt is where the passenger at index of count aboard sits a hull
-// standing at the place and yaw given, and what a mob among them adds its
-// own offset by.
-func (it *boatEntity) seatAt(count, index int, animal bool, x, y, z float64, yaw float32) (float64, float64, float64) {
-	return entity.BoatSeat(it.kind, count, index, animal, x, y, z, yaw)
-}
-
-// seatOf is seatAt for a hull standing where the server keeps it.
-func (it *boatEntity) seatOf(count, index int, animal bool) (float64, float64, float64) {
-	return it.seatAt(count, index, animal, it.boat.X, it.boat.Y, it.boat.Z, it.boat.Yaw)
+// mobSeatOf is where the mob at index of count aboard has its feet, for a
+// hull standing where the server keeps it.
+func (it *boatEntity) mobSeatOf(count, index int, m *entity.Mob) (float64, float64, float64) {
+	return entity.BoatMobSeat(it.kind, count, index, m, it.boat.X, it.boat.Y, it.boat.Z, it.boat.Yaw)
 }
 
 func (it *boatEntity) playerSeatAt(count, index int, x, y, z float64, yaw float32) (float64, float64, float64) {
@@ -513,7 +507,7 @@ func (s *Server) tickBoats() {
 		// The mob passengers ride where the boat holds them.
 		for i, p := range it.passengers {
 			if p.ent != nil {
-				x, y, z := it.seatOf(len(it.passengers), i, entity.IsAnimal(p.ent.mob.Type))
+				x, y, z := it.mobSeatOf(len(it.passengers), i, p.ent.mob)
 				fx.carries = append(fx.carries, boatMobSeat{ent: p.ent, x: x, y: y, z: z})
 			}
 		}
@@ -547,7 +541,7 @@ func (s *Server) tickBoats() {
 				it.passengers = append(it.passengers, &boatPassenger{ent: cand.ent})
 				boarded = append(boarded, cand.ent)
 				took++
-				x, y, z := it.seatOf(len(it.passengers), len(it.passengers)-1, entity.IsAnimal(cand.ent.mob.Type))
+				x, y, z := it.mobSeatOf(len(it.passengers), len(it.passengers)-1, cand.ent.mob)
 				fx.boards = append(fx.boards, boatMobSeat{ent: cand.ent, boat: it, w: it.w, x: x, y: y, z: z, bx: it.boat.X, by: it.boat.Y, bz: it.boat.Z})
 			})
 			if took > 0 {
