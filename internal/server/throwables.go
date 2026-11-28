@@ -580,6 +580,7 @@ func (s *Server) thrownOfFields(w *world.World, kind entity.ThrownKind, stackOf 
 	thrown.Silent = nbt.BoolField(tagged, "Silent")
 	thrown.RestoreLeftOwner(nbt.BoolField(tagged, "LeftOwner"))
 	thrown.FireTicks = fireOfTag(tagged)
+	thrown.TicksFrozen = ticksFrozenOfTag(tagged)
 	readFireballFields(thrown, tagged)
 	targetUUID := readBulletFields(thrown, tagged)
 	it := thrownShell(thrown, w, ownerUUID, stackOf)
@@ -1133,34 +1134,20 @@ func (s *Server) teleportThrown(it *thrownEntity, to player.Position, by string)
 // vanilla: Entity.teleportCrossDimension
 func (s *Server) thrownTwinAt(it *thrownEntity, to *dimension, pos player.Position) *thrownEntity {
 	t := it.throwable
-	return &thrownEntity{
-		throwable: &entity.Thrown{
-			ID:   s.nextEntity(),
-			Kind: t.Kind,
-			X:    pos.X,
-			Y:    pos.Y,
-			Z:    pos.Z,
-			VX:   t.VX, VY: t.VY, VZ: t.VZ,
-			Yaw:   t.Yaw,
-			Pitch: t.Pitch,
-			// The age the flight has run rides along, the hit test's
-			// margin and the tracked sends' rhythm both reading it.
-			TickCount: t.TickCount,
-			// The rolls the body has still to make come out of the one
-			// source the throw seeded, carried across as they stand.
-			Rand: t.Rand,
-		},
-		w:         to.w,
-		uuid:      it.uuid,
-		stack:     it.stack,
-		variant:   it.variant,
-		firstPass: true,
-		ownerUUID: it.ownerUUID,
-		// The tags are copied, not shared: the old body's death must not
-		// leave the twin's list aliased to it.
-		tags:   nbt.NewStringSet(it.tags.Values()),
-		custom: it.custom,
+	twin := s.thrownOfTag(to.w, t.Kind, registry.EntityTypes[t.Kind.EntityType()], thrownTag(it).Entries())
+	if twin == nil {
+		return nil
 	}
+	tt := twin.throwable
+	tt.SetPos(pos.X, pos.Y, pos.Z)
+	tt.Yaw, tt.Pitch = t.Yaw, t.Pitch
+	// The age and the rolls to come are not in the tag: the hit test's margin
+	// and the tracked sends' rhythm read the age, the egg's chicks the rolls.
+	tt.TickCount = t.TickCount
+	tt.Rand, tt.RandSrc = t.Rand, t.RandSrc
+	twin.variant = it.variant
+	twin.targetUUID = it.targetUUID
+	return twin
 }
 
 // portalTwinOfThrown is thrownTwinAt at a portal's arrival, the yaw turned

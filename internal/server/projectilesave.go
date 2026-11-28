@@ -57,7 +57,7 @@ func putBulletFields(tag nbt.CompoundTag, ent *thrownEntity) {
 		tag.Set("Target", nbt.UUIDToIntArray(ent.targetUUID))
 	}
 	if dir >= 0 {
-		tag.Set("Dir", nbt.Byte(uint8(dir)))
+		tag.Set("Dir", nbt.Int(int32(dir)))
 	}
 	tag.Set("Steps", nbt.Int(steps))
 	tag.Set("TXD", nbt.Double(dx))
@@ -73,8 +73,10 @@ func readBulletFields(t *entity.Thrown, compound nbt.Compound) uuid.UUID {
 		return uuid.Nil
 	}
 	dir := int8(-1)
-	if b, ok := nbt.Get[nbt.Byte](compound, "Dir"); ok {
-		dir = int8(b)
+	if d, ok := nbt.Get[nbt.Tag](compound, "Dir"); ok {
+		if v, ok := nbt.IntValue(d); ok && v >= 0 && v <= 5 {
+			dir = int8(v)
+		}
 	}
 	t.RestoreBullet(0, intFieldOr(compound, "Steps", 0), dir,
 		nbt.DoubleFieldOr(compound, "TXD", 0), nbt.DoubleFieldOr(compound, "TYD", 0), nbt.DoubleFieldOr(compound, "TZD", 0))

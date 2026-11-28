@@ -88,6 +88,9 @@ func (t *Thrown) SetBulletTarget(id int32) {
 // vanilla: ShulkerBullet.tick
 func (t *Thrown) steerBullet(targets []ArrowTarget) *ArrowTarget {
 	b := t.Bullet
+	if b == nil {
+		return nil
+	}
 	var found *ArrowTarget
 	for i := range targets {
 		if targets[i].EntityID == b.targetID {
@@ -114,7 +117,7 @@ func (t *Thrown) steerBullet(targets []ArrowTarget) *ArrowTarget {
 // vanilla: ShulkerBullet.tick
 func (t *Thrown) bulletMoved(w World, target *ArrowTarget) {
 	b := t.Bullet
-	if target == nil {
+	if b == nil || target == nil {
 		return
 	}
 	if b.steps > 0 {
