@@ -164,6 +164,9 @@ func (fx *boatEffects) apply(s *Server) {
 		d.c.stepOffBoat(player.Position{X: d.x, Y: d.y, Z: d.z})
 	}
 	for _, br := range fx.breaks {
+		if br.died {
+			s.nonLivingDied(br.w, br.x, br.y, br.z, rules.GameEventContext{})
+		}
 		s.breakBoat(br)
 	}
 	s.touchGateways(fx.gateways)

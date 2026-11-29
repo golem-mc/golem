@@ -577,6 +577,7 @@ func (c *client) attackItemFrame(target int32) bool {
 		// Nothing pops first: the blow breaks it.
 		tell := frameTellOf(f)
 		if s.removeFrameAsked(f, removedByEntity(c.player.UUID)) {
+			s.nonLivingDied(tell.w, tell.centreX, tell.centreY, tell.centreZ, rules.GameEventContext{})
 			s.breakFrameTail(tell, creative)
 		}
 		return true
@@ -656,6 +657,7 @@ func (s *Server) hurtFrame(hit arrowFrameHit, explosion bool) bool {
 		if !s.removeFrameAsked(f, by) {
 			return false
 		}
+		s.nonLivingDied(tell.w, tell.centreX, tell.centreY, tell.centreZ, rules.GameEventContext{})
 		s.breakFrameTail(tell, hit.dropless)
 		return true
 	}

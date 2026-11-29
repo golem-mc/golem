@@ -582,6 +582,9 @@ func (s *Server) tickMinecarts() {
 		s.tickSpawnerCart(it, host)
 	}
 	for _, br := range breaks {
+		if br.died {
+			s.nonLivingDied(br.w, br.x, br.y, br.z, rules.GameEventContext{})
+		}
 		s.breakMinecart(br)
 	}
 	for _, tr := range travels {
@@ -627,6 +630,8 @@ type minecartBreak struct {
 	withLoot bool
 	itemName *protocol.Text
 	cargo    []protocol.ItemStack
+	// died is a break that killed the cart, which posts entity_die.
+	died bool
 }
 
 // minecartBreakOf reads what a dead cart's break leaves, under the cart
@@ -648,6 +653,7 @@ func (s *Server) minecartBreakOf(it *minecartEntity) minecartBreak {
 		withLoot: !it.cart.NoLoot,
 		itemName: customNameText(it.custom.tag()),
 		cargo:    cargo,
+		died:     !it.scoresSettled,
 	}
 }
 

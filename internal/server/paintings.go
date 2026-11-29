@@ -415,6 +415,7 @@ func (c *client) attackPainting(target int32) bool {
 		// Player.attack plays the no-damage sound for a refused hurt.
 		c.attackSound(soundAttackNoDamage)
 	case inReach:
+		s.nonLivingDied(tell.w, tell.centreX, tell.centreY, tell.centreZ, rules.GameEventContext{})
 		s.breakPaintingTail(tell, creative)
 	}
 	return true
@@ -546,6 +547,7 @@ func (s *Server) hitPainting(hit paintingHit) bool {
 	if !s.removePaintingAsked(p, by) {
 		return false
 	}
+	s.nonLivingDied(tell.w, tell.centreX, tell.centreY, tell.centreZ, rules.GameEventContext{})
 	s.breakPaintingTail(tell, hit.dropless)
 	return true
 }

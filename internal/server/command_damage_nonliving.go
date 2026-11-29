@@ -119,6 +119,7 @@ func (e *entitySnapshot) damageNonliving(amount float32, damageType registry.Dam
 		if !ok || (tell.invulnerable && !bypass) || (mob && !ref.w.BoolRule(world.RuleMobGriefing)) {
 			return false
 		}
+		s.nonLivingDied(tell.w, tell.x, tell.y, tell.z, rules.GameEventContext{})
 		s.downKnot(tell)
 		return true
 	case *fixtureEntity:
