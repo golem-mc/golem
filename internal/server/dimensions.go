@@ -88,9 +88,12 @@ type dimension struct {
 	vehiclesCrammed bool
 	// reach is the chunks this tick's mobs can touch (reachList the same in
 	// herd order) and hulls the boat boxes in them; all are reused each tick.
-	reach     map[world.ChunkPos]struct{}
-	reachList []world.ChunkPos
-	hulls     []entity.AABB
+	reach chunkReach
+	hulls []entity.AABB
+	// moverReach is the chunks one collision pass's bodies can reach, rebuilt
+	// by each pass in turn.
+	moverReach chunkReach
+	passHulls  []entity.AABB
 	// touch is the plate and tripwire body snapshot shared within one pass.
 	// Lock order: its mutex is taken under the engine lock and before the
 	// entity locks; nothing takes it while holding an entity lock.

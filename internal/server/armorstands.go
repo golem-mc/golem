@@ -1027,7 +1027,7 @@ func (s *Server) tickArmorStands() {
 	var groundSteps []groundStep
 	var slides []honeySlide
 
-	colliders := s.collidersByWorld(armorStandCollisions)
+	colliders := s.collidersByWorld(armorStandCollisions, moversOf(s, &s.armorStandsMu, &s.armorStands, func(it *armorStandEntity) (*world.World, float64, float64) { return it.w, it.stand.X, it.stand.Z }))
 	s.lockTick(&s.armorStandsMu)
 	alive := s.armorStands[:0]
 	for _, ent := range s.armorStands {

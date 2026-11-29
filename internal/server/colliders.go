@@ -2,6 +2,7 @@ package server
 
 import (
 	"slices"
+	"sync"
 
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/world"
@@ -22,8 +23,32 @@ const (
 // collidersByWorld reads solid bodies before a mover takes its own lock.
 // Each pass owns its storage; queries and rebuilds run on the tick goroutine.
 // vanilla: EntityGetter.getEntityCollisions, Entity.canCollideWith
-func (s *Server) collidersByWorld(pass collisionPass) map[*world.World]entity.World {
-	hulls := s.hullsByWorld()
+//
+// movers reports each body of the pass by its world and place, under the
+// lock of its kind; only the boat hulls within a chunk of one are read.
+func (s *Server) collidersByWorld(pass collisionPass, movers func(add func(w *world.World, x, z float64))) map[*world.World]entity.World {
+	dims := s.allDims()
+	for _, dim := range dims {
+		dim.moverReach.reset()
+	}
+	movers(func(w *world.World, x, z float64) {
+		for _, dim := range dims {
+			if dim.w == w {
+				dim.moverReach.addBox(x, 0, z, x, 0, z)
+				return
+			}
+		}
+	})
+	s.boatsMu.Lock()
+	for _, dim := range dims {
+		dim.passHulls = dim.passHulls[:0]
+		eachVehicleNear(dim, &dim.moverReach, s.boats, &s.boatChunks, func(it *boatEntity) (*world.World, float64, float64, bool) {
+			return it.w, it.boat.X, it.boat.Z, it.boat.Dead
+		}, func(it *boatEntity) {
+			dim.passHulls = append(dim.passHulls, entity.NewAABB(it.boat.Box()))
+		})
+	}
+	s.boatsMu.Unlock()
 	s.mobsMu.Lock()
 	defer s.mobsMu.Unlock()
 	out := s.colliderMaps[pass]
@@ -37,7 +62,7 @@ func (s *Server) collidersByWorld(pass collisionPass) map[*world.World]entity.Wo
 		if dim.mobs.colliders == 0 {
 			herd = nil
 		}
-		out[dim.w] = dim.colliders[pass].reset(dim.w, hulls[dim.w], herd, false)
+		out[dim.w] = dim.colliders[pass].reset(dim.w, dim.passHulls, herd, false)
 	}
 	return out
 }
@@ -115,4 +140,15 @@ func (w *mobCollisionWorld) ForMob(m *entity.Mob) entity.World {
 	}
 	b.Skip = w.skip
 	return b
+}
+
+// moversOf reports a kind's bodies to collidersByWorld under its lock.
+func moversOf[T any](s *Server, mu *sync.Mutex, list *[]T, at func(T) (*world.World, float64, float64)) func(add func(*world.World, float64, float64)) {
+	return func(add func(*world.World, float64, float64)) {
+		s.lockTick(mu)
+		defer s.unlockTick(mu)
+		for _, it := range *list {
+			add(at(it))
+		}
+	}
 }

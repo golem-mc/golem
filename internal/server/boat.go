@@ -796,7 +796,7 @@ func (s *Server) nearHullsByWorld() map[*world.World][]entity.AABB {
 	}
 	for _, dim := range s.allDims() {
 		dim.hulls = dim.hulls[:0]
-		eachVehicleNear(dim, s.boats, &s.boatChunks, func(it *boatEntity) (*world.World, float64, float64, bool) {
+		eachVehicleNear(dim, &dim.reach, s.boats, &s.boatChunks, func(it *boatEntity) (*world.World, float64, float64, bool) {
 			return it.w, it.boat.X, it.boat.Z, it.boat.Dead
 		}, func(it *boatEntity) {
 			dim.hulls = append(dim.hulls, entity.NewAABB(it.boat.Box()))
@@ -810,22 +810,22 @@ func (s *Server) nearHullsByWorld() map[*world.World][]entity.AABB {
 // can reach this tick (readMobReach), in the order of the walk. It walks the
 // smaller of the list and the reach, so the cost follows the mobs rather than
 // every vehicle.
-func eachVehicleNear[T any](dim *dimension, list []T, ix *entity.ChunkIndex[T],
+func eachVehicleNear[T any](dim *dimension, reach *chunkReach, list []T, ix *entity.ChunkIndex[T],
 	at func(T) (w *world.World, x, z float64, dead bool), yield func(T)) {
-	if len(dim.reachList) == 0 {
+	if len(reach.list) == 0 {
 		return
 	}
-	if len(dim.reachList) > len(list) {
+	if len(reach.list) > len(list) {
 		for _, it := range list {
 			if w, x, z, dead := at(it); w == dim.w && !dead {
-				if _, ok := dim.reach[entity.ChunkAt(x, z)]; ok {
+				if _, ok := reach.set[entity.ChunkAt(x, z)]; ok {
 					yield(it)
 				}
 			}
 		}
 		return
 	}
-	for _, pos := range dim.reachList {
+	for _, pos := range reach.list {
 		for it := range ix.In(pos) {
 			if w, _, _, dead := at(it); w == dim.w && !dead {
 				yield(it)
@@ -834,30 +834,43 @@ func eachVehicleNear[T any](dim *dimension, list []T, ix *entity.ChunkIndex[T],
 	}
 }
 
-// readMobReach files the chunks each dimension's mobs can reach this tick:
-// their box's chunks and one more on each side, which covers a body moving
-// under 16 blocks and vehicles filed by their centre.
+// readMobReach files the chunks each dimension's mobs can reach this tick.
 func (s *Server) readMobReach() {
 	s.lockTick(&s.mobsMu)
 	defer s.unlockTick(&s.mobsMu)
 	for _, dim := range s.allDims() {
-		clear(dim.reach)
-		dim.reachList = dim.reachList[:0]
-		if dim.reach == nil {
-			dim.reach = make(map[world.ChunkPos]struct{})
-		}
+		dim.reach.reset()
 		for _, m := range dim.mobs.herd {
-			minX, _, minZ, maxX, _, maxZ := m.BlastBox()
-			x0, x1 := world.ChunkOf(minX)-1, world.ChunkOf(maxX)+1
-			z0, z1 := world.ChunkOf(minZ)-1, world.ChunkOf(maxZ)+1
-			for cx := x0; cx <= x1; cx++ {
-				for cz := z0; cz <= z1; cz++ {
-					pos := world.ChunkPos{X: cx, Z: cz}
-					if _, ok := dim.reach[pos]; !ok {
-						dim.reach[pos] = struct{}{}
-						dim.reachList = append(dim.reachList, pos)
-					}
-				}
+			dim.reach.addBox(m.BlastBox())
+		}
+	}
+}
+
+// chunkReach is a set of chunk columns, with the order they were first added.
+type chunkReach struct {
+	set  map[world.ChunkPos]struct{}
+	list []world.ChunkPos
+}
+
+func (r *chunkReach) reset() {
+	clear(r.set)
+	r.list = r.list[:0]
+	if r.set == nil {
+		r.set = make(map[world.ChunkPos]struct{})
+	}
+}
+
+// addBox files the chunks a box touches and one more on each side, which
+// covers a body moving under 16 blocks and vehicles filed by their centre.
+func (r *chunkReach) addBox(minX, _, minZ, maxX, _, maxZ float64) {
+	x0, x1 := world.ChunkOf(minX)-1, world.ChunkOf(maxX)+1
+	z0, z1 := world.ChunkOf(minZ)-1, world.ChunkOf(maxZ)+1
+	for cx := x0; cx <= x1; cx++ {
+		for cz := z0; cz <= z1; cz++ {
+			pos := world.ChunkPos{X: cx, Z: cz}
+			if _, ok := r.set[pos]; !ok {
+				r.set[pos] = struct{}{}
+				r.list = append(r.list, pos)
 			}
 		}
 	}

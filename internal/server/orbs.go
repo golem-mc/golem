@@ -174,7 +174,7 @@ func (s *Server) tickOrbs() {
 	)
 
 	// Read solid bodies before taking the orb lock.
-	colliders := s.collidersByWorld(orbCollisions)
+	colliders := s.collidersByWorld(orbCollisions, moversOf(s, &s.orbsMu, &s.orbs, func(it *orbEntity) (*world.World, float64, float64) { return it.w, it.orb.X, it.orb.Z }))
 	gate := s.newEntityGate()
 	var held []*orbEntity
 	defer func() { orbTracker.dormantPass(s, held) }()

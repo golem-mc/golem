@@ -122,7 +122,7 @@ func (s *Server) tickTNT() {
 		groundSteps    []groundStep
 	)
 
-	colliders := s.collidersByWorld(tntCollisions)
+	colliders := s.collidersByWorld(tntCollisions, moversOf(s, &s.tntMu, &s.tnts, func(it *tntEntity) (*world.World, float64, float64) { return it.w, it.tnt.X, it.tnt.Z }))
 	gate := s.newEntityGate()
 	var held []*tntEntity
 	defer func() { tntTracker.dormantPass(s, held) }()

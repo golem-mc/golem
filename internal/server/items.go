@@ -343,7 +343,7 @@ func (s *Server) tickItems() {
 
 	// Read colliders before the item lock: a move under it may not take
 	// the boat or mob locks.
-	colliders := s.collidersByWorld(itemCollisions)
+	colliders := s.collidersByWorld(itemCollisions, moversOf(s, &s.itemsMu, &s.items, func(it *itemEntity) (*world.World, float64, float64) { return it.w, it.item.X, it.item.Z }))
 	gate := s.newEntityGate()
 	var held []*itemEntity
 	defer func() { itemTracker.dormantPass(s, held) }()
