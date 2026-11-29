@@ -337,12 +337,19 @@ func (mobs Mobs) SenseWantedItemsWithGrid(w World, items []LootItem, grid *BoxGr
 			if !boxReady {
 				box, boxReady = searchBox(), true
 			}
-			if !box.Crosses(it.box()) || !rayClear(w, m.X, m.Y+m.eyeHeight(), m.Z, it.X, it.Y+itemEyeHeight, it.Z) {
+			if !box.Crosses(it.box()) {
 				return
 			}
-			if _, _, ok := staged.take(m, it.Stack); ok {
-				best, b.wanted, b.hasWanted = d, *it, true
+			// Wanted first, ray second, as the sensor filters; take writes the slot it
+			// fills, so only a visible item may keep the copy.
+			probe := staged
+			if _, _, ok := probe.take(m, it.Stack); !ok {
+				return
 			}
+			if !rayClear(w, m.X, m.Y+m.eyeHeight(), m.Z, it.X, it.Y+itemEyeHeight, it.Z) {
+				return
+			}
+			staged, best, b.wanted, b.hasWanted = probe, d, *it, true
 		}
 		if grid == nil {
 			for i := range items {

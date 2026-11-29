@@ -92,3 +92,32 @@ func BenchmarkWantedItemSensing(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkWantedItemSensingUnwanted scans 200 due piglins among 1000 unwanted
+// drops inside their range, a bartering farm's leftovers.
+func BenchmarkWantedItemSensingUnwanted(b *testing.B) {
+	w := griefingWorld{newTestWorld()}
+	items := make([]LootItem, 1000)
+	kinds := []registry.Item{registry.ItemObsidian, registry.ItemString, registry.ItemNetherBrick, registry.ItemGravel}
+	for i := range items {
+		items[i] = LootItem{
+			X: float64(i%40) - 20 + 0.5, Y: 64, Z: float64(i/40) - 12 + 0.5,
+			Stack: protocol.ItemStack{ItemID: int32(kinds[i%len(kinds)]), Count: 1},
+		}
+	}
+	mobs := make(Mobs, 200)
+	for i := range mobs {
+		m := NewMob(TypePiglin, int32(i+1), float64(i%20*2)-20, 64, float64(i/20*2)-10, int64(i+1))
+		m.CanPickUpLoot = true
+		mobs[i] = m
+	}
+	var scratch BoxGrid
+	b.ReportAllocs()
+	for b.Loop() {
+		for _, m := range mobs {
+			m.barter.scanIn = 1
+		}
+		grid := mobs.PrepareLootGrid(items, &scratch, true)
+		mobs.SenseWantedItemsWithGrid(w, items, grid, true)
+	}
+}
