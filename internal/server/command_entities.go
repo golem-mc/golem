@@ -652,7 +652,9 @@ func (e *entitySnapshot) ItemIn(slot command.ItemSlot) (protocol.ItemStack, bool
 			return ref.mannequin.OffHand, true
 		case command.ItemSlotFeet, command.ItemSlotLegs, command.ItemSlotChest, command.ItemSlotHead:
 			return ref.mannequin.Worn[slot-command.ItemSlotFeet], true
-		case command.ItemSlotBody, command.ItemSlotSaddle:
+		case command.ItemSlotSaddle:
+			return ref.mannequin.Saddle, true
+		case command.ItemSlotBody:
 			return protocol.ItemStack{}, true
 		}
 	}
@@ -688,25 +690,31 @@ func (e *entitySnapshot) SetItemIn(slot command.ItemSlot, stack protocol.ItemSta
 	if slot == command.ItemSlotContents {
 		return e.setContents(stack)
 	}
+	if slot == command.ItemSlotSaddle {
+		if ref, ok := e.ref.(*mannequinEntity); ok {
+			return e.setMannequinSaddle(ref, stack)
+		}
+	}
 	if slot == command.ItemSlotBody || slot == command.ItemSlotSaddle {
 		ref, ok := e.ref.(*mobEntity)
 		if !ok {
 			return false
 		}
 		e.srv.mobsMu.Lock()
-		defer e.srv.mobsMu.Unlock()
-		name := "body"
+		name, wire := "body", protocol.EquipBody
 		if slot == command.ItemSlotSaddle {
-			name = "saddle"
+			name, wire = "saddle", protocol.EquipSaddle
 		}
 		if !ref.mob.TakesInSlot(name, stack) {
+			e.srv.mobsMu.Unlock()
 			return false
 		}
-		if slot == command.ItemSlotBody {
-			ref.mob.SetEquipment(protocol.EquipBody, stack)
-		} else {
-			ref.mob.SetEquipment(protocol.EquipSaddle, stack)
-		}
+		old := ref.mob.EquipmentSlot(wire)
+		ref.mob.SetEquipment(wire, stack)
+		m := ref.mob
+		fx := equipFx{x: m.X, y: m.Y, z: m.Z, silent: m.Silent, ctx: rules.GameEventContext{Mob: ref.uuid}}
+		e.srv.mobsMu.Unlock()
+		e.srv.slotEventFeedback(ref.w, old, stack, fx)
 		return true
 	}
 	if slot < command.ItemSlotMainHand || slot > command.ItemSlotHead || !itemSlotAccepts(slot, stack) {
@@ -769,6 +777,27 @@ func (e *entitySnapshot) SetItemIn(slot command.ItemSlot, stack protocol.ItemSta
 		return true
 	}
 	return false
+}
+
+// setMannequinSaddle fills a mannequin's saddle slot, which takes only a
+// saddle, telling watchers.
+// vanilla: LivingEntity.createEquipmentSlotAccess
+func (e *entitySnapshot) setMannequinSaddle(ref *mannequinEntity, stack protocol.ItemStack) bool {
+	if !itemSlotAccepts(command.ItemSlotSaddle, stack) {
+		return false
+	}
+	e.srv.mannequinsMu.Lock()
+	m := ref.mannequin
+	old := m.Saddle
+	m.Saddle = stack
+	slots := mannequinEquipmentNow(m)
+	fx := equipFx{x: m.X, y: m.Y, z: m.Z, silent: ref.look.silent}
+	watchers, w := trackedWatchers(ref.tracked), ref.w
+	e.srv.mannequinsMu.Unlock()
+	e.srv.tellWatchers(w, watchers, []outbound{{id: protocol.IDPlayEntityEquipment,
+		data: equipmentEntriesPayload(m.ID, slots[:], []int{protocol.EquipSaddle})}})
+	e.srv.slotEventFeedback(w, old, stack, fx)
+	return true
 }
 
 // tellItemWriteLocked tells viewers about a write to it.item.Stack, made with
