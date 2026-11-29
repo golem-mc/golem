@@ -7,6 +7,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/advancement"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
 )
 
@@ -56,10 +57,13 @@ func BenchmarkSaveAllDirty(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; b.Loop(); i++ {
 		b.StopTimer()
-		block := [2]string{"stone", "dirt"}[i%2] // a different block each time, so the chunk is dirty
+		state := registry.BlockStone.DefaultState()
+		if i%2 == 1 {
+			state = registry.BlockDirt.DefaultState() // a different block each time, so the chunk is dirty
+		}
 		for x := -radius; x <= radius; x++ {
 			for z := -radius; z <= radius; z++ {
-				s.RunRconLine(fmt.Sprintf("setblock %d %d %d %s", x*16, world.GroundLevel+5, z*16, block))
+				w.SetBlock(x*16, world.GroundLevel+5, z*16, state)
 			}
 		}
 		b.StartTimer()
