@@ -217,23 +217,33 @@ func (s *Server) armorStandRamTargets() map[*world.World][]entity.StandTarget {
 	// the stands were made, which their IDs follow.
 	slices.Sort(keys)
 	byWorld := make(map[*world.World][]entity.StandTarget)
+	var (
+		cur     *world.World
+		targets []entity.StandTarget
+	)
 	for i, k := range keys {
 		if i > 0 && k>>32 == keys[i-1]>>32 {
 			continue
 		}
 		ent := ents[uint32(k)]
+		if ent.w != cur {
+			if cur != nil {
+				byWorld[cur] = targets
+			}
+			cur, targets = ent.w, byWorld[ent.w]
+			if targets == nil {
+				targets = make([]entity.StandTarget, 0, len(keys))
+			}
+		}
 		st := ent.stand
 		minX, minY, _, maxX, maxY, _ := st.BlastBox()
 		_, ey, _ := st.EyePosition()
-		targets := byWorld[ent.w]
-		if targets == nil {
-			targets = make([]entity.StandTarget, 0, len(keys))
-		}
-		byWorld[ent.w] = append(targets, entity.StandTarget{
+		targets = append(targets, entity.StandTarget{
 			ID: st.ID, X: st.X, Y: st.Y, Z: st.Z,
 			W: maxX - minX, H: maxY - minY, Eye: ey - st.Y,
 		})
 	}
+	byWorld[cur] = targets
 	return byWorld
 }
 
