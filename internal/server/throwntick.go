@@ -325,6 +325,8 @@ func (s *Server) stepThrown(fx *thrownEffects, in *thrownTickInputs, it *thrownE
 			}
 		case entity.ThrownBurnedUp:
 			fx.fireballs.strikes = append(fx.fireballs.strikes, bulletStrike{w: it.w, id: t.ID, x: ev.X, y: ev.Y, z: ev.Z})
+		case entity.ThrownExtinguished:
+			fx.fizzles = append(fx.fizzles, burnSpot{it.w, ev.X, ev.Y, ev.Z})
 		case entity.ThrownSplashed:
 			fx.splashes = append(fx.splashes, projectileSplash{w: it.w, x: ev.X, y: ev.Y, z: ev.Z,
 				volume: ev.Volume, pitch: ev.Pitch, silent: t.Silent, owner: it.ownerUUID})

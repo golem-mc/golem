@@ -253,11 +253,13 @@ const (
 	// ThrownBurnedUp: a shulker bullet met lava and was destroyed at X, Y, Z.
 	// vanilla: LavaFluid.entityInside, ShulkerBullet.hurtServer
 	ThrownBurnedUp
+	// ThrownExtinguished: water or rain put out a burning body at X, Y, Z,
+	// which plays the extinguish sound.
+	// vanilla: Entity.playEntityOnFireExtinguishedSound
+	ThrownExtinguished
 )
 
 const (
-	// thrownLavaFireTicks is Entity.lavaIgnite's 15 seconds.
-	thrownLavaFireTicks = 300
 	// thrownBurnFireTicks is AbstractHurtingProjectile.tick's igniteForSeconds(1).
 	thrownBurnFireTicks = 20
 )
@@ -523,24 +525,33 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	// vanilla: ThrowableProjectile.tick, AbstractHurtingProjectile.tick
 	moves := [1]bodyMove{{fx: fromX, fy: fromY, fz: fromZ, tx: t.X, ty: t.Y, tz: t.Z}}
 	snow, inLava := false, false
-	walkInside(w, moves[:], t.blockBox(0, 0, 0), func(x, y, z int32, state uint16, _ int, from AABB, dx, dy, dz float64) bool {
+	var burn burnEffects
+	wasOnFire := t.FireTicks > 0
+	walkInside(w, moves[:], t.blockBox(0, 0, 0), func(x, y, z int32, state uint16, step int, from AABB, dx, dy, dz float64) bool {
 		t.VY, _ = projectileBubblePush(w, x, y, z, state, from, dx, dy, dz, t.VY, pearl, &bubbles)
-		if rules.IsPowderSnow(state) {
-			snow = true
-		} else if !inLava && !rules.IsFire(state) && sweptFluid(w, x, y, z, state, from, dx, dy, dz) == fluidLava {
-			inLava = true
+		isSnow, fire := rules.IsPowderSnow(state), rules.IsFire(state)
+		snow = snow || isSnow
+		fluid := fluidNone
+		if !isSnow && !fire {
+			fluid = sweptFluid(w, x, y, z, state, from, dx, dy, dz)
 		}
+		inLava = inLava || fluid == fluidLava
+		burn.note(step, &t.FireTicks, fire, fluid == fluidLava, fluid == fluidWater)
 		return true
 	})
 	applyFreeze(&t.TicksFrozen, snow, inLava)
 	events := splash
-	if inLava {
-		if bullet {
-			// vanilla: Entity.lavaHurt reaches ShulkerBullet.hurtServer
-			t.Dead = true
-			return append(events, ThrownEvent{Kind: ThrownBurnedUp, X: t.X, Y: t.Y, Z: t.Z})
-		}
-		t.FireTicks = max(t.FireTicks, thrownLavaFireTicks) // vanilla: Entity.lavaIgnite
+	if inLava && bullet {
+		// vanilla: Entity.lavaHurt reaches ShulkerBullet.hurtServer
+		t.Dead = true
+		return append(events, ThrownEvent{Kind: ThrownBurnedUp, X: t.X, Y: t.Y, Z: t.Z})
+	}
+	burn.flush(&t.FireTicks)
+	if h := t.blockBox(0, 0, 0); rainLandsOn(w, t.X, t.Y, t.Z, h.maxY-h.minY) {
+		t.FireTicks = 0 // vanilla: Entity.applyEffectsFromBlocks clears fire in rain
+	}
+	if wasOnFire && t.FireTicks <= 0 {
+		events = append(events, ThrownEvent{Kind: ThrownExtinguished, X: t.X, Y: t.Y, Z: t.Z})
 	}
 	// vanilla: Entity.baseTick, then AbstractHurtingProjectile.tick's ignite
 	if t.FireTicks > 0 {

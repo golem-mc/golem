@@ -44,6 +44,7 @@ type thrownEffects struct {
 	windBursts     []windBurst
 	deflects       []breezeDeflect
 	splashes       []projectileSplash
+	fizzles        []burnSpot
 	breaks         []thrownBreak
 	targetHits     []targetBlockHit
 	projectileHits []projectileBlockHit
@@ -111,6 +112,7 @@ func (fx *thrownEffects) apply(s *Server) {
 	}
 	applyEach(s, fx.bubbles, (*Server).sendBubbleSurface)
 	applyEach(s, fx.splashes, (*Server).splashProjectile)
+	applyEach(s, fx.fizzles, (*Server).fizzleVehicle)
 	applyEach(s, fx.deflects, (*Server).playBreezeDeflect)
 	applyEach(s, fx.ownerHurts, (*Server).noteOwnerHurt)
 	applyEach(s, fx.mobHits, (*Server).tellThrownMobHit)

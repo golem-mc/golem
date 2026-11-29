@@ -4,6 +4,7 @@ import (
 	"math"
 	"math/rand"
 
+	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
@@ -52,6 +53,10 @@ const (
 	FireworkHitBlock
 	// FireworkSplashed: the rocket entered water at X, Y, Z.
 	FireworkSplashed
+	// FireworkExtinguished: water or rain put out a burning rocket at X, Y, Z,
+	// which plays the extinguish sound.
+	// vanilla: Entity.playEntityOnFireExtinguishedSound
+	FireworkExtinguished
 	// FireworkHitTarget reports a body collision before the burst.
 	FireworkHitTarget
 	// FireworkDeflected: the flight met a body that turns projectiles back;
@@ -90,6 +95,8 @@ type Firework struct {
 
 	// FireTicks is remainingFireTicks; a rocket burns visibly while it is positive.
 	FireTicks int
+	// fizzled marks a burn put out by this tick's block effects.
+	fizzled bool
 	// TicksFrozen is the powder snow count, up to rules.FullyFrozenTicks; only
 	// lava takes it down.
 	// vanilla: Entity.setTicksFrozen
@@ -185,6 +192,10 @@ func (f *Firework) Step(w World, owner *ArrowTarget, carrier *FireworkCarrier, t
 		f.FireTicks--
 	}
 	events := f.step(w, owner, carrier, targets)
+	if f.fizzled {
+		f.fizzled = false
+		events = append(events, FireworkEvent{Kind: FireworkExtinguished, X: f.X, Y: f.Y, Z: f.Z})
+	}
 	if splash != nil {
 		events = append([]FireworkEvent{{Kind: FireworkSplashed, X: splash.X, Y: splash.Y, Z: splash.Z,
 			Volume: splash.Volume, Pitch: splash.Pitch}}, events...)
@@ -232,8 +243,7 @@ func (f *Firework) step(w World, owner *ArrowTarget, carrier *FireworkCarrier, t
 		}
 		if f.AttachedTo == 0 {
 			f.move(w)
-			freezeInside(w, bodyMove{fx: fromX, fy: fromY, fz: fromZ, tx: f.X, ty: f.Y, tz: f.Z},
-				AABB{-FireworkHalfWidth, 0, -FireworkHalfWidth, FireworkHalfWidth, FireworkHeight, FireworkHalfWidth}, &f.TicksFrozen)
+			f.insideBlocks(w, bodyMove{fx: fromX, fy: fromY, fz: fromZ, tx: f.X, ty: f.Y, tz: f.Z})
 		}
 		if hit, ok := sweepFireworkTargets(f, targets, owner, thrownHitMargin(f.Life+1), fromX, fromY, fromZ, toX, toY, toZ); ok {
 			if deflectsProjectile(&hit.Target, false) {
@@ -426,4 +436,33 @@ func (f *Firework) Push(vx, vy, vz float64) {
 	f.VX += vx
 	f.VY += vy
 	f.VZ += vz
+}
+
+// insideBlocks runs the block effects of the move: powder snow and lava
+// freeze, a fire block or lava lights the rocket, water and rain put it out.
+// vanilla: Entity.applyEffectsFromBlocks
+func (f *Firework) insideBlocks(w World, move bodyMove) {
+	rel := AABB{-FireworkHalfWidth, 0, -FireworkHalfWidth, FireworkHalfWidth, FireworkHeight, FireworkHalfWidth}
+	snow, lava := false, false
+	var burn burnEffects
+	wasOnFire := f.FireTicks > 0
+	walkInside(w, []bodyMove{move}, rel, func(x, y, z int32, state uint16, step int, from AABB, dx, dy, dz float64) bool {
+		isSnow, fire := rules.IsPowderSnow(state), rules.IsFire(state)
+		snow = snow || isSnow
+		fluid := fluidNone
+		if !isSnow && !fire {
+			fluid = sweptFluid(w, x, y, z, state, from, dx, dy, dz)
+		}
+		lava = lava || fluid == fluidLava
+		burn.note(step, &f.FireTicks, fire, fluid == fluidLava, fluid == fluidWater)
+		return true
+	})
+	applyFreeze(&f.TicksFrozen, snow, lava)
+	burn.flush(&f.FireTicks)
+	if rainLandsOn(w, f.X, f.Y, f.Z, FireworkHeight) {
+		f.FireTicks = 0
+	}
+	if wasOnFire && f.FireTicks <= 0 {
+		f.fizzled = true
+	}
 }

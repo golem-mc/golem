@@ -721,7 +721,7 @@ func (a *Arrow) insideBlocks(w World, fx, fy, fz float64, events []ArrowEvent) [
 		applyFreeze(&a.TicksFrozen, freeze, clearFreeze)
 		freeze, clearFreeze = false, false
 		if fireIgnite {
-			a.fireIgnite()
+			fireBlockIgnite(&a.FireTicks)
 			fireIgnite = false
 		}
 		if lavaIgnite {
@@ -921,17 +921,6 @@ func (a *Arrow) waterInertia() float64 {
 		return tridentWaterInertia
 	}
 	return arrowWaterInertia
-}
-
-// fireIgnite raises the burn counter the way a fire block does.
-// vanilla: BaseFireBlock.fireIgnite (an arrow is not a player)
-func (a *Arrow) fireIgnite() {
-	if a.FireTicks < 0 {
-		a.FireTicks++
-	}
-	if a.FireTicks >= 0 {
-		a.FireTicks = max(a.FireTicks, fireTicksFire) // vanilla: Entity.igniteForSeconds
-	}
 }
 
 // igniteForTicks is onHitEntity's igniteForSeconds(5), 100 ticks, only
