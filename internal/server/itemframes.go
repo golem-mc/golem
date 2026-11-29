@@ -103,11 +103,12 @@ func frameSliverOf(f *frameEntity) entitySliver {
 
 // snapshotFramesLocked copies the frame list into slivers grouped by
 // world. The frame lock is held.
-func (s *Server) snapshotFramesLocked() map[*world.World][]entitySliver {
+func (s *Server) snapshotFramesLocked(reach *thrownReach) map[*world.World][]entitySliver {
 	byWorld := make(map[*world.World][]entitySliver)
-	for _, f := range s.frames {
+	for f := range reachedBodies(reach, s.frames, &s.frameChunks, func(e *frameEntity) *world.World { return e.w }) {
 		byWorld[f.w] = append(byWorld[f.w], frameSliverOf(f))
 	}
+	sortSlivers(reach, byWorld)
 	return byWorld
 }
 

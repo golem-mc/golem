@@ -409,7 +409,7 @@ func (s *Server) tickClouds() {
 	})
 	defer releaseNearbyWorlds(near)
 
-	mannequins := s.mannequinTargets()
+	mannequins := s.mannequinTargets(nil)
 	lnd := &cloudLanding{mannequins: mannequins, byUUID: byUUID}
 	var (
 		// out's moves are the metadata deltas, sent after the pairings.

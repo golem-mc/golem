@@ -121,14 +121,14 @@ func (s *Server) armorStandByIDLocked(w *world.World, id int32) *armorStandEntit
 // beneath none of them. Each world's stands come back as the boxes a
 // flight's swept line may meet, the target type what tells a stand from the
 // bodies beside it. A marker holds no box to hit.
-func (s *Server) armorStandSnapshots() map[*world.World][]entity.ArrowTarget {
+func (s *Server) armorStandSnapshots(reach *thrownReach) map[*world.World][]entity.ArrowTarget {
 	s.armorStandsMu.Lock()
 	defer s.armorStandsMu.Unlock()
 	if len(s.armorStands) == 0 {
 		return nil
 	}
 	byWorld := make(map[*world.World][]entity.ArrowTarget)
-	for _, ent := range s.armorStands {
+	for ent := range reachedBodies(reach, s.armorStands, &s.standChunks, func(e *armorStandEntity) *world.World { return e.w }) {
 		if ent.stand.Dead || ent.stand.Marker {
 			continue
 		}
@@ -139,6 +139,9 @@ func (s *Server) armorStandSnapshots() map[*world.World][]entity.ArrowTarget {
 			MinX:     minX, MinY: minY, MinZ: minZ,
 			MaxX: maxX, MaxY: maxY, MaxZ: maxZ,
 		})
+	}
+	for _, ts := range byWorld {
+		sortReached(reach, ts)
 	}
 	return byWorld
 }

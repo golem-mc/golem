@@ -14,7 +14,7 @@ type mannequinTargetSnapshot struct {
 }
 
 // mannequinTargets reads living mannequins before the projectile locks are taken.
-func (s *Server) mannequinTargets() mannequinTargetSnapshot {
+func (s *Server) mannequinTargets(reach *thrownReach) mannequinTargetSnapshot {
 	s.lockTick(&s.mannequinsMu)
 	defer s.unlockTick(&s.mannequinsMu)
 	if len(s.mannequins) == 0 {
@@ -24,7 +24,7 @@ func (s *Server) mannequinTargets() mannequinTargetSnapshot {
 		byWorld: make(map[*world.World][]entity.ArrowTarget),
 		byID:    make(map[int32]*mannequinEntity, len(s.mannequins)),
 	}
-	for _, ent := range s.mannequins {
+	for ent := range reachedBodies(reach, s.mannequins, &s.mannequinChunks, func(e *mannequinEntity) *world.World { return e.w }) {
 		m := ent.mannequin
 		if m.Dead || m.Dying() {
 			continue
@@ -35,6 +35,9 @@ func (s *Server) mannequinTargets() mannequinTargetSnapshot {
 			EntityID: m.ID, Type: protocol.EntityTypeMannequin,
 			MinX: minX, MinY: minY, MinZ: minZ, MaxX: maxX, MaxY: maxY, MaxZ: maxZ,
 		})
+	}
+	for _, ts := range snapshot.byWorld {
+		sortReached(reach, ts)
 	}
 	return snapshot
 }

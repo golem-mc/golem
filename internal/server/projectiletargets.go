@@ -18,27 +18,30 @@ type projectileTargetSnapshots struct {
 	knots       map[*world.World][]entitySliver
 }
 
-func (s *Server) readProjectileTargetSnapshots() projectileTargetSnapshots {
+// readProjectileTargetSnapshots reads the bodies reach names, every one when
+// it is nil.
+func (s *Server) readProjectileTargetSnapshots(reach *thrownReach) projectileTargetSnapshots {
 	in := projectileTargetSnapshots{
-		crystals:   s.endCrystalSnapshots(),
-		cushions:   s.cushionSnapshots(),
-		stands:     s.armorStandSnapshots(),
-		mannequins: s.mannequinTargets(),
+		crystals:   s.endCrystalSnapshots(reach),
+		cushions:   s.cushionSnapshots(reach),
+		stands:     s.armorStandSnapshots(reach),
+		mannequins: s.mannequinTargets(reach),
 	}
 	s.lockTick(&s.paintingsMu)
-	in.paintings = s.snapshotPaintingsLocked()
+	in.paintings = s.snapshotPaintingsLocked(reach)
 	s.unlockTick(&s.paintingsMu)
 	s.lockTick(&s.framesMu)
-	in.frames = s.snapshotFramesLocked()
+	in.frames = s.snapshotFramesLocked(reach)
 	s.unlockTick(&s.framesMu)
 	s.lockTick(&s.knotsMu)
 	in.knots = make(map[*world.World][]entitySliver)
-	for _, k := range s.knots {
+	for k := range reachedBodies(reach, s.knots, &s.knotChunks, func(e *knotEntity) *world.World { return e.w }) {
 		in.knots[k.w] = append(in.knots[k.w], knotSliverOf(k))
 	}
+	sortSlivers(reach, in.knots)
 	s.unlockTick(&s.knotsMu)
 	s.lockTick(&s.arrowsMu)
-	in.projectiles = s.snapshotProjectileTargetsLocked()
+	in.projectiles = s.snapshotProjectileTargetsLocked(reach)
 	s.unlockTick(&s.arrowsMu)
 	return in
 }
