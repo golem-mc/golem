@@ -25,8 +25,17 @@ func TestPlayerTeleportingNextToAParkedFluidTickLetsItFlow(t *testing.T) {
 	servertest.RunTicks(t, srv, 10)
 	expectAirAt(t, srv, 71, 64, 8, "before the teleport")
 	c.ChatCommand("tp @s 70 70 8")
-	servertest.RunTicks(t, srv, 12)
-	if name, _ := servertest.StateProps(srv.BlockAt(71, 64, 8)); name != "minecraft:water" {
-		t.Fatalf("cell beside the source = %s after the player arrived, want water", name)
+	// The command arrives on the connection's own schedule, so tick until the
+	// water flows; it cannot before the player is in range.
+	flowed := func() bool {
+		name, _ := servertest.StateProps(srv.BlockAt(71, 64, 8))
+		return name == "minecraft:water"
 	}
+	for range 400 {
+		if flowed() {
+			return
+		}
+		servertest.RunTicks(t, srv, 1)
+	}
+	t.Fatal("water beside the source did not appear after the player arrived")
 }
