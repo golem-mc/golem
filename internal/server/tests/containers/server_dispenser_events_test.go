@@ -10,7 +10,8 @@ import (
 
 // TestADispenserBehaviourPostsItsGameEvent runs each behaviour beside a sculk
 // sensor and reads the frequency of the last vibration it heard.
-// vanilla: DispenseItemBehavior, BucketItem.playEmptySound, BlockItem.place
+// vanilla: DispenseItemBehavior (a water bottle on a convertible_to_mud block
+// posts fluid_place; a glass bottle has no mud path), BucketItem.playEmptySound, BlockItem.place
 func TestADispenserBehaviourPostsItsGameEvent(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -28,11 +29,16 @@ func TestADispenserBehaviourPostsItsGameEvent(t *testing.T) {
 		{"minecraft:powder_snow_bucket", "", 13},
 		{"minecraft:glass_bottle", "minecraft:water", 12},
 		{"minecraft:glass_bottle", "minecraft:bee_nest", 12},
+		{"minecraft:potion", "minecraft:dirt", 13},
 	} {
 		t.Run(tc.item, func(t *testing.T) {
 			t.Parallel()
 			srv, w := servertest.Dispensing(t)
-			if !srv.SetInventoryAt(4, 64, 0, 0, servertest.ItemStack(t, tc.item, 1)) {
+			stack := servertest.ItemStack(t, tc.item, 1)
+			if tc.item == "minecraft:potion" {
+				stack = servertest.PotionBottle(t, tc.item, "minecraft:water")
+			}
+			if !srv.SetInventoryAt(4, 64, 0, 0, stack) {
 				t.Fatal("the dispenser has no block entity to fill")
 			}
 			w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:redstone_block", 1))
