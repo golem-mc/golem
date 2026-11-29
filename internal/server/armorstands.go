@@ -146,43 +146,107 @@ func (s *Server) armorStandSnapshots(reach *thrownReach) map[*world.World][]enti
 	return byWorld
 }
 
-// armorStandRamTargets reads each world's visible stands under the stands
-// lock, before the mob lock, as the targets a goat's ram may pick. A marker,
-// invisible or invulnerable stand is no target. Nil when there is none.
-// vanilla: LivingEntity.canBeSeenAsEnemy, ArmorStand.canBeSeenByAnyone
+// goatSensorReach is how far from a goat a stand can matter, in blocks: the
+// 16-block sensor box plus the half widths of a goat and a stand.
+// vanilla: NearestLivingEntitySensor
+const goatSensorReach = 16.7
+
+// armorStandRamTargets reads the visible stands near each goat under the
+// stands lock, before the mob lock, as the targets a goat's ram may pick. A
+// marker, invisible or invulnerable stand is no target. Stands keep their
+// list order, which the goals' nearest-target ties read. Nil when there is
+// none.
+// vanilla: LivingEntity.canBeSeenAsEnemy, ArmorStand.canBeSeenByAnyone,
+// NearestLivingEntitySensor
 func (s *Server) armorStandRamTargets() map[*world.World][]entity.StandTarget {
-	var goatWorlds map[*world.World]bool
+	var goatAreas map[*world.World][][2]float64
 	s.lockTick(&s.mobsMu)
 	for _, dim := range s.allDims() {
-		if dim.mobs.goats > 0 {
-			if goatWorlds == nil {
-				goatWorlds = make(map[*world.World]bool)
-			}
-			goatWorlds[dim.w] = true
+		if dim.mobs.goats == 0 {
+			continue
 		}
+		if goatAreas == nil {
+			goatAreas = make(map[*world.World][][2]float64)
+		}
+		var areas [][2]float64
+		for _, m := range dim.mobs.herd {
+			if m.Type != entity.TypeGoat {
+				continue
+			}
+			areas = append(areas, [2]float64{m.X, m.Z})
+		}
+		goatAreas[dim.w] = areas
 	}
 	s.unlockTick(&s.mobsMu)
-	if goatWorlds == nil {
+	if goatAreas == nil {
 		return nil
 	}
 	s.armorStandsMu.Lock()
 	defer s.armorStandsMu.Unlock()
-	var byWorld map[*world.World][]entity.StandTarget
-	for _, ent := range s.armorStands {
+	// keys pack a stand's ID over its place in ents, so that sorting plain
+	// integers puts ents in ID order.
+	ents := make([]*armorStandEntity, 0, 512)
+	keys := make([]uint64, 0, 512)
+	var (
+		w *world.World
+		g [2]float64
+	)
+	visit := func(ent *armorStandEntity) bool {
 		st := ent.stand
-		if !goatWorlds[ent.w] || st.Dead || st.Marker || st.Invisible || st.Invulnerable {
+		if math.Abs(st.X-g[0]) <= goatSensorReach && math.Abs(st.Z-g[1]) <= goatSensorReach &&
+			ent.w == w && !st.Dead && !st.Marker && !st.Invisible && !st.Invulnerable {
+			keys = append(keys, uint64(uint32(st.ID))<<32|uint64(len(ents)))
+			ents = append(ents, ent)
+		}
+		return true
+	}
+	for w = range goatAreas {
+		for _, g = range goatAreas[w] {
+			area := chunkArea{
+				world.ChunkOf(g[0] - goatSensorReach), world.ChunkOf(g[1] - goatSensorReach),
+				world.ChunkOf(g[0] + goatSensorReach), world.ChunkOf(g[1] + goatSensorReach),
+			}
+			for z := area.minZ; z <= area.maxZ; z++ {
+				for x := area.minX; x <= area.maxX; x++ {
+					s.standChunks.Visit(world.ChunkPos{X: x, Z: z}, visit)
+				}
+			}
+		}
+	}
+	if len(ents) == 0 {
+		return nil
+	}
+	// Goats whose areas overlap find a stand twice. The list is in the order
+	// the stands were made, which their IDs follow.
+	slices.Sort(keys)
+	byWorld := make(map[*world.World][]entity.StandTarget)
+	var (
+		cur     *world.World
+		targets []entity.StandTarget
+	)
+	for i, k := range keys {
+		if i > 0 && k>>32 == keys[i-1]>>32 {
 			continue
 		}
-		if byWorld == nil {
-			byWorld = make(map[*world.World][]entity.StandTarget)
+		ent := ents[uint32(k)]
+		if ent.w != cur {
+			if cur != nil {
+				byWorld[cur] = targets
+			}
+			cur, targets = ent.w, byWorld[ent.w]
+			if targets == nil {
+				targets = make([]entity.StandTarget, 0, len(keys))
+			}
 		}
+		st := ent.stand
 		minX, minY, _, maxX, maxY, _ := st.BlastBox()
 		_, ey, _ := st.EyePosition()
-		byWorld[ent.w] = append(byWorld[ent.w], entity.StandTarget{
+		targets = append(targets, entity.StandTarget{
 			ID: st.ID, X: st.X, Y: st.Y, Z: st.Z,
 			W: maxX - minX, H: maxY - minY, Eye: ey - st.Y,
 		})
 	}
+	byWorld[cur] = targets
 	return byWorld
 }
 
