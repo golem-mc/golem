@@ -664,12 +664,15 @@ func (ws worldScope) NearestPOI(types []string, x, y, z int32, radius int) (int3
 			if dx*dx+dz*dz > limit {
 				continue
 			}
-			sections := w.POISections(pos)
-			if sections == 0 {
-				continue
-			}
+			// Acquire first: the mask reads only chunks in memory, and a saved
+			// chunk is loaded here.
 			chunk, _ := w.Acquire(pos)
 			if chunk == nil {
+				continue
+			}
+			sections := w.POISections(pos)
+			if sections == 0 {
+				w.Release(pos)
 				continue
 			}
 			spot, typ, dist, ok := rules.NearestPOI(w, pos, sections, minY, maxY, x, y, z, types, limit)
