@@ -258,6 +258,21 @@ func MinecartMobSeat(m *Mob, x, y, z float64) (float64, float64, float64) {
 	return x - ax, y + MinecartSeatY - ay, z - az
 }
 
+// FixtureMobSeat is the feet of a mob riding a fixture whose passenger point
+// is (x, y, z): the point less the mob's vehicle attachment.
+// vanilla: Entity.positionRider
+func FixtureMobSeat(m *Mob, x, y, z float64) (float64, float64, float64) {
+	ax, ay, az := riderVehiclePoint(m, 0)
+	return x - ax, y - ay, z - az
+}
+
+// PassengerPoint is the world position of the mob's first passenger
+// attachment, where a rider anchored at its own feet stands.
+// vanilla: Entity.getPassengerRidingPosition
+func PassengerPoint(m *Mob) (x, y, z float64) {
+	return seatAt(m, 0, 0, 0, 0)
+}
+
 // playerVehicleY is the height of a player's vehicle attachment.
 // vanilla: Avatar.DEFAULT_VEHICLE_ATTACHMENT
 const playerVehicleY = 0.6

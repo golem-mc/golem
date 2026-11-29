@@ -109,6 +109,21 @@ func (c *client) Relation(name string) []command.Entity {
 // Relation is the entities this body stands in the named relation to.
 // vanilla: ExecuteCommand.createRelationOperations
 func (e *entitySnapshot) Relation(name string) []command.Entity {
+	out := e.relation(name)
+	switch name {
+	case "passengers":
+		out = append(out, e.srv.seatedPassengers(e)...)
+	case "vehicle":
+		if out == nil {
+			if v, ok := e.srv.seatedOn(e.ref); ok {
+				out = []command.Entity{v}
+			}
+		}
+	}
+	return out
+}
+
+func (e *entitySnapshot) relation(name string) []command.Entity {
 	s := e.srv
 	switch ref := e.ref.(type) {
 	case *mobEntity:

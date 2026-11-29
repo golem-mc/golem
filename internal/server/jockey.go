@@ -7,6 +7,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
+	"slices"
 )
 
 // Jockeys: finalizeSpawn's rolls land on the mob as an entity.JockeyKind and
@@ -150,7 +151,8 @@ func (s *Server) sendSeatNews(news []seatNews) {
 		for _, ev := range n.events {
 			s.gameEvent(ev.w, ev.event, ev.x, ev.y, ev.z, ev.context)
 		}
-		s.broadcastWorld(n.w, protocol.IDPlaySetPassengers, setPassengersPayload(n.vehicle, n.ids))
+		s.broadcastWorld(n.w, protocol.IDPlaySetPassengers,
+			setPassengersPayload(n.vehicle, slices.Concat(n.ids, s.fixtureRiderIDs(n.vehicle))))
 	}
 }
 

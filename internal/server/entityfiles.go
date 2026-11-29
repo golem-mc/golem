@@ -396,7 +396,7 @@ func (s *Server) sweepDepartingEntities() []departure {
 		}
 		out = append(out, departure{
 			kind: departingFixture, w: ent.w, pos: pos,
-			tag: fixtureTag(ent), fixture: ent,
+			tag: fixtureSaveTag(ent), fixture: ent,
 		})
 		return false
 	}, fixtureTracker.unfile)
@@ -554,7 +554,7 @@ func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag 
 		if ent.dead {
 			return nil, 0, 0, nil
 		}
-		return ent.w, ent.x, ent.z, fixtureTag(ent)
+		return ent.w, ent.x, ent.z, fixtureSaveTag(ent)
 	})
 	s.fixturesMu.Unlock()
 
