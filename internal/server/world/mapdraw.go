@@ -150,11 +150,13 @@ func renderMapFace(w *World, data *MapData, holderX, holderZ float64, due func(i
 						x, z := int32(areaX+dx), int32(areaZ+dz)
 						columnY := w.SurfaceHeight(x, z) + 1
 						var state uint16
+						var mc byte
 						if columnY > minY {
 							for {
 								columnY--
 								state = w.BlockAt(x, columnY, z)
-								if registry.BlockMapColor(state) != mapColorNone || columnY <= minY {
+								mc = registry.BlockMapColor(state)
+								if mc != mapColorNone || columnY <= minY {
 									break
 								}
 							}
@@ -169,12 +171,14 @@ func renderMapFace(w *World, data *MapData, holderX, holderZ float64, due func(i
 									}
 								}
 								state = correctFluidState(state)
+								mc = registry.BlockMapColor(state)
 							}
 						} else {
 							state = registry.BlockBedrock.DefaultState()
+							mc = registry.BlockMapColor(state)
 						}
 						averageAreaHeight += float64(columnY) / float64(scale*scale)
-						add(registry.BlockMapColor(state), 1)
+						add(mc, 1)
 					}
 				}
 			}

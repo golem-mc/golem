@@ -1199,22 +1199,3 @@ var mapColorRuns = []struct {
 	{35721, 0},
 	{35722, 7},
 }
-
-// BlockMapColor returns the MapColor palette id of a block state; 0 is
-// the palette's NONE. An ID past the end of the table is NONE too, the
-// way an unknown block reads.
-func BlockMapColor(state uint16) byte {
-	lo, hi := 0, len(mapColorRuns)
-	for lo < hi {
-		mid := (lo + hi) / 2
-		if state > mapColorRuns[mid].to {
-			lo = mid + 1
-		} else {
-			hi = mid
-		}
-	}
-	if lo < len(mapColorRuns) {
-		return mapColorRuns[lo].color
-	}
-	return 0
-}
