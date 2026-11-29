@@ -209,7 +209,8 @@ func (s *Server) standFixtureRiders(w *world.World, vehicle uuid.UUID, x, y, z f
 
 // seatVehicle is a body a fixture can ride, with its passenger point.
 type seatVehicle struct {
-	snap    *entitySnapshot
+	id      int32
+	ref     any
 	x, y, z float64
 }
 
@@ -217,8 +218,17 @@ type seatVehicle struct {
 // its passengers are attached at: a mob's own attachment, otherwise the top
 // of its box. vanilla: Entity.getPassengerRidingPosition
 func (s *Server) seatPoint(w *world.World, identity uuid.UUID) (seatVehicle, bool) {
-	dim := s.dimensionOfWorld(w).name
-	for _, e := range (worldScope{srv: s}).Entities(command.EntityQuery{UUID: &identity, Dimension: dim}) {
+	dim := s.dimensionOfWorld(w)
+	// A mob is the common vehicle: find it by its index, not a world query.
+	s.mobsMu.Lock()
+	if ent, _ := s.mobByUUIDLocked(identity, dim); ent != nil && ent.w == w {
+		x, y, z := entity.PassengerPoint(ent.mob)
+		id := ent.mob.ID
+		s.mobsMu.Unlock()
+		return seatVehicle{id, ent, x, y, z}, true
+	}
+	s.mobsMu.Unlock()
+	for _, e := range (worldScope{srv: s}).Entities(command.EntityQuery{UUID: &identity, Dimension: dim.name}) {
 		snap, ok := e.(*entitySnapshot)
 		if !ok {
 			continue
@@ -227,9 +237,9 @@ func (s *Server) seatPoint(w *world.World, identity uuid.UUID) (seatVehicle, boo
 			s.mobsMu.Lock()
 			x, y, z := entity.PassengerPoint(ent.mob)
 			s.mobsMu.Unlock()
-			return seatVehicle{snap, x, y, z}, true
+			return seatVehicle{snap.id, snap.ref, x, y, z}, true
 		}
-		return seatVehicle{snap, snap.pos.X, snap.box[4], snap.pos.Z}, true
+		return seatVehicle{snap.id, snap.ref, snap.pos.X, snap.box[4], snap.pos.Z}, true
 	}
 	return seatVehicle{}, false
 }
@@ -326,7 +336,7 @@ func (s *Server) tickSeats() {
 			continue
 		}
 		s.fixturesMu.Lock()
-		r.ent.vehicleID = v.snap.id
+		r.ent.vehicleID = v.id
 		moved := r.ent.x != v.x || r.ent.y != v.y || r.ent.z != v.z
 		yaw, pitch := r.ent.yaw, r.ent.pitch
 		s.fixturesMu.Unlock()
@@ -335,7 +345,7 @@ func (s *Server) tickSeats() {
 		}
 		g := byVehicle[r.vehicle]
 		if g == nil {
-			g = &seatGroup{vehicle: r.vehicle, id: v.snap.id, w: r.ent.w, ref: v.snap.ref}
+			g = &seatGroup{vehicle: r.vehicle, id: v.id, w: r.ent.w, ref: v.ref}
 			byVehicle[r.vehicle] = g
 			groups = append(groups, g)
 		}
@@ -448,7 +458,7 @@ func (s *Server) releaseFixtureRider(ent *fixtureEntity) {
 	if !ok {
 		return
 	}
-	g := &seatGroup{vehicle: vehicle, id: v.snap.id, w: w, ref: v.snap.ref}
+	g := &seatGroup{vehicle: vehicle, id: v.id, w: w, ref: v.ref}
 	s.fixturesMu.Lock()
 	for _, other := range s.fixtures {
 		if other.vehicle == vehicle && !other.dead {
@@ -527,11 +537,10 @@ func (s *Server) seatedOn(ref any) (command.Entity, bool) {
 	if identity == uuid.Nil {
 		return nil, false
 	}
-	v, ok := s.seatPoint(w, identity)
-	if !ok {
-		return nil, false
+	for _, e := range (worldScope{srv: s}).Entities(command.EntityQuery{UUID: &identity, Dimension: s.dimensionOfWorld(w).name}) {
+		return e, true
 	}
-	return v.snap, true
+	return nil, false
 }
 
 // seatedPassengers are the fixtures riding the body, and the mobs sitting on
