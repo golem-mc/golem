@@ -44,6 +44,8 @@ type Mannequin struct {
 	HealthWrites      uint64
 	MainHand, OffHand protocol.ItemStack
 	Worn              [4]protocol.ItemStack // feet, legs, chest, head
+	// Saddle is the saddle slot; only a command or data write fills it.
+	Saddle protocol.ItemStack
 	// Dead is the mannequin removed; a dying one has Health 0 and counts
 	// DeathTime up until it is.
 	Dead bool

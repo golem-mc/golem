@@ -97,16 +97,16 @@ func mannequinPairing(ent *mannequinEntity) []outbound {
 	})
 	packets := spawnAndMetadata(spawn, mannequinMetadataPayload(ent, false))
 	packets = append(packets, outbound{id: protocol.IDPlayUpdateAttributes, data: attributesPayload(m.ID, m.Attributes.Syncable())})
-	var used [6]int
+	var used [8]int
 	n := 0
-	for slot, stack := range [...]*protocol.ItemStack{&m.MainHand, &m.OffHand, &m.Worn[0], &m.Worn[1], &m.Worn[2], &m.Worn[3]} {
+	slots := mannequinEquipmentNow(m)
+	for slot, stack := range slots {
 		if !stack.Empty() {
 			used[n] = slot
 			n++
 		}
 	}
 	if n > 0 {
-		slots := mannequinEquipmentNow(m)
 		packets = append(packets, outbound{id: protocol.IDPlayEntityEquipment, data: equipmentEntriesPayload(m.ID, slots[:], used[:n])})
 	}
 	return packets
@@ -529,9 +529,10 @@ func mannequinHeadPayload(id int32, yaw float32) []byte {
 	return b.Bytes()
 }
 
-// mannequinEquipmentNow returns held and worn equipment in wire-slot order.
-func mannequinEquipmentNow(m *entity.Mannequin) [6]protocol.ItemStack {
-	return [6]protocol.ItemStack{m.MainHand, m.OffHand, m.Worn[0], m.Worn[1], m.Worn[2], m.Worn[3]}
+// mannequinEquipmentNow returns held and worn equipment in wire-slot order;
+// slot 6 (body) stays empty.
+func mannequinEquipmentNow(m *entity.Mannequin) [protocol.EquipSaddle + 1]protocol.ItemStack {
+	return [protocol.EquipSaddle + 1]protocol.ItemStack{m.MainHand, m.OffHand, m.Worn[0], m.Worn[1], m.Worn[2], m.Worn[3], protocol.EquipSaddle: m.Saddle}
 }
 
 // nameMannequin gives a mannequin in reach the name of a name tag, reporting

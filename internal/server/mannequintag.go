@@ -7,6 +7,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
+	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
 )
 
@@ -71,6 +72,9 @@ func mannequinTagAs(ent *mannequinEntity, id string) *nbt.OrderedCompound {
 	})
 	equipment := &nbt.OrderedCompound{}
 	writeHeldEquipment(equipment, m.MainHand, m.OffHand, m.Worn)
+	if !m.Saddle.Empty() {
+		equipment.Set("saddle", registry.StackTag(m.Saddle))
+	}
 	if len(equipment.Entries()) > 0 {
 		tag.Set("equipment", equipment)
 	}
@@ -153,6 +157,7 @@ func applyMannequinTag(ent *mannequinEntity, compound nbt.Compound) bool {
 	ent.look = entityLookOf(compound)
 	equipment, _ := nbt.Get[nbt.Compound](compound, "equipment")
 	m.MainHand, m.OffHand, m.Worn = heldEquipmentOf(equipment)
+	m.Saddle = entity.StoredSlot(equipment, "saddle")
 	if health, named := nbt.FloatField(compound, "Health"); named {
 		m.SetHealth(max(0, float64(health)))
 	}

@@ -157,6 +157,21 @@ func (s *Server) slotEquipFeedback(w *world.World, wire int, old, now protocol.I
 	s.equipFeedback(w, eq, fx)
 }
 
+// slotEventFeedback posts the equip event for a slot with no sound of its own
+// (body, saddle) going from old to now: unequip when it ends with no
+// equippable. Silence mutes only the sound, never the event.
+// vanilla: LivingEntity.onEquipItem
+func (s *Server) slotEventFeedback(w *world.World, old, now protocol.ItemStack, fx equipFx) {
+	if old.Same(now) {
+		return
+	}
+	event := rules.GameEventEquip
+	if _, ok := registry.StackEquippable(now); !ok || now.Empty() {
+		event = rules.GameEventUnequip
+	}
+	s.gameEvent(w, event, fx.x, fx.y, fx.z, fx.ctx)
+}
+
 // armorChanged tells the world about a player's armour slot (window slots
 // 5-8) going from old to now: the new piece's equip sound, and the equip or
 // unequip event. The wearer's own client plays nothing, so the sound goes to
