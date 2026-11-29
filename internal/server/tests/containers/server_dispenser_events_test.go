@@ -23,6 +23,10 @@ func TestADispenserBehaviourPostsItsGameEvent(t *testing.T) {
 		{"minecraft:flint_and_steel", "", 13},
 		{"minecraft:pig_spawn_egg", "", 14},
 		{"minecraft:tnt", "", 14},
+		{"minecraft:axolotl_bucket", "", 14},
+		{"minecraft:powder_snow_bucket", "", 13},
+		{"minecraft:glass_bottle", "minecraft:water", 12},
+		{"minecraft:glass_bottle", "minecraft:bee_nest", 12},
 	} {
 		t.Run(tc.item, func(t *testing.T) {
 			t.Parallel()
@@ -40,7 +44,7 @@ func TestADispenserBehaviourPostsItsGameEvent(t *testing.T) {
 			// The sensor stands after the player's own placement, so only the
 			// dispense is left to be heard.
 			if tc.target != "" {
-				srv.SetBlock(4, 64, 1, servertest.MustState(t, tc.target, map[string]string{"level": "0"}))
+				srv.SetBlock(4, 64, 1, servertest.MustState(t, tc.target, targetProps(tc.target)))
 			}
 			srv.SetBlock(7, 64, 0, registry.BlockStates["minecraft:sculk_sensor"])
 			srv.TickPhysics(8)
@@ -51,4 +55,12 @@ func TestADispenserBehaviourPostsItsGameEvent(t *testing.T) {
 			}
 		})
 	}
+}
+
+// targetProps are the properties of the block standing in the target cell.
+func targetProps(name string) map[string]string {
+	if name == "minecraft:bee_nest" {
+		return map[string]string{"facing": "north", "honey_level": "5"}
+	}
+	return map[string]string{"level": "0"}
 }

@@ -263,9 +263,10 @@ func (c *client) bucketChange(x, y, z int32, state uint16, sound registry.Sound,
 // dropping what it washes out. The same source already there still counts
 // as a pour with sound. A waterloggable block takes the water into its own
 // cell; the dispenser's nil user never sneaks and is never creative. It
-// reports whether it poured.
+// posts fluid_place unless event is false (a mob bucket posts entity_place
+// instead), and reports whether it poured.
 // vanilla: DispenserBlock's bucket behavior, BucketItem.emptyContents
-func (s *Server) pourFluidAt(w *world.World, x, y, z int32, fluid fluidKind) bool {
+func (s *Server) pourFluidAt(w *world.World, x, y, z int32, fluid fluidKind, event bool) bool {
 	old := w.BlockAt(x, y, z)
 	same := old == fluid.source
 	logged, ownCell := rules.CanPlaceLiquid(fluid.block, old, false, false)
@@ -297,7 +298,9 @@ func (s *Server) pourFluidAt(w *world.World, x, y, z int32, fluid fluidKind) boo
 	s.broadcastSoundID(w,
 		fluid.emptySound, fluid.emptyCategory(),
 		float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1.0, 1.0)
-	s.cellEvent(w, rules.GameEventFluidPlace, x, y, z)
+	if event {
+		s.cellEvent(w, rules.GameEventFluidPlace, x, y, z)
+	}
 
 	if !same {
 		s.blockChanged(w, x, y, z, old)

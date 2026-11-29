@@ -413,7 +413,7 @@ func (s *Server) dispenseFluidBucket(w *world.World, visit dispenseVisit, d worl
 	if mobBucket {
 		pour = mobBucketPour(item)
 	}
-	if pour.source != 0 && s.pourFluidAt(w, tx, ty, tz, pour) {
+	if pour.source != 0 && s.pourFluidAt(w, tx, ty, tz, pour, !mobBucket) {
 		if mobBucket {
 			// vanilla: DispenseItemBehavior.filledBucketBehavior, MobBucketItem.checkExtraContent
 			s.releaseBucketMob(s.dimensionOfWorld(w), visit.taken, float64(tx)+0.5, float64(ty), float64(tz)+0.5)
@@ -647,6 +647,7 @@ func (s *Server) dispenseGlassBottle(w *world.World, visit dispenseVisit, d worl
 	if state, full := rules.FullHiveAt(w, tx, ty, tz); full {
 		filled = swapInto(registry.ItemHoneyBottle)
 		s.releaseHiveAndResetHoney(w, tx, ty, tz, state)
+		s.cellEvent(w, rules.GameEventFluidPickup, d.X, d.Y, d.Z)
 	} else if world.HoldsWater(w.BlockAt(tx, ty, tz)) {
 		filled, _ = waterBottle()
 		s.cellEvent(w, rules.GameEventFluidPickup, d.X, d.Y, d.Z)
