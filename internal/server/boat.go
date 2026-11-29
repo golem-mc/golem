@@ -2441,6 +2441,83 @@ func (s *Server) boatSnapshots() (byWorld map[*world.World][]entity.ArrowTarget,
 	return byWorld, ids, roots
 }
 
+// hullReach is a world's box a flight may meet hulls in.
+type hullReach struct {
+	w   *world.World
+	box [6]float64
+}
+
+// boatSnapshotsNear is boatSnapshots with the hull boxes cut to the chunks
+// the reaches cover; roots still names every passenger of every hull, as
+// owners and mobs are looked up wherever they ride. Reaches too wide for the
+// chunk indexes read every hull.
+func (s *Server) boatSnapshotsNear(reaches []hullReach) (byWorld map[*world.World][]entity.ArrowTarget, ids map[int32]bool, roots map[int32]int32) {
+	areas := make([]chunkArea, len(reaches))
+	total := int64(0)
+	for i := range reaches {
+		a, ok := chunkAreaOf(&reaches[i].box)
+		total += int64(a.maxX-a.minX+1) * int64(a.maxZ-a.minZ+1)
+		if !ok || total > 256 {
+			return s.boatSnapshots()
+		}
+		areas[i] = a
+	}
+	byWorld = make(map[*world.World][]entity.ArrowTarget)
+	ids = make(map[int32]bool)
+	add := func(w *world.World, t entity.ArrowTarget) {
+		if !ids[t.EntityID] {
+			ids[t.EntityID] = true
+			byWorld[w] = append(byWorld[w], t)
+		}
+	}
+	root := func(id, hull int32) {
+		if roots == nil {
+			roots = make(map[int32]int32)
+		}
+		roots[id] = hull
+	}
+	s.boatsMu.Lock()
+	for _, it := range s.boats {
+		if it.boat.Dead {
+			continue
+		}
+		for _, p := range it.passengers {
+			if p.c != nil {
+				root(p.c.player.EntityID, it.boat.ID)
+			} else if p.ent != nil {
+				root(p.ent.mob.ID, it.boat.ID)
+			}
+		}
+	}
+	for i, r := range reaches {
+		bodiesInChunks(&s.boatChunks, nil, &areas[i], func(it *boatEntity) bool {
+			if it.w == r.w && !it.boat.Dead {
+				add(it.w, entity.BoatTarget(it.boat.ID, it.entityTypeID(), it.boat))
+			}
+			return true
+		})
+	}
+	s.boatsMu.Unlock()
+	s.minecartsMu.Lock()
+	for _, it := range s.minecarts {
+		if !it.cart.Dead {
+			for _, p := range it.passengers {
+				root(p.player.EntityID, it.cart.ID)
+			}
+		}
+	}
+	for i, r := range reaches {
+		bodiesInChunks(&s.minecartChunks, nil, &areas[i], func(it *minecartEntity) bool {
+			if it.w == r.w && !it.cart.Dead {
+				add(it.w, entity.MinecartTarget(it.cart.ID, it.entityTypeID(), it.cart))
+			}
+			return true
+		})
+	}
+	s.minecartsMu.Unlock()
+	return byWorld, ids, roots
+}
+
 // boatHullSnapshots is boatSnapshots over the boats alone.
 func (s *Server) boatHullSnapshots() (byWorld map[*world.World][]entity.ArrowTarget, ids map[int32]bool, roots map[int32]int32) {
 	s.boatsMu.Lock()

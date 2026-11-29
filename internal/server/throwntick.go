@@ -135,9 +135,19 @@ func (s *Server) readThrownTickInputs(in *thrownTickInputs) {
 	}
 	s.lockTick(&s.arrowsMu)
 	flying := len(s.thrown) > 0
+	reaches := make([]hullReach, 0, len(s.thrown))
+	for _, it := range s.thrown {
+		// A potion's splash and a bullet's steering reach beyond the box.
+		box := it.throwable.MoveBox()
+		for i := range 3 {
+			box[i] -= 5
+			box[i+3] += 5
+		}
+		reaches = append(reaches, hullReach{w: it.w, box: box})
+	}
 	s.unlockTick(&s.arrowsMu)
 	if flying {
-		in.boatsByWorld, in.boatsByID, in.boatRoots = s.boatSnapshots()
+		in.boatsByWorld, in.boatsByID, in.boatRoots = s.boatSnapshotsNear(reaches)
 		in.projectileTargetSnapshots = s.readProjectileTargetSnapshots()
 	}
 }
