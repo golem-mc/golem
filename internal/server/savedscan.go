@@ -3,6 +3,7 @@ package server
 import (
 	"sync"
 
+	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/google/uuid"
@@ -84,6 +85,22 @@ func sweepSaved[E any](list []E, keep func(E) bool, drop func(E)) []E {
 	}
 	clear(list[len(alive):])
 	return alive
+}
+
+// anyInUnloaded reports whether a body is filed in a chunk its world no longer
+// holds. It checks each occupied chunk once per world instead of each body,
+// so a kind that keeps everything else skips its sweep when it returns false.
+// The caller holds the index's lock.
+func anyInUnloaded[B any](ix *entity.ChunkIndex[B], worldOf func(B) *world.World) bool {
+	var last *world.World
+	var lastPos world.ChunkPos
+	loaded := true
+	return ix.AnyBody(func(pos world.ChunkPos, b B) bool {
+		if w := worldOf(b); w != last || pos != lastPos {
+			last, lastPos, loaded = w, pos, w.ChunkLoaded(pos)
+		}
+		return !loaded
+	})
 }
 
 // sweepKind makes a per-kind sweep: under the kind's lock it keeps the bodies

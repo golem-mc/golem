@@ -204,6 +204,7 @@ func (s *Server) seatMobOnBoat(ent *mobEntity, it *boatEntity, sendEvent bool) b
 		return false
 	}
 	it.passengers = append(it.passengers, &boatPassenger{ent: ent})
+	hullRidersChanged()
 	s.mobsMu.Lock()
 	x, y, z := it.mobSeatOf(len(it.passengers), len(it.passengers)-1, ent.mob)
 	s.mobsMu.Unlock()

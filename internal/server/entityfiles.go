@@ -156,57 +156,65 @@ func (s *Server) sweepDepartingEntities() []departure {
 		return false
 	}, arrowTracker.unfile)
 
-	s.thrown = sweepSaved(s.thrown, func(it *thrownEntity) bool {
-		pos := world.ChunkPos{X: world.ChunkOf(it.throwable.X), Z: world.ChunkOf(it.throwable.Z)}
-		if it.throwable.Dead || !thrownIsSaved(it) || it.w.ChunkLoaded(pos) {
-			return true
-		}
-		out = append(out, departure{
-			kind: departingThrown, w: it.w, pos: pos,
-			tag: thrownTag(it), thrown: it,
-		})
-		return false
-	}, thrownTracker.unfile)
+	if anyInUnloaded(&s.thrownChunks, func(it *thrownEntity) *world.World { return it.w }) {
+		s.thrown = sweepSaved(s.thrown, func(it *thrownEntity) bool {
+			pos := world.ChunkPos{X: world.ChunkOf(it.throwable.X), Z: world.ChunkOf(it.throwable.Z)}
+			if it.throwable.Dead || !thrownIsSaved(it) || it.w.ChunkLoaded(pos) {
+				return true
+			}
+			out = append(out, departure{
+				kind: departingThrown, w: it.w, pos: pos,
+				tag: thrownTag(it), thrown: it,
+			})
+			return false
+		}, thrownTracker.unfile)
+	}
 
-	s.clouds = sweepSaved(s.clouds, func(it *cloudEntity) bool {
-		pos := world.ChunkPos{X: world.ChunkOf(it.cloud.X), Z: world.ChunkOf(it.cloud.Z)}
-		if it.cloud.Dead || it.w.ChunkLoaded(pos) {
-			return true
-		}
-		out = append(out, departure{
-			kind: departingCloud, w: it.w, pos: pos,
-			tag: cloudTag(it), cloud: it,
-		})
-		return false
-	}, cloudTracker.unfile)
+	if anyInUnloaded(&s.cloudChunks, func(it *cloudEntity) *world.World { return it.w }) {
+		s.clouds = sweepSaved(s.clouds, func(it *cloudEntity) bool {
+			pos := world.ChunkPos{X: world.ChunkOf(it.cloud.X), Z: world.ChunkOf(it.cloud.Z)}
+			if it.cloud.Dead || it.w.ChunkLoaded(pos) {
+				return true
+			}
+			out = append(out, departure{
+				kind: departingCloud, w: it.w, pos: pos,
+				tag: cloudTag(it), cloud: it,
+			})
+			return false
+		}, cloudTracker.unfile)
+	}
 	s.unlockTick(&s.arrowsMu)
 
 	s.lockTick(&s.fireworksMu)
-	s.fireworks = sweepSaved(s.fireworks, func(it *fireworkEntity) bool {
-		pos := world.ChunkPos{X: world.ChunkOf(it.rocket.X), Z: world.ChunkOf(it.rocket.Z)}
-		if it.rocket.Dead || it.w.ChunkLoaded(pos) {
-			return true
-		}
-		out = append(out, departure{
-			kind: departingFirework, w: it.w, pos: pos,
-			tag: fireworkTag(it), firework: it,
-		})
-		return false
-	}, fireworkTracker.unfile)
+	if anyInUnloaded(&s.fireworkChunks, func(it *fireworkEntity) *world.World { return it.w }) {
+		s.fireworks = sweepSaved(s.fireworks, func(it *fireworkEntity) bool {
+			pos := world.ChunkPos{X: world.ChunkOf(it.rocket.X), Z: world.ChunkOf(it.rocket.Z)}
+			if it.rocket.Dead || it.w.ChunkLoaded(pos) {
+				return true
+			}
+			out = append(out, departure{
+				kind: departingFirework, w: it.w, pos: pos,
+				tag: fireworkTag(it), firework: it,
+			})
+			return false
+		}, fireworkTracker.unfile)
+	}
 	s.unlockTick(&s.fireworksMu)
 
 	s.lockTick(&s.eyesMu)
-	s.eyes = sweepSaved(s.eyes, func(it *eyeEntity) bool {
-		pos := world.ChunkPos{X: world.ChunkOf(it.eye.X), Z: world.ChunkOf(it.eye.Z)}
-		if it.eye.Dead || it.w.ChunkLoaded(pos) {
-			return true
-		}
-		out = append(out, departure{
-			kind: departingEye, w: it.w, pos: pos,
-			tag: eyeTag(it), eye: it,
-		})
-		return false
-	}, eyeTracker.unfile)
+	if anyInUnloaded(&s.eyeChunks, func(it *eyeEntity) *world.World { return it.w }) {
+		s.eyes = sweepSaved(s.eyes, func(it *eyeEntity) bool {
+			pos := world.ChunkPos{X: world.ChunkOf(it.eye.X), Z: world.ChunkOf(it.eye.Z)}
+			if it.eye.Dead || it.w.ChunkLoaded(pos) {
+				return true
+			}
+			out = append(out, departure{
+				kind: departingEye, w: it.w, pos: pos,
+				tag: eyeTag(it), eye: it,
+			})
+			return false
+		}, eyeTracker.unfile)
+	}
 	s.unlockTick(&s.eyesMu)
 
 	s.lockTick(&s.orbsMu)
@@ -290,35 +298,39 @@ func (s *Server) sweepDepartingEntities() []departure {
 	s.unlockTick(&s.framesMu)
 
 	s.lockTick(&s.boatsMu)
-	s.boats = sweepSaved(s.boats, func(it *boatEntity) bool {
-		pos := world.ChunkPos{X: world.ChunkOf(it.boat.X), Z: world.ChunkOf(it.boat.Z)}
-		// A dead boat stays until its own pass serves it, or its break and drop
-		// would be lost.
-		if it.boat.Dead || it.w.ChunkLoaded(pos) {
-			return true
-		}
-		out = append(out, departure{
-			kind: departingBoat, w: it.w, pos: pos,
-			tag: boatTag(it), boat: it,
-		})
-		return false
-	}, boatTracker.unfile)
+	if anyInUnloaded(&s.boatChunks, func(it *boatEntity) *world.World { return it.w }) {
+		s.boats = sweepSaved(s.boats, func(it *boatEntity) bool {
+			pos := world.ChunkPos{X: world.ChunkOf(it.boat.X), Z: world.ChunkOf(it.boat.Z)}
+			// A dead boat stays until its own pass serves it, or its break and drop
+			// would be lost.
+			if it.boat.Dead || it.w.ChunkLoaded(pos) {
+				return true
+			}
+			out = append(out, departure{
+				kind: departingBoat, w: it.w, pos: pos,
+				tag: boatTag(it), boat: it,
+			})
+			return false
+		}, boatTracker.unfile)
+	}
 	s.unlockTick(&s.boatsMu)
 
 	s.lockTick(&s.minecartsMu)
-	s.minecarts = sweepSaved(s.minecarts, func(it *minecartEntity) bool {
-		pos := world.ChunkPos{X: world.ChunkOf(it.cart.X), Z: world.ChunkOf(it.cart.Z)}
-		// A dead cart stays until the tick serves it, like a boat; a ridden one
-		// stays with its rider, and a crossing's twin with the riders it seats.
-		if it.cart.Dead || len(it.passengers) > 0 || it.boarding || it.w.ChunkLoaded(pos) {
-			return true
-		}
-		out = append(out, departure{
-			kind: departingMinecart, w: it.w, pos: pos,
-			tag: minecartTag(it), minecart: it,
-		})
-		return false
-	}, minecartTracker.unfile)
+	if anyInUnloaded(&s.minecartChunks, func(it *minecartEntity) *world.World { return it.w }) {
+		s.minecarts = sweepSaved(s.minecarts, func(it *minecartEntity) bool {
+			pos := world.ChunkPos{X: world.ChunkOf(it.cart.X), Z: world.ChunkOf(it.cart.Z)}
+			// A dead cart stays until the tick serves it, like a boat; a ridden one
+			// stays with its rider, and a crossing's twin with the riders it seats.
+			if it.cart.Dead || len(it.passengers) > 0 || it.boarding || it.w.ChunkLoaded(pos) {
+				return true
+			}
+			out = append(out, departure{
+				kind: departingMinecart, w: it.w, pos: pos,
+				tag: minecartTag(it), minecart: it,
+			})
+			return false
+		}, minecartTracker.unfile)
+	}
 	s.unlockTick(&s.minecartsMu)
 
 	s.lockTick(&s.armorStandsMu)
