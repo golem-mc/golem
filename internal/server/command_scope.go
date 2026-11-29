@@ -1567,8 +1567,9 @@ func (ws worldScope) PlaceTemplate(t *world.PlacedTemplate, strict bool) {
 	}
 	// The waterlogging writes run without the known-shape bit, so they reshape even when strict.
 	for _, ch := range rules.TemplateWaterlogging(w, cells) {
-		note(ch)
+		note(ch.BlockChange)
 		reshape(ch.X, ch.Y, ch.Z)
+		s.waterlogEffects(w, ch.Old, ch.X, ch.Y, ch.Z)
 	}
 	if strict {
 		for i := range sent {
