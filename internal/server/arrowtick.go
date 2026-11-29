@@ -166,10 +166,10 @@ func (s *Server) readArrowTickInputs(in *arrowTickInputs) {
 		})
 	}
 	in.boatsByWorld, in.boatsByID, in.boatRoots = s.boatSnapshots()
-	in.standsByWorld = s.armorStandSnapshots()
-	in.mannequins = s.mannequinTargets()
-	in.crystalsByWorld = s.endCrystalSnapshots()
-	in.cushionsByWorld = s.cushionSnapshots()
+	in.standsByWorld = s.armorStandSnapshots(nil)
+	in.mannequins = s.mannequinTargets(nil)
+	in.crystalsByWorld = s.endCrystalSnapshots(nil)
+	in.cushionsByWorld = s.cushionSnapshots(nil)
 	in.spareByOwner = s.teamSpares(clients)
 }
 
@@ -279,7 +279,7 @@ func newArrowHangingView() arrowHangingView {
 // The arrow and mob locks are held.
 func (s *Server) readArrowHanging(hv *arrowHangingView) {
 	s.lockTick(&s.paintingsMu)
-	hv.paintings = s.snapshotPaintingsLocked()
+	hv.paintings = s.snapshotPaintingsLocked(nil)
 	s.lockTick(&s.framesMu)
 	for _, f := range s.frames {
 		sliver := frameSliverOf(f)
@@ -305,14 +305,14 @@ func (s *Server) readArrowHanging(hv *arrowHangingView) {
 		byID[k.id] = true
 	}
 	s.unlockTick(&s.knotsMu)
-	hv.projectiles = s.snapshotProjectileTargetsLocked()
+	hv.projectiles = s.snapshotProjectileTargetsLocked(nil)
 }
 
 // snapshotProjectileTargetsLocked is each world's shulker bullets and
 // redirectable bodies in flight as targets. The arrow lock is held.
-func (s *Server) snapshotProjectileTargetsLocked() map[*world.World][]entity.ArrowTarget {
+func (s *Server) snapshotProjectileTargetsLocked(reach *thrownReach) map[*world.World][]entity.ArrowTarget {
 	out := make(map[*world.World][]entity.ArrowTarget)
-	for _, it := range s.thrown {
+	for it := range reachedBodies(reach, s.thrown, &s.thrownChunks, func(e *thrownEntity) *world.World { return e.w }) {
 		t := it.throwable
 		if t.Dead {
 			continue
@@ -325,6 +325,9 @@ func (s *Server) snapshotProjectileTargetsLocked() map[*world.World][]entity.Arr
 			EntityID: t.ID, Type: t.Kind.EntityType(),
 			MinX: minX, MinY: minY, MinZ: minZ, MaxX: maxX, MaxY: maxY, MaxZ: maxZ,
 		})
+	}
+	for _, ts := range out {
+		sortReached(reach, ts)
 	}
 	return out
 }
