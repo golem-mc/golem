@@ -112,3 +112,30 @@ func mannequinData(t *testing.T, c *servertest.Client, srv *server.Server, path 
 	}
 	return v, true
 }
+
+// A knot filed in the chunk east of the flight's own is still found by the
+// thrown tick's chunk-limited reach.
+// vanilla: ProjectileUtil.getEntityHitResult
+func TestThrownProjectileBreaksLeashKnotAcrossChunkBorder(t *testing.T) {
+	srv, c := joinMannequinOp(t, "BorderKnot")
+	srv.SetBlock(16, 64, 4, registry.BlockOakFence.DefaultState())
+	c.ChatCommand("summon leash_knot 16 64 4")
+	knot := c.AwaitSpawn(protocol.EntityTypeLeashKnot)
+	c.ChatCommand("summon snowball 14.2 64.5 4.5 {Motion:[1.2d,0d,0d],NoGravity:1b}")
+	gone := false
+	c.ReadTicks(srv, 20, func(id int32, data []byte) bool {
+		if id != protocol.IDPlayRemoveEntities {
+			return false
+		}
+		r := protocol.NewReader(data)
+		for n := r.ReadVarInt(); n > 0; n-- {
+			if r.ReadVarInt() == knot.EntityID {
+				gone = true
+			}
+		}
+		return gone
+	})
+	if !gone {
+		t.Fatal("the knot in the next chunk stands after a snowball flew into it")
+	}
+}
