@@ -163,6 +163,19 @@ func TestLocate(t *testing.T) {
 		expectLocateAnswer(t, srv, c, locateError("commands.locate.poi.not_found", protocol.Text{Text: "minecraft:armorer"}))
 	})
 
+	// A point of interest in another section than the player's is found:
+	// the section mask is read per section, not per chunk.
+	c.Run(t, "PoiInOtherSection", func(t *testing.T) {
+		servertest.HoldTicks(t, srv)
+		pos := srv.PlayerPosition("Locator")
+		x, y, z := int32(math.Floor(pos.X)), int32(math.Floor(pos.Y)), int32(math.Floor(pos.Z))
+
+		srv.SetBlock(x, y+40, z+12, registry.MustState("minecraft:cartography_table", nil))
+		c.ChatCommand("locate poi minecraft:cartographer")
+		expectLocateAnswer(t, srv, c, locateFeedback("commands.locate.poi.success",
+			protocol.Text{Text: "minecraft:cartographer"}, locateCoordinates(int64(x), protocol.Text{Text: "~"}, int64(z+12), "~"), num(12)))
+	})
+
 	// The nether and the End answer with their own biomes, and the
 	// overworld's are not found there. Leaves the player in the End.
 	c.Run(t, "BiomeInOtherDimensions", func(t *testing.T) {
