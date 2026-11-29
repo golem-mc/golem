@@ -574,7 +574,7 @@ func (s *Server) tickFireworks() {
 	for _, boats := range boatsByWorld {
 		slices.SortFunc(boats, fireworkTargetOrder)
 	}
-	fixtures := s.readProjectileTargetSnapshots()
+	fixtures := s.readProjectileTargetSnapshots(nil)
 	gate := s.newEntityGate()
 	var held []*fireworkEntity
 	defer func() { fireworkTracker.dormantPass(s, held) }()

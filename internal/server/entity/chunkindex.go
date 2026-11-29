@@ -200,6 +200,19 @@ func (ix *ChunkIndex[T]) Visit(pos world.ChunkPos, yield func(T) bool) bool {
 	return true
 }
 
+// AnyBody reports whether pred holds for a body, passing it the chunk it is
+// filed under. The caller holds the index's lock.
+func (ix *ChunkIndex[T]) AnyBody(pred func(pos world.ChunkPos, body T) bool) bool {
+	for pos, cell := range ix.cells {
+		for _, e := range cell {
+			if pred(pos, e.body) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // Occupied yields the index's nonempty chunks under the bodies' lock.
 func (ix *ChunkIndex[T]) Occupied() iter.Seq[world.ChunkPos] {
 	return maps.Keys(ix.cells)

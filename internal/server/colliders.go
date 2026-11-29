@@ -23,7 +23,7 @@ const (
 // Each pass owns its storage; queries and rebuilds run on the tick goroutine.
 // vanilla: EntityGetter.getEntityCollisions, Entity.canCollideWith
 func (s *Server) collidersByWorld(pass collisionPass) map[*world.World]entity.World {
-	hulls := s.hullsByWorld()
+	hulls := s.hullsByWorld(nil)
 	s.mobsMu.Lock()
 	defer s.mobsMu.Unlock()
 	out := s.colliderMaps[pass]

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"math/rand"
 	"testing"
 
@@ -279,6 +280,31 @@ func benchMobHerd(b *testing.B, mix []mobMix, span float64, minHerd int, setups 
 // BenchmarkTickMobsNoMobs runs the mob tick with no mob in the world: one
 // player's view of loaded chunks (21x21) and 2000 item entities lying in it.
 func BenchmarkTickMobsNoMobs(b *testing.B) {
+	benchNoMobs(b, func(s *Server, w *world.World) {
+		stone, _ := registry.ItemID("minecraft:stone")
+		for i := range 2000 {
+			s.spawnItem(w, protocol.ItemStack{ItemID: stone, Count: 1},
+				float64(i%50-25)+0.5, float64(world.GroundLevel), float64(i/50-20)+0.5, 0, 0, 0, 32767)
+		}
+	})
+}
+
+// BenchmarkTickMobsBesideVehicles runs the mob tick with no mob beside nothing
+// or 2000 parked boats, which the departing-entity sweep visits.
+func BenchmarkTickMobsBesideVehicles(b *testing.B) {
+	b.Run("nomob-none", func(b *testing.B) { benchNoMobs(b, func(*Server, *world.World) {}) })
+	b.Run("nomob-boats", func(b *testing.B) {
+		benchNoMobs(b, func(s *Server, w *world.World) {
+			s.RunRconLine("gamerule max_entity_cramming 0")
+			for i := range 2000 {
+				s.spawnBoat(w, "minecraft:oak_boat", float64(i%50-25)+0.5, float64(world.GroundLevel),
+					float64(i/50-20)+0.5, 0, customName{})
+			}
+		})
+	})
+}
+
+func benchNoMobs(b *testing.B, fill func(*Server, *world.World)) {
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	cfg.LevelName = b.TempDir()
@@ -305,11 +331,7 @@ func BenchmarkTickMobsNoMobs(b *testing.B) {
 		s.Shutdown()
 	})
 	w.FlushLighting()
-	stone, _ := registry.ItemID("minecraft:stone")
-	for i := range 2000 {
-		s.spawnItem(w, protocol.ItemStack{ItemID: stone, Count: 1},
-			float64(i%50-25)+0.5, float64(world.GroundLevel), float64(i/50-20)+0.5, 0, 0, 0, 32767)
-	}
+	fill(s, w)
 	s.tickMobs() // the first tick wakes every chunk
 	b.ReportAllocs()
 	b.ResetTimer()
@@ -410,6 +432,39 @@ func BenchmarkTickMobsFoxAmongItems(b *testing.B) {
 			})
 			b.ReportAllocs()
 			for b.Loop() {
+				s.tickMobs()
+			}
+		})
+	}
+}
+
+// BenchmarkTickMobsGoatBesideStands ticks one NoAI mob among armor stands
+// spread over the dimension: a goat's ram targets must not cost every stand.
+func BenchmarkTickMobsGoatBesideStands(b *testing.B) {
+	for _, c := range []struct {
+		name   string
+		typ    string
+		stands int
+	}{
+		{"goat/stands=0", "goat", 0},
+		{"goat/stands=2000", "goat", 2000},
+		{"cow/stands=2000", "cow", 2000},
+	} {
+		b.Run(c.name, func(b *testing.B) {
+			s, w := newCommandBenchServer(b, 0)
+			for x := int32(-4); x < 4; x++ {
+				for z := int32(-4); z < 4; z++ {
+					b.Cleanup(w.HoldEntityTicking(world.ChunkPos{X: x, Z: z}))
+				}
+			}
+			for i := range c.stands {
+				x, z := float64(i%45)*2-44, float64(i/45)*2-44
+				s.RunRconLine(fmt.Sprintf("summon armor_stand %v %d %v {NoGravity:1b}", x, world.GroundLevel, z))
+			}
+			s.RunRconLine(fmt.Sprintf("summon %s 0.5 %d 0.5 {NoAI:1b}", c.typ, world.GroundLevel))
+			b.ReportAllocs()
+			b.ResetTimer()
+			for range b.N {
 				s.tickMobs()
 			}
 		})

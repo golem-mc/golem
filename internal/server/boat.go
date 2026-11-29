@@ -774,18 +774,36 @@ func boatLeashStep(it *boatEntity, holder entity.LeashHolder, found bool) *mobLe
 
 // hullsByWorld reads every live hull's box, per world, under the boat lock
 // alone, before the other entity passes take their own locks.
-func (s *Server) hullsByWorld() map[*world.World][]entity.AABB {
+func (s *Server) hullsByWorld(want map[*world.World]bool) map[*world.World][]entity.AABB {
+	hulls := make(map[*world.World][]entity.AABB, len(s.allDims()))
+	if want != nil && len(want) == 0 {
+		return hulls
+	}
 	s.boatsMu.Lock()
 	defer s.boatsMu.Unlock()
-	hulls := make(map[*world.World][]entity.AABB, len(s.allDims()))
 	for _, it := range s.boats {
-		if it.boat.Dead {
+		if it.boat.Dead || (want != nil && !want[it.w]) {
 			continue
 		}
 		minX, minY, minZ, maxX, maxY, maxZ := it.boat.Box()
 		hulls[it.w] = append(hulls[it.w], entity.NewAABB(minX, minY, minZ, maxX, maxY, maxZ))
 	}
 	return hulls
+}
+
+// mobWorlds is the worlds with a mob, whose tick is the only reader of the
+// vehicles read ahead of it. A mob that appears after the read meets the
+// vehicles from the next tick.
+func (s *Server) mobWorlds() map[*world.World]bool {
+	s.mobsMu.Lock()
+	defer s.mobsMu.Unlock()
+	occupied := make(map[*world.World]bool, len(s.allDims()))
+	for _, dim := range s.allDims() {
+		if len(dim.mobs.herd) > 0 {
+			occupied[dim.w] = true
+		}
+	}
+	return occupied
 }
 
 // mobCandidate is one live mob a hull's boarding sweep might take: its place

@@ -582,12 +582,12 @@ type paintingSnapshot struct {
 
 // snapshotPaintingsLocked copies the painting list into a paintingSnapshot.
 // The painting lock is held.
-func (s *Server) snapshotPaintingsLocked() paintingSnapshot {
+func (s *Server) snapshotPaintingsLocked(reach *thrownReach) paintingSnapshot {
 	snap := paintingSnapshot{
 		byWorld:   make(map[*world.World][]entitySliver),
 		byIDWorld: make(map[*world.World]map[int32]bool),
 	}
-	for _, p := range s.paintings {
+	for p := range reachedBodies(reach, s.paintings, &s.paintingChunks, func(e *paintingEntity) *world.World { return e.w }) {
 		sliver := entitySliver{
 			id:   p.id,
 			minX: p.minX, minY: p.minY, minZ: p.minZ,
@@ -601,6 +601,7 @@ func (s *Server) snapshotPaintingsLocked() paintingSnapshot {
 		}
 		byID[p.id] = true
 	}
+	sortSlivers(reach, snap.byWorld)
 	return snap
 }
 
