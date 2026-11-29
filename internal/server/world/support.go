@@ -977,6 +977,10 @@ func (p *Physics) removeWithDrop(x, y, z int32, state uint16, changes *[]BlockCh
 		return
 	}
 	leave := RemovalLeaves(state)
+	if event && p.templateShapes {
+		// vanilla: StructureTemplate.placeInWorld writes updateShape's air as it is.
+		leave = registry.BlockAir.DefaultState()
+	}
 	if !p.w.SetBlock(x, y, z, leave) {
 		return
 	}
@@ -1031,6 +1035,14 @@ func destroyBlockEffect(state uint16, tag nbt.Compound, x, y, z int32) Effect {
 func (p *Physics) bellShapeUpdate(x, y, z int32, d [3]int32, state uint16, changes *[]BlockChange) {
 	// vanilla: directionToNeighbour points from the bell toward the changed
 	// block; the walk delta points the other way.
+	p.bellAttachment(x, y, z, d, state, changes)
+	if cur := p.w.BlockAt(x, y, z); p.templateShapes && registry.BlockOf(cur) == registry.BlockBell && !canSurvive(p.w, x, y, z, cur) {
+		// The template's pass answers air to a bell left with no wall.
+		p.popBlock(x, y, z, cur, changes)
+	}
+}
+
+func (p *Physics) bellAttachment(x, y, z int32, d [3]int32, state uint16, changes *[]BlockChange) {
 	toward := blocklogic.Opposite(directionOf(d))
 	facing := dirIndex(registry.StateValue(state, registry.PropFacing))
 	if toward != facing && toward != blocklogic.Opposite(facing) {
