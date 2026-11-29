@@ -40,7 +40,7 @@ func TestSleepingPlayerDataNamesTheBedHeadUntilWake(t *testing.T) {
 	c.ExpectCommandFeedbackText("commands.data.entity.query",
 		servertest.PlayerDisplayComponent(name), servertest.NBTArg("[I; 5, 64, 1]"))
 
-	srv.SaveAll(false)
+	srv.SaveAll(true)
 	root := servertest.ReadPlayerFile(t, file)
 	want := nbt.IntArray{sleepBedHeadX, sleepBedHeadY, sleepBedHeadZ}
 	if got, _ := nbt.Get[nbt.IntArray](root, "sleeping_pos"); !slices.Equal(got, want) {
@@ -54,7 +54,7 @@ func TestSleepingPlayerDataNamesTheBedHeadUntilWake(t *testing.T) {
 	c.ChatCommand("data get entity @s sleeping_pos")
 	c.ExpectCommandFailure(missingPos)
 
-	srv.SaveAll(false)
+	srv.SaveAll(true)
 	if tag := servertest.ReadPlayerFile(t, file)["sleeping_pos"]; tag != nil {
 		t.Errorf("awake player still has saved sleeping_pos = %v", tag)
 	}

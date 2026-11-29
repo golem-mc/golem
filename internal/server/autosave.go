@@ -74,7 +74,7 @@ func (s *Server) tickAutoSave() {
 		return // the last save is still writing, or /save-off holds it; due again next tick
 	}
 	s.lastSaveTick = s.ticksRun.Load() + 1
-	flush := s.autoSaveSnapshot()
+	flush := s.autoSaveSnapshot(false)
 	if s.hasTickClock() && !s.asyncAutoSave.Load() {
 		flush()
 		s.saveServerData()
@@ -103,14 +103,17 @@ func (s *Server) autoSave() {
 	// auto-save; vanilla runs both on the server thread.
 	s.savingMu.Lock()
 	defer s.savingMu.Unlock()
-	s.autoSaveSnapshot()()
+	s.autoSaveSnapshot(false)()
 	s.saveServerData()
 }
 
 // autoSaveSnapshot reads the state an auto-save writes, with savingMu held, and
 // returns the rest of the save: the player, entity and chunk files. The stores
-// take their own locks, so the returned function runs beside the tick.
-func (s *Server) autoSaveSnapshot() (flush func()) {
+// take their own locks, so the returned function runs beside the tick. force
+// is /save-all's: the levels save even under /save-off, and the mobs already
+// removed from the live herd are written too. A forced save's caller reports
+// it complete before its chunks are on disk.
+func (s *Server) autoSaveSnapshot(force bool) (flush func()) {
 	// vanilla's auto-save says nothing at INFO; only the debug pair marks it.
 	slog.Debug("Autosave started")
 	s.mgmt.SaveStarted()
@@ -120,7 +123,7 @@ func (s *Server) autoSaveSnapshot() (flush func()) {
 	// vanilla: MinecraftServer.saveAllChunks, ServerLevel.save(noSave)
 	players := s.snapshotOnlinePlayers()
 	var writes []mobWrite
-	off := s.savingOff
+	off := s.savingOff && !force
 	if !off {
 		writes = s.snapshotMobs()
 	}
@@ -133,11 +136,16 @@ func (s *Server) autoSaveSnapshot() (flush func()) {
 		if !off {
 			s.writeMobs(writes)
 			for _, dim := range dims {
+				if force {
+					dim.w.DrainSaves()
+				}
 				dim.w.Save()
 			}
 		}
 		slog.Debug("Autosave finished")
-		s.mgmt.SaveCompleted()
+		if !force {
+			s.mgmt.SaveCompleted()
+		}
 	}
 }
 
@@ -168,13 +176,8 @@ func (s *Server) saveBorders() {
 	}
 }
 
-// saveOnlinePlayers writes every connected player's file without touching
-// their open container, grid or cursor. vanilla: PlayerList.saveAll
-func (s *Server) saveOnlinePlayers() {
-	s.writePlayers(s.snapshotOnlinePlayers())
-}
-
-// snapshotOnlinePlayers reads what saveOnlinePlayers writes. A leaving player
+// snapshotOnlinePlayers reads every connected player's file, for writePlayers
+// to write without touching their open container, grid or cursor. A leaving player
 // is skipped: their own save wrote their boat and pearls, which a snapshot now
 // would lack.
 func (s *Server) snapshotOnlinePlayers() []playerWrite {
@@ -196,7 +199,7 @@ func (s *Server) snapshotOnlinePlayers() []playerWrite {
 	return writes
 }
 
-// writePlayers writes the players' files, logging each failure.
+// writePlayers writes the players' files (vanilla: PlayerList.saveAll), logging each failure.
 func (s *Server) writePlayers(writes []playerWrite) {
 	for _, w := range writes {
 		if err := s.players.write(w); err != nil {
@@ -205,23 +208,44 @@ func (s *Server) writePlayers(writes []playerWrite) {
 	}
 }
 
-// SaveAll writes every player, mob and chunk for /save-all. flush is
-// vanilla's immediate flush, which this synchronous save always does; it
-// only enables the per-dimension chunk-store report. It returns whether the
-// save succeeded. vanilla: MinecraftServer.saveEverything
+// SaveAll writes every player, mob and chunk for /save-all. A plain save
+// reads the live state here and writes the players, mobs and chunks on
+// s.bgSave beside the tick, like the auto-save; flush waits for every file, as
+// does a stepped test clock. flush also prints the per-dimension chunk-store
+// report. It returns whether the save succeeded.
+// vanilla: MinecraftServer.saveEverything
 func (s *Server) SaveAll(flush bool) bool {
 	// Waits for an auto-save still writing, so two saves never write the level
 	// files at once.
 	s.savingMu.Lock()
-	defer s.savingMu.Unlock()
-	s.mgmt.SaveStarted()
-	defer s.mgmt.SaveCompleted()
-	s.saveOnlinePlayers()
-	s.saveMobs()
-	s.fireWorldSaves(s.allDims())
-	for _, dim := range s.allDims() {
-		dim.w.Save()
+	write := s.autoSaveSnapshot(true)
+	if !flush && (!s.hasTickClock() || s.asyncAutoSave.Load()) {
+		s.saveAllData()
+		s.mgmt.SaveCompleted()
+		s.bgSave.Go(func() {
+			defer s.savingMu.Unlock()
+			write()
+		})
+		return true
 	}
+	defer s.savingMu.Unlock()
+	write()
+	s.saveAllData()
+	s.mgmt.SaveCompleted()
+	if flush {
+		// Vanilla's legacy per-dimension chunk storage folder names.
+		// vanilla: ChunkMap.save, MinecraftServer.saveAllChunks
+		for _, name := range []string{"world", "DIM-1", "DIM1"} {
+			slog.Info("ThreadedAnvilChunkStorage (" + name + "): All chunks are saved")
+		}
+		slog.Info("ThreadedAnvilChunkStorage: All dimensions are saved")
+	}
+	return true
+}
+
+// saveAllData writes the server-wide data /save-all keeps beside the chunks,
+// whatever /save-off says.
+func (s *Server) saveAllData() {
 	s.saveBorders()
 	s.saveRaids()
 	s.saveDragonFights()
@@ -234,15 +258,6 @@ func (s *Server) SaveAll(flush bool) bool {
 	s.scheduled.Save()
 	s.bossBars.Save()
 	s.saveScoreboard()
-	if flush {
-		// Vanilla's legacy per-dimension chunk storage folder names.
-		// vanilla: ChunkMap.save, MinecraftServer.saveAllChunks
-		for _, name := range []string{"world", "DIM-1", "DIM1"} {
-			slog.Info("ThreadedAnvilChunkStorage (" + name + "): All chunks are saved")
-		}
-		slog.Info("ThreadedAnvilChunkStorage: All dimensions are saved")
-	}
-	return true
 }
 
 // SetSaving turns auto-save on or off for /save-on and /save-off, returning

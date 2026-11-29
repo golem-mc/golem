@@ -30,7 +30,7 @@ func TestTheSleepCounterIsSavedWhileTheBodyLiesInBed(t *testing.T) {
 		t.Fatalf("the sleeper's count after sixty ticks is %d, want 60", got)
 	}
 
-	srv.SaveAll(false)
+	srv.SaveAll(true)
 
 	root := servertest.ReadPlayerFile(t, servertest.PlayerFile(cfg.LevelName, "Actor"))
 	timer, ok := nbt.Get[nbt.Short](root, "SleepTimer")

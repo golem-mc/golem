@@ -115,7 +115,7 @@ func TestAnEmptyMapBecomesAFilledOneAtThePlayer(t *testing.T) {
 		t.Errorf("the map in the hand names id %d (carried %v), want the first id 0", id, ok)
 	}
 
-	if !srv.SaveAll(false) {
+	if !srv.SaveAll(true) {
 		t.Fatal("save-all reported failure")
 	}
 	saved := readSavedMap(t, cfg.LevelName, "0.dat")
@@ -193,7 +193,7 @@ func TestTheMapCounterSurvivesARestart(t *testing.T) {
 	c.Settle()
 	c.UseItemRightClicks(protocol.HandMain)
 	c.Settle()
-	if !srv.SaveAll(false) {
+	if !srv.SaveAll(true) {
 		t.Fatal("save-all reported failure")
 	}
 	srv.Shutdown()

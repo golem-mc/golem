@@ -35,8 +35,8 @@ func saveAllNode() *Node {
 }
 
 // runSaveAll runs /save-all. The tree offers only the bare command and the
-// flush literal, so args is empty or "flush". flush names vanilla's immediate
-// flush, which this server's synchronous save always performs.
+// flush literal, so args is empty or "flush". A plain save writes in the
+// background; flush returns once every file is written.
 // vanilla: SaveAllCommand
 func runSaveAll(src Source, input string, args []string) error {
 	if err := src.Feedback(saveAllSavingKey); err != nil {
