@@ -6,6 +6,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/server/advancement"
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/google/uuid"
 )
 
@@ -32,10 +33,39 @@ func BenchmarkAutoSaveSnapshotPlayers(b *testing.B) {
 	b.ResetTimer()
 	for b.Loop() {
 		s.savingMu.Lock()
-		flush := s.autoSaveSnapshot()
+		flush := s.autoSaveSnapshot(false)
 		b.StopTimer()
 		flush()
 		s.savingMu.Unlock()
+		b.StartTimer()
+	}
+}
+
+// BenchmarkSaveAllDirty times the tick's share of a plain /save-all over the
+// 441 chunks around the origin, each changed since the last save; the writes
+// beside the tick are untimed.
+func BenchmarkSaveAllDirty(b *testing.B) {
+	s, w := newCommandBenchServer(b, 0)
+	const radius int32 = 10
+	for x := -radius; x <= radius; x++ {
+		for z := -radius; z <= radius; z++ {
+			w.Acquire(world.ChunkPos{X: x, Z: z})
+		}
+	}
+	w.FlushLighting()
+	b.ResetTimer()
+	for i := 0; b.Loop(); i++ {
+		b.StopTimer()
+		block := [2]string{"stone", "dirt"}[i%2] // a different block each time, so the chunk is dirty
+		for x := -radius; x <= radius; x++ {
+			for z := -radius; z <= radius; z++ {
+				s.RunRconLine(fmt.Sprintf("setblock %d %d %d %s", x*16, world.GroundLevel+5, z*16, block))
+			}
+		}
+		b.StartTimer()
+		s.SaveAll(false)
+		b.StopTimer()
+		s.bgSave.Wait()
 		b.StartTimer()
 	}
 }

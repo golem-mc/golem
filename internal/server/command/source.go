@@ -1028,9 +1028,9 @@ type Source interface {
 	// what the id arguments of /bossbar suggest from.
 	BossBarIDs() []string
 
-	// SaveAll saves every player, mob and chunk, reporting success. flush
-	// (the synchronous saves here always flush) prints the per-dimension
-	// chunk-store report.
+	// SaveAll saves every player, mob and chunk, reporting success. A plain
+	// save writes beside the tick; flush returns after every file is written
+	// and prints the per-dimension chunk-store report.
 	// vanilla: MinecraftServer.saveEverything
 	SaveAll(flush bool) bool
 
