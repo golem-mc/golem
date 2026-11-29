@@ -160,3 +160,18 @@ func TestChunkIndexReplacedUUID(t *testing.T) {
 	second.Unfile()
 	checkChunkIndexUUID(t, &ix, id, nil)
 }
+
+func TestChunkIndexAnyBody(t *testing.T) {
+	var ix ChunkIndex[*Mob]
+	a, b := &Mob{}, &Mob{}
+	a.SetPos(1, 80, 1)
+	b.SetPos(40, 80, 1)
+	ix.Add(a, &a.Filing, ChunkAt(a.X, a.Z), uuid.UUID{1})
+	ix.Add(b, &b.Filing, ChunkAt(b.X, b.Z), uuid.UUID{2})
+	if ix.AnyBody(func(world.ChunkPos, *Mob) bool { return false }) {
+		t.Error("AnyBody true for a predicate that never holds")
+	}
+	if !ix.AnyBody(func(pos world.ChunkPos, m *Mob) bool { return m == b && pos == ChunkAt(40, 1) }) {
+		t.Error("AnyBody missed the body with its chunk")
+	}
+}

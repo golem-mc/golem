@@ -265,10 +265,10 @@ func (c *client) crammingHurt() (rules.Hurt, bool) {
 // the mob tick's cramming, in the worlds where the rule is on.
 // vanilla: LivingEntity.pushEntities, AbstractBoat.isPushable,
 // AbstractMinecart.isPushable
-func (s *Server) readMobVehicleCrowds(in *mobTickInputs) {
+func (s *Server) readMobVehicleCrowds(in *mobTickInputs, occupied map[*world.World]bool) {
 	crowd := func(w *world.World) *entity.PushCrowd {
 		for _, dim := range s.allDims() {
-			if dim.w == w && dim.vehiclesCrammed {
+			if dim.w == w && dim.vehiclesCrammed && occupied[w] {
 				return &dim.vehicles
 			}
 		}
@@ -286,6 +286,9 @@ func (s *Server) readMobVehicleCrowds(in *mobTickInputs) {
 		dim.vehicles.Reset()
 		dim.vehicles.Grid.Cell = cartPushCell
 		dim.vehiclesCrammed = dim.w.MaxEntityCramming() > 0
+	}
+	if len(occupied) == 0 {
+		return
 	}
 	s.lockTick(&s.boatsMu)
 	for _, it := range s.boats {
