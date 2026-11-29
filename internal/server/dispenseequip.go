@@ -158,15 +158,15 @@ func (s *Server) slotEquipFeedback(w *world.World, wire int, old, now protocol.I
 }
 
 // slotEventFeedback posts the equip event for a slot with no sound of its own
-// (body, saddle) going from old to now: unequip when it ends empty. A silent
-// body posts nothing.
+// (body, saddle) going from old to now: unequip when it ends with no
+// equippable. Silence mutes only the sound, never the event.
 // vanilla: LivingEntity.onEquipItem
 func (s *Server) slotEventFeedback(w *world.World, old, now protocol.ItemStack, fx equipFx) {
-	if old.Same(now) || fx.silent {
+	if old.Same(now) {
 		return
 	}
 	event := rules.GameEventEquip
-	if now.Empty() {
+	if _, ok := registry.StackEquippable(now); !ok || now.Empty() {
 		event = rules.GameEventUnequip
 	}
 	s.gameEvent(w, event, fx.x, fx.y, fx.z, fx.ctx)

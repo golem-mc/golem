@@ -712,7 +712,7 @@ func (e *entitySnapshot) SetItemIn(slot command.ItemSlot, stack protocol.ItemSta
 		old := ref.mob.EquipmentSlot(wire)
 		ref.mob.SetEquipment(wire, stack)
 		m := ref.mob
-		fx := equipFx{x: m.X, y: m.Y, z: m.Z, silent: m.Silent, ctx: rules.GameEventContext{Mob: ref.uuid}}
+		fx := equipFx{x: m.X, y: m.Y, z: m.Z, ctx: rules.GameEventContext{Mob: ref.uuid}}
 		e.srv.mobsMu.Unlock()
 		e.srv.slotEventFeedback(ref.w, old, stack, fx)
 		return true
@@ -791,7 +791,7 @@ func (e *entitySnapshot) setMannequinSaddle(ref *mannequinEntity, stack protocol
 	old := m.Saddle
 	m.Saddle = stack
 	slots := mannequinEquipmentNow(m)
-	fx := equipFx{x: m.X, y: m.Y, z: m.Z, silent: ref.look.silent}
+	fx := equipFx{x: m.X, y: m.Y, z: m.Z, ctx: rules.GameEventContext{Mob: ref.uuid}}
 	watchers, w := trackedWatchers(ref.tracked), ref.w
 	e.srv.mannequinsMu.Unlock()
 	e.srv.tellWatchers(w, watchers, []outbound{{id: protocol.IDPlayEntityEquipment,
