@@ -13,7 +13,7 @@ import (
 func init() {
 	register(generator{
 		name: "overworld-trees",
-		doc:  "internal/server/world/levelgen/overworld_trees.txt: the data pack's tree and huge mushroom features of the overworld",
+		doc:  "internal/server/world/levelgen/overworld_trees.txt: the data pack's configured features, with the placed features and block-state providers they reach",
 		run:  runOverworldTrees,
 	})
 }
@@ -37,16 +37,6 @@ var treeRoots = []string{
 // treeConfiguredRoots are configured features that tree decorators place by
 // name.
 var treeConfiguredRoots = []string{"nylium_bonemeal", "pale_moss_patch"}
-
-// placeableTypes are the configured feature types the server runs on loaded
-// chunks for /place feature; every configured feature of one is kept, with
-// what its selectors reach.
-var placeableTypes = []string{
-	"bamboo", "block_column", "fallen_tree", "huge_brown_mushroom", "huge_fungus", "huge_red_mushroom", "kelp",
-	"multiface_growth", "random_boolean_selector", "random_selector", "root_system", "sea_pickle",
-	"seagrass", "simple_block", "simple_random_selector", "tree", "vegetation_patch",
-	"vines", "waterlogged_vegetation_patch",
-}
 
 // treeCollector reads the placed and configured features reachable from the
 // roots: a configured feature's selectors name further placed features.
@@ -78,22 +68,11 @@ func runOverworldTrees(e *env) error {
 	if err != nil {
 		return err
 	}
+	// Every configured feature is kept, including types the server does not
+	// compile: /place feature then refuses those at placement time.
 	for _, f := range files {
-		name := "minecraft:" + strings.TrimSuffix(f, ".json")
-		raw, err := c.read("feature", name)
-		if err != nil {
+		if err := c.addConfigured("minecraft:" + strings.TrimSuffix(f, ".json")); err != nil {
 			return err
-		}
-		var head struct {
-			Type string `json:"type"`
-		}
-		if err := json.Unmarshal(raw, &head); err != nil {
-			return fmt.Errorf("%s: %w", name, err)
-		}
-		if slices.Contains(placeableTypes, strings.TrimPrefix(head.Type, "minecraft:")) {
-			if err := c.addConfigured(name); err != nil {
-				return err
-			}
 		}
 	}
 	providers, err := vanilla.Files(dp, "minecraft/worldgen/block_state_provider", ".json")
@@ -260,7 +239,7 @@ func (c *treeCollector) follow(name string, raw json.RawMessage) error {
 		}
 	case "minecraft:random_boolean_selector":
 		refs = append(refs, cf.FeatureTrue, cf.FeatureFalse)
-	case "minecraft:root_system":
+	case "minecraft:root_system", "minecraft:random_patch", "minecraft:flower", "minecraft:no_bonemeal_flower":
 		refs = append(refs, cf.Feature)
 	case "minecraft:vegetation_patch", "minecraft:waterlogged_vegetation_patch":
 		refs = append(refs, cf.Vegetation)
