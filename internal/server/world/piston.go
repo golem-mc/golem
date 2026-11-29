@@ -610,11 +610,13 @@ func (p *Physics) pistonTriggerEvent(x, y, z int32, sticky bool, eventDir, typ i
 		p.effects = append(p.effects, Effect{
 			SoundID: registry.SoundBlockPistonExtend,
 			X:       x, Y: y, Z: z, Volume: 0.5,
-			Pitch:            p.rng.Float32()*0.25 + 0.6,
-			HasBlockAction:   true,
-			BlockAction:      0,
-			BlockActionData:  uint8(eventDir),
-			BlockActionBlock: pistonBlockID(sticky),
+			Pitch:             p.rng.Float32()*0.25 + 0.6,
+			HasBlockAction:    true,
+			BlockAction:       0,
+			BlockActionData:   uint8(eventDir),
+			BlockActionBlock:  pistonBlockID(sticky),
+			GameEvent:         GameEventBlockActivate,
+			GameEventAffected: pistonStateOf(sticky, dir, true),
 		})
 		return true
 	}
@@ -665,11 +667,13 @@ func (p *Physics) pistonTriggerEvent(x, y, z int32, sticky bool, eventDir, typ i
 	p.effects = append(p.effects, Effect{
 		SoundID: registry.SoundBlockPistonContract,
 		X:       x, Y: y, Z: z, Volume: 0.5,
-		Pitch:            p.rng.Float32()*0.15 + 0.6,
-		HasBlockAction:   true,
-		BlockAction:      uint8(typ),
-		BlockActionData:  uint8(eventDir),
-		BlockActionBlock: pistonBlockID(sticky),
+		Pitch:             p.rng.Float32()*0.15 + 0.6,
+		HasBlockAction:    true,
+		BlockAction:       uint8(typ),
+		BlockActionData:   uint8(eventDir),
+		BlockActionBlock:  pistonBlockID(sticky),
+		GameEvent:         GameEventBlockDeactivate,
+		GameEventAffected: movingState,
 	})
 	return true
 }
