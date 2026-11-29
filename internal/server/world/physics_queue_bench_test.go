@@ -70,7 +70,7 @@ func BenchmarkScheduledTickQueueHeld(b *testing.B) {
 	}
 	w.FlushLighting()
 	p := NewPhysics(w)
-	p.SetTickFilter(func(ChunkPos) bool { return false })
+	p.SetTickFilter(func(ChunkPos) bool { return false }, true)
 	p.mu.Lock()
 	for x := range int32(64) {
 		for z := range int32(64) {

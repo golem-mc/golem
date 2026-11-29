@@ -106,7 +106,9 @@ type dimension struct {
 	randomTickPositions []world.ChunkPos
 	// randomTickKey is what randomTickPositions was gathered from; the sorted
 	// list is reused while it holds.
-	randomTickKey     randomTickKey
+	randomTickKey randomTickKey
+	// blockTickKey is the block-ticking area the last scheduled-tick filter was built from.
+	blockTickKey      blockTickAreaKey
 	spawningPositions []world.ChunkPos
 	// sortedLoaded is the loaded chunks in (X, Z) order as of World.ChunkSetVersion
 	// sortedLoadedVersion.

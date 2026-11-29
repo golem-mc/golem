@@ -645,6 +645,9 @@ type Physics struct {
 	tickFilter func(ChunkPos) bool
 	// parked holds the due visits of chunks tickFilter refused, by chunk.
 	parked map[ChunkPos][]scheduledTick
+	// releaseDue says the filter may accept a chunk it refused before, so the
+	// next Tick re-tests the parked visits.
+	releaseDue bool
 
 	// touchLeaves defers dripleaf reactions until after redstone, reused per body.
 	touchLeaves []blockKey
@@ -1196,10 +1199,14 @@ func (p *Physics) RecycleTickResults(changes []BlockChange, effects []Effect) {
 }
 
 // SetTickFilter limits the following Ticks' scheduled visits to the chunks
-// ticks accepts; nil lifts the limit.
-func (p *Physics) SetTickFilter(ticks func(ChunkPos) bool) {
+// ticks accepts; nil lifts the limit. changed says the filter may now accept
+// a chunk it refused before: parked visits are re-tested only after a call
+// with changed (or nil), so a caller passing false promises the filter is the
+// same as the one that parked them.
+func (p *Physics) SetTickFilter(ticks func(ChunkPos) bool, changed bool) {
 	p.mu.Lock()
 	p.tickFilter = ticks
+	p.releaseDue = p.releaseDue || changed || ticks == nil
 	p.mu.Unlock()
 }
 
@@ -1257,7 +1264,10 @@ func (p *Physics) Tick(gameTime int64) ([]BlockChange, []FallingSpawn, []TNTPrim
 	p.sculkSpreaderTicks(&changes)
 	p.shulkerLidTicks(&changes)
 
-	p.releaseParked()
+	if p.releaseDue {
+		p.releaseParked()
+		p.releaseDue = false
+	}
 	var deferred []scheduledTick
 	for blocks, fluids := 0, 0; (blocks < maxBlockTicksPerTick || fluids < maxFluidTicksPerTick) && len(p.queue) > 0; {
 		next := p.queue[0]
