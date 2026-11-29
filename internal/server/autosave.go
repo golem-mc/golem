@@ -111,7 +111,8 @@ func (s *Server) autoSave() {
 // returns the rest of the save: the player, entity and chunk files. The stores
 // take their own locks, so the returned function runs beside the tick. force
 // is /save-all's: the levels save even under /save-off, and the mobs already
-// removed from the live herd are written too.
+// removed from the live herd are written too. A forced save's caller reports
+// it complete, before its chunks are on disk as in vanilla.
 func (s *Server) autoSaveSnapshot(force bool) (flush func()) {
 	// vanilla's auto-save says nothing at INFO; only the debug pair marks it.
 	slog.Debug("Autosave started")
@@ -142,7 +143,9 @@ func (s *Server) autoSaveSnapshot(force bool) (flush func()) {
 			}
 		}
 		slog.Debug("Autosave finished")
-		s.mgmt.SaveCompleted()
+		if !force {
+			s.mgmt.SaveCompleted()
+		}
 	}
 }
 
@@ -218,6 +221,7 @@ func (s *Server) SaveAll(flush bool) bool {
 	write := s.autoSaveSnapshot(true)
 	if !flush && (!s.hasTickClock() || s.asyncAutoSave.Load()) {
 		s.saveAllData()
+		s.mgmt.SaveCompleted()
 		s.bgSave.Go(func() {
 			defer s.savingMu.Unlock()
 			write()
@@ -227,6 +231,7 @@ func (s *Server) SaveAll(flush bool) bool {
 	defer s.savingMu.Unlock()
 	write()
 	s.saveAllData()
+	s.mgmt.SaveCompleted()
 	if flush {
 		// Vanilla's legacy per-dimension chunk storage folder names.
 		// vanilla: ChunkMap.save, MinecraftServer.saveAllChunks
