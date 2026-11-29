@@ -237,7 +237,9 @@ func trialDetect(h TrialHost, x, y, z int32, requiredRange int, lineOfSight bool
 
 // TrialIdle reports whether a tick of the spawner would change nothing, read
 // off the saved compound without parsing it: states that wait on the player
-// scan or the cooldown cost nothing on the other ticks.
+// scan or the cooldown cost nothing on the other ticks. A waiting spawner
+// that cannot spawn is idle once its statistics are reset: the first tick
+// after spawning stopped clears them, the rest change nothing.
 func TrialIdle(tag nbt.Compound, state string, ominous bool, x, y, z int32, now int64, canSpawn bool) bool {
 	if mobs, ok := nbt.Get[nbt.List](tag, "current_mobs"); ok && len(mobs.Items) > 0 {
 		return false
@@ -248,13 +250,29 @@ func TrialIdle(tag nbt.Compound, state string, ominous bool, x, y, z int32, now 
 		// A spawner with no saved spawn_data still has to store the one it rolls.
 		return trialHasSpawnData(tag) && !trialSpawnDataHasID(tag)
 	case TrialWaitingForPlayers:
-		return !scan && canSpawn && trialSpawnDataHasID(tag)
+		if !canSpawn {
+			return trialStatisticsReset(tag)
+		}
+		return !scan && trialSpawnDataHasID(tag)
 	case TrialCooldown:
 		players, _ := nbt.Get[nbt.List](tag, "registered_players")
 		ends, _ := nbt.LongValue(tag["cooldown_ends_at"])
 		return !scan && len(players.Items) == 0 && now < ends
 	}
 	return false
+}
+
+// trialStatisticsReset reports whether resetStatistics would clear nothing.
+func trialStatisticsReset(tag nbt.Compound) bool {
+	if players, _ := nbt.Get[nbt.List](tag, "registered_players"); len(players.Items) > 0 {
+		return false
+	}
+	if v, _ := nbt.IntValue(tag["total_mobs_spawned"]); v > 0 {
+		return false
+	}
+	next, _ := nbt.LongValue(tag["next_mob_spawns_at"])
+	ends, _ := nbt.LongValue(tag["cooldown_ends_at"])
+	return next == 0 && ends == 0
 }
 
 func trialHasSpawnData(tag nbt.Compound) bool {

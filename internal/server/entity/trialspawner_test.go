@@ -1,6 +1,7 @@
 package entity
 
 import (
+	"maps"
 	"math/rand"
 	"testing"
 
@@ -112,5 +113,31 @@ func BenchmarkParseTrialSpawner(b *testing.B) {
 				ParseTrialSpawner(tag)
 			}
 		})
+	}
+}
+
+func TestTrialIdleWaitingWithoutSpawning(t *testing.T) {
+	spawnData := nbt.Compound{"entity": nbt.Compound{"id": nbt.String("minecraft:zombie")}}
+	tag := func(extra nbt.Compound) nbt.Compound {
+		c := nbt.Compound{"spawn_data": spawnData}
+		maps.Copy(c, extra)
+		return c
+	}
+	for _, tc := range []struct {
+		name string
+		tag  nbt.Compound
+		want bool
+	}{
+		{"reset", tag(nil), true},
+		{"zero fields", tag(nbt.Compound{"next_mob_spawns_at": nbt.Long(0), "total_mobs_spawned": nbt.Int(0)}), true},
+		{"registered player", tag(nbt.Compound{"registered_players": nbt.List{Items: []nbt.Tag{nbt.IntArray{1, 2, 3, 4}}}}), false},
+		{"next spawn", tag(nbt.Compound{"next_mob_spawns_at": nbt.Long(5)}), false},
+		{"total spawned", tag(nbt.Compound{"total_mobs_spawned": nbt.Int(2)}), false},
+		{"cooldown end", tag(nbt.Compound{"cooldown_ends_at": nbt.Long(5)}), false},
+		{"tracked mob", tag(nbt.Compound{"current_mobs": nbt.List{Items: []nbt.Tag{nbt.IntArray{1, 2, 3, 4}}}}), false},
+	} {
+		if got := TrialIdle(tc.tag, TrialWaitingForPlayers, false, 0, 64, 0, 7, false); got != tc.want {
+			t.Errorf("%s: TrialIdle = %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }

@@ -418,3 +418,35 @@ func TestATrialSpawnerDressesItsMobsFromTheEquipmentTable(t *testing.T) {
 		t.Error("no zombie wore any armour, want some of the 50% pieces to roll")
 	}
 }
+
+// TestATrialSpawnerResumesAfterPeacefulSkip: a waiting spawner that could not
+// spawn for 40 ticks goes active and spawns once spawning is allowed again.
+// vanilla: TrialSpawnerState.tickAndGetNext
+func TestATrialSpawnerResumesAfterPeacefulSkip(t *testing.T) {
+	t.Parallel()
+	srv, _ := trialScene(t, trialConfig(2, 2, 2))
+	for range 100 {
+		servertest.RunTicks(t, srv, 1)
+		if trialStateOf(t, srv) == "waiting_for_players" {
+			break
+		}
+	}
+	if got := trialStateOf(t, srv); got != "waiting_for_players" {
+		t.Fatalf("state = %s, want waiting_for_players", got)
+	}
+	srv.SetDifficulty(0)
+	servertest.RunTicks(t, srv, 40)
+	if got := trialStateOf(t, srv); got != "waiting_for_players" {
+		t.Fatalf("state = %s while peaceful, want waiting_for_players", got)
+	}
+	srv.SetDifficulty(2)
+	for range 200 {
+		servertest.RunTicks(t, srv, 1)
+		if srv.MobCount() > 0 {
+			break
+		}
+	}
+	if srv.MobCount() == 0 || trialStateOf(t, srv) != "active" {
+		t.Errorf("state = %s, mobs = %d, want an active spawner with mobs", trialStateOf(t, srv), srv.MobCount())
+	}
+}

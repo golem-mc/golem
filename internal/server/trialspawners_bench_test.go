@@ -1,32 +1,38 @@
 package server
 
 import (
-	"strconv"
 	"testing"
 
-	"github.com/golem-mc/golem/internal/server/entity"
-	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/nbt"
+	"github.com/golem-mc/golem/registry"
 )
 
-func BenchmarkTrialHostMob(b *testing.B) {
-	for _, cows := range []int{0, 2000} {
-		b.Run("cows="+strconv.Itoa(cows), func(b *testing.B) {
-			s, w := newBlockBenchServer(b, 4)
-			dim := s.allDims()[0]
-			for i := range cows {
-				x, z := float64(i%64)+0.5, float64(i/64)+0.5
-				s.spawnMobInDim(dim, entity.TypeCow, x, world.GroundLevel, z, int64(i+1), nil)
-			}
-			id := s.spawnMobInDim(dim, entity.TypeZombie, 0.5, world.GroundLevel, 32.5, int64(cows+1), nil)
-			zombie := s.mobByEntityID(w, id).uuid
-
-			b.ReportAllocs()
-			for b.Loop() {
-				host := &trialHost{s: s, dim: dim}
-				if _, ok := host.Mob(zombie); !ok {
-					b.Fatal("trial spawner could not find its zombie")
-				}
-			}
+// BenchmarkTickTrialSpawnersPeaceful ticks 100 waiting trial spawners that
+// cannot spawn.
+func BenchmarkTickTrialSpawnersPeaceful(b *testing.B) {
+	s, w := newTrackerBenchServer(b)
+	state, ok := registry.WithProps(registry.BlockTrialSpawner.DefaultState(),
+		registry.PropValue{P: registry.PropTrialSpawnerState, V: "waiting_for_players"})
+	if !ok {
+		b.Fatal("no waiting trial spawner state")
+	}
+	for i := range 100 {
+		x, z := int32(i%10)*4-20, int32(i/10)*4-20
+		w.SetBlock(x, 64, z, state)
+		w.SetBlockEntityTag(x, 64, z, "minecraft:trial_spawner", nbt.Compound{
+			"spawn_data": nbt.Compound{"entity": nbt.Compound{"id": nbt.String("minecraft:zombie")}},
 		})
+	}
+	w.SetDifficulty(0)
+	dim := s.allDims()[0]
+	host := &spawnerHost{s: s, dim: dim}
+	s.tickTrialSpawners(dim, host, 1000, nil)
+	if len(w.TrialSpawners()) != 100 {
+		b.Fatalf("%d trial spawners", len(w.TrialSpawners()))
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := range b.N {
+		s.tickTrialSpawners(dim, host, int64(1001+i), nil)
 	}
 }
