@@ -239,9 +239,31 @@ func (s *Server) seatPoint(w *world.World, identity uuid.UUID) (seatVehicle, boo
 			s.mobsMu.Unlock()
 			return seatVehicle{snap.id, snap.ref, x, y, z}, true
 		}
-		return seatVehicle{snap.id, snap.ref, snap.pos.X, snap.box[4], snap.pos.Z}, true
+		return seatVehicle{snap.id, snap.ref, snap.pos.X, s.bodySeatY(snap), snap.pos.Z}, true
 	}
 	return seatVehicle{}, false
+}
+
+// bodySeatY is the height of a non-mob body's passenger point for a fixture
+// rider: a boat's ride height and a cart's seat above its feet, an
+// interaction's feet while it has its default size, otherwise the box top.
+// vanilla: AbstractBoat.getPassengerAttachmentPoint, EntityType.MINECART
+// passengerAttachments, Entity.getPassengerRidingPosition
+func (s *Server) bodySeatY(snap *entitySnapshot) float64 {
+	switch ref := snap.ref.(type) {
+	case *boatEntity:
+		if entity.IsRaft(ref.kind) {
+			return snap.pos.Y + rules.RaftSeatY
+		}
+		return snap.pos.Y + rules.BoatSeatY
+	case *minecartEntity:
+		return snap.pos.Y + entity.MinecartSeatY
+	case *fixtureEntity:
+		s.fixturesMu.Lock()
+		defer s.fixturesMu.Unlock()
+		return entity.FixturePassengerY(ref.kind, ref.tag, snap.box[1])
+	}
+	return snap.box[4]
 }
 
 // seatedBaseIDs are the passengers a body's own seating holds, which the
@@ -369,8 +391,7 @@ func (s *Server) tickSeats() {
 func (s *Server) placeMobRiders(f *fixtureEntity) {
 	s.fixturesMu.Lock()
 	riders := slices.Clone(f.mobRiders)
-	_, _, _, _, maxY, _ := entity.FixtureBox(f.kind, f.tag, f.x, f.y, f.z)
-	x, y, z, w := f.x, max(f.y, maxY), f.z, f.w
+	x, y, z, w := f.x, entity.FixturePassengerY(f.kind, f.tag, f.y), f.z, f.w
 	s.fixturesMu.Unlock()
 	var gone []*mobEntity
 	s.mobsMu.Lock()
@@ -644,8 +665,7 @@ func (s *Server) mountMobOnFixture(ent *mobEntity, f *fixtureEntity) bool {
 		return false
 	}
 	f.mobRiders = append(f.mobRiders, ent)
-	_, _, _, _, maxY, _ := entity.FixtureBox(f.kind, f.tag, f.x, f.y, f.z)
-	x, y, z, identity, w := f.x, max(f.y, maxY), f.z, f.uuid, f.w
+	x, y, z, identity, w := f.x, entity.FixturePassengerY(f.kind, f.tag, f.y), f.z, f.uuid, f.w
 	s.fixturesMu.Unlock()
 
 	var (

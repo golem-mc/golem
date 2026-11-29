@@ -135,6 +135,19 @@ func FixtureBox(kind string, tag nbt.Compound, x, y, z float64) (minX, minY, min
 	return x - half, y, z - half, x + half, y + float64(h), z + half
 }
 
+// FixturePassengerY is the height a rider's anchor sits at on a fixture
+// standing at y: the box top of an interaction whose size was set, its feet
+// for a default 1 by 1 one, whose dimensions stay 0 by 0 until the size
+// changes.
+// vanilla: Entity.getPassengerRidingPosition, Interaction.onSyncedDataUpdated
+func FixturePassengerY(kind string, tag nbt.Compound, y float64) float64 {
+	if kind == FixtureInteraction && (floatField(tag, "width", 1) != 1 || floatField(tag, "height", 1) != 1) {
+		_, _, _, _, maxY, _ := FixtureBox(kind, tag, 0, y, 0)
+		return maxY
+	}
+	return y
+}
+
 // MetaField is one synched value of a fixture: index, serializer, and the
 // encoded value.
 type MetaField struct {
