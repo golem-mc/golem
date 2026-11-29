@@ -138,6 +138,14 @@ type overworldStructures struct {
 	// noStarts holds chunks asked about that grew none, at most
 	// noStartsCacheMax of them.
 	noStarts map[[2]int32]struct{}
+	// presence memoises structurePresent, at most noStartsCacheMax entries.
+	presence map[presenceKey]bool
+}
+
+// presenceKey names one structure candidate chunk.
+type presenceKey struct {
+	id     string
+	cx, cz int32
 }
 
 // typeOf returns the type that grows structure id, a data pack's included.
@@ -158,7 +166,7 @@ type structureSetList struct {
 }
 
 func newOverworldStructures() *overworldStructures {
-	return &overworldStructures{types: overworldStructureTypes, starts: map[[2]int32][]*structureStart{}, noStarts: map[[2]int32]struct{}{}}
+	return &overworldStructures{types: overworldStructureTypes, starts: map[[2]int32][]*structureStart{}, noStarts: map[[2]int32]struct{}{}, presence: map[presenceKey]bool{}}
 }
 
 // structureSets are the sets the overworld can place: a structure of the set
@@ -193,6 +201,7 @@ func (g *OverworldGenerator) structureSets() []*levelgen.StructureSet {
 	s.mu.Lock()
 	clear(s.starts)
 	clear(s.noStarts)
+	clear(s.presence)
 	s.mu.Unlock()
 	s.current.Store(&structureSetList{gen, sets})
 	return sets
@@ -295,6 +304,70 @@ func (g *OverworldGenerator) growStructure(id string, cx, cz int32) *structureSt
 		}
 	}
 	return g.buildStart(id, typ, cx, cz, true)
+}
+
+// structurePresent reports whether structure id has a start in chunk (cx, cz)
+// without building its pieces: a saved or grown start counts, else the type's
+// generation point and its biome decide.
+// vanilla: StructureCheck.canCreateStructure, Structure.findValidGenerationPoint
+func (g *OverworldGenerator) structurePresent(id string, cx, cz int32) bool {
+	s := g.structures
+	key := presenceKey{id, cx, cz}
+	c := [2]int32{cx, cz}
+	s.mu.Lock()
+	if v, ok := s.presence[key]; ok {
+		s.mu.Unlock()
+		return v
+	}
+	grown, hasGrown := s.starts[c]
+	_, none := s.noStarts[c]
+	s.mu.Unlock()
+	if none {
+		return false
+	}
+	present := false
+	if hasGrown {
+		present = slices.ContainsFunc(grown, func(st *structureStart) bool { return st.def.Name == id })
+	} else if typ := s.typeOf(id); typ != nil {
+		present = g.savedStartPresent(id, typ, cx, cz)
+		if !present {
+			present = g.generationPointValid(id, typ, cx, cz)
+		}
+	}
+	s.mu.Lock()
+	if len(s.presence) >= noStartsCacheMax {
+		clear(s.presence)
+	}
+	s.presence[key] = present
+	s.mu.Unlock()
+	return present
+}
+
+// savedStartPresent reports whether a saved start of id exists for the chunk.
+func (g *OverworldGenerator) savedStartPresent(id string, typ structureType, cx, cz int32) bool {
+	if _, ok := typ.(structureStartLoader); !ok {
+		return false
+	}
+	s := g.structures
+	s.mu.Lock()
+	tag, _ := nbt.Get[nbt.Compound](s.saved[[2]int32{cx, cz}], id)
+	s.mu.Unlock()
+	if tag == nil && s.readStart != nil {
+		tag = s.readStart(id, cx, cz)
+	}
+	return tag != nil
+}
+
+// generationPointValid is buildStart up to the biome check.
+func (g *OverworldGenerator) generationPointValid(id string, typ structureType, cx, cz int32) bool {
+	ctx := &structureContext{g: g, chunkX: cx, chunkZ: cz, rng: levelgen.NewLegacyRandom(0)}
+	ctx.rng.SetLargeFeatureSeed(g.seed, cx, cz)
+	pos, _, ok := typ.generationPoint(ctx)
+	if !ok {
+		return false
+	}
+	biome := g.biomeSource.At(pos[0]>>2, pos[1]>>2, pos[2]>>2)
+	return structureAllowsBiome(levelgen.StructureNamed(id), registry.Biome(g.biomeIDs[biome]))
 }
 
 // buildStart builds the start of structure id in chunk (cx, cz); checkBiome
