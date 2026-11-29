@@ -589,6 +589,33 @@ func TestPlaceTemplateLoadsLegacyGeneratedStructures(t *testing.T) {
 	c.Disconnect()
 }
 
+// placeFeatureFits runs /place feature until a roll fits: a feature may
+// refuse a position by chance, as in vanilla, and answers with the failed
+// line instead of the success one.
+func placeFeatureFits(t *testing.T, c *servertest.Client, id string, x, y, z int64) {
+	t.Helper()
+	var ok protocol.Buffer
+	ok.PutText(protocol.Text{Translate: "commands.place.feature.success", With: []protocol.Text{
+		{Text: id}, {Number: &x}, {Number: &y}, {Number: &z}}})
+	ok.PutBool(false)
+	failed := servertest.CommandErrorMessageForTest("commands.place.feature.failed")
+	for range 30 {
+		c.ChatCommand(fmt.Sprintf("place feature %s %d %d %d", id, x, y, z))
+		for gotID, data := range c.Packets(servertest.ExpectTimeout) {
+			if gotID != protocol.IDPlaySystemChat {
+				continue
+			}
+			if bytes.Equal(data, ok.Bytes()) {
+				return
+			}
+			if bytes.Equal(data, failed) {
+				break
+			}
+		}
+	}
+	t.Fatalf("%s never fit at %d %d %d", id, x, y, z)
+}
+
 // TestPlaceFeatureKnowsNonTreeFeatures checks that /place feature finds the
 // data pack's overlay, disk, iceberg and random-neighbor-spread features,
 // not only the tree and mushroom ones.
@@ -619,15 +646,13 @@ func TestPlaceFeatureKnowsNonTreeFeatures(t *testing.T) {
 	for y := int32(60); y <= 69; y++ {
 		floor(30, y, 30, 8, "minecraft:sand")
 	}
-	c.ChatCommand("place feature minecraft:desert_well 30 70 30")
-	expectPlaced(t, c, "commands.place.feature.success", "minecraft:desert_well", 30, 70, 30)
+	placeFeatureFits(t, c, "minecraft:desert_well", 30, 70, 30)
 	if !has(30, 70, 30, 4, "minecraft:sandstone") {
 		t.Error("desert_well wrote no sandstone")
 	}
 	floor(30, 68, -30, 12, "minecraft:dirt")
 	floor(30, 69, -30, 12, "minecraft:grass_block")
-	c.ChatCommand("place feature minecraft:disk_sand 30 70 -30")
-	expectPlaced(t, c, "commands.place.feature.success", "minecraft:disk_sand", 30, 70, -30)
+	placeFeatureFits(t, c, "minecraft:disk_sand", 30, 70, -30)
 	if !has(30, 69, -30, 8, "minecraft:sand") {
 		t.Error("disk_sand wrote no sand")
 	}
@@ -639,16 +664,14 @@ func TestPlaceFeatureKnowsNonTreeFeatures(t *testing.T) {
 			}
 		}
 	}
-	c.ChatCommand("place feature minecraft:iceberg_packed -20 70 40")
-	expectPlaced(t, c, "commands.place.feature.success", "minecraft:iceberg_packed", -20, 70, 40)
+	placeFeatureFits(t, c, "minecraft:iceberg_packed", -20, 70, 40)
 	if !has(-20, 66, 40, 30, "minecraft:packed_ice") {
 		t.Error("iceberg_packed wrote no packed ice")
 	}
 	floor(-60, 80, -30, 10, "minecraft:netherrack")
 	glow, _ := registry.FindState("minecraft:glowstone", nil)
 	srv.SetBlock(-60, 79, -30, glow)
-	c.ChatCommand("place feature minecraft:glowstone_extra -60 79 -30")
-	expectPlaced(t, c, "commands.place.feature.success", "minecraft:glowstone_extra", -60, 79, -30)
+	placeFeatureFits(t, c, "minecraft:glowstone_extra", -60, 79, -30)
 	if !has(-60, 78, -30, 8, "minecraft:glowstone") {
 		t.Error("glowstone_extra wrote no glowstone")
 	}
