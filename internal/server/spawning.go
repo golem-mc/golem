@@ -47,15 +47,8 @@ func (s *Server) tickNaturalSpawning() {
 			continue
 		}
 
-		// The loaded set is a map, so a fixed order keeps a seeded pass over
-		// mixed biomes reproducible; filtering keeps the cached list sorted.
-		if version := w.ChunkSetVersion(); !dim.sortedLoadedValid || dim.sortedLoadedVersion != version {
-			dim.sortedLoaded = w.AppendLoadedChunkPositions(dim.sortedLoaded[:0])
-			world.SortChunkPositions(dim.sortedLoaded)
-			dim.sortedLoadedVersion, dim.sortedLoadedValid = version, true
-		}
 		spawning := dim.spawningPositions[:0]
-		for _, pos := range dim.sortedLoaded {
+		for _, pos := range dim.sortedLoadedPositions() {
 			if chunkIsSpawning(players, pos) {
 				spawning = append(spawning, pos)
 			}

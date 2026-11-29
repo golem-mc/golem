@@ -115,6 +115,7 @@ type dimension struct {
 	sortedLoaded        []world.ChunkPos
 	sortedLoadedVersion uint64
 	sortedLoadedValid   bool
+	sortKeys            []uint64
 	spawnablePositions  []entity.ChunkPos
 	// spawnBodies is the natural spawning pass's obstruction list, reused across ticks.
 	spawnBodies entity.SpawnBodies
@@ -801,4 +802,16 @@ func (c *client) sendClientRules(old, dst *world.World) error {
 		}
 	}
 	return nil
+}
+
+// sortedLoadedPositions returns the loaded chunks in (X, Z) order, re-listed
+// and sorted only when the world's chunk set changed. Tick loop only.
+func (dim *dimension) sortedLoadedPositions() []world.ChunkPos {
+	if version := dim.w.ChunkSetVersion(); !dim.sortedLoadedValid || dim.sortedLoadedVersion != version {
+		// The loaded set is a map, so a fixed order keeps seeded passes reproducible.
+		dim.sortedLoaded = dim.w.AppendLoadedChunkPositions(dim.sortedLoaded[:0])
+		dim.sortKeys = world.SortChunkPositionsWith(dim.sortedLoaded, dim.sortKeys)
+		dim.sortedLoadedVersion, dim.sortedLoadedValid = version, true
+	}
+	return dim.sortedLoaded
 }

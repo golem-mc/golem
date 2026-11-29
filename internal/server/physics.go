@@ -414,7 +414,7 @@ func (s *Server) tickRandomTicks(dim *dimension, gameTime int64) {
 	s.randomTickChunks(dim, gameTime, dim.randomTickPositions)
 }
 
-// randomTickKey identifies the inputs of gatherRandomTickChunks.
+// randomTickKey identifies the inputs of filterRandomTickChunks.
 type randomTickKey struct {
 	valid                     bool
 	chunkSet, forced, tickets uint64
@@ -423,7 +423,7 @@ type randomTickKey struct {
 	clients                   []*client
 }
 
-// refreshRandomTickChunks regathers and sorts dim's ticking chunks only when
+// refreshRandomTickChunks refilters dim's ticking chunks only when
 // the key inputs differ from the last gather.
 func (s *Server) refreshRandomTickChunks(dim *dimension) {
 	k := &dim.randomTickKey
@@ -444,8 +444,7 @@ func (s *Server) refreshRandomTickChunks(dim *dimension) {
 		k.reach == reach && slices.Equal(k.centres, scratch) {
 		return
 	}
-	dim.randomTickPositions = gatherRandomTickChunks(dim, dim.randomTickPositions[:0], scratch, reach)
-	world.SortChunkPositions(dim.randomTickPositions)
+	dim.randomTickPositions = filterRandomTickChunks(dim, dim.randomTickPositions[:0], dim.sortedLoadedPositions(), scratch, reach)
 	k.valid, k.chunkSet, k.forced, k.tickets, k.reach = true, chunkSet, forced, tickets, reach
 	k.centres = append(k.centres[:0], scratch...)
 }
@@ -477,7 +476,9 @@ func (s *Server) blockTickAreaChanged(dim *dimension, gate entityGate) bool {
 
 // randomTickSelection returns an independent slice for test hooks.
 func (s *Server) randomTickSelection(dim *dimension) []world.ChunkPos {
-	return gatherRandomTickChunks(dim, nil, s.simulationCentres(dim, nil), s.simulationDistance.Load())
+	loaded := dim.w.AppendLoadedChunkPositions(nil)
+	world.SortChunkPositions(loaded)
+	return filterRandomTickChunks(dim, nil, loaded, s.simulationCentres(dim, nil), s.simulationDistance.Load())
 }
 
 // simulationCentres appends the chunk of each simulating player in dim.
@@ -499,18 +500,18 @@ func appendSimulationCentres(dim *dimension, clients []*client, centres []world.
 	return centres
 }
 
-func gatherRandomTickChunks(dim *dimension, buf, centres []world.ChunkPos, reach int32) []world.ChunkPos {
+// filterRandomTickChunks appends to buf the chunks of loaded that tick, in
+// loaded's order.
+func filterRandomTickChunks(dim *dimension, buf, loaded, centres []world.ChunkPos, reach int32) []world.ChunkPos {
 	anyForced := dim.w.AnyChunkForced()
 	anyTicketed := dim.w.AnyChunkTicketed()
-	loaded := dim.w.AppendLoadedChunkPositions(buf)
-	chunks := loaded[:0]
 	for _, pos := range loaded {
 		if chunkRandomTicks(centres, reach, pos) || anyForced && dim.w.ChunkForced(pos) ||
 			anyTicketed && dim.w.ChunkTicketed(pos) {
-			chunks = append(chunks, pos)
+			buf = append(buf, pos)
 		}
 	}
-	return chunks
+	return buf
 }
 
 // chunkRandomTicks reports whether pos is within reach chunks (Chebyshev)
