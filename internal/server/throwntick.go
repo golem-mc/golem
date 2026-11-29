@@ -136,12 +136,19 @@ func (s *Server) readThrownTickInputs(in *thrownTickInputs) {
 	s.lockTick(&s.arrowsMu)
 	flying := len(s.thrown) > 0
 	var reach *thrownReach
+	var reaches []hullReach
 	if flying {
 		reach = s.thrownReachLocked()
+		reaches = make([]hullReach, 0, len(s.thrown))
+		for _, it := range s.thrown {
+			if !it.throwable.Dead {
+				reaches = append(reaches, hullReach{w: it.w, box: thrownReachBox(it.throwable)})
+			}
+		}
 	}
 	s.unlockTick(&s.arrowsMu)
 	if flying {
-		in.boatsByWorld, in.boatsByID, in.boatRoots = s.boatSnapshots()
+		in.boatsByWorld, in.boatsByID, in.boatRoots = s.boatSnapshotsNear(reaches)
 		in.projectileTargetSnapshots = s.readProjectileTargetSnapshots(reach)
 	}
 }

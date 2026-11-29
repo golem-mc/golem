@@ -354,6 +354,7 @@ func (s *Server) tickMinecarts() {
 				cx: it.cart.X, cy: it.cart.Y, cz: it.cart.Z, dx: sdx, dz: sdz})
 		}
 		it.passengers = nil
+		hullRidersChanged()
 		for _, ent := range it.mobs {
 			news[len(news)-1].event(rules.GameEventEntityDismount, it.cart.X, it.cart.Y, it.cart.Z, rules.GameEventContext{Mob: ent.uuid})
 			mobSeats = append(mobSeats, minecartMobSeat{ent: ent, it: it, w: it.w,
@@ -931,6 +932,7 @@ func (s *Server) mountMinecart(rider *client, it *minecartEntity, force bool) bo
 		return false
 	}
 	it.passengers = append(it.passengers, rider)
+	hullRidersChanged()
 	rider.minecart.Store(it)
 	vehicleID := it.cart.ID
 	w := it.w
@@ -1030,6 +1032,7 @@ func (c *client) dismountMinecart(step bool) {
 	s.minecartsMu.Lock()
 	if i := slices.Index(it.passengers, c); i >= 0 {
 		it.passengers = slices.Delete(it.passengers, i, i+1)
+		hullRidersChanged()
 		c.minecart.Store(nil)
 		vehicleID = it.cart.ID
 		ids = it.passengerIDs()
