@@ -12,6 +12,14 @@ type placedDef = struct {
 	place func(*decorRegion, [3]int32)
 }
 
+// forestRock is the forest_rock feature's configuration.
+var forestRock = blockBlobConfig{
+	state: registry.BlockMossyCobblestone.DefaultState(),
+	canPlace: func(r *decorRegion, p [3]int32) bool {
+		return stateInTag(r.get(p[0], p[1], p[2]), registry.TagIDForestRockCanPlaceOn)
+	},
+}
+
 // localDefs are the lakes' neighbours in the decoration steps: the monster
 // rooms, the geodes, the forest rock.
 func localDefs() map[string]placedDef {
@@ -31,41 +39,11 @@ func localDefs() map[string]placedDef {
 		}, (*decorRegion).placeBlueIce},
 		"minecraft:forest_rock": {[]placementMod{
 			countMod(2), inSquareMod, heightmapMotionBlockingMod,
-		}, (*decorRegion).placeForestRock},
+		}, func(r *decorRegion, p [3]int32) { r.placeBlockBlob(p, &forestRock) }},
 	}
 }
 
 func (r *decorRegion) monsterRoomAt(p [3]int32) { r.placeMonsterRoom(p) }
-
-// placeForestRock is BlockBlobFeature with mossy cobblestone, on the blocks
-// the tag forest_rock_can_place_on lists.
-// vanilla: BlockBlobFeature.place
-func (r *decorRegion) placeForestRock(p [3]int32) {
-	x, y, z := p[0], p[1], p[2]
-	for y > r.minY+3 && !stateInTag(r.get(x, y-1, z), registry.TagIDForestRockCanPlaceOn) {
-		y--
-	}
-	if y <= r.minY+3 {
-		return
-	}
-	mossy := registry.BlockMossyCobblestone.DefaultState()
-	for range 3 {
-		xr, yr, zr := r.rng.NextIntN(2), r.rng.NextIntN(2), r.rng.NextIntN(2)
-		tr := float32(float32(xr+yr+zr)*0.333) + 0.5
-		for dx := -xr; dx <= xr; dx++ {
-			for dy := -yr; dy <= yr; dy++ {
-				for dz := -zr; dz <= zr; dz++ {
-					if float64(dx*dx+dy*dy+dz*dz) <= float64(tr*tr) {
-						r.set(x+dx, y+dy, z+dz, mossy)
-					}
-				}
-			}
-		}
-		x += -1 + r.rng.NextIntN(2)
-		y -= r.rng.NextIntN(2)
-		z += -1 + r.rng.NextIntN(2)
-	}
-}
 
 // placeBlueIce is BlueIceFeature: a blue ice core grown through the water and
 // packed ice under the sea.

@@ -5,7 +5,6 @@ package world
 import (
 	"container/list"
 	_ "embed"
-	"math"
 	"strings"
 	"sync"
 
@@ -413,6 +412,12 @@ func (g *NetherGenerator) initNetherFeatures() {
 		})
 	}
 	netherrackOnly := func(s uint16) bool { return s == g.netherrackState }
+	// vanilla: NetherFeatures.DELTA
+	delta := deltaConfig{
+		contents: g.lavaState, rim: g.magmaState,
+		size:    func(rng *levelgen.WorldgenRandom) int32 { return rng.NextIntN(5) + 3 },
+		rimSize: func(rng *levelgen.WorldgenRandom) int32 { return rng.NextIntN(3) },
+	}
 	deltaSprings := map[uint16]bool{
 		g.netherrackState: true, g.soulSandState: true, g.gravelState: true,
 		g.magmaState: true, g.blackstoneState: true,
@@ -440,10 +445,12 @@ func (g *NetherGenerator) initNetherFeatures() {
 		return func(r *decorRegion, p [3]int32) { r.placeOre(p, cfg) }
 	}
 	scattered := func(size int32) func(*decorRegion, [3]int32) {
-		return func(r *decorRegion, p [3]int32) { g.placeScatteredOre(r, p, size, baseStone) }
+		cfg := &oreConfig{size: size, discard: 1, targets: []oreTarget{{func(s uint16, _ int32) bool { return baseStone(s) }, g.ancientDebrisState}}}
+		return func(r *decorRegion, p [3]int32) { r.placeScatteredOre(p, cfg) }
 	}
 	blobs := func(state uint16) func(*decorRegion, [3]int32) {
-		return func(r *decorRegion, p [3]int32) { g.placeReplaceBlobs(r, p, state) }
+		cfg := &replaceBlobsConfig{target: g.netherrackState, state: state, radius: func(rng *levelgen.WorldgenRandom) int32 { return rng.NextIntN(5) + 3 }}
+		return func(r *decorRegion, p [3]int32) { r.placeReplaceBlobs(p, cfg) }
 	}
 	spring := func(valid func(uint16) bool, requiresBelow bool, rocks, holes int) func(*decorRegion, [3]int32) {
 		return func(r *decorRegion, p [3]int32) { r.placeSpring(g.lavaState, p, valid, requiresBelow, rocks, holes) }
@@ -512,7 +519,7 @@ func (g *NetherGenerator) initNetherFeatures() {
 		"minecraft:basalt_blobs":      band(countMod(75), 0, netherMaxGenY, blobs(g.basaltState)),
 		"minecraft:blackstone_blobs":  band(countMod(25), 0, netherMaxGenY, blobs(g.blackstoneState)),
 
-		"minecraft:delta": layered(40, func(r *decorRegion, p [3]int32) { g.placeDelta(r, p) }),
+		"minecraft:delta": layered(40, func(r *decorRegion, p [3]int32) { r.placeDelta(p, &delta) }),
 		"minecraft:small_basalt_columns": layered(4, func(r *decorRegion, p [3]int32) {
 			g.placeBasaltColumns(r, p, 1, 4, 1, 1)
 		}),
@@ -548,67 +555,6 @@ func (g *NetherGenerator) initNetherFeatures() {
 		if d, ok := defs[f.Name]; ok {
 			mods, place := d(biomeMod(uint64(f.Biomes)))
 			g.placed = append(g.placed, netherPlaced{feature: f, mods: mods, place: place})
-		}
-	}
-}
-
-// placeScatteredOre is ScatteredOreFeature with discard_chance_on_air_exposure
-// 1: up to size+1 tries around the origin, each placing only on base stone
-// touching no air.
-// vanilla: ScatteredOreFeature.place
-func (g *NetherGenerator) placeScatteredOre(r *decorRegion, p [3]int32, size int32, target func(uint16) bool) {
-	rng := r.rng
-	tries := rng.NextIntN(size + 1)
-	offset := func(reach int32) int32 {
-		return int32(math.Floor(float64((rng.NextFloat()-rng.NextFloat())*float32(reach)) + 0.5))
-	}
-	for i := range tries {
-		reach := min(i, 7)
-		x, y, z := p[0]+offset(reach), p[1]+offset(reach), p[2]+offset(reach)
-		if !target(r.get(x, y, z)) {
-			continue
-		}
-		touchesAir := false
-		for _, d := range [6][3]int32{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}} {
-			if r.isAir(x+d[0], y+d[1], z+d[2]) {
-				touchesAir = true
-				break
-			}
-		}
-		if !touchesAir {
-			r.set(x, y, z, g.ancientDebrisState)
-		}
-	}
-}
-
-// placeReplaceBlobs replaces every netherrack within a Manhattan ball around
-// the first netherrack below the origin.
-// vanilla: ReplaceBlobsFeature.place
-func (g *NetherGenerator) placeReplaceBlobs(r *decorRegion, p [3]int32, state uint16) {
-	x, z := p[0], p[2]
-	y := min(max(p[1], 1), netherGenHeight-1)
-	for ; y > 1; y-- {
-		if r.get(x, y, z) == g.netherrackState {
-			break
-		}
-	}
-	if y <= 1 {
-		return
-	}
-	rx := r.rng.NextIntN(5) + 3
-	ry := r.rng.NextIntN(5) + 3
-	rz := r.rng.NextIntN(5) + 3
-	limit := max(rx, ry, rz)
-	for dx := -rx; dx <= rx; dx++ {
-		for dy := -ry; dy <= ry; dy++ {
-			for dz := -rz; dz <= rz; dz++ {
-				if absInt32(dx)+absInt32(dy)+absInt32(dz) > limit {
-					continue
-				}
-				if r.get(x+dx, y+dy, z+dz) == g.netherrackState {
-					r.set(x+dx, y+dy, z+dz, state)
-				}
-			}
 		}
 	}
 }

@@ -216,8 +216,6 @@ func TestPlaceFeatureAnswersByKey(t *testing.T) {
 	srv.SetBlock(40, 72, 40, stone)
 	c.ChatCommand("place feature minecraft:oak 40 70 40")
 	servertest.AwaitCommandFailure(t, c, "commands.place.feature.failed")
-	c.ChatCommand("place feature minecraft:bonus_chest 0 64 6")
-	servertest.AwaitCommandFailure(t, c, "commands.place.feature.failed")
 	c.ChatCommand("place feature minecraft:nonsense 0 64 6")
 	if got := c.ExpectPlay(protocol.IDPlaySystemChat); !bytes.Equal(got,
 		servertest.CommandErrorMessageForTest("argument.resource_or_id.no_such_element", "minecraft:nonsense", "minecraft:worldgen/feature")) {

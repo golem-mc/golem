@@ -196,6 +196,38 @@ func compileFeature(o jobj) featureFn {
 			}
 			return no(r, p)
 		}
+	case "bonus_chest":
+		jonly(cfg)
+		return func(r *decorRegion, p [3]int32) bool { return r.placeBonusChest(p) }
+	case "end_spike":
+		return parseEndSpike(cfg)
+	case "end_gateway":
+		return parseEndGateway(cfg)
+	case "end_island":
+		jonly(cfg)
+		return placeEndIsland
+	case "end_platform":
+		jonly(cfg)
+		return placeEndPlatformAt
+	case "end_podium":
+		return parseEndPodium(cfg)
+	case "block_blob":
+		return parseBlockBlob(cfg)
+	case "netherrack_replace_blobs":
+		return parseReplaceBlobs(cfg)
+	case "delta_feature":
+		return parseDelta(cfg)
+	case "scattered_ore":
+		return parseScatteredOre(cfg)
+	case "void_start_platform":
+		jonly(cfg)
+		return func(r *decorRegion, p [3]int32) bool { return r.placeVoidStartPlatform(p) }
+	case "freeze_top_layer":
+		jonly(cfg)
+		return func(r *decorRegion, p [3]int32) bool {
+			r.placeSnowAndFreeze(featureClimate, p)
+			return true
+		}
 	case "no_op":
 		jonly(cfg)
 		return func(*decorRegion, [3]int32) bool { return true }

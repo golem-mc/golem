@@ -61,7 +61,7 @@ type PlacementExtras struct {
 // PlaceConfiguredFeature runs a configured feature at (x, y, z) with a random
 // stream seeded by seed and returns the blocks it changed and their extras,
 // without writing them. ok is false for a feature without a generator here, in an unloaded
-// chunk, or one that placed nothing.
+// chunk, or one the feature reports as not placed.
 // vanilla: ConfiguredFeature.place
 func (w *World) PlaceConfiguredFeature(key string, seed int64, x, y, z int32) (changes []BlockChange, extras PlacementExtras, ok bool) {
 	return w.placeConfiguredFeature(key, seed, x, y, z, nil)
@@ -98,7 +98,7 @@ func (w *World) placeConfiguredFeature(key string, seed int64, x, y, z int32, re
 		return nil, extras, false
 	}
 	changes = r.changesFrom(w, center, &extras)
-	return changes, extras, len(changes) > 0
+	return changes, extras, true
 }
 
 // changesFrom lists the blocks the region's protos hold that differ from the
