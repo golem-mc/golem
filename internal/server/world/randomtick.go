@@ -3,6 +3,7 @@ package world
 import (
 	"math/bits"
 	"slices"
+	"sync"
 
 	"github.com/golem-mc/golem/registry"
 )
@@ -410,8 +411,16 @@ func (p *Physics) TakePortalTicks() []PortalTick {
 // SortChunkPositions orders chunks as RandomTick visits them (X, then Z), so a
 // caller that reuses the slice lets RandomTick skip its sort.
 func SortChunkPositions(chunks []ChunkPos) {
-	SortChunkPositionsWith(chunks, nil)
+	keys, _ := sortKeyPool.Get().(*[]uint64)
+	if keys == nil {
+		keys = new([]uint64)
+	}
+	*keys = SortChunkPositionsWith(chunks, *keys)
+	sortKeyPool.Put(keys)
 }
+
+// sortKeyPool holds key buffers for callers of SortChunkPositions that have none of their own.
+var sortKeyPool sync.Pool
 
 // SortChunkPositionsWith is SortChunkPositions sorting packed keys in keys,
 // and returns the grown buffer for the next call. Flipping the sign bit makes
