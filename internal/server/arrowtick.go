@@ -48,7 +48,7 @@ func (s *Server) tickArrows() {
 	var hv arrowHangingView
 	if flying {
 		hv = newArrowHangingView()
-		s.readArrowHanging(&hv)
+		s.readArrowHanging(&hv, in.reach)
 	}
 	alive := s.arrows[:0]
 	var scratch arrowTargetScratch
@@ -110,6 +110,9 @@ type arrowTickInputs struct {
 	mannequins    mannequinTargetSnapshot
 	// crystalsByWorld is the end crystals' boxes, read under their lock.
 	crystalsByWorld map[*world.World][]entity.ArrowTarget
+	// reach is the chunk columns the flying arrows can meet, read first: the
+	// snapshots and the hanging view keep only the bodies filed there.
+	reach *thrownReach
 	// cushionsByWorld is the cushions' boxes, read under the fixtures lock.
 	cushionsByWorld map[*world.World][]entity.ArrowTarget
 	// worldTargets is the shared part of each world's target search.
@@ -165,12 +168,42 @@ func (s *Server) readArrowTickInputs(in *arrowTickInputs) {
 			creative:    mode == protocol.GameModeCreative,
 		})
 	}
-	in.boatsByWorld, in.boatsByID, in.boatRoots = s.boatSnapshots()
-	in.standsByWorld = s.armorStandSnapshots(nil)
-	in.mannequins = s.mannequinTargets(nil)
-	in.crystalsByWorld = s.endCrystalSnapshots(nil)
-	in.cushionsByWorld = s.cushionSnapshots(nil)
+	s.lockTick(&s.arrowsMu)
+	in.reach = s.arrowReachLocked()
+	s.unlockTick(&s.arrowsMu)
+	// A lodged arrow reads no body: an empty reach skips the snapshots.
+	if in.reach.all() || len(in.reach.chunks) != 0 {
+		in.boatsByWorld, in.boatsByID, in.boatRoots = s.boatSnapshots(in.reach)
+		in.standsByWorld = s.armorStandSnapshots(in.reach)
+		in.mannequins = s.mannequinTargets(in.reach)
+		in.crystalsByWorld = s.endCrystalSnapshots(in.reach)
+		in.cushionsByWorld = s.cushionSnapshots(in.reach)
+	}
 	in.spareByOwner = s.teamSpares(clients)
+}
+
+// arrowReachLocked reads the chunk columns the flying arrows' swept boxes can
+// reach; empty when every arrow is lodged or dead. A trident that may return
+// reads everything. The arrow lock is held.
+// vanilla: AbstractArrow.tick (no hit search while in the ground)
+func (s *Server) arrowReachLocked() *thrownReach {
+	var b reachBuilder
+	for _, it := range s.arrows {
+		a := it.arrow
+		if a.Dead {
+			continue
+		}
+		if a.InGround {
+			if a.Loyalty > 0 {
+				return &thrownReach{whole: true}
+			}
+			continue
+		}
+		minX, minY, minZ, maxX, maxY, maxZ := a.SweptBox()
+		box := [6]float64{minX, minY, minZ, maxX, maxY, maxZ}
+		b.add(it.w, &box)
+	}
+	return b.reach()
 }
 
 // teamSpares groups the online players by their team, keeping the teams
@@ -277,26 +310,23 @@ func newArrowHangingView() arrowHangingView {
 // readArrowHanging reads the paintings and the frames, under the painting
 // lock and the frame lock beneath it, then the knots under theirs, into hv.
 // The arrow and mob locks are held.
-func (s *Server) readArrowHanging(hv *arrowHangingView) {
+func (s *Server) readArrowHanging(hv *arrowHangingView, reach *thrownReach) {
 	s.lockTick(&s.paintingsMu)
-	hv.paintings = s.snapshotPaintingsLocked(nil)
+	hv.paintings = s.snapshotPaintingsLocked(reach)
 	s.lockTick(&s.framesMu)
-	for _, f := range s.frames {
-		sliver := frameSliverOf(f)
-		hv.frames[f.w] = append(hv.frames[f.w], sliver)
-		byID := hv.frameByID[f.w]
-		if byID == nil {
-			byID = make(map[int32]*entitySliver)
-			hv.frameByID[f.w] = byID
+	hv.frames = s.snapshotFramesLocked(reach)
+	for w, slivers := range hv.frames {
+		byID := make(map[int32]*entitySliver, len(slivers))
+		for i := range slivers {
+			byID[slivers[i].id] = &slivers[i]
 		}
-		byID[f.id] = &sliver
+		hv.frameByID[w] = byID
 	}
 	s.unlockTick(&s.framesMu)
 	s.unlockTick(&s.paintingsMu)
 	s.lockTick(&s.knotsMu)
-	for _, k := range s.knots {
-		sliver := knotSliverOf(k)
-		hv.knots[k.w] = append(hv.knots[k.w], sliver)
+	for k := range reachedBodies(reach, s.knots, &s.knotChunks, func(e *knotEntity) *world.World { return e.w }) {
+		hv.knots[k.w] = append(hv.knots[k.w], knotSliverOf(k))
 		byID := hv.knotByID[k.w]
 		if byID == nil {
 			byID = make(map[int32]bool)
@@ -304,8 +334,9 @@ func (s *Server) readArrowHanging(hv *arrowHangingView) {
 		}
 		byID[k.id] = true
 	}
+	sortSlivers(reach, hv.knots)
 	s.unlockTick(&s.knotsMu)
-	hv.projectiles = s.snapshotProjectileTargetsLocked(nil)
+	hv.projectiles = s.snapshotProjectileTargetsLocked(reach)
 }
 
 // snapshotProjectileTargetsLocked is each world's shulker bullets and

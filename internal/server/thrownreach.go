@@ -36,33 +36,43 @@ func thrownReachBox(t *entity.Thrown) [6]float64 {
 	return box
 }
 
-// thrownReachLocked reads what the live bodies can reach. The arrow lock is held.
-func (s *Server) thrownReachLocked() *thrownReach {
-	sets := make(map[*world.World]map[world.ChunkPos]struct{})
-	for _, it := range s.thrown {
-		if it.throwable.Dead {
-			continue
-		}
-		box := thrownReachBox(it.throwable)
-		area, ok := chunkAreaOf(&box)
-		if !ok {
-			return &thrownReach{whole: true}
-		}
-		set := sets[it.w]
-		if set == nil {
-			set = make(map[world.ChunkPos]struct{})
-			sets[it.w] = set
-		}
-		if int64(area.maxX-area.minX+1)*int64(area.maxZ-area.minZ+1) > maxReachChunks {
-			return &thrownReach{whole: true}
-		}
-		area.each(func(pos world.ChunkPos) bool { set[pos] = struct{}{}; return true })
-		if len(set) > maxReachChunks {
-			return &thrownReach{whole: true}
-		}
+// reachBuilder collects the boxes a tick's flights can meet into a thrownReach.
+type reachBuilder struct {
+	whole bool
+	sets  map[*world.World]map[world.ChunkPos]struct{}
+}
+
+// add files the chunk columns box touches in w. A box with no chunk area, or
+// a set past maxReachChunks, makes the reach whole.
+func (b *reachBuilder) add(w *world.World, box *[6]float64) {
+	if b.whole {
+		return
 	}
-	r := &thrownReach{chunks: make(map[*world.World][]world.ChunkPos, len(sets))}
-	for w, set := range sets {
+	area, ok := chunkAreaOf(box)
+	if !ok || int64(area.maxX-area.minX+1)*int64(area.maxZ-area.minZ+1) > maxReachChunks {
+		b.whole = true
+		return
+	}
+	if b.sets == nil {
+		b.sets = make(map[*world.World]map[world.ChunkPos]struct{})
+	}
+	set := b.sets[w]
+	if set == nil {
+		set = make(map[world.ChunkPos]struct{})
+		b.sets[w] = set
+	}
+	area.each(func(pos world.ChunkPos) bool { set[pos] = struct{}{}; return true })
+	if len(set) > maxReachChunks {
+		b.whole = true
+	}
+}
+
+func (b *reachBuilder) reach() *thrownReach {
+	if b.whole {
+		return &thrownReach{whole: true}
+	}
+	r := &thrownReach{chunks: make(map[*world.World][]world.ChunkPos, len(b.sets))}
+	for w, set := range b.sets {
 		cs := make([]world.ChunkPos, 0, len(set))
 		for pos := range set {
 			cs = append(cs, pos)
@@ -70,6 +80,18 @@ func (s *Server) thrownReachLocked() *thrownReach {
 		r.chunks[w] = cs
 	}
 	return r
+}
+
+// thrownReachLocked reads what the live bodies can reach. The arrow lock is held.
+func (s *Server) thrownReachLocked() *thrownReach {
+	var b reachBuilder
+	for _, it := range s.thrown {
+		if !it.throwable.Dead {
+			box := thrownReachBox(it.throwable)
+			b.add(it.w, &box)
+		}
+	}
+	return b.reach()
 }
 
 func (r *thrownReach) all() bool { return r == nil || r.whole }

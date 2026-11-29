@@ -752,10 +752,10 @@ func (s *Server) minecartByEntityID(w *world.World, id int32) *minecartEntity {
 // for a projectile tick to merge with the boats' hulls: the world's
 // targets, the IDs the blows are looked up by, and the cart each rider
 // belongs to.
-func (s *Server) minecartSnapshots() (byWorld map[*world.World][]entity.ArrowTarget, ids map[int32]bool, roots map[int32]int32) {
+func (s *Server) minecartSnapshots(reach *thrownReach) (byWorld map[*world.World][]entity.ArrowTarget, ids map[int32]bool, roots map[int32]int32) {
 	s.minecartsMu.Lock()
 	defer s.minecartsMu.Unlock()
-	for _, it := range s.minecarts {
+	for it := range reachedBodies(reach, s.minecarts, &s.minecartChunks, func(e *minecartEntity) *world.World { return e.w }) {
 		if it.cart.Dead {
 			continue
 		}
@@ -769,6 +769,9 @@ func (s *Server) minecartSnapshots() (byWorld map[*world.World][]entity.ArrowTar
 		for _, p := range it.passengers {
 			roots[p.player.EntityID] = it.cart.ID
 		}
+	}
+	for _, ts := range byWorld {
+		sortReached(reach, ts)
 	}
 	return byWorld, ids, roots
 }

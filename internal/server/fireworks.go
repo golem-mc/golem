@@ -535,6 +535,26 @@ func (q *fireworkMobQuery) collect(targets []entity.ArrowTarget, h *mobHerd, box
 	return targets
 }
 
+// fireworkReach reads the chunk columns the live rockets' move boxes can
+// reach. A rocket riding a carrier reads everything: its box follows the
+// carrier.
+func (s *Server) fireworkReach() *thrownReach {
+	var b reachBuilder
+	s.lockTick(&s.fireworksMu)
+	defer s.unlockTick(&s.fireworksMu)
+	for _, it := range s.fireworks {
+		if it.rocket.Dead {
+			continue
+		}
+		if it.rocket.AttachedTo != 0 {
+			return &thrownReach{whole: true}
+		}
+		box := it.rocket.MoveBox(nil).Bounds()
+		b.add(it.w, &box)
+	}
+	return b.reach()
+}
+
 // tickFireworks runs one game tick of every rocket. The players are read
 // with nothing held; the flight and the mobs' hurt run under the rocket and
 // mob locks; the players' hurt and the sends run after the locks are down.
@@ -570,11 +590,12 @@ func (s *Server) tickFireworks() {
 		deflects        []breezeDeflect
 	)
 
-	boatsByWorld, _, boatRoots := s.boatSnapshots()
+	reach := s.fireworkReach()
+	boatsByWorld, _, boatRoots := s.boatSnapshots(reach)
 	for _, boats := range boatsByWorld {
 		slices.SortFunc(boats, fireworkTargetOrder)
 	}
-	fixtures := s.readProjectileTargetSnapshots(nil)
+	fixtures := s.readProjectileTargetSnapshots(reach)
 	gate := s.newEntityGate()
 	var held []*fireworkEntity
 	defer func() { fireworkTracker.dormantPass(s, held) }()
