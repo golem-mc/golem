@@ -209,7 +209,7 @@ func (s *Server) tickFallingBlocks() {
 		spawnCells   []entity.Waypoint
 	)
 
-	colliders := s.collidersByWorld(fallingCollisions)
+	colliders := s.collidersByWorld(fallingCollisions, moversOf(s, &s.fallingMu, &s.fallings, func(it *fallingEntity) (*world.World, float64, float64) { return it.w, it.fb.X, it.fb.Z }))
 	gate := s.newEntityGate()
 	var held []*fallingEntity
 	defer func() { fallingTracker.dormantPass(s, held) }()

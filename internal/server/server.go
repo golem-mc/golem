@@ -671,7 +671,7 @@ type Server struct {
 	boats       []*boatEntity
 	boatChunks  entity.ChunkIndex[*boatEntity]
 	hullRoots   hullRoots
-	// hullMap is hullsByWorld's reused result.
+	// hullMap is the reused result of hullsByWorld and nearHullsByWorld.
 	hullMap map[*world.World][]entity.AABB
 	// cartPushScratch holds the cart tick's push inputs between ticks; only
 	// the cart tick touches it.

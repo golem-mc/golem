@@ -284,7 +284,7 @@ func (s *Server) readMobVehicleCrowds(in *mobTickInputs) {
 		if !dim.vehiclesCrammed {
 			continue
 		}
-		eachVehicleNear(dim, s.boats, &s.boatChunks, func(it *boatEntity) (*world.World, float64, float64, bool) {
+		eachVehicleNear(dim, &dim.reach, s.boats, &s.boatChunks, func(it *boatEntity) (*world.World, float64, float64, bool) {
 			return it.w, it.boat.X, it.boat.Z, it.boat.Dead
 		}, func(it *boatEntity) {
 			dim.vehicles.Add(body(entity.NewAABB(it.boat.Box()), it.uuid))
@@ -296,7 +296,7 @@ func (s *Server) readMobVehicleCrowds(in *mobTickInputs) {
 		if !dim.vehiclesCrammed {
 			continue
 		}
-		eachVehicleNear(dim, s.minecarts, &s.minecartChunks, func(it *minecartEntity) (*world.World, float64, float64, bool) {
+		eachVehicleNear(dim, &dim.reach, s.minecarts, &s.minecartChunks, func(it *minecartEntity) (*world.World, float64, float64, bool) {
 			return it.w, it.cart.X, it.cart.Z, it.cart.Dead
 		}, func(it *minecartEntity) {
 			dim.vehicles.Add(body(entity.NewAABB(it.cart.Box()), it.uuid))
