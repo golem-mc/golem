@@ -328,14 +328,14 @@ func (s *Server) explodeEndCrystal(ent *endCrystalEntity, causeID int32, causeNa
 
 // endCrystalSnapshots reads every live crystal's box under the crystals
 // lock, before a projectile tick takes its own locks.
-func (s *Server) endCrystalSnapshots() map[*world.World][]entity.ArrowTarget {
+func (s *Server) endCrystalSnapshots(reach *thrownReach) map[*world.World][]entity.ArrowTarget {
 	s.endCrystalsMu.Lock()
 	defer s.endCrystalsMu.Unlock()
 	if len(s.endCrystals) == 0 {
 		return nil
 	}
 	byWorld := make(map[*world.World][]entity.ArrowTarget)
-	for _, ent := range s.endCrystals {
+	for ent := range reachedBodies(reach, s.endCrystals, &s.crystalChunks, func(e *endCrystalEntity) *world.World { return e.w }) {
 		if ent.crystal.Dead {
 			continue
 		}
@@ -346,6 +346,9 @@ func (s *Server) endCrystalSnapshots() map[*world.World][]entity.ArrowTarget {
 			MinX:     minX, MinY: minY, MinZ: minZ,
 			MaxX: maxX, MaxY: maxY, MaxZ: maxZ,
 		})
+	}
+	for _, ts := range byWorld {
+		sortReached(reach, ts)
 	}
 	return byWorld
 }

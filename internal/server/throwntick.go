@@ -135,10 +135,14 @@ func (s *Server) readThrownTickInputs(in *thrownTickInputs) {
 	}
 	s.lockTick(&s.arrowsMu)
 	flying := len(s.thrown) > 0
+	var reach *thrownReach
+	if flying {
+		reach = s.thrownReachLocked()
+	}
 	s.unlockTick(&s.arrowsMu)
 	if flying {
 		in.boatsByWorld, in.boatsByID, in.boatRoots = s.boatSnapshots()
-		in.projectileTargetSnapshots = s.readProjectileTargetSnapshots()
+		in.projectileTargetSnapshots = s.readProjectileTargetSnapshots(reach)
 	}
 }
 
@@ -335,33 +339,49 @@ func (s *Server) stepThrown(fx *thrownEffects, in *thrownTickInputs, it *thrownE
 // among them, which the first ticks cannot hit; nil when not there.
 func (s *Server) gatherTargets(in *thrownTickInputs, it *thrownEntity, tw *thrownWorld) (owner *entity.ArrowTarget) {
 	t := it.throwable
-	extra := len(tw.targets) + len(in.paintings.byWorld[it.w]) + len(in.frames[it.w]) + len(in.boatsByWorld[it.w]) + len(in.cushions[it.w]) + len(in.stands[it.w]) + len(in.mannequins.byWorld[it.w]) + len(in.knots[it.w])
-	if !t.Kind.IsWindCharge() {
-		extra += len(in.crystals[it.w])
-	}
-	targets, ownerAt := in.mobTargets(slices.Grow(in.buf[:0], extra), s, it, tw)
+	box := thrownReachBox(t)
+	targets, ownerAt := in.mobTargets(in.buf[:0], s, it, tw, &box)
 	if ownerAt < 0 {
 		if i, ok := tw.index[t.OwnerID]; ok {
 			ownerAt = len(targets) + i
 		}
 	}
 	targets = append(targets, tw.targets...)
-	targets = in.appendHangings(targets, it.w)
-	targets = append(targets, in.boatsByWorld[it.w]...)
-	targets = append(targets, in.cushions[it.w]...)
-	targets = append(targets, in.stands[it.w]...)
+	// Only the bodies the flight's box meets: a snapshot may cover more.
+	near := func(from []entity.ArrowTarget) {
+		for i := range from {
+			if meetsBox(&from[i], &box) {
+				targets = append(targets, from[i])
+			}
+		}
+	}
+	sliver := func(sl *entitySliver, typ int32) {
+		target := entity.ArrowTarget{EntityID: sl.id, Type: typ,
+			MinX: sl.minX, MinY: sl.minY, MinZ: sl.minZ, MaxX: sl.maxX, MaxY: sl.maxY, MaxZ: sl.maxZ}
+		if meetsBox(&target, &box) {
+			targets = append(targets, target)
+		}
+	}
+	for i := range in.paintings.byWorld[it.w] {
+		sliver(&in.paintings.byWorld[it.w][i], protocol.EntityTypePainting)
+	}
+	for i := range in.frames[it.w] {
+		sliver(&in.frames[it.w][i], in.frames[it.w][i].typ)
+	}
+	near(in.boatsByWorld[it.w])
+	near(in.cushions[it.w])
+	near(in.stands[it.w])
 	if !t.Kind.IsWindCharge() {
-		targets = append(targets, in.crystals[it.w]...)
+		near(in.crystals[it.w])
 	}
 	for _, p := range in.projectiles[it.w] {
-		if t.CanHitProjectile(p) {
+		if meetsBox(&p, &box) && t.CanHitProjectile(p) {
 			targets = append(targets, p)
 		}
 	}
-	targets = append(targets, in.mannequins.byWorld[it.w]...)
-	for _, k := range in.knots[it.w] {
-		targets = append(targets, entity.ArrowTarget{EntityID: k.id, Type: protocol.EntityTypeLeashKnot,
-			MinX: k.minX, MinY: k.minY, MinZ: k.minZ, MaxX: k.maxX, MaxY: k.maxY, MaxZ: k.maxZ})
+	near(in.mannequins.byWorld[it.w])
+	for i := range in.knots[it.w] {
+		sliver(&in.knots[it.w][i], protocol.EntityTypeLeashKnot)
 	}
 	in.buf, in.targets = targets, targets
 	if ownerAt >= 0 {
@@ -375,25 +395,15 @@ func (s *Server) gatherTargets(in *thrownTickInputs, it *thrownEntity, tw *throw
 // holding them. ownerAt is the thrower's first entry in the result, -1 when
 // it has none. The thrower and a bullet's target are always among them. Mobs
 // refile under mobsMu, which is held, so the chunk index is current.
-func (in *thrownTickInputs) mobTargets(targets []entity.ArrowTarget, s *Server, it *thrownEntity, tw *thrownWorld) (_ []entity.ArrowTarget, ownerAt int) {
+func (in *thrownTickInputs) mobTargets(targets []entity.ArrowTarget, s *Server, it *thrownEntity, tw *thrownWorld, box *[6]float64) (_ []entity.ArrowTarget, ownerAt int) {
 	if len(tw.dim.mobs.herd) == 0 {
 		return targets, -1
 	}
 	t := it.throwable
-	box := t.MoveBox()
-	// A bullet's steering moves it beyond the box. A splash reaches 4 blocks
-	// out from the hit. vanilla: ThrownPotion.onHit inflate(4.0, 2.0, 4.0)
-	grow := 0.0
-	if t.Kind == entity.ThrownShulkerBullet {
-		grow = 1
-	} else if t.Kind.IsPotion() || t.Kind == entity.ThrownDragonFireball {
-		grow = 5
-	}
-	box[0], box[1], box[2], box[3], box[4], box[5] = box[0]-grow, box[1]-grow, box[2]-grow, box[3]+grow, box[4]+grow, box[5]+grow
 	// A mob is filed by its centre and found within smallChunkArea's padding
 	// of the box, however wide its own box is.
 	// vanilla: EntitySectionStorage.forEachAccessibleNonEmptySection
-	area, indexed := smallChunkArea(&box)
+	area, indexed := smallChunkArea(box)
 	// Vertically the query runs over 16-block sections, padded 4 below and
 	// 0 above.
 	minSection, maxSection := math.Floor((box[1]-4)/16), math.Floor(box[4]/16)

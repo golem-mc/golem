@@ -67,3 +67,46 @@ func BenchmarkTickThrowablesIdleCarts(b *testing.B) {
 		s.tickThrowables()
 	}
 }
+
+// BenchmarkTickThrownBesideStands ticks snowballs held aloft over a spread of
+// armor stands no flight reaches.
+func BenchmarkTickThrownBesideStands(b *testing.B) {
+	for _, balls := range []int{100, 1} {
+		for _, stands := range []int{0, 2000} {
+			b.Run(fmt.Sprintf("snowballs=%d/stands=%d", balls, stands), func(b *testing.B) {
+				s, w := newCommandBenchServer(b, 0)
+				for x := int32(-4); x <= 10; x++ {
+					for z := int32(-4); z <= 3; z++ {
+						b.Cleanup(w.HoldEntityTicking(world.ChunkPos{X: x, Z: z}))
+					}
+				}
+				w.FlushLighting()
+				for i := range stands {
+					x, z := 70+i%45*2, -45+i/45*2
+					s.RunRconLine(fmt.Sprintf("summon armor_stand %d %d %d {NoGravity:1b}", x, world.GroundLevel, z))
+				}
+				if len(s.armorStands) != stands {
+					b.Fatalf("%d stands, want %d", len(s.armorStands), stands)
+				}
+				for i := range balls {
+					x, z := float64(i%10)*3-15, float64(i/10)*3-15
+					s.ThrowThrown(entity.ThrownSnowball, x, world.GroundLevel+200, z, 0, 0, 0, int64(i))
+				}
+				b.ReportAllocs()
+				b.ResetTimer()
+				for i := range b.N {
+					if i%100 == 0 {
+						b.StopTimer()
+						s.arrowsMu.Lock()
+						for _, it := range s.thrown {
+							it.throwable.Y, it.throwable.VY = world.GroundLevel+200, 0
+						}
+						s.arrowsMu.Unlock()
+						b.StartTimer()
+					}
+					s.tickThrowables()
+				}
+			})
+		}
+	}
+}

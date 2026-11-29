@@ -458,7 +458,7 @@ func (s *Server) boltHurt(it *boltEffect) {
 	// Every crystal in the box is struck, an invulnerable one too: its
 	// hurtServer refusing the hit happens after the bolt listed it.
 	var crystalHits []int32
-	for _, t := range s.endCrystalSnapshots()[w] {
+	for _, t := range s.endCrystalSnapshots(nil)[w] {
 		if box.Hits(boxOf(t.MinX, t.MinY, t.MinZ, t.MaxX, t.MaxY, t.MaxZ)) {
 			it.markHit(t.EntityID)
 			struck = append(struck, "minecraft:end_crystal")

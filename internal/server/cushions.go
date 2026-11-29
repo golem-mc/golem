@@ -312,11 +312,11 @@ func (s *Server) cushionsWhere(w *world.World, hit func(minX, minY, minZ, maxX, 
 }
 
 // cushionSnapshots is each world's live cushions as projectile targets.
-func (s *Server) cushionSnapshots() map[*world.World][]entity.ArrowTarget {
+func (s *Server) cushionSnapshots(reach *thrownReach) map[*world.World][]entity.ArrowTarget {
 	s.fixturesMu.Lock()
 	defer s.fixturesMu.Unlock()
 	var byWorld map[*world.World][]entity.ArrowTarget
-	for _, ent := range s.fixtures {
+	for ent := range reachedBodies(reach, s.fixtures, &s.fixtureChunks, func(e *fixtureEntity) *world.World { return e.w }) {
 		if ent.dead || ent.kind != entity.FixtureCushion {
 			continue
 		}
@@ -328,6 +328,9 @@ func (s *Server) cushionSnapshots() map[*world.World][]entity.ArrowTarget {
 			EntityID: ent.id, Type: protocol.EntityTypeCushion,
 			MinX: minX, MinY: minY, MinZ: minZ, MaxX: maxX, MaxY: maxY, MaxZ: maxZ,
 		})
+	}
+	for _, ts := range byWorld {
+		sortReached(reach, ts)
 	}
 	return byWorld
 }
