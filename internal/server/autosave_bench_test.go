@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/golem-mc/golem/internal/server/advancement"
 	"github.com/golem-mc/golem/internal/server/player"
@@ -42,9 +43,15 @@ func BenchmarkAutoSaveSnapshotPlayers(b *testing.B) {
 	}
 }
 
+// saveAllDirtyRounds is how many dirty saves BenchmarkSaveAllDirty averages.
+const saveAllDirtyRounds = 10
+
 // BenchmarkSaveAllDirty times the tick's share of a plain /save-all over the
-// 441 chunks around the origin, each changed since the last save; the writes
-// beside the tick are untimed.
+// 441 chunks around the origin, each changed since the last save. The writes
+// beside the tick cost two hundred times the timed part, so b.N would run
+// minutes: it takes a fixed number of rounds, keeps the clock running through
+// all of them (one call then passes the benchmark time) and reports the
+// timed mean as ns/op.
 func BenchmarkSaveAllDirty(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	const radius int32 = 10
@@ -54,9 +61,8 @@ func BenchmarkSaveAllDirty(b *testing.B) {
 		}
 	}
 	w.FlushLighting()
-	b.ResetTimer()
-	for i := 0; b.Loop(); i++ {
-		b.StopTimer()
+	var timed time.Duration
+	for i := range saveAllDirtyRounds {
 		state := registry.BlockStone.DefaultState()
 		if i%2 == 1 {
 			state = registry.BlockDirt.DefaultState() // a different block each time, so the chunk is dirty
@@ -66,10 +72,10 @@ func BenchmarkSaveAllDirty(b *testing.B) {
 				w.SetBlock(x*16, world.GroundLevel+5, z*16, state)
 			}
 		}
-		b.StartTimer()
+		start := time.Now()
 		s.SaveAll(false)
-		b.StopTimer()
+		timed += time.Since(start)
 		s.bgSave.Wait()
-		b.StartTimer()
 	}
+	b.ReportMetric(float64(timed.Nanoseconds())/saveAllDirtyRounds, "ns/op")
 }
