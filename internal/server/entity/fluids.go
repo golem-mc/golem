@@ -494,3 +494,51 @@ func applyCurrents(w World, water, lava *fluidTracker, vx, vy, vz float64) (floa
 	}
 	return vx, vy, vz
 }
+
+// fireBlockIgnite raises a burn counter the way a fire block does for a body
+// that is not a player: a negative counter counts up, else it lights eight
+// seconds.
+// vanilla: BaseFireBlock.fireIgnite, Entity.igniteForSeconds
+func fireBlockIgnite(ticks *int) {
+	if *ticks < 0 {
+		*ticks++
+	}
+	if *ticks >= 0 {
+		*ticks = max(*ticks, fireTicksFire)
+	}
+}
+
+// burnEffects collects the FIRE_IGNITE, LAVA_IGNITE and EXTINGUISH effects of
+// one pass over a body's cells and applies a step's together, in that order.
+// vanilla: InsideBlockEffectType, InsideBlockEffectApplier.StepBasedCollector
+type burnEffects struct {
+	fire, lava, water bool
+	step              int
+	started           bool
+}
+
+// note records the effects of a cell met in move step `step`; the previous
+// step's are applied to ticks first.
+func (e *burnEffects) note(step int, ticks *int, fire, lava, water bool) {
+	if e.started && step != e.step {
+		e.flush(ticks)
+	}
+	e.step, e.started = step, true
+	e.fire = e.fire || fire
+	e.lava = e.lava || lava
+	e.water = e.water || water
+}
+
+// flush applies the collected effects to ticks.
+func (e *burnEffects) flush(ticks *int) {
+	if e.fire {
+		fireBlockIgnite(ticks)
+	}
+	if e.lava {
+		*ticks = max(*ticks, fireTicksLava) // vanilla: Entity.lavaIgnite
+	}
+	if e.water {
+		*ticks = 0
+	}
+	e.fire, e.lava, e.water = false, false, false
+}

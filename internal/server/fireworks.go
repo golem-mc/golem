@@ -585,6 +585,7 @@ func (s *Server) tickFireworks() {
 		targetHits      []targetBlockHit
 		projectileHits  []projectileBlockHit
 		splashes        []projectileSplash
+		fizzles         []burnSpot
 		landings        []projectileLanding
 		shots           []projectileShot
 		deflects        []breezeDeflect
@@ -705,6 +706,9 @@ func (s *Server) tickFireworks() {
 					}
 				}
 			}
+			if ev.Kind == entity.FireworkExtinguished {
+				fizzles = append(fizzles, burnSpot{it.w, ev.X, ev.Y, ev.Z})
+			}
 			if ev.Kind == entity.FireworkSplashed {
 				splashes = append(splashes, projectileSplash{w: it.w, x: ev.X, y: ev.Y, z: ev.Z,
 					volume: ev.Volume, pitch: ev.Pitch, owner: it.ownerUUID})
@@ -799,6 +803,7 @@ func (s *Server) tickFireworks() {
 		s.finishFireworkTravel(tr.it, tr.kind)
 	}
 	applyEach(s, splashes, (*Server).splashProjectile)
+	applyEach(s, fizzles, (*Server).fizzleVehicle)
 	applyEach(s, deflects, (*Server).playBreezeDeflect)
 	s.touchGateways(gates)
 	s.hitTargetBlocks(targetHits)
