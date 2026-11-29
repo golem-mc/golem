@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"github.com/golem-mc/golem/plugin"
 	"log/slog"
@@ -143,36 +144,72 @@ func (s *Server) armorStandSnapshots() map[*world.World][]entity.ArrowTarget {
 	return byWorld
 }
 
-// armorStandRamTargets reads each world's visible stands under the stands
-// lock, before the mob lock, as the targets a goat's ram may pick. A marker,
-// invisible or invulnerable stand is no target. Nil when there is none.
-// vanilla: LivingEntity.canBeSeenAsEnemy, ArmorStand.canBeSeenByAnyone
+// goatSensorReach is how far from a goat a stand can matter, in blocks: the
+// 16-block sensor box plus slack for a stand's width.
+// vanilla: NearestLivingEntitySensor
+const goatSensorReach = 18
+
+// armorStandRamTargets reads the visible stands near each goat under the
+// stands lock, before the mob lock, as the targets a goat's ram may pick. A
+// marker, invisible or invulnerable stand is no target. Stands keep their
+// list order, which the goals' nearest-target ties read. Nil when there is
+// none.
+// vanilla: LivingEntity.canBeSeenAsEnemy, ArmorStand.canBeSeenByAnyone,
+// NearestLivingEntitySensor
 func (s *Server) armorStandRamTargets() map[*world.World][]entity.StandTarget {
-	var goatWorlds map[*world.World]bool
+	var goatAreas map[*world.World][][2]float64
 	s.lockTick(&s.mobsMu)
 	for _, dim := range s.allDims() {
-		if dim.mobs.goats > 0 {
-			if goatWorlds == nil {
-				goatWorlds = make(map[*world.World]bool)
-			}
-			goatWorlds[dim.w] = true
+		if dim.mobs.goats == 0 {
+			continue
 		}
+		if goatAreas == nil {
+			goatAreas = make(map[*world.World][][2]float64)
+		}
+		var areas [][2]float64
+		for _, m := range dim.mobs.herd {
+			if m.Type != entity.TypeGoat {
+				continue
+			}
+			areas = append(areas, [2]float64{m.X, m.Z})
+		}
+		goatAreas[dim.w] = areas
 	}
 	s.unlockTick(&s.mobsMu)
-	if goatWorlds == nil {
+	if goatAreas == nil {
 		return nil
 	}
 	s.armorStandsMu.Lock()
 	defer s.armorStandsMu.Unlock()
-	var byWorld map[*world.World][]entity.StandTarget
-	for _, ent := range s.armorStands {
+	found := make([]*armorStandEntity, 0, 64)
+	for w, goats := range goatAreas {
+		for _, g := range goats {
+			area := chunkArea{
+				world.ChunkOf(g[0] - goatSensorReach), world.ChunkOf(g[1] - goatSensorReach),
+				world.ChunkOf(g[0] + goatSensorReach), world.ChunkOf(g[1] + goatSensorReach),
+			}
+			area.each(func(pos world.ChunkPos) bool {
+				return s.standChunks.Visit(pos, func(ent *armorStandEntity) bool {
+					st := ent.stand
+					if ent.w == w && !st.Dead && !st.Marker && !st.Invisible && !st.Invulnerable &&
+						math.Abs(st.X-g[0]) <= goatSensorReach && math.Abs(st.Z-g[1]) <= goatSensorReach {
+						found = append(found, ent)
+					}
+					return true
+				})
+			})
+		}
+	}
+	if len(found) == 0 {
+		return nil
+	}
+	// Goats whose areas overlap find a stand twice. The list is in the order
+	// the stands were made, which their IDs follow.
+	slices.SortFunc(found, func(a, b *armorStandEntity) int { return cmp.Compare(a.stand.ID, b.stand.ID) })
+	found = slices.Compact(found)
+	byWorld := make(map[*world.World][]entity.StandTarget)
+	for _, ent := range found {
 		st := ent.stand
-		if !goatWorlds[ent.w] || st.Dead || st.Marker || st.Invisible || st.Invulnerable {
-			continue
-		}
-		if byWorld == nil {
-			byWorld = make(map[*world.World][]entity.StandTarget)
-		}
 		minX, minY, _, maxX, maxY, _ := st.BlastBox()
 		_, ey, _ := st.EyePosition()
 		byWorld[ent.w] = append(byWorld[ent.w], entity.StandTarget{
