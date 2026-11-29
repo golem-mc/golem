@@ -350,7 +350,7 @@ func (s *Server) tickPhysics() {
 			continue
 		}
 		s.setPistonGrid(dim, true)
-		dim.physics.SetTickFilter(gate.blockFilter(dim.w))
+		dim.physics.SetTickFilter(gate.blockFilter(dim.w), s.blockTickAreaChanged(dim, gate))
 		changes, falls, primes, effects := dim.physics.Tick(age)
 		for _, e := range effects {
 			s.tellEffect(dim.w, e)
@@ -448,6 +448,31 @@ func (s *Server) refreshRandomTickChunks(dim *dimension) {
 	world.SortChunkPositions(dim.randomTickPositions)
 	k.valid, k.chunkSet, k.forced, k.tickets, k.reach = true, chunkSet, forced, tickets, reach
 	k.centres = append(k.centres[:0], scratch...)
+}
+
+// blockTickAreaKey identifies the inputs of entityGate.blockFilter.
+type blockTickAreaKey struct {
+	valid            bool
+	forced, tickets  uint64
+	reach            int32
+	centres, scratch []world.ChunkPos
+}
+
+// blockTickAreaChanged reports whether dim's block-ticking area differs from
+// the last call's, and remembers it.
+func (s *Server) blockTickAreaChanged(dim *dimension, gate entityGate) bool {
+	k := &dim.blockTickKey
+	scratch := append(k.scratch[:0], gate.centres[dim.w]...)
+	world.SortChunkPositions(scratch)
+	scratch = slices.Compact(scratch)
+	k.scratch = scratch
+	forced, tickets := dim.w.ForcedGeneration(), dim.w.TicketGeneration()
+	if k.valid && k.forced == forced && k.tickets == tickets && k.reach == gate.reach && slices.Equal(k.centres, scratch) {
+		return false
+	}
+	k.valid, k.forced, k.tickets, k.reach = true, forced, tickets, gate.reach
+	k.centres = append(k.centres[:0], scratch...)
+	return true
 }
 
 // randomTickSelection returns an independent slice for test hooks.

@@ -115,7 +115,7 @@ func TestChunkTicksIndexMatchesLinearScan(t *testing.T) {
 	}
 	mutate("popped", true, func() { p.Tick(5) })
 	check("popped", [3][2]int{{1, 2}, {2, 1}, {1, 1}})
-	p.SetTickFilter(func(cp ChunkPos) bool { return cp != b })
+	p.SetTickFilter(func(cp ChunkPos) bool { return cp != b }, true)
 	mutate("parked", true, func() { p.Tick(7) })
 	check("parked", [3][2]int{{1, 2}, {2, 1}, {0, 1}})
 	if len(p.parked[b]) == 0 {
@@ -123,7 +123,7 @@ func TestChunkTicksIndexMatchesLinearScan(t *testing.T) {
 	}
 	mutate("cancelled", false, locked(func() { p.cancelPistonFinalize(19, 63, 0) }))
 	check("cancelled", [3][2]int{{1, 2}, {1, 1}, {0, 1}})
-	p.SetTickFilter(nil)
+	p.SetTickFilter(nil, true)
 	mutate("reactivated", true, func() { p.Tick(8) })
 	check("reactivated", [3][2]int{{1, 2}, {1, 0}, {0, 1}})
 	mutate("cleared", true, func() { p.ClearTicksIn(0, 60, 0, 15, 70, 15) })
