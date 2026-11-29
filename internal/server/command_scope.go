@@ -1689,6 +1689,7 @@ func (ws worldScope) SummonMobTagged(kind string, x, y, z float64, tag nbt.Compo
 // random pop is for awards, not summons.
 // vanilla: SummonCommand.createEntity, ExperienceOrb.readAdditionalSaveData
 func (ws worldScope) SummonOrb(x, y, z float64, value int, noGravity bool, tag nbt.Compound) (int32, uuid.UUID, error) {
+	tag, riders := splitFixtureRiders(tag)
 	identity, tagged, err := ws.srv.summonIdentity(tag)
 	if err != nil {
 		return 0, uuid.Nil, err
@@ -1703,12 +1704,14 @@ func (ws worldScope) SummonOrb(x, y, z float64, value int, noGravity bool, tag n
 	it.orb.NoGravity = noGravity
 	it.sentVX, it.sentVY, it.sentVZ = it.orb.VX, it.orb.VY, it.orb.VZ
 	ws.srv.registerOrb(it)
+	ws.standRiders(it.uuid, x, y, z, tag, riders)
 	ws.logSummon("orb summoned", "value", value, "x", x, "y", y, "z", z)
 	return it.orb.ID, it.uuid, nil
 }
 
 // SummonTNT loads primed TNT from the tag at the command's position.
 func (ws worldScope) SummonTNT(x, y, z float64, fuse int, noGravity bool, tag nbt.Compound) (int32, uuid.UUID, error) {
+	tag, riders := splitFixtureRiders(tag)
 	identity, tagged, err := ws.srv.summonIdentity(tag)
 	if err != nil {
 		return 0, uuid.Nil, err
@@ -1725,6 +1728,7 @@ func (ws worldScope) SummonTNT(x, y, z float64, fuse int, noGravity bool, tag nb
 	it.tnt.Fuse = fuse
 	it.tnt.NoGravity = noGravity
 	ws.srv.registerTNT(it)
+	ws.standRiders(it.uuid, x, y, z, tag, riders)
 	ws.logSummon("tnt summoned", "x", x, "y", y, "z", z, "fuse", fuse)
 	return it.tnt.ID, it.uuid, nil
 }
@@ -1762,6 +1766,7 @@ func (ws worldScope) SummonLightning(x, y, z float64) (int32, uuid.UUID, bool) {
 // scoreboard tags.
 // vanilla: ItemEntity.readAdditionalSaveData, SummonCommand.createEntity
 func (ws worldScope) SummonItem(x, y, z float64, stack protocol.ItemStack, pickupDelay int, noGravity bool, tag nbt.Compound) (int32, uuid.UUID, error) {
+	tag, riders := splitFixtureRiders(tag)
 	identity, tagged, err := ws.srv.summonIdentity(tag)
 	if err != nil {
 		return 0, uuid.Nil, err
@@ -1781,8 +1786,17 @@ func (ws worldScope) SummonItem(x, y, z float64, stack protocol.ItemStack, picku
 	it.spawnReason = spawnReasonCode(reason)
 	ws.srv.registerItem(it)
 	ws.srv.itemsSpawned(reason, it)
+	ws.standRiders(it.uuid, x, y, z, tag, riders)
 	ws.logSummon("item summoned", "item", stack.ItemID, "count", stack.Count, "x", x, "y", y, "z", z)
 	return it.item.ID, it.uuid, nil
+}
+
+// standRiders seats the display, interaction and marker riders of the tag's
+// Passengers, and its mobs, on the body just summoned.
+// vanilla: SummonCommand.createEntity, EntityType.loadPassengersRecursive
+func (ws worldScope) standRiders(vehicle uuid.UUID, x, y, z float64, tag nbt.Compound, riders []nbt.Compound) {
+	ws.srv.standFixtureRiders(ws.in().w, vehicle, x, y, z, riders)
+	ws.seatSummonedMobs(vehicle, x, y, z, tag)
 }
 
 // seatSummonedMobs summons the mobs of the tag's Passengers and seats them on
@@ -1822,8 +1836,7 @@ func (ws worldScope) SummonArmorStand(x, y, z float64, tag nbt.Compound) (int32,
 	if err != nil {
 		return 0, uuid.Nil, err
 	}
-	ws.srv.standFixtureRiders(ws.in().w, ent.uuid, x, y, z, riders)
-	ws.seatSummonedMobs(ent.uuid, x, y, z, tag)
+	ws.standRiders(ent.uuid, x, y, z, tag, riders)
 	ws.logSummon("armor stand summoned", "x", x, "y", y, "z", z)
 	return ent.stand.ID, ent.uuid, nil
 }
@@ -1831,20 +1844,24 @@ func (ws worldScope) SummonArmorStand(x, y, z float64, tag nbt.Compound) (int32,
 // SummonFallingBlock spawns the tag's block falling, held up as the tag
 // says, read like a saved fall.
 func (ws worldScope) SummonFallingBlock(x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
+	tag, riders := splitFixtureRiders(tag)
 	it, err := ws.srv.summonFallingBlock(ws.in().w, x, y, z, tag)
 	if err != nil {
 		return 0, uuid.Nil, err
 	}
+	ws.standRiders(it.uuid, x, y, z, tag, riders)
 	ws.logSummon("falling block summoned", "x", x, "y", y, "z", z)
 	return it.fb.ID, it.uuid, nil
 }
 
 // SummonArrow spawns the named shaft type, flying as the tag points.
 func (ws worldScope) SummonArrow(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
+	tag, riders := splitFixtureRiders(tag)
 	it, err := ws.srv.summonArrow(ws.in().w, name, x, y, z, tag)
 	if err != nil {
 		return 0, uuid.Nil, err
 	}
+	ws.standRiders(it.uuid, x, y, z, tag, riders)
 	ws.logSummon("arrow summoned", "name", name, "x", x, "y", y, "z", z)
 	return it.arrow.ID, it.uuid, nil
 }
@@ -1852,10 +1869,12 @@ func (ws worldScope) SummonArrow(name string, x, y, z float64, tag nbt.Compound)
 // SummonThrown spawns a thrown body flying the tag's motion, drawn as its
 // kind's stack.
 func (ws worldScope) SummonThrown(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
+	tag, riders := splitFixtureRiders(tag)
 	it, err := ws.srv.summonThrown(ws.in().w, name, x, y, z, tag)
 	if err != nil {
 		return 0, uuid.Nil, err
 	}
+	ws.standRiders(it.uuid, x, y, z, tag, riders)
 	ws.logSummon("thrown body summoned", "kind", name, "x", x, "y", y, "z", z)
 	return it.throwable.ID, it.uuid, nil
 }
@@ -1874,10 +1893,12 @@ func (ws worldScope) SummonPainting(x, y, z float64, tag nbt.Compound) (int32, u
 // SummonFrame hangs the named frame type at the command's position, holding
 // what the tag says.
 func (ws worldScope) SummonFrame(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
+	tag, riders := splitFixtureRiders(tag)
 	f, err := ws.srv.summonFrame(ws.in().w, name, x, y, z, tag)
 	if err != nil {
 		return 0, uuid.Nil, err
 	}
+	ws.standRiders(f.uuid, x, y, z, tag, riders)
 	ws.logSummon("item frame summoned", "name", name, "x", x, "y", y, "z", z)
 	return f.id, f.uuid, nil
 }
@@ -1902,10 +1923,7 @@ func (ws worldScope) SummonSaved(name string, x, y, z float64, tag nbt.Compound)
 	if err != nil {
 		return 0, uuid.Nil, err
 	}
-	ws.srv.standFixtureRiders(ws.in().w, identity, x, y, z, riders)
-	if name == mannequinEntityID {
-		ws.seatSummonedMobs(identity, x, y, z, tag)
-	}
+	ws.standRiders(identity, x, y, z, tag, riders)
 	ws.logSummon("saved kind summoned", "name", name, "x", x, "y", y, "z", z)
 	return id, identity, nil
 }
