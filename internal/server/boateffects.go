@@ -248,6 +248,7 @@ func (it *boatEntity) takeMobs() (mobs []*mobEntity) {
 		}
 		return p.ent != nil
 	})
+	hullRidersChanged()
 	return mobs
 }
 

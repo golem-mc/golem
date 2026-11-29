@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/command"
@@ -385,6 +386,7 @@ func (s *Server) tickBoats() {
 			}
 		}
 		it.passengers = nil
+		hullRidersChanged()
 	}
 
 	s.lockTick(&s.boatsMu)
@@ -539,6 +541,7 @@ func (s *Server) tickBoats() {
 					return
 				}
 				it.passengers = append(it.passengers, &boatPassenger{ent: cand.ent})
+				hullRidersChanged()
 				boarded = append(boarded, cand.ent)
 				took++
 				x, y, z := it.mobSeatOf(len(it.passengers), len(it.passengers)-1, cand.ent.mob)
@@ -1745,6 +1748,7 @@ func (s *Server) removeMobFromBoat(ent *mobEntity, reposition bool) {
 				continue
 			}
 			it.passengers = slices.Delete(it.passengers, i, i+1)
+			hullRidersChanged()
 			w, id, ids = it.w, it.boat.ID, it.passengerIDs()
 			bx, by, bz = it.boat.X, it.boat.Y, it.boat.Z
 			found = true
@@ -1799,6 +1803,7 @@ func (s *Server) mobTookOverBoat(old, next *mobEntity) (*boatEntity, []int32) {
 			// converted one takes the last seat, not the old index.
 			cand.passengers = append(cand.passengers[:i], cand.passengers[i+1:]...)
 			cand.passengers = append(cand.passengers, &boatPassenger{ent: next})
+			hullRidersChanged()
 			it, ids = cand, cand.passengerIDs()
 			bx, by, bz = cand.boat.X, cand.boat.Y, cand.boat.Z
 			break
@@ -2026,6 +2031,7 @@ func (s *Server) mountBoat(rider *client, it *boatEntity, force bool) bool {
 		return false
 	}
 	it.passengers = append(it.passengers, &boatPassenger{c: rider})
+	hullRidersChanged()
 	rider.vehicle.Store(it)
 	// Every player aboard moves to the seat the longer list holds: the
 	// second passenger takes the stern, which walks the first to the bow.
@@ -2136,6 +2142,7 @@ func (c *client) dismountBoat(step bool) {
 	s.boatsMu.Lock()
 	if i := slices.IndexFunc(it.passengers, func(p *boatPassenger) bool { return p.c == c }); i >= 0 {
 		it.passengers = slices.Delete(it.passengers, i, i+1)
+		hullRidersChanged()
 		c.vehicle.Store(nil)
 		if it.driver() == nil {
 			// Nobody's hand drives; the paddles keep nothing.
@@ -2470,6 +2477,59 @@ func (s *Server) boatSnapshotsNear(reaches []hullReach) (byWorld map[*world.Worl
 			byWorld[w] = append(byWorld[w], t)
 		}
 	}
+	roots = s.hullRootsCached()
+	s.boatsMu.Lock()
+	for i, r := range reaches {
+		bodiesInChunks(&s.boatChunks, nil, &areas[i], func(it *boatEntity) bool {
+			if it.w == r.w && !it.boat.Dead {
+				add(it.w, entity.BoatTarget(it.boat.ID, it.entityTypeID(), it.boat))
+			}
+			return true
+		})
+	}
+	s.boatsMu.Unlock()
+	s.minecartsMu.Lock()
+	for i, r := range reaches {
+		bodiesInChunks(&s.minecartChunks, nil, &areas[i], func(it *minecartEntity) bool {
+			if it.w == r.w && !it.cart.Dead {
+				add(it.w, entity.MinecartTarget(it.cart.ID, it.entityTypeID(), it.cart))
+			}
+			return true
+		})
+	}
+	s.minecartsMu.Unlock()
+	return byWorld, ids, roots
+}
+
+// hullRiderEpoch counts the changes to any hull's passengers. Every write to
+// a passengers list calls hullRidersChanged under its hull lock, after the
+// write; hullRootsCached rebuilds roots when the count has moved. Shared by
+// servers: another server's change only costs a rebuild.
+var hullRiderEpoch atomic.Uint64
+
+func hullRidersChanged() { hullRiderEpoch.Add(1) }
+
+// hullRoots is the passenger-to-hull map of every standing boat and minecart,
+// read-only once built, valid while epoch is hullRiderEpoch.
+type hullRoots struct {
+	mu    sync.Mutex
+	epoch uint64
+	built bool
+	roots map[int32]int32
+}
+
+// hullRootsCached returns the roots of all hulls, rebuilt only after a
+// passenger list changed, so a tick beside many empty hulls does not walk
+// them. The epoch is read before the walk: a change racing it is seen next time.
+func (s *Server) hullRootsCached() map[int32]int32 {
+	c := &s.hullRoots
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	epoch := hullRiderEpoch.Load()
+	if c.built && c.epoch == epoch {
+		return c.roots
+	}
+	var roots map[int32]int32
 	root := func(id, hull int32) {
 		if roots == nil {
 			roots = make(map[int32]int32)
@@ -2489,14 +2549,6 @@ func (s *Server) boatSnapshotsNear(reaches []hullReach) (byWorld map[*world.Worl
 			}
 		}
 	}
-	for i, r := range reaches {
-		bodiesInChunks(&s.boatChunks, nil, &areas[i], func(it *boatEntity) bool {
-			if it.w == r.w && !it.boat.Dead {
-				add(it.w, entity.BoatTarget(it.boat.ID, it.entityTypeID(), it.boat))
-			}
-			return true
-		})
-	}
 	s.boatsMu.Unlock()
 	s.minecartsMu.Lock()
 	for _, it := range s.minecarts {
@@ -2506,16 +2558,9 @@ func (s *Server) boatSnapshotsNear(reaches []hullReach) (byWorld map[*world.Worl
 			}
 		}
 	}
-	for i, r := range reaches {
-		bodiesInChunks(&s.minecartChunks, nil, &areas[i], func(it *minecartEntity) bool {
-			if it.w == r.w && !it.cart.Dead {
-				add(it.w, entity.MinecartTarget(it.cart.ID, it.entityTypeID(), it.cart))
-			}
-			return true
-		})
-	}
 	s.minecartsMu.Unlock()
-	return byWorld, ids, roots
+	c.epoch, c.built, c.roots = epoch, true, roots
+	return roots
 }
 
 // boatHullSnapshots is boatSnapshots over the boats alone.
@@ -2758,6 +2803,7 @@ func (c *client) savedVehicle(take bool) nbt.Compound {
 		cart.scoresSettled = true // vanilla: RemovalReason.UNLOADED_WITH_PLAYER
 		cart.cargo = vehicleCargo{}
 		cart.passengers = nil
+		hullRidersChanged()
 		cart.mobs = nil
 		s.minecartsMu.Unlock()
 		c.minecart.Store(nil)

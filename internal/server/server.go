@@ -670,6 +670,7 @@ type Server struct {
 	boatScratch map[*world.World]*boatWorldBodies
 	boats       []*boatEntity
 	boatChunks  entity.ChunkIndex[*boatEntity]
+	hullRoots   hullRoots
 	// cartPushScratch holds the cart tick's push inputs between ticks; only
 	// the cart tick touches it.
 	cartPushScratch *cartPushes

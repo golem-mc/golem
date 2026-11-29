@@ -427,6 +427,7 @@ func (s *Server) stepOffDepartingVehicles(departures []departure) {
 				d.riders = append(d.riders, p.ent)
 			}
 			d.boat.passengers = nil
+			hullRidersChanged()
 		}
 	}
 }
