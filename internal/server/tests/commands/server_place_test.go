@@ -590,7 +590,7 @@ func TestPlaceTemplateLoadsLegacyGeneratedStructures(t *testing.T) {
 }
 
 // placeFeatureFits runs /place feature until a roll fits: a feature may
-// refuse a position by chance, as in vanilla, and answers with the failed
+// refuse a position by chance and answers with the failed
 // line instead of the success one.
 func placeFeatureFits(t *testing.T, c *servertest.Client, id string, x, y, z int64) {
 	t.Helper()
