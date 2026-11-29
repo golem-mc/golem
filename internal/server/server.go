@@ -773,6 +773,9 @@ type Server struct {
 	// fixturesMu guards fixtures: displays, interactions and markers.
 	fixturesMu sync.Mutex
 	fixtures   []*fixtureEntity
+	// seatHosts carry the mobs seated on an armor stand or a mannequin, by the
+	// body's UUID; guarded by fixturesMu.
+	seatHosts map[uuid.UUID]*fixtureEntity
 	// ridingFixtures counts the fixtures seated on another body at the last
 	// seat pass; a pass with none skips the seat work.
 	ridingFixtures atomic.Int32

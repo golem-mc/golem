@@ -21,19 +21,25 @@ func WaterSourceAt(w BlockReader, x, y, z int32) bool { return waterAt(w, x, y, 
 // fluid in.
 var templateFillOrder = [5][3]int32{{0, 1, 0}, {0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0}}
 
+// TemplateWaterChange is a waterlogging write and the state it replaced.
+type TemplateWaterChange struct {
+	world.BlockChange
+	Old uint16
+}
+
 // TemplateWaterlogging waterlogs the blocks a template wrote over water: a
 // waterloggable block takes the water of the source it replaced, and one that
 // replaced flowing water or air takes it from a neighbouring source that the
 // template did not write. It returns the writes it made.
 // vanilla: StructureTemplate.placeInWorld, SimpleWaterloggedBlock.placeLiquid
-func TemplateWaterlogging(w ShapeWorld, cells []TemplateCell) []world.BlockChange {
-	var out []world.BlockChange
+func TemplateWaterlogging(w ShapeWorld, cells []TemplateCell) []TemplateWaterChange {
+	var out []TemplateWaterChange
 	locked := map[[3]int32]bool{}
 	var toFill [][3]int32
 	waterlog := func(x, y, z int32) {
 		state := w.BlockAt(x, y, z)
-		if next, ok := WithWaterlogged(state, true); ok && next != state && w.SetBlock(x, y, z, next) {
-			out = append(out, world.BlockChange{X: x, Y: y, Z: z, State: next})
+		if next, _, ok := PlaceLiquidWater(state); ok && next != state && w.SetBlock(x, y, z, next) {
+			out = append(out, TemplateWaterChange{world.BlockChange{X: x, Y: y, Z: z, State: next}, state})
 		}
 	}
 	for _, c := range cells {

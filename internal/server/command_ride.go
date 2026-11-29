@@ -177,8 +177,10 @@ func (e *entitySnapshot) StartRiding(vehicle command.Entity) bool {
 		return e.srv.mountMobOnMinecart(ent, ref, true)
 	case *mobEntity:
 		return e.srv.mountMobOnMob(ent, ref)
+	case *client:
+		return false
 	}
-	return false
+	return e.srv.mountMobOnFixture(ent, e.srv.seatHostOf(snap, ent.w))
 }
 
 // StopRiding sets a mob down beside the boat or cart it sits in.

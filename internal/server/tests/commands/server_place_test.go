@@ -677,3 +677,46 @@ func TestPlaceFeatureKnowsNonTreeFeatures(t *testing.T) {
 	}
 	c.Disconnect()
 }
+
+// TestPlaceStructureOnSuperflat pins that /place structure builds on a flat
+// world's ground (y -61 for the default layers), not at the overworld's sea
+// level.
+// vanilla: PlaceCommand.placeStructure, FlatLevelSource.getBaseHeight
+func TestPlaceStructureOnSuperflat(t *testing.T) {
+	t.Parallel()
+	cfg := config.Default()
+	cfg.OnlineMode = false
+	cfg.GameMode = "creative"
+	cfg.LevelName = t.TempDir()
+	cfg.LevelType = "minecraft:flat"
+	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
+	const ground = -61
+	c.ChatCommand("place structure minecraft:desert_pyramid 8 -60 8")
+	expectPlaced(t, c, "commands.place.structure.success", "minecraft:desert_pyramid", 8, -60, 8)
+	if name := srv.BlockNameAt(8, ground, 8); name != "minecraft:sandstone" && name != "minecraft:cut_sandstone" && name != "minecraft:chiseled_sandstone" {
+		t.Errorf("desert pyramid ground layer block is %q, want sandstone", name)
+	}
+	c.ChatCommand("forceload add 940 940 1070 1070")
+	c.ChatCommand("place structure minecraft:village_plains 1000 -60 1000")
+	expectPlaced(t, c, "commands.place.structure.success", "minecraft:village_plains", 1000, -60, 1000)
+	high, low := 0, 0
+	for x := int32(950); x < 1060; x++ {
+		for z := int32(950); z < 1060; z++ {
+			for y := int32(ground + 1); y <= ground+12; y++ {
+				if n := srv.BlockNameAt(x, y, z); n != "minecraft:air" && n != "minecraft:cave_air" {
+					low++
+					break
+				}
+			}
+			for y := int32(ground + 31); y < ground+60; y++ {
+				if srv.BlockNameAt(x, y, z) != "minecraft:air" {
+					high++
+				}
+			}
+		}
+	}
+	if low == 0 || high != 0 {
+		t.Errorf("village: %d columns with blocks within 12 of the ground, %d blocks above ground+30; want some, none", low, high)
+	}
+	c.Disconnect()
+}

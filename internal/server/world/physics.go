@@ -617,6 +617,9 @@ type Physics struct {
 	mu sync.Mutex
 	// Shape flags are inherited by nested shape writes under mu.
 	skipWireShape, silentShapes bool
+	// templateShapes marks a template's shape pass, where an updateShape answer
+	// of air replaces the block without its fluid.
+	templateShapes bool
 	// maxChain caps the neighbour and shape updates of one outermost chain;
 	// negative is unlimited. chainCount counts them (skipped ones too),
 	// chainDepth is the nesting, chainLogged marks the one error per chain.
@@ -984,6 +987,8 @@ func (p *Physics) NotifyTemplateShapes(x, y, z int32, oldState uint16) ([]BlockC
 	newState := p.w.BlockAt(x, y, z)
 	var changes []BlockChange
 	p.physicsAsked = nil
+	p.templateShapes = true
+	defer func() { p.templateShapes = false }()
 	if oldState != newState {
 		p.shapePass(x, y, z, oldState, newState, &changes)
 	}

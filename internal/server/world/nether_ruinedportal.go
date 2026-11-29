@@ -88,11 +88,16 @@ func (g *NetherGenerator) ruinedPortalInCell(gx, gz int32) *ruinedPortal {
 // others fail their biome check without touching anything this reads.
 // vanilla: RuinedPortalStructure.findGenerationPoint
 func (g *NetherGenerator) newRuinedPortal(cx, cz int32) *ruinedPortal {
+	return newRuinedPortalAt(g.seed, cx, cz, g.ruinedPortalY)
+}
+
+// newRuinedPortalAt is newRuinedPortal with the search for the height given.
+func newRuinedPortalAt(seed int64, cx, cz int32, yOf func(rng *levelgen.LegacyRandomSource, airPocket bool, box jbox) int32) *ruinedPortal {
 	rng := levelgen.NewLegacyRandom(0)
-	rng.SetLargeFeatureSeed(g.seed, cx, cz)
+	rng.SetLargeFeatureSeed(seed, cx, cz)
 	p := newRuinedPortalPiece(rng, cx, cz, ruinedPortals().setups[ruinedPortalID][0])
 	box := p.box
-	y := g.ruinedPortalY(rng, p.airPocket, box)
+	y := yOf(rng, p.airPocket, box)
 	p.pos = [3]int32{cx * 16, y, cz * 16}
 	p.box = box.moved(0, y, 0)
 	return p
@@ -148,25 +153,36 @@ func (p *ruinedPortal) transform(x, y, z int32) (int32, int32, int32) {
 // terrain's base column.
 // vanilla: RuinedPortalStructure.findSuitableY
 func (g *NetherGenerator) ruinedPortalY(rng *levelgen.LegacyRandomSource, airPocket bool, box jbox) int32 {
-	var y int32
-	switch {
-	case airPocket:
-		y = rng.NextIntN(69) + 32
-	case rng.NextFloat() < 0.5:
-		y = rng.NextIntN(3) + 27
-	default:
-		y = rng.NextIntN(72) + 29
-	}
+	y := portalStartY(rng, airPocket)
 	// The base column is the noise terrain before carvers and surface.
 	// vanilla: NoiseBasedChunkGenerator.getBaseColumn
 	corners := [4][2]int32{{box.minX, box.minZ}, {box.maxX, box.minZ}, {box.minX, box.maxZ}, {box.maxX, box.maxZ}}
 	columns := g.baseColumns(corners)
-	// The world's bottom plus 15.
-	for ; y > netherBottom+15; y-- {
+	return lowerPortalY(y, netherBottom, corners, func(i int, y int32) bool {
+		return columns[i].BlockAt(corners[i][0]&15, y, corners[i][1]&15) != airState
+	})
+}
+
+// portalStartY draws the height the search for the portal's level starts at.
+// vanilla: RuinedPortalStructure.findSuitableY
+func portalStartY(rng *levelgen.LegacyRandomSource, airPocket bool) int32 {
+	switch {
+	case airPocket:
+		return rng.NextIntN(69) + 32
+	case rng.NextFloat() < 0.5:
+		return rng.NextIntN(3) + 27
+	}
+	return rng.NextIntN(72) + 29
+}
+
+// lowerPortalY lowers y to the first level above the world's bottom plus 15
+// where three of the corner columns have a block, as filled reports.
+func lowerPortalY(y, bottom int32, corners [4][2]int32, filled func(corner int, y int32) bool) int32 {
+	for ; y > bottom+15; y-- {
 		solid := 0
-		for i, c := range corners {
+		for i := range corners {
 			// WORLD_SURFACE_WG counts anything but air, lava included.
-			if columns[i].BlockAt(c[0]&15, y, c[1]&15) != airState {
+			if filled(i, y) {
 				solid++
 				if solid == 3 {
 					return y

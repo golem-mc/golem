@@ -41,12 +41,19 @@ func ridingFixtureKind(c nbt.Compound) bool {
 }
 
 // splitFixtureRiders is compound without the fixture compounds of its
-// Passengers (a copy when it has any), and those riders.
+// Passengers (a copy when it has any), and those riders. A marker seats no
+// one, so its Passengers are dropped.
+// vanilla: Marker.canAddPassenger
 // vanilla: EntityType.loadPassengersRecursive
 func splitFixtureRiders(compound nbt.Compound) (nbt.Compound, []nbt.Compound) {
 	list, ok := nbt.Get[nbt.List](compound, passengersKey)
 	if !ok {
 		return compound, nil
+	}
+	if id, _ := nbt.Get[nbt.String](compound, "id"); string(id) == entity.FixtureMarker {
+		out := maps.Clone(compound)
+		delete(out, passengersKey)
+		return out, nil
 	}
 	var riders []nbt.Compound
 	var rest []nbt.Tag
@@ -216,7 +223,7 @@ type seatVehicle struct {
 
 // seatPoint finds the body with the identity in w's dimension and the point
 // its passengers are attached at: a mob's own attachment, otherwise the top
-// of its box. vanilla: Entity.getPassengerRidingPosition
+// of its box; a boat and a cart have their seat. vanilla: Entity.getPassengerRidingPosition
 func (s *Server) seatPoint(w *world.World, identity uuid.UUID) (seatVehicle, bool) {
 	dim := s.dimensionOfWorld(w)
 	// A mob is the common vehicle: find it by its index, not a world query.
@@ -239,14 +246,39 @@ func (s *Server) seatPoint(w *world.World, identity uuid.UUID) (seatVehicle, boo
 			s.mobsMu.Unlock()
 			return seatVehicle{snap.id, snap.ref, x, y, z}, true
 		}
-		return seatVehicle{snap.id, snap.ref, snap.pos.X, snap.box[4], snap.pos.Z}, true
+		switch ref := snap.ref.(type) {
+		case *boatEntity:
+			s.boatsMu.Lock()
+			x, y, z := entity.BoatSeat(ref.kind, 1, 0, false, ref.boat.X, ref.boat.Y, ref.boat.Z, ref.boat.Yaw)
+			s.boatsMu.Unlock()
+			return seatVehicle{snap.id, snap.ref, x, y, z}, true
+		case *minecartEntity:
+			s.minecartsMu.Lock()
+			x, y, z := ref.cart.X, ref.cart.Y+entity.MinecartSeatY, ref.cart.Z
+			s.minecartsMu.Unlock()
+			return seatVehicle{snap.id, snap.ref, x, y, z}, true
+		}
+		return seatVehicle{snap.id, snap.ref, snap.pos.X, s.bodySeatY(snap), snap.pos.Z}, true
 	}
 	return seatVehicle{}, false
 }
 
+// bodySeatY is the height of a fixture's or other non-mob body's passenger
+// point: an interaction's feet while it has its default size, otherwise the
+// box top.
+// vanilla: Entity.getPassengerRidingPosition
+func (s *Server) bodySeatY(snap *entitySnapshot) float64 {
+	if ref, ok := snap.ref.(*fixtureEntity); ok {
+		s.fixturesMu.Lock()
+		defer s.fixturesMu.Unlock()
+		return entity.FixturePassengerY(ref.kind, ref.tag, snap.box[1])
+	}
+	return snap.box[4]
+}
+
 // seatedBaseIDs are the passengers a body's own seating holds, which the
 // fixture riders follow in a Set Passengers list.
-func (s *Server) seatedBaseIDs(ref any) []int32 {
+func (s *Server) seatedBaseIDs(identity uuid.UUID, ref any) []int32 {
 	switch ref := ref.(type) {
 	case *mobEntity:
 		s.mobsMu.Lock()
@@ -269,7 +301,25 @@ func (s *Server) seatedBaseIDs(ref any) []int32 {
 		defer s.minecartsMu.Unlock()
 		return ref.passengerIDs()
 	}
-	return nil
+	return s.hostedMobIDs(identity)
+}
+
+// hostedMobIDs are the mobs seated on a body that has no seating of its own.
+func (s *Server) hostedMobIDs(identity uuid.UUID) []int32 {
+	s.fixturesMu.Lock()
+	host := s.seatHosts[identity]
+	var mobs []*mobEntity
+	if host != nil {
+		mobs = slices.Clone(host.mobRiders)
+	}
+	s.fixturesMu.Unlock()
+	var ids []int32
+	s.mobsMu.Lock()
+	for _, m := range mobs {
+		ids = append(ids, m.mob.ID)
+	}
+	s.mobsMu.Unlock()
+	return ids
 }
 
 // seatGroup is one vehicle with the fixtures riding it in seat order.
@@ -304,6 +354,9 @@ func (s *Server) tickSeats() {
 		if len(ent.mobRiders) > 0 {
 			carriers = append(carriers, ent)
 		}
+	}
+	for _, host := range s.seatHosts {
+		carriers = append(carriers, host)
 	}
 	s.fixturesMu.Unlock()
 	s.ridingFixtures.Store(int32(len(riders)))
@@ -369,13 +422,13 @@ func (s *Server) tickSeats() {
 func (s *Server) placeMobRiders(f *fixtureEntity) {
 	s.fixturesMu.Lock()
 	riders := slices.Clone(f.mobRiders)
-	_, _, _, _, maxY, _ := entity.FixtureBox(f.kind, f.tag, f.x, f.y, f.z)
-	x, y, z, w := f.x, max(f.y, maxY), f.z, f.w
 	s.fixturesMu.Unlock()
+	x, y, z, found := s.hostPoint(f)
+	w := f.w
 	var gone []*mobEntity
 	s.mobsMu.Lock()
 	for _, ent := range riders {
-		if !ent.mob.Alive() || ent.mob.Discarded() || ent.fixtureSeat != f || ent.w != w {
+		if !found || !ent.mob.Alive() || ent.mob.Discarded() || ent.fixtureSeat != f || ent.w != w {
 			gone = append(gone, ent)
 			continue
 		}
@@ -388,10 +441,55 @@ func (s *Server) placeMobRiders(f *fixtureEntity) {
 	}
 }
 
+// hostPoint is the passenger point of the body a seat host stands for,
+// found false when the body is gone. A host without a kind stands for an
+// armor stand or a mannequin; the point is the top of its box.
+// vanilla: Entity.getPassengerRidingPosition
+func (s *Server) hostPoint(f *fixtureEntity) (x, y, z float64, found bool) {
+	if f.kind != "" {
+		s.fixturesMu.Lock()
+		defer s.fixturesMu.Unlock()
+		return f.x, entity.FixturePassengerY(f.kind, f.tag, f.y), f.z, true
+	}
+	v, ok := s.seatPoint(f.w, f.uuid)
+	if !ok {
+		return 0, 0, 0, false
+	}
+	s.fixturesMu.Lock()
+	f.x, f.y, f.z, f.id = v.x, v.y, v.z, v.id
+	s.fixturesMu.Unlock()
+	return v.x, v.y, v.z, true
+}
+
+// seatHostOf is the host that carries the mobs seated on a body with no
+// seating of its own (armor stand, mannequin, item, TNT, crystal, ...), made when the body has none.
+func (s *Server) seatHostOf(vehicle *entitySnapshot, w *world.World) *fixtureEntity {
+	s.fixturesMu.Lock()
+	defer s.fixturesMu.Unlock()
+	f := s.seatHosts[vehicle.uuid]
+	if f == nil {
+		f = &fixtureEntity{id: vehicle.id, w: w, uuid: vehicle.uuid}
+		if s.seatHosts == nil {
+			s.seatHosts = map[uuid.UUID]*fixtureEntity{}
+		}
+		s.seatHosts[f.uuid] = f
+	}
+	return f
+}
+
+// dropEmptyHost forgets a host that carries no mob.
+func (s *Server) dropEmptyHost(f *fixtureEntity) {
+	s.fixturesMu.Lock()
+	if f.kind == "" && len(f.mobRiders) == 0 {
+		delete(s.seatHosts, f.uuid)
+	}
+	s.fixturesMu.Unlock()
+}
+
 // tellSeats sends the vehicle's Set Passengers when the list differs from
 // the one clients last had.
 func (s *Server) tellSeats(g *seatGroup) {
-	ids := s.seatedBaseIDs(g.ref)
+	ids := s.seatedBaseIDs(g.vehicle, g.ref)
 	for _, r := range g.riders {
 		ids = append(ids, r.id)
 	}
@@ -478,7 +576,7 @@ func (s *Server) releaseFixtureRider(ent *fixtureEntity) {
 			m.seatedFixtures = nil
 			s.mobsMu.Unlock()
 		}
-		s.broadcastWorld(w, protocol.IDPlaySetPassengers, setPassengersPayload(g.id, s.seatedBaseIDs(g.ref)))
+		s.broadcastWorld(w, protocol.IDPlaySetPassengers, setPassengersPayload(g.id, s.seatedBaseIDs(g.vehicle, g.ref)))
 		return
 	}
 	s.tellSeats(g)
@@ -547,7 +645,12 @@ func (s *Server) seatedOn(ref any) (command.Entity, bool) {
 // it when it is a fixture.
 func (s *Server) seatedPassengers(e *entitySnapshot) []command.Entity {
 	if s.ridingFixtures.Load() == 0 && !isFixtureRef(e.ref) {
-		return nil
+		s.fixturesMu.Lock()
+		hosted := s.seatHosts[e.uuid] != nil
+		s.fixturesMu.Unlock()
+		if !hosted {
+			return nil
+		}
 	}
 	var out []command.Entity
 	s.fixturesMu.Lock()
@@ -561,6 +664,8 @@ func (s *Server) seatedPassengers(e *entitySnapshot) []command.Entity {
 	var mobs []*mobEntity
 	if f, ok := e.ref.(*fixtureEntity); ok {
 		mobs = slices.Clone(f.mobRiders)
+	} else if host := s.seatHosts[e.uuid]; host != nil {
+		mobs = slices.Clone(host.mobRiders)
 	}
 	s.fixturesMu.Unlock()
 	if len(mobs) > 0 {
@@ -580,15 +685,21 @@ func isFixtureRef(ref any) bool {
 	return ok
 }
 
-// putFixtureRiders nests the fixtures riding the body under Passengers.
+// putFixtureRiders nests the fixtures riding the body, and the mobs seated
+// on it when it is a fixture, an armor stand or a mannequin, under Passengers.
 // vanilla: Entity.saveWithoutId
 func (s *Server) putFixtureRiders(tag nbt.CompoundTag, identity uuid.UUID) {
-	if s.ridingFixtures.Load() == 0 {
-		return
-	}
 	var nested []nbt.Tag
 	var riders []uuid.UUID
 	s.fixturesMu.Lock()
+	var mobs []*mobEntity
+	if host := s.seatHosts[identity]; host != nil {
+		mobs = slices.Clone(host.mobRiders)
+	}
+	if s.ridingFixtures.Load() == 0 && len(mobs) == 0 {
+		s.fixturesMu.Unlock()
+		return
+	}
 	for _, ent := range s.fixtures {
 		if ent.vehicle == identity && !ent.dead {
 			nested = append(nested, fixtureTag(ent))
@@ -596,11 +707,18 @@ func (s *Server) putFixtureRiders(tag nbt.CompoundTag, identity uuid.UUID) {
 		}
 	}
 	s.fixturesMu.Unlock()
-	if len(nested) == 0 {
-		return
-	}
 	for i, t := range nested {
 		s.putFixtureRiders(t.(nbt.CompoundTag), riders[i])
+	}
+	if len(mobs) > 0 {
+		s.mobsMu.Lock()
+		for _, m := range mobs {
+			nested = append(nested, mobTagIn(m, nil))
+		}
+		s.mobsMu.Unlock()
+	}
+	if len(nested) == 0 {
+		return
 	}
 	list, _ := nbt.Get[nbt.List](tag.Entries(), passengersKey)
 	tag.Set(passengersKey, nbt.List{Elem: nbt.TypeCompound, Items: slices.Concat(list.Items, nested)})
@@ -611,6 +729,10 @@ func (s *Server) putFixtureRiders(tag nbt.CompoundTag, identity uuid.UUID) {
 func (s *Server) startFixtureRiding(ent *fixtureEntity, vehicle *entitySnapshot) bool {
 	s.fixturesMu.Lock()
 	if ent.dead || ent.vehicle != uuid.Nil || ent.uuid == vehicle.uuid || ent.kind == entity.FixtureCushion {
+		s.fixturesMu.Unlock()
+		return false
+	}
+	if f, ok := vehicle.ref.(*fixtureEntity); ok && f.kind == entity.FixtureMarker {
 		s.fixturesMu.Unlock()
 		return false
 	}
@@ -635,17 +757,25 @@ func (s *Server) mountMobOnFixture(ent *mobEntity, f *fixtureEntity) bool {
 	s.mobsMu.Lock()
 	if ent.seated() || !ent.mob.Alive() || !ent.mob.CanRide() || len(ent.mob.Passengers) > 0 {
 		s.mobsMu.Unlock()
+		s.dropEmptyHost(f)
 		return false
 	}
 	s.mobsMu.Unlock()
 	s.fixturesMu.Lock()
-	if f.dead || f.w != ent.w || f.kind == entity.FixtureCushion || f.kind == entity.FixtureOminousItemSpawner {
+	if f.dead || f.w != ent.w || f.kind == entity.FixtureCushion || f.kind == entity.FixtureMarker || f.kind == entity.FixtureOminousItemSpawner {
 		s.fixturesMu.Unlock()
+		s.dropEmptyHost(f)
 		return false
 	}
+	s.fixturesMu.Unlock()
+	x, y, z, found := s.hostPoint(f)
+	if !found {
+		s.dropEmptyHost(f)
+		return false
+	}
+	s.fixturesMu.Lock()
 	f.mobRiders = append(f.mobRiders, ent)
-	_, _, _, _, maxY, _ := entity.FixtureBox(f.kind, f.tag, f.x, f.y, f.z)
-	x, y, z, identity, w := f.x, max(f.y, maxY), f.z, f.uuid, f.w
+	identity, w := f.uuid, f.w
 	s.fixturesMu.Unlock()
 
 	var (
@@ -687,6 +817,7 @@ func (s *Server) releaseMobFromFixture(ent *mobEntity, f *fixtureEntity, tell bo
 	f.mobRiders = slices.DeleteFunc(f.mobRiders, func(m *mobEntity) bool { return m == ent })
 	x, y, z, w := f.x, f.y, f.z, f.w
 	s.fixturesMu.Unlock()
+	defer s.dropEmptyHost(f)
 	s.mobsMu.Lock()
 	if ent.fixtureSeat == f {
 		ent.fixtureSeat = nil

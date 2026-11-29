@@ -83,10 +83,19 @@ func CanPlaceLiquid(fluid registry.Block, state uint16, sneaking, creative bool)
 	if fluid != registry.BlockWater || sneaking {
 		return 0, false
 	}
-	if registry.StateValue(state, registry.PropType) == "double" ||
-		registry.BlockOf(state) == registry.BlockBarrier && !creative {
+	if registry.BlockOf(state) == registry.BlockBarrier && !creative {
 		return 0, false
 	}
-	next, _, ok := blocklogic.PlaceWater(state)
+	next, _, ok := PlaceLiquidWater(state)
 	return next, ok
+}
+
+// PlaceLiquidWater is a container's state after water is placed in it, with
+// the placement sound; a double slab refuses.
+// vanilla: SlabBlock.placeLiquid, SimpleWaterloggedBlock.placeLiquid
+func PlaceLiquidWater(state uint16) (next uint16, sound registry.Sound, ok bool) {
+	if registry.StateValue(state, registry.PropType) == "double" {
+		return 0, registry.SoundNone, false
+	}
+	return blocklogic.PlaceWater(state)
 }
