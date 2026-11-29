@@ -265,7 +265,7 @@ func (s *Server) seatPoint(w *world.World, identity uuid.UUID) (seatVehicle, boo
 
 // seatedBaseIDs are the passengers a body's own seating holds, which the
 // fixture riders follow in a Set Passengers list.
-func (s *Server) seatedBaseIDs(ref any) []int32 {
+func (s *Server) seatedBaseIDs(identity uuid.UUID, ref any) []int32 {
 	switch ref := ref.(type) {
 	case *mobEntity:
 		s.mobsMu.Lock()
@@ -279,10 +279,6 @@ func (s *Server) seatedBaseIDs(ref any) []int32 {
 			ids = append(ids, m.mob.ID)
 		}
 		return ids
-	case *armorStandEntity:
-		return s.hostedMobIDs(ref.uuid)
-	case *mannequinEntity:
-		return s.hostedMobIDs(ref.uuid)
 	case *boatEntity:
 		s.boatsMu.Lock()
 		defer s.boatsMu.Unlock()
@@ -292,10 +288,10 @@ func (s *Server) seatedBaseIDs(ref any) []int32 {
 		defer s.minecartsMu.Unlock()
 		return ref.passengerIDs()
 	}
-	return nil
+	return s.hostedMobIDs(identity)
 }
 
-// hostedMobIDs are the mobs seated on the armor stand or mannequin.
+// hostedMobIDs are the mobs seated on a body that has no seating of its own.
 func (s *Server) hostedMobIDs(identity uuid.UUID) []int32 {
 	s.fixturesMu.Lock()
 	host := s.seatHosts[identity]
@@ -453,8 +449,8 @@ func (s *Server) hostPoint(f *fixtureEntity) (x, y, z float64, found bool) {
 	return v.x, v.y, v.z, true
 }
 
-// seatHostOf is the host that carries the mobs seated on the armor stand or
-// mannequin, made when the body has none.
+// seatHostOf is the host that carries the mobs seated on a body with no
+// seating of its own (armor stand, mannequin, item, TNT, crystal, ...), made when the body has none.
 func (s *Server) seatHostOf(vehicle *entitySnapshot, w *world.World) *fixtureEntity {
 	s.fixturesMu.Lock()
 	defer s.fixturesMu.Unlock()
@@ -481,7 +477,7 @@ func (s *Server) dropEmptyHost(f *fixtureEntity) {
 // tellSeats sends the vehicle's Set Passengers when the list differs from
 // the one clients last had.
 func (s *Server) tellSeats(g *seatGroup) {
-	ids := s.seatedBaseIDs(g.ref)
+	ids := s.seatedBaseIDs(g.vehicle, g.ref)
 	for _, r := range g.riders {
 		ids = append(ids, r.id)
 	}
@@ -568,7 +564,7 @@ func (s *Server) releaseFixtureRider(ent *fixtureEntity) {
 			m.seatedFixtures = nil
 			s.mobsMu.Unlock()
 		}
-		s.broadcastWorld(w, protocol.IDPlaySetPassengers, setPassengersPayload(g.id, s.seatedBaseIDs(g.ref)))
+		s.broadcastWorld(w, protocol.IDPlaySetPassengers, setPassengersPayload(g.id, s.seatedBaseIDs(g.vehicle, g.ref)))
 		return
 	}
 	s.tellSeats(g)
