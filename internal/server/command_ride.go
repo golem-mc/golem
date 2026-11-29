@@ -171,6 +171,10 @@ func (e *entitySnapshot) StartRiding(vehicle command.Entity) bool {
 	switch ref := snap.ref.(type) {
 	case *fixtureEntity:
 		return e.srv.mountMobOnFixture(ent, ref)
+	case *armorStandEntity:
+		return e.srv.mountMobOnFixture(ent, e.srv.seatHostOf(snap, ref.w))
+	case *mannequinEntity:
+		return e.srv.mountMobOnFixture(ent, e.srv.seatHostOf(snap, ref.w))
 	case *boatEntity:
 		return e.srv.mountMobOnBoat(ent, ref)
 	case *minecartEntity:
