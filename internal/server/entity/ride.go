@@ -251,10 +251,15 @@ func riderSeat(vehicle, passenger *Mob) (x, y, z float64) {
 }
 
 // MinecartMobSeat is the feet of a mob riding a cart standing at (x, y, z):
-// the cart's passenger point less the mob's vehicle attachment.
-// vanilla: Entity.positionRider, EntityType.MINECART passengerAttachments
+// the cart's passenger point less the mob's vehicle attachment. A villager or
+// wandering trader sits at the cart's feet.
+// vanilla: Entity.positionRider, EntityType.MINECART passengerAttachments,
+// AbstractMinecart.getPassengerAttachmentPoint
 func MinecartMobSeat(m *Mob, x, y, z float64) (float64, float64, float64) {
 	ax, ay, az := riderVehiclePoint(m, 2*MinecartHalfWidth)
+	if m.Type == TypeVillager || m.Type == TypeWanderingTrader {
+		return x - ax, y - ay, z - az
+	}
 	return x - ax, y + MinecartSeatY - ay, z - az
 }
 

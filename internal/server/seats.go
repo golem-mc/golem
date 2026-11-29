@@ -258,9 +258,22 @@ func (s *Server) seatPoint(w *world.World, identity uuid.UUID) (seatVehicle, boo
 			s.minecartsMu.Unlock()
 			return seatVehicle{snap.id, snap.ref, x, y, z}, true
 		}
-		return seatVehicle{snap.id, snap.ref, snap.pos.X, snap.box[4], snap.pos.Z}, true
+		return seatVehicle{snap.id, snap.ref, snap.pos.X, s.bodySeatY(snap), snap.pos.Z}, true
 	}
 	return seatVehicle{}, false
+}
+
+// bodySeatY is the height of a fixture's or other non-mob body's passenger
+// point: an interaction's feet while it has its default size, otherwise the
+// box top.
+// vanilla: Entity.getPassengerRidingPosition
+func (s *Server) bodySeatY(snap *entitySnapshot) float64 {
+	if ref, ok := snap.ref.(*fixtureEntity); ok {
+		s.fixturesMu.Lock()
+		defer s.fixturesMu.Unlock()
+		return entity.FixturePassengerY(ref.kind, ref.tag, snap.box[1])
+	}
+	return snap.box[4]
 }
 
 // seatedBaseIDs are the passengers a body's own seating holds, which the
@@ -440,8 +453,7 @@ func (s *Server) hostPoint(f *fixtureEntity) (x, y, z float64, found bool) {
 	if f.kind != "" {
 		s.fixturesMu.Lock()
 		defer s.fixturesMu.Unlock()
-		_, _, _, _, maxY, _ := entity.FixtureBox(f.kind, f.tag, f.x, f.y, f.z)
-		return f.x, max(f.y, maxY), f.z, true
+		return f.x, entity.FixturePassengerY(f.kind, f.tag, f.y), f.z, true
 	}
 	v, ok := s.seatPoint(f.w, f.uuid)
 	if !ok {
