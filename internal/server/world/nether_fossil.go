@@ -164,8 +164,17 @@ func (g *NetherGenerator) fossilInCell(gx, gz int32) *fossilStart {
 	}
 	d := netherFossils()
 	cx, cz := levelgen.RandomSpreadChunk(g.seed, gx*d.spacing, gz*d.spacing, d.spacing, d.separation, d.salt)
+	s := drawFossil(g.seed, cx, cz)
+	f.starts[key] = s
+	return s
+}
+
+// drawFossil draws the fossil the chunk starts, before its height is found.
+// vanilla: NetherFossilStructure.findGenerationPoint
+func drawFossil(seed int64, cx, cz int32) *fossilStart {
+	d := netherFossils()
 	rng := levelgen.NewLegacyRandom(0)
-	rng.SetLargeFeatureSeed(g.seed, cx, cz)
+	rng.SetLargeFeatureSeed(seed, cx, cz)
 	s := &fossilStart{chunkX: cx, chunkZ: cz}
 	s.x = cx*sectionSize + rng.NextIntN(16)
 	s.z = cz*sectionSize + rng.NextIntN(16)
@@ -175,7 +184,6 @@ func (g *NetherGenerator) fossilInCell(gx, gz int32) *fossilStart {
 	s.template = int(rng.NextIntN(fossilTemplates))
 	b := fossilBox(d.templates[s.template], [3]int32{s.x, 0, s.z}, s.rotation)
 	s.xz = jbox{b.minX, 0, b.minZ, b.maxX, 0, b.maxZ}
-	f.starts[key] = s
 	return s
 }
 
@@ -276,18 +284,23 @@ func (r *decorRegion) placeFossils(nx, nz int32) {
 		if !s.box.intersects(chunk) {
 			return
 		}
-		t := netherFossils().templates[s.template]
-		for _, blk := range t.Palettes[0] {
-			// vanilla: BlockIgnoreProcessor.STRUCTURE_AND_AIR
-			switch registry.BlockOf(blk.State) {
-			case registry.BlockAir, registry.BlockStructureBlock:
-				continue
-			}
-			tx, ty, tz := TransformTemplatePos(blk.Pos[0], blk.Pos[1], blk.Pos[2], MirrorNone, s.rotation)
-			r.set(tx+s.pos[0], ty+s.pos[1], tz+s.pos[2], RotateState(blk.State, s.rotation))
-		}
-		r.placeDriedGhast(s)
+		r.placeFossil(s)
 	})
+}
+
+// placeFossil writes the whole fossil, then its dried ghast.
+func (r *decorRegion) placeFossil(s *fossilStart) {
+	t := netherFossils().templates[s.template]
+	for _, blk := range t.Palettes[0] {
+		// vanilla: BlockIgnoreProcessor.STRUCTURE_AND_AIR
+		switch registry.BlockOf(blk.State) {
+		case registry.BlockAir, registry.BlockStructureBlock:
+			continue
+		}
+		tx, ty, tz := TransformTemplatePos(blk.Pos[0], blk.Pos[1], blk.Pos[2], MirrorNone, s.rotation)
+		r.set(tx+s.pos[0], ty+s.pos[1], tz+s.pos[2], RotateState(blk.State, s.rotation))
+	}
+	r.placeDriedGhast(s)
 }
 
 // placeDriedGhast puts a dried ghast on the fossil's lowest layer half the
