@@ -289,21 +289,6 @@ func BenchmarkTickMobsNoMobs(b *testing.B) {
 	})
 }
 
-// BenchmarkTickMobsBesideVehicles runs the mob tick with no mob beside nothing
-// or 2000 parked boats, which the departing-entity sweep visits.
-func BenchmarkTickMobsBesideVehicles(b *testing.B) {
-	b.Run("nomob-none", func(b *testing.B) { benchNoMobs(b, func(*Server, *world.World) {}) })
-	b.Run("nomob-boats", func(b *testing.B) {
-		benchNoMobs(b, func(s *Server, w *world.World) {
-			s.RunRconLine("gamerule max_entity_cramming 0")
-			for i := range 2000 {
-				s.spawnBoat(w, "minecraft:oak_boat", float64(i%50-25)+0.5, float64(world.GroundLevel),
-					float64(i/50-20)+0.5, 0, customName{})
-			}
-		})
-	})
-}
-
 func benchNoMobs(b *testing.B, fill func(*Server, *world.World)) {
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -432,6 +417,63 @@ func BenchmarkTickMobsFoxAmongItems(b *testing.B) {
 			})
 			b.ReportAllocs()
 			for b.Loop() {
+				s.tickMobs()
+			}
+		})
+	}
+}
+
+// BenchmarkTickMobsBesideVehicles runs the mob tick with one NoAI cow and
+// two thousand boats or minecarts parked far from it, over 8x8 chunks, and a
+// no-mob case beside the boats.
+func BenchmarkTickMobsBesideVehicles(b *testing.B) {
+	for _, c := range []struct {
+		name         string
+		cow          bool
+		boats, carts int
+	}{
+		{"none", true, 0, 0},
+		{"boats", true, 2000, 0},
+		{"minecarts", true, 0, 2000},
+		{"nomob-none", false, 0, 0},
+		{"nomob-boats", false, 2000, 0},
+	} {
+		b.Run(c.name, func(b *testing.B) {
+			s, _ := newCommandBenchServer(b, 0)
+			dim := s.allDims()[0]
+			w := dim.w
+			var releases []func()
+			for cx := int32(-4); cx < 4; cx++ {
+				for cz := int32(-4); cz < 4; cz++ {
+					releases = append(releases, w.HoldEntityTicking(world.ChunkPos{X: cx, Z: cz}))
+				}
+			}
+			b.Cleanup(func() {
+				for _, release := range releases {
+					release()
+				}
+			})
+			w.FlushLighting()
+			y := float64(world.GroundLevel)
+			pos := func(i int) (float64, float64) { return float64(i%90) - 45, float64(i/90) - 45 }
+			for i := range c.boats {
+				x, z := pos(i)
+				s.spawnBoat(w, "minecraft:oak_boat", x, y, z, 0, customName{})
+			}
+			for i := range c.carts {
+				x, z := pos(i)
+				s.spawnMinecart(w, entity.MinecartPlain, x, y, z)
+			}
+			if c.cow {
+				id := s.spawnMobInDim(dim, entity.TypeCow, 0.5, y, 60.5, 1, nil)
+				s.SetMobNoAI(id)
+			}
+			for range 5 {
+				s.tickMobs()
+			}
+			b.ReportAllocs()
+			b.ResetTimer()
+			for range b.N {
 				s.tickMobs()
 			}
 		})

@@ -32,7 +32,7 @@ func (s *Server) adjustSpawnLocation(w *world.World, suggestion world.SpawnPos) 
 // through vanilla's 1e-7 inflate. The hulls are read once per search.
 // vanilla: PlayerSpawnFinder.noCollisionNoLiquid, EntityGetter.getEntityCollisions
 func (s *Server) spawnBodiesClear(w *world.World) func(world.SpawnPos) bool {
-	hulls := s.hullsByWorld(nil)[w]
+	hulls := s.hullsByWorld()[w]
 	dim := s.dimensionOfWorld(w)
 	return func(sp world.SpawnPos) bool {
 		const eps = 1e-7

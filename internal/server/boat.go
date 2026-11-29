@@ -772,36 +772,95 @@ func boatLeashStep(it *boatEntity, holder entity.LeashHolder, found bool) *mobLe
 
 // hullsByWorld reads every live hull's box, per world, under the boat lock
 // alone, before the other entity passes take their own locks.
-func (s *Server) hullsByWorld(want map[*world.World]bool) map[*world.World][]entity.AABB {
-	hulls := make(map[*world.World][]entity.AABB, len(s.allDims()))
-	if want != nil && len(want) == 0 {
-		return hulls
-	}
+func (s *Server) hullsByWorld() map[*world.World][]entity.AABB {
 	s.boatsMu.Lock()
 	defer s.boatsMu.Unlock()
+	hulls := make(map[*world.World][]entity.AABB, len(s.allDims()))
 	for _, it := range s.boats {
-		if it.boat.Dead || (want != nil && !want[it.w]) {
+		if it.boat.Dead {
 			continue
 		}
-		minX, minY, minZ, maxX, maxY, maxZ := it.boat.Box()
-		hulls[it.w] = append(hulls[it.w], entity.NewAABB(minX, minY, minZ, maxX, maxY, maxZ))
+		hulls[it.w] = append(hulls[it.w], entity.NewAABB(it.boat.Box()))
 	}
 	return hulls
 }
 
-// mobWorlds is the worlds with a mob, whose tick is the only reader of the
-// vehicles read ahead of it. A mob that appears after the read meets the
-// vehicles from the next tick.
-func (s *Server) mobWorlds() map[*world.World]bool {
-	s.mobsMu.Lock()
-	defer s.mobsMu.Unlock()
-	occupied := make(map[*world.World]bool, len(s.allDims()))
+// nearHullsByWorld is hullsByWorld for the hulls a mob can reach this tick
+// (readMobReach). The map and the slices belong to the mob tick and are
+// reused each tick.
+func (s *Server) nearHullsByWorld() map[*world.World][]entity.AABB {
+	s.boatsMu.Lock()
+	defer s.boatsMu.Unlock()
+	if s.hullMap == nil {
+		s.hullMap = make(map[*world.World][]entity.AABB, len(s.allDims()))
+	}
 	for _, dim := range s.allDims() {
-		if len(dim.mobs.herd) > 0 {
-			occupied[dim.w] = true
+		dim.hulls = dim.hulls[:0]
+		eachVehicleNear(dim, s.boats, &s.boatChunks, func(it *boatEntity) (*world.World, float64, float64, bool) {
+			return it.w, it.boat.X, it.boat.Z, it.boat.Dead
+		}, func(it *boatEntity) {
+			dim.hulls = append(dim.hulls, entity.NewAABB(it.boat.Box()))
+		})
+		s.hullMap[dim.w] = dim.hulls
+	}
+	return s.hullMap
+}
+
+// eachVehicleNear yields the live vehicles of dim filed in a chunk its mobs
+// can reach this tick (readMobReach), in the order of the walk. It walks the
+// smaller of the list and the reach, so the cost follows the mobs rather than
+// every vehicle.
+func eachVehicleNear[T any](dim *dimension, list []T, ix *entity.ChunkIndex[T],
+	at func(T) (w *world.World, x, z float64, dead bool), yield func(T)) {
+	if len(dim.reachList) == 0 {
+		return
+	}
+	if len(dim.reachList) > len(list) {
+		for _, it := range list {
+			if w, x, z, dead := at(it); w == dim.w && !dead {
+				if _, ok := dim.reach[entity.ChunkAt(x, z)]; ok {
+					yield(it)
+				}
+			}
+		}
+		return
+	}
+	for _, pos := range dim.reachList {
+		for it := range ix.In(pos) {
+			if w, _, _, dead := at(it); w == dim.w && !dead {
+				yield(it)
+			}
 		}
 	}
-	return occupied
+}
+
+// readMobReach files the chunks each dimension's mobs can reach this tick:
+// their box's chunks and one more on each side, which covers a body moving
+// under 16 blocks and vehicles filed by their centre.
+func (s *Server) readMobReach() {
+	s.lockTick(&s.mobsMu)
+	defer s.unlockTick(&s.mobsMu)
+	for _, dim := range s.allDims() {
+		clear(dim.reach)
+		dim.reachList = dim.reachList[:0]
+		if dim.reach == nil {
+			dim.reach = make(map[world.ChunkPos]struct{})
+		}
+		for _, m := range dim.mobs.herd {
+			minX, _, minZ, maxX, _, maxZ := m.BlastBox()
+			x0, x1 := world.ChunkOf(minX)-1, world.ChunkOf(maxX)+1
+			z0, z1 := world.ChunkOf(minZ)-1, world.ChunkOf(maxZ)+1
+			for cx := x0; cx <= x1; cx++ {
+				for cz := z0; cz <= z1; cz++ {
+					pos := world.ChunkPos{X: cx, Z: cz}
+					if _, ok := dim.reach[pos]; !ok {
+						dim.reach[pos] = struct{}{}
+						dim.reachList = append(dim.reachList, pos)
+					}
+				}
+			}
+		}
+	}
 }
 
 // mobCandidate is one live mob a hull's boarding sweep might take: its place

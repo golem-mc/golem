@@ -265,15 +265,7 @@ func (c *client) crammingHurt() (rules.Hurt, bool) {
 // the mob tick's cramming, in the worlds where the rule is on.
 // vanilla: LivingEntity.pushEntities, AbstractBoat.isPushable,
 // AbstractMinecart.isPushable
-func (s *Server) readMobVehicleCrowds(in *mobTickInputs, occupied map[*world.World]bool) {
-	crowd := func(w *world.World) *entity.PushCrowd {
-		for _, dim := range s.allDims() {
-			if dim.w == w && dim.vehiclesCrammed && occupied[w] {
-				return &dim.vehicles
-			}
-		}
-		return nil
-	}
+func (s *Server) readMobVehicleCrowds(in *mobTickInputs) {
 	body := func(box entity.AABB, id uuid.UUID) entity.PushBody {
 		b := entity.PushBody{Box: box, Rule: entity.CollideAlways}
 		if in.teams != nil {
@@ -287,21 +279,28 @@ func (s *Server) readMobVehicleCrowds(in *mobTickInputs, occupied map[*world.Wor
 		dim.vehicles.Grid.Cell = cartPushCell
 		dim.vehiclesCrammed = dim.w.MaxEntityCramming() > 0
 	}
-	if len(occupied) == 0 {
-		return
-	}
 	s.lockTick(&s.boatsMu)
-	for _, it := range s.boats {
-		if c := crowd(it.w); c != nil && !it.boat.Dead {
-			c.Add(body(entity.NewAABB(it.boat.Box()), it.uuid))
+	for _, dim := range s.allDims() {
+		if !dim.vehiclesCrammed {
+			continue
 		}
+		eachVehicleNear(dim, s.boats, &s.boatChunks, func(it *boatEntity) (*world.World, float64, float64, bool) {
+			return it.w, it.boat.X, it.boat.Z, it.boat.Dead
+		}, func(it *boatEntity) {
+			dim.vehicles.Add(body(entity.NewAABB(it.boat.Box()), it.uuid))
+		})
 	}
 	s.unlockTick(&s.boatsMu)
 	s.lockTick(&s.minecartsMu)
-	for _, it := range s.minecarts {
-		if c := crowd(it.w); c != nil && !it.cart.Dead {
-			c.Add(body(entity.NewAABB(it.cart.Box()), it.uuid))
+	for _, dim := range s.allDims() {
+		if !dim.vehiclesCrammed {
+			continue
 		}
+		eachVehicleNear(dim, s.minecarts, &s.minecartChunks, func(it *minecartEntity) (*world.World, float64, float64, bool) {
+			return it.w, it.cart.X, it.cart.Z, it.cart.Dead
+		}, func(it *minecartEntity) {
+			dim.vehicles.Add(body(entity.NewAABB(it.cart.Box()), it.uuid))
+		})
 	}
 	s.unlockTick(&s.minecartsMu)
 }
