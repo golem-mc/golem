@@ -490,14 +490,18 @@ func spiralAround(cx, cz, radius int32) iter.Seq2[int32, int32] {
 // NearestPOI finds the block of the chunk nearest to the point whose
 // point-of-interest type is in types, no farther than maxDistSqr, and returns
 // its type and squared distance. The caller keeps the chunk loaded for the
-// scan.
+// scan. Sections not in sections hold no point of interest and are skipped.
 // vanilla: PoiManager.findClosestWithType
-func NearestPOI(w BlockReader, pos world.ChunkPos, minY, maxY, x, y, z int32, types []string, maxDistSqr int64) (world.SpawnPos, string, int64, bool) {
+func NearestPOI(w BlockReader, pos world.ChunkPos, sections world.SectionMask, minY, maxY, x, y, z int32, types []string, maxDistSqr int64) (world.SpawnPos, string, int64, bool) {
 	baseX, baseZ := pos.X*16, pos.Z*16
 	var best world.SpawnPos
 	var bestType string
 	bestDist, found := maxDistSqr, false
 	for by := minY; by <= maxY; by++ {
+		if !sections.Has(by) {
+			by |= 15
+			continue
+		}
 		dy := int64(by - y)
 		for lz := range int32(16) {
 			dz := int64(baseZ + lz - z)
@@ -507,8 +511,11 @@ func NearestPOI(w BlockReader, pos world.ChunkPos, minY, maxY, x, y, z int32, ty
 				if d > bestDist || found && d == bestDist {
 					continue
 				}
-				typ := POITypeOf(w.BlockAt(baseX+lx, by, baseZ+lz))
-				if typ != "" && slices.Contains(types, typ) {
+				state := w.BlockAt(baseX+lx, by, baseZ+lz)
+				if !registry.IsPOI(state) {
+					continue
+				}
+				if typ := POITypeOf(state); slices.Contains(types, typ) {
 					best, bestType, bestDist, found = world.SpawnPos{X: baseX + lx, Y: by, Z: baseZ + lz}, typ, d, true
 				}
 			}

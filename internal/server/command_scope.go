@@ -658,11 +658,21 @@ func (ws worldScope) NearestPOI(types []string, x, y, z int32, radius int) (int3
 			if !w.HasChunk(pos) {
 				continue
 			}
+			// The chunk's nearest column already lies beyond the best hit.
+			dx := int64(max(cx*16-x, 0, x-(cx*16+15)))
+			dz := int64(max(cz*16-z, 0, z-(cz*16+15)))
+			if dx*dx+dz*dz > limit {
+				continue
+			}
+			sections := w.POISections(pos)
+			if sections == 0 {
+				continue
+			}
 			chunk, _ := w.Acquire(pos)
 			if chunk == nil {
 				continue
 			}
-			spot, typ, dist, ok := rules.NearestPOI(w, pos, minY, maxY, x, y, z, types, limit)
+			spot, typ, dist, ok := rules.NearestPOI(w, pos, sections, minY, maxY, x, y, z, types, limit)
 			w.Release(pos)
 			if ok {
 				best, bestType, limit, found = spot, typ, dist, true
