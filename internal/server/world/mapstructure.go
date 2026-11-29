@@ -132,8 +132,9 @@ func (g *OverworldGenerator) randomSpreadStructure(set *levelgen.StructureSet, i
 			if !set.IsStructureChunk(g.seed, cx, cz, g.inStrongholdRing) {
 				continue
 			}
-			var generated []*structureStart
-			generatedRead := false
+			// Only the entry the chunk's weighted order reaches first with a
+			// start counts, as when the chunk grows.
+			winner, winnerRead := "", false
 			for _, e := range set.Entries {
 				id := e.Structure
 				if !slices.Contains(ids, id) {
@@ -144,10 +145,10 @@ func (g *OverworldGenerator) randomSpreadStructure(set *levelgen.StructureSet, i
 					state = saved(id, cx, cz)
 				}
 				if state == startUnknown {
-					if !generatedRead {
-						generated, generatedRead = g.structureStartsIn(cx, cz), true
+					if !winnerRead {
+						winner, winnerRead = g.firstPresent(set, cx, cz), true
 					}
-					if slices.ContainsFunc(generated, func(s *structureStart) bool { return s.def.Name == id }) {
+					if winner == id {
 						state = startPresent
 					}
 				}
@@ -159,4 +160,19 @@ func (g *OverworldGenerator) randomSpreadStructure(set *levelgen.StructureSet, i
 		}
 	}
 	return 0, 0, "", false
+}
+
+// firstPresent returns the entry of set whose start the chunk takes, or "".
+func (g *OverworldGenerator) firstPresent(set *levelgen.StructureSet, cx, cz int32) string {
+	if g.noStructures {
+		return ""
+	}
+	first := ""
+	set.TryEntries(g.seed, cx, cz, func(e levelgen.StructureSetEntry) bool {
+		if g.structurePresent(e.Structure, cx, cz) {
+			first = e.Structure
+		}
+		return first != ""
+	})
+	return first
 }
