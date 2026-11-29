@@ -406,6 +406,7 @@ func (s *Server) dispenseFluidBucket(w *world.World, visit dispenseVisit, d worl
 	if registry.Item(visit.taken.ItemID) == registry.ItemSulfurCubeBucket {
 		s.broadcastSoundID(w, registry.SoundItemBucketEmptySulfurCube, protocol.SoundCategoryNeutral, float64(tx)+0.5, float64(ty)+0.5, float64(tz)+0.5, 1, 1)
 		s.releaseBucketMob(s.dimensionOfWorld(w), visit.taken, float64(tx)+0.5, float64(ty), float64(tz)+0.5)
+		s.cellEvent(w, rules.GameEventEntityPlace, tx, ty, tz)
 		return s.dispenseSwap(w, d, registry.ItemBucket)
 	}
 	_, mobBucket := entity.BucketMobKind(registry.Item(visit.taken.ItemID))
@@ -416,6 +417,7 @@ func (s *Server) dispenseFluidBucket(w *world.World, visit dispenseVisit, d worl
 		if mobBucket {
 			// vanilla: DispenseItemBehavior.filledBucketBehavior, MobBucketItem.checkExtraContent
 			s.releaseBucketMob(s.dimensionOfWorld(w), visit.taken, float64(tx)+0.5, float64(ty), float64(tz)+0.5)
+			s.cellEvent(w, rules.GameEventEntityPlace, tx, ty, tz)
 		}
 		return s.dispenseSwap(w, d, registry.ItemBucket)
 	}
@@ -435,6 +437,7 @@ func (s *Server) dispenseSolidBucket(w *world.World, x, y, z int32, item registr
 	s.broadcastSoundID(w, sound, protocol.SoundCategoryBlock,
 		float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1.0, 1.0)
 	s.blockChanged(w, x, y, z, airBlockState)
+	s.cellEvent(w, rules.GameEventFluidPlace, x, y, z)
 	return true
 }
 
@@ -446,11 +449,18 @@ func (s *Server) dispenseBucket(w *world.World, visit dispenseVisit, d world.Dis
 	if after, fluid, ok := rules.BucketScoopTarget(w.BlockAt(tx, ty, tz)); ok {
 		pickup := pickupFor(fluid)
 		if s.pickUpBlock(w, tx, ty, tz, after, pickup) {
+			s.cellEvent(w, rules.GameEventFluidPickup, tx, ty, tz)
 			return s.dispenseSwap(w, d, pickup.item)
 		}
 	}
 	s.dispenseDefaultDrop(w, visit, d, dice)
 	return dispenseAct{}
+}
+
+// cellEvent posts a dispenser's game event, which has no source entity, at
+// the centre of a block. vanilla: Level.gameEvent(null, event, BlockPos)
+func (s *Server) cellEvent(w *world.World, ev rules.GameEvent, x, y, z int32) {
+	s.gameEvent(w, ev, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, rules.GameEventContext{})
 }
 
 // dispenseSwap is a bucket behaviour's success: click and smoke, the new
@@ -485,6 +495,7 @@ func (s *Server) dispenseTNT(w *world.World, visit dispenseVisit, d world.Dispen
 	s.broadcastSoundID(w,
 		registry.SoundEntityTntPrimed, protocol.SoundCategoryBlock,
 		body.tnt.X, body.tnt.Y, body.tnt.Z, 1.0, 1.0)
+	s.cellEvent(w, rules.GameEventEntityPlace, tx, ty, tz)
 
 	s.dispenseDefaultSound(w, d)
 	s.dispenseAnimation(w, d)
@@ -638,6 +649,7 @@ func (s *Server) dispenseGlassBottle(w *world.World, visit dispenseVisit, d worl
 		s.releaseHiveAndResetHoney(w, tx, ty, tz, state)
 	} else if world.HoldsWater(w.BlockAt(tx, ty, tz)) {
 		filled, _ = waterBottle()
+		s.cellEvent(w, rules.GameEventFluidPickup, d.X, d.Y, d.Z)
 	}
 	if filled.Empty() {
 		s.dispenseItem(w, visit.taken, d, dice)
@@ -673,11 +685,13 @@ func (s *Server) dispenseFlintAndSteel(w *world.World, visit dispenseVisit, d wo
 		}
 		if rules.FireSurvivesAt(w, tx, ty, tz) {
 			s.setBlockAndTell(w, tx, ty, tz, rules.FireStateForPlacement(w, tx, ty, tz))
+			s.cellEvent(w, rules.GameEventBlockPlace, tx, ty, tz)
 			return s.dispenseWorn(w, visit, d)
 		}
 	}
 	if lit, ok := rules.FlintLight(state); ok {
 		s.setBlockAndTell(w, tx, ty, tz, lit)
+		s.cellEvent(w, rules.GameEventBlockChange, tx, ty, tz)
 		return s.dispenseWorn(w, visit, d)
 	}
 	if registry.BlockOf(state) == registry.BlockTnt {
@@ -747,6 +761,7 @@ func (s *Server) dispenseSpawnEgg(w *world.World, visit dispenseVisit, d world.D
 	width, _ := entity.KindDims(kind)
 	px, py, pz := rules.DispenserEggPosition(w, d.X, d.Y, d.Z, int32(d.Dir), width/2)
 	s.standEggMob(s.dimensionOfWorld(w), visit.taken, kind, px, py, pz, plugin.SpawnDispenser)
+	s.cellEvent(w, rules.GameEventEntityPlace, d.X, d.Y, d.Z)
 	return dispenseAct{}
 }
 
@@ -825,6 +840,7 @@ func (s *Server) dispenseShulkerBox(w *world.World, visit dispenseVisit, d world
 
 		s.updateNeighborShapes(w, tx, ty, tz)
 		s.blockChanged(w, tx, ty, tz, old)
+		s.gameEvent(w, rules.GameEventBlockPlace, float64(tx)+0.5, float64(ty)+0.5, float64(tz)+0.5, rules.GameEventContext{Affected: state})
 	}
 	s.dispenseDefaultSound(w, d)
 	s.dispenseAnimation(w, d)

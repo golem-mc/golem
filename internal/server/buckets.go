@@ -297,6 +297,7 @@ func (s *Server) pourFluidAt(w *world.World, x, y, z int32, fluid fluidKind) boo
 	s.broadcastSoundID(w,
 		fluid.emptySound, fluid.emptyCategory(),
 		float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1.0, 1.0)
+	s.cellEvent(w, rules.GameEventFluidPlace, x, y, z)
 
 	if !same {
 		s.blockChanged(w, x, y, z, old)
