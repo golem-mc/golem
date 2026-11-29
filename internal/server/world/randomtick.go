@@ -1,7 +1,6 @@
 package world
 
 import (
-	"cmp"
 	"math/bits"
 	"slices"
 
@@ -408,10 +407,23 @@ func (p *Physics) TakePortalTicks() []PortalTick {
 	return out
 }
 
-// SortChunkPositions orders chunks as RandomTick visits them, so a caller
-// that reuses the slice lets RandomTick skip its sort.
+// SortChunkPositions orders chunks as RandomTick visits them (X, then Z), so a
+// caller that reuses the slice lets RandomTick skip its sort.
 func SortChunkPositions(chunks []ChunkPos) {
-	slices.SortFunc(chunks, func(a, b ChunkPos) int {
-		return cmp.Or(cmp.Compare(a.X, b.X), cmp.Compare(a.Z, b.Z))
-	})
+	SortChunkPositionsWith(chunks, nil)
+}
+
+// SortChunkPositionsWith is SortChunkPositions sorting packed keys in keys,
+// and returns the grown buffer for the next call. Flipping the sign bit makes
+// the unsigned key order the signed (X, Z) order.
+func SortChunkPositionsWith(chunks []ChunkPos, keys []uint64) []uint64 {
+	keys = keys[:0]
+	for _, p := range chunks {
+		keys = append(keys, uint64(uint32(p.X)^1<<31)<<32|uint64(uint32(p.Z)^1<<31))
+	}
+	slices.Sort(keys)
+	for i, k := range keys {
+		chunks[i] = ChunkPos{X: int32(uint32(k>>32) ^ 1<<31), Z: int32(uint32(k) ^ 1<<31)}
+	}
+	return keys
 }
