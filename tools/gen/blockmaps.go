@@ -137,25 +137,6 @@ var mapColorRuns = []struct {
 		f.Printf("\t{%d, %d},\n", to, r.value)
 	}
 	f.WriteString(`}
-
-// BlockMapColor returns the MapColor palette id of a block state; 0 is
-// the palette's NONE. An ID past the end of the table is NONE too, the
-// way an unknown block reads.
-func BlockMapColor(state uint16) byte {
-	lo, hi := 0, len(mapColorRuns)
-	for lo < hi {
-		mid := (lo + hi) / 2
-		if state > mapColorRuns[mid].to {
-			lo = mid + 1
-		} else {
-			hi = mid
-		}
-	}
-	if lo < len(mapColorRuns) {
-		return mapColorRuns[lo].color
-	}
-	return 0
-}
 `)
 	e.logf("wrote %d runs over %d block states", len(runs), len(colors))
 	return e.emit("registry/blockmapcolors_gen.go", f)
