@@ -216,7 +216,7 @@ func TestPlaceFeatureAnswersByKey(t *testing.T) {
 	srv.SetBlock(40, 72, 40, stone)
 	c.ChatCommand("place feature minecraft:oak 40 70 40")
 	servertest.AwaitCommandFailure(t, c, "commands.place.feature.failed")
-	c.ChatCommand("place feature minecraft:ore_iron 0 64 6")
+	c.ChatCommand("place feature minecraft:bonus_chest 0 64 6")
 	servertest.AwaitCommandFailure(t, c, "commands.place.feature.failed")
 	c.ChatCommand("place feature minecraft:nonsense 0 64 6")
 	if got := c.ExpectPlay(protocol.IDPlaySystemChat); !bytes.Equal(got,
@@ -586,5 +586,71 @@ func TestPlaceTemplateLoadsLegacyGeneratedStructures(t *testing.T) {
 	expectPlaced(t, c, "commands.place.template.success", "minecraft:a", 10, 70, 10)
 	wantBlock(t, srv, 10, 70, 10, "minecraft:stone", nil)
 	wantBlock(t, srv, 11, 70, 10, "minecraft:gold_block", nil)
+	c.Disconnect()
+}
+
+// TestPlaceFeatureKnowsNonTreeFeatures checks that /place feature finds the
+// data pack's overlay, disk, iceberg and random-neighbor-spread features,
+// not only the tree and mushroom ones.
+func TestPlaceFeatureKnowsNonTreeFeatures(t *testing.T) {
+	t.Parallel()
+	srv, c := startPlaceWorld(t)
+	has := func(cx, cy, cz, r int32, block string) bool {
+		want, _ := registry.FindState(block, nil)
+		for x := cx - r; x <= cx+r; x++ {
+			for y := cy - 12; y <= cy+12; y++ {
+				for z := cz - r; z <= cz+r; z++ {
+					if srv.BlockAt(x, y, z) == want {
+						return true
+					}
+				}
+			}
+		}
+		return false
+	}
+	floor := func(cx, cy, cz, r int32, block string) {
+		st, _ := registry.FindState(block, nil)
+		for x := cx - r; x <= cx+r; x++ {
+			for z := cz - r; z <= cz+r; z++ {
+				srv.SetBlock(x, cy, z, st)
+			}
+		}
+	}
+	for y := int32(60); y <= 69; y++ {
+		floor(30, y, 30, 8, "minecraft:sand")
+	}
+	c.ChatCommand("place feature minecraft:desert_well 30 70 30")
+	expectPlaced(t, c, "commands.place.feature.success", "minecraft:desert_well", 30, 70, 30)
+	if !has(30, 70, 30, 4, "minecraft:sandstone") {
+		t.Error("desert_well wrote no sandstone")
+	}
+	floor(30, 68, -30, 12, "minecraft:dirt")
+	floor(30, 69, -30, 12, "minecraft:grass_block")
+	c.ChatCommand("place feature minecraft:disk_sand 30 70 -30")
+	expectPlaced(t, c, "commands.place.feature.success", "minecraft:disk_sand", 30, 70, -30)
+	if !has(30, 69, -30, 8, "minecraft:sand") {
+		t.Error("disk_sand wrote no sand")
+	}
+	water, _ := registry.FindState("minecraft:water", nil)
+	for x := int32(-50); x <= 10; x++ {
+		for y := int32(60); y <= 69; y++ {
+			for z := int32(10); z <= 70; z++ {
+				srv.SetBlock(x, y, z, water)
+			}
+		}
+	}
+	c.ChatCommand("place feature minecraft:iceberg_packed -20 70 40")
+	expectPlaced(t, c, "commands.place.feature.success", "minecraft:iceberg_packed", -20, 70, 40)
+	if !has(-20, 66, 40, 30, "minecraft:packed_ice") {
+		t.Error("iceberg_packed wrote no packed ice")
+	}
+	floor(-60, 80, -30, 10, "minecraft:netherrack")
+	glow, _ := registry.FindState("minecraft:glowstone", nil)
+	srv.SetBlock(-60, 79, -30, glow)
+	c.ChatCommand("place feature minecraft:glowstone_extra -60 79 -30")
+	expectPlaced(t, c, "commands.place.feature.success", "minecraft:glowstone_extra", -60, 79, -30)
+	if !has(-60, 78, -30, 8, "minecraft:glowstone") {
+		t.Error("glowstone_extra wrote no glowstone")
+	}
 	c.Disconnect()
 }
