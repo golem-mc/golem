@@ -7,6 +7,7 @@ import (
 
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -447,5 +448,41 @@ func TestAnEndCrystalTeleportedAcrossADimensionArrives(t *testing.T) {
 	}
 	if err := srv.ChunkIndexDrift(); err != nil {
 		t.Error(err)
+	}
+}
+
+// TestACrystalAndAMannequinSaveAndLoadPortalCooldown sends each kind through
+// an end gateway and reads the cooldown it keeps, then merges one in.
+// vanilla: Entity.saveWithoutId, Entity.load
+func TestACrystalAndAMannequinSaveAndLoadPortalCooldown(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"end_crystal", "mannequin"} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			srv, _ := servertest.Join(t, servertest.CrossingTestConfig(t), "Sailor", servertest.OpsListing(t, "Sailor"))
+			servertest.HoldTicks(t, srv)
+			srv.RunLine("setblock 2 64 2 end_gateway{exit_portal:[I;20,70,20],exact_teleport:1b,Age:300L}")
+			srv.RunLine("summon " + kind + " 2.5 64 2.5 {Tags:[pcd],NoGravity:1b}")
+			sel := "@e[type=" + kind + ",tag=pcd,limit=1]"
+			read := func() int {
+				out := srv.RunLine("data get entity " + sel + " PortalCooldown")
+				if len(out) != 1 || len(out[0].With) < 2 || len(out[0].With[1].Extra) == 0 {
+					return -1
+				}
+				n, _ := strconv.Atoi(out[0].With[1].Extra[0].Text)
+				return n
+			}
+			servertest.UntilTicks(t, srv, 400, "the body to cross with a cooldown", func() bool {
+				srv.WaitGatewayMoves()
+				return portalCensusFound(srv, "execute in minecraft:overworld if entity @e[type="+kind+",tag=pcd,x=18,y=64,z=18,distance=..8]") && read() >= 290
+			})
+			if got := read(); got < 290 || got > 300 {
+				t.Fatalf("PortalCooldown = %d, want 290..300", got)
+			}
+			srv.RunLine("data merge entity " + sel + " {PortalCooldown:50}")
+			if got := read(); got != 50 {
+				t.Fatalf("PortalCooldown after merge = %d, want 50", got)
+			}
+		})
 	}
 }

@@ -33,7 +33,7 @@ func mannequinTag(ent *mannequinEntity) *nbt.OrderedCompound {
 
 func mannequinTagAs(ent *mannequinEntity, id string) *nbt.OrderedCompound {
 	m := ent.mannequin
-	tag := orderedEntityBaseTag(id, m.X, m.Y, m.Z, m.VX, m.VY, m.VZ, m.Yaw, m.Pitch, ent.uuid, m.OnGround, 0, m.FireTicks, 0)
+	tag := orderedEntityBaseTag(id, m.X, m.Y, m.Z, m.VX, m.VY, m.VZ, m.Yaw, m.Pitch, ent.uuid, m.OnGround, ent.portal.Cooldown, m.FireTicks, 0)
 	tag.Set("Air", nbt.Short(m.AirSupply))
 	tag.Set("fall_distance", nbt.Double(m.FallDistance))
 	tag.Set("Invulnerable", boolTag(m.Invulnerable))
@@ -145,6 +145,7 @@ func applyMannequinTag(ent *mannequinEntity, compound nbt.Compound) bool {
 	m.VX, m.VY, m.VZ = entityMotionOfTag(compound)
 	m.OnGround = nbt.BoolField(compound, "OnGround")
 	m.LoadFrom(compound)
+	ent.portal.Cooldown = portalCooldownOf(compound)
 	m.NoGravity = nbt.BoolField(compound, "NoGravity")
 	m.FallDistance = nbt.DoubleFieldOr(compound, "fall_distance", 0)
 	ent.tags.Reset(tagsOfTag(compound))
