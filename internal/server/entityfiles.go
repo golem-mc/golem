@@ -2,6 +2,7 @@ package server
 
 import (
 	"log/slog"
+	"slices"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/entity"
@@ -290,35 +291,39 @@ func (s *Server) sweepDepartingEntities() []departure {
 	s.unlockTick(&s.framesMu)
 
 	s.lockTick(&s.boatsMu)
-	s.boats = sweepSaved(s.boats, func(it *boatEntity) bool {
-		pos := world.ChunkPos{X: world.ChunkOf(it.boat.X), Z: world.ChunkOf(it.boat.Z)}
-		// A dead boat stays until its own pass serves it, or its break and drop
-		// would be lost.
-		if it.boat.Dead || it.w.ChunkLoaded(pos) {
-			return true
-		}
-		out = append(out, departure{
-			kind: departingBoat, w: it.w, pos: pos,
-			tag: boatTag(it), boat: it,
-		})
-		return false
-	}, boatTracker.unfile)
+	if anyUnloadedBody(s.allDims(), &s.boatChunks, func(it *boatEntity) *world.World { return it.w }) {
+		s.boats = sweepSaved(s.boats, func(it *boatEntity) bool {
+			pos := world.ChunkPos{X: world.ChunkOf(it.boat.X), Z: world.ChunkOf(it.boat.Z)}
+			// A dead boat stays until its own pass serves it, or its break and drop
+			// would be lost.
+			if it.boat.Dead || it.w.ChunkLoaded(pos) {
+				return true
+			}
+			out = append(out, departure{
+				kind: departingBoat, w: it.w, pos: pos,
+				tag: boatTag(it), boat: it,
+			})
+			return false
+		}, boatTracker.unfile)
+	}
 	s.unlockTick(&s.boatsMu)
 
 	s.lockTick(&s.minecartsMu)
-	s.minecarts = sweepSaved(s.minecarts, func(it *minecartEntity) bool {
-		pos := world.ChunkPos{X: world.ChunkOf(it.cart.X), Z: world.ChunkOf(it.cart.Z)}
-		// A dead cart stays until the tick serves it, like a boat; a ridden one
-		// stays with its rider, and a crossing's twin with the riders it seats.
-		if it.cart.Dead || len(it.passengers) > 0 || it.boarding || it.w.ChunkLoaded(pos) {
-			return true
-		}
-		out = append(out, departure{
-			kind: departingMinecart, w: it.w, pos: pos,
-			tag: minecartTag(it), minecart: it,
-		})
-		return false
-	}, minecartTracker.unfile)
+	if anyUnloadedBody(s.allDims(), &s.minecartChunks, func(it *minecartEntity) *world.World { return it.w }) {
+		s.minecarts = sweepSaved(s.minecarts, func(it *minecartEntity) bool {
+			pos := world.ChunkPos{X: world.ChunkOf(it.cart.X), Z: world.ChunkOf(it.cart.Z)}
+			// A dead cart stays until the tick serves it, like a boat; a ridden one
+			// stays with its rider, and a crossing's twin with the riders it seats.
+			if it.cart.Dead || len(it.passengers) > 0 || it.boarding || it.w.ChunkLoaded(pos) {
+				return true
+			}
+			out = append(out, departure{
+				kind: departingMinecart, w: it.w, pos: pos,
+				tag: minecartTag(it), minecart: it,
+			})
+			return false
+		}, minecartTracker.unfile)
+	}
 	s.unlockTick(&s.minecartsMu)
 
 	s.lockTick(&s.armorStandsMu)
@@ -934,4 +939,23 @@ func (s *Server) resolveOwner(identity uuid.UUID) int32 {
 		return owner.EntityID()
 	}
 	return 0
+}
+
+// anyUnloadedBody reports whether a body filed in ix stands in a chunk its
+// own world has not loaded, so the departure sweep can skip walking every
+// body of a kind when none left. It visits occupied chunks, not bodies, and
+// only looks at the bodies of a chunk some dimension lacks. The caller holds
+// the kind's lock.
+func anyUnloadedBody[T any](dims []*dimension, ix *entity.ChunkIndex[T], worldOf func(T) *world.World) bool {
+	for pos := range ix.Occupied() {
+		if !slices.ContainsFunc(dims, func(d *dimension) bool { return !d.w.ChunkLoaded(pos) }) {
+			continue
+		}
+		for it := range ix.In(pos) {
+			if !worldOf(it).ChunkLoaded(pos) {
+				return true
+			}
+		}
+	}
+	return false
 }
