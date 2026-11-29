@@ -1784,6 +1784,36 @@ func (ws worldScope) SummonItem(x, y, z float64, stack protocol.ItemStack, picku
 	return it.item.ID, it.uuid, nil
 }
 
+// seatSummonedMobs summons the mobs of the tag's Passengers and seats them on
+// the armor stand or mannequin with the identity.
+// vanilla: SummonCommand.createEntity, EntityType.loadPassengersRecursive
+func (ws worldScope) seatSummonedMobs(vehicle uuid.UUID, x, y, z float64, tag nbt.Compound) {
+	list, ok := nbt.Get[nbt.List](tag, passengersKey)
+	if !ok {
+		return
+	}
+	var seat *entitySnapshot
+	for _, item := range list.Items {
+		c, ok := item.(nbt.CompoundTag)
+		if !ok {
+			continue
+		}
+		kind, _ := nbt.Get[nbt.String](c.Entries(), "id")
+		if seat == nil {
+			for _, e := range ws.Entities(command.EntityQuery{UUID: &vehicle, Dimension: ws.in().name}) {
+				seat, _ = e.(*entitySnapshot)
+			}
+			if seat == nil {
+				return
+			}
+		}
+		_, rider, err := ws.summonMob(string(kind), x, y, z, summonTag(c.Entries(), string(kind), x, y, z))
+		if err == nil && rider != nil {
+			rider.StartRiding(seat)
+		}
+	}
+}
+
 // SummonArmorStand spawns a stand from the tag, or at defaults with none.
 func (ws worldScope) SummonArmorStand(x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
 	tag, riders := splitFixtureRiders(tag)
@@ -1792,6 +1822,7 @@ func (ws worldScope) SummonArmorStand(x, y, z float64, tag nbt.Compound) (int32,
 		return 0, uuid.Nil, err
 	}
 	ws.srv.standFixtureRiders(ws.in().w, ent.uuid, x, y, z, riders)
+	ws.seatSummonedMobs(ent.uuid, x, y, z, tag)
 	ws.logSummon("armor stand summoned", "x", x, "y", y, "z", z)
 	return ent.stand.ID, ent.uuid, nil
 }
@@ -1865,9 +1896,14 @@ func (ws worldScope) SummonFixture(name string, x, y, z float64, tag nbt.Compoun
 
 // SummonSaved spawns a kind built from its saved tag.
 func (ws worldScope) SummonSaved(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
+	tag, riders := splitFixtureRiders(tag)
 	id, identity, err := ws.srv.summonSaved(ws.in().w, name, x, y, z, tag)
 	if err != nil {
 		return 0, uuid.Nil, err
+	}
+	ws.srv.standFixtureRiders(ws.in().w, identity, x, y, z, riders)
+	if name == mannequinEntityID {
+		ws.seatSummonedMobs(identity, x, y, z, tag)
 	}
 	ws.logSummon("saved kind summoned", "name", name, "x", x, "y", y, "z", z)
 	return id, identity, nil
