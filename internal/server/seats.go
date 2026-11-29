@@ -41,12 +41,19 @@ func ridingFixtureKind(c nbt.Compound) bool {
 }
 
 // splitFixtureRiders is compound without the fixture compounds of its
-// Passengers (a copy when it has any), and those riders.
+// Passengers (a copy when it has any), and those riders. A marker seats no
+// one, so its Passengers are dropped.
+// vanilla: Marker.canAddPassenger
 // vanilla: EntityType.loadPassengersRecursive
 func splitFixtureRiders(compound nbt.Compound) (nbt.Compound, []nbt.Compound) {
 	list, ok := nbt.Get[nbt.List](compound, passengersKey)
 	if !ok {
 		return compound, nil
+	}
+	if id, _ := nbt.Get[nbt.String](compound, "id"); string(id) == entity.FixtureMarker {
+		out := maps.Clone(compound)
+		delete(out, passengersKey)
+		return out, nil
 	}
 	var riders []nbt.Compound
 	var rest []nbt.Tag
@@ -614,6 +621,10 @@ func (s *Server) startFixtureRiding(ent *fixtureEntity, vehicle *entitySnapshot)
 		s.fixturesMu.Unlock()
 		return false
 	}
+	if f, ok := vehicle.ref.(*fixtureEntity); ok && f.kind == entity.FixtureMarker {
+		s.fixturesMu.Unlock()
+		return false
+	}
 	s.fixturesMu.Unlock()
 	if s.seatChainHas(vehicle.uuid, ent.uuid) {
 		return false
@@ -639,7 +650,7 @@ func (s *Server) mountMobOnFixture(ent *mobEntity, f *fixtureEntity) bool {
 	}
 	s.mobsMu.Unlock()
 	s.fixturesMu.Lock()
-	if f.dead || f.w != ent.w || f.kind == entity.FixtureCushion || f.kind == entity.FixtureOminousItemSpawner {
+	if f.dead || f.w != ent.w || f.kind == entity.FixtureCushion || f.kind == entity.FixtureMarker || f.kind == entity.FixtureOminousItemSpawner {
 		s.fixturesMu.Unlock()
 		return false
 	}
