@@ -312,7 +312,7 @@ func (s *Server) stepThrown(fx *thrownEffects, in *thrownTickInputs, it *thrownE
 				if c := tw.bodies.clients[t.OwnerID]; c != nil {
 					ownerMode = c.player.GameMode()
 				}
-				fx.projectileHits = append(fx.projectileHits, projectileBlockHit{w: it.w, block: ev.BlockHit, fire: t.Kind.Burns(),
+				fx.projectileHits = append(fx.projectileHits, projectileBlockHit{w: it.w, block: ev.BlockHit, fire: t.Kind.Burns() || t.FireTicks > 0,
 					entityType: t.Kind.EntityType(), ownerMob: tw.bodies.mobs[t.OwnerID] != nil,
 					ownerID: t.OwnerID, ownerUUID: it.ownerUUID, ownerMode: ownerMode})
 			}

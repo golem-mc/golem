@@ -721,7 +721,7 @@ func (s *Server) tickFireworks() {
 				targetHits = append(targetHits, targetBlockHit{w: it.w, block: ev.BlockHit, ownerID: it.rocket.OwnerID})
 			}
 			if !ev.BlockHit.Border && isProjectileHitBlock(ev.BlockHit.State) {
-				projectileHits = append(projectileHits, projectileBlockHit{w: it.w, block: ev.BlockHit,
+				projectileHits = append(projectileHits, projectileBlockHit{w: it.w, block: ev.BlockHit, fire: it.rocket.FireTicks > 0,
 					entityType: protocol.EntityTypeFireworkRocket, ownerID: it.rocket.OwnerID, ownerUUID: it.ownerUUID})
 			}
 		}
