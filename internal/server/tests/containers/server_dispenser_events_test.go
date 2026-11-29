@@ -23,6 +23,7 @@ func TestADispenserBehaviourPostsItsGameEvent(t *testing.T) {
 		{"minecraft:flint_and_steel", "", 13},
 		{"minecraft:pig_spawn_egg", "", 14},
 		{"minecraft:tnt", "", 14},
+		{"minecraft:shulker_box", "", 13},
 		{"minecraft:axolotl_bucket", "", 14},
 		{"minecraft:powder_snow_bucket", "", 13},
 		{"minecraft:glass_bottle", "minecraft:water", 12},
