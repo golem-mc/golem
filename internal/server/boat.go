@@ -385,8 +385,7 @@ func (s *Server) tickBoats() {
 				})
 			}
 		}
-		it.passengers = nil
-		hullRidersChanged()
+		it.clearPassengers()
 	}
 
 	s.lockTick(&s.boatsMu)
@@ -2508,6 +2507,12 @@ func (s *Server) boatSnapshotsNear(reaches []hullReach) (byWorld map[*world.Worl
 var hullRiderEpoch atomic.Uint64
 
 func hullRidersChanged() { hullRiderEpoch.Add(1) }
+
+// clearPassengers empties the seats. The caller holds boatsMu.
+func (it *boatEntity) clearPassengers() {
+	it.passengers = nil
+	hullRidersChanged()
+}
 
 // hullRoots is the passenger-to-hull map of every standing boat and minecart,
 // read-only once built, valid while epoch is hullRiderEpoch.
