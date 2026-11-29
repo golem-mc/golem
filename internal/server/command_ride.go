@@ -84,6 +84,9 @@ func (c *client) StopRiding() {
 
 // Vehicle is the boat or mob a mob sits on, as a command entity.
 func (e *entitySnapshot) Vehicle() (command.Entity, bool) {
+	if v, ok := e.srv.seatedOn(e.ref); ok {
+		return v, true
+	}
 	ent, ok := e.ref.(*mobEntity)
 	if !ok {
 		return nil, false
@@ -125,6 +128,9 @@ func (e *entitySnapshot) Vehicle() (command.Entity, bool) {
 // HasIndirectPassenger reports whether the entity rides this mob, directly
 // or via other mobs. vanilla: Entity.getSelfAndPassengers
 func (e *entitySnapshot) HasIndirectPassenger(other command.Entity) bool {
+	if o, ok := other.(*entitySnapshot); ok && o != e && e.srv.seatChainHas(e.srv.seatParent(o.uuid), e.uuid) {
+		return true
+	}
 	ent, ok := e.ref.(*mobEntity)
 	if !ok {
 		return false
@@ -151,15 +157,20 @@ func (e *entitySnapshot) HasIndirectPassenger(other command.Entity) bool {
 // StartRiding seats a mob on a boat, a minecart or another mob; other
 // vehicles are refused. vanilla: Entity.startRiding
 func (e *entitySnapshot) StartRiding(vehicle command.Entity) bool {
-	ent, ok := e.ref.(*mobEntity)
-	if !ok {
-		return false
-	}
 	snap, ok := vehicle.(*entitySnapshot)
 	if !ok {
 		return false
 	}
+	if f, ok := e.ref.(*fixtureEntity); ok {
+		return e.srv.startFixtureRiding(f, snap)
+	}
+	ent, ok := e.ref.(*mobEntity)
+	if !ok {
+		return false
+	}
 	switch ref := snap.ref.(type) {
+	case *fixtureEntity:
+		return e.srv.mountMobOnFixture(ent, ref)
 	case *boatEntity:
 		return e.srv.mountMobOnBoat(ent, ref)
 	case *minecartEntity:
@@ -173,9 +184,13 @@ func (e *entitySnapshot) StartRiding(vehicle command.Entity) bool {
 // StopRiding sets a mob down beside the boat or cart it sits in.
 // vanilla: Entity.stopRiding
 func (e *entitySnapshot) StopRiding() {
+	if f, ok := e.ref.(*fixtureEntity); ok {
+		e.srv.stopFixtureRiding(f)
+	}
 	if ent, ok := e.ref.(*mobEntity); ok {
 		e.srv.mobLeftItsVehicle(ent)
 		e.srv.mobLeftItsMount(ent)
+		e.srv.mobLeftItsFixture(ent)
 	}
 }
 

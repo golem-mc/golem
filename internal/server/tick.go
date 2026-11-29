@@ -491,6 +491,7 @@ func (s *Server) tick() {
 	}
 	// Stationary effects still track command moves while their lifetimes are frozen.
 	s.tickEffectTracking()
+	s.tickSeats()
 	s.tickFixtureTracking()
 	s.flushDestroyed()
 	s.flushPortalNotes()

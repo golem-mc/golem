@@ -114,6 +114,12 @@ type mobEntity struct {
 	// written back under Passengers so they are not lost.
 	carriedPassengers []nbt.Tag
 
+	// fixtureSeat is the display, interaction or marker the mob sits on; guarded
+	// by mobsMu. seatedFixtures are the fixtures riding it, as the last seat
+	// pass told clients.
+	fixtureSeat    *fixtureEntity
+	seatedFixtures []int32
+
 	// saved holds the tags of the loaded compound this server does not
 	// model (Brain, attributes, LoveCause, ...), written back unchanged.
 	saved nbt.Compound
@@ -1802,6 +1808,9 @@ func (h *mobHerd) wake(pos world.ChunkPos, s *Server, known map[uuid.UUID]bool, 
 // registration does not invent one for vanilla saves that had none.
 func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known map[uuid.UUID]bool, mobsOnly, fromDisk bool) wakeResult {
 	var woken wakeResult
+	if !mobsOnly {
+		tags = hoistFixtureRiders(tags)
+	}
 	for _, tag := range tags {
 		compoundTag, ok := tag.(nbt.CompoundTag)
 		if !ok {
@@ -2131,7 +2140,7 @@ func (h *mobHerd) chunkEntities(pos world.ChunkPos, mobs []*entity.Mob, extra []
 		}
 		entities = append(entities, t)
 	}
-	return entities
+	return nestFixtureRiders(entities)
 }
 
 // seatedVehicle is the UUID of the boat or cart the mob sits in, or that
@@ -2378,7 +2387,7 @@ func mobPairingPackets(ent *mobEntity) []outbound {
 		outbound{id: protocol.IDPlayEntityEquipment, data: mobEquipmentPayload(ent)},
 		outbound{id: protocol.IDPlayUpdateAttributes, data: mobAttributesPayload(ent)},
 	)
-	if ids := ent.mob.PassengerIDs(); len(ids) > 0 {
+	if ids := slices.Concat(ent.mob.PassengerIDs(), ent.seatedFixtures); len(ids) > 0 {
 		// The passenger link goes last before a lead: a viewer that has not met the
 		// riders gets their spawns after it.
 		packets = append(packets, outbound{id: protocol.IDPlaySetPassengers,
@@ -2997,7 +3006,7 @@ func riderIDs(riders []mobPortalTravel, ids []int32) []int32 {
 
 // seated reports whether the mob rides a vehicle of any kind.
 func (ent *mobEntity) seated() bool {
-	return ent.vehicle != nil || ent.cart != nil || ent.mob.Vehicle != nil
+	return ent.vehicle != nil || ent.cart != nil || ent.mob.Vehicle != nil || ent.fixtureSeat != nil
 }
 
 // mobSettle is trackedBody.settle with the pairing or removal queued on

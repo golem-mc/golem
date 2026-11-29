@@ -1671,6 +1671,7 @@ func (ws worldScope) SummonMob(kind string, x, y, z float64) (int32, uuid.UUID, 
 }
 
 func (ws worldScope) SummonMobTagged(kind string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
+	tag, riders := splitFixtureRiders(tag)
 	id, snap, err := ws.summonMob(kind, x, y, z, tag)
 	if err != nil {
 		return 0, uuid.Nil, err
@@ -1678,6 +1679,7 @@ func (ws worldScope) SummonMobTagged(kind string, x, y, z float64, tag nbt.Compo
 	if snap == nil {
 		return id, uuid.Nil, nil
 	}
+	ws.srv.standFixtureRiders(ws.in().w, snap.uuid, snap.pos.X, snap.pos.Y, snap.pos.Z, riders)
 	return id, snap.uuid, nil
 }
 
@@ -1784,10 +1786,12 @@ func (ws worldScope) SummonItem(x, y, z float64, stack protocol.ItemStack, picku
 
 // SummonArmorStand spawns a stand from the tag, or at defaults with none.
 func (ws worldScope) SummonArmorStand(x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
+	tag, riders := splitFixtureRiders(tag)
 	ent, err := ws.srv.summonArmorStand(ws.in().w, x, y, z, tag, ws.summonReason())
 	if err != nil {
 		return 0, uuid.Nil, err
 	}
+	ws.srv.standFixtureRiders(ws.in().w, ent.uuid, x, y, z, riders)
 	ws.logSummon("armor stand summoned", "x", x, "y", y, "z", z)
 	return ent.stand.ID, ent.uuid, nil
 }
@@ -1849,10 +1853,12 @@ func (ws worldScope) SummonFrame(name string, x, y, z float64, tag nbt.Compound)
 // SummonFixture spawns the named display, interaction, marker or cushion
 // from the tag.
 func (ws worldScope) SummonFixture(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
+	tag, riders := splitFixtureRiders(tag)
 	ent, err := ws.srv.summonFixture(ws.in().w, name, x, y, z, tag)
 	if err != nil {
 		return 0, uuid.Nil, err
 	}
+	ws.srv.standFixtureRiders(ws.in().w, ent.uuid, x, y, z, riders)
 	ws.logSummon("fixture summoned", "name", name, "x", x, "y", y, "z", z)
 	return ent.id, ent.uuid, nil
 }

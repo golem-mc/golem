@@ -771,9 +771,12 @@ type Server struct {
 	eyeTargets entity.EyeTargets
 
 	// fixturesMu guards fixtures: displays, interactions and markers.
-	fixturesMu    sync.Mutex
-	fixtures      []*fixtureEntity
-	fixtureChunks entity.ChunkIndex[*fixtureEntity]
+	fixturesMu sync.Mutex
+	fixtures   []*fixtureEntity
+	// ridingFixtures counts the fixtures seated on another body at the last
+	// seat pass; a pass with none skips the seat work.
+	ridingFixtures atomic.Int32
+	fixtureChunks  entity.ChunkIndex[*fixtureEntity]
 	// pistonPopulated has a kind's bit set while the kind may hold a body:
 	// set on registration, refreshed under the kind's lock by setPistonGrid.
 	// pushByPiston skips a kind whose bit is clear.
