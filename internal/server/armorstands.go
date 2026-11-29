@@ -146,7 +146,7 @@ func (s *Server) armorStandSnapshots() map[*world.World][]entity.ArrowTarget {
 // goatSensorReach is how far from a goat a stand can matter, in blocks: the
 // 16-block sensor box plus the half widths of a goat and a stand.
 // vanilla: NearestLivingEntitySensor
-const goatSensorReach = 17
+const goatSensorReach = 16.7
 
 // armorStandRamTargets reads the visible stands near each goat under the
 // stands lock, before the mob lock, as the targets a goat's ram may pick. A
@@ -184,23 +184,30 @@ func (s *Server) armorStandRamTargets() map[*world.World][]entity.StandTarget {
 	// integers puts ents in ID order.
 	ents := make([]*armorStandEntity, 0, 512)
 	keys := make([]uint64, 0, 512)
-	for w, goats := range goatAreas {
-		for _, g := range goats {
+	var (
+		w *world.World
+		g [2]float64
+	)
+	visit := func(ent *armorStandEntity) bool {
+		st := ent.stand
+		if math.Abs(st.X-g[0]) <= goatSensorReach && math.Abs(st.Z-g[1]) <= goatSensorReach &&
+			ent.w == w && !st.Dead && !st.Marker && !st.Invisible && !st.Invulnerable {
+			keys = append(keys, uint64(uint32(st.ID))<<32|uint64(len(ents)))
+			ents = append(ents, ent)
+		}
+		return true
+	}
+	for w = range goatAreas {
+		for _, g = range goatAreas[w] {
 			area := chunkArea{
 				world.ChunkOf(g[0] - goatSensorReach), world.ChunkOf(g[1] - goatSensorReach),
 				world.ChunkOf(g[0] + goatSensorReach), world.ChunkOf(g[1] + goatSensorReach),
 			}
-			area.each(func(pos world.ChunkPos) bool {
-				return s.standChunks.Visit(pos, func(ent *armorStandEntity) bool {
-					st := ent.stand
-					if ent.w == w && !st.Dead && !st.Marker && !st.Invisible && !st.Invulnerable &&
-						math.Abs(st.X-g[0]) <= goatSensorReach && math.Abs(st.Z-g[1]) <= goatSensorReach {
-						keys = append(keys, uint64(uint32(st.ID))<<32|uint64(len(ents)))
-						ents = append(ents, ent)
-					}
-					return true
-				})
-			})
+			for z := area.minZ; z <= area.maxZ; z++ {
+				for x := area.minX; x <= area.maxX; x++ {
+					s.standChunks.Visit(world.ChunkPos{X: x, Z: z}, visit)
+				}
+			}
 		}
 	}
 	if len(ents) == 0 {
