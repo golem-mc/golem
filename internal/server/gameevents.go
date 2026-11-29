@@ -11,6 +11,13 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
+// nonLivingDied posts the entity_die a non-living entity's kill makes at its
+// position; ctx names the attacker when a player's blow ended it.
+// vanilla: Entity.kill, BlockAttachedEntity.kill
+func (s *Server) nonLivingDied(w *world.World, x, y, z float64, ctx rules.GameEventContext) {
+	s.gameEvent(w, rules.GameEventEntityDie, x, y, z, ctx)
+}
+
 // gameEvent posts a game event at a position to the world's vibration
 // listeners. vanilla: ServerLevel.gameEvent
 func (s *Server) gameEvent(w *world.World, ev rules.GameEvent, x, y, z float64, ctx rules.GameEventContext) {

@@ -787,6 +787,7 @@ type armorStandBreak struct {
 // the stand item at the stand's own cell, the equipment a block above.
 // vanilla: ArmorStand.brokenByPlayer, brokenByAnything, showBreakingParticles
 func (s *Server) breakArmorStandTail(ent *armorStandEntity, brk armorStandBreak) {
+	s.nonLivingDied(ent.w, ent.stand.X, ent.stand.Y, ent.stand.Z, rules.GameEventContext{})
 	if !brk.removed {
 		s.broadcastWorld(ent.w, protocol.IDPlayRemoveEntities,
 			removeEntitiesPayload([]int32{ent.stand.ID}))

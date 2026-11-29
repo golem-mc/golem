@@ -1144,6 +1144,9 @@ type boatBreak struct {
 	// leashHolder is the body that held the hull's lead when it broke, 0
 	// for an unleash one; its lead is let go whatever the loot rule says.
 	leashHolder int32
+	// died is a break that killed the hull, which posts entity_die; a hull
+	// unloaded or killed by a command has posted it or none.
+	died bool
 }
 
 // boatBreakOf reads what a dead boat's break leaves, under the boat lock:
@@ -1161,6 +1164,7 @@ func (s *Server) boatBreakOf(it *boatEntity) boatBreak {
 		withItem:    !it.boat.NoLoot,
 		itemName:    customNameText(it.custom.tag()),
 		leashHolder: it.untie(),
+		died:        !it.scoresSettled,
 	}
 	s.unpackBoatLoot(it, lootOpener{})
 	b.cargo = it.cargo

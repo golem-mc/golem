@@ -952,6 +952,11 @@ func (e *entitySnapshot) Swing(offHand bool, anim registry.SwingAnimation) bool 
 // sounds); anything else is discarded as by Entity.kill.
 func (e *entitySnapshot) Kill() {
 	e.ops.kill(e.srv, e.ref)
+	if _, mob := e.ref.(*mobEntity); !mob && e.alive {
+		if d := e.srv.dimensionByName(e.dim); d != nil {
+			e.srv.nonLivingDied(d.w, e.pos.X, e.pos.Y, e.pos.Z, rules.GameEventContext{})
+		}
+	}
 	// The reset lands before the next command, so a body summoned with the
 	// same UUID keeps its new scores.
 	// vanilla: PersistentEntitySectionManager.Callback.onRemove

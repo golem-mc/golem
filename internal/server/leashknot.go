@@ -936,6 +936,7 @@ func (s *Server) arrowHitKnot(hit arrowKnotHit) bool {
 	if (tell.invulnerable && !hit.creative) || (hit.mob && !hit.w.BoolRule(world.RuleMobGriefing)) {
 		return false
 	}
+	s.nonLivingDied(tell.w, tell.x, tell.y, tell.z, rules.GameEventContext{})
 	s.downKnot(tell)
 	return true
 }
@@ -964,6 +965,7 @@ func (c *client) attackKnot(target int32) bool {
 		c.attackSound(soundAttackNoDamage)
 		return true
 	}
+	s.nonLivingDied(tell.w, tell.x, tell.y, tell.z, rules.GameEventContext{})
 	s.downKnot(tell)
 	return true
 }

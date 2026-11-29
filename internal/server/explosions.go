@@ -990,12 +990,15 @@ func (s *Server) applyBlastEffects(w *world.World, fx *blastEffects, causeCreati
 		s.scatterDrops(drops)
 	}
 	for _, tell := range fx.paintings {
+		s.nonLivingDied(tell.w, tell.centreX, tell.centreY, tell.centreZ, rules.GameEventContext{})
 		s.breakPaintingTail(tell, causeCreative)
 	}
 	for _, tell := range fx.frames {
+		s.nonLivingDied(tell.w, tell.centreX, tell.centreY, tell.centreZ, rules.GameEventContext{})
 		s.breakFrameTail(tell, causeCreative)
 	}
 	for _, tell := range fx.knots {
+		s.nonLivingDied(tell.w, tell.x, tell.y, tell.z, rules.GameEventContext{})
 		s.downKnot(tell)
 	}
 	for _, ent := range fx.cushions {

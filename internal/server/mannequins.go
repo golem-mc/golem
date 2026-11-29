@@ -318,6 +318,13 @@ func (s *Server) hurtMannequinLocked(ent *mannequinEntity, amount float64, damag
 }
 
 func (s *Server) tellMannequinHurt(fx mannequinHurt) {
+	// vanilla: LivingEntity.actuallyHurt, die
+	if fx.taken > 0 {
+		s.gameEvent(fx.w, rules.GameEventEntityDamage, fx.x, fx.y, fx.z, s.attackerEventContext(fx.cause))
+	}
+	if fx.died {
+		s.nonLivingDied(fx.w, fx.x, fx.y, fx.z, rules.GameEventContext{})
+	}
 	if !fx.softened {
 		s.broadcastWorld(fx.w, protocol.IDPlayDamageEvent, damageEventPayloadAt(fx.id, fx.typ, fx.cause, fx.direct, fx.at))
 		sound := registry.SoundEntityGenericHurt
