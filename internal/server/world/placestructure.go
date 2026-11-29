@@ -23,11 +23,16 @@ func (w *World) PlaceStructure(id string, seed int64, x, z int32) ([]BlockChange
 	if w.MinY() != worldMinY || w.Height() != worldHeight {
 		return nil, PlacementExtras{}, StructureNoStart
 	}
-	g := &OverworldGenerator{}
-	if og, ok := w.gen.(*OverworldGenerator); ok {
-		g.preset = og.preset
+	var g *OverworldGenerator
+	if flat := w.flatPreset(); flat != nil {
+		g = newFlatOverworldGenerator(w.SeedValue(), flat)
+	} else {
+		g = &OverworldGenerator{}
+		if og, ok := w.gen.(*OverworldGenerator); ok {
+			g.preset = og.preset
+		}
+		g.setSeed(w.SeedValue())
 	}
-	g.setSeed(w.SeedValue())
 	typ := g.structures.typeOf(id)
 	if typ == nil {
 		return nil, PlacementExtras{}, StructureNoStart
@@ -102,6 +107,9 @@ func (w *World) GenerateJigsaw(pool, target string, maxDepth int, seed int64, x,
 	def := &jigsawStructure{startPool: startPool, pools: pools, maxDepth: maxDepth, maxDistance: 128, startJigsaw: target}
 	// The loaded world answers heights, so no overworld generator (and its noise setup) is built.
 	freeHeight := func(x, z int32) int32 { return max(w.SurfaceHeight(x, z)+1, levelgen.OverworldSeaLevel) }
+	if w.flatPreset() != nil {
+		freeHeight = func(x, z int32) int32 { return w.SurfaceHeight(x, z) + 1 }
+	}
 	rng := levelgen.NewLegacyRandom(seed)
 	start, expand := planJigsawAt(def, rng, [3]int32{x, y, z}, map[string]string{}, worldMinY, worldMinY+worldHeight-1, freeHeight, keep)
 	if start == nil {
@@ -113,4 +121,16 @@ func (w *World) GenerateJigsaw(pool, target string, maxDepth int, seed int64, x,
 		grown.pieces = append(grown.pieces, p)
 	}
 	return w.placeStart(grown, seed)
+}
+
+// flatPreset is the flat preset of a superflat world's generator, nil for any
+// other.
+func (w *World) flatPreset() *FlatGenerator {
+	switch g := w.gen.(type) {
+	case *FlatGenerator:
+		return g
+	case *OverworldGenerator:
+		return g.Flat()
+	}
+	return nil
 }
