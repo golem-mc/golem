@@ -342,13 +342,22 @@ func (g *EndGenerator) placeGatewayReturn(r *endRegion, ox, oz int32) {
 	for _, c := range EndGatewayPortalCells(x, y, z) {
 		r.set(c.X, c.Y, c.Z, c.State)
 	}
-	r.blockEntities = append(r.blockEntities, nbt.Compound{
+	r.blockEntities = append(r.blockEntities, endGatewayTag(x, y, z, &[3]int32{100, 50, 0}, true))
+}
+
+// endGatewayTag is a freshly placed gateway's block entity; a nil exit leaves
+// the search for one to the gateway's first tick.
+// vanilla: EndGatewayFeature.place, TheEndGatewayBlockEntity.setExitPosition
+func endGatewayTag(x, y, z int32, exit *[3]int32, exact bool) nbt.Compound {
+	tag := nbt.Compound{
 		"id": nbt.String("minecraft:end_gateway"),
 		"x":  nbt.Int(x), "y": nbt.Int(y), "z": nbt.Int(z),
-		"Age":           nbt.Long(0),
-		"exit_portal":   nbt.IntArray{100, 50, 0},
-		"ExactTeleport": nbt.Byte(1),
-	})
+		"Age": nbt.Long(0), "ExactTeleport": nbt.Byte(boolByte(exact)),
+	}
+	if exit != nil {
+		tag["exit_portal"] = nbt.IntArray{exit[0], exit[1], exit[2]}
+	}
+	return tag
 }
 
 // placeEndIslands is end_island_decorated: one chunk in 14 grows an island, two
@@ -414,23 +423,28 @@ func (g *EndGenerator) placeSpikes(r *endRegion, cx, cz int32) {
 		if floorDiv(p.x, sectionSize) != cx || floorDiv(p.z, sectionSize) != cz {
 			continue
 		}
-		placeSpike(p, r.set)
+		placeSpike(p, endMinY, r.set)
 		r.rng.NextFloat()
 	}
 }
 
-// placePlatform is end_platform at (100, 49, 0): obsidian below, three blocks
-// of air from it up.
-// vanilla: EndPlatformFeature.createEndPlatform
+// placePlatform is end_platform at (100, 49, 0).
 func (g *EndGenerator) placePlatform(r *endRegion) {
+	placeEndPlatform(endArrivalX, endArrivalY+1, endArrivalZ, g.obsidianState, r.set)
+}
+
+// placeEndPlatform is obsidian below the origin and three blocks of air from
+// it up, over a 5 x 5 square.
+// vanilla: EndPlatformFeature.createEndPlatform
+func placeEndPlatform(ox, oy, oz int32, obsidian uint16, set func(x, y, z int32, state uint16)) {
 	for dz := int32(-2); dz <= 2; dz++ {
 		for dx := int32(-2); dx <= 2; dx++ {
 			for dy := int32(-1); dy < 3; dy++ {
 				state := uint16(airState)
 				if dy == -1 {
-					state = g.obsidianState
+					state = obsidian
 				}
-				r.set(endArrivalX+dx, endArrivalY+1+dy, endArrivalZ+dz, state)
+				set(ox+dx, oy+dy, oz+dz, state)
 			}
 		}
 	}
@@ -614,13 +628,17 @@ func chorusPlantStates() (states [64]uint16, lo, hi uint16) {
 // BlockAt reads the End decoration region for shared placement and shape rules.
 func (r *endRegion) BlockAt(x, y, z int32) uint16 { return r.get(x, y, z) }
 
-func placeSpike(p endPillar, set func(int32, int32, int32, uint16)) {
+// placeSpike builds a pillar from minY up: obsidian under its top, air above
+// y=65 over its square, a guarded one's cage, and the bedrock and fire under
+// and at its crystal.
+// vanilla: EndSpikeFeature.placeSpike
+func placeSpike(p endPillar, minY int32, set func(int32, int32, int32, uint16)) {
 	rr := p.radius
 	for x := p.x - rr; x <= p.x+rr; x++ {
 		for z := p.z - rr; z <= p.z+rr; z++ {
 			dx, dz := x-p.x, z-p.z
 			inside := dx*dx+dz*dz <= rr*rr+1
-			for y := int32(endMinY); y <= p.top+10; y++ {
+			for y := minY; y <= p.top+10; y++ {
 				switch {
 				case inside && y < p.top:
 					set(x, y, z, registry.BlockObsidian.DefaultState())
@@ -660,7 +678,7 @@ func placeSpike(p endPillar, set func(int32, int32, int32, uint16)) {
 func EndSpikeRebuild(seed int64, index int) ([]BlockChange, [3]int32) {
 	p := endSpikes(seed)[index]
 	var changes []BlockChange
-	placeSpike(p, func(x, y, z int32, state uint16) {
+	placeSpike(p, endMinY, func(x, y, z int32, state uint16) {
 		changes = append(changes, BlockChange{X: x, Y: y, Z: z, State: state})
 	})
 	return changes, [3]int32{p.x, p.top + 1, p.z}

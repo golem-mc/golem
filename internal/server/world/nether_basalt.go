@@ -107,42 +107,52 @@ func withinManhattan(origin [3]int32, rx, rz int32, visit func(x, y, z int32) bo
 	}
 }
 
-// placeDelta is DeltaFeature with the nether's configuration: lava inside a
-// rim of magma, radii of 3 to 7 and a rim offset of 0 to 2.
-// vanilla: DeltaFeature.place, NetherFeatures.DELTA
-func (g *NetherGenerator) placeDelta(r *decorRegion, p [3]int32) {
+// deltaConfig is DeltaFeatureConfiguration: lava-like contents inside a rim
+// block, the radii and the rim offset drawn from int providers.
+type deltaConfig struct {
+	contents, rim uint16
+	size, rimSize intProvider
+}
+
+// placeDelta places a delta at p and reports whether it wrote anything.
+// vanilla: DeltaFeature.place
+func (r *decorRegion) placeDelta(p [3]int32, c *deltaConfig) bool {
 	rng := r.rng
 	rimX, rimZ := int32(0), int32(0)
 	spawnRim := rng.NextDouble() < 0.9
 	if spawnRim {
-		rimX = rng.NextIntN(3)
-		rimZ = rng.NextIntN(3)
+		rimX = c.rimSize(rng)
+		rimZ = c.rimSize(rng)
 	}
 	hasRim := spawnRim && rimX != 0 && rimZ != 0
-	radiusX := rng.NextIntN(5) + 3
-	radiusZ := rng.NextIntN(5) + 3
+	radiusX := c.size(rng)
+	radiusZ := c.size(rng)
 	limit := max(radiusX, radiusZ)
-	lava := registry.BlockLava
+	contents := registry.BlockOf(c.contents)
+	placed := false
 	withinManhattan(p, radiusX, radiusZ, func(x, y, z int32) bool {
 		if manhattan(x, y, z, p[0], p[1], p[2]) > limit {
 			return false
 		}
-		if !g.deltaClear(r, x, y, z, lava) {
+		if !r.deltaClear(x, y, z, contents) {
 			return true
 		}
 		if hasRim {
-			r.set(x, y, z, g.magmaState)
+			placed = true
+			r.set(x, y, z, c.rim)
 		}
-		if g.deltaClear(r, x+rimX, y, z+rimZ, lava) {
-			r.set(x+rimX, y, z+rimZ, g.lavaState)
+		if r.deltaClear(x+rimX, y, z+rimZ, contents) {
+			placed = true
+			r.set(x+rimX, y, z+rimZ, c.contents)
 		}
 		return true
 	})
+	return placed
 }
 
 // deltaClear is DeltaFeature.isClear: not the contents, not a protected
 // block, air above and solid on the other five sides.
-func (g *NetherGenerator) deltaClear(r *decorRegion, x, y, z int32, contents registry.Block) bool {
+func (r *decorRegion) deltaClear(x, y, z int32, contents registry.Block) bool {
 	s := r.get(x, y, z)
 	if registry.BlockOf(s) == contents || blockIn(deltaCannotReplace[:], s) {
 		return false
