@@ -53,7 +53,8 @@ func (s *Server) tickMobs() {
 	s.stepOffDepartingVehicles(fx.departures)
 	// Boat hulls are read before the mob lock, which a mob's move may not hold
 	// while taking the boat lock.
-	hulls := s.hullsByWorld()
+	s.readMobReach()
+	hulls := s.nearHullsByWorld()
 	s.readMobVehicleCrowds(in)
 	foxItems := s.foxItemView()
 	raidCenters := s.lootRaidCenters()
