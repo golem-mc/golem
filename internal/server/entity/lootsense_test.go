@@ -1,6 +1,11 @@
 package entity
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/registry"
+)
 
 func TestIndexedWantedItemsMatchDirectSensing(t *testing.T) {
 	t.Run("piglin", func(t *testing.T) {
@@ -154,5 +159,27 @@ func TestLootGridCountsPickersAndDueSensors(t *testing.T) {
 	mobs[7].barter.scanIn = 2
 	if grid := mobs.PrepareLootGrid(items, &scratch, true); grid != nil {
 		t.Fatal("four pickers and three due sensors built a grid")
+	}
+}
+
+func TestWantedItemBehindWallDoesNotFillStagedSlot(t *testing.T) {
+	w := newTestWorld()
+	for y := int32(62); y <= 67; y++ {
+		for z := int32(-2); z <= 3; z++ {
+			w.blocks.set(2, y, z, registry.BlockStone.DefaultState())
+		}
+	}
+	gold := stackOf(t, "minecraft:gold_ingot")
+	items := []LootItem{
+		{X: 3.5, Y: 64, Z: 0.5, Stack: gold},
+		{X: 0.5, Y: 64, Z: 8.5, Stack: gold},
+	}
+	m := NewMob(TypePiglin, 1, 0.5, 64, 0.5, 1)
+	m.CanPickUpLoot = true
+	m.MainHand = protocol.ItemStack{}
+	m.barter.scanIn = 1
+	Mobs{m}.SenseWantedItemsWithGrid(griefingWorld{w}, items, nil, true)
+	if !m.barter.hasWanted || m.barter.wanted.Z != 8.5 {
+		t.Errorf("wanted=%t at Z=%g, want the visible ingot at Z=8.5", m.barter.hasWanted, m.barter.wanted.Z)
 	}
 }
