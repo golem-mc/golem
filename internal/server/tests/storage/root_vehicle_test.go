@@ -61,7 +61,7 @@ func TestASaveBeforeTheRemountKeepsRootVehicle(t *testing.T) {
 
 	srv, connect := servertest.Start(t, cfg)
 	c := joinStillLoading(t, srv, connect(), name)
-	if !srv.SaveAll(false) {
+	if !srv.SaveAll(true) {
 		t.Fatal("the save failed")
 	}
 	assertFileKeepsBoat(t, cfg.LevelName, name)
@@ -209,7 +209,7 @@ func TestARiderLeavingOnAMinecartWritesRootVehicleAndRestoresOnRejoin(t *testing
 	identity, _ := nbt.Get[nbt.IntArray](tag, "UUID")
 	wantUUID := srv.MinecartsInDimension("minecraft:overworld")[0].UUID
 
-	if !srv.SaveAll(false) {
+	if !srv.SaveAll(true) {
 		t.Fatal("SaveAll failed")
 	}
 	assertSavedMinecart(t, cfg.LevelName, "Rail", identity)

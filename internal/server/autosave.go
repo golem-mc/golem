@@ -112,7 +112,7 @@ func (s *Server) autoSave() {
 // take their own locks, so the returned function runs beside the tick. force
 // is /save-all's: the levels save even under /save-off, and the mobs already
 // removed from the live herd are written too. A forced save's caller reports
-// it complete, before its chunks are on disk as in vanilla.
+// it complete before its chunks are on disk.
 func (s *Server) autoSaveSnapshot(force bool) (flush func()) {
 	// vanilla's auto-save says nothing at INFO; only the debug pair marks it.
 	slog.Debug("Autosave started")
