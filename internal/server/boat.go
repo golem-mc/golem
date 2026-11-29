@@ -2423,10 +2423,11 @@ func (s *Server) boatProjectileHit(blow boatProjectileBlow) bool {
 // flight's swept line may meet, the blows are looked up by entity ID once
 // the locks are down, and roots maps every body aboard a hull to that
 // hull's ID — the vehicle group the owner-exclusion reads. The standing
-// minecarts are merged in: projectiles meet both kinds as vehicles.
-func (s *Server) boatSnapshots() (byWorld map[*world.World][]entity.ArrowTarget, ids map[int32]bool, roots map[int32]int32) {
-	byWorld, ids, roots = s.boatHullSnapshots()
-	cartWorlds, cartIDs, cartRoots := s.minecartSnapshots()
+// minecarts are merged in: projectiles meet both kinds as vehicles. A nil
+// reach reads every hull; else only those filed in the chunks it names.
+func (s *Server) boatSnapshots(reach *thrownReach) (byWorld map[*world.World][]entity.ArrowTarget, ids map[int32]bool, roots map[int32]int32) {
+	byWorld, ids, roots = s.boatHullSnapshots(reach)
+	cartWorlds, cartIDs, cartRoots := s.minecartSnapshots(reach)
 	if cartIDs == nil {
 		return byWorld, ids, roots
 	}
@@ -2442,7 +2443,7 @@ func (s *Server) boatSnapshots() (byWorld map[*world.World][]entity.ArrowTarget,
 }
 
 // boatHullSnapshots is boatSnapshots over the boats alone.
-func (s *Server) boatHullSnapshots() (byWorld map[*world.World][]entity.ArrowTarget, ids map[int32]bool, roots map[int32]int32) {
+func (s *Server) boatHullSnapshots(reach *thrownReach) (byWorld map[*world.World][]entity.ArrowTarget, ids map[int32]bool, roots map[int32]int32) {
 	s.boatsMu.Lock()
 	defer s.boatsMu.Unlock()
 	if len(s.boats) == 0 {
@@ -2451,7 +2452,7 @@ func (s *Server) boatHullSnapshots() (byWorld map[*world.World][]entity.ArrowTar
 	byWorld = make(map[*world.World][]entity.ArrowTarget)
 	ids = make(map[int32]bool)
 	roots = make(map[int32]int32)
-	for _, it := range s.boats {
+	for it := range reachedBodies(reach, s.boats, &s.boatChunks, func(e *boatEntity) *world.World { return e.w }) {
 		if it.boat.Dead {
 			continue
 		}
@@ -2464,6 +2465,9 @@ func (s *Server) boatHullSnapshots() (byWorld map[*world.World][]entity.ArrowTar
 				roots[p.ent.mob.ID] = it.boat.ID
 			}
 		}
+	}
+	for _, ts := range byWorld {
+		sortReached(reach, ts)
 	}
 	return byWorld, ids, roots
 }

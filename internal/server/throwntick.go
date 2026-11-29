@@ -141,7 +141,7 @@ func (s *Server) readThrownTickInputs(in *thrownTickInputs) {
 	}
 	s.unlockTick(&s.arrowsMu)
 	if flying {
-		in.boatsByWorld, in.boatsByID, in.boatRoots = s.boatSnapshots()
+		in.boatsByWorld, in.boatsByID, in.boatRoots = s.boatSnapshots(nil)
 		in.projectileTargetSnapshots = s.readProjectileTargetSnapshots(reach)
 	}
 }

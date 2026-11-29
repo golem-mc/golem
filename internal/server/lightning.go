@@ -446,7 +446,7 @@ func (s *Server) boltHurt(it *boltEffect) {
 	}
 	s.orbsMu.Unlock()
 	// Boats and minecarts alike, read as a projectile's targets.
-	vehicles, _, _ := s.boatSnapshots()
+	vehicles, _, _ := s.boatSnapshots(nil)
 	var vehicleHits []int32
 	for _, t := range vehicles[w] {
 		if box.Hits(boxOf(t.MinX, t.MinY, t.MinZ, t.MaxX, t.MaxY, t.MaxZ)) {
