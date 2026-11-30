@@ -2,12 +2,13 @@ package blocks
 
 import (
 	"encoding/binary"
-	"github.com/golem-mc/golem/internal/server/servertest"
+	"slices"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
@@ -376,6 +377,55 @@ func TestAConduitsRingInWaterPowersTheNearbySwimmer(t *testing.T) {
 		if tell.state != 1 || tell.removes != 0 || len(tell.effects) != 0 {
 			t.Errorf("client %d heard %d state sounds, %d effects and %d removals over the deactivation, want one sound alone",
 				i, tell.state, len(tell.effects), tell.removes)
+		}
+	}
+}
+
+// TestConduitUsesLoadedFrameTag checks the first refresh with a replacement frame tag.
+// vanilla: ConduitBlockEntity.updateShape
+func TestConduitUsesLoadedFrameTag(t *testing.T) {
+	// The active tag tables are process-wide.
+	t.Cleanup(func() { registry.ApplyPackTags(nil) })
+	cfg := servertest.BlockTestConfig()
+	cfg.LevelName = t.TempDir()
+	servertest.WritePackFile(t, cfg, "gold-frame", "minecraft/tags/block/conduit_effect_block.json",
+		`{"replace":true,"values":["minecraft:gold_block"]}`)
+	srv, actor := servertest.Join(t, cfg, "Builder")
+	tick := driveConduitTicks(t, srv)
+
+	const cx, cy, cz = 5, 64, 0
+	buildConduitCage(t, srv, "", cx, cy, cz, nil)
+	actor.MoveToGround(cx+0.5, cy, cz+3.5, true)
+	placeConduit(t, actor, srv, "", cx, cy, cz)
+
+	for _, frame := range []struct {
+		block, swimmer string
+		wantPower      bool
+	}{
+		{"minecraft:gold_block", "GoldSwimmer", true},
+		{"minecraft:prismarine", "PrismarineSwim", false},
+	} {
+		state := servertest.BlockState(t, frame.block)
+		for _, o := range conduitRing {
+			if !srv.SetBlock(cx+o[0], cy+o[1], cz+o[2], state) {
+				t.Fatalf("could not place %s at frame offset %v", frame.block, o)
+			}
+		}
+
+		swimmer := servertest.DialServer(t, srv)
+		swimmerID := swimmer.JoinAs(frame.swimmer)
+		swimmer.MoveToGround(cx+1.5, cy, cz+0.5, true)
+		swimmer.Settle()
+
+		phaseConduitAge(t, srv)
+		tick(40)
+		tell := collectConduitTells(t, []*servertest.Client{swimmer}, 0, 0, 0)[0]
+		hasPower := slices.ContainsFunc(tell.effects, func(e servertest.MobEffect) bool {
+			return e.Entity == swimmerID && e.Effect == registry.MustMobEffect("minecraft:conduit_power")
+		})
+		if hasPower != frame.wantPower {
+			t.Errorf("first refresh with a %s ring gave the swimmer Conduit Power = %v, want %v",
+				frame.block, hasPower, frame.wantPower)
 		}
 	}
 }

@@ -58,7 +58,7 @@ var conduitCageCells = [][3]int32{
 // cells named, about the conduit standing at (0, 64, 0). The conduit's
 // own cell counts through its waterlogging, which the water written there
 // stands in for.
-func cageWorld(t *testing.T, water, frame [][3]int32) frameWorldAt {
+func cageWorld(t testing.TB, water, frame [][3]int32) frameWorldAt {
 	t.Helper()
 	world := frameWorldAt{state: stateOf(t, "minecraft:stone"), replace: map[[3]int32]uint16{}}
 	for _, p := range water {
@@ -68,6 +68,14 @@ func cageWorld(t *testing.T, water, frame [][3]int32) frameWorldAt {
 		world.replace[[3]int32{p[0], 64 + p[1], p[2]}] = stateOf(t, "minecraft:prismarine")
 	}
 	return world
+}
+
+func BenchmarkConduitFrame(b *testing.B) {
+	w := cageWorld(b, conduitWaterCells, conduitCageCells)
+	b.ReportAllocs()
+	for b.Loop() {
+		ConduitFrame(w, 0, 64, 0)
+	}
 }
 
 // TestConduitFrameCountsTheCage checks the scan's answers to the shapes
