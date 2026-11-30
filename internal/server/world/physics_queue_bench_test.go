@@ -17,7 +17,7 @@ func BenchmarkComparatorDistantFluidTicks(b *testing.B) {
 			defer p.mu.Unlock()
 			water := fluidTypeOf(fluidHolding(waterByLevel[0]))
 			for i := range n {
-				p.insertTick(blockKey{16 + i%256, 64, i / 256}, water, 200, tickPriorityNormal)
+				p.insertTick(scheduledTick{pos: blockKey{16 + i%256, 64, i / 256}, fluid: water, due: 200, priority: tickPriorityNormal})
 			}
 			state := registry.BlockComparator.DefaultState()
 			b.ReportAllocs()
@@ -87,7 +87,7 @@ func BenchmarkFluidBudgetBacklog(b *testing.B) {
 func bookStaleLavaVisits(p *Physics, visits int) {
 	for i := range int32(visits) {
 		pos := blockKey{i & 31, (i >> 9) - 64, (i >> 5) & 15}
-		p.insertTick(pos, lavaFluidType, 1, tickPriorityNormal)
+		p.insertTick(scheduledTick{pos: pos, fluid: lavaFluidType, due: 1, priority: tickPriorityNormal})
 	}
 }
 

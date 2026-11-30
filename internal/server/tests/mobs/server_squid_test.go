@@ -1,13 +1,12 @@
 package mobs
 
 import (
-	"github.com/golem-mc/golem/internal/server/servertest"
-
 	"fmt"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	server "github.com/golem-mc/golem/internal/server"
+	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -183,5 +182,48 @@ func TestASquidSquirtsInkAndFleesWhenHurt(t *testing.T) {
 				t.Fatal("the struck squid is gone from the world a hundred ticks after the blow")
 			}
 		})
+	}
+}
+
+func TestSquidHayLanding(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"squid", "glow_squid"} {
+		t.Run(kind, func(t *testing.T) {
+			srv, c := squidTests(t)
+			servertest.HoldTicks(t, srv)
+			c.ChatCommand("setblock 8 63 0 hay_block")
+			servertest.AwaitCommandFeedback(t, c, "commands.setblock.success", "8", "63", "0")
+			c.ChatCommand("summon " + kind + ` 8.5 75 0.5 {Tags:["haytest"],PersistenceRequired:1b}`)
+			servertest.AwaitSummonFeedback(t, c, "minecraft:"+kind, "entity.minecraft."+kind)
+			servertest.RunTicks(t, srv, 32)
+
+			c.ChatCommand("data get entity @e[type=" + kind + ",tag=haytest,limit=1] Health")
+			msg, ok := protocol.ReadText(protocol.NewReader(c.ExpectPlay(protocol.IDPlaySystemChat)))
+			if !ok || msg.Translate != "commands.data.entity.query" || len(msg.With) != 2 {
+				t.Fatalf("/data get Health returned %+v", msg)
+			}
+			if got := msg.With[1].Plain(); got != "9.0f" {
+				t.Errorf("health after an 11-block fall onto hay = %s, want 9.0f", got)
+			}
+		})
+	}
+}
+
+func TestSquidStalagmiteLanding(t *testing.T) {
+	t.Parallel()
+	srv, c := squidTests(t)
+	servertest.HoldTicks(t, srv)
+	c.ChatCommand("setblock 8 64 0 pointed_dripstone[vertical_direction=up,thickness=tip]")
+	servertest.AwaitCommandFeedback(t, c, "commands.setblock.success", "8", "64", "0")
+	c.ChatCommand(`summon squid 8.5 69.5 0.5 {PersistenceRequired:1b}`)
+	spawn := c.AwaitSpawn(protocol.EntityTypeSquid)
+
+	packet := c.ExpectWithinTicks(srv, 32, protocol.IDPlayDamageEvent)
+	r := protocol.NewReader(packet)
+	if got := r.ReadVarInt(); got != spawn.EntityID {
+		t.Errorf("damaged entity = %d, want squid %d", got, spawn.EntityID)
+	}
+	if got := registry.DamageType(r.ReadVarInt() + 1); got != registry.DamageTypeStalagmite {
+		t.Errorf("landing damage type = %v, want stalagmite", got)
 	}
 }

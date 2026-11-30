@@ -39,6 +39,53 @@ func endCrystalPlayer(t *testing.T) (*server.Server, *servertest.Client) {
 	return srv, c
 }
 
+func TestEndCrystalGlowing(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
+	servertest.HoldTicks(t, srv)
+	c.MoveToGrounded(0.5, 64, 0.5, 0, 0, true)
+	c.ChatCommand("fill -4 64 4 4 68 4 stone")
+
+	record := servertest.NewMetadataRecorder(t, srv, c)
+	pairing := record.Run("summon end_crystal 0.5 64 7.5 {Glowing:1b}")
+	id := servertest.SpawnedID(pairing, protocol.EntityTypeEndCrystal)
+	if id == 0 {
+		t.Fatal("summon did not pair the end crystal")
+	}
+	checkFlags := func(action string, packets []servertest.PushedPacket, want uint8) {
+		t.Helper()
+		for _, p := range packets {
+			if p.Id != protocol.IDPlayEntityMetadata {
+				continue
+			}
+			r := protocol.NewReader(p.Data)
+			if r.ReadVarInt() != id {
+				continue
+			}
+			fields, ok := servertest.ReadMetadata(r)
+			if !ok {
+				t.Fatalf("%s: invalid end crystal metadata", action)
+			}
+			if flags := servertest.MetaOf(fields, protocol.MetadataIndexEntityFlags); flags != nil {
+				if flags.Typ != protocol.MetadataByte || flags.ByteVal != want {
+					t.Errorf("%s: shared flags = %+v, want byte %#x", action, *flags, want)
+				}
+				return
+			}
+		}
+		t.Errorf("%s: no shared flags for end crystal, want %#x", action, want)
+	}
+	checkFlags("pairing", pairing, protocol.EntityFlagGlowing)
+
+	const target = "@e[type=end_crystal,limit=1,sort=nearest]"
+	c.ChatCommand("data get entity " + target + " Glowing")
+	reply, ok := protocol.ReadText(protocol.NewReader(c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)))
+	if !ok || reply.Translate != "commands.data.entity.query" || len(reply.With) != 2 || reply.With[1].Plain() != "1b" {
+		t.Errorf("data get Glowing = %q, want 1b", reply.Plain())
+	}
+	checkFlags("data remove", record.Run("data remove entity "+target+" Glowing"), 0)
+}
+
 // TestAnEndCrystalStandsOnObsidian uses the item on obsidian and on bedrock:
 // the crystal appears centred over the block, with its bottom hidden.
 // vanilla: EndCrystalItem.useOn

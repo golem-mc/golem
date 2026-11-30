@@ -9,6 +9,42 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
+func TestHopperItemBoxGrowsInSectionAndRegistrationOrder(t *testing.T) {
+	s := &Server{}
+	w := new(world.World)
+	stack := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}
+	// SectionPos.asLong orders X as signed, then Z and Y as unsigned.
+	positions := [...]struct{ x, y, z float64 }{
+		{-0.25, 0.25, 0.25}, {-0.25, -0.25, 0.25},
+		{-0.25, 0.25, -0.25}, {-0.25, -0.25, -0.25},
+		{0.25, 0.25, 0.25}, {0.25, -0.25, 0.25},
+		{0.25, 0.25, -0.25}, {0.25, -0.25, -0.25},
+	}
+	const drops = 129
+	var wantBySection [len(positions)][]*itemEntity
+	for i := range drops {
+		section := len(positions) - 1 - i%len(positions)
+		p := positions[section]
+		it := s.spawnItem(w, stack, p.x, p.y, p.z, 0, 0, 0, 0)
+		wantBySection[section] = append(wantBySection[section], it)
+	}
+	var buf [64]*itemEntity
+	buf[0] = wantBySection[0][0]
+	got := s.itemEntitiesIn(buf[:1], w, -0.5, -0.5, -0.5, 0.5, 0.5, 0.5)
+	if len(got) != drops {
+		t.Fatalf("itemEntitiesIn returned %d items, want %d", len(got), drops)
+	}
+	i := 0
+	for _, section := range wantBySection {
+		for _, want := range section {
+			if got[i] != want {
+				t.Fatalf("item at index %d has ID %d, want %d", i, got[i].item.ID, want.item.ID)
+			}
+			i++
+		}
+	}
+}
+
 func TestHopperColumnSeesItemRegisteredDuringPass(t *testing.T) {
 	s := &Server{}
 	w := new(world.World)

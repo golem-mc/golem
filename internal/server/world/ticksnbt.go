@@ -229,7 +229,7 @@ func (p *Physics) collectTick(out *chunkTicks, pos ChunkPos, t scheduledTick) {
 		out.fluid = append(out.fluid, st)
 		return
 	}
-	st.id = bookedBlockName(t)
+	st.id = t.block.Name()
 	out.block = append(out.block, st)
 }
 
@@ -286,10 +286,8 @@ func fluidTypeNamed(name string) fluidType {
 	return 0
 }
 
-// adoptLoadedTicks drops the ticks of unloaded chunks and queues loaded ones; a
-// tick whose block changed since booking is dropped, as vanilla's tick would
-// find another block. Runs under p.mu.
-// vanilla: ServerLevel.tickBlock
+// adoptLoadedTicks drops the ticks of unloaded chunks and queues loaded ones.
+// Runs under p.mu.
 func (p *Physics) adoptLoadedTicks() {
 	loaded, unloaded := p.w.takeLoadedTicks()
 	p.adoptTicksAt(p.now-1, loaded, unloaded)
@@ -315,11 +313,13 @@ func (p *Physics) adoptTicksAt(base int64, loaded []loadedTick, unloaded []Chunk
 			// dispatch checks the cell.
 			// vanilla: LevelChunkTicks.<init>, ServerLevel.tickFluid
 			if typ := fluidTypeNamed(t.id); typ != 0 {
-				p.insertTick(blockKey{t.x, t.y, t.z}, typ, due, int(t.priority))
+				p.insertTick(scheduledTick{pos: blockKey{t.x, t.y, t.z}, fluid: typ, due: due, priority: int(t.priority)})
 			}
 			continue
 		}
-		p.adoptBlockTick(t.x, t.y, t.z, p.w.BlockAt(t.x, t.y, t.z), t.id, due, int(t.priority))
+		if block, ok := registry.BlockByName(t.id); ok {
+			p.adoptBlockTick(scheduledTick{pos: blockKey{t.x, t.y, t.z}, block: block, due: due, priority: int(t.priority)})
+		}
 	}
 }
 
@@ -357,61 +357,67 @@ func (p *Physics) discardUnloadedTicks(unloaded []ChunkPos) {
 	}
 }
 
-// adoptBlockTick books a block tick for the block named id at a cell holding
-// state, tagged and booked as that block's own ticks are; apart from a soil
-// block's, which dispatch checks, it is dropped when the cell holds another
-// block. Runs under p.mu.
-func (p *Physics) adoptBlockTick(x, y, z int32, state uint16, id string, due int64, priority int) {
+// adoptBlockTick restores the booking of a saved tick, including its type
+// when the cell holds a replacement. Runs under p.mu.
+func (p *Physics) adoptBlockTick(t scheduledTick) {
 	// vanilla: TickPriority.byValue clamps an out-of-range saved priority.
-	priority = max(tickPriorityExtremelyHigh, min(priority, 3))
-	// vanilla: ServerLevel.tickBlock checks the cell's block against the booked type.
-	switch id {
-	case registry.BlockDirtPath.Name():
-		p.scheduleSoil(registry.BlockDirtPath, x, y, z, due, priority)
-		return
-	case registry.BlockFarmland.Name():
-		p.scheduleSoil(registry.BlockFarmland, x, y, z, due, priority)
+	t.priority = max(tickPriorityExtremelyHigh, min(t.priority, 3))
+	x, y, z := t.pos.x, t.pos.y, t.pos.z
+	block := t.block
+	if block == registry.BlockDirtPath || block == registry.BlockFarmland {
+		p.scheduleSoil(block, x, y, z, t.due, t.priority)
 		return
 	}
-	name, _, ok := registry.BlockStateName(state)
-	if !ok || name != id {
-		return
+	state := p.w.BlockAt(x, y, z)
+	matches := registry.BlockOf(state) == block
+	if !matches {
+		state = block.DefaultState()
 	}
-	switch block := registry.BlockOf(state); {
+	var booked map[blockKey]bool
+	var event uint8
+	s := survivalOf[state]
+	switch {
 	case block == registry.BlockMovingPiston:
 		// A ride's landing whatever priority it was saved at.
 		// vanilla: PistonMovingBlockEntity.tick
-		p.schedulePistonFinalize(x, y, z, due)
-	case block == registry.BlockFrogspawn:
-		p.scheduleBooked(p.frogspawnBooked, x, y, z, due, frogspawnHatchEvent)
-	case block == registry.BlockSnifferEgg:
-		p.scheduleBooked(p.snifferEggBooked, x, y, z, due, snifferEggHatchEvent)
-	case block == registry.BlockDriedGhast:
-		p.scheduleDriedGhast(x, y, z, due)
-	case block == registry.BlockCauldron, block == registry.BlockWaterCauldron:
-		p.scheduleBooked(p.cauldronBooked, x, y, z, due, cauldronDripEvent)
-	case block.IsLeaves():
-		p.scheduleLeaf(x, y, z, due)
-	case block == registry.BlockScaffolding:
-		p.scheduleScaffolding(x, y, z, due)
-	case isLivingCoral(block):
-		p.scheduleBooked(p.coralBooked, x, y, z, due, coralTickEvent)
-	case isSculkSensor(block), name == sculkShrieker:
-		p.scheduleBooked(p.sculkBooked, x, y, z, due, sculkTickEvent)
-	case block == registry.BlockBigDripleaf, block == registry.BlockDetectorRail:
-		p.scheduleBooked(p.redstoneBooked, x, y, z, due, redstoneTickEvent)
-	case isLightningRod(state):
-		p.scheduleBooked(p.rodBooked, x, y, z, due, lightningRodTickEvent)
-	default:
-		if s := survivalOf[state]; s.tick != 0 {
-			p.scheduleSurvival(x, y, z, due)
-			if s.kind == surviveSpeleothem && s.dir == dirUp {
-				// vanilla: SpeleothemBlock.tick drops a hanging stalactite on any block tick.
-				p.fallBooked[blockKey{x, y, z}] = true
-			}
-			return
+		if matches {
+			p.schedulePistonFinalize(x, y, z, t.due)
 		}
-		p.schedulePriority(x, y, z, due, priority)
+		return
+	case block == registry.BlockFrogspawn:
+		booked, event = p.frogspawnBooked, frogspawnHatchEvent
+	case block == registry.BlockSnifferEgg:
+		booked, event = p.snifferEggBooked, snifferEggHatchEvent
+	case block == registry.BlockDriedGhast:
+		booked, event = p.ghastBooked, driedGhastHydrationEvent
+	case block == registry.BlockCauldron, block == registry.BlockWaterCauldron:
+		booked, event = p.cauldronBooked, cauldronDripEvent
+	case block.IsLeaves():
+		booked, event = p.leafBooked, leafTickEvent
+	case block == registry.BlockScaffolding:
+		booked, event = p.scaffoldingBooked, scaffoldingTickEvent
+	case isLivingCoral(block):
+		booked, event = p.coralBooked, coralTickEvent
+	case isSculkSensor(block), block == registry.BlockSculkShrieker:
+		booked, event = p.sculkBooked, sculkTickEvent
+	case block == registry.BlockBigDripleaf, block == registry.BlockDetectorRail:
+		booked, event = p.redstoneBooked, redstoneTickEvent
+	case isLightningRod(state):
+		booked, event = p.rodBooked, lightningRodTickEvent
+	case s.tick != 0:
+		booked, event = p.survivalBooked, survivalTickEvent
+	default:
+		t.event = 0
+		p.insertTick(t)
+		return
+	}
+	if !matches {
+		return
+	}
+	p.scheduleBookedFor(booked, x, y, z, t.due, tickPriorityNormal, event, block)
+	if event == survivalTickEvent && s.kind == surviveSpeleothem && s.dir == dirUp {
+		// vanilla: SpeleothemBlock.tick drops a hanging stalactite on any block tick.
+		p.fallBooked[t.pos] = true
 	}
 }
 
@@ -454,7 +460,7 @@ func (p *Physics) forgetBooking(t scheduledTick) {
 			delete(p.finalizeSeq, t.pos)
 			return
 		}
-		delete(p.pending, t.pos)
+		delete(p.blockBooked, blockBook{t.pos, t.block})
 	default:
 		delete(p.pendingEvent, t.pos)
 	}

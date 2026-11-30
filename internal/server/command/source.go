@@ -748,8 +748,7 @@ type Source interface {
 	CloneCells(changes []world.BlockChange, tags []nbt.Compound, strict bool) int
 	// BlockTicksIn is the block ticks pending inside the inclusive box.
 	BlockTicksIn(loX, loY, loZ, hiX, hiY, hiZ int32) world.BlockTicks
-	// ScheduleBlockTicks books ticks here, offset; one whose cell holds
-	// another block than its source did is dropped.
+	// ScheduleBlockTicks books ticks here, offset, with their booked block types.
 	// vanilla: LevelTicks.copyAreaFrom
 	ScheduleBlockTicks(ticks world.BlockTicks, offX, offY, offZ int32)
 	// BlockEntityTagAt is the cell's block entity's saved compound, and
