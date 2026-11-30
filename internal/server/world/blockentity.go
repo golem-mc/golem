@@ -2987,9 +2987,9 @@ type BellState struct {
 	// Resonating counts ResonationTicks up to 40, when the raiders glow.
 	Resonating      bool
 	ResonationTicks int
-	// Raiders are the raiders in the box searched at SearchedAt (game time);
-	// nil before the first search. Positions are read live.
-	Raiders    []uuid.UUID
+	// NearbyMobs holds the IDs found at SearchedAt (game time), or nil before
+	// the first search. The slice is replaced on refresh so ticks can read it unlocked.
+	NearbyMobs []uuid.UUID
 	SearchedAt int64
 }
 
