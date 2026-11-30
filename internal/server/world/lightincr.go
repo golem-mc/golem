@@ -21,11 +21,17 @@ type lightCell struct{ x, y, z int32 }
 // world's bottom.
 func (c *Chunk) markLightCell(x, y, z int32) {
 	c.lightBands |= 1 << (y/sectionSize + 1)
+	cell := uint32(x) | uint32(z)<<4 | uint32(y)<<8
+	// vanilla: LightEngine.checkBlock queues each position once. Bound the
+	// search so marking distinct cells stays cheap.
+	if slices.Contains(c.lightCells[max(0, len(c.lightCells)-4):], cell) {
+		return
+	}
 	if len(c.lightCells) >= maxLightCells {
 		c.lightOverflow = true
 		return
 	}
-	c.lightCells = append(c.lightCells, uint32(x)|uint32(z)<<4|uint32(y)<<8)
+	c.lightCells = append(c.lightCells, cell)
 }
 
 // dropLightCells forgets the cells in the local column box, whose marks were
