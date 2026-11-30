@@ -596,36 +596,55 @@ func SuckGated[S, D Block](src S, hopper D, gate Gate) (moved, intoEmpty bool) {
 	if filled == 0 && src.Len() <= 64 {
 		return false, false
 	}
+	if src.Len() <= 64 && isPlainContainer(src.Kind()) {
+		// Plain kinds allow extraction from every slot in ascending order, so
+		// visit only the occupied ones.
+		for rest := filled; rest != 0; rest &= rest - 1 {
+			done, moved, into := suckSlot(src, hopper, bits.TrailingZeros64(rest), gate, false)
+			if done {
+				return moved, into
+			}
+		}
+		return false, false
+	}
 	for _, slot := range slotsForFace(src, protocol.FaceBottom) {
 		if slot < 64 && filled&(1<<slot) == 0 {
 			continue
 		}
-		stack := src.StackPtr(slot)
-		if stack == nil || stack.Count <= 0 {
-			continue
+		if done, moved, into := suckSlot(src, hopper, slot, gate, true); done {
+			return moved, into
 		}
-		if !canTakeThroughFace(src, stack, slot, protocol.FaceBottom) {
-			continue
-		}
-		var ok, into bool
-		if gate != nil {
-			one := *stack
-			one.Count = 1
-			if one, ok = gate.Check(one); !ok {
-				return false, false
-			}
-			into = addItemPtr(hopper, &one, 0, false)
-			ok = one.Count <= 0
-		} else {
-			ok, into = addOneItem(hopper, stack, 0, false)
-		}
-		if !ok {
-			continue
-		}
-		shrinkSlot(src, slot, stack)
-		return true, into
 	}
 	return false, false
+}
+
+// suckSlot tries to move one item out of src's slot; done reports that the
+// scan ends (a move or a gate veto).
+func suckSlot[S, D Block](src S, hopper D, slot int, gate Gate, checkFace bool) (done, moved, intoEmpty bool) {
+	stack := src.StackPtr(slot)
+	if stack == nil || stack.Count <= 0 {
+		return false, false, false
+	}
+	if checkFace && !canTakeThroughFace(src, stack, slot, protocol.FaceBottom) {
+		return false, false, false
+	}
+	var ok, into bool
+	if gate != nil {
+		one := *stack
+		one.Count = 1
+		if one, ok = gate.Check(one); !ok {
+			return true, false, false
+		}
+		into = addItemPtr(hopper, &one, 0, false)
+		ok = one.Count <= 0
+	} else {
+		ok, into = addOneItem(hopper, stack, 0, false)
+	}
+	if !ok {
+		return false, false, false
+	}
+	shrinkSlot(src, slot, stack)
+	return true, true, into
 }
 
 // shrinkSlot decrements slot's stack by one, clearing it when it runs out.
