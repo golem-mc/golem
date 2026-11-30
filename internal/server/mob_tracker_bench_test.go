@@ -190,6 +190,21 @@ func BenchmarkTickMobsSeated(b *testing.B) {
 	}
 }
 
+func BenchmarkMixedMobPassengerPairing(b *testing.B) {
+	cow := &mobEntity{mob: entity.NewMob(entity.TypeCow, 1, 0.5, 64, 0.5, 1), uuid: uuid.New(), seatedFixtures: []int32{3}}
+	pig := &mobEntity{mob: entity.NewMob(entity.TypePig, 2, 0.5, 64, 0.5, 2), uuid: uuid.New()}
+	entity.Ride(cow.mob, pig.mob)
+	herd := newMobHerd(nil)
+	herd.remember(cow)
+	herd.remember(pig)
+
+	b.ReportAllocs()
+	for b.Loop() {
+		mobPairing(cow)
+		mobPairing(pig)
+	}
+}
+
 // BenchmarkFrozenMobTracking runs the frozen world's mob tracking pass over
 // every cow, with every player in range.
 func BenchmarkFrozenMobTracking(b *testing.B) {
