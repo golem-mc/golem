@@ -195,7 +195,7 @@ func TestStaleFluidVisitsSpendTheBudget(t *testing.T) {
 	}
 	p.mu.Unlock()
 	p.mu.Lock()
-	p.bookTick(0, top, 0, fluidTypeOf(fluidHolding(waterByLevel[0])), p.now+1, tickPriorityNormal)
+	p.scheduleFluidAt(0, top, 0, fluidHolding(waterByLevel[0]), p.now+1, tickPriorityNormal)
 	p.mu.Unlock()
 	p.Tick(p.now + 1)
 	assertAir(t, w, 0, top-1, 0, "the water below waits for the next tick")

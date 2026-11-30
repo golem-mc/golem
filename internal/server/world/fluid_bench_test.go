@@ -231,6 +231,43 @@ func BenchmarkFluidSingleOutlet(b *testing.B) {
 	}
 }
 
+func BenchmarkConfinedFluidVisit(b *testing.B) {
+	for _, tc := range []struct {
+		name       string
+		level      int
+		westSource bool
+	}{
+		{name: "source"},
+		{name: "stable_flow", level: 1, westSource: true},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			w := newTestWorld(b, NewFlatGenerator())
+			b.Cleanup(func() { w.Close() })
+			w.Acquire(ChunkPos{})
+			const x, y, z = 8, 80, 8
+			w.SetBlock(x, y-1, z, stoneState)
+			for _, d := range horizontal4 {
+				w.SetBlock(x+d[0], y, z+d[1], stoneState)
+			}
+			if tc.westSource {
+				w.SetBlock(x-1, y, z, waterByLevel[0])
+			}
+			w.SetBlock(x, y, z, waterByLevel[tc.level])
+			w.FlushLighting()
+			p := NewPhysics(w)
+			var changes []BlockChange
+			b.ReportAllocs()
+			for b.Loop() {
+				state := w.BlockAt(x, y, z)
+				p.fluidTick(x, y, z, state, fluidHolding(state), &changes)
+			}
+			if len(changes) != 0 {
+				b.Fatalf("fluid visit wrote %d blocks, want none", len(changes))
+			}
+		})
+	}
+}
+
 func BenchmarkWaterfallDestination(b *testing.B) {
 	w := newTestWorld(b, NewFlatGenerator())
 	b.Cleanup(func() { w.Close() })

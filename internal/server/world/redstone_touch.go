@@ -145,7 +145,7 @@ func (p *Physics) entityInside(x, y, z int32, state uint16, changes *[]BlockChan
 		// press books one, which releases the wire ten ticks after the last
 		// body leaves.
 		// vanilla: TripWireBlock.entityInside
-		if registry.StatePowered(state) || p.pending[blockKey{x, y, z}] {
+		if registry.StatePowered(state) || p.hasBlockTick(blockKey{x, y, z}, b) {
 			return
 		}
 		p.tripwireCheckPressed(x, y, z, state, changes, effects)

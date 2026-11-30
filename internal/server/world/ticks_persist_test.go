@@ -162,6 +162,9 @@ func TestUnloadingAChunkDropsItsQueuedTicks(t *testing.T) {
 	w, p, _ := newSavedWorld(t)
 	t.Cleanup(func() { w.Close() })
 	setBlock(t, w, p, 40, GroundLevel, 40, waterByLevel[0])
+	p.mu.Lock()
+	p.schedule(40, GroundLevel+1, 40, 30)
+	p.mu.Unlock()
 	pos := ChunkPos{X: 2, Z: 2}
 	w.Acquire(pos)
 	w.Release(pos)
@@ -173,7 +176,7 @@ func TestUnloadingAChunkDropsItsQueuedTicks(t *testing.T) {
 	p.Tick(1)
 	p.mu.Lock()
 	n := len(p.queue)
-	pending := len(p.pending)
+	pending := len(p.blockBooked)
 	p.mu.Unlock()
 	if n != 0 || pending != 0 {
 		t.Errorf("queue holds %d ticks and %d bookings for the unloaded chunk, want none", n, pending)
@@ -252,9 +255,9 @@ func BenchmarkChunkTicksDistant(b *testing.B) {
 				p := NewPhysics(w)
 				water := fluidTypeOf(fluidHolding(waterByLevel[0]))
 				p.mu.Lock()
-				p.insertTick(blockKey{0, 64, 0}, water, 200, tickPriorityNormal)
+				p.insertTick(scheduledTick{pos: blockKey{0, 64, 0}, fluid: water, due: 200, priority: tickPriorityNormal})
 				for i := range int32(n) {
-					p.insertTick(blockKey{16 + i%256, 64, i / 256}, water, 200, tickPriorityNormal)
+					p.insertTick(scheduledTick{pos: blockKey{16 + i%256, 64, i / 256}, fluid: water, due: 200, priority: tickPriorityNormal})
 				}
 				p.mu.Unlock()
 				save := func() {
@@ -321,12 +324,12 @@ func TestCopiedSoilTickKeepsItsBlockAndPriority(t *testing.T) {
 	const y = GroundLevel
 	soilTickRow(w, p, 8)
 	ticks := p.BlockTicksIn(8, y, 8, 11, y, 8)
-	ids := map[int32]string{}
+	ids := map[int32]registry.Block{}
 	for _, bt := range ticks {
-		ids[bt.tick.pos.x] = bt.id
+		ids[bt.pos.x] = bt.block
 	}
-	if ids[8] != "minecraft:farmland" || ids[9] != "minecraft:dirt_path" || ids[10] != "minecraft:dirt_path" ||
-		ids[11] != "minecraft:dirt_path" {
+	if ids[8] != registry.BlockFarmland || ids[9] != registry.BlockDirtPath || ids[10] != registry.BlockDirtPath ||
+		ids[11] != registry.BlockDirtPath {
 		t.Errorf("copied ticks name %v, want farmland at 8 and dirt_path at 9 to 11", ids)
 	}
 	for x := int32(8); x <= 11; x++ {
@@ -368,7 +371,7 @@ func TestSavedSoilTickKeepsItsBlockAndPriority(t *testing.T) {
 	w.SetBlock(11, y, 8, registry.BlockDirtPath.DefaultState())
 	w.SetBlock(10, y, 10, registry.BlockDirtPath.DefaultState())
 	ticks := p.BlockTicksIn(10, y, 8, 10, y, 8)
-	if len(ticks) != 1 || ticks[0].tick.priority != 2 || ticks[0].id != "minecraft:dirt_path" {
+	if len(ticks) != 1 || ticks[0].priority != 2 || ticks[0].block != registry.BlockDirtPath {
 		t.Fatalf("copied ticks = %+v, want one dirt path tick at priority 2", ticks)
 	}
 	p.ScheduleBlockTicks(ticks, 0, 0, 2)
@@ -388,27 +391,50 @@ func TestSavedSoilTickKeepsItsBlockAndPriority(t *testing.T) {
 	}
 }
 
-// TestBookedTickKeepsItsBlockWhenReplaced checks a generic tick booked for one
-// block is not copied as another's after the cell changed.
+// TestBookedTickKeepsItsBlockWhenReplaced checks that two ordinary bookings at
+// one cell keep their types and delays through copy and reload.
 func TestBookedTickKeepsItsBlockWhenReplaced(t *testing.T) {
-	w, p := newOneChunkPhysics(t)
+	w, p, dir := newSavedWorldAround(t, 0, 0)
 	const y = GroundLevel
-	w.SetBlock(8, y, 8, registry.BlockStone.DefaultState())
+	full := rsState(t, "minecraft:composter", map[string]string{"level": "7"})
+	ready := rsState(t, "minecraft:composter", map[string]string{"level": "8"})
+	w.SetBlock(8, y, 8, registry.BlockFrostedIce.DefaultState())
 	p.mu.Lock()
-	p.insertTick(blockKey{8, y, 8}, 0, p.now+5, tickPriorityNormal)
+	p.schedule(8, y, 8, 2)
 	p.mu.Unlock()
-	w.SetBlock(8, y, 8, registry.BlockDirtPath.DefaultState())
-	ticks := p.BlockTicksIn(8, y, 8, 8, y, 8)
-	if len(ticks) != 1 || ticks[0].id != registry.BlockStone.Name() {
-		t.Fatalf("copied ticks = %v, want one booked for stone", ticks)
-	}
-	w.SetBlock(8, y, 10, registry.BlockDirtPath.DefaultState())
-	p.ScheduleBlockTicks(ticks, 0, 0, 2)
+	w.SetBlock(8, y, 8, full)
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	for _, tk := range p.queue {
-		if tk.pos == (blockKey{8, y, 10}) {
-			t.Errorf("a tick booked for stone was copied onto a dirt path: %+v", tk)
+	p.schedule(8, y, 8, 4)
+	p.mu.Unlock()
+	ticks := p.BlockTicksIn(8, y, 8, 8, y, 8)
+	if len(ticks) != 2 || ticks[0].block != registry.BlockFrostedIce || ticks[1].block != registry.BlockComposter {
+		t.Fatalf("ticks at source = %v, want frosted ice and composter", ticks)
+	}
+	w.SetBlock(8, y, 10, full)
+	p.ScheduleBlockTicks(ticks, 0, 0, 2)
+
+	w, p = reopenWorldAround(t, w, dir, 0, 0)
+	// A booking before the first tick must respect the saved composter visit.
+	p.mu.Lock()
+	p.schedule(8, y, 10, 8)
+	p.mu.Unlock()
+	for _, z := range []int32{8, 10} {
+		booked := p.BlockTicksIn(8, y, z, 8, y, z)
+		if len(booked) != 2 || booked[0].block != registry.BlockFrostedIce || booked[0].due != 2 ||
+			booked[1].block != registry.BlockComposter || booked[1].due != 4 {
+			t.Fatalf("reloaded ticks at z=%d = %v, want ice at tick 2 and composter at tick 4", z, booked)
+		}
+	}
+	for tick := int64(1); tick <= 4; tick++ {
+		p.Tick(tick)
+		want := full
+		if tick == 4 {
+			want = ready
+		}
+		for _, z := range []int32{8, 10} {
+			if got := w.BlockAt(8, y, z); got != want {
+				t.Errorf("tick %d at z=%d: state = %d, want %d", tick, z, got, want)
+			}
 		}
 	}
 }
@@ -426,7 +452,7 @@ func TestTaggedTickKeepsItsBlockThroughCopyAndSave(t *testing.T) {
 	p.mu.Unlock()
 	w.SetBlock(8, y, 8, registry.BlockDirtPath.DefaultState())
 	ticks := p.BlockTicksIn(8, y, 8, 8, y, 8)
-	if len(ticks) != 1 || ticks[0].id != registry.BlockChorusFlower.Name() {
+	if len(ticks) != 1 || ticks[0].block != registry.BlockChorusFlower {
 		t.Fatalf("copied ticks = %+v, want one booked for the chorus flower", ticks)
 	}
 	w.SetBlock(8, y, 10, registry.BlockDirtPath.DefaultState())
@@ -451,10 +477,10 @@ func TestTiedTicksKeepBookingOrderAcrossReload(t *testing.T) {
 	waterSource := fluidType(fluidWater)<<1 | 1
 	// Booked out of coordinate order so a position sort cannot pass.
 	p.mu.Lock()
-	p.insertTick(blockKey{3, GroundLevel, 1}, waterSource, 100, 0) // A
-	p.insertTick(blockKey{1, GroundLevel, 1}, waterSource, 50, 0)
-	p.insertTick(blockKey{4, GroundLevel, 1}, waterSource, 100, 0) // B
-	p.insertTick(blockKey{2, GroundLevel, 1}, waterSource, 25, 0)
+	p.insertTick(scheduledTick{pos: blockKey{3, GroundLevel, 1}, fluid: waterSource, due: 100}) // A
+	p.insertTick(scheduledTick{pos: blockKey{1, GroundLevel, 1}, fluid: waterSource, due: 50})
+	p.insertTick(scheduledTick{pos: blockKey{4, GroundLevel, 1}, fluid: waterSource, due: 100}) // B
+	p.insertTick(scheduledTick{pos: blockKey{2, GroundLevel, 1}, fluid: waterSource, due: 25})
 	p.mu.Unlock()
 
 	w, _ = reopenWorldAround(t, w, dir, 0, 0)
@@ -478,11 +504,11 @@ func TestTiedTicksDispatchInBookingOrderAfterReload(t *testing.T) {
 	// Booked second-to-first by x so a position sort cannot pass.
 	setBlock(t, w, p, 9, y, 1, sand)
 	p.mu.Lock()
-	p.insertTick(blockKey{2, GroundLevel, 1}, waterSource, p.now+1, 0)
+	p.insertTick(scheduledTick{pos: blockKey{2, GroundLevel, 1}, fluid: waterSource, due: p.now + 1})
 	p.mu.Unlock()
 	setBlock(t, w, p, 3, y, 1, sand)
 	p.mu.Lock()
-	p.insertTick(blockKey{4, GroundLevel, 1}, waterSource, p.now+1, 0)
+	p.insertTick(scheduledTick{pos: blockKey{4, GroundLevel, 1}, fluid: waterSource, due: p.now + 1})
 	p.mu.Unlock()
 
 	_, p = reopenWorldAround(t, w, dir, 0, 0)
@@ -506,9 +532,9 @@ func TestSavedSoilTickPriorityIsClamped(t *testing.T) {
 	const y = GroundLevel
 	w.SetBlock(8, y, 8, registry.BlockDirtPath.DefaultState())
 	p.mu.Lock()
-	p.adoptBlockTick(8, y, 8, w.BlockAt(8, y, 8), registry.BlockDirtPath.Name(), p.now+1, 5)
+	p.adoptBlockTick(scheduledTick{pos: blockKey{8, y, 8}, block: registry.BlockDirtPath, due: p.now + 1, priority: 5})
 	p.mu.Unlock()
-	if ticks := p.BlockTicksIn(8, y, 8, 8, y, 8); len(ticks) != 1 || ticks[0].tick.priority != 3 {
+	if ticks := p.BlockTicksIn(8, y, 8, 8, y, 8); len(ticks) != 1 || ticks[0].priority != 3 {
 		t.Fatalf("copied ticks = %+v, want one at priority 3", ticks)
 	}
 	p.ClearTicksIn(8, y, 8, 8, y, 8)
@@ -525,11 +551,11 @@ func TestSavedAirTickKeepsAirThroughCopyAndSave(t *testing.T) {
 	w, p, dir := newSavedWorldAround(t, 0, 0)
 	const y = GroundLevel
 	p.mu.Lock()
-	p.adoptBlockTick(8, y, 8, w.BlockAt(8, y, 8), registry.BlockAir.Name(), p.now+1, 0)
+	p.adoptBlockTick(scheduledTick{pos: blockKey{8, y, 8}, block: registry.BlockAir, due: p.now + 1, priority: 0})
 	p.mu.Unlock()
 	w.SetBlock(8, y, 8, registry.BlockDirtPath.DefaultState())
 	ticks := p.BlockTicksIn(8, y, 8, 8, y, 8)
-	if len(ticks) != 1 || ticks[0].id != registry.BlockAir.Name() {
+	if len(ticks) != 1 || ticks[0].block != registry.BlockAir {
 		t.Fatalf("copied ticks = %+v, want one booked for air", ticks)
 	}
 	w.SetBlock(8, y, 10, registry.BlockDirtPath.DefaultState())
@@ -634,7 +660,7 @@ func TestBookTickTakesUnloadsAndLoadedTicks(t *testing.T) {
 	home := ChunkPos{}
 	cleanChunk(w, home)
 	p.mu.Lock()
-	p.bookTick(8, GroundLevel, 8, water, 5, tickPriorityNormal)
+	p.bookTick(scheduledTick{pos: blockKey{8, GroundLevel, 8}, fluid: water, due: 5, priority: tickPriorityNormal})
 	p.mu.Unlock()
 	if !w.ChunkDirty(home) {
 		t.Error("a lock-free booking left its chunk clean")
@@ -649,7 +675,7 @@ func TestBookTickTakesUnloadsAndLoadedTicks(t *testing.T) {
 	}}})
 	w.mu.Unlock()
 	p.mu.Lock()
-	p.bookTick(9, GroundLevel, 9, water, 20, tickPriorityNormal)
+	p.bookTick(scheduledTick{pos: blockKey{9, GroundLevel, 9}, fluid: water, due: 20, priority: tickPriorityNormal})
 	queued := len(p.queue)
 	_, adopted := p.fluidBooked[fluidBook{blockKey{9, GroundLevel, 9}, water}]
 	p.mu.Unlock()
@@ -659,11 +685,11 @@ func TestBookTickTakesUnloadsAndLoadedTicks(t *testing.T) {
 
 	// A chunk with a booking unloads; the next booking discards it.
 	p.mu.Lock()
-	p.bookTick(40, GroundLevel, 40, water, 5, tickPriorityNormal)
+	p.bookTick(scheduledTick{pos: blockKey{40, GroundLevel, 40}, fluid: water, due: 5, priority: tickPriorityNormal})
 	p.mu.Unlock()
 	unloadChunk2(t, w)
 	p.mu.Lock()
-	p.bookTick(1, GroundLevel, 1, water, 5, tickPriorityNormal)
+	p.bookTick(scheduledTick{pos: blockKey{1, GroundLevel, 1}, fluid: water, due: 5, priority: tickPriorityNormal})
 	_, stale := p.fluidBooked[fluidBook{blockKey{40, GroundLevel, 40}, water}]
 	p.mu.Unlock()
 	if stale {
@@ -722,8 +748,12 @@ func TestDuplicateBookingLeavesChunkClean(t *testing.T) {
 	water := fluidTypeNamed("minecraft:water")
 	home := ChunkPos{}
 	for _, book := range []func(){
-		func() { p.bookTick(8, GroundLevel, 8, water, 5, tickPriorityNormal) },
-		func() { p.bookTick(9, GroundLevel, 8, 0, 5, tickPriorityNormal) },
+		func() {
+			p.bookTick(scheduledTick{pos: blockKey{8, GroundLevel, 8}, fluid: water, due: 5, priority: tickPriorityNormal})
+		},
+		func() {
+			p.bookTick(scheduledTick{pos: blockKey{9, GroundLevel, 8}, block: registry.BlockAir, due: 5, priority: tickPriorityNormal})
+		},
 		func() { p.scheduleSurvival(10, GroundLevel, 8, 5) },
 	} {
 		p.mu.Lock()
@@ -752,7 +782,7 @@ func TestLoadedTickFiresOnItsSavedDelay(t *testing.T) {
 		clock++
 		p.Tick(clock)
 	}
-	p.insertTick(blockKey{8, GroundLevel, 8}, 0, p.now+4, tickPriorityNormal)
+	p.insertTick(scheduledTick{pos: blockKey{8, GroundLevel, 8}, block: registry.BlockRedstoneLamp, due: p.now + 4, priority: tickPriorityNormal})
 	w.touchContainerChunk(ChunkPos{})
 	w, p = reopenWorld(t, w, dir)
 	for step := 1; step <= 4; step++ {

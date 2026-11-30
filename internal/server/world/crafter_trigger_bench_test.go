@@ -33,7 +33,7 @@ func BenchmarkCrafterPowerEdges(b *testing.B) {
 		// Consume the scheduled visits so the queue stays bounded.
 		p.now += crafterDelay
 		if len(p.queue) > 0 {
-			delete(p.pending, p.queue.pop().pos)
+			p.forgetBooking(p.popTick())
 		}
 		w.containerChanges = w.containerChanges[:0]
 	}

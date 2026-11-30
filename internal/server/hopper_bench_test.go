@@ -377,7 +377,8 @@ func BenchmarkHopperItemBox(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for range b.N {
-				got := s.itemEntitiesIn(w, 1.5, 64.5, 1.5, 2.5, 66, 2.5)
+				var buf [64]*itemEntity
+				got := s.itemEntitiesIn(buf[:0], w, 1.5, 64.5, 1.5, 2.5, 66, 2.5)
 				if len(got) != 1 {
 					b.Fatalf("itemEntitiesIn returned %d items, want 1", len(got))
 				}
@@ -405,7 +406,8 @@ func BenchmarkHopperItemBoxMany(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for range b.N {
-				got := s.itemEntitiesIn(w, -1, 64.5, 0, 1, 66, 1)
+				var buf [64]*itemEntity
+				got := s.itemEntitiesIn(buf[:0], w, -1, 64.5, 0, 1, 66, 1)
 				if len(got) != n {
 					b.Fatalf("itemEntitiesIn returned %d items, want %d", len(got), n)
 				}
