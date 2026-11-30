@@ -27,6 +27,7 @@ var (
 	TagIDCannotSupportSnowLayer           = mustBlockTag("minecraft:cannot_support_snow_layer")
 	TagIDCatDoesNotTeleportTo             = mustBlockTag("minecraft:cat_does_not_teleport_to")
 	TagIDCauldrons                        = mustBlockTag("minecraft:cauldrons")
+	TagIDConduitEffectBlock               = mustBlockTag("minecraft:conduit_effect_block")
 	TagIDConsumableDoesNotTeleportTo      = mustBlockTag("minecraft:consumable_does_not_teleport_to")
 	TagIDConvertibleToMud                 = mustBlockTag("minecraft:convertible_to_mud")
 	TagIDCopper                           = mustBlockTag("minecraft:copper")

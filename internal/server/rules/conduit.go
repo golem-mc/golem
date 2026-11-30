@@ -35,15 +35,10 @@ const ConduitHuntRange = 8
 // vanilla: ConduitBlockEntity.updateAndAttackTarget
 const ConduitAttackDamage = 4.0
 
-// IsConduitFrameBlock reports whether a block state is one the cage's
-// frame is built of, the four of the prismarine family with the sea
-// lantern. vanilla: ConduitBlockEntity.VALID_BLOCKS
+// IsConduitFrameBlock reports whether the active tag allows the block in a conduit frame.
+// vanilla: ConduitBlockEntity.updateShape
 func IsConduitFrameBlock(state uint16) bool {
-	switch registry.BlockOf(state) {
-	case registry.BlockPrismarine, registry.BlockPrismarineBricks, registry.BlockDarkPrismarine, registry.BlockSeaLantern:
-		return true
-	}
-	return false
+	return registry.BlockOf(state).InTag(registry.TagIDConduitEffectBlock)
 }
 
 // ConduitFrame counts the cage's frame blocks around the conduit, 0 unless
