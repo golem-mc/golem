@@ -196,8 +196,21 @@ func TestPlayersWithDisjointViewsSeeOnlyTheirOwnChanges(t *testing.T) {
 	far := connect().Join("Far")
 	near := connect().Join("Near")
 	far.ChatCommand("tp @s 200 64 200")
-	far.Settle()
+	servertest.ExpectTeleport(t, far)
 	far.StandAt(200.5, 64, 200.5, 0)
+	// The chunk holding the change has arrived once the player has it.
+	arrived := false
+	for id, data := range far.Packets(servertest.ExpectTimeout) {
+		if id == protocol.IDPlayChunkData {
+			r := protocol.NewReader(data)
+			if arrived = r.ReadI32() == 12 && r.ReadI32() == 12; arrived {
+				break
+			}
+		}
+	}
+	if !arrived {
+		t.Fatal("chunk (12, 12) never arrived")
+	}
 	far.Settle()
 	servertest.HoldTicks(t, srv)
 	readTold(t, srv, far)
