@@ -6,6 +6,35 @@ import (
 	"testing"
 )
 
+func TestCarvingMaskRecycle(t *testing.T) {
+	for _, height := range []int32{376, 120, 65} {
+		t.Run(strconv.Itoa(int(height)), func(t *testing.T) {
+			const oldMinY, minY int32 = -63, 100
+			m := NewCarvingMask(oldMinY, oldMinY+height-1)
+			for x := range int32(16) {
+				for z := range int32(16) {
+					for y := oldMinY; y < oldMinY+height; y++ {
+						m.Carve(x, y, z)
+					}
+				}
+			}
+			m.Recycle()
+
+			maxY := minY + height - 1
+			m = NewCarvingMask(minY, maxY)
+			defer m.Recycle()
+			if !m.Empty() {
+				t.Fatal("new mask contains marks from the recycled mask")
+			}
+			m.Carve(0, minY, 0)
+			m.Carve(15, maxY, 15)
+			if !m.Get(0, minY, 0) || !m.Get(15, maxY, 15) {
+				t.Fatalf("new mask does not cover %d..%d", minY, maxY)
+			}
+		})
+	}
+}
+
 func TestCarvingMaskVisit(t *testing.T) {
 	for _, height := range []int32{1, 65, 376} {
 		t.Run(strconv.Itoa(int(height)), func(t *testing.T) {
