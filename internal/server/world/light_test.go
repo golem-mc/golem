@@ -10,6 +10,25 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
+func BenchmarkLightAloneLava(b *testing.B) {
+	gen := NewFlatGenerator()
+	w := newTestWorld(b, gen)
+	c := newChunk(0, 0)
+	gen.Generate(c)
+	c.SetBlock(8, 80, 8, registry.BlockLava.DefaultState())
+
+	b.ReportAllocs()
+	for b.Loop() {
+		w.lightAlone(c)
+	}
+	if got := c.lightGet(&c.blockLight, 8, 94, 8); got != 1 {
+		b.Errorf("block light at (8,94,8) = %d, want 1", got)
+	}
+	if got := c.lightGet(&c.blockLight, 8, 95, 8); got != 0 {
+		b.Errorf("block light at (8,95,8) = %d, want 0", got)
+	}
+}
+
 // Block state IDs for tests.
 var torchState = registry.BlockStates["minecraft:torch"]
 
