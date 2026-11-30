@@ -1255,7 +1255,7 @@ func (p *Physics) Tick(gameTime int64) ([]BlockChange, []FallingSpawn, []TNTPrim
 		if fs := fluidHolding(s); fs.kind != fluidNone && fluidContainer(s) {
 			// Post-processing visits the contained fluid, then updateShape
 			// books its next visit. vanilla: LevelChunk.postProcessGeneration
-			p.fluidTick(pos[0], pos[1], pos[2], fs, &changes)
+			p.fluidTick(pos[0], pos[1], pos[2], s, fs, &changes)
 			p.scheduleFluid(pos[0], pos[1], pos[2])
 		} else if fs.kind != fluidNone {
 			p.scheduleFluidAt(pos[0], pos[1], pos[2], fs, p.now, tickPriorityNormal)
@@ -1348,7 +1348,7 @@ func (p *Physics) Tick(gameTime int64) ([]BlockChange, []FallingSpawn, []TNTPrim
 			// vanilla: ServerLevel.tickFluid runs only the booked type; LevelTicks.collectTicks
 			fluids++
 			if fs := fluidHolding(state); fs.kind != fluidNone && fluidTypeOf(fs) == next.fluid {
-				p.fluidTick(x, y, z, fs, &changes)
+				p.fluidTick(x, y, z, state, fs, &changes)
 			}
 			continue
 		}
@@ -2387,20 +2387,13 @@ func canReplaceWith(w BlockReader, held fluidState, x, y, z int32, incoming flui
 	return false
 }
 
-// newLiquid is what the fluid at the position should be now: two sources over
-// body-holding ground make a source, the same fluid above makes a falling top,
-// otherwise the strongest neighbour (across an open face) less the drop-off, or
-// empty.
-// vanilla: FlowingFluid.getNewLiquid
-func (p *Physics) newLiquid(x, y, z int32, kind fluidKind) fluidState {
-	return newLiquidAt(p.w, x, y, z, p.w.BlockAt(x, y, z), p.behaviourOf(kind))
-}
-
 type fluidSpreadReader interface {
 	BlockReader
 	BoolRule(GameRuleIndex) bool
 }
 
+// newLiquidAt computes the fluid level using the feeders across open faces.
+// vanilla: FlowingFluid.getNewLiquid
 func newLiquidAt(w fluidSpreadReader, x, y, z int32, state uint16, b fluidBehaviour) fluidState {
 	kind := b.kind
 	sources, highest := 0, 0
@@ -2465,11 +2458,10 @@ func downwardLiquidAt(w fluidSpreadReader, x, y, z int32, originState, destinati
 // far it falls). A flow that cannot pour and is not over a hole holds still; a
 // source always floods. The flood goes to the nearest holes the slope search
 // finds, every tie, or all four ways when none is in reach.
-func (p *Physics) spread(x, y, z int32, fs fluidState, changes *[]BlockChange) {
+func (p *Physics) spread(x, y, z int32, state uint16, fs fluidState, changes *[]BlockChange) {
 	if fs.kind == fluidNone {
 		return
 	}
-	state := p.w.BlockAt(x, y, z)
 	bx, by, bz := x, y-1, z
 	belowState := p.w.BlockAt(bx, by, bz) // air past the world's floor
 	if canMaybePassThrough(fs.kind, state, 1, false, belowState, fluidHolding(belowState)) {
@@ -3066,15 +3058,11 @@ func (p *Physics) shouldSpreadLiquid(x, y, z int32, changes *[]BlockChange) bool
 	return true
 }
 
-// fluidTick is one fluid visit. A source keeps its fill and spreads; a flow
-// recomputes itself (newLiquid), drying to air when its feeder is gone. It then
-// pours and floods; no further visit is booked for a cell that emptied, since
-// the write that changes a cell wakes it again. Every write runs the flags-3
-// shape pass, so an observer hears the level move.
+// fluidTick updates a flow's level before spreading, and stops if it dries.
 // vanilla: FlowingFluid.tick, Level.setBlock
-func (p *Physics) fluidTick(x, y, z int32, fs fluidState, changes *[]BlockChange) {
+func (p *Physics) fluidTick(x, y, z int32, state uint16, fs fluidState, changes *[]BlockChange) {
 	if !fs.isSource() {
-		newFS := p.newLiquid(x, y, z, fs.kind)
+		newFS := newLiquidAt(p.w, x, y, z, state, p.behaviourOf(fs.kind))
 		if newFS.kind == fluidNone {
 			p.setShaped(x, y, z, airState, changes)
 			return
@@ -3083,10 +3071,12 @@ func (p *Physics) fluidTick(x, y, z int32, fs fluidState, changes *[]BlockChange
 			// vanilla: LiquidBlock.onPlace books the base delay if the fluid stays.
 			// LevelChunkTicks.schedule keeps it over FlowingFluid.tick's later booking.
 			p.setShaped(x, y, z, newFS.createLegacy(), changes)
+			// Neighbour updates and plugin hooks can change the cell during the write.
+			state = p.w.BlockAt(x, y, z)
 		}
 		fs = newFS
 	}
-	p.spread(x, y, z, fs, changes)
+	p.spread(x, y, z, state, fs, changes)
 }
 
 // lavaHardens writes the block lava becomes beside water or blue ice, with the
