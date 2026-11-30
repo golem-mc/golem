@@ -5,10 +5,10 @@ package containers
 // weathering stage plays its own open and close sound.
 
 import (
-	"github.com/golem-mc/golem/internal/server/servertest"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -88,5 +88,37 @@ func TestACopperChestsHingeSoundFollowsItsStage(t *testing.T) {
 		if got, _, _, _ := w.AwaitChestSound(); got != wantClose {
 			t.Errorf("%s closed to the sound %q, want %q", name, got, wantClose)
 		}
+	}
+}
+
+func TestAHopperPullsAcrossCopperChestHalvesOnlyWhenTheirVariantsMatch(t *testing.T) {
+	t.Parallel()
+	srv, w := servertest.OpenWindowedOps(t, servertest.BlockTestConfig())
+	servertest.HoldTicks(t, srv)
+
+	// Strict placement preserves the mismatched halves through setup.
+	w.ChatCommand("setblock 5 64 0 minecraft:hopper[facing=down] strict")
+	w.ExpectCommandFeedback("commands.setblock.success", "5", "64", "0")
+	w.ChatCommand("setblock 5 65 0 minecraft:exposed_copper_chest[facing=north,type=right] strict")
+	w.ExpectCommandFeedback("commands.setblock.success", "5", "65", "0")
+	w.ChatCommand(`setblock 4 65 0 minecraft:copper_chest[facing=north,type=left]{Items:[{Slot:0b,id:"minecraft:stone",count:1}]} strict`)
+	w.ExpectCommandFeedback("commands.setblock.success", "4", "65", "0")
+
+	stone := servertest.ItemStack(t, "minecraft:stone", 1)
+	servertest.RunTicks(t, srv, 2)
+	if got := srv.InventoryAt(5, 64, 0); len(got) != 5 || !servertest.NothingIn(got) {
+		t.Fatalf("hopper slots = %v, want five empty slots beneath mismatched halves", got)
+	}
+	if got := srv.InventoryAt(4, 65, 0); len(got) != 27 || !got[0].Equal(stone) {
+		t.Fatalf("left half slots = %v, want the stone to stay in slot 0", got)
+	}
+
+	w.ChatCommand(`setblock 5 65 0 minecraft:copper_chest[facing=north,type=right]{Items:[{Slot:0b,id:"minecraft:dirt",count:1}]} strict`)
+	w.ExpectCommandFeedback("commands.setblock.success", "5", "65", "0")
+
+	dirt := servertest.ItemStack(t, "minecraft:dirt", 1)
+	servertest.RunTicks(t, srv, 9) // first pull and the next after its cooldown
+	if got := srv.InventoryAt(5, 64, 0); len(got) != 5 || !got[0].Equal(dirt) || !got[1].Equal(stone) {
+		t.Errorf("hopper slots = %v, want dirt from the right half then stone from the left half", got)
 	}
 }

@@ -252,6 +252,25 @@ func BenchmarkHopperPullFromDoubleChest(b *testing.B) {
 	}
 }
 
+// BenchmarkHopperCopperChestLookup measures the lookup on a hopper's target cache miss.
+func BenchmarkHopperCopperChestLookup(b *testing.B) {
+	_, w := newBlockBenchServer(b, 1)
+	w.SetBlock(1, 65, 1, registry.MustState("minecraft:copper_chest", map[string]string{"facing": "north", "type": "left"}))
+	w.EnsureBlockEntity(1, 65, 1, world.KindChest)
+	for _, partner := range []registry.Block{registry.BlockCopperChest, registry.BlockExposedCopperChest} {
+		b.Run(partner.Name(), func(b *testing.B) {
+			w.SetBlock(2, 65, 1, registry.MustState(partner.Name(), map[string]string{"facing": "north", "type": "right"}))
+			w.EnsureBlockEntity(2, 65, 1, world.KindChest)
+			b.ReportAllocs()
+			for b.Loop() {
+				if blockContainerAt(w, 1, 65, 1) == nil {
+					b.Fatal("the chest did not resolve")
+				}
+			}
+		})
+	}
+}
+
 // BenchmarkFullBlockedHopper measures a tick of an enabled, full hopper pointing
 // into a full barrel, after its push failed once.
 func BenchmarkFullBlockedHopper(b *testing.B) {
