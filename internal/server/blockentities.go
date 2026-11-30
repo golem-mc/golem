@@ -1318,7 +1318,7 @@ func wetSpongeBucketFill(input, fuel protocol.ItemStack) (protocol.ItemStack, bo
 }
 
 // The remainder stays in the slot only when the consumed item was the last.
-// vanilla: AbstractFurnaceBlockEntity.consumeFuel, BrewingStandBlockEntity.doBrew
+// vanilla: AbstractFurnaceBlockEntity.consumeFuel, BrewingStandBlockEntity.serverTick, BrewingStandBlockEntity.doBrew
 func spendOneWithRemainder(stack protocol.ItemStack) (slot, drop protocol.ItemStack) {
 	remainder := registry.CraftingRemainder(stack.ItemID)
 	if stack.Count <= 1 {
@@ -1583,7 +1583,7 @@ type brewingStep struct {
 	x, y, z int32
 	// slots are the five slots after the tick, sent to the window when any
 	// moved; bottles is which bottle slots are filled (the has_bottle bits);
-	// drops are remainders the ingredient slot could not keep.
+	// drops are remainders the fuel or ingredient slot could not keep.
 	slots   [5]protocol.ItemStack
 	bottles [3]bool
 	drops   []protocol.ItemStack
@@ -1620,7 +1620,7 @@ func (step *brewingStep) advance(entity *world.BlockEntity) bool {
 			entity.Fuel = int(uses)
 			entity.FuelTotal = entity.Fuel
 			entity.SpeedMultiplier = speed
-			entity.Put(4, oneFewer(fuel))
+			step.spend(entity, 4, fuel)
 			step.slotsMoved, step.progressed, step.totalsMoved = true, true, true
 		}
 	}
@@ -1645,11 +1645,7 @@ func (step *brewingStep) advance(entity *world.BlockEntity) bool {
 				for slot, mix := range mixed {
 					entity.Put(slot, mix)
 				}
-				slot, drop := spendOneWithRemainder(ingredient)
-				entity.Put(3, slot)
-				if !drop.Empty() {
-					step.drops = append(step.drops, drop)
-				}
+				step.spend(entity, 3, ingredient)
 				step.brewed = true
 				step.slotsMoved = true
 			}
@@ -1679,13 +1675,13 @@ func (step *brewingStep) advance(entity *world.BlockEntity) bool {
 	return entity.BrewTime <= 0 && !step.progressed && !step.slotsMoved && !step.bottlesMoved
 }
 
-// oneFewer is the stack minus one, empty when it was the last.
-func oneFewer(stack protocol.ItemStack) protocol.ItemStack {
-	if stack.Count <= 1 {
-		return protocol.ItemStack{}
+// spend keeps a crafting remainder in the freed slot or queues it as a drop.
+func (step *brewingStep) spend(entity *world.BlockEntity, slot int, stack protocol.ItemStack) {
+	next, drop := spendOneWithRemainder(stack)
+	entity.Put(slot, next)
+	if !drop.Empty() {
+		step.drops = append(step.drops, drop)
 	}
-	stack.Count--
-	return stack
 }
 
 // setBrewingBottles sets has_bottle_0..2 from the three bottle slots. Only
