@@ -49,9 +49,9 @@ func TestChunkTicksIndexMatchesLinearScan(t *testing.T) {
 		{blockKey{33, 64, 16}, true, 20}, {blockKey{34, 63, 17}, false, 7},
 	} {
 		if e.fluid {
-			p.insertTick(e.pos, water, e.due, tickPriorityNormal)
+			p.insertTick(scheduledTick{pos: e.pos, fluid: water, due: e.due, priority: tickPriorityNormal})
 		} else {
-			p.insertTick(e.pos, 0, e.due, tickPriorityNormal)
+			p.insertTick(scheduledTick{pos: e.pos, block: registry.BlockStone, due: e.due, priority: tickPriorityNormal})
 		}
 	}
 	p.schedulePistonFinalize(19, 63, 0, 20)
@@ -97,7 +97,9 @@ func TestChunkTicksIndexMatchesLinearScan(t *testing.T) {
 		}
 	}
 	check("booked", [3][2]int{{2, 2}, {2, 1}, {1, 1}})
-	mutate("insertion", true, locked(func() { p.insertTick(blockKey{5, 64, 3}, water, 20, tickPriorityNormal) }))
+	mutate("insertion", true, locked(func() {
+		p.insertTick(scheduledTick{pos: blockKey{5, 64, 3}, fluid: water, due: 20, priority: tickPriorityNormal})
+	}))
 	check("inserted", [3][2]int{{2, 3}, {2, 1}, {1, 1}})
 	mutate("block replaced", false, func() { w.SetBlock(4, 63, 1, airState) })
 	check("block replaced", [3][2]int{{2, 3}, {2, 1}, {1, 1}})
