@@ -2399,8 +2399,12 @@ func mobPairingPackets(ent *mobEntity) []outbound {
 	if v := ent.mob.Vehicle; v != nil {
 		// A rider's pairing also carries the mount's list after the rider's spawn,
 		// so a viewer that met the mount first learns the link.
+		var vehicle *mobEntity
+		if ent.herd != nil {
+			vehicle = ent.herd.record(v)
+		}
 		var ids []int32
-		if vehicle := ent.herd.record(v); vehicle != nil {
+		if vehicle != nil {
 			ids = vehicle.passengerIDs()
 		} else {
 			ids = v.PassengerIDs()
