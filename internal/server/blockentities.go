@@ -984,7 +984,7 @@ func (s *Server) tickLidRechecks() {
 }
 
 // furnaceBurn is one furnace's tick: computed under the block entity's
-// lock, acted on (lit state, window updates) after.
+// lock, acted on (drops, lit state, window updates) after.
 type furnaceBurn struct {
 	be *world.BlockEntity
 	// events asks the plugin listeners; nil when none of them is registered.
@@ -992,6 +992,7 @@ type furnaceBurn struct {
 	x, y, z                            int32
 	litWas, litNow                     bool
 	inputStack, fuelStack, outputStack protocol.ItemStack
+	drops                              []protocol.ItemStack
 	// slotsMoved: a visible slot changed; progressed: fire or progress moved.
 	// Either means viewers are told.
 	slotsMoved, progressed bool
@@ -1066,6 +1067,9 @@ func (s *Server) tickBlockEntities() {
 				be.Tick(step.advance)
 				if !step.ran {
 					continue
+				}
+				if len(step.drops) > 0 {
+					s.spillContainer(dim.w, step.x, step.y, step.z, step.drops)
 				}
 				if step.litNow != step.litWas {
 					s.setFurnaceLit(dim.w, step.x, step.y, step.z, step.litNow)
@@ -1193,7 +1197,11 @@ func (b *furnaceBurn) advance(entity *world.BlockEntity) bool {
 						entity.CookingSpent = int32(math.Ceil(float64(done * float32(entity.CookingTotal))))
 					}
 					if burn > 0 {
-						entity.Put(1, spentFuel(entity.Slots[1]))
+						slot, drop := spendOneWithRemainder(entity.Slots[1])
+						entity.Put(1, slot)
+						if !drop.Empty() {
+							b.drops = []protocol.ItemStack{drop}
+						}
 						b.slotsMoved = true
 						b.progressed = true
 						lit = true
@@ -1309,18 +1317,15 @@ func wetSpongeBucketFill(input, fuel protocol.ItemStack) (protocol.ItemStack, bo
 	return protocol.ItemStack{ItemID: int32(registry.ItemWaterBucket), Count: 1}, true
 }
 
-// spentFuel is the fuel slot after one item burns; a lava bucket leaves an
-// empty bucket.
-func spentFuel(fuel protocol.ItemStack) protocol.ItemStack {
-	if name := registry.Item(fuel.ItemID); name == registry.ItemLavaBucket {
-		return protocol.ItemStack{ItemID: int32(registry.ItemBucket), Count: 1}
+// The remainder stays in the slot only when the consumed item was the last.
+// vanilla: AbstractFurnaceBlockEntity.consumeFuel, BrewingStandBlockEntity.doBrew
+func spendOneWithRemainder(stack protocol.ItemStack) (slot, drop protocol.ItemStack) {
+	remainder := registry.CraftingRemainder(stack.ItemID)
+	if stack.Count <= 1 {
+		return remainder, protocol.ItemStack{}
 	}
-	left := fuel
-	left.Count = fuel.Count - 1
-	if left.Count <= 0 {
-		return protocol.ItemStack{}
-	}
-	return left
+	stack.Count--
+	return stack, remainder
 }
 
 // setJukeboxHasRecord sets has_record, tells the world, wakes neighbours so
@@ -1640,7 +1645,7 @@ func (step *brewingStep) advance(entity *world.BlockEntity) bool {
 				for slot, mix := range mixed {
 					entity.Put(slot, mix)
 				}
-				slot, drop := spentIngredient(ingredient)
+				slot, drop := spendOneWithRemainder(ingredient)
 				entity.Put(3, slot)
 				if !drop.Empty() {
 					step.drops = append(step.drops, drop)
@@ -1681,19 +1686,6 @@ func oneFewer(stack protocol.ItemStack) protocol.ItemStack {
 	}
 	stack.Count--
 	return stack
-}
-
-// spentIngredient is the ingredient slot and drop after a brew spends one:
-// one fewer, or the item's crafting remainder if that empties it. A
-// remainder with ingredient left (only dragon breath has one) drops at the
-// stand rather than stacking. vanilla: BrewingStandBlockEntity.doBrew
-func spentIngredient(ingredient protocol.ItemStack) (slot, drop protocol.ItemStack) {
-	remainder := registry.CraftingRemainder(ingredient.ItemID)
-	if ingredient.Count <= 1 {
-		return remainder, protocol.ItemStack{}
-	}
-	ingredient.Count--
-	return ingredient, remainder
 }
 
 // setBrewingBottles sets has_bottle_0..2 from the three bottle slots. Only
