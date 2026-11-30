@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/world"
 )
@@ -38,6 +39,24 @@ func TestContainerViewerRegistry(t *testing.T) {
 	if got := viewers(w2, 0, nil); len(got) != 0 {
 		t.Fatalf("other world viewers = %v", got)
 	}
+	// A spectator viewing the same double chest does not hold either lid open.
+	b.player.SetVitals(player.Vitals{GameMode: protocol.GameModeSpectator})
+	spectatorWindow := *double
+	b.setOpenWindow(&spectatorWindow)
+	checkOpeners := func(w *world.World, want int) {
+		t.Helper()
+		for _, x := range []int32{0, 1} {
+			if got := s.containerOpenerCount(w, x, 64, 0); got != want {
+				t.Errorf("half %d openers = %d, want %d", x, got, want)
+			}
+		}
+	}
+	checkOpeners(w1, 1)
+	checkOpeners(w2, 0)
+	a.setOpenWindow(nil)
+	checkOpeners(w1, 0)
+	a.setOpenWindow(double)
+
 	// The except client.
 	b.setOpenWindow(&openWindow{kind: windowBarrel, w: w1, x: 1, y: 64, z: 0})
 	if got := viewers(w1, 1, a); !slices.Equal(got, []*client{b}) {
