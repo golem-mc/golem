@@ -7,6 +7,19 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
+func BenchmarkFarmRawLight(b *testing.B) {
+	w := newTestWorld(b, NewFlatGenerator())
+	pos := ChunkPos{0, 0}
+	_, _ = w.Acquire(pos)
+	defer w.Release(pos)
+	w.FlushLighting()
+
+	b.ReportAllocs()
+	for b.Loop() {
+		_ = w.MaxLocalRawLightAt(8, GroundLevel+1, 8)
+	}
+}
+
 func BenchmarkRepeatRelight(b *testing.B) {
 	for _, writes := range []int{4, 520} {
 		b.Run(strconv.Itoa(writes)+"Writes", func(b *testing.B) {

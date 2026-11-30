@@ -76,12 +76,7 @@ func rawLightAt(r BlockReader, x, y, z int32) int {
 	if !ok {
 		return 0
 	}
-	block := int(w.BlockLightAt(x, y, z))
-	sky := int(w.SkyLightAt(x, y, z))
-	if sky > block {
-		block = sky
-	}
-	return block
+	return int(w.rawBrightnessAt(x, y, z, 0))
 }
 
 // --- The spreading dirt family ---
