@@ -909,12 +909,7 @@ func (w *World) DarkOutside() bool {
 // light-dependent mobs (the spider) read through their brightness curve and the
 // monster spawn's darkness check takes. 0 in an unloaded chunk.
 func (w *World) MaxLocalRawLightAt(x, y, z int32) uint8 {
-	block := w.BlockLightAt(x, y, z)
-	sky := max(int(w.SkyLightAt(x, y, z))-w.SkyDarken(), 0)
-	if int(block) > sky {
-		return block
-	}
-	return uint8(sky)
+	return w.rawBrightnessAt(x, y, z, w.SkyDarken())
 }
 
 // MoonPhase is the moon face 0-7 (0 full, waning a step a day), the index the

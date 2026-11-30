@@ -170,38 +170,68 @@ func (w *World) SkyLightAt(x, y, z int32) uint8 {
 	if !w.dim.skyLight {
 		return 0
 	}
-	pos := ChunkPos{X: ChunkOf(float64(x)), Z: ChunkOf(float64(z))}
+	pos := ChunkPos{X: x >> 4, Z: z >> 4}
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 	loaded, ok := w.chunks[pos]
 	if !ok {
 		return 0
 	}
-	c := loaded.chunk
+	return w.chunkSkyLightAt(loaded.chunk, x&15, y, z&15)
+}
+
+// chunkSkyLightAt reads a loaded chunk with World.mu held.
+func (w *World) chunkSkyLightAt(c *Chunk, lx, y, lz int32) uint8 {
+	if !w.dim.skyLight {
+		return 0
+	}
 	if y >= w.dim.minY+w.dim.height {
 		return 15
 	}
 	if y < w.dim.minY {
-		return c.skyLightBelow(x&15, y, z&15, w.lightTopSection())
+		return c.skyLightBelow(lx, y, lz, w.lightTopSection())
 	}
-	return c.lightGet(&c.skyLight, x&15, y, z&15)
+	return c.lightGet(&c.skyLight, lx, y, lz)
 }
 
 // BlockLightAt is the block light at the coordinates: 0 in an unloaded chunk or
 // outside the dimension, where vanilla stores no section.
 // vanilla: LayerLightSectionStorage.getStoredLevel
 func (w *World) BlockLightAt(x, y, z int32) uint8 {
-	pos := ChunkPos{X: ChunkOf(float64(x)), Z: ChunkOf(float64(z))}
+	pos := ChunkPos{X: x >> 4, Z: z >> 4}
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 	loaded, ok := w.chunks[pos]
 	if !ok {
 		return 0
 	}
+	return w.chunkBlockLightAt(loaded.chunk, x&15, y, z&15)
+}
+
+// chunkBlockLightAt reads a loaded chunk with World.mu held.
+func (w *World) chunkBlockLightAt(c *Chunk, lx, y, lz int32) uint8 {
 	if y < w.dim.minY || y >= w.dim.minY+w.dim.height {
 		return 0
 	}
-	return loaded.chunk.lightGet(&loaded.chunk.blockLight, x&15, y, z&15)
+	return c.lightGet(&c.blockLight, lx, y, lz)
+}
+
+// rawBrightnessAt reads both light layers from the same loaded chunk.
+// vanilla: LevelLightEngine.getRawBrightness
+func (w *World) rawBrightnessAt(x, y, z int32, skyDarken int) uint8 {
+	pos := ChunkPos{X: x >> 4, Z: z >> 4}
+	w.mu.RLock()
+	loaded, ok := w.chunks[pos]
+	if !ok {
+		w.mu.RUnlock()
+		return 0
+	}
+	c := loaded.chunk
+	lx, lz := x&15, z&15
+	block := w.chunkBlockLightAt(c, lx, y, lz)
+	sky := w.chunkSkyLightAt(c, lx, y, lz)
+	w.mu.RUnlock()
+	return uint8(max(int(block), int(sky)-skyDarken))
 }
 
 // lightArrayEmpty reports an all-zero (or nil) light array.

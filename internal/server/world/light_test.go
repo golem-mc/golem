@@ -13,6 +13,60 @@ import (
 // Block state IDs for tests.
 var torchState = registry.BlockStates["minecraft:torch"]
 
+func TestFarmRawLight(t *testing.T) {
+	t.Parallel()
+	const x, z int32 = -3, -5
+	const top = worldMinY + worldHeight
+	pos := ChunkPos{-1, -1}
+	c := newChunk(pos.X, pos.Z)
+	c.lightSet(skyLayer, x&15, GroundLevel, z&15, 15)
+	c.lightSet(blockLayer, x&15, GroundLevel, z&15, 14)
+	c.lightSet(skyLayer, (x+1)&15, GroundLevel, z&15, 15)
+	c.lightSet(skyLayer, x&15, worldMinY, z&15, 7)
+	c.lightSet(blockLayer, x&15, worldMinY-1, z&15, 13)
+	c.lightSet(skyLayer, x&15, top-1, z&15, 5)
+	c.lightSet(blockLayer, x&15, top-1, z&15, 3)
+	c.lightSet(blockLayer, x&15, top, z&15, 13)
+	chunks := map[ChunkPos]*loadedChunk{pos: {chunk: c}}
+	overworld := &World{dim: dimensionShapes[DimensionName], chunks: chunks}
+	nether := &World{dim: dimensionShapes[NetherName], chunks: chunks}
+	for _, tc := range []struct {
+		name       string
+		world      *World
+		x, y       int32
+		block, sky uint8
+	}{
+		{"both layers", overworld, x, GroundLevel, 14, 15},
+		{"sky only", overworld, x + 1, GroundLevel, 0, 15},
+		{"missing section", overworld, x, GroundLevel + sectionSize, 0, 0},
+		{"unloaded chunk", overworld, x + 16, GroundLevel, 0, 0},
+		{"unloaded above top", overworld, x + 16, top, 0, 0},
+		{"at floor", overworld, x, worldMinY, 0, 7},
+		{"below floor with missing sky section", overworld, x, worldMinY - 1, 0, 7},
+		{"last row", overworld, x, top - 1, 3, 5},
+		{"above top", overworld, x, top, 0, 15},
+		{"no sky engine", nether, x, GroundLevel, 14, 0},
+		{"above top without sky engine", nether, x, nether.dim.minY + nether.dim.height, 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			block := tc.world.BlockLightAt(tc.x, tc.y, z)
+			sky := tc.world.SkyLightAt(tc.x, tc.y, z)
+			if block != tc.block || sky != tc.sky {
+				t.Fatalf("block and sky light = %d, %d, want %d, %d", block, sky, tc.block, tc.sky)
+			}
+			for _, darken := range []int{0, 11} {
+				want := uint8(max(int(block), max(int(sky)-darken, 0)))
+				if got := tc.world.rawBrightnessAt(tc.x, tc.y, z, darken); got != want {
+					t.Errorf("raw brightness with sky darkening %d = %d, want %d", darken, got, want)
+				}
+			}
+			if got, want := rawLightAt(tc.world, tc.x, tc.y, z), int(max(block, sky)); got != want {
+				t.Errorf("rawLightAt = %d, want %d", got, want)
+			}
+		})
+	}
+}
+
 func TestLightEntrySize(t *testing.T) {
 	t.Parallel()
 	if got := unsafe.Sizeof(lightEntry{}); got != 16 {
