@@ -66,10 +66,10 @@ func bubbleColumnStateFor(below, occupy uint16) uint16 {
 	return occupy
 }
 
-// bookBubble books a column check unless one is waiting, the one-per-block rule
-// of scheduled ticks.
-func (p *Physics) bookBubble(x, y, z int32, delay int64) {
-	k := blockKey{x, y, z}
+// bookBubble keeps one check per position and block type.
+// vanilla: ScheduledTick.UNIQUE_TICK_HASH
+func (p *Physics) bookBubble(x, y, z int32, block registry.Block, delay int64) {
+	k := blockBook{blockKey{x, y, z}, block}
 	if _, waiting := p.bubbleDue[k]; !waiting {
 		p.bubbleDue[k] = p.now + delay
 	}
@@ -80,7 +80,7 @@ func (p *Physics) bookBubble(x, y, z int32, delay int64) {
 // vanilla: LiquidBlock.onPlace, LiquidBlock.neighborChanged
 func (p *Physics) bubbleWaterChanged(x, y, z int32, state uint16) {
 	if bubbleWaterSource(state) && bubbleEnabler(p.w.BlockAt(x, y-1, z)) {
-		p.bookBubble(x, y, z, bubbleWaterDelay)
+		p.bookBubble(x, y, z, registry.BlockWater, bubbleWaterDelay)
 	}
 }
 
@@ -91,7 +91,7 @@ func (p *Physics) bubbleShapeUpdate(x, y, z int32, state uint16, toward int) {
 	switch {
 	case bubbleWaterSource(state):
 		if toward == dirDown && bubbleEnabler(p.w.BlockAt(x, y-1, z)) {
-			p.bookBubble(x, y, z, bubbleWaterDelay)
+			p.bookBubble(x, y, z, registry.BlockWater, bubbleWaterDelay)
 		}
 	case state == bubbleUpState || state == bubbleDownState:
 		p.scheduleFluid(x, y, z)
@@ -101,14 +101,14 @@ func (p *Physics) bubbleShapeUpdate(x, y, z int32, state uint16, toward int) {
 		survives := below == bubbleUpState || below == bubbleDownState || bubbleEnabler(below)
 		neighbourIsColumn := neighbour == bubbleUpState || neighbour == bubbleDownState
 		if !survives || toward == dirDown || toward == dirUp && !neighbourIsColumn && bubbleCanOccupy(neighbour) {
-			p.bookBubble(x, y, z, bubbleColumnDelay)
+			p.bookBubble(x, y, z, registry.BlockBubbleColumn, bubbleColumnDelay)
 		}
 	}
 }
 
 // bubbleTicks runs the column checks that have come due, in due order.
 func (p *Physics) bubbleTicks(changes *[]BlockChange) {
-	var due []blockKey
+	var due []blockBook
 	for k, at := range p.bubbleDue {
 		if at <= p.now {
 			due = append(due, k)
@@ -122,27 +122,34 @@ func (p *Physics) bubbleTicks(changes *[]BlockChange) {
 		if p.bubbleDue[a] != p.bubbleDue[b] {
 			return p.bubbleDue[a] < p.bubbleDue[b]
 		}
-		if a.x != b.x {
-			return a.x < b.x
+		if a.pos.x != b.pos.x {
+			return a.pos.x < b.pos.x
 		}
-		if a.y != b.y {
-			return a.y < b.y
+		if a.pos.y != b.pos.y {
+			return a.pos.y < b.pos.y
 		}
-		return a.z < b.z
+		if a.pos.z != b.pos.z {
+			return a.pos.z < b.pos.z
+		}
+		return a.block < b.block
 	})
 	for _, k := range due {
 		delete(p.bubbleDue, k)
 	}
 	for _, k := range due {
-		p.updateBubbleColumn(k.x, k.y, k.z, changes)
+		x, y, z := k.pos.x, k.pos.y, k.pos.z
+		state := p.w.BlockAt(x, y, z)
+		// vanilla: ServerLevel.tickBlock
+		if registry.BlockOf(state) == k.block {
+			p.updateBubbleColumn(x, y, z, state, changes)
+		}
 	}
 }
 
 // updateBubbleColumn rewrites the cell and the water run above it from the
 // block below.
 // vanilla: BubbleColumnBlock.updateColumn
-func (p *Physics) updateBubbleColumn(x, y, z int32, changes *[]BlockChange) {
-	occupy := p.w.BlockAt(x, y, z)
+func (p *Physics) updateBubbleColumn(x, y, z int32, occupy uint16, changes *[]BlockChange) {
 	if !bubbleCanOccupy(occupy) {
 		return
 	}
