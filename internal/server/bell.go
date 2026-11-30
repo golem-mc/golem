@@ -1,8 +1,6 @@
 package server
 
 import (
-	"slices"
-
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/effect"
 	"github.com/golem-mc/golem/internal/server/entity"
@@ -21,9 +19,8 @@ const (
 	bellHearRadius     = 32
 )
 
-// bellRung starts the swing of a bell that took a ring block event and
-// refreshes its raider list. Runs where the block event is applied, with no
-// lock held.
+// bellRung starts a bell's swing and refreshes its nearby mob cache.
+// Runs where the block event is applied, with no lock held.
 // vanilla: BellBlockEntity.triggerEvent, updateEntities
 func (s *Server) bellRung(w *world.World, x, y, z int32) {
 	be := w.EnsureBlockEntity(x, y, z, world.KindBell)
@@ -34,7 +31,7 @@ func (s *Server) bellRung(w *world.World, x, y, z int32) {
 	var search bool
 	be.UseLive(func(b *world.BlockEntity) {
 		b.Bell.ResonationTicks, b.Bell.Ticks, b.Bell.Shaking = 0, 0, true
-		search = now > b.Bell.SearchedAt+bellSearchEvery || b.Bell.Raiders == nil
+		search = now > b.Bell.SearchedAt+bellSearchEvery || b.Bell.NearbyMobs == nil
 		if search {
 			b.Bell.SearchedAt = now
 		}
@@ -42,21 +39,18 @@ func (s *Server) bellRung(w *world.World, x, y, z int32) {
 	if !search {
 		return
 	}
-	raiders := []uuid.UUID{}
+	nearby := []uuid.UUID{}
 	s.mobsMu.Lock()
 	for m, ent := range s.herdOf(w).book {
-		if !entity.IsRaiderType(m.Type) {
-			continue
-		}
 		minX, minY, minZ, maxX, maxY, maxZ := m.BlastBox()
 		if maxX >= float64(x-bellSearchRadius) && minX <= float64(x+1+bellSearchRadius) &&
 			maxY >= float64(y-bellSearchRadius) && minY <= float64(y+1+bellSearchRadius) &&
 			maxZ >= float64(z-bellSearchRadius) && minZ <= float64(z+1+bellSearchRadius) {
-			raiders = append(raiders, ent.uuid)
+			nearby = append(nearby, ent.uuid)
 		}
 	}
 	s.mobsMu.Unlock()
-	be.UseLive(func(b *world.BlockEntity) { b.Bell.Raiders = raiders })
+	be.UseLive(func(b *world.BlockEntity) { b.Bell.NearbyMobs = nearby })
 }
 
 // tickBell advances a bell's swing and resonance: from tick 5 of a swing a
@@ -64,7 +58,7 @@ func (s *Server) bellRung(w *world.World, x, y, z int32) {
 // raider within 48 blocks glows.
 // vanilla: BellBlockEntity.serverTick
 func (s *Server) tickBell(dim *dimension, be *world.BlockEntity) {
-	var raiders []uuid.UUID
+	var nearby []uuid.UUID
 	var check, ending bool
 	be.UseLive(func(b *world.BlockEntity) {
 		bell := &b.Bell
@@ -77,7 +71,7 @@ func (s *Server) tickBell(dim *dimension, be *world.BlockEntity) {
 		check = bell.Ticks >= bellTicksBeforeRes && bell.ResonationTicks == 0
 		ending = bell.Resonating && bell.ResonationTicks >= bellResonateTicks
 		if check || ending {
-			raiders = slices.Clone(bell.Raiders)
+			nearby = bell.NearbyMobs
 		}
 	})
 	if !check && !ending {
@@ -98,9 +92,9 @@ func (s *Server) tickBell(dim *dimension, be *world.BlockEntity) {
 	const glowing = registry.MobEffectGlowing
 	s.lockTick(&s.mobsMu)
 	herd := dim.mobs
-	for _, id := range raiders {
+	for _, id := range nearby {
 		m := herd.byUUID[id]
-		if m == nil {
+		if m == nil || !m.Type.InTag(registry.EntityTypeTagIDRaiders) {
 			continue
 		}
 		if check && within(m, bellHearRadius) {
