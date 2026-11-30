@@ -77,6 +77,64 @@ func TestAddItemMergesThenFillsAndReportsIntoEmpty(t *testing.T) {
 	}
 }
 
+type emptyProbeBlock struct {
+	testBlock
+	filledReads int
+}
+
+func (b *emptyProbeBlock) Filled() uint64 {
+	b.filledReads++
+	return b.testBlock.Filled()
+}
+
+func TestAddOneItemChecksEmptinessOnlyForAnEmptySlot(t *testing.T) {
+	stone := item(t, "minecraft:stone", 32)
+	dirt := item(t, "minecraft:dirt", 12)
+	full := item(t, "minecraft:stone", 64)
+	for _, tc := range []struct {
+		name        string
+		slots       [5]protocol.ItemStack
+		moved       bool
+		intoEmpty   bool
+		filledReads int
+		counts      [5]int32
+	}{
+		{
+			name: "empty hopper", moved: true, intoEmpty: true,
+			filledReads: 1, counts: [5]int32{1},
+		},
+		{
+			name: "empty slot beside incompatible stack", slots: [5]protocol.ItemStack{dirt}, moved: true,
+			filledReads: 1, counts: [5]int32{12, 1},
+		},
+		{
+			name: "merge", slots: [5]protocol.ItemStack{stone}, moved: true,
+			counts: [5]int32{33},
+		},
+		{
+			name: "refused", slots: [5]protocol.ItemStack{full, full, full, full, full},
+			counts: [5]int32{64, 64, 64, 64, 64},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			hopper := &emptyProbeBlock{kind: KindHopper, slots: tc.slots[:]}
+			incoming := stone
+			moved, intoEmpty := addOneItem(hopper, &incoming, protocol.FaceTop, true)
+			if moved != tc.moved || intoEmpty != tc.intoEmpty {
+				t.Errorf("addOneItem = (%v, %v), want (%v, %v)", moved, intoEmpty, tc.moved, tc.intoEmpty)
+			}
+			for slot, want := range tc.counts {
+				if got := hopper.Slot(slot).Count; got != want {
+					t.Errorf("slot %d count = %d, want %d", slot, got, want)
+				}
+			}
+			if hopper.filledReads != tc.filledReads {
+				t.Errorf("Filled called %d times, want %d", hopper.filledReads, tc.filledReads)
+			}
+		})
+	}
+}
+
 func BenchmarkAddOneToOccupiedHopper(b *testing.B) {
 	hopper := &testBlock{kind: KindHopper, slots: make([]protocol.ItemStack, 5)}
 	one, full := item(b, "minecraft:stone", 1), item(b, "minecraft:stone", 32)
