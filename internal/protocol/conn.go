@@ -395,6 +395,13 @@ func (c *Conn) WritePacketsRaw(n int, at func(i int) (int32, []byte, *CachedPack
 			if err != nil {
 				return err
 			}
+			if c.encrypter == nil && batch.Len() == 0 && (len(packet) >= batchFlushSize || i == n-1) {
+				c.traceOut(packetID, len(data))
+				if err := c.writeFrames(packet); err != nil {
+					return err
+				}
+				continue
+			}
 			batch.PutRaw(packet)
 		} else {
 			f.id.Reset()
@@ -479,7 +486,7 @@ func (f *frame) deflate(data []byte, bodyLen int) ([]byte, error) {
 
 // writeFrames writes framed bytes under a fresh deadline: a client that stops
 // reading must not be able to block us forever. The caller holds writeMu and
-// owns b, which encryption modifies in place.
+// must own b if encryption is enabled, since the cipher modifies it in place.
 func (c *Conn) writeFrames(b []byte) error {
 	if err := c.conn.SetWriteDeadline(time.Now().Add(writeTimeout)); err != nil {
 		return err

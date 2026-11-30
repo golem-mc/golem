@@ -1,6 +1,7 @@
 package protocol_test
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"net"
 	"testing"
@@ -74,6 +75,35 @@ func BenchmarkWritePackets(b *testing.B) {
 			b.SetBytes(count * int64(len(payload)))
 			for b.Loop() {
 				if err := conn.WritePackets(count, at); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+// BenchmarkCachedBatchChunk measures writes of already-framed chunk packets.
+func BenchmarkCachedBatchChunk(b *testing.B) {
+	const payloadSize = 100 << 10
+	for _, count := range []int{1, 8} {
+		b.Run(fmt.Sprintf("%d", count), func(b *testing.B) {
+			conn := protocol.NewConn(discardConn{})
+			packets := make([]*protocol.CachedPacket, count)
+			for i := range packets {
+				payload := make([]byte, payloadSize)
+				payload[0] = byte(i)
+				packets[i] = protocol.NewCachedPacket(protocol.IDPlayChunkData, payload)
+				if err := conn.WriteCachedPacket(packets[i]); err != nil {
+					b.Fatal(err)
+				}
+			}
+			at := func(i int) (int32, []byte, *protocol.CachedPacket, bool) {
+				return 0, nil, packets[i], false
+			}
+			b.ReportAllocs()
+			b.SetBytes(int64(count * payloadSize))
+			for b.Loop() {
+				if err := conn.WritePacketsRaw(count, at); err != nil {
 					b.Fatal(err)
 				}
 			}
