@@ -470,7 +470,8 @@ func (s *Server) hopperSuck(w *world.World, self blockEntitySlots, stamp world.C
 		return false, nil, false, nil, nil
 	}
 	x0, y0, z0, x1, y1, z1 := b.HopperSuckBox()
-	for _, it := range s.itemEntitiesIn(w, x0, y0, z0, x1, y1, z1) {
+	var buf [64]*itemEntity
+	for _, it := range s.itemEntitiesIn(buf[:0], w, x0, y0, z0, x1, y1, z1) {
 		if it.item.Stack.Empty() {
 			continue
 		}
@@ -543,18 +544,17 @@ func itemChunkArea(minX, minZ, maxX, maxZ float64) chunkArea {
 	}
 }
 
-// itemEntitiesIn gathers w's live item entities whose boxes reach into the
-// box under the items lock, in the order vanilla visits entity sections
-// (lower X first, then Z, then Y) and by registration within a section.
+// itemEntitiesIn appends w's live item entities that intersect the box to
+// dst[:0], in section order (X, Z, Y) and by registration within each section.
 // vanilla: EntitySectionStorage.forEachAccessibleNonEmptySection
-func (s *Server) itemEntitiesIn(w *world.World, minX, minY, minZ, maxX, maxY, maxZ float64) []*itemEntity {
+func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, minZ, maxX, maxY, maxZ float64) []*itemEntity {
+	found := dst[:0]
 	if minX >= maxX || minY >= maxY || minZ >= maxZ {
-		return nil
+		return found
 	}
 	area := itemChunkArea(minX, minZ, maxX, maxZ)
 	s.itemsMu.Lock()
 	defer s.itemsMu.Unlock()
-	var found []*itemEntity
 	for pos := range area.each {
 		for it := range s.itemChunks.In(pos) {
 			if it.w != w || it.item.Dead {
