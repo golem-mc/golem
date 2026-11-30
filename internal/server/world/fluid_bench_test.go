@@ -10,6 +10,27 @@ var fluidWallSink bool
 var fluidCollisionSink *fluidCollision
 var fluidSlopeSink int
 
+func BenchmarkLavaNeighborWake(b *testing.B) {
+	w := newTestWorld(b, NewFlatGenerator())
+	b.Cleanup(func() { w.Close() })
+	w.Acquire(ChunkPos{})
+	w.FlushLighting()
+	const x, y, z = 8, 80, 8
+	if !w.SetBlock(x, y, z, lavaByLevel[0]) {
+		b.Fatal("could not place the lava source")
+	}
+	p := NewPhysics(w)
+	var changes []BlockChange
+	p.blockNeighborChanged(x, y, z, stoneState, &changes)
+	b.ReportAllocs()
+	for b.Loop() {
+		p.blockNeighborChanged(x, y, z, stoneState, &changes)
+	}
+	if len(changes) != 0 || len(p.fluidBooked) != 1 {
+		b.Fatalf("got %d changes and %d fluid bookings, want zero changes and one booking", len(changes), len(p.fluidBooked))
+	}
+}
+
 func BenchmarkFluidWall(b *testing.B) {
 	for _, tc := range []struct {
 		name     string

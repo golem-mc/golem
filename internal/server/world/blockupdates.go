@@ -55,7 +55,7 @@ func (p *Physics) blockNeighborChanged(x, y, z int32, old uint16, changes *[]Blo
 	state := p.w.BlockAt(x, y, z)
 	block := registry.BlockOf(state)
 	if fs := fluidHolding(state); fs.kind != fluidNone && !fluidContainer(state) {
-		if fs.kind != fluidLava || p.shouldSpreadLiquid(x, y, z, changes) {
+		if fs.kind != fluidLava || p.shouldSpreadLiquid(x, y, z, fs, changes) {
 			p.bookFluid(x, y, z, fs)
 		}
 		return

@@ -255,6 +255,56 @@ func TestWaterOnFlowingLavaBecomesCobblestone(t *testing.T) {
 	}
 }
 
+// vanilla: LiquidBlock.onPlace, LiquidBlock.neighborChanged, LiquidBlock.shouldSpreadLiquid
+func TestLavaHardensOnFirstMatchingNeighbor(t *testing.T) {
+	t.Parallel()
+	for _, wake := range []struct {
+		name    string
+		dx      int32
+		updates BlockUpdates
+	}{
+		{"placement", 0, BlockUpdates{OnPlace: true}},
+		{"neighbor change", 1, BlockUpdates{Neighbors: true}},
+	} {
+		t.Run(wake.name, func(t *testing.T) {
+			for _, tc := range []struct {
+				name                string
+				level               int
+				floor, north, south uint16
+				want                registry.Block
+			}{
+				{"source beside water", 0, stoneState, waterByLevel[0], airState, registry.BlockObsidian},
+				{"flow beside water", 2, stoneState, waterByLevel[0], airState, registry.BlockCobblestone},
+				{"blue ice before water over soul soil", 0, soulSoilState, blueIceState, waterByLevel[0], registry.BlockBasalt},
+				{"blue ice before water over stone", 0, stoneState, blueIceState, waterByLevel[0], registry.BlockObsidian},
+				{"water before blue ice over soul soil", 0, soulSoilState, waterByLevel[0], blueIceState, registry.BlockObsidian},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					w := newTestWorld(t, NewFlatGenerator())
+					t.Cleanup(func() { w.Close() })
+					w.Acquire(ChunkPos{})
+					const x, y, z = 8, 80, 8
+					w.SetBlock(x, y-1, z, tc.floor)
+					w.SetBlock(x, y, z-1, tc.north)
+					w.SetBlock(x, y, z+1, tc.south)
+					w.SetBlock(x, y, z, lavaByLevel[tc.level])
+					if wake.dx != 0 {
+						w.SetBlock(x+wake.dx, y, z, stoneState)
+					}
+					p := NewPhysics(w)
+					_, effects, _ := p.NotifyBlockSet(x+wake.dx, y, z, airState, wake.updates)
+					if got := w.BlockAt(x, y, z); got != tc.want.DefaultState() {
+						t.Errorf("lava cell = %d, want %d", got, tc.want.DefaultState())
+					}
+					if len(effects) != 1 || effects[0].LevelEvent != 1501 || effects[0].X != x || effects[0].Y != y || effects[0].Z != z {
+						t.Errorf("effects = %+v, want one lava fizz at (%d, %d, %d)", effects, x, y, z)
+					}
+				})
+			}
+		})
+	}
+}
+
 // TestLavaPouringOntoWaterBecomesStone checks the third way the fluids meet:
 // lava that pours down onto water turns the water to stone, which is why a
 // lava cascade over a pool builds a floor of stone under itself.

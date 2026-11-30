@@ -2046,8 +2046,8 @@ func (p *Physics) updateAsNeighborBody(x, y, z int32, changes *[]BlockChange, pl
 	p.bubbleWaterChanged(x, y, z, state)
 	fs := fluidHolding(state)
 	if fs.kind != fluidNone && !fluidContainer(state) {
-		if fs.kind == fluidLava && !p.shouldSpreadLiquid(x, y, z, changes) {
-			return // the lava met water: obsidian, cobblestone or basalt at once
+		if fs.kind == fluidLava && !p.shouldSpreadLiquid(x, y, z, fs, changes) {
+			return
 		}
 		p.bookFluid(x, y, z, fs)
 		return
@@ -3049,18 +3049,10 @@ func (p *Physics) spreadTo(x, y, z int32, state uint16, target fluidState, from 
 	p.setShaped(x, y, z, target.createLegacy(), changes)
 }
 
-// shouldSpreadLiquid is lava's wake check: water beside or above (in a
-// container too) makes obsidian over a source and cobblestone over a flow, with
-// the fizz; soul soil below and blue ice beside make basalt. Water has no such
-// check. The write runs the flags-3 shape pass, so an observer hears it.
-// vanilla: LiquidBlock.shouldSpreadLiquid, Level.setBlock
-func (p *Physics) shouldSpreadLiquid(x, y, z int32, changes *[]BlockChange) bool {
-	state := p.w.BlockAt(x, y, z)
-	fs := fluidHolding(state)
-	if fs.kind != fluidLava {
-		return true
-	}
-	overSoulSoil := p.w.BlockAt(x, y-1, z) == soulSoilState
+// shouldSpreadLiquid reports whether a lava wake leaves the fluid in place.
+// vanilla: LiquidBlock.shouldSpreadLiquid
+func (p *Physics) shouldSpreadLiquid(x, y, z int32, fs fluidState, changes *[]BlockChange) bool {
+	checkedFloor := false
 	// Up, then north, south, west, east; the first water, or soul soil with
 	// blue ice, wins.
 	for _, d := range [5][3]int32{{0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}} {
@@ -3072,8 +3064,11 @@ func (p *Physics) shouldSpreadLiquid(x, y, z int32, changes *[]BlockChange) bool
 			}
 			return p.lavaHardens(x, y, z, made, [3]int32{x + d[0], y + d[1], z + d[2]}, changes)
 		}
-		if overSoulSoil && ns == blueIceState {
-			return p.lavaHardens(x, y, z, basaltState, [3]int32{x + d[0], y + d[1], z + d[2]}, changes)
+		if ns == blueIceState && !checkedFloor {
+			if p.w.BlockAt(x, y-1, z) == soulSoilState {
+				return p.lavaHardens(x, y, z, basaltState, [3]int32{x + d[0], y + d[1], z + d[2]}, changes)
+			}
+			checkedFloor = true
 		}
 	}
 	return true
