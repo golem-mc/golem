@@ -59,6 +59,20 @@ func BenchmarkSurvivalBlockBreak(b *testing.B) {
 	}
 }
 
+// BenchmarkMiningProgress measures one survival dig's progress calculation.
+func BenchmarkMiningProgress(b *testing.B) {
+	s, w := newCommandBenchServer(b, 0)
+	c := newBlockBreakClients(b, s, w, 1)[0]
+	stone := registry.BlockStone.DefaultState()
+	want := c.destroyProgress(stone)
+	b.ReportAllocs()
+	for b.Loop() {
+		if got := c.destroyProgress(stone); got != want {
+			b.Fatalf("destroy progress = %g, want %g", got, want)
+		}
+	}
+}
+
 // BenchmarkCreativeBlockBreak breaks stone in creative with seven observers
 // while the tick loop is running, so block changes queue for the tick's flush.
 func BenchmarkCreativeBlockBreak(b *testing.B) {

@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
@@ -731,9 +732,12 @@ func (c *client) destroyProgress(state uint16) float32 {
 		return 0
 	}
 	pos := c.player.Position()
+	dims := c.dims(c.player.Appearance().Pose)
+	_, eyesInWater, _ := entity.BoxInWater(c.theWorld(), pos.X, pos.Y, pos.Z,
+		dims.Width, dims.Height, pos.Y+dims.EyeHeight)
 	haste, fatigue := rules.DigEffects(c.player.Effects())
 	d := rules.Digger{
-		EyesInWater: c.habitat(pos).EyesInWater, OnGround: pos.OnGround,
+		EyesInWater: eyesInWater, OnGround: pos.OnGround,
 		Haste: haste, MiningFatigue: fatigue,
 	}
 	c.player.Inventory(func(inv *player.Inventory) {

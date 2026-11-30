@@ -2,13 +2,13 @@ package tools
 
 import (
 	"fmt"
-	"github.com/golem-mc/golem/internal/server/servertest"
 	"testing"
 	"time"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -256,6 +256,54 @@ func TestADelayedDigBreaksAtItsOwnPace(t *testing.T) {
 		t.Errorf("block after the tick finished the dig = %d, want air", got)
 	}
 	servertest.ExpectOneDroppedItem(t, srv, "minecraft:oak_leaves")
+}
+
+// TestSubmergedMiningSlowsOnlyWithEyesInWater counts the click as the first
+// share of 8/45 for stone with a diamond pickaxe. Submerging the eyes scales
+// that share by 0.2, so the break takes 29 shares instead of 6.
+// vanilla: Player.getDestroySpeed, ServerPlayerGameMode.incrementDestroyProgress
+func TestSubmergedMiningSlowsOnlyWithEyesInWater(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name        string
+		waterHeight int32
+		ticks       int
+	}{
+		{"feet only", 1, 5},
+		{"eyes submerged", 2, 28},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Digger", func(s *server.Server) {
+				servertest.FreezeUntilHeld(t, s)
+			})
+			servertest.HoldTicks(t, srv)
+			c.MoveToGround(0.5, 64, 0.5, true)
+			srv.GiveSlot("Digger", player.HotbarSlot, servertest.ItemStack(t, "minecraft:diamond_pickaxe", 1))
+			water := registry.BlockWater.DefaultState()
+			for y := int32(64); y < 64+tc.waterHeight; y++ {
+				if !srv.SetBlock(0, y, 0, water) {
+					t.Fatalf("could not place water at y=%d", y)
+				}
+			}
+			x, y, z := servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2]
+			stone := registry.BlockStone.DefaultState()
+			if !srv.SetBlock(x, y, z, stone) {
+				t.Fatal("could not place the stone")
+			}
+			c.Settle()
+			servertest.RunTicks(t, srv, 1)
+
+			c.StartDigging(x, y, z)
+			c.StopDigging(x, y, z)
+			c.Settle()
+			servertest.RunTicks(t, srv, tc.ticks-1)
+			if got := srv.BlockAt(x, y, z); got != stone {
+				t.Fatalf("after %d ticks, got block %d, want stone (%d)", tc.ticks-1, got, stone)
+			}
+			servertest.RunTicks(t, srv, 1)
+			servertest.ExpectAir(t, srv, servertest.DigTarget)
+		})
+	}
 }
 
 // TestUseItemAnswersItsSequence pins the Use Item packet's sequence being
