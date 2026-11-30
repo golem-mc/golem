@@ -602,9 +602,8 @@ func applyEndCrystalTag(ent *endCrystalEntity, compound nbt.Compound) {
 	ent.crystal.Silent = nbt.BoolField(compound, "Silent")
 	ent.custom = customNameOfTag(compound)
 	ent.look = entityLookOf(compound)
-	if _, named := compound["ShowBottom"]; named {
-		ent.crystal.ShowBottom = nbt.BoolField(compound, "ShowBottom")
-	}
+	showBottom, numeric := nbt.ByteField(compound, "ShowBottom")
+	ent.crystal.ShowBottom = !numeric || showBottom != 0
 	ent.crystal.Beam = nil
 	if beam, ok := nbt.Get[nbt.IntArray](compound, "beam_target"); ok && len(beam) == 3 {
 		ent.crystal.Beam = &[3]int32{beam[0], beam[1], beam[2]}
