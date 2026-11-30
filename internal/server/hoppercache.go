@@ -27,7 +27,8 @@ func hopperRefresh(w *world.World, cache *world.HopperTargetCache, x, y, z int32
 		case singleTarget:
 			cache.Entities[0] = target.be
 		case *pairTarget:
-			cache.Entities = target.bes
+			cache.Entities = *target
+			cache.Pair = (*[2]*world.BlockEntity)(target)
 		case *composterTarget:
 			cache.Composter = true
 		}
@@ -40,8 +41,8 @@ func (s *Server) hopperTarget(w *world.World, cache *world.HopperTargetCache, x,
 		// Each view carries the effects of exactly one attempt.
 		return &composterTarget{x: x, y: y, z: z}
 	}
-	if cache.Entities[1] != nil {
-		return &pairTarget{bes: cache.Entities}
+	if cache.Pair != nil {
+		return (*pairTarget)(cache.Pair)
 	}
 	if cache.Entities[0] != nil {
 		return singleTarget{cache.Entities[0]}

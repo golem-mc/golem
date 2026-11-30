@@ -96,7 +96,7 @@ type singleTarget struct{ be *world.BlockEntity }
 
 // pairTarget keeps the double chest's right half first.
 // vanilla: ChestBlock.getContainer
-type pairTarget struct{ bes [2]*world.BlockEntity }
+type pairTarget [2]*world.BlockEntity
 
 // containerMove carries a hopper move by value across target dispatch. Cold
 // callers can supply fn; the hopper path needs no escaping callback or slot box.
@@ -139,8 +139,8 @@ func (t singleTarget) use(w *world.World, move containerMove) (moved bool) {
 }
 
 func (t *pairTarget) use(w *world.World, move containerMove) (moved bool) {
-	t.bes[0].UseLive(func(right *world.BlockEntity) {
-		t.bes[1].UseLive(func(left *world.BlockEntity) {
+	t[0].UseLive(func(right *world.BlockEntity) {
+		t[1].UseLive(func(left *world.BlockEntity) {
 			moved = applyContainerMove(move, doubleChestSlots(right, left, w), right)
 		})
 	})
@@ -148,13 +148,13 @@ func (t *pairTarget) use(w *world.World, move containerMove) (moved bool) {
 }
 
 func (t singleTarget) entity() *world.BlockEntity { return t.be }
-func (t *pairTarget) entity() *world.BlockEntity  { return t.bes[0] }
+func (t *pairTarget) entity() *world.BlockEntity  { return t[0] }
 
 func (t singleTarget) sync(s *Server, w *world.World) {
 	s.syncContainerViewers(w, t.be.X, t.be.Y, t.be.Z)
 }
 func (t *pairTarget) sync(s *Server, w *world.World) {
-	for _, be := range t.bes {
+	for _, be := range t {
 		singleTarget{be}.sync(s, w)
 	}
 }
@@ -172,7 +172,7 @@ func (t singleTarget) settle(s *Server, w *world.World) {
 	}
 }
 func (t *pairTarget) settle(s *Server, w *world.World) {
-	for _, be := range t.bes {
+	for _, be := range t {
 		singleTarget{be}.settle(s, w)
 	}
 }
@@ -269,7 +269,7 @@ func blockContainerAt(w *world.World, x, y, z int32) containerTarget {
 		right := containerBlockEntity(w, first[0], first[1], first[2])
 		left := containerBlockEntity(w, second[0], second[1], second[2])
 		if right != nil && left != nil {
-			return &pairTarget{bes: [2]*world.BlockEntity{right, left}}
+			return &pairTarget{right, left}
 		}
 	}
 	return singleTarget{be}
