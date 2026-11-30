@@ -9,6 +9,38 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
+func TestHopperReusesDoubleChestTargetUntilPartnerChanges(t *testing.T) {
+	s, w := newBlockBenchServer(t, 0)
+	const x, y, z = -1, 65, 1
+	w.SetBlock(x, y, z, registry.MustState("minecraft:chest", map[string]string{"facing": "north", "type": "left"}))
+	w.SetBlock(x+1, y, z, registry.MustState("minecraft:chest", map[string]string{"facing": "north", "type": "right"}))
+	w.EnsureBlockEntity(x, y, z, world.KindChest)
+	right := w.EnsureBlockEntity(x+1, y, z, world.KindChest)
+	var cache world.HopperTargetCache
+	stamp := w.ContainerStamp(x, z)
+
+	hopperRefresh(w, &cache, x, y, z, stamp, 0)
+	first := s.hopperTarget(w, &cache, x, y, z)
+	if first == nil || first.entity() != right {
+		t.Fatal("target did not resolve with the right half first")
+	}
+	hopperRefresh(w, &cache, x, y, z, stamp, 0)
+	if next := s.hopperTarget(w, &cache, x, y, z); next != first {
+		t.Fatal("cached lookup built a new target for the same halves")
+	}
+
+	w.RemoveBlockEntity(x+1, y, z)
+	replacement := w.EnsureBlockEntity(x+1, y, z, world.KindChest)
+	hopperRefresh(w, &cache, x, y, z, stamp, 0)
+	refreshed := s.hopperTarget(w, &cache, x, y, z)
+	if refreshed == nil || refreshed == first || refreshed.entity() != replacement {
+		t.Fatal("partner replacement did not resolve a new target")
+	}
+	if first.entity() != right {
+		t.Fatal("refresh changed the target returned before the replacement")
+	}
+}
+
 func TestHopperItemBoxGrowsInSectionAndRegistrationOrder(t *testing.T) {
 	s := &Server{}
 	w := new(world.World)

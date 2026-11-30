@@ -25,9 +25,9 @@ func hopperRefresh(w *world.World, cache *world.HopperTargetCache, x, y, z int32
 		}
 		switch target := blockContainerAt(w, x, y, z).(type) {
 		case singleTarget:
-			cache.Entities[0] = target.be
+			cache.Entity = target.be
 		case *pairTarget:
-			cache.Entities = target.bes
+			cache.Pair = (*[2]*world.BlockEntity)(target)
 		case *composterTarget:
 			cache.Composter = true
 		}
@@ -40,11 +40,11 @@ func (s *Server) hopperTarget(w *world.World, cache *world.HopperTargetCache, x,
 		// Each view carries the effects of exactly one attempt.
 		return &composterTarget{x: x, y: y, z: z}
 	}
-	if cache.Entities[1] != nil {
-		return &pairTarget{bes: cache.Entities}
+	if cache.Pair != nil {
+		return (*pairTarget)(cache.Pair)
 	}
-	if cache.Entities[0] != nil {
-		return singleTarget{cache.Entities[0]}
+	if cache.Entity != nil {
+		return singleTarget{cache.Entity}
 	}
 	return s.entityContainerAt(w, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, nil)
 }
@@ -55,14 +55,18 @@ func (s *Server) hopperTarget(w *world.World, cache *world.HopperTargetCache, x,
 // failure, where no target is built and the caller must not fall back to loose items.
 // A gated move is never skipped: a listener's refusal is not a fact about the inventories.
 func (s *Server) hopperMove(w *world.World, cache *world.HopperTargetCache, x, y, z int32, move containerMove, slot *moveGate) (target containerTarget, moved, skipped bool) {
-	blockContainer := cache.Entities[0] != nil || cache.Composter
+	blockContainer := cache.Entity != nil || cache.Pair != nil || cache.Composter
 	var versions [2]uint64
 	var self uint64
 	if blockContainer && slot == nil {
 		// Read before the locked attempt: a concurrent write after it must force
 		// another attempt rather than be recorded as a failure for the new contents.
 		self = move.self.be.InventoryVersion()
-		for i, be := range cache.Entities {
+		entities := [2]*world.BlockEntity{cache.Entity}
+		if cache.Pair != nil {
+			entities = *cache.Pair
+		}
+		for i, be := range entities {
 			if be != nil {
 				versions[i] = be.InventoryVersion()
 			}

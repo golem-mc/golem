@@ -54,7 +54,8 @@ type HopperTargetCache struct {
 	Partner      [2]int32
 	PartnerStamp ContainerStamp
 	Paired       bool
-	Entities     [2]*BlockEntity
+	Entity       *BlockEntity
+	Pair         *[2]*BlockEntity // immutable so returned targets survive cache refreshes
 	Composter    bool
 	MouthBlocked bool
 	Failed       bool

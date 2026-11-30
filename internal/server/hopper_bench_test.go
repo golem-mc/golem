@@ -206,7 +206,7 @@ func BenchmarkHopperCachedFailedPull(b *testing.B) {
 			w.FlushLighting()
 			age := int64(0)
 			s.tickHopper(w, be, age)
-			if c.pair && be.HopperTargets.Pull.Entities[1] == nil {
+			if c.pair && be.HopperTargets.Pull.Pair == nil {
 				b.Fatal("double chest did not resolve")
 			}
 			b.ReportAllocs()
@@ -246,7 +246,7 @@ func BenchmarkHopperPullFromDoubleChest(b *testing.B) {
 		if be.FilledSlots() != 1 {
 			b.Fatal("the hopper did not pull the item")
 		}
-		if be.HopperTargets.Pull.Entities[1] == nil {
+		if be.HopperTargets.Pull.Pair == nil {
 			b.Fatal("double chest did not resolve")
 		}
 	}
