@@ -24,8 +24,12 @@ func sameForm(a, b []byte) bool {
 }
 
 // ownUpdateGensMatch reports whether every UpdateTag-bearing modelled entity
-// in the chunk still has the useGen recorded in want. The caller holds w.mu.
+// in the chunk still has the useGen recorded in want. The caller holds w.mu
+// and has checked entityGen, so the set of entities is unchanged.
 func (c *Chunk) ownUpdateGensMatch(want []uint64) bool {
+	if len(want) == 0 {
+		return true
+	}
 	i := 0
 	for _, key := range c.entityOrder {
 		be := c.entities[key]
