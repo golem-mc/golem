@@ -3,6 +3,7 @@ package server
 import (
 	"maps"
 	"slices"
+	"sync"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/command"
@@ -235,7 +236,9 @@ func (s *Server) seatPoint(w *world.World, identity uuid.UUID) (seatVehicle, boo
 		return seatVehicle{id, ent, x, y, z}, true
 	}
 	s.mobsMu.Unlock()
-	for _, e := range (worldScope{srv: s}).Entities(command.EntityQuery{UUID: &identity, Dimension: dim.name}) {
+	// Only the world query needs a heap copy of the UUID.
+	queryID := identity
+	for _, e := range (worldScope{srv: s}).Entities(command.EntityQuery{UUID: &queryID, Dimension: dim.name}) {
 		snap, ok := e.(*entitySnapshot)
 		if !ok {
 			continue
@@ -276,18 +279,18 @@ func (s *Server) bodySeatY(snap *entitySnapshot) float64 {
 	return snap.box[4]
 }
 
-// seatedBaseIDs are the passengers a body's own seating holds, which the
-// fixture riders follow in a Set Passengers list.
-func (s *Server) seatedBaseIDs(identity uuid.UUID, ref any) []int32 {
+// appendSeatedBaseIDs adds the passengers a body's own seating holds before
+// the fixture riders in a Set Passengers list.
+func (s *Server) appendSeatedBaseIDs(ids []int32, identity uuid.UUID, ref any) []int32 {
 	switch ref := ref.(type) {
 	case *mobEntity:
 		s.mobsMu.Lock()
 		defer s.mobsMu.Unlock()
-		return ref.mob.PassengerIDs()
+		return ref.mob.AppendPassengerIDs(ids)
 	case *fixtureEntity:
 		s.fixturesMu.Lock()
 		defer s.fixturesMu.Unlock()
-		ids := cushionRiderIDs(ref)
+		ids = appendCushionRiderIDs(ids, ref)
 		for _, m := range ref.mobRiders {
 			ids = append(ids, m.mob.ID)
 		}
@@ -295,17 +298,17 @@ func (s *Server) seatedBaseIDs(identity uuid.UUID, ref any) []int32 {
 	case *boatEntity:
 		s.boatsMu.Lock()
 		defer s.boatsMu.Unlock()
-		return ref.passengerIDs()
+		return ref.appendPassengerIDs(ids)
 	case *minecartEntity:
 		s.minecartsMu.Lock()
 		defer s.minecartsMu.Unlock()
-		return ref.passengerIDs()
+		return ref.appendPassengerIDs(ids)
 	}
-	return s.hostedMobIDs(identity)
+	return s.appendHostedMobIDs(ids, identity)
 }
 
-// hostedMobIDs are the mobs seated on a body that has no seating of its own.
-func (s *Server) hostedMobIDs(identity uuid.UUID) []int32 {
+// appendHostedMobIDs adds the mobs seated on a body that has no seating of its own.
+func (s *Server) appendHostedMobIDs(ids []int32, identity uuid.UUID) []int32 {
 	s.fixturesMu.Lock()
 	host := s.seatHosts[identity]
 	var mobs []*mobEntity
@@ -313,7 +316,6 @@ func (s *Server) hostedMobIDs(identity uuid.UUID) []int32 {
 		mobs = slices.Clone(host.mobRiders)
 	}
 	s.fixturesMu.Unlock()
-	var ids []int32
 	s.mobsMu.Lock()
 	for _, m := range mobs {
 		ids = append(ids, m.mob.ID)
@@ -331,57 +333,111 @@ type seatGroup struct {
 	riders  []*fixtureEntity
 }
 
+type seatRider struct {
+	ent     *fixtureEntity
+	vehicle uuid.UUID
+	depth   int
+}
+
+// Each pass owns its scratch through the last send, including command-triggered passes.
+type seatScratch struct {
+	riders    []seatRider
+	carriers  []*fixtureEntity
+	groups    []seatGroup
+	parent    map[uuid.UUID]uuid.UUID
+	byVehicle map[uuid.UUID]int
+	ids       []int32
+}
+
+var seatScratchPool = sync.Pool{New: func() any {
+	return &seatScratch{
+		parent:    make(map[uuid.UUID]uuid.UUID),
+		byVehicle: make(map[uuid.UUID]int),
+	}
+}}
+
+func (b *seatScratch) addGroup(g seatGroup) int {
+	i := len(b.groups)
+	if i == cap(b.groups) {
+		b.groups = append(b.groups, g)
+	} else {
+		// A slot outside the current length can still hold a rider buffer.
+		b.groups = b.groups[:i+1]
+		g.riders = b.groups[i].riders
+		b.groups[i] = g
+	}
+	b.byVehicle[g.vehicle] = i
+	return i
+}
+
+func (b *seatScratch) release() {
+	clear(b.riders)
+	clear(b.carriers)
+	for i := range b.groups {
+		riders := b.groups[i].riders
+		clear(riders)
+		b.groups[i] = seatGroup{riders: riders[:0]}
+	}
+	b.riders = b.riders[:0]
+	b.carriers = b.carriers[:0]
+	b.groups = b.groups[:0]
+	b.ids = b.ids[:0]
+	clear(b.parent)
+	clear(b.byVehicle)
+	seatScratchPool.Put(b)
+}
+
 // tickSeats places every fixture rider and mob seated on a fixture, and
 // tells clients each vehicle's passenger list that changed. A rider whose
 // vehicle is gone is let go where it stands.
 // vanilla: Entity.rideTick, Entity.positionRider, Entity.remove (ejectPassengers)
 func (s *Server) tickSeats() {
-	type rider struct {
-		ent     *fixtureEntity
-		vehicle uuid.UUID
-		depth   int
-	}
-	var riders []rider
-	var carriers []*fixtureEntity
+	var scratch *seatScratch
 	s.fixturesMu.Lock()
 	for _, ent := range s.fixtures {
-		if ent.dead {
+		if ent.dead || (ent.vehicle == uuid.Nil && len(ent.mobRiders) == 0) {
 			continue
 		}
+		if scratch == nil {
+			scratch = seatScratchPool.Get().(*seatScratch)
+		}
 		if ent.vehicle != uuid.Nil {
-			riders = append(riders, rider{ent: ent, vehicle: ent.vehicle})
+			scratch.riders = append(scratch.riders, seatRider{ent: ent, vehicle: ent.vehicle})
 		}
 		if len(ent.mobRiders) > 0 {
-			carriers = append(carriers, ent)
+			scratch.carriers = append(scratch.carriers, ent)
 		}
 	}
+	if scratch == nil && len(s.seatHosts) > 0 {
+		scratch = seatScratchPool.Get().(*seatScratch)
+	}
 	for _, host := range s.seatHosts {
-		carriers = append(carriers, host)
+		scratch.carriers = append(scratch.carriers, host)
 	}
 	s.fixturesMu.Unlock()
-	s.ridingFixtures.Store(int32(len(riders)))
-	if len(riders) == 0 && len(carriers) == 0 {
+	if scratch == nil {
+		s.ridingFixtures.Store(0)
 		return
 	}
+	defer scratch.release()
+	riders := scratch.riders
+	s.ridingFixtures.Store(int32(len(riders)))
 
 	// A rider whose vehicle rides too waits for it to be placed.
-	parent := make(map[uuid.UUID]uuid.UUID, len(riders))
 	for _, r := range riders {
-		parent[r.ent.uuid] = r.vehicle
+		scratch.parent[r.ent.uuid] = r.vehicle
 	}
 	for i := range riders {
 		for at := riders[i].vehicle; riders[i].depth < seatDepthLimit; riders[i].depth++ {
-			next, ok := parent[at]
+			next, ok := scratch.parent[at]
 			if !ok {
 				break
 			}
 			at = next
 		}
 	}
-	slices.SortStableFunc(riders, func(a, b rider) int { return a.depth - b.depth })
+	slices.SortStableFunc(riders, func(a, b seatRider) int { return a.depth - b.depth })
 
-	var groups []*seatGroup
-	byVehicle := map[uuid.UUID]*seatGroup{}
 	for _, r := range riders {
 		v, ok := s.seatPoint(r.ent.w, r.vehicle)
 		if !ok {
@@ -396,24 +452,21 @@ func (s *Server) tickSeats() {
 		if moved {
 			s.teleportFixture(r.ent, player.Position{X: v.x, Y: v.y, Z: v.z, Yaw: yaw, Pitch: pitch})
 		}
-		g := byVehicle[r.vehicle]
-		if g == nil {
-			g = &seatGroup{vehicle: r.vehicle, id: v.id, w: r.ent.w, ref: v.ref}
-			byVehicle[r.vehicle] = g
-			groups = append(groups, g)
+		i, ok := scratch.byVehicle[r.vehicle]
+		if !ok {
+			i = scratch.addGroup(seatGroup{vehicle: r.vehicle, id: v.id, w: r.ent.w, ref: v.ref})
 		}
+		g := &scratch.groups[i]
 		g.riders = append(g.riders, r.ent)
 	}
-	for _, f := range carriers {
+	for _, f := range scratch.carriers {
 		s.placeMobRiders(f)
-		if byVehicle[f.uuid] == nil {
-			g := &seatGroup{vehicle: f.uuid, id: f.id, w: f.w, ref: f}
-			byVehicle[f.uuid] = g
-			groups = append(groups, g)
+		if _, ok := scratch.byVehicle[f.uuid]; !ok {
+			scratch.addGroup(seatGroup{vehicle: f.uuid, id: f.id, w: f.w, ref: f})
 		}
 	}
-	for _, g := range groups {
-		s.tellSeats(g)
+	for i := range scratch.groups {
+		scratch.ids = s.tellSeats(&scratch.groups[i], scratch.ids[:0])
 	}
 }
 
@@ -488,8 +541,9 @@ func (s *Server) dropEmptyHost(f *fixtureEntity) {
 
 // tellSeats sends the vehicle's Set Passengers when the list differs from
 // the one clients last had.
-func (s *Server) tellSeats(g *seatGroup) {
-	ids := s.seatedBaseIDs(g.vehicle, g.ref)
+func (s *Server) tellSeats(g *seatGroup, scratch []int32) []int32 {
+	ids := s.appendSeatedBaseIDs(scratch, g.vehicle, g.ref)
+	base := len(ids)
 	for _, r := range g.riders {
 		ids = append(ids, r.id)
 	}
@@ -501,28 +555,28 @@ func (s *Server) tellSeats(g *seatGroup) {
 		told = f.seatedIDs
 	}
 	same := slices.Equal(told, ids)
+	var published []int32
 	if !same {
+		// The published list outlives this pass's scratch and is read by pairing.
+		published = slices.Clone(ids)
 		for _, r := range g.riders {
-			r.seatList = ids
+			r.seatList = published
 		}
 		if f, ok := g.ref.(*fixtureEntity); ok {
-			f.seatedIDs = ids
+			f.seatedIDs = published
 		}
 	}
 	s.fixturesMu.Unlock()
 	if same {
-		return
+		return ids
 	}
 	if ent, ok := g.ref.(*mobEntity); ok {
-		fixtureIDs := make([]int32, len(g.riders))
-		for i, r := range g.riders {
-			fixtureIDs[i] = r.id
-		}
 		s.mobsMu.Lock()
-		ent.seatedFixtures = fixtureIDs
+		ent.seatedFixtures = published[base:]
 		s.mobsMu.Unlock()
 	}
-	s.broadcastWorld(g.w, protocol.IDPlaySetPassengers, setPassengersPayload(g.id, ids))
+	s.broadcastWorld(g.w, protocol.IDPlaySetPassengers, setPassengersPayload(g.id, published))
+	return ids
 }
 
 // fixtureRiderIDs are the fixtures riding the body with the entity ID.
@@ -576,10 +630,10 @@ func (s *Server) releaseFixtureRider(ent *fixtureEntity) {
 			m.seatedFixtures = nil
 			s.mobsMu.Unlock()
 		}
-		s.broadcastWorld(w, protocol.IDPlaySetPassengers, setPassengersPayload(g.id, s.seatedBaseIDs(g.vehicle, g.ref)))
+		s.broadcastWorld(w, protocol.IDPlaySetPassengers, setPassengersPayload(g.id, s.appendSeatedBaseIDs(nil, g.vehicle, g.ref)))
 		return
 	}
-	s.tellSeats(g)
+	s.tellSeats(g, nil)
 }
 
 // seatParent is the UUID of the body a fixture or a mob on a fixture rides,
@@ -835,6 +889,6 @@ func (s *Server) releaseMobFromFixture(ent *mobEntity, f *fixtureEntity, tell bo
 			}
 		}
 		s.fixturesMu.Unlock()
-		s.tellSeats(g)
+		s.tellSeats(g, nil)
 	}
 }

@@ -446,9 +446,12 @@ func (s *Server) mountCushion(rider *client, ent *fixtureEntity, force bool) boo
 // cushionRiderIDs lists the cushion's riders' entity IDs; the fixtures lock
 // is held.
 func cushionRiderIDs(ent *fixtureEntity) []int32 {
-	ids := make([]int32, len(ent.riders))
-	for i, r := range ent.riders {
-		ids[i] = r.player.EntityID
+	return appendCushionRiderIDs(make([]int32, 0, len(ent.riders)), ent)
+}
+
+func appendCushionRiderIDs(ids []int32, ent *fixtureEntity) []int32 {
+	for _, r := range ent.riders {
+		ids = append(ids, r.player.EntityID)
 	}
 	return ids
 }
