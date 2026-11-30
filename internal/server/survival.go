@@ -1738,12 +1738,12 @@ func (c *client) habitat(pos player.Position) rules.Habitat {
 		})
 	}
 	overlapped, cauldrons, snows := c.overlapCells(pos, dims.Width/2, dims.Height)
-	_, eyesIn, bubbleAtEyes := entity.BoxInWater(w, pos.X, pos.Y, pos.Z,
+	_, inLava, eyesIn, bubbleAtEyes := entity.BoxFluidContact(w, pos.X, pos.Y, pos.Z,
 		dims.Width, dims.Height, pos.Y+dims.EyeHeight)
 	known := c.player.KnownMovement()
 	return rules.Habitat{
 		Overlapped:         overlapped,
-		InLava:             entity.BoxInLava(w, pos.X, pos.Y, pos.Z, dims.Width, dims.Height),
+		InLava:             inLava,
 		Ground:             rules.OnPos(w, pos.X, pos.Y, pos.Z, dims.Width/2),
 		EyesInWater:        eyesIn,
 		EyesInBubbleColumn: bubbleAtEyes,

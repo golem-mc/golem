@@ -426,27 +426,26 @@ func (it *Item) updateFluids(w World, withCurrent bool) (inWater, inLava bool, w
 	return inWater, inLava, it.water.height, it.lava.height
 }
 
-// BoxInLava is Entity.isInLava via the fluid box walk: touching a face, or
-// feet above the fluid's height, is not in it. width is the horizontal span
-// and height the box's height above the feet at (x, y, z).
+// BoxInLava reports whether lava reaches above the feet inside the box.
 func BoxInLava(w World, x, y, z, width, height float64) bool {
-	hw := width / 2
-	var water, lava fluidTracker
-	updateFluid(w, AABB{x - hw, y, z - hw, x + hw, y + height, z + hw}, x, y, z, false, &water, &lava)
-	return lava.height > 0
+	_, inLava, _, _ := BoxFluidContact(w, x, y, z, width, height, y)
+	return inLava
 }
 
-// BoxInWater is Entity.isInWater and isEyeInFluid via the fluid box walk,
-// plus the breath's bubble-column test at eyeY: touching a face, or feet
-// above the fluid's height, is not in it. width and height are as for
-// BoxInLava.
-// vanilla: EntityFluidInteraction.update, Entity.isEyeInFluid,
-// LivingEntity.baseTick
+// BoxInWater reports water contact with the box and whether the eyes are in water or a bubble column.
 func BoxInWater(w World, x, y, z, width, height, eyeY float64) (inWater, eyesIn, bubbleAtEyes bool) {
+	inWater, _, eyesIn, bubbleAtEyes = BoxFluidContact(w, x, y, z, width, height, eyeY)
+	return
+}
+
+// BoxFluidContact reads water and lava contact in one pass over the box
+// centred horizontally at (x, z) with its feet at y.
+// vanilla: EntityFluidInteraction.update, LivingEntity.baseTick
+func BoxFluidContact(w World, x, y, z, width, height, eyeY float64) (inWater, inLava, eyesInWater, bubbleAtEyes bool) {
 	hw := width / 2
 	var water, lava fluidTracker
 	updateFluid(w, AABB{x - hw, y, z - hw, x + hw, y + height, z + hw}, x, eyeY, z, false, &water, &lava)
-	return water.height > 0, water.eyesIn, water.bubbleAtEyes
+	return water.height > 0, lava.height > 0, water.eyesIn, water.bubbleAtEyes
 }
 
 // deflate shrinks a box by the shave given, the way AABB.deflate does.

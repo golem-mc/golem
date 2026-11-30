@@ -990,9 +990,9 @@ func (c *client) canGlide() bool {
 func (c *client) inLiquidForGlide() bool {
 	pos := c.player.Position()
 	dims := c.dims(c.player.Appearance().Pose)
-	inWater, _, _ := entity.BoxInWater(c.theWorld(), pos.X, pos.Y, pos.Z,
+	inWater, inLava, _, _ := entity.BoxFluidContact(c.theWorld(), pos.X, pos.Y, pos.Z,
 		dims.Width, dims.Height, pos.Y+dims.EyeHeight)
-	return inWater || entity.BoxInLava(c.theWorld(), pos.X, pos.Y, pos.Z, dims.Width, dims.Height)
+	return inWater || inLava
 }
 
 // announceBursts tells the watchers of each burst, then posts its explode
