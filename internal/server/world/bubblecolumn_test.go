@@ -66,7 +66,9 @@ func TestBreakingTheBaseRemovesTheColumn(t *testing.T) {
 }
 
 func TestBubbleChecksKeepEarliestDeadline(t *testing.T) {
-	_, p := newPhysicsWorld(t)
+	w := newTestWorld(t, NewFlatGenerator())
+	t.Cleanup(func() { w.Close() })
+	p := NewPhysics(w)
 	p.now = 0
 	p.bookBubble(0, 64, 0, 20)
 	p.bookBubble(1, 64, 0, 5) // earlier insertion lowers the minimum
