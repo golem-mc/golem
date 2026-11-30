@@ -2502,16 +2502,21 @@ const levelEventRange = 64
 // player but except who has the chunk; others would drop it.
 // vanilla: ChunkHolder.broadcast (ChunkMap.getPlayers(pos, false))
 func (s *Server) broadcastChunkExcept(w *world.World, except *client, pos world.ChunkPos, packetID int32, data []byte) {
+	recipients := s.appendChunkRecipients(nil, w, except, pos)
+	sendToAll(w, recipients, outbound{id: packetID, data: data})
+}
+
+// appendChunkRecipients appends to dst the clients but except that are in w
+// and have pos.
+func (s *Server) appendChunkRecipients(dst []*client, w *world.World, except *client, pos world.ChunkPos) []*client {
 	s.mu.RLock()
-	var recipients []*client
+	defer s.mu.RUnlock()
 	for _, c := range s.clients {
 		if c != except && c.theWorld() == w && c.tracks(w, pos) {
-			recipients = append(recipients, c)
+			dst = append(dst, c)
 		}
 	}
-	s.mu.RUnlock()
-
-	sendToAll(w, recipients, outbound{id: packetID, data: data})
+	return dst
 }
 
 // broadcastBlockUpdate sends the Block Update of (x, y, z) to the players

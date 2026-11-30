@@ -185,3 +185,36 @@ func TestALateChangeArrivesBeforeTheAck(t *testing.T) {
 		t.Fatalf("got %+v, want the late update (at %d) before the ack (at %d)", got, late, ack)
 	}
 }
+
+// Each player is told only about the chunks it has: two players whose views
+// do not overlap see their own sections and not the other's.
+func TestPlayersWithDisjointViewsSeeOnlyTheirOwnChanges(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.BlockTestConfig()
+	cfg.ViewDistance, cfg.SimulationDistance = 2, 2
+	srv, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Far"))
+	far := connect().Join("Far")
+	near := connect().Join("Near")
+	far.ChatCommand("tp @s 200 64 200")
+	far.Settle()
+	far.StandAt(200.5, 64, 200.5, 0)
+	far.Settle()
+	servertest.HoldTicks(t, srv)
+	readTold(t, srv, far)
+	readTold(t, srv, near)
+
+	stone := servertest.BlockState(t, "minecraft:stone")
+	srv.SetBlock(1, 70, 2, stone)
+	srv.SetBlock(3, 71, 4, stone)
+	srv.SetBlock(201, 70, 202, stone)
+	srv.TellBlockChanges([3]int32{1, 70, 2}, [3]int32{3, 71, 4}, [3]int32{201, 70, 202})
+
+	gotNear, gotFar := readTold(t, srv, near), readTold(t, srv, far)
+	if len(gotNear) != 1 || !gotNear[0].section() || len(gotNear[0].cells) != 2 {
+		t.Errorf("near player got %+v, want one Section Blocks Update of its two cells", gotNear)
+	}
+	want := []servertest.BlockChange{{X: 201, Y: 70, Z: 202, State: stone}}
+	if len(gotFar) != 1 || gotFar[0].section() || !slices.Equal(gotFar[0].cells, want) {
+		t.Errorf("far player got %+v, want one Block Update %+v", gotFar, want)
+	}
+}
