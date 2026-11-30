@@ -8,6 +8,19 @@ import (
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 )
 
+func BenchmarkScalarPerlin(b *testing.B) {
+	p := NewPerlinNoise(levelgen.NewXoroshiroRandom(12345))
+	var sum float64
+	b.ReportAllocs()
+	for i := 0; b.Loop(); i++ {
+		j := float64(i & 1023)
+		sum += float64(p.Get3D(j*0.0371, j*0.125, -j*0.25))
+	}
+	if math.IsNaN(sum) || math.IsInf(sum, 0) {
+		b.Fatalf("non-finite sample sum: %v", sum)
+	}
+}
+
 // A one-height volume retains addToVolume's dotXZ rounding, which differs
 // from get's dotXYZ rounding. vanilla: PerlinNoise.addToVolume
 func TestPerlinNoiseVolumeColumns(t *testing.T) {
