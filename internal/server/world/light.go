@@ -680,6 +680,7 @@ func (q *lightQueue) pop() (lightEntry, bool) {
 
 // runLightBFS spreads each queued cell's light to its six neighbours, raising a
 // neighbour only above what it holds; unloaded chunks stop it.
+// vanilla: BlockLightEngine.propagateIncrease, SkyLightEngine.propagateIncrease
 func (ctx *lightCtx) runLightBFS(q *lightQueue) {
 	neighbors := [6]struct{ dx, dy, dz, dir int32 }{
 		{0, -1, 0, dirDown},
@@ -693,6 +694,10 @@ func (ctx *lightCtx) runLightBFS(q *lightQueue) {
 		e, ok := q.pop()
 		if !ok {
 			return
+		}
+		// spread subtracts at least one, so even seeded level-one cells stop here.
+		if e.v <= 1 {
+			continue
 		}
 		fromState, _ := ctx.blockAt(e.x, e.y, e.z)
 		for _, n := range neighbors {
@@ -708,7 +713,7 @@ func (ctx *lightCtx) runLightBFS(q *lightQueue) {
 			if cand == 0 {
 				continue
 			}
-			if ctx.setLight(int(e.layer), nx, ny, nz, cand) {
+			if ctx.setLight(int(e.layer), nx, ny, nz, cand) && cand > 1 {
 				q.push(nx, ny, nz, cand, int(e.layer))
 			}
 		}
