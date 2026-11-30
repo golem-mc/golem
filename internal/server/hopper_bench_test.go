@@ -364,6 +364,33 @@ func BenchmarkHopperDistantItems(b *testing.B) {
 	}
 }
 
+// BenchmarkHopperHeight measures a block-entity pass over hoppers sharing a
+// column with unreachable drops.
+func BenchmarkHopperHeight(b *testing.B) {
+	stone := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}
+	for _, n := range []int{0, 16, 256} {
+		b.Run(fmt.Sprintf("N=%d", n), func(b *testing.B) {
+			s, w := newBlockBenchServer(b, 0)
+			b.Cleanup(w.HoldEntityTicking(world.ChunkPos{X: 0, Z: 0}))
+			for i := range int32(64) {
+				y := -48 + 3*i
+				w.SetBlock(4, y, 4, registry.BlockHopper.DefaultState())
+				w.SetBlock(4, y+1, 4, registry.BlockAir.DefaultState())
+				w.EnsureBlockEntity(4, y, 4, world.KindHopper)
+			}
+			for range n {
+				s.spawnItem(w, stone, 4.5, 192, 4.5, 0, 0, 0, 0)
+			}
+			w.FlushLighting()
+			s.tickBlockEntities()
+			b.ReportAllocs()
+			for b.Loop() {
+				s.tickBlockEntities()
+			}
+		})
+	}
+}
+
 // BenchmarkHopperCartDistantVehicles measures an empty hopper cart's pull
 // with N container vehicles outside its pickup area.
 func BenchmarkHopperCartDistantVehicles(b *testing.B) {
