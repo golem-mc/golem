@@ -53,6 +53,7 @@ type mobEntity struct {
 	metaRead uint64
 	mob      *entity.Mob
 	w        *world.World
+	herd     *mobHerd // registration and lookup are guarded by mobsMu
 	uuid     uuid.UUID
 	// uuidText is the immutable scoreboard member name, cached on herd entry.
 	uuidText string
@@ -365,6 +366,7 @@ func (h *mobHerd) remember(ent *mobEntity) {
 		}
 	}
 	h.records[slot-1] = ent
+	ent.herd = h
 	ent.mob.SetRecordSlot(slot)
 	h.book[ent.mob] = ent
 	h.chunks.Add(ent.mob, &ent.mob.Filing, entity.ChunkAt(ent.mob.X, ent.mob.Z), ent.uuid)
@@ -382,6 +384,7 @@ func (h *mobHerd) forget(m *entity.Mob) {
 	if ent := h.book[m]; ent != nil {
 		slot := m.RecordSlot()
 		h.records[slot-1] = nil
+		ent.herd = nil
 		h.freeRecords = append(h.freeRecords, slot)
 		m.SetRecordSlot(0)
 		delete(h.byUUID, ent.uuid)
@@ -2371,7 +2374,7 @@ func (s *Server) addMobCore(unique bool, ents ...*mobEntity) bool {
 }
 
 // mobPairing is what shows a mob: spawn, metadata (effect particles
-// included), equipment, attributes, mob passengers and, last, a lead.
+// included), equipment, attributes, passenger lists and, last, a lead.
 // Effect packets go only to its riders; a boat is the one rideable body it
 // does not name.
 // vanilla: ServerEntity.sendPairingData
@@ -2387,7 +2390,7 @@ func mobPairingPackets(ent *mobEntity) []outbound {
 		outbound{id: protocol.IDPlayEntityEquipment, data: mobEquipmentPayload(ent)},
 		outbound{id: protocol.IDPlayUpdateAttributes, data: mobAttributesPayload(ent)},
 	)
-	if ids := slices.Concat(ent.mob.PassengerIDs(), ent.seatedFixtures); len(ids) > 0 {
+	if ids := ent.passengerIDs(); len(ids) > 0 {
 		// The passenger link goes last before a lead: a viewer that has not met the
 		// riders gets their spawns after it.
 		packets = append(packets, outbound{id: protocol.IDPlaySetPassengers,
@@ -2396,9 +2399,18 @@ func mobPairingPackets(ent *mobEntity) []outbound {
 	if v := ent.mob.Vehicle; v != nil {
 		// A rider's pairing also carries the mount's list after the rider's spawn,
 		// so a viewer that met the mount first learns the link.
-		// vanilla: ServerEntity.sendPairingData
+		var vehicle *mobEntity
+		if ent.herd != nil {
+			vehicle = ent.herd.record(v)
+		}
+		var ids []int32
+		if vehicle != nil {
+			ids = vehicle.passengerIDs()
+		} else {
+			ids = v.PassengerIDs()
+		}
 		packets = append(packets, outbound{id: protocol.IDPlaySetPassengers,
-			data: setPassengersPayload(v.ID, v.PassengerIDs())})
+			data: setPassengersPayload(v.ID, ids)})
 	}
 	if ent.mob.LeashHolderID != 0 {
 		// The lead is told last. vanilla: ServerEntity.sendPairingData
@@ -2406,6 +2418,10 @@ func mobPairingPackets(ent *mobEntity) []outbound {
 			data: leashLinkPayload(ent.mob.ID, ent.mob.LeashHolderID)})
 	}
 	return packets
+}
+
+func (ent *mobEntity) passengerIDs() []int32 {
+	return append(ent.mob.PassengerIDs(), ent.seatedFixtures...)
 }
 
 // spawnGhastling spawns a dried ghast's baby happy ghast at the cell's

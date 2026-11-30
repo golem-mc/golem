@@ -1,12 +1,72 @@
 package entities
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
+
+// vanilla: ServerEntity.sendPairingData, ClientboundSetPassengersPacket
+func TestLateJoinKeepsMixedMobPassengers(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Summoner", servertest.OpsListing(t, "Summoner"))
+	servertest.HoldTicks(t, srv)
+	c.ChatCommand(`summon cow ~3 ~ ~ {NoAI:1b,NoGravity:1b,Passengers:[{id:"minecraft:pig",NoAI:1b},{id:"minecraft:text_display",text:"Rider"}]}`)
+	spawned := map[int32]int32{}
+	c.SettleAndCollect(func(id int32, data []byte) {
+		if id == protocol.IDPlaySpawnEntity {
+			r := protocol.NewReader(data)
+			body := r.ReadVarInt()
+			r.ReadUUID()
+			spawned[r.ReadVarInt()] = body
+		}
+	})
+	cow, pig, display := spawned[protocol.EntityTypeCow], spawned[protocol.EntityTypePig], spawned[protocol.EntityTypeTextDisplay]
+	if cow == 0 || pig == 0 || display == 0 {
+		t.Fatalf("summon spawned cow %d, pig %d, text display %d", cow, pig, display)
+	}
+	want := []int32{pig, display}
+	servertest.RunTicks(t, srv, 2)
+	if got := servertest.AwaitPassengersFor(c, cow); !slices.Equal(got, want) {
+		t.Fatalf("settled passengers = %v, want %v", got, want)
+	}
+
+	servertest.FreezeUntilHeld(t, srv)
+	servertest.ReleaseTicks(t, srv)
+	late := servertest.DialServer(t, srv)
+	late.WatchBundles = true
+	late.JoinKeeping("Viewer")
+	servertest.HoldTicks(t, srv)
+
+	var pairing int32
+	var pigPairing, last []int32
+	late.SettleAndCollect(func(id int32, data []byte) {
+		switch id {
+		case protocol.IDPlayBundleDelimiter:
+			pairing = 0
+		case protocol.IDPlaySpawnEntity:
+			pairing = protocol.NewReader(data).ReadVarInt()
+		case protocol.IDPlaySetPassengers:
+			vehicle, riders := servertest.ReadPassengers(late, data)
+			if vehicle == cow {
+				last = riders
+				if pairing == pig {
+					pigPairing = riders
+				}
+			}
+		}
+	})
+	// Cow and pig may pair in either order.
+	if !slices.Equal(pigPairing, want) {
+		t.Errorf("cow passengers in pig pairing = %v, want %v", pigPairing, want)
+	}
+	if !slices.Equal(last, want) {
+		t.Errorf("cow passengers after join = %v, want %v", last, want)
+	}
+}
 
 // vanilla: SummonCommand.createEntity, EntityType.loadPassengersRecursive,
 // Entity.startRiding, RideCommand.mount
