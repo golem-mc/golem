@@ -276,9 +276,11 @@ type fluidSpreadTestReader struct {
 	surface    map[[2]int32]uint16
 	floorHole  *[2]int32
 	floorReads int
+	reads      int
 }
 
 func (r *fluidSpreadTestReader) BlockAt(x, y, z int32) uint16 {
+	r.reads++
 	switch y {
 	case 63:
 		r.floorReads++
@@ -324,5 +326,32 @@ func TestFluidSpreadSkipsUnneededHoleReads(t *testing.T) {
 				t.Errorf("fluid spread read %d floor cells with no outlets to rank, want 0", r.floorReads)
 			}
 		})
+	}
+}
+
+func TestLavaSpreadSkipsContainerReads(t *testing.T) {
+	source := lavaByLevel[0]
+	fs := fluidHolding(source)
+	slab := registry.BlockOakSlab.DefaultState()
+	r := &fluidSpreadTestReader{surface: map[[2]int32]uint16{{0, 0}: source}}
+	for _, d := range horizontal4 {
+		r.surface[d] = slab
+	}
+
+	_, winners := fluidSideFlows(r, 0, 64, 0, source, fs, fluidBehaviours[fluidLava])
+	if winners != [4]bool{} {
+		t.Errorf("winning directions beside slabs = %v, want none", winners)
+	}
+	if r.reads != len(horizontal4) {
+		t.Errorf("lava beside slabs read %d cells, want only the %d adjacent cells", r.reads, len(horizontal4))
+	}
+
+	r.surface[[2]int32{1, 0}] = airState
+	flows, winners := fluidSideFlows(r, 0, 64, 0, source, fs, fluidBehaviours[fluidLava])
+	if want := [4]bool{1: true}; winners != want {
+		t.Errorf("winning directions with east outlet = %v, want %v", winners, want)
+	}
+	if want := fluidHolding(lavaByLevel[2]); flows[1] != want {
+		t.Errorf("flow into east outlet = %+v, want %+v", flows[1], want)
 	}
 }

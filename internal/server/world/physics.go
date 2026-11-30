@@ -2807,6 +2807,10 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 		}
 		side := &sides[i]
 		if fluidContainer(tState) {
+			// A container can only accept source water.
+			if fs.kind == fluidLava {
+				continue
+			}
 			side.into = newLiquidAt(w, tx, y, tz, tState, b)
 			if !canHoldSpecific(tState, side.into) {
 				continue
