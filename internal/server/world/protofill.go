@@ -75,9 +75,12 @@ func (c *Chunk) fillFromProto(proto *terrain.ProtoChunk, states *[256]uint16, ke
 			s.setAll(first)
 			continue
 		}
-		b := newBlockWords(buf[0])
+		// Palette growth preserves the cells already initialized to first.
+		b := newBlockWords(first)
 		for i, state := range buf {
-			b = b.put(i, state, false)
+			if state != first {
+				b = b.put(i, state, false)
+			}
 		}
 		s.spawn.Store(nil)
 		s.blocks.Store(b)
