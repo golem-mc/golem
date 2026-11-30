@@ -57,9 +57,6 @@ type decorRegion struct {
 	leafLevels [7]blockPosSet
 	// tested is the ore veins' visited set, reused between veins.
 	tested []bool
-	// floors caches each near column's OCEAN_FLOOR_WG height minus minY plus
-	// one, 0 for unread. Decoration does not update worldgen heightmaps.
-	floors []int32
 	// worldSeed seeds the noise a geode roughens its shells with, geode caches it.
 	worldSeed int64
 	geode     *terrain.NoiseStack
