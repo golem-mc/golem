@@ -676,6 +676,8 @@ type Physics struct {
 	// bubbleDue is when each water source's and bubble column's column check is
 	// due, a queue beside the fluid visits. Only under mu.
 	bubbleDue map[blockBook]int64
+	// bubbleNext is the earliest deadline in bubbleDue; meaningful only while it is non-empty.
+	bubbleNext int64
 
 	// fallBooked marks stalactites due to fall (hasScheduledTick in
 	// SpeleothemBlock.updateShape); set when booked, cleared when the survival
