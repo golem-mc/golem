@@ -260,6 +260,9 @@ func readToBarrier(r TickReader, done bool, see func(id int32, data []byte) bool
 			kept = append(kept, PushedPacket{Id: id, Data: data})
 		default:
 			done = see(id, data)
+			if done && id == protocol.IDPlayDisconnect {
+				return true
+			}
 		}
 	}
 }
@@ -385,6 +388,9 @@ func ReadTicksVia(r TickReader, srv *server.Server, n int, see func(id int32, da
 		if !see(id, data) {
 			continue
 		}
+		if id == protocol.IDPlayDisconnect {
+			return true
+		}
 		if stop() {
 			// The barrier is on the wire: read up to its answer, keeping
 			// the rest, so no stray answer reaches the next reader.
@@ -398,11 +404,12 @@ func ReadTicksVia(r TickReader, srv *server.Server, n int, see func(id int32, da
 // counted from once the connection has handled the packets the test sent
 // before the call, up to a barrier ping sent once they have, until see says
 // the wait is over;
-// it reports whether see did. Packets after see's yes are kept for the next
-// reader. A free loop may run a tick or two more before the barrier's
-// answer; a held one runs exactly the ticks see needed, at most n. With n 0
-// no tick runs: the barrier alone, the shape for an answer the connection
-// sends itself.
+// it reports whether see did. An accepted Disconnect ends the wait because
+// the server may close before answering the ping. Packets after see's yes
+// are kept for the next reader. A free loop may run a tick or two more
+// before the barrier's answer; a held one runs exactly the ticks see needed,
+// at most n. With n 0 no tick runs: the barrier alone, the shape for an
+// answer the connection sends itself.
 func (c *Client) ReadTicks(srv *server.Server, n int, see func(id int32, data []byte) bool) bool {
 	c.T.Helper()
 	return ReadTicksVia(c.tickReader(), srv, n, see)
