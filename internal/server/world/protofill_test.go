@@ -119,3 +119,25 @@ func TestFillFromProtoMatchesSetBlock(t *testing.T) {
 func sortedCells(cells []uint32) []uint32 {
 	return slices.Sorted(slices.Values(cells))
 }
+
+func BenchmarkCopyOverworldProto(b *testing.B) {
+	g := NewOverworldGenerator(5)
+	coords := [4][2]int32{{0, 0}, {7, 3}, {14, 6}, {21, 9}}
+	var protos [len(coords)]*terrain.ProtoChunk
+	for i, pos := range coords {
+		x, z := pos[0], pos[1]
+		proto := terrain.NewProtoChunk(worldMinY, worldHeight, terrain.Stone)
+		chunk := overworldMaterialChunk{proto, newChunk(x, z)}
+		mask := g.state.BuildTerrain(chunk, x, z, g.beardifierAt(x, z), g.terrainBiomes(x, z))
+		mask.Recycle()
+		protos[i] = proto
+	}
+
+	i := 0
+	for b.Loop() {
+		x, z := coords[i][0], coords[i][1]
+		c := newChunk(x, z)
+		c.fillFromProto(protos[i], &g.materialStates, true)
+		i = (i + 1) % len(protos)
+	}
+}
