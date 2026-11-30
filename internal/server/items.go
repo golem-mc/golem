@@ -1526,10 +1526,10 @@ func (m itemMeta) fields() metaFields {
 // on-fire bit or frozen count turned since its watchers were last told, and
 // records the turn; nil if neither has. Called under the item lock.
 func itemFireDelta(it *itemEntity) []byte {
-	now := itemMetaOf(it)
-	if now.fire == it.sentFire && it.item.TicksFrozen == it.sentFrozen {
+	if it.item.FireFlag() == it.sentFire && it.item.TicksFrozen == it.sentFrozen {
 		return nil
 	}
+	now := itemMetaOf(it)
 	was := now
 	was.fire, was.frozen = it.sentFire, int32(it.sentFrozen)
 	it.sentFire, it.sentFrozen = now.fire, it.item.TicksFrozen

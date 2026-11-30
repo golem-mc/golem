@@ -4,8 +4,24 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/world"
 )
+
+func BenchmarkItemFireDeltaUnchanged(b *testing.B) {
+	items := make([]itemEntity, 2000)
+	for i := range items {
+		items[i].item = &entity.Item{ID: int32(i + 1)}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		for i := range items {
+			if delta := itemFireDelta(&items[i]); delta != nil {
+				b.Fatalf("item %d sent an unchanged delta: %x", items[i].item.ID, delta)
+			}
+		}
+	}
+}
 
 // BenchmarkTickItemsBesideBoats times one item tick of a single item far
 // from a crowd of boats.
