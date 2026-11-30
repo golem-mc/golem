@@ -107,6 +107,15 @@ func (c *client) useOnHorse(ent *mobEntity, hand int32, held protocol.ItemStack,
 		}
 	}
 	x, y, z, silent := m.X, m.Y, m.Z, m.Silent
+	var saddleFx equipFx
+	if click == entity.HorseClickSaddle {
+		saddle := registry.SoundEntityHorseSaddle
+		if entity.IsCamel(m.Type) {
+			saddle = m.CamelSound(entity.CamelSaddle)
+		}
+		saddleFx = equipFx{x: x, y: y, z: z, category: mobSoundCategory(m.Type), silent: silent,
+			sound: saddle, event: true, ctx: rules.GameEventContext{Mob: ent.uuid}}
+	}
 	s.mobsMu.Unlock()
 	s.sendMobSends(sends)
 	switch click {
@@ -116,11 +125,8 @@ func (c *client) useOnHorse(ent *mobEntity, hand int32, held protocol.ItemStack,
 		}
 		return true, c.consumeHeldOutsideCreative(hand)
 	case entity.HorseClickSaddle:
-		saddle := registry.SoundEntityHorseSaddle
-		if entity.IsCamel(m.Type) {
-			saddle = m.CamelSound(entity.CamelSaddle)
-		}
-		s.broadcastSoundID(ent.w, saddle, protocol.SoundCategoryNeutral, x, y, z, 1, 1)
+		item, _ := registry.StackEquippable(held)
+		s.equipFeedback(ent.w, item, saddleFx)
 		return true, c.consumeHeldOutsideCreative(hand)
 	case entity.HorseClickArmor:
 		// vanilla: AbstractHorse.equipBodyArmor, LivingEntity.onEquipItem
