@@ -3,6 +3,7 @@ package server
 import (
 	"testing"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 )
@@ -35,5 +36,20 @@ func BenchmarkCopperGolemChestSearch(b *testing.B) {
 	}
 	if len(cells) != 1 {
 		b.Fatalf("found %d chests, want 1", len(cells))
+	}
+}
+
+func BenchmarkCopperGolemDoubleChestQueries(b *testing.B) {
+	c, left, _ := copperGolemDoubleChest(b)
+	stone := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}
+	left.Put(26, stone)
+	b.ReportAllocs()
+	for b.Loop() {
+		if empty, ok := c.ChestEmpty(1, 65, 1); empty || !ok {
+			b.Fatalf("ChestEmpty = %v, %v, want false, true", empty, ok)
+		}
+		if !c.ChestHolds(1, 65, 1, stone) {
+			b.Fatal("ChestHolds missed stone in the left half")
+		}
 	}
 }

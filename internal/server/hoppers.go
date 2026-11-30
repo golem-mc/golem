@@ -612,17 +612,6 @@ func (s *Server) syncContainerViewers(w *world.World, x, y, z int32) {
 	})
 }
 
-// slotsEmpty reads the hopper's own slots in place: a Slot call
-// copies the 144-byte stack.
-func slotsEmpty(slots []protocol.ItemStack) bool {
-	for i := range slots {
-		if slots[i].Count > 0 {
-			return false
-		}
-	}
-	return true
-}
-
 // itemColumns records columns reached by items in the chunks already queried
 // during one world's block-entity pass. Removals leave harmless positives for
 // the exact box query, and arrivals add their columns immediately. Guarded by itemsMu.

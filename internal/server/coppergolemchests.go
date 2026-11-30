@@ -1,6 +1,7 @@
 package server
 
 import (
+	"math/bits"
 	"sync"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -190,14 +191,15 @@ func (c *golemChests) use(x, y, z int32, fn func(inventory.Block)) bool {
 }
 
 func (c *golemChests) ChestEmpty(x, y, z int32) (empty, ok bool) {
-	ok = c.use(x, y, z, func(b inventory.Block) { empty = slotsEmpty(b.Stacks()) })
+	ok = c.use(x, y, z, func(b inventory.Block) { empty = inventory.Empty(b) })
 	return empty, ok
 }
 
 func (c *golemChests) ChestHolds(x, y, z int32, item protocol.ItemStack) (holds bool) {
 	c.use(x, y, z, func(b inventory.Block) {
-		for _, s := range b.Stacks() {
-			if !s.Empty() && s.ItemID == item.ItemID {
+		for rest := b.Filled(); rest != 0; rest &= rest - 1 {
+			id, _ := b.Peek(bits.TrailingZeros64(rest))
+			if id == item.ItemID {
 				holds = true
 				return
 			}
