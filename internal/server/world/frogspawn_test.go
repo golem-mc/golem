@@ -19,7 +19,7 @@ func TestFrogspawnBooksOneHatchAndChecksSupport(t *testing.T) {
 			setBlock(t, w, p, 2, 64, 2, spawn)
 			key := blockKey{2, 64, 2}
 			due := int64(0)
-			for _, v := range p.queue {
+			for _, v := range p.queues[blockTickKind] {
 				if v.event == frogspawnHatchEvent {
 					due = v.due
 				}

@@ -2,6 +2,8 @@ package world
 
 import (
 	"testing"
+
+	"github.com/golem-mc/golem/registry"
 )
 
 // uncachedSlopeDistance keeps the individual fluid gates as an oracle for the
@@ -172,8 +174,8 @@ func TestSavedFluidVisitIsNotAPistonLanding(t *testing.T) {
 		t.Errorf("%d piston landings registered", len(p.finalizeSeq))
 	}
 	p.ClearTicksIn(0, GroundLevel, 0, 0, GroundLevel, 0)
-	if len(p.queue) != 0 || len(p.fluidBooked) != 0 {
-		t.Errorf("%d visits and %d bookings survive the clear", len(p.queue), len(p.fluidBooked))
+	if queued := len(p.queues[fluidTickKind]); queued != 0 || len(p.fluidBooked) != 0 {
+		t.Errorf("%d visits and %d bookings survive the clear", queued, len(p.fluidBooked))
 	}
 }
 
@@ -190,15 +192,40 @@ func TestStaleFluidVisitsSpendTheBudget(t *testing.T) {
 	p.mu.Lock()
 	for i := range maxFluidTicksPerTick {
 		p.seq++
-		p.queue.push(scheduledTick{pos: blockKey{int32(i & 15), int32(i>>8) - 64, int32(i >> 4 & 15)},
+		p.pushTick(scheduledTick{pos: blockKey{int32(i & 15), int32(i>>8) - 64, int32(i >> 4 & 15)},
 			due: p.now + 1, seq: p.seq, fluid: lavaFluidType})
 	}
-	p.mu.Unlock()
-	p.mu.Lock()
 	p.scheduleFluidAt(0, top, 0, fluidHolding(waterByLevel[0]), p.now+1, tickPriorityNormal)
 	p.mu.Unlock()
 	p.Tick(p.now + 1)
 	assertAir(t, w, 0, top-1, 0, "the water below waits for the next tick")
+}
+
+func TestSandFallsDuringFluidBudgetBacklog(t *testing.T) {
+	w, p := newFluidBookingWorld(t)
+	w.Acquire(ChunkPos{X: 1})
+	const sandY = 300
+	sand := registry.BlockSand.DefaultState()
+	w.SetBlock(8, sandY, 8, sand)
+
+	p.mu.Lock()
+	bookStaleLavaVisits(p, 2*maxFluidTicksPerTick)
+	p.schedule(8, sandY, 8, 1)
+	p.mu.Unlock()
+
+	_, falls, _, _ := p.Tick(1)
+	wantFall := FallingSpawn{X: 8, Y: sandY, Z: 8, State: sand}
+	if len(falls) != 1 || falls[0] != wantFall {
+		t.Fatalf("tick 1 falls = %+v, want %+v", falls, wantFall)
+	}
+	assertAir(t, w, 8, sandY, 8, "the sand's starting cell")
+	if got := len(p.queues[fluidTickKind]); got != maxFluidTicksPerTick {
+		t.Fatalf("tick 1 leaves %d fluid visits, want %d", got, maxFluidTicksPerTick)
+	}
+	p.Tick(2)
+	if got := len(p.queues[fluidTickKind]); got != 0 {
+		t.Errorf("tick 2 leaves %d fluid visits, want none", got)
+	}
 }
 
 // TestSpreadContextChunkQuadrant checks that live and generic readers match

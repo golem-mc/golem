@@ -194,7 +194,9 @@ func (p *Physics) chunkTicks(pos ChunkPos) chunkTicks {
 	p.w.mu.RUnlock()
 	pendingBlocks, pendingFluids := len(out.block), len(out.fluid)
 	add := func(t scheduledTick) { p.collectTick(&out, pos, t) }
-	p.queuedIn(pos, add)
+	for kind, queue := range p.queues {
+		p.chunkIdx[kind].queuedIn(queue, pos, add)
+	}
 	for _, t := range p.parked[pos] {
 		add(t)
 	}
@@ -341,19 +343,17 @@ func (p *Physics) discardUnloadedTicks(unloaded []ChunkPos) {
 			}
 			delete(p.parked, pos)
 		}
-		kept := p.queue[:0]
-		for _, t := range p.queue {
+		p.filterQueuedTicks(func(t scheduledTick) bool {
 			if p.tickCancelled(t) {
 				delete(p.cancelled, t.seq)
-				continue
+				return true
 			}
 			if gone[ChunkPos{X: t.pos.x >> 4, Z: t.pos.z >> 4}] {
 				p.forgetBooking(t)
-				continue
+				return true
 			}
-			kept = append(kept, t)
-		}
-		p.setTicks(kept)
+			return false
+		})
 	}
 }
 
@@ -466,10 +466,8 @@ func (p *Physics) forgetBooking(t scheduledTick) {
 	}
 }
 
-// tickIndex maps a chunk to the offsets of its entries in Physics.queue, in
-// slice order, so a save reads one chunk's ticks without scanning the heap.
-// It holds offsets only; every queue mutation goes through pushTick, popTick
-// or setTicks (physics.go), which drop it. Only under p.mu.
+// tickIndex maps chunks to offsets in one heap so a save can skip other chunks.
+// Mutating the heap invalidates the offsets. Only under Physics.mu.
 type tickIndex struct {
 	byChunk map[ChunkPos][]int32
 	// scanned is set once a snapshot scanned the heap: the index is built on
@@ -478,23 +476,22 @@ type tickIndex struct {
 }
 
 // queuedIn calls f on the heap entries of chunk pos, in heap slice order.
-func (p *Physics) queuedIn(pos ChunkPos, f func(scheduledTick)) {
-	if p.chunkIdx.byChunk == nil {
-		if !p.chunkIdx.scanned {
-			p.chunkIdx.scanned = true
-			for _, t := range p.queue {
+func (idx *tickIndex) queuedIn(queue tickQueue, pos ChunkPos, f func(scheduledTick)) {
+	if idx.byChunk == nil {
+		if !idx.scanned {
+			idx.scanned = true
+			for _, t := range queue {
 				f(t)
 			}
 			return
 		}
-		idx := make(map[ChunkPos][]int32)
-		for i, t := range p.queue {
+		idx.byChunk = make(map[ChunkPos][]int32)
+		for i, t := range queue {
 			cp := ChunkPos{X: t.pos.x >> 4, Z: t.pos.z >> 4}
-			idx[cp] = append(idx[cp], int32(i))
+			idx.byChunk[cp] = append(idx.byChunk[cp], int32(i))
 		}
-		p.chunkIdx.byChunk = idx
 	}
-	for _, i := range p.chunkIdx.byChunk[pos] {
-		f(p.queue[i])
+	for _, i := range idx.byChunk[pos] {
+		f(queue[i])
 	}
 }

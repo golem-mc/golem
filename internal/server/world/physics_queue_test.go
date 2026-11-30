@@ -64,6 +64,34 @@ func TestScheduledTickQueueOrder(t *testing.T) {
 	}
 }
 
+func TestScheduledTickQueuesDispatchInOrder(t *testing.T) {
+	p := &Physics{now: 4, liveDue: make(map[blockBook]int64)}
+	want := []scheduledTick{
+		{due: 3, seq: 3, fluid: lavaFluidType},
+		{due: 4, seq: 2, priority: tickPriorityHigh, fluid: lavaFluidType},
+		{due: 4, seq: 0},
+		{due: 4, seq: 1, fluid: lavaFluidType},
+		{pos: blockKey{1, 0, 0}, due: 4, seq: 4},
+	}
+	for _, i := range []int{2, 3, 1, 0, 4} {
+		p.pushTick(want[i])
+	}
+	p.pushTick(scheduledTick{pos: blockKey{2, 0, 0}, due: 5, seq: 5})
+	p.pushTick(scheduledTick{due: 5, seq: 6, fluid: lavaFluidType})
+	for _, tick := range want {
+		kind, ok := p.nextTickKind(0, 0)
+		if !ok {
+			t.Fatalf("no due head, want %+v", tick)
+		}
+		if got := p.popTick(kind); got != tick {
+			t.Fatalf("next due visit = %+v, want %+v", got, tick)
+		}
+	}
+	if _, ok := p.nextTickKind(0, 0); ok {
+		t.Fatal("a future head was eligible")
+	}
+}
+
 func TestHasTickDueAtMatchesLinearScan(t *testing.T) {
 	const due = 100
 	const block = registry.BlockObserver
@@ -94,9 +122,11 @@ func TestHasTickDueAtMatchesLinearScan(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := &Physics{liveDue: make(map[blockBook]int64), cancelled: map[int64]struct{}{cancelled.seq: {}}}
-			p.setTicks(tc.queue)
+			for _, tick := range tc.queue {
+				p.pushTick(tick)
+			}
 			p.park(current)
-			want := slices.ContainsFunc(p.queue, func(tick scheduledTick) bool {
+			want := slices.ContainsFunc(p.queues[blockTickKind], func(tick scheduledTick) bool {
 				return tick.pos == pos && tick.block == block && tick.due == due && tick.ordinaryBlockTick()
 			})
 			if got := p.hasTickDueAt(pos, block, due); got != want {
@@ -111,11 +141,9 @@ func BenchmarkHasTickDueAt(b *testing.B) {
 	for _, n := range []int{100, 100000} {
 		b.Run(fmt.Sprint(n), func(b *testing.B) {
 			p := &Physics{liveDue: make(map[blockBook]int64)}
-			ticks := make(tickQueue, n)
-			for i := range ticks {
-				ticks[i] = scheduledTick{pos: blockKey{int32(i), 64, 0}, due: 10, seq: int64(i)}
+			for i := range n {
+				p.pushTick(scheduledTick{pos: blockKey{int32(i), 64, 0}, due: 10, seq: int64(i)})
 			}
-			p.setTicks(ticks)
 			pos := blockKey{int32(n / 2), 64, 0}
 			b.ResetTimer()
 			for range b.N {
@@ -137,7 +165,7 @@ func TestHasTickDueAtAfterParkedFinalizeCancel(t *testing.T) {
 	other := scheduledTick{pos: pos, block: registry.BlockObserver, due: due, seq: 2}
 	p.finalizeSeq[pos] = fin.seq
 	p.pushTick(fin)
-	p.park(p.popTick())
+	p.park(p.popTick(blockTickKind))
 	p.pushTick(other)
 	p.cancelPistonFinalize(pos.x, pos.y, pos.z)
 	if got := p.hasTickDueAt(pos, other.block, due); !got {
@@ -145,6 +173,6 @@ func TestHasTickDueAtAfterParkedFinalizeCancel(t *testing.T) {
 	}
 	p.releaseParked()
 	if !p.hasTickDueAt(pos, other.block, due) || p.hasTickDueAt(pos, fin.block, due) {
-		t.Errorf("queue after releasing cancelled landing = %v, want only the observer tick indexed", p.queue)
+		t.Errorf("queue after releasing cancelled landing = %v, want only the observer tick indexed", p.queues[blockTickKind])
 	}
 }
