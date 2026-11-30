@@ -92,6 +92,7 @@ var emptyElement = &jigsawElement{}
 type jigsawPool struct {
 	templates []*jigsawElement
 	fallback  *jigsawPool
+	maxHeight int32
 }
 
 // sizeY is the element's height unrotated; zero for the empty and feature
@@ -113,13 +114,10 @@ func (e *jigsawElement) sizeY() int32 {
 // maxSize is the height of the pool's tallest element; a missing pool is zero.
 // vanilla: StructureTemplatePool.getMaxSize
 func (p *jigsawPool) maxSize() int32 {
-	var h int32
-	if p != nil {
-		for _, e := range p.templates {
-			h = max(h, e.sizeY())
-		}
+	if p == nil {
+		return 0
 	}
-	return h
+	return p.maxHeight
 }
 
 // jigsawStructure is the jigsaw structure's definition, as far as the generator
@@ -542,6 +540,9 @@ func (l *jigsawLoader) pool(id string) (*jigsawPool, error) {
 		el, err := l.element(id, e.Element)
 		if err != nil {
 			return nil, err
+		}
+		if e.Weight > 0 {
+			p.maxHeight = max(p.maxHeight, el.sizeY())
 		}
 		for range e.Weight {
 			p.templates = append(p.templates, el)
