@@ -85,6 +85,7 @@ type sectionBlockScratch struct {
 	sections map[[3]int32]int
 	groups   []sectionBlockGroup
 	entries  []int64
+	viewers  []*client
 	packet   protocol.Buffer
 }
 
@@ -123,8 +124,16 @@ func (s *Server) tellSectionBlocks(w *world.World, changes []world.BlockChange) 
 		a, b := left.key, right.key
 		return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1]), cmp.Compare(a[2], b[2]))
 	})
-	for _, group := range groups {
+	var chunk world.ChunkPos
+	for i, group := range groups {
 		key, changed := group.key, group.changes
+		if pos := (world.ChunkPos{X: key[0], Z: key[1]}); i == 0 || pos != chunk {
+			chunk = pos
+			scratch.viewers = s.appendChunkRecipients(scratch.viewers[:0], w, nil, chunk)
+		}
+		if len(scratch.viewers) == 0 {
+			continue
+		}
 		scratch.packet.Reset()
 		packetID := int32(protocol.IDPlayBlockUpdate)
 		if len(changed) == 1 {
@@ -140,12 +149,15 @@ func (s *Server) tellSectionBlocks(w *world.World, changes []world.BlockChange) 
 		}
 		// The mailbox can still be holding the payload when scratch is reused.
 		data := slices.Clone(scratch.packet.Bytes())
-		s.broadcastChunkExcept(w, nil, world.ChunkPos{X: key[0], Z: key[1]}, packetID, data)
+		sendToAll(w, scratch.viewers, outbound{id: packetID, data: data})
 		for _, ch := range changed {
 			s.broadcastBlockEntityIfNeeded(w, ch.X, ch.Y, ch.Z, ch.State)
 		}
 	}
 	clear(scratch.sections)
+	// A later chunk can leave earlier viewers beyond the current length.
+	clear(scratch.viewers[:cap(scratch.viewers)])
+	scratch.viewers = scratch.viewers[:0]
 	sectionBlockScratches.Put(scratch)
 }
 
