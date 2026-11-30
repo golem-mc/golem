@@ -8,6 +8,7 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/nbt"
 )
 
 // told is one packet a flush sent, in wire order: a Block Update or Update
@@ -24,8 +25,13 @@ func (p told) section() bool { return p.id == protocol.IDPlaySectionBlocks }
 // arrived up to its barrier.
 func readTold(t *testing.T, srv *server.Server, c *servertest.Client) []told {
 	t.Helper()
+	return readToldWithinTicks(t, srv, c, 1)
+}
+
+func readToldWithinTicks(t *testing.T, srv *server.Server, c *servertest.Client, ticks int) []told {
+	t.Helper()
 	var out []told
-	c.ReadTicks(srv, 1, func(id int32, data []byte) bool {
+	c.ReadTicks(srv, ticks, func(id int32, data []byte) bool {
 		switch id {
 		case protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks:
 			out = append(out, told{id: id, cells: servertest.BlockChangesIn(t, id, data)})
@@ -186,48 +192,40 @@ func TestALateChangeArrivesBeforeTheAck(t *testing.T) {
 	}
 }
 
-// Each player is told only about the chunks it has: two players whose views
-// do not overlap see their own sections and not the other's.
 func TestPlayersWithDisjointViewsSeeOnlyTheirOwnChanges(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
 	cfg.ViewDistance, cfg.SimulationDistance = 2, 2
-	srv, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Far"))
+	cfg.LevelName = t.TempDir()
+	servertest.WritePlayerFile(t, servertest.PlayerFile(cfg.LevelName, "Far"), nbt.Compound{
+		"Pos": nbt.List{Elem: nbt.TypeDouble, Items: []nbt.Tag{nbt.Double(200.5), nbt.Double(64), nbt.Double(200.5)}},
+	})
+	srv, connect := servertest.Start(t, cfg)
 	far := connect().Join("Far")
 	near := connect().Join("Near")
-	far.ChatCommand("tp @s 200 64 200")
-	servertest.ExpectTeleport(t, far)
-	far.StandAt(200.5, 64, 200.5, 0)
-	// The chunk holding the change has arrived once the player has it.
-	arrived := false
-	for id, data := range far.Packets(servertest.ExpectTimeout) {
-		if id == protocol.IDPlayChunkData {
-			r := protocol.NewReader(data)
-			if arrived = r.ReadI32() == 12 && r.ReadI32() == 12; arrived {
-				break
-			}
-		}
-	}
-	if !arrived {
-		t.Fatal("chunk (12, 12) never arrived")
-	}
-	far.Settle()
 	servertest.HoldTicks(t, srv)
-	readTold(t, srv, far)
-	readTold(t, srv, near)
 
 	stone := servertest.BlockState(t, "minecraft:stone")
-	srv.SetBlock(1, 70, 2, stone)
-	srv.SetBlock(3, 71, 4, stone)
-	srv.SetBlock(201, 70, 202, stone)
-	srv.TellBlockChanges([3]int32{1, 70, 2}, [3]int32{3, 71, 4}, [3]int32{201, 70, 202})
-
-	gotNear, gotFar := readTold(t, srv, near), readTold(t, srv, far)
-	if len(gotNear) != 1 || !gotNear[0].section() || len(gotNear[0].cells) != 2 {
-		t.Errorf("near player got %+v, want one Section Blocks Update of its two cells", gotNear)
+	dirt := servertest.BlockState(t, "minecraft:dirt")
+	wantNear := []servertest.BlockChange{{X: 1, Y: 70, Z: 2, State: stone}, {X: 3, Y: 71, Z: 4, State: dirt}}
+	wantFar := []servertest.BlockChange{{X: 201, Y: 70, Z: 202, State: stone}}
+	untracked := []servertest.BlockChange{{X: 385, Y: 70, Z: 386, State: dirt}, {X: 387, Y: 71, Z: 388, State: stone}}
+	t.Cleanup(srv.HoldChunk(untracked[0].X, untracked[0].Z))
+	var cells [][3]int32
+	for _, cell := range slices.Concat(wantNear, wantFar, untracked) {
+		if !srv.SetBlock(cell.X, cell.Y, cell.Z, cell.State) {
+			t.Fatalf("could not set cell %+v", cell)
+		}
+		cells = append(cells, [3]int32{cell.X, cell.Y, cell.Z})
 	}
-	want := []servertest.BlockChange{{X: 201, Y: 70, Z: 202, State: stone}}
-	if len(gotFar) != 1 || gotFar[0].section() || !slices.Equal(gotFar[0].cells, want) {
-		t.Errorf("far player got %+v, want one Block Update %+v", gotFar, want)
+	srv.TellBlockChanges(cells...)
+
+	gotNear := readTold(t, srv, near)
+	gotFar := readToldWithinTicks(t, srv, far, 0)
+	if len(gotNear) != 1 || !gotNear[0].section() || !slices.Equal(gotNear[0].cells, wantNear) {
+		t.Errorf("near player got %+v, want one Section Blocks Update %+v", gotNear, wantNear)
+	}
+	if len(gotFar) != 1 || gotFar[0].id != protocol.IDPlayBlockUpdate || !slices.Equal(gotFar[0].cells, wantFar) {
+		t.Errorf("far player got %+v, want one Block Update %+v", gotFar, wantFar)
 	}
 }

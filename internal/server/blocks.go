@@ -155,7 +155,8 @@ func (s *Server) tellSectionBlocks(w *world.World, changes []world.BlockChange) 
 		}
 	}
 	clear(scratch.sections)
-	clear(scratch.viewers)
+	// A later chunk can leave earlier viewers beyond the current length.
+	clear(scratch.viewers[:cap(scratch.viewers)])
 	scratch.viewers = scratch.viewers[:0]
 	sectionBlockScratches.Put(scratch)
 }

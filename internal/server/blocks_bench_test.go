@@ -28,21 +28,11 @@ func BenchmarkTellSectionBlocks(b *testing.B) {
 	}
 	w.FlushLighting()
 	s := new(Server)
-	states := [2]uint16{registry.BlockStone.DefaultState(), registry.BlockRedstoneWire.DefaultState()}
-	var changes [256]world.BlockChange
-	for i := range changes {
-		section, cell := int32(i%8), int32(i/8)
-		changes[i] = world.BlockChange{
-			X:     (section&1)*16 + cell%16,
-			Y:     64 + (section>>2)*16,
-			Z:     ((section>>1)&1)*16 + cell/16,
-			State: states[cell%2],
-		}
-	}
+	changes := sectionBlockBenchChanges()
 
 	b.ReportAllocs()
 	for b.Loop() {
-		s.tellSectionBlocks(w, changes[:])
+		s.tellSectionBlocks(w, changes)
 	}
 }
 
@@ -63,8 +53,17 @@ func BenchmarkUntrackedSectionChanges(b *testing.B) {
 		c.sentView = newChunkSet(world.ChunkPos{X: 50}, 1)
 		c.sentView.add(world.ChunkPos{X: 50})
 	}
+	changes := sectionBlockBenchChanges()
+
+	b.ReportAllocs()
+	for b.Loop() {
+		s.tellSectionBlocks(w, changes)
+	}
+}
+
+func sectionBlockBenchChanges() []world.BlockChange {
 	states := [2]uint16{registry.BlockStone.DefaultState(), registry.BlockRedstoneWire.DefaultState()}
-	var changes [256]world.BlockChange
+	changes := make([]world.BlockChange, 256)
 	for i := range changes {
 		section, cell := int32(i%8), int32(i/8)
 		changes[i] = world.BlockChange{
@@ -75,8 +74,5 @@ func BenchmarkUntrackedSectionChanges(b *testing.B) {
 		}
 	}
 
-	b.ReportAllocs()
-	for b.Loop() {
-		s.tellSectionBlocks(w, changes[:])
-	}
+	return changes
 }
