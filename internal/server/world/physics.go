@@ -511,18 +511,37 @@ type scheduledTick struct {
 	block registry.Block
 }
 
+type tickKind uint8
+
+const (
+	blockTickKind tickKind = iota
+	fluidTickKind
+	tickKinds
+)
+
+func (t scheduledTick) kind() tickKind {
+	if t.fluid != 0 {
+		return fluidTickKind
+	}
+	return blockTickKind
+}
+
+func (t *scheduledTick) before(other *scheduledTick) bool {
+	if t.due != other.due {
+		return t.due < other.due
+	}
+	if t.priority != other.priority {
+		return t.priority < other.priority
+	}
+	return t.seq < other.seq
+}
+
 // tickQueue orders ticks by due time, then priority (smaller more urgent), then
 // scheduling order.
 type tickQueue []scheduledTick
 
 func (q tickQueue) less(i, j int) bool {
-	if q[i].due != q[j].due {
-		return q[i].due < q[j].due
-	}
-	if q[i].priority != q[j].priority {
-		return q[i].priority < q[j].priority
-	}
-	return q[i].seq < q[j].seq
+	return q[i].before(&q[j])
 }
 
 // These are container/heap's algorithms, typed to avoid boxing each tick.
@@ -592,7 +611,7 @@ func (q tickQueue) down(i0, n int) bool {
 	return i > i0
 }
 
-// Physics is one world's block-update state: the scheduled-tick queue and the
+// Physics is one world's block-update state: the scheduled-tick queues and the
 // game tick it was last advanced to, which visits arriving between ticks are
 // scheduled from. The server owns one per world, calls NotifyChanged after its
 // own block changes and Tick once per game tick.
@@ -630,10 +649,9 @@ type Physics struct {
 	seq                              int64
 	// randomTickKeys is RandomTick's sort buffer, reused between ticks.
 	randomTickKeys []uint64
-	queue          tickQueue
-	// chunkIdx caches where each chunk's entries sit in queue; see tickIndex.
-	chunkIdx tickIndex
-	pending  map[blockKey]bool
+	queues         [tickKinds]tickQueue
+	chunkIdx       [tickKinds]tickIndex
+	pending        map[blockKey]bool
 	// fluidBooked holds the fluid visits queued, one per position and type.
 	fluidBooked map[fluidBook]struct{}
 	finalizeSeq map[blockKey]finalizeBooking
@@ -1273,21 +1291,12 @@ func (p *Physics) Tick(gameTime int64) ([]BlockChange, []FallingSpawn, []TNTPrim
 		p.releaseParked()
 		p.releaseDue = false
 	}
-	var deferred []scheduledTick
-	for blocks, fluids := 0, 0; (blocks < maxBlockTicksPerTick || fluids < maxFluidTicksPerTick) && len(p.queue) > 0; {
-		next := p.queue[0]
-		if next.due > p.now {
+	for blocks, fluids := 0, 0; ; {
+		kind, due := p.nextTickKind(blocks, fluids)
+		if !due {
 			break
 		}
-		p.popTick()
-		// A spent budget leaves its kind queued while the other keeps draining.
-		if blocks >= maxBlockTicksPerTick || fluids >= maxFluidTicksPerTick {
-			fluid := next.fluid != 0
-			if fluid && fluids >= maxFluidTicksPerTick || !fluid && blocks >= maxBlockTicksPerTick {
-				deferred = append(deferred, next)
-				continue
-			}
-		}
+		next := p.popTick(kind)
 		if !p.chunkTicksNow(next.pos.x, next.pos.z) {
 			p.park(next)
 			continue
@@ -1490,9 +1499,6 @@ func (p *Physics) Tick(gameTime int64) ([]BlockChange, []FallingSpawn, []TNTPrim
 			blocks++
 		}
 	}
-	for _, t := range deferred {
-		p.pushTick(t)
-	}
 	p.handlingTick = false
 	p.eventDelay = 1
 	// The block entities tick after the scheduled ticks.
@@ -1559,25 +1565,38 @@ func (p *Physics) bookTick(x, y, z int32, typ fluidType, due int64, priority int
 	}
 }
 
-// dropTickIndex forgets the chunk index after a queue mutation. The stores are
+// dropTickIndex forgets a heap's chunk index after a mutation. The stores are
 // skipped while no snapshot has scanned the heap, the common case between saves.
-func (p *Physics) dropTickIndex() {
-	if p.chunkIdx.scanned {
-		p.chunkIdx = tickIndex{}
+func (p *Physics) dropTickIndex(kind tickKind) {
+	if p.chunkIdx[kind].scanned {
+		p.chunkIdx[kind] = tickIndex{}
 	}
 }
 
+// nextTickKind chooses the earlier due head among queues with budget left.
+// vanilla: LevelTicks.drainFromCurrentContainer
+func (p *Physics) nextTickKind(blocks, fluids int) (tickKind, bool) {
+	block, fluid := p.queues[blockTickKind], p.queues[fluidTickKind]
+	blockDue := blocks < maxBlockTicksPerTick && len(block) != 0 && block[0].due <= p.now
+	if fluids < maxFluidTicksPerTick && len(fluid) != 0 && fluid[0].due <= p.now &&
+		(!blockDue || fluid[0].before(&block[0])) {
+		return fluidTickKind, true
+	}
+	return blockTickKind, blockDue
+}
+
 func (p *Physics) pushTick(t scheduledTick) {
-	p.dropTickIndex()
-	p.queue.push(t)
+	kind := t.kind()
+	p.dropTickIndex(kind)
+	p.queues[kind].push(t)
 	if !p.tickCancelled(t) {
 		p.addLive(t)
 	}
 }
 
-func (p *Physics) popTick() scheduledTick {
-	p.dropTickIndex()
-	t := p.queue.pop()
+func (p *Physics) popTick(kind tickKind) scheduledTick {
+	p.dropTickIndex(kind)
+	t := p.queues[kind].pop()
 	if !p.tickCancelled(t) {
 		p.dropLive(dueKey{t.pos, t.due})
 	}
@@ -1610,15 +1629,23 @@ func (p *Physics) dropLive(k dueKey) {
 	}
 }
 
-// setTicks replaces the heap's entries with kept and restores heap order.
-func (p *Physics) setTicks(kept tickQueue) {
-	p.dropTickIndex()
-	p.queue = kept
-	p.queue.init()
-	clear(p.liveDue)
-	for _, t := range kept {
-		if !p.tickCancelled(t) {
-			p.addLive(t)
+func (p *Physics) filterQueuedTicks(drop func(scheduledTick) bool) {
+	for kind, queue := range p.queues {
+		kept := slices.DeleteFunc(queue, func(t scheduledTick) bool {
+			// drop can forget the cancellation along with the entry.
+			cancelled := p.tickCancelled(t)
+			if !drop(t) {
+				return false
+			}
+			if !cancelled {
+				p.dropLive(dueKey{t.pos, t.due})
+			}
+			return true
+		})
+		if len(kept) != len(queue) {
+			p.dropTickIndex(tickKind(kind))
+			p.queues[kind] = kept
+			kept.init()
 		}
 	}
 }
@@ -1699,19 +1726,13 @@ func (p *Physics) BlockTicksIn(loX, loY, loZ, hiX, hiY, hiZ int32) BlockTicks {
 func (p *Physics) ClearTicksIn(loX, loY, loZ, hiX, hiY, hiZ int32) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	drop := func(t scheduledTick) bool {
+		return p.dropTickIn(t, loX, loY, loZ, hiX, hiY, hiZ)
+	}
 	for cp, ts := range p.parked {
-		p.parked[cp] = slices.DeleteFunc(ts, func(t scheduledTick) bool {
-			return p.dropTickIn(t, loX, loY, loZ, hiX, hiY, hiZ)
-		})
+		p.parked[cp] = slices.DeleteFunc(ts, drop)
 	}
-	kept := p.queue[:0]
-	for _, t := range p.queue {
-		if p.dropTickIn(t, loX, loY, loZ, hiX, hiY, hiZ) {
-			continue
-		}
-		kept = append(kept, t)
-	}
-	p.setTicks(kept)
+	p.filterQueuedTicks(drop)
 }
 
 // dropTickIn reports whether ClearTicksIn removes t, forgetting its booking.
@@ -1728,12 +1749,13 @@ func (p *Physics) dropTickIn(t scheduledTick, loX, loY, loZ, hiX, hiY, hiZ int32
 	return false
 }
 
-// allTicks ranges over the hot queue and then the parked visits, without
-// copying either; p.mu must be held.
+// allTicks ranges over the heaps and then the parked visits; p.mu must be held.
 func (p *Physics) allTicks(yield func(scheduledTick) bool) {
-	for _, t := range p.queue {
-		if !yield(t) {
-			return
+	for _, queue := range p.queues {
+		for _, t := range queue {
+			if !yield(t) {
+				return
+			}
 		}
 	}
 	for _, ts := range p.parked {

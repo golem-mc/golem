@@ -15,8 +15,10 @@ func linearChunkTicks(p *Physics, pos ChunkPos) chunkTicks {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	var out chunkTicks
-	for _, t := range p.queue {
-		p.collectTick(&out, pos, t)
+	for _, queue := range p.queues {
+		for _, t := range queue {
+			p.collectTick(&out, pos, t)
+		}
 	}
 	for _, t := range p.parked[pos] {
 		p.collectTick(&out, pos, t)
@@ -73,20 +75,26 @@ func TestChunkTicksIndexMatchesLinearScan(t *testing.T) {
 				}
 			}
 		}
-		if p.chunkIdx.byChunk == nil {
-			t.Fatalf("%s: index not built after the snapshots", step)
+		for kind, idx := range p.chunkIdx {
+			if idx.byChunk == nil {
+				t.Fatalf("%s: index %d not built after the snapshots", step, kind)
+			}
 		}
 	}
 	// mutate runs f on a warmed index and checks it is dropped, or kept when
 	// f leaves the heap alone.
-	mutate := func(step string, dropped bool, f func()) {
+	mutate := func(step string, f func(), dropped ...tickKind) {
 		t.Helper()
-		if p.chunkIdx.byChunk == nil {
-			t.Fatalf("%s: index cold before the mutation", step)
+		for kind, idx := range p.chunkIdx {
+			if idx.byChunk == nil {
+				t.Fatalf("%s: index %d cold before the mutation", step, kind)
+			}
 		}
 		f()
-		if (p.chunkIdx.byChunk == nil) != dropped {
-			t.Fatalf("%s: index dropped = %v, want %v", step, p.chunkIdx.byChunk == nil, dropped)
+		for kind, idx := range p.chunkIdx {
+			if gone, want := idx.byChunk == nil, slices.Contains(dropped, tickKind(kind)); gone != want {
+				t.Fatalf("%s: index %d dropped = %v, want %v", step, kind, gone, want)
+			}
 		}
 	}
 	locked := func(f func()) func() {
@@ -97,9 +105,9 @@ func TestChunkTicksIndexMatchesLinearScan(t *testing.T) {
 		}
 	}
 	check("booked", [3][2]int{{2, 2}, {2, 1}, {1, 1}})
-	mutate("insertion", true, locked(func() { p.insertTick(blockKey{5, 64, 3}, water, 20, tickPriorityNormal) }))
+	mutate("insertion", locked(func() { p.insertTick(blockKey{5, 64, 3}, water, 20, tickPriorityNormal) }), fluidTickKind)
 	check("inserted", [3][2]int{{2, 3}, {2, 1}, {1, 1}})
-	mutate("block replaced", false, func() { w.SetBlock(4, 63, 1, airState) })
+	mutate("block replaced", func() { w.SetBlock(4, 63, 1, airState) })
 	check("block replaced", [3][2]int{{2, 3}, {2, 1}, {1, 1}})
 	found := false
 	for _, e := range p.chunkTicks(a).block {
@@ -113,21 +121,21 @@ func TestChunkTicksIndexMatchesLinearScan(t *testing.T) {
 	if !found {
 		t.Fatal("the replaced cell's tick is not saved")
 	}
-	mutate("popped", true, func() { p.Tick(5) })
+	mutate("popped", func() { p.Tick(5) }, blockTickKind, fluidTickKind)
 	check("popped", [3][2]int{{1, 2}, {2, 1}, {1, 1}})
 	p.SetTickFilter(func(cp ChunkPos) bool { return cp != b }, true)
-	mutate("parked", true, func() { p.Tick(7) })
+	mutate("parked", func() { p.Tick(7) }, blockTickKind, fluidTickKind)
 	check("parked", [3][2]int{{1, 2}, {2, 1}, {0, 1}})
 	if len(p.parked[b]) == 0 {
 		t.Fatal("no entry parked for the filtered chunk")
 	}
-	mutate("cancelled", false, locked(func() { p.cancelPistonFinalize(19, 63, 0) }))
+	mutate("cancelled", locked(func() { p.cancelPistonFinalize(19, 63, 0) }))
 	check("cancelled", [3][2]int{{1, 2}, {1, 1}, {0, 1}})
 	p.SetTickFilter(nil, true)
-	mutate("reactivated", true, func() { p.Tick(8) })
+	mutate("reactivated", func() { p.Tick(8) }, fluidTickKind)
 	check("reactivated", [3][2]int{{1, 2}, {1, 0}, {0, 1}})
-	mutate("cleared", true, func() { p.ClearTicksIn(0, 60, 0, 15, 70, 15) })
+	mutate("cleared", func() { p.ClearTicksIn(0, 60, 0, 15, 70, 15) }, blockTickKind, fluidTickKind)
 	check("cleared", [3][2]int{{0, 0}, {1, 0}, {0, 1}})
-	mutate("unloaded", true, locked(func() { p.adoptTicks(nil, []ChunkPos{c}) }))
+	mutate("unloaded", locked(func() { p.adoptTicks(nil, []ChunkPos{c}) }), fluidTickKind)
 	check("unloaded", [3][2]int{{0, 0}, {1, 0}, {0, 0}})
 }

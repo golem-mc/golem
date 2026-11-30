@@ -18,7 +18,7 @@ func TestPhysicsCopyTicksFromKeepsDueAndPriority(t *testing.T) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	got := map[blockKey]scheduledTick{}
-	for _, tk := range p.queue {
+	for _, tk := range p.queues[blockTickKind] {
 		got[tk.pos] = tk
 	}
 	for _, want := range []struct {
@@ -47,7 +47,7 @@ func TestPhysicsCopyTicksFromKeepsDueAndPriority(t *testing.T) {
 	if _, ok := got[blockKey{12, 70, 12}]; ok {
 		t.Error("the tick outside the box was copied")
 	}
-	if len(p.queue) != 7 {
-		t.Errorf("queue holds %d ticks, want 7 (4 scheduled, 3 copied)", len(p.queue))
+	if len(p.queues[blockTickKind]) != 7 {
+		t.Errorf("queue holds %d ticks, want 7 (4 scheduled, 3 copied)", len(p.queues[blockTickKind]))
 	}
 }

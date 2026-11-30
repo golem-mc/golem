@@ -62,6 +62,34 @@ func TestScheduledTickQueueOrder(t *testing.T) {
 	}
 }
 
+func TestScheduledTickQueuesDispatchInOrder(t *testing.T) {
+	p := &Physics{now: 4}
+	want := []scheduledTick{
+		{due: 3, seq: 3, fluid: lavaFluidType},
+		{due: 4, seq: 2, priority: tickPriorityHigh, fluid: lavaFluidType},
+		{due: 4, seq: 0},
+		{due: 4, seq: 1, fluid: lavaFluidType},
+		{due: 4, seq: 4},
+	}
+	for _, i := range []int{2, 3, 1, 0, 4} {
+		p.pushTick(want[i])
+	}
+	p.pushTick(scheduledTick{due: 5, seq: 5})
+	p.pushTick(scheduledTick{due: 5, seq: 6, fluid: lavaFluidType})
+	for _, tick := range want {
+		kind, ok := p.nextTickKind(0, 0)
+		if !ok {
+			t.Fatalf("no due head, want %+v", tick)
+		}
+		if got := p.popTick(kind); got != tick {
+			t.Fatalf("next due visit = %+v, want %+v", got, tick)
+		}
+	}
+	if _, ok := p.nextTickKind(0, 0); ok {
+		t.Fatal("a future head was eligible")
+	}
+}
+
 func TestHasTickDueAtMatchesLinearScan(t *testing.T) {
 	const due = 100
 	pos := blockKey{1, 64, 1}
@@ -89,9 +117,11 @@ func TestHasTickDueAtMatchesLinearScan(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := &Physics{cancelled: map[int64]struct{}{cancelled.seq: {}}}
-			p.setTicks(tc.queue)
+			for _, tick := range tc.queue {
+				p.pushTick(tick)
+			}
 			p.park(event)
-			want := slices.ContainsFunc(p.queue, func(tick scheduledTick) bool {
+			want := slices.ContainsFunc(tc.queue, func(tick scheduledTick) bool {
 				return tick.pos == pos && tick.due == due && !p.tickCancelled(tick)
 			})
 			if got := p.hasTickDueAt(pos, due); got != want {
@@ -106,11 +136,9 @@ func BenchmarkHasTickDueAt(b *testing.B) {
 	for _, n := range []int{100, 100000} {
 		b.Run(fmt.Sprint(n), func(b *testing.B) {
 			p := &Physics{cancelled: map[int64]struct{}{}}
-			ticks := make(tickQueue, n)
-			for i := range ticks {
-				ticks[i] = scheduledTick{pos: blockKey{int32(i), 64, 0}, due: 10, seq: int64(i)}
+			for i := range n {
+				p.pushTick(scheduledTick{pos: blockKey{int32(i), 64, 0}, due: 10, seq: int64(i)})
 			}
-			p.setTicks(ticks)
 			pos := blockKey{int32(n / 2), 64, 0}
 			b.ResetTimer()
 			for range b.N {
@@ -132,14 +160,14 @@ func TestHasTickDueAtAfterParkedFinalizeCancel(t *testing.T) {
 	other := scheduledTick{pos: pos, due: due, event: redstoneTickEvent, seq: 2}
 	p.finalizeSeq[pos] = finalizeBooking{fin.seq, due}
 	p.pushTick(fin)
-	p.park(p.popTick())
+	p.park(p.popTick(blockTickKind))
 	p.pushTick(other)
 	p.cancelPistonFinalize(pos.x, pos.y, pos.z)
 	if got := p.hasTickDueAt(pos, due); !got {
 		t.Fatalf("hasTickDueAt = %t with the other visit still queued", got)
 	}
 	p.releaseParked()
-	want := slices.ContainsFunc(p.queue, func(tick scheduledTick) bool {
+	want := slices.ContainsFunc(p.queues[blockTickKind], func(tick scheduledTick) bool {
 		return tick.pos == pos && tick.due == due && !p.tickCancelled(tick)
 	})
 	if got := p.hasTickDueAt(pos, due); got != want {

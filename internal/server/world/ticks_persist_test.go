@@ -172,8 +172,8 @@ func TestUnloadingAChunkDropsItsQueuedTicks(t *testing.T) {
 	}
 	p.Tick(1)
 	p.mu.Lock()
-	n := len(p.queue)
-	pending := len(p.pending)
+	n := len(p.queues[blockTickKind]) + len(p.queues[fluidTickKind])
+	pending := len(p.pending) + len(p.fluidBooked)
 	p.mu.Unlock()
 	if n != 0 || pending != 0 {
 		t.Errorf("queue holds %d ticks and %d bookings for the unloaded chunk, want none", n, pending)
@@ -268,8 +268,8 @@ func BenchmarkChunkTicksDistant(b *testing.B) {
 				for b.Loop() {
 					if mode == "mutated" {
 						p.mu.Lock()
-						p.pushTick(scheduledTick{pos: blockKey{16, 64, 0}, due: 0, seq: -1})
-						p.popTick()
+						p.pushTick(scheduledTick{pos: blockKey{16, 64, 0}, due: 0, seq: -1, fluid: water})
+						p.popTick(fluidTickKind)
 						p.mu.Unlock()
 						save()
 						save()
@@ -337,7 +337,7 @@ func TestCopiedSoilTickKeepsItsBlockAndPriority(t *testing.T) {
 	p.ScheduleBlockTicks(ticks, 0, 0, 4)
 	w.SetBlock(9, y, 12, registry.BlockDirtPath.DefaultState())
 	p.mu.Lock()
-	for _, tk := range p.queue {
+	for _, tk := range p.queues[blockTickKind] {
 		want, ok := map[blockKey]int{{9, y, 10}: tickPriorityVeryHigh, {10, y, 10}: 2}[tk.pos]
 		if ok && tk.priority != want {
 			t.Errorf("copied tick at %v has priority %d, want %d", tk.pos, tk.priority, want)
@@ -373,7 +373,7 @@ func TestSavedSoilTickKeepsItsBlockAndPriority(t *testing.T) {
 	}
 	p.ScheduleBlockTicks(ticks, 0, 0, 2)
 	p.mu.Lock()
-	for _, tk := range p.queue {
+	for _, tk := range p.queues[blockTickKind] {
 		if tk.pos == (blockKey{9, y, 8}) && tk.priority != tickPriorityVeryHigh {
 			t.Errorf("reloaded path tick has priority %d, want %d", tk.priority, tickPriorityVeryHigh)
 		}
@@ -406,7 +406,7 @@ func TestBookedTickKeepsItsBlockWhenReplaced(t *testing.T) {
 	p.ScheduleBlockTicks(ticks, 0, 0, 2)
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	for _, tk := range p.queue {
+	for _, tk := range p.queues[blockTickKind] {
 		if tk.pos == (blockKey{8, y, 10}) {
 			t.Errorf("a tick booked for stone was copied onto a dirt path: %+v", tk)
 		}
@@ -650,7 +650,7 @@ func TestBookTickTakesUnloadsAndLoadedTicks(t *testing.T) {
 	w.mu.Unlock()
 	p.mu.Lock()
 	p.bookTick(9, GroundLevel, 9, water, 20, tickPriorityNormal)
-	queued := len(p.queue)
+	queued := len(p.queues[fluidTickKind])
 	_, adopted := p.fluidBooked[fluidBook{blockKey{9, GroundLevel, 9}, water}]
 	p.mu.Unlock()
 	if !adopted || queued != 2 {
@@ -697,10 +697,10 @@ func TestScheduleBookedForTakesUnloads(t *testing.T) {
 		fluid: true,
 	}}})
 	w.mu.Unlock()
-	before := len(p.queue)
+	before := len(p.queues[blockTickKind])
 	p.mu.Lock()
 	p.scheduleBookedFor(booked, 1, GroundLevel, 1, 5, tickPriorityNormal, 1, registry.BlockStone)
-	after := len(p.queue)
+	after := len(p.queues[blockTickKind])
 	p.mu.Unlock()
 	if w.unloadsPending.Load() {
 		t.Error("the unload was not taken")

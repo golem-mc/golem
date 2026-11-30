@@ -58,6 +58,39 @@ func BenchmarkScheduledTickQueue(b *testing.B) {
 	b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N)/4096, "ns/visit")
 }
 
+func BenchmarkFluidBudgetBacklog(b *testing.B) {
+	for _, visits := range []int{65536, 131072} {
+		b.Run(strconv.Itoa(visits), func(b *testing.B) {
+			w := newTestWorld(b, NewFlatGenerator())
+			b.Cleanup(func() { w.Close() })
+			w.Acquire(ChunkPos{})
+			w.Acquire(ChunkPos{X: 1})
+			w.FlushLighting()
+
+			b.ReportAllocs()
+			b.ResetTimer()
+			for range b.N {
+				b.StopTimer()
+				p := NewPhysics(w)
+				bookStaleLavaVisits(p, visits)
+				b.StartTimer()
+				p.Tick(1)
+				b.StopTimer()
+				if got, want := len(p.queues[fluidTickKind]), visits-65536; got != want {
+					b.Fatalf("fluid visits left = %d, want %d", got, want)
+				}
+			}
+		})
+	}
+}
+
+func bookStaleLavaVisits(p *Physics, visits int) {
+	for i := range int32(visits) {
+		pos := blockKey{i & 31, (i >> 9) - 64, (i >> 5) & 15}
+		p.insertTick(pos, lavaFluidType, 1, tickPriorityNormal)
+	}
+}
+
 // BenchmarkScheduledTickQueueHeld ticks with 4096 due visits in chunks the
 // tick filter refuses; they must cost nothing per tick while held.
 func BenchmarkScheduledTickQueueHeld(b *testing.B) {

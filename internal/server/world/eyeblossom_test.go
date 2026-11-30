@@ -35,7 +35,7 @@ func eyeblossomBed(t *testing.T, w *World, p *Physics, x, y, z int32) {
 // bookedEyeblossom finds the visit a position waits for and reports when it
 // falls due, or reports none.
 func bookedEyeblossom(p *Physics, x, y, z int32) (int64, bool) {
-	for _, next := range p.queue {
+	for _, next := range p.queues[blockTickKind] {
 		if next.pos.x == x && next.pos.y == y && next.pos.z == z {
 			return next.due, true
 		}
@@ -93,14 +93,14 @@ func TestAnEyeblossomRandomTickFlipsItByTheHour(t *testing.T) {
 	// The hour's own state is a spent die.
 	w.SetClockTime(OverworldClock, 2000)
 	p.eyeblossomRandomTick(0, GroundLevel, 0, closed, &changes)
-	if w.BlockAt(0, GroundLevel, 0) != closed || len(p.randomEffects) != 0 || len(p.queue) != 0 {
+	if w.BlockAt(0, GroundLevel, 0) != closed || len(p.randomEffects) != 0 || len(p.queues[blockTickKind]) != 0 {
 		t.Error("a day die on a closed flower moved something, want it spent")
 	}
 	w.SetClockTime(OverworldClock, 14000)
 	p.eyeblossomRandomTick(0, GroundLevel, 0, closed, &changes)
 	p.TakeRandomEffects()
 	p.eyeblossomRandomTick(0, GroundLevel, 0, open, &changes)
-	if w.BlockAt(0, GroundLevel, 0) != open || len(p.randomEffects) != 0 || len(p.queue) != 0 {
+	if w.BlockAt(0, GroundLevel, 0) != open || len(p.randomEffects) != 0 || len(p.queues[blockTickKind]) != 0 {
 		t.Error("a night die on an open flower moved something, want it spent")
 	}
 }
@@ -135,7 +135,7 @@ func TestAnEyeblossomInTheNetherAndTheEndNeverFlips(t *testing.T) {
 				if w.BlockAt(0, 64, 0) != state {
 					t.Errorf("the %s's %s flipped on a die at %d, want it standing", tc.label, name, hour)
 				}
-				if len(p.randomEffects) != 0 || len(p.queue) != 0 {
+				if len(p.randomEffects) != 0 || len(p.queues[blockTickKind]) != 0 {
 					t.Errorf("the %s's %s told effects or booked visits, want none", tc.label, name)
 				}
 				p.schedule(0, 64, 0, p.now+1)

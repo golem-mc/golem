@@ -32,8 +32,8 @@ func BenchmarkCrafterPowerEdges(b *testing.B) {
 		p.redstoneNeighborChanged(x, y, z, w.BlockAt(x, y, z), &changes, false)
 		// Consume the scheduled visits so the queue stays bounded.
 		p.now += crafterDelay
-		if len(p.queue) > 0 {
-			delete(p.pending, p.queue.pop().pos)
+		if len(p.queues[blockTickKind]) > 0 {
+			delete(p.pending, p.popTick(blockTickKind).pos)
 		}
 		w.containerChanges = w.containerChanges[:0]
 	}

@@ -41,8 +41,8 @@ func BenchmarkPistonClockGrid(b *testing.B) {
 		p.Tick(now)
 	}
 	w.FlushLighting()
-	if len(p.rides) == 0 || len(p.queue) < 1024 {
-		b.Fatalf("inactive clock grid: %d rides, %d ticks", len(p.rides), len(p.queue))
+	if len(p.rides) == 0 || len(p.queues[blockTickKind]) < 1024 {
+		b.Fatalf("inactive clock grid: %d rides, %d ticks", len(p.rides), len(p.queues[blockTickKind]))
 	}
 	b.ReportAllocs()
 	b.ResetTimer()

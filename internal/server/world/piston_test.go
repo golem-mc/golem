@@ -479,18 +479,16 @@ func TestLandingSavedAtLowPriorityStillLands(t *testing.T) {
 	clock := pistonSetup(t, w, p, blocks, false, map[int32]uint16{11: blocks["dirt"]}, nil)
 	pistonPowerOn(t, w, p, blocks, &clock)
 	p.mu.Lock()
-	kept := p.queue[:0]
-	for _, tk := range p.queue {
+	p.filterQueuedTicks(func(tk scheduledTick) bool {
 		if tk.priority != tickPriorityFinalize || tk.fluid != 0 {
-			kept = append(kept, tk)
-			continue
+			return false
 		}
 		p.forgetBooking(tk)
 		w.pendingLoaded = append(w.pendingLoaded, loadedTick{
 			id: registry.BlockMovingPiston.Name(), x: tk.pos.x, y: tk.pos.y, z: tk.pos.z,
 			delay: int32(tk.due - p.now), priority: 2})
-	}
-	p.setTicks(kept)
+		return true
+	})
 	if len(w.pendingLoaded) != 2 {
 		t.Fatalf("%d landings queued, want 2", len(w.pendingLoaded))
 	}
@@ -525,7 +523,7 @@ func TestLandingIsBookedApartFromABlockTick(t *testing.T) {
 	wantRow(t, w, map[int32]string{10: "minecraft:piston", 11: "minecraft:moving_piston", 12: "minecraft:moving_piston"})
 	p.mu.Lock()
 	iceTick := false
-	for _, tk := range p.queue {
+	for _, tk := range p.queues[blockTickKind] {
 		if tk.pos == (blockKey{11, 64, 9}) && tk.priority != tickPriorityFinalize {
 			iceTick = true
 		}
