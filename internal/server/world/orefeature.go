@@ -35,18 +35,7 @@ func (r *decorRegion) oceanFloorReaches(x, z, y int32) bool {
 	if y <= r.minY {
 		return true
 	}
-	i := r.slot(x, z)
-	if i < 0 {
-		return r.oceanFloorHeight(x, z) >= y
-	}
-	if r.floors == nil {
-		r.floors = make([]int32, decorRegionSpan*decorRegionSpan*256)
-	}
-	k := i*256 + int(z&15)*16 + int(x&15)
-	if r.floors[k] == 0 {
-		r.floors[k] = r.oceanFloorHeight(x, z) - r.minY + 1
-	}
-	return r.floors[k]-1+r.minY >= y
+	return r.oceanFloorHeight(x, z) >= y
 }
 
 // oceanFloorHeight is one above the highest motion-blocking non-fluid block.
