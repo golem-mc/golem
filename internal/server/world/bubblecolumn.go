@@ -1,6 +1,7 @@
 package world
 
 import (
+	"math"
 	"sort"
 
 	"github.com/golem-mc/golem/internal/server/blocklogic"
@@ -71,7 +72,11 @@ func bubbleColumnStateFor(below, occupy uint16) uint16 {
 func (p *Physics) bookBubble(x, y, z int32, delay int64) {
 	k := blockKey{x, y, z}
 	if _, waiting := p.bubbleDue[k]; !waiting {
-		p.bubbleDue[k] = p.now + delay
+		at := p.now + delay
+		if len(p.bubbleDue) == 0 || at < p.bubbleNext {
+			p.bubbleNext = at
+		}
+		p.bubbleDue[k] = at
 	}
 }
 
@@ -108,15 +113,19 @@ func (p *Physics) bubbleShapeUpdate(x, y, z int32, state uint16, toward int) {
 
 // bubbleTicks runs the column checks that have come due, in due order.
 func (p *Physics) bubbleTicks(changes *[]BlockChange) {
+	if len(p.bubbleDue) == 0 || p.now < p.bubbleNext {
+		return
+	}
 	var due []blockKey
+	next := int64(math.MaxInt64)
 	for k, at := range p.bubbleDue {
 		if at <= p.now {
 			due = append(due, k)
+		} else if at < next {
+			next = at
 		}
 	}
-	if len(due) == 0 {
-		return
-	}
+	p.bubbleNext = next
 	sort.Slice(due, func(i, j int) bool {
 		a, b := due[i], due[j]
 		if p.bubbleDue[a] != p.bubbleDue[b] {

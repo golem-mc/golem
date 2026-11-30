@@ -1,6 +1,7 @@
 package world
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/golem-mc/golem/registry"
@@ -61,5 +62,62 @@ func TestBreakingTheBaseRemovesTheColumn(t *testing.T) {
 		if got := w.BlockAt(0, GroundLevel+y, 0); got != waterByLevel[0] {
 			t.Errorf("block %d above the stone = %d, want still water", y, got)
 		}
+	}
+}
+
+func TestBubbleChecksKeepEarliestDeadline(t *testing.T) {
+	_, p := newPhysicsWorld(t)
+	p.now = 0
+	p.bookBubble(0, 64, 0, 20)
+	p.bookBubble(1, 64, 0, 5) // earlier insertion lowers the minimum
+	p.now = 3
+	p.bookBubble(1, 64, 0, 40) // duplicate keeps its deadline
+	if p.bubbleNext != 5 || p.bubbleDue[blockKey{1, 64, 0}] != 5 {
+		t.Fatalf("next = %d, due = %v, want 5", p.bubbleNext, p.bubbleDue)
+	}
+	var changes []BlockChange
+	p.now = 4
+	p.bubbleTicks(&changes)
+	if len(p.bubbleDue) != 2 {
+		t.Fatal("a check ran before its deadline")
+	}
+	p.now = 5
+	p.bubbleTicks(&changes)
+	if len(p.bubbleDue) != 1 || p.bubbleNext != 20 {
+		t.Fatalf("after first batch: due = %v, next = %d, want one entry, 20", p.bubbleDue, p.bubbleNext)
+	}
+	p.now = 19
+	p.bubbleTicks(&changes)
+	if len(p.bubbleDue) != 1 {
+		t.Fatal("the later check ran early")
+	}
+	p.now = 20
+	p.bubbleTicks(&changes)
+	if len(p.bubbleDue) != 0 {
+		t.Fatal("the later batch did not run")
+	}
+}
+
+func BenchmarkBubbleChecksPending(b *testing.B) {
+	for _, n := range []int{0, 256, 4096} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			w := newTestWorld(b, NewFlatGenerator())
+			b.Cleanup(func() { w.Close() })
+			p := NewPhysics(w)
+			p.now = 0
+			for i := range n {
+				p.bookBubble(int32(i%64), 64, int32(i/64), 20)
+			}
+			p.now = 1
+			var changes []BlockChange
+			b.ReportAllocs()
+			b.ResetTimer()
+			for range b.N {
+				p.bubbleTicks(&changes)
+			}
+			if len(p.bubbleDue) != n {
+				b.Fatalf("%d bookings remain, want %d", len(p.bubbleDue), n)
+			}
+		})
 	}
 }
