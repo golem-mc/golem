@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"bytes"
 	"fmt"
 	"testing"
 
@@ -72,11 +73,10 @@ func TestSpamThresholdZeroNeverKicks(t *testing.T) {
 	c.Disconnect()
 }
 
-// commandsEvery sends one /list every gap ticks, count times, and reports
-// whether the spam kick arrived. The counter wears down once per server tick,
-// so the gap, not the wall time, decides it.
+// commandsEvery sends up to count /list commands, one every gap ticks, and
+// returns the disconnect payload if the server kicks the player.
 // vanilla: ServerGamePacketListenerImpl.tick, TickThrottler.tick
-func commandsEvery(t *testing.T, gap, count int) bool {
+func commandsEvery(t *testing.T, gap, count int) ([]byte, bool) {
 	t.Helper()
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -84,20 +84,20 @@ func commandsEvery(t *testing.T, gap, count int) bool {
 	srv, c := servertest.Join(t, cfg, "Testificate")
 	servertest.HoldTicks(t, srv)
 	defer c.Disconnect()
-	kicked := false
 	for range count {
 		c.ChatCommand("list")
-		c.ReadTicks(srv, gap, func(got int32, data []byte) bool {
-			if got == protocol.IDPlayDisconnect {
-				kicked = true
+		var reason []byte
+		if c.ReadTicks(srv, gap, func(got int32, data []byte) bool {
+			if got != protocol.IDPlayDisconnect {
+				return false
 			}
-			return kicked
-		})
-		if kicked {
+			reason = data
 			return true
+		}) {
+			return reason, true
 		}
 	}
-	return false
+	return nil, false
 }
 
 // TestCommandsEveryFewTicksKick sends a command every 10 ticks, as a player
@@ -105,8 +105,12 @@ func commandsEvery(t *testing.T, gap, count int) bool {
 // passes the threshold.
 func TestCommandsEveryFewTicksKick(t *testing.T) {
 	t.Parallel()
-	if !commandsEvery(t, 10, 40) {
+	reason, kicked := commandsEvery(t, 10, 40)
+	if !kicked {
 		t.Fatal("a command every 10 ticks never brought disconnect.spam")
+	}
+	if !bytes.Equal(reason, spamKickText()) {
+		t.Errorf("disconnect = % X, want the disconnect.spam text", reason)
 	}
 }
 
@@ -114,7 +118,7 @@ func TestCommandsEveryFewTicksKick(t *testing.T) {
 // second at 20 TPS: the counter wears off as fast as it grows.
 func TestCommandsEverySecondAtFullSpeedStay(t *testing.T) {
 	t.Parallel()
-	if commandsEvery(t, 20, 30) {
-		t.Fatal("a command every 20 ticks was kicked")
+	if reason, kicked := commandsEvery(t, 20, 30); kicked {
+		t.Fatalf("a command every 20 ticks was kicked: % X", reason)
 	}
 }
