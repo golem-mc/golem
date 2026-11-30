@@ -17,6 +17,7 @@ var (
 	ItemTagIDBundles                       = mustItemTag("minecraft:bundles")
 	ItemTagIDCamelFood                     = mustItemTag("minecraft:camel_food")
 	ItemTagIDCamelHuskFood                 = mustItemTag("minecraft:camel_husk_food")
+	ItemTagIDCandles                       = mustItemTag("minecraft:candles")
 	ItemTagIDCatCollarDyes                 = mustItemTag("minecraft:cat_collar_dyes")
 	ItemTagIDCatFood                       = mustItemTag("minecraft:cat_food")
 	ItemTagIDCauldronCanRemoveDye          = mustItemTag("minecraft:cauldron_can_remove_dye")

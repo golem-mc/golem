@@ -1,12 +1,55 @@
 package blocks
 
 import (
-	"github.com/golem-mc/golem/internal/server/servertest"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/registry"
 )
+
+// TestCakeUsesLoadedCandleItemTag runs serially because tag tables are process-wide.
+// vanilla: CakeBlock.useItemOn
+func TestCakeUsesLoadedCandleItemTag(t *testing.T) {
+	t.Cleanup(func() { registry.ApplyPackTags(nil) })
+	cfg := servertest.BlockTestConfig()
+	cfg.LevelName = t.TempDir()
+	pack := filepath.Join(cfg.LevelName, "datapacks", "without_candles")
+	tag := filepath.Join(pack, "data", "minecraft", "tags", "item", "candles.json")
+	if err := os.MkdirAll(filepath.Dir(tag), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pack, "pack.mcmeta"), []byte(`{"pack":{"description":"Empty candle item tag"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(tag, []byte(`{"replace":true,"values":[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	srv, c := servertest.Join(t, cfg, "Baker", servertest.OpsListing(t, "Baker"))
+	srv.GiveSlot("Baker", player.HotbarSlot, protocol.ItemStack{ItemID: int32(registry.ItemRedCandle), Count: 1})
+
+	clickCake := func(z int32) uint16 {
+		srv.SetBlock(3, 64, z, registry.BlockCake.DefaultState())
+		c.UseBlock(3, 64, z)
+		c.Settle()
+		return srv.BlockAt(3, 64, z)
+	}
+	if got, want := clickCake(0), servertest.BlockStateWith(t, "minecraft:cake", "bites=1"); got != want {
+		t.Errorf("cake with an empty candle item tag = %d, want cake[bites=1] (%d)", got, want)
+	}
+
+	if err := os.Remove(tag); err != nil {
+		t.Fatal(err)
+	}
+	c.ChatCommand("reload")
+	servertest.AwaitCommandFeedback(t, c, "commands.reload.success")
+	if got, want := clickCake(2), servertest.BlockStateWith(t, "minecraft:red_candle_cake", "lit=false"); got != want {
+		t.Errorf("cake after restoring the vanilla item tag = %d, want red_candle_cake[lit=false] (%d)", got, want)
+	}
+}
 
 // A candle stands on a full top face and fire on a full top face too, so
 // neither goes on a cake's half-height top: the candle clicks are refused,
