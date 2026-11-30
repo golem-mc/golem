@@ -1578,7 +1578,7 @@ type brewingStep struct {
 	x, y, z int32
 	// slots are the five slots after the tick, sent to the window when any
 	// moved; bottles is which bottle slots are filled (the has_bottle bits);
-	// drops are remainders the ingredient slot could not keep.
+	// drops are remainders the fuel or ingredient slot could not keep.
 	slots   [5]protocol.ItemStack
 	bottles [3]bool
 	drops   []protocol.ItemStack
@@ -1615,7 +1615,7 @@ func (step *brewingStep) advance(entity *world.BlockEntity) bool {
 			entity.Fuel = int(uses)
 			entity.FuelTotal = entity.Fuel
 			entity.SpeedMultiplier = speed
-			entity.Put(4, oneFewer(fuel))
+			step.spend(entity, 4, fuel)
 			step.slotsMoved, step.progressed, step.totalsMoved = true, true, true
 		}
 	}
@@ -1640,11 +1640,7 @@ func (step *brewingStep) advance(entity *world.BlockEntity) bool {
 				for slot, mix := range mixed {
 					entity.Put(slot, mix)
 				}
-				slot, drop := spentIngredient(ingredient)
-				entity.Put(3, slot)
-				if !drop.Empty() {
-					step.drops = append(step.drops, drop)
-				}
+				step.spend(entity, 3, ingredient)
 				step.brewed = true
 				step.slotsMoved = true
 			}
@@ -1683,17 +1679,17 @@ func oneFewer(stack protocol.ItemStack) protocol.ItemStack {
 	return stack
 }
 
-// spentIngredient is the ingredient slot and drop after a brew spends one:
-// one fewer, or the item's crafting remainder if that empties it. A
-// remainder with ingredient left (only dragon breath has one) drops at the
-// stand rather than stacking. vanilla: BrewingStandBlockEntity.doBrew
-func spentIngredient(ingredient protocol.ItemStack) (slot, drop protocol.ItemStack) {
-	remainder := registry.CraftingRemainder(ingredient.ItemID)
-	if ingredient.Count <= 1 {
-		return remainder, protocol.ItemStack{}
+// spend keeps a crafting remainder in the freed slot or queues it as a drop.
+// vanilla: BrewingStandBlockEntity.serverTick, BrewingStandBlockEntity.doBrew
+func (step *brewingStep) spend(entity *world.BlockEntity, slot int, stack protocol.ItemStack) {
+	remainder := registry.CraftingRemainder(stack.ItemID)
+	next := oneFewer(stack)
+	if next.Empty() {
+		next = remainder
+	} else if !remainder.Empty() {
+		step.drops = append(step.drops, remainder)
 	}
-	ingredient.Count--
-	return ingredient, remainder
+	entity.Put(slot, next)
 }
 
 // setBrewingBottles sets has_bottle_0..2 from the three bottle slots. Only
