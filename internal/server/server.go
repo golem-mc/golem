@@ -2678,9 +2678,7 @@ func (s *Server) broadcastLight(w *world.World, changed []world.LightChange) {
 		if payload == nil {
 			continue
 		}
-		for _, c := range recipients {
-			c.sendIn(w, protocol.IDPlayUpdateLight, payload)
-		}
+		sendToAll(w, recipients, outbound{id: protocol.IDPlayUpdateLight, data: payload})
 	}
 }
 
