@@ -1,12 +1,14 @@
 package server
 
 import (
+	"log/slog"
+	"strconv"
+	"testing"
+
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
-	"log/slog"
-	"testing"
 )
 
 func newBlockBenchServer(b testing.TB, chunks int32) (*Server, *world.World) {
@@ -178,19 +180,20 @@ func BenchmarkIdleHoppers(b *testing.B) {
 	})
 }
 
-// BenchmarkVehicleColumnDispatch is one block entity tick over chest boats,
-// with no hopper, one hopper clear of them, one hopper and no boats, and one
-// hopper with 8 boats in the box above it.
+// BenchmarkVehicleColumnDispatch measures a block entity tick with varying
+// numbers of chest boats and an enabled, powered, or absent hopper.
 func BenchmarkVehicleColumnDispatch(b *testing.B) {
 	for _, bc := range []struct {
 		name          string
 		spaced, above int
 		hopper        bool
+		powered       bool
 	}{
-		{"no_hopper", 200, 0, false},
-		{"one_hopper", 200, 0, true},
-		{"empty_index", 0, 0, true},
-		{"overlapping_boats", 200, 8, true},
+		{name: "no_hopper", spaced: 200},
+		{name: "one_hopper", spaced: 200, hopper: true},
+		{name: "powered_hopper", spaced: 200, hopper: true, powered: true},
+		{name: "empty_index", hopper: true},
+		{name: "overlapping_boats", spaced: 200, above: 8, hopper: true},
 	} {
 		b.Run(bc.name, func(b *testing.B) {
 			s, w := newBlockBenchServer(b, 0)
@@ -201,13 +204,17 @@ func BenchmarkVehicleColumnDispatch(b *testing.B) {
 			for range bc.above {
 				s.spawnBoat(w, "minecraft:oak_chest_boat", 0.5, 65, 0.5, 0, customName{})
 			}
+			var hopper *world.BlockEntity
 			if bc.hopper {
-				w.SetBlock(0, 64, 0, registry.MustState("minecraft:hopper", map[string]string{"facing": "down", "enabled": "true"}))
-				w.EnsureBlockEntity(0, 64, 0, world.KindHopper)
+				w.SetBlock(0, 64, 0, registry.MustState("minecraft:hopper", map[string]string{"facing": "down", "enabled": strconv.FormatBool(!bc.powered)}))
+				hopper = w.EnsureBlockEntity(0, 64, 0, world.KindHopper)
 				// Without the hold the block entity pass skips the hopper.
 				b.Cleanup(w.HoldEntityTicking(world.ChunkPos{}))
 			}
 			s.tickBlockEntities()
+			if bc.powered && !hopper.Sleeping() {
+				b.Fatal("powered hopper did not sleep after warmup")
+			}
 			b.ReportAllocs()
 			b.ResetTimer()
 			for range b.N {
