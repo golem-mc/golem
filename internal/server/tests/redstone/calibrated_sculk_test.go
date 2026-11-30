@@ -5,10 +5,13 @@ package redstone
 // vanilla: CalibratedSculkSensorBlock, CalibratedSculkSensorBlockEntity
 
 import (
+	"sync/atomic"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server"
+	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/nbt"
 )
 
 // calibratedAt stands a calibrated sensor facing north at (x, 64, 4).
@@ -79,4 +82,54 @@ func TestACalibratedSculkSensorFiltersByItsBackSignal(t *testing.T) {
 	placeStoneAt(c, 2)
 	servertest.RunTicks(t, srv, 6)
 	expectCalibrated(t, srv, 4, "active", "14")
+}
+
+// vanilla: LivingEntity.onEquipItem, VibrationSystem.VIBRATION_FREQUENCY_FOR_EVENT
+func TestSaddlingHorsePostsEquip(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.AttachActor(t)
+	servertest.HoldTicks(t, srv)
+	servertest.Setblock(t, c, 4, 64, 5, "comparator[facing=south]")
+	servertest.Setblock(t, c, 4, 64, 6, "composter[level=5]")
+	servertest.RunTicks(t, srv, 2)
+	comparator, _ := srv.BlockEntityTagAt(4, 64, 5)
+	if got, _ := nbt.IntField(comparator, "OutputSignal"); got != 5 {
+		t.Fatalf("comparator output = %d, want 5", got)
+	}
+	servertest.Setblock(t, c, 4, 64, 4, "calibrated_sculk_sensor[facing=north]")
+	c.MoveToGround(2.5, 64, 9.5, true)
+	const horseX, horseY, horseZ = 4.5, 64, 9.5
+	id := srv.SpawnMob("minecraft:horse", horseX, horseY, horseZ)
+	if !srv.SetMobNoAI(id) {
+		t.Fatal("the horse did not spawn")
+	}
+	srv.TameHorse(id)
+	saddle := servertest.ItemStack(t, "minecraft:saddle", 1)
+	c.SetCreativeSlot(player.HotbarSlot, saddle)
+	c.Settle()
+	servertest.RunTicks(t, srv, 20)
+
+	var equipEvents atomic.Int32
+	srv.ObserveGameEvents(func(event string, x, y, z float64) {
+		if event == "minecraft:equip" && x == horseX && y == horseY && z == horseZ {
+			equipEvents.Add(1)
+		}
+	})
+	c.UseOn(id)
+	c.Settle()
+	servertest.RunTicks(t, srv, 20)
+
+	if got := srv.MobEquipment(id, "saddle"); got.ItemID != saddle.ItemID || got.Count != 1 {
+		t.Fatalf("equipped saddle = %v, want one saddle", got)
+	}
+	tag, ok := srv.BlockEntityTagAt(4, 64, 4)
+	if !ok {
+		t.Fatal("the sensor has no block entity")
+	}
+	if got, _ := nbt.IntField(tag, "last_vibration_frequency"); got != 5 {
+		t.Errorf("the sensor heard frequency %d, want 5", got)
+	}
+	if got := equipEvents.Load(); got != 1 {
+		t.Errorf("posted %d equip events at the horse, want 1", got)
+	}
 }
