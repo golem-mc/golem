@@ -1,6 +1,63 @@
 package entity
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/golem-mc/golem/registry"
+)
+
+func TestBoxFluidContact(t *testing.T) {
+	water := registry.BlockWater.DefaultState()
+	lava := registry.BlockLava.DefaultState()
+	bubble := registry.BlockBubbleColumn.DefaultState()
+	for _, tc := range []struct {
+		name                                string
+		blocks                              map[[3]int32]uint16
+		inWater, inLava, eyesIn, bubbleEyes bool
+	}{
+		{name: "dry"},
+		{
+			name:    "eyes in water beside lava",
+			blocks:  map[[3]int32]uint16{{4, 81, 4}: water, {3, 80, 4}: lava},
+			inWater: true, inLava: true, eyesIn: true,
+		},
+		{
+			name:    "eyes in lava above water",
+			blocks:  map[[3]int32]uint16{{4, 80, 4}: water, {4, 81, 4}: lava},
+			inWater: true, inLava: true,
+		},
+		{
+			name:    "eyes in a bubble column",
+			blocks:  map[[3]int32]uint16{{4, 81, 4}: bubble},
+			inWater: true, eyesIn: true, bubbleEyes: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := newTestWorld()
+			for pos, state := range tc.blocks {
+				w.set(pos[0], pos[1], pos[2], state)
+			}
+			inWater, inLava, eyesIn, bubbleEyes := BoxFluidContact(w, 4, 80, 4, 0.6, 1.8, 81.62)
+			if inWater != tc.inWater || inLava != tc.inLava || eyesIn != tc.eyesIn || bubbleEyes != tc.bubbleEyes {
+				t.Errorf("water, lava, eyes in water, bubble at eyes = %v, %v, %v, %v; want %v, %v, %v, %v",
+					inWater, inLava, eyesIn, bubbleEyes, tc.inWater, tc.inLava, tc.eyesIn, tc.bubbleEyes)
+			}
+		})
+	}
+}
+
+func TestBoxFluidContactReadsDryBoxOnce(t *testing.T) {
+	w := &fluidReadCounter{World: newTestWorld(), reads: make(map[[3]int32]int)}
+	BoxFluidContact(w, 4, 80, 4, 0.6, 1.8, 81.62)
+	if len(w.reads) != 8 {
+		t.Fatalf("read %d cells in the dry box, want 8", len(w.reads))
+	}
+	for pos, count := range w.reads {
+		if count != 1 {
+			t.Errorf("block at %v read %d times, want 1", pos, count)
+		}
+	}
+}
 
 // TestDeepWaterDriftFollowsVanillasFormulas steps an item and an orb in
 // still water deep enough that neither reaches the floor or the surface,

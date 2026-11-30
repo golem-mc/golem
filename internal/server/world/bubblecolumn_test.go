@@ -70,11 +70,11 @@ func TestBubbleChecksKeepEarliestDeadline(t *testing.T) {
 	t.Cleanup(func() { w.Close() })
 	p := NewPhysics(w)
 	p.now = 0
-	p.bookBubble(0, 64, 0, 20)
-	p.bookBubble(1, 64, 0, 5) // earlier insertion lowers the minimum
+	p.bookBubble(0, 64, 0, registry.BlockWater, 20)
+	p.bookBubble(1, 64, 0, registry.BlockBubbleColumn, 5) // earlier insertion lowers the minimum
 	p.now = 3
-	p.bookBubble(1, 64, 0, 40) // duplicate keeps its deadline
-	if p.bubbleNext != 5 || p.bubbleDue[blockKey{1, 64, 0}] != 5 {
+	p.bookBubble(1, 64, 0, registry.BlockBubbleColumn, 40) // duplicate keeps its deadline
+	if p.bubbleNext != 5 || p.bubbleDue[blockBook{blockKey{1, 64, 0}, registry.BlockBubbleColumn}] != 5 {
 		t.Fatalf("next = %d, due = %v, want 5", p.bubbleNext, p.bubbleDue)
 	}
 	var changes []BlockChange
@@ -108,7 +108,7 @@ func BenchmarkBubbleChecksPending(b *testing.B) {
 			p := NewPhysics(w)
 			p.now = 0
 			for i := range n {
-				p.bookBubble(int32(i%64), 64, int32(i/64), 20)
+				p.bookBubble(int32(i%64), 64, int32(i/64), registry.BlockWater, 20)
 			}
 			p.now = 1
 			var changes []BlockChange

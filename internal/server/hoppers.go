@@ -466,7 +466,7 @@ func (s *Server) hopperSuck(w *world.World, self blockEntitySlots, stamp world.C
 	if skipped || above != nil || cache.MouthBlocked {
 		return false, nil, false, nil, nil
 	}
-	if !s.itemsOverColumn(w, b.X, b.Z) {
+	if !s.itemsOverColumn(w, b.X, b.Y, b.Z) {
 		return false, nil, false, nil, nil
 	}
 	x0, y0, z0, x1, y1, z1 := b.HopperSuckBox()
@@ -612,12 +612,12 @@ func (s *Server) syncContainerViewers(w *world.World, x, y, z int32) {
 	})
 }
 
-// itemColumns records columns reached by items in the chunks already queried
-// during one world's block-entity pass. Removals leave harmless positives for
-// the exact box query, and arrivals add their columns immediately. Guarded by itemsMu.
+// itemColumns records hopper positions reachable by items in the chunks already
+// queried during one world's block-entity pass. Removals leave harmless positives
+// for the exact box query, and arrivals add positions immediately. Guarded by itemsMu.
 type itemColumns struct {
 	w       *world.World
-	cols    map[[2]int32]struct{}
+	cols    map[[3]int32]struct{}
 	scanned map[world.ChunkPos]struct{}
 }
 
@@ -625,10 +625,19 @@ func (c *itemColumns) add(it *itemEntity) {
 	if it.w != c.w || it.item.Dead {
 		return
 	}
-	x0, _, z0, x1, _, z1 := it.item.BlastBox()
+	x0, y0, z0, x1, y1, z1 := it.item.BlastBox()
+	// Any hopper whose SUCK_AABB intersects this box must start at or above
+	// floor(y0)-1 and at or below floor(y1). Clamp before converting to block Y.
+	minY := max(math.Floor(y0)-1, float64(c.w.MinY()))
+	maxY := min(math.Floor(y1), float64(c.w.MaxY()-1))
+	if minY > maxY {
+		return
+	}
 	for x := int32(math.Floor(x0)); x <= int32(math.Floor(x1)); x++ {
 		for z := int32(math.Floor(z0)); z <= int32(math.Floor(z1)); z++ {
-			c.cols[[2]int32{x, z}] = struct{}{}
+			for y := int32(minY); y <= int32(maxY); y++ {
+				c.cols[[3]int32{x, y, z}] = struct{}{}
+			}
 		}
 	}
 }
@@ -640,7 +649,7 @@ func (s *Server) indexItemColumns(w *world.World) {
 	idx := &s.itemColBuffer
 	idx.w = w
 	if idx.cols == nil {
-		idx.cols = make(map[[2]int32]struct{})
+		idx.cols = make(map[[3]int32]struct{})
 		idx.scanned = make(map[world.ChunkPos]struct{})
 	} else {
 		clear(idx.cols)
@@ -656,8 +665,8 @@ func (s *Server) dropItemColumns() {
 	s.itemsMu.Unlock()
 }
 
-// itemsOverColumn reports whether an item may reach the column.
-func (s *Server) itemsOverColumn(w *world.World, x, z int32) bool {
+// itemsOverColumn reports whether an item may reach the hopper at x, y, z.
+func (s *Server) itemsOverColumn(w *world.World, x, y, z int32) bool {
 	if s.itemCount.Load() == 0 {
 		return false
 	}
@@ -681,6 +690,6 @@ func (s *Server) itemsOverColumn(w *world.World, x, z int32) bool {
 			idx.add(it)
 		}
 	}
-	_, ok := idx.cols[[2]int32{x, z}]
+	_, ok := idx.cols[[3]int32{x, y, z}]
 	return ok
 }

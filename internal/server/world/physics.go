@@ -675,7 +675,7 @@ type Physics struct {
 
 	// bubbleDue is when each water source's and bubble column's column check is
 	// due, a queue beside the fluid visits. Only under mu.
-	bubbleDue map[blockKey]int64
+	bubbleDue map[blockBook]int64
 	// bubbleNext is the earliest deadline in bubbleDue; meaningful only while it is non-empty.
 	bubbleNext int64
 
@@ -915,7 +915,7 @@ func NewPhysics(w *World) *Physics {
 		cancelled:           make(map[int64]struct{}),
 		rideSet:             make(map[[3]int32]struct{}),
 		testBlocksTriggered: make(map[blockKey]bool),
-		bubbleDue:           make(map[blockKey]int64),
+		bubbleDue:           make(map[blockBook]int64),
 		fallBooked:          make(map[blockKey]bool),
 		ghastBooked:         make(map[blockKey]bool),
 		frogspawnBooked:     make(map[blockKey]bool),
@@ -1598,7 +1598,7 @@ func (p *Physics) popTick(kind tickKind) scheduledTick {
 	return t
 }
 
-// blockBook is an ordinary block tick's booking: one per position and type.
+// blockBook identifies a block tick by position and type.
 type blockBook struct {
 	pos   blockKey
 	block registry.Block
@@ -2807,6 +2807,10 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 		}
 		side := &sides[i]
 		if fluidContainer(tState) {
+			// A container can only accept source water.
+			if fs.kind == fluidLava {
+				continue
+			}
 			side.into = newLiquidAt(w, tx, y, tz, tState, b)
 			if !canHoldSpecific(tState, side.into) {
 				continue

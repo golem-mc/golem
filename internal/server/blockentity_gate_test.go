@@ -41,11 +41,19 @@ func TestBlockEntityGateSeesTicketChanges(t *testing.T) {
 			be.Use(func(b *world.BlockEntity) { b.Cooldown = start })
 		}
 		s.blockEntityTickSeam = func(be *world.BlockEntity) {
+			// Only a hopper that has already passed the ticket gate can have built the indexes.
+			wantIndexed := be == hoppers[1] && want[0] < start
+			if (s.itemCols != nil) != wantIndexed || (s.cartCols != nil) != wantIndexed {
+				t.Errorf("before hopper at x=%d: item index active = %t, cart index active = %t, want both %t", be.X, s.itemCols != nil, s.cartCols != nil, wantIndexed)
+			}
 			if be == hoppers[1] {
 				changeTicket()
 			}
 		}
 		s.tickBlockEntities()
+		if s.itemCols != nil || s.cartCols != nil {
+			t.Error("hopper indexes still active after the block entity pass")
+		}
 		for i, be := range hoppers {
 			if got := s.HopperCooldownAt(be.X, be.Y, be.Z); got != want[i] {
 				t.Errorf("hopper %d cooldown = %d, want %d", i+1, got, want[i])

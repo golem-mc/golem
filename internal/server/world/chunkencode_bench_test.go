@@ -73,6 +73,37 @@ func BenchmarkChunkPacket(b *testing.B) {
 	})
 }
 
+// BenchmarkCachedHopperChunk measures cache hits with block entities that have no update tag.
+func BenchmarkCachedHopperChunk(b *testing.B) {
+	for _, count := range []int32{0, 16, 256} {
+		b.Run(strconv.Itoa(int(count))+"hoppers", func(b *testing.B) {
+			w, err := NewWorld(b.TempDir(), NewFlatGenerator())
+			if err != nil {
+				b.Fatal(err)
+			}
+			b.Cleanup(func() { _ = w.Close() })
+			pos := ChunkPos{}
+			c, _ := w.Acquire(pos)
+			b.Cleanup(func() { w.Release(pos) })
+
+			hopper := registry.BlockHopper.DefaultState()
+			for i := range count {
+				x, z := i%16, i/16
+				w.SetBlock(x, GroundLevel, z, hopper)
+				w.EnsureBlockEntity(x, GroundLevel, z, KindHopper)
+			}
+			packet := w.CachedChunkPacket(c)
+
+			b.ReportAllocs()
+			for b.Loop() {
+				if w.CachedChunkPacket(c) != packet {
+					b.Fatal("unchanged chunk rebuilt its packet")
+				}
+			}
+		})
+	}
+}
+
 // BenchmarkSaveChunk is the cost of writing one dirty chunk of the flat world
 // to its region file, the work a save does per chunk somebody changed.
 func BenchmarkSaveChunk(b *testing.B) {

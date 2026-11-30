@@ -471,7 +471,6 @@ func addOneItem[B Block](dest B, stack *protocol.ItemStack, face int32, throughF
 		slots = slots[target : target+1]
 		checkPlacement = false
 	}
-	wasEmpty := Empty(dest)
 	for _, slot := range slots {
 		if checkPlacement && !canPlaceThroughFace(dest, stack, slot) {
 			continue
@@ -480,6 +479,7 @@ func addOneItem[B Block](dest B, stack *protocol.ItemStack, face int32, throughF
 		if item == nil || item.Count <= 0 {
 			one := *stack
 			one.Count = 1
+			wasEmpty := Empty(dest)
 			dest.Put(slot, one)
 			return true, wasEmpty
 		}
@@ -492,7 +492,7 @@ func addOneItem[B Block](dest B, stack *protocol.ItemStack, face int32, throughF
 			continue
 		}
 		dest.AdjustCount(slot, 1)
-		return true, wasEmpty
+		return true, false
 	}
 	return false, false
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/nbt"
 )
 
 // told is one packet a flush sent, in wire order: a Block Update or Update
@@ -24,8 +25,13 @@ func (p told) section() bool { return p.id == protocol.IDPlaySectionBlocks }
 // arrived up to its barrier.
 func readTold(t *testing.T, srv *server.Server, c *servertest.Client) []told {
 	t.Helper()
+	return readToldWithinTicks(t, srv, c, 1)
+}
+
+func readToldWithinTicks(t *testing.T, srv *server.Server, c *servertest.Client, ticks int) []told {
+	t.Helper()
 	var out []told
-	c.ReadTicks(srv, 1, func(id int32, data []byte) bool {
+	c.ReadTicks(srv, ticks, func(id int32, data []byte) bool {
 		switch id {
 		case protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks:
 			out = append(out, told{id: id, cells: servertest.BlockChangesIn(t, id, data)})
@@ -183,5 +189,43 @@ func TestALateChangeArrivesBeforeTheAck(t *testing.T) {
 	ack := slices.IndexFunc(got, func(p told) bool { return p.id == protocol.IDPlayAckBlockChange })
 	if late < 0 || ack < 0 || late > ack {
 		t.Fatalf("got %+v, want the late update (at %d) before the ack (at %d)", got, late, ack)
+	}
+}
+
+func TestPlayersWithDisjointViewsSeeOnlyTheirOwnChanges(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.BlockTestConfig()
+	cfg.ViewDistance, cfg.SimulationDistance = 2, 2
+	cfg.LevelName = t.TempDir()
+	servertest.WritePlayerFile(t, servertest.PlayerFile(cfg.LevelName, "Far"), nbt.Compound{
+		"Pos": nbt.List{Elem: nbt.TypeDouble, Items: []nbt.Tag{nbt.Double(200.5), nbt.Double(64), nbt.Double(200.5)}},
+	})
+	srv, connect := servertest.Start(t, cfg)
+	far := connect().Join("Far")
+	near := connect().Join("Near")
+	servertest.HoldTicks(t, srv)
+
+	stone := servertest.BlockState(t, "minecraft:stone")
+	dirt := servertest.BlockState(t, "minecraft:dirt")
+	wantNear := []servertest.BlockChange{{X: 1, Y: 70, Z: 2, State: stone}, {X: 3, Y: 71, Z: 4, State: dirt}}
+	wantFar := []servertest.BlockChange{{X: 201, Y: 70, Z: 202, State: stone}}
+	untracked := []servertest.BlockChange{{X: 385, Y: 70, Z: 386, State: dirt}, {X: 387, Y: 71, Z: 388, State: stone}}
+	t.Cleanup(srv.HoldChunk(untracked[0].X, untracked[0].Z))
+	var cells [][3]int32
+	for _, cell := range slices.Concat(wantNear, wantFar, untracked) {
+		if !srv.SetBlock(cell.X, cell.Y, cell.Z, cell.State) {
+			t.Fatalf("could not set cell %+v", cell)
+		}
+		cells = append(cells, [3]int32{cell.X, cell.Y, cell.Z})
+	}
+	srv.TellBlockChanges(cells...)
+
+	gotNear := readTold(t, srv, near)
+	gotFar := readToldWithinTicks(t, srv, far, 0)
+	if len(gotNear) != 1 || !gotNear[0].section() || !slices.Equal(gotNear[0].cells, wantNear) {
+		t.Errorf("near player got %+v, want one Section Blocks Update %+v", gotNear, wantNear)
+	}
+	if len(gotFar) != 1 || gotFar[0].id != protocol.IDPlayBlockUpdate || !slices.Equal(gotFar[0].cells, wantFar) {
+		t.Errorf("far player got %+v, want one Block Update %+v", gotFar, wantFar)
 	}
 }

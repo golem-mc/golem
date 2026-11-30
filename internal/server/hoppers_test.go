@@ -47,9 +47,18 @@ func TestHopperItemBoxGrowsInSectionAndRegistrationOrder(t *testing.T) {
 
 func TestHopperColumnSeesItemRegisteredDuringPass(t *testing.T) {
 	s := &Server{}
-	w := new(world.World)
+	w, err := world.NewWorld(t.TempDir(), world.NewFlatGenerator())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := w.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	const y = -16
 	s.indexItemColumns(w)
-	if s.itemsOverColumn(w, 0, 0) {
+	if s.itemsOverColumn(w, 0, y, 0) {
 		t.Fatal("empty hopper column reported an item")
 	}
 	if scanned := len(s.itemCols.scanned); scanned != 0 {
@@ -57,8 +66,12 @@ func TestHopperColumnSeesItemRegisteredDuringPass(t *testing.T) {
 	}
 
 	stack := protocol.ItemStack{ItemID: int32(registry.ItemDirt), Count: 1}
-	s.spawnItem(w, stack, 0.5, 65, 0.5, 0, 0, 0, 0)
-	if !s.itemsOverColumn(w, 0, 0) {
+	s.spawnItem(w, stack, 0.5, 192, 0.5, 0, 0, 0, 0)
+	if s.itemsOverColumn(w, 0, y, 0) {
+		t.Fatal("drop far above the hopper matched its pickup area")
+	}
+	s.spawnItem(w, stack, 0.5, y+1, 0.5, 0, 0, 0, 0)
+	if !s.itemsOverColumn(w, 0, y, 0) {
 		t.Fatal("hopper column missed the drop registered during the pass")
 	}
 }
@@ -114,10 +127,13 @@ func TestHopperSeesMidTickVehiclesAndItems(t *testing.T) {
 		{
 			name: "dropped_item",
 			spawn: func(t *testing.T, s *Server, w *world.World) {
+				if s.itemCols == nil {
+					t.Fatal("item column index is inactive before spawn")
+				}
 				if got := s.itemCount.Load(); got != 0 {
 					t.Fatalf("itemCount = %d, want 0", got)
 				}
-				if s.itemsOverColumn(w, 0, 0) {
+				if s.itemsOverColumn(w, 0, 64, 0) {
 					t.Fatal("itemsOverColumn before spawn = true, want false")
 				}
 				s.spawnItem(w, dirt, 0.5, 65, 0.5, 0, 0, 0, 0)
@@ -144,6 +160,9 @@ func TestHopperSeesMidTickVehiclesAndItems(t *testing.T) {
 			t.Cleanup(func() { w.Release(pos) })
 			t.Cleanup(w.HoldEntityTicking(pos))
 
+			// The first hopper builds the indexes before the spawn at the second hopper's turn.
+			w.SetBlock(8, 64, 0, hopperState)
+			w.EnsureBlockEntity(8, 64, 0, world.KindHopper)
 			w.SetBlock(0, 64, 0, hopperState)
 			be := w.EnsureBlockEntity(0, 64, 0, world.KindHopper)
 			w.TickTime()

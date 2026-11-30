@@ -119,3 +119,59 @@ func TestFillFromProtoMatchesSetBlock(t *testing.T) {
 func sortedCells(cells []uint32) []uint32 {
 	return slices.Sorted(slices.Values(cells))
 }
+
+func TestFillFromProtoPreservesInitialStateAcrossPaletteGrowth(t *testing.T) {
+	t.Parallel()
+	first := registry.BlockStone.DefaultState()
+	proto := terrain.NewProtoChunk(worldMinY, sectionSize, terrain.Stone)
+	var states [256]uint16
+	for i := 1; i < len(states); i++ {
+		states[i] = first + uint16(i)
+		proto.Set(int32(i&15), worldMinY, int32(i>>4), terrain.Material(i))
+	}
+	c := newChunk(0, 0)
+	s := &c.sections[0]
+	s.setAll(first)
+	// This preserved block is the 257th distinct state, forcing direct storage.
+	extra := first + uint16(len(states))
+	c.SetBlock(0, worldMinY+1, 0, extra)
+
+	c.fillFromProto(proto, &states, true)
+	if b := s.blocks.Load(); b == nil || b.bits != directBits {
+		t.Fatal("expected the mixed section to grow to direct storage")
+	}
+	for i := range blocksPerSection {
+		want := first
+		switch {
+		case i > 0 && i < len(states):
+			want = states[i]
+		case i == sectionSize*sectionSize:
+			want = extra
+		}
+		if got := s.at(i); got != want {
+			t.Fatalf("index %d: got %d, want %d", i, got, want)
+		}
+	}
+}
+
+func BenchmarkCopyOverworldProto(b *testing.B) {
+	g := NewOverworldGenerator(5)
+	coords := [4][2]int32{{0, 0}, {7, 3}, {14, 6}, {21, 9}}
+	var protos [len(coords)]*terrain.ProtoChunk
+	for i, pos := range coords {
+		x, z := pos[0], pos[1]
+		proto := terrain.NewProtoChunk(worldMinY, worldHeight, terrain.Stone)
+		chunk := overworldMaterialChunk{proto, newChunk(x, z)}
+		mask := g.state.BuildTerrain(chunk, x, z, g.beardifierAt(x, z), g.terrainBiomes(x, z))
+		mask.Recycle()
+		protos[i] = proto
+	}
+
+	i := 0
+	for b.Loop() {
+		x, z := coords[i][0], coords[i][1]
+		c := newChunk(x, z)
+		c.fillFromProto(protos[i], &g.materialStates, true)
+		i = (i + 1) % len(protos)
+	}
+}

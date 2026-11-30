@@ -252,6 +252,25 @@ func BenchmarkHopperPullFromDoubleChest(b *testing.B) {
 	}
 }
 
+// BenchmarkHopperCopperChestLookup measures the lookup on a hopper's target cache miss.
+func BenchmarkHopperCopperChestLookup(b *testing.B) {
+	_, w := newBlockBenchServer(b, 1)
+	w.SetBlock(1, 65, 1, registry.MustState("minecraft:copper_chest", map[string]string{"facing": "north", "type": "left"}))
+	w.EnsureBlockEntity(1, 65, 1, world.KindChest)
+	for _, partner := range []registry.Block{registry.BlockCopperChest, registry.BlockExposedCopperChest} {
+		b.Run(partner.Name(), func(b *testing.B) {
+			w.SetBlock(2, 65, 1, registry.MustState(partner.Name(), map[string]string{"facing": "north", "type": "right"}))
+			w.EnsureBlockEntity(2, 65, 1, world.KindChest)
+			b.ReportAllocs()
+			for b.Loop() {
+				if blockContainerAt(w, 1, 65, 1) == nil {
+					b.Fatal("the chest did not resolve")
+				}
+			}
+		})
+	}
+}
+
 // BenchmarkFullBlockedHopper measures a tick of an enabled, full hopper pointing
 // into a full barrel, after its push failed once.
 func BenchmarkFullBlockedHopper(b *testing.B) {
@@ -336,6 +355,33 @@ func BenchmarkHopperDistantItems(b *testing.B) {
 			for i := range n {
 				s.spawnItem(w, stone, float64(100+i%64), 65, 2, 0, 0, 0, 0)
 			}
+			s.tickBlockEntities()
+			b.ReportAllocs()
+			for b.Loop() {
+				s.tickBlockEntities()
+			}
+		})
+	}
+}
+
+// BenchmarkHopperHeight measures a block-entity pass over hoppers sharing a
+// column with unreachable drops.
+func BenchmarkHopperHeight(b *testing.B) {
+	stone := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}
+	for _, n := range []int{0, 16, 256} {
+		b.Run(fmt.Sprintf("N=%d", n), func(b *testing.B) {
+			s, w := newBlockBenchServer(b, 0)
+			b.Cleanup(w.HoldEntityTicking(world.ChunkPos{X: 0, Z: 0}))
+			for i := range int32(64) {
+				y := -48 + 3*i
+				w.SetBlock(4, y, 4, registry.BlockHopper.DefaultState())
+				w.SetBlock(4, y+1, 4, registry.BlockAir.DefaultState())
+				w.EnsureBlockEntity(4, y, 4, world.KindHopper)
+			}
+			for range n {
+				s.spawnItem(w, stone, 4.5, 192, 4.5, 0, 0, 0, 0)
+			}
+			w.FlushLighting()
 			s.tickBlockEntities()
 			b.ReportAllocs()
 			for b.Loop() {

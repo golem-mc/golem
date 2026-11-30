@@ -312,3 +312,65 @@ func TestAHopperPicksUpAcrossAChunkBorder(t *testing.T) {
 		})
 	}
 }
+
+func TestAHopperPicksUpAcrossVerticalEdges(t *testing.T) {
+	t.Parallel()
+	srv := servertest.NewTestServer(t, servertest.BlockTestConfig())
+	srv.StopTick()
+	t.Cleanup(srv.HoldChunk(4, 0))
+
+	// vanilla: Hopper.SUCK_AABB, from Y+11/16 to Y+2.
+	const y = -16
+	cases := []struct {
+		name     string
+		dropY    float64
+		absorbed bool
+	}{
+		{"straddles bottom", y + 10.0/16, true},
+		{"touches bottom", y + 9.0/16, false},
+		{"straddles top", y + 33.0/16, true},
+		{"touches top", y + 34.0/16, false},
+		{"stays high above", 192, false},
+		{"teleports down", 192, true},
+	}
+	air := servertest.MustState(t, "minecraft:air", nil)
+	var dropIDs []int32
+	for i, tc := range cases {
+		x := 4 + int32(i)
+		if !srv.PlaceContainer(x, y, 0, "minecraft:hopper") {
+			t.Fatalf("could not place hopper for %s", tc.name)
+		}
+		srv.SetBlock(x, y+1, 0, air)
+		srv.SetBlock(x, y+2, 0, air)
+		id := srv.SpawnItemEntity(float64(x)+0.5, tc.dropY, 0.5, "minecraft:stone", 1)
+		if id == 0 {
+			t.Fatalf("could not spawn drop for %s", tc.name)
+		}
+		dropIDs = append(dropIDs, id)
+	}
+	// The earlier hoppers have already searched this chunk when the drop moves.
+	srv.BlockEntityTickBetween(func(be *world.BlockEntity) {
+		if be.X == 9 && be.Y == y && be.Z == 0 {
+			srv.RunLine("tp @e[type=item,x=9.5,y=192,z=0.5,distance=..0.5] 9.5 -15 0.5")
+		}
+	})
+	servertest.TickBlockEntitiesByHand(srv, 1)
+
+	stone := servertest.ItemStack(t, "minecraft:stone", 1)
+	remaining := make(map[int32]bool)
+	for _, item := range srv.ItemsInDimension(world.DimensionName) {
+		remaining[item.ID] = true
+	}
+	for i, tc := range cases {
+		slots := srv.InventoryAt(4+int32(i), y, 0)
+		if len(slots) == 0 {
+			t.Fatalf("%s: hopper inventory is missing", tc.name)
+		}
+		if got := slots[0].Equal(stone); got != tc.absorbed {
+			t.Errorf("%s: picked up stone = %t, want %t", tc.name, got, tc.absorbed)
+		}
+		if got := remaining[dropIDs[i]]; got != !tc.absorbed {
+			t.Errorf("%s: drop still in world = %t, want %t", tc.name, got, !tc.absorbed)
+		}
+	}
+}

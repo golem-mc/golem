@@ -3,8 +3,47 @@ package entity
 import (
 	"testing"
 
+	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 )
+
+func BenchmarkPlayerBoxFluidContact(b *testing.B) {
+	w := world.NewDimensionWorld(b.TempDir(), true, world.NewFlatGenerator())
+	defer w.Close()
+	chunk := world.ChunkPos{}
+	w.Acquire(chunk)
+	defer w.Release(chunk)
+
+	for _, layout := range []string{"dry", "submerged"} {
+		if layout == "submerged" {
+			water := registry.BlockWater.DefaultState()
+			for x := int32(3); x <= 4; x++ {
+				for y := int32(80); y <= 81; y++ {
+					for z := int32(3); z <= 4; z++ {
+						if !w.SetBlock(x, y, z, water) {
+							b.Fatalf("could not fill benchmark cell (%d, %d, %d)", x, y, z)
+						}
+					}
+				}
+			}
+		}
+		b.Run(layout, func(b *testing.B) {
+			b.Run("contact", func(b *testing.B) {
+				b.ReportAllocs()
+				for b.Loop() {
+					BoxFluidContact(w, 4, 80, 4, 0.6, 1.8, 81.62)
+				}
+			})
+			b.Run("separate", func(b *testing.B) {
+				b.ReportAllocs()
+				for b.Loop() {
+					BoxInWater(w, 4, 80, 4, 0.6, 1.8, 81.62)
+					BoxInLava(w, 4, 80, 4, 0.6, 1.8)
+				}
+			})
+		})
+	}
+}
 
 // BenchmarkFallingColumnFlow reads the current of a falling water column
 // walled on its east side, the path that tests the neighbours' faces.
