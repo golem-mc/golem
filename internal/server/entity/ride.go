@@ -230,6 +230,11 @@ func (m *Mob) hasPlayerPassenger(id int32) bool {
 // vanilla: Entity.addPassenger puts a first player at the head of the list
 func (m *Mob) PassengerIDs() []int32 {
 	ids := make([]int32, 0, 1+len(m.Passengers)+len(m.Horse.ExtraRiderIDs))
+	return m.AppendPassengerIDs(ids)
+}
+
+// AppendPassengerIDs appends the riders in Set Passengers order to ids.
+func (m *Mob) AppendPassengerIDs(ids []int32) []int32 {
 	if m.Horse.Rider != uuid.Nil {
 		ids = append(ids, m.Horse.RiderID)
 	}

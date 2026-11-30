@@ -218,12 +218,15 @@ func (it *boatEntity) playersAboard() []*client {
 // passengerIDs is everyone aboard as the Set Passengers packet names them,
 // players and mobs in mounting order. The caller holds the boat lock.
 func (it *boatEntity) passengerIDs() []int32 {
-	ids := make([]int32, len(it.passengers))
-	for i, p := range it.passengers {
+	return it.appendPassengerIDs(make([]int32, 0, len(it.passengers)))
+}
+
+func (it *boatEntity) appendPassengerIDs(ids []int32) []int32 {
+	for _, p := range it.passengers {
 		if p.c != nil {
-			ids[i] = p.c.player.EntityID
+			ids = append(ids, p.c.player.EntityID)
 		} else {
-			ids[i] = p.ent.mob.ID
+			ids = append(ids, p.ent.mob.ID)
 		}
 	}
 	return ids

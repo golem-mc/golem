@@ -230,6 +230,10 @@ func minecartPairing(it *minecartEntity) []outbound {
 // the cart lock.
 func (it *minecartEntity) passengerIDs() []int32 {
 	ids := make([]int32, 0, len(it.passengers)+len(it.mobs))
+	return it.appendPassengerIDs(ids)
+}
+
+func (it *minecartEntity) appendPassengerIDs(ids []int32) []int32 {
 	for _, p := range it.passengers {
 		ids = append(ids, p.player.EntityID)
 	}
