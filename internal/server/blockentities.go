@@ -1024,16 +1024,8 @@ func (s *Server) tickBlockEntities() {
 			// Drop the stale tail so removed entities are not kept alive.
 			clear(dim.tickingBuf[n:old])
 		}
-		// Only a hopper's pull reads the item index; be.Kind is fixed for life.
-		if slices.ContainsFunc(dim.tickingBuf, func(be *world.BlockEntity) bool { return be.Kind == world.KindHopper }) {
-			s.indexItemColumns(dim.w)
-			s.indexCartColumns(dim.w)
-		} else {
-			// The previous dimension's index must not answer for this one.
-			s.dropItemColumns()
-			s.dropCartColumns()
-		}
 		dim.sulfur.reset()
+		var indexedHopperColumns bool
 		var tickCache [8][8]struct {
 			pos        world.ChunkPos
 			generation uint64
@@ -1108,6 +1100,12 @@ func (s *Server) tickBlockEntities() {
 					s.tellBrewingViewers(dim.w, step)
 				}
 			case be.Kind == world.KindHopper:
+				// A hopper can wake or gain a ticket earlier in this pass.
+				if !indexedHopperColumns {
+					s.indexItemColumns(dim.w)
+					s.indexCartColumns(dim.w)
+					indexedHopperColumns = true
+				}
 				s.tickHopper(dim.w, be, age)
 			case be.Kind == world.KindCrafter:
 				s.tickCrafter(dim.w, be)
@@ -1135,9 +1133,11 @@ func (s *Server) tickBlockEntities() {
 				s.clearFarSignEditor(dim.w, be)
 			}
 		}
+		if indexedHopperColumns {
+			s.dropItemColumns()
+			s.dropCartColumns()
+		}
 	}
-	s.dropItemColumns()
-	s.dropCartColumns()
 	s.tickLidRechecks()
 }
 

@@ -114,6 +114,9 @@ func TestHopperSeesMidTickVehiclesAndItems(t *testing.T) {
 		{
 			name: "dropped_item",
 			spawn: func(t *testing.T, s *Server, w *world.World) {
+				if s.itemCols == nil {
+					t.Fatal("item column index is inactive before spawn")
+				}
 				if got := s.itemCount.Load(); got != 0 {
 					t.Fatalf("itemCount = %d, want 0", got)
 				}
@@ -144,6 +147,9 @@ func TestHopperSeesMidTickVehiclesAndItems(t *testing.T) {
 			t.Cleanup(func() { w.Release(pos) })
 			t.Cleanup(w.HoldEntityTicking(pos))
 
+			// The first hopper builds the indexes before the spawn at the second hopper's turn.
+			w.SetBlock(8, 64, 0, hopperState)
+			w.EnsureBlockEntity(8, 64, 0, world.KindHopper)
 			w.SetBlock(0, 64, 0, hopperState)
 			be := w.EnsureBlockEntity(0, 64, 0, world.KindHopper)
 			w.TickTime()
