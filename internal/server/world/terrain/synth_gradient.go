@@ -6,8 +6,9 @@ import (
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 )
 
-// gradient is a lattice gradient vector. vanilla: GradientNoise.Gradient
-type gradient struct{ x, y, z int32 }
+// gradient is a lattice gradient vector with coefficients exact in both precisions.
+// vanilla: GradientNoise.Gradient
+type gradient struct{ x, y, z float32 }
 
 // gradients is vanilla: GradientNoise.GRADIENT.
 var gradients = [16]gradient{
@@ -19,12 +20,12 @@ var gradients = [16]gradient{
 
 // dot is vanilla: Gradient.dot(float, float, float).
 func (g gradient) dot(x, y, z float32) float32 {
-	return float32(float32(g.x)*x) + float32(float32(g.y)*y) + float32(float32(g.z)*z)
+	return float32(g.x*x) + float32(g.y*y) + float32(g.z*z)
 }
 
 // dotXZ is vanilla: Gradient.dotXz.
 func (g gradient) dotXZ(x, z float32) float32 {
-	return float32(float32(g.x)*x) + float32(float32(g.z)*z)
+	return float32(g.x*x) + float32(g.z*z)
 }
 
 // dotDouble is vanilla: Gradient.dot(double, double, double).

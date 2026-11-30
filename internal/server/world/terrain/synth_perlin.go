@@ -150,7 +150,7 @@ func (p *PerlinNoise) AddToVolume(out []float32, v Volume, xzScale, yScale float
 					table[i].d10 = g.dotXZ(rx-1.0, rz)
 					table[i].d01 = g.dotXZ(rx, rz-1.0)
 					table[i].d11 = g.dotXZ(rx-1.0, rz-1.0)
-					table[i].y = float32(g.y)
+					table[i].y = g.y
 				}
 			}
 			if useTable {
@@ -193,21 +193,21 @@ func (p *PerlinNoise) AddToVolume(out []float32, v Volume, xzScale, yScale float
 				xy10 := p.permute(x1 + fy)
 				xy11 := p.permute(x1 + fy + 1)
 				g := p.permuteToGrad(xy00 + fz)
-				d000xz, g000y = g.dotXZ(rx, rz), float32(g.y)
+				d000xz, g000y = g.dotXZ(rx, rz), g.y
 				g = p.permuteToGrad(xy10 + fz)
-				d100xz, g100y = g.dotXZ(rx-1.0, rz), float32(g.y)
+				d100xz, g100y = g.dotXZ(rx-1.0, rz), g.y
 				g = p.permuteToGrad(xy01 + fz)
-				d010xz, g010y = g.dotXZ(rx, rz), float32(g.y)
+				d010xz, g010y = g.dotXZ(rx, rz), g.y
 				g = p.permuteToGrad(xy11 + fz)
-				d110xz, g110y = g.dotXZ(rx-1.0, rz), float32(g.y)
+				d110xz, g110y = g.dotXZ(rx-1.0, rz), g.y
 				g = p.permuteToGrad(xy00 + fz + 1)
-				d001xz, g001y = g.dotXZ(rx, rz-1.0), float32(g.y)
+				d001xz, g001y = g.dotXZ(rx, rz-1.0), g.y
 				g = p.permuteToGrad(xy10 + fz + 1)
-				d101xz, g101y = g.dotXZ(rx-1.0, rz-1.0), float32(g.y)
+				d101xz, g101y = g.dotXZ(rx-1.0, rz-1.0), g.y
 				g = p.permuteToGrad(xy01 + fz + 1)
-				d011xz, g011y = g.dotXZ(rx, rz-1.0), float32(g.y)
+				d011xz, g011y = g.dotXZ(rx, rz-1.0), g.y
 				g = p.permuteToGrad(xy11 + fz + 1)
-				d111xz, g111y = g.dotXZ(rx-1.0, rz-1.0), float32(g.y)
+				d111xz, g111y = g.dotXZ(rx-1.0, rz-1.0), g.y
 				for ; iy < end; iy++ {
 					alphaY, fry := ys[iy].alphaY, ys[iy].relativeY
 					out[index] += float32(amplitude * lerp3(alphaX, alphaY, alphaZ,
