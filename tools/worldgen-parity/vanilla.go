@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
+	"io/fs"
 	"net"
 	"os"
 	"os/exec"
@@ -18,9 +20,10 @@ import (
 
 // cacheConfig separates worlds generated with different server settings.
 type cacheConfig struct {
-	Version      string   `json:"version"`
-	Datapacks    []string `json:"datapacks,omitempty"`
-	NoStructures bool     `json:"no_structures,omitempty"`
+	Version         string   `json:"version"`
+	Datapacks       []string `json:"datapacks,omitempty"`
+	DatapackDigests []string `json:"datapack_digests,omitempty"`
+	NoStructures    bool     `json:"no_structures,omitempty"`
 	// LevelType is the world preset, empty for minecraft:normal so the
 	// caches recorded before it keep their names.
 	LevelType string `json:"level_type,omitempty"`
@@ -54,10 +57,11 @@ func (c cacheConfig) levelType() string {
 // propertyValue escapes a server.properties value for java.util.Properties.
 var propertyValue = strings.NewReplacer(`\`, `\\`, ":", `\:`, "=", `\=`, "\n", `\n`).Replace
 
-// matches reports whether a cache recorded under c serves a run of other;
-// metadata with no version never does.
+// matches reports whether a cache recorded under c serves a run of other.
+// Pack caches recorded before digests cannot identify the resources used.
 func (c cacheConfig) matches(other cacheConfig) bool {
 	return c.Version == other.Version && c.NoStructures == other.NoStructures && slices.Equal(c.Datapacks, other.Datapacks) &&
+		len(c.DatapackDigests) == len(c.Datapacks) && slices.Equal(c.DatapackDigests, other.DatapackDigests) &&
 		c.LevelType == other.LevelType && c.GeneratorSettings == other.GeneratorSettings
 }
 
@@ -159,7 +163,7 @@ func generateVanilla(run vanillaRun, cacheDir string, d dimension, seed int64, r
 	if err := os.RemoveAll(worldDir); err != nil {
 		return "", err
 	}
-	if err := copyDatapacks(worldDir, run.Datapacks); err != nil {
+	if err := copyDatapacks(worldDir, run.Datapacks, run.Config); err != nil {
 		return "", err
 	}
 	gamePort, err := freePort()
@@ -506,14 +510,97 @@ func datapackNames(paths []string) ([]string, error) {
 	return names, nil
 }
 
-func copyDatapacks(worldDir string, paths []string) error {
+func (c *cacheConfig) loadDatapacks(paths []string) error {
 	names, err := datapackNames(paths)
 	if err != nil {
 		return err
 	}
+	var digests []string
+	for _, path := range paths {
+		digest, err := datapackDigest(os.DirFS(path))
+		if err != nil {
+			return fmt.Errorf("data pack %s: %w", path, err)
+		}
+		digests = append(digests, digest)
+	}
+	c.Datapacks = names
+	c.DatapackDigests = digests
+	return nil
+}
+
+// datapackDigest includes the relative paths and contents of the entries CopyFS copies.
+func datapackDigest(pack fs.FS) (string, error) {
+	type file struct {
+		path string
+		mode fs.FileMode
+	}
+	var files []file
+	err := fs.WalkDir(pack, ".", func(path string, entry fs.DirEntry, err error) error {
+		if err == nil && !entry.IsDir() {
+			files = append(files, file{path, entry.Type()})
+		}
+		return err
+	})
+	if err != nil {
+		return "", err
+	}
+	slices.SortFunc(files, func(a, b file) int { return strings.Compare(a.path, b.path) })
+	digest := sha256.New()
+	for _, file := range files {
+		fmt.Fprintf(digest, "%d:%s", len(file.path), file.path)
+		switch file.mode {
+		case 0:
+			if err := hashDatapackFile(digest, pack, file.path); err != nil {
+				return "", err
+			}
+		case fs.ModeSymlink:
+			target, err := fs.ReadLink(pack, file.path)
+			if err != nil {
+				return "", err
+			}
+			fmt.Fprintf(digest, "link:%d:%s", len(target), target)
+		default:
+			return "", &fs.PathError{Op: "hash", Path: file.path, Err: fs.ErrInvalid}
+		}
+	}
+	return fmt.Sprintf("%x", digest.Sum(nil)), nil
+}
+
+func hashDatapackFile(digest hash.Hash, pack fs.FS, path string) error {
+	file, err := pack.Open(path)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(digest, "file:%d:", info.Size())
+	n, err := io.Copy(digest, file)
+	if err != nil {
+		return err
+	}
+	if n != info.Size() {
+		return fmt.Errorf("%s: file size changed while hashing", path)
+	}
+	return nil
+}
+
+func copyDatapacks(worldDir string, paths []string, config cacheConfig) error {
 	for i, path := range paths {
-		if err := os.CopyFS(filepath.Join(worldDir, "datapacks", names[i]), os.DirFS(path)); err != nil {
+		dest := filepath.Join(worldDir, "datapacks", config.Datapacks[i])
+		if err := os.CopyFS(dest, os.DirFS(path)); err != nil {
 			return fmt.Errorf("copy data pack %s: %w", path, err)
+		}
+		// A pack can change between lookup and copying. Only record worlds
+		// whose copied resources match the cache configuration.
+		digest, err := datapackDigest(os.DirFS(dest))
+		if err != nil {
+			return fmt.Errorf("verify copied data pack %s: %w", path, err)
+		}
+		if digest != config.DatapackDigests[i] {
+			return fmt.Errorf("data pack %s changed after cache lookup", path)
 		}
 	}
 	return nil
