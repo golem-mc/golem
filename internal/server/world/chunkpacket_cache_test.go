@@ -25,9 +25,14 @@ func TestChunkPacketCacheTracksOnlyUpdateTagKinds(t *testing.T) {
 	w.SetBlock(1, GroundLevel, 1, registry.BlockHopper.DefaultState())
 	hopper := w.EnsureBlockEntity(1, GroundLevel, 1, KindHopper)
 	hopper.Use(func(b *BlockEntity) { b.Cooldown = HopperMoveInterval })
+	// Set the terrain first so only the block entity insertion invalidates the packet.
 	w.SetBlock(2, GroundLevel, 1, registry.BlockOakSign.DefaultState())
+	hopperOnly := w.CachedChunkPacket(c)
 	sign := w.EnsureBlockEntity(2, GroundLevel, 1, KindSign)
 	before := w.CachedChunkPacket(c)
+	if before == hopperOnly {
+		t.Fatal("inserting a sign did not invalidate the hopper-only chunk packet")
+	}
 
 	gen := hopper.useGen.Load()
 	hopper.Tick(func(b *BlockEntity) bool {
