@@ -56,6 +56,41 @@ func TestFrostedIceMeltsUnderTheSky(t *testing.T) {
 	}
 }
 
+func TestReplacementBlockTick(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
+	srv.StopTick()
+
+	const y, z = -60, 3
+	full := map[string]string{"level": "7"}
+	servertest.SetFarmBlock(t, c, srv, 6, y, z, "minecraft:frosted_ice", nil)
+	waiting := servertest.SetFarmBlock(t, c, srv, 6, y, z, "minecraft:composter", full)
+	servertest.SetFarmBlock(t, c, srv, 8, y, z, "minecraft:composter", full)
+	observer := servertest.SetFarmBlock(t, c, srv, 8, y, z, "minecraft:observer", map[string]string{"facing": "north", "powered": "false"})
+
+	// vanilla: ComposterBlock.onPlace, FrostedIceBlock.onPlace, ServerLevel.tickBlock
+	for tick := 1; tick <= 19; tick++ {
+		srv.TickPhysics(1)
+		if got := srv.BlockAt(6, y, z); got != waiting {
+			t.Fatalf("tick %d: composter state = %d, want %d (level 7)", tick, got, waiting)
+		}
+	}
+	// The observer's placement pulse has already ended by tick 19.
+	if got := srv.BlockAt(8, y, z); got != observer {
+		t.Fatalf("tick 19: observer state = %d, want %d (unpowered)", got, observer)
+	}
+	srv.TickPhysics(1)
+	ready := servertest.CropsStateOf(t, "minecraft:composter", map[string]string{"level": "8"})
+	if got := srv.BlockAt(6, y, z); got != ready {
+		t.Errorf("tick 20: composter state = %d, want %d (level 8)", got, ready)
+	} else {
+		servertest.AwaitBlockUpdate(t, c, 6, y, z, ready)
+	}
+	if got := srv.BlockAt(8, y, z); got != observer {
+		t.Errorf("tick 20: observer state = %d, want %d (unpowered)", got, observer)
+	}
+}
+
 // TestAnUnsupportedChorusFlowerBreaks checks the flower's end: a chorus
 // flower set where nothing holds it up is not where the vanilla
 // ChorusFlowerBlock.canSurvive lets it stand, and the updateShape's one-tick

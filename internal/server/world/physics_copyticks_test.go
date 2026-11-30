@@ -31,7 +31,7 @@ func TestPhysicsCopyTicksFromKeepsDueAndPriority(t *testing.T) {
 		{blockKey{8, 71, 13}, p.now + 2, tickPriorityVeryHigh},
 	} {
 		tk, ok := got[want.pos]
-		if !ok || !p.pending[want.pos] {
+		if !ok || !p.blockBooked[blockBook{want.pos, tk.block}] {
 			t.Errorf("no tick pending at %+v after the copy", want.pos)
 			continue
 		}
