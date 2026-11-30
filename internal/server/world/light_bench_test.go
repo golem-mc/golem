@@ -1,6 +1,7 @@
 package world
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/golem-mc/golem/registry"
@@ -16,6 +17,36 @@ func BenchmarkFarmRawLight(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		_ = w.MaxLocalRawLightAt(8, GroundLevel+1, 8)
+	}
+}
+
+func BenchmarkRepeatRelight(b *testing.B) {
+	for _, writes := range []int{4, 520} {
+		b.Run(strconv.Itoa(writes)+"Writes", func(b *testing.B) {
+			w, err := NewWorld(b.TempDir(), NewFlatGenerator())
+			if err != nil {
+				b.Fatal(err)
+			}
+			defer w.Close()
+			for x := int32(-1); x <= 1; x++ {
+				for z := int32(-1); z <= 1; z++ {
+					w.Acquire(ChunkPos{X: x, Z: z})
+				}
+			}
+			w.FlushLighting()
+
+			const y = GroundLevel + 1
+			b.ReportAllocs()
+			for b.Loop() {
+				for range writes / 4 {
+					w.SetBlock(8, y, 8, torchState)
+					w.SetBlock(9, y, 8, torchState)
+					w.SetBlock(8, y, 8, airState)
+					w.SetBlock(9, y, 8, airState)
+				}
+				w.Relight(8, 8)
+			}
+		})
 	}
 }
 

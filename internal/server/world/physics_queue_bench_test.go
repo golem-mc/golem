@@ -17,7 +17,7 @@ func BenchmarkComparatorDistantFluidTicks(b *testing.B) {
 			defer p.mu.Unlock()
 			water := fluidTypeOf(fluidHolding(waterByLevel[0]))
 			for i := range n {
-				p.insertTick(blockKey{16 + i%256, 64, i / 256}, water, 200, tickPriorityNormal)
+				p.insertTick(scheduledTick{pos: blockKey{16 + i%256, 64, i / 256}, fluid: water, due: 200, priority: tickPriorityNormal})
 			}
 			state := registry.BlockComparator.DefaultState()
 			b.ReportAllocs()

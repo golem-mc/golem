@@ -110,27 +110,56 @@ func TestRelightLaneAnswersCallbacksOnPanic(t *testing.T) {
 	waitRelightCompletion(t, &completion)
 }
 
+func TestRelightKeepsRepeatedWritesIncremental(t *testing.T) {
+	w := newTestWorld(t, NewFlatGenerator())
+	w.Acquire(ChunkPos{})
+	w.FlushLighting()
+
+	const y = GroundLevel + 1
+	for range 130 {
+		w.SetBlock(8, y, 8, torchState)
+		w.SetBlock(9, y, 8, torchState)
+		w.SetBlock(8, y, 8, airState)
+		w.SetBlock(9, y, 8, airState)
+	}
+	w.SetBlock(9, y, 8, torchState)
+	w.Relight(8, 8)
+
+	// A column relight clears only x=8, leaving the neighbor's mark.
+	if w.LightMarkedIn(8, 8, 9, 8) {
+		t.Error("repeated writes forced a column relight")
+	}
+	if got := w.BlockLightAt(8, y, 8); got != 13 {
+		t.Errorf("light next to the final torch = %d, want 13", got)
+	}
+}
+
 func TestRelightLaneSkipsOnlyDarkBandsAfterOverflow(t *testing.T) {
 	w := newTestWorld(t, NewFlatGenerator())
 	w.Acquire(ChunkPos{})
+	w.FlushLighting()
 	box := relightBox{0, 0, 15, 15}
-	overflow := func() {
-		const y = worldMinY + 8
-		state, next := uint16(airState), uint16(stoneState)
-		if w.BlockAt(8, y, 8) == state {
-			state, next = next, state
+	overflow := func(state uint16) {
+		for i := range int32(maxLightCells + 1) {
+			x, z := i%sectionSize, i/sectionSize%sectionSize
+			y := worldMinY + 8 + i/(sectionSize*sectionSize)
+			if !w.SetBlock(x, y, z, state) {
+				t.Fatalf("no block change at (%d, %d, %d)", x, y, z)
+			}
 		}
-		for range maxLightCells + 1 {
-			w.SetBlock(8, y, 8, state)
-			state, next = next, state
+		w.mu.RLock()
+		_, incremental := w.dirtyCells(box.minX, box.minZ, box.maxX, box.maxZ)
+		w.mu.RUnlock()
+		if incremental {
+			t.Fatal("distinct writes did not overflow the light cell marks")
 		}
 	}
-	overflow()
+	overflow(airState)
 	if !w.settleDarkRelight(box) || w.LightMarkedIn(0, 0, 15, 15) {
 		t.Fatal("a dark band with no sources should clear without a shadow")
 	}
 
-	overflow()
+	overflow(stoneState)
 	const torchY = worldMinY + 40
 	w.SetBlock(8, torchY, 8, torchState)
 	if w.settleDarkRelight(box) {

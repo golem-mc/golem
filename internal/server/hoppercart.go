@@ -116,13 +116,15 @@ func (s *Server) hopperCartSuck(it *minecartEntity) {
 	var mouth []*itemEntity
 	whole := false
 	if above == nil {
-		mouth = s.itemEntitiesIn(w, x-0.5, y-0.5+11.0/16.0, z-0.5, x+0.5, y-0.5+2, z+0.5)
+		var mouthBuf [64]*itemEntity
+		mouth = s.itemEntitiesIn(mouthBuf[:0], w, x-0.5, y-0.5+11.0/16.0, z-0.5, x+0.5, y-0.5+2, z+0.5)
 		if slices.ContainsFunc(mouth, try) {
 			whole = true
 		}
 	}
 	if !whole {
-		for _, e := range s.itemEntitiesIn(w, minX-0.25, minY, minZ-0.25, maxX+0.25, maxY, maxZ+0.25) {
+		var bodyBuf [64]*itemEntity
+		for _, e := range s.itemEntitiesIn(bodyBuf[:0], w, minX-0.25, minY, minZ-0.25, maxX+0.25, maxY, maxZ+0.25) {
 			// Only the mouth results can repeat: a box query returns each item once.
 			if slices.Contains(mouth, e) {
 				continue

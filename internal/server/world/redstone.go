@@ -416,7 +416,8 @@ func (p *Physics) redstoneNeighborChanged(x, y, z int32, state uint16, changes *
 		p.wireUpdatePower(x, y, z, changes)
 	case reactTorch:
 		lit := registry.StateLit(cur)
-		if lit == p.torchShouldBeLit(x, y, z, registry.BlockOf(cur), cur) && !p.hasTickDueAt(blockKey{x, y, z}, p.now) {
+		block := registry.BlockOf(cur)
+		if lit == p.torchShouldBeLit(x, y, z, block, cur) && !p.hasTickDueAt(blockKey{x, y, z}, block, p.now) {
 			p.schedulePriority(x, y, z, p.now+torchTickDelay, tickPriorityNormal)
 		}
 	case reactRail:
@@ -812,74 +813,53 @@ func directionOf(d [3]int32) int {
 	}
 }
 
-// redstoneTick dispatches scheduled ticks for the redstone blocks and reports
-// whether the visit was one of them; its sounds go to the effect sink.
-func (p *Physics) redstoneTick(x, y, z int32, state uint16, changes *[]BlockChange) bool {
-	cur := p.w.BlockAt(x, y, z)
-	// block is the booked state's, curBlock the cell's as it stands now.
-	block, curBlock := registry.BlockOf(state), registry.BlockOf(cur)
+// redstoneTick dispatches scheduled redstone ticks and queues their effects.
+func (p *Physics) redstoneTick(x, y, z int32, state uint16, changes *[]BlockChange) {
+	block := registry.BlockOf(state)
 	switch {
-	case curBlock == registry.BlockComposter:
-		p.composterTick(x, y, z, cur, changes)
-		return true
-	case isTorch[curBlock]:
-		p.torchTick(x, y, z, curBlock, state, changes, &p.effects)
-		return true
+	case block == registry.BlockComposter:
+		p.composterTick(x, y, z, state, changes)
+	case isTorch[block]:
+		p.torchTick(x, y, z, block, state, changes, &p.effects)
 	case block == registry.BlockRepeater:
 		p.repeaterTick(x, y, z, state, changes)
-		return true
 	case block == registry.BlockComparator:
 		p.comparatorTick(x, y, z, state, facingOfState(state), changes)
-		return true
-	case isObserver[curBlock]:
+	case isObserver[block]:
 		p.observerTick(x, y, z, state, changes)
-		return true
-	case isLamp[curBlock]:
-		p.lampTick(x, y, z, cur, changes)
-		return true
-	case isPressurePlate[curBlock]:
-		p.plateTick(x, y, z, curBlock, cur, changes, &p.effects)
-		return true
-	case isButton[curBlock]:
-		p.buttonTick(x, y, z, curBlock, state, changes, &p.effects)
-		return true
-	case isTripHook[curBlock]:
+	case isLamp[block]:
+		p.lampTick(x, y, z, state, changes)
+	case isPressurePlate[block]:
+		p.plateTick(x, y, z, block, state, changes, &p.effects)
+	case isButton[block]:
+		p.buttonTick(x, y, z, block, state, changes, &p.effects)
+	case isTripHook[block]:
 		p.tripHookTick(x, y, z, state, changes, &p.effects)
-		return true
-	case isTripwire[curBlock]:
+	case isTripwire[block]:
 		p.tripwireTick(x, y, z, state, changes, &p.effects)
-		return true
-	case curBlock == registry.BlockDetectorRail:
+	case block == registry.BlockDetectorRail:
 		p.detectorRailTick(x, y, z, changes)
-		return true
-	case curBlock == registry.BlockTarget:
-		p.targetTick(x, y, z, cur, changes)
-		return true
-	case curBlock == registry.BlockBigDripleaf:
-		p.dripleafTick(x, y, z, cur, changes)
-		return true
-	case curBlock == registry.BlockLectern:
-		p.lecternSetPowered(x, y, z, cur, false, changes)
-		return true
-	case isDispenser[curBlock], isDropper[curBlock]:
+	case block == registry.BlockTarget:
+		p.targetTick(x, y, z, state, changes)
+	case block == registry.BlockBigDripleaf:
+		p.dripleafTick(x, y, z, state, changes)
+	case block == registry.BlockLectern:
+		p.lecternSetPowered(x, y, z, state, false, changes)
+	case isDispenser[block], isDropper[block]:
 		// The dispense the trigger booked is reported to the server, which owns
-		// the contents. A block that stopped being a dispenser since the
-		// booking falls through the cases above and counts for nothing.
+		// the contents.
 		p.dispenses = append(p.dispenses, Dispense{
 			X: x, Y: y, Z: z, Dir: facingOfState(state),
 		})
-		return true
-	case curBlock == registry.BlockCrafter:
+	case block == registry.BlockCrafter:
 		// vanilla: CrafterBlock.tick
 		p.dispenses = append(p.dispenses, Dispense{
-			X: x, Y: y, Z: z, Dir: crafterFront(cur),
+			X: x, Y: y, Z: z, Dir: crafterFront(state),
 		})
-		return true
-	case isCommandBlock[curBlock]:
+	case isCommandBlock[block]:
 		// The command is the server's to run, so the visit reports itself like
 		// a dispense.
 		p.commandBlockTick(x, y, z, state)
-		return true
 	case block == registry.BlockMovingPiston:
 		// The ride's landing (PistonMovingBlockEntity.tick) runs in the
 		// block-entity pass, outside the handling tick, so a wake it books asks
@@ -890,9 +870,7 @@ func (p *Physics) redstoneTick(x, y, z int32, state uint16, changes *[]BlockChan
 		p.movingPistonFinalize(x, y, z, changes)
 		p.handlingTick = true
 		p.eventDelay = 0
-		return true
 	}
-	return false
 }
 
 // primeTNT queues the primed TNT for the cell in the wake sink; the block write

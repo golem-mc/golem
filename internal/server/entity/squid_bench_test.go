@@ -58,3 +58,21 @@ func BenchmarkSquidAttackerUnstruck(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkSquidHayLanding measures the tick in which an eleven-block fall lands.
+func BenchmarkSquidHayLanding(b *testing.B) {
+	w := newTestWorld()
+	w.set(0, 63, 0, defaultState(b, "minecraft:hay_block"))
+	m := NewMob(TypeSquid, 1, 0.5, 64.5, 0.5, 1)
+	tick := &tickView{w: w}
+	b.ReportAllocs()
+	for b.Loop() {
+		m.Y, m.VY, m.FallDistance = 64.5, -1, 10.5
+		m.OnGround = false
+		m.Health, m.InvulnTicks, m.hurt.Damage = m.MaxHealth, 0, 0
+		m.squidTravel(tick)
+	}
+	if !m.OnGround || m.Health >= m.MaxHealth {
+		b.Fatalf("squid did not take landing damage: onGround=%v, health=%v", m.OnGround, m.Health)
+	}
+}

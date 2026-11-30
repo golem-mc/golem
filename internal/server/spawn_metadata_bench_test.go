@@ -73,3 +73,25 @@ func BenchmarkPaintingMetadataSpawn(b *testing.B) {
 		})
 	}
 }
+
+// BenchmarkEndCrystalPairing builds spawn and metadata packets for a client entering tracking range.
+func BenchmarkEndCrystalPairing(b *testing.B) {
+	for _, tc := range []struct {
+		name               string
+		glowing, hidesBase bool
+	}{
+		{name: "plain"},
+		{name: "placed", hidesBase: true},
+		{name: "glowing", glowing: true},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			ent := &endCrystalEntity{crystal: entity.NewEndCrystal(7, 0.5, 64, 7.5)}
+			ent.crystal.ShowBottom = !tc.hidesBase
+			ent.look.glowing = tc.glowing
+			b.ReportAllocs()
+			for b.Loop() {
+				endCrystalPairing(ent)
+			}
+		})
+	}
+}

@@ -18,7 +18,7 @@ func (p *Physics) TargetProjectiled(x, y, z int32, power, hold int) ([]BlockChan
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	state := p.w.BlockAt(x, y, z)
-	if registry.BlockOf(state) != registry.BlockTarget || p.pending[blockKey{x, y, z}] {
+	if registry.BlockOf(state) != registry.BlockTarget || p.hasBlockTick(blockKey{x, y, z}, registry.BlockTarget) {
 		return nil, nil, nil
 	}
 	var changes []BlockChange
@@ -42,7 +42,7 @@ func (p *Physics) targetOnPlace(x, y, z int32, state, oldState uint16, changes *
 	if registry.BlockOf(oldState) == registry.BlockOf(state) {
 		return
 	}
-	if registry.StatePower(state) == 0 || p.pending[blockKey{x, y, z}] {
+	if registry.StatePower(state) == 0 || p.hasBlockTick(blockKey{x, y, z}, registry.BlockTarget) {
 		return
 	}
 	next, _ := registry.WithInt(state, registry.PropPower, 0)

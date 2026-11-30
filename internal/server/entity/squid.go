@@ -106,18 +106,13 @@ func (m *Mob) squidTravel(t *tickView) []MobEvent {
 	landed := m.FallDistance
 	m.LandedFall = landed
 	m.FallDistance = 0
-	if wasOnGround || m.fallDamageImmune() {
+	if wasOnGround || landed <= 0 {
 		return nil
 	}
-	d := rules.FallDamage(landed, rules.SafeFallDistance(m.effects.All()), 1)
-	if d <= 0 {
-		return nil
-	}
-	if hurt, soft := m.plainHurt(d, rules.DamageTypeFall, false); hurt {
-		m.noteFallHurt(rules.DamageTypeFall, landed)
+	if damage, hurt, soft, effect := m.fallBlow(t.w, landed); hurt {
 		return []MobEvent{{
 			Mob: m, Kind: MobLanded, Softened: soft,
-			Damage: d, DamageType: rules.DamageTypeFall,
+			Damage: damage, DamageType: effect.DamageType,
 		}}
 	}
 	return nil

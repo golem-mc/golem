@@ -35,7 +35,7 @@ func (p *Physics) observerWrite(x, y, z int32, state uint16, f int, changes *[]B
 // clients hear it and no shape pass runs.
 // vanilla: onPlace
 func (p *Physics) observerOnPlace(x, y, z int32, state uint16, changes *[]BlockChange) {
-	if !registry.StatePowered(state) || p.pending[blockKey{x, y, z}] {
+	if !registry.StatePowered(state) || p.hasBlockTick(blockKey{x, y, z}, registry.BlockObserver) {
 		return
 	}
 	off, _ := registry.WithBool(state, registry.PropPowered, false)
@@ -47,7 +47,7 @@ func (p *Physics) observerOnPlace(x, y, z int32, state uint16, changes *[]BlockC
 // short.
 // vanilla: affectNeighborsAfterRemoval
 func (p *Physics) observerAfterRemoval(x, y, z int32, state uint16, changes *[]BlockChange) {
-	if !registry.StatePowered(state) || !p.pending[blockKey{x, y, z}] {
+	if !registry.StatePowered(state) || !p.hasBlockTick(blockKey{x, y, z}, registry.BlockObserver) {
 		return
 	}
 	p.repeaterWakeFront(x, y, z, facingOfState(state), changes)

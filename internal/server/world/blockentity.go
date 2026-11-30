@@ -181,8 +181,8 @@ type BlockEntity struct {
 	// HopperTargets holds runtime lookup and failed-transfer stamps, under mu.
 	HopperTargets    *HopperTargets
 	inventoryVersion atomic.Uint64
-	// useGen counts calls that may mutate the entity, so CachedChunkPacket can
-	// skip re-encoding update tags when no entity changed.
+	// useGen counts potential mutations of entities with update tags, so
+	// CachedChunkPacket can reuse the encoded tags when no entity changed.
 	useGen atomic.Uint64
 
 	// Slots is the contents, indexed as the NBT and window number them. Stored
@@ -622,12 +622,18 @@ func (w *World) UnpackBrushLoot(x, y, z int32, roll func(table string, seed int6
 	return protocol.ItemStack{}, ""
 }
 
+func (b *BlockEntity) advanceUpdateTagGen() {
+	if kindHasUpdateTag(b.Kind) {
+		b.useGen.Add(1)
+	}
+}
+
 // Use runs fn with exclusive access to the entity; one lock guards clicks, the
 // furnace tick and encoding, which all act on the same slots.
 func (b *BlockEntity) Use(fn func(*BlockEntity)) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.useGen.Add(1)
+	b.advanceUpdateTagGen()
 	b.Wake()
 	fn(b)
 }
@@ -642,7 +648,7 @@ func (b *BlockEntity) UseLive(fn func(*BlockEntity)) {
 	if b.removed.Load() {
 		return
 	}
-	b.useGen.Add(1)
+	b.advanceUpdateTagGen()
 	b.Wake()
 	fn(b)
 }
@@ -655,7 +661,7 @@ func (b *BlockEntity) Unlocked(fn func()) {
 	b.mu.Unlock()
 	defer func() {
 		b.mu.Lock()
-		b.useGen.Add(1)
+		b.advanceUpdateTagGen()
 	}()
 	fn()
 }
@@ -701,7 +707,7 @@ func (b *BlockEntity) PutKeepingCook(slot int, stack protocol.ItemStack) {
 	}
 	b.Wake()
 	b.inventoryVersion.Add(1)
-	b.useGen.Add(1)
+	b.advanceUpdateTagGen()
 	b.Slots[slot] = stack
 	if len(b.Stored) > 0 {
 		delete(b.Stored, slot)
@@ -720,7 +726,7 @@ func (b *BlockEntity) AdjustCount(slot int, delta int32) {
 	}
 	b.Wake()
 	b.inventoryVersion.Add(1)
-	b.useGen.Add(1)
+	b.advanceUpdateTagGen()
 	b.Slots[slot].Count += delta
 }
 
@@ -743,7 +749,7 @@ func (b *BlockEntity) setFilled(slot int, on bool) {
 func (b *BlockEntity) recomputeFilled() {
 	b.Wake()
 	b.inventoryVersion.Add(1)
-	b.useGen.Add(1)
+	b.advanceUpdateTagGen()
 	b.filled = 0
 	for i := range min(len(b.Slots), 64) {
 		if b.Slots[i].Count > 0 {

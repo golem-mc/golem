@@ -129,12 +129,11 @@ func run(seedSpec, dimName, from, to, refDir, jar, heap, scope, jsonOut, digests
 	}
 	cacheDir := filepath.Join(refAbs, "worldgen", "cache")
 
-	packs, err := datapackNames(datapacks)
-	if err != nil {
+	config := cacheConfig{Version: vanilla.VersionFromEnv(), NoStructures: !structures,
+		LevelType: levelTypeID(levelType), GeneratorSettings: strings.TrimSpace(generatorSettings)}
+	if err := config.loadDatapacks(datapacks); err != nil {
 		return err
 	}
-	config := cacheConfig{Version: vanilla.VersionFromEnv(), Datapacks: packs, NoStructures: !structures,
-		LevelType: levelTypeID(levelType), GeneratorSettings: strings.TrimSpace(generatorSettings)}
 	switch config.levelType() {
 	case "minecraft:normal", "minecraft:large_biomes", "minecraft:amplified", "minecraft:single_biome_surface":
 		if config.GeneratorSettings != "" {
