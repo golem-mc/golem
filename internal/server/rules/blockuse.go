@@ -46,7 +46,7 @@ func CakeBite(state uint16) (uint16, bool) {
 // CandleOnCake is the candle cake an untouched cake becomes when a candle
 // is put on it. vanilla: CakeBlock.useItemOn
 func CandleOnCake(state uint16, item registry.Item) (uint16, bool) {
-	if state != registry.BlockCake.DefaultState() {
+	if state != registry.BlockCake.DefaultState() || !item.InTag(registry.ItemTagIDCandles) {
 		return 0, false
 	}
 	block, ok := item.Block()
@@ -61,7 +61,7 @@ func CandleOnCake(state uint16, item registry.Item) (uint16, bool) {
 var candleCake = func() *[registry.BlockCount]registry.Block {
 	t := new([registry.BlockCount]registry.Block)
 	for b := range registry.Block(registry.BlockCount) {
-		if !b.InTag(registry.TagIDCandles) {
+		if b.Type() != registry.BlockTypeCandle {
 			continue
 		}
 		if cake, ok := registry.BlockByName(b.Name() + "_cake"); ok {
