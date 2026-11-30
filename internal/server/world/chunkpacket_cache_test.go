@@ -12,6 +12,46 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
+func TestChunkPacketCacheTracksOnlyUpdateTagKinds(t *testing.T) {
+	w, err := NewWorld(t.TempDir(), NewFlatGenerator())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	pos := ChunkPos{}
+	c, _ := w.Acquire(pos)
+	defer w.Release(pos)
+
+	w.SetBlock(1, GroundLevel, 1, registry.BlockHopper.DefaultState())
+	hopper := w.EnsureBlockEntity(1, GroundLevel, 1, KindHopper)
+	hopper.Use(func(b *BlockEntity) { b.Cooldown = HopperMoveInterval })
+	w.SetBlock(2, GroundLevel, 1, registry.BlockOakSign.DefaultState())
+	sign := w.EnsureBlockEntity(2, GroundLevel, 1, KindSign)
+	before := w.CachedChunkPacket(c)
+
+	gen := hopper.useGen.Load()
+	hopper.Tick(func(b *BlockEntity) bool {
+		b.HopperReady(1)
+		return false
+	})
+	if got := hopper.Cooldown; got != HopperMoveInterval-1 {
+		t.Errorf("hopper cooldown = %d after a tick, want %d", got, HopperMoveInterval-1)
+	}
+	if got := hopper.useGen.Load(); got != gen {
+		t.Errorf("cooling hopper advanced useGen from %d to %d", gen, got)
+	}
+	if w.CachedChunkPacket(c) != before {
+		t.Error("cooling hopper invalidated the cached chunk packet")
+	}
+
+	const message = "Edited while the hopper cooled"
+	sign.Use(func(b *BlockEntity) { b.SignFront.Messages[0] = message })
+	after := w.CachedChunkPacket(c)
+	if after == before || !bytes.Contains(after.Data(), []byte(message)) {
+		t.Error("sign edit did not reach the next cached chunk packet")
+	}
+}
+
 func TestChunkPacketCacheInvalidation(t *testing.T) {
 	for _, dimension := range []string{DimensionName, NetherName, EndName} {
 		t.Run(dimension, func(t *testing.T) {
