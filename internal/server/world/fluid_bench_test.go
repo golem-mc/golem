@@ -252,6 +252,28 @@ func BenchmarkFluidSingleOutlet(b *testing.B) {
 	}
 }
 
+func BenchmarkLavaBesideSlabs(b *testing.B) {
+	w := newTestWorld(b, NewFlatGenerator())
+	b.Cleanup(func() { w.Close() })
+	w.Acquire(ChunkPos{})
+	const x, y, z = 8, 80, 8
+	source := lavaByLevel[0]
+	w.SetBlock(x, y, z, source)
+	slab := registry.BlockOakSlab.DefaultState()
+	for _, d := range horizontal4 {
+		w.SetBlock(x+d[0], y, z+d[1], slab)
+	}
+	fs := fluidHolding(source)
+	var winners [4]bool
+	b.ReportAllocs()
+	for b.Loop() {
+		_, winners = fluidSideFlows(w, x, y, z, source, fs, fluidBehaviours[fluidLava])
+	}
+	if winners != [4]bool{} {
+		b.Fatalf("winning directions = %v, want none", winners)
+	}
+}
+
 func BenchmarkConfinedFluidVisit(b *testing.B) {
 	for _, tc := range []struct {
 		name       string
