@@ -406,6 +406,7 @@ type jigsawPlacer struct {
 	// sourceJigsaws and targetJigsaws are scratch lists for expand and
 	// tryTarget; two, because tryTarget runs inside expand's loop.
 	sourceJigsaws, targetJigsaws []jigsawAt
+	candidates                   []*jigsawElement
 }
 
 func (p *jigsawPlacer) run(centre *jigsawPiece, free *jigsawFree) {
@@ -454,11 +455,17 @@ func (p *jigsawPlacer) expand(source *jigsawPiece, contextFree *jigsawFree, dept
 		} else {
 			childrenFree = contextFree
 		}
-		var candidates []*jigsawElement
+		// The primary and fallback pools consume separate shuffles before any
+		// candidate is tried. vanilla: JigsawPlacement.Placer.tryPlacingChildren
+		candidates := p.candidates[:0]
 		if depth != p.maxDepth {
-			candidates = shuffledCopy(pool.templates, p.rng)
+			candidates = append(candidates, pool.templates...)
+			shuffle(candidates, p.rng)
 		}
-		candidates = append(candidates, shuffledCopy(pool.fallback.templates, p.rng)...)
+		fallbackStart := len(candidates)
+		candidates = append(candidates, pool.fallback.templates...)
+		shuffle(candidates[fallbackStart:], p.rng)
+		p.candidates = candidates
 		sourceLocalY := sj.pos[1] - sourceBoxY
 		// The surface at the source jigsaw, read when a joint needs it.
 		baseHeight := int32(math.MinInt32)
@@ -561,13 +568,6 @@ func (p *jigsawPlacer) expansion(target *jigsawElement, jigsaws []jigsawAt, rot 
 		}
 	}
 	return expandTo
-}
-
-// shuffledCopy is a shuffled copy of the list. vanilla: Util.shuffledCopy
-func shuffledCopy[T any](list []T, rng *levelgen.LegacyRandomSource) []T {
-	out := append([]T(nil), list...)
-	shuffle(out, rng)
-	return out
 }
 
 // shuffledRotations lists the four rotations in a random order.
