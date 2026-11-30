@@ -53,6 +53,24 @@ func BenchmarkEncodeHeightmaps(b *testing.B) {
 	}
 }
 
+// BenchmarkHeightmapsBelowHighBuild encodes a chunk with one block far above its floor.
+func BenchmarkHeightmapsBelowHighBuild(b *testing.B) {
+	w := &World{dim: dimensionShapes[DimensionName]}
+	c := newChunk(0, 0)
+	stone := registry.BlockStone.DefaultState()
+	for x := range int32(sectionSize) {
+		for z := range int32(sectionSize) {
+			c.SetBlock(x, 63, z, stone)
+		}
+	}
+	c.SetBlock(8, 272, 8, stone)
+
+	b.ReportAllocs()
+	for b.Loop() {
+		w.encodeHeightmaps(c)
+	}
+}
+
 // BenchmarkVoidChunkHeightmaps is the three client heightmaps of an empty End
 // chunk, whose sections are all uniform air.
 func BenchmarkVoidChunkHeightmaps(b *testing.B) {

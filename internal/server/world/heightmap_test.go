@@ -102,6 +102,22 @@ func TestHeightmapColumn(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("high block above a gap", func(t *testing.T) {
+		t.Parallel()
+		w := &World{dim: dimensionShapes[DimensionName]}
+		c := newChunk(0, 0)
+		c.SetBlock(8, 63, 8, stone)
+		c.SetBlock(9, 63, 8, stone)
+		c.SetBlock(8, 272, 8, stone)
+		for _, tc := range []struct{ x, want int32 }{{8, 337}, {9, 128}, {10, 0}} {
+			surface, motion, noLeaves := w.heightmapColumn(c, tc.x, 8)
+			if surface != tc.want || motion != tc.want || noLeaves != tc.want {
+				t.Errorf("column (%d, 8): surface/motion/noLeaves = %d/%d/%d, want all %d",
+					tc.x, surface, motion, noLeaves, tc.want)
+			}
+		}
+	})
 }
 
 // TestNoLeavesHeight checks the world scan MOTION_BLOCKING_NO_LEAVES reads

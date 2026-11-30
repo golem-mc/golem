@@ -50,26 +50,39 @@ func (w *World) heightmapColumn(c *Chunk, lx, lz int32) (surface, motion, noLeav
 	return w.heightmapColumnBelow(c, lx, lz, w.heightmapTop(c))
 }
 
-// heightmapColumnBelow is heightmapColumn for a top from heightmapTop.
+// heightmapColumnBelow scans a chunk-local column from a top given by heightmapTop.
 func (w *World) heightmapColumnBelow(c *Chunk, lx, lz, top int32) (surface, motion, noLeaves int32) {
-	for y := top; y >= w.dim.minY; y-- {
-		state := c.BlockAt(lx, y, lz)
-		// Unknown states are treated as air.
-		if IsAirState(state) {
+	minY := w.dim.minY - worldMinY
+	for y := top - worldMinY; y >= minY; {
+		bottom := max(minY, y&^(sectionSize-1))
+		s := &c.sections[uint32(y)/sectionSize]
+		storage := s.blocks.Load()
+		fill := s.fill
+		if storage == nil && IsAirState(fill) {
+			y = bottom - 1
 			continue
 		}
-		raw := y - w.dim.minY + 1
-		if surface == 0 {
-			surface = raw
-		}
-		if motion == 0 && motionBlockingByState[state] {
-			motion = raw
-		}
-		if noLeaves == 0 && noLeavesBlockingByState[state] {
-			noLeaves = raw
-		}
-		if surface != 0 && motion != 0 && noLeaves != 0 {
-			break
+		for ; y >= bottom; y-- {
+			state := fill
+			if storage != nil {
+				state = storage.get(blockIndex(lx, y&(sectionSize-1), lz))
+				if IsAirState(state) {
+					continue
+				}
+			}
+			raw := y - minY + 1
+			if surface == 0 {
+				surface = raw
+			}
+			if motion == 0 && motionBlockingByState[state] {
+				motion = raw
+			}
+			if noLeaves == 0 && noLeavesBlockingByState[state] {
+				noLeaves = raw
+			}
+			if surface != 0 && motion != 0 && noLeaves != 0 {
+				return surface, motion, noLeaves
+			}
 		}
 	}
 	return surface, motion, noLeaves

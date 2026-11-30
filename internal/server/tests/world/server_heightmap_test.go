@@ -1,17 +1,17 @@
 package world
 
 import (
-	"github.com/golem-mc/golem/internal/server/servertest"
 	"math/bits"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestChunkPacketCarriesHeightmaps joins a flat world with one torch standing
-// on the ground and reads the three heightmaps off the chunk packet: types
+// TestChunkPacketCarriesHeightmaps joins a flat world with a torch on the
+// ground and a high stone block, then reads the chunk packet's three maps:
 // WORLD_SURFACE, MOTION_BLOCKING and MOTION_BLOCKING_NO_LEAVES. The torch's
 // column counts only for WORLD_SURFACE, being a block that does not block
 // motion, so the two motion maps still read the stone below it. The same
@@ -23,9 +23,8 @@ func TestChunkPacketCarriesHeightmaps(t *testing.T) {
 	cfg.OnlineMode = false
 
 	srv, connect := servertest.Start(t, cfg)
-	// The torch is placed before the join, so the chunk that reaches the
-	// client is the one read back from disk with it.
 	srv.SetLoadedBlock(5, 64, 5, registry.BlockStates["minecraft:torch"])
+	srv.SetLoadedBlock(8, 272, 8, registry.BlockStone.DefaultState())
 
 	c := connect()
 	c.Login("Testificate")
@@ -46,11 +45,16 @@ func TestChunkPacketCarriesHeightmaps(t *testing.T) {
 
 	// The flat ground tops out at y=63, so a plain column reads 63 - (-64) + 1
 	// = 128 in every map.
-	for _, i := range []int{0, 16, 255} {
+	for _, i := range []int{0, 16, 8*16 + 9, 255} {
 		for _, typ := range []int32{1, 4, 5} {
 			if got := maps[typ][i]; got != 128 {
 				t.Errorf("heightmap %d column %d = %d, want the ground at 128", typ, i, got)
 			}
+		}
+	}
+	for _, typ := range []int32{1, 4, 5} {
+		if got := maps[typ][8*16+8]; got != 337 {
+			t.Errorf("heightmap %d over the high stone = %d, want 337", typ, got)
 		}
 	}
 	// The torch's column (5, 5), index z*16+x=85: the torch is the highest
