@@ -2269,18 +2269,16 @@ func (s *Server) containerViewers(w *world.World, x, y, z int32, except *client,
 	}
 }
 
-// containerOpenerCount counts the non-spectators viewing the container.
+// containerOpenerCount counts copper golems and non-spectating players viewing the container.
 // vanilla: ContainerOpenersCounter.hasContainerOpen
 func (s *Server) containerOpenerCount(w *world.World, x, y, z int32) int {
-	golems := s.golemOpen.at(w, x, y, z)
-	if s.openContainerWindows.Load() == 0 {
-		return golems
-	}
-
-	s.mu.RLock()
-	clients := s.clientsLocked()
-	s.mu.RUnlock()
-	return golems + openersAmong(clients, w, x, y, z)
+	openers := s.golemOpen.at(w, x, y, z)
+	s.containerViewers(w, x, y, z, nil, func(c *client) {
+		if c.player.GameMode() != protocol.GameModeSpectator {
+			openers++
+		}
+	})
+	return openers
 }
 
 // openersAmong counts the non-spectators among clients whose window shows
