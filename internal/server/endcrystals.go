@@ -87,11 +87,16 @@ func endCrystalMetadataPayload(ent *endCrystalEntity) []byte { return endCrystal
 
 func endCrystalMetadata(ent *endCrystalEntity, all bool) []byte {
 	c := ent.crystal
-	if !all && !c.HasBeam() && !c.HidesBottom() && !c.Silent && ent.custom == (customName{}) {
+	flags := ent.look.glowFlags()
+	if !all && flags == 0 && !c.HasBeam() && !c.HidesBottom() && !c.Silent && ent.custom == (customName{}) {
 		return nil
 	}
 	var b protocol.Buffer
 	b.PutVarInt(c.ID)
+	if all || flags != 0 {
+		b.PutMetadata(protocol.MetadataIndexEntityFlags, protocol.MetadataByte)
+		b.PutU8(flags)
+	}
 	if all {
 		b.PutMetadata(protocol.MetadataIndexCustomName, protocol.MetadataOptionalText)
 		ent.custom.putName(&b)
@@ -553,7 +558,9 @@ func endCrystalTag(ent *endCrystalEntity) *nbt.OrderedCompound {
 func endCrystalTagAs(ent *endCrystalEntity, id string) *nbt.OrderedCompound {
 	c := ent.crystal
 	tag := orderedEntityBaseTag(id, c.X, c.Y, c.Z, c.VX, c.VY, c.VZ, ent.look.yaw, ent.look.pitch, ent.uuid, false, ent.portal.Cooldown, 0, 0)
-	putEntityOptions(tag, ent.custom, c.Silent, false, ent.look.dataOnly(), ent.tags)
+	look := ent.look.dataOnly()
+	look.glowing = ent.look.glowing
+	putEntityOptions(tag, ent.custom, c.Silent, false, look, ent.tags)
 	tag.Set("fall_distance", nbt.Double(c.FallDistance))
 	tag.Set("Invulnerable", boolTag(c.Invulnerable))
 	if c.Beam != nil {
