@@ -63,7 +63,8 @@ func (g *NetherGenerator) buildTerrain(c *Chunk, carve bool) {
 	defer netherProtoChunks.Put(chunk)
 	chunk.Reset()
 	q := g.quartBiomes(c.x, c.z)
-	g.state.BuildTerrain(chunk, c.x, c.z, g.fossilBeardifier(c.x, c.z), g.terrainBiomes(&q, c.x, c.z, carve))
+	mask := g.state.BuildTerrain(chunk, c.x, c.z, g.fossilBeardifier(c.x, c.z), g.terrainBiomes(&q, c.x, c.z, carve))
+	mask.Recycle()
 	g.copyMaterials(c, chunk)
 	g.fillBiomes(c, &q)
 }

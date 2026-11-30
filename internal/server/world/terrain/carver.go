@@ -74,10 +74,38 @@ type CarvingMask struct {
 	bits               []uint64
 }
 
+var overworldCarvingMasks, netherCarvingMasks sync.Pool
+
+func carvingMaskPool(height int32) *sync.Pool {
+	// The mask omits the bottom block and the protected blocks at the top.
+	switch height {
+	case 384 - 1 - carverProtectedTop:
+		return &overworldCarvingMasks
+	case 128 - 1 - carverProtectedTop:
+		return &netherCarvingMasks
+	default:
+		return nil
+	}
+}
+
 // NewCarvingMask returns an empty mask for the y range minY..maxY.
 func NewCarvingMask(minY, maxY int32) *CarvingMask {
-	h := maxY - minY + 1
-	return &CarvingMask{minY: minY, maxY: maxY, height: h, bits: make([]uint64, (256*int(h)+63)/64)}
+	height := maxY - minY + 1
+	if pool := carvingMaskPool(height); pool != nil {
+		if mask, ok := pool.Get().(*CarvingMask); ok {
+			mask.minY, mask.maxY, mask.height = minY, maxY, height
+			clear(mask.bits)
+			return mask
+		}
+	}
+	return &CarvingMask{minY: minY, maxY: maxY, height: height, bits: make([]uint64, (256*int(height)+63)/64)}
+}
+
+// Recycle returns the mask for reuse. Call it once, after the last use.
+func (m *CarvingMask) Recycle() {
+	if pool := carvingMaskPool(m.height); pool != nil {
+		pool.Put(m)
+	}
 }
 
 func (m *CarvingMask) index(x, y, z int32) int { return int(y-m.minY) + int(z+x<<4)*int(m.height) }

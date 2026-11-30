@@ -10,6 +10,17 @@ import (
 // The carvers cut through grass and dirt in this seed 12345 chunk.
 const materialBenchChunkX, materialBenchChunkZ = 6, -4
 
+func BenchmarkTerrainCarvingMask(b *testing.B) {
+	rs := NewRandomState(Overworld, 12345)
+	carvers := func(int32, int32) []Carver { return OverworldCarvers }
+	b.ReportAllocs()
+	for b.Loop() {
+		mask := rs.CarvingMask(materialBenchChunkX, materialBenchChunkZ, carvers)
+		mask.Empty()
+		mask.Recycle()
+	}
+}
+
 // BenchmarkMaterialTerrainChunk measures fill, surface and carving material
 // evaluation with a precomputed mask.
 func BenchmarkMaterialTerrainChunk(b *testing.B) {

@@ -49,6 +49,7 @@ func substanceMaterial(s Substance) (m Material, ok bool) {
 // BuildTerrain fills the chunk from the final density, builds its surface with
 // the material rule and carves it, without a blender. It returns the mask of
 // blocks reached by carvers, including blocks the aquifer leaves unchanged.
+// The caller owns the mask until it calls Recycle.
 // A chunk implementing PostProcessingChunk receives the deferred fluid updates.
 // vanilla: NoiseBasedChunkGenerator.buildTerrain
 func (rs *RandomState) BuildTerrain(chunk CarveChunk, chunkX, chunkZ int32, b *Beardifier, biomes TerrainBiomes) *CarvingMask {
@@ -79,6 +80,7 @@ func (rs *RandomState) BuildTerrain(chunk CarveChunk, chunkX, chunkZ int32, b *B
 
 // CarvingMask runs the nearby chunks' carvers without sampling terrain.
 // carvers returns each source chunk's biome's ordered carver list.
+// The caller owns the mask until it calls Recycle.
 // vanilla: NoiseBasedChunkGenerator.generateCarvers
 func (rs *RandomState) CarvingMask(chunkX, chunkZ int32, carvers func(int32, int32) []Carver) *CarvingMask {
 	g := carveRange{rs.MinY, rs.Height}

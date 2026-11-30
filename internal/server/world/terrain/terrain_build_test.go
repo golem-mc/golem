@@ -2,6 +2,35 @@ package terrain
 
 import "testing"
 
+func TestBuildTerrainKeepsOwnedCarvingMask(t *testing.T) {
+	rs := NewRandomState(Overworld, 12345)
+	plains := &goldenBiomeSource{names: []string{"plains"}}
+	biomes := TerrainBiomes{
+		Surface:        plains,
+		PossibleBiomes: []int{0},
+		Carving:        plains,
+		Carvers:        func(int32, int32) []Carver { return OverworldCarvers },
+	}
+	chunk := NewProtoChunk(rs.MinY, rs.Height, Stone)
+	mask := rs.BuildTerrain(chunk, materialBenchChunkX, materialBenchChunkZ, nil, biomes)
+	defer mask.Recycle()
+	if mask.Empty() {
+		t.Fatal("expected carvers to mark the first chunk")
+	}
+	want := carvingMaskDigest(mask, rs.MinY, rs.Height)
+
+	chunk.Reset()
+	biomes.Carvers = func(int32, int32) []Carver { return nil }
+	other := rs.BuildTerrain(chunk, materialBenchChunkX, materialBenchChunkZ, nil, biomes)
+	defer other.Recycle()
+	if !other.Empty() {
+		t.Fatal("second chunk had no carvers but its mask is marked")
+	}
+	if got := carvingMaskDigest(mask, rs.MinY, rs.Height); got != want {
+		t.Fatalf("first mask changed after building the second chunk: got %s, want %s", got, want)
+	}
+}
+
 func TestApplyCarvingMaskReusesTopMaterialRule(t *testing.T) {
 	rs := NewRandomState(Overworld, 12345)
 	biomes := &goldenBiomeSource{names: []string{"plains"}}
