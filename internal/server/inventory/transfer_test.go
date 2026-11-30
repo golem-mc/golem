@@ -326,3 +326,36 @@ func TestEjectFromTheOnlyOccupiedSlotIntoAFullPair(t *testing.T) {
 		}
 	})
 }
+
+type vetoFirst struct{ calls int }
+
+func (g *vetoFirst) Check(one protocol.ItemStack) (protocol.ItemStack, bool) {
+	g.calls++
+	return one, false
+}
+
+func TestSuckSparsePlainContainerSkipsRejectedSlot(t *testing.T) {
+	chest := &testBlock{kind: KindChest, slots: make([]protocol.ItemStack, 27)}
+	chest.slots[3] = item(t, "minecraft:dirt", 2)
+	chest.slots[20] = item(t, "minecraft:stone", 2)
+	hopper := &testBlock{kind: KindHopper, slots: make([]protocol.ItemStack, 5)}
+	for i := range hopper.slots {
+		hopper.slots[i] = item(t, "minecraft:cobblestone", 64)
+	}
+	hopper.slots[4] = item(t, "minecraft:stone", 10)
+	moved, intoEmpty := Suck(chest, hopper)
+	if !moved || intoEmpty || chest.slots[3].Count != 2 || chest.slots[20].Count != 1 || hopper.slots[4].Count != 11 {
+		t.Fatalf("moved %v intoEmpty %v chest %v hopper %v", moved, intoEmpty, chest.slots[3:4], hopper.slots[4])
+	}
+}
+
+func TestSuckSparsePlainContainerStopsAtGateVeto(t *testing.T) {
+	chest := &testBlock{kind: KindChest, slots: make([]protocol.ItemStack, 27)}
+	chest.slots[3] = item(t, "minecraft:dirt", 2)
+	chest.slots[20] = item(t, "minecraft:stone", 2)
+	hopper := &testBlock{kind: KindHopper, slots: make([]protocol.ItemStack, 5)}
+	gate := &vetoFirst{}
+	if moved, _ := SuckGated(chest, hopper, gate); moved || gate.calls != 1 || chest.slots[3].Count != 2 || chest.slots[20].Count != 2 {
+		t.Fatalf("moved %v, gate calls %d", moved, gate.calls)
+	}
+}
