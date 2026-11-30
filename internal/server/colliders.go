@@ -24,40 +24,48 @@ const (
 // Each pass owns its storage; queries and rebuilds run on the tick goroutine.
 // vanilla: EntityGetter.getEntityCollisions, Entity.canCollideWith
 //
-// movers reports each body of the pass by its world and place, under the
-// lock of its kind; only the boat hulls within a chunk of one are read.
+// When boats exist, movers reports each body by its world and place under
+// its kind's lock. Only the boat hulls within a chunk of one are read.
 func (s *Server) collidersByWorld(pass collisionPass, movers func(add func(w *world.World, x, z float64))) map[*world.World]entity.World {
 	dims := s.allDims()
 	for _, dim := range dims {
-		dim.moverReach.reset()
-	}
-	movers(func(w *world.World, x, z float64) {
-		for _, dim := range dims {
-			if dim.w == w {
-				dim.moverReach.addBox(x, 0, z, x, 0, z)
-				return
-			}
-		}
-	})
-	s.boatsMu.Lock()
-	for _, dim := range dims {
 		dim.passHulls = dim.passHulls[:0]
-		eachVehicleNear(dim, &dim.moverReach, s.boats, &s.boatChunks, func(it *boatEntity) (*world.World, float64, float64, bool) {
-			return it.w, it.boat.X, it.boat.Z, it.boat.Dead
-		}, func(it *boatEntity) {
-			dim.passHulls = append(dim.passHulls, entity.NewAABB(it.boat.Box()))
-		})
 	}
+	s.boatsMu.Lock()
+	hasBoats := len(s.boats) != 0
 	s.boatsMu.Unlock()
+	if hasBoats {
+		for _, dim := range dims {
+			dim.moverReach.reset()
+		}
+		// movers takes its kind's lock, so collect reach before locking boats again.
+		movers(func(w *world.World, x, z float64) {
+			for _, dim := range dims {
+				if dim.w == w {
+					dim.moverReach.addBox(x, 0, z, x, 0, z)
+					return
+				}
+			}
+		})
+		s.boatsMu.Lock()
+		for _, dim := range dims {
+			eachVehicleNear(dim, &dim.moverReach, s.boats, &s.boatChunks, func(it *boatEntity) (*world.World, float64, float64, bool) {
+				return it.w, it.boat.X, it.boat.Z, it.boat.Dead
+			}, func(it *boatEntity) {
+				dim.passHulls = append(dim.passHulls, entity.NewAABB(it.boat.Box()))
+			})
+		}
+		s.boatsMu.Unlock()
+	}
 	s.mobsMu.Lock()
 	defer s.mobsMu.Unlock()
 	out := s.colliderMaps[pass]
 	if out == nil {
-		out = make(map[*world.World]entity.World, len(s.allDims()))
+		out = make(map[*world.World]entity.World, len(dims))
 		s.colliderMaps[pass] = out
 	}
 	clear(out)
-	for _, dim := range s.allDims() {
+	for _, dim := range dims {
 		herd := dim.mobs.herd
 		if dim.mobs.colliders == 0 {
 			herd = nil
