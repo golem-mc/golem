@@ -22,7 +22,7 @@ func BenchmarkTickItemsBesideBoats(b *testing.B) {
 			for i := range boats {
 				s.spawnBoat(w, "minecraft:oak_boat", float64(i%91)-45, ground, float64(i/91)-45, 0, customName{}).boat.NoGravity = true
 			}
-			s.RunRconLine(fmt.Sprintf("summon item 0.5 %v 60.5 {Item:{id:\"stone\",count:1},PickupDelay:32767s}", ground+3))
+			s.RunRconLine(fmt.Sprintf("summon item 0.5 %v 60.5 {Item:{id:\"stone\",count:1},PickupDelay:32767s,Age:-32768s}", ground+3))
 			for range 5 {
 				s.tickItems()
 			}
@@ -30,6 +30,13 @@ func BenchmarkTickItemsBesideBoats(b *testing.B) {
 			b.ResetTimer()
 			for range b.N {
 				s.tickItems()
+			}
+			b.StopTimer()
+			s.itemsMu.Lock()
+			alive := len(s.items)
+			s.itemsMu.Unlock()
+			if alive != 1 {
+				b.Fatalf("items alive after timing = %d, want 1", alive)
 			}
 		})
 	}
