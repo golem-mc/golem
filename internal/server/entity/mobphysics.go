@@ -1144,11 +1144,39 @@ func overlapping(dst []*Mob, c []pushEntry, box AABB, seen *int) []*Mob {
 	*seen += len(c)
 	for i := range c {
 		o := &c[i]
-		if box.maxX > o.minX && box.minX < o.maxX && box.maxY > o.minY && box.minY < o.maxY && box.maxZ > o.minZ && box.minZ < o.maxZ {
+		if o.crosses(box) {
 			dst = append(dst, o.m)
 		}
 	}
 	return dst
+}
+
+func (o *pushEntry) crosses(box AABB) bool {
+	return box.maxX > o.minX && box.minX < o.maxX &&
+		box.maxY > o.minY && box.minY < o.maxY &&
+		box.maxZ > o.minZ && box.minZ < o.maxZ
+}
+
+// anyInBox stops at the first matching overlap without collecting candidates.
+// The section bounds cap the cell walk even when a far mob has widened g.wide.
+func (g *pushGrid) anyInBox(box AABB, window SectionWindow, matches func(*Mob) bool) bool {
+	const cellsPerSection = 16 / int(pushCellSide)
+	x0, z0 := cellCoords(box.minX-g.wide, box.minZ-g.wide)
+	x1, z1 := cellCoords(box.maxX+g.wide, box.maxZ+g.wide)
+	x0, x1 = max(x0, window.loX*cellsPerSection), min(x1, (window.hiX+1)*cellsPerSection-1)
+	z0, z1 = max(z0, window.loZ*cellsPerSection), min(z1, (window.hiZ+1)*cellsPerSection-1)
+	for x := x0; x <= x1; x++ {
+		for z := z0; z <= z1; z++ {
+			entries := g.cell(cellKey(x, z))
+			for i := range entries {
+				o := &entries[i]
+				if o.crosses(box) && matches(o.m) {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // gatherBox collects the mobs whose box crosses box, in no set order (sort by
