@@ -65,8 +65,11 @@ func (w *World) ResolveLecternBook(x, y, z int32) {
 		return
 	}
 	resolved := w.bookResolver.ResolveLecternBook(x, y, z, book)
-	be.Use(func(b *BlockEntity) { b.Put(0, resolved) })
-	w.TouchEntity(be)
+	be.UseLive(func(b *BlockEntity) {
+		b.Put(0, resolved)
+		// The enclosing tag load owns its comparator notification.
+		w.touchEntity(b, false)
+	})
 }
 
 // queueLecternBooks notes each lectern of a chunk entering memory whose book
