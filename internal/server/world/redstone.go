@@ -696,10 +696,7 @@ func (p *Physics) shapeUpdateBody(x, y, z int32, d [3]int32, changes *[]BlockCha
 	}
 	if block.IsLeaves() {
 		// vanilla: LeavesBlock.updateShape
-		changed := p.w.BlockAt(x-d[0], y-d[1], z-d[2])
-		if i := leafDistanceOf(changed) + 1; i != 1 || leafDistanceOf(state) != 1 {
-			p.scheduleLeaf(x, y, z, p.now+leafTickDelay)
-		}
+		p.leafShapeUpdate(x, y, z, state, p.w.BlockAt(x-d[0], y-d[1], z-d[2]))
 		return
 	}
 	if block == registry.BlockPistonHead {

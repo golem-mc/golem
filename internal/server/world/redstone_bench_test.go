@@ -379,8 +379,8 @@ func BenchmarkRedstoneHandlers(b *testing.B) {
 	})
 }
 
-// BenchmarkPistonExtendRetract cycles a sticky piston pushing and pulling a
-// stone block in steady state.
+// BenchmarkPistonExtendRetract cycles a sticky piston pushing and pulling an
+// oak log past adjacent persistent leaves in steady state.
 func BenchmarkPistonExtendRetract(b *testing.B) {
 	w := newTestWorld(b, NewFlatGenerator())
 	b.Cleanup(func() { w.Close() })
@@ -388,15 +388,19 @@ func BenchmarkPistonExtendRetract(b *testing.B) {
 	p := NewPhysics(w)
 	const y = GroundLevel
 	piston := pistonStateOf(true, dirEast, false)
-	stone := registry.BlockStone.DefaultState()
+	log := registry.BlockOakLog.DefaultState()
+	leaves, _ := registry.WithBool(registry.BlockOakLeaves.DefaultState(), registry.PropPersistent, true)
+	leaves, _ = registry.WithInt(leaves, registry.PropDistance, 1)
 	power := registry.BlockRedstoneBlock.DefaultState()
-	set := func(x, z int32, s uint16) {
-		old := w.BlockAt(x, y, z)
-		w.SetBlock(x, y, z, s)
-		p.NotifyChanged(x, y, z, old)
+	set := func(x, dy, z int32, s uint16) {
+		old := w.BlockAt(x, y+dy, z)
+		w.SetBlock(x, y+dy, z, s)
+		p.NotifyChanged(x, y+dy, z, old)
 	}
-	set(4, 4, piston)
-	set(5, 4, stone)
+	set(4, 0, 4, piston)
+	set(5, 0, 4, log)
+	set(5, 1, 4, leaves)
+	set(6, 1, 4, leaves)
 	var tick int64
 	step := func(n int) {
 		for range n {
@@ -407,17 +411,17 @@ func BenchmarkPistonExtendRetract(b *testing.B) {
 	}
 	step(4)
 	// Warm up one extend/retract cycle so maps and slices reach steady state.
-	set(4, 3, power)
+	set(4, 0, 3, power)
 	step(4)
-	set(4, 3, airState)
+	set(4, 0, 3, airState)
 	step(4)
 	w.FlushLighting()
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
-		set(4, 3, power)
+		set(4, 0, 3, power)
 		step(4)
-		set(4, 3, airState)
+		set(4, 0, 3, airState)
 		step(4)
 	}
 }

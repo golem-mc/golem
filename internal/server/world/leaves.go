@@ -28,6 +28,16 @@ func (p *Physics) scheduleLeaf(x, y, z int32, due int64) {
 	p.scheduleBooked(p.leafBooked, x, y, z, due, leafTickEvent)
 }
 
+// leafShapeUpdate schedules a leaf's distance tick on a neighbour change,
+// unless the leaf is already at distance 1 beside a block that holds leaves
+// back, where the tick would recompute the same.
+// vanilla: LeavesBlock.updateShape
+func (p *Physics) leafShapeUpdate(x, y, z int32, state, changed uint16) {
+	if i := leafDistanceOf(changed) + 1; i != 1 || leafDistanceOf(state) != 1 {
+		p.scheduleLeaf(x, y, z, p.now+leafTickDelay)
+	}
+}
+
 // leafDistanceOf: 0 for a block that holds leaves back, a leaf's own distance,
 // and the ceiling for anything else.
 // vanilla: LeavesBlock.getDistanceAt

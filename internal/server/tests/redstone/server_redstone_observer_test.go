@@ -341,14 +341,7 @@ func TestObserverChainedDueSameTickPulsesAgain(t *testing.T) {
 	servertest.HoldTicks(t, srv)
 
 	servertest.Setblock(t, c, 0, 64, 0, "observer[facing=south,powered=false]")
-	servertest.Setblock(t, c, 0, 65, 0, "observer[facing=down,powered=false]")
-	servertest.RunTicks(t, srv, 6)
-
-	// Trigger both observers on the same tick: lower via south neighbour, upper
-	// via its own shape update? Instead place a block south of lower, and place
-	// upper right after on the same frozen tick so both are due at tick 2.
 	servertest.Setblock(t, c, 0, 64, 1, "stone")
-	servertest.Setblock(t, c, 0, 65, 0, "air")
 	servertest.Setblock(t, c, 0, 65, 0, "observer[facing=down,powered=false]")
 
 	// Tick 2: both power on. Tick 4: both power off (upper first, so it sees lower turn off).

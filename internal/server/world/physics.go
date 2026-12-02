@@ -2032,20 +2032,15 @@ func (p *Physics) updateAsNeighborBody(x, y, z int32, changes *[]BlockChange, pl
 		return
 	}
 	if block.IsLeaves() {
-		if placed {
-			// LeavesBlock.onPlace does nothing: a placement's distance was
-			// computed with its state, and an engine tick's change carries the
-			// distance it computed.
+		if placed || !neighbors {
+			// LeavesBlock.onPlace does nothing; when neighbors is false
+			// (BlockSetShapes), the direct shape pass right after owns the
+			// distance booking.
 			return
 		}
-		// A neighbour change books a distance tick one game tick out, unless
-		// the leaf is already at distance 1 beside a block that holds leaves,
-		// where the tick would recompute the same. A waterlogged leaf's fluid
-		// visit is booked in the container branch above, in its own slot.
-		// vanilla: LeavesBlock.updateShape
-		if i := leafDistanceOf(changed) + 1; i != 1 || leafDistanceOf(state) != 1 {
-			p.scheduleLeaf(x, y, z, p.now+leafTickDelay)
-		}
+		// A waterlogged leaf's fluid visit is booked in the container branch
+		// above, in its own slot.
+		p.leafShapeUpdate(x, y, z, state, changed)
 		return
 	}
 	if isLivingCoral(block) {
