@@ -130,6 +130,8 @@ func (p *Physics) runBlockTick(next scheduledTick, changes *[]BlockChange, falls
 			p.cactusSurvivalScheduled(x, y, z, changes)
 		case block == registry.BlockFrostedIce:
 			p.frostedIceTick(x, y, z, state, changes)
+		case block == registry.BlockCreakingHeart:
+			p.creakingHeartTick(x, y, z, state, changes)
 		case isEyeblossom(state):
 			p.eyeblossomScheduledTick(x, y, z, state, changes)
 		default:
