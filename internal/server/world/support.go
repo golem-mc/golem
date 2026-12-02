@@ -976,11 +976,13 @@ func (p *Physics) removeWithDrop(x, y, z int32, state uint16, changes *[]BlockCh
 		p.removeWithDropResetFlags(x, y, z, state, changes, event)
 		return
 	}
-	leave := RemovalLeaves(state)
-	if event && p.templateShapes {
-		// vanilla: StructureTemplate.placeInWorld writes updateShape's air as it is.
-		leave = registry.BlockAir.DefaultState()
+	if event && p.templateShapes && p.templateShapePos == (blockKey{x, y, z}) {
+		// vanilla: StructureTemplate.placeInWorld writes updateShape's air directly.
+		p.w.RemoveBlockEntity(x, y, z)
+		p.setClientShaped(x, y, z, airState, changes)
+		return
 	}
+	leave := RemovalLeaves(state)
 	if !p.w.SetBlock(x, y, z, leave) {
 		return
 	}

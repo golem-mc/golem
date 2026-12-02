@@ -319,17 +319,15 @@ func (p *Physics) wireCornerChanges(x, y, z int32, changes *[]BlockChange) {
 	}
 }
 
-// wireCornerChangeAt wakes a wire at the position and its six neighbours.
-// vanilla: checkCornerChangeAt
+// wireCornerChangeAt wakes around a wire and each of its six neighbours.
+// vanilla: RedstoneWireBlock.checkCornerChangeAt
 func (p *Physics) wireCornerChangeAt(x, y, z int32, changes *[]BlockChange) {
-	state := p.w.BlockAt(x, y, z)
-	if !isWire[registry.BlockOf(state)] {
+	if !isWire[registry.BlockOf(p.w.BlockAt(x, y, z))] {
 		return
 	}
-	p.redstoneNeighborChanged(x, y, z, state, changes, false)
-	for _, d := range updateNeighborOrder {
-		nx, ny, nz := x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2]
-		p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), changes, false)
+	p.wireWakeNeighbors(x, y, z, changes)
+	for _, d := range [6]int{dirDown, dirUp, dirNorth, dirSouth, dirWest, dirEast} {
+		p.wireWakeNeighbors(x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2], changes)
 	}
 }
 

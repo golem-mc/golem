@@ -68,13 +68,12 @@ func scaryTo(o *Mob) bool {
 // vanilla: Shulker.sanitizeScale, Shulker.getPhysicalPeek
 const maxShulkerShell = 3
 
-// scaryCandidates is the herd a reach grown by grow around the fish can meet.
-func (m *Mob) scaryCandidates(t *tickView, grow float64) []*Mob {
-	near := grow
-	if m.push != nil && m.push.shellWide > 0 {
-		near += maxShulkerShell
+// pufferQueryBox covers open shells, which the grid files by their closed boxes.
+func (g *pushGrid) pufferQueryBox(reach AABB) AABB {
+	if g.shellWide > 0 {
+		return reach.Inflate(maxShulkerShell)
 	}
-	return m.herdNear(t, near)
+	return reach
 }
 
 // scaryIn reports whether o is a scary mob other than the fish whose box
@@ -90,11 +89,16 @@ func NewSectionWindowOf(box AABB) SectionWindow {
 	return NewSectionWindow(b[0], b[3], b[1], b[4], b[2], b[5])
 }
 
-// scaryMobNear reports whether a scary mob is in the fish's box grown by grow.
-func (m *Mob) scaryMobNear(t *tickView, grow float64) bool {
+// anyScaryMob reports whether a scary mob is in the fish's box grown by grow.
+func (m *Mob) anyScaryMob(t *tickView, grow float64) bool {
 	reach := m.mobBox().Inflate(grow)
 	window := NewSectionWindowOf(reach)
-	for _, o := range m.scaryCandidates(t, grow) {
+	if g := m.push; g != nil {
+		return g.anyInBox(g.pufferQueryBox(reach), window, func(o *Mob) bool {
+			return m.scaryIn(window, reach, o)
+		})
+	}
+	for _, o := range t.others {
 		if m.scaryIn(window, reach, o) {
 			return true
 		}
@@ -163,7 +167,12 @@ func (m *Mob) pufferStings(t *tickView, events []MobEvent) []MobEvent {
 	damage := float64(1 + p.state)
 	reach := m.mobBox().Inflate(puffStingGrow)
 	window := NewSectionWindowOf(reach)
-	for _, o := range m.scaryCandidates(t, puffStingGrow) {
+	others := t.others
+	if g := m.push; g != nil {
+		others = g.gatherBox(g.pufferQueryBox(reach))
+		sortSnapshot(others)
+	}
+	for _, o := range others {
 		if m.scaryIn(window, reach, o) {
 			events = append(events, MobEvent{Mob: m, Kind: MobAttackedPlayer, Damage: damage,
 				Player: o.asTarget(), Touch: true, Puff: p.state})
@@ -180,7 +189,7 @@ func (g *pufferGoal) Priority() int    { return 1 }
 func (g *pufferGoal) Flags() GoalFlags { return 0 }
 
 func (g *pufferGoal) CanStart(t *tickView) bool {
-	return g.m.scaryPlayerNear(t, puffScanGrow) || g.m.scaryMobNear(t, puffScanGrow)
+	return g.m.scaryPlayerNear(t, puffScanGrow) || g.m.anyScaryMob(t, puffScanGrow)
 }
 
 func (g *pufferGoal) Start(*tickView) {

@@ -408,17 +408,8 @@ func (p *Physics) comparatorTick(x, y, z int32, state uint16, f int, changes *[]
 	}
 	if registry.StatePowered(state) != on {
 		next, _ := registry.WithBool(state, registry.PropPowered, on)
-		p.comparatorWrite(x, y, z, next, f, changes)
-		return
+		p.writeDiode(x, y, z, next, f, changes)
 	}
-	p.repeaterWakeFront(x, y, z, f, changes)
-}
-
-// comparatorWrite is the tick's flag-2 write plus its two passes: the shape
-// update (an observer at the front sees it) and the on-place front wake.
-func (p *Physics) comparatorWrite(x, y, z int32, state uint16, f int, changes *[]BlockChange) {
-	p.setClient(x, y, z, state, changes)
-	p.shapeUpdateNeighbors(x, y, z, changes)
 	p.repeaterWakeFront(x, y, z, f, changes)
 }
 
@@ -472,8 +463,9 @@ func (p *Physics) comparatorUsed(x, y, z int32, state uint16, changes *[]BlockCh
 		(*effects)[len(*effects)-1].Pitch = 0.55
 	}
 	next, _ := registry.WithProp(state, registry.PropMode, mode)
-	p.setClientShaped(x, y, z, next, changes)
-	p.comparatorTick(x, y, z, next, facingOfState(state), changes)
+	f := facingOfState(state)
+	p.writeDiode(x, y, z, next, f, changes)
+	p.comparatorTick(x, y, z, next, f, changes)
 }
 
 // EntityAnalogOutput is the comparator's read of a cell's entities: here an

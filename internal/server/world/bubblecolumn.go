@@ -1,9 +1,6 @@
 package world
 
 import (
-	"math"
-	"sort"
-
 	"github.com/golem-mc/golem/internal/server/blocklogic"
 	"github.com/golem-mc/golem/registry"
 )
@@ -70,14 +67,9 @@ func bubbleColumnStateFor(below, occupy uint16) uint16 {
 // bookBubble keeps one check per position and block type.
 // vanilla: ScheduledTick.UNIQUE_TICK_HASH
 func (p *Physics) bookBubble(x, y, z int32, block registry.Block, delay int64) {
-	k := blockBook{blockKey{x, y, z}, block}
-	if _, waiting := p.bubbleDue[k]; !waiting {
-		at := p.now + delay
-		if len(p.bubbleDue) == 0 || at < p.bubbleNext {
-			p.bubbleNext = at
-		}
-		p.bubbleDue[k] = at
-	}
+	p.bookTick(scheduledTick{
+		pos: blockKey{x, y, z}, block: block, due: p.now + delay,
+	})
 }
 
 // bubbleWaterChanged books a water source's check when the block below enables
@@ -107,50 +99,6 @@ func (p *Physics) bubbleShapeUpdate(x, y, z int32, state uint16, toward int) {
 		neighbourIsColumn := neighbour == bubbleUpState || neighbour == bubbleDownState
 		if !survives || toward == dirDown || toward == dirUp && !neighbourIsColumn && bubbleCanOccupy(neighbour) {
 			p.bookBubble(x, y, z, registry.BlockBubbleColumn, bubbleColumnDelay)
-		}
-	}
-}
-
-// bubbleTicks runs the column checks that have come due, in due order.
-func (p *Physics) bubbleTicks(changes *[]BlockChange) {
-	if len(p.bubbleDue) == 0 || p.now < p.bubbleNext {
-		return
-	}
-	var due []blockBook
-	next := int64(math.MaxInt64)
-	for k, at := range p.bubbleDue {
-		if at <= p.now {
-			due = append(due, k)
-		} else if at < next {
-			next = at
-		}
-	}
-	p.bubbleNext = next
-	sort.Slice(due, func(i, j int) bool {
-		a, b := due[i], due[j]
-		if p.bubbleDue[a] != p.bubbleDue[b] {
-			return p.bubbleDue[a] < p.bubbleDue[b]
-		}
-		if a.pos.x != b.pos.x {
-			return a.pos.x < b.pos.x
-		}
-		if a.pos.y != b.pos.y {
-			return a.pos.y < b.pos.y
-		}
-		if a.pos.z != b.pos.z {
-			return a.pos.z < b.pos.z
-		}
-		return a.block < b.block
-	})
-	for _, k := range due {
-		delete(p.bubbleDue, k)
-	}
-	for _, k := range due {
-		x, y, z := k.pos.x, k.pos.y, k.pos.z
-		state := p.w.BlockAt(x, y, z)
-		// vanilla: ServerLevel.tickBlock
-		if registry.BlockOf(state) == k.block {
-			p.updateBubbleColumn(x, y, z, state, changes)
 		}
 	}
 }

@@ -25,6 +25,36 @@ func TestPufferfishScaryMobsAndPuffScale(t *testing.T) {
 	}
 }
 
+func TestPufferfishGoalFindsAScaryMobWithoutAllocating(t *testing.T) {
+	fish := NewMob(TypePufferfish, 1, 0.5, 64, 0.5, 1)
+	pig := NewMob(TypePig, 2, 2.5, 64, 0.5, 2)
+	herd := []*Mob{fish, pig}
+	for i := range villagerGridMinHerd {
+		id := int32(i + 3)
+		herd = append(herd, NewMob(TypePig, id, 8.5, 64, float64(i), int64(id)))
+	}
+	grid := takePushGrid(len(herd), nil)
+	defer grid.release()
+	grid.build(herd)
+	fish.push = grid
+	view := &tickView{others: herd}
+	goal := &pufferGoal{m: fish}
+
+	if allocs := testing.AllocsPerRun(10, func() {
+		grid.near = nil
+		if !goal.CanStart(view) {
+			t.Fatal("the pig in reach did not trigger the puff goal")
+		}
+	}); allocs != 0 {
+		t.Errorf("the puff goal allocated %v times per query, want 0", allocs)
+	}
+	pig.X = 8.5
+	grid.moved(pig)
+	if goal.ShouldContinue(view) {
+		t.Error("the puff goal continued after the pig moved out of reach")
+	}
+}
+
 // TestAPufferfishStingsAnOpenShulkerShellAmongAWholeHerd: the grid query
 // still hands over a shulker whose open shell, not its cell, is in reach.
 // vanilla: Pufferfish.aiStep, Shulker.getProgressAabb
