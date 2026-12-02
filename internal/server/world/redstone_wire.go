@@ -14,8 +14,7 @@ func (p *Physics) wireCanSurvive(x, y, z int32) bool {
 
 // wireUpdateShape checks support or applies the shared wire shape rule.
 // vanilla: RedStoneWireBlock.updateShape
-func (p *Physics) wireUpdateShape(x, y, z int32, d int, changes *[]BlockChange) {
-	state := p.w.BlockAt(x, y, z)
+func (p *Physics) wireUpdateShape(x, y, z int32, state uint16, d int, changes *[]BlockChange) {
 	if !isWire[registry.BlockOf(state)] {
 		return
 	}
@@ -82,7 +81,7 @@ func (p *Physics) wireSlopeChanges(x, y, z int32, state uint16, changes *[]Block
 			continue
 		}
 		for _, dy := range [2]int32{-1, 1} {
-			p.wireUpdateShape(nx, ny+dy, nz, blocklogic.Opposite(d), changes)
+			p.wireUpdateShape(nx, ny+dy, nz, p.w.BlockAt(nx, ny+dy, nz), blocklogic.Opposite(d), changes)
 		}
 	}
 }
@@ -114,8 +113,7 @@ func wireIsCross(state uint16) bool {
 // neighbour wires' power minus one; when it differs, the wire writes it and
 // wakes itself and its six neighbours, which carries power down a line.
 // vanilla: DefaultRedstoneWireEvaluator.updatePowerStrength
-func (p *Physics) wireUpdatePower(x, y, z int32, changes *[]BlockChange) {
-	state := p.w.BlockAt(x, y, z)
+func (p *Physics) wireUpdatePower(x, y, z int32, state uint16, changes *[]BlockChange) {
 	if !isWire[registry.BlockOf(state)] {
 		return
 	}
@@ -159,7 +157,7 @@ func (p *Physics) wireBlockSignal(x, y, z int32) int {
 	best := 0
 	for _, d := range updateNeighborOrder {
 		gx, gy, gz := x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2]
-		if s := p.signalThrough(gx, gy, gz, blocklogic.Opposite(d)); s > best {
+		if s := p.signalThrough(gx, gy, gz, p.w.BlockAt(gx, gy, gz), blocklogic.Opposite(d)); s > best {
 			if best = s; best >= 15 {
 				break
 			}
@@ -272,7 +270,7 @@ func (p *Physics) wireWakeNeighbors(x, y, z int32, changes *[]BlockChange) {
 // cells above and below (up first), and wakes the wires stepping around its neighbours.
 // vanilla: RedStoneWireBlock.onPlace
 func (p *Physics) wireOnPlace(x, y, z int32, changes *[]BlockChange) {
-	p.wireUpdatePower(x, y, z, changes)
+	p.wireUpdatePower(x, y, z, p.w.BlockAt(x, y, z), changes)
 	for _, d := range [2]int{dirUp, dirDown} {
 		p.wireWakeNeighbors(x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2], changes)
 	}
@@ -288,7 +286,7 @@ func (p *Physics) wireAfterRemoval(x, y, z int32, oldState uint16, changes *[]Bl
 		p.wireWakeNeighbors(x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2], changes)
 	}
 	if isWire[registry.BlockOf(p.w.BlockAt(x, y, z))] {
-		p.wireUpdatePower(x, y, z, changes)
+		p.wireUpdatePower(x, y, z, p.w.BlockAt(x, y, z), changes)
 	} else {
 		oldPower := wirePowerOfState(oldState)
 		target := p.wireTargetStrength(x, y, z)

@@ -42,6 +42,39 @@ func BenchmarkObserverClockGrid(b *testing.B) { benchObserverClockGrid(b, false)
 // each observer, so every pulse's shape pass reaches support-watching blocks.
 func BenchmarkObserverClockGridTorches(b *testing.B) { benchObserverClockGrid(b, true) }
 
+// BenchmarkPoweredRailLine switches a rail line at its propagation limit.
+func BenchmarkPoweredRailLine(b *testing.B) {
+	w := newTestWorld(b, NewFlatGenerator())
+	b.Cleanup(func() { _ = w.Close() })
+	w.Acquire(ChunkPos{})
+	p := NewPhysics(w)
+	const y = GroundLevel
+	rail, _ := registry.WithProp(registry.BlockPoweredRail.DefaultState(), registry.PropShape, "east_west")
+	lever, _ := registry.WithProp(registry.BlockLever.DefaultState(), registry.PropFace, "floor")
+	for x := int32(3); x <= 12; x++ {
+		w.SetBlock(x, y, 8, rail)
+	}
+	w.SetBlock(2, y, 8, lever)
+	var changes []BlockChange
+	var effects []Effect
+	toggle := func() {
+		changes, effects = changes[:0], effects[:0]
+		p.pullLever(2, y, 8, w.BlockAt(2, y, 8), false, &changes, &effects)
+	}
+	toggle()
+	if !registry.StatePowered(w.BlockAt(11, y, 8)) || registry.StatePowered(w.BlockAt(12, y, 8)) {
+		b.Fatal("rail line did not power through its ninth rail")
+	}
+	toggle()
+	if registry.StatePowered(w.BlockAt(11, y, 8)) {
+		b.Fatal("rail line stayed powered after the lever turned off")
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		toggle()
+	}
+}
+
 func benchObserverClockGrid(b *testing.B, torches bool) {
 	w, err := NewWorld(b.TempDir(), NewFlatGenerator())
 	if err != nil {

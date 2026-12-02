@@ -10,9 +10,7 @@ import (
 // vanilla: RedstoneTorchBlock.hasNeighborSignal
 func (p *Physics) torchShouldBeLit(x, y, z int32, block registry.Block, state uint16) bool {
 	if block == registry.BlockRedstoneWallTorch {
-		f := facingOfState(state)
-		bx, by, bz := x+dirDelta[blocklogic.Opposite(f)][0], y+dirDelta[blocklogic.Opposite(f)][1], z+dirDelta[blocklogic.Opposite(f)][2]
-		return p.signalThrough(bx, by, bz, blocklogic.Opposite(blocklogic.Opposite(f))) > 0
+		return p.signalAt(x, y, z, blocklogic.Opposite(facingOfState(state))) > 0
 	}
 	return p.signalAt(x, y, z, dirDown) > 0
 }

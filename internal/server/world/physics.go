@@ -1764,23 +1764,22 @@ func (p *Physics) writeBlockShaped(x, y, z int32, state uint16, changes *[]Block
 }
 
 // setClient is setBlock's flag 2: recorded for clients but no neighbour update,
-// so the caller wakes exactly the neighbours it means to (how wire power walks
-// a line in vanilla order instead of fanning out). It returns whether the cell
-// changed.
-func (p *Physics) setClient(x, y, z int32, state uint16, changes *[]BlockChange) bool {
+// so the caller wakes exactly the neighbours it means to. It returns the old
+// state and whether the cell changed.
+func (p *Physics) setClient(x, y, z int32, state uint16, changes *[]BlockChange) (uint16, bool) {
 	old, ok := p.w.SwapBlock(x, y, z, state)
 	if !ok {
-		return false
+		return old, false
 	}
 	*changes = append(*changes, physicsChange(x, y, z, old, state))
-	return true
+	return old, true
 }
 
 // setClientShaped is setClient plus the shape pass every setBlock without flag
 // 16 runs (every flag-2 growth write), which an observer on the cell hears. An
 // unchanged cell runs no pass.
 func (p *Physics) setClientShaped(x, y, z int32, state uint16, changes *[]BlockChange) bool {
-	if !p.setClient(x, y, z, state, changes) {
+	if _, changed := p.setClient(x, y, z, state, changes); !changed {
 		return false
 	}
 	p.shapeUpdateNeighbors(x, y, z, changes)
@@ -2145,6 +2144,10 @@ func (p *Physics) updateAsNeighborBody(x, y, z int32, changes *[]BlockChange, pl
 		return
 	}
 	if neighbors {
+		// Trimming faces can write and wake a chain before this reaction.
+		if s := survivalOf[state]; s.kind == surviveVine || s.kind == surviveMultiface {
+			state = p.w.BlockAt(x, y, z)
+		}
 		p.redstoneNeighborChanged(x, y, z, state, changes, placed)
 	}
 }
