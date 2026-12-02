@@ -7,6 +7,37 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
+// BenchmarkRedstoneDueChecks probes the same clock cells while the heap grows
+// with unrelated visits due on the same tick.
+func BenchmarkRedstoneDueChecks(b *testing.B) {
+	const now = 10
+	blocks := [...]registry.Block{registry.BlockComparator, registry.BlockRepeater, registry.BlockRedstoneTorch}
+	var clocks [192]blockBook
+	for i := range clocks {
+		clocks[i] = blockBook{blockKey{int32(i), 64, 0}, blocks[i%len(blocks)]}
+	}
+	for _, pending := range []int{100, 100000} {
+		b.Run(strconv.Itoa(pending), func(b *testing.B) {
+			p := &Physics{liveDue: make(map[blockBook]int64)}
+			for i, clock := range clocks {
+				p.pushTick(scheduledTick{pos: clock.pos, block: clock.block, due: now, seq: int64(i)})
+			}
+			for i := range pending {
+				p.pushTick(scheduledTick{pos: blockKey{int32(i), 64, 1}, block: blocks[i%len(blocks)], due: now, seq: int64(len(clocks) + i)})
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				for _, c := range clocks {
+					if !p.hasTickDueAt(c.pos, c.block, now) || p.hasTickDueAt(c.pos, c.block, now+1) {
+						b.Fatal("wrong scheduled tick lookup")
+					}
+				}
+			}
+			b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*2*len(clocks)), "ns/check")
+		})
+	}
+}
+
 func BenchmarkComparatorDistantFluidTicks(b *testing.B) {
 	for _, n := range []int32{0, 4096, 65536} {
 		b.Run(strconv.Itoa(int(n)), func(b *testing.B) {

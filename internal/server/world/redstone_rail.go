@@ -16,27 +16,14 @@ var poweredRailBlocks = func() *[registry.BlockCount]bool {
 // PoweredRailBlock.findPoweredRailSignal.
 const railPropagateLimit = 8
 
-// railFedLine reports whether redstone feeds a same-family rail within eight
-// along the line, walking both ways.
-// vanilla: PoweredRailBlock.updateState.
-func (p *Physics) railFedLine(x, y, z int32, state uint16) bool {
-	family := registry.BlockOf(state)
-	if family == registry.BlockAir {
-		return false
-	}
-	return p.railSignalWalk(x, y, z, state, family, true, 0) ||
-		p.railSignalWalk(x, y, z, state, family, false, 0)
-}
-
 // railSignalWalk is one direction of the walk: a flat shape keeps the height, a
 // slope steps down its low end or up its high end, and a flat shape also checks
 // one below. distance counts rails walked, eight at most.
 // vanilla: PoweredRailBlock.findPoweredRailSignal.
-func (p *Physics) railSignalWalk(x, y, z int32, state uint16, family registry.Block, forward bool, distance int) bool {
+func (p *Physics) railSignalWalk(x, y, z int32, shape string, family registry.Block, forward bool, distance int) bool {
 	if distance >= railPropagateLimit {
 		return false
 	}
-	shape := registry.StateValue(state, registry.PropShape)
 	// An ascending shape has no axis of its own, so a slope reads as its flat
 	// counterpart.
 	from := shape
@@ -106,16 +93,17 @@ func (p *Physics) railSignalWalk(x, y, z int32, state uint16, family registry.Bl
 // vanilla: PoweredRailBlock.isSameRailWithPower.
 func (p *Physics) railSameFamilyPowered(x, y, z int32, from string, family registry.Block, forward bool, distance int) bool {
 	id := p.w.BlockAt(x, y, z)
-	if registry.BlockOf(id) != family {
+	if registry.BlockOf(id) != family || !registry.StatePowered(id) {
 		return false
 	}
-	if !railSameAxis(from, registry.StateValue(id, registry.PropShape)) || !registry.StatePowered(id) {
+	shape := registry.StateValue(id, registry.PropShape)
+	if !railSameAxis(from, shape) {
 		return false
 	}
 	if p.hasNeighborSignal(x, y, z) {
 		return true
 	}
-	return p.railSignalWalk(x, y, z, id, family, forward, distance+1)
+	return p.railSignalWalk(x, y, z, shape, family, forward, distance+1)
 }
 
 // railSameAxis reports whether shape to continues a walk from shape from: a
@@ -135,13 +123,15 @@ func railSameAxis(from, to string) bool {
 // line. A change wakes the support below and, for a slope, the step above, two
 // cells the write's own wake is too near to reach.
 // vanilla: PoweredRailBlock.updateState.
-func (p *Physics) railUpdatePowered(x, y, z int32, changes *[]BlockChange) {
-	state := p.w.BlockAt(x, y, z)
-	if !poweredRailBlocks[registry.BlockOf(state)] {
+func (p *Physics) railUpdatePowered(x, y, z int32, state uint16, changes *[]BlockChange) {
+	family := registry.BlockOf(state)
+	if !poweredRailBlocks[family] {
 		return
 	}
 	shape := registry.StateValue(state, registry.PropShape)
-	powered := p.hasNeighborSignal(x, y, z) || p.railFedLine(x, y, z, state)
+	powered := p.hasNeighborSignal(x, y, z) ||
+		p.railSignalWalk(x, y, z, shape, family, true, 0) ||
+		p.railSignalWalk(x, y, z, shape, family, false, 0)
 	if registry.StatePowered(state) == powered {
 		return
 	}
@@ -158,11 +148,10 @@ func (p *Physics) railUpdatePowered(x, y, z int32, changes *[]BlockChange) {
 // railWrite is a flags-3 write: clients, the six-neighbour update (a rail
 // beside re-reads its power) and the shape pass an observer pulses on.
 func (p *Physics) railWrite(x, y, z int32, id uint16, changes *[]BlockChange) bool {
-	old := p.w.BlockAt(x, y, z)
-	if id == old {
+	old, changed := p.setClient(x, y, z, id, changes)
+	if !changed {
 		return false
 	}
-	p.setClient(x, y, z, id, changes)
 	p.wakeNeighbors(x, y, z, old, id, changes)
 	p.shapeUpdateNeighbors(x, y, z, changes)
 	return true

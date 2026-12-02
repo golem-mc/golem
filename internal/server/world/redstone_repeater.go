@@ -58,15 +58,14 @@ func (p *Physics) repeaterTick(x, y, z int32, state uint16, changes *[]BlockChan
 func (p *Physics) repeaterInput(x, y, z int32, f int) int {
 	// The input is at FACING; that block delivers through its opposite face.
 	bx, by, bz := x+dirDelta[f][0], y+dirDelta[f][1], z+dirDelta[f][2]
-	in := p.signalThrough(bx, by, bz, blocklogic.Opposite(f))
-	if in >= 15 {
-		return in
-	}
-	wstate := p.w.BlockAt(bx, by, bz)
-	if isWire[registry.BlockOf(wstate)] {
-		if power := registry.StatePower(wstate); power > in {
-			in = power
-		}
+	return p.diodeInput(bx, by, bz, p.w.BlockAt(bx, by, bz), blocklogic.Opposite(f))
+}
+
+// vanilla: DiodeBlock.getInputSignal
+func (p *Physics) diodeInput(x, y, z int32, state uint16, d int) int {
+	in := p.signalThrough(x, y, z, state, d)
+	if in < 15 && isWire[registry.BlockOf(state)] {
+		return max(in, registry.StatePower(state))
 	}
 	return in
 }
@@ -129,7 +128,7 @@ func (p *Physics) repeaterLocked(x, y, z int32, f int) bool {
 		if facingOfState(sstate) != d {
 			continue
 		}
-		if p.directAt(x, y, z, d) > 0 {
+		if p.directThrough(sx, sy, sz, sstate, blocklogic.Opposite(d)) > 0 {
 			return true
 		}
 	}
