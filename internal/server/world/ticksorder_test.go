@@ -41,17 +41,13 @@ func TestLoadedTicksDrainInPerChunkSubTickOrder(t *testing.T) {
 			p.mu.Lock()
 			p.adoptTicks(tc.loaded, nil)
 			p.insertTick(scheduledTick{pos: blockKey{5, GroundLevel, 5}, fluid: water, due: p.now + 3, priority: tickPriorityNormal})
+			p.now = 3
 			var order []int32
 			var cur ChunkPos
 			var hasCur bool
 			for range len(want) {
-				var next scheduledTick
-				if hasCur {
-					next = p.popTickPreferring(fluidTickKind, cur)
-				} else {
-					next = p.popTick(fluidTickKind)
-				}
-				cur = ChunkPos{X: next.pos.x >> 4, Z: next.pos.z >> 4}
+				next := p.popDueTick(fluidTickKind, cur, hasCur)
+				cur = next.chunkPos()
 				hasCur = true
 				order = append(order, next.pos.x)
 			}
@@ -60,6 +56,24 @@ func TestLoadedTicksDrainInPerChunkSubTickOrder(t *testing.T) {
 				t.Fatalf("drain order x = %v; want %v", order, want)
 			}
 		})
+	}
+}
+
+func TestDueChunkHeadsComparePriorityBeforeDueTime(t *testing.T) {
+	p := &Physics{now: 3}
+	first := scheduledTick{pos: blockKey{1, 0, 0}, fluid: lavaFluidType, due: 1, seq: -2}
+	second := scheduledTick{pos: blockKey{2, 0, 0}, fluid: lavaFluidType, due: 2, priority: tickPriorityHigh, seq: -1}
+	other := scheduledTick{pos: blockKey{17, 0, 0}, fluid: lavaFluidType, due: 3, priority: tickPriorityHigh, seq: -1}
+	for _, tick := range []scheduledTick{first, second, other} {
+		p.pushTick(tick)
+	}
+	var cur ChunkPos
+	for i, want := range []scheduledTick{other, first, second} {
+		got := p.popDueTick(fluidTickKind, cur, i != 0)
+		if got != want {
+			t.Fatalf("visit %d = %+v, want %+v", i, got, want)
+		}
+		cur = got.chunkPos()
 	}
 }
 
@@ -92,7 +106,7 @@ func TestLoadedBlockPassPrecedesFluidPass(t *testing.T) {
 	p.mu.Lock()
 	p.adoptTicks(loaded, nil)
 	p.now = 1
-	kind, ok := p.nextTickKind(0, 0)
+	kind, ok := p.nextTickKind(blockTickKind, 0, 0)
 	p.mu.Unlock()
 	if !ok || kind != blockTickKind {
 		t.Fatalf("nextTickKind = (%v, %v); want (blockTickKind, true)", kind, ok)

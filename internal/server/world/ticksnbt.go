@@ -371,14 +371,8 @@ func (p *Physics) adoptBlockTick(t scheduledTick) {
 	t.priority = max(tickPriorityExtremelyHigh, min(t.priority, 3))
 	x, y, z := t.pos.x, t.pos.y, t.pos.z
 	block := t.block
-	if block == registry.BlockDirtPath {
-		t.event = dirtPathTickEvent
-		p.scheduleBookedTick(p.dirtPathBooked, t)
-		return
-	}
-	if block == registry.BlockFarmland {
-		t.event = farmlandTickEvent
-		p.scheduleBookedTick(p.farmlandBooked, t)
+	if block == registry.BlockDirtPath || block == registry.BlockFarmland {
+		p.scheduleSoil(t)
 		return
 	}
 	state := p.w.BlockAt(x, y, z)

@@ -1,6 +1,7 @@
 package redstone
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/config"
@@ -79,15 +80,16 @@ func TestLoadedObserverTicksOrderAcrossChunkLoadOrders(t *testing.T) {
 			servertest.RunTicks(t, back, 2)
 
 			var litOrder [][3]int32
-			for len(litOrder) < 2 {
-				ch := again.ExpectBlockUpdate()
-				if ch.State != lampLit {
-					continue
+			again.ReadTicks(back, 0, func(id int32, data []byte) bool {
+				for _, ch := range servertest.BlockChangesIn(t, id, data) {
+					if ch.State == lampLit {
+						litOrder = append(litOrder, [3]int32{ch.X, ch.Y, ch.Z})
+					}
 				}
-				litOrder = append(litOrder, [3]int32{ch.X, ch.Y, ch.Z})
-			}
+				return false
+			})
 			want := [][3]int32{{14, 65, 5}, {15, 65, 7}}
-			if litOrder[0] != want[0] || litOrder[1] != want[1] {
+			if !slices.Equal(litOrder, want) {
 				t.Fatalf("powered lamp update order = %v, want %v", litOrder, want)
 			}
 		})

@@ -29,14 +29,6 @@ func TestScheduledTickQueueOrder(t *testing.T) {
 				q.init()
 				q.init() // Heap initialization is idempotent.
 			}
-			for range 200 {
-				i := rng.Intn(len(q))
-				removed := q[i]
-				if got := q.remove(i); got != removed {
-					t.Fatalf("remove(%d) = %+v, want %+v", i, got, removed)
-				}
-				want = slices.DeleteFunc(want, func(tick scheduledTick) bool { return tick.seq == removed.seq })
-			}
 			if len(q) != len(want) {
 				t.Fatalf("queue length = %d, want %d", len(q), len(want))
 			}
@@ -57,8 +49,8 @@ func TestScheduledTickQueueOrder(t *testing.T) {
 			q.init()
 			last := scheduledTick{seq: 2000}
 			q.push(last)
-			if got := q.remove(0); got != last || len(q) != 0 {
-				t.Fatalf("remove singleton = %+v, len = %d", got, len(q))
+			if got := q.pop(); got != last || len(q) != 0 {
+				t.Fatalf("pop singleton = %+v, len = %d", got, len(q))
 			}
 		})
 	}
@@ -67,28 +59,29 @@ func TestScheduledTickQueueOrder(t *testing.T) {
 func TestScheduledTickQueuesDispatchInOrder(t *testing.T) {
 	p := &Physics{now: 4, liveDue: make(map[blockBook]int64)}
 	want := []scheduledTick{
-		{due: 4, seq: 0},
+		{due: 4, seq: -1},
 		{pos: blockKey{1, 0, 0}, due: 4, seq: 4},
 		{due: 3, seq: 3, fluid: lavaFluidType},
 		{due: 4, seq: 2, priority: tickPriorityHigh, fluid: lavaFluidType},
 		{due: 4, seq: 1, fluid: lavaFluidType},
-		{pos: blockKey{3, 0, 0}, due: 4, priority: tickPriorityEvent, seq: 7},
+		{pos: blockKey{3, 0, 0}, due: 2, priority: tickPriorityEvent, seq: 7, event: 1},
+		{pos: blockKey{4, 0, 0}, due: 1, priority: tickPriorityFinalize, seq: 8},
 	}
-	for _, i := range []int{5, 2, 3, 1, 0, 4} {
+	for _, i := range []int{5, 2, 3, 6, 1, 0, 4} {
 		p.pushTick(want[i])
 	}
 	p.pushTick(scheduledTick{pos: blockKey{2, 0, 0}, due: 5, seq: 5})
 	p.pushTick(scheduledTick{due: 5, seq: 6, fluid: lavaFluidType})
 	for _, tick := range want {
-		kind, ok := p.nextTickKind(0, 0)
+		kind, ok := p.nextTickKind(blockTickKind, 0, 0)
 		if !ok {
 			t.Fatalf("no due head, want %+v", tick)
 		}
-		if got := p.popTick(kind); got != tick {
+		if got := p.popDueTick(kind, ChunkPos{}, false); got != tick {
 			t.Fatalf("next due visit = %+v, want %+v", got, tick)
 		}
 	}
-	if _, ok := p.nextTickKind(0, 0); ok {
+	if _, ok := p.nextTickKind(blockTickKind, 0, 0); ok {
 		t.Fatal("a future head was eligible")
 	}
 }
@@ -166,7 +159,7 @@ func TestHasTickDueAtAfterParkedFinalizeCancel(t *testing.T) {
 	other := scheduledTick{pos: pos, block: registry.BlockObserver, due: due, seq: 2}
 	p.finalizeSeq[pos] = fin.seq
 	p.pushTick(fin)
-	p.park(p.popTick(blockTickKind))
+	p.park(p.popTick(pistonLandingKind))
 	p.pushTick(other)
 	p.cancelPistonFinalize(pos.x, pos.y, pos.z)
 	if got := p.hasTickDueAt(pos, other.block, due); !got {
