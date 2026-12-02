@@ -617,7 +617,7 @@ func (s *Server) syncContainerViewers(w *world.World, x, y, z int32) {
 // for the exact box query, and arrivals add positions immediately. Guarded by itemsMu.
 type itemColumns struct {
 	w       *world.World
-	cols    map[[3]int32]struct{}
+	cols    map[int64]struct{}
 	scanned map[world.ChunkPos]struct{}
 }
 
@@ -636,7 +636,7 @@ func (c *itemColumns) add(it *itemEntity) {
 	for x := int32(math.Floor(x0)); x <= int32(math.Floor(x1)); x++ {
 		for z := int32(math.Floor(z0)); z <= int32(math.Floor(z1)); z++ {
 			for y := int32(minY); y <= int32(maxY); y++ {
-				c.cols[[3]int32{x, y, z}] = struct{}{}
+				c.cols[entity.PackBlockPos(x, y, z)] = struct{}{}
 			}
 		}
 	}
@@ -649,7 +649,7 @@ func (s *Server) indexItemColumns(w *world.World) {
 	idx := &s.itemColBuffer
 	idx.w = w
 	if idx.cols == nil {
-		idx.cols = make(map[[3]int32]struct{})
+		idx.cols = make(map[int64]struct{})
 		idx.scanned = make(map[world.ChunkPos]struct{})
 	} else {
 		clear(idx.cols)
@@ -690,6 +690,6 @@ func (s *Server) itemsOverColumn(w *world.World, x, y, z int32) bool {
 			idx.add(it)
 		}
 	}
-	_, ok := idx.cols[[3]int32{x, y, z}]
+	_, ok := idx.cols[entity.PackBlockPos(x, y, z)]
 	return ok
 }
