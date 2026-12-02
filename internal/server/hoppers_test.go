@@ -5,6 +5,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 )
@@ -179,5 +180,23 @@ func TestHopperSeesMidTickVehiclesAndItems(t *testing.T) {
 				t.Fatalf("hopper slot 0 after same-tick spawn = %+v, want %+v", got, dirt)
 			}
 		})
+	}
+}
+
+func TestColumnKeyDistinct(t *testing.T) {
+	xs := []int32{-30_000_000, -1, 0, 1, 30_000_000}
+	ys := []int32{-2048, -64, -1, 0, 1, 319, 2047}
+	zs := []int32{-30_000_000, -1, 0, 1, 30_000_000}
+	seen := make(map[int64][3]int32, len(xs)*len(ys)*len(zs))
+	for _, x := range xs {
+		for _, y := range ys {
+			for _, z := range zs {
+				k := entity.PackBlockPos(x, y, z)
+				if prev, dup := seen[k]; dup {
+					t.Fatalf("PackBlockPos(%d,%d,%d) collided with %v (%#x)", x, y, z, prev, k)
+				}
+				seen[k] = [3]int32{x, y, z}
+			}
+		}
 	}
 }

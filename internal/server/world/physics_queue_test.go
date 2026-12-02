@@ -57,32 +57,45 @@ func TestScheduledTickQueueOrder(t *testing.T) {
 }
 
 func TestScheduledTickQueuesDispatchInOrder(t *testing.T) {
-	p := &Physics{now: 4, liveDue: make(map[blockBook]int64)}
+	repeater := scheduledTick{pos: blockKey{1, 0, 0}, block: registry.BlockRepeater, due: 4, seq: 4}
+	p := &Physics{
+		now:         4,
+		liveDue:     make(map[blockBook]int64),
+		blockBooked: map[blockBook]bool{{repeater.pos, repeater.block}: true},
+	}
+	newFluid := scheduledTick{pos: blockKey{17, 0, 0}, due: 4, seq: 10, fluid: lavaFluidType}
+	newBlock := scheduledTick{pos: blockKey{18, 0, 0}, due: 4, seq: 11}
 	want := []scheduledTick{
 		{due: 4, seq: -1},
-		{pos: blockKey{1, 0, 0}, due: 4, seq: 4},
+		repeater,
 		{due: 3, seq: 3, fluid: lavaFluidType},
 		{due: 4, seq: 2, priority: tickPriorityHigh, fluid: lavaFluidType},
 		{due: 4, seq: 1, fluid: lavaFluidType},
+		newFluid,
 		{pos: blockKey{3, 0, 0}, due: 2, priority: tickPriorityEvent, seq: 7, event: 1},
 		{pos: blockKey{4, 0, 0}, due: 1, priority: tickPriorityFinalize, seq: 8},
 	}
-	for _, i := range []int{5, 2, 3, 6, 1, 0, 4} {
+	for _, i := range []int{6, 2, 3, 7, 1, 0, 4} {
 		p.pushTick(want[i])
 	}
 	p.pushTick(scheduledTick{pos: blockKey{2, 0, 0}, due: 5, seq: 5})
 	p.pushTick(scheduledTick{due: 5, seq: 6, fluid: lavaFluidType})
-	for _, tick := range want {
-		kind, ok := p.nextTickKind(blockTickKind, 0, 0)
-		if !ok {
-			t.Fatalf("no due head, want %+v", tick)
+	var got []scheduledTick
+	for visit := range p.dueVisits {
+		if len(got) == 0 {
+			if p.blockBooked[blockBook{repeater.pos, repeater.block}] || !p.hasTickDueAt(repeater.pos, repeater.block, p.now) {
+				t.Fatal("collected repeater should be unbooked and visible to willTickThisTick")
+			}
+			p.pushTick(newBlock)
+			p.pushTick(newFluid)
 		}
-		if got := p.popDueTick(kind, ChunkPos{}, false); got != tick {
-			t.Fatalf("next due visit = %+v, want %+v", got, tick)
-		}
+		got = append(got, visit.scheduledTick)
 	}
-	if _, ok := p.nextTickKind(blockTickKind, 0, 0); ok {
-		t.Fatal("a future head was eligible")
+	if !slices.Equal(got, want) {
+		t.Fatalf("due visits = %+v, want %+v", got, want)
+	}
+	if p.queues[blockTickKind][0] != newBlock {
+		t.Fatal("block tick booked during dispatch should wait for the next turn")
 	}
 }
 

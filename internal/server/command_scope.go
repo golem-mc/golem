@@ -1030,10 +1030,6 @@ type fillWake struct {
 	// placed marks a cell the sequential path already shaped and whose
 	// neighbours it already reshaped.
 	placed bool
-	// template splits the wake as StructureTemplate.placeInWorld does: on-place
-	// as each cell is written, then every cell's shapes, then every cell's
-	// neighbour update in placement order.
-	template bool
 }
 
 // FillCells writes a fill's changes at once: section updates, a destroy
@@ -1225,20 +1221,18 @@ func (s *Server) finishCellWrites(w *world.World, sent []world.BlockChange, wake
 			}
 		}
 		for _, wake := range wakes {
-			if wake.template {
-				s.blockTemplateShaped(w, wake.x, wake.y, wake.z, wake.old)
-			}
-		}
-		for _, wake := range wakes {
-			if wake.template {
-				s.updateNeighboursOnBlockSet(w, wake.x, wake.y, wake.z, wake.old)
-			} else if wake.handNew {
+			if wake.handNew {
 				s.blockPlaced(w, wake.x, wake.y, wake.z, wake.old)
 			} else {
 				s.blockChanged(w, wake.x, wake.y, wake.z, wake.old)
 			}
 		}
 	}
+	s.relightCellWrites(w, sent)
+}
+
+// relightCellWrites queues lighting for the columns touched by a block batch.
+func (s *Server) relightCellWrites(w *world.World, sent []world.BlockChange) {
 	if len(sent) == 0 {
 		return
 	}
@@ -1497,10 +1491,8 @@ func (ws worldScope) LoadTemplate(id string) (*world.Template, bool) {
 	return ws.srv.structures.Get(id)
 }
 
-// PlaceTemplate writes a placed template cell by cell: tagged cells are
-// first written as barriers to clear them, containers get a loot seed, and
-// unless strict each write reshapes its neighbours. Blocks over water are
-// waterlogged, and unless strict the cells then reshape and wake the world.
+// PlaceTemplate runs each cell's placement hooks, then settles fluids,
+// exposed faces and neighbour updates.
 // vanilla: StructureTemplate.placeInWorld
 func (ws worldScope) PlaceTemplate(t *world.PlacedTemplate, strict bool) {
 	s, w := ws.srv, ws.in().w
@@ -1525,69 +1517,75 @@ func (ws worldScope) PlaceTemplate(t *world.PlacedTemplate, strict bool) {
 			note(ch)
 		}
 	}
-	var wakes []fillWake
-	var cells []rules.TemplateCell
+	waterlog := func(pos [3]int32) {
+		x, y, z := pos[0], pos[1], pos[2]
+		old := w.BlockAt(x, y, z)
+		next, _, ok := rules.PlaceLiquidWater(old)
+		if !ok || !w.SetBlock(x, y, z, next) {
+			return
+		}
+		note(world.BlockChange{X: x, Y: y, Z: z, State: next})
+		s.waterlogEffects(w, old, x, y, z)
+		s.blockChanged(w, x, y, z, old)
+		reshape(x, y, z)
+	}
+	var placed []world.BlockChange
+	var fluids rules.TemplateWater
 	var tells []func()
 	for i, ch := range changes {
-		before := w.BlockAt(ch.X, ch.Y, ch.Z)
-		wasSource := rules.WaterSourceAt(w, ch.X, ch.Y, ch.Z)
-		if tags[i] != nil && ch.State != barrier && w.SetBlock(ch.X, ch.Y, ch.Z, barrier) {
-			s.replaceBlockEntity(w, ch.X, ch.Y, ch.Z, before, barrier)
+		x, y, z := ch.X, ch.Y, ch.Z
+		before := w.BlockAt(x, y, z)
+		old := before
+		if tags[i] != nil && ch.State != barrier && w.SetBlock(x, y, z, barrier) {
+			s.replaceBlockEntity(w, x, y, z, before, barrier)
+			old = barrier
 		}
-		old := w.BlockAt(ch.X, ch.Y, ch.Z)
-		if !w.SetBlock(ch.X, ch.Y, ch.Z, ch.State) {
+		if !w.SetBlock(x, y, z, ch.State) {
 			continue
 		}
-		s.replaceBlockEntity(w, ch.X, ch.Y, ch.Z, old, ch.State)
+		s.replaceBlockEntity(w, x, y, z, old, ch.State)
 		note(ch)
+		placed = append(placed, ch)
 		if !strict {
-			reshape(ch.X, ch.Y, ch.Z)
-			s.blockTemplatePlaced(w, ch.X, ch.Y, ch.Z, before)
+			s.blockTemplatePlaced(w, x, y, z, old)
+			reshape(x, y, z)
 		}
-		if !strict && registry.BlockOf(ch.State) == registry.BlockRedstoneWire {
-			// Dust checks its support as it is written, before the blocks the
-			// template lists after it (block entities last) exist.
-			// vanilla: RedStoneWireBlock.onPlace
-			s.blockChanged(w, ch.X, ch.Y, ch.Z, before)
-			note(world.BlockChange{X: ch.X, Y: ch.Y, Z: ch.Z, State: w.BlockAt(ch.X, ch.Y, ch.Z)})
-		} else {
-			wakes = append(wakes, fillWake{x: ch.X, y: ch.Y, z: ch.Z, old: before, template: true})
+		if entityType, ok := blockEntityTypeOf(ch.State); tags[i] != nil && ok {
+			if world.RandomizableContainerEntity(entityType) {
+				tags[i]["LootTableSeed"] = nbt.Long(t.Loot.NextLong())
+			}
+			if tell := ws.applyCellTag(x, y, z, entityType, tags[i]); tell != nil {
+				tells = append(tells, tell)
+			}
 		}
-		cells = append(cells, rules.TemplateCell{X: ch.X, Y: ch.Y, Z: ch.Z, WasSource: wasSource})
-		entityType, hasEntity := blockEntityTypeOf(ch.State)
-		if tags[i] == nil || !hasEntity {
-			continue
+		fluids.Placed([3]int32{x, y, z}, ch.State, before, waterlog)
+	}
+	fluids.Fill(w, waterlog)
+	if !strict {
+		p := s.physicsFor(w)
+		edgeChanges, effects, primes := p.NotifyTemplateEdges(placed)
+		for _, e := range effects {
+			s.tellEffect(w, e)
 		}
-		if world.RandomizableContainerEntity(entityType) {
-			tags[i]["LootTableSeed"] = nbt.Long(t.Loot.NextLong())
-		}
-		if tell := ws.applyCellTag(ch.X, ch.Y, ch.Z, entityType, tags[i]); tell != nil {
-			tells = append(tells, tell)
+		s.runWakePrimes(w, primes)
+		s.tellBlockChanges(w, edgeChanges)
+		for _, cell := range placed {
+			x, y, z := cell.X, cell.Y, cell.Z
+			old := w.BlockAt(x, y, z)
+			shaped := rules.NeighborShapedState(w, s.levelRng, old, x, y, z)
+			w.SetBlock(x, y, z, shaped)
+			changes, effects, primes := p.NotifyTemplateCell(x, y, z)
+			s.finishBlockWake(w, x, y, z, old, changes, effects, primes, false, true, true)
 		}
 	}
-	// The waterlogging writes run without the known-shape bit, so they reshape even when strict.
-	for _, ch := range rules.TemplateWaterlogging(w, cells) {
-		note(ch.BlockChange)
-		reshape(ch.X, ch.Y, ch.Z)
-		s.waterlogEffects(w, ch.Old, ch.X, ch.Y, ch.Z)
+	for i := range sent {
+		sent[i].State = w.BlockAt(sent[i].X, sent[i].Y, sent[i].Z)
 	}
-	if strict {
-		for i := range sent {
-			sent[i].State = w.BlockAt(sent[i].X, sent[i].Y, sent[i].Z)
-		}
-	}
-	s.finishCellWrites(w, sent, wakesUnless(wakes, strict), nil, strict)
+	s.tellSectionBlocks(w, sent)
+	s.relightCellWrites(w, sent)
 	for _, tell := range tells {
 		tell()
 	}
-}
-
-// wakesUnless is the wake list of a write that is not strict.
-func wakesUnless(wakes []fillWake, strict bool) []fillWake {
-	if strict {
-		return nil
-	}
-	return wakes
 }
 
 // resetFillBlockEntity gives the new block a fresh empty block entity after

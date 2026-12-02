@@ -104,13 +104,16 @@ func TestLoadedBlockPassPrecedesFluidPass(t *testing.T) {
 		loaded = append(loaded, loadedTick{savedTick: s, fluid: true})
 	}
 	p.mu.Lock()
+	defer p.mu.Unlock()
 	p.adoptTicks(loaded, nil)
 	p.now = 1
-	kind, ok := p.nextTickKind(blockTickKind, 0, 0)
-	p.mu.Unlock()
-	if !ok || kind != blockTickKind {
-		t.Fatalf("nextTickKind = (%v, %v); want (blockTickKind, true)", kind, ok)
+	for visit := range p.dueVisits {
+		if visit.kind() != blockTickKind {
+			t.Fatalf("first visit = %+v, want a block tick", visit)
+		}
+		return
 	}
+	t.Fatal("no scheduled visit ran")
 }
 
 // TestDecodeSavedTicksFiltersBeforeNumbering checks that out-of-chunk entries

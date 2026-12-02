@@ -1,9 +1,6 @@
 package world
 
-import (
-	"container/heap"
-	"slices"
-)
+import "container/heap"
 
 func (t scheduledTick) chunkPos() ChunkPos {
 	return ChunkPos{X: t.pos.x >> 4, Z: t.pos.z >> 4}
@@ -102,27 +99,6 @@ func (q *dueTickQueue) pop(cur ChunkPos, hasCur bool) scheduledTick {
 		heap.Fix(&q.heads, chunk.index)
 	}
 	return t
-}
-
-func (q *dueTickQueue) filter(drop func(scheduledTick) bool) {
-	for _, chunk := range q.heads {
-		n := len(chunk.ticks)
-		chunk.ticks = slices.DeleteFunc(chunk.ticks, drop)
-		if len(chunk.ticks) != n {
-			chunk.ticks.init()
-		}
-	}
-	q.heads = slices.DeleteFunc(q.heads, func(chunk *dueTickChunk) bool {
-		if len(chunk.ticks) != 0 {
-			return false
-		}
-		delete(q.byChunk, chunk.pos)
-		return true
-	})
-	for i, chunk := range q.heads {
-		chunk.index = i
-	}
-	heap.Init(&q.heads)
 }
 
 // finish returns any visits left by the pass's budget to the pending queue.
