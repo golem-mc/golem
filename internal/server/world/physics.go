@@ -658,6 +658,15 @@ type Physics struct {
 	finalizeSeq map[blockKey]int64
 	// liveDue holds the due times of ordinary block ticks in the active heap.
 	liveDue map[blockBook]int64
+	// willTickThisTick holds the remaining ordinary block ticks collected for
+	// the current tick, built lazily on the first hasTickDueAt call.
+	// vanilla: LevelTicks.toRunThisTickSet
+	willTickThisTick map[blockBook]struct{}
+	willTickSetBuilt bool
+	// tickBatch reuses storage for block ticks collected at the start of Tick;
+	// tickBatchIdx is the index of the next unrun entry in tickBatch.
+	tickBatch    []scheduledTick
+	tickBatchIdx int
 	// cancelled entries stay in the heap until popped or filtered; their
 	// sequence, rather than position, keeps a replacement booking live.
 	cancelled map[int64]struct{}
@@ -912,6 +921,7 @@ func NewPhysics(w *World) *Physics {
 		fluidBooked:         make(map[fluidBook]struct{}),
 		finalizeSeq:         make(map[blockKey]int64),
 		liveDue:             make(map[blockBook]int64),
+		willTickThisTick:    make(map[blockBook]struct{}),
 		cancelled:           make(map[int64]struct{}),
 		rideSet:             make(map[[3]int32]struct{}),
 		testBlocksTriggered: make(map[blockKey]bool),
@@ -975,9 +985,9 @@ func (p *Physics) NotifyPlaced(x, y, z int32, oldState uint16) ([]BlockChange, [
 }
 
 // NotifyTemplatePlaced is the part of a template cell's write that runs at its
-// placement: the old block's removal reactions and the new block's on-place,
-// seeing only the cells placed so far (including its own fluid, fire and
-// survival scheduling).
+// placement: the old block's removal reactions, the new block's on-place, and
+// the neighbour shape pass (updateMode=2, without flag 16), seeing only the
+// cells placed so far.
 // vanilla: StructureTemplate.placeInWorld, Level.setBlock
 func (p *Physics) NotifyTemplatePlaced(x, y, z int32, oldState uint16) ([]BlockChange, []Effect, []TNTPrime) {
 	p.mu.Lock()
@@ -992,26 +1002,21 @@ func (p *Physics) NotifyTemplatePlaced(x, y, z int32, oldState uint16) ([]BlockC
 	p.redstoneOnPlace(x, y, z, oldState, &changes)
 	p.physicsAsked = nil
 	p.updateAsNeighbor(x, y, z, &changes, true, oldState, newState, [3]int32{})
+	p.shapePass(x, y, z, oldState, newState, &changes)
 	effects, primes := p.takeWake()
 	return changes, effects, primes
 }
 
-// NotifyTemplateShapes is the shape pass of a template cell, run once every
-// cell is placed and before the neighbour updates: the neighbour shape pass
-// when the state changed, and the cell's own updateFromNeighbourShapes from
-// all six sides.
+// NotifyTemplateShapes is a template cell's updateFromNeighbourShapes pass,
+// run once every cell is placed and before that cell's neighbour update.
 // vanilla: StructureTemplate.placeInWorld, Block.updateFromNeighbourShapes
 func (p *Physics) NotifyTemplateShapes(x, y, z int32, oldState uint16) ([]BlockChange, []Effect, []TNTPrime) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	newState := p.w.BlockAt(x, y, z)
 	var changes []BlockChange
 	p.physicsAsked = nil
 	p.templateShapes = true
 	defer func() { p.templateShapes = false }()
-	if oldState != newState {
-		p.shapePass(x, y, z, oldState, newState, &changes)
-	}
 	for _, d := range updateShapeOrder {
 		p.shapeUpdate(x, y, z, [3]int32{-d[0], -d[1], -d[2]}, &changes)
 	}
@@ -1293,61 +1298,63 @@ func (p *Physics) Tick(gameTime int64) ([]BlockChange, []FallingSpawn, []TNTPrim
 		p.releaseParked()
 		p.releaseDue = false
 	}
-	for blocks, fluids := 0, 0; ; {
-		kind, due := p.nextTickKind(blocks, fluids)
-		if !due {
+	// Collect due block ticks (priority < tickPriorityEvent) before running any
+	// callbacks, so hasScheduledTick does not see ticks already collected for
+	// this tick while willTickThisTick still does.
+	// vanilla: LevelTicks.collectTicks, LevelTicks.runCollectedTicks
+	blocks := 0
+	p.tickBatch = p.tickBatch[:0]
+	p.tickBatchIdx = 0
+	p.willTickSetBuilt = false
+	for blocks < maxBlockTicksPerTick {
+		q := p.queues[blockTickKind]
+		if len(q) == 0 || q[0].due > p.now || q[0].priority >= tickPriorityEvent {
 			break
 		}
-		next := p.popTick(kind)
+		next := p.popTick(blockTickKind)
 		if !p.chunkTicksNow(next.pos.x, next.pos.z) {
 			p.park(next)
 			continue
 		}
-		if p.tickCancelled(next) {
-			delete(p.cancelled, next.seq)
-			continue
-		}
-		if next.priority == tickPriorityFinalize && next.fluid == 0 {
-			delete(p.finalizeSeq, next.pos)
+		p.unbookTick(next)
+		p.tickBatch = append(p.tickBatch, next)
+		blocks++
+	}
+	for fluids := 0; ; {
+		var next scheduledTick
+		if p.tickBatchIdx < len(p.tickBatch) {
+			next = p.tickBatch[p.tickBatchIdx]
+			p.tickBatchIdx++
+			if p.willTickSetBuilt && next.ordinaryBlockTick() {
+				delete(p.willTickThisTick, blockBook{next.pos, next.block})
+			}
+		} else {
+			if p.willTickSetBuilt {
+				clear(p.willTickThisTick)
+				p.willTickSetBuilt = false
+			}
+			kind, due := p.nextTickKind(blocks, fluids)
+			if !due {
+				break
+			}
+			next = p.popTick(kind)
+			if !p.chunkTicksNow(next.pos.x, next.pos.z) {
+				p.park(next)
+				continue
+			}
+			if p.tickCancelled(next) {
+				delete(p.cancelled, next.seq)
+				continue
+			}
+			if next.priority == tickPriorityFinalize && next.fluid == 0 {
+				delete(p.finalizeSeq, next.pos)
+			}
+			p.unbookTick(next)
 		}
 		var fallBooked bool
-		switch next.event {
-		case frogspawnHatchEvent:
-			delete(p.frogspawnBooked, next.pos)
-		case snifferEggHatchEvent:
-			delete(p.snifferEggBooked, next.pos)
-		case driedGhastHydrationEvent:
-			// The ghast's own booking, apart from pending: the waterlogged cell
-			// also takes fluid visits.
-			delete(p.ghastBooked, next.pos)
-		case cauldronDripEvent:
-			delete(p.cauldronBooked, next.pos)
-		case leafTickEvent:
-			delete(p.leafBooked, next.pos)
-		case scaffoldingTickEvent:
-			delete(p.scaffoldingBooked, next.pos)
-		case dirtPathTickEvent:
-			delete(p.dirtPathBooked, next.pos)
-		case farmlandTickEvent:
-			delete(p.farmlandBooked, next.pos)
-		case coralTickEvent:
-			delete(p.coralBooked, next.pos)
-		case redstoneTickEvent:
-			delete(p.redstoneBooked, next.pos)
-		case sculkTickEvent:
-			delete(p.sculkBooked, next.pos)
-		case lightningRodTickEvent:
-			delete(p.rodBooked, next.pos)
-		case survivalTickEvent:
-			delete(p.survivalBooked, next.pos)
+		if next.event == survivalTickEvent {
 			fallBooked = p.fallBooked[next.pos]
 			delete(p.fallBooked, next.pos)
-		case 0:
-			if next.fluid != 0 {
-				delete(p.fluidBooked, fluidBook{next.pos, next.fluid})
-			} else if next.priority != tickPriorityFinalize {
-				delete(p.blockBooked, blockBook{next.pos, next.block})
-			}
 		}
 
 		x, y, z := next.pos.x, next.pos.y, next.pos.z
@@ -1803,10 +1810,61 @@ func (p *Physics) hasBlockTick(pos blockKey, block registry.Block) bool {
 	return p.blockBooked[blockBook{pos, block}]
 }
 
+// unbookTick clears the deduplication booking for a tick popped to run.
+func (p *Physics) unbookTick(next scheduledTick) {
+	switch next.event {
+	case frogspawnHatchEvent:
+		delete(p.frogspawnBooked, next.pos)
+	case snifferEggHatchEvent:
+		delete(p.snifferEggBooked, next.pos)
+	case driedGhastHydrationEvent:
+		delete(p.ghastBooked, next.pos)
+	case cauldronDripEvent:
+		delete(p.cauldronBooked, next.pos)
+	case leafTickEvent:
+		delete(p.leafBooked, next.pos)
+	case scaffoldingTickEvent:
+		delete(p.scaffoldingBooked, next.pos)
+	case dirtPathTickEvent:
+		delete(p.dirtPathBooked, next.pos)
+	case farmlandTickEvent:
+		delete(p.farmlandBooked, next.pos)
+	case coralTickEvent:
+		delete(p.coralBooked, next.pos)
+	case redstoneTickEvent:
+		delete(p.redstoneBooked, next.pos)
+	case sculkTickEvent:
+		delete(p.sculkBooked, next.pos)
+	case lightningRodTickEvent:
+		delete(p.rodBooked, next.pos)
+	case survivalTickEvent:
+		delete(p.survivalBooked, next.pos)
+	case 0:
+		if next.fluid != 0 {
+			delete(p.fluidBooked, fluidBook{next.pos, next.fluid})
+		} else if next.priority != tickPriorityFinalize {
+			delete(p.blockBooked, blockBook{next.pos, next.block})
+		}
+	}
+}
+
 // hasTickDueAt reports whether the active queue has a tick for block at pos
 // with the requested due tick. Runs under p.mu.
 // vanilla: LevelTicks.willTickThisTick
 func (p *Physics) hasTickDueAt(pos blockKey, block registry.Block, due int64) bool {
+	if due == p.now && p.tickBatchIdx < len(p.tickBatch) {
+		if !p.willTickSetBuilt {
+			for _, t := range p.tickBatch[p.tickBatchIdx:] {
+				if t.ordinaryBlockTick() {
+					p.willTickThisTick[blockBook{t.pos, t.block}] = struct{}{}
+				}
+			}
+			p.willTickSetBuilt = true
+		}
+		if _, ok := p.willTickThisTick[blockBook{pos, block}]; ok {
+			return true
+		}
+	}
 	booked, ok := p.liveDue[blockBook{pos, block}]
 	return ok && booked == due
 }

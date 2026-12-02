@@ -36,3 +36,30 @@ func TestLeafTickBookedBeforePistonEventRunsFirst(t *testing.T) {
 		}
 	}
 }
+
+// TestPistonMovingLogAwayUpdatesLeafDistance checks that moving a log away from
+// persistent leaves schedules the leaf's 1-tick distance update via updateShape.
+// vanilla: LeavesBlock.updateShape, PistonBaseBlock.moveBlocks
+func TestPistonMovingLogAwayUpdatesLeafDistance(t *testing.T) {
+	t.Parallel()
+	srv, actor := servertest.Join(t, servertest.BlockTestConfig(), "Actor", servertest.OpsListing(t, "Actor"))
+	servertest.HoldTicks(t, srv)
+
+	servertest.Setblock(t, actor, 1, 64, 0, "piston[facing=up]")
+	servertest.Setblock(t, actor, 1, 65, 0, "oak_log")
+	servertest.Setblock(t, actor, 2, 65, 0, "oak_leaves[persistent=true,distance=1]")
+	// Clear any distance tick from setup before triggering the piston.
+	servertest.RunTicks(t, srv, 2)
+	servertest.Setblock(t, actor, 1, 63, 0, "redstone_block")
+
+	// Tick 1: piston starts moving the log (moving_piston at 1,65,0) and
+	// schedules the adjacent leaf's distance tick for tick 2.
+	servertest.RunTicks(t, srv, 1)
+	if _, props := servertest.StateProps(srv.BlockAt(2, 65, 0)); props["distance"] != "1" {
+		t.Fatalf("tick 1: distance = %q, want 1", props["distance"])
+	}
+	servertest.RunTicks(t, srv, 1)
+	if _, props := servertest.StateProps(srv.BlockAt(2, 65, 0)); props["distance"] != "7" {
+		t.Errorf("tick 2: distance = %q, want 7 after log moved away", props["distance"])
+	}
+}
