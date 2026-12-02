@@ -516,12 +516,16 @@ type tickKind uint8
 const (
 	blockTickKind tickKind = iota
 	fluidTickKind
+	pistonTickKind
 	tickKinds
 )
 
 func (t scheduledTick) kind() tickKind {
 	if t.fluid != 0 {
 		return fluidTickKind
+	}
+	if t.priority >= tickPriorityEvent {
+		return pistonTickKind
 	}
 	return blockTickKind
 }
@@ -636,9 +640,9 @@ type Physics struct {
 	mu sync.Mutex
 	// Shape flags are inherited by nested shape writes under mu.
 	skipWireShape, silentShapes bool
-	// templateShapes marks a template's shape pass, where an updateShape answer
-	// of air replaces the block without its fluid.
-	templateShapes bool
+	// A template writes the shape answer directly. Its final pass uses flag 16.
+	templateShapes, templateShapeFinal bool
+	templateShapePos                   blockKey
 	// maxChain caps the neighbour and shape updates of one outermost chain;
 	// negative is unlimited. chainCount counts them (skipped ones too),
 	// chainDepth is the nesting, chainLogged marks the one error per chain.
@@ -658,6 +662,11 @@ type Physics struct {
 	finalizeSeq map[blockKey]int64
 	// liveDue holds the due times of ordinary block ticks in the active heap.
 	liveDue map[blockBook]int64
+	// Collected visits have relinquished their bookings, but diodes and
+	// torches can still ask whether an unrun visit will tick this turn.
+	collectedTicks   []scheduledVisit
+	willTick         map[blockBook]struct{}
+	dispatchingTicks bool
 	// cancelled entries stay in the heap until popped or filtered; their
 	// sequence, rather than position, keeps a replacement booking live.
 	cancelled map[int64]struct{}
@@ -672,12 +681,6 @@ type Physics struct {
 
 	// touchLeaves defers dripleaf reactions until after redstone, reused per body.
 	touchLeaves []blockKey
-
-	// bubbleDue is when each water source's and bubble column's column check is
-	// due, a queue beside the fluid visits. Only under mu.
-	bubbleDue map[blockBook]int64
-	// bubbleNext is the earliest deadline in bubbleDue; meaningful only while it is non-empty.
-	bubbleNext int64
 
 	// fallBooked marks stalactites due to fall (hasScheduledTick in
 	// SpeleothemBlock.updateShape); set when booked, cleared when the survival
@@ -915,7 +918,6 @@ func NewPhysics(w *World) *Physics {
 		cancelled:           make(map[int64]struct{}),
 		rideSet:             make(map[[3]int32]struct{}),
 		testBlocksTriggered: make(map[blockKey]bool),
-		bubbleDue:           make(map[blockBook]int64),
 		fallBooked:          make(map[blockKey]bool),
 		ghastBooked:         make(map[blockKey]bool),
 		frogspawnBooked:     make(map[blockKey]bool),
@@ -972,51 +974,6 @@ func (p *Physics) NotifyChanged(x, y, z int32, oldState uint16) ([]BlockChange, 
 // vanilla: ServerLevel.updateNeighboursOnBlockSet
 func (p *Physics) NotifyPlaced(x, y, z int32, oldState uint16) ([]BlockChange, []Effect, []TNTPrime) {
 	return p.notifyChanged(x, y, z, oldState, true)
-}
-
-// NotifyTemplatePlaced is the part of a template cell's write that runs at its
-// placement: the old block's removal reactions and the new block's on-place,
-// seeing only the cells placed so far (including its own fluid, fire and
-// survival scheduling).
-// vanilla: StructureTemplate.placeInWorld, Level.setBlock
-func (p *Physics) NotifyTemplatePlaced(x, y, z int32, oldState uint16) ([]BlockChange, []Effect, []TNTPrime) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	newState := p.w.BlockAt(x, y, z)
-	if oldState == newState {
-		return nil, nil, nil
-	}
-	var changes []BlockChange
-	p.redstoneAfterRemoval(x, y, z, oldState, false, false, &changes)
-	p.containerRemoved(x, y, z, oldState, newState)
-	p.redstoneOnPlace(x, y, z, oldState, &changes)
-	p.physicsAsked = nil
-	p.updateAsNeighbor(x, y, z, &changes, true, oldState, newState, [3]int32{})
-	effects, primes := p.takeWake()
-	return changes, effects, primes
-}
-
-// NotifyTemplateShapes is the shape pass of a template cell, run once every
-// cell is placed and before the neighbour updates: the neighbour shape pass
-// when the state changed, and the cell's own updateFromNeighbourShapes from
-// all six sides.
-// vanilla: StructureTemplate.placeInWorld, Block.updateFromNeighbourShapes
-func (p *Physics) NotifyTemplateShapes(x, y, z int32, oldState uint16) ([]BlockChange, []Effect, []TNTPrime) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	newState := p.w.BlockAt(x, y, z)
-	var changes []BlockChange
-	p.physicsAsked = nil
-	p.templateShapes = true
-	defer func() { p.templateShapes = false }()
-	if oldState != newState {
-		p.shapePass(x, y, z, oldState, newState, &changes)
-	}
-	for _, d := range updateShapeOrder {
-		p.shapeUpdate(x, y, z, [3]int32{-d[0], -d[1], -d[2]}, &changes)
-	}
-	effects, primes := p.takeWake()
-	return changes, effects, primes
 }
 
 // NotifyPlacedHooks is the part of NotifyPlaced a block write owns: the new
@@ -1285,7 +1242,6 @@ func (p *Physics) Tick(gameTime int64) ([]BlockChange, []FallingSpawn, []TNTPrim
 		}
 	}
 
-	p.bubbleTicks(&changes)
 	p.sculkSpreaderTicks(&changes)
 	p.shulkerLidTicks(&changes)
 
@@ -1293,63 +1249,8 @@ func (p *Physics) Tick(gameTime int64) ([]BlockChange, []FallingSpawn, []TNTPrim
 		p.releaseParked()
 		p.releaseDue = false
 	}
-	for blocks, fluids := 0, 0; ; {
-		kind, due := p.nextTickKind(blocks, fluids)
-		if !due {
-			break
-		}
-		next := p.popTick(kind)
-		if !p.chunkTicksNow(next.pos.x, next.pos.z) {
-			p.park(next)
-			continue
-		}
-		if p.tickCancelled(next) {
-			delete(p.cancelled, next.seq)
-			continue
-		}
-		if next.priority == tickPriorityFinalize && next.fluid == 0 {
-			delete(p.finalizeSeq, next.pos)
-		}
-		var fallBooked bool
-		switch next.event {
-		case frogspawnHatchEvent:
-			delete(p.frogspawnBooked, next.pos)
-		case snifferEggHatchEvent:
-			delete(p.snifferEggBooked, next.pos)
-		case driedGhastHydrationEvent:
-			// The ghast's own booking, apart from pending: the waterlogged cell
-			// also takes fluid visits.
-			delete(p.ghastBooked, next.pos)
-		case cauldronDripEvent:
-			delete(p.cauldronBooked, next.pos)
-		case leafTickEvent:
-			delete(p.leafBooked, next.pos)
-		case scaffoldingTickEvent:
-			delete(p.scaffoldingBooked, next.pos)
-		case dirtPathTickEvent:
-			delete(p.dirtPathBooked, next.pos)
-		case farmlandTickEvent:
-			delete(p.farmlandBooked, next.pos)
-		case coralTickEvent:
-			delete(p.coralBooked, next.pos)
-		case redstoneTickEvent:
-			delete(p.redstoneBooked, next.pos)
-		case sculkTickEvent:
-			delete(p.sculkBooked, next.pos)
-		case lightningRodTickEvent:
-			delete(p.rodBooked, next.pos)
-		case survivalTickEvent:
-			delete(p.survivalBooked, next.pos)
-			fallBooked = p.fallBooked[next.pos]
-			delete(p.fallBooked, next.pos)
-		case 0:
-			if next.fluid != 0 {
-				delete(p.fluidBooked, fluidBook{next.pos, next.fluid})
-			} else if next.priority != tickPriorityFinalize {
-				delete(p.blockBooked, blockBook{next.pos, next.block})
-			}
-		}
-
+	for visit := range p.dueVisits {
+		next, fallBooked := visit.scheduledTick, visit.fallBooked
 		x, y, z := next.pos.x, next.pos.y, next.pos.z
 		state := p.w.BlockAt(x, y, z)
 		if int(state) >= registry.StateCount {
@@ -1358,7 +1259,6 @@ func (p *Physics) Tick(gameTime int64) ([]BlockChange, []FallingSpawn, []TNTPrim
 		if next.fluid != 0 {
 			// A stale visit spends the budget too.
 			// vanilla: ServerLevel.tickFluid runs only the booked type; LevelTicks.collectTicks
-			fluids++
 			if fs := fluidHolding(state); fs.kind != fluidNone && fluidTypeOf(fs) == next.fluid {
 				p.fluidTick(x, y, z, state, fs, &changes)
 			}
@@ -1368,38 +1268,32 @@ func (p *Physics) Tick(gameTime int64) ([]BlockChange, []FallingSpawn, []TNTPrim
 		// The dried ghast's tagged visit runs hydration, not the waterlogged
 		// cell's fluid visit.
 		if next.event == frogspawnHatchEvent {
-			blocks++
 			if block == registry.BlockFrogspawn {
 				p.frogspawnTick(x, y, z, state, &changes)
 			}
 			continue
 		}
 		if next.event == snifferEggHatchEvent {
-			blocks++
 			if block == registry.BlockSnifferEgg {
 				p.snifferEggTick(x, y, z, state, &changes)
 			}
 			continue
 		}
 		if next.event == driedGhastHydrationEvent {
-			blocks++
 			if block == registry.BlockDriedGhast {
 				p.driedGhastTick(x, y, z, state, &changes)
 			}
 			continue
 		}
 		if next.event == cauldronDripEvent {
-			blocks++
 			p.cauldronDripTick(x, y, z, state, &changes)
 			continue
 		}
 		if next.event == leafTickEvent {
-			blocks++
 			p.leafTick(x, y, z, state, &changes)
 			continue
 		}
 		if next.event == dirtPathTickEvent {
-			blocks++
 			if block == registry.BlockDirtPath {
 				// vanilla: PathBlock.tick
 				p.turnSoilToDirt(x, y, z, &changes, &p.effects)
@@ -1407,58 +1301,51 @@ func (p *Physics) Tick(gameTime int64) ([]BlockChange, []FallingSpawn, []TNTPrim
 			continue
 		}
 		if next.event == farmlandTickEvent {
-			blocks++
 			if block == registry.BlockFarmland {
 				p.farmlandSurvivalScheduled(x, y, z, &changes)
 			}
 			continue
 		}
 		if next.event == scaffoldingTickEvent {
-			blocks++
 			p.scaffoldingTick(x, y, z, state, &changes, &falls)
 			continue
 		}
 		if next.event == redstoneTickEvent {
-			blocks++
 			p.redstoneTick(x, y, z, state, &changes)
 			continue
 		}
 		if next.event == coralTickEvent {
-			blocks++
 			p.coralTick(x, y, z, state, &changes)
 			continue
 		}
 		if next.event == sculkTickEvent {
-			blocks++
 			p.sculkTick(x, y, z, &changes)
 			continue
 		}
 		if next.event == lightningRodTickEvent {
-			blocks++
 			if rod := p.w.BlockAt(x, y, z); isLightningRod(rod) {
 				p.lightningRodTick(x, y, z, rod, &changes)
 			}
 			continue
 		}
 		if next.event == survivalTickEvent {
-			if p.survivalTick(x, y, z, state, fallBooked, &changes, &falls) {
-				blocks++
-			}
+			p.survivalTick(x, y, z, state, fallBooked, &changes, &falls)
 			continue
 		}
 		// A piston's block event, drained after the scheduled-tick pass; the
 		// priorities of the event and its ride's landing order the queue that
 		// way.
 		if next.event != 0 {
-			delete(p.pendingEvent, next.pos)
-			blocks++
 			p.pistonEventTick(x, y, z, state, next.event, &changes)
 			continue
 		}
 
-		// A stale booking still spends the budget. vanilla: ServerLevel.tickBlock
-		blocks++
+		// vanilla: ServerLevel.tickBlock
 		if block != next.block {
+			continue
+		}
+		if block == registry.BlockWater || block == registry.BlockBubbleColumn {
+			p.updateBubbleColumn(x, y, z, state, &changes)
 			continue
 		}
 		if gravityBlock[block] {
@@ -1660,7 +1547,7 @@ type BlockTicks []scheduledTick
 
 // BlockTicksIn is the block ticks p has pending inside the inclusive box, in
 // queue order. Piston events and landings (block events and block-entity ticks
-// in vanilla), fluid ticks and the bubble-column checks are left out.
+// in vanilla) and fluid ticks are left out.
 // vanilla: LevelTicks.copyAreaFrom
 func (p *Physics) BlockTicksIn(loX, loY, loZ, hiX, hiY, hiZ int32) BlockTicks {
 	p.mu.Lock()
@@ -1807,7 +1694,12 @@ func (p *Physics) hasBlockTick(pos blockKey, block registry.Block) bool {
 // with the requested due tick. Runs under p.mu.
 // vanilla: LevelTicks.willTickThisTick
 func (p *Physics) hasTickDueAt(pos blockKey, block registry.Block, due int64) bool {
-	booked, ok := p.liveDue[blockBook{pos, block}]
+	key := blockBook{pos, block}
+	if p.dispatchingTicks && due == p.now {
+		_, ok := p.willTick[key]
+		return ok
+	}
+	booked, ok := p.liveDue[key]
 	return ok && booked == due
 }
 
@@ -1982,15 +1874,19 @@ func (p *Physics) neighborUpdate(x, y, z int32, old, changed uint16, changes *[]
 // update: the piece of the full wake the pistons take piecemeal, for writes
 // whose flag wakes neighbours and nothing more.
 func (p *Physics) wakeNeighbors(x, y, z int32, old, changed uint16, changes *[]BlockChange) {
+	p.wakeNeighborsInOrder(x, y, z, old, changed, changes, [6]int{dirDown, dirUp, dirWest, dirEast, dirNorth, dirSouth})
+}
+
+func (p *Physics) wakeNeighborsInOrder(x, y, z int32, old, changed uint16, changes *[]BlockChange, order [6]int) {
 	p.chainHold()
 	listens := p.listens(HookPhysics) // once per fan-out, not per neighbour
-	for _, d := range [6][3]int32{
-		{0, -1, 0}, {0, 1, 0}, {-1, 0, 0}, {1, 0, 0}, {0, 0, -1}, {0, 0, 1},
-	} {
-		if listens && p.physicsVetoed(x+d[0], y+d[1], z+d[2], [3]int32{x, y, z}) {
+	for _, dir := range order {
+		d := dirDelta[dir]
+		nx, ny, nz := x+d[0], y+d[1], z+d[2]
+		if listens && p.physicsVetoed(nx, ny, nz, [3]int32{x, y, z}) {
 			continue
 		}
-		p.updateAsNeighbor(x+d[0], y+d[1], z+d[2], changes, false, old, changed, [3]int32{-d[0], -d[1], -d[2]})
+		p.updateAsNeighbor(nx, ny, nz, changes, false, old, changed, dirDelta[blocklogic.Opposite(dir)])
 	}
 	p.chainEnd()
 }
@@ -2258,6 +2154,9 @@ func (p *Physics) updateAsNeighborBody(x, y, z int32, changes *[]BlockChange, pl
 // now.
 // vanilla: BlockBehaviour.updateNeighbourShapes
 func (p *Physics) shapeUpdateNeighbors(x, y, z int32, changes *[]BlockChange) {
+	if p.templateShapes && p.templateShapeFinal && p.templateShapePos == (blockKey{x, y, z}) {
+		return
+	}
 	p.chainHold()
 	defer p.chainEnd()
 	if p.skipWireShape || p.silentShapes {

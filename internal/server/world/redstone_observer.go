@@ -17,17 +17,11 @@ const observerDelay = 2
 func (p *Physics) observerTick(x, y, z int32, state uint16, changes *[]BlockChange) {
 	powered := !registry.StatePowered(state)
 	next, _ := registry.WithBool(state, registry.PropPowered, powered)
-	p.observerWrite(x, y, z, next, facingOfState(state), changes)
+	p.setClientShaped(x, y, z, next, changes)
 	if powered {
 		p.schedulePriority(x, y, z, p.now+observerDelay, tickPriorityNormal)
 	}
-}
-
-// observerWrite is the tick's flag-2 write, whose shape pass still runs, then
-// the front wake.
-func (p *Physics) observerWrite(x, y, z int32, state uint16, f int, changes *[]BlockChange) {
-	p.setClientShaped(x, y, z, state, changes)
-	p.repeaterWakeFront(x, y, z, f, changes)
+	p.repeaterWakeFront(x, y, z, facingOfState(state), changes)
 }
 
 // observerOnPlace stops a pulse an observer was written in with, when it has no

@@ -87,7 +87,13 @@ func startPlaceWorldWith(t *testing.T, templates map[string]nbt.Compound, setup 
 	cfg.OnlineMode = false
 	cfg.GameMode = "creative"
 	cfg.LevelName = t.TempDir()
-	dir := filepath.Join(cfg.LevelName, "generated", "test", "structure")
+	writePlaceTemplates(t, cfg.LevelName, templates)
+	srv, c := servertest.Join(t, cfg, "Testificate", append([]func(*server.Server){servertest.OpsListing(t, "Testificate")}, setup...)...)
+	return srv, c
+}
+func writePlaceTemplates(t *testing.T, level string, templates map[string]nbt.Compound) {
+	t.Helper()
+	dir := filepath.Join(level, "generated", "test", "structure")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -108,8 +114,6 @@ func startPlaceWorldWith(t *testing.T, templates map[string]nbt.Compound, setup 
 			t.Fatal(err)
 		}
 	}
-	srv, c := servertest.Join(t, cfg, "Testificate", append([]func(*server.Server){servertest.OpsListing(t, "Testificate")}, setup...)...)
-	return srv, c
 }
 
 func expectPlaced(t *testing.T, c *servertest.Client, key, id string, x, y, z int64) {
@@ -450,30 +454,9 @@ func TestPlaceTemplateObserverFacingAirPulses(t *testing.T) {
 	cfg.OnlineMode = false
 	cfg.GameMode = "creative"
 	cfg.LevelName = t.TempDir()
-	dir := filepath.Join(cfg.LevelName, "generated", "test", "structure")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for name, tpl := range map[string]nbt.Compound{
-		"obs":         obsTpl("false"),
-		"obs_powered": obsTpl("true"),
-	} {
-		raw, err := nbt.Encode("", tpl)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var zipped bytes.Buffer
-		zw := gzip.NewWriter(&zipped)
-		if _, err := zw.Write(raw); err != nil {
-			t.Fatal(err)
-		}
-		if err := zw.Close(); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, name+".nbt"), zipped.Bytes(), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
+	writePlaceTemplates(t, cfg.LevelName, map[string]nbt.Compound{
+		"obs": obsTpl("false"), "obs_powered": obsTpl("true"),
+	})
 
 	srv, c := servertest.Join(t, cfg, "Testificate",
 		servertest.OpsListing(t, "Testificate"),
