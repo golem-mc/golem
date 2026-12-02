@@ -286,6 +286,55 @@ func TestAShelfPowerEdgesWakeAQuasiPoweredPistonBelow(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, 5, 65, 5, "minecraft:oak_shelf", map[string]string{"powered": "false"})
 }
 
+// vanilla: SideChainPartBlock.setPart, PistonBaseBlock.getNeighborSignal
+func TestAShelfChainChangeWakesAQuasiPoweredPistonBelow(t *testing.T) {
+	t.Parallel()
+	const shelf = "oak_shelf[facing=north"
+	for _, step := range []struct {
+		name          string
+		startPart     string
+		neighborShelf string
+		neighborPower bool
+		changeZ       int32
+		changeBlock   string
+		endPart       string
+	}{
+		{"placement", "unconnected", "", true, 5, shelf + ",powered=true]", "right"},
+		{"removal", "right", shelf + ",powered=true,side_chain=left]", true, 5, "air", "unconnected"},
+		{"power up", "unconnected", shelf + "]", false, 4, "redstone_block", "right"},
+		{"power down", "right", shelf + ",powered=true,side_chain=left]", true, 4, "air", "unconnected"},
+	} {
+		t.Run(step.name, func(t *testing.T) {
+			cfg := servertest.BlockTestConfig()
+			cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+			srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
+			servertest.HoldTicks(t, srv)
+
+			servertest.Setblock(t, c, 5, 64, 5, "piston[facing=west]")
+			servertest.Setblock(t, c, 5, 65, 5, shelf+",powered=true,side_chain="+step.startPart+"] strict")
+			if step.neighborShelf != "" {
+				servertest.Setblock(t, c, 6, 65, 5, step.neighborShelf+" strict")
+			}
+			if step.neighborPower {
+				servertest.Setblock(t, c, 6, 65, 4, "redstone_block strict")
+			}
+			// Give the piston quasi power without waking it. Only a change to
+			// the shelf directly above it should wake it in this setup.
+			servertest.Setblock(t, c, 5, 66, 5, "redstone_block strict")
+			const moveAndLand = 3
+			servertest.RunTicks(t, srv, moveAndLand)
+			servertest.ExpectBlockNamed(t, srv, 5, 64, 5, "minecraft:piston", map[string]string{"extended": "false"})
+
+			servertest.Setblock(t, c, 6, 65, step.changeZ, step.changeBlock)
+			servertest.ExpectBlockNamed(t, srv, 5, 65, 5, "minecraft:oak_shelf",
+				map[string]string{"powered": "true", "side_chain": step.endPart})
+			servertest.UntilTicks(t, srv, moveAndLand, "the quasi-powered piston head landing", func() bool {
+				return registry.BlockOf(srv.BlockAt(4, 64, 5)) == registry.BlockPistonHead
+			})
+		})
+	}
+}
+
 // vanilla: ShelfBlock.neighborChanged, Level.updateNeighbourForOutputSignal
 func TestAShelfPowerEdgeWakesAComparatorThroughStone(t *testing.T) {
 	t.Parallel()

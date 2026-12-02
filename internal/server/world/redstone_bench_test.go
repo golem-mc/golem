@@ -377,6 +377,28 @@ func BenchmarkRedstoneHandlers(b *testing.B) {
 			p.redstoneNeighborChanged(10, y, 10, w.BlockAt(10, y, 10), &changes, false)
 		}
 	})
+	b.Run("shelf_chain", func(b *testing.B) {
+		shelf, _ := registry.WithProp(registry.BlockOakShelf.DefaultState(), registry.PropFacing, "north")
+		poweredShelf, _ := registry.WithBool(shelf, registry.PropPowered, true)
+		w.SetBlock(3, y, 11, poweredShelf)
+		w.SetBlock(3, y, 12, source)
+		w.SetBlock(4, y, 11, shelf)
+
+		var changes []BlockChange
+		b.ReportAllocs()
+		on := false
+		for b.Loop() {
+			on = !on
+			if on {
+				w.SetBlock(4, y, 12, source)
+			} else {
+				w.SetBlock(4, y, 12, air)
+			}
+			changes = changes[:0]
+			p.effects = p.effects[:0]
+			p.redstoneNeighborChanged(4, y, 11, w.BlockAt(4, y, 11), &changes, false)
+		}
+	})
 }
 
 // BenchmarkPistonExtendRetract cycles a sticky piston pushing and pulling a
