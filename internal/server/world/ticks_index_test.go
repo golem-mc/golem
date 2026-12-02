@@ -136,7 +136,7 @@ func TestChunkTicksIndexMatchesLinearScan(t *testing.T) {
 	p.SetTickFilter(nil, true)
 	mutate("reactivated", func() { p.Tick(8) }, fluidTickKind)
 	check("reactivated", [3][2]int{{1, 2}, {1, 0}, {0, 1}})
-	mutate("cleared", func() { p.ClearTicksIn(0, 60, 0, 15, 70, 15) }, blockTickKind, fluidTickKind)
+	mutate("cleared", func() { p.ClearTicksIn(0, 60, 0, 15, 70, 15) }, blockTickKind, fluidTickKind, pistonTickKind)
 	check("cleared", [3][2]int{{0, 0}, {1, 0}, {0, 1}})
 	mutate("unloaded", locked(func() { p.adoptTicks(nil, []ChunkPos{c}) }), fluidTickKind)
 	check("unloaded", [3][2]int{{0, 0}, {1, 0}, {0, 0}})

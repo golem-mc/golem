@@ -165,7 +165,7 @@ func TestHasTickDueAtAfterParkedFinalizeCancel(t *testing.T) {
 	other := scheduledTick{pos: pos, block: registry.BlockObserver, due: due, seq: 2}
 	p.finalizeSeq[pos] = fin.seq
 	p.pushTick(fin)
-	p.park(p.popTick(blockTickKind))
+	p.park(p.popTick(pistonTickKind))
 	p.pushTick(other)
 	p.cancelPistonFinalize(pos.x, pos.y, pos.z)
 	if got := p.hasTickDueAt(pos, other.block, due); !got {

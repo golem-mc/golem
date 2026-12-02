@@ -28,6 +28,14 @@ var connectionExcluded = BlocksWhere(func(name string) bool {
 // barsBlocks is BarsBlocks as a table.
 var barsBlocks = BlocksWhere(func(name string) bool { return BarsBlocks[name] })
 
+// ConnectsToCross reports whether a fence, pane or bars connects to state on dir.
+func ConnectsToCross(block Block, state uint16, dir string) bool {
+	if block.IsBars() {
+		return ConnectsToBars(state, dir)
+	}
+	return ConnectsToFence(block, state, dir)
+}
+
 // ConnectsToFence reports whether a fence connects toward state in dir (from
 // the fence to the neighbour): a non-exception with a sturdy (FULL) face, a
 // fence of the same wooden/nether-brick group as fence, or a gate facing
