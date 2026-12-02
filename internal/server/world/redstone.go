@@ -508,12 +508,7 @@ func (p *Physics) redstoneNeighborChanged(x, y, z int32, state uint16, changes *
 			if !powered {
 				want, _ = registry.WithProp(want, registry.PropSideChain, "unconnected")
 			}
-			if p.set(x, y, z, want, changes) {
-				// Flags 3 wake analog readers after the six neighbours, before shapes.
-				// vanilla: Level.setBlock
-				p.analogOutputChanged(x, y, z, p.now)
-				p.shapeUpdateNeighbors(x, y, z, changes)
-			}
+			p.setShelfState(x, y, z, want, changes)
 			if powered {
 				p.shelfPowerUp(x, y, z, state, changes)
 			} else {
