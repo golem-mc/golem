@@ -804,9 +804,8 @@ func (p *Physics) scheduleBookedFor(booked map[blockKey]bool, x, y, z int32, due
 	if block == registry.BlockAir {
 		block = registry.BlockOf(p.w.BlockAt(x, y, z))
 	}
-	p.seq++
 	p.pushTick(scheduledTick{
-		pos: key, due: due, priority: priority, seq: p.seq, event: event, block: block,
+		pos: key, due: due, priority: priority, seq: p.takeSeq(), event: event, block: block,
 	})
 	p.w.touchContainerChunk(ChunkPos{X: x >> 4, Z: z >> 4})
 }

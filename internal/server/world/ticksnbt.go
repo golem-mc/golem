@@ -16,7 +16,8 @@ type savedTick struct {
 	x, y, z  int32
 	delay    int32
 	priority int32
-	// seq is the booking order of a snapshot entry, for sorting; not saved.
+	// seq is the booking order of a snapshot entry, for sorting; not saved. A
+	// decoded entry carries its negative sub-tick order within the list.
 	seq int64
 }
 
@@ -47,6 +48,11 @@ func decodeSavedTicks(root nbt.Compound, key string) []savedTick {
 			id: string(id), x: x, y: y, z: z,
 			delay: max(t, 0), priority: pr,
 		})
+	}
+	// vanilla: LevelChunkTicks.unpack hands out subTickOrder index - size, so a
+	// loaded tick drains before any tick booked after the load.
+	for i := range out {
+		out[i].seq = int64(i - len(out))
 	}
 	return out
 }
@@ -306,8 +312,10 @@ func (p *Physics) adoptTicks(loaded []loadedTick, unloaded []ChunkPos) {
 // vanilla: LevelChunkTicks.unpack
 func (p *Physics) adoptTicksAt(base int64, loaded []loadedTick, unloaded []ChunkPos) {
 	p.discardUnloadedTicks(unloaded)
+	defer func() { p.loadSeq = 0 }()
 	for _, t := range loaded {
 		due := base + int64(t.delay)
+		p.loadSeq = t.seq
 		if t.fluid {
 			// The booking keeps its saved type whatever the cell holds now;
 			// dispatch checks the cell.

@@ -655,6 +655,9 @@ type Physics struct {
 	blockBooked map[blockBook]bool
 	// fluidBooked holds the fluid visits queued, one per position and type.
 	fluidBooked map[fluidBook]struct{}
+	// loadSeq is the sub-tick order of the loaded tick being adopted, zero
+	// otherwise; takeSeq hands it to the first booking.
+	loadSeq     int64
 	finalizeSeq map[blockKey]int64
 	// liveDue holds the due times of ordinary block ticks in the active heap.
 	liveDue map[blockBook]int64
@@ -1627,6 +1630,16 @@ func (p *Physics) filterQueuedTicks(drop func(scheduledTick) bool) {
 	}
 }
 
+// takeSeq is the sequence of the booking being queued. Runs under p.mu.
+func (p *Physics) takeSeq() int64 {
+	if s := p.loadSeq; s != 0 {
+		p.loadSeq = 0
+		return s
+	}
+	p.seq++
+	return p.seq
+}
+
 // insertTick reports whether it queued the visit. Runs under p.mu.
 func (p *Physics) insertTick(t scheduledTick) bool {
 	if t.fluid != 0 {
@@ -1649,8 +1662,7 @@ func (p *Physics) insertTick(t scheduledTick) bool {
 		}
 		p.blockBooked[book] = true
 	}
-	p.seq++
-	t.seq = p.seq
+	t.seq = p.takeSeq()
 	p.pushTick(t)
 	return true
 }
