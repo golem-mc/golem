@@ -794,20 +794,29 @@ func (p *Physics) scheduleBooked(booked map[blockKey]bool, x, y, z int32, due in
 // is booked for (BlockAir for the cell's block, read once the tick is known to
 // be new).
 func (p *Physics) scheduleBookedFor(booked map[blockKey]bool, x, y, z int32, due int64, priority int, event uint8, block registry.Block) {
-	_, unloaded := p.w.prepareTick(x, z, false, false)
+	p.scheduleBookedTick(booked, scheduledTick{
+		pos: blockKey{x, y, z}, due: due, priority: priority, event: event, block: block,
+	})
+}
+
+// scheduleBookedTick books t into booked, allocating a fresh sequence unless t
+// carries a loaded negative order.
+func (p *Physics) scheduleBookedTick(booked map[blockKey]bool, t scheduledTick) {
+	_, unloaded := p.w.prepareTick(t.pos.x, t.pos.z, false, false)
 	p.discardUnloadedTicks(unloaded)
-	key := blockKey{x, y, z}
-	if booked[key] {
+	if booked[t.pos] {
 		return
 	}
-	booked[key] = true
-	if block == registry.BlockAir {
-		block = registry.BlockOf(p.w.BlockAt(x, y, z))
+	booked[t.pos] = true
+	if t.block == registry.BlockAir {
+		t.block = registry.BlockOf(p.w.BlockAt(t.pos.x, t.pos.y, t.pos.z))
 	}
-	p.pushTick(scheduledTick{
-		pos: key, due: due, priority: priority, seq: p.takeSeq(), event: event, block: block,
-	})
-	p.w.touchContainerChunk(ChunkPos{X: x >> 4, Z: z >> 4})
+	if t.seq >= 0 {
+		p.seq++
+		t.seq = p.seq
+	}
+	p.pushTick(t)
+	p.w.touchContainerChunk(ChunkPos{X: t.pos.x >> 4, Z: t.pos.z >> 4})
 }
 
 // survivalTick runs supportCheck's booked tick, reporting whether the block

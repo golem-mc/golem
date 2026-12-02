@@ -67,13 +67,14 @@ func TestScheduledTickQueueOrder(t *testing.T) {
 func TestScheduledTickQueuesDispatchInOrder(t *testing.T) {
 	p := &Physics{now: 4, liveDue: make(map[blockBook]int64)}
 	want := []scheduledTick{
+		{due: 4, seq: 0},
+		{pos: blockKey{1, 0, 0}, due: 4, seq: 4},
 		{due: 3, seq: 3, fluid: lavaFluidType},
 		{due: 4, seq: 2, priority: tickPriorityHigh, fluid: lavaFluidType},
-		{due: 4, seq: 0},
 		{due: 4, seq: 1, fluid: lavaFluidType},
-		{pos: blockKey{1, 0, 0}, due: 4, seq: 4},
+		{pos: blockKey{3, 0, 0}, due: 4, priority: tickPriorityEvent, seq: 7},
 	}
-	for _, i := range []int{2, 3, 1, 0, 4} {
+	for _, i := range []int{5, 2, 3, 1, 0, 4} {
 		p.pushTick(want[i])
 	}
 	p.pushTick(scheduledTick{pos: blockKey{2, 0, 0}, due: 5, seq: 5})

@@ -655,9 +655,6 @@ type Physics struct {
 	blockBooked map[blockBook]bool
 	// fluidBooked holds the fluid visits queued, one per position and type.
 	fluidBooked map[fluidBook]struct{}
-	// loadSeq is the sub-tick order of the loaded tick being adopted, zero
-	// otherwise; takeSeq hands it to the first booking.
-	loadSeq     int64
 	finalizeSeq map[blockKey]int64
 	// liveDue holds the due times of ordinary block ticks in the active heap.
 	liveDue map[blockBook]int64
@@ -1296,15 +1293,26 @@ func (p *Physics) Tick(gameTime int64) ([]BlockChange, []FallingSpawn, []TNTPrim
 		p.releaseParked()
 		p.releaseDue = false
 	}
+	var curChunk [tickKinds]ChunkPos
+	var hasCur [tickKinds]bool
 	for blocks, fluids := 0, 0; ; {
 		kind, due := p.nextTickKind(blocks, fluids)
 		if !due {
 			break
 		}
-		next := p.popTick(kind)
+		var next scheduledTick
+		if hasCur[kind] && p.queues[kind][0].seq < 0 {
+			next = p.popTickPreferring(kind, curChunk[kind])
+		} else {
+			next = p.popTick(kind)
+		}
 		if !p.chunkTicksNow(next.pos.x, next.pos.z) {
 			p.park(next)
 			continue
+		}
+		if next.seq < 0 || (len(p.queues[kind]) != 0 && p.queues[kind][0].seq < 0) {
+			curChunk[kind] = ChunkPos{X: next.pos.x >> 4, Z: next.pos.z >> 4}
+			hasCur[kind] = true
 		}
 		if p.tickCancelled(next) {
 			delete(p.cancelled, next.seq)
@@ -1571,16 +1579,61 @@ func (p *Physics) dropTickIndex(kind tickKind) {
 	}
 }
 
-// nextTickKind chooses the earlier due head among queues with budget left.
-// vanilla: LevelTicks.drainFromCurrentContainer
+// nextTickKind drains scheduled block ticks before fluid ticks, and fluid ticks
+// before piston events and landings.
+// vanilla: ServerLevel.tick
 func (p *Physics) nextTickKind(blocks, fluids int) (tickKind, bool) {
 	block, fluid := p.queues[blockTickKind], p.queues[fluidTickKind]
 	blockDue := blocks < maxBlockTicksPerTick && len(block) != 0 && block[0].due <= p.now
-	if fluids < maxFluidTicksPerTick && len(fluid) != 0 && fluid[0].due <= p.now &&
-		(!blockDue || fluid[0].before(&block[0])) {
+	if blockDue && block[0].priority < tickPriorityEvent {
+		return blockTickKind, true
+	}
+	if fluids < maxFluidTicksPerTick && len(fluid) != 0 && fluid[0].due <= p.now {
 		return fluidTickKind, true
 	}
 	return blockTickKind, blockDue
+}
+
+// popTickPreferring pops the minimum entry of kind, preferring cur among
+// entries tied with the root on (due, priority, seq). Ties only happen on
+// negative loaded sequences; live ticks have unique positive seq.
+// vanilla: LevelTicks.drainFromCurrentContainer
+func (p *Physics) popTickPreferring(kind tickKind, cur ChunkPos) scheduledTick {
+	q := p.queues[kind]
+	if q[0].seq < 0 && (q[0].pos.x>>4 != cur.X || q[0].pos.z>>4 != cur.Z) {
+		if idx := q.findTiedInChunk(0, cur); idx > 0 {
+			p.dropTickIndex(kind)
+			t := p.queues[kind].remove(idx)
+			if t.ordinaryBlockTick() {
+				delete(p.liveDue, blockBook{t.pos, t.block})
+			}
+			return t
+		}
+	}
+	return p.popTick(kind)
+}
+
+// findTiedInChunk searches the heap subtree rooted at i for an entry in chunk
+// cur with the same (due, priority, seq) as q[0]. Because the heap is ordered
+// by those three fields, every tied entry lies in a connected subtree at 0.
+func (q tickQueue) findTiedInChunk(i int, cur ChunkPos) int {
+	root := q[0]
+	for _, child := range [2]int{2*i + 1, 2*i + 2} {
+		if child >= len(q) {
+			break
+		}
+		t := q[child]
+		if t.due != root.due || t.priority != root.priority || t.seq != root.seq {
+			continue
+		}
+		if t.pos.x>>4 == cur.X && t.pos.z>>4 == cur.Z {
+			return child
+		}
+		if found := q.findTiedInChunk(child, cur); found > 0 {
+			return found
+		}
+	}
+	return -1
 }
 
 func (p *Physics) pushTick(t scheduledTick) {
@@ -1630,16 +1683,6 @@ func (p *Physics) filterQueuedTicks(drop func(scheduledTick) bool) {
 	}
 }
 
-// takeSeq is the sequence of the booking being queued. Runs under p.mu.
-func (p *Physics) takeSeq() int64 {
-	if s := p.loadSeq; s != 0 {
-		p.loadSeq = 0
-		return s
-	}
-	p.seq++
-	return p.seq
-}
-
 // insertTick reports whether it queued the visit. Runs under p.mu.
 func (p *Physics) insertTick(t scheduledTick) bool {
 	if t.fluid != 0 {
@@ -1654,7 +1697,11 @@ func (p *Physics) insertTick(t scheduledTick) bool {
 		if _, ok := p.finalizeSeq[t.pos]; ok {
 			return false
 		}
-		p.finalizeSeq[t.pos] = p.seq + 1
+		p.seq++
+		t.seq = p.seq
+		p.finalizeSeq[t.pos] = t.seq
+		p.pushTick(t)
+		return true
 	} else {
 		book := blockBook{t.pos, t.block}
 		if p.blockBooked[book] {
@@ -1662,7 +1709,10 @@ func (p *Physics) insertTick(t scheduledTick) bool {
 		}
 		p.blockBooked[book] = true
 	}
-	t.seq = p.takeSeq()
+	if t.seq >= 0 {
+		p.seq++
+		t.seq = p.seq
+	}
 	p.pushTick(t)
 	return true
 }
@@ -1754,6 +1804,7 @@ func (p *Physics) ScheduleBlockTicks(ticks BlockTicks, offX, offY, offZ int32) {
 		t.pos.x += offX
 		t.pos.y += offY
 		t.pos.z += offZ
+		t.seq = 0
 		if t.event == 0 {
 			p.bookTick(t)
 		} else {

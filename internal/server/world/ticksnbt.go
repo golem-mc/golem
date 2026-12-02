@@ -21,10 +21,11 @@ type savedTick struct {
 	seq int64
 }
 
-// decodeSavedTicks reads block_ticks or fluid_ticks; an entry missing its id or
-// position is dropped, and a negative delay is due at once.
-// vanilla: SavedTick.codec
-func decodeSavedTicks(root nbt.Compound, key string) []savedTick {
+// decodeSavedTicks reads block_ticks or fluid_ticks for pos; entries missing
+// their id or position or lying outside pos are dropped before numbering, and a
+// negative delay is due at once.
+// vanilla: SerializableChunkData.parse, SavedTick.codec, LevelChunkTicks.unpack
+func decodeSavedTicks(root nbt.Compound, key string, pos ChunkPos) []savedTick {
 	list, ok := nbt.Get[nbt.List](root, key)
 	if !ok {
 		return nil
@@ -39,7 +40,7 @@ func decodeSavedTicks(root nbt.Compound, key string) []savedTick {
 		x, okX := nbt.IntValue(e["x"])
 		y, okY := nbt.IntValue(e["y"])
 		z, okZ := nbt.IntValue(e["z"])
-		if !okID || !okX || !okY || !okZ {
+		if !okID || !okX || !okY || !okZ || x>>4 != pos.X || z>>4 != pos.Z {
 			continue
 		}
 		t, _ := nbt.IntValue(e["t"])
@@ -312,21 +313,19 @@ func (p *Physics) adoptTicks(loaded []loadedTick, unloaded []ChunkPos) {
 // vanilla: LevelChunkTicks.unpack
 func (p *Physics) adoptTicksAt(base int64, loaded []loadedTick, unloaded []ChunkPos) {
 	p.discardUnloadedTicks(unloaded)
-	defer func() { p.loadSeq = 0 }()
 	for _, t := range loaded {
 		due := base + int64(t.delay)
-		p.loadSeq = t.seq
 		if t.fluid {
 			// The booking keeps its saved type whatever the cell holds now;
 			// dispatch checks the cell.
 			// vanilla: LevelChunkTicks.<init>, ServerLevel.tickFluid
 			if typ := fluidTypeNamed(t.id); typ != 0 {
-				p.insertTick(scheduledTick{pos: blockKey{t.x, t.y, t.z}, fluid: typ, due: due, priority: int(t.priority)})
+				p.insertTick(scheduledTick{pos: blockKey{t.x, t.y, t.z}, fluid: typ, due: due, priority: int(t.priority), seq: t.seq})
 			}
 			continue
 		}
 		if block, ok := registry.BlockByName(t.id); ok {
-			p.adoptBlockTick(scheduledTick{pos: blockKey{t.x, t.y, t.z}, block: block, due: due, priority: int(t.priority)})
+			p.adoptBlockTick(scheduledTick{pos: blockKey{t.x, t.y, t.z}, block: block, due: due, priority: int(t.priority), seq: t.seq})
 		}
 	}
 }
@@ -372,8 +371,14 @@ func (p *Physics) adoptBlockTick(t scheduledTick) {
 	t.priority = max(tickPriorityExtremelyHigh, min(t.priority, 3))
 	x, y, z := t.pos.x, t.pos.y, t.pos.z
 	block := t.block
-	if block == registry.BlockDirtPath || block == registry.BlockFarmland {
-		p.scheduleSoil(block, x, y, z, t.due, t.priority)
+	if block == registry.BlockDirtPath {
+		t.event = dirtPathTickEvent
+		p.scheduleBookedTick(p.dirtPathBooked, t)
+		return
+	}
+	if block == registry.BlockFarmland {
+		t.event = farmlandTickEvent
+		p.scheduleBookedTick(p.farmlandBooked, t)
 		return
 	}
 	state := p.w.BlockAt(x, y, z)
@@ -422,7 +427,9 @@ func (p *Physics) adoptBlockTick(t scheduledTick) {
 	if !matches {
 		return
 	}
-	p.scheduleBookedFor(booked, x, y, z, t.due, tickPriorityNormal, event, block)
+	t.priority = tickPriorityNormal
+	t.event = event
+	p.scheduleBookedTick(booked, t)
 	if event == survivalTickEvent && s.kind == surviveSpeleothem && s.dir == dirUp {
 		// vanilla: SpeleothemBlock.tick drops a hanging stalactite on any block tick.
 		p.fallBooked[t.pos] = true
