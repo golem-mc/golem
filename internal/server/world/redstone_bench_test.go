@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -247,6 +248,31 @@ func BenchmarkDoubleChestComparatorWake(b *testing.B) {
 				p.RecycleTickResults(changes, effects)
 			}
 		})
+	}
+}
+
+// BenchmarkHopperComparatorWake drains a hopper touch with a settled comparator.
+func BenchmarkHopperComparatorWake(b *testing.B) {
+	w := newTestWorld(b, NewFlatGenerator())
+	w.Acquire(ChunkPos{})
+	p := NewPhysics(w)
+	const y = GroundLevel
+	w.SetBlock(4, y, 4, registry.BlockHopper.DefaultState())
+	hopper := w.EnsureBlockEntity(4, y, 4, KindHopper)
+	hopper.Use(func(be *BlockEntity) {
+		be.Slots[0] = protocol.ItemStack{ItemID: int32(registry.ItemCobblestone), Count: 1}
+	})
+	w.SetBlock(5, y, 4, registry.MustState("minecraft:comparator", map[string]string{"facing": "west", "powered": "true"}))
+	comparator := w.EnsureBlockEntity(5, y, 4, KindComparator)
+	comparator.Use(func(be *BlockEntity) { be.Output = 1 })
+
+	b.ReportAllocs()
+	var tick int64
+	for b.Loop() {
+		w.Touch(4, y, 4)
+		tick++
+		changes, _, _, effects := p.Tick(tick)
+		p.RecycleTickResults(changes, effects)
 	}
 }
 

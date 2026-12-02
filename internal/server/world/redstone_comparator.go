@@ -112,12 +112,12 @@ func (p *Physics) wakeReadingComparator(x, y, z int32, tick int64) bool {
 // conductor, of the block beyond it: the chest read through a wall.
 // vanilla: ComparatorBlock.getInputSignal
 func (p *Physics) comparatorInput(x, y, z int32, f int) int {
-	in := p.repeaterInput(x, y, z, f)
 	ix, iy, iz := x+dirDelta[f][0], y+dirDelta[f][1], z+dirDelta[f][2]
 	istate := p.w.BlockAt(ix, iy, iz)
 	if out, ok := p.analogOutputOf(istate, ix, iy, iz, blocklogic.Opposite(f)); ok {
 		return out
 	}
+	in := p.repeaterInput(x, y, z, f)
 	if in < 15 && p.w.conductorState(ix, iy, iz, istate) {
 		jx, jy, jz := ix+dirDelta[f][0], iy+dirDelta[f][1], iz+dirDelta[f][2]
 		jstate := p.w.BlockAt(jx, jy, jz)
@@ -368,41 +368,22 @@ func (p *Physics) comparatorSide(x, y, z int32, f int) int {
 	return best
 }
 
-// comparatorCalculate is zero when the side input is stronger, else the
-// difference in subtract mode or the input in compare mode.
-// vanilla: calculateOutputSignal
-func (p *Physics) comparatorCalculate(x, y, z int32, f int, subtract bool) int {
+// comparatorTarget returns the output strength and powered state from one read.
+// A nonzero tie keeps compare mode powered and turns subtract mode off.
+// vanilla: ComparatorBlock.calculateOutputSignal, ComparatorBlock.shouldTurnOn
+func (p *Physics) comparatorTarget(x, y, z int32, f int, subtract bool) (int, bool) {
 	in := p.comparatorInput(x, y, z, f)
 	if in == 0 {
-		return 0
+		return 0, false
 	}
 	side := p.comparatorSide(x, y, z, f)
 	if side > in {
-		return 0
+		return 0, false
 	}
 	if subtract {
-		return in - side
+		return in - side, in > side
 	}
-	return in
-}
-
-// comparatorShouldTurnOn is the calculation's sign, with the bytecode's
-// subtlety: an input equal to the side turns a compare-mode comparator on and a
-// subtract-mode one off.
-// vanilla: shouldTurnOn
-func (p *Physics) comparatorShouldTurnOn(x, y, z int32, f int, subtract bool) bool {
-	in := p.comparatorInput(x, y, z, f)
-	if in == 0 {
-		return false
-	}
-	side := p.comparatorSide(x, y, z, f)
-	if side > in {
-		return false
-	}
-	if in == side {
-		return !subtract
-	}
-	return true
+	return in, true
 }
 
 // comparatorTick stores the calculation in the block entity first (what later
@@ -411,7 +392,7 @@ func (p *Physics) comparatorShouldTurnOn(x, y, z int32, f int, subtract bool) bo
 // vanilla: ComparatorBlock.refreshOutputState
 func (p *Physics) comparatorTick(x, y, z int32, state uint16, f int, changes *[]BlockChange) {
 	subtract := registry.StateValue(state, registry.PropMode) == "subtract"
-	calculated := p.comparatorCalculate(x, y, z, f, subtract)
+	calculated, on := p.comparatorTarget(x, y, z, f, subtract)
 	old := 0
 	if be := p.w.BlockEntity(x, y, z); be != nil && be.Kind == KindComparator {
 		be.Use(func(b *BlockEntity) {
@@ -424,15 +405,9 @@ func (p *Physics) comparatorTick(x, y, z int32, state uint16, f int, changes *[]
 		// re-checks powered and wakes the front.
 		return
 	}
-	if p.comparatorShouldTurnOn(x, y, z, f, subtract) {
-		if !registry.StatePowered(state) {
-			on, _ := registry.WithBool(state, registry.PropPowered, true)
-			p.comparatorWrite(x, y, z, on, f, changes)
-			return
-		}
-	} else if registry.StatePowered(state) {
-		off, _ := registry.WithBool(state, registry.PropPowered, false)
-		p.comparatorWrite(x, y, z, off, f, changes)
+	if registry.StatePowered(state) != on {
+		next, _ := registry.WithBool(state, registry.PropPowered, on)
+		p.comparatorWrite(x, y, z, next, f, changes)
 		return
 	}
 	p.repeaterWakeFront(x, y, z, f, changes)
@@ -456,9 +431,8 @@ func (p *Physics) comparatorCheckTickOnNeighbor(x, y, z int32, state uint16, tic
 	}
 	f := facingOfState(state)
 	subtract := registry.StateValue(state, registry.PropMode) == "subtract"
-	calculated := p.comparatorCalculate(x, y, z, f, subtract)
-	if calculated != p.comparatorOutput(x, y, z) ||
-		registry.StatePowered(state) != p.comparatorShouldTurnOn(x, y, z, f, subtract) {
+	calculated, on := p.comparatorTarget(x, y, z, f, subtract)
+	if calculated != p.comparatorOutput(x, y, z) || registry.StatePowered(state) != on {
 		priority := tickPriorityNormal
 		if p.comparatorShouldPrioritize(x, y, z, f) {
 			priority = tickPriorityHigh

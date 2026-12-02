@@ -17,7 +17,7 @@ func (p *Physics) DiodePlaced(x, y, z int32) {
 	case registry.BlockRepeater:
 		should = p.repeaterInput(x, y, z, f) > 0
 	case registry.BlockComparator:
-		should = p.comparatorShouldTurnOn(x, y, z, f, registry.StateValue(state, registry.PropMode) == "subtract")
+		_, should = p.comparatorTarget(x, y, z, f, registry.StateValue(state, registry.PropMode) == "subtract")
 	}
 	if should {
 		p.schedulePriority(x, y, z, p.now+1, tickPriorityNormal)
