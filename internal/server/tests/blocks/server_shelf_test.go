@@ -255,3 +255,26 @@ func TestASetblockWithATagKeepsAPoweredShelfLinked(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, 4, 64, 4, "minecraft:oak_shelf", map[string]string{"side_chain": "left"})
 	servertest.ExpectBlockNamed(t, srv, 3, 64, 4, "minecraft:oak_shelf", map[string]string{"side_chain": "right"})
 }
+
+// TestAShelfPowerEdgesWakeAQuasiPoweredPistonBelow: the shelf's POWERED write
+// is flags 3, so the piston under it rechecks its quasi power (a redstone
+// block beside the shelf) on both edges.
+// vanilla: ShelfBlock.neighborChanged (setBlockAndUpdate)
+func TestAShelfPowerEdgesWakeAQuasiPoweredPistonBelow(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.AttachActor(t)
+
+	servertest.Setblock(t, c, 5, 64, 5, "piston[facing=east]")
+	servertest.Setblock(t, c, 5, 65, 5, "oak_shelf[facing=north]")
+	c.Settle()
+
+	servertest.Setblock(t, c, 6, 65, 5, "redstone_block")
+	c.PumpTicks(srv, 8, func(int32, []byte) bool { return false })
+	servertest.ExpectBlockNamed(t, srv, 5, 65, 5, "minecraft:oak_shelf", map[string]string{"powered": "true"})
+	servertest.ExpectBlockNamed(t, srv, 5, 64, 5, "minecraft:piston", map[string]string{"extended": "true"})
+
+	servertest.Setblock(t, c, 6, 65, 5, "air")
+	c.PumpTicks(srv, 8, func(int32, []byte) bool { return false })
+	servertest.ExpectBlockNamed(t, srv, 5, 65, 5, "minecraft:oak_shelf", map[string]string{"powered": "false"})
+	servertest.ExpectBlockNamed(t, srv, 5, 64, 5, "minecraft:piston", map[string]string{"extended": "false"})
+}
