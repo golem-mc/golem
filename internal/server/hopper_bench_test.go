@@ -499,3 +499,48 @@ func BenchmarkCartMouthPickup(b *testing.B) {
 		})
 	}
 }
+
+// BenchmarkHopperItemColumns measures rebuilding the per-pass item-column index
+// across 32 chunks containing 2,000 items at hopper height with one hopper per chunk.
+func BenchmarkHopperItemColumns(b *testing.B) {
+	const (
+		numChunks = 32
+		numItems  = 2000
+	)
+	s, w := newBlockBenchServer(b, 5)
+	hopperState := registry.BlockHopper.DefaultState()
+	var hoppers [numChunks][2]int32
+	for i := range int32(numChunks) {
+		cx, cz := i%6, i/6
+		b.Cleanup(w.HoldEntityTicking(world.ChunkPos{X: cx, Z: cz}))
+		hx, hz := cx*16+4, cz*16+4
+		w.SetBlock(hx, 64, hz, hopperState)
+		w.EnsureBlockEntity(hx, 64, hz, world.KindHopper)
+		hoppers[i] = [2]int32{hx, hz}
+	}
+	stone := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}
+	for i := range numItems {
+		c := int32(i % numChunks)
+		cx, cz := c%6, c/6
+		x := float64(cx*16) + float64((i/numChunks)%14+1) + 0.05*float64(i%20)
+		z := float64(cz*16) + float64((i/(numChunks*14))%14+1) + 0.05*float64((i*7)%20)
+		y := 65.0 + 0.05*float64(i%5)
+		s.spawnItem(w, stone, x, y, z, 0, 0, 0, 0)
+	}
+	w.FlushLighting()
+	b.Cleanup(s.dropItemColumns)
+
+	// Warm the map storage once so the loop measures steady-state clear and refill.
+	s.indexItemColumns(w)
+	for _, h := range hoppers {
+		s.itemsOverColumn(w, h[0], 64, h[1])
+	}
+
+	b.ReportAllocs()
+	for b.Loop() {
+		s.indexItemColumns(w)
+		for _, h := range hoppers {
+			s.itemsOverColumn(w, h[0], 64, h[1])
+		}
+	}
+}
