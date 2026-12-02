@@ -600,15 +600,12 @@ func decodeChunkNBT(root nbt.Compound) (*Chunk, error) {
 		}
 	}
 
-	for _, t := range decodeSavedTicks(root, "block_ticks") {
-		if t.x>>4 == c.x && t.z>>4 == c.z {
-			c.loadedTicks = append(c.loadedTicks, loadedTick{savedTick: t})
-		}
+	pos := ChunkPos{X: c.x, Z: c.z}
+	for _, t := range decodeSavedTicks(root, "block_ticks", pos) {
+		c.loadedTicks = append(c.loadedTicks, loadedTick{savedTick: t})
 	}
-	for _, t := range decodeSavedTicks(root, "fluid_ticks") {
-		if t.x>>4 == c.x && t.z>>4 == c.z {
-			c.loadedTicks = append(c.loadedTicks, loadedTick{savedTick: t, fluid: true})
-		}
+	for _, t := range decodeSavedTicks(root, "fluid_ticks", pos) {
+		c.loadedTicks = append(c.loadedTicks, loadedTick{savedTick: t, fluid: true})
 	}
 
 	c.carriedRoot = carryChunkRoot(root)

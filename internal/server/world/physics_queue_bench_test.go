@@ -179,7 +179,7 @@ func BenchmarkScheduledDirtPathTick(b *testing.B) {
 		p.mu.Lock()
 		for x := range int32(64) {
 			for z := range int32(64) {
-				p.scheduleSoil(registry.BlockDirtPath, x, GroundLevel-2, z, now, tickPriorityNormal)
+				p.scheduleSoil(scheduledTick{pos: blockKey{x, GroundLevel - 2, z}, block: registry.BlockDirtPath, due: now})
 			}
 		}
 		p.mu.Unlock()
