@@ -20,10 +20,7 @@ func CrossConnections(w BlockReader, b registry.Block, x, y, z int32) (north, so
 func CrossConnects(w BlockReader, b registry.Block, x, y, z int32, dir string) bool {
 	dx, dz := registry.SideOffset(dir)
 	state := w.BlockAt(x+dx, y, z+dz)
-	if b.IsBars() {
-		return registry.ConnectsToBars(state, dir)
-	}
-	return registry.ConnectsToFence(b, state, dir)
+	return registry.ConnectsToCross(b, state, dir)
 }
 
 // sidePropOf is the connection property of the side named dir; like

@@ -163,7 +163,10 @@ func (p *Physics) railWrite(x, y, z int32, id uint16, changes *[]BlockChange) bo
 		return false
 	}
 	p.setClient(x, y, z, id, changes)
-	p.wakeNeighbors(x, y, z, old, id, changes)
+	// Rails' removal hook also runs on a same-block flags-3 write.
+	// vanilla: LevelChunk.setBlockState
+	p.redstoneAfterRemoval(x, y, z, old, false, false, changes)
+	p.wakeNeighborsInOrder(x, y, z, old, id, changes, updateNeighborOrder)
 	p.shapeUpdateNeighbors(x, y, z, changes)
 	return true
 }

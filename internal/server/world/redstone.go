@@ -496,10 +496,8 @@ func (p *Physics) redstoneNeighborChanged(x, y, z int32, state uint16, changes *
 		}
 		p.copperBulbFlip(x, y, z, cur, changes, true)
 	case reactShelf:
-		// POWERED follows the signal's edges, each fall unlinking the side
-		// chain, each edge playing its sound. The placed return keeps a
-		// /setblock'd shelf at its commanded state; since the write runs inside
-		// the wake, the on-place link vanilla would run is called here instead.
+		// The placed return keeps a /setblock'd shelf at its commanded state.
+		// The power-edge write runs inside the wake and links the chain here.
 		// vanilla: ShelfBlock.neighborChanged
 		if placed {
 			return
@@ -510,7 +508,12 @@ func (p *Physics) redstoneNeighborChanged(x, y, z int32, state uint16, changes *
 			if !powered {
 				want, _ = registry.WithProp(want, registry.PropSideChain, "unconnected")
 			}
-			p.setClientShaped(x, y, z, want, changes)
+			if p.set(x, y, z, want, changes) {
+				// Flags 3 wake analog readers after the six neighbours, before shapes.
+				// vanilla: Level.setBlock
+				p.analogOutputChanged(x, y, z, p.now)
+				p.shapeUpdateNeighbors(x, y, z, changes)
+			}
 			if powered {
 				p.shelfPowerUp(x, y, z, state, changes)
 			} else {
@@ -520,7 +523,10 @@ func (p *Physics) redstoneNeighborChanged(x, y, z int32, state uint16, changes *
 			if powered {
 				sound = registry.SoundBlockShelfActivate
 			}
-			p.effects = append(p.effects, Effect{SoundID: sound, X: x, Y: y, Z: z, Volume: 1, Pitch: 1})
+			p.effects = append(p.effects, Effect{
+				SoundID: sound, X: x, Y: y, Z: z, Volume: 1, Pitch: 1,
+				GameEvent: activateGameEvent(powered), GameEventAffected: want,
+			})
 		}
 	case reactDispenser:
 		// Power counts at the dispenser or the block above it: a wire on its
@@ -625,6 +631,10 @@ func (p *Physics) shapeUpdateBody(x, y, z int32, d [3]int32, changes *[]BlockCha
 	state := p.w.BlockAt(x, y, z)
 	block := registry.BlockOf(state)
 	p.bubbleShapeUpdate(x, y, z, state, blocklogic.Opposite(directionOf(d)))
+	if block.IsCrossCollision() || block.IsWall() {
+		p.connectingShapeUpdate(x, y, z, d, state, block, changes)
+		return
+	}
 	if plantBodyBlocks[block] {
 		toward := blocklogic.Opposite(directionOf(d))
 		if toward != directionOf(growingPlantOf(block).dir) {
@@ -780,6 +790,33 @@ func (p *Physics) shapeUpdateBody(x, y, z int32, d [3]int32, changes *[]BlockCha
 			next = p.copperChestShapeUpdate(x, y, z, next, d)
 		}
 		p.setShaped(x, y, z, next, changes)
+	}
+}
+
+// connectingShapeUpdate applies the shape while observers can still see the
+// originating update's position in the tick order.
+// vanilla: FenceBlock.updateShape, IronBarsBlock.updateShape, WallBlock.updateShape
+func (p *Physics) connectingShapeUpdate(x, y, z int32, d [3]int32, state uint16, block registry.Block, changes *[]BlockChange) {
+	if registry.StateBool(state, registry.PropWaterlogged) {
+		p.scheduleFluid(x, y, z)
+	}
+	toward := blocklogic.Opposite(directionOf(d))
+	side := faceProps[toward]
+	if block.IsWall() {
+		if toward != dirDown {
+			next := registry.WallStateForNeighbor(p.w, block, state, x, y, z, side)
+			p.setClientShaped(x, y, z, next, changes)
+		}
+		return
+	}
+	if toward >= dirNorth {
+		neighbour := p.w.BlockAt(x-d[0], y-d[1], z-d[2])
+		connects := registry.ConnectsToCross(block, neighbour, side)
+		prop := facePropIDs[toward]
+		if registry.StateBool(state, prop) != connects {
+			next, _ := registry.WithBool(state, prop, connects)
+			p.setClientShaped(x, y, z, next, changes)
+		}
 	}
 }
 

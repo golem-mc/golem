@@ -108,6 +108,32 @@ func BenchmarkTickMobsCowsInHerd(b *testing.B) {
 	benchTickMobs(b, herdMix(0), 96, 2000, benchMobSpectator(b))
 }
 
+// BenchmarkTickMobsPufferfishInHerd measures the extra cost of 60 pufferfish
+// among 2000 cows, with a spectator keeping the herd ticking.
+func BenchmarkTickMobsPufferfishInHerd(b *testing.B) {
+	const ticks = 150
+	for _, tc := range []struct {
+		name string
+		fish int
+	}{
+		{"Cows", 0},
+		{"Pufferfish", 60},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			mix := []mobMix{{entity.TypeCow, 2000}, {entity.TypePufferfish, tc.fish}}
+			for b.Loop() {
+				b.StopTimer()
+				s := benchMobHerd(b, mix, 96, 2000+tc.fish, benchMobSpectator(b))
+				b.StartTimer()
+				for range ticks {
+					s.tickMobs()
+				}
+			}
+			b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*ticks), "ns/tick")
+		})
+	}
+}
+
 func BenchmarkTickMobsCalfFollow(b *testing.B) {
 	benchTickMobs(b, []mobMix{{entity.TypeCow, 400}, {entity.TypePig, 100}}, 96, 500,
 		benchMobSpectator(b), func(s *Server, _ *rand.Rand) {

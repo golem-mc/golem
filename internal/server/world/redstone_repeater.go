@@ -17,7 +17,7 @@ func (p *Physics) DiodePlaced(x, y, z int32) {
 	case registry.BlockRepeater:
 		should = p.repeaterInput(x, y, z, f) > 0
 	case registry.BlockComparator:
-		should = p.comparatorShouldTurnOn(x, y, z, f, registry.StateValue(state, registry.PropMode) == "subtract")
+		_, should = p.comparatorTarget(x, y, z, f, registry.StateValue(state, registry.PropMode) == "subtract")
 	}
 	if should {
 		p.schedulePriority(x, y, z, p.now+1, tickPriorityNormal)
@@ -27,8 +27,7 @@ func (p *Physics) DiodePlaced(x, y, z int32) {
 // repeaterTick: a locked repeater does nothing, a powered one whose input fell
 // turns off, and an unpowered one turns on, booking another visit if its input
 // is already gone so the output holds at least one delay and a short pulse is
-// not lost. The client-only write still runs its shape pass (an observer at the
-// output sees it), then the on-place front wake.
+// not lost.
 // vanilla: DiodeBlock.tick
 func (p *Physics) repeaterTick(x, y, z int32, state uint16, changes *[]BlockChange) {
 	f := facingOfState(state)
@@ -42,14 +41,21 @@ func (p *Physics) repeaterTick(x, y, z int32, state uint16, changes *[]BlockChan
 	if powered && should {
 		return
 	}
+	next, _ := registry.WithBool(state, registry.PropPowered, !powered)
+	p.writeDiode(x, y, z, next, f, changes)
 	if !powered && !should {
 		// VERY_HIGH, as for a repeater turning off.
-		// vanilla: DiodeBlock.tick
 		p.schedulePriority(x, y, z, p.now+int64(repeaterDelayOf(state)*2), tickPriorityVeryHigh)
 	}
-	next, _ := registry.WithBool(state, registry.PropPowered, !powered)
-	p.setClientShaped(x, y, z, next, changes)
-	p.repeaterWakeFront(x, y, z, f, changes)
+}
+
+// writeDiode runs onPlace's front wake before the write's shape pass.
+// vanilla: DiodeBlock.onPlace, Level.setBlock
+func (p *Physics) writeDiode(x, y, z int32, state uint16, f int, changes *[]BlockChange) {
+	if p.setClient(x, y, z, state, changes) {
+		p.repeaterWakeFront(x, y, z, f, changes)
+		p.shapeUpdateNeighbors(x, y, z, changes)
+	}
 }
 
 // repeaterInput is the signal from the block behind, a wire's raw power
@@ -165,8 +171,7 @@ func (p *Physics) repeaterShapeUpdate(x, y, z int32, d [3]int32, state uint16, c
 		return
 	}
 	next, _ := registry.WithProp(state, registry.PropLocked, locked)
-	p.setClientShaped(x, y, z, next, changes)
-	p.repeaterWakeFront(x, y, z, f, changes)
+	p.writeDiode(x, y, z, next, f, changes)
 }
 
 // cycleRepeater steps the delay 1-4 silently with a flag-3 write, then wakes the

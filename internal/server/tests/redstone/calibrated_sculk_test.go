@@ -84,6 +84,36 @@ func TestACalibratedSculkSensorFiltersByItsBackSignal(t *testing.T) {
 	expectCalibrated(t, srv, 4, "active", "14")
 }
 
+// vanilla: ShelfBlock.neighborChanged, VibrationSystem.VIBRATION_FREQUENCY_FOR_EVENT
+func TestAShelfPowerEdgeActivatesACalibratedSculkSensor(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.AttachActor(t)
+	servertest.HoldTicks(t, srv)
+	servertest.LayComparatorScene(t, c, srv, 1, 64, 4)
+	calibratedAt(t, srv, 0)
+	// The shelf is at the listener's range limit, the power source beyond it.
+	servertest.Setblock(t, c, 16, 64, 4, "oak_shelf[facing=north]")
+	expectCalibrated(t, srv, 0, "inactive", "0")
+
+	servertest.Setblock(t, c, 17, 64, 4, "redstone_block")
+	servertest.ExpectBlockNamed(t, srv, 16, 64, 4, "minecraft:oak_shelf", map[string]string{"powered": "true"})
+	servertest.RunTicks(t, srv, 19)
+	expectCalibrated(t, srv, 0, "active", "1")
+	if got := servertest.WirePowerAt(srv, 2, 64, 4); got != "10" {
+		t.Errorf("the comparator gives %q when the shelf powers up, want 10", got)
+	}
+
+	servertest.RunTicks(t, srv, 20)
+	expectCalibrated(t, srv, 0, "inactive", "0")
+	servertest.Setblock(t, c, 17, 64, 4, "air")
+	servertest.ExpectBlockNamed(t, srv, 16, 64, 4, "minecraft:oak_shelf", map[string]string{"powered": "false"})
+	servertest.RunTicks(t, srv, 19)
+	expectCalibrated(t, srv, 0, "active", "1")
+	if got := servertest.WirePowerAt(srv, 2, 64, 4); got != "9" {
+		t.Errorf("the comparator gives %q when the shelf powers down, want 9", got)
+	}
+}
+
 // vanilla: LivingEntity.onEquipItem, VibrationSystem.VIBRATION_FREQUENCY_FOR_EVENT
 func TestSaddlingHorsePostsEquip(t *testing.T) {
 	t.Parallel()
