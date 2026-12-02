@@ -40,6 +40,17 @@ func (p *Physics) comparatorOutput(x, y, z int32) int {
 	return out
 }
 
+// NotifyBlockEntityChanged checks comparator neighbours as soon as a tag loads.
+// Call it after releasing the block entity lock, since a comparator reads its input.
+// vanilla: BlockEntity.setChanged
+func (p *Physics) NotifyBlockEntityChanged(x, y, z int32) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.w.comparatorBlocks.Load() != 0 && !IsKnownAirState(p.w.BlockAt(x, y, z)) {
+		p.analogOutputChanged(x, y, z, p.w.timeWorld().worldAge.Load())
+	}
+}
+
 // analogOutputChanged wakes comparators beside a position or beyond a conductor
 // next to it. tick is the base of the comparator's delay.
 // vanilla: Level.updateNeighbourForOutputSignal

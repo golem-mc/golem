@@ -345,10 +345,8 @@ func TestAShelfPowerEdgeWakesAComparatorThroughStone(t *testing.T) {
 
 	servertest.Setblock(t, c, 4, 64, 5, `oak_shelf[facing=west]{Items:[{Slot:0b,id:"minecraft:diamond",count:1}]} strict`)
 	servertest.Setblock(t, c, 5, 64, 5, "stone strict")
-	// Drain the inventory load's wake before installing the reader.
-	servertest.RunTicks(t, srv, 1)
 	servertest.Setblock(t, c, 6, 64, 5, "comparator[facing=west,powered=false] strict")
-	// Strict placement leaves the comparator idle even with an input.
+	// The tag load ran before the comparator existed. vanilla: BlockInput.place
 	servertest.RunTicks(t, srv, 2)
 	servertest.ExpectBlockNamed(t, srv, 6, 64, 5, "minecraft:comparator", map[string]string{"powered": "false"})
 
@@ -357,4 +355,28 @@ func TestAShelfPowerEdgeWakesAComparatorThroughStone(t *testing.T) {
 	servertest.UntilTicks(t, srv, 2, "the comparator reading the shelf through stone", func() bool {
 		return registry.StatePowered(srv.BlockAt(6, 64, 5))
 	})
+}
+
+// vanilla: BlockInput.place, ComparatorBlock.checkTickOnNeighbor
+func TestStrictShelfRetagWakesAnExistingComparatorOnlyOnChange(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.BlockTestConfig()
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
+	servertest.HoldTicks(t, srv)
+
+	const slotZero = `oak_shelf[facing=west]{Items:[{Slot:0b,id:"minecraft:diamond",count:1}]} strict`
+	servertest.Setblock(t, c, 4, 64, 5, slotZero)
+	servertest.Setblock(t, c, 5, 64, 5, "stone strict")
+	servertest.Setblock(t, c, 6, 64, 5, "comparator[facing=west,powered=false] strict")
+	c.ChatCommand("setblock 4 64 5 " + slotZero)
+	servertest.AwaitCommandFailure(t, c, "commands.setblock.failed")
+	servertest.RunTicks(t, srv, 2)
+	servertest.ExpectBlockNamed(t, srv, 6, 64, 5, "minecraft:comparator", map[string]string{"powered": "false"})
+
+	servertest.Setblock(t, c, 4, 64, 5, `oak_shelf[facing=west]{Items:[{Slot:1b,id:"minecraft:diamond",count:1}]} strict`)
+	servertest.RunTicks(t, srv, 1)
+	servertest.ExpectBlockNamed(t, srv, 6, 64, 5, "minecraft:comparator", map[string]string{"powered": "false"})
+	servertest.RunTicks(t, srv, 1)
+	servertest.ExpectBlockNamed(t, srv, 6, 64, 5, "minecraft:comparator", map[string]string{"powered": "true"})
 }
