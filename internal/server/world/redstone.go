@@ -520,7 +520,10 @@ func (p *Physics) redstoneNeighborChanged(x, y, z int32, state uint16, changes *
 			if powered {
 				sound = registry.SoundBlockShelfActivate
 			}
-			p.effects = append(p.effects, Effect{SoundID: sound, X: x, Y: y, Z: z, Volume: 1, Pitch: 1})
+			p.effects = append(p.effects, Effect{
+				SoundID: sound, X: x, Y: y, Z: z, Volume: 1, Pitch: 1,
+				GameEvent: activateGameEvent(powered), GameEventAffected: want,
+			})
 		}
 	case reactDispenser:
 		// Power counts at the dispenser or the block above it: a wire on its
