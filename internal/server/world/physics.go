@@ -1813,12 +1813,15 @@ func (p *Physics) hasTickDueAt(pos blockKey, block registry.Block, due int64) bo
 
 // set writes a block, records the change and runs the position's neighbour
 // update, so physics' own changes get the server's treatment: water a fall
-// opened flows, a torch the flow stranded breaks. A write outside loaded chunks
-// is not reported.
-func (p *Physics) set(x, y, z int32, state uint16, changes *[]BlockChange) {
-	if old, ok := p.setPlaced(x, y, z, state, changes); ok {
-		p.wakeNeighbors(x, y, z, old, state, changes)
+// opened flows, a torch the flow stranded breaks. It reports whether the
+// write changed a loaded cell.
+func (p *Physics) set(x, y, z int32, state uint16, changes *[]BlockChange) bool {
+	old, ok := p.setPlaced(x, y, z, state, changes)
+	if !ok {
+		return false
 	}
+	p.wakeNeighbors(x, y, z, old, state, changes)
+	return true
 }
 
 // setPlaced is setBlock's flag 2 for a write whose onPlace matters: the cell's
@@ -1847,9 +1850,7 @@ func (p *Physics) setPlacedShaped(x, y, z int32, state uint16, changes *[]BlockC
 // the neighbour update, which is how an observer watching the cell hears it. An
 // unchanged cell runs no pass, the gate Level.setBlock's passes sit behind.
 func (p *Physics) setShaped(x, y, z int32, state uint16, changes *[]BlockChange) {
-	n := len(*changes)
-	p.set(x, y, z, state, changes)
-	if len(*changes) > n {
+	if p.set(x, y, z, state, changes) {
 		p.shapeUpdateNeighbors(x, y, z, changes)
 	}
 }
