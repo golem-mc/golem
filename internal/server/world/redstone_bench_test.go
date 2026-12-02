@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -275,8 +276,8 @@ func BenchmarkVibrationOccluded(b *testing.B) {
 	}
 }
 
-// BenchmarkRedstoneHandlers alternates a power source beside a door and a
-// redstone torch, and runs each block's neighbour reaction.
+// BenchmarkRedstoneHandlers alternates a power source at each block and runs
+// its neighbour reaction.
 func BenchmarkRedstoneHandlers(b *testing.B) {
 	w, err := NewWorld(b.TempDir(), NewFlatGenerator())
 	if err != nil {
@@ -321,6 +322,34 @@ func BenchmarkRedstoneHandlers(b *testing.B) {
 				w.SetBlock(7, y, 6, air)
 			}
 			p.redstoneNeighborChanged(6, y, 6, w.BlockAt(6, y, 6), new([]BlockChange), false)
+		}
+	})
+	b.Run("shelf", func(b *testing.B) {
+		shelf, _ := registry.WithProp(registry.BlockOakShelf.DefaultState(), registry.PropFacing, "west")
+		w.SetBlock(10, y, 10, shelf)
+		w.EnsureBlockEntity(10, y, 10, KindShelf).Use(func(be *BlockEntity) {
+			be.Slots[0] = protocol.ItemStack{ItemID: int32(registry.ItemDiamond), Count: 1}
+		})
+		w.SetBlock(11, y, 10, registry.BlockStone.DefaultState())
+		comparator, _ := registry.WithProp(registry.BlockComparator.DefaultState(), registry.PropFacing, "west")
+		comparator, _ = registry.WithBool(comparator, registry.PropPowered, true)
+		w.SetBlock(12, y, 10, comparator)
+		// The contents stay fixed, so the comparator can recheck without booking a tick.
+		w.EnsureBlockEntity(12, y, 10, KindComparator).Use(func(be *BlockEntity) { be.Output = 1 })
+
+		var changes []BlockChange
+		b.ReportAllocs()
+		on := false
+		for b.Loop() {
+			on = !on
+			if on {
+				w.SetBlock(10, y+1, 10, source)
+			} else {
+				w.SetBlock(10, y+1, 10, air)
+			}
+			changes = changes[:0]
+			p.effects = p.effects[:0]
+			p.redstoneNeighborChanged(10, y, 10, w.BlockAt(10, y, 10), &changes, false)
 		}
 	})
 }

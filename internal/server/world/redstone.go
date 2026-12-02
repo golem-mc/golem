@@ -496,11 +496,8 @@ func (p *Physics) redstoneNeighborChanged(x, y, z int32, state uint16, changes *
 		}
 		p.copperBulbFlip(x, y, z, cur, changes, true)
 	case reactShelf:
-		// POWERED follows the signal's edges, each fall unlinking the side
-		// chain, each edge playing its sound; the write is flags 3, so a
-		// quasi-powered piston below rechecks. The placed return keeps a
-		// /setblock'd shelf at its commanded state; since the write runs inside
-		// the wake, the on-place link vanilla would run is called here instead.
+		// The placed return keeps a /setblock'd shelf at its commanded state.
+		// The power-edge write runs inside the wake and links the chain here.
 		// vanilla: ShelfBlock.neighborChanged
 		if placed {
 			return
@@ -511,7 +508,12 @@ func (p *Physics) redstoneNeighborChanged(x, y, z int32, state uint16, changes *
 			if !powered {
 				want, _ = registry.WithProp(want, registry.PropSideChain, "unconnected")
 			}
-			p.setShaped(x, y, z, want, changes)
+			if p.set(x, y, z, want, changes) {
+				// Flags 3 wake analog readers after the six neighbours, before shapes.
+				// vanilla: Level.setBlock
+				p.analogOutputChanged(x, y, z, p.now)
+				p.shapeUpdateNeighbors(x, y, z, changes)
+			}
 			if powered {
 				p.shelfPowerUp(x, y, z, state, changes)
 			} else {

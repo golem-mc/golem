@@ -1,13 +1,12 @@
 package blocks
 
 import (
-	"github.com/golem-mc/golem/internal/config"
-	"github.com/golem-mc/golem/internal/server/servertest"
-
 	"testing"
 
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -262,19 +261,51 @@ func TestASetblockWithATagKeepsAPoweredShelfLinked(t *testing.T) {
 // vanilla: ShelfBlock.neighborChanged (setBlockAndUpdate)
 func TestAShelfPowerEdgesWakeAQuasiPoweredPistonBelow(t *testing.T) {
 	t.Parallel()
-	srv, c := servertest.AttachActor(t)
+	cfg := servertest.BlockTestConfig()
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
+	servertest.HoldTicks(t, srv)
 
 	servertest.Setblock(t, c, 5, 64, 5, "piston[facing=east]")
 	servertest.Setblock(t, c, 5, 65, 5, "oak_shelf[facing=north]")
-	c.Settle()
 
+	// One tick processes the move and two more land the moving block.
+	const moveAndLand = 3
 	servertest.Setblock(t, c, 6, 65, 5, "redstone_block")
-	c.PumpTicks(srv, 8, func(int32, []byte) bool { return false })
+	servertest.UntilTicks(t, srv, moveAndLand, "the piston head landing", func() bool {
+		return registry.BlockOf(srv.BlockAt(6, 64, 5)) == registry.BlockPistonHead
+	})
 	servertest.ExpectBlockNamed(t, srv, 5, 65, 5, "minecraft:oak_shelf", map[string]string{"powered": "true"})
 	servertest.ExpectBlockNamed(t, srv, 5, 64, 5, "minecraft:piston", map[string]string{"extended": "true"})
 
 	servertest.Setblock(t, c, 6, 65, 5, "air")
-	c.PumpTicks(srv, 8, func(int32, []byte) bool { return false })
+	servertest.UntilTicks(t, srv, moveAndLand, "the piston base landing retracted", func() bool {
+		state := srv.BlockAt(5, 64, 5)
+		return registry.BlockOf(state) == registry.BlockPiston && !registry.StateBool(state, registry.PropExtended)
+	})
 	servertest.ExpectBlockNamed(t, srv, 5, 65, 5, "minecraft:oak_shelf", map[string]string{"powered": "false"})
-	servertest.ExpectBlockNamed(t, srv, 5, 64, 5, "minecraft:piston", map[string]string{"extended": "false"})
+}
+
+// vanilla: ShelfBlock.neighborChanged, Level.updateNeighbourForOutputSignal
+func TestAShelfPowerEdgeWakesAComparatorThroughStone(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.BlockTestConfig()
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
+	servertest.HoldTicks(t, srv)
+
+	servertest.Setblock(t, c, 4, 64, 5, `oak_shelf[facing=west]{Items:[{Slot:0b,id:"minecraft:diamond",count:1}]} strict`)
+	servertest.Setblock(t, c, 5, 64, 5, "stone strict")
+	// Drain the inventory load's wake before installing the reader.
+	servertest.RunTicks(t, srv, 1)
+	servertest.Setblock(t, c, 6, 64, 5, "comparator[facing=west,powered=false] strict")
+	// Strict placement leaves the comparator idle even with an input.
+	servertest.RunTicks(t, srv, 2)
+	servertest.ExpectBlockNamed(t, srv, 6, 64, 5, "minecraft:comparator", map[string]string{"powered": "false"})
+
+	servertest.Setblock(t, c, 4, 65, 5, "redstone_block")
+	servertest.ExpectBlockNamed(t, srv, 4, 64, 5, "minecraft:oak_shelf", map[string]string{"powered": "true"})
+	servertest.UntilTicks(t, srv, 2, "the comparator reading the shelf through stone", func() bool {
+		return registry.StatePowered(srv.BlockAt(6, 64, 5))
+	})
 }
