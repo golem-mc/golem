@@ -29,7 +29,7 @@ func BenchmarkSoilToDirt(b *testing.B) {
 				for b.Loop() {
 					now++
 					w.SetBlock(x, y, z, tc.state)
-					p.scheduleSoil(registry.BlockOf(tc.state), x, y, z, now, tickPriorityNormal)
+					p.scheduleSoil(scheduledTick{pos: blockKey{x, y, z}, block: registry.BlockOf(tc.state), due: now})
 					changes, _, _, effects := p.Tick(now)
 					p.RecycleTickResults(changes, effects)
 				}

@@ -514,7 +514,8 @@ type tickKind uint8
 const (
 	blockTickKind tickKind = iota
 	fluidTickKind
-	pistonTickKind
+	pistonEventKind
+	pistonLandingKind
 	tickKinds
 )
 
@@ -522,8 +523,11 @@ func (t scheduledTick) kind() tickKind {
 	if t.fluid != 0 {
 		return fluidTickKind
 	}
-	if t.priority == tickPriorityEvent || t.priority == tickPriorityFinalize {
-		return pistonTickKind
+	switch t.priority {
+	case tickPriorityEvent:
+		return pistonEventKind
+	case tickPriorityFinalize:
+		return pistonLandingKind
 	}
 	return blockTickKind
 }
@@ -532,6 +536,11 @@ func (t *scheduledTick) before(other *scheduledTick) bool {
 	if t.due != other.due {
 		return t.due < other.due
 	}
+	return t.beforeDue(other)
+}
+
+// beforeDue compares eligible chunk heads. vanilla: ScheduledTick.INTRA_TICK_DRAIN_ORDER
+func (t *scheduledTick) beforeDue(other *scheduledTick) bool {
 	if t.priority != other.priority {
 		return t.priority < other.priority
 	}
@@ -562,20 +571,6 @@ func (q *tickQueue) pop() scheduledTick {
 	return t
 }
 
-func (q *tickQueue) remove(i int) scheduledTick {
-	h := *q
-	n := len(h) - 1
-	if n != i {
-		h[i], h[n] = h[n], h[i]
-		if !h.down(i, n) {
-			h.up(i)
-		}
-	}
-	t := h[n]
-	*q = h[:n]
-	return t
-}
-
 func (q tickQueue) init() {
 	for i := len(q)/2 - 1; i >= 0; i-- {
 		q.down(i, len(q))
@@ -593,8 +588,7 @@ func (q tickQueue) up(j int) {
 	}
 }
 
-func (q tickQueue) down(i0, n int) bool {
-	i := i0
+func (q tickQueue) down(i, n int) {
 	for {
 		j1 := 2*i + 1
 		if j1 >= n || j1 < 0 { // j1 < 0 after int overflow.
@@ -610,7 +604,6 @@ func (q tickQueue) down(i0, n int) bool {
 		q[i], q[j] = q[j], q[i]
 		i = j
 	}
-	return i > i0
 }
 
 // Physics is one world's block-update state: the scheduled-tick queues and the
@@ -652,6 +645,7 @@ type Physics struct {
 	// randomTickKeys is RandomTick's sort buffer, reused between ticks.
 	randomTickKeys []uint64
 	queues         [tickKinds]tickQueue
+	ready          [fluidTickKind + 1]dueTickQueue
 	// chunkIdx caches where each chunk's entries sit in each queue; see tickIndex.
 	chunkIdx    [tickKinds]tickIndex
 	blockBooked map[blockBook]bool
@@ -1318,6 +1312,28 @@ func (p *Physics) dropTickIndex(kind tickKind) {
 	}
 }
 
+func (p *Physics) hasDueTick(kind tickKind) bool {
+	queue := p.queues[kind]
+	return len(queue) != 0 && queue[0].due <= p.now ||
+		kind <= fluidTickKind && len(p.ready[kind].heads) != 0
+}
+
+func (p *Physics) popDueTick(kind tickKind, cur ChunkPos, hasCur bool) scheduledTick {
+	if kind <= fluidTickKind {
+		pending, ready := &p.queues[kind], &p.ready[kind]
+		// On-time live visits already have the drain order in the pending
+		// heap. Merge chunks when due times can differ or loaded orders tie.
+		if !ready.active && ((*pending)[0].due < p.now || (*pending)[0].seq < 0) {
+			p.dropTickIndex(kind)
+			ready.start(pending, p.now)
+		}
+		if ready.active {
+			return ready.pop(cur, hasCur)
+		}
+	}
+	return p.popTick(kind)
+}
+
 func (p *Physics) popTick(kind tickKind) scheduledTick {
 	p.dropTickIndex(kind)
 	return p.queues[kind].pop()
@@ -1360,7 +1376,11 @@ func (p *Physics) insertTick(t scheduledTick) bool {
 		if _, ok := p.finalizeSeq[t.pos]; ok {
 			return false
 		}
-		p.finalizeSeq[t.pos] = p.seq + 1
+		p.seq++
+		t.seq = p.seq
+		p.finalizeSeq[t.pos] = t.seq
+		p.pushTick(t)
+		return true
 	} else {
 		book := blockBook{t.pos, t.block}
 		if p.blockBooked[book] {
@@ -1368,8 +1388,10 @@ func (p *Physics) insertTick(t scheduledTick) bool {
 		}
 		p.blockBooked[book] = true
 	}
-	p.seq++
-	t.seq = p.seq
+	if t.seq >= 0 {
+		p.seq++
+		t.seq = p.seq
+	}
 	p.pushTick(t)
 	return true
 }
@@ -1474,6 +1496,7 @@ func (p *Physics) ScheduleBlockTicks(ticks BlockTicks, offX, offY, offZ int32) {
 		t.pos.x += offX
 		t.pos.y += offY
 		t.pos.z += offZ
+		t.seq = 0
 		if t.event == 0 {
 			p.bookTick(t)
 		} else {
@@ -1484,9 +1507,8 @@ func (p *Physics) ScheduleBlockTicks(ticks BlockTicks, offX, offY, offZ int32) {
 
 // schedulePistonEvent queues the piston's block event (extend, retract, or a
 // zero-tick circuit's abort over the retract; vanilla keeps one event per
-// block, replaced by position). It lands p.now + eventDelay out (this pass
-// inside the tick, the next when a landing queued it), at a priority after
-// every block tick of its game tick.
+// block, replaced by position). It runs in the block-event pass at
+// p.now + eventDelay, so an event queued by a landing waits until the next tick.
 func (p *Physics) schedulePistonEvent(x, y, z int32, dir int8, typ uint8) {
 	p.discardUnloadedTicks(p.w.takeUnloads())
 	key := blockKey{x, y, z}
@@ -1502,9 +1524,7 @@ func (p *Physics) schedulePistonEvent(x, y, z int32, dir int8, typ uint8) {
 }
 
 // schedulePistonFinalize queues a ride's landing, the block-entity tick the
-// game tick after the event that made it, at the block-entity priority after
-// every block tick and event. eventDelay being one during the landing is what
-// makes a same-tick abort wait for the next game tick.
+// game tick after the event that made it. Its pass follows piston events.
 func (p *Physics) schedulePistonFinalize(x, y, z int32, due int64) {
 	p.bookTick(scheduledTick{pos: blockKey{x, y, z}, block: registry.BlockMovingPiston, due: due, priority: tickPriorityFinalize})
 }
@@ -1596,23 +1616,22 @@ func (p *Physics) writeBlockShaped(x, y, z int32, state uint16, changes *[]Block
 }
 
 // setClient is setBlock's flag 2: recorded for clients but no neighbour update,
-// so the caller wakes exactly the neighbours it means to (how wire power walks
-// a line in vanilla order instead of fanning out). It returns whether the cell
-// changed.
-func (p *Physics) setClient(x, y, z int32, state uint16, changes *[]BlockChange) bool {
+// so the caller wakes exactly the neighbours it means to. It returns the old
+// state and whether the cell changed.
+func (p *Physics) setClient(x, y, z int32, state uint16, changes *[]BlockChange) (uint16, bool) {
 	old, ok := p.w.SwapBlock(x, y, z, state)
 	if !ok {
-		return false
+		return old, false
 	}
 	*changes = append(*changes, physicsChange(x, y, z, old, state))
-	return true
+	return old, true
 }
 
 // setClientShaped is setClient plus the shape pass every setBlock without flag
 // 16 runs (every flag-2 growth write), which an observer on the cell hears. An
 // unchanged cell runs no pass.
 func (p *Physics) setClientShaped(x, y, z int32, state uint16, changes *[]BlockChange) bool {
-	if !p.setClient(x, y, z, state, changes) {
+	if _, changed := p.setClient(x, y, z, state, changes); !changed {
 		return false
 	}
 	p.shapeUpdateNeighbors(x, y, z, changes)
@@ -1940,13 +1959,13 @@ func (p *Physics) updateAsNeighborBody(x, y, z int32, changes *[]BlockChange, pl
 	// vanilla: Block.updateFromNeighbourShapes, FarmlandBlock.updateShape, PathBlock.updateShape
 	if block == registry.BlockFarmland && (placed || from == [3]int32{0, 1, 0}) {
 		if !farmlandCanSurvive(p.w, x, y, z) {
-			p.scheduleSoil(registry.BlockFarmland, x, y, z, p.now+farmlandTickDelay, tickPriorityNormal)
+			p.scheduleSoil(scheduledTick{pos: blockKey{x, y, z}, block: registry.BlockFarmland, due: p.now + farmlandTickDelay})
 		}
 		return
 	}
 	if block == registry.BlockDirtPath && (placed || from == [3]int32{0, 1, 0}) {
 		if !dirtPathCanSurvive(p.w, x, y, z) {
-			p.scheduleSoil(registry.BlockDirtPath, x, y, z, p.now+dirtPathTickDelay, tickPriorityNormal)
+			p.scheduleSoil(scheduledTick{pos: blockKey{x, y, z}, block: registry.BlockDirtPath, due: p.now + dirtPathTickDelay})
 		}
 		return
 	}
@@ -1977,6 +1996,10 @@ func (p *Physics) updateAsNeighborBody(x, y, z int32, changes *[]BlockChange, pl
 		return
 	}
 	if neighbors {
+		// Trimming faces can write and wake a chain before this reaction.
+		if s := survivalOf[state]; s.kind == surviveVine || s.kind == surviveMultiface {
+			state = p.w.BlockAt(x, y, z)
+		}
 		p.redstoneNeighborChanged(x, y, z, state, changes, placed)
 	}
 }

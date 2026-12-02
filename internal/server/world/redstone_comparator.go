@@ -40,17 +40,30 @@ func (p *Physics) comparatorOutput(x, y, z int32) int {
 	return out
 }
 
+// NotifyBlockEntityChanged checks comparator neighbours as soon as a tag loads.
+// Call it after releasing the block entity lock, since a comparator reads its input.
+// vanilla: BlockEntity.setChanged
+func (p *Physics) NotifyBlockEntityChanged(x, y, z int32) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.w.comparatorBlocks.Load() != 0 && !IsKnownAirState(p.w.BlockAt(x, y, z)) {
+		p.analogOutputChanged(x, y, z, p.w.timeWorld().worldAge.Load())
+	}
+}
+
 // analogOutputChanged wakes comparators beside a position or beyond a conductor
 // next to it. tick is the base of the comparator's delay.
 // vanilla: Level.updateNeighbourForOutputSignal
 func (p *Physics) analogOutputChanged(x, y, z int32, tick int64) {
 	for _, d := range []int{dirNorth, dirSouth, dirEast, dirWest} {
-		nx, ny, nz := x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2]
-		if p.wakeReadingComparator(nx, ny, nz, tick) {
+		nx, nz := x+dirDelta[d][0], z+dirDelta[d][2]
+		state := p.w.BlockAt(nx, y, nz)
+		if p.wakeReadingComparator(nx, y, nz, state, tick) {
 			continue
 		}
-		if p.w.ConductorAt(nx, ny, nz) {
-			p.wakeReadingComparator(nx+dirDelta[d][0], ny+dirDelta[d][1], nz+dirDelta[d][2], tick)
+		if p.w.conductorState(nx, y, nz, state) {
+			nx, nz = nx+dirDelta[d][0], nz+dirDelta[d][2]
+			p.wakeReadingComparator(nx, y, nz, p.w.BlockAt(nx, y, nz), tick)
 		}
 	}
 }
@@ -98,8 +111,7 @@ func (p *Physics) containerRemoved(x, y, z int32, oldState, newState uint16) {
 
 // wakeReadingComparator asks a comparator at the position to re-check,
 // reporting whether there was one.
-func (p *Physics) wakeReadingComparator(x, y, z int32, tick int64) bool {
-	state := p.w.BlockAt(x, y, z)
+func (p *Physics) wakeReadingComparator(x, y, z int32, state uint16, tick int64) bool {
 	if registry.BlockOf(state) != registry.BlockComparator {
 		return false
 	}
@@ -117,7 +129,7 @@ func (p *Physics) comparatorInput(x, y, z int32, f int) int {
 	if out, ok := p.analogOutputOf(istate, ix, iy, iz, blocklogic.Opposite(f)); ok {
 		return out
 	}
-	in := p.repeaterInput(x, y, z, f)
+	in := p.diodeInput(ix, iy, iz, istate, blocklogic.Opposite(f))
 	if in < 15 && p.w.conductorState(ix, iy, iz, istate) {
 		jx, jy, jz := ix+dirDelta[f][0], iy+dirDelta[f][1], iz+dirDelta[f][2]
 		jstate := p.w.BlockAt(jx, jy, jz)

@@ -11,8 +11,7 @@ import (
 
 // signalThrough returns the weak signal the block delivers through its face d.
 // vanilla: BlockState.getSignal (direction turned around)
-func (p *Physics) signalThrough(x, y, z int32, d int) int {
-	state := p.w.BlockAt(x, y, z)
+func (p *Physics) signalThrough(x, y, z int32, state uint16, d int) int {
 	kind := signalKindOf(state)
 	var s int
 	switch kind {
@@ -164,8 +163,7 @@ func (p *Physics) signalThroughState(kind signalKind, state uint16, d int) int {
 // directThrough returns the strong signal the block delivers through its face
 // d; only the faces a block strongly powers answer.
 // vanilla: BlockState.getDirectSignal
-func (p *Physics) directThrough(x, y, z int32, d int) int {
-	state := p.w.BlockAt(x, y, z)
+func (p *Physics) directThrough(x, y, z int32, state uint16, d int) int {
 	kind := signalKindOf(state)
 	switch kind {
 	case kindWire:
@@ -258,7 +256,7 @@ func attachedFace(state uint16) int {
 // vanilla: Level.getSignal
 func (p *Physics) signalAt(x, y, z int32, d int) int {
 	gx, gy, gz := x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2]
-	return p.signalThrough(gx, gy, gz, blocklogic.Opposite(d))
+	return p.signalThrough(gx, gy, gz, p.w.BlockAt(gx, gy, gz), blocklogic.Opposite(d))
 }
 
 // directAt returns the strong signal the neighbour in direction d delivers
@@ -266,7 +264,7 @@ func (p *Physics) signalAt(x, y, z int32, d int) int {
 // vanilla: Level.getDirectSignal
 func (p *Physics) directAt(x, y, z int32, d int) int {
 	gx, gy, gz := x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2]
-	return p.directThrough(gx, gy, gz, blocklogic.Opposite(d))
+	return p.directThrough(gx, gy, gz, p.w.BlockAt(gx, gy, gz), blocklogic.Opposite(d))
 }
 
 // directSignalTo returns the strongest signal the six neighbours deliver into

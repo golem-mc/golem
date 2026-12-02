@@ -2,48 +2,60 @@ package world
 
 import "github.com/golem-mc/golem/registry"
 
-// vanilla: ServerLevel.tick
 func (p *Physics) runScheduledTicks(changes *[]BlockChange, falls *[]FallingSpawn, primes *[]TNTPrime) {
-	p.collectDueTicks(blockTickKind, maxBlockTicksPerTick)
-	for p.nextCollected < len(p.collected) {
-		next := p.collected[p.nextCollected]
-		p.nextCollected++
-		if len(p.willTick) != 0 {
-			delete(p.willTick, blockBook{next.pos, next.block})
-		}
-		p.runBlockTick(next, changes, falls, primes)
-	}
-	p.collected, p.nextCollected = p.collected[:0], 0
-
-	p.collectDueTicks(fluidTickKind, maxFluidTicksPerTick)
-	for p.nextCollected < len(p.collected) {
-		next := p.collected[p.nextCollected]
-		p.nextCollected++
+	for next := range p.dueVisits {
 		x, y, z := next.pos.x, next.pos.y, next.pos.z
 		state := p.w.BlockAt(x, y, z)
-		// vanilla: ServerLevel.tickFluid
 		if int(state) >= registry.StateCount {
 			continue
 		}
-		if fs := fluidHolding(state); fs.kind != fluidNone && fluidTypeOf(fs) == next.fluid {
-			p.fluidTick(x, y, z, state, fs, changes)
+		switch next.kind() {
+		case fluidTickKind:
+			// A stale visit spends the budget too.
+			// vanilla: ServerLevel.tickFluid, LevelTicks.collectTicks
+			if fs := fluidHolding(state); fs.kind != fluidNone && fluidTypeOf(fs) == next.fluid {
+				p.fluidTick(x, y, z, state, fs, changes)
+			}
+		case pistonEventKind:
+			p.pistonEventTick(x, y, z, state, next.event, changes)
+		default:
+			p.runBlockTick(next, state, changes, falls, primes)
 		}
 	}
-	p.collected, p.nextCollected = p.collected[:0], 0
+}
+
+// dueVisits collects each scheduled pass before dispatching it. A block can
+// book another visit while its collected tick is still waiting to run.
+// vanilla: ServerLevel.tick, LevelTicks.collectTicks, LevelTicks.runCollectedTicks
+func (p *Physics) dueVisits(yield func(scheduledTick) bool) {
+	for kind, budget := range [...]int{blockTickKind: maxBlockTicksPerTick, fluidTickKind: maxFluidTicksPerTick} {
+		p.collectDueTicks(tickKind(kind), budget)
+		for p.nextCollected < len(p.collected) {
+			next := p.collected[p.nextCollected]
+			p.nextCollected++
+			if len(p.willTick) != 0 {
+				delete(p.willTick, blockBook{next.pos, next.block})
+			}
+			if !yield(next) {
+				clear(p.willTick)
+				p.collected, p.nextCollected = p.collected[:0], 0
+				return
+			}
+		}
+		p.collected, p.nextCollected = p.collected[:0], 0
+	}
 
 	// Piston block events can enqueue more events for this drain.
-	for {
-		next, ok := p.popDueTick(pistonTickKind)
-		if !ok {
-			break
-		}
-		p.forgetBooking(next)
-		if next.priority == tickPriorityFinalize {
-			p.runBlockTick(next, changes, falls, primes)
-		} else {
-			x, y, z := next.pos.x, next.pos.y, next.pos.z
-			if state := p.w.BlockAt(x, y, z); int(state) < registry.StateCount {
-				p.pistonEventTick(x, y, z, state, next.event, changes)
+	// Their moving block entities finish after the events.
+	for kind := pistonEventKind; kind < tickKinds; kind++ {
+		for p.hasDueTick(kind) {
+			next := p.popTick(kind)
+			if !p.tickRunnable(next) {
+				continue
+			}
+			p.forgetBooking(next)
+			if !yield(next) {
+				return
 			}
 		}
 	}
@@ -52,39 +64,39 @@ func (p *Physics) runScheduledTicks(changes *[]BlockChange, falls *[]FallingSpaw
 // collectDueTicks releases each selected booking before any visit runs.
 // vanilla: LevelTicks.collectTicks, LevelChunkTicks.poll
 func (p *Physics) collectDueTicks(kind tickKind, limit int) {
-	for len(p.collected) < limit {
-		next, ok := p.popDueTick(kind)
-		if !ok {
-			break
+	var cur ChunkPos
+	var hasCur bool
+	for len(p.collected) < limit && p.hasDueTick(kind) {
+		next := p.popDueTick(kind, cur, hasCur)
+		if !p.tickRunnable(next) {
+			continue
 		}
+		cur, hasCur = next.chunkPos(), true
 		if next.event == survivalTickEvent {
 			next.fall = p.fallBooked[next.pos]
 		}
 		p.forgetBooking(next)
 		p.collected = append(p.collected, next)
 	}
+	p.ready[kind].finish(&p.queues[kind])
 }
 
-func (p *Physics) popDueTick(kind tickKind) (scheduledTick, bool) {
-	for len(p.queues[kind]) != 0 && p.queues[kind][0].due <= p.now {
-		next := p.popTick(kind)
-		if p.tickCancelled(next) {
-			delete(p.cancelled, next.seq)
-			continue
-		}
-		if !p.chunkTicksNow(next.pos.x, next.pos.z) {
-			p.park(next)
-			continue
-		}
-		return next, true
+func (p *Physics) tickRunnable(t scheduledTick) bool {
+	if p.tickCancelled(t) {
+		delete(p.cancelled, t.seq)
+		return false
 	}
-	return scheduledTick{}, false
+	if !p.chunkTicksNow(t.pos.x, t.pos.z) {
+		p.park(t)
+		return false
+	}
+	return true
 }
 
-func (p *Physics) runBlockTick(next scheduledTick, changes *[]BlockChange, falls *[]FallingSpawn, primes *[]TNTPrime) {
+func (p *Physics) runBlockTick(next scheduledTick, state uint16, changes *[]BlockChange, falls *[]FallingSpawn, primes *[]TNTPrime) {
 	x, y, z := next.pos.x, next.pos.y, next.pos.z
-	state := p.w.BlockAt(x, y, z)
-	if int(state) >= registry.StateCount || registry.BlockOf(state) != next.block {
+	// vanilla: ServerLevel.tickBlock
+	if registry.BlockOf(state) != next.block {
 		return
 	}
 	switch next.event {

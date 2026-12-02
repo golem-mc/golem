@@ -375,8 +375,7 @@ func (p *Physics) setCrafterTriggered(x, y, z int32, triggered bool) {
 // block. placed marks the visit for the block whose own cell just changed,
 // which vanilla's neighbour pass never gives the written block; a case that
 // reads no power at placement ignores it.
-func (p *Physics) redstoneNeighborChanged(x, y, z int32, state uint16, changes *[]BlockChange, placed bool) {
-	cur := p.w.BlockAt(x, y, z)
+func (p *Physics) redstoneNeighborChanged(x, y, z int32, cur uint16, changes *[]BlockChange, placed bool) {
 	kind := reactKindOf(cur)
 	if placed {
 		// Own-cell visit decisions from the 26.3 classes' onPlace:
@@ -410,10 +409,10 @@ func (p *Physics) redstoneNeighborChanged(x, y, z int32, state uint16, changes *
 	switch kind {
 	case reactWire:
 		if !p.wireCanSurvive(x, y, z) {
-			p.dropBlock(x, y, z, state, changes)
+			p.dropBlock(x, y, z, cur, changes)
 			return
 		}
-		p.wireUpdatePower(x, y, z, changes)
+		p.wireUpdatePower(x, y, z, cur, changes)
 	case reactTorch:
 		lit := registry.StateLit(cur)
 		block := registry.BlockOf(cur)
@@ -425,16 +424,17 @@ func (p *Physics) redstoneNeighborChanged(x, y, z int32, state uint16, changes *
 		// survival check runs here before the powered family re-reads its
 		// power.
 		// vanilla: BaseRailBlock.neighborChanged, PoweredRailBlock.updateState
-		if !canSurvive(p.w, x, y, z, state) {
-			p.dropBlock(x, y, z, state, changes)
+		if !canSurvive(p.w, x, y, z, cur) {
+			p.dropBlock(x, y, z, cur, changes)
 			return
 		}
-		p.railUpdatePowered(x, y, z, changes)
+		p.railUpdatePowered(x, y, z, cur, changes)
 	case reactRepeater:
-		if p.repeaterLocked(x, y, z, facingOfState(cur)) {
+		facing := facingOfState(cur)
+		if p.repeaterLocked(x, y, z, facing) {
 			return
 		}
-		p.repeaterCheckTickOnNeighbor(x, y, z, registry.StatePowered(cur), repeaterDelayOf(cur), facingOfState(cur))
+		p.repeaterCheckTickOnNeighbor(x, y, z, registry.StatePowered(cur), repeaterDelayOf(cur), facing)
 	case reactComparator:
 		p.comparatorCheckTickOnNeighbor(x, y, z, cur, p.now)
 	case reactLamp:
@@ -510,7 +510,7 @@ func (p *Physics) redstoneNeighborChanged(x, y, z int32, state uint16, changes *
 			}
 			p.setShelfState(x, y, z, want, changes)
 			if powered {
-				p.shelfPowerUp(x, y, z, state, changes)
+				p.shelfPowerUp(x, y, z, cur, changes)
 			} else {
 				p.shelfPowerDownNeighbors(x, y, z, facingOfState(cur), changes)
 			}
@@ -562,7 +562,7 @@ func (p *Physics) redstoneNeighborChanged(x, y, z int32, state uint16, changes *
 		}
 	case reactCommandBlock:
 		// vanilla: CommandBlock.neighborChanged
-		p.commandBlockPowerChanged(x, y, z, registry.BlockOf(cur), state)
+		p.commandBlockPowerChanged(x, y, z, registry.BlockOf(cur), cur)
 	case reactStructureBlock:
 		p.structureBlockPowerChanged(x, y, z)
 	case reactTestBlock:
@@ -667,7 +667,7 @@ func (p *Physics) shapeUpdateBody(x, y, z int32, d [3]int32, changes *[]BlockCha
 		// Vanilla's shape-update direction points from the updated block toward
 		// the changed one (BlockBehaviour.updateNeighbourShapes); the walk
 		// delta points the other way.
-		p.wireUpdateShape(x, y, z, blocklogic.Opposite(directionOf(d)), changes)
+		p.wireUpdateShape(x, y, z, state, blocklogic.Opposite(directionOf(d)), changes)
 		return
 	}
 	if block.InTag(registry.TagIDCampfires) {

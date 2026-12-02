@@ -931,10 +931,11 @@ func (ws worldScope) SetBlockTagged(x, y, z int32, state uint16, defined map[str
 	if !hasTag {
 		return true
 	}
-	previousAuto := commandBlockAutoAt(w, x, y, z)
-	w.SetBlockEntityTag(x, y, z, entityType, tag)
-	ws.srv.markChanged(w, x, y, z)
-	ws.srv.commandBlockTagLoaded(w, x, y, z, previousAuto)
+	if tell := ws.applyCellTag(x, y, z, entityType, tag, false); tell != nil {
+		tell()
+	} else {
+		ws.srv.markChanged(w, x, y, z)
+	}
 	if deferWake {
 		ws.srv.blockPlacedWake(w, x, y, z, old)
 	}
@@ -952,7 +953,7 @@ func (ws worldScope) retagBlockEntity(x, y, z int32, state uint16, tag nbt.Compo
 	if !hasEntity {
 		return false
 	}
-	tell := ws.applyCellTag(x, y, z, entityType, tag)
+	tell := ws.applyCellTag(x, y, z, entityType, tag, false)
 	if tell == nil {
 		return false
 	}
@@ -960,24 +961,33 @@ func (ws worldScope) retagBlockEntity(x, y, z int32, state uint16, tag nbt.Compo
 	return true
 }
 
-// applyCellTag loads the command's tag into one block's entity, returning a
-// func telling clients of the block entity packet, nil if nothing changed
-// (an unchanged cell's success test). Batches (fill, clone) run every tell
-// after the block changes reach clients, since a client drops block entity
-// data for a block it has not been told of. An always-active tag's run is
-// booked here, inside the batch before its later neighbour updates, where
-// vanilla also loads the tag per cell.
-// vanilla: CommandBlockEntity.loadAdditional, CommandBlockEntity.setAutomatic
-func (ws worldScope) applyCellTag(x, y, z int32, entityType string, tag nbt.CompoundTag) func() {
+// applyCellTag loads a block entity's tag and returns its client update, or
+// nil for an unchanged command tag. Batches send the update after the block
+// states. Templates also defer comparator checks until all cells are placed.
+// vanilla: BlockInput.place, StructureTemplate.placeInWorld
+func (ws worldScope) applyCellTag(x, y, z int32, entityType string, tag nbt.CompoundTag, template bool) func() {
 	w := ws.in().w
 	before, _ := w.BlockEntityTag(x, y, z)
 	previousAuto := commandBlockAutoAt(w, x, y, z)
 	w.SetBlockEntityTag(x, y, z, entityType, tag)
 	after, _ := w.BlockEntityTag(x, y, z)
-	if reflect.DeepEqual(before, after) {
+	changed := !reflect.DeepEqual(before, after)
+	if !changed && !template {
 		return nil
 	}
-	ws.srv.commandBlockTagLoaded(w, x, y, z, previousAuto)
+	if changed {
+		ws.srv.commandBlockTagLoaded(w, x, y, z, previousAuto)
+	}
+	p := ws.srv.physicsFor(w)
+	if template {
+		return func() {
+			p.NotifyBlockEntityChanged(x, y, z)
+			if changed {
+				ws.srv.markChanged(w, x, y, z)
+			}
+		}
+	}
+	p.NotifyBlockEntityChanged(x, y, z)
 	return func() { ws.srv.markChanged(w, x, y, z) }
 }
 
@@ -1097,7 +1107,7 @@ func (ws worldScope) FillCells(changes []world.BlockChange, accept func(x, y, z 
 				resetFillBlockEntity(s, w, ch.X, ch.Y, ch.Z, ch.State)
 			}
 			if hasEntity {
-				if tell := ws.applyCellTag(ch.X, ch.Y, ch.Z, entityType, tag); tell != nil {
+				if tell := ws.applyCellTag(ch.X, ch.Y, ch.Z, entityType, tag, false); tell != nil {
 					affected = true
 					tells = append(tells, tell)
 				}
@@ -1115,7 +1125,7 @@ func (ws worldScope) FillCells(changes []world.BlockChange, accept func(x, y, z 
 			s.replaceBlockEntity(w, ch.X, ch.Y, ch.Z, old, ch.State)
 		}
 		if hasEntity {
-			if tell := ws.applyCellTag(ch.X, ch.Y, ch.Z, entityType, tag); tell != nil {
+			if tell := ws.applyCellTag(ch.X, ch.Y, ch.Z, entityType, tag, false); tell != nil {
 				tells = append(tells, tell)
 			}
 		}
@@ -1315,7 +1325,7 @@ func (ws worldScope) CloneCells(changes []world.BlockChange, tags []nbt.Compound
 		}
 		if tag != nil {
 			if entityType, hasEntity := blockEntityTypeOf(ch.State); hasEntity {
-				if tell := ws.applyCellTag(ch.X, ch.Y, ch.Z, entityType, tag); tell != nil {
+				if tell := ws.applyCellTag(ch.X, ch.Y, ch.Z, entityType, tag, false); tell != nil {
 					tells = append(tells, tell)
 				}
 			}
@@ -1468,9 +1478,7 @@ func (ws worldScope) writePlacement(changes []world.BlockChange, extras world.Pl
 		x, _ := nbt.IntField(tag, "x")
 		y, _ := nbt.IntField(tag, "y")
 		z, _ := nbt.IntField(tag, "z")
-		if tell := ws.applyCellTag(x, y, z, string(id), tag); tell != nil {
-			tells = append(tells, tell)
-		}
+		tells = append(tells, ws.applyCellTag(x, y, z, string(id), tag, true))
 	}
 	for _, tell := range tells {
 		tell()
@@ -1554,9 +1562,7 @@ func (ws worldScope) PlaceTemplate(t *world.PlacedTemplate, strict bool) {
 			if world.RandomizableContainerEntity(entityType) {
 				tags[i]["LootTableSeed"] = nbt.Long(t.Loot.NextLong())
 			}
-			if tell := ws.applyCellTag(x, y, z, entityType, tags[i]); tell != nil {
-				tells = append(tells, tell)
-			}
+			tells = append(tells, ws.applyCellTag(x, y, z, entityType, tags[i], true))
 		}
 		fluids.Placed([3]int32{x, y, z}, ch.State, before, waterlog)
 	}

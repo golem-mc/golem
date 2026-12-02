@@ -294,10 +294,10 @@ func soilTickRow(w *World, p *Physics, z int32) {
 		w.SetBlock(x, y, z, registry.BlockDirtPath.DefaultState())
 	}
 	p.mu.Lock()
-	p.scheduleSoil(registry.BlockFarmland, 8, y, z, 5, tickPriorityNormal)
-	p.scheduleSoil(registry.BlockDirtPath, 9, y, z, 5, tickPriorityVeryHigh)
-	p.scheduleSoil(registry.BlockDirtPath, 10, y, z, 5, 2)
-	p.scheduleSoil(registry.BlockDirtPath, 11, y, z, 5, tickPriorityNormal)
+	p.scheduleSoil(scheduledTick{pos: blockKey{8, y, z}, block: registry.BlockFarmland, due: 5})
+	p.scheduleSoil(scheduledTick{pos: blockKey{9, y, z}, block: registry.BlockDirtPath, due: 5, priority: tickPriorityVeryHigh})
+	p.scheduleSoil(scheduledTick{pos: blockKey{10, y, z}, block: registry.BlockDirtPath, due: 5, priority: 2})
+	p.scheduleSoil(scheduledTick{pos: blockKey{11, y, z}, block: registry.BlockDirtPath, due: 5})
 	p.mu.Unlock()
 	w.SetBlock(8, y, z, registry.BlockDirtPath.DefaultState())
 }

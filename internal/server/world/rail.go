@@ -338,19 +338,18 @@ func (p *Physics) railBlockUpdate(x, y, z int32, state uint16, placed bool, old 
 		// pass, so only they pop when unsupported; a plain rail waits for a
 		// neighbour change.
 		// vanilla: BaseRailBlock.updateState
-		if straightRailBlocks[registry.BlockOf(state)] && p.supportCheck(x, y, z, p.w.BlockAt(x, y, z), anyDirection, changes) {
+		cur := p.w.BlockAt(x, y, z)
+		if straightRailBlocks[registry.BlockOf(state)] && p.supportCheck(x, y, z, cur, anyDirection, changes) {
 			return
 		}
-		p.railUpdatePowered(x, y, z, changes)
+		p.railUpdatePowered(x, y, z, cur, changes)
 		// A detector rail landing under a cart takes its press, as its onPlace
 		// does after the shape pass.
 		// vanilla: DetectorRailBlock.onPlace
 		p.detectorRailCheckPressed(x, y, z, changes)
 		return
 	}
-	if poweredRailBlocks[registry.BlockOf(state)] {
-		p.railUpdatePowered(x, y, z, changes)
-	}
+	p.railUpdatePowered(x, y, z, state, changes)
 	if registry.BlockOf(state) != registry.BlockRail ||
 		!registry.IsRedstoneSignalSourceState(old) ||
 		p.railPotentialConnections(x, y, z) != 3 {
