@@ -181,3 +181,21 @@ func TestHopperSeesMidTickVehiclesAndItems(t *testing.T) {
 		})
 	}
 }
+
+func TestColumnKeyDistinct(t *testing.T) {
+	xs := []int32{-30_000_000, -1, 0, 1, 30_000_000}
+	ys := []int32{-2048, -64, -1, 0, 1, 319, 2047}
+	zs := []int32{-30_000_000, -1, 0, 1, 30_000_000}
+	seen := make(map[uint64][3]int32, len(xs)*len(ys)*len(zs))
+	for _, x := range xs {
+		for _, y := range ys {
+			for _, z := range zs {
+				k := columnKey(x, y, z)
+				if prev, dup := seen[k]; dup {
+					t.Fatalf("columnKey(%d,%d,%d) collided with %v (%#x)", x, y, z, prev, k)
+				}
+				seen[k] = [3]int32{x, y, z}
+			}
+		}
+	}
+}
