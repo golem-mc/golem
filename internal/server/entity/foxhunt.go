@@ -551,13 +551,16 @@ func (m *Mob) foxFinishMeal(events []MobEvent) []MobEvent {
 	foodSound := m.consumeSoundEvent(cons.Sound, 1, 1+0.4*(m.Rand.Float32()-m.Rand.Float32()))
 	foodSound.Unmuted = true
 	events = append(events, foodSound)
-	meal := rules.ConsumeOn(m, cons.Effects, m.Rand)
+	meal := rules.ConsumeOn(m, cons.Effects, m.Rand.Float32)
 	for _, change := range meal.Changes {
 		events = append(events, MobEvent{Mob: m, Kind: MobEffectChanged, EffectChange: change})
 	}
-	for _, sound := range meal.Sounds {
+	for _, action := range meal.WorldActions {
+		if action.Type != registry.PlaySound {
+			continue
+		}
 		// vanilla: PlaySoundConsumeEffect.apply calls Level.playSound directly.
-		effectSound := m.consumeSoundEvent(sound, 1, 1)
+		effectSound := m.consumeSoundEvent(action.Sound, 1, 1)
 		effectSound.Unmuted = true
 		// vanilla: PlaySoundConsumeEffect.apply passes user.blockPosition().
 		effectSound.Centred = true

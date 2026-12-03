@@ -1112,9 +1112,13 @@ func (k *trackedKind[B, S]) teleport(s *Server, b B, set func()) {
 	mu := k.lock(s)
 	mu.Lock()
 	set()
+	k.markTeleportedLocked(s, b)
+	mu.Unlock()
+}
+
+func (k *trackedKind[B, S]) markTeleportedLocked(s *Server, b B) {
 	k.invalidatePistonGrid(s, b)
 	k.track(b).teleported = true
-	mu.Unlock()
 }
 
 // rotate turns a body with set, run under the kind's lock, and marks it for

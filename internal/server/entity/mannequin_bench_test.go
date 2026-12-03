@@ -18,8 +18,8 @@ func BenchmarkMannequinArmoredHurt(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		m.Health, m.InvulnerableTime = MannequinHealth, 0
-		landed, softened, died := m.HurtBy(4, registry.DamageTypeLava, false)
-		if !landed || softened || died || m.Health >= MannequinHealth {
+		hurt := m.HurtBy(4, registry.DamageTypeLava, false)
+		if !hurt.Landed || hurt.Softened || hurt.Died || m.Health >= MannequinHealth {
 			b.Fatal("lava hurt did not land")
 		}
 	}

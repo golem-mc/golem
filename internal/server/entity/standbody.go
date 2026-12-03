@@ -30,10 +30,10 @@ func (s *StandBody) Push(vx, vy, vz float64) {
 
 // KnockbackAlong is LivingEntity.knockback along the attacker's yaw: halve
 // the old velocity, add the push along the facing, and lift a grounded
-// body, capped at 0.4. Bodies have no knockback resistance.
-// vanilla: LivingEntity.knockback, ArmorStand.createAttributes
-func (s *StandBody) KnockbackAlong(yaw, power float64) {
-	if power <= 0 {
+// body, capped at 0.4. scale is rules.KnockbackScale of the body's attributes.
+// vanilla: LivingEntity.knockback
+func (s *StandBody) KnockbackAlong(yaw, power, scale float64) {
+	if power *= scale; power <= 0 {
 		return
 	}
 	ux, uz := rules.KnockbackFacing(yaw)
@@ -49,8 +49,8 @@ func (s *StandBody) knockbackVelocity(ux, uz, power float64) {
 }
 
 // KnockbackFrom shoves the body away from a source position.
-func (s *StandBody) KnockbackFrom(x, z, power float64) {
-	if power <= 0 {
+func (s *StandBody) KnockbackFrom(x, z, power, scale float64) {
+	if power *= scale; power <= 0 {
 		return
 	}
 	dx, dz := x-s.X, z-s.Z

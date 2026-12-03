@@ -174,21 +174,35 @@ func (m *Mannequin) InvulnerableTo(damageType registry.DamageType, creative bool
 // which tells no damage event and no hurt sound; died when Health reached 0.
 // vanilla: LivingEntity.hurtServer, actuallyHurt
 func (m *Mannequin) Hurt(amount float64, bypassesCooldown bool) (landed, softened, died bool) {
-	return m.HurtBy(amount, registry.DamageTypeGeneric, bypassesCooldown)
+	hurt := m.HurtBy(amount, registry.DamageTypeGeneric, bypassesCooldown)
+	return hurt.Landed, hurt.Softened, hurt.Died
+}
+
+// MannequinHurt records a hit's effect on health before death protection.
+type MannequinHurt struct {
+	Landed, Softened, Died bool
+	Taken                  float64
+	Protection             *MannequinDeathProtection
+}
+
+// MannequinDeathProtection identifies the spent equipment slot and its world effects.
+type MannequinDeathProtection struct {
+	Slot         int
+	WorldActions []registry.ConsumeEffect
 }
 
 // HurtBy lands typed damage after the hurt window, armor, resistance and absorption.
-func (m *Mannequin) HurtBy(amount float64, typ registry.DamageType, bypassesCooldown bool) (landed, softened, died bool) {
+func (m *Mannequin) HurtBy(amount float64, typ registry.DamageType, bypassesCooldown bool) (out MannequinHurt) {
 	if m.Dead || m.Dying() || m.RefusesEffectDamage(typ) {
-		return false, false, false
+		return out
 	}
 	amount = max(amount, 0)
 	if m.InvulnerableTime > hurtCooldown && !bypassesCooldown {
 		if amount <= m.LastHurt {
-			return false, false, false
+			return out
 		}
 		amount, m.LastHurt = amount-m.LastHurt, amount
-		softened = true
+		out.Softened = true
 	} else {
 		m.LastHurt = amount
 		m.InvulnerableTime = invulnerableTime
@@ -202,11 +216,41 @@ func (m *Mannequin) HurtBy(amount float64, typ registry.DamageType, bypassesCool
 	}
 	amount = m.hurtAfterEffects(amount, typ)
 	// LivingEntity's health and damage are floats, including successive hurts.
-	m.SetHealth(float64(max(float32(m.Health)-float32(amount), 0)))
-	if m.Dying() {
+	health := float64(max(float32(m.Health)-float32(amount), 0))
+	out.Landed, out.Taken = true, m.Health-health
+	m.SetHealth(health)
+	if !m.Dying() {
+		return out
+	}
+	out.Protection = m.totemSave(typ)
+	if out.Protection == nil {
+		out.Died = true
 		m.Pose = protocol.PoseDying // vanilla: LivingEntity.die
 	}
-	return true, softened, m.Dying()
+	return out
+}
+
+// totemSave spends a held death-protection item, leaving one health and the
+// item's death effects.
+// vanilla: LivingEntity.checkTotemDeathProtection
+func (m *Mannequin) totemSave(typ registry.DamageType) *MannequinDeathProtection {
+	hand, death := rules.TotemHand(typ, m.MainHand, m.OffHand)
+	if hand < 0 {
+		return nil
+	}
+	slot := protocol.EquipMainHand
+	held := &m.MainHand
+	if hand != protocol.HandMain {
+		slot = protocol.EquipOffHand
+		held = &m.OffHand
+	}
+	if held.Count--; held.Count <= 0 {
+		*held = protocol.ItemStack{}
+	}
+	m.SyncEquipmentModifiers()
+	m.SetHealth(1)
+	consumed := rules.ConsumeOn(&m.LivingEffects, death, rand.Float32)
+	return &MannequinDeathProtection{Slot: slot, WorldActions: consumed.WorldActions}
 }
 
 // MannequinDeathTicks is how long a dead mannequin lies before it is
