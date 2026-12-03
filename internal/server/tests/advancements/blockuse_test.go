@@ -82,6 +82,57 @@ func TestPackBlockUseAndEnderEyeAdvancements(t *testing.T) {
 	}
 }
 
+// TestPackBlockUseTransformations checks both block states of a tool use.
+// vanilla: BlockTransformer.transformBlock, ServerPlayerGameMode.useItemOn
+func TestPackBlockUseTransformations(t *testing.T) {
+	cfg, data := packConfig(t)
+	blocks := []string{"dirt", "farmland", "dirt_path"}
+	for _, block := range blocks {
+		writePackFile(t, filepath.Join(data, "pk", "advancement", block+".json"), `{"criteria":{"used":{"trigger":"minecraft:item_used_on_block",`+
+			`"conditions":{"location":{"type":"minecraft:location_check","predicate":{"block":{"blocks":"minecraft:`+block+`"}}}}}}}`)
+	}
+	srv, c := joinOp(t, cfg, "Packer")
+	servertest.HoldTicks(t, srv)
+	pos := srv.PlayerPosition("Packer")
+	x, y, z := rules.BlockOf(pos.X)+2, rules.BlockOf(pos.Y), rules.BlockOf(pos.Z)
+	srv.SetBlock(x, y+1, z, registry.BlockAir.DefaultState())
+	obtained := func(block string) bool { return srv.AdvancementObtained("Packer", "pk:"+block, "used") }
+
+	for _, tc := range []struct {
+		name, item, result string
+		face               int32
+	}{
+		{"till", "iron_hoe", "farmland", protocol.FaceTop},
+		{"flatten", "iron_shovel", "dirt_path", protocol.FaceTop},
+		{"refused hoe", "iron_hoe", "dirt", protocol.FaceBottom},
+		{"refused shovel", "iron_shovel", "dirt", protocol.FaceBottom},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c.ChatCommand("advancement revoke @s everything")
+			c.Settle()
+			for _, block := range blocks {
+				if obtained(block) {
+					t.Fatalf("pk:%s is still obtained after revocation", block)
+				}
+			}
+			srv.SetBlock(x, y, z, registry.BlockDirt.DefaultState())
+			give(srv, t, "Packer", tc.item)
+			c.PlaceBlock(x, y, z, tc.face)
+			c.Settle()
+
+			if got := srv.BlockAt(x, y, z); got != servertest.BlockState(t, "minecraft:"+tc.result) {
+				t.Fatalf("clicked block is %s, want %s", registry.BlockOf(got).Name(), tc.result)
+			}
+			for _, block := range blocks {
+				want := tc.face == protocol.FaceTop && (block == "dirt" || block == tc.result)
+				if got := obtained(block); got != want {
+					t.Errorf("pk:%s obtained = %t, want %t", block, got, want)
+				}
+			}
+		})
+	}
+}
+
 // TestPackBlockUseInteractions checks each criterion independently for the
 // block's item use and its main-hand fallback.
 // vanilla: ServerPlayerGameMode.useItemOn, ServerGamePacketListenerImpl.handleUseItemOn

@@ -268,19 +268,19 @@ func (s *Server) tellBeaconLevels(w *world.World, x, y, z int32, levels int) {
 
 // constructedBeacon fires construct_beacon for players in the box around a
 // newly active beacon: 10 blocks sideways, 5 above, 9 below.
-// vanilla: BeaconBlockEntity.tick
+// vanilla: BeaconBlockEntity.tick, EntitySelector.NO_SPECTATORS
 func (s *Server) constructedBeacon(w *world.World, x, y, z, levels int32) {
+	lo := [3]float64{float64(x) - 10, float64(y) - 9, float64(z) - 10}
+	hi := [3]float64{float64(x) + 10, float64(y) + 5, float64(z) + 10}
 	s.mu.RLock()
 	clients := s.clientsLocked()
 	s.mu.RUnlock()
 	for _, c := range clients {
-		if c.theWorld() != w {
+		if c.theWorld() != w || c.player.GameMode() == protocol.GameModeSpectator {
 			continue
 		}
 		b := c.bodyBox()
-		if b[3] >= float64(x)-10 && b[0] <= float64(x)+10 &&
-			b[4] >= float64(y)-9 && b[1] <= float64(y)+5 &&
-			b[5] >= float64(z)-10 && b[2] <= float64(z)+10 {
+		if rules.BoxesIntersect(lo, hi, [3]float64{b[0], b[1], b[2]}, [3]float64{b[3], b[4], b[5]}) {
 			c.constructBeaconAdvancements(levels)
 		}
 	}

@@ -65,12 +65,9 @@ func (c *client) useBlockTransformer(hand, x, y, z, face int32) (bool, error) {
 // applyToolUse applies the conversion's effects and charges its item or tool.
 func (c *client) applyToolUse(hand, x, y, z int32, held protocol.ItemStack, use rules.ToolUse, transformer registry.BlockTransformer) {
 	w := c.theWorld()
-	// Axe, honeycomb and shears fire the trigger themselves before the block
-	// changes; the shovel does not.
+	// This trigger reads the original block state.
 	// vanilla: BlockTransformer.transformBlock, HoneycombItem.useOn, ShearsItem.useOn
-	if transformer != registry.BlockTransformerShovel {
-		c.itemUsedOnBlockAdvancements(w, x, y, z, held)
-	}
+	c.itemUsedOnBlockAdvancements(w, x, y, z, held)
 	if use.Sound != registry.SoundNone {
 		c.srv.broadcastSoundIDExcept(w, c,
 			use.Sound, protocol.SoundCategoryBlock, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1.0, 1.0)
@@ -164,12 +161,13 @@ func (c *client) harvestBerries(hand, x, y, z int32) bool {
 		return false
 	}
 	w := c.theWorld()
-	pick, ok := rules.BerryHarvest(w.BlockAt(x, y, z), c.heldItem(hand).ItemID == int32(registry.ItemBoneMeal))
+	orig := w.BlockAt(x, y, z)
+	pick, ok := rules.BerryHarvest(orig, c.heldItem(hand).ItemID == int32(registry.ItemBoneMeal))
 	if !ok {
 		return false
 	}
-	pick.Loot.Level = c.srv.lootLevelAtBlock(w, x, y, z)
-	for _, stack := range rules.RollLoot(pick.Table, &pick.Loot, c.srv.lootRng) {
+	loot := c.srv.blockInteractLootContext(w, x, y, z, orig, protocol.ItemStack{}, c.LootEntity())
+	for _, stack := range rules.RollLoot(pick.Table, &loot, c.srv.lootRng) {
 		c.srv.spawnBlockDrop(w, x, y, z, stack)
 	}
 	c.srv.broadcastSoundID(w,
@@ -187,14 +185,15 @@ func (c *client) harvestBerries(hand, x, y, z int32) bool {
 func (c *client) carvePumpkin(hand, x, y, z int32, ctx rules.PlacementContext) bool {
 	held := c.heldItem(hand)
 	w := c.theWorld()
-	if held.Empty() || held.ItemID != int32(registry.ItemShears) || registry.BlockOf(w.BlockAt(x, y, z)) != registry.BlockPumpkin {
+	orig := w.BlockAt(x, y, z)
+	if held.Empty() || held.ItemID != int32(registry.ItemShears) || registry.BlockOf(orig) != registry.BlockPumpkin {
 		return false
 	}
 	if ctx.Face < 0 || int(ctx.Face) >= len(protocol.FaceOffset) {
 		return false
 	}
 	state, dx, dz := rules.PumpkinCarve(ctx.Face, ctx.Yaw)
-	loot := rules.LootContext{Level: c.srv.lootLevelAtBlock(w, x, y, z)}
+	loot := c.srv.blockInteractLootContext(w, x, y, z, orig, held, c.LootEntity())
 	for _, stack := range rules.RollLoot("minecraft:carve/pumpkin", &loot, c.srv.lootRng) {
 		c.srv.spawnItem(w, stack,
 			float64(x)+0.5+float64(dx)*0.65, float64(y)+0.1, float64(z)+0.5+float64(dz)*0.65,

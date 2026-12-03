@@ -26,6 +26,7 @@ func (c *client) useHoe(hand, x, y, z, face int32) (bool, error) {
 	if !ok {
 		return false, nil
 	}
+	c.itemUsedOnBlockAdvancements(w, x, y, z, held)
 	var stacks []protocol.ItemStack
 	if table != "" {
 		ctx := c.srv.blockInteractLootContext(w, x, y, z, w.BlockAt(x, y, z), held, c.LootEntity())
@@ -46,6 +47,7 @@ func (c *client) useHoe(hand, x, y, z, face int32) (bool, error) {
 	}
 	c.awardUsedHeld(hand)
 	c.spendBlockTransform(hand, held)
+	c.itemUsedOn = true
 	return true, nil
 }
 

@@ -128,6 +128,17 @@ func TestForceloadSurvivesARestart(t *testing.T) {
 	if out := joined(again.RunLine("forceload query")); !strings.Contains(out, "A force loaded chunk was found in minecraft:overworld at: [2, -1]") {
 		t.Errorf("list answered %q", out)
 	}
+
+	// A scheduled tick runs in the restored chunk: the sand's tick makes it fall.
+	sand, ok := registry.FindState("minecraft:sand", nil)
+	if !ok {
+		t.Fatal("no sand state")
+	}
+	servertest.HoldTicks(t, again)
+	again.RunLine("setblock 32 100 -16 minecraft:sand")
+	servertest.UntilTicks(t, again, 10, "the sand in the restored forced chunk falling", func() bool {
+		return again.BlockAt(32, 100, -16) != sand
+	})
 }
 
 // TestForceloadReadsAVanillaTicketFile checks that the forced chunks a

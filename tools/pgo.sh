@@ -21,4 +21,18 @@ for profile in "$@"; do
 done
 go tool pprof -proto "$@" > "$scratch/default.pgo"
 test -s "$scratch/default.pgo"
+
+# Cumulative CPU time includes application frames that only appear as callers.
+module=$(go list -m)
+if ! go tool pprof -top -symbolize=none -trim=false -nodecount=0 \
+  -sample_index=cpu -unit=nanoseconds "$scratch/default.pgo" |
+  awk -v prefix="$module/" '
+    $1 == "flat" && $4 == "cum" { rows = 1 }
+    rows && $4 + 0 > 0 && index($6, prefix) == 1 { found = 1 }
+    END { exit !found }
+  '; then
+  echo "Merged profile has no CPU samples for $module" >&2
+  exit 1
+fi
+
 mv "$scratch/default.pgo" default.pgo
