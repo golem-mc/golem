@@ -4,6 +4,7 @@ import (
 	"sync"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
@@ -174,7 +175,7 @@ func (s *Server) dropBrushed(w *world.World, x, y, z, face int32, item protocol.
 	item.Count = min(item.Count, int32(s.levelRng.Intn(21)+10))
 	off := protocol.FaceOffset[face]
 	px := float64(x+off[0]) + 0.5
-	py := float64(y+off[1]) + 0.5
+	py := float64(y+off[1]) + 0.5 + entity.ItemHalfSize
 	pz := float64(z+off[2]) + 0.5
 	s.spawnItem(w, item, px, py, pz, 0, 0, 0, 0)
 }

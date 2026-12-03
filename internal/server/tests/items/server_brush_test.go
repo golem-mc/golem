@@ -133,6 +133,26 @@ func TestFinishingABrushableBlockDropsItsLootAndWearsTheBrush(t *testing.T) {
 		t.Fatalf("items on the ground before the last stroke = %d, want 0", n)
 	}
 	servertest.RunTicks(t, srv, 1)
+	// The item starts half its height above the middle of the cell the
+	// brushed (top) face looks into. vanilla: BrushableBlockEntity.dropContent
+	spawned := false
+	c.SettleAndCollect(func(id int32, data []byte) {
+		if id != protocol.IDPlaySpawnEntity {
+			return
+		}
+		kind, e, _, _ := servertest.ReadSpawnEntity(t, data)
+		if kind != int32(registry.EntityTypeItem) {
+			return
+		}
+		spawned = true
+		wx, wy, wz := float64(cell[0])+0.5, float64(cell[1])+1.625, float64(cell[2])+0.5
+		if e.X != wx || e.Y != wy || e.Z != wz {
+			t.Errorf("item spawned at (%v, %v, %v), want (%v, %v, %v)", e.X, e.Y, e.Z, wx, wy, wz)
+		}
+	})
+	if !spawned {
+		t.Errorf("the brusher never saw the dropped item spawn")
+	}
 	if got, want := srv.BlockAt(cell[0], cell[1], cell[2]), registry.BlockStates["minecraft:gravel"]; got != want {
 		t.Fatalf("block = %d, want gravel %d", got, want)
 	}
