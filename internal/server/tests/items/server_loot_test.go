@@ -139,14 +139,19 @@ func TestOakLeavesDropTheirChances(t *testing.T) {
 	srv.LootSequenceSeed("minecraft:blocks/oak_leaves", 123)
 	servertest.HoldTicks(t, srv)
 
+	placeLeaf := func(x, y, z int32) {
+		t.Helper()
+		c.MoveStep(float64(x)+0.5, float64(y)+1, float64(z)+3.5, true)
+		servertest.WaitFor(t, srv, 200, func() bool {
+			return srv.SetBlock(x, y, z, leaves)
+		})
+	}
+
 	// The shears: every leaf comes out a leaf, and nothing beside it.
 	srv.GiveSlot("Arborist", player.HotbarSlot, plainStack(t, "minecraft:shears"))
 	for i := range 20 {
 		x, y, z := int32(2), int32(70), int32(3+i)
-		if !srv.SetBlock(x, y, z, leaves) {
-			t.Fatal("the world did not take the oak leaves")
-		}
-		c.MoveStep(float64(x)+0.5, float64(y)+1, float64(z)+3.5, true)
+		placeLeaf(x, y, z)
 		c.BreakBlock(x, y, z)
 		drop, ok := collectDrop(c, srv, "minecraft:oak_leaves")
 		if !ok || drop.Count != 1 || drop.ItemID != leafID {
@@ -160,11 +165,8 @@ func TestOakLeavesDropTheirChances(t *testing.T) {
 	saplings := 0
 	for i := range 40 {
 		x, y, z := int32(2), int32(70), int32(30+i)
-		if !srv.SetBlock(x, y, z, leaves) {
-			t.Fatal("the world did not take the oak leaves back")
-		}
 		srv.GiveSlot("Arborist", player.HotbarSlot, protocol.ItemStack{})
-		c.MoveStep(float64(x)+0.5, float64(y)+1, float64(z)+3.5, true)
+		placeLeaf(x, y, z)
 		c.BreakBlock(x, y, z)
 		// A hand takes five ticks to the leaf, so the break lands
 		// behind the click; waiting for it keeps the next click's dig off
@@ -194,10 +196,7 @@ func TestOakLeavesDropTheirChances(t *testing.T) {
 	fortuned := 0
 	for i := range 40 {
 		x, y, z := int32(2), int32(70), int32(90+i)
-		if !srv.SetBlock(x, y, z, leaves) {
-			t.Fatal("the world did not take the oak leaves again")
-		}
-		c.MoveStep(float64(x)+0.5, float64(y)+1, float64(z)+3.5, true)
+		placeLeaf(x, y, z)
 		c.BreakBlock(x, y, z)
 		// The hoe's share of a leaf takes a few ticks, so the break lands
 		// behind the click; waiting for it keeps the next click's dig off
