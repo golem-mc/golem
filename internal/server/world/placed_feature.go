@@ -269,6 +269,43 @@ func compileInt(v any) intProvider {
 	return nil
 }
 
+// intProviderRange is the least and greatest value an IntProvider can yield.
+// vanilla: IntProvider.getMinValue, getMaxValue
+func intProviderRange(v any) (lo, hi int32) {
+	if _, ok := v.(float64); ok {
+		return jint(v), jint(v)
+	}
+	o := jobjOf(v)
+	switch jtype(o) {
+	case "constant":
+		return jint(o["value"]), jint(o["value"])
+	case "uniform", "clamped_normal", "biased_to_bottom":
+		return jint(o["min_inclusive"]), jint(o["max_inclusive"])
+	case "clamped":
+		lo, hi = intProviderRange(o["source"])
+		return max(lo, jint(o["min_inclusive"])), min(hi, jint(o["max_inclusive"]))
+	case "trapezoid":
+		return jint(o["min"]), jint(o["max"])
+	case "weighted_list":
+		lo, hi = math.MaxInt32, math.MinInt32
+		for _, e := range o["distribution"].([]any) {
+			l, h := intProviderRange(jobjOf(e)["data"])
+			lo, hi = min(lo, l), max(hi, h)
+		}
+	}
+	return lo, hi
+}
+
+// compileIntIn reads an IntProvider whose range must lie within [lo, hi].
+// vanilla: IntProviders.codec(min, max)
+func compileIntIn(v any, lo, hi int32) intProvider {
+	p := compileInt(v)
+	if l, h := intProviderRange(v); l < lo || h > hi {
+		modelFail("value provider range [%d-%d] is outside [%d-%d]", l, h, lo, hi)
+	}
+	return p
+}
+
 type floatProvider func(rng *levelgen.WorldgenRandom) float32
 
 // compileFloat reads the FloatProviders used by speleothem clusters.

@@ -10,24 +10,96 @@ import (
 func replaceSingleBlock(cfg jobj) featureFn {
 	jonly(cfg, "targets")
 	type replacement struct {
-		target oreTarget
+		target ruleFn
 		state  uint16
 	}
 	var list []replacement
 	for _, t := range cfg.arr("targets") {
 		t := jobjOf(t)
 		jonly(t, "target", "state")
-		list = append(list, replacement{compileOreRule(t.obj("target")), compileBlockState(t["state"])})
+		list = append(list, replacement{compileRule(t.obj("target")), compileBlockState(t["state"])})
 	}
 	return func(r *decorRegion, p [3]int32) bool {
 		tags := registry.CurrentBlockTags()
 		for _, t := range list {
-			if t.target.matches(tags, r.get(p[0], p[1], p[2]), p[1]) {
+			if t.target(r, tags, r.get(p[0], p[1], p[2]), p[1]) {
 				r.set(p[0], p[1], p[2], t.state)
 				break
 			}
 		}
 		return true
+	}
+}
+
+// ruleFn is a RuleTest, which may roll the region's random.
+type ruleFn func(r *decorRegion, tags *registry.BlockTagLookup, state uint16, y int32) bool
+
+// compileRule reads a RuleTest; the tag and height tests are the ore rules'.
+// vanilla: RuleTest.CODEC
+func compileRule(o jobj) ruleFn {
+	chance := func() float32 {
+		p := o.num("probability")
+		if p < 0 || p > 1 {
+			modelFail("probability must be in [0, 1]")
+		}
+		return float32(p)
+	}
+	block := func() registry.Block {
+		b, ok := registry.BlockByName(registry.Qualify(o.str("block")))
+		if !ok {
+			modelFail("unknown block %q", o.str("block"))
+		}
+		return b
+	}
+	switch o.str("predicate_type") {
+	case "minecraft:always_true":
+		jonly(o, "predicate_type")
+		return func(*decorRegion, *registry.BlockTagLookup, uint16, int32) bool { return true }
+	case "minecraft:block_match":
+		jonly(o, "predicate_type", "block")
+		b := block()
+		return func(_ *decorRegion, _ *registry.BlockTagLookup, s uint16, _ int32) bool {
+			return registry.BlockOf(s) == b
+		}
+	case "minecraft:random_block_match":
+		jonly(o, "predicate_type", "block", "probability")
+		b, p := block(), chance()
+		return func(r *decorRegion, _ *registry.BlockTagLookup, s uint16, _ int32) bool {
+			return registry.BlockOf(s) == b && r.rng.NextFloat() < p
+		}
+	case "minecraft:blockstate_match":
+		jonly(o, "predicate_type", "block_state")
+		want := compileBlockState(o["block_state"])
+		return func(_ *decorRegion, _ *registry.BlockTagLookup, s uint16, _ int32) bool { return s == want }
+	case "minecraft:random_blockstate_match":
+		jonly(o, "predicate_type", "block_state", "probability")
+		want, p := compileBlockState(o["block_state"]), chance()
+		return func(r *decorRegion, _ *registry.BlockTagLookup, s uint16, _ int32) bool {
+			return s == want && r.rng.NextFloat() < p
+		}
+	case "minecraft:not":
+		jonly(o, "predicate_type", "rule")
+		rule := compileRule(o.obj("rule"))
+		return func(r *decorRegion, t *registry.BlockTagLookup, s uint16, y int32) bool { return !rule(r, t, s, y) }
+	case "minecraft:all_of", "minecraft:any_of":
+		jonly(o, "predicate_type", "rules")
+		all := o.str("predicate_type") == "minecraft:all_of"
+		var rules []ruleFn
+		for _, raw := range o.arr("rules") {
+			rules = append(rules, compileRule(jobjOf(raw)))
+		}
+		return func(r *decorRegion, t *registry.BlockTagLookup, s uint16, y int32) bool {
+			for _, rule := range rules {
+				if rule(r, t, s, y) != all {
+					return !all
+				}
+			}
+			return all
+		}
+	}
+	target := compileOreRule(o)
+	return func(_ *decorRegion, t *registry.BlockTagLookup, s uint16, y int32) bool {
+		return target.matches(t, s, y)
 	}
 }
 
@@ -65,8 +137,8 @@ func steppedColumnCluster(cfg jobj) featureFn {
 	block := compileState(cfg["block"])
 	through, canReplace := compilePred(cfg["continue_through"]), compilePred(cfg["can_replace"])
 	cannotPlaceOn := blockSetOf(cfg["cannot_place_on"])
-	clusterReach, columnCount := compileInt(cfg["cluster_reach"]), compileInt(cfg["column_count"])
-	columnReach, height := compileInt(cfg["column_reach"]), compileInt(cfg["height"])
+	clusterReach, columnCount := compileIntIn(cfg["cluster_reach"], 0, 13), compileIntIn(cfg["column_count"], 1, 150)
+	columnReach, height := compileIntIn(cfg["column_reach"], 0, 3), compileIntIn(cfg["height"], 1, 10)
 
 	canPlaceAt := func(r *decorRegion, p [3]int32) bool {
 		if !canReplace(r, p) {

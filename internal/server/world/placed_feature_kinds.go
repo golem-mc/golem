@@ -1,6 +1,7 @@
 package world
 
 import (
+	"math"
 	"strings"
 
 	"github.com/golem-mc/golem/internal/server/blocklogic"
@@ -76,8 +77,11 @@ func compileFeature(o jobj) featureFn {
 		return spikeFeature(cfg)
 	case "disk":
 		jonly(cfg, "half_height", "radius", "target", "state_provider")
+		if h := cfg.integer("half_height"); h < 0 || h > 4 {
+			modelFail("disk: half_height out of range")
+		}
 		c := diskConfig{
-			halfHeight: cfg.integer("half_height"), radius: compileInt(cfg["radius"]),
+			halfHeight: cfg.integer("half_height"), radius: compileIntIn(cfg["radius"], 0, 8),
 			target: compilePred(cfg["target"]), state: compileOptState(cfg["state_provider"]),
 		}
 		return func(r *decorRegion, p [3]int32) bool { return r.placeDisk(p, &c) }
@@ -307,7 +311,7 @@ func blockColumn(cfg jobj) featureFn {
 	var layers []layer
 	for _, x := range cfg["layers"].([]any) {
 		l := jobjOf(x)
-		layers = append(layers, layer{compileInt(l["height"]), compileState(l["provider"])})
+		layers = append(layers, layer{compileIntIn(l["height"], 0, math.MaxInt32), compileState(l["provider"])})
 	}
 	dy := dirDelta[dirIndex(cfg["direction"].(string))][1]
 	allowed := compilePred(cfg["allowed_placement"])
@@ -546,7 +550,7 @@ func randomNeighborSpread(cfg jobj) featureFn {
 	block := compileState(cfg["block"])
 	neighbors := compilePred(jobj{"type": "matching_blocks", "blocks": cfg["accepted_neighbors"]})
 	replace := compilePred(cfg["can_replace"])
-	attempts, xz, y := compileInt(cfg["attempts"]), compileInt(cfg["xz_offset"]), compileInt(cfg["y_offset"])
+	attempts, xz, y := compileIntIn(cfg["attempts"], 1, 3000), compileIntIn(cfg["xz_offset"], -16, 16), compileIntIn(cfg["y_offset"], -16, 16)
 	return func(r *decorRegion, p [3]int32) bool {
 		r.set(p[0], p[1], p[2], block(r, p))
 		for n := attempts(r.rng); n > 0; n-- {

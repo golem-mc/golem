@@ -43,6 +43,43 @@ func TestPlaceInlineOtherFeatures(t *testing.T) {
 	wantBlock(t, srv, 48, -54, 24, "minecraft:glass", nil)
 	wantBlock(t, srv, 63, -54, 39, "minecraft:glass", nil)
 
+	// block_match and a random_block_match chance of 1 replace the origin block.
+	c.ChatCommand(`place feature {type:replace_single_block,targets:[{target:{predicate_type:"minecraft:block_match",block:"minecraft:furnace"},state:{Name:"minecraft:gold_block"}}]} 48 -52 24`)
+	if got := c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat); !bytes.Equal(got, success(48, -52, 24)) {
+		t.Fatalf("block_match answered %q", got)
+	}
+	wantBlock(t, srv, 48, -52, 24, "minecraft:gold_block", nil)
+	c.ChatCommand(`place feature {type:replace_single_block,targets:[{target:{predicate_type:"minecraft:random_block_match",block:"minecraft:gold_block",probability:1.0f},state:"minecraft:iron_block"}]} 48 -52 24`)
+	if got := c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat); !bytes.Equal(got, success(48, -52, 24)) {
+		t.Fatalf("random_block_match answered %q", got)
+	}
+	wantBlock(t, srv, 48, -52, 24, "minecraft:iron_block", nil)
+
+	// Codec ranges are checked while decoding, so the unloaded position is never reached.
+	for name, def := range map[string]string{
+		"column_count": `{type:stepped_column_cluster,block:{id:stone},continue_through:{type:"true"},can_replace:{type:"true"},cannot_place_on:"#minecraft:air",cluster_reach:1,column_count:151,column_reach:1,height:3}`,
+		"disk radius":  `{type:disk,half_height:1,radius:9,target:{type:"true"},state_provider:{id:stone}}`,
+	} {
+		c.ChatCommand("place feature " + def + " 100000 -52 24")
+		got := c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
+		if !bytes.Contains(got, []byte("argument.resource_or_id.failed_to_parse")) {
+			t.Fatalf("%s out of range answered %q, want a decode error", name, got)
+		}
+		c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
+	}
+
+	// A zero-reach cluster stacks its columns on the origin; each starts one step off it, where the floor is.
+	c.ChatCommand("fill 49 -52 23 51 -48 25 minecraft:air")
+	c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
+	c.ChatCommand("fill 49 -53 23 51 -53 25 minecraft:stone")
+	c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
+	c.ChatCommand(`place feature {type:stepped_column_cluster,block:{id:stone},continue_through:{type:"true"},can_replace:{type:matching_blocks,blocks:"minecraft:air"},cannot_place_on:"#minecraft:leaves",cluster_reach:0,column_count:5,column_reach:1,height:3} 50 -52 24`)
+	if got := c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat); !bytes.Equal(got, success(50, -52, 24)) {
+		t.Fatalf("stepped_column_cluster answered %q", got)
+	}
+	wantBlock(t, srv, 51, -52, 24, "minecraft:stone", nil)
+	wantBlock(t, srv, 51, -50, 24, "minecraft:stone", nil)
+
 	// A malformed definition fails while decoding, before the position is checked.
 	c.ChatCommand(`place feature {type:fill_layer,height:5000,state:{Name:"minecraft:glass"}} 100000 -52 24`)
 	got := c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
