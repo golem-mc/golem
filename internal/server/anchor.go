@@ -176,7 +176,7 @@ func (c *client) anchorRespawn(w *world.World, own *respawnPos, consume bool) (r
 		x:   px,
 		y:   py,
 		z:   pz,
-		yaw: rules.LookAtYaw(px, pz, own.pos.X, own.pos.Z),
+		yaw: rules.LookAtYaw(px, py, pz, own.pos),
 	}, anchorHosted
 }
 
