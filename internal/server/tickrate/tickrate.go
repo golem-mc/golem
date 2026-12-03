@@ -31,6 +31,9 @@ type Manager struct {
 	// per tick by Tick.
 	steps   int
 	running bool
+	// stepAt is when the steps left were asked for; zero once a tick has
+	// spent one of them.
+	stepAt time.Time
 
 	// Sprint: scheduled is the whole sprint, left the unclaimed ticks,
 	// spent the claimed ones' work time, claimedAt the last claim's stamp,
@@ -59,8 +62,17 @@ func (m *Manager) Tick() {
 	m.running = !m.frozen || m.steps > 0
 	if m.steps > 0 {
 		m.steps--
+		m.stepAt = time.Time{}
 	}
 	m.mu.Unlock()
+}
+
+// StepRequestedAt is when a frozen game's waiting steps were asked for; false
+// once a tick has spent one, or when none wait.
+func (m *Manager) StepRequestedAt() (time.Time, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.stepAt, m.steps > 0 && !m.stepAt.IsZero()
 }
 
 // Running reports whether the game runs this tick.
@@ -130,6 +142,7 @@ func (m *Manager) Step(ticks int) bool {
 		return false
 	}
 	m.steps = ticks
+	m.stepAt = time.Now()
 	return true
 }
 
@@ -142,6 +155,7 @@ func (m *Manager) StopStep() bool {
 		return false
 	}
 	m.steps = 0
+	m.stepAt = time.Time{}
 	return true
 }
 

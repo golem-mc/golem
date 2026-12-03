@@ -763,8 +763,8 @@ func lidScenario(c *protocol.Conn) {
 		if id == protocol.IDPlayBlockAction {
 			r := protocol.NewReader(data)
 			x, y, z := r.ReadPosition()
-			fmt.Printf("PLAY block-action (%d %d %d) action=%d param=%d block=%d\n",
-				x, y, z, r.ReadU8(), r.ReadU8(), r.ReadVarInt())
+			fmt.Printf("PLAY block-action (%d %d %d) action=%d param=%d block=%d at=%dms\n",
+				x, y, z, r.ReadU8(), r.ReadU8(), r.ReadVarInt(), time.Since(timing.start).Milliseconds())
 			return
 		}
 		if prev != nil {
@@ -803,6 +803,26 @@ func lidScenario(c *protocol.Conn) {
 	fmt.Printf("PLAY scenario lid done\n")
 }
 
+// pistonStepScenario extends the piston under /tick freeze, one /tick step 1
+// at a time, so the packets of each tick can be compared.
+func pistonStepScenario(c *protocol.Conn) {
+	for _, command := range []string{
+		"tick unfreeze", "forceload add 60 90 72 110",
+		"fill 63 199 97 69 199 103 minecraft:stone",
+		"tp 66.5 200 103.5",
+		"fill 63 200 97 69 205 103 minecraft:air",
+		"setblock 66 200 100 minecraft:sticky_piston[facing=east]",
+		"setblock 67 200 100 minecraft:stone",
+		"setblock 68 200 100 minecraft:oak_log",
+		"tick freeze", "setblock 66 200 101 minecraft:redstone_block",
+		"tick step 1", "tick step 1", "tick step 1", "tick unfreeze",
+	} {
+		fmt.Printf("PLAY step-command %s\n", command)
+		scenarioCommand(c, command)
+		time.Sleep(400 * time.Millisecond)
+	}
+}
+
 // pistonScenario places and removes a redstone block beside a sticky
 // piston, one push and one pull. The Block Action, Block Updates, Block
 // Entity Data, sounds and landing updates are compared in arrival order.
@@ -818,8 +838,15 @@ func pistonScenario(c *protocol.Conn) {
 		case protocol.IDPlayBlockAction:
 			r := protocol.NewReader(data)
 			x, y, z := r.ReadPosition()
-			fmt.Printf("PLAY block-action (%d %d %d) action=%d param=%d block=%d\n",
-				x, y, z, r.ReadU8(), r.ReadU8(), r.ReadVarInt())
+			fmt.Printf("PLAY block-action (%d %d %d) action=%d param=%d block=%d at=%dms\n",
+				x, y, z, r.ReadU8(), r.ReadU8(), r.ReadVarInt(), time.Since(timing.start).Milliseconds())
+			return
+		case protocol.IDPlayTickingStep:
+			fmt.Printf("PLAY trace ticking-step steps=%d at=%dms\n", protocol.NewReader(data).ReadVarInt(), time.Since(timing.start).Milliseconds())
+			return
+		case protocol.IDPlayTickingState:
+			r := protocol.NewReader(data)
+			fmt.Printf("PLAY trace ticking-state rate=%.1f frozen=%v\n", r.ReadF32(), r.ReadBool())
 			return
 		case protocol.IDPlayBlockEntityData:
 			r := protocol.NewReader(data)
@@ -856,6 +883,10 @@ func pistonScenario(c *protocol.Conn) {
 	}
 	defer func() { traceScenarioPacket = prev }()
 
+	if os.Getenv("PISTON") == "step" {
+		pistonStepScenario(c)
+		return
+	}
 	// South of the row, out of the way. A movement packet every few
 	// hundred milliseconds keeps vanilla's anti-flight check quiet.
 	teleportTo(c, 66.5, 200, 103.5)
