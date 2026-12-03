@@ -112,6 +112,7 @@ func loadPackBiomes(dirs []string, skip func(file string, err error)) error {
 	}
 	climates := make(map[registry.Biome]registry.BiomeClimate, len(files))
 	spawns := make(map[registry.Biome]datapack.BiomeOverride, len(files))
+	envAttrs := make(map[string]map[string]registry.EnvFloatEntry, len(files))
 	for name, data := range files {
 		biome, ok := registry.BiomeByName(name)
 		if !ok {
@@ -124,7 +125,9 @@ func loadPackBiomes(dirs []string, skip func(file string, err error)) error {
 		}
 		climates[biome] = ov.Climate
 		spawns[biome] = ov
+		envAttrs[biome.Name()] = ov.EnvAttributes
 	}
+	registry.ApplyPackBiomeEnvAttributes(envAttrs)
 	registry.ApplyPackBiomeClimates(climates)
 	entity.ApplyPackBiomeSpawns(spawns)
 	return nil

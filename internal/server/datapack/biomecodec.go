@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -37,6 +38,9 @@ type BiomeOverride struct {
 	Spawners            [registry.MobCategoryCount][]BiomeSpawner
 	SpawnCosts          []BiomeSpawnCost
 	CreatureProbability float32
+	// EnvAttributes are the biome's float and discrete environment
+	// modifiers; never nil, so an override replaces the built-in map whole.
+	EnvAttributes map[string]registry.EnvFloatEntry
 }
 
 const (
@@ -83,6 +87,7 @@ func DecodeBiome(data []byte) (BiomeOverride, error) {
 			Frozen:        frozen,
 		},
 		CreatureProbability: defaultCreatureSpawnProb,
+		EnvAttributes:       map[string]registry.EnvFloatEntry{},
 	}
 	if len(raw.Attributes) == 0 {
 		return out, nil
@@ -94,7 +99,15 @@ func DecodeBiome(data []byte) (BiomeOverride, error) {
 	if err := json.Unmarshal(raw.Attributes, &attrs); err != nil {
 		return BiomeOverride{}, fmt.Errorf("attributes: %w", err)
 	}
+	envTags := nbt.Compound{}
 	for k, v := range attrs {
+		if attr, ok := registry.EnvAttributeByName(registry.Qualify(k)); ok && (attr.Float || attr.Discrete) {
+			tag, err := JSONTag(v)
+			if err != nil {
+				return BiomeOverride{}, fmt.Errorf("%s: %w", k, err)
+			}
+			envTags[registry.Qualify(k)] = tag
+		}
 		switch registry.Qualify(k) {
 		case attrNaturalMobSpawns:
 			spawners, costs, err := decodeBiomeMobSpawns(v)
@@ -110,6 +123,13 @@ func DecodeBiome(data []byte) (BiomeOverride, error) {
 			}
 			out.CreatureProbability = p
 		}
+	}
+	if len(envTags) > 0 {
+		entries, err := registry.DecodeEnvEntries(envTags)
+		if err != nil {
+			return BiomeOverride{}, err
+		}
+		out.EnvAttributes = entries
 	}
 	return out, nil
 }
