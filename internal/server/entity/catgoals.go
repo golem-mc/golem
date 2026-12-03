@@ -227,7 +227,7 @@ func (g *catRelaxOnOwnerGoal) Stop(t *tickView) {
 	m := g.m
 	m.SetMetadataLying(false)
 	// The owner's counter is 100 after a wake that finished the sleep.
-	if o := m.ownerIn(t); o != nil && o.SleepTimer >= catGiftSleep && m.Rand.Float32() < t.w.CatGiftChance() {
+	if o := m.ownerIn(t); o != nil && o.SleepTimer >= catGiftSleep && m.Rand.Float32() < t.w.CatGiftChance(m.X, m.Y, m.Z) {
 		g.giveGift(t)
 	}
 	g.onBedFor = 0

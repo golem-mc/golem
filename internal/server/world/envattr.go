@@ -44,11 +44,23 @@ var tickEnvironmentNames = [envCount]string{
 	envCanStartRaid:         "minecraft:gameplay/can_start_raid",
 }
 
-// LoadEnvironment resolves pack layers once, after registries and tags load.
+// LoadEnvironment applies the dimension type once, after registries and tags load.
 func (w *World) LoadEnvironment() error {
 	d, err := registry.DecodeEnvDimension(w.dim.typ)
 	if err != nil {
 		return err
+	}
+	types, _ := registry.Get("minecraft:dimension_type")
+	if data, ok := types.Data[w.dim.typ]; ok {
+		shape, err := ShapeOfType(w.dim.typ, data)
+		if err != nil {
+			return err
+		}
+		hadWeather := w.CanHaveWeather()
+		w.dim = shape
+		if hadWeather != w.CanHaveWeather() {
+			w.prepareWeather()
+		}
 	}
 	w.setEnvironment(d)
 	return nil
@@ -111,6 +123,11 @@ func (w *World) envLayers(attribute string) (envLayers, bool) {
 // environmentGlobal reads an attribute with no biome contribution.
 func (w *World) environmentGlobal(attribute envIndex) float32 {
 	return w.envValue(w.tickEnvLayers(attribute), "")
+}
+
+// CatGiftChance reads gameplay/cat_waking_up_gift_chance at the waking cat's position.
+func (w *World) CatGiftChance(x, y, z float64) float32 {
+	return w.environmentFloat(w.tickEnvLayers(envCatGiftChance), x, y, z)
 }
 
 // environmentAtBlock reads a gameplay attribute at a block's own biome cell.

@@ -41,6 +41,12 @@ func loadPackRegistries(dirs []string, skip func(file string, err error)) error 
 			if err := datapack.ValidateRegistryEntry(reg.Name, entries[name]); err != nil {
 				return fmt.Errorf("%s %s: %w", strings.TrimPrefix(reg.Name, "minecraft:"), name, err)
 			}
+			if reg.Name == "minecraft:dimension_type" && reg.ID(name) >= 0 {
+				if _, err := world.ShapeOfType(name, entries[name]); err != nil {
+					skip(name, err)
+					delete(entries, name)
+				}
+			}
 		}
 		if len(entries) > 0 {
 			packs[reg.Name] = entries

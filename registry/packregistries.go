@@ -48,10 +48,6 @@ func ApplyPackRegistries(packs map[string]map[string]nbt.Tag) []string {
 			case !builtin && r.Name == "minecraft:worldgen/biome":
 				problems = append(problems, "new biome "+name+" is not loaded: world generation cannot place it")
 				continue
-			// Chunk height and sky light are fixed per dimension.
-			case builtin && r.Name == "minecraft:dimension_type":
-				problems = append(problems, "override of dimension type "+name+" is not loaded")
-				continue
 			case !builtin:
 				added = append(added, name)
 			}

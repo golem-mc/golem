@@ -42,7 +42,7 @@ func TestDayTimelineAttributesFollowDimensionType(t *testing.T) {
 					if got := w.turtleEggHatchChanceNow(0, 64, 0); got != hatch {
 						t.Errorf("time %d: turtleEggHatchChanceNow = %v, want %v", tc.time, got, hatch)
 					}
-					if got := w.CatGiftChance(); got != gift {
+					if got := w.CatGiftChance(0, 64, 0); got != gift {
 						t.Errorf("time %d: CatGiftChance = %v, want %v", tc.time, got, gift)
 					}
 				}

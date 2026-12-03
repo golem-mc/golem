@@ -118,20 +118,21 @@ func stepLevel(level float32, up bool) float32 {
 // prepareWeather is ServerLevel.prepareWeather: a world with weather loaded
 // mid-storm starts at full strength instead of fading in.
 func (w *World) prepareWeather() {
-	if !w.CanHaveWeather() {
-		return
-	}
 	t := w.timeWorld()
 	t.timeMu.Lock()
 	defer t.timeMu.Unlock()
-	if t.level.Raining {
+	prev := w.sky
+	w.sky = skyLevels{}
+	if w.CanHaveWeather() && t.level.Raining {
 		w.sky.rain = 1
 		if t.level.Thundering {
 			w.sky.thunder = 1
 		}
+	}
+	if w.sky != prev {
 		t.envSeq.Add(1)
 	}
-	w.raining.Store(w.sky.raining() && w.CanHaveWeather())
+	w.raining.Store(w.sky.raining())
 }
 
 // SkyChange is what one weather tick did to the levels the clients draw.
