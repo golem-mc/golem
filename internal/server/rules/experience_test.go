@@ -14,11 +14,33 @@ import (
 func TestXpNeededForNextLevelIsTheVanillaCurve(t *testing.T) {
 	cases := []struct{ level, want int }{
 		{0, 7}, {1, 9}, {7, 21}, {14, 35}, {15, 37}, {16, 42}, {29, 107},
-		{30, 112}, {31, 121}, {40, 202},
+		{30, 112}, {31, 121}, {40, 202}, {477218605, -9}, {500000000, 205032546},
 	}
 	for _, c := range cases {
 		if got := XpNeededForNextLevel(c.level); got != c.want {
 			t.Errorf("XpNeededForNextLevel(%d) = %d, want %d", c.level, got, c.want)
+		}
+	}
+}
+
+func TestXpDeathDrops(t *testing.T) {
+	cases := []struct {
+		level, want int
+		wantOrbs    int
+	}{
+		{0, 0, 0},
+		{2, 14, 2},
+		{14, 98, 4},
+		{15, 100, 4},
+		{30, 100, 4},
+		{500000000, -794967296, 0},
+	}
+	for _, c := range cases {
+		if got := XpDeathDrops(c.level); got != c.want {
+			t.Errorf("XpDeathDrops(%d) = %d, want %d", c.level, got, c.want)
+		}
+		if got := len(OrbValueSplit(XpDeathDrops(c.level))); got != c.wantOrbs {
+			t.Errorf("len(OrbValueSplit(XpDeathDrops(%d))) = %d, want %d", c.level, got, c.wantOrbs)
 		}
 	}
 }
@@ -167,5 +189,16 @@ func TestGiveExperiencePointsWalksTheCrossings(t *testing.T) {
 	// field runs, so the same hair's difference from the thirds.
 	if got := ExperiencePointsWithinLevel(v); got != 2 {
 		t.Errorf("points within the level = %d, want the two the float chain lands under", got)
+	}
+
+	// Negative wrapped level cost: Mth.floor floors -1.29 toward -inf to -2,
+	// rather than truncating toward zero to -1.
+	neg := &player.Vitals{}
+	if accepted, _ := SetExperiencePoints(neg, 1); !accepted {
+		t.Fatal("SetExperiencePoints(1) at level 0 was refused")
+	}
+	SetExperienceLevels(neg, 477218605)
+	if got := ExperiencePointsWithinLevel(neg); got != -2 {
+		t.Errorf("ExperiencePointsWithinLevel at wrapped cost -9 = %d, want -2", got)
 	}
 }

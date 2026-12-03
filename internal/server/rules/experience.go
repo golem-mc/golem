@@ -15,23 +15,21 @@ import (
 // XpNeededForNextLevel is the points from level to the next.
 // vanilla: Player.getXpNeededForNextLevel
 func XpNeededForNextLevel(level int) int {
+	l := int32(level)
 	switch {
-	case level >= 30:
-		return 112 + (level-30)*9
-	case level >= 15:
-		return 37 + (level-15)*5
+	case l >= 30:
+		return int(112 + (l-30)*9)
+	case l >= 15:
+		return int(37 + (l-15)*5)
 	}
-	return 7 + level*2
+	return int(7 + l*2)
 }
 
 // XpDeathDrops is a dying player's dropped experience, 7 a level, at most
 // 100. Kept inventory and spectators drop none; that check is the caller's.
 // vanilla: Player.getBaseExperienceReward
 func XpDeathDrops(level int) int {
-	if level*7 > 100 {
-		return 100
-	}
-	return level * 7
+	return min(int(int32(level)*7), 100)
 }
 
 // OrbValueSplit splits an award into orbs, each the largest
@@ -418,5 +416,6 @@ func SetExperienceLevels(v *player.Vitals, levels int) bool {
 // floored, multiplied in float32 as the progress is.
 // vanilla: ExperienceCommand
 func ExperiencePointsWithinLevel(v *player.Vitals) int {
-	return int(v.ExperienceProgress * float32(XpNeededForNextLevel(v.ExperienceLevel)))
+	prod := v.ExperienceProgress * float32(XpNeededForNextLevel(v.ExperienceLevel))
+	return int(JavaF2I(math.Floor(float64(prod))))
 }
