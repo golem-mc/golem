@@ -147,3 +147,35 @@ func TestWalkInsideStationary(t *testing.T) {
 		})
 	}
 }
+
+func TestWalkInsideSkipsEveryAir(t *testing.T) {
+	stone := registry.BlockStone.DefaultState()
+	air := []uint16{registry.BlockAir.DefaultState(), registry.BlockCaveAir.DefaultState(), registry.BlockVoidAir.DefaultState()}
+	rel := AABB{0, 0, 0, 2.5, .5, .5}
+	for _, tc := range []struct {
+		name string
+		move bodyMove
+	}{
+		{"stationary", bodyMove{fx: 0.1, fy: 65.1, fz: 0.1, tx: 0.1, ty: 65.1, tz: 0.1, axisSplit: true}},
+		{"swept", bodyMove{fx: 0.1, fy: 65.1, fz: 0.1, tx: 3.1, ty: 65.1, tz: 0.1, axisSplit: true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := newTestWorld()
+			for i, a := range air {
+				w.set(int32(i), 65, 0, a)
+			}
+			w.set(2, 65, 0, stone)
+			var got [][3]int32
+			walkInside(w, []bodyMove{tc.move}, rel, func(x, y, z int32, state uint16, step int, box AABB, dx, dy, dz float64) bool {
+				got = append(got, [3]int32{x, y, z})
+				if state != stone {
+					t.Errorf("visited state %d at (%d, %d, %d)", state, x, y, z)
+				}
+				return true
+			})
+			if len(got) != 1 || got[0] != [3]int32{2, 65, 0} {
+				t.Errorf("visits = %v, want only the stone cell", got)
+			}
+		})
+	}
+}
