@@ -17,14 +17,14 @@ import (
 // concrete Block types as type parameters so value adapters need no heap box.
 type Block interface {
 	Container
-	// Stacks is the block's slots, for reading; writes go through Put.
+	// Stacks is the block's slots, for reading.
 	Stacks() []protocol.ItemStack
 	// Len is how many slots the block has.
 	Len() int
 	// Peek is the slot's item and count, read without copying the stack.
 	Peek(slot int) (itemID, count int32)
 	// StackPtr is the slot's stack in place for reading, or nil if out of range
-	// or unbacked; writes go through Put.
+	// or unbacked.
 	StackPtr(slot int) *protocol.ItemStack
 	// Filled is the mask of slots holding items: bit i is set exactly when
 	// slot i's count is positive (at most 64 slots).
@@ -521,6 +521,13 @@ func tryMoveInItem[B Block](dest B, stack *protocol.ItemStack, slot int, plain b
 		return false
 	}
 	stack.Count -= move
+	if dest.Kind() == KindHopper {
+		// A replacement write clears a preserved raw compound for the slot.
+		if stored, ok := any(dest).(storedBlock); !ok || !stored.Stored(slot) {
+			dest.AdjustCount(slot, move)
+			return true
+		}
+	}
 	updated := *item
 	updated.Count += move
 	dest.Put(slot, updated)

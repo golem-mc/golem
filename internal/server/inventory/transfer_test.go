@@ -36,6 +36,20 @@ func (b *testBlock) AdjustCount(i int, delta int32) { b.slots[i].Count += delta 
 func (b *testBlock) Len() int                       { return len(b.slots) }
 func (b *testBlock) Kind() Kind                     { return b.kind }
 
+type storedMergeBlock struct {
+	testBlock
+	stored   map[int]bool
+	putSlots []int
+}
+
+func (b *storedMergeBlock) Stored(slot int) bool { return b.stored[slot] }
+
+func (b *storedMergeBlock) Put(slot int, stack protocol.ItemStack) {
+	b.putSlots = append(b.putSlots, slot)
+	delete(b.stored, slot)
+	b.testBlock.Put(slot, stack)
+}
+
 func item(tb testing.TB, name string, count int32) protocol.ItemStack {
 	tb.Helper()
 	id, ok := registry.ItemID(name)
@@ -75,6 +89,28 @@ func TestAddItemMergesThenFillsAndReportsIntoEmpty(t *testing.T) {
 	if worn.slots[0].Count != 5 || worn.slots[1].Count != 1 || !left.Empty() {
 		t.Fatalf("different components merged: left %v, slots %v", left, worn.slots[:2])
 	}
+
+	t.Run("partial merge across occupied slots", func(t *testing.T) {
+		full := item(t, "minecraft:stone", 64)
+		hopper := &storedMergeBlock{
+			kind: KindHopper, slots: []protocol.ItemStack{full, full, full, full, full},
+			stored: map[int]bool{2: true},
+		}
+		hopper.slots[1].Count = 60
+		hopper.slots[2].Count = 61
+		left, intoEmpty := AddItem(hopper, item(t, "minecraft:stone", 10), 0, false)
+		if left.ItemID != full.ItemID || left.Count != 3 || intoEmpty {
+			t.Errorf("partial merge: left %v, intoEmpty %v, want 3 stone and false", left, intoEmpty)
+		}
+		for slot, stack := range hopper.slots {
+			if stack.ItemID != full.ItemID || stack.Count != full.Count {
+				t.Errorf("slot %d holds %v, want 64 stone", slot, stack)
+			}
+		}
+		if !slices.Equal(hopper.putSlots, []int{2}) || hopper.Stored(2) {
+			t.Errorf("Put called on %v, slot 2 stored = %v, want Put only on slot 2 and its stored data cleared", hopper.putSlots, hopper.Stored(2))
+		}
+	})
 }
 
 type emptyProbeBlock struct {
@@ -144,6 +180,21 @@ func BenchmarkAddOneToOccupiedHopper(b *testing.B) {
 		left, intoEmpty := AddItem(hopper, one, protocol.FaceTop, false)
 		if !left.Empty() || intoEmpty || hopper.slots[0].Count != 33 {
 			b.Fatalf("left %v, intoEmpty %v, slot %v", left, intoEmpty, hopper.slots[0])
+		}
+	}
+}
+
+func BenchmarkBulkHopperMerge(b *testing.B) {
+	hopper := &testBlock{kind: KindHopper, slots: make([]protocol.ItemStack, 5)}
+	incoming := item(b, "minecraft:stone", 32)
+	hopper.slots[0] = incoming
+	b.ReportAllocs()
+	for b.Loop() {
+		hopper.slots[0].Count = 32
+		incoming.Count = 32
+		moved := tryMoveInItem(hopper, &incoming, 0, true)
+		if !moved || hopper.slots[0].Count != 64 || incoming.Count != 0 {
+			b.Fatalf("moved %v, slot count %d, remainder %d", moved, hopper.slots[0].Count, incoming.Count)
 		}
 	}
 }
