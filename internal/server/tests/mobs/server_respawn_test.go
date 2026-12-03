@@ -18,28 +18,51 @@ import (
 // bed it refuses to use, and the older player files whose spawn data this
 // server migrates on load.
 
-// TestBedRespawnUsesTheStandUpPosition checks that a death at a bed returns
-// the body to the cell beside the bed, facing it, rather than into the bed
-// itself. vanilla: BedBlock.findStandUpPosition, ServerPlayer.RespawnPosAngle
+// vanilla: AbstractBedBlock.findStandUpPosition, ServerPlayer.RespawnPosAngle
 func TestBedRespawnUsesTheStandUpPosition(t *testing.T) {
 	t.Parallel()
-	cfg := servertest.SurvivalTestConfig()
-	srv, c, entityID := servertest.JoinAs(t, cfg, "Sleeper", servertest.OpsListing(t, "Sleeper"))
+	air := registry.BlockAir.DefaultState()
+	stone := registry.BlockStone.DefaultState()
+	ladder := registry.BlockLadder.DefaultState()
+	trapdoor := servertest.BlockStateWith(t, "minecraft:oak_trapdoor", "facing=east,half=bottom,open=true,powered=false,waterlogged=false")
 
-	servertest.StandABedAndSetTheSpawn(t, srv, c)
+	// The click faces south, so the search starts just west of the head
+	// and tries the cell west of the foot next.
+	for _, tc := range []struct {
+		name        string
+		feet, floor uint16
+		z           float64
+		yaw         float32
+	}{
+		{"clear", air, stone, 1.5, -90},
+		{"open trapdoor", trapdoor, stone, 1.5, -90},
+		{"ladder", ladder, stone, 1.5, -90},
+		{"open trapdoor below", air, trapdoor, 0.5, -45},
+		{"ladder below", air, ladder, 0.5, -45},
+		{"solid block", stone, stone, 0.5, -45},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := servertest.SurvivalTestConfig()
+			srv, c, entityID := servertest.JoinAs(t, cfg, "Sleeper", servertest.OpsListing(t, "Sleeper"))
+			servertest.HoldTicks(t, srv)
+			srv.SetBlock(4, 64, 1, tc.feet)
+			srv.SetBlock(4, 63, 1, tc.floor)
+			if srv.BlockAt(4, 64, 1) != tc.feet || srv.BlockAt(4, 63, 1) != tc.floor {
+				t.Fatal("could not set the first stand-up cell")
+			}
+			servertest.StandABedAndSetTheSpawn(t, srv, c)
 
-	pos, noBlock := servertest.KillAndRespawn(t, c, entityID, "Sleeper")
-	if noBlock {
-		t.Error("a bed that is standing was reported as missing")
+			pos, noBlock := servertest.KillAndRespawn(t, c, entityID, "Sleeper")
+			if noBlock {
+				t.Error("a bed that is standing was reported as missing")
+			}
+			if pos.X != 4.5 || pos.Y != 64 || pos.Z != tc.z || pos.Yaw != tc.yaw || pos.Pitch != 0 {
+				t.Errorf("respawn = (%v, %v, %v) yaw %v pitch %v, want (4.5, 64, %v) yaw %v pitch 0",
+					pos.X, pos.Y, pos.Z, pos.Yaw, pos.Pitch, tc.z, tc.yaw)
+			}
+			c.Disconnect()
+		})
 	}
-	// The bed's head is (5, 64, 1) facing south, and the click was made
-	// looking south: the walk starts on the bed's west side, so the body
-	// lands at (4.5, 64, 1.5), looking east at the bed, yaw -90.
-	if pos.X != 4.5 || pos.Y != 64 || pos.Z != 1.5 || pos.Yaw != -90 || pos.Pitch != 0 {
-		t.Errorf("respawn = (%v, %v, %v) yaw %v pitch %v, want the stand-up cell (4.5, 64, 1.5) yaw -90 pitch 0",
-			pos.X, pos.Y, pos.Z, pos.Yaw, pos.Pitch)
-	}
-	c.Disconnect()
 }
 
 // TestBrokenBedRespawnFallsBackToWorldSpawn breaks a bed that holds the
