@@ -93,6 +93,10 @@ func TestPluginPlayerFoodAndExperience(t *testing.T) {
 	if total := r.ReadVarInt(); int(total) != before+10 || p.TotalExperience() != before+10 {
 		t.Fatalf("total experience = %d, want %d", total, before+10)
 	}
+	run(func() { p.SetTotalExperience(1 << 31) })
+	if got := p.TotalExperience(); got != 1<<31 {
+		t.Fatalf("total experience after SetTotalExperience(1<<31) = %d", got)
+	}
 }
 
 // vanilla: ClientboundPlayerAbilitiesPacket, ServerPlayer.setGameMode

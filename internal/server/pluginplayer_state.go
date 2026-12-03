@@ -594,6 +594,8 @@ func (p pluginPlayer) SetTotalExperience(points int) {
 		}
 		v.ExperienceLevel = level
 		v.ExperienceProgress = float32(rest) / float32(rules.XpNeededForNextLevel(level))
+		// The award's total wraps as a Java int; the setter stores the request.
+		v.ExperienceTotal = max(points, 0)
 		return up
 	})
 }
