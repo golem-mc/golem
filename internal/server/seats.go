@@ -627,11 +627,18 @@ func (s *Server) tellSeats(g *seatGroup, scratch []int32) []int32 {
 	s.fixturesMu.Unlock()
 	if ent, ok := g.ref.(*mobEntity); ok {
 		s.mobsMu.Lock()
-		ent.seatedFixtures = published[base:]
+		ent.setSeatedFixtures(published[base:])
 		s.mobsMu.Unlock()
 	}
 	s.broadcastWorld(g.w, packet.id, packet.data)
 	return ids
+}
+
+// setSeatedFixtures updates the pairing list and mirrors its occupancy into the mob.
+// The caller holds mobsMu.
+func (ent *mobEntity) setSeatedFixtures(ids []int32) {
+	ent.seatedFixtures = ids
+	ent.mob.SetFixtureOccupied(len(ids) > 0)
 }
 
 // bodyRiderIDs are the nonliving riders of the body with the entity ID.
@@ -657,11 +664,32 @@ func (s *Server) releaseBodyRider(m *bodyMount) {
 		return
 	}
 	v, ok := s.seatPoint(m.w, m.vehicle)
-	if !ok {
+	if ok {
+		s.tellBodyDeparture(seatGroup{vehicle: m.vehicle, id: v.id, w: m.w, ref: v.ref})
+	}
+}
+
+// releaseRemovedFixtureRider updates a happy ghast's home before the next seat pass.
+func (s *Server) releaseRemovedFixtureRider(ent *fixtureEntity) {
+	m := ent.mount.Load()
+	if m == nil {
 		return
 	}
-	g := seatGroup{vehicle: m.vehicle, id: v.id, w: m.w, ref: v.ref}
-	g.riders = s.bodyMountsOn(m.vehicle, nil)
+	s.mobsMu.Lock()
+	mount, _ := s.mobByUUIDLocked(m.vehicle, s.dimensionOfWorld(m.w))
+	if mount == nil || mount.w != m.w || mount.mob.Type != entity.TypeHappyGhast {
+		s.mobsMu.Unlock()
+		return
+	}
+	id := mount.mob.ID
+	s.mobsMu.Unlock()
+	if s.unlinkBodyRider(m) {
+		s.tellBodyDeparture(seatGroup{vehicle: m.vehicle, id: id, w: m.w, ref: mount})
+	}
+}
+
+func (s *Server) tellBodyDeparture(g seatGroup) {
+	g.riders = s.bodyMountsOn(g.vehicle, nil)
 	if len(g.riders) > 0 {
 		s.tellSeats(&g, nil)
 		return
@@ -673,7 +701,7 @@ func (s *Server) releaseBodyRider(m *bodyMount) {
 	}
 	if ent, ok := g.ref.(*mobEntity); ok {
 		s.mobsMu.Lock()
-		ent.seatedFixtures = nil
+		ent.setSeatedFixtures(nil)
 		s.mobsMu.Unlock()
 	}
 	base := s.appendSeatedBaseIDs(nil, g.vehicle, g.ref)
@@ -681,7 +709,7 @@ func (s *Server) releaseBodyRider(m *bodyMount) {
 	if vehicle, ok := g.ref.(bodyRider); ok {
 		vehicle.riderSeat().passengers.Store(nil)
 	}
-	s.broadcastWorld(m.w, packet.id, packet.data)
+	s.broadcastWorld(g.w, packet.id, packet.data)
 }
 
 // seatParent reports which body a nonliving rider or a mob on a fixture rides.
@@ -837,7 +865,7 @@ func (s *Server) startBodyRiding(rider *entitySnapshot, body bodyRider, vehicle 
 // vanilla: Entity.startRiding, Mob.startRiding
 func (s *Server) mountMobOnFixture(ent *mobEntity, f *fixtureEntity) bool {
 	s.mobsMu.Lock()
-	if ent.seated() || !ent.mob.Alive() || !ent.mob.CanRide() || len(ent.mob.Passengers) > 0 {
+	if ent.seated() || !ent.mob.Alive() || len(ent.mob.Passengers) > 0 {
 		s.mobsMu.Unlock()
 		s.dropEmptyHost(f)
 		return false

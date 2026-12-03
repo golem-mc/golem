@@ -112,6 +112,18 @@ func TestNonlivingBodyRiders(t *testing.T) {
 		feedback(t, "execute unless entity "+rider, "commands.execute.conditional.pass")
 		feedback(t, "execute if block 12 68 4 air", "commands.execute.conditional.pass")
 	})
+
+	t.Run("happy ghast home", func(t *testing.T) {
+		const ghast = "@e[type=happy_ghast,limit=1]"
+		feedback(t, `summon happy_ghast 4.5 68 4.5 {home_pos:[I;4,68,4],home_radius:64,Passengers:[{id:"item",Item:{id:"minecraft:stone",count:1},PickupDelay:32767s,Tags:["rider"]}]}`, "commands.summon.success")
+		feedback(t, "item replace entity "+ghast+" armor.body with white_harness", "commands.item.entity.replace.success.single.known_item")
+		servertest.RunTicks(t, srv, 1)
+		if got := query(t, ghast, "home_radius"); got != "64" {
+			t.Fatalf("home radius with a summoned passenger = %s, want 64", got)
+		}
+		feedback(t, "ride "+rider+" dismount", "commands.ride.dismount.success")
+		feedback(t, "execute unless data entity "+ghast+" home_radius", "commands.execute.conditional.pass")
+	})
 }
 
 // vanilla: EntityType.loadEntityRecursive, Entity.saveAsPassenger, ServerEntity.sendChanges

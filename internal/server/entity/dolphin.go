@@ -58,9 +58,9 @@ func (m *Mob) dolphinStep(w World, events []MobEvent) []MobEvent {
 	}
 	m.SetMetadataDolphinMoistness(m.dolphin.moistness - 1)
 	if m.dolphin.moistness <= 0 {
-		if landed, soft := m.plainHurt(1, registry.DamageTypeDryOut, false); landed {
+		if hurt := m.plainHurt(1, registry.DamageTypeDryOut, false); hurt.BodyHurt {
 			m.noteLastDamage(registry.DamageTypeDryOut)
-			events = append(events, MobEvent{Mob: m, Kind: MobBurned, DamageType: registry.DamageTypeDryOut, Softened: soft, NoBubble: true})
+			events = append(events, MobEvent{Mob: m, Kind: MobBurned, DamageType: registry.DamageTypeDryOut, Softened: hurt.Softened, NoBubble: true})
 		}
 	}
 	if m.OnGround {

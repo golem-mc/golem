@@ -7,6 +7,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/registry"
 )
 
 // Vehicle is the player's boat, cart, mob or cushion as a command entity.
@@ -154,11 +155,14 @@ func (e *entitySnapshot) HasIndirectPassenger(other command.Entity) bool {
 	return walk(ent.mob)
 }
 
-// StartRiding seats a mob on a boat, a minecart or another mob; other
-// vehicles are refused. vanilla: Entity.startRiding
+// StartRiding seats the entity on a supported vehicle.
+// vanilla: Entity.startRiding
 func (e *entitySnapshot) StartRiding(vehicle command.Entity) bool {
 	snap, ok := vehicle.(*entitySnapshot)
 	if !ok {
+		return false
+	}
+	if typ, ok := registry.EntityTypeByName(registry.Qualify(snap.typ)); ok && !typ.CanSerialize() {
 		return false
 	}
 	if body, ok := e.ref.(bodyRider); ok {
@@ -211,7 +215,7 @@ func (s *Server) mountMobOnBoat(ent *mobEntity, it *boatEntity) bool {
 // vanilla: Entity.teleportCrossDimension
 func (s *Server) seatMobOnBoat(ent *mobEntity, it *boatEntity, sendEvent bool) bool {
 	s.mobsMu.Lock()
-	if ent.vehicle != nil || !ent.mob.Alive() || !ent.mob.CanRide() {
+	if ent.vehicle != nil || !ent.mob.Alive() {
 		s.mobsMu.Unlock()
 		return false
 	}
@@ -275,7 +279,7 @@ func (s *Server) mountMobOnMob(ent, mount *mobEntity) bool {
 	s.mobsMu.Lock()
 	m, veh := ent.mob, mount.mob
 	if ent == mount || ent.vehicle != nil || m.Vehicle != nil || !m.Alive() || !veh.Alive() ||
-		ent.rider != nil || len(ent.extra) > 0 || ent.w != mount.w || veh.RootVehicle() == m || !m.CanRide() {
+		ent.rider != nil || len(ent.extra) > 0 || ent.w != mount.w || veh.RootVehicle() == m {
 		s.mobsMu.Unlock()
 		return false
 	}

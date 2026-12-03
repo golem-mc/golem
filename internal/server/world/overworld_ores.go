@@ -76,6 +76,7 @@ func (g *OverworldGenerator) undergroundFeatures() map[string]undergroundDef {
 	}
 	floorWater := []placementMod{inSquareMod, heightmapMod(oceanFloorWGHeight), filterMod(water)}
 	mud := blocksNamed("minecraft:mud")
+	magma := placeUnderwaterMagma(5, 1, 0.5)
 
 	return map[string]undergroundDef{
 		"minecraft:ore_dirt":           {square(countMod(7), uniform(0, 160)), blob("minecraft:dirt", 33)},
@@ -107,7 +108,7 @@ func (g *OverworldGenerator) undergroundFeatures() map[string]undergroundDef {
 		"minecraft:underwater_magma": {[]placementMod{
 			countUniformMod(44, 52), inSquareMod, uniform(bottom, 256),
 			surfaceRelativeMaxMod(oceanFloorWGHeight, -2),
-		}, placeUnderwaterMagma(state("minecraft:magma_block", nil))},
+		}, func(r *decorRegion, p [3]int32) { magma(r, p) }},
 		"minecraft:ore_clay":       {square(countMod(46), uniform(bottom, 256)), blob("minecraft:clay", 33)},
 		"minecraft:ore_gold_extra": {square(countMod(50), uniform(32, 256)), ore("gold", 9, 0, false)},
 		"minecraft:disk_grass": {[]placementMod{
@@ -198,31 +199,44 @@ func (r *decorRegion) placeDisk(p [3]int32, cfg *diskConfig) bool {
 // placeUnderwaterMagma is UnderwaterMagmaFeature: magma on the blocks around
 // the floor of a short water column that are enclosed on the sides and below.
 // vanilla: UnderwaterMagmaFeature.place
-func placeUnderwaterMagma(magma uint16) func(*decorRegion, [3]int32) {
-	const searchRange, radius = 5, 1
-	return func(r *decorRegion, p [3]int32) {
+func placeUnderwaterMagma(searchRange, radius int32, chance float32) featureFn {
+	magma := registry.BlockMagmaBlock.DefaultState()
+	return func(r *decorRegion, p [3]int32) bool {
 		isWater := func(x, y, z int32) bool { return registry.BlockOf(r.get(x, y, z)) == registry.BlockWater }
 		if !isWater(p[0], p[1], p[2]) {
-			return
+			return false
 		}
 		// vanilla: Column.scanDirection
 		y := p[1]
-		for i := 1; i < searchRange && isWater(p[0], y, p[2]); i++ {
+		for i := int32(1); i < searchRange && isWater(p[0], y, p[2]); i++ {
 			y--
 		}
 		if isWater(p[0], y, p[2]) {
-			return
+			return false
 		}
+		placed := false
 		for z := p[2] - radius; z <= p[2]+radius; z++ {
 			for yy := y - radius; yy <= y+radius; yy++ {
 				for x := p[0] - radius; x <= p[0]+radius; x++ {
-					if r.rng.NextFloat() < 0.5 && r.magmaFits(x, yy, z) {
+					if r.rng.NextFloat() < chance && r.magmaFits(x, yy, z) {
 						r.set(x, yy, z, magma)
+						placed = true
 					}
 				}
 			}
 		}
+		return placed
 	}
+}
+
+// underwaterMagmaFeature reads UnderwaterMagmaFeature's codec.
+func underwaterMagmaFeature(cfg jobj) featureFn {
+	jonly(cfg, "floor_search_range", "placement_radius_around_floor", "placement_probability_per_valid_position")
+	search, radius, chance := cfg.integer("floor_search_range"), cfg.integer("placement_radius_around_floor"), cfg.num("placement_probability_per_valid_position")
+	if search < 0 || search > 512 || radius < 0 || radius > 64 || chance < 0 || chance > 1 {
+		modelFail("underwater_magma: value out of range")
+	}
+	return placeUnderwaterMagma(search, radius, float32(chance))
 }
 
 // magmaFits reports a block that is neither water nor air whose floor and

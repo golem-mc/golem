@@ -66,3 +66,68 @@ func BenchmarkTickArrowsImpact(b *testing.B) {
 		})
 	}
 }
+
+// BenchmarkTickArrowsLivingImpact measures a piercing arrow's impact on a
+// living body, including a refusal before damage and a fresh squid's hurt.
+func BenchmarkTickArrowsLivingImpact(b *testing.B) {
+	for _, tc := range []struct {
+		name         string
+		kind         entity.MobType
+		invulnerable bool
+	}{
+		{"accepted", entity.TypeCow, false},
+		{"invulnerable", entity.TypeCow, true},
+		{"fresh_squid", entity.TypeSquid, false},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			cfg := config.Default()
+			cfg.OnlineMode = false
+			cfg.LevelName = b.TempDir()
+			cfg.LevelType = TestFlatLevelType
+			s, err := newServer(cfg, 1)
+			if err != nil {
+				b.Fatal(err)
+			}
+			dim := s.allDims()[0]
+			w := dim.w
+			pos := world.ChunkPos{}
+			w.SetChunkForced(pos, true)
+			b.Cleanup(func() {
+				w.SetChunkForced(pos, false)
+				s.Shutdown()
+			})
+			w.FlushLighting()
+
+			y := float64(world.GroundLevel)
+			id := s.spawnMobInDim(dim, tc.kind, 4.5, y, 4.5, 1, nil)
+			target := s.mobByEntityID(w, id).mob
+			target.Invulnerable = tc.invulnerable
+			health := target.Health
+
+			var ownerID int32
+			if tc.kind != entity.TypeSquid {
+				ownerID = s.spawnMobInDim(dim, entity.TypeCow, 1.5, y, 4.5, 2, nil)
+			}
+			it := newArrowEntity(s, w, 3.5, y+0.4, 4.5, 1, 0, 0, 0, 0, false,
+				entity.ArrowBaseDamage, entity.PickupDisallowed, ownerID, uuid.Nil, protocol.ItemStack{}, 0)
+			it.arrow.PierceLevel = 1 // Keep the accepted shot registered for the next iteration.
+			it.arrow.RestoreLeftOwner(true)
+			start := *it.arrow
+			s.registerArrow(it)
+
+			b.ReportAllocs()
+			for b.Loop() {
+				target.Health, target.HurtTime, target.InvulnTicks = health, 0, 0
+				target.VX, target.VY, target.VZ, target.Impulse = 0, 0, 0, false
+				*it.arrow = start
+				s.tickArrows()
+			}
+			if hurt := target.Health < health; hurt == tc.invulnerable {
+				b.Fatalf("target hurt = %v, invulnerable = %v", hurt, tc.invulnerable)
+			}
+			if tc.invulnerable && it.arrow.VX >= 0 {
+				b.Fatal("arrow did not deflect off the invulnerable cow")
+			}
+		})
+	}
+}

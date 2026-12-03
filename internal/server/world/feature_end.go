@@ -54,10 +54,10 @@ func parseEndSpike(cfg jobj) featureFn {
 		jonly(s, "centerX", "centerZ", "radius", "height", "guarded")
 		spikes = append(spikes, endPillar{
 			x: jint(s["centerX"]), z: jint(s["centerZ"]), radius: jint(s["radius"]),
-			top: jint(s["height"]), guarded: s.flag("guarded"),
+			top: jint(s["height"]), guarded: s.flagOr("guarded", false),
 		})
 	}
-	invulnerable := cfg.flag("crystal_invulnerable")
+	invulnerable := cfg.flagOr("crystal_invulnerable", false)
 	var beam *[3]int32
 	if cfg.has("crystal_beam_target") {
 		v := jvecAt(cfg, "crystal_beam_target")
@@ -99,7 +99,7 @@ func placeEndPlatformAt(r *decorRegion, p [3]int32) bool {
 
 func parseEndPodium(cfg jobj) featureFn {
 	jonly(cfg, "active")
-	active := cfg.flag("active")
+	active := cfg.flagOr("active", false)
 	return func(r *decorRegion, p [3]int32) bool {
 		PlaceEndPodium(p[0], p[1], p[2], active, r.set)
 		return true

@@ -230,6 +230,7 @@ func (s *Server) killFixture(ent *fixtureEntity) {
 	s.removeFixtureLocked(ent)
 	riders := slices.Clone(ent.riders)
 	s.fixturesMu.Unlock()
+	s.releaseRemovedFixtureRider(ent)
 	ejectCushionRiders(riders)
 	s.broadcastWorld(ent.w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{ent.id}))
 }

@@ -74,7 +74,7 @@ func (r *decorRegion) placeFeatureTemplate(placed *PlacedTemplate) {
 	locked := make(map[[3]int32]bool)
 	var toFill [][3]int32
 	for i, b := range placed.Changes {
-		if b.Y < r.minY || b.Y >= r.minY+r.height || absInt32(b.X>>4-r.nx) > 1 || absInt32(b.Z>>4-r.nz) > 1 {
+		if b.Y < r.minY || b.Y >= r.minY+r.height || !r.canWrite(treePos{b.X, b.Y, b.Z}) {
 			continue
 		}
 		pos := [3]int32{b.X, b.Y, b.Z}

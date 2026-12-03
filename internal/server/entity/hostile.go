@@ -661,23 +661,12 @@ func (m *Mob) BaseFollowRange() float64 {
 // vanilla: Mob.doHurtTarget reading ATTACK_DAMAGE,
 // LivingEntity.collectEquipmentChanges adding the item's modifiers
 func (m *Mob) attackDamage() float64 {
-	base := m.kind().attackDamage
 	if m.attrs != nil && m.attrs.Has(registry.AttributeAttackDamage) {
-		// The map holds the kind's base, the killer bunny's, a cube's size and
-		// the main hand's modifier.
-		base = m.attrs.Value(registry.AttributeAttackDamage)
-		if m.hoglinKind() && m.IsBaby() {
-			base += hoglinBabyAttack - m.kind().attackDamage
-		}
-		return base
-	} else {
-		if m.hoglinKind() && m.IsBaby() {
-			// vanilla: Hoglin.ageBoundaryReached, Zoglin.setBaby
-			base = hoglinBabyAttack
-		}
-		if m.KillerBunny() {
-			base += rabbitEvilAttack
-		}
+		return m.attrs.Value(registry.AttributeAttackDamage)
+	}
+	base := m.kind().attackDamage
+	if m.KillerBunny() {
+		base += rabbitEvilAttack
 	}
 	return m.effectAttackDamage(rules.ApproximateAttributeWith(m.MainHand, registry.AttributeAttackDamage, "mainhand", base))
 }

@@ -165,12 +165,19 @@ func (s *Server) linkBodyRider(r bodyRider, vehicle uuid.UUID, id int32) bool {
 		return false
 	}
 	s.fixturesMu.Lock()
-	defer s.fixturesMu.Unlock()
 	if !r.riderSeat().mount.CompareAndSwap(nil, m) {
+		s.fixturesMu.Unlock()
 		return false
 	}
 	s.bodyMounts = append(s.bodyMounts, m)
 	s.ridingBodies.Store(int32(len(s.bodyMounts)))
+	s.fixturesMu.Unlock()
+	// A loaded rider is already aboard when the mob ticks before the seat pass.
+	s.mobsMu.Lock()
+	if mount, _ := s.mobByUUIDLocked(vehicle, s.dimensionOfWorld(m.w)); mount != nil && mount.w == m.w {
+		mount.mob.SetFixtureOccupied(true)
+	}
+	s.mobsMu.Unlock()
 	return true
 }
 

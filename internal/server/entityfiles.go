@@ -832,6 +832,9 @@ func (s *Server) removeDeparture(d departure) {
 func (s *Server) settleDepartures(departures []departure, written map[*world.World]map[world.ChunkPos]struct{}) {
 	for _, d := range departures {
 		if d.boxed && wasWritten(d, written) {
+			if d.kind == departingFixture {
+				s.releaseRemovedFixtureRider(d.fixture)
+			}
 			s.removeDeparture(d)
 			continue
 		}

@@ -45,6 +45,10 @@ func (s *Server) directNameOf(killer *rules.Killer, typeID int32, id uuid.UUID, 
 // blocks_attacks item away for that long times its disable_cooldown_scale.
 type damageCause struct {
 	entityID int32
+	// nonLiving marks an entityID that is not a LivingEntity (e.g. /damage by
+	// an arrow), so it does not become the target's lastHurtByMob.
+	nonLiving  bool
+	sourceUUID uuid.UUID
 	// exploder is the body a blast came from, already removed when its hurt
 	// lands; nil for any other cause.
 	exploder *removedBody
@@ -2452,14 +2456,14 @@ type mobHurt struct {
 func landMobHurt(ent *mobEntity, damage float64, attacker entity.Player, extra float64,
 	held protocol.ItemStack, ctx rules.EnchContext, stab *stabBlow, part ...int) (*mobHurt, *inkCloud, bool, bool) {
 	m := ent.mob
-	var laid, softened bool
+	var hurt entity.HurtResult
 	attacker.ArmourEffectiveness = rules.ArmourEffectiveness(held, &ctx)
 	if len(part) > 0 {
 		m.AimDragonPart(part[0])
 		defer m.AimDragonPart(entity.DragonBody)
 	}
 	if stab != nil {
-		laid, softened = m.TakeStabDamage(damage, stab.damageType, attacker)
+		hurt = m.TakeStabDamage(damage, stab.damageType, attacker)
 		if stab.knockback {
 			// Applied whether or not the hurt landed. vanilla: Player.stabAttack
 			m.KnockbackAlong(attacker.Yaw, rules.StabKnockback)
@@ -2472,15 +2476,15 @@ func landMobHurt(ent *mobEntity, damage float64, attacker entity.Player, extra f
 		if damageType == 0 {
 			damageType = rules.DamageTypePlayerAttack
 		}
-		laid, softened = m.TakeDamageTypedExtra(damage, damageType, attacker, extra)
+		hurt = m.TakeDamageTypedExtra(damage, damageType, attacker, extra)
 	}
-	if !laid {
+	if !hurt.Accepted {
 		return nil, nil, false, false
 	}
 	// A softened blow still landed a hurt in vanilla, so its ink still comes
 	// out, returned beside the nil hurt for the caller to tell.
 	ink := takeInk(m)
-	if softened {
+	if hurt.Softened {
 		return nil, ink, true, true
 	}
 	// Record the new health for every watcher, so the metadata pass does not

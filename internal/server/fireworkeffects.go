@@ -38,12 +38,11 @@ func (s *Server) burstMobsLocked(mobHits []thrownMobHit, burst fireworkBurst, cl
 			break
 		}
 	}
-	shooter := func() *entity.Mob {
-		if source := s.mobByEntityIDLocked(burst.it.w, burst.it.ownerID); source != nil {
-			return source.mob
-		}
-		return nil
+	var shooter *entity.Mob
+	if source := s.mobByEntityIDLocked(burst.it.w, burst.it.ownerID); source != nil {
+		shooter = source.mob
 	}
+	cause := projectileHurtSource(burst.it.ownerID, owner, shooter)
 	for _, m := range nearby {
 		if dim.mobs.record(m) == nil {
 			continue
@@ -57,12 +56,10 @@ func (s *Server) burstMobsLocked(mobHits []thrownMobHit, burst fireworkBurst, cl
 			burst.x, burst.y, burst.z, minX, minY, minZ, maxX, maxY, maxZ) {
 			continue
 		}
-		from := ownerHitSource(m, owner, shooter)
-		landed, softened := m.HurtByFirework(rules.FireworkBurstFalloffDamage(amount, d),
-			rules.DamageTypeFireworks, burst.it.ownerID,
-			owner != nil, creativeClient(owner),
-			burst.x, burst.z, from)
-		if !landed {
+		from := ownerHitSource(m, owner, func() *entity.Mob { return shooter })
+		hurt := m.HurtByFirework(rules.FireworkBurstFalloffDamage(amount, d),
+			rules.DamageTypeFireworks, cause, burst.x, burst.z, from)
+		if !hurt.BodyHurt && !hurt.Accepted {
 			continue
 		}
 		hit := thrownMobHit{
@@ -78,7 +75,7 @@ func (s *Server) burstMobsLocked(mobHits []thrownMobHit, burst fireworkBurst, cl
 			directID:   causeEntityID(&damageCause{entityID: burst.it.rocket.ID}),
 			x:          m.X, y: m.Y, z: m.Z,
 			vx: m.VX, vy: m.VY, vz: m.VZ,
-			softened: softened,
+			softened: hurt.Softened,
 		}
 		if ent := dim.mobs.book[m]; ent != nil {
 			hit.health = ent.syncHealth()

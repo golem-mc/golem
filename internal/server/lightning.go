@@ -404,7 +404,7 @@ func (s *Server) boltHurt(it *boltEffect) {
 			continue
 		}
 		holdCharge := listening && entity.Family(m.Type) == entity.TypeCreeper
-		landed, softened := m.ThunderHit(holdCharge, entity.CombustSource{By: pluginEntity{id: it.uuid}})
+		hurt := m.ThunderHit(holdCharge, entity.CombustSource{By: pluginEntity{id: it.uuid}})
 		if holdCharge {
 			charges = append(charges, h.book[m])
 		}
@@ -413,7 +413,7 @@ func (s *Server) boltHurt(it *boltEffect) {
 			m.CopperStruck(it.uuid)
 		}
 		// A hit the damage window softened sends no damage event.
-		if landed && !softened {
+		if hurt.BodyHurt && !hurt.Softened {
 			hits = append(hits, m)
 		}
 	}

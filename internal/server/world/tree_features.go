@@ -84,8 +84,11 @@ func treePlaced(name string, mask uint64) *placedTree {
 	return treeCompile(&treeTable.placed, name, build)
 }
 
-// canWrite is WorldGenRegion.ensureCanWrite for a feature's origin.
+// canWrite bounds generation to its 3x3 and live features to loaded chunks.
 func (r *decorRegion) canWrite(p treePos) bool {
+	if r.placementWorld != nil {
+		return r.placementWorld.ChunkLoaded(ChunkPos{X: p[0] >> 4, Z: p[2] >> 4})
+	}
 	return absInt32(p[0]>>4-r.nx) <= 1 && absInt32(p[2]>>4-r.nz) <= 1
 }
 
@@ -101,13 +104,15 @@ func compileConfigured(name string) func(*decorRegion, treePos) bool {
 }
 
 func parseTreeConfig(c jobj) *treeConfig {
+	// TreeFeature uses fieldOf(...).orElse(false) for ignore_vines.
+	ignoreVines, _ := jbool(c["ignore_vines"])
 	tc := &treeConfig{
 		trunkProvider:   compileState(c["trunk_provider"]),
 		foliageProvider: compileState(c["foliage_provider"]),
 		trunk:           parseTrunk(c.obj("trunk_placer")),
 		foliage:         parseFoliage(c.obj("foliage_placer")),
 		minSize:         parseFeatureSize(c.obj("minimum_size")),
-		ignoreVines:     c.flag("ignore_vines"),
+		ignoreVines:     ignoreVines,
 	}
 	if c.has("below_trunk_provider") {
 		tc.belowTrunk = compileOptState(c["below_trunk_provider"])

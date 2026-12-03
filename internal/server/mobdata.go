@@ -238,14 +238,6 @@ func applyMobTag(m *entity.Mob, ent *mobEntity, compound nbt.Compound) {
 	for _, key := range entity.MobSavedKeys {
 		delete(ent.saved, key)
 	}
-	// A merged list the wake hook above did not install (a traits-only
-	// merge onto a mapped mob) still folds into the installed map, or the
-	// map would overwrite the merge on the next save.
-	if list, ok := nbt.Get[nbt.List](compound, "attributes"); ok {
-		if a := m.Attributes(); a != nil {
-			a.Load(list)
-		}
-	}
 	// vanilla reads the attributes before a phantom's size, so a size the
 	// load changed sets the base over the list's.
 	// vanilla: Phantom.readAdditionalSaveData

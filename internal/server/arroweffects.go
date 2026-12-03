@@ -189,7 +189,7 @@ func (s *Server) tellArrowMobHit(hit arrowMobHit) {
 	for _, t := range hit.effects {
 		s.tellSplashMob(hit.w, t)
 	}
-	if hit.victimID != 0 {
+	if hit.victimID != 0 && !hit.refused {
 		thrown := rules.LootEntity{Type: hit.direct}
 		blow := advancement.Blow{Dealt: hit.dealt, Taken: hit.taken, Type: hit.damageType, Indirect: true,
 			Attacker: s.entityLoot(hit.w, hit.causeID), Direct: func() rules.LootEntity { return thrown }}
