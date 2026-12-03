@@ -80,11 +80,11 @@ func (inv *Inventory) Equipment() Equipment {
 	return eq
 }
 
-// HasEquipment reports whether any held or worn stack satisfies f, without
-// copying the stacks.
-func (inv *Inventory) HasEquipment(f func(protocol.ItemStack) bool) bool {
+// HasEquipmentPtr reports whether any held or worn stack satisfies f.
+// The predicate must not modify or retain the stack pointer.
+func (inv *Inventory) HasEquipmentPtr(f func(*protocol.ItemStack) bool) bool {
 	for _, slot := range inv.EquipmentWindowSlots() {
-		if f(inv.Slots[slot]) {
+		if f(&inv.Slots[slot]) {
 			return true
 		}
 	}
