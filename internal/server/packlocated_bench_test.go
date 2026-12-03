@@ -13,10 +13,23 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkTickPackLocated walks a player in Protection IV, Unbreaking III and
-// Mending diamond armour, whose enchantments have no location_changed or tick
-// entry.
+// BenchmarkTickPackLocated walks plain armour and armour with enchantments
+// that have no location_changed or tick entry.
 func BenchmarkTickPackLocated(b *testing.B) {
+	b.Run("unenchanted", func(b *testing.B) {
+		benchmarkTickPackLocated(b, nil)
+	})
+	ench := map[int32]int32{}
+	for name, lvl := range map[string]int32{"minecraft:protection": 4, "minecraft:unbreaking": 3, "minecraft:mending": 1} {
+		id, _ := registry.EnchantmentID(name)
+		ench[id] = lvl
+	}
+	b.Run("enchanted", func(b *testing.B) {
+		benchmarkTickPackLocated(b, ench)
+	})
+}
+
+func benchmarkTickPackLocated(b *testing.B, ench map[int32]int32) {
 	logger := slog.Default()
 	slog.SetDefault(slog.New(slog.DiscardHandler))
 	b.Cleanup(func() { slog.SetDefault(logger) })
@@ -37,11 +50,6 @@ func BenchmarkTickPackLocated(b *testing.B) {
 	dim.w.FlushLighting()
 	p := &player.Player{UUID: uuid.New(), EntityID: s.nextEntity()}
 	p.SetPosition(player.Position{X: 1.5, Y: 64, Z: 1.5, OnGround: true})
-	ench := map[int32]int32{}
-	for name, lvl := range map[string]int32{"minecraft:protection": 4, "minecraft:unbreaking": 3, "minecraft:mending": 1} {
-		id, _ := registry.EnchantmentID(name)
-		ench[id] = lvl
-	}
 	p.Inventory(func(inv *player.Inventory) {
 		for i, name := range []string{"boots", "leggings", "chestplate", "helmet"} {
 			item, _ := registry.ItemID("minecraft:diamond_" + name)
