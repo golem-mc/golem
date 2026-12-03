@@ -1095,7 +1095,7 @@ func (s *Server) tickArmorStands() {
 			bodyLandings = append(bodyLandings, bodyLanding{w: ent.w, x: ent.stand.X, y: ent.stand.Y, z: ent.stand.Z,
 				halfWidth: ent.stand.HalfWidth(), stand: true, silent: ent.look.silent, fall: fall})
 		}
-		ent.onFire = ent.stand.FireTicks > 0 || ent.look.visualFire
+		ent.onFire = ent.stand.Burning || ent.look.visualFire
 		if ent.stand.OnGround && !ent.stand.Marker && !ent.stand.NoGravity {
 			if st, ok := groundStepOf(ent.w, ent.stand.X, ent.stand.Y, ent.stand.Z, ent.stand.HalfWidth(), true); ok {
 				groundSteps = append(groundSteps, st)

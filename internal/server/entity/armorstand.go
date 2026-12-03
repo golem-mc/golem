@@ -92,7 +92,10 @@ type ArmorStand struct {
 
 	Health    float64
 	FireTicks int
-	Dead      bool
+	// Burning is the fire flag after the burn counts down, before block effects.
+	// vanilla: Entity.baseTick
+	Burning bool
+	Dead    bool
 
 	// Invulnerable is the Invulnerable tag: every hurt is refused but a creative
 	// player's blow.
@@ -232,6 +235,7 @@ func (s *ArmorStand) Step(w World) []ArmorStandEvent {
 		if s.FireTicks > 0 {
 			s.FireTicks--
 		}
+		s.Burning = s.FireTicks > 0
 		return events
 	}
 
@@ -254,6 +258,7 @@ func (s *ArmorStand) Step(w World) []ArmorStandEvent {
 		}
 		s.FireTicks--
 	}
+	s.Burning = s.FireTicks > 0
 
 	var fx, fy, fz, ax, az float64
 	if s.NoGravity {
