@@ -53,7 +53,7 @@ func holdBlockBenchChunks(b *testing.B, s *Server, w *world.World, chunks int32)
 		}
 	}
 
-	ticks := s.newEntityGate().blockFilter(w)
+	ticks := s.newEntityGate().blockFilter(s.dimensionOfWorld(w))
 	for x := range chunks {
 		for z := range chunks {
 			pos := world.ChunkPos{X: x, Z: z}
