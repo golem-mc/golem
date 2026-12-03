@@ -56,3 +56,24 @@ func benchmarkTrackingArea(b *testing.B, spread bool) {
 		paintingTracker.frozenPass(s, s.trackingWatchers())
 	}
 }
+
+// BenchmarkTrackingAreaScratch measures one warmed frozen pass with one
+// painting, so the allocations are the pass's own scratch.
+func BenchmarkTrackingAreaScratch(b *testing.B) {
+	for _, tc := range []struct {
+		name    string
+		players int
+		spread  bool
+	}{{"4-spread", 4, true}, {"50-spread", 50, true}, {"50-dense", 50, false}} {
+		b.Run(tc.name, func(b *testing.B) {
+			s, _ := trackingAreaFixture(tc.players, 1, tc.spread)
+			watchers := s.trackingWatchers()
+			paintingTracker.frozenPass(s, watchers)
+			b.ReportAllocs()
+			b.ResetTimer()
+			for range b.N {
+				paintingTracker.frozenPass(s, watchers)
+			}
+		})
+	}
+}

@@ -35,7 +35,17 @@ func watcherBounds(w trackingWatcher) trackingBounds {
 type trackingArea struct {
 	cells  map[trackingRegion][]trackingSlot
 	bounds map[trackingSlot]trackingBounds
+	// Scratch for the current pass only: numeric, so nothing retains a client.
+	bySlot []trackingIndex
+	all    []int
+	buf    []int
 }
+
+// shortWatchers holds 0..7 for passes with at most shortWatcherLimit watchers.
+// Callers must not modify the returned slices.
+const shortWatcherLimit = 8
+
+var shortWatchers = [shortWatcherLimit]int{0, 1, 2, 3, 4, 5, 6, 7}
 
 var trackingAreas = sync.Pool{New: func() any {
 	return &trackingArea{cells: make(map[trackingRegion][]trackingSlot), bounds: make(map[trackingSlot]trackingBounds)}
@@ -64,12 +74,9 @@ func (a *trackingArea) change(id trackingSlot, b trackingBounds, add bool) {
 // nearbyPlayers maps coverage back into this pass's original watcher order.
 // The area is populated lazily: ticks with no bodies need no index.
 type nearbyPlayers struct {
-	n      int
-	view   func(int) trackingWatcher
-	area   *trackingArea
-	bySlot []trackingIndex
-	all    []int
-	buf    []int
+	n    int
+	view func(int) trackingWatcher
+	area *trackingArea
 }
 
 func nearbyFor[T any](watchers []T, view func(T) trackingWatcher) *nearbyPlayers {
@@ -111,16 +118,17 @@ func (n *nearbyPlayers) update() {
 	for i := range n.n {
 		slots = max(slots, n.view(i).c.slot+1)
 	}
-	if slots > cap(n.bySlot) {
-		n.bySlot = make([]trackingIndex, slots)
+	a := n.area
+	if slots > cap(a.bySlot) {
+		a.bySlot = make([]trackingIndex, slots)
 	} else {
-		n.bySlot = n.bySlot[:slots]
-		clear(n.bySlot)
+		a.bySlot = a.bySlot[:slots]
+		clear(a.bySlot)
 	}
 	for i := range n.n {
 		w := n.view(i)
 		id, bounds := slotOf(w.c), watcherBounds(w)
-		n.bySlot[id.index] = trackingIndex{generation: id.generation, index: i + 1}
+		a.bySlot[id.index] = trackingIndex{generation: id.generation, index: i + 1}
 		if old, ok := n.area.bounds[id]; ok {
 			if old == bounds {
 				continue
@@ -130,8 +138,8 @@ func (n *nearbyPlayers) update() {
 		n.area.change(id, bounds, true)
 		n.area.bounds[id] = bounds
 	}
-	for id, bounds := range n.area.bounds {
-		if _, ok := n.index(id); !ok {
+	for id, bounds := range a.bounds {
+		if _, ok := a.index(id); !ok {
 			n.area.change(id, bounds, false)
 			delete(n.area.bounds, id)
 		}
@@ -146,43 +154,42 @@ func (v *trackedBody[B, S]) watchers(n *nearbyPlayers) []int {
 	if n == nil {
 		return nil
 	}
-	if n.all == nil {
-		n.all = make([]int, n.n)
-		for i := range n.all {
-			n.all[i] = i
-		}
-	}
 	// A short list is cheaper to walk than to index.
-	if n.n <= 8 {
-		return n.all
+	if n.n <= shortWatcherLimit {
+		return shortWatchers[:n.n]
 	}
 	if n.area == nil {
 		n.init()
 	}
-	n.buf = n.buf[:0]
+	a := n.area
 	cell := trackingRegion{world.ChunkOf(v.p.x) >> 3, world.ChunkOf(v.p.z) >> 3}
-	ids := n.area.cells[cell]
+	ids := a.cells[cell]
 	if len(ids) == n.n {
-		return n.all
+		for len(a.all) < n.n {
+			a.all = append(a.all, len(a.all))
+		}
+		return a.all[:n.n]
 	}
+	buf := a.buf[:0]
 	for _, id := range ids {
-		if i, ok := n.index(id); ok {
-			n.buf = append(n.buf, i)
+		if i, ok := a.index(id); ok {
+			buf = append(buf, i)
 		}
 	}
 	for c := range v.t.tracked.clients() {
-		if i, ok := n.index(slotOf(c)); ok {
-			n.buf = append(n.buf, i)
+		if i, ok := a.index(slotOf(c)); ok {
+			buf = append(buf, i)
 		}
 	}
-	slices.Sort(n.buf)
-	n.buf = slices.Compact(n.buf)
-	return n.buf
+	slices.Sort(buf)
+	buf = slices.Compact(buf)
+	a.buf = buf
+	return buf
 }
 
-func (n *nearbyPlayers) index(slot trackingSlot) (int, bool) {
-	if slot.index < len(n.bySlot) {
-		i := n.bySlot[slot.index]
+func (a *trackingArea) index(slot trackingSlot) (int, bool) {
+	if slot.index < len(a.bySlot) {
+		i := a.bySlot[slot.index]
 		return i.index - 1, i.index != 0 && i.generation == slot.generation
 	}
 	return 0, false
