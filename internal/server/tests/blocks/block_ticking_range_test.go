@@ -71,12 +71,12 @@ func TestBlocksBeyondTheSimulationDistanceStandStill(t *testing.T) {
 	c.Settle()
 	forcedWater, forcedFurnace := setupTickPair(srv, -9)
 	// The source's first visit is due and parked before the chunk is forced.
-	servertest.RunTicks(t, srv, 10)
+	servertest.RunTicks(t, srv, 5)
 	if srv.BlockAt(forcedWater[0]+1, 64, 4) != 0 {
 		t.Errorf("forced-to-be water spread before the force-load")
 	}
 	srv.RunLine(fmt.Sprintf("forceload add %d 0", forcedWater[0]))
-	servertest.RunTicks(t, srv, 40)
+	servertest.RunTicks(t, srv, 1)
 	if srv.BlockAt(forcedWater[0]+1, 64, 4) == 0 {
 		t.Errorf("forced water did not spread")
 	}

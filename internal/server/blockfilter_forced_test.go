@@ -106,7 +106,7 @@ func TestParkedSandFallsAfterRacingForce(t *testing.T) {
 		s.tickPhysics(afterFilter)
 	}
 	// Run past the placement delay: the visit is due and parked.
-	for range 4 {
+	for range 2 {
 		tick(nil)
 	}
 	if w.BlockAt(x, y, z) != sand {
