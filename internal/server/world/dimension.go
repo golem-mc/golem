@@ -307,11 +307,15 @@ func (w *World) FastLava() bool {
 	return w.environmentGlobal(envFastLava) != 0
 }
 
-// WaterEvaporates reports the WATER_EVAPORATES attribute, which a bucket's
-// pour, ice melting, sponge drying and dripstone mud check.
+// WaterEvaporates reports the WATER_EVAPORATES attribute at the given cell.
 // vanilla: BucketItem.emptyContents, EnvironmentAttributes.WATER_EVAPORATES
-func (w *World) WaterEvaporates() bool {
-	return w.environmentGlobal(envWaterEvaporates) != 0
+func (w *World) WaterEvaporates(x, y, z int32) bool {
+	l := w.tickEnvLayers(envWaterEvaporates)
+	biome := ""
+	if l.hasBiome {
+		biome = w.NoiseBiome(x, y, z).Name()
+	}
+	return w.envValue(l, biome) != 0
 }
 
 // RespawnAnchorWorks reports the RESPAWN_ANCHOR_WORKS attribute; where false,

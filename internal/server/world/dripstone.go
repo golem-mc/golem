@@ -316,7 +316,7 @@ func (p *Physics) fluidAboveStalactite(x, y, z int32, state uint16) (dripstoneSo
 			ay := ry + 1
 			above := p.w.BlockAt(x, ay, z)
 			src := dripstoneSource{x: x, y: ay, z: z}
-			if registry.BlockOf(above) == registry.BlockMud && !p.w.WaterEvaporates() {
+			if registry.BlockOf(above) == registry.BlockMud && !p.w.WaterEvaporates(x, ay, z) {
 				src.kind, src.mud = fluidWater, true
 				return src, true
 			}

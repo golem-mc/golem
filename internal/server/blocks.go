@@ -934,7 +934,7 @@ func (c *client) destroyBlock(x, y, z int32, onTick bool) {
 	}
 	// vanilla: IceBlock.playerDestroy
 	if registry.BlockOf(state) == registry.BlockIce && c.player.GameMode() != protocol.GameModeCreative &&
-		rules.ToolOf(held).Enchantments["minecraft:silk_touch"] == 0 && !w.WaterEvaporates() {
+		rules.ToolOf(held).Enchantments["minecraft:silk_touch"] == 0 && !w.WaterEvaporates(x, y, z) {
 		below := w.BlockAt(x, y-1, z)
 		if registry.BlockOf(below).InTag(registry.TagIDIceMeltsWhenDestroyedAbove) || registry.BlockOf(below) == registry.BlockWater || registry.BlockOf(below) == registry.BlockLava {
 			_ = c.changeBlock(x, y, z, registry.BlockWater.DefaultState())
