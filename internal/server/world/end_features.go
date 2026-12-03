@@ -186,7 +186,7 @@ func (r *endRegion) decorateChunk(pos ChunkPos) {
 		return
 	}
 	clear(r.protos)
-	r.g.decorate(r, r.g.biomeGrid(pos.X, pos.Z), pos.X, pos.Z)
+	r.g.decorate(r, pos.X, pos.Z)
 	for p, tag := range r.entities {
 		proto := r.proto(p[0], p[2], true)
 		proto.entities = append(proto.entities, protoEntity{x: p[0] & 15, y: p[1] - endMinY, z: p[2] & 15, tag: tag})
@@ -264,35 +264,23 @@ func (g *EndGenerator) chunkBiome(cx, cz int32) levelgen.EndBiome {
 	return b
 }
 
-// endBiomeGrid holds the biomes of the 5x5 around a generating chunk, which its
-// neighbours' decorations read.
-type endBiomeGrid struct {
-	cx, cz int32
-	biomes [5][5]levelgen.EndBiome
-}
-
-func (g *EndGenerator) biomeGrid(cx, cz int32) *endBiomeGrid {
-	grid := &endBiomeGrid{cx: cx, cz: cz}
-	for dz := range int32(5) {
-		for dx := range int32(5) {
-			grid.biomes[dz][dx] = g.chunkBiome(cx+dx-2, cz+dz-2)
-		}
-	}
-	return grid
-}
-
-// decorate runs chunk (cx, cz)'s features, within one chunk of the grid's
-// centre, step by step. A feature runs when its biome is in the surrounding
-// 3x3; each placement is then filtered on its own position's biome.
+// possibleBiomes is the set of biomes in the 3x3 chunks around (cx, cz).
 // vanilla: ChunkGenerator.applyBiomeDecoration
-func (g *EndGenerator) decorate(r *endRegion, grid *endBiomeGrid, cx, cz int32) {
-	g.placeEndCities(r, cx, cz)
-	var possible [levelgen.EndBarrens + 1]bool
+func (g *EndGenerator) possibleBiomes(cx, cz int32) (possible [levelgen.EndBarrens + 1]bool) {
 	for dz := int32(-1); dz <= 1; dz++ {
 		for dx := int32(-1); dx <= 1; dx++ {
-			possible[grid.biomes[cz-grid.cz+dz+2][cx-grid.cx+dx+2]] = true
+			possible[g.chunkBiome(cx+dx, cz+dz)] = true
 		}
 	}
+	return possible
+}
+
+// decorate runs chunk (cx, cz)'s features step by step. A feature runs when its biome is in the
+// surrounding 3x3; each placement is then filtered on its own position's biome.
+// vanilla: ChunkGenerator.applyBiomeDecoration
+func (g *EndGenerator) decorate(r *endRegion, cx, cz int32) {
+	g.placeEndCities(r, cx, cz)
+	possible := g.possibleBiomes(cx, cz)
 	if !possible[levelgen.SmallEndIslands] && !possible[levelgen.EndHighlands] && !possible[levelgen.TheEnd] {
 		return
 	}
