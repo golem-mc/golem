@@ -94,7 +94,7 @@ func (s *Server) addRiddenConversion(old, next *mobEntity) {
 	for i, p := range old.mob.Passengers {
 		if ent := s.herdOf(old.w).book[p]; ent != nil {
 			n.event(rules.GameEventEntityDismount, old.mob.X, old.mob.Y, old.mob.Z, rules.GameEventContext{Mob: ent.uuid})
-			if i == 0 && old.mob.Horse.Rider == uuid.Nil {
+			if i == 0 && old.mob.Horse.Rider == uuid.Nil && p.CanRide() {
 				n.event(rules.GameEventEntityMount, next.mob.X, next.mob.Y, next.mob.Z, rules.GameEventContext{Mob: ent.uuid})
 			}
 		}

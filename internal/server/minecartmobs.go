@@ -68,7 +68,7 @@ func (s *Server) mountMobOnMinecart(ent *mobEntity, it *minecartEntity, force bo
 // vanilla: Entity.teleportCrossDimension
 func (s *Server) seatMobOnMinecart(ent *mobEntity, it *minecartEntity, force, sendEvent bool) bool {
 	s.mobsMu.Lock()
-	ok := !ent.seated() && ent.mob.Alive() && ent.mob.CanRide()
+	ok := !ent.seated() && ent.mob.Alive() && (force || ent.mob.CanRide())
 	s.mobsMu.Unlock()
 	if !ok {
 		return false

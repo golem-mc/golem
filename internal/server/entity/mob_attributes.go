@@ -402,6 +402,27 @@ func (m *Mob) SetAttributes(a *player.Attributes) {
 // Attributes is the installed attribute map, nil for none.
 func (m *Mob) Attributes() *player.Attributes { return m.attrs }
 
+// vanilla: LivingEntity.readAdditionalSaveData, before health and the subclass setters
+func (m *Mob) loadAttributes(compound nbt.Compound) {
+	list, ok := nbt.Get[nbt.List](compound, "attributes")
+	if !ok {
+		return
+	}
+	if savedAttrEdits(list, m) {
+		m.SetAttributes(m.BuildAttributes(list))
+	} else if m.attrs != nil {
+		// A traits-only merge can still update a map already in use.
+		m.attrs.Load(list)
+	}
+}
+
+func (m *Mob) setAttackDamageBase(base float64) {
+	if m.attrs == nil {
+		m.SetAttributes(m.BuildAttributes(nbt.List{}))
+	}
+	m.attrs.SetBase(registry.AttributeAttackDamage, base)
+}
+
 // attrOr is the attribute's value when the body carries a map holding it
 // (with its modifiers), else direct, the model's own value.
 func (m *Mob) attrOr(attr registry.AttributeID, direct float64) float64 {

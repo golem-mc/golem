@@ -224,7 +224,11 @@ func (m *Mob) ConvertedFrom(old *Mob, keepEquipment bool) {
 	m.VX, m.VY, m.VZ = old.VX, old.VY, old.VZ
 	m.Yaw, m.Pitch, m.HeadYaw = old.Yaw, old.Pitch, old.HeadYaw
 	m.OnGround, m.FallDistance = old.OnGround, old.FallDistance
-	m.SetMetadataBabyAge(old.BabyAge)
+	if m.Type == TypeZoglin {
+		m.SetBaby(old.IsBaby())
+	} else {
+		m.SetMetadataBabyAge(old.BabyAge)
+	}
 	if Ageable(old.Type) && Ageable(m.Type) {
 		m.forcedAge, m.forcedAgeTimer = old.forcedAge, old.forcedAgeTimer
 	}

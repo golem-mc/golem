@@ -7,6 +7,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/registry"
 )
 
 // Vehicle is the player's boat, cart, mob or cushion as a command entity.
@@ -160,6 +161,9 @@ func (e *entitySnapshot) StartRiding(vehicle command.Entity) bool {
 	if !ok {
 		return false
 	}
+	if typ, ok := registry.EntityTypeByName(registry.Qualify(snap.typ)); ok && !typ.CanSerialize() {
+		return false
+	}
 	if seatOf(e.ref) != nil {
 		return e.srv.startSeatRiding(e, snap)
 	}
@@ -209,7 +213,7 @@ func (s *Server) mountMobOnBoat(ent *mobEntity, it *boatEntity) bool {
 // vanilla: Entity.teleportCrossDimension
 func (s *Server) seatMobOnBoat(ent *mobEntity, it *boatEntity, sendEvent bool) bool {
 	s.mobsMu.Lock()
-	if ent.vehicle != nil || !ent.mob.Alive() || !ent.mob.CanRide() {
+	if ent.vehicle != nil || !ent.mob.Alive() {
 		s.mobsMu.Unlock()
 		return false
 	}
@@ -273,7 +277,7 @@ func (s *Server) mountMobOnMob(ent, mount *mobEntity) bool {
 	s.mobsMu.Lock()
 	m, veh := ent.mob, mount.mob
 	if ent == mount || ent.vehicle != nil || m.Vehicle != nil || !m.Alive() || !veh.Alive() ||
-		ent.rider != nil || len(ent.extra) > 0 || ent.w != mount.w || veh.RootVehicle() == m || !m.CanRide() {
+		ent.rider != nil || len(ent.extra) > 0 || ent.w != mount.w || veh.RootVehicle() == m {
 		s.mobsMu.Unlock()
 		return false
 	}
