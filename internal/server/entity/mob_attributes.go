@@ -212,8 +212,8 @@ type equipmentSlot struct {
 	name  string
 }
 
-func livingEquipmentSlots(worn [4]protocol.ItemStack, mainHand, offHand protocol.ItemStack) [7]equipmentSlot {
-	var out [7]equipmentSlot
+func livingEquipmentSlots(worn [4]protocol.ItemStack, mainHand, offHand protocol.ItemStack) [8]equipmentSlot {
+	var out [8]equipmentSlot
 	for i, name := range ArmorSlotNames {
 		out[i] = equipmentSlot{worn[i], name}
 	}
@@ -221,9 +221,9 @@ func livingEquipmentSlots(worn [4]protocol.ItemStack, mainHand, offHand protocol
 	return out
 }
 
-func (m *Mob) equipmentSlots() [7]equipmentSlot {
+func (m *Mob) equipmentSlots() [8]equipmentSlot {
 	out := livingEquipmentSlots(m.Worn, m.MainHand, m.OffHand)
-	out[6] = equipmentSlot{m.Body, "body"}
+	out[6], out[7] = equipmentSlot{m.Body, "body"}, equipmentSlot{m.SaddleSlot(), "saddle"}
 	return out
 }
 
@@ -244,8 +244,8 @@ func (m *Mob) SyncEquipmentModifiers(a *player.Attributes) {
 // syncEquipmentModifiers removes all changed slots before applying replacements,
 // so a modifier shared across slots survives an equipment swap.
 // vanilla: LivingEntity.collectEquipmentChanges
-func syncEquipmentModifiers(a *player.Attributes, slots [7]equipmentSlot, previous *[7]protocol.ItemStack) {
-	var changed [7]bool
+func syncEquipmentModifiers(a *player.Attributes, slots [8]equipmentSlot, previous *[8]protocol.ItemStack) {
+	var changed [8]bool
 	for i, sl := range slots {
 		if sl.stack.Equal(previous[i]) {
 			continue
@@ -401,7 +401,7 @@ func (m *Mob) SetAttributes(a *player.Attributes) {
 		a.SetScaleChangeHook(m.cacheBoxDimensions)
 	}
 	m.cacheBoxDimensions()
-	m.attrWorn = [7]protocol.ItemStack{} // the next sync lays every slot's modifiers again
+	m.attrWorn = [8]protocol.ItemStack{} // the next sync lays every slot's modifiers again
 	m.attrWornValid = false
 }
 

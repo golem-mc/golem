@@ -174,6 +174,7 @@ func TestASurvivorsPunchesShakeThenBreakAnArmorStand(t *testing.T) {
 	// Past the world's first ticks, where vanilla's lastHit starting at
 	// nought reads a punch as already within the window.
 	servertest.StepTicks(t, srv, clock, 10)
+	c.Settle() // the chestplate's armor update
 
 	// The first punch: the shake, the stand left standing.
 	c.Attack(spawn.EntityID)

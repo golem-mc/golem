@@ -1448,6 +1448,7 @@ func applyArmorStandFields(ent *armorStandEntity, compound nbt.Compound) {
 	}
 	if equipment, named := nbt.Get[nbt.Compound](compound, "equipment"); named {
 		stand.MainHand, stand.OffHand, stand.Worn = heldEquipmentOf(equipment)
+		stand.SyncEquipmentModifiers()
 	}
 }
 
