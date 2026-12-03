@@ -138,8 +138,8 @@ func (n *nearbyPlayers) update() {
 		n.area.change(id, bounds, true)
 		n.area.bounds[id] = bounds
 	}
-	for id, bounds := range n.area.bounds {
-		if _, ok := n.index(id); !ok {
+	for id, bounds := range a.bounds {
+		if _, ok := a.index(id); !ok {
 			n.area.change(id, bounds, false)
 			delete(n.area.bounds, id)
 		}
@@ -172,12 +172,12 @@ func (v *trackedBody[B, S]) watchers(n *nearbyPlayers) []int {
 	}
 	buf := a.buf[:0]
 	for _, id := range ids {
-		if i, ok := n.index(id); ok {
+		if i, ok := a.index(id); ok {
 			buf = append(buf, i)
 		}
 	}
 	for c := range v.t.tracked.clients() {
-		if i, ok := n.index(slotOf(c)); ok {
+		if i, ok := a.index(slotOf(c)); ok {
 			buf = append(buf, i)
 		}
 	}
@@ -187,9 +187,9 @@ func (v *trackedBody[B, S]) watchers(n *nearbyPlayers) []int {
 	return buf
 }
 
-func (n *nearbyPlayers) index(slot trackingSlot) (int, bool) {
-	if n.area != nil && slot.index < len(n.area.bySlot) {
-		i := n.area.bySlot[slot.index]
+func (a *trackingArea) index(slot trackingSlot) (int, bool) {
+	if slot.index < len(a.bySlot) {
+		i := a.bySlot[slot.index]
 		return i.index - 1, i.index != 0 && i.generation == slot.generation
 	}
 	return 0, false
