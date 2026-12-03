@@ -107,7 +107,6 @@ var mobBoxSources = map[string]bool{
 	"m.BabyAge":         true,
 	"m.warden.pose":     true,
 	"m.Goat.jump.posed": true,
-	"m.frog.jump.posed": true,
 	"m.camel.lastPose":  true,
 	"m.Sleeping":        true,
 	"m.sniffer.state":   true,
@@ -146,6 +145,11 @@ func generateMobMetaSources(groups []metaGroup) ([]byte, error) {
 				key = s.path
 			}
 			sources[i].targets = append(sources[i].targets, target{bit, key, s.condition})
+		}
+	}
+	for path := range mobBoxSources {
+		if _, ok := indices[path]; !ok {
+			return nil, fmt.Errorf("box dimension source %s is missing from the metadata schema", path)
 		}
 	}
 	words := (len(names) + 63) / 64

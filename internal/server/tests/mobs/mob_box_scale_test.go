@@ -13,8 +13,8 @@ func TestMobSelectorBoxFollowsAgeAndScale(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.HostileTestConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
 	servertest.HoldTicks(t, srv)
-	srv.RunLine("summon minecraft:cow 0.5 68 0.5 {NoAI:1b,Age:-24000}")
-	const cow = "@e[type=minecraft:cow,sort=nearest,limit=1]"
+	srv.RunLine(`summon minecraft:cow 0.5 68 0.5 {NoAI:1b,Age:-24000,Tags:["dimension_test"]}`)
+	const cow = "@e[tag=dimension_test,limit=1]"
 	check := func(stage, offset string, want bool) {
 		t.Helper()
 		out := srv.RunLine("execute as " + cow + " at @s positioned " + offset + " if entity @s[dx=0,dy=0,dz=0]")

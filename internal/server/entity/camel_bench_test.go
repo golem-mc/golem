@@ -20,7 +20,7 @@ func BenchmarkMobsTickCamels(b *testing.B) {
 		x, z := (rng.Float64()-0.5)*256, (rng.Float64()-0.5)*256
 		m := NewMob(TypeCamel, id, x, 64, z, int64(id))
 		if id%3 == 0 {
-			m.camel.lastPose = -1
+			m.SetMetadataCamelLastPose(-1)
 		}
 		mobs = append(mobs, m)
 	}

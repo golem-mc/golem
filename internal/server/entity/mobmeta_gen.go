@@ -413,7 +413,6 @@ func (m *Mob) SetMetadataFrogJumpPosed(value bool) {
 	}
 	if changed {
 		m.metadataRevision++
-		m.cacheBoxDimensions()
 	}
 }
 
@@ -2148,7 +2147,6 @@ func (m *Mob) InvalidateMetadataBreeze() {
 func (m *Mob) InvalidateMetadataFrog() {
 	m.metadataRevision++
 	m.metadataDirty[0] |= 0xa00
-	m.cacheBoxDimensions()
 }
 
 // InvalidateMetadataGoat marks captures after a bulk storage replacement.
@@ -2169,7 +2167,6 @@ func (m *Mob) InvalidateMetadataGoatJump() {
 func (m *Mob) InvalidateMetadataFrogJump() {
 	m.metadataRevision++
 	m.metadataDirty[0] |= 0x200
-	m.cacheBoxDimensions()
 }
 
 // InvalidateMetadataCamel marks captures after a bulk storage replacement.

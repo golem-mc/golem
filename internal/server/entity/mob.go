@@ -3499,7 +3499,7 @@ func (m *Mob) height() float64 {
 	return height
 }
 
-// cacheBoxDimensions updates the hitbox without moving the mob.
+// cacheBoxDimensions updates the hitbox under the mob lock without moving it.
 // vanilla: Entity.refreshDimensions, LivingEntity.getDimensions
 func (m *Mob) cacheBoxDimensions() {
 	m.bbWidth, m.bbHeight = m.boxDimensions()
