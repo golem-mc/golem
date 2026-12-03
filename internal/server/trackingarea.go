@@ -110,7 +110,6 @@ func (n *nearbyPlayers) release() {
 
 func (n *nearbyPlayers) init() {
 	n.area = trackingAreas.Get().(*trackingArea)
-	n.area.all = n.area.all[:0]
 	n.update()
 }
 
@@ -166,13 +165,10 @@ func (v *trackedBody[B, S]) watchers(n *nearbyPlayers) []int {
 	cell := trackingRegion{world.ChunkOf(v.p.x) >> 3, world.ChunkOf(v.p.z) >> 3}
 	ids := a.cells[cell]
 	if len(ids) == n.n {
-		if len(a.all) != n.n {
-			a.all = a.all[:0]
-			for i := range n.n {
-				a.all = append(a.all, i)
-			}
+		for len(a.all) < n.n {
+			a.all = append(a.all, len(a.all))
 		}
-		return a.all
+		return a.all[:n.n]
 	}
 	buf := a.buf[:0]
 	for _, id := range ids {
