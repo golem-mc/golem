@@ -63,23 +63,59 @@ func BeaconPyramidLevel(w BlockReader, x, y, z, minY int32) int {
 	return levels
 }
 
-// BeaconBeamClear reports whether the beam reaches top: a fully
-// light-occluding block stops it, except bedrock; glass dampens nothing.
-// Vanilla scans ten blocks a tick, this the whole column; the answer at the
-// reading update is the same.
-// vanilla: BeaconBlockEntity.tick, its beam sections
-func BeaconBeamClear(w BlockReader, x, y, z, top int32) bool {
-	for ly := y + 1; ly <= top; ly++ {
-		state := w.BlockAt(x, ly, z)
-		if registry.LightDampening(state) < 15 {
-			continue
-		}
-		if registry.BlockOf(state) == registry.BlockBedrock {
-			continue
-		}
-		return false
+// beaconBeamBlocks are the blocks that extend a beam's coloured sections
+// without stopping it. Stained glass panes are left out: they differ from
+// other light-passing blocks only for a scan resumed with no section.
+var beaconBeamBlocks = registry.BlocksOf(func(b registry.Block) bool {
+	return b == registry.BlockBeacon || b.InGroup(registry.GroupStainedGlass)
+})
+
+// BeaconScanBlocksPerTick is how many cells of the column a beacon checks in
+// one tick. vanilla: BeaconBlockEntity.BLOCKS_CHECK_PER_TICK
+const BeaconScanBlocksPerTick = 10
+
+// BeaconScan is a beacon's in-progress beam scan: the last cell checked and
+// how many beam sections the scan holds, capped at two (only empty, one or
+// more matter). The zero value is vanilla's field default.
+// vanilla: BeaconBlockEntity.lastCheckY, checkingBeamSections
+type BeaconScan struct {
+	LastCheckY int32
+	Sections   int
+}
+
+// BeaconScanStep advances the scan by up to ten cells of the column above a
+// beacon at (x, y, z) and reports whether the scan has reached top (the
+// WORLD_SURFACE height), so its sections are ready to publish; the caller
+// then resets LastCheckY to minY-1. A fully light-occluding block, bedrock
+// excepted, empties the scan and ends it.
+// vanilla: BeaconBlockEntity.tick
+func BeaconScanStep(w BlockReader, scan *BeaconScan, x, y, z, top int32) (done bool) {
+	var checkY int32
+	if scan.LastCheckY < y {
+		checkY = y
+		scan.Sections = 0
+		scan.LastCheckY = y - 1
+	} else {
+		checkY = scan.LastCheckY + 1
 	}
-	return true
+	for i := 0; i < BeaconScanBlocksPerTick && checkY <= top; i++ {
+		state := w.BlockAt(x, checkY, z)
+		block := registry.BlockOf(state)
+		switch {
+		case beaconBeamBlocks[block]:
+			if scan.Sections < 2 {
+				scan.Sections++
+			}
+		case scan.Sections > 0 && (registry.LightDampening(state) < 15 || block == registry.BlockBedrock):
+		default:
+			scan.Sections = 0
+			scan.LastCheckY = top
+			return scan.LastCheckY >= top
+		}
+		checkY++
+		scan.LastCheckY++
+	}
+	return scan.LastCheckY >= top
 }
 
 // BeaconRange is how far a beacon of the given level reaches, the blocks

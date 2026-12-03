@@ -142,10 +142,11 @@ func (c *client) handleSetBeaconEffect(r *protocol.Reader) error {
 			protocol.Text{Translate: "multiplayer.disconnect.generic"})
 	}
 
-	// The choice chime goes before the corrections, only while the beam can
-	// leave the block.
-	if rules.BeaconBeamClear(view.w.w, view.w.x, view.w.y, view.w.z,
-		view.w.w.SurfaceHeight(view.w.x, view.w.z)) {
+	// The choice chime goes before the corrections, only while the last
+	// completed scan left a beam.
+	var beamLive bool
+	view.be.Use(func(b *world.BlockEntity) { beamLive = b.BeaconBeamLive })
+	if beamLive {
 		payload := soundEffectIDAt(registry.SoundBlockBeaconPowerSelect,
 			protocol.SoundCategoryBlock,
 			float64(view.w.x)+0.5, float64(view.w.y)+0.5, float64(view.w.z)+0.5, 1.0, 1.0)
@@ -167,23 +168,22 @@ func (c *client) handleSetBeaconEffect(r *protocol.Reader) error {
 	return sendErr
 }
 
-// tickBeacon runs a beacon's 80-tick update: the pyramid counted while the
-// beam can leave the block, and the choices applied to every player in
-// reach. Player effects are written after the block entity's lock.
+// tickBeacon runs a beacon's tick: ten cells of the beam scan every tick and,
+// on the 80-tick boundary, the pyramid count and the choices applied to every
+// player in reach, both read against the last completed scan, which is
+// published after. Player effects are written after the block entity's lock.
 // vanilla: BeaconBlockEntity.tick
 func (s *Server) tickBeacon(w *world.World, be *world.BlockEntity, age int64) {
-	if age%rules.BeaconUpdateTicks != 0 {
-		return
-	}
 	x, y, z := be.X, be.Y, be.Z
-	clearBeam := rules.BeaconBeamClear(w, x, y, z, w.SurfaceHeight(x, z))
+	top := w.SurfaceHeight(x, z)
 	var prevLevels, levels int
 	var primary, secondary int32
+	var beamLive, scanDone bool
 	be.Use(func(b *world.BlockEntity) {
+		scan := rules.BeaconScan{LastCheckY: b.BeaconScanLastY, Sections: b.BeaconScanSections}
+		scanDone = rules.BeaconScanStep(w, &scan, x, y, z, top)
 		prevLevels = b.BeaconLevels
-		// Count the level only while the beam escapes; a blocked beam keeps the
-		// last count, which vanilla shows in the window but never applies.
-		if clearBeam {
+		if age%rules.BeaconUpdateTicks == 0 && b.BeaconBeamLive {
 			if counted := rules.BeaconPyramidLevel(w, x, y, z, w.MinY()); counted != b.BeaconLevels {
 				b.BeaconLevels = counted
 				w.Touch(b.X, b.Y, b.Z)
@@ -191,13 +191,21 @@ func (s *Server) tickBeacon(w *world.World, be *world.BlockEntity, age int64) {
 		}
 		levels = b.BeaconLevels
 		primary, secondary = b.BeaconPrimary, b.BeaconSecondary
+		beamLive = b.BeaconBeamLive
+		if scanDone {
+			scan.LastCheckY = w.MinY() - 1
+			b.BeaconBeamLive = scan.Sections > 0
+		}
+		b.BeaconScanLastY, b.BeaconScanSections = scan.LastCheckY, scan.Sections
 	})
+	clearBeam := beamLive
+	cycle := age%rules.BeaconUpdateTicks == 0
 
 	// Apply the choices to every player in reach: the primary at the tier a
 	// level-4 beacon with a matching secondary reaches, the secondary only when
 	// level 4 bought another or both match. A choiceless beacon applies nothing
 	// but still hums, the hum before the pyramid's activate or deactivate.
-	if clearBeam && levels > 0 {
+	if cycle && clearBeam && levels > 0 {
 		if primary >= 0 {
 			duration := rules.BeaconEffectDuration(levels)
 			amplifier := rules.BeaconEffectAmplifier(levels, primary, secondary)
@@ -235,22 +243,25 @@ func (s *Server) tickBeacon(w *world.World, be *world.BlockEntity, age int64) {
 				protocol.SoundCategoryBlock,
 				float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1.0, 1.0))
 	}
-	if clearBeam && levels != prevLevels {
-		if (prevLevels <= 0) != (levels <= 0) {
-			// A pyramid come or gone: the beacon announces which.
+	if levels != prevLevels {
+		s.tellBeaconLevels(w, x, y, z, levels)
+	}
+	if scanDone {
+		// The beam's publication announces the pyramid come or gone, judged by
+		// the level before this tick's count.
+		if wasActive, isActive := prevLevels > 0, levels > 0; wasActive != isActive {
 			sound := registry.SoundBlockBeaconActivate
-			if levels <= 0 {
+			if !isActive {
 				sound = registry.SoundBlockBeaconDeactivate
 			}
 			s.broadcastNear(w, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, soundRange(1),
 				protocol.IDPlaySoundEffect, soundEffectIDAt(sound,
 					protocol.SoundCategoryBlock,
 					float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1.0, 1.0))
-			if levels > 0 {
+			if isActive {
 				s.constructedBeacon(w, x, y, z, int32(levels))
 			}
 		}
-		s.tellBeaconLevels(w, x, y, z, levels)
 	}
 }
 

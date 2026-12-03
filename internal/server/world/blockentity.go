@@ -315,6 +315,14 @@ type BlockEntity struct {
 	BeaconLevels                   int
 	BeaconPrimary, BeaconSecondary int32
 
+	// The beacon's beam scan, not saved: the scan in progress and whether the
+	// last completed one left a beam (vanilla's non-empty beamSections), which
+	// gates level counting, effects and the power-select sound.
+	// vanilla: BeaconBlockEntity.checkingBeamSections, beamSections, lastCheckY
+	BeaconScanLastY    int32
+	BeaconScanSections int
+	BeaconBeamLive     bool
+
 	// The spawner's BaseSpawner numbers: the next spawn's delay and the bounds
 	// it is rolled between, plus count, neighbourhood and ranges. Saved as
 	// vanilla's shorts; a fresh spawner has BaseSpawner's defaults.

@@ -40,7 +40,10 @@ func BenchmarkTickBeaconEffects(b *testing.B) {
 		b.Fatal("no beacon block entity")
 	}
 	be.Use(func(e *world.BlockEntity) { e.BeaconPrimary = registry.MustMobEffect("minecraft:speed") })
-	s.tickBeacon(w, be, 0)
+	for age := int64(1); age <= 3; age++ { // the beam scan publishes
+		s.tickBeacon(w, be, age)
+	}
+	s.tickBeacon(w, be, 80)
 	be.Use(func(e *world.BlockEntity) {
 		if e.BeaconLevels != 1 {
 			b.Fatalf("beacon level %d, want 1", e.BeaconLevels)
@@ -48,6 +51,6 @@ func BenchmarkTickBeaconEffects(b *testing.B) {
 	})
 	b.ReportAllocs()
 	for b.Loop() {
-		s.tickBeacon(w, be, 0)
+		s.tickBeacon(w, be, 80)
 	}
 }
