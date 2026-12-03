@@ -249,9 +249,9 @@ func (s *Server) tickLoop(done, exited chan struct{}) {
 }
 
 // holdStepTick keeps a freshly requested step tick a whole tick away from the
-// Step Tick packet, as in vanilla, where the command runs inside one tick and
-// the step in the next: a client runs its own step tick on the packet's
-// arrival, and a block event reaching it first would be animated one tick too
+// Step Tick packet: the command runs inside one tick and the step in the
+// next, and a client runs its own step tick on the packet's
+// arrival, so a block event reaching it first would be animated one tick too
 // far. It returns the tick's start, moved by the wait.
 // vanilla: ServerTickRateManager.stepGameIfPaused
 func (s *Server) holdStepTick(clock tickClock, next time.Time, done <-chan struct{}) time.Time {
