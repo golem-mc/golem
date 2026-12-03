@@ -27,13 +27,13 @@ func blockSetOf(v any) func(registry.Block) bool {
 			names = append(names, n.(string))
 		}
 	}
-	if len(names) == 1 && names[0][0] == '#' {
-		id := registry.BlockTagOf(names[0][1:])
+	if len(names) == 1 && len(names[0]) > 0 && names[0][0] == '#' {
+		id := registry.BlockTagOf(registry.Qualify(names[0][1:]))
 		return func(b registry.Block) bool { return b.InTag(id) }
 	}
 	set := new([registry.BlockCount]bool)
 	for _, n := range names {
-		b, ok := registry.BlockByName(n)
+		b, ok := registry.BlockByName(registry.Qualify(n))
 		if !ok {
 			panic("world: tree data: unknown block " + n)
 		}

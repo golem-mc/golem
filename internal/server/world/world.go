@@ -1560,6 +1560,16 @@ func (w *World) comparatorNear(pos posKey) bool {
 	return false
 }
 
+// QueuePlacementTicks schedules a live feature's visits after its blocks have been applied.
+func (w *World) QueuePlacementTicks(positions [][3]int32) {
+	if len(positions) == 0 {
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.pendingGenerated = append(w.pendingGenerated, positions...)
+}
+
 // takePendingGenerated returns and clears the generated chunks' scheduled
 // fluid sources.
 func (w *World) takePendingGenerated() []posKey {
