@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/config"
+	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/internal/server/world"
@@ -13,10 +15,15 @@ import (
 
 func writeBiomePack(t *testing.T, levelDir, biomeJSON string) {
 	t.Helper()
+	writeNamedBiomePack(t, levelDir, "plains", biomeJSON)
+}
+
+func writeNamedBiomePack(t *testing.T, levelDir, biome, biomeJSON string) {
+	t.Helper()
 	pack := filepath.Join(levelDir, "datapacks", "biome_override")
 	for file, body := range map[string]string{
 		"pack.mcmeta": `{"pack":{"description":"biome override"}}`,
-		"data/minecraft/worldgen/biome/plains.json": biomeJSON,
+		"data/minecraft/worldgen/biome/" + biome + ".json": biomeJSON,
 	} {
 		path := filepath.Join(pack, file)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -37,6 +44,7 @@ func TestPackBiomeOverrideControlsNaturalSpawning(t *testing.T) {
 	t.Cleanup(func() {
 		entity.ApplyPackBiomeSpawns(nil)
 		registry.ApplyPackBiomeClimates(nil)
+		registry.ApplyPackBiomeEnvAttributes(nil)
 		registry.ApplyPackRegistries(nil)
 	})
 	cfg := servertest.SpawningTestConfig()
@@ -97,6 +105,7 @@ func TestPackBiomeOverrideClimateFormsSnow(t *testing.T) {
 	t.Cleanup(func() {
 		entity.ApplyPackBiomeSpawns(nil)
 		registry.ApplyPackBiomeClimates(nil)
+		registry.ApplyPackBiomeEnvAttributes(nil)
 		registry.ApplyPackRegistries(nil)
 	})
 	cfg := servertest.BlockTestConfig()
@@ -150,4 +159,88 @@ func TestPackBiomeOverrideClimateFormsSnow(t *testing.T) {
 	if !froze {
 		t.Error("exposed water did not freeze in plains overridden to temperature -0.5")
 	}
+}
+
+// packGolemYard joins one creative player on a flat world whose level holds a
+// pack overriding the given biomes (name to JSON), labels neighbouring chunks
+// with the yard biomes and plants a snow golem in each, then runs one held
+// tick. Golem i stands in chunk i.
+func packGolemYard(t *testing.T, overrides map[string]string, yardBiomes ...string) (*server.Server, []int32) {
+	t.Helper()
+	t.Cleanup(func() {
+		entity.ApplyPackBiomeSpawns(nil)
+		registry.ApplyPackBiomeClimates(nil)
+		registry.ApplyPackBiomeEnvAttributes(nil)
+		registry.ApplyPackRegistries(nil)
+	})
+	cfg := servertest.MobTestConfig()
+	cfg.GameMode = "creative"
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	cfg.LevelName = t.TempDir()
+	for biome, biomeJSON := range overrides {
+		writeNamedBiomePack(t, cfg.LevelName, biome, biomeJSON)
+	}
+	srv, c := servertest.Join(t, cfg, "Builder")
+	c.Settle()
+	servertest.HoldTicks(t, srv)
+	ids := make([]int32, len(yardBiomes))
+	for i, biome := range yardBiomes {
+		x := 8 + 16*int32(i)
+		srv.SetOverworldBiome(x, 8, biome)
+		ids[i] = srv.SpawnMob("minecraft:snow_golem", float64(x)+0.5, 64, 8.5)
+		if !srv.SetMobNoAI(ids[i]) {
+			t.Fatal("the golem is not in the herd")
+		}
+	}
+	servertest.RunTicks(t, srv, 1)
+	return srv, ids
+}
+
+func expectGolemHealth(t *testing.T, srv *server.Server, id int32, where string, want float64) {
+	t.Helper()
+	hp, ok := srv.MobHealth(id)
+	if !ok {
+		t.Fatalf("golem in %s is gone", where)
+	}
+	if hp != want {
+		t.Errorf("golem in %s has %v health, want %v", where, hp, want)
+	}
+}
+
+// TestPackBiomeOverrideSnowGolemMelts: a plains override with
+// gameplay/snow_golem_melts burns a golem in dry weather on the first tick; a
+// desert replacement without the built-in melt attribute and an untouched
+// meadow in the same world do not. A server started afterwards on an unpacked
+// world does not keep the plains modifier. The tables are process-wide, so
+// the test is not parallel.
+func TestPackBiomeOverrideSnowGolemMelts(t *testing.T) {
+	const plains = `{"has_precipitation": true, "temperature": 0.8, "downfall": 0.4,
+		"effects": {"water_color": "#3f76e4"}, "carvers": [], "features": [],
+		"attributes": {"minecraft:gameplay/snow_golem_melts": true}}`
+	const desert = `{"has_precipitation": false, "temperature": 2.0, "downfall": 0.0,
+		"effects": {"water_color": "#3f76e4"}, "carvers": [], "features": [],
+		"attributes": {}}`
+	srv, ids := packGolemYard(t, map[string]string{"plains": plains, "desert": desert},
+		"minecraft:plains", "minecraft:desert", "minecraft:meadow")
+	expectGolemHealth(t, srv, ids[0], "overridden plains", 3)
+	expectGolemHealth(t, srv, ids[1], "a desert replacement", 4)
+	expectGolemHealth(t, srv, ids[2], "an untouched biome", 4)
+	srv.Shutdown()
+
+	// The registry cleanup stays on the outer test: startup itself must clear
+	// the snapshot.
+	cfg := servertest.MobTestConfig()
+	cfg.GameMode = "creative"
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	cfg.LevelName = t.TempDir()
+	srv, c := servertest.Join(t, cfg, "Builder")
+	c.Settle()
+	servertest.HoldTicks(t, srv)
+	srv.SetOverworldBiome(8, 8, "minecraft:plains")
+	id := srv.SpawnMob("minecraft:snow_golem", 8.5, 64, 8.5)
+	if !srv.SetMobNoAI(id) {
+		t.Fatal("the golem is not in the herd")
+	}
+	servertest.RunTicks(t, srv, 1)
+	expectGolemHealth(t, srv, id, "unpacked plains", 4)
 }

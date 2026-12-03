@@ -792,13 +792,21 @@ func init() {
 
 // JSONTag reads a data pack's JSON as the tag the provider decoders take.
 func JSONTag(raw []byte) (nbt.Tag, error) {
+	v, err := decodeJSONValue(raw)
+	if err != nil {
+		return nil, err
+	}
+	return protocol.JSONValueTag(v)
+}
+
+func decodeJSONValue(raw []byte) (any, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	var v any
 	if err := dec.Decode(&v); err != nil {
 		return nil, err
 	}
-	return protocol.JSONValueTag(v)
+	return v, nil
 }
 
 // TagJSON is the JSON value of an SNBT tag.
