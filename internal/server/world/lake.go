@@ -104,12 +104,12 @@ func (r *decorRegion) placeLake(cfg lakeConfig, p [3]int32) bool {
 		}
 	}
 	if fluidHolding(fluid).kind == fluidWater {
+		sea := r.seaLevel()
 		for x := range 16 {
 			for z := range 16 {
 				q := at(x, 4, z)
-				climate := overworldBiomeIDs[r.src.biomeIndex(r, q[0], q[1], q[2])].Climate()
-				if r.inBuildHeight(q[1]) && heightAdjustedTemperature(SeaLevel, q[0], q[1], q[2], climate) < rainTemperatureFloor &&
-					registry.BlockOf(r.get(q[0], q[1], q[2])) == registry.BlockWater && cfg.replaceFluid(r, q) {
+				climate := featureClimate(r, q[0], q[1], q[2])
+				if r.shouldFreeze(sea, climate, q[0], q[1], q[2]) && cfg.replaceFluid(r, q) {
 					r.set(q[0], q[1], q[2], iceState)
 				}
 			}
