@@ -416,5 +416,6 @@ func SetExperienceLevels(v *player.Vitals, levels int) bool {
 // floored, multiplied in float32 as the progress is.
 // vanilla: ExperienceCommand
 func ExperiencePointsWithinLevel(v *player.Vitals) int {
-	return int(v.ExperienceProgress * float32(XpNeededForNextLevel(v.ExperienceLevel)))
+	prod := v.ExperienceProgress * float32(XpNeededForNextLevel(v.ExperienceLevel))
+	return int(JavaF2I(math.Floor(float64(prod))))
 }

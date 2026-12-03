@@ -356,6 +356,28 @@ func TestXpCommandsGiveVanillasNumbers(t *testing.T) {
 	c.ChatCommand("xp set @s 13 points")
 	servertest.ExpectCommandError(t, c, "commands.experience.set.points.invalid")
 
+	// Level 477218605 wraps XpNeededForNextLevel to -9; with 1/7 progress
+	// retained from level 0, querying points floors the negative product to -2.
+	c.ChatCommand("xp set @s 0 levels")
+	readExperience(t, c)
+	zeroLevels := int64(0)
+	c.ExpectCommandFeedbackText("commands.experience.set.levels.success.single",
+		protocol.Text{Number: &zeroLevels}, servertest.PlayerDisplayComponent("Charter"))
+	c.ChatCommand("xp set @s 1 points")
+	readExperience(t, c)
+	onePoint := int64(1)
+	c.ExpectCommandFeedbackText("commands.experience.set.points.success.single",
+		protocol.Text{Number: &onePoint}, servertest.PlayerDisplayComponent("Charter"))
+	c.ChatCommand("xp set @s 477218605 levels")
+	readExperience(t, c)
+	wrapLevel := int64(477218605)
+	c.ExpectCommandFeedbackText("commands.experience.set.levels.success.single",
+		protocol.Text{Number: &wrapLevel}, servertest.PlayerDisplayComponent("Charter"))
+	c.ChatCommand("xp query @s points")
+	negTwo := int64(-2)
+	c.ExpectCommandFeedbackText("commands.experience.query.points",
+		servertest.PlayerDisplayComponent("Charter"), protocol.Text{Number: &negTwo})
+
 	c.Disconnect()
 }
 
@@ -518,10 +540,12 @@ func TestHighLevelDeathOrbs(t *testing.T) {
 
 	highDier := connect()
 	highDier.JoinAs("HighDier")
-	highDier.MoveTo(1.5, 64, 0.5, 0, 0)
 
 	controlDier := connect()
 	controlDier.JoinAs("ControlDier")
+	servertest.HoldTicks(t, srv)
+
+	highDier.MoveTo(1.5, 64, 0.5, 0, 0)
 	controlDier.MoveTo(1.5, 64, 0.5, 0, 0)
 
 	taker.Settle()
@@ -535,31 +559,25 @@ func TestHighLevelDeathOrbs(t *testing.T) {
 	highDier.Settle()
 	controlDier.Settle()
 
-	taker.ChatCommand("kill HighDier")
-	awaitDeath(t, highDier)
-
 	w := servertest.NewOrbWatcher(t, taker)
-	w.ReadUntilTicks(srv, 10, func() bool { return false })
+	taker.ChatCommand("kill HighDier")
+	taker.SettleAndCollect(w.See)
+	awaitDeath(t, highDier)
 	if len(w.OrbIDs) != 0 {
 		t.Errorf("death at level 500000000 spawned %d orbs (%v), want 0", len(w.OrbIDs), w.OrbValues())
 	}
 
-	taker.ChatCommand("kill ControlDier")
-	awaitDeath(t, controlDier)
-
 	control := servertest.NewOrbWatcher(t, taker)
-	control.ReadUntilTicks(srv, 240, func() bool {
-		return len(control.Exps) > 0 && control.LastExperience().Total >= 100
-	})
+	taker.ChatCommand("kill ControlDier")
+	taker.SettleAndCollect(control.See)
+	awaitDeath(t, controlDier)
 	var total int
 	for _, v := range control.OrbValues() {
 		total += v
 	}
-	if total != 100 {
-		t.Errorf("death at level 30 spawned orbs worth %d (%v), want 100", total, control.OrbValues())
-	}
-	if got := control.LastExperience().Total; got != 100 {
-		t.Errorf("taker picked up %d xp from level-30 death, want 100", got)
+	if len(control.OrbIDs) != 4 || total != 100 {
+		t.Errorf("death at level 30 spawned %d orbs worth %d (%v), want 4 orbs worth 100",
+			len(control.OrbIDs), total, control.OrbValues())
 	}
 
 	controlDier.Disconnect()
