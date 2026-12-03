@@ -1838,6 +1838,7 @@ type client struct {
 	pendingGeneration  []world.ChunkPos
 	pendingSend        []world.ChunkPos
 	pendingPackets     map[world.ChunkPos]bool
+	pendingPacketsPeak int
 	pendingPacketsMark bool
 	// wakeBeforeBatch holds the next batch's finish until the main loop has
 	// ticked the chunks the join brought in.

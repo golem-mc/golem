@@ -29,7 +29,8 @@ func BenchmarkChunkViewMovesWithPendingHolds(b *testing.B) {
 }
 
 // BenchmarkSyncPendingPackets measures re-synchronizing a warmed, unchanged
-// pending-packet hold set at radius 10 and radius 32.
+// pending-packet hold set at radius 10 and radius 32, plus settled movement
+// strips after draining a full radius-32 view.
 func BenchmarkSyncPendingPackets(b *testing.B) {
 	for _, radius := range []int32{10, 32} {
 		b.Run(fmt.Sprintf("radius%d", radius), func(b *testing.B) {
@@ -64,6 +65,47 @@ func BenchmarkSyncPendingPackets(b *testing.B) {
 			}
 		})
 	}
+	b.Run("settledAfterRadius32", func(b *testing.B) {
+		const radius int32 = 32
+		w, err := world.NewWorld(b.TempDir(), world.NewFlatGenerator())
+		if err != nil {
+			b.Fatal(err)
+		}
+		b.Cleanup(func() { w.Close() })
+
+		var fullView []world.ChunkPos
+		for x := -radius - 2; x <= radius+2; x++ {
+			for z := -radius - 2; z <= radius+2; z++ {
+				pos := world.ChunkPos{X: x, Z: z}
+				if world.InSendView(pos, world.ChunkPos{}, radius) {
+					fullView = append(fullView, pos)
+				}
+			}
+		}
+		strip := fullView[:67]
+
+		c := &client{
+			loadedWorld:       w,
+			radius:            radius,
+			pendingGeneration: fullView,
+		}
+		b.Cleanup(c.releasePendingPackets)
+		c.syncPendingPackets()
+		for _, pos := range fullView {
+			c.releasePendingPacket(pos)
+		}
+		c.pendingGeneration = nil
+		c.pendingSend = strip
+
+		b.ReportAllocs()
+		b.ResetTimer()
+		for range b.N {
+			c.syncPendingPackets()
+			for _, pos := range strip {
+				c.releasePendingPacket(pos)
+			}
+		}
+	})
 }
 
 func benchChunkViewMoves(b *testing.B, asked int32, settle bool) {
@@ -104,6 +146,7 @@ func benchChunkViewMoves(b *testing.B, asked int32, settle bool) {
 	initialSend := len(c.pendingSend)
 	for _, p := range c.pendingSend {
 		c.markSent(p)
+		c.releasePendingPacket(p)
 	}
 	c.pendingSend = nil
 	if settle {
@@ -117,6 +160,7 @@ func benchChunkViewMoves(b *testing.B, asked int32, settle bool) {
 			time.Sleep(time.Millisecond)
 			for _, p := range c.pendingSend {
 				c.markSent(p)
+				c.releasePendingPacket(p)
 			}
 			c.pendingSend = nil
 		}
@@ -138,6 +182,7 @@ func benchChunkViewMoves(b *testing.B, asked int32, settle bool) {
 		}
 		for _, p := range c.pendingSend {
 			c.markSent(p)
+			c.releasePendingPacket(p)
 		}
 	}
 }

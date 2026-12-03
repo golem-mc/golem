@@ -59,6 +59,24 @@ func (w *World) ReleaseChunkPacket(pos ChunkPos) {
 	}
 }
 
+// ChunkPacketHolds returns the pending packet hold count for pos.
+func (w *World) ChunkPacketHolds(pos ChunkPos) int {
+	w.packets.mu.Lock()
+	defer w.packets.mu.Unlock()
+	if e := w.packets.entries[pos]; e != nil {
+		return e.pending
+	}
+	return 0
+}
+
+// RetainedChunkPackets returns the number of chunk positions currently tracked
+// in the packet retention table.
+func (w *World) RetainedChunkPackets() int {
+	w.packets.mu.Lock()
+	defer w.packets.mu.Unlock()
+	return len(w.packets.entries)
+}
+
 func (w *World) packetEntry(pos ChunkPos) *retainedChunkPacket {
 	if w.packets.entries == nil {
 		w.packets.entries = make(map[ChunkPos]*retainedChunkPacket)
