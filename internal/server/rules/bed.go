@@ -181,9 +181,8 @@ func LookAtYaw(fromX, fromY, fromZ float64, to world.SpawnPos) float32 {
 	} else {
 		dx, dz = dx/length, dz/length
 	}
-	const degreesPerRadian = 57.2957763671875 // vanilla: Mth.RAD_TO_DEG
 	// Subtract and wrap before narrowing to the float yaw.
-	yaw := float64(world.MthAtan2(dz, dx)*degreesPerRadian) - 90
+	yaw := float64(world.MthAtan2(dz, dx)*world.MthRadToDeg) - 90
 	w := math.Mod(yaw, 360)
 	switch {
 	case w >= 180:

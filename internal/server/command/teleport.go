@@ -370,10 +370,10 @@ func lookAnglesFrom(from, to player.Position) (float32, float32) {
 	dy := to.Y - from.Y
 	dz := to.Z - from.Z
 	// vanilla: Mth.wrapDegrees((float) (Mth.atan2(f, d) * 57.2957763671875D) - 90.0F)
-	yaw := WrapDegrees(float32(world.MthAtan2(dz, dx)*degPerRad) - 90)
+	yaw := WrapDegrees(float32(world.MthAtan2(dz, dx)*world.MthRadToDeg) - 90)
 	horizontal := math.Sqrt(dx*dx + dz*dz)
 	// vanilla: Mth.wrapDegrees((float) (-(Mth.atan2(e, g) * 57.2957763671875D)))
-	pitch := WrapDegrees(float32(-(world.MthAtan2(dy, horizontal) * degPerRad)))
+	pitch := WrapDegrees(float32(-(world.MthAtan2(dy, horizontal) * world.MthRadToDeg)))
 	return yaw, pitch
 }
 
@@ -465,7 +465,3 @@ func commandMove(move Move) Move {
 	move.Command = true
 	return move
 }
-
-// degPerRad is vanilla's truncated 180/pi, which CommandSourceStack.facing
-// multiplies by; it differs from the float64 quotient in the low bits.
-const degPerRad = 57.2957763671875
