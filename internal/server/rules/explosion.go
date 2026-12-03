@@ -371,10 +371,9 @@ func lerp(f, low, high float64) float64 {
 	return low + f*(high-low)
 }
 
-// sightBlocked walks the segment cell by cell (3D voxel traversal) and
-// reports whether any cell, start and end included, holds a collision
-// shape. Exact for full blocks; a shape reaching half the cell (a slab)
-// blocks its whole cell, and a lower plate (carpet, lily pad) lets the ray through.
+// sightBlocked walks the segment cell by cell looking for a solid cell
+// entered before the endpoint. Collision shapes reaching half the cell
+// block the whole cell and lower shapes let the ray through.
 func sightBlocked(w BlockReader, x0, y0, z0, x1, y1, z1 float64) bool {
 	p, _ := w.(*PrefilledBlocks)
 	cx, cy, cz := int32(math.Floor(x0)), int32(math.Floor(y0)), int32(math.Floor(z0))
@@ -392,7 +391,11 @@ func sightBlocked(w BlockReader, x0, y0, z0, x1, y1, z1 float64) bool {
 			solid = sightSolid(w.BlockAt(cx, cy, cz))
 		}
 		if solid {
-			return true
+			// A tied step can visit an endpoint-only cell, and accumulated
+			// crossing times can round down. Check the original endpoint.
+			return sightPassedEntry(cx, x1, dx) &&
+				sightPassedEntry(cy, y1, dy) &&
+				sightPassedEntry(cz, z1, dz)
 		}
 		if cx == endX && cy == endY && cz == endZ {
 			return false
@@ -418,6 +421,14 @@ func sightBlocked(w BlockReader, x0, y0, z0, x1, y1, z1 float64) bool {
 			tMaxZ += tDeltaZ
 		}
 	}
+}
+
+// vanilla: AABB.clipPoint requires the hit before the endpoint.
+func sightPassedEntry(cell int32, end, delta float64) bool {
+	if delta < 0 {
+		return end < float64(cell)+1
+	}
+	return delta == 0 || float64(cell) < end
 }
 
 // sign is the ray walk's step direction: toward the negative for a
