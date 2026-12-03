@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/internal/server/world"
@@ -223,6 +224,7 @@ func TestAVanilla1_16_5WorldKeepsItsEntitiesAndSpawner(t *testing.T) {
 	cfg.LevelName, _ = oldWorld(t, "vanilla-1.16.5-entities-r.0.0.mca")
 
 	srv, _ := servertest.Start(t, cfg)
+	servertest.HoldTicks(t, srv)
 	release0 := srv.HoldChunk(0, 0)
 	defer release0()
 	release1 := srv.HoldChunk(16, 0)
@@ -239,6 +241,8 @@ func TestAVanilla1_16_5WorldKeepsItsEntitiesAndSpawner(t *testing.T) {
 	if id, _ := nbt.Get[nbt.String](entity, "id"); id != "minecraft:zombie" {
 		t.Errorf("SpawnData.entity.id = %q, want minecraft:zombie (spawner %v)", id, spawner)
 	}
+	// Wake the entities so shutdown saves them from their live state.
+	servertest.RunTicks(t, srv, 1)
 	srv.Shutdown()
 
 	var names []string
@@ -275,9 +279,9 @@ func TestAVanilla1_16_5WorldKeepsItsEntitiesAndSpawner(t *testing.T) {
 
 func checkBob(t *testing.T, e nbt.Compound) {
 	t.Helper()
-	// The name is a text component, saved as its compound.
-	if name, _ := nbt.Get[nbt.Compound](e, "CustomName"); name["text"] != nbt.String("Bob") {
-		t.Errorf("CustomName = %v, want Bob", e["CustomName"])
+	// vanilla: ComponentSerialization.CODEC can collapse a plain component to a string.
+	if name := protocol.PlainTextOf(e["CustomName"]); name != "Bob" {
+		t.Errorf("CustomName = %q, want Bob (tag %v)", name, e["CustomName"])
 	}
 	if health, _ := nbt.Get[nbt.Float](e, "Health"); health != 30 {
 		t.Errorf("Health = %v, want 30", health)
