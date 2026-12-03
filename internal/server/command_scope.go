@@ -1718,6 +1718,7 @@ func (ws worldScope) SummonTNT(x, y, z float64, fuse int, noGravity bool, tag nb
 	it.tnt.SetPos(x, y, z)
 	it.tnt.Fuse = fuse
 	it.tnt.NoGravity = noGravity
+	it.tnt.OwnerID = ws.srv.resolveOwner(it.ownerUUID)
 	ws.srv.registerTNT(it)
 	ws.standRiders(it.uuid, x, y, z, tag, riders)
 	ws.logSummon("tnt summoned", "x", x, "y", y, "z", z, "fuse", fuse)
