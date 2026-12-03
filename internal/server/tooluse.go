@@ -65,12 +65,9 @@ func (c *client) useBlockTransformer(hand, x, y, z, face int32) (bool, error) {
 // applyToolUse applies the conversion's effects and charges its item or tool.
 func (c *client) applyToolUse(hand, x, y, z int32, held protocol.ItemStack, use rules.ToolUse, transformer registry.BlockTransformer) {
 	w := c.theWorld()
-	// Axe, honeycomb and shears fire the trigger themselves before the block
-	// changes; the shovel does not.
+	// This trigger reads the original block state.
 	// vanilla: BlockTransformer.transformBlock, HoneycombItem.useOn, ShearsItem.useOn
-	if transformer != registry.BlockTransformerShovel {
-		c.itemUsedOnBlockAdvancements(w, x, y, z, held)
-	}
+	c.itemUsedOnBlockAdvancements(w, x, y, z, held)
 	if use.Sound != registry.SoundNone {
 		c.srv.broadcastSoundIDExcept(w, c,
 			use.Sound, protocol.SoundCategoryBlock, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1.0, 1.0)
