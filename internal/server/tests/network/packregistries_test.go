@@ -110,6 +110,59 @@ func TestConfigurationSendsNoRegistryDataWithoutPacks(t *testing.T) {
 	}
 }
 
+// vanilla: RegistrySynchronization.packRegistry, DimensionType.NETWORK_CODEC
+func TestConfigurationSendsCompatibleDimensionTypeOverride(t *testing.T) {
+	t.Cleanup(func() { registry.ApplyPackRegistries(nil) })
+	cfg := config.Default()
+	cfg.OnlineMode = false
+	cfg.LevelName = t.TempDir()
+	pack := filepath.Join(cfg.LevelName, "datapacks", "p")
+	dir := filepath.Join(pack, "data/minecraft/dimension_type")
+	const overworld = `{
+		"ambient_light": 0.0, "coordinate_scale": 1.0,
+		"default_clock": "minecraft:overworld",
+		"has_ceiling": false, "has_ender_dragon_fight": false, "has_skylight": true,
+		"height": 384, "logical_height": 384, "min_y": -64,
+		"infiniburn": "#minecraft:infiniburn_overworld",
+		"monster_spawn_block_light_limit": 0, "monster_spawn_light_level": 0,
+		"timelines": [], "attributes": {"minecraft:visual/cloud_height": 160}
+	}`
+	caves := strings.ReplaceAll(overworld, "384", "256")
+	caves = strings.Replace(caves, `"has_ceiling": false`, `"has_ceiling": true`, 1)
+	writeFiles(t, map[string]string{
+		filepath.Join(pack, "pack.mcmeta"):         `{"pack":{"description":"p"}}`,
+		filepath.Join(dir, "overworld.json"):       overworld,
+		filepath.Join(dir, "overworld_caves.json"): caves,
+	})
+
+	_, c := servertest.Dial(t, cfg)
+	regs, _ := configureReading(c, "Testificate")
+	entries := regs["minecraft:dimension_type"]
+	builtins, _ := registryBuiltin("minecraft:dimension_type")
+	if len(entries) != len(builtins) {
+		t.Fatalf("got %d dimension types, want %d", len(entries), len(builtins))
+	}
+	for i, entry := range entries {
+		if entry.name != builtins[i] {
+			t.Errorf("dimension type %d = %s, want %s", i, entry.name, builtins[i])
+		}
+		if entry.name != "minecraft:overworld" {
+			if entry.data != nil {
+				t.Errorf("%s carries pack data %v, want the core pack entry", entry.name, entry.data)
+			}
+			continue
+		}
+		dimension, _ := nbt.CompoundView(entry.data)
+		attrs, _ := nbt.CompoundView(dimension["attributes"])
+		if height, _ := nbt.FloatField(attrs, "minecraft:visual/cloud_height"); height != 160 {
+			t.Errorf("overworld's cloud height = %v, want 160", height)
+		}
+		if timelines, ok := dimension["timelines"].(nbt.List); !ok || len(timelines.Items) != 0 {
+			t.Errorf("overworld's timelines = %v, want an empty list", dimension["timelines"])
+		}
+	}
+}
+
 const packBiomeFields = `"has_precipitation":true,"temperature":0.8,"downfall":0.4,"effects":{"water_color":"#3f76e4"},"carvers":[],"features":[]`
 
 func TestPackBiomeOptionalNullsAtStartup(t *testing.T) {

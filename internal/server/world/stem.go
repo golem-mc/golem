@@ -25,28 +25,40 @@ var builtinShapes = map[string]dimensionShape{
 	EndType:                     dimensionShapes[EndName],
 }
 
-// ShapeOfType reads a dimension type's shape: a built-in type's, or a pack
-// type's min_y, height, logical_height, has_skylight, has_ceiling,
-// has_fixed_time, has_ender_dragon_fight and default_clock from data. It fails
-// for a band outside the chunk storage's -64..320.
+// ShapeOfType reads the packed dimension type, or the built-in shape if it
+// has no pack entry. Built-in generators require their original chunk band
+// and skylight layout.
 func ShapeOfType(name string, data nbt.Tag) (DimensionShape, error) {
-	if shape, ok := builtinShapes[name]; ok {
-		shape.typ = name
-		return shape, nil
+	builtin, isBuiltin := builtinShapes[name]
+	if data == nil && isBuiltin {
+		builtin.typ = name
+		return builtin, nil
 	}
-	c, ok := data.(nbt.Compound)
+	c, ok := nbt.CompoundView(data)
 	if !ok {
 		return DimensionShape{}, fmt.Errorf("dimension type %s has no data", name)
 	}
-	minY, okMin := nbt.IntField(c, "min_y")
-	height, okH := nbt.IntField(c, "height")
-	logical, okL := nbt.IntField(c, "logical_height")
+	minY, okMin := nbt.IntValue(c["min_y"])
+	height, okH := nbt.IntValue(c["height"])
+	logical, okL := nbt.IntValue(c["logical_height"])
 	if !okMin || !okH || !okL {
 		return DimensionShape{}, fmt.Errorf("dimension type %s lacks min_y, height or logical_height", name)
 	}
-	if minY < worldMinY || height < sectionSize || minY+height > worldMinY+worldHeight ||
+	if minY < worldMinY || height < sectionSize || minY > worldMinY+worldHeight-height ||
 		minY%sectionSize != 0 || height%sectionSize != 0 {
-		return DimensionShape{}, fmt.Errorf("dimension type %s spans y=%d..%d, outside the supported -64..320 in whole sections", name, minY, minY+height)
+		return DimensionShape{}, fmt.Errorf("dimension type %s spans y=%d..%d, outside the supported -64..320 in whole sections", name, minY, int64(minY)+int64(height))
+	}
+	if logical < 0 || logical > height {
+		return DimensionShape{}, fmt.Errorf("dimension type %s has logical_height %d outside [0,%d]", name, logical, height)
+	}
+	skyLight := nbt.BoolField(c, "has_skylight")
+	if isBuiltin {
+		if _, ok := c["has_skylight"].(nbt.Byte); !ok {
+			return DimensionShape{}, fmt.Errorf("dimension type %s lacks a boolean has_skylight", name)
+		}
+		if minY != builtin.minY || height != builtin.height || skyLight != builtin.skyLight {
+			return DimensionShape{}, fmt.Errorf("dimension type %s changes the built-in chunk band or skylight layout", name)
+		}
 	}
 	clock, _ := nbt.Get[nbt.String](c, "default_clock")
 	var defaultClock string
@@ -60,7 +72,7 @@ func ShapeOfType(name string, data nbt.Tag) (DimensionShape, error) {
 		minY:                   minY,
 		height:                 height,
 		logicalHeight:          logical,
-		skyLight:               nbt.BoolField(c, "has_skylight"),
+		skyLight:               skyLight,
 		ceiling:                nbt.BoolField(c, "has_ceiling"),
 		fixedTime:              nbt.BoolField(c, "has_fixed_time"),
 		dragonFight:            nbt.BoolField(c, "has_ender_dragon_fight"),
