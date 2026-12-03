@@ -1,9 +1,10 @@
 package server
 
 import (
+	"testing"
+
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
-	"testing"
 )
 
 // BenchmarkIdleBlockEntities is one block entity tick over 16384 block
@@ -37,12 +38,15 @@ func BenchmarkIdleBlockEntities(b *testing.B) {
 				}
 			}
 			w.FlushLighting()
+			holdBlockBenchChunks(b, s, w, side/16)
 			for range 3 {
+				w.TickTime()
 				s.tickBlockEntities()
 			}
 			b.ReportAllocs()
 			b.ResetTimer()
 			for range b.N {
+				w.TickTime()
 				s.tickBlockEntities()
 			}
 			b.StopTimer()
@@ -50,10 +54,11 @@ func BenchmarkIdleBlockEntities(b *testing.B) {
 		})
 	}
 	b.Run("none_1024chunks", func(b *testing.B) {
-		s, _ := newBlockBenchServer(b, 30)
+		s, w := newBlockBenchServer(b, 30)
 		b.ReportAllocs()
 		b.ResetTimer()
 		for range b.N {
+			w.TickTime()
 			s.tickBlockEntities()
 		}
 	})
