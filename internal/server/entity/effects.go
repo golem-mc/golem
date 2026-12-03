@@ -336,3 +336,16 @@ func (m *LivingEffects) EffectAmbience() bool { return m.ambience }
 
 // HasEffect reports whether an effect is active without copying its instance.
 func (m *LivingEffects) HasEffect(id int32) bool { _, ok := m.effects.Amplifier(id); return ok }
+
+// vanilla: LivingEntity.aiStep, LivingEntity.travelInAir
+func (m *LivingEffects) travelEffects(fallDistance *float64) (slowFalling bool, lift float64, levitating bool) {
+	slowFalling = m.HasEffect(registry.MobEffectSlowFalling)
+	amplifier, levitating := m.effects.Amplifier(registry.MobEffectLevitation)
+	if levitating {
+		lift = rules.LevitationTarget(amplifier)
+	}
+	if slowFalling || levitating {
+		*fallDistance = 0
+	}
+	return slowFalling, lift, levitating
+}
