@@ -2252,9 +2252,13 @@ func (p *Physics) spread(x, y, z int32, state uint16, fs fluidState, changes *[]
 	}
 	bx, by, bz := x, y-1, z
 	belowState := p.w.BlockAt(bx, by, bz) // air past the world's floor
-	if canMaybePassThrough(fs.kind, state, 1, false, belowState, fluidHolding(belowState)) {
+	belowFS := fluidHolding(belowState)
+	// With matching fluid still in the origin, downwardLiquidAt can only
+	// return fs.kind, which canReplaceWith rejects for water and lava alike.
+	if (belowFS.kind != fs.kind || fluidHolding(state).kind != fs.kind) &&
+		canMaybePassThrough(fs.kind, state, 1, false, belowState, belowFS) {
 		newBelow := downwardLiquidAt(p.w, bx, by, bz, state, belowState, p.behaviourOf(fs.kind))
-		if canReplaceWith(p.w, fluidHolding(belowState), bx, by, bz, newBelow.kind, true) &&
+		if canReplaceWith(p.w, belowFS, bx, by, bz, newBelow.kind, true) &&
 			canHoldSpecific(belowState, newBelow) {
 			p.spreadTo(bx, by, bz, belowState, newBelow, [3]int32{x, y, z}, changes)
 			if pourSurroundedBySources(p.w, x, y, z, fs.kind) {

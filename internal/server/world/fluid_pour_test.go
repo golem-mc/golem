@@ -203,3 +203,111 @@ func TestPourSurroundedBySources(t *testing.T) {
 		}
 	}
 }
+
+// vanilla: FlowingFluid.spread, WaterFluid.canBeReplacedWith, LavaFluid.canBeReplacedWith
+func TestSpreadDownwardSameFluidBypass(t *testing.T) {
+	t.Parallel()
+	const x, y, z = 8, 80, 8
+	waterloggedTopSlab, ok := registry.WithProps(registry.BlockOakSlab.DefaultState(),
+		registry.PropValue{P: registry.PropType, V: "top"},
+		registry.PropValue{P: registry.PropWaterlogged, V: "true"},
+	)
+	if !ok || fluidHolding(waterloggedTopSlab).kind != fluidWater || passWall(waterByLevel[8], 1, false, waterloggedTopSlab) {
+		t.Fatal("waterlogged top slab must hold water and block the downward face")
+	}
+	sideChanges := func(state uint16) []BlockChange {
+		out := make([]BlockChange, 0, len(horizontal4))
+		for _, d := range horizontal4 {
+			out = append(out, BlockChange{X: x + d[0], Y: y, Z: z + d[1], State: state})
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		name        string
+		origin      uint16
+		fs          fluidState
+		below       uint16
+		wantChanges []BlockChange
+		wantEffects []Effect
+	}{
+		{
+			name:   "water falling over falling",
+			origin: waterByLevel[8],
+			fs:     fluidHolding(waterByLevel[8]),
+			below:  waterByLevel[8],
+		},
+		{
+			name:   "lava falling over falling",
+			origin: lavaByLevel[8],
+			fs:     fluidHolding(lavaByLevel[8]),
+			below:  lavaByLevel[8],
+		},
+		{
+			name:        "water source over falling",
+			origin:      waterByLevel[0],
+			fs:          fluidHolding(waterByLevel[0]),
+			below:       waterByLevel[8],
+			wantChanges: sideChanges(waterByLevel[1]),
+		},
+		{
+			name:        "lava source over falling",
+			origin:      lavaByLevel[0],
+			fs:          fluidHolding(lavaByLevel[0]),
+			below:       lavaByLevel[8],
+			wantChanges: sideChanges(lavaByLevel[2]),
+		},
+		{
+			name:        "replaced water origin",
+			origin:      airState,
+			fs:          fluidHolding(waterByLevel[8]),
+			below:       waterByLevel[8],
+			wantChanges: []BlockChange{{X: x, Y: y - 1, Z: z, State: airState}},
+		},
+		{
+			name:        "blocked downward face",
+			origin:      waterByLevel[8],
+			fs:          fluidHolding(waterByLevel[8]),
+			below:       waterloggedTopSlab,
+			wantChanges: sideChanges(waterByLevel[1]),
+		},
+		{
+			name:        "lava pouring onto water",
+			origin:      lavaByLevel[8],
+			fs:          fluidHolding(lavaByLevel[8]),
+			below:       waterByLevel[8],
+			wantChanges: []BlockChange{{X: x, Y: y - 1, Z: z, State: stoneState, Reshaped: true}},
+			wantEffects: []Effect{{LevelEvent: 1501, X: x, Y: y - 1, Z: z}},
+		},
+		{
+			name:        "water pouring onto deep lava",
+			origin:      waterByLevel[8],
+			fs:          fluidHolding(waterByLevel[8]),
+			below:       lavaByLevel[8],
+			wantChanges: []BlockChange{{X: x, Y: y - 1, Z: z, State: waterByLevel[8]}},
+			wantEffects: []Effect{{BreakDrop: lavaByLevel[8], X: x, Y: y - 1, Z: z}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := newTestWorld(t, NewFlatGenerator())
+			t.Cleanup(func() { w.Close() })
+			w.Acquire(ChunkPos{})
+			w.SetBlock(x, y, z, tc.origin)
+			w.SetBlock(x, y-1, z, tc.below)
+			w.SetBlock(x, y-2, z, stoneState)
+			p := NewPhysics(w)
+			var changes []BlockChange
+			p.spread(x, y, z, tc.origin, tc.fs, &changes)
+			if !slices.Equal(changes, tc.wantChanges) {
+				t.Errorf("changes = %+v, want %+v", changes, tc.wantChanges)
+			}
+			if !slices.EqualFunc(p.effects, tc.wantEffects, func(a, b Effect) bool {
+				return a.LevelEvent == b.LevelEvent && a.BreakDrop == b.BreakDrop &&
+					a.X == b.X && a.Y == b.Y && a.Z == b.Z &&
+					a.SoundID == b.SoundID && a.CustomSound == b.CustomSound
+			}) {
+				t.Errorf("effects = %+v, want %+v", p.effects, tc.wantEffects)
+			}
+		})
+	}
+}
