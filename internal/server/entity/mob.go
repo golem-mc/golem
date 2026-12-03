@@ -5425,6 +5425,9 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 		if !m.goalsStandAside() {
 			lookHeld = m.ai.run(m, tick)
 		}
+		if m.Type == TypeHappyGhast {
+			m.happyGhastHomeStep()
+		}
 		if m.Type == TypeBreeze {
 			m.breezeStep(tick)
 		}
