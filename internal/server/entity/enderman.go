@@ -352,22 +352,35 @@ func (m *Mob) hurtTeleport() bool {
 	return len(e.hurtTeleports) > before
 }
 
-// dodgesProjectile reports whether the hit is answered by a teleport instead
-// of damage, and whether one landed within 64 tries (only then does the hit
-// count as landed).
-// vanilla: EnderMan.hurtServer (IS_PROJECTILE)
-func (m *Mob) dodgesProjectile(damageType registry.DamageType, creative bool) (dodges, teleported bool) {
-	m.enderman.dodged = false
-	if m.Type != TypeEnderman || m.Dead || m.isPassenger() || m.InvulnerableTo(damageType, creative) {
-		return false, false
+// repeatedlyTryToTeleport tries up to 64 random teleports and reports whether
+// one landed.
+// vanilla: Enderman.repeatedlyTryToTeleport
+func (m *Mob) repeatedlyTryToTeleport() bool {
+	if m.Type != TypeEnderman || m.Dead || m.isPassenger() {
+		return false
 	}
 	for range projectileTeleportTries {
 		if m.hurtTeleport() {
-			m.enderman.dodged = true
-			return true, true
+			return true
 		}
 	}
-	return true, false
+	return false
+}
+
+// dodgesProjectile reports whether the hit is answered by a teleport instead
+// of damage; the hit is always refused whether or not a teleport landed.
+// vanilla: Enderman.hurtServer (IS_PROJECTILE)
+func (m *Mob) dodgesProjectile(damageType registry.DamageType, creative bool) bool {
+	m.enderman.dodged = false
+	if m.Type != TypeEnderman || m.Dead || m.isPassenger() ||
+		!damageType.InTag(registry.DamageTypeTagIDIsProjectile) ||
+		m.InvulnerableTo(damageType, creative) {
+		return false
+	}
+	if m.repeatedlyTryToTeleport() {
+		m.enderman.dodged = true
+	}
+	return true
 }
 
 // TookDodge reports, once, whether the last projectile hit was dodged; such

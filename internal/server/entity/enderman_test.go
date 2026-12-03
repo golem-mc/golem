@@ -166,8 +166,8 @@ func TestAnEndermanTeleportsAwayFromAnArrow(t *testing.T) {
 	m.Tick(w, nil)
 	x, z := m.X, m.Z
 	landed, soft := m.HurtByArrow(6, 1, 0, 0, 5, true, false)
-	if !landed || !soft {
-		t.Fatalf("HurtByArrow = (%v, %v), want the hit swallowed without a hurt telling", landed, soft)
+	if landed || soft {
+		t.Fatalf("HurtByArrow = (%v, %v), want the hit refused", landed, soft)
 	}
 	if !m.TookDodge() {
 		t.Error("the dodge was not reported to the arrow")
@@ -208,8 +208,8 @@ func TestAnEndermanTeleportsFromEveryProjectile(t *testing.T) {
 		m := newEnderman()
 		m.Tick(w, nil)
 		x, z := m.X, m.Z
-		if !hit(m) {
-			t.Errorf("%s: the hit did not count as landed", name)
+		if hit(m) {
+			t.Errorf("%s: the hit counted as landed, want refused", name)
 		}
 		if m.Health != m.MaxHealth {
 			t.Errorf("%s: health %v, want the hit dodged", name, m.Health)
@@ -217,6 +217,20 @@ func TestAnEndermanTeleportsFromEveryProjectile(t *testing.T) {
 		if m.X == x && m.Z == z {
 			t.Errorf("%s: no teleport", name)
 		}
+	}
+
+	// Llama spit is not in #minecraft:is_projectile, so it lands and does not teleport.
+	m := newEnderman()
+	m.Tick(w, nil)
+	x, z := m.X, m.Z
+	if landed, _ := m.HurtByProjectile(LlamaSpitDamage, rules.DamageTypeSpit, 1, 0, 5, false, false); !landed {
+		t.Error("spit: hit was refused, want landed")
+	}
+	if m.Health >= m.MaxHealth {
+		t.Errorf("spit: health %v, want damage taken", m.Health)
+	}
+	if m.X != x || m.Z != z {
+		t.Errorf("spit: teleported to (%v, %v), want no dodge", m.X, m.Z)
 	}
 }
 

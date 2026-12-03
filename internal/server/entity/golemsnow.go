@@ -33,7 +33,7 @@ func (m *Mob) HurtByWaterSplash(fromX, fromZ float64, ownerID int32, ownerIsPlay
 		fromX-m.X, fromZ-m.Z)
 	// The teleport tells of itself through the enderman's hurt events; only
 	// real damage is landed.
-	m.dodgesProjectile(rules.DamageTypeIndirectMagic, creative)
+	m.repeatedlyTryToTeleport()
 	return landed, softened
 }
 
