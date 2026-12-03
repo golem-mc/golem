@@ -1736,13 +1736,13 @@ type Mob struct {
 	// vanilla: Villager.setUnhappy
 	Unhappy int
 
-	// squid is the tentacle swim's state: the swim vector, the cycle and its
-	// pace.
-	// vanilla: Squid.movementVector, tentacleMovement, tentacleSpeed
+	// vanilla: Squid.movementVector, tentacleMovement, tentacleSpeed, rotateVector
 	squid struct {
 		moveX, moveY, moveZ float64
 		tentacle            float64
 		pace                float64
+		pitch, oldPitch     float32
+		oldYaw              float32
 	}
 
 	// phantom is the phantom's flight mind.

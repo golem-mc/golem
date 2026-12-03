@@ -3229,6 +3229,8 @@ type inkCloud struct {
 	sound         registry.Sound
 	particle      int32
 	x, y, z       float64
+	origin        [3]float64
+	directions    [30][3]float32
 	volume, pitch float32
 	silent        bool
 }
@@ -3252,7 +3254,7 @@ func takeInk(m *entity.Mob) *inkCloud {
 		sound:    m.Sounds().Squirt,
 		particle: protocol.ParticleSquidInk,
 		x:        m.X,
-		y:        m.Y + 0.5,
+		y:        m.Y,
 		z:        m.Z,
 		volume:   m.SoundVolume(),
 		pitch:    m.VoicePitch(),
@@ -3261,18 +3263,34 @@ func takeInk(m *entity.Mob) *inkCloud {
 	if m.Type == entity.TypeGlowSquid {
 		cloud.particle = protocol.ParticleGlowSquidInk
 	}
+	cloud.origin[0], cloud.origin[1], cloud.origin[2] = m.SquidInk(&cloud.directions)
 	return cloud
 }
 
-// sendInk plays the squirt sound and thirty ink particles. Vanilla sends
-// thirty packets, each around the body's tilt; one shared-form packet here
-// scatters them over the box the directions span, at their drawn speed.
+// sendInk plays the squirt sound and tells the directional ink burst.
 func (s *Server) sendInk(w *world.World, kind entity.MobType, cloud *inkCloud) {
 	if cloud == nil {
 		return
 	}
 	s.broadcastVoiceID(w, kind, cloud.silent, cloud.x, cloud.y, cloud.z, cloud.sound, cloud.volume, cloud.pitch)
-	s.sendParticles(w, cloud.particle, cloud.x, cloud.y, cloud.z, 0.3, 0.3, 0.3, 0.1, 30)
+	x, y, z := cloud.origin[0], cloud.origin[1], cloud.origin[2]
+	recipients := s.particleRecipients(w, x, y, z, particleRange)
+	if len(recipients) == 0 {
+		return
+	}
+	var packets [len(cloud.directions)]outbound
+	for i, dir := range cloud.directions {
+		// A count of zero sends one particle with velocity dir * speed.
+		// vanilla: ClientPacketListener.handleParticleEvent
+		packets[i] = outbound{id: protocol.IDPlayLevelParticles,
+			data: particlesPayload(cloud.particle, false, x, y, z, dir[0], dir[1], dir[2], 0.1, 0)}
+		shareOutbound(&packets[i], len(recipients))
+	}
+	var sends sendList
+	for _, c := range recipients {
+		sends.addAll(c, w, packets[:])
+	}
+	sends.send()
 }
 
 // sendMobInk tells the ink of a hurt the mob tick read and cleared.

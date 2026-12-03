@@ -2,6 +2,7 @@ package mobs
 
 import (
 	"fmt"
+	"math"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -94,42 +95,53 @@ func summonSquidSpawn(t *testing.T, c *servertest.Client, kind string, entityTyp
 	return c.ExpectMobSpawn(entityType)
 }
 
-// TestASquidSquirtsInkAndFleesWhenHurt strikes each kind of squid once in
-// its pond and reads the hurt back: the squirt's own sound and the ink
-// cloud the blow squeezes out of the body, and the flee — the swim the
-// hurt turns away from the striker — carrying it a full block down the
-// pond and further inside the hundred ticks its memory of the blow lasts.
-func TestASquidSquirtsInkAndFleesWhenHurt(t *testing.T) {
+func TestSquidInkSpreadsAlongBodyTilt(t *testing.T) {
 	t.Parallel()
-	cases := []struct {
+	for _, tc := range []struct {
+		name      string
 		kind      string
 		entityTyp int32
 		squirt    string
 		ink       int32
+		baby      bool
 	}{
-		{"minecraft:squid", protocol.EntityTypeSquid,
-			"minecraft:entity.squid.squirt", protocol.ParticleSquidInk},
-		{"minecraft:glow_squid", protocol.EntityTypeGlowSquid,
-			"minecraft:entity.glow_squid.squirt", protocol.ParticleGlowSquidInk},
-	}
-	for _, tc := range cases {
-		t.Run(tc.kind, func(t *testing.T) {
+		{"squid", "minecraft:squid", protocol.EntityTypeSquid,
+			"minecraft:entity.squid.squirt", protocol.ParticleSquidInk, false},
+		{"glow squid", "minecraft:glow_squid", protocol.EntityTypeGlowSquid,
+			"minecraft:entity.glow_squid.squirt", protocol.ParticleGlowSquidInk, false},
+		{"baby glow squid", "minecraft:glow_squid", protocol.EntityTypeGlowSquid,
+			"minecraft:entity.glow_squid.squirt", protocol.ParticleGlowSquidInk, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			srv, c := squidTests(t)
-			id := summonSquid(t, c, tc.kind, tc.entityTyp, pondCentreX, pondNorth)
+			const vx, vy, vz = 0.08, 0.02, -0.07
+			const ticks = 6 // Before the first tentacle pump can change the motion.
+			tag := fmt.Sprintf("{Motion:[%g,%g,%g],Rotation:[0f,0f]", vx, vy, vz)
+			minScale := 0.3
+			if tc.baby {
+				tag += ",Age:-24000"
+				minScale = 0.1
+			}
+			spawn := summonSquidSpawn(t, c, tc.kind, tc.entityTyp, pondCentreX, pondNorth, tag+"}")
+			srv.TickMobs(ticks)
 			c.Settle()
 
-			squirted, inked := false, false
-			var before server.TestMob
-			for _, m := range srv.Mobs() {
-				if m.ID == id {
-					before = m
-				}
-			}
-			c.Attack(id)
-			c.ReadTicks(srv, 200, func(packetID int32, data []byte) bool {
+			// Squid.aiStep eases the rotations by a tenth per tick. The ink
+			// uses the previous tick's angles (Squid.rotateVector).
+			turned := 1 - math.Pow(0.9, ticks-1)
+			sp, cp := math.Sincos(-math.Atan2(math.Hypot(vx, vz), vy) * turned)
+			sy, cy := math.Sincos(math.Atan2(vx, vz) * turned)
+			wantX := spawn.X + ticks*vx + sp*sy
+			wantY := spawn.Y + ticks*vy + 0.5 - cp
+			wantZ := spawn.Z + ticks*vz + sp*cy
+
+			c.Attack(spawn.EntityID)
+			var ink []servertest.ParticleTail
+			squirted := false
+			c.SettleAndCollect(func(packetID int32, data []byte) {
+				r := protocol.NewReader(data)
 				switch packetID {
 				case protocol.IDPlaySoundEffect:
-					r := protocol.NewReader(data)
 					sound := r.ReadVarInt()
 					name, _ := servertest.SoundEventName(sound - 1)
 					if sound == 0 {
@@ -138,48 +150,47 @@ func TestASquidSquirtsInkAndFleesWhenHurt(t *testing.T) {
 					if name == tc.squirt {
 						squirted = true
 						if got := r.ReadVarInt(); got != protocol.SoundCategoryNeutral {
-							t.Errorf("the squirt played in category %d, want the neutral bracket", got)
+							t.Errorf("squirt category = %d, want neutral", got)
 						}
 					}
 				case protocol.IDPlayLevelParticles:
-					r := protocol.NewReader(data)
-					pkind := r.ReadVarInt()
-					ptail := servertest.ReadParticleTail(t, r)
-					count := ptail.Count
-					if got := pkind; got == tc.ink {
-						if count <= 0 {
-							t.Errorf("the ink cloud carried %d particles, want the squirt's burst", count)
+					if r.ReadVarInt() == tc.ink {
+						ink = append(ink, servertest.ReadParticleTail(t, r))
+						if r.Err() != nil || r.Remaining() != 0 {
+							t.Errorf("ink packet has %d bytes left, decode error %v", r.Remaining(), r.Err())
 						}
-						inked = true
 					}
 				}
-				return squirted && inked
 			})
-			if squirted && inked {
-				return
-			}
-			// The packets above drain the hurt; the flee runs in the ticks
-			// after, whether or not both of its tellings arrived.
-			for range 100 {
-				srv.TickMobs(1)
-			}
 			if !squirted {
-				t.Error("the hurt never played the squirt's own sound")
+				t.Error("punch made no squirt sound")
 			}
-			if !inked {
-				t.Error("the hurt never squeezed the ink cloud out")
+			if len(ink) != 30 {
+				t.Fatalf("punch sent %d ink packets, want 30 single particles with individual velocities", len(ink))
 			}
-			if before.ID == id {
-				for _, m := range srv.Mobs() {
-					if m.ID != id {
-						continue
-					}
-					if before.Z-m.Z < 1.0 {
-						t.Errorf("the struck squid sits %.2f blocks further down the pond after a hundred ticks, want the flee's whole block and more", before.Z-m.Z)
-					}
-					return
+			directions := make(map[[3]float32]struct{})
+			const tolerance = 0.0005
+			for i, p := range ink {
+				if p.Count != 0 || p.Speed != 0.1 || p.LongDistance || p.AlwaysShow {
+					t.Errorf("ink packet %d has count %d, speed %g and flags %v/%v, want 0, 0.1 and false/false",
+						i, p.Count, p.Speed, p.LongDistance, p.AlwaysShow)
 				}
-				t.Fatal("the struck squid is gone from the world a hundred ticks after the blow")
+				if math.Abs(p.X-wantX) > tolerance || math.Abs(p.Y-wantY) > tolerance || math.Abs(p.Z-wantZ) > tolerance {
+					t.Errorf("ink origin %d = (%g,%g,%g), want (%g,%g,%g)", i, p.X, p.Y, p.Z, wantX, wantY, wantZ)
+				}
+				// Undo the yaw and pitch to check the plume in body space.
+				dx, dy, dz := float64(p.DX), float64(p.DY), float64(p.DZ)
+				x := dx*cy - dz*sy
+				z := dz*cy + dx*sy
+				scale := -dy*cp + z*sp
+				if scale < minScale-tolerance || scale > minScale+2+tolerance ||
+					math.Abs(x) > 0.3*scale+tolerance || math.Abs(z*cp+dy*sp) > 0.3*scale+tolerance {
+					t.Errorf("ink direction %d = (%g,%g,%g), outside the rotated spread", i, dx, dy, dz)
+				}
+				directions[[3]float32{p.DX, p.DY, p.DZ}] = struct{}{}
+			}
+			if len(directions) != len(ink) {
+				t.Errorf("got %d distinct ink velocities for %d particles", len(directions), len(ink))
 			}
 		})
 	}

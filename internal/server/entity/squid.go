@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -43,6 +44,7 @@ func (m *Mob) squidMoveStep(t *tickView) []MobEvent {
 	// Then the body travels, on the velocity the last pump left; the pump
 	// below aims the next tick's.
 	events := m.squidTravel(t)
+	m.squid.oldPitch, m.squid.oldYaw = m.squid.pitch, m.Yaw
 
 	m.squid.tentacle += m.squid.pace
 	if m.squid.tentacle > math.Pi*2 {
@@ -65,6 +67,10 @@ func (m *Mob) squidMoveStep(t *tickView) []MobEvent {
 		// The body faces its motion, the eased body rotation vanilla's
 		// yBodyRot keeps.
 		m.Yaw = easeYaw(m.Yaw, float32(yawToward(m.VX, m.VZ)))
+		pitch := -float32(world.MthAtan2(math.Hypot(m.VX, m.VZ), m.VY)) * world.MthRadToDeg
+		m.squid.pitch += (pitch - m.squid.pitch) * 0.1
+	} else {
+		m.squid.pitch += (-90 - m.squid.pitch) * 0.02
 	}
 	return events
 }
@@ -221,6 +227,34 @@ func (m *Mob) noteSquidHurt() {
 	if m.retaliate != 0 {
 		m.Squirt = true
 	}
+}
+
+// SquidInk returns the burst's origin and its directions in particle packet units.
+// vanilla: Squid.rotateVector, Squid.spawnInk
+func (m *Mob) SquidInk(directions *[30][3]float32) (x, y, z float64) {
+	const toRadians = float32(math.Pi) / 180
+	pitch := float64(m.squid.oldPitch * toRadians)
+	yaw := float64(-m.squid.oldYaw * toRadians)
+	sp, cp := float64(world.MthSin(pitch)), float64(world.MthCos(pitch))
+	sy, cy := float64(world.MthSin(yaw)), float64(world.MthCos(yaw))
+
+	scale := float32(0.3)
+	if m.IsBaby() {
+		scale = 0.1
+	}
+	for i := range directions {
+		side := float64(m.Rand.Float32())*0.6 - 0.3
+		depth := float64(m.Rand.Float32())*0.6 - 0.3
+		strength := float64(scale + m.Rand.Float32()*2)
+		// Rotate first about X, then about Y.
+		vertical, forward := depth*sp-cp, depth*cp+sp
+		directions[i] = [3]float32{
+			float32((side*cy + forward*sy) * strength),
+			float32(vertical * strength),
+			float32((forward*cy - side*sy) * strength),
+		}
+	}
+	return m.X + sp*sy, m.Y - cp + 0.5, m.Z + sp*cy
 }
 
 // squidSpawnPositionOk is IN_WATER placement plus the squids' spawn rules:
