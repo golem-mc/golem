@@ -360,7 +360,7 @@ func (s *Server) sweepDepartingEntities() []departure {
 		}
 		out = append(out, departure{
 			kind: departingArmorStand, w: ent.w, pos: pos,
-			tag: armorStandTag(ent), armorStand: ent,
+			tag: ent.saveSeat(armorStandTag(ent)), armorStand: ent,
 		})
 		return false
 	}, standTracker.unfile)
@@ -394,7 +394,7 @@ func (s *Server) sweepDepartingEntities() []departure {
 		}
 		out = append(out, departure{
 			kind: departingMannequin, w: ent.w, pos: pos,
-			tag: mannequinTag(ent), mannequin: ent,
+			tag: ent.saveSeat(mannequinTag(ent)), mannequin: ent,
 		})
 		return false
 	}, mannequinTracker.unfile)
@@ -411,7 +411,7 @@ func (s *Server) sweepDepartingEntities() []departure {
 		}
 		out = append(out, departure{
 			kind: departingFixture, w: ent.w, pos: pos,
-			tag: fixtureSaveTag(ent), fixture: ent,
+			tag: ent.saveSeat(fixtureTag(ent)), fixture: ent,
 		})
 		return false
 	}, fixtureTracker.unfile)
@@ -542,7 +542,7 @@ func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag 
 		if ent.stand.Dead {
 			return nil, 0, 0, nil
 		}
-		return ent.w, ent.stand.X, ent.stand.Z, armorStandTag(ent)
+		return ent.w, ent.stand.X, ent.stand.Z, ent.saveSeat(armorStandTag(ent))
 	})
 	s.armorStandsMu.Unlock()
 
@@ -560,7 +560,7 @@ func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag 
 		if ent.mannequin.Dead {
 			return nil, 0, 0, nil
 		}
-		return ent.w, ent.mannequin.X, ent.mannequin.Z, mannequinTag(ent)
+		return ent.w, ent.mannequin.X, ent.mannequin.Z, ent.saveSeat(mannequinTag(ent))
 	})
 	s.mannequinsMu.Unlock()
 
@@ -569,7 +569,7 @@ func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag 
 		if ent.dead {
 			return nil, 0, 0, nil
 		}
-		return ent.w, ent.x, ent.z, fixtureSaveTag(ent)
+		return ent.w, ent.x, ent.z, ent.saveSeat(fixtureTag(ent))
 	})
 	s.fixturesMu.Unlock()
 
@@ -765,7 +765,8 @@ type wakeResult struct {
 	teams []tagTeam
 	// seats are the mobs a saved boat or cart nested, seated once both are
 	// registered.
-	seats []vehicleSeat
+	seats      []vehicleSeat
+	seatRiders []*seatLink
 }
 
 // vehicleSeat is a woken mob and the boat or cart it was saved riding; one
@@ -798,6 +799,7 @@ func (r *wakeResult) add(o wakeResult) {
 	r.eyes = append(r.eyes, o.eyes...)
 	r.teams = append(r.teams, o.teams...)
 	r.seats = append(r.seats, o.seats...)
+	r.seatRiders = append(r.seatRiders, o.seatRiders...)
 }
 
 // wasWritten reports whether d's chunk was in the landed unload write,
@@ -813,6 +815,14 @@ func wasWritten(d departure, written map[*world.World]map[world.ChunkPos]struct{
 
 // removeDeparture removes a written departure from every view.
 func (s *Server) removeDeparture(d departure) {
+	switch d.kind {
+	case departingArmorStand:
+		s.stopSeatRiding(d.armorStand)
+	case departingMannequin:
+		s.stopSeatRiding(d.mannequin)
+	case departingFixture:
+		s.stopSeatRiding(d.fixture)
+	}
 	s.broadcastWorld(d.w, protocol.IDPlayRemoveEntities,
 		removeEntitiesPayload([]int32{d.id()}))
 }
@@ -910,6 +920,9 @@ func (s *Server) registerWake(woken wakeResult) {
 	}
 	for _, ent := range woken.eyes {
 		s.registerEye(ent)
+	}
+	for _, r := range woken.seatRiders {
+		s.attachSeat(r, r.vehicle)
 	}
 	for _, t := range woken.teams {
 		s.joinTagTeam(t)

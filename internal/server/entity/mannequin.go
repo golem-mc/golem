@@ -122,6 +122,12 @@ func (m *Mannequin) Dimensions() (width, height float64) {
 	return float64(float32(width) * scale), float64(float32(height) * scale)
 }
 
+// VehicleAttachmentY is the height of the mannequin's anchor below a vehicle's passenger point.
+// vanilla: EntityTypes.MANNEQUIN, Avatar.DEFAULT_VEHICLE_ATTACHMENT
+func (m *Mannequin) VehicleAttachmentY() float64 {
+	return playerVehicleY * m.Attributes.Value(registry.AttributeScale)
+}
+
 // CapFall is Entity.checkFallDistanceAccumulation.
 func (m *Mannequin) CapFall() { CapFallAccumulation(m.VY, &m.FallDistance) }
 
@@ -267,6 +273,16 @@ type MannequinStep struct {
 // Step advances travel, the hurt window and the death animation.
 // vanilla: LivingEntity.baseTick, aiStep, tickDeath; Mannequin.isEffectiveAi
 func (m *Mannequin) Step(w World) (out MannequinStep) {
+	return m.step(w, false)
+}
+
+// RideStep ticks the body in its seat without independent travel.
+func (m *Mannequin) RideStep(w World) (out MannequinStep) {
+	m.ResetRidingMotion()
+	return m.step(w, true)
+}
+
+func (m *Mannequin) step(w World, riding bool) (out MannequinStep) {
 	if m.Dead {
 		return out
 	}
@@ -287,6 +303,9 @@ func (m *Mannequin) Step(w World) (out MannequinStep) {
 	}
 	width, height := m.Dimensions()
 	m.updateFluids(w, NewAABB(m.BlastBox()), height*0.85)
+	if riding {
+		return out
+	}
 	if m.water.height > 0 {
 		m.FallDistance = 0
 	}

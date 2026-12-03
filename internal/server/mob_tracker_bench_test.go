@@ -191,7 +191,7 @@ func BenchmarkTickMobsSeated(b *testing.B) {
 }
 
 func BenchmarkMixedMobPassengerPairing(b *testing.B) {
-	cow := &mobEntity{mob: entity.NewMob(entity.TypeCow, 1, 0.5, 64, 0.5, 1), uuid: uuid.New(), seatedFixtures: []int32{3}}
+	cow := &mobEntity{mob: entity.NewMob(entity.TypeCow, 1, 0.5, 64, 0.5, 1), uuid: uuid.New(), extraRiderIDs: []int32{3}}
 	pig := &mobEntity{mob: entity.NewMob(entity.TypePig, 2, 0.5, 64, 0.5, 2), uuid: uuid.New()}
 	entity.Ride(cow.mob, pig.mob)
 	herd := newMobHerd(nil)
