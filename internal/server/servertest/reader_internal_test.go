@@ -62,3 +62,24 @@ func TestReadAcknowledgesChunkBatchesOnlyInPlay(t *testing.T) {
 		t.Fatal("play chunk batch was not answered")
 	}
 }
+
+// TestJoinWindowKeepsEveryMapPacketBeforeTheContainerContent sends two map
+// data packets ahead of the container content: JoinWindow must hand back both,
+// in order, not only the last.
+func TestJoinWindowKeepsEveryMapPacketBeforeTheContainerContent(t *testing.T) {
+	t.Parallel()
+	cli, srv := net.Pipe()
+	defer cli.Close()
+	defer srv.Close()
+	c := &Client{T: t, Conn: protocol.NewConn(cli), Playing: true}
+	server := protocol.NewConn(srv)
+	go func() {
+		server.WritePacket(protocol.IDPlayMapData, []byte{1})
+		server.WritePacket(protocol.IDPlayMapData, []byte{2})
+		server.WritePacket(protocol.IDPlayContainerContent, []byte{0, 0, 0})
+	}()
+	_, passed := c.JoinWindow(t)
+	if len(passed) != 2 || passed[0][0] != 1 || passed[1][0] != 2 {
+		t.Fatalf("passed map packets = %v, want both in order", passed)
+	}
+}
