@@ -27,7 +27,7 @@ func (t *liveTerrain) terrainOf(cx, cz int32, _ *Chunk) *shapedTerrain {
 	if s := t.chunks[pos]; s != nil {
 		return s
 	}
-	s := &shapedTerrain{}
+	s := &shapedTerrain{maxOceanFloorY: worldMinY}
 	if c := t.w.chunkIfLoaded(pos); c != nil {
 		s.keep(c, true)
 	}

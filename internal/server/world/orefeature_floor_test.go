@@ -1,16 +1,19 @@
 package world
 
-import "testing"
+import (
+	"testing"
 
-func BenchmarkOreProbeAboveTerrain(b *testing.B) {
+	"github.com/golem-mc/golem/internal/server/world/levelgen"
+	"github.com/golem-mc/golem/registry"
+)
+
+func BenchmarkPlaceOreAboveTerrain(b *testing.B) {
 	g := NewOverworldGenerator(5)
-	stone := mustState("minecraft:stone", nil)
-	cfg := &oreConfig{size: 9, probe: true, targets: []oreTarget{{test: func(s uint16, _ int32) bool { return s == stone }, state: stone}}}
+	place := compileConfigured("minecraft:ore_iron")
 	probeRegion := func() {
 		r := newDecorRegion(g, newChunk(0, 0), worldMinY, worldHeight)
-		r.nx, r.nz = 0, 0
 		for i := range int32(100) {
-			r.placeOre([3]int32{i % 16, 300, i / 16}, cfg)
+			place(r, [3]int32{i % 16, 300, i / 16})
 		}
 	}
 	probeRegion()
@@ -20,19 +23,32 @@ func BenchmarkOreProbeAboveTerrain(b *testing.B) {
 	}
 }
 
-// BenchmarkPlaceOreVeins runs veins past the height probe, in the middle of
-// the column and across both build-height limits.
+// BenchmarkPlaceOreVeins runs coal veins below and along a stone surface.
 func BenchmarkPlaceOreVeins(b *testing.B) {
-	g := NewOverworldGenerator(5)
-	stone := mustState("minecraft:stone", nil)
-	cfg := &oreConfig{size: 17, targets: []oreTarget{{test: func(uint16, int32) bool { return true }, state: stone}}}
-	ys := [3]int32{worldMinY, 40, worldMinY + worldHeight - 1}
+	src := newGoldenTerrain()
+	center := newChunk(0, 0)
+	center.Fill(worldMinY, 48, registry.BlockStone.DefaultState())
+	snapshot := &shapedTerrain{}
+	snapshot.keep(center, false)
+	place := compileConfigured("minecraft:ore_coal")
 	b.ReportAllocs()
 	for b.Loop() {
-		r := newDecorRegion(g, newChunk(0, 0), worldMinY, worldHeight)
-		r.nx, r.nz = 0, 0
+		r := &decorRegion{src: src, center: center, minY: worldMinY, height: worldHeight, rng: levelgen.NewWorldgenRandom(0)}
+		slot := r.slot(0, 0)
+		r.near[slot], r.protos[slot] = snapshot, &decorProto{}
 		for i := range int32(60) {
-			r.placeOre([3]int32{i % 16, ys[i%3], i / 16}, cfg)
+			place(r, [3]int32{5 + i%6, 44 + i%5, 5 + i/10})
 		}
+	}
+}
+
+func BenchmarkTerrainBuildSnapshot(b *testing.B) {
+	g := NewOverworldGenerator(5)
+	c := newChunk(0, 0)
+	g.shapeTerrain(c)
+	b.ReportAllocs()
+	for b.Loop() {
+		var s shapedTerrain
+		s.keep(c, true)
 	}
 }

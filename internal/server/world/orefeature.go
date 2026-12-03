@@ -13,8 +13,26 @@ const maxOreSize = 64
 // oreTarget is one of OreConfiguration's target states: a vein turns a block
 // the test accepts into state, the first target that accepts it winning.
 type oreTarget struct {
-	test  func(uint16, int32) bool
-	state uint16
+	test      func(*registry.BlockTagLookup, uint16, int32) bool // nil for compiled tag tests
+	heightTag *oreHeightTag
+	tag       registry.BlockTagID
+	state     uint16
+}
+
+type oreHeightTag struct {
+	tag    registry.BlockTagID
+	lo, hi int32
+}
+
+func (t oreTarget) matches(tags *registry.BlockTagLookup, state uint16, y int32) bool {
+	if t.test != nil {
+		return t.test(tags, state, y)
+	}
+	block := registry.BlockOf(state)
+	if h := t.heightTag; h != nil && tags.InTag(block, h.tag) {
+		return y >= h.lo && y <= h.hi
+	}
+	return tags.InTag(block, t.tag)
 }
 
 // oreConfig is OreConfiguration.
@@ -26,6 +44,18 @@ type oreConfig struct {
 	// probe is OreFeature.place's check that the vein's box reaches the
 	// terrain; the Nether's roof is bedrock, so its veins always do.
 	probe bool
+}
+
+// canReplaceAir keeps the air fast path valid when a pack adds air to a tag
+// or a rule can match by height alone.
+func (cfg *oreConfig) canReplaceAir(tags *registry.BlockTagLookup) bool {
+	for _, t := range cfg.targets {
+		if t.test != nil || tags.InTag(registry.BlockAir, t.tag) ||
+			t.heightTag != nil && tags.InTag(registry.BlockAir, t.heightTag.tag) {
+			return true
+		}
+	}
+	return false
 }
 
 // oceanFloorReaches reports whether the OCEAN_FLOOR_WG height of a column is
@@ -75,21 +105,12 @@ func (r *decorRegion) placeOre(p [3]int32, cfg *oreConfig) bool {
 	zStart := p[2] - int32(math.Ceil(float64(spreadXY))) - maxRadius
 	sizeXZ := 2 * (int32(math.Ceil(float64(spreadXY))) + maxRadius)
 	sizeY := 2 * (2 + maxRadius)
-	if cfg.probe {
-		reached := false
-		for x := xStart; x <= xStart+sizeXZ && !reached; x++ {
-			for z := zStart; z <= zStart+sizeXZ; z++ {
-				if r.oceanFloorReaches(x, z, yStart) {
-					reached = true
-					break
-				}
-			}
-		}
-		if !reached {
-			return false
-		}
+	if cfg.probe && !r.oreBoxReachesFloor(xStart, zStart, xStart+sizeXZ, zStart+sizeXZ, yStart) {
+		return false
 	}
 
+	tags := registry.CurrentBlockTags()
+	canReplaceAir := cfg.canReplaceAir(tags)
 	placed := false
 	var data [maxOreSize * 4]float64
 	n := int(size)
@@ -170,7 +191,7 @@ func (r *decorRegion) placeOre(p [3]int32, cfg *oreConfig) bool {
 						continue
 					}
 					tested[idx] = true
-					if r.tryOre(x, y, z, cfg) {
+					if r.tryOre(x, y, z, cfg, tags, canReplaceAir) {
 						placed = true
 					}
 				}
@@ -182,11 +203,14 @@ func (r *decorRegion) placeOre(p [3]int32, cfg *oreConfig) bool {
 
 // tryOre replaces the block at a position by the first target that accepts
 // it, unless the air-exposure roll refuses, and reports whether it did.
-// vanilla: OreFeature.canPlaceOre, OreFeature.shouldSkipAirCheck
-func (r *decorRegion) tryOre(x, y, z int32, cfg *oreConfig) bool {
+// vanilla: AbstractOreFeature.canPlaceOre, AbstractOreFeature.shouldSkipAirCheck
+func (r *decorRegion) tryOre(x, y, z int32, cfg *oreConfig, tags *registry.BlockTagLookup, canReplaceAir bool) bool {
 	cur := r.get(x, y, z)
+	if cur == airState && !canReplaceAir {
+		return false
+	}
 	for _, t := range cfg.targets {
-		if !t.test(cur, y) {
+		if !t.matches(tags, cur, y) {
 			continue
 		}
 		skipAirCheck := cfg.discard <= 0 || cfg.discard < 1 && r.rng.NextFloat() >= cfg.discard
@@ -198,52 +222,105 @@ func (r *decorRegion) tryOre(x, y, z int32, cfg *oreConfig) bool {
 	return false
 }
 
-// oreFeature reads an ore feature's configuration. A target's rule test is a
-// tag_match, the only one the generator lets through.
-// vanilla: OreConfiguration.CODEC, TagMatchTest
 func oreFeature(cfg jobj) featureFn {
+	c := compileOreConfig(cfg, true)
+	return func(r *decorRegion, p [3]int32) bool { return r.placeOre(p, c) }
+}
+
+// vanilla: AbstractOreFeature.makeCodec, BlockReplacement.CODEC
+func compileOreConfig(cfg jobj, probe bool) *oreConfig {
 	jonly(cfg, "size", "discard_chance_on_air_exposure", "targets")
-	c := &oreConfig{size: cfg.integer("size"), discard: float32(cfg.num("discard_chance_on_air_exposure")), probe: true}
+	c := &oreConfig{size: cfg.integer("size"), discard: float32(cfg.num("discard_chance_on_air_exposure")), probe: probe}
 	for _, t := range cfg.arr("targets") {
 		t := jobjOf(t)
-		c.targets = append(c.targets, oreTarget{test: compileOreRule(t.obj("target")), state: compileBlockState(t["state"])})
+		target := compileOreRule(t.obj("target"))
+		target.state = compileBlockState(t["state"])
+		c.targets = append(c.targets, target)
 	}
-	return func(r *decorRegion, p [3]int32) bool { return r.placeOre(p, c) }
+	return c
 }
 
 // compileOreRule reads the state and height tests used by ore target rules.
 // vanilla: RuleTest.CODEC, HeightMatchTest.test, AllOfTest.test, AnyOfTest.test
-func compileOreRule(o jobj) func(uint16, int32) bool {
+func compileOreRule(o jobj) oreTarget {
 	switch jtype := o.str("predicate_type"); jtype {
 	case "minecraft:tag_match":
 		jonly(o, "predicate_type", "tag")
-		tag := registry.BlockTagOf(o.str("tag"))
-		return func(s uint16, _ int32) bool { return registry.BlockOf(s).InTag(tag) }
+		return oreTarget{tag: registry.BlockTagOf(o.str("tag"))}
 	case "minecraft:height_match":
 		jonly(o, "predicate_type", "min_inclusive", "max_inclusive")
 		lo, hi := o.integer("min_inclusive"), o.integer("max_inclusive")
-		return func(_ uint16, y int32) bool { return y >= lo && y <= hi }
+		return oreTarget{test: func(_ *registry.BlockTagLookup, _ uint16, y int32) bool { return y >= lo && y <= hi }}
 	case "minecraft:not":
 		jonly(o, "predicate_type", "rule")
 		rule := compileOreRule(o.obj("rule"))
-		return func(s uint16, y int32) bool { return !rule(s, y) }
+		return oreTarget{test: func(tags *registry.BlockTagLookup, s uint16, y int32) bool { return !rule.matches(tags, s, y) }}
 	case "minecraft:all_of", "minecraft:any_of":
 		jonly(o, "predicate_type", "rules")
-		var rules []func(uint16, int32) bool
+		all := jtype == "minecraft:all_of"
+		if !all {
+			if target, ok := compileHeightTaggedOre(o); ok {
+				return target
+			}
+		}
+		var rules []oreTarget
 		for _, raw := range o.arr("rules") {
 			rules = append(rules, compileOreRule(jobjOf(raw)))
 		}
-		all := jtype == "minecraft:all_of"
-		return func(s uint16, y int32) bool {
+		return oreTarget{test: func(tags *registry.BlockTagLookup, s uint16, y int32) bool {
 			for _, rule := range rules {
-				if rule(s, y) != all {
+				if rule.matches(tags, s, y) != all {
 					return !all
 				}
 			}
 			return all
-		}
+		}}
 	default:
 		modelFail("unknown ore rule %q", jtype)
 	}
-	return nil
+	return oreTarget{}
+}
+
+// compileHeightTaggedOre folds (A and height) or (not A and B) into a
+// height check for A and a tag check for the other blocks.
+// vanilla: RuleTest.either, OreFeatures.bootstrap
+func compileHeightTaggedOre(o jobj) (oreTarget, bool) {
+	inside, outside, ok := oreRulePair(o, "minecraft:any_of")
+	if !ok {
+		return oreTarget{}, false
+	}
+	guard, height, ok := oreRulePair(inside, "minecraft:all_of")
+	if !ok || guard.str("predicate_type") != "minecraft:tag_match" || height.str("predicate_type") != "minecraft:height_match" {
+		return oreTarget{}, false
+	}
+	excluded, fallback, ok := oreRulePair(outside, "minecraft:all_of")
+	if !ok || excluded.str("predicate_type") != "minecraft:not" || fallback.str("predicate_type") != "minecraft:tag_match" {
+		return oreTarget{}, false
+	}
+	jonly(excluded, "predicate_type", "rule")
+	negated := excluded.obj("rule")
+	if negated.str("predicate_type") != "minecraft:tag_match" || negated.str("tag") != guard.str("tag") {
+		return oreTarget{}, false
+	}
+	jonly(negated, "predicate_type", "tag")
+	jonly(height, "predicate_type", "min_inclusive", "max_inclusive")
+	target := compileOreRule(fallback)
+	target.heightTag = &oreHeightTag{
+		tag: compileOreRule(guard).tag,
+		lo:  height.integer("min_inclusive"),
+		hi:  height.integer("max_inclusive"),
+	}
+	return target, true
+}
+
+func oreRulePair(o jobj, kind string) (jobj, jobj, bool) {
+	if o.str("predicate_type") != kind {
+		return nil, nil, false
+	}
+	jonly(o, "predicate_type", "rules")
+	rules := o.arr("rules")
+	if len(rules) != 2 {
+		return nil, nil, false
+	}
+	return jobjOf(rules[0]), jobjOf(rules[1]), true
 }
