@@ -73,11 +73,12 @@ func TestPlaceFreezeTopLayerLitWater(t *testing.T) {
 	cfg.LevelType = "minecraft:flat"
 	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 	c.ChatCommand("forceload add 0 0 47 47")
+	servertest.HoldTicks(t, srv)
 	c.ChatCommand("fillbiome 8 -64 8 39 -45 39 minecraft:snowy_plains")
 	c.ChatCommand("fill 16 -61 16 31 -61 31 minecraft:stone")
 	c.ChatCommand("setblock 21 -60 22 minecraft:sea_lantern")
-	servertest.RunTicks(t, srv, 5)
-	servertest.HoldTicks(t, srv)
+	c.Settle()
+	srv.WaitRelights()
 	c.ChatCommand("setblock 17 -60 18 minecraft:water[level=1]")
 	c.ChatCommand("setblock 21 -60 21 minecraft:water")
 	c.ChatCommand("setblock 28 -60 22 minecraft:water")
@@ -102,23 +103,12 @@ func TestPlaceFreezeTopLayerFlatSeaLevel(t *testing.T) {
 	cfg.LevelName = t.TempDir()
 	cfg.LevelType = "minecraft:flat"
 	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
+	servertest.HoldTicks(t, srv)
 	c.ChatCommand("forceload add 0 0 31 31")
 	c.ChatCommand("fillbiome 0 69 0 31 71 31 minecraft:taiga")
 	c.ChatCommand("fill 8 70 8 23 70 23 minecraft:stone")
-	servertest.RunTicks(t, srv, 5)
-	servertest.HoldTicks(t, srv)
 	c.ChatCommand("place feature minecraft:freeze_top_layer 8 71 8")
 	expectPlaced(t, c, "commands.place.feature.success", "minecraft:freeze_top_layer", 8, 71, 8)
-	snow := 0
-	for x := int32(8); x < 24; x++ {
-		for z := int32(8); z < 24; z++ {
-			if srv.BlockNameAt(x, 71, z) == "minecraft:snow" {
-				snow++
-			}
-		}
-	}
-	if snow == 0 {
-		t.Errorf("no snow on the taiga platform at Y=70")
-	}
+	wantBlock(t, srv, 15, 71, 15, "minecraft:snow", nil)
 	c.Disconnect()
 }

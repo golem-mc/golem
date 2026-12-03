@@ -45,7 +45,6 @@ func TestFreezeTopLayerRunsAfterTrees(t *testing.T) {
 func TestSnowSettlesOnTheColumnTop(t *testing.T) {
 	t.Parallel()
 
-	g := NewOverworldGenerator(12)
 	cold := func(*decorRegion, int32, int32, int32) registry.BiomeClimate {
 		return registry.BiomeClimate{Precipitation: true, Temperature: -1}
 	}
@@ -54,7 +53,11 @@ func TestSnowSettlesOnTheColumnTop(t *testing.T) {
 		"minecraft:mud":           nil,
 		"minecraft:soul_sand":     nil,
 	} {
-		r := newDecorRegion(g, newChunk(0, 0), worldMinY, worldHeight)
+		c := newChunk(0, 0)
+		terrain := &shapedTerrain{}
+		terrain.keep(c, true)
+		r := &decorRegion{src: newGoldenTerrain(), center: c, minY: worldMinY, height: worldHeight}
+		r.near[r.slot(0, 0)] = terrain
 		const x, y, z = 1, 200, 1
 		r.set(x, y, z, mustState(name, props))
 		r.placeSnowAndFreeze(cold, [3]int32{})
@@ -87,11 +90,14 @@ func TestSnowyTaigaSugarCaneVanilla(t *testing.T) {
 func TestFreezeTopLayerKeepsFlowingWater(t *testing.T) {
 	t.Parallel()
 
-	g := NewOverworldGenerator(12)
 	cold := func(*decorRegion, int32, int32, int32) registry.BiomeClimate {
 		return registry.BiomeClimate{Precipitation: true, Temperature: -1}
 	}
-	r := newDecorRegion(g, newChunk(0, 0), worldMinY, worldHeight)
+	c := newChunk(0, 0)
+	terrain := &shapedTerrain{}
+	terrain.keep(c, true)
+	r := &decorRegion{src: newGoldenTerrain(), center: c, minY: worldMinY, height: worldHeight}
+	r.near[r.slot(0, 0)] = terrain
 	const y = 100
 	r.set(1, y, 1, waterByLevel[0])
 	r.set(3, y, 3, waterByLevel[1])

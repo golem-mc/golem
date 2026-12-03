@@ -56,3 +56,44 @@ func TestLakePredicatesControlRimAndReplacement(t *testing.T) {
 		}
 	}
 }
+
+// TestLakeFreezesByLocalBiome pins that a live water lake reads the biome at
+// each cell: snowy plains freezes the top layer, the default biome does not.
+// vanilla: LakeFeature.place, Biome.shouldFreeze
+func TestLakeFreezesByLocalBiome(t *testing.T) {
+	for _, tc := range []struct {
+		biome registry.Biome
+		ice   bool
+	}{{registry.BiomeSnowyPlains, true}, {registry.BiomeBadlands, false}} {
+		w := newTestWorld(t, NewFlatGenerator())
+		for cz := int32(-1); cz <= 1; cz++ {
+			for cx := int32(-1); cx <= 1; cx++ {
+				w.Acquire(ChunkPos{X: cx, Z: cz})
+			}
+		}
+		box := BiomeBox{MinX: -16, MaxX: 31, MinY: w.MinY(), MaxY: w.MinY() + w.Height() - 1, MinZ: -16, MaxZ: 31}
+		if _, _, ok := w.FillBiomes(box, int32(tc.biome), nil); !ok {
+			t.Fatal("FillBiomes: chunk not loaded")
+		}
+		cfg := lakeConfig{
+			fluid:          func(*decorRegion, [3]int32) uint16 { return waterByLevel[0] },
+			barrier:        func(*decorRegion, [3]int32) uint16 { return registry.BlockStone.DefaultState() },
+			canPlace:       func(*decorRegion, [3]int32) bool { return true },
+			replaceFluid:   func(*decorRegion, [3]int32) bool { return true },
+			replaceBarrier: func(*decorRegion, [3]int32) bool { return false },
+		}
+		center := w.chunkIfLoaded(ChunkPos{})
+		r := newDecorRegion(&liveTerrain{w: w, chunks: map[ChunkPos]*shapedTerrain{}}, center, w.MinY(), w.Height())
+		r.rng.SetSeed(1)
+		const y = 0
+		// The freeze pass reads layer 4's water outside the lake's own cells.
+		r.set(0, y, 0, waterByLevel[0])
+		if !r.placeLake(cfg, [3]int32{8, y, 8}) {
+			t.Fatal("lake not placed")
+		}
+		ice := r.get(0, y, 0) == iceState
+		if ice != tc.ice {
+			t.Errorf("%v: ice %v, want %v", tc.biome, ice, tc.ice)
+		}
+	}
+}
