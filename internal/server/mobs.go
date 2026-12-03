@@ -4666,7 +4666,7 @@ func (s *Server) mobLootLocked(ent *mobEntity) *rules.LootEntity {
 	e.Place = &rules.LootPlace{X: m.X, Y: m.Y, Z: m.Z, OnGround: m.OnGround,
 		OnPos: [3]int32{rules.BlockOf(m.X), int32(math.Floor(m.Y - 1e-5)), rules.BlockOf(m.Z)}}
 	book := s.herdOf(ent.w).book
-	e.NBT = func() nbt.Compound { return mobTagAs(ent, book, "").Entries() }
+	e.NBT = func() nbt.Compound { return mobTagAs(ent, book, "", lootEntityTag).Entries() }
 	return &e
 }
 

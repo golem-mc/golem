@@ -377,6 +377,12 @@ func TestPluginEntitySpawnReasonsAndPersistence(t *testing.T) {
 	})
 
 	// 9. Persistence across chunk unload and reload.
+	pigRiderID := servertest.FixtureUUID(4, 3, 2, 1)
+	boatRiderID := servertest.FixtureUUID(4, 3, 2, 2)
+	run(func() {
+		srv.RunLine(`summon pig 8.5 65 5.5 {NoAI:1b,NoGravity:1b,Passengers:[{id:"minecraft:zombie",UUID:[I;4,3,2,1],NoAI:1b,Invulnerable:1b}]}`)
+		srv.RunLine(`summon oak_boat 11.5 65 5.5 {NoGravity:1b,Passengers:[{id:"minecraft:zombie",UUID:[I;4,3,2,2],NoAI:1b,Invulnerable:1b,"Paper.SpawnReason":"CUSTOM"}]}`)
+	})
 	c.Disconnect()
 	servertest.UntilTicks(t, srv, 100, "chunks unload", func() bool { return srv.MobCount() == 0 })
 	servertest.ReleaseTicks(t, srv)
@@ -402,6 +408,8 @@ func TestPluginEntitySpawnReasonsAndPersistence(t *testing.T) {
 			{"plugin minecart", cartID, plugin.SpawnPlugin},
 			{"plugin armor stand", standID, plugin.SpawnPlugin},
 			{"summoned item", itemID, plugin.SpawnCommand},
+			{"pig's zombie rider", pigRiderID, plugin.SpawnCommand},
+			{"boat's zombie rider", boatRiderID, plugin.SpawnPlugin},
 		} {
 			ent, found := host.Overworld().Entity(tc.id)
 			if !found {

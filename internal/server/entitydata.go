@@ -48,6 +48,35 @@ const (
 	boltEntityID          = "minecraft:lightning_bolt"
 )
 
+type entityTagMode uint8
+
+const (
+	commandEntityTag entityTagMode = iota
+	saveEntityTag
+	lootEntityTag
+)
+
+func (mode entityTagMode) carriedPassengerTags(passengers []nbt.Tag) []nbt.Tag {
+	if mode != commandEntityTag || len(passengers) == 0 {
+		return passengers
+	}
+	// The stored compounds are reused on save, including nested riders.
+	list := nbt.Snapshot(nbt.List{Elem: nbt.TypeCompound, Items: passengers}).(nbt.List)
+	stripPassengerPluginData(list.Items)
+	return list.Items
+}
+
+func stripPassengerPluginData(passengers []nbt.Tag) {
+	for _, passenger := range passengers {
+		if tag, ok := passenger.(nbt.CompoundTag); ok {
+			tag.Delete(spawnReasonNBTKey)
+			tag.Delete(originNBTKey)
+			nested, _ := nbt.Get[nbt.List](tag.Entries(), passengersKey)
+			stripPassengerPluginData(nested.Items)
+		}
+	}
+}
+
 // Defaults vanilla's readers use for absent fields, and fixed values for
 // fields this server has no state for. Health is 5 for items and orbs; Air
 // 300 is a body never underwater; Fire 0 is a body not burning.
@@ -186,8 +215,7 @@ func itemTagAs(ent *itemEntity, id string) *nbt.OrderedCompound {
 		tag.Set("Owner", nbt.UUIDToIntArray(*it.Target))
 	}
 	tag.Set("Item", registry.StackTag(it.Stack))
-	putSpawnReason(tag, id, ent.spawnReason)
-	putOrigin(tag, id, ent.origin)
+	putEntityPluginData(tag, id != "", ent.spawnReason, ent.origin)
 	return tag
 }
 
@@ -323,7 +351,7 @@ func tntTagAs(ent *tntEntity, id string) *nbt.OrderedCompound {
 	if ent.ownerUUID != uuid.Nil {
 		tag.Set("owner", nbt.UUIDToIntArray(ent.ownerUUID))
 	}
-	putOrigin(tag, id, ent.origin)
+	putEntityPluginData(tag, id != "", 0, ent.origin)
 	return tag
 }
 
@@ -349,7 +377,7 @@ func fallingTagAs(ent *fallingEntity, id string) *nbt.OrderedCompound {
 	tag.Set("FallHurtMax", nbt.Int(f.FallHurtMax))
 	tag.Set("CancelDrop", boolTag(f.CancelDrop))
 	tag.Set("fall_distance", nbt.Double(f.FallDistance))
-	putOrigin(tag, id, ent.origin)
+	putEntityPluginData(tag, id != "", 0, ent.origin)
 	return tag
 }
 
@@ -555,10 +583,14 @@ func knotTagAs(ent *knotEntity, id string) *nbt.OrderedCompound {
 // — vanilla's boat runs it in its synched data alone — and a chest boat's
 // cargo rides as a container's Items, slots and all.
 func boatTag(ent *boatEntity) *nbt.OrderedCompound {
-	return boatTagAs(ent, ent.kind.Name())
+	return boatTagAs(ent, ent.kind.Name(), saveEntityTag)
 }
 
-func boatTagAs(ent *boatEntity, id string) *nbt.OrderedCompound {
+func boatDataTag(ent *boatEntity) *nbt.OrderedCompound {
+	return boatTagAs(ent, "", commandEntityTag)
+}
+
+func boatTagAs(ent *boatEntity, id string, mode entityTagMode) *nbt.OrderedCompound {
 	b := ent.boat
 	tag := orderedEntityBaseTag(id,
 		b.X, b.Y, b.Z, b.VX, b.VY, b.VZ,
@@ -579,10 +611,9 @@ func boatTagAs(ent *boatEntity, id string) *nbt.OrderedCompound {
 	}
 	if len(ent.carriedPassengers) > 0 {
 		// vanilla: Entity.addSaveData
-		tag.Set("Passengers", nbt.List{Elem: nbt.TypeCompound, Items: ent.carriedPassengers})
+		tag.Set(passengersKey, nbt.List{Elem: nbt.TypeCompound, Items: mode.carriedPassengerTags(ent.carriedPassengers)})
 	}
-	putSpawnReason(tag, id, ent.spawnReason)
-	putOrigin(tag, id, ent.origin)
+	putEntityPluginData(tag, mode == saveEntityTag, ent.spawnReason, ent.origin)
 	return tag
 }
 
@@ -1321,8 +1352,7 @@ func armorStandTagAs(ent *armorStandEntity, id string) *nbt.OrderedCompound {
 		tag.Set("Marker", boolTag(true))
 	}
 	tag.Set("Pose", armorStandPoseTag(s))
-	putSpawnReason(tag, id, ent.spawnReason)
-	putOrigin(tag, id, ent.origin)
+	putEntityPluginData(tag, id != "", ent.spawnReason, ent.origin)
 	return tag
 }
 
@@ -1566,10 +1596,14 @@ func applyBoatTag(it *boatEntity, compound nbt.Compound) {
 // vanilla reads off the cart itself.
 // vanilla: AbstractMinecart.addAdditionalSaveData
 func minecartTag(ent *minecartEntity) *nbt.OrderedCompound {
-	return minecartTagAs(ent, ent.kind.Name())
+	return minecartTagAs(ent, ent.kind.Name(), saveEntityTag)
 }
 
-func minecartTagAs(ent *minecartEntity, id string) *nbt.OrderedCompound {
+func minecartDataTag(ent *minecartEntity) *nbt.OrderedCompound {
+	return minecartTagAs(ent, "", commandEntityTag)
+}
+
+func minecartTagAs(ent *minecartEntity, id string, mode entityTagMode) *nbt.OrderedCompound {
 	m := ent.cart
 	tag := orderedEntityBaseTag(id,
 		m.X, m.Y, m.Z, m.VX, m.VY, m.VZ,
@@ -1611,10 +1645,9 @@ func minecartTagAs(ent *minecartEntity, id string) *nbt.OrderedCompound {
 	}
 	if len(ent.carriedPassengers) > 0 {
 		// vanilla: Entity.addSaveData
-		tag.Set("Passengers", nbt.List{Elem: nbt.TypeCompound, Items: ent.carriedPassengers})
+		tag.Set(passengersKey, nbt.List{Elem: nbt.TypeCompound, Items: mode.carriedPassengerTags(ent.carriedPassengers)})
 	}
-	putSpawnReason(tag, id, ent.spawnReason)
-	putOrigin(tag, id, ent.origin)
+	putEntityPluginData(tag, mode == saveEntityTag, ent.spawnReason, ent.origin)
 	return tag
 }
 
