@@ -381,6 +381,48 @@ func TestXpCommandsGiveVanillasNumbers(t *testing.T) {
 	c.Disconnect()
 }
 
+// TestXpAddZeroPointsSkipsExperienceUpdate checks that adding zero experience
+// points still reports command success without sending a Set Experience packet
+// or player score metadata update.
+// vanilla: ExperienceCommand.addExperience, ServerPlayer.giveExperiencePoints
+func TestXpAddZeroPointsSkipsExperienceUpdate(t *testing.T) {
+	t.Parallel()
+	cfg, setup := servertest.ExperienceSetup(t, "Charter")
+
+	_, c, entityID := servertest.JoinAs(t, cfg, "Charter", setup)
+	c.Settle()
+
+	c.ChatCommand("xp add @s 0 points")
+	var feedback []byte
+	var sawExp, sawScoreMeta bool
+	c.SettleAndCollect(func(id int32, data []byte) {
+		switch id {
+		case protocol.IDPlaySetExperience:
+			sawExp = true
+		case protocol.IDPlayEntityMetadata:
+			if protocol.NewReader(data).ReadVarInt() == entityID {
+				sawScoreMeta = true
+			}
+		case protocol.IDPlaySystemChat:
+			feedback = append([]byte(nil), data...)
+		}
+	})
+	if sawExp {
+		t.Error("xp add @s 0 points sent a Set Experience packet, want none")
+	}
+	if sawScoreMeta {
+		t.Error("xp add @s 0 points sent player metadata, want none")
+	}
+	if feedback == nil {
+		t.Fatal("xp add @s 0 points sent no command feedback")
+	}
+	zero := int64(0)
+	servertest.CheckCommandFeedback(t, feedback, "commands.experience.add.points.success.single",
+		protocol.Text{Number: &zero}, servertest.PlayerDisplayComponent("Charter"))
+
+	c.Disconnect()
+}
+
 // enterWorldReadingExperience runs the join sequence the way enterWorldAs
 // does, reading on the way the Set Experience packet the join carries — the
 // one the vanilla server sends between the held item and the recipes, which

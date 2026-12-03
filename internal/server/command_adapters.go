@@ -204,12 +204,16 @@ func (c *client) FlushAdvancements(show bool) {
 
 // GiveExperiencePoints and GiveExperienceLevels add experience as an orb
 // pickup does, with vanilla's level-up sound.
+// vanilla: ServerPlayer.giveExperiencePoints, ServerPlayer.giveExperienceLevels
 func (c *client) GiveExperiencePoints(points int) {
 	c.giveExperiencePoints(points, rules.GiveExperiencePoints)
 }
 
 func (c *client) giveExperiencePoints(points int, award func(*player.Vitals, int) *rules.LevelUp) {
 	points = c.pluginExpChange(points)
+	if points == 0 {
+		return
+	}
 	c.giveExperience(func(v *player.Vitals) *rules.LevelUp { return award(v, points) })
 }
 
