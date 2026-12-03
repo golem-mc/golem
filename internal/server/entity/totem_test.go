@@ -6,6 +6,7 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/registry"
+	"github.com/google/uuid"
 )
 
 // TestATotemLeavesAMobAtOneHealthExceptAgainstTheVoid checks that a lethal
@@ -42,7 +43,7 @@ func TestATotemLeavesAMobAtOneHealthExceptAgainstTheVoid(t *testing.T) {
 				m.OffHand = totem
 			}
 			m.Health = 1
-			m.hurtByDamage(100, tc.damageType, 0, false, false, 0, 0)
+			m.hurtVia(100, tc.damageType, HurtSource{}, uuid.Nil, 0, 0, nil)
 			if m.Dead == tc.survives {
 				t.Fatalf("Dead = %v, want %v", m.Dead, !tc.survives)
 			}

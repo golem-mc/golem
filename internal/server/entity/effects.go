@@ -7,6 +7,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
+	"github.com/google/uuid"
 )
 
 // Status effects on a simulated body: the effect package's set and
@@ -144,12 +145,12 @@ func applyLivingEffect(in *effect.Instance, typ int32, health, cap, absorption f
 // health.
 // vanilla: LivingEntity.hurtServer, actuallyHurt
 func (m *Mob) effectBite(events *[]MobEvent, damageType registry.DamageType, amount float64) {
-	landed, soft := m.plainHurt(amount, damageType, false)
-	if !landed {
+	hurt := m.plainHurt(amount, damageType, false)
+	if !hurt.BodyHurt {
 		return
 	}
 	m.noteLastDamage(damageType)
-	if !soft {
+	if !hurt.Softened {
 		*events = append(*events, MobEvent{Mob: m, Kind: MobBurned, DamageType: damageType})
 	}
 }
@@ -305,27 +306,26 @@ func (m *Mob) InheritEffects(old *Mob) {
 
 // HurtByInstantMagic is an instantaneous harm (or healing on the undead)
 // landing on the mob: indirect magic from the potion or cloud at (fromX,
-// fromZ), caused by ownerID. An enderman teleports away from a thrown potion
-// (thrown) instead and takes nothing; a cloud's rain it feels. Landed means the damage got through the hurt
-// window; softened is the window's.
+// fromZ), caused by the owner. An enderman takes damage from clouds and
+// dodges thrown potions.
 // vanilla: HealOrHarmMobEffect.applyInstantaneousEffect, EnderMan.hurtServer
-func (m *Mob) HurtByInstantMagic(amount, fromX, fromZ float64, ownerID int32, ownerIsPlayer, creative, thrown bool) (landed, softened bool) {
-	if m.Dead || m.InvulnerableTo(rules.DamageTypeIndirectMagic, creative) {
-		return false, false
+func (m *Mob) HurtByInstantMagic(amount, fromX, fromZ float64, owner HurtSource, thrown bool) HurtResult {
+	if m.Dead || m.InvulnerableTo(rules.DamageTypeIndirectMagic, owner.Creative) {
+		return HurtResult{}
 	}
 	if thrown {
 		m.repeatedlyTryToTeleport()
 		// A thrown potion takes the not-a-projectile branch: no damage even
 		// to a passenger, which only skips the teleport.
 		if m.Type == TypeEnderman {
-			return false, false
+			return HurtResult{}
 		}
 	}
-	landed, softened = m.hurtByDamage(amount, rules.DamageTypeIndirectMagic, ownerID, ownerIsPlayer, creative, fromX-m.X, fromZ-m.Z)
-	if ownerID == 0 && !thrown {
-		m.endermanHurtRoll(rules.DamageTypeIndirectMagic, creative)
+	hurt := m.hurtVia(amount, rules.DamageTypeIndirectMagic, owner, uuid.Nil, fromX-m.X, fromZ-m.Z, nil)
+	if owner.ID == 0 && !thrown {
+		m.endermanHurtRoll(rules.DamageTypeIndirectMagic, owner.Creative)
 	}
-	return landed, softened
+	return hurt
 }
 
 // EffectRevision changes when the displayed effect set changes.
@@ -336,3 +336,16 @@ func (m *LivingEffects) EffectAmbience() bool { return m.ambience }
 
 // HasEffect reports whether an effect is active without copying its instance.
 func (m *LivingEffects) HasEffect(id int32) bool { _, ok := m.effects.Amplifier(id); return ok }
+
+// vanilla: LivingEntity.aiStep, LivingEntity.travelInAir
+func (m *LivingEffects) travelEffects(fallDistance *float64) (slowFalling bool, lift float64, levitating bool) {
+	slowFalling = m.HasEffect(registry.MobEffectSlowFalling)
+	amplifier, levitating := m.effects.Amplifier(registry.MobEffectLevitation)
+	if levitating {
+		lift = rules.LevitationTarget(amplifier)
+	}
+	if slowFalling || levitating {
+		*fallDistance = 0
+	}
+	return slowFalling, lift, levitating
+}

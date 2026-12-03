@@ -1649,9 +1649,9 @@ func (s *Server) landingMobBlow(strike mobStrike) {
 	var landed bool
 	if strike.ram && !entity.IsNautilus(strike.mob.Type) {
 		damageType = rules.DamageTypeMobAttackNoAggro
-		landed = victim.HurtByRam(dealt, strike.mob)
+		landed = victim.HurtByRam(dealt, strike.mob).Accepted
 	} else {
-		landed = victim.HurtByMobOwned(dealt, strike.mob, ownerID)
+		landed = victim.HurtByMobOwned(dealt, strike.mob, ownerID).Accepted
 	}
 	if strike.ram {
 		// The shove follows the hurt whether or not it landed.
@@ -2459,6 +2459,29 @@ func (s *Server) spawnMobArriving(dim *dimension, kind entity.MobType, x, y, z f
 // after the mob, through this same function.
 // vanilla: ThrownEgg.onHit, CarvedPumpkinBlock.trySpawnGolem
 func (s *Server) standMobArriving(dim *dimension, kind entity.MobType, x, y, z float64, seed int64, group *entity.SpawnGroup, baby bool, variant string, finalize bool, prep func(*mobEntity)) *mobEntity {
+	ent := s.newArrivingMob(dim, kind, x, y, z, seed)
+	m := ent.mob
+	// Finalizing reads the biome, which loads the chunk. An egg's chick and
+	// a pattern golem skip it.
+	if baby {
+		m.SetBaby(true)
+		if variant != "" {
+			m.Variant = variant
+		}
+	} else if finalize {
+		s.finalizeMobSpawn(dim.w, ent, group, false)
+	}
+	if prep != nil {
+		prep(ent)
+	}
+	if ent.spawnReason == 0 && group != nil {
+		ent.spawnReason = spawnReasonCode(plugin.SpawnNatural)
+	}
+	s.addArrivingMob(dim, ent, finalize && !baby)
+	return ent
+}
+
+func (s *Server) newArrivingMob(dim *dimension, kind entity.MobType, x, y, z float64, seed int64) *mobEntity {
 	id := s.nextMobEntity(kind)
 	identity := uuid.New()
 	if seed == 0 {
@@ -2480,29 +2503,18 @@ func (s *Server) standMobArriving(dim *dimension, kind entity.MobType, x, y, z f
 	if woken, ok := s.wakeChunkOnce(dim, world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}); ok {
 		s.registerWake(woken)
 	}
-	// Finalizing reads the biome, which loads the chunk, as a vanilla summon
-	// does. An egg's chick and a pattern golem skip it.
-	if baby {
-		m.SetBaby(true)
-		if variant != "" {
-			m.Variant = variant
-		}
-	} else if finalize {
-		s.finalizeMobSpawn(dim.w, ent, group, false)
-	}
-	if prep != nil {
-		prep(ent)
-	}
-	if ent.spawnReason == 0 && group != nil {
-		ent.spawnReason = spawnReasonCode(plugin.SpawnNatural)
-	}
-	ent.mob.DressSpawnLeader(ominousBanner())
+	return ent
+}
+
+func (s *Server) addArrivingMob(dim *dimension, ent *mobEntity, finalized bool) {
+	m := ent.mob
+	m.DressSpawnLeader(ominousBanner())
 	// Snapshot before publication: commands and ticks can move or silence the mob.
-	spawnSound := finalize && !baby && m.Type == entity.TypeCopperGolem && !m.Silent
+	spawnSound := finalized && m.Type == entity.TypeCopperGolem && !m.Silent
 	spawnX, spawnY, spawnZ := m.X, m.Y, m.Z
 	s.addMob(ent)
 	if !s.spawnAllowed(ent) {
-		return ent
+		return
 	}
 	if spawnSound {
 		// Send the body before its voice. vanilla: CopperGolem.finalizeSpawn
@@ -2513,7 +2525,6 @@ func (s *Server) standMobArriving(dim *dimension, kind entity.MobType, x, y, z f
 		// names bodies the views already have.
 		s.resolveJockey(dim, ent)
 	}
-	return ent
 }
 
 // finalizeMobSpawn shares the world-dependent spawn rolls for arrivals and generated tags.
@@ -2576,6 +2587,18 @@ var (
 	errDuplicateUUID = errors.New("duplicate uuid")
 	errNotSimulated  = errors.New("mob kind not simulated")
 )
+
+// vanilla: SummonCommand.createEntity loads the empty tag before finalizeSpawn.
+func (s *Server) spawnBareSummonedMob(dim *dimension, kind entity.MobType, x, y, z float64, reason uint8) int32 {
+	ent := s.newArrivingMob(dim, kind, x, y, z, 0)
+	applyMobTag(ent.mob, ent, nil)
+	// vanilla: Entity.load defaults OnGround to false.
+	ent.mob.OnGround, ent.mob.GroundGuess = false, false
+	s.finalizeMobSpawn(dim.w, ent, nil, false)
+	ent.spawnReason = reason
+	s.addArrivingMob(dim, ent, true)
+	return ent.mob.ID
+}
 
 // spawnSummonedMobInDim spawns a summon with a tag: the mob is read from
 // the tag by the chunk loader's reader, so it carries every saved field,

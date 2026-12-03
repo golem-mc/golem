@@ -2,6 +2,7 @@ package entities
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 
@@ -75,6 +76,39 @@ func TestArmorStandLivingAttributes(t *testing.T) {
 	checkStandScale(t, c, standID, 3)
 	if !selects(c, srv, highSelector, "nowTallEnough") {
 		t.Error("scale 3 stand does not intersect the block its head now reaches")
+	}
+}
+
+// vanilla: ArmorStand.hurtServer, Player.causeExtraKnockback
+func TestAnArmorStandResistsDirectMeleeKnockback(t *testing.T) {
+	t.Parallel()
+	const name = "StandPuncher"
+	srv, c := joinMannequinOp(t, name)
+	c.ChatCommand("item replace entity @s weapon.mainhand with iron_sword[enchantments={knockback:2}]")
+	for _, tc := range []struct {
+		x    float64
+		want float64
+	}{{0.5, 1}, {4.5, 0.9}} {
+		c.MoveToGround(tc.x, 64, 0.5, true)
+		c.MoveToGround(tc.x, 64, 0.5, true)
+		c.ChatCommand(fmt.Sprintf("summon armor_stand %g 64 2.5", tc.x))
+		stand := c.ExpectArmorStandSpawn()
+		if tc.want < 1 {
+			c.ChatCommand("item replace entity " + stand.Identity.String() + " armor.feet with netherite_boots")
+		}
+		c.Settle()
+		servertest.AwaitFullSwing(t, srv, name)
+		c.Attack(stand.EntityID)
+		if !c.ReadTicks(srv, 0, func(id int32, data []byte) bool {
+			r := protocol.NewReader(data)
+			return id == protocol.IDPlayEntityEvent && r.ReadI32() == stand.EntityID && r.ReadU8() == protocol.EntityStatusArmorStandShake
+		}) {
+			t.Fatal("the direct hit did not shake the stand")
+		}
+		vx, _, vz, ok := srv.ArmorStandVelocity(stand.EntityID)
+		if !ok || math.Abs(vx) > 1e-6 || math.Abs(vz-tc.want) > 1e-6 {
+			t.Errorf("direct shove = (%g,%g), present = %t, want (0,%g)", vx, vz, ok, tc.want)
+		}
 	}
 }
 

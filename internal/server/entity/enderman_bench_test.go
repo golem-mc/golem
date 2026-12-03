@@ -11,10 +11,12 @@ import (
 func BenchmarkEndermanProjectileGate(b *testing.B) {
 	w := newTestWorld()
 	wideFloor(w, b)
+	shooter := HurtSource{ID: 5, Living: true}
+	player := HurtSource{ID: 5, Living: true, Player: true}
 	// Warm up one-time registry/tag tables before timing.
 	warm := newEnderman()
 	warm.Tick(w, nil)
-	warm.HurtByProjectile(6, rules.DamageTypeFireball, 1, 0, 5, false, false)
+	warm.HurtByProjectile(6, rules.DamageTypeFireball, 1, 0, shooter, nil)
 
 	b.Run("cow/world_nonprojectile", func(b *testing.B) {
 		m := NewMob(TypeCow, 1, 0.5, 64, 0.5, 1)
@@ -35,7 +37,7 @@ func BenchmarkEndermanProjectileGate(b *testing.B) {
 		for b.Loop() {
 			m.Health, m.HurtTime, m.InvulnTicks = maxHP, 0, 0
 			m.VX, m.VY, m.VZ = 0, 0, 0
-			m.HurtByProjectile(6, rules.DamageTypeFireball, 1, 0, 5, false, false)
+			m.HurtByProjectile(6, rules.DamageTypeFireball, 1, 0, shooter, nil)
 		}
 	})
 
@@ -48,7 +50,7 @@ func BenchmarkEndermanProjectileGate(b *testing.B) {
 			m.Health, m.HurtTime, m.InvulnTicks = maxHP, 0, 0
 			m.SetPos(0.5, 64, 0.5)
 			m.enderman.hurtTeleports = m.enderman.hurtTeleports[:0]
-			m.HurtByProjectile(6, rules.DamageTypeFireball, 1, 0, 5, false, false)
+			m.HurtByProjectile(6, rules.DamageTypeFireball, 1, 0, shooter, nil)
 		}
 	})
 
@@ -62,7 +64,7 @@ func BenchmarkEndermanProjectileGate(b *testing.B) {
 			m.SetPos(0.5, 64, 0.5)
 			m.VX, m.VY, m.VZ = 0, 0, 0
 			m.enderman.hurtTeleports = m.enderman.hurtTeleports[:0]
-			m.HurtByProjectile(LlamaSpitDamage, rules.DamageTypeSpit, 1, 0, 5, false, false)
+			m.HurtByProjectile(LlamaSpitDamage, rules.DamageTypeSpit, 1, 0, shooter, nil)
 		}
 	})
 
@@ -75,7 +77,7 @@ func BenchmarkEndermanProjectileGate(b *testing.B) {
 			m.Health, m.HurtTime, m.InvulnTicks = maxHP, 0, 0
 			m.SetPos(0.5, 64, 0.5)
 			m.enderman.hurtTeleports = m.enderman.hurtTeleports[:0]
-			m.HurtByArrow(6, 1, 0, 0, 5, true, false)
+			m.HurtByArrow(6, 1, 0, 0, player)
 		}
 	})
 }

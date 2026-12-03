@@ -342,7 +342,11 @@ func (h *arrowPlayerHit) shooterOf() (int32, *rules.Killer, *client) {
 type arrowMobHit struct {
 	// dodged is an enderman's teleport away from the hit, which leaves the
 	// shaft flying.
-	dodged   bool
+	dodged bool
+	// refused is a hit that landed in LivingEntity.hurtServer while
+	// Squid.hurtServer returned false: the arrow deflects and skips its
+	// post-hit effects, while the squid's own hurt telling still goes out.
+	refused  bool
 	w        *world.World
 	victimID int32
 	kind     entity.MobType
@@ -418,7 +422,7 @@ func shooterCreative(ownerID int32, clientsByID map[int32]*client) bool {
 // answers a hurt that does not land, a trident's standing for the same
 // deflection instead. What comes back is the telling the dimension is to
 // hear.
-func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev entity.ArrowEvent, shooterWasPlayer, shooterWasCreative bool, from *entity.HitSource) arrowMobHit {
+func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev entity.ArrowEvent, shooter entity.HurtSource, from *entity.HitSource) arrowMobHit {
 	if m.Type == entity.TypeEnderDragon {
 		m.AimDragonPart(int(ev.Target.EntityID - m.ID - 1))
 		defer m.AimDragonPart(entity.DragonBody)
@@ -437,18 +441,18 @@ func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev
 		Victim:         mobEntityType(m.Type),
 		DirectAttacker: directType,
 	}, 0)
-	var landed, softened bool
+	var hurt entity.HurtResult
 	healthBefore := m.Health
 	if it.arrow.FireTicks > 0 {
 		m.PrimeSulfurByFireArrow()
 	}
 	oldVX, oldVY, oldVZ, oldImpulse := m.VX, m.VY, m.VZ, m.Impulse
 	if it.arrow.Trident {
-		landed, softened = m.HurtByTridentFrom(ev.Damage, ev.VX, ev.VZ, punch, it.arrow.OwnerID, shooterWasPlayer, shooterWasCreative, from)
+		hurt = m.HurtByTridentFrom(ev.Damage, ev.VX, ev.VZ, punch, shooter, from)
 	} else {
-		landed, softened = m.HurtByArrowFrom(ev.Damage, ev.VX, ev.VZ, punch, it.arrow.OwnerID, shooterWasPlayer, shooterWasCreative, from)
+		hurt = m.HurtByArrowFrom(ev.Damage, ev.VX, ev.VZ, punch, shooter, from)
 	}
-	if m.TookDodge() || (!landed && m.Type == entity.TypeEnderman) {
+	if m.TookDodge() || (!hurt.Accepted && m.Type == entity.TypeEnderman) {
 		// An enderman refused the hit (whether or not a teleport landed):
 		// the shaft flies on with no sound or effect, a trident spent but not
 		// deflected.
@@ -458,24 +462,23 @@ func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev
 		}
 		return arrowMobHit{damageType: damageType, dodged: true}
 	}
-	if !landed {
-		// The hurt was refused — the invulnerability window of an earlier
-		// blow, or an invulnerable body the shot may not hurt — and the
-		// arrow bounces off; a trident stands for the deflection the
-		// caller runs instead of the bounce of a shaft.
+	if !hurt.Accepted {
 		if !it.arrow.Trident {
 			it.arrow.Bounce(it.w)
 		}
-		return arrowMobHit{damageType: damageType}
-	}
-	m.NoteBlowDirect(arrowTypeName(it))
-	if !it.arrow.Trident && !it.piercingHit {
-		it.arrow.Dead = true
-		// vanilla: AbstractArrow.onHitEntity
-		m.SetMetadataArrowCount(m.ArrowCount + 1)
+		if !hurt.BodyHurt {
+			return arrowMobHit{damageType: damageType}
+		}
+	} else {
+		m.NoteBlowDirect(arrowTypeName(it))
+		if !it.arrow.Trident && !it.piercingHit {
+			it.arrow.Dead = true
+			// vanilla: AbstractArrow.onHitEntity
+			m.SetMetadataArrowCount(m.ArrowCount + 1)
+		}
 	}
 	var shaftSound *pendingSound
-	if !it.arrow.Trident {
+	if hurt.Accepted && !it.arrow.Trident {
 		snd := arrowHitSound(dim.w, it.arrow, ev.HitSound)
 		snd.x, snd.y, snd.z = ev.X, ev.Y, ev.Z
 		shaftSound = &snd
@@ -488,6 +491,7 @@ func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev
 		wireCause = it.arrow.OwnerID + 1
 	}
 	hit := arrowMobHit{
+		refused:    !hurt.Accepted,
 		w:          dim.w,
 		victimID:   m.ID,
 		kind:       m.Type,
@@ -504,34 +508,38 @@ func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev
 		yaw: mobHurtYaw(entity.Player{X: ev.X, Y: ev.Y, Z: ev.Z}, m),
 		vx:  m.VX, vy: m.VY, vz: m.VZ,
 		kb:         s.holdMobKnockback(ent, it.uuid, oldVX, oldVY, oldVZ, oldImpulse),
-		softened:   softened,
+		softened:   hurt.Softened,
 		shaftSound: shaftSound,
 		shooter:    it.arrow.OwnerID,
 		direct:     arrowTypeName(it),
 		weapon:     it.arrow.Weapon,
 	}
-	if shooterWasPlayer && ent != nil {
-		// vanilla: AbstractArrow.onHitEntity, ThrownTrident.onHitEntity
-		hit.thorns = mobRetaliations(ent, &rules.EnchContext{
-			DamageType: damageType,
-			Victim:     mobEntityType(m.Type), Attacker: protocol.EntityTypePlayer, DirectAttacker: directType,
-		}, protocol.ItemStack{})
+	if hurt.Accepted {
+		if shooter.Player && ent != nil {
+			// vanilla: AbstractArrow.onHitEntity, ThrownTrident.onHitEntity
+			hit.thorns = mobRetaliations(ent, &rules.EnchContext{
+				DamageType: damageType,
+				Victim:     mobEntityType(m.Type), Attacker: protocol.EntityTypePlayer, DirectAttacker: directType,
+			}, protocol.ItemStack{})
+		}
+		hit.killed = it.killedByArrow(!m.Alive(), m.Type.Name())
 	}
-	hit.killed = it.killedByArrow(!m.Alive(), m.Type.Name())
 	if ent != nil {
 		hit.health = ent.syncHealth()
 		hit.watchers = trackedWatchers(ent.tracked)
 	}
-	// The squid's ink, squeezed where the blow landed: read under the lock,
-	// and told even for a softened blow, which still landed in vanilla.
-	hit.ink = takeInk(m)
-	// The effects the shaft's landed hit leaves bite the body, and the
-	// packets they come to ride the hit out of the locks, the way the
-	// hurt's own telling does.
-	for _, in := range arrowPostEffects(it) {
-		m.EffectCause = effect.CauseArrow
-		if ch, ok := m.AddEffect(in); ok && ent != nil {
-			hit.effects = append(hit.effects, mobEffectTellOf(ent, []effect.Change{ch}))
+	if hurt.Accepted {
+		// The squid's ink, squeezed where the blow landed: read under the lock,
+		// and told even for a softened blow, which still landed in vanilla.
+		hit.ink = takeInk(m)
+		// The effects the shaft's landed hit leaves bite the body, and the
+		// packets they come to ride the hit out of the locks, the way the
+		// hurt's own telling does.
+		for _, in := range arrowPostEffects(it) {
+			m.EffectCause = effect.CauseArrow
+			if ch, ok := m.AddEffect(in); ok && ent != nil {
+				hit.effects = append(hit.effects, mobEffectTellOf(ent, []effect.Change{ch}))
+			}
 		}
 	}
 	return hit

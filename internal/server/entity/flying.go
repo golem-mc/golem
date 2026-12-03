@@ -17,10 +17,7 @@ import (
 // point; vanilla's grown body faces its velocity, approximated as the point.
 // vanilla: FlyingMoveControl.tick, Ghast.GhastMoveControl.tick, HappyGhast.travel
 
-// The flying drive: the control's pace is the speed factor times
-// FLYING_SPEED (the kind's; the ghast's movement_speed is the same 0.05),
-// and HappyGhast.travel drives at 5/3 of that.
-// vanilla: FlyingMoveControl.tick
+// vanilla: Ghast.GhastMoveControl.tick, HappyGhast.travel scale FLYING_SPEED.
 const (
 	flySpeedRatio = 5.0 / 3.0
 	// flyYawTurn is the control's yaw turn per tick; pitch turns by the
@@ -183,20 +180,28 @@ func (m *Mob) seekToFly(x, y, z, speedFactor float64) {
 // input above unit length is normalized before scaling by the travel speed.
 // vanilla: MoveControl.setSpeed, Entity.getInputVector, LivingEntity.travel
 func (m *Mob) flyInput(speedFactor, dy float64) {
-	pace := speedFactor * m.kind().speed
-	air := m.kind().speed * flySpeedRatio
-	if m.Type == TypeBee || m.Type == TypeParrot {
+	speed := m.kind().speed
+	air := speed * flySpeedRatio
+	switch m.Type {
+	case TypeHappyGhast:
+		speed = m.attrOr(registry.AttributeFlyingSpeed, flyingSpeedBase(m.Type))
+		air = speed * flySpeedRatio
+		// vanilla: FlyingMoveControl.tick uses MOVEMENT_SPEED on the ground.
+		if m.OnGround {
+			speed = m.attrOr(registry.AttributeMovementSpeed, m.kind().speed)
+		}
+	case TypeBee, TypeParrot:
 		// vanilla: Bee has no travel override; LivingEntity.travelInAir
 		// accelerates by getFlyingSpeed() (0.02) and FLYING_SPEED sets the input
-		pace = speedFactor * m.attrOr(registry.AttributeFlyingSpeed, flyingSpeedBase(m.Type))
+		speed = m.attrOr(registry.AttributeFlyingSpeed, flyingSpeedBase(m.Type))
 		air = beeAirAcceleration
-	}
-	if m.Type == TypeAllay {
+	case TypeAllay:
 		// vanilla: Allay.travel is travelFlying(input, getSpeed()), the speed the
 		// move control set
-		pace = speedFactor * m.attrOr(registry.AttributeFlyingSpeed, flyingSpeedBase(m.Type))
-		air = pace
+		speed = m.attrOr(registry.AttributeFlyingSpeed, flyingSpeedBase(m.Type))
+		air = speedFactor * speed
 	}
+	pace := speedFactor * speed
 	// FlyingMoveControl.tick rises only for a point above; level is a fall.
 	rise := -pace
 	if dy > 0 {
@@ -314,7 +319,7 @@ func (m *Mob) flyGhastControl(o *mobNav, w World) {
 			return
 		}
 		if length := math.Sqrt(dx*dx + dy*dy + dz*dz); length > 1e-7 {
-			impulse := m.kind().speed * flySpeedRatio
+			impulse := m.attrOr(registry.AttributeFlyingSpeed, flyingSpeedBase(m.Type)) * flySpeedRatio
 			m.VX += dx / length * impulse
 			m.VY += dy / length * impulse
 			m.VZ += dz / length * impulse

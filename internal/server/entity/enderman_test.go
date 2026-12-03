@@ -165,9 +165,9 @@ func TestAnEndermanTeleportsAwayFromAnArrow(t *testing.T) {
 	m := newEnderman()
 	m.Tick(w, nil)
 	x, z := m.X, m.Z
-	landed, soft := m.HurtByArrow(6, 1, 0, 0, 5, true, false)
-	if landed || soft {
-		t.Fatalf("HurtByArrow = (%v, %v), want the hit refused", landed, soft)
+	hurt := m.HurtByArrow(6, 1, 0, 0, HurtSource{ID: 5, Living: true, Player: true})
+	if hurt != (HurtResult{}) {
+		t.Fatalf("HurtByArrow = %+v, want the hit refused", hurt)
 	}
 	if !m.TookDodge() {
 		t.Error("the dodge was not reported to the arrow")
@@ -196,13 +196,18 @@ func TestAnEndermanTeleportsFromEveryProjectile(t *testing.T) {
 	w := newTestWorld()
 	wideFloor(w, t)
 	hits := map[string]func(m *Mob) bool{
-		"thrown":      func(m *Mob) bool { l, _ := m.HurtByThrown(0, 1, 0, 5, true, false); return l },
-		"wind charge": func(m *Mob) bool { l, _ := m.HurtByWindCharge(1, 1, 0, 5, true, false); return l },
-		"fireball": func(m *Mob) bool {
-			l, _ := m.HurtByProjectile(6, rules.DamageTypeFireball, 1, 0, 5, true, false)
-			return l
+		"thrown": func(m *Mob) bool {
+			return m.HurtByThrown(0, 1, 0, HurtSource{ID: 5, Living: true, Player: true}, nil).Accepted
 		},
-		"trident": func(m *Mob) bool { l, _ := m.HurtByTrident(8, 1, 0, 0, 5, true, false); return l },
+		"wind charge": func(m *Mob) bool {
+			return m.HurtByWindCharge(1, 1, 0, HurtSource{ID: 5, Living: true, Player: true}, nil).Accepted
+		},
+		"fireball": func(m *Mob) bool {
+			return m.HurtByProjectile(6, rules.DamageTypeFireball, 1, 0, HurtSource{ID: 5, Living: true, Player: true}, nil).Accepted
+		},
+		"trident": func(m *Mob) bool {
+			return m.HurtByTrident(8, 1, 0, 0, HurtSource{ID: 5, Living: true, Player: true}).Accepted
+		},
 	}
 	for name, hit := range hits {
 		m := newEnderman()
@@ -223,7 +228,7 @@ func TestAnEndermanTeleportsFromEveryProjectile(t *testing.T) {
 	m := newEnderman()
 	m.Tick(w, nil)
 	x, z := m.X, m.Z
-	if landed, _ := m.HurtByProjectile(LlamaSpitDamage, rules.DamageTypeSpit, 1, 0, 5, false, false); !landed {
+	if hurt := m.HurtByProjectile(LlamaSpitDamage, rules.DamageTypeSpit, 1, 0, HurtSource{ID: 5, Living: true}, nil); !hurt.Accepted {
 		t.Error("spit: hit was refused, want landed")
 	}
 	if m.Health >= m.MaxHealth {

@@ -70,11 +70,11 @@ func (s *Server) spawnShulkerCopy(c shulkerShot) {
 // and Levitation; a shulker hit with its shell open may teleport and
 // duplicate. vanilla: ShulkerBullet.onHitEntity
 func (s *Server) bulletHitMob(pass *fireballPass, dim *dimension, it *thrownEntity, m *entity.Mob,
-	shooterPlayer, shooterCreative bool, from ...*entity.HitSource) (landed, softened bool) {
+	shooter entity.HurtSource, from *entity.HitSource) entity.HurtResult {
 	t := it.throwable
-	landed, softened = m.HurtByShulkerBullet(entity.ShulkerBulletDamage, t.VX, t.VZ, t.OwnerID, shooterPlayer, shooterCreative, from...)
-	if !landed {
-		return landed, softened
+	hurt := m.HurtByShulkerBullet(entity.ShulkerBulletDamage, t.VX, t.VZ, shooter, from)
+	if !hurt.Accepted {
+		return hurt
 	}
 	in := effect.New(registry.MobEffectLevitation, entity.ShulkerBulletLevitation, 0, false, true, true)
 	if ch, ok := m.AddEffect(in); ok {
@@ -82,7 +82,7 @@ func (s *Server) bulletHitMob(pass *fireballPass, dim *dimension, it *thrownEnti
 			pass.effects = append(pass.effects, fireballEffectTell{it.w, mobEffectTellOf(ent, []effect.Change{ch})})
 		}
 	}
-	return landed, softened
+	return hurt
 }
 
 // bulletLand tells a bullet's end: on a block it bursts with a sound.

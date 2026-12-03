@@ -49,7 +49,7 @@ func (m *Mob) totemSave(damageType registry.DamageType) bool {
 	}
 	m.SetEquipment(slot, held)
 	m.SetMetadataHealth(1)
-	m.totemChanges = append(m.totemChanges, rules.ConsumeOn(m, death, m.Rand).Changes...)
+	m.totemChanges = append(m.totemChanges, rules.ConsumeOn(m, death, m.Rand.Float32).Changes...)
 	m.totemSaved = true
 	return true
 }

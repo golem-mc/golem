@@ -223,7 +223,7 @@ func (m *Mob) fishMoveStep(t *tickView) []MobEvent {
 	if len(n.path) == 0 {
 		m.fish.speed = 0
 	} else {
-		target := n.speedFactor * m.kind().speed
+		target := n.speedFactor * m.attrOr(registry.AttributeMovementSpeed, m.kind().speed)
 		m.fish.speed += (target - m.fish.speed) * 0.125
 		dx, dy, dz := n.flyX-m.X, n.flyY-m.Y, n.flyZ-m.Z
 		if dy != 0 {

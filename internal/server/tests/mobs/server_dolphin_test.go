@@ -156,7 +156,7 @@ func TestASwimmingPlayerGetsDolphinsGraceWithinFortyTicks(t *testing.T) {
 func TestADolphinPicksUpAndTossesWaterItemsWithPickupDelay(t *testing.T) {
 	t.Parallel()
 	srv, c := squidTests(t)
-	id := summonSquid(t, c, "minecraft:dolphin", fishType(t, "minecraft:dolphin"), pondCentreX, -8.5)
+	id := summonSquidTagged(t, c, "minecraft:dolphin", fishType(t, "minecraft:dolphin"), pondCentreX, -8.5, `{CanPickUpLoot:1b}`)
 	original := srv.SpawnItemEntityDelay(pondCentreX, 62.2, -8.5, "minecraft:stick", 12, 0)
 	servertest.HoldTicks(t, srv)
 	var tossed *server.TestItem

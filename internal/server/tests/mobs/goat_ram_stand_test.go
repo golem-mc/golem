@@ -21,25 +21,46 @@ func standAt(t *testing.T, srv *server.Server, id int32) server.TestArmorStand {
 	return server.TestArmorStand{}
 }
 
-// A goat charges a visible armor stand while mob_griefing is on and shoves it
-// without hurting it; with the rule off it never charges.
+// A goat shoves a visible armor stand without damaging it, and full knockback
+// resistance stops the shove.
 // vanilla: GoatAi.RAM_TARGET_CONDITIONS, RamTarget.tick, ArmorStand.hurtServer
 
 func TestAGoatRamsAnArmorStandAndShovesItWithoutDamage(t *testing.T) {
 	t.Parallel()
-	srv, c := servertest.BreedingPlayer(t, "creative", "Watcher", "", 0)
-	srv.SetGameRule("mob_griefing", true)
-	servertest.HoldTicks(t, srv)
-	id := srv.SpawnMob("minecraft:goat", 4.5, 64, 0.5)
-	c.ExpectMobSpawn(protocol.EntityTypeGoat)
-	stand := srv.SpawnArmorStand(10.5, 64, 0.5)
-	srv.SetGoatRamCooldown(id, 0)
-	before := standAt(t, srv, stand)
-	servertest.UntilTicks(t, srv, 400, "the stand to be shoved", func() bool {
-		s := standAt(t, srv, stand)
-		return math.Hypot(s.X-before.X, s.Z-before.Z) > 0.5
-	})
-	if s := standAt(t, srv, stand); s.Health != before.Health {
-		t.Errorf("stand health = %v, want %v", s.Health, before.Health)
+	for _, tc := range []struct {
+		name   string
+		resist bool
+	}{{"bare", false}, {"resistant", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.BreedingPlayer(t, "creative", "Watcher", "", 0, servertest.OpsListing(t, "Watcher"))
+			srv.SetGameRule("mob_griefing", true)
+			servertest.HoldTicks(t, srv)
+			id := srv.SpawnMob("minecraft:goat", 4.5, 64, 0.5)
+			c.ExpectMobSpawn(protocol.EntityTypeGoat)
+			stand := srv.SpawnArmorStand(10.5, 64, 0.5)
+			if tc.resist {
+				c.ChatCommand("attribute @e[type=armor_stand,limit=1] minecraft:knockback_resistance base set 1")
+				c.Settle()
+			}
+			srv.SetGoatRamCooldown(id, 0)
+			before := standAt(t, srv, stand)
+			var heard goatWatch
+			if !c.ReadTicks(srv, 400, func(packet int32, data []byte) bool {
+				readGoat(t, c, id, &heard, data, packet)
+				return heard.sounds["minecraft:entity.goat.ram_impact"]+heard.sounds["minecraft:entity.goat.screaming.ram_impact"] > 0
+			}) {
+				t.Fatal("goat did not ram the stand")
+			}
+			servertest.RunTicks(t, srv, 10)
+			after := standAt(t, srv, stand)
+			if after.Health != before.Health {
+				t.Errorf("stand health = %v, want %v", after.Health, before.Health)
+			}
+			moved := math.Hypot(after.X-before.X, after.Z-before.Z)
+			if tc.resist && moved > 1e-6 || !tc.resist && moved <= 0.5 {
+				t.Errorf("resistance = %t, stand moved %v blocks", tc.resist, moved)
+			}
+		})
 	}
 }
