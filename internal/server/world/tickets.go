@@ -174,6 +174,27 @@ func (w *World) ChunkTicketEntityTicking(pos ChunkPos) bool {
 	return t.entity[pos] > 0 || t.entityHeld[pos] > 0
 }
 
+// BlockTickTicketCoverage reports whether a ticket or test hold makes pos eligible for scheduled ticks and block entity ticks.
+func (w *World) BlockTickTicketCoverage(pos ChunkPos) bool {
+	t := &w.tickets
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.entityHeld[pos] > 0 || t.entity[pos] > 0 {
+		return true
+	}
+	if len(t.held) == 0 {
+		return false
+	}
+	for dx := int32(-1); dx <= 1; dx++ {
+		for dz := int32(-1); dz <= 1; dz++ {
+			if t.ticking[ChunkPos{X: pos.X + dx, Z: pos.Z + dz}] > 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // AnyChunkTicketed reports whether any plugin ticket is held.
 func (w *World) AnyChunkTicketed() bool {
 	t := &w.tickets
