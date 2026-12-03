@@ -106,8 +106,8 @@ type World interface {
 	// MotionBlockingHeight is the MOTION_BLOCKING heightmap's highest block y,
 	// or one below the floor when empty or not loaded.
 	MotionBlockingHeight(x, z int32) int32
-	// BeesStayInHive is gameplay/bees_stay_in_hive (overworld night and rain).
-	BeesStayInHive() bool
+	// BeesStayInHive is gameplay/bees_stay_in_hive at the cell.
+	BeesStayInHive(x, y, z int32) bool
 	// CatGiftChance is gameplay/cat_waking_up_gift_chance: the chance a cat
 	// that slept beside its owner leaves a gift.
 	CatGiftChance() float32

@@ -318,7 +318,7 @@ func (w testWorld) BoolRule(id world.GameRuleIndex) bool {
 // IsRaining reports the weather the test set.
 func (w testWorld) IsRaining() bool { return w.rain }
 
-func (w testWorld) BeesStayInHive() bool { return w.staysIn }
+func (w testWorld) BeesStayInHive(x, y, z int32) bool { return w.staysIn }
 
 func (w testWorld) BeehiveOccupants(x, y, z int32) (int, bool) {
 	n, ok := w.hives[[3]int32{x, y, z}]
