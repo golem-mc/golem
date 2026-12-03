@@ -179,7 +179,7 @@ func (m *Mob) traderUseStep(events []MobEvent) []MobEvent {
 	events = m.traderDrinkSound(events, item)
 	stack := m.MainHand
 	events = m.drinkPotion(stack, events)
-	for _, change := range rules.ConsumeOn(m, cons.Effects, m.Rand).Changes {
+	for _, change := range rules.ConsumeOn(m, cons.Effects, m.Rand.Float32).Changes {
 		events = append(events, MobEvent{Mob: m, Kind: MobEffectChanged, EffectChange: change})
 	}
 	m.SetEquipment(protocol.EquipMainHand, cons.Remainder)

@@ -8,6 +8,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/effect"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -258,16 +259,27 @@ func (c *client) applyConsumeEffects(actions []registry.ConsumeEffect) {
 			}
 		})
 		c.tellEffects(consumed.Changes)
-		for _, tp := range consumed.Teleports {
-			c.teleportRandomly(tp.Diameter, tp.Directional)
-		}
-		for _, sound := range consumed.Sounds {
-			// vanilla: PlaySoundConsumeEffect.apply, Level.playSound(BlockPos)
+		applyConsumeWorldEffects(consumed.WorldActions, c.teleportRandomly, func(sound protocol.SoundHolder) {
 			pos := c.player.Position()
-			c.srv.broadcastSoundHolder(c.theWorld(),
-				sound, protocol.SoundCategoryPlayer, math.Floor(pos.X)+0.5, math.Floor(pos.Y)+0.5, math.Floor(pos.Z)+0.5, 1, 1)
+			c.srv.playConsumeSound(c.theWorld(), sound, protocol.SoundCategoryPlayer, pos.X, pos.Y, pos.Z)
+		})
+	}
+}
+
+func applyConsumeWorldEffects(actions []registry.ConsumeEffect, teleport func(float32, bool), playSound func(protocol.SoundHolder)) {
+	for _, action := range actions {
+		switch action.Type {
+		case registry.TeleportRandomly:
+			teleport(action.Diameter, action.Directional)
+		case registry.PlaySound:
+			playSound(action.Sound)
 		}
 	}
+}
+
+// vanilla: PlaySoundConsumeEffect.apply, Level.playSound(BlockPos)
+func (s *Server) playConsumeSound(w *world.World, sound protocol.SoundHolder, category int32, x, y, z float64) {
+	s.broadcastSoundHolder(w, sound, category, math.Floor(x)+0.5, math.Floor(y)+0.5, math.Floor(z)+0.5, 1, 1)
 }
 
 // eatBiteSoundAt builds the Sound Effect packet for one bite: volume 0.5 or
@@ -350,12 +362,12 @@ func (c *client) teleportRandomly(diameter float32, directional bool) {
 	c.dismountCushion(false)
 	w := c.theWorld()
 	pos := c.player.Position()
-	ox, oy, oz := blockOf(pos.X, pos.Y, pos.Z)
 	x, y, z, ok := rules.RandomTeleport(w, pos.X, pos.Y, pos.Z, diameter, c.ownDice())
 	if !ok {
 		return
 	}
 	c.srv.gameEvent(w, rules.GameEventTeleport, pos.X, pos.Y, pos.Z, c.gameEventContext(0))
+	from := pos
 	pos.X, pos.Y, pos.Z = x, y, z
 	c.teleport(command.Move{Pos: pos})
 	c.tp.mu.Lock()
@@ -363,14 +375,19 @@ func (c *client) teleportRandomly(diameter float32, directional bool) {
 	c.tp.mu.Unlock()
 	c.srv.broadcastWorld(w, protocol.IDPlayEntityEvent,
 		entityEventPayload(c.player.EntityID, protocol.EntityStatusTeleportParticles))
-	c.srv.broadcastSoundID(w, chorusTeleportSound, protocol.SoundCategoryPlayer, x, y, z, 1, 1)
-	if directional {
-		tx, ty, tz := blockOf(x, y, z)
-		c.srv.broadcastLevelEvent(w, protocol.WorldEventConsumeTeleport, ox, oy, oz,
-			protocol.ClampedPackPosDiff(ox, oy, oz, tx, ty, tz))
-	}
+	c.srv.tellConsumeTeleport(w, from, pos, directional)
 	c.player.UpdateVitals(func(v *player.Vitals) {
 		v.FallDistance = 0
 		rules.ResetImpulse(v)
 	})
+}
+
+func (s *Server) tellConsumeTeleport(w *world.World, from, to player.Position, directional bool) {
+	s.broadcastSoundID(w, chorusTeleportSound, protocol.SoundCategoryPlayer, to.X, to.Y, to.Z, 1, 1)
+	if directional {
+		ox, oy, oz := blockOf(from.X, from.Y, from.Z)
+		tx, ty, tz := blockOf(to.X, to.Y, to.Z)
+		s.broadcastLevelEvent(w, protocol.WorldEventConsumeTeleport, ox, oy, oz,
+			protocol.ClampedPackPosDiff(ox, oy, oz, tx, ty, tz))
+	}
 }

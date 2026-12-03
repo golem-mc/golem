@@ -331,12 +331,10 @@ func ClearEffects(v *player.Vitals, effects *effect.Set, a *player.Attributes) [
 }
 
 // Consumed is what a finished use's on_consume_effects came to: the effect
-// changes, the sounds play_sound named, and the diameter of each
-// teleport_randomly, left to the caller since it needs the world.
+// changes and the ordered actions left to the caller because they need the world.
 type Consumed struct {
-	Changes   []effect.Change
-	Sounds    []protocol.SoundHolder
-	Teleports []registry.ConsumeEffect
+	Changes      []effect.Change
+	WorldActions []registry.ConsumeEffect
 }
 
 // EffectBody is a body whose effects a consume effect changes: the player's
@@ -367,16 +365,16 @@ func (p playerEffects) ClearEffects() []effect.Change { return ClearEffects(p.v,
 // Consume runs a consumable's on_consume_effects on the body, in order.
 // vanilla: Consumable.onConsume and the ConsumeEffect classes
 func Consume(v *player.Vitals, effects *effect.Set, a *player.Attributes, consume []registry.ConsumeEffect, rng *rand.Rand) Consumed {
-	return ConsumeOn(playerEffects{v, effects, a}, consume, rng)
+	return ConsumeOn(playerEffects{v, effects, a}, consume, rng.Float32)
 }
 
 // ConsumeOn is Consume on any body that carries effects.
-func ConsumeOn(b EffectBody, consume []registry.ConsumeEffect, rng *rand.Rand) Consumed {
+func ConsumeOn(b EffectBody, consume []registry.ConsumeEffect, nextFloat func() float32) Consumed {
 	var out Consumed
 	for _, ce := range consume {
 		switch ce.Type {
 		case registry.ApplyEffects:
-			if rng.Float32() >= ce.Probability {
+			if nextFloat() >= ce.Probability {
 				continue
 			}
 			for _, spec := range ce.Effects {
@@ -396,10 +394,8 @@ func ConsumeOn(b EffectBody, consume []registry.ConsumeEffect, rng *rand.Rand) C
 			}
 		case registry.ClearAllEffects:
 			out.Changes = append(out.Changes, b.ClearEffects()...)
-		case registry.PlaySound:
-			out.Sounds = append(out.Sounds, ce.Sound)
-		case registry.TeleportRandomly:
-			out.Teleports = append(out.Teleports, ce)
+		case registry.PlaySound, registry.TeleportRandomly:
+			out.WorldActions = append(out.WorldActions, ce)
 		}
 	}
 	return out
