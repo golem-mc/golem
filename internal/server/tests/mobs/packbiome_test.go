@@ -162,10 +162,10 @@ func TestPackBiomeOverrideClimateFormsSnow(t *testing.T) {
 }
 
 // packGolemYard joins one creative player on a flat world whose level holds a
-// pack overriding one biome, labels two neighbouring chunks with the biomes
-// and plants a snow golem in each, then runs one held tick. Chunk 0 is the
-// first biome and chunk 1 the second.
-func packGolemYard(t *testing.T, packBiome, biomeJSON string, yardBiomes ...string) (*server.Server, []int32) {
+// pack overriding the given biomes (name to JSON), labels neighbouring chunks
+// with the yard biomes and plants a snow golem in each, then runs one held
+// tick. Golem i stands in chunk i.
+func packGolemYard(t *testing.T, overrides map[string]string, yardBiomes ...string) (*server.Server, []int32) {
 	t.Helper()
 	t.Cleanup(func() {
 		entity.ApplyPackBiomeSpawns(nil)
@@ -177,7 +177,9 @@ func packGolemYard(t *testing.T, packBiome, biomeJSON string, yardBiomes ...stri
 	cfg.GameMode = "creative"
 	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
 	cfg.LevelName = t.TempDir()
-	writeNamedBiomePack(t, cfg.LevelName, packBiome, biomeJSON)
+	for biome, biomeJSON := range overrides {
+		writeNamedBiomePack(t, cfg.LevelName, biome, biomeJSON)
+	}
 	srv, c := servertest.Join(t, cfg, "Builder")
 	c.Settle()
 	servertest.HoldTicks(t, srv)
@@ -206,36 +208,27 @@ func expectGolemHealth(t *testing.T, srv *server.Server, id int32, where string,
 }
 
 // TestPackBiomeOverrideSnowGolemMelts: a plains override with
-// gameplay/snow_golem_melts burns a golem in dry weather on the first tick,
-// and an untouched meadow in the same world does not. The tables are
-// process-wide, so the test is not parallel.
+// gameplay/snow_golem_melts burns a golem in dry weather on the first tick; a
+// desert replacement without the built-in melt attribute and an untouched
+// meadow in the same world do not. A server started afterwards on an unpacked
+// world does not keep the plains modifier. The tables are process-wide, so
+// the test is not parallel.
 func TestPackBiomeOverrideSnowGolemMelts(t *testing.T) {
 	const plains = `{"has_precipitation": true, "temperature": 0.8, "downfall": 0.4,
 		"effects": {"water_color": "#3f76e4"}, "carvers": [], "features": [],
 		"attributes": {"minecraft:gameplay/snow_golem_melts": true}}`
-	srv, ids := packGolemYard(t, "plains", plains, "minecraft:plains", "minecraft:meadow")
-	expectGolemHealth(t, srv, ids[0], "overridden plains", 3)
-	expectGolemHealth(t, srv, ids[1], "an untouched biome", 4)
-}
-
-// TestPackBiomeOverrideOmittedSnowGolemMelts: a desert replacement without
-// the built-in melt attribute spares the golem, and a plains beside it too.
-func TestPackBiomeOverrideOmittedSnowGolemMelts(t *testing.T) {
 	const desert = `{"has_precipitation": false, "temperature": 2.0, "downfall": 0.0,
 		"effects": {"water_color": "#3f76e4"}, "carvers": [], "features": [],
 		"attributes": {}}`
-	srv, ids := packGolemYard(t, "desert", desert, "minecraft:desert", "minecraft:plains")
-	expectGolemHealth(t, srv, ids[0], "a desert replacement", 4)
-	expectGolemHealth(t, srv, ids[1], "an untouched plains", 4)
-}
+	srv, ids := packGolemYard(t, map[string]string{"plains": plains, "desert": desert},
+		"minecraft:plains", "minecraft:desert", "minecraft:meadow")
+	expectGolemHealth(t, srv, ids[0], "overridden plains", 3)
+	expectGolemHealth(t, srv, ids[1], "a desert replacement", 4)
+	expectGolemHealth(t, srv, ids[2], "an untouched biome", 4)
+	srv.Shutdown()
 
-// TestPackBiomeOverrideClearedOnUnpackedStart: a server started on a world
-// with no pack entries does not keep the previous server's biome modifiers.
-func TestPackBiomeOverrideClearedOnUnpackedStart(t *testing.T) {
-	const plains = `{"has_precipitation": true, "temperature": 0.8, "downfall": 0.4,
-		"effects": {"water_color": "#3f76e4"}, "carvers": [], "features": [],
-		"attributes": {"minecraft:gameplay/snow_golem_melts": true}}`
-	packGolemYard(t, "plains", plains, "minecraft:plains")
+	// The registry cleanup stays on the outer test: startup itself must clear
+	// the snapshot.
 	cfg := servertest.MobTestConfig()
 	cfg.GameMode = "creative"
 	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance

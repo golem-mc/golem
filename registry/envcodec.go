@@ -169,8 +169,16 @@ func envArgumentValue(tag nbt.Tag, attr EnvAttribute) (float32, bool) {
 		if b, ok := tag.(nbt.Byte); ok && (b == 0 || b == 1) {
 			return float32(b), true
 		}
-		if attr.Min < 0 && tag == nbt.String("default") {
-			return -1, true
+		if attr.Min < 0 {
+			// vanilla: TriState.CODEC takes a boolean or its name
+			switch tag {
+			case nbt.String("default"):
+				return -1, true
+			case nbt.String("true"):
+				return 1, true
+			case nbt.String("false"):
+				return 0, true
+			}
 		}
 		return 0, false
 	}

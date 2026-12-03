@@ -43,6 +43,42 @@ type BiomeOverride struct {
 	EnvAttributes map[string]registry.EnvFloatEntry
 }
 
+// EnvAttributeError is an environment attribute entry vanilla's biome codec
+// rejects, which fails world loading.
+type EnvAttributeError struct{ Err error }
+
+func (e *EnvAttributeError) Error() string { return e.Err.Error() }
+func (e *EnvAttributeError) Unwrap() error { return e.Err }
+
+// jsonBoolOperand reports a JSON boolean where a float attribute's codec
+// wants a number; JSONTag turns booleans into bytes, which the float decoder
+// would accept.
+// vanilla: AttributeTypes (float codec), FloatWithAlpha.CODEC
+func jsonBoolOperand(raw json.RawMessage) bool {
+	isBool := func(m json.RawMessage) bool {
+		t := bytes.TrimSpace(m)
+		return bytes.Equal(t, []byte("true")) || bytes.Equal(t, []byte("false"))
+	}
+	if isBool(raw) {
+		return true
+	}
+	var wrap struct {
+		Modifier *string         `json:"modifier"`
+		Argument json.RawMessage `json:"argument"`
+	}
+	if json.Unmarshal(raw, &wrap) != nil || wrap.Modifier == nil {
+		return false
+	}
+	if isBool(wrap.Argument) {
+		return true
+	}
+	var arg struct {
+		Value json.RawMessage `json:"value"`
+		Alpha json.RawMessage `json:"alpha"`
+	}
+	return json.Unmarshal(wrap.Argument, &arg) == nil && (isBool(arg.Value) || isBool(arg.Alpha))
+}
+
 const (
 	attrNaturalMobSpawns     = "minecraft:gameplay/natural_mob_spawns"
 	attrCreatureSpawnProb    = "minecraft:gameplay/creature_world_gen_spawn_probability"
@@ -101,13 +137,17 @@ func DecodeBiome(data []byte) (BiomeOverride, error) {
 	}
 	envTags := nbt.Compound{}
 	for k, v := range attrs {
-		if attr, ok := registry.EnvAttributeByName(registry.Qualify(k)); ok && !attr.Positional {
-			return BiomeOverride{}, fmt.Errorf("%s: attribute is not positional", k)
+		attr, known := registry.EnvAttributeByName(registry.Qualify(k))
+		if known && !attr.Positional {
+			return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("%s: attribute is not positional", k)}
 		}
-		if attr, ok := registry.EnvAttributeByName(registry.Qualify(k)); ok && (attr.Float || attr.Discrete) {
+		if known && (attr.Float || attr.Discrete) {
+			if !attr.Discrete && jsonBoolOperand(v) {
+				return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("%s: argument does not match attribute type", k)}
+			}
 			tag, err := JSONTag(v)
 			if err != nil {
-				return BiomeOverride{}, fmt.Errorf("%s: %w", k, err)
+				return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("%s: %w", k, err)}
 			}
 			envTags[registry.Qualify(k)] = tag
 		}
@@ -124,7 +164,7 @@ func DecodeBiome(data []byte) (BiomeOverride, error) {
 	if len(envTags) > 0 {
 		entries, err := registry.DecodeEnvEntries(envTags)
 		if err != nil {
-			return BiomeOverride{}, err
+			return BiomeOverride{}, &EnvAttributeError{err}
 		}
 		out.EnvAttributes = entries
 		if e, ok := entries[attrCreatureSpawnProb]; ok {

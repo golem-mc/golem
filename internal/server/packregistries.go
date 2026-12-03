@@ -27,6 +27,10 @@ func loadPackRegistries(dirs []string, skip func(file string, err error)) error 
 	if err != nil {
 		return err
 	}
+	biomes, err := decodePackBiomes(dirs, skip)
+	if err != nil {
+		return err
+	}
 	packs := map[string]map[string]nbt.Tag{}
 	for _, reg := range registry.Synchronized {
 		entries, err := datapack.LoadRegistryEntries(dirs, strings.TrimPrefix(reg.Name, "minecraft:"), skip)
@@ -69,9 +73,7 @@ func loadPackRegistries(dirs []string, skip func(file string, err error)) error 
 	for _, problem := range registry.ApplyPackRegistries(packs) {
 		slog.Warn("Data pack registry entry skipped: " + problem)
 	}
-	if err := loadPackBiomes(dirs, skip); err != nil {
-		return err
-	}
+	applyPackBiomes(biomes)
 	registry.ApplyPackEnchantments(enchantments)
 	return nil
 }
@@ -101,19 +103,17 @@ func loadPackJigsaw(levelDir string, dirs []string, skip func(file string, err e
 	return nil
 }
 
-// loadPackBiomes decodes overridden built-in biome files into the climate and
-// natural spawning override tables. New biomes are ignored here because
-// ApplyPackRegistries already logged and skipped them; a file that fails
-// decoding keeps the built-in biome's climate and spawns.
-// vanilla: Biome.DIRECT_CODEC, MobSpawnSettings.CODEC
-func loadPackBiomes(dirs []string, skip func(file string, err error)) error {
+// decodePackBiomes decodes overridden built-in biome files. New biomes are
+// ignored here because ApplyPackRegistries logs and skips them; a file that
+// fails decoding keeps the built-in biome's climate and spawns, except an
+// environment attribute entry vanilla's codec rejects, which fails the load.
+// vanilla: Biome.DIRECT_CODEC, MobSpawnSettings.CODEC, EnvironmentAttributeMap.CODEC
+func decodePackBiomes(dirs []string, skip func(file string, err error)) (map[registry.Biome]datapack.BiomeOverride, error) {
 	files, err := datapack.LoadResources(dirs, "worldgen/biome", skip)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	climates := make(map[registry.Biome]registry.BiomeClimate, len(files))
-	spawns := make(map[registry.Biome]datapack.BiomeOverride, len(files))
-	envAttrs := make(map[string]map[string]registry.EnvFloatEntry, len(files))
+	out := make(map[registry.Biome]datapack.BiomeOverride, len(files))
 	for name, data := range files {
 		biome, ok := registry.BiomeByName(name)
 		if !ok {
@@ -121,17 +121,29 @@ func loadPackBiomes(dirs []string, skip func(file string, err error)) error {
 		}
 		ov, err := datapack.DecodeBiome(data)
 		if err != nil {
+			if _, ok := errors.AsType[*datapack.EnvAttributeError](err); ok {
+				return nil, fmt.Errorf("worldgen/biome %s: %w", name, err)
+			}
 			skip(name, err)
 			continue
 		}
+		out[biome] = ov
+	}
+	return out, nil
+}
+
+// applyPackBiomes hands the decoded biome overrides to the climate, spawn and
+// environment tables.
+func applyPackBiomes(biomes map[registry.Biome]datapack.BiomeOverride) {
+	climates := make(map[registry.Biome]registry.BiomeClimate, len(biomes))
+	envAttrs := make(map[string]map[string]registry.EnvFloatEntry, len(biomes))
+	for biome, ov := range biomes {
 		climates[biome] = ov.Climate
-		spawns[biome] = ov
 		envAttrs[biome.Name()] = ov.EnvAttributes
 	}
 	registry.ApplyPackBiomeEnvAttributes(envAttrs)
 	registry.ApplyPackBiomeClimates(climates)
-	entity.ApplyPackBiomeSpawns(spawns)
-	return nil
+	entity.ApplyPackBiomeSpawns(biomes)
 }
 
 // loadPackEnchantments decodes the packs' enchantment files into the

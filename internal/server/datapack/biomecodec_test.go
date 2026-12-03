@@ -140,6 +140,8 @@ func TestDecodeBiomeRejectsInvalid(t *testing.T) {
 		{"override modifier", `{` + base + `,"attributes":{"minecraft:gameplay/natural_mob_spawns":{"modifier":"override","argument":{"spawns_by_category":{},"spawn_costs":{}}}}}`, "unknown modifier"},
 		{"unknown modifier", `{` + base + `,"attributes":{"minecraft:gameplay/natural_mob_spawns":{"modifier":"append","argument":{"spawns_by_category":{},"spawn_costs":{}}}}}`, "unknown modifier"},
 		{"non-positional attribute", `{` + base + `,"attributes":{"minecraft:gameplay/fast_lava":true}}`, "not positional"},
+		{"boolean probability", `{` + base + `,"attributes":{"minecraft:gameplay/creature_world_gen_spawn_probability":true}}`, "argument"},
+		{"boolean alpha", `{` + base + `,"attributes":{"minecraft:gameplay/creature_world_gen_spawn_probability":{"modifier":"alpha_blend","argument":{"value":0.5,"alpha":true}}}}`, "argument"},
 		{"unknown category", `{` + base + `,"attributes":{"minecraft:gameplay/natural_mob_spawns":{"spawns_by_category":{"bogus":[]},"spawn_costs":{}}}}`, "unknown mob category"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -168,5 +170,19 @@ func TestDecodeBiomeNumericAlphaBlendProbability(t *testing.T) {
 	registry.ApplyPackBiomeEnvAttributes(map[string]map[string]registry.EnvFloatEntry{"minecraft:plains": got.EnvAttributes})
 	if e, ok := registry.EnvBiomeFloat("minecraft:plains", attr); !ok || e.Op != registry.EnvAlphaBlend || e.Value != 0.5 || e.Alpha != 1 {
 		t.Errorf("EnvBiomeFloat = %+v, %v, want alpha_blend 0.5", e, ok)
+	}
+}
+
+// TestDecodeBiomeTriStateString: a tri-state attribute takes the strings
+// "true" and "false" as well as a boolean.
+// vanilla: TriState.CODEC
+func TestDecodeBiomeTriStateString(t *testing.T) {
+	const attr = "minecraft:gameplay/eyeblossom_open"
+	for _, v := range []string{`"true"`, `"false"`, `"default"`, `true`} {
+		_, err := DecodeBiome([]byte(`{"has_precipitation":true,"temperature":0.8,"downfall":0.4,
+			"attributes":{"` + attr + `":` + v + `}}`))
+		if err != nil {
+			t.Errorf("eyeblossom_open %s: %v", v, err)
+		}
 	}
 }
