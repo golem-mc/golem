@@ -85,7 +85,7 @@ func TestBedStandUpSpotWalksFromTheStoredSide(t *testing.T) {
 	if !ok || px != 4.5 || py != 64 || pz != 1.5 {
 		t.Errorf("stand-up = (%v, %v, %v), %v; want (4.5, 64, 1.5), true", px, py, pz, ok)
 	}
-	if yaw := LookAtYaw(px, pz, 5, 1); yaw != -90 {
+	if yaw := LookAtYaw(px, py, pz, world.SpawnPos{X: 5, Y: 64, Z: 1}); yaw != -90 {
 		t.Errorf("look-at yaw from the west cell = %v, want -90", yaw)
 	}
 

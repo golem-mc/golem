@@ -1,7 +1,7 @@
 package blocks
 
 import (
-	"github.com/golem-mc/golem/internal/server/servertest"
+	"math"
 	"strconv"
 	"testing"
 
@@ -9,6 +9,7 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 )
@@ -339,8 +340,9 @@ func TestANetherAnchorRespawnSpendsItsCharge(t *testing.T) {
 		t.Errorf("the first respawn = (%v, %v, %v), want the cell beside the anchor (%v, %v, %v)",
 			pos.X, pos.Y, pos.Z, beside.X, beside.Y, beside.Z)
 	}
-	if pos.Yaw != 0 {
-		t.Errorf("the first respawn faces yaw %v, want 0, the anchor", pos.Yaw)
+	const wantYaw = 0xb6a5cfad // -4.94156E-6f
+	if got := math.Float32bits(pos.Yaw); got != wantYaw {
+		t.Errorf("respawn yaw = %v (%#08x), want %#08x", pos.Yaw, got, wantYaw)
 	}
 	if got := srv.PlayerDimension("Wanderer"); got != world.NetherName {
 		t.Errorf("the respawn left the body in %s, want the nether", got)

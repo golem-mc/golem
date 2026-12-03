@@ -520,6 +520,11 @@ func supportingState(w BlockReader, x, y, z int32, state uint16) uint16 {
 	return base
 }
 
+// SupportState returns the state supplying support faces at the position.
+func (w *World) SupportState(x, y, z int32, state uint16) uint16 {
+	return supportingState(w, x, y, z, state)
+}
+
 // canSurvive is the vanilla canSurvive of state at (x, y, z). A reader that is
 // not a World has no light, so the light rules read 0.
 func canSurvive(w BlockReader, x, y, z int32, state uint16) bool {
