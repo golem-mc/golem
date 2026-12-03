@@ -49,19 +49,47 @@ func TestFillFromProtoMatchesSetBlock(t *testing.T) {
 	for i := range int32(12) {
 		sparse.Set(i, 3+i*17, 15-i, terrain.Material(2+i%2)) // lava, glowstone
 	}
+	// Spans y=8..39: partial bottom (0..15), full-height (16..31), partial top (32..47).
+	uniformOverlap := terrain.NewProtoChunk(8, 32, terrain.Stone)
+	for z := range int32(16) {
+		for x := range int32(16) {
+			for y := int32(8); y < 40; y++ {
+				if (x+y+z)%2 == 0 {
+					uniformOverlap.Set(x, y, z, terrain.Stone)
+				}
+			}
+		}
+	}
 	stone := states[1]
 	for _, tc := range []struct {
 		name  string
 		proto *terrain.ProtoChunk
-	}{{"dense", dense}, {"sparse", sparse}} {
+		setup func(*Chunk)
+	}{
+		{name: "dense", proto: dense},
+		{name: "sparse", proto: sparse},
+		{
+			name:  "uniformOverlap",
+			proto: uniformOverlap,
+			setup: func(c *Chunk) {
+				c.sections[(0-worldMinY)/sectionSize].setAll(states[9])
+				c.sections[(16-worldMinY)/sectionSize].setAll(states[3])
+				c.sections[(32-worldMinY)/sectionSize].setAll(states[4])
+			},
+		},
+	} {
 		proto := tc.proto
 		for _, keepAir := range []bool{false, true} {
 			want, got := newChunk(0, 0), newChunk(0, 0)
 			for _, c := range []*Chunk{want, got} {
-				for x := range int32(16) {
-					c.SetBlock(x, 100, x, stone)
-					c.SetBlock(x, 101, x, registry.BlockOakLeaves.DefaultState())
-					c.SetBlock(x, -10, 15-x, stone)
+				if tc.setup != nil {
+					tc.setup(c)
+				} else {
+					for x := range int32(16) {
+						c.SetBlock(x, 100, x, stone)
+						c.SetBlock(x, 101, x, registry.BlockOakLeaves.DefaultState())
+						c.SetBlock(x, -10, 15-x, stone)
+					}
 				}
 				c.lightDirty, c.lightCells, c.lightOverflow = [sectionSize]uint16{}, nil, false
 			}
