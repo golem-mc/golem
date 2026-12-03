@@ -68,7 +68,7 @@ func (s *endIslands) Sample(_ *Context, x, _, z int32) float32 {
 
 func (s *endIslands) SampleVolume(c *Context, out []float32, v Volume) {
 	if v.SizeX == 3 && v.SizeZ == 3 && v.StepX == 8 && v.StepZ == 8 && v.SizeY > 0 &&
-		absI32(v.MinX) < 1<<28 && absI32(v.MinZ) < 1<<28 {
+		v.MinX > -(1<<28) && v.MinX < 1<<28 && v.MinZ > -(1<<28) && v.MinZ < 1<<28 {
 		s.sampleGrid3(out, v)
 		return
 	}
@@ -82,13 +82,6 @@ func (s *endIslands) SampleVolume(c *Context, out []float32, v Volume) {
 			}
 		}
 	}
-}
-
-func absI32(v int32) int32 {
-	if v < 0 {
-		return -v
-	}
-	return v
 }
 
 // sampleGrid3 is the 3x3 step-8 case of SampleVolume: the 25x25 candidate
