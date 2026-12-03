@@ -197,6 +197,9 @@ func TestHittingACowHurtsKnocksAndEventuallyKillsIt(t *testing.T) {
 	c.Attack(cow.EntityID)
 	c.ExpectMobDamageEvent(cow.EntityID, "minecraft:player_attack", entityID+1)
 
+	// Keep the fighter clear of the loot until the pickup step.
+	c.MoveToGround(cx, 64, cz-4, true)
+
 	// The death: the entity event that plays the death animation wherever
 	// the body is watched from. The Entity Event carries its entity ID as
 	// the one plain Int the packet set has among its VarInts; the killing
@@ -232,9 +235,7 @@ func TestHittingACowHurtsKnocksAndEventuallyKillsIt(t *testing.T) {
 			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
 			protocol.IDPlayTeleportEntity, protocol.IDPlayUnloadChunk,
 			protocol.IDPlaySetExperience, protocol.IDPlayPickupItem:
-			// Background, the panicked run's traffic included, and the
-			// death's experience orb flying into the hand that stood up
-			// beside the cow for the blow.
+			// Background, including the panicked run's traffic.
 		default:
 			c.T.Fatalf("unexpected packet 0x%02X while the cow was dying", gotID)
 		}
@@ -247,11 +248,8 @@ func TestHittingACowHurtsKnocksAndEventuallyKillsIt(t *testing.T) {
 	// The drops lie where the cow fell as item entities. The Remove
 	// Entities that comes twenty ticks after the death is the barrier that
 	// says everything queued before it has been read, drops included, so
-	// they are collected on the way to it — however many the loot table
-	// rolled, in whichever order they scatter. The orb the player's kill
-	// dropped rides in among them, and the player standing next to the cow
-	// took it — its spawn and worth and the take that gives it are
-	// background to the drops being counted.
+	// they are collected on the way to it, in whichever order they scatter.
+	// The experience orb is background to the drops being counted.
 	var drops []servertest.ItemDrop
 	removed := false
 	c.ReadTicks(srv, 30, func(gotID int32, data []byte) bool {
@@ -298,13 +296,9 @@ func TestHittingACowHurtsKnocksAndEventuallyKillsIt(t *testing.T) {
 	beef, _ := registry.ItemID("minecraft:beef")
 	leather, _ := registry.ItemID("minecraft:leather")
 	var beefs, leathers int
-	var where *servertest.ItemDrop
-	for i, drop := range drops {
+	for _, drop := range drops {
 		if drop.Stack.ItemID == beef {
 			beefs += int(drop.Stack.Count)
-			if where == nil {
-				where = &drops[i]
-			}
 		}
 		if drop.Stack.ItemID == leather {
 			leathers += int(drop.Stack.Count)
@@ -317,20 +311,24 @@ func TestHittingACowHurtsKnocksAndEventuallyKillsIt(t *testing.T) {
 		t.Errorf("the dead cow dropped %d leather, want the table's 0 to 2", leathers)
 	}
 
-	// What the cow left is picked up by walking over it, the same way a
-	// broken block's drop is.
-	if where != nil {
-		c.MoveToGround(where.X, 63, where.Z, true)
-		servertest.UntilTicks(t, srv, 100, "condition", func() bool {
-			for slot := range 46 {
-				stack := srv.InventorySlot("Fighter", slot)
-				if stack.ItemID == beef && stack.Count >= 1 {
-					return true
-				}
+	// By the corpse's removal the pickup delay has elapsed and the beef
+	// has scattered from its spawn. Touch it from above the stone floor.
+	for _, drop := range srv.ItemsInDimension(world.DimensionName) {
+		if drop.Stack.ItemID != beef {
+			continue
+		}
+		c.MoveToGround(drop.X, world.GroundLevel, drop.Z, true)
+		c.Settle()
+		servertest.RunTicks(t, srv, 1)
+		for slot := range 46 {
+			stack := srv.InventorySlot("Fighter", slot)
+			if stack.ItemID == beef && stack.Count >= drop.Count {
+				return
 			}
-			return false
-		})
+		}
+		t.Fatalf("Fighter did not pick up beef entity %d on contact", drop.ID)
 	}
+	t.Fatal("no beef on the ground after the cow's removal")
 }
 
 // TestShearingASheepDropsWoolAndMarksItSheared checks the shears on a sheep:
