@@ -42,6 +42,29 @@ type HurtProbe struct {
 	Cancel bool
 }
 
+// HurtResult describes the outcome of one mob hurt, including a body hit
+// whose caller sees a refusal (Squid.hurtServer).
+type HurtResult struct {
+	BodyHurt bool // The living body's hurt took hold, even if armour absorbed the damage.
+	Accepted bool // The entity's hurt method accepted the hit.
+	Softened bool // The hurt skips full-hit feedback, usually due to the hurt window.
+}
+
+// HurtSource is the causing entity resolved by the caller.
+type HurtSource struct {
+	ID               int32
+	UUID             uuid.UUID
+	Living           bool
+	Player, Creative bool
+}
+
+func (s HurtSource) livingID() int32 {
+	if !s.Living {
+		return 0
+	}
+	return s.ID
+}
+
 // hurtContext is what the entry point of a hurt knows that throughWindow's
 // parameters do not; throughWindow consumes it.
 type hurtContext struct {

@@ -177,7 +177,7 @@ func TestAbsorptionSpendsBeforeHealthAndEndsWithTheEffect(t *testing.T) {
 	if zombie.Absorption != 8 {
 		t.Fatalf("absorption = %v, want 8", zombie.Absorption)
 	}
-	if landed, _ := zombie.HurtByWorld(5, rules.DamageTypeMagic); !landed {
+	if hurt := zombie.HurtByWorld(5, rules.DamageTypeMagic); !hurt.Accepted {
 		t.Fatal("the hurt did not land")
 	}
 	if zombie.Health != zombie.MaxHealth || zombie.Absorption != 3 {

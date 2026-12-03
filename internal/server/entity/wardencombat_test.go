@@ -171,10 +171,10 @@ func TestWardenSonicDamageAndPersistence(t *testing.T) {
 	target.Worn[2] = protocol.ItemStack{ItemID: item, Count: 1}
 	// Sonic bypasses both the zombie's base armour and worn armour.
 	before := target.Health
-	if !target.HurtByMobAs(10, registry.DamageTypeSonicBoom, m) || before-target.Health != 10 {
+	if !target.HurtByMobAs(10, registry.DamageTypeSonicBoom, m).Accepted || before-target.Health != 10 {
 		t.Fatalf("sonic damage = %v", before-target.Health)
 	}
-	if target.HurtByMobAs(10, registry.DamageTypeSonicBoom, m) {
+	if target.HurtByMobAs(10, registry.DamageTypeSonicBoom, m).Accepted {
 		t.Fatal("sonic ignored hurt window")
 	}
 	target.InvulnTicks = 0
