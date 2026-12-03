@@ -19,11 +19,11 @@ const (
 
 // FarmResult is the block edit, drops and effects of a validated farm action.
 type FarmResult struct {
-	State                    uint16
-	Changed, Break, Bonemeal bool
-	Composted, Emptied       bool
-	Fill                     int32
-	Drops                    []protocol.ItemStack
+	State                         uint16
+	Changed, Break, Bonemeal      bool
+	Composted                     bool
+	Fill                          int32
+	SurplusBread, ComposterOutput protocol.ItemStack
 }
 
 // cropAge models CropBlock subclasses, not every block in #crops (pitchers
@@ -147,16 +147,13 @@ func (m *Mob) workComposter(state uint16, ctx *rules.LootContext) (r FarmResult)
 			}
 		}
 		if n > 0 {
-			if rest := m.addToInventory(protocol.ItemStack{ItemID: breadItem, Count: n}); !rest.Empty() {
-				r.Drops = append(r.Drops, rest)
-			}
+			r.SurplusBread = m.addToInventory(protocol.ItemStack{ItemID: breadItem, Count: n})
 		}
 	}
 	r.State, r.Composted = state, true
 	if rules.ComposterReady(state) {
 		r.State, _ = registry.WithInt(state, registry.PropLevel, 0)
-		r.Emptied = true
-		r.Drops = append(r.Drops, protocol.ItemStack{ItemID: int32(registry.ItemBoneMeal), Count: 1})
+		r.ComposterOutput = protocol.ItemStack{ItemID: int32(registry.ItemBoneMeal), Count: 1}
 	}
 	initial := r.State
 	seen := [2]int32{}

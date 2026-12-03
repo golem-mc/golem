@@ -22,7 +22,12 @@ func (s *Server) mobFarmed(f mobFarm) {
 	old := w.BlockAt(p.X, p.Y, p.Z)
 	s.mobsMu.Lock()
 	r := f.m.Farm(w, f.action, p)
+	x, y, z := f.m.X, f.m.Y, f.m.Z
 	s.mobsMu.Unlock()
+	if !r.SurplusBread.Empty() {
+		// vanilla: WorkAtComposter.makeBread
+		s.spawnItemAtFeet(w, r.SurplusBread, x, y+0.5, z)
+	}
 	if r.Break && s.destroyBlockContentsBy(w, p.X, p.Y, p.Z, old, entity.TypeVillager.Name()) {
 		s.setBlockAndTell(w, p.X, p.Y, p.Z, 0)
 		s.gameEvent(w, rules.GameEventBlockDestroy, float64(p.X)+0.5, float64(p.Y)+0.5, float64(p.Z)+0.5, rules.GameEventContext{Affected: old})
@@ -42,10 +47,8 @@ func (s *Server) mobFarmed(f mobFarm) {
 			s.boneMealResults(w, pos, drops, changes)
 		}
 	}
-	for _, stack := range r.Drops {
-		s.spawnPoppedItem(w, p.X, p.Y, p.Z, stack)
-	}
-	if r.Emptied {
+	if !r.ComposterOutput.Empty() {
+		s.spawnPoppedItem(w, p.X, p.Y, p.Z, r.ComposterOutput)
 		s.broadcastSoundID(w, registry.SoundBlockComposterEmpty, protocol.SoundCategoryBlock, float64(p.X)+0.5, float64(p.Y)+0.5, float64(p.Z)+0.5, 1, 1)
 	}
 	if r.Composted {
