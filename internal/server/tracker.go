@@ -240,6 +240,8 @@ type trackedKind[B any, S any] struct {
 	anchor func(B) (x, z float64)
 	// listed, if not nil, runs under the kind's lock as a body joins the list.
 	listed func()
+	// enrolled, if not nil, runs under the kind's lock as a body joins the list.
+	enrolled func(*Server, B)
 }
 
 // chunkOf is the chunk the index files b under.
@@ -861,6 +863,9 @@ func (k *trackedKind[B, S]) enroll(s *Server, b B, filed bool) bool {
 	*list = append(*list, b)
 	if k.listed != nil {
 		k.listed()
+	}
+	if k.enrolled != nil {
+		k.enrolled(s, b)
 	}
 	if !filed {
 		k.file(s, b)

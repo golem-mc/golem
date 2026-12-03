@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/golem-mc/golem/internal/config"
+	"github.com/golem-mc/golem/internal/server/player"
 )
 
 // TestIndexedVehicleQueryMatchesLinearScan checks both lookup paths against
@@ -65,6 +66,12 @@ func TestIndexedVehicleQueryMatchesLinearScan(t *testing.T) {
 	westCart := s.spawnMinecart(w, "minecraft:chest_minecart", -0.3, 64, 0.5)
 	check("several", cartTarget{s: s, it: eastCart}, cartTarget{s: s, it: westCart},
 		boatTarget{s: s, it: westBoat}, boatTarget{s: s, it: eastBoat})
+	// Refile a cart across the chunk boundary and drop an earlier candidate:
+	// chunk traversal order changes, registration order must not.
+	s.teleportMinecart(eastCart, player.Position{X: -0.4, Y: 64, Z: 0.5}, 0, "test")
+	s.killBoat(westBoat)
+	check("refiled", cartTarget{s: s, it: eastCart}, cartTarget{s: s, it: westCart},
+		boatTarget{s: s, it: eastBoat})
 }
 
 // TestVehicleQuerySurvivesIndexDropWhileWaitingForBoats drops the index while

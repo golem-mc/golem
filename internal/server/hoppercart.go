@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"math"
 	"slices"
 
@@ -384,15 +385,18 @@ func (s *Server) entityContainerAt(w *world.World, cx, cy, cz float64, except *m
 		}
 		var nearby [2]containerTarget
 		found := nearby[:0]
+		var cartHits [2]*minecartEntity
+		var boatHits [2]*boatEntity
+		foundCarts, foundBoats := cartHits[:0], boatHits[:0]
 		collectCart := func(it *minecartEntity) bool {
 			if it == except || it.w != w || it.cart.Dead || it.cargo.slots == nil {
 				return true
 			}
 			minX, minY, minZ, maxX, maxY, maxZ := it.cart.Box()
 			if boxMeets(minX, minY, minZ, maxX, maxY, maxZ, cx, cy, cz) {
-				found = append(found, cartTarget{s: s, it: it})
+				foundCarts = append(foundCarts, it)
 			}
-			return len(found) < 2
+			return true
 		}
 		collectBoat := func(it *boatEntity) bool {
 			if it.w != w || it.boat.Dead || it.cargo == nil {
@@ -400,30 +404,40 @@ func (s *Server) entityContainerAt(w *world.World, cx, cy, cz float64, except *m
 			}
 			minX, minY, minZ, maxX, maxY, maxZ := it.boat.Box()
 			if boxMeets(minX, minY, minZ, maxX, maxY, maxZ, cx, cy, cz) {
-				found = append(found, boatTarget{s: s, it: it})
+				foundBoats = append(foundBoats, it)
 			}
-			return len(found) < 2
+			return true
 		}
-		ordered := true
-		if !indexed {
+		if indexed {
+			carts.each(func(it *minecartEntity) { collectCart(it) })
+			boats.each(func(it *boatEntity) { collectBoat(it) })
+		} else {
 			box := [6]float64{cx - 0.5, cy - 0.5, cz - 0.5, cx + 0.5, cy + 0.5, cz + 0.5}
 			if area, ok := smallChunkArea(&box); ok {
 				bodiesInChunks(&s.minecartChunks, nil, &area, collectCart)
-				if len(found) < 2 {
-					bodiesInChunks(&s.boatChunks, nil, &area, collectBoat)
+				bodiesInChunks(&s.boatChunks, nil, &area, collectBoat)
+				// Chunk traversal order differs from registration order, which
+				// the random draw indexes.
+				if len(foundCarts) > 1 {
+					slices.SortFunc(foundCarts, func(a, b *minecartEntity) int { return cmp.Compare(a.order, b.order) })
 				}
-				ordered = len(found) >= 2
-			}
-			if ordered {
-				// The same random draw must still select the same vehicle.
-				found = found[:0]
-				carts.more = s.minecarts
-				boats.more = s.boats
+				if len(foundBoats) > 1 {
+					slices.SortFunc(foundBoats, func(a, b *boatEntity) int { return cmp.Compare(a.order, b.order) })
+				}
+			} else {
+				for _, it := range s.minecarts {
+					collectCart(it)
+				}
+				for _, it := range s.boats {
+					collectBoat(it)
+				}
 			}
 		}
-		if ordered {
-			carts.each(func(it *minecartEntity) { collectCart(it) })
-			boats.each(func(it *boatEntity) { collectBoat(it) })
+		for _, it := range foundCarts {
+			found = append(found, cartTarget{s: s, it: it})
+		}
+		for _, it := range foundBoats {
+			found = append(found, boatTarget{s: s, it: it})
 		}
 		s.minecartsMu.Unlock()
 		if locked {
