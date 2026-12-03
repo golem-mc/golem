@@ -142,9 +142,7 @@ func ApplyPackBiomeEnvAttributes(overrides map[string]map[string]EnvFloatEntry) 
 	}
 	table := make(map[string]map[string]EnvFloatEntry, len(envBiomeFloats)+len(overrides))
 	maps.Copy(table, envBiomeFloats)
-	for biome, entries := range overrides {
-		table[biome] = entries
-	}
+	maps.Copy(table, overrides)
 	packEnvBiomeFloats.Store(&table)
 }
 
