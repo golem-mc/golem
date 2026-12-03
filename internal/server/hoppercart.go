@@ -156,7 +156,7 @@ func (s *Server) hopperCartSuck(it *minecartEntity) {
 
 // syncCartViewers tells every player viewing a cart which slots changed.
 func (s *Server) syncCartViewers(it *minecartEntity) {
-	s.syncVehicleViewers(func(w *openWindow) bool { return w.cart == it }, func() []protocol.ItemStack {
+	s.syncVehicleViewers(vehicleViewerKey{cart: it}, func() []protocol.ItemStack {
 		s.minecartsMu.Lock()
 		defer s.minecartsMu.Unlock()
 		return slices.Clone(it.cargo.slots)
@@ -165,24 +165,13 @@ func (s *Server) syncCartViewers(it *minecartEntity) {
 
 // syncVehicleViewers sends cargo changes after the vehicle lock is released.
 // vanilla: AbstractContainerMenu.broadcastChanges
-func (s *Server) syncVehicleViewers(matches func(*openWindow) bool, slots func() []protocol.ItemStack) {
+func (s *Server) syncVehicleViewers(k vehicleViewerKey, slots func() []protocol.ItemStack) {
 	if s.openContainerWindows.Load() == 0 {
 		return
 	}
-	type viewer struct {
-		c      *client
-		window *openWindow
-	}
-	var buf [8]viewer
-	recipients := buf[:0]
-	s.mu.RLock()
-	for _, c := range s.clients {
-		window := c.openContainerWindow()
-		if window != nil && matches(window) {
-			recipients = append(recipients, viewer{c: c, window: window})
-		}
-	}
-	s.mu.RUnlock()
+	var buf [8]containerViewer
+	candidates := s.viewers.vehicle(buf[:0], k)
+	recipients := s.validContainerViewers(candidates, nil)
 	if len(recipients) == 0 {
 		return
 	}

@@ -1216,7 +1216,7 @@ func (s *Server) unpackBoatLoot(it *boatEntity, opener lootOpener) string {
 // syncBoatViewers tells every player viewing a boat which slots changed.
 // vanilla: AbstractContainerMenu.broadcastChanges
 func (s *Server) syncBoatViewers(it *boatEntity) {
-	s.syncVehicleViewers(func(w *openWindow) bool { return w.boat == it }, func() []protocol.ItemStack {
+	s.syncVehicleViewers(vehicleViewerKey{boat: it}, func() []protocol.ItemStack {
 		s.boatsMu.Lock()
 		defer s.boatsMu.Unlock()
 		return slices.Clone(it.cargo)

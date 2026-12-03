@@ -68,7 +68,7 @@ type Server struct {
 	openContainerWindows atomic.Int32
 	// blockLines holds the command-block lines Match accepted (blockLineCache).
 	blockLines blockLineCache
-	// viewers finds the windows showing a block container by position.
+	// viewers finds windows by block position or vehicle identity.
 	viewers containerViewerIndex
 
 	// structures is the template cache /place and the structure blocks share.
