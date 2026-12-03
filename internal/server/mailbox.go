@@ -225,14 +225,19 @@ func (c *client) sendOutboundsIn(entries []sendEntry) {
 	}
 	if c.sky.Load() != nil {
 		// skyFilter may take other locks, so it runs outside the mailbox's.
+		filtered := entries[:0]
 		for _, e := range entries {
-			c.sendOutboundIn(e.w, e.p)
+			if data, ok := c.skyFilter(e.p.id, e.p.data); ok {
+				e.p.data = data
+				filtered = append(filtered, e)
+			}
 		}
-		return
+		entries = filtered
 	}
 	wake := false
 	soon := c.srv.tickFlushSoon()
 	m.mu.Lock()
+	queueStart, queued := len(m.queue), m.queued
 	for i := range entries {
 		e := &entries[i]
 		if c.dropsPlayerChat(e.p) || c.dropsHiddenSystemChat(e.p) {
@@ -241,16 +246,19 @@ func (c *client) sendOutboundsIn(entries []sendEntry) {
 		if e.w != nil && c.theWorld() != e.w {
 			continue
 		}
-		if queued := m.queued; queued+len(e.p.data) > mailboxLimit {
+		if queued+len(e.p.data) > mailboxLimit {
+			clear(m.queue[queueStart:])
+			m.queue = m.queue[:queueStart]
 			m.mu.Unlock()
 			c.log.Warn("dropping client that is not keeping up", "queuedBytes", queued)
 			c.conn.Close()
 			return
 		}
 		m.queue = append(m.queue, e.p)
-		m.queued += len(e.p.data)
+		queued += len(e.p.data)
 		wake = wake || !e.p.lazy || !soon
 	}
+	m.queued = queued
 	m.mu.Unlock()
 	// Read after enqueue, as in queueIn.
 	if wake && !c.srv.deferWakes.Load() {
@@ -299,11 +307,21 @@ func (s *Server) tickFlushSoon() bool {
 	return s.loopRunning() && !s.hasTickClock()
 }
 
-// sendAllIn queues packets about world w, in order; see sendIn.
+// sendAllIn queues packets about world w together so other sends stay outside bundles.
 func (c *client) sendAllIn(w *world.World, packets []outbound) {
-	for _, p := range packets {
-		c.sendOutboundIn(w, p)
+	switch len(packets) {
+	case 0:
+		return
+	case 1:
+		c.sendOutboundIn(w, packets[0])
+		return
 	}
+	var buf [8]sendEntry
+	entries := buf[:0]
+	for _, p := range packets {
+		entries = append(entries, sendEntry{w: w, p: p})
+	}
+	c.sendOutboundsIn(entries)
 }
 
 // shareOutbound avoids cache overhead below the default compression threshold

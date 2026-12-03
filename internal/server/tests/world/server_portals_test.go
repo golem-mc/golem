@@ -822,6 +822,7 @@ func TestABuiltPortalFramesItsCorners(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.NetherTestConfig(t, servertest.BlockTestConfig())
 	srv, c := servertest.Join(t, cfg, "Cornerer")
+	servertest.HoldTicks(t, srv)
 
 	obsidian, portalX, portalZ, _ := servertest.PortalStates(t)
 	servertest.BuildFrame(t, srv)
@@ -829,8 +830,11 @@ func TestABuiltPortalFramesItsCorners(t *testing.T) {
 	c.PlaceBlock(servertest.PortalInnerX0, servertest.PortalFloorY-1, servertest.PortalInnerZ, protocol.FaceTop)
 	c.Settle()
 	c.MoveTo(float64(servertest.PortalInnerX0)+0.5, servertest.PortalFloorY, servertest.PortalInnerZ+0.5, 0, 0)
-	c.ExpectWithinTicks(srv, 200, protocol.IDPlayRespawn)
-	c.ExpectViewWithinTicks(srv, 200)
+	c.Settle()
+	servertest.RunTicks(t, srv, 1)
+	// The portal search and chunk sender run separately from the tick loop.
+	c.AwaitPacket(protocol.IDPlayRespawn)
+	servertest.AwaitViewSent(t, c)
 
 	pos := srv.PlayerPosition("Cornerer")
 	fx, fy, fz := blockOfFloor(pos.X), int32(pos.Y), blockOfFloor(pos.Z)
