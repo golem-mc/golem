@@ -51,6 +51,8 @@ type particleRandomization int32
 const (
 	particleRandomDefault     particleRandomization = 0
 	particleRandomAlternative particleRandomization = 1
+	// particleRandomAlternativeWithSpeed also scales each particle's speed by the per-axis max speeds.
+	particleRandomAlternativeWithSpeed particleRandomization = 2
 )
 
 // putParticle writes Level Particles: the particle with its options, then

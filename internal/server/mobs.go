@@ -4401,16 +4401,7 @@ func (c *client) flowerToMooshroom(ent *mobEntity, hand int32, item registry.Ite
 		data.PutI32(-1)
 		data.PutF32(1)
 	}
-	type puff struct {
-		x, y, z float64
-		vy      float32
-	}
-	var puffs []puff
-	if handled {
-		for range count {
-			puffs = append(puffs, puff{x + m.Rand.Float64()/2, y + m.BbHeight()/2, z + m.Rand.Float64()/2, float32(m.Rand.Float64() / 5)})
-		}
-	}
+	py := y + m.BbHeight()/2
 	s.mobsMu.Unlock()
 	if !handled {
 		return false, nil
@@ -4420,10 +4411,9 @@ func (c *client) flowerToMooshroom(ent *mobEntity, hand int32, item registry.Ite
 			return true, err
 		}
 	}
-	for _, p := range puffs {
-		// Count zero gives the single particle the supplied velocity.
-		s.sendParticlePayload(ent.w, particleDataPayload(particle, data.Bytes(), false, p.x, p.y, p.z, 0, p.vy, 0, 1, 0), p.x, p.y, p.z)
-	}
+	var pkt protocol.Buffer
+	putParticle(&pkt, particle, data.Bytes(), false, false, x, py, z, 0.5, 0, 0.5, 0, 0.2, 0, int32(count), particleRandomAlternativeWithSpeed)
+	s.sendParticlePayload(ent.w, pkt.Bytes(), x, py, z)
 	if consumed && !silent {
 		s.broadcastSoundID(ent.w, registry.SoundEntityMooshroomEat, protocol.SoundCategoryNeutral, x, y, z, 2, 1)
 	}
