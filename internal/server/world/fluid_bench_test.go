@@ -536,3 +536,37 @@ func BenchmarkSettledFluidColumn(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkFallingFluidVisit(b *testing.B) {
+	for _, tc := range []struct {
+		name  string
+		state uint16
+	}{
+		{name: "water", state: waterByLevel[8]},
+		{name: "lava", state: lavaByLevel[8]},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			w := newTestWorld(b, NewFlatGenerator())
+			b.Cleanup(func() { w.Close() })
+			w.Acquire(ChunkPos{})
+			const x, y, z = 8, 80, 8
+			for cellY := int32(y - 1); cellY <= y+1; cellY++ {
+				if !w.SetBlock(x, cellY, z, tc.state) {
+					b.Fatalf("could not place falling fluid at y=%d", cellY)
+				}
+			}
+			w.FlushLighting()
+			p := NewPhysics(w)
+			fs := fluidHolding(tc.state)
+			var changes []BlockChange
+			p.fluidTick(x, y, z, tc.state, fs, &changes)
+			b.ReportAllocs()
+			for b.Loop() {
+				p.fluidTick(x, y, z, tc.state, fs, &changes)
+			}
+			if len(changes) != 0 || w.BlockAt(x, y, z) != tc.state {
+				b.Fatalf("falling fluid visit made %d block changes, want none and the same fluid level", len(changes))
+			}
+		})
+	}
+}

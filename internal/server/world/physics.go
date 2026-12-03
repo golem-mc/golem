@@ -2875,11 +2875,22 @@ func (p *Physics) shouldSpreadLiquid(x, y, z int32, fs fluidState, changes *[]Bl
 	return true
 }
 
+func scheduledLiquidAt(w fluidSpreadReader, x, y, z int32, state uint16, falling bool, b fluidBehaviour) fluidState {
+	if falling && y < worldMinY+worldHeight {
+		above := w.BlockAt(x, y+1, z)
+		if fluidHolding(above).kind == b.kind && passWall(state, 1, true, above) {
+			// With an open feeder above, only source conversion can beat falling level 8.
+			return downwardLiquidAt(w, x, y, z, above, state, b)
+		}
+	}
+	return newLiquidAt(w, x, y, z, state, b)
+}
+
 // fluidTick updates a flow's level before spreading, and stops if it dries.
 // vanilla: FlowingFluid.tick, Level.setBlock
 func (p *Physics) fluidTick(x, y, z int32, state uint16, fs fluidState, changes *[]BlockChange) {
 	if !fs.isSource() {
-		newFS := newLiquidAt(p.w, x, y, z, state, p.behaviourOf(fs.kind))
+		newFS := scheduledLiquidAt(p.w, x, y, z, state, fs.falling, p.behaviourOf(fs.kind))
 		if newFS.kind == fluidNone {
 			p.setShaped(x, y, z, airState, changes)
 			return

@@ -258,6 +258,69 @@ func TestDownwardLiquidMatchesNewLiquid(t *testing.T) {
 	}
 }
 
+func TestScheduledLiquidMatchesNewLiquid(t *testing.T) {
+	const x, y, z = 8, 80, 8
+	waterloggedBottomSlab, ok := registry.WithProps(registry.BlockOakSlab.DefaultState(),
+		registry.PropValue{P: registry.PropType, V: "bottom"},
+		registry.PropValue{P: registry.PropWaterlogged, V: "true"},
+	)
+	if !ok || fluidHolding(waterloggedBottomSlab).kind != fluidWater ||
+		passWall(waterByLevel[8], 1, true, waterloggedBottomSlab) {
+		t.Fatal("fixture must hold water behind a closed bottom face")
+	}
+	for _, fluid := range []struct {
+		name        string
+		kind, other fluidKind
+	}{
+		{"water", fluidWater, fluidLava},
+		{"lava", fluidLava, fluidWater},
+	} {
+		b := fluidBehaviours[fluid.kind]
+		source := fluidStateAt(fluid.kind, 0)
+		falling := fluidStateAt(fluid.kind, 8)
+		type visit struct {
+			name               string
+			y                  int32
+			state, top, floor  uint16
+			convert, skipSides bool
+		}
+		cases := []visit{
+			{"falling floor", y, falling, falling, falling, true, true},
+			{"falling floor without conversion", y, falling, falling, falling, false, true},
+			{"solid floor", y, falling, falling, stoneState, true, false},
+			{"solid floor without conversion", y, falling, falling, stoneState, false, true},
+			{"source floor", y, falling, falling, source, true, false},
+			{"absent feeder", y, falling, airState, airState, true, false},
+			{"different fluid above", y, falling, fluidStateAt(fluid.other, 0), airState, true, false},
+			{"legacy falling level 9", y, fluidStateAt(fluid.kind, 9), falling, airState, true, true},
+			{"nonfalling flow", y, fluidStateAt(fluid.kind, 1), falling, airState, true, false},
+			{"upper bound", worldMinY + worldHeight, falling, falling, airState, true, false},
+		}
+		if fluid.kind == fluidWater {
+			cases = append(cases, visit{"blocked feeder", y, falling, waterloggedBottomSlab, airState, true, false})
+		}
+		for _, tc := range cases {
+			t.Run(fluid.name+"/"+tc.name, func(t *testing.T) {
+				above, below := [3]int32{x, tc.y + 1, z}, [3]int32{x, tc.y - 1, z}
+				r := &fluidPourTestReader{convert: tc.convert, cells: map[[3]int32]uint16{
+					above: tc.top, below: tc.floor,
+					{x, tc.y, z - 1}: source,
+					{x + 1, tc.y, z}: source,
+				}}
+				want := newLiquidAt(r, x, tc.y, z, tc.state, b)
+				r.reads = nil
+				got := scheduledLiquidAt(r, x, tc.y, z, tc.state, fluidHolding(tc.state).falling, b)
+				if got != want {
+					t.Errorf("scheduled fluid = %+v, want %+v", got, want)
+				}
+				if tc.skipSides && !slices.Equal(r.reads, [][3]int32{above, below}) {
+					t.Errorf("read %v, want only the feeder and floor", r.reads)
+				}
+			})
+		}
+	}
+}
+
 func TestPourSurroundedBySources(t *testing.T) {
 	const x, y, z = 8, 80, 8
 	for _, kind := range []fluidKind{fluidWater, fluidLava} {
