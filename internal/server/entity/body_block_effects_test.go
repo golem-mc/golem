@@ -7,6 +7,7 @@ import (
 )
 
 type blockEffectBody struct {
+	recordContact func(World)
 	move          func(World)
 	x, vx, vy, vz *float64
 	living        bool
@@ -16,10 +17,15 @@ func blockEffectBodies() map[string]blockEffectBody {
 	tnt := NewTNT(1, 0.5, 70, 0.5, 0, 0, 0, 80, 0, 0)
 	falling := NewFallingBlock(2, 0.5, 70, 0.5, 0, 0, 0, 0, 1)
 	stand := NewArmorStand(3, 0.5, 70, 0.5)
+	moveTNT := func(w World) { tnt.move(w) }
+	moveFalling := func(w World) { falling.move(w) }
+	moveStand := func(w World) {
+		stand.StandBody.move(w, stand.Box(), stand.HalfWidth(), ArmorStandGravity)
+	}
 	return map[string]blockEffectBody{
-		"TNT":           {func(w World) { tnt.move(w) }, &tnt.X, &tnt.VX, &tnt.VY, &tnt.VZ, false},
-		"falling block": {func(w World) { falling.move(w) }, &falling.X, &falling.VX, &falling.VY, &falling.VZ, false},
-		"armor stand":   {func(w World) { stand.StandBody.move(w, stand.Box(), stand.HalfWidth(), ArmorStandGravity) }, &stand.X, &stand.VX, &stand.VY, &stand.VZ, true},
+		"TNT":           {moveTNT, moveTNT, &tnt.X, &tnt.VX, &tnt.VY, &tnt.VZ, false},
+		"falling block": {moveFalling, moveFalling, &falling.X, &falling.VX, &falling.VY, &falling.VZ, false},
+		"armor stand":   {func(w World) { stand.Step(w) }, moveStand, &stand.X, &stand.VX, &stand.VY, &stand.VZ, true},
 	}
 }
 
@@ -40,7 +46,9 @@ func TestBodiesSpendBlockStuckMultipliers(t *testing.T) {
 			t.Run(name+"/"+tc.block+"/"+strconv.Itoa(int(tc.y)), func(t *testing.T) {
 				w := newTestWorld()
 				w.set(0, tc.y, 0, defaultState(t, tc.block))
-				body.move(w)
+				// Armor stands record contact after travel. Inspect the next move
+				// before the tick applies gravity again.
+				body.recordContact(w)
 				*body.vx, *body.vy, *body.vz = 0.2, -0.1, 0.1
 				body.move(w)
 				factor := tc.other
