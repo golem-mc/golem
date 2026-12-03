@@ -532,10 +532,9 @@ func (g *goatRamGoal) chargeTick(t *tickView) {
 			v.y >= m.Y+m.height() || v.y+v.h <= m.Y {
 			continue
 		}
-		damage := float64(goatAdultDamage)
 		force := goatAdultKnockback
 		if m.IsBaby() {
-			damage, force = goatBabyDamage, goatBabyKnockback
+			force = goatBabyKnockback
 		}
 		// vanilla: clamp(getSpeed() * 1.65, 0.2, 3.0), getSpeed being the
 		// ram's pace times the movement speed
@@ -552,6 +551,7 @@ func (g *goatRamGoal) chargeTick(t *tickView) {
 			return
 		}
 		// The player the strike names is the victim whichever kind it is.
+		damage := float64(float32(m.attackDamage()))
 		t.events = append(t.events, MobEvent{Mob: m, Kind: MobAttackedPlayer, Ram: true, Damage: damage,
 			Player: Player{EntityID: v.id}, RamYaw: yawToward(-r.dirX, -r.dirZ), RamPush: speed * force})
 		g.impact(t)
