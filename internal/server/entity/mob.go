@@ -2516,7 +2516,11 @@ func (m *Mob) SetBaby(baby bool) {
 		m.SetMetadataBabyAge(0)
 	}
 	if wasBaby != m.IsBaby() {
-		m.syncSulfurSize()
+		m.ageBoundaryReached()
+	}
+	// vanilla: Zoglin.setBaby reapplies the baby base on every true write.
+	if m.Type == TypeZoglin && baby {
+		m.setAttackDamageBase(hoglinBabyAttack)
 	}
 	m.syncPiglinBabySpeed(m.attrs)
 	m.syncFlyingGoals()
@@ -2555,10 +2559,30 @@ func (m *Mob) SetAge(w World, age int) {
 	oldWidth, oldHeight := m.width(), m.height()
 	m.SetMetadataBabyAge(age)
 	if wasBaby != m.IsBaby() {
-		m.syncSulfurSize()
+		m.ageBoundaryReached()
 	}
 	m.refreshDimensions(w, oldWidth, oldHeight)
 	m.syncFlyingGoals()
+}
+
+// vanilla: Hoglin.ageBoundaryReached, Goat.ageBoundaryReached
+func (m *Mob) ageBoundaryReached() {
+	switch m.Type {
+	case TypeHoglin:
+		base := hoglinAttack
+		if m.IsBaby() {
+			base = hoglinBabyAttack
+		}
+		m.setAttackDamageBase(base)
+	case TypeGoat:
+		base := float64(goatAdultDamage)
+		if m.IsBaby() {
+			base = goatBabyDamage
+		}
+		m.setAttackDamageBase(base)
+	case TypeSulfurCube:
+		m.syncSulfurSize()
+	}
 }
 
 // refreshDimensions moves a body whose box just grew to the nearest clear
@@ -2867,10 +2891,7 @@ func (m *Mob) finalizeSpawn(dice Dice, ctx rules.SpawnContext, group *SpawnGroup
 		// vanilla: WitherSkeleton.populateDefaultEquipmentSlots (no armour roll)
 		m.SetEquipment(protocol.EquipMainHand, protocol.ItemStack{ItemID: int32(registry.ItemStoneSword), Count: 1})
 		// vanilla: WitherSkeleton.finalizeSpawn
-		if m.attrs == nil {
-			m.SetAttributes(m.BuildAttributes(nbt.List{}))
-		}
-		m.attrs.SetBase(registry.AttributeAttackDamage, 4)
+		m.setAttackDamageBase(4)
 	}
 	if m.Type == TypeVindicator {
 		m.finalizeVindicator(dice, local)
@@ -5285,7 +5306,7 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 			oldWidth, oldHeight := m.width(), m.height()
 			m.SetMetadataBabyAge(m.BabyAge + 1)
 			if m.BabyAge == 0 {
-				m.syncSulfurSize()
+				m.ageBoundaryReached()
 				// The box just grew; move to the nearest spot it fits.
 				m.refreshDimensions(w, oldWidth, oldHeight)
 				// The happy ghast swaps its mind on the crossing.

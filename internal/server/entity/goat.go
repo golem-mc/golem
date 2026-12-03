@@ -156,6 +156,7 @@ func (m *Mob) finalizeGoat(dice Dice) {
 	m.longJump().cooldown = rollJumpGap(m, dice)
 	m.Goat.ram.cooldown = rollGoatGap(dice, false)
 	m.SetMetadataGoatScreaming(dice.NextDouble() < goatScreamingOdds)
+	m.ageBoundaryReached()
 	if !m.IsBaby() && float64(dice.NextFloat()) < goatUnihornOdds {
 		if dice.NextBoolean() {
 			m.SetMetadataGoatNoLeftHorn(true)
