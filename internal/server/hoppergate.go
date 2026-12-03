@@ -1,6 +1,8 @@
 package server
 
 import (
+	"sync"
+
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/pluginruntime"
 	"github.com/golem-mc/golem/internal/server/world"
@@ -43,6 +45,13 @@ type hopperGate struct {
 	pending    *itemEntity          // first undecided entity of a probe
 }
 
+var hopperGates = sync.Pool{New: func() any { return new(hopperGate) }}
+
+func (g *hopperGate) release() {
+	*g = hopperGate{}
+	hopperGates.Put(g)
+}
+
 // vetoed reports whether a listener cancelled a move, which still costs the
 // hopper its cooldown.
 func (g *hopperGate) vetoed() bool {
@@ -56,9 +65,10 @@ func (s *Server) hopperListening() bool {
 
 // askHopper probes one hopper's turn and fires the move and pickup events for
 // what it would do, outside the hopper's lock. A cancelled pickup is probed
-// again, since the hopper then tries the next item entity.
+// again, since the hopper then tries the next item entity. The caller owns
+// the gate through commit and must release it.
 func (s *Server) askHopper(w *world.World, be *world.BlockEntity) *hopperGate {
-	g := &hopperGate{pickup: map[*itemEntity]bool{}}
+	g := hopperGates.Get().(*hopperGate)
 	for {
 		g.probing, g.pending = true, nil
 		g.push.probing, g.pull.probing = true, true
@@ -124,6 +134,9 @@ func (s *Server) fireHopperEvents(w *world.World, be *world.BlockEntity, g *hopp
 				e := &plugin.InventoryPickupItemEvent{Inventory: self, Item: pluginItemEntity{pluginEntity{host: s.pluginAdapter, id: it.uuid}}}
 				s.plugins.Fire(e)
 				cancelled = e.Cancelled()
+			}
+			if g.pickup == nil {
+				g.pickup = make(map[*itemEntity]bool)
 			}
 			g.pickup[it] = cancelled
 			again = cancelled

@@ -373,6 +373,9 @@ func (s *Server) tickHopper(w *world.World, be *world.BlockEntity, age int64) {
 		}
 		return false
 	})
+	if gate != nil {
+		gate.release()
+	}
 	if !turn.moved && !turn.partial {
 		return
 	}
