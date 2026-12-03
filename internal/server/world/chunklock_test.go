@@ -86,12 +86,11 @@ func TestChunksLoadedTogetherLightAsOneByOne(t *testing.T) {
 // arrays in place, so it is only the reference newLightJoin is held to.
 func (w *World) joinChunkLight(pos ChunkPos) []ChunkPos {
 	self := w.chunks[pos].chunk
-	touched := []*Chunk{self}
-	ctx := &lightCtx{w: w, touched: &touched}
+	ctx := &lightCtx{w: w, trackTouched: true, touched: []*Chunk{self}}
 	ctx.joinBorders(pos)
 
 	var changed []ChunkPos
-	for _, c := range touched {
+	for _, c := range ctx.touchedChunks() {
 		old := c.lightEncoded
 		c.lightEncoded = c.encodeLight()
 		c.chunkLightEncoded = c.encodeChunkLight()

@@ -227,9 +227,9 @@ func (w *World) newLightJoin(pos ChunkPos, c *Chunk) *lightJoin {
 	// Border light spreads at most 15 blocks, so only into the 3x3 around pos.
 	j := &lightJoin{}
 	j.stamp(w, pos.X-1, pos.Z-1, pos.X+1, pos.Z+1)
-	j.touched = []*Chunk{c}
-	ctx := &lightCtx{w: w, extra: c, touched: &j.touched, cow: make(map[*Chunk]*lightOverlay, 9)}
+	ctx := &lightCtx{w: w, extra: c, trackTouched: true, touched: []*Chunk{c}, cow: make(map[*Chunk]*lightOverlay, 9)}
 	ctx.joinBorders(pos)
+	j.touched = ctx.touched
 	for i, t := range j.touched {
 		o := ctx.overlay(t)
 		sky := changedLightSections(&t.skyLight, &o.layers[skyLayer])
