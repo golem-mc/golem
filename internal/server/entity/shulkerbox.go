@@ -155,6 +155,12 @@ func (m *Mob) shulkerFields(out nbt.CompoundTag, load bool) {
 	m.SetShulkerColor(uint8(n))
 }
 
+// ShulkerLidClearanceBox is the deflated half block a closed lid sweeps as it opens.
+// vanilla: ShulkerBoxBlock.canOpen
+func ShulkerLidClearanceBox(facing string, x, y, z int32) AABB {
+	return shulkerDeltaBox(1, dirIDOf(facing), 0, 0.5, float64(x)+0.5, float64(y), float64(z)+0.5).Inflate(-1e-6)
+}
+
 // ShulkerLidSlab is the slab an opening box's lid sweeps in one tick, as
 // minX, minY, minZ, maxX, maxY, maxZ, and the move it gives what it crosses:
 // the slab's size along the facing plus 0.01, along the facing. from and to
