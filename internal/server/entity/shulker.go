@@ -309,6 +309,10 @@ type shulkerWorld struct {
 	others []*Mob
 }
 
+func (s *shulkerWorld) SmallBlocksIn(x0, y0, z0, x1, y1, z1 int32) (world.SmallBlockBuffer, bool) {
+	return smallBlocksIn(s.World, x0, y0, z0, x1, y1, z1)
+}
+
 func (s *shulkerWorld) BodyBoxes(box AABB) []AABB {
 	var out []AABB
 	if b, ok := s.World.(BodyWorld); ok {
