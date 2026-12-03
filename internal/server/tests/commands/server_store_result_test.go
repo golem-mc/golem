@@ -172,4 +172,12 @@ func TestExperienceResults(t *testing.T) {
 			t.Errorf("%q sent %d not-found errors, want %d", tc.cmd, notFound, tc.wantNotFound)
 		}
 	}
+
+	c.ChatCommand("xp set @s 500000000 levels")
+	if got := storedSuccess(t, srv, c, "xp set @s 205032546 points"); got != "0" {
+		t.Errorf("xp set @s 205032546 points at level 500000000 stored success %s, want 0", got)
+	}
+	if got := storedSuccess(t, srv, c, "xp set @s 205032545 points"); got != "1" {
+		t.Errorf("xp set @s 205032545 points at level 500000000 stored success %s, want 1", got)
+	}
 }

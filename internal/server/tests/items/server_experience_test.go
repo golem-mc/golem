@@ -1,12 +1,13 @@
 package items
 
 import (
-	"github.com/golem-mc/golem/internal/server/servertest"
 	"math"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -500,6 +501,69 @@ func TestADeathDropsItsExperienceAndRespawnsWithoutIt(t *testing.T) {
 			respawned.Total, respawned.Level, respawned.Progress)
 	}
 	dier.Disconnect()
+	taker.Disconnect()
+}
+
+// TestHighLevelDeathOrbs checks Player.getBaseExperienceReward's signed 32-bit
+// overflow at level 500000000 (no orbs dropped) alongside an ordinary level-30
+// control capped at 100 points.
+func TestHighLevelDeathOrbs(t *testing.T) {
+	t.Parallel()
+	cfg, setup := servertest.ExperienceSetup(t, "Taker", "HighDier", "ControlDier")
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+
+	srv, connect := servertest.Start(t, cfg, setup)
+	taker := connect()
+	taker.JoinAs("Taker")
+
+	highDier := connect()
+	highDier.JoinAs("HighDier")
+	highDier.MoveTo(1.5, 64, 0.5, 0, 0)
+
+	controlDier := connect()
+	controlDier.JoinAs("ControlDier")
+	controlDier.MoveTo(1.5, 64, 0.5, 0, 0)
+
+	taker.Settle()
+	highDier.Settle()
+	controlDier.Settle()
+
+	taker.ChatCommand("gamerule keep_inventory false")
+	taker.ChatCommand("xp set HighDier 500000000 levels")
+	taker.ChatCommand("xp set ControlDier 30 levels")
+	taker.Settle()
+	highDier.Settle()
+	controlDier.Settle()
+
+	taker.ChatCommand("kill HighDier")
+	awaitDeath(t, highDier)
+
+	w := servertest.NewOrbWatcher(t, taker)
+	w.ReadUntilTicks(srv, 10, func() bool { return false })
+	if len(w.OrbIDs) != 0 {
+		t.Errorf("death at level 500000000 spawned %d orbs (%v), want 0", len(w.OrbIDs), w.OrbValues())
+	}
+
+	taker.ChatCommand("kill ControlDier")
+	awaitDeath(t, controlDier)
+
+	control := servertest.NewOrbWatcher(t, taker)
+	control.ReadUntilTicks(srv, 240, func() bool {
+		return len(control.Exps) > 0 && control.LastExperience().Total >= 100
+	})
+	var total int
+	for _, v := range control.OrbValues() {
+		total += v
+	}
+	if total != 100 {
+		t.Errorf("death at level 30 spawned orbs worth %d (%v), want 100", total, control.OrbValues())
+	}
+	if got := control.LastExperience().Total; got != 100 {
+		t.Errorf("taker picked up %d xp from level-30 death, want 100", got)
+	}
+
+	controlDier.Disconnect()
+	highDier.Disconnect()
 	taker.Disconnect()
 }
 
