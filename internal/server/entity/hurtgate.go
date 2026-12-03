@@ -58,6 +58,13 @@ type HurtSource struct {
 	Player, Creative bool
 }
 
+func (s HurtSource) livingID() int32 {
+	if !s.Living {
+		return 0
+	}
+	return s.ID
+}
+
 // hurtContext is what the entry point of a hurt knows that throughWindow's
 // parameters do not; throughWindow consumes it.
 type hurtContext struct {

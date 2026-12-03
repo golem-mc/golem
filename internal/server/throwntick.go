@@ -159,9 +159,7 @@ func (s *Server) readThrownTickInputs(in *thrownTickInputs) {
 		in.boatsByWorld, in.boatsByID, in.boatRoots = s.boatSnapshotsNear(reaches)
 		in.projectileTargetSnapshots = s.readProjectileTargetSnapshots(reach)
 	}
-	if len(in.spitOwners) != 0 {
-		s.readSpitOwners(in.spitOwners)
-	}
+	s.readLivingOwners(in.spitOwners)
 }
 
 func (in *thrownTickInputs) world(w *world.World) *thrownWorld {
@@ -537,10 +535,11 @@ func (s *Server) thrownHitTarget(fx *thrownEffects, in *thrownTickInputs, tw *th
 	if t.Kind == entity.ThrownDragonFireball {
 		return
 	}
-	var spitOwnerNonPlayer bool
+	var spitOwner entity.HurtSource
 	if t.Kind == entity.ThrownLlamaSpit {
 		// vanilla: LlamaSpit.onHitEntity hurts only for a living owner
-		t.OwnerID, spitOwnerNonPlayer = s.spitOwner(in, tw.dim, it.ownerUUID)
+		spitOwner = s.spitOwner(in, tw.dim, it.ownerUUID)
+		t.OwnerID = spitOwner.ID
 		if t.OwnerID == 0 {
 			return
 		}
@@ -549,7 +548,11 @@ func (s *Server) thrownHitTarget(fx *thrownEffects, in *thrownTickInputs, tw *th
 	ownerMob := mobs[t.OwnerID] != nil
 	switch target := ev.Target; {
 	case mobs[target.EntityID] != nil:
-		s.thrownHurtMob(fx, tw, it, mobs[target.EntityID], ev)
+		shooter := spitOwner
+		if t.Kind != entity.ThrownLlamaSpit {
+			shooter = tw.bodies.hurtSource(t.OwnerID)
+		}
+		s.thrownHurtMob(fx, tw, it, mobs[target.EntityID], ev, shooter)
 	case clients[target.EntityID] != nil && t.Kind.IsFireball():
 		fx.fireballs.playerHits = append(fx.fireballs.playerHits, fireballPlayerHit{
 			victim: clients[target.EntityID], kind: t.Kind, ownerID: t.OwnerID,
@@ -558,7 +561,7 @@ func (s *Server) thrownHitTarget(fx *thrownEffects, in *thrownTickInputs, tw *th
 		})
 	case clients[target.EntityID] != nil && t.Kind == entity.ThrownLlamaSpit:
 		fx.fireballs.spitHits = append(fx.fireballs.spitHits, bulletPlayerHit{
-			victim: clients[target.EntityID], ownerID: t.OwnerID, ownerMob: spitOwnerNonPlayer,
+			victim: clients[target.EntityID], ownerID: t.OwnerID, ownerMob: !spitOwner.Player,
 			id: t.ID, uuid: it.uuid, custom: it.custom, x: ev.X, y: ev.Y, z: ev.Z, vx: t.VX, vz: t.VZ,
 		})
 	case clients[target.EntityID] != nil && t.Kind == entity.ThrownShulkerBullet:
@@ -642,14 +645,13 @@ func (s *Server) thrownHitTarget(fx *thrownEffects, in *thrownTickInputs, tw *th
 }
 
 // thrownHurtMob runs a thrown blow's hurt on a mob under the mob lock.
-func (s *Server) thrownHurtMob(fx *thrownEffects, tw *thrownWorld, it *thrownEntity, m *entity.Mob, ev entity.ThrownEvent) {
+func (s *Server) thrownHurtMob(fx *thrownEffects, tw *thrownWorld, it *thrownEntity, m *entity.Mob, ev entity.ThrownEvent, shooter entity.HurtSource) {
 	if m.Type == entity.TypeEnderDragon {
 		m.AimDragonPart(int(ev.Target.EntityID - m.ID - 1))
 		defer m.AimDragonPart(entity.DragonBody)
 	}
 	t := it.throwable
 	clients := tw.bodies.clients
-	shooter := tw.bodies.hurtSource(t.OwnerID)
 	from := shooterHitSource(t.OwnerID, &tw.bodies, m)
 	damageType := rules.DamageTypeThrown
 	var hurt entity.HurtResult

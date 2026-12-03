@@ -360,3 +360,22 @@ func TestPlayerOwnedTNTHurtDarkensGlowSquid(t *testing.T) {
 	servertest.RunTicks(t, srv, 1)
 	expectSquidData(t, c, squid, "DarkTicksRemaining", "100")
 }
+
+func TestLivingLlamaSpitOwnerDarkensGlowSquid(t *testing.T) {
+	t.Parallel()
+	srv, c := squidTests(t)
+	servertest.HoldTicks(t, srv)
+
+	c.ChatCommand(`summon glow_squid 8.5 64 -4.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}`)
+	servertest.AwaitSummonFeedback(t, c, "minecraft:glow_squid", "entity.minecraft.glow_squid")
+	squid := c.ExpectMobSpawn(protocol.EntityTypeGlowSquid)
+	c.ChatCommand(`summon mannequin 1.5 64 -2.5 {UUID:[I;0,0,0,8],immovable:1b}`)
+	servertest.AwaitSummonFeedback(t, c, "minecraft:mannequin", "entity.minecraft.mannequin")
+	c.ChatCommand(`summon llama_spit 8.5 65.5 -4.5 {Owner:[I;0,0,0,8],Motion:[0.0,-1.0,0.0]}`)
+	servertest.AwaitSummonFeedback(t, c, "minecraft:llama_spit", "entity.minecraft.llama_spit")
+	servertest.RunTicks(t, srv, 1)
+	if health, ok := srv.MobHealth(squid.EntityID); !ok || health != 9 {
+		t.Fatalf("glow squid health after llama spit = %v (present %v), want 9", health, ok)
+	}
+	expectSquidData(t, c, squid, "DarkTicksRemaining", "100")
+}

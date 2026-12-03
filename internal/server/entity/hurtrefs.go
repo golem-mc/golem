@@ -25,18 +25,20 @@ func (r *hurtRef) note(id int32, who uuid.UUID) {
 }
 
 // rememberHurtAttacker records the living cause of a landed blow.
-func (m *Mob) rememberHurtAttacker(damageType registry.DamageType, cause HurtSource) bool {
+func (m *Mob) rememberHurtAttacker(damageType registry.DamageType, id int32, identity uuid.UUID) bool {
 	// A breeze's brain answers HURT_BY even for a wind charge.
 	// vanilla: LivingEntity.resolveMobResponsibleForDamage
-	if !cause.Living || cause.ID == 0 || damageType.InTag(registry.DamageTypeTagIDNoAnger) ||
+	if id == 0 || damageType.InTag(registry.DamageTypeTagIDNoAnger) ||
 		damageType == rules.DamageTypeWindCharge && m.Type != TypeBreeze && m.inTag(registry.EntityTypeTagIDNoAngerFromWindCharge) {
 		return false
 	}
-	m.setRetaliate(cause.ID)
-	m.grudge = hurtRef{}
-	m.grudge.note(cause.ID, cause.UUID)
+	m.setRetaliate(id)
+	m.grudge = hurtRef{id: id, uuid: identity, ok: identity != uuid.Nil}
 	return true
 }
+
+// HurtAttackerUUID is the identity retained for matching the saved attacker.
+func (m *Mob) HurtAttackerUUID() uuid.UUID { return m.grudge.uuid }
 
 // ResolveSquidAttacker refreshes a squid's saved or live grudge using the
 // world's living-entity indexes. The UUID survives a temporary unload.

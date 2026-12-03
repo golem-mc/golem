@@ -4031,7 +4031,7 @@ func (m *Mob) hurtVia(amount float64, damageType registry.DamageType, cause Hurt
 		m.hurtByPlayer = false
 	}
 	m.hurtByMelee = false
-	m.rememberHurtAttacker(damageType, cause)
+	m.rememberHurtAttacker(damageType, cause.livingID(), cause.UUID)
 	m.noteReinforcement(cause.ID)
 	m.noteLastDamage(damageType)
 	m.blowAttacker = cause.ID
@@ -4351,7 +4351,7 @@ func (m *Mob) takeAttack(amount float64, damageType registry.DamageType, source 
 	// The striker is kept for every kind (only hostiles act on it), and the
 	// hurt resets the despawn's idleness.
 	// vanilla: lastHurtByMob, HurtByTargetGoal
-	m.rememberHurtAttacker(damageType, HurtSource{ID: source.EntityID, UUID: source.UUID, Living: true})
+	m.rememberHurtAttacker(damageType, source.EntityID, source.UUID)
 	m.noteReinforcement(source.EntityID)
 	m.NoActionTicks = 0
 	m.noteLastDamage(damageType)
@@ -4536,7 +4536,7 @@ func (m *Mob) plainHurtBy(amount float64, damageType registry.DamageType, cause 
 	m.hurtByMelee = false
 	m.NoActionTicks = 0
 	m.resetAmbientSoundTime()
-	m.rememberHurtAttacker(damageType, cause)
+	m.rememberHurtAttacker(damageType, cause.livingID(), cause.UUID)
 	hurt = m.hurtBodyResult(soft)
 	if m.Health == 0 {
 		m.dies(damageType, soft)
@@ -4654,7 +4654,7 @@ func (m *Mob) hurtByMob(amount float64, damageType registry.DamageType, source *
 			m.playerMemoryTicks, m.playerCreditID = playerMemoryTicks, ownerID
 		}
 	}
-	if m.rememberHurtAttacker(damageType, HurtSource{ID: source.ID, UUID: source.UUID, Living: true}) {
+	if m.rememberHurtAttacker(damageType, source.ID, source.UUID) {
 		m.noteReinforcement(source.ID)
 	}
 	m.NoActionTicks = 0
@@ -4747,7 +4747,7 @@ func (m *Mob) hurtByShot(amount, flightVX, flightVZ, punch float64, shooter Hurt
 		m.hurtByPlayer = false
 	}
 	m.hurtByMelee = false
-	m.rememberHurtAttacker(damageType, shooter)
+	m.rememberHurtAttacker(damageType, shooter.livingID(), shooter.UUID)
 	m.noteReinforcement(shooter.ID)
 	m.noteLastDamage(damageType)
 	m.blowAttacker = shooter.ID
