@@ -112,7 +112,7 @@ func (g *breathAirGoal) Tick(t *tickView) {
 	g.findAir(t.w)
 	// BreathAirGoal.tick moves once in addition to ordinary travel.
 	m.smoothSwimTravelInput(0.02, m.dolphin.up)
-	m.move(t.w, m.VX, m.VY, m.VZ)
+	m.move(t.w, &t.contacts, m.VX, m.VY, m.VZ)
 }
 func (g *breathAirGoal) findAir(w World) {
 	m := g.m

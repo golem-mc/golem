@@ -83,7 +83,7 @@ func (m *Mob) glowSquidStep() {
 // vanilla: Squid.travel, Squid.aiStep, Entity.move, checkFallDamage
 func (m *Mob) squidTravel(t *tickView) []MobEvent {
 	if m.InWater() {
-		m.move(t.w, m.VX, m.VY, m.VZ)
+		m.move(t.w, &t.contacts, m.VX, m.VY, m.VZ)
 		return nil
 	}
 	wasOnGround := m.OnGround
@@ -94,7 +94,7 @@ func (m *Mob) squidTravel(t *tickView) []MobEvent {
 	} else {
 		m.VY = (m.VY - m.gravity()) * verticalDrag
 	}
-	m.move(t.w, 0, m.VY, 0)
+	m.move(t.w, &t.contacts, 0, m.VY, 0)
 	if dy := m.Y - oldY; dy > physicsEpsilon {
 		m.FallDistance = 0
 	} else if dy < -physicsEpsilon {

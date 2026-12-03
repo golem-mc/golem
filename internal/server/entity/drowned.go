@@ -139,12 +139,12 @@ func (m *Mob) drownedMoveStep(t *tickView) {
 
 // drownedSwimTravel is Drowned.travelInWater's swimming branch: the swim's
 // push, no gravity, drag 0.9.
-func (m *Mob) drownedSwimTravel(w World) {
+func (m *Mob) drownedSwimTravel(w World, scan *contactScan) {
 	// moveRelative(0.01, input), the input the move control's speed
 	yaw := float64(m.Yaw) * math.Pi / 180
 	m.VX += -math.Sin(yaw) * 0.01 * m.swimSpeed
 	m.VZ += math.Cos(yaw) * 0.01 * m.swimSpeed
-	m.move(w, m.VX, m.VY, m.VZ)
+	m.move(w, scan, m.VX, m.VY, m.VZ)
 	m.VX *= 0.9
 	m.VY *= 0.9
 	m.VZ *= 0.9

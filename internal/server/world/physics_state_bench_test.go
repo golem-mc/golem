@@ -51,7 +51,7 @@ func BenchmarkShapeUpdate(b *testing.B) {
 func BenchmarkNeighborUpdate(b *testing.B) {
 	stone := registry.BlockStone.DefaultState()
 	benchmarkBlockUpdate(b, func(p *Physics, changes *[]BlockChange) {
-		p.updateAsNeighborBody(8, 80, 8, changes, false, airState, stone, [3]int32{0, -1, 0}, true)
+		p.updateAsNeighborBody(8, 80, 8, changes, false, airState, stone, [3]int32{0, -1, 0}, combinedUpdate)
 	})
 }
 

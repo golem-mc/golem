@@ -59,7 +59,7 @@ func (g *dolphinRideGoal) Tick(t *tickView) {
 		speed = float64(float32(0.01))
 	}
 	m.smoothSwimTravelInput(speed, m.dolphin.up)
-	m.move(t.w, m.VX, m.VY, m.VZ)
+	m.move(t.w, &t.contacts, m.VX, m.VY, m.VZ)
 	g.recalc--
 	if g.recalc > 0 {
 		return
