@@ -291,7 +291,7 @@ func (s *ArmorStand) Step(w World) []ArmorStandEvent {
 			switch {
 			case rules.IsFire(w.BlockAt(x, y, z)):
 				s.igniteFor(fireTicksFire)
-				if !s.Invisible && !s.InvulnerableTo(rules.DamageTypeInFire, false) &&
+				if s.FireTicks > 0 && !s.Invisible && !s.InvulnerableTo(rules.DamageTypeInFire, false) &&
 					s.causeDamage(ignitingDamage) {
 					broke = true
 				}

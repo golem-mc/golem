@@ -8,6 +8,26 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
+// vanilla: BaseFireBlock.entityInside, ArmorStand.hurtServer
+func TestArmorStandZeroBurningTimeInFire(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
+	servertest.HoldTicks(t, srv)
+	srv.SetBlock(5, 63, 5, registry.BlockNetherrack.DefaultState())
+	srv.SetBlock(5, 64, 5, registry.BlockFire.DefaultState())
+	c.ChatCommand("summon minecraft:armor_stand 5.5 64 5.5")
+	c.ExpectArmorStandSpawn()
+	standCommandText(t, c, "attribute "+livingStand+" minecraft:burning_time base set 0", "commands.attribute.base_value.set.success")
+
+	servertest.RunTicks(t, srv, 1)
+	if got := standLivingData(t, c, "Fire"); got != "0s" {
+		t.Errorf("Fire after one tick = %s, want 0s", got)
+	}
+	if got := standLivingData(t, c, "Health"); got != "20.0f" {
+		t.Errorf("Health after one tick = %s, want 20.0f", got)
+	}
+}
+
 // vanilla: Entity.baseTick, Entity.setSharedFlagOnFire, ServerEntity.sendDirtyEntityData
 func TestArmorStandFireMetadataReachesExistingWatchers(t *testing.T) {
 	t.Parallel()
