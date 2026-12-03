@@ -49,6 +49,9 @@ type hurtContext struct {
 	// direct is HurtProbe.Direct.
 	direct        uuid.UUID
 	effectiveness float64
+	// nonLiving marks a causeID that is not a LivingEntity (e.g. /damage by an
+	// arrow), so resolveMobResponsibleForDamage does not set lastHurtByMob.
+	nonLiving bool
 }
 
 // previewHurt is the health a blow of amount would take, without wearing

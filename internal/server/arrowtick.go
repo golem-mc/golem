@@ -895,13 +895,13 @@ func (s *Server) arrowHitTarget(fx *arrowEffects, in *arrowTickInputs, hv *arrow
 		heights := in.worldTargets[it.w].mobHeights
 		delete(heights, before)
 		delete(heights, entity.ChunkAt(m.X, m.Z))
-		if hit.victimID == 0 && !it.arrow.Trident {
+		if (hit.victimID == 0 || hit.refused) && !it.arrow.Trident {
 			// A refused hurt puts back the burn the arrow lit.
 			// vanilla: AbstractArrow.onHitEntity
 			m.SetMetadataFireTicks(priorFire)
 		}
 		fx.mobHits = append(fx.mobHits, hit)
-		if hit.victimID != 0 {
+		if hit.victimID != 0 && !hit.refused {
 			fx.landChanneling(it)
 		}
 		if it.arrow.Trident && !hit.dodged {

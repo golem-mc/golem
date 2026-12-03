@@ -189,6 +189,7 @@ type conduitStrike struct {
 func (s *Server) conduitStrikeOf(ent *mobEntity) *conduitStrike {
 	m := ent.mob
 	landed, softened := m.HurtByWorld(rules.ConduitAttackDamage, rules.DamageTypeMagic)
+	landed = landed || m.SquidRefusedHurt()
 	strike := &conduitStrike{
 		id: m.ID, x: m.X, y: m.Y, z: m.Z,
 		kind: m.Type, silent: m.Silent,

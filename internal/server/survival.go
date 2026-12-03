@@ -45,6 +45,9 @@ func (s *Server) directNameOf(killer *rules.Killer, typeID int32, id uuid.UUID, 
 // blocks_attacks item away for that long times its disable_cooldown_scale.
 type damageCause struct {
 	entityID int32
+	// nonLiving marks an entityID that is not a LivingEntity (e.g. /damage by
+	// an arrow), so it does not become the target's lastHurtByMob.
+	nonLiving bool
 	// exploder is the body a blast came from, already removed when its hurt
 	// lands; nil for any other cause.
 	exploder *removedBody

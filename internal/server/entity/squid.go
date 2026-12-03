@@ -204,24 +204,33 @@ func (m *Mob) squidFleeFrom(t *tickView, attacker *Player) {
 	m.squid.moveX, m.squid.moveY, m.squid.moveZ = fleeX/20, fleeY/20, fleeZ/20
 }
 
-// noteSquidHurt is the squid's half of a landed hurt: ink whenever an
-// attacker is behind it (just set, or remembered), and 100 dark ticks for a
-// glow squid on any landed hurt.
+// noteSquidHurt is the squid's half of a landed hurt: ink and a glow
+// squid's 100 dark ticks only when a living attacker is remembered, and
+// false otherwise so Squid.hurtServer's callers see a refusal.
 // vanilla: Squid.hurtServer, GlowSquid.hurtServer, Squid.spawnInk
-func (m *Mob) noteSquidHurt() {
+func (m *Mob) noteSquidHurt() bool {
 	m.noteGuardianHurt()
 	m.noteShulkerHurt()
 	m.noteHorseHurt()
 	if !m.is(TypeSquid) {
-		return
+		return true
 	}
+	if m.LastAttackerID() == 0 {
+		m.squid.refused = true
+		return false
+	}
+	m.Squirt = true
 	if m.Type == TypeGlowSquid {
 		m.SetMetadataDarkTicks(100)
 	}
-	if m.retaliate != 0 {
-		m.Squirt = true
-	}
+	return true
 }
+
+// SquidRefusedHurt reports whether the last hurt call landed on the body
+// while Squid.hurtServer returned false because no living attacker was
+// remembered.
+// vanilla: Squid.hurtServer
+func (m *Mob) SquidRefusedHurt() bool { return m.squid.refused }
 
 // squidSpawnPositionOk is IN_WATER placement plus the squids' spawn rules:
 // no redstone conductor above, and water at the cell (the water block for

@@ -98,7 +98,7 @@ func (m *Mob) waterAirStep(events []MobEvent) []MobEvent {
 	m.SetMetadataAirSupply(m.AirSupply - 1)
 	if m.AirSupply <= rules.AirDrownFloor {
 		m.SetMetadataAirSupply(0)
-		if landed, soft := m.plainHurt(drownDamage, rules.DamageTypeDrown, false); landed {
+		if landed, soft := m.plainHurt(drownDamage, rules.DamageTypeDrown, false); landed || m.SquidRefusedHurt() {
 			m.noteLastDamage(rules.DamageTypeDrown)
 			events = append(events, MobEvent{Mob: m, Kind: MobBurned,
 				DamageType: rules.DamageTypeDrown, Softened: soft, NoBubble: true})

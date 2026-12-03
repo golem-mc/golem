@@ -23,6 +23,9 @@ func damageCauseOf(origin command.DamageOrigin, damageType registry.DamageType) 
 	cause := &damageCause{posOnly: causing == nil, eventPos: origin.At != nil}
 	if causing != nil {
 		cause.entityID = causing.EntityID()
+		if holder, ok := causing.(command.AttributeTarget); !ok || !holder.HasAttributes() {
+			cause.nonLiving = true
+		}
 		cause.directID = direct.EntityID() + 1
 		cause.directUUID = direct.UUID()
 		cause.killer = &rules.Killer{Name: causing.DisplayName()}
@@ -186,11 +189,12 @@ func (s *Server) hurtMobTypedTaken(w *world.World, m *entity.Mob, amount float64
 		src = *cause
 	}
 	s.pendingExploder = src.exploder
-	landed, softened := m.HurtByCommand(amount, damageType, src.entityID, src.directUUID, src.player, src.creative, src.x, src.z, hs)
+	landed, softened := m.HurtByCommand(amount, damageType, src.entityID, src.directUUID, src.player, src.creative, src.nonLiving, src.x, src.z, hs)
 	s.pendingExploder = nil // under mobsMu, which guards it
+	felt := landed || m.SquidRefusedHurt()
 	var health []byte
 	var sends []mobSend
-	if landed {
+	if felt {
 		if directType != "" {
 			m.NoteBlowDirect(directType)
 		}
@@ -201,10 +205,12 @@ func (s *Server) hurtMobTypedTaken(w *world.World, m *entity.Mob, amount float64
 	}
 	taken := healthBefore - m.Health
 	s.mobsMu.Unlock()
+	if felt {
+		s.broadcastWorld(w, protocol.IDPlayEntityMetadata, health)
+		s.sendMobSends(sends)
+	}
 	if !landed {
 		return false, 0
 	}
-	s.broadcastWorld(w, protocol.IDPlayEntityMetadata, health)
-	s.sendMobSends(sends)
 	return true, taken
 }

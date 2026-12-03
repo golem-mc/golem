@@ -227,3 +227,95 @@ func TestSquidStalagmiteLanding(t *testing.T) {
 		t.Errorf("landing damage type = %v, want stalagmite", got)
 	}
 }
+
+// readEntityData queries one NBT path on the selector and returns the formatted
+// value from commands.data.entity.query.
+func readEntityData(t *testing.T, c *servertest.Client, selector, path string) string {
+	t.Helper()
+	c.ChatCommand("data get entity " + selector + " " + path)
+	for {
+		msg, ok := protocol.ReadText(protocol.NewReader(c.ExpectPlay(protocol.IDPlaySystemChat)))
+		if !ok {
+			t.Fatal("/data get returned an unreadable chat message")
+		}
+		if msg.Translate == "commands.data.entity.query" && len(msg.With) == 2 {
+			return msg.With[1].Plain()
+		}
+	}
+}
+
+func TestSquidHurtWithoutAttackerRefuses(t *testing.T) {
+	t.Parallel()
+	srv, c := squidTests(t)
+	servertest.HoldTicks(t, srv)
+
+	id := summonSquidTagged(t, c, "minecraft:squid", protocol.EntityTypeSquid, pondCentreX, pondNorth, `{NoAI:1b,PersistenceRequired:1b}`)
+	c.Settle()
+
+	// Fresh squid with no attacker: /damage reports invulnerable, yet health drops to 9.
+	c.ChatCommand("damage @e[type=squid,limit=1] 1")
+	servertest.AwaitCommandError(t, c, "commands.damage.invulnerable")
+	if got := readEntityData(t, c, "@e[type=squid,limit=1]", "Health"); got != "9.0f" {
+		t.Errorf("fresh squid health after /damage 1 = %s, want 9.0f", got)
+	}
+
+	// After the hurt cooldown expires and a player attacks it, /damage succeeds.
+	servertest.RunTicks(t, srv, 20)
+	c.Attack(id)
+	c.Settle()
+	servertest.RunTicks(t, srv, 20)
+	c.ChatCommand("damage @e[type=squid,limit=1] 1")
+	msg, ok := protocol.ReadText(protocol.NewReader(c.ExpectPlay(protocol.IDPlaySystemChat)))
+	if !ok || msg.Translate != "commands.damage.success" {
+		t.Fatalf("after player attack, /damage returned %+v, want commands.damage.success", msg)
+	}
+
+	// Past the 100-tick attacker memory, /damage refuses again.
+	servertest.RunTicks(t, srv, 101)
+	c.ChatCommand("damage @e[type=squid,limit=1] 1")
+	servertest.AwaitCommandError(t, c, "commands.damage.invulnerable")
+}
+
+func TestGlowSquidDarkTicksRequireAttacker(t *testing.T) {
+	t.Parallel()
+	srv, c := squidTests(t)
+	servertest.HoldTicks(t, srv)
+
+	id := summonSquidTagged(t, c, "minecraft:glow_squid", protocol.EntityTypeGlowSquid, pondCentreX, pondNorth, `{NoAI:1b,PersistenceRequired:1b}`)
+	c.Settle()
+
+	c.ChatCommand("damage @e[type=glow_squid,limit=1] 1")
+	servertest.AwaitCommandError(t, c, "commands.damage.invulnerable")
+	if got := readEntityData(t, c, "@e[type=glow_squid,limit=1]", "DarkTicksRemaining"); got != "0" {
+		t.Errorf("glow squid DarkTicksRemaining after sourceless /damage = %s, want 0", got)
+	}
+
+	servertest.RunTicks(t, srv, 20)
+	c.Attack(id)
+	c.Settle()
+	if got := readEntityData(t, c, "@e[type=glow_squid,limit=1]", "DarkTicksRemaining"); got != "100" {
+		t.Errorf("glow squid DarkTicksRemaining after player attack = %s, want 100", got)
+	}
+}
+
+func TestOwnerlessArrowDeflectsOffFreshSquid(t *testing.T) {
+	t.Parallel()
+	srv, c := squidTests(t)
+	servertest.HoldTicks(t, srv)
+
+	summonSquidTagged(t, c, "minecraft:squid", protocol.EntityTypeSquid, pondCentreX, pondNorth, `{NoAI:1b,PersistenceRequired:1b}`)
+	c.ChatCommand(`summon arrow 8.5 62.4 -6.0 {Motion:[0d,0d,1.0d],NoGravity:1b}`)
+	servertest.AwaitSummonFeedback(t, c, "minecraft:arrow", "entity.minecraft.arrow")
+	c.Settle()
+
+	servertest.RunTicks(t, srv, 5)
+
+	if got := readEntityData(t, c, "@e[type=squid,limit=1]", "Health"); got == "10.0f" {
+		t.Errorf("fresh squid health after ownerless arrow hit = %s, want less than 10.0f", got)
+	}
+	// The arrow must still exist (not discarded on hit) and have reversed Z motion.
+	motionZ := readEntityData(t, c, "@e[type=arrow,limit=1]", "Motion[2]")
+	if len(motionZ) == 0 || motionZ[0] != '-' {
+		t.Errorf("ownerless arrow Motion[2] after hitting fresh squid = %q, want negative (deflected)", motionZ)
+	}
+}

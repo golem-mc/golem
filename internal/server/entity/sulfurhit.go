@@ -199,7 +199,7 @@ func (m *Mob) sulfurContactAmount(c *registry.SulfurContact) float64 {
 // sulfurBurnMob is SulfurCube.applyContactDamage on a mob the cube pushes.
 func (m *Mob) sulfurBurnMob(events []MobEvent, other *Mob) []MobEvent {
 	for _, c := range m.sulfurProf().contacts {
-		if landed, soft := other.plainHurt(m.sulfurContactAmount(c), c.DamageType, false); landed {
+		if landed, soft := other.plainHurt(m.sulfurContactAmount(c), c.DamageType, false); landed || other.SquidRefusedHurt() {
 			other.noteLastDamage(c.DamageType)
 			events = append(events, MobEvent{Mob: other, Kind: MobBurned, DamageType: c.DamageType, Softened: soft})
 		}

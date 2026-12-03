@@ -145,7 +145,7 @@ func applyLivingEffect(in *effect.Instance, typ int32, health, cap, absorption f
 // vanilla: LivingEntity.hurtServer, actuallyHurt
 func (m *Mob) effectBite(events *[]MobEvent, damageType registry.DamageType, amount float64) {
 	landed, soft := m.plainHurt(amount, damageType, false)
-	if !landed {
+	if !landed && !m.SquidRefusedHurt() {
 		return
 	}
 	m.noteLastDamage(damageType)

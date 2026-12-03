@@ -1743,6 +1743,9 @@ type Mob struct {
 		moveX, moveY, moveZ float64
 		tentacle            float64
 		pace                float64
+		// refused marks a hurt that landed in LivingEntity.hurtServer while
+		// Squid.hurtServer returned false because getLastHurtByMob was empty.
+		refused bool
 	}
 
 	// phantom is the phantom's flight mind.
@@ -3806,7 +3809,7 @@ func (m *Mob) HurtByBlast(amount float64, kx, ky, kz float64, damageType registr
 // source is a living entity, and causeID naming the blame source.
 func (m *Mob) HurtByCausedBlast(amount float64, kx, ky, kz float64, damageType registry.DamageType, creative, livingCause bool, causeID int32) {
 	m.noteWardenHurt(causeID, false)
-	if landed, _ := m.plainHurtBy(amount, damageType, creative, livingCause, hurtContext{causeID: causeID}); landed {
+	if landed, _ := m.plainHurtBy(amount, damageType, creative, livingCause, hurtContext{causeID: causeID}); landed || m.SquidRefusedHurt() {
 		m.noteLastDamage(damageType)
 	}
 	m.PushByBlast(kx, ky, kz)
@@ -3849,10 +3852,14 @@ func (m *Mob) HurtByWorld(amount float64, damageType registry.DamageType) (lande
 		}
 	}
 	if amount == 0 {
-		return m.openWindow(damageType), false
+		m.squid.refused = false
+		if !m.openWindow(damageType) {
+			return false, false
+		}
+		return m.noteSquidHurt(), false
 	}
 	landed, softened = m.plainHurt(amount, damageType, false)
-	if landed {
+	if landed || m.SquidRefusedHurt() {
 		m.noteLastDamage(damageType)
 	}
 	return landed, softened
@@ -3946,7 +3953,7 @@ func (m *Mob) HurtByFallFrom(amount float64, damageType registry.DamageType, fro
 	}
 
 	landed, soft := m.plainHurt(amount, damageType, false)
-	if !landed {
+	if !landed && !m.SquidRefusedHurt() {
 		return false
 	}
 	m.noteLastDamage(damageType)
@@ -3973,12 +3980,12 @@ func (m *Mob) HurtByFirework(amount float64, damageType registry.DamageType, cau
 // a filled sulfur cube bends its shove by the attacker's aim. Results are
 // landed and softened.
 // vanilla: DamageCommand.damage, LivingEntity.hurtServer
-func (m *Mob) HurtByCommand(amount float64, damageType registry.DamageType, causeID int32, direct uuid.UUID, causeIsPlayer, causeCreative bool, fromX, fromZ float64, from ...*HitSource) (landed, softened bool) {
+func (m *Mob) HurtByCommand(amount float64, damageType registry.DamageType, causeID int32, direct uuid.UUID, causeIsPlayer, causeCreative, causeNonLiving bool, fromX, fromZ float64, from ...*HitSource) (landed, softened bool) {
 	if causeID != 0 {
-		return m.hurtVia(amount, damageType, hurtContext{causeID: causeID, direct: direct}, causeIsPlayer, causeCreative, fromX-m.X, fromZ-m.Z, from...)
+		return m.hurtVia(amount, damageType, hurtContext{causeID: causeID, direct: direct, nonLiving: causeNonLiving}, causeIsPlayer, causeCreative, fromX-m.X, fromZ-m.Z, from...)
 	}
 	landed, softened = m.HurtByWorld(amount, damageType)
-	if landed && !softened && !damageType.InTag(registry.DamageTypeTagIDNoKnockback) {
+	if (landed || m.SquidRefusedHurt()) && !softened && !damageType.InTag(registry.DamageTypeTagIDNoKnockback) {
 		m.knockback(knockbackStrength, fromX-m.X, fromZ-m.Z)
 	}
 	return landed, softened
@@ -3995,6 +4002,7 @@ func (m *Mob) hurtByDamage(amount float64, damageType registry.DamageType, cause
 
 // hurtVia is hurtByDamage with the whole context the gate is told.
 func (m *Mob) hurtVia(amount float64, damageType registry.DamageType, ctx hurtContext, causeIsPlayer, creative bool, knX, knZ float64, from ...*HitSource) (landed, softened bool) {
+	m.squid.refused = false
 	causeID := ctx.causeID
 	if damageType.InTag(registry.DamageTypeTagIDIsProjectile) {
 		if dodges, _ := m.dodgesProjectile(damageType, creative); dodges {
@@ -4054,23 +4062,24 @@ func (m *Mob) hurtVia(amount float64, damageType registry.DamageType, ctx hurtCo
 	}
 	m.hurtByMelee = false
 	// vanilla: LivingEntity.resolveMobResponsibleForDamage; a breeze's brain answers HURT_BY instead
-	if damageType != rules.DamageTypeWindCharge || m.Type == TypeBreeze || !m.inTag(registry.EntityTypeTagIDNoAngerFromWindCharge) {
+	if !ctx.nonLiving && !damageType.InTag(registry.DamageTypeTagIDNoAnger) &&
+		(damageType != rules.DamageTypeWindCharge || m.Type == TypeBreeze || !m.inTag(registry.EntityTypeTagIDNoAngerFromWindCharge)) {
 		m.setRetaliate(causeID)
 	}
 	m.noteReinforcement(causeID)
 	m.noteLastDamage(damageType)
 	m.blowAttacker = causeID
-	m.noteSquidHurt()
+	accepted := m.noteSquidHurt()
 	if m.Health == 0 {
 		m.dies(damageType, soft)
 	}
 	if soft {
-		return true, true
+		return accepted, true
 	}
 	if !damageType.InTag(registry.DamageTypeTagIDNoKnockback) {
 		m.hitKnockback(source, knX, knZ, amount)
 	}
-	return true, false
+	return accepted, false
 }
 
 // cell is the block cell the mob's feet are in.
@@ -4333,6 +4342,7 @@ func (m *Mob) TakeStabDamage(amount float64, damageType registry.DamageType, sou
 // is false for a type in the no_knockback tag.
 func (m *Mob) takeAttack(amount float64, damageType registry.DamageType, source Player, extraKnockback float64,
 	defaultKnockback bool) (landed, softened bool) {
+	m.squid.refused = false
 	if m.dragon != nil {
 		before := m.Health
 		defer func() { m.dragonSittingDamage(before) }()
@@ -4383,7 +4393,7 @@ func (m *Mob) takeAttack(amount float64, damageType registry.DamageType, source 
 	m.NoActionTicks = 0
 	m.noteLastDamage(damageType)
 	m.blowAttacker = source.EntityID
-	m.noteSquidHurt()
+	accepted := m.noteSquidHurt()
 	if m.Health == 0 {
 		m.dies(damageType, softened)
 	}
@@ -4394,7 +4404,7 @@ func (m *Mob) takeAttack(amount float64, damageType registry.DamageType, source 
 		if extraKnockback > 0 {
 			m.knockbackFacing(source.Yaw, extraKnockback)
 		}
-		return true, true
+		return accepted, true
 	}
 	if defaultKnockback {
 		m.hitKnockback(&from, source.X-m.X, source.Z-m.Z, amount)
@@ -4402,7 +4412,7 @@ func (m *Mob) takeAttack(amount float64, damageType registry.DamageType, source 
 	if extraKnockback > 0 {
 		m.knockbackFacing(source.Yaw, extraKnockback)
 	}
-	return true, false
+	return accepted, false
 }
 
 // knockbackFacing is the attack's extra shove along the attacker's look,
@@ -4435,7 +4445,7 @@ func (m *Mob) Kill() {
 		return
 	}
 	m.InvulnTicks = 0
-	if landed, _ := m.plainHurt(killDamage, rules.DamageTypeGenericKill, false); landed {
+	if landed, _ := m.plainHurt(killDamage, rules.DamageTypeGenericKill, false); landed || m.SquidRefusedHurt() {
 		m.noteLastDamage(rules.DamageTypeGenericKill)
 	}
 }
@@ -4527,6 +4537,7 @@ func (m *Mob) plainHurt(amount float64, damageType registry.DamageType, creative
 // teleport roll.
 // vanilla: EnderMan.hurtServer
 func (m *Mob) plainHurtBy(amount float64, damageType registry.DamageType, creative, livingCause bool, ctx hurtContext) (landed, softened bool) {
+	m.squid.refused = false
 	if m.dragon != nil {
 		before := m.Health
 		defer func() { m.dragonSittingDamage(before) }()
@@ -4563,11 +4574,11 @@ func (m *Mob) plainHurtBy(amount float64, damageType registry.DamageType, creati
 	m.hurtByMelee = false
 	m.NoActionTicks = 0
 	m.resetAmbientSoundTime()
-	m.noteSquidHurt()
+	accepted := m.noteSquidHurt()
 	if m.Health == 0 {
 		m.dies(damageType, soft)
 	}
-	return true, soft
+	return accepted, soft
 }
 
 // noteLastDamage records a landed hurt's type and tick for panic.
@@ -4638,6 +4649,7 @@ func (m *Mob) HurtByMobVia(amount float64, damageType registry.DamageType, sourc
 // hurtByMob's push, when non-nil, is the point the shove points away from
 // instead of source's feet.
 func (m *Mob) hurtByMob(amount float64, damageType registry.DamageType, source *Mob, ownerID int32, direct uuid.UUID, push *[2]float64) (landed bool) {
+	m.squid.refused = false
 	if m.dragon != nil {
 		defer func(accepted bool) { landed = landed || accepted }(m.dragonAccepts(amount))
 	}
@@ -4688,16 +4700,16 @@ func (m *Mob) hurtByMob(amount float64, damageType registry.DamageType, source *
 	m.NoActionTicks = 0
 	m.noteLastDamage(damageType)
 	m.blowAttacker = source.ID
-	m.noteSquidHurt()
+	accepted := m.noteSquidHurt()
 	if m.Health == 0 {
 		m.dies(damageType, soft)
 	}
 	if soft {
-		return true
+		return accepted
 	}
 	fromX, fromZ := pushFrom()
 	m.hitKnockback(&from, fromX-m.X, fromZ-m.Z, amount)
-	return true
+	return accepted
 }
 
 // HurtByArrow is an arrow's blow: window applies, a whole blow's knockback
@@ -4730,6 +4742,7 @@ func (m *Mob) HurtByTridentFrom(amount, flightVX, flightVZ, punch float64, shoot
 
 // hurtByShot is the shared body of HurtByArrow and HurtByTrident.
 func (m *Mob) hurtByShot(amount, flightVX, flightVZ, punch float64, shooterID int32, shooterIsPlayer, shooterCreative bool, damageType registry.DamageType, from *HitSource) (landed, softened bool) {
+	m.squid.refused = false
 	if m.DragonSitting() {
 		return false, false
 	}
@@ -4780,17 +4793,21 @@ func (m *Mob) hurtByShot(amount, flightVX, flightVZ, punch float64, shooterID in
 	m.noteReinforcement(shooterID)
 	m.noteLastDamage(damageType)
 	m.blowAttacker = shooterID
-	m.noteSquidHurt()
+	accepted := m.noteSquidHurt()
 	if m.Health == 0 {
 		m.dies(damageType, soft)
 	}
 	if soft {
-		m.arrowPunch(flightVX, flightVZ, punch)
-		return true, true
+		if accepted {
+			m.arrowPunch(flightVX, flightVZ, punch)
+		}
+		return accepted, true
 	}
 	m.hitKnockback(from, -flightVX, -flightVZ, amount)
-	m.arrowPunch(flightVX, flightVZ, punch)
-	return true, false
+	if accepted {
+		m.arrowPunch(flightVX, flightVZ, punch)
+	}
+	return accepted, false
 }
 
 // arrowPunch adds Punch's push along the flight after the hurt's own,
@@ -5103,7 +5120,7 @@ func (m *Mob) stepOnBlock(w World, events []MobEvent) []MobEvent {
 // burnBite lands a contact bite through armour and the window, reporting it
 // unless the window softened it.
 func (m *Mob) burnBite(amount float64, damageType registry.DamageType, events []MobEvent) []MobEvent {
-	if landed, soft := m.plainHurt(amount, damageType, false); landed {
+	if landed, soft := m.plainHurt(amount, damageType, false); landed || m.SquidRefusedHurt() {
 		m.noteLastDamage(damageType)
 		if !soft {
 			events = append(events, MobEvent{Mob: m, Kind: MobBurned, DamageType: damageType})
@@ -5183,7 +5200,7 @@ func (m *Mob) wallStep(w World, events []MobEvent) []MobEvent {
 	if !rules.EyesInWall(w, m.X, m.Y, m.Z, m.width(), m.eyeHeight()) {
 		return events
 	}
-	if landed, soft := m.plainHurt(1, rules.DamageTypeInWall, false); landed {
+	if landed, soft := m.plainHurt(1, rules.DamageTypeInWall, false); landed || m.SquidRefusedHurt() {
 		m.noteLastDamage(rules.DamageTypeInWall)
 		if !soft {
 			events = append(events, MobEvent{Mob: m, Kind: MobBurned, DamageType: rules.DamageTypeInWall})

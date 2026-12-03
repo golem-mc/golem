@@ -748,7 +748,7 @@ func (m *Mob) crammed(w World, total, standing int, events []MobEvent) []MobEven
 	if !rules.CrammingHurt(limit, total, standing, func() int { return m.Rand.Intn(4) }) {
 		return events
 	}
-	if landed, soft := m.plainHurt(rules.CrammingDamage, rules.DamageTypeCramming, false); landed {
+	if landed, soft := m.plainHurt(rules.CrammingDamage, rules.DamageTypeCramming, false); landed || m.SquidRefusedHurt() {
 		m.noteLastDamage(rules.DamageTypeCramming)
 		events = append(events, MobEvent{Mob: m, Kind: MobBurned,
 			DamageType: rules.DamageTypeCramming, Softened: soft})
@@ -1270,6 +1270,7 @@ func (m *Mob) fallHurt(landed float64, block rules.FallEffect) (damage float64, 
 		return 0, false, false
 	}
 	hurt, soft = m.plainHurt(d, block.DamageType, false)
+	hurt = hurt || m.SquidRefusedHurt()
 	if hurt {
 		m.noteFallHurt(block.DamageType, landed)
 	}

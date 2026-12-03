@@ -62,7 +62,7 @@ func (s *Server) burstMobsLocked(mobHits []thrownMobHit, burst fireworkBurst, cl
 			rules.DamageTypeFireworks, burst.it.ownerID,
 			owner != nil, creativeClient(owner),
 			burst.x, burst.z, from)
-		if !landed {
+		if !landed && !m.SquidRefusedHurt() {
 			continue
 		}
 		hit := thrownMobHit{

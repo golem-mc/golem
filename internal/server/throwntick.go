@@ -653,7 +653,7 @@ func (s *Server) thrownHurtMob(fx *thrownEffects, tw *thrownWorld, it *thrownEnt
 	default:
 		landed, softened = m.HurtByThrown(ev.Damage, t.VX, t.VZ, t.OwnerID, player, creative, from)
 	}
-	if !landed {
+	if !landed && !m.SquidRefusedHurt() {
 		return
 	}
 	// vanilla: WitherSkull.onHitEntity heals the owner when the blow kills

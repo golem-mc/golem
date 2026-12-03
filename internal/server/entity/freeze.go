@@ -31,7 +31,7 @@ func (m *Mob) freezeStep(w World, scan *contactScan, events []MobEvent) []MobEve
 	if m.TicksFrozen < rules.FullyFrozenTicks || m.Age%rules.FreezeHurtTicks != 0 {
 		return events
 	}
-	if landed, soft := m.plainHurt(rules.FreezeHurt(false), rules.DamageTypeFreeze, false); landed {
+	if landed, soft := m.plainHurt(rules.FreezeHurt(false), rules.DamageTypeFreeze, false); landed || m.SquidRefusedHurt() {
 		m.noteLastDamage(rules.DamageTypeFreeze)
 		if !soft {
 			events = append(events, MobEvent{Mob: m, Kind: MobBurned,

@@ -397,6 +397,7 @@ func (s *Server) hurtMobPlain(w *world.World, m *entity.Mob, amount float64, dam
 		return
 	}
 	landed, softened := m.HurtByWorld(amount, damageType)
+	landed = landed || m.SquidRefusedHurt()
 	var health []byte
 	var sends []mobSend
 	if landed {
