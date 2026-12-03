@@ -99,7 +99,7 @@ func TestCachedPacketBatchWriteBoundaries(t *testing.T) {
 				if !bytes.Equal(frame, want) {
 					t.Fatalf("write %d differs from reference: got %d bytes, want %d", writes+1, len(frame), len(want))
 				}
-				if p := direct[writes]; !tc.encrypted && p != nil && &frame[0] != &p.framed[0] {
+				if p := direct[writes]; !tc.encrypted && p != nil && &frame[0] != &p.framed.Load().bytes[0] {
 					t.Fatalf("write %d copied the shared frame", writes+1)
 				}
 				writes++

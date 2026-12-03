@@ -19,9 +19,9 @@ func TestDimensionTypeRulesByType(t *testing.T) {
 	}
 	nether := NewCustomDimensionWorld(t.TempDir(), "test:nether", netherShape, NewFlatGenerator())
 	t.Cleanup(func() { _ = nether.Close() })
-	if !nether.FastLava() || !nether.WaterEvaporates() || !nether.RespawnAnchorWorks(0, 64, 0) {
+	if !nether.FastLava() || !nether.WaterEvaporates(0, 64, 0) || !nether.RespawnAnchorWorks(0, 64, 0) {
 		t.Errorf("nether-type world: fastLava=%v waterEvap=%v anchor=%v, want all true",
-			nether.FastLava(), nether.WaterEvaporates(), nether.RespawnAnchorWorks(0, 64, 0))
+			nether.FastLava(), nether.WaterEvaporates(0, 64, 0), nether.RespawnAnchorWorks(0, 64, 0))
 	}
 	if nether.PiglinsZombify() || nether.HasSkyLight() || !nether.HasCeiling() || nether.CanStartRaid() {
 		t.Errorf("nether-type world: piglins=%v skyLight=%v ceiling=%v raid=%v, want false false true false",
@@ -43,9 +43,9 @@ func TestDimensionTypeRulesByType(t *testing.T) {
 	}
 	over := NewCustomDimensionWorld(t.TempDir(), "test:over", overShape, NewFlatGenerator())
 	t.Cleanup(func() { _ = over.Close() })
-	if over.FastLava() || over.WaterEvaporates() || over.RespawnAnchorWorks(0, 64, 0) {
+	if over.FastLava() || over.WaterEvaporates(0, 64, 0) || over.RespawnAnchorWorks(0, 64, 0) {
 		t.Errorf("overworld-type world: fastLava=%v waterEvap=%v anchor=%v, want all false",
-			over.FastLava(), over.WaterEvaporates(), over.RespawnAnchorWorks(0, 64, 0))
+			over.FastLava(), over.WaterEvaporates(0, 64, 0), over.RespawnAnchorWorks(0, 64, 0))
 	}
 	if !over.PiglinsZombify() || !over.HasSkyLight() || over.HasCeiling() || !over.CanStartRaid() {
 		t.Errorf("overworld-type world: piglins=%v skyLight=%v ceiling=%v raid=%v, want true true false true",

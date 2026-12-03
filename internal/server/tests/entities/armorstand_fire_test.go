@@ -1,12 +1,69 @@
 package entities
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
 )
+
+// vanilla: Entity.baseTick, LivingEntity.aiStep, ServerChunkCache.tick
+func TestArmorStandShowsFireAfterContactTick(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		block string
+		fire  string
+	}{{"lava", "300s"}, {"campfire", "100s"}} {
+		t.Run(tc.block, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
+			servertest.HoldTicks(t, srv)
+			srv.RunLine("tick freeze")
+			srv.RunLine("setblock 5 64 5 " + tc.block)
+			c.Settle()
+			c.ChatCommand(`summon minecraft:armor_stand 5.5 64 5.5 {Glowing:1b,Tags:["firecheck"]}`)
+			stand := c.ExpectArmorStandSpawn()
+			if stand.Flags != protocol.EntityFlagGlowing {
+				t.Fatalf("spawn flags = %#x, want glowing without fire", stand.Flags)
+			}
+
+			step := func() []uint8 {
+				t.Helper()
+				srv.RunLine("tick step 1")
+				// One game step, then one frozen tick for the tracker.
+				var flags []uint8
+				c.ReadTicks(srv, 2, func(id int32, data []byte) bool {
+					if id != protocol.IDPlayEntityMetadata {
+						return false
+					}
+					r := protocol.NewReader(data)
+					if r.ReadVarInt() != stand.EntityID {
+						return false
+					}
+					if value, ok := servertest.ReadEntityFlags(r); ok {
+						flags = append(flags, value)
+					}
+					return false
+				})
+				return flags
+			}
+			flags := step()
+			fire := standCommandText(t, c, "data get entity @e[tag=firecheck,limit=1] Fire", "commands.data.entity.query").With[1].Plain()
+			if fire != tc.fire {
+				t.Errorf("Fire after contact = %s, want %s", fire, tc.fire)
+			}
+			if len(flags) != 0 {
+				t.Fatalf("flags after contact = %#x, want no update with the game frozen", flags)
+			}
+			want := []uint8{protocol.EntityFlagGlowing | protocol.EntityFlagOnFire}
+			if flags := step(); !slices.Equal(flags, want) {
+				t.Fatalf("flags after the next step = %#x, want %#x", flags, want)
+			}
+		})
+	}
+}
 
 // vanilla: BaseFireBlock.entityInside, ArmorStand.hurtServer
 func TestArmorStandZeroBurningTimeInFire(t *testing.T) {

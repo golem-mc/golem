@@ -150,8 +150,8 @@ func (c *client) handleUseBucket(hand int32) bool {
 // pourBucket places the fluid source where the ray stops: in the hit cell
 // if rules.CanPlaceLiquid accepts it, else beyond the face the ray entered,
 // waterlogging that cell when it accepts the water.
-// A target already holding that source still empties the hand. Where the
-// dimension evaporates water, that happens instead.
+// The hand still empties if the target already holds that source or
+// evaporates the water.
 // vanilla: BucketItem.use, BucketItem.emptyContents
 func (c *client) pourBucket(w *world.World, pour fluidKind, fx, fy, fz, dx, dy, dz float64, hand int32, held protocol.ItemStack) bool {
 	hit, ok := w.ClipBlocks(fx, fy, fz, dx, dy, dz, nil)
@@ -197,7 +197,8 @@ func (c *client) pourBucket(w *world.World, pour fluidKind, fx, fy, fz, dx, dy, 
 	}
 	// Where water evaporates, the source never lands: the hiss plays and the
 	// hand still empties. vanilla: BucketItem.emptyContents
-	if pour.block == registry.BlockWater && w.WaterEvaporates() {
+	evaporates := pour.block == registry.BlockWater && w.WaterEvaporates(nx, ny, nz)
+	if evaporates {
 		c.srv.evaporateWater(w, nx, ny, nz, c)
 	} else if old != state {
 		if !hitBlock {
@@ -217,7 +218,7 @@ func (c *client) pourBucket(w *world.World, pour fluidKind, fx, fy, fz, dx, dy, 
 	// vanilla: BucketItem.use, MobBucketItem.checkExtraContent
 	if c.srv.releaseBucketMob(c.dimension(), held, nx, ny, nz) {
 		c.gameEventAtCell(rules.GameEventEntityPlace, nx, ny, nz)
-	} else if pour.block != registry.BlockWater || !w.WaterEvaporates() {
+	} else if !evaporates {
 		// vanilla: BucketItem.playEmptySound; not reached where water evaporates
 		c.gameEventAtCell(rules.GameEventFluidPlace, nx, ny, nz)
 	}
@@ -228,10 +229,8 @@ func (c *client) pourBucket(w *world.World, pour fluidKind, fx, fy, fz, dx, dy, 
 	return true
 }
 
-// evaporateWater is the nether's water pour: no source, just the
-// extinguish hiss from the cell and eight large smoke at its corner, which
-// everyone sees. except is the pourer whose client played the hiss, nil for
-// everyone. vanilla: BucketItem.emptyContents
+// evaporateWater sends the hiss and smoke. except is the pourer whose client
+// played the hiss, nil for a dispenser. vanilla: BucketItem.emptyContents
 func (s *Server) evaporateWater(w *world.World, x, y, z int32, except *client) {
 	s.broadcastSoundIDExcept(w, except,
 		registry.SoundBlockFireExtinguish, protocol.SoundCategoryBlock,
@@ -273,7 +272,7 @@ func (s *Server) pourFluidAt(w *world.World, x, y, z int32, fluid fluidKind, eve
 	if !same && !ownCell && !rules.CanBeReplacedByFluid(old) {
 		return false
 	}
-	if fluid.block == registry.BlockWater && w.WaterEvaporates() {
+	if fluid.block == registry.BlockWater && w.WaterEvaporates(x, y, z) {
 		s.evaporateWater(w, x, y, z, nil)
 		return true
 	}

@@ -7,7 +7,6 @@ import (
 
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
@@ -16,20 +15,6 @@ import (
 // body and has its count sent again as Set Entity Metadata. These watch a
 // second client, whose view is where a body left drawn by a silent take
 // would stay.
-
-// absorbedItemWatcher enters two players and stops the tick loop, so the
-// hopper's turn is driven by hand. The first is the placer, the second the
-// watcher whose wire the tests read.
-func absorbedItemWatcher(t *testing.T) (*server.Server, *servertest.Client, *servertest.Client) {
-	t.Helper()
-	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
-	placer := connect().Join("Placer")
-	watcher := connect().Join("Watcher")
-	placer.Settle()
-	watcher.Settle()
-	srv.StopTick()
-	return srv, placer, watcher
-}
 
 // removeEntitiesContain reports whether a Remove Entities packet takes the
 // entity named.
@@ -43,13 +28,21 @@ func removeEntitiesContain(data []byte, id int32) bool {
 	return false
 }
 
-// TestAHopperRemovesAnAbsorbedItemForItsWatchers stands a single dirt on a
-// hopper's mouth and ticks it once: the stack goes into the hopper, and the
-// watcher is told the item entity is gone rather than left drawing a copy on
-// top of the hopper.
+// TestAHopperRemovesAnAbsorbedItemForItsWatchers ticks a hopper with a drop
+// in its mouth and checks removal against each client's view of the drop.
 func TestAHopperRemovesAnAbsorbedItemForItsWatchers(t *testing.T) {
 	t.Parallel()
-	srv, placer, watcher := absorbedItemWatcher(t)
+	cfg := servertest.BlockTestConfig()
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	srv, connect := servertest.Start(t, cfg)
+	placer := connect().Join("Placer")
+	watcher := connect().Join("Watcher")
+	distant := connect().Join("Distant")
+	srv.StopTick()
+	srv.RunLine("tp Distant 256.5 64 0.5")
+	if got := servertest.ExpectTeleport(t, distant); got.X != 256.5 {
+		t.Fatalf("the distant player teleported to %+v, want x=256.5", got)
+	}
 
 	if !srv.PlaceContainer(4, 64, 0, "minecraft:hopper") {
 		t.Fatal("the hopper would not stand")
@@ -58,24 +51,28 @@ func TestAHopperRemovesAnAbsorbedItemForItsWatchers(t *testing.T) {
 	if itemID == 0 {
 		t.Fatal("the item entity did not spawn")
 	}
-	watcher.ExpectDroppedItem()
-	placer.ExpectDroppedItem()
+	spawned := servertest.PacketAbout(itemID, protocol.IDPlaySpawnEntity)
+	for _, viewer := range []*servertest.Client{watcher, placer} {
+		if !viewer.ReadTicks(srv, 0, spawned) {
+			t.Fatalf("a nearby player did not see item %d spawn", itemID)
+		}
+	}
+	distant.ExpectNoneWithinTicks(srv, 0, spawned)
 
 	servertest.TickBlockEntitiesByHand(srv, 1)
 
 	if got := srv.InventoryAt(4, 64, 0); servertest.NothingIn(got) || got[0].Count != 1 {
 		t.Fatalf("the hopper holds %+v, want the absorbed dirt", got)
 	}
-	gone := false
-	watcher.ReadTicks(srv, 0, func(id int32, data []byte) bool {
-		if id == protocol.IDPlayRemoveEntities && removeEntitiesContain(data, itemID) {
-			gone = true
-		}
-		return gone
-	})
-	if !gone {
-		t.Errorf("the watcher was never told the absorbed item %d is gone", itemID)
+	removed := func(id int32, data []byte) bool {
+		return id == protocol.IDPlayRemoveEntities && removeEntitiesContain(data, itemID)
 	}
+	for _, viewer := range []*servertest.Client{watcher, placer} {
+		if !viewer.ReadTicks(srv, 0, removed) {
+			t.Errorf("a nearby player was never told the absorbed item %d is gone", itemID)
+		}
+	}
+	distant.ExpectNoneWithinTicks(srv, 0, removed)
 	if got := srv.ItemsInDimension(world.DimensionName); len(got) != 0 {
 		t.Errorf("the world still holds %+v, want the item absorbed", got)
 	}

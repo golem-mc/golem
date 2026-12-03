@@ -25,7 +25,7 @@ func (p *Physics) spongeChanged(x, y, z int32, block registry.Block, placed bool
 		p.spongeAbsorb(x, y, z, !placed, changes)
 		return true
 	case registry.BlockWetSponge:
-		if placed && p.w.WaterEvaporates() {
+		if placed && p.w.WaterEvaporates(x, y, z) {
 			p.setShaped(x, y, z, registry.BlockSponge.DefaultState(), changes)
 			p.effects = append(p.effects,
 				Effect{LevelEvent: 2009, X: x, Y: y, Z: z},

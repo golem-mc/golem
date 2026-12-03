@@ -3,6 +3,7 @@ package protocol
 import (
 	"slices"
 	"sync"
+	"sync/atomic"
 )
 
 // CachedPacket owns an immutable payload and shares its framed form between
@@ -12,9 +13,13 @@ type CachedPacket struct {
 	id   int32
 	data []byte
 
-	mu        sync.Mutex
+	mu     sync.Mutex // Serializes cache misses.
+	framed atomic.Pointer[cachedFrame]
+}
+
+type cachedFrame struct {
 	threshold int
-	framed    []byte
+	bytes     []byte
 }
 
 // NewCachedPacket takes ownership of data; callers must not change it.
@@ -27,10 +32,15 @@ func (p *CachedPacket) Data() []byte { return p.data }
 
 // frame returns immutable bytes before encryption, which remains per connection.
 func (p *CachedPacket) frame(c *Conn) ([]byte, error) {
+	threshold := c.threshold
+	if cached := p.framed.Load(); cached != nil && cached.threshold == threshold {
+		return cached.bytes, nil
+	}
+
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.framed != nil && p.threshold == c.threshold {
-		return p.framed, nil
+	if cached := p.framed.Load(); cached != nil && cached.threshold == threshold {
+		return cached.bytes, nil
 	}
 	f := frames.Get().(*frame)
 	defer frames.Put(f)
@@ -38,8 +48,9 @@ func (p *CachedPacket) frame(c *Conn) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	p.framed, p.threshold = slices.Clone(packet), c.threshold
-	return p.framed, nil
+	cached := &cachedFrame{threshold: threshold, bytes: slices.Clone(packet)}
+	p.framed.Store(cached)
+	return cached.bytes, nil
 }
 
 // WriteCachedPacket writes a shared packet using this connection's compression
