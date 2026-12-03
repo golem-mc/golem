@@ -302,9 +302,20 @@ func TestBiomeMobEnvironment(t *testing.T) {
 	c.ChatCommand("execute in " + dimension + " run tp @s 0.5 64 0.5")
 	c.ExpectWithinTicks(srv, 200, protocol.IDPlayRespawn)
 	servertest.AwaitChunksSettled(t, srv)
+	servertest.UntilTicks(t, srv, 200, "both biome pens' chunks", func() bool {
+		return srv.ChunkLoadedInDimension(dimension, 12, 8) && srv.ChunkLoadedInDimension(dimension, 20, 8)
+	})
 	c.ChatCommand("weather clear")
 	c.ChatCommand("fillbiome 16 64 0 31 67 15 minecraft:meadow")
-	c.Settle()
+	if !c.ReadTicks(srv, 0, func(id int32, data []byte) bool {
+		if id != protocol.IDPlaySystemChat {
+			return false
+		}
+		msg, ok := protocol.ReadText(protocol.NewReader(data))
+		return ok && msg.Translate == "commands.fillbiome.success.count"
+	}) {
+		t.Fatal("the control biome was not painted")
+	}
 
 	const zombie = "minecraft:zombie"
 	const piglin = "minecraft:piglin"
