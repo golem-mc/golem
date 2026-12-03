@@ -3,6 +3,8 @@ package entity
 import (
 	"math"
 	"math/rand"
+
+	"github.com/golem-mc/golem/registry"
 )
 
 // The cube mobs (AbstractCubeMob): slime and magma cube. Box, health, pace
@@ -41,6 +43,9 @@ func (m *Mob) SetSize(size int, full bool) {
 		}
 	}
 	m.syncMaxHealth()
+	if m.attrs != nil {
+		m.attrs.SetBase(registry.AttributeMovementSpeed, m.cubePace())
+	}
 	if full || m.Health > m.MaxHealth {
 		m.SetMetadataHealth(m.MaxHealth)
 	}
@@ -237,7 +242,7 @@ func (m *Mob) cubeMoveStep() bool {
 	c.wanted = false
 	yaw := float64(m.Yaw) * math.Pi / 180
 	m.walk.dirX, m.walk.dirZ = -math.Sin(yaw), math.Cos(yaw)
-	speed := c.speedMod * m.cubePace()
+	speed := c.speedMod * m.attrOr(registry.AttributeMovementSpeed, m.cubePace())
 	if !m.OnGround {
 		m.walk.speed = speed
 		return false
