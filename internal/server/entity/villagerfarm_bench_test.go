@@ -35,3 +35,22 @@ func BenchmarkMobsTickFarm(b *testing.B) {
 		mobs.Tick(w, nil, nil)
 	}
 }
+
+func BenchmarkFarmerWorkComposter(b *testing.B) {
+	w := newTestWorld()
+	at := Waypoint{1, 64, 0}
+	ready, _ := registry.WithInt(registry.BlockComposter.DefaultState(), registry.PropLevel, 8)
+	w.set(at.X, at.Y, at.Z, ready)
+	m := NewMob(TypeVillager, 1, 0.5, 64, 0.5, 1)
+	m.Villager.Profession = "minecraft:farmer"
+	wheat := protocol.ItemStack{ItemID: int32(registry.ItemWheat), Count: 64}
+	for i := range m.barter.Inventory {
+		m.barter.Inventory[i] = wheat
+	}
+	inventory := m.barter.Inventory
+	b.ReportAllocs()
+	for b.Loop() {
+		m.barter.Inventory = inventory
+		m.Farm(w, FarmCompost, at)
+	}
+}

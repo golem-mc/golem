@@ -1,6 +1,8 @@
 package mobs
 
 import (
+	"math"
+	"strings"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -84,4 +86,50 @@ func TestAWorkingVillagerGrowsACropWithBoneMeal(t *testing.T) {
 		}
 	}
 	t.Fatalf("bone meal particles=%v, crop=%d", particles, srv.BlockAt(5, 64, 0))
+}
+
+func TestFarmerSurplusBread(t *testing.T) {
+	t.Parallel()
+	const wheat = `{id:"minecraft:wheat",count:64}`
+	srv, c, _ := farmYard(t, strings.Repeat(wheat+",", 7)+wheat, "8", 1)
+	c.ChatCommand("attribute @e[type=minecraft:villager,limit=1] minecraft:movement_speed base set 0")
+	servertest.AwaitSystemChatSaying(t, c, "commands.attribute.base_value.set.success")
+
+	pending := make(map[int32]servertest.ItemDrop)
+	var bread, meal servertest.ItemDrop
+	if !c.ReadTicks(srv, 600, func(id int32, data []byte) bool {
+		switch id {
+		case protocol.IDPlaySpawnEntity:
+			if drop := servertest.ParseItemSpawn(data); drop.EntityID != 0 {
+				pending[drop.EntityID] = drop
+			}
+		case protocol.IDPlayEntityMetadata:
+			r := protocol.NewReader(data)
+			entityID := r.ReadVarInt()
+			drop, ok := pending[entityID]
+			if !ok {
+				return false
+			}
+			entries, ok := servertest.ReadMetadata(r)
+			if item := servertest.MetaOf(entries, protocol.MetadataIndexItemSlot); ok && item != nil {
+				delete(pending, entityID)
+				drop.Stack = item.SlotVal
+				switch registry.Item(drop.Stack.ItemID) {
+				case registry.ItemBread:
+					bread = drop
+				case registry.ItemBoneMeal:
+					meal = drop
+				}
+			}
+		}
+		return bread.EntityID != 0 && meal.EntityID != 0
+	}) {
+		t.Fatalf("farmer did not drop both items: bread=%+v bone meal=%+v", bread, meal)
+	}
+	if bread.Stack.Count != 3 || bread.X != 5.5 || bread.Y != 64.5 || bread.Z != 0.5 {
+		t.Errorf("bread spawn = %d at (%g, %g, %g), want 3 at (5.5, 64.5, 0.5)", bread.Stack.Count, bread.X, bread.Y, bread.Z)
+	}
+	if meal.Stack.Count != 1 || meal.Y != 65.01 || math.Abs(meal.X-6.5) > 0.35 || math.Abs(meal.Z-0.5) > 0.35 {
+		t.Errorf("bone meal spawn = %d at (%g, %g, %g), want 1 above the composter at (6, 64, 0)", meal.Stack.Count, meal.X, meal.Y, meal.Z)
+	}
 }
