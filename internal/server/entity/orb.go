@@ -93,6 +93,8 @@ const (
 	// OrbMeltedSnow: a burning orb was put out in the powder snow at X, Y, Z,
 	// which breaks.
 	OrbMeltedSnow
+	// OrbMerged means this step absorbed another orb.
+	OrbMerged
 )
 
 // OrbEvent is one event out of an orb's tick. The Collector rides only an
@@ -324,6 +326,7 @@ func (o *Orb) Step(w World, players []OrbPlayer, near func(*Orb) []*Orb) []OrbEv
 				o.Age = other.Age
 			}
 			other.Dead = true
+			events = append(events, OrbEvent{Kind: OrbMerged})
 		}
 	}
 

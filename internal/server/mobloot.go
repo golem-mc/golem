@@ -172,6 +172,7 @@ func (s *Server) tickMobLoot() {
 			shrunk = append(shrunk, update)
 		} else {
 			t.it.item.Dead = true
+			s.itemHasDead = true
 			t.consumed = true
 		}
 		t.thrower = t.it.thrower

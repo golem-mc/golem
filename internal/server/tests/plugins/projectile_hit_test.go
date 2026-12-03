@@ -24,20 +24,24 @@ func TestPluginProjectileHitEvent(t *testing.T) {
 			e.SetCancelled(cancel)
 		})
 	})
-	id := srv.SpawnMob("minecraft:cow", 4.5, 64, 4.5)
+	id := srv.SpawnMob("minecraft:cow", 17.5, 64, 4.5)
 	c.ExpectMobSpawn(protocol.EntityTypeCow)
 	srv.SetMobNoAI(id)
-	srv.ShootArrow(10.5, 65, 4.5, -2, 0, 0)
-	for range 12 {
-		srv.RunTick()
-	}
+	srv.ShootArrow(15.5, 65, 4.5, 4, 0, 0)
+	srv.RunTick()
 	if asked == 0 {
 		t.Fatal("the hit was not put to listeners")
+	}
+	if err := srv.ChunkIndexDrift(); err != nil {
+		t.Fatal(err)
+	}
+	for range 11 {
+		srv.RunTick()
 	}
 	if got := mobHealth(t, srv, id); got != 10 {
 		t.Errorf("a cancelled hit took health: %v", got)
 	}
 	cancel = false
-	srv.ShootArrow(10.5, 65, 4.5, -2, 0, 0)
+	srv.ShootArrow(15.5, 65, 4.5, 4, 0, 0)
 	ticksUntil(t, srv, "the allowed hit", func() bool { return mobHealth(t, srv, id) < 10 })
 }

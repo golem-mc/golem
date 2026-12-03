@@ -422,6 +422,9 @@ func (s *Server) stepArrow(fx *arrowEffects, in *arrowTickInputs, hv *arrowHangi
 	it.arrow.BindLoot = nil
 	if asking {
 		if ask, held := s.arrowHitAskOf(it, &bodies, before.HitAllowed, events); held {
+			// Rewind the filing as well if the speculative step crossed a chunk.
+			it.arrow.SetPos(before.X, before.Y, before.Z)
+			before.Filing = it.arrow.Filing
 			*it.arrow = before
 			it.arrow.RandSrc.Rewind(rollMark)
 			fx.hitAsks = append(fx.hitAsks, ask)

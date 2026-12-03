@@ -516,6 +516,7 @@ func (s *Server) notifyItemsAbsorbed(w *world.World, taken, shrunk []*itemEntity
 		updates []itemMetadataUpdate
 	)
 	s.itemsMu.Lock()
+	s.itemHasDead = s.itemHasDead || len(taken) != 0
 	for _, it := range taken {
 		removes = append(removes, it.item.ID)
 		s.entityDestroyed(it.uuid)
