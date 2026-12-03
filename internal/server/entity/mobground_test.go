@@ -15,11 +15,11 @@ func TestMoveWithoutVerticalMotionClearsGround(t *testing.T) {
 		m := NewMob(TypePig, 1, 0.5, 64, 0.5, 1)
 		m.OnGround, m.GroundGuess = true, true
 		m.Age = tc.age
-		m.move(w, 0.45, 0, 0)
+		m.move(w, nil, 0.45, 0, 0)
 		if m.OnGround != tc.want {
 			t.Errorf("age %d: OnGround = %v after a level move, want %v", tc.age, m.OnGround, tc.want)
 		}
-		m.move(w, 0.45, -0.0784, 0)
+		m.move(w, nil, 0.45, -0.0784, 0)
 		if !m.OnGround {
 			t.Errorf("age %d: a falling move onto stone left the mob airborne", tc.age)
 		}

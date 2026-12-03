@@ -108,7 +108,7 @@ func TestMobWaterSlowDown(t *testing.T) {
 				t.Fatal("mob must start in water")
 			}
 			m.VX, m.VY, m.VZ = 1, 0, -0.5
-			m.travelInWater(w, mobGravity, true, m.Y)
+			m.travelInWater(w, nil, mobGravity, true, m.Y)
 			want := float64(float32(tc.want)) // the drag is a float
 			if !closeEnough(m.VX, want) || !closeEnough(m.VZ, -0.5*want) {
 				t.Errorf("horizontal velocity = (%v, %v), want (%v, %v)", m.VX, m.VZ, want, -0.5*want)
@@ -154,7 +154,7 @@ func TestWaterMovementEfficiencyAndDolphinsGraceSpeedAMobInWater(t *testing.T) {
 		if !m.InWater() {
 			t.Fatal("the zombie must start in water")
 		}
-		m.travelInWater(w, mobGravity, true, m.Y)
+		m.travelInWater(w, nil, mobGravity, true, m.Y)
 		return math.Hypot(m.VX, m.VZ)
 	}
 	for _, tc := range []struct {

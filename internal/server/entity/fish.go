@@ -212,7 +212,7 @@ func (m *Mob) fishMoveStep(t *tickView) []MobEvent {
 	}
 	if !m.InWater() {
 		events = m.fishFlop(events)
-		return m.step(t.w, events)
+		return m.step(t.w, &t.contacts, events)
 	}
 
 	n := &m.navOf().nav
@@ -247,7 +247,7 @@ func (m *Mob) fishMoveStep(t *tickView) []MobEvent {
 		m.VZ += push * cos
 	}
 	px, pz := m.X, m.Z
-	m.move(t.w, m.VX, m.VY, m.VZ)
+	m.move(t.w, &t.contacts, m.VX, m.VY, m.VZ)
 	events = m.swimSound(t.w, math.Hypot(m.X-px, m.Z-pz), events)
 	m.VX, m.VY, m.VZ = m.VX*0.9, m.VY*0.9-0.005, m.VZ*0.9
 	return events

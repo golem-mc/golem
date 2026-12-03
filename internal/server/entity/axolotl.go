@@ -451,19 +451,19 @@ func (m *Mob) smoothSwimMoveControl(w World, waterModifier, landModifier float64
 	return speed, up
 }
 
-func (m *Mob) axolotlTravelInWater(w World) {
+func (m *Mob) axolotlTravelInWater(w World, scan *contactScan) {
 	speed := m.axolotl.speed
 	if m.NoAI || m.PlayingDead() || speed <= 0 {
 		speed = 0
 	}
-	m.smoothSwimTravel(w, speed, m.axolotl.up)
+	m.smoothSwimTravel(w, scan, speed, m.axolotl.up)
 }
 
 // smoothSwimTravel applies swimming input and water drag.
 // vanilla: LivingEntity.travelInWater, LivingEntity.aiStep input damping
-func (m *Mob) smoothSwimTravel(w World, speed, up float64) {
+func (m *Mob) smoothSwimTravel(w World, scan *contactScan, speed, up float64) {
 	m.smoothSwimTravelInput(speed, up)
-	m.move(w, m.VX, m.VY, m.VZ)
+	m.move(w, scan, m.VX, m.VY, m.VZ)
 	m.VX, m.VY, m.VZ = m.VX*0.9, m.VY*0.9, m.VZ*0.9
 }
 

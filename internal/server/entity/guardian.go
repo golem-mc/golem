@@ -522,7 +522,7 @@ func (m *Mob) guardianMoveStep(t *tickView) []MobEvent {
 	}
 
 	if !m.InWater() {
-		return m.step(t.w, events)
+		return m.step(t.w, &t.contacts, events)
 	}
 	// moveRelative(0.1, (0, 0, speed)): Mob.setSpeed also sets the forward
 	// input.
@@ -530,7 +530,7 @@ func (m *Mob) guardianMoveStep(t *tickView) []MobEvent {
 	sin, cos := math.Sincos(float64(m.Yaw) * math.Pi / 180)
 	m.VX -= forward * sin
 	m.VZ += forward * cos
-	m.move(t.w, m.VX, m.VY, m.VZ)
+	m.move(t.w, &t.contacts, m.VX, m.VY, m.VZ)
 	m.VX, m.VY, m.VZ = m.VX*0.9, m.VY*0.9, m.VZ*0.9
 	if !g.moving && m.TargetID == 0 {
 		m.VY -= 0.005

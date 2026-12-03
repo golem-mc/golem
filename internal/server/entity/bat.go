@@ -56,7 +56,7 @@ func (m *Mob) batMoveStep(t *tickView) []MobEvent {
 		m.batHang()
 		return events
 	}
-	events = m.step(t.w, events)
+	events = m.step(t.w, &t.contacts, events)
 	if m.Resting {
 		m.batHang()
 		return events
