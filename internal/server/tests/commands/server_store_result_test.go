@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"bytes"
 	"strconv"
 	"testing"
 
@@ -95,4 +96,54 @@ func TestExperienceResults(t *testing.T) {
 		{"experience set @a 2 levels", "2"},
 		{"experience add @s 1 levels", "1"},
 	})
+
+	c.ChatCommand("scoreboard objectives add audit dummy")
+	notFoundMsg := servertest.CommandErrorMessageForTest("argument.entity.notfound.player")
+	cases := []struct {
+		cmd          string
+		wantScore    int64
+		wantNotFound int
+	}{
+		{"xp add @a[tag=missing] 1 points", 0, 1},
+		{"experience set @a[tag=missing] 1 levels", 0, 1},
+		{"xp add @s 0 points", 1, 0},
+		{"experience set @s 1 levels", 1, 0},
+	}
+	for _, tc := range cases {
+		c.ChatCommand("scoreboard players set lookup audit 7")
+		c.ChatCommand("execute store success score lookup audit run " + tc.cmd)
+		c.ChatCommand("scoreboard players get lookup audit")
+		var gotScore int64
+		var gotResult bool
+		var notFound int
+		c.ReadTicks(srv, 0, func(id int32, data []byte) bool {
+			if id != protocol.IDPlaySystemChat {
+				return false
+			}
+			if bytes.Equal(data, notFoundMsg) {
+				notFound++
+				return false
+			}
+			r := protocol.NewReader(data)
+			text, ok := protocol.ReadText(r)
+			if !ok || r.Err() != nil {
+				return false
+			}
+			if text.Translate == "commands.scoreboard.players.get.success" && len(text.With) >= 2 && text.With[1].Number != nil {
+				gotScore = *text.With[1].Number
+				gotResult = true
+				return true
+			}
+			return false
+		})
+		if !gotResult {
+			t.Fatalf("%q: no scoreboard players get response", tc.cmd)
+		}
+		if gotScore != tc.wantScore {
+			t.Errorf("%q stored success %d, want %d", tc.cmd, gotScore, tc.wantScore)
+		}
+		if notFound != tc.wantNotFound {
+			t.Errorf("%q sent %d not-found errors, want %d", tc.cmd, notFound, tc.wantNotFound)
+		}
+	}
 }
