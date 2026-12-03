@@ -833,7 +833,7 @@ func (s *Server) putBodyRiders(tag nbt.CompoundTag, identity uuid.UUID) {
 	if len(mobs) > 0 {
 		s.mobsMu.Lock()
 		for _, m := range mobs {
-			nested = append(nested, mobTagIn(m, nil))
+			nested = append(nested, mobPassengerTag(m, nil, commandEntityTag))
 		}
 		s.mobsMu.Unlock()
 	}

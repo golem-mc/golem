@@ -79,21 +79,23 @@ func projectileBubblePush(w World, x, y, z int32, state uint16, from AABB, dx, d
 // projectileBubbleSpeed is a projectile's vertical speed after a precise
 // contact with the column cell (x, y, z).
 func projectileBubbleSpeed(w World, x, y, z int32, drag bool, vy float64, clamped bool, spots *[]bubbleSpot) float64 {
-	if bubbleSurfaceAt(w, x, y, z) {
+	surface := bubbleSurfaceAt(w, x, y, z)
+	if surface {
 		*spots = append(*spots, bubbleSpot{x, y, z})
-		switch {
-		case clamped:
-			return rules.BubbleColumnAboveSpeed(vy, drag)
-		case drag:
-			return vy - 0.03
-		}
-		return vy + 0.1
 	}
+	return bubbleColumnSpeed(vy, drag, surface, clamped)
+}
+
+func bubbleColumnSpeed(vy float64, drag, surface, clamped bool) float64 {
 	switch {
+	case clamped && surface:
+		return rules.BubbleColumnAboveSpeed(vy, drag)
 	case clamped:
 		return rules.BubbleColumnInsideSpeed(vy, drag)
 	case drag:
 		return vy - 0.03
+	case surface:
+		return vy + 0.1
 	}
 	return vy + 0.06
 }
@@ -101,36 +103,36 @@ func projectileBubbleSpeed(w World, x, y, z int32, drag bool, vy float64, clampe
 // bubbleSpot is the cell of a column whose surface a body rides.
 type bubbleSpot struct{ x, y, z int32 }
 
-// bubbleColumnContact moves the mob with the columns its move from (fx, fy,
-// fz) swept; inside one below the surface its fall is cleared. Only a
-// precise contact counts, and it lands on the speed the move left.
-// vanilla: Entity.applyEffectsFromBlocks, BubbleColumnBlock.entityInside
 func (m *Mob) bubbleColumnContact(w World, scan *contactScan, fx, fy, fz float64, events []MobEvent) []MobEvent {
-	end := m.mobBox()
-	reach := end.Union(end.moved(fx-m.X, fy-m.Y, fz-m.Z))
-	if !scan.touches(w, reach, contactBubbleColumn) {
-		return events
-	}
 	hw := m.width() / 2
 	rel := AABB{-hw, 0, -hw, hw, m.height(), hw}
 	move := bodyMove{fx: fx, fy: fy, fz: fz, tx: m.X, ty: m.Y, tz: m.Z, ax: m.X - fx, az: m.Z - fz, axisSplit: true}
-	var spots []bubbleSpot
-	walkInside(w, []bodyMove{move}, rel, func(x, y, z int32, state uint16, _ int, from AABB, dx, dy, dz float64) bool {
-		vy, ok := projectileBubblePush(w, x, y, z, state, from, dx, dy, dz, m.VY, true, &spots)
-		if !ok {
-			return true
-		}
-		m.VY = vy
-		if len(spots) == 0 {
-			m.FallDistance = 0
-		}
-		for _, p := range spots {
-			events = append(events, MobEvent{Mob: m, Kind: MobBubbleSurface, X: float64(p.x), Y: float64(p.y), Z: float64(p.z)})
-		}
-		spots = spots[:0]
-		return true
+	livingBubbleColumnContact(w, scan, rel, move, &m.VY, &m.FallDistance, func(x, y, z int32) {
+		events = append(events, MobEvent{Mob: m, Kind: MobBubbleSurface, X: float64(x), Y: float64(y), Z: float64(z)})
 	})
 	return events
+}
+
+// vanilla: BubbleColumnBlock.entityInside, Entity.onInsideBubbleColumn
+func livingBubbleColumnContact(w World, scan *contactScan, rel AABB, move bodyMove, vy, fallDistance *float64, splash func(x, y, z int32)) {
+	reach := rel.moved(move.tx, move.ty, move.tz).Union(rel.moved(move.fx, move.fy, move.fz))
+	if !scan.touches(w, reach, contactBubbleColumn) {
+		return
+	}
+	walkInside(w, []bodyMove{move}, rel, func(x, y, z int32, state uint16, _ int, from AABB, dx, dy, dz float64) bool {
+		drag, ok := rules.BubbleColumnDrag(state)
+		if !ok || !preciseContact(x, y, z, from, dx, dy, dz) {
+			return true
+		}
+		surface := bubbleSurfaceAt(w, x, y, z)
+		*vy = bubbleColumnSpeed(*vy, drag, surface, true)
+		if surface {
+			splash(x, y, z)
+		} else {
+			*fallDistance = 0
+		}
+		return true
+	})
 }
 
 const (

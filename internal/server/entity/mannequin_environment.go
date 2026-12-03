@@ -13,18 +13,23 @@ import (
 
 // EnvironmentStep advances the environment even when travel is disabled.
 // vanilla: Entity.baseTick, LivingEntity.baseTick, tickEffects, aiStep
-func (m *Mannequin) EnvironmentStep(w World, hurt func(float64, registry.DamageType)) (drowned, extinguished bool) {
+func (m *Mannequin) EnvironmentStep(w World, from player.Position, hurt func(float64, registry.DamageType), splash func(x, y, z int32)) (drowned, extinguished bool) {
 	m.Age++
 	if m.Dead || m.Dying() {
 		return
 	}
-	_, height := m.Dimensions()
-	box := NewAABB(m.BlastBox())
+	width, height := m.Dimensions()
+	hw := width / 2
+	rel := AABB{-hw, 0, -hw, hw, height, hw}
+	box := rel.moved(m.X, m.Y, m.Z)
 	// Step already read the fluids for a travelling body.
 	if m.Immovable {
 		updateFluid(w, box, m.X, m.Y+height*0.85, m.Z, true, &m.water, &m.lava)
 	}
 	var scan contactScan
+	if m.OnGround {
+		livingHotFloorContact(rules.OnPos(w, m.X, m.Y, m.Z, hw), false, m.EnchEquipment, hurt)
+	}
 	if scan.touches(w, box, contactFire) {
 		livingFireContact(w, box, &m.FireTicks, func(ticks int, x, y, z int32) {
 			m.IgniteForTicksBy(ticks, CombustSource{HasBlock: true, X: x, Y: y, Z: z})
@@ -33,6 +38,7 @@ func (m *Mannequin) EnvironmentStep(w World, hurt func(float64, registry.DamageT
 	if m.FireTicks != 0 {
 		livingFireTick(&m.FireTicks, false, m.lava.height > 0, hurt)
 	}
+	livingCactusContact(w, box, &scan, hurt)
 	submerged := m.water.eyesIn && !m.water.bubbleAtEyes
 	breathing := m.HasEffect(registry.MobEffectWaterBreathing) || m.HasEffect(registry.MobEffectConduitPower)
 	nautilus := m.HasEffect(registry.MobEffectBreathOfTheNautilus)
@@ -66,6 +72,22 @@ func (m *Mannequin) EnvironmentStep(w World, hurt func(float64, registry.DamageT
 		rules.UpdateEffectAttributes(m.Attributes, m.AllEffects())
 		m.SetHealth(min(m.Health, m.HealthCap()))
 	}
+	livingWitherRoseContact(w, box, &scan, m.InvulnerableTo, func(in effect.Instance) {
+		m.AddEffect(in)
+	})
+	// vanilla: Entity.makeStuckInBlock clears a fall after the move's landing check.
+	m.stuck = stuckFactor{}
+	if scan.touches(w, box, contactStuck) {
+		m.stuck = stuckIn(w, box, m.X, m.Y, m.Z, true, m.HasEffect(effectWeaving), false, false)
+		if m.stuck != (stuckFactor{}) {
+			m.FallDistance = 0
+		}
+	}
+	dx, dz := m.X-from.X, m.Z-from.Z
+	livingBerryBushContact(w, box, &scan, dx, dz, hurt)
+	livingBubbleColumnContact(w, &scan, rel, bodyMove{
+		fx: from.X, fy: from.Y, fz: from.Z, tx: m.X, ty: m.Y, tz: m.Z, ax: dx, az: dz, axisSplit: true,
+	}, &m.VY, &m.FallDistance, splash)
 	return
 }
 

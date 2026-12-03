@@ -65,7 +65,7 @@ func (s *Server) summonSaved(w *world.World, name string, x, y, z float64, tag n
 		}
 		k := &knotEntity{id: s.nextEntity(), uuid: identity, w: w, x: cx, y: cy, z: cz,
 			invulnerable: nbt.BoolField(compound, "Invulnerable"), custom: customNameOfTag(compound),
-			silent: nbt.BoolField(compound, "Silent")}
+			silent: nbt.BoolField(compound, "Silent"), noGravity: nbt.BoolField(compound, "NoGravity")}
 		k.tags.Reset(tagsOfTag(compound))
 		id, register = k.id, func() { s.registerKnot(k) }
 	}

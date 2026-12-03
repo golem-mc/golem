@@ -188,6 +188,51 @@ func TestASquidSquirtsInkAndFleesWhenHurt(t *testing.T) {
 	}
 }
 
+func TestBeachedSquidMovesBeforeUpdatingVelocity(t *testing.T) {
+	t.Parallel()
+	const operator = "Observer"
+	srv, c := servertest.Join(t, servertest.MobTestConfig(), operator, servertest.OpsListing(t, operator),
+		func(s *server.Server) { servertest.FreezeUntilHeld(t, s) })
+	servertest.HoldTicks(t, srv)
+
+	type offset struct{ x, y float64 }
+	cases := []struct {
+		name string
+		x, y float64
+		tag  string
+		want [2]offset
+		id   int32
+	}{
+		{name: "slide", x: 8.5, y: 64, tag: "{NoAI:0b,Motion:[0.5d,0d,0d]}",
+			want: [2]offset{{x: 0.5}, {x: 0.5}}},
+		{name: "fall", x: 11.5, y: 69, tag: "{NoAI:0b,Motion:[0d,0d,0d]}",
+			want: [2]offset{{}, {y: -0.0784}}},
+		{name: "levitate", x: 14.5, y: 69,
+			tag:  `{NoAI:0b,Motion:[0d,0.2d,0d],active_effects:[{id:"minecraft:levitation",amplifier:1b,duration:200}]}`,
+			want: [2]offset{{y: 0.2}, {y: 0.298}}},
+	}
+	for i := range cases {
+		tc := &cases[i]
+		c.ChatCommand(fmt.Sprintf("summon minecraft:squid %g %g 0.5 %s", tc.x, tc.y, tc.tag))
+		tc.id = c.AwaitSpawn(protocol.EntityTypeSquid).EntityID
+	}
+	for tick := range 2 {
+		servertest.RunTicks(t, srv, 1)
+		for _, tc := range cases {
+			x, y, _, ok := srv.MobPos(tc.id)
+			if !ok {
+				t.Fatalf("%s: squid missing on tick %d", tc.name, tick+1)
+			}
+			dx, dy := x-tc.x, y-tc.y
+			want := tc.want[tick]
+			if math.Abs(dx-want.x) > 0.01 || math.Abs(dy-want.y) > 0.0001 {
+				t.Errorf("%s tick %d: displacement (X, Y) = (%.4f, %.4f), want (%.4f, %.4f)",
+					tc.name, tick+1, dx, dy, want.x, want.y)
+			}
+		}
+	}
+}
+
 func TestSquidHayLanding(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []registry.EntityType{registry.EntityTypeSquid, registry.EntityTypeGlowSquid} {

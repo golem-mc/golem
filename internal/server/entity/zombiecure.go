@@ -119,7 +119,11 @@ func (m *Mob) saveCure(out nbt.CompoundTag) {
 	if m.cure.active {
 		ticks = m.cure.left
 	}
-	m.saveGossip(out)
+	if m.vg.gossips != nil {
+		m.saveGossip(out)
+	} else {
+		out.Delete("Gossips")
+	}
 	out.Set("ConversionTime", nbt.Int(ticks))
 	out.Delete("ConversionPlayer")
 	if m.cure.player != uuid.Nil {

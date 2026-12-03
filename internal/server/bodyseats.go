@@ -116,7 +116,9 @@ func (s *Server) newBodyMount(r bodyRider, vehicle uuid.UUID, id int32) *bodyMou
 		return mountBody(s, &fixtureTracker, b, vehicle, id, func(b *fixtureEntity, x, y, z float64) {
 			b.x, b.y, b.z = x, y, z
 			b.Refile(entity.ChunkAt(x, z))
-		}, fixtureTag)
+		}, func(b *fixtureEntity) *nbt.OrderedCompound {
+			return fixtureTagWithMode(b, b.kind, commandEntityTag)
+		})
 	case *itemEntity:
 		return mountBody(s, &itemTracker, b, vehicle, id, func(b *itemEntity, x, y, z float64) {
 			b.item.SetPos(x, y+entity.ItemHalfSize, z)
