@@ -236,6 +236,19 @@ func sameRaw(a, b []RawComponent) bool {
 	if len(a) != len(b) {
 		return false
 	}
+	if len(a) == 0 || &a[0] == &b[0] {
+		return true
+	}
+	aligned := true
+	for i := range a {
+		if a[i].Type != b[i].Type || !bytes.Equal(a[i].Data, b[i].Data) {
+			aligned = false
+			break
+		}
+	}
+	if aligned {
+		return true
+	}
 	for _, ra := range a {
 		found := false
 		for _, rb := range b {
