@@ -82,23 +82,17 @@ func blockTicksIn(w *world.World, forced map[world.ChunkPos]struct{}, centres []
 	if chunkRandomTicks(centres, reach+1, pos) {
 		return true
 	}
-	// An entity-ticking chunk (a ticket's inner ring, a test hold) block-ticks too.
-	if w.AnyEntityTicketed() && w.ChunkTicketEntityTicking(pos) {
-		return true
-	}
-	ticketed := w.AnyChunkTicketed()
-	if len(forced) == 0 && !ticketed {
-		return false
-	}
-	for dx := int32(-1); dx <= 1; dx++ {
-		for dz := int32(-1); dz <= 1; dz++ {
-			n := world.ChunkPos{X: pos.X + dx, Z: pos.Z + dz}
-			if _, ok := forced[n]; ok || ticketed && w.ChunkTicketed(n) {
-				return true
+	if len(forced) > 0 {
+		for dx := int32(-1); dx <= 1; dx++ {
+			for dz := int32(-1); dz <= 1; dz++ {
+				n := world.ChunkPos{X: pos.X + dx, Z: pos.Z + dz}
+				if _, ok := forced[n]; ok {
+					return true
+				}
 			}
 		}
 	}
-	return false
+	return w.BlockTickTicketCoverage(pos)
 }
 
 // blockChunk is the chunk holding block column (x, z).
