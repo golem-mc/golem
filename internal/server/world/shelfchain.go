@@ -193,15 +193,23 @@ func shelfCanConnect(existing, current int) bool {
 	return existing > 0 && current+existing <= maxShelfChain
 }
 
-// shelfSetPart writes side_chain, skipping a missing shelf or an unchanged
-// part.
+// vanilla: SideChainPartBlock.setPart
 func (p *Physics) shelfSetPart(x, y, z int32, part sideChainPart, changes *[]BlockChange) {
 	state := p.w.BlockAt(x, y, z)
 	if !shelfBlocks[registry.BlockOf(state)] || sideChainPartOf(state) == part {
 		return
 	}
 	want, _ := registry.WithProp(state, registry.PropSideChain, sideChainPartName(part))
-	p.setClientShaped(x, y, z, want, changes)
+	p.setShelfState(x, y, z, want, changes)
+}
+
+// setShelfState applies flags 3, waking analog readers between the neighbour
+// and shape passes. vanilla: Level.setBlock
+func (p *Physics) setShelfState(x, y, z int32, state uint16, changes *[]BlockChange) {
+	if p.setBeforeShapes(x, y, z, state, changes) {
+		p.analogOutputChanged(x, y, z, p.now)
+		p.shapeUpdateNeighbors(x, y, z, changes)
+	}
 }
 
 // shelfPowerUp links a just-powered shelf with its powered neighbours, joining
@@ -222,23 +230,23 @@ func (p *Physics) shelfPowerUp(x, y, z int32, oldState uint16, changes *[]BlockC
 	if shelfBlocks[registry.BlockOf(oldState)] && registry.StatePowered(oldState) && sideChainPartOf(oldState).isConnected() {
 		return
 	}
-	current := 1
+	// Read both chains before the first part write wakes neighbours.
 	left := p.shelfNeighborAt(x, y, z, facing, blocklogic.Clockwise(facing))
-	existing := 0
+	right := p.shelfNeighborAt(x, y, z, facing, blocklogic.CounterClockwise(facing))
+	leftLength, rightLength := 0, 0
 	if !left.empty {
-		existing = len(p.shelfChainOf(left.pos[0], left.pos[1], left.pos[2]))
+		leftLength = len(p.shelfChainOf(left.pos[0], left.pos[1], left.pos[2]))
 	}
-	if shelfCanConnect(existing, current) {
+	if !right.empty {
+		rightLength = len(p.shelfChainOf(right.pos[0], right.pos[1], right.pos[2]))
+	}
+	current := 1
+	if shelfCanConnect(leftLength, current) {
 		part = part.whenConnectedToTheLeft()
 		p.shelfSetPart(left.pos[0], left.pos[1], left.pos[2], left.part.whenConnectedToTheRight(), changes)
-		current += existing
+		current += leftLength
 	}
-	right := p.shelfNeighborAt(x, y, z, facing, blocklogic.CounterClockwise(facing))
-	existing = 0
-	if !right.empty {
-		existing = len(p.shelfChainOf(right.pos[0], right.pos[1], right.pos[2]))
-	}
-	if shelfCanConnect(existing, current) {
+	if shelfCanConnect(rightLength, current) {
 		part = part.whenConnectedToTheRight()
 		p.shelfSetPart(right.pos[0], right.pos[1], right.pos[2], right.part.whenConnectedToTheLeft(), changes)
 	}

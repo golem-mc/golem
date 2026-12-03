@@ -42,6 +42,39 @@ func BenchmarkObserverClockGrid(b *testing.B) { benchObserverClockGrid(b, false)
 // each observer, so every pulse's shape pass reaches support-watching blocks.
 func BenchmarkObserverClockGridTorches(b *testing.B) { benchObserverClockGrid(b, true) }
 
+// BenchmarkPoweredRailLine switches a rail line at its propagation limit.
+func BenchmarkPoweredRailLine(b *testing.B) {
+	w := newTestWorld(b, NewFlatGenerator())
+	b.Cleanup(func() { _ = w.Close() })
+	w.Acquire(ChunkPos{})
+	p := NewPhysics(w)
+	const y = GroundLevel
+	rail, _ := registry.WithProp(registry.BlockPoweredRail.DefaultState(), registry.PropShape, "east_west")
+	lever, _ := registry.WithProp(registry.BlockLever.DefaultState(), registry.PropFace, "floor")
+	for x := int32(3); x <= 12; x++ {
+		w.SetBlock(x, y, 8, rail)
+	}
+	w.SetBlock(2, y, 8, lever)
+	var changes []BlockChange
+	var effects []Effect
+	toggle := func() {
+		changes, effects = changes[:0], effects[:0]
+		p.pullLever(2, y, 8, w.BlockAt(2, y, 8), false, &changes, &effects)
+	}
+	toggle()
+	if !registry.StatePowered(w.BlockAt(11, y, 8)) || registry.StatePowered(w.BlockAt(12, y, 8)) {
+		b.Fatal("rail line did not power through its ninth rail")
+	}
+	toggle()
+	if registry.StatePowered(w.BlockAt(11, y, 8)) {
+		b.Fatal("rail line stayed powered after the lever turned off")
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		toggle()
+	}
+}
+
 func benchObserverClockGrid(b *testing.B, torches bool) {
 	w, err := NewWorld(b.TempDir(), NewFlatGenerator())
 	if err != nil {
@@ -375,6 +408,28 @@ func BenchmarkRedstoneHandlers(b *testing.B) {
 			changes = changes[:0]
 			p.effects = p.effects[:0]
 			p.redstoneNeighborChanged(10, y, 10, w.BlockAt(10, y, 10), &changes, false)
+		}
+	})
+	b.Run("shelf_chain", func(b *testing.B) {
+		shelf, _ := registry.WithProp(registry.BlockOakShelf.DefaultState(), registry.PropFacing, "north")
+		poweredShelf, _ := registry.WithBool(shelf, registry.PropPowered, true)
+		w.SetBlock(3, y, 11, poweredShelf)
+		w.SetBlock(3, y, 12, source)
+		w.SetBlock(4, y, 11, shelf)
+
+		var changes []BlockChange
+		b.ReportAllocs()
+		on := false
+		for b.Loop() {
+			on = !on
+			if on {
+				w.SetBlock(4, y, 12, source)
+			} else {
+				w.SetBlock(4, y, 12, air)
+			}
+			changes = changes[:0]
+			p.effects = p.effects[:0]
+			p.redstoneNeighborChanged(4, y, 11, w.BlockAt(4, y, 11), &changes, false)
 		}
 	})
 }

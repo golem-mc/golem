@@ -210,14 +210,16 @@ const dirtPathTickEvent = 1<<5 | 1<<6 | 1<<7 | 6
 // at the same position is not mistaken for it.
 const farmlandTickEvent = 1<<5 | 1<<6 | 1<<7 | 7
 
-// scheduleSoil books block's (dirt path or farmland) own tick, which keeps that
+// scheduleSoil books the dirt path or farmland tick, which keeps its
 // type whatever the cell holds; dispatch checks the cell.
-func (p *Physics) scheduleSoil(block registry.Block, x, y, z int32, due int64, priority int) {
-	if block == registry.BlockDirtPath {
-		p.scheduleBookedFor(p.dirtPathBooked, x, y, z, due, priority, dirtPathTickEvent, block)
+func (p *Physics) scheduleSoil(t scheduledTick) {
+	if t.block == registry.BlockDirtPath {
+		t.event = dirtPathTickEvent
+		p.scheduleBookedTick(p.dirtPathBooked, t)
 		return
 	}
-	p.scheduleBookedFor(p.farmlandBooked, x, y, z, due, priority, farmlandTickEvent, block)
+	t.event = farmlandTickEvent
+	p.scheduleBookedTick(p.farmlandBooked, t)
 }
 
 // DirtPathSurvives reports whether a dirt path placed here would stand.

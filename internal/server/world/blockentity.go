@@ -1630,8 +1630,15 @@ func (w *World) RemoveBlockEntity(x, y, z int32) *BlockEntity {
 // save that read the chunk earlier cannot drop it unwritten. The position also
 // waits for the next physics tick's comparator wake.
 func (w *World) TouchEntity(be *BlockEntity) bool {
-	// Read the tick before mu so the two locks never nest.
-	tick, _ := w.Time()
+	return w.touchEntity(be, true)
+}
+
+func (w *World) touchEntity(be *BlockEntity, wake bool) bool {
+	var tick int64
+	if wake {
+		// Read the tick before mu so the two locks never nest.
+		tick, _ = w.Time()
+	}
 	pos := ChunkPos{X: be.X >> 4, Z: be.Z >> 4}
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -1640,7 +1647,9 @@ func (w *World) TouchEntity(be *BlockEntity) bool {
 		return false
 	}
 	loaded.markDirty()
-	w.containerChanges = append(w.containerChanges, containerChange{pos: posKey{be.X, be.Y, be.Z}, tick: tick})
+	if wake {
+		w.containerChanges = append(w.containerChanges, containerChange{pos: posKey{be.X, be.Y, be.Z}, tick: tick})
+	}
 	return true
 }
 
@@ -1651,6 +1660,7 @@ func (w *World) TouchEntity(be *BlockEntity) bool {
 // keeps reading it; an unmodelled kind is carried raw. It returns the kind and
 // whether it is modelled (whether clients are told). An unloaded chunk takes
 // nothing. A moving piston's entity must already exist from piston movement.
+// Callers publishing a tag change notify comparators after the load returns.
 // vanilla: BlockInput.place
 func (w *World) SetBlockEntityTag(x, y, z int32, entityType string, data nbt.CompoundTag) (BlockEntityKind, bool) {
 	kind, modelled := w.setBlockEntityTag(x, y, z, entityType, data)
@@ -1677,10 +1687,9 @@ func (w *World) setBlockEntityTag(x, y, z int32, entityType string, data nbt.Com
 	pos := ChunkPos{X: x >> 4, Z: z >> 4}
 
 	// Load into the block's own entity in place under its lock, the world lock
-	// released first (entity before world; see mu). TouchEntity under that hold
-	// confirms it is still the world's entity and marks the chunk. If it
-	// vanished meanwhile, fall through to a fresh one, reset rather than
-	// merged: unnamed fields take the new entity's defaults.
+	// released first (entity before world; see mu). The dirty mark confirms it
+	// is still the world's entity. If it vanished meanwhile, install a fresh
+	// one. Fields absent from the tag take the new entity's defaults.
 	w.mu.RLock()
 	loaded, ok := w.chunks[pos]
 	var existing *BlockEntity
@@ -1694,7 +1703,7 @@ func (w *World) setBlockEntityTag(x, y, z int32, entityType string, data nbt.Com
 		took := false
 		existing.UseLive(func(b *BlockEntity) {
 			b.loadFrom(entry)
-			took = w.TouchEntity(b)
+			took = w.touchEntity(b, false)
 		})
 		if took {
 			return existing.Kind, true

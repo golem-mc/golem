@@ -264,20 +264,20 @@ func TestSetblockJukeboxRecordTagWakesComparatorThroughStone(t *testing.T) {
 	servertest.HoldTicks(t, srv)
 	servertest.Setblock(t, c, 4, 64, 0, "minecraft:stone")
 	servertest.Setblock(t, c, 4, 65, 1, "minecraft:stone")
-	servertest.Setblock(t, c, 4, 65, 2, `minecraft:jukebox[has_record=true]{RecordItem:{id:"minecraft:music_disc_cat",count:1}}`)
 	servertest.Setblock(t, c, 4, 65, 0, "minecraft:comparator[facing=south]")
+	servertest.Setblock(t, c, 4, 65, 2, `minecraft:jukebox[has_record=true]{RecordItem:{id:"minecraft:music_disc_cat",count:1}} strict`)
 	output := func() nbt.Int {
 		tag, _ := srv.BlockEntityTagAt(4, 65, 0)
 		out, _ := nbt.Get[nbt.Int](tag, "OutputSignal")
 		return out
 	}
-	servertest.RunTicks(t, srv, 4)
+	servertest.RunTicks(t, srv, 2)
 	if got := output(); got != 2 {
 		t.Fatalf("comparator reading cat through stone = %d, want 2", got)
 	}
 
-	servertest.Setblock(t, c, 4, 65, 2, `minecraft:jukebox[has_record=true]{RecordItem:{id:"minecraft:music_disc_13",count:1}}`)
-	servertest.RunTicks(t, srv, 4)
+	servertest.Setblock(t, c, 4, 65, 2, `minecraft:jukebox[has_record=true]{RecordItem:{id:"minecraft:music_disc_13",count:1}} strict`)
+	servertest.RunTicks(t, srv, 2)
 	if got := output(); got != 1 {
 		t.Errorf("comparator after the disc changes to 13 = %d, want 1", got)
 	}

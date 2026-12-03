@@ -52,7 +52,7 @@ func (p *Physics) repeaterTick(x, y, z int32, state uint16, changes *[]BlockChan
 // writeDiode runs onPlace's front wake before the write's shape pass.
 // vanilla: DiodeBlock.onPlace, Level.setBlock
 func (p *Physics) writeDiode(x, y, z int32, state uint16, f int, changes *[]BlockChange) {
-	if p.setClient(x, y, z, state, changes) {
+	if _, changed := p.setClient(x, y, z, state, changes); changed {
 		p.repeaterWakeFront(x, y, z, f, changes)
 		p.shapeUpdateNeighbors(x, y, z, changes)
 	}
@@ -64,15 +64,14 @@ func (p *Physics) writeDiode(x, y, z int32, state uint16, f int, changes *[]Bloc
 func (p *Physics) repeaterInput(x, y, z int32, f int) int {
 	// The input is at FACING; that block delivers through its opposite face.
 	bx, by, bz := x+dirDelta[f][0], y+dirDelta[f][1], z+dirDelta[f][2]
-	in := p.signalThrough(bx, by, bz, blocklogic.Opposite(f))
-	if in >= 15 {
-		return in
-	}
-	wstate := p.w.BlockAt(bx, by, bz)
-	if isWire[registry.BlockOf(wstate)] {
-		if power := registry.StatePower(wstate); power > in {
-			in = power
-		}
+	return p.diodeInput(bx, by, bz, p.w.BlockAt(bx, by, bz), blocklogic.Opposite(f))
+}
+
+// vanilla: DiodeBlock.getInputSignal
+func (p *Physics) diodeInput(x, y, z int32, state uint16, d int) int {
+	in := p.signalThrough(x, y, z, state, d)
+	if in < 15 && isWire[registry.BlockOf(state)] {
+		return max(in, registry.StatePower(state))
 	}
 	return in
 }
@@ -102,7 +101,7 @@ func (p *Physics) repeaterCheckTickOnNeighbor(x, y, z int32, powered bool, delay
 	if powered == should {
 		return
 	}
-	if p.hasTickDueAt(blockKey{x, y, z}, registry.BlockRepeater, p.now) {
+	if p.willBlockTick(blockKey{x, y, z}, registry.BlockRepeater) {
 		return
 	}
 	delay *= 2
@@ -135,7 +134,7 @@ func (p *Physics) repeaterLocked(x, y, z int32, f int) bool {
 		if facingOfState(sstate) != d {
 			continue
 		}
-		if p.directAt(x, y, z, d) > 0 {
+		if p.directThrough(sx, sy, sz, sstate, blocklogic.Opposite(d)) > 0 {
 			return true
 		}
 	}

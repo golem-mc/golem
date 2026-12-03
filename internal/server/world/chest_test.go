@@ -8,18 +8,19 @@ import "testing"
 func TestTrappedChestSignalsItsOpenersWeaklyAroundAndStronglyDown(t *testing.T) {
 	w, p := newPhysicsWorld(t)
 	setBlock(t, w, p, 10, 63, 9, rsState(t, "minecraft:trapped_chest", nil))
+	state := w.BlockAt(10, 63, 9)
 	be := w.EnsureBlockEntity(10, 63, 9, KindTrappedChest)
 	for _, c := range []struct{ openers, want int }{{0, 0}, {3, 3}, {20, 15}} {
 		be.Use(func(b *BlockEntity) { b.Openers = c.openers })
 		for d := range dirCount {
-			if got := p.signalThrough(10, 63, 9, d); got != c.want {
+			if got := p.signalThrough(10, 63, 9, state, d); got != c.want {
 				t.Errorf("%d openers: weak signal through face %d = %d, want %d", c.openers, d, got, c.want)
 			}
 			want := 0
 			if d == dirDown {
 				want = c.want
 			}
-			if got := p.directThrough(10, 63, 9, d); got != want {
+			if got := p.directThrough(10, 63, 9, state, d); got != want {
 				t.Errorf("%d openers: strong signal through face %d = %d, want %d", c.openers, d, got, want)
 			}
 		}

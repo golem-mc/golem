@@ -154,6 +154,37 @@ func TestPlaceTemplatePlacesTheBlocks(t *testing.T) {
 	c.Disconnect()
 }
 
+// vanilla: StructureTemplate.placeInWorld, BlockEntity.setChanged
+func TestStrictTemplateNotifiesAComparatorAfterPlacingTheWholeTemplate(t *testing.T) {
+	t.Parallel()
+	west := map[string]string{"facing": "west"}
+	shelf := nbt.Compound{"id": nbt.String("minecraft:shelf"), "Items": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
+		nbt.Compound{"Slot": nbt.Byte(0), "id": nbt.String("minecraft:diamond"), "count": nbt.Int(1)},
+	}}}
+	template := nbt.Compound{
+		"size": ints(3, 2, 1), "DataVersion": nbt.Int(4554),
+		"palette": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
+			paletteEntry("minecraft:stone", nil),
+			paletteEntry("minecraft:oak_shelf", west),
+			paletteEntry("minecraft:comparator", west),
+		}},
+		"blocks": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
+			templateBlock(0, 1, 1, 0, nil),
+			templateBlock(0, 2, 0, 0, nil),
+			templateBlock(1, 0, 1, 0, shelf),
+			templateBlock(2, 2, 1, 0, nbt.Compound{"id": nbt.String("minecraft:comparator")}),
+		}},
+	}
+	srv, c := startPlaceWorldWith(t, map[string]nbt.Compound{"shelf": template})
+	servertest.HoldTicks(t, srv)
+	c.ChatCommand("place template test:shelf 10 69 10 none none 1.0 0 strict")
+	expectPlaced(t, c, "commands.place.template.success", "test:shelf", 10, 69, 10)
+	servertest.RunTicks(t, srv, 1)
+	wantBlock(t, srv, 12, 70, 10, "minecraft:comparator", map[string]string{"powered": "false"})
+	servertest.RunTicks(t, srv, 1)
+	wantBlock(t, srv, 12, 70, 10, "minecraft:comparator", map[string]string{"powered": "true"})
+}
+
 // TestPlaceTemplateRotatesAndMirrors checks that clockwise_90 turns the
 // layout and the stair and the chest, and left_right flips Z, leaving a stair
 // facing along X as it is.
