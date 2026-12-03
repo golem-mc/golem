@@ -226,22 +226,22 @@ func BenchmarkLightDecrease(b *testing.B) {
 func BenchmarkSettledLightIncreases(b *testing.B) {
 	c := newChunk(0, 0)
 	water := registry.BlockStates["minecraft:water"]
-	for x := int32(0); x < 16; x++ {
-		for z := int32(0); z < 16; z++ {
+	for x := range int32(16) {
+		for z := range int32(16) {
 			c.SetBlock(x, 64, z, water)
 		}
 	}
 	ctx := lightCtx{alone: c}
-	for x := int32(0); x < 16; x++ {
-		for z := int32(0); z < 16; z++ {
+	for x := range int32(16) {
+		for z := range int32(16) {
 			c.lightSet(blockLayer, x, 64, z, 14)
 			c.lightSet(blockLayer, x, 65, z, 13)
 		}
 	}
 	iq := &lightQueue{}
 	fill := func() {
-		for x := int32(0); x < 16; x++ {
-			for z := int32(0); z < 16; z++ {
+		for x := range int32(16) {
+			for z := range int32(16) {
 				iq.push(x, 64, z, 14, blockLayer|dirBit(dirUp))
 			}
 		}
@@ -255,8 +255,8 @@ func BenchmarkSettledLightIncreases(b *testing.B) {
 		ctx.runIncreases(iq)
 		iq.entries, iq.head = iq.entries[:0], 0
 	}
-	for x := int32(0); x < 16; x++ {
-		for z := int32(0); z < 16; z++ {
+	for x := range int32(16) {
+		for z := range int32(16) {
 			if c.lightGet(&c.blockLight, x, 64, z) != 14 || c.lightGet(&c.blockLight, x, 65, z) != 13 {
 				b.Fatalf("light changed at (%d,%d)", x, z)
 			}
