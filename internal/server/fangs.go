@@ -343,7 +343,7 @@ func (s *Server) fangsThorns(w *world.World, victim *client, owner *entity.Mob, 
 // spared even by a creative owner.
 // vanilla: EvokerFangs.dealDamageTo, EnchantmentHelper.doPostAttackEffects
 func (s *Server) hurtMobByPlayerFangs(w *world.World, m *entity.Mob, it fangsEffect, owner *client, fang *removedBody) {
-	cause := &damageCause{entityID: it.owner, directUUID: it.identity, exploder: fang, player: true,
+	cause := &damageCause{entityID: it.owner, sourceUUID: owner.player.UUID, directUUID: it.identity, exploder: fang, player: true,
 		creative: owner.player.GameMode() == protocol.GameModeCreative, x: it.x, z: it.z}
 	landed, taken := s.hurtMobTypedTaken(w, m, entity.FangsDamage, rules.DamageTypeIndirectMagic, cause, it.id+1, "minecraft:evoker_fangs", true, nil)
 	if !landed {
@@ -396,17 +396,17 @@ func (s *Server) hurtMobPlain(w *world.World, m *entity.Mob, amount float64, dam
 		s.mobsMu.Unlock()
 		return
 	}
-	landed, softened := m.HurtByWorld(amount, damageType)
+	hurt := m.HurtByWorld(amount, damageType)
 	var health []byte
 	var sends []mobSend
-	if landed {
+	if hurt.BodyHurt {
 		health = ent.syncHealth()
-		if !softened {
+		if !hurt.Softened {
 			sends = mobHurtTold(w, m, damageType)
 		}
 	}
 	s.mobsMu.Unlock()
-	if !landed {
+	if !hurt.BodyHurt {
 		return
 	}
 	s.broadcastWorld(w, protocol.IDPlayEntityMetadata, health)

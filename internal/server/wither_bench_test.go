@@ -49,7 +49,7 @@ func BenchmarkWitherSmashing(b *testing.B) {
 			}
 		}
 		m.Health = m.MaxHealth
-		if landed, _ := m.HurtByWorld(1, rules.DamageTypeGeneric); !landed {
+		if !m.HurtByWorld(1, rules.DamageTypeGeneric).Accepted {
 			b.Fatal("wither refused the arming hit")
 		}
 		for range 20 {

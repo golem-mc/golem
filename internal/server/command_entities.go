@@ -192,7 +192,7 @@ func (e *entitySnapshot) tagAndRiders() (tag nbt.CompoundTag, w *world.World, ri
 		// their riders below to avoid holding their lock with the mob lock.
 		// Only passengers use saveAsPassenger; inserting and deleting the
 		// root's id can resize its compound even though the key is absent.
-		return mobTagAs(body, e.srv.herdOf(body.w).book, ""), nil, nil
+		return mobTagAs(body, e.srv.herdOf(body.w).book, "", commandEntityTag), nil, nil
 	}
 	tag = e.ops.tag(e.ref)
 	switch body := e.ref.(type) {
@@ -217,15 +217,15 @@ func (s *Server) putVehicleRiders(tag nbt.CompoundTag, w *world.World, riders []
 	if len(riders) == 0 {
 		return
 	}
-	carried, _ := nbt.Get[nbt.List](tag.Entries(), "Passengers")
+	carried, _ := nbt.Get[nbt.List](tag.Entries(), passengersKey)
 	list := nbt.List{Elem: nbt.TypeCompound, Items: slices.Clone(carried.Items)}
 	s.mobsMu.Lock()
 	book := s.herdOf(w).book
 	for _, m := range riders {
-		list.Items = append(list.Items, mobTagIn(m, book))
+		list.Items = append(list.Items, mobPassengerTag(m, book, commandEntityTag))
 	}
 	s.mobsMu.Unlock()
-	tag.Set("Passengers", list)
+	tag.Set(passengersKey, list)
 }
 
 // mobMetadataTurnedFor advances each watcher's baseline with the command's
@@ -656,7 +656,7 @@ func (e *entitySnapshot) ItemIn(slot command.ItemSlot) (protocol.ItemStack, bool
 		case command.ItemSlotSaddle:
 			return ref.mannequin.Saddle, true
 		case command.ItemSlotBody:
-			return protocol.ItemStack{}, true
+			return ref.mannequin.Body, true
 		}
 	}
 	return protocol.ItemStack{}, false
@@ -691,9 +691,9 @@ func (e *entitySnapshot) SetItemIn(slot command.ItemSlot, stack protocol.ItemSta
 	if slot == command.ItemSlotContents {
 		return e.setContents(stack)
 	}
-	if slot == command.ItemSlotSaddle {
+	if slot == command.ItemSlotSaddle || slot == command.ItemSlotBody {
 		if ref, ok := e.ref.(*mannequinEntity); ok {
-			return e.setMannequinSaddle(ref, stack)
+			return e.setMannequinSlot(ref, slot, stack)
 		}
 	}
 	if slot == command.ItemSlotBody || slot == command.ItemSlotSaddle {
@@ -780,23 +780,28 @@ func (e *entitySnapshot) SetItemIn(slot command.ItemSlot, stack protocol.ItemSta
 	return false
 }
 
-// setMannequinSaddle fills a mannequin's saddle slot, which takes only a
-// saddle, telling watchers.
+// setMannequinSlot fills a mannequin's body or saddle slot, which takes only
+// a piece that names the slot, telling watchers.
 // vanilla: LivingEntity.createEquipmentSlotAccess
-func (e *entitySnapshot) setMannequinSaddle(ref *mannequinEntity, stack protocol.ItemStack) bool {
-	if !itemSlotAccepts(command.ItemSlotSaddle, stack) {
+func (e *entitySnapshot) setMannequinSlot(ref *mannequinEntity, slot command.ItemSlot, stack protocol.ItemStack) bool {
+	if !itemSlotAccepts(slot, stack) {
 		return false
 	}
 	e.srv.mannequinsMu.Lock()
 	m := ref.mannequin
-	old := m.Saddle
-	m.Saddle = stack
+	target, wire := &m.Body, protocol.EquipBody
+	if slot == command.ItemSlotSaddle {
+		target, wire = &m.Saddle, protocol.EquipSaddle
+	}
+	old := *target
+	*target = stack
+	m.SyncEquipmentModifiers()
 	slots := mannequinEquipmentNow(m)
 	fx := equipFx{x: m.X, y: m.Y, z: m.Z, ctx: rules.GameEventContext{Mob: ref.uuid}}
 	watchers, w := trackedWatchers(ref.tracked), ref.w
 	e.srv.mannequinsMu.Unlock()
 	e.srv.tellWatchers(w, watchers, []outbound{{id: protocol.IDPlayEntityEquipment,
-		data: equipmentEntriesPayload(m.ID, slots[:], []int{protocol.EquipSaddle})}})
+		data: equipmentEntriesPayload(m.ID, slots[:], []int{wire})}})
 	e.srv.slotEventFeedback(w, old, stack, fx)
 	return true
 }
@@ -1426,6 +1431,7 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		}
 		s.fixturesMu.Unlock()
 		if twin != nil {
+			s.releaseRemovedFixtureRider(ref)
 			from, oldID = ref.w, ref.id
 			register = func() { s.registerFixture(twin) }
 		}

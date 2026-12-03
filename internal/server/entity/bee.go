@@ -287,10 +287,10 @@ func (m *Mob) beeStep(t *tickView) {
 		b.underWater = 0
 	}
 	if b.underWater > beeDrownAfter {
-		if landed, soft := m.plainHurt(1, rules.DamageTypeDrown, false); landed {
+		if hurt := m.plainHurt(1, rules.DamageTypeDrown, false); hurt.BodyHurt {
 			m.noteLastDamage(rules.DamageTypeDrown)
 			t.events = append(t.events, MobEvent{Mob: m, Kind: MobBurned,
-				DamageType: rules.DamageTypeDrown, Softened: soft, NoBubble: true})
+				DamageType: rules.DamageTypeDrown, Softened: hurt.Softened, NoBubble: true})
 		}
 	}
 	if !b.stung {
@@ -298,10 +298,10 @@ func (m *Mob) beeStep(t *tickView) {
 	}
 	b.sinceSting++
 	if b.sinceSting%5 == 0 && m.Rand.Intn(max(1, min(beeStingDeath-b.sinceSting, beeStingDeath))) == 0 {
-		if landed, soft := m.plainHurt(m.Health, rules.DamageTypeGeneric, false); landed {
+		if hurt := m.plainHurt(m.Health, rules.DamageTypeGeneric, false); hurt.BodyHurt {
 			m.noteLastDamage(rules.DamageTypeGeneric)
 			t.events = append(t.events, MobEvent{Mob: m, Kind: MobBurned,
-				DamageType: rules.DamageTypeGeneric, Softened: soft})
+				DamageType: rules.DamageTypeGeneric, Softened: hurt.Softened})
 		}
 	}
 }

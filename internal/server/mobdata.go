@@ -22,14 +22,20 @@ func mobTag(ent *mobEntity) nbt.Compound {
 	return nbt.PlainCopy(mobTagIn(ent, nil)).(nbt.Compound)
 }
 
-func mobDataTag(ent *mobEntity) *nbt.OrderedCompound { return mobTagAs(ent, nil, "") }
+func mobDataTag(ent *mobEntity) *nbt.OrderedCompound {
+	return mobTagAs(ent, nil, "", commandEntityTag)
+}
 
 // mobTagIn writes a native entity save with the herd's passenger wrappers; nil omits riders.
 func mobTagIn(ent *mobEntity, book map[*entity.Mob]*mobEntity) *nbt.OrderedCompound {
-	return mobTagAs(ent, book, ent.mob.Type.Name())
+	return mobPassengerTag(ent, book, saveEntityTag)
 }
 
-func mobTagAs(ent *mobEntity, book map[*entity.Mob]*mobEntity, id string) *nbt.OrderedCompound {
+func mobPassengerTag(ent *mobEntity, book map[*entity.Mob]*mobEntity, mode entityTagMode) *nbt.OrderedCompound {
+	return mobTagAs(ent, book, ent.mob.Type.Name(), mode)
+}
+
+func mobTagAs(ent *mobEntity, book map[*entity.Mob]*mobEntity, id string, mode entityTagMode) *nbt.OrderedCompound {
 	m := ent.mob
 	tag := nbt.NewOrderedCompound(28)
 	x, z := m.X, m.Z
@@ -51,8 +57,7 @@ func mobTagAs(ent *mobEntity, book map[*entity.Mob]*mobEntity, id string) *nbt.O
 	if ent.locatorIcon.HasData() {
 		tag.Set("locator_bar_icon", ent.locatorIcon.Tag())
 	}
-	putSpawnReason(tag, id, ent.spawnReason)
-	putOrigin(tag, id, ent.origin)
+	putEntityPluginData(tag, mode == saveEntityTag, ent.spawnReason, ent.origin)
 	// Unmodelled fields have no native writer; known fields below replace them.
 	for _, key := range nbt.HashOrderedKeys(ent.saved) {
 		if key != "attributes" {
@@ -61,19 +66,22 @@ func mobTagAs(ent *mobEntity, book map[*entity.Mob]*mobEntity, id string) *nbt.O
 	}
 	m.SaveWith(tag, func() int64 { return mobGameTime(ent) }, ent.saved["attributes"], func() { ent.saveAttributes(tag) }, func() { putLeash(tag, ent.savedLeash()) }, func() { ent.saveRaid(tag) })
 	if len(ent.carriedPassengers) > 0 || (book != nil && len(m.Passengers) > 0) {
-		// vanilla: Entity.addSaveData nests passengers whole, so a riding pair
-		// reloads linked; an unmodelled rider goes back as read.
+		// vanilla: Entity.saveAsPassenger
+		passengerMode := mode
+		if mode == lootEntityTag {
+			passengerMode = saveEntityTag
+		}
 		list := nbt.List{Elem: nbt.TypeCompound}
 		if book != nil {
 			for _, p := range m.Passengers {
 				if pe, ok := book[p]; ok {
-					list.Items = append(list.Items, mobTagIn(pe, book))
+					list.Items = append(list.Items, mobPassengerTag(pe, book, passengerMode))
 				}
 			}
 		}
-		list.Items = append(list.Items, ent.carriedPassengers...)
+		list.Items = append(list.Items, passengerMode.carriedPassengerTags(ent.carriedPassengers)...)
 		if len(list.Items) > 0 {
-			tag.Set("Passengers", list)
+			tag.Set(passengersKey, list)
 		}
 	}
 	return tag
@@ -237,14 +245,6 @@ func applyMobTag(m *entity.Mob, ent *mobEntity, compound nbt.Compound) {
 	}
 	for _, key := range entity.MobSavedKeys {
 		delete(ent.saved, key)
-	}
-	// A merged list the wake hook above did not install (a traits-only
-	// merge onto a mapped mob) still folds into the installed map, or the
-	// map would overwrite the merge on the next save.
-	if list, ok := nbt.Get[nbt.List](compound, "attributes"); ok {
-		if a := m.Attributes(); a != nil {
-			a.Load(list)
-		}
 	}
 	// vanilla reads the attributes before a phantom's size, so a size the
 	// load changed sets the base over the list's.

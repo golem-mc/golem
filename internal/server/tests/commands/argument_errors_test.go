@@ -18,6 +18,8 @@ func TestCommandArgumentErrorsMatchVanilla(t *testing.T) {
 		{`gamemode "creative"`, `Unknown game mode: gamemode "creative"<--[HERE]`},
 		{`gamemode creative~`, `Expected whitespace to end one argument, but found trailing data...e creative~<--[HERE]`},
 		{`gamemode CREATIVE~`, `Unknown game mode: CREATIVE...e CREATIVE~<--[HERE]`},
+		{`gamemode  creative`, `Unknown game mode: gamemode  creative<--[HERE]`},
+		{`gamemode  `, `Unknown game mode: gamemode  <--[HERE]`},
 		{`defaultgamemode #x`, `Unknown game mode: ...tgamemode #x<--[HERE]`},
 		{`trigger @s`, `Expected whitespace to end one argument, but found trailing datatrigger @s<--[HERE]`},
 		{`trigger obj~`, `Expected whitespace to end one argument, but found trailing data...rigger obj~<--[HERE]`},

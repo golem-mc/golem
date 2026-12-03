@@ -513,7 +513,7 @@ func flyingBabyGoals(m *Mob) []Goal {
 		&panicGoal{m: m},
 		&temptGoal{m: m, reach: temptFlyReach, stopAt: babyTemptStop, speedFactor: babyTemptPace, nonPathfinding: true},
 		&babyFollowGoal{m: m},
-		&flyingWander{m: m},
+		&ghastlingStroll{m: m},
 		&lookAtPlayer{m: m},
 		&randomLookAround{m: m},
 	}

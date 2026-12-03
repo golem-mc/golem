@@ -208,8 +208,8 @@ type equipmentSlot struct {
 	name  string
 }
 
-func livingEquipmentSlots(worn [4]protocol.ItemStack, mainHand, offHand protocol.ItemStack) [7]equipmentSlot {
-	var out [7]equipmentSlot
+func livingEquipmentSlots(worn [4]protocol.ItemStack, mainHand, offHand protocol.ItemStack) [8]equipmentSlot {
+	var out [8]equipmentSlot
 	for i, name := range ArmorSlotNames {
 		out[i] = equipmentSlot{worn[i], name}
 	}
@@ -217,9 +217,9 @@ func livingEquipmentSlots(worn [4]protocol.ItemStack, mainHand, offHand protocol
 	return out
 }
 
-func (m *Mob) equipmentSlots() [7]equipmentSlot {
+func (m *Mob) equipmentSlots() [8]equipmentSlot {
 	out := livingEquipmentSlots(m.Worn, m.MainHand, m.OffHand)
-	out[6] = equipmentSlot{m.Body, "body"}
+	out[6], out[7] = equipmentSlot{m.Body, "body"}, equipmentSlot{m.SaddleSlot(), "saddle"}
 	return out
 }
 
@@ -240,8 +240,8 @@ func (m *Mob) SyncEquipmentModifiers(a *player.Attributes) {
 // syncEquipmentModifiers removes all changed slots before applying replacements,
 // so a modifier shared across slots survives an equipment swap.
 // vanilla: LivingEntity.collectEquipmentChanges
-func syncEquipmentModifiers(a *player.Attributes, slots [7]equipmentSlot, previous *[7]protocol.ItemStack) {
-	var changed [7]bool
+func syncEquipmentModifiers(a *player.Attributes, slots [8]equipmentSlot, previous *[8]protocol.ItemStack) {
+	var changed [8]bool
 	for i, sl := range slots {
 		if sl.stack.Equal(previous[i]) {
 			continue
@@ -306,7 +306,12 @@ func (m *Mob) BuildAttributes(saved nbt.List) *player.Attributes {
 		a.Instance(registry.AttributeMovementSpeed)
 	}
 	if m.Size > 0 {
+		// vanilla: AbstractCubeMob.setSize, Slime.setSize, MagmaCube.setSize
 		a.Instance(registry.AttributeMaxHealth)
+		a.Instance(registry.AttributeMovementSpeed)
+		if m.Type != TypeSulfurCube {
+			a.Instance(registry.AttributeAttackDamage)
+		}
 		if m.Type == TypeMagmaCube {
 			a.Instance(registry.AttributeArmor)
 		}
@@ -341,8 +346,9 @@ func (m *Mob) BuildAttributes(saved nbt.List) *player.Attributes {
 	for _, sl := range m.equipmentSlots() {
 		applyEquipment(a, sl.stack, sl.name, &synthetic)
 	}
-	// vanilla: LivingEntity.detectEquipmentUpdates precedes removeFrost.
-	if !a.Instantiated(registry.AttributeMovementSpeed) {
+	// vanilla: LivingEntity.aiStep calls removeFrost after equipment updates;
+	// EnderDragon.aiStep replaces it.
+	if m.Type != TypeEnderDragon && !a.Instantiated(registry.AttributeMovementSpeed) {
 		a.Instance(registry.AttributeMovementSpeed)
 		synthetic = append(synthetic, registry.AttributeMovementSpeed)
 	}
@@ -377,9 +383,10 @@ func (m *Mob) syncPiglinBabySpeed(a *player.Attributes) {
 
 // NativeAttributeInstances reports whether the kind instantiates attributes
 // itself before any command touches the map.
-// vanilla: Rabbit.setVariant gets attack_damage on load and spawn,
-// Zombie.setBaby gets movement_speed
-func (m *Mob) NativeAttributeInstances() bool { return m.Type == TypeRabbit || m.is(TypeZombie) }
+// vanilla: Rabbit.setVariant, Zombie.setBaby, AbstractCubeMob.setSize
+func (m *Mob) NativeAttributeInstances() bool {
+	return m.Type == TypeRabbit || m.is(TypeZombie) || m.isCube()
+}
 
 // Ticked reports whether the body has run a tick.
 func (m *Mob) Ticked() bool { return m.ticked }
@@ -395,12 +402,33 @@ func (m *Mob) SetAttributes(a *player.Attributes) {
 		a.SetScaleChangeHook(m.cacheBoxDimensions)
 	}
 	m.cacheBoxDimensions()
-	m.attrWorn = [7]protocol.ItemStack{} // the next sync lays every slot's modifiers again
+	m.attrWorn = [8]protocol.ItemStack{} // the next sync lays every slot's modifiers again
 	m.attrWornValid = false
 }
 
 // Attributes is the installed attribute map, nil for none.
 func (m *Mob) Attributes() *player.Attributes { return m.attrs }
+
+// vanilla: LivingEntity.readAdditionalSaveData, before health and the subclass setters
+func (m *Mob) loadAttributes(compound nbt.Compound) {
+	list, ok := nbt.Get[nbt.List](compound, "attributes")
+	if !ok {
+		return
+	}
+	if savedAttrEdits(list, m) {
+		m.SetAttributes(m.BuildAttributes(list))
+	} else if m.attrs != nil {
+		// A traits-only merge can still update a map already in use.
+		m.attrs.Load(list)
+	}
+}
+
+func (m *Mob) setAttackDamageBase(base float64) {
+	if m.attrs == nil {
+		m.SetAttributes(m.BuildAttributes(nbt.List{}))
+	}
+	m.attrs.SetBase(registry.AttributeAttackDamage, base)
+}
 
 // attrOr is the attribute's value when the body carries a map holding it
 // (with its modifiers), else direct, the model's own value.
@@ -432,7 +460,7 @@ func (m *Mob) SyncSpeedModifiers(a *player.Attributes) {
 	if m.Type == TypeSulfurCube {
 		m.syncSulfurModifiers(a)
 	}
-	if m.TicksFrozen > 0 && !m.underfootAir {
+	if m.TicksFrozen > 0 && !m.underfootAir && m.Type != TypeEnderDragon {
 		a.AddModifier(registry.AttributeMovementSpeed, player.Modifier{ID: modFrost,
 			Amount: rules.FreezeSpeedAmount(m.TicksFrozen), Operation: registry.AttributeAddValue})
 	} else {

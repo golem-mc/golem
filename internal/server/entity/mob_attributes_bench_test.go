@@ -28,6 +28,44 @@ func BenchmarkMobBuildAttributes(b *testing.B) {
 	}
 }
 
+// BenchmarkEntityAttributeUpdates covers pairing attributes, resizing an
+// already tracked cube, and mannequin ticks after spawn.
+func BenchmarkEntityAttributeUpdates(b *testing.B) {
+	b.Run("cube_pairing", func(b *testing.B) {
+		m := NewMob(TypeMagmaCube, 1, 0.5, 64, 0.5, 1)
+		m.SetSize(4, true)
+		b.ReportAllocs()
+		for b.Loop() {
+			m.BuildAttributes(nbt.List{})
+		}
+	})
+	b.Run("dragon_pairing", func(b *testing.B) {
+		m := NewMob(TypeEnderDragon, 1, 0.5, 64, 0.5, 1)
+		b.ReportAllocs()
+		for b.Loop() {
+			m.BuildAttributes(nbt.List{})
+		}
+	})
+	b.Run("cube_resize", func(b *testing.B) {
+		m := NewMob(TypeMagmaCube, 1, 0.5, 64, 0.5, 1)
+		m.SetAttributes(m.BuildAttributes(nbt.List{}))
+		b.ReportAllocs()
+		for i := 0; b.Loop(); i++ {
+			m.SetSize(2+i%2, true)
+		}
+	})
+	b.Run("mannequin_tick", func(b *testing.B) {
+		w := newTestWorld()
+		m := NewMannequin(1, 0.5, 64, 0.5)
+		m.NoGravity = true
+		m.Step(w)
+		b.ReportAllocs()
+		for b.Loop() {
+			m.Step(w)
+		}
+	})
+}
+
 func equippedBenchMob(kind MobType) *Mob {
 	m := NewMob(kind, 1, .5, 66, .5, 1)
 	m.MainHand = protocol.ItemStack{ItemID: int32(registry.ItemIronSword), Count: 1}

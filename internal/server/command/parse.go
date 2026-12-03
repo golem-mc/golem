@@ -238,6 +238,11 @@ func matchPath(node *Node, input string, tokens []Token, allowSelectors bool) ([
 	if won.idx == 0 {
 		return finish(nil, &Failure{At: 0, UnknownCommand: true})
 	}
+	if token, cursor := tokens[won.idx], argumentStart(tokens[won.idx]); cursor < token.Start {
+		return finish(nil, &Failure{At: won.idx, Err: &ParseError{
+			Key: keyUnknownArgument, Cursor: cursor,
+		}})
+	}
 	return finish(nil, &Failure{At: won.idx})
 }
 
@@ -326,19 +331,24 @@ func (s *pathStep) argumentNodes() []*Node {
 // best clean child attempt wins; with none, the walk stops here with its
 // start token and the children's errors. vanilla: CommandDispatcher.parseNodes
 func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors bool, path *pathStep) attempt {
-	// Out of words: the walk ends here, and whether it runs is read off the
-	// node. A node that both runs and redirects (a conditional or store)
-	// redirects only for words past it.
-	if idx == len(tokens) {
+	remaining := tokens[idx:]
+	if len(remaining) == 0 {
+		if idx == 0 {
+			return attempt{node: node, idx: idx, path: path}
+		}
+		end := TokenEnd(tokens)
+		if len(input)-end <= 1 || input[end] != ' ' {
+			return attempt{node: node, idx: idx, path: path}
+		}
 		// Brigadier skips one separator, so further whitespace can itself
 		// be a message even though Tokenize has no word left to represent it.
 		// vanilla: CommandDispatcher.parseNodes, MessageArgument.parse
-		if idx > 0 && len(input)-TokenEnd(tokens) > 1 && node.Redirect == nil {
+		if node.Redirect == nil {
 			for _, child := range node.Children {
 				if child.Type != NodeArgument || child.Parser != ParserMessage || !child.Greedy {
 					continue
 				}
-				start := TokenEnd(tokens) + 1
+				start := end + 1
 				if err := checkMessageLength(input[start:]); err != nil {
 					return attempt{node: node, idx: idx, path: path, errs: []*ParseError{err}}
 				}
@@ -347,7 +357,7 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 				return attempt{node: child, idx: idx, path: step, readsRest: true}
 			}
 		}
-		return attempt{node: node, idx: idx, path: path}
+		remaining = []Token{{Start: len(input), Gap: input[end:]}}
 	}
 	if node.Redirect != nil {
 		redirectFrom := node
@@ -363,11 +373,18 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 		}
 	}
 
-	// A literal child whose name is the word beats everything: Brigadier
-	// walks that literal alone and never looks at this node's arguments.
-	word := tokens[idx].Text
-	if child := FindLiteralChild(node, word); child != nil {
-		return walkNode(child, input, tokens, idx+1, allowSelectors, &pathStep{node: child, prev: path})
+	token := remaining[0]
+	start := token.Start
+	if idx > 0 {
+		start = argumentStart(token)
+	}
+	// Literal lookup reads from the cursor to the next ASCII space.
+	// vanilla: CommandNode.getRelevantNodes
+	wordEnd := token.Start + len(token.Text)
+	if start == token.Start && (wordEnd == len(input) || input[wordEnd] == ' ') {
+		if child := FindLiteralChild(node, token.Text); child != nil {
+			return walkNode(child, input, tokens, idx+1, allowSelectors, &pathStep{node: child, prev: path})
+		}
 	}
 
 	// Then the arguments, each taking the words its parser reads and
@@ -378,12 +395,28 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 		if child.Type != NodeArgument {
 			continue
 		}
-		arity := ArgumentArity(child, tokens[idx:])
+		args := remaining
+		acceptsLeadingSpace := child.Greedy || child.Nbt || child.NbtValue
+		gapOnly := start < token.Start && (idx == len(tokens) || !acceptsLeadingSpace)
+		if gapOnly {
+			// Give the parser the whitespace at its cursor so it can report
+			// its own error. A word reader can stop at an ASCII space
+			// with an empty value and pass the dispatcher separator check.
+			gap := input[start:token.Start]
+			switch child.Parser {
+			case ParserString, ParserResourceLoc, ParserResourceKey, ParserGamemode, ParserObjective:
+				if gap[0] == ' ' {
+					gap = ""
+				}
+			}
+			args = []Token{{Text: gap, Start: start}}
+		}
+		args = args[:min(ArgumentArity(child, args), len(args))]
 		switch child.Parser {
 		case ParserVec3, ParserVec2, ParserBlockPos, ParserRotation, ParserColumnPos:
 			// Read while the walk is reading it, so that too few words
 			// are the argument's own incomplete error.
-			if err := parseCoordinateArgument(child.Parser, tokens[idx:min(idx+arity, len(tokens))]); err != nil {
+			if err := parseCoordinateArgument(child.Parser, args); err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -391,7 +424,7 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 			// An integer is read, and held to the range the argument
 			// declares, while the walk is reading it.
 			// vanilla: IntegerArgumentType.parse
-			if err := parseIntegerArgument(tokens[idx:idx+arity], child.Int); err != nil {
+			if err := parseIntegerArgument(args, child.Int); err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -399,13 +432,13 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 			// A float is read, and held to the range the argument
 			// declares, while the walk is reading it.
 			// vanilla: FloatArgumentType.parse
-			if err := parseFloatArgument(tokens[idx:idx+arity], child.Float); err != nil {
+			if err := parseFloatArgument(args, child.Float); err != nil {
 				errs = append(errs, err)
 				continue
 			}
 		case ParserBool:
 			// vanilla: BoolArgumentType.parse
-			if err := parseBoolArgument(tokens[idx : idx+arity]); err != nil {
+			if err := parseBoolArgument(args); err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -413,7 +446,7 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 			// minecraft:time is read as number and unit during the walk;
 			// the tick count and multiplier are the handler's.
 			// vanilla: TimeArgument.parse
-			if err := parseTimeArgument(tokens[idx]); err != nil {
+			if err := parseTimeArgument(args[0]); err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -421,7 +454,7 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 			// An identifier is read as its longest alphabet run, which
 			// the dispatcher then demands whitespace behind.
 			// vanilla: IdentifierArgument.parse
-			if err := parseResourceLocArgument(tokens[idx]); err != nil {
+			if err := parseResourceLocArgument(args[0]); err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -429,7 +462,7 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 			// An item stack is read during the walk; a refusal this server
 			// has no wording for is left to the command, which is silent.
 			// vanilla: ItemParser
-			if err := parseItemStackArgument(tokens[idx : idx+arity]); err != nil {
+			if err := parseItemStackArgument(args); err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -437,7 +470,7 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 			// An item predicate is read during the walk, its grammar
 			// skipping whitespace between a name and its bracket.
 			// vanilla: ItemPredicateArgument
-			if _, err := parseItemPredicateArgument(tokens[idx : idx+arity]); err != nil {
+			if _, err := parseItemPredicateArgument(args); err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -445,20 +478,20 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 			// A block entity tag behind the properties spans words, so
 			// the argument's own span is what its parser reads.
 			// vanilla: BlockStateParser
-			if err := parseBlockStateArgument(tokens[idx : idx+arity]); err != nil {
+			if err := parseBlockStateArgument(args); err != nil {
 				errs = append(errs, err)
 				continue
 			}
 		case ParserBlockPredicate:
 			// vanilla: BlockPredicateArgument
-			if err := parseBlockPredicateArgument(tokens[idx : idx+arity]); err != nil {
+			if err := parseBlockPredicateArgument(args); err != nil {
 				errs = append(errs, err)
 				continue
 			}
 		case ParserParticle:
 			// A particle's type and SNBT options are read during the walk,
 			// before coordinates. vanilla: ParticleArgument.readParticle
-			if err := parseParticleArgument(tokens[idx : idx+arity]); err != nil {
+			if err := parseParticleArgument(args); err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -467,18 +500,18 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 			// selector letter is stepped over, any other refusal stops the
 			// branch, and text past the cap is refused first.
 			// vanilla: MessageArgument.Message.parseText
-			if err := parseMessageArgument(input, tokens[idx:idx+arity], allowSelectors); err != nil {
+			if err := parseMessageArgument(input, args, allowSelectors); err != nil {
 				errs = append(errs, err)
 				continue
 			}
 		case ParserGamemode:
-			if err := parseGameModeArgument(tokens[idx]); err != nil {
+			if err := parseGameModeArgument(args[0]); err != nil {
 				errs = append(errs, err)
 				continue
 			}
 		case ParserObjective:
 			// vanilla: ObjectiveArgument.parse
-			if err := parseWordArgument(tokens[idx]); err != nil {
+			if err := parseWordArgument(args[0]); err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -487,12 +520,12 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 			// reading it; nothing may stand behind the value.
 			// vanilla: StringArgumentType.parse
 			if child.Quotable {
-				if err := parseQuotablePhraseArgument(tokens[idx : idx+arity]); err != nil {
+				if err := parseQuotablePhraseArgument(args); err != nil {
 					errs = append(errs, err)
 					continue
 				}
 			} else if !child.Greedy {
-				if err := parseWordArgument(tokens[idx]); err != nil {
+				if err := parseWordArgument(args[0]); err != nil {
 					errs = append(errs, err)
 					continue
 				}
@@ -502,7 +535,7 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 			// An entity argument parses its selector during the walk; a
 			// bad selector, or one the argument refuses, stops the branch.
 			// vanilla: EntityArgument.parse
-			if err := parseEntityArgument(child, tokens[idx:idx+arity], allowSelectors); err != nil {
+			if err := parseEntityArgument(child, args, allowSelectors); err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -511,7 +544,7 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 			// A score holder reads the same way, but its refusal lands at
 			// the word's end, where vanilla's reader stood.
 			// vanilla: ScoreHolderArgument.parse
-			if err := parseSelectorArgument(child, tokens[idx:idx+arity], allowSelectors); err != nil {
+			if err := parseSelectorArgument(child, args, allowSelectors); err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -521,15 +554,15 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 			// function) checks the word alone, so the cursor is at the
 			// word's end, offset by its start.
 			// vanilla: e.g. DimensionArgument.parse
-			word := tokens[idx].Text
+			word := args[0].Text
 			if child.Parser == ParserNbtPath || child.Parser == ParserComponent || child.Parser == ParserLootModifier || child.Parser == ParserSlotSource || child.Parser == ParserLootPredicate || child.Parser == ParserLootTable || child.Parser == ParserContextIntProvider || child.Parser == ParserContextFloatProvider || child.Parser == ParserDialog || child.Parser == ParserFeature {
 				// A path's own check reads the raw input its quotes and
 				// matchers spanned, so cursors keep runs of spaces.
-				last := tokens[idx+arity-1]
-				word = input[tokens[idx].Start : last.Start+len(last.Text)]
+				last := args[len(args)-1]
+				word = input[args[0].Start : last.Start+len(last.Text)]
 			}
 			if err := child.Check(word); err != nil {
-				err.Cursor += tokens[idx].Start
+				err.Cursor += args[0].Start
 				errs = append(errs, err)
 				continue
 			}
@@ -537,7 +570,7 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 		if child.Resource != nil {
 			// A registry entry is looked up during the walk; an unknown
 			// name stops the branch. vanilla: ResourceArgument.parse
-			if err := parseResourceArgument(child, tokens[idx]); err != nil {
+			if err := parseResourceArgument(child, args[0]); err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -547,38 +580,40 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 			// spanning words; a shape vanilla's grammar names no
 			// refusal for is left to the command.
 			// vanilla: CompoundTagArgument.parse
-			if err := parseNbtArgument(tokens[idx : idx+arity]); err != nil {
+			if err := parseNbtArgument(args); err != nil {
 				errs = append(errs, err)
 				continue
 			}
 		}
 		if child.NbtValue {
-			if err := parseNbtTagArgument(tokens[idx:idx+arity], false); err != nil {
+			if err := parseNbtTagArgument(args, false); err != nil {
 				errs = append(errs, err)
 				continue
 			}
 		}
-		end := min(idx+arity,
-			// No parser here reads more words than the command has
-			// left; this is only a guard for the walk's arithmetic.
-			len(tokens))
+		if gapOnly {
+			// A clean empty read can outvote a sibling's typed error.
+			pots = append(pots, attempt{node: node, idx: idx, path: path})
+			continue
+		}
+		readEnd := TokenEnd(args)
+		readsRest := child.Greedy && (child.Parser == ParserMessage || child.Parser == ParserString)
+		if !readsRest && readEnd < len(input) && input[readEnd] != ' ' {
+			errs = append(errs, &ParseError{Key: keyExpectedSeparator, Cursor: readEnd})
+			continue
+		}
 		step := &pathStep{node: child, prev: path}
 		if child.Parser == ParserMessage {
-			argumentEnd := TokenEnd(tokens[idx:end])
-			if child.Greedy {
+			argumentEnd := readEnd
+			if readsRest {
 				argumentEnd = len(input)
 			}
-			step.message = MessageArgumentRange{Name: child.Name, Start: messageArgumentStart(tokens[idx]), End: argumentEnd}
+			step.message = MessageArgumentRange{Name: child.Name, Start: start, End: argumentEnd}
 		}
+		end := idx + len(args)
 		pot := walkNode(child, input, tokens, end, allowSelectors, step)
 		if end == len(tokens) {
-			// The child consumed the last word. A greedy message or
-			// phrase reader consumes the input's end with it, trailing
-			// spaces included; every other reader stops where its last
-			// word does, and the dispatcher's separator rules read
-			// behind it. vanilla: MessageArgument.parse,
-			// StringArgumentType.greedyString
-			pot.readsRest = child.Greedy && (child.Parser == ParserMessage || child.Parser == ParserString)
+			pot.readsRest = readsRest
 		}
 		pots = append(pots, pot)
 	}
@@ -642,7 +677,7 @@ func parseEntityArgument(node *Node, tokens []Token, allowSelectors bool) *Parse
 // Without the selector permission every @ stays as typed.
 // vanilla: MessageArgument.Message.parseText
 func parseMessageArgument(input string, tokens []Token, allowSelectors bool) *ParseError {
-	if err := checkMessageLength(input[messageArgumentStart(tokens[0]):]); err != nil {
+	if err := checkMessageLength(input[argumentStart(tokens[0]):]); err != nil {
 		return err
 	}
 	if !allowSelectors {
@@ -667,9 +702,8 @@ func parseMessageArgument(input string, tokens []Token, allowSelectors bool) *Pa
 	return nil
 }
 
-// messageArgumentStart retains whitespace beyond the one separator skipped
-// by Brigadier; signed input must not be reconstructed from token text.
-func messageArgumentStart(token Token) int {
+// argumentStart is the reader's cursor after Brigadier skips one separator.
+func argumentStart(token Token) int {
 	if len(token.Gap) > 0 {
 		return token.Start - len(token.Gap) + 1
 	}

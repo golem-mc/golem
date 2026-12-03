@@ -210,9 +210,9 @@ func (m *Mob) vexLifeStep(t *tickView) {
 	v.lifeTicks--
 	if v.lifeTicks <= 0 {
 		v.lifeTicks = vexLifeBeat
-		if landed, soft := m.plainHurt(vexStarveDamage, rules.DamageTypeStarve, false); landed {
+		if hurt := m.plainHurt(vexStarveDamage, rules.DamageTypeStarve, false); hurt.BodyHurt {
 			m.noteLastDamage(rules.DamageTypeStarve)
-			if !soft {
+			if !hurt.Softened {
 				t.events = append(t.events, MobEvent{Mob: m, Kind: MobBurned, DamageType: rules.DamageTypeStarve})
 			}
 		}

@@ -2101,7 +2101,7 @@ func (s *Server) HurtMobByThrownHarming(id int32, amount float64) (landed bool) 
 	defer s.mobsMu.Unlock()
 	for m := range s.herdOf(s.world).book {
 		if m.ID == id {
-			landed, _ = m.HurtByInstantMagic(amount, m.X+1, m.Z, 0, false, false, true)
+			landed = m.HurtByInstantMagic(amount, m.X+1, m.Z, entity.HurtSource{}, true).Accepted
 		}
 	}
 	return landed
@@ -7714,7 +7714,11 @@ func (s *Server) HurtMobByMob(victim, shooter int32, amount float64, typ any) {
 	defer s.mobsMu.Unlock()
 	for m := range s.herdOf(s.world).book {
 		if m.ID == victim {
-			m.HurtByProjectile(amount, damageType, 0, 0, shooter, false, false)
+			var owner *entity.Mob
+			if ent := s.mobByEntityIDLocked(s.world, shooter); ent != nil {
+				owner = ent.mob
+			}
+			m.HurtByProjectile(amount, damageType, 0, 0, projectileHurtSource(shooter, nil, owner), nil)
 		}
 	}
 }
@@ -8259,7 +8263,7 @@ func (s *Server) HurtMobByPlayerProjectile(victim int32, name string, amount flo
 	defer s.mobsMu.Unlock()
 	for m := range s.herdOf(s.world).book {
 		if m.ID == victim {
-			m.HurtByProjectile(amount, damageType, 0, 0, c.player.EntityID, false, false)
+			m.HurtByProjectile(amount, damageType, 0, 0, entity.HurtSource{ID: c.player.EntityID, UUID: c.player.UUID, Living: true}, nil)
 		}
 	}
 }

@@ -15,6 +15,17 @@ func (t EntityType) Name() string {
 // String returns Name.
 func (t EntityType) String() string { return t.Name() }
 
+// CanSerialize reports whether the entity type can be saved.
+// vanilla: EntityType.canSerialize, EntityTypes
+func (t EntityType) CanSerialize() bool {
+	switch t {
+	case EntityTypeLeashKnot, EntityTypeLightningBolt, EntityTypePlayer, EntityTypeFishingBobber:
+		return false
+	default:
+		return t >= 0 && t < EntityTypeCount
+	}
+}
+
 // EntityTypeByName returns the entity type of a registry name.
 func EntityTypeByName(name string) (EntityType, bool) {
 	id, ok := entityTypeIDs[name]

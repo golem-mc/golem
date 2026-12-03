@@ -138,11 +138,11 @@ func BoatPushTouches(mobX, mobY, mobZ, mobWidth, mobHeight, boatX, boatY, boatZ 
 }
 
 // BoatBoardable reports whether a boat's push may pick up the mob (riding
-// aside): not dead, not still in its boarding cooldown, not in cannot_be_pushed_onto_boats, and not wider than
-// the hull.
-// vanilla: AbstractBoat.tick's push
+// aside): not dead, not still in its boarding cooldown, permitted to ride,
+// not in cannot_be_pushed_onto_boats, and not wider than the hull.
+// vanilla: AbstractBoat.tick's push, Entity.startRiding
 func BoatBoardable(m *Mob) bool {
-	if m.Dead || m.BoardingCooldown > 0 {
+	if m.Dead || m.BoardingCooldown > 0 || !m.CanRide() {
 		return false
 	}
 	if _, ok := m.typeIDOK(); !ok || m.inTag(registry.EntityTypeTagIDCannotBePushedOntoBoats) {

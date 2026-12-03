@@ -83,7 +83,7 @@ func parseHugeFungus(c jobj) func(*decorRegion, treePos) bool {
 		stem:      compileBlockState(c["stem_state"]),
 		hat:       compileBlockState(c["hat_state"]),
 		decor:     compileBlockState(c["decor_state"]),
-		planted:   c.flag("planted"),
+		planted:   c.flagOr("planted", false),
 		top:       worldMinY + worldHeight,
 		plants:    compilePred(c["replaceable_blocks"]),
 		vinePlant: registry.BlockWeepingVinesPlant.DefaultState(),

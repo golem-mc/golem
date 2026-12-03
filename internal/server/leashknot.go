@@ -68,7 +68,8 @@ type knotEntity struct {
 	custom customName
 	// silent is the Silent tag, guarded like tags; the knot's own sounds
 	// obey it.
-	silent bool
+	silent    bool
+	noGravity bool
 }
 
 // knotTracker tracks the knots, measured from the fence cell's corner. A
@@ -311,6 +312,7 @@ func (s *Server) knotTwinAt(k *knotEntity, to *dimension, pos player.Position) *
 		tags:         nbt.NewStringSet(k.tags.Values()),
 		custom:       k.custom,
 		silent:       k.silent,
+		noGravity:    k.noGravity,
 	}
 }
 
