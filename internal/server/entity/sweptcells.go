@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/internal/server/world"
 )
 
 // cellVisitor sees one cell of a swept walk and the step it falls in, and
@@ -240,7 +241,7 @@ func walkInside(w World, moves []bodyMove, rel AABB, visit insideVisitor) {
 				for y := y0; y <= y1; y++ {
 					for x := x0; x <= x1; x++ {
 						state := w.BlockAt(x, y, z)
-						if !rules.IsAir(state) && !visit(x, y, z, state, 0, from, 0, 0, 0) {
+						if !world.IsAirState(state) && !visit(x, y, z, state, 0, from, 0, 0, 0) {
 							return
 						}
 					}
@@ -270,7 +271,7 @@ func walkInside(w World, moves []bodyMove, rel AABB, visit insideVisitor) {
 			}
 			last = step
 			state := w.BlockAt(x, y, z)
-			if rules.IsAir(state) || slices.Contains(visited, [3]int32{x, y, z}) {
+			if world.IsAirState(state) || slices.Contains(visited, [3]int32{x, y, z}) {
 				return true
 			}
 			visited = append(visited, [3]int32{x, y, z})
