@@ -70,11 +70,16 @@ func TestBlocksBeyondTheSimulationDistanceStandStill(t *testing.T) {
 	c.MoveToGround(8.5, 64, 0.5, true)
 	c.Settle()
 	forcedWater, forcedFurnace := setupTickPair(srv, -9)
-	srv.RunLine(fmt.Sprintf("forceload add %d 0", forcedWater[0]))
-	servertest.RunTicks(t, srv, 40)
-	if srv.BlockAt(forcedWater[0]+1, 64, 4) == 0 {
-		t.Errorf("forced water did not spread")
+	// The source's first visit is due and parked before the chunk is forced.
+	// vanilla: LiquidBlock.onPlace, WaterFluid.getTickDelay (5 ticks)
+	servertest.RunTicks(t, srv, 5)
+	if srv.BlockAt(forcedWater[0]+1, 64, 4) != 0 {
+		t.Errorf("forced-to-be water spread before the force-load")
 	}
+	srv.RunLine(fmt.Sprintf("forceload add %d 0", forcedWater[0]))
+	servertest.UntilTicks(t, srv, 5, "forced water spread", func() bool {
+		return srv.BlockAt(forcedWater[0]+1, 64, 4) != 0
+	})
 	if got := cookProgress(t, srv, forcedFurnace); got <= 0 {
 		t.Errorf("forced furnace progress = %d, want above 0", got)
 	}

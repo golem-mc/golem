@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/registry"
 )
 
 func forceSquare(w *world.World, side int32, forced bool) {
@@ -85,5 +86,42 @@ func TestBlockFilterTakesCurrentPlayerCentres(t *testing.T) {
 	}
 	if !f(world.ChunkPos{X: 40, Z: 40}) {
 		t.Fatal("forced chunk lost when centres changed")
+	}
+}
+
+// TestParkedSandFallsAfterRacingForce parks a due sand visit in a loaded
+// chunk outside any ticking area, then forces the chunk just after the
+// physics pass captured the forced set. The sand starts falling on the next
+// tick with no player movement or other ticket change.
+func TestParkedSandFallsAfterRacingForce(t *testing.T) {
+	s, w := newBlockBenchServer(t, -1) // holds only chunk (-1, -1)
+	dim := s.dimensionOfWorld(w)
+	target := world.ChunkPos{X: -1, Z: -1}
+	x, y, z := int32(-15), int32(100), int32(-15)
+	w.SetBlock(x, y, z, registry.BlockSand.DefaultState())
+	dim.physics.NotifyChanged(x, y, z, registry.BlockAir.DefaultState())
+	sand := registry.BlockSand.DefaultState()
+	tick := func(afterFilter func(*dimension)) {
+		s.world.TickTime()
+		s.tickPhysics(afterFilter)
+	}
+	// Run past the placement delay: the visit is due and parked.
+	for range 2 {
+		tick(nil)
+	}
+	if w.BlockAt(x, y, z) != sand {
+		t.Fatal("sand moved in a chunk outside the ticking area")
+	}
+	tick(func(d *dimension) {
+		if d == dim {
+			w.SetChunkForced(target, true)
+		}
+	}) // the force lands after this tick's filter was built
+	if w.BlockAt(x, y, z) != sand {
+		t.Fatal("sand moved on the racing tick")
+	}
+	tick(nil)
+	if w.BlockAt(x, y, z) == sand {
+		t.Fatal("parked sand visit not released after the chunk was forced")
 	}
 }

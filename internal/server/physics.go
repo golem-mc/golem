@@ -331,7 +331,11 @@ func (s *Server) primeTNTFrom(w *world.World, t world.TNTPrime, ownerID int32, o
 // first. Fires placed this tick are checked for portals before the changes
 // go out: vanilla fills the portal within the placement, so a frame-lighting
 // fire is sent as the portal.
-func (s *Server) tickPhysics() {
+//
+// afterFilter, when set, runs for each dimension just after its block filter
+// captured the forced set; a test forces a chunk there to race a console
+// command against the build.
+func (s *Server) tickPhysics(afterFilter func(*dimension)) {
 	age, _ := s.world.Time()
 	s.beginTouchWindows()
 	defer s.endTouchWindows()
@@ -344,7 +348,15 @@ func (s *Server) tickPhysics() {
 			continue
 		}
 		s.setPistonGrid(dim, true)
-		dim.physics.SetTickFilter(gate.blockFilter(dim), s.blockTickAreaChanged(dim, gate))
+		// The key's generations are read before the filter snapshots the forced
+		// set: a console command forcing a chunk in between then leaves the key
+		// stale, so the next tick reports a change and releases the parked visit.
+		changed := s.blockTickAreaChanged(dim, gate)
+		filter := gate.blockFilter(dim)
+		if afterFilter != nil {
+			afterFilter(dim)
+		}
+		dim.physics.SetTickFilter(filter, changed)
 		changes, falls, primes, effects := dim.physics.Tick(age)
 		for _, e := range effects {
 			s.tellEffect(dim.w, e)
