@@ -76,6 +76,11 @@ var fixtureTracker = trackedKind[*fixtureEntity, struct{}]{
 		return bodyPose{x: ent.x, y: ent.y, z: ent.z, yaw: ent.yaw, pitch: ent.pitch}
 	},
 	pairing: fixturePairing,
+	listed: func(s *Server, ent *fixtureEntity) {
+		if ent.vehicle != uuid.Nil {
+			s.hasFixtureRiders.Store(true)
+		}
+	},
 }
 
 // fixtureOfTag builds a fixture from its saved compound, nil for one that is

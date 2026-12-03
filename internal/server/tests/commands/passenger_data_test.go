@@ -31,7 +31,12 @@ func TestDataGetOmitsPassengerPluginData(t *testing.T) {
 			}
 			assertPassengerQuery(t, srv, tc.vehicle, "Passengers[0]", "minecraft:zombie")
 			if tc.vehicle == "oak_boat" {
-				servertest.RunTicks(t, srv, 1)
+				const query = "data get entity @e[type=oak_boat,limit=1] Passengers[1].id"
+				out := srv.RunRconLine(query)
+				if len(out) != 1 || out[0].Translate != "commands.data.entity.query" ||
+					len(out[0].With) != 2 || out[0].With[1].Plain() != `"minecraft:text_display"` {
+					t.Fatalf("%s: %+v", query, out)
+				}
 				assertPassengerQuery(t, srv, tc.vehicle, "Passengers[1]", "minecraft:text_display")
 			}
 		})

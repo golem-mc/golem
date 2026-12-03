@@ -414,14 +414,15 @@ func (s *Server) tickSeats() {
 	for _, host := range s.seatHosts {
 		scratch.carriers = append(scratch.carriers, host)
 	}
+	if scratch == nil || len(scratch.riders) == 0 {
+		s.hasFixtureRiders.Store(false)
+	}
 	s.fixturesMu.Unlock()
 	if scratch == nil {
-		s.ridingFixtures.Store(0)
 		return
 	}
 	defer scratch.release()
 	riders := scratch.riders
-	s.ridingFixtures.Store(int32(len(riders)))
 
 	// A rider whose vehicle rides too waits for it to be placed.
 	for _, r := range riders {
@@ -588,7 +589,7 @@ func (ent *mobEntity) setSeatedFixtures(ids []int32) {
 
 // fixtureRiderIDs are the fixtures riding the body with the entity ID.
 func (s *Server) fixtureRiderIDs(vehicleID int32) []int32 {
-	if s.ridingFixtures.Load() == 0 {
+	if !s.hasFixtureRiders.Load() {
 		return nil
 	}
 	s.fixturesMu.Lock()
@@ -730,16 +731,12 @@ func (s *Server) seatedOn(ref any) (command.Entity, bool) {
 // seatedPassengers are the fixtures riding the body, and the mobs sitting on
 // it when it is a fixture.
 func (s *Server) seatedPassengers(e *entitySnapshot) []command.Entity {
-	if s.ridingFixtures.Load() == 0 && !isFixtureRef(e.ref) {
-		s.fixturesMu.Lock()
-		hosted := s.seatHosts[e.uuid] != nil
-		s.fixturesMu.Unlock()
-		if !hosted {
-			return nil
-		}
-	}
 	var out []command.Entity
 	s.fixturesMu.Lock()
+	if !s.hasFixtureRiders.Load() && !isFixtureRef(e.ref) && s.seatHosts[e.uuid] == nil {
+		s.fixturesMu.Unlock()
+		return nil
+	}
 	for _, ent := range s.fixtures {
 		if ent.vehicle == e.uuid && !ent.dead {
 			if snap := s.fixtureSnapshot(ent, nil); snap != nil {
@@ -782,7 +779,7 @@ func (s *Server) putFixtureRiders(tag nbt.CompoundTag, identity uuid.UUID) {
 	if host := s.seatHosts[identity]; host != nil {
 		mobs = slices.Clone(host.mobRiders)
 	}
-	if s.ridingFixtures.Load() == 0 && len(mobs) == 0 {
+	if !s.hasFixtureRiders.Load() && len(mobs) == 0 {
 		s.fixturesMu.Unlock()
 		return
 	}
@@ -828,6 +825,7 @@ func (s *Server) startFixtureRiding(ent *fixtureEntity, vehicle *entitySnapshot)
 	}
 	s.fixturesMu.Lock()
 	ent.vehicle, ent.vehicleID = vehicle.uuid, vehicle.id
+	s.hasFixtureRiders.Store(true)
 	s.fixturesMu.Unlock()
 	s.tickSeats()
 	return true
