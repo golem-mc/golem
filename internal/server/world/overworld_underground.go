@@ -1,7 +1,6 @@
 package world
 
 import (
-	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -49,7 +48,7 @@ func (r *decorRegion) monsterRoomAt(p [3]int32) { r.placeMonsterRoom(p) }
 // packed ice under the sea.
 // vanilla: BlueIceFeature.place
 func (r *decorRegion) placeBlueIce(p [3]int32) bool {
-	if p[1] > decorSeaLevel(r)-1 {
+	if p[1] > r.seaLevel()-1 {
 		return false
 	}
 	water, packed, ice, blue := registry.BlockWater, registry.BlockPackedIce, registry.BlockIce, registry.BlockBlueIce
@@ -94,12 +93,4 @@ func (r *decorRegion) placeBlueIce(p [3]int32) bool {
 		}
 	}
 	return true
-}
-
-// decorSeaLevel is the sea level of the dimension a region decorates.
-func decorSeaLevel(r *decorRegion) int32 {
-	if s, ok := r.src.(interface{ SeaLevel() int32 }); ok {
-		return s.SeaLevel()
-	}
-	return levelgen.OverworldSeaLevel
 }

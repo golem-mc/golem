@@ -10,15 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// geodeStates are the amethyst_geode configuration's blocks. A crystal is
-// indexed by the inner_placements entry, the Direction.values() facing and
-// whether the cell it grows into holds a water source.
-type geodeStates struct {
-	air, amethyst, budding, calcite, basalt uint16
-	crystal                                 [4][6][2]uint16
-	water                                   registry.Block
-}
-
 // geodeDirections are Direction.values() in order, the order a crystal tries
 // its budding cell's neighbours.
 var geodeDirections = [6]struct {
@@ -27,34 +18,164 @@ var geodeDirections = [6]struct {
 }{{[3]int32{0, -1, 0}, "down"}, {[3]int32{0, 1, 0}, "up"}, {[3]int32{0, 0, -1}, "north"},
 	{[3]int32{0, 0, 1}, "south"}, {[3]int32{-1, 0, 0}, "west"}, {[3]int32{1, 0, 0}, "east"}}
 
-var geodeBlocks = sync.OnceValue(func() *geodeStates {
-	find := func(name string, props map[string]string) uint16 {
-		state, ok := registry.FindState(name, props)
-		if !ok {
-			panic("the block registry has no " + name)
-		}
-		return state
+// geodeConfig holds the decoded GeodeFeature parameters.
+// vanilla: GeodeFeature.CODEC
+type geodeConfig struct {
+	filling, innerLayer, alternateInnerLayer, middleLayer, outerLayer stateProvider
+	innerPlacements                                                   []uint16
+	cannotReplace, invalidBlocks                                      func(registry.Block) bool
+
+	layerFilling, layerInner, layerMiddle, layerOuter float64
+	crackChance, crackBase                            float64
+	crackPointOffset                                  int32
+
+	usePotentialPlacementsChance     float64
+	useAlternateLayer0Chance         float64
+	placementsRequireLayer0Alternate bool
+	outerWallDistance                intProvider
+	outerWallMax                     int32
+	distributionPoints               intProvider
+	pointOffset                      intProvider
+	minGenOffset, maxGenOffset       int32
+	noiseMultiplier                  float64
+	invalidBlocksThreshold           int32
+}
+
+var amethystGeodeConfig = sync.OnceValue(func() *geodeConfig {
+	constState := func(s uint16) stateProvider {
+		return func(*decorRegion, [3]int32) uint16 { return s }
 	}
-	s := &geodeStates{
-		air:      airState,
-		amethyst: find("minecraft:amethyst_block", nil),
-		budding:  find("minecraft:budding_amethyst", nil),
-		calcite:  find("minecraft:calcite", nil),
-		basalt:   find("minecraft:smooth_basalt", nil),
+	return &geodeConfig{
+		filling:             constState(airState),
+		innerLayer:          constState(registry.BlockAmethystBlock.DefaultState()),
+		alternateInnerLayer: constState(registry.BlockBuddingAmethyst.DefaultState()),
+		middleLayer:         constState(registry.BlockCalcite.DefaultState()),
+		outerLayer:          constState(registry.BlockSmoothBasalt.DefaultState()),
+		innerPlacements: []uint16{
+			registry.BlockSmallAmethystBud.DefaultState(),
+			registry.BlockMediumAmethystBud.DefaultState(),
+			registry.BlockLargeAmethystBud.DefaultState(),
+			registry.BlockAmethystCluster.DefaultState(),
+		},
+		cannotReplace:                    func(b registry.Block) bool { return b.InTag(registry.TagIDFeaturesCannotReplace) },
+		invalidBlocks:                    func(b registry.Block) bool { return b.InTag(registry.TagIDGeodeInvalidBlocks) },
+		layerFilling:                     1.7,
+		layerInner:                       2.2,
+		layerMiddle:                      3.2,
+		layerOuter:                       4.2,
+		crackChance:                      0.95,
+		crackBase:                        2.0,
+		crackPointOffset:                 2,
+		usePotentialPlacementsChance:     0.35,
+		useAlternateLayer0Chance:         0.083,
+		placementsRequireLayer0Alternate: true,
+		outerWallDistance:                func(rng *levelgen.WorldgenRandom) int32 { return rng.NextIntN(3) + 4 },
+		outerWallMax:                     6,
+		distributionPoints:               func(rng *levelgen.WorldgenRandom) int32 { return rng.NextIntN(2) + 3 },
+		pointOffset:                      func(rng *levelgen.WorldgenRandom) int32 { return rng.NextIntN(2) + 1 },
+		minGenOffset:                     -16,
+		maxGenOffset:                     16,
+		noiseMultiplier:                  0.05,
+		invalidBlocksThreshold:           1,
 	}
-	s.water, _ = registry.BlockByName("minecraft:water")
-	for kind, name := range [4]string{
-		"minecraft:small_amethyst_bud", "minecraft:medium_amethyst_bud",
-		"minecraft:large_amethyst_bud", "minecraft:amethyst_cluster",
-	} {
-		for d, dir := range geodeDirections {
-			for w, logged := range [2]string{"false", "true"} {
-				s.crystal[kind][d][w] = find(name, map[string]string{"facing": dir.facing, "waterlogged": logged})
-			}
-		}
-	}
-	return s
 })
+
+// geodeFeature reads GeodeFeature.CODEC.
+// vanilla: GeodeFeature.CODEC, GeodeBlockSettings.CODEC, GeodeLayerSettings.CODEC, GeodeCrackSettings.CODEC
+func geodeFeature(cfg jobj) featureFn {
+	jonly(cfg, "blocks", "layers", "crack",
+		"use_potential_placements_chance", "use_alternate_layer0_chance", "placements_require_layer0_alternate",
+		"outer_wall_distance", "distribution_points", "point_offset",
+		"min_gen_offset", "max_gen_offset", "noise_multiplier", "invalid_blocks_threshold")
+
+	doubleIn := func(o jobj, key string, def, lo, hi float64) float64 {
+		v := def
+		if o.has(key) {
+			v = o.num(key)
+		}
+		if v < lo || v > hi {
+			modelFail("geode: %s out of range [%g, %g]", key, lo, hi)
+		}
+		return v
+	}
+
+	blocks := cfg.obj("blocks")
+	jonly(blocks, "filling_provider", "inner_layer_provider", "alternate_inner_layer_provider",
+		"middle_layer_provider", "outer_layer_provider", "inner_placements", "cannot_replace", "invalid_blocks")
+	rawPlacements := blocks.arr("inner_placements")
+	if len(rawPlacements) == 0 {
+		modelFail("geode: inner_placements must not be empty")
+	}
+	innerPlacements := make([]uint16, len(rawPlacements))
+	for i, raw := range rawPlacements {
+		innerPlacements[i] = compileBlockState(raw)
+	}
+	if !blocks.has("cannot_replace") {
+		modelFail("geode: missing cannot_replace")
+	}
+	if !blocks.has("invalid_blocks") {
+		modelFail("geode: missing invalid_blocks")
+	}
+
+	layers := cfg.obj("layers")
+	jonly(layers, "filling", "inner_layer", "middle_layer", "outer_layer")
+
+	crack := cfg.obj("crack")
+	jonly(crack, "generate_crack_chance", "base_crack_size", "crack_point_offset")
+	crackOffset := crack.integerOr("crack_point_offset", 2)
+	if crackOffset < 0 || crackOffset > 10 {
+		modelFail("geode: crack_point_offset out of range [0, 10]")
+	}
+
+	requireAlt := true
+	if cfg.has("placements_require_layer0_alternate") {
+		requireAlt = cfg.flag("placements_require_layer0_alternate")
+	}
+	outerWall := func(rng *levelgen.WorldgenRandom) int32 { return rng.NextIntN(2) + 4 }
+	outerWallMax := int32(5)
+	if cfg.has("outer_wall_distance") {
+		outerWall = compileIntIn(cfg["outer_wall_distance"], 1, 20)
+		_, outerWallMax = intProviderRange(cfg["outer_wall_distance"])
+	}
+	distPoints := func(rng *levelgen.WorldgenRandom) int32 { return rng.NextIntN(2) + 3 }
+	if cfg.has("distribution_points") {
+		distPoints = compileIntIn(cfg["distribution_points"], 1, 20)
+	}
+	pointOffset := func(rng *levelgen.WorldgenRandom) int32 { return rng.NextIntN(2) + 1 }
+	if cfg.has("point_offset") {
+		pointOffset = compileIntIn(cfg["point_offset"], 0, 10)
+	}
+
+	c := &geodeConfig{
+		filling:                          compileState(blocks["filling_provider"]),
+		innerLayer:                       compileState(blocks["inner_layer_provider"]),
+		alternateInnerLayer:              compileState(blocks["alternate_inner_layer_provider"]),
+		middleLayer:                      compileState(blocks["middle_layer_provider"]),
+		outerLayer:                       compileState(blocks["outer_layer_provider"]),
+		innerPlacements:                  innerPlacements,
+		cannotReplace:                    blockSetOf(blocks["cannot_replace"]),
+		invalidBlocks:                    blockSetOf(blocks["invalid_blocks"]),
+		layerFilling:                     doubleIn(layers, "filling", 1.7, 0.01, 50.0),
+		layerInner:                       doubleIn(layers, "inner_layer", 2.2, 0.01, 50.0),
+		layerMiddle:                      doubleIn(layers, "middle_layer", 3.2, 0.01, 50.0),
+		layerOuter:                       doubleIn(layers, "outer_layer", 4.2, 0.01, 50.0),
+		crackChance:                      doubleIn(crack, "generate_crack_chance", 1.0, 0.0, 1.0),
+		crackBase:                        doubleIn(crack, "base_crack_size", 2.0, 0.0, 5.0),
+		crackPointOffset:                 crackOffset,
+		usePotentialPlacementsChance:     doubleIn(cfg, "use_potential_placements_chance", 0.35, 0.0, 1.0),
+		useAlternateLayer0Chance:         doubleIn(cfg, "use_alternate_layer0_chance", 0.0, 0.0, 1.0),
+		placementsRequireLayer0Alternate: requireAlt,
+		outerWallDistance:                outerWall,
+		outerWallMax:                     outerWallMax,
+		distributionPoints:               distPoints,
+		pointOffset:                      pointOffset,
+		minGenOffset:                     cfg.integerOr("min_gen_offset", -16),
+		maxGenOffset:                     cfg.integerOr("max_gen_offset", 16),
+		noiseMultiplier:                  doubleIn(cfg, "noise_multiplier", 0.05, 0.0, 1.0),
+		invalidBlocksThreshold:           cfg.integer("invalid_blocks_threshold"),
+	}
+	return func(r *decorRegion, p [3]int32) bool { return r.placeGeodeConfig(p, c) }
+}
 
 // geodeNoise is the parity NormalNoise(-4, 1.0) a geode roughens its shells
 // with, built from the world seed through LegacyRandomSource.
@@ -69,54 +190,43 @@ func (r *decorRegion) geodeNoise() *terrain.NoiseStack {
 // placeGeode is GeodeFeature with the amethyst_geode configuration.
 // vanilla: GeodeFeature.place
 func (r *decorRegion) placeGeode(p [3]int32) bool {
-	const (
-		outerLo, outerHi = 4, 6 // outer_wall_distance
-		layerFilling     = 1.7
-		layerInner       = 2.2
-		layerMiddle      = 3.2
-		layerOuter       = 4.2
-		crackChance      = 0.95
-		crackBase        = 2.0
-		crackPointOffset = 2
-		clusterChance    = 0.35  // use_potential_placements_chance
-		altChance        = 0.083 // use_alternate_layer0_chance
-		reach            = 16    // min_gen_offset, max_gen_offset
-		noiseMultiplier  = 0.05
-		invalidThreshold = 1
-	)
-	st := geodeBlocks()
+	return r.placeGeodeConfig(p, amethystGeodeConfig())
+}
+
+// placeGeodeConfig places a geode with the given configuration.
+// vanilla: GeodeFeature.place
+func (r *decorRegion) placeGeodeConfig(p [3]int32, cfg *geodeConfig) bool {
 	rng := r.rng
 	ox, oy, oz := p[0], p[1], p[2]
-	numPoints := rng.NextIntN(2) + 3
+	numPoints := cfg.distributionPoints(rng)
 	noise := r.geodeNoise()
-	adjust := float64(numPoints) / outerHi
-	innerAir := 1 / math.Sqrt(layerFilling)
-	innermost := 1 / math.Sqrt(layerInner+adjust)
-	innerCrust := 1 / math.Sqrt(layerMiddle+adjust)
-	outerCrust := 1 / math.Sqrt(layerOuter+adjust)
+	adjust := float64(numPoints) / float64(cfg.outerWallMax)
+	innerAir := 1 / math.Sqrt(cfg.layerFilling)
+	innermost := 1 / math.Sqrt(cfg.layerInner+adjust)
+	innerCrust := 1 / math.Sqrt(cfg.layerMiddle+adjust)
+	outerCrust := 1 / math.Sqrt(cfg.layerOuter+adjust)
 	extra := 0.0
 	if numPoints > 3 {
 		extra = adjust
 	}
-	crackSize := 1 / math.Sqrt(crackBase+rng.NextDouble()/2+extra)
-	hasCrack := float64(rng.NextFloat()) < crackChance
+	crackSize := 1 / math.Sqrt(cfg.crackBase+rng.NextDouble()/2+extra)
+	hasCrack := float64(rng.NextFloat()) < cfg.crackChance
 
 	type point struct {
 		x, y, z int32
 		offset  float64
 	}
 	points := make([]point, 0, numPoints)
-	invalid := 0
-	wall := func() int32 { return rng.NextIntN(outerHi-outerLo+1) + outerLo }
+	invalid := int32(0)
 	for range numPoints {
-		x := ox + wall()
-		y := oy + wall()
-		z := oz + wall()
+		x := ox + cfg.outerWallDistance(rng)
+		y := oy + cfg.outerWallDistance(rng)
+		z := oz + cfg.outerWallDistance(rng)
 		state := r.get(x, y, z)
-		if (r.src.isAir(state) || stateInTag(state, registry.TagIDGeodeInvalidBlocks)) && func() bool { invalid++; return invalid > invalidThreshold }() {
+		if (r.src.isAir(state) || cfg.invalidBlocks(registry.BlockOf(state))) && func() bool { invalid++; return invalid > cfg.invalidBlocksThreshold }() {
 			return false
 		}
-		points = append(points, point{x, y, z, float64(rng.NextIntN(2) + 1)})
+		points = append(points, point{x, y, z, float64(cfg.pointOffset(rng))})
 	}
 	var crackPoints [3][3]int32
 	if hasCrack {
@@ -134,7 +244,7 @@ func (r *decorRegion) placeGeode(p [3]int32) bool {
 	}
 
 	set := func(x, y, z int32, state uint16) {
-		if !stateInTag(r.get(x, y, z), registry.TagIDFeaturesCannotReplace) {
+		if !cfg.cannotReplace(registry.BlockOf(r.get(x, y, z))) {
 			r.set(x, y, z, state)
 		}
 	}
@@ -144,62 +254,72 @@ func (r *decorRegion) placeGeode(p [3]int32) bool {
 	}
 	var crystals [][3]int32
 	// BlockPos.betweenClosed: x fastest, then y, then z.
-	for z := oz - reach; z <= oz+reach; z++ {
-		for y := oy - reach; y <= oy+reach; y++ {
-			for x := ox - reach; x <= ox+reach; x++ {
-				wobble := float64(noise.Get3D(float64(x), float64(y), float64(z))) * noiseMultiplier
-				shell, crack := 0.0, 0.0
+	for z := oz + cfg.minGenOffset; z <= oz+cfg.maxGenOffset; z++ {
+		for y := oy + cfg.minGenOffset; y <= oy+cfg.maxGenOffset; y++ {
+			for x := ox + cfg.minGenOffset; x <= ox+cfg.maxGenOffset; x++ {
+				wobble := float64(noise.Get3D(float64(x), float64(y), float64(z))) * cfg.noiseMultiplier
+				shell := 0.0
 				for _, pt := range points {
 					shell += 1/math.Sqrt(distSq(x, y, z, pt.x, pt.y, pt.z)+pt.offset) + wobble
 				}
+				if shell < outerCrust {
+					continue
+				}
+				pos := [3]int32{x, y, z}
+				if shell >= innerAir {
+					set(x, y, z, cfg.filling(r, pos))
+					continue
+				}
 				if hasCrack {
+					crack := 0.0
 					for _, c := range crackPoints {
-						crack += 1/math.Sqrt(distSq(x, y, z, c[0], c[1], c[2])+crackPointOffset) + wobble
+						crack += 1/math.Sqrt(distSq(x, y, z, c[0], c[1], c[2])+float64(cfg.crackPointOffset)) + wobble
+					}
+					if crack >= crackSize {
+						set(x, y, z, airState)
+						for _, dir := range geodeDirections {
+							ax, ay, az := x+dir.d[0], y+dir.d[1], z+dir.d[2]
+							if blocklogic.FluidOf(r.get(ax, ay, az)).Kind != blocklogic.FluidNone {
+								r.scheduleFluidTick(ax, ay, az)
+							}
+						}
+						continue
 					}
 				}
 				switch {
-				case shell < outerCrust:
-				case hasCrack && crack >= crackSize && shell < innerAir:
-					set(x, y, z, st.air)
-					for _, dir := range geodeDirections {
-						ax, ay, az := x+dir.d[0], y+dir.d[1], z+dir.d[2]
-						if blocklogic.FluidOf(r.get(ax, ay, az)).Kind != blocklogic.FluidNone {
-							r.scheduleFluidTick(ax, ay, az)
-						}
-					}
-				case shell >= innerAir:
-					set(x, y, z, st.air)
 				case shell >= innermost:
-					alt := float64(rng.NextFloat()) < altChance
+					alt := float64(rng.NextFloat()) < cfg.useAlternateLayer0Chance
 					if alt {
-						set(x, y, z, st.budding)
+						set(x, y, z, cfg.alternateInnerLayer(r, pos))
 					} else {
-						set(x, y, z, st.amethyst)
+						set(x, y, z, cfg.innerLayer(r, pos))
 					}
-					if alt && float64(rng.NextFloat()) < clusterChance {
-						crystals = append(crystals, [3]int32{x, y, z})
+					if (!cfg.placementsRequireLayer0Alternate || alt) && float64(rng.NextFloat()) < cfg.usePotentialPlacementsChance {
+						crystals = append(crystals, pos)
 					}
 				case shell >= innerCrust:
-					set(x, y, z, st.calcite)
+					set(x, y, z, cfg.middleLayer(r, pos))
 				default:
-					set(x, y, z, st.basalt)
+					set(x, y, z, cfg.outerLayer(r, pos))
 				}
 			}
 		}
 	}
 	for _, c := range crystals {
-		kind := rng.NextIntN(4)
-		for d, dir := range geodeDirections {
+		blockState := cfg.innerPlacements[rng.NextIntN(int32(len(cfg.innerPlacements)))]
+		for _, dir := range geodeDirections {
+			if next, ok := registry.WithProp(blockState, registry.PropFacing, dir.facing); ok {
+				blockState = next
+			}
 			px, py, pz := c[0]+dir.d[0], c[1]+dir.d[1], c[2]+dir.d[2]
 			here := r.get(px, py, pz)
-			w := 0
-			if blocklogic.FluidOf(here).IsSource() {
-				w = 1
+			if next, ok := registry.WithBool(blockState, registry.PropWaterlogged, blocklogic.FluidOf(here).IsSource()); ok {
+				blockState = next
 			}
-			if !r.src.isAir(here) && (registry.BlockOf(here) != st.water || !blocklogic.FluidOf(here).IsFullWater()) {
+			if !r.src.isAir(here) && (registry.BlockOf(here) != registry.BlockWater || !blocklogic.FluidOf(here).IsFullWater()) {
 				continue
 			}
-			set(px, py, pz, st.crystal[kind][d][w])
+			set(px, py, pz, blockState)
 			break
 		}
 	}

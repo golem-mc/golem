@@ -1,6 +1,8 @@
 package world
 
 import (
+	"strconv"
+
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -51,7 +53,7 @@ func compileRule(o jobj) ruleFn {
 		}
 		return b
 	}
-	switch o.str("predicate_type") {
+	switch pred := registry.Qualify(o.str("predicate_type")); pred {
 	case "minecraft:always_true":
 		jonly(o, "predicate_type")
 		return func(*decorRegion, *registry.BlockTagLookup, uint16, int32) bool { return true }
@@ -83,7 +85,7 @@ func compileRule(o jobj) ruleFn {
 		return func(r *decorRegion, t *registry.BlockTagLookup, s uint16, y int32) bool { return !rule(r, t, s, y) }
 	case "minecraft:all_of", "minecraft:any_of":
 		jonly(o, "predicate_type", "rules")
-		all := o.str("predicate_type") == "minecraft:all_of"
+		all := pred == "minecraft:all_of"
 		var rules []ruleFn
 		for _, raw := range o.arr("rules") {
 			rules = append(rules, compileRule(jobjOf(raw)))
@@ -225,5 +227,89 @@ func steppedColumnCluster(cfg jobj) featureFn {
 			}
 		}
 		return placed
+	}
+}
+
+// springFeature reads SpringFeature: a fluid source in a cavity with exact
+// counts of valid rock neighbours and air holes.
+// vanilla: SpringFeature.CODEC, SpringFeature.place
+func springFeature(cfg jobj) featureFn {
+	jonly(cfg, "state", "requires_block_below", "rock_count", "hole_count", "valid_blocks")
+	fluid := compileFluidState(cfg["state"])
+	requiresBelow := true
+	if cfg.has("requires_block_below") {
+		requiresBelow = cfg.flag("requires_block_below")
+	}
+	rocks := int(cfg.integerOr("rock_count", 4))
+	holes := int(cfg.integerOr("hole_count", 1))
+	if !cfg.has("valid_blocks") {
+		modelFail("spring_feature: missing valid_blocks")
+	}
+	validBlocks := blockSetOf(cfg["valid_blocks"])
+	valid := func(s uint16) bool { return validBlocks(registry.BlockOf(s)) }
+	return func(r *decorRegion, p [3]int32) bool {
+		return r.placeSpring(fluid, p, valid, requiresBelow, rocks, holes)
+	}
+}
+
+// compileFluidState decodes a FluidState into its legacy block state.
+// vanilla: FluidState.CODEC, FlowingFluid.getLegacyLevel
+func compileFluidState(v any) uint16 {
+	o := jobjOf(v)
+	name, _ := o["Name"].(string)
+	if o.has("id") {
+		name = o.str("id")
+	}
+	if name == "" {
+		modelFail("fluid state: missing id")
+	}
+	var props jobj
+	if raw, ok := o["properties"]; ok {
+		props, _ = asJobj(raw)
+	} else if raw, ok := o["Properties"]; ok {
+		props, _ = asJobj(raw)
+	}
+	flowing := func(base uint16) uint16 {
+		level := 8
+		falling := false
+		if props != nil {
+			if raw, ok := props["level"].(string); ok {
+				n, err := strconv.Atoi(raw)
+				if err != nil || n < 1 || n > 8 {
+					modelFail("fluid state: invalid level %q", raw)
+				}
+				level = n
+			}
+			if raw, ok := props["falling"].(string); ok {
+				switch raw {
+				case "true":
+					falling = true
+				case "false":
+				default:
+					modelFail("fluid state: invalid falling %q", raw)
+				}
+			}
+		}
+		legacy := 8 - level
+		if falling {
+			legacy += 8
+		}
+		s, _ := registry.WithInt(base, registry.PropLevel, legacy)
+		return s
+	}
+	switch registry.Qualify(name) {
+	case "minecraft:empty":
+		return airState
+	case "minecraft:water":
+		return registry.BlockWater.DefaultState()
+	case "minecraft:lava":
+		return registry.BlockLava.DefaultState()
+	case "minecraft:flowing_water":
+		return flowing(registry.BlockWater.DefaultState())
+	case "minecraft:flowing_lava":
+		return flowing(registry.BlockLava.DefaultState())
+	default:
+		modelFail("unknown fluid %q", name)
+		return 0
 	}
 }

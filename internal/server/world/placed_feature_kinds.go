@@ -240,6 +240,10 @@ func compileFeature(o jobj) featureFn {
 		return replaceSingleBlock(cfg)
 	case "fill_layer":
 		return fillLayerFeature(cfg)
+	case "geode":
+		return geodeFeature(cfg)
+	case "spring_feature":
+		return springFeature(cfg)
 	case "stepped_column_cluster":
 		return steppedColumnCluster(cfg)
 	case "no_op":

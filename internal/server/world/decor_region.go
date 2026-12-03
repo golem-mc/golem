@@ -449,16 +449,16 @@ func filterMod(pred func(r *decorRegion, p [3]int32) bool) placementMod {
 // placeSpring is SpringFeature: a fluid source in a hole whose four sides and
 // floor hold exactly rocks valid blocks and holes open cells.
 // vanilla: SpringFeature.place
-func (r *decorRegion) placeSpring(fluid uint16, p [3]int32, valid func(uint16) bool, requiresBelow bool, rocks, holes int) {
+func (r *decorRegion) placeSpring(fluid uint16, p [3]int32, valid func(uint16) bool, requiresBelow bool, rocks, holes int) bool {
 	x, y, z := p[0], p[1], p[2]
 	if !valid(r.get(x, y+1, z)) {
-		return
+		return false
 	}
 	if requiresBelow && !valid(r.get(x, y-1, z)) {
-		return
+		return false
 	}
 	if cur := r.get(x, y, z); !r.src.isAir(cur) && !valid(cur) {
-		return
+		return false
 	}
 	var rockCount, holeCount int
 	for _, d := range [5][3]int32{{-1, 0, 0}, {1, 0, 0}, {0, 0, -1}, {0, 0, 1}, {0, -1, 0}} {
@@ -471,10 +471,11 @@ func (r *decorRegion) placeSpring(fluid uint16, p [3]int32, valid func(uint16) b
 		}
 	}
 	if rockCount != rocks || holeCount != holes {
-		return
+		return false
 	}
 	r.set(x, y, z, fluid)
 	r.scheduleTick(x, y, z)
+	return true
 }
 
 // scheduleTick books a tick at (x, y, z) for the chunk's first tick.

@@ -134,7 +134,6 @@ var registryNameAllowed = map[string]nameAllowance{
 	"internal/server/world/envattr.go: string registry lookup":                      {count: 1, issue: 6380},
 	"internal/server/world/flatsettings.go: string block lookup":                    {count: 1, boundary: "stored data decoding"},
 	"internal/server/world/generator.go: string registry lookup":                    {count: 1, issue: 6380},
-	"internal/server/world/geodefeature.go: string block lookup":                    {count: 2, issue: 6380},
 	"internal/server/world/ice.go: string block lookup":                             {count: 1, issue: 6380},
 	"internal/server/world/jigsaw_pack.go: string registry lookup":                  {count: 1, issue: 6380},
 	"internal/server/world/jigsaw_rules.go: string block lookup":                    {count: 7, issue: 6380},

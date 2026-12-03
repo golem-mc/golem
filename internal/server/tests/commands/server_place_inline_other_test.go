@@ -55,10 +55,38 @@ func TestPlaceInlineOtherFeatures(t *testing.T) {
 	}
 	wantBlock(t, srv, 48, -52, 24, "minecraft:iron_block", nil)
 
+	// Unprefixed predicate_type resolves to minecraft:.
+	c.ChatCommand(`place feature {type:replace_single_block,targets:[{target:{predicate_type:"block_match",block:"iron_block"},state:"diamond_block"}]} 48 -52 24`)
+	if got := c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat); !bytes.Equal(got, success(48, -52, 24)) {
+		t.Fatalf("unprefixed block_match answered %q", got)
+	}
+	wantBlock(t, srv, 48, -52, 24, "minecraft:diamond_block", nil)
+
+	// spring_feature places a fluid when surrounded by the configured valid rocks and holes.
+	c.ChatCommand("fill 44 -53 23 46 -51 25 minecraft:stone")
+	c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
+	c.ChatCommand("setblock 45 -52 24 minecraft:air")
+	c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
+	c.ChatCommand("setblock 46 -52 24 minecraft:air")
+	c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
+	c.ChatCommand(`place feature {type:spring_feature,state:{id:"minecraft:water"},requires_block_below:1b,rock_count:4,hole_count:1,valid_blocks:"stone"} 45 -52 24`)
+	if got := c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat); !bytes.Equal(got, success(45, -52, 24)) {
+		t.Fatalf("spring_feature answered %q", got)
+	}
+	wantBlock(t, srv, 45, -52, 24, "minecraft:water", map[string]string{"level": "0"})
+
+	// geode decodes its codec fields and places its configured layers.
+	c.ChatCommand(`place feature {type:geode,blocks:{filling_provider:{id:"minecraft:glass"},inner_layer_provider:{id:"minecraft:gold_block"},alternate_inner_layer_provider:{id:"minecraft:diamond_block"},middle_layer_provider:{id:"minecraft:emerald_block"},outer_layer_provider:{id:"minecraft:obsidian"},inner_placements:[{id:"minecraft:amethyst_cluster"}],cannot_replace:"#minecraft:features_cannot_replace",invalid_blocks:"#minecraft:geode_invalid_blocks"},layers:{},crack:{generate_crack_chance:0.0d},outer_wall_distance:1,distribution_points:1,point_offset:1,min_gen_offset:-3,max_gen_offset:4,invalid_blocks_threshold:10} 36 -52 24`)
+	if got := c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat); !bytes.Equal(got, success(36, -52, 24)) {
+		t.Fatalf("geode answered %q", got)
+	}
+	wantBlock(t, srv, 37, -51, 25, "minecraft:glass", nil)
+
 	// Codec ranges are checked while decoding, so the unloaded position is never reached.
 	for name, def := range map[string]string{
 		"column_count": `{type:stepped_column_cluster,block:{id:stone},continue_through:{type:"true"},can_replace:{type:"true"},cannot_place_on:"#minecraft:air",cluster_reach:1,column_count:151,column_reach:1,height:3}`,
 		"disk radius":  `{type:disk,half_height:1,radius:9,target:{type:"true"},state_provider:{id:stone}}`,
+		"geode wall":   `{type:geode,blocks:{filling_provider:{id:"minecraft:air"},inner_layer_provider:{id:"minecraft:stone"},alternate_inner_layer_provider:{id:"minecraft:stone"},middle_layer_provider:{id:"minecraft:stone"},outer_layer_provider:{id:"minecraft:stone"},inner_placements:[{id:"minecraft:stone"}],cannot_replace:"bedrock",invalid_blocks:"air"},layers:{},crack:{},outer_wall_distance:21,invalid_blocks_threshold:1}`,
 	} {
 		c.ChatCommand("place feature " + def + " 100000 -52 24")
 		got := c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
