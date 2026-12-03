@@ -473,10 +473,13 @@ type lightCtx struct {
 	// alone, when set, is the only chunk the engine sees: one not yet in the
 	// world, lit without w.mu with everything around unloaded.
 	alone *Chunk
-	// touched, when non-nil, collects each chunk setLight raised a cell in,
-	// once, so only those are re-encoded.
-	touched     *[]*Chunk
-	lastTouched *Chunk // the chunk last found in touched
+	// trackTouched collects each chunk whose light was written, once. Small
+	// relights fit in touchedBuf, while larger ones spill into touched.
+	trackTouched bool
+	touchedBuf   [4]*Chunk
+	touchedCount int
+	touched      []*Chunk
+	lastTouched  *Chunk
 	// extra, when set, is a chunk not yet in the map that the engine sees at
 	// its position: one being joined before its insert.
 	extra *Chunk
@@ -607,12 +610,30 @@ func (ctx *lightCtx) writeLightNibble(c *Chunk, layer, si, i int, high bool, v u
 
 // touch records that a cell of c was written.
 func (ctx *lightCtx) touch(c *Chunk) {
-	if ctx.touched != nil && c != ctx.lastTouched {
-		if !slices.Contains(*ctx.touched, c) {
-			*ctx.touched = append(*ctx.touched, c)
-		}
-		ctx.lastTouched = c
+	if !ctx.trackTouched || c == ctx.lastTouched {
+		return
 	}
+	ctx.lastTouched = c
+	if slices.Contains(ctx.touchedChunks(), c) {
+		return
+	}
+	if ctx.touched == nil {
+		if ctx.touchedCount < len(ctx.touchedBuf) {
+			ctx.touchedBuf[ctx.touchedCount] = c
+			ctx.touchedCount++
+			return
+		}
+		ctx.touched = make([]*Chunk, len(ctx.touchedBuf), 2*len(ctx.touchedBuf))
+		copy(ctx.touched, ctx.touchedBuf[:])
+	}
+	ctx.touched = append(ctx.touched, c)
+}
+
+func (ctx *lightCtx) touchedChunks() []*Chunk {
+	if ctx.touched != nil {
+		return ctx.touched
+	}
+	return ctx.touchedBuf[:ctx.touchedCount]
 }
 
 // spread is the light passing from a cell holding v and fromState, along dir,
@@ -1177,8 +1198,7 @@ func (w *World) relightBox(minX, minZ, maxX, maxZ int32) {
 
 	q := lightQueues.Get().(*lightQueue)
 	defer q.release()
-	var touched []*Chunk
-	ctx := &lightCtx{w: w, touched: &touched}
+	ctx := &lightCtx{w: w, trackTouched: true}
 	ctx.fillSkyColumns(minX, minZ, maxX, maxZ, q)
 	ctx.scanEmitters(minX, minZ, maxX, maxZ, q)
 	ctx.seedShell(minX, minZ, maxX, maxZ, q)
@@ -1189,7 +1209,7 @@ func (w *World) relightBox(minX, minZ, maxX, maxZ int32) {
 		loaded := w.chunks[snap.pos]
 		// A ring chunk with no raised cell still holds the light its encoded
 		// forms came from.
-		if snap.ring && snap.had && !slices.Contains(touched, loaded.chunk) {
+		if snap.ring && snap.had && !slices.Contains(ctx.touchedChunks(), loaded.chunk) {
 			loaded.chunk.lightCorrect = true
 			loaded.chunk.lightGen++
 			continue

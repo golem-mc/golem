@@ -76,14 +76,14 @@ func TestAHeldFilledMapShowsItsSavedData(t *testing.T) {
 	// the join puts the player in the world, while the chunk stream is
 	// still loading — so whatever of it slipped past the window read is
 	// still waiting behind it.
-	if passed == nil {
+	if len(passed) == 0 {
 		data, ok := servertest.ReadUntil(t, c, servertest.JoinTimeout, protocol.IDPlayMapData)
 		if !ok {
 			t.Fatalf("no map item data for the held map within %s", servertest.JoinTimeout)
 		}
-		passed = data
+		passed = append(passed, data)
 	}
-	update := servertest.ParseMapData(t, passed)
+	update := servertest.ParseMapData(t, passed[0])
 	c.MarkLoaded()
 	if update.Scale != 1 {
 		t.Errorf("the map's scale = %d, want the file's 1", update.Scale)
@@ -219,14 +219,14 @@ func TestAHeldMapMarkerFollowsTheHolder(t *testing.T) {
 	c.Login(name)
 	c.Configure()
 	_, passed := c.JoinWindow(t)
-	if passed == nil {
+	if len(passed) == 0 {
 		data, ok := servertest.ReadUntil(t, c, servertest.JoinTimeout, protocol.IDPlayMapData)
 		if !ok {
 			t.Fatalf("no first map item data within %s", servertest.JoinTimeout)
 		}
-		passed = data
+		passed = append(passed, data)
 	}
-	first := servertest.ParseMapData(t, passed)
+	first := servertest.ParseMapData(t, passed[0])
 	c.MarkLoaded()
 	if !first.HasIcons || len(first.Icons) != 1 || int8(first.Icons[0].Rot) != 0 {
 		t.Fatalf("the first send's markers = %+v, want the holder's rot 0", first.Icons)
@@ -309,7 +309,7 @@ func holdersOfMapZeroIn(t *testing.T, cartographerDimension string, bystanderExt
 		c := connect()
 		c.Login(name)
 		c.Configure()
-		if _, passed := c.JoinWindow(t); passed == nil {
+		if _, passed := c.JoinWindow(t); len(passed) == 0 {
 			if _, ok := servertest.ReadUntil(t, c, servertest.JoinTimeout, protocol.IDPlayMapData); !ok {
 				t.Fatalf("%s: no first map item data within %s", name, servertest.JoinTimeout)
 			}
@@ -481,20 +481,13 @@ func TestAnOldMapFileIsUpgradedOnLoad(t *testing.T) {
 	})
 	// checkBanners drops the marker of a banner missing from a loaded chunk, so
 	// the banner stands in a chunk nobody has loaded, within a scale-4 map.
-	_, connect := servertest.Start(t, cfg)
+	srv, connect := servertest.Start(t, cfg)
 	c := connect()
 	c.Login(name)
 	c.Configure()
 	_, passed := c.JoinWindow(t)
 	updates := map[int32]servertest.MapDataUpdate{}
-	if passed != nil {
-		u := servertest.ParseMapData(t, passed)
-		updates[u.ID()] = u
-	}
-	for id, data := range c.Packets(servertest.JoinTimeout) {
-		if id != protocol.IDPlayMapData {
-			continue
-		}
+	merge := func(data []byte) {
 		u := servertest.ParseMapData(t, data)
 		if prev, ok := updates[u.ID()]; ok {
 			if len(u.Colours) == 0 {
@@ -505,9 +498,19 @@ func TestAnOldMapFileIsUpgradedOnLoad(t *testing.T) {
 			}
 		}
 		updates[u.ID()] = u
-		if len(updates) == 3 && len(updates[1].Icons) > 2 {
-			break
-		}
+	}
+	for _, data := range passed {
+		merge(data)
+	}
+	if len(updates) < 3 || len(updates[1].Icons) <= 2 {
+		servertest.HoldTicks(t, srv)
+		c.ReadTicks(srv, 10, func(id int32, data []byte) bool {
+			if id != protocol.IDPlayMapData {
+				return false
+			}
+			merge(data)
+			return len(updates) == 3 && len(updates[1].Icons) > 2
+		})
 	}
 	for id := int32(1); id <= 3; id++ {
 		if u, ok := updates[id]; !ok || !bytes.Equal(u.Colours, colours) {
