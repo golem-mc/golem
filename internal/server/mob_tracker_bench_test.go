@@ -268,7 +268,7 @@ func BenchmarkTickCloudsTracked(b *testing.B) {
 	for _, it := range s.clouds {
 		it.cloud.Duration = -1
 		it.cloud.WaitTime = 0
-		it.cloud.Restore(0, 1000, -1e-3)
+		it.cloud.Restore(0, 32, -1e-5)
 	}
 	s.arrowsMu.Unlock()
 	for range 20 {
