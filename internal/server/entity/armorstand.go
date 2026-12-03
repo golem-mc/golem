@@ -348,9 +348,13 @@ func (s *ArmorStand) inRain(w World) bool {
 	return rainLandsOn(w, s.X, s.Y, s.Z, s.boxHeight())
 }
 
-// igniteFor raises the fire count to ticks, vanilla's igniteForTicks
-// leaving a longer burn alone.
+// igniteFor scales ticks by burning_time and raises the fire count, leaving a
+// longer burn alone.
+// vanilla: LivingEntity.igniteForTicks, Entity.igniteForTicks
 func (s *ArmorStand) igniteFor(ticks int) {
+	if attrs := s.Attributes(); attrs != nil {
+		ticks = rules.ScaledIgniteTicks(ticks, attrs.Value(rules.BurningTimeAttribute))
+	}
 	if s.FireTicks < ticks {
 		s.FireTicks = ticks
 	}
