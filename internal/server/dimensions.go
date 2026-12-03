@@ -116,7 +116,12 @@ type dimension struct {
 	sortedLoadedVersion uint64
 	sortedLoadedValid   bool
 	sortKeys            []uint64
-	spawnablePositions  []entity.ChunkPos
+	// forcedSet is the forced chunks as of World.ForcedGeneration forcedSetGen.
+	// A map a filter captured is never mutated: a miss builds a new one.
+	forcedSet          map[world.ChunkPos]struct{}
+	forcedSetGen       uint64
+	forcedSetOK        bool
+	spawnablePositions []entity.ChunkPos
 	// spawnBodies is the natural spawning pass's obstruction list, reused across ticks.
 	spawnBodies entity.SpawnBodies
 	// phantoms is the dimension's insomnia spawner, ticked on the main loop;
@@ -814,4 +819,24 @@ func (dim *dimension) sortedLoadedPositions() []world.ChunkPos {
 		dim.sortedLoadedVersion, dim.sortedLoadedValid = version, true
 	}
 	return dim.sortedLoaded
+}
+
+// forcedMembers returns the forced chunks as a set, rebuilt only when the
+// forced set changed; nil when none is forced. The result is read-only. Tick
+// loop only.
+func (dim *dimension) forcedMembers() map[world.ChunkPos]struct{} {
+	// Read before the snapshot: a change in between only costs a rebuild next time.
+	gen := dim.w.ForcedGeneration()
+	if dim.forcedSetOK && dim.forcedSetGen == gen {
+		return dim.forcedSet
+	}
+	var set map[world.ChunkPos]struct{}
+	if list := dim.w.ForcedChunks(); len(list) > 0 {
+		set = make(map[world.ChunkPos]struct{}, len(list))
+		for _, c := range list {
+			set[c] = struct{}{}
+		}
+	}
+	dim.forcedSet, dim.forcedSetGen, dim.forcedSetOK = set, gen, true
+	return set
 }

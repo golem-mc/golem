@@ -5129,7 +5129,7 @@ func (s *Server) TickPhysics(n int) {
 		gate := s.newEntityGate()
 		for _, dim := range s.allDims() {
 			if dim.w.AnyChunkForced() {
-				dim.physics.SetTickFilter(gate.blockFilter(dim.w), true)
+				dim.physics.SetTickFilter(gate.blockFilter(dim), true)
 			}
 			changes, falls, primes, effects := dim.physics.Tick(base)
 			for _, e := range effects {

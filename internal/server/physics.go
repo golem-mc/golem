@@ -344,7 +344,7 @@ func (s *Server) tickPhysics() {
 			continue
 		}
 		s.setPistonGrid(dim, true)
-		dim.physics.SetTickFilter(gate.blockFilter(dim.w), s.blockTickAreaChanged(dim, gate))
+		dim.physics.SetTickFilter(gate.blockFilter(dim), s.blockTickAreaChanged(dim, gate))
 		changes, falls, primes, effects := dim.physics.Tick(age)
 		for _, e := range effects {
 			s.tellEffect(dim.w, e)

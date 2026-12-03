@@ -59,18 +59,11 @@ func entityTicksIn(w *world.World, centres []world.ChunkPos, reach int32, pos wo
 	return w.ChunkForced(pos) || (w.AnyEntityTicketed() && w.ChunkTicketEntityTicking(pos))
 }
 
-// blockFilter is the chunk test for w's scheduled ticks and block entities.
-// The forced set is read when the filter is built: the filter runs inside
+// blockFilter is the chunk test for dim's scheduled ticks and block entities.
+// The forced set is captured when the filter is built: the filter runs inside
 // world walks that hold w.mu, which ChunkForced would take again.
-func (g entityGate) blockFilter(w *world.World) func(world.ChunkPos) bool {
-	var forced map[world.ChunkPos]struct{}
-	if list := w.ForcedChunks(); len(list) > 0 {
-		forced = make(map[world.ChunkPos]struct{}, len(list))
-		for _, c := range list {
-			forced[c] = struct{}{}
-		}
-	}
-	centres := g.centres[w]
+func (g entityGate) blockFilter(dim *dimension) func(world.ChunkPos) bool {
+	w, forced, centres := dim.w, dim.forcedMembers(), g.centres[dim.w]
 	return func(pos world.ChunkPos) bool { return blockTicksIn(w, forced, centres, g.reach, pos) }
 }
 
