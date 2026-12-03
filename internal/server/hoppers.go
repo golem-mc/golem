@@ -400,7 +400,8 @@ func (s *Server) tickHopper(w *world.World, be *world.BlockEntity, age int64) {
 type hopperTurn struct {
 	moved, partial bool
 	pushed, pulled containerTarget
-	taken, shrunk  []*itemEntity
+	taken          *itemEntity
+	shrunk         []*itemEntity
 }
 
 // hopperStep is one turn's moves under the hopper's lock, recorded in t; a
@@ -448,9 +449,9 @@ func (s *Server) hopperEject(w *world.World, self blockEntitySlots, face int32, 
 // It reports whether a whole item was taken, the container above it took
 // from (synced by the caller after the locks), and whether a partly taken
 // entity changed the slots without being a move (a partial take sets no
-// cooldown). taken and shrunk are item entities whose viewers must be told
-// after the lock: removed whole, or kept with their stack resent.
-func (s *Server) hopperSuck(w *world.World, self blockEntitySlots, stamp world.ContainerStamp, tags uint64, gate *hopperGate) (moved bool, pulled containerTarget, partial bool, taken, shrunk []*itemEntity) {
+// cooldown). The viewers of the whole drop and the shrunk stacks are told
+// after the lock is released.
+func (s *Server) hopperSuck(w *world.World, self blockEntitySlots, stamp world.ContainerStamp, tags uint64, gate *hopperGate) (moved bool, pulled containerTarget, partial bool, taken *itemEntity, shrunk []*itemEntity) {
 	b := self.be
 	cache := &b.HopperTargets.Pull
 	hopperRefresh(w, cache, b.X, b.Y+1, b.Z, stamp, tags)
@@ -493,33 +494,34 @@ func (s *Server) hopperSuck(w *world.World, self blockEntitySlots, stamp world.C
 		left := pourInto(nil, b, self, it.item.Stack, 0, false)
 		if left.Empty() {
 			it.item.Dead = true
-			taken = append(taken, it)
-			return true, nil, false, taken, shrunk
+			return true, nil, false, it, shrunk
 		}
 		// vanilla: addItem(Container, ItemEntity) returns false for a remainder.
 		it.item.Stack = left
 		shrunk = append(shrunk, it)
 		partial = true
 	}
-	return false, nil, partial, taken, shrunk
+	return false, nil, partial, nil, shrunk
 }
 
-// notifyItemsAbsorbed tells item viewers of a hopper's suck after the
-// hopper's lock: Remove Entities for whole items, Set Entity Metadata with
-// the new stack for partial ones. vanilla: HopperBlockEntity.addItem
-func (s *Server) notifyItemsAbsorbed(w *world.World, taken, shrunk []*itemEntity) {
-	if len(taken) == 0 && len(shrunk) == 0 {
+// notifyItemsAbsorbed tells item viewers about a pickup after the hopper's
+// lock is released. vanilla: HopperBlockEntity.addItem, TrackedEntity.broadcastRemoved
+func (s *Server) notifyItemsAbsorbed(w *world.World, taken *itemEntity, shrunk []*itemEntity) {
+	if taken == nil && len(shrunk) == 0 {
 		return
 	}
-	var (
-		removes []int32
-		updates []itemMetadataUpdate
-	)
+	var buf [64]*client
+	recipients := buf[:0]
+	var removedID int32
+	var updates []itemMetadataUpdate
 	s.itemsMu.Lock()
-	s.itemHasDead = s.itemHasDead || len(taken) != 0
-	for _, it := range taken {
-		removes = append(removes, it.item.ID)
-		s.entityDestroyed(it.uuid)
+	if taken != nil {
+		s.itemHasDead = true
+		s.entityDestroyed(taken.uuid)
+		removedID = taken.item.ID
+		for c := range taken.tracked.clients() {
+			recipients = append(recipients, c)
+		}
 	}
 	for _, it := range shrunk {
 		watchers := trackedWatchers(it.tracked)
@@ -530,8 +532,9 @@ func (s *Server) notifyItemsAbsorbed(w *world.World, taken, shrunk []*itemEntity
 	}
 	s.itemsMu.Unlock()
 
-	if len(removes) > 0 {
-		s.broadcastWorld(w, protocol.IDPlayRemoveEntities, removeEntitiesPayload(removes))
+	if len(recipients) > 0 {
+		data := removeEntitiesPayload([]int32{removedID})
+		sendPacketsToAll(w, recipients, []outbound{{id: protocol.IDPlayRemoveEntities, data: data}})
 	}
 	s.sendItemMetadata(updates)
 }
