@@ -1938,7 +1938,6 @@ func (s *Server) orbSnapshot(it *orbEntity, q *entityQuery) *entitySnapshot {
 }
 
 func (s *Server) thrownSnapshot(it *thrownEntity, q *entityQuery) *entitySnapshot {
-	// The registry name, not the drawn stack: every egg variant has one entity type.
 	typ := registry.EntityTypes[it.throwable.Kind.EntityType()]
 	if rejectsEntityHead(q, typ, it.uuid, it.tags) {
 		return nil
@@ -1955,7 +1954,7 @@ func (s *Server) thrownSnapshot(it *thrownEntity, q *entityQuery) *entitySnapsho
 	}
 	_, e.eye, _ = t.EyePosition()
 	e.eye -= t.Y
-	e.plain = itemEnglishName(typ)
+	e.plain = entityTypeDescription(typ).Plain()
 	e.bind(&s.arrowsMu, &it.tags, &thrownEntityOps)
 	e.setCustomName(it.custom.tag())
 	return e
@@ -2036,17 +2035,18 @@ func (s *Server) fallingSnapshot(it *fallingEntity, q *entityQuery) *entitySnaps
 		return nil
 	}
 	pos := player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: it.look.yaw, Pitch: it.look.pitch}
-	block := registry.BlockOf(f.BlockState).Name()
-	e := s.snapshot(q, it.tags, it, it.fb.ID, typ, "Falling "+itemEnglishName(block), it.uuid, s.dimensionOfWorld(it.w).name, pos, box6(f.BlastBox()))
+	e := s.snapshot(q, it.tags, it, f.ID, typ, "", it.uuid, s.dimensionOfWorld(it.w).name, pos, box6(f.BlastBox()))
 	if e == nil {
 		return nil
 	}
 	e.bind(&s.fallingMu, &it.tags, &fallingEntityOps)
+	block := registry.BlockOf(f.BlockState).Name()
 	// vanilla: FallingBlockEntity.getTypeName
 	name := protocol.Text{Translate: "entity.minecraft.falling_block_type", With: []protocol.Text{
 		{Translate: "block." + strings.ReplaceAll(block, ":", ".")},
 	}}
 	e.baseName = &name
+	e.plain = name.Plain()
 	e.setCustomName(it.custom.tag())
 	return e
 }
