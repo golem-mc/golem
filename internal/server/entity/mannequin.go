@@ -43,7 +43,9 @@ type Mannequin struct {
 	// vanilla: SynchedEntityData.set
 	HealthWrites      uint64
 	MainHand, OffHand protocol.ItemStack
-	Worn              [4]protocol.ItemStack // feet, legs, chest, head
+	// TotemSaved is set by a blow a totem absorbed; the server tells it and clears it.
+	TotemSaved bool
+	Worn       [4]protocol.ItemStack // feet, legs, chest, head
 	// Saddle is the saddle slot; only a command or data write fills it.
 	Saddle protocol.ItemStack
 	// Dead is the mannequin removed; a dying one has Health 0 and counts
@@ -203,10 +205,34 @@ func (m *Mannequin) HurtBy(amount float64, typ registry.DamageType, bypassesCool
 	amount = m.hurtAfterEffects(amount, typ)
 	// LivingEntity's health and damage are floats, including successive hurts.
 	m.SetHealth(float64(max(float32(m.Health)-float32(amount), 0)))
+	if m.Dying() && m.totemSave(typ) {
+		return true, softened, false
+	}
 	if m.Dying() {
 		m.Pose = protocol.PoseDying // vanilla: LivingEntity.die
 	}
 	return true, softened, m.Dying()
+}
+
+// totemSave spends a held death-protection item, leaving one health and the
+// item's death effects.
+// vanilla: LivingEntity.checkTotemDeathProtection
+func (m *Mannequin) totemSave(typ registry.DamageType) bool {
+	hand, death := rules.TotemHand(typ, m.MainHand, m.OffHand)
+	if hand < 0 {
+		return false
+	}
+	held := &m.MainHand
+	if hand != protocol.HandMain {
+		held = &m.OffHand
+	}
+	if held.Count--; held.Count <= 0 {
+		*held = protocol.ItemStack{}
+	}
+	m.SetHealth(1)
+	rules.ConsumeOn(&m.LivingEffects, death, rand.New(rand.NewSource(rand.Int63())))
+	m.TotemSaved = true
+	return true
 }
 
 // MannequinDeathTicks is how long a dead mannequin lies before it is

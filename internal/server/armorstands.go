@@ -264,7 +264,7 @@ func (s *Server) ramStand(r standRam) {
 	s.armorStandsMu.Lock()
 	defer s.armorStandsMu.Unlock()
 	if ent := s.armorStandByIDLocked(r.w, r.id); ent != nil && !ent.stand.Dead {
-		ent.stand.KnockbackAlong(r.yaw, r.push)
+		ent.stand.KnockbackAlong(r.yaw, r.push, standKnockbackScale(ent.stand))
 	}
 }
 
@@ -684,7 +684,7 @@ func (c *client) sweepStands(yaw float64, reaches func(ent *armorStandEntity) bo
 		case entity.PunchShaken:
 			shaken = append(shaken, ent.stand.ID)
 			shakenAt = append(shakenAt, [3]float64{ent.stand.X, ent.stand.Y, ent.stand.Z})
-			ent.stand.KnockbackAlong(yaw, rules.SweepShove)
+			ent.stand.KnockbackAlong(yaw, rules.SweepShove, standKnockbackScale(ent.stand))
 		}
 	}
 	s.armorStandsMu.Unlock()
@@ -1272,4 +1272,12 @@ func (c *client) nameArmorStand(target int32, held protocol.ItemStack) bool {
 	s.armorStandsMu.Unlock()
 	s.broadcastWorld(c.theWorld(), protocol.IDPlayEntityMetadata, b.Bytes())
 	return true
+}
+
+// standKnockbackScale is what the stand's knockback resistance leaves of a shove.
+func standKnockbackScale(a *entity.ArmorStand) float64 {
+	if attrs := a.Attributes(); attrs != nil {
+		return rules.KnockbackScale(attrs)
+	}
+	return 1
 }

@@ -293,6 +293,8 @@ type mannequinHurt struct {
 	at                *[3]float64
 	x, y, z           float64
 	softened, died    bool
+	// saved is a totem having absorbed the blow.
+	saved bool
 	// dealt is the blow before armour, taken the health it removed.
 	dealt, taken float64
 }
@@ -309,12 +311,18 @@ func (s *Server) hurtMannequinLocked(ent *mannequinEntity, amount float64, damag
 		return mannequinHurt{}, false
 	}
 	if !softened && shove != nil && !damageType.InTag(registry.DamageTypeTagIDNoKnockback) {
-		m.KnockbackFrom(shove.x, shove.z, 0.4)
-		m.KnockbackAlong(shove.yaw, shove.extra)
+		scale := rules.KnockbackScale(m.Attributes)
+		m.KnockbackFrom(shove.x, shove.z, 0.4, scale)
+		m.KnockbackAlong(shove.yaw, shove.extra, scale)
+	}
+	saved := m.TotemSaved
+	if saved {
+		m.TotemSaved = false
+		syncMannequinEffects(ent)
 	}
 	// The tracking pass sends the health and a dying pose after the damage
 	// and death events.
-	return mannequinHurt{w: ent.w, id: m.ID, cause: causeID, direct: directID, typ: damageType, at: at, x: m.X, y: m.Y, z: m.Z, softened: softened, died: died, dealt: amount, taken: before - m.Health}, true
+	return mannequinHurt{w: ent.w, id: m.ID, cause: causeID, direct: directID, typ: damageType, at: at, x: m.X, y: m.Y, z: m.Z, softened: softened, died: died, saved: saved, dealt: amount, taken: before - m.Health}, true
 }
 
 func (s *Server) tellMannequinHurt(fx mannequinHurt) {
@@ -332,7 +340,13 @@ func (s *Server) tellMannequinHurt(fx mannequinHurt) {
 			sound = registry.SoundEntityGenericDeath
 		}
 		// vanilla: LivingEntity.getVoicePitch
-		s.broadcastSoundID(fx.w, sound, protocol.SoundCategoryNeutral, fx.x, fx.y, fx.z, 1, (rand.Float32()-rand.Float32())*0.2+1)
+		// vanilla: LivingEntity.hurtServer; a save plays neither hurt nor death sound
+		if !fx.saved {
+			s.broadcastSoundID(fx.w, sound, protocol.SoundCategoryNeutral, fx.x, fx.y, fx.z, 1, (rand.Float32()-rand.Float32())*0.2+1)
+		}
+	}
+	if fx.saved {
+		s.broadcastWorld(fx.w, protocol.IDPlayEntityEvent, entityEventPayload(fx.id, protocol.EntityStatusTotem))
 	}
 	if fx.died {
 		s.broadcastWorld(fx.w, protocol.IDPlayEntityEvent, entityEventPayload(fx.id, protocol.EntityStatusDeath))
