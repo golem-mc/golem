@@ -9,8 +9,9 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkTickBeaconEffects is one 80-tick update of a lit level-one beacon
-// with Speed chosen, over twenty players, half inside its reach.
+// BenchmarkTickBeaconEffects is one full 80-tick cycle of a lit level-one
+// beacon with Speed chosen under a 40-block glass column (five scan ticks per
+// scan), over twenty players, half inside its reach.
 func BenchmarkTickBeaconEffects(b *testing.B) {
 	s, w := newBlockBenchServer(b, 0)
 	for cx := int32(-5); cx <= 5; cx++ {
@@ -25,6 +26,7 @@ func BenchmarkTickBeaconEffects(b *testing.B) {
 		}
 	}
 	w.SetBlock(0, y+1, 0, registry.BlockBeacon.DefaultState())
+	w.SetBlock(0, y+41, 0, registry.BlockStates["minecraft:glass"])
 	w.FlushLighting()
 	addBlockBenchPlayers(b, s, w, 20, -5, 5)
 	i := 0
@@ -41,7 +43,9 @@ func BenchmarkTickBeaconEffects(b *testing.B) {
 		b.Fatal("no beacon block entity")
 	}
 	be.Use(func(e *world.BlockEntity) { e.BeaconPrimary = registry.MustMobEffect("minecraft:speed") })
-	s.tickBeacon(w, be, 0)
+	for age := int64(1); age <= 160; age++ { // two scans publish before the count
+		s.tickBeacon(w, be, age)
+	}
 	be.Use(func(e *world.BlockEntity) {
 		if e.BeaconLevels != 1 {
 			b.Fatalf("beacon level %d, want 1", e.BeaconLevels)
@@ -49,7 +53,9 @@ func BenchmarkTickBeaconEffects(b *testing.B) {
 	})
 	b.ReportAllocs()
 	for b.Loop() {
-		s.tickBeacon(w, be, 0)
+		for age := int64(1); age <= 80; age++ {
+			s.tickBeacon(w, be, age)
+		}
 	}
 }
 
