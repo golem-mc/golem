@@ -198,6 +198,33 @@ func TestSquidInkSpreadsAlongBodyTilt(t *testing.T) {
 	}
 }
 
+func TestSquidFleesWhenHurt(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []registry.EntityType{registry.EntityTypeSquid, registry.EntityTypeGlowSquid} {
+		t.Run(kind.Name(), func(t *testing.T) {
+			srv, c := squidTests(t)
+			// Keep the flee vector in the water and prevent the punch from moving the squid.
+			c.MoveToGround(pondCentreX, pondY, pondNorth, false)
+			squid := summonSquidSpawn(t, c, kind.Name(), int32(kind), pondCentreX, pondNorth-2,
+				`{attributes:[{id:"minecraft:knockback_resistance",base:1d}]}`)
+
+			c.Attack(squid.EntityID)
+			c.Settle()
+
+			// Check while the attacker is remembered, before the far wall can turn the squid.
+			for range 100 {
+				srv.TickMobs(1)
+				for _, m := range srv.Mobs() {
+					if m.ID == squid.EntityID && squid.Z-m.Z >= 1 && math.Abs(m.X-squid.X) <= 0.01 {
+						return
+					}
+				}
+			}
+			t.Fatal("struck squid did not swim at least 1 block straight down the pond within 100 ticks")
+		})
+	}
+}
+
 func TestSquidHayLanding(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []registry.EntityType{registry.EntityTypeSquid, registry.EntityTypeGlowSquid} {
