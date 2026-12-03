@@ -85,7 +85,8 @@ func TestSnowyTaigaSugarCaneVanilla(t *testing.T) {
 	}
 }
 
-// TestFreezeTopLayerKeepsFlowingWater pins that only a source cell freezes.
+// TestFreezeTopLayerKeepsFlowingWater pins that only a source cell freezes and
+// that a surrounded source still freezes (checkNeighbors=false).
 // vanilla: Biome.shouldFreeze
 func TestFreezeTopLayerKeepsFlowingWater(t *testing.T) {
 	t.Parallel()
@@ -101,11 +102,25 @@ func TestFreezeTopLayerKeepsFlowingWater(t *testing.T) {
 	const y = 100
 	r.set(1, y, 1, waterByLevel[0])
 	r.set(3, y, 3, waterByLevel[1])
+	// Surround (6, y, 6) with flowing water so all four horizontal neighbors
+	// remain water while it is tested.
+	r.set(6, y, 6, waterByLevel[0])
+	for _, n := range [][2]int32{{5, 6}, {7, 6}, {6, 5}, {6, 7}} {
+		r.set(n[0], y, n[1], waterByLevel[1])
+	}
 	r.placeSnowAndFreeze(cold, [3]int32{})
 	if got := r.get(1, y, 1); got != iceState {
 		t.Errorf("source water became state %d, want ice", got)
 	}
 	if got := r.get(3, y, 3); got != waterByLevel[1] {
 		t.Errorf("flowing water became state %d, want it kept", got)
+	}
+	if got := r.get(6, y, 6); got != iceState {
+		t.Errorf("surrounded source water became state %d, want ice", got)
+	}
+	for _, n := range [][2]int32{{5, 6}, {7, 6}, {6, 5}, {6, 7}} {
+		if got := r.get(n[0], y, n[1]); got != waterByLevel[1] {
+			t.Errorf("flowing neighbor (%d,%d) became state %d, want it kept", n[0], n[1], got)
+		}
 	}
 }

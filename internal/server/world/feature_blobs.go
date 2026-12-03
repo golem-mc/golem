@@ -161,8 +161,11 @@ func parseScatteredOre(cfg jobj) featureFn {
 // featureClimate is the climate of the biome at a block, in a live region or
 // the overworld's decoration.
 func featureClimate(r *decorRegion, x, y, z int32) registry.BiomeClimate {
-	if t, ok := r.src.(*liveTerrain); ok {
-		return t.w.Biome(x, y, z).Climate()
+	switch src := r.src.(type) {
+	case *liveTerrain:
+		return src.w.Biome(x, y, z).Climate()
+	case *OverworldGenerator:
+		return src.biomeClimates[src.biomeIndex(r, x, y, z)]
 	}
 	return overworldBiomeIDs[r.src.biomeIndex(r, x, y, z)].Climate()
 }
