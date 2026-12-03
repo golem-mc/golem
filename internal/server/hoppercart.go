@@ -124,9 +124,21 @@ func (s *Server) hopperCartSuck(it *minecartEntity) {
 	}
 	if !whole {
 		var bodyBuf [64]*itemEntity
-		for _, e := range s.itemEntitiesIn(bodyBuf[:0], w, minX-0.25, minY, minZ-0.25, maxX+0.25, maxY, maxZ+0.25) {
-			// Only the mouth results can repeat: a box query returns each item once.
-			if slices.Contains(mouth, e) {
+		body := s.itemEntitiesIn(bodyBuf[:0], w, minX-0.25, minY, minZ-0.25, maxX+0.25, maxY, maxZ+0.25)
+		// Index large snapshots to avoid a full mouth scan for every body drop.
+		var mouthItems map[*itemEntity]struct{}
+		if len(mouth) > 64 && len(body) > 8 {
+			mouthItems = make(map[*itemEntity]struct{}, len(mouth))
+			for _, e := range mouth {
+				mouthItems[e] = struct{}{}
+			}
+		}
+		for _, e := range body {
+			if mouthItems != nil {
+				if _, tried := mouthItems[e]; tried {
+					continue
+				}
+			} else if slices.Contains(mouth, e) {
 				continue
 			}
 			if try(e) {
