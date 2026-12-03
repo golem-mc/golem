@@ -66,6 +66,7 @@ func ApplyPackRegistries(packs map[string]map[string]nbt.Tag) []string {
 	synchronizedNow.Store(&out)
 	if len(packs) == 0 {
 		packBiomeClimates.Store(nil)
+		packEnvBiomeFloats.Store(nil)
 	}
 	damageTypesNow.Store(newDamageTypeState())
 	reindexEnchantments()

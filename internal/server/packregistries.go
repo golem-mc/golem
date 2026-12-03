@@ -62,6 +62,7 @@ func loadPackRegistries(dirs []string, skip func(file string, err error)) error 
 		slog.Warn("Data pack " + pack + " has world generation files, which are not loaded")
 	}
 	if len(packs) == 0 {
+		registry.ApplyPackBiomeEnvAttributes(nil)
 		registry.ApplyPackEnchantments(enchantments)
 		return nil
 	}

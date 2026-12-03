@@ -101,6 +101,9 @@ func DecodeBiome(data []byte) (BiomeOverride, error) {
 	}
 	envTags := nbt.Compound{}
 	for k, v := range attrs {
+		if attr, ok := registry.EnvAttributeByName(registry.Qualify(k)); ok && !attr.Positional {
+			return BiomeOverride{}, fmt.Errorf("%s: attribute is not positional", k)
+		}
 		if attr, ok := registry.EnvAttributeByName(registry.Qualify(k)); ok && (attr.Float || attr.Discrete) {
 			tag, err := JSONTag(v)
 			if err != nil {
@@ -116,12 +119,6 @@ func DecodeBiome(data []byte) (BiomeOverride, error) {
 			}
 			out.Spawners = spawners
 			out.SpawnCosts = costs
-		case attrCreatureSpawnProb:
-			p, err := decodeCreatureSpawnProbability(v)
-			if err != nil {
-				return BiomeOverride{}, fmt.Errorf("%s: %w", attrCreatureSpawnProb, err)
-			}
-			out.CreatureProbability = p
 		}
 	}
 	if len(envTags) > 0 {
@@ -130,6 +127,10 @@ func DecodeBiome(data []byte) (BiomeOverride, error) {
 			return BiomeOverride{}, err
 		}
 		out.EnvAttributes = entries
+		if e, ok := entries[attrCreatureSpawnProb]; ok {
+			attr, _ := registry.EnvAttributeByName(attrCreatureSpawnProb)
+			out.CreatureProbability = attr.Sanitize(e.Apply(attr.Default))
+		}
 	}
 	return out, nil
 }
@@ -259,62 +260,4 @@ func decodeBiomeSpawner(raw json.RawMessage) (BiomeSpawner, error) {
 		MinCount: int(count.Min),
 		MaxCount: int(count.Max),
 	}, nil
-}
-
-// decodeCreatureSpawnProbability decodes the creature_world_gen_spawn_probability
-// float attribute entry and evaluates it over the default 0.1.
-// vanilla: EnvironmentAttributes.CREATURE_WORLD_GEN_SPAWN_PROBABILITY, FloatModifier
-func decodeCreatureSpawnProbability(raw json.RawMessage) (float32, error) {
-	attr, _ := registry.EnvAttributeByName(attrCreatureSpawnProb)
-	var direct float32
-	if err := json.Unmarshal(raw, &direct); err == nil {
-		return attr.Sanitize(direct), nil
-	}
-	var wrap struct {
-		Modifier *string         `json:"modifier"`
-		Argument json.RawMessage `json:"argument"`
-	}
-	if err := json.Unmarshal(raw, &wrap); err != nil || wrap.Modifier == nil {
-		return 0, fmt.Errorf("expected float or modifier object")
-	}
-	entry := registry.EnvFloatEntry{Alpha: 1}
-	switch *wrap.Modifier {
-	case "override":
-		entry.Op = registry.EnvOverride
-	case "alpha_blend":
-		entry.Op = registry.EnvAlphaBlend
-	case "add":
-		entry.Op = registry.EnvAdd
-	case "subtract":
-		entry.Op = registry.EnvSubtract
-	case "multiply":
-		entry.Op = registry.EnvMultiply
-	case "minimum":
-		entry.Op = registry.EnvMinimum
-	case "maximum":
-		entry.Op = registry.EnvMaximum
-	default:
-		return 0, fmt.Errorf("unknown float modifier %q", *wrap.Modifier)
-	}
-	if entry.Op == registry.EnvAlphaBlend {
-		var arg struct {
-			Value *float32 `json:"value"`
-			Alpha *float32 `json:"alpha"`
-		}
-		if err := json.Unmarshal(wrap.Argument, &arg); err != nil || arg.Value == nil {
-			return 0, fmt.Errorf("alpha_blend argument requires value")
-		}
-		entry.Value = *arg.Value
-		if arg.Alpha != nil {
-			if *arg.Alpha < 0 || *arg.Alpha > 1 {
-				return 0, fmt.Errorf("alpha %v out of range", *arg.Alpha)
-			}
-			entry.Alpha = *arg.Alpha
-		}
-	} else {
-		if err := json.Unmarshal(wrap.Argument, &entry.Value); err != nil {
-			return 0, fmt.Errorf("argument: %w", err)
-		}
-	}
-	return attr.Sanitize(entry.Apply(attr.Default)), nil
 }
