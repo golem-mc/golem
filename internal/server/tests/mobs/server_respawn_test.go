@@ -42,6 +42,26 @@ func TestBedRespawnUsesTheStandUpPosition(t *testing.T) {
 	c.Disconnect()
 }
 
+// vanilla: AbstractBedBlock.findStandUpPosition, ServerPlayer.RespawnPosAngle
+func TestBedRespawnUsesVanillaYawAtTheDiagonalExit(t *testing.T) {
+	t.Parallel()
+	srv, c, entityID := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "Sleeper", servertest.OpsListing(t, "Sleeper"))
+	servertest.HoldTicks(t, srv)
+	servertest.StandABedAndSetTheSpawn(t, srv, c)
+	if !srv.SetBlock(4, 64, 1, registry.BlockStone.DefaultState()) {
+		t.Fatal("could not obstruct the west exit")
+	}
+
+	pos, noBlock := servertest.KillAndRespawn(t, c, entityID, "Sleeper")
+	if noBlock || pos.X != 4.5 || pos.Y != 64 || pos.Z != 0.5 {
+		t.Fatalf("respawn = %+v, missing block = %v, want the diagonal exit (4.5, 64, 0.5)", pos, noBlock)
+	}
+	const wantYaw = 0xc2340003 // -45.00001f
+	if got := math.Float32bits(pos.Yaw); got != wantYaw {
+		t.Errorf("respawn yaw = %v (%#08x), want %#08x", pos.Yaw, got, wantYaw)
+	}
+}
+
 // TestBrokenBedRespawnFallsBackToWorldSpawn breaks a bed that holds the
 // player's spawn point, kills them, and checks the fallback: the client
 // is told no respawn block is available, the body comes back at the world
