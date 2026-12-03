@@ -3,12 +3,14 @@ package server
 import (
 	mrand "math/rand"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/internal/server/rules"
 )
 
 // TestIndexedVehicleQueryMatchesLinearScan checks both lookup paths against
@@ -67,10 +69,26 @@ func TestIndexedVehicleQueryMatchesLinearScan(t *testing.T) {
 	check("several", cartTarget{s: s, it: eastCart}, cartTarget{s: s, it: westCart},
 		boatTarget{s: s, it: westBoat}, boatTarget{s: s, it: eastBoat})
 	// Refile a cart across the chunk boundary and drop an earlier candidate:
-	// chunk traversal order changes, registration order must not.
+	// chunk traversal order changes, list order must not.
 	s.teleportMinecart(eastCart, player.Position{X: -0.4, Y: 64, Z: 0.5}, 0, "test")
 	s.killBoat(westBoat)
 	check("refiled", cartTarget{s: s, it: eastCart}, cartTarget{s: s, it: westCart},
+		boatTarget{s: s, it: eastBoat})
+
+	takeOut := func(it *minecartEntity) {
+		s.minecartsMu.Lock()
+		s.minecarts = slices.DeleteFunc(s.minecarts, func(cart *minecartEntity) bool { return cart == it })
+		minecartTracker.unfile(it)
+		s.minecartsMu.Unlock()
+	}
+	takeOut(eastCart)
+	s.finishMinecartTravel(eastCart, rules.PortalNone) // no destination, so the cart goes back
+	check("portal refusal", cartTarget{s: s, it: westCart}, cartTarget{s: s, it: eastCart},
+		boatTarget{s: s, it: eastBoat})
+
+	takeOut(westCart)
+	s.readd(departure{kind: departingMinecart, minecart: westCart})
+	check("unwritten departure", cartTarget{s: s, it: eastCart}, cartTarget{s: s, it: westCart},
 		boatTarget{s: s, it: eastBoat})
 }
 

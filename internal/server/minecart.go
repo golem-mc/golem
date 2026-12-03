@@ -103,7 +103,7 @@ var minecartTracker = trackedKind[*minecartEntity, minecartMeta]{
 	},
 	interval: entity.MinecartUpdateInterval,
 	lock:     func(s *Server) *sync.Mutex { return &s.minecartsMu },
-	enrolled: func(s *Server, it *minecartEntity) { s.cartOrder++; it.order = s.cartOrder },
+	listed:   func(s *Server, it *minecartEntity) { s.cartOrder++; it.order = s.cartOrder },
 	list:     func(s *Server) *[]*minecartEntity { return &s.minecarts },
 	chunks:   func(s *Server) *entity.ChunkIndex[*minecartEntity] { return &s.minecartChunks },
 	filing:   func(it *minecartEntity) *entity.Filing { return &it.cart.Filing },

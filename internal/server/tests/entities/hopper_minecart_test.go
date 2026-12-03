@@ -93,6 +93,37 @@ func TestAHopperMinecartPullsOneItemPerTickFromTheContainerAbove(t *testing.T) {
 	}
 }
 
+// vanilla: MinecartHopper.tryConsumeItems, HopperBlockEntity.getEntityContainer
+func TestAHopperMinecartPullsFromOneOfTwoOverlappingChestCarts(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Testificate")
+	servertest.HoldTicks(t, srv)
+	servertest.CartRails(t, srv, 3, 6)
+	hopper := extraCartAt(t, srv, hopperCart, 4.5, 64.0625, 1.5, "")
+	// Start above the rail search so the first tick leaves both carts in the hopper's reach.
+	first := extraCartAt(t, srv, chestCart, 4.5, 66, 1.5, "")
+	second := extraCartAt(t, srv, chestCart, 4.5, 66, 1.5, "")
+	stone := itemOf(t, "minecraft:stone", 1)
+	diamond := itemOf(t, "minecraft:diamond", 1)
+	srv.StowMinecartCargo(first, 0, stone)
+	srv.StowMinecartCargo(second, 0, diamond)
+
+	servertest.RunTicks(t, srv, 1)
+
+	firstLeft := srv.MinecartCargoAt(first, 0)
+	secondLeft := srv.MinecartCargoAt(second, 0)
+	if firstLeft.Count+secondLeft.Count != 1 {
+		t.Fatalf("the chest carts hold %+v and %+v, want exactly one item left", firstLeft, secondLeft)
+	}
+	want := diamond
+	if firstLeft.Empty() {
+		want = stone
+	}
+	if got := srv.MinecartCargoAt(hopper, 0); got.Count != want.Count || got.ItemID != want.ItemID {
+		t.Errorf("the hopper cart holds %+v, want the removed item %+v", got, want)
+	}
+}
+
 // TestAHopperMinecartTakesAnItemEntityWhole: a stack lying in the cart takes
 // one tick and leaves the world.
 // vanilla: HopperBlockEntity.addItem(Container, ItemEntity)

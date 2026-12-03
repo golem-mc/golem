@@ -65,8 +65,7 @@ func collectSavedTags[E any](out map[*world.World]map[world.ChunkPos][]nbt.Tag, 
 func restoreSaved[B, S any](s *Server, k *trackedKind[B, S], body B) {
 	mu := k.lock(s)
 	mu.Lock()
-	list := k.list(s)
-	*list = append(*list, body)
+	k.appendLocked(s, body)
 	k.file(s, body)
 	mu.Unlock()
 }

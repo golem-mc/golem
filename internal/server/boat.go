@@ -163,7 +163,7 @@ var boatTracker = trackedKind[*boatEntity, boatShown]{
 	},
 	interval: entity.BoatUpdateInterval,
 	lock:     func(s *Server) *sync.Mutex { return &s.boatsMu },
-	enrolled: func(s *Server, it *boatEntity) { s.boatOrder++; it.order = s.boatOrder },
+	listed:   func(s *Server, it *boatEntity) { s.boatOrder++; it.order = s.boatOrder },
 	list:     func(s *Server) *[]*boatEntity { return &s.boats },
 	chunks:   func(s *Server) *entity.ChunkIndex[*boatEntity] { return &s.boatChunks },
 	filing:   func(it *boatEntity) *entity.Filing { return &it.boat.Filing },
