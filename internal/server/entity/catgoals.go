@@ -207,9 +207,8 @@ func (g *catRelaxOnOwnerGoal) Tick(t *tickView) {
 	}
 	m := g.m
 	m.SetMetadataTamableSittingPose(false)
-	if m.navDone() {
-		g.walk(t)
-	}
+	// The leash may have set a path toward the holder earlier this tick.
+	g.walk(t)
 	if Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z) >= catRelaxNearSq {
 		m.SetMetadataLying(false)
 		return

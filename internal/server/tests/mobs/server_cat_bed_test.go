@@ -116,6 +116,48 @@ func TestATameCatLiesOnABedButNotWhenOrderedToSit(t *testing.T) {
 	}
 }
 
+// vanilla: Cat.CatRelaxOnOwnerGoal.tick, PathfinderMob.closeRangeLeashBehaviour
+func TestAFenceTiedCatClimbsOntoItsSleepingOwnersBed(t *testing.T) {
+	t.Parallel()
+	const name = "Sleeper"
+	srv, c := catYard(t, name, "")
+	srv.SetBlock(4, 64, 5, servertest.BedStateName("red", "head", "south"))
+	srv.SetBlock(4, 64, 4, servertest.BedStateName("red", "foot", "south"))
+	srv.SetBlock(9, 64, 5, stateOf(t, "minecraft:oak_fence", nil))
+	servertest.SetNight(t, srv)
+	c.MoveToGround(6.5, 64, 5.5, true)
+	c.Settle()
+
+	cat := spawnCat(t, srv, c, 5.5, 5.5)
+	srv.SetMobOwner(cat.EntityID, protocol.OfflineUUID(name))
+	giveLead(t, srv, name, 2)
+	c.UseOn(cat.EntityID)
+	if attached, holder := c.ExpectLinkPacket(); attached != cat.EntityID || holder != c.PlayerEntityID {
+		t.Fatalf("lead links %d to %d, want cat %d to owner %d", attached, holder, cat.EntityID, c.PlayerEntityID)
+	}
+	c.UseBlock(9, 64, 5)
+	knot := c.ExpectKnotSpawn()
+	if attached, holder := c.ExpectLinkPacket(); attached != cat.EntityID || holder != knot.EntityID {
+		t.Fatalf("lead links %d to %d, want cat %d to knot %d", attached, holder, cat.EntityID, knot.EntityID)
+	}
+
+	c.UseBlock(4, 64, 5)
+	c.Settle()
+	if !srv.Sleeping(name) {
+		t.Fatal("the owner did not fall asleep")
+	}
+	servertest.RunTicks(t, srv, 50)
+	if !srv.Sleeping(name) {
+		t.Fatal("the owner woke before the cat was checked")
+	}
+	if x, y, z, ok := srv.MobPos(cat.EntityID); !ok || x < 4 || x >= 5 || z < 4 || z >= 6 || y != 64.5625 {
+		t.Errorf("the cat is at (%g, %g, %g), want it on the bed at y=64.5625", x, y, z)
+	}
+	if holder, ok := srv.MobLeashHolder(cat.EntityID); !ok || holder != knot.EntityID {
+		t.Errorf("the cat's lead holder is %d, want the fence knot %d", holder, knot.EntityID)
+	}
+}
+
 // huntYard joins a player and spawns the hunter and its prey, a wild
 // hunter outside the sixteen blocks it flees a player from.
 func huntYard(t *testing.T, hunter, prey string, tame bool) (*server.Server, *servertest.Client, servertest.SpawnedMob, servertest.SpawnedMob) {
