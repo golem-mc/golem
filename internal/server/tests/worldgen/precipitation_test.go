@@ -232,12 +232,16 @@ func propInt(t *testing.T, raw string) int {
 // TestClearWeatherFreezesExposedWaterOnly drives the sky's passes in clear
 // weather over a cold biome: a source pond freezes (vanilla attempts the
 // freeze without rain), dry ground gets no snow and a dry cauldron stays
-// empty.
+// empty. Only chunk (0, 0) rolls, with seed 12 and the cauldron at (12, 64, 6):
+// that fixture was checked to freeze the pond, and with rain to grow snow at
+// (2, 64, 2) and fill the cauldron, so a clear sky leaving them alone is the
+// early return and not a missed roll.
 func TestClearWeatherFreezesExposedWaterOnly(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	cfg.ViewDistance = 2
+	cfg.SimulationDistance = config.MinDistance
 	servertest.SnowyFlatWorld(t, cfg)
 
 	srv, c := servertest.Join(t, cfg, "ClearSky")
@@ -259,12 +263,12 @@ func TestClearWeatherFreezesExposedWaterOnly(t *testing.T) {
 		}
 	}
 	cauldron := registry.BlockStates["minecraft:cauldron"]
-	if !srv.SetBlock(12, 64, 5, cauldron) {
+	if !srv.SetBlock(12, 64, 6, cauldron) {
 		t.Fatal("the cauldron did not stand")
 	}
 
 	for range precipPasses {
-		srv.TickRandomTicks(1)
+		srv.TickRandomTicks(1, world.ChunkPos{})
 		c.ReadTicks(srv, 0, func(int32, []byte) bool { return false })
 	}
 
@@ -276,7 +280,7 @@ func TestClearWeatherFreezesExposedWaterOnly(t *testing.T) {
 			}
 		}
 	}
-	if got := srv.BlockAt(12, 64, 5); got != cauldron {
+	if got := srv.BlockAt(12, 64, 6); got != cauldron {
 		t.Errorf("the dry cauldron = %d, want it empty (%d)", got, cauldron)
 	}
 	for i := range precipProbeX {

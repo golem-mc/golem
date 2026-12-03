@@ -8,6 +8,7 @@ func BenchmarkClearLandPrecipitation(b *testing.B) {
 	w := newTestWorld(b, newFlatGenerator("minecraft:snowy_plains", []flatLayer{{state: stoneState, height: GroundLevel - worldMinY}}))
 	b.Cleanup(func() { w.Close() })
 	w.Acquire(ChunkPos{})
+	w.FlushLighting()
 	p := NewPhysics(w)
 	changes := make([]BlockChange, 0, 4)
 	b.ReportAllocs()
