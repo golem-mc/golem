@@ -55,7 +55,8 @@ func hasShapeUpdate(b registry.Block, tags *registry.BlockTagLookup) bool {
 	}
 	return b.IsCrossCollision() || tags.InTag(b, registry.TagIDWalls) || plantBodyBlocks[b] ||
 		isSpeleothem[b] || isWire[b] || tags.InTag(b, registry.TagIDCampfires) || isObserver[b] ||
-		isTripwire[b] || b.IsDoublePlant() || isDoorLike[b] || isBed[b] || tags.InTag(b, registry.TagIDCopperChests)
+		isTripwire[b] || b.IsDoublePlant() || isDoorLike[b] || isBed[b] ||
+		tags.InTag(b, registry.TagIDCopperChests) || tags.InTag(b, registry.TagIDLeaves)
 }
 
 // hasNeighborUpdate covers updateAsNeighborBody for blocks that hold no fluid.
