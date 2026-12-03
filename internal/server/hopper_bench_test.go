@@ -178,31 +178,34 @@ func BenchmarkHopperCachedFailedPull(b *testing.B) {
 	chest := func(typ string) uint16 {
 		return registry.MustState("minecraft:chest", map[string]string{"facing": "north", "type": typ})
 	}
+	doubleChest := func(w *world.World, x int32) {
+		w.SetBlock(x, 65, 1, chest("left"))
+		w.SetBlock(x+1, 65, 1, chest("right"))
+		w.EnsureBlockEntity(x, 65, 1, world.KindChest)
+		w.EnsureBlockEntity(x+1, 65, 1, world.KindChest)
+	}
 	cases := []struct {
 		name  string
-		build func(w *world.World)
+		x     int32
+		build func(w *world.World, x int32)
 		pair  bool
 	}{
-		{"single_chest", func(w *world.World) {
-			w.SetBlock(1, 65, 1, chest("single"))
-			w.EnsureBlockEntity(1, 65, 1, world.KindChest)
+		{"single_chest", 1, func(w *world.World, x int32) {
+			w.SetBlock(x, 65, 1, chest("single"))
+			w.EnsureBlockEntity(x, 65, 1, world.KindChest)
 		}, false},
-		{"double_chest", func(w *world.World) {
-			w.SetBlock(1, 65, 1, chest("left"))
-			w.SetBlock(2, 65, 1, chest("right"))
-			w.EnsureBlockEntity(1, 65, 1, world.KindChest)
-			w.EnsureBlockEntity(2, 65, 1, world.KindChest)
-		}, true},
-		{"composter", func(w *world.World) {
-			w.SetBlock(1, 65, 1, registry.MustState("minecraft:composter", map[string]string{"level": "0"}))
+		{"double_chest", 1, doubleChest, true},
+		{"cross_chunk_double_chest", 15, doubleChest, true},
+		{"composter", 1, func(w *world.World, x int32) {
+			w.SetBlock(x, 65, 1, registry.MustState("minecraft:composter", map[string]string{"level": "0"}))
 		}, false},
 	}
 	for _, c := range cases {
 		b.Run(c.name, func(b *testing.B) {
 			s, w := newBlockBenchServer(b, 1)
-			w.SetBlock(1, 64, 1, hopper)
-			be := w.EnsureBlockEntity(1, 64, 1, world.KindHopper)
-			c.build(w)
+			w.SetBlock(c.x, 64, 1, hopper)
+			be := w.EnsureBlockEntity(c.x, 64, 1, world.KindHopper)
+			c.build(w, c.x)
 			w.FlushLighting()
 			age := int64(0)
 			s.tickHopper(w, be, age)

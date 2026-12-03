@@ -47,14 +47,15 @@ type HopperTargets struct {
 // failed-transfer versions. A missing block container still searches the entity
 // column on each attempt, preserving random vehicle selection and movement between ticks.
 type HopperTargetCache struct {
-	Known        bool
-	Tags         uint64
-	Position     [3]int32
-	Stamp        ContainerStamp
-	Partner      [2]int32
-	PartnerStamp ContainerStamp
-	Paired       bool
-	Entities     [2]*BlockEntity
+	Known    bool
+	Tags     uint64
+	Position [3]int32
+	Stamp    ContainerStamp
+	// Partner and PartnerStamp are only used across a chunk boundary.
+	Partner           [2]int32
+	PartnerStamp      ContainerStamp
+	WatchPartnerChunk bool
+	Entities          [2]*BlockEntity
 	// Pair is the immutable pair built by the refresh that set Entities; nil unless both halves exist.
 	Pair         *[2]*BlockEntity
 	Composter    bool

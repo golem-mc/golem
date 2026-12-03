@@ -1,12 +1,65 @@
 package containers
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/internal/server/world"
 )
+
+func TestAHopperPullsFromAnAddedOrReplacedChestPartner(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Tester", servertest.OpsListing(t, "Tester"))
+	servertest.HoldTicks(t, srv)
+	stone := servertest.ItemStack(t, "minecraft:stone", 1)
+
+	for i, tc := range []struct {
+		name    string
+		x       int32
+		replace bool
+	}{
+		{"add_same_chunk", 4, false},
+		{"replace_same_chunk", 4, true},
+		{"add_across_boundary", 15, false},
+		{"replace_across_boundary", 15, true},
+	} {
+		c.Run(t, tc.name, func(t *testing.T) {
+			x, z := tc.x, int32(i)*2
+			// Strict writes keep the half above the hopper fixed so a partner
+			// across the boundary can change without touching the target chunk.
+			setBlock := func(x, y int32, block string) {
+				pos := fmt.Sprintf("%d %d %d", x, y, z)
+				c.ChatCommand("setblock " + pos + " " + block + " strict")
+				c.ExpectCommandFeedback("commands.setblock.success", strings.Fields(pos)...)
+			}
+			const partner = "minecraft:chest[facing=north,type=right]"
+			setBlock(x, 64, "minecraft:hopper[facing=down]")
+			setBlock(x, 65, "minecraft:chest[facing=north,type=left]")
+			if tc.replace {
+				setBlock(x+1, 65, partner)
+			}
+			servertest.RunTicks(t, srv, 2)
+			if slots := srv.InventoryAt(x, 64, z); len(slots) != 5 || !servertest.NothingIn(slots) {
+				t.Fatalf("hopper slots before changing the partner = %v, want five empty slots", slots)
+			}
+
+			if tc.replace {
+				setBlock(x+1, 65, "minecraft:air")
+			}
+			setBlock(x+1, 65, partner+`{Items:[{Slot:0b,id:"minecraft:stone",count:1}]}`)
+			servertest.RunTicks(t, srv, 1)
+			if slots := srv.InventoryAt(x, 64, z); len(slots) != 5 || !slots[0].Equal(stone) {
+				t.Fatalf("hopper slots on the next turn = %v, want the partner's stone in slot 0", slots)
+			}
+			if slots := srv.InventoryAt(x+1, 65, z); len(slots) != 27 || !servertest.NothingIn(slots) {
+				t.Fatalf("partner slots after the pull = %v, want 27 empty slots", slots)
+			}
+		})
+	}
+}
 
 func TestAHopperRetriesAfterEitherInventoryChanges(t *testing.T) {
 	t.Parallel()

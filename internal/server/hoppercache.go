@@ -7,21 +7,24 @@ import (
 )
 
 // hopperRefresh revalidates the cached block container at the position until a block or
-// container is replaced. Chest halves also watch the partner's chunk, even when that half
-// has no entity yet.
+// container is replaced. The target stamp covers both chest halves in the same chunk.
+// Across a boundary, watch the partner's chunk even when that half has no entity yet.
 // vanilla: HopperBlockEntity.getContainerAt; Lithium: cacheInsertBlockInventory
 // stamp is w.ContainerStamp(x, z), which the caller may already hold for the same chunk.
 func hopperRefresh(w *world.World, cache *world.HopperTargetCache, x, y, z int32, stamp world.ContainerStamp, tags uint64) {
 	if !cache.Known || cache.Position != [3]int32{x, y, z} || cache.Stamp != stamp || cache.Tags != tags ||
-		(cache.Paired && cache.PartnerStamp != w.ContainerStamp(cache.Partner[0], cache.Partner[1])) {
+		(cache.WatchPartnerChunk && cache.PartnerStamp != w.ContainerStamp(cache.Partner[0], cache.Partner[1])) {
 		*cache = world.HopperTargetCache{Known: true, Position: [3]int32{x, y, z}, Stamp: stamp, Tags: tags}
 		state := w.BlockAt(x, y, z)
 		cache.MouthBlocked = world.ContainerMouthBlock(state) || world.HopperBlockedBy(state, registry.CollisionShapeFull(state))
 		if world.IsChestBlock(registry.BlockOf(state)) && registry.StateValue(state, registry.PropType) != "single" {
 			dx, dz := world.ChestPartnerStep(state)
-			cache.Paired = true
-			cache.Partner = [2]int32{x + dx, z + dz}
-			cache.PartnerStamp = w.ContainerStamp(x+dx, z+dz)
+			px, pz := x+dx, z+dz
+			if px>>4 != x>>4 || pz>>4 != z>>4 {
+				cache.WatchPartnerChunk = true
+				cache.Partner = [2]int32{px, pz}
+				cache.PartnerStamp = w.ContainerStamp(px, pz)
+			}
 		}
 		switch target := blockContainerAt(w, x, y, z).(type) {
 		case singleTarget:
