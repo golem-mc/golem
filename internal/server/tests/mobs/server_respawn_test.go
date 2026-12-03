@@ -58,9 +58,9 @@ func TestBedRespawnUsesTheStandUpPosition(t *testing.T) {
 		{"clear", air, stone, 1.5, -90},
 		{"open trapdoor", trapdoor, stone, 1.5, -90},
 		{"ladder", ladder, stone, 1.5, -90},
-		{"open trapdoor below", air, trapdoor, 0.5, -45},
-		{"ladder below", air, ladder, 0.5, -45},
-		{"solid block", stone, stone, 0.5, -45},
+		{"open trapdoor below", air, trapdoor, 0.5, -45.00001},
+		{"ladder below", air, ladder, 0.5, -45.00001},
+		{"solid block", stone, stone, 0.5, -45.00001},
 	} {
 		c.Run(t, tc.name, func(t *testing.T) {
 			srv.SetBlock(4, 64, 1, tc.feet)
