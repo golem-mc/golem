@@ -305,9 +305,11 @@ func (e *entitySnapshot) SetDataTag(tag nbt.CompoundTag) bool {
 		e.srv.sendEntityMetadata(w, watchers, payload)
 		return true
 	case *tntEntity:
+		owner := e.srv.resolveOwner(entityUUIDFieldOf(data, "owner"))
 		e.srv.tntMu.Lock()
 		before := tntMetadataStateOf(body)
 		applyTNTTag(body, data)
+		body.tnt.OwnerID = owner
 		tntTracker.invalidatePistonGrid(e.srv, body)
 		now := tntMetadataStateOf(body)
 		payload := tntMetadataTable(body.tnt.ID, &now, &before, false)
