@@ -1649,9 +1649,9 @@ func (s *Server) landingMobBlow(strike mobStrike) {
 	var landed bool
 	if strike.ram && !entity.IsNautilus(strike.mob.Type) {
 		damageType = rules.DamageTypeMobAttackNoAggro
-		landed = victim.HurtByRam(dealt, strike.mob)
+		landed = victim.HurtByRam(dealt, strike.mob).Accepted
 	} else {
-		landed = victim.HurtByMobOwned(dealt, strike.mob, ownerID)
+		landed = victim.HurtByMobOwned(dealt, strike.mob, ownerID).Accepted
 	}
 	if strike.ram {
 		// The shove follows the hurt whether or not it landed.

@@ -37,6 +37,20 @@ func TestAHoglinConvertsOnTheThreeHundredFirstTickOutsideTheNether(t *testing.T)
 	}
 }
 
+// BenchmarkHoglinGrowthTick repeats the age transition around the tick where a piglet grows up.
+func BenchmarkHoglinGrowthTick(b *testing.B) {
+	w := newTestWorld()
+	floor64(w, b)
+	m := NewMob(TypeHoglin, 1, 0.5, 64, 0.5, 1)
+	m.NoAI, m.Persistence, m.Silent = true, true, true
+
+	b.ReportAllocs()
+	for b.Loop() {
+		m.SetAge(w, -1)
+		m.Tick(w, nil)
+	}
+}
+
 // TestTheHuntHasNoExpiryButAGrudgeHas: StartAttacking sets the target with no
 // expiry, while a retaliation holds it for 200 ticks.
 // vanilla: StartAttacking, HoglinAi.setAttackTarget
