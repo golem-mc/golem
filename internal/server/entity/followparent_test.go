@@ -10,7 +10,7 @@ import (
 func TestFollowParentLeavesHerd(t *testing.T) {
 	for _, indexed := range []bool{false, true} {
 		calf := NewMob(TypeCow, 1, 0.5, 64, 0.5, 1)
-		calf.BabyAge = -24000
+		calf.SetMetadataBabyAge(-24000)
 		parent := NewMob(TypeCow, 2, 8.5, 64, 0.5, 2)
 		view := &tickView{w: testWorld{}, others: []*Mob{calf, parent}}
 		if indexed {
@@ -37,7 +37,7 @@ func TestFollowParentLeavesHerd(t *testing.T) {
 // once it is dead.
 func TestFollowParentDyingAdult(t *testing.T) {
 	calf := NewMob(TypeCow, 1, 8.85, 64, 0.5, 1)
-	calf.BabyAge = -24000
+	calf.SetMetadataBabyAge(-24000)
 	rider := NewMob(TypeCow, 2, 0.3, 64, 0.5, 2)
 	dying := NewMob(TypeCow, 3, 15.5, 64, 0.5, 3)
 	dying.Dead = true
@@ -58,7 +58,7 @@ func TestFollowParentDyingAdult(t *testing.T) {
 // adults only.
 func TestFollowParentRangedIgnoresCorpses(t *testing.T) {
 	calf := NewMob(TypeCow, 1, 8.85, 64, 0.5, 1)
-	calf.BabyAge = -24000
+	calf.SetMetadataBabyAge(-24000)
 	dying := NewMob(TypeCow, 3, 15.5, 64, 0.5, 3)
 	dying.Dead = true
 	view := &tickView{w: testWorld{}, others: []*Mob{calf}, corpses: []*Mob{dying}}
@@ -74,7 +74,7 @@ func BenchmarkFollowParentCanStart(b *testing.B) {
 	for _, n := range []int{8, 64, 512, 4096} {
 		b.Run(fmt.Sprintf("herd=%d", n), func(b *testing.B) {
 			calf := NewMob(TypeCow, 1, 0.5, 64, 0.5, 1)
-			calf.BabyAge = -24000
+			calf.SetMetadataBabyAge(-24000)
 			others := []*Mob{calf}
 			var corpses []*Mob
 			for i := 0; i < n-1; i++ {
@@ -107,7 +107,7 @@ func BenchmarkFollowParentShouldContinue(b *testing.B) {
 	for _, n := range []int{8, 64, 512, 4096} {
 		b.Run(fmt.Sprintf("herd=%d", n), func(b *testing.B) {
 			calf := NewMob(TypeCow, 1, 0.5, 64, 0.5, 1)
-			calf.BabyAge = -24000
+			calf.SetMetadataBabyAge(-24000)
 			others := []*Mob{calf}
 			byID := map[int32]*Mob{1: calf}
 			for i := 0; i < n-2; i++ {
@@ -149,7 +149,7 @@ func TestFollowParentFindsRiderSeatedAcrossCell(t *testing.T) {
 		herd = append(herd, NewMob(TypeCow, id, 60+float64(i), 64, 60, int64(id)))
 	}
 	calf := NewMob(TypeCow, 1, 8.85, 64, 0.5, 1)
-	calf.BabyAge = -24000
+	calf.SetMetadataBabyAge(-24000)
 	calf.ai.goals, calf.ai.running = nil, nil
 	follow := &followParentGoal{m: calf}
 	calf.ai.wire(follow)

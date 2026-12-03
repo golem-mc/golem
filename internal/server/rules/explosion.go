@@ -438,9 +438,17 @@ func sightBlocked(w BlockReader, x0, y0, z0, x1, y1, z1 float64) bool {
 	ray := sightRay{x0, y0, z0, dx, dy, dz}
 	for {
 		state := w.BlockAt(cx, cy, cz)
-		collider := sightColliderOf(state)
-		if collider == sightFull || collider == sightPartial && ray.hitsShape(state, cx, cy, cz) {
-			return true
+		switch sightColliderOf(state) {
+		case sightFull:
+			// A tied step can visit an endpoint-only cell, and accumulated
+			// crossing times can round down. Check the original endpoint.
+			return sightPassedEntry(cx, x1, dx) &&
+				sightPassedEntry(cy, y1, dy) &&
+				sightPassedEntry(cz, z1, dz)
+		case sightPartial:
+			if ray.hitsShape(state, cx, cy, cz) {
+				return true
+			}
 		}
 		if cx == endX && cy == endY && cz == endZ {
 			return false
@@ -466,6 +474,14 @@ func sightBlocked(w BlockReader, x0, y0, z0, x1, y1, z1 float64) bool {
 			tMaxZ += tDeltaZ
 		}
 	}
+}
+
+// vanilla: AABB.clipPoint requires the hit before the endpoint.
+func sightPassedEntry(cell int32, end, delta float64) bool {
+	if delta < 0 {
+		return end < float64(cell)+1
+	}
+	return delta == 0 || float64(cell) < end
 }
 
 // Both endpoints are inside the grid, and the walk reaches the end cell
@@ -499,8 +515,8 @@ func (r *sightRay) hitsShape(state uint16, x, y, z int32) bool {
 	ox, oz := world.CollisionOffset(state, x, z)
 	bx, by, bz := float64(x)+ox, float64(y), float64(z)+oz
 	for _, box := range world.CollisionBoxes(state) {
-		if _, _, hit := world.SegmentAABB(r.x, r.y, r.z, r.dx, r.dy, r.dz,
-			bx+box.MinX, by+box.MinY, bz+box.MinZ, bx+box.MaxX, by+box.MaxY, bz+box.MaxZ); hit {
+		if t, _, hit := world.SegmentAABB(r.x, r.y, r.z, r.dx, r.dy, r.dz,
+			bx+box.MinX, by+box.MinY, bz+box.MinZ, bx+box.MaxX, by+box.MaxY, bz+box.MaxZ); hit && t < 1 {
 			return true
 		}
 	}

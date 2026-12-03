@@ -440,11 +440,12 @@ type Server struct {
 	// broadcasts the spawn, so this lock keeps a physics step from racing an
 	// arrival. It is taken inside mu where both are needed, which is only
 	// spawnItem and the tick's copy of the recipients.
-	itemsMu    sync.Mutex
-	items      []*itemEntity
-	itemCount  atomic.Int32
-	itemOrder  uint64
-	itemChunks entity.ChunkIndex[*itemEntity]
+	itemsMu     sync.Mutex
+	itemHasDead bool // guarded by itemsMu
+	items       []*itemEntity
+	itemCount   atomic.Int32
+	itemOrder   uint64
+	itemChunks  entity.ChunkIndex[*itemEntity]
 	// foxView* are foxItemView's per-tick scratch, owned by the tick goroutine.
 	foxViewMobs []foxViewMob
 	foxViewBuf  []entity.FoxItem
@@ -601,6 +602,7 @@ type Server struct {
 	// (projectile ticks read mob bodies with the mob lock beneath), and by
 	// nothing else holding another server lock.
 	arrowsMu     sync.Mutex
+	arrowHasDead bool // guarded by arrowsMu
 	arrows       []*arrowEntity
 	arrowChunks  entity.ChunkIndex[*arrowEntity]
 	thrown       []*thrownEntity
@@ -623,16 +625,18 @@ type Server struct {
 	// orbsMu guards the experience orbs: the main loop ticks them under it; an
 	// award, summon or death only adds. It is taken inside mu where both are
 	// needed, like itemsMu.
-	orbsMu    sync.Mutex
-	orbs      []*orbEntity
-	orbChunks entity.ChunkIndex[*orbEntity]
+	orbsMu     sync.Mutex
+	orbHasDead bool // guarded by orbsMu
+	orbs       []*orbEntity
+	orbChunks  entity.ChunkIndex[*orbEntity]
 
 	// tntMu guards tnts, the primed TNT: the main loop ticks them under it; a
 	// lit block or chain spawn only adds. It is taken inside mu where both are
 	// needed, like itemsMu, and by nothing else holding another server lock.
-	tntMu     sync.Mutex
-	tnts      []*tntEntity
-	tntChunks entity.ChunkIndex[*tntEntity]
+	tntMu      sync.Mutex
+	tntHasDead bool // guarded by tntMu
+	tnts       []*tntEntity
+	tntChunks  entity.ChunkIndex[*tntEntity]
 	// tntBlasts indexes tnts by position while tickTNT runs its blasts, so
 	// one blast reads the bodies near it and not the whole list.
 	tntBlasts       tntBlastIndex
@@ -706,9 +710,10 @@ type Server struct {
 	// them under it; the physics engine's hand-off only adds. It is taken
 	// inside mu where both are needed, like itemsMu, and by nothing else
 	// holding another server lock.
-	fallingMu     sync.Mutex
-	fallings      []*fallingEntity
-	fallingChunks entity.ChunkIndex[*fallingEntity]
+	fallingMu      sync.Mutex
+	fallingHasDead bool // guarded by fallingMu
+	fallings       []*fallingEntity
+	fallingChunks  entity.ChunkIndex[*fallingEntity]
 
 	// paintingsMu guards paintings. It is taken inside mu where both are
 	// needed, like itemsMu, and before framesMu for a survival check.

@@ -130,11 +130,11 @@ func (m *Mob) finalizeFish(group *SpawnGroup) {
 		// WeightedList small 30, medium 50, large 15
 		switch r := m.Rand.Intn(95); {
 		case r < 30:
-			m.SalmonSize = SalmonSmall
+			m.SetSalmonVariant(SalmonSmall)
 		case r < 80:
-			m.SalmonSize = SalmonMedium
+			m.SetSalmonVariant(SalmonMedium)
 		default:
-			m.SalmonSize = SalmonLarge
+			m.SetSalmonVariant(SalmonLarge)
 		}
 	}
 	if group != nil {

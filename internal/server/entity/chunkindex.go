@@ -60,9 +60,16 @@ func ChunkAt(x, z float64) world.ChunkPos {
 // ChunkIndex files bodies by chunk and UUID. The lock guarding the bodies'
 // list guards it. The zero value is ready to use.
 type ChunkIndex[T any] struct {
-	cells   map[world.ChunkPos][]chunkEntry[T]
-	byID    map[uuid.UUID]*Filing
-	regions map[world.ChunkPos]int // occupied chunks per region, when enabled
+	cells       map[world.ChunkPos][]chunkEntry[T]
+	byID        map[uuid.UUID]*Filing
+	regions     map[world.ChunkPos]int // occupied chunks per region, when enabled
+	worldOf     func(T) *world.World
+	worldChunks map[worldChunk]int
+}
+
+type worldChunk struct {
+	w   *world.World
+	pos world.ChunkPos
 }
 
 // NewRegionalChunkIndex allows rectangle queries to skip empty regions.
@@ -94,6 +101,16 @@ func (ix *ChunkIndex[T]) Add(body T, f *Filing, pos world.ChunkPos, id uuid.UUID
 	ix.insert(body, f, pos, id)
 }
 
+// AddInWorld files a body in an index that tracks the worlds occupying each
+// chunk. Use it for every addition and unfile a body before changing its world.
+func (ix *ChunkIndex[T]) AddInWorld(body T, f *Filing, pos world.ChunkPos, id uuid.UUID, worldOf func(T) *world.World) {
+	if ix.worldOf == nil {
+		ix.worldOf = worldOf
+		ix.worldChunks = make(map[worldChunk]int)
+	}
+	ix.Add(body, f, pos, id)
+}
+
 // Contains reports whether f itself is filed in ix.
 func (ix *ChunkIndex[T]) Contains(f *Filing) bool {
 	return f.ix == filer(ix) && ix.owns(f)
@@ -111,6 +128,9 @@ func (ix *ChunkIndex[T]) insert(body T, f *Filing, pos world.ChunkPos, id uuid.U
 
 func (ix *ChunkIndex[T]) place(body T, f *Filing, pos world.ChunkPos) {
 	cell := ix.cells[pos]
+	if ix.worldOf != nil {
+		ix.worldChunks[worldChunk{ix.worldOf(body), pos}]++
+	}
 	if ix.regions != nil && len(cell) == 0 {
 		ix.regions[regionOf(pos)]++
 	}
@@ -151,6 +171,14 @@ func (ix *ChunkIndex[T]) remove(f *Filing) {
 func (ix *ChunkIndex[T]) detach(f *Filing) T {
 	cell := ix.cells[f.chunk]
 	body := cell[f.slot].body
+	if ix.worldOf != nil {
+		key := worldChunk{ix.worldOf(body), f.chunk}
+		if n := ix.worldChunks[key]; n > 1 {
+			ix.worldChunks[key] = n - 1
+		} else {
+			delete(ix.worldChunks, key)
+		}
+	}
 	last := len(cell) - 1
 	moved := cell[last]
 	cell[f.slot] = moved
@@ -208,6 +236,17 @@ func (ix *ChunkIndex[T]) AnyBody(pred func(pos world.ChunkPos, body T) bool) boo
 			if pred(pos, e.body) {
 				return true
 			}
+		}
+	}
+	return false
+}
+
+// AnyUnloaded reports whether a world no longer holds a chunk occupied by a
+// body filed with AddInWorld. The caller holds the index's lock.
+func (ix *ChunkIndex[T]) AnyUnloaded() bool {
+	for key := range ix.worldChunks {
+		if !key.w.ChunkLoaded(key.pos) {
+			return true
 		}
 	}
 	return false

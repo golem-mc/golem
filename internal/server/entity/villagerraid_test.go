@@ -52,7 +52,7 @@ func TestVillagerRaidActivitiesFollowWavesAndReturnToSchedule(t *testing.T) {
 
 func TestABellWakesAVillagerAndHidingTimesOutAt300Ticks(t *testing.T) {
 	m, tick := raidVillager(t)
-	m.Sleeping = true
+	m.SetMetadataSleeping(true)
 	m.vb.sleepPos = Waypoint{8, 64, 0}
 	m.HearBell(0, 64, 0, m.GameTime)
 	m.villagerRaidStep(tick)

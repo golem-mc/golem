@@ -1,6 +1,7 @@
 package mobs
 
 import (
+	"math"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/servertest"
@@ -18,7 +19,8 @@ func TestBedRespawnSkipsAnExitWhoseBoxCrossesTheBorder(t *testing.T) {
 	if noBlock {
 		t.Error("a bed with an exit inside the border was reported as missing")
 	}
-	if pos.X != 5.5 || pos.Y != 64 || pos.Z != -0.5 || pos.Yaw != 0 || pos.Pitch != 0 {
-		t.Errorf("respawn = %+v, want (5.5,64,-0.5) yaw 0 pitch 0", pos)
+	const wantYaw = 0xb6a5cfad // -4.94156E-6f
+	if pos.X != 5.5 || pos.Y != 64 || pos.Z != -0.5 || math.Float32bits(pos.Yaw) != wantYaw || pos.Pitch != 0 {
+		t.Errorf("respawn = %+v, want (5.5,64,-0.5) yaw %v pitch 0", pos, math.Float32frombits(wantYaw))
 	}
 }

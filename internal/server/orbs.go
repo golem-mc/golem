@@ -46,6 +46,8 @@ type orbEntity struct {
 // orbTracker tracks the orbs. An orb is never told on the ground, and its
 // Teleport Entity carries no velocity: the motion packets do.
 var orbTracker = trackedKind[*orbEntity, struct{}]{
+	trackWorldChunks: true,
+
 	admitsType:       func(typ string) bool { return typ == orbEntityID },
 	invalidatePiston: func(dim *dimension) { dim.pistons.orbs.built = false },
 	pistonBit:        pistonOrbs,
@@ -297,6 +299,9 @@ func (s *Server) tickOrbs() {
 					// that gives it is what carries the removal out.
 					announced[it] = true
 				}
+			case entity.OrbMerged:
+				// A merge can end an orb already appended to alive.
+				s.orbHasDead = true
 			case entity.OrbExpired:
 				removals[it.w] = append(removals[it.w], it.orb.ID)
 				s.entityDestroyed(it.uuid)
@@ -383,6 +388,7 @@ func (s *Server) tickOrbPickups() {
 			continue
 		}
 		for _, ev := range it.orb.PlayerTouch(views[it.w]) {
+			s.orbHasDead = s.orbHasDead || it.orb.Dead
 			if ev.Kind == entity.OrbTaken {
 				takes = append(takes, orbTake{orb: it, collector: ev.Collector, value: it.orb.Value})
 				refuseFurtherTakes(views[it.w], ev.Collector)
@@ -603,6 +609,7 @@ func orbFields(it *orbEntity) metaFields {
 func (s *Server) killOrb(it *orbEntity) {
 	s.orbsMu.Lock()
 	it.orb.Dead = true
+	s.orbHasDead = true
 	s.orbsMu.Unlock()
 	s.entityDestroyed(it.uuid)
 	s.broadcastWorld(it.w, protocol.IDPlayRemoveEntities,

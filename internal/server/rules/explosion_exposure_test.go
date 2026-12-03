@@ -6,7 +6,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: ServerExplosion.getSeenPercent, SlabBlock.getShape
+// vanilla: ServerExplosion.getSeenPercent, SlabBlock.getShape, AABB.clipPoint
 func TestExplosionExposureClipsCollisionShapes(t *testing.T) {
 	slab := registry.BlockStoneSlab.DefaultState()
 	wetSlab, ok := registry.WithBool(slab, registry.PropWaterlogged, true)
@@ -24,6 +24,7 @@ func TestExplosionExposureClipsCollisionShapes(t *testing.T) {
 	}{
 		{"above a bottom slab", slab, 0, 64.75, 0.5, 2.5, 1},
 		{"through a bottom slab", slab, 0, 64.25, 0.5, 2.5, 0},
+		{"slab face at endpoint", slab, 0, 64.25, 0.5, 1, 1},
 		{"centre in the empty half of a slab cell", slab, 0, 64.75, 0.5, 1.5, 1},
 		{"centre inside the slab", slab, 0, 64.25, 0.5, 1.5, 0},
 		{"stone behind the slab", slab, registry.BlockStone.DefaultState(), 64.75, 0.5, 3.5, 0},

@@ -85,8 +85,9 @@ func (m *Mob) SetSoundVariantEntry(kind MobType, name string) {
 
 // SetSalmonVariant is Salmon.applyImplicitComponent for salmon/size.
 func (m *Mob) SetSalmonVariant(size int) {
-	if m.Type == TypeSalmon {
+	if m.Type == TypeSalmon && m.SalmonSize != size {
 		m.SalmonSize = size
+		m.cacheBoxDimensions()
 	}
 }
 

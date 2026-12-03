@@ -23,7 +23,8 @@ func BenchmarkMobsTickChildren(b *testing.B) {
 	herd := make(Mobs, 0, 24)
 	for id := int32(1); id <= 24; id++ {
 		m := NewMob(TypeVillager, id, float64(id%6)*3-8.5, 64, float64(id/6)*3-5.5, int64(id))
-		m.BabyAge, m.AgeLocked = -24000, true
+		m.SetMetadataBabyAge(-24000)
+		m.AgeLocked = true
 		m.Village = village
 		herd = append(herd, m)
 	}

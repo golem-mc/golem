@@ -37,23 +37,24 @@ func (c *client) tickPackLocated() { c.walkLocated(false, true) }
 // EnchantmentHelper.runLocationChangedEffects, stopLocationBasedEffects, tickEffects
 func (c *client) walkLocated(landed, tick bool) {
 	st := &c.located
-	pos := c.player.Position()
-	block := [3]int32{rules.BlockOf(pos.X), rules.BlockOf(pos.Y), rules.BlockOf(pos.Z)}
 	st.mu.Lock()
-	// The equipment is copied only when it matters, as a player in no located
-	// enchantment is the common case.
+	// Active entries still need deactivation after the last enchantment leaves.
 	enchanted := !st.active.Empty()
 	var now player.Equipment
 	c.player.Inventory(func(inv *player.Inventory) {
-		if enchanted || inv.HasEquipment(rules.HasLocated) {
+		if enchanted || inv.HasEquipmentPtr(rules.HasLocatedPtr) {
 			enchanted, now = true, inv.Equipment()
 		}
 	})
 	if !enchanted {
-		st.seen, st.block, st.worn = false, block, player.Equipment{}
+		if st.seen {
+			st.seen, st.worn = false, player.Equipment{}
+		}
 		st.mu.Unlock()
 		return
 	}
+	pos := c.player.Position()
+	block := [3]int32{rules.BlockOf(pos.X), rules.BlockOf(pos.Y), rules.BlockOf(pos.Z)}
 	// A spectator's block changes run nothing, its equipment changes do.
 	// vanilla: ServerPlayer.onChangedBlock
 	moved := (!st.seen || st.block != block || landed) && c.player.GameMode() != protocol.GameModeSpectator

@@ -279,7 +279,7 @@ func TestGatherSkipsEmptyCellsOfAWideQuery(t *testing.T) {
 		herd = append(herd, NewMob(TypeZombie, int32(i), float64(i%8)*0.5-2, 64, float64(i/8)*0.5-1, int64(i)))
 	}
 	slime := NewMob(TypeSlime, 100, 100000.5, 64, 0.5, 100)
-	slime.Size = 127
+	slime.SetMetadataSize(127)
 	slime.SetAttributes(slime.BuildAttributes(nbt.List{}))
 	slime.attrs.SetBase(registry.AttributeScale, 16)
 	herd = append(herd, slime)

@@ -910,10 +910,18 @@ type LocatedAction struct {
 	Became bool
 }
 
-// HasLocated reports whether an enchantment on the stack has a
+// HasLocated reports whether an enchantment on the stack has a location_changed or tick entry.
+func HasLocated(stack protocol.ItemStack) bool {
+	return HasLocatedPtr(&stack)
+}
+
+// HasLocatedPtr reports whether an enchantment on the stack has a
 // location_changed or tick entry. It is not cached: a reload can change the
 // definitions.
-func HasLocated(stack protocol.ItemStack) bool {
+func HasLocatedPtr(stack *protocol.ItemStack) bool {
+	if len(stack.Enchantments) == 0 {
+		return false
+	}
 	for id := range stack.Enchantments {
 		if def, ok := registry.EnchantmentEffectsByID(id); ok && (len(def.Effects.LocationChanged) > 0 || len(def.Effects.Tick) > 0) {
 			return true

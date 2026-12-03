@@ -15,6 +15,8 @@ func (w wireReader) ConductorAt(x, y, z int32) bool {
 	return registry.IsRedstoneConductorState(w.BlockAt(x, y, z))
 }
 
+func (w wireReader) SupportState(_, _, _ int32, state uint16) uint16 { return state }
+
 func wireReadView(w BlockReader) blocklogic.WireReader {
 	if live, ok := w.(blocklogic.WireReader); ok {
 		return live
