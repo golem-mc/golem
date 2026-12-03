@@ -1,6 +1,7 @@
 package entity
 
 import (
+	"github.com/google/uuid"
 	"math"
 	"math/rand"
 	"testing"
@@ -93,4 +94,51 @@ func TestCatMorningGiftStartsFromTheLeashHolderAndDropsBehindTheBody(t *testing.
 		return
 	}
 	t.Fatal("no gift rolled")
+}
+
+// giftWorld always rolls the morning gift.
+type giftWorld struct{ seatWorld }
+
+func (giftWorld) CatGiftChance() float32 { return 1 }
+
+// catWakeGift runs a tame cat through Mobs.Tick while its owner sleeps on a
+// bed, then wakes them, and returns the cat once its gift has dropped.
+func catWakeGift(t *testing.T, holder *LeashHolder) *Mob {
+	w := giftWorld{seatWorld{newTestWorld()}}
+	wideFloor(w.testWorld, t)
+	w.blocks.set(1, 64, 0, beeBlock(t, "minecraft:red_bed", map[string]string{"part": "foot", "facing": "south", "occupied": "true"}))
+	cat := NewMob(TypeCat, 1, 0.5, 64, 0.5, 1)
+	cat.Rand = rand.New(rand.NewSource(3))
+	cat.Tamable.Tame, cat.Tamable.Owner = true, uuid.MustParse("00000000-0000-0000-0000-0000000000aa")
+	var holders []LeashHolder
+	if holder != nil {
+		cat.LeashHolderID = holder.EntityID
+		holders = []LeashHolder{*holder}
+	}
+	mobs := Mobs{cat}
+	owner := Player{UUID: cat.Tamable.Owner, X: 1.5, Y: 64.5, Z: 0.5, Sleeping: true}
+	for range 40 {
+		mobs.Tick(w, []Player{owner}, holders)
+	}
+	owner.Sleeping, owner.SleepTimer = false, catGiftSleep
+	for range 3 {
+		for _, ev := range mobs.Tick(w, []Player{owner}, holders) {
+			if ev.Kind == MobGaveGift {
+				return cat
+			}
+		}
+	}
+	t.Fatal("no gift rolled after the owner woke")
+	return nil
+}
+
+// A leashed cat's wake-up gift runs after leashStep, so the holder must still
+// be resolved when the goal stops.
+// vanilla: CatRelaxOnOwnerGoal.giveMorningGift
+func TestCatMorningGiftFromTheHolderThroughTick(t *testing.T) {
+	loose := catWakeGift(t, nil)
+	tied := catWakeGift(t, &LeashHolder{EntityID: 9, X: 5.5, Y: 64, Z: 0.5, Present: true, SameLevel: true})
+	if tied.X-loose.X < 5 {
+		t.Fatalf("tethered cat at X %v, loose at %v: want it shifted by the holder's five blocks", tied.X, loose.X)
+	}
 }

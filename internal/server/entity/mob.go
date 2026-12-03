@@ -2157,7 +2157,8 @@ type Mob struct {
 	ghastBaby bool
 
 	// leash is the holder resolved for this tick, nil while unleashed or when
-	// the holder is not in the tick's list. leashStep reads and clears it.
+	// the holder is not in the tick's list. It lives for this body's tick, so
+	// goals see it after leashStep; herdTick.tick clears it.
 	leash *LeashHolder
 
 	// leashDelayed marks a lead that travelled dimensions with its mob and has

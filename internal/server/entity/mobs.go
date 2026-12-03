@@ -755,7 +755,7 @@ func (t *herdTick) tick(m *Mob) {
 		w = colliders.ForMob(m)
 	}
 	t.events = m.tickInto(t.events, &t.tv, w, t.players, t.others)
-	m.tickPaths = nil
+	m.tickPaths, m.leash = nil, nil
 	m.push, m.prey, m.preyKnown, m.villagers, m.villagersKnown, m.stands, m.corpses = nil, nil, false, nil, false, nil, nil
 	t.grid.moved(m)
 	m.herdKept = !m.Dead && !m.gone

@@ -244,7 +244,7 @@ func (g *catRelaxOnOwnerGoal) giveGift(t *tickView) {
 	m := g.m
 	const reach = 5
 	cell := m.cell()
-	if h := m.leash; h != nil && m.LeashHolderID != 0 {
+	if h := m.leash; h != nil && h.SameLevel && m.LeashHolderID != 0 {
 		cell = Waypoint{int32(math.Floor(h.X)), int32(math.Floor(h.Y)), int32(math.Floor(h.Z))}
 	}
 	m.teleportTo(t.w, float64(cell.X+int32(m.Rand.Intn(2*reach+1)-reach)), float64(cell.Y+int32(m.Rand.Intn(5)-2)),

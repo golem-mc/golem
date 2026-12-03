@@ -163,7 +163,6 @@ func LeashTickBody(x, y, z, width, height float64, yaw float32, elastic, snap fl
 // vanilla: Leashable.tickLeash
 func (m *Mob) leashStep(w World, events []MobEvent) []MobEvent {
 	h := m.leash
-	m.leash = nil
 	m.Horse.knotHeld = h != nil && h.Knot
 	m.Horse.traderLead, m.Horse.traderDelay = h != nil && h.Trader, 0
 	if m.Horse.traderLead {
