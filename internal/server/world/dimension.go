@@ -329,10 +329,10 @@ func (w *World) RespawnAnchorWorks(x, y, z int32) bool {
 	return w.envValue(layers, biome) != 0
 }
 
-// CanStartRaid reports the CAN_START_RAID attribute.
+// CanStartRaid reports the CAN_START_RAID attribute at the given block.
 // vanilla: Raids.createOrExtendRaid, EnvironmentAttributes.CAN_START_RAID
-func (w *World) CanStartRaid() bool {
-	return w.environmentGlobal(envCanStartRaid) != 0
+func (w *World) CanStartRaid(x, y, z int32) bool {
+	return w.environmentAtBlock(envCanStartRaid, x, y, z) != 0
 }
 
 // MonsterSpawnLight returns the dimension type's monster_spawn_block_light_limit
