@@ -242,12 +242,14 @@ func TestAVanilla1_16_5WorldKeepsItsEntitiesAndSpawner(t *testing.T) {
 	srv.Shutdown()
 
 	var names []string
+	foundBob := false
 	for _, pos := range []world.ChunkPos{{X: 0, Z: 0}, {X: 1, Z: 0}} {
 		for _, e := range servertest.ReadChunkEntities(t, cfg.LevelName, pos) {
 			id, _ := nbt.Get[nbt.String](e, "id")
 			names = append(names, string(id))
 			switch {
 			case id == "minecraft:zombie" && pos.X == 0:
+				foundBob = true
 				checkBob(t, e)
 			case id == "minecraft:item_frame":
 				item, _ := nbt.Get[nbt.Compound](e, "Item")
@@ -260,6 +262,9 @@ func TestAVanilla1_16_5WorldKeepsItsEntitiesAndSpawner(t *testing.T) {
 				}
 			}
 		}
+	}
+	if !foundBob {
+		t.Error("no zombie in chunk (0,0)'s entity region, so Bob's upgraded fields were not checked")
 	}
 	slices.Sort(names)
 	want := []string{"minecraft:armor_stand", "minecraft:item", "minecraft:item_frame", "minecraft:painting", "minecraft:zombie", "minecraft:zombie"}
