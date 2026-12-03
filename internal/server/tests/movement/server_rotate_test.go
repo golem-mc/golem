@@ -18,8 +18,16 @@ func expectPlayerRotation(t *testing.T, c *servertest.Client) (yaw, pitch float3
 	if !ok {
 		t.Fatal("no player rotation arrived")
 	}
+	return readPlayerRotation(t, data)
+}
+
+func readPlayerRotation(t *testing.T, data []byte) (yaw, pitch float32, relYaw, relPitch bool) {
+	t.Helper()
 	r := protocol.NewReader(data)
 	y, relY, p, relP := r.ReadF32(), r.ReadBool(), r.ReadF32(), r.ReadBool()
+	if err := r.Err(); err != nil {
+		t.Fatalf("player rotation: %v", err)
+	}
 	return y, p, relY, relP
 }
 
@@ -148,16 +156,7 @@ func collectRotateLookAt(t *testing.T, c *servertest.Client) servertest.LookAtVi
 		switch id {
 		case protocol.IDPlayLookAt:
 			lookAtN++
-			r := protocol.NewReader(data)
-			v := servertest.LookAtView{FromEyes: r.ReadVarInt() == 1, X: r.ReadF64(), Y: r.ReadF64(), Z: r.ReadF64()}
-			if r.ReadBool() {
-				v.Entity = r.ReadVarInt()
-				v.ToEyes = r.ReadVarInt() == 1
-			}
-			if err := r.Err(); err != nil {
-				t.Fatalf("player look at: %v", err)
-			}
-			got = v
+			got = servertest.ReadLookAt(t, data)
 		case protocol.IDPlayPlayerRotation:
 			rotN++
 		}
@@ -180,18 +179,33 @@ func TestRotateFacingSendsPlayerLookAt(t *testing.T) {
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	cfg.GameMode = "creative"
+	cfg.ViewDistance = config.MinDistance
+	cfg.SimulationDistance = config.MinDistance
 
-	_, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Mover"))
+	srv, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Mover"))
 	mover := connect().Join("Mover")
 	helper := connect().Join("Helper")
 	helperID := mover.ExpectPlayerAdded("Helper")
-	mover.Settle()
 
-	// Position form, default feet anchor; integer block coords centre X/Z.
-	mover.ChatCommand("rotate @s facing 0 64 0")
+	// Place Helper at a known spot so the entity form's fallback coordinates
+	// can be checked alongside the entity ID and both anchors.
+	mover.ChatCommand("tp Helper 5.5 64 0.5")
+	servertest.ExpectTeleport(t, helper)
+	mover.Settle()
+	servertest.HoldTicks(t, srv)
+
+	// Integer X/Z centre the point due east of the mover's spawn.
+	mover.ChatCommand("rotate @s facing 10 64 0")
 	got := collectRotateLookAt(t, mover)
-	if got.FromEyes || got.Entity != 0 || got.X != 0.5 || got.Y != 64 || got.Z != 0.5 {
-		t.Errorf("facing 0 64 0 = %+v, want feet position (0.5, 64, 0.5)", got)
+	if got.FromEyes || got.Entity != 0 || got.X != 10.5 || got.Y != 64 || got.Z != 0.5 {
+		t.Errorf("facing 10 64 0 = %+v, want feet position (10.5, 64, 0.5)", got)
+	}
+
+	// Relative rotation uses the angles stored by the facing turn.
+	mover.ChatCommand("rotate @s ~0 ~0")
+	data := mover.ExpectWithinTicks(srv, 0, protocol.IDPlayPlayerRotation)
+	if yaw, pitch, _, _ := readPlayerRotation(t, data); yaw != -90 || pitch != 0 {
+		t.Errorf("after facing east, relative ~0 ~0 = (%v, %v), want (-90, 0)", yaw, pitch)
 	}
 
 	// Position form with eyes source anchor.
@@ -200,12 +214,6 @@ func TestRotateFacingSendsPlayerLookAt(t *testing.T) {
 	if !got.FromEyes || got.Entity != 0 || got.X != 10.5 || got.Y != 70 || got.Z != -5.5 {
 		t.Errorf("anchored eyes facing 10.5 70 -5.5 = %+v, want eyes position (10.5, 70, -5.5)", got)
 	}
-
-	// Place Helper at a known spot so the entity form's fallback coordinates
-	// can be checked alongside the entity ID and both anchors.
-	mover.ChatCommand("tp Helper 5.5 64 0.5")
-	servertest.ExpectTeleport(t, helper)
-	mover.Settle()
 
 	// Entity form across all four (source anchor, target anchor) combinations.
 	for _, tc := range []struct {
@@ -227,20 +235,6 @@ func TestRotateFacingSendsPlayerLookAt(t *testing.T) {
 			t.Errorf("%q = %+v, want {FromEyes:%v X:5.5 Y:%v Z:0.5 Entity:%d ToEyes:%v}",
 				tc.cmd, got, tc.fromEyes, tc.wantY, helperID, tc.toEyes)
 		}
-	}
-
-	// Relative rotation after a facing turn uses the server's updated angles.
-	mover.ChatCommand("tp @s 0.5 64 0.5 0 0")
-	servertest.ExpectTeleport(t, mover)
-	mover.Settle()
-	mover.ChatCommand("rotate @s facing 10.5 64 0.5")
-	got = collectRotateLookAt(t, mover)
-	if got.FromEyes || got.Entity != 0 || got.X != 10.5 || got.Y != 64 || got.Z != 0.5 {
-		t.Errorf("facing east = %+v, want feet (10.5, 64, 0.5)", got)
-	}
-	mover.ChatCommand("rotate @s ~0 ~0")
-	if yaw, pitch, _, _ := expectPlayerRotation(t, mover); yaw != -90 || pitch != 0 {
-		t.Errorf("after facing east, relative ~0 ~0 = (%v, %v), want (-90, 0)", yaw, pitch)
 	}
 
 	helper.Disconnect()

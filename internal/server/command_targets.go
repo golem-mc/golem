@@ -265,21 +265,22 @@ func (c *client) Teleport(move command.Move, dim string, by string) {
 	// A facing clause aims the client with a Player Look At after the move, in
 	// the entity form if it named one. vanilla: LookAt.perform
 	if move.LookAt != nil {
-		c.sendLookAt(move.LookAtFromEyes, *move.LookAt, move.LookAtEntity, move.LookAtEntityEyes)
+		c.sendLookAt(*move.LookAt)
 	}
 	c.log.Info("player teleported",
 		"x", move.Pos.X, "y", move.Pos.Y, "z", move.Pos.Z, "by", by)
 }
 
-// sendLookAt sends Player Look At in entity form when entity != 0, or in
-// position form otherwise. vanilla: ClientboundPlayerLookAtPacket
-func (c *client) sendLookAt(fromEyes bool, pos player.Position, entity int32, toEyes bool) {
-	if entity != 0 {
-		c.send(protocol.IDPlayLookAt, playerLookAtEntityPayload(fromEyes,
-			pos.X, pos.Y, pos.Z, entity, toEyes))
+// sendLookAt sends the Player Look At form selected by look.Entity.
+// vanilla: ClientboundPlayerLookAtPacket
+func (c *client) sendLookAt(look command.LookAt) {
+	pos := look.Pos
+	if look.Entity != 0 {
+		c.send(protocol.IDPlayLookAt, playerLookAtEntityPayload(look.FromEyes,
+			pos.X, pos.Y, pos.Z, look.Entity, look.ToEyes))
 		return
 	}
-	c.send(protocol.IDPlayLookAt, playerLookAtPayload(fromEyes, pos.X, pos.Y, pos.Z))
+	c.send(protocol.IDPlayLookAt, playerLookAtPayload(look.FromEyes, pos.X, pos.Y, pos.Z))
 }
 
 // Rotate turns the player in place, storing the angles and sending a Player
@@ -305,7 +306,7 @@ func (c *client) LookAt(yaw, pitch float32, look command.LookAt) {
 	c.player.UpdatePosition(func(p *player.Position) {
 		p.Yaw, p.Pitch = yaw, pitch
 	})
-	c.sendLookAt(look.FromEyes, look.Pos, look.Entity, look.ToEyes)
+	c.sendLookAt(look)
 }
 
 // killDamage is past any health the game can hold, as vanilla's /kill.

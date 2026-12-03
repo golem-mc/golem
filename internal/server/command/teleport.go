@@ -249,9 +249,7 @@ func runTeleport(src Source, input string, words []string) (int32, error) {
 	yaw, pitch := at.Yaw, at.Pitch
 	relYaw, relPitch := false, false
 	keepRotation := false
-	var lookAt *player.Position
-	var lookEntity int32
-	var lookEntityEyes, lookFromEyes bool
+	var lookAt *LookAt
 
 	remaining := rest[3:]
 	switch {
@@ -265,8 +263,7 @@ func runTeleport(src Source, input string, words []string) (int32, error) {
 		// Player Look At at the point for a player, worked out per target in
 		// resolvedMove. vanilla: TeleportCommand.performTeleport, LookAt
 		relYaw, relPitch = true, true
-		lookAt = &look.Pos
-		lookEntity, lookEntityEyes, lookFromEyes = look.Entity, look.ToEyes, look.FromEyes
+		lookAt = &look
 	case len(remaining) > 0:
 		ryaw, rpitch, ok := parseRotation(remaining)
 		if !ok {
@@ -289,13 +286,7 @@ func runTeleport(src Source, input string, words []string) (int32, error) {
 		relYaw, relPitch = true, true
 	}
 	to.Yaw, to.Pitch = yaw, pitch
-	move := Move{
-		Pos:              to,
-		LookAt:           lookAt,
-		LookAtFromEyes:   lookFromEyes,
-		LookAtEntity:     lookEntity,
-		LookAtEntityEyes: lookEntityEyes,
-	}
+	move := Move{Pos: to, LookAt: lookAt}
 	if p.local {
 		move.RelX, move.RelY, move.RelZ = true, true, true
 		move.DeltaX, move.DeltaY, move.DeltaZ = true, true, true
@@ -323,10 +314,10 @@ func resolvedMove(move Move, target Entity) Move {
 	move.Want = move.Pos
 	if move.LookAt != nil {
 		from := move.Pos
-		if move.LookAtFromEyes {
+		if move.LookAt.FromEyes {
 			from.Y += target.EyePosition().Y - target.Position().Y
 		}
-		move.Pos.Yaw, move.Pos.Pitch = lookAnglesFrom(from, *move.LookAt)
+		move.Pos.Yaw, move.Pos.Pitch = lookAnglesFrom(from, move.LookAt.Pos)
 	}
 	move.Offset = player.Position{
 		X:     move.Pos.X - cur.X,

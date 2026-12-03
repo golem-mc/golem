@@ -256,15 +256,32 @@ func ExpectLookAt(t *testing.T, c *Client) LookAtView {
 	if !ok {
 		t.Fatal("no player look at arrived")
 	}
+	return ReadLookAt(t, data)
+}
+
+// ReadLookAt decodes a Player Look At payload.
+func ReadLookAt(t *testing.T, data []byte) LookAtView {
+	t.Helper()
 	r := protocol.NewReader(data)
-	v := LookAtView{FromEyes: r.ReadVarInt() == 1, X: r.ReadF64(), Y: r.ReadF64(), Z: r.ReadF64()}
+	fromAnchor := r.ReadVarInt()
+	v := LookAtView{X: r.ReadF64(), Y: r.ReadF64(), Z: r.ReadF64()}
+	var toAnchor int32
 	if r.ReadBool() {
 		v.Entity = r.ReadVarInt()
-		v.ToEyes = r.ReadVarInt() == 1
+		toAnchor = r.ReadVarInt()
 	}
 	if err := r.Err(); err != nil {
 		t.Fatalf("player look at: %v", err)
 	}
+	// vanilla: ClientboundPlayerLookAtPacket, EntityAnchorArgument.Anchor
+	if fromAnchor < 0 || fromAnchor > 1 {
+		t.Fatalf("player look at source anchor = %d, want feet (0) or eyes (1)", fromAnchor)
+	}
+	if toAnchor < 0 || toAnchor > 1 {
+		t.Fatalf("player look at entity anchor = %d, want feet (0) or eyes (1)", toAnchor)
+	}
+	v.FromEyes = fromAnchor == 1
+	v.ToEyes = toAnchor == 1
 	return v
 }
 

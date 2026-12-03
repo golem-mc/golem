@@ -131,10 +131,6 @@ type Context struct {
 // RotateDelta (ROTATE_DELTA) first turns that velocity by the rotation
 // change. KeepRotation means no rotation was given, so each target keeps
 // its facing.
-// LookAt is a facing clause's aim: a player is sent Player Look At, any other
-// body is turned here. LookAtFromEyes anchors it at the eyes (each target's
-// own eye height); LookAtEntity, when set, sends the Look At in entity form
-// with LookAtEntityEyes as that entity's anchor.
 // vanilla: Relative, PositionMoveRotation
 type Move struct {
 	Pos          player.Position
@@ -154,11 +150,8 @@ type Move struct {
 	Want player.Position
 	// Command marks a /teleport, which also lands the target (vanilla: TeleportCommand.performTeleport).
 	Command bool
-	LookAt  *player.Position
-
-	LookAtFromEyes   bool
-	LookAtEntity     int32
-	LookAtEntityEyes bool
+	// LookAt holds the aim when the move has a facing clause.
+	LookAt *LookAt
 }
 
 // LookAt is the aim of a facing clause: a point, or an entity (when Entity != 0)
@@ -318,11 +311,6 @@ type Target interface {
 	// Rotate turns the player where they stand: the client is sent a Player
 	// Rotation carrying the absolute yaw and pitch.
 	Rotate(yaw, pitch float32)
-
-	// LookAt turns the player toward look: the client is sent a Player Look At
-	// carrying the source anchor and either a point or an entity and anchor.
-	// vanilla: ServerPlayer.lookAt
-	LookAt(yaw, pitch float32, look LookAt)
 
 	// Kill kills the player outright — no invulnerability window, and no
 	// game mode protecting against it but a spectator's.
