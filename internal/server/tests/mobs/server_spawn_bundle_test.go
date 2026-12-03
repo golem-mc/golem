@@ -34,15 +34,15 @@ func spawnBundle(c *servertest.Client) []int32 {
 	return nil
 }
 
-// TestEntitySpawnArrivesInOneBundle checks a body's spawn, state and
-// equipment arrive between two Bundle Delimiters.
+// TestEntitySpawnArrivesInOneBundle checks a body's spawn, metadata,
+// attributes and equipment arrive between two Bundle Delimiters.
 // vanilla: ServerEntity.addPairing
 func TestEntitySpawnArrivesInOneBundle(t *testing.T) {
 	t.Parallel()
 	c := servertest.DataWorld(t, "Bundler")
 	c.ChatCommand(`summon minecraft:armor_stand 2.5 64 2.5 {equipment:{head:{id:"minecraft:iron_helmet",count:1}}}`)
 	ids := spawnBundle(c)
-	want := []int32{protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata, protocol.IDPlayEntityEquipment}
+	want := []int32{protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata, protocol.IDPlayUpdateAttributes, protocol.IDPlayEntityEquipment}
 	if !slices.Equal(ids, want) {
 		t.Fatalf("bundled packets = %v, want %v", ids, want)
 	}

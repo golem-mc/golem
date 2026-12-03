@@ -85,10 +85,11 @@ type ArmorStand struct {
 	MainHand, OffHand protocol.ItemStack
 	Worn              [4]protocol.ItemStack // feet, legs, chest, head
 
-	attrs   *player.Attributes
-	scale   float64
-	located standLocated
-	age     int32
+	attrs    *player.Attributes
+	attrWorn [8]protocol.ItemStack
+	scale    float64
+	located  standLocated
+	age      int32
 
 	Health    float64
 	FireTicks int
@@ -264,9 +265,11 @@ func (s *ArmorStand) Step(w World) []ArmorStandEvent {
 	if s.NoGravity {
 		s.settleVelocity()
 	} else {
+		slowFalling, lift, levitating := s.travelEffects(&s.FallDistance)
 		wasOnGround, fell := s.OnGround, s.FallDistance
 		fx, fy, fz, ax, az = s.X, s.Y, s.Z, s.VX, s.VZ
-		s.LandedFall = s.travel(w, box, ArmorStandWidth/2*scale, ArmorStandGravity)
+		gravity := s.attrs.Value(registry.AttributeGravity)
+		s.LandedFall = s.travel(w, box, ArmorStandWidth/2*scale, gravity, slowFalling, lift, levitating)
 		s.stuck = stuckIn(w, s.boxAtScale(scale), s.X, s.Y, s.Z, true, false, false, false)
 		if !wasOnGround && fell > 0 && s.OnGround && s.locatedActive() {
 			events = append(events, ArmorStandEvent{Kind: ArmorStandLocated, X: s.X, Y: s.Y, Z: s.Z,
@@ -662,7 +665,15 @@ func (s *ArmorStand) SetStack(slot int, stack protocol.ItemStack) {
 		s.OffHand = stack
 	case StandFeet, StandLegs, StandChest, StandHead:
 		s.Worn[slot-StandFeet] = stack
+	default:
+		return
 	}
+	s.SyncEquipmentModifiers()
+}
+
+// SyncEquipmentModifiers applies changed equipment to the effective attributes.
+func (s *ArmorStand) SyncEquipmentModifiers() {
+	syncEquipmentModifiers(s.attrs, livingEquipmentSlots(s.Worn, s.MainHand, s.OffHand), &s.attrWorn)
 }
 
 // StandSlotNames names the six wire slots the way the equipment compound

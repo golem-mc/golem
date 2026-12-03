@@ -380,13 +380,7 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 		// variant modifier depends on it.
 		m.RabbitType = v
 	}
-	if list, ok := nbt.Get[nbt.List](compound, "attributes"); ok && savedAttrEdits(list, m) {
-		// A list the kind's own save cannot have written: a command's
-		// edits, which the map owns. The hook runs after every read that
-		// sizes the bases (traits, horse rolls, cube size, taming) and
-		// before the health it caps; vanilla reads the same way.
-		m.SetAttributes(m.BuildAttributes(list))
-	}
+	m.loadAttributes(compound)
 	if health, ok := nbt.FloatField(compound, "Health"); ok {
 		// vanilla: LivingEntity.readAdditionalSaveData, setHealth
 		m.Health = min(max(float64(health), 0), m.healthCap())
@@ -604,7 +598,7 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 	}
 	m.loadFreezeConversion(compound)
 	// Baby state comes back as its kind kept it (IsBaby or Age), through the
-	// same setAge vanilla's read runs.
+	// same setters vanilla calls after LivingEntity restores attributes.
 	if Family(m.Type) == TypeZombie {
 		if t, ok := nbt.IntField(compound, "InWaterTime"); ok {
 			m.InWaterTime = int(t)

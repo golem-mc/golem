@@ -32,7 +32,7 @@ type Mannequin struct {
 	LivingState
 	Age, FireTicks, AirSupply, TicksFrozen int
 	Attributes                             *player.Attributes
-	attrWorn                               [7]protocol.ItemStack
+	attrWorn                               [8]protocol.ItemStack
 	StandBody
 	Yaw   float32
 	Pitch float32
@@ -46,6 +46,8 @@ type Mannequin struct {
 	Worn              [4]protocol.ItemStack // feet, legs, chest, head
 	// Saddle is the saddle slot; only a command or data write fills it.
 	Saddle protocol.ItemStack
+	// Body is the body slot; only a command or data write fills it.
+	Body protocol.ItemStack
 	// Dead is the mannequin removed; a dying one has Health 0 and counts
 	// DeathTime up until it is.
 	Dead bool
@@ -174,21 +176,35 @@ func (m *Mannequin) InvulnerableTo(damageType registry.DamageType, creative bool
 // which tells no damage event and no hurt sound; died when Health reached 0.
 // vanilla: LivingEntity.hurtServer, actuallyHurt
 func (m *Mannequin) Hurt(amount float64, bypassesCooldown bool) (landed, softened, died bool) {
-	return m.HurtBy(amount, registry.DamageTypeGeneric, bypassesCooldown)
+	hurt := m.HurtBy(amount, registry.DamageTypeGeneric, bypassesCooldown)
+	return hurt.Landed, hurt.Softened, hurt.Died
+}
+
+// MannequinHurt records a hit's effect on health before death protection.
+type MannequinHurt struct {
+	Landed, Softened, Died bool
+	Taken                  float64
+	Protection             *MannequinDeathProtection
+}
+
+// MannequinDeathProtection identifies the spent equipment slot and its world effects.
+type MannequinDeathProtection struct {
+	Slot         int
+	WorldActions []registry.ConsumeEffect
 }
 
 // HurtBy lands typed damage after the hurt window, armor, resistance and absorption.
-func (m *Mannequin) HurtBy(amount float64, typ registry.DamageType, bypassesCooldown bool) (landed, softened, died bool) {
+func (m *Mannequin) HurtBy(amount float64, typ registry.DamageType, bypassesCooldown bool) (out MannequinHurt) {
 	if m.Dead || m.Dying() || m.RefusesEffectDamage(typ) {
-		return false, false, false
+		return out
 	}
 	amount = max(amount, 0)
 	if m.InvulnerableTime > hurtCooldown && !bypassesCooldown {
 		if amount <= m.LastHurt {
-			return false, false, false
+			return out
 		}
 		amount, m.LastHurt = amount-m.LastHurt, amount
-		softened = true
+		out.Softened = true
 	} else {
 		m.LastHurt = amount
 		m.InvulnerableTime = invulnerableTime
@@ -202,11 +218,41 @@ func (m *Mannequin) HurtBy(amount float64, typ registry.DamageType, bypassesCool
 	}
 	amount = m.hurtAfterEffects(amount, typ)
 	// LivingEntity's health and damage are floats, including successive hurts.
-	m.SetHealth(float64(max(float32(m.Health)-float32(amount), 0)))
-	if m.Dying() {
+	health := float64(max(float32(m.Health)-float32(amount), 0))
+	out.Landed, out.Taken = true, m.Health-health
+	m.SetHealth(health)
+	if !m.Dying() {
+		return out
+	}
+	out.Protection = m.totemSave(typ)
+	if out.Protection == nil {
+		out.Died = true
 		m.Pose = protocol.PoseDying // vanilla: LivingEntity.die
 	}
-	return true, softened, m.Dying()
+	return out
+}
+
+// totemSave spends a held death-protection item, leaving one health and the
+// item's death effects.
+// vanilla: LivingEntity.checkTotemDeathProtection
+func (m *Mannequin) totemSave(typ registry.DamageType) *MannequinDeathProtection {
+	hand, death := rules.TotemHand(typ, m.MainHand, m.OffHand)
+	if hand < 0 {
+		return nil
+	}
+	slot := protocol.EquipMainHand
+	held := &m.MainHand
+	if hand != protocol.HandMain {
+		slot = protocol.EquipOffHand
+		held = &m.OffHand
+	}
+	if held.Count--; held.Count <= 0 {
+		*held = protocol.ItemStack{}
+	}
+	m.SyncEquipmentModifiers()
+	m.SetHealth(1)
+	consumed := rules.ConsumeOn(&m.LivingEffects, death, rand.Float32)
+	return &MannequinDeathProtection{Slot: slot, WorldActions: consumed.WorldActions}
 }
 
 // MannequinDeathTicks is how long a dead mannequin lies before it is
@@ -246,12 +292,13 @@ func (m *Mannequin) Step(w World) (out MannequinStep) {
 	if m.water.height > 0 {
 		m.FallDistance = 0
 	}
-	gravity := ArmorStandGravity
+	slowFalling, lift, levitating := m.travelEffects(&m.FallDistance)
+	gravity := m.Attributes.Value(registry.AttributeGravity)
 	if m.NoGravity {
 		gravity = 0
 	}
 	from := player.Position{X: m.X, Y: m.Y, Z: m.Z}
-	landed := m.travel(w, NewAABB(m.BlastBox()), width/2, gravity)
+	landed := m.travel(w, NewAABB(m.BlastBox()), width/2, gravity, slowFalling, lift, levitating)
 	if rules.FallResetSweep(w, max(m.FallDistance, landed), from, player.Position{X: m.X, Y: m.Y, Z: m.Z}, false, false) {
 		m.FallDistance, landed = 0, 0
 	}
@@ -265,7 +312,9 @@ func (m *Mannequin) Step(w World) (out MannequinStep) {
 
 // SyncEquipmentModifiers applies changed equipment to the effective attribute map.
 func (m *Mannequin) SyncEquipmentModifiers() {
-	syncEquipmentModifiers(m.Attributes, livingEquipmentSlots(m.Worn, m.MainHand, m.OffHand), &m.attrWorn)
+	slots := livingEquipmentSlots(m.Worn, m.MainHand, m.OffHand)
+	slots[6], slots[7] = equipmentSlot{m.Body, "body"}, equipmentSlot{m.Saddle, "saddle"}
+	syncEquipmentModifiers(m.Attributes, slots, &m.attrWorn)
 }
 
 // EnchEquipment is the armor and hands whose enchantments act on the mannequin.

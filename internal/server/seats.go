@@ -572,11 +572,18 @@ func (s *Server) tellSeats(g *seatGroup, scratch []int32) []int32 {
 	}
 	if ent, ok := g.ref.(*mobEntity); ok {
 		s.mobsMu.Lock()
-		ent.seatedFixtures = published[base:]
+		ent.setSeatedFixtures(published[base:])
 		s.mobsMu.Unlock()
 	}
 	s.broadcastWorld(g.w, protocol.IDPlaySetPassengers, setPassengersPayload(g.id, published))
 	return ids
+}
+
+// setSeatedFixtures updates the pairing list and mirrors its occupancy into the mob.
+// The caller holds mobsMu.
+func (ent *mobEntity) setSeatedFixtures(ids []int32) {
+	ent.seatedFixtures = ids
+	ent.mob.SetFixtureOccupied(len(ids) > 0)
 }
 
 // fixtureRiderIDs are the fixtures riding the body with the entity ID.
@@ -599,10 +606,7 @@ func (s *Server) fixtureRiderIDs(vehicleID int32) []int32 {
 // tells clients the vehicle's passengers without it.
 // vanilla: Entity.stopRiding
 func (s *Server) releaseFixtureRider(ent *fixtureEntity) {
-	s.fixturesMu.Lock()
-	vehicle, w := ent.vehicle, ent.w
-	ent.vehicle, ent.vehicleID, ent.seatList = uuid.Nil, 0, nil
-	s.fixturesMu.Unlock()
+	vehicle, w := s.unlinkFixtureRider(ent), ent.w
 	if vehicle == uuid.Nil {
 		return
 	}
@@ -610,10 +614,38 @@ func (s *Server) releaseFixtureRider(ent *fixtureEntity) {
 	if !ok {
 		return
 	}
-	g := &seatGroup{vehicle: vehicle, id: v.id, w: w, ref: v.ref}
+	s.tellFixtureDeparture(&seatGroup{vehicle: vehicle, id: v.id, w: w, ref: v.ref})
+}
+
+func (s *Server) unlinkFixtureRider(ent *fixtureEntity) uuid.UUID {
+	s.fixturesMu.Lock()
+	vehicle := ent.vehicle
+	ent.vehicle, ent.vehicleID, ent.seatList = uuid.Nil, 0, nil
+	s.fixturesMu.Unlock()
+	return vehicle
+}
+
+// releaseRemovedFixtureRider refreshes a happy ghast's seats when a fixture leaves the world.
+func (s *Server) releaseRemovedFixtureRider(ent *fixtureEntity) {
+	vehicle, w := s.unlinkFixtureRider(ent), ent.w
+	if vehicle == uuid.Nil {
+		return
+	}
+	s.mobsMu.Lock()
+	mount, _ := s.mobByUUIDLocked(vehicle, s.dimensionOfWorld(w))
+	if mount == nil || mount.w != w || mount.mob.Type != entity.TypeHappyGhast {
+		s.mobsMu.Unlock()
+		return
+	}
+	id := mount.mob.ID
+	s.mobsMu.Unlock()
+	s.tellFixtureDeparture(&seatGroup{vehicle: vehicle, id: id, w: w, ref: mount})
+}
+
+func (s *Server) tellFixtureDeparture(g *seatGroup) {
 	s.fixturesMu.Lock()
 	for _, other := range s.fixtures {
-		if other.vehicle == vehicle && !other.dead {
+		if other.vehicle == g.vehicle && other.w == g.w && !other.dead {
 			g.riders = append(g.riders, other)
 		}
 	}
@@ -627,10 +659,10 @@ func (s *Server) releaseFixtureRider(ent *fixtureEntity) {
 		s.fixturesMu.Unlock()
 		if m, ok := g.ref.(*mobEntity); ok {
 			s.mobsMu.Lock()
-			m.seatedFixtures = nil
+			m.setSeatedFixtures(nil)
 			s.mobsMu.Unlock()
 		}
-		s.broadcastWorld(w, protocol.IDPlaySetPassengers, setPassengersPayload(g.id, s.appendSeatedBaseIDs(nil, g.vehicle, g.ref)))
+		s.broadcastWorld(g.w, protocol.IDPlaySetPassengers, setPassengersPayload(g.id, s.appendSeatedBaseIDs(nil, g.vehicle, g.ref)))
 		return
 	}
 	s.tellSeats(g, nil)
@@ -809,7 +841,7 @@ func (s *Server) stopFixtureRiding(ent *fixtureEntity) { s.releaseFixtureRider(e
 // vanilla: Entity.startRiding, Mob.startRiding
 func (s *Server) mountMobOnFixture(ent *mobEntity, f *fixtureEntity) bool {
 	s.mobsMu.Lock()
-	if ent.seated() || !ent.mob.Alive() || !ent.mob.CanRide() || len(ent.mob.Passengers) > 0 {
+	if ent.seated() || !ent.mob.Alive() || len(ent.mob.Passengers) > 0 {
 		s.mobsMu.Unlock()
 		s.dropEmptyHost(f)
 		return false

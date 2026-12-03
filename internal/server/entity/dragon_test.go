@@ -230,13 +230,13 @@ func TestASittingDragonReflectsShotsAndTakesOffAfterFiftyDamage(t *testing.T) {
 	m.SetDragonPhase(DragonHolding, 0)
 	m.SetDragonPhase(DragonSittingFlaming, 0)
 	m.AimDragonPart(DragonHead)
-	if landed, _ := m.HurtByArrow(40, 1, 0, 3, 20, true, false); landed {
+	if hurt := m.HurtByArrow(40, 1, 0, 3, HurtSource{ID: 20, Living: true, Player: true}); hurt.Accepted {
 		t.Fatal("sitting dragon accepted an arrow")
 	}
-	if landed, _ := m.HurtByTridentFrom(40, 1, 0, 3, 20, true, false, nil); landed {
+	if hurt := m.HurtByTridentFrom(40, 1, 0, 3, HurtSource{ID: 20, Living: true, Player: true}, nil); hurt.Accepted {
 		t.Fatal("sitting dragon accepted a trident")
 	}
-	if landed, _ := m.HurtByWindCharge(40, 1, 0, 20, true, false); landed {
+	if hurt := m.HurtByWindCharge(40, 1, 0, HurtSource{ID: 20, Living: true, Player: true}, nil); hurt.Accepted {
 		t.Fatal("sitting dragon accepted a wind charge")
 	}
 	source := Player{EntityID: 20, X: 1, Y: 80}

@@ -77,10 +77,52 @@ func (m *Mob) PlayerLeft() registry.Sound {
 		return registry.SoundNone
 	}
 	m.SetMetadataStillTimeout(happyGhastStillTicks)
-	if len(m.PassengerIDs()) == 0 {
+	if m.clearHappyGhastHomeAfterDismount() {
 		return registry.SoundEntityHappyGhastHarnessGogglesUp
 	}
 	return registry.SoundNone
+}
+
+// SetFixtureOccupied updates the happy ghast's fixture occupancy after a seat change.
+func (m *Mob) SetFixtureOccupied(occupied bool) {
+	if m.Type != TypeHappyGhast || m.fixtureOccupied == occupied {
+		return
+	}
+	m.fixtureOccupied = occupied
+	if !occupied {
+		m.clearHappyGhastHomeAfterDismount()
+	}
+}
+
+func (m *Mob) happyGhastHasPassengers() bool { return m.fixtureOccupied || m.isVehicle() }
+
+// vanilla: HappyGhast.removePassenger
+func (m *Mob) clearHappyGhastHomeAfterDismount() bool {
+	if m.Type != TypeHappyGhast || m.happyGhastHasPassengers() {
+		return false
+	}
+	m.home = homeState{}
+	return true
+}
+
+// vanilla: HappyGhast.checkRestriction, HappyGhast.getHappyGhastRestrictionRadius
+func (m *Mob) happyGhastHomeStep() {
+	if m.leashed() || m.happyGhastHasPassengers() {
+		return
+	}
+	radius := int32(32)
+	if !m.IsBaby() && m.Body.Empty() {
+		radius = 64
+	}
+	c := m.cell()
+	if x, y, z, oldRadius, ok := m.HomeRestriction(); ok && oldRadius == radius {
+		dx, dy, dz := float64(c.X)-float64(x), float64(c.Y)-float64(y), float64(c.Z)-float64(z)
+		reach := float64(radius + 16)
+		if dx*dx+dy*dy+dz*dz < reach*reach {
+			return
+		}
+	}
+	m.RestrictTo(c.X, c.Y, c.Z, radius)
 }
 
 // happyGhastStillStep counts the still timeout down, then holds the ghast

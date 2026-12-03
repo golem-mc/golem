@@ -49,8 +49,11 @@ func (s *Server) spitShoot(shot mobProjectileShot) {
 	}
 }
 
-// readSpitOwners resolves mannequins and stands before the flight locks are taken.
-func (s *Server) readSpitOwners(owners map[uuid.UUID]int32) {
+// readLivingOwners looks up mannequins and stands before the mob lock is taken.
+func (s *Server) readLivingOwners(owners map[uuid.UUID]int32) {
+	if len(owners) == 0 {
+		return
+	}
 	s.lockTick(&s.mannequinsMu)
 	for id := range owners {
 		if ent, ok := s.mannequinChunks.ByUUID(id); ok && !ent.mannequin.Dead {
@@ -73,20 +76,20 @@ func (s *Server) readSpitOwners(owners map[uuid.UUID]int32) {
 // spitOwner resolves the saved UUID independent of collision range. A dying
 // owner still counts until removed. The mob lock is held.
 // vanilla: EntityReference.getEntity, ServerLevel.getEntityInAnyDimension
-func (s *Server) spitOwner(in *thrownTickInputs, dim *dimension, id uuid.UUID) (entityID int32, nonPlayer bool) {
+func (s *Server) spitOwner(in *thrownTickInputs, dim *dimension, id uuid.UUID) entity.HurtSource {
 	if id == uuid.Nil {
-		return 0, false
+		return entity.HurtSource{}
 	}
 	if c := in.clientByUUID(id); c != nil {
-		return c.player.EntityID, false
+		return projectileHurtSource(c.player.EntityID, c, nil)
 	}
 	if entityID := in.spitOwners[id]; entityID != 0 {
-		return entityID, true
+		return entity.HurtSource{ID: entityID, UUID: id, Living: true}
 	}
 	if ent, _ := s.mobOrCorpseByUUIDLocked(id, dim); ent != nil {
-		return ent.mob.ID, true
+		return projectileHurtSource(ent.mob.ID, nil, ent.mob)
 	}
-	return 0, false
+	return entity.HurtSource{}
 }
 
 // snowballShoot puts a snow golem's snowball in the world; the sound was

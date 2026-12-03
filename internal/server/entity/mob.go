@@ -1498,7 +1498,7 @@ type Mob struct {
 	followSpawnBonus float64
 	// attrWorn is the equipment whose modifiers the map holds, in
 	// equipmentSlots order.
-	attrWorn      [7]protocol.ItemStack
+	attrWorn      [8]protocol.ItemStack
 	attrWornRead  uint64
 	attrWornValid bool
 	// Tamable is the owner and sit state of a tameable mob.
@@ -1633,6 +1633,8 @@ type Mob struct {
 	// Passengers are the riders in mounting order, as Set Passengers lists
 	// them.
 	Passengers []*Mob
+	// fixtureOccupied reflects the server's fixture seats on a happy ghast.
+	fixtureOccupied bool
 
 	// CanBreakDoors is Zombie's canBreakDoors, rolled at the finalize: it adds
 	// the door-breaking goal and lets paths run through doors.
@@ -2516,7 +2518,11 @@ func (m *Mob) SetBaby(baby bool) {
 		m.SetMetadataBabyAge(0)
 	}
 	if wasBaby != m.IsBaby() {
-		m.syncSulfurSize()
+		m.ageBoundaryReached()
+	}
+	// vanilla: Zoglin.setBaby reapplies the baby base on every true write.
+	if m.Type == TypeZoglin && baby {
+		m.setAttackDamageBase(hoglinBabyAttack)
 	}
 	m.syncPiglinBabySpeed(m.attrs)
 	m.syncFlyingGoals()
@@ -2555,10 +2561,30 @@ func (m *Mob) SetAge(w World, age int) {
 	oldWidth, oldHeight := m.width(), m.height()
 	m.SetMetadataBabyAge(age)
 	if wasBaby != m.IsBaby() {
-		m.syncSulfurSize()
+		m.ageBoundaryReached()
 	}
 	m.refreshDimensions(w, oldWidth, oldHeight)
 	m.syncFlyingGoals()
+}
+
+// vanilla: Hoglin.ageBoundaryReached, Goat.ageBoundaryReached
+func (m *Mob) ageBoundaryReached() {
+	switch m.Type {
+	case TypeHoglin:
+		base := hoglinAttack
+		if m.IsBaby() {
+			base = hoglinBabyAttack
+		}
+		m.setAttackDamageBase(base)
+	case TypeGoat:
+		base := float64(goatAdultDamage)
+		if m.IsBaby() {
+			base = goatBabyDamage
+		}
+		m.setAttackDamageBase(base)
+	case TypeSulfurCube:
+		m.syncSulfurSize()
+	}
 }
 
 // refreshDimensions moves a body whose box just grew to the nearest clear
@@ -2803,6 +2829,10 @@ const spawnDiceSalt = 0x2545F4914F6CDD1D
 // Mob's. The overworld creatures, the zombie family and the vindicator draw
 // from dice; the other kinds keep their own streams.
 func (m *Mob) finalizeSpawn(dice Dice, ctx rules.SpawnContext, group *SpawnGroup, local rules.LocalDifficulty, structure bool) {
+	// vanilla: CaveSpider.finalizeSpawn returns without calling super
+	if m.Type == TypeCaveSpider {
+		return
+	}
 	biome := ctx.Biome
 	if !structure && isRaiderType(m.Type) {
 		// vanilla: PatrollingMonster.finalizeSpawn, canBeLeader; the float is
@@ -2867,10 +2897,7 @@ func (m *Mob) finalizeSpawn(dice Dice, ctx rules.SpawnContext, group *SpawnGroup
 		// vanilla: WitherSkeleton.populateDefaultEquipmentSlots (no armour roll)
 		m.SetEquipment(protocol.EquipMainHand, protocol.ItemStack{ItemID: int32(registry.ItemStoneSword), Count: 1})
 		// vanilla: WitherSkeleton.finalizeSpawn
-		if m.attrs == nil {
-			m.SetAttributes(m.BuildAttributes(nbt.List{}))
-		}
-		m.attrs.SetBase(registry.AttributeAttackDamage, 4)
+		m.setAttackDamageBase(4)
 	}
 	if m.Type == TypeVindicator {
 		m.finalizeVindicator(dice, local)
@@ -3018,8 +3045,7 @@ const leftHandedOdds = 0.05
 // the follow_range bonus.
 const followSpawnSpread = 0.11485000000000001
 
-// finalizeMob is Mob.finalizeSpawn, the last step of every kind's: the
-// follow_range bonus (rolled only while the mob has none), then left-handedness.
+// finalizeMob rolls the shared follow_range bonus (when absent) and left-handedness.
 // vanilla: Mob.finalizeSpawn, RandomSource.triangle
 func (m *Mob) finalizeMob(dice Dice) {
 	if m.followSpawnBonus == 0 {
@@ -3799,14 +3825,13 @@ func (m *Mob) afterProtection(amount float64, damageType registry.DamageType) fl
 // did, and creative lets the blast reach an invulnerable body.
 // vanilla: LivingEntity.hurtServer, ServerExplosion.hurtEntities, Entity.push
 func (m *Mob) HurtByBlast(amount float64, kx, ky, kz float64, damageType registry.DamageType, creative bool) {
-	m.HurtByCausedBlast(amount, kx, ky, kz, damageType, creative, false, 0)
+	m.HurtByCausedBlast(amount, kx, ky, kz, damageType, HurtSource{Creative: creative})
 }
 
-// HurtByCausedBlast is HurtByBlast with livingCause saying whether the blast's
-// source is a living entity, and causeID naming the blame source.
-func (m *Mob) HurtByCausedBlast(amount float64, kx, ky, kz float64, damageType registry.DamageType, creative, livingCause bool, causeID int32) {
-	m.noteWardenHurt(causeID, false)
-	if landed, _ := m.plainHurtBy(amount, damageType, creative, livingCause, hurtContext{causeID: causeID}); landed {
+// HurtByCausedBlast is HurtByBlast with the blast's resolved indirect source.
+func (m *Mob) HurtByCausedBlast(amount float64, kx, ky, kz float64, damageType registry.DamageType, cause HurtSource) {
+	m.noteWardenHurt(cause.ID, false)
+	if hurt := m.plainHurtBy(amount, damageType, cause); hurt.BodyHurt {
 		m.noteLastDamage(damageType)
 	}
 	m.PushByBlast(kx, ky, kz)
@@ -3837,25 +3862,26 @@ func (m *Mob) Push(x, y, z float64) {
 	m.Impulse = true
 }
 
-// HurtByWorld is a hurt with nobody behind it (a conduit's magic), through
-// the usual window and natural armour. landed says it took hold (zero
-// amount still opens the window); softened says the window cut it to its
-// excess, told by health alone.
+// HurtByWorld applies sourceless damage through the usual window and armour.
+// A zero-damage hit still opens the window.
 // vanilla: LivingEntity.hurtServer, actuallyHurt
-func (m *Mob) HurtByWorld(amount float64, damageType registry.DamageType) (landed, softened bool) {
+func (m *Mob) HurtByWorld(amount float64, damageType registry.DamageType) HurtResult {
 	if damageType.InTag(registry.DamageTypeTagIDIsProjectile) {
 		if dodges, _ := m.dodgesProjectile(damageType, false); dodges {
-			return false, false
+			return HurtResult{}
 		}
 	}
 	if amount == 0 {
-		return m.openWindow(damageType), false
+		if !m.openWindow(damageType) {
+			return HurtResult{}
+		}
+		return m.hurtBodyResult(false)
 	}
-	landed, softened = m.plainHurt(amount, damageType, false)
-	if landed {
+	hurt := m.plainHurt(amount, damageType, false)
+	if hurt.BodyHurt {
 		m.noteLastDamage(damageType)
 	}
-	return landed, softened
+	return hurt
 }
 
 // openWindow starts the invulnerability window with a hurt of nothing; false
@@ -3875,24 +3901,23 @@ func (m *Mob) openWindow(damageType registry.DamageType) bool {
 
 // HurtByPlayerThorns is a player's thorns damage on a mob that struck them,
 // credited to the player for XP and player-kill loot; a whole hit shoves the
-// mob away from the wearer at (fromX, fromZ). Results are as for HurtByWorld.
+// mob away from the wearer at (fromX, fromZ).
 // vanilla: LivingEntity.hurtServer, dealDefaultKnockback, resolvePlayerResponsibleForDamage
-func (m *Mob) HurtByPlayerThorns(amount float64, damageType registry.DamageType, playerID int32, creative bool, fromX, fromZ float64) (landed, softened bool) {
-	m.noteWardenHurt(playerID, true)
-	landed, softened = m.plainHurtBy(amount, damageType, creative, true, hurtContext{})
-	if landed && !softened {
+func (m *Mob) HurtByPlayerThorns(amount float64, damageType registry.DamageType, cause HurtSource, fromX, fromZ float64) HurtResult {
+	m.noteWardenHurt(cause.ID, true)
+	hurt := m.plainHurtBy(amount, damageType, cause)
+	if hurt.BodyHurt && !hurt.Softened {
 		m.knockback(knockbackStrength, fromX-m.X, fromZ-m.Z)
 	}
-	if landed {
+	if hurt.BodyHurt {
 		m.hurtByPlayer = true
 		m.notePlayerHit()
 		m.playerMemoryTicks = playerMemoryTicks
-		m.playerCreditID = playerID
-		m.setRetaliate(playerID)
+		m.playerCreditID = cause.ID
 		m.noteLastDamage(damageType)
-		m.blowAttacker = playerID
+		m.blowAttacker = cause.ID
 	}
-	return landed, softened
+	return hurt
 }
 
 // knockback is LivingEntity.knockback along (xd, zd), which points from the
@@ -3945,12 +3970,12 @@ func (m *Mob) HurtByFallFrom(amount float64, damageType registry.DamageType, fro
 		return false // The impulse is synced without a damage animation.
 	}
 
-	landed, soft := m.plainHurt(amount, damageType, false)
-	if !landed {
+	hurt := m.plainHurt(amount, damageType, false)
+	if !hurt.BodyHurt {
 		return false
 	}
 	m.noteLastDamage(damageType)
-	if soft {
+	if hurt.Softened {
 		return false
 	}
 	m.knockback(knockbackStrength, fromX-m.X, fromZ-m.Z)
@@ -3958,83 +3983,62 @@ func (m *Mob) HurtByFallFrom(amount float64, damageType registry.DamageType, fro
 }
 
 // HurtByFirework is a rocket burst's hurt: window and armour apply, the
-// launcher is the cause, and the shove points away from the rocket. Results
-// are landed and softened.
+// launcher is the cause, and the shove points away from the rocket.
 // vanilla: LivingEntity.hurtServer,
 // FireworkRocketEntity.calculateHorizontalHurtKnockbackDirection
-func (m *Mob) HurtByFirework(amount float64, damageType registry.DamageType, causeID int32, causeIsPlayer, causeCreative bool, fromX, fromZ float64, from ...*HitSource) (landed, softened bool) {
-	return m.hurtByDamage(amount, damageType, causeID, causeIsPlayer, causeCreative, fromX-m.X, fromZ-m.Z, from...)
+func (m *Mob) HurtByFirework(amount float64, damageType registry.DamageType, cause HurtSource, fromX, fromZ float64, from *HitSource) HurtResult {
+	return m.hurtVia(amount, damageType, cause, uuid.Nil, fromX-m.X, fromZ-m.Z, from)
 }
 
-// HurtByCommand is /damage: causeID (0 for none) is kept for
-// retaliation and kill credit, direct is the direct entity's identity (nil
-// for the causing one), and a whole hit shoves away from (fromX, fromZ)
-// unless the type is no_knockback. When from is non-nil (a by/from entity),
-// a filled sulfur cube bends its shove by the attacker's aim. Results are
-// landed and softened.
-// vanilla: DamageCommand.damage, LivingEntity.hurtServer
-func (m *Mob) HurtByCommand(amount float64, damageType registry.DamageType, causeID int32, direct uuid.UUID, causeIsPlayer, causeCreative bool, fromX, fromZ float64, from ...*HitSource) (landed, softened bool) {
-	if causeID != 0 {
-		return m.hurtVia(amount, damageType, hurtContext{causeID: causeID, direct: direct}, causeIsPlayer, causeCreative, fromX-m.X, fromZ-m.Z, from...)
+// HurtByCommand applies /damage with the resolved cause and direct entity.
+func (m *Mob) HurtByCommand(amount float64, damageType registry.DamageType, cause HurtSource, direct uuid.UUID, fromX, fromZ float64, from *HitSource) HurtResult {
+	if cause.ID != 0 {
+		return m.hurtVia(amount, damageType, cause, direct, fromX-m.X, fromZ-m.Z, from)
 	}
-	landed, softened = m.HurtByWorld(amount, damageType)
-	if landed && !softened && !damageType.InTag(registry.DamageTypeTagIDNoKnockback) {
+	hurt := m.HurtByWorld(amount, damageType)
+	if hurt.BodyHurt && !hurt.Softened && !damageType.InTag(registry.DamageTypeTagIDNoKnockback) {
 		m.knockback(knockbackStrength, fromX-m.X, fromZ-m.Z)
 	}
-	return landed, softened
+	return hurt
 }
 
-// hurtByDamage is the projectile blow shared by thrown projectiles and
-// firework bursts: health off through the window, the cause kept for
-// retaliation and kill credit, the type noted, and the shove only when the
-// whole blow landed.
-// vanilla: LivingEntity.hurtServer, calculateHorizontalHurtKnockbackDirection
-func (m *Mob) hurtByDamage(amount float64, damageType registry.DamageType, causeID int32, causeIsPlayer, creative bool, knX, knZ float64, from ...*HitSource) (landed, softened bool) {
-	return m.hurtVia(amount, damageType, hurtContext{causeID: causeID}, causeIsPlayer, creative, knX, knZ, from...)
-}
-
-// hurtVia is hurtByDamage with the whole context the gate is told.
-func (m *Mob) hurtVia(amount float64, damageType registry.DamageType, ctx hurtContext, causeIsPlayer, creative bool, knX, knZ float64, from ...*HitSource) (landed, softened bool) {
-	causeID := ctx.causeID
+// hurtVia is the shared source-aware hurt for commands and thrown projectiles.
+func (m *Mob) hurtVia(amount float64, damageType registry.DamageType, cause HurtSource, direct uuid.UUID, knX, knZ float64, source *HitSource) (hurt HurtResult) {
 	if damageType.InTag(registry.DamageTypeTagIDIsProjectile) {
-		if dodges, _ := m.dodgesProjectile(damageType, creative); dodges {
-			return false, false
+		if dodges, _ := m.dodgesProjectile(damageType, cause.Creative); dodges {
+			return HurtResult{}
 		}
 	}
 	if m.dragon != nil {
 		before := m.Health
 		defer func() { m.dragonSittingDamage(before) }()
-		defer dragonHurtResult(m.dragonAccepts(amount), &landed, &softened)
+		defer dragonHurtResult(m.dragonAccepts(amount), &hurt)
 	}
 
-	m.noteWardenHurt(causeID, false)
+	m.noteWardenHurt(cause.ID, false)
 	if m.Dead {
-		return false, false
+		return HurtResult{}
 	}
 	// vanilla: Allay.hurtServer
-	if m.Type == TypeAllay && causeIsPlayer && m.allayLikes(causeID) {
-		return false, false
-	}
-	var source *HitSource
-	if len(from) > 0 {
-		source = from[0]
+	if m.Type == TypeAllay && cause.Player && m.allayLikes(cause.ID) {
+		return HurtResult{}
 	}
 	if m.Type == TypeBreeze && source != nil && source.Type == TypeBreeze {
-		return false, false
+		return HurtResult{}
 	}
 	if source != nil && m.witherSpares(source.Type) {
-		return false, false
+		return HurtResult{}
 	}
 	if m.sulfurBlocked(damageType) {
 		m.sulfurHurtHook(damageType)
 		if !damageType.InTag(registry.DamageTypeTagIDNoKnockback) {
 			m.hitKnockback(source, knX, knZ, amount)
 		}
-		return true, true
+		return HurtResult{Accepted: true, Softened: true}
 	}
-	mayLand, soft := m.throughWindow(amount, damageType, creative, true, causeIsPlayer, ctx)
+	mayLand, soft := m.throughWindow(amount, damageType, cause.Creative, true, cause.Player, hurtContext{causeID: cause.ID, direct: direct})
 	if mayLand == 0 && soft {
-		return false, false
+		return HurtResult{}
 	}
 	if mayLand > 0 && !m.wolfArmorTakes(mayLand, damageType) {
 		if !rules.ArmourBypassed(damageType) {
@@ -4044,33 +4048,30 @@ func (m *Mob) hurtVia(amount float64, damageType registry.DamageType, ctx hurtCo
 	}
 	m.NoActionTicks = 0
 	m.resetAmbientSoundTime()
-	if causeIsPlayer {
+	if cause.Player {
 		m.hurtByPlayer = true
 		m.notePlayerHit()
 		m.playerMemoryTicks = playerMemoryTicks
-		m.playerCreditID = causeID
+		m.playerCreditID = cause.ID
 	} else {
 		m.hurtByPlayer = false
 	}
 	m.hurtByMelee = false
-	// vanilla: LivingEntity.resolveMobResponsibleForDamage; a breeze's brain answers HURT_BY instead
-	if damageType != rules.DamageTypeWindCharge || m.Type == TypeBreeze || !m.inTag(registry.EntityTypeTagIDNoAngerFromWindCharge) {
-		m.setRetaliate(causeID)
-	}
-	m.noteReinforcement(causeID)
+	m.rememberHurtAttacker(damageType, cause.livingID(), cause.UUID)
+	m.noteReinforcement(cause.ID)
 	m.noteLastDamage(damageType)
-	m.blowAttacker = causeID
-	m.noteSquidHurt()
+	m.blowAttacker = cause.ID
+	hurt = m.hurtBodyResult(soft)
 	if m.Health == 0 {
 		m.dies(damageType, soft)
 	}
 	if soft {
-		return true, true
+		return hurt
 	}
 	if !damageType.InTag(registry.DamageTypeTagIDNoKnockback) {
 		m.hitKnockback(source, knX, knZ, amount)
 	}
-	return true, false
+	return hurt
 }
 
 // cell is the block cell the mob's feet are in.
@@ -4301,8 +4302,7 @@ func (m *Mob) throughWindow(amount float64, damageType registry.DamageType, crea
 // turns on the attacker (HurtByTargetGoal's last-hurt-by). Death happens
 // here; the tick reports it.
 func (m *Mob) TakeDamage(amount float64, source Player) bool {
-	landed, _ := m.TakeDamageExtra(amount, source, 0)
-	return landed
+	return m.TakeDamageExtra(amount, source, 0).Accepted
 }
 
 // TakeDamageExtra is TakeDamage plus an enchantment's extra knockback, dealt
@@ -4310,14 +4310,14 @@ func (m *Mob) TakeDamage(amount float64, source Player) bool {
 // the last left). The second result says the blow landed only through the
 // window: the default shove, flinch and sound stay back, but Player.attack
 // still deals the enchantment's shove.
-func (m *Mob) TakeDamageExtra(amount float64, source Player, extraKnockback float64) (landed, softened bool) {
+func (m *Mob) TakeDamageExtra(amount float64, source Player, extraKnockback float64) HurtResult {
 	return m.TakeDamageTypedExtra(amount, rules.DamageTypePlayerAttack, source, extraKnockback)
 }
 
 // TakeDamageTypedExtra is TakeDamageExtra for a blow of the stack's own
 // damage type, which keeps the default shove.
 // vanilla: ItemStack.getDamageSource
-func (m *Mob) TakeDamageTypedExtra(amount float64, damageType registry.DamageType, source Player, extraKnockback float64) (landed, softened bool) {
+func (m *Mob) TakeDamageTypedExtra(amount float64, damageType registry.DamageType, source Player, extraKnockback float64) HurtResult {
 	return m.takeAttack(amount, damageType, source, extraKnockback, true)
 }
 
@@ -4325,23 +4325,23 @@ func (m *Mob) TakeDamageTypedExtra(amount float64, damageType registry.DamageTyp
 // is in no_knockback, so there is no default shove; KnockbackAlong deals the
 // jab's own.
 // vanilla: LivingEntity.hurtServer
-func (m *Mob) TakeStabDamage(amount float64, damageType registry.DamageType, source Player) (landed, softened bool) {
+func (m *Mob) TakeStabDamage(amount float64, damageType registry.DamageType, source Player) HurtResult {
 	return m.takeAttack(amount, damageType, source, 0, false)
 }
 
 // takeAttack lands a player's blow of the damage type given; defaultKnockback
 // is false for a type in the no_knockback tag.
 func (m *Mob) takeAttack(amount float64, damageType registry.DamageType, source Player, extraKnockback float64,
-	defaultKnockback bool) (landed, softened bool) {
+	defaultKnockback bool) (hurt HurtResult) {
 	if m.dragon != nil {
 		before := m.Health
 		defer func() { m.dragonSittingDamage(before) }()
-		defer dragonHurtResult(m.dragonAccepts(amount), &landed, &softened)
+		defer dragonHurtResult(m.dragonAccepts(amount), &hurt)
 	}
 
 	m.noteWardenHurt(source.EntityID, true)
 	if m.Dead || amount <= 0 {
-		return false, false
+		return HurtResult{}
 	}
 	// A cube holding a block shrugs the blow off but still takes its shove.
 	// vanilla: SulfurCube.hurtServer
@@ -4350,11 +4350,11 @@ func (m *Mob) takeAttack(amount float64, damageType registry.DamageType, source 
 		if defaultKnockback {
 			m.hitKnockback(&from, source.X-m.X, source.Z-m.Z, amount)
 		}
-		return true, true
+		return HurtResult{Accepted: true, Softened: true}
 	}
 	mayLand, softened := m.throughWindow(amount, damageType, source.Creative, true, true, hurtContext{causeID: source.EntityID, effectiveness: source.ArmourEffectiveness})
 	if mayLand == 0 {
-		return false, false
+		return HurtResult{}
 	}
 	if !m.wolfArmorTakes(mayLand, damageType) {
 		armoured := mayLand
@@ -4377,13 +4377,12 @@ func (m *Mob) takeAttack(amount float64, damageType registry.DamageType, source 
 	// The striker is kept for every kind (only hostiles act on it), and the
 	// hurt resets the despawn's idleness.
 	// vanilla: lastHurtByMob, HurtByTargetGoal
-	m.setRetaliate(source.EntityID)
+	m.rememberHurtAttacker(damageType, source.EntityID, source.UUID)
 	m.noteReinforcement(source.EntityID)
-	m.grudge.note(source.EntityID, source.UUID)
 	m.NoActionTicks = 0
 	m.noteLastDamage(damageType)
 	m.blowAttacker = source.EntityID
-	m.noteSquidHurt()
+	hurt = m.hurtBodyResult(softened)
 	if m.Health == 0 {
 		m.dies(damageType, softened)
 	}
@@ -4394,7 +4393,7 @@ func (m *Mob) takeAttack(amount float64, damageType registry.DamageType, source 
 		if extraKnockback > 0 {
 			m.knockbackFacing(source.Yaw, extraKnockback)
 		}
-		return true, true
+		return hurt
 	}
 	if defaultKnockback {
 		m.hitKnockback(&from, source.X-m.X, source.Z-m.Z, amount)
@@ -4402,7 +4401,7 @@ func (m *Mob) takeAttack(amount float64, damageType registry.DamageType, source 
 	if extraKnockback > 0 {
 		m.knockbackFacing(source.Yaw, extraKnockback)
 	}
-	return true, false
+	return hurt
 }
 
 // knockbackFacing is the attack's extra shove along the attacker's look,
@@ -4435,7 +4434,7 @@ func (m *Mob) Kill() {
 		return
 	}
 	m.InvulnTicks = 0
-	if landed, _ := m.plainHurt(killDamage, rules.DamageTypeGenericKill, false); landed {
+	if hurt := m.plainHurt(killDamage, rules.DamageTypeGenericKill, false); hurt.BodyHurt {
 		m.noteLastDamage(rules.DamageTypeGenericKill)
 	}
 }
@@ -4517,38 +4516,38 @@ func (m *Mob) PlayerCreditID() int32 { return m.playerCreditID }
 // only of the part that lands (none for bypasses-armor). It resets the
 // despawn's idleness but shoves and scares no one: a cow that walks off a
 // cliff does not run from it. creative lets the blow reach an invulnerable
-// body. Results are landed and softened (the window cut it to its excess).
+// body.
 // vanilla: LivingEntity.hurtServer, actuallyHurt
-func (m *Mob) plainHurt(amount float64, damageType registry.DamageType, creative bool) (landed, softened bool) {
-	return m.plainHurtBy(amount, damageType, creative, false, hurtContext{})
+func (m *Mob) plainHurt(amount float64, damageType registry.DamageType, creative bool) HurtResult {
+	return m.plainHurtBy(amount, damageType, HurtSource{Creative: creative})
 }
 
-// plainHurtBy is plainHurt with livingCause, which skips an enderman's
+// plainHurtBy is plainHurt with a cause. A living cause skips an enderman's
 // teleport roll.
 // vanilla: EnderMan.hurtServer
-func (m *Mob) plainHurtBy(amount float64, damageType registry.DamageType, creative, livingCause bool, ctx hurtContext) (landed, softened bool) {
+func (m *Mob) plainHurtBy(amount float64, damageType registry.DamageType, cause HurtSource) (hurt HurtResult) {
 	if m.dragon != nil {
 		before := m.Health
 		defer func() { m.dragonSittingDamage(before) }()
-		defer dragonHurtResult(m.dragonAccepts(amount), &landed, &softened)
+		defer dragonHurtResult(m.dragonAccepts(amount), &hurt)
 	}
 
 	if m.Dead || amount <= 0 {
-		return false, false
+		return HurtResult{}
 	}
 	if m.sulfurBlocked(damageType) {
 		m.sulfurHurtHook(damageType)
 		if !damageType.InTag(registry.DamageTypeTagIDNoKnockback) {
 			m.hitKnockback(nil, 0, 0, amount)
 		}
-		return true, true
+		return HurtResult{Accepted: true, Softened: true}
 	}
-	if !livingCause {
-		m.endermanHurtRoll(damageType, creative)
+	if !cause.Living {
+		m.endermanHurtRoll(damageType, cause.Creative)
 	}
-	mayLand, soft := m.throughWindow(amount, damageType, creative, livingCause, false, ctx)
+	mayLand, soft := m.throughWindow(amount, damageType, cause.Creative, cause.Living, false, hurtContext{causeID: cause.ID})
 	if mayLand == 0 {
-		return false, false
+		return HurtResult{}
 	}
 	if !rules.ArmourBypassed(damageType) {
 		mayLand = m.armoured(mayLand)
@@ -4563,11 +4562,12 @@ func (m *Mob) plainHurtBy(amount float64, damageType registry.DamageType, creati
 	m.hurtByMelee = false
 	m.NoActionTicks = 0
 	m.resetAmbientSoundTime()
-	m.noteSquidHurt()
+	m.rememberHurtAttacker(damageType, cause.livingID(), cause.UUID)
+	hurt = m.hurtBodyResult(soft)
 	if m.Health == 0 {
 		m.dies(damageType, soft)
 	}
-	return true, soft
+	return hurt
 }
 
 // noteLastDamage records a landed hurt's type and tick for panic.
@@ -4601,28 +4601,28 @@ func (m *Mob) LastDamageType() registry.DamageType { return m.lastDamageSource()
 // HurtByMob is another mob's blow (Mob.doHurtTarget's mob_attack): window
 // applies, knockback is away from the attacker's feet, and the attacker is
 // recorded for the victim's HurtByTargetGoal. It is no player's, so
-// killed_by_player reads false. The result says the hurt landed.
+// killed_by_player reads false. The result says the entity accepted the hurt.
 func (m *Mob) HurtByMob(amount float64, source *Mob) bool {
-	return m.HurtByMobOwned(amount, source, 0)
+	return m.HurtByMobOwned(amount, source, 0).Accepted
 }
 
 // HurtByMobOwned is HurtByMob with ownerID, the entity ID of a tame wolf
 // source's owner in this level (0 when absent), who takes the player credit.
-func (m *Mob) HurtByMobOwned(amount float64, source *Mob, ownerID int32) bool {
+func (m *Mob) HurtByMobOwned(amount float64, source *Mob, ownerID int32) HurtResult {
 	return m.hurtByMob(amount, rules.DamageTypeMobAttack, source, ownerID, uuid.Nil, nil)
 }
 
 // HurtByRam is HurtByMob for a goat's ram: mob_attack_no_aggro, so the victim
 // does not retaliate or call reinforcements.
 // vanilla: DamageSources.noAggroMobAttack, DamageTypeTags.NO_ANGER
-func (m *Mob) HurtByRam(amount float64, source *Mob) bool {
-	return m.HurtByMobAs(amount, rules.DamageTypeMobAttackNoAggro, source)
+func (m *Mob) HurtByRam(amount float64, source *Mob) HurtResult {
+	return m.hurtByMob(amount, rules.DamageTypeMobAttackNoAggro, source, 0, uuid.Nil, nil)
 }
 
 // HurtByMobAs is HurtByMob under another damage type (a guardian's thorns
 // or beam), still knocked back by the direct entity.
 // vanilla: LivingEntity.hurtServer
-func (m *Mob) HurtByMobAs(amount float64, damageType registry.DamageType, source *Mob) bool {
+func (m *Mob) HurtByMobAs(amount float64, damageType registry.DamageType, source *Mob) HurtResult {
 	return m.hurtByMob(amount, damageType, source, 0, uuid.Nil, nil)
 }
 
@@ -4631,19 +4631,19 @@ func (m *Mob) HurtByMobAs(amount float64, damageType registry.DamageType, source
 // away from (fromX, fromZ), the direct entity's position. directEntityID is
 // the direct entity's identity, which the damage event names.
 // vanilla: LivingEntity.hurtServer, DamageSource.getSourcePosition
-func (m *Mob) HurtByMobVia(amount float64, damageType registry.DamageType, source *Mob, direct uuid.UUID, fromX, fromZ float64) bool {
+func (m *Mob) HurtByMobVia(amount float64, damageType registry.DamageType, source *Mob, direct uuid.UUID, fromX, fromZ float64) HurtResult {
 	return m.hurtByMob(amount, damageType, source, 0, direct, &[2]float64{fromX, fromZ})
 }
 
 // hurtByMob's push, when non-nil, is the point the shove points away from
 // instead of source's feet.
-func (m *Mob) hurtByMob(amount float64, damageType registry.DamageType, source *Mob, ownerID int32, direct uuid.UUID, push *[2]float64) (landed bool) {
+func (m *Mob) hurtByMob(amount float64, damageType registry.DamageType, source *Mob, ownerID int32, direct uuid.UUID, push *[2]float64) (hurt HurtResult) {
 	if m.dragon != nil {
-		defer func(accepted bool) { landed = landed || accepted }(m.dragonAccepts(amount))
+		defer dragonHurtResult(m.dragonAccepts(amount), &hurt)
 	}
 	m.noteWardenHurt(source.ID, true)
 	if m.Dead || amount <= 0 || m.Type == TypeBreeze && source.Type == TypeBreeze || m.witherSpares(source.Type) {
-		return false
+		return HurtResult{}
 	}
 	from := source.HitSource()
 	// The source's feet are read when the shove is applied: throughWindow
@@ -4657,11 +4657,11 @@ func (m *Mob) hurtByMob(amount float64, damageType registry.DamageType, source *
 	if m.sulfurBlocked(damageType) {
 		fromX, fromZ := pushFrom()
 		m.hitKnockback(&from, fromX-m.X, fromZ-m.Z, amount)
-		return true
+		return HurtResult{Accepted: true, Softened: true}
 	}
 	mayLand, soft := m.throughWindow(amount, damageType, false, true, false, hurtContext{causeID: source.ID, direct: direct})
 	if mayLand == 0 {
-		return false
+		return HurtResult{}
 	}
 	if !m.wolfArmorTakes(mayLand, damageType) {
 		if !rules.ArmourBypassed(damageType) {
@@ -4680,117 +4680,114 @@ func (m *Mob) hurtByMob(amount float64, damageType registry.DamageType, source *
 			m.playerMemoryTicks, m.playerCreditID = playerMemoryTicks, ownerID
 		}
 	}
-	if !damageType.InTag(registry.DamageTypeTagIDNoAnger) {
-		m.setRetaliate(source.ID)
-		m.grudge.note(source.ID, source.UUID)
+	if m.rememberHurtAttacker(damageType, source.ID, source.UUID) {
 		m.noteReinforcement(source.ID)
 	}
 	m.NoActionTicks = 0
 	m.noteLastDamage(damageType)
 	m.blowAttacker = source.ID
-	m.noteSquidHurt()
+	hurt = m.hurtBodyResult(soft)
 	if m.Health == 0 {
 		m.dies(damageType, soft)
 	}
 	if soft {
-		return true
+		return hurt
 	}
 	fromX, fromZ := pushFrom()
 	m.hitKnockback(&from, fromX-m.X, fromZ-m.Z, amount)
-	return true
+	return hurt
 }
 
 // HurtByArrow is an arrow's blow: window applies, a whole blow's knockback
 // follows the arrow's motion rather than its position, and the shooter is
-// kept for retaliation. punch's extra shove rides every landed hit, softened
-// ones included; the default shove needs a whole hurt. Kill credit goes to
-// a player shooter only. landed decides whether the arrow sticks or
-// bounces; softened says only the excess went through.
-func (m *Mob) HurtByArrow(amount, flightVX, flightVZ, punch float64, shooterID int32, shooterIsPlayer, shooterCreative bool) (landed, softened bool) {
-	return m.HurtByArrowFrom(amount, flightVX, flightVZ, punch, shooterID, shooterIsPlayer, shooterCreative, nil)
+// remembered when it qualifies as a living attacker. Punch applies to
+// accepted hits, including softened ones. A whole body hit also shoves
+// the victim with the default knockback.
+func (m *Mob) HurtByArrow(amount, flightVX, flightVZ, punch float64, shooter HurtSource) HurtResult {
+	return m.HurtByArrowFrom(amount, flightVX, flightVZ, punch, shooter, nil)
 }
 
 // HurtByArrowFrom is HurtByArrow with the shooter's stance, which a cube
 // holding a block bends its shove by.
-func (m *Mob) HurtByArrowFrom(amount, flightVX, flightVZ, punch float64, shooterID int32, shooterIsPlayer, shooterCreative bool, from *HitSource) (landed, softened bool) {
-	return m.hurtByShot(amount, flightVX, flightVZ, punch, shooterID, shooterIsPlayer, shooterCreative, rules.DamageTypeArrow, from)
+func (m *Mob) HurtByArrowFrom(amount, flightVX, flightVZ, punch float64, shooter HurtSource, from *HitSource) HurtResult {
+	return m.hurtByShot(amount, flightVX, flightVZ, punch, shooter, rules.DamageTypeArrow, from)
 }
 
 // HurtByTrident is HurtByArrow under the trident's damage type, which the
 // death's loot asks about.
 // vanilla: ThrownTrident.onHitEntity, AbstractArrow.doKnockback
-func (m *Mob) HurtByTrident(amount, flightVX, flightVZ, punch float64, shooterID int32, shooterIsPlayer, shooterCreative bool) (landed, softened bool) {
-	return m.HurtByTridentFrom(amount, flightVX, flightVZ, punch, shooterID, shooterIsPlayer, shooterCreative, nil)
+func (m *Mob) HurtByTrident(amount, flightVX, flightVZ, punch float64, shooter HurtSource) HurtResult {
+	return m.HurtByTridentFrom(amount, flightVX, flightVZ, punch, shooter, nil)
 }
 
 // HurtByTridentFrom is HurtByTrident with the thrower's stance.
-func (m *Mob) HurtByTridentFrom(amount, flightVX, flightVZ, punch float64, shooterID int32, shooterIsPlayer, shooterCreative bool, from *HitSource) (landed, softened bool) {
-	return m.hurtByShot(amount, flightVX, flightVZ, punch, shooterID, shooterIsPlayer, shooterCreative, rules.DamageTypeTrident, from)
+func (m *Mob) HurtByTridentFrom(amount, flightVX, flightVZ, punch float64, shooter HurtSource, from *HitSource) HurtResult {
+	return m.hurtByShot(amount, flightVX, flightVZ, punch, shooter, rules.DamageTypeTrident, from)
 }
 
 // hurtByShot is the shared body of HurtByArrow and HurtByTrident.
-func (m *Mob) hurtByShot(amount, flightVX, flightVZ, punch float64, shooterID int32, shooterIsPlayer, shooterCreative bool, damageType registry.DamageType, from *HitSource) (landed, softened bool) {
+func (m *Mob) hurtByShot(amount, flightVX, flightVZ, punch float64, shooter HurtSource, damageType registry.DamageType, from *HitSource) (hurt HurtResult) {
 	if m.DragonSitting() {
-		return false, false
+		return HurtResult{}
 	}
 	if m.dragon != nil {
 		before := m.Health
 		defer func() { m.dragonSittingDamage(before) }()
-		defer dragonHurtResult(m.dragonAccepts(amount), &landed, &softened)
+		defer dragonHurtResult(m.dragonAccepts(amount), &hurt)
 	}
 
-	m.noteWardenHurt(shooterID, false)
+	m.noteWardenHurt(shooter.ID, false)
 	m.enderman.dodged = false
 	if m.Dead || amount <= 0 {
-		return false, false
+		return HurtResult{}
 	}
 	if m.ShulkerClosed() || m.witherDeflects() {
 		// vanilla: Shulker.hurtServer, WitherBoss.hurtServer
-		return false, false
+		return HurtResult{}
 	}
 	if from != nil && m.witherSpares(from.Type) {
-		return false, false
+		return HurtResult{}
 	}
-	if dodges, teleported := m.dodgesProjectile(damageType, shooterCreative); dodges {
-		return teleported, true
+	if dodges, teleported := m.dodgesProjectile(damageType, shooter.Creative); dodges {
+		return HurtResult{Accepted: teleported, Softened: true}
 	}
 	if m.sulfurBlocked(damageType) {
 		m.hitKnockback(from, -flightVX, -flightVZ, amount)
-		return true, true
+		return HurtResult{Accepted: true, Softened: true}
 	}
-	mayLand, soft := m.throughWindow(amount, damageType, shooterCreative, true, shooterIsPlayer, hurtContext{causeID: shooterID})
+	mayLand, soft := m.throughWindow(amount, damageType, shooter.Creative, true, shooter.Player, hurtContext{causeID: shooter.ID})
 	if mayLand == 0 {
-		return false, false
+		return HurtResult{}
 	}
 	if !m.wolfArmorTakes(mayLand, damageType) {
 		m.loseHealth(m.absorb(m.afterResistance(m.armoured(mayLand), damageType)))
 	}
 	m.NoActionTicks = 0
 	m.resetAmbientSoundTime()
-	if shooterIsPlayer {
+	if shooter.Player {
 		m.hurtByPlayer = true
 		m.notePlayerHit()
 		m.playerMemoryTicks = playerMemoryTicks
-		m.playerCreditID = shooterID
+		m.playerCreditID = shooter.ID
 	} else {
 		m.hurtByPlayer = false
 	}
 	m.hurtByMelee = false
-	m.setRetaliate(shooterID)
-	m.noteReinforcement(shooterID)
+	m.rememberHurtAttacker(damageType, shooter.livingID(), shooter.UUID)
+	m.noteReinforcement(shooter.ID)
 	m.noteLastDamage(damageType)
-	m.blowAttacker = shooterID
-	m.noteSquidHurt()
+	m.blowAttacker = shooter.ID
+	hurt = m.hurtBodyResult(soft)
 	if m.Health == 0 {
 		m.dies(damageType, soft)
 	}
-	if soft {
-		m.arrowPunch(flightVX, flightVZ, punch)
-		return true, true
+	if !soft {
+		m.hitKnockback(from, -flightVX, -flightVZ, amount)
 	}
-	m.hitKnockback(from, -flightVX, -flightVZ, amount)
-	m.arrowPunch(flightVX, flightVZ, punch)
-	return true, false
+	if hurt.Accepted {
+		m.arrowPunch(flightVX, flightVZ, punch)
+	}
+	return hurt
 }
 
 // arrowPunch adds Punch's push along the flight after the hurt's own,
@@ -4811,39 +4808,38 @@ func (m *Mob) arrowPunch(flightVX, flightVZ, punch float64) {
 // the window opens, the knockback shoves and the voice sounds; inside the
 // window only the excess lands. Knockback follows the flight with the old
 // velocity halved, or vanilla's jitter roll when the flight has all but
-// stopped. The thrower is kept for retaliation regardless. Results are
-// landed and softened.
+// stopped.
 // vanilla: calculateHorizontalHurtKnockbackDirection, hurtServer
-func (m *Mob) HurtByThrown(amount, flightVX, flightVZ float64, throwerID int32, throwerIsPlayer, throwerCreative bool, from ...*HitSource) (landed, softened bool) {
-	if dodges, teleported := m.dodgesProjectile(rules.DamageTypeThrown, throwerCreative); dodges {
-		return teleported, true
+func (m *Mob) HurtByThrown(amount, flightVX, flightVZ float64, thrower HurtSource, from *HitSource) HurtResult {
+	if dodges, teleported := m.dodgesProjectile(rules.DamageTypeThrown, thrower.Creative); dodges {
+		return HurtResult{Accepted: teleported, Softened: true}
 	}
-	return m.hurtByDamage(amount, rules.DamageTypeThrown, throwerID, throwerIsPlayer, throwerCreative, -flightVX, -flightVZ, from...)
+	return m.hurtVia(amount, rules.DamageTypeThrown, thrower, uuid.Nil, -flightVX, -flightVZ, from)
 }
 
 // HurtByWindCharge is a wind charge's blow, knocked back against the flight.
 // vanilla: AbstractWindCharge.onHitEntity, Projectile.calculateHorizontalHurtKnockbackDirection
-func (m *Mob) HurtByWindCharge(amount, flightVX, flightVZ float64, throwerID int32, throwerIsPlayer, throwerCreative bool, from ...*HitSource) (landed, softened bool) {
+func (m *Mob) HurtByWindCharge(amount, flightVX, flightVZ float64, thrower HurtSource, from *HitSource) HurtResult {
 	if m.DragonSitting() {
-		return false, false
+		return HurtResult{}
 	}
 	if m.witherDeflects() {
-		return false, false
+		return HurtResult{}
 	}
-	if dodges, teleported := m.dodgesProjectile(rules.DamageTypeWindCharge, throwerCreative); dodges {
-		return teleported, true
+	if dodges, teleported := m.dodgesProjectile(rules.DamageTypeWindCharge, thrower.Creative); dodges {
+		return HurtResult{Accepted: teleported, Softened: true}
 	}
-	return m.hurtByDamage(amount, rules.DamageTypeWindCharge, throwerID, throwerIsPlayer, throwerCreative, -flightVX, -flightVZ, from...)
+	return m.hurtVia(amount, rules.DamageTypeWindCharge, thrower, uuid.Nil, -flightVX, -flightVZ, from)
 }
 
 // HurtByProjectile is a hurting projectile's blow of the type, knocked back
 // against the flight.
 // vanilla: Projectile.calculateHorizontalHurtKnockbackDirection
-func (m *Mob) HurtByProjectile(amount float64, damageType registry.DamageType, flightVX, flightVZ float64, shooterID int32, shooterIsPlayer, shooterCreative bool, from ...*HitSource) (landed, softened bool) {
-	if dodges, teleported := m.dodgesProjectile(damageType, shooterCreative); dodges {
-		return teleported, true
+func (m *Mob) HurtByProjectile(amount float64, damageType registry.DamageType, flightVX, flightVZ float64, shooter HurtSource, from *HitSource) HurtResult {
+	if dodges, teleported := m.dodgesProjectile(damageType, shooter.Creative); dodges {
+		return HurtResult{Accepted: teleported, Softened: true}
 	}
-	return m.hurtByDamage(amount, damageType, shooterID, shooterIsPlayer, shooterCreative, -flightVX, -flightVZ, from...)
+	return m.hurtVia(amount, damageType, shooter, uuid.Nil, -flightVX, -flightVZ, from)
 }
 
 // lavaContact runs a tick in lava: fire topped up to fifteen seconds and the
@@ -5073,9 +5069,9 @@ func (m *Mob) stepOnBlock(w World, events []MobEvent) []MobEvent {
 // burnBite lands a contact bite through armour and the window, reporting it
 // unless the window softened it.
 func (m *Mob) burnBite(amount float64, damageType registry.DamageType, events []MobEvent) []MobEvent {
-	if landed, soft := m.plainHurt(amount, damageType, false); landed {
+	if hurt := m.plainHurt(amount, damageType, false); hurt.BodyHurt {
 		m.noteLastDamage(damageType)
-		if !soft {
+		if !hurt.Softened {
 			events = append(events, MobEvent{Mob: m, Kind: MobBurned, DamageType: damageType})
 		}
 	}
@@ -5139,9 +5135,9 @@ func (m *Mob) wallStep(w World, events []MobEvent) []MobEvent {
 	if !rules.EyesInWall(w, m.X, m.Y, m.Z, m.width(), m.eyeHeight()) {
 		return events
 	}
-	if landed, soft := m.plainHurt(1, rules.DamageTypeInWall, false); landed {
+	if hurt := m.plainHurt(1, rules.DamageTypeInWall, false); hurt.BodyHurt {
 		m.noteLastDamage(rules.DamageTypeInWall)
-		if !soft {
+		if !hurt.Softened {
 			events = append(events, MobEvent{Mob: m, Kind: MobBurned, DamageType: rules.DamageTypeInWall})
 		}
 	}
@@ -5241,7 +5237,7 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 			oldWidth, oldHeight := m.width(), m.height()
 			m.SetMetadataBabyAge(m.BabyAge + 1)
 			if m.BabyAge == 0 {
-				m.syncSulfurSize()
+				m.ageBoundaryReached()
 				// The box just grew; move to the nearest spot it fits.
 				m.refreshDimensions(w, oldWidth, oldHeight)
 				// The happy ghast swaps its mind on the crossing.
@@ -5380,6 +5376,9 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 		lookHeld := false
 		if !m.goalsStandAside() {
 			lookHeld = m.ai.run(m, tick)
+		}
+		if m.Type == TypeHappyGhast {
+			m.happyGhastHomeStep()
 		}
 		if m.Type == TypeBreeze {
 			m.breezeStep(tick)

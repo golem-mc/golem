@@ -288,7 +288,7 @@ func TestAnInvulnerableMobTurnsAsideOrdinaryHarms(t *testing.T) {
 	cow.Invulnerable = true
 	beforeVX, beforeVY, beforeVZ := cow.VX, cow.VY, cow.VZ
 
-	if landed, _ := cow.HurtByArrow(2, -2, 0, 0, 7, true, false); landed {
+	if hurt := cow.HurtByArrow(2, -2, 0, 0, HurtSource{ID: 7, Living: true, Player: true}); hurt.Accepted {
 		t.Error("a survival arrow landed on an invulnerable cow")
 	}
 	if landed := cow.HurtByMob(2, NewMob(TypeZombie, 2, 0.5, 64, 0.5, 2)); landed {
@@ -310,7 +310,7 @@ func TestAnInvulnerableMobTurnsAsideOrdinaryHarms(t *testing.T) {
 			cow.VX, cow.VY, cow.VZ, beforeVX-1, beforeVY, beforeVZ)
 	}
 
-	if landed, _ := cow.HurtByArrow(2, 0, 0, 0, 7, true, true); !landed {
+	if hurt := cow.HurtByArrow(2, 0, 0, 0, HurtSource{ID: 7, Living: true, Player: true, Creative: true}); !hurt.Accepted {
 		t.Error("a creative arrow was turned aside by the flag")
 	}
 	if cow.Health >= 10 {
@@ -319,7 +319,7 @@ func TestAnInvulnerableMobTurnsAsideOrdinaryHarms(t *testing.T) {
 
 	fresh := NewMob(TypeCow, 3, 0.5, 64, 0.5, 1)
 	fresh.Invulnerable = true
-	if landed, _ := fresh.HurtByWorld(2, rules.DamageTypeOutOfWorld); !landed {
+	if hurt := fresh.HurtByWorld(2, rules.DamageTypeOutOfWorld); !hurt.Accepted {
 		t.Error("out_of_world was turned aside by the flag")
 	}
 }
@@ -648,7 +648,7 @@ func TestAPlayersHitKnocksAMobLikeLivingEntityKnockback(t *testing.T) {
 	zombie := NewMob(TypeZombie, 1, 0.5, 70, 0.5, 1)
 	zombie.OnGround = false
 	zombie.VX, zombie.VY = 0.6, -0.5
-	if landed, _ := zombie.TakeDamageExtra(1, Player{X: 3.5, Y: 70, Z: 0.5}, 0); !landed {
+	if hurt := zombie.TakeDamageExtra(1, Player{X: 3.5, Y: 70, Z: 0.5}, 0); !hurt.Accepted {
 		t.Fatal("the hit did not land")
 	}
 	if want := 0.3 - knockbackStrength; !closeEnough(zombie.VX, want) {
@@ -681,7 +681,7 @@ func TestAPlayersHitKnocksAMobLikeLivingEntityKnockback(t *testing.T) {
 func TestKnockbackResistanceScalesAMobsShove(t *testing.T) {
 	golem := NewMob(TypeIronGolem, 1, 0.5, 64, 0.5, 1)
 	golem.OnGround = true
-	if landed, _ := golem.TakeDamageExtra(1, Player{X: 3.5, Y: 64, Z: 0.5}, 0.5); !landed {
+	if hurt := golem.TakeDamageExtra(1, Player{X: 3.5, Y: 64, Z: 0.5}, 0.5); !hurt.Accepted {
 		t.Fatal("the hit did not land")
 	}
 	if golem.VX != 0 || golem.VZ != 0 || golem.VY != 0 {

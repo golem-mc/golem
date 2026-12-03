@@ -1,6 +1,7 @@
 package server
 
 import (
+	legacyrand "math/rand"
 	"math/rand/v2"
 	"slices"
 	"sync"
@@ -299,8 +300,16 @@ type mannequinHurt struct {
 	at                *[3]float64
 	x, y, z           float64
 	softened, died    bool
+	protection        *mannequinProtection
 	// dealt is the blow before armour, taken the health it removed.
 	dealt, taken float64
+}
+
+type mannequinProtection struct {
+	ent       *mannequinEntity
+	watchers  []uuid.UUID
+	equipment []byte
+	actions   []registry.ConsumeEffect
 }
 
 // hurtMannequinLocked changes the body; tellMannequinHurt sends after unlocking.
@@ -309,18 +318,30 @@ func (s *Server) hurtMannequinLocked(ent *mannequinEntity, amount float64, damag
 	if m.InvulnerableTo(damageType, creative) {
 		return mannequinHurt{}, false
 	}
-	before := m.Health
-	landed, softened, died := m.HurtBy(amount, damageType, damageType.InTag(registry.DamageTypeTagIDBypassesCooldown))
-	if !landed {
+	hurt := m.HurtBy(amount, damageType, damageType.InTag(registry.DamageTypeTagIDBypassesCooldown))
+	if !hurt.Landed {
 		return mannequinHurt{}, false
 	}
-	if !softened && shove != nil && !damageType.InTag(registry.DamageTypeTagIDNoKnockback) {
-		m.KnockbackFrom(shove.x, shove.z, 0.4)
-		m.KnockbackAlong(shove.yaw, shove.extra)
+	if !hurt.Softened && shove != nil && !damageType.InTag(registry.DamageTypeTagIDNoKnockback) {
+		scale := rules.KnockbackScale(m.Attributes)
+		m.KnockbackFrom(shove.x, shove.z, 0.4, scale)
+		m.KnockbackAlong(shove.yaw, shove.extra, scale)
+	}
+	fx := mannequinHurt{w: ent.w, id: m.ID, cause: causeID, direct: directID, typ: damageType, at: at, x: m.X, y: m.Y, z: m.Z,
+		softened: hurt.Softened, died: hurt.Died, dealt: amount, taken: hurt.Taken}
+	if saved := hurt.Protection; saved != nil {
+		syncMannequinEffects(ent)
+		watchers := trackedWatchers(ent.tracked)
+		var equipment []byte
+		if len(watchers) != 0 {
+			slots := mannequinEquipmentNow(m)
+			equipment = equipmentEntriesPayload(m.ID, slots[:], []int{saved.Slot})
+		}
+		fx.protection = &mannequinProtection{ent: ent, watchers: watchers, equipment: equipment, actions: saved.WorldActions}
 	}
 	// The tracking pass sends the health and a dying pose after the damage
 	// and death events.
-	return mannequinHurt{w: ent.w, id: m.ID, cause: causeID, direct: directID, typ: damageType, at: at, x: m.X, y: m.Y, z: m.Z, softened: softened, died: died, dealt: amount, taken: before - m.Health}, true
+	return fx, true
 }
 
 func (s *Server) tellMannequinHurt(fx mannequinHurt) {
@@ -338,11 +359,56 @@ func (s *Server) tellMannequinHurt(fx mannequinHurt) {
 			sound = registry.SoundEntityGenericDeath
 		}
 		// vanilla: LivingEntity.getVoicePitch
-		s.broadcastSoundID(fx.w, sound, protocol.SoundCategoryNeutral, fx.x, fx.y, fx.z, 1, (rand.Float32()-rand.Float32())*0.2+1)
+		// vanilla: LivingEntity.hurtServer; a save plays neither hurt nor death sound
+		if fx.protection == nil {
+			s.broadcastSoundID(fx.w, sound, protocol.SoundCategoryNeutral, fx.x, fx.y, fx.z, 1, (rand.Float32()-rand.Float32())*0.2+1)
+		}
+	}
+	if p := fx.protection; p != nil {
+		pos := player.Position{X: fx.x, Y: fx.y, Z: fx.z}
+		applyConsumeWorldEffects(p.actions, func(diameter float32, directional bool) {
+			pos = s.teleportProtectedMannequin(fx.w, p, pos, diameter, directional)
+		}, func(sound protocol.SoundHolder) {
+			s.playConsumeSound(fx.w, sound, protocol.SoundCategoryNeutral, pos.X, pos.Y, pos.Z)
+		})
+		if len(p.watchers) != 0 {
+			s.tellWatchers(fx.w, p.watchers, []outbound{
+				{id: protocol.IDPlayEntityEvent, data: entityEventPayload(fx.id, protocol.EntityStatusTotem)},
+				{id: protocol.IDPlayEntityEquipment, data: p.equipment},
+			})
+		}
 	}
 	if fx.died {
 		s.broadcastWorld(fx.w, protocol.IDPlayEntityEvent, entityEventPayload(fx.id, protocol.EntityStatusDeath))
 	}
+}
+
+// teleportProtectedMannequin finds a landing after the hurt lock opens.
+// vanilla: TeleportRandomlyConsumeEffect.apply
+func (s *Server) teleportProtectedMannequin(w *world.World, p *mannequinProtection, from player.Position, diameter float32, directional bool) player.Position {
+	x, y, z, ok := rules.RandomTeleport(w, from.X, from.Y, from.Z, diameter, legacyrand.New(legacyrand.NewSource(rand.Int64())))
+	if !ok {
+		return from
+	}
+	ent := p.ent
+	s.mannequinsMu.Lock()
+	m := ent.mannequin
+	if ent.w != w || m.Dead || m.Dying() || m.X != from.X || m.Y != from.Y || m.Z != from.Z {
+		s.mannequinsMu.Unlock()
+		return from
+	}
+	m.SetPos(x, y, z)
+	m.FallDistance, m.ImpulseContextResetGraceTime = 0, 0
+	mannequinTracker.markTeleportedLocked(s, ent)
+	s.mannequinsMu.Unlock()
+
+	s.tellWatchers(w, p.watchers, []outbound{
+		{id: protocol.IDPlayEntityEvent, data: entityEventPayload(m.ID, protocol.EntityStatusTeleportParticles)},
+	})
+	s.gameEvent(w, rules.GameEventTeleport, from.X, from.Y, from.Z, rules.GameEventContext{Mob: ent.uuid})
+	to := player.Position{X: x, Y: y, Z: z}
+	s.tellConsumeTeleport(w, from, to, directional)
+	return to
 }
 
 // mannequinByIDLocked is the live mannequin with the entity ID in w. The
@@ -535,10 +601,9 @@ func mannequinHeadPayload(id int32, yaw float32) []byte {
 	return b.Bytes()
 }
 
-// mannequinEquipmentNow returns held and worn equipment in wire-slot order;
-// slot 6 (body) stays empty.
+// mannequinEquipmentNow returns the equipment in wire-slot order.
 func mannequinEquipmentNow(m *entity.Mannequin) [protocol.EquipSaddle + 1]protocol.ItemStack {
-	return [protocol.EquipSaddle + 1]protocol.ItemStack{m.MainHand, m.OffHand, m.Worn[0], m.Worn[1], m.Worn[2], m.Worn[3], protocol.EquipSaddle: m.Saddle}
+	return [protocol.EquipSaddle + 1]protocol.ItemStack{m.MainHand, m.OffHand, m.Worn[0], m.Worn[1], m.Worn[2], m.Worn[3], protocol.EquipBody: m.Body, protocol.EquipSaddle: m.Saddle}
 }
 
 // nameMannequin gives a mannequin in reach the name of a name tag, reporting

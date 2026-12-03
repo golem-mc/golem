@@ -8,6 +8,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
+	"github.com/google/uuid"
 )
 
 // TypeEnderDragon is the multipart End boss.
@@ -248,13 +249,14 @@ func (m *Mob) DragonCrystalDestroyed(id int32, x, z float64, source *Player) (la
 	}
 	if m.dragon != nil && m.dragon.crystal == id {
 		m.AimDragonPart(DragonHead)
-		var id int32
+		var cause HurtSource
 		damageType := rules.DamageTypeExplosion
 		if source != nil {
-			id = source.EntityID
+			cause = HurtSource{ID: source.EntityID, UUID: source.UUID, Living: true, Player: true, Creative: source.Creative}
 			damageType = rules.DamageTypePlayerExplosion
 		}
-		landed, softened = m.hurtByDamage(10, damageType, id, source != nil, source != nil && source.Creative, x-m.X, z-m.Z)
+		hurt := m.hurtVia(10, damageType, cause, uuid.Nil, x-m.X, z-m.Z, nil)
+		landed, softened = hurt.Accepted, hurt.Softened
 		m.AimDragonPart(DragonBody)
 	}
 	return landed, softened
@@ -542,8 +544,8 @@ func (m *Mob) dragonAccepts(amount float64) bool {
 	return amount >= 0.01
 }
 
-func dragonHurtResult(accepted bool, landed, softened *bool) {
-	if accepted && !*landed {
-		*landed, *softened = true, true
+func dragonHurtResult(accepted bool, hurt *HurtResult) {
+	if accepted && !hurt.Accepted {
+		hurt.Accepted, hurt.Softened = true, true
 	}
 }

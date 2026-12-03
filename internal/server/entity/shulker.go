@@ -148,13 +148,13 @@ func (m *Mob) noteShulkerHurt() {
 // HurtByShulkerBullet is a bullet's blow. An open shulker it hits may
 // teleport and leave a copy behind.
 // vanilla: Shulker.hurtServer
-func (m *Mob) HurtByShulkerBullet(amount, flightVX, flightVZ float64, shooterID int32, shooterIsPlayer, shooterCreative bool, source ...*HitSource) (landed, softened bool) {
+func (m *Mob) HurtByShulkerBullet(amount, flightVX, flightVZ float64, shooter HurtSource, source *HitSource) HurtResult {
 	from := m.mobBox()
-	landed, softened = m.HurtByProjectile(amount, rules.DamageTypeMobProjectile, flightVX, flightVZ, shooterID, shooterIsPlayer, shooterCreative, source...)
-	if landed && m.IsShulker() && !m.shulker.teleport {
+	hurt := m.HurtByProjectile(amount, rules.DamageTypeMobProjectile, flightVX, flightVZ, shooter, source)
+	if hurt.Accepted && m.IsShulker() && !m.shulker.teleport {
 		m.shulker.split, m.shulker.splitFrom = true, from
 	}
-	return landed, softened
+	return hurt
 }
 
 // shulkerGoals is Shulker.registerGoals.

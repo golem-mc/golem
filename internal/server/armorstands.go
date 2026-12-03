@@ -264,7 +264,7 @@ func (s *Server) ramStand(r standRam) {
 	s.armorStandsMu.Lock()
 	defer s.armorStandsMu.Unlock()
 	if ent := s.armorStandByIDLocked(r.w, r.id); ent != nil && !ent.stand.Dead {
-		ent.stand.KnockbackAlong(r.yaw, r.push)
+		ent.stand.KnockbackAlong(r.yaw, r.push, standKnockbackScale(ent.stand))
 	}
 }
 
@@ -611,7 +611,7 @@ func (c *client) attackArmorStand(target int32) bool {
 		c.attackSound(soundAttackNoDamage)
 		return true
 	}
-	c.standBlowFeedback(held, victim.id, victim.loot, bx0, by0, bz0, bx1, by1, bz1)
+	c.standBlowFeedback(ent, held, victim.loot, bx0, by0, bz0, bx1, by1, bz1)
 	if outcome == entity.PunchBroke {
 		// A creative hand's punch leaves the burst and the sound behind
 		// but no drops; a survival break lays the item and the equipment.
@@ -636,14 +636,24 @@ func (c *client) attackArmorStand(target int32) bool {
 // standBlowFeedback plays a landed blow's knockback, sweep and sounds on a
 // stand; the swing packet spends the cooldown, and smashStand the smash.
 // vanilla: Player.attack
-func (c *client) standBlowFeedback(held protocol.ItemStack, standID int32, loot func() *rules.LootEntity, minX, minY, minZ, maxX, maxY, maxZ float64) {
+func (c *client) standBlowFeedback(ent *armorStandEntity, held protocol.ItemStack, loot func() *rules.LootEntity, minX, minY, minZ, maxX, maxY, maxZ float64) {
 	strength := rules.AttackStrengthScale(int(c.attackStrengthTicks.Load()), c.attackSpeed())
 	ctx := c.attackEnchContext(meleeDamageType(held), protocol.EntityTypeArmorStand, loot)
 	attackDamage := c.attackDamage()
 	plain := rules.AttackDamage(attackDamage, false, 1)
 	magic := (rules.EnchantedDamage(held, &ctx, plain) - plain) * strength
 	fx := c.blowFeedback(held, strength, c.canCriticalAttack(true), magic)
-	c.endSprintAfterKnockback(rules.AttackKnockback(rules.EnchantedKnockback(held, &ctx, c.attackKnockbackBase()), fx.Knockback))
+	knockback := rules.AttackKnockback(rules.EnchantedKnockback(held, &ctx, c.attackKnockbackBase()), fx.Knockback)
+	if knockback > 0 {
+		yaw := float64(c.player.Position().Yaw)
+		c.srv.armorStandsMu.Lock()
+		if !ent.stand.Dead {
+			ent.stand.KnockbackAlong(yaw, knockback, standKnockbackScale(ent.stand))
+		}
+		c.srv.armorStandsMu.Unlock()
+	}
+	c.endSprintAfterKnockback(knockback)
+	standID := ent.stand.ID
 	if fx.Sweep {
 		c.sweepHurt(c.theWorld(), held, attackDamage, standID, minX, minY, minZ, maxX, maxY, maxZ, strength)
 	}
@@ -684,7 +694,7 @@ func (c *client) sweepStands(yaw float64, reaches func(ent *armorStandEntity) bo
 		case entity.PunchShaken:
 			shaken = append(shaken, ent.stand.ID)
 			shakenAt = append(shakenAt, [3]float64{ent.stand.X, ent.stand.Y, ent.stand.Z})
-			ent.stand.KnockbackAlong(yaw, rules.SweepShove)
+			ent.stand.KnockbackAlong(yaw, rules.SweepShove, standKnockbackScale(ent.stand))
 		}
 	}
 	s.armorStandsMu.Unlock()
@@ -1272,4 +1282,12 @@ func (c *client) nameArmorStand(target int32, held protocol.ItemStack) bool {
 	s.armorStandsMu.Unlock()
 	s.broadcastWorld(c.theWorld(), protocol.IDPlayEntityMetadata, b.Bytes())
 	return true
+}
+
+// standKnockbackScale is what the stand's knockback resistance leaves of a shove.
+func standKnockbackScale(a *entity.ArmorStand) float64 {
+	if attrs := a.Attributes(); attrs != nil {
+		return rules.KnockbackScale(attrs)
+	}
+	return 1
 }

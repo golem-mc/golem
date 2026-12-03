@@ -178,6 +178,7 @@ type blastInputs struct {
 	// player.
 	causeCreative bool
 	causeIsPlayer bool
+	mobCause      entity.HurtSource
 }
 
 // blastEffects is what the steps under the bodies' locks leave for after
@@ -277,6 +278,7 @@ func (s *Server) blastInputs(b blast) blastInputs {
 	}
 	in.causeCreative = creativeClient(s.clients[b.causeUUID])
 	in.causeIsPlayer = s.clients[b.causeUUID] != nil
+	in.mobCause = entity.HurtSource{ID: b.causeID, UUID: b.causeUUID, Player: in.causeIsPlayer, Creative: in.causeCreative}
 	s.mu.RUnlock()
 	if b.sourceTeam != "" {
 		if t, ok := s.scoreboard.Team(b.sourceTeam); ok && !t.FriendlyFire {
@@ -364,6 +366,13 @@ func (s *Server) blastMobs(b blast, in *blastInputs, fx *blastEffects) {
 	var hurts []landed
 	s.mobsMu.Lock()
 	herd := s.herdOf(w)
+	if b.causeID != 0 {
+		owner, _ := s.mobByEntityIDAnyDimLocked(b.causeID)
+		in.mobCause.Living = in.causeIsPlayer || owner != nil || b.directLiving && b.directID == b.causeID
+		if owner != nil {
+			in.mobCause.UUID = owner.uuid
+		}
+	}
 	for _, m := range herd.herd {
 		// vanilla: ServerExplosion.hurtEntities leaves the source entity out
 		if b.directLiving && m.ID == b.directID {
@@ -395,7 +404,7 @@ func (s *Server) blastMobs(b blast, in *blastInputs, fx *blastEffects) {
 			damage = entity.ReflectedFireballDamage
 		}
 		healthBefore := m.Health
-		s.hurtByBlast(b, m, damage, hit.KX, hit.KY, hit.KZ, in.causeCreative)
+		s.hurtByBlast(b, m, damage, hit.KX, hit.KY, hit.KZ, in.mobCause)
 		if took := healthBefore - m.Health; took > 0 && b.causeID != 0 {
 			hurts = append(hurts, landed{herd.book[m], m.Type, damage, took})
 		}
@@ -1239,10 +1248,10 @@ func (s *Server) sendBlast(b blast, fx blastEffects) {
 
 // hurtByBlast hurts m by the blast, naming the removed exploder to the
 // damage listeners. The caller holds mobsMu, which guards pendingExploder.
-func (s *Server) hurtByBlast(b blast, m *entity.Mob, damage, kx, ky, kz float64, creative bool) {
+func (s *Server) hurtByBlast(b blast, m *entity.Mob, damage, kx, ky, kz float64, cause entity.HurtSource) {
 	s.pendingExploder = blastCause(b).exploder
 	defer func() { s.pendingExploder = nil }()
-	m.HurtByCausedBlast(damage, kx, ky, kz, b.damageType, creative, b.causeID != 0, b.causeID)
+	m.HurtByCausedBlast(damage, kx, ky, kz, b.damageType, cause)
 }
 
 // blastCause is the damage cause for a blast's hurt. No indirect source is
@@ -1469,7 +1478,7 @@ func (s *Server) blastDragon(b blast, in *blastInputs, m *entity.Mob, ent *mobEn
 		if !b.harmless {
 			m.AimDragonPart(part)
 			before := m.Health
-			s.hurtByBlast(b, m, hit.Damage, 0, 0, 0, in.causeCreative)
+			s.hurtByBlast(b, m, hit.Damage, 0, 0, 0, in.mobCause)
 			if took := before - m.Health; took > 0 && b.causeID != 0 {
 				// A part other than the head and neck takes the softened
 				// damage. vanilla: EnderDragon.hurt

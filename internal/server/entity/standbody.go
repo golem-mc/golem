@@ -30,10 +30,10 @@ func (s *StandBody) Push(vx, vy, vz float64) {
 
 // KnockbackAlong is LivingEntity.knockback along the attacker's yaw: halve
 // the old velocity, add the push along the facing, and lift a grounded
-// body, capped at 0.4. Bodies have no knockback resistance.
-// vanilla: LivingEntity.knockback, ArmorStand.createAttributes
-func (s *StandBody) KnockbackAlong(yaw, power float64) {
-	if power <= 0 {
+// body, capped at 0.4. scale is rules.KnockbackScale of the body's attributes.
+// vanilla: LivingEntity.knockback
+func (s *StandBody) KnockbackAlong(yaw, power, scale float64) {
+	if power *= scale; power <= 0 {
 		return
 	}
 	ux, uz := rules.KnockbackFacing(yaw)
@@ -49,8 +49,8 @@ func (s *StandBody) knockbackVelocity(ux, uz, power float64) {
 }
 
 // KnockbackFrom shoves the body away from a source position.
-func (s *StandBody) KnockbackFrom(x, z, power float64) {
-	if power <= 0 {
+func (s *StandBody) KnockbackFrom(x, z, power, scale float64) {
+	if power *= scale; power <= 0 {
 		return
 	}
 	dx, dz := x-s.X, z-s.Z
@@ -104,22 +104,22 @@ func (s *StandBody) settleVelocity() {
 
 // travel moves before applying gravity and drag, returning the landed fall distance.
 // vanilla: LivingEntity.travelInAir, travelInWater, travelInLava
-func (s *StandBody) travel(w World, box AABB, halfWidth, gravity float64) (landed float64) {
+func (s *StandBody) travel(w World, box AABB, halfWidth, baseGravity float64, slowFalling bool, lift float64, levitating bool) (landed float64) {
 	s.settleVelocity()
+	falling := s.VY <= 0
+	gravity := effectiveGravity(baseGravity, falling && slowFalling)
 
 	if s.water.height > 0 || s.lava.height > 0 {
 		s.OnGround, landed = s.move(w, box, halfWidth, gravity)
 		if s.water.height > 0 {
 			s.VX *= defaultWaterSlowDown
 			s.VZ *= defaultWaterSlowDown
-			s.VY *= 0.8
-			s.VY -= gravity / 16
+			s.VY = fluidFallVelocity(s.VY*0.8, gravity, falling)
 		} else {
 			if s.lava.height <= lavaShallowDepth {
 				s.VX *= 0.5
 				s.VZ *= 0.5
-				s.VY *= 0.8
-				s.VY -= gravity / 16
+				s.VY = fluidFallVelocity(s.VY*0.8, gravity, falling)
 			} else {
 				s.VX *= 0.5
 				s.VY *= 0.5
@@ -130,7 +130,13 @@ func (s *StandBody) travel(w World, box AABB, halfWidth, gravity float64) (lande
 	} else {
 		onGround := s.OnGround
 		s.OnGround, landed = s.move(w, box, halfWidth, gravity)
-		s.VY = (s.VY - gravity) * ArmorStandDrag
+		if levitating {
+			s.VY += (lift - s.VY) * 0.2
+		} else {
+			// A ceiling hit or bounce can change whether Slow Falling applies.
+			s.VY -= effectiveGravity(baseGravity, s.VY <= 0 && slowFalling)
+		}
+		s.VY *= ArmorStandDrag
 		g := ArmorStandAirDrag
 		if onGround {
 			g *= groundFrictionBelow(w, s.X, s.Y, s.Z, halfWidth)
@@ -197,4 +203,22 @@ func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64) (bool, f
 	s.VX *= f
 	s.VZ *= f
 	return onGround, bankFall(&s.FallDistance, startY, s.Y, onGround)
+}
+
+// vanilla: LivingEntity.getEffectiveGravity
+func effectiveGravity(baseGravity float64, slowFalling bool) float64 {
+	if slowFalling {
+		return math.Min(baseGravity, 0.01)
+	}
+	return baseGravity
+}
+
+// Keep a near-stationary fall from settling at the next tick's movement threshold.
+// vanilla: LivingEntity.getFluidFallingAdjustedMovement
+func fluidFallVelocity(vy, gravity float64, falling bool) float64 {
+	adjusted := vy - gravity/16
+	if gravity != 0 && falling && math.Abs(vy-0.005) >= 0.003 && math.Abs(adjusted) < 0.003 {
+		return -0.003
+	}
+	return adjusted
 }

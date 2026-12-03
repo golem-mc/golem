@@ -1,9 +1,10 @@
 package entity
 
 import (
-	"github.com/google/uuid"
-
+	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/nbt"
+	"github.com/golem-mc/golem/registry"
+	"github.com/google/uuid"
 )
 
 // hurtRef is an attacker kept by identity beside the entity ID the live state
@@ -21,6 +22,36 @@ func (r *hurtRef) note(id int32, who uuid.UUID) {
 	if who != uuid.Nil {
 		*r = hurtRef{id: id, uuid: who, ok: true}
 	}
+}
+
+// rememberHurtAttacker records the living cause of a landed blow.
+func (m *Mob) rememberHurtAttacker(damageType registry.DamageType, id int32, identity uuid.UUID) bool {
+	// A breeze's brain answers HURT_BY even for a wind charge.
+	// vanilla: LivingEntity.resolveMobResponsibleForDamage
+	if id == 0 || damageType.InTag(registry.DamageTypeTagIDNoAnger) ||
+		damageType == rules.DamageTypeWindCharge && m.Type != TypeBreeze && m.inTag(registry.EntityTypeTagIDNoAngerFromWindCharge) {
+		return false
+	}
+	m.setRetaliate(id)
+	m.grudge = hurtRef{id: id, uuid: identity, ok: identity != uuid.Nil}
+	return true
+}
+
+// HurtAttackerUUID is the identity retained for matching the saved attacker.
+func (m *Mob) HurtAttackerUUID() uuid.UUID { return m.grudge.uuid }
+
+// ResolveSquidAttacker refreshes a squid's saved or live grudge using the
+// world's living-entity indexes. The UUID survives a temporary unload.
+func (m *Mob) ResolveSquidAttacker(resolve func(uuid.UUID) (id int32, dead bool)) {
+	if !m.grudge.ok {
+		return
+	}
+	id, dead := resolve(m.grudge.uuid)
+	if dead || m.Age-m.lastAttackerAge > 100 {
+		m.grudge = hurtRef{}
+		id = 0
+	}
+	m.grudge.id, m.lastAttackerID, m.retaliate = id, id, id
 }
 
 // saveHurtBy writes the player credit and the last attacker.
@@ -72,6 +103,9 @@ func (m *Mob) learnHurtRefs(players []Player, others []*Mob) {
 				break
 			}
 		}
+	}
+	if m.is(TypeSquid) {
+		return
 	}
 	if m.grudge.ok && m.grudge.id == 0 {
 		for i := range players {

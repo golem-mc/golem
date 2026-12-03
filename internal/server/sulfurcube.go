@@ -6,6 +6,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
+	"github.com/google/uuid"
 )
 
 func (c *client) feedSulfurCube(ent *mobEntity, hand int32, held protocol.ItemStack) (bool, error) {
@@ -129,15 +130,20 @@ func sulfurCell(w *world.World, m *entity.Mob) sulfurPowerCell {
 	return sulfurPowerCell{w: w, x: rules.BlockOf(m.X), y: rules.BlockOf(m.Y), z: rules.BlockOf(m.Z)}
 }
 
-// readHerdInputs snapshots cube cells and dolphin treasure requests under the
-// mob lock, then resolves them with no lock held: physics may count bodies
-// under the mob lock.
+// readHerdInputs snapshots cube cells, dolphin treasure requests and squid
+// attacker identities, then looks up the other entities and blocks outside
+// the mob lock.
 func (s *Server) readHerdInputs(in *mobTickInputs) {
 	s.lockTick(&s.mobsMu)
 	for _, dim := range s.allDims() {
 		for _, m := range dim.mobs.herd {
 			if m.SulfurCanExplode() {
 				in.sulfurPower[sulfurCell(dim.w, m)] = false
+			}
+			if m.Type == entity.TypeSquid || m.Type == entity.TypeGlowSquid {
+				if id := m.HurtAttackerUUID(); id != uuid.Nil && in.hurtEntities[id].id == 0 {
+					in.hurtOwners[id] = 0
+				}
 			}
 			if m.DolphinNeedsTreasure() {
 				in.treasures = append(in.treasures, dolphinTreasureInput{w: dim.w, m: m, x: rules.BlockOf(m.X), y: rules.BlockOf(m.Y), z: rules.BlockOf(m.Z)})
@@ -149,6 +155,7 @@ func (s *Server) readHerdInputs(in *mobTickInputs) {
 		in.sulfurPower[cell] = s.physicsFor(cell.w).HasOwnOrNeighborSignal(cell.x, cell.y, cell.z)
 	}
 	s.resolveDolphinTreasure(in.treasures)
+	s.readLivingOwners(in.hurtOwners)
 }
 
 // dispenseSulfurBlock tries the cubes intersecting the dispenser's target cell.
