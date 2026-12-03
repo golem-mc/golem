@@ -395,7 +395,7 @@ func (s *Server) tick() {
 		s.setItemStepDeferral(true)
 		s.tickFallingBlocks()
 		s.setItemStepDeferral(false)
-		s.tickPhysics()
+		s.tickPhysics(nil)
 		s.setItemStepDeferral(true)
 		s.tickBolts()
 		s.setItemStepDeferral(false)

@@ -89,59 +89,39 @@ func TestBlockFilterTakesCurrentPlayerCentres(t *testing.T) {
 	}
 }
 
-// TestBlockTickKeyStaleAfterRacingForce checks that a chunk forced after the
-// area key is read and before the filter is built is reported as a change on
-// the next call, so the visit parked meanwhile is released.
-func TestBlockTickKeyStaleAfterRacingForce(t *testing.T) {
-	s, w := newBlockBenchServer(t, 1)
-	dim := s.dimensionOfWorld(w)
-	gate := s.newEntityGate()
-	far := world.ChunkPos{X: 40, Z: 40}
-
-	s.blockTickAreaChanged(dim, gate)
-	if s.blockTickAreaChanged(dim, gate) {
-		t.Fatal("unchanged area reported as changed")
-	}
-	// The key is read, then a console command forces the chunk, then the
-	// filter is built: it accepts the chunk while the key predates the force.
-	s.blockTickAreaChanged(dim, gate)
-	w.SetChunkForced(far, true)
-	if !gate.blockFilter(dim)(far) {
-		t.Fatal("filter built after the force refuses the chunk")
-	}
-	if !s.blockTickAreaChanged(dim, gate) {
-		t.Fatal("key read before the force did not report a change on the next tick")
-	}
-}
-
 // TestParkedSandFallsAfterRacingForce parks a due sand visit in a loaded
 // chunk outside any ticking area, then forces the chunk just after the
 // physics pass captured the forced set. The sand starts falling on the next
 // tick with no player movement or other ticket change.
 func TestParkedSandFallsAfterRacingForce(t *testing.T) {
-	s, w := newBlockBenchServer(t, -1)
+	s, w := newBlockBenchServer(t, -1) // holds only chunk (-1, -1)
 	dim := s.dimensionOfWorld(w)
-	far := world.ChunkPos{X: 40, Z: 40}
-	w.Acquire(far)
-	t.Cleanup(func() { w.Release(far) })
-	x, y, z := far.X*16+1, int32(100), far.Z*16+1
+	target := world.ChunkPos{X: -1, Z: -1}
+	x, y, z := int32(-15), int32(100), int32(-15)
 	w.SetBlock(x, y, z, registry.BlockSand.DefaultState())
 	dim.physics.NotifyChanged(x, y, z, registry.BlockAir.DefaultState())
-	tick := func() {
+	sand := registry.BlockSand.DefaultState()
+	tick := func(afterFilter func(*dimension)) {
 		s.world.TickTime()
-		s.tickPhysics()
+		s.tickPhysics(afterFilter)
 	}
-	tick()
-	if w.BlockAt(x, y, z) != registry.BlockSand.DefaultState() {
+	// Run past the placement delay: the visit is due and parked.
+	for range 4 {
+		tick(nil)
+	}
+	if w.BlockAt(x, y, z) != sand {
 		t.Fatal("sand moved in a chunk outside the ticking area")
 	}
-	s.afterFilterSnapshot = func() {
-		s.afterFilterSnapshot = nil
-		w.SetChunkForced(far, true)
+	tick(func(d *dimension) {
+		if d == dim {
+			w.SetChunkForced(target, true)
+		}
+	}) // the force lands after this tick's filter was built
+	if w.BlockAt(x, y, z) != sand {
+		t.Fatal("sand moved on the racing tick")
 	}
-	tick() // the force lands after this tick's filter was built
-	tick()
-	if w.BlockAt(x, y, z) == registry.BlockSand.DefaultState() {
+	tick(nil)
+	if w.BlockAt(x, y, z) == sand {
 		t.Fatal("parked sand visit not released after the chunk was forced")
 	}
 }

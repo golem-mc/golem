@@ -15,9 +15,6 @@ type entityGate struct {
 	// generation hold no simulation ticket).
 	centres map[*world.World][]world.ChunkPos
 	reach   int32
-	// afterSnapshot runs once a block filter has captured the forced set; a
-	// test forces a chunk there to race a console command against the build.
-	afterSnapshot func()
 }
 
 // newEntityGate reads the players' places, so it is built before any kind
@@ -31,7 +28,7 @@ func (s *Server) newEntityGate() entityGate {
 
 // newEntityGateOf is newEntityGate over a client list the caller already holds.
 func (s *Server) newEntityGateOf(clients []*client) entityGate {
-	g := entityGate{centres: make(map[*world.World][]world.ChunkPos, len(s.allDims())), reach: s.simulationDistance.Load(), afterSnapshot: s.afterFilterSnapshot}
+	g := entityGate{centres: make(map[*world.World][]world.ChunkPos, len(s.allDims())), reach: s.simulationDistance.Load()}
 	for _, c := range clients {
 		if c.player == nil || !c.simulates() {
 			continue
@@ -67,9 +64,6 @@ func entityTicksIn(w *world.World, centres []world.ChunkPos, reach int32, pos wo
 // world walks that hold w.mu, which ChunkForced would take again.
 func (g entityGate) blockFilter(dim *dimension) func(world.ChunkPos) bool {
 	w, forced, centres := dim.w, dim.forcedMembers(), g.centres[dim.w]
-	if g.afterSnapshot != nil {
-		g.afterSnapshot()
-	}
 	return func(pos world.ChunkPos) bool { return blockTicksIn(w, forced, centres, g.reach, pos) }
 }
 
