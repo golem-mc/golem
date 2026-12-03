@@ -481,7 +481,7 @@ func TestAnOldMapFileIsUpgradedOnLoad(t *testing.T) {
 	})
 	// checkBanners drops the marker of a banner missing from a loaded chunk, so
 	// the banner stands in a chunk nobody has loaded, within a scale-4 map.
-	_, connect := servertest.Start(t, cfg)
+	srv, connect := servertest.Start(t, cfg)
 	c := connect()
 	c.Login(name)
 	c.Configure()
@@ -503,15 +503,14 @@ func TestAnOldMapFileIsUpgradedOnLoad(t *testing.T) {
 		merge(data)
 	}
 	if len(updates) < 3 || len(updates[1].Icons) <= 2 {
-		for id, data := range c.Packets(servertest.JoinTimeout) {
+		servertest.HoldTicks(t, srv)
+		c.ReadTicks(srv, 10, func(id int32, data []byte) bool {
 			if id != protocol.IDPlayMapData {
-				continue
+				return false
 			}
 			merge(data)
-			if len(updates) == 3 && len(updates[1].Icons) > 2 {
-				break
-			}
-		}
+			return len(updates) == 3 && len(updates[1].Icons) > 2
+		})
 	}
 	for id := int32(1); id <= 3; id++ {
 		if u, ok := updates[id]; !ok || !bytes.Equal(u.Colours, colours) {
