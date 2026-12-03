@@ -6,27 +6,21 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The eyeblossom: the overworld's hour decides its openness, the random tick
-// and booked visits carry it there, and each flip wakes its kind in the box
-// around it.
-// vanilla: EyeblossomBlock, EyeblossomBlock$Type
-
-// eyeblossomOpen reads the tri-state attribute; default leaves flowers alone.
+// eyeblossomOpen reads the local tri-state attribute; default keeps the current form.
 // vanilla: EnvironmentAttributes.EYEBLOSSOM_OPEN, TriState.toBoolean
-func (w *World) eyeblossomOpen() (open, ok bool) {
-	v := w.environmentGlobal(envEyeblossomOpen)
+func (w *World) eyeblossomOpen(x, y, z int32) (open, ok bool) {
+	v := w.environmentAtBlock(envEyeblossomOpen, x, y, z)
 	return v == 1, v != -1
 }
 
-// eyeblossomFlip is the state the eyeblossom should have by the hour and
-// whether it differs, the gate tryChangingState opens with.
+// eyeblossomFlip returns the target state and whether it differs.
 // vanilla: EyeblossomBlock.tryChangingState
-func (p *Physics) eyeblossomFlip(state uint16) (uint16, bool) {
+func (p *Physics) eyeblossomFlip(x, y, z int32, state uint16) (uint16, bool) {
 	b := registry.BlockOf(state)
 	if int(state) >= registry.StateCount || (b != registry.BlockClosedEyeblossom && b != registry.BlockOpenEyeblossom) {
 		return state, false
 	}
-	open, ok := p.w.eyeblossomOpen()
+	open, ok := p.w.eyeblossomOpen(x, y, z)
 	if !ok {
 		return state, false
 	}
@@ -52,11 +46,11 @@ func eyeblossomOpenState(state uint16) bool {
 	return b == registry.BlockOpenEyeblossom || b == registry.BlockPottedOpenEyeblossom
 }
 
-// eyeblossomRandomTick flips by the hour with the long switch sound and books
+// eyeblossomRandomTick flips with the long switch sound and books
 // visits for its kind in the box around it.
 // vanilla: EyeblossomBlock.randomTick
 func (p *Physics) eyeblossomRandomTick(x, y, z int32, state uint16, changes *[]BlockChange) {
-	if next, flipped := p.eyeblossomFlip(state); flipped {
+	if next, flipped := p.eyeblossomFlip(x, y, z, state); flipped {
 		p.eyeblossomTakeState(x, y, z, state, next, true, changes)
 	}
 }
@@ -65,7 +59,7 @@ func (p *Physics) eyeblossomRandomTick(x, y, z int32, state uint16, changes *[]B
 // flip with the short switch sound.
 // vanilla: EyeblossomBlock.tick
 func (p *Physics) eyeblossomScheduledTick(x, y, z int32, state uint16, changes *[]BlockChange) {
-	if next, flipped := p.eyeblossomFlip(state); flipped {
+	if next, flipped := p.eyeblossomFlip(x, y, z, state); flipped {
 		p.eyeblossomTakeState(x, y, z, state, next, false, changes)
 	}
 }
@@ -144,11 +138,11 @@ func (p *Physics) eyeblossomTrail(x, y, z int32, state uint16) *TrailParticle {
 	}
 }
 
-// pottedEyeblossomRandomTick flips by the hour with the long sound and the
+// pottedEyeblossomRandomTick flips with the long sound and the
 // particle, without spreading.
 // vanilla: FlowerPotBlock.randomTick
 func (p *Physics) pottedEyeblossomRandomTick(x, y, z int32, state uint16, changes *[]BlockChange) {
-	open, ok := p.w.eyeblossomOpen()
+	open, ok := p.w.eyeblossomOpen(x, y, z)
 	if !ok || open == (registry.BlockOf(state) == registry.BlockPottedOpenEyeblossom) {
 		return
 	}

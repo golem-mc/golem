@@ -113,6 +113,16 @@ func (w *World) environmentGlobal(attribute envIndex) float32 {
 	return w.envValue(w.tickEnvLayers(attribute), "")
 }
 
+// environmentAtBlock reads a gameplay attribute at a block's own biome cell.
+func (w *World) environmentAtBlock(attribute envIndex, x, y, z int32) float32 {
+	l := w.tickEnvLayers(attribute)
+	biome := ""
+	if l.hasBiome {
+		biome = w.NoiseBiome(x, y, z).Name()
+	}
+	return w.envValue(l, biome)
+}
+
 func (w *World) tickEnvLayers(attribute envIndex) *envLayers {
 	if w.environment == nil {
 		l, _ := w.envLayers(tickEnvironmentNames[attribute])
