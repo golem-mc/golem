@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The respawn anchor: glowstone charging, the nether spawn point a charged
-// use sets, the blast elsewhere, the respawn spot, and each respawn's spent
-// charge.
-
 const (
 	anchorMaxCharges = rules.AnchorMaxCharges
 )
@@ -59,8 +55,7 @@ func (c *client) useRespawnAnchorCharge(hand, x, y, z int32) bool {
 	return true
 }
 
-// useRespawnAnchor is the anchor's use: charged, it sets the spawn in the
-// nether and explodes elsewhere; empty, it does nothing. A main-hand click
+// useRespawnAnchor sets the spawn or explodes when charged. A main-hand click
 // with glowstone in the off hand skips the anchor, leaving charging to the
 // off hand's click. vanilla: RespawnAnchorBlock.useItemOn, useWithoutItem
 func (c *client) useRespawnAnchor(hand, x, y, z int32) (bool, error) {
@@ -77,7 +72,7 @@ func (c *client) useRespawnAnchor(hand, x, y, z int32) (bool, error) {
 	// changes nothing, keeping a forced point and its angles.
 	// vanilla: RespawnAnchorBlock.useWithoutItem
 	switch rules.AnchorUse(charges, hand == protocol.HandMain,
-		!off.Empty() && off.ItemID == int32(registry.ItemGlowstone), w.RespawnAnchorWorks(), sameSpawn) {
+		!off.Empty() && off.ItemID == int32(registry.ItemGlowstone), w.RespawnAnchorWorks(x, y, z), sameSpawn) {
 	case rules.AnchorUsePass:
 		return false, nil
 	case rules.AnchorUseBlast:
@@ -102,8 +97,7 @@ func (c *client) useRespawnAnchor(hand, x, y, z int32) (bool, error) {
 	return true, nil
 }
 
-// blastAnchor removes a charged anchor and explodes at the hole, for a
-// charged use outside the nether; the anchor drops nothing.
+// blastAnchor removes a charged anchor and explodes at the hole without a drop.
 // vanilla: RespawnAnchorBlock.explode
 func (c *client) blastAnchor(w *world.World, x, y, z int32) {
 	state := w.BlockAt(x, y, z)
@@ -135,37 +129,18 @@ func (c *client) blastAnchor(w *world.World, x, y, z int32) {
 	c.srv.runExplosion(b)
 }
 
-// anchorAnswer is what a nether spawn point's block is for a respawn: an
-// anchor hosting the body, an anchor refusing, or not an anchor.
-type anchorAnswer uint8
-
-const (
-	anchorAbsent anchorAnswer = iota
-	anchorHosted
-	anchorRefused
-)
-
-// anchorRespawn resolves a spawn point at an anchor in w: the first free
-// cell around it, facing it, spending a charge when the respawn consumes
-// its block and the point is not forced. No charges, or no free cell,
-// refuses without spending.
+// anchorRespawn finds the first free cell around an anchor and spends a charge
+// for a consuming respawn at an unforced point.
 // vanilla: ServerPlayer.findRespawnAndUseSpawnBlock
-func (c *client) anchorRespawn(w *world.World, own *respawnPos, consume bool) (respawnPlacement, anchorAnswer) {
-	// Hold the chunks before reading the anchor: BlockAt reads air for an
-	// unloaded chunk, so an anchor unloaded by walking away would look gone.
-	// The walk reaches one cell out.
+func (c *client) anchorRespawn(w *world.World, own *respawnPos, state uint16, charges int, consume bool) (respawnPlacement, bool) {
+	if rules.AnchorRefusesRespawn(charges, own.forced) {
+		return respawnPlacement{}, false
+	}
 	release := holdChunksAround(w, own.pos.X, own.pos.Z, 1)
 	defer release()
-	state, charges, ok := anchorState(w, own.pos.X, own.pos.Y, own.pos.Z)
-	if !ok {
-		return respawnPlacement{}, anchorAbsent
-	}
-	if rules.AnchorRefusesRespawn(charges, own.forced) {
-		return respawnPlacement{}, anchorRefused
-	}
 	px, py, pz, found := rules.AnchorStandUpSpot(w, own.pos.X, own.pos.Y, own.pos.Z)
 	if !found {
-		return respawnPlacement{}, anchorRefused
+		return respawnPlacement{}, false
 	}
 	if consume && !own.forced {
 		if after, found := rules.AnchorWithCharges(state, charges-1); found {
@@ -173,11 +148,10 @@ func (c *client) anchorRespawn(w *world.World, own *respawnPos, consume bool) (r
 		}
 	}
 	return respawnPlacement{
-		x:   px,
-		y:   py,
-		z:   pz,
-		yaw: rules.LookAtYaw(px, py, pz, own.pos),
-	}, anchorHosted
+		x: px, y: py, z: pz,
+		yaw:   rules.LookAtYaw(px, py, pz, own.pos),
+		block: registry.BlockRespawnAnchor,
+	}, true
 }
 
 // anchorDepletePayload is the Sound Effect a respawn ends with while its

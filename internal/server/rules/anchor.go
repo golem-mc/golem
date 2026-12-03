@@ -102,8 +102,8 @@ func AnchorCanCharge(charges int, holdsGlowstone bool) bool {
 
 // AnchorUse decides a click on a charged anchor. A main-hand click with
 // glowstone in the off hand passes while not full, leaving the charge to
-// the off hand's click. Outside its dimensions it blasts; already the
-// player's point, it answers without change.
+// the off hand's click. A disallowed anchor blasts. Using the same point
+// preserves its settings.
 // vanilla: RespawnAnchorBlock.useItemOn, useWithoutItem
 func AnchorUse(charges int, mainHand, offHandGlowstone, works, sameSpawn bool) AnchorUseOutcome {
 	if mainHand && charges < AnchorMaxCharges && offHandGlowstone {
