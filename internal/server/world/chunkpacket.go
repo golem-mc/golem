@@ -16,7 +16,12 @@ type chunkPacketCache struct {
 	encoded, heightmaps, light, entities []byte
 	sky, block                           [lightSections]*[lightArrayLen]byte
 	entityGen                            uint64
-	ownGens                              []uint64
+	ownGens                              []blockEntityUpdateGen
+}
+
+type blockEntityUpdateGen struct {
+	key int64
+	gen uint64
 }
 
 func sameForm(a, b []byte) bool {
@@ -26,22 +31,14 @@ func sameForm(a, b []byte) bool {
 // ownUpdateGensMatch reports whether every UpdateTag-bearing modelled entity
 // in the chunk still has the useGen recorded in want. The caller holds w.mu
 // and has checked entityGen, so the set of entities is unchanged.
-func (c *Chunk) ownUpdateGensMatch(want []uint64) bool {
-	if len(want) == 0 {
-		return true
-	}
-	i := 0
-	for _, key := range c.entityOrder {
-		be := c.entities[key]
-		if be == nil || !kindHasUpdateTag(be.Kind) {
-			continue
-		}
-		if i >= len(want) || be.useGen.Load() != want[i] {
+func (c *Chunk) ownUpdateGensMatch(want []blockEntityUpdateGen) bool {
+	for _, entry := range want {
+		be := c.entities[entry.key]
+		if be == nil || be.useGen.Load() != entry.gen {
 			return false
 		}
-		i++
 	}
-	return i == len(want)
+	return true
 }
 
 // ChunkPacket returns a shared immutable Chunk Data and Update Light payload.
@@ -130,7 +127,10 @@ func (w *World) CachedChunkPacket(c *Chunk) *protocol.CachedPacket {
 		ownGens := c.packet.ownGens[:0]
 		for _, be := range own {
 			if kindHasUpdateTag(be.Kind) {
-				ownGens = append(ownGens, be.useGen.Load())
+				ownGens = append(ownGens, blockEntityUpdateGen{
+					key: entityKey(be.X, be.Y, be.Z),
+					gen: be.useGen.Load(),
+				})
 			}
 		}
 		if len(ownGens) == 0 {
