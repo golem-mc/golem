@@ -1794,6 +1794,20 @@ func (r *blockReader) conductor(x, y, z int32) bool {
 	return r.w.conductorState(x, y, z, r.at(x, y, z))
 }
 
+// SmallBlockBuffer holds a bounded block read by value so it can stay on the
+// caller's stack across an interface call.
+type SmallBlockBuffer [32]uint16
+
+// SmallBlocksIn reads a box in BlocksIn order if it fits in the buffer.
+func (w *World) SmallBlocksIn(x0, y0, z0, x1, y1, z1 int32) (buf SmallBlockBuffer, ok bool) {
+	nx, ny, nz := int(x1-x0+1), int(y1-y0+1), int(z1-z0+1)
+	if nx*ny*nz > len(buf) {
+		return buf, false
+	}
+	w.BlocksIn(x0, y0, z0, x1, y1, z1, buf[:])
+	return buf, true
+}
+
 // BlocksIn appends to buf[:0] every cell's state from (x0, y0, z0) to (x1, y1,
 // z1) inclusive, x outermost then y then z, air where unloaded: BlockAt over
 // the box under one read-lock hold, resolving each chunk and section once.
