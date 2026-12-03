@@ -12,7 +12,8 @@ import "github.com/golem-mc/golem/registry"
 const observerDelay = 2
 
 // observerTick flips powered, books the off edge if it just turned on, and
-// wakes the front either way.
+// wakes the front either way. The off edge is booked before waking the front
+// so it runs before same-delay ticks (such as comparators) the wake schedules.
 // vanilla: ObserverBlock.tick
 func (p *Physics) observerTick(x, y, z int32, state uint16, changes *[]BlockChange) {
 	powered := !registry.StatePowered(state)

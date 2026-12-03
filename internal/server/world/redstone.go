@@ -262,7 +262,7 @@ func (p *Physics) redstoneAfterRemoval(x, y, z int32, oldState uint16, byPiston,
 		}
 		bx, by, bz := pistonShift(x, y, z, blocklogic.Opposite(facingOfState(oldState)), 1)
 		if bs := p.w.BlockAt(bx, by, bz); pistonBlocks[registry.BlockOf(bs)] && registry.StateBool(bs, registry.PropExtended) {
-			p.set(bx, by, bz, airState, changes)
+			p.setBeforeShapes(bx, by, bz, airState, changes)
 			p.shapeUpdateNeighbors(bx, by, bz, changes)
 		}
 	case shelfBlocks[oldBlock]:
@@ -448,10 +448,9 @@ func (p *Physics) redstoneNeighborChanged(x, y, z int32, cur uint16, changes *[]
 		}
 	case reactTNT:
 		if p.hasNeighborSignal(x, y, z) && p.w.TNTExplodes() && !p.tntPrimeVetoed(x, y, z) {
-			// A flags-3 removal: p.set is the neighbour update, and the shape
-			// update is what a wire or door resting on the block reacts to.
+			// A wire or door resting on the block reacts to the shape pass.
 			// vanilla: TntBlock.neighborChanged
-			p.set(x, y, z, airState, changes)
+			p.setBeforeShapes(x, y, z, airState, changes)
 			p.shapeUpdateNeighbors(x, y, z, changes)
 			p.primeTNT(x, y, z)
 		}
@@ -687,6 +686,14 @@ func (p *Physics) shapeUpdateBody(x, y, z int32, d [3]int32, changes *[]BlockCha
 				p.schedulePriority(x, y, z, p.now+observerDelay, tickPriorityNormal)
 			}
 		}
+		return
+	}
+	if block.IsLeaves() {
+		from := [3]int32{x - d[0], y - d[1], z - d[2]}
+		if p.listens(HookPhysics) && p.physicsVetoed(x, y, z, from) {
+			return
+		}
+		p.leafShapeUpdate(x, y, z, state, p.w.BlockAt(from[0], from[1], from[2]))
 		return
 	}
 	if block == registry.BlockPistonHead {
@@ -942,7 +949,7 @@ func (p *Physics) breakWithDrop(x, y, z int32, changes *[]BlockChange) {
 	}
 	column := [2]uint16{p.w.BlockAt(x, y-1, z), p.w.BlockAt(x, y+1, z)}
 	before := len(*changes)
-	p.set(x, y, z, RemovalLeaves(state), changes)
+	p.setBeforeShapes(x, y, z, RemovalLeaves(state), changes)
 	if len(*changes) == before {
 		return // the write never landed; there is nothing to announce
 	}

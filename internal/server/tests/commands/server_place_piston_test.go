@@ -78,3 +78,56 @@ func TestPlaceTemplateWaterSourceFlows(t *testing.T) {
 	}
 	c.Disconnect()
 }
+
+// downAndWestPistonPairTemplate is the 4x4 door's contested piston pair: a
+// west-facing piston fed by an east-facing observer looking into air, and a
+// down-facing piston QC-powered via an up-facing sticky piston fed by an
+// east-facing observer whose watched neighbour is placed after it.
+func downAndWestPistonPairTemplate() nbt.Compound {
+	palette := nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
+		paletteEntry("minecraft:piston", map[string]string{"facing": "west", "extended": "false"}),
+		paletteEntry("minecraft:observer", map[string]string{"facing": "east", "powered": "false"}),
+		paletteEntry("minecraft:piston", map[string]string{"facing": "down", "extended": "false"}),
+		paletteEntry("minecraft:sticky_piston", map[string]string{"facing": "up", "extended": "false"}),
+		paletteEntry("minecraft:observer", map[string]string{"facing": "down", "powered": "false"}),
+	}}
+	blocks := nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
+		templateBlock(0, 2, 0, 0, nil),
+		templateBlock(1, 3, 0, 0, nil),
+		templateBlock(2, 1, 1, 0, nil),
+		templateBlock(3, 1, 2, 0, nil),
+		templateBlock(1, 2, 2, 0, nil),
+		templateBlock(4, 3, 2, 0, nil),
+	}}
+	return nbt.Compound{
+		"size": ints(4, 3, 1), "palette": palette, "blocks": blocks, "DataVersion": nbt.Int(4554),
+	}
+}
+
+// TestPlaceTemplateDownPistonFiresBeforeWestPiston checks that a template's
+// per-cell shape pass runs as each block is written, so an observer whose
+// watched neighbour lands later in the same template books its pulse ahead of
+// an earlier observer whose watched cell is air (booked in the post-placement
+// updateFromNeighbourShapes pass). At tick 2, the down-facing piston takes the
+// contested cell ahead of the west-facing piston, as on vanilla 26.3.
+// vanilla: StructureTemplate.placeInWorld, Level.setBlock
+func TestPlaceTemplateDownPistonFiresBeforeWestPiston(t *testing.T) {
+	t.Parallel()
+	srv, c := startPlaceWorldWith(t, map[string]nbt.Compound{"pair4x4": downAndWestPistonPairTemplate()})
+	servertest.HoldTicks(t, srv)
+
+	c.ChatCommand("place template test:pair4x4 10 70 10")
+	expectPlaced(t, c, "commands.place.template.success", "test:pair4x4", 10, 70, 10)
+
+	servertest.RunTicks(t, srv, 2)
+	if name, props := servertest.StateProps(srv.BlockAt(11, 71, 10)); name != "minecraft:piston" || props["extended"] != "true" {
+		t.Errorf("down piston at (1,1,0) = %s %v, want extended=true", name, props)
+	}
+	if name, props := servertest.StateProps(srv.BlockAt(12, 70, 10)); name != "minecraft:piston" || props["extended"] != "false" {
+		t.Errorf("west piston at (2,0,0) = %s %v, want extended=false", name, props)
+	}
+	if name, props := servertest.StateProps(srv.BlockAt(11, 70, 10)); name != "minecraft:moving_piston" || props["facing"] != "down" {
+		t.Errorf("contested cell at (1,0,0) = %s %v, want moving_piston[facing=down]", name, props)
+	}
+	c.Disconnect()
+}

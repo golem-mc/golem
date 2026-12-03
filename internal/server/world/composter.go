@@ -22,7 +22,7 @@ func (p *Physics) composterTick(x, y, z int32, state uint16, changes *[]BlockCha
 	old := p.w.BlockAt(x, y, z)
 	if next, ok := registry.WithInt(state, registry.PropLevel, 8); ok {
 		p.setClient(x, y, z, next, changes)
-		p.neighborUpdate(x, y, z, old, p.w.BlockAt(x, y, z), changes)
+		p.neighborUpdate(x, y, z, old, p.w.BlockAt(x, y, z), changes, wakeWithShapePass)
 		p.shapeUpdateNeighbors(x, y, z, changes)
 		p.effects = append(p.effects, Effect{SoundID: registry.SoundBlockComposterReady, X: x, Y: y, Z: z, Volume: 1, Pitch: 1})
 	}

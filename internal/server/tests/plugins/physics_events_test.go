@@ -231,6 +231,40 @@ func TestPluginBlockPhysicsCancelKeepsDoublePlant(t *testing.T) {
 	}
 }
 
+func TestPluginBlockPhysicsCancelKeepsLeafDistance(t *testing.T) {
+	t.Parallel()
+	for _, cancel := range []bool{false, true} {
+		events := 0
+		srv, _ := physicsScene(t, func(s plugin.Server) {
+			plugin.Listen(s, func(e *plugin.BlockPhysicsEvent) {
+				if e.Block.Pos == pos(6, 64, 0) && e.Source.Pos == pos(5, 64, 0) {
+					events++
+					e.SetCancelled(cancel)
+				}
+			})
+		})
+		leaves := stateOf(t, "minecraft:oak_leaves", map[string]string{"persistent": "true", "distance": "7"})
+		srv.SetBlock(5, 64, 0, leaves)
+		srv.SetBlock(6, 64, 0, leaves)
+		srv.SetBlockAndTell(4, 64, 0, registry.BlockOakLog.DefaultState())
+		srv.TickPhysics(1)
+		if got, _ := registry.StateInt(srv.BlockAt(5, 64, 0), registry.PropDistance); got != 1 {
+			t.Fatalf("cancel=%v: source leaf distance = %d, want 1", cancel, got)
+		}
+		if events != 1 {
+			t.Errorf("cancel=%v: %d events for the distance change, want 1", cancel, events)
+		}
+		srv.TickPhysics(1)
+		want := 2
+		if cancel {
+			want = 7
+		}
+		if got, _ := registry.StateInt(srv.BlockAt(6, 64, 0), registry.PropDistance); got != want {
+			t.Errorf("cancel=%v: adjacent leaf distance = %d, want %d", cancel, got, want)
+		}
+	}
+}
+
 // vanilla: RedStoneWireBlock.updatePowerStrength
 func TestPluginBlockRedstoneEditsPower(t *testing.T) {
 	t.Parallel()

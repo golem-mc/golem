@@ -174,7 +174,7 @@ func (p *Physics) copperOxidationTick(x, y, z int32, state uint16, changes *[]Bl
 	if !ok {
 		return
 	}
-	p.set(x, y, z, next, changes)
+	p.setBeforeShapes(x, y, z, next, changes)
 	// The flags-3 shape pass carries a door's other half and a chest's partner
 	// along.
 	p.shapeUpdateNeighbors(x, y, z, changes)

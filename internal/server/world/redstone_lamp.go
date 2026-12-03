@@ -52,9 +52,13 @@ func (p *Physics) copperBulbFlip(x, y, z int32, state uint16, changes *[]BlockCh
 		p.effects = append(p.effects, Effect{SoundID: sound, X: x, Y: y, Z: z, Volume: 1, Pitch: 1})
 	}
 	old := p.w.BlockAt(x, y, z)
-	p.setClientShaped(x, y, z, want, changes)
+	shaped := p.setClientShaped(x, y, z, want, changes)
 	if wake {
-		p.wakeNeighbors(x, y, z, old, p.w.BlockAt(x, y, z), changes)
+		mode := combinedUpdate
+		if shaped {
+			mode = wakeWithShapePass
+		}
+		p.wakeNeighbors(x, y, z, old, p.w.BlockAt(x, y, z), changes, mode)
 		p.analogOutputChanged(x, y, z, p.now)
 	}
 }

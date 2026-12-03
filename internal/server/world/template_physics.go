@@ -97,7 +97,7 @@ func (p *Physics) NotifyTemplateCell(x, y, z int32) ([]BlockChange, []Effect, []
 	}
 
 	state := p.w.BlockAt(x, y, z)
-	p.wakeNeighborsInOrder(x, y, z, state, state, &changes, updateNeighborOrder)
+	p.wakeNeighborsInOrder(x, y, z, state, state, &changes, combinedUpdate, updateNeighborOrder)
 	effects, primes := p.takeWake()
 	return changes, effects, primes
 }

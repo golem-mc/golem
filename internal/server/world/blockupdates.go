@@ -91,7 +91,7 @@ func (p *Physics) BlockSetShapes(x, y, z int32, old uint16, skipWire, clients bo
 			continue
 		}
 		n, e := len(changes), len(p.effects)
-		p.updateAsNeighborParts(nx, ny, nz, &changes, false, old, state, [3]int32{-d[0], -d[1], -d[2]}, false)
+		p.updateAsNeighborParts(nx, ny, nz, &changes, false, old, state, [3]int32{-d[0], -d[1], -d[2]}, shapeUpdateOnly)
 		p.shapeWriteVisibility(nx, ny, nz, changes[n:], p.effects[e:])
 		p.flaggedShapeUpdate(nx, ny, nz, d, &changes)
 	}
