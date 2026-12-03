@@ -37,3 +37,17 @@ func TestShapeOfTypeEnderDragonFight(t *testing.T) {
 		}
 	}
 }
+
+func TestShapeOfTypeOverworldCaves(t *testing.T) {
+	t.Parallel()
+	shape, err := ShapeOfType("minecraft:overworld_caves", nil)
+	if err != nil {
+		t.Fatalf("ShapeOfType(overworld_caves): %v", err)
+	}
+	w := NewCustomDimensionWorld(t.TempDir(), "pk:caves", shape, NewFlatGenerator())
+	t.Cleanup(func() { _ = w.Close() })
+	if !w.HasCeiling() || !w.HasSkyLight() || w.CanHaveWeather() {
+		t.Errorf("overworld_caves: ceiling=%v skyLight=%v canHaveWeather=%v, want true true false",
+			w.HasCeiling(), w.HasSkyLight(), w.CanHaveWeather())
+	}
+}
