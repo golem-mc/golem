@@ -232,7 +232,17 @@ func fixturePairing(ent *fixtureEntity) []outbound {
 
 // registerFixture puts a built fixture into the world and shows it to every
 // player in range.
-func (s *Server) registerFixture(ent *fixtureEntity) { fixtureTracker.register(s, ent) }
+func (s *Server) registerFixture(ent *fixtureEntity) {
+	if ent.vehicle != uuid.Nil {
+		s.mobsMu.Lock()
+		if mount, _ := s.mobByUUIDLocked(ent.vehicle, s.dimensionOfWorld(ent.w)); mount != nil && mount.w == ent.w {
+			// A loaded rider is already aboard when the mob ticks before the seat pass.
+			mount.mob.SetFixtureOccupied(true)
+		}
+		s.mobsMu.Unlock()
+	}
+	fixtureTracker.register(s, ent)
+}
 
 // killFixture discards a fixture and tells its watchers.
 func (s *Server) killFixture(ent *fixtureEntity) {
@@ -240,6 +250,7 @@ func (s *Server) killFixture(ent *fixtureEntity) {
 	s.removeFixtureLocked(ent)
 	riders := slices.Clone(ent.riders)
 	s.fixturesMu.Unlock()
+	s.releaseRemovedFixtureRider(ent)
 	ejectCushionRiders(riders)
 	s.broadcastWorld(ent.w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{ent.id}))
 }

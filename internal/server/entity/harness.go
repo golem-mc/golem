@@ -77,16 +77,37 @@ func (m *Mob) PlayerLeft() registry.Sound {
 		return registry.SoundNone
 	}
 	m.SetMetadataStillTimeout(happyGhastStillTicks)
-	if !m.isVehicle() {
-		m.home = homeState{}
+	if m.clearHappyGhastHomeAfterDismount() {
 		return registry.SoundEntityHappyGhastHarnessGogglesUp
 	}
 	return registry.SoundNone
 }
 
+// SetFixtureOccupied updates the happy ghast's fixture occupancy after a seat change.
+func (m *Mob) SetFixtureOccupied(occupied bool) {
+	if m.Type != TypeHappyGhast || m.fixtureOccupied == occupied {
+		return
+	}
+	m.fixtureOccupied = occupied
+	if !occupied {
+		m.clearHappyGhastHomeAfterDismount()
+	}
+}
+
+func (m *Mob) happyGhastHasPassengers() bool { return m.fixtureOccupied || m.isVehicle() }
+
+// vanilla: HappyGhast.removePassenger
+func (m *Mob) clearHappyGhastHomeAfterDismount() bool {
+	if m.Type != TypeHappyGhast || m.happyGhastHasPassengers() {
+		return false
+	}
+	m.home = homeState{}
+	return true
+}
+
 // vanilla: HappyGhast.checkRestriction, HappyGhast.getHappyGhastRestrictionRadius
 func (m *Mob) happyGhastHomeStep() {
-	if m.leashed() || m.isVehicle() {
+	if m.leashed() || m.happyGhastHasPassengers() {
 		return
 	}
 	radius := int32(32)

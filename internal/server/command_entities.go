@@ -1426,6 +1426,7 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		}
 		s.fixturesMu.Unlock()
 		if twin != nil {
+			s.releaseRemovedFixtureRider(ref)
 			from, oldID = ref.w, ref.id
 			register = func() { s.registerFixture(twin) }
 		}

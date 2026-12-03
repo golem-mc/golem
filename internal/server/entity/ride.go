@@ -93,9 +93,7 @@ func Dismount(vehicle, passenger *Mob) (ok bool) {
 			continue
 		}
 		vehicle.Passengers = append(vehicle.Passengers[:i], vehicle.Passengers[i+1:]...)
-		if vehicle.Type == TypeHappyGhast && !vehicle.isVehicle() {
-			vehicle.home = homeState{}
-		}
+		vehicle.clearHappyGhastHomeAfterDismount()
 		passenger.Vehicle = nil
 		passenger.RidesVehicle = false
 		return true
