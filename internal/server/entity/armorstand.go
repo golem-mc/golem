@@ -266,7 +266,13 @@ func (s *ArmorStand) Step(w World) []ArmorStandEvent {
 	} else {
 		wasOnGround, fell := s.OnGround, s.FallDistance
 		fx, fy, fz, ax, az = s.X, s.Y, s.Z, s.VX, s.VZ
-		s.LandedFall = s.travel(w, box, ArmorStandWidth/2*scale, ArmorStandGravity)
+		effects := s.AllEffects()
+		if rules.ResetsFall(effects) {
+			s.FallDistance = 0
+			fell = 0
+		}
+		gravity, lift := standGravity(s.attrs, effects, s.VY)
+		s.LandedFall = s.travel(w, box, ArmorStandWidth/2*scale, gravity, lift)
 		if !wasOnGround && fell > 0 && s.OnGround && s.locatedActive() {
 			events = append(events, ArmorStandEvent{Kind: ArmorStandLocated, X: s.X, Y: s.Y, Z: s.Z,
 				Level: LocatedMoved | LocatedLanded})

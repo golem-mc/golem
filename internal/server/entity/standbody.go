@@ -4,7 +4,10 @@ import (
 	"math"
 	"math/rand/v2"
 
+	"github.com/golem-mc/golem/internal/server/effect"
+	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/registry"
 )
 
 // StandBody is the shared LivingEntity travel state of armor stands and mannequins.
@@ -104,7 +107,8 @@ func (s *StandBody) settleVelocity() {
 
 // travel moves before applying gravity and drag, returning the landed fall distance.
 // vanilla: LivingEntity.travelInAir, travelInWater, travelInLava
-func (s *StandBody) travel(w World, box AABB, halfWidth, gravity float64) (landed float64) {
+// lift is Levitation's target rise, replacing gravity in the air branch when non-nil.
+func (s *StandBody) travel(w World, box AABB, halfWidth, gravity float64, lift *float64) (landed float64) {
 	s.settleVelocity()
 
 	if s.water.height > 0 || s.lava.height > 0 {
@@ -130,7 +134,12 @@ func (s *StandBody) travel(w World, box AABB, halfWidth, gravity float64) (lande
 	} else {
 		onGround := s.OnGround
 		s.OnGround, landed = s.move(w, box, halfWidth, gravity)
-		s.VY = (s.VY - gravity) * ArmorStandDrag
+		if lift != nil {
+			s.VY += (*lift - s.VY) * 0.2
+		} else {
+			s.VY -= gravity
+		}
+		s.VY *= ArmorStandDrag
 		g := ArmorStandAirDrag
 		if onGround {
 			g *= groundFrictionBelow(w, s.X, s.Y, s.Z, halfWidth)
@@ -198,4 +207,18 @@ func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64) (bool, f
 	s.VZ *= f
 	s.stuck = stuckIn(w, box, s.X, s.Y, s.Z, true, false, false, false)
 	return onGround, bankFall(&s.FallDistance, startY, s.Y, onGround)
+}
+
+// standGravity is the gravity attribute under Slow Falling's 0.01 cap while
+// the body is not rising, and Levitation's lift when active.
+// vanilla: LivingEntity.getEffectiveGravity, travelInAir
+func standGravity(attrs *player.Attributes, effects []effect.Instance, vy float64) (gravity float64, lift *float64) {
+	gravity = attrs.Value(registry.AttributeGravity)
+	if vy <= 0 && rules.HasSlowFalling(effects) {
+		gravity = math.Min(gravity, 0.01)
+	}
+	if l, ok := rules.LevitationLift(effects); ok {
+		lift = &l
+	}
+	return gravity, lift
 }
