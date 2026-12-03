@@ -16,13 +16,18 @@ func (s DimensionShape) Type() string  { return s.typ }
 func (s DimensionShape) MinY() int32   { return s.minY }
 func (s DimensionShape) Height() int32 { return s.height }
 
-// builtinShapes is each built-in dimension type's shape; overworld_caves
-// differs from the overworld only in what the client draws.
+// builtinShapes is each built-in dimension type's shape.
+// vanilla: data/minecraft/dimension_type/*.json
 var builtinShapes = map[string]dimensionShape{
 	DimensionType:               dimensionShapes[DimensionName],
-	"minecraft:overworld_caves": dimensionShapes[DimensionName],
+	"minecraft:overworld_caves": withCeiling(dimensionShapes[DimensionName]),
 	NetherType:                  dimensionShapes[NetherName],
 	EndType:                     dimensionShapes[EndName],
+}
+
+func withCeiling(s dimensionShape) dimensionShape {
+	s.ceiling = true
+	return s
 }
 
 // ShapeOfType reads a dimension type's shape: a built-in type's, or a pack
