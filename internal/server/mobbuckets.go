@@ -75,12 +75,16 @@ func (c *client) bucketMob(ent *mobEntity, hand int32) error {
 
 // releaseBucketMob spawns a bucket's mob with its saved data and reports whether
 // the item was a mob bucket.
-// vanilla: MobBucketItem.spawn
-func (s *Server) releaseBucketMob(dim *dimension, bucket protocol.ItemStack, x, y, z float64) bool {
+// vanilla: MobBucketItem.spawn, EntityType.create
+func (s *Server) releaseBucketMob(dim *dimension, bucket protocol.ItemStack, bx, by, bz int32) bool {
 	kind, ok := entity.BucketMobKind(registry.Item(bucket.ItemID))
 	if !ok {
 		return false
 	}
+	width, _ := entity.KindDims(kind)
+	x := float64(bx) + 0.5
+	y := float64(by) + dim.w.SpawnYOffset(bx, by, bz, false, width/2)
+	z := float64(bz) + 0.5
 	var sound registry.Sound
 	var volume, pitch float32
 	s.spawnMobArriving(dim, kind, x, y, z, 0, nil, false, "", false, func(ent *mobEntity) {
@@ -133,7 +137,7 @@ func (c *client) emptySulfurCubeBucket(hand int32, held protocol.ItemStack) bool
 	x, y, z := hit.X+offset[0], hit.Y+offset[1], hit.Z+offset[2]
 	c.srv.broadcastSoundIDExcept(w, c, registry.SoundItemBucketEmptySulfurCube, protocol.SoundCategoryNeutral,
 		float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1, 1)
-	c.srv.releaseBucketMob(c.dimension(), held, float64(x)+0.5, float64(y), float64(z)+0.5)
+	c.srv.releaseBucketMob(c.dimension(), held, x, y, z)
 	c.awardItemStat(registry.StatTypeUsed, held.ItemID, 1)
 	result := held
 	if c.player.GameMode() != protocol.GameModeCreative {
