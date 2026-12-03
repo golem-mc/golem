@@ -2,6 +2,7 @@ package tickrate
 
 import (
 	"testing"
+	"time"
 )
 
 // TestTickGatesOnFrozenStateAndSteps: the game runs until a freeze takes
@@ -187,5 +188,28 @@ func TestJavaTwoDecimals(t *testing.T) {
 		if got := javaTwoDecimals(c.in); got != c.want {
 			t.Errorf("javaTwoDecimals(%v) = %q, want %q", c.in, got, c.want)
 		}
+	}
+}
+
+func TestStepRequestedAtHoldsUntilASpentStep(t *testing.T) {
+	m := New()
+	if _, ok := m.StepRequestedAt(); ok {
+		t.Fatal("a running game has a step waiting")
+	}
+	m.SetFrozen(true)
+	before := time.Now()
+	m.Step(2)
+	at, ok := m.StepRequestedAt()
+	if !ok || at.Before(before) {
+		t.Fatalf("StepRequestedAt = %v, %v after Step", at, ok)
+	}
+	m.Tick()
+	if _, ok := m.StepRequestedAt(); ok {
+		t.Error("a spent step is still waiting")
+	}
+	m.Step(1)
+	m.StopStep()
+	if _, ok := m.StepRequestedAt(); ok {
+		t.Error("a stopped step is still waiting")
 	}
 }

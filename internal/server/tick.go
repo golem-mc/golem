@@ -231,6 +231,7 @@ func (s *Server) tickLoop(done, exited chan struct{}) {
 		s.nextTickNanos.Store(next.UnixNano())
 		// The sample send is outside the measured window: vanilla's
 		// tickTimesNanos covers tickServer alone.
+		next = s.holdStepTick(clock, next, done)
 		now := time.Now()
 		s.sendTickSamples(now)
 		start := time.Now()
@@ -245,6 +246,27 @@ func (s *Server) tickLoop(done, exited chan struct{}) {
 			s.tickRate.EndSprintTick(time.Now().UnixNano())
 		}
 	}
+}
+
+// holdStepTick keeps a freshly requested step tick a whole tick away from the
+// Step Tick packet, as in vanilla, where the command runs inside one tick and
+// the step in the next: a client runs its own step tick on the packet's
+// arrival, and a block event reaching it first would be animated one tick too
+// far. It returns the tick's start, moved by the wait.
+// vanilla: ServerTickRateManager.stepGameIfPaused
+func (s *Server) holdStepTick(clock tickClock, next time.Time, done <-chan struct{}) time.Time {
+	if _, real := clock.(wallClock); !real {
+		return next
+	}
+	at, ok := s.tickRate.StepRequestedAt()
+	if !ok {
+		return next
+	}
+	due := at.Add(time.Duration(s.tickRate.NanosPerTick()))
+	if wait := time.Until(due); wait > 0 && clock.Wait(due, done) {
+		return next.Add(wait)
+	}
+	return next
 }
 
 // waitForTick is clock.Wait for the next tick, which on a real clock runs
