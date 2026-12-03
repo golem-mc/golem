@@ -306,7 +306,12 @@ func (m *Mob) BuildAttributes(saved nbt.List) *player.Attributes {
 		a.Instance(registry.AttributeMovementSpeed)
 	}
 	if m.Size > 0 {
+		// vanilla: AbstractCubeMob.setSize, Slime.setSize, MagmaCube.setSize
 		a.Instance(registry.AttributeMaxHealth)
+		a.Instance(registry.AttributeMovementSpeed)
+		if m.Type != TypeSulfurCube {
+			a.Instance(registry.AttributeAttackDamage)
+		}
 		if m.Type == TypeMagmaCube {
 			a.Instance(registry.AttributeArmor)
 		}
@@ -341,8 +346,9 @@ func (m *Mob) BuildAttributes(saved nbt.List) *player.Attributes {
 	for _, sl := range m.equipmentSlots() {
 		applyEquipment(a, sl.stack, sl.name, &synthetic)
 	}
-	// vanilla: LivingEntity.detectEquipmentUpdates precedes removeFrost.
-	if !a.Instantiated(registry.AttributeMovementSpeed) {
+	// vanilla: LivingEntity.aiStep calls removeFrost after equipment updates;
+	// EnderDragon.aiStep replaces it.
+	if m.Type != TypeEnderDragon && !a.Instantiated(registry.AttributeMovementSpeed) {
 		a.Instance(registry.AttributeMovementSpeed)
 		synthetic = append(synthetic, registry.AttributeMovementSpeed)
 	}
@@ -377,9 +383,10 @@ func (m *Mob) syncPiglinBabySpeed(a *player.Attributes) {
 
 // NativeAttributeInstances reports whether the kind instantiates attributes
 // itself before any command touches the map.
-// vanilla: Rabbit.setVariant gets attack_damage on load and spawn,
-// Zombie.setBaby gets movement_speed
-func (m *Mob) NativeAttributeInstances() bool { return m.Type == TypeRabbit || m.is(TypeZombie) }
+// vanilla: Rabbit.setVariant, Zombie.setBaby, AbstractCubeMob.setSize
+func (m *Mob) NativeAttributeInstances() bool {
+	return m.Type == TypeRabbit || m.is(TypeZombie) || m.isCube()
+}
 
 // Ticked reports whether the body has run a tick.
 func (m *Mob) Ticked() bool { return m.ticked }
@@ -432,7 +439,7 @@ func (m *Mob) SyncSpeedModifiers(a *player.Attributes) {
 	if m.Type == TypeSulfurCube {
 		m.syncSulfurModifiers(a)
 	}
-	if m.TicksFrozen > 0 && !m.underfootAir {
+	if m.TicksFrozen > 0 && !m.underfootAir && m.Type != TypeEnderDragon {
 		a.AddModifier(registry.AttributeMovementSpeed, player.Modifier{ID: modFrost,
 			Amount: rules.FreezeSpeedAmount(m.TicksFrozen), Operation: registry.AttributeAddValue})
 	} else {

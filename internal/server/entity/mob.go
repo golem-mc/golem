@@ -2062,7 +2062,7 @@ type Mob struct {
 	// not entity-ticking. The server sets it each tick.
 	// vanilla: ServerLevel.tick (entityTickList, ChunkLevel.isEntityTicking)
 	Dormant bool
-	// ticked marks a body that has run a tick, which instantiates movement_speed.
+	// ticked allows first-tick attribute instances to be saved.
 	ticked bool
 
 	// The last hurt. hurtByPlayer is true for a player's swing, for the loot

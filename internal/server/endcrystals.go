@@ -560,7 +560,7 @@ func endCrystalTagAs(ent *endCrystalEntity, id string) *nbt.OrderedCompound {
 	tag := orderedEntityBaseTag(id, c.X, c.Y, c.Z, c.VX, c.VY, c.VZ, ent.look.yaw, ent.look.pitch, ent.uuid, false, ent.portal.Cooldown, 0, 0)
 	look := ent.look.dataOnly()
 	look.glowing = ent.look.glowing
-	putEntityOptions(tag, ent.custom, c.Silent, false, look, ent.tags)
+	putEntityOptions(tag, ent.custom, c.Silent, c.NoGravity, look, ent.tags)
 	tag.Set("fall_distance", nbt.Double(c.FallDistance))
 	tag.Set("Invulnerable", boolTag(c.Invulnerable))
 	if c.Beam != nil {
@@ -607,6 +607,7 @@ func applyEndCrystalTag(ent *endCrystalEntity, compound nbt.Compound) {
 	ent.tags.Reset(tagsOfTag(compound))
 	ent.crystal.Invulnerable = nbt.BoolField(compound, "Invulnerable")
 	ent.crystal.Silent = nbt.BoolField(compound, "Silent")
+	ent.crystal.NoGravity = nbt.BoolField(compound, "NoGravity")
 	ent.custom = customNameOfTag(compound)
 	ent.look = entityLookOf(compound)
 	showBottom, numeric := nbt.ByteField(compound, "ShowBottom")
