@@ -2,35 +2,10 @@ package world
 
 import "github.com/golem-mc/golem/registry"
 
-// ShulkerLidBlockedAt reports whether a block collides with the half block a
-// shulker box's lid swings through when it opens: the half of the cell in
-// front of its facing, shrunk by a millionth on every side. Entities are not
-// tested.
-// vanilla: ShulkerBoxBlock.canOpen, Shulker.getProgressDeltaAabb
-func (w *World) ShulkerLidBlockedAt(x, y, z int32, facing string) bool {
-	const deflate = 1e-6
-	cell := [3]float64{float64(x), float64(y), float64(z)}
-	lo := [3]float64{cell[0] + deflate, cell[1] + deflate, cell[2] + deflate}
-	hi := [3]float64{cell[0] + 1 - deflate, cell[1] + 1 - deflate, cell[2] + 1 - deflate}
-	axis, positive := 1, true
-	switch facing {
-	case "down":
-		positive = false
-	case "north":
-		axis, positive = 2, false
-	case "south":
-		axis = 2
-	case "west":
-		axis, positive = 0, false
-	case "east":
-		axis = 0
-	}
-	if positive {
-		lo[axis], hi[axis] = cell[axis]+1+deflate, cell[axis]+1.5-deflate
-	} else {
-		lo[axis], hi[axis] = cell[axis]-0.5+deflate, cell[axis]-deflate
-	}
-	return w.BoxCollides(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])
+// ShulkerLidClosedAt reports whether the lid is fully closed.
+func (w *World) ShulkerLidClosedAt(x, y, z int32) bool {
+	_, active := w.shulkerLidsOpen.Load([3]int32{x, y, z})
+	return !active
 }
 
 // IsShulkerBoxShape reports whether the state is a shulker box, whose
