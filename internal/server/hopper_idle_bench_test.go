@@ -45,6 +45,25 @@ func newBlockBenchServer(b testing.TB, chunks int32) (*Server, *world.World) {
 	return s, w
 }
 
+func holdBlockBenchChunks(b *testing.B, s *Server, w *world.World, chunks int32) {
+	b.Helper()
+	for x := range chunks {
+		for z := range chunks {
+			b.Cleanup(w.HoldEntityTicking(world.ChunkPos{X: x, Z: z}))
+		}
+	}
+
+	ticks := s.newEntityGate().blockFilter(w)
+	for x := range chunks {
+		for z := range chunks {
+			pos := world.ChunkPos{X: x, Z: z}
+			if !ticks(pos) {
+				b.Fatalf("fixture chunk %v is not eligible for block ticks", pos)
+			}
+		}
+	}
+}
+
 // BenchmarkEmptyHopperField measures a block entity pass over 1,024 enabled hoppers with air above.
 func BenchmarkEmptyHopperField(b *testing.B) {
 	s, w := newBlockBenchServer(b, 2)
@@ -75,11 +94,15 @@ func BenchmarkEmptyHopperField(b *testing.B) {
 // BenchmarkIdleHoppers is one block entity tick over 16384 hoppers with
 // nothing to move.
 func BenchmarkIdleHoppers(b *testing.B) {
-	const side = 128
+	const (
+		side        = 128
+		chunks      = side / 16
+		warmupTicks = 10
+	)
 	cobble, _ := registry.ItemID("minecraft:cobblestone")
 	y := int32(world.GroundLevel + 3)
 	build := func(b *testing.B, facing string, fill func(be *world.BlockEntity), above uint16, aboveKind world.BlockEntityKind) (*Server, *world.World, []*world.BlockEntity) {
-		s, w := newBlockBenchServer(b, side/16)
+		s, w := newBlockBenchServer(b, chunks)
 		state := registry.MustState("minecraft:hopper", map[string]string{"facing": facing, "enabled": "true"})
 		var bes []*world.BlockEntity
 		for x := range int32(side) {
@@ -101,14 +124,21 @@ func BenchmarkIdleHoppers(b *testing.B) {
 		w.FlushLighting()
 		return s, w, bes
 	}
-	run := func(b *testing.B, s *Server) {
+	run := func(b *testing.B, s *Server, afterWarmup func()) {
+		w := s.world
+		holdBlockBenchChunks(b, s, w, chunks)
 		// Settle cooldowns left by the first moves.
-		for range 10 {
+		for range warmupTicks {
+			w.TickTime()
 			s.tickBlockEntities()
+		}
+		if afterWarmup != nil {
+			afterWarmup()
 		}
 		b.ReportAllocs()
 		b.ResetTimer()
 		for range b.N {
+			w.TickTime()
 			s.tickBlockEntities()
 		}
 		b.StopTimer()
@@ -121,62 +151,94 @@ func BenchmarkIdleHoppers(b *testing.B) {
 	}
 	b.Run("empty", func(b *testing.B) {
 		s, _, _ := build(b, "down", nil, 0, world.KindNone)
-		run(b, s)
+		run(b, s, nil)
 	})
 	b.Run("empty_200_chest_carts", func(b *testing.B) {
 		s, w, _ := build(b, "down", nil, 0, world.KindNone)
 		for i := range 200 {
 			s.spawnMinecart(w, "minecraft:chest_minecart", float64(-20-i%10), float64(y), float64(-20-i/10))
 		}
-		run(b, s)
+		run(b, s, nil)
 	})
 	b.Run("empty_200_chest_boats", func(b *testing.B) {
 		s, w, _ := build(b, "down", nil, 0, world.KindNone)
 		for i := range 200 {
 			s.spawnBoat(w, "minecraft:oak_chest_boat", float64(-20-i%10), float64(y), float64(-20-i/10), 0, customName{})
 		}
-		run(b, s)
+		run(b, s, nil)
 	})
 	b.Run("cooling", func(b *testing.B) {
-		s, _, bes := build(b, "down", nil, 0, world.KindNone)
+		s, w, bes := build(b, "down", nil, 0, world.KindNone)
 		for _, be := range bes {
 			be.Cooldown = 1 << 30
 		}
-		run(b, s)
+		type cooldownSample struct {
+			hopper   *world.BlockEntity
+			cooldown int32
+		}
+		samples := make([]cooldownSample, 0, chunks*chunks)
+		for x := range int32(chunks) {
+			for z := range int32(chunks) {
+				be := w.BlockEntity(x*16, y, z*16)
+				if be == nil {
+					b.Fatalf("missing hopper in fixture chunk (%d, %d)", x, z)
+				}
+				samples = append(samples, cooldownSample{hopper: be, cooldown: be.Cooldown})
+			}
+		}
+		run(b, s, func() {
+			for _, sample := range samples {
+				be := sample.hopper
+				if got, want := be.Cooldown, sample.cooldown-warmupTicks; got != want {
+					b.Fatalf("hopper at (%d, %d) has cooldown %d after warmup, want %d", be.X, be.Z, got, want)
+				}
+			}
+			for _, be := range bes {
+				if be.Sleeping() {
+					b.Fatalf("cooling hopper at (%d, %d) slept after warmup", be.X, be.Z)
+				}
+			}
+		})
 	})
 	b.Run("disabled", func(b *testing.B) {
-		s, w, _ := build(b, "down", nil, 0, world.KindNone)
+		s, w, bes := build(b, "down", nil, 0, world.KindNone)
 		off := registry.MustState("minecraft:hopper", map[string]string{"facing": "down", "enabled": "false"})
 		for x := range int32(side) {
 			for z := range int32(side) {
 				w.SetBlock(x, y, z, off)
 			}
 		}
-		run(b, s)
+		run(b, s, func() {
+			for _, be := range bes {
+				if !be.Sleeping() {
+					b.Fatalf("disabled hopper at (%d, %d) did not sleep after warmup", be.X, be.Z)
+				}
+			}
+		})
 	})
 	b.Run("empty_1000items", func(b *testing.B) {
 		s, w, _ := build(b, "down", nil, 0, world.KindNone)
 		for i := range 1000 {
 			s.spawnItem(w, protocol.ItemStack{ItemID: cobble, Count: 1}, float64(-10-i%8), float64(y), float64(-10-i/8%8), 0, 0, 0, 0)
 		}
-		run(b, s)
+		run(b, s, nil)
 	})
 	b.Run("empty_under_stone", func(b *testing.B) {
 		s, _, _ := build(b, "down", nil, registry.MustState("minecraft:stone", nil), world.KindNone)
-		run(b, s)
+		run(b, s, nil)
 	})
 	b.Run("empty_under_empty_chest", func(b *testing.B) {
 		s, _, _ := build(b, "down", nil, registry.MustState("minecraft:barrel", nil), world.KindBarrel)
-		run(b, s)
+		run(b, s, nil)
 	})
 	b.Run("full_into_air", func(b *testing.B) {
 		s, _, _ := build(b, "down", full, 0, world.KindNone)
-		run(b, s)
+		run(b, s, nil)
 	})
 	b.Run("full_into_full_hopper", func(b *testing.B) {
 		// Rows facing east; the last column faces a wall of nothing.
 		s, _, _ := build(b, "east", full, 0, world.KindNone)
-		run(b, s)
+		run(b, s, nil)
 	})
 }
 
