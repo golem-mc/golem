@@ -76,13 +76,13 @@ func BenchmarkDoublePlantSurvives(b *testing.B) {
 }
 
 // BenchmarkNoteBlockAttack is a left-click on a note block under air: the
-// note's sound and block action.
+// note's game event and its sound with a block action.
 func BenchmarkNoteBlockAttack(b *testing.B) {
 	_, p := stateArgsWorld(b)
 	b.ReportAllocs()
 	for range b.N {
-		if _, effects := p.AttackBlock(3, GroundLevel, 3); len(effects) != 1 {
-			b.Fatalf("the note block played %d effects, want 1", len(effects))
+		if _, effects := p.AttackBlock(3, GroundLevel, 3); len(effects) != 2 {
+			b.Fatalf("the note block played %d effects, want 2", len(effects))
 		}
 	}
 }
@@ -93,8 +93,8 @@ func BenchmarkNoteBlockUse(b *testing.B) {
 	_, p := stateArgsWorld(b)
 	b.ReportAllocs()
 	for range b.N {
-		if used, _, effects, _ := p.UseBlock(3, GroundLevel, 3, ""); !used || len(effects) != 1 {
-			b.Fatalf("the note block's use answered %v with %d effects", used, len(effects))
+		if used, _, effects, _ := p.UseBlock(3, GroundLevel, 3, ""); !used || len(effects) != 2 {
+			b.Fatalf("the note block's use answered %v with %d effects, want true with 2 effects", used, len(effects))
 		}
 	}
 }
