@@ -796,6 +796,9 @@ func (s *Server) hullsByWorld() map[*world.World][]entity.AABB {
 func (s *Server) nearHullsByWorld() map[*world.World][]entity.AABB {
 	s.boatsMu.Lock()
 	defer s.boatsMu.Unlock()
+	if len(s.boats) == 0 {
+		return nil
+	}
 	if s.hullMap == nil {
 		s.hullMap = make(map[*world.World][]entity.AABB, len(s.allDims()))
 	}
@@ -817,7 +820,7 @@ func (s *Server) nearHullsByWorld() map[*world.World][]entity.AABB {
 // every vehicle.
 func eachVehicleNear[T any](dim *dimension, reach *chunkReach, list []T, ix *entity.ChunkIndex[T],
 	at func(T) (w *world.World, x, z float64, dead bool), yield func(T)) {
-	if len(reach.list) == 0 {
+	if len(list) == 0 || len(reach.list) == 0 {
 		return
 	}
 	if len(reach.list) > len(list) {
@@ -841,9 +844,26 @@ func eachVehicleNear[T any](dim *dimension, reach *chunkReach, list []T, ix *ent
 
 // readMobReach files the chunks each dimension's mobs can reach this tick.
 func (s *Server) readMobReach() {
+	s.boatsMu.Lock()
+	hasVehicles := len(s.boats) != 0
+	s.boatsMu.Unlock()
+	if !hasVehicles {
+		s.minecartsMu.Lock()
+		hasVehicles = len(s.minecarts) != 0
+		s.minecartsMu.Unlock()
+	}
+	dims := s.allDims()
+	if !hasVehicles {
+		// A vehicle can arrive before the consumers take their locks. An
+		// empty list keeps them from using the previous tick's reach.
+		for _, dim := range dims {
+			dim.reach.list = dim.reach.list[:0]
+		}
+		return
+	}
 	s.lockTick(&s.mobsMu)
 	defer s.unlockTick(&s.mobsMu)
-	for _, dim := range s.allDims() {
+	for _, dim := range dims {
 		dim.reach.reset()
 		for _, m := range dim.mobs.herd {
 			dim.reach.addBox(m.BlastBox())
