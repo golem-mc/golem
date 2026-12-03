@@ -13,10 +13,11 @@ type BlockReader interface {
 	BlockAt(x, y, z int32) uint16
 }
 
-// WireReader also accounts for conductors whose state depends on block entities.
+// WireReader accounts for conductors and support that depend on block entities.
 type WireReader interface {
 	BlockReader
 	ConductorAt(x, y, z int32) bool
+	SupportState(x, y, z int32, state uint16) uint16
 }
 
 // Horizontal face IDs in wire property order: north, south, east, west.
@@ -29,12 +30,19 @@ func wireConnectingSide(w WireReader, x, y, z int32, face int, canConnectUp bool
 	off := wireOffsets[face]
 	nx, nz := x+off[0], z+off[1]
 	side := w.BlockAt(nx, y, nz)
-	if canConnectUp && (registry.BlockOf(side).InGroup(registry.GroupTrapdoor) || WireCanSupport(side)) &&
-		WireConnectsTo(w.BlockAt(nx, y+1, nz), 0, false) {
-		if registry.FaceSturdy(side, Opposite(face), registry.SupportFull) {
-			return 2
+	if canConnectUp {
+		block := registry.BlockOf(side)
+		support := side
+		if block == registry.BlockMovingPiston {
+			support = w.SupportState(nx, y, nz, side)
 		}
-		return 1
+		if (block.InGroup(registry.GroupTrapdoor) || WireCanSupport(support)) &&
+			WireConnectsTo(w.BlockAt(nx, y+1, nz), 0, false) {
+			if registry.FaceSturdy(support, Opposite(face), registry.SupportFull) {
+				return 2
+			}
+			return 1
+		}
 	}
 	if WireConnectsTo(side, face, true) ||
 		!w.ConductorAt(nx, y, nz) && WireConnectsTo(w.BlockAt(nx, y-1, nz), 0, false) {
