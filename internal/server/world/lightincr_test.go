@@ -262,3 +262,30 @@ func TestRunIncreasesWithAbsentEmissionSource(t *testing.T) {
 		t.Fatalf("light at the loaded neighbour = %d, want 13", got)
 	}
 }
+
+func TestRunIncreasesWithSparseDirections(t *testing.T) {
+	t.Parallel()
+	source, east := newChunk(0, 0), newChunk(1, 0)
+	ctx := lightCtx{alone: source, extra: east}
+	source.lightSet(blockLayer, 15, 64, 8, 2)
+	source.lightSet(blockLayer, 15, 65, 8, 1)
+	var iq lightQueue
+	iq.push(15, 64, 8, 2, blockLayer|dirBit(dirUp)|dirBit(dirSouth)|dirBit(dirEast))
+	ctx.runIncreases(&iq)
+
+	for _, cell := range []struct {
+		x, y, z int32
+		want    uint8
+	}{
+		{15, 63, 8, 0}, // down is disabled
+		{15, 65, 8, 1}, // up was already lit
+		{15, 64, 7, 0}, // north is disabled
+		{15, 64, 9, 1}, // south takes the first increase
+		{14, 64, 8, 0}, // west is disabled
+		{16, 64, 8, 1}, // east continues across the chunk boundary
+	} {
+		if got := ctx.getLight(blockLayer, cell.x, cell.y, cell.z); got != cell.want {
+			t.Errorf("light at (%d,%d,%d) = %d, want %d", cell.x, cell.y, cell.z, got, cell.want)
+		}
+	}
+}

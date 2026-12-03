@@ -1,6 +1,7 @@
 package world
 
 import (
+	"math/bits"
 	"slices"
 
 	"github.com/golem-mc/golem/registry"
@@ -104,13 +105,13 @@ func dirBit(dir int32) int { return 2 << dir }
 
 type lightNeighbor struct{ dx, dy, dz, dir int32 }
 
-var lightNeighbors = [6]lightNeighbor{
-	{0, -1, 0, dirDown},
-	{0, 1, 0, dirUp},
-	{0, 0, -1, dirNorth},
-	{0, 0, 1, dirSouth},
-	{-1, 0, 0, dirWest},
-	{1, 0, 0, dirEast},
+var lightNeighbors = [dirCount]lightNeighbor{
+	dirDown:  {0, -1, 0, dirDown},
+	dirUp:    {0, 1, 0, dirUp},
+	dirNorth: {0, 0, -1, dirNorth},
+	dirSouth: {0, 0, 1, dirSouth},
+	dirWest:  {-1, 0, 0, dirWest},
+	dirEast:  {1, 0, 0, dirEast},
 }
 
 // relightCells restores the fixpoint after the cells changed, touching only
@@ -381,11 +382,13 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 		cx, cz := e.x>>4, e.z>>4
 		start := 0
 		if e.statePlusOne == 0 {
-			// Find the first neighbour that can gain light before reading the
-			// source block, then handle it here and resume after it.
-			for k, n := range lightNeighbors {
+			// Boundary and decrease seeds often enable just one direction.
+			// Visit enabled bits in neighbour order until the source block is needed.
+			for dirs := (e.layer & allDirs) >> 1; dirs != 0; dirs &= dirs - 1 {
+				k := bits.TrailingZeros8(dirs)
+				n := lightNeighbors[k]
 				nx, ny, nz := e.x+n.dx, e.y+n.dy, e.z+n.dz
-				if !contains(ny) || int(e.layer)&dirBit(n.dir) == 0 {
+				if !contains(ny) {
 					continue
 				}
 				c := source
