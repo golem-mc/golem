@@ -39,6 +39,8 @@ type shapedTerrain struct {
 	// fill and blocks are each section's, as section holds them.
 	fill   [sectionCount]uint16
 	blocks [sectionCount]*blockWords
+	// maxOceanFloorY bounds the frozen OCEAN_FLOOR_WG height of every column.
+	maxOceanFloorY int32
 	// wg caches the WORLD_SURFACE_WG and OCEAN_FLOOR_WG heights per column
 	// (x&15 | (z&15)<<4) as height-minY+1, 0 meaning not computed. Regions
 	// reading one frozen chunk share it through atomic loads and stores of
@@ -69,6 +71,7 @@ func (t *shapedTerrain) keep(c *Chunk, clone bool) {
 		}
 		t.blocks[i] = b
 	}
+	t.maxOceanFloorY = t.oceanFloorCeiling()
 }
 
 // restore gives c a copy of the terrain's blocks, as keep took them.
@@ -441,11 +444,15 @@ func (g *NetherGenerator) initNetherFeatures() {
 		return placementSurvives(r, g.brownMushroomState, p[0], p[1], p[2])
 	}
 	ore := func(state uint16, size int32) func(*decorRegion, [3]int32) {
-		cfg := &oreConfig{size: size, targets: []oreTarget{{func(s uint16, _ int32) bool { return netherrackOnly(s) }, state}}}
+		cfg := &oreConfig{size: size, targets: []oreTarget{{
+			test: func(_ *registry.BlockTagLookup, s uint16, _ int32) bool { return netherrackOnly(s) }, state: state,
+		}}}
 		return func(r *decorRegion, p [3]int32) { r.placeOre(p, cfg) }
 	}
 	scattered := func(size int32) func(*decorRegion, [3]int32) {
-		cfg := &oreConfig{size: size, discard: 1, targets: []oreTarget{{func(s uint16, _ int32) bool { return baseStone(s) }, g.ancientDebrisState}}}
+		cfg := &oreConfig{size: size, discard: 1, targets: []oreTarget{{
+			test: func(_ *registry.BlockTagLookup, s uint16, _ int32) bool { return baseStone(s) }, state: g.ancientDebrisState,
+		}}}
 		return func(r *decorRegion, p [3]int32) { r.placeScatteredOre(p, cfg) }
 	}
 	blobs := func(state uint16) func(*decorRegion, [3]int32) {

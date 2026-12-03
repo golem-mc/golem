@@ -132,6 +132,7 @@ func decodeTerrain(b []byte) (*shapedTerrain, error) {
 	if len(b) != 0 {
 		return nil, errColdTerrain
 	}
+	t.maxOceanFloorY = t.oceanFloorCeiling()
 	return t, nil
 }
 
