@@ -486,3 +486,35 @@ func BenchmarkFluidFlood(b *testing.B) {
 		b.StartTimer()
 	}
 }
+
+func BenchmarkSettledFluidColumn(b *testing.B) {
+	for _, tc := range []struct {
+		name  string
+		state uint16
+	}{
+		{name: "water", state: waterByLevel[8]},
+		{name: "lava", state: lavaByLevel[8]},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			w := newTestWorld(b, NewFlatGenerator())
+			b.Cleanup(func() { w.Close() })
+			w.Acquire(ChunkPos{})
+			const x, y, z = 8, 80, 8
+			w.SetBlock(x, y, z, tc.state)
+			w.SetBlock(x, y-1, z, tc.state)
+			w.SetBlock(x, y-2, z, stoneState)
+			w.FlushLighting()
+			p := NewPhysics(w)
+			fs := fluidHolding(tc.state)
+			var changes []BlockChange
+			p.spread(x, y, z, tc.state, fs, &changes)
+			b.ReportAllocs()
+			for b.Loop() {
+				p.spread(x, y, z, tc.state, fs, &changes)
+			}
+			if len(changes) != 0 {
+				b.Fatalf("spread wrote %d blocks, want none", len(changes))
+			}
+		})
+	}
+}
