@@ -34,8 +34,8 @@ func spawnBundle(c *servertest.Client) []int32 {
 	return nil
 }
 
-// TestEntitySpawnArrivesInOneBundle checks a body's spawn, state and
-// equipment arrive between two Bundle Delimiters.
+// TestEntitySpawnArrivesInOneBundle checks a body's spawn, metadata,
+// attributes and equipment arrive between two Bundle Delimiters.
 // vanilla: ServerEntity.addPairing
 func TestEntitySpawnArrivesInOneBundle(t *testing.T) {
 	t.Parallel()

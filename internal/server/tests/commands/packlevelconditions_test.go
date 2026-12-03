@@ -88,3 +88,69 @@ func TestPackConditionsReadWeatherTimeAndScores(t *testing.T) {
 	says(`execute if predicate {type:"minecraft:float_value_check",value:0.5,test:0.25}`, false)
 	says(`execute if predicate {type:"minecraft:enchantment_active_check",active:true}`, false)
 }
+
+// TestOverworldCavesStemHasNoWeather checks that a custom level stem using the
+// built-in minecraft:overworld_caves dimension type inherits its ceiling and
+// stays free of rain while the overworld is raining.
+// vanilla: Level.canHaveWeather, data/minecraft/dimension_type/overworld_caves.json
+func TestOverworldCavesStemHasNoWeather(t *testing.T) {
+	t.Cleanup(func() { registry.ApplyPackRegistries(nil) })
+	cfg := servertest.BlockTestConfig()
+	cfg.LevelName = t.TempDir()
+	dir := filepath.Join(cfg.LevelName, "datapacks", "caves")
+	writeFile(t, filepath.Join(dir, "pack.mcmeta"), `{"pack":{"description":"caves"}}`)
+	writeFile(t, filepath.Join(dir, "data/pk/dimension/caves.json"), `{"type":"minecraft:overworld_caves",
+		"generator":{"type":"minecraft:flat","settings":{"biome":"minecraft:plains",
+		"layers":[{"block":"minecraft:stone","height":1}]}}}`)
+
+	srv, c := servertest.Join(t, cfg, "Tester", servertest.OpsListing(t, "Tester"))
+	servertest.HoldTicks(t, srv)
+
+	c.ChatCommand("weather rain 100000")
+	servertest.FeedbackComponent(t, c)
+	servertest.DrainWeather(c, srv, 25)
+	if !srv.IsRaining() {
+		t.Fatal("overworld is not raining 25 ticks after /weather rain")
+	}
+
+	says := func(command string, want bool) {
+		t.Helper()
+		c.ChatCommand(command)
+		if want {
+			if got := c.ExpectPlay(protocol.IDPlayDisguisedChat); !bytes.Equal(got, sayPayloadForTest("Tester", "hi")) {
+				t.Errorf("%q said % X, want say hi", command, got)
+			}
+			return
+		}
+		if got := c.ExpectPlay(protocol.IDPlaySystemChat); !bytes.Equal(got, servertest.CommandErrorMessageForTest("commands.execute.conditional.fail")) {
+			t.Errorf("%q answered % X, want conditional failure", command, got)
+		}
+	}
+
+	says(`execute in minecraft:overworld if predicate {type:"minecraft:weather_check",raining:true} run say hi`, true)
+	says(`execute in pk:caves if predicate {type:"minecraft:weather_check",raining:true}`, false)
+	says(`execute in pk:caves if predicate {type:"minecraft:weather_check",raining:false} run say hi`, true)
+
+	// Entering pk:caves while the overworld is raining must not announce rain.
+	c.ChatCommand("execute in pk:caves run tp @s 0 1 0")
+	sawRain := false
+	if !c.ReadTicks(srv, 200, func(id int32, data []byte) bool {
+		if id == protocol.IDPlayGameEvent {
+			r := protocol.NewReader(data)
+			if ev := r.ReadU8(); ev == protocol.GameEventBeginRaining || ev == protocol.GameEventRainLevel {
+				sawRain = true
+			}
+			return false
+		}
+		if id != protocol.IDPlaySystemChat {
+			return false
+		}
+		got, ok := protocol.ReadText(protocol.NewReader(data))
+		return ok && got.Translate == "commands.teleport.success.location.single"
+	}) {
+		t.Fatal("no teleport feedback arrived")
+	}
+	if sawRain {
+		t.Error("entering pk:caves sent rain game event while overworld is raining")
+	}
+}

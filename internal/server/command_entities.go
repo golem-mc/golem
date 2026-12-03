@@ -747,7 +747,6 @@ func (e *entitySnapshot) SetItemIn(slot command.ItemSlot, stack protocol.ItemSta
 		}
 		old := ref.stand.StackOf(wire)
 		ref.stand.SetStack(wire, stack)
-		ref.stand.SyncEquipmentModifiers()
 		equipment := armorStandEquipment(ref)
 		w := ref.w
 		fx := equipFx{x: ref.stand.X, y: ref.stand.Y, z: ref.stand.Z, category: protocol.SoundCategoryNeutral,

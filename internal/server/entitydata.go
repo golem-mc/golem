@@ -1413,8 +1413,12 @@ func applyArmorStandFields(ent *armorStandEntity, compound nbt.Compound) {
 	ent.look = entityLookOf(compound)
 	if attrs, ok := nbt.Get[nbt.List](compound, "attributes"); ok {
 		stand.Attributes().Load(attrs)
-		stand.OnAttributeUpdated()
 	}
+	if equipment, named := nbt.Get[nbt.Compound](compound, "equipment"); named {
+		stand.MainHand, stand.OffHand, stand.Worn = heldEquipmentOf(equipment)
+	}
+	stand.SyncEquipmentModifiers()
+	stand.OnAttributeUpdated()
 	list, _ := nbt.Get[nbt.List](compound, "active_effects")
 	stand.RestoreEffects(effect.Decode(list))
 	stand.Absorption = max(0, float64(stand.AbsorptionAmount))
@@ -1445,10 +1449,6 @@ func applyArmorStandFields(ent *armorStandEntity, compound nbt.Compound) {
 				stand.Pose[part] = rotations
 			}
 		}
-	}
-	if equipment, named := nbt.Get[nbt.Compound](compound, "equipment"); named {
-		stand.MainHand, stand.OffHand, stand.Worn = heldEquipmentOf(equipment)
-		stand.SyncEquipmentModifiers()
 	}
 }
 

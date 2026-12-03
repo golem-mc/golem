@@ -662,7 +662,15 @@ func (s *ArmorStand) SetStack(slot int, stack protocol.ItemStack) {
 		s.OffHand = stack
 	case StandFeet, StandLegs, StandChest, StandHead:
 		s.Worn[slot-StandFeet] = stack
+	default:
+		return
 	}
+	s.SyncEquipmentModifiers()
+}
+
+// SyncEquipmentModifiers applies changed equipment to the effective attributes.
+func (s *ArmorStand) SyncEquipmentModifiers() {
+	syncEquipmentModifiers(s.attrs, livingEquipmentSlots(s.Worn, s.MainHand, s.OffHand), &s.attrWorn)
 }
 
 // StandSlotNames names the six wire slots the way the equipment compound

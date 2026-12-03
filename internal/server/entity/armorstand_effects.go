@@ -44,16 +44,8 @@ func (s *ArmorStand) SyncEffectAttributes() {
 	s.Health = min(s.Health, s.HealthCap())
 }
 
-// SyncEquipmentModifiers applies changed equipment to the attribute map; a
-// stand has no body or saddle slot.
-// vanilla: LivingEntity.collectEquipmentChanges, ArmorStand.canUseSlot
-func (s *ArmorStand) SyncEquipmentModifiers() {
-	syncEquipmentModifiers(s.attrs, livingEquipmentSlots(s.Worn, s.MainHand, s.OffHand), &s.attrWorn)
-}
-
 // vanilla: LivingEntity.tickEffects, LivingEntity.aiStep
 func (s *ArmorStand) tickEffects() {
-	s.SyncEquipmentModifiers()
 	s.age++
 	if s.age == 1 {
 		// LivingEntity.removeFrost instantiates movement_speed on the first tick.

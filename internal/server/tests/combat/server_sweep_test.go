@@ -282,9 +282,8 @@ func TestASweepSkipsACreativeBystander(t *testing.T) {
 }
 
 // TestASweepShakesTheArmorStandsBesideItsVictim plants two armor stands
-// beside the stricken cow and a third out of the sweep's reach, and holds
-// that the sweep punches the near two like a hand would — the shake event
-// on each — and leaves the far one alone.
+// beside the stricken cow and a third out of reach. The sweep shakes both
+// nearby stands and shoves the netherite stand less than the bare one.
 func TestASweepShakesTheArmorStandsBesideItsVictim(t *testing.T) {
 	t.Parallel()
 	f := newSweepFixture(t)
@@ -293,9 +292,10 @@ func TestASweepShakesTheArmorStandsBesideItsVictim(t *testing.T) {
 	f.ironSword(t)
 
 	f.srv.StopTick()
+	f.fencer.ChatCommand(`summon armor_stand 4.5 64 6.45 {equipment:{feet:{id:"netherite_boots"},legs:{id:"netherite_leggings"},chest:{id:"netherite_chestplate"},head:{id:"netherite_helmet"}}}`)
+	behind := f.fencer.ExpectArmorStandSpawn().EntityID
 	stricken := f.srv.SpawnMob("minecraft:cow", 4.5, 64, 5.5)
 	beside := f.srv.SpawnArmorStand(5.45, 64, 5.5)
-	behind := f.srv.SpawnArmorStand(4.5, 64, 6.45)
 	far := f.srv.SpawnArmorStand(9.5, 64, 5.5)
 	f.fencer.Settle()
 	f.watcher.Settle()
@@ -319,5 +319,14 @@ func TestASweepShakesTheArmorStandsBesideItsVictim(t *testing.T) {
 	}
 	if shaken[far] {
 		t.Error("the stand out of the sweep's reach was shaken")
+	}
+	vx, _, vz, ok := f.srv.ArmorStandVelocity(beside)
+	bare := math.Hypot(vx, vz)
+	if !ok || bare == 0 {
+		t.Fatalf("bare stand shove = %v, present = %t", bare, ok)
+	}
+	vx, _, vz, ok = f.srv.ArmorStandVelocity(behind)
+	if armored := math.Hypot(vx, vz); !ok || math.Abs(armored-0.6*bare) > 1e-6 {
+		t.Errorf("netherite stand shove = %v, present = %t, want %v", armored, ok, 0.6*bare)
 	}
 }

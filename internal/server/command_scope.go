@@ -1613,35 +1613,22 @@ func resetFillBlockEntity(s *Server, w *world.World, x, y, z int32, state uint16
 	w.EnsureBlockEntityForBlock(x, y, z)
 }
 
-// summonMob spawns a mob as /summon does: fresh UUID, not persistent, no
-// spawn checks. A tagged mob is not finalized, keeping the tag's colour and
-// age rather than the biome's, and its tag is read like a chunk's saved
-// mob. The error is command.ErrDuplicateUUID for a UUID already in the
-// dimension, another for an unsimulated kind; the snapshot is nil if the
-// herd no longer holds the mob.
+// summonMob loads a mob and finalizes it only if the command omitted the tag.
+// The snapshot is nil if the herd no longer holds the mob.
 func (ws worldScope) summonMob(kind string, x, y, z float64, tag nbt.Compound) (int32, *entitySnapshot, error) {
-	if !entity.KnownMobKind(entity.MobTypeOf(kind)) {
+	mobType := entity.MobTypeOf(kind)
+	if !entity.KnownMobKind(mobType) {
 		return 0, nil, errNotSimulated
 	}
 	s, dim := ws.srv, ws.in()
-	reason := ws.summonReason()
+	reason := spawnReasonCode(ws.summonReason())
 	var id int32
 	if tag == nil {
-		// A summon loads even an empty tag, so a bat reads BatFlags 0 and flies
-		// and OnGround starts false until the first travel lands the body.
-		// vanilla: SummonCommand.createEntity, Entity.load
-		id = s.spawnMobArriving(dim, entity.MobTypeOf(kind), x, y, z, 0, nil, false, "", true, func(ent *mobEntity) {
-			ent.spawnReason = spawnReasonCode(reason)
-			ent.mob.OnGround = false
-			if ent.mob.Type == entity.TypeBat {
-				ent.mob.SetMetadataResting(false)
-			}
-		})
-		ws.logSummon("mob summoned", "kind", kind, "x", x, "y", y, "z", z)
+		id = s.spawnBareSummonedMob(dim, mobType, x, y, z, reason)
 	} else {
 		var err error
-		id, err = s.spawnSummonedMobFacing(dim, entity.MobTypeOf(kind), x, y, z, tag, func(ent *mobEntity) {
-			ent.spawnReason = spawnReasonCode(reason)
+		id, err = s.spawnSummonedMobFacing(dim, mobType, x, y, z, tag, func(ent *mobEntity) {
+			ent.spawnReason = reason
 		})
 		if err != nil {
 			if errors.Is(err, errDuplicateUUID) {
@@ -1649,8 +1636,8 @@ func (ws worldScope) summonMob(kind string, x, y, z float64, tag nbt.Compound) (
 			}
 			return 0, nil, err
 		}
-		ws.logSummon("mob summoned", "kind", kind, "x", x, "y", y, "z", z)
 	}
+	ws.logSummon("mob summoned", "kind", kind, "x", x, "y", y, "z", z)
 	if id == 0 {
 		return 0, nil, errNotSimulated
 	}
