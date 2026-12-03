@@ -12,6 +12,10 @@ import (
 // signalThrough returns the weak signal the block delivers through its face d.
 // vanilla: BlockState.getSignal (direction turned around)
 func (p *Physics) signalThrough(x, y, z int32, state uint16, d int) int {
+	// Air has no signal and is no conductor.
+	if state == airState {
+		return 0
+	}
 	kind := signalKindOf(state)
 	var s int
 	switch kind {
