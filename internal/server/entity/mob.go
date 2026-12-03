@@ -2803,6 +2803,10 @@ const spawnDiceSalt = 0x2545F4914F6CDD1D
 // Mob's. The overworld creatures, the zombie family and the vindicator draw
 // from dice; the other kinds keep their own streams.
 func (m *Mob) finalizeSpawn(dice Dice, ctx rules.SpawnContext, group *SpawnGroup, local rules.LocalDifficulty, structure bool) {
+	// vanilla: CaveSpider.finalizeSpawn returns without calling super
+	if m.Type == TypeCaveSpider {
+		return
+	}
 	biome := ctx.Biome
 	if !structure && isRaiderType(m.Type) {
 		// vanilla: PatrollingMonster.finalizeSpawn, canBeLeader; the float is
@@ -3018,8 +3022,7 @@ const leftHandedOdds = 0.05
 // the follow_range bonus.
 const followSpawnSpread = 0.11485000000000001
 
-// finalizeMob is Mob.finalizeSpawn, the last step of every kind's: the
-// follow_range bonus (rolled only while the mob has none), then left-handedness.
+// finalizeMob rolls the shared follow_range bonus (when absent) and left-handedness.
 // vanilla: Mob.finalizeSpawn, RandomSource.triangle
 func (m *Mob) finalizeMob(dice Dice) {
 	if m.followSpawnBonus == 0 {

@@ -11,7 +11,7 @@ func BenchmarkSpawnMob(b *testing.B) {
 	for _, tc := range []struct {
 		name string
 		kind MobType
-	}{{"zombie", TypeZombie}, {"cow", TypeCow}, {"skeleton", TypeSkeleton}} {
+	}{{"zombie", TypeZombie}, {"cow", TypeCow}, {"skeleton", TypeSkeleton}, {"cave_spider", TypeCaveSpider}} {
 		b.Run(tc.name, func(b *testing.B) {
 			b.ReportAllocs()
 			for i := 0; i < b.N; i++ {
