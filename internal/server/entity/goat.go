@@ -4,7 +4,6 @@ import (
 	"math"
 	"slices"
 
-	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -157,6 +156,7 @@ func (m *Mob) finalizeGoat(dice Dice) {
 	m.longJump().cooldown = rollJumpGap(m, dice)
 	m.Goat.ram.cooldown = rollGoatGap(dice, false)
 	m.SetMetadataGoatScreaming(dice.NextDouble() < goatScreamingOdds)
+	m.ageBoundaryReached()
 	if !m.IsBaby() && float64(dice.NextFloat()) < goatUnihornOdds {
 		if dice.NextBoolean() {
 			m.SetMetadataGoatNoLeftHorn(true)
@@ -164,18 +164,6 @@ func (m *Mob) finalizeGoat(dice Dice) {
 			m.SetMetadataGoatNoRightHorn(true)
 		}
 	}
-}
-
-// vanilla: Goat.ageBoundaryReached
-func (m *Mob) syncGoatAttackDamage() {
-	if m.attrs == nil {
-		m.SetAttributes(m.BuildAttributes(nbt.List{}))
-	}
-	base := float64(goatAdultDamage)
-	if m.IsBaby() {
-		base = goatBabyDamage
-	}
-	m.attrs.SetBase(registry.AttributeAttackDamage, base)
 }
 
 // breedGoat is Goat.getBreedOffspring: the calf is screaming if the parent

@@ -93,7 +93,7 @@ func (it *Item) ThunderHit() bool {
 // a creeper is charged unless the caller asks to charge it itself (a
 // listener may refuse). It reports how the hurt went.
 // vanilla: Entity.thunderHit, Creeper.thunderHit
-func (m *Mob) ThunderHit(holdCharge bool, by CombustSource) (landed, softened bool) {
+func (m *Mob) ThunderHit(holdCharge bool, by CombustSource) HurtResult {
 	if m.Type == TypeTurtle {
 		// vanilla: Turtle.thunderHit, a blow that nothing survives
 		return m.HurtByWorld(math.MaxFloat32, rules.DamageTypeLightningBolt)
@@ -103,9 +103,9 @@ func (m *Mob) ThunderHit(holdCharge bool, by CombustSource) (landed, softened bo
 	if ignite {
 		m.IgniteForTicksBy(rules.LightningIgniteTicks, by)
 	}
-	landed, softened = m.HurtByWorld(rules.LightningDamage, rules.DamageTypeLightningBolt)
+	hurt := m.HurtByWorld(rules.LightningDamage, rules.DamageTypeLightningBolt)
 	if Family(m.Type) == TypeCreeper && !holdCharge {
 		m.SetMetadataPowered(true)
 	}
-	return landed, softened
+	return hurt
 }

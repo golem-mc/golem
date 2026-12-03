@@ -2,6 +2,9 @@ package mobs
 
 import (
 	"fmt"
+	"math"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -187,24 +190,16 @@ func TestASquidSquirtsInkAndFleesWhenHurt(t *testing.T) {
 
 func TestSquidHayLanding(t *testing.T) {
 	t.Parallel()
-	for _, kind := range []string{"squid", "glow_squid"} {
-		t.Run(kind, func(t *testing.T) {
+	for _, kind := range []registry.EntityType{registry.EntityTypeSquid, registry.EntityTypeGlowSquid} {
+		t.Run(kind.Name(), func(t *testing.T) {
 			srv, c := squidTests(t)
 			servertest.HoldTicks(t, srv)
 			c.ChatCommand("setblock 8 63 0 hay_block")
 			servertest.AwaitCommandFeedback(t, c, "commands.setblock.success", "8", "63", "0")
-			c.ChatCommand("summon " + kind + ` 8.5 75 0.5 {Tags:["haytest"],PersistenceRequired:1b}`)
-			servertest.AwaitSummonFeedback(t, c, "minecraft:"+kind, "entity.minecraft."+kind)
+			c.ChatCommand("summon " + kind.Name() + " 8.5 75 0.5 {PersistenceRequired:1b}")
+			squid := c.ExpectMobSpawn(int32(kind))
 			servertest.RunTicks(t, srv, 32)
-
-			c.ChatCommand("data get entity @e[type=" + kind + ",tag=haytest,limit=1] Health")
-			msg, ok := protocol.ReadText(protocol.NewReader(c.ExpectPlay(protocol.IDPlaySystemChat)))
-			if !ok || msg.Translate != "commands.data.entity.query" || len(msg.With) != 2 {
-				t.Fatalf("/data get Health returned %+v", msg)
-			}
-			if got := msg.With[1].Plain(); got != "9.0f" {
-				t.Errorf("health after an 11-block fall onto hay = %s, want 9.0f", got)
-			}
+			expectSquidData(t, c, squid, "Health", "9.0f")
 		})
 	}
 }
@@ -226,4 +221,161 @@ func TestSquidStalagmiteLanding(t *testing.T) {
 	if got := registry.DamageType(r.ReadVarInt() + 1); got != registry.DamageTypeStalagmite {
 		t.Errorf("landing damage type = %v, want stalagmite", got)
 	}
+}
+
+func expectSquidData(t *testing.T, c *servertest.Client, squid servertest.SpawnedMob, path, value string) {
+	t.Helper()
+	c.ChatCommand("data get entity " + squid.Uuid.String() + " " + path)
+	servertest.AwaitCommandFeedbackText(t, c, "commands.data.entity.query",
+		squidDisplay(squid), servertest.NBTArg(value))
+}
+
+func squidDisplay(squid servertest.SpawnedMob) protocol.Text {
+	kind := registry.EntityType(squid.TypeID).Name()
+	return servertest.EntityDisplayComponent(kind, "entity."+strings.Replace(kind, ":", ".", 1), squid.Uuid)
+}
+
+func expectSquidDamage(t *testing.T, c *servertest.Client, srv *server.Server, squid int32, damageType registry.DamageType) {
+	t.Helper()
+	if !c.ReadTicks(srv, 5, func(id int32, data []byte) bool {
+		if id != protocol.IDPlayDamageEvent {
+			return false
+		}
+		r := protocol.NewReader(data)
+		if r.ReadVarInt() != squid {
+			return false
+		}
+		if got := registry.DamageType(r.ReadVarInt() + 1); got != damageType || r.Err() != nil {
+			t.Errorf("damage type = %v, want %v (read error %v)", got, damageType, r.Err())
+		}
+		return true
+	}) {
+		t.Fatalf("no damage event for squid %d within 5 ticks", squid)
+	}
+}
+
+func TestSquidHurtWithoutAttackerRefuses(t *testing.T) {
+	t.Parallel()
+	srv, c := squidTests(t)
+	servertest.HoldTicks(t, srv)
+
+	squid := summonSquidSpawn(t, c, "minecraft:squid", protocol.EntityTypeSquid, pondCentreX, pondNorth, `{NoAI:1b,PersistenceRequired:1b}`)
+	damage := "damage " + squid.Uuid.String() + " 1"
+	c.ChatCommand(damage)
+	servertest.AwaitCommandError(t, c, "commands.damage.invulnerable")
+	expectSquidData(t, c, squid, "Health", "9.0f")
+
+	servertest.RunTicks(t, srv, 10)
+	c.Attack(squid.EntityID)
+	c.Settle()
+	servertest.RunTicks(t, srv, 10)
+	c.ChatCommand(damage)
+	servertest.AwaitCommandFeedbackText(t, c, "commands.damage.success", protocol.Text{Text: "1.0"}, squidDisplay(squid))
+
+	servertest.RunTicks(t, srv, 91)
+	c.ChatCommand(damage)
+	servertest.AwaitCommandError(t, c, "commands.damage.invulnerable")
+
+	servertest.RunTicks(t, srv, 10)
+	c.ChatCommand(`summon cow 8.5 64 -6.5 {NoAI:1b}`)
+	servertest.AwaitSummonFeedback(t, c, "minecraft:cow", "entity.minecraft.cow")
+	cow := c.ExpectMobSpawn(protocol.EntityTypeCow)
+	c.ChatCommand(damage + " generic by " + cow.Uuid.String())
+	servertest.AwaitCommandFeedbackText(t, c, "commands.damage.success", protocol.Text{Text: "1.0"}, squidDisplay(squid))
+
+	c.ChatCommand("kill " + cow.Uuid.String())
+	servertest.AwaitCommandFeedbackText(t, c, "commands.kill.success.single",
+		servertest.EntityDisplayComponent("minecraft:cow", "entity.minecraft.cow", cow.Uuid))
+	servertest.RunTicks(t, srv, 24)
+	c.ChatCommand(damage)
+	servertest.AwaitCommandError(t, c, "commands.damage.invulnerable")
+	expectSquidData(t, c, squid, "Health", "4.0f")
+}
+
+func TestGlowSquidDarkTicksRequireAttacker(t *testing.T) {
+	t.Parallel()
+	srv, c := squidTests(t)
+	servertest.HoldTicks(t, srv)
+
+	squid := summonSquidSpawn(t, c, "minecraft:glow_squid", protocol.EntityTypeGlowSquid, pondCentreX, pondNorth, `{NoAI:1b,PersistenceRequired:1b}`)
+	c.ChatCommand("damage " + squid.Uuid.String() + " 1")
+	servertest.AwaitCommandError(t, c, "commands.damage.invulnerable")
+	expectSquidData(t, c, squid, "DarkTicksRemaining", "0")
+
+	servertest.RunTicks(t, srv, 10)
+	c.Attack(squid.EntityID)
+	c.Settle()
+	expectSquidData(t, c, squid, "DarkTicksRemaining", "100")
+}
+
+func TestOwnerlessArrowDeflectsOffFreshSquid(t *testing.T) {
+	t.Parallel()
+	srv, c := squidTests(t)
+	servertest.HoldTicks(t, srv)
+
+	squid := summonSquidSpawn(t, c, "minecraft:squid", protocol.EntityTypeSquid, pondCentreX, pondNorth, `{NoAI:1b,PersistenceRequired:1b}`)
+	c.ChatCommand(`summon arrow 8.5 62.4 -6.0 {Motion:[0d,0d,1.0d],NoGravity:1b}`)
+	servertest.AwaitSummonFeedback(t, c, "minecraft:arrow", "entity.minecraft.arrow")
+	c.Settle()
+
+	expectSquidDamage(t, c, srv, squid.EntityID, registry.DamageTypeArrow)
+	expectSquidData(t, c, squid, "Health", "8.0f")
+
+	c.ChatCommand("data get entity @e[type=arrow,limit=1] Motion[2]")
+	msg, ok := protocol.ReadText(protocol.NewReader(c.ExpectPlay(protocol.IDPlaySystemChat)))
+	if !ok || msg.Translate != "commands.data.entity.query" || len(msg.With) != 2 {
+		t.Fatalf("/data get arrow Motion[2] returned %+v", msg)
+	}
+	motion := msg.With[1].Plain()
+	number, double := strings.CutSuffix(motion, "d")
+	z, err := strconv.ParseFloat(number, 64)
+	if !double || err != nil || math.IsNaN(z) || math.IsInf(z, 0) || z >= 0 {
+		t.Errorf("arrow Motion[2] = %q, want a finite negative double", motion)
+	}
+}
+
+func TestLightningHurtsFreshSquid(t *testing.T) {
+	t.Parallel()
+	srv, c := squidTests(t)
+	servertest.HoldTicks(t, srv)
+
+	squid := summonSquidSpawn(t, c, "minecraft:squid", protocol.EntityTypeSquid, pondCentreX, pondNorth, `{NoAI:1b,PersistenceRequired:1b}`)
+	c.ChatCommand(fmt.Sprintf("summon lightning_bolt %g %d %g", pondCentreX, pondY, pondNorth))
+	servertest.AwaitSummonFeedback(t, c, "minecraft:lightning_bolt", "entity.minecraft.lightning_bolt")
+
+	expectSquidDamage(t, c, srv, squid.EntityID, registry.DamageTypeLightningBolt)
+	expectSquidData(t, c, squid, "Health", "5.0f")
+}
+
+func TestPlayerOwnedTNTHurtDarkensGlowSquid(t *testing.T) {
+	t.Parallel()
+	srv, c := squidTests(t)
+	servertest.HoldTicks(t, srv)
+
+	squid := summonSquidSpawn(t, c, "minecraft:glow_squid", protocol.EntityTypeGlowSquid, pondCentreX, pondNorth, `{NoAI:1b,PersistenceRequired:1b}`)
+	if id := srv.SpawnPlayerTNT("Striker", pondCentreX, pondY, pondNorth-7, 1); id == 0 {
+		t.Fatal("player-owned TNT did not spawn")
+	}
+	c.Settle()
+	servertest.RunTicks(t, srv, 1)
+	expectSquidData(t, c, squid, "DarkTicksRemaining", "100")
+}
+
+func TestLivingLlamaSpitOwnerDarkensGlowSquid(t *testing.T) {
+	t.Parallel()
+	srv, c := squidTests(t)
+	servertest.HoldTicks(t, srv)
+
+	c.ChatCommand(`summon glow_squid 8.5 64 -4.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}`)
+	servertest.AwaitSummonFeedback(t, c, "minecraft:glow_squid", "entity.minecraft.glow_squid")
+	squid := c.ExpectMobSpawn(protocol.EntityTypeGlowSquid)
+	c.ChatCommand(`summon mannequin 1.5 64 -2.5 {UUID:[I;0,0,0,8],immovable:1b}`)
+	servertest.AwaitSummonFeedback(t, c, "minecraft:mannequin", "entity.minecraft.mannequin")
+	c.ChatCommand(`summon llama_spit 8.5 65.5 -4.5 {Owner:[I;0,0,0,8],Motion:[0.0,-1.0,0.0]}`)
+	servertest.AwaitSummonFeedback(t, c, "minecraft:llama_spit", "entity.minecraft.llama_spit")
+	servertest.RunTicks(t, srv, 1)
+	if health, ok := srv.MobHealth(squid.EntityID); !ok || health != 9 {
+		t.Fatalf("glow squid health after llama spit = %v (present %v), want 9", health, ok)
+	}
+	expectSquidData(t, c, squid, "DarkTicksRemaining", "100")
 }

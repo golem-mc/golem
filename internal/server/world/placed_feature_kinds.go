@@ -1,6 +1,7 @@
 package world
 
 import (
+	"math"
 	"strings"
 
 	"github.com/golem-mc/golem/internal/server/blocklogic"
@@ -21,7 +22,7 @@ func compileFeature(o jobj) featureFn {
 	switch jtype(o) {
 	case "simple_block":
 		jonly(cfg, "to_place", "schedule_tick")
-		tick, _ := cfg["schedule_tick"].(bool)
+		tick := cfg.flagOr("schedule_tick", false)
 		return simpleBlock(compileState(cfg["to_place"]), tick)
 	case "block_column":
 		return blockColumn(cfg)
@@ -76,8 +77,11 @@ func compileFeature(o jobj) featureFn {
 		return spikeFeature(cfg)
 	case "disk":
 		jonly(cfg, "half_height", "radius", "target", "state_provider")
+		if h := cfg.integer("half_height"); h < 0 || h > 4 {
+			modelFail("disk: half_height out of range")
+		}
 		c := diskConfig{
-			halfHeight: cfg.integer("half_height"), radius: compileInt(cfg["radius"]),
+			halfHeight: cfg.integer("half_height"), radius: compileIntIn(cfg["radius"], 0, 8),
 			target: compilePred(cfg["target"]), state: compileOptState(cfg["state_provider"]),
 		}
 		return func(r *decorRegion, p [3]int32) bool { return r.placeDisk(p, &c) }
@@ -221,6 +225,27 @@ func compileFeature(o jobj) featureFn {
 			r.placeSnowAndFreeze(featureClimate, p)
 			return true
 		}
+	case "blue_ice":
+		jonly(cfg)
+		return func(r *decorRegion, p [3]int32) bool { return r.placeBlueIce(p) }
+	case "monster_room":
+		jonly(cfg)
+		return func(r *decorRegion, p [3]int32) bool { return r.placeMonsterRoom(p) }
+	case "chorus_plant":
+		jonly(cfg)
+		return placeLiveChorus
+	case "underwater_magma":
+		return underwaterMagmaFeature(cfg)
+	case "replace_single_block":
+		return replaceSingleBlock(cfg)
+	case "fill_layer":
+		return fillLayerFeature(cfg)
+	case "geode":
+		return geodeFeature(cfg)
+	case "spring_feature":
+		return springFeature(cfg)
+	case "stepped_column_cluster":
+		return steppedColumnCluster(cfg)
 	case "no_op":
 		jonly(cfg)
 		return func(*decorRegion, [3]int32) bool { return true }
@@ -290,11 +315,11 @@ func blockColumn(cfg jobj) featureFn {
 	var layers []layer
 	for _, x := range cfg["layers"].([]any) {
 		l := jobjOf(x)
-		layers = append(layers, layer{compileInt(l["height"]), compileState(l["provider"])})
+		layers = append(layers, layer{compileIntIn(l["height"], 0, math.MaxInt32), compileState(l["provider"])})
 	}
 	dy := dirDelta[dirIndex(cfg["direction"].(string))][1]
 	allowed := compilePred(cfg["allowed_placement"])
-	tip, _ := cfg["prioritize_tip"].(bool)
+	tip := cfg.flag("prioritize_tip")
 	return func(r *decorRegion, p [3]int32) bool {
 		heights := make([]int32, len(layers))
 		var total int32
@@ -414,13 +439,13 @@ func multifaceGrowth(cfg jobj) featureFn {
 		m.chance = float32(cfg.num("chance_of_spreading"))
 	}
 	// vanilla: MultifaceGrowthConfiguration, Direction.Plane.HORIZONTAL order
-	if cfg.flag("can_place_on_ceiling") {
+	if cfg.flagOr("can_place_on_ceiling", false) {
 		m.dirs = append(m.dirs, dirUp)
 	}
-	if cfg.flag("can_place_on_floor") {
+	if cfg.flagOr("can_place_on_floor", false) {
 		m.dirs = append(m.dirs, dirDown)
 	}
-	if cfg.flag("can_place_on_wall") {
+	if cfg.flagOr("can_place_on_wall", false) {
 		m.dirs = append(m.dirs, dirNorth, dirEast, dirSouth, dirWest)
 	}
 	// search_range only repeats the same cell: vanilla's loop offsets from the
@@ -529,7 +554,7 @@ func randomNeighborSpread(cfg jobj) featureFn {
 	block := compileState(cfg["block"])
 	neighbors := compilePred(jobj{"type": "matching_blocks", "blocks": cfg["accepted_neighbors"]})
 	replace := compilePred(cfg["can_replace"])
-	attempts, xz, y := compileInt(cfg["attempts"]), compileInt(cfg["xz_offset"]), compileInt(cfg["y_offset"])
+	attempts, xz, y := compileIntIn(cfg["attempts"], 1, 3000), compileIntIn(cfg["xz_offset"], -16, 16), compileIntIn(cfg["y_offset"], -16, 16)
 	return func(r *decorRegion, p [3]int32) bool {
 		r.set(p[0], p[1], p[2], block(r, p))
 		for n := attempts(r.rng); n > 0; n-- {

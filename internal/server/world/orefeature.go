@@ -243,10 +243,10 @@ func compileOreConfig(cfg jobj, probe bool) *oreConfig {
 // compileOreRule reads the state and height tests used by ore target rules.
 // vanilla: RuleTest.CODEC, HeightMatchTest.test, AllOfTest.test, AnyOfTest.test
 func compileOreRule(o jobj) oreTarget {
-	switch jtype := o.str("predicate_type"); jtype {
+	switch jtype := registry.Qualify(o.str("predicate_type")); jtype {
 	case "minecraft:tag_match":
 		jonly(o, "predicate_type", "tag")
-		return oreTarget{tag: registry.BlockTagOf(o.str("tag"))}
+		return oreTarget{tag: registry.BlockTagOf(registry.Qualify(o.str("tag")))}
 	case "minecraft:height_match":
 		jonly(o, "predicate_type", "min_inclusive", "max_inclusive")
 		lo, hi := o.integer("min_inclusive"), o.integer("max_inclusive")
