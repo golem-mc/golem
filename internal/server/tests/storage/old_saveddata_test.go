@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/nbt"
 )
@@ -40,6 +41,7 @@ func TestOldWorldForcedChunksSurvive(t *testing.T) {
 // A raid running when a 1.21.4 world was saved comes back under the current
 // names. No village stands there, so it ends at once as a loss, and the bar
 // of the finished raid shows the player.
+// vanilla: Raid.tick, Raid.updatePlayers
 func TestOldWorldRaidSurvives(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -56,7 +58,11 @@ func TestOldWorldRaidSurvives(t *testing.T) {
 		}}},
 	})
 
-	srv, c := servertest.Join(t, cfg, "Hero")
+	// The join reader can discard the bar add if the raid ticks during chunk loading.
+	srv, c := servertest.Join(t, cfg, "Hero", func(srv *server.Server) {
+		servertest.FreezeUntilHeld(t, srv)
+	})
+	servertest.HoldTicks(t, srv)
 	raids := srv.Raids()
 	if len(raids) != 1 {
 		t.Fatalf("raids = %d, want the saved one", len(raids))
@@ -65,16 +71,15 @@ func TestOldWorldRaidSurvives(t *testing.T) {
 	if !r.Started || !r.Active || r.OmenLevel != 2 || r.Groups != 1 || r.X != 0 || r.Y != 70 || r.Z != 0 {
 		t.Errorf("raid = %+v, want the saved one", r)
 	}
-	var added bool
-	c.ReadTicks(srv, 40, func(id int32, data []byte) bool {
-		if id == protocol.IDPlayBossEvent {
-			rd := protocol.NewReader(data)
-			added = added || rd.ReadUUID() == r.BarWire && rd.ReadVarInt() == protocol.BossEventAdd
+	// The raid loses on the first tick and refreshes the bar after 20 celebration ticks.
+	if !c.ReadTicks(srv, 21, func(id int32, data []byte) bool {
+		if id != protocol.IDPlayBossEvent {
+			return false
 		}
-		return false
-	})
-	if !added {
-		t.Errorf("the player near the raid was not shown its bar")
+		rd := protocol.NewReader(data)
+		return rd.ReadUUID() == r.BarWire && rd.ReadVarInt() == protocol.BossEventAdd
+	}) {
+		t.Fatal("the player near the raid was not shown its bar within 21 ticks")
 	}
 }
 

@@ -231,7 +231,8 @@ func TestCaravanGridFindsAScaledLeadAcrossCells(t *testing.T) {
 		far.LeashHolderID = 99
 		herd = append(herd, far)
 	}
-	g := takePushGrid(len(herd), nil)
+	var scanned int
+	g := takePushGrid(len(herd), &scanned)
 	defer g.release()
 	g.build(herd)
 	for _, m := range herd {
@@ -239,7 +240,11 @@ func TestCaravanGridFindsAScaledLeadAcrossCells(t *testing.T) {
 	}
 	view := &tickView{w: newTestWorld(), others: herd}
 	if !(&caravanGoal{m: follower, speed: llamaCaravanSpeed}).CanStart(view) || follower.Horse.head != lead {
-		t.Error("the grid missed the scale-12 lead overlapping the search window")
+		t.Fatal("the search missed the scale-12 lead overlapping the search window")
+	}
+	// A whole-herd scan can find the same lead without visiting the grid.
+	if scanned != 2 {
+		t.Errorf("the grid visited %d entries, want only the follower and nearby lead", scanned)
 	}
 }
 
