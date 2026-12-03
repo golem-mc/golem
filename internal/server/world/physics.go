@@ -1803,13 +1803,21 @@ func (p *Physics) updateAsNeighborParts(x, y, z int32, changes *[]BlockChange, p
 func (p *Physics) updateAsNeighborBody(x, y, z int32, changes *[]BlockChange, placed bool, old, changed uint16, from [3]int32, mode neighborUpdateMode) {
 	neighbors := mode != shapeUpdateOnly
 	state := p.w.BlockAt(x, y, z)
-	p.bubbleWaterChanged(x, y, z, state)
+	if state == airState {
+		return
+	}
 	fs := fluidHolding(state)
 	if fs.kind != fluidNone && !fluidContainer(state) {
+		p.bubbleWaterChanged(x, y, z, state)
 		if fs.kind == fluidLava && !p.shouldSpreadLiquid(x, y, z, fs, changes) {
 			return
 		}
 		p.bookFluid(x, y, z, fs)
+		return
+	}
+	block := registry.BlockOf(state)
+	// Fluid containers may book a tick themselves after the support check.
+	if fs.kind == fluidNone && !currentBlockUpdateDispatch().neighbor[block] {
 		return
 	}
 	// A block's own placement leaves it standing (BlockInput.place keeps a
@@ -1824,7 +1832,6 @@ func (p *Physics) updateAsNeighborBody(x, y, z int32, changes *[]BlockChange, pl
 			return
 		}
 	}
-	block := registry.BlockOf(state)
 	// Tall seagrass holds water but inherits DoublePlantBlock.updateShape,
 	// which books no fluid tick.
 	if fs.kind != fluidNone && block != registry.BlockTallSeagrass {

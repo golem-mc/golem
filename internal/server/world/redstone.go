@@ -623,8 +623,17 @@ func (p *Physics) shapeUpdate(x, y, z int32, d [3]int32, changes *[]BlockChange)
 
 func (p *Physics) shapeUpdateBody(x, y, z int32, d [3]int32, changes *[]BlockChange) {
 	state := p.w.BlockAt(x, y, z)
+	if state == airState {
+		return
+	}
 	block := registry.BlockOf(state)
-	p.bubbleShapeUpdate(x, y, z, state, blocklogic.Opposite(directionOf(d)))
+	if block == registry.BlockWater || block == registry.BlockBubbleColumn {
+		p.bubbleShapeUpdate(x, y, z, state, blocklogic.Opposite(directionOf(d)))
+		return
+	}
+	if !currentBlockUpdateDispatch().shape[block] {
+		return
+	}
 	if block.IsCrossCollision() || block.IsWall() {
 		p.connectingShapeUpdate(x, y, z, d, state, block, changes)
 		return
