@@ -35,7 +35,7 @@ func TestCachedBlocksKeepExposure(t *testing.T) {
 
 // TestPrefilledBlocksKeepExposure checks concurrent reads from a prefilled box
 // match the underlying reader.
-func TestPrefilledBlocksKeepExposure(t *testing.T) {
+func TestExplosionExposureConcurrentPrefilledReads(t *testing.T) {
 	raw := scatterBlocks{seed: 7}
 	p := NewPrefilledBlocks(raw, -12, 52, -12, 13, 77, 13)
 	defer p.Release()
@@ -45,7 +45,7 @@ func TestPrefilledBlocksKeepExposure(t *testing.T) {
 	samples := make([]sample, 200)
 	for i := range samples {
 		x, y, z := rng.Float64()*20-10, 64+rng.Float64()*16-8, rng.Float64()*20-10
-		samples[i] = sample{x, y, z, ExplosionExposure(raw, x, y, z, x+0.98, y+0.98, z+0.98, 0.5, 64, 0.5)}
+		samples[i] = sample{x, y, z, ExplosionExposure(raw, x, y, z, x+0.98, y+0.98, z+0.98, 0.5, 64.5, 0.5)}
 	}
 
 	got := make([]float64, len(samples))
@@ -55,7 +55,7 @@ func TestPrefilledBlocksKeepExposure(t *testing.T) {
 		wg.Go(func() {
 			for i := start; i < end; i++ {
 				s := samples[i]
-				got[i] = ExplosionExposure(p, s.x, s.y, s.z, s.x+0.98, s.y+0.98, s.z+0.98, 0.5, 64, 0.5)
+				got[i] = ExplosionExposure(p, s.x, s.y, s.z, s.x+0.98, s.y+0.98, s.z+0.98, 0.5, 64.5, 0.5)
 			}
 		})
 	}
@@ -64,5 +64,73 @@ func TestPrefilledBlocksKeepExposure(t *testing.T) {
 		if got[i] != s.want {
 			t.Fatalf("sample %d at %v,%v,%v: prefilled %v, raw %v", i, s.x, s.y, s.z, got[i], s.want)
 		}
+	}
+}
+
+func TestExplosionExposurePrefilledLayers(t *testing.T) {
+	stone := registry.BlockStone.DefaultState()
+	water := registry.BlockWater.DefaultState()
+	blocks := stubBlocks{{0, -30, 0}: stone, {1, 49, 0}: stone, {1, 50, 0}: water}
+	p := NewPrefilledBlocks(blocks, 0, -30, 0, 3, 50, 1)
+	if p.solidCount != 2 || !p.hasSolidInY(-40, -30) || !p.hasSolidInY(49, 60) ||
+		p.hasSolidInY(-40, -31) || p.hasSolidInY(-29, 48) || p.hasSolidInY(50, 60) {
+		t.Errorf("unexpected solid layer summary (solid count %d)", p.solidCount)
+	}
+	p.Release()
+
+	p = NewPrefilledBlocks(stubBlocks{{1, 50, 0}: stone}, 0, -30, 0, 3, 50, 1)
+	defer p.Release()
+	if p.solidCount != 1 || p.hasSolidInY(-30, 49) || !p.hasSolidInY(50, 50) {
+		t.Errorf("unexpected solid layer summary after refill (solid count %d)", p.solidCount)
+	}
+}
+
+func TestExplosionExposurePrefilled(t *testing.T) {
+	stone := registry.BlockStone.DefaultState()
+	for _, tc := range []struct {
+		name   string
+		cell   [3]int32
+		center [3]float64
+		want   float64
+	}{
+		{"clear Y band", [3]int32{0, -1, 0}, [3]float64{1.25, 1.25, 1.25}, 1},
+		{"solid centre", [3]int32{1, 1, 1}, [3]float64{1.25, 1.25, 1.25}, 0},
+		{"edge tie misses centre cell", [3]int32{1, 1, 1}, [3]float64{1, 1, 1}, 1},
+		{"edge tie reaches below Y band", [3]int32{0, 0, 0}, [3]float64{1, 1, 1}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := NewPrefilledBlocks(stubBlocks{tc.cell: stone}, 0, -1, 0, 2, 1, 1)
+			defer p.Release()
+			x, y, z := tc.center[0], tc.center[1], tc.center[2]
+			if got := ExplosionExposure(p, 2.25, 1.5, 0.5, 2.25, 1.5, 0.5, x, y, z); got != tc.want {
+				t.Errorf("exposure = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestSightBlockedPrefilledEndpoints(t *testing.T) {
+	stone := registry.BlockStone.DefaultState()
+	blocks := stubBlocks{{-1, 0, 1}: stone, {2, 0, 0}: stone}
+	p := NewPrefilledBlocks(blocks, -1, 0, -1, 1, 0, 1)
+	defer p.Release()
+
+	for _, tc := range []struct {
+		name  string
+		start [2]float64
+		end   [2]float64
+		want  bool
+	}{
+		{"inside clear", [2]float64{-0.75, -0.75}, [2]float64{1.25, 1.25}, false},
+		{"inside blocked", [2]float64{-0.75, -0.75}, [2]float64{-0.75, 1.25}, true},
+		{"end outside", [2]float64{-0.75, 1.25}, [2]float64{-2.25, 1.25}, true},
+		{"start outside", [2]float64{-2.25, 1.25}, [2]float64{1.25, 1.25}, true},
+		{"outside stone counts as air", [2]float64{-0.75, 0.25}, [2]float64{2.25, 0.25}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := sightBlocked(p, tc.start[0], 0.5, tc.start[1], tc.end[0], 0.5, tc.end[1]); got != tc.want {
+				t.Errorf("blocked = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

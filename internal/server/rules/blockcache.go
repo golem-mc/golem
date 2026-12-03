@@ -2,6 +2,7 @@ package rules
 
 import (
 	"math"
+	"slices"
 	"sync"
 
 	"github.com/golem-mc/golem/registry"
@@ -65,6 +66,8 @@ type PrefilledBlocks struct {
 	sx, sy, sz int32
 	states     []uint16
 	solid      []bool
+	solidY     []bool
+	solidCount int
 }
 
 var prefilledBlocksPool = sync.Pool{New: func() any { return new(PrefilledBlocks) }}
@@ -84,18 +87,31 @@ func NewPrefilledBlocks(r BlockReader, minX, minY, minZ, maxX, maxY, maxZ int32)
 		p.states = p.states[:n]
 		p.solid = p.solid[:n]
 	}
+	if cap(p.solidY) < int(sy) {
+		p.solidY = make([]bool, sy)
+	} else {
+		p.solidY = p.solidY[:sy]
+	}
+	p.solidCount = 0
 	i := 0
 	for dy := range sy {
 		y := minY + dy
+		layerSolids := 0
 		for dz := range sz {
 			z := minZ + dz
 			for dx := range sx {
 				state := r.BlockAt(minX+dx, y, z)
 				p.states[i] = state
-				p.solid[i] = sightSolid(state)
+				solid := sightSolid(state)
+				p.solid[i] = solid
+				if solid {
+					layerSolids++
+				}
 				i++
 			}
 		}
+		p.solidY[dy] = layerSolids != 0
+		p.solidCount += layerSolids
 	}
 	return p
 }
@@ -109,19 +125,29 @@ func (p *PrefilledBlocks) Release() {
 
 // BlockAt reads a cell from the prefilled box, returning air outside it.
 func (p *PrefilledBlocks) BlockAt(x, y, z int32) uint16 {
-	dx, dy, dz := x-p.ox, y-p.oy, z-p.oz
-	if uint32(dx) >= uint32(p.sx) || uint32(dy) >= uint32(p.sy) || uint32(dz) >= uint32(p.sz) {
+	if !p.containsCell(x, y, z) {
 		return 0
 	}
-	return p.states[(dy*p.sz+dz)*p.sx+dx]
+	return p.states[p.cellIndex(x, y, z)]
 }
 
 func (p *PrefilledBlocks) solidAt(x, y, z int32) bool {
+	return p.containsCell(x, y, z) && p.solid[p.cellIndex(x, y, z)]
+}
+
+func (p *PrefilledBlocks) containsCell(x, y, z int32) bool {
 	dx, dy, dz := x-p.ox, y-p.oy, z-p.oz
-	if uint32(dx) >= uint32(p.sx) || uint32(dy) >= uint32(p.sy) || uint32(dz) >= uint32(p.sz) {
-		return false
-	}
-	return p.solid[(dy*p.sz+dz)*p.sx+dx]
+	return uint32(dx) < uint32(p.sx) && uint32(dy) < uint32(p.sy) && uint32(dz) < uint32(p.sz)
+}
+
+func (p *PrefilledBlocks) cellIndex(x, y, z int32) int {
+	return (int(y-p.oy)*int(p.sz)+int(z-p.oz))*int(p.sx) + int(x-p.ox)
+}
+
+func (p *PrefilledBlocks) hasSolidInY(loY, hiY int32) bool {
+	lo := max(0, int64(loY)-int64(p.oy))
+	hi := min(int64(p.sy)-1, int64(hiY)-int64(p.oy))
+	return p.solidCount != 0 && lo <= hi && slices.Contains(p.solidY[lo:hi+1], true)
 }
 
 // sightSolid reports whether state blocks an explosion exposure ray.
