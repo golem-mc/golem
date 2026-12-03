@@ -10,6 +10,7 @@ import (
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
+	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
@@ -109,6 +110,51 @@ func TestConfigurationSendsNoRegistryDataWithoutPacks(t *testing.T) {
 	}
 }
 
+const packBiomeFields = `"has_precipitation":true,"temperature":0.8,"downfall":0.4,"effects":{"water_color":"#3f76e4"},"carvers":[],"features":[]`
+
+func TestPackBiomeOptionalNullsAtStartup(t *testing.T) {
+	t.Cleanup(func() {
+		entity.ApplyPackBiomeSpawns(nil)
+		registry.ApplyPackRegistries(nil)
+	})
+	cfg := config.Default()
+	cfg.OnlineMode = false
+	cfg.LevelName = t.TempDir()
+	pack := filepath.Join(cfg.LevelName, "datapacks", "p")
+	dir := filepath.Join(pack, "data/minecraft/worldgen/biome")
+	const probability = "minecraft:gameplay/creature_world_gen_spawn_probability"
+	writeFiles(t, map[string]string{
+		filepath.Join(pack, "pack.mcmeta"): `{"pack":{"description":"p"}}`,
+		filepath.Join(dir, "desert.json"):  `{` + packBiomeFields + `,"attributes":null}`,
+		filepath.Join(dir, "plains.json"): `{` + packBiomeFields + `,"attributes":{"` + probability + `":{
+			"modifier":"alpha_blend","argument":{"value":0.5,"alpha":null,"Value":true,"Alpha":true},
+			"Argument":true,"Modifier":"add"}}}`,
+	})
+	servertest.NewTestServer(t, cfg)
+
+	biomes, _ := registry.Get("minecraft:worldgen/biome")
+	desert, ok := nbt.CompoundView(biomes.Data["minecraft:desert"])
+	if !ok || desert["attributes"] != nil {
+		t.Errorf("synchronized desert = %v, want pack entry with attributes omitted", desert)
+	}
+	if _, ok := registry.EnvBiomeFloat("minecraft:desert", "minecraft:gameplay/snow_golem_melts"); ok {
+		t.Error("desert retained its built-in snow_golem_melts attribute")
+	}
+
+	plains, _ := nbt.CompoundView(biomes.Data["minecraft:plains"])
+	entries, err := registry.DecodeEnvEntries(plains["attributes"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := registry.EnvFloatEntry{Op: registry.EnvAlphaBlend, Value: 0.5, Alpha: 1}
+	if got := entries[probability]; got != want {
+		t.Errorf("synchronized probability = %+v, want %+v", got, want)
+	}
+	if got, _ := registry.EnvBiomeFloat("minecraft:plains", probability); got != want {
+		t.Errorf("gameplay probability = %+v, want %+v", got, want)
+	}
+}
+
 // TestInvalidPackRegistryEntryStopsStartup checks that a pack entry of a
 // synchronized registry the client's codec refuses fails the start naming
 // the entry, as vanilla's world loading does, instead of disconnecting every
@@ -117,6 +163,11 @@ func TestConfigurationSendsNoRegistryDataWithoutPacks(t *testing.T) {
 func TestInvalidPackRegistryEntryStopsStartup(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil) })
 	for _, tc := range []struct{ name, path, json, want string }{
+		{"biome non-positional attribute", "biome", `{` + packBiomeFields + `,"attributes":{"minecraft:gameplay/fast_lava":true}}`, "fast_lava"},
+		{"biome attributes list", "biome", `{` + packBiomeFields + `,"attributes":[]}`, "attributes"},
+		{"biome unknown attribute", "biome", `{` + packBiomeFields + `,"attributes":{"minecraft:gameplay/snow_golem_melt":true}}`, "snow_golem_melt"},
+		{"biome duplicate attribute", "biome", `{` + packBiomeFields + `,"attributes":{"gameplay/snow_golem_melts":false,"minecraft:gameplay/snow_golem_melts":true}}`, "duplicate attribute minecraft:gameplay/snow_golem_melts"},
+		{"biome boolean float operand", "biome", `{` + packBiomeFields + `,"attributes":{"minecraft:gameplay/creature_world_gen_spawn_probability":{"modifier":"alpha_blend","argument":{"value":true,"Value":0.5}}}}`, "argument"},
 		{"painting width", "painting_variant", `{"asset_id":"minecraft:kebab","width":0,"height":1}`, "range [1;16]"},
 		{"painting asset", "painting_variant", `{"width":1,"height":1}`, "asset_id"},
 		{"jukebox length", "jukebox_song", `{"sound_event":"minecraft:music_disc.13","description":"d","length_in_seconds":0,"comparator_output":1}`, "length_in_seconds"},
@@ -134,17 +185,22 @@ func TestInvalidPackRegistryEntryStopsStartup(t *testing.T) {
 			cfg.OnlineMode = false
 			cfg.LevelName = t.TempDir()
 			pack := filepath.Join(cfg.LevelName, "datapacks", "p")
+			ns, name := "zz", "bad"
+			if tc.path == "biome" {
+				ns, name = "minecraft", "plains"
+				tc.path = "worldgen/biome"
+			}
 			writeFiles(t, map[string]string{
-				filepath.Join(pack, "pack.mcmeta"):                  `{"pack":{"description":"p"}}`,
-				filepath.Join(pack, "data/zz", tc.path, "bad.json"): tc.json,
+				filepath.Join(pack, "pack.mcmeta"):                     `{"pack":{"description":"p"}}`,
+				filepath.Join(pack, "data", ns, tc.path, name+".json"): tc.json,
 			})
 			srv, err := server.New(cfg)
 			if err == nil {
 				srv.Shutdown()
 				t.Fatal("server started with the invalid entry")
 			}
-			if !strings.Contains(err.Error(), "zz:bad") || !strings.Contains(err.Error(), tc.want) {
-				t.Errorf("start error = %v, want it to name zz:bad and %q", err, tc.want)
+			if !strings.Contains(err.Error(), ns+":"+name) || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("start error = %v, want it to name %s:%s and %q", err, ns, name, tc.want)
 			}
 		})
 	}

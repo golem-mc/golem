@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -37,6 +39,43 @@ type BiomeOverride struct {
 	Spawners            [registry.MobCategoryCount][]BiomeSpawner
 	SpawnCosts          []BiomeSpawnCost
 	CreatureProbability float32
+	// EnvAttributes are the biome's float and discrete environment
+	// modifiers; never nil, so an override replaces the built-in map whole.
+	EnvAttributes map[string]registry.EnvFloatEntry
+}
+
+// EnvAttributeError is an environment attribute entry vanilla's biome codec
+// rejects, which fails world loading.
+type EnvAttributeError struct{ Err error }
+
+func (e *EnvAttributeError) Error() string { return e.Err.Error() }
+func (e *EnvAttributeError) Unwrap() error { return e.Err }
+
+// normalizeBiomeAttribute omits a null alpha so both the gameplay and network
+// codecs apply FloatWithAlpha's default of one.
+func normalizeBiomeAttribute(entry any) {
+	wrap, _ := entry.(map[string]any)
+	if wrap["modifier"] == "alpha_blend" {
+		arg, _ := wrap["argument"].(map[string]any)
+		if arg["alpha"] == nil {
+			delete(arg, "alpha")
+		}
+	}
+}
+
+// jsonBoolOperand checks float operands before NBT conversion turns booleans
+// into numeric bytes.
+func jsonBoolOperand(entry any) bool {
+	if wrap, ok := entry.(map[string]any); ok && wrap["modifier"] != nil {
+		entry = wrap["argument"]
+		if arg, ok := entry.(map[string]any); ok && wrap["modifier"] == "alpha_blend" {
+			_, valueBool := arg["value"].(bool)
+			_, alphaBool := arg["alpha"].(bool)
+			return valueBool || alphaBool
+		}
+	}
+	_, ok := entry.(bool)
+	return ok
 }
 
 const (
@@ -83,19 +122,46 @@ func DecodeBiome(data []byte) (BiomeOverride, error) {
 			Frozen:        frozen,
 		},
 		CreatureProbability: defaultCreatureSpawnProb,
+		EnvAttributes:       map[string]registry.EnvFloatEntry{},
 	}
 	if len(raw.Attributes) == 0 {
 		return out, nil
 	}
-	if bytes.Equal(bytes.TrimSpace(raw.Attributes), []byte("null")) {
-		return BiomeOverride{}, fmt.Errorf("attributes must be an object")
-	}
 	var attrs map[string]json.RawMessage
 	if err := json.Unmarshal(raw.Attributes, &attrs); err != nil {
-		return BiomeOverride{}, fmt.Errorf("attributes: %w", err)
+		return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("attributes: %w", err)}
 	}
+	seen := make(map[string]bool, len(attrs))
+	envTags := nbt.Compound{}
 	for k, v := range attrs {
-		switch registry.Qualify(k) {
+		q := registry.Qualify(k)
+		if seen[q] {
+			return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("duplicate attribute %s", q)}
+		}
+		seen[q] = true
+		attr, known := registry.EnvAttributeByName(q)
+		if !known {
+			return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("unknown attribute %s", q)}
+		}
+		if !attr.Positional {
+			return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("%s: attribute is not positional", k)}
+		}
+		if attr.Float || attr.Discrete {
+			entry, err := decodeJSONValue(v)
+			if err != nil {
+				return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("%s: %w", k, err)}
+			}
+			normalizeBiomeAttribute(entry)
+			if !attr.Discrete && jsonBoolOperand(entry) {
+				return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("%s: argument does not match attribute type", k)}
+			}
+			tag, err := protocol.JSONValueTag(entry)
+			if err != nil {
+				return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("%s: %w", k, err)}
+			}
+			envTags[q] = tag
+		}
+		switch q {
 		case attrNaturalMobSpawns:
 			spawners, costs, err := decodeBiomeMobSpawns(v)
 			if err != nil {
@@ -103,12 +169,17 @@ func DecodeBiome(data []byte) (BiomeOverride, error) {
 			}
 			out.Spawners = spawners
 			out.SpawnCosts = costs
-		case attrCreatureSpawnProb:
-			p, err := decodeCreatureSpawnProbability(v)
-			if err != nil {
-				return BiomeOverride{}, fmt.Errorf("%s: %w", attrCreatureSpawnProb, err)
-			}
-			out.CreatureProbability = p
+		}
+	}
+	if len(envTags) > 0 {
+		entries, err := registry.DecodeEnvEntries(envTags)
+		if err != nil {
+			return BiomeOverride{}, &EnvAttributeError{err}
+		}
+		out.EnvAttributes = entries
+		if e, ok := entries[attrCreatureSpawnProb]; ok {
+			attr, _ := registry.EnvAttributeByName(attrCreatureSpawnProb)
+			out.CreatureProbability = attr.Sanitize(e.Apply(attr.Default))
 		}
 	}
 	return out, nil
@@ -239,62 +310,4 @@ func decodeBiomeSpawner(raw json.RawMessage) (BiomeSpawner, error) {
 		MinCount: int(count.Min),
 		MaxCount: int(count.Max),
 	}, nil
-}
-
-// decodeCreatureSpawnProbability decodes the creature_world_gen_spawn_probability
-// float attribute entry and evaluates it over the default 0.1.
-// vanilla: EnvironmentAttributes.CREATURE_WORLD_GEN_SPAWN_PROBABILITY, FloatModifier
-func decodeCreatureSpawnProbability(raw json.RawMessage) (float32, error) {
-	attr, _ := registry.EnvAttributeByName(attrCreatureSpawnProb)
-	var direct float32
-	if err := json.Unmarshal(raw, &direct); err == nil {
-		return attr.Sanitize(direct), nil
-	}
-	var wrap struct {
-		Modifier *string         `json:"modifier"`
-		Argument json.RawMessage `json:"argument"`
-	}
-	if err := json.Unmarshal(raw, &wrap); err != nil || wrap.Modifier == nil {
-		return 0, fmt.Errorf("expected float or modifier object")
-	}
-	entry := registry.EnvFloatEntry{Alpha: 1}
-	switch *wrap.Modifier {
-	case "override":
-		entry.Op = registry.EnvOverride
-	case "alpha_blend":
-		entry.Op = registry.EnvAlphaBlend
-	case "add":
-		entry.Op = registry.EnvAdd
-	case "subtract":
-		entry.Op = registry.EnvSubtract
-	case "multiply":
-		entry.Op = registry.EnvMultiply
-	case "minimum":
-		entry.Op = registry.EnvMinimum
-	case "maximum":
-		entry.Op = registry.EnvMaximum
-	default:
-		return 0, fmt.Errorf("unknown float modifier %q", *wrap.Modifier)
-	}
-	if entry.Op == registry.EnvAlphaBlend {
-		var arg struct {
-			Value *float32 `json:"value"`
-			Alpha *float32 `json:"alpha"`
-		}
-		if err := json.Unmarshal(wrap.Argument, &arg); err != nil || arg.Value == nil {
-			return 0, fmt.Errorf("alpha_blend argument requires value")
-		}
-		entry.Value = *arg.Value
-		if arg.Alpha != nil {
-			if *arg.Alpha < 0 || *arg.Alpha > 1 {
-				return 0, fmt.Errorf("alpha %v out of range", *arg.Alpha)
-			}
-			entry.Alpha = *arg.Alpha
-		}
-	} else {
-		if err := json.Unmarshal(wrap.Argument, &entry.Value); err != nil {
-			return 0, fmt.Errorf("argument: %w", err)
-		}
-	}
-	return attr.Sanitize(entry.Apply(attr.Default)), nil
 }

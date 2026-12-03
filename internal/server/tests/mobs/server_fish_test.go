@@ -612,3 +612,67 @@ func TestAScaledNoAIPufferfishStingsOnlyAPlayerWhoseSectionWalkFilesIt(t *testin
 		})
 	}
 }
+
+// vanilla: MobBucketItem.spawn, EntityType.getYOffset
+func TestBucketMobSpawnHeight(t *testing.T) {
+	t.Parallel()
+	const name = "BucketTester"
+	srv, c := servertest.Join(t, servertest.MobTestConfig(), name)
+	servertest.HoldTicks(t, srv)
+
+	pour := func(x float64, pitch float32, bucket registry.Item, kind registry.EntityType) float64 {
+		t.Helper()
+		srv.GiveSlot(name, player.HotbarSlot, protocol.ItemStack{ItemID: int32(bucket), Count: 1})
+		c.MoveTo(x, 65, -2.5, 0, pitch)
+		servertest.UseHeld(c, 0, pitch)
+		var spawn servertest.CapturedEntity
+		if !c.ReadTicks(srv, 0, func(id int32, data []byte) bool {
+			if id != protocol.IDPlaySpawnEntity {
+				return false
+			}
+			got, body, _, _ := servertest.ReadSpawnEntity(t, data)
+			if got != int32(kind) {
+				return false
+			}
+			spawn = body
+			return true
+		}) {
+			t.Fatalf("no %s spawned from the bucket at X=%g", kind.Name(), x)
+		}
+		return spawn.Y
+	}
+
+	stone := servertest.BlockState(t, "minecraft:stone")
+	slab := servertest.BlockStateWith(t, "minecraft:stone_slab", "type=bottom,waterlogged=false")
+
+	if !srv.SetBlock(8, 64, -1, stone) || !srv.SetBlock(8, 65, -1, slab) {
+		t.Fatal("slab chunk not loaded")
+	}
+	slabY := pour(8.5, 29.25, registry.ItemCodBucket, registry.EntityTypeCod)
+	if !registry.StateBool(srv.BlockAt(8, 65, -1), registry.PropWaterlogged) {
+		t.Error("bottom stone slab at (8, 65, -1) was not waterlogged")
+	}
+	if slabY != 65.5 {
+		t.Errorf("slab cod spawn Y = %g, want 65.5", slabY)
+	}
+
+	if !srv.SetBlock(10, 64, -1, stone) {
+		t.Fatal("empty target chunk not loaded")
+	}
+	if y := pour(10.5, 39, registry.ItemCodBucket, registry.EntityTypeCod); y != 65 {
+		t.Errorf("empty-cell cod spawn Y = %g, want 65", y)
+	}
+
+	trapdoor := servertest.BlockStateWith(t, "minecraft:iron_trapdoor",
+		"facing=north,half=bottom,open=true,powered=false,waterlogged=false")
+	if !srv.SetBlock(12, 65, -1, trapdoor) {
+		t.Fatal("trapdoor chunk not loaded")
+	}
+	trapdoorY := pour(12.5, 28, registry.ItemPufferfishBucket, registry.EntityTypePufferfish)
+	if !registry.StateBool(srv.BlockAt(12, 65, -1), registry.PropWaterlogged) {
+		t.Error("open iron trapdoor at (12, 65, -1) was not waterlogged")
+	}
+	if trapdoorY != 65 {
+		t.Errorf("open trapdoor pufferfish spawn Y = %g, want 65", trapdoorY)
+	}
+}

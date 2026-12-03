@@ -61,18 +61,24 @@ type PlacementExtras struct {
 	Entities []PlacedEntity
 }
 
+// ConfiguredFeature holds a registry key or the generator of an inline definition.
+type ConfiguredFeature struct {
+	Key   string
+	place featureFn
+}
+
 // PlaceConfiguredFeature runs a configured feature at (x, y, z) with a random
 // stream seeded by seed and returns the blocks it changed and their extras,
 // without writing them. ok is false for a feature without a generator here, in an unloaded
 // chunk, or one the feature reports as not placed.
 // vanilla: ConfiguredFeature.place
-func (w *World) PlaceConfiguredFeature(key string, seed int64, x, y, z int32) (changes []BlockChange, extras PlacementExtras, ok bool) {
-	return w.placeConfiguredFeature(key, seed, x, y, z, nil)
+func (w *World) PlaceConfiguredFeature(feature ConfiguredFeature, seed int64, x, y, z int32) (changes []BlockChange, extras PlacementExtras, ok bool) {
+	return w.placeConfiguredFeature(feature, seed, x, y, z, nil)
 }
 
 // placeConfiguredFeature stages replacements in the private region so a failed
 // grower leaves its saplings and water untouched.
-func (w *World) placeConfiguredFeature(key string, seed int64, x, y, z int32, replacements []BlockChange) (changes []BlockChange, extras PlacementExtras, ok bool) {
+func (w *World) placeConfiguredFeature(feature ConfiguredFeature, seed int64, x, y, z int32, replacements []BlockChange) (changes []BlockChange, extras PlacementExtras, ok bool) {
 	center := w.chunkIfLoaded(ChunkPos{X: x >> 4, Z: z >> 4})
 	if center == nil {
 		return nil, extras, false
@@ -85,11 +91,15 @@ func (w *World) placeConfiguredFeature(key string, seed int64, x, y, z int32, re
 			changes, extras, ok = nil, PlacementExtras{}, false
 		}
 	}()
-	var place func(*decorRegion, treePos) bool
-	if key == "minecraft:chorus_plant" {
+	place := feature.place
+	switch {
+	case feature.Key == "minecraft:chorus_plant":
 		place = func(r *decorRegion, p treePos) bool { return r.canWrite(p) && placeLiveChorus(r, p) }
-	} else {
-		place = compileConfigured(key)
+	case feature.Key != "":
+		place = compileConfigured(feature.Key)
+	}
+	if place == nil {
+		return nil, extras, false
 	}
 	r := newDecorRegion(&liveTerrain{w: w, chunks: map[ChunkPos]*shapedTerrain{}}, center, w.MinY(), w.Height())
 	r.nx, r.nz = x>>4, z>>4

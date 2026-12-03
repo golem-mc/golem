@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/nbt"
 )
 
@@ -17,9 +18,13 @@ func LoadRegistryEntries(packs []string, dir string, skip func(file string, err 
 	if err != nil {
 		return nil, err
 	}
+	toTag := JSONTag
+	if dir == "worldgen/biome" {
+		toTag = biomeRegistryTag
+	}
 	out := make(map[string]nbt.Tag, len(raw))
 	for id, data := range raw {
-		tag, err := JSONTag(data)
+		tag, err := toTag(data)
 		if err != nil {
 			skip(id, err)
 			continue
@@ -27,6 +32,24 @@ func LoadRegistryEntries(packs []string, dir string, skip func(file string, err 
 		out[id] = tag
 	}
 	return out, nil
+}
+
+// biomeRegistryTag omits optional null fields before encoding the client data.
+// vanilla: Biome.NETWORK_CODEC, FloatWithAlpha.CODEC
+func biomeRegistryTag(data []byte) (nbt.Tag, error) {
+	v, err := decodeJSONValue(data)
+	if err != nil {
+		return nil, err
+	}
+	biome, _ := v.(map[string]any)
+	if biome["attributes"] == nil {
+		delete(biome, "attributes")
+	}
+	attrs, _ := biome["attributes"].(map[string]any)
+	for _, entry := range attrs {
+		normalizeBiomeAttribute(entry)
+	}
+	return protocol.JSONValueTag(v)
 }
 
 // UnloadedWorldgen names the packs that have JSON files under data/*/worldgen/

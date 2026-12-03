@@ -588,6 +588,16 @@ func BucketMobKind(item registry.Item) (MobType, bool) {
 	return NoMobType, false
 }
 
+// BucketMobInitialWidth gives the collision width before spawn and bucket data are applied.
+// vanilla: EntityType.create, Pufferfish.getDefaultDimensions
+func BucketMobInitialWidth(t MobType) float64 {
+	width, _ := KindDims(t)
+	if t == TypePufferfish {
+		width *= puffScale[PuffSmall]
+	}
+	return width
+}
+
 // BucketTag saves the bucketable mob's flags, health and kind-specific data.
 // vanilla: Bucketable.saveDefaultDataToBucketTag
 func (m *Mob) BucketTag() *nbt.OrderedCompound {

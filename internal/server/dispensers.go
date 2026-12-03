@@ -405,7 +405,7 @@ func (s *Server) dispenseFluidBucket(w *world.World, visit dispenseVisit, d worl
 	}
 	if registry.Item(visit.taken.ItemID) == registry.ItemSulfurCubeBucket {
 		s.broadcastSoundID(w, registry.SoundItemBucketEmptySulfurCube, protocol.SoundCategoryNeutral, float64(tx)+0.5, float64(ty)+0.5, float64(tz)+0.5, 1, 1)
-		s.releaseBucketMob(s.dimensionOfWorld(w), visit.taken, float64(tx)+0.5, float64(ty), float64(tz)+0.5)
+		s.releaseBucketMob(s.dimensionOfWorld(w), visit.taken, tx, ty, tz)
 		s.cellEvent(w, rules.GameEventEntityPlace, tx, ty, tz)
 		return s.dispenseSwap(w, d, registry.ItemBucket)
 	}
@@ -416,7 +416,7 @@ func (s *Server) dispenseFluidBucket(w *world.World, visit dispenseVisit, d worl
 	if pour.source != 0 && s.pourFluidAt(w, tx, ty, tz, pour, !mobBucket) {
 		if mobBucket {
 			// vanilla: DispenseItemBehavior.filledBucketBehavior, MobBucketItem.checkExtraContent
-			s.releaseBucketMob(s.dimensionOfWorld(w), visit.taken, float64(tx)+0.5, float64(ty), float64(tz)+0.5)
+			s.releaseBucketMob(s.dimensionOfWorld(w), visit.taken, tx, ty, tz)
 			s.cellEvent(w, rules.GameEventEntityPlace, tx, ty, tz)
 		}
 		return s.dispenseSwap(w, d, registry.ItemBucket)

@@ -215,7 +215,7 @@ func (c *client) pourBucket(w *world.World, pour fluidKind, fx, fy, fz, dx, dy, 
 	// A fish bucket still releases its fish where water evaporates, and posts
 	// only entity_place: MobBucketItem.playEmptySound posts nothing.
 	// vanilla: BucketItem.use, MobBucketItem.checkExtraContent
-	if c.srv.releaseBucketMob(c.dimension(), held, float64(nx)+0.5, float64(ny), float64(nz)+0.5) {
+	if c.srv.releaseBucketMob(c.dimension(), held, nx, ny, nz) {
 		c.gameEventAtCell(rules.GameEventEntityPlace, nx, ny, nz)
 	} else if pour.block != registry.BlockWater || !w.WaterEvaporates() {
 		// vanilla: BucketItem.playEmptySound; not reached where water evaporates

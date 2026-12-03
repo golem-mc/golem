@@ -1,6 +1,7 @@
 package entities
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -49,5 +50,33 @@ func TestArmorStandIgnoresUnlitCampfire(t *testing.T) {
 	got := standCommandText(t, c, "data get entity @e[tag=campcheck,limit=1] Health", "commands.data.entity.query").With[1].Plain()
 	if !strings.HasPrefix(got, "20") {
 		t.Fatalf("Health = %s, want 20", got)
+	}
+}
+
+// vanilla: ArmorStand.hurtServer, LivingEntity.igniteForTicks, Entity.igniteForTicks
+func TestArmorStandBurningTime(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
+	servertest.HoldTicks(t, srv)
+	for i, tc := range []struct {
+		name string
+		mult string
+		want string
+	}{
+		{"quarter", "0.25", "25s"},
+		{"eighth", "0.125", "13s"},
+		{"default", "1", "100s"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tag := fmt.Sprintf("burncheck%d", i)
+			sel := "@e[tag=" + tag + ",limit=1]"
+			c.ChatCommand(fmt.Sprintf(`summon minecraft:armor_stand %d.5 64 5.5 {Tags:["%s"]}`, 5+i*2, tag))
+			c.ExpectArmorStandSpawn()
+			standCommandText(t, c, "attribute "+sel+" minecraft:burning_time base set "+tc.mult, "commands.attribute.base_value.set.success")
+			standCommandText(t, c, "damage "+sel+" 1 minecraft:campfire", "commands.damage.invulnerable")
+			if got := standCommandText(t, c, "data get entity "+sel+" Fire", "commands.data.entity.query").With[1].Plain(); got != tc.want {
+				t.Fatalf("Fire = %s, want %s", got, tc.want)
+			}
+		})
 	}
 }

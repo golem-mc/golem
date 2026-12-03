@@ -1431,8 +1431,8 @@ func (ws worldScope) BlockBoxLoaded(x0, z0, x1, z1 int32) bool {
 // PlaceFeature places a configured feature at the position and sends what it
 // wrote; false when the feature has no generator or does not fit.
 // vanilla: ConfiguredFeature.place
-func (ws worldScope) PlaceFeature(key string, x, y, z int32) bool {
-	changes, extras, ok := ws.in().w.PlaceConfiguredFeature(key, rand.Int63(), x, y, z)
+func (ws worldScope) PlaceFeature(feature world.ConfiguredFeature, x, y, z int32) bool {
+	changes, extras, ok := ws.in().w.PlaceConfiguredFeature(feature, rand.Int63(), x, y, z)
 	if ok {
 		ws.writePlacement(changes, extras, world.StructurePlaced)
 	}

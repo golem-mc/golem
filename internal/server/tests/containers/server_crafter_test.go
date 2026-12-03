@@ -137,6 +137,38 @@ func TestAPoweredCrafterCraftsIntoTheContainerInFront(t *testing.T) {
 	}
 }
 
+func TestCrafterRepairClampsInputDamage(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name          string
+		first, second int32
+		want          int32
+	}{
+		{"overdamaged first", 100, 58, 56},
+		{"overdamaged second", 58, 100, 56},
+		{"in range", 50, 58, 47},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, w := crafterFacingSouth(t, true)
+			for slot, damage := range []int32{tc.first, tc.second} {
+				if !srv.SetInventoryAt(4, 64, -1, slot, damagedTool(t, "minecraft:wooden_pickaxe", damage)) {
+					t.Fatalf("could not fill crafter slot %d", slot)
+				}
+			}
+			powerCrafter(t, srv, w)
+
+			want := damagedTool(t, "minecraft:wooden_pickaxe", tc.want)
+			got := srv.InventoryAt(4, 64, 0)
+			if len(got) == 0 {
+				t.Fatal("the chest has no inventory")
+			}
+			if stack := got[0]; !stack.Equal(want) {
+				t.Errorf("chest slot 0 holds item %d, count %d, damage %d, want one wooden pickaxe with damage %d", stack.ItemID, stack.Count, stack.Damage, tc.want)
+			}
+		})
+	}
+}
+
 // TestAPoweredCrafterEjectsTheRemaindersAfterTheResult checks that the
 // ingredients' crafting remainders leave the crafter too: four honey bottles
 // make a honey block and leave four glass bottles.

@@ -153,7 +153,12 @@ func jonly(o jobj, keys ...string) {
 	}
 }
 
-func jvec(o jobj) [3]int32 { return jvecAt(o, "offset") }
+func jvec(o jobj) [3]int32 {
+	if !o.has("offset") {
+		return [3]int32{}
+	}
+	return predicateOffset(o, "offset")
+}
 
 // jvecAt reads the x, y, z list under key; zero when it is absent.
 func jvecAt(o jobj, key string) (v [3]int32) {
@@ -165,9 +170,35 @@ func jvecAt(o jobj, key string) (v [3]int32) {
 	return v
 }
 
+// vanilla: Vec3i.offsetCodec, StateTestingPredicate, VolumeMatchPredicate
+func predicateOffset(o jobj, key string) [3]int32 {
+	list := o.arr(key)
+	var v [3]int32
+	if len(list) != len(v) {
+		modelFail("%s must have three coordinates", key)
+	}
+	for i, value := range list {
+		n, ok := value.(float64)
+		n = math.Trunc(n)
+		if !ok || !(n >= -16 && n <= 16) {
+			modelFail("%s coordinates must be within 16 blocks", key)
+		}
+		v[i] = int32(n)
+	}
+	return v
+}
+
 // --- Int providers ---
 
 type intProvider func(rng *levelgen.WorldgenRandom) int32
+
+func inclusiveIntBounds(o jobj) (int32, int32) {
+	lo, hi := jint(o["min_inclusive"]), jint(o["max_inclusive"])
+	if hi < lo {
+		modelFail("max_inclusive must be at least min_inclusive")
+	}
+	return lo, hi
+}
 
 // compileInt reads an IntProvider: a bare number is a constant.
 // vanilla: IntProvider.CODEC
@@ -184,25 +215,32 @@ func compileInt(v any) intProvider {
 		return func(*levelgen.WorldgenRandom) int32 { return c }
 	case "uniform":
 		jonly(o, "min_inclusive", "max_inclusive")
-		lo, hi := jint(o["min_inclusive"]), jint(o["max_inclusive"])
+		lo, hi := inclusiveIntBounds(o)
 		return func(rng *levelgen.WorldgenRandom) int32 { return rng.NextIntN(hi-lo+1) + lo }
 	case "clamped_normal":
 		jonly(o, "mean", "deviation", "min_inclusive", "max_inclusive")
 		mean, deviation := float32(o.num("mean")), float32(o.num("deviation"))
-		lo, hi := float32(o.num("min_inclusive")), float32(o.num("max_inclusive"))
+		minInclusive, maxInclusive := inclusiveIntBounds(o)
+		lo, hi := float32(minInclusive), float32(maxInclusive)
 		return func(rng *levelgen.WorldgenRandom) int32 { return int32(clampedNormal(rng, mean, deviation, lo, hi)) }
 	case "biased_to_bottom":
 		jonly(o, "min_inclusive", "max_inclusive")
-		lo, hi := jint(o["min_inclusive"]), jint(o["max_inclusive"])
+		lo, hi := inclusiveIntBounds(o)
 		return func(rng *levelgen.WorldgenRandom) int32 { return lo + rng.NextIntN(rng.NextIntN(hi-lo+1)+1) }
 	case "clamped":
 		jonly(o, "min_inclusive", "max_inclusive", "source")
 		src := compileInt(o["source"])
-		lo, hi := jint(o["min_inclusive"]), jint(o["max_inclusive"])
+		lo, hi := inclusiveIntBounds(o)
 		return func(rng *levelgen.WorldgenRandom) int32 { return min(max(src(rng), lo), hi) }
 	case "trapezoid":
 		jonly(o, "min", "max", "plateau")
 		lo, hi, plateau := jint(o["min"]), jint(o["max"]), jint(o["plateau"])
+		if hi < lo {
+			modelFail("max must be at least min")
+		}
+		if plateau > hi-lo {
+			modelFail("plateau must not exceed the span")
+		}
 		return trapezoid(lo, hi, plateau)
 	case "weighted_list":
 		jonly(o, "distribution")
@@ -213,6 +251,7 @@ func compileInt(v any) intProvider {
 			provs = append(provs, compileInt(e["data"]))
 			weights = append(weights, jint(e["weight"]))
 		}
+		checkProviderWeights(weights, "int provider")
 		return func(rng *levelgen.WorldgenRandom) int32 { return provs[pickWeighted(rng, weights)](rng) }
 	}
 	modelFail("unhandled int provider %q", jtype(o))
@@ -266,6 +305,20 @@ func trapezoid(lo, hi, plateau int32) intProvider {
 	}
 }
 
+// vanilla: WeightedList.nonEmptyCodec
+func checkProviderWeights(weights []int32, provider string) {
+	var total int64
+	for _, weight := range weights {
+		if weight < 0 {
+			modelFail("weight must be non-negative")
+		}
+		total += int64(weight)
+	}
+	if total == 0 || total > math.MaxInt32 {
+		modelFail("invalid total %s weight %d", provider, total)
+	}
+}
+
 // pickWeighted draws an index by weight with one nextInt of the total.
 // vanilla: WeightedList.getRandomOrThrow
 func pickWeighted(rng *levelgen.WorldgenRandom, weights []int32) int {
@@ -287,7 +340,7 @@ func pickWeighted(rng *levelgen.WorldgenRandom, weights []int32) int {
 
 func compileBlockState(v any) uint16 {
 	if name, ok := v.(string); ok {
-		b, found := registry.BlockByName(name)
+		b, found := registry.BlockByName(registry.Qualify(name))
 		if !found {
 			modelFail("unknown block %q", name)
 		}
@@ -309,7 +362,7 @@ func compileBlockState(v any) uint16 {
 			props[k], _ = x.(string)
 		}
 	}
-	s, ok := registry.FindState(name, props)
+	s, ok := registry.FindState(registry.Qualify(name), props)
 	if !ok {
 		modelFail("unknown block %q", name)
 	}
@@ -320,6 +373,9 @@ type stateProvider func(r *decorRegion, p [3]int32) uint16
 
 func compileStates(v any) []uint16 {
 	l := v.([]any)
+	if len(l) == 0 {
+		modelFail("state list must not be empty")
+	}
 	out := make([]uint16, len(l))
 	for i, x := range l {
 		out[i] = compileBlockState(x)
@@ -329,15 +385,19 @@ func compileStates(v any) []uint16 {
 
 func compileNoise(o jobj, key string) *terrain.NoiseStack {
 	n := jobjOf(o[key])
+	seed, ok := o["seed"].(int64)
+	if !ok {
+		seed = int64(o.num("seed"))
+	}
+	rng := levelgen.NewLegacyRandom(seed)
 	if n.has("base_octave") {
-		return compileNativeNoise(n).Create(levelgen.NewLegacyRandom(int64(o.num("seed"))))
+		return compileNativeNoise(n).Create(rng)
 	}
 	var amps []float64
 	for _, a := range n["amplitudes"].([]any) {
 		amps = append(amps, a.(float64))
 	}
-	seed := int64(o["seed"].(float64))
-	return terrain.NewParityNormalNoise(int(jint(n["firstOctave"])), amps...).Create(levelgen.NewLegacyRandom(seed))
+	return terrain.NewParityNormalNoise(int(jint(n["firstOctave"])), amps...).Create(rng)
 }
 
 // pickByNoise is NoiseProvider.getRandomState.
@@ -386,6 +446,7 @@ func (c providerCompiler) state(v any) stateProvider {
 			states = append(states, compileBlockState(e["data"]))
 			weights = append(weights, jint(e["weight"]))
 		}
+		checkProviderWeights(weights, "state provider")
 		return func(r *decorRegion, _ [3]int32) uint16 { return states[pickWeighted(r.rng, weights)] }
 	case "noise":
 		jonly(o, "seed", "noise", "scale", "states")
@@ -412,7 +473,13 @@ func (c providerCompiler) state(v any) stateProvider {
 		noise, scale, states := compileNoise(o, "noise"), jfloat(o["scale"]), compileStates(o["states"])
 		slow, slowScale := compileNoise(o, "slow_noise"), float32(jfloat(o["slow_scale"]))
 		vl := o["variety"].([]any)
+		if len(vl) != 2 {
+			modelFail("dual noise variety must have two bounds")
+		}
 		vlo, vhi := jint(vl[0]), jint(vl[1])
+		if vlo < 1 || vhi > 64 || vlo > vhi { // vanilla: DualNoiseProvider.CODEC
+			modelFail("dual noise variety must be within 1 to 64")
+		}
 		slowAt := func(x, y, z int32) float32 {
 			return slow.Get3D(float64(float32(x)*slowScale), float64(float32(y)*slowScale), float64(float32(z)*slowScale))
 		}
@@ -526,15 +593,22 @@ func compilePred(v any) blockPred {
 		return func(r *decorRegion, p [3]int32) bool { return r.inBuildHeight(p[1] + off[1]) }
 	case "matching_block_tag":
 		jonly(o, "tag", "offset")
-		tag := registry.BlockTagOf(o["tag"].(string))
+		tag := registry.BlockTagOf(registry.Qualify(o["tag"].(string)))
 		return at(func(s uint16) bool { return registry.BlockOf(s).InTag(tag) })
 	case "matching_blocks":
 		jonly(o, "blocks", "offset")
-		set := blocksNamed(jstrings(o["blocks"])...)
+		names := jstrings(o["blocks"])
+		for i, name := range names {
+			names[i] = registry.Qualify(name)
+		}
+		set := blocksNamed(names...)
 		return at(func(s uint16) bool { return set[registry.BlockOf(s)] })
 	case "matching_fluids":
 		jonly(o, "fluids", "offset")
 		names := jstrings(o["fluids"])
+		for i, name := range names {
+			names[i] = registry.Qualify(name)
+		}
 		return at(func(s uint16) bool { return slices.Contains(names, fluidName(s)) })
 	case "solid":
 		jonly(o, "offset")
@@ -557,7 +631,13 @@ func compilePred(v any) blockPred {
 	case "volume_match":
 		// vanilla: VolumeMatchPredicate.test; min and max are inclusive offsets.
 		jonly(o, "min", "max", "match")
-		lo, hi, match := jvecAt(o, "min"), jvecAt(o, "max"), compilePred(o["match"])
+		lo, hi := predicateOffset(o, "min"), predicateOffset(o, "max")
+		for i := range lo {
+			if lo[i] > hi[i] {
+				modelFail("min bound cannot be larger than max bound")
+			}
+		}
+		match := compilePred(o["match"])
 		return func(r *decorRegion, p [3]int32) bool {
 			for x := lo[0]; x <= hi[0]; x++ {
 				for z := lo[2]; z <= hi[2]; z++ {
