@@ -28,6 +28,44 @@ func BenchmarkChunkViewMovesWithPendingHolds(b *testing.B) {
 	benchChunkViewMoves(b, 1, false)
 }
 
+// BenchmarkSyncPendingPackets measures re-synchronizing a warmed, unchanged
+// pending-packet hold set at radius 10 and radius 32.
+func BenchmarkSyncPendingPackets(b *testing.B) {
+	for _, radius := range []int32{10, 32} {
+		b.Run(fmt.Sprintf("radius%d", radius), func(b *testing.B) {
+			w, err := world.NewWorld(b.TempDir(), world.NewFlatGenerator())
+			if err != nil {
+				b.Fatal(err)
+			}
+			b.Cleanup(func() { w.Close() })
+
+			var pending []world.ChunkPos
+			for x := -radius - 2; x <= radius+2; x++ {
+				for z := -radius - 2; z <= radius+2; z++ {
+					pos := world.ChunkPos{X: x, Z: z}
+					if world.InSendView(pos, world.ChunkPos{}, radius) {
+						pending = append(pending, pos)
+					}
+				}
+			}
+
+			c := &client{
+				loadedWorld:       w,
+				radius:            radius,
+				pendingGeneration: pending,
+			}
+			b.Cleanup(c.releasePendingPackets)
+			c.syncPendingPackets()
+
+			b.ReportAllocs()
+			b.ResetTimer()
+			for range b.N {
+				c.syncPendingPackets()
+			}
+		})
+	}
+}
+
 func benchChunkViewMoves(b *testing.B, asked int32, settle bool) {
 	const load = 10
 	s, w := newBlockBenchServer(b, 0)

@@ -1835,9 +1835,10 @@ type client struct {
 	sentViewWorld *world.World
 	pendingHolds  []world.ChunkPos
 	// pendingGeneration is the current view's unscheduled generation, closest first.
-	pendingGeneration []world.ChunkPos
-	pendingSend       []world.ChunkPos
-	pendingPackets    map[world.ChunkPos]struct{}
+	pendingGeneration  []world.ChunkPos
+	pendingSend        []world.ChunkPos
+	pendingPackets     map[world.ChunkPos]bool
+	pendingPacketsMark bool
 	// wakeBeforeBatch holds the next batch's finish until the main loop has
 	// ticked the chunks the join brought in.
 	wakeBeforeBatch bool

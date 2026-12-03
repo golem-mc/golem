@@ -6,29 +6,38 @@ import "github.com/golem-mc/golem/internal/server/world"
 // waiting for a generation slot, before any batch can populate their caches.
 // The sender owns these holds under chunkMu, like pendingSend.
 func (c *client) syncPendingPackets() {
-	next := make(map[world.ChunkPos]struct{}, len(c.pendingSend)+len(c.pendingGeneration)+len(c.generating))
+	mark := !c.pendingPacketsMark
+	c.pendingPacketsMark = mark
+
 	for _, pos := range c.pendingSend {
-		next[pos] = struct{}{}
+		c.holdPendingPacket(pos, mark)
 	}
 	for _, pos := range c.pendingGeneration {
-		next[pos] = struct{}{}
+		c.holdPendingPacket(pos, mark)
 	}
 	for pos := range c.generating {
 		if world.InSendView(pos, c.center, c.radius) {
-			next[pos] = struct{}{}
+			c.holdPendingPacket(pos, mark)
 		}
 	}
-	for pos := range next {
-		if _, held := c.pendingPackets[pos]; !held {
-			c.loadedWorld.HoldChunkPacket(pos)
-		}
-	}
-	for pos := range c.pendingPackets {
-		if _, keep := next[pos]; !keep {
+	for pos, m := range c.pendingPackets {
+		if m != mark {
 			c.loadedWorld.ReleaseChunkPacket(pos)
+			delete(c.pendingPackets, pos)
 		}
 	}
-	c.pendingPackets = next
+}
+
+func (c *client) holdPendingPacket(pos world.ChunkPos, mark bool) {
+	if c.pendingPackets == nil {
+		c.pendingPackets = make(map[world.ChunkPos]bool, len(c.pendingSend)+len(c.pendingGeneration)+len(c.generating))
+	}
+	if prev, held := c.pendingPackets[pos]; !held {
+		c.loadedWorld.HoldChunkPacket(pos)
+		c.pendingPackets[pos] = mark
+	} else if prev != mark {
+		c.pendingPackets[pos] = mark
+	}
 }
 
 func (c *client) releasePendingPacket(pos world.ChunkPos) {
@@ -40,7 +49,7 @@ func (c *client) releasePendingPacket(pos world.ChunkPos) {
 
 func (c *client) releasePendingPackets() {
 	for pos := range c.pendingPackets {
-		c.releasePendingPacket(pos)
+		c.loadedWorld.ReleaseChunkPacket(pos)
 	}
 	c.pendingPackets = nil
 }
