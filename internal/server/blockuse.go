@@ -79,14 +79,18 @@ func (c *client) useFlowerPot(hand, x, y, z int32) rules.BlockUseKind {
 	if held.Empty() {
 		item = registry.ItemAir
 	}
-	after, taken, handBack, use := rules.FlowerPotUse(w.BlockAt(x, y, z), item, hand == protocol.HandMain)
+	state := w.BlockAt(x, y, z)
+	after, taken, handBack, use := rules.FlowerPotUse(state, item, hand == protocol.HandMain)
 	if use == rules.BlockUsePass {
 		return use
 	}
-	if after != w.BlockAt(x, y, z) {
-		c.setUsedBlock(w, x, y, z, after)
-		c.gameEventAtCell(rules.GameEventBlockChange, x, y, z)
+	if after == state {
+		// Both unchanged interactions return CONSUME. vanilla: FlowerPotBlock
+		c.useSwing = swingNone
+		return use
 	}
+	c.setUsedBlock(w, x, y, z, after)
+	c.gameEventAtCell(rules.GameEventBlockChange, x, y, z)
 	if taken {
 		c.awardStat(player.Custom(registry.CustomStatPotFlower), 1)
 		c.spendHeld(hand)
