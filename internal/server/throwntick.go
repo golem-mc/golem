@@ -529,6 +529,8 @@ func (s *Server) thrownHitTarget(fx *thrownEffects, in *thrownTickInputs, tw *th
 	mobs, clients := tw.bodies.mobs, tw.bodies.clients
 	ownerMob := mobs[t.OwnerID] != nil
 	switch target := ev.Target; {
+	case t.Kind == entity.ThrownLlamaSpit && !ownerMob && clients[t.OwnerID] == nil && in.mannequins.byID[t.OwnerID] == nil:
+		// vanilla: LlamaSpit.onHitEntity hurts only for a living owner
 	case mobs[target.EntityID] != nil:
 		s.thrownHurtMob(fx, tw, it, mobs[target.EntityID], ev)
 	case clients[target.EntityID] != nil && t.Kind.IsFireball():
