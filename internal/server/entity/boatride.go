@@ -235,3 +235,8 @@ func (m *Mob) BlocksBoatSpot(w World) bool {
 func (b Bodies) CollisionCellsIn(x0, y0, z0, x1, y1, z1 int32, buf []world.CollisionCell) []world.CollisionCell {
 	return collisionCellsIn(b.World, x0, y0, z0, x1, y1, z1, buf)
 }
+
+// SmallBlocksIn forwards bounded block reads through the body wrapper.
+func (b Bodies) SmallBlocksIn(x0, y0, z0, x1, y1, z1 int32) (world.SmallBlockBuffer, bool) {
+	return smallBlocksIn(b.World, x0, y0, z0, x1, y1, z1)
+}
