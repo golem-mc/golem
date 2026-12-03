@@ -116,14 +116,13 @@ func TestEndermanProjectileDodge(t *testing.T) {
 					return ok && hp < 40
 				})
 			case tc.entity == "minecraft:llama_spit":
-				// Ownerless llama spit does not discard on hit; wait for it to fly past.
 				servertest.UntilTicks(t, srv, 40, "ownerless llama spit passes the enderman", func() bool {
 					for _, it := range srv.ThrownInDimension("minecraft:overworld") {
-						if it.Kind == tc.entity && it.X <= ex+1 {
-							return false
+						if it.Kind == tc.entity && it.X > ex+1 {
+							return true
 						}
 					}
-					return true
+					return false
 				})
 			default:
 				servertest.UntilTicks(t, srv, 40, tc.name+" hits the enderman", func() bool {
