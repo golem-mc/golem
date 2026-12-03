@@ -1102,6 +1102,12 @@ func (e *entitySnapshot) Teleport(move command.Move, dim string, by string) {
 	}
 }
 
+// LookAt turns the entity in place to face the point; only players receive
+// Player Look At. vanilla: LookAt.perform
+func (e *entitySnapshot) LookAt(yaw, pitch float32, _ command.LookAt) {
+	e.Rotate(yaw, pitch)
+}
+
 // Rotate turns the entity in place, through each kind's teleport path (a
 // fresh Teleport Entity carrying angles), except mobs, whose watchers get
 // the movement path's rotation-only packets. A kind never shown turning

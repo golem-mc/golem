@@ -161,6 +161,16 @@ type Move struct {
 	LookAtEntityEyes bool
 }
 
+// LookAt is the aim of a facing clause: a point, or an entity (when Entity != 0)
+// whose own anchor ToEyes picks, aimed from the target's anchor FromEyes picks.
+// vanilla: LookAt
+type LookAt struct {
+	Pos      player.Position
+	FromEyes bool
+	Entity   int32
+	ToEyes   bool
+}
+
 // Entity is anything a command can target (player, mob, item, arrow, orb).
 // It works in entity state and text components, never packets: the adapter
 // sends what a change owes the client.
@@ -216,6 +226,11 @@ type Entity interface {
 	// Rotate turns the entity in place: a player is sent Player Rotation,
 	// any other body turns and watchers are told.
 	Rotate(yaw, pitch float32)
+
+	// LookAt turns the entity toward look: a player stores the angles and is
+	// sent Player Look At (in entity form when look.Entity != 0), any other
+	// body turns in place. vanilla: LookAt.perform, ServerPlayer.lookAt
+	LookAt(yaw, pitch float32, look LookAt)
 
 	// ItemIn returns the stack in a raw slot (a player's window, equipment,
 	// ender chest, cursor and crafting slots, a mob's hands); false for a
@@ -303,6 +318,11 @@ type Target interface {
 	// Rotate turns the player where they stand: the client is sent a Player
 	// Rotation carrying the absolute yaw and pitch.
 	Rotate(yaw, pitch float32)
+
+	// LookAt turns the player toward look: the client is sent a Player Look At
+	// carrying the source anchor and either a point or an entity and anchor.
+	// vanilla: ServerPlayer.lookAt
+	LookAt(yaw, pitch float32, look LookAt)
 
 	// Kill kills the player outright — no invulnerability window, and no
 	// game mode protecting against it but a spectator's.
