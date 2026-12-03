@@ -267,6 +267,50 @@ func TestDroppedItemSelectorName(t *testing.T) {
 	c.Disconnect()
 }
 
+func TestBoatSelectorName(t *testing.T) {
+	t.Parallel()
+	const player = "Testificate"
+	cfg := servertest.BlockTestConfig()
+	cfg.ViewDistance = config.MinDistance
+	srv, c := servertest.Join(t, cfg, player, servertest.OpsListing(t, player))
+	servertest.HoldTicks(t, srv)
+	c.MoveToGround(8.5, 64, 8.5, true)
+	c.Settle()
+
+	for _, tc := range []struct {
+		kind, nbt, name, wrongName string
+	}{
+		{kind: "oak_chest_boat", name: "Oak Boat with Chest", wrongName: "Oak Chest Boat"},
+		{kind: "bamboo_chest_raft", name: "Bamboo Raft with Chest", wrongName: "Bamboo Chest Raft"},
+		{kind: "oak_boat", nbt: ` {CustomName:"River Runner"}`, name: "River Runner", wrongName: "Oak Boat"},
+	} {
+		c.ChatCommand("summon " + tc.kind + " ~ ~1 ~3" + tc.nbt)
+		line := servertest.FeedbackComponent(t, c)
+		if line.Translate != "commands.summon.success" || len(line.With) != 1 || line.With[0].Plain() != tc.name {
+			t.Fatalf("%s summon feedback = %q, want it to name %q", tc.kind, line.Plain(), tc.name)
+		}
+
+		c.ChatCommand(fmt.Sprintf("tag @e[type=%s,name=%q] add official", tc.kind, tc.name))
+		line = servertest.FeedbackComponent(t, c)
+		if line.Translate != "commands.tag.add.success.single" || len(line.With) != 2 || line.With[1].Plain() != tc.name {
+			t.Errorf("%s tag add with name %q = %q, want success", tc.kind, tc.name, line.Plain())
+		}
+
+		c.ChatCommand(fmt.Sprintf("tag @e[type=%s,name=%q] add guessed", tc.kind, tc.wrongName))
+		line = servertest.FeedbackComponent(t, c)
+		if len(line.Extra) != 1 || line.Extra[0].Translate != "argument.entity.notfound.entity" {
+			t.Errorf("%s tag add with name %q = %q, want no entity found", tc.kind, tc.wrongName, line.Plain())
+		}
+
+		c.ChatCommand(fmt.Sprintf("tag @e[type=%s] list", tc.kind))
+		line = servertest.FeedbackComponent(t, c)
+		if line.Translate != "commands.tag.list.single.success" || len(line.With) != 3 || line.With[2].Plain() != "official" {
+			t.Errorf("%s tag list = %q, want only the official tag", tc.kind, line.Plain())
+		}
+	}
+	c.Disconnect()
+}
+
 // TestSelectorRefusesAnUnknownOption checks the refusal a selector gives an
 // option it does not know: the vanilla message naming the option, with the
 // context line pointing back at the option's own word, where the vanilla
