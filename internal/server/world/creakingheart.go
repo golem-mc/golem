@@ -6,14 +6,9 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The creaking heart: its support and the overworld's hour decide awake,
-// dormant or uprooted, asked by its block tick, its block entity's ticker every
-// 20-24 ticks and its placement.
-// vanilla: CreakingHeartBlock, CreakingHeartBlockEntity
-
-// CreakingActive reads gameplay/creaking_active.
-func (w *World) CreakingActive() bool {
-	return w.environmentGlobal(envCreakingActive) != 0
+// CreakingActive reads gameplay/creaking_active at the heart's position.
+func (w *World) CreakingActive(x, y, z int32) bool {
+	return w.environmentAtBlock(envCreakingActive, x, y, z) != 0
 }
 
 // CreakingHeartHasRequiredLogs reports whether the heart at (x, y, z) has a
@@ -46,7 +41,7 @@ func CreakingHeartHasRequiredLogs(w *World, state uint16, x, y, z int32) bool {
 
 // CreakingHeartNextState is the state the heart should have now (uprooted
 // without both logs unless it holds a creaking, otherwise awake or dormant by
-// the hour) and whether it differs: the block entity ticker's reread.
+// its environment) and whether it differs.
 // vanilla: CreakingHeartBlockEntity.updateCreakingState
 func CreakingHeartNextState(w *World, state uint16, x, y, z int32, linked bool) (uint16, bool) {
 	if registry.BlockOf(state) != registry.BlockCreakingHeart {
@@ -55,7 +50,7 @@ func CreakingHeartNextState(w *World, state uint16, x, y, z int32, linked bool) 
 	want := "uprooted"
 	if linked || CreakingHeartHasRequiredLogs(w, state, x, y, z) {
 		want = "dormant"
-		if w.CreakingActive() {
+		if w.CreakingActive(x, y, z) {
 			want = "awake"
 		}
 	}
@@ -69,9 +64,8 @@ func CreakingHeartNextState(w *World, state uint16, x, y, z int32, linked bool) 
 	return next, true
 }
 
-// CreakingHeartRootedState is the block tick's state, one game tick after a
-// neighbour change: an uprooted heart that now has its logs takes the hour's
-// state; anything else is unchanged.
+// CreakingHeartRootedState resolves an uprooted heart when it has both logs.
+// The block tick runs one game tick after a neighbour change.
 // vanilla: CreakingHeartBlock.updateState
 func CreakingHeartRootedState(w *World, state uint16, x, y, z int32) (uint16, bool) {
 	if registry.BlockOf(state) != registry.BlockCreakingHeart {
@@ -81,7 +75,7 @@ func CreakingHeartRootedState(w *World, state uint16, x, y, z int32) (uint16, bo
 		return state, false
 	}
 	want := "dormant"
-	if w.CreakingActive() {
+	if w.CreakingActive(x, y, z) {
 		want = "awake"
 	}
 	next, ok := registry.WithProp(state, registry.PropCreakingHeartState, want)
@@ -92,9 +86,7 @@ func CreakingHeartRootedState(w *World, state uint16, x, y, z int32) (uint16, bo
 }
 
 // CreakingHeartPlacedState is a placed heart's state: uprooted stays while the
-// logs are missing, otherwise awake or dormant by the hour; the axis is kept,
-// and the item's block_state component applies after, getStateForPlacement's
-// order.
+// logs are missing. The item's block_state component applies afterward.
 // vanilla: CreakingHeartBlock.getStateForPlacement, updateState
 func CreakingHeartPlacedState(w *World, state uint16, x, y, z int32) uint16 {
 	next, _ := CreakingHeartRootedState(w, state, x, y, z)

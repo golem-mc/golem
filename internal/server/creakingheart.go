@@ -196,7 +196,7 @@ func (s *Server) creakingOutput(w *world.World, be *world.BlockEntity, body crea
 	}
 }
 
-// creakingCheck lets the creaking go when it has lost its night, strayed past
+// creakingCheck lets the creaking go when its heart is inactive, it strays past
 // 34 blocks or has a player's eyes inside it for too many checks.
 // vanilla: CreakingHeartBlockEntity.serverTick
 func (s *Server) creakingCheck(w *world.World, be *world.BlockEntity, body creakingBody, found bool) {
@@ -206,7 +206,7 @@ func (s *Server) creakingCheck(w *world.World, be *world.BlockEntity, body creak
 	s.mobsMu.Lock()
 	stuck := body.ent.mob.CreakingStuckCheck()
 	s.mobsMu.Unlock()
-	if !rules.CreakingProtectorKept(w.CreakingActive(), body.persistent, body.distanceFrom(be), stuck) {
+	if !rules.CreakingProtectorKept(w.CreakingActive(be.X, be.Y, be.Z), body.persistent, body.distanceFrom(be), stuck) {
 		s.creakingRemoveProtector(w, be, false)
 	}
 }

@@ -32,17 +32,17 @@ func (p *Physics) TakeTurtleHatches() []TurtleHatch {
 	return out
 }
 
-// turtleEggHatchChanceNow is the turtle-egg-hatch-chance attribute here; the
-// nether and end have no track for it.
-func (w *World) turtleEggHatchChanceNow() float64 {
-	return float64(w.environmentGlobal(envTurtleEggHatchChance))
+// turtleEggHatchChanceNow reads the chance at the egg's position.
+// vanilla: TurtleEggBlock.shouldUpdateHatchLevel
+func (w *World) turtleEggHatchChanceNow(x, y, z int32) float64 {
+	return float64(w.environmentAtBlock(envTurtleEggHatchChance, x, y, z))
 }
 
 // turtleEggRandomTick cracks an egg on sand one stage on a passing roll; the
 // third stage hatches.
 // vanilla: TurtleEggBlock.randomTick
 func (p *Physics) turtleEggRandomTick(x, y, z int32, state uint16, changes *[]BlockChange) {
-	if p.rng.Float64() >= p.w.turtleEggHatchChanceNow() {
+	if p.rng.Float64() >= p.w.turtleEggHatchChanceNow(x, y, z) {
 		return
 	}
 	if !stateInTag(p.w.BlockAt(x, y-1, z), tagSand) {

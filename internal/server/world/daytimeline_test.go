@@ -29,17 +29,17 @@ func TestDayTimelineAttributesFollowDimensionType(t *testing.T) {
 					if got := w.BeesStayInHive(); got != (day && tc.hive) {
 						t.Errorf("time %d: BeesStayInHive = %v", tc.time, got)
 					}
-					if open, ok := w.eyeblossomOpen(); open != (day && tc.flower) || ok != day {
+					if open, ok := w.eyeblossomOpen(0, 64, 0); open != (day && tc.flower) || ok != day {
 						t.Errorf("time %d: eyeblossomOpen = %v, %v", tc.time, open, ok)
 					}
-					if got := w.CreakingActive(); got != (day && tc.heart) {
+					if got := w.CreakingActive(0, 64, 0); got != (day && tc.heart) {
 						t.Errorf("time %d: CreakingActive = %v", tc.time, got)
 					}
 					hatch, gift := float64(float32(tc.hatch)), tc.gift
 					if !day {
 						hatch, gift = float64(float32(turtleEggHatchChance)), 0
 					}
-					if got := w.turtleEggHatchChanceNow(); got != hatch {
+					if got := w.turtleEggHatchChanceNow(0, 64, 0); got != hatch {
 						t.Errorf("time %d: turtleEggHatchChanceNow = %v, want %v", tc.time, got, hatch)
 					}
 					if got := w.CatGiftChance(); got != gift {
