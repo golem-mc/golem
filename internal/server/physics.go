@@ -344,7 +344,11 @@ func (s *Server) tickPhysics() {
 			continue
 		}
 		s.setPistonGrid(dim, true)
-		dim.physics.SetTickFilter(gate.blockFilter(dim), s.blockTickAreaChanged(dim, gate))
+		// The key's generations are read before the filter snapshots the forced
+		// set: a console command forcing a chunk in between then leaves the key
+		// stale, so the next tick reports a change and releases the parked visit.
+		changed := s.blockTickAreaChanged(dim, gate)
+		dim.physics.SetTickFilter(gate.blockFilter(dim), changed)
 		changes, falls, primes, effects := dim.physics.Tick(age)
 		for _, e := range effects {
 			s.tellEffect(dim.w, e)

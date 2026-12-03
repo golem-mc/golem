@@ -87,3 +87,28 @@ func TestBlockFilterTakesCurrentPlayerCentres(t *testing.T) {
 		t.Fatal("forced chunk lost when centres changed")
 	}
 }
+
+// TestBlockTickKeyStaleAfterRacingForce checks that a chunk forced after the
+// area key is read and before the filter is built is reported as a change on
+// the next call, so the visit parked meanwhile is released.
+func TestBlockTickKeyStaleAfterRacingForce(t *testing.T) {
+	s, w := newBlockBenchServer(t, 1)
+	dim := s.dimensionOfWorld(w)
+	gate := s.newEntityGate()
+	far := world.ChunkPos{X: 40, Z: 40}
+
+	s.blockTickAreaChanged(dim, gate)
+	if s.blockTickAreaChanged(dim, gate) {
+		t.Fatal("unchanged area reported as changed")
+	}
+	// The key is read, then a console command forces the chunk, then the
+	// filter is built: it accepts the chunk while the key predates the force.
+	s.blockTickAreaChanged(dim, gate)
+	w.SetChunkForced(far, true)
+	if !gate.blockFilter(dim)(far) {
+		t.Fatal("filter built after the force refuses the chunk")
+	}
+	if !s.blockTickAreaChanged(dim, gate) {
+		t.Fatal("key read before the force did not report a change on the next tick")
+	}
+}
