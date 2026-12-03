@@ -69,10 +69,10 @@ func (p *Physics) frostedIceFewerNeighboursThan(x, y, z int32, limit int) bool {
 }
 
 // meltIce turns ice to water, posting block_destroy into effects, or to air
-// with no event where the dimension evaporates water.
+// with no event where water evaporates.
 // vanilla: IceBlock.melt
 func (p *Physics) meltIce(x, y, z int32, state uint16, changes *[]BlockChange, effects *[]Effect) {
-	if p.w.WaterEvaporates() {
+	if p.w.WaterEvaporates(x, y, z) {
 		if air, ok := p.veto(HookFade, x, y, z, airState, [3]int32{}); ok {
 			p.setShaped(x, y, z, air, changes)
 		}

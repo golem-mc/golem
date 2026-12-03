@@ -63,3 +63,30 @@ func BenchmarkRandomTickGroundCover(b *testing.B) {
 		p.RandomTick(int64(i), chunks, 3, 1)
 	}
 }
+
+// BenchmarkMudDripstoneTransfer measures a random tick's mud source check in
+// a standard dimension. A roll at the threshold finds the source without
+// converting it to clay between iterations.
+func BenchmarkMudDripstoneTransfer(b *testing.B) {
+	w := newTestWorld(b, NewFlatGenerator())
+	b.Cleanup(func() { _ = w.Close() })
+	if err := w.LoadEnvironment(); err != nil {
+		b.Fatal(err)
+	}
+	w.Acquire(ChunkPos{})
+	const x, y, z = 5, 68, 5
+	tip := registry.MustState("minecraft:pointed_dripstone", map[string]string{
+		"vertical_direction": "down",
+		"thickness":          "tip",
+	})
+	w.SetBlock(x, y, z, tip)
+	w.SetBlock(x, y+1, z, registry.BlockStone.DefaultState())
+	w.SetBlock(x, y+2, z, registry.BlockMud.DefaultState())
+	p := NewPhysics(w)
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := range b.N {
+		p.TransferDripstoneFluid(int64(i), x, y, z, dripstoneWaterChance)
+	}
+}
