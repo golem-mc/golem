@@ -34,9 +34,11 @@ type decorRegion struct {
 	minY, height int32
 	// live, when set, is read instead of the terrain: a provider run outside
 	// worldgen sees the world's current blocks.
-	live   BlockReader
-	center *Chunk
-	chunks map[ChunkPos]*shapedTerrain
+	live BlockReader
+	// placementWorld permits feature writes throughout the loaded chunks.
+	placementWorld *World
+	center         *Chunk
+	chunks         map[ChunkPos]*shapedTerrain
 	// near and protos cover the 5x5 around the centre, row by row from the
 	// north-west; a proto is set once a decoration reaches its chunk.
 	near   [decorRegionSpan * decorRegionSpan]*shapedTerrain
@@ -115,11 +117,9 @@ func (r *decorRegion) get(x, y, z int32) uint16 {
 	if r.live != nil {
 		return r.live.BlockAt(x, y, z)
 	}
-	if i := r.slot(x, z); i >= 0 {
-		if p := r.protos[i]; p != nil {
-			if s, ok := p.get(x, y-r.minY, z); ok {
-				return s
-			}
+	if p := r.existingProto(x, z); p != nil {
+		if s, ok := p.get(x, y-r.minY, z); ok {
+			return s
 		}
 	}
 	return r.terrainAt(x, y, z)
@@ -156,7 +156,7 @@ func (r *decorRegion) BoolRule(rule GameRuleIndex) bool {
 	return GameRuleTable[rule].DefBool
 }
 
-// set writes a block unless outside the decorated chunk's 3x3 or the
+// set writes a block unless outside the feature's writable chunks or the
 // dimension's height.
 // vanilla: WorldGenRegion.setBlock
 func (r *decorRegion) set(x, y, z int32, state uint16) {
@@ -170,7 +170,7 @@ func (r *decorRegion) setKnownShape(x, y, z int32, state uint16) {
 }
 
 func (r *decorRegion) setBlock(x, y, z int32, state uint16, knownShape bool) {
-	if y < r.minY || y >= r.minY+r.height || absInt32(x>>4-r.nx) > 1 || absInt32(z>>4-r.nz) > 1 {
+	if y < r.minY || y >= r.minY+r.height || !r.canWrite(treePos{x, y, z}) {
 		return
 	}
 	old := state
@@ -209,10 +209,23 @@ var entityBlocks = registry.BlocksWhere(func(name string) bool {
 	return ok
 })
 
+func (r *decorRegion) existingProto(x, z int32) *decorProto {
+	if i := r.slot(x, z); i >= 0 {
+		return r.protos[i]
+	}
+	if r.placementWorld != nil {
+		return r.src.decor().protos.lookup(ChunkPos{X: x >> 4, Z: z >> 4})
+	}
+	return nil
+}
+
 // protoAt returns a block's chunk proto, creating it empty; the region reads
 // only existing protos, so a chunk nothing wrote into keeps none.
 func (r *decorRegion) protoAt(x, z int32) *decorProto {
 	i := r.slot(x, z)
+	if i < 0 {
+		return r.src.decor().protos.ensure(ChunkPos{X: x >> 4, Z: z >> 4})
+	}
 	if r.protos[i] == nil {
 		r.protos[i] = r.src.decor().protos.ensure(ChunkPos{X: x >> 4, Z: z >> 4})
 	}
@@ -257,10 +270,7 @@ func (r *decorRegion) heightAt(match func(uint16) bool, x, z int32) int32 {
 // r.minY when there is none. A terrain section with no proto blocks over it
 // is uniform and costs one hit test.
 func (r *decorRegion) scanDown(x, z int32, hit func(uint16) bool) int32 {
-	var p *decorProto
-	if i := r.slot(x, z); i >= 0 {
-		p = r.protos[i]
-	}
+	p := r.existingProto(x, z)
 	t := r.terrainChunk(x, z)
 	for y := r.minY + r.height - 1; y >= r.minY; {
 		section := (y - worldMinY) / sectionSize

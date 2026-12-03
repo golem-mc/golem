@@ -95,7 +95,7 @@ func (w *World) placeStart(start *structureStart, seed int64, g *NetherGenerator
 					}
 				}
 			}
-			changes = append(changes, r.changesFrom(w, center, &extras)...)
+			changes = append(changes, r.changesFrom(w, &extras)...)
 		}
 	}
 	return changes, extras, StructurePlaced

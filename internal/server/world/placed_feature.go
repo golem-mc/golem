@@ -60,17 +60,29 @@ func (o jobj) str(k string) string {
 	return v
 }
 
-func (o jobj) flag(k string) bool { return jbool(o[k]) }
-
-// jbool reads a boolean; a number counts as one when it is not nought, which
-// is how a command's SNBT byte reaches a boolean field.
+// flag reads a JSON boolean or the numeric tag used by SNBT.
 // vanilla: NbtOps.getBooleanValue
-func jbool(v any) bool {
-	if n, ok := v.(float64); ok {
-		return n != 0
+func (o jobj) flag(k string) bool {
+	v, ok := jbool(o[k])
+	if !ok {
+		panic(fmt.Sprintf("placed feature: %q is not a boolean in %v", k, o))
 	}
-	b, _ := v.(bool)
-	return b
+	return v
+}
+
+func jbool(v any) (bool, bool) {
+	if n, ok := v.(float64); ok {
+		return n != 0, true
+	}
+	b, ok := v.(bool)
+	return b, ok
+}
+
+func (o jobj) flagOr(k string, def bool) bool {
+	if !o.has(k) {
+		return def
+	}
+	return o.flag(k)
 }
 
 func (o jobj) obj(k string) jobj {
@@ -921,7 +933,7 @@ func compileMod(o jobj, biomes uint64, top bool) placementMod {
 	case "cuboid":
 		jonly(o, "xz_size", "y_size", "include_edges", "include_interior")
 		xz, ySize := compileInt(o["xz_size"]), compileInt(o["y_size"])
-		edges, interior := !o.has("include_edges") || o.flag("include_edges"), !o.has("include_interior") || o.flag("include_interior")
+		edges, interior := o.flagOr("include_edges", true), o.flagOr("include_interior", true)
 		// vanilla: CuboidPlacement.modify
 		return func(r *decorRegion, p [3]int32, next walkNext) {
 			height := ySize(r.rng)

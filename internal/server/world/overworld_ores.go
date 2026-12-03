@@ -76,6 +76,7 @@ func (g *OverworldGenerator) undergroundFeatures() map[string]undergroundDef {
 	}
 	floorWater := []placementMod{inSquareMod, heightmapMod(oceanFloorWGHeight), filterMod(water)}
 	mud := blocksNamed("minecraft:mud")
+	magma := placeUnderwaterMagma(5, 1, 0.5)
 
 	return map[string]undergroundDef{
 		"minecraft:ore_dirt":           {square(countMod(7), uniform(0, 160)), blob("minecraft:dirt", 33)},
@@ -107,7 +108,7 @@ func (g *OverworldGenerator) undergroundFeatures() map[string]undergroundDef {
 		"minecraft:underwater_magma": {[]placementMod{
 			countUniformMod(44, 52), inSquareMod, uniform(bottom, 256),
 			surfaceRelativeMaxMod(oceanFloorWGHeight, -2),
-		}, func(r *decorRegion, p [3]int32) { placeUnderwaterMagma(5, 1, 0.5)(r, p) }},
+		}, func(r *decorRegion, p [3]int32) { magma(r, p) }},
 		"minecraft:ore_clay":       {square(countMod(46), uniform(bottom, 256)), blob("minecraft:clay", 33)},
 		"minecraft:ore_gold_extra": {square(countMod(50), uniform(32, 256)), ore("gold", 9, 0, false)},
 		"minecraft:disk_grass": {[]placementMod{

@@ -22,7 +22,7 @@ func compileFeature(o jobj) featureFn {
 	switch jtype(o) {
 	case "simple_block":
 		jonly(cfg, "to_place", "schedule_tick")
-		tick := cfg.flag("schedule_tick")
+		tick := cfg.flagOr("schedule_tick", false)
 		return simpleBlock(compileState(cfg["to_place"]), tick)
 	case "block_column":
 		return blockColumn(cfg)
@@ -439,13 +439,13 @@ func multifaceGrowth(cfg jobj) featureFn {
 		m.chance = float32(cfg.num("chance_of_spreading"))
 	}
 	// vanilla: MultifaceGrowthConfiguration, Direction.Plane.HORIZONTAL order
-	if cfg.flag("can_place_on_ceiling") {
+	if cfg.flagOr("can_place_on_ceiling", false) {
 		m.dirs = append(m.dirs, dirUp)
 	}
-	if cfg.flag("can_place_on_floor") {
+	if cfg.flagOr("can_place_on_floor", false) {
 		m.dirs = append(m.dirs, dirDown)
 	}
-	if cfg.flag("can_place_on_wall") {
+	if cfg.flagOr("can_place_on_wall", false) {
 		m.dirs = append(m.dirs, dirNorth, dirEast, dirSouth, dirWest)
 	}
 	// search_range only repeats the same cell: vanilla's loop offsets from the

@@ -39,13 +39,6 @@ type ruleFn func(r *decorRegion, tags *registry.BlockTagLookup, state uint16, y 
 // compileRule reads a RuleTest; the tag and height tests are the ore rules'.
 // vanilla: RuleTest.CODEC
 func compileRule(o jobj) ruleFn {
-	chance := func() float32 {
-		p := o.num("probability")
-		if p < 0 || p > 1 {
-			modelFail("probability must be in [0, 1]")
-		}
-		return float32(p)
-	}
 	block := func() registry.Block {
 		b, ok := registry.BlockByName(registry.Qualify(o.str("block")))
 		if !ok {
@@ -65,7 +58,7 @@ func compileRule(o jobj) ruleFn {
 		}
 	case "minecraft:random_block_match":
 		jonly(o, "predicate_type", "block", "probability")
-		b, p := block(), chance()
+		b, p := block(), float32(o.num("probability"))
 		return func(r *decorRegion, _ *registry.BlockTagLookup, s uint16, _ int32) bool {
 			return registry.BlockOf(s) == b && r.rng.NextFloat() < p
 		}
@@ -75,7 +68,7 @@ func compileRule(o jobj) ruleFn {
 		return func(_ *decorRegion, _ *registry.BlockTagLookup, s uint16, _ int32) bool { return s == want }
 	case "minecraft:random_blockstate_match":
 		jonly(o, "predicate_type", "block_state", "probability")
-		want, p := compileBlockState(o["block_state"]), chance()
+		want, p := compileBlockState(o["block_state"]), float32(o.num("probability"))
 		return func(r *decorRegion, _ *registry.BlockTagLookup, s uint16, _ int32) bool {
 			return s == want && r.rng.NextFloat() < p
 		}
@@ -236,10 +229,7 @@ func steppedColumnCluster(cfg jobj) featureFn {
 func springFeature(cfg jobj) featureFn {
 	jonly(cfg, "state", "requires_block_below", "rock_count", "hole_count", "valid_blocks")
 	fluid := compileFluidState(cfg["state"])
-	requiresBelow := true
-	if cfg.has("requires_block_below") {
-		requiresBelow = cfg.flag("requires_block_below")
-	}
+	requiresBelow := cfg.flagOr("requires_block_below", true)
 	rocks := int(cfg.integerOr("rock_count", 4))
 	holes := int(cfg.integerOr("hole_count", 1))
 	if !cfg.has("valid_blocks") {

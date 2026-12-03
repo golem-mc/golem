@@ -127,10 +127,7 @@ func geodeFeature(cfg jobj) featureFn {
 		modelFail("geode: crack_point_offset out of range [0, 10]")
 	}
 
-	requireAlt := true
-	if cfg.has("placements_require_layer0_alternate") {
-		requireAlt = cfg.flag("placements_require_layer0_alternate")
-	}
+	requireAlt := cfg.flagOr("placements_require_layer0_alternate", true)
 	outerWall := func(rng *levelgen.WorldgenRandom) int32 { return rng.NextIntN(2) + 4 }
 	outerWallMax := int32(5)
 	if cfg.has("outer_wall_distance") {
@@ -253,10 +250,11 @@ func (r *decorRegion) placeGeodeConfig(p [3]int32, cfg *geodeConfig) bool {
 		return dx*dx + dy*dy + dz*dz
 	}
 	var crystals [][3]int32
-	// BlockPos.betweenClosed: x fastest, then y, then z.
-	for z := oz + cfg.minGenOffset; z <= oz+cfg.maxGenOffset; z++ {
-		for y := oy + cfg.minGenOffset; y <= oy+cfg.maxGenOffset; y++ {
-			for x := ox + cfg.minGenOffset; x <= ox+cfg.maxGenOffset; x++ {
+	// BlockPos.betweenClosed orders the corners, then visits x fastest.
+	lo, hi := min(cfg.minGenOffset, cfg.maxGenOffset), max(cfg.minGenOffset, cfg.maxGenOffset)
+	for z := oz + lo; z <= oz+hi; z++ {
+		for y := oy + lo; y <= oy+hi; y++ {
+			for x := ox + lo; x <= ox+hi; x++ {
 				wobble := float64(noise.Get3D(float64(x), float64(y), float64(z))) * cfg.noiseMultiplier
 				shell := 0.0
 				for _, pt := range points {
@@ -326,12 +324,11 @@ func (r *decorRegion) placeGeodeConfig(p [3]int32, cfg *geodeConfig) bool {
 	return true
 }
 
-// scheduleFluidTick records a fluid tick at a block inside the decorated 3x3.
+// scheduleFluidTick records a fluid tick inside the writable region.
 // vanilla: WorldGenRegion.scheduleTick
 func (r *decorRegion) scheduleFluidTick(x, y, z int32) {
-	if y < r.minY || y >= r.minY+r.height || absInt32(x>>4-r.nx) > 1 || absInt32(z>>4-r.nz) > 1 {
+	if y < r.minY || y >= r.minY+r.height || !r.canWrite(treePos{x, y, z}) {
 		return
 	}
-	ps := r.protoAt(x, z)
-	ps.sources = append(ps.sources, posKey{x & 15, y - r.minY, z & 15})
+	r.scheduleTick(x, y, z)
 }

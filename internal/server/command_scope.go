@@ -1471,6 +1471,7 @@ func (ws worldScope) writePlacement(changes []world.BlockChange, extras world.Pl
 	for _, ch := range changes {
 		w.SetBlock(ch.X, ch.Y, ch.Z, ch.State)
 	}
+	w.QueuePlacementTicks(extras.ScheduledTicks)
 	ws.srv.tellBlockChanges(w, changes)
 	var tells []func()
 	for _, tag := range extras.BlockEntities {
