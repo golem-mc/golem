@@ -52,3 +52,26 @@ func TestTestTimelinesFollowWeatherAndRestore(t *testing.T) {
 	restore()
 	check(before, 5)
 }
+
+func BenchmarkCatGiftChance(b *testing.B) {
+	for _, mode := range []string{"dimension", "biome"} {
+		b.Run(mode, func(b *testing.B) {
+			if mode == "biome" {
+				registry.ApplyPackBiomeEnvAttributes(map[string]map[string]registry.EnvFloatEntry{
+					"minecraft:plains": {"minecraft:gameplay/cat_waking_up_gift_chance": {Value: 1}},
+				})
+				b.Cleanup(func() { registry.ApplyPackBiomeEnvAttributes(nil) })
+			}
+			w := newTestWorld(b, NewFlatGenerator())
+			b.Cleanup(func() { _ = w.Close() })
+			w.setEnvironment(registry.EnvDimensionDefaults(DimensionType))
+			w.SetClockTime(OverworldClock, 23800)
+			w.Acquire(ChunkPos{})
+
+			b.ReportAllocs()
+			for b.Loop() {
+				w.CatGiftChance(8.5, 64, 8.5)
+			}
+		})
+	}
+}

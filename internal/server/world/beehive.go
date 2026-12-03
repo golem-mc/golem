@@ -37,11 +37,6 @@ func (w *World) GlobalBeesStayInHive() (stays, global bool) {
 	return w.envValue(l, "") != 0, true
 }
 
-// CatGiftChance reads gameplay/cat_waking_up_gift_chance.
-func (w *World) CatGiftChance() float32 {
-	return w.environmentGlobal(envCatGiftChance)
-}
-
 // isHiveEntry reports whether the carried compound is a beehive block entity.
 func isHiveEntry(entry nbt.Compound) bool {
 	id, _ := nbt.Get[nbt.String](entry, "id")

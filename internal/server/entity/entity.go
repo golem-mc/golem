@@ -108,9 +108,8 @@ type World interface {
 	MotionBlockingHeight(x, z int32) int32
 	// BeesStayInHive is gameplay/bees_stay_in_hive at the cell.
 	BeesStayInHive(x, y, z int32) bool
-	// CatGiftChance is gameplay/cat_waking_up_gift_chance: the chance a cat
-	// that slept beside its owner leaves a gift.
-	CatGiftChance() float32
+	// CatGiftChance reads gameplay/cat_waking_up_gift_chance at the waking cat's position.
+	CatGiftChance(x, y, z float64) float32
 	// BeehiveOccupants is the bee count of the hive or nest at the cell; false
 	// when there is none or it is not loaded.
 	BeehiveOccupants(x, y, z int32) (n int, ok bool)
