@@ -826,7 +826,14 @@ func (ctx *lightCtx) fillSkyColumns(minX, minZ, maxX, maxZ int32, q *lightQueue)
 	// sources), or noColumn where the chunk is not loaded.
 	const noColumn = worldMinY - 1
 	width, depth := maxX-minX+1, maxZ-minZ+1
-	floors := make([]int32, width*depth)
+	floorCount := int(width * depth)
+	var floorBuf [sectionSize * sectionSize]int32
+	var floors []int32
+	if floorCount <= len(floorBuf) {
+		floors = floorBuf[:floorCount]
+	} else {
+		floors = make([]int32, floorCount)
+	}
 	for i := range floors {
 		floors[i] = noColumn
 	}
