@@ -25,6 +25,7 @@ var Place = Command{
 const (
 	placeFeatureFailedKey    = "commands.place.feature.failed"
 	placeFeatureSuccessKey   = "commands.place.feature.success"
+	placeFeatureInlineKey    = "commands.place.feature.success.inline"
 	placeJigsawInvalidKey    = "commands.place.jigsaw.invalid"
 	placeJigsawFailedKey     = "commands.place.jigsaw.failed"
 	placeJigsawSuccessKey    = "commands.place.jigsaw.success"
@@ -144,14 +145,14 @@ func placePos(src Source, words []string) (x, y, z int32, ok bool, err error) {
 
 // runPlace runs /place.
 // vanilla: PlaceCommand
-func runPlace(src Source, _ string, args []string) error {
+func runPlace(src Source, input string, args []string) error {
 	if len(args) < 2 {
 		src.Debug("incomplete place command")
 		return nil
 	}
 	switch args[0] {
 	case "feature":
-		return runPlaceFeature(src, args[1:])
+		return runPlaceFeature(src, input, args[1:])
 	case "jigsaw":
 		return runPlaceJigsaw(src, args[1:])
 	case "structure":
@@ -170,35 +171,43 @@ func chunkSpan(src Source, x0, z0, x1, z1 int32) bool {
 	return src.BlockBoxLoaded(min(x0, x1), min(z0, z1), max(x0, x1), max(z0, z1))
 }
 
-// checkFeatureArgument holds a feature argument to a feature the data pack
-// names, or an inline one that reads as SNBT.
-// vanilla: ResourceOrIdArgument.parse
 func checkFeatureArgument(text string) *ParseError {
-	if name, n, ok := readIdentifier(text); ok && n == len(text) {
-		if name = registry.Qualify(name); !registry.FeatureKeys[name] {
-			return &ParseError{Key: lootTableNotFoundKey, With: []string{name, featureRegistry}, Cursor: len(text)}
-		}
-		return nil
-	}
-	_, n, pe := nbt.ParseValueTag(text)
-	if pe != nil {
-		return snbtRefusal(pe, joinSelector([]Token{{Text: text}}), pe.Offset)
-	}
-	if n != len(text) {
-		return &ParseError{Key: "command.unknown.argument", Cursor: n}
-	}
-	return nil
+	_, err := parseFeatureArgument(text)
+	return err
 }
 
-func runPlaceFeature(src Source, args []string) error {
-	id := registry.Qualify(args[0])
-	if !registry.FeatureKeys[id] {
-		// An inline feature is not built here, so it places nothing.
+// vanilla: ResourceOrIdArgument.parse
+func parseFeatureArgument(text string) (world.ConfiguredFeature, *ParseError) {
+	var zero world.ConfiguredFeature
+	if name, n, ok := readIdentifier(text); ok && n == len(text) {
+		if name = registry.Qualify(name); !registry.FeatureKeys[name] {
+			return zero, &ParseError{Key: lootTableNotFoundKey, With: []string{name, featureRegistry}, Cursor: len(text)}
+		}
+		return world.ConfiguredFeature{Key: name}, nil
+	}
+	tag, n, pe := nbt.ParseValueTag(text)
+	if pe != nil {
+		return zero, snbtRefusal(pe, joinSelector([]Token{{Text: text}}), pe.Offset)
+	}
+	if n != len(text) {
+		return zero, &ParseError{Key: "command.unknown.argument", Cursor: n}
+	}
+	feature, err := world.DecodeInlineFeature(tag)
+	if err != nil {
+		return zero, &ParseError{Key: modifierFailedParseKey, With: []string{err.Error()}, Cursor: n}
+	}
+	return feature, nil
+}
+
+func runPlaceFeature(src Source, input string, args []string) error {
+	span := min(blockSpanCount(args), len(args))
+	feature, pe := parseFeatureArgument(wordsIn(input, args, 0, span))
+	if pe != nil {
 		return refuse(src, placeFeatureFailedKey)
 	}
-	x, y, z, ok, err := placePos(src, args[1:])
+	x, y, z, ok, err := placePos(src, args[span:])
 	if !ok {
-		src.Debug("place position did not parse", "args", args[1:])
+		src.Debug("place position did not parse", "args", args[span:])
 		return nil
 	}
 	if err != nil {
@@ -207,10 +216,13 @@ func runPlaceFeature(src Source, args []string) error {
 	if !chunkSpan(src, (x>>4-1)*16, (z>>4-1)*16, (x>>4+1)*16+15, (z>>4+1)*16+15) {
 		return refuse(src, keyPosUnloaded)
 	}
-	if !src.PlaceFeature(id, x, y, z) {
+	if !src.PlaceFeature(feature, x, y, z) {
 		return refuse(src, placeFeatureFailedKey)
 	}
-	return feedbackToAdmins(src, placeFeatureSuccessKey, protocol.Text{Text: id}, intText(x), intText(y), intText(z))
+	if feature.Key == "" {
+		return feedbackToAdmins(src, placeFeatureInlineKey, intText(x), intText(y), intText(z))
+	}
+	return feedbackToAdmins(src, placeFeatureSuccessKey, protocol.Text{Text: feature.Key}, intText(x), intText(y), intText(z))
 }
 
 func runPlaceJigsaw(src Source, args []string) error {

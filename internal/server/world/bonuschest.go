@@ -29,7 +29,7 @@ func (w *World) PlaceBonusChest(rng *rand.Rand) bool {
 			}
 		}
 	}
-	changes, extras, ok := w.placeConfiguredFeature("minecraft:bonus_chest", rng.Int63(), spawn.X, spawn.Y, spawn.Z, nil)
+	changes, extras, ok := w.placeConfiguredFeature(ConfiguredFeature{Key: "minecraft:bonus_chest"}, rng.Int63(), spawn.X, spawn.Y, spawn.Z, nil)
 	if !ok {
 		return false
 	}

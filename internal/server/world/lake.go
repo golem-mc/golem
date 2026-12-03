@@ -11,6 +11,19 @@ type lakeConfig struct {
 	replaceFluid, replaceBarrier blockPred
 }
 
+// vanilla: LakeFeature.CODEC
+func compileLake(cfg jobj) featureFn {
+	jonly(cfg, "fluid", "barrier", "can_place_feature", "can_replace_with_air_or_fluid", "can_replace_with_barrier")
+	c := lakeConfig{
+		fluid:          compileState(cfg["fluid"]),
+		barrier:        compileState(cfg["barrier"]),
+		canPlace:       compilePred(cfg["can_place_feature"]),
+		replaceFluid:   compilePred(cfg["can_replace_with_air_or_fluid"]),
+		replaceBarrier: compilePred(cfg["can_replace_with_barrier"]),
+	}
+	return func(r *decorRegion, p [3]int32) bool { return r.placeLake(c, p) }
+}
+
 // lakeGridSize is the lake's 16 x 16 x 8 occupancy grid.
 const lakeGridSize = 2048
 

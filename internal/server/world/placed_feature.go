@@ -153,7 +153,12 @@ func jonly(o jobj, keys ...string) {
 	}
 }
 
-func jvec(o jobj) [3]int32 { return jvecAt(o, "offset") }
+func jvec(o jobj) [3]int32 {
+	if !o.has("offset") {
+		return [3]int32{}
+	}
+	return predicateOffset(o, "offset")
+}
 
 // jvecAt reads the x, y, z list under key; zero when it is absent.
 func jvecAt(o jobj, key string) (v [3]int32) {
@@ -161,6 +166,24 @@ func jvecAt(o jobj, key string) (v [3]int32) {
 		for i := range v {
 			v[i] = jint(l[i])
 		}
+	}
+	return v
+}
+
+// vanilla: Vec3i.offsetCodec, StateTestingPredicate, VolumeMatchPredicate
+func predicateOffset(o jobj, key string) [3]int32 {
+	list := o.arr(key)
+	var v [3]int32
+	if len(list) != len(v) {
+		modelFail("%s must have three coordinates", key)
+	}
+	for i, value := range list {
+		n, ok := value.(float64)
+		n = math.Trunc(n)
+		if !ok || !(n >= -16 && n <= 16) {
+			modelFail("%s coordinates must be within 16 blocks", key)
+		}
+		v[i] = int32(n)
 	}
 	return v
 }
@@ -287,7 +310,7 @@ func pickWeighted(rng *levelgen.WorldgenRandom, weights []int32) int {
 
 func compileBlockState(v any) uint16 {
 	if name, ok := v.(string); ok {
-		b, found := registry.BlockByName(name)
+		b, found := registry.BlockByName(registry.Qualify(name))
 		if !found {
 			modelFail("unknown block %q", name)
 		}
@@ -309,7 +332,7 @@ func compileBlockState(v any) uint16 {
 			props[k], _ = x.(string)
 		}
 	}
-	s, ok := registry.FindState(name, props)
+	s, ok := registry.FindState(registry.Qualify(name), props)
 	if !ok {
 		modelFail("unknown block %q", name)
 	}
@@ -381,10 +404,19 @@ func (c providerCompiler) state(v any) stateProvider {
 		jonly(o, "entries")
 		var states []uint16
 		var weights []int32
+		var total int64
 		for _, e := range o["entries"].([]any) {
 			e := jobjOf(e)
+			weight := jint(e["weight"])
+			if weight < 0 {
+				modelFail("weight must be non-negative")
+			}
 			states = append(states, compileBlockState(e["data"]))
-			weights = append(weights, jint(e["weight"]))
+			weights = append(weights, weight)
+			total += int64(weight)
+		}
+		if total == 0 || total > math.MaxInt32 {
+			modelFail("invalid total state provider weight %d", total)
 		}
 		return func(r *decorRegion, _ [3]int32) uint16 { return states[pickWeighted(r.rng, weights)] }
 	case "noise":
@@ -412,7 +444,13 @@ func (c providerCompiler) state(v any) stateProvider {
 		noise, scale, states := compileNoise(o, "noise"), jfloat(o["scale"]), compileStates(o["states"])
 		slow, slowScale := compileNoise(o, "slow_noise"), float32(jfloat(o["slow_scale"]))
 		vl := o["variety"].([]any)
+		if len(vl) != 2 {
+			modelFail("dual noise variety must have two bounds")
+		}
 		vlo, vhi := jint(vl[0]), jint(vl[1])
+		if vlo < 1 || vhi > 64 || vlo > vhi { // vanilla: DualNoiseProvider.CODEC
+			modelFail("dual noise variety must be within 1 to 64")
+		}
 		slowAt := func(x, y, z int32) float32 {
 			return slow.Get3D(float64(float32(x)*slowScale), float64(float32(y)*slowScale), float64(float32(z)*slowScale))
 		}
@@ -526,15 +564,22 @@ func compilePred(v any) blockPred {
 		return func(r *decorRegion, p [3]int32) bool { return r.inBuildHeight(p[1] + off[1]) }
 	case "matching_block_tag":
 		jonly(o, "tag", "offset")
-		tag := registry.BlockTagOf(o["tag"].(string))
+		tag := registry.BlockTagOf(registry.Qualify(o["tag"].(string)))
 		return at(func(s uint16) bool { return registry.BlockOf(s).InTag(tag) })
 	case "matching_blocks":
 		jonly(o, "blocks", "offset")
-		set := blocksNamed(jstrings(o["blocks"])...)
+		names := jstrings(o["blocks"])
+		for i, name := range names {
+			names[i] = registry.Qualify(name)
+		}
+		set := blocksNamed(names...)
 		return at(func(s uint16) bool { return set[registry.BlockOf(s)] })
 	case "matching_fluids":
 		jonly(o, "fluids", "offset")
 		names := jstrings(o["fluids"])
+		for i, name := range names {
+			names[i] = registry.Qualify(name)
+		}
 		return at(func(s uint16) bool { return slices.Contains(names, fluidName(s)) })
 	case "solid":
 		jonly(o, "offset")
@@ -557,7 +602,13 @@ func compilePred(v any) blockPred {
 	case "volume_match":
 		// vanilla: VolumeMatchPredicate.test; min and max are inclusive offsets.
 		jonly(o, "min", "max", "match")
-		lo, hi, match := jvecAt(o, "min"), jvecAt(o, "max"), compilePred(o["match"])
+		lo, hi := predicateOffset(o, "min"), predicateOffset(o, "max")
+		for i := range lo {
+			if lo[i] > hi[i] {
+				modelFail("min bound cannot be larger than max bound")
+			}
+		}
+		match := compilePred(o["match"])
 		return func(r *decorRegion, p [3]int32) bool {
 			for x := lo[0]; x <= hi[0]; x++ {
 				for z := lo[2]; z <= hi[2]; z++ {
