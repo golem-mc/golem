@@ -65,3 +65,34 @@ func TestPluginHopperMoveEvents(t *testing.T) {
 		}
 	})
 }
+
+// vanilla: HopperBlockEntity.suckInItems
+func TestPluginHopperPickupDecisionExpiresEachTurn(t *testing.T) {
+	t.Parallel()
+	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())
+	ow := srv.OverworldWorld()
+	t.Cleanup(ow.HoldEntityTicking(worldChunk0))
+	placeContainerEntity(ow, 4, 65, 0, registry.BlockHopper)
+	var pickups []*plugin.InventoryPickupItemEvent
+	run(func() {
+		plugin.Listen(h, func(e *plugin.InventoryPickupItemEvent) {
+			e.SetCancelled(len(pickups) == 0)
+			pickups = append(pickups, e)
+		})
+		w := h.Overworld()
+		if w.DropItem(plugin.Vec3{X: 4.5, Y: 66, Z: 0.5}, plugin.NewStack(registry.ItemStick, 1), false) == nil {
+			t.Error("could not drop the stick over the hopper")
+		}
+	})
+	if got := srv.InventoryAt(4, 65, 0); len(pickups) != 1 || !servertest.NothingIn(got) {
+		t.Fatalf("first turn: %d pickup events, inventory %+v, want one vetoed event and an empty hopper", len(pickups), got)
+	}
+
+	servertest.RunTicks(t, srv, 1)
+	if len(pickups) != 2 || !pickups[0].Cancelled() || pickups[1].Cancelled() || pickups[0].Item.UUID() != pickups[1].Item.UUID() {
+		t.Fatalf("second turn: pickup events %+v, want a cancelled pickup followed by an allowed pickup for the same item", pickups)
+	}
+	if got := srv.InventoryAt(4, 65, 0); len(got) == 0 || got[0].ItemID != int32(registry.ItemStick) || got[0].Count != 1 {
+		t.Errorf("second turn: inventory %+v, want one stick", got)
+	}
+}
