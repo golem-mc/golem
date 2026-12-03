@@ -23,6 +23,7 @@ func damageCauseOf(origin command.DamageOrigin, damageType registry.DamageType) 
 	cause := &damageCause{posOnly: causing == nil, eventPos: origin.At != nil}
 	if causing != nil {
 		cause.entityID = causing.EntityID()
+		cause.sourceUUID = causing.UUID()
 		if holder, ok := causing.(command.AttributeTarget); !ok || !holder.HasAttributes() {
 			cause.nonLiving = true
 		}
@@ -155,6 +156,11 @@ func (e *entitySnapshot) Damage(amount float32, damageType registry.DamageType, 
 	return e.srv.hurtMobTyped(ref.w, ref.mob, float64(amount), damageType, cause, directID, "", false, resolveHit)
 }
 
+func (c damageCause) mobHurtSource() entity.HurtSource {
+	return entity.HurtSource{ID: c.entityID, UUID: c.sourceUUID, Living: c.entityID != 0 && !c.nonLiving,
+		Player: c.player, Creative: c.creative}
+}
+
 // hurtMobTyped hurts m with a typed blow from cause (nil for none), then tells
 // its watchers of the new health and the Damage Event (direct is an entity ID
 // + 1). It reports whether the hurt landed. A landed blow notes directType,
@@ -189,27 +195,26 @@ func (s *Server) hurtMobTypedTaken(w *world.World, m *entity.Mob, amount float64
 		src = *cause
 	}
 	s.pendingExploder = src.exploder
-	landed, softened := m.HurtByCommand(amount, damageType, src.entityID, src.directUUID, src.player, src.creative, src.nonLiving, src.x, src.z, hs)
+	hurt := m.HurtByCommand(amount, damageType, src.mobHurtSource(), src.directUUID, src.x, src.z, hs)
 	s.pendingExploder = nil // under mobsMu, which guards it
-	felt := landed || m.SquidRefusedHurt()
 	var health []byte
 	var sends []mobSend
-	if felt {
+	if hurt.BodyHurt {
 		if directType != "" {
 			m.NoteBlowDirect(directType)
 		}
 		health = ent.syncHealth()
-		if !softened {
+		if !hurt.Softened {
 			sends = mobHurtToldBy(w, m, damageType, causeEntityID(cause), direct, damageEventPos(cause))
 		}
 	}
 	taken := healthBefore - m.Health
 	s.mobsMu.Unlock()
-	if felt {
+	if hurt.BodyHurt {
 		s.broadcastWorld(w, protocol.IDPlayEntityMetadata, health)
 		s.sendMobSends(sends)
 	}
-	if !landed {
+	if !hurt.Accepted {
 		return false, 0
 	}
 	return true, taken

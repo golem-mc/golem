@@ -188,15 +188,14 @@ type conduitStrike struct {
 // it. vanilla: ConduitBlockEntity.updateAndAttackTarget
 func (s *Server) conduitStrikeOf(ent *mobEntity) *conduitStrike {
 	m := ent.mob
-	landed, softened := m.HurtByWorld(rules.ConduitAttackDamage, rules.DamageTypeMagic)
-	landed = landed || m.SquidRefusedHurt()
+	hurt := m.HurtByWorld(rules.ConduitAttackDamage, rules.DamageTypeMagic)
 	strike := &conduitStrike{
 		id: m.ID, x: m.X, y: m.Y, z: m.Z,
 		kind: m.Type, silent: m.Silent,
 		sound: mobSound(m, true), volume: m.SoundVolume(), pitch: m.VoicePitch(),
-		landed: landed, softened: softened,
+		landed: hurt.BodyHurt, softened: hurt.Softened,
 	}
-	if landed {
+	if hurt.BodyHurt {
 		strike.health = ent.syncHealth()
 	}
 	return strike

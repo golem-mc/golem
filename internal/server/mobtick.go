@@ -67,6 +67,11 @@ func (s *Server) tickMobs() {
 	}
 	s.addMobHolders(in)
 	for _, dim := range s.allDims() {
+		for _, corpse := range dim.mobs.dying {
+			in.hurtEntities[corpse.ent.uuid] = hurtEntityState{corpse.id, true}
+		}
+	}
+	for _, dim := range s.allDims() {
 		t := mobDimTick{s: s, dim: dim, h: dim.mobs, w: dim.w, known: known, prepared: in.prepared[dim.w], hulls: hulls, foxItems: foxItems, raidCenters: raidCenters[dim.w]}
 		// navChangesMu is a leaf lock, so it may be taken under mobsMu.
 		dim.navChangesMu.Lock()
@@ -98,6 +103,8 @@ type mobTickInputs struct {
 	byEntityID map[int32]*entity.Player
 	// clientByEntityID is their connections, for crediting a kill.
 	clientByEntityID map[int32]*client
+	// hurtEntities indexes players, other living bodies and mob corpses by UUID.
+	hurtEntities map[uuid.UUID]hurtEntityState
 	// holders is every leash holder, handed to every world's herd.
 	holders map[*world.World][]entity.LeashHolder
 	// loadedBefore is each world's chunks loaded before the sweep: a chunk
@@ -147,6 +154,7 @@ func (s *Server) resetMobTickInputs() *mobTickInputs {
 		in.players = make(map[*world.World][]entity.Player)
 		in.inWorld = make(map[*world.World][]*client)
 		in.byEntityID = make(map[int32]*entity.Player)
+		in.hurtEntities = make(map[uuid.UUID]hurtEntityState)
 		in.playerTeams = make(map[uuid.UUID]string)
 		in.clientByEntityID = make(map[int32]*client)
 		in.holders = make(map[*world.World][]entity.LeashHolder, len(s.allDims()))
@@ -167,6 +175,7 @@ func (s *Server) resetMobTickInputs() *mobTickInputs {
 		in.holders[w] = hs[:0]
 	}
 	clear(in.byEntityID)
+	clear(in.hurtEntities)
 	clear(in.playerTeams)
 	clear(in.clientByEntityID)
 	clear(in.sulfurPower)
@@ -267,8 +276,19 @@ func (s *Server) readMobTickInputs(in *mobTickInputs) (known map[uuid.UUID]bool)
 		in.playerTeams[c.player.UUID] = snapshot.Team
 		byEntityID[c.player.EntityID] = &players[w][len(players[w])-1]
 		clientByEntityID[c.player.EntityID] = c
+		in.hurtEntities[c.player.UUID] = hurtEntityState{c.player.EntityID, snapshot.Dead}
 		inWorld[w] = append(inWorld[w], c)
 	}
+	s.lockTick(&s.armorStandsMu)
+	for _, ent := range s.armorStands {
+		in.hurtEntities[ent.uuid] = hurtEntityState{ent.stand.ID, ent.stand.Dead}
+	}
+	s.unlockTick(&s.armorStandsMu)
+	s.lockTick(&s.mannequinsMu)
+	for _, ent := range s.mannequins {
+		in.hurtEntities[ent.uuid] = hurtEntityState{ent.mannequin.ID, ent.mannequin.Dead}
+	}
+	s.unlockTick(&s.mannequinsMu)
 	// Knots are read before the mob lock; each is alive while the knot list
 	// holds it.
 	s.lockTick(&s.knotsMu)
@@ -807,6 +827,21 @@ func (t *mobDimTick) markDormant(in *mobTickInputs) {
 	}
 }
 
+type hurtEntityState struct {
+	id   int32
+	dead bool
+}
+
+// resolveHurtEntity reads the attacker by its identity across dimensions.
+// The caller holds mobsMu.
+func (t *mobDimTick) resolveHurtEntity(in *mobTickInputs, id uuid.UUID) (int32, bool) {
+	if ent, _ := t.s.mobByUUIDLocked(id, t.dim); ent != nil {
+		return ent.mob.ID, !ent.mob.Alive()
+	}
+	state := in.hurtEntities[id]
+	return state.id, state.dead
+}
+
 // advance steps the herd one tick, reads door changes, ink and landings
 // off the bodies, and returns the tick's events.
 func (t *mobDimTick) advance(fx *mobEffects, in *mobTickInputs) (events []entity.MobEvent) {
@@ -814,6 +849,8 @@ func (t *mobDimTick) advance(fx *mobEffects, in *mobTickInputs) (events []entity
 	// The tick returns deaths and laid eggs; movement is scheduleMovement's.
 	for _, m := range h.herd {
 		switch m.Type {
+		case entity.TypeSquid, entity.TypeGlowSquid:
+			m.ResolveSquidAttacker(func(id uuid.UUID) (int32, bool) { return t.resolveHurtEntity(in, id) })
 		case entity.TypeSulfurCube:
 			// vanilla: SulfurCube.primeWhenOnPoweredPosition
 			if m.SulfurCanExplode() {

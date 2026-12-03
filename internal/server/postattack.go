@@ -67,7 +67,7 @@ func (b attackBody) cause(s *Server, w *world.World) *damageCause {
 		s.mannequinsMu.Lock()
 		defer s.mannequinsMu.Unlock()
 		m := b.mannequin.mannequin
-		return &damageCause{entityID: m.ID, x: m.X, y: m.Y, z: m.Z, weapon: m.MainHand, shove: true}
+		return &damageCause{entityID: m.ID, sourceUUID: b.mannequin.uuid, x: m.X, y: m.Y, z: m.Z, weapon: m.MainHand, shove: true}
 	}
 	s.mobsMu.Lock()
 	defer s.mobsMu.Unlock()
@@ -256,16 +256,15 @@ func (s *Server) applyPostAttack(w *world.World, target, owner attackBody, a rul
 			m.Push(impulse[0], impulse[1], impulse[2])
 		}
 		hit := a.Retaliation(m.Rand)
-		var landed, softened bool
+		var hurt entity.HurtResult
 		if e.DamageEntity != nil {
 			if c := owner.player; c != nil {
-				landed, softened = m.HurtByPlayerThorns(hit.Damage, hit.DamageType, c.player.EntityID, creativeClient(c), cause.x, cause.z)
+				hurt = m.HurtByPlayerThorns(hit.Damage, hit.DamageType, projectileHurtSource(c.player.EntityID, c, nil), cause.x, cause.z)
 			} else if owner.mob != nil {
-				landed = m.HurtByMobAs(hit.Damage, hit.DamageType, owner.mob)
+				hurt = m.HurtByMobAs(hit.Damage, hit.DamageType, owner.mob)
 			} else {
-				landed, softened = m.HurtByCommand(hit.Damage, hit.DamageType, cause.entityID, uuid.Nil, false, false, cause.nonLiving, cause.x, cause.z)
+				hurt = m.HurtByCommand(hit.Damage, hit.DamageType, cause.mobHurtSource(), uuid.Nil, cause.x, cause.z, nil)
 			}
-			landed = landed || m.SquidRefusedHurt()
 		}
 		health := ent.syncHealth()
 		tell := mobEffectTellOf(ent, changes)
@@ -277,9 +276,9 @@ func (s *Server) applyPostAttack(w *world.World, target, owner attackBody, a rul
 		if e.ApplyImpulse != nil {
 			s.broadcastWorld(tw, protocol.IDPlaySetEntityMotion, entityVelocityPayload(id, vx, vy, vz))
 		}
-		if landed {
+		if hurt.BodyHurt || hurt.Accepted {
 			s.broadcastWorld(tw, protocol.IDPlayEntityMetadata, health)
-			if !softened {
+			if !hurt.Softened {
 				// The hit's level does not track a mob in another dimension, so no damage event.
 				// vanilla: ServerLevel.broadcastDamageEvent
 				if tw == w {

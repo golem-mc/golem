@@ -748,10 +748,10 @@ func (m *Mob) crammed(w World, total, standing int, events []MobEvent) []MobEven
 	if !rules.CrammingHurt(limit, total, standing, func() int { return m.Rand.Intn(4) }) {
 		return events
 	}
-	if landed, soft := m.plainHurt(rules.CrammingDamage, rules.DamageTypeCramming, false); landed || m.SquidRefusedHurt() {
+	if hurt := m.plainHurt(rules.CrammingDamage, rules.DamageTypeCramming, false); hurt.BodyHurt {
 		m.noteLastDamage(rules.DamageTypeCramming)
 		events = append(events, MobEvent{Mob: m, Kind: MobBurned,
-			DamageType: rules.DamageTypeCramming, Softened: soft})
+			DamageType: rules.DamageTypeCramming, Softened: hurt.Softened})
 	}
 	return events
 }
@@ -1269,12 +1269,11 @@ func (m *Mob) fallHurt(landed float64, block rules.FallEffect) (damage float64, 
 	if d <= 0 {
 		return 0, false, false
 	}
-	hurt, soft = m.plainHurt(d, block.DamageType, false)
-	hurt = hurt || m.SquidRefusedHurt()
-	if hurt {
+	result := m.plainHurt(d, block.DamageType, false)
+	if result.BodyHurt {
 		m.noteFallHurt(block.DamageType, landed)
 	}
-	return d, hurt, soft
+	return d, result.BodyHurt, result.Softened
 }
 
 // LandOnCart hurts a mob riding a cart by the fall the cart landed, and

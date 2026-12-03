@@ -71,12 +71,12 @@ func (m *Mob) airStep(events []MobEvent) []MobEvent {
 	}, increase)
 	m.SetMetadataAirSupply(air)
 	if drowned {
-		landed, soft := m.plainHurt(drownDamage, rules.DamageTypeDrown, false)
-		if landed {
+		hurt := m.plainHurt(drownDamage, rules.DamageTypeDrown, false)
+		if hurt.BodyHurt {
 			m.noteLastDamage(rules.DamageTypeDrown)
 		}
-		if landed || !m.Dead {
-			events = append(events, MobEvent{Mob: m, Kind: MobBurned, DamageType: rules.DamageTypeDrown, Softened: soft || !landed})
+		if hurt.BodyHurt || !m.Dead {
+			events = append(events, MobEvent{Mob: m, Kind: MobBurned, DamageType: rules.DamageTypeDrown, Softened: hurt.Softened || !hurt.BodyHurt})
 		}
 	}
 	return events
@@ -98,10 +98,10 @@ func (m *Mob) waterAirStep(events []MobEvent) []MobEvent {
 	m.SetMetadataAirSupply(m.AirSupply - 1)
 	if m.AirSupply <= rules.AirDrownFloor {
 		m.SetMetadataAirSupply(0)
-		if landed, soft := m.plainHurt(drownDamage, rules.DamageTypeDrown, false); landed || m.SquidRefusedHurt() {
+		if hurt := m.plainHurt(drownDamage, rules.DamageTypeDrown, false); hurt.BodyHurt {
 			m.noteLastDamage(rules.DamageTypeDrown)
 			events = append(events, MobEvent{Mob: m, Kind: MobBurned,
-				DamageType: rules.DamageTypeDrown, Softened: soft, NoBubble: true})
+				DamageType: rules.DamageTypeDrown, Softened: hurt.Softened, NoBubble: true})
 		}
 	}
 	return events

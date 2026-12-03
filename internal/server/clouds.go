@@ -657,7 +657,7 @@ func (l *cloudLanding) land(it *cloudEntity, dim *dimension, wt *cloudWorldTarge
 // lock is held.
 // vanilla: AreaEffectCloud.getOwner
 func cloudInstantSource(it *cloudEntity, dim *dimension, ownerClient *client) instantSource {
-	src := instantSource{bodyID: it.cloud.ID, bodyName: "entity.minecraft.area_effect_cloud", bodyX: it.cloud.X, bodyZ: it.cloud.Z}
+	src := instantSource{bodyID: it.cloud.ID, ownerUUID: it.ownerUUID, bodyName: "entity.minecraft.area_effect_cloud", bodyX: it.cloud.X, bodyZ: it.cloud.Z}
 	if ownerClient != nil {
 		src.ownerID, src.ownerIsPlayer, src.ownerCreative = ownerClient.player.EntityID, true, creativeClient(ownerClient)
 	} else if owner := dim.mobs.byUUID[it.ownerUUID]; owner != nil {

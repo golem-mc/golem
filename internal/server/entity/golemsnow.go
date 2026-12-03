@@ -5,6 +5,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/registry"
+	"github.com/google/uuid"
 )
 
 // WaterSensitiveStep bites a water-sensitive body that stands in water or
@@ -22,19 +23,17 @@ func (m *Mob) WaterSensitiveStep(w World, events []MobEvent) []MobEvent {
 
 // HurtByWaterSplash is a water bottle's shatter reaching a water-sensitive
 // body: one point of indirect magic, then an enderman's 64 teleport tries.
-// The caller has checked the 4-block reach. Landed means the damage got through
-// the hurt window, not that the enderman teleported; softened is the window's.
+// The caller has checked the 4-block reach.
 // vanilla: AbstractThrownPotion.onHitAsWater, EnderMan.hurtWithCleanWater
-func (m *Mob) HurtByWaterSplash(fromX, fromZ float64, ownerID int32, ownerIsPlayer, creative bool) (landed, softened bool) {
-	if !m.kind().waterSensitive || m.Dead || m.InvulnerableTo(rules.DamageTypeIndirectMagic, creative) {
-		return false, false
+func (m *Mob) HurtByWaterSplash(fromX, fromZ float64, owner HurtSource) HurtResult {
+	if !m.kind().waterSensitive || m.Dead || m.InvulnerableTo(rules.DamageTypeIndirectMagic, owner.Creative) {
+		return HurtResult{}
 	}
-	landed, softened = m.hurtByDamage(waterSplashDamage, rules.DamageTypeIndirectMagic, ownerID, ownerIsPlayer, creative,
-		fromX-m.X, fromZ-m.Z)
+	hurt := m.hurtVia(waterSplashDamage, rules.DamageTypeIndirectMagic, owner, uuid.Nil, fromX-m.X, fromZ-m.Z, nil)
 	// The teleport tells of itself through the enderman's hurt events; only
 	// real damage is landed.
-	m.dodgesProjectile(rules.DamageTypeIndirectMagic, creative)
-	return landed, softened
+	m.dodgesProjectile(rules.DamageTypeIndirectMagic, owner.Creative)
+	return hurt
 }
 
 // waterSplashDamage is the blow of a water bottle on a water-sensitive body.
@@ -70,9 +69,9 @@ func (m *Mob) snowGolemStep(w World, events []MobEvent) []MobEvent {
 
 // bite lands a point of damage with nobody behind it.
 func (m *Mob) bite(damageType registry.DamageType, events []MobEvent) []MobEvent {
-	if landed, soft := m.plainHurt(1, damageType, false); landed {
+	if hurt := m.plainHurt(1, damageType, false); hurt.BodyHurt {
 		m.noteLastDamage(damageType)
-		if !soft {
+		if !hurt.Softened {
 			events = append(events, MobEvent{Mob: m, Kind: MobBurned, DamageType: damageType})
 		}
 	}

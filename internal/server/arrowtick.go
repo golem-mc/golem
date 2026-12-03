@@ -370,6 +370,21 @@ type arrowBodies struct {
 	clients map[int32]*client
 }
 
+// hurtSource resolves the owner among the living bodies of the projectile's world.
+func (b *arrowBodies) hurtSource(id int32) entity.HurtSource {
+	return projectileHurtSource(id, b.clients[id], b.mobs[id])
+}
+
+func projectileHurtSource(id int32, c *client, m *entity.Mob) entity.HurtSource {
+	if c != nil {
+		return entity.HurtSource{ID: id, UUID: c.player.UUID, Living: true, Player: true, Creative: creativeClient(c)}
+	}
+	if m != nil && m.ID == id {
+		return entity.HurtSource{ID: id, UUID: m.UUID, Living: true}
+	}
+	return entity.HurtSource{ID: id}
+}
+
 // stepArrow runs one arrow's tick, the arrow and mob locks held: its targets
 // gathered, its step against the world, its watchers settled and its events
 // turned into fx's kinds.
@@ -890,7 +905,8 @@ func (s *Server) arrowHitTarget(fx *arrowEffects, in *arrowTickInputs, hv *arrow
 		if ev.IgniteTicks > 0 && m.Type != entity.TypeEnderman {
 			m.IgniteForTicksBy(int(ev.IgniteTicks), entity.CombustSource{By: pluginEntity{id: it.uuid}})
 		}
-		hit := s.arrowHurtMob(it, dim, m, ev, shooterIsPlayer(it.arrow.OwnerID, bodies.clients), shooterCreative(it.arrow.OwnerID, bodies.clients), shooterHitSource(it.arrow.OwnerID, bodies, m))
+		shooter := bodies.hurtSource(it.arrow.OwnerID)
+		hit := s.arrowHurtMob(it, dim, m, ev, shooter, shooterHitSource(it.arrow.OwnerID, bodies, m))
 		// A dodge can refile the mob before the next arrow's query.
 		heights := in.worldTargets[it.w].mobHeights
 		delete(heights, before)

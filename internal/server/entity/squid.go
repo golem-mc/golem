@@ -156,20 +156,17 @@ func (m *Mob) hasSquidVector() bool {
 // while vanilla's 100-tick memory of it lasts.
 // vanilla: LivingEntity.setLastHurtByMob, Squid$SquidFleeGoal.canUse
 func (m *Mob) squidAttacker(t *tickView) *Player {
-	if m.playerMemoryTicks > 0 && m.hurtByPlayer {
-		for i := range t.players {
-			p := &t.players[i]
-			if p.EntityID == m.retaliate {
-				return p
-			}
-		}
-		return nil // the attacker is gone from the world
-	}
-	if m.retaliate == 0 { // no entity has ID 0: nobody struck the body
+	id := m.LastAttackerID()
+	if id == 0 {
 		return nil
 	}
+	for i := range t.players {
+		if p := &t.players[i]; p.EntityID == id && !p.Dead {
+			return p
+		}
+	}
 	for _, other := range t.others {
-		if other != nil && other.ID == m.retaliate {
+		if other != nil && other.ID == id && other.Alive() {
 			return &Player{X: other.X, Y: other.Y, Z: other.Z, EntityID: other.ID}
 		}
 	}
@@ -204,33 +201,24 @@ func (m *Mob) squidFleeFrom(t *tickView, attacker *Player) {
 	m.squid.moveX, m.squid.moveY, m.squid.moveZ = fleeX/20, fleeY/20, fleeZ/20
 }
 
-// noteSquidHurt is the squid's half of a landed hurt: ink and a glow
-// squid's 100 dark ticks only when a living attacker is remembered, and
-// false otherwise so Squid.hurtServer's callers see a refusal.
-// vanilla: Squid.hurtServer, GlowSquid.hurtServer, Squid.spawnInk
-func (m *Mob) noteSquidHurt() bool {
+// hurtBodyResult runs the kind's response after the living body's hurt lands.
+// vanilla: Squid.hurtServer, GlowSquid.hurtServer
+func (m *Mob) hurtBodyResult(softened bool) HurtResult {
 	m.noteGuardianHurt()
 	m.noteShulkerHurt()
 	m.noteHorseHurt()
-	if !m.is(TypeSquid) {
-		return true
+	hurt := HurtResult{BodyHurt: true, Accepted: true, Softened: softened}
+	if m.is(TypeSquid) {
+		hurt.Accepted = m.LastAttackerID() != 0
+		if hurt.Accepted {
+			m.Squirt = true
+			if m.Type == TypeGlowSquid {
+				m.SetMetadataDarkTicks(100)
+			}
+		}
 	}
-	if m.LastAttackerID() == 0 {
-		m.squid.refused = true
-		return false
-	}
-	m.Squirt = true
-	if m.Type == TypeGlowSquid {
-		m.SetMetadataDarkTicks(100)
-	}
-	return true
+	return hurt
 }
-
-// SquidRefusedHurt reports whether the last hurt call landed on the body
-// while Squid.hurtServer returned false because no living attacker was
-// remembered.
-// vanilla: Squid.hurtServer
-func (m *Mob) SquidRefusedHurt() bool { return m.squid.refused }
 
 // squidSpawnPositionOk is IN_WATER placement plus the squids' spawn rules:
 // no redstone conductor above, and water at the cell (the water block for

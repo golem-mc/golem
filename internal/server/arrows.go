@@ -422,7 +422,7 @@ func shooterCreative(ownerID int32, clientsByID map[int32]*client) bool {
 // answers a hurt that does not land, a trident's standing for the same
 // deflection instead. What comes back is the telling the dimension is to
 // hear.
-func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev entity.ArrowEvent, shooterWasPlayer, shooterWasCreative bool, from *entity.HitSource) arrowMobHit {
+func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev entity.ArrowEvent, shooter entity.HurtSource, from *entity.HitSource) arrowMobHit {
 	if m.Type == entity.TypeEnderDragon {
 		m.AimDragonPart(int(ev.Target.EntityID - m.ID - 1))
 		defer m.AimDragonPart(entity.DragonBody)
@@ -441,16 +441,16 @@ func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev
 		Victim:         mobEntityType(m.Type),
 		DirectAttacker: directType,
 	}, 0)
-	var landed, softened bool
+	var hurt entity.HurtResult
 	healthBefore := m.Health
 	if it.arrow.FireTicks > 0 {
 		m.PrimeSulfurByFireArrow()
 	}
 	oldVX, oldVY, oldVZ, oldImpulse := m.VX, m.VY, m.VZ, m.Impulse
 	if it.arrow.Trident {
-		landed, softened = m.HurtByTridentFrom(ev.Damage, ev.VX, ev.VZ, punch, it.arrow.OwnerID, shooterWasPlayer, shooterWasCreative, from)
+		hurt = m.HurtByTridentFrom(ev.Damage, ev.VX, ev.VZ, punch, shooter, from)
 	} else {
-		landed, softened = m.HurtByArrowFrom(ev.Damage, ev.VX, ev.VZ, punch, it.arrow.OwnerID, shooterWasPlayer, shooterWasCreative, from)
+		hurt = m.HurtByArrowFrom(ev.Damage, ev.VX, ev.VZ, punch, shooter, from)
 	}
 	if m.TookDodge() {
 		// An enderman teleported away from the hit: the shaft flies on
@@ -461,22 +461,12 @@ func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev
 		}
 		return arrowMobHit{damageType: damageType, dodged: true}
 	}
-	if !landed && !m.SquidRefusedHurt() {
-		// The hurt was refused — the invulnerability window of an earlier
-		// blow, or an invulnerable body the shot may not hurt — and the
-		// arrow bounces off; a trident stands for the deflection the
-		// caller runs instead of the bounce of a shaft.
+	if !hurt.Accepted {
 		if !it.arrow.Trident {
 			it.arrow.Bounce(it.w)
 		}
-		return arrowMobHit{damageType: damageType}
-	}
-	refused := !landed
-	if refused {
-		// Squid.hurtServer returned false after LivingEntity.hurtServer
-		// landed: deflect without sticking, hit sound, thorns or tip effects.
-		if !it.arrow.Trident {
-			it.arrow.Bounce(it.w)
+		if !hurt.BodyHurt {
+			return arrowMobHit{damageType: damageType}
 		}
 	} else {
 		m.NoteBlowDirect(arrowTypeName(it))
@@ -487,7 +477,7 @@ func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev
 		}
 	}
 	var shaftSound *pendingSound
-	if !refused && !it.arrow.Trident {
+	if hurt.Accepted && !it.arrow.Trident {
 		snd := arrowHitSound(dim.w, it.arrow, ev.HitSound)
 		snd.x, snd.y, snd.z = ev.X, ev.Y, ev.Z
 		shaftSound = &snd
@@ -500,7 +490,7 @@ func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev
 		wireCause = it.arrow.OwnerID + 1
 	}
 	hit := arrowMobHit{
-		refused:    refused,
+		refused:    !hurt.Accepted,
 		w:          dim.w,
 		victimID:   m.ID,
 		kind:       m.Type,
@@ -517,14 +507,14 @@ func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev
 		yaw: mobHurtYaw(entity.Player{X: ev.X, Y: ev.Y, Z: ev.Z}, m),
 		vx:  m.VX, vy: m.VY, vz: m.VZ,
 		kb:         s.holdMobKnockback(ent, it.uuid, oldVX, oldVY, oldVZ, oldImpulse),
-		softened:   softened,
+		softened:   hurt.Softened,
 		shaftSound: shaftSound,
 		shooter:    it.arrow.OwnerID,
 		direct:     arrowTypeName(it),
 		weapon:     it.arrow.Weapon,
 	}
-	if !refused {
-		if shooterWasPlayer && ent != nil {
+	if hurt.Accepted {
+		if shooter.Player && ent != nil {
 			// vanilla: AbstractArrow.onHitEntity, ThrownTrident.onHitEntity
 			hit.thorns = mobRetaliations(ent, &rules.EnchContext{
 				DamageType: damageType,
@@ -537,7 +527,7 @@ func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev
 		hit.health = ent.syncHealth()
 		hit.watchers = trackedWatchers(ent.tracked)
 	}
-	if !refused {
+	if hurt.Accepted {
 		// The squid's ink, squeezed where the blow landed: read under the lock,
 		// and told even for a softened blow, which still landed in vanilla.
 		hit.ink = takeInk(m)

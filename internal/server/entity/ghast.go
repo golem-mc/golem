@@ -61,10 +61,10 @@ const ReflectedFireballDamage = 1000.0
 // HurtByReflectedFireball is a large fireball a player owns striking the
 // ghast: the blow is 1000 and passes the fire immunity the type has.
 // vanilla: Ghast.isInvulnerableTo, Ghast.hurtServer
-func (m *Mob) HurtByReflectedFireball(flightVX, flightVZ float64, shooterID int32, creative bool) (landed, softened bool) {
+func (m *Mob) HurtByReflectedFireball(flightVX, flightVZ float64, shooter HurtSource) HurtResult {
 	m.reflected = true
 	defer func() { m.reflected = false }()
-	return m.HurtByProjectile(ReflectedFireballDamage, rules.DamageTypeFireball, flightVX, flightVZ, shooterID, true, creative)
+	return m.HurtByProjectile(ReflectedFireballDamage, rules.DamageTypeFireball, flightVX, flightVZ, shooter, nil)
 }
 
 // ghastState is what a ghast keeps beyond the common mob.

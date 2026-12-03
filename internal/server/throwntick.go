@@ -630,37 +630,36 @@ func (s *Server) thrownHurtMob(fx *thrownEffects, tw *thrownWorld, it *thrownEnt
 	}
 	t := it.throwable
 	clients := tw.bodies.clients
-	player, creative := shooterIsPlayer(t.OwnerID, clients), shooterCreative(t.OwnerID, clients)
+	shooter := tw.bodies.hurtSource(t.OwnerID)
 	from := shooterHitSource(t.OwnerID, &tw.bodies, m)
 	damageType := rules.DamageTypeThrown
-	var landed, softened bool
+	var hurt entity.HurtResult
 	oldVX, oldVY, oldVZ, oldImpulse := m.VX, m.VY, m.VZ, m.Impulse
 	switch {
 	case t.Kind.IsFireball():
-		landed, softened, damageType = s.fireballHitMob(&fx.fireballs, tw.dim, it, m, player, creative,
-			tw.bodies.mobs[t.OwnerID] != nil || clients[t.OwnerID] != nil, from)
+		hurt, damageType = s.fireballHitMob(&fx.fireballs, tw.dim, it, m, shooter, from)
 	case t.Kind == entity.ThrownLlamaSpit:
 		damageType = rules.DamageTypeSpit
-		landed, softened = m.HurtByProjectile(entity.LlamaSpitDamage, damageType, t.VX, t.VZ, t.OwnerID, player, creative, from)
+		hurt = m.HurtByProjectile(entity.LlamaSpitDamage, damageType, t.VX, t.VZ, shooter, from)
 	case t.Kind == entity.ThrownShulkerBullet:
 		damageType = rules.DamageTypeMobProjectile
-		landed, softened = s.bulletHitMob(&fx.fireballs, tw.dim, it, m, player, creative, from)
+		hurt = s.bulletHitMob(&fx.fireballs, tw.dim, it, m, shooter, from)
 	case t.Kind.IsWindCharge():
 		// vanilla: AbstractWindCharge.onHitEntity, before the hurt
 		fx.ownerHurts = markOwnerHurt(fx.ownerHurts, clients, t.OwnerID, m.ID)
 		damageType = rules.DamageTypeWindCharge
-		landed, softened = m.HurtByWindCharge(ev.Damage, t.VX, t.VZ, t.OwnerID, player, creative, from)
+		hurt = m.HurtByWindCharge(ev.Damage, t.VX, t.VZ, shooter, from)
 	default:
-		landed, softened = m.HurtByThrown(ev.Damage, t.VX, t.VZ, t.OwnerID, player, creative, from)
+		hurt = m.HurtByThrown(ev.Damage, t.VX, t.VZ, shooter, from)
 	}
-	if !landed && !m.SquidRefusedHurt() {
+	if !hurt.BodyHurt && !hurt.Accepted {
 		return
 	}
 	// vanilla: WitherSkull.onHitEntity heals the owner when the blow kills
 	if t.Kind == entity.ThrownWitherSkull && !m.Alive() {
 		fx.skullHeals = append(fx.skullHeals, skullHealOf(tw, it))
 	}
-	hit := thrownMobHitOf(tw.dim, it, m, damageType, softened, ev.Damage > 0)
+	hit := thrownMobHitOf(tw.dim, it, m, damageType, hurt.Softened, ev.Damage > 0)
 	var pusher plugin.Entity = pluginEntity{host: s.pluginAdapter, id: it.uuid}
 	if t.Kind.IsWindCharge() {
 		// the charge bursts in this same tick, so it is gone when the event fires
