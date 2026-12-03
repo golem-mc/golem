@@ -219,12 +219,17 @@ func (m *Mob) travelInWater(w World, scan *contactScan, gravity float64, isFalli
 		m.VY = 0.2
 	}
 	m.VX *= float64(slowDown)
-	m.VY *= 0.8
+	m.VY *= float64(float32(0.8))
 	m.VZ *= float64(slowDown)
-	// vanilla: getFluidFallingAdjustedMovement — a sixteenth of gravity off
-	// the vertical. Its -0.003 clamp never applies: gravity/16 is exactly
-	// the 0.005 the comparison excludes.
-	m.VY -= gravity / 16
+	if gravity != 0 {
+		// vanilla: LivingEntity.getFluidFallingAdjustedMovement
+		// The minimum survives the next tick's small-velocity gate.
+		adjustedY := m.VY - gravity/16
+		if isFalling && math.Abs(adjustedY) < 0.003 && math.Abs(m.VY-0.005) >= 0.003 {
+			adjustedY = -0.003
+		}
+		m.VY = adjustedY
+	}
 	m.jumpOutOfFluid(w, oldY)
 }
 
