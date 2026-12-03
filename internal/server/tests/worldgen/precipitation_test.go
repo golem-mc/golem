@@ -228,3 +228,61 @@ func propInt(t *testing.T, raw string) int {
 	}
 	return value
 }
+
+// TestClearWeatherFreezesExposedWaterOnly drives the sky's passes in clear
+// weather over a cold biome: a source pond freezes (vanilla attempts the
+// freeze without rain), dry ground gets no snow and a dry cauldron stays
+// empty.
+func TestClearWeatherFreezesExposedWaterOnly(t *testing.T) {
+	t.Parallel()
+	cfg := config.Default()
+	cfg.OnlineMode = false
+	cfg.ViewDistance = 2
+	servertest.SnowyFlatWorld(t, cfg)
+
+	srv, c := servertest.Join(t, cfg, "ClearSky")
+	srv.StopTick()
+	srv.SetWeatherState(false, false, 100000, 100000, 0)
+	if srv.IsRaining() {
+		t.Fatal("the world is raining")
+	}
+	servertest.SeedPhysics(t, srv, precipSeed)
+	srv.SetGameRuleValue(world.RuleRandomTickSpeed.String(), precipTickSpeed)
+	srv.SetGameRuleValue(world.RuleMaxSnowHeight.String(), precipSnowRule)
+
+	water := servertest.BlockStateWith(t, "minecraft:water", "level=0")
+	for x := precipPond[0]; x <= precipPond[1]; x++ {
+		for z := precipPond[0]; z <= precipPond[1]; z++ {
+			if !srv.SetBlock(x, 63, z, water) {
+				t.Fatalf("the pond at (%d, 63, %d) did not dig", x, z)
+			}
+		}
+	}
+	cauldron := registry.BlockStates["minecraft:cauldron"]
+	if !srv.SetBlock(12, 64, 5, cauldron) {
+		t.Fatal("the cauldron did not stand")
+	}
+
+	for range precipPasses {
+		srv.TickRandomTicks(1)
+		c.ReadTicks(srv, 0, func(int32, []byte) bool { return false })
+	}
+
+	ice := registry.BlockStates["minecraft:ice"]
+	for x := precipPond[0]; x <= precipPond[1]; x++ {
+		for z := precipPond[0]; z <= precipPond[1]; z++ {
+			if got := srv.BlockAt(x, 63, z); got != ice {
+				t.Errorf("the pond at (%d, 63, %d) = %d, want ice", x, z, got)
+			}
+		}
+	}
+	if got := srv.BlockAt(12, 64, 5); got != cauldron {
+		t.Errorf("the dry cauldron = %d, want it empty (%d)", got, cauldron)
+	}
+	for i := range precipProbeX {
+		if got := srv.BlockAt(precipProbeX[i], 64, precipProbeZ[i]); got != 0 {
+			t.Errorf("dry ground at (%d, 64, %d) = %d, want air", precipProbeX[i], precipProbeZ[i], got)
+		}
+	}
+	c.Disconnect()
+}

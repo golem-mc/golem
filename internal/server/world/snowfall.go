@@ -74,8 +74,13 @@ func (p *Physics) tickPrecipitation(x, z int32, maxHeight int32, changes *[]Bloc
 		return
 	}
 	top := p.w.motionBlockingHeight(x, z) + 1
-	climate := p.w.Biome(x, top, z).Climate()
 	below := top - 1
+	// Clear weather leaves only freezing, which needs a water source: skip
+	// the biome lookup for any other block.
+	if !p.w.IsRaining() && p.w.BlockAt(x, below, z) != waterByLevel[0] {
+		return
+	}
+	climate := p.w.Biome(x, top, z).Climate()
 	if p.freezesAt(x, below, z, climate) {
 		if ice, ok := p.veto(HookForm, x, below, z, iceState, [3]int32{}); ok {
 			p.setShaped(x, below, z, ice, changes)
