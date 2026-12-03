@@ -3,9 +3,51 @@ package entity
 import (
 	"math"
 
+	"github.com/golem-mc/golem/internal/server/effect"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/registry"
 )
+
+// vanilla: MagmaBlock.stepOn, EnchantmentHelper.isImmuneToDamage
+func livingHotFloorContact(state uint16, careful bool, gear func() []rules.EnchPiece, hurt func(float64, registry.DamageType)) {
+	if rules.IsHotFloor(state) && !careful &&
+		!rules.ImmuneToDamage(gear(), &rules.EnchContext{DamageType: rules.DamageTypeHotFloor, Direct: true}) {
+		hurt(1, rules.DamageTypeHotFloor)
+	}
+}
+
+// vanilla: CactusBlock.entityInside
+func livingCactusContact(w World, box AABB, scan *contactScan, hurt func(float64, registry.DamageType)) {
+	if scan.touches(w, box, contactCactus) {
+		box.insideCells(func(x, y, z int32) {
+			if rules.IsCactus(w.BlockAt(x, y, z)) {
+				hurt(float64(cactusDamage), rules.DamageTypeCactus)
+			}
+		})
+	}
+}
+
+// vanilla: SweetBerryBushBlock.entityInside
+func livingBerryBushContact(w World, box AABB, scan *contactScan, dx, dz float64, hurt func(float64, registry.DamageType)) {
+	if rules.BerryBushMoving(dx, dz) && scan.touches(w, box, contactBerryBush) {
+		box.insideCells(func(x, y, z int32) {
+			if state := w.BlockAt(x, y, z); rules.IsSweetBerryBush(state) && rules.BerryBushBears(state) {
+				hurt(1, rules.DamageTypeSweetBerryBush)
+			}
+		})
+	}
+}
+
+// vanilla: WitherRoseBlock.entityInside
+func livingWitherRoseContact(w World, box AABB, scan *contactScan, invulnerable func(registry.DamageType, bool) bool, apply func(effect.Instance)) {
+	difficulty := w.Difficulty()
+	if difficulty == rules.DifficultyPeaceful || !scan.touches(w, box, contactWitherRose) {
+		return
+	}
+	if in, ok := rules.WitherRoseEffect(difficulty, invulnerable(rules.DamageTypeWither, false)); ok {
+		apply(in)
+	}
+}
 
 // livingFireContact applies the block bites shared by living bodies.
 // vanilla: BaseFireBlock.fireIgnite, CampfireBlock.entityInside
