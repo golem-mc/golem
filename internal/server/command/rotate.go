@@ -4,7 +4,6 @@ import (
 	"math"
 
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/internal/server/player"
 )
 
 // Rotate is the /rotate command.
@@ -111,31 +110,14 @@ func runRotate(src Source, input string, words []string) error {
 	}
 
 	var facing bool
-	var pos player.Position
-	var eyes bool
+	var look LookAt
 	var yaw, pitch float32
 	if rest[0] == "facing" {
 		facing = true
-		rest = rest[1:]
-		if len(rest) > 0 && rest[0] == "entity" {
-			rest = rest[1:]
-			targetWord, after := splitTargets(input, rest)
-			lookAt, err := resolveEntities(src, targetWord)
-			if err != nil {
-				return err
-			}
-			eyes = len(after) > 0 && after[0] == "eyes"
-			pos = lookAt[0].Position()
-			if eyes {
-				pos = lookAt[0].EyePosition()
-			}
-		} else {
-			x, y, z, ok := resolveVec3(src, rest)
-			if !ok {
-				src.Debug("rotate facing position did not parse", "args", rest)
-				return nil
-			}
-			pos = player.Position{X: x, Y: y, Z: z}
+		var ok bool
+		look, ok, err = parseFacingClause(src, input, rest[1:])
+		if err != nil || !ok {
+			return err
 		}
 	} else {
 		ryaw, rpitch, ok := parseRotation(rest)
@@ -152,14 +134,12 @@ func runRotate(src Source, input string, words []string) error {
 	for _, target := range targets {
 		if facing {
 			from := target.Position()
-			if src.AnchorEyes() {
+			if look.FromEyes {
 				from = target.EyePosition()
 			}
-			// The Player Rotation packet has no entity form, so a facing
-			// clause's angles are worked out here and sent as absolute ones.
 			// vanilla: LookAt.perform
-			fy, fp := lookAnglesFrom(from, pos)
-			target.Rotate(fy, fp)
+			fy, fp := lookAnglesFrom(from, look.Pos)
+			target.LookAt(fy, fp, look)
 			continue
 		}
 		target.Rotate(yaw, pitch)

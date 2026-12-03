@@ -18,8 +18,16 @@ func expectPlayerRotation(t *testing.T, c *servertest.Client) (yaw, pitch float3
 	if !ok {
 		t.Fatal("no player rotation arrived")
 	}
+	return readPlayerRotation(t, data)
+}
+
+func readPlayerRotation(t *testing.T, data []byte) (yaw, pitch float32, relYaw, relPitch bool) {
+	t.Helper()
 	r := protocol.NewReader(data)
 	y, relY, p, relP := r.ReadF32(), r.ReadBool(), r.ReadF32(), r.ReadBool()
+	if err := r.Err(); err != nil {
+		t.Fatalf("player rotation: %v", err)
+	}
 	return y, p, relY, relP
 }
 
@@ -109,4 +117,126 @@ func TestRotateMobTellsEveryWatcher(t *testing.T) {
 			t.Errorf("%s watcher got entity yaw %d, head yaw %d, want both %d", name, rotYaw, headYaw, wantAngle)
 		}
 	}
+
+	// Facing on a non-player turns the mob in place and tells watchers (east = -90° = byte 192).
+	a.ChatCommand("rotate @e[type=minecraft:zombie,limit=1] facing 13.5 64 0.5")
+	servertest.AwaitCommandFeedbackText(t, a, "commands.rotate.success", servertest.EntityDisplayComponent("minecraft:zombie", "entity.minecraft.zombie", rotateZombieUUID))
+	const wantEast = 192
+	for name, c := range map[string]*servertest.Client{"first": a, "second": b} {
+		rotYaw, headYaw := -1, -1
+		c.SettleAndCollect(func(id int32, data []byte) {
+			r := protocol.NewReader(data)
+			switch id {
+			case protocol.IDPlayEntityRotation:
+				r.ReadVarInt()
+				r.ReadBool() // onGround
+				rotYaw = int(r.ReadU8())
+			case protocol.IDPlayHeadRotation:
+				r.ReadVarInt()
+				headYaw = int(r.ReadU8())
+			}
+		})
+		if rotYaw != wantEast || headYaw != wantEast {
+			t.Errorf("%s watcher after facing east got entity yaw %d, head yaw %d, want both %d", name, rotYaw, headYaw, wantEast)
+		}
+	}
+}
+
+// collectRotateLookAt settles the client after a /rotate facing command and
+// returns the single Player Look At it received, failing if any Player
+// Rotation arrived instead.
+func collectRotateLookAt(t *testing.T, c *servertest.Client) servertest.LookAtView {
+	t.Helper()
+	var (
+		got     servertest.LookAtView
+		lookAtN int
+		rotN    int
+	)
+	c.SettleAndCollect(func(id int32, data []byte) {
+		switch id {
+		case protocol.IDPlayLookAt:
+			lookAtN++
+			got = servertest.ReadLookAt(t, data)
+		case protocol.IDPlayPlayerRotation:
+			rotN++
+		}
+	})
+	if rotN != 0 {
+		t.Errorf("got %d Player Rotation packet(s), want 0 for /rotate facing", rotN)
+	}
+	if lookAtN != 1 {
+		t.Fatalf("got %d Player Look At packet(s), want 1", lookAtN)
+	}
+	return got
+}
+
+// TestRotateFacingSendsPlayerLookAt checks that both forms of /rotate ...
+// facing on a player send Player Look At rather than Player Rotation, carrying
+// the source anchor and, in the entity form, the target entity ID and anchor.
+// vanilla: RotateCommand.rotate, LookAt.perform, ServerPlayer.lookAt
+func TestRotateFacingSendsPlayerLookAt(t *testing.T) {
+	t.Parallel()
+	cfg := config.Default()
+	cfg.OnlineMode = false
+	cfg.GameMode = "creative"
+	cfg.ViewDistance = config.MinDistance
+	cfg.SimulationDistance = config.MinDistance
+
+	srv, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Mover"))
+	mover := connect().Join("Mover")
+	helper := connect().Join("Helper")
+	helperID := mover.ExpectPlayerAdded("Helper")
+
+	// Place Helper at a known spot so the entity form's fallback coordinates
+	// can be checked alongside the entity ID and both anchors.
+	mover.ChatCommand("tp Helper 5.5 64 0.5")
+	servertest.ExpectTeleport(t, helper)
+	mover.Settle()
+	servertest.HoldTicks(t, srv)
+
+	// Integer X/Z centre the point due east of the mover's spawn.
+	mover.ChatCommand("rotate @s facing 10 64 0")
+	got := collectRotateLookAt(t, mover)
+	if got.FromEyes || got.Entity != 0 || got.X != 10.5 || got.Y != 64 || got.Z != 0.5 {
+		t.Errorf("facing 10 64 0 = %+v, want feet position (10.5, 64, 0.5)", got)
+	}
+
+	// Relative rotation uses the angles stored by the facing turn.
+	mover.ChatCommand("rotate @s ~0 ~0")
+	data := mover.ExpectWithinTicks(srv, 0, protocol.IDPlayPlayerRotation)
+	if yaw, pitch, _, _ := readPlayerRotation(t, data); yaw != -90 || pitch != 0 {
+		t.Errorf("after facing east, relative ~0 ~0 = (%v, %v), want (-90, 0)", yaw, pitch)
+	}
+
+	// Position form with eyes source anchor.
+	mover.ChatCommand("execute anchored eyes run rotate @s facing 10.5 70 -5.5")
+	got = collectRotateLookAt(t, mover)
+	if !got.FromEyes || got.Entity != 0 || got.X != 10.5 || got.Y != 70 || got.Z != -5.5 {
+		t.Errorf("anchored eyes facing 10.5 70 -5.5 = %+v, want eyes position (10.5, 70, -5.5)", got)
+	}
+
+	// Entity form across all four (source anchor, target anchor) combinations.
+	for _, tc := range []struct {
+		cmd      string
+		fromEyes bool
+		toEyes   bool
+		wantY    float64
+	}{
+		{"rotate @s facing entity Helper", false, false, 64},
+		{"rotate @s facing entity Helper feet", false, false, 64},
+		{"rotate @s facing entity Helper eyes", false, true, 65.62},
+		{"execute anchored eyes run rotate @s facing entity Helper feet", true, false, 64},
+		{"execute anchored eyes run rotate @s facing entity Helper eyes", true, true, 65.62},
+	} {
+		mover.ChatCommand(tc.cmd)
+		got = collectRotateLookAt(t, mover)
+		if got.FromEyes != tc.fromEyes || got.Entity != helperID || got.ToEyes != tc.toEyes ||
+			got.X != 5.5 || got.Y != tc.wantY || got.Z != 0.5 {
+			t.Errorf("%q = %+v, want {FromEyes:%v X:5.5 Y:%v Z:0.5 Entity:%d ToEyes:%v}",
+				tc.cmd, got, tc.fromEyes, tc.wantY, helperID, tc.toEyes)
+		}
+	}
+
+	helper.Disconnect()
+	mover.Disconnect()
 }

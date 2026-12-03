@@ -131,10 +131,6 @@ type Context struct {
 // RotateDelta (ROTATE_DELTA) first turns that velocity by the rotation
 // change. KeepRotation means no rotation was given, so each target keeps
 // its facing.
-// LookAt is a facing clause's aim: a player is sent Player Look At, any other
-// body is turned here. LookAtFromEyes anchors it at the eyes (each target's
-// own eye height); LookAtEntity, when set, sends the Look At in entity form
-// with LookAtEntityEyes as that entity's anchor.
 // vanilla: Relative, PositionMoveRotation
 type Move struct {
 	Pos          player.Position
@@ -154,11 +150,18 @@ type Move struct {
 	Want player.Position
 	// Command marks a /teleport, which also lands the target (vanilla: TeleportCommand.performTeleport).
 	Command bool
-	LookAt  *player.Position
+	// LookAt holds the aim when the move has a facing clause.
+	LookAt *LookAt
+}
 
-	LookAtFromEyes   bool
-	LookAtEntity     int32
-	LookAtEntityEyes bool
+// LookAt is the aim of a facing clause: a point, or an entity (when Entity != 0)
+// whose own anchor ToEyes picks, aimed from the target's anchor FromEyes picks.
+// vanilla: LookAt
+type LookAt struct {
+	Pos      player.Position
+	FromEyes bool
+	Entity   int32
+	ToEyes   bool
 }
 
 // Entity is anything a command can target (player, mob, item, arrow, orb).
@@ -216,6 +219,11 @@ type Entity interface {
 	// Rotate turns the entity in place: a player is sent Player Rotation,
 	// any other body turns and watchers are told.
 	Rotate(yaw, pitch float32)
+
+	// LookAt turns the entity toward look: a player stores the angles and is
+	// sent Player Look At (in entity form when look.Entity != 0), any other
+	// body turns in place. vanilla: LookAt.perform, ServerPlayer.lookAt
+	LookAt(yaw, pitch float32, look LookAt)
 
 	// ItemIn returns the stack in a raw slot (a player's window, equipment,
 	// ender chest, cursor and crafting slots, a mob's hands); false for a

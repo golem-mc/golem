@@ -249,15 +249,13 @@ func runTeleport(src Source, input string, words []string) (int32, error) {
 	yaw, pitch := at.Yaw, at.Pitch
 	relYaw, relPitch := false, false
 	keepRotation := false
-	var lookAt *player.Position
-	var lookEntity int32
-	var lookEntityEyes, lookFromEyes bool
+	var lookAt *LookAt
 
 	remaining := rest[3:]
 	switch {
 	case len(remaining) > 0 && shape[1] == "facing":
-		fp, err := teleportFacingPoint(src, input, remaining[1:])
-		if err != nil || !fp.ok {
+		look, ok, err := parseFacingClause(src, input, remaining[1:])
+		if err != nil || !ok {
 			return 0, err
 		}
 		// A facing clause names no rotation: the rotation rides as a zero
@@ -265,8 +263,7 @@ func runTeleport(src Source, input string, words []string) (int32, error) {
 		// Player Look At at the point for a player, worked out per target in
 		// resolvedMove. vanilla: TeleportCommand.performTeleport, LookAt
 		relYaw, relPitch = true, true
-		lookAt = &fp.pos
-		lookEntity, lookEntityEyes, lookFromEyes = fp.entity, fp.eyes, src.AnchorEyes()
+		lookAt = &look
 	case len(remaining) > 0:
 		ryaw, rpitch, ok := parseRotation(remaining)
 		if !ok {
@@ -289,13 +286,7 @@ func runTeleport(src Source, input string, words []string) (int32, error) {
 		relYaw, relPitch = true, true
 	}
 	to.Yaw, to.Pitch = yaw, pitch
-	move := Move{
-		Pos:              to,
-		LookAt:           lookAt,
-		LookAtFromEyes:   lookFromEyes,
-		LookAtEntity:     lookEntity,
-		LookAtEntityEyes: lookEntityEyes,
-	}
+	move := Move{Pos: to, LookAt: lookAt}
 	if p.local {
 		move.RelX, move.RelY, move.RelZ = true, true, true
 		move.DeltaX, move.DeltaY, move.DeltaZ = true, true, true
@@ -323,10 +314,10 @@ func resolvedMove(move Move, target Entity) Move {
 	move.Want = move.Pos
 	if move.LookAt != nil {
 		from := move.Pos
-		if move.LookAtFromEyes {
+		if move.LookAt.FromEyes {
 			from.Y += target.EyePosition().Y - target.Position().Y
 		}
-		move.Pos.Yaw, move.Pos.Pitch = lookAnglesFrom(from, *move.LookAt)
+		move.Pos.Yaw, move.Pos.Pitch = lookAnglesFrom(from, move.LookAt.Pos)
 	}
 	move.Offset = player.Position{
 		X:     move.Pos.X - cur.X,
@@ -377,33 +368,23 @@ func lookAnglesFrom(from, to player.Position) (float32, float32) {
 	return yaw, pitch
 }
 
-// facingPoint is the spot a facing clause aims at: a position, or an entity
-// whose id and feet-or-eyes anchor let a player's Look At travel in the entity
-// form. ok is false for a clause the words did not complete.
-type facingPoint struct {
-	pos    player.Position
-	entity int32
-	eyes   bool
-	ok     bool
-}
-
-// teleportFacingPoint reads the facing clause's words and returns the spot to
-// look at: either an entity's feet or eyes, or a position resolved against
-// the runner; the tree has already seen to the clause's shape.
-func teleportFacingPoint(src Source, input string, words []string) (facingPoint, error) {
+// parseFacingClause reads a facing clause's words (either "entity <target>
+// [feet|eyes]" or a vec3) and returns the LookAt target; ok is false for a
+// clause the words did not complete. vanilla: LookAt
+func parseFacingClause(src Source, input string, words []string) (LookAt, bool, error) {
 	if len(words) == 0 {
-		src.Debug("incomplete teleport facing clause")
-		return facingPoint{}, nil
+		src.Debug("incomplete facing clause")
+		return LookAt{}, false, nil
 	}
 	if words[0] == "entity" {
 		if len(words) < 2 {
-			src.Debug("incomplete teleport facing entity")
-			return facingPoint{}, nil
+			src.Debug("incomplete facing entity")
+			return LookAt{}, false, nil
 		}
 		targetWord, after := splitTargets(input, words[1:])
 		lookAt, err := resolveEntities(src, targetWord)
 		if err != nil {
-			return facingPoint{}, err
+			return LookAt{}, false, err
 		}
 		// The anchor - feet or eyes - is the last word when it is there,
 		// and the feet when it is not.
@@ -412,14 +393,14 @@ func teleportFacingPoint(src Source, input string, words []string) (facingPoint,
 		if eyes {
 			p = lookAt[0].EyePosition()
 		}
-		return facingPoint{pos: p, entity: lookAt[0].EntityID(), eyes: eyes, ok: true}, nil
+		return LookAt{Pos: p, FromEyes: src.AnchorEyes(), Entity: lookAt[0].EntityID(), ToEyes: eyes}, true, nil
 	}
 	x, y, z, ok := resolveVec3(src, words)
 	if !ok {
-		src.Debug("teleport facing position did not parse", "args", words)
-		return facingPoint{}, nil
+		src.Debug("facing position did not parse", "args", words)
+		return LookAt{}, false, nil
 	}
-	return facingPoint{pos: player.Position{X: x, Y: y, Z: z}, ok: true}, nil
+	return LookAt{Pos: player.Position{X: x, Y: y, Z: z}, FromEyes: src.AnchorEyes()}, true, nil
 }
 
 // teleportFeedback sends the vanilla teleport command's feedback: who moved,
