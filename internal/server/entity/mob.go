@@ -2064,7 +2064,7 @@ type Mob struct {
 	// not entity-ticking. The server sets it each tick.
 	// vanilla: ServerLevel.tick (entityTickList, ChunkLevel.isEntityTicking)
 	Dormant bool
-	// ticked marks a body that has run a tick, which instantiates movement_speed.
+	// ticked allows first-tick attribute instances to be saved.
 	ticked bool
 
 	// The last hurt. hurtByPlayer is true for a player's swing, for the loot
@@ -3866,10 +3866,8 @@ func (m *Mob) Push(x, y, z float64) {
 // A zero-damage hit still opens the window.
 // vanilla: LivingEntity.hurtServer, actuallyHurt
 func (m *Mob) HurtByWorld(amount float64, damageType registry.DamageType) HurtResult {
-	if damageType.InTag(registry.DamageTypeTagIDIsProjectile) {
-		if dodges, _ := m.dodgesProjectile(damageType, false); dodges {
-			return HurtResult{}
-		}
+	if m.dodgesProjectile(damageType, false) {
+		return HurtResult{}
 	}
 	if amount == 0 {
 		if !m.openWindow(damageType) {
@@ -4004,10 +4002,8 @@ func (m *Mob) HurtByCommand(amount float64, damageType registry.DamageType, caus
 
 // hurtVia is the shared source-aware hurt for commands and thrown projectiles.
 func (m *Mob) hurtVia(amount float64, damageType registry.DamageType, cause HurtSource, direct uuid.UUID, knX, knZ float64, source *HitSource) (hurt HurtResult) {
-	if damageType.InTag(registry.DamageTypeTagIDIsProjectile) {
-		if dodges, _ := m.dodgesProjectile(damageType, cause.Creative); dodges {
-			return HurtResult{}
-		}
+	if m.dodgesProjectile(damageType, cause.Creative) {
+		return HurtResult{}
 	}
 	if m.dragon != nil {
 		before := m.Health
@@ -4748,8 +4744,8 @@ func (m *Mob) hurtByShot(amount, flightVX, flightVZ, punch float64, shooter Hurt
 	if from != nil && m.witherSpares(from.Type) {
 		return HurtResult{}
 	}
-	if dodges, teleported := m.dodgesProjectile(damageType, shooter.Creative); dodges {
-		return HurtResult{Accepted: teleported, Softened: true}
+	if m.dodgesProjectile(damageType, shooter.Creative) {
+		return HurtResult{}
 	}
 	if m.sulfurBlocked(damageType) {
 		m.hitKnockback(from, -flightVX, -flightVZ, amount)
@@ -4811,9 +4807,6 @@ func (m *Mob) arrowPunch(flightVX, flightVZ, punch float64) {
 // stopped.
 // vanilla: calculateHorizontalHurtKnockbackDirection, hurtServer
 func (m *Mob) HurtByThrown(amount, flightVX, flightVZ float64, thrower HurtSource, from *HitSource) HurtResult {
-	if dodges, teleported := m.dodgesProjectile(rules.DamageTypeThrown, thrower.Creative); dodges {
-		return HurtResult{Accepted: teleported, Softened: true}
-	}
 	return m.hurtVia(amount, rules.DamageTypeThrown, thrower, uuid.Nil, -flightVX, -flightVZ, from)
 }
 
@@ -4826,9 +4819,6 @@ func (m *Mob) HurtByWindCharge(amount, flightVX, flightVZ float64, thrower HurtS
 	if m.witherDeflects() {
 		return HurtResult{}
 	}
-	if dodges, teleported := m.dodgesProjectile(rules.DamageTypeWindCharge, thrower.Creative); dodges {
-		return HurtResult{Accepted: teleported, Softened: true}
-	}
 	return m.hurtVia(amount, rules.DamageTypeWindCharge, thrower, uuid.Nil, -flightVX, -flightVZ, from)
 }
 
@@ -4836,9 +4826,6 @@ func (m *Mob) HurtByWindCharge(amount, flightVX, flightVZ float64, thrower HurtS
 // against the flight.
 // vanilla: Projectile.calculateHorizontalHurtKnockbackDirection
 func (m *Mob) HurtByProjectile(amount float64, damageType registry.DamageType, flightVX, flightVZ float64, shooter HurtSource, from *HitSource) HurtResult {
-	if dodges, teleported := m.dodgesProjectile(damageType, shooter.Creative); dodges {
-		return HurtResult{Accepted: teleported, Softened: true}
-	}
 	return m.hurtVia(amount, damageType, shooter, uuid.Nil, -flightVX, -flightVZ, from)
 }
 
@@ -4956,30 +4943,12 @@ func (m *Mob) cauldronContact(w World, scan *contactScan, events []MobEvent) []M
 	return events
 }
 
-// witherRoseContact plants wither on a body standing in a wither rose,
-// unless the world is peaceful or the body is immune to wither damage.
-// vanilla: WitherRoseBlock.entityInside
 func (m *Mob) witherRoseContact(w World, scan *contactScan, events []MobEvent) []MobEvent {
-	difficulty := w.Difficulty()
-	if difficulty == rules.DifficultyPeaceful || !m.touches(w, scan, contactWitherRose) {
-		return events
-	}
-	flowered := false
-	m.mobBox().insideCells(func(x, y, z int32) {
-		if rules.IsWitherRose(w.BlockAt(x, y, z)) {
-			flowered = true
+	livingWitherRoseContact(w, m.mobBox(), scan, m.InvulnerableTo, func(in effect.Instance) {
+		if change, added := m.AddEffect(in); added {
+			events = append(events, MobEvent{Mob: m, Kind: MobEffectChanged, EffectChange: change})
 		}
 	})
-	if !flowered {
-		return events
-	}
-	in, ok := rules.WitherRoseEffect(difficulty, m.InvulnerableTo(rules.DamageTypeWither, false))
-	if !ok {
-		return events
-	}
-	if change, added := m.AddEffect(in); added {
-		events = append(events, MobEvent{Mob: m, Kind: MobEffectChanged, EffectChange: change})
-	}
 	return events
 }
 
@@ -5052,33 +5021,21 @@ func (m *Mob) fireContact(w World, scan *contactScan, events []MobEvent) []MobEv
 	return events
 }
 
-// hotFloorContact hurts a body on a magma block unless it wears frost walker
-// boots, and not a crouching cat or ocelot.
-// vanilla: MagmaBlock.stepOn, Entity.getOnPosLegacy
-func (m *Mob) hotFloorContact(w World, events []MobEvent) []MobEvent {
-	if !m.OnGround || m.SteppingCarefully() {
-		return events
-	}
-	if !rules.IsHotFloor(w.BlockAt(int32(math.Floor(m.X)), int32(math.Floor(m.Y-0.2)), int32(math.Floor(m.Z)))) ||
-		rules.ImmuneToDamage(m.enchPieces(), &rules.EnchContext{DamageType: rules.DamageTypeHotFloor, Direct: true}) {
-		return events
-	}
-	return m.burnBite(1, rules.DamageTypeHotFloor, events)
-}
-
 // SteppingCarefully reports whether stepOn of magma, redstone ore, slime and
 // turtle eggs is skipped; only cats and ocelots set Crouching.
 // vanilla: Cat.isSteppingCarefully, Ocelot.isSteppingCarefully
 func (m *Mob) SteppingCarefully() bool { return m.Crouching }
 
-// stepOnBlock reports the block a standing body steps on: a sculk sensor
-// (not for a warden) or unlit redstone ore (not for a crouching cat or ocelot).
+// stepOnBlock handles magma damage and reports sculk and redstone ore steps.
 // vanilla: SculkSensorBlock.stepOn, RedStoneOreBlock.stepOn, Entity.getOnPosLegacy
 func (m *Mob) stepOnBlock(w World, events []MobEvent) []MobEvent {
 	if !m.OnGround {
 		return events
 	}
 	x, y, z, state := rules.OnPosCell(w, m.X, m.Y, m.Z, m.width()/2)
+	livingHotFloorContact(state, m.SteppingCarefully(), m.enchPieces, func(amount float64, typ registry.DamageType) {
+		events = m.burnBite(amount, typ, events)
+	})
 	kind := MobSteppedOnSculk
 	switch b := registry.BlockOf(state); {
 	case b == registry.BlockSculkSensor || b == registry.BlockCalibratedSculkSensor:
@@ -5108,33 +5065,19 @@ func (m *Mob) burnBite(amount float64, damageType registry.DamageType, events []
 	return events
 }
 
-// cactusContact hurts a body once per cactus cell in its box, through
-// armour, reported even when it kills.
-// vanilla: CactusBlock.entityInside
 func (m *Mob) cactusContact(w World, scan *contactScan, events []MobEvent) []MobEvent {
-	if !m.touches(w, scan, contactCactus) {
-		return events
-	}
-	m.mobBox().insideCells(func(x, y, z int32) {
-		if !rules.IsCactus(w.BlockAt(x, y, z)) {
-			return
-		}
-		events = m.burnBite(float64(cactusDamage), rules.DamageTypeCactus, events)
+	livingCactusContact(w, m.mobBox(), scan, func(amount float64, typ registry.DamageType) {
+		events = m.burnBite(amount, typ, events)
 	})
 	return events
 }
 
-// berryBushContact pricks a body for 1 per ripe bush cell in its box after a
-// walk of (dx, dz); foxes and bees are immune.
-// vanilla: SweetBerryBushBlock.entityInside
 func (m *Mob) berryBushContact(w World, scan *contactScan, seated bool, dx, dz float64, events []MobEvent) []MobEvent {
-	if seated || m.Type == TypeFox || m.Type == TypeBee || !rules.BerryBushMoving(dx, dz) || !m.touches(w, scan, contactBerryBush) {
+	if seated || m.Type == TypeFox || m.Type == TypeBee {
 		return events
 	}
-	m.mobBox().insideCells(func(x, y, z int32) {
-		if state := w.BlockAt(x, y, z); rules.IsSweetBerryBush(state) && rules.BerryBushBears(state) {
-			events = m.burnBite(1, rules.DamageTypeSweetBerryBush, events)
-		}
+	livingBerryBushContact(w, m.mobBox(), scan, dx, dz, func(amount float64, typ registry.DamageType) {
+		events = m.burnBite(amount, typ, events)
 	})
 	return events
 }

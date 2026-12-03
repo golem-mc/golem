@@ -77,24 +77,23 @@ func (m *Mob) glowSquidStep() {
 	}
 }
 
-// squidTravel is Squid.travel on the last pump's velocity: in water a plain
-// move; beached, only the vertical falls under gravity and air drag, and
-// the landing banks and hurts like walk physics.
+// squidTravel moves on the current velocity and records beached landings.
 // vanilla: Squid.travel, Squid.aiStep, Entity.move, checkFallDamage
 func (m *Mob) squidTravel(t *tickView) []MobEvent {
+	wasOnGround, oldY := m.OnGround, m.Y
+	m.move(t.w, &t.contacts, m.VX, m.VY, m.VZ)
 	if m.InWater() {
-		m.move(t.w, &t.contacts, m.VX, m.VY, m.VZ)
 		return nil
 	}
-	wasOnGround := m.OnGround
-	oldY := m.Y
+
+	// Squid.aiStep sets the next tick's motion from the velocity travel left.
 	m.VX, m.VZ = 0, 0
+	_, drag := m.airDrags()
 	if lift, ok := rules.LevitationLift(m.effects.All()); ok {
-		m.VY = lift * verticalDrag
+		m.VY = lift * drag
 	} else {
-		m.VY = (m.VY - m.gravity()) * verticalDrag
+		m.VY = (m.VY - m.gravity()) * drag
 	}
-	m.move(t.w, &t.contacts, 0, m.VY, 0)
 	if dy := m.Y - oldY; dy > physicsEpsilon {
 		m.FallDistance = 0
 	} else if dy < -physicsEpsilon {

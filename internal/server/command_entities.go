@@ -192,7 +192,7 @@ func (e *entitySnapshot) tagAndRiders() (tag nbt.CompoundTag, w *world.World, ri
 		// their riders below to avoid holding their lock with the mob lock.
 		// Only passengers use saveAsPassenger; inserting and deleting the
 		// root's id can resize its compound even though the key is absent.
-		return mobTagAs(body, e.srv.herdOf(body.w).book, ""), nil, nil
+		return mobTagAs(body, e.srv.herdOf(body.w).book, "", commandEntityTag), nil, nil
 	}
 	tag = e.ops.tag(e.ref)
 	switch body := e.ref.(type) {
@@ -217,15 +217,15 @@ func (s *Server) putVehicleRiders(tag nbt.CompoundTag, w *world.World, riders []
 	if len(riders) == 0 {
 		return
 	}
-	carried, _ := nbt.Get[nbt.List](tag.Entries(), "Passengers")
+	carried, _ := nbt.Get[nbt.List](tag.Entries(), passengersKey)
 	list := nbt.List{Elem: nbt.TypeCompound, Items: slices.Clone(carried.Items)}
 	s.mobsMu.Lock()
 	book := s.herdOf(w).book
 	for _, m := range riders {
-		list.Items = append(list.Items, mobTagIn(m, book))
+		list.Items = append(list.Items, mobPassengerTag(m, book, commandEntityTag))
 	}
 	s.mobsMu.Unlock()
-	tag.Set("Passengers", list)
+	tag.Set(passengersKey, list)
 }
 
 // mobMetadataTurnedFor advances each watcher's baseline with the command's

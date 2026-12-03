@@ -208,7 +208,6 @@ func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64) (bool, f
 	f := blockSpeedFactor(w, s.X, s.Y, s.Z)
 	s.VX *= f
 	s.VZ *= f
-	s.stuck = stuckIn(w, box, s.X, s.Y, s.Z, true, false, false, false)
 	return onGround, bankFall(&s.FallDistance, startY, s.Y, onGround)
 }
 

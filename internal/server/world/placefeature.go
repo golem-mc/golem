@@ -1,6 +1,9 @@
 package world
 
 import (
+	"cmp"
+	"maps"
+	"slices"
 	"sync"
 
 	"github.com/golem-mc/golem/nbt"
@@ -52,13 +55,15 @@ func (w *World) chunkIfLoaded(pos ChunkPos) *Chunk {
 	return nil
 }
 
-// PlacementExtras are the block entities and entities a placement leaves
+// PlacementExtras are the entities and scheduled ticks a placement leaves
 // besides its blocks.
 type PlacementExtras struct {
 	// BlockEntities carry their id and absolute x, y and z.
 	BlockEntities []nbt.Compound
 	// Entities carry no UUID, so a repeated placement does not collide.
 	Entities []PlacedEntity
+	// ScheduledTicks are absolute positions visited on the next physics tick.
+	ScheduledTicks [][3]int32
 }
 
 // ConfiguredFeature holds a registry key or the generator of an inline definition.
@@ -102,6 +107,7 @@ func (w *World) placeConfiguredFeature(feature ConfiguredFeature, seed int64, x,
 		return nil, extras, false
 	}
 	r := newDecorRegion(&liveTerrain{w: w, chunks: map[ChunkPos]*shapedTerrain{}}, center, w.MinY(), w.Height())
+	r.placementWorld = w
 	r.nx, r.nz = x>>4, z>>4
 	r.rng.SetSeed(seed)
 	for _, c := range replacements {
@@ -110,20 +116,24 @@ func (w *World) placeConfiguredFeature(feature ConfiguredFeature, seed int64, x,
 	if !place(r, treePos{x, y, z}) {
 		return nil, extras, false
 	}
-	changes = r.changesFrom(w, center, &extras)
+	changes = r.changesFrom(w, &extras)
 	return changes, extras, true
 }
 
-// changesFrom lists the blocks the region's protos hold that differ from the
-// loaded world and adds the protos' block entities and entities to extras;
-// center is the region's middle chunk.
-func (r *decorRegion) changesFrom(w *World, center *Chunk, extras *PlacementExtras) (changes []BlockChange) {
-	for i, p := range r.protos {
-		if p == nil {
+// changesFrom collects the private placement protos in chunk row order.
+func (r *decorRegion) changesFrom(w *World, extras *PlacementExtras) (changes []BlockChange) {
+	protos := r.src.decor().protos.mem
+	for _, pos := range slices.SortedFunc(maps.Keys(protos), func(a, b ChunkPos) int {
+		return cmp.Or(cmp.Compare(a.Z, b.Z), cmp.Compare(a.X, b.X))
+	}) {
+		if !w.ChunkLoaded(pos) {
 			continue
 		}
-		cx := center.x + int32(i%decorRegionSpan) - decorRegionSpan/2
-		cz := center.z + int32(i/decorRegionSpan) - decorRegionSpan/2
+		cx, cz := pos.X, pos.Z
+		p := protos[pos]
+		for _, k := range p.sources {
+			extras.ScheduledTicks = append(extras.ScheduledTicks, posKey{cx*sectionSize + k[0], r.minY + k[1], cz*sectionSize + k[2]})
+		}
 		for _, e := range p.entities {
 			be, ent := e.resolve(cx, cz, r.minY, w.SeedValue())
 			if be != nil {

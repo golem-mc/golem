@@ -139,7 +139,7 @@ func parseBlockBlob(cfg jobj) featureFn {
 
 func parseReplaceBlobs(cfg jobj) featureFn {
 	jonly(cfg, "radius", "state", "target")
-	c := &replaceBlobsConfig{target: compileBlockState(cfg["target"]), state: compileBlockState(cfg["state"]), radius: compileInt(cfg["radius"])}
+	c := &replaceBlobsConfig{target: compileBlockState(cfg["target"]), state: compileBlockState(cfg["state"]), radius: compileIntIn(cfg["radius"], 0, 12)}
 	return func(r *decorRegion, p [3]int32) bool { return r.placeReplaceBlobs(p, c) }
 }
 
@@ -147,7 +147,7 @@ func parseDelta(cfg jobj) featureFn {
 	jonly(cfg, "contents", "rim", "size", "rim_size")
 	c := &deltaConfig{
 		contents: compileBlockState(cfg["contents"]), rim: compileBlockState(cfg["rim"]),
-		size: compileInt(cfg["size"]), rimSize: compileInt(cfg["rim_size"]),
+		size: compileIntIn(cfg["size"], 0, 16), rimSize: compileIntIn(cfg["rim_size"], 0, 16),
 	}
 	return func(r *decorRegion, p [3]int32) bool { return r.placeDelta(p, c) }
 }

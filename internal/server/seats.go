@@ -980,19 +980,17 @@ func (s *Server) putSeatRiders(tag nbt.CompoundTag, identity uuid.UUID) {
 	s.fixturesMu.Unlock()
 	var nested []nbt.Tag
 	for _, rider := range riders {
-		snap := s.seatRiderSnapshot(rider.ref)
-		if snap == nil {
+		t := s.seatRiderTag(rider.ref)
+		if t == nil {
 			continue
 		}
-		t, _, _ := snap.tagAndRiders()
-		t.Set("id", nbt.String(snap.typ))
 		s.putSeatRiders(t, rider.uuid)
 		nested = append(nested, t)
 	}
 	if len(mobs) > 0 {
 		s.mobsMu.Lock()
 		for _, m := range mobs {
-			nested = append(nested, mobTagIn(m, nil))
+			nested = append(nested, mobPassengerTag(m, nil, commandEntityTag))
 		}
 		s.mobsMu.Unlock()
 	}
@@ -1001,6 +999,24 @@ func (s *Server) putSeatRiders(tag nbt.CompoundTag, identity uuid.UUID) {
 	}
 	list, _ := nbt.Get[nbt.List](tag.Entries(), passengersKey)
 	tag.Set(passengersKey, nbt.List{Elem: nbt.TypeCompound, Items: slices.Concat(list.Items, nested)})
+}
+
+func (s *Server) seatRiderTag(ref any) nbt.CompoundTag {
+	if ent, ok := ref.(*fixtureEntity); ok {
+		s.fixturesMu.Lock()
+		defer s.fixturesMu.Unlock()
+		if ent.dead {
+			return nil
+		}
+		return fixtureTagWithMode(ent, ent.kind, commandEntityTag)
+	}
+	snap := s.seatRiderSnapshot(ref)
+	if snap == nil {
+		return nil
+	}
+	tag, _, _ := snap.tagAndRiders()
+	tag.Set("id", nbt.String(snap.typ))
+	return tag
 }
 
 // startSeatRiding mounts a shared rider for /ride. vanilla: Entity.startRiding

@@ -13,13 +13,8 @@ func DecodeInlineFeature(tag nbt.Tag) (feature ConfiguredFeature, err error) {
 	if !ok {
 		return feature, fmt.Errorf("not a map: %s", nbt.Stringify(tag))
 	}
-	kind, ok := doc["type"].(string)
-	if !ok {
+	if _, ok := doc["type"].(string); !ok {
 		return feature, fmt.Errorf("expected a feature type")
-	}
-	// Each exposed feature needs the bounds its codec checks before placement.
-	if jtype(doc) != "lake" {
-		return feature, fmt.Errorf("unsupported inline feature type %q", kind)
 	}
 	// The worldgen compiler normally reads trusted data and panics on a bad field.
 	defer func() {
@@ -27,7 +22,7 @@ func DecodeInlineFeature(tag nbt.Tag) (feature ConfiguredFeature, err error) {
 			err = fmt.Errorf("%v", e)
 		}
 	}()
-	return ConfiguredFeature{place: compileLake(doc)}, nil
+	return ConfiguredFeature{place: compileFeature(doc)}, nil
 }
 
 // inlineFeatureValue adapts NBT to the shapes the worldgen compiler reads.
