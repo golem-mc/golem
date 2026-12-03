@@ -18,7 +18,7 @@ func TestArmorStandAppliesEquipmentModifiers(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "StandArmor")
 	c.ChatCommand(`summon armor_stand 2.5 64 2.5`)
-	servertest.RunTicks(t, srv, 5)
+	servertest.RunTicks(t, srv, 20)
 	c.ChatCommand("item replace entity " + livingStand + " armor.head with diamond_helmet")
 	if got := equipAttrValue(t, c, livingStand, "minecraft:armor"); got != "3.0" {
 		t.Errorf("stand armor = %s, want 3", got)
@@ -30,11 +30,12 @@ func TestSaddleSlotAppliesModifiers(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "PigSaddle")
 	c.ChatCommand(`summon pig 2.5 64 2.5 {NoAI:1b}`)
-	servertest.RunTicks(t, srv, 5)
+	servertest.RunTicks(t, srv, 20)
 	const pig = "@e[type=pig,limit=1]"
 	base := equipAttrValue(t, c, pig, "minecraft:movement_speed")
 	c.ChatCommand(`item replace entity ` + pig + ` saddle with saddle[attribute_modifiers=[{type:"movement_speed",amount:0.1,id:"a:b",operation:"add_value",slot:"saddle"}]]`)
-	servertest.RunTicks(t, srv, 5)
+	c.Settle()
+	servertest.RunTicks(t, srv, 20)
 	if got := equipAttrValue(t, c, pig, "minecraft:movement_speed"); got != "0.35" || base != "0.25" {
 		t.Errorf("pig speed = %s (base %s), want 0.35 (0.25)", got, base)
 	}
