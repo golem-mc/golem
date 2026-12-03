@@ -83,6 +83,47 @@ func expectStored(t *testing.T, srv *server.Server, c *servertest.Client, cases 
 	}
 }
 
+// TestExperienceTotalOverflow checks a points award crossing the signed
+// 32-bit limit stores a zero total, in the packet and in XpTotal.
+// vanilla: Player.giveExperiencePoints
+func TestExperienceTotalOverflow(t *testing.T) {
+	t.Parallel()
+	srv, c := joinOpForStore(t)
+	for _, tc := range []struct {
+		cmd  string
+		want int32
+	}{
+		{"xp add @s 2147483647 points", math.MaxInt32},
+		{"xp add @s 1 points", 0},
+		{"xp add @s 1 points", 1},
+	} {
+		c.ChatCommand(tc.cmd)
+		r := protocol.NewReader(c.ExpectWithinTicks(srv, 0, protocol.IDPlaySetExperience))
+		r.ReadF32()
+		r.ReadVarInt()
+		got := r.ReadVarInt()
+		if r.Err() != nil || int32(got) != tc.want {
+			t.Errorf("after %q, Set Experience total = %d (err %v), want %d", tc.cmd, got, r.Err(), tc.want)
+		}
+		c.ChatCommand("data get entity @s XpTotal")
+		const key = "commands.data.entity.query"
+		if !c.ReadTicks(srv, 0, func(id int32, data []byte) bool {
+			if id != protocol.IDPlaySystemChat {
+				return false
+			}
+			text, ok := protocol.ReadText(protocol.NewReader(data))
+			if !ok || text.Translate != key {
+				return false
+			}
+			servertest.CheckCommandFeedback(t, data, key, servertest.PlayerDisplayComponent("Alice"),
+				servertest.NBTArg(strconv.Itoa(int(tc.want))))
+			return true
+		}) {
+			t.Fatalf("after %q, no successful XpTotal query response", tc.cmd)
+		}
+	}
+}
+
 // TestExperienceResults checks the values /experience answers.
 // vanilla: ExperienceCommand.queryExperience, addExperience, setExperience
 func TestExperienceResults(t *testing.T) {
