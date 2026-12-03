@@ -5,8 +5,9 @@ import "github.com/golem-mc/golem/registry"
 // placeSnowAndFreeze is the freeze_top_layer feature: over the chunk's 16 x 16
 // columns, the water cell under the motion-blocking top freezes and the cell
 // on top takes a snow layer where the biome is cold enough, turning a snowy
-// block underneath snowy. Both read the biome at the top cell. Block light
-// reads 0 here: features run before the chunk is lit.
+// block underneath snowy. Both read the biome at the top cell. Generation
+// reads block light 0 because the feature stage runs before lighting; the live
+// path reads the world's block light.
 // vanilla: SnowAndFreezeFeature.place
 func (r *decorRegion) placeSnowAndFreeze(climateAt func(r *decorRegion, x, y, z int32) registry.BiomeClimate, origin [3]int32) {
 	sea := r.seaLevel()
