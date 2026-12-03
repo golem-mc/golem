@@ -22,6 +22,7 @@ import (
 // by the fixtures lock, which its registration takes inside s.mu and
 // nothing takes inside another lock.
 type fixtureEntity struct {
+	bodySeat
 	entity.Filing
 	id      int32
 	w       *world.World
@@ -41,15 +42,10 @@ type fixtureEntity struct {
 	age int
 	// riders are the players sitting on a cushion, in boarding order.
 	riders []*client
-	// vehicle is the UUID of the body this one rides, uuid.Nil for none;
-	// vehicleID is its entity ID as the last seat pass found it.
-	vehicle   uuid.UUID
-	vehicleID int32
 	// mobRiders are the mobs seated on this fixture, in boarding order.
 	mobRiders []*mobEntity
-	// seatList is the vehicle's passenger list and seatedIDs this one's, as
-	// the last seat pass told clients; pairing sends them to a new viewer.
-	seatList, seatedIDs []int32
+	// seatedIDs is the passenger list the last seat pass told clients.
+	seatedIDs []int32
 	bodyTrack[struct{}]
 }
 
@@ -76,6 +72,7 @@ var fixtureTracker = trackedKind[*fixtureEntity, struct{}]{
 		return bodyPose{x: ent.x, y: ent.y, z: ent.z, yaw: ent.yaw, pitch: ent.pitch}
 	},
 	pairing: fixturePairing,
+	seat:    (*fixtureEntity).riderSeat,
 }
 
 // fixtureOfTag builds a fixture from its saved compound, nil for one that is
@@ -99,9 +96,6 @@ func fixtureOfTag(s *Server, w *world.World, compound nbt.Compound) *fixtureEnti
 		id: s.nextEntity(), w: w, uuid: identity, kind: string(id),
 		x: x, y: y, z: z, yaw: yaw, pitch: pitch,
 		tag: maps.Clone(compound), tags: nbt.NewStringSet(tagsOfTag(compound)),
-	}
-	if arr, ok := ent.tag[savedVehicleKey].(nbt.IntArray); ok {
-		ent.vehicle, _ = nbt.UUIDFromIntArray(arr)
 	}
 	delete(ent.tag, savedVehicleKey)
 	s.resolveDisplayText(ent, ent.tag)
@@ -223,11 +217,7 @@ func fixturePairing(ent *fixtureEntity) []outbound {
 	} else if len(ent.seatedIDs) > 0 {
 		packets = append(packets, outbound{id: protocol.IDPlaySetPassengers, data: setPassengersPayload(ent.id, ent.seatedIDs)})
 	}
-	if ent.vehicle != uuid.Nil && len(ent.seatList) > 0 {
-		// A viewer that met the vehicle first learns the link after the rider's spawn.
-		packets = append(packets, outbound{id: protocol.IDPlaySetPassengers, data: setPassengersPayload(ent.vehicleID, ent.seatList)})
-	}
-	return bundle(packets)
+	return ent.seatPairing(packets)
 }
 
 // registerFixture puts a built fixture into the world and shows it to every

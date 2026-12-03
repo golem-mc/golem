@@ -1,0 +1,177 @@
+package entities
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/nbt"
+)
+
+func plainFeedback(lines []protocol.Text) []string {
+	out := make([]string, len(lines))
+	for i, line := range lines {
+		out[i] = line.Plain()
+	}
+	return out
+}
+
+// vanilla: RideCommand.mount, Entity.rideTick, EntityType.loadPassengersRecursive
+func TestNonlivingBodyRiders(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Join(t, livingSavedConfig(), "Observer")
+	servertest.HoldTicks(t, srv)
+
+	feedback := func(t *testing.T, command, key string) []protocol.Text {
+		t.Helper()
+		got := srv.RunRconLine(command)
+		if len(got) != 1 || got[0].Translate != key {
+			t.Fatalf("%s = %v, want %s", command, plainFeedback(got), key)
+		}
+		return got[0].With
+	}
+	query := func(t *testing.T, selector, path string) string {
+		t.Helper()
+		return feedback(t, "data get entity "+selector+" "+path, "commands.data.entity.query")[1].Plain()
+	}
+	xOf := func(t *testing.T, selector string) float64 {
+		t.Helper()
+		x, err := strconv.ParseFloat(strings.TrimSuffix(query(t, selector, "Pos[0]"), "d"), 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return x
+	}
+
+	const pig = "@e[tag=seat,limit=1]"
+	const rider = "@e[tag=rider,limit=1]"
+	feedback(t, `summon pig 2.5 68 3.5 {NoAI:1b,NoGravity:1b,Tags:["seat"]}`, "commands.summon.success")
+	for _, tc := range []struct {
+		kind, data string
+	}{
+		{"item_frame", "Fixed:1b,"},
+		{"glow_item_frame", "Fixed:1b,"},
+		{"experience_orb", "Value:1s,Age:50s,"},
+		{"item", `Item:{id:"minecraft:stone",count:1},Age:50s,PickupDelay:50s,`},
+		{"tnt", "fuse:40s,"},
+		{"falling_block", `BlockState:{Name:"minecraft:sand"},Time:50,`},
+		{"end_crystal", "ShowBottom:0b,"},
+		{"area_effect_cloud", "Duration:40,Age:2,"},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			t.Cleanup(func() { srv.RunRconLine("kill " + rider) })
+			srv.RunRconLine("tp " + pig + " 2.5 68 3.5")
+			feedback(t, fmt.Sprintf(`summon %s 4.5 70 3.5 {%sMotion:[1.0d,0.0d,0.0d],Tags:["rider"]}`, tc.kind, tc.data), "commands.summon.success")
+			args := feedback(t, "ride "+rider+" mount "+pig, "commands.ride.mount.success")
+			if len(args) != 2 || args[1].Translate != "entity.minecraft.pig" {
+				t.Fatalf("ride feedback = %v, want Pig as the vehicle", args)
+			}
+			if got := strings.Trim(query(t, pig, "Passengers[0].id"), `"`); got != "minecraft:"+tc.kind {
+				t.Fatalf("passenger id = %s, want minecraft:%s", got, tc.kind)
+			}
+
+			servertest.RunTicks(t, srv, 1)
+			before := xOf(t, rider)
+			srv.RunRconLine("tp " + pig + " 12.5 68 3.5")
+			servertest.RunTicks(t, srv, 2)
+			if got := xOf(t, rider) - before; got != 10 {
+				t.Errorf("passenger moved %v blocks, want 10", got)
+			}
+			if got := query(t, rider, "Motion[0]"); got != "0.0d" {
+				t.Errorf("passenger's x motion = %s, want 0.0d", got)
+			}
+			for path, want := range map[string]map[string]string{
+				"item":              {"Age": "53s", "PickupDelay": "47s"},
+				"experience_orb":    {"Age": "53s"},
+				"falling_block":     {"Time": "53"},
+				"area_effect_cloud": {"Age": "5"},
+			}[tc.kind] {
+				if got := query(t, rider, path); got != want {
+					t.Errorf("%s = %s, want %s", path, got, want)
+				}
+			}
+			if tc.kind == "item" {
+				feedback(t, "kill "+rider, "commands.kill.success.single")
+				feedback(t, "execute unless data entity "+pig+" Passengers[0]", "commands.execute.conditional.pass")
+				return
+			}
+			feedback(t, "ride "+rider+" dismount", "commands.ride.dismount.success")
+		})
+	}
+
+	t.Run("fuse", func(t *testing.T) {
+		feedback(t, `setblock 12 68 4 minecraft:glass`, "commands.setblock.success")
+		feedback(t, `summon tnt 2.5 68 3.5 {fuse:4s,Tags:["rider"]}`, "commands.summon.success")
+		feedback(t, "ride "+rider+" mount "+pig, "commands.ride.mount.success")
+		servertest.RunTicks(t, srv, 4)
+		feedback(t, "execute unless entity "+rider, "commands.execute.conditional.pass")
+		feedback(t, "execute if block 12 68 4 air", "commands.execute.conditional.pass")
+	})
+}
+
+// vanilla: EntityType.loadEntityRecursive, Entity.saveAsPassenger, ServerEntity.sendChanges
+func TestNonlivingBodyRidersSurviveRestart(t *testing.T) {
+	t.Parallel()
+	cfg := livingSavedConfig()
+	cfg.LevelName = t.TempDir()
+	srv, c := servertest.Join(t, cfg, "Rider")
+	servertest.HoldTicks(t, srv)
+	c.Settle()
+
+	const summon = `summon pig 3.5 68 3.5 {NoAI:1b,NoGravity:1b,Tags:["seat"],Passengers:[{id:"item",Item:{id:"minecraft:stone",count:1},PickupDelay:32767s,Passengers:[{id:"area_effect_cloud",Duration:100,Tags:["cloud"]}]}]}`
+	if got := srv.RunRconLine(summon); len(got) != 1 || got[0].Translate != "commands.summon.success" {
+		t.Fatalf("summon = %v", plainFeedback(got))
+	}
+	spawned := map[int32]int32{}
+	seats := map[int32][]int32{}
+	servertest.RunTicks(t, srv, 2)
+	c.SettleAndCollect(func(id int32, data []byte) {
+		switch id {
+		case protocol.IDPlaySpawnEntity:
+			r := protocol.NewReader(data)
+			body := r.ReadVarInt()
+			r.ReadUUID()
+			spawned[r.ReadVarInt()] = body
+		case protocol.IDPlaySetPassengers:
+			vehicle, riders := servertest.ReadPassengers(c, data)
+			seats[vehicle] = riders
+		}
+	})
+	for vehicle, passenger := range map[int32]int32{
+		protocol.EntityTypePig:  protocol.EntityTypeItem,
+		protocol.EntityTypeItem: protocol.EntityTypeAreaEffectCloud,
+	} {
+		if spawned[vehicle] == 0 || spawned[passenger] == 0 || !slices.Equal(seats[spawned[vehicle]], []int32{spawned[passenger]}) {
+			t.Fatalf("vehicle type %d did not seat type %d; spawned %v, seats %v", vehicle, passenger, spawned, seats)
+		}
+	}
+
+	srv.FlushMobs()
+	srv.Shutdown()
+	servertest.EntityFileIs(t, cfg.LevelName, world.ChunkPos{}, "minecraft:pig", func(tag nbt.Compound) {
+		for _, kind := range []string{"minecraft:item", "minecraft:area_effect_cloud"} {
+			list, ok := nbt.Get[nbt.List](tag, "Passengers")
+			if !ok || len(list.Items) != 1 {
+				t.Fatalf("saved passenger list = %v, want one %s", list, kind)
+			}
+			tag = list.Items[0].(nbt.CompoundTag).Entries()
+			if tag["id"] != nbt.String(kind) {
+				t.Fatalf("saved passenger id = %v, want %s", tag["id"], kind)
+			}
+		}
+	})
+	restarted := *cfg
+	srv, _ = servertest.Join(t, &restarted, "Rider")
+	servertest.HoldTicks(t, srv)
+	srv.RunRconLine("tp @e[tag=seat,limit=1] 13.5 68 3.5")
+	servertest.RunTicks(t, srv, 2)
+	got := srv.RunRconLine("data get entity @e[tag=cloud,limit=1] Pos[0]")
+	if len(got) != 1 || got[0].Translate != "commands.data.entity.query" || got[0].With[1].Plain() != "13.5d" {
+		t.Fatalf("reloaded cloud's position = %v, want x=13.5", plainFeedback(got))
+	}
+}

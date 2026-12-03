@@ -14,7 +14,7 @@ func TestFixtureRidersHoistAndNest(t *testing.T) {
 		"id": nbt.String("minecraft:pig"), "UUID": nbt.UUIDToIntArray(vehicle),
 		"Passengers": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{display}},
 	}
-	hoisted := hoistFixtureRiders([]nbt.Tag{pig})
+	hoisted := hoistBodyRiders([]nbt.Tag{pig})
 	if len(hoisted) != 2 {
 		t.Fatalf("hoisted %d tags, want 2", len(hoisted))
 	}
@@ -24,7 +24,7 @@ func TestFixtureRidersHoistAndNest(t *testing.T) {
 	if _, has := hoisted[1].(nbt.CompoundTag).Entries()[savedVehicleKey]; !has {
 		t.Error("hoisted rider carries no vehicle marker")
 	}
-	nested := nestFixtureRiders(hoisted)
+	nested := nestBodyRiders(hoisted)
 	if len(nested) != 1 {
 		t.Fatalf("nested %d tags, want 1", len(nested))
 	}

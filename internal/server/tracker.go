@@ -214,6 +214,7 @@ type trackedKind[B any, S any] struct {
 	// than the one the client places it at.
 	tellPose func(B) bodyPose
 	pairing  func(B) []outbound
+	seat     func(B) *bodySeat
 	// delta, if not nil, is read under the lock before the movement gate and
 	// gives the dirty data the watchers already told get after the movement.
 	// It asks for an off-period movement tick by setting needsSync when a
@@ -426,13 +427,23 @@ func (v *trackedBody[B, S]) schedule(synced bool) moveTick {
 	if v.k.intervalOf != nil {
 		interval = v.k.intervalOf(v.b)
 	}
-	return v.t.stepDue(interval, synced)
+	mt := v.t.stepDue(interval, synced)
+	if mt.gate && v.k.seat != nil {
+		return v.t.ride(mt, v.k.seat(v.b).riding())
+	}
+	return mt
 }
 
 // teleportTick is the movement tick of a kind with no schedule of its own: it
 // carries a pending teleport and nothing else, and takes the mark.
 func (v *trackedBody[B, S]) teleportTick() moveTick {
-	return v.t.takeTeleport()
+	mt := v.t.takeTeleport()
+	if v.k.seat != nil {
+		riding := v.k.seat(v.b).riding()
+		mt.gate = v.t.wasRiding || riding && mt.teleported
+		return v.t.ride(mt, riding)
+	}
+	return mt
 }
 
 // stepDue advances one movement tick and reports what it owes. synced opens

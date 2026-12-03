@@ -23,6 +23,7 @@ import (
 // comparator reads through the block behind it.
 
 type frameEntity struct {
+	bodySeat
 	entity.Filing
 	id   int32
 	uuid uuid.UUID
@@ -89,6 +90,7 @@ var frameTracker = trackedKind[*frameEntity, struct{}]{
 	},
 	tellPose: frameCentre,
 	pairing:  framePairing,
+	seat:     (*frameEntity).riderSeat,
 }
 
 // frameSliverOf copies the shape fields a projectile reads out of f. The
@@ -775,7 +777,7 @@ func (s *Server) pollFrames() {
 // framePairing is what shows a frame: the spawn, then the state its
 // metadata carries.
 func framePairing(f *frameEntity) []outbound {
-	return spawnAndMetadata(frameSpawnPayload(f), frameMetadataPayload(f, false))
+	return f.seatPairing(spawnAndMetadata(frameSpawnPayload(f), frameMetadataPayload(f, false)))
 }
 
 // frameSpawnPayload is a frame's Spawn Entity: the direction in the data

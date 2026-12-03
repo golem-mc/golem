@@ -28,7 +28,7 @@ func (s *Server) registerSummonedVehicle(w *world.World, compound nbt.Compound, 
 	if s.relatedByUUID(identity) != nil {
 		return command.ErrDuplicateUUID
 	}
-	compound, fixtureRiders := splitFixtureRiders(compound)
+	compound, fixtureRiders := splitBodyRiders(compound)
 	giveRidersUUIDs(compound)
 	known := map[uuid.UUID]bool{identity: true}
 	woken.collectTeams(compound, known)
@@ -63,6 +63,6 @@ func (s *Server) registerSummonedVehicle(w *world.World, compound nbt.Compound, 
 	}
 	// The command's own summon asks only after the riders are in, as for a mob.
 	s.bodySpawned(identity, reason)
-	s.standFixtureRiders(w, identity, x, y, z, fixtureRiders)
+	s.standBodyRiders(w, identity, x, y, z, fixtureRiders)
 	return nil
 }

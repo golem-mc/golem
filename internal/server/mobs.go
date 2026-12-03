@@ -1793,7 +1793,7 @@ func (h *mobHerd) wake(pos world.ChunkPos, s *Server, known map[uuid.UUID]bool, 
 func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known map[uuid.UUID]bool, mobsOnly, fromDisk bool) wakeResult {
 	var woken wakeResult
 	if !mobsOnly {
-		tags = hoistFixtureRiders(tags)
+		tags = hoistBodyRiders(tags)
 	}
 	for _, tag := range tags {
 		compoundTag, ok := tag.(nbt.CompoundTag)
@@ -1819,6 +1819,7 @@ func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known m
 		case itemEntityID:
 			if ent := itemOfTag(s, h.w, compound); ent != nil {
 				woken.items = append(woken.items, ent)
+				woken.addBodySeat(ent, compound)
 				known[ent.uuid] = true
 				continue
 			}
@@ -1832,18 +1833,21 @@ func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known m
 		case orbEntityID:
 			if ent := orbOfTag(s, h.w, compound); ent != nil {
 				woken.orbs = append(woken.orbs, ent)
+				woken.addBodySeat(ent, compound)
 				known[ent.uuid] = true
 				continue
 			}
 		case tntEntityID:
 			if ent := tntOfTag(s, h.w, compound); ent != nil {
 				woken.tnts = append(woken.tnts, ent)
+				woken.addBodySeat(ent, compound)
 				known[ent.uuid] = true
 				continue
 			}
 		case fallingEntityID:
 			if ent := fallingOfTag(s, h.w, compound); ent != nil {
 				woken.fallings = append(woken.fallings, ent)
+				woken.addBodySeat(ent, compound)
 				known[ent.uuid] = true
 				continue
 			}
@@ -1856,6 +1860,7 @@ func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known m
 		case frameEntityID, glowFrameEntityID:
 			if ent := frameOfTag(s, h.w, compound); ent != nil {
 				woken.frames = append(woken.frames, ent)
+				woken.addBodySeat(ent, compound)
 				known[ent.uuid] = true
 				continue
 			}
@@ -1881,6 +1886,7 @@ func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known m
 		case endCrystalEntityID:
 			if ent := endCrystalOfTag(s, h.w, compound); ent != nil {
 				woken.endCrystals = append(woken.endCrystals, ent)
+				woken.addBodySeat(ent, compound)
 				known[ent.uuid] = true
 				continue
 			}
@@ -1888,12 +1894,14 @@ func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known m
 			entity.FixtureInteraction, entity.FixtureMarker, entity.FixtureOminousItemSpawner, entity.FixtureCushion:
 			if ent := fixtureOfTag(s, h.w, compound); ent != nil {
 				woken.fixtures = append(woken.fixtures, ent)
+				woken.addBodySeat(ent, compound)
 				known[ent.uuid] = true
 				continue
 			}
 		case cloudEntityID:
 			if ent := s.cloudOfTag(h.w, compound); ent != nil {
 				woken.clouds = append(woken.clouds, ent)
+				woken.addBodySeat(ent, compound)
 				known[ent.uuid] = true
 				continue
 			}
@@ -2124,7 +2132,7 @@ func (h *mobHerd) chunkEntities(pos world.ChunkPos, mobs []*entity.Mob, extra []
 		}
 		entities = append(entities, t)
 	}
-	return nestFixtureRiders(entities)
+	return nestBodyRiders(entities)
 }
 
 // seatedVehicle is the UUID of the boat or cart the mob sits in, or that

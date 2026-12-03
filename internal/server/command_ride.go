@@ -161,8 +161,8 @@ func (e *entitySnapshot) StartRiding(vehicle command.Entity) bool {
 	if !ok {
 		return false
 	}
-	if f, ok := e.ref.(*fixtureEntity); ok {
-		return e.srv.startFixtureRiding(f, snap)
+	if body, ok := e.ref.(bodyRider); ok {
+		return e.srv.startBodyRiding(e, body, snap)
 	}
 	ent, ok := e.ref.(*mobEntity)
 	if !ok {
@@ -186,8 +186,10 @@ func (e *entitySnapshot) StartRiding(vehicle command.Entity) bool {
 // StopRiding sets a mob down beside the boat or cart it sits in.
 // vanilla: Entity.stopRiding
 func (e *entitySnapshot) StopRiding() {
-	if f, ok := e.ref.(*fixtureEntity); ok {
-		e.srv.stopFixtureRiding(f)
+	if body, ok := e.ref.(bodyRider); ok {
+		if m := body.riderSeat().mount.Load(); m != nil {
+			e.srv.releaseBodyRider(m)
+		}
 	}
 	if ent, ok := e.ref.(*mobEntity); ok {
 		e.srv.mobLeftItsVehicle(ent)
