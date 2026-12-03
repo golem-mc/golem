@@ -82,6 +82,29 @@ func BenchmarkWritePackets(b *testing.B) {
 	}
 }
 
+// BenchmarkCachedPacketParallel measures senders sharing one warmed chunk frame.
+func BenchmarkCachedPacketParallel(b *testing.B) {
+	const threshold = 256
+	packet := protocol.NewCachedPacket(protocol.IDPlayChunkData, make([]byte, 100<<10))
+	warm := protocol.NewConn(discardConn{})
+	warm.EnableCompression(threshold)
+	if err := warm.WriteCachedPacket(packet); err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	b.RunParallel(func(pb *testing.PB) {
+		conn := protocol.NewConn(discardConn{})
+		conn.EnableCompression(threshold)
+		for pb.Next() {
+			if err := conn.WriteCachedPacket(packet); err != nil {
+				b.Error(err)
+				return
+			}
+		}
+	})
+}
+
 // BenchmarkCachedBatchChunk measures writes of already-framed chunk packets.
 func BenchmarkCachedBatchChunk(b *testing.B) {
 	const payloadSize = 100 << 10
