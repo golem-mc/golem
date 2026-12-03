@@ -92,11 +92,13 @@ func (r *decorRegion) placeScatteredOre(p [3]int32, c *oreConfig) bool {
 	offset := func(reach int32) int32 {
 		return int32(math.Floor(float64((rng.NextFloat()-rng.NextFloat())*float32(reach)) + 0.5))
 	}
+	tags := registry.CurrentBlockTags()
+	canReplaceAir := c.canReplaceAir(tags)
 	placed := false
 	for i := range tries {
 		reach := min(i, 7)
 		x, y, z := p[0]+offset(reach), p[1]+offset(reach), p[2]+offset(reach)
-		if r.tryOre(x, y, z, c) {
+		if r.tryOre(x, y, z, c, tags, canReplaceAir) {
 			placed = true
 		}
 	}
@@ -152,12 +154,7 @@ func parseDelta(cfg jobj) featureFn {
 
 // parseScatteredOre reads ScatteredOreConfiguration.
 func parseScatteredOre(cfg jobj) featureFn {
-	jonly(cfg, "size", "discard_chance_on_air_exposure", "targets")
-	c := &oreConfig{size: cfg.integer("size"), discard: float32(cfg.num("discard_chance_on_air_exposure"))}
-	for _, t := range cfg.arr("targets") {
-		t := jobjOf(t)
-		c.targets = append(c.targets, oreTarget{test: compileOreRule(t.obj("target")), state: compileBlockState(t["state"])})
-	}
+	c := compileOreConfig(cfg, false)
 	return func(r *decorRegion, p [3]int32) bool { return r.placeScatteredOre(p, c) }
 }
 

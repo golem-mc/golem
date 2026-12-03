@@ -157,6 +157,7 @@ func (s *Server) resolveItemAsks(a *itemAsks, despawns map[*world.World][]int32,
 		case health > 0 && wasDead:
 			it.item.Dead = false
 		case health <= 0 && wasDead:
+			s.itemHasDead = true
 			despawns[it.w] = append(despawns[it.w], it.item.ID)
 			s.entityDestroyed(it.uuid)
 			*spills = append(*spills, spillOf(it))
@@ -169,6 +170,7 @@ func (s *Server) resolveItemAsks(a *itemAsks, despawns map[*world.World][]int32,
 			it.item.Age = 0
 		default:
 			it.item.Dead = true
+			s.itemHasDead = true
 			despawns[it.w] = append(despawns[it.w], it.item.ID)
 			s.entityDestroyedBy(it.uuid, plugin.RemoveDespawn)
 		}
@@ -180,6 +182,7 @@ func (s *Server) resolveItemAsks(a *itemAsks, despawns map[*world.World][]int32,
 		}
 		entity.MergeStacks(sv.item, vi.item)
 		if vi.item.Dead {
+			s.itemHasDead = true
 			despawns[vi.w] = append(despawns[vi.w], vi.item.ID)
 			s.entityDestroyedBy(vi.uuid, plugin.RemoveMerge)
 		}

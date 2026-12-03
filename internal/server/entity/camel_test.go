@@ -12,15 +12,15 @@ func TestACamelStandsUpOnlyWhereItsStandingBoxFits(t *testing.T) {
 	floor(w, -4, -4, 4, 4, 65, stone)
 	m := NewMob(TypeCamel, 1, 0.5, 64, 0.5, 1)
 	m.OnGround = true
-	m.camel.lastPose = -1
+	m.SetMetadataCamelLastPose(-1)
 	if m.camelCanChangePose(w) {
 		t.Error("a sitting camel may stand with a ceiling a block above its feet")
 	}
-	m.camel.lastPose = 1
+	m.SetMetadataCamelLastPose(1)
 	if !m.camelCanChangePose(w) {
 		t.Error("a standing camel may not sit with a ceiling its sitting box clears")
 	}
-	m.camel.lastPose = -1
+	m.SetMetadataCamelLastPose(-1)
 	floor(w, -4, -4, 4, 4, 65, 0)
 	if !m.camelCanChangePose(w) {
 		t.Error("a sitting camel may not stand under open sky")

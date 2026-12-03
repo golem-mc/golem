@@ -393,7 +393,14 @@ func (m *Mob) Ticked() bool { return m.ticked }
 // SetAttributes installs the attribute map the body reads its pace and
 // health cap in through; nil for none.
 func (m *Mob) SetAttributes(a *player.Attributes) {
+	if m.attrs != nil {
+		m.attrs.SetScaleChangeHook(nil)
+	}
 	m.attrs = a
+	if a != nil {
+		a.SetScaleChangeHook(m.cacheBoxDimensions)
+	}
+	m.cacheBoxDimensions()
 	m.attrWorn = [7]protocol.ItemStack{} // the next sync lays every slot's modifiers again
 	m.attrWornValid = false
 }

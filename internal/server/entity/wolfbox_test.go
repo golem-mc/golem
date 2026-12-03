@@ -7,7 +7,7 @@ func TestBabyWolfBox(t *testing.T) {
 	if w.BbWidth() != 0.6 || w.BbHeight() != 0.85 || w.EyeHeight() != 0.68 {
 		t.Fatalf("adult box %v %v %v", w.BbWidth(), w.BbHeight(), w.EyeHeight())
 	}
-	w.BabyAge = -24000
+	w.SetMetadataBabyAge(-24000)
 	if w.BbWidth() != 0.3 || w.BbHeight() != 0.425 || w.EyeHeight() != 0.34375 {
 		t.Fatalf("baby box %v %v %v", w.BbWidth(), w.BbHeight(), w.EyeHeight())
 	}

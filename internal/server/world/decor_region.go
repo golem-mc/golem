@@ -542,10 +542,63 @@ func (r *decorRegion) regionRandom() levelgen.RandomSource {
 	return r.region
 }
 
-// wgHeight reads the terrain's frozen heights: FEATURES never updates the worldgen heightmaps and a saved proto keeps them.
+// oceanFloorCeiling bounds the height by the top of the highest section that
+// can contain an ocean floor block. A direct palette has no list of states.
+func (t *shapedTerrain) oceanFloorCeiling() int32 {
+	for i := len(t.blocks) - 1; i >= 0; i-- {
+		top := worldMinY + int32(i+1)*sectionSize
+		b := t.blocks[i]
+		if b == nil {
+			if oceanFloorByState[t.fill[i]] {
+				return top
+			}
+			continue
+		}
+		if b.palette == nil {
+			return top
+		}
+		for _, state := range b.palette[:b.used] {
+			if oceanFloorByState[uint16(state)] {
+				return top
+			}
+		}
+	}
+	return worldMinY
+}
+
+// oreBoxReachesFloor tests only the columns inside the box. A height equal
+// to y reaches it because the heightmap returns the first block above the floor.
+// vanilla: OreFeature.place
+func (r *decorRegion) oreBoxReachesFloor(xMin, zMin, xMax, zMax, y int32) bool {
+	if y <= r.minY {
+		return true
+	}
+	for cx := xMin >> 4; cx <= xMax>>4; cx++ {
+		for cz := zMin >> 4; cz <= zMax>>4; cz++ {
+			x0, z0 := cx<<4, cz<<4
+			t := r.terrainChunk(x0, z0)
+			if t.maxOceanFloorY < y {
+				continue
+			}
+			for x := max(xMin, x0); x <= min(xMax, x0+15); x++ {
+				for z := max(zMin, z0); z <= min(zMax, z0+15); z++ {
+					if r.wgHeightAt(t, hmOceanFloorWG, x, z) >= y {
+						return true
+					}
+				}
+			}
+		}
+	}
+	return false
+}
+
+// wgHeight reads the terrain's frozen heights. FEATURES leaves the worldgen heightmaps fixed.
 // vanilla: ChunkStatus.FEATURES, SerializableChunkData.copyOf
 func (r *decorRegion) wgHeight(kind heightmapKind, x, z int32) int32 {
-	t := r.terrainChunk(x, z)
+	return r.wgHeightAt(r.terrainChunk(x, z), kind, x, z)
+}
+
+func (r *decorRegion) wgHeightAt(t *shapedTerrain, kind heightmapKind, x, z int32) int32 {
 	slot := &t.wg[kind][x&15|(z&15)<<4]
 	if v := atomic.LoadInt32(slot); v != 0 {
 		return v - 1 + r.minY

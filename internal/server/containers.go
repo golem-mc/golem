@@ -581,7 +581,7 @@ func (b chestHalfSlots) Put(slot int, stack protocol.ItemStack) {
 // before any click).
 func containerSlots(be *world.BlockEntity, w *world.World) blockEntitySlots {
 	kind, _ := containerWindow(be.Kind)
-	if w != nil {
+	if w != nil && be.LootTable != "" {
 		w.UnpackLoot(be)
 	}
 	return blockEntitySlots{be: be, w: w, kind: kind}

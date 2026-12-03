@@ -67,6 +67,34 @@ func TestExplosionExposureConcurrentPrefilledReads(t *testing.T) {
 	}
 }
 
+// vanilla: ServerExplosion.getSeenPercent, AABB.clipPoint
+func TestExplosionExposureEndpoint(t *testing.T) {
+	raw := testWorld{{0, 0, 0}: registry.BlockStone.DefaultState()}
+	prefilled := NewPrefilledBlocks(raw, -11, 0, 0, 3, 1, 1)
+	defer prefilled.Release()
+
+	for _, tt := range []struct {
+		name     string
+		from, to [3]float64
+		want     float64
+	}{
+		{"corner at endpoint", [3]float64{2.25, 1.5, 0.5}, [3]float64{1, 1, 1}, 1},
+		{"west face at endpoint", [3]float64{-1.25, 0.5, 0.5}, [3]float64{0, 0.5, 0.5}, 1},
+		{"west face after many cells", [3]float64{-10.25, 0.5, 0.5}, [3]float64{0, 0.5, 0.5}, 1},
+		{"end inside stone", [3]float64{2.25, 1.5, 0.5}, [3]float64{0.5, 0.5, 0.75}, 0},
+		{"through stone", [3]float64{2.25, 0.5, 0.5}, [3]float64{-0.5, 0.5, 0.5}, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			x, y, z := tt.from[0], tt.from[1], tt.from[2]
+			for _, reader := range []BlockReader{raw, prefilled} {
+				if got := ExplosionExposure(reader, x, y, z, x, y, z, tt.to[0], tt.to[1], tt.to[2]); got != tt.want {
+					t.Errorf("%T exposure from %v to %v = %v, want %v", reader, tt.from, tt.to, got, tt.want)
+				}
+			}
+		})
+	}
+}
+
 func TestExplosionExposurePrefilledLayers(t *testing.T) {
 	stone := registry.BlockStone.DefaultState()
 	water := registry.BlockWater.DefaultState()
@@ -96,7 +124,7 @@ func TestExplosionExposurePrefilled(t *testing.T) {
 		{"clear Y band", [3]int32{0, -1, 0}, [3]float64{1.25, 1.25, 1.25}, 1},
 		{"solid centre", [3]int32{1, 1, 1}, [3]float64{1.25, 1.25, 1.25}, 0},
 		{"edge tie misses centre cell", [3]int32{1, 1, 1}, [3]float64{1, 1, 1}, 1},
-		{"edge tie reaches below Y band", [3]int32{0, 0, 0}, [3]float64{1, 1, 1}, 0},
+		{"edge tie misses cell below Y band", [3]int32{0, 0, 0}, [3]float64{1, 1, 1}, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := NewPrefilledBlocks(stubBlocks{tc.cell: stone}, 0, -1, 0, 2, 1, 1)

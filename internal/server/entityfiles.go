@@ -124,37 +124,43 @@ func (s *Server) sweepDepartingEntities() []departure {
 	var out []departure
 
 	s.lockTick(&s.itemsMu)
-	s.setItemsLocked(sweepSaved(s.items, func(it *itemEntity) bool {
-		if it.item.Dead {
-			return false // a pickup or a kill consumed it; its own tick drops it
-		}
-		pos := world.ChunkPos{X: world.ChunkOf(it.item.X), Z: world.ChunkOf(it.item.Z)}
-		if it.w.ChunkLoaded(pos) {
-			return true
-		}
-		out = append(out, departure{
-			kind: departingItem, w: it.w, pos: pos,
-			tag: itemTag(it), item: it,
-		})
-		return false
-	}, itemTracker.unfile))
+	if s.itemHasDead || s.itemChunks.AnyUnloaded() {
+		s.setItemsLocked(sweepSaved(s.items, func(it *itemEntity) bool {
+			if it.item.Dead {
+				return false
+			}
+			pos := world.ChunkPos{X: world.ChunkOf(it.item.X), Z: world.ChunkOf(it.item.Z)}
+			if it.w.ChunkLoaded(pos) {
+				return true
+			}
+			out = append(out, departure{
+				kind: departingItem, w: it.w, pos: pos,
+				tag: itemTag(it), item: it,
+			})
+			return false
+		}, itemTracker.unfile))
+		s.itemHasDead = false
+	}
 	s.unlockTick(&s.itemsMu)
 
 	s.lockTick(&s.arrowsMu)
-	s.arrows = sweepSaved(s.arrows, func(it *arrowEntity) bool {
-		if it.arrow.Dead {
+	if s.arrowHasDead || s.arrowChunks.AnyUnloaded() {
+		s.arrows = sweepSaved(s.arrows, func(it *arrowEntity) bool {
+			if it.arrow.Dead {
+				return false
+			}
+			pos := world.ChunkPos{X: world.ChunkOf(it.arrow.X), Z: world.ChunkOf(it.arrow.Z)}
+			if it.w.ChunkLoaded(pos) {
+				return true
+			}
+			out = append(out, departure{
+				kind: departingArrow, w: it.w, pos: pos,
+				tag: arrowTag(it), arrow: it,
+			})
 			return false
-		}
-		pos := world.ChunkPos{X: world.ChunkOf(it.arrow.X), Z: world.ChunkOf(it.arrow.Z)}
-		if it.w.ChunkLoaded(pos) {
-			return true
-		}
-		out = append(out, departure{
-			kind: departingArrow, w: it.w, pos: pos,
-			tag: arrowTag(it), arrow: it,
-		})
-		return false
-	}, arrowTracker.unfile)
+		}, arrowTracker.unfile)
+		s.arrowHasDead = false
+	}
 
 	if anyInUnloaded(&s.thrownChunks, func(it *thrownEntity) *world.World { return it.w }) {
 		s.thrown = sweepSaved(s.thrown, func(it *thrownEntity) bool {
@@ -218,54 +224,63 @@ func (s *Server) sweepDepartingEntities() []departure {
 	s.unlockTick(&s.eyesMu)
 
 	s.lockTick(&s.orbsMu)
-	s.orbs = sweepSaved(s.orbs, func(it *orbEntity) bool {
-		if it.orb.Dead {
+	if s.orbHasDead || s.orbChunks.AnyUnloaded() {
+		s.orbs = sweepSaved(s.orbs, func(it *orbEntity) bool {
+			if it.orb.Dead {
+				return false
+			}
+			pos := world.ChunkPos{X: world.ChunkOf(it.orb.X), Z: world.ChunkOf(it.orb.Z)}
+			if it.w.ChunkLoaded(pos) {
+				return true
+			}
+			out = append(out, departure{
+				kind: departingOrb, w: it.w, pos: pos,
+				tag: orbTag(it), orb: it,
+			})
 			return false
-		}
-		pos := world.ChunkPos{X: world.ChunkOf(it.orb.X), Z: world.ChunkOf(it.orb.Z)}
-		if it.w.ChunkLoaded(pos) {
-			return true
-		}
-		out = append(out, departure{
-			kind: departingOrb, w: it.w, pos: pos,
-			tag: orbTag(it), orb: it,
-		})
-		return false
-	}, orbTracker.unfile)
+		}, orbTracker.unfile)
+		s.orbHasDead = false
+	}
 	s.unlockTick(&s.orbsMu)
 
 	s.lockTick(&s.tntMu)
-	s.tnts = sweepSaved(s.tnts, func(it *tntEntity) bool {
-		if it.tnt.Dead {
+	if s.tntHasDead || s.tntChunks.AnyUnloaded() {
+		s.tnts = sweepSaved(s.tnts, func(it *tntEntity) bool {
+			if it.tnt.Dead {
+				return false
+			}
+			pos := world.ChunkPos{X: world.ChunkOf(it.tnt.X), Z: world.ChunkOf(it.tnt.Z)}
+			if it.w.ChunkLoaded(pos) {
+				return true
+			}
+			out = append(out, departure{
+				kind: departingTNT, w: it.w, pos: pos,
+				tag: tntTag(it), tnt: it,
+			})
 			return false
-		}
-		pos := world.ChunkPos{X: world.ChunkOf(it.tnt.X), Z: world.ChunkOf(it.tnt.Z)}
-		if it.w.ChunkLoaded(pos) {
-			return true
-		}
-		out = append(out, departure{
-			kind: departingTNT, w: it.w, pos: pos,
-			tag: tntTag(it), tnt: it,
-		})
-		return false
-	}, tntTracker.unfile)
+		}, tntTracker.unfile)
+		s.tntHasDead = false
+	}
 	s.unlockTick(&s.tntMu)
 
 	s.lockTick(&s.fallingMu)
-	s.fallings = sweepSaved(s.fallings, func(it *fallingEntity) bool {
-		if it.fb.Dead {
+	if s.fallingHasDead || s.fallingChunks.AnyUnloaded() {
+		s.fallings = sweepSaved(s.fallings, func(it *fallingEntity) bool {
+			if it.fb.Dead {
+				return false
+			}
+			pos := world.ChunkPos{X: world.ChunkOf(it.fb.X), Z: world.ChunkOf(it.fb.Z)}
+			if it.w.ChunkLoaded(pos) {
+				return true
+			}
+			out = append(out, departure{
+				kind: departingFalling, w: it.w, pos: pos,
+				tag: fallingTag(it), falling: it,
+			})
 			return false
-		}
-		pos := world.ChunkPos{X: world.ChunkOf(it.fb.X), Z: world.ChunkOf(it.fb.Z)}
-		if it.w.ChunkLoaded(pos) {
-			return true
-		}
-		out = append(out, departure{
-			kind: departingFalling, w: it.w, pos: pos,
-			tag: fallingTag(it), falling: it,
-		})
-		return false
-	}, fallingTracker.unfile)
+		}, fallingTracker.unfile)
+		s.fallingHasDead = false
+	}
 	s.unlockTick(&s.fallingMu)
 
 	s.lockTick(&s.paintingsMu)

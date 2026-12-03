@@ -1062,7 +1062,7 @@ func (c *client) respawnPlacement(own *respawnPos, consumeAnchor bool) (respawnP
 			if px, py, pz, ok := rules.BedStandUpSpot(w, own.pos.X, own.pos.Y, own.pos.Z, forward, own.yaw); ok {
 				return respawnPlacement{
 					x: px, y: py, z: pz,
-					yaw: rules.LookAtYaw(px, pz, own.pos.X, own.pos.Z),
+					yaw: rules.LookAtYaw(px, py, pz, own.pos),
 				}, pointDim, false
 			}
 		}

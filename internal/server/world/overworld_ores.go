@@ -32,19 +32,12 @@ func (g *OverworldGenerator) undergroundFeatures() map[string]undergroundDef {
 		}
 		return s
 	}
-	inTag := func(tag registry.BlockTagID) func(uint16, int32) bool {
-		return func(s uint16, _ int32) bool { return registry.BlockOf(s).InTag(tag) }
-	}
 	in := func(names ...string) blockPred {
 		t := blocksNamed(names...)
 		return func(r *decorRegion, p [3]int32) bool { return t[registry.BlockOf(r.get(p[0], p[1], p[2]))] }
 	}
-	baseStone := inTag(registry.TagIDBaseStoneOverworld)
-	stoneRepl := inTag(registry.TagIDStoneOreReplaceables)
-	deepRepl := inTag(registry.TagIDDeepslateOreReplaceables)
-
 	blob := func(name string, size int32) func(*decorRegion, [3]int32) {
-		cfg := &oreConfig{size: size, targets: []oreTarget{{baseStone, state(name, nil)}}, probe: true}
+		cfg := &oreConfig{size: size, targets: []oreTarget{{tag: registry.TagIDBaseStoneOverworld, state: state(name, nil)}}, probe: true}
 		return func(r *decorRegion, p [3]int32) { r.placeOre(p, cfg) }
 	}
 	ore := func(name string, size int32, discard float32, redstone bool) func(*decorRegion, [3]int32) {
@@ -53,8 +46,8 @@ func (g *OverworldGenerator) undergroundFeatures() map[string]undergroundDef {
 			props = map[string]string{"lit": "false"}
 		}
 		cfg := &oreConfig{size: size, discard: discard, probe: true, targets: []oreTarget{
-			{stoneRepl, state("minecraft:"+name+"_ore", props)},
-			{deepRepl, state("minecraft:deepslate_"+name+"_ore", props)},
+			{tag: registry.TagIDStoneOreReplaceables, state: state("minecraft:"+name+"_ore", props)},
+			{tag: registry.TagIDDeepslateOreReplaceables, state: state("minecraft:deepslate_"+name+"_ore", props)},
 		}}
 		return func(r *decorRegion, p [3]int32) { r.placeOre(p, cfg) }
 	}

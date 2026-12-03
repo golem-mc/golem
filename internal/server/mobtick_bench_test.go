@@ -94,7 +94,7 @@ func BenchmarkTickMobsCalves(b *testing.B) {
 		for i, m := range dim.mobs.herd {
 			if i%2 == 0 {
 				m.SetBaby(true)
-				m.BabyAge = -1 << 30
+				m.SetMetadataBabyAge(-1 << 30)
 			}
 		}
 		s.mobsMu.Unlock()

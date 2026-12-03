@@ -58,9 +58,9 @@ func TestBedRespawnUsesTheStandUpPosition(t *testing.T) {
 		{"clear", air, stone, 1.5, -90},
 		{"open trapdoor", trapdoor, stone, 1.5, -90},
 		{"ladder", ladder, stone, 1.5, -90},
-		{"open trapdoor below", air, trapdoor, 0.5, -45},
-		{"ladder below", air, ladder, 0.5, -45},
-		{"solid block", stone, stone, 0.5, -45},
+		{"open trapdoor below", air, trapdoor, 0.5, -45.00001},
+		{"ladder below", air, ladder, 0.5, -45.00001},
+		{"solid block", stone, stone, 0.5, -45.00001},
 	} {
 		c.Run(t, tc.name, func(t *testing.T) {
 			srv.SetBlock(4, 64, 1, tc.feet)
@@ -93,6 +93,26 @@ func TestBedRespawnUsesTheStandUpPosition(t *testing.T) {
 			}
 			c.MarkLoaded()
 		})
+	}
+}
+
+// vanilla: AbstractBedBlock.findStandUpPosition, ServerPlayer.RespawnPosAngle
+func TestBedRespawnUsesVanillaYawAtTheDiagonalExit(t *testing.T) {
+	t.Parallel()
+	srv, c, entityID := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "Sleeper", servertest.OpsListing(t, "Sleeper"))
+	servertest.HoldTicks(t, srv)
+	servertest.StandABedAndSetTheSpawn(t, srv, c)
+	if !srv.SetBlock(4, 64, 1, registry.BlockStone.DefaultState()) {
+		t.Fatal("could not obstruct the west exit")
+	}
+
+	pos, noBlock := servertest.KillAndRespawn(t, c, entityID, "Sleeper")
+	if noBlock || pos.X != 4.5 || pos.Y != 64 || pos.Z != 0.5 {
+		t.Fatalf("respawn = %+v, missing block = %v, want the diagonal exit (4.5, 64, 0.5)", pos, noBlock)
+	}
+	const wantYaw = 0xc2340003 // -45.00001f
+	if got := math.Float32bits(pos.Yaw); got != wantYaw {
+		t.Errorf("respawn yaw = %v (%#08x), want %#08x", pos.Yaw, got, wantYaw)
 	}
 }
 

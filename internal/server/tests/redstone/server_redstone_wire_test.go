@@ -210,12 +210,11 @@ func TestDecayingWireWakeOrderPulsesSideBranch(t *testing.T) {
 	servertest.HoldTicks(t, srv)
 	// Replace the redstone block with unpowered dust; its onPlace briefly reads
 	// power 14 from (bx, by, bz-1) before the line decays to 0.
-	c.ChatCommand("setblock 4 70 4 redstone_wire[east=none,north=side,power=0,south=none,west=up]")
-	servertest.RunTicks(t, srv, 1)
-	servertest.AwaitCommandFeedback(t, c, "commands.setblock.success", "4", "70", "4")
+	servertest.Setblock(t, c, bx, by, bz, "redstone_wire[east=none,north=side,power=0,south=none,west=up]")
 
+	servertest.RunTicks(t, srv, 1)
 	servertest.ExpectBlockNamed(t, srv, bx-1, by+1, bz+1, "minecraft:repeater", map[string]string{"powered": "false"})
-	servertest.RunTicks(t, srv, 2)
+	servertest.RunTicks(t, srv, 1)
 	servertest.ExpectBlockNamed(t, srv, bx-1, by+1, bz+1, "minecraft:repeater", map[string]string{"powered": "true"})
 	servertest.RunTicks(t, srv, 1)
 	servertest.ExpectBlockNamed(t, srv, bx-1, by+1, bz+1, "minecraft:repeater", map[string]string{"powered": "true"})
