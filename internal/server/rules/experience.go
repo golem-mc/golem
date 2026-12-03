@@ -351,7 +351,17 @@ type LevelUp struct {
 // the level change itself, so the server here sends it.
 // vanilla: Player.giveExperienceLevels
 func GiveExperienceLevels(v *player.Vitals, levels int) *LevelUp {
-	v.ExperienceLevel += levels
+	// Check the bounds before adding the signed 32-bit delta: a plugin can
+	// have set a level outside that range.
+	level, delta := int64(v.ExperienceLevel), int64(levels)
+	switch {
+	case level > math.MaxInt32-delta:
+		v.ExperienceLevel = math.MaxInt32
+	case level < math.MinInt32-delta:
+		v.ExperienceLevel = math.MinInt32
+	default:
+		v.ExperienceLevel = int(level + delta)
+	}
 	if v.ExperienceLevel < 0 {
 		v.ExperienceLevel = 0
 		v.ExperienceProgress = 0
