@@ -21,7 +21,7 @@ func compileFeature(o jobj) featureFn {
 	switch jtype(o) {
 	case "simple_block":
 		jonly(cfg, "to_place", "schedule_tick")
-		tick, _ := cfg["schedule_tick"].(bool)
+		tick := cfg.flag("schedule_tick")
 		return simpleBlock(compileState(cfg["to_place"]), tick)
 	case "block_column":
 		return blockColumn(cfg)
@@ -221,6 +221,23 @@ func compileFeature(o jobj) featureFn {
 			r.placeSnowAndFreeze(featureClimate, p)
 			return true
 		}
+	case "blue_ice":
+		jonly(cfg)
+		return func(r *decorRegion, p [3]int32) bool { return r.placeBlueIce(p) }
+	case "monster_room":
+		jonly(cfg)
+		return func(r *decorRegion, p [3]int32) bool { return r.placeMonsterRoom(p) }
+	case "chorus_plant":
+		jonly(cfg)
+		return placeLiveChorus
+	case "underwater_magma":
+		return underwaterMagmaFeature(cfg)
+	case "replace_single_block":
+		return replaceSingleBlock(cfg)
+	case "fill_layer":
+		return fillLayerFeature(cfg)
+	case "stepped_column_cluster":
+		return steppedColumnCluster(cfg)
 	case "no_op":
 		jonly(cfg)
 		return func(*decorRegion, [3]int32) bool { return true }
@@ -294,7 +311,7 @@ func blockColumn(cfg jobj) featureFn {
 	}
 	dy := dirDelta[dirIndex(cfg["direction"].(string))][1]
 	allowed := compilePred(cfg["allowed_placement"])
-	tip, _ := cfg["prioritize_tip"].(bool)
+	tip := cfg.flag("prioritize_tip")
 	return func(r *decorRegion, p [3]int32) bool {
 		heights := make([]int32, len(layers))
 		var total int32

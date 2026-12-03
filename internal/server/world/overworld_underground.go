@@ -36,7 +36,7 @@ func localDefs() map[string]placedDef {
 		}, func(r *decorRegion, p [3]int32) { r.placeGeode(p) }},
 		"minecraft:blue_ice": {[]placementMod{
 			countUniformMod(0, 19), inSquareMod, heightUniformMod(30, 61),
-		}, (*decorRegion).placeBlueIce},
+		}, func(r *decorRegion, p [3]int32) { r.placeBlueIce(p) }},
 		"minecraft:forest_rock": {[]placementMod{
 			countMod(2), inSquareMod, heightmapMotionBlockingMod,
 		}, func(r *decorRegion, p [3]int32) { r.placeBlockBlob(p, &forestRock) }},
@@ -48,15 +48,15 @@ func (r *decorRegion) monsterRoomAt(p [3]int32) { r.placeMonsterRoom(p) }
 // placeBlueIce is BlueIceFeature: a blue ice core grown through the water and
 // packed ice under the sea.
 // vanilla: BlueIceFeature.place
-func (r *decorRegion) placeBlueIce(p [3]int32) {
-	if p[1] > levelgen.OverworldSeaLevel-1 {
-		return
+func (r *decorRegion) placeBlueIce(p [3]int32) bool {
+	if p[1] > decorSeaLevel(r)-1 {
+		return false
 	}
 	water, packed, ice, blue := registry.BlockWater, registry.BlockPackedIce, registry.BlockIce, registry.BlockBlueIce
 	is := func(x, y, z int32, b registry.Block) bool { return registry.BlockOf(r.get(x, y, z)) == b }
 	x, y, z := p[0], p[1], p[2]
 	if !is(x, y, z, water) && !is(x, y-1, z, water) {
-		return
+		return false
 	}
 	// The six neighbours in Direction.values() order, DOWN skipped for the
 	// packed ice test only.
@@ -70,7 +70,7 @@ func (r *decorRegion) placeBlueIce(p [3]int32) {
 		return false
 	}
 	if !touches(x, y, z, packed, true) {
-		return
+		return false
 	}
 	blueState := blue.DefaultState()
 	r.set(x, y, z, blueState)
@@ -93,4 +93,13 @@ func (r *decorRegion) placeBlueIce(p [3]int32) {
 			r.set(px, py, pz, blueState)
 		}
 	}
+	return true
+}
+
+// decorSeaLevel is the sea level of the dimension a region decorates.
+func decorSeaLevel(r *decorRegion) int32 {
+	if s, ok := r.src.(interface{ SeaLevel() int32 }); ok {
+		return s.SeaLevel()
+	}
+	return levelgen.OverworldSeaLevel
 }

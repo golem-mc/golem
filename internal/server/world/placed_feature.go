@@ -60,7 +60,18 @@ func (o jobj) str(k string) string {
 	return v
 }
 
-func (o jobj) flag(k string) bool { v, _ := o[k].(bool); return v }
+func (o jobj) flag(k string) bool { return jbool(o[k]) }
+
+// jbool reads a boolean; a number counts as one when it is not nought, which
+// is how a command's SNBT byte reaches a boolean field.
+// vanilla: NbtOps.getBooleanValue
+func jbool(v any) bool {
+	if n, ok := v.(float64); ok {
+		return n != 0
+	}
+	b, _ := v.(bool)
+	return b
+}
 
 func (o jobj) obj(k string) jobj {
 	v, ok := asJobj(o[k])
