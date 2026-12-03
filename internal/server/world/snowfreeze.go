@@ -15,8 +15,7 @@ func (r *decorRegion) placeSnowAndFreeze(climateAt func(r *decorRegion, x, y, z 
 			y := r.heightAt(func(s uint16) bool { return motionBlockingByState[s] }, x, z)
 			below := y - 1
 			climate := climateAt(r, x, y, z)
-			if heightAdjustedTemperature(SeaLevel, x, below, z, climate) < rainTemperatureFloor &&
-				r.inBuildHeight(below) && registry.BlockOf(r.get(x, below, z)) == registry.BlockWater {
+			if r.shouldFreeze(climate, x, below, z) {
 				r.set(x, below, z, iceState)
 			}
 			if !r.shouldSnow(climate, x, y, z) {
@@ -30,13 +29,39 @@ func (r *decorRegion) placeSnowAndFreeze(climateAt func(r *decorRegion, x, y, z 
 	}
 }
 
+// shouldFreeze is Biome.shouldFreeze with checkNeighbors false: a water source
+// in a cold biome under block light 10.
+// vanilla: Biome.shouldFreeze
+func (r *decorRegion) shouldFreeze(climate registry.BiomeClimate, x, y, z int32) bool {
+	return heightAdjustedTemperature(r.seaLevel(), x, y, z, climate) < rainTemperatureFloor &&
+		r.inBuildHeight(y) && r.get(x, y, z) == waterByLevel[0] && r.blockLight(x, y, z) < 10
+}
+
+// seaLevel is the dimension's sea level, the generator's or the live world's.
+// vanilla: ChunkGenerator.getSeaLevel
+func (r *decorRegion) seaLevel() int32 {
+	if s, ok := r.src.(interface{ SeaLevel() int32 }); ok {
+		return s.SeaLevel()
+	}
+	return SeaLevel
+}
+
+// blockLight is the world's block light in a live world and 0 while a chunk
+// is being generated.
+func (r *decorRegion) blockLight(x, y, z int32) uint8 {
+	if t, ok := r.src.(*liveTerrain); ok {
+		return t.w.BlockLightAt(x, y, z)
+	}
+	return 0
+}
+
 func (r *decorRegion) inBuildHeight(y int32) bool { return y >= r.minY && y < r.minY+r.height }
 
-// shouldSnow is Biome.shouldSnow with block light 0: snow falls in the biome
+// shouldSnow is Biome.shouldSnow under block light 10: snow falls in the biome
 // at this height and a layer can stand on the cell below.
 // vanilla: Biome.shouldSnow
 func (r *decorRegion) shouldSnow(climate registry.BiomeClimate, x, y, z int32) bool {
-	if !climate.Precipitation || heightAdjustedTemperature(SeaLevel, x, y, z, climate) >= rainTemperatureFloor || !r.inBuildHeight(y) {
+	if !climate.Precipitation || heightAdjustedTemperature(r.seaLevel(), x, y, z, climate) >= rainTemperatureFloor || !r.inBuildHeight(y) || r.blockLight(x, y, z) >= 10 {
 		return false
 	}
 	if s := r.get(x, y, z); !r.src.isAir(s) && registry.BlockOf(s) != registry.BlockSnow {

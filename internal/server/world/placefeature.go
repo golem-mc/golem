@@ -35,6 +35,9 @@ func (t *liveTerrain) terrainOf(cx, cz int32, _ *Chunk) *shapedTerrain {
 	return s
 }
 
+// SeaLevel is the loaded world's sea level.
+func (t *liveTerrain) SeaLevel() int32 { return t.w.SeaLevel() }
+
 func (t *liveTerrain) decor() *decorState                                { return &t.decorState }
 func (t *liveTerrain) isAir(state uint16) bool                           { return overworldAirBlocks[registry.BlockOf(state)] }
 func (t *liveTerrain) biomeIndex(*decorRegion, int32, int32, int32) uint { return 0 }

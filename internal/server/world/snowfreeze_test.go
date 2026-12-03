@@ -81,3 +81,25 @@ func TestSnowyTaigaSugarCaneVanilla(t *testing.T) {
 		}
 	}
 }
+
+// TestFreezeTopLayerKeepsFlowingWater pins that only a source cell freezes.
+// vanilla: Biome.shouldFreeze
+func TestFreezeTopLayerKeepsFlowingWater(t *testing.T) {
+	t.Parallel()
+
+	g := NewOverworldGenerator(12)
+	cold := func(*decorRegion, int32, int32, int32) registry.BiomeClimate {
+		return registry.BiomeClimate{Precipitation: true, Temperature: -1}
+	}
+	r := newDecorRegion(g, newChunk(0, 0), worldMinY, worldHeight)
+	const y = 100
+	r.set(1, y, 1, waterByLevel[0])
+	r.set(3, y, 3, waterByLevel[1])
+	r.placeSnowAndFreeze(cold, [3]int32{})
+	if got := r.get(1, y, 1); got != iceState {
+		t.Errorf("source water became state %d, want ice", got)
+	}
+	if got := r.get(3, y, 3); got != waterByLevel[1] {
+		t.Errorf("flowing water became state %d, want it kept", got)
+	}
+}
