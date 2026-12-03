@@ -1,7 +1,10 @@
 package entity
 
 import (
+	"math/rand"
 	"testing"
+
+	"github.com/golem-mc/golem/registry"
 )
 
 // The hostile machinery as ordinary unit tests, the way the passive mob's
@@ -167,6 +170,43 @@ func TestAZombieInTheShadeDoesNotBurn(t *testing.T) {
 		if z2.FireTicks > 0 {
 			t.Fatal("a zombie under a night sky caught fire")
 		}
+	}
+}
+
+// vanilla: Mob.isSunBurnTick
+func TestDaylightRollIsConsumedWhenIgnitionIsSuppressed(t *testing.T) {
+	cases := []struct {
+		name  string
+		block registry.Block
+		rain  bool
+	}{
+		{name: "water", block: registry.BlockWater},
+		{name: "rain", rain: true},
+		{name: "powder snow", block: registry.BlockPowderSnow},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			w := newTestWorld()
+			w.burn, w.sky, w.rain = true, 15, tc.rain
+			w.darken = 0
+			w.set(0, 64, 0, tc.block.DefaultState())
+			z := hunter()
+			z.updateMobFluids(w)
+			const seed = 9
+			z.Rand = rand.New(rand.NewSource(seed))
+			want := rand.New(rand.NewSource(seed))
+			if roll := want.Float32(); roll*30 >= (1.0-0.4)*2 {
+				t.Fatalf("fixture roll %v would miss in full daylight", roll)
+			}
+
+			z.burnStep(w, new(contactScan), nil)
+			if z.FireTicks != 0 {
+				t.Errorf("zombie ignited for %d ticks", z.FireTicks)
+			}
+			if got, next := z.Rand.Int63(), want.Int63(); got != next {
+				t.Error("zombie did not consume exactly one sunlight roll")
+			}
+		})
 	}
 }
 
