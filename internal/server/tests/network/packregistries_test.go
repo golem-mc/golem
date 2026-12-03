@@ -118,6 +118,8 @@ func TestInvalidPackRegistryEntryStopsStartup(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil) })
 	for _, tc := range []struct{ name, path, json, want string }{
 		{"biome non-positional attribute", "biome", `{"has_precipitation":true,"temperature":0.8,"downfall":0.4,"effects":{"water_color":"#3f76e4"},"carvers":[],"features":[],"attributes":{"minecraft:gameplay/fast_lava":true}}`, "fast_lava"},
+		{"biome attributes list", "biome", `{"has_precipitation":true,"temperature":0.8,"downfall":0.4,"effects":{"water_color":"#3f76e4"},"carvers":[],"features":[],"attributes":[]}`, "attributes"},
+		{"biome unknown attribute", "biome", `{"has_precipitation":true,"temperature":0.8,"downfall":0.4,"effects":{"water_color":"#3f76e4"},"carvers":[],"features":[],"attributes":{"minecraft:gameplay/snow_golem_melt":true}}`, "snow_golem_melt"},
 		{"painting width", "painting_variant", `{"asset_id":"minecraft:kebab","width":0,"height":1}`, "range [1;16]"},
 		{"painting asset", "painting_variant", `{"width":1,"height":1}`, "asset_id"},
 		{"jukebox length", "jukebox_song", `{"sound_event":"minecraft:music_disc.13","description":"d","length_in_seconds":0,"comparator_output":1}`, "length_in_seconds"},
@@ -149,8 +151,8 @@ func TestInvalidPackRegistryEntryStopsStartup(t *testing.T) {
 				srv.Shutdown()
 				t.Fatal("server started with the invalid entry")
 			}
-			if !strings.Contains(err.Error(), ns+":"+name) && !strings.Contains(err.Error(), name) || !strings.Contains(err.Error(), tc.want) {
-				t.Errorf("start error = %v, want it to name zz:bad and %q", err, tc.want)
+			if !strings.Contains(err.Error(), ns+":"+name) || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("start error = %v, want it to name %s:%s and %q", err, ns, name, tc.want)
 			}
 		})
 	}

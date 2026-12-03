@@ -129,19 +129,23 @@ func DecodeBiome(data []byte) (BiomeOverride, error) {
 		return out, nil
 	}
 	if bytes.Equal(bytes.TrimSpace(raw.Attributes), []byte("null")) {
-		return BiomeOverride{}, fmt.Errorf("attributes must be an object")
+		return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("attributes must be an object")}
 	}
 	var attrs map[string]json.RawMessage
 	if err := json.Unmarshal(raw.Attributes, &attrs); err != nil {
-		return BiomeOverride{}, fmt.Errorf("attributes: %w", err)
+		return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("attributes: %w", err)}
 	}
 	envTags := nbt.Compound{}
 	for k, v := range attrs {
-		attr, known := registry.EnvAttributeByName(registry.Qualify(k))
-		if known && !attr.Positional {
+		q := registry.Qualify(k)
+		attr, known := registry.EnvAttributeByName(q)
+		if !known {
+			return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("unknown attribute %s", q)}
+		}
+		if !attr.Positional {
 			return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("%s: attribute is not positional", k)}
 		}
-		if known && (attr.Float || attr.Discrete) {
+		if attr.Float || attr.Discrete {
 			if !attr.Discrete && jsonBoolOperand(v) {
 				return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("%s: argument does not match attribute type", k)}
 			}
@@ -149,9 +153,9 @@ func DecodeBiome(data []byte) (BiomeOverride, error) {
 			if err != nil {
 				return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("%s: %w", k, err)}
 			}
-			envTags[registry.Qualify(k)] = tag
+			envTags[q] = tag
 		}
-		switch registry.Qualify(k) {
+		switch q {
 		case attrNaturalMobSpawns:
 			spawners, costs, err := decodeBiomeMobSpawns(v)
 			if err != nil {
