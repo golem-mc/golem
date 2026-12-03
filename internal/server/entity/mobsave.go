@@ -711,7 +711,7 @@ func (m *Mob) loadEquipment(tag nbt.Tag) {
 func (m *Mob) loadFish(compound nbt.Compound) {
 	m.SetMetadataFromBucket(m.Type == TypeTadpole || nbt.BoolField(compound, "FromBucket"))
 	if name, ok := nbt.Get[nbt.String](compound, "type"); ok && m.Type == TypeSalmon {
-		m.SalmonSize = SalmonSizeByName(string(name))
+		m.SetSalmonVariant(SalmonSizeByName(string(name)))
 	}
 	if m.Type == TypeTropicalFish {
 		v, _ := nbt.IntValue(compound["Variant"])

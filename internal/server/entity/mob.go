@@ -1440,9 +1440,11 @@ type Mob struct {
 	Type MobType
 
 	Place
+	bbWidth, bbHeight   float64
 	VX, VY, VZ          float64
 	Yaw, Pitch, HeadYaw float32
 	OnGround            bool
+	dimsValid           bool
 	// GroundGuess marks OnGround as the spawn's stand-in, not a saved fact.
 	GroundGuess bool
 	look        lookControl
@@ -2452,6 +2454,7 @@ func NewMob(t MobType, id int32, x, y, z float64, seed int64) *Mob {
 		}
 		m.SetSize(size, true)
 	}
+	m.cacheBoxDimensions()
 	return m
 }
 
@@ -3480,16 +3483,35 @@ func (m *Mob) SoundVolume() float32 {
 	return MobSoundVolume(m.Type)
 }
 
-// width, height, pace and eyeHeight are the mob's measures from its type;
-// eye height defaults to four fifths of the height. A baby uses its kind's
-// BABY_DIMENSIONS, and a baby zombie's pace has SPEED_MODIFIER_BABY. The
-// scale attribute multiplies every measure but the unscaled sleeping box.
-// vanilla: LivingEntity.getDimensions
 func (m *Mob) width() float64 {
-	if m.Sleeping && m.Type == TypeVillager {
-		return sleepingBox
+	if m.dimsValid {
+		return m.bbWidth
 	}
-	return m.poseWidth() * m.attrScale()
+	width, _ := m.boxDimensions()
+	return width
+}
+
+func (m *Mob) height() float64 {
+	if m.dimsValid {
+		return m.bbHeight
+	}
+	_, height := m.boxDimensions()
+	return height
+}
+
+// cacheBoxDimensions updates the hitbox without moving the mob.
+// vanilla: Entity.refreshDimensions, LivingEntity.getDimensions
+func (m *Mob) cacheBoxDimensions() {
+	m.bbWidth, m.bbHeight = m.boxDimensions()
+	m.dimsValid = true
+}
+
+func (m *Mob) boxDimensions() (width, height float64) {
+	if m.Sleeping && m.Type == TypeVillager {
+		return sleepingBox, sleepingBox
+	}
+	scale := m.attrScale()
+	return m.poseWidth() * scale, m.poseHeight() * scale
 }
 
 func (m *Mob) poseWidth() float64 {
@@ -3525,13 +3547,6 @@ func (m *Mob) BbWidth() float64 { return m.width() }
 
 // BbHeight is the current box height.
 func (m *Mob) BbHeight() float64 { return m.height() }
-
-func (m *Mob) height() float64 {
-	if m.Sleeping && m.Type == TypeVillager {
-		return sleepingBox
-	}
-	return m.poseHeight() * m.attrScale()
-}
 
 func (m *Mob) poseHeight() float64 {
 	if m.wardenUnderground() {

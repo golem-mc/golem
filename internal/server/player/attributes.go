@@ -130,6 +130,7 @@ type Attributes struct {
 	dirty          attributeSet
 	initialized    bool
 	introduced     bool
+	scaleChanged   func()
 	// synthetic marks instances this server made for pairing and equipment
 	// before vanilla would have; an explicit Instance clears the mark.
 	synthetic attributeSet
@@ -311,7 +312,13 @@ func (a *Attributes) markDirty(in *AttributeInstance) {
 	if in.Attribute.Syncable {
 		a.dirty |= 1 << in.Attribute.ID
 	}
+	if registry.AttributeID(in.Attribute.ID) == registry.AttributeScale && a.scaleChanged != nil {
+		a.scaleChanged()
+	}
 }
+
+// SetScaleChangeHook installs the owning body's callback for scale edits.
+func (a *Attributes) SetScaleChangeHook(hook func()) { a.scaleChanged = hook }
 
 // Introduce returns every syncable instance, for the client to start from,
 // and from then on lets TakeDirty report changes.
