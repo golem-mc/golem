@@ -371,8 +371,11 @@ func (m *Mob) repeatedlyTryToTeleport() bool {
 // of damage; the hit is always refused whether or not a teleport landed.
 // vanilla: Enderman.hurtServer (IS_PROJECTILE)
 func (m *Mob) dodgesProjectile(damageType registry.DamageType, creative bool) bool {
+	if m.Type != TypeEnderman {
+		return false
+	}
 	m.enderman.dodged = false
-	if m.Type != TypeEnderman || m.Dead || m.isPassenger() ||
+	if m.Dead || m.isPassenger() ||
 		!damageType.InTag(registry.DamageTypeTagIDIsProjectile) ||
 		m.InvulnerableTo(damageType, creative) {
 		return false

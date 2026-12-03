@@ -448,9 +448,10 @@ func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev
 	} else {
 		landed, softened = m.HurtByArrowFrom(ev.Damage, ev.VX, ev.VZ, punch, it.arrow.OwnerID, shooterWasPlayer, shooterWasCreative, from)
 	}
-	if m.TookDodge() {
-		// An enderman teleported away from the hit: the shaft flies on
-		// with no sound or effect, a trident spent but not deflected.
+	if m.TookDodge() || (!landed && m.Type == entity.TypeEnderman) {
+		// An enderman refused the hit (whether or not a teleport landed):
+		// the shaft flies on with no sound or effect, a trident spent but not
+		// deflected.
 		// vanilla: AbstractArrow.onHitEntity, ThrownTrident.onHitEntity
 		if it.arrow.Trident {
 			it.arrow.RestoreDealtDamage(true)
