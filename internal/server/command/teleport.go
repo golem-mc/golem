@@ -369,12 +369,11 @@ func lookAnglesFrom(from, to player.Position) (float32, float32) {
 	dx := to.X - from.X
 	dy := to.Y - from.Y
 	dz := to.Z - from.Z
-	fpi := float64(float32(180 / math.Pi))
 	// vanilla: Mth.wrapDegrees((float) (Mth.atan2(f, d) * 57.2957763671875D) - 90.0F)
-	yaw := WrapDegrees(float32(world.MthAtan2(dz, dx)*fpi) - 90)
+	yaw := WrapDegrees(float32(world.MthAtan2(dz, dx)*world.MthRadToDeg) - 90)
 	horizontal := math.Sqrt(dx*dx + dz*dz)
 	// vanilla: Mth.wrapDegrees((float) (-(Mth.atan2(e, g) * 57.2957763671875D)))
-	pitch := WrapDegrees(float32(-(world.MthAtan2(dy, horizontal) * fpi)))
+	pitch := WrapDegrees(float32(-(world.MthAtan2(dy, horizontal) * world.MthRadToDeg)))
 	return yaw, pitch
 }
 

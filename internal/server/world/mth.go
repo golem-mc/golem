@@ -56,6 +56,10 @@ func fastInvSqrt(x float64) float64 {
 	return estimate * (1.5 - half*estimate*estimate)
 }
 
+// MthRadToDeg is vanilla's truncated 180/pi; it differs from the float64 quotient in the low bits.
+// vanilla: Mth.RAD_TO_DEG
+const MthRadToDeg = 57.2957763671875
+
 // MthAtan2 uses vanilla's approximation, whose error is visible in raw rotation values.
 // vanilla: Mth.atan2
 func MthAtan2(y, x float64) float64 {
