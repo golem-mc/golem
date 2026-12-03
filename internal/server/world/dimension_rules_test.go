@@ -23,9 +23,9 @@ func TestDimensionTypeRulesByType(t *testing.T) {
 		t.Errorf("nether-type world: fastLava=%v waterEvap=%v anchor=%v, want all true",
 			nether.FastLava(), nether.WaterEvaporates(), nether.RespawnAnchorWorks())
 	}
-	if nether.PiglinsZombify() || nether.HasSkyLight() || !nether.HasCeiling() || nether.CanStartRaid() {
+	if nether.PiglinsZombify(0, 0, 0) || nether.HasSkyLight() || !nether.HasCeiling() || nether.CanStartRaid() {
 		t.Errorf("nether-type world: piglins=%v skyLight=%v ceiling=%v raid=%v, want false false true false",
-			nether.PiglinsZombify(), nether.HasSkyLight(), nether.HasCeiling(), nether.CanStartRaid())
+			nether.PiglinsZombify(0, 0, 0), nether.HasSkyLight(), nether.HasCeiling(), nether.CanStartRaid())
 	}
 	if got := nether.AmbientLight(); got != 0.1 {
 		t.Errorf("nether-type AmbientLight = %v, want 0.1", got)
@@ -47,9 +47,9 @@ func TestDimensionTypeRulesByType(t *testing.T) {
 		t.Errorf("overworld-type world: fastLava=%v waterEvap=%v anchor=%v, want all false",
 			over.FastLava(), over.WaterEvaporates(), over.RespawnAnchorWorks())
 	}
-	if !over.PiglinsZombify() || !over.HasSkyLight() || over.HasCeiling() || !over.CanStartRaid() {
+	if !over.PiglinsZombify(0, 0, 0) || !over.HasSkyLight() || over.HasCeiling() || !over.CanStartRaid() {
 		t.Errorf("overworld-type world: piglins=%v skyLight=%v ceiling=%v raid=%v, want true true false true",
-			over.PiglinsZombify(), over.HasSkyLight(), over.HasCeiling(), over.CanStartRaid())
+			over.PiglinsZombify(0, 0, 0), over.HasSkyLight(), over.HasCeiling(), over.CanStartRaid())
 	}
 	if got := over.AmbientLight(); got != 0 {
 		t.Errorf("overworld-type AmbientLight = %v, want 0", got)

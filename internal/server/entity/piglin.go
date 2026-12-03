@@ -561,7 +561,7 @@ func (m *Mob) piglinStep(t *tickView) MobType {
 			m.finishAdmiring(t, true)
 		}
 	}
-	if !t.w.PiglinsZombify() || m.barter.Immune {
+	if m.barter.Immune || !t.w.PiglinsZombify(m.X, m.Y, m.Z) {
 		m.barter.inOverworld = 0
 		return NoMobType
 	}
