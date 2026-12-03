@@ -2516,7 +2516,7 @@ func (m *Mob) SetBaby(baby bool) {
 		m.SetMetadataBabyAge(0)
 	}
 	if wasBaby != m.IsBaby() {
-		m.syncSulfurSize()
+		m.ageBoundaryReached()
 	}
 	m.syncPiglinBabySpeed(m.attrs)
 	m.syncFlyingGoals()
@@ -2555,10 +2555,20 @@ func (m *Mob) SetAge(w World, age int) {
 	oldWidth, oldHeight := m.width(), m.height()
 	m.SetMetadataBabyAge(age)
 	if wasBaby != m.IsBaby() {
-		m.syncSulfurSize()
+		m.ageBoundaryReached()
 	}
 	m.refreshDimensions(w, oldWidth, oldHeight)
 	m.syncFlyingGoals()
+}
+
+// vanilla: AgeableMob.ageBoundaryReached
+func (m *Mob) ageBoundaryReached() {
+	switch m.Type {
+	case TypeGoat:
+		m.syncGoatAttackDamage()
+	case TypeSulfurCube:
+		m.syncSulfurSize()
+	}
 }
 
 // refreshDimensions moves a body whose box just grew to the nearest clear
@@ -5288,7 +5298,7 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 			oldWidth, oldHeight := m.width(), m.height()
 			m.SetMetadataBabyAge(m.BabyAge + 1)
 			if m.BabyAge == 0 {
-				m.syncSulfurSize()
+				m.ageBoundaryReached()
 				// The box just grew; move to the nearest spot it fits.
 				m.refreshDimensions(w, oldWidth, oldHeight)
 				// The happy ghast swaps its mind on the crossing.

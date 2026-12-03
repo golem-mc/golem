@@ -5,6 +5,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
 )
@@ -84,6 +85,48 @@ func TestAGoatPreparesAndRamsAPlayer(t *testing.T) {
 	}
 	if w.raised == 0 {
 		t.Error("the goat never raised its head again (entity event 59)")
+	}
+}
+
+// vanilla: RamTarget.tick reads ATTACK_DAMAGE when the goat hits its target.
+func TestAGoatRamUsesAttackDamage(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, age, edit, feedback string
+		damage                    float32
+	}{
+		{name: "adult", age: "0", edit: "base set 8", feedback: "commands.attribute.base_value.set.success", damage: 8},
+		{name: "zero damage", age: "0", edit: "base set 0", feedback: "commands.attribute.base_value.set.success", damage: 0},
+		{name: "baby default", age: "-24000", damage: 1},
+		{name: "baby modifier", age: "-24000", edit: "modifier add minecraft:ram_test 7 add_value", feedback: "commands.attribute.modifier.add.success", damage: 8},
+		{name: "grown", age: "-2", edit: "base set 8", feedback: "commands.attribute.base_value.set.success", damage: 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, c := servertest.BreedingPlayer(t, "survival", goatOp, "", 0, servertest.OpsListing(t, goatOp))
+			servertest.HoldTicks(t, srv)
+			srv.SetDifficulty(rules.DifficultyNormal)
+			// With the long jump on cooldown, the goat starts with a ram.
+			c.ChatCommand(`summon minecraft:goat 7.5 64 0.5 {Age:` + tc.age + `,Brain:{memories:{"minecraft:long_jump_cooling_down":{value:100000}}}}`)
+			goat := c.ExpectMobSpawn(protocol.EntityTypeGoat)
+			if tc.edit != "" {
+				c.ChatCommand("attribute @e[type=minecraft:goat,limit=1] minecraft:attack_damage " + tc.edit)
+				servertest.AwaitSystemChatSaying(t, c, tc.feedback)
+			}
+			var w goatWatch
+			var damage float32
+			if !c.ReadTicks(srv, 400, func(id int32, data []byte) bool {
+				readGoat(t, c, goat.EntityID, &w, data, id)
+				if id == protocol.IDPlaySetHealth {
+					damage = 20 - servertest.ExpectHealthReport(c, data).Health
+				}
+				return w.motionX < 0
+			}) {
+				t.Fatalf("the goat did not shove the player; damage %g, sounds %v", damage, w.sounds)
+			}
+			if damage != tc.damage {
+				t.Errorf("the ram dealt %g damage, want %g", damage, tc.damage)
+			}
+		})
 	}
 }
 

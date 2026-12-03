@@ -4,6 +4,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -163,6 +164,18 @@ func (m *Mob) finalizeGoat(dice Dice) {
 			m.SetMetadataGoatNoRightHorn(true)
 		}
 	}
+}
+
+// vanilla: Goat.ageBoundaryReached
+func (m *Mob) syncGoatAttackDamage() {
+	if m.attrs == nil {
+		m.SetAttributes(m.BuildAttributes(nbt.List{}))
+	}
+	base := float64(goatAdultDamage)
+	if m.IsBaby() {
+		base = goatBabyDamage
+	}
+	m.attrs.SetBase(registry.AttributeAttackDamage, base)
 }
 
 // breedGoat is Goat.getBreedOffspring: the calf is screaming if the parent
@@ -531,10 +544,9 @@ func (g *goatRamGoal) chargeTick(t *tickView) {
 			v.y >= m.Y+m.height() || v.y+v.h <= m.Y {
 			continue
 		}
-		damage := float64(goatAdultDamage)
 		force := goatAdultKnockback
 		if m.IsBaby() {
-			damage, force = goatBabyDamage, goatBabyKnockback
+			force = goatBabyKnockback
 		}
 		// vanilla: clamp(getSpeed() * 1.65, 0.2, 3.0), getSpeed being the
 		// ram's pace times the movement speed
@@ -551,6 +563,7 @@ func (g *goatRamGoal) chargeTick(t *tickView) {
 			return
 		}
 		// The player the strike names is the victim whichever kind it is.
+		damage := float64(float32(m.attackDamage()))
 		t.events = append(t.events, MobEvent{Mob: m, Kind: MobAttackedPlayer, Ram: true, Damage: damage,
 			Player: Player{EntityID: v.id}, RamYaw: yawToward(-r.dirX, -r.dirZ), RamPush: speed * force})
 		g.impact(t)

@@ -1477,7 +1477,11 @@ func (s *Server) landingBlow(strike mobStrike, clients []*client) {
 	}
 	scaled := rules.MobAttackAfterDifficulty(dealt, strike.w.Difficulty())
 	if scaled <= 0 {
-		return
+		// vanilla: RamTarget.tick shoves even when the goat deals zero damage.
+		if !strike.ram || strike.mob.Type != entity.TypeGoat {
+			return
+		}
+		scaled = 0
 	}
 	damageType := rules.DamageTypeMobAttack
 	if strike.ram && !entity.IsNautilus(strike.mob.Type) {
