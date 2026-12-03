@@ -91,7 +91,7 @@ func (s *Server) releaseBucketMob(dim *dimension, bucket protocol.ItemStack, x, 
 		}
 		m.HeadYaw = m.Yaw
 		if size, ok := bucket.SalmonSize(); ok && kind == entity.TypeSalmon && size >= 0 && size <= entity.SalmonLarge {
-			m.SalmonSize = int(size)
+			m.SetSalmonVariant(int(size))
 		}
 		if kind == entity.TypeTropicalFish {
 			m.SetMetadataTropicalVariant(entity.NormalizeTropicalVariant(bucket.TropicalFishVariant(m.TropicalVariant)))

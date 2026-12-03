@@ -56,7 +56,8 @@ func TestSulfurCubeSaveAndBucketAge(t *testing.T) {
 	t.Parallel()
 	m := NewMob(TypeSulfurCube, 1, 0, 64, 0, 1)
 	m.SetSize(1, true)
-	m.BabyAge, m.AgeLocked, m.FromBucket, m.Health = -1200, true, true, 3
+	m.SetMetadataBabyAge(-1200)
+	m.AgeLocked, m.FromBucket, m.Health = true, true, 3
 	m.NoAI, m.Silent = true, true
 	saved := nbt.Compound{}
 	m.SaveTo(saved, nil)

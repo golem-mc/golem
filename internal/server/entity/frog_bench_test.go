@@ -40,7 +40,8 @@ func BenchmarkFrogBreeding(b *testing.B) {
 	for step := range b.N {
 		for _, m := range frogs {
 			if step%120 == 0 {
-				m.BabyAge, m.InLove = 0, 600
+				m.SetMetadataBabyAge(0)
+				m.InLove = 600
 				m.X, m.Y, m.Z = 0.5+float64(m.ID-1), 64, 0.5
 			}
 			events = m.tickInto(events[:0], &tickView{}, w, nil, frogs)

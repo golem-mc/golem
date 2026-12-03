@@ -170,7 +170,7 @@ func TestHorseFoodHealsGrowsAndTempers(t *testing.T) {
 	if foal.BabyAge != before+400 {
 		t.Errorf("the foal's age went %d to %d, want 400 ticks on", before, foal.BabyAge)
 	}
-	foal.BabyAge = -100
+	foal.SetMetadataBabyAge(-100)
 	foal.FeedHorse(w, horseItem(t, "minecraft:hay_block"))
 	if foal.BabyAge != 0 {
 		t.Errorf("hay left the foal at age %d, want grown", foal.BabyAge)

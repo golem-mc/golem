@@ -20,7 +20,8 @@ func BenchmarkMobsTickCourtingHerd(b *testing.B) {
 	for step := range b.N {
 		if step%120 == 0 {
 			for _, m := range mobs {
-				m.BabyAge, m.InLove = 0, 600
+				m.SetMetadataBabyAge(0)
+				m.InLove = 600
 			}
 		}
 		events = mobs.TickInto(events, w, nil, nil, nil, nil, nil, &paths)
