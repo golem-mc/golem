@@ -668,7 +668,7 @@ func TestACrossingRespawnDecodesEveryField(t *testing.T) {
 	// The nether's arrival cell can be solid, so stay creative until the view arrives.
 	srv.SetPlayerGameMode("Testificate", 1)
 	c.ChatCommand("execute in minecraft:the_nether run tp @s 0 70 0")
-	nether := c.ExpectWithinTicks(srv, 200, protocol.IDPlayRespawn)
+	nether := c.AwaitPacket(protocol.IDPlayRespawn)
 	if len(nether) != 38 {
 		t.Errorf("the nether respawn is %d bytes, want 38", len(nether))
 	}
@@ -677,7 +677,7 @@ func TestACrossingRespawnDecodesEveryField(t *testing.T) {
 	srv.SetPlayerGameMode("Testificate", 0)
 
 	c.ChatCommand("execute in minecraft:overworld run tp @s 0 70 0")
-	overworld := c.ExpectWithinTicks(srv, 200, protocol.IDPlayRespawn)
+	overworld := c.AwaitPacket(protocol.IDPlayRespawn)
 	if len(overworld) != 41 {
 		t.Errorf("the overworld respawn is %d bytes, want 41", len(overworld))
 	}

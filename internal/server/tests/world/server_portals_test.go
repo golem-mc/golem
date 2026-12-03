@@ -239,15 +239,15 @@ func TestNetherPortalPreservesPlayerOffsetAndLook(t *testing.T) {
 			c.Settle()
 			cross := func(trips int64, dimension string) {
 				t.Helper()
-				// The search and chunk reload run off the tick loop; pace the
-				// tick budget while they finish, then hold again for assertions.
-				servertest.ReleaseTicks(t, srv)
-				c.ExpectWithinTicks(srv, 200, protocol.IDPlayRespawn)
-				c.ExpectWithinTicks(srv, 200, protocol.IDPlaySyncPosition)
-				servertest.UntilTicks(t, srv, 200, "portal travel to finish", func() bool {
+				// The portal search and chunk sender run off the tick loop;
+				// one tick starts the crossing, then wait for its packets and
+				// completion without bounding background work by ticks.
+				servertest.RunTicks(t, srv, 1)
+				c.AwaitPacket(protocol.IDPlayRespawn)
+				c.AwaitPacket(protocol.IDPlaySyncPosition)
+				servertest.PollUntil(t, servertest.ExpectTimeout, func() bool {
 					return srv.PortalTripsDecided() >= trips
 				})
-				servertest.HoldTicks(t, srv)
 				if got := srv.PlayerDimension("Traveller"); got != dimension {
 					t.Fatalf("dimension = %q, want %q", got, dimension)
 				}
@@ -293,6 +293,7 @@ func TestReturningFindsTheExistingPortal(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.NetherTestConfig(t, servertest.BlockTestConfig())
 	srv, c := servertest.Join(t, cfg, "Returner")
+	servertest.HoldTicks(t, srv)
 
 	_, portalX, _, _ := servertest.PortalStates(t)
 	servertest.BuildFrame(t, srv)
@@ -301,25 +302,31 @@ func TestReturningFindsTheExistingPortal(t *testing.T) {
 	c.Settle()
 
 	c.MoveTo(float64(servertest.PortalInnerX0)+0.5, servertest.PortalFloorY, servertest.PortalInnerZ+0.5, 0, 0)
+	c.Settle()
 	// The crossing itself, and the nether's stream read through to its end
 	// the way a client does — the player is not standing anywhere in the
 	// nether until the chunks of it have arrived.
-	c.ExpectWithinTicks(srv, 200, protocol.IDPlayRespawn)
-	c.ExpectViewWithinTicks(srv, 200)
-	servertest.WaitFor(t, srv, 200, func() bool {
-		return srv.PlayerDimension("Returner") == world.NetherName
+	servertest.RunTicks(t, srv, 1)
+	c.AwaitPacket(protocol.IDPlayRespawn)
+	servertest.AwaitViewSent(t, c)
+	servertest.PollUntil(t, servertest.ExpectTimeout, func() bool {
+		return srv.PortalTripsDecided() >= 1
 	})
+	if got := srv.PlayerDimension("Returner"); got != world.NetherName {
+		t.Fatalf("dimension = %q, want %q", got, world.NetherName)
+	}
 
 	// The way back, once the cooldown is not in the way any more: the test
 	// lifts it rather than waiting out its 15 seconds. The player never
 	// stepped out of the portal they arrived in, so standing is standing.
 	srv.SetPortalCooldown("Returner", 0)
-	servertest.WaitFor(t, srv, 400, func() bool {
-		return srv.PlayerDimension("Returner") == world.DimensionName
-	})
+	servertest.RunTicks(t, srv, 1)
 	// The way back's own stream, read through as well.
-	c.ExpectWithinTicks(srv, 200, protocol.IDPlayRespawn)
-	c.ExpectViewWithinTicks(srv, 200)
+	c.AwaitPacket(protocol.IDPlayRespawn)
+	servertest.AwaitViewSent(t, c)
+	if got := srv.PlayerDimension("Returner"); got != world.DimensionName {
+		t.Fatalf("dimension = %q, want %q", got, world.DimensionName)
+	}
 
 	// The way out ended inside the portal they came by — the one the search
 	// found standing within 128 blocks of the destination, rather than a
