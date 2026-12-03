@@ -350,14 +350,6 @@ func (ctx *lightCtx) runDecreases(dq, iq *lightQueue) {
 	}
 }
 
-// lazySourceState reads the block of an unqueued-state source. Kept out of
-// line so the common path through runIncreases stays small.
-//
-//go:noinline
-func lazySourceState(source *Chunk, x, y, z int32) uint16 {
-	return source.sharedBlockAt(x&15, y, z&15)
-}
-
 // runIncreases spreads iq's light, skipping entries whose cell no longer holds
 // the queued level.
 // vanilla: LightEngine.propagateIncreases
@@ -408,7 +400,7 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 			}
 			if !haveFrom {
 				// source is non-nil: a nil one held 0, which skipped the entry above.
-				fromState, haveFrom = lazySourceState(source, e.x, e.y, e.z), true
+				fromState, haveFrom = source.sharedBlockAt(e.x&15, e.y, e.z&15), true
 			}
 			nbState := c.sharedBlockAt(lx, ny, lz)
 			cand := spread(e.v, int(n.dir), fromState, nbState)
