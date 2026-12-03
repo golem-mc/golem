@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/inventory"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
@@ -272,12 +273,7 @@ func (c *client) useBlock(hand, x, y, z int32, ctx rules.PlacementContext) (used
 	if !opens {
 		return false, nil
 	}
-	// A closed box whose lid would hit a block stays shut, the click still
-	// used; a box being viewed is already open. The lid's closing animation,
-	// when vanilla also skips the test, is not modelled.
-	// vanilla: ShulkerBoxBlock.canOpen
-	if kind == windowShulker && c.srv.containerOpenerCount(c.theWorld(), x, y, z) == 0 &&
-		c.theWorld().ShulkerLidBlockedAt(x, y, z, registry.StateValue(state, registry.PropFacing)) {
+	if kind == windowShulker && c.shulkerLidBlockedAt(x, y, z, state) {
 		return true, nil
 	}
 	err = c.openContainer(kind, x, y, z)
@@ -286,6 +282,16 @@ func (c *client) useBlock(hand, x, y, z int32, ctx rules.PlacementContext) (used
 		c.angerNearbyPiglins(true)
 	}
 	return true, err
+}
+
+// vanilla: ShulkerBoxBlock.canOpen
+func (c *client) shulkerLidBlockedAt(x, y, z int32, state uint16) bool {
+	w := c.theWorld()
+	if !w.ShulkerLidClosedAt(x, y, z) {
+		return false
+	}
+	box := entity.ShulkerLidClearanceBox(registry.StateValue(state, registry.PropFacing), x, y, z)
+	return w.BoxCollides(box.Corners()) || c.srv.hardEntityCollision(w, box)
 }
 
 // containerPlaced gives a placed container its block entity: the stack's

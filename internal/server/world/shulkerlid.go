@@ -125,5 +125,5 @@ func (p *Physics) shulkerLidTicks(changes *[]BlockChange) {
 func (p *Physics) shulkerNeighbourUpdates(x, y, z int32, changes *[]BlockChange) {
 	state := p.w.BlockAt(x, y, z)
 	p.shapeUpdateNeighbors(x, y, z, changes)
-	p.wakeNeighbors(x, y, z, state, state, changes)
+	p.wakeNeighbors(x, y, z, state, state, changes, wakeWithShapePass)
 }

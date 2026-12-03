@@ -463,7 +463,7 @@ func (m *Mob) phantomControl() {
 // water's or the lava's drag off it; there is no gravity.
 // vanilla: LivingEntity.travelFlying
 func (m *Mob) phantomTravel(t *tickView) {
-	m.move(t.w, m.VX, m.VY, m.VZ)
+	m.move(t.w, &t.contacts, m.VX, m.VY, m.VZ)
 	drag := phantomAirDrag
 	if m.InWater() {
 		drag = phantomWaterDrag

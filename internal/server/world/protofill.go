@@ -40,8 +40,14 @@ func (c *Chunk) fillFromProto(proto *terrain.ProtoChunk, states *[256]uint16, ke
 		}
 		// The last light comparison, reused while runs of a material repeat.
 		lastWas, lastState, lastSame := s.fill, s.fill, true
+		band := uint32(1) << (sy + 1)
+		sectionBand := c.lightBands&band != 0
 		for col := range int32(sectionSize * sectionSize) {
 			x, z := col&15, col>>4
+			columnBit := uint16(1) << z
+			// After overflow, a light-changing cell only needs its column
+			// and section marked.
+			skipLight := c.lightOverflow && sectionBand && c.lightDirty[x]&columnBit != 0
 			seg := cols[col][y0+ly0-pMin : y0+ly1-pMin]
 			for j, m := range seg {
 				ly := ly0 + int32(j)
@@ -55,17 +61,24 @@ func (c *Chunk) fillFromProto(proto *terrain.ProtoChunk, states *[256]uint16, ke
 					state = states[m]
 				}
 				buf[i] = state
-				if state == was {
+				if skipLight || state == was {
 					continue
 				}
 				if was != lastWas || state != lastState {
 					lastWas, lastState, lastSame = was, state, registry.SameLight(was, state)
 				}
 				if !lastSame {
-					c.lightDirty[x] |= 1 << z
-					c.markLightCell(x, y0+ly-worldMinY, z)
+					c.lightDirty[x] |= columnBit
+					sectionBand = true
+					if !c.lightOverflow {
+						c.markLightCell(x, y0+ly-worldMinY, z)
+					}
+					skipLight = c.lightOverflow
 				}
 			}
+		}
+		if sectionBand {
+			c.lightBands |= band
 		}
 		first, diff := buf[0], uint16(0)
 		for _, state := range buf {

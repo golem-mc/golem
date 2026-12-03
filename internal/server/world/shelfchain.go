@@ -206,7 +206,7 @@ func (p *Physics) shelfSetPart(x, y, z int32, part sideChainPart, changes *[]Blo
 // setShelfState applies flags 3, waking analog readers between the neighbour
 // and shape passes. vanilla: Level.setBlock
 func (p *Physics) setShelfState(x, y, z int32, state uint16, changes *[]BlockChange) {
-	if p.set(x, y, z, state, changes) {
+	if p.setBeforeShapes(x, y, z, state, changes) {
 		p.analogOutputChanged(x, y, z, p.now)
 		p.shapeUpdateNeighbors(x, y, z, changes)
 	}

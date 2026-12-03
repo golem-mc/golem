@@ -483,21 +483,21 @@ func (p *Physics) pistonMoveBlocks(x, y, z int32, dir int, extending, sticky boo
 		p.shapeUpdateNeighbors(pos[0], pos[1], pos[2], changes)
 	}
 	// Destroyed cells' neighbours, pushed cells' origins and the extending
-	// head's cell wake their neighbours, vanilla's last pass; the wakes cover
-	// its direct and indirect shape updates.
+	// head's cell wake their neighbours in vanilla's last pass. Each origin
+	// cell already ran its shape pass when written as a ride or vacated.
 	for j, pos := range slices.Backward(r.toDestroy) {
 
 		p.redstoneAfterRemoval(pos[0], pos[1], pos[2], destroyed[j], false, false, changes)
 		p.shapeUpdateNeighbors(pos[0], pos[1], pos[2], changes)
-		p.wakeNeighbors(pos[0], pos[1], pos[2], destroyed[j], destroyed[j], changes)
+		p.wakeNeighbors(pos[0], pos[1], pos[2], destroyed[j], destroyed[j], changes, wakeWithShapePass)
 	}
 	for j, pos := range slices.Backward(r.toPush) {
 
-		p.wakeNeighbors(pos[0], pos[1], pos[2], states[j], states[j], changes)
+		p.wakeNeighbors(pos[0], pos[1], pos[2], states[j], states[j], changes, wakeWithShapePass)
 	}
 	if extending {
 		head := pistonHeadStateOf(dir, sticky)
-		p.wakeNeighbors(fx, fy, fz, head, head, changes)
+		p.wakeNeighbors(fx, fy, fz, head, head, changes, wakeWithShapePass)
 	}
 	return true
 }
@@ -508,7 +508,7 @@ func (p *Physics) pistonMoveBlocks(x, y, z int32, dir int, extending, sticky boo
 // neighbour change after the wake.
 func (p *Physics) pistonWriteBase(x, y, z int32, state, oldState uint16, changes *[]BlockChange) {
 	p.setClientMoved(x, y, z, state, changes)
-	p.wakeNeighbors(x, y, z, oldState, oldState, changes)
+	p.wakeNeighbors(x, y, z, oldState, oldState, changes, wakeWithShapePass)
 	p.shapeUpdateNeighbors(x, y, z, changes)
 }
 
@@ -632,7 +632,7 @@ func (p *Physics) pistonTriggerEvent(x, y, z int32, sticky bool, eventDir, typ i
 	// updateNeighborsAt and updateNeighbourShapes
 	p.writeBlock(x, y, z, movingState)
 	p.pistonRideCreate([3]int32{x, y, z}, movingState, pistonStateOf(sticky, eventDir, false), dir, false, true)
-	p.wakeNeighbors(x, y, z, movingState, movingState, changes)
+	p.wakeNeighbors(x, y, z, movingState, movingState, changes, wakeWithShapePass)
 	p.shapeUpdateNeighbors(x, y, z, changes)
 	if sticky {
 		abort := false
@@ -764,7 +764,7 @@ func (p *Physics) movingPistonFinalize(x, y, z int32, changes *[]BlockChange) {
 	finalState, _ := registry.WithBool(movedState, registry.PropWaterlogged, false)
 	p.setClientMoved(x, y, z, finalState, changes)
 	p.pistonLandedHooks(x, y, z, rideState, changes)
-	p.wakeNeighbors(x, y, z, rideState, rideState, changes)
+	p.wakeNeighbors(x, y, z, rideState, rideState, changes, wakeWithShapePass)
 	p.shapeUpdateNeighbors(x, y, z, changes)
 	p.updateAsNeighbor(x, y, z, changes, false, rideState, finalState, [3]int32{})
 }
@@ -801,7 +801,7 @@ func (p *Physics) pistonForceFinalize(x, y, z int32, changes *[]BlockChange) {
 		// head's ride lands only air, which needs neither.
 		p.pistonLandedHooks(x, y, z, rideState, changes)
 	}
-	p.wakeNeighbors(x, y, z, rideState, rideState, changes)
+	p.wakeNeighbors(x, y, z, rideState, rideState, changes, wakeWithShapePass)
 	p.shapeUpdateNeighbors(x, y, z, changes)
 	p.updateAsNeighbor(x, y, z, changes, false, rideState, finalState, [3]int32{})
 }

@@ -41,10 +41,10 @@ func TestMoveCellsCoverMovesAndStepRetry(t *testing.T) {
 				if kind == "still" {
 					dy = 0
 				}
-				m.move(w, 0, dy, 0)
+				m.move(w, nil, 0, dy, 0)
 			case "mob":
 				m := NewMob(TypeCow, 1, 0.5, 65, 0.5, 1)
-				m.move(w, 0.2, -0.3, -0.1)
+				m.move(w, nil, 0.2, -0.3, -0.1)
 			case "item":
 				it := &Item{X: 0.5, Y: 65, Z: 0.5, VX: 0.2, VY: -0.3, VZ: -0.1}
 				it.move(w)
@@ -56,7 +56,7 @@ func TestMoveCellsCoverMovesAndStepRetry(t *testing.T) {
 				w.set(1, 64, 0, defaultState(t, "minecraft:oak_slab"))
 				m := NewMob(TypeCow, 1, 0.5, 64, 0.5, 1)
 				m.OnGround = true
-				m.move(w, 0.6, -0.1, 0.1)
+				m.move(w, nil, 0.6, -0.1, 0.1)
 				if m.Y != 64.5 || math.Abs(m.X-1.1) > 1e-12 {
 					t.Fatalf("step ended at %v,%v,%v", m.X, m.Y, m.Z)
 				}

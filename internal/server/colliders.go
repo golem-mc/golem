@@ -20,6 +20,29 @@ const (
 	collisionPassCount
 )
 
+// hardEntityCollision reads live bodies for a collision query without a moving entity.
+// vanilla: EntityGetter.getEntityCollisions
+func (s *Server) hardEntityCollision(w *world.World, box entity.AABB) bool {
+	box = box.Inflate(1e-7)
+	s.boatsMu.Lock()
+	for _, it := range s.boats {
+		if it.w == w && !it.boat.Dead && box.Crosses(entity.NewAABB(it.boat.Box())) {
+			s.boatsMu.Unlock()
+			return true
+		}
+	}
+	s.boatsMu.Unlock()
+
+	s.mobsMu.Lock()
+	defer s.mobsMu.Unlock()
+	for _, m := range s.herdOf(w).herd {
+		if m.CollidesWithAny() && box.Crosses(entity.NewAABB(m.BlastBox())) {
+			return true
+		}
+	}
+	return false
+}
+
 // collidersByWorld reads solid bodies before a mover takes its own lock.
 // Each pass owns its storage; queries and rebuilds run on the tick goroutine.
 // vanilla: EntityGetter.getEntityCollisions, Entity.canCollideWith

@@ -23,7 +23,7 @@ func BenchmarkMobTravelInWater(b *testing.B) {
 			for b.Loop() {
 				m.X, m.Y, m.Z = 0.5, 65, 0.5
 				m.VX, m.VY, m.VZ = 1, 0, 1
-				m.travelInWater(w, mobGravity, true, m.Y)
+				m.travelInWater(w, nil, mobGravity, true, m.Y)
 			}
 		})
 	}

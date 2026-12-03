@@ -24,7 +24,11 @@ var coralBlocks = registry.BlockTagOf("minecraft:coral_blocks")
 // isLivingCoral reports a living coral plant, fan, wall fan or block by the
 // tags in force, so a data pack's coral tags reach it.
 func isLivingCoral(b registry.Block) bool {
-	return b.InTag(registry.TagIDCorals) || b.InTag(registry.TagIDWallCorals) || b.InTag(registry.TagIDCoralBlocks)
+	return isLivingCoralIn(b, registry.CurrentBlockTags())
+}
+
+func isLivingCoralIn(b registry.Block, tags *registry.BlockTagLookup) bool {
+	return tags.InTag(b, registry.TagIDCorals) || tags.InTag(b, registry.TagIDWallCorals) || tags.InTag(b, registry.TagIDCoralBlocks)
 }
 
 // deadCoralTwins maps living coral to its dead block; absent twins stay unchanged.

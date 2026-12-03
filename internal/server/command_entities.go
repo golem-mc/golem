@@ -1986,9 +1986,11 @@ func (s *Server) boatSnapshot(it *boatEntity, q *entityQuery) *entitySnapshot {
 	}
 	_, e.eye, _ = b.EyePosition()
 	e.eye -= b.Y
-	e.plain = itemEnglishName(it.kind.Name())
 	e.bind(&s.boatsMu, &it.tags, &boatEntityOps)
 	e.setCustomName(it.custom.tag())
+	if e.baseName == nil {
+		e.plain = entityTypeDescription(typ).Plain()
+	}
 	return e
 }
 
@@ -2183,12 +2185,17 @@ func fixedPlayerType(name string) bool {
 	return ok && t == registry.EntityTypePlayer
 }
 
+// entityTypeDescription is the translatable default name. vanilla: EntityType.getDescription
+func entityTypeDescription(entityType string) protocol.Text {
+	return protocol.Text{Translate: "entity.minecraft." + strings.TrimPrefix(entityType, "minecraft:")}
+}
+
 // entityDisplayName is Entity.getDisplayName: the custom name, or the type's
 // translation when custom is nil, formatted for the team the UUID is on,
 // with UUID insertion and a show-entity hover carrying the undecorated name.
 // vanilla: Entity.getDisplayName, createHoverEvent
 func entityDisplayName(board *scoreboard.Board, entityType string, identity uuid.UUID, custom *protocol.Text) protocol.Text {
-	name := protocol.Text{Translate: "entity.minecraft." + strings.TrimPrefix(entityType, "minecraft:")}
+	name := entityTypeDescription(entityType)
 	if custom != nil {
 		name = *custom
 		// vanilla: Entity.getName strips a custom name's click events;

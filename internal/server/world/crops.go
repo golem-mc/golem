@@ -324,7 +324,7 @@ func (p *Physics) setFarmlandMoisture(x, y, z int32, moisture int, changes *[]Bl
 func (p *Physics) turnSoilToDirt(x, y, z int32, changes *[]BlockChange, effects *[]Effect) {
 	old := p.w.BlockAt(x, y, z)
 	n := len(*changes)
-	p.set(x, y, z, dirtState, changes)
+	p.setBeforeShapes(x, y, z, dirtState, changes)
 	if len(*changes) == n {
 		return
 	}

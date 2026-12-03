@@ -1033,12 +1033,16 @@ func TestMushroomBoneMealCeiling(t *testing.T) {
 	}
 }
 
-// checkBonemealCeiling clicks bone meal on each target at the Nether ceiling
-// (Y=255, refused, stack kept, no growth event) and one block below (Y=254,
-// one spent, growth event at the target). A target with a substrate gets it
-// placed under it.
-func checkBonemealCeiling(t *testing.T, targets [][2]string) {
+type bonemealCeilingTarget struct {
+	block, substrate string
+	heightOffset     int32
+}
+
+// checkBonemealCeiling clicks bone meal one block above and at each target's
+// highest valid Y and checks the stack and growth event for both clicks.
+func checkBonemealCeiling(t *testing.T, targets []bonemealCeilingTarget) {
 	t.Helper()
+	const ceiling, stackCount int32 = 255, 8
 	srv, c := servertest.Join(t, servertest.NetherTestConfig(t, servertest.SurvivalConfig()), "Farmer")
 	servertest.HoldTicks(t, srv)
 	servertest.SeedPhysics(t, srv, servertest.CropsSeed)
@@ -1056,24 +1060,26 @@ func checkBonemealCeiling(t *testing.T, targets [][2]string) {
 	air := servertest.BlockState(t, "minecraft:air")
 	var seq int32
 
-	for _, pair := range targets {
-		target := servertest.BlockState(t, pair[0])
+	for _, spec := range targets {
+		target := servertest.BlockState(t, spec.block)
+		lastValidY := ceiling - spec.heightOffset
+		c.MoveToGround(4.5, float64(lastValidY), -2.5, true)
 		for _, tc := range []struct {
 			y         int32
 			wantCount int32
 			wantEvent bool
 		}{
-			{y: 255, wantCount: 3, wantEvent: false},
-			{y: 254, wantCount: 2, wantEvent: true},
+			{y: lastValidY + 1, wantCount: stackCount, wantEvent: false},
+			{y: lastValidY, wantCount: stackCount - 1, wantEvent: true},
 		} {
-			for y := int32(253); y <= 255; y++ {
+			for y := lastValidY - 1; y <= ceiling; y++ {
 				srv.SetBlockInDimension(world.NetherName, 4, y, 0, air)
 			}
-			if pair[1] != "" {
-				srv.SetBlockInDimension(world.NetherName, 4, tc.y-1, 0, servertest.BlockState(t, pair[1]))
+			if spec.substrate != "" {
+				srv.SetBlockInDimension(world.NetherName, 4, tc.y-1, 0, servertest.BlockState(t, spec.substrate))
 			}
 			srv.SetBlockInDimension(world.NetherName, 4, tc.y, 0, target)
-			srv.GiveSlot("Farmer", player.HotbarSlot, protocol.ItemStack{ItemID: boneMeal, Count: 3})
+			srv.GiveSlot("Farmer", player.HotbarSlot, protocol.ItemStack{ItemID: boneMeal, Count: stackCount})
 			c.Settle()
 
 			seq++
@@ -1089,18 +1095,18 @@ func checkBonemealCeiling(t *testing.T, targets [][2]string) {
 				}
 				ex, ey, ez := r.ReadPosition()
 				if ex != 4 || ey != tc.y || ez != 0 {
-					t.Errorf("%s at Y=%d: bone meal event at (%d, %d, %d), want (4, %d, 0)", pair[0], tc.y, ex, ey, ez, tc.y)
+					t.Errorf("%s at Y=%d: bone meal event at (%d, %d, %d), want (4, %d, 0)", spec.block, tc.y, ex, ey, ez, tc.y)
 				}
 				gotEvent = true
 			})
 			if gotEvent != tc.wantEvent {
-				t.Errorf("%s at Y=%d: growth level event sent = %v, want %v", pair[0], tc.y, gotEvent, tc.wantEvent)
+				t.Errorf("%s at Y=%d: growth level event sent = %v, want %v", spec.block, tc.y, gotEvent, tc.wantEvent)
 			}
 			if got := srv.InventorySlot("Farmer", player.HotbarSlot); got.Count != tc.wantCount {
-				t.Errorf("%s at Y=%d: %d bone meal left, want %d", pair[0], tc.y, got.Count, tc.wantCount)
+				t.Errorf("%s at Y=%d: %d bone meal left, want %d", spec.block, tc.y, got.Count, tc.wantCount)
 			}
-			if pair[0] == "minecraft:short_grass" || pair[0] == "minecraft:fern" {
-				checkTallPlantHalves(t, srv, pair[0], tc.y, tc.wantEvent)
+			if spec.block == "minecraft:short_grass" || spec.block == "minecraft:fern" {
+				checkTallPlantHalves(t, srv, spec.block, tc.y, tc.wantEvent)
 			}
 		}
 	}
@@ -1137,9 +1143,9 @@ func checkTallPlantHalves(t *testing.T, srv *server.Server, short string, y int3
 // vanilla: NyliumBlock.isValidBonemealTarget, BoneMealItem.growCrop
 func TestNyliumBonemealUsesDimensionCeiling(t *testing.T) {
 	t.Parallel()
-	checkBonemealCeiling(t, [][2]string{
-		{"minecraft:crimson_nylium", ""},
-		{"minecraft:warped_nylium", ""},
+	checkBonemealCeiling(t, []bonemealCeilingTarget{
+		{block: "minecraft:crimson_nylium", heightOffset: 1},
+		{block: "minecraft:warped_nylium", heightOffset: 1},
 	})
 }
 
@@ -1148,9 +1154,9 @@ func TestNyliumBonemealUsesDimensionCeiling(t *testing.T) {
 // vanilla: NetherFungusBlock.isValidBonemealTarget, BoneMealItem.growCrop
 func TestNetherFungusBonemealUsesDimensionCeiling(t *testing.T) {
 	t.Parallel()
-	checkBonemealCeiling(t, [][2]string{
-		{"minecraft:crimson_fungus", "minecraft:crimson_nylium"},
-		{"minecraft:warped_fungus", "minecraft:warped_nylium"},
+	checkBonemealCeiling(t, []bonemealCeilingTarget{
+		{block: "minecraft:crimson_fungus", substrate: "minecraft:crimson_nylium", heightOffset: 1},
+		{block: "minecraft:warped_fungus", substrate: "minecraft:warped_nylium", heightOffset: 1},
 	})
 }
 
@@ -1159,9 +1165,9 @@ func TestNetherFungusBonemealUsesDimensionCeiling(t *testing.T) {
 // vanilla: TallGrassBlock.isValidBonemealTarget, BoneMealItem.growCrop
 func TestTallGrassBonemealUsesDimensionCeiling(t *testing.T) {
 	t.Parallel()
-	checkBonemealCeiling(t, [][2]string{
-		{"minecraft:short_grass", "minecraft:dirt"},
-		{"minecraft:fern", "minecraft:dirt"},
+	checkBonemealCeiling(t, []bonemealCeilingTarget{
+		{block: "minecraft:short_grass", substrate: "minecraft:dirt", heightOffset: 1},
+		{block: "minecraft:fern", substrate: "minecraft:dirt", heightOffset: 1},
 	})
 }
 
@@ -1170,7 +1176,16 @@ func TestTallGrassBonemealUsesDimensionCeiling(t *testing.T) {
 // vanilla: GrassBlock.isValidBonemealTarget, BoneMealItem.growCrop
 func TestGrassBlockBonemealUsesDimensionCeiling(t *testing.T) {
 	t.Parallel()
-	checkBonemealCeiling(t, [][2]string{
-		{"minecraft:grass_block", ""},
+	checkBonemealCeiling(t, []bonemealCeilingTarget{
+		{block: "minecraft:grass_block", heightOffset: 1},
+	})
+}
+
+// vanilla: SaplingBlock.isValidBonemealTarget, AzaleaBlock.isValidBonemealTarget
+func TestTreeBonemealUsesDimensionCeiling(t *testing.T) {
+	t.Parallel()
+	checkBonemealCeiling(t, []bonemealCeilingTarget{
+		{block: "minecraft:oak_sapling", substrate: "minecraft:dirt", heightOffset: 4},
+		{block: "minecraft:azalea", substrate: "minecraft:dirt", heightOffset: 6},
 	})
 }

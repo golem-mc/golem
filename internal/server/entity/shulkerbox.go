@@ -97,7 +97,7 @@ func (m *Mob) stepShulkerPeek(w World, t *tickView) {
 		if sameRideChain(m, o) {
 			continue
 		}
-		o.move(w, delta[0], delta[1], delta[2])
+		o.move(w, nil, delta[0], delta[1], delta[2])
 		if m.push != nil {
 			m.push.moved(o)
 		}
@@ -153,6 +153,12 @@ func (m *Mob) shulkerFields(out nbt.CompoundTag, load bool) {
 		n = shulkerUndyed
 	}
 	m.SetShulkerColor(uint8(n))
+}
+
+// ShulkerLidClearanceBox is the deflated half block a closed lid sweeps as it opens.
+// vanilla: ShulkerBoxBlock.canOpen
+func ShulkerLidClearanceBox(facing string, x, y, z int32) AABB {
+	return shulkerDeltaBox(1, dirIDOf(facing), 0, 0.5, float64(x)+0.5, float64(y), float64(z)+0.5).Inflate(-1e-6)
 }
 
 // ShulkerLidSlab is the slab an opening box's lid sweeps in one tick, as

@@ -89,7 +89,7 @@ func (p *Physics) spongeAbsorb(x, y, z int32, held bool, changes *[]BlockChange)
 	// update then its shape pass, the wet sponge's pass last.
 	// vanilla: CollectingNeighborUpdater.shapeUpdate goes through addAndRun
 	for _, w := range woken {
-		p.neighborUpdate(w.x, w.y, w.z, w.old, w.state, changes)
+		p.neighborUpdate(w.x, w.y, w.z, w.old, w.state, changes, wakeWithShapePass)
 		p.shapeUpdateNeighbors(w.x, w.y, w.z, changes)
 	}
 	if wet && held {
