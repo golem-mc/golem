@@ -2,6 +2,7 @@ package commands
 
 import (
 	"bytes"
+	"math"
 	"strconv"
 	"testing"
 
@@ -96,6 +97,31 @@ func TestExperienceResults(t *testing.T) {
 		{"experience set @a 2 levels", "2"},
 		{"experience add @s 1 levels", "1"},
 	})
+
+	for _, tc := range []struct {
+		cmd   string
+		level int64
+	}{
+		{"xp set @s 2147483647 levels", math.MaxInt32},
+		{"xp add @s 1 levels", math.MaxInt32},
+		{"xp set @s 2147483646 levels", math.MaxInt32 - 1},
+		{"xp add @s 1 levels", math.MaxInt32},
+		{"xp add @s -1 levels", math.MaxInt32 - 1},
+	} {
+		c.ChatCommand(tc.cmd)
+		r := protocol.NewReader(c.ExpectWithinTicks(srv, 0, protocol.IDPlaySetExperience))
+		r.ReadF32()
+		if got := r.ReadVarInt(); int64(got) != tc.level {
+			t.Errorf("after %q, Set Experience level = %d, want %d", tc.cmd, got, tc.level)
+		}
+		const query = "xp query @s levels"
+		if got, want := storedResult(t, srv, c, query), strconv.FormatInt(tc.level, 10); got != want {
+			t.Errorf("after %q, query stored %s, want %s", tc.cmd, got, want)
+		}
+		c.ChatCommand(query)
+		servertest.CheckCommandFeedback(t, c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat),
+			"commands.experience.query.levels", servertest.PlayerDisplayComponent("Alice"), protocol.Text{Number: &tc.level})
+	}
 
 	c.ChatCommand("scoreboard objectives add audit dummy")
 	notFoundMsg := servertest.CommandErrorMessageForTest("argument.entity.notfound.player")
