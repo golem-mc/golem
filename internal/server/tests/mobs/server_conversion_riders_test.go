@@ -119,6 +119,36 @@ func TestDrownedConversionKeepsChicken(t *testing.T) {
 	}
 }
 
+// vanilla: ConversionType.SINGLE.convert, Warden.canRide
+func TestPiglinConversionDismountsWarden(t *testing.T) {
+	t.Parallel()
+	const operator = "Watcher"
+	srv, c := servertest.Join(t, servertest.BlockTestConfig(), operator, servertest.OpsListing(t, operator))
+	servertest.HoldTicks(t, srv)
+	c.Settle()
+	c.ChatCommand(`summon piglin 2.5 64 2.5 {TimeInOverworld:300,Passengers:[{id:"warden",NoAI:1b}]}`)
+	servertest.AwaitSystemChatSaying(t, c, "commands.summon.success")
+	piglins := srv.MobIDsOfKind("minecraft:piglin")
+	wardens := srv.MobIDsOfKind("minecraft:warden")
+	if len(piglins) != 1 || len(wardens) != 1 || srv.MobVehicleID(wardens[0]) != piglins[0] {
+		t.Fatalf("expected a warden riding the summoned piglin, got piglins %v and wardens %v", piglins, wardens)
+	}
+	servertest.RunTicks(t, srv, 1)
+	converted := srv.MobIDsOfKind("minecraft:zombified_piglin")
+	if len(converted) != 1 {
+		t.Fatalf("converted piglins = %v, want one", converted)
+	}
+	if got := srv.MobPassengerIDs(converted[0]); len(got) != 0 {
+		t.Errorf("converted piglin's passengers = %v, want none", got)
+	}
+	if got := srv.MobIDsOfKind("minecraft:warden"); !slices.Equal(got, wardens) {
+		t.Fatalf("wardens after conversion = %v, want %v", got, wardens)
+	}
+	if got := srv.MobVehicleID(wardens[0]); got != 0 {
+		t.Errorf("warden's vehicle = %d, want none", got)
+	}
+}
+
 // vanilla: ConversionType.SINGLE.convert
 func TestOutOfTickConversionKeepsMobRides(t *testing.T) {
 	t.Parallel()
