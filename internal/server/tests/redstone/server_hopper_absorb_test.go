@@ -191,10 +191,10 @@ func TestAHopperTellsWatchersTheRemainderOfAPartlyTakenItem(t *testing.T) {
 		}
 	}
 	stone := servertest.MustItemID(t, "minecraft:stone")
-	if !srv.SetInventoryAt(4, 64, 0, 4, protocol.ItemStack{ItemID: stone, Count: 63}) {
+	if !srv.SetInventoryAt(4, 64, 0, 4, protocol.ItemStack{ItemID: stone, Count: 32}) {
 		t.Fatal("could not set the fifth slot")
 	}
-	itemID := srv.SpawnItemEntity(4.5, 65.0, 0.5, "minecraft:stone", 2)
+	itemID := srv.SpawnItemEntity(4.5, 65.0, 0.5, "minecraft:stone", 33)
 	if itemID == 0 {
 		t.Fatal("the item entity did not spawn")
 	}
@@ -209,8 +209,8 @@ func TestAHopperTellsWatchersTheRemainderOfAPartlyTakenItem(t *testing.T) {
 		})
 		return stack
 	}
-	if got := itemStack(); got.Count != 2 {
-		t.Fatalf("the spawn sent %+v for the item, want two stone", got)
+	if got := itemStack(); got.Count != 33 {
+		t.Fatalf("the spawn sent %+v for the item, want 33 stone", got)
 	}
 
 	servertest.TickBlockEntitiesByHand(srv, 1)
