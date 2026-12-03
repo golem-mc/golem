@@ -73,7 +73,7 @@ func BenchmarkFoxFollowParent(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -2, -2, 12, 2, 63, defaultState(b, "minecraft:stone"))
 	kit := NewMob(TypeFox, 1, 0.5, 64, 0.5, 1)
-	kit.BabyAge = -24000
+	kit.SetMetadataBabyAge(-24000)
 	parent := NewMob(TypeFox, 2, 8.5, 64, 0.5, 2)
 	view := &tickView{w: w, others: []*Mob{kit, parent}}
 	goal := &followParentGoal{m: kit}

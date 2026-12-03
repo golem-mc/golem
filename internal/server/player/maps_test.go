@@ -45,6 +45,24 @@ func TestMapHoldingsInventoryChanges(t *testing.T) {
 	checkMapHoldings(t, &p, nil, false)
 }
 
+func TestMobSnapshotKeepsMapHoldingsCached(t *testing.T) {
+	t.Parallel()
+	var p Player
+	p.Inventory(func(inv *Inventory) {
+		inv.Selected = 3
+		inv.Slots[HotbarSlot+3] = holdingsMap(7)
+	})
+	checkMapHoldings(t, &p, []int32{7}, false)
+
+	snapshot := p.MobSnapshot()
+	if id, ok := snapshot.Equipment[0].MapIDOf(); !ok || id != 7 {
+		t.Errorf("main hand map ID = (%d, %t), want (7, true)", id, ok)
+	}
+	if !p.mapHoldings.valid {
+		t.Error("reading the mob snapshot invalidated the map holdings cache")
+	}
+}
+
 func TestMapHoldingsRequiresMapItemAndID(t *testing.T) {
 	t.Parallel()
 	var p Player

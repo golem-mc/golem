@@ -96,6 +96,7 @@ func (e *entitySnapshot) damageNonliving(amount float32, damageType registry.Dam
 		spill := spillOf(ref)
 		if landed && dead {
 			ref.killed = true
+			s.itemHasDead = true
 			s.entityDestroyed(ref.uuid)
 		}
 		ix, iy, iz := ref.item.FeetPosition()
@@ -134,6 +135,7 @@ func (e *entitySnapshot) damageNonliving(amount float32, damageType registry.Dam
 			return false
 		}
 		landed, dead := ref.orb.Hurt(float64(amount), bypass)
+		s.orbHasDead = s.orbHasDead || dead
 		s.orbsMu.Unlock()
 		if dead {
 			s.killOrb(ref)

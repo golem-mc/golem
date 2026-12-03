@@ -233,6 +233,8 @@ type trackedKind[B any, S any] struct {
 	chunks func(*Server) *entity.ChunkIndex[B]
 	filing func(B) *entity.Filing
 	uuid   func(B) uuid.UUID
+	// trackWorldChunks lets the departure sweep check occupancy by world.
+	trackWorldChunks bool
 	// anchor, if not nil, is the point a block-anchored body is filed under
 	// and queried at, in place of pose: where its snapshot reports it.
 	anchor func(B) (x, z float64)
@@ -258,7 +260,12 @@ func (k *trackedKind[B, S]) file(s *Server, b B) {
 	if k.chunks == nil {
 		return
 	}
-	k.chunks(s).Add(b, k.filing(b), k.chunkOf(b), k.uuid(b))
+	ix, filing, pos, id := k.chunks(s), k.filing(b), k.chunkOf(b), k.uuid(b)
+	if k.trackWorldChunks {
+		ix.AddInWorld(b, filing, pos, id, k.world)
+	} else {
+		ix.Add(b, filing, pos, id)
+	}
 }
 
 // unfile takes a body out of the chunk index. The caller holds the kind's lock.

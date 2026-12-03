@@ -40,6 +40,9 @@ func TestColdTerrainRoundTrip(t *testing.T) {
 	if got.wg != want.wg || !slices.Equal(got.fluidUpdates, want.fluidUpdates) {
 		t.Fatal("wg or fluid updates differ")
 	}
+	if got.maxOceanFloorY != want.maxOceanFloorY {
+		t.Fatalf("ocean floor ceiling = %d, want %d", got.maxOceanFloorY, want.maxOceanFloorY)
+	}
 	if cache.byPos[a].finals != 1<<(3*5+2) {
 		t.Fatalf("finals = %b, want the markFinal bit kept", cache.byPos[a].finals)
 	}

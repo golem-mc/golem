@@ -4595,6 +4595,7 @@ func (s *Server) DiscardItem(id int32) {
 	for _, it := range s.items {
 		if it.item.ID == id {
 			it.item.Dead = true
+			s.itemHasDead = true
 		}
 	}
 }

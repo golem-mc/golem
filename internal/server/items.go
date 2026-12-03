@@ -73,6 +73,8 @@ type itemEntity struct {
 // itemTracker tracks the items. An item is told by the bottom of its box,
 // and its Teleport Entity carries no velocity: the motion packets do.
 var itemTracker = trackedKind[*itemEntity, struct{}]{
+	trackWorldChunks: true,
+
 	admitsType:       func(typ string) bool { return typ == itemEntityID },
 	invalidatePiston: func(dim *dimension) { dim.pistons.items.built = false },
 	pistonBit:        pistonItems,
@@ -568,6 +570,8 @@ func (s *Server) tickItems() {
 	// says are watching.
 	for _, it := range list.live {
 		if it.item.Dead && !announced[it] {
+			// A later step can merge an item already appended to alive.
+			s.itemHasDead = s.itemHasDead || s.itemChunks.Contains(&it.item.Filing)
 			despawns[it.w] = append(despawns[it.w], it.item.ID)
 			s.entityDestroyedBy(it.uuid, plugin.RemoveMerge)
 			announced[it] = true
@@ -737,6 +741,7 @@ func (s *Server) tryItemPickup(p *itemPickup) bool {
 	s.itemsMu.Lock()
 	it.item.Stack.Count = left + rest
 	it.item.Dead = consumed || it.killed
+	s.itemHasDead = s.itemHasDead || it.item.Dead
 	remains := !it.item.Dead
 	s.itemsMu.Unlock()
 	if count == 0 {
@@ -1617,6 +1622,7 @@ func candleExtinguishSound(x, y, z float64) []byte {
 func (s *Server) killItem(it *itemEntity) {
 	s.itemsMu.Lock()
 	it.item.Dead = true
+	s.itemHasDead = true
 	it.killed = true
 	s.itemsMu.Unlock()
 	s.entityDestroyed(it.uuid)

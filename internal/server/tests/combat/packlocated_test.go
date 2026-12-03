@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
@@ -36,7 +37,7 @@ func hasSuffixModifier(e servertest.AttrEntry, id string) bool {
 }
 
 // A pack enchantment's location_changed attribute effect puts its modifier
-// on the wearer after a block move and takes it off with the boots.
+// on the wearer after a block move and follows later equipment changes.
 // vanilla: EnchantmentHelper.runLocationChangedEffects, stopLocationBasedEffects
 func TestPackLocationChangedAttributeFollowsTheBoots(t *testing.T) {
 	const name = "Runner"
@@ -45,7 +46,8 @@ func TestPackLocationChangedAttributeFollowsTheBoots(t *testing.T) {
 	srv, c, id := servertest.JoinAs(t, cfg, name)
 	c.MoveToGround(0.5, 64, 0.5, true)
 	servertest.HoldTicks(t, srv)
-	srv.GiveSlot(name, player.ArmorSlot+3, servertest.EnchantedStack(t, "minecraft:iron_boots", "pk:fast", 1))
+	boots := servertest.EnchantedStack(t, "minecraft:iron_boots", "pk:fast", 1)
+	srv.GiveSlot(name, player.ArmorSlot+3, boots)
 	c.MoveToGround(1.5, 64, 0.5, true)
 	servertest.RunTicks(t, srv, 2)
 	on := func(e servertest.AttrEntry) bool { return hasSuffixModifier(e, "pack:fast") }
@@ -55,9 +57,13 @@ func TestPackLocationChangedAttributeFollowsTheBoots(t *testing.T) {
 			t.Errorf("modifier %s amount = %v, want 0.1", m.Id, m.Amount)
 		}
 	}
-	srv.GiveSlot(name, player.ArmorSlot+3, servertest.EnchantedStack(t, "minecraft:iron_boots", "minecraft:unbreaking", 1))
+	srv.GiveSlot(name, player.ArmorSlot+3, protocol.ItemStack{})
 	servertest.RunTicks(t, srv, 2)
 	c.AwaitAttributes(id, servertest.AttrMovementSpeed, func(e servertest.AttrEntry) bool { return !on(e) })
+
+	srv.GiveSlot(name, player.ArmorSlot+3, boots)
+	servertest.RunTicks(t, srv, 2)
+	c.AwaitAttributes(id, servertest.AttrMovementSpeed, on)
 }
 
 // A pack enchantment's tick effect runs every tick on the wearer.

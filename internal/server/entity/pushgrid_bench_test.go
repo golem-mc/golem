@@ -41,7 +41,7 @@ func BenchmarkPushCandidatesOversized(b *testing.B) {
 		mobs[i] = NewMob(TypeZombie, int32(i), (rng.Float64()-0.5)*64, 64, (rng.Float64()-0.5)*64, int64(i))
 	}
 	slime := NewMob(TypeSlime, herd, 100000.5, 64, 0.5, herd)
-	slime.Size = 127
+	slime.SetMetadataSize(127)
 	slime.SetAttributes(slime.BuildAttributes(nbt.List{}))
 	slime.attrs.SetBase(registry.AttributeScale, 16)
 	mobs[herd] = slime

@@ -687,25 +687,6 @@ type mobPotionThrow struct {
 	vx, vy, vz  float64
 }
 
-// hasEffect reports whether the player has the effect, for the mob
-// snapshot.
-func hasEffect(c *client, id int32) bool {
-	_, ok := c.player.Effect(id)
-	return ok
-}
-
-// The effects a witch's choice of potion reads off its target.
-const (
-	effectSlowness         = registry.MobEffectSlowness
-	effectPoison           = registry.MobEffectPoison
-	effectWeakness         = registry.MobEffectWeakness
-	effectHeroOfTheVillage = registry.MobEffectHeroOfTheVillage
-)
-
-// invisibilityEffect is read for a player's invisibility in the mob
-// snapshot.
-const invisibilityEffect = registry.MobEffectInvisibility
-
 // effectOozing and effectWeaving fire on a removed body's death, leaving
 // slimes and cobwebs. vanilla: MobEffects.OOZING, MobEffects.WEAVING
 const (

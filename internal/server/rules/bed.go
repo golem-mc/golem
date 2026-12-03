@@ -168,13 +168,22 @@ func facingAngle(dir [2]int32, yaw float32) bool {
 	return float32(dir[0])*lookX+float32(dir[1])*lookZ > 0
 }
 
-// LookAtYaw is the yaw a body at (fromX, fromZ) faces to look at the centre
-// of the block (toX, toZ), which turns the returned body to face the bed.
+// LookAtYaw turns a respawning body toward the bottom centre of its spawn block.
 // vanilla: ServerPlayer.RespawnPosAngle.calculateLookAtYaw
-func LookAtYaw(fromX, fromZ float64, toX, toZ int32) float32 {
-	dx := float64(toX) + 0.5 - fromX
-	dz := float64(toZ) + 0.5 - fromZ
-	yaw := math.Atan2(dz, dx)*180/math.Pi - 90
+func LookAtYaw(fromX, fromY, fromZ float64, to world.SpawnPos) float32 {
+	dx := float64(to.X) + 0.5 - fromX
+	dy := float64(to.Y) - fromY
+	dz := float64(to.Z) + 0.5 - fromZ
+	length := math.Sqrt(dx*dx + dy*dy + dz*dz)
+	// vanilla: Vec3.normalize
+	if length < float64(float32(1e-5)) {
+		dx, dz = 0, 0
+	} else {
+		dx, dz = dx/length, dz/length
+	}
+	const degreesPerRadian = 57.2957763671875 // vanilla: Mth.RAD_TO_DEG
+	// Subtract and wrap before narrowing to the float yaw.
+	yaw := float64(world.MthAtan2(dz, dx)*degreesPerRadian) - 90
 	w := math.Mod(yaw, 360)
 	switch {
 	case w >= 180:

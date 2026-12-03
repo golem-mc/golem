@@ -182,7 +182,7 @@ func TestAxolotlHuntsWaterTargetsAndKeepsBucketCooldown(t *testing.T) {
 	if !goal.CanStart(view) || goal.target != hostile {
 		t.Fatal("cooldown suppressed always-hostile target")
 	}
-	m.BabyAge = -1234
+	m.SetMetadataBabyAge(-1234)
 	m.AgeLocked = true
 	m.Health = 8
 	saved := nbt.Compound{}
@@ -212,7 +212,7 @@ func TestAxolotlHuntsWaterTargetsAndKeepsBucketCooldown(t *testing.T) {
 func TestAxolotlBrainActivitiesAndSensors(t *testing.T) {
 	w := tank(t, rules.DifficultyNormal)
 	m := NewMob(TypeAxolotl, 1, 0.5, 61, 0.5, 1)
-	m.BabyAge = -100
+	m.SetMetadataBabyAge(-100)
 	m.Age = 4 // An alternate GoalSelector tick must still select brain behaviors.
 	m.updateMobFluids(w)
 	prey := NewMob(TypeCod, 2, 3.5, 61, 0.5, 2)

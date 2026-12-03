@@ -7,7 +7,7 @@ import (
 
 func playingChild(id int32, x float64) *Mob {
 	m := NewMob(TypeVillager, id, x, 64, 0.5, int64(id))
-	m.BabyAge = -24000
+	m.SetMetadataBabyAge(-24000)
 	m.vb.activity = actPlay
 	return m
 }
@@ -17,7 +17,7 @@ func TestVillagerChildSensorFiltersSortsAndSamples(t *testing.T) {
 	m := playingChild(1, 0.5)
 	near, far := playingChild(2, 2.5), playingChild(3, 6.5)
 	adult, cow := NewMob(TypeVillager, 4, 1.5, 64, 0.5, 4), NewMob(TypeCow, 5, 1.5, 64, 0.5, 5)
-	cow.BabyAge = -100
+	cow.SetMetadataBabyAge(-100)
 	dead, gone, out := playingChild(6, 1.5), playingChild(7, 1.5), playingChild(8, 20.5)
 	dead.Health, gone.gone = 0, true
 	tick := &tickView{w: w, others: []*Mob{far, adult, cow, dead, gone, out, m, near}}
@@ -56,7 +56,7 @@ func TestVillagerChildSensorFiltersSortsAndSamples(t *testing.T) {
 	if m.vb.kids.interaction != nil {
 		t.Fatal("interaction retained removed child")
 	}
-	m.BabyAge = 0
+	m.SetMetadataBabyAge(0)
 	m.villagerKidsStep(tick)
 	if m.vb.kids.visible != nil {
 		t.Fatal("grown villager retained child sensor")

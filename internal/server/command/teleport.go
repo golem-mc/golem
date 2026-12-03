@@ -6,6 +6,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/internal/server/world"
 )
 
 // Teleport is the /teleport command, and Tp its alias.
@@ -369,10 +370,10 @@ func lookAnglesFrom(from, to player.Position) (float32, float32) {
 	dy := to.Y - from.Y
 	dz := to.Z - from.Z
 	// vanilla: Mth.wrapDegrees((float) (Mth.atan2(f, d) * 57.2957763671875D) - 90.0F)
-	yaw := WrapDegrees(float32(mthAtan2(dz, dx)*degPerRad) - 90)
+	yaw := WrapDegrees(float32(world.MthAtan2(dz, dx)*degPerRad) - 90)
 	horizontal := math.Sqrt(dx*dx + dz*dz)
 	// vanilla: Mth.wrapDegrees((float) (-(Mth.atan2(e, g) * 57.2957763671875D)))
-	pitch := WrapDegrees(float32(-(mthAtan2(dy, horizontal) * degPerRad)))
+	pitch := WrapDegrees(float32(-(world.MthAtan2(dy, horizontal) * degPerRad)))
 	return yaw, pitch
 }
 

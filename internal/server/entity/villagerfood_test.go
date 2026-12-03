@@ -27,7 +27,7 @@ func TestAVillagerEatsUntilFullThenSpendsTwelve(t *testing.T) {
 		t.Error("10 food points can breed")
 	}
 	m.FoodLevel = 12
-	m.BabyAge = villagerParentAge
+	m.SetMetadataBabyAge(villagerParentAge)
 	if m.villagerCanBreed() {
 		t.Error("a parent on its cooldown can breed")
 	}

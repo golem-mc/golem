@@ -4,8 +4,33 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/registry"
+	"github.com/google/uuid"
 )
+
+func BenchmarkSweepDeparting(b *testing.B) {
+	for _, count := range []int{20, 2000} {
+		b.Run(fmt.Sprintf("%d_per_kind", count), func(b *testing.B) {
+			s, w := newCommandBenchServer(b, 0)
+			stack := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}
+			for range count {
+				s.spawnItem(w, stack, 4, world.GroundLevel, 4, 0, 0, 0, 0)
+				s.registerTNT(s.newTNTEntity(w, 4, world.GroundLevel, 4, 80, 0, uuid.Nil, false))
+			}
+			if len(s.items) != count || len(s.tnts) != count {
+				b.Fatal("missing benchmark entities")
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				if len(s.sweepDepartingEntities()) != 0 {
+					b.Fatal("held entity departed")
+				}
+			}
+		})
+	}
+}
 
 func BenchmarkSavedEntityScans(b *testing.B) {
 	for _, operation := range []string{"uuids", "tags", "unload"} {

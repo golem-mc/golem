@@ -198,13 +198,11 @@ func (s *Server) readMobTickInputs(in *mobTickInputs) (known map[uuid.UUID]bool)
 	byEntityID, clientByEntityID, inWorld := in.byEntityID, in.clientByEntityID, in.inWorld
 	for _, c := range clients {
 		w := c.theWorld()
-		pos := c.player.Position()
-		_, invisible := c.player.Effect(invisibilityEffect)
-		vel := c.player.Velocity()
+		state := c.player.MobSnapshot()
+		pos, vel, movement := state.Position, state.Velocity, state.KnownMovement
 		c.stepVelocity(w, pos.OnGround)
-		vitals := c.player.Vitals()
-		mode := c.player.GameMode()
-		movement := c.player.KnownMovement()
+		vitals := &state.Vitals
+		mode := vitals.GameMode
 		snapshot := entity.Player{Age: vitals.AgeTicks,
 			X: pos.X, Y: pos.Y, Z: pos.Z,
 			VX: vel.X, VY: vel.Y, VZ: vel.Z,
@@ -213,8 +211,8 @@ func (s *Server) readMobTickInputs(in *mobTickInputs) (known map[uuid.UUID]bool)
 			UUID:          c.player.UUID,
 			Team:          in.teams[c.player.Name],
 			TeamCollision: in.teamRules[in.teams[c.player.Name]],
-			HeldItem:      c.heldItem(protocol.HandMain),
-			OffHandItem:   c.heldItem(protocol.HandOff),
+			HeldItem:      state.Equipment[0],
+			OffHandItem:   state.Equipment[1],
 			EntityID:      c.player.EntityID,
 			// Huntable: alive and in a mode a monster may hunt.
 			Huntable: !vitals.Dead &&
@@ -229,21 +227,21 @@ func (s *Server) readMobTickInputs(in *mobTickInputs) (known map[uuid.UUID]bool)
 			Creative:  mode == protocol.GameModeCreative,
 			Dead:      vitals.Dead,
 			// The facts the targeting conditions cut the hunt's reach by.
-			Sneaking:   c.player.Appearance().Sneaking,
-			Sprinting:  c.player.Appearance().Sprinting,
-			Swimming:   c.player.Appearance().Swimming,
-			Sleeping:   c.player.Sleep().Lying,
-			SleepTimer: c.player.Sleep().Ticks,
-			Invisible:  invisible,
-			Worn:       c.wornArmour(),
+			Sneaking:   state.Appearance.Sneaking,
+			Sprinting:  state.Appearance.Sprinting,
+			Swimming:   state.Appearance.Swimming,
+			Sleeping:   state.Sleep.Lying,
+			SleepTimer: state.Sleep.Ticks,
+			Invisible:  state.Invisible,
 			// The facts a witch picks its potion by.
 			Health:   vitals.Health,
-			Slowed:   hasEffect(c, effectSlowness),
-			Poisoned: hasEffect(c, effectPoison),
-			Weakened: hasEffect(c, effectWeakness),
-			Hero:     hasEffect(c, effectHeroOfTheVillage),
+			Slowed:   state.Slowed,
+			Poisoned: state.Poisoned,
+			Weakened: state.Weakened,
+			Hero:     state.Hero,
 		}
-		dims := c.dims(c.player.Appearance().Pose)
+		copy(snapshot.Worn[:], state.Equipment[2:])
+		dims := c.dims(state.Appearance.Pose)
 		snapshot.Width, snapshot.Height, snapshot.EyeHeight = dims.Width, dims.Height, dims.EyeHeight
 		if snapshot.Passenger {
 			c.mobRiderSnapshot(&snapshot)
@@ -264,7 +262,8 @@ func (s *Server) readMobTickInputs(in *mobTickInputs) (known map[uuid.UUID]bool)
 		players[w] = append(players[w], snapshot)
 		// A dead or spectating player cannot hold a leash, which drops its mobs.
 		// vanilla: Entity.canInteractWithLevel
-		in.holderSpans = append(in.holderSpans, holderSpan{w: w, holder: playerLeashHolder(c)})
+		holder := c.leashHolderAt(pos, dims, !snapshot.Dead && !snapshot.Spectator)
+		in.holderSpans = append(in.holderSpans, holderSpan{w: w, holder: holder})
 		in.playerTeams[c.player.UUID] = snapshot.Team
 		byEntityID[c.player.EntityID] = &players[w][len(players[w])-1]
 		clientByEntityID[c.player.EntityID] = c

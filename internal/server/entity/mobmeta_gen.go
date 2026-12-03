@@ -111,6 +111,7 @@ func (m *Mob) InvalidateMetadata() {
 	m.metadataRevision++
 	m.metadataDirty[0] |= 0xffffffffffffffff
 	m.metadataDirty[1] |= 0xf
+	m.cacheBoxDimensions()
 }
 
 // SetMetadataHealth stores and invalidates; simulation side effects belong to its caller.
@@ -180,6 +181,7 @@ func (m *Mob) SetMetadataBabyAge(value int) {
 	}
 	if changed {
 		m.metadataRevision++
+		m.cacheBoxDimensions()
 	}
 }
 
@@ -348,6 +350,7 @@ func (m *Mob) SetMetadataWardenPose(value int) {
 	}
 	if changed {
 		m.metadataRevision++
+		m.cacheBoxDimensions()
 	}
 }
 
@@ -395,6 +398,7 @@ func (m *Mob) SetMetadataGoatJumpPosed(value bool) {
 	}
 	if changed {
 		m.metadataRevision++
+		m.cacheBoxDimensions()
 	}
 }
 
@@ -442,6 +446,7 @@ func (m *Mob) SetMetadataCamelLastPose(value int64) {
 	}
 	if changed {
 		m.metadataRevision++
+		m.cacheBoxDimensions()
 	}
 }
 
@@ -456,6 +461,7 @@ func (m *Mob) SetMetadataSleeping(value bool) {
 	}
 	if changed {
 		m.metadataRevision++
+		m.cacheBoxDimensions()
 	}
 }
 
@@ -872,6 +878,7 @@ func (m *Mob) SetMetadataSnifferState(value SnifferState) {
 	}
 	if changed {
 		m.metadataRevision++
+		m.cacheBoxDimensions()
 	}
 }
 
@@ -1602,6 +1609,7 @@ func (m *Mob) SetMetadataSize(value int) {
 	}
 	if changed {
 		m.metadataRevision++
+		m.cacheBoxDimensions()
 	}
 }
 
@@ -1616,6 +1624,7 @@ func (m *Mob) SetMetadataPhantomSize(value int) {
 	}
 	if changed {
 		m.metadataRevision++
+		m.cacheBoxDimensions()
 	}
 }
 
@@ -1761,6 +1770,7 @@ func (m *Mob) SetMetadataPufferState(value int) {
 	}
 	if changed {
 		m.metadataRevision++
+		m.cacheBoxDimensions()
 	}
 }
 
@@ -2124,6 +2134,7 @@ func (m *Mob) InvalidateMetadataBarter() {
 func (m *Mob) InvalidateMetadataWarden() {
 	m.metadataRevision++
 	m.metadataDirty[0] |= 0x600
+	m.cacheBoxDimensions()
 }
 
 // InvalidateMetadataBreeze marks captures after a bulk storage replacement.
@@ -2142,12 +2153,14 @@ func (m *Mob) InvalidateMetadataFrog() {
 func (m *Mob) InvalidateMetadataGoat() {
 	m.metadataRevision++
 	m.metadataDirty[0] |= 0x80000200
+	m.cacheBoxDimensions()
 }
 
 // InvalidateMetadataGoatJump marks captures after a bulk storage replacement.
 func (m *Mob) InvalidateMetadataGoatJump() {
 	m.metadataRevision++
 	m.metadataDirty[0] |= 0x200
+	m.cacheBoxDimensions()
 }
 
 // InvalidateMetadataFrogJump marks captures after a bulk storage replacement.
@@ -2160,6 +2173,7 @@ func (m *Mob) InvalidateMetadataFrogJump() {
 func (m *Mob) InvalidateMetadataCamel() {
 	m.metadataRevision++
 	m.metadataDirty[0] |= 0x1200
+	m.cacheBoxDimensions()
 }
 
 // InvalidateMetadataVb marks captures after a bulk storage replacement.
@@ -2202,6 +2216,7 @@ func (m *Mob) InvalidateMetadataCopper() {
 func (m *Mob) InvalidateMetadataSniffer() {
 	m.metadataRevision++
 	m.metadataDirty[0] |= 0x10000000
+	m.cacheBoxDimensions()
 }
 
 // InvalidateMetadataPanda marks captures after a bulk storage replacement.
@@ -2274,6 +2289,7 @@ func (m *Mob) InvalidateMetadataVillager() {
 func (m *Mob) InvalidateMetadataPhantom() {
 	m.metadataRevision++
 	m.metadataDirty[0] |= 0x200000000000
+	m.cacheBoxDimensions()
 }
 
 // InvalidateMetadataSulfur marks captures after a bulk storage replacement.
@@ -2298,6 +2314,7 @@ func (m *Mob) InvalidateMetadataDolphin() {
 func (m *Mob) InvalidateMetadataPuffer() {
 	m.metadataRevision++
 	m.metadataDirty[0] |= 0x10000000000000
+	m.cacheBoxDimensions()
 }
 
 // InvalidateMetadataGuardian marks captures after a bulk storage replacement.

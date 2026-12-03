@@ -46,6 +46,8 @@ const decorProtoComplete = 1<<9 - 1
 // dimension's lowest block.
 const decorProtoSections = sectionCount
 
+var decorProtoBlocks = sync.Pool{New: func() any { return new([blocksPerSection]uint16) }}
+
 // decorProto holds decorations' blocks in one chunk as state+1 (0 untouched),
 // and whether the chunk's own features have run.
 type decorProto struct {
@@ -274,10 +276,20 @@ func (p *decorProto) get(x, y, z int32) (uint16, bool) {
 func (p *decorProto) set(x, y, z int32, state uint16) {
 	s := p.blocks[y>>4]
 	if s == nil {
-		s = new([blocksPerSection]uint16)
+		s = decorProtoBlocks.Get().(*[blocksPerSection]uint16)
 		p.blocks[y>>4] = s
 	}
 	s[protoIndex(x, y, z)] = state + 1
+}
+
+func (p *decorProto) release() {
+	for i, s := range p.blocks {
+		if s != nil {
+			p.blocks[i] = nil
+			clear(s[:])
+			decorProtoBlocks.Put(s)
+		}
+	}
 }
 
 // dropBlockEntity removes the block entity at local position (x, y, z), y from
@@ -326,8 +338,8 @@ func flagsOf(p *decorProto) spilledProto {
 }
 
 // spillEntry is a proto a trim is writing out. done closes once p is encoded,
-// so no one writes into p before; cancelled means a lookup took p back or it
-// was dropped, and the write's file goes.
+// so no one writes into p before. A lookup that takes the proto clears p;
+// cancelled means a lookup took it back or it was dropped, and the file goes.
 type spillEntry struct {
 	pos       ChunkPos
 	p         *decorProto
@@ -381,10 +393,12 @@ func (s *decorProtoStore) lookupLocked(pos ChunkPos) *decorProto {
 				continue
 			}
 			e.cancelled = true
-			e.p.finals = e.flags.finals
-			s.mem[pos] = e.p
+			p := e.p
+			e.p = nil
+			p.finals = e.flags.finals
+			s.mem[pos] = p
 			s.peak = max(s.peak, len(s.mem))
-			return e.p
+			return p
 		}
 		if re := s.reading[pos]; re != nil {
 			// A trim may move the read proto to spilling before this
@@ -420,6 +434,7 @@ func (s *decorProtoStore) lookupLocked(pos ChunkPos) *decorProto {
 		return nil
 	}
 	if re.dropped {
+		p.release()
 		return nil
 	}
 	p.finals = re.flags.finals
@@ -496,7 +511,10 @@ func (s *decorProtoStore) drop(pos ChunkPos) {
 }
 
 func (s *decorProtoStore) dropLocked(pos ChunkPos) {
-	delete(s.mem, pos)
+	if p := s.mem[pos]; p != nil {
+		delete(s.mem, pos)
+		p.release()
+	}
 	if e := s.spilling[pos]; e != nil {
 		e.cancelled = true
 	}
@@ -610,6 +628,9 @@ func (s *decorProtoStore) spillVictims(victims []*spillEntry) {
 		delete(s.spilling, e.pos)
 		switch {
 		case e.cancelled:
+			if e.p != nil {
+				e.p.release()
+			}
 			if errs[i] == nil {
 				os.Remove(s.path(e.pos))
 			}
@@ -619,6 +640,7 @@ func (s *decorProtoStore) spillVictims(victims []*spillEntry) {
 		default:
 			s.spilled[e.pos] = e.flags
 			s.spills.Add(1)
+			e.p.release()
 		}
 	}
 }
@@ -646,6 +668,7 @@ func (s *decorProtoStore) spillLocked(pos ChunkPos) {
 	delete(s.mem, pos)
 	s.spilled[pos] = flagsOf(p)
 	s.spills.Add(1)
+	p.release()
 }
 
 // attach points the store at a directory and learns which protos are in it,
@@ -895,9 +918,10 @@ func decodeDecorProto(b []byte) (*decorProto, error) {
 			continue
 		}
 		if len(b) < blocksPerSection*2 {
+			p.release()
 			return nil, bad
 		}
-		s := new([blocksPerSection]uint16)
+		s := decorProtoBlocks.Get().(*[blocksPerSection]uint16)
 		for j := range s {
 			s[j] = binary.LittleEndian.Uint16(b[j*2:])
 		}
@@ -907,6 +931,7 @@ func decodeDecorProto(b []byte) (*decorProto, error) {
 	if len(b) > 0 {
 		n, ok := count(5)
 		if !ok {
+			p.release()
 			return nil, bad
 		}
 		for range n {
