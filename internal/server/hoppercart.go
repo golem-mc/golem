@@ -92,7 +92,8 @@ func (s *Server) hopperCartSuck(it *minecartEntity) {
 		}
 	}
 
-	var taken, shrunk []*itemEntity
+	var taken *itemEntity
+	var shrunk []*itemEntity
 	// try offers one item to the cart; true once a whole item went in.
 	try := func(e *itemEntity) bool {
 		if e.item.Stack.Empty() {
@@ -103,7 +104,7 @@ func (s *Server) hopperCartSuck(it *minecartEntity) {
 		s.minecartsMu.Unlock()
 		if left.Empty() {
 			e.item.Dead = true
-			taken = append(taken, e)
+			taken = e
 			return true
 		}
 		if left.Count != e.item.Stack.Count {
@@ -114,15 +115,16 @@ func (s *Server) hopperCartSuck(it *minecartEntity) {
 	}
 	// vanilla: Hopper.SUCK_AABB moved onto the cart's level position
 	var mouth []*itemEntity
-	whole := false
 	if above == nil {
 		var mouthBuf [64]*itemEntity
 		mouth = s.itemEntitiesIn(mouthBuf[:0], w, x-0.5, y-0.5+11.0/16.0, z-0.5, x+0.5, y-0.5+2, z+0.5)
-		if slices.ContainsFunc(mouth, try) {
-			whole = true
+		for _, e := range mouth {
+			if try(e) {
+				break
+			}
 		}
 	}
-	if !whole {
+	if taken == nil {
 		var bodyBuf [64]*itemEntity
 		body := s.itemEntitiesIn(bodyBuf[:0], w, minX-0.25, minY, minZ-0.25, maxX+0.25, maxY, maxZ+0.25)
 		// Index large snapshots to avoid a full mouth scan for every body drop.
@@ -146,7 +148,7 @@ func (s *Server) hopperCartSuck(it *minecartEntity) {
 			}
 		}
 	}
-	if len(taken) > 0 || len(shrunk) > 0 {
+	if taken != nil || len(shrunk) > 0 {
 		s.syncCartViewers(it)
 	}
 	s.notifyItemsAbsorbed(w, taken, shrunk)
