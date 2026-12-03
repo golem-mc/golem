@@ -7,6 +7,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/registry"
 )
 
 // Vehicle is the player's boat, cart, mob or cushion as a command entity.
@@ -158,8 +159,12 @@ func (e *entitySnapshot) HasIndirectPassenger(other command.Entity) bool {
 // for typ; Entity.startRiding refuses vehicles marked noSave() on the server.
 // vanilla: EntityTypes (LEASH_KNOT, LIGHTNING_BOLT, FISHING_BOBBER, PLAYER), Entity.startRiding
 func vehicleCanSerialize(typ string) bool {
-	switch typ {
-	case knotEntityID, boltEntityID, bobberEntityID, "minecraft:player":
+	et, ok := registry.EntityTypeByName(registry.Qualify(typ))
+	if !ok {
+		return true
+	}
+	switch et {
+	case registry.EntityTypeLeashKnot, registry.EntityTypeLightningBolt, registry.EntityTypeFishingBobber, registry.EntityTypePlayer:
 		return false
 	}
 	return true
