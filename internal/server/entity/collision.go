@@ -154,6 +154,17 @@ func collisionCellsIn(w World, x0, y0, z0, x1, y1, z1 int32, buf []world.Collisi
 	return buf
 }
 
+type smallBlockWorld interface {
+	SmallBlocksIn(x0, y0, z0, x1, y1, z1 int32) (world.SmallBlockBuffer, bool)
+}
+
+func smallBlocksIn(w World, x0, y0, z0, x1, y1, z1 int32) (world.SmallBlockBuffer, bool) {
+	if sw, ok := w.(smallBlockWorld); ok {
+		return sw.SmallBlocksIn(x0, y0, z0, x1, y1, z1)
+	}
+	return world.SmallBlockBuffer{}, false
+}
+
 // moveCells holds block states for one move; shapes still read the current
 // body context and moving block entities on each clip.
 type moveCells struct {
@@ -462,10 +473,15 @@ func overlapsSolid(w World, c collideCtx, b AABB) bool {
 	x0, x1 := int32(math.Floor(b.minX)), int32(math.Floor(b.maxX))
 	y0, y1 := int32(math.Floor(b.minY))-1, int32(math.Floor(b.maxY))
 	z0, z1 := int32(math.Floor(b.minZ)), int32(math.Floor(b.maxZ))
-	scratch := cellScratch.Get().(*[]uint16)
-	defer cellScratch.Put(scratch)
-	cells := w.BlocksIn(x0, y0, z0, x1, y1, z1, *scratch)
-	*scratch = cells
+	buf, ok := smallBlocksIn(w, x0, y0, z0, x1, y1, z1)
+	cells := buf[:]
+	if !ok {
+		scratch := cellScratch.Get().(*[]uint16)
+		defer cellScratch.Put(scratch)
+		// Storing cells in the pool would make buf escape to the heap.
+		*scratch = w.BlocksIn(x0, y0, z0, x1, y1, z1, *scratch)
+		cells = *scratch
+	}
 	bottom := b.minY
 	if c.feet {
 		bottom = c.feetY
@@ -475,6 +491,15 @@ func overlapsSolid(w World, c collideCtx, b AABB) bool {
 		for y := y0; y <= y1; y++ {
 			for z := z0; z <= z1; z, i = z+1, i+1 {
 				state := cells[i]
+				if state == 0 {
+					continue
+				}
+				if y == y0 {
+					// Only shapes reaching above their cell can cross the box here.
+					if _, plain := world.PlainCollision(state); plain {
+						continue
+					}
+				}
 				boxes := cellBoxes(w, c, state, x, y, z, bottom)
 				if len(boxes) == 0 {
 					continue
