@@ -271,8 +271,9 @@ func (s *ArmorStand) Step(w World) []ArmorStandEvent {
 			s.FallDistance = 0
 			fell = 0
 		}
-		gravity, lift := standGravity(s.attrs, effects, s.VY)
-		s.LandedFall = s.travel(w, box, ArmorStandWidth/2*scale, gravity, lift)
+		gravity := s.attrs.Value(registry.AttributeGravity)
+		lift, levitating := rules.LevitationLift(effects)
+		s.LandedFall = s.travel(w, box, ArmorStandWidth/2*scale, gravity, rules.HasSlowFalling(effects), lift, levitating)
 		if !wasOnGround && fell > 0 && s.OnGround && s.locatedActive() {
 			events = append(events, ArmorStandEvent{Kind: ArmorStandLocated, X: s.X, Y: s.Y, Z: s.Z,
 				Level: LocatedMoved | LocatedLanded})

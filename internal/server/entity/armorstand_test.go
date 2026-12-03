@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/effect"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/registry"
 )
@@ -49,6 +50,35 @@ func TestAStandFallsToTheFloorUnderGravity(t *testing.T) {
 	}
 	if want := -ArmorStandGravity * ArmorStandDrag; s.VY != want {
 		t.Errorf("the resting stand's VY = %v, want the gravity tail's %v", s.VY, want)
+	}
+}
+
+func TestArmorStandSlowFallingGravity(t *testing.T) {
+	const cappedGravity = 0.01
+	for _, tc := range []struct {
+		name string
+		y    int32
+		cell registry.Block
+		vy   float64
+		want float64
+	}{
+		{"settled in air", 64, registry.BlockAir, 0.002, -cappedGravity * ArmorStandDrag},
+		{"settled in water", 64, registry.BlockWater, 0.002, -cappedGravity / 16},
+		{"ceiling hit", 66, registry.BlockStone, 0.25, -cappedGravity * ArmorStandDrag},
+		// At contact, the slime returns the incoming speed without gravity compensation.
+		{"slime bounce", 63, registry.BlockSlimeBlock, -0.05, (0.05 - ArmorStandGravity) * ArmorStandDrag},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := newTestWorld()
+			w.set(0, tc.y, 0, tc.cell.DefaultState())
+			s := NewArmorStand(1, 0.5, 64, 0.5)
+			s.VY = tc.vy
+			s.AddEffect(effect.Instance{ID: registry.MobEffectSlowFalling, Duration: effect.Infinite})
+			s.Step(w)
+			if s.VY != tc.want {
+				t.Errorf("vertical velocity = %v, want %v", s.VY, tc.want)
+			}
+		})
 	}
 }
 

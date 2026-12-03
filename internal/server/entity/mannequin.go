@@ -250,12 +250,13 @@ func (m *Mannequin) Step(w World) (out MannequinStep) {
 	if rules.ResetsFall(effects) {
 		m.FallDistance = 0
 	}
-	gravity, lift := standGravity(m.Attributes, effects, m.VY)
+	gravity := m.Attributes.Value(registry.AttributeGravity)
+	lift, levitating := rules.LevitationLift(effects)
 	if m.NoGravity {
 		gravity = 0
 	}
 	from := player.Position{X: m.X, Y: m.Y, Z: m.Z}
-	landed := m.travel(w, NewAABB(m.BlastBox()), width/2, gravity, lift)
+	landed := m.travel(w, NewAABB(m.BlastBox()), width/2, gravity, rules.HasSlowFalling(effects), lift, levitating)
 	if rules.FallResetSweep(w, max(m.FallDistance, landed), from, player.Position{X: m.X, Y: m.Y, Z: m.Z}, false, false) {
 		m.FallDistance, landed = 0, 0
 	}

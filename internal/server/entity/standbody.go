@@ -4,10 +4,7 @@ import (
 	"math"
 	"math/rand/v2"
 
-	"github.com/golem-mc/golem/internal/server/effect"
-	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
-	"github.com/golem-mc/golem/registry"
 )
 
 // StandBody is the shared LivingEntity travel state of armor stands and mannequins.
@@ -107,9 +104,9 @@ func (s *StandBody) settleVelocity() {
 
 // travel moves before applying gravity and drag, returning the landed fall distance.
 // vanilla: LivingEntity.travelInAir, travelInWater, travelInLava
-// lift is Levitation's target rise, replacing gravity in the air branch when non-nil.
-func (s *StandBody) travel(w World, box AABB, halfWidth, gravity float64, lift *float64) (landed float64) {
+func (s *StandBody) travel(w World, box AABB, halfWidth, baseGravity float64, slowFalling bool, lift float64, levitating bool) (landed float64) {
 	s.settleVelocity()
+	gravity := s.effectiveGravity(baseGravity, slowFalling)
 
 	if s.water.height > 0 || s.lava.height > 0 {
 		s.OnGround, landed = s.move(w, box, halfWidth, gravity)
@@ -134,10 +131,11 @@ func (s *StandBody) travel(w World, box AABB, halfWidth, gravity float64, lift *
 	} else {
 		onGround := s.OnGround
 		s.OnGround, landed = s.move(w, box, halfWidth, gravity)
-		if lift != nil {
-			s.VY += (*lift - s.VY) * 0.2
+		if levitating {
+			s.VY += (lift - s.VY) * 0.2
 		} else {
-			s.VY -= gravity
+			// A ceiling hit or bounce can change whether Slow Falling applies.
+			s.VY -= s.effectiveGravity(baseGravity, slowFalling)
 		}
 		s.VY *= ArmorStandDrag
 		g := ArmorStandAirDrag
@@ -209,16 +207,10 @@ func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64) (bool, f
 	return onGround, bankFall(&s.FallDistance, startY, s.Y, onGround)
 }
 
-// standGravity is the gravity attribute under Slow Falling's 0.01 cap while
-// the body is not rising, and Levitation's lift when active.
-// vanilla: LivingEntity.getEffectiveGravity, travelInAir
-func standGravity(attrs *player.Attributes, effects []effect.Instance, vy float64) (gravity float64, lift *float64) {
-	gravity = attrs.Value(registry.AttributeGravity)
-	if vy <= 0 && rules.HasSlowFalling(effects) {
-		gravity = math.Min(gravity, 0.01)
+// vanilla: LivingEntity.getEffectiveGravity
+func (s *StandBody) effectiveGravity(baseGravity float64, slowFalling bool) float64 {
+	if slowFalling && s.VY <= 0 {
+		return math.Min(baseGravity, 0.01)
 	}
-	if l, ok := rules.LevitationLift(effects); ok {
-		lift = &l
-	}
-	return gravity, lift
+	return baseGravity
 }
