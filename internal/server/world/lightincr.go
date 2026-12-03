@@ -102,7 +102,9 @@ const allDirs = 0x7E
 
 func dirBit(dir int32) int { return 2 << dir }
 
-var lightNeighbors = [6]struct{ dx, dy, dz, dir int32 }{
+type lightNeighbor struct{ dx, dy, dz, dir int32 }
+
+var lightNeighbors = [6]lightNeighbor{
 	{0, -1, 0, dirDown},
 	{0, 1, 0, dirUp},
 	{0, 0, -1, dirNorth},
@@ -350,31 +352,6 @@ func (ctx *lightCtx) runDecreases(dq, iq *lightQueue) {
 	}
 }
 
-// canBrighten reports whether any neighbour of e could gain light from it, so
-// an entry without a carried state reads its block only when it must.
-func (ctx *lightCtx) canBrighten(source *Chunk, layer int, e lightEntry) bool {
-	cx, cz := e.x>>4, e.z>>4
-	for _, n := range lightNeighbors {
-		nx, ny, nz := e.x+n.dx, e.y+n.dy, e.z+n.dz
-		if !contains(ny) || int(e.layer)&dirBit(n.dir) == 0 {
-			continue
-		}
-		c := source
-		if nx>>4 != cx || nz>>4 != cz {
-			c, _ = ctx.resolve(nx, nz)
-		}
-		if c == nil {
-			continue
-		}
-		si := int((ny-worldMinY)/sectionSize) + 1
-		i, high := lightNibbleIndex(nx&15, (ny-worldMinY)%sectionSize, nz&15)
-		if lightNibbleAt(ctx.layer(c, layer)[si], i, high) < e.v-1 {
-			return true
-		}
-	}
-	return false
-}
-
 // runIncreases spreads iq's light, skipping entries whose cell no longer holds
 // the queued level.
 // vanilla: LightEngine.propagateIncreases
@@ -402,14 +379,40 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 		}
 		fromState := e.statePlusOne - 1
 		cx, cz := e.x>>4, e.z>>4
+		start := 0
 		if e.statePlusOne == 0 {
+			// Find the first neighbour that can gain light before reading the
+			// source block, then handle it here and resume after it.
 			// source is non-nil: a nil one held 0, which skipped the entry above.
-			if !ctx.canBrighten(source, layer, e) {
+			for k, n := range lightNeighbors {
+				nx, ny, nz := e.x+n.dx, e.y+n.dy, e.z+n.dz
+				if !contains(ny) || int(e.layer)&dirBit(n.dir) == 0 {
+					continue
+				}
+				c := source
+				if nx>>4 != cx || nz>>4 != cz {
+					c, _ = ctx.resolve(nx, nz)
+				}
+				if c == nil {
+					continue
+				}
+				lx, ly, lz := nx&15, ny-worldMinY, nz&15
+				si := int(ly/sectionSize) + 1
+				i, high := lightNibbleIndex(lx, ly%sectionSize, lz)
+				old := lightNibbleAt(ctx.layer(c, layer)[si], i, high)
+				if old >= e.v-1 {
+					continue
+				}
+				fromState = source.sharedBlockAt(e.x&15, e.y, e.z&15)
+				ctx.raise(iq, e, layer, n, c, fromState, si, i, high, old)
+				start = k + 1
+				break
+			}
+			if start == 0 {
 				continue
 			}
-			fromState = source.sharedBlockAt(e.x&15, e.y, e.z&15)
 		}
-		for _, n := range lightNeighbors {
+		for _, n := range lightNeighbors[start:] {
 			nx, ny, nz := e.x+n.dx, e.y+n.dy, e.z+n.dz
 			if !contains(ny) || int(e.layer)&dirBit(n.dir) == 0 {
 				continue
@@ -429,16 +432,23 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 			if old >= e.v-1 {
 				continue
 			}
-			nbState := c.sharedBlockAt(lx, ny, lz)
-			cand := spread(e.v, int(n.dir), fromState, nbState)
-			if cand <= old {
-				continue
-			}
-			ctx.writeLightNibble(c, layer, si, i, high, cand)
-			// A level-1 cell spreads nothing, so it is written but not queued.
-			if cand > 1 {
-				iq.pushWithState(nx, ny, nz, cand, layer|allDirs&^dirBit(n.dir^1), nbState+1)
-			}
+			ctx.raise(iq, e, layer, n, c, fromState, si, i, high, old)
 		}
+	}
+}
+
+// raise lights the neighbour n of e (in chunk c, nibble si/i/high holding old)
+// when e's light spreads into it, queueing it to spread on.
+func (ctx *lightCtx) raise(iq *lightQueue, e lightEntry, layer int, n lightNeighbor, c *Chunk, fromState uint16, si, i int, high bool, old uint8) {
+	nx, ny, nz := e.x+n.dx, e.y+n.dy, e.z+n.dz
+	nbState := c.sharedBlockAt(nx&15, ny, nz&15)
+	cand := spread(e.v, int(n.dir), fromState, nbState)
+	if cand <= old {
+		return
+	}
+	ctx.writeLightNibble(c, layer, si, i, high, cand)
+	// A level-1 cell spreads nothing, so it is written but not queued.
+	if cand > 1 {
+		iq.pushWithState(nx, ny, nz, cand, layer|allDirs&^dirBit(n.dir^1), nbState+1)
 	}
 }
