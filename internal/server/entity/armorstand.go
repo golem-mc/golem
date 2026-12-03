@@ -86,7 +86,7 @@ type ArmorStand struct {
 	Worn              [4]protocol.ItemStack // feet, legs, chest, head
 
 	attrs    *player.Attributes
-	attrWorn [7]protocol.ItemStack
+	attrWorn [8]protocol.ItemStack
 	scale    float64
 	located  standLocated
 	age      int32

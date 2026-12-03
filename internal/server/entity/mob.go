@@ -1498,7 +1498,7 @@ type Mob struct {
 	followSpawnBonus float64
 	// attrWorn is the equipment whose modifiers the map holds, in
 	// equipmentSlots order.
-	attrWorn      [7]protocol.ItemStack
+	attrWorn      [8]protocol.ItemStack
 	attrWornRead  uint64
 	attrWornValid bool
 	// Tamable is the owner and sit state of a tameable mob.

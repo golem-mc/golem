@@ -32,7 +32,7 @@ type Mannequin struct {
 	LivingState
 	Age, FireTicks, AirSupply, TicksFrozen int
 	Attributes                             *player.Attributes
-	attrWorn                               [7]protocol.ItemStack
+	attrWorn                               [8]protocol.ItemStack
 	StandBody
 	Yaw   float32
 	Pitch float32
@@ -46,6 +46,8 @@ type Mannequin struct {
 	Worn              [4]protocol.ItemStack // feet, legs, chest, head
 	// Saddle is the saddle slot; only a command or data write fills it.
 	Saddle protocol.ItemStack
+	// Body is the body slot; only a command or data write fills it.
+	Body protocol.ItemStack
 	// Dead is the mannequin removed; a dying one has Health 0 and counts
 	// DeathTime up until it is.
 	Dead bool
@@ -309,7 +311,9 @@ func (m *Mannequin) Step(w World) (out MannequinStep) {
 
 // SyncEquipmentModifiers applies changed equipment to the effective attribute map.
 func (m *Mannequin) SyncEquipmentModifiers() {
-	syncEquipmentModifiers(m.Attributes, livingEquipmentSlots(m.Worn, m.MainHand, m.OffHand), &m.attrWorn)
+	slots := livingEquipmentSlots(m.Worn, m.MainHand, m.OffHand)
+	slots[6], slots[7] = equipmentSlot{m.Body, "body"}, equipmentSlot{m.Saddle, "saddle"}
+	syncEquipmentModifiers(m.Attributes, slots, &m.attrWorn)
 }
 
 // EnchEquipment is the armor and hands whose enchantments act on the mannequin.
