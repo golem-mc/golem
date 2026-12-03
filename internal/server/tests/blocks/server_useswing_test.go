@@ -53,7 +53,7 @@ func TestPlacingABlockSwingsTheArmForOthers(t *testing.T) {
 	}
 }
 
-// vanilla: Block.useWithoutItem, Item.useOn
+// vanilla: Block.useWithoutItem, Item.useOn, FlowerPotBlock
 func TestBlockUseSwingOutcomes(t *testing.T) {
 	t.Parallel()
 	srv, watcher := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")
@@ -81,6 +81,10 @@ func TestBlockUseSwingOutcomes(t *testing.T) {
 		{name: "empty bookshelf", block: registry.BlockChiseledBookshelf, prop: registry.PropFacing, value: "west"},
 		{name: "pressed button", block: registry.BlockStoneButton, prop: registry.PropPowered, value: "true"},
 		{name: "campfire", block: registry.BlockCampfire, item: registry.ItemBeef, swing: true, self: true},
+		{name: "empty pot with stick", block: registry.BlockFlowerPot, item: registry.ItemStick},
+		{name: "occupied pot with plant", block: registry.BlockPottedPoppy, item: registry.ItemFern},
+		{name: "pot a poppy", block: registry.BlockFlowerPot, item: registry.ItemPoppy, swing: true},
+		{name: "unpot a poppy", block: registry.BlockPottedPoppy, swing: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			state := tc.block.DefaultState()
@@ -121,7 +125,9 @@ func TestBlockUseSwingOutcomes(t *testing.T) {
 				swing bool
 			}{{watcher, tc.swing}, {c, tc.self}} {
 				if !viewer.swing {
-					viewer.c.ExpectNoneWithinTicks(srv, 5, servertest.PacketIs(protocol.IDPlaySwingAnimation))
+					if viewer.c.ReadTicks(srv, 5, servertest.PacketIs(protocol.IDPlaySwingAnimation)) {
+						t.Error("unexpected swing packet")
+					}
 					continue
 				}
 				r := protocol.NewReader(viewer.c.ExpectWithinTicks(srv, 20, protocol.IDPlaySwingAnimation))
