@@ -314,7 +314,7 @@ func (m *Mob) HurtByInstantMagic(amount, fromX, fromZ float64, owner HurtSource,
 		return HurtResult{}
 	}
 	if thrown {
-		m.dodgesProjectile(rules.DamageTypeIndirectMagic, owner.Creative)
+		m.repeatedlyTryToTeleport()
 		// A thrown potion takes the not-a-projectile branch: no damage even
 		// to a passenger, which only skips the teleport.
 		if m.Type == TypeEnderman {

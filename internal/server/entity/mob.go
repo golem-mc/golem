@@ -3866,10 +3866,8 @@ func (m *Mob) Push(x, y, z float64) {
 // A zero-damage hit still opens the window.
 // vanilla: LivingEntity.hurtServer, actuallyHurt
 func (m *Mob) HurtByWorld(amount float64, damageType registry.DamageType) HurtResult {
-	if damageType.InTag(registry.DamageTypeTagIDIsProjectile) {
-		if dodges, _ := m.dodgesProjectile(damageType, false); dodges {
-			return HurtResult{}
-		}
+	if m.dodgesProjectile(damageType, false) {
+		return HurtResult{}
 	}
 	if amount == 0 {
 		if !m.openWindow(damageType) {
@@ -4004,10 +4002,8 @@ func (m *Mob) HurtByCommand(amount float64, damageType registry.DamageType, caus
 
 // hurtVia is the shared source-aware hurt for commands and thrown projectiles.
 func (m *Mob) hurtVia(amount float64, damageType registry.DamageType, cause HurtSource, direct uuid.UUID, knX, knZ float64, source *HitSource) (hurt HurtResult) {
-	if damageType.InTag(registry.DamageTypeTagIDIsProjectile) {
-		if dodges, _ := m.dodgesProjectile(damageType, cause.Creative); dodges {
-			return HurtResult{}
-		}
+	if m.dodgesProjectile(damageType, cause.Creative) {
+		return HurtResult{}
 	}
 	if m.dragon != nil {
 		before := m.Health
@@ -4748,8 +4744,8 @@ func (m *Mob) hurtByShot(amount, flightVX, flightVZ, punch float64, shooter Hurt
 	if from != nil && m.witherSpares(from.Type) {
 		return HurtResult{}
 	}
-	if dodges, teleported := m.dodgesProjectile(damageType, shooter.Creative); dodges {
-		return HurtResult{Accepted: teleported, Softened: true}
+	if m.dodgesProjectile(damageType, shooter.Creative) {
+		return HurtResult{}
 	}
 	if m.sulfurBlocked(damageType) {
 		m.hitKnockback(from, -flightVX, -flightVZ, amount)
@@ -4811,9 +4807,6 @@ func (m *Mob) arrowPunch(flightVX, flightVZ, punch float64) {
 // stopped.
 // vanilla: calculateHorizontalHurtKnockbackDirection, hurtServer
 func (m *Mob) HurtByThrown(amount, flightVX, flightVZ float64, thrower HurtSource, from *HitSource) HurtResult {
-	if dodges, teleported := m.dodgesProjectile(rules.DamageTypeThrown, thrower.Creative); dodges {
-		return HurtResult{Accepted: teleported, Softened: true}
-	}
 	return m.hurtVia(amount, rules.DamageTypeThrown, thrower, uuid.Nil, -flightVX, -flightVZ, from)
 }
 
@@ -4826,9 +4819,6 @@ func (m *Mob) HurtByWindCharge(amount, flightVX, flightVZ float64, thrower HurtS
 	if m.witherDeflects() {
 		return HurtResult{}
 	}
-	if dodges, teleported := m.dodgesProjectile(rules.DamageTypeWindCharge, thrower.Creative); dodges {
-		return HurtResult{Accepted: teleported, Softened: true}
-	}
 	return m.hurtVia(amount, rules.DamageTypeWindCharge, thrower, uuid.Nil, -flightVX, -flightVZ, from)
 }
 
@@ -4836,9 +4826,6 @@ func (m *Mob) HurtByWindCharge(amount, flightVX, flightVZ float64, thrower HurtS
 // against the flight.
 // vanilla: Projectile.calculateHorizontalHurtKnockbackDirection
 func (m *Mob) HurtByProjectile(amount float64, damageType registry.DamageType, flightVX, flightVZ float64, shooter HurtSource, from *HitSource) HurtResult {
-	if dodges, teleported := m.dodgesProjectile(damageType, shooter.Creative); dodges {
-		return HurtResult{Accepted: teleported, Softened: true}
-	}
 	return m.hurtVia(amount, damageType, shooter, uuid.Nil, -flightVX, -flightVZ, from)
 }
 
