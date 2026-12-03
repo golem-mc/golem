@@ -191,6 +191,10 @@ type World struct {
 	changed SectionChanges
 	// lightChanged is the chunks whose recomputed light awaits the tick's flush.
 	lightChanged LightChanges
+	// lightColumnTops and lightColumns are scratch for the exclusive relight
+	// on a pooled shadow world.
+	lightColumnTops map[[2]int32]int32
+	lightColumns    [][2]int32
 
 	// containerChanges is the containers whose contents moved since the last
 	// physics tick, in order, each with its tick. Touch and TouchEntity append
