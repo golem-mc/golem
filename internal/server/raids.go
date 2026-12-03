@@ -472,7 +472,7 @@ func (s *Server) tickOmens(c *client) {
 		return
 	}
 	// vanilla: Raids.createOrExtendRaid (CAN_START_RAID)
-	if dim.w.BoolRule(world.RuleRaids) && dim.w.CanStartRaid() {
+	if dim.w.BoolRule(world.RuleRaids) && dim.w.CanStartRaid(int32(at.X), int32(at.Y), int32(at.Z)) {
 		p := raid.Player{UUID: c.player.UUID, Alive: c.Alive(), X: pos.X, Y: pos.Y, Z: pos.Z}
 		dim.raids.CreateOrExtend(p, int(in.Amplifier), at, s.villagePOIsAround(dim, at, 64))
 	}
