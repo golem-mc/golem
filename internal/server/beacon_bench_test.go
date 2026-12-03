@@ -3,6 +3,7 @@ package server
 import (
 	"testing"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
@@ -49,5 +50,27 @@ func BenchmarkTickBeaconEffects(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		s.tickBeacon(w, be, 0)
+	}
+}
+
+// BenchmarkBeaconConstructionObservers measures the recipient scan at activation.
+func BenchmarkBeaconConstructionObservers(b *testing.B) {
+	s, w := newBlockBenchServer(b, 0)
+	addBlockBenchPlayers(b, s, w, 20, -1, 1)
+	for i, c := range s.clientsLocked() {
+		pos := player.Position{X: 2.5, Y: 65, Z: 0.5}
+		switch i % 4 {
+		case 1:
+			c.player.UpdateVitals(func(v *player.Vitals) { v.GameMode = protocol.GameModeSpectator })
+		case 2:
+			pos.Y = 69
+		case 3:
+			pos.X = 12.5
+		}
+		c.player.SetPosition(pos)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		s.constructedBeacon(w, 0, 64, 0, 1)
 	}
 }
