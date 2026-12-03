@@ -121,7 +121,7 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		// sapling the grower cannot grow, or without the tree's minimum height
 		// below the build limit, is no target.
 		g := saplingGrowers[block]
-		if !p.canGrow(x, y, z, g) || !contains(y+g.minHeight) {
+		if !p.canGrow(x, y, z, g) || !p.w.inBuildHeight(y+g.minHeight) {
 			return nil, false
 		}
 		if p.rng.Float32() < 0.45 {
@@ -130,7 +130,7 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		return nil, true
 	case registry.BlockAzalea, registry.BlockFloweringAzalea:
 		// vanilla: AzaleaBlock
-		if !contains(y+azaleaGrower.minHeight+2) || fluidHolding(p.w.BlockAt(x, y+1, z)).kind != fluidNone {
+		if !p.w.inBuildHeight(y+azaleaGrower.minHeight+2) || fluidHolding(p.w.BlockAt(x, y+1, z)).kind != fluidNone {
 			return nil, false
 		}
 		if p.rng.Float32() < 0.45 {
