@@ -1440,11 +1440,9 @@ type Mob struct {
 	Type MobType
 
 	Place
-	bbWidth, bbHeight   float64
 	VX, VY, VZ          float64
 	Yaw, Pitch, HeadYaw float32
 	OnGround            bool
-	dimsValid           bool
 	// GroundGuess marks OnGround as the spawn's stand-in, not a saved fact.
 	GroundGuess bool
 	look        lookControl
@@ -1484,6 +1482,9 @@ type Mob struct {
 	// for a tick after leaving it; lastInPowderSnow is this tick's.
 	// vanilla: Entity.baseTick
 	wasInPowderSnow, lastInPowderSnow bool
+
+	dimsValid         bool
+	bbWidth, bbHeight float64
 
 	// wolf is a wolf's wet-and-shake state.
 	wolf wolfShake
