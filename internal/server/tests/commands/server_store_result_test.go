@@ -83,6 +83,33 @@ func expectStored(t *testing.T, srv *server.Server, c *servertest.Client, cases 
 	}
 }
 
+// TestExperienceTotalOverflow checks a points award crossing the signed
+// 32-bit limit stores a zero total, in the packet and in XpTotal.
+// vanilla: Player.giveExperiencePoints
+func TestExperienceTotalOverflow(t *testing.T) {
+	t.Parallel()
+	srv, c := joinOpForStore(t, "Bob")
+	for _, tc := range []struct {
+		cmd  string
+		want int32
+	}{
+		{"xp add @s 2147483647 points", math.MaxInt32},
+		{"xp add @s 1 points", 0},
+		{"xp add @s 1 points", 1},
+	} {
+		c.ChatCommand(tc.cmd)
+		r := protocol.NewReader(c.ExpectWithinTicks(srv, 0, protocol.IDPlaySetExperience))
+		r.ReadF32()
+		r.ReadVarInt()
+		if got := r.ReadVarInt(); int32(got) != tc.want {
+			t.Errorf("after %q, Set Experience total = %d, want %d", tc.cmd, got, tc.want)
+		}
+		if got := storedResult(t, srv, c, "data get entity @s XpTotal"); got != strconv.Itoa(int(tc.want)) {
+			t.Errorf("after %q, XpTotal = %s, want %d", tc.cmd, got, tc.want)
+		}
+	}
+}
+
 // TestExperienceResults checks the values /experience answers.
 // vanilla: ExperienceCommand.queryExperience, addExperience, setExperience
 func TestExperienceResults(t *testing.T) {

@@ -309,11 +309,9 @@ func GiveExperiencePoints(v *player.Vitals, amount int) *LevelUp {
 	var levelUp *LevelUp
 	v.Score += int32(amount)
 	v.ExperienceProgress += float32(amount) / float32(XpNeededForNextLevel(v.ExperienceLevel))
-	if v.ExperienceTotal+amount < 0 {
-		v.ExperienceTotal = 0
-	} else {
-		v.ExperienceTotal += amount
-	}
+	// The sum wraps as a Java int before the clamp, so crossing the signed
+	// 32-bit limit stores zero.
+	v.ExperienceTotal = int(max(int32(v.ExperienceTotal)+int32(amount), 0))
 	for v.ExperienceProgress < 0 {
 		// The overshoot below empty is worth that fraction of the level just
 		// left; the level is read before the one handed back is taken.
