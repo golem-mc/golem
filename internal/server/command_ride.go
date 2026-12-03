@@ -154,11 +154,22 @@ func (e *entitySnapshot) HasIndirectPassenger(other command.Entity) bool {
 	return walk(ent.mob)
 }
 
+// vehicleCanSerialize reports whether vanilla's EntityType.canSerialize is true
+// for typ; Entity.startRiding refuses vehicles marked noSave() on the server.
+// vanilla: EntityTypes (LEASH_KNOT, LIGHTNING_BOLT, FISHING_BOBBER, PLAYER), Entity.startRiding
+func vehicleCanSerialize(typ string) bool {
+	switch typ {
+	case knotEntityID, boltEntityID, bobberEntityID, "minecraft:player":
+		return false
+	}
+	return true
+}
+
 // StartRiding seats a mob on a boat, a minecart or another mob; other
 // vehicles are refused. vanilla: Entity.startRiding
 func (e *entitySnapshot) StartRiding(vehicle command.Entity) bool {
 	snap, ok := vehicle.(*entitySnapshot)
-	if !ok {
+	if !ok || !vehicleCanSerialize(snap.typ) {
 		return false
 	}
 	if f, ok := e.ref.(*fixtureEntity); ok {
@@ -209,7 +220,7 @@ func (s *Server) mountMobOnBoat(ent *mobEntity, it *boatEntity) bool {
 // vanilla: Entity.teleportCrossDimension
 func (s *Server) seatMobOnBoat(ent *mobEntity, it *boatEntity, sendEvent bool) bool {
 	s.mobsMu.Lock()
-	if ent.vehicle != nil || !ent.mob.Alive() || !ent.mob.CanRide() {
+	if ent.vehicle != nil || !ent.mob.Alive() {
 		s.mobsMu.Unlock()
 		return false
 	}
@@ -273,7 +284,7 @@ func (s *Server) mountMobOnMob(ent, mount *mobEntity) bool {
 	s.mobsMu.Lock()
 	m, veh := ent.mob, mount.mob
 	if ent == mount || ent.vehicle != nil || m.Vehicle != nil || !m.Alive() || !veh.Alive() ||
-		ent.rider != nil || len(ent.extra) > 0 || ent.w != mount.w || veh.RootVehicle() == m || !m.CanRide() {
+		ent.rider != nil || len(ent.extra) > 0 || ent.w != mount.w || veh.RootVehicle() == m {
 		s.mobsMu.Unlock()
 		return false
 	}

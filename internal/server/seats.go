@@ -809,7 +809,7 @@ func (s *Server) stopFixtureRiding(ent *fixtureEntity) { s.releaseFixtureRider(e
 // vanilla: Entity.startRiding, Mob.startRiding
 func (s *Server) mountMobOnFixture(ent *mobEntity, f *fixtureEntity) bool {
 	s.mobsMu.Lock()
-	if ent.seated() || !ent.mob.Alive() || !ent.mob.CanRide() || len(ent.mob.Passengers) > 0 {
+	if ent.seated() || !ent.mob.Alive() || len(ent.mob.Passengers) > 0 {
 		s.mobsMu.Unlock()
 		s.dropEmptyHost(f)
 		return false

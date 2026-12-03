@@ -1927,7 +1927,9 @@ func (ws worldScope) SummonSaved(name string, x, y, z float64, tag nbt.Compound)
 	if err != nil {
 		return 0, uuid.Nil, err
 	}
-	ws.standRiders(identity, x, y, z, tag, riders)
+	if vehicleCanSerialize(name) {
+		ws.standRiders(identity, x, y, z, tag, riders)
+	}
 	ws.logSummon("saved kind summoned", "name", name, "x", x, "y", y, "z", z)
 	return id, identity, nil
 }

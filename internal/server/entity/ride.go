@@ -58,9 +58,6 @@ const (
 // shown standing where it arrived. The list order is Set Passengers' order.
 // vanilla: Entity.startRiding
 func Ride(vehicle, passenger *Mob) {
-	if !passenger.CanRide() {
-		return
-	}
 	passenger.Vehicle = vehicle
 	passenger.Carrier = uuid.Nil
 	passenger.StartRiding()
