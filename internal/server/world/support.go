@@ -1002,7 +1002,7 @@ func (p *Physics) removeWithDrop(x, y, z int32, state uint16, changes *[]BlockCh
 	p.w.RemoveBlockEntity(x, y, z)
 	*changes = append(*changes, physicsChange(x, y, z, state, leave))
 	p.redstoneAfterRemoval(x, y, z, state, false, false, changes)
-	p.neighborUpdate(x, y, z, state, leave, changes)
+	p.neighborUpdate(x, y, z, state, leave, changes, wakeWithShapePass)
 	// vanilla: Level.setBlock — the old state's updateIndirectNeighbourShapes
 	// runs before the neighbour shape pass; only redstone wire overrides it,
 	// for the wires a step above or below its connected sides.

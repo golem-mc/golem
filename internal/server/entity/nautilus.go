@@ -233,12 +233,12 @@ func (m *Mob) nautilusMoveControl(w World) {
 	m.nautilus.speed, m.nautilus.up = m.smoothSwimMoveControl(w, float64(float32(0.011)), 0)
 }
 
-func (m *Mob) nautilusTravel(w World) {
+func (m *Mob) nautilusTravel(w World, scan *contactScan) {
 	speed := m.nautilus.speed
 	if m.NoAI {
 		speed = 0
 	}
-	m.smoothSwimTravel(w, speed, m.nautilus.up)
+	m.smoothSwimTravel(w, scan, speed, m.nautilus.up)
 }
 
 // NautilusJump starts the client-simulated dash; the client supplies its impulse.

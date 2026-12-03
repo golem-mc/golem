@@ -98,7 +98,7 @@ func TestFillFromProtoMatchesSetBlock(t *testing.T) {
 			if tc.proto == dense && (shapeSections == 0 || uniformShapes == 0) {
 				t.Errorf("keepAir %v: shape counts %d sections, %d uniform; want both positive", keepAir, shapeSections, uniformShapes)
 			}
-			if got.lightDirty != want.lightDirty || got.lightOverflow != want.lightOverflow {
+			if got.lightDirty != want.lightDirty || got.lightBands != want.lightBands || got.lightOverflow != want.lightOverflow {
 				t.Errorf("%s keepAir %v: light marks differ", tc.name, keepAir)
 			}
 			if tc.proto == sparse {
@@ -113,6 +113,42 @@ func TestFillFromProtoMatchesSetBlock(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestFillFromProtoKeepsOverflowMarksAfterPartialRelight(t *testing.T) {
+	t.Parallel()
+	c := newChunk(0, 0)
+	stone := registry.BlockStone.DefaultState()
+	for i := range int32(maxLightCells + 1) {
+		c.SetBlock(i%sectionSize, worldMinY+i/(sectionSize*sectionSize), i/sectionSize%sectionSize, stone)
+	}
+
+	// Clearing one column frees sparse capacity while other columns still overflow.
+	c.lightDirty[1] &^= 1
+	c.dropLightCells(1, 1, 0, 0)
+	if !c.lightOverflow || len(c.lightCells) >= maxLightCells {
+		t.Fatal("expected overflow with room in the sparse list")
+	}
+	cells := slices.Clone(c.lightCells)
+	dirty := c.lightDirty
+
+	const y = worldMinY + sectionSize
+	proto := terrain.NewProtoChunk(y, sectionSize, terrain.Stone)
+	proto.Set(0, y, 0, terrain.Stone) // Already dirty column in a new band.
+	proto.Set(1, y, 0, terrain.Stone) // Clean column in the same band.
+	var states [256]uint16
+	states[terrain.Stone] = stone
+	c.fillFromProto(proto, &states, true)
+
+	// Ordinary writes must still mark new bands while the sparse list is capped.
+	c.SetBlock(0, y+sectionSize, 0, stone)
+	dirty[1] |= 1
+	if c.lightDirty != dirty || c.lightBands != 0b1110 || !c.lightOverflow {
+		t.Fatalf("overflow marks: columns %x, bands %b, overflow %v", c.lightDirty, c.lightBands, c.lightOverflow)
+	}
+	if !slices.Equal(c.lightCells, cells) {
+		t.Fatal("light cells were recorded after overflow")
 	}
 }
 

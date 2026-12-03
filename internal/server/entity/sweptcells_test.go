@@ -2,7 +2,10 @@ package entity
 
 import (
 	"maps"
+	"slices"
 	"testing"
+
+	"github.com/golem-mc/golem/registry"
 )
 
 // A box moving 3 blocks along -x yields each cell between its start and end
@@ -85,5 +88,62 @@ func TestSweptCellsMatchVanilla(t *testing.T) {
 		if !maps.Equal(got, tc.want) {
 			t.Errorf("%s: cells = %v, want %v", tc.name, got, tc.want)
 		}
+	}
+}
+
+type insideReadWorld struct {
+	testWorld
+	reads [][3]int32
+}
+
+func (w *insideReadWorld) BlockAt(x, y, z int32) uint16 {
+	w.reads = append(w.reads, [3]int32{x, y, z})
+	return w.testWorld.BlockAt(x, y, z)
+}
+
+func TestWalkInsideStationary(t *testing.T) {
+	const x, y, z = -1.0, 65.0, 1.0
+	moves := []bodyMove{{fx: x, fy: y, fz: z, tx: x, ty: y, tz: z, axisSplit: true}}
+	rel := AABB{-.25, -.25, -.25, 1, 1, 1}
+	from := AABB{-1.25, 64.75, .75, 0, 66, 2}
+	// The box touches the next cells on all three axes. The shave excludes
+	// those cells from BlockPos.betweenClosed but leaves the visitor's box intact.
+	reads := [][3]int32{
+		{-2, 64, 0}, {-1, 64, 0}, {-2, 65, 0}, {-1, 65, 0},
+		{-2, 64, 1}, {-1, 64, 1}, {-2, 65, 1}, {-1, 65, 1},
+	}
+	visits := [][3]int32{reads[0], reads[2], reads[3], reads[5], reads[6], reads[7]}
+	world := newTestWorld()
+	stone := registry.BlockStone.DefaultState()
+	for _, pos := range visits {
+		world.set(pos[0], pos[1], pos[2], stone)
+	}
+
+	for _, tc := range []struct {
+		name            string
+		wantReadCount   int
+		wantVisitCount  int
+		stopAfterVisits int
+	}{
+		{name: "all cells", wantReadCount: len(reads), wantVisitCount: len(visits)},
+		{name: "early stop", wantReadCount: 3, wantVisitCount: 2, stopAfterVisits: 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := &insideReadWorld{testWorld: world}
+			var got [][3]int32
+			walkInside(w, moves, rel, func(x, y, z int32, state uint16, step int, box AABB, dx, dy, dz float64) bool {
+				got = append(got, [3]int32{x, y, z})
+				if state != stone || step != 0 || box != from || dx != 0 || dy != 0 || dz != 0 {
+					t.Errorf("cell (%d, %d, %d): state %d, step %d, box %+v, travel (%g, %g, %g)", x, y, z, state, step, box, dx, dy, dz)
+				}
+				return len(got) != tc.stopAfterVisits
+			})
+			if want := reads[:tc.wantReadCount]; !slices.Equal(w.reads, want) {
+				t.Errorf("reads = %v, want %v", w.reads, want)
+			}
+			if want := visits[:tc.wantVisitCount]; !slices.Equal(got, want) {
+				t.Errorf("visits = %v, want %v", got, want)
+			}
+		})
 	}
 }

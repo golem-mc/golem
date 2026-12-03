@@ -20,9 +20,10 @@ func BenchmarkMobDaylightBurn(b *testing.B) {
 			w.set(0, 64, 0, tc.block.DefaultState())
 			z := hunter()
 			z.updateMobFluids(&w)
+			var scan contactScan
 			b.ReportAllocs()
 			for b.Loop() {
-				z.burnStep(&w, nil)
+				z.burnStep(&w, &scan, nil)
 			}
 		})
 	}

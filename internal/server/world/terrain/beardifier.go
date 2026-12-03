@@ -111,33 +111,137 @@ func (beardifierSampler) Sample(c *Context, x, y, z int32) float32 {
 	return b.sampleUnchecked(int(x), int(y), int(z))
 }
 
-// SampleVolume is vanilla: Beardifier.sampleVolume.
 func (beardifierSampler) SampleVolume(c *Context, out []float32, v Volume) {
-	for i := range out {
-		out[i] = 0
-	}
+	clear(out)
 	b := c.Beardifier
 	if b == nil {
 		return
 	}
-	a := b.affected
-	if a.MaxX < int(v.MinX) || a.MinX > int(v.BlockX(v.SizeX-1)) || a.MaxY < int(v.MinY) || a.MinY > int(v.BlockY(v.SizeY-1)) ||
-		a.MaxZ < int(v.MinZ) || a.MinZ > int(v.BlockZ(v.SizeZ-1)) {
+	limits := intersectBeardBoxes(b.affected, levelgen.BoundingBox{
+		MinX: int(v.MinX), MinY: int(v.MinY), MinZ: int(v.MinZ),
+		MaxX: int(v.BlockX(v.SizeX - 1)), MaxY: int(v.BlockY(v.SizeY - 1)), MaxZ: int(v.BlockZ(v.SizeZ - 1)),
+	})
+	if limits.MinX > limits.MaxX || limits.MinY > limits.MaxY || limits.MinZ > limits.MaxZ {
 		return
 	}
-	floorDiv := func(a, b int) int { return int(math.Floor(float64(a) / float64(b))) }
-	minX := floorDiv(max(0, a.MinX-int(v.MinX)), int(v.StepX))
-	minY := floorDiv(max(0, a.MinY-int(v.MinY)), int(v.StepY))
-	minZ := floorDiv(max(0, a.MinZ-int(v.MinZ)), int(v.StepZ))
-	maxX := min(int(v.SizeX)-1, floorDiv(a.MaxX-int(v.MinX), int(v.StepX)))
-	maxY := min(int(v.SizeY)-1, floorDiv(a.MaxY-int(v.MinY), int(v.StepY)))
-	maxZ := min(int(v.SizeZ)-1, floorDiv(a.MaxZ-int(v.MinZ), int(v.StepZ)))
-	for z := minZ; z <= maxZ; z++ {
-		bz := int(v.BlockZ(int32(z)))
-		for x := minX; x <= maxX; x++ {
-			bx := int(v.BlockX(int32(x)))
-			for y := minY; y <= maxY; y++ {
-				out[v.Index(int32(x), int32(y), int32(z))] = b.sampleUnchecked(bx, int(v.BlockY(int32(y))), bz)
+	// Each cell keeps the float32 addition order of Beardifier.sampleValueUnchecked.
+	for _, r := range b.rigids {
+		addBeardRigid(out, v, limits, r)
+	}
+	for _, j := range b.junctions {
+		addBeardJunction(out, v, limits, j)
+	}
+}
+
+func intersectBeardBoxes(a, b levelgen.BoundingBox) levelgen.BoundingBox {
+	return levelgen.BoundingBox{
+		MinX: max(a.MinX, b.MinX), MinY: max(a.MinY, b.MinY), MinZ: max(a.MinZ, b.MinZ),
+		MaxX: min(a.MaxX, b.MaxX), MaxY: min(a.MaxY, b.MaxY), MaxZ: min(a.MaxZ, b.MaxZ),
+	}
+}
+
+// beardGridBounds clips to the volume's effective block bounds, then rounds
+// inwards so a strided grid only visits points inside the kernel.
+func beardGridBounds(v Volume, limits, box levelgen.BoundingBox) (levelgen.BoundingBox, bool) {
+	a := intersectBeardBoxes(limits, box)
+	if a.MinX > a.MaxX || a.MinY > a.MaxY || a.MinZ > a.MaxZ {
+		return levelgen.BoundingBox{}, false
+	}
+	sx, sy, sz := int(v.StepX), int(v.StepY), int(v.StepZ)
+	x, y, z := int(v.MinX), int(v.MinY), int(v.MinZ)
+	grid := levelgen.BoundingBox{
+		MinX: (a.MinX - x + sx - 1) / sx, MinY: (a.MinY - y + sy - 1) / sy, MinZ: (a.MinZ - z + sz - 1) / sz,
+		MaxX: (a.MaxX - x) / sx, MaxY: (a.MaxY - y) / sy, MaxZ: (a.MaxZ - z) / sz,
+	}
+	return grid, grid.MinX <= grid.MaxX && grid.MinY <= grid.MaxY && grid.MinZ <= grid.MaxZ
+}
+
+func addBeardRigid(out []float32, v Volume, limits levelgen.BoundingBox, r levelgen.BeardRigid) {
+	box := r.Box
+	groundY := box.MinY + r.GroundLevelDelta
+	// Rigid X/Z distances are nonnegative. The kernel ends at +11 and
+	// buryContribution is already zero at a distance of 6.
+	const reach = beardKernelRadius - 1
+	radius := reach
+	var lowY, highY int
+	switch r.Adjustment {
+	case levelgen.AdjustBury:
+		radius = 5
+		lowY, highY = groundY-11, groundY+11
+	case levelgen.AdjustBeardThin:
+		lowY, highY = groundY-beardKernelRadius, groundY+reach
+	case levelgen.AdjustBeardBox:
+		lowY, highY = groundY-reach, box.MaxY+reach
+	case levelgen.AdjustEncapsulate:
+		lowY, highY = box.MinY-reach, box.MaxY+reach
+	default:
+		return
+	}
+	g, ok := beardGridBounds(v, limits, levelgen.BoundingBox{
+		MinX: box.MinX - radius, MinY: lowY, MinZ: box.MinZ - radius,
+		MaxX: box.MaxX + radius, MaxY: highY, MaxZ: box.MaxZ + radius,
+	})
+	if !ok {
+		return
+	}
+	firstY, stepY := int(v.BlockY(int32(g.MinY))), int(v.StepY)
+	for z := int32(g.MinZ); z <= int32(g.MaxZ); z++ {
+		bz := int(v.BlockZ(z))
+		dz := max(0, box.MinZ-bz, bz-box.MaxZ)
+		for x := int32(g.MinX); x <= int32(g.MaxX); x++ {
+			bx := int(v.BlockX(x))
+			dx := max(0, box.MinX-bx, bx-box.MaxX)
+			start := v.Index(x, int32(g.MinY), z)
+			column := out[start : start+int32(g.MaxY-g.MinY+1)]
+			by := firstY
+			switch r.Adjustment {
+			case levelgen.AdjustBury:
+				for i := range column {
+					column[i] += buryContribution(float32(dx), float32(by-groundY)/2, float32(dz))
+					by += stepY
+				}
+			case levelgen.AdjustBeardThin:
+				for i := range column {
+					column[i] += float32(beardContributionSameY(dx, by-groundY, dz) * 0.8)
+					by += stepY
+				}
+			case levelgen.AdjustBeardBox:
+				for i := range column {
+					dy := max(0, groundY-by, by-box.MaxY)
+					column[i] += float32(beardContribution(dx, dy, dz, by-groundY) * 0.8)
+					by += stepY
+				}
+			case levelgen.AdjustEncapsulate:
+				for i := range column {
+					dy := max(0, box.MinY-by, by-box.MaxY)
+					column[i] += float32(buryContribution(float32(dx)/2, float32(dy)/2, float32(dz)/2) * 0.8)
+					by += stepY
+				}
+			}
+		}
+	}
+}
+
+func addBeardJunction(out []float32, v Volume, limits levelgen.BoundingBox, j levelgen.BeardJunction) {
+	const low, high = beardKernelRadius, beardKernelRadius - 1
+	g, ok := beardGridBounds(v, limits, levelgen.BoundingBox{
+		MinX: j.X - low, MinY: j.GroundY - low, MinZ: j.Z - low,
+		MaxX: j.X + high, MaxY: j.GroundY + high, MaxZ: j.Z + high,
+	})
+	if !ok {
+		return
+	}
+	firstDY, stepY := int(v.BlockY(int32(g.MinY)))-j.GroundY, int(v.StepY)
+	for z := int32(g.MinZ); z <= int32(g.MaxZ); z++ {
+		dz := int(v.BlockZ(z)) - j.Z
+		for x := int32(g.MinX); x <= int32(g.MaxX); x++ {
+			dx := int(v.BlockX(x)) - j.X
+			start := v.Index(x, int32(g.MinY), z)
+			column := out[start : start+int32(g.MaxY-g.MinY+1)]
+			dy := firstDY
+			for i := range column {
+				column[i] += float32(beardContributionSameY(dx, dy, dz) * 0.4)
+				dy += stepY
 			}
 		}
 	}

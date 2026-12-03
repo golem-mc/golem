@@ -1044,7 +1044,7 @@ const (
 
 // burnStep may ignite an undead mob or wear down its sun protection.
 // vanilla: Mob.isSunBurnTick, Mob.burnUndead
-func (m *Mob) burnStep(w World, events []MobEvent) []MobEvent {
+func (m *Mob) burnStep(w World, scan *contactScan, events []MobEvent) []MobEvent {
 	if !w.MonstersBurn() {
 		return events
 	}
@@ -1055,7 +1055,8 @@ func (m *Mob) burnStep(w World, events []MobEvent) []MobEvent {
 	if brightness <= 0.5 || float32(m.Rand.Float64())*30 >= (brightness-0.4)*2 {
 		return events
 	}
-	if m.InWater() || m.inRain(w) || m.wasInPowderSnow || m.inPowderSnow(w) || !canSeeSkyAt(w, x, y, z) {
+	if m.InWater() || m.inRain(w) || m.wasInPowderSnow ||
+		(m.touches(w, scan, contactPowderSnow) && m.inPowderSnow(w)) || !canSeeSkyAt(w, x, y, z) {
 		return events
 	}
 	// vanilla: Mob.burnUndead's sun blocker — a damageable head piece takes

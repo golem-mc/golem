@@ -213,7 +213,7 @@ func (m *Mob) parrotMoveStep(t *tickView, events []MobEvent) []MobEvent {
 	m.SetMetadataNoGravity(false)
 	m.flyBabyControl(&m.navOf().nav)
 	fromX, fromY, fromZ := m.X, m.Y, m.Z
-	events = m.step(t.w, events)
+	events = m.step(t.w, &t.contacts, events)
 	// vanilla: Parrot.playStepSound
 	events = m.stepSoundStep(t.w, m.X-fromX, m.Y-fromY, m.Z-fromZ, events)
 	if !m.OnGround && m.VY < 0 {

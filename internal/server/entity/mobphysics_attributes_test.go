@@ -35,7 +35,7 @@ func TestMobAirTravelAttributes(t *testing.T) {
 			m.attrs.SetBase(registry.AttributeAirDragModifier, tc.drag)
 			m.OnGround = tc.ground
 			m.VX = 1
-			m.step(w, nil)
+			m.step(w, nil, nil)
 			if math.Abs(m.VX-tc.wantX) > 1e-6 || math.Abs(m.VY-tc.wantY) > 1e-6 {
 				t.Fatalf("velocity=(%g,%g), want (%g,%g)", m.VX, m.VY, tc.wantX, tc.wantY)
 			}

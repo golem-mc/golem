@@ -21,6 +21,9 @@ type lightCell struct{ x, y, z int32 }
 // world's bottom.
 func (c *Chunk) markLightCell(x, y, z int32) {
 	c.lightBands |= 1 << (y/sectionSize + 1)
+	if c.lightOverflow {
+		return
+	}
 	cell := uint32(x) | uint32(z)<<4 | uint32(y)<<8
 	// vanilla: LightEngine.checkBlock queues each position once. Bound the
 	// search so marking distinct cells stays cheap.

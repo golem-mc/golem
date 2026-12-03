@@ -181,7 +181,7 @@ func (m *Mob) seatedTravel() {
 // travel (the water branch for a body in fluid, the air's otherwise), with
 // friction after the move. Landing on a floor spends the fall; rising
 // forgets it.
-func (m *Mob) step(w World, events []MobEvent) []MobEvent {
+func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 	if m.Type == TypeTadpole && !m.InWater() {
 		events = m.fishFlop(events)
 	}
@@ -212,7 +212,7 @@ func (m *Mob) step(w World, events []MobEvent) []MobEvent {
 	// the water and lava branches are in mobfluids.go.
 	inFluid := (m.InWater() || m.InLava()) && !m.standsOnFluid(w)
 	if inFluid {
-		m.travelInFluid(w)
+		m.travelInFluid(w, scan)
 	} else if m.walk.speed > 0 {
 		// moveRelative: the wanted direction at the move control's pace, through
 		// getFrictionInfluencedSpeed, which leaves it whole on 0.6 friction and
@@ -247,7 +247,7 @@ func (m *Mob) step(w World, events []MobEvent) []MobEvent {
 			}
 		}
 
-		m.move(w, m.VX, m.VY, m.VZ)
+		m.move(w, scan, m.VX, m.VY, m.VZ)
 
 		// The climb: against a wall or jumping while climbing (or a walker
 		// that was in powder snow), the vertical velocity becomes 0.2 before
@@ -364,7 +364,7 @@ func (m *Mob) step(w World, events []MobEvent) []MobEvent {
 // move advances the mob by the velocity as far as blocks allow, vertical
 // axis first, then horizontal with the step-up retry. It leaves
 // horizontalCollision set for the spider's climbing.
-func (m *Mob) move(w World, dx, dy, dz float64) {
+func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) {
 	m.justLanded = false
 	m.bounced, m.bouncedOff = false, false
 	m.horizontalCollision = false
@@ -433,7 +433,7 @@ func (m *Mob) move(w World, dx, dy, dz float64) {
 	}
 	m.VX *= f
 	m.VZ *= f
-	m.stuck = m.stuckInBlocks(w)
+	m.stuck = m.stuckInBlocks(w, scan)
 }
 
 const honeySlideSound = registry.SoundBlockHoneyBlockSlide
@@ -473,9 +473,12 @@ const effectWeaving = registry.MobEffectWeaving
 // stuckInBlocks is the stuck multiplier of the cells in the box. A spider
 // ignores cobweb; a fox or bee ignores berry bushes; the wither ignores all.
 // vanilla: Spider.makeStuckInBlock, SweetBerryBushBlock.entityInside
-func (m *Mob) stuckInBlocks(w World) stuckFactor {
+func (m *Mob) stuckInBlocks(w World, scan *contactScan) stuckFactor {
 	if m.Type == TypeWither {
 		return stuckFactor{} // vanilla: WitherBoss.makeStuckInBlock
+	}
+	if scan != nil && !m.touches(w, scan, contactStuck) {
+		return stuckFactor{}
 	}
 	_, weaving := m.effects.Get(effectWeaving)
 	fam := m.family()

@@ -345,6 +345,33 @@ func ExplosionExposure(w BlockReader, minX, minY, minZ, maxX, maxY, maxZ, cx, cy
 	if dx < 0 || dy < 0 || dz < 0 {
 		return 0
 	}
+	if p, ok := w.(*PrefilledBlocks); ok {
+		if p.solidCount == 0 {
+			return 1
+		}
+		endX, endY, endZ := int32(math.Floor(cx)), int32(math.Floor(cy)), int32(math.Floor(cz))
+		if p.solidAt(endX, endY, endZ) && sightEndInterior(cx, cy, cz, endX, endY, endZ) &&
+			max(math.Abs(minX-cx), math.Abs(maxX-cx), math.Abs(minY-cy), math.Abs(maxY-cy),
+				math.Abs(minZ-cz), math.Abs(maxZ-cz)) < sightFastSpan-1 {
+			return 0
+		}
+		lastY := lerp(1, minY, maxY)
+		loY, hiY := min(minY, maxY, lastY, cy), max(minY, maxY, lastY, cy)
+		if hiY-loY <= sightFastSpan {
+			lo, hi := int32(math.Floor(loY)), int32(math.Floor(hiY))
+			// A crossing rounded to t=1 can visit a cell just past the centre.
+			fracY := cy - float64(endY)
+			if fracY <= sightEndMargin {
+				lo = min(lo, endY-1)
+			}
+			if fracY >= 1-sightEndMargin {
+				hi = max(hi, endY+1)
+			}
+			if !p.hasSolidInY(lo, hi) {
+				return 1
+			}
+		}
+	}
 	// The half-division remainder of the X and Z samplings, the
 	// (1 - floor(1/d) * d) / 2 the vanilla walk nudges its samples by.
 	offX := (1 - math.Floor(1/dx)*dx) / 2
@@ -371,19 +398,39 @@ func lerp(f, low, high float64) float64 {
 	return low + f*(high-low)
 }
 
+// For up to 4096 crossings, rounding in the accumulated t values moves a
+// crossing by less than 10⁻⁷ blocks. Keep near-face endpoints on the full walk.
+const (
+	sightFastSpan  = 4096
+	sightEndMargin = 1e-7
+)
+
+func sightEndInterior(x, y, z float64, cx, cy, cz int32) bool {
+	fx, fy, fz := x-float64(cx), y-float64(cy), z-float64(cz)
+	return min(fx, fy, fz) > sightEndMargin && max(fx, fy, fz) < 1-sightEndMargin
+}
+
 // sightBlocked walks the segment cell by cell (3D voxel traversal) and
 // reports whether any cell, start and end included, holds a collision
 // shape. Exact for full blocks; a shape reaching half the cell (a slab)
 // blocks its whole cell, and a lower plate (carpet, lily pad) lets the ray through.
 func sightBlocked(w BlockReader, x0, y0, z0, x1, y1, z1 float64) bool {
 	p, _ := w.(*PrefilledBlocks)
-	cx, cy, cz := int32(math.Floor(x0)), int32(math.Floor(y0)), int32(math.Floor(z0))
+	floorX, floorY, floorZ := math.Floor(x0), math.Floor(y0), math.Floor(z0)
+	cx, cy, cz := int32(floorX), int32(floorY), int32(floorZ)
 	endX, endY, endZ := int32(math.Floor(x1)), int32(math.Floor(y1)), int32(math.Floor(z1))
 	dx, dy, dz := x1-x0, y1-y0, z1-z0
 	stepX, stepY, stepZ := sign(dx), sign(dy), sign(dz)
-	tMaxX, tDeltaX := raySpan(x0, dx)
-	tMaxY, tDeltaY := raySpan(y0, dy)
-	tMaxZ, tDeltaZ := raySpan(z0, dz)
+	tMaxX, tDeltaX := raySpan(x0, floorX, dx)
+	tMaxY, tDeltaY := raySpan(y0, floorY, dy)
+	tMaxZ, tDeltaZ := raySpan(z0, floorZ, dz)
+	if p != nil && p.containsCell(cx, cy, cz) && p.containsCell(endX, endY, endZ) &&
+		max(p.sx, p.sy, p.sz) <= sightFastSpan && sightEndInterior(x1, y1, z1, endX, endY, endZ) {
+		strideX, strideZ := int(stepX), int(stepZ)*int(p.sx)
+		strideY := int(stepY) * int(p.sx) * int(p.sz)
+		return sightBlockedPrefilled(p.solid, p.cellIndex(cx, cy, cz), p.cellIndex(endX, endY, endZ),
+			strideX, strideY, strideZ, tMaxX, tMaxY, tMaxZ, tDeltaX, tDeltaY, tDeltaZ)
+	}
 	for {
 		var solid bool
 		if p != nil {
@@ -420,6 +467,28 @@ func sightBlocked(w BlockReader, x0, y0, z0, x1, y1, z1 float64) bool {
 	}
 }
 
+// Both endpoints are inside the grid, and the walk reaches the end cell
+// before any axis can cross its far face.
+func sightBlockedPrefilled(solid []bool, idx, end, stepX, stepY, stepZ int, tx, ty, tz, dx, dy, dz float64) bool {
+	for idx != end {
+		if solid[idx] {
+			return true
+		}
+		switch {
+		case tx <= ty && tx <= tz:
+			idx += stepX
+			tx += dx
+		case ty <= tz:
+			idx += stepY
+			ty += dy
+		default:
+			idx += stepZ
+			tz += dz
+		}
+	}
+	return solid[end]
+}
+
 // sign is the ray walk's step direction: toward the negative for a
 // negative component, toward the positive otherwise.
 func sign(v float64) int32 {
@@ -432,15 +501,15 @@ func sign(v float64) int32 {
 // raySpan returns, for one axis, the unit-segment t of the first cell-wall
 // crossing and the spacing of later ones; an axis without movement never
 // crosses.
-func raySpan(from, delta float64) (tMax, tDelta float64) {
+func raySpan(from, cell, delta float64) (tMax, tDelta float64) {
 	if delta == 0 {
 		return math.Inf(1), math.Inf(1)
 	}
 	if delta > 0 {
-		first := (math.Floor(from) + 1 - from) / delta
+		first := (cell + 1 - from) / delta
 		return first, 1 / delta
 	}
-	first := (from - math.Floor(from)) / -delta
+	first := (from - cell) / -delta
 	return first, 1 / -delta
 }
 

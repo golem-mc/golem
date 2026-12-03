@@ -134,19 +134,28 @@ func playerBlockDangerous(state uint16) bool {
 	}
 }
 
-// bedFloorHeight is how far above a cell's floor feet rest: a non-empty
-// collision's top; for an empty cell over a shape at least a block tall,
-// that top minus one; otherwise no floor. Per-state collision puts a bed's
-// sleeper at 9/16.
+// bedFloorHeight is the feet's offset from the cell bottom. A floor below
+// can only support the exit if it reaches into or up to the cell.
 // vanilla: BlockGetter.getBlockFloorHeight
 func bedFloorHeight(w BedWorld, x, y, z int32) float64 {
-	if h := world.CollisionTop(w.BlockAt(x, y, z)); h > 0 {
+	if h := bedFloorTop(w.BlockAt(x, y, z)); h > 0 {
 		return h
 	}
-	if h := world.CollisionTop(w.BlockAt(x, y-1, z)); h >= 1 {
+	if h := bedFloorTop(w.BlockAt(x, y-1, z)); h >= 1 {
 		return h - 1
 	}
 	return math.Inf(-1)
+}
+
+// The floor probe filters shapes before safeStandUp checks the full body
+// against the real block geometry.
+// vanilla: DismountHelper.nonClimbableShape
+func bedFloorTop(state uint16) float64 {
+	b := registry.BlockOf(state)
+	if b.InTag(climbableBlocks) || trapdoorBlocks[b] && registry.StateBool(state, registry.PropOpen) {
+		return 0
+	}
+	return world.CollisionTop(state)
 }
 
 // facingAngle reports whether dir points along yaw, using vanilla's sine

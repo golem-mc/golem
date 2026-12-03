@@ -19,6 +19,7 @@ const (
 	contactCrop       // rules.IsTrampledCrop's blocks
 	contactBubbleColumn
 	contactBerryBush
+	contactStuck
 )
 
 // contactOf is, per block, the contact kinds any of its states has. It is
@@ -36,6 +37,7 @@ var contactOf = func() *[registry.BlockCount]contactSet {
 		}{
 			{contactCactus, rules.IsCactus},
 			{contactBerryBush, rules.IsSweetBerryBush},
+			{contactStuck, func(s uint16) bool { _, _, _, ok := rules.StuckMultiplier(s, true, false); return ok }},
 			{contactLavaCauldron, rules.IsLavaCauldron},
 			{contactPowderSnow, rules.IsPowderSnow},
 			{contactLayeredCauldron, rules.IsLayeredCauldron},

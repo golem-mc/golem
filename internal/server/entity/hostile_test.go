@@ -199,7 +199,7 @@ func TestDaylightRollIsConsumedWhenIgnitionIsSuppressed(t *testing.T) {
 				t.Fatalf("fixture roll %v would miss in full daylight", roll)
 			}
 
-			z.burnStep(w, nil)
+			z.burnStep(w, new(contactScan), nil)
 			if z.FireTicks != 0 {
 				t.Errorf("zombie ignited for %d ticks", z.FireTicks)
 			}
