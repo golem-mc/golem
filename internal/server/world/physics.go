@@ -1012,7 +1012,7 @@ func (p *Physics) NotifyPlacedWake(x, y, z int32, oldState uint16) ([]BlockChang
 		p.containerRemoved(x, y, z, oldState, newState)
 	}
 	p.updateAsNeighbor(x, y, z, &changes, true, oldState, newState, [3]int32{})
-	p.wakeAround(x, y, z, newState, newState, &changes)
+	p.wakeAround(x, y, z, newState, newState, &changes, wakeWithShapePass)
 	effects, primes := p.takeWake()
 	return changes, effects, primes
 }
@@ -1031,9 +1031,9 @@ func (p *Physics) notifyChanged(x, y, z int32, oldState uint16, handNew bool) ([
 	p.physicsAsked = nil
 	if handNew {
 		p.updateAsNeighbor(x, y, z, &changes, true, oldState, newState, [3]int32{})
-		p.wakeNeighbors(x, y, z, newState, newState, &changes)
+		p.wakeNeighbors(x, y, z, newState, newState, &changes, wakeWithShapePass)
 	} else {
-		p.neighborUpdate(x, y, z, oldState, newState, &changes)
+		p.neighborUpdate(x, y, z, oldState, newState, &changes, wakeWithShapePass)
 	}
 	p.blockAnalogOutputChanged(x, y, z)
 	p.shapePass(x, y, z, oldState, newState, &changes)
@@ -1054,8 +1054,8 @@ func (p *Physics) shapePass(x, y, z int32, oldState, newState uint16, changes *[
 // wakeAround tells the six neighbours of a block set at the position, then
 // the comparators reading it.
 // vanilla: ServerLevel.updateNeighboursOnBlockSet
-func (p *Physics) wakeAround(x, y, z int32, old, changed uint16, changes *[]BlockChange) {
-	p.wakeNeighbors(x, y, z, old, changed, changes)
+func (p *Physics) wakeAround(x, y, z int32, old, changed uint16, changes *[]BlockChange, mode neighborUpdateMode) {
+	p.wakeNeighbors(x, y, z, old, changed, changes, mode)
 	p.blockAnalogOutputChanged(x, y, z)
 }
 
@@ -1068,7 +1068,7 @@ func (p *Physics) NotifyNeighbours(x, y, z int32, oldState uint16) ([]BlockChang
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	var changes []BlockChange
-	p.wakeAround(x, y, z, oldState, p.w.BlockAt(x, y, z), &changes)
+	p.wakeAround(x, y, z, oldState, p.w.BlockAt(x, y, z), &changes, combinedUpdate)
 	effects, primes := p.takeWake()
 	return changes, effects, primes
 }
@@ -1703,16 +1703,14 @@ func (p *Physics) hasTickDueAt(pos blockKey, block registry.Block, due int64) bo
 	return ok && booked == due
 }
 
-// set writes a block, records the change and runs the position's neighbour
-// update, so physics' own changes get the server's treatment: water a fall
-// opened flows, a torch the flow stranded breaks. It reports whether the
-// write changed a loaded cell.
-func (p *Physics) set(x, y, z int32, state uint16, changes *[]BlockChange) bool {
+// setBeforeShapes writes a block and wakes its neighbours. The caller runs
+// the shape pass when the write changes a loaded cell.
+func (p *Physics) setBeforeShapes(x, y, z int32, state uint16, changes *[]BlockChange) bool {
 	old, ok := p.setPlaced(x, y, z, state, changes)
 	if !ok {
 		return false
 	}
-	p.wakeNeighbors(x, y, z, old, state, changes)
+	p.wakeNeighbors(x, y, z, old, state, changes, wakeWithShapePass)
 	return true
 }
 
@@ -1738,11 +1736,10 @@ func (p *Physics) setPlacedShaped(x, y, z int32, state uint16, changes *[]BlockC
 	}
 }
 
-// setShaped is set plus the shape pass a setBlock without flag 16 runs after
-// the neighbour update, which is how an observer watching the cell hears it. An
-// unchanged cell runs no pass, the gate Level.setBlock's passes sit behind.
+// setShaped runs the neighbour update before the shape pass, which is how an
+// observer watching the cell hears the write. An unchanged cell runs no pass.
 func (p *Physics) setShaped(x, y, z int32, state uint16, changes *[]BlockChange) {
-	if p.set(x, y, z, state, changes) {
+	if p.setBeforeShapes(x, y, z, state, changes) {
 		p.shapeUpdateNeighbors(x, y, z, changes)
 	}
 }
@@ -1796,14 +1793,15 @@ func (p *Physics) setClientMoved(x, y, z int32, state uint16, changes *[]BlockCh
 	*changes = append(*changes, physicsChange(x, y, z, old, state))
 }
 
-// setMoved is set for a piston move's own write that wakes its neighbours.
+// setMoved is a piston move's write that wakes the changed cell and its
+// neighbours before the caller runs the shape pass.
 func (p *Physics) setMoved(x, y, z int32, state uint16, changes *[]BlockChange) {
 	old, ok := p.w.SwapBlock(x, y, z, state)
 	if !ok {
 		return
 	}
 	*changes = append(*changes, physicsChange(x, y, z, old, state))
-	p.neighborUpdate(x, y, z, old, state, changes)
+	p.neighborUpdate(x, y, z, old, state, changes, wakeWithShapePass)
 }
 
 // DefaultMaxChainedNeighborUpdates is max-chained-neighbor-updates' default.
@@ -1863,21 +1861,23 @@ func (p *Physics) chainReset() {
 // tick, a fall, a fire visit, a leaf distance tick), never both. The position's
 // new state is passed along because a leaf's updateShape reads the changed
 // block's state, not only that it changed.
-func (p *Physics) neighborUpdate(x, y, z int32, old, changed uint16, changes *[]BlockChange) {
+func (p *Physics) neighborUpdate(x, y, z int32, old, changed uint16, changes *[]BlockChange, mode neighborUpdateMode) {
 	p.chainHold()
 	p.updateAsNeighbor(x, y, z, changes, true, old, changed, [3]int32{})
-	p.wakeNeighbors(x, y, z, old, changed, changes)
+	p.wakeNeighbors(x, y, z, old, changed, changes, mode)
 	p.chainEnd()
 }
 
 // wakeNeighbors gives the six neighbours of a changed block updateNeighborsAt's
-// update: the piece of the full wake the pistons take piecemeal, for writes
-// whose flag wakes neighbours and nothing more.
-func (p *Physics) wakeNeighbors(x, y, z int32, old, changed uint16, changes *[]BlockChange) {
-	p.wakeNeighborsInOrder(x, y, z, old, changed, changes, [6]int{dirDown, dirUp, dirWest, dirEast, dirNorth, dirSouth})
+// update in its default order.
+func (p *Physics) wakeNeighbors(x, y, z int32, old, changed uint16, changes *[]BlockChange, mode neighborUpdateMode) {
+	p.wakeNeighborsInOrder(x, y, z, old, changed, changes, mode, [6]int{dirDown, dirUp, dirWest, dirEast, dirNorth, dirSouth})
 }
 
-func (p *Physics) wakeNeighborsInOrder(x, y, z int32, old, changed uint16, changes *[]BlockChange, order [6]int) {
+func (p *Physics) wakeNeighborsInOrder(x, y, z int32, old, changed uint16, changes *[]BlockChange, mode neighborUpdateMode, order [6]int) {
+	if mode == wakeWithShapePass && p.templateSuppressesShapePass(x, y, z) {
+		mode = combinedUpdate
+	}
 	p.chainHold()
 	listens := p.listens(HookPhysics) // once per fan-out, not per neighbour
 	for _, dir := range order {
@@ -1886,7 +1886,7 @@ func (p *Physics) wakeNeighborsInOrder(x, y, z int32, old, changed uint16, chang
 		if listens && p.physicsVetoed(nx, ny, nz, [3]int32{x, y, z}) {
 			continue
 		}
-		p.updateAsNeighbor(nx, ny, nz, changes, false, old, changed, dirDelta[blocklogic.Opposite(dir)])
+		p.updateAsNeighborParts(nx, ny, nz, changes, false, old, changed, dirDelta[blocklogic.Opposite(dir)], mode)
 	}
 	p.chainEnd()
 }
@@ -1920,7 +1920,7 @@ func ConcretePowderTouchesLiquid(w BlockReader, x, y, z int32) bool {
 
 // updateAsNeighbor gives one position its neighbour update: a fluid schedules
 // its move, a gravity block over air its fall, a fire rebuilds its state, an
-// unsupported block breaks (through set, like any change). placed means the
+// unsupported block breaks. placed means the
 // position itself changed rather than a neighbour, the difference between a
 // placed fire (survival checked, state kept) and one whose neighbour changed
 // (state rebuilt). changed is the state updateShape's argument carries, at the
@@ -1929,18 +1929,28 @@ func ConcretePowderTouchesLiquid(w BlockReader, x, y, z int32) bool {
 // updateShape's direction (snowy dirt and farmland ask for a change from
 // above), zero when the position itself changed.
 func (p *Physics) updateAsNeighbor(x, y, z int32, changes *[]BlockChange, placed bool, old, changed uint16, from [3]int32) {
-	p.updateAsNeighborParts(x, y, z, changes, placed, old, changed, from, true)
+	p.updateAsNeighborParts(x, y, z, changes, placed, old, changed, from, combinedUpdate)
 }
 
-func (p *Physics) updateAsNeighborParts(x, y, z int32, changes *[]BlockChange, placed bool, old, changed uint16, from [3]int32, neighbors bool) {
+type neighborUpdateMode uint8
+
+const (
+	combinedUpdate neighborUpdateMode = iota
+	// The separate direct shape pass reads the current source and books leaf ticks.
+	wakeWithShapePass
+	shapeUpdateOnly
+)
+
+func (p *Physics) updateAsNeighborParts(x, y, z int32, changes *[]BlockChange, placed bool, old, changed uint16, from [3]int32, mode neighborUpdateMode) {
 	if !p.chainStart(x, y, z) {
 		return
 	}
-	p.updateAsNeighborBody(x, y, z, changes, placed, old, changed, from, neighbors)
+	p.updateAsNeighborBody(x, y, z, changes, placed, old, changed, from, mode)
 	p.chainEnd()
 }
 
-func (p *Physics) updateAsNeighborBody(x, y, z int32, changes *[]BlockChange, placed bool, old, changed uint16, from [3]int32, neighbors bool) {
+func (p *Physics) updateAsNeighborBody(x, y, z int32, changes *[]BlockChange, placed bool, old, changed uint16, from [3]int32, mode neighborUpdateMode) {
+	neighbors := mode != shapeUpdateOnly
 	state := p.w.BlockAt(x, y, z)
 	p.bubbleWaterChanged(x, y, z, state)
 	fs := fluidHolding(state)
@@ -2032,15 +2042,9 @@ func (p *Physics) updateAsNeighborBody(x, y, z int32, changes *[]BlockChange, pl
 		return
 	}
 	if block.IsLeaves() {
-		if placed || !neighbors {
-			// LeavesBlock.onPlace does nothing; when neighbors is false
-			// (BlockSetShapes), the direct shape pass right after owns the
-			// distance booking.
-			return
+		if !placed && mode == combinedUpdate {
+			p.leafShapeUpdate(x, y, z, state, changed)
 		}
-		// A waterlogged leaf's fluid visit is booked in the container branch
-		// above, in its own slot.
-		p.leafShapeUpdate(x, y, z, state, changed)
 		return
 	}
 	if isLivingCoral(block) {
@@ -2144,12 +2148,16 @@ func (p *Physics) updateAsNeighborBody(x, y, z int32, changes *[]BlockChange, pl
 	}
 }
 
+func (p *Physics) templateSuppressesShapePass(x, y, z int32) bool {
+	return p.templateShapes && p.templateShapeFinal && p.templateShapePos == (blockKey{x, y, z})
+}
+
 // shapeUpdateNeighbors is a flags-3 setBlock's shape pass after the neighbour
 // update: each neighbour, in UPDATE_SHAPE_ORDER, takes the state it would have
 // now.
 // vanilla: BlockBehaviour.updateNeighbourShapes
 func (p *Physics) shapeUpdateNeighbors(x, y, z int32, changes *[]BlockChange) {
-	if p.templateShapes && p.templateShapeFinal && p.templateShapePos == (blockKey{x, y, z}) {
+	if p.templateSuppressesShapePass(x, y, z) {
 		return
 	}
 	p.chainHold()

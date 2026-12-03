@@ -22,7 +22,7 @@ func BenchmarkWakeNeighborsNoHooks(b *testing.B) {
 	var changes []BlockChange
 	b.ReportAllocs()
 	for b.Loop() {
-		p.wakeNeighbors(8, GroundLevel+1, 8, 0, stone, &changes)
+		p.wakeNeighbors(8, GroundLevel+1, 8, 0, stone, &changes, combinedUpdate)
 		changes = changes[:0]
 	}
 }

@@ -199,7 +199,7 @@ func (p *Physics) placeGrownFeature(key string, structure bool, x, y, z int32, r
 	p.noteGrownCells(leaves, walked, changes)
 	for _, wake := range wakes {
 		c := wake.cell
-		p.neighborUpdate(c.X, c.Y, c.Z, wake.old, c.State, changes)
+		p.neighborUpdate(c.X, c.Y, c.Z, wake.old, c.State, changes, combinedUpdate)
 	}
 	return true
 }

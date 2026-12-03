@@ -52,7 +52,7 @@ func TestPistonMovingLogAwayUpdatesLeafDistance(t *testing.T) {
 	servertest.Setblock(t, actor, 3, 64, 0, "oak_log")
 	servertest.Setblock(t, actor, 3, 65, 0, "oak_leaves[persistent=true,distance=1]")
 	// Clear any distance tick from setup before triggering the piston.
-	servertest.RunTicks(t, srv, 2)
+	servertest.RunTicks(t, srv, 1)
 	servertest.Setblock(t, actor, 0, 64, 0, "redstone_block")
 
 	// Tick 1: piston pushes stone into (3,64,0) and the log to (4,64,0); the

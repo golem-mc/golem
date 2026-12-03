@@ -209,7 +209,7 @@ func (p *Physics) noteGrownCell(pos [3]int32, noted map[[3]int32]bool, changes *
 		return // a leaf outside the loaded chunks never happened
 	}
 	*changes = append(*changes, physicsChange(pos[0], pos[1], pos[2], airState, state))
-	p.neighborUpdate(pos[0], pos[1], pos[2], airState, state, changes)
+	p.neighborUpdate(pos[0], pos[1], pos[2], airState, state, changes, combinedUpdate)
 }
 
 // noteGrownCells records the growth's leaves (placed and rewritten by the
