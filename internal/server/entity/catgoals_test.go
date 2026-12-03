@@ -1,6 +1,8 @@
 package entity
 
 import (
+	"math"
+	"math/rand"
 	"testing"
 )
 
@@ -48,4 +50,48 @@ func TestACatSeatIsAFreeChestALitFurnaceOrABedsFoot(t *testing.T) {
 			t.Errorf("%s: seat = %v, want %v", tc.name, got, tc.want)
 		}
 	}
+}
+
+// catGiftEvents runs giveGift from a fresh cat with a fixed seed and returns
+// the cat's block after the teleport attempt and the gift events.
+func catGiftEvents(t *testing.T, holder *LeashHolder, bodyYaw float32) (*Mob, []MobEvent) {
+	w := newTestWorld()
+	// Both start cells' teleport reach, five blocks either way.
+	floor(w, -5, -5, 11, 5, 63, defaultState(t, "minecraft:stone"))
+	cat := NewMob(TypeCat, 1, 0.5, 64, 0.5, 1)
+	cat.Rand = rand.New(rand.NewSource(3))
+	cat.Yaw = 0
+	cat.look.bodyYaw, cat.look.bodyYawSet = bodyYaw, true
+	if holder != nil {
+		cat.LeashHolderID, cat.leash = holder.EntityID, holder
+	}
+	view := &tickView{w: w}
+	(&catRelaxOnOwnerGoal{m: cat}).giveGift(view)
+	return cat, view.events
+}
+
+// vanilla: CatRelaxOnOwnerGoal.giveMorningGift
+func TestCatMorningGiftStartsFromTheLeashHolderAndDropsBehindTheBody(t *testing.T) {
+	loose, _ := catGiftEvents(t, nil, 0)
+	holder := &LeashHolder{EntityID: 9, X: 5.5, Y: 64, Z: 0.5, Present: true, SameLevel: true}
+	tied, events := catGiftEvents(t, holder, 90)
+	// Same seed, so the same offsets: the start cell moved five blocks in X.
+	if dx := tied.X - loose.X; dx != 5 {
+		t.Fatalf("tethering shifted the teleport by %v blocks in X, want 5", dx)
+	}
+	if loose.Z != tied.Z {
+		t.Fatalf("Z differs: %v vs %v", loose.Z, tied.Z)
+	}
+	for _, ev := range events {
+		if ev.Kind != MobGaveGift {
+			continue
+		}
+		// body yaw 90: sin = 1, cos = 0, so the item lies at -1 in X.
+		cell := tied.cell()
+		if math.Abs(ev.X-(float64(cell.X)-1)) > 1e-9 || math.Abs(ev.Z-float64(cell.Z)) > 1e-9 {
+			t.Fatalf("gift at (%v,%v), cat block %v: want one block behind the body", ev.X, ev.Z, cell)
+		}
+		return
+	}
+	t.Fatal("no gift rolled")
 }
