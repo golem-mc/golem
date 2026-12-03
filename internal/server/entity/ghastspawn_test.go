@@ -102,17 +102,17 @@ func TestAFortressPieceSpawnsTheFortressList(t *testing.T) {
 // vanilla: Ghast.isInvulnerableTo, Ghast.hurtServer, entities/ghast.json
 func TestOnlyAPlayersFireballHurtsAGhastAndItKillsAndDropsTheDisc(t *testing.T) {
 	m := NewMob(TypeGhast, 1, 0.5, 64, 0.5, 1)
-	if landed, _ := m.HurtByProjectile(6, rules.DamageTypeFireball, 1, 0, 9, false, false); landed || m.Health != 10 {
-		t.Fatalf("a mob's fireball hurt a ghast: landed %v health %v", landed, m.Health)
+	if hurt := m.HurtByProjectile(6, rules.DamageTypeFireball, 1, 0, HurtSource{ID: 9, Living: true}, nil); hurt.Accepted || m.Health != 10 {
+		t.Fatalf("a mob's fireball hurt a ghast: landed %v health %v", hurt.Accepted, m.Health)
 	}
-	if landed, _ := m.HurtByReflectedFireball(1, 0, 7, false); !landed || m.Health != 0 {
-		t.Fatalf("a reflected fireball left the ghast landed %v health %v", landed, m.Health)
+	if hurt := m.HurtByReflectedFireball(1, 0, HurtSource{ID: 7, Living: true, Player: true}); !hurt.Accepted || m.Health != 0 {
+		t.Fatalf("a reflected fireball left the ghast landed %v health %v", hurt.Accepted, m.Health)
 	}
 	killer := rules.LootKiller{Weapon: rules.LootTool{Item: "minecraft:iron_sword"}}
 	discs := 0
 	for seed := range 20 {
 		g := NewMob(TypeGhast, 1, 0.5, 64, 0.5, int64(seed))
-		g.HurtByReflectedFireball(1, 0, 7, false)
+		g.HurtByReflectedFireball(1, 0, HurtSource{ID: 7, Living: true, Player: true})
 		for _, stack := range g.RollDrops(killer, nil) {
 			if name, _ := registry.ItemName(stack.ItemID); name == "minecraft:music_disc_tears" {
 				discs++
@@ -125,7 +125,7 @@ func TestOnlyAPlayersFireballHurtsAGhastAndItKillsAndDropsTheDisc(t *testing.T) 
 	// An empty hand has no Weapon; the Player flag still makes the attacker.
 	bare := rules.LootKiller{Player: true}
 	g := NewMob(TypeGhast, 1, 0.5, 64, 0.5, 1)
-	g.HurtByReflectedFireball(1, 0, 7, false)
+	g.HurtByReflectedFireball(1, 0, HurtSource{ID: 7, Living: true, Player: true})
 	found := false
 	for _, stack := range g.RollDrops(bare, nil) {
 		if name, _ := registry.ItemName(stack.ItemID); name == "minecraft:music_disc_tears" {
