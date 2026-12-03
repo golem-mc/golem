@@ -113,6 +113,11 @@ func (w *World) environmentGlobal(attribute envIndex) float32 {
 	return w.envValue(w.tickEnvLayers(attribute), "")
 }
 
+// CatGiftChance reads gameplay/cat_waking_up_gift_chance at the waking cat's position.
+func (w *World) CatGiftChance(x, y, z float64) float32 {
+	return w.environmentFloat(w.tickEnvLayers(envCatGiftChance), x, y, z)
+}
+
 // environmentAtBlock reads a gameplay attribute at a block's own biome cell.
 func (w *World) environmentAtBlock(attribute envIndex, x, y, z int32) float32 {
 	l := w.tickEnvLayers(attribute)

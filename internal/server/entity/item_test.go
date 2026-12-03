@@ -357,7 +357,7 @@ func (w testWorld) MonstersBurn(_, _, _ float64) bool { return w.burn }
 func (w testWorld) PiglinsZombify(_, _, _ float64) bool { return !w.nether }
 
 // CatGiftChance is 0 in the test world.
-func (w testWorld) CatGiftChance() float32 { return 0 }
+func (w testWorld) CatGiftChance(x, y, z float64) float32 { return 0 }
 
 // Difficulty is the difficulty the test set, easy by default.
 func (w testWorld) Difficulty() uint8 {

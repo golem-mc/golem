@@ -42,6 +42,93 @@ func writeBiomePackFiles(t *testing.T, levelDir string, files map[string]string)
 	}
 }
 
+// vanilla: Cat.CatRelaxOnOwnerGoal.stop
+func TestCatGiftBiome(t *testing.T) {
+	// Startup publishes process-wide biome tables.
+	t.Cleanup(func() {
+		entity.ApplyPackBiomeSpawns(nil)
+		registry.ApplyPackBiomeClimates(nil)
+		registry.ApplyPackBiomeEnvAttributes(nil)
+		registry.ApplyPackRegistries(nil)
+	})
+	const biomeJSON = `{
+		"has_precipitation": true, "temperature": 0.8, "downfall": 0.4,
+		"effects": {"water_color": "#3f76e4"}, "carvers": [], "features": [],
+		"attributes": {"minecraft:gameplay/cat_waking_up_gift_chance": %d}
+	}`
+	pack := map[string]string{
+		"data/minecraft/worldgen/biome/plains.json": fmt.Sprintf(biomeJSON, 0),
+		"data/minecraft/worldgen/biome/meadow.json": fmt.Sprintf(biomeJSON, 1),
+		"data/minecraft/timeline/day.json": `{
+			"clock": "minecraft:overworld",
+			"tracks": {"minecraft:gameplay/sky_light_level": {"keyframes": [{"ticks": 0, "value": 4.0}]}}
+		}`,
+	}
+
+	for _, tc := range []struct {
+		biome string
+		x     int32
+		gifts int
+	}{
+		{"minecraft:plains", 12, 0},
+		{"minecraft:meadow", 20, 1},
+	} {
+		t.Run(tc.biome, func(t *testing.T) {
+			cfg := servertest.MobTestConfig()
+			cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+			cfg.LevelName = t.TempDir()
+			writeBiomePackFiles(t, cfg.LevelName, pack)
+			const owner = "Sleeper"
+			srv, c := servertest.Join(t, cfg, owner, servertest.NoTimeSync)
+			servertest.HoldTicks(t, srv)
+			srv.SetGameRule(world.RuleAdvanceTime.String(), false)
+			srv.SetGameRule(world.RuleSpawnMobs.String(), false)
+
+			const y, z = 64, 4
+			head, foot := tc.x, tc.x+1
+			srv.SetOverworldBiome(12, z, "minecraft:plains")
+			srv.SetOverworldBiome(20, z, "minecraft:meadow")
+			if !srv.SetBlock(head, y, z, servertest.BedStateName("red", "head", "west")) ||
+				!srv.SetBlock(foot, y, z, servertest.BedStateName("red", "foot", "west")) {
+				t.Fatal("could not place the bed")
+			}
+			c.MoveTo(float64(head)+0.5, y, z+1.5, 0, 0)
+			c.Settle()
+			cat := srv.SpawnMob("minecraft:cat", float64(foot)+0.5, y+9.0/16, z+0.5)
+			if !srv.SetMobOwner(cat, protocol.OfflineUUID(owner)) {
+				t.Fatal("could not tame the cat")
+			}
+			c.UseBlock(head, y, z)
+			c.Settle()
+			if !srv.Sleeping(owner) {
+				t.Fatalf("the owner at %+v did not fall asleep", srv.PlayerPosition(owner))
+			}
+			servertest.RunTicks(t, srv, 100)
+			if got := srv.SleepTicks(owner); got != 100 {
+				t.Fatalf("sleep timer before waking = %d, want 100", got)
+			}
+			x, catY, catZ, ok := srv.MobPos(cat)
+			if !ok || !catState(t, srv, cat).Lying || srv.OverworldNoiseBiomeAt(int32(x), int32(catY), int32(catZ)) != tc.biome {
+				t.Fatalf("cat did not settle on the bed in %s at (%g, %g, %g)", tc.biome, x, catY, catZ)
+			}
+
+			var gifts int
+			c.ReadTicks(srv, 4, func(id int32, data []byte) bool {
+				if id == protocol.IDPlaySpawnEntity && servertest.ParseItemSpawn(data).EntityID != 0 {
+					gifts++
+				}
+				return false
+			})
+			if srv.Sleeping(owner) {
+				t.Fatal("owner did not wake after the night passed")
+			}
+			if gifts != tc.gifts {
+				t.Errorf("morning gifts = %d, want %d", gifts, tc.gifts)
+			}
+		})
+	}
+}
+
 // TestPackBiomeOverrideControlsNaturalSpawning starts a server with a data
 // pack whose minecraft:plains override has an empty monster list and a
 // creature list of only cows, then runs natural spawning and chunk-generation
