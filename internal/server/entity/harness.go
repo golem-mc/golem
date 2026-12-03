@@ -83,15 +83,20 @@ func (m *Mob) PlayerLeft() registry.Sound {
 	return registry.SoundNone
 }
 
-// SetFixtureOccupied updates the happy ghast's fixture occupancy after a seat change.
-func (m *Mob) SetFixtureOccupied(occupied bool) {
+// SetFixtureOccupied updates fixture occupancy and returns the sound for a first or last passenger.
+// vanilla: HappyGhast.addPassenger, HappyGhast.removePassenger
+func (m *Mob) SetFixtureOccupied(occupied bool) registry.Sound {
 	if m.Type != TypeHappyGhast || m.fixtureOccupied == occupied {
-		return
+		return registry.SoundNone
 	}
 	m.fixtureOccupied = occupied
-	if !occupied {
-		m.clearHappyGhastHomeAfterDismount()
+	if occupied && !m.isVehicle() {
+		return registry.SoundEntityHappyGhastHarnessGogglesDown
 	}
+	if !occupied && m.clearHappyGhastHomeAfterDismount() {
+		return registry.SoundEntityHappyGhastHarnessGogglesUp
+	}
+	return registry.SoundNone
 }
 
 func (m *Mob) happyGhastHasPassengers() bool { return m.fixtureOccupied || m.isVehicle() }
