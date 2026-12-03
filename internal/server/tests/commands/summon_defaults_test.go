@@ -8,6 +8,59 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
+// vanilla: SummonCommand.createEntity loads the empty tag before finalizeSpawn.
+func TestBareSummonLoadsMobDefaults(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.BlockTestConfig()
+	cfg.LevelType = "minecraft:flat"
+	srv, _ := servertest.Join(t, cfg, "Alice")
+	servertest.HoldTicks(t, srv)
+
+	cases := []struct{ kind, field, want string }{
+		{"fox", "CanPickUpLoot", "0b"},
+		{"panda", "CanPickUpLoot", "0b"},
+		{"villager", "CanPickUpLoot", "0b"},
+		{"dolphin", "CanPickUpLoot", "0b"},
+		{"pillager", "CanPickUpLoot", "1b"},
+		{"piglin", "CanPickUpLoot", "1b"},
+		{"copper_golem", "PersistenceRequired", "0b"},
+		{"elder_guardian", "PersistenceRequired", "0b"},
+		{"polar_bear", "anger_end_time", "-1L"},
+		{"iron_golem", "anger_end_time", "-1L"},
+		{"bat", "BatFlags", "0b"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.kind, func(t *testing.T) {
+			out := srv.RunRconLine("summon minecraft:" + tc.kind + " 4.5 -60 4.5")
+			if len(out) != 1 || out[0].Translate != "commands.summon.success" {
+				t.Fatalf("summon: %+v", out)
+			}
+			out = srv.RunRconLine("data get entity @e[type=minecraft:" + tc.kind + ",limit=1] " + tc.field)
+			if len(out) != 1 || out[0].Translate != "commands.data.entity.query" || len(out[0].With) != 2 {
+				t.Fatalf("query %s: %+v", tc.field, out)
+			}
+			if got := out[0].With[1].Plain(); got != tc.want {
+				t.Errorf("%s = %s, want %s", tc.field, got, tc.want)
+			}
+		})
+	}
+	t.Run("finalization", func(t *testing.T) {
+		// Pillager.finalizeSpawn equips a crossbow after the tag loads.
+		out := srv.RunRconLine("data get entity @e[type=pillager,limit=1] equipment.mainhand.id")
+		if len(out) != 1 || out[0].Translate != "commands.data.entity.query" || len(out[0].With) != 2 || out[0].With[1].Plain() != `"minecraft:crossbow"` {
+			t.Fatalf("bare pillager's crossbow: %+v", out)
+		}
+		out = srv.RunRconLine("summon minecraft:pillager 6.5 -60 4.5 {}")
+		if len(out) != 1 || out[0].Translate != "commands.summon.success" {
+			t.Fatalf("summon with an explicit empty tag: %+v", out)
+		}
+		out = srv.RunRconLine("data get entity @e[type=pillager,x=6.5,y=-60,z=4.5,distance=..1,limit=1] equipment.mainhand.id")
+		if len(out) != 1 || len(out[0].Extra) != 1 || out[0].Extra[0].Translate != "arguments.nbtpath.nothing_found" {
+			t.Errorf("empty-tag pillager should have no crossbow: %+v", out)
+		}
+	})
+}
+
 // vanilla: Entity.saveWithoutId and each kind's addAdditionalSaveData.
 func TestSummonedEntitySaveDefaults(t *testing.T) {
 	t.Parallel()
