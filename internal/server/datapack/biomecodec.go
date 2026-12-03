@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
@@ -50,33 +51,31 @@ type EnvAttributeError struct{ Err error }
 func (e *EnvAttributeError) Error() string { return e.Err.Error() }
 func (e *EnvAttributeError) Unwrap() error { return e.Err }
 
-// jsonBoolOperand reports a JSON boolean where a float attribute's codec
-// wants a number; JSONTag turns booleans into bytes, which the float decoder
-// would accept.
-// vanilla: AttributeTypes (float codec), FloatWithAlpha.CODEC
-func jsonBoolOperand(raw json.RawMessage) bool {
-	isBool := func(m json.RawMessage) bool {
-		t := bytes.TrimSpace(m)
-		return bytes.Equal(t, []byte("true")) || bytes.Equal(t, []byte("false"))
+// normalizeBiomeAttribute omits a null alpha so both the gameplay and network
+// codecs apply FloatWithAlpha's default of one.
+func normalizeBiomeAttribute(entry any) {
+	wrap, _ := entry.(map[string]any)
+	if wrap["modifier"] == "alpha_blend" {
+		arg, _ := wrap["argument"].(map[string]any)
+		if arg["alpha"] == nil {
+			delete(arg, "alpha")
+		}
 	}
-	if isBool(raw) {
-		return true
+}
+
+// jsonBoolOperand checks float operands before NBT conversion turns booleans
+// into numeric bytes.
+func jsonBoolOperand(entry any) bool {
+	if wrap, ok := entry.(map[string]any); ok && wrap["modifier"] != nil {
+		entry = wrap["argument"]
+		if arg, ok := entry.(map[string]any); ok && wrap["modifier"] == "alpha_blend" {
+			_, valueBool := arg["value"].(bool)
+			_, alphaBool := arg["alpha"].(bool)
+			return valueBool || alphaBool
+		}
 	}
-	var wrap struct {
-		Modifier *string         `json:"modifier"`
-		Argument json.RawMessage `json:"argument"`
-	}
-	if json.Unmarshal(raw, &wrap) != nil || wrap.Modifier == nil {
-		return false
-	}
-	if isBool(wrap.Argument) {
-		return true
-	}
-	var arg struct {
-		Value json.RawMessage `json:"value"`
-		Alpha json.RawMessage `json:"alpha"`
-	}
-	return json.Unmarshal(wrap.Argument, &arg) == nil && (isBool(arg.Value) || isBool(arg.Alpha))
+	_, ok := entry.(bool)
+	return ok
 }
 
 const (
@@ -128,16 +127,18 @@ func DecodeBiome(data []byte) (BiomeOverride, error) {
 	if len(raw.Attributes) == 0 {
 		return out, nil
 	}
-	if bytes.Equal(bytes.TrimSpace(raw.Attributes), []byte("null")) {
-		return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("attributes must be an object")}
-	}
 	var attrs map[string]json.RawMessage
 	if err := json.Unmarshal(raw.Attributes, &attrs); err != nil {
 		return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("attributes: %w", err)}
 	}
+	seen := make(map[string]bool, len(attrs))
 	envTags := nbt.Compound{}
 	for k, v := range attrs {
 		q := registry.Qualify(k)
+		if seen[q] {
+			return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("duplicate attribute %s", q)}
+		}
+		seen[q] = true
 		attr, known := registry.EnvAttributeByName(q)
 		if !known {
 			return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("unknown attribute %s", q)}
@@ -146,10 +147,15 @@ func DecodeBiome(data []byte) (BiomeOverride, error) {
 			return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("%s: attribute is not positional", k)}
 		}
 		if attr.Float || attr.Discrete {
-			if !attr.Discrete && jsonBoolOperand(v) {
+			entry, err := decodeJSONValue(v)
+			if err != nil {
+				return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("%s: %w", k, err)}
+			}
+			normalizeBiomeAttribute(entry)
+			if !attr.Discrete && jsonBoolOperand(entry) {
 				return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("%s: argument does not match attribute type", k)}
 			}
-			tag, err := JSONTag(v)
+			tag, err := protocol.JSONValueTag(entry)
 			if err != nil {
 				return BiomeOverride{}, &EnvAttributeError{fmt.Errorf("%s: %w", k, err)}
 			}
