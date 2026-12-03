@@ -6,7 +6,55 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/registry"
 )
+
+// vanilla: FireworkRocketEntity.dealExplosionDamage
+func TestAFireworkBurstClipsTheShapeOfABottomSlab(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.Join(t, servertest.BowTestConfig(), "Launcher", func(s *server.Server) {
+		servertest.FreezeUntilHeld(t, s)
+	})
+	servertest.HoldTicks(t, srv)
+	slab := registry.BlockStoneSlab.DefaultState()
+	fireworksType := registry.MustID("minecraft:damage_type", "minecraft:fireworks")
+	for _, tc := range []struct {
+		name    string
+		y       float64
+		z       int32
+		wantHit bool
+	}{
+		{"above the slab", 65.75, 2, true},
+		{"through the slab", 65.25, 13, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if !srv.SetBlock(1, 65, tc.z, slab) {
+				t.Fatal("could not place the slab")
+			}
+			z := float64(tc.z) + 0.5
+			cow := srv.SpawnMob("minecraft:cow", 4.5, tc.y, z)
+			if !srv.SetMobNoAI(cow) {
+				t.Fatal("could not freeze the cow")
+			}
+			// The slab starts close enough to the rocket to intercept the
+			// lower burst's rays to both the cow's feet and its midpoint.
+			rocket := srv.SpawnFireworkStackAtAngle(servertest.FireworkStack(0, 1), 0.5, tc.y, z, 0, 0, 0, 0)
+			traffic := readFireworkTraffic(c, srv, 1)
+			if events := traffic.eventsOf(rocket.ID); len(events) != 1 || events[0].Status != protocol.EntityStatusFireworkBurst {
+				t.Fatalf("rocket events = %v, want a burst", events)
+			}
+			gotHit := false
+			for _, event := range traffic.damageEvents {
+				if event.Id == cow && event.DamageType == fireworksType {
+					gotHit = true
+				}
+			}
+			if gotHit != tc.wantHit {
+				t.Errorf("cow took firework damage = %v, want %v", gotHit, tc.wantHit)
+			}
+		})
+	}
+}
 
 // vanilla: ProjectileUtil.getEntityHitResult
 func TestACrossbowRocketHitsTheNearestBodyAcrossAChunkBorder(t *testing.T) {

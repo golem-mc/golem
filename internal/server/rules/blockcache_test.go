@@ -100,16 +100,16 @@ func TestExplosionExposurePrefilledLayers(t *testing.T) {
 	water := registry.BlockWater.DefaultState()
 	blocks := stubBlocks{{0, -30, 0}: stone, {1, 49, 0}: stone, {1, 50, 0}: water}
 	p := NewPrefilledBlocks(blocks, 0, -30, 0, 3, 50, 1)
-	if p.solidCount != 2 || !p.hasSolidInY(-40, -30) || !p.hasSolidInY(49, 60) ||
-		p.hasSolidInY(-40, -31) || p.hasSolidInY(-29, 48) || p.hasSolidInY(50, 60) {
-		t.Errorf("unexpected solid layer summary (solid count %d)", p.solidCount)
+	if p.colliderCount != 2 || !p.hasColliderInY(-40, -30) || !p.hasColliderInY(49, 60) ||
+		p.hasColliderInY(-40, -31) || p.hasColliderInY(-29, 48) || p.hasColliderInY(50, 60) {
+		t.Errorf("unexpected collision layer summary (collider count %d)", p.colliderCount)
 	}
 	p.Release()
 
 	p = NewPrefilledBlocks(stubBlocks{{1, 50, 0}: stone}, 0, -30, 0, 3, 50, 1)
 	defer p.Release()
-	if p.solidCount != 1 || p.hasSolidInY(-30, 49) || !p.hasSolidInY(50, 50) {
-		t.Errorf("unexpected solid layer summary after refill (solid count %d)", p.solidCount)
+	if p.colliderCount != 1 || p.hasColliderInY(-30, 49) || !p.hasColliderInY(50, 50) {
+		t.Errorf("unexpected collision layer summary after refill (collider count %d)", p.colliderCount)
 	}
 }
 

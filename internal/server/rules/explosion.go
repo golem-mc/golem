@@ -335,8 +335,7 @@ func explosionBlocksSmall(w BlockReader, rng *rand.Rand, x, y, z, radius float64
 // centre. The box is sampled on a grid of 1/(2·span+1) steps, offset half
 // the remainder in X and Z, and each sample's ray to the centre is clipped
 // against blocks. The share is a float32 division, the precision damage and
-// knockback read. Any collision shape blocks (the registry's full-block
-// collision set).
+// knockback read.
 // vanilla: ServerExplosion.getSeenPercent
 func ExplosionExposure(w BlockReader, minX, minY, minZ, maxX, maxY, maxZ, cx, cy, cz float64) float64 {
 	dx := 1 / ((maxX-minX)*2 + 1)
@@ -346,11 +345,11 @@ func ExplosionExposure(w BlockReader, minX, minY, minZ, maxX, maxY, maxZ, cx, cy
 		return 0
 	}
 	if p, ok := w.(*PrefilledBlocks); ok {
-		if p.solidCount == 0 {
+		if p.colliderCount == 0 {
 			return 1
 		}
 		endX, endY, endZ := int32(math.Floor(cx)), int32(math.Floor(cy)), int32(math.Floor(cz))
-		if p.solidAt(endX, endY, endZ) && sightEndInterior(cx, cy, cz, endX, endY, endZ) &&
+		if p.fullColliderAt(endX, endY, endZ) && sightEndInterior(cx, cy, cz, endX, endY, endZ) &&
 			max(math.Abs(minX-cx), math.Abs(maxX-cx), math.Abs(minY-cy), math.Abs(maxY-cy),
 				math.Abs(minZ-cz), math.Abs(maxZ-cz)) < sightFastSpan-1 {
 			return 0
@@ -367,7 +366,7 @@ func ExplosionExposure(w BlockReader, minX, minY, minZ, maxX, maxY, maxZ, cx, cy
 			if fracY >= 1-sightEndMargin {
 				hi = max(hi, endY+1)
 			}
-			if !p.hasSolidInY(lo, hi) {
+			if !p.hasColliderInY(lo, hi) {
 				return 1
 			}
 		}
@@ -410,9 +409,8 @@ func sightEndInterior(x, y, z float64, cx, cy, cz int32) bool {
 	return min(fx, fy, fz) > sightEndMargin && max(fx, fy, fz) < 1-sightEndMargin
 }
 
-// sightBlocked walks the segment cell by cell looking for a solid cell
-// entered before the endpoint. Collision shapes reaching half the cell
-// block the whole cell and lower shapes let the ray through.
+// sightBlocked walks the segment cell by cell and clips partial collision
+// shapes in the visited cells.
 func sightBlocked(w BlockReader, x0, y0, z0, x1, y1, z1 float64) bool {
 	p, _ := w.(*PrefilledBlocks)
 	floorX, floorY, floorZ := math.Floor(x0), math.Floor(y0), math.Floor(z0)
@@ -427,22 +425,30 @@ func sightBlocked(w BlockReader, x0, y0, z0, x1, y1, z1 float64) bool {
 		max(p.sx, p.sy, p.sz) <= sightFastSpan && sightEndInterior(x1, y1, z1, endX, endY, endZ) {
 		strideX, strideZ := int(stepX), int(stepZ)*int(p.sx)
 		strideY := int(stepY) * int(p.sx) * int(p.sz)
-		return sightBlockedPrefilled(p.solid, p.cellIndex(cx, cy, cz), p.cellIndex(endX, endY, endZ),
-			strideX, strideY, strideZ, tMaxX, tMaxY, tMaxZ, tDeltaX, tDeltaY, tDeltaZ)
-	}
-	for {
-		var solid bool
-		if p != nil {
-			solid = p.solidAt(cx, cy, cz)
-		} else {
-			solid = sightSolid(w.BlockAt(cx, cy, cz))
+		switch firstSightCollider(p.colliders, p.cellIndex(cx, cy, cz), p.cellIndex(endX, endY, endZ),
+			strideX, strideY, strideZ, tMaxX, tMaxY, tMaxZ, tDeltaX, tDeltaY, tDeltaZ) {
+		case sightEmpty:
+			return false
+		case sightFull:
+			return true
 		}
-		if solid {
+		// A partial shape needs cell coordinates. The coordinate walk also
+		// checks later cells if the first shape misses the ray.
+	}
+	ray := sightRay{x0, y0, z0, dx, dy, dz}
+	for {
+		state := w.BlockAt(cx, cy, cz)
+		switch sightColliderOf(state) {
+		case sightFull:
 			// A tied step can visit an endpoint-only cell, and accumulated
 			// crossing times can round down. Check the original endpoint.
 			return sightPassedEntry(cx, x1, dx) &&
 				sightPassedEntry(cy, y1, dy) &&
 				sightPassedEntry(cz, z1, dz)
+		case sightPartial:
+			if ray.hitsShape(state, cx, cy, cz) {
+				return true
+			}
 		}
 		if cx == endX && cy == endY && cz == endZ {
 			return false
@@ -480,10 +486,10 @@ func sightPassedEntry(cell int32, end, delta float64) bool {
 
 // Both endpoints are inside the grid, and the walk reaches the end cell
 // before any axis can cross its far face.
-func sightBlockedPrefilled(solid []bool, idx, end, stepX, stepY, stepZ int, tx, ty, tz, dx, dy, dz float64) bool {
+func firstSightCollider(colliders []sightCollider, idx, end, stepX, stepY, stepZ int, tx, ty, tz, dx, dy, dz float64) sightCollider {
 	for idx != end {
-		if solid[idx] {
-			return true
+		if collider := colliders[idx]; collider != sightEmpty {
+			return collider
 		}
 		switch {
 		case tx <= ty && tx <= tz:
@@ -497,7 +503,24 @@ func sightBlockedPrefilled(solid []bool, idx, end, stepX, stepY, stepZ int, tx, 
 			tz += dz
 		}
 	}
-	return solid[end]
+	return colliders[end]
+}
+
+type sightRay struct {
+	x, y, z    float64
+	dx, dy, dz float64
+}
+
+func (r *sightRay) hitsShape(state uint16, x, y, z int32) bool {
+	ox, oz := world.CollisionOffset(state, x, z)
+	bx, by, bz := float64(x)+ox, float64(y), float64(z)+oz
+	for _, box := range world.CollisionBoxes(state) {
+		if t, _, hit := world.SegmentAABB(r.x, r.y, r.z, r.dx, r.dy, r.dz,
+			bx+box.MinX, by+box.MinY, bz+box.MinZ, bx+box.MaxX, by+box.MaxY, bz+box.MaxZ); hit && t < 1 {
+			return true
+		}
+	}
+	return false
 }
 
 // sign is the ray walk's step direction: toward the negative for a
