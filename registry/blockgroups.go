@@ -192,11 +192,9 @@ func isDoublePlantName(name string) bool {
 	return (half == "lower" || half == "upper") && !hinged
 }
 
-// IsShulkerBox reports whether a block is a shulker box, the last term of
-// Block.isExceptionForConnection. A name suffix would miss the undyed
-// minecraft:shulker_box, which the tag holds.
+// IsShulkerBox reports whether a block has the ShulkerBoxBlock definition type.
 func (b Block) IsShulkerBox() bool {
-	return b.InTag(idTagShulkerBoxes)
+	return b.Type() == BlockTypeShulkerBox
 }
 
 // IsReplaceable reports whether placing a block may overwrite this one, per

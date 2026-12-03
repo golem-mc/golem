@@ -888,14 +888,12 @@ func (c *Client) ExpectMapData(t *testing.T, id int32) MapDataUpdate {
 	return MapDataUpdate{}
 }
 
-// JoinWindow reads the container content a join sends while keeping any map
-// data that passes: the map data is sent on the first tick after the player
-// is in the world, which is inside the join's own stream. The second result
-// is that map data, or nil when none had arrived by the time the window
-// did. The caller's read after this one answers a nil the same way.
-func (c *Client) JoinWindow(t *testing.T) ([]protocol.ItemStack, []byte) {
+// JoinWindow reads the container content a join sends while keeping every map
+// data packet that passes: map data is sent on the first tick after the player
+// is in the world, which is inside the join's own stream.
+func (c *Client) JoinWindow(t *testing.T) ([]protocol.ItemStack, [][]byte) {
 	t.Helper()
-	var passed []byte
+	var passed [][]byte
 	for packetID, data := range c.Packets(JoinTimeout) {
 		c.T.Helper()
 		switch packetID {
@@ -916,7 +914,7 @@ func (c *Client) JoinWindow(t *testing.T) ([]protocol.ItemStack, []byte) {
 			}
 			return slots, passed
 		case protocol.IDPlayMapData:
-			passed = data
+			passed = append(passed, data)
 		}
 	}
 	c.T.Fatalf("no container content within %s", JoinTimeout)

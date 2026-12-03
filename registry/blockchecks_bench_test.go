@@ -6,6 +6,19 @@ var blockCheckInt int
 var blockCheckBool bool
 var blockCheckState uint16
 
+func BenchmarkIsShulkerBoxState(b *testing.B) {
+	states := [...]uint16{
+		BlockAir.DefaultState(), BlockStone.DefaultState(), BlockRedstoneWire.DefaultState(), BlockGlass.DefaultState(),
+		BlockRedstoneBlock.DefaultState(), BlockOakPlanks.DefaultState(), BlockShulkerBox.DefaultState(), BlockRedShulkerBox.DefaultState(),
+	}
+	b.ReportAllocs()
+	i := 0
+	for b.Loop() {
+		blockCheckBool = IsShulkerBoxState(states[i&7])
+		i++
+	}
+}
+
 func BenchmarkFallingFireAndAnvilStates(b *testing.B) {
 	states := [...]uint16{BlockAir.DefaultState(), BlockStone.DefaultState(), BlockFire.DefaultState(), BlockWater.DefaultState(), BlockOakPlanks.DefaultState(), MustState("minecraft:oak_fence", map[string]string{"waterlogged": "true"}), BlockAnvil.DefaultState(), BlockChippedAnvil.DefaultState()}
 	b.Run("falling", func(b *testing.B) {
