@@ -74,19 +74,6 @@ func spectateNode() *Node {
 func runSpectate(src Source, input string, args []string) error {
 	word, rest := splitTargets(input, args)
 
-	spectator, ok := src.SelfEntity().(Target)
-	if !ok {
-		return src.Error("permissions.requires.player")
-	}
-	if len(rest) > 0 {
-		playerWord, _ := splitTargets(input, rest)
-		players, err := resolvePlayers(src, playerWord)
-		if err != nil {
-			return err
-		}
-		spectator = players[0]
-	}
-
 	var target Entity
 	if word != "" {
 		found, err := resolveEntities(src, word)
@@ -95,6 +82,12 @@ func runSpectate(src Source, input string, args []string) error {
 		}
 		target = found[0]
 	}
+	playerWord, _ := splitTargets(input, rest)
+	players, err := resolvePlayersOrSelf(src, playerWord)
+	if err != nil {
+		return err
+	}
+	spectator := players[0]
 
 	if target != nil && target.EntityID() == spectator.EntityID() {
 		return src.Error(spectateSelfKey)

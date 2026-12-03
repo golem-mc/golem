@@ -1,8 +1,6 @@
 package command
 
 import (
-	"strings"
-
 	"github.com/golem-mc/golem/internal/commandsyntax"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/world"
@@ -31,11 +29,10 @@ func gameModeName(mode int32) protocol.Text {
 	return protocol.Text{}
 }
 
-// parseGameMode reads one word as a game mode, names only, and case-insensitively
-// the way the vanilla server's argument does.
+// vanilla: GameType.byName
 func parseGameMode(word string) (int32, bool) {
 	for mode, name := range gameModeNames {
-		if strings.EqualFold(name, word) {
+		if name == word {
 			return int32(mode), true
 		}
 	}

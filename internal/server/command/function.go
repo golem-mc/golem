@@ -354,22 +354,6 @@ func trimJava(s string) string {
 	return strings.TrimFunc(s, func(r rune) bool { return r <= ' ' })
 }
 
-// unquotedPrefix is the run of characters StringReader.readUnquotedString
-// reads from the start of s.
-func unquotedPrefix(s string) string {
-	n := 0
-	for n < len(s) {
-		c := s[n]
-		if c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' ||
-			c == '_' || c == '-' || c == '.' || c == '+' {
-			n++
-			continue
-		}
-		break
-	}
-	return s[:n]
-}
-
 // maxQueueDepth is the most steps a run keeps queued before it stops.
 // vanilla: ExecutionContext.MAX_QUEUE_DEPTH
 const maxQueueDepth = 10000000
