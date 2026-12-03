@@ -383,7 +383,6 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 		if e.statePlusOne == 0 {
 			// Find the first neighbour that can gain light before reading the
 			// source block, then handle it here and resume after it.
-			// source is non-nil: a nil one held 0, which skipped the entry above.
 			for k, n := range lightNeighbors {
 				nx, ny, nz := e.x+n.dx, e.y+n.dy, e.z+n.dz
 				if !contains(ny) || int(e.layer)&dirBit(n.dir) == 0 {
@@ -403,7 +402,11 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 				if old >= e.v-1 {
 					continue
 				}
-				fromState = source.sharedBlockAt(e.x&15, e.y, e.z&15)
+				// An emission written into an unloaded cell leaves source nil.
+				fromState = airState
+				if source != nil {
+					fromState = source.sharedBlockAt(e.x&15, e.y, e.z&15)
+				}
 				ctx.raise(iq, e, layer, n, c, fromState, si, i, high, old)
 				start = k + 1
 				break

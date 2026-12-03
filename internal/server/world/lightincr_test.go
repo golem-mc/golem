@@ -249,3 +249,16 @@ func TestIncrementalRelightMatchesAFullRelight(t *testing.T) {
 		})
 	}
 }
+
+func TestRunIncreasesWithAbsentEmissionSource(t *testing.T) {
+	t.Parallel()
+	dest := newChunk(0, 0)
+	ctx := &lightCtx{alone: dest}
+	var iq lightQueue
+	// The source cell at x=-1 is in an unloaded chunk; the destination is loaded.
+	iq.push(-1, 64, 8, 14, blockLayer|allDirs|int(emitFlag))
+	ctx.runIncreases(&iq)
+	if got := ctx.getLight(blockLayer, 0, 64, 8); got != 13 {
+		t.Fatalf("light at the loaded neighbour = %d, want 13", got)
+	}
+}
