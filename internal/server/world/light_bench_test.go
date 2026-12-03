@@ -220,3 +220,46 @@ func BenchmarkLightDecrease(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkSettledLightIncreases measures draining up-only increases whose
+// neighbours are already lit, with no source state queued.
+func BenchmarkSettledLightIncreases(b *testing.B) {
+	c := newChunk(0, 0)
+	water := registry.BlockStates["minecraft:water"]
+	for x := range int32(16) {
+		for z := range int32(16) {
+			c.SetBlock(x, 64, z, water)
+		}
+	}
+	ctx := lightCtx{alone: c}
+	for x := range int32(16) {
+		for z := range int32(16) {
+			c.lightSet(blockLayer, x, 64, z, 14)
+			c.lightSet(blockLayer, x, 65, z, 13)
+		}
+	}
+	iq := &lightQueue{}
+	fill := func() {
+		for x := range int32(16) {
+			for z := range int32(16) {
+				iq.push(x, 64, z, 14, blockLayer|dirBit(dirUp))
+			}
+		}
+	}
+	fill()
+	ctx.runIncreases(iq)
+	iq.entries, iq.head = iq.entries[:0], 0
+	b.ReportAllocs()
+	for b.Loop() {
+		fill()
+		ctx.runIncreases(iq)
+		iq.entries, iq.head = iq.entries[:0], 0
+	}
+	for x := range int32(16) {
+		for z := range int32(16) {
+			if c.lightGet(&c.blockLight, x, 64, z) != 14 || c.lightGet(&c.blockLight, x, 65, z) != 13 {
+				b.Fatalf("light changed at (%d,%d)", x, z)
+			}
+		}
+	}
+}
