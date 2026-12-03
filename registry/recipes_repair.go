@@ -22,9 +22,13 @@ func repairItem(cells []protocol.ItemStack) (protocol.ItemStack, bool) {
 		return protocol.ItemStack{}, false
 	}
 	maxDamage := max(firstMax, secondMax)
-	remaining := (firstMax - first.Damage) + (secondMax - second.Damage) + maxDamage*repairBonusPercent/100
-	result := protocol.ItemStack{ItemID: first.ItemID, Count: 1, Damage: max(maxDamage-remaining, 0)}
+	// vanilla: ItemStack.getDamageValue clamps each tool to its own maximum.
+	firstRemaining := firstMax - min(max(first.Damage, 0), firstMax)
+	secondRemaining := secondMax - min(max(second.Damage, 0), secondMax)
+	remaining := firstRemaining + secondRemaining + maxDamage*repairBonusPercent/100
+	result := protocol.ItemStack{ItemID: first.ItemID, Count: 1}
 	SetStackMaxDamage(&result, maxDamage)
+	result.SetDamage(min(max(maxDamage-remaining, 0), maxDamage))
 	for _, source := range []map[int32]int32{first.Enchantments, second.Enchantments} {
 		for id, level := range source {
 			if !EnchantmentInTag(id, "minecraft:curse") {

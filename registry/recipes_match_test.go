@@ -76,6 +76,18 @@ func BenchmarkCraftMatch(b *testing.B) {
 	}
 }
 
+func BenchmarkRepairCraft(b *testing.B) {
+	cells := []protocol.ItemStack{
+		{ItemID: int32(ItemWoodenPickaxe), Count: 1, Damage: 100},
+		{ItemID: int32(ItemWoodenPickaxe), Count: 1, Damage: 58},
+		{}, {}, {}, {}, {}, {}, {},
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		CraftMatch(cells, 3)
+	}
+}
+
 // vanilla: TransmuteRecipe, DyeRecipe, ImbueRecipe
 func TestBuiltInRewritingRecipes(t *testing.T) {
 	stack := func(name string, n int32) protocol.ItemStack {
