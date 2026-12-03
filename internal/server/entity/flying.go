@@ -61,8 +61,7 @@ var flyDirections = [6]struct{ dx, dy, dz int32 }{
 // each axis, in air, with a solid block within 15 along one of the six
 // directions, flown straight at. It is one-shot and re-picks only once the
 // body is within a block, the point is over 60 blocks off, or the control
-// dropped it (unreachable for the grown body, arrived or timed out for the
-// ghastling); that drop keeps a walled-off body from pressing forever.
+// dropped it as unreachable.
 type flyingWander struct {
 	m *Mob
 	// priority replaces the stroll priority where nonzero.
@@ -104,6 +103,60 @@ func (g *flyingWander) Tick(*tickView)                {}
 func (g *flyingWander) Stop(*tickView)                {}
 
 func (g *flyingWander) RequiresEveryTick() bool { return false }
+
+// ghastlingStroll sets a flight order only while the ghastling has no target.
+// vanilla: HappyGhastAi.initIdleActivity, RandomStroll.fly
+type ghastlingStroll struct{ m *Mob }
+
+func (g *ghastlingStroll) Priority() int                 { return priorityStroll }
+func (g *ghastlingStroll) Flags() GoalFlags              { return GoalMove }
+func (g *ghastlingStroll) CanStart(*tickView) bool       { return g.m.navDone() }
+func (g *ghastlingStroll) ShouldContinue(*tickView) bool { return false }
+func (g *ghastlingStroll) Tick(*tickView)                {}
+func (g *ghastlingStroll) Stop(*tickView)                {}
+func (g *ghastlingStroll) RequiresEveryTick() bool       { return false }
+
+func (g *ghastlingStroll) Start(t *tickView) {
+	if cell, ok := g.m.ghastlingStrollPos(t.w); ok {
+		g.m.seekToFly(float64(cell.X)+0.5, float64(cell.Y), float64(cell.Z)+0.5, 1)
+	}
+}
+
+// vanilla: RandomStroll.getTargetFlyPos, AirAndWaterRandomPos.generateRandomPos
+func (m *Mob) ghastlingStrollPos(w World) (Waypoint, bool) {
+	const reach, rise, heightBias = 10, 7, -2
+	dirX, _, dirZ := lookVector(m.HeadYaw, m.Pitch)
+	center := math.Atan2(dirZ, dirX) - math.Pi/2
+	restrict := m.homeRestricted(reach)
+	return randomPosScored(ghastlingStrollValue, w, m, func() (Waypoint, bool) {
+		angle := center + float64(2*m.Rand.Float32()-1)*math.Pi/2
+		distance := math.Sqrt(m.Rand.Float64()) * reach * math.Sqrt2
+		dx, dz := -distance*math.Sin(angle), distance*math.Cos(angle)
+		if math.Abs(dx) > reach || math.Abs(dz) > reach {
+			return Waypoint{}, false
+		}
+		dy := m.Rand.Intn(2*rise+1) - rise + heightBias
+		cell := m.offsetTowardHome(int(math.Floor(dx)), dy, int(math.Floor(dz)), reach)
+		if cell.Y < w.MinY() || cell.Y >= w.MaxY() || restrict && !m.withinHome(cell) {
+			return Waypoint{}, false
+		}
+		for cell.Y < w.MaxY() && registry.IsSolid(w.BlockAt(cell.X, cell.Y, cell.Z)) {
+			cell.Y++
+		}
+		return cell, !hasMalus(w, m, cell)
+	}, func(cell Waypoint) (Waypoint, bool) { return cell, true })
+}
+
+// vanilla: HappyGhast.getWalkTargetValue
+func ghastlingStrollValue(w World, cell Waypoint) float64 {
+	if !flyCellAir(w, cell.X, cell.Y, cell.Z) {
+		return 0
+	}
+	if flyCellAir(w, cell.X, cell.Y-1, cell.Z) && !flyCellAir(w, cell.X, cell.Y-2, cell.Z) {
+		return 10
+	}
+	return 5
+}
 
 // flyTarget is RandomFloatAroundGoal.getSuitableFlyToPosition at
 // distanceToBlocks 16 (happy ghast) or 0 (hostile ghast). Draws outside the
