@@ -311,6 +311,64 @@ func TestBoatSelectorName(t *testing.T) {
 	c.Disconnect()
 }
 
+func TestProjectileAndFallingBlockSelectorNames(t *testing.T) {
+	t.Parallel()
+	const player = "Testificate"
+	cfg := servertest.BlockTestConfig()
+	cfg.ViewDistance = config.MinDistance
+	srv, c := servertest.Join(t, cfg, player, servertest.OpsListing(t, player))
+	servertest.HoldTicks(t, srv)
+	c.MoveToGround(8.5, 64, 8.5, true)
+	c.Settle()
+
+	for _, tc := range []struct {
+		kind, nbt, name, wrongName string
+	}{
+		{kind: "egg", nbt: `{NoGravity:1b}`, name: "Thrown Egg", wrongName: "Egg"},
+		{kind: "falling_block", nbt: `{NoGravity:1b,BlockState:{id:"minecraft:hay_block"}}`, name: "Falling Hay Bale", wrongName: "Falling Hay Block"},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			c.ChatCommand(fmt.Sprintf("summon %s 8.5 65 11.5 %s", tc.kind, tc.nbt))
+			line := servertest.FeedbackComponent(t, c)
+			if line.Translate != "commands.summon.success" || len(line.With) != 1 || line.With[0].Plain() != tc.name {
+				t.Fatalf("summon feedback = %q, want it to name %q", line.Plain(), tc.name)
+			}
+
+			wantPos := prettySNBT(t, `[8.5d,65d,11.5d]`).Plain()
+			query := func(name string) protocol.Text {
+				c.ChatCommand(fmt.Sprintf("data get entity @e[type=%s,name=%q,limit=1] Pos", tc.kind, name))
+				return servertest.FeedbackComponent(t, c)
+			}
+			checkMatch := func(name string) {
+				t.Helper()
+				line := query(name)
+				if line.Translate != "commands.data.entity.query" || len(line.With) != 2 || line.With[0].Plain() != name || line.With[1].Plain() != wantPos {
+					t.Errorf("name %q query = %q, want position %s", name, line.Plain(), wantPos)
+				}
+			}
+			checkMiss := func(name string) {
+				t.Helper()
+				line := query(name)
+				if len(line.Extra) != 1 || line.Extra[0].Translate != "argument.entity.notfound.entity" {
+					t.Errorf("name %q query = %q, want no entity found", name, line.Plain())
+				}
+			}
+
+			checkMatch(tc.name)
+			checkMiss(tc.wrongName)
+
+			const customName = "Custom Name"
+			c.ChatCommand(fmt.Sprintf("data merge entity @e[type=%s,limit=1] {CustomName:%q}", tc.kind, customName))
+			if line := servertest.FeedbackComponent(t, c); line.Translate != "commands.data.entity.modified" {
+				t.Fatalf("renaming feedback = %q, want success", line.Plain())
+			}
+			checkMatch(customName)
+			checkMiss(tc.name)
+		})
+	}
+	c.Disconnect()
+}
+
 // TestSelectorRefusesAnUnknownOption checks the refusal a selector gives an
 // option it does not know: the vanilla message naming the option, with the
 // context line pointing back at the option's own word, where the vanilla
