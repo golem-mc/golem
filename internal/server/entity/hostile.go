@@ -1045,7 +1045,7 @@ const (
 // burnStep may ignite an undead mob or wear down its sun protection.
 // vanilla: Mob.isSunBurnTick, Mob.burnUndead
 func (m *Mob) burnStep(w World, scan *contactScan, events []MobEvent) []MobEvent {
-	if !w.MonstersBurn() {
+	if !w.MonstersBurn(m.X, m.Y, m.Z) {
 		return events
 	}
 	pos := m.cell()

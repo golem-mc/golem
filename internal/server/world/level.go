@@ -860,14 +860,21 @@ func blocksMotionInHeightmap(state uint16) bool {
 	return fluidHolding(state).kind != fluidNone || heightmapSolid(state)
 }
 
-// MonstersBurn reads gameplay/monsters_burn from the dimension's layers.
-func (w *World) MonstersBurn() bool {
+// MonstersBurn reads gameplay/monsters_burn at the given position.
+func (w *World) MonstersBurn(x, y, z float64) bool {
+	if l := &w.tickEnvironment[envMonstersBurn]; l.hasBiome {
+		return w.envValueAt(l, x, y, z) != 0
+	}
 	return w.envCached().monstersBurn
 }
 
-// PiglinsZombify is gameplay/piglins_zombify: true by default, false in the
-// Nether's dimension type.
-func (w *World) PiglinsZombify() bool { return w.envCached().piglinsZombify }
+// PiglinsZombify reads gameplay/piglins_zombify at the given position.
+func (w *World) PiglinsZombify(x, y, z float64) bool {
+	if l := &w.tickEnvironment[envPiglinsZombify]; l.hasBiome {
+		return w.envValueAt(l, x, y, z) != 0
+	}
+	return w.envCached().piglinsZombify
+}
 
 // SkyDarken is Level.getSkyDarken: 15 less the dimension's sky_light_level,
 // truncated. In the overworld's type a clear day darkens 0 and a clear night

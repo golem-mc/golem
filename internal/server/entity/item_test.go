@@ -318,7 +318,7 @@ func (w testWorld) BoolRule(id world.GameRuleIndex) bool {
 // IsRaining reports the weather the test set.
 func (w testWorld) IsRaining() bool { return w.rain }
 
-func (w testWorld) BeesStayInHive() bool { return w.staysIn }
+func (w testWorld) BeesStayInHive(x, y, z int32) bool { return w.staysIn }
 
 func (w testWorld) BeehiveOccupants(x, y, z int32) (int, bool) {
 	n, ok := w.hives[[3]int32{x, y, z}]
@@ -351,10 +351,10 @@ func (w testWorld) RainingAt(x, y, z int32) bool {
 }
 
 // MonstersBurn reports the daylight the test set.
-func (w testWorld) MonstersBurn() bool { return w.burn }
+func (w testWorld) MonstersBurn(_, _, _ float64) bool { return w.burn }
 
 // PiglinsZombify is false in the Nether the test set.
-func (w testWorld) PiglinsZombify() bool { return !w.nether }
+func (w testWorld) PiglinsZombify(_, _, _ float64) bool { return !w.nether }
 
 // CatGiftChance is 0 in the test world.
 func (w testWorld) CatGiftChance() float32 { return 0 }

@@ -137,7 +137,13 @@ func (m *Mob) beeWantsHive(w World) bool {
 	if b.mem.stayOut > 0 || b.mem.pollinating || b.stung || m.TargetID != 0 {
 		return false
 	}
-	return (b.nectar || b.mem.noNectar > beeTiredAfter || w.BeesStayInHive()) && !m.beeHiveNearFire(w)
+	if !b.nectar && b.mem.noNectar <= beeTiredAfter {
+		c := cellAt(m.X, m.Y, m.Z)
+		if !w.BeesStayInHive(c.X, c.Y, c.Z) {
+			return false
+		}
+	}
+	return !m.beeHiveNearFire(w)
 }
 
 // dropHive is Bee.dropHive.

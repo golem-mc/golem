@@ -23,10 +23,10 @@ func TestDayTimelineAttributesFollowDimensionType(t *testing.T) {
 					{23800, true, false, false, false, 0.002, 0.7},
 				} {
 					w.SetClockTime(OverworldClock, tc.time)
-					if got := w.MonstersBurn(); got != (day && tc.burn) {
+					if got := w.MonstersBurn(0, 0, 0); got != (day && tc.burn) {
 						t.Errorf("time %d: MonstersBurn = %v", tc.time, got)
 					}
-					if got := w.BeesStayInHive(); got != (day && tc.hive) {
+					if got := w.BeesStayInHive(0, 0, 0); got != (day && tc.hive) {
 						t.Errorf("time %d: BeesStayInHive = %v", tc.time, got)
 					}
 					if open, ok := w.eyeblossomOpen(0, 64, 0); open != (day && tc.flower) || ok != day {

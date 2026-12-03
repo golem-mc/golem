@@ -11,11 +11,11 @@ func assertEnvCacheMatches(t *testing.T, w *World, step string) {
 	if got, want := w.SkyDarken(), w.skyDarkenNow(); got != want {
 		t.Fatalf("%s: SkyDarken() = %d, want %d", step, got, want)
 	}
-	if got, want := w.MonstersBurn(), w.environmentGlobal(envMonstersBurn) != 0; got != want {
-		t.Fatalf("%s: MonstersBurn() = %v, want %v", step, got, want)
+	if got, want := w.MonstersBurn(0, 0, 0), w.environmentGlobal(envMonstersBurn) != 0; got != want {
+		t.Fatalf("%s: MonstersBurn(0, 0, 0) = %v, want %v", step, got, want)
 	}
-	if got, want := w.PiglinsZombify(), w.environmentGlobal(envPiglinsZombify) != 0; got != want {
-		t.Fatalf("%s: PiglinsZombify() = %v, want %v", step, got, want)
+	if got, want := w.PiglinsZombify(0, 0, 0), w.environmentGlobal(envPiglinsZombify) != 0; got != want {
+		t.Fatalf("%s: PiglinsZombify(0, 0, 0) = %v, want %v", step, got, want)
 	}
 }
 
@@ -104,15 +104,15 @@ func TestEnvCacheMatchesUncached(t *testing.T) {
 	}}
 	restore := w.SetTestTimelines(override)
 	assertEnvCacheMatches(t, w, "test timeline installed")
-	if w.SkyDarken() != 11 || w.MonstersBurn() || w.PiglinsZombify() {
+	if w.SkyDarken() != 11 || w.MonstersBurn(0, 0, 0) || w.PiglinsZombify(0, 0, 0) {
 		t.Fatalf("test timeline did not take effect: darken=%d burn=%v zombify=%v",
-			w.SkyDarken(), w.MonstersBurn(), w.PiglinsZombify())
+			w.SkyDarken(), w.MonstersBurn(0, 0, 0), w.PiglinsZombify(0, 0, 0))
 	}
 	restore()
 	assertEnvCacheMatches(t, w, "test timeline restored")
-	if w.SkyDarken() != 0 || !w.MonstersBurn() || !w.PiglinsZombify() {
+	if w.SkyDarken() != 0 || !w.MonstersBurn(0, 0, 0) || !w.PiglinsZombify(0, 0, 0) {
 		t.Fatalf("test timeline teardown did not restore: darken=%d burn=%v zombify=%v",
-			w.SkyDarken(), w.MonstersBurn(), w.PiglinsZombify())
+			w.SkyDarken(), w.MonstersBurn(0, 0, 0), w.PiglinsZombify(0, 0, 0))
 	}
 
 	// Attached dimension sees overworld clock and test-timeline changes.

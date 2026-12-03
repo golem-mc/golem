@@ -73,10 +73,10 @@ type World interface {
 	ClockTime(clock string) (worldAge, total int64, ok bool)
 	EnvironmentFloat(attribute string, x, y, z float64) float32
 	LootReads() world.LootReads
-	// MonstersBurn reports whether monsters burn in this environment.
-	MonstersBurn() bool
-	// PiglinsZombify is the gameplay/piglins_zombify environment attribute.
-	PiglinsZombify() bool
+	// MonstersBurn is the gameplay/monsters_burn attribute at the given position.
+	MonstersBurn(x, y, z float64) bool
+	// PiglinsZombify is the gameplay/piglins_zombify attribute at the given position.
+	PiglinsZombify(x, y, z float64) bool
 	// SnowGolemMelts is the gameplay/snow_golem_melts attribute at the cell (the
 	// nether and hot biomes).
 	SnowGolemMelts(x, y, z int32) bool
@@ -106,8 +106,8 @@ type World interface {
 	// MotionBlockingHeight is the MOTION_BLOCKING heightmap's highest block y,
 	// or one below the floor when empty or not loaded.
 	MotionBlockingHeight(x, z int32) int32
-	// BeesStayInHive is gameplay/bees_stay_in_hive (overworld night and rain).
-	BeesStayInHive() bool
+	// BeesStayInHive is gameplay/bees_stay_in_hive at the cell.
+	BeesStayInHive(x, y, z int32) bool
 	// CatGiftChance is gameplay/cat_waking_up_gift_chance: the chance a cat
 	// that slept beside its owner leaves a gift.
 	CatGiftChance() float32
