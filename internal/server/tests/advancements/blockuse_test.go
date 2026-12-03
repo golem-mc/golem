@@ -133,6 +133,76 @@ func TestPackBlockUseTransformations(t *testing.T) {
 	}
 }
 
+// TestPackBlockUseInteractions checks each criterion independently for the
+// block's item use and its main-hand fallback.
+// vanilla: ServerPlayerGameMode.useItemOn, ServerGamePacketListenerImpl.handleUseItemOn
+func TestPackBlockUseInteractions(t *testing.T) {
+	cfg, data := packConfig(t)
+	const adv = "pk:block_use"
+	writePackFile(t, filepath.Join(data, "pk", "advancement", "block_use.json"), `{"criteria":{
+		"default":{"trigger":"minecraft:default_block_use"},
+		"item":{"trigger":"minecraft:item_used_on_block"},
+		"any":{"trigger":"minecraft:any_block_use"}
+	}}`)
+	srv, c := joinOp(t, cfg, "Packer")
+	servertest.HoldTicks(t, srv)
+	pos := srv.PlayerPosition("Packer")
+	x, y, z := rules.BlockOf(pos.X)+2, rules.BlockOf(pos.Y), rules.BlockOf(pos.Z)
+	srv.SetBlock(x, y-1, z, registry.BlockDirt.DefaultState())
+	srv.SetBlock(x, y+1, z, registry.BlockStone.DefaultState())
+	srv.SetFood("Packer", 10)
+
+	for _, tc := range []struct {
+		name, block, props, item string
+		hand                     int32
+		want                     string
+	}{
+		{"pick sweet berries", "sweet_berry_bush", "age=3", "stick", protocol.HandMain, "default"},
+		{"pick glow berries from tip", "cave_vines", "age=0,berries=true", "stick", protocol.HandMain, "default"},
+		{"pick glow berries from stem", "cave_vines_plant", "berries=true", "stick", protocol.HandMain, "default"},
+		{"eat cake", "cake", "", "", protocol.HandMain, "default"},
+		{"eat candle cake", "candle_cake", "", "", protocol.HandMain, "default"},
+		{"remove plant", "potted_poppy", "", "stick", protocol.HandMain, "default"},
+		{"click empty pot without plant", "flower_pot", "", "stick", protocol.HandMain, "default"},
+		{"empty composter", "composter", "level=8", "wheat_seeds", protocol.HandMain, "default"},
+		{"pot flower", "flower_pot", "", "poppy", protocol.HandMain, "item"},
+		{"click occupied pot with plant", "potted_poppy", "", "fern", protocol.HandMain, "item"},
+		{"add candle", "cake", "", "candle", protocol.HandMain, "item"},
+		{"insert seed", "composter", "level=0", "wheat_seeds", protocol.HandMain, "item"},
+		{"click occupied pot with offhand stick", "potted_poppy", "", "stick", protocol.HandOff, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c.ChatCommand("advancement revoke @s only " + adv)
+			c.Settle()
+			block := "minecraft:" + tc.block
+			state := servertest.BlockState(t, block)
+			if tc.props != "" {
+				state = servertest.BlockStateWith(t, block, tc.props)
+			}
+			if !srv.SetBlock(x, y, z, state) && srv.BlockAt(x, y, z) != state {
+				t.Fatal("could not set clicked block")
+			}
+			held := protocol.ItemStack{}
+			if tc.item != "" {
+				held = servertest.ItemStack(t, "minecraft:"+tc.item, 1)
+			}
+			slot := player.HotbarSlot
+			if tc.hand == protocol.HandOff {
+				slot = player.OffHandSlot
+			}
+			srv.GiveSlot("Packer", slot, held)
+			c.UseBlockWith(tc.hand, x, y, z)
+			c.Settle()
+			for _, criterion := range []string{"default", "item", "any"} {
+				want := criterion == tc.want || criterion == "any" && tc.want != ""
+				if got := srv.AdvancementObtained("Packer", adv, criterion); got != want {
+					t.Errorf("%s criterion obtained = %t, want %t", criterion, got, want)
+				}
+			}
+		})
+	}
+}
+
 // TestPackLocationCheckSmokey: smokey:false passes a block that no lit
 // campfire's smoke reaches, and fails one it does or whose position is in an
 // unloaded chunk or above build height.

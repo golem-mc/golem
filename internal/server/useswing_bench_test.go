@@ -113,7 +113,7 @@ func BenchmarkUseItemOnPlainBlock(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for range b.N {
-		if c.useItemOnBlock(protocol.HandMain, 4, world.GroundLevel-1, 4, rules.PlacementContext{}) {
+		if c.useItemOnBlock(protocol.HandMain, 4, world.GroundLevel-1, 4, rules.PlacementContext{}) != rules.BlockUsePass {
 			b.Fatal("plain block was used")
 		}
 	}

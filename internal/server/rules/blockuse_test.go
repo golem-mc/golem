@@ -31,16 +31,16 @@ func TestCakeBite(t *testing.T) {
 func TestFlowerPotUse(t *testing.T) {
 	empty := registry.BlockStates["minecraft:flower_pot"]
 	fern := registry.MustState("minecraft:potted_fern", nil)
-	if after, taken, _, used := FlowerPotUse(empty, registry.ItemFern, false); !used || !taken || after != fern {
-		t.Errorf("a fern into an empty pot = %d, %v, %v", after, taken, used)
+	if after, taken, _, use := FlowerPotUse(empty, registry.ItemFern, false); use != BlockUseItem || !taken || after != fern {
+		t.Errorf("a fern into an empty pot = %d, %v, %v", after, taken, use)
 	}
-	if after, taken, _, used := FlowerPotUse(fern, registry.ItemPoppy, true); !used || taken || after != fern {
-		t.Errorf("a poppy against a full pot = %d, %v, %v; want the click spent", after, taken, used)
+	if after, taken, _, use := FlowerPotUse(fern, registry.ItemPoppy, true); use != BlockUseItem || taken || after != fern {
+		t.Errorf("a poppy against a full pot = %d, %v, %v; want the click spent", after, taken, use)
 	}
-	if after, _, back, used := FlowerPotUse(fern, registry.ItemStick, true); !used || after != empty || back != registry.ItemFern {
-		t.Errorf("a full pot emptied = %d, %v, %v", after, back, used)
+	if after, _, back, use := FlowerPotUse(fern, registry.ItemStick, true); use != BlockUseDefault || after != empty || back != registry.ItemFern {
+		t.Errorf("a full pot emptied = %d, %v, %v", after, back, use)
 	}
-	if _, _, _, used := FlowerPotUse(fern, registry.ItemStick, false); used {
+	if _, _, _, use := FlowerPotUse(fern, registry.ItemStick, false); use != BlockUsePass {
 		t.Error("an off-hand stick emptied a pot")
 	}
 }

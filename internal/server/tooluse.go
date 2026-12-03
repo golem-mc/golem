@@ -116,24 +116,41 @@ func (c *client) spendBlockTransform(hand int32, held protocol.ItemStack) {
 // using cakes, candles, flower pots, composters, cauldrons, bookshelves,
 // active vaults, anchors (blockuse.go) and redstone ore.
 // vanilla: Block.useItemOn, then useWithoutItem for the main hand
-func (c *client) useItemOnBlock(hand, x, y, z int32, ctx rules.PlacementContext) (used bool) {
+func (c *client) useItemOnBlock(hand, x, y, z int32, ctx rules.PlacementContext) (use rules.BlockUseKind) {
 	// Handled uses default to SUCCESS; CONSUME and SUCCESS_SERVER branches override it.
 	c.useSwing = swingPredicted
 	defer func() {
-		if !used {
+		if use == rules.BlockUsePass {
 			c.useSwing = swingNone
 		}
 	}()
-	return c.carvePumpkin(hand, x, y, z, ctx) || c.harvestBerries(hand, x, y, z) ||
-		c.useSignApplicator(hand, x, y, z) ||
-		c.useCakeOrCandle(hand, x, y, z, ctx) || c.useFlowerPot(hand, x, y, z) ||
-		c.useComposter(hand, x, y, z) || c.useCauldron(hand, x, y, z) ||
+	switch {
+	case c.carvePumpkin(hand, x, y, z, ctx):
+		return rules.BlockUseItem
+	case c.harvestBerries(hand, x, y, z):
+		return rules.BlockUseDefault
+	case c.useSignApplicator(hand, x, y, z):
+		return rules.BlockUseItem
+	}
+	if use := c.useCakeOrCandle(hand, x, y, z, ctx); use != rules.BlockUsePass {
+		return use
+	}
+	if use := c.useFlowerPot(hand, x, y, z); use != rules.BlockUsePass {
+		return use
+	}
+	if use := c.useComposter(hand, x, y, z); use != rules.BlockUsePass {
+		return use
+	}
+	if c.useCauldron(hand, x, y, z) ||
 		c.useRespawnAnchorCharge(hand, x, y, z) ||
 		c.useJukebox(hand, x, y, z) || c.useLectern(hand, x, y, z) || c.useChiseledBookshelf(hand, x, y, z, ctx) ||
 		c.useShelf(hand, x, y, z, ctx) || c.useCampfire(hand, x, y, z) ||
 		c.useBeehive(hand, x, y, z) || c.useDecoratedPot(hand, x, y, z) ||
 		c.useVault(hand, x, y, z) || c.useCopperGolemStatue(hand, x, y, z) ||
-		c.useRedstoneOre(hand, x, y, z)
+		c.useRedstoneOre(hand, x, y, z) {
+		return rules.BlockUseItem
+	}
+	return rules.BlockUsePass
 }
 
 // harvestBerries picks a ripe sweet berry bush or a berried cave vine and

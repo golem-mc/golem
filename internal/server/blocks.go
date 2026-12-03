@@ -1038,9 +1038,10 @@ func (c *client) placeBlock(hand, x, y, z int32, ctx rules.PlacementContext) err
 	// bare-handed sneak still uses the block), which is how blocks get placed
 	// against a chest. vanilla: ServerPlayerGameMode.useItemOn
 	if !c.suppressUsingBlock() && !c.denyBlockUse {
-		if c.useItemOnBlock(hand, x, y, z, ctx) {
+		if use := c.useItemOnBlock(hand, x, y, z, ctx); use != rules.BlockUsePass {
 			c.blockUseConsumed = true
-			c.itemUsedOn = true
+			c.defaultBlockUsed = use == rules.BlockUseDefault
+			c.itemUsedOn = use == rules.BlockUseItem
 			return c.useItemOnTail(w, x, y, z, ctx.Face)
 		}
 		// TntBlock.useItemOn is not gated on mayBuild; TntBlock.prime

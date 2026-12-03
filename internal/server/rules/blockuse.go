@@ -106,27 +106,37 @@ func init() {
 	}
 }
 
+// BlockUseKind identifies which block interaction consumed a click.
+// vanilla: ServerPlayerGameMode.useItemOn
+type BlockUseKind uint8
+
+const (
+	BlockUsePass BlockUseKind = iota
+	BlockUseItem
+	BlockUseDefault
+)
+
 // FlowerPotUse pots or unpots a plant; ItemAir means empty hand or no hand-back.
 // vanilla: FlowerPotBlock.useItemOn, useWithoutItem
-func FlowerPotUse(state uint16, item registry.Item, mainHand bool) (after uint16, taken bool, handBack registry.Item, used bool) {
+func FlowerPotUse(state uint16, item registry.Item, mainHand bool) (after uint16, taken bool, handBack registry.Item, use BlockUseKind) {
 	block := registry.BlockOf(state)
 	content := potContent[block]
 	if block != registry.BlockFlowerPot && content == 0 {
-		return 0, false, registry.ItemAir, false
+		return 0, false, registry.ItemAir, BlockUsePass
 	}
 	if item >= 0 && item < registry.ItemCount && pottedBy[item] != 0 {
 		if content != 0 {
-			return state, false, registry.ItemAir, true
+			return state, false, registry.ItemAir, BlockUseItem
 		}
-		return (pottedBy[item] - 1).DefaultState(), true, registry.ItemAir, true
+		return (pottedBy[item] - 1).DefaultState(), true, registry.ItemAir, BlockUseItem
 	}
 	if !mainHand {
-		return 0, false, registry.ItemAir, false
+		return 0, false, registry.ItemAir, BlockUsePass
 	}
 	if content == 0 {
-		return state, false, registry.ItemAir, true
+		return state, false, registry.ItemAir, BlockUseDefault
 	}
-	return registry.BlockFlowerPot.DefaultState(), false, content - 1, true
+	return registry.BlockFlowerPot.DefaultState(), false, content - 1, BlockUseDefault
 }
 
 // ComposterInsert consumes a compostable below level 7 and evaluates its

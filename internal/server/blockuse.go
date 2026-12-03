@@ -11,12 +11,11 @@ import (
 )
 
 // Blocks that respond to an item or bare hand themselves: cakes, candles,
-// flower pots, composters, cauldrons. Each reports whether the click was
-// spent; package rules decides the result.
+// flower pots, composters, cauldrons. Package rules decides the block changes.
 
 // useCakeOrCandle puts a candle on a cake, puts a candle out, or takes a
 // bite. vanilla: CakeBlock, CandleBlock, CandleCakeBlock
-func (c *client) useCakeOrCandle(hand, x, y, z int32, ctx rules.PlacementContext) bool {
+func (c *client) useCakeOrCandle(hand, x, y, z int32, ctx rules.PlacementContext) rules.BlockUseKind {
 	w := c.theWorld()
 	state := w.BlockAt(x, y, z)
 	held := c.heldItem(hand)
@@ -29,7 +28,7 @@ func (c *client) useCakeOrCandle(hand, x, y, z int32, ctx rules.PlacementContext
 			c.srv.broadcastSoundPacketExcept(w, nil, candleExtinguishSound(float64(x), float64(y), float64(z)))
 			c.setUsedBlock(w, x, y, z, out)
 			c.gameEventAtCell(rules.GameEventBlockChange, x, y, z)
-			return true
+			return rules.BlockUseItem
 		}
 	} else if candleCake, ok := rules.CandleOnCake(state, registry.Item(held.ItemID)); ok {
 		c.srv.broadcastSoundID(w, registry.SoundBlockCakeAddCandle,
@@ -39,20 +38,20 @@ func (c *client) useCakeOrCandle(hand, x, y, z int32, ctx rules.PlacementContext
 		c.gameEventAtCell(rules.GameEventBlockChange, x, y, z)
 		c.awardUsedHeld(hand)
 		c.spendHeld(hand)
-		return true
+		return rules.BlockUseItem
 	}
 	if hand != protocol.HandMain {
-		return false
+		return rules.BlockUsePass
 	}
 	after, ok := rules.CakeBite(state)
 	if !ok {
-		return false
+		return rules.BlockUsePass
 	}
 	if registry.BlockOf(state) != registry.BlockCake && (registry.Item(held.ItemID) == registry.ItemFlintAndSteel || registry.Item(held.ItemID) == registry.ItemFireCharge) {
-		return false // the candle is the item's to light
+		return rules.BlockUsePass // the candle is the item's to light
 	}
 	if c.player.GameMode() != protocol.GameModeCreative && c.player.Vitals().Food >= rules.MaxFood {
-		return false
+		return rules.BlockUsePass
 	}
 	if registry.BlockOf(state) != registry.BlockCake {
 		// The candle comes off with the first bite. vanilla: CandleCakeBlock.dropResources
@@ -69,20 +68,20 @@ func (c *client) useCakeOrCandle(hand, x, y, z int32, ctx rules.PlacementContext
 	if after == airBlockState {
 		c.gameEventAtCell(rules.GameEventBlockDestroy, x, y, z)
 	}
-	return true
+	return rules.BlockUseDefault
 }
 
 // useFlowerPot pots or unpots a plant. vanilla: FlowerPotBlock
-func (c *client) useFlowerPot(hand, x, y, z int32) bool {
+func (c *client) useFlowerPot(hand, x, y, z int32) rules.BlockUseKind {
 	w := c.theWorld()
 	held := c.heldItem(hand)
 	item := registry.Item(held.ItemID)
 	if held.Empty() {
 		item = registry.ItemAir
 	}
-	after, taken, handBack, used := rules.FlowerPotUse(w.BlockAt(x, y, z), item, hand == protocol.HandMain)
-	if !used {
-		return false
+	after, taken, handBack, use := rules.FlowerPotUse(w.BlockAt(x, y, z), item, hand == protocol.HandMain)
+	if use == rules.BlockUsePass {
+		return use
 	}
 	if after != w.BlockAt(x, y, z) {
 		c.setUsedBlock(w, x, y, z, after)
@@ -95,13 +94,13 @@ func (c *client) useFlowerPot(hand, x, y, z int32) bool {
 	if handBack != registry.ItemAir {
 		c.takeResult(protocol.ItemStack{ItemID: int32(handBack), Count: 1})
 	}
-	return true
+	return use
 }
 
 // useComposter adds a compostable, or takes bone meal from a ready
 // composter. vanilla: ComposterBlock.useItemOn, useWithoutItem,
 // extractProduce
-func (c *client) useComposter(hand, x, y, z int32) bool {
+func (c *client) useComposter(hand, x, y, z int32) rules.BlockUseKind {
 	w := c.theWorld()
 	state := w.BlockAt(x, y, z)
 	held := c.heldItem(hand)
@@ -119,11 +118,11 @@ func (c *client) useComposter(hand, x, y, z int32) bool {
 				c.awardUsedHeld(hand)
 				c.spendHeld(hand)
 			}
-			return true
+			return rules.BlockUseItem
 		}
 	}
 	if hand != protocol.HandMain || !rules.ComposterReady(state) {
-		return false
+		return rules.BlockUsePass
 	}
 	c.srv.spawnPoppedItem(w, x, y, z, protocol.ItemStack{ItemID: int32(registry.ItemBoneMeal), Count: 1})
 	c.setUsedBlock(w, x, y, z, registry.BlockComposter.DefaultState())
@@ -131,7 +130,7 @@ func (c *client) useComposter(hand, x, y, z int32) bool {
 	c.srv.broadcastSoundID(w, registry.SoundBlockComposterEmpty,
 		protocol.SoundCategoryBlock, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1.0, 1.0)
 
-	return true
+	return rules.BlockUseDefault
 }
 
 // useCauldron handles a held stack on a cauldron: buckets pour or fill,
