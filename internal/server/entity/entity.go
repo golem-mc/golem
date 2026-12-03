@@ -73,10 +73,10 @@ type World interface {
 	ClockTime(clock string) (worldAge, total int64, ok bool)
 	EnvironmentFloat(attribute string, x, y, z float64) float32
 	LootReads() world.LootReads
-	// MonstersBurn reports whether monsters burn in this environment.
-	MonstersBurn() bool
-	// PiglinsZombify is the gameplay/piglins_zombify environment attribute.
-	PiglinsZombify() bool
+	// MonstersBurn is the gameplay/monsters_burn attribute at the given position.
+	MonstersBurn(x, y, z float64) bool
+	// PiglinsZombify is the gameplay/piglins_zombify attribute at the given position.
+	PiglinsZombify(x, y, z float64) bool
 	// SnowGolemMelts is the gameplay/snow_golem_melts attribute at the cell (the
 	// nether and hot biomes).
 	SnowGolemMelts(x, y, z int32) bool

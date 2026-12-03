@@ -9,7 +9,7 @@ func BenchmarkGameplayRuleReads(b *testing.B) {
 	w := newTestWorld(b, NewFlatGenerator())
 	b.Run("MonstersBurn", func(b *testing.B) {
 		for b.Loop() {
-			ruleReadBool = w.MonstersBurn()
+			ruleReadBool = w.MonstersBurn(0, 0, 0)
 		}
 	})
 	b.Run("BlastMobGriefing", func(b *testing.B) {

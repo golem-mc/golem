@@ -567,7 +567,7 @@ func (m *Mob) hoglinWalkTargetValue(w World, cell Waypoint) float64 {
 // elsewhere the count resets.
 func (m *Mob) hoglinConversionStep(w World) MobType {
 	h := &m.hoglin
-	if m.Type != TypeHoglin || m.ZombificationImmune || !w.PiglinsZombify() {
+	if m.Type != TypeHoglin || m.ZombificationImmune || !w.PiglinsZombify(m.X, m.Y, m.Z) {
 		h.inOverworld = 0
 		return NoMobType
 	}

@@ -182,10 +182,14 @@ func (w *World) environmentFloat(l *envLayers, x, y, z float64) float32 {
 	if !l.attr.Float {
 		return 0
 	}
-	biome := ""
 	if l.hasBiome {
-		biome = w.NoiseBiome(int32(math.Floor(x)), int32(math.Floor(y)), int32(math.Floor(z))).Name()
+		return w.envValueAt(l, x, y, z)
 	}
+	return w.envValue(l, "")
+}
+
+func (w *World) envValueAt(l *envLayers, x, y, z float64) float32 {
+	biome := w.NoiseBiome(int32(math.Floor(x)), int32(math.Floor(y)), int32(math.Floor(z))).Name()
 	return w.envValue(l, biome)
 }
 
