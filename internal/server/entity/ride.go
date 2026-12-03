@@ -97,22 +97,26 @@ func Dismount(vehicle, passenger *Mob) (ok bool) {
 	return false
 }
 
-// ConvertMobRides moves a SINGLE conversion's first mob passenger and mob
-// vehicle to the replacement, releasing the other riders with the old body.
+// ConvertMobRides transfers a SINGLE conversion's first mob passenger and
+// mob vehicle if the riders can remount normally.
 // vanilla: ConversionType.SINGLE.convert, Entity.remove
 func ConvertMobRides(from, to *Mob) {
 	if len(from.Passengers) > 0 && from.Horse.Rider == uuid.Nil {
 		first := from.Passengers[0]
 		Dismount(from, first)
 		first.BoardingCooldown = 0
-		Ride(to, first)
+		if first.CanRide() {
+			Ride(to, first)
+		}
 	}
 	for len(from.Passengers) > 0 {
 		Dismount(from, from.Passengers[0])
 	}
 	if vehicle := from.Vehicle; vehicle != nil {
 		Dismount(vehicle, from)
-		Ride(vehicle, to)
+		if to.CanRide() {
+			Ride(vehicle, to)
+		}
 	}
 }
 

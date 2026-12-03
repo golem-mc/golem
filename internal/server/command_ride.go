@@ -155,26 +155,14 @@ func (e *entitySnapshot) HasIndirectPassenger(other command.Entity) bool {
 	return walk(ent.mob)
 }
 
-// vehicleCanSerialize reports whether vanilla's EntityType.canSerialize is true
-// for typ; Entity.startRiding refuses vehicles marked noSave() on the server.
-// vanilla: EntityTypes (LEASH_KNOT, LIGHTNING_BOLT, FISHING_BOBBER, PLAYER), Entity.startRiding
-func vehicleCanSerialize(typ string) bool {
-	et, ok := registry.EntityTypeByName(registry.Qualify(typ))
-	if !ok {
-		return true
-	}
-	switch et {
-	case registry.EntityTypeLeashKnot, registry.EntityTypeLightningBolt, registry.EntityTypeFishingBobber, registry.EntityTypePlayer:
-		return false
-	}
-	return true
-}
-
 // StartRiding seats a mob on a boat, a minecart or another mob; other
 // vehicles are refused. vanilla: Entity.startRiding
 func (e *entitySnapshot) StartRiding(vehicle command.Entity) bool {
 	snap, ok := vehicle.(*entitySnapshot)
-	if !ok || !vehicleCanSerialize(snap.typ) {
+	if !ok {
+		return false
+	}
+	if typ, ok := registry.EntityTypeByName(registry.Qualify(snap.typ)); ok && !typ.CanSerialize() {
 		return false
 	}
 	if f, ok := e.ref.(*fixtureEntity); ok {
