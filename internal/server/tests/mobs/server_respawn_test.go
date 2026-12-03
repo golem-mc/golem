@@ -1,14 +1,14 @@
 package mobs
 
 import (
-	"github.com/golem-mc/golem/internal/server/servertest"
-
+	"bytes"
 	"math"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
+	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
@@ -26,6 +26,27 @@ func TestBedRespawnUsesTheStandUpPosition(t *testing.T) {
 	ladder := registry.BlockLadder.DefaultState()
 	trapdoor := servertest.BlockStateWith(t, "minecraft:oak_trapdoor", "facing=east,half=bottom,open=true,powered=false,waterlogged=false")
 
+	cfg := servertest.SurvivalTestConfig()
+	srv, c := servertest.Join(t, cfg, "Sleeper", servertest.OpsListing(t, "Sleeper"))
+	defer c.Disconnect()
+	servertest.HoldTicks(t, srv)
+	servertest.StandSleepBed(t, srv)
+	c.StandAt(2.5, 64, 0.5, 0)
+	srv.SetDayTime(6000)
+	c.UseBlock(servertest.SleepBedHeadX, servertest.SleepBedHeadY, servertest.SleepBedFootZ)
+	for _, msg := range []struct {
+		key     string
+		overlay bool
+	}{
+		{"block.minecraft.set_spawn", false},
+		{"block.minecraft.bed.no_sleep", true},
+	} {
+		got := c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
+		if want := servertest.SystemChatPayload(msg.key, msg.overlay); !bytes.Equal(got, want) {
+			t.Fatalf("bed message = % X, want % X (%s)", got, want, msg.key)
+		}
+	}
+
 	// The click faces south, so the search starts just west of the head
 	// and tries the cell west of the foot next.
 	for _, tc := range []struct {
@@ -41,26 +62,36 @@ func TestBedRespawnUsesTheStandUpPosition(t *testing.T) {
 		{"ladder below", air, ladder, 0.5, -45},
 		{"solid block", stone, stone, 0.5, -45},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			cfg := servertest.SurvivalTestConfig()
-			srv, c, entityID := servertest.JoinAs(t, cfg, "Sleeper", servertest.OpsListing(t, "Sleeper"))
-			servertest.HoldTicks(t, srv)
+		c.Run(t, tc.name, func(t *testing.T) {
 			srv.SetBlock(4, 64, 1, tc.feet)
 			srv.SetBlock(4, 63, 1, tc.floor)
 			if srv.BlockAt(4, 64, 1) != tc.feet || srv.BlockAt(4, 63, 1) != tc.floor {
 				t.Fatal("could not set the first stand-up cell")
 			}
-			servertest.StandABedAndSetTheSpawn(t, srv, c)
 
-			pos, noBlock := servertest.KillAndRespawn(t, c, entityID, "Sleeper")
-			if noBlock {
-				t.Error("a bed that is standing was reported as missing")
+			c.ChatCommand("kill")
+			c.ExpectWithinTicks(srv, 0, protocol.IDPlayCombatDeath)
+			c.PerformRespawn()
+			var pos servertest.SyncPositionView
+			if !c.ReadTicks(srv, 0, func(id int32, data []byte) bool {
+				switch id {
+				case protocol.IDPlayGameEvent:
+					if protocol.NewReader(data).ReadU8() == protocol.GameEventNoRespawnBlockAvailable {
+						t.Error("a bed that is standing was reported as missing")
+					}
+				case protocol.IDPlaySyncPosition:
+					pos = servertest.ReadSyncPosition(t, data)
+					return true
+				}
+				return false
+			}) {
+				t.Fatal("the respawn teleport did not arrive within 0 ticks")
 			}
 			if pos.X != 4.5 || pos.Y != 64 || pos.Z != tc.z || pos.Yaw != tc.yaw || pos.Pitch != 0 {
 				t.Errorf("respawn = (%v, %v, %v) yaw %v pitch %v, want (4.5, 64, %v) yaw %v pitch 0",
 					pos.X, pos.Y, pos.Z, pos.Yaw, pos.Pitch, tc.z, tc.yaw)
 			}
-			c.Disconnect()
+			c.MarkLoaded()
 		})
 	}
 }
