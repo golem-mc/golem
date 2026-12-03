@@ -11,19 +11,22 @@ import (
 	"github.com/google/uuid"
 )
 
-// spawnReasonNBTKey is the NBT tag key Paper saves an entity's spawn reason
-// under; omitted when SpawnDefault so unmodified saves stay vanilla-clean.
+// spawnReasonNBTKey is Paper's saved spawn reason, omitted for SpawnDefault.
 const spawnReasonNBTKey = "Paper.SpawnReason"
 
-// originNBTKey is the NBT tag key Paper saves an entity's spawn origin under;
-// omitted on /data get (empty id) so commands stay vanilla-clean.
+// originNBTKey is Paper's saved spawn origin.
 const originNBTKey = "Paper.Origin"
 
-func putOrigin(tag nbt.CompoundTag, id string, o entityOrigin) {
-	if id == "" || !o.set {
+func putEntityPluginData(tag nbt.CompoundTag, include bool, reason uint8, origin entityOrigin) {
+	if !include {
 		return
 	}
-	tag.Set(originNBTKey, nbt.NewList([]nbt.Tag{nbt.Double(o.x), nbt.Double(o.y), nbt.Double(o.z)}))
+	if r := spawnReasonOf(reason); r != plugin.SpawnDefault && int(r) < len(spawnReasonNames) && spawnReasonNames[r] != "" {
+		tag.Set(spawnReasonNBTKey, nbt.String(spawnReasonNames[r]))
+	}
+	if origin.set {
+		tag.Set(originNBTKey, nbt.NewList([]nbt.Tag{nbt.Double(origin.x), nbt.Double(origin.y), nbt.Double(origin.z)}))
+	}
 }
 
 func readOrigin(dst *entityOrigin, dim string, compound nbt.Compound) {
@@ -46,15 +49,6 @@ func spawnReasonOf(code uint8) plugin.SpawnReason {
 		return plugin.SpawnDefault
 	}
 	return plugin.SpawnReason(code - 1)
-}
-
-func putSpawnReason(tag nbt.CompoundTag, id string, code uint8) {
-	if id == "" || code == 0 {
-		return
-	}
-	if r := spawnReasonOf(code); r != plugin.SpawnDefault && int(r) < len(spawnReasonNames) && spawnReasonNames[r] != "" {
-		tag.Set(spawnReasonNBTKey, nbt.String(spawnReasonNames[r]))
-	}
 }
 
 func readSpawnReason(dst *uint8, compound nbt.Compound) {

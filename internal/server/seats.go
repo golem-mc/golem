@@ -756,7 +756,7 @@ func (s *Server) putFixtureRiders(tag nbt.CompoundTag, identity uuid.UUID) {
 	}
 	for _, ent := range s.fixtures {
 		if ent.vehicle == identity && !ent.dead {
-			nested = append(nested, fixtureTag(ent))
+			nested = append(nested, fixtureTagWithMode(ent, ent.kind, commandEntityTag))
 			riders = append(riders, ent.uuid)
 		}
 	}
@@ -767,7 +767,7 @@ func (s *Server) putFixtureRiders(tag nbt.CompoundTag, identity uuid.UUID) {
 	if len(mobs) > 0 {
 		s.mobsMu.Lock()
 		for _, m := range mobs {
-			nested = append(nested, mobTagIn(m, nil))
+			nested = append(nested, mobPassengerTag(m, nil, commandEntityTag))
 		}
 		s.mobsMu.Unlock()
 	}

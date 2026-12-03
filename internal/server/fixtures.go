@@ -143,6 +143,10 @@ func fixtureTag(ent *fixtureEntity) *nbt.OrderedCompound {
 }
 
 func fixtureTagAs(ent *fixtureEntity, id string) *nbt.OrderedCompound {
+	return fixtureTagWithMode(ent, id, saveEntityTag)
+}
+
+func fixtureTagWithMode(ent *fixtureEntity, id string, mode entityTagMode) *nbt.OrderedCompound {
 	invulnerableTime, _ := nbt.IntField(ent.tag, "invulnerable_time")
 	tag := orderedEntityBaseTag(id, ent.x, ent.y, ent.z, 0, 0, 0, ent.yaw, ent.pitch,
 		ent.uuid, false, 0, 0, int(invulnerableTime))
@@ -173,9 +177,18 @@ func fixtureTagAs(ent *fixtureEntity, id string) *nbt.OrderedCompound {
 		case "NoAI", "CanPickUpLoot", "PersistenceRequired", "LeftHanded", "drop_chances",
 			"leash", "home_pos", "home_radius", "DeathLootTable", "DeathLootTableSeed":
 			continue
+		case spawnReasonNBTKey, originNBTKey:
+			if mode == commandEntityTag {
+				continue
+			}
 		}
 		if _, written := tag.Entries()[key]; !written {
-			tag.Set(key, ent.tag[key])
+			value := ent.tag[key]
+			if riders, ok := value.(nbt.List); key == passengersKey && ok {
+				riders.Items = mode.carriedPassengerTags(riders.Items)
+				value = riders
+			}
+			tag.Set(key, value)
 		}
 	}
 	return tag
