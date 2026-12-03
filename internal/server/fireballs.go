@@ -85,31 +85,31 @@ type fireballEffectTell struct {
 // burn of a small fireball (put back if the hurt is refused) and the Wither
 // of a skull.
 func (s *Server) fireballHitMob(pass *fireballPass, dim *dimension, it *thrownEntity, m *entity.Mob,
-	shooterPlayer, shooterCreative, ownerLiving bool, from ...*entity.HitSource) (landed, softened bool, damageType registry.DamageType) {
+	shooter entity.HurtSource, from *entity.HitSource) (entity.HurtResult, registry.DamageType) {
 	t := it.throwable
-	damage, damageType := entity.FireballDamage(t.Kind, t.OwnerID != 0, ownerLiving)
-	if t.Kind == entity.ThrownLargeFireball && shooterPlayer && m.ReflectedFireballKills() {
-		landed, softened = m.HurtByReflectedFireball(t.VX, t.VZ, t.OwnerID, shooterCreative)
-		if landed {
+	damage, damageType := entity.FireballDamage(t.Kind, t.OwnerID != 0, shooter.Living)
+	if t.Kind == entity.ThrownLargeFireball && shooter.Player && m.ReflectedFireballKills() {
+		hurt := m.HurtByReflectedFireball(t.VX, t.VZ, shooter)
+		if hurt.Accepted {
 			m.NoteBlowDirect("minecraft:fireball")
 		}
-		return landed, softened, damageType
+		return hurt, damageType
 	}
 	prior := m.FireTicks
 	if t.Kind == entity.ThrownSmallFireball {
 		m.IgniteForTicksBy(entity.SmallFireballBurnTicks, entity.CombustSource{By: pluginEntity{id: it.uuid}})
 	}
-	landed, softened = m.HurtByProjectile(damage, damageType, t.VX, t.VZ, t.OwnerID, shooterPlayer, shooterCreative, from...)
-	if !landed {
+	hurt := m.HurtByProjectile(damage, damageType, t.VX, t.VZ, shooter, from)
+	if !hurt.Accepted {
 		m.SetMetadataFireTicks(prior)
-		return landed, softened, damageType
+		return hurt, damageType
 	}
 	if t.Kind != entity.ThrownWitherSkull {
-		return landed, softened, damageType
+		return hurt, damageType
 	}
 	seconds := entity.WitherSkullEffectSeconds(it.w.Difficulty())
 	if seconds == 0 {
-		return landed, softened, damageType
+		return hurt, damageType
 	}
 	in := effect.New(registry.MobEffectWither, 20*seconds, 1, false, true, true)
 	if ch, ok := m.AddEffect(in); ok {
@@ -117,7 +117,7 @@ func (s *Server) fireballHitMob(pass *fireballPass, dim *dimension, it *thrownEn
 			pass.effects = append(pass.effects, fireballEffectTell{it.w, mobEffectTellOf(ent, []effect.Change{ch})})
 		}
 	}
-	return landed, softened, damageType
+	return hurt, damageType
 }
 
 // finishFireballs runs what the tick's fireballs did to players, blocks and

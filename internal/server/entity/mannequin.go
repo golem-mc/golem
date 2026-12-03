@@ -32,7 +32,7 @@ type Mannequin struct {
 	LivingState
 	Age, FireTicks, AirSupply, TicksFrozen int
 	Attributes                             *player.Attributes
-	attrWorn                               [7]protocol.ItemStack
+	attrWorn                               [8]protocol.ItemStack
 	StandBody
 	Yaw   float32
 	Pitch float32
@@ -46,6 +46,8 @@ type Mannequin struct {
 	Worn              [4]protocol.ItemStack // feet, legs, chest, head
 	// Saddle is the saddle slot; only a command or data write fills it.
 	Saddle protocol.ItemStack
+	// Body is the body slot; only a command or data write fills it.
+	Body protocol.ItemStack
 	// Dead is the mannequin removed; a dying one has Health 0 and counts
 	// DeathTime up until it is.
 	Dead bool
@@ -309,12 +311,13 @@ func (m *Mannequin) step(w World, riding bool) (out MannequinStep) {
 	if m.water.height > 0 {
 		m.FallDistance = 0
 	}
-	gravity := ArmorStandGravity
+	slowFalling, lift, levitating := m.travelEffects(&m.FallDistance)
+	gravity := m.Attributes.Value(registry.AttributeGravity)
 	if m.NoGravity {
 		gravity = 0
 	}
 	from := player.Position{X: m.X, Y: m.Y, Z: m.Z}
-	landed := m.travel(w, NewAABB(m.BlastBox()), width/2, gravity)
+	landed := m.travel(w, NewAABB(m.BlastBox()), width/2, gravity, slowFalling, lift, levitating)
 	if rules.FallResetSweep(w, max(m.FallDistance, landed), from, player.Position{X: m.X, Y: m.Y, Z: m.Z}, false, false) {
 		m.FallDistance, landed = 0, 0
 	}
@@ -328,7 +331,9 @@ func (m *Mannequin) step(w World, riding bool) (out MannequinStep) {
 
 // SyncEquipmentModifiers applies changed equipment to the effective attribute map.
 func (m *Mannequin) SyncEquipmentModifiers() {
-	syncEquipmentModifiers(m.Attributes, livingEquipmentSlots(m.Worn, m.MainHand, m.OffHand), &m.attrWorn)
+	slots := livingEquipmentSlots(m.Worn, m.MainHand, m.OffHand)
+	slots[6], slots[7] = equipmentSlot{m.Body, "body"}, equipmentSlot{m.Saddle, "saddle"}
+	syncEquipmentModifiers(m.Attributes, slots, &m.attrWorn)
 }
 
 // EnchEquipment is the armor and hands whose enchantments act on the mannequin.

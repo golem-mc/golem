@@ -205,9 +205,9 @@ func (m *Mob) nautilusAirStep(events []MobEvent) []MobEvent {
 	m.SetMetadataAirSupply(m.AirSupply - 1)
 	if m.AirSupply <= -20 {
 		m.SetMetadataAirSupply(0)
-		if landed, soft := m.plainHurt(2, registry.DamageTypeDryOut, false); landed {
+		if hurt := m.plainHurt(2, registry.DamageTypeDryOut, false); hurt.BodyHurt {
 			m.noteLastDamage(registry.DamageTypeDryOut)
-			events = append(events, MobEvent{Mob: m, Kind: MobBurned, DamageType: registry.DamageTypeDryOut, Softened: soft, NoBubble: true})
+			events = append(events, MobEvent{Mob: m, Kind: MobBurned, DamageType: registry.DamageTypeDryOut, Softened: hurt.Softened, NoBubble: true})
 		}
 	}
 	return events

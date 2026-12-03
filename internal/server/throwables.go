@@ -780,6 +780,7 @@ type splashPlayerTell struct {
 // effect comes from. An ownerID of 0 is no owner.
 type instantSource struct {
 	ownerID, bodyID int32
+	ownerUUID       uuid.UUID
 	ownerIsPlayer   bool
 	// ownerMob is a non-player living owner, whose harm scales with
 	// difficulty on a player. vanilla: DamageSource.scalesWithDifficulty
@@ -804,8 +805,9 @@ func landMobEffects(dim *dimension, w *world.World, m *entity.Mob, effects []eff
 		if m.OwnsHarming(in, src.ownerID) {
 			return
 		}
-		if landed, softened := m.HurtByInstantMagic(amount, fromX, fromZ, src.ownerID, src.ownerIsPlayer, src.ownerCreative, src.thrown); landed {
-			hits = append(hits, bodyMobHitOf(dim, w, src.ownerID, src.bodyID, m, rules.DamageTypeIndirectMagic, softened, true))
+		owner := entity.HurtSource{ID: src.ownerID, UUID: src.ownerUUID, Living: src.ownerMob || src.ownerIsPlayer, Player: src.ownerIsPlayer, Creative: src.ownerCreative}
+		if hurt := m.HurtByInstantMagic(amount, fromX, fromZ, owner, src.thrown); hurt.BodyHurt || hurt.Accepted {
+			hits = append(hits, bodyMobHitOf(dim, w, src.ownerID, src.bodyID, m, rules.DamageTypeIndirectMagic, hurt.Softened, true))
 		}
 	})
 	return hits, changes
@@ -868,9 +870,9 @@ func (s *Server) potionBreakOf(it *thrownEntity, dim *dimension, mobsByID map[in
 			if m := mobsByID[target.EntityID]; m != nil {
 				m.Rehydrate()
 				owner := it.throwable.OwnerID
-				if landed, softened := m.HurtByWaterSplash(it.throwable.X, it.throwable.Z, owner,
-					shooterIsPlayer(owner, clientsByID), shooterCreative(owner, clientsByID)); landed {
-					shl.waterHurts = append(shl.waterHurts, thrownMobHitOf(dim, it, m, rules.DamageTypeIndirectMagic, softened, true))
+				source := projectileHurtSource(owner, clientsByID[owner], mobsByID[owner])
+				if hurt := m.HurtByWaterSplash(it.throwable.X, it.throwable.Z, source); hurt.BodyHurt || hurt.Accepted {
+					shl.waterHurts = append(shl.waterHurts, thrownMobHitOf(dim, it, m, rules.DamageTypeIndirectMagic, hurt.Softened, true))
 				}
 				if !m.Dead && m.OnFire() {
 					m.SetMetadataFireTicks(0)
@@ -913,7 +915,7 @@ func (s *Server) potionBreakOf(it *thrownEntity, dim *dimension, mobsByID map[in
 			continue
 		}
 		owner := it.throwable.OwnerID
-		src := instantSource{ownerID: owner, ownerMob: mobsByID[owner] != nil, bodyID: it.throwable.ID, bodyName: "entity.minecraft.splash_potion",
+		src := instantSource{ownerID: owner, ownerUUID: it.ownerUUID, ownerMob: mobsByID[owner] != nil, bodyID: it.throwable.ID, bodyName: "entity.minecraft.splash_potion",
 			bodyX: it.throwable.X, bodyZ: it.throwable.Z}
 		src.ownerIsPlayer, src.ownerCreative, src.thrown = shooterIsPlayer(owner, clientsByID), shooterCreative(owner, clientsByID), true
 		if hit.Target.Type == protocol.EntityTypeMannequin {

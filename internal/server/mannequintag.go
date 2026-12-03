@@ -72,6 +72,9 @@ func mannequinTagAs(ent *mannequinEntity, id string) *nbt.OrderedCompound {
 	})
 	equipment := &nbt.OrderedCompound{}
 	writeHeldEquipment(equipment, m.MainHand, m.OffHand, m.Worn)
+	if !m.Body.Empty() {
+		equipment.Set("body", registry.StackTag(m.Body))
+	}
 	if !m.Saddle.Empty() {
 		equipment.Set("saddle", registry.StackTag(m.Saddle))
 	}
@@ -157,6 +160,7 @@ func applyMannequinTag(ent *mannequinEntity, compound nbt.Compound) bool {
 	ent.look = entityLookOf(compound)
 	equipment, _ := nbt.Get[nbt.Compound](compound, "equipment")
 	m.MainHand, m.OffHand, m.Worn = heldEquipmentOf(equipment)
+	m.Body = entity.StoredSlot(equipment, "body")
 	m.Saddle = entity.StoredSlot(equipment, "saddle")
 	if health, named := nbt.FloatField(compound, "Health"); named {
 		m.SetHealth(max(0, float64(health)))

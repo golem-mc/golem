@@ -606,10 +606,9 @@ func mannequinHeadPayload(id int32, yaw float32) []byte {
 	return b.Bytes()
 }
 
-// mannequinEquipmentNow returns held and worn equipment in wire-slot order;
-// slot 6 (body) stays empty.
+// mannequinEquipmentNow returns the equipment in wire-slot order.
 func mannequinEquipmentNow(m *entity.Mannequin) [protocol.EquipSaddle + 1]protocol.ItemStack {
-	return [protocol.EquipSaddle + 1]protocol.ItemStack{m.MainHand, m.OffHand, m.Worn[0], m.Worn[1], m.Worn[2], m.Worn[3], protocol.EquipSaddle: m.Saddle}
+	return [protocol.EquipSaddle + 1]protocol.ItemStack{m.MainHand, m.OffHand, m.Worn[0], m.Worn[1], m.Worn[2], m.Worn[3], protocol.EquipBody: m.Body, protocol.EquipSaddle: m.Saddle}
 }
 
 // nameMannequin gives a mannequin in reach the name of a name tag, reporting

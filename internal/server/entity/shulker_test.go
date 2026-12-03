@@ -46,7 +46,7 @@ func TestAClosedShulkerTurnsArrowsAndWearsArmor(t *testing.T) {
 	if m.armoured(10) != 10 {
 		t.Errorf("an open shell takes 10 as %v, want 10", m.armoured(10))
 	}
-	if landed, _ := m.HurtByArrow(2, 1, 0, 0, 9, true, false); !landed {
+	if hurt := m.HurtByArrow(2, 1, 0, 0, HurtSource{ID: 9, Living: true, Player: true}); !hurt.Accepted {
 		t.Error("an open shulker turned an arrow")
 	}
 	m.Health = m.kind().maxHealth
@@ -66,8 +66,8 @@ func TestAClosedShulkerTurnsArrowsAndWearsArmor(t *testing.T) {
 	// second.
 	m.InvulnTicks = 0
 	health := m.Health
-	if landed, _ := m.HurtByArrow(2, 1, 0, 0, 9, true, false); landed || m.Health != health {
-		t.Errorf("a shut shulker took an arrow: landed %v, health %v of %v", landed, m.Health, health)
+	if hurt := m.HurtByArrow(2, 1, 0, 0, HurtSource{ID: 9, Living: true, Player: true}); hurt.Accepted || m.Health != health {
+		t.Errorf("a shut shulker took an arrow: landed %v, health %v of %v", hurt.Accepted, m.Health, health)
 	}
 }
 
