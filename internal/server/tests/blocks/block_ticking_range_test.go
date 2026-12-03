@@ -6,6 +6,8 @@ import (
 
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/registry"
 )
 
 // setupTickPair builds a water source and a lit furnace with a smeltable item
@@ -69,17 +71,30 @@ func TestBlocksBeyondTheSimulationDistanceStandStill(t *testing.T) {
 	// A forced chunk and its neighbours tick with no player near.
 	c.MoveToGround(8.5, 64, 0.5, true)
 	c.Settle()
-	forcedWater, forcedFurnace := setupTickPair(srv, -9)
+	// The returning player's chunk sender may not have acquired this chunk
+	// yet. Hold it across placement and force-loading so an unload cannot
+	// save the visit with time still left on its delay.
+	const forcedColumn = -9
+	w := srv.OverworldWorld()
+	pos := world.ChunkPos{X: forcedColumn}
+	w.Acquire(pos)
+	defer w.Release(pos)
+	forcedWater, forcedFurnace := setupTickPair(srv, forcedColumn)
 	// The source's first visit is due and parked before the chunk is forced.
 	// vanilla: LiquidBlock.onPlace, WaterFluid.getTickDelay (5 ticks)
 	servertest.RunTicks(t, srv, 5)
-	if srv.BlockAt(forcedWater[0]+1, 64, 4) != 0 {
-		t.Errorf("forced-to-be water spread before the force-load")
+	x, y, z := forcedWater[0], forcedWater[1], forcedWater[2]
+	if got := registry.BlockOf(srv.BlockAt(x, y, z)); got != registry.BlockWater {
+		t.Fatalf("source before force-load = %v, want water", got)
 	}
-	srv.RunLine(fmt.Sprintf("forceload add %d 0", forcedWater[0]))
-	servertest.UntilTicks(t, srv, 5, "forced water spread", func() bool {
-		return srv.BlockAt(forcedWater[0]+1, 64, 4) != 0
-	})
+	if got := registry.BlockOf(srv.BlockAt(x+1, y, z)); got != registry.BlockAir {
+		t.Fatalf("water's neighbour before force-load = %v, want air", got)
+	}
+	srv.RunLine(fmt.Sprintf("forceload add %d %d", x, z))
+	servertest.RunTicks(t, srv, 1)
+	if got := registry.BlockOf(srv.BlockAt(x+1, y, z)); got != registry.BlockWater {
+		t.Errorf("water's neighbour after one force-loaded tick = %v, want water", got)
+	}
 	if got := cookProgress(t, srv, forcedFurnace); got <= 0 {
 		t.Errorf("forced furnace progress = %d, want above 0", got)
 	}
