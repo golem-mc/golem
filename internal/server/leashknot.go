@@ -113,13 +113,17 @@ func knotHolderSnapshot(k *knotEntity) entity.LeashHolder {
 func playerLeashHolder(c *client) entity.LeashHolder {
 	pos := c.player.Position()
 	dims := c.dims(c.player.Appearance().Pose)
+	vitals := c.player.Vitals()
+	return c.leashHolderAt(pos, dims, !vitals.Dead && vitals.GameMode != protocol.GameModeSpectator)
+}
+
+func (c *client) leashHolderAt(pos player.Position, dims rules.PlayerDimensions, present bool) entity.LeashHolder {
 	return entity.LeashHolder{
 		EntityID: c.player.EntityID,
 		X:        pos.X, Y: pos.Y, Z: pos.Z,
-		Width:  dims.Width,
-		Height: dims.Height,
-		Present: !c.player.Vitals().Dead &&
-			c.player.GameMode() != protocol.GameModeSpectator,
+		Width:   dims.Width,
+		Height:  dims.Height,
+		Present: present,
 	}
 }
 
