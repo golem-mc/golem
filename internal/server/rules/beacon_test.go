@@ -114,34 +114,44 @@ func TestBeaconPyramidLevelCounting(t *testing.T) {
 	}
 }
 
-// TestBeaconBeamClear checks the column a beacon's beam climbs: whatever
+// beamReaches scans the column above a beacon at (0, 64, 0) to top and
+// reports whether the finished scan holds a beam section.
+func beamReaches(blocks stubBlocks, top int32) bool {
+	blocks[[3]int32{0, 64, 0}] = registry.BlockStates["minecraft:beacon"]
+	var scan BeaconScan
+	for !BeaconScanStep(blocks, &scan, 0, 64, 0, top) {
+	}
+	return scan.Sections > 0
+}
+
+// TestBeaconBeamScan checks the column a beacon's beam climbs: whatever
 // occludes light fully stops it, the glasses it passes through pick up,
 // and bedrock above is the one opaque block the beam climbs past.
 // vanilla: BeaconBlockEntity.tick
-func TestBeaconBeamClear(t *testing.T) {
+func TestBeaconBeamScan(t *testing.T) {
 	t.Parallel()
 	blocks := stubBlocks{}
-	if !BeaconBeamClear(blocks, 0, 64, 0, 64) {
+	if !beamReaches(blocks, 64) {
 		t.Error("a clear column in the air does not let the beam out")
 	}
 	blocks[[3]int32{0, 65, 0}] = registry.BlockStates["minecraft:stone"]
-	if BeaconBeamClear(blocks, 0, 64, 0, 70) {
+	if beamReaches(blocks, 70) {
 		t.Error("a stone above the beacon did not stop the beam")
 	}
 	blocks[[3]int32{0, 65, 0}] = registry.BlockStates["minecraft:glass"]
-	if !BeaconBeamClear(blocks, 0, 64, 0, 70) {
+	if !beamReaches(blocks, 70) {
 		t.Error("glass above the beacon stopped the beam")
 	}
 	blocks[[3]int32{0, 65, 0}] = registry.BlockStates["minecraft:red_stained_glass"]
-	if !BeaconBeamClear(blocks, 0, 64, 0, 70) {
+	if !beamReaches(blocks, 70) {
 		t.Error("stained glass above the beacon stopped the beam")
 	}
 	blocks[[3]int32{0, 80, 0}] = registry.BlockStates["minecraft:bedrock"]
-	if !BeaconBeamClear(blocks, 0, 64, 0, 90) {
+	if !beamReaches(blocks, 90) {
 		t.Error("bedrock above the beacon stopped the beam")
 	}
 	blocks[[3]int32{0, 80, 0}] = registry.BlockStates["minecraft:tinted_glass"]
-	if BeaconBeamClear(blocks, 0, 64, 0, 90) {
+	if beamReaches(blocks, 90) {
 		t.Error("tinted glass above the beacon did not stop the beam")
 	}
 }
