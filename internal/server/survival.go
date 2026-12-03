@@ -990,11 +990,11 @@ func (c *client) deathExperience() int {
 	return rules.XpDeathDrops(c.player.Vitals().ExperienceLevel)
 }
 
-// respawnPlacement is where a death puts the body: feet position and
-// facing.
+// respawnPlacement records the body's position, facing and supporting respawn block.
 type respawnPlacement struct {
 	x, y, z    float64
 	yaw, pitch float32
+	block      registry.Block
 }
 
 // position is the placement as the player position a teleport takes.
@@ -1002,13 +1002,9 @@ func (p respawnPlacement) position() player.Position {
 	return player.Position{X: p.x, Y: p.y, Z: p.z, Yaw: p.yaw, Pitch: p.pitch}
 }
 
-// respawnPlacement is where and into which dimension a death returns the
-// body: beside an anchor in the nether, beside a bed facing it, or at a
-// forced point's cell centre 0.1 up facing its angles. A gone or blocked
-// bed, an empty or enclosed anchor, or a forced cell no body fits drops the
-// point (missing true); a point outside the world or in an unknown
-// dimension uses the world spawn but keeps the point. A forced point in
-// any known dimension resolves there. dest is the return dimension.
+// respawnPlacement resolves the dimension and placement of the body after death.
+// The last result reports whether to drop an unusable point. Points outside
+// the world or in unknown dimensions fall back to world spawn and are kept.
 // vanilla: ServerPlayer.findRespawnPositionAndUseSpawnBlock, TeleportTransition
 func (c *client) respawnPlacement(own *respawnPos, consumeAnchor bool) (respawnPlacement, *dimension, bool) {
 	if own == nil {
@@ -1025,44 +1021,40 @@ func (c *client) respawnPlacement(own *respawnPos, consumeAnchor bool) (respawnP
 		return c.worldSpawnFallback(false)
 	}
 
-	// An anchor point in a dimension where respawn anchors work.
+	w := pointDim.w
+	// The saved point can be outside the player's loaded chunks. Hold its
+	// chunk before reading the block or its biome.
+	x, y, z := own.pos.X, own.pos.Y, own.pos.Z
+	chunk := world.ChunkPos{X: world.ChunkOf(float64(x)), Z: world.ChunkOf(float64(z))}
+	w.Acquire(chunk)
+	defer w.Release(chunk)
+
+	state, charges, anchor := anchorState(w, x, y, z)
 	// vanilla: RespawnAnchorBlock.canSetSpawn, ServerPlayer.findRespawnAndUseSpawnBlock
-	if pointDim.w.RespawnAnchorWorks() {
-		place, answer := c.anchorRespawn(pointDim.w, own, consumeAnchor)
-		switch answer {
-		case anchorHosted:
+	if anchor && w.RespawnAnchorWorks(x, y, z) {
+		if place, ok := c.anchorRespawn(w, own, state, charges, consumeAnchor); ok {
 			return place, pointDim, false
-		case anchorRefused:
-			return c.worldSpawnFallback(true)
-		case anchorAbsent:
-			// Not an anchor; fall through to bed or forced-point checks.
 		}
+		return c.worldSpawnFallback(true)
 	}
-	// The end has no bed or anchor, so an unforced point there has nothing to
-	// stand on. vanilla: ServerPlayer.findRespawnAndUseSpawnBlock
+	// Unforced points in the End require a usable anchor.
 	if own.dim == world.EndName && !own.forced {
 		return c.worldSpawnFallback(true)
 	}
-	w := pointDim.w
-
-	// Hold the point's chunk and the search's while it runs: BlockAt reads air
-	// in an unloaded chunk, so a bed or forced cell unloaded by walking away
-	// would look gone. A bed's search reaches two cells out, so three covers it.
-	// vanilla: Level.getBlockState
-	release := holdChunksAround(w, own.pos.X, own.pos.Z, 3)
-	defer release()
-
 	// A bed point: the first free cell around it, facing the bed; an
 	// obstructed bed is refused like a gone one.
 	// vanilla: BedBlock.findStandUpPosition
 	// vanilla: ServerPlayer.findRespawnAndUseSpawnBlock, the bed rule's canSetSpawn
-	if state := w.BlockAt(own.pos.X, own.pos.Y, own.pos.Z); registry.BlockOf(state).InGroup(registry.GroupBed) &&
-		rules.BedRuleOf(w.DimensionTypeName(), registry.BlockOf(state)).CanSetSpawn.Holds(!w.BrightOutside()) {
+	if block := registry.BlockOf(state); block.InGroup(registry.GroupBed) &&
+		rules.BedRuleOf(w.DimensionTypeName(), block).CanSetSpawn.Holds(!w.BrightOutside()) {
 		if forward, known := facingDelta[registry.StateValue(state, registry.PropFacing)]; known {
-			if px, py, pz, ok := rules.BedStandUpSpot(w, own.pos.X, own.pos.Y, own.pos.Z, forward, own.yaw); ok {
+			release := holdChunksAround(w, x, z, 3)
+			defer release()
+			if px, py, pz, ok := rules.BedStandUpSpot(w, x, y, z, forward, own.yaw); ok {
 				return respawnPlacement{
 					x: px, y: py, z: pz,
-					yaw: rules.LookAtYaw(px, py, pz, own.pos),
+					yaw:   rules.LookAtYaw(px, py, pz, own.pos),
+					block: block,
 				}, pointDim, false
 			}
 		}
@@ -1072,13 +1064,12 @@ func (c *client) respawnPlacement(own *respawnPos, consumeAnchor bool) (respawnP
 	// A /spawnpoint forced point: the cell and the one above must both fit a
 	// body, which stands 0.1 into the floor, just above the point.
 	if own.forced {
-		bottom := w.BlockAt(own.pos.X, own.pos.Y, own.pos.Z)
-		top := w.BlockAt(own.pos.X, own.pos.Y+1, own.pos.Z)
-		if rules.PossibleToRespawnInThis(bottom) && rules.PossibleToRespawnInThis(top) {
+		top := w.BlockAt(x, y+1, z)
+		if rules.PossibleToRespawnInThis(state) && rules.PossibleToRespawnInThis(top) {
 			return respawnPlacement{
-				x:   float64(own.pos.X) + 0.5,
-				y:   float64(own.pos.Y) + 0.1,
-				z:   float64(own.pos.Z) + 0.5,
+				x:   float64(x) + 0.5,
+				y:   float64(y) + 0.1,
+				z:   float64(z) + 0.5,
 				yaw: own.yaw, pitch: own.pitch,
 			}, pointDim, false
 		}
@@ -1212,7 +1203,7 @@ func (c *client) respawn() error {
 	// respawn takes the hold at the dimension change below.
 	pos := place.position()
 	if c.pluginListening(pluginruntime.PlayerRespawn) {
-		pos, dest = c.pluginRespawn(pos, dest, point, missing)
+		pos, dest = c.pluginRespawn(pos, dest, place.block)
 	}
 	sameDimension := c.dimension() == dest
 	if sameDimension {

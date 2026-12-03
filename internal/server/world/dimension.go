@@ -318,12 +318,15 @@ func (w *World) WaterEvaporates(x, y, z int32) bool {
 	return w.envValue(l, biome) != 0
 }
 
-// RespawnAnchorWorks reports the RESPAWN_ANCHOR_WORKS attribute; where false,
-// a charged anchor's use explodes and an uncharged one does nothing.
-// vanilla: RespawnAnchorBlock.canSetSpawn,
-// EnvironmentAttributes.RESPAWN_ANCHOR_WORKS
-func (w *World) RespawnAnchorWorks() bool {
-	return w.environmentGlobal(envRespawnAnchorWorks) != 0
+// RespawnAnchorWorks reports the RESPAWN_ANCHOR_WORKS attribute at the anchor.
+// vanilla: RespawnAnchorBlock.canSetSpawn
+func (w *World) RespawnAnchorWorks(x, y, z int32) bool {
+	layers := w.tickEnvLayers(envRespawnAnchorWorks)
+	biome := ""
+	if layers.hasBiome {
+		biome = w.NoiseBiome(x, y, z).Name()
+	}
+	return w.envValue(layers, biome) != 0
 }
 
 // CanStartRaid reports the CAN_START_RAID attribute.

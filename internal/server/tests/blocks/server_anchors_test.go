@@ -8,9 +8,11 @@ import (
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
+	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/plugin"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -420,6 +422,105 @@ func TestANetherAnchorRespawnSpendsItsCharge(t *testing.T) {
 	}
 	expectAnchorDeplete(c, at[0], at[1], at[2])
 }
+
+// vanilla: RespawnAnchorBlock.canSetSpawn, ServerPlayer.findRespawnAndUseSpawnBlock
+func TestBiomeRespawnAnchor(t *testing.T) {
+	// Biome overrides are process-wide.
+	t.Cleanup(func() {
+		entity.ApplyPackBiomeSpawns(nil)
+		registry.ApplyPackBiomeClimates(nil)
+		registry.ApplyPackRegistries(nil)
+		registry.ApplyPackBiomeEnvAttributes(nil)
+	})
+	cfg := servertest.SurvivalTestConfig()
+	cfg.LevelName = t.TempDir()
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	servertest.WritePackFile(t, cfg, "plains_anchors", "minecraft/worldgen/biome/plains.json", `{
+		"has_precipitation": true, "temperature": 0.8, "downfall": 0.4,
+		"effects": {"water_color": "#3f76e4"}, "carvers": [], "features": [],
+		"attributes": {"minecraft:gameplay/respawn_anchor_works": true}
+	}`)
+	const name = "Anchorer"
+	events := make(chan plugin.PlayerRespawnEvent, 1)
+	srv := servertest.NewTestServerWithPlugins(t, cfg, []plugin.Registration{
+		{Name: "observe_respawn", Plugin: observeRespawn{events}},
+	}, servertest.OpsListing(t, name))
+	c := servertest.DialServer(t, srv)
+	entityID := c.JoinAs(name)
+	c.Settle()
+	servertest.HoldTicks(t, srv)
+	const plainsX, desertX, y, z = 16, 14, 64, 8
+	srv.SetOverworldBiome(plainsX, z, "minecraft:plains")
+	srv.SetOverworldBiome(desertX, z, "minecraft:desert")
+	if !srv.SetBlock(plainsX, y, z, anchorStateOf(0)) {
+		t.Fatal("could not place the plains anchor")
+	}
+	srv.GiveSlot(name, player.HotbarSlot, protocol.ItemStack{ItemID: int32(registry.ItemGlowstone), Count: 2})
+	c.StandAt(13.5, y, z+0.5, 0)
+	for charges := 1; charges <= 2; charges++ {
+		c.PlaceBlock(plainsX, y, z, protocol.FaceTop)
+		c.Settle()
+		expectAnchorCharges(t, srv, "", plainsX, y, z, charges)
+	}
+	c.UseBlock(plainsX, y, z)
+	c.SettleKeeping()
+	expectAnchorCharges(t, srv, "", plainsX, y, z, 2)
+	c.ExpectSystemChat("block.minecraft.set_spawn", false)
+
+	// An anchor outside the player's load radius must still use its saved biome.
+	c.ChatCommand("tp @s 112 64 8")
+	c.Settle()
+	c.StandAt(112.5, y, z+0.5, 0)
+	c.Settle()
+	servertest.UntilTicks(t, srv, 200, "the anchor chunk to unload", func() bool {
+		return !srv.ChunkLoadedInDimension(world.DimensionName, plainsX, z)
+	})
+	srv.SetOverworldBiome(112, z, "minecraft:desert")
+	// The respawn event runs on the tick loop before the teleport is sent.
+	servertest.ReleaseTicks(t, srv)
+	pos, noBlock := servertest.KillAndRespawn(t, c, entityID, name)
+	if noBlock || pos.X != plainsX+0.5 || pos.Y != y || pos.Z != z-0.5 {
+		t.Fatalf("respawn at %v, missing block %v, want the cell north of the plains anchor", pos, noBlock)
+	}
+	select {
+	case e := <-events:
+		if !e.Anchor || e.Bed {
+			t.Errorf("respawn event has anchor=%v bed=%v, want true and false", e.Anchor, e.Bed)
+		}
+	default:
+		t.Error("player respawn event did not fire")
+	}
+	c.MarkLoaded()
+	c.Settle()
+	servertest.HoldTicks(t, srv)
+	release := srv.HoldChunkInDimension(world.DimensionName, plainsX, z)
+	defer release()
+	expectAnchorCharges(t, srv, "", plainsX, y, z, 1)
+
+	releaseDesert := srv.HoldChunkInDimension(world.DimensionName, desertX, z)
+	defer releaseDesert()
+	srv.SetOverworldBiome(desertX, z, "minecraft:desert")
+	if !srv.SetBlock(desertX, y, z, anchorStateOf(1)) {
+		t.Fatal("could not place the charged desert anchor")
+	}
+	c.StandAt(17.5, y, z+0.5, 0)
+	c.UseBlock(desertX, y, z)
+	c.Settle()
+	if state := srv.BlockAt(desertX, y, z); !clearedByBlast(state) {
+		t.Fatalf("desert anchor survived use from plains: state %d", state)
+	}
+}
+
+type observeRespawn struct {
+	events chan<- plugin.PlayerRespawnEvent
+}
+
+func (p observeRespawn) Enable(s plugin.Server) error {
+	plugin.Listen(s, func(e *plugin.PlayerRespawnEvent) { p.events <- *e })
+	return nil
+}
+
+func (observeRespawn) Disable() {}
 
 // expectNoAnchorDeplete reads the packet stream of a dimension change the
 // credits' respawn runs until its chunks arrive, failing if a respawn anchor
