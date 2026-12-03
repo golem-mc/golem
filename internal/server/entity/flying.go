@@ -231,7 +231,7 @@ func (m *Mob) flyMoveStep(t *tickView) {
 	// The jump block runs between control and travel, so a flyer in deep
 	// water rises on the float goal's ask.
 	m.jumpStep(t.w)
-	m.move(t.w, m.VX, m.VY, m.VZ)
+	m.move(t.w, &t.contacts, m.VX, m.VY, m.VZ)
 	m.jump = false
 	switch {
 	case m.InWater():

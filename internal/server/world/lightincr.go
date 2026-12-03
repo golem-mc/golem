@@ -21,6 +21,9 @@ type lightCell struct{ x, y, z int32 }
 // world's bottom.
 func (c *Chunk) markLightCell(x, y, z int32) {
 	c.lightBands |= 1 << (y/sectionSize + 1)
+	if c.lightOverflow {
+		return
+	}
 	cell := uint32(x) | uint32(z)<<4 | uint32(y)<<8
 	// vanilla: LightEngine.checkBlock queues each position once. Bound the
 	// search so marking distinct cells stays cheap.
@@ -113,26 +116,17 @@ var lightNeighbors = [6]struct{ dx, dy, dz, dir int32 }{
 // back from whatever still holds it. The caller has exclusive use of the world's light.
 // vanilla: LightEngine.runLightUpdates, BlockLightEngine.checkNode, SkyLightEngine.checkNode
 func (w *World) relightCells(cells []lightCell) {
-	var touched []*Chunk
-	ctx := &lightCtx{w: w, touched: &touched}
+	ctx := &lightCtx{w: w, trackTouched: true}
 	dq := lightQueues.Get().(*lightQueue)
 	defer dq.release()
 	iq := lightQueues.Get().(*lightQueue)
 	defer iq.release()
 
-	tops := make(map[[2]int32]int32, len(cells))
-	for _, cl := range cells {
-		col := [2]int32{cl.x, cl.z}
-		if y, ok := tops[col]; !ok || cl.y > y {
-			tops[col] = cl.y
-		}
-	}
-	for _, cl := range cells {
-		col := [2]int32{cl.x, cl.z}
-		if y, ok := tops[col]; ok {
-			delete(tops, col)
-			ctx.updateSkySources(cl.x, y, cl.z, dq, iq)
-		}
+	if len(cells) == 1 {
+		cl := cells[0]
+		ctx.updateSkySources(cl.x, cl.y, cl.z, dq, iq)
+	} else if len(cells) > 1 {
+		ctx.updateSkyColumns(cells, dq, iq)
 	}
 	for _, cl := range cells {
 		ctx.checkCell(cl, dq, iq)
@@ -142,13 +136,13 @@ func (w *World) relightCells(cells []lightCell) {
 
 	// touched holds the chunks a cell was written in; the cells' own chunks
 	// follow, whose light the run may have left unchanged.
-	written := len(touched)
+	written := len(ctx.touchedChunks())
 	for _, cl := range cells {
-		if c, ok := ctx.resolve(cl.x, cl.z); ok && !slices.Contains(touched, c) {
-			touched = append(touched, c)
+		if c, ok := ctx.resolve(cl.x, cl.z); ok {
+			ctx.touch(c)
 		}
 	}
-	for i, c := range touched {
+	for i, c := range ctx.touchedChunks() {
 		c.lightCorrect = true
 		c.lightGen++
 		if i >= written && c.hasLightForms() {
@@ -156,6 +150,31 @@ func (w *World) relightCells(cells []lightCell) {
 		}
 		c.invalidateLightForms()
 	}
+}
+
+func (ctx *lightCtx) updateSkyColumns(cells []lightCell, dq, iq *lightQueue) {
+	w := ctx.w
+	if w.lightColumnTops == nil {
+		w.lightColumnTops = make(map[[2]int32]int32, len(cells))
+	}
+	tops := w.lightColumnTops
+	columns := w.lightColumns[:0]
+	for _, cl := range cells {
+		col := [2]int32{cl.x, cl.z}
+		y, seen := tops[col]
+		if !seen {
+			columns = append(columns, col)
+		}
+		if !seen || cl.y > y {
+			tops[col] = cl.y
+		}
+	}
+	// Keep the first-seen column order when populating the queues.
+	for _, col := range columns {
+		ctx.updateSkySources(col[0], tops[col], col[1], dq, iq)
+	}
+	clear(tops)
+	w.lightColumns = columns[:0]
 }
 
 // putLight sets the cell to v, lower or higher than it held.

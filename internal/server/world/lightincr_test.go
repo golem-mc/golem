@@ -115,6 +115,36 @@ func TestIncrementalRelightSkySourcesFromTheChangedCell(t *testing.T) {
 	})
 }
 
+func TestRelightSkySourcesAfterRepeatedColumnEdits(t *testing.T) {
+	t.Parallel()
+	w := newTestWorld(t, NewFlatGenerator())
+	pos := ChunkPos{0, 0}
+	w.Acquire(pos)
+	defer w.Release(pos)
+
+	const y = GroundLevel + 2
+	for _, step := range []struct {
+		state uint16
+		want  uint8
+	}{
+		{stoneState, 14},
+		{airState, 15},
+	} {
+		// Record the lower edit first so the two edits in x=8 still require
+		// scanning from the higher one.
+		w.SetBlock(8, y, 8, step.state)
+		w.SetBlock(9, y+3, 8, step.state)
+		w.SetBlock(8, y+3, 8, step.state)
+		w.Relight(8, 8)
+
+		for x := int32(8); x <= 9; x++ {
+			if got := w.SkyLightAt(x, y+1, 8); got != step.want {
+				t.Errorf("sky light at (%d,%d,8) after setting state %d = %d, want %d", x, y+1, step.state, got, step.want)
+			}
+		}
+	}
+}
+
 // lightWorld is a flat world with the 3x3 chunks around the origin loaded.
 func lightWorld(t *testing.T) *World {
 	t.Helper()

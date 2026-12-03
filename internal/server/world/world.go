@@ -191,6 +191,10 @@ type World struct {
 	changed SectionChanges
 	// lightChanged is the chunks whose recomputed light awaits the tick's flush.
 	lightChanged LightChanges
+	// lightColumnTops and lightColumns are scratch for the exclusive relight
+	// on a pooled shadow world.
+	lightColumnTops map[[2]int32]int32
+	lightColumns    [][2]int32
 
 	// containerChanges is the containers whose contents moved since the last
 	// physics tick, in order, each with its tick. Touch and TouchEntity append
@@ -1792,6 +1796,20 @@ func (r *blockReader) at(x, y, z int32) uint16 {
 // conductor is World.ConductorAt without its own block-state lock.
 func (r *blockReader) conductor(x, y, z int32) bool {
 	return r.w.conductorState(x, y, z, r.at(x, y, z))
+}
+
+// SmallBlockBuffer holds a bounded block read by value so it can stay on the
+// caller's stack across an interface call.
+type SmallBlockBuffer [32]uint16
+
+// SmallBlocksIn reads a box in BlocksIn order if it fits in the buffer.
+func (w *World) SmallBlocksIn(x0, y0, z0, x1, y1, z1 int32) (buf SmallBlockBuffer, ok bool) {
+	nx, ny, nz := int(x1-x0+1), int(y1-y0+1), int(z1-z0+1)
+	if nx*ny*nz > len(buf) {
+		return buf, false
+	}
+	w.BlocksIn(x0, y0, z0, x1, y1, z1, buf[:])
+	return buf, true
 }
 
 // BlocksIn appends to buf[:0] every cell's state from (x0, y0, z0) to (x1, y1,

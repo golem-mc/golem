@@ -5291,11 +5291,12 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 		m.playerMemoryTicks--
 	}
 	events := out
-	var scan contactScan
+	*tick = tickView{w: w, players: players, others: others, push: m.push, prey: m.prey, preyKnown: m.preyKnown, villagers: m.villagers, villagersKnown: m.villagersKnown, stands: m.stands, corpses: m.corpses, events: tick.events[:0]}
+	scan := &tick.contacts
 	if grewUp && m.Type == TypeTurtle {
 		events = append(events, MobEvent{Mob: m, Kind: MobGrewUp})
 	}
-	events, diedInBaseTick := m.baseTick(w, &scan, players, events)
+	events, diedInBaseTick := m.baseTick(w, scan, players, events)
 	if into := m.waterConversionStep(); into != NoMobType && m.mayConvert(into) {
 		return m.converted(events, into)
 	}
@@ -5344,7 +5345,6 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 	if m.Type == TypeFox {
 		events = m.foxStep(w, events)
 	}
-	*tick = tickView{w: w, players: players, others: others, push: m.push, prey: m.prey, preyKnown: m.preyKnown, villagers: m.villagers, villagersKnown: m.villagersKnown, stands: m.stands, corpses: m.corpses, events: tick.events[:0]}
 	wardenHeld := m.Type == TypeWarden && m.wardenStep(tick)
 	if m.isPiglin() && !m.NoAI {
 		if into := m.piglinStep(tick); into != NoMobType {
@@ -5400,7 +5400,7 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 	m.noAIStep(tick)
 	if wardenHeld && !m.NoAI && !seated {
 		m.stopSeeking()
-		events = m.step(w, events)
+		events = m.step(w, scan, events)
 	}
 	if !m.NoAI && !steered && !wardenHeld {
 		m.brainStep(tick)
@@ -5443,7 +5443,7 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 		if !seated {
 			if m.walksByStep() {
 				fromX, fromY, fromZ := m.X, m.Y, m.Z
-				events = m.step(w, events)
+				events = m.step(w, scan, events)
 				events = m.stepSoundStep(w, m.X-fromX, m.Y-fromY, m.Z-fromZ, events)
 			} else if m.is(TypeSquid) {
 				// The squid's own movement: goals, aiStep and travel in one.
@@ -5495,8 +5495,8 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 		}
 		m.cube.wasOnGround = m.OnGround
 	}
-	events = m.berryBushContact(w, &scan, seated, m.X-startX, m.Z-startZ, events)
-	events = m.bubbleColumnContact(w, &scan, startX, startY, startZ, events)
+	events = m.berryBushContact(w, scan, seated, m.X-startX, m.Z-startZ, events)
+	events = m.bubbleColumnContact(w, scan, startX, startY, startZ, events)
 	// vanilla: LivingEntity.pushEntities
 	events = m.pushStep(w, players, others, events)
 	m.bodyRotationStep(startX, startZ)
@@ -5523,7 +5523,7 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 		m.itemSteeringBoostStep()
 	}
 	if m.kind().burnsInDaylight {
-		tick.events = m.burnStep(w, tick.events)
+		tick.events = m.burnStep(w, scan, tick.events)
 	}
 	tick.events = m.ownGolemStep(w, tick.events)
 	tick.events = m.golemCrackStep(tick.events)

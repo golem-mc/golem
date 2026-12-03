@@ -59,3 +59,34 @@ func BenchmarkClipMoveMixedHulls(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkOverlapsSolid(b *testing.B) {
+	w := world.NewDimensionWorld(b.TempDir(), true, world.NewFlatGenerator())
+	defer w.Close()
+	pos := world.ChunkPos{}
+	w.Acquire(pos)
+	defer w.Release(pos)
+	w.SetBlock(5, 64, 5, defaultState(b, "minecraft:stone"))
+	w.SetBlock(6, 64, 5, defaultState(b, "minecraft:oak_fence"))
+
+	for _, tc := range []struct {
+		name string
+		x    float64
+	}{
+		{"resting_on_stone", 5.5},
+		{"beside_fence", 6.75},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			item := Item{X: tc.x, Y: 65 + halfSize, Z: 5.5}
+			box := item.itemBox()
+			box.deflate(physicsEpsilon)
+			if overlapsSolid(w, noCtx, box) {
+				b.Fatal("item overlaps a block")
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				overlapsSolid(w, noCtx, box)
+			}
+		})
+	}
+}

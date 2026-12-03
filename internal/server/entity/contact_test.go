@@ -7,6 +7,46 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
+type contactReadWorld struct {
+	testWorld
+	reads int
+}
+
+func (w *contactReadWorld) BlockAt(x, y, z int32) uint16 {
+	// An upper corner of the zombie's box, away from its feet and eyes.
+	if x == 0 && y == 65 && z == 0 {
+		w.reads++
+	}
+	return w.testWorld.BlockAt(x, y, z)
+}
+
+func TestMobContactScansOpenGroundOnce(t *testing.T) {
+	w, m := openGroundZombie(t)
+	watch := &contactReadWorld{testWorld: w}
+	m.Tick(watch, nil)
+	// Fluid and suffocation checks also read this cell.
+	if watch.reads > 3 {
+		t.Errorf("block reads at the upper corner of a stationary zombie: got %d, want at most 3", watch.reads)
+	}
+}
+
+func TestMobContactRefreshesAfterEnteringCobweb(t *testing.T) {
+	w := newTestWorld()
+	floor64(w, t)
+	w.set(1, 64, 0, defaultState(t, "minecraft:cobweb"))
+	m := aimless(NewMob(TypeCow, 1, 0.5, 64, 0.5, 1))
+	m.VX = 0.375
+	m.Tick(w, nil)
+	if m.X != 0.875 {
+		t.Fatalf("x entering the cobweb = %v, want 0.875", m.X)
+	}
+	m.VX = 0.5
+	m.Tick(w, nil)
+	if moved := m.X - 0.875; moved != 0.125 {
+		t.Errorf("moved %v after entering the cobweb, want 0.125", moved)
+	}
+}
+
 // TestContactTableMatchesRules checks every state's contact bits against the
 // predicates the contact steps read, so the table cannot drift from them.
 func TestContactTableMatchesRules(t *testing.T) {
@@ -14,6 +54,7 @@ func TestContactTableMatchesRules(t *testing.T) {
 		got := contactOf[registry.BlockOf(s)]
 		_, campfire := rules.CampfireDamage(s)
 		_, column := rules.BubbleColumnDrag(s)
+		_, _, _, stuck := rules.StuckMultiplier(s, true, false)
 		for _, c := range []struct {
 			name string
 			bit  contactSet
@@ -29,6 +70,7 @@ func TestContactTableMatchesRules(t *testing.T) {
 			{"eyeblossom", contactEyeblossom, registry.BlockOf(s) == registry.BlockOpenEyeblossom},
 			{"crop", contactCrop, rules.IsTrampledCrop(s)},
 			{"bubble column", contactBubbleColumn, column},
+			{"stuck multiplier", contactStuck, stuck},
 		} {
 			if c.is && got&c.bit == 0 {
 				t.Fatalf("state %d: %s predicate holds but the table lacks its bit", s, c.name)

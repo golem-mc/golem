@@ -70,8 +70,9 @@ type tickView struct {
 	villagers      []*Mob
 	villagersKnown bool
 	// stands is the world's visible armor stands, a goat ram's targets.
-	stands []StandTarget
-	events []MobEvent
+	stands   []StandTarget
+	events   []MobEvent
+	contacts contactScan
 	// corpses are the dimension's dying bodies, still in the world until
 	// their removal.
 	corpses []*Mob
