@@ -2231,14 +2231,40 @@ func supportsFluidSource(state uint16, kind fluidKind) bool {
 	return f.Kind == kind && f.IsSource()
 }
 
-// The downward face is already open in both directions. With matching fluid
-// above and no support for source conversion, the neighbors cannot affect the
-// level.
+// downwardLiquidAt computes the fluid for a cell below an already-open
+// downward face. With matching fluid above, the only outcomes are source
+// conversion (on a supporting floor with conversion enabled and two reachable
+// horizontal sources) or falling level 8.
+// vanilla: FlowingFluid.getNewLiquid
 func downwardLiquidAt(w fluidSpreadReader, x, y, z int32, originState, destinationState uint16, b fluidBehaviour) fluidState {
-	if blocklogic.FluidOf(originState).Kind == b.kind && !supportsFluidSource(w.BlockAt(x, y-1, z), b.kind) {
-		return fluidState{kind: b.kind, amount: 8, falling: true}
+	kind := b.kind
+	if fluidHolding(originState).kind != kind {
+		return newLiquidAt(w, x, y, z, destinationState, b)
 	}
-	return newLiquidAt(w, x, y, z, destinationState, b)
+	falling := fluidState{kind: kind, amount: 8, falling: true}
+	if !supportsFluidSource(w.BlockAt(x, y-1, z), kind) || !w.BoolRule(b.conversionRule) {
+		return falling
+	}
+	sources, misses := 0, 0
+	for _, d := range horizontal4 {
+		ns := w.BlockAt(x+d[0], y, z+d[1])
+		nfs := fluidHolding(ns)
+		if nfs.kind == kind && nfs.isSource() {
+			axis, positive := faceOf(d[0], d[1])
+			if passWall(destinationState, axis, positive, ns) {
+				sources++
+				if sources == 2 {
+					return fluidState{kind: kind, amount: 8}
+				}
+				continue
+			}
+		}
+		misses++
+		if misses == 3 {
+			return falling
+		}
+	}
+	return falling
 }
 
 // spread pours down first, where the face below is open and the cell will take

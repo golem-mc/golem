@@ -105,8 +105,16 @@ func TestDownwardLiquidMatchesNewLiquid(t *testing.T) {
 	if !ok {
 		t.Fatal("oak fence has no waterlogged state")
 	}
+	walledSource, ok := registry.WithProps(registry.BlockOakStairs.DefaultState(),
+		registry.PropValue{P: registry.PropFacing, V: "south"},
+		registry.PropValue{P: registry.PropWaterlogged, V: "true"},
+	)
+	if !ok || !fluidHolding(walledSource).isSource() || passWall(airState, 2, false, walledSource) {
+		t.Fatal("north neighbor must hold a source behind its south face")
+	}
 	const x, y, z = 8, 79, 8
 	floor := [3]int32{x, y - 1, z}
+	neighbors := [4][3]int32{{x, y, z - 1}, {x + 1, y, z}, {x, y, z + 1}, {x - 1, y, z}}
 	for _, fluid := range []struct {
 		name        string
 		kind, other fluidKind
@@ -118,22 +126,25 @@ func TestDownwardLiquidMatchesNewLiquid(t *testing.T) {
 		falling := fluidStateAt(fluid.kind, 8)
 		source := fluidStateAt(fluid.kind, 0)
 		otherSource := fluidStateAt(fluid.other, 0)
+		nonSources := [4]uint16{airState, falling, otherSource, fluidStateAt(fluid.kind, 1)}
 		type pourCase struct {
 			name          string
 			origin, floor uint16
 			floorOnly     bool
+			matching      bool
 		}
 		cases := []pourCase{
-			{"air floor", falling, airState, true},
-			{"solid floor", falling, stoneState, false},
-			{"source below", falling, source, false},
-			{"falling fluid below", falling, falling, true},
-			{"other source below", falling, otherSource, true},
-			{"origin cleared", airState, airState, false},
-			{"origin replaced", otherSource, airState, false},
+			{"air floor", falling, airState, true, true},
+			{"solid floor", falling, stoneState, false, true},
+			{"source below", falling, source, false, true},
+			{"falling fluid below", falling, falling, true, true},
+			{"other source below", falling, otherSource, true, true},
+			{"origin cleared", airState, airState, false, false},
+			{"origin replaced", otherSource, airState, false, false},
+			{"origin replaced on solid floor", otherSource, stoneState, false, false},
 		}
 		if fluid.kind == fluidWater {
-			cases = append(cases, pourCase{"waterlogged origin", waterloggedFence, airState, true})
+			cases = append(cases, pourCase{"waterlogged origin", waterloggedFence, airState, true, true})
 		}
 		for _, convert := range []bool{false, true} {
 			for _, tc := range cases {
@@ -156,10 +167,92 @@ func TestDownwardLiquidMatchesNewLiquid(t *testing.T) {
 					if convert && (tc.floor == stoneState || tc.floor == source) && !got.isSource() {
 						t.Errorf("supported destination fluid = %+v, want a source", got)
 					}
-					if tc.floorOnly && !slices.Equal(r.reads, [][3]int32{floor}) {
+					if (tc.floorOnly || (tc.matching && !convert)) && !slices.Equal(r.reads, [][3]int32{floor}) {
 						t.Errorf("destination read %v, want only the floor %v", r.reads, floor)
 					}
 				})
+			}
+
+			for _, floorCase := range []struct {
+				name  string
+				state uint16
+			}{
+				{"solid_floor", stoneState},
+				{"source_floor", source},
+			} {
+				t.Run(fmt.Sprintf("%s/conversion=%t/%s_masks", fluid.name, convert, floorCase.name), func(t *testing.T) {
+					for mask := range 16 {
+						cells := map[[3]int32]uint16{
+							{x, y + 1, z}: falling,
+							floor:         floorCase.state,
+						}
+						for i, pos := range neighbors {
+							if mask&(1<<i) != 0 {
+								cells[pos] = source
+							} else {
+								cells[pos] = nonSources[i]
+							}
+						}
+						r := &fluidPourTestReader{convert: convert, cells: cells}
+						want := newLiquidAt(r, x, y, z, airState, b)
+						r.reads = nil
+						got := downwardLiquidAt(r, x, y, z, falling, airState, b)
+						if got != want {
+							t.Errorf("mask %04b: destination fluid = %+v, want %+v", mask, got, want)
+						}
+						var wantReads [][3]int32
+						if !convert {
+							wantReads = [][3]int32{floor}
+						} else {
+							neighborReads := 4
+							switch {
+							case mask&3 == 3:
+								neighborReads = 2
+							case mask&7 == 0, bits.OnesCount(uint(mask&7)) == 2:
+								neighborReads = 3
+							}
+							wantReads = append([][3]int32{floor}, neighbors[:neighborReads]...)
+						}
+						if !slices.Equal(r.reads, wantReads) {
+							t.Errorf("mask %04b: read %v, want %v", mask, r.reads, wantReads)
+						}
+					}
+				})
+			}
+
+			if fluid.kind == fluidWater {
+				for _, wallCase := range []struct {
+					name  string
+					sides [4]uint16
+					reads int
+				}{
+					{"walled source leaves one reachable", [4]uint16{walledSource, source, airState, airState}, 4},
+					{"walled source delays second reachable", [4]uint16{walledSource, source, source, airState}, 3},
+				} {
+					t.Run(fmt.Sprintf("%s/conversion=%t/%s", fluid.name, convert, wallCase.name), func(t *testing.T) {
+						cells := map[[3]int32]uint16{
+							{x, y + 1, z}: falling,
+							floor:         stoneState,
+						}
+						for i, pos := range neighbors {
+							cells[pos] = wallCase.sides[i]
+						}
+						r := &fluidPourTestReader{convert: convert, cells: cells}
+						want := newLiquidAt(r, x, y, z, airState, b)
+						r.reads = nil
+						got := downwardLiquidAt(r, x, y, z, falling, airState, b)
+						if got != want {
+							t.Errorf("destination fluid = %+v, want %+v", got, want)
+						}
+						wantReads := [][3]int32{floor}
+						if convert {
+							wantReads = append(wantReads, neighbors[:wallCase.reads]...)
+						}
+						if !slices.Equal(r.reads, wantReads) {
+							t.Errorf("read %v, want %v", r.reads, wantReads)
+						}
+					})
+				}
 			}
 		}
 	}
