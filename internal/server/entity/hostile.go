@@ -1042,26 +1042,20 @@ const (
 	playerHeight = 1.8
 )
 
-// burnStep is Mob.isSunBurnTick and burnUndead: where monsters burn, out of
-// water and rain, with the eyes under open sky and the light magic value
-// past 0.5, the die (random.nextFloat() * 30 against twice the brightness
-// past 0.4) may light the mob for igniteForSeconds(8). It rolls every tick,
-// so a mob in the sun never burns out. A worn head piece takes the wear
-// instead, breaking at its limit.
+// burnStep may ignite an undead mob or wear down its sun protection.
+// vanilla: Mob.isSunBurnTick, Mob.burnUndead
 func (m *Mob) burnStep(w World, events []MobEvent) []MobEvent {
-	// vanilla: Mob.isSunBurnTick
-	if m.inPowderSnow(w) || m.wasInPowderSnow || m.inRain(w) || rules.IsWater(w.BlockAt(m.cell().X, m.cell().Y, m.cell().Z)) {
-		return events
-	}
 	if !w.MonstersBurn() {
 		return events
 	}
-	x, y, z := m.cell().X, int32(math.Floor(m.Y+m.eyeHeight())), m.cell().Z
+	pos := m.cell()
+	x, y, z := pos.X, int32(math.Floor(m.Y+m.eyeHeight())), pos.Z
 	brightness := lightMagicValue(w.MaxLocalRawLightAt(x, y, z))
+	// Bright light advances the random stream even when the body cannot ignite.
 	if brightness <= 0.5 || float32(m.Rand.Float64())*30 >= (brightness-0.4)*2 {
 		return events
 	}
-	if !canSeeSkyAt(w, x, y, z) {
+	if m.InWater() || m.inRain(w) || m.wasInPowderSnow || m.inPowderSnow(w) || !canSeeSkyAt(w, x, y, z) {
 		return events
 	}
 	// vanilla: Mob.burnUndead's sun blocker — a damageable head piece takes
