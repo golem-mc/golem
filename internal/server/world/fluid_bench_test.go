@@ -312,21 +312,39 @@ func BenchmarkConfinedFluidVisit(b *testing.B) {
 }
 
 func BenchmarkWaterfallDestination(b *testing.B) {
-	w := newTestWorld(b, NewFlatGenerator())
-	b.Cleanup(func() { w.Close() })
-	w.Acquire(ChunkPos{})
-	const x, y, z = 8, 80, 8
-	w.SetBlock(x, y, z, waterByLevel[8])
-	p := NewPhysics(w)
-	origin := w.BlockAt(x, y, z)
-	destination := w.BlockAt(x, y-1, z)
-	var got fluidState
-	b.ReportAllocs()
-	for b.Loop() {
-		got = downwardLiquidAt(w, x, y-1, z, origin, destination, p.behaviourOf(fluidWater))
-	}
-	if want := fluidHolding(waterByLevel[8]); got != want {
-		b.Fatalf("destination fluid = %+v, want %+v", got, want)
+	for _, tc := range []struct {
+		name    string
+		kind    fluidKind
+		floor   uint16
+		convert bool
+	}{
+		{name: "open_shaft", kind: fluidWater, floor: airState, convert: true},
+		{name: "supported_lava_conversion_off", kind: fluidLava, floor: stoneState, convert: false},
+		{name: "supported_lava_conversion_on", kind: fluidLava, floor: stoneState, convert: true},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			w := newTestWorld(b, NewFlatGenerator())
+			b.Cleanup(func() { w.Close() })
+			w.Acquire(ChunkPos{})
+			const x, y, z = 8, 80, 8
+			beh := NewPhysics(w).behaviourOf(tc.kind)
+			w.SetBoolRule(beh.conversionRule, tc.convert)
+			falling := fluidStateAt(tc.kind, 8)
+			w.SetBlock(x, y, z, falling)
+			if tc.floor != airState {
+				w.SetBlock(x, y-2, z, tc.floor)
+			}
+			origin := w.BlockAt(x, y, z)
+			destination := w.BlockAt(x, y-1, z)
+			var got fluidState
+			b.ReportAllocs()
+			for b.Loop() {
+				got = downwardLiquidAt(w, x, y-1, z, origin, destination, beh)
+			}
+			if want := fluidHolding(falling); got != want {
+				b.Fatalf("destination fluid = %+v, want %+v", got, want)
+			}
+		})
 	}
 }
 
