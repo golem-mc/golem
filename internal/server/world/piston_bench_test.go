@@ -68,8 +68,11 @@ func BenchmarkPistonPushable(b *testing.B) {
 		registry.MustState("minecraft:piston", map[string]string{"extended": "false"}),
 		registry.MustState("minecraft:oak_door", nil),
 	}
-	p := &Physics{}
+	w := newTestWorld(b, NewFlatGenerator())
+	b.Cleanup(func() { _ = w.Close() })
+	p := NewPhysics(w)
 	b.ReportAllocs()
+	b.ResetTimer()
 	n := 0
 	for range b.N {
 		for _, s := range states {
