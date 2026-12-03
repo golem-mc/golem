@@ -83,8 +83,8 @@ func TestTellrawSendsSystemChat(t *testing.T) {
 	c.Settle()
 
 	overlay := false
-	got := titlePackets(c, `tellraw @a {"text":"Hello","color":"red"}`)
-	want := textPayload(protocol.Text{Text: "Hello", Color: "red"}, &overlay)
+	got := titlePackets(c, `tellraw @a  {"text":"Hello  there","color":"red"}`)
+	want := textPayload(protocol.Text{Text: "Hello  there", Color: "red"}, &overlay)
 	if len(got[protocol.IDPlaySystemChat]) != 1 || string(got[protocol.IDPlaySystemChat][0]) != string(want) {
 		t.Errorf("tellraw chat = %x, want %x", got[protocol.IDPlaySystemChat], want)
 	}
