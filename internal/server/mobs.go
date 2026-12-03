@@ -1415,6 +1415,10 @@ func (m mobStrike) teamGated() bool {
 	return m.touch || m.puff > 0 || m.dragonContact
 }
 
+func (m mobStrike) isGoatRam() bool {
+	return m.ram && m.mob.Type == entity.TypeGoat
+}
+
 // landingBlow runs a monster's blow through the player damage pipeline,
 // difficulty-scaled (vanilla: Player.hurt), with the monster named in the
 // death message.
@@ -1469,24 +1473,31 @@ func (s *Server) landingBlow(strike mobStrike, clients []*client) {
 	if strike.beam > 0 {
 		s.guardianBeam(strike, victim)
 	}
-	dealt, extra := strike.mob.BlowEnchantments(protocol.EntityTypePlayer, strike.damage, func(ctx *rules.EnchContext) {
-		s.bindBlowLoot(strike.w, ctx, attackBody{mob: strike.mob}, attackBody{player: victim}, false)
-	})
+	goatRam := strike.isGoatRam()
+	dealt, extra := strike.damage, 0.0
+	// vanilla: RamTarget.tick uses the attack attribute directly and applies
+	// the weapon's post-attack effects only once the hurt lands.
+	if !goatRam {
+		dealt, extra = strike.mob.BlowEnchantments(protocol.EntityTypePlayer, dealt, func(ctx *rules.EnchContext) {
+			s.bindBlowLoot(strike.w, ctx, attackBody{mob: strike.mob}, attackBody{player: victim}, false)
+		})
+	}
 	if strike.roar {
 		extra = 0
 	}
 	scaled := rules.MobAttackAfterDifficulty(dealt, strike.w.Difficulty())
 	if scaled <= 0 {
 		// vanilla: RamTarget.tick shoves even when the goat deals zero damage.
-		if !strike.ram || strike.mob.Type != entity.TypeGoat {
+		if !goatRam {
 			return
 		}
 		scaled = 0
 	}
 	damageType := rules.DamageTypeMobAttack
-	if strike.ram && !entity.IsNautilus(strike.mob.Type) {
+	if goatRam {
 		damageType = rules.DamageTypeMobAttackNoAggro
 	}
+	postAttackType := damageType
 	if strike.mob.Type == entity.TypeBee {
 		damageType = rules.DamageTypeSting
 	}
@@ -1561,7 +1572,7 @@ func (s *Server) landingBlow(strike mobStrike, clients []*client) {
 			victim.igniteForTicksBy(secs*20, by)
 		}
 		s.postAttack(strike.w, attackBody{mob: strike.mob}, attackBody{player: victim}, strike.mob.MainHand, &rules.EnchContext{
-			DamageType: rules.DamageTypeMobAttack, Direct: true,
+			DamageType: postAttackType, Direct: true,
 			Victim: protocol.EntityTypePlayer, Attacker: strike.mob.TypeID(), DirectAttacker: strike.mob.TypeID(),
 		}, syncVelocityAfterTravel)
 	}
@@ -1644,14 +1655,18 @@ func (s *Server) landingMobBlow(strike mobStrike) {
 		s.mobsMu.Unlock()
 		return
 	}
-	dealt, extra := strike.mob.BlowEnchantments(victim.TypeID(), strike.damage, func(ctx *rules.EnchContext) {
-		s.bindBlowLoot(strike.w, ctx, attackBody{mob: strike.mob}, attackBody{mob: victim}, true)
-	})
+	goatRam := strike.isGoatRam()
+	dealt, extra := strike.damage, 0.0
+	if !goatRam {
+		dealt, extra = strike.mob.BlowEnchantments(victim.TypeID(), dealt, func(ctx *rules.EnchContext) {
+			s.bindBlowLoot(strike.w, ctx, attackBody{mob: strike.mob}, attackBody{mob: victim}, true)
+		})
+	}
 	// The spikes are read before the blow lands. vanilla: Guardian.hurtServer
 	thorns := strike.beam == 0 && victim.ThornsOut()
 	damageType := rules.DamageTypeMobAttack
 	var landed bool
-	if strike.ram && !entity.IsNautilus(strike.mob.Type) {
+	if goatRam {
 		damageType = rules.DamageTypeMobAttackNoAggro
 		landed = victim.HurtByRam(dealt, strike.mob).Accepted
 	} else {
