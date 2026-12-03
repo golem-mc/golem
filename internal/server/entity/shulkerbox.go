@@ -97,7 +97,7 @@ func (m *Mob) stepShulkerPeek(w World, t *tickView) {
 		if sameRideChain(m, o) {
 			continue
 		}
-		o.move(w, delta[0], delta[1], delta[2])
+		o.move(w, nil, delta[0], delta[1], delta[2])
 		if m.push != nil {
 			m.push.moved(o)
 		}

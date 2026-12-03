@@ -1048,9 +1048,10 @@ const (
 // past 0.4) may light the mob for igniteForSeconds(8). It rolls every tick,
 // so a mob in the sun never burns out. A worn head piece takes the wear
 // instead, breaking at its limit.
-func (m *Mob) burnStep(w World, events []MobEvent) []MobEvent {
+func (m *Mob) burnStep(w World, scan *contactScan, events []MobEvent) []MobEvent {
 	// vanilla: Mob.isSunBurnTick
-	if m.inPowderSnow(w) || m.wasInPowderSnow || m.inRain(w) || rules.IsWater(w.BlockAt(m.cell().X, m.cell().Y, m.cell().Z)) {
+	inSnow := m.touches(w, scan, contactPowderSnow) && m.inPowderSnow(w)
+	if inSnow || m.wasInPowderSnow || m.inRain(w) || rules.IsWater(w.BlockAt(m.cell().X, m.cell().Y, m.cell().Z)) {
 		return events
 	}
 	if !w.MonstersBurn() {
