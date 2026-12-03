@@ -77,9 +77,7 @@ func (m *Mob) buildSupplier() *player.Supplier {
 		s.Names["minecraft:tempt_range"] = true
 	}
 	if family == TypeHappyGhast {
-		s.Names["minecraft:flying_speed"] = true
 		s.Bases["minecraft:tempt_range"] = 16
-		s.Bases["minecraft:flying_speed"] = 0.05
 		s.Bases["minecraft:camera_distance"] = 8
 	}
 	if fs := flyingSpeedBase(family); fs != 0 {
@@ -90,10 +88,6 @@ func (m *Mob) buildSupplier() *player.Supplier {
 		s.Bases["minecraft:camera_distance"] = k.cameraDistance
 	}
 	if family == TypeGhast {
-		// vanilla: Ghast.createAttributes; movement_speed keeps the registry
-		// default of 0.7.
-		s.Names["minecraft:flying_speed"] = true
-		s.Bases["minecraft:flying_speed"] = 0.06
 		s.Bases["minecraft:camera_distance"] = 8
 	}
 	if family == TypeZombie {
@@ -125,7 +119,6 @@ func (m *Mob) buildSupplier() *player.Supplier {
 	}
 	if m.Size > 0 {
 		// vanilla: AbstractCubeMob.setSize, Slime.setSize, MagmaCube.setSize
-		s.Bases["minecraft:movement_speed"] = float64(float32(0.2) + float32(0.1)*float32(m.Size))
 		if m.Type != TypeSulfurCube {
 			s.Bases["minecraft:attack_damage"] = float64(m.Size)
 		}
@@ -154,11 +147,14 @@ func (m *Mob) fallAttributeBases() (safe, multiplier float64) {
 	}
 }
 
-// flyingSpeedBase is the kind's flying_speed base, 0 for a kind without the
-// attribute; the happy ghast and ghast set theirs in buildSupplier.
-// vanilla: Bee, Parrot, Allay and WitherBoss.createAttributes
+// flyingSpeedBase is the kind's flying_speed base, 0 without the attribute.
+// vanilla: Ghast, HappyGhast, Bee, Parrot, Allay and WitherBoss.createAttributes
 func flyingSpeedBase(t MobType) float64 {
 	switch t {
+	case TypeGhast:
+		return 0.06
+	case TypeHappyGhast:
+		return 0.05
 	case TypeBee:
 		return beeFlyingSpeed
 	case TypeParrot:
@@ -278,9 +274,8 @@ func applyEquipment(a *player.Attributes, stack protocol.ItemStack, slot string,
 	}
 }
 
-// paceBase is the movement_speed base the body runs at: the cube's size
-// pace, a horse's roll, the ravager's walk, the kind's own otherwise. It is
-// the value beside movement_speed that pace keeps its quirks off of.
+// paceBase is the unmodified model speed used to build the movement_speed
+// supplier: the cube's size pace, a horse's roll, or the kind's own pace.
 func (m *Mob) paceBase() float64 {
 	switch {
 	case m.isCube():
@@ -295,10 +290,9 @@ func (m *Mob) paceBase() float64 {
 	return m.kind().speed
 }
 
-// attrPaced reports whether the body's pace comes from its movement_speed
-// attribute: every kind's does but the ghast's, which flies by its own
-// model while the attribute keeps the 0.7 a pairing reports.
-// vanilla: Ghast.travel
+// attrPaced reports whether pace uses movement_speed; the ghast's controller
+// reads flying_speed separately.
+// vanilla: Ghast.GhastMoveControl.tick
 func (m *Mob) attrPaced() bool { return m.family() != TypeGhast }
 
 // BuildAttributes makes the mob's attribute map: the kind's supplier, the

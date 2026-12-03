@@ -4,9 +4,33 @@ import (
 	"maps"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
+
+func TestCubeSizeUpdatesMovementSpeedBase(t *testing.T) {
+	t.Parallel()
+	m := NewMob(TypeSlime, 1, 0, 64, 0, 1)
+	m.SetAttributes(m.BuildAttributes(nbt.List{}))
+	speed := registry.AttributeMovementSpeed
+	m.attrs.SetBase(speed, 0)
+	m.attrs.AddModifier(speed, player.Modifier{ID: "test:slow", Amount: -0.125, Operation: registry.AttributeAddValue})
+
+	m.SetSize(2, true)
+	if got, want := m.attrs.Base(speed), float64(float32(0.4)); got != want {
+		t.Errorf("movement_speed base after resizing = %v, want %v", got, want)
+	}
+
+	m.LoadFrom(nbt.Compound{"Size": nbt.Int(3)}, nil, func() int64 { return 0 })
+	want := float64(float32(0.6))
+	if got := m.attrs.Base(speed); got != want {
+		t.Errorf("movement_speed base after loading = %v, want %v", got, want)
+	}
+	if got := m.attrs.Value(speed); got != want-0.125 {
+		t.Errorf("movement_speed with the modifier = %v, want %v", got, want-0.125)
+	}
+}
 
 // TestAttributeSupplierPerKind pins each kind's set and bases against the
 // vanilla AttributeSupplier of its createAttributes chain.
