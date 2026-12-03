@@ -73,10 +73,10 @@ func BenchmarkChunkPacket(b *testing.B) {
 	})
 }
 
-// BenchmarkCachedHopperChunk measures cache hits with block entities that have no update tag.
+// BenchmarkCachedHopperChunk measures cache hits for a sign among hoppers.
 func BenchmarkCachedHopperChunk(b *testing.B) {
 	for _, count := range []int32{0, 16, 256} {
-		b.Run(strconv.Itoa(int(count))+"hoppers", func(b *testing.B) {
+		b.Run(strconv.Itoa(int(count))+"hoppers/1sign", func(b *testing.B) {
 			w, err := NewWorld(b.TempDir(), NewFlatGenerator())
 			if err != nil {
 				b.Fatal(err)
@@ -92,6 +92,8 @@ func BenchmarkCachedHopperChunk(b *testing.B) {
 				w.SetBlock(x, GroundLevel, z, hopper)
 				w.EnsureBlockEntity(x, GroundLevel, z, KindHopper)
 			}
+			w.SetBlock(8, GroundLevel+1, 8, registry.BlockOakSign.DefaultState())
+			w.EnsureBlockEntity(8, GroundLevel+1, 8, KindSign)
 			packet := w.CachedChunkPacket(c)
 
 			b.ReportAllocs()

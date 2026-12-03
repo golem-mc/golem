@@ -55,6 +55,23 @@ func TestChunkPacketCacheTracksOnlyUpdateTagKinds(t *testing.T) {
 	if after == before || !bytes.Contains(after.Data(), []byte(message)) {
 		t.Error("sign edit did not reach the next cached chunk packet")
 	}
+
+	w.RemoveBlockEntity(2, GroundLevel, 1)
+	removed := w.CachedChunkPacket(c)
+	if removed == after || !bytes.Equal(removed.Data(), hopperOnly.Data()) {
+		t.Error("removing the sign did not restore the hopper-only payload")
+	}
+
+	replacement := w.EnsureBlockEntity(2, GroundLevel, 1, KindSign)
+	replaced := w.CachedChunkPacket(c)
+	if replaced == removed || !bytes.Equal(replaced.Data(), before.Data()) {
+		t.Error("replacing the sign did not restore the blank sign payload")
+	}
+	const replacementMessage = "Written on the replacement"
+	replacement.Use(func(b *BlockEntity) { b.SignFront.Messages[0] = replacementMessage })
+	if got := w.CachedChunkPacket(c); got == replaced || !bytes.Contains(got.Data(), []byte(replacementMessage)) {
+		t.Error("replacement sign edit did not reach the next cached chunk packet")
+	}
 }
 
 func TestChunkPacketCacheInvalidation(t *testing.T) {
