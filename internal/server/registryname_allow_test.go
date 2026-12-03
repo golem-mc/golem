@@ -134,7 +134,6 @@ var registryNameAllowed = map[string]nameAllowance{
 	"internal/server/world/envattr.go: string registry lookup":                      {count: 1, issue: 6380},
 	"internal/server/world/flatsettings.go: string block lookup":                    {count: 1, boundary: "stored data decoding"},
 	"internal/server/world/generator.go: string registry lookup":                    {count: 1, issue: 6380},
-	"internal/server/world/geodefeature.go: string block lookup":                    {count: 2, issue: 6380},
 	"internal/server/world/ice.go: string block lookup":                             {count: 1, issue: 6380},
 	"internal/server/world/jigsaw_pack.go: string registry lookup":                  {count: 1, issue: 6380},
 	"internal/server/world/jigsaw_rules.go: string block lookup":                    {count: 7, issue: 6380},
@@ -154,6 +153,7 @@ var registryNameAllowed = map[string]nameAllowance{
 	"internal/server/world/overworld_biomes.go: string registry lookup":             {count: 1, issue: 6380},
 	"internal/server/world/overworld_ores.go: string block lookup":                  {count: 1, issue: 6380},
 	"internal/server/world/overworld_structures.go: comparison with an entity name": {count: 1, issue: 6380},
+	"internal/server/world/feature_inline_misc.go: string block lookup":             {count: 1, boundary: "block name decoded from an inline /place rule test"},
 	"internal/server/world/overworld_surface.go: string block lookup":               {count: 1, issue: 6380},
 	"internal/server/world/oxidation.go: string block lookup":                       {count: 1, issue: 6380},
 	"internal/server/world/physics.go: name-keyed block states":                     {count: 6, issue: 6380},
@@ -186,15 +186,16 @@ var registryNameAllowed = map[string]nameAllowance{
 }
 
 var registryBlockNameAllowed = map[string]nameAllowance{
-	"registry/blockitems.go: set literal of block names":          {count: 2, issue: 6380},
-	"registry/fences.go: case on a block name":                    {count: 1, issue: 6380},
-	"registry/recipes.go: case on a block name":                   {count: 3, issue: 6380},
-	"internal/server/hive.go: set literal of block names":         {count: 1, boundary: "stored entity kinds"},
-	"internal/server/world/template.go: case on a block name":     {count: 1, boundary: "stored block entity kinds"},
-	"internal/server/world/chunkfix.go: case on a block name":     {count: 3, boundary: "stored block entity ids"},
-	"internal/server/world/chunkfix115.go: case on a block name":  {count: 1, boundary: "stored block entity ids"},
-	"internal/server/world/tree_decor.go: case on a block name":   {count: 4, boundary: "configured feature kinds"},
-	"internal/server/world/entities_old.go: case on a block name": {count: 1, boundary: "stored entity and item ids of old worlds"},
+	"registry/blockitems.go: set literal of block names":                 {count: 2, issue: 6380},
+	"registry/fences.go: case on a block name":                           {count: 1, issue: 6380},
+	"registry/recipes.go: case on a block name":                          {count: 3, issue: 6380},
+	"internal/server/hive.go: set literal of block names":                {count: 1, boundary: "stored entity kinds"},
+	"internal/server/world/template.go: case on a block name":            {count: 1, boundary: "stored block entity kinds"},
+	"internal/server/world/chunkfix.go: case on a block name":            {count: 3, boundary: "stored block entity ids"},
+	"internal/server/world/chunkfix115.go: case on a block name":         {count: 1, boundary: "stored block entity ids"},
+	"internal/server/world/tree_decor.go: case on a block name":          {count: 4, boundary: "configured feature kinds"},
+	"internal/server/world/feature_inline_misc.go: case on a block name": {count: 2, boundary: "fluid names decoded from an inline /place spring feature"},
+	"internal/server/world/entities_old.go: case on a block name":        {count: 1, boundary: "stored entity and item ids of old worlds"},
 }
 
 var registryItemNameAllowed = map[string]nameAllowance{

@@ -60,7 +60,30 @@ func (o jobj) str(k string) string {
 	return v
 }
 
-func (o jobj) flag(k string) bool { v, _ := o[k].(bool); return v }
+// flag reads a JSON boolean or the numeric tag used by SNBT.
+// vanilla: NbtOps.getBooleanValue
+func (o jobj) flag(k string) bool {
+	v, ok := jbool(o[k])
+	if !ok {
+		panic(fmt.Sprintf("placed feature: %q is not a boolean in %v", k, o))
+	}
+	return v
+}
+
+func jbool(v any) (bool, bool) {
+	if n, ok := v.(float64); ok {
+		return n != 0, true
+	}
+	b, ok := v.(bool)
+	return b, ok
+}
+
+func (o jobj) flagOr(k string, def bool) bool {
+	if !o.has(k) {
+		return def
+	}
+	return o.flag(k)
+}
 
 func (o jobj) obj(k string) jobj {
 	v, ok := asJobj(o[k])
@@ -256,6 +279,43 @@ func compileInt(v any) intProvider {
 	}
 	modelFail("unhandled int provider %q", jtype(o))
 	return nil
+}
+
+// intProviderRange is the least and greatest value an IntProvider can yield.
+// vanilla: IntProvider.getMinValue, getMaxValue
+func intProviderRange(v any) (lo, hi int32) {
+	if _, ok := v.(float64); ok {
+		return jint(v), jint(v)
+	}
+	o := jobjOf(v)
+	switch jtype(o) {
+	case "constant":
+		return jint(o["value"]), jint(o["value"])
+	case "uniform", "clamped_normal", "biased_to_bottom":
+		return jint(o["min_inclusive"]), jint(o["max_inclusive"])
+	case "clamped":
+		lo, hi = intProviderRange(o["source"])
+		return max(lo, jint(o["min_inclusive"])), min(hi, jint(o["max_inclusive"]))
+	case "trapezoid":
+		return jint(o["min"]), jint(o["max"])
+	case "weighted_list":
+		lo, hi = math.MaxInt32, math.MinInt32
+		for _, e := range o["distribution"].([]any) {
+			l, h := intProviderRange(jobjOf(e)["data"])
+			lo, hi = min(lo, l), max(hi, h)
+		}
+	}
+	return lo, hi
+}
+
+// compileIntIn reads an IntProvider whose range must lie within [lo, hi].
+// vanilla: IntProviders.codec(min, max)
+func compileIntIn(v any, lo, hi int32) intProvider {
+	p := compileInt(v)
+	if l, h := intProviderRange(v); l < lo || h > hi {
+		modelFail("value provider range [%d-%d] is outside [%d-%d]", l, h, lo, hi)
+	}
+	return p
 }
 
 type floatProvider func(rng *levelgen.WorldgenRandom) float32
@@ -873,7 +933,7 @@ func compileMod(o jobj, biomes uint64, top bool) placementMod {
 	case "cuboid":
 		jonly(o, "xz_size", "y_size", "include_edges", "include_interior")
 		xz, ySize := compileInt(o["xz_size"]), compileInt(o["y_size"])
-		edges, interior := !o.has("include_edges") || o.flag("include_edges"), !o.has("include_interior") || o.flag("include_interior")
+		edges, interior := o.flagOr("include_edges", true), o.flagOr("include_interior", true)
 		// vanilla: CuboidPlacement.modify
 		return func(r *decorRegion, p [3]int32, next walkNext) {
 			height := ySize(r.rng)
