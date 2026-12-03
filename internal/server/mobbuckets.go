@@ -81,9 +81,8 @@ func (s *Server) releaseBucketMob(dim *dimension, bucket protocol.ItemStack, bx,
 	if !ok {
 		return false
 	}
-	width, _ := entity.KindDims(kind)
 	x := float64(bx) + 0.5
-	y := float64(by) + dim.w.SpawnYOffset(bx, by, bz, false, width/2)
+	y := float64(by) + dim.w.SpawnYOffset(bx, by, bz, false, entity.BucketMobInitialWidth(kind)/2)
 	z := float64(bz) + 0.5
 	var sound registry.Sound
 	var volume, pitch float32

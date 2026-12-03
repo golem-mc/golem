@@ -613,48 +613,66 @@ func TestAScaledNoAIPufferfishStingsOnlyAPlayerWhoseSectionWalkFilesIt(t *testin
 	}
 }
 
-// TestBucketMobSpawnHeight: pouring a mob bucket into a waterlogged bottom slab
-// stands the mob on the slab's collision surface (Y+0.5), while an empty cell
-// keeps the cell floor (Y).
 // vanilla: MobBucketItem.spawn, EntityType.getYOffset
 func TestBucketMobSpawnHeight(t *testing.T) {
 	t.Parallel()
-	srv, c := squidTests(t)
-	cod := fishType(t, "minecraft:cod")
-	stone := servertest.BlockState(t, "minecraft:stone")
-	slab, ok := registry.FindState("minecraft:stone_slab", map[string]string{"type": "bottom", "waterlogged": "false"})
-	if !ok {
-		t.Fatal("missing bottom stone_slab state")
+	const name = "BucketTester"
+	srv, c := servertest.Join(t, servertest.MobTestConfig(), name)
+	servertest.HoldTicks(t, srv)
+
+	pour := func(x float64, pitch float32, bucket registry.Item, kind registry.EntityType) float64 {
+		t.Helper()
+		srv.GiveSlot(name, player.HotbarSlot, protocol.ItemStack{ItemID: int32(bucket), Count: 1})
+		c.MoveTo(x, 65, -2.5, 0, pitch)
+		servertest.UseHeld(c, 0, pitch)
+		var spawn servertest.CapturedEntity
+		if !c.ReadTicks(srv, 0, func(id int32, data []byte) bool {
+			if id != protocol.IDPlaySpawnEntity {
+				return false
+			}
+			got, body, _, _ := servertest.ReadSpawnEntity(t, data)
+			if got != int32(kind) {
+				return false
+			}
+			spawn = body
+			return true
+		}) {
+			t.Fatalf("no %s spawned from the bucket at X=%g", kind.Name(), x)
+		}
+		return spawn.Y
 	}
 
-	// Bottom stone slab at (8, 65, -1) on top of stone at (8, 64, -1).
+	stone := servertest.BlockState(t, "minecraft:stone")
+	slab := servertest.BlockStateWith(t, "minecraft:stone_slab", "type=bottom,waterlogged=false")
+
 	if !srv.SetBlock(8, 64, -1, stone) || !srv.SetBlock(8, 65, -1, slab) {
 		t.Fatal("slab chunk not loaded")
 	}
-	hotbarFish(t, srv, "minecraft:cod_bucket")
-	c.MoveTo(8.5, 65, -2.5, 0, 29.25)
-	c.Settle()
-	servertest.UseHeld(c, 0, 29.25)
-	gotSlab := c.AwaitSpawn(cod)
-
+	slabY := pour(8.5, 29.25, registry.ItemCodBucket, registry.EntityTypeCod)
 	if !registry.StateBool(srv.BlockAt(8, 65, -1), registry.PropWaterlogged) {
 		t.Error("bottom stone slab at (8, 65, -1) was not waterlogged")
 	}
-	if math.Abs(gotSlab.Y-65.5) > 1e-6 {
-		t.Errorf("slab cod spawn Y = %g, want 65.5", gotSlab.Y)
+	if slabY != 65.5 {
+		t.Errorf("slab cod spawn Y = %g, want 65.5", slabY)
 	}
 
-	// Empty cell at (10, 65, -1) above stone at (10, 64, -1).
 	if !srv.SetBlock(10, 64, -1, stone) {
 		t.Fatal("empty target chunk not loaded")
 	}
-	hotbarFish(t, srv, "minecraft:cod_bucket")
-	c.MoveTo(10.5, 65, -2.5, 0, 39)
-	c.Settle()
-	servertest.UseHeld(c, 0, 39)
-	gotEmpty := c.AwaitSpawn(cod)
+	if y := pour(10.5, 39, registry.ItemCodBucket, registry.EntityTypeCod); y != 65 {
+		t.Errorf("empty-cell cod spawn Y = %g, want 65", y)
+	}
 
-	if math.Abs(gotEmpty.Y-65.0) > 1e-6 {
-		t.Errorf("empty-cell cod spawn Y = %g, want 65", gotEmpty.Y)
+	trapdoor := servertest.BlockStateWith(t, "minecraft:iron_trapdoor",
+		"facing=north,half=bottom,open=true,powered=false,waterlogged=false")
+	if !srv.SetBlock(12, 65, -1, trapdoor) {
+		t.Fatal("trapdoor chunk not loaded")
+	}
+	trapdoorY := pour(12.5, 28, registry.ItemPufferfishBucket, registry.EntityTypePufferfish)
+	if !registry.StateBool(srv.BlockAt(12, 65, -1), registry.PropWaterlogged) {
+		t.Error("open iron trapdoor at (12, 65, -1) was not waterlogged")
+	}
+	if trapdoorY != 65 {
+		t.Errorf("open trapdoor pufferfish spawn Y = %g, want 65", trapdoorY)
 	}
 }
