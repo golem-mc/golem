@@ -3,6 +3,7 @@ package world
 import (
 	"testing"
 
+	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -71,8 +72,11 @@ func TestLakeFreezesByLocalBiome(t *testing.T) {
 	}
 	minY, maxY := w.MinY(), w.MinY()+w.Height()-1
 	fill(BiomeBox{MinX: 0, MaxX: 15, MinY: minY, MaxY: maxY, MinZ: 0, MaxZ: 15}, registry.BiomeBadlands)
-	fill(BiomeBox{MinX: 0, MaxX: 7, MinY: minY, MaxY: maxY, MinZ: 0, MaxZ: 7}, registry.BiomeSnowyPlains)
+	fill(BiomeBox{MinX: 0, MaxX: 7, MinY: minY, MaxY: maxY, MinZ: 0, MaxZ: 11}, registry.BiomeSnowyPlains)
 	const y = 0
+	if got := w.Biome(1, y, 7); got != registry.BiomeSnowyPlains {
+		t.Fatalf("lit cell biome = %s, want snowy plains", got.Name())
+	}
 	w.SetBlock(0, y, 7, registry.BlockSeaLantern.DefaultState())
 	w.SetBlock(1, y, 7, waterByLevel[0])
 	w.Relight(0, 7)
@@ -119,12 +123,21 @@ func TestLakeFreezesByLocalBiome(t *testing.T) {
 	}
 }
 
-// TestLakeFreezesInFlatGeneration pins that lake freezing during flat-world
-// generation reads the flat preset's biome (not global index 0, badlands) and
-// uses the flat sea level (-63) for height-adjusted temperature.
-// vanilla: LakeFeature.place, Biome.shouldFreeze, FlatLevelSource.getSeaLevel
-func TestLakeFreezesInFlatGeneration(t *testing.T) {
-	t.Parallel()
+const snowyLakeSettings = `{"biome":"minecraft:snowy_plains","layers":[{"block":"minecraft:stone","height":64}]}`
+
+func flatWaterLake(settings string, y int32) (*decorRegion, lakeConfig) {
+	g := NewFlatOverworldGeneratorFor(1, settings)
+	c := newChunk(0, 0)
+	g.flat.fillLayers(c, true)
+	c.SetBlock(2, y, 2, waterByLevel[0])
+	c.SetBlock(0, y, 0, waterByLevel[1])
+	terrain := &shapedTerrain{}
+	terrain.keep(c, true)
+	r := &decorRegion{
+		src: g, center: c, minY: worldMinY, height: worldHeight,
+		biomeCells: &cellReader{g: g}, rng: levelgen.NewWorldgenRandom(1),
+	}
+	r.near[r.slot(0, 0)] = terrain
 	cfg := lakeConfig{
 		fluid:          func(*decorRegion, [3]int32) uint16 { return waterByLevel[0] },
 		barrier:        func(*decorRegion, [3]int32) uint16 { return registry.BlockStone.DefaultState() },
@@ -132,6 +145,14 @@ func TestLakeFreezesInFlatGeneration(t *testing.T) {
 		replaceFluid:   func(*decorRegion, [3]int32) bool { return true },
 		replaceBarrier: func(*decorRegion, [3]int32) bool { return false },
 	}
+	return r, cfg
+}
+
+// TestLakeFreezesInFlatGeneration pins that lake freezing uses the flat
+// preset's biome and sea level for height-adjusted temperature.
+// vanilla: LakeFeature.place, Biome.shouldFreeze, FlatLevelSource.getSeaLevel
+func TestLakeFreezesInFlatGeneration(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name     string
 		settings string
@@ -139,7 +160,7 @@ func TestLakeFreezesInFlatGeneration(t *testing.T) {
 	}{
 		{
 			name:     "snowy_plains",
-			settings: `{"biome":"minecraft:snowy_plains","layers":[{"block":"minecraft:stone","height":64}]}`,
+			settings: snowyLakeSettings,
 			y:        0,
 		},
 		{
@@ -153,14 +174,7 @@ func TestLakeFreezesInFlatGeneration(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			g := NewFlatOverworldGeneratorFor(1, tc.settings)
-			c := newChunk(0, 0)
-			g.flat.fillLayers(c, true)
-			r := newDecorRegion(g, c, worldMinY, worldHeight)
-			r.biomeCells = &cellReader{g: g}
-			r.rng.SetSeed(1)
-			r.set(2, tc.y, 2, waterByLevel[0])
-			r.set(0, tc.y, 0, waterByLevel[1])
+			r, cfg := flatWaterLake(tc.settings, tc.y)
 			if !r.placeLake(cfg, [3]int32{8, tc.y, 8}) {
 				t.Fatal("lake not placed")
 			}
@@ -171,5 +185,20 @@ func TestLakeFreezesInFlatGeneration(t *testing.T) {
 				t.Errorf("flowing water at y=%d: state %d, want flowing water", tc.y, got)
 			}
 		})
+	}
+}
+
+func BenchmarkFlatWaterLake(b *testing.B) {
+	r, cfg := flatWaterLake(snowyLakeSettings, 0)
+	proto := r.protoAt(0, 0)
+	b.ReportAllocs()
+	for b.Loop() {
+		// Reset the overlay to expose the same terrain and source water each time.
+		proto.release()
+		proto.shapes = proto.shapes[:0]
+		r.rng.SetSeed(1)
+		if !r.placeLake(cfg, [3]int32{8, 0, 8}) {
+			b.Fatal("lake not placed")
+		}
 	}
 }
