@@ -45,6 +45,13 @@ func (m *Mob) SetSize(size int, full bool) {
 	m.syncMaxHealth()
 	if m.attrs != nil {
 		m.attrs.SetBase(registry.AttributeMovementSpeed, m.cubePace())
+		// vanilla: Slime.setSize, MagmaCube.setSize
+		if m.Type != TypeSulfurCube {
+			m.attrs.SetBase(registry.AttributeAttackDamage, float64(m.Size))
+		}
+		if m.Type == TypeMagmaCube {
+			m.attrs.SetBase(registry.AttributeArmor, float64(3*m.Size))
+		}
 	}
 	if full || m.Health > m.MaxHealth {
 		m.SetMetadataHealth(m.MaxHealth)

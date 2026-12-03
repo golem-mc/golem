@@ -221,7 +221,7 @@ func (g *villagerChatGoal) Stop(*tickView) {
 	g.m.stopSeeking()
 }
 
-// saveGossip writes Gossips and LastGossipDecay.
+// saveGossip writes Gossips.
 // vanilla: Villager.addAdditionalSaveData, GossipContainer.CODEC
 func (m *Mob) saveGossip(out nbt.CompoundTag) {
 	list := nbt.List{Elem: nbt.TypeCompound}
@@ -240,12 +240,16 @@ func (m *Mob) saveGossip(out nbt.CompoundTag) {
 // vanilla: Villager.readAdditionalSaveData
 func (m *Mob) loadGossip(c nbt.Compound) {
 	vg := &m.vg
-	vg.gossips = Gossips{}
 	vg.lastDecay = 0
 	if v, ok := nbt.LongValue(c["LastGossipDecay"]); ok {
 		vg.lastDecay = v
 	}
-	list, _ := nbt.Get[nbt.List](c, "Gossips")
+	list, held := nbt.Get[nbt.List](c, "Gossips")
+	if !held && m.Type == TypeZombieVillager {
+		vg.gossips = nil
+		return
+	}
+	vg.gossips = Gossips{}
 	for _, item := range list.Items {
 		e, ok := nbt.CompoundView(item)
 		if !ok {

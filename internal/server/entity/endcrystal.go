@@ -28,6 +28,7 @@ type EndCrystal struct {
 	// placed crystal hides it.
 	ShowBottom   bool
 	Invulnerable bool
+	NoGravity    bool
 	// Beam is the block the crystal's beam points at, when set.
 	Beam *[3]int32
 	Dead bool

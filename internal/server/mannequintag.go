@@ -61,7 +61,7 @@ func mannequinTagAs(ent *mannequinEntity, id string) *nbt.OrderedCompound {
 	living.AbsorptionAmount = float32(m.Absorption)
 	living.SaveWithAttributes(tag, func() {
 		// vanilla: LivingEntity.addAdditionalSaveData always stores TAG_ATTRIBUTES.
-		attrs := m.Attributes.Save(nil)
+		attrs := m.Attributes.SaveInstances(nil, false)
 		if attrs == nil {
 			attrs = &nbt.List{Elem: nbt.TypeCompound}
 		}

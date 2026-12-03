@@ -272,6 +272,10 @@ func (m *Mannequin) Step(w World) (out MannequinStep) {
 	if m.Dead {
 		return out
 	}
+	// vanilla: LivingEntity.aiStep, LivingEntity.removeFrost
+	if !m.Attributes.Instantiated(registry.AttributeMovementSpeed) {
+		m.Attributes.Instance(registry.AttributeMovementSpeed)
+	}
 	m.TickTimers()
 	rules.StuckStep(&m.ArrowCount, &m.removeArrowTime)
 	if m.InvulnerableTime > 0 {
