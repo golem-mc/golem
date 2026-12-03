@@ -350,6 +350,31 @@ func (ctx *lightCtx) runDecreases(dq, iq *lightQueue) {
 	}
 }
 
+// canBrighten reports whether any neighbour of e could gain light from it, so
+// an entry without a carried state reads its block only when it must.
+func (ctx *lightCtx) canBrighten(source *Chunk, layer int, e lightEntry) bool {
+	cx, cz := e.x>>4, e.z>>4
+	for _, n := range lightNeighbors {
+		nx, ny, nz := e.x+n.dx, e.y+n.dy, e.z+n.dz
+		if !contains(ny) || int(e.layer)&dirBit(n.dir) == 0 {
+			continue
+		}
+		c := source
+		if nx>>4 != cx || nz>>4 != cz {
+			c, _ = ctx.resolve(nx, nz)
+		}
+		if c == nil {
+			continue
+		}
+		si := int((ny-worldMinY)/sectionSize) + 1
+		i, high := lightNibbleIndex(nx&15, (ny-worldMinY)%sectionSize, nz&15)
+		if lightNibbleAt(ctx.layer(c, layer)[si], i, high) < e.v-1 {
+			return true
+		}
+	}
+	return false
+}
+
 // runIncreases spreads iq's light, skipping entries whose cell no longer holds
 // the queued level.
 // vanilla: LightEngine.propagateIncreases
@@ -376,8 +401,14 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 			continue
 		}
 		fromState := e.statePlusOne - 1
-		haveFrom := e.statePlusOne != 0
 		cx, cz := e.x>>4, e.z>>4
+		if e.statePlusOne == 0 {
+			// source is non-nil: a nil one held 0, which skipped the entry above.
+			if !ctx.canBrighten(source, layer, e) {
+				continue
+			}
+			fromState = source.sharedBlockAt(e.x&15, e.y, e.z&15)
+		}
 		for _, n := range lightNeighbors {
 			nx, ny, nz := e.x+n.dx, e.y+n.dy, e.z+n.dz
 			if !contains(ny) || int(e.layer)&dirBit(n.dir) == 0 {
@@ -397,10 +428,6 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 			// A neighbour holding e.v-1 or more cannot be raised: spread gives at most e.v-1.
 			if old >= e.v-1 {
 				continue
-			}
-			if !haveFrom {
-				// source is non-nil: a nil one held 0, which skipped the entry above.
-				fromState, haveFrom = source.sharedBlockAt(e.x&15, e.y, e.z&15), true
 			}
 			nbState := c.sharedBlockAt(lx, ny, lz)
 			cand := spread(e.v, int(n.dir), fromState, nbState)
