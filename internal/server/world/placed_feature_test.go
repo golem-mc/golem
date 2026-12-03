@@ -8,7 +8,36 @@ import (
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
+	"github.com/golem-mc/golem/nbt"
 )
+
+func TestInlineNoiseProviderPreservesLongSeed(t *testing.T) {
+	for _, tc := range []struct {
+		name, noise string
+	}{
+		{"native", `{base_octave:0}`},
+		{"legacy", `{firstOctave:0,amplitudes:[1.0]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			compile := func(seed string) stateProvider {
+				t.Helper()
+				tag, err := nbt.ParseSNBT(`{type:noise,seed:` + seed + `,noise:` + tc.noise + `,scale:1.0,states:[{id:water},{id:lava}]}`)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return compileState(inlineFeatureValue(tag))
+			}
+			// LegacyRandomSource seeds its generator with the low 48 bits.
+			large, low := compile("9007199254740993L"), compile("1L")
+			for x := range int32(32) {
+				pos := [3]int32{x, -52, 24}
+				if got, want := large(nil, pos), low(nil, pos); got != want {
+					t.Fatalf("state at %v with large seed = %d, want %d", pos, got, want)
+				}
+			}
+		})
+	}
+}
 
 func TestRandomChancePlacementRoundsToFloatAndUsesStrictCutoff(t *testing.T) {
 	const seed = 12345

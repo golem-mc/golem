@@ -66,14 +66,7 @@ func compileFeature(o jobj) featureFn {
 	case "template":
 		return templateFeature(cfg)
 	case "lake":
-		jonly(cfg, "fluid", "barrier", "can_place_feature", "can_replace_with_air_or_fluid", "can_replace_with_barrier")
-		c := lakeConfig{
-			fluid: compileState(cfg["fluid"]), barrier: compileState(cfg["barrier"]),
-			canPlace:       compilePred(cfg["can_place_feature"]),
-			replaceFluid:   compilePred(cfg["can_replace_with_air_or_fluid"]),
-			replaceBarrier: compilePred(cfg["can_replace_with_barrier"]),
-		}
-		return func(r *decorRegion, p [3]int32) bool { return r.placeLake(c, p) }
+		return compileLake(cfg)
 	case "ore":
 		return oreFeature(cfg)
 	case "iceberg":

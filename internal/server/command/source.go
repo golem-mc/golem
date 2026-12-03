@@ -704,7 +704,7 @@ type Source interface {
 	// PlaceFeature places the configured feature at the position; false when
 	// it has no generator or does not fit.
 	// vanilla: ConfiguredFeature.place
-	PlaceFeature(key string, x, y, z int32) bool
+	PlaceFeature(feature world.ConfiguredFeature, x, y, z int32) bool
 	// PlaceStructure builds the structure's start in the chunk holding
 	// (x, z) and writes its pieces.
 	// vanilla: PlaceCommand.placeStructure

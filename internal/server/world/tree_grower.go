@@ -151,7 +151,7 @@ func (p *Physics) placeGrownFeature(key string, structure bool, x, y, z int32, r
 	// Physics.mu -> World.mu is also the order used by set/BlockAt. World
 	// never acquires Physics.mu while holding World.mu; the region only reads
 	// loaded chunks and never generates one or calls back into physics.
-	cells, extras, ok := p.w.placeConfiguredFeature("minecraft:"+key, p.rng.Int63(), x, y, z, replacements)
+	cells, extras, ok := p.w.placeConfiguredFeature(ConfiguredFeature{Key: "minecraft:" + key}, p.rng.Int63(), x, y, z, replacements)
 	if !ok {
 		return false
 	}
