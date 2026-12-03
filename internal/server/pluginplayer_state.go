@@ -208,7 +208,7 @@ func (p pluginPlayer) SetProgress(f float32) {
 
 func (p pluginPlayer) GiveExperience(points int) {
 	if p.IsValid() {
-		p.c.GiveExperiencePoints(points)
+		p.c.giveExperiencePoints(points, rules.GivePluginExperiencePoints)
 	}
 }
 
@@ -584,7 +584,7 @@ func (p pluginPlayer) SetTotalExperience(points int) {
 	}
 	p.c.giveExperience(func(v *player.Vitals) *rules.LevelUp {
 		v.ExperienceLevel, v.ExperienceProgress, v.ExperienceTotal, v.Score = 0, 0, 0, 0
-		up := rules.GiveExperiencePoints(v, max(points, 0))
+		up := rules.GivePluginExperiencePoints(v, max(points, 0))
 		// Float progress lands a point short of a level boundary; the level
 		// and remainder are exact in integers.
 		level, rest := 0, max(points, 0)
@@ -594,8 +594,6 @@ func (p pluginPlayer) SetTotalExperience(points int) {
 		}
 		v.ExperienceLevel = level
 		v.ExperienceProgress = float32(rest) / float32(rules.XpNeededForNextLevel(level))
-		// The award's total wraps as a Java int; the setter stores the request.
-		v.ExperienceTotal = max(points, 0)
 		return up
 	})
 }

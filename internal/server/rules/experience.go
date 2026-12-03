@@ -300,18 +300,23 @@ func MobExperienceReward(kind string) (min, max int, ok bool) {
 	return range_[0], range_[1], true
 }
 
-// GiveExperiencePoints adds amount to the bar (as a share of the next level)
-// and the total, then walks the bar across levels down or up, re-reading the
-// curve each step since each level changes the next's need. It returns the
-// level-up sound to play, nil if none.
+// GiveExperiencePoints awards points with a signed 32-bit sum before clamping
+// the total, returning the level-up sound, if any.
 // vanilla: Player.giveExperiencePoints, Player.increaseScore
 func GiveExperiencePoints(v *player.Vitals, amount int) *LevelUp {
+	return giveExperiencePoints(v, amount, int(max(int32(v.ExperienceTotal)+int32(amount), 0)))
+}
+
+// GivePluginExperiencePoints awards points using Go int arithmetic for the total.
+func GivePluginExperiencePoints(v *player.Vitals, amount int) *LevelUp {
+	return giveExperiencePoints(v, amount, max(v.ExperienceTotal+amount, 0))
+}
+
+func giveExperiencePoints(v *player.Vitals, amount, total int) *LevelUp {
 	var levelUp *LevelUp
 	v.Score += int32(amount)
 	v.ExperienceProgress += float32(amount) / float32(XpNeededForNextLevel(v.ExperienceLevel))
-	// The sum wraps as a Java int before the clamp, so crossing the signed
-	// 32-bit limit stores zero.
-	v.ExperienceTotal = int(max(int32(v.ExperienceTotal)+int32(amount), 0))
+	v.ExperienceTotal = total
 	for v.ExperienceProgress < 0 {
 		// The overshoot below empty is worth that fraction of the level just
 		// left; the level is read before the one handed back is taken.

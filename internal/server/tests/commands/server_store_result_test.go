@@ -105,8 +105,21 @@ func TestExperienceTotalOverflow(t *testing.T) {
 		if r.Err() != nil || int32(got) != tc.want {
 			t.Errorf("after %q, Set Experience total = %d (err %v), want %d", tc.cmd, got, r.Err(), tc.want)
 		}
-		if got := storedResult(t, srv, c, "data get entity @s XpTotal"); got != strconv.Itoa(int(tc.want)) {
-			t.Errorf("after %q, XpTotal = %s, want %d", tc.cmd, got, tc.want)
+		c.ChatCommand("data get entity @s XpTotal")
+		const key = "commands.data.entity.query"
+		if !c.ReadTicks(srv, 0, func(id int32, data []byte) bool {
+			if id != protocol.IDPlaySystemChat {
+				return false
+			}
+			text, ok := protocol.ReadText(protocol.NewReader(data))
+			if !ok || text.Translate != key {
+				return false
+			}
+			servertest.CheckCommandFeedback(t, data, key, servertest.PlayerDisplayComponent("Alice"),
+				servertest.NBTArg(strconv.Itoa(int(tc.want))))
+			return true
+		}) {
+			t.Fatalf("after %q, no successful XpTotal query response", tc.cmd)
 		}
 	}
 }
