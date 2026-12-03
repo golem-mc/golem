@@ -40,7 +40,6 @@ func (m *Mob) baseTick(w World, scan *contactScan, players []Player, events []Mo
 		m.InvulnTicks--
 	}
 	m.TickTimers()
-	events = m.hotFloorContact(w, events)
 	events = m.stepOnBlock(w, events)
 	events = m.fireContact(w, scan, events)
 	events = m.cactusContact(w, scan, events)
