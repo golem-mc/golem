@@ -790,13 +790,14 @@ func TestPluginWorldSleepSkipsNight(t *testing.T) {
 	servertest.HoldTicks(t, srv)
 
 	w := createFlat(t, run, h, &flatGen{})
+	// Held ticks can finish before the chunk sender loads the arrival chunk.
+	run(func() { w.AddTicket(plugin.ChunkPos{}, 0) })
+	if !srv.SetBlockInDimension("test:flat", 10, 4, 9, servertest.BedStateName("red", "head", "south")) ||
+		!srv.SetBlockInDimension("test:flat", 10, 4, 8, servertest.BedStateName("red", "foot", "south")) {
+		t.Fatal("could not place the bed in the ticketed chunk")
+	}
 	srv.MovePlayerToDimension("Sleeper", "test:flat", 8.5, 4, 8.5)
-	servertest.RunTicks(t, srv, 2)
 	sleeper.Settle()
-	servertest.UntilTicks(t, srv, 60, "the bed stands", func() bool {
-		return srv.SetBlockInDimension("test:flat", 10, 4, 9, servertest.BedStateName("red", "head", "south")) &&
-			srv.SetBlockInDimension("test:flat", 10, 4, 8, servertest.BedStateName("red", "foot", "south"))
-	})
 	run(func() { w.SetDayTime(servertest.TestMidnight) })
 
 	sleeper.UseBlock(10, 4, 8)
