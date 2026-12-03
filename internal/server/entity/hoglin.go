@@ -577,19 +577,16 @@ func (m *Mob) hoglinConversionStep(w World) MobType {
 	return NoMobType
 }
 
-// hoglinBlow is HoglinBase.hurtAndThrowTarget: an adult deals half its
-// attack plus up to its attack and throws the target; a baby deals a flat
-// half point.
 // vanilla: HoglinBase.hurtAndThrowTarget, throwTarget
 func (m *Mob) hoglinBlow(ev *MobEvent) {
 	b := &HoglinBlow{Zoglin: m.Type == TypeZoglin}
 	ev.Hoglin = b
 	if m.IsBaby() {
-		ev.Damage = hoglinBabyAttack
 		return
 	}
-	attack := m.attackDamage()
-	ev.Damage = rules.HoglinBlowDamage(attack, m.Rand.Intn(max(int(attack), 1)))
+	if rolls := int(ev.Damage); rolls > 0 {
+		ev.Damage = rules.HoglinBlowDamage(ev.Damage, m.Rand.Intn(rolls))
+	}
 	b.Throw = true
 	b.Knockback = m.kind().attackKnockback
 	if m.attrs != nil {
