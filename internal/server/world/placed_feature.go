@@ -192,6 +192,14 @@ func predicateOffset(o jobj, key string) [3]int32 {
 
 type intProvider func(rng *levelgen.WorldgenRandom) int32
 
+func inclusiveIntBounds(o jobj) (int32, int32) {
+	lo, hi := jint(o["min_inclusive"]), jint(o["max_inclusive"])
+	if hi < lo {
+		modelFail("max_inclusive must be at least min_inclusive")
+	}
+	return lo, hi
+}
+
 // compileInt reads an IntProvider: a bare number is a constant.
 // vanilla: IntProvider.CODEC
 func compileInt(v any) intProvider {
@@ -207,27 +215,22 @@ func compileInt(v any) intProvider {
 		return func(*levelgen.WorldgenRandom) int32 { return c }
 	case "uniform":
 		jonly(o, "min_inclusive", "max_inclusive")
-		lo, hi := jint(o["min_inclusive"]), jint(o["max_inclusive"])
-		if hi < lo {
-			modelFail("max_inclusive must be at least min_inclusive")
-		}
+		lo, hi := inclusiveIntBounds(o)
 		return func(rng *levelgen.WorldgenRandom) int32 { return rng.NextIntN(hi-lo+1) + lo }
 	case "clamped_normal":
 		jonly(o, "mean", "deviation", "min_inclusive", "max_inclusive")
 		mean, deviation := float32(o.num("mean")), float32(o.num("deviation"))
-		lo, hi := float32(o.num("min_inclusive")), float32(o.num("max_inclusive"))
+		minInclusive, maxInclusive := inclusiveIntBounds(o)
+		lo, hi := float32(minInclusive), float32(maxInclusive)
 		return func(rng *levelgen.WorldgenRandom) int32 { return int32(clampedNormal(rng, mean, deviation, lo, hi)) }
 	case "biased_to_bottom":
 		jonly(o, "min_inclusive", "max_inclusive")
-		lo, hi := jint(o["min_inclusive"]), jint(o["max_inclusive"])
-		if hi < lo {
-			modelFail("max_inclusive must be at least min_inclusive")
-		}
+		lo, hi := inclusiveIntBounds(o)
 		return func(rng *levelgen.WorldgenRandom) int32 { return lo + rng.NextIntN(rng.NextIntN(hi-lo+1)+1) }
 	case "clamped":
 		jonly(o, "min_inclusive", "max_inclusive", "source")
 		src := compileInt(o["source"])
-		lo, hi := jint(o["min_inclusive"]), jint(o["max_inclusive"])
+		lo, hi := inclusiveIntBounds(o)
 		return func(rng *levelgen.WorldgenRandom) int32 { return min(max(src(rng), lo), hi) }
 	case "trapezoid":
 		jonly(o, "min", "max", "plateau")
@@ -382,15 +385,19 @@ func compileStates(v any) []uint16 {
 
 func compileNoise(o jobj, key string) *terrain.NoiseStack {
 	n := jobjOf(o[key])
+	seed, ok := o["seed"].(int64)
+	if !ok {
+		seed = int64(o.num("seed"))
+	}
+	rng := levelgen.NewLegacyRandom(seed)
 	if n.has("base_octave") {
-		return compileNativeNoise(n).Create(levelgen.NewLegacyRandom(int64(o.num("seed"))))
+		return compileNativeNoise(n).Create(rng)
 	}
 	var amps []float64
 	for _, a := range n["amplitudes"].([]any) {
 		amps = append(amps, a.(float64))
 	}
-	seed := int64(o["seed"].(float64))
-	return terrain.NewParityNormalNoise(int(jint(n["firstOctave"])), amps...).Create(levelgen.NewLegacyRandom(seed))
+	return terrain.NewParityNormalNoise(int(jint(n["firstOctave"])), amps...).Create(rng)
 }
 
 // pickByNoise is NoiseProvider.getRandomState.

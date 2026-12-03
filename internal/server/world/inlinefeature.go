@@ -38,6 +38,10 @@ func inlineFeatureValue(tag nbt.Tag) any {
 		for k, value := range v {
 			doc[k] = inlineFeatureValue(value)
 		}
+		// Noise providers seed their random source with the low bits of a long.
+		if seed, ok := nbt.LongValue(v["seed"]); ok {
+			doc["seed"] = seed
+		}
 		// NormalNoise's normalize field is a boolean or the string "legacy".
 		if n, ok := nbt.NumberValue(v["normalize"]); ok {
 			doc["normalize"] = n != 0
