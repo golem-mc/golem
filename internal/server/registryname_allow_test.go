@@ -193,7 +193,6 @@ var registryBlockNameAllowed = map[string]nameAllowance{
 	"internal/server/world/template.go: case on a block name":            {count: 1, boundary: "stored block entity kinds"},
 	"internal/server/world/chunkfix.go: case on a block name":            {count: 3, boundary: "stored block entity ids"},
 	"internal/server/world/chunkfix115.go: case on a block name":         {count: 1, boundary: "stored block entity ids"},
-	"internal/server/world/tree_decor.go: case on a block name":          {count: 4, boundary: "configured feature kinds"},
 	"internal/server/world/feature_inline_misc.go: case on a block name": {count: 2, boundary: "fluid names decoded from an inline /place spring feature"},
 	"internal/server/world/entities_old.go: case on a block name":        {count: 1, boundary: "stored entity and item ids of old worlds"},
 }
