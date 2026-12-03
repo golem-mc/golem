@@ -248,16 +248,119 @@ func BenchmarkInflateDecodeProto(b *testing.B) {
 	}
 }
 
+func TestProtoReleaseAfterFinalNeighbors(t *testing.T) {
+	t.Parallel()
+	var s decorProtoStore
+	pos := ChunkPos{X: 1, Z: 1}
+	p := s.ensure(pos)
+	p.set(1, 2, 3, 0)
+	p.set(2, 34, 3, 7)
+	for bit := range 8 {
+		s.markFinal(ChunkPos{X: pos.X + int32(bit%3) - 1, Z: pos.Z + int32(bit/3) - 1})
+	}
+	if got := s.lookup(pos); got != p {
+		t.Fatal("proto discarded before all its neighbors were final")
+	}
+	if state, ok := p.get(1, 2, 3); !ok || state != 0 {
+		t.Fatalf("explicit air before final neighbor = %d, %v", state, ok)
+	}
+
+	s.markFinal(ChunkPos{X: pos.X + 1, Z: pos.Z + 1})
+	if s.lookup(pos) != nil || p.blocks[0] != nil || p.blocks[2] != nil {
+		t.Fatal("completed proto still holds decoration sections")
+	}
+	next := s.ensure(pos)
+	next.set(2, 2, 3, 8)
+	if _, ok := next.get(1, 2, 3); ok {
+		t.Fatal("new section contains an old decoration")
+	}
+}
+
+func TestProtoSpillSectionOwnership(t *testing.T) {
+	for _, action := range []string{"save", "reclaim", "drop", "fail"} {
+		t.Run(action, func(t *testing.T) {
+			s := decorProtoStore{dir: t.TempDir()}
+			s.init()
+			s.cap = 0
+			pos := ChunkPos{X: 1, Z: 1}
+			p := s.ensure(pos)
+			p.set(1, 2, 3, 7)
+			victims := s.pick(nil)
+			if len(victims) != 1 {
+				t.Fatal("expected one spill victim")
+			}
+
+			encoded, write, finished := make(chan struct{}), make(chan struct{}), make(chan struct{})
+			originalWrite := writeDecorProtoFile
+			t.Cleanup(func() { writeDecorProtoFile = originalWrite })
+			writeDecorProtoFile = func(path string, data []byte, mode os.FileMode) error {
+				close(encoded)
+				<-write
+				if action == "fail" {
+					return os.ErrPermission
+				}
+				return originalWrite(path, data, mode)
+			}
+			go func() {
+				defer close(finished)
+				s.spillVictims(victims)
+			}()
+			select {
+			case <-encoded:
+			case <-finished:
+				t.Fatal("spill finished without writing")
+			}
+			var reclaimed *decorProto
+			switch action {
+			case "reclaim":
+				reclaimed = s.lookup(pos)
+			case "drop":
+				s.drop(pos)
+			}
+			close(write)
+			<-finished
+
+			if action == "save" || action == "drop" {
+				if p.blocks[0] != nil {
+					t.Fatal("discarded spill still holds its section")
+				}
+			}
+			got := s.lookup(pos)
+			if action == "drop" {
+				if got != nil {
+					t.Fatal("dropped proto reappeared after the spill")
+				}
+				return
+			}
+			if action == "reclaim" && (reclaimed != p || got != p) {
+				t.Fatal("spill replaced a reclaimed proto")
+			}
+			if action == "fail" && got != p {
+				t.Fatal("failed spill lost the in-memory proto")
+			}
+			if got == nil {
+				t.Fatal("proto lost during spill")
+			}
+			if state, ok := got.get(1, 2, 3); !ok || state != 7 {
+				t.Fatalf("block after spill = %d, %v", state, ok)
+			}
+		})
+	}
+}
+
 func TestProtoReadBackHoldsNoStoreLock(t *testing.T) {
 	s := &decorProtoStore{dir: t.TempDir()}
 	s.init()
 	a, b := ChunkPos{X: 1, Z: 1}, ChunkPos{X: 5, Z: 5}
-	for _, pos := range []ChunkPos{a, b} {
-		s.ensure(pos).set(1, 2, 3, 7)
-	}
+	p := s.ensure(a)
+	p.set(1, 2, 3, 7)
+	s.ensure(b).set(1, 2, 3, 7)
 	s.spill(a)
 	if _, ok := s.spilled[a]; !ok {
 		t.Fatal("proto was not spilled")
+	}
+	if p.blocks[0] != nil {
+		t.Fatal("synchronous spill still holds its section")
 	}
 	entered, release := make(chan struct{}), make(chan struct{})
 	s.readHook = func(ChunkPos) {
