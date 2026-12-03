@@ -50,6 +50,8 @@ const (
 
 // Server holds configuration and state for the Minecraft server.
 type Server struct {
+	// afterFilterSnapshot is a test hook copied into each entityGate.
+	afterFilterSnapshot func()
 	// pendingPrimes and drainingPrimes are runWakePrimes' queue (tick goroutine).
 	pendingPrimes  []pendingPrime
 	drainingPrimes bool

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/registry"
 )
 
 func forceSquare(w *world.World, side int32, forced bool) {
@@ -110,5 +111,37 @@ func TestBlockTickKeyStaleAfterRacingForce(t *testing.T) {
 	}
 	if !s.blockTickAreaChanged(dim, gate) {
 		t.Fatal("key read before the force did not report a change on the next tick")
+	}
+}
+
+// TestParkedSandFallsAfterRacingForce parks a due sand visit in a loaded
+// chunk outside any ticking area, then forces the chunk just after the
+// physics pass captured the forced set. The sand starts falling on the next
+// tick with no player movement or other ticket change.
+func TestParkedSandFallsAfterRacingForce(t *testing.T) {
+	s, w := newBlockBenchServer(t, -1)
+	dim := s.dimensionOfWorld(w)
+	far := world.ChunkPos{X: 40, Z: 40}
+	w.Acquire(far)
+	t.Cleanup(func() { w.Release(far) })
+	x, y, z := far.X*16+1, int32(100), far.Z*16+1
+	w.SetBlock(x, y, z, registry.BlockSand.DefaultState())
+	dim.physics.NotifyChanged(x, y, z, registry.BlockAir.DefaultState())
+	tick := func() {
+		s.world.TickTime()
+		s.tickPhysics()
+	}
+	tick()
+	if w.BlockAt(x, y, z) != registry.BlockSand.DefaultState() {
+		t.Fatal("sand moved in a chunk outside the ticking area")
+	}
+	s.afterFilterSnapshot = func() {
+		s.afterFilterSnapshot = nil
+		w.SetChunkForced(far, true)
+	}
+	tick() // the force lands after this tick's filter was built
+	tick()
+	if w.BlockAt(x, y, z) == registry.BlockSand.DefaultState() {
+		t.Fatal("parked sand visit not released after the chunk was forced")
 	}
 }
