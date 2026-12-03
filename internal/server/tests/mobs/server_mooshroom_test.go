@@ -221,30 +221,29 @@ func TestShearingAMooshroomTurnsItIntoACow(t *testing.T) {
 	}
 }
 
-// mooshroomParticle reads a Level Particles packet's particle type, the
-// first field; its options are not read.
-func mooshroomParticle(t *testing.T, data []byte, effect bool) (particle int32, count int32) {
+// mooshroomParticle decodes a Level Particles packet of the effect (with
+// options) or smoke type and checks the fields vanilla sends.
+func mooshroomParticle(t *testing.T, data []byte, effect bool) servertest.LevelParticles {
 	t.Helper()
-	r := protocol.NewReader(data)
-	particle = r.ReadVarInt()
-	if effect {
-		if color, power := r.ReadI32(), r.ReadF32(); color != -1 || power != 1 {
-			t.Errorf("effect options = color %d power %v, want -1 and 1", color, power)
+	var color int32
+	var power float32
+	p, ok := servertest.ParseLevelParticlesWith(data, func(r *protocol.Reader) {
+		if effect {
+			color, power = r.ReadI32(), r.ReadF32()
 		}
+	})
+	if !ok {
+		t.Fatalf("particle packet % x is short or has trailing bytes", data)
 	}
-	longDistance, alwaysShow := r.ReadBool(), r.ReadBool()
-	x, y, z := r.ReadF64(), r.ReadF64(), r.ReadF64()
-	dx, dy, dz := r.ReadF32(), r.ReadF32(), r.ReadF32()
-	sx, sy, sz := r.ReadF32(), r.ReadF32(), r.ReadF32()
-	count = r.ReadVarInt()
-	rnd := r.ReadVarInt()
+	if effect && (color != -1 || power != 1) {
+		t.Errorf("effect options = color %d power %v, want -1 and 1", color, power)
+	}
 	// vanilla: MushroomCow.mobInteract, getY(0.5) of a 1.4-high body
-	if longDistance || alwaysShow || x != 5.5 || math.Abs(y-64.7) > 1e-6 || z != 5.5 ||
-		dx != 0.5 || dy != 0 || dz != 0.5 || sx != 0 || sy != 0.2 || sz != 0 || rnd != 2 {
-		t.Errorf("particle fields = long %v always %v pos (%v,%v,%v) spread (%v,%v,%v) speed (%v,%v,%v) randomization %d",
-			longDistance, alwaysShow, x, y, z, dx, dy, dz, sx, sy, sz, rnd)
+	if p.LongDistance || p.Always || p.X != 5.5 || math.Abs(p.Y-64.7) > 1e-6 || p.Z != 5.5 ||
+		p.DX != 0.5 || p.DY != 0 || p.DZ != 0.5 || p.SpeedX != 0 || p.SpeedY != 0.2 || p.SpeedZ != 0 || p.Randomization != 2 {
+		t.Errorf("particle fields = %+v", p)
 	}
-	return particle, count
+	return p
 }
 
 // vanilla: MushroomCow.mobInteract
@@ -286,16 +285,17 @@ func TestBrownMooshroomFlowerMakesOneSuspiciousStew(t *testing.T) {
 						if click == 0 {
 							want, _, _ = registry.ParticleID("minecraft:effect")
 						}
-						got, count := mooshroomParticle(t, data, click == 0)
-						if got == want {
-							particles++
-							wantCount := int32(2)
-							if click == 0 {
-								wantCount = 4
-							}
-							if count != wantCount {
-								t.Errorf("click %d: particle count %d, want %d", click, count, wantCount)
-							}
+						p := mooshroomParticle(t, data, click == 0)
+						particles++
+						wantCount := int32(2)
+						if click == 0 {
+							wantCount = 4
+						}
+						if p.Type != want {
+							t.Errorf("click %d: particle type %d, want %d", click, p.Type, want)
+						}
+						if p.Count != wantCount {
+							t.Errorf("click %d: particle count %d, want %d", click, p.Count, wantCount)
 						}
 					}
 				})
