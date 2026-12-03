@@ -250,9 +250,10 @@ func (g *NetherGenerator) quartBiomes(cx, cz int32) netherQuarts {
 	// Keep the search candidate across the x-major, z-minor biome fill.
 	// vanilla: LevelChunkSection.fillBiomesFromNoise, Climate.RTree.lastResult
 	last := levelgen.NetherWastes
+	c := terrain.NewUncachedContext()
 	for i := range q {
 		for j := range q[i] {
-			q[i][j] = terrain.NetherBiomeAt(g.state.Router, cx*4-1+int32(i), 0, cz*4-1+int32(j), last)
+			q[i][j] = terrain.NetherBiomeAtContext(g.state.Router, c, cx*4-1+int32(i), 0, cz*4-1+int32(j), last)
 			last = q[i][j]
 		}
 	}

@@ -6,7 +6,12 @@ import "github.com/golem-mc/golem/internal/server/world/levelgen"
 // An optional previous result seeds RTree.search and wins exact fitness ties.
 // vanilla: MultiNoiseBiomeSource.getNoiseBiome, Climate.RTree.search
 func NetherBiomeAt(r Router, quartX, quartY, quartZ int32, previous ...levelgen.NetherBiome) levelgen.NetherBiome {
-	c := NewUncachedContext()
+	return NetherBiomeAtContext(r, NewUncachedContext(), quartX, quartY, quartZ, previous...)
+}
+
+// NetherBiomeAtContext is NetherBiomeAt sampling through c, which the caller owns
+// and must not share between goroutines.
+func NetherBiomeAtContext(r Router, c *Context, quartX, quartY, quartZ int32, previous ...levelgen.NetherBiome) levelgen.NetherBiome {
 	t := int64(float32(r.Temperature.Sample(c, quartX<<2, quartY<<2, quartZ<<2)) * 10000)
 	h := int64(float32(r.Vegetation.Sample(c, quartX<<2, quartY<<2, quartZ<<2)) * 10000)
 	points := [...]struct {
