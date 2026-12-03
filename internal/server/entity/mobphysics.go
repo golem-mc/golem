@@ -101,11 +101,7 @@ func (m *Mob) gravity() float64 {
 // is not rising; the air, water and lava travels use it.
 // vanilla: LivingEntity.getEffectiveGravity
 func (m *Mob) effectiveGravity() float64 {
-	g := m.gravity()
-	if m.VY <= 0 && rules.HasSlowFalling(m.effects.All()) {
-		return math.Min(g, 0.01)
-	}
-	return g
+	return effectiveGravity(m.gravity(), m.VY <= 0 && m.HasEffect(registry.MobEffectSlowFalling))
 }
 
 // zeroSmallVelocity is aiStep's opening, run before the NoAI gate so a saved

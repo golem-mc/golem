@@ -246,17 +246,13 @@ func (m *Mannequin) Step(w World) (out MannequinStep) {
 	if m.water.height > 0 {
 		m.FallDistance = 0
 	}
-	effects := m.AllEffects()
-	if rules.ResetsFall(effects) {
-		m.FallDistance = 0
-	}
+	slowFalling, lift, levitating := m.travelEffects(&m.FallDistance)
 	gravity := m.Attributes.Value(registry.AttributeGravity)
-	lift, levitating := rules.LevitationLift(effects)
 	if m.NoGravity {
 		gravity = 0
 	}
 	from := player.Position{X: m.X, Y: m.Y, Z: m.Z}
-	landed := m.travel(w, NewAABB(m.BlastBox()), width/2, gravity, rules.HasSlowFalling(effects), lift, levitating)
+	landed := m.travel(w, NewAABB(m.BlastBox()), width/2, gravity, slowFalling, lift, levitating)
 	if rules.FallResetSweep(w, max(m.FallDistance, landed), from, player.Position{X: m.X, Y: m.Y, Z: m.Z}, false, false) {
 		m.FallDistance, landed = 0, 0
 	}

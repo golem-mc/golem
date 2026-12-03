@@ -106,21 +106,20 @@ func (s *StandBody) settleVelocity() {
 // vanilla: LivingEntity.travelInAir, travelInWater, travelInLava
 func (s *StandBody) travel(w World, box AABB, halfWidth, baseGravity float64, slowFalling bool, lift float64, levitating bool) (landed float64) {
 	s.settleVelocity()
-	gravity := s.effectiveGravity(baseGravity, slowFalling)
+	falling := s.VY <= 0
+	gravity := effectiveGravity(baseGravity, falling && slowFalling)
 
 	if s.water.height > 0 || s.lava.height > 0 {
 		s.OnGround, landed = s.move(w, box, halfWidth, gravity)
 		if s.water.height > 0 {
 			s.VX *= defaultWaterSlowDown
 			s.VZ *= defaultWaterSlowDown
-			s.VY *= 0.8
-			s.VY -= gravity / 16
+			s.VY = fluidFallVelocity(s.VY*0.8, gravity, falling)
 		} else {
 			if s.lava.height <= lavaShallowDepth {
 				s.VX *= 0.5
 				s.VZ *= 0.5
-				s.VY *= 0.8
-				s.VY -= gravity / 16
+				s.VY = fluidFallVelocity(s.VY*0.8, gravity, falling)
 			} else {
 				s.VX *= 0.5
 				s.VY *= 0.5
@@ -135,7 +134,7 @@ func (s *StandBody) travel(w World, box AABB, halfWidth, baseGravity float64, sl
 			s.VY += (lift - s.VY) * 0.2
 		} else {
 			// A ceiling hit or bounce can change whether Slow Falling applies.
-			s.VY -= s.effectiveGravity(baseGravity, slowFalling)
+			s.VY -= effectiveGravity(baseGravity, s.VY <= 0 && slowFalling)
 		}
 		s.VY *= ArmorStandDrag
 		g := ArmorStandAirDrag
@@ -208,9 +207,19 @@ func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64) (bool, f
 }
 
 // vanilla: LivingEntity.getEffectiveGravity
-func (s *StandBody) effectiveGravity(baseGravity float64, slowFalling bool) float64 {
-	if slowFalling && s.VY <= 0 {
+func effectiveGravity(baseGravity float64, slowFalling bool) float64 {
+	if slowFalling {
 		return math.Min(baseGravity, 0.01)
 	}
 	return baseGravity
+}
+
+// Keep a near-stationary fall from settling at the next tick's movement threshold.
+// vanilla: LivingEntity.getFluidFallingAdjustedMovement
+func fluidFallVelocity(vy, gravity float64, falling bool) float64 {
+	adjusted := vy - gravity/16
+	if gravity != 0 && falling && math.Abs(vy-0.005) >= 0.003 && math.Abs(adjusted) < 0.003 {
+		return -0.003
+	}
+	return adjusted
 }

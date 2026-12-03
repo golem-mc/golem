@@ -63,13 +63,6 @@ func HasBlindness(effects []effect.Instance) bool { return hasEffect(effects, ef
 // HasLevitation reports whether the body carries Levitation.
 func HasLevitation(effects []effect.Instance) bool { return hasEffect(effects, effectLevitation) }
 
-// HasSlowFalling reports whether the body carries Slow Falling, which caps
-// the gravity of its travel at 0.01 while it is falling.
-// vanilla: LivingEntity.getEffectiveGravity
-func HasSlowFalling(effects []effect.Instance) bool {
-	return hasEffect(effects, effectSlowFalling)
-}
-
 // JumpBoostPower is the rise Jump Boost adds to a jump, a tenth of a block a
 // tick a level; zero without the effect.
 // vanilla: LivingEntity.getJumpBoostPower
@@ -88,10 +81,16 @@ func JumpBoostPower(effects []effect.Instance) float64 {
 func LevitationLift(effects []effect.Instance) (lift float64, ok bool) {
 	for _, in := range effects {
 		if in.ID == effectLevitation {
-			return 0.05 * float64(in.Amplifier+1), true
+			return LevitationTarget(in.Amplifier), true
 		}
 	}
 	return 0, false
+}
+
+// LevitationTarget is the vertical velocity in blocks per tick for an active amplifier.
+// vanilla: LivingEntity.travelInAir
+func LevitationTarget(amplifier int32) float64 {
+	return 0.05 * float64(amplifier+1)
 }
 
 // SafeFallDistance is the free fall of a body whose only modifiers on the

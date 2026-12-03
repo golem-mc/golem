@@ -56,29 +56,50 @@ func TestAStandFallsToTheFloorUnderGravity(t *testing.T) {
 func TestArmorStandSlowFallingGravity(t *testing.T) {
 	const cappedGravity = 0.01
 	for _, tc := range []struct {
-		name string
-		y    int32
-		cell registry.Block
-		vy   float64
-		want float64
+		name        string
+		blockY      int32
+		cell        registry.Block
+		y, vy, want float64
+		sinks       bool
 	}{
-		{"settled in air", 64, registry.BlockAir, 0.002, -cappedGravity * ArmorStandDrag},
-		{"settled in water", 64, registry.BlockWater, 0.002, -cappedGravity / 16},
-		{"ceiling hit", 66, registry.BlockStone, 0.25, -cappedGravity * ArmorStandDrag},
+		{"settled in air", 64, registry.BlockAir, 64, 0.002, -cappedGravity * ArmorStandDrag, false},
+		{"settled in water", 64, registry.BlockWater, 64, 0.002, -0.003, true},
+		{"settled in shallow lava", 64, registry.BlockLava, 64.55, 0.002, -0.003 - cappedGravity/4, true},
+		{"ceiling hit", 66, registry.BlockStone, 64, 0.25, -cappedGravity * ArmorStandDrag, false},
 		// At contact, the slime returns the incoming speed without gravity compensation.
-		{"slime bounce", 63, registry.BlockSlimeBlock, -0.05, (0.05 - ArmorStandGravity) * ArmorStandDrag},
+		{"slime bounce", 63, registry.BlockSlimeBlock, 64, -0.05, (0.05 - ArmorStandGravity) * ArmorStandDrag, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := newTestWorld()
-			w.set(0, tc.y, 0, tc.cell.DefaultState())
-			s := NewArmorStand(1, 0.5, 64, 0.5)
+			w.set(0, tc.blockY, 0, tc.cell.DefaultState())
+			s := NewArmorStand(1, 0.5, tc.y, 0.5)
 			s.VY = tc.vy
 			s.AddEffect(effect.Instance{ID: registry.MobEffectSlowFalling, Duration: effect.Infinite})
 			s.Step(w)
 			if s.VY != tc.want {
 				t.Errorf("vertical velocity = %v, want %v", s.VY, tc.want)
 			}
+			if tc.sinks {
+				start := s.Y
+				s.Step(w)
+				if s.Y >= start {
+					t.Errorf("stand moved from Y=%v to Y=%v, want it to sink", start, s.Y)
+				}
+			}
 		})
+	}
+}
+
+func TestArmorStandEffectsResetFallDistance(t *testing.T) {
+	w := newTestWorld()
+	for _, id := range []int32{registry.MobEffectSlowFalling, registry.MobEffectLevitation} {
+		s := NewArmorStand(1, 0.5, 64, 0.5)
+		s.FallDistance = 0.75
+		s.AddEffect(effect.Instance{ID: id, Duration: effect.Infinite})
+		s.Step(w)
+		if s.FallDistance != 0 {
+			t.Errorf("effect %d left fall distance %v, want 0", id, s.FallDistance)
+		}
 	}
 }
 
