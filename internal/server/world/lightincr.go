@@ -432,7 +432,16 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 			if old >= e.v-1 {
 				continue
 			}
-			ctx.raise(iq, e, layer, n, c, fromState, si, i, high, old)
+			nbState := c.sharedBlockAt(lx, ny, lz)
+			cand := spread(e.v, int(n.dir), fromState, nbState)
+			if cand <= old {
+				continue
+			}
+			ctx.writeLightNibble(c, layer, si, i, high, cand)
+			// A level-1 cell spreads nothing, so it is written but not queued.
+			if cand > 1 {
+				iq.pushWithState(nx, ny, nz, cand, layer|allDirs&^dirBit(n.dir^1), nbState+1)
+			}
 		}
 	}
 }
