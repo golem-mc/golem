@@ -208,6 +208,9 @@ func compileInt(v any) intProvider {
 	case "uniform":
 		jonly(o, "min_inclusive", "max_inclusive")
 		lo, hi := jint(o["min_inclusive"]), jint(o["max_inclusive"])
+		if hi < lo {
+			modelFail("max_inclusive must be at least min_inclusive")
+		}
 		return func(rng *levelgen.WorldgenRandom) int32 { return rng.NextIntN(hi-lo+1) + lo }
 	case "clamped_normal":
 		jonly(o, "mean", "deviation", "min_inclusive", "max_inclusive")
@@ -217,6 +220,9 @@ func compileInt(v any) intProvider {
 	case "biased_to_bottom":
 		jonly(o, "min_inclusive", "max_inclusive")
 		lo, hi := jint(o["min_inclusive"]), jint(o["max_inclusive"])
+		if hi < lo {
+			modelFail("max_inclusive must be at least min_inclusive")
+		}
 		return func(rng *levelgen.WorldgenRandom) int32 { return lo + rng.NextIntN(rng.NextIntN(hi-lo+1)+1) }
 	case "clamped":
 		jonly(o, "min_inclusive", "max_inclusive", "source")
@@ -226,6 +232,12 @@ func compileInt(v any) intProvider {
 	case "trapezoid":
 		jonly(o, "min", "max", "plateau")
 		lo, hi, plateau := jint(o["min"]), jint(o["max"]), jint(o["plateau"])
+		if hi < lo {
+			modelFail("max must be at least min")
+		}
+		if plateau > hi-lo {
+			modelFail("plateau must not exceed the span")
+		}
 		return trapezoid(lo, hi, plateau)
 	case "weighted_list":
 		jonly(o, "distribution")
@@ -236,6 +248,7 @@ func compileInt(v any) intProvider {
 			provs = append(provs, compileInt(e["data"]))
 			weights = append(weights, jint(e["weight"]))
 		}
+		checkProviderWeights(weights, "int provider")
 		return func(rng *levelgen.WorldgenRandom) int32 { return provs[pickWeighted(rng, weights)](rng) }
 	}
 	modelFail("unhandled int provider %q", jtype(o))
@@ -286,6 +299,20 @@ func trapezoid(lo, hi, plateau int32) intProvider {
 		start := (span - plateau) / 2
 		end := span - start
 		return lo + between(rng, 0, end) + between(rng, 0, start)
+	}
+}
+
+// vanilla: WeightedList.nonEmptyCodec
+func checkProviderWeights(weights []int32, provider string) {
+	var total int64
+	for _, weight := range weights {
+		if weight < 0 {
+			modelFail("weight must be non-negative")
+		}
+		total += int64(weight)
+	}
+	if total == 0 || total > math.MaxInt32 {
+		modelFail("invalid total %s weight %d", provider, total)
 	}
 }
 
@@ -343,6 +370,9 @@ type stateProvider func(r *decorRegion, p [3]int32) uint16
 
 func compileStates(v any) []uint16 {
 	l := v.([]any)
+	if len(l) == 0 {
+		modelFail("state list must not be empty")
+	}
 	out := make([]uint16, len(l))
 	for i, x := range l {
 		out[i] = compileBlockState(x)
@@ -404,20 +434,12 @@ func (c providerCompiler) state(v any) stateProvider {
 		jonly(o, "entries")
 		var states []uint16
 		var weights []int32
-		var total int64
 		for _, e := range o["entries"].([]any) {
 			e := jobjOf(e)
-			weight := jint(e["weight"])
-			if weight < 0 {
-				modelFail("weight must be non-negative")
-			}
 			states = append(states, compileBlockState(e["data"]))
-			weights = append(weights, weight)
-			total += int64(weight)
+			weights = append(weights, jint(e["weight"]))
 		}
-		if total == 0 || total > math.MaxInt32 {
-			modelFail("invalid total state provider weight %d", total)
-		}
+		checkProviderWeights(weights, "state provider")
 		return func(r *decorRegion, _ [3]int32) uint16 { return states[pickWeighted(r.rng, weights)] }
 	case "noise":
 		jonly(o, "seed", "noise", "scale", "states")

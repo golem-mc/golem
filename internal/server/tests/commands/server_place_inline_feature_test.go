@@ -90,9 +90,46 @@ func TestPlaceInlineLakeRefusals(t *testing.T) {
 	}
 	c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat) // parse error context
 
+	const noiseFields = `seed:0,noise:{firstOctave:0,amplitudes:[1.0]},scale:1.0`
+	const threshold = `{type:noise_threshold,` + noiseFields + `,threshold:0.0,high_chance:1.0,default_state:{id:water}`
+	const randomized = `{type:randomized_int,source:{id:water},property:level,values:`
+	for _, tc := range []struct {
+		name, fluid, message string
+	}{
+		{"empty noise states", `{type:noise,` + noiseFields + `,states:[]}`, "state list must not be empty"},
+		{"empty low states", threshold + `,low_states:[],high_states:[{id:water}]}`, "state list must not be empty"},
+		{"empty high states", threshold + `,low_states:[{id:water}],high_states:[]}`, "state list must not be empty"},
+		{"reversed uniform", randomized + `{type:uniform,min_inclusive:2,max_inclusive:1}}`, "max_inclusive must be at least min_inclusive"},
+		{"reversed biased to bottom", randomized + `{type:biased_to_bottom,min_inclusive:2,max_inclusive:1}}`, "max_inclusive must be at least min_inclusive"},
+		{"reversed trapezoid", randomized + `{type:trapezoid,min:2,max:1,plateau:0}}`, "max must be at least min"},
+		{"oversized plateau", randomized + `{type:trapezoid,min:0,max:2,plateau:3}}`, "plateau must not exceed the span"},
+		{"empty distribution", randomized + `{type:weighted_list,distribution:[]}}`, "invalid total int provider weight 0"},
+		{"zero total weight", randomized + `{type:weighted_list,distribution:[{data:0,weight:0}]}}`, "invalid total int provider weight 0"},
+		{"negative weight", randomized + `{type:weighted_list,distribution:[{data:0,weight:-1},{data:1,weight:2}]}}`, "weight must be non-negative"},
+		{"overflowing total weight", randomized + `{type:weighted_list,distribution:[{data:0,weight:2147483647},{data:1,weight:1}]}}`, "invalid total int provider weight 2147483648"},
+	} {
+		lake := strings.Replace(inlineWaterLake, "{id:water}", tc.fluid, 1)
+		c.ChatCommand("place feature " + lake + " 48 -52 24")
+		got := c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
+		want := servertest.CommandErrorMessageForTest("argument.resource_or_id.failed_to_parse", "placed feature: "+tc.message)
+		if !bytes.Equal(got, want) {
+			t.Fatalf("%s: inline lake answered %q, want %q", tc.name, got, want)
+		}
+		c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat) // parse error context
+	}
+
 	c.ChatCommand("place feature " + strings.ReplaceAll(inlineWaterLake, ",", ", ") + " 100000 -52 24")
 	got = c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
-	if !bytes.Equal(got, servertest.CommandErrorMessageForTest("argument.pos.unloaded")) {
+	want = servertest.CommandErrorMessageForTest("argument.pos.unloaded")
+	if !bytes.Equal(got, want) {
 		t.Fatalf("unloaded inline lake answered %q, want argument.pos.unloaded", got)
+	}
+
+	// An unloaded position lets us check the codec accepts this plateau without placing a lake.
+	lake := strings.Replace(inlineWaterLake, "{id:water}", randomized+`{type:trapezoid,min:0,max:2,plateau:-1}}`, 1)
+	c.ChatCommand("place feature " + lake + " 100000 -52 24")
+	got = c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
+	if !bytes.Equal(got, want) {
+		t.Fatalf("negative plateau answered %q, want argument.pos.unloaded", got)
 	}
 }
