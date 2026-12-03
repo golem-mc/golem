@@ -223,12 +223,12 @@ func (r *endRegion) motionBlockingHeight(x, z int32) int32 {
 	return columnMotionBlocking(r.get, x, z, endMinY, endMinY+endHeight-1, endMinY)
 }
 
-// featureBiome is the biome a feature's filter reads at a block: the zoomed
-// quart's noise biome.
-// vanilla: BiomeManager.getBiome
+// featureBiome uses the block's Y to select the zoomed quart even though End
+// erosion is constant throughout the selected chunk.
+// vanilla: BiomeManager.getBiome, TheEndBiomeSource.getNoiseBiome
 func (g *EndGenerator) featureBiome(x, y, z int32) levelgen.EndBiome {
-	qx, qy, qz := levelgen.ZoomedQuart(g.zoomSeed, x, y, z)
-	return terrain.EndBiomeAt(g.state.Router.Erosion, qx, qy, qz)
+	qx, _, qz := levelgen.ZoomedQuart(g.zoomSeed, x, y, z)
+	return g.chunkBiome(qx>>2, qz>>2)
 }
 
 // endBiomeCacheSize bounds the chunk biomes kept, which each neighbour's
