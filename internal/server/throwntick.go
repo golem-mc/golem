@@ -89,6 +89,8 @@ type thrownTickInputs struct {
 	worlds  map[*world.World]*thrownWorld
 	// byUUID is built on a flight's first owner lookup.
 	byUUID map[uuid.UUID]*client
+	// Non-mob living owners outside the flight locks, including distant bodies.
+	spitOwners map[uuid.UUID]int32
 	// The hulls, read under the boat lock the tick never holds.
 	boatsByWorld map[*world.World][]entity.ArrowTarget
 	boatsByID    map[int32]bool
@@ -143,6 +145,12 @@ func (s *Server) readThrownTickInputs(in *thrownTickInputs) {
 		for _, it := range s.thrown {
 			if !it.throwable.Dead {
 				reaches = append(reaches, hullReach{w: it.w, box: thrownReachBox(it.throwable)})
+				if it.throwable.Kind == entity.ThrownLlamaSpit && it.ownerUUID != uuid.Nil {
+					if in.spitOwners == nil {
+						in.spitOwners = make(map[uuid.UUID]int32)
+					}
+					in.spitOwners[it.ownerUUID] = 0
+				}
 			}
 		}
 	}
@@ -150,6 +158,9 @@ func (s *Server) readThrownTickInputs(in *thrownTickInputs) {
 	if flying {
 		in.boatsByWorld, in.boatsByID, in.boatRoots = s.boatSnapshotsNear(reaches)
 		in.projectileTargetSnapshots = s.readProjectileTargetSnapshots(reach)
+	}
+	if len(in.spitOwners) != 0 {
+		s.readSpitOwners(in.spitOwners)
 	}
 }
 
@@ -526,11 +537,17 @@ func (s *Server) thrownHitTarget(fx *thrownEffects, in *thrownTickInputs, tw *th
 	if t.Kind == entity.ThrownDragonFireball {
 		return
 	}
+	var spitOwnerNonPlayer bool
+	if t.Kind == entity.ThrownLlamaSpit {
+		// vanilla: LlamaSpit.onHitEntity hurts only for a living owner
+		t.OwnerID, spitOwnerNonPlayer = s.spitOwner(in, tw.dim, it.ownerUUID)
+		if t.OwnerID == 0 {
+			return
+		}
+	}
 	mobs, clients := tw.bodies.mobs, tw.bodies.clients
 	ownerMob := mobs[t.OwnerID] != nil
 	switch target := ev.Target; {
-	case t.Kind == entity.ThrownLlamaSpit && !ownerMob && clients[t.OwnerID] == nil && in.mannequins.byID[t.OwnerID] == nil:
-		// vanilla: LlamaSpit.onHitEntity hurts only for a living owner
 	case mobs[target.EntityID] != nil:
 		s.thrownHurtMob(fx, tw, it, mobs[target.EntityID], ev)
 	case clients[target.EntityID] != nil && t.Kind.IsFireball():
@@ -541,7 +558,7 @@ func (s *Server) thrownHitTarget(fx *thrownEffects, in *thrownTickInputs, tw *th
 		})
 	case clients[target.EntityID] != nil && t.Kind == entity.ThrownLlamaSpit:
 		fx.fireballs.spitHits = append(fx.fireballs.spitHits, bulletPlayerHit{
-			victim: clients[target.EntityID], ownerID: t.OwnerID, ownerMob: ownerMob,
+			victim: clients[target.EntityID], ownerID: t.OwnerID, ownerMob: spitOwnerNonPlayer,
 			id: t.ID, uuid: it.uuid, custom: it.custom, x: ev.X, y: ev.Y, z: ev.Z, vx: t.VX, vz: t.VZ,
 		})
 	case clients[target.EntityID] != nil && t.Kind == entity.ThrownShulkerBullet:
