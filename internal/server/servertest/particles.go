@@ -18,8 +18,18 @@ type LevelParticles struct {
 // ParseLevelParticles decodes a Level Particles packet of a type without
 // options; ok is false for a short or longer packet.
 func ParseLevelParticles(data []byte) (p LevelParticles, ok bool) {
+	return ParseLevelParticlesWith(data, nil)
+}
+
+// ParseLevelParticlesWith decodes a Level Particles packet whose type has
+// options, which readOptions consumes right after the type; ok is false for a
+// short or longer packet.
+func ParseLevelParticlesWith(data []byte, readOptions func(r *protocol.Reader)) (p LevelParticles, ok bool) {
 	r := protocol.NewReader(data)
 	p.Type = r.ReadVarInt()
+	if readOptions != nil {
+		readOptions(r)
+	}
 	p.LongDistance, p.Always = r.ReadBool(), r.ReadBool()
 	p.X, p.Y, p.Z = r.ReadF64(), r.ReadF64(), r.ReadF64()
 	p.DX, p.DY, p.DZ = r.ReadF32(), r.ReadF32(), r.ReadF32()

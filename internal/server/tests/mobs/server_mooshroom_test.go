@@ -2,6 +2,7 @@ package mobs
 
 import (
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"math"
 
 	"testing"
 
@@ -220,12 +221,29 @@ func TestShearingAMooshroomTurnsItIntoACow(t *testing.T) {
 	}
 }
 
-// mooshroomParticle reads a Level Particles packet's particle type, the
-// first field; its options are not read.
-func mooshroomParticle(t *testing.T, data []byte) int32 {
+// mooshroomParticle decodes a Level Particles packet of the effect (with
+// options) or smoke type and checks the fields vanilla sends.
+func mooshroomParticle(t *testing.T, data []byte, effect bool) servertest.LevelParticles {
 	t.Helper()
-	r := protocol.NewReader(data)
-	return r.ReadVarInt()
+	var color int32
+	var power float32
+	p, ok := servertest.ParseLevelParticlesWith(data, func(r *protocol.Reader) {
+		if effect {
+			color, power = r.ReadI32(), r.ReadF32()
+		}
+	})
+	if !ok {
+		t.Fatalf("particle packet % x is short or has trailing bytes", data)
+	}
+	if effect && (color != -1 || power != 1) {
+		t.Errorf("effect options = color %d power %v, want -1 and 1", color, power)
+	}
+	// vanilla: MushroomCow.mobInteract, getY(0.5) of a 1.4-high body
+	if p.LongDistance || p.Always || p.X != 5.5 || math.Abs(p.Y-64.7) > 1e-6 || p.Z != 5.5 ||
+		p.DX != 0.5 || p.DY != 0 || p.DZ != 0.5 || p.SpeedX != 0 || p.SpeedY != 0.2 || p.SpeedZ != 0 || p.Randomization != 2 {
+		t.Errorf("particle fields = %+v", p)
+	}
+	return p
 }
 
 // vanilla: MushroomCow.mobInteract
@@ -267,14 +285,23 @@ func TestBrownMooshroomFlowerMakesOneSuspiciousStew(t *testing.T) {
 						if click == 0 {
 							want, _, _ = registry.ParticleID("minecraft:effect")
 						}
-						if mooshroomParticle(t, data) == want {
-							particles++
+						p := mooshroomParticle(t, data, click == 0)
+						particles++
+						wantCount := int32(2)
+						if click == 0 {
+							wantCount = 4
+						}
+						if p.Type != want {
+							t.Errorf("click %d: particle type %d, want %d", click, p.Type, want)
+						}
+						if p.Count != wantCount {
+							t.Errorf("click %d: particle count %d, want %d", click, p.Count, wantCount)
 						}
 					}
 				})
-				wantEats, wantParticles := 1, 4
+				wantEats, wantParticles := 1, 1
 				if click == 1 {
-					wantEats, wantParticles = 0, 2
+					wantEats, wantParticles = 0, 1
 				}
 				if eats != wantEats || particles != wantParticles {
 					t.Errorf("click %d: eat sounds %d particles %d, want %d and %d", click, eats, particles, wantEats, wantParticles)
