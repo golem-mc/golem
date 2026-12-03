@@ -1633,6 +1633,8 @@ type Mob struct {
 	// Passengers are the riders in mounting order, as Set Passengers lists
 	// them.
 	Passengers []*Mob
+	// fixtureOccupied reflects the server's fixture seats on a happy ghast.
+	fixtureOccupied bool
 
 	// CanBreakDoors is Zombie's canBreakDoors, rolled at the finalize: it adds
 	// the door-breaking goal and lets paths run through doors.
@@ -5397,6 +5399,9 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 		lookHeld := false
 		if !m.goalsStandAside() {
 			lookHeld = m.ai.run(m, tick)
+		}
+		if m.Type == TypeHappyGhast {
+			m.happyGhastHomeStep()
 		}
 		if m.Type == TypeBreeze {
 			m.breezeStep(tick)
