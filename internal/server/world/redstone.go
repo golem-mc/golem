@@ -416,7 +416,7 @@ func (p *Physics) redstoneNeighborChanged(x, y, z int32, cur uint16, changes *[]
 	case reactTorch:
 		lit := registry.StateLit(cur)
 		block := registry.BlockOf(cur)
-		if lit == p.torchShouldBeLit(x, y, z, block, cur) && !p.hasTickDueAt(blockKey{x, y, z}, block, p.now) {
+		if lit == p.torchShouldBeLit(x, y, z, block, cur) && !p.willBlockTick(blockKey{x, y, z}, block) {
 			p.schedulePriority(x, y, z, p.now+torchTickDelay, tickPriorityNormal)
 		}
 	case reactRail:

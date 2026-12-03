@@ -101,7 +101,7 @@ func (p *Physics) repeaterCheckTickOnNeighbor(x, y, z int32, powered bool, delay
 	if powered == should {
 		return
 	}
-	if p.hasTickDueAt(blockKey{x, y, z}, registry.BlockRepeater, p.now) {
+	if p.willBlockTick(blockKey{x, y, z}, registry.BlockRepeater) {
 		return
 	}
 	delay *= 2

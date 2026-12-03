@@ -60,7 +60,6 @@ func TestScheduledTickQueuesDispatchInOrder(t *testing.T) {
 	repeater := scheduledTick{pos: blockKey{1, 0, 0}, block: registry.BlockRepeater, due: 4, seq: 4}
 	p := &Physics{
 		now:         4,
-		liveDue:     make(map[blockBook]int64),
 		blockBooked: map[blockBook]bool{{repeater.pos, repeater.block}: true},
 	}
 	newFluid := scheduledTick{pos: blockKey{17, 0, 0}, due: 4, seq: 10, fluid: lavaFluidType}
@@ -83,13 +82,13 @@ func TestScheduledTickQueuesDispatchInOrder(t *testing.T) {
 	var got []scheduledTick
 	for visit := range p.dueVisits {
 		if len(got) == 0 {
-			if p.blockBooked[blockBook{repeater.pos, repeater.block}] || !p.hasTickDueAt(repeater.pos, repeater.block, p.now) {
+			if p.blockBooked[blockBook{repeater.pos, repeater.block}] || !p.willBlockTick(repeater.pos, repeater.block) {
 				t.Fatal("collected repeater should be unbooked and visible to willTickThisTick")
 			}
 			p.pushTick(newBlock)
 			p.pushTick(newFluid)
 		}
-		got = append(got, visit.scheduledTick)
+		got = append(got, visit)
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("due visits = %+v, want %+v", got, want)
@@ -99,62 +98,96 @@ func TestScheduledTickQueuesDispatchInOrder(t *testing.T) {
 	}
 }
 
-func TestHasTickDueAtMatchesLinearScan(t *testing.T) {
-	const due = 100
-	const block = registry.BlockObserver
-	pos := blockKey{1, 64, 1}
-	overdue := scheduledTick{pos: pos, block: block, due: due - 1}
-	future := scheduledTick{pos: pos, block: block, due: due + 1}
-	current := scheduledTick{pos: pos, block: block, due: due}
-	predecessor := scheduledTick{pos: pos, block: registry.BlockComposter, due: due}
-	water := fluidTypeOf(fluidHolding(waterByLevel[0]))
-	fluid := scheduledTick{pos: pos, due: due, fluid: water, seq: 2}
-	event := scheduledTick{pos: pos, block: block, due: due, event: 1}
-	cancelled := scheduledTick{pos: pos, due: due, priority: tickPriorityFinalize, seq: 3}
-	other := scheduledTick{pos: blockKey{1, 65, 1}, block: block, due: due, seq: 1}
+func TestScheduledTickCollectionReleasesOnlySelectedBookings(t *testing.T) {
+	w, p := newOneChunkPhysics(t)
+	p.now = 4
+	first := scheduledTick{pos: blockKey{1, 64, 1}, block: registry.BlockRedstoneLamp, due: 4, priority: tickPriorityHigh}
+	survival := blockKey{2, 64, 1}
+	overflow := scheduledTick{pos: blockKey{3, 64, 1}, block: registry.BlockStone, due: 4}
+	parked := scheduledTick{pos: blockKey{16, 64, 1}, block: registry.BlockStone, due: 3}
+	future := scheduledTick{pos: blockKey{4, 64, 1}, block: registry.BlockStone, due: 5}
+	fluid := scheduledTick{pos: survival, fluid: lavaFluidType, due: 3}
+	for _, tick := range []scheduledTick{first, overflow, parked, future, fluid} {
+		if !p.insertTick(tick) {
+			t.Fatalf("setup: failed to book %+v", tick)
+		}
+	}
+	w.SetBlock(survival.x, survival.y, survival.z, registry.BlockPointedDripstone.DefaultState())
+	p.scheduleSurvival(survival.x, survival.y, survival.z, 3)
+	p.fallBooked[survival] = true
+	p.schedulePistonEvent(5, 64, 1, dirEast, 0)
+	p.tickFilter = func(cp ChunkPos) bool { return cp.X == 0 }
 
-	for _, tc := range []struct {
-		name  string
-		queue tickQueue
-	}{
-		{"parked only", nil},
-		{"overdue only", tickQueue{overdue}},
-		{"future only", tickQueue{future}},
-		{"same due at a different position", tickQueue{other}},
-		{"same due for predecessor", tickQueue{predecessor}},
-		{"cancelled only", tickQueue{cancelled}},
-		{"event due now", tickQueue{event}},
-		{"fluid under an overdue parent", tickQueue{overdue, other, fluid}},
-		{"current and predecessor", tickQueue{current, predecessor}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			p := &Physics{liveDue: make(map[blockBook]int64), cancelled: map[int64]struct{}{cancelled.seq: {}}}
-			for _, tick := range tc.queue {
-				p.pushTick(tick)
-			}
-			p.park(current)
-			want := slices.ContainsFunc(p.queues[blockTickKind], func(tick scheduledTick) bool {
-				return tick.pos == pos && tick.block == block && tick.due == due && tick.ordinaryBlockTick()
-			})
-			if got := p.hasTickDueAt(pos, block, due); got != want {
-				t.Errorf("hasTickDueAt(%v, %d) = %t, linear scan = %t", pos, due, got, want)
-			}
-		})
+	p.collectDueTicks(blockTickKind, 2)
+	if len(p.collected) != 2 || p.collected[0].pos != survival || !p.collected[0].fall || p.collected[1].pos != first.pos {
+		t.Fatalf("collected blocks = %+v, want the fall followed by the lamp", p.collected)
+	}
+	if p.survivalBooked[survival] || p.fallBooked[survival] {
+		t.Fatal("collected survival tick still holds a booking")
+	}
+	p.scheduleSurvival(survival.x, survival.y, survival.z, 8)
+	if !p.survivalBooked[survival] {
+		t.Fatal("could not replace the collected survival tick")
+	}
+	if !p.insertTick(first) {
+		t.Fatal("could not replace the collected lamp tick")
+	}
+	for _, tick := range []scheduledTick{overflow, parked, future, fluid} {
+		if p.insertTick(tick) {
+			t.Fatalf("released an uncollected booking %+v", tick)
+		}
+	}
+	if len(p.queues[pistonEventKind]) != 1 || len(p.pendingEvent) != 1 {
+		t.Fatal("block collection changed the piston event queue")
+	}
+
+	p.collected = p.collected[:0]
+	p.collectDueTicks(fluidTickKind, 1)
+	if len(p.collected) != 1 || p.collected[0].pos != fluid.pos || p.collected[0].fluid != fluid.fluid {
+		t.Fatalf("collected fluids = %+v, want the lava visit", p.collected)
+	}
+	if !p.insertTick(fluid) {
+		t.Fatal("could not replace the collected lava tick")
 	}
 }
 
-// BenchmarkHasTickDueAt checks that the lookup does not grow with the queue.
-func BenchmarkHasTickDueAt(b *testing.B) {
-	for _, n := range []int{100, 100000} {
+func TestWillBlockTickTracksRemainingCollectedVisits(t *testing.T) {
+	_, p := newOneChunkPhysics(t)
+	p.now = 4
+	pos := blockKey{1, 64, 1}
+	other := blockKey{2, 64, 1}
+	observer := registry.BlockObserver
+	p.insertTick(scheduledTick{pos: pos, block: observer, due: 3})
+	p.insertTick(scheduledTick{pos: other, block: observer, due: 4})
+	p.insertTick(scheduledTick{pos: pos, block: registry.BlockRepeater, due: 5})
+	if p.willBlockTick(pos, observer) {
+		t.Fatal("a queued tick should become visible only after collection")
+	}
+	p.collectDueTicks(blockTickKind, maxBlockTicksPerTick)
+	if !p.willBlockTick(pos, observer) || !p.willBlockTick(other, observer) || p.willBlockTick(pos, registry.BlockRepeater) {
+		t.Fatal("lookup should find both collected observers, including the overdue one")
+	}
+	p.insertTick(scheduledTick{pos: pos, block: observer, due: 8})
+	p.ClearTicksIn(1, 64, 1, 1, 64, 1)
+	if p.willBlockTick(pos, observer) || !p.willBlockTick(other, observer) {
+		t.Fatal("clear should remove only the collected observer inside the box")
+	}
+}
+
+// BenchmarkWillBlockTick checks that repeated lookups do not scan the batch.
+func BenchmarkWillBlockTick(b *testing.B) {
+	for _, n := range []int{100, 65536} {
 		b.Run(fmt.Sprint(n), func(b *testing.B) {
-			p := &Physics{liveDue: make(map[blockBook]int64)}
+			p := &Physics{}
 			for i := range n {
-				p.pushTick(scheduledTick{pos: blockKey{int32(i), 64, 0}, due: 10, seq: int64(i)})
+				p.collected = append(p.collected, scheduledTick{pos: blockKey{int32(i), 64, 0}})
 			}
 			pos := blockKey{int32(n / 2), 64, 0}
-			b.ResetTimer()
-			for range b.N {
-				if !p.hasTickDueAt(pos, registry.BlockAir, 10) || p.hasTickDueAt(pos, registry.BlockAir, 11) {
+			if !p.willBlockTick(pos, registry.BlockAir) {
+				b.Fatal("missing visit")
+			}
+			for b.Loop() {
+				if !p.willBlockTick(pos, registry.BlockAir) || p.willBlockTick(pos, registry.BlockObserver) {
 					b.Fatal("wrong answer")
 				}
 			}
@@ -162,24 +195,24 @@ func BenchmarkHasTickDueAt(b *testing.B) {
 	}
 }
 
-// A finalize visit that is popped, parked, cancelled and released leaves the
-// other visit at its position and due tick intact.
-func TestHasTickDueAtAfterParkedFinalizeCancel(t *testing.T) {
-	const due = 100
+func TestCollectAfterParkedFinalizeCancel(t *testing.T) {
+	_, p := newOneChunkPhysics(t)
+	p.now = 4
 	pos := blockKey{1, 64, 1}
-	p := &Physics{cancelled: map[int64]struct{}{}, finalizeSeq: map[blockKey]int64{}, liveDue: make(map[blockBook]int64)}
-	fin := scheduledTick{pos: pos, block: registry.BlockMovingPiston, due: due, priority: tickPriorityFinalize, seq: 1}
-	other := scheduledTick{pos: pos, block: registry.BlockObserver, due: due, seq: 2}
-	p.finalizeSeq[pos] = fin.seq
-	p.pushTick(fin)
-	p.park(p.popTick(pistonLandingKind))
-	p.pushTick(other)
-	p.cancelPistonFinalize(pos.x, pos.y, pos.z)
-	if got := p.hasTickDueAt(pos, other.block, due); !got {
-		t.Fatalf("hasTickDueAt = %t with the other visit still queued", got)
+	p.schedulePistonFinalize(pos.x, pos.y, pos.z, 4)
+	p.tickFilter = func(ChunkPos) bool { return false }
+	if p.tickRunnable(p.popTick(pistonLandingKind)) || len(p.parked[ChunkPos{}]) != 1 {
+		t.Fatal("the landing should be parked")
 	}
+	p.cancelPistonFinalize(pos.x, pos.y, pos.z)
+	p.insertTick(scheduledTick{pos: pos, block: registry.BlockObserver, due: 4})
+	p.tickFilter = nil
 	p.releaseParked()
-	if !p.hasTickDueAt(pos, other.block, due) || p.hasTickDueAt(pos, fin.block, due) {
-		t.Errorf("queue after releasing cancelled landing = %v, want only the observer tick indexed", p.queues[blockTickKind])
+	if p.tickRunnable(p.popTick(pistonLandingKind)) || len(p.cancelled) != 0 {
+		t.Fatal("the cancelled landing should have been skipped")
+	}
+	p.collectDueTicks(blockTickKind, maxBlockTicksPerTick)
+	if !p.willBlockTick(pos, registry.BlockObserver) {
+		t.Fatal("cancelling the landing lost the observer tick")
 	}
 }

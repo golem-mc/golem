@@ -429,7 +429,7 @@ func (p *Physics) comparatorTick(x, y, z int32, state uint16, f int, changes *[]
 // at HIGH priority when shouldPrioritize says so.
 // vanilla: ComparatorBlock.checkTickOnNeighbor
 func (p *Physics) comparatorCheckTickOnNeighbor(x, y, z int32, state uint16, tick int64) {
-	if p.hasTickDueAt(blockKey{x, y, z}, registry.BlockComparator, tick) {
+	if p.willBlockTick(blockKey{x, y, z}, registry.BlockComparator) {
 		return
 	}
 	f := facingOfState(state)

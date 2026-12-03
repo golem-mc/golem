@@ -7,28 +7,30 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkRedstoneDueChecks probes the same clock cells while the heap grows
-// with unrelated visits due on the same tick.
+// BenchmarkRedstoneDueChecks probes the same clock cells while the collected
+// batch grows with unrelated visits.
 func BenchmarkRedstoneDueChecks(b *testing.B) {
-	const now = 10
 	blocks := [...]registry.Block{registry.BlockComparator, registry.BlockRepeater, registry.BlockRedstoneTorch}
 	var clocks [192]blockBook
 	for i := range clocks {
 		clocks[i] = blockBook{blockKey{int32(i), 64, 0}, blocks[i%len(blocks)]}
 	}
-	for _, pending := range []int{100, 100000} {
+	for _, pending := range []int{100, maxBlockTicksPerTick - len(clocks)} {
 		b.Run(strconv.Itoa(pending), func(b *testing.B) {
-			p := &Physics{liveDue: make(map[blockBook]int64)}
-			for i, clock := range clocks {
-				p.pushTick(scheduledTick{pos: clock.pos, block: clock.block, due: now, seq: int64(i)})
+			p := &Physics{collected: make([]scheduledTick, 0, len(clocks)+pending)}
+			for _, clock := range clocks {
+				p.collected = append(p.collected, scheduledTick{pos: clock.pos, block: clock.block})
 			}
 			for i := range pending {
-				p.pushTick(scheduledTick{pos: blockKey{int32(i), 64, 1}, block: blocks[i%len(blocks)], due: now, seq: int64(len(clocks) + i)})
+				p.collected = append(p.collected, scheduledTick{pos: blockKey{int32(i), 64, 1}, block: blocks[i%len(blocks)]})
+			}
+			if first := clocks[0]; !p.willBlockTick(first.pos, first.block) {
+				b.Fatal("missing visit")
 			}
 			b.ReportAllocs()
 			for b.Loop() {
 				for _, c := range clocks {
-					if !p.hasTickDueAt(c.pos, c.block, now) || p.hasTickDueAt(c.pos, c.block, now+1) {
+					if !p.willBlockTick(c.pos, c.block) || p.willBlockTick(c.pos, registry.BlockObserver) {
 						b.Fatal("wrong scheduled tick lookup")
 					}
 				}
