@@ -665,9 +665,7 @@ func TestACrossingRespawnDecodesEveryField(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.NetherTestConfig(t, servertest.SurvivalTestConfig()), "Testificate", servertest.OpsListing(t, "Testificate"))
 
-	// Creative while the nether's chunks arrive: the arrival cell can be
-	// solid, and a survival body suffocates there on the ticks the stream
-	// takes, before the test's own death.
+	// The nether's arrival cell can be solid, so stay creative until the view arrives.
 	srv.SetPlayerGameMode("Testificate", 1)
 	c.ChatCommand("execute in minecraft:the_nether run tp @s 0 70 0")
 	nether := c.ExpectWithinTicks(srv, 200, protocol.IDPlayRespawn)
@@ -675,7 +673,7 @@ func TestACrossingRespawnDecodesEveryField(t *testing.T) {
 		t.Errorf("the nether respawn is %d bytes, want 38", len(nether))
 	}
 	servertest.CheckRespawn(t, nether, registry.MustID("minecraft:dimension_type", world.NetherType), world.NetherName, 32, 0x03, "the nether")
-	c.ExpectViewWithinTicks(srv, 200)
+	servertest.AwaitViewSent(t, c)
 	srv.SetPlayerGameMode("Testificate", 0)
 
 	c.ChatCommand("execute in minecraft:overworld run tp @s 0 70 0")

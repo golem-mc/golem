@@ -48,8 +48,9 @@ func TestEntitySpawnArrivesInOneBundle(t *testing.T) {
 	}
 	c.ChatCommand(`summon minecraft:pig 4.5 70 4.5`)
 	ids = spawnBundle(c)
-	if len(ids) < 2 || ids[0] != protocol.IDPlaySpawnEntity || ids[1] != protocol.IDPlayEntityMetadata {
-		t.Fatalf("a mob's bundled packets = %v, want the spawn then its metadata first", ids)
+	want = []int32{protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata, protocol.IDPlayUpdateAttributes}
+	if !slices.Equal(ids, want) {
+		t.Fatalf("a mob's bundled packets = %v, want %v", ids, want)
 	}
 	c.Disconnect()
 }
