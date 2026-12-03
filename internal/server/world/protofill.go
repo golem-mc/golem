@@ -30,12 +30,11 @@ func (c *Chunk) fillFromProto(proto *terrain.ProtoChunk, states *[256]uint16, ke
 			continue
 		}
 		ly0, ly1 := max(minY-y0, 0), min(top-y0, sectionSize)
-		if old != nil || ly0 > 0 || ly1 < sectionSize || keepAir {
+		if old != nil {
+			old.unpack(&buf)
+		} else if ly0 > 0 || ly1 < sectionSize {
 			for i := range buf {
 				buf[i] = s.fill
-				if old != nil {
-					buf[i] = old.get(i)
-				}
 			}
 		}
 		// The last light comparison, reused while runs of a material repeat.
@@ -53,7 +52,7 @@ func (c *Chunk) fillFromProto(proto *terrain.ProtoChunk, states *[256]uint16, ke
 				ly := ly0 + int32(j)
 				i := int(ly<<8 | col)
 				was := s.fill
-				if old != nil || keepAir {
+				if old != nil {
 					was = buf[i]
 				}
 				state := was
