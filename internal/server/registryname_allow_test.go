@@ -154,6 +154,7 @@ var registryNameAllowed = map[string]nameAllowance{
 	"internal/server/world/overworld_biomes.go: string registry lookup":             {count: 1, issue: 6380},
 	"internal/server/world/overworld_ores.go: string block lookup":                  {count: 1, issue: 6380},
 	"internal/server/world/overworld_structures.go: comparison with an entity name": {count: 1, issue: 6380},
+	"internal/server/world/feature_inline_misc.go: string block lookup":             {count: 1, boundary: "block name decoded from an inline /place rule test"},
 	"internal/server/world/overworld_surface.go: string block lookup":               {count: 1, issue: 6380},
 	"internal/server/world/oxidation.go: string block lookup":                       {count: 1, issue: 6380},
 	"internal/server/world/physics.go: name-keyed block states":                     {count: 6, issue: 6380},
