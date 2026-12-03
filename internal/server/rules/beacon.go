@@ -64,8 +64,9 @@ func BeaconPyramidLevel(w BlockReader, x, y, z, minY int32) int {
 }
 
 // beaconBeamBlocks are the blocks that extend a beam's coloured sections
-// without stopping it. Stained glass panes are left out: they differ from
-// other light-passing blocks only for a scan resumed with no section.
+// without stopping it. Stained glass panes are left out: a scan reaches a
+// cell above the beacon only with a section already held, where a pane passes
+// as any light-passing block does.
 var beaconBeamBlocks = registry.BlocksOf(func(b registry.Block) bool {
 	return b == registry.BlockBeacon || b.InGroup(registry.GroupStainedGlass)
 })
@@ -75,25 +76,25 @@ var beaconBeamBlocks = registry.BlocksOf(func(b registry.Block) bool {
 const BeaconScanBlocksPerTick = 10
 
 // BeaconScan is a beacon's in-progress beam scan: the last cell checked and
-// how many beam sections the scan holds, capped at two (only empty, one or
-// more matter). The zero value is vanilla's field default.
+// whether the scan holds a beam section. A fresh beacon's cursor is minY-1,
+// not the zero value, or a beacon at Y=0 would be skipped.
 // vanilla: BeaconBlockEntity.lastCheckY, checkingBeamSections
 type BeaconScan struct {
 	LastCheckY int32
-	Sections   int
+	HasSection bool
 }
 
 // BeaconScanStep advances the scan by up to ten cells of the column above a
-// beacon at (x, y, z) and reports whether the scan has reached top (the
-// WORLD_SURFACE height), so its sections are ready to publish; the caller
-// then resets LastCheckY to minY-1. A fully light-occluding block, bedrock
-// excepted, empties the scan and ends it.
+// beacon at (x, y, z) and reports whether the scan has reached top (the first
+// free Y of the WORLD_SURFACE heightmap), so its result is ready to publish;
+// the caller then resets LastCheckY to minY-1. A fully light-occluding block,
+// bedrock excepted, empties the scan and ends it.
 // vanilla: BeaconBlockEntity.tick
 func BeaconScanStep(w BlockReader, scan *BeaconScan, x, y, z, top int32) (done bool) {
 	var checkY int32
 	if scan.LastCheckY < y {
 		checkY = y
-		scan.Sections = 0
+		scan.HasSection = false
 		scan.LastCheckY = y - 1
 	} else {
 		checkY = scan.LastCheckY + 1
@@ -103,14 +104,12 @@ func BeaconScanStep(w BlockReader, scan *BeaconScan, x, y, z, top int32) (done b
 		block := registry.BlockOf(state)
 		switch {
 		case beaconBeamBlocks[block]:
-			if scan.Sections < 2 {
-				scan.Sections++
-			}
-		case scan.Sections > 0 && (registry.LightDampening(state) < 15 || block == registry.BlockBedrock):
+			scan.HasSection = true
+		case scan.HasSection && (registry.LightDampening(state) < 15 || block == registry.BlockBedrock):
 		default:
-			scan.Sections = 0
+			scan.HasSection = false
 			scan.LastCheckY = top
-			return scan.LastCheckY >= top
+			return true
 		}
 		checkY++
 		scan.LastCheckY++

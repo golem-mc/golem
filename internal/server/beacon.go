@@ -120,7 +120,7 @@ func (c *client) handleSetBeaconEffect(r *protocol.Reader) error {
 	// Payment and level are read under the inventory lock, the entity's numbers
 	// under the entity's, the clicks' lock order; a client that cannot pay or
 	// asks past the level is lying about its menu.
-	var refused bool
+	var refused, beamLive bool
 	c.player.Inventory(func(*player.Inventory) {
 		var levels int
 		view.be.Use(func(b *world.BlockEntity) { levels = b.BeaconLevels })
@@ -130,6 +130,7 @@ func (c *client) handleSetBeaconEffect(r *protocol.Reader) error {
 		}
 		view.be.Use(func(b *world.BlockEntity) {
 			b.BeaconPrimary, b.BeaconSecondary = primary, secondary
+			beamLive = b.BeaconBeamLive
 			view.w.w.Touch(b.X, b.Y, b.Z)
 		})
 		view.w.Menu[0].Count--
@@ -144,8 +145,6 @@ func (c *client) handleSetBeaconEffect(r *protocol.Reader) error {
 
 	// The choice chime goes before the corrections, only while the last
 	// completed scan left a beam.
-	var beamLive bool
-	view.be.Use(func(b *world.BlockEntity) { beamLive = b.BeaconBeamLive })
 	if beamLive {
 		payload := soundEffectIDAt(registry.SoundBlockBeaconPowerSelect,
 			protocol.SoundCategoryBlock,
@@ -175,12 +174,13 @@ func (c *client) handleSetBeaconEffect(r *protocol.Reader) error {
 // vanilla: BeaconBlockEntity.tick
 func (s *Server) tickBeacon(w *world.World, be *world.BlockEntity, age int64) {
 	x, y, z := be.X, be.Y, be.Z
-	top := w.SurfaceHeight(x, z)
+	top := w.SurfaceHeight(x, z) + 1 // the first free Y: vanilla scans through it
 	var prevLevels, levels int
 	var primary, secondary int32
 	var beamLive, scanDone bool
-	be.Use(func(b *world.BlockEntity) {
-		scan := rules.BeaconScan{LastCheckY: b.BeaconScanLastY, Sections: b.BeaconScanSections}
+	base := w.MinY() - 1
+	be.UseBeacon(func(b *world.BlockEntity) {
+		scan := rules.BeaconScan{LastCheckY: b.BeaconScanCursor + base, HasSection: b.BeaconScanHas}
 		scanDone = rules.BeaconScanStep(w, &scan, x, y, z, top)
 		prevLevels = b.BeaconLevels
 		if age%rules.BeaconUpdateTicks == 0 && b.BeaconBeamLive {
@@ -193,10 +193,10 @@ func (s *Server) tickBeacon(w *world.World, be *world.BlockEntity, age int64) {
 		primary, secondary = b.BeaconPrimary, b.BeaconSecondary
 		beamLive = b.BeaconBeamLive
 		if scanDone {
-			scan.LastCheckY = w.MinY() - 1
-			b.BeaconBeamLive = scan.Sections > 0
+			scan.LastCheckY = base
+			b.BeaconBeamLive = scan.HasSection
 		}
-		b.BeaconScanLastY, b.BeaconScanSections = scan.LastCheckY, scan.Sections
+		b.BeaconScanCursor, b.BeaconScanHas = scan.LastCheckY-base, scan.HasSection
 	})
 	clearBeam := beamLive
 	cycle := age%rules.BeaconUpdateTicks == 0
@@ -243,9 +243,6 @@ func (s *Server) tickBeacon(w *world.World, be *world.BlockEntity, age int64) {
 				protocol.SoundCategoryBlock,
 				float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1.0, 1.0))
 	}
-	if levels != prevLevels {
-		s.tellBeaconLevels(w, x, y, z, levels)
-	}
 	if scanDone {
 		// The beam's publication announces the pyramid come or gone, judged by
 		// the level before this tick's count.
@@ -262,6 +259,11 @@ func (s *Server) tickBeacon(w *world.World, be *world.BlockEntity, age int64) {
 				s.constructedBeacon(w, x, y, z, int32(levels))
 			}
 		}
+	}
+	// The open window hears the level on its next broadcast, after the tick's
+	// sounds and advancement.
+	if levels != prevLevels {
+		s.tellBeaconLevels(w, x, y, z, levels)
 	}
 }
 

@@ -121,7 +121,7 @@ func beamReaches(blocks stubBlocks, top int32) bool {
 	var scan BeaconScan
 	for !BeaconScanStep(blocks, &scan, 0, 64, 0, top) {
 	}
-	return scan.Sections > 0
+	return scan.HasSection
 }
 
 // TestBeaconBeamScan checks the column a beacon's beam climbs: whatever
@@ -153,5 +153,17 @@ func TestBeaconBeamScan(t *testing.T) {
 	blocks[[3]int32{0, 80, 0}] = registry.BlockStates["minecraft:tinted_glass"]
 	if beamReaches(blocks, 90) {
 		t.Error("tinted glass above the beacon did not stop the beam")
+	}
+}
+
+// TestBeaconScanFromMinYReachesABeaconAtYZero: the fresh cursor minY-1 lets
+// the scan start at a beacon at Y=0, which the zero cursor would skip.
+// vanilla: BeaconBlockEntity.setLevel
+func TestBeaconScanFromMinYReachesABeaconAtYZero(t *testing.T) {
+	t.Parallel()
+	blocks := stubBlocks{{0, 0, 0}: registry.BlockStates["minecraft:beacon"]}
+	scan := BeaconScan{LastCheckY: -65}
+	if !BeaconScanStep(blocks, &scan, 0, 0, 0, 1) || !scan.HasSection {
+		t.Errorf("scan = %+v, want a finished scan holding the beacon's section", scan)
 	}
 }

@@ -315,13 +315,15 @@ type BlockEntity struct {
 	BeaconLevels                   int
 	BeaconPrimary, BeaconSecondary int32
 
-	// The beacon's beam scan, not saved: the scan in progress and whether the
-	// last completed one left a beam (vanilla's non-empty beamSections), which
-	// gates level counting, effects and the power-select sound.
+	// The beacon's beam scan, not saved: the cursor as cells above the world's
+	// minY-1 (so a fresh entity starts at vanilla's minY-1), whether the scan
+	// holds a section, and whether the last completed one left a beam
+	// (vanilla's non-empty beamSections), which gates level counting, effects
+	// and the power-select sound.
 	// vanilla: BeaconBlockEntity.checkingBeamSections, beamSections, lastCheckY
-	BeaconScanLastY    int32
-	BeaconScanSections int
-	BeaconBeamLive     bool
+	BeaconScanCursor int32
+	BeaconScanHas    bool
+	BeaconBeamLive   bool
 
 	// The spawner's BaseSpawner numbers: the next spawn's delay and the bounds
 	// it is rolled between, plus count, neighbourhood and ranges. Saved as
@@ -644,6 +646,20 @@ func (b *BlockEntity) Use(fn func(*BlockEntity)) {
 	b.advanceUpdateTagGen()
 	b.Wake()
 	fn(b)
+}
+
+// UseBeacon is Use for the beacon's tick: the update-tag generation advances
+// only when a value the tag carries changed, so the scan's own bookkeeping
+// does not invalidate the cached chunk packet.
+func (b *BlockEntity) UseBeacon(fn func(*BlockEntity)) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.Wake()
+	levels, primary, secondary := b.BeaconLevels, b.BeaconPrimary, b.BeaconSecondary
+	fn(b)
+	if b.BeaconLevels != levels || b.BeaconPrimary != primary || b.BeaconSecondary != secondary {
+		b.advanceUpdateTagGen()
+	}
 }
 
 // UseLive is Use for a caller that found the entity by lookup before locking:

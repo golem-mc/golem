@@ -570,30 +570,40 @@ func TestBeaconUsesPlayerBounds(t *testing.T) {
 	}
 }
 
-// beaconSoundsAndLevel drains what the beacon's viewer was sent: the names
-// of the sounds heard and the last level property, -1 if none came.
-func beaconSoundsAndLevel(w *servertest.WindowedClient) (sounds []string, level int32) {
+// beaconTraffic drains what the beacon's viewer was sent, in order: the
+// names of the sounds heard and "level" for the level property's packet, plus
+// the last level property, -1 if none came.
+func beaconTraffic(w *servertest.WindowedClient) (order []string, level int32) {
 	w.T.Helper()
 	level = -1
 	w.SettleAndCollect(func(id int32, data []byte) {
-		switch id {
-		case protocol.IDPlaySoundEffect:
-			r := protocol.NewReader(data)
-			sound := r.ReadVarInt()
-			if sound == 0 {
-				sounds = append(sounds, r.ReadString(32767))
-			} else {
-				name, _ := servertest.SoundEventName(sound - 1)
-				sounds = append(sounds, name)
-			}
-		default:
-			w.Record(id, data)
+		if name := beaconSoundName(id, data); name != "" {
+			order = append(order, name)
+			return
+		}
+		_, had := w.Props[protocol.BeaconPropertyLevels]
+		w.Record(id, data)
+		if _, has := w.Props[protocol.BeaconPropertyLevels]; has && !had {
+			order = append(order, "level")
 		}
 	})
 	if v, ok := w.Props[protocol.BeaconPropertyLevels]; ok {
 		level = v
 	}
 	w.Props = nil
+	return order, level
+}
+
+// beaconSoundsAndLevel is beaconTraffic without the level's place among the
+// sounds.
+func beaconSoundsAndLevel(w *servertest.WindowedClient) (sounds []string, level int32) {
+	w.T.Helper()
+	order, level := beaconTraffic(w)
+	for _, name := range order {
+		if name != "level" {
+			sounds = append(sounds, name)
+		}
+	}
 	return sounds, level
 }
 
@@ -609,26 +619,25 @@ func stepToBeaconAge(t *testing.T, srv *server.Server, clock *servertest.StepClo
 	}
 }
 
-// TestBeaconBeamScanPublishesBeforeTheFirstCycleCounts: a beacon created
-// just before game time 80 with glass thirty blocks above has not finished
-// its scan when tick 80 runs, so that tick still sees the unpublished beam:
-// level 0 and no hum. The next cycle sees the published beam: level 1 and
-// the ambient hum.
-// vanilla: BeaconBlockEntity.tick
-func TestBeaconBeamScanPublishesBeforeTheFirstCycleCounts(t *testing.T) {
-	t.Parallel()
+// beaconScanBoundary places a beacon at game time placeAge with glass at
+// glassY above it and reads the cycle at 80, whose scan has not published,
+// then the next, whose count sees the published beam: level 1, the hum, and
+// the traffic want.
+func beaconScanBoundary(t *testing.T, glassY int32, placeAge int64, want []string) {
+	t.Helper()
 	srv, connect, clock := beaconCycleServer(t)
 	w := servertest.WindowedOf(t, "Testificate", connect())
 	buildPyramid(t, srv)
-	srv.SetBlock(4, 94, 0, registry.BlockStates["minecraft:glass"])
+	srv.SetBlock(4, glassY, 0, registry.BlockStates["minecraft:glass"])
 
-	stepToBeaconAge(t, srv, clock, 78)
+	stepToBeaconAge(t, srv, clock, placeAge)
 	placeBeacon(t, srv, clock, w)
 	openBeacon(t, w)
-	beaconSoundsAndLevel(w)
+	if _, level := beaconSoundsAndLevel(w); level != 0 {
+		t.Fatalf("the window opened on level %d, want the property 0 sent", level)
+	}
 
-	// Tick 80: the scan of the thirty cells is still unpublished.
-	servertest.StepTicks(t, srv, clock, 1)
+	servertest.StepTicks(t, srv, clock, 80-int(placeAge)-1)
 	if age, _ := srv.Time(); age != 80 {
 		t.Fatalf("game time %d, want the cycle's 80", age)
 	}
@@ -637,12 +646,34 @@ func TestBeaconBeamScanPublishesBeforeTheFirstCycleCounts(t *testing.T) {
 		t.Errorf("tick 80: level %d sounds %v, want level 0 and silence", level, sounds)
 	}
 
-	// Tick 160: the published beam lets the count and the hum through.
 	stepBeaconCycle(t, srv, clock)
-	sounds, level = beaconSoundsAndLevel(w)
-	if level != 1 || !slices.Contains(sounds, "minecraft:block.beacon.ambient") {
-		t.Errorf("tick 160: level %d sounds %v, want level 1 and the ambient hum", level, sounds)
+	order, level := beaconTraffic(w)
+	if level != 1 || !slices.Equal(order, want) {
+		t.Errorf("tick 160: level %d traffic %v, want level 1 and %v", level, order, want)
 	}
+}
+
+// TestBeaconBeamScanPublishesBeforeTheFirstCycleCounts: a beacon created
+// just before game time 80 with glass thirty blocks above has not finished
+// its scan when tick 80 runs, so that tick still sees the unpublished beam:
+// level 0 and no hum. The next cycle sees the published beam: level 1 and
+// the ambient hum, then the level to the open window.
+// vanilla: BeaconBlockEntity.tick
+func TestBeaconBeamScanPublishesBeforeTheFirstCycleCounts(t *testing.T) {
+	t.Parallel()
+	beaconScanBoundary(t, 94, 78, []string{"minecraft:block.beacon.ambient", "level"})
+}
+
+// TestBeaconBeamScanRunsThroughTheFirstFreeCell: with glass 29 blocks above
+// the beacon the scan covers the 31 cells through the air above the glass,
+// four ticks, and finishes on the cycle's own tick: that tick still counts
+// the unpublished beam. The next cycle also publishes, so its hum and
+// activation come before the level to the open window.
+// vanilla: BeaconBlockEntity.tick (Heightmap WORLD_SURFACE is the first free Y)
+func TestBeaconBeamScanRunsThroughTheFirstFreeCell(t *testing.T) {
+	t.Parallel()
+	beaconScanBoundary(t, 93, 76, []string{"minecraft:block.beacon.ambient",
+		"minecraft:block.beacon.activate", "level"})
 }
 
 // TestBeaconBeamScanPowerSelectUsesLastCompletedScan: a block put into the
@@ -657,6 +688,7 @@ func TestBeaconBeamScanPowerSelectUsesLastCompletedScan(t *testing.T) {
 	srv.SetBlock(4, 94, 0, registry.BlockStates["minecraft:glass"])
 	stepToBeaconAge(t, srv, clock, 78)
 	placeBeacon(t, srv, clock, w)
+	// The first cycle that counts a lit beacon.
 	stepBeaconCycle(t, srv, clock)
 	stepBeaconCycle(t, srv, clock)
 	openBeacon(t, w)
@@ -673,16 +705,14 @@ func TestBeaconBeamScanPowerSelectUsesLastCompletedScan(t *testing.T) {
 		t.Fatal("a published clear beam did not chime")
 	}
 
-	// Mid-scan, stone goes into the column: the finished scan still says clear.
-	servertest.StepTicks(t, srv, clock, 1)
-	srv.SetBlock(4, 70, 0, registry.BlockStates["minecraft:stone"])
+	// The scans run four ticks each, the first from tick 79, so tick 161 checks
+	// cells 84-93. Stone there ends that scan with an empty beam on that step.
+	srv.SetBlock(4, 90, 0, registry.BlockStates["minecraft:stone"])
 	if !confirm() {
-		t.Error("a scan still running chimed no more: the previous result must stand")
+		t.Error("a scan not yet at the stone chimed no more: the previous result must stand")
 	}
-
-	// A scan takes four ticks; eight see the stone and publish it.
-	servertest.StepTicks(t, srv, clock, 8)
+	servertest.StepTicks(t, srv, clock, 1)
 	if confirm() {
-		t.Error("the blocked scan has finished, yet the confirm still chimed")
+		t.Error("the scan found the stone and published, yet the confirm still chimed")
 	}
 }
