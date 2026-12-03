@@ -131,7 +131,10 @@ func runExperience(src Source, input string, args []string) (int32, error) {
 // unless the levels word was said, and the feedback names the amount and
 // whoever gained it - or counts them, for several.
 func experienceAdd(src Source, input string, args []string) (int32, error) {
-	kind, amount, targets, ok := experienceArgs(src, input, args, argumentPlayerNotFoundKey)
+	kind, amount, targets, ok, err := experienceArgs(src, input, args)
+	if err != nil {
+		return 0, err
+	}
 	if !ok {
 		return 0, nil
 	}
@@ -153,7 +156,10 @@ func experienceAdd(src Source, input string, args []string) (int32, error) {
 // past a level's own need skips that target, and the command is refused only
 // when no target was set. vanilla: ExperienceCommand.setExperience
 func experienceSet(src Source, input string, args []string) (int32, error) {
-	kind, amount, targets, ok := experienceArgs(src, input, args, argumentPlayerNotFoundKey)
+	kind, amount, targets, ok, err := experienceArgs(src, input, args)
+	if err != nil {
+		return 0, err
+	}
 	if !ok {
 		return 0, nil
 	}
@@ -208,24 +214,23 @@ func experienceQuery(src Source, input string, args []string) (int32, error) {
 // experienceArgs reads the amount and the kind word the add and the set
 // share: the targets from the first word, the amount from the second, the
 // kind from the third where there is one.
-func experienceArgs(src Source, input string, args []string, notFoundKey string) (kind string, amount int64, targets []Target, ok bool) {
+func experienceArgs(src Source, input string, args []string) (kind string, amount int64, targets []Target, ok bool, err error) {
 	if len(args) < 2 {
 		src.Debug("incomplete experience command arguments")
-		return "", 0, nil, false
+		return "", 0, nil, false, nil
 	}
 	word, rest := splitTargets(input, args)
-	var err error
 	if targets, err = resolvePlayers(src, word); err != nil {
-		return "", 0, nil, false
+		return "", 0, nil, false, err
 	}
 	if len(rest) < 1 {
 		src.Debug("incomplete experience command arguments")
-		return "", 0, nil, false
+		return "", 0, nil, false, nil
 	}
 	amount, valid := parseInteger(rest[0])
 	if !valid {
 		src.Debug("experience amount did not parse", "amount", rest[0])
-		return "", 0, nil, false
+		return "", 0, nil, false, nil
 	}
 	kind = "points"
 	if len(rest) > 1 {
@@ -234,10 +239,10 @@ func experienceArgs(src Source, input string, args []string, notFoundKey string)
 			kind = rest[1]
 		default:
 			src.Debug("experience kind is not one the tree offers", "kind", rest[1])
-			return "", 0, nil, false
+			return "", 0, nil, false, nil
 		}
 	}
-	return kind, amount, targets, true
+	return kind, amount, targets, true, nil
 }
 
 // experienceFeedback sends the line an add or a set answers with: the amount
