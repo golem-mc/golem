@@ -500,6 +500,44 @@ func BenchmarkCartMouthPickup(b *testing.B) {
 	}
 }
 
+// BenchmarkCartRejectedPickup measures a failed mouth search followed by a
+// failed body search with disjoint drops.
+func BenchmarkCartRejectedPickup(b *testing.B) {
+	stone := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 63}
+	dirt := protocol.ItemStack{ItemID: int32(registry.ItemDirt), Count: 64}
+	for _, n := range []int{16, 128, 1024, 4096} {
+		b.Run(fmt.Sprintf("N=%d", n), func(b *testing.B) {
+			s, w := newBlockBenchServer(b, 0)
+			cart := s.spawnMinecart(w, "minecraft:hopper_minecart", 4.5, 64, 4.5)
+			for slot := range cart.cargo.slots {
+				cart.cargo.slots[slot] = stone
+			}
+			drops := make([]*itemEntity, 0, 2*n)
+			for range n {
+				drops = append(drops,
+					s.spawnItem(w, dirt, 4.5, 65.25, 4.5, 0, 0, 0, 0),
+					s.spawnItem(w, dirt, 4.5, 64.1, 4.5, 0, 0, 0, 0),
+				)
+			}
+
+			b.ReportAllocs()
+			for b.Loop() {
+				s.hopperCartSuck(cart)
+			}
+			for slot, got := range cart.cargo.slots {
+				if got.ItemID != stone.ItemID || got.Count != stone.Count {
+					b.Fatalf("slot %d holds %+v, want 63 stone", slot, got)
+				}
+			}
+			for _, drop := range drops {
+				if got := drop.item.Stack; drop.item.Dead || got.ItemID != dirt.ItemID || got.Count != dirt.Count {
+					b.Fatalf("drop %d holds %+v, dead=%t, want 64 dirt", drop.item.ID, got, drop.item.Dead)
+				}
+			}
+		})
+	}
+}
+
 // BenchmarkHopperItemColumns measures rebuilding the per-pass item-column index
 // across 32 chunks containing 2,000 items at hopper height with one hopper per chunk.
 func BenchmarkHopperItemColumns(b *testing.B) {

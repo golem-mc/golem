@@ -159,6 +159,44 @@ func TestAHopperMinecartFallsBackToABodyDropWhenTheMouthFails(t *testing.T) {
 	}
 }
 
+func TestAHopperMinecartKeepsPickupOrderWithManyDrops(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Start(t, servertest.BlockTestConfig())
+	t.Cleanup(srv.HoldChunk(4, 1))
+	cartID := hopperCartAt(t, srv, "")
+	for slot := range 3 {
+		srv.StowMinecartCargo(cartID, slot, itemOf(t, "minecraft:stone", 64))
+	}
+	srv.StowMinecartCargo(cartID, 3, itemOf(t, "minecraft:stone", 63))
+	srv.StowMinecartCargo(cartID, 4, itemOf(t, "minecraft:andesite", 63))
+
+	// This stack intersects both boxes and can only be taken in part.
+	overlap := srv.SpawnItemEntity(4.5, 64.7, 1.5, "minecraft:stone", 2)
+	for range 65 {
+		srv.SpawnItemEntity(4.5, 65.25, 1.5, "minecraft:dirt", 64)
+	}
+	for range 9 {
+		srv.SpawnItemEntity(4.5, 64.25, 1.5, "minecraft:dirt", 64)
+	}
+	first := srv.SpawnItemEntity(4.5, 64.25, 1.5, "minecraft:andesite", 1)
+	second := srv.SpawnItemEntity(4.5, 64.25, 1.5, "minecraft:andesite", 1)
+
+	srv.TickMinecarts(1)
+	for _, slot := range []int{3, 4} {
+		if got := srv.MinecartCargoAt(cartID, slot); got.Count != 64 {
+			t.Errorf("slot %d holds %+v, want a full stack", slot, got)
+		}
+	}
+	counts := make(map[int32]int32)
+	for _, drop := range srv.ItemsInDimension(world.DimensionName) {
+		counts[drop.ID] = drop.Count
+	}
+	if counts[overlap] != 1 || counts[first] != 0 || counts[second] != 1 {
+		t.Errorf("overlap, first and second drops have %d, %d and %d items left, want 1, 0 and 1",
+			counts[overlap], counts[first], counts[second])
+	}
+}
+
 // TestABrokenHopperMinecartDropsItselfAndItsContents: a broken hopper cart
 // leaves a hopper minecart item and its stacks.
 // vanilla: MinecartHopper.getDropItem
