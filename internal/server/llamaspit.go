@@ -49,6 +49,46 @@ func (s *Server) spitShoot(shot mobProjectileShot) {
 	}
 }
 
+// readSpitOwners resolves mannequins and stands before the flight locks are taken.
+func (s *Server) readSpitOwners(owners map[uuid.UUID]int32) {
+	s.lockTick(&s.mannequinsMu)
+	for id := range owners {
+		if ent, ok := s.mannequinChunks.ByUUID(id); ok && !ent.mannequin.Dead {
+			owners[id] = ent.mannequin.ID
+		}
+	}
+	s.unlockTick(&s.mannequinsMu)
+	s.lockTick(&s.armorStandsMu)
+	for id, entityID := range owners {
+		if entityID != 0 {
+			continue
+		}
+		if ent, ok := s.standChunks.ByUUID(id); ok && !ent.stand.Dead {
+			owners[id] = ent.stand.ID
+		}
+	}
+	s.unlockTick(&s.armorStandsMu)
+}
+
+// spitOwner resolves the saved UUID independent of collision range. A dying
+// owner still counts until removed. The mob lock is held.
+// vanilla: EntityReference.getEntity, ServerLevel.getEntityInAnyDimension
+func (s *Server) spitOwner(in *thrownTickInputs, dim *dimension, id uuid.UUID) (entityID int32, nonPlayer bool) {
+	if id == uuid.Nil {
+		return 0, false
+	}
+	if c := in.clientByUUID(id); c != nil {
+		return c.player.EntityID, false
+	}
+	if entityID := in.spitOwners[id]; entityID != 0 {
+		return entityID, true
+	}
+	if ent, _ := s.mobOrCorpseByUUIDLocked(id, dim); ent != nil {
+		return ent.mob.ID, true
+	}
+	return 0, false
+}
+
 // snowballShoot puts a snow golem's snowball in the world; the sound was
 // queued with the event.
 // vanilla: SnowGolem.performRangedAttack
