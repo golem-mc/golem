@@ -309,6 +309,9 @@ func TestReturningFindsTheExistingPortal(t *testing.T) {
 	servertest.RunTicks(t, srv, 1)
 	c.AwaitPacket(protocol.IDPlayRespawn)
 	servertest.AwaitViewSent(t, c)
+	servertest.PollUntil(t, servertest.ExpectTimeout, func() bool {
+		return srv.PortalTripsDecided() >= 1
+	})
 	if got := srv.PlayerDimension("Returner"); got != world.NetherName {
 		t.Fatalf("dimension = %q, want %q", got, world.NetherName)
 	}
