@@ -18,10 +18,23 @@ type BeehiveAt struct {
 	Pending int32
 }
 
-// BeesStayInHive reads the gameplay attribute, including weather's layer.
-// vanilla: WeatherAttributes.addLayer
-func (w *World) BeesStayInHive() bool {
-	return w.environmentGlobal(envBeesStayInHive) != 0
+// BeesStayInHive reads gameplay/bees_stay_in_hive at the given block.
+func (w *World) BeesStayInHive(x, y, z int32) bool {
+	l := w.tickEnvLayers(envBeesStayInHive)
+	biome := ""
+	if l.hasBiome {
+		biome = w.NoiseBiome(x, y, z).Name()
+	}
+	return w.envValue(l, biome) != 0
+}
+
+// GlobalBeesStayInHive reports the shared hive decision when there is no biome layer.
+func (w *World) GlobalBeesStayInHive() (stays, global bool) {
+	l := w.tickEnvLayers(envBeesStayInHive)
+	if l.hasBiome {
+		return false, false
+	}
+	return w.envValue(l, "") != 0, true
 }
 
 // CatGiftChance reads gameplay/cat_waking_up_gift_chance.

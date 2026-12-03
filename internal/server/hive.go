@@ -134,7 +134,7 @@ func (s *Server) releaseHiveAndResetHoney(w *world.World, x, y, z int32, state u
 func (s *Server) spawnHiveBees(w *world.World, x, y, z int32, state uint16, list nbt.List, by *client, sedated, emergency bool) []nbt.Tag {
 	dx, dz := rules.HiveFacingStep(registry.StateValue(state, registry.PropFacing))
 	frontBlocked := len(world.CollisionBoxes(w.BlockAt(x+dx, y, z+dz))) > 0
-	if !emergency && (frontBlocked || w.BeesStayInHive()) {
+	if !emergency && (frontBlocked || w.BeesStayInHive(x, y, z)) {
 		return list.Items
 	}
 	var kept []nbt.Tag

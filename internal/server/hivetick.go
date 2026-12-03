@@ -36,15 +36,22 @@ func (s *Server) tickHives(w *world.World, ticks func(world.ChunkPos) bool) {
 		due = append(due, dueHive{hive, state})
 		positions = append(positions, hive)
 	}
+	if len(due) == 0 {
+		return
+	}
 	// Clocks advance under one lock; the chunk is marked only when a bee
 	// leaves. Releases below read the list from before this advance and the
 	// stored one from after it.
 	w.AdvanceHiveClocks(positions)
+	globalStay, global := w.GlobalBeesStayInHive()
 	for _, d := range due {
 		hive, state := d.BeehiveAt, d.state
 		list, _ := nbt.Get[nbt.List](hive.Tag, "bees")
 		dx, dz := rules.HiveFacingStep(registry.StateValue(state, registry.PropFacing))
-		stays := w.BeesStayInHive()
+		stays := globalStay
+		if !global {
+			stays = w.BeesStayInHive(hive.X, hive.Y, hive.Z)
+		}
 		frontBlocked := len(world.CollisionBoxes(w.BlockAt(hive.X+dx, hive.Y, hive.Z+dz))) > 0
 		var gone []int
 		// Every release reads the state from before this tick.
