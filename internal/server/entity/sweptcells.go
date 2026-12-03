@@ -227,6 +227,29 @@ const insideStepBudget = 16
 // met, as a full entity-inside shape does.
 // vanilla: Entity.checkInsideBlocks
 func walkInside(w World, moves []bodyMove, rel AABB, visit insideVisitor) {
+	if len(moves) == 1 {
+		m := moves[0]
+		if m.fx == m.tx && m.fy == m.ty && m.fz == m.tz {
+			box := rel.moved(m.tx, m.ty, m.tz)
+			box.deflate(insideShave)
+			from := rel.moved(m.fx, m.fy, m.fz)
+			x0, y0, z0 := floorI(box.minX), floorI(box.minY), floorI(box.minZ)
+			x1, y1, z1 := floorI(box.maxX), floorI(box.maxY), floorI(box.maxZ)
+			// betweenClosed visits each cell once, with x fastest and z outermost.
+			for z := z0; z <= z1; z++ {
+				for y := y0; y <= y1; y++ {
+					for x := x0; x <= x1; x++ {
+						state := w.BlockAt(x, y, z)
+						if !rules.IsAir(state) && !visit(x, y, z, state, 0, from, 0, 0, 0) {
+							return
+						}
+					}
+				}
+			}
+			return
+		}
+	}
+
 	var buf [32][3]int32
 	visited := buf[:0]
 	stopped := false
