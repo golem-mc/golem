@@ -428,6 +428,7 @@ func (s *Server) boltHurt(it *boltEffect) {
 		it.markHit(ent.item.ID)
 		struck = append(struck, "minecraft:item")
 		if ent.item.ThunderHit() {
+			s.itemHasDead = true
 			burned = append(burned, ent)
 		}
 	}
@@ -441,6 +442,7 @@ func (s *Server) boltHurt(it *boltEffect) {
 		it.markHit(ent.orb.ID)
 		struck = append(struck, "minecraft:experience_orb")
 		if ent.orb.HurtDead(rules.LightningDamage) {
+			s.orbHasDead = true
 			orbsGone = append(orbsGone, ent.orb.ID)
 		}
 	}

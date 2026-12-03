@@ -1184,6 +1184,7 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		if alive = !ref.item.Dead && slices.Contains(s.items, ref); alive {
 			if twin = s.itemTwinAt(ref, to, at); twin != nil {
 				ref.item.Dead = true
+				s.itemHasDead = true
 			}
 		}
 		s.itemsMu.Unlock()
@@ -1198,6 +1199,7 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		if alive = !ref.arrow.Dead && slices.Contains(s.arrows, ref); alive {
 			if twin = s.arrowTwinAt(ref, to, at); twin != nil {
 				ref.arrow.Dead = true
+				s.arrowHasDead = true
 			}
 		}
 		s.arrowsMu.Unlock()
@@ -1216,6 +1218,7 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		if alive = !ref.orb.Dead && slices.Contains(s.orbs, ref); alive {
 			if twin = s.orbTwinAt(ref, to, at); twin != nil {
 				ref.orb.Dead = true
+				s.orbHasDead = true
 			}
 		}
 		s.orbsMu.Unlock()
@@ -1230,6 +1233,7 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		if alive = !ref.tnt.Dead && slices.Contains(s.tnts, ref); alive {
 			if twin = s.tntTwinAt(ref, to, at); twin != nil {
 				ref.tnt.Dead = true
+				s.tntHasDead = true
 			}
 		}
 		s.tntMu.Unlock()
@@ -1251,6 +1255,7 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		if alive = !ref.fb.Dead && slices.Contains(s.fallings, ref); alive {
 			if twin = s.fallingTwinAt(ref, to, at); twin != nil {
 				ref.fb.Dead = true
+				s.fallingHasDead = true
 			}
 		}
 		s.fallingMu.Unlock()

@@ -119,7 +119,11 @@ func sweepKind[B, S any](k *trackedKind[B, S]) func(*Server, func(*world.World) 
 // server keeps; a new kind is added here to be dropped with its world. Kinds
 // sharing a lock sweep one after another, each under it.
 var entitySweeps = []func(*Server, func(*world.World) bool){
-	sweepKind(&itemTracker),
+	func(s *Server, keep func(*world.World) bool) {
+		s.itemsMu.Lock()
+		defer s.itemsMu.Unlock()
+		s.setItemsLocked(sweepSaved(s.items, func(it *itemEntity) bool { return keep(it.w) }, itemTracker.unfile))
+	},
 	sweepKind(&arrowTracker),
 	sweepKind(&thrownTracker),
 	sweepKind(&cloudTracker),

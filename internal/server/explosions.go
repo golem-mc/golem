@@ -700,6 +700,7 @@ func (s *Server) blastPushed(b blast, in *blastInputs, fx *blastEffects) {
 				hurtItems = append(hurtItems, [3]float64{x, y, z})
 			}
 			if landed && it.item.Dead {
+				s.itemHasDead = true
 				fx.removed = append(fx.removed, it.item.ID)
 				fx.spills = append(fx.spills, spillOf(it))
 				s.entityDestroyed(it.uuid)
@@ -721,6 +722,7 @@ func (s *Server) blastPushed(b blast, in *blastInputs, fx *blastEffects) {
 		if dist, ok := in.at.Reach(it.orb.X, it.orb.Y, it.orb.Z); ok {
 			hit := in.at.Hit(in.blocks, dist, it.orb.BlastBox, it.orb.EyePosition)
 			if !b.harmless && !in.spares(it.uuid) && it.orb.HurtDead(hit.Damage) {
+				s.orbHasDead = true
 				fx.removed = append(fx.removed, it.orb.ID)
 				s.entityDestroyed(it.uuid)
 				continue

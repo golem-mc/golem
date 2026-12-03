@@ -52,6 +52,8 @@ type fallingEntity struct {
 // fallingTracker tracks the falling blocks. The velocity rides the
 // Teleport Entity: the type does not track its delta.
 var fallingTracker = trackedKind[*fallingEntity, struct{}]{
+	trackWorldChunks: true,
+
 	admitsType:       func(typ string) bool { return typ == fallingEntityID },
 	invalidatePiston: func(dim *dimension) { dim.pistons.fallings.built = false },
 	pistonBit:        pistonFallings,
@@ -596,6 +598,7 @@ func (s *Server) playFallingBroken(w *world.World, ev entity.FallingEvent) {
 func (s *Server) killFallingBlock(it *fallingEntity) {
 	s.fallingMu.Lock()
 	it.fb.Dead = true
+	s.fallingHasDead = true
 	s.fallingMu.Unlock()
 	s.entityDestroyed(it.uuid)
 	s.broadcastWorld(it.w, protocol.IDPlayRemoveEntities,
