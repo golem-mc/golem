@@ -376,9 +376,7 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 			continue
 		}
 		fromState := e.statePlusOne - 1
-		if e.statePlusOne == 0 {
-			fromState, _ = ctx.blockAt(e.x, e.y, e.z)
-		}
+		haveFrom := e.statePlusOne != 0
 		cx, cz := e.x>>4, e.z>>4
 		for _, n := range lightNeighbors {
 			nx, ny, nz := e.x+n.dx, e.y+n.dy, e.z+n.dz
@@ -399,6 +397,10 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 			// A neighbour holding e.v-1 or more cannot be raised: spread gives at most e.v-1.
 			if old >= e.v-1 {
 				continue
+			}
+			if !haveFrom {
+				// source is non-nil: a nil one held 0, which skipped the entry above.
+				fromState, haveFrom = source.sharedBlockAt(e.x&15, e.y, e.z&15), true
 			}
 			nbState := c.sharedBlockAt(lx, ny, lz)
 			cand := spread(e.v, int(n.dir), fromState, nbState)
