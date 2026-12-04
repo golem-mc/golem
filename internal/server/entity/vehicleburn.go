@@ -179,6 +179,7 @@ func vehicleBurnPass(w World, move bodyMove, rel AABB, fire, frozen *int, dead *
 			*frozen = min(rules.FullyFrozenTicks, *frozen+1)
 		}
 		if len(st.fires) > 0 {
+			*frozen = 0
 			if fireContactIgnites(fire) {
 				*fire = max(*fire, fireTicksFire)
 			}

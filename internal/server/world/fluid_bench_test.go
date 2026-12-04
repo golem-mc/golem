@@ -53,6 +53,49 @@ func BenchmarkFluidWall(b *testing.B) {
 			}
 		})
 	}
+	b.Run("mixture", func(b *testing.B) {
+		type wall struct {
+			src, dst uint16
+			axis     int
+			positive bool
+		}
+		var walls []wall
+		stairs := 0
+		for state := range uint16(registry.StateCount) {
+			if registry.BlockOf(state) != registry.BlockOakStairs || registry.StateBool(state, registry.PropWaterlogged) {
+				continue
+			}
+			stairs++
+			for _, water := range waterByLevel[:8] {
+				for _, d := range horizontal4 {
+					axis, positive := faceOf(d[0], d[1])
+					walls = append(walls, wall{state, water, axis, positive}, wall{water, state, axis, !positive})
+				}
+			}
+		}
+		if stairs != 40 {
+			b.Fatalf("got %d dry oak stair states, want 40", stairs)
+		}
+		want := 0
+		for _, w := range walls {
+			if !mergedFaceOccludes(collisionOf(w.src).boxes, collisionOf(w.dst).boxes, w.axis, w.positive) {
+				want++
+			}
+			fluidWallSink = passWall(w.src, w.axis, w.positive, w.dst)
+		}
+		b.ReportAllocs()
+		open := 0
+		for b.Loop() {
+			for _, w := range walls {
+				if passWall(w.src, w.axis, w.positive, w.dst) {
+					open++
+				}
+			}
+		}
+		if open != b.N*want {
+			b.Fatalf("got %d open faces across %d sweeps, want %d", open, b.N, b.N*want)
+		}
+	})
 }
 
 func BenchmarkFluidWallPartialPairs(b *testing.B) {

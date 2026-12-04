@@ -2660,7 +2660,7 @@ func (s *Server) spawnTaggedMob(dim *dimension, kind entity.MobType, x, y, z flo
 	// Load the mob's chunk, as a summon forces it.
 	pos := world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}
 	dim.w.Acquire(pos)
-	ent := mobOfTag(s, dim.w, compound)
+	ent := loadMobOfTag(s, dim.w, compound, true)
 	dim.w.Release(pos)
 	if ent == nil {
 		return 0, false, errNotSimulated

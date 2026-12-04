@@ -704,7 +704,8 @@ type Server struct {
 	// container vehicles, letting entityContainerAt skip minecartsMu.
 	cartColsEmptyWorld atomic.Pointer[world.World]
 	// cartColBuffer retains storage between passes; cartCols is nil outside them.
-	cartColBuffer cartColumns
+	cartColBuffer        cartColumns
+	hopperVehicleQueried bool // tick goroutine only
 	// pickupCands retains pickUpMobs' per-world storage between ticks.
 	pickupCands map[*world.World]*pickupCands
 
@@ -784,9 +785,12 @@ type Server struct {
 	// body's UUID; guarded by fixturesMu.
 	seatHosts map[uuid.UUID]*fixtureEntity
 	// bodyMounts holds shared riders in boarding order under fixturesMu.
-	bodyMounts    []*bodyMount
-	ridingBodies  atomic.Int32
-	fixtureChunks entity.ChunkIndex[*fixtureEntity]
+	bodyMounts []*bodyMount
+	// bodyMountsByRider is guarded by mobsMu, which link and unlink already take.
+	bodyMountsByRider map[uuid.UUID]*bodyMount
+	ridingBodies      atomic.Int32
+	ridingItems       atomic.Int32
+	fixtureChunks     entity.ChunkIndex[*fixtureEntity]
 	// pistonPopulated has a kind's bit set while the kind may hold a body:
 	// set on registration, refreshed under the kind's lock by setPistonGrid.
 	// pushByPiston skips a kind whose bit is clear.

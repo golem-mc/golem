@@ -291,6 +291,59 @@ func BenchmarkTickItemsMoving(b *testing.B) {
 	}
 }
 
+func BenchmarkTickItemsRiding(b *testing.B) {
+	benchTickItemsRiding(b, 2000, 0)
+}
+
+func BenchmarkTickItemRidingBesideHerd(b *testing.B) {
+	benchTickItemsRiding(b, 1, 2000)
+}
+
+func benchTickItemsRiding(b *testing.B, n, herdSize int) {
+	const row = 45
+	s, w := newTrackerBenchServer(b)
+	dim := s.dimensionOfWorld(w)
+	for i := range herdSize {
+		kind := entity.TypeCow
+		if i%2 == 0 {
+			kind = entity.TypeShulker
+		}
+		x, z := float64(i%row)*2-row+0.5, float64(i/row)*2-row+0.5
+		s.spawnMobInDim(dim, kind, x, float64(world.GroundLevel), z, int64(i), nil)
+	}
+	// Each rider overlaps its own hull and starts 0.01 above a block edge.
+	feetY := float64(world.GroundLevel) + 3.01
+	for i := range n {
+		x, z := float64(i%row)*2-row+0.5, float64(i/row)*2-row+0.5
+		raft := s.newBoat(w, "minecraft:bamboo_raft", x, feetY-0.5, z, 0)
+		s.registerBoat(raft)
+		it := s.spawnItem(w, protocol.ItemStack{ItemID: int32(registry.ItemStone) + int32(i%50), Count: 1},
+			x, feetY, z, 0, 0, 0, -1)
+		it.item.Age = -1 << 30
+		if s.linkBodyRider(it, raft.uuid, raft.boat.ID) == nil {
+			b.Fatal("could not mount item on raft")
+		}
+	}
+	step := func() {
+		for _, it := range s.items {
+			it.item.Y = feetY + entity.ItemHalfSize
+		}
+		s.tickItems()
+	}
+	for range 4 {
+		step()
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		step()
+	}
+	b.StopTimer()
+	if got := len(s.items); got != n {
+		b.Fatalf("%d items after the run, want %d", got, n)
+	}
+}
+
 // BenchmarkTickMobsBesideItems times the mob tick of a few resting cows in a
 // world holding trackerBenchBodies item stacks, which it has no business with.
 func BenchmarkTickMobsBesideItems(b *testing.B) {

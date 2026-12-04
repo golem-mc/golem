@@ -38,7 +38,6 @@ func hopperRefresh(w *world.World, cache *world.HopperTargetCache, x, y, z int32
 	}
 }
 
-// hopperTarget materializes the container of a refreshed cache.
 func (s *Server) hopperTarget(w *world.World, cache *world.HopperTargetCache, x, y, z int32) containerTarget {
 	if cache.Composter {
 		// Each view carries the effects of exactly one attempt.
@@ -50,6 +49,7 @@ func (s *Server) hopperTarget(w *world.World, cache *world.HopperTargetCache, x,
 	if cache.Entities[0] != nil {
 		return singleTarget{cache.Entities[0]}
 	}
+	s.hopperVehicleQueried = true
 	return s.entityContainerAt(w, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, nil)
 }
 

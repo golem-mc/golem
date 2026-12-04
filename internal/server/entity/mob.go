@@ -1429,6 +1429,14 @@ const (
 	playerMemoryTicks = 100
 )
 
+type loadedScaleRefresh uint8
+
+const (
+	noLoadedScaleRefresh loadedScaleRefresh = iota
+	checkLoadedScale
+	pendingLoadedScale
+)
+
 // Mob is one simulated mob. X, Y, Z are its feet, with the box around them;
 // Yaw is the body's, Pitch and HeadYaw the head's. A mob at zero Health is
 // Dead until the tick that reports the death removes it. Rand drives every
@@ -1484,6 +1492,7 @@ type Mob struct {
 	wasInPowderSnow, lastInPowderSnow bool
 
 	dimsValid         bool
+	loadScaleRefresh  loadedScaleRefresh
 	bbWidth, bbHeight float64
 
 	// wolf is a wolf's wet-and-shake state.
@@ -2563,7 +2572,9 @@ func (m *Mob) SetAge(w World, age int) {
 	if wasBaby != m.IsBaby() {
 		m.ageBoundaryReached()
 	}
-	m.refreshDimensions(w, oldWidth, oldHeight)
+	if m.loadScaleRefresh != pendingLoadedScale {
+		m.refreshDimensions(w, oldWidth, oldHeight)
+	}
 	m.syncFlyingGoals()
 }
 
@@ -3532,6 +3543,10 @@ func (m *Mob) height() float64 {
 func (m *Mob) cacheBoxDimensions() {
 	m.bbWidth, m.bbHeight = m.boxDimensions()
 	m.dimsValid = true
+}
+
+func (m *Mob) DeferLoadedScaleRefresh() {
+	m.loadScaleRefresh = checkLoadedScale
 }
 
 func (m *Mob) boxDimensions() (width, height float64) {
@@ -5176,7 +5191,10 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 	if m.Health <= 0 && m.Type != TypeEnderDragon {
 		return m.deathStep(out, w, players, others)
 	}
-	m.ticked = true
+	if !m.ticked {
+		m.ticked = true
+		m.applyLoadedScale(w)
+	}
 	if m.RidesVehicle {
 		// vanilla: Entity.rideTick
 		m.VX, m.VY, m.VZ = 0, 0, 0

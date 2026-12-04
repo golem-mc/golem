@@ -88,17 +88,18 @@ func BenchmarkShulkerShellShoves(b *testing.B) {
 	}
 }
 
-// BenchmarkShulkerBulletCollisions ticks twenty snowballs into twenty bullets.
-// Restoring the input bodies each tick keeps collisions in every sample;
-// restoration is included identically in the main and branch measurements.
 func BenchmarkShulkerBulletCollisions(b *testing.B) { benchShulkerBulletCollisions(b, 0) }
 
 func BenchmarkShulkerBulletBurningCollisions(b *testing.B) { benchShulkerBulletCollisions(b, 1000) }
 
 func benchShulkerBulletCollisions(b *testing.B, fire int) {
 	s, w := newCommandBenchServer(b, 0)
-	w.SetChunkForced(world.ChunkPos{X: 0, Z: 0}, true)
-	for i := range 20 {
+	pos := world.ChunkPos{}
+	w.SetChunkForced(pos, true)
+	b.Cleanup(func() { w.SetChunkForced(pos, false) })
+	w.FlushLighting()
+	const shots = 20
+	for i := range shots {
 		x, z := float64(i%5)*3+1.5, float64(i/5)*3+1.5
 		for _, kind := range []entity.ThrownKind{entity.ThrownShulkerBullet, entity.ThrownSnowball} {
 			sx, sy, vx := x, float64(world.GroundLevel+4), 0.0
@@ -121,9 +122,13 @@ func benchShulkerBulletCollisions(b *testing.B, fire int) {
 	for range b.N {
 		s.thrown = append(s.thrown[:0], all...)
 		for i, it := range all {
+			filing := it.throwable.Filing
 			*it.throwable = initial[i]
+			it.throwable.Filing = filing
+			thrownTracker.file(s, it)
 		}
 		s.tickThrowables()
+		s.destroyed = s.destroyed[:0]
 	}
 	b.StopTimer()
 	broken := 0
@@ -138,6 +143,9 @@ func benchShulkerBulletCollisions(b *testing.B, fire int) {
 		if bullet.Dead {
 			broken++
 		}
+	}
+	if broken != shots {
+		b.Fatalf("%d bullets broken, want %d", broken, shots)
 	}
 	b.ReportMetric(float64(broken), "bullets-broken/op")
 }

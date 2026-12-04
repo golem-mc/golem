@@ -394,17 +394,10 @@ func (o *Orb) orbBox() AABB {
 	}
 }
 
-// updateFluids is one EntityFluidInteraction.update for the item: trackers
-// refilled, plus a flowing fluid's push (water's strength, lava's per
-// dimension). It returns isInWater and isInLava with the heights the
-// movement branch compares against the float threshold.
-func (it *Item) updateFluids(w World, withCurrent bool) (inWater, inLava bool, waterHeight, lavaHeight float64) {
-	updateFluid(w, it.itemBox(), it.X, it.Y-halfSize+itemEyeHeight, it.Z, withCurrent, &it.water, &it.lava)
+func (it *Item) updateFluids(w World) (inWater, inLava bool, waterHeight, lavaHeight float64) {
+	updateFluid(w, it.itemBox(), it.X, it.Y-halfSize+itemEyeHeight, it.Z, true, &it.water, &it.lava)
 	inWater = it.water.height > 0
 	inLava = it.lava.height > 0
-	if !withCurrent {
-		return inWater, inLava, it.water.height, it.lava.height
-	}
 	if inWater {
 		if dx, dy, dz, any := it.water.currentImpulse(waterCurrent, it.VX, it.VZ); any {
 			it.VX += dx

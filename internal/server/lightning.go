@@ -479,13 +479,7 @@ func (s *Server) boltHurt(it *boltEffect) {
 		mannequinHits = append(mannequinHits, ent)
 	}
 	s.mannequinsMu.Unlock()
-	// Any damage destroys a shulker bullet.
-	// vanilla: ShulkerBullet.hurtServer
-	type bulletHit struct {
-		id      int32
-		x, y, z float64
-	}
-	var bulletHits []bulletHit
+	var bulletHits []bulletStrike
 	s.arrowsMu.Lock()
 	for _, ent := range s.thrown {
 		t := ent.throwable
@@ -494,8 +488,7 @@ func (s *Server) boltHurt(it *boltEffect) {
 		}
 		it.markHit(t.ID)
 		struck = append(struck, "minecraft:shulker_bullet")
-		t.Dead = true
-		bulletHits = append(bulletHits, bulletHit{t.ID, t.X, t.Y, t.Z})
+		bulletHits = append(bulletHits, ent.strikeBullet())
 	}
 	s.arrowsMu.Unlock()
 	cause := it.cause
@@ -552,9 +545,7 @@ func (s *Server) boltHurt(it *boltEffect) {
 	for _, id := range crystalHits {
 		s.projectileHitEndCrystal(crystalProjectileHit{w: w, crystalID: id})
 	}
-	for _, h := range bulletHits {
-		s.bulletStruck(w, h.id, h.x, h.y, h.z)
-	}
+	applyEach(s, bulletHits, (*Server).bulletStruck)
 }
 
 // convertStruck replaces a struck pig with a zombified piglin, or a struck

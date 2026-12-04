@@ -102,13 +102,8 @@ func openSignEditorPayload(x, y, z int32, front bool) []byte {
 	return b.Bytes()
 }
 
-// clearFarSignEditor revokes a sign's edit once its holder disconnected,
-// changed dimension or walked out of range, as vanilla's SignBlockEntity.tick
-// does, so placement's permission does not outlast leaving.
-// vanilla: SignBlockEntity.tick, SignBlockEntity.playerIsTooFarAwayToEdit
 func (s *Server) clearFarSignEditor(w *world.World, be *world.BlockEntity) {
-	var editor uuid.UUID
-	be.Use(func(b *world.BlockEntity) { editor = b.Editor })
+	editor := be.SignEditor()
 	if editor == uuid.Nil {
 		return
 	}
@@ -122,14 +117,9 @@ func (s *Server) clearFarSignEditor(w *world.World, be *world.BlockEntity) {
 			return
 		}
 	}
-	be.Use(func(b *world.BlockEntity) { b.ReleaseSignEditor(editor) })
+	be.ReleaseSignEditor(editor)
 }
 
-// handleSignUpdate writes one side's four lines from the editor, stripping
-// §-codes. It applies only from the edit's holder, in reach, on an unwaxed
-// sign; anything else is ignored.
-// vanilla: ServerGamePacketListenerImpl.handleSignUpdate,
-// SignBlockEntity.updateSignText, SignBlockEntity.playerIsTooFarAwayToEdit
 func (c *client) handleSignUpdate(r *protocol.Reader) error {
 	x, y, z := r.ReadPosition()
 	var lines [4]string
@@ -152,9 +142,7 @@ func (c *client) handleSignUpdate(r *protocol.Reader) error {
 	if !refused && c.pluginListening(pluginruntime.SignChange) {
 		var cancelled bool
 		if lines, cancelled = c.pluginSignChange(x, y, z, front, lines); cancelled {
-			// The editor closes without changing the text; the client's
-			// own edit goes back with the sign's data.
-			be.Use(func(b *world.BlockEntity) { b.ReleaseSignEditor(c.player.UUID) })
+			be.ReleaseSignEditor(c.player.UUID)
 			c.srv.broadcastBlockEntity(w, x, y, z, be)
 			return nil
 		}

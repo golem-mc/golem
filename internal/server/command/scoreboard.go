@@ -376,27 +376,17 @@ func (r *scoreboardRun) rest(i int) (string, int) {
 	return r.input[start:], start
 }
 
-// componentInvalid is the refusal of a component argument whose text starts
-// at cursor, with the shared component codec's diagnostic.
-// The cursor is back at the argument's start, where the reader was reset.
-// vanilla: CommandArgumentParser.withCodec
-func componentInvalid(tag nbt.Tag, text string, cursor int) *ParseError {
-	return &ParseError{Key: componentInvalidKey, With: []string{componentFailure(tag, text)}, Cursor: cursor}
-}
-
-// component reads the text component that starts at args index i, keeping
-// it as the tag the board stores and sends.
-// vanilla: ComponentArgument
 func (r *scoreboardRun) component(i int) (nbt.Tag, protocol.Text, error) {
 	text, start := r.rest(i)
-	tag, ok, perr := parseComponentArgument(text)
+	entry := parseComponentArgument(text)
+	perr := entry.perr
 	if perr != nil && perr.Key != "" {
 		return nil, protocol.Text{}, nbtParseError(perr, start)
 	}
-	if !ok {
-		return nil, protocol.Text{}, componentInvalid(tag, text, start)
+	if !entry.ok {
+		return nil, protocol.Text{}, entry.invalid(text, start)
 	}
-	component, _ := protocol.RawTextOf(tag)
+	component, _ := protocol.RawTextOf(entry.tag)
 	return protocol.TextTag(component), component, nil
 }
 
