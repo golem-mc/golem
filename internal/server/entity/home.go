@@ -2,32 +2,21 @@ package entity
 
 import "math"
 
-// homeState is a mob's home position and radius, the area its random walks
-// are kept in; the zero value is no home (vanilla's radius -1).
-// vanilla: Mob.homePosition, Mob.homeRadius
 type homeState struct {
 	center Waypoint
 	radius int32
 	set    bool
 }
 
-// RestrictTo sets the mob's home to the block (x, y, z) and the radius, in
-// blocks.
-// vanilla: Mob.setHomeTo
 func (m *Mob) RestrictTo(x, y, z, radius int32) {
 	m.home = homeState{center: Waypoint{x, y, z}, radius: radius, set: true}
 }
 
-// HomeRestriction is the home block and radius RestrictTo set, with false
-// when the mob has none.
-// vanilla: Mob.hasHome
 func (m *Mob) HomeRestriction() (x, y, z, radius int32, ok bool) {
 	h := &m.home
 	return h.center.X, h.center.Y, h.center.Z, h.radius, h.set
 }
 
-// withinHome is Mob.isWithinHome for a cell: the block distance to the home
-// is under the radius.
 func (m *Mob) withinHome(c Waypoint) bool {
 	h := &m.home
 	if !h.set {
@@ -37,9 +26,6 @@ func (m *Mob) withinHome(c Waypoint) bool {
 	return dx*dx+dy*dy+dz*dz < float64(h.radius)*float64(h.radius)
 }
 
-// withinHomeAt is Mob.isWithinHome for a drawn position: the distance from
-// the centre of the home block to the position is under the radius.
-// vanilla: Mob.isWithinHome(Vec3), Vec3i.distToCenterSqr
 func (m *Mob) withinHomeAt(x, y, z float64) bool {
 	h := &m.home
 	if !h.set {
@@ -52,8 +38,6 @@ func (m *Mob) withinHomeAt(x, y, z float64) bool {
 	return dx*dx+dy*dy+dz*dz < r*r
 }
 
-// homeRestricted is GoalUtils.mobRestricted: whether the mob is close enough
-// to home for its picked walk to be kept inside.
 func (m *Mob) homeRestricted(horizontalDist int) bool {
 	h := &m.home
 	if !h.set {
@@ -64,9 +48,6 @@ func (m *Mob) homeRestricted(horizontalDist int) bool {
 	return dx*dx+dy*dy+dz*dz < reach*reach
 }
 
-// offsetTowardHome is RandomPos.generateRandomPosTowardDirection: the offset
-// cell, shifted toward home by up to half the horizontal reach when a home
-// is set.
 func (m *Mob) offsetTowardHome(dx, dy, dz, horizontalDist int) Waypoint {
 	xt, zt := float64(dx), float64(dz)
 	if h := &m.home; h.set && horizontalDist > 1 {
@@ -87,16 +68,12 @@ func (m *Mob) offsetTowardHome(dx, dy, dz, horizontalDist int) Waypoint {
 	}
 }
 
-// homeGoal is MoveTowardsRestrictionGoal: outside its home, the mob walks at
-// pace to a cell on the way back to it.
-// vanilla: MoveTowardsRestrictionGoal
 type homeGoal struct {
 	m      *Mob
 	pace   float64
 	target Waypoint
 }
 
-// The reach of MoveTowardsRestrictionGoal's DefaultRandomPos.getPosTowards.
 const (
 	homeGoalSpread  = 16
 	homeGoalSpreadY = 7

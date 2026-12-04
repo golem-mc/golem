@@ -5,8 +5,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// standLocated is an armor stand's record of the last pack location_changed
-// check.
 type standLocated struct {
 	cell   [3]int32
 	seen   bool
@@ -14,28 +12,20 @@ type standLocated struct {
 	active rules.LocatedState
 }
 
-// EnchEquipment is the armor and hands whose enchantments act on the stand.
 func (s *ArmorStand) EnchEquipment() []rules.EnchPiece {
 	return enchEquipment(s.Worn, s.MainHand, s.OffHand)
 }
 
-// Located is the set of location_changed entries active on the stand.
 func (s *ArmorStand) Located() *rules.LocatedState { return &s.located.active }
 
-// locatedActive reports whether a worn stack is enchanted or an entry is active.
 func (s *ArmorStand) locatedActive() bool {
 	return !s.located.active.Empty() || rules.HasLocated(s.MainHand) || rules.HasLocated(s.OffHand) ||
 		wornEnchanted(&s.Worn)
 }
 
-// locatedStep reports the Level of the located event: a bit per EnchEquipment
-// piece whose stack changed, LocatedMoved for a new cell and LocatedTick every
-// tick an enchantment is worn; 0 while none is.
-// vanilla: LivingEntity.baseTick, collectEquipmentChanges
 func (s *ArmorStand) locatedStep() int32 {
 	l := &s.located
 	if !s.locatedActive() {
-		// Nothing to run; seen=false makes the first enchanted tick a full pass.
 		l.seen = false
 		return 0
 	}

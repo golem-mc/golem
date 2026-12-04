@@ -5,45 +5,30 @@ import (
 	"math/rand"
 )
 
-// CatWorld is what the stray cat spawner reads of a dimension.
 type CatWorld interface {
 	SpawnWorld
-	// CloseToVillage is ServerLevel.isCloseToVillage: an occupied village point
-	// of interest within the sections of the cell's.
 	CloseToVillage(x, y, z int32, sections int) bool
-	// VillageBeds counts the beds within r blocks of the cell that a villager
-	// has claimed.
-	// vanilla: PoiManager.getCountInRange with Occupancy.IS_OCCUPIED
 	VillageBeds(x, y, z int32, r int) int
-	// CatsIn counts the cats whose box meets the one around the cell
-	// inflated by rx sideways and ry vertically.
 	CatsIn(x, y, z int32, rx, ry float64) int
 }
 
-// The stray cat spawner's numbers.
-// vanilla: CatSpawner
 const (
 	catSpawnInterval = 1200
-	catSpawnNear     = 8  // the nearest a cat is rolled to the player
-	catSpawnSpan     = 24 // and the spread beyond it
-	catSpawnLoaded   = 10 // chunks needed around the roll
-	catVillageReach  = 2  // sections from a village point of interest
+	catSpawnNear     = 8
+	catSpawnSpan     = 24
+	catSpawnLoaded   = 10
+	catVillageReach  = 2
 	catVillageRadius = 48
-	catVillageBeds   = 4 // beds a village needs more than
-	catVillageCats   = 5 // cats a village holds at most
+	catVillageBeds   = 4
+	catVillageCats   = 5
 	catVillageHeight = 8
-	catHutRadius     = 16 // CatSpawner.spawnInHut
+	catHutRadius     = 16
 )
 
-// CatSpawner is the per-dimension village and swamp hut cat spawner.
-// vanilla: CatSpawner
 type CatSpawner struct {
 	nextTick int
 }
 
-// Tick rolls a cat near a player every 1200 ticks, subject to village or hut
-// population limits. The caller has checked spawn_mobs.
-// vanilla: CatSpawner.tick
 func (s *CatSpawner) Tick(w CatWorld, rng *rand.Rand, players []SpawnPlayer, spawn func(SpawnRequest)) {
 	if s.nextTick--; s.nextTick > 0 {
 		return
@@ -89,9 +74,6 @@ func (s *CatSpawner) Tick(w CatWorld, rng *rand.Rand, players []SpawnPlayer, spa
 	spawn(SpawnRequest{Type: TypeCat, X: float64(bx) + 0.5, Y: float64(by), Z: float64(bz) + 0.5})
 }
 
-// IsCatNear reports whether the mob is a live cat whose box meets the block
-// cell's inflated by rx sideways and ry vertically.
-// vanilla: Level.getEntitiesOfClass(Cat.class, new AABB(pos).inflate(rx, ry, rx))
 func (m *Mob) IsCatNear(x, y, z int32, rx, ry float64) bool {
 	if m.Type != TypeCat || !m.Alive() {
 		return false

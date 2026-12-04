@@ -8,21 +8,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// The guardian and elder guardian: swimmers on their own move control that
-// charge a beam at a visible player and prick attackers while their spikes
-// are out. Natural spawns come from monuments.
-// vanilla: Guardian, ElderGuardian, Guardian.GuardianAttackGoal
-
 const (
 	TypeGuardian      = registry.EntityTypeGuardian
 	TypeElderGuardian = registry.EntityTypeElderGuardian
 )
 
-// The kinds are registered here, not in mob.go's table, so the guardians stay
-// in one file.
 func init() {
-	// vanilla: EntityTypes.GUARDIAN and Guardian.createAttributes. The
-	// follow range stays Mob.createMobAttributes' 16.
 	kinds[TypeGuardian] = &kind{
 		maxHeadXRot: 180,
 		name:        "Guardian", width: 0.85, height: 0.85, eyeHeight: 0.425,
@@ -32,9 +23,8 @@ func init() {
 			Hurt:    registry.SoundEntityGuardianHurt,
 			Death:   registry.SoundEntityGuardianDeath,
 		},
-		ambientInterval: 160, // Guardian.getAmbientSoundInterval
+		ambientInterval: 160,
 	}
-	// vanilla: EntityTypes.ELDER_GUARDIAN and ElderGuardian.createAttributes
 	kinds[TypeElderGuardian] = &kind{
 		family: TypeGuardian,
 		name:   "Elder Guardian", width: 1.9975, height: 1.9975, eyeHeight: 0.99875,
@@ -46,34 +36,31 @@ func init() {
 		},
 		ambientInterval: 160,
 	}
-	// vanilla: EntityTypes.GUARDIAN clientTrackingRange(8), ELDER_GUARDIAN (10)
 	mobTracking[TypeGuardian] = tracking{rangeChunks: 8, updateInterval: 3}
 	mobTracking[TypeElderGuardian] = tracking{rangeChunks: 10, updateInterval: 3}
 }
 
-// The guardian's numbers.
 const (
-	guardianAttackTime     = 80  // Guardian.getAttackDuration
-	elderAttackTime        = 60  // ElderGuardian.getAttackDuration
-	guardianWindUp         = -10 // GuardianAttackGoal.start's attackTime
-	guardianMinTargetDist2 = 9.0 // GuardianAttackSelector, canContinueToUse
-	guardianThornsDamage   = 2.0 // Guardian.hurtServer
-	guardianStrollEvery    = 80  // RandomStrollGoal(this, 1.0, 80)
-	elderStrollEvery       = 400 // ElderGuardian's setInterval(400)
-	guardianTurn           = 90  // LookControl.setLookAt(target, 90, 90)
-	guardianSwimSpread     = 10  // DefaultRandomPos.getPos(mob, 10, 7)
+	guardianAttackTime     = 80
+	elderAttackTime        = 60
+	guardianWindUp         = -10
+	guardianMinTargetDist2 = 9.0
+	guardianThornsDamage   = 2.0
+	guardianStrollEvery    = 80
+	elderStrollEvery       = 400
+	guardianTurn           = 90
+	guardianSwimSpread     = 10
 	guardianSwimSpreadY    = 7
-	guardianWaterValue     = 10.0 // Guardian.getWalkTargetValue
-	guardianHomeSpread     = 16   // MoveTowardsRestrictionGoal's getPosTowards reach
-	guardianLookRange      = 12.0 // the second LookAtPlayerGoal
-	guardianLookRangeY     = 3.0  // LookAtPlayerGoal's bounding box inflate in y
+	guardianWaterValue     = 10.0
+	guardianHomeSpread     = 16
+	guardianLookRange      = 12.0
+	guardianLookRangeY     = 3.0
 	guardianLookChance     = 0.01
 
-	elderCurseEvery = 1200 // ElderGuardian.EFFECT_INTERVAL
-	elderHomeRadius = 16   // ElderGuardian.customServerAiStep
+	elderCurseEvery = 1200
+	elderHomeRadius = 16
 )
 
-// The elder's curse, from ElderGuardian's EFFECT_ constants.
 const (
 	ElderCurseRadius   = 50.0
 	ElderCurseDuration = 6000
@@ -81,35 +68,21 @@ const (
 	ElderCurseDisplay  = 1200
 )
 
-// guardianState is what a guardian keeps beyond the common mob.
 type guardianState struct {
-	// moving is DATA_ID_MOVING: the spikes are drawn in while it swims to a
-	// point.
-	moving bool
-	// target is DATA_ID_ATTACK_TARGET: the entity ID of the body the beam
-	// is charging at, 0 for none.
-	target int32
-	speed  float64 // the move control's eased pace
-	// trigger is RandomStrollGoal.forceTrigger.
+	moving  bool
+	target  int32
+	speed   float64
 	trigger bool
 }
 
-// IsGuardian reports whether the mob is a guardian or an elder guardian.
 func (m *Mob) IsGuardian() bool { return m.Type == TypeGuardian || m.Type == TypeElderGuardian }
 
-// GuardianMoving is the guardian's DATA_ID_MOVING.
 func (m *Mob) GuardianMoving() bool { return m.guardian.moving }
 
-// GuardianTarget is the entity ID in the guardian's DATA_ID_ATTACK_TARGET,
-// 0 when no beam is charging.
 func (m *Mob) GuardianTarget() int32 { return m.guardian.target }
 
-// ThornsOut reports whether a blow struck now is pricked back: the spikes
-// are out while the guardian is not swimming to a point.
-// vanilla: Guardian.hurtServer
 func (m *Mob) ThornsOut() bool { return m.IsGuardian() && !m.guardian.moving }
 
-// GuardianThornsDamage is the damage the spikes deal back.
 func GuardianThornsDamage() float64 { return guardianThornsDamage }
 
 func (m *Mob) attackDuration() int {
@@ -119,14 +92,12 @@ func (m *Mob) attackDuration() int {
 	return guardianAttackTime
 }
 
-// noteGuardianHurt is Guardian.hurtServer's trigger of the stroll.
 func (m *Mob) noteGuardianHurt() {
 	if m.IsGuardian() {
 		m.guardian.trigger = true
 	}
 }
 
-// guardianGoals is Guardian.registerGoals.
 func guardianGoals(m *Mob) []goalEntry {
 	interval := guardianStrollEvery
 	if m.Type == TypeElderGuardian {
@@ -143,15 +114,12 @@ func guardianGoals(m *Mob) []goalEntry {
 	}
 }
 
-// guardianOkTarget is GuardianAttackSelector: farther than three blocks.
 func guardianOkTarget(m *Mob) func(*tickView, *Player) bool {
 	return func(_ *tickView, p *Player) bool {
 		return Dist2(m.X, m.Y, m.Z, p.X, p.Y, p.Z) > guardianMinTargetDist2
 	}
 }
 
-// guardianTargetGoal is the guardian's NearestAttackableTargetGoal over every
-// living entity its selector takes: players, squids and axolotls.
 type guardianTargetGoal struct{ nearestTargetGoal }
 
 func (g *guardianTargetGoal) CanStart(t *tickView) bool {
@@ -183,8 +151,6 @@ func (g *guardianTargetGoal) CanStart(t *tickView) bool {
 	return true
 }
 
-// ShouldContinue is TargetGoal.canContinueToUse for a mob target; a
-// player is held as nearestTargetGoal holds one.
 func (g *guardianTargetGoal) ShouldContinue(t *tickView) bool {
 	o := t.mobByID(g.m.TargetID)
 	if o == nil {
@@ -202,7 +168,6 @@ func (g *guardianTargetGoal) ShouldContinue(t *tickView) bool {
 	return g.unseen <= reducedTickDelay(unseenMemoryTicks)
 }
 
-// guardianAttackGoal is Guardian.GuardianAttackGoal.
 type guardianAttackGoal struct {
 	m          *Mob
 	attackTime int
@@ -210,8 +175,6 @@ type guardianAttackGoal struct {
 
 func (g *guardianAttackGoal) CanStart(t *tickView) bool { return g.m.targetIn(t) != nil }
 
-// ShouldContinue holds an elder's charge at any range and a guardian's until
-// the target comes within three blocks.
 func (g *guardianAttackGoal) ShouldContinue(t *tickView) bool {
 	p := g.m.targetIn(t)
 	if p == nil {
@@ -265,8 +228,6 @@ func (g *guardianAttackGoal) Tick(t *tickView) {
 	}
 }
 
-// lookAtTarget turns the head square on the target's eyes, at the 90 degrees
-// a tick the guardian's look control allows.
 func (m *Mob) lookAtTarget(p *Player) {
 	dx, dz := p.X-m.X, p.Z-m.Z
 	if dx != 0 || dz != 0 {
@@ -276,9 +237,6 @@ func (m *Mob) lookAtTarget(p *Player) {
 		float32(pitchToward(dx, p.Y+p.eyeHeight()-(m.Y+m.eyeHeight()), dz)), guardianTurn)
 }
 
-// guardianStrollGoal is RandomStrollGoal(this, 1.0, interval) over
-// water-bound navigation, with the forced start a hurt or finished attack
-// asks for.
 type guardianStrollGoal struct {
 	m        *Mob
 	interval int
@@ -313,9 +271,6 @@ func (g *guardianStrollGoal) ShouldContinue(*tickView) bool { return g.m.fishOrd
 func (g *guardianStrollGoal) Tick(*tickView)                {}
 func (g *guardianStrollGoal) Stop(*tickView)                { g.m.stopSeeking() }
 
-// guardianStrollPos is DefaultRandomPos.getPos(mob, 10, 7): of ten offsets
-// that are not solid, fire, lava or cactus (and inside the home, if set),
-// the best by walk target value.
 func guardianStrollPos(w World, m *Mob) (Waypoint, bool) {
 	restrict := m.homeRestricted(guardianSwimSpread)
 	return randomPosTries(w, m, func() (Waypoint, bool) {
@@ -325,9 +280,6 @@ func guardianStrollPos(w World, m *Mob) (Waypoint, bool) {
 	}, func(c Waypoint) (Waypoint, bool) { return c, true })
 }
 
-// guardianCellOK is DefaultRandomPos.generateRandomPosTowardDirection's
-// test: inside the build height, the home and no solid block, fire, lava or
-// cactus.
 func guardianCellOK(w World, m *Mob, c Waypoint, restrict bool) bool {
 	if c.Y < w.MinY() || c.Y >= w.MaxY() || (restrict && !m.withinHome(c)) || !notSolidRender(w, c) {
 		return false
@@ -336,8 +288,6 @@ func guardianCellOK(w World, m *Mob, c Waypoint, restrict bool) bool {
 	return !rules.IsFire(state) && !rules.IsLava(state) && !rules.IsCactus(state) && !rules.IsHotFloor(state)
 }
 
-// guardianHomeGoal is MoveTowardsRestrictionGoal(this, 1.0): outside the
-// home, swim to a cell on the way back to it.
 type guardianHomeGoal struct {
 	m      *Mob
 	target Waypoint
@@ -349,7 +299,6 @@ func (g *guardianHomeGoal) CanStart(t *tickView) bool {
 	if m.withinHome(m.cell()) {
 		return false
 	}
-	// vanilla: DefaultRandomPos.getPosTowards(mob, 16, 7, home, pi/2)
 	restrict := m.homeRestricted(guardianHomeSpread)
 	dirX, dirZ := float64(m.home.center.X)+0.5-m.X, float64(m.home.center.Z)+0.5-m.Z
 	var found bool
@@ -380,8 +329,6 @@ func (g *guardianHomeGoal) ShouldContinue(*tickView) bool { return g.m.fishOrder
 func (g *guardianHomeGoal) Tick(*tickView)                {}
 func (g *guardianHomeGoal) Stop(*tickView)                { g.m.stopSeeking() }
 
-// lookAtGuardian is LookAtPlayerGoal(this, Guardian.class, 12.0f, 0.01f): a
-// glance at the nearest other guardian within twelve blocks.
 type lookAtGuardian struct {
 	m       *Mob
 	remains int
@@ -438,8 +385,6 @@ func (g *lookAtGuardian) Tick(t *tickView) {
 
 func (g *lookAtGuardian) Stop(*tickView) {}
 
-// guardianWalkTargetValue is Guardian.getWalkTargetValue: water is worth ten
-// and the light's cost, any other cell Monster's.
 func guardianWalkTargetValue(w World, c Waypoint) float64 {
 	cost := monsterWalkTargetValue(w, c.X, c.Y, c.Z)
 	if swimmable(w, c) {
@@ -448,11 +393,6 @@ func guardianWalkTargetValue(w World, c Waypoint) float64 {
 	return cost
 }
 
-// guardianMoveStep is the guardian's aiStep, move control and travel: breath
-// refills in water and it flops on land, GuardianMoveControl steers,
-// Guardian.travelInWater moves the body, and the elder curses and homes.
-// vanilla: Guardian.aiStep, Guardian.GuardianMoveControl.tick,
-// Guardian.travelInWater, ElderGuardian.customServerAiStep
 func (m *Mob) guardianMoveStep(t *tickView) []MobEvent {
 	var events []MobEvent
 	g := &m.guardian
@@ -460,12 +400,10 @@ func (m *Mob) guardianMoveStep(t *tickView) []MobEvent {
 		events = append(events, MobEvent{Mob: m, Kind: MobElderCurse, X: m.X, Y: m.Y, Z: m.Z})
 	}
 	if m.Type == TypeElderGuardian && !m.home.set {
-		// Every tick, so a home a lead cleared is set again from where it is.
 		c := m.cell()
 		m.RestrictTo(c.X, c.Y, c.Z, elderHomeRadius)
 	}
 	if !m.InWater() && m.OnGround {
-		// vanilla: Guardian.aiStep
 		m.VX += float64(m.Rand.Float32()*2-1) * 0.4
 		m.VY += 0.5
 		m.VZ += float64(m.Rand.Float32()*2-1) * 0.4
@@ -506,8 +444,6 @@ func (m *Mob) guardianMoveStep(t *tickView) []MobEvent {
 	if !m.InWater() {
 		return m.step(t.w, &t.contacts, events)
 	}
-	// moveRelative(0.1, (0, 0, speed)): Mob.setSpeed also sets the forward
-	// input.
 	forward := g.speed * 0.1
 	sin, cos := math.Sincos(float64(m.Yaw) * math.Pi / 180)
 	m.VX -= forward * sin

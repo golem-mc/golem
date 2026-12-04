@@ -7,39 +7,26 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The hoglin and zoglin: charging melee mobs that throw their target; a
-// hoglin flees repellents and becomes a zoglin outside the Nether. Not
-// modelled: the repellent sounds, the ambient sound when a retreat ends,
-// and natural spawns. Approximated: courtship uses love mode instead of a
-// breed target, the zoglin scans every 20 ticks instead of every tick, and
-// an unreachable target is not dropped after 200 ticks.
-// vanilla: Hoglin, HoglinAi, Zoglin, HoglinBase
-
 const (
 	TypeHoglin = registry.EntityTypeHoglin
 	TypeZoglin = registry.EntityTypeZoglin
 )
 
-// The kinds are registered here, not in mob.go's table, so the pair stays in
-// one file.
 func init() {
-	// vanilla: EntityTypes.HOGLIN and Hoglin.createAttributes. The follow
-	// range stays Mob.createMobAttributes' 16.
 	kinds[TypeHoglin] = &kind{
 		fireAverse: true,
 		name:       "Hoglin", width: 1.3964844, height: 1.4, eyeHeight: 1.4 * 0.85,
 		babyWidth: 0.75, babyHeight: 0.85, babyEye: 0.625,
 		maxHealth: 40, speed: float64(float32(0.3)), hostile: true, attackDamage: hoglinAttack, attackKnockback: 1, knockbackResist: float64(float32(0.6)),
-		temptTag: &registry.ItemTagIDHoglinFood, followPace: 0.6, // vanilla: HoglinAi.initIdleActivity
+		temptTag: &registry.ItemTagIDHoglinFood, followPace: 0.6,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityHoglinAmbient,
 			Hurt:    registry.SoundEntityHoglinHurt,
 			Death:   registry.SoundEntityHoglinDeath,
 			Step:    registry.SoundEntityHoglinStep,
 		},
-		ambientInterval: 120, // vanilla: Animal.getAmbientSoundInterval
+		ambientInterval: 120,
 	}
-	// vanilla: EntityTypes.ZOGLIN (fireImmune) and Zoglin.createAttributes
 	kinds[TypeZoglin] = &kind{
 		name: "Zoglin", width: 1.3964844, height: 1.4, eyeHeight: 1.4 * 0.85,
 		babyWidth: 0.75, babyHeight: 0.85, babyEye: 0.625,
@@ -52,101 +39,71 @@ func init() {
 			Step:    registry.SoundEntityZoglinStep,
 		},
 	}
-	// vanilla: EntityTypes.HOGLIN, ZOGLIN clientTrackingRange(8)
 	mobTracking[TypeHoglin] = tracking{rangeChunks: 8, updateInterval: 3}
 	mobTracking[TypeZoglin] = tracking{rangeChunks: 8, updateInterval: 3}
 }
 
-// The hoglin's numbers.
 const (
-	hoglinAttack         = 6.0 // Hoglin.ATTACK_DAMAGE
-	hoglinBabyAttack     = 0.5 // Hoglin.BABY_ATTACK_DAMAGE
-	hoglinAdultInterval  = 40  // HoglinAi.ATTACK_INTERVAL
-	hoglinBabyInterval   = 15  // HoglinAi.BABY_ATTACK_INTERVAL
-	hoglinGrudgeTicks    = 200 // HoglinAi.ATTACK_DURATION, Zoglin.setAttackTarget: a retaliation's expiry
-	hoglinPacifyTicks    = 200 // HoglinAi.REPELLENT_PACIFY_TIME
-	hoglinRepelReachXZ   = 8   // HoglinAi.REPELLENT_DETECTION_RANGE_HORIZONTAL
-	hoglinRepelReachY    = 4   // HoglinAi.REPELLENT_DETECTION_RANGE_VERTICAL
-	hoglinRetreatMin     = 100 // HoglinAi.RETREAT_DURATION: 5 to 20 seconds
+	hoglinAttack         = 6.0
+	hoglinBabyAttack     = 0.5
+	hoglinAdultInterval  = 40
+	hoglinBabyInterval   = 15
+	hoglinGrudgeTicks    = 200
+	hoglinPacifyTicks    = 200
+	hoglinRepelReachXZ   = 8
+	hoglinRepelReachY    = 4
+	hoglinRetreatMin     = 100
 	hoglinRetreatMax     = 400
-	hoglinRetreatPace    = 1.3 // HoglinAi.SPEED_MULTIPLIER_WHEN_RETREATING
-	hoglinRetreatReach   = 15  // HoglinAi.DESIRED_DISTANCE_FROM_PIGLIN_WHEN_RETREATING
-	hoglinSensorInterval = 20  // Sensor.DEFAULT_SCAN_RATE
-	hoglinConvertTicks   = 300 // Hoglin.CONVERSION_TIME
-	hoglinStrollPace     = 0.4 // HoglinAi.SPEED_MULTIPLIER_WHEN_IDLING
-	hoglinPiglinReach    = 8   // HoglinAi.DESIRED_DISTANCE_FROM_PIGLIN_WHEN_IDLING
-	hoglinBabyOdds       = 0.2 // Hoglin.finalizeSpawn, Zoglin.finalizeSpawn
-	// hoglinNylium is the walk-target value of a cell over crimson nylium.
-	// vanilla: Hoglin.getWalkTargetValue
-	hoglinNylium = 10.0
+	hoglinRetreatPace    = 1.3
+	hoglinRetreatReach   = 15
+	hoglinSensorInterval = 20
+	hoglinConvertTicks   = 300
+	hoglinStrollPace     = 0.4
+	hoglinPiglinReach    = 8
+	hoglinBabyOdds       = 0.2
+	hoglinNylium         = 10.0
 )
 
-// hoglinState is the hoglin's and the zoglin's own state.
 type hoglinState struct {
-	// sensorIn counts the ticks until the repellent is looked for again.
-	sensorIn int
-	// repellent is the nearest repellent block of the last look, valid when
-	// seen is set.
-	repellent Waypoint
-	seen      bool
-	// pacified counts the ticks the hoglin does not hunt for.
-	pacified int
-	// inOverworld counts the ticks spent converting.
-	inOverworld int
-	// CannotBeHunted keeps piglins from hunting the hoglin.
-	// vanilla: Hoglin.cannotBeHunted
+	sensorIn       int
+	repellent      Waypoint
+	seen           bool
+	pacified       int
+	inOverworld    int
 	CannotBeHunted bool
-	// retreat counts the ticks the hoglin keeps walking away from the body
-	// retreatFrom (AVOID_TARGET).
-	retreat     int
-	retreatFrom int32
-	// wasAngry is whether the last tick had a target, for the angry sound.
-	wasAngry bool
+	retreat        int
+	retreatFrom    int32
+	wasAngry       bool
 }
 
-// HoglinBlow rides a MobAttackedPlayer of a hoglin or zoglin: the attack
-// sound and animation, and the throw the blow follows with.
 type HoglinBlow struct {
-	// Throw is whether the blow throws its target (an adult's), with the
-	// rolled angle in radians, horizontal share and vertical share.
 	Throw       bool
 	Angle, H, V float64
-	// Knockback is the hoglin's live attack_knockback.
-	Knockback float64
-	Zoglin    bool
+	Knockback   float64
+	Zoglin      bool
 }
 
-// IsHoglinKind reports whether the type is the hoglin or the zoglin.
 func IsHoglinKind(t MobType) bool { return t == TypeHoglin || t == TypeZoglin }
 
 func (m *Mob) hoglinKind() bool { return IsHoglinKind(m.Type) }
 
-// hoglinRepellents is the minecraft:hoglin_repellents block tag.
 var hoglinRepellents = registry.BlockTagOf("minecraft:hoglin_repellents")
 
-// piglinRepellents is the minecraft:piglin_repellents block tag.
 var piglinRepellents = registry.BlockTagOf("minecraft:piglin_repellents")
 
 func isHoglinRepellent(state uint16) bool {
 	return registry.BlockOf(state).InTag(hoglinRepellents)
 }
 
-// isPiglinRepellent: a soul campfire only repels while lit.
-// vanilla: PiglinSpecificSensor.isValidRepellent
 func isPiglinRepellent(state uint16) bool {
 	b := registry.BlockOf(state)
 	return b.InTag(piglinRepellents) && (b != registry.BlockSoulCampfire || registry.StateBool(state, registry.PropLit))
 }
 
-// hoglinGoals is HoglinAi's idle and fight activities: grudge, repellent
-// flight, player hunt, melee, piglin avoidance, courtship, slow stroll and
-// glances.
 func hoglinGoals(m *Mob) []goalEntry {
 	look := &lookAtPlayer{m: m}
 	return []goalEntry{
 		{&hoglinRetreatGoal{m: m}, 0, GoalMove | GoalTarget, goalAlternateTicks},
-		// A retreating hoglin does not answer a piglin's blow.
-		// vanilla: HoglinAi.maybeRetaliate
 		{&hoglinHurtGoal{grudgeGoal{m: m, brain: true, ignore: func(t MobType) bool {
 			return t == TypeHoglin || t == TypePiglin && m.hoglin.retreat > 0
 		}}}, 1, GoalTarget, goalAlternateTicks},
@@ -165,8 +122,6 @@ func hoglinGoals(m *Mob) []goalEntry {
 	}
 }
 
-// zoglinGoals is Zoglin's idle and fight activities: grudge, a hunt of the
-// nearest living non-zoglin, non-creeper, melee, stroll and glances.
 func zoglinGoals(m *Mob) []goalEntry {
 	look := &lookAtPlayer{m: m}
 	return []goalEntry{
@@ -179,9 +134,6 @@ func zoglinGoals(m *Mob) []goalEntry {
 	}
 }
 
-// hoglinHurtGoal is HoglinAi.wasHurtBy: a blow lifts the pacification, a
-// hoglin does not answer another hoglin's, a baby retreats instead, and an
-// adult sends the adult hoglins it sees after the attacker.
 type hoglinHurtGoal struct{ grudgeGoal }
 
 func (g *hoglinHurtGoal) CanStart(t *tickView) bool {
@@ -211,9 +163,6 @@ func (g *hoglinHurtGoal) Tick(t *tickView) {
 	g.grudgeGoal.Tick(t)
 }
 
-// hoglinBroadcast gives every adult hoglin this adult sees the target,
-// unless it is pacified or already after something nearer.
-// vanilla: HoglinAi.broadcastAttackTarget, setAttackTargetIfCloserThanCurrent
 func (m *Mob) hoglinBroadcast(t *tickView, id int32) {
 	target := m.targetByID(t, id)
 	if target == nil || m.IsBaby() || m.Type != TypeHoglin {
@@ -232,9 +181,6 @@ func (m *Mob) hoglinBroadcast(t *tickView, id int32) {
 	}
 }
 
-// hoglinOnHit is HoglinAi.onHitTarget: an adult hoglin that strikes a piglin
-// while piglins outnumber the hoglins it sees retreats from it with the
-// adult hoglins it sees; any other blow sends them after the target.
 func (m *Mob) hoglinOnHit(t *tickView, id int32) {
 	if m.Type != TypeHoglin || m.IsBaby() {
 		return
@@ -251,10 +197,6 @@ func (m *Mob) hoglinOnHit(t *tickView, id int32) {
 	m.hoglinBroadcast(t, id)
 }
 
-// hoglinPiglinsOutnumber is HoglinAi.piglinsOutnumberHoglins: the adult
-// piglins (not brutes) the adult sees outnumber the adult hoglins it sees,
-// itself included.
-// vanilla: HoglinSpecificSensor.doTick
 func (m *Mob) hoglinPiglinsOutnumber(t *tickView) bool {
 	if m.IsBaby() {
 		return false
@@ -263,9 +205,6 @@ func (m *Mob) hoglinPiglinsOutnumber(t *tickView) bool {
 	return piglins > hoglins+1
 }
 
-// hoglinRetreat starts a walk away from the nearest of the attacker and the
-// current avoid and attack targets.
-// vanilla: HoglinAi.retreatFromNearestTarget
 func (m *Mob) hoglinRetreat(t *tickView, attacker int32) {
 	h := &m.hoglin
 	best, from := math.MaxFloat64, int32(0)
@@ -282,9 +221,6 @@ func (m *Mob) hoglinRetreat(t *tickView, attacker int32) {
 	m.hoglinAvoid(t, from)
 }
 
-// hoglinAvoid drops the attack target and the walk and avoids the body for 5
-// to 20 seconds.
-// vanilla: HoglinAi.setAvoidTarget
 func (m *Mob) hoglinAvoid(t *tickView, from int32) {
 	h := &m.hoglin
 	if h.retreat <= 0 {
@@ -296,10 +232,6 @@ func (m *Mob) hoglinAvoid(t *tickView, from int32) {
 	h.retreat = hoglinRetreatMin + m.Rand.Intn(hoglinRetreatMax-hoglinRetreatMin+1)
 }
 
-// hoglinRetreatGoal is the avoid activity: walk away from the avoided body
-// until the timer runs out or, for an adult, piglins stop outnumbering the
-// hoglins.
-// vanilla: HoglinAi.initRetreatActivity, wantsToStopFleeing
 type hoglinRetreatGoal struct{ m *Mob }
 
 func (g *hoglinRetreatGoal) Tick(t *tickView)  { g.flee(t) }
@@ -318,8 +250,6 @@ func (g *hoglinRetreatGoal) Stop(*tickView) {
 	g.m.stopSeeking()
 }
 
-// flee picks a cell away from the avoided body when the walk has run out.
-// vanilla: SetWalkTargetAwayFrom.entity
 func (g *hoglinRetreatGoal) flee(t *tickView) {
 	m := g.m
 	o := m.targetByID(t, m.hoglin.retreatFrom)
@@ -330,21 +260,14 @@ func (g *hoglinRetreatGoal) flee(t *tickView) {
 	m.walkAwayFrom(t, o.X, o.Z, hoglinRetreatPace)
 }
 
-// hoglinAvoidPiglinGoal is the idle SetWalkTargetAwayFrom over
-// NEAREST_VISIBLE_ADULT_PIGLIN: an adult with no target and no walk that
-// sees an adult piglin within 8 blocks strolls away from it.
-// vanilla: HoglinAi.initIdleActivity
 type hoglinAvoidPiglinGoal struct{ m *Mob }
 
-// hoglinPiglinNear is the largest squared distance below 8 blocks
-// (Vec3.closerThan is strict, nearestSeen's bound inclusive).
 var hoglinPiglinNear = math.Nextafter(hoglinPiglinReach*hoglinPiglinReach, 0)
 
 func (g *hoglinAvoidPiglinGoal) Start(*tickView) {}
 func (g *hoglinAvoidPiglinGoal) Tick(*tickView)  {}
 func (g *hoglinAvoidPiglinGoal) Stop(*tickView)  { g.m.stopSeeking() }
 
-// ShouldContinue gives way to an attack target at once (HoglinAi.java:93).
 func (g *hoglinAvoidPiglinGoal) ShouldContinue(*tickView) bool {
 	return g.m.TargetID == 0 && len(g.m.navOf().nav.path) > 0
 }
@@ -358,9 +281,6 @@ func (g *hoglinAvoidPiglinGoal) CanStart(t *tickView) bool {
 	return p != nil && m.walkAwayFrom(t, p.X, p.Z, hoglinStrollPace)
 }
 
-// grudgeGoal is a retaliation, whose attack target expires after two
-// hundred ticks.
-// vanilla: HoglinAi.setAttackTarget, Zoglin.setAttackTarget
 type grudgeGoal struct {
 	hurtByGoal
 	since int
@@ -371,9 +291,6 @@ func (g *grudgeGoal) Start(t *tickView) {
 	g.hurtByGoal.Start(t)
 }
 
-// Tick takes up a blow struck while the grudge runs: each one restarts the
-// expiry.
-// vanilla: HoglinAi.setAttackTarget
 func (g *grudgeGoal) Tick(t *tickView) {
 	if g.m.retaliate != 0 && g.canHunt(t, g.m.retaliate) {
 		g.Start(t)
@@ -384,18 +301,12 @@ func (g *grudgeGoal) ShouldContinue(t *tickView) bool {
 	return g.m.Age-g.since <= hoglinGrudgeTicks && g.hurtByGoal.ShouldContinue(t)
 }
 
-// hoglinTargetGoal is StartAttacking over the nearest visible player; the
-// target has no expiry.
-// vanilla: HoglinAi.findNearestValidAttackTarget, StartAttacking
 type hoglinTargetGoal struct{ nearestTargetGoal }
 
 func (g *hoglinTargetGoal) ShouldContinue(t *tickView) bool {
 	return g.m.hoglin.pacified == 0 && !g.m.IsInLove() && g.nearestTargetGoal.ShouldContinue(t)
 }
 
-// zoglinTargetGoal is StartAttacking over the nearest visible living body
-// that is no zoglin or creeper.
-// vanilla: Zoglin.findNearestValidAttackTarget
 type zoglinTargetGoal struct {
 	m *Mob
 }
@@ -441,17 +352,11 @@ func (g *hoglinRepelGoal) Stop(*tickView)                { g.m.stopSeeking() }
 func (g *hoglinRepelGoal) Tick(*tickView)                {}
 func (g *hoglinRepelGoal) ShouldContinue(*tickView) bool { return len(g.m.navOf().nav.path) > 0 }
 
-// hoglinRepelGoal is SetWalkTargetAwayFrom.pos(NEAREST_REPELLENT, pace, 8):
-// within eight blocks of a repellent the mob walks away from it. The piglin
-// shares it.
 type hoglinRepelGoal struct {
-	m    *Mob
-	pace float64
-	// source is the remembered repellent and whether one is set.
+	m      *Mob
+	pace   float64
 	source func() (Waypoint, bool)
-	// idle makes the goal wait for a mob with no target, activity or walk
-	// (interruptCurrentWalk == false).
-	idle func() bool
+	idle   func() bool
 }
 
 func (g *hoglinRepelGoal) CanStart(t *tickView) bool {
@@ -467,9 +372,6 @@ func (g *hoglinRepelGoal) CanStart(t *tickView) bool {
 	return m.walkAwayFrom(t, rx, rz, g.pace)
 }
 
-// hoglinStep is the hoglin's brain tick outside the goals: the repellent
-// sensor, the pacification it causes and the countdowns.
-// vanilla: HoglinSpecificSensor.doTick, BecomePassiveIfMemoryPresent
 func (m *Mob) hoglinStep(t *tickView) {
 	h := &m.hoglin
 	if h.pacified > 0 {
@@ -498,8 +400,6 @@ func (m *Mob) hoglinStep(t *tickView) {
 	}
 }
 
-// nearestRepellent is BlockPos.findClosestMatch over repellents: least
-// Manhattan distance within 8 sideways and 4 vertically.
 func nearestRepellent(w World, at Waypoint, match func(state uint16) bool) (Waypoint, bool) {
 	best, found := math.MaxInt32, false
 	var out Waypoint
@@ -527,9 +427,6 @@ func abs(v int) int {
 	return v
 }
 
-// hoglinWalkTargetValue is Hoglin.getWalkTargetValue: a cell near the
-// repellent is worth -1 and one over crimson nylium ten. A zoglin is a
-// Monster and takes Monster.getWalkTargetValue.
 func (m *Mob) hoglinWalkTargetValue(w World, cell Waypoint) float64 {
 	if m.Type != TypeHoglin {
 		return monsterWalkTargetValue(w, cell.X, cell.Y, cell.Z)
@@ -546,9 +443,6 @@ func (m *Mob) hoglinWalkTargetValue(w World, cell Waypoint) float64 {
 	return 0
 }
 
-// hoglinConversionStep is Hoglin.customServerAiStep: a non-immune hoglin
-// where piglins zombify counts up and becomes a zoglin past 300 ticks;
-// elsewhere the count resets.
 func (m *Mob) hoglinConversionStep(w World) MobType {
 	h := &m.hoglin
 	if m.Type != TypeHoglin || m.ZombificationImmune || !w.PiglinsZombify(m.X, m.Y, m.Z) {
@@ -561,7 +455,6 @@ func (m *Mob) hoglinConversionStep(w World) MobType {
 	return NoMobType
 }
 
-// vanilla: HoglinBase.hurtAndThrowTarget, throwTarget
 func (m *Mob) hoglinBlow(ev *MobEvent) {
 	b := &HoglinBlow{Zoglin: m.Type == TypeZoglin}
 	ev.Hoglin = b
@@ -581,8 +474,6 @@ func (m *Mob) hoglinBlow(ev *MobEvent) {
 	b.V = float64(m.Rand.Float32()) * 0.5
 }
 
-// hoglinInterval is the cooldown a blow buys: forty ticks for an adult,
-// fifteen for a baby.
 func (m *Mob) hoglinInterval() int {
 	if m.IsBaby() {
 		return hoglinBabyInterval

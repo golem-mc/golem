@@ -2,7 +2,6 @@ package entity
 
 import "math"
 
-// vanilla: FollowPlayerRiddenEntityGoal
 type dolphinRideGoal struct {
 	m      *Mob
 	boat   bool

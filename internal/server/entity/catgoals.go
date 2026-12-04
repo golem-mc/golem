@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The tame cat's bed and seat goals.
-// vanilla: Cat.registerGoals
 const (
 	catPriorityRelax    = 3
 	catPriorityLieOnBed = 5
@@ -18,21 +16,18 @@ const (
 	catPriorityLeap     = 8
 	catPriorityAttack   = 9
 
-	catBedPace     = 1.1 // CatLieOnBedGoal and CatRelaxOnOwnerGoal's walk
-	catSeatPace    = 0.8 // CatSitOnBlockGoal
-	catSeatRange   = 8   // search range of both block goals
-	catBedRise     = 6   // CatLieOnBedGoal's verticalSearchRange
-	catBedFall     = -2  // CatLieOnBedGoal.verticalSearchStart
-	catBedDelay    = 40  // CatLieOnBedGoal.nextStartTick
-	catRelaxNearSq = 2.5 // CatRelaxOnOwnerGoal.tick's lie-down distance
-	catRelaxLieAt  = 8   // goal ticks beside the owner before the cat lies; vanilla: adjustedTickDelay(16)
-	catRelaxSeeSq  = 100 // CatRelaxOnOwnerGoal.canUse's range
-	// catLeapUp is LeapAtTargetGoal's yd in Cat and Ocelot.registerGoals.
-	catLeapUp = 0.3
+	catBedPace     = 1.1
+	catSeatPace    = 0.8
+	catSeatRange   = 8
+	catBedRise     = 6
+	catBedFall     = -2
+	catBedDelay    = 40
+	catRelaxNearSq = 2.5
+	catRelaxLieAt  = 8
+	catRelaxSeeSq  = 100
+	catLeapUp      = 0.3
 )
 
-// catGiftSleep is the sleep counter a morning gift needs.
-// vanilla: CatRelaxOnOwnerGoal.stop
 const catGiftSleep = 100
 
 var (
@@ -40,11 +35,8 @@ var (
 	catBeds      = registry.BlockTagOf("minecraft:beds")
 )
 
-// catCanLieOn reports whether a cat lies on the state's block.
 func catCanLieOn(state uint16) bool { return registry.BlockOf(state).InTag(catsCanLieOn) }
 
-// catLieOnBedGoal walks a tame cat to a bed with air over it and lies there.
-// vanilla: CatLieOnBedGoal
 type catLieOnBedGoal struct{ *moveToBlock }
 
 func newCatLieOnBedGoal(m *Mob) *catLieOnBedGoal {
@@ -75,9 +67,6 @@ func (g *catLieOnBedGoal) Tick(t *tickView) {
 
 func (g *catLieOnBedGoal) Stop(*tickView) { g.m.SetMetadataLying(false) }
 
-// catSitOnBlockGoal walks a tame cat to a free chest, a lit furnace or a
-// bed's foot and sits on it.
-// vanilla: CatSitOnBlockGoal
 type catSitOnBlockGoal struct{ *moveToBlock }
 
 func newCatSitOnBlockGoal(m *Mob) *catSitOnBlockGoal {
@@ -86,7 +75,6 @@ func newCatSitOnBlockGoal(m *Mob) *catSitOnBlockGoal {
 	return g
 }
 
-// seat is CatSitOnBlockGoal.isValidTarget.
 func (g *catSitOnBlockGoal) seat(w World, x, y, z int32) bool {
 	if !w.IsAirAt(x, y+1, z) {
 		return false
@@ -94,7 +82,6 @@ func (g *catSitOnBlockGoal) seat(w World, x, y, z int32) bool {
 	state := w.BlockAt(x, y, z)
 	switch registry.BlockOf(state) {
 	case registry.BlockChest:
-		// vanilla: ChestBlockEntity.getOpenCount
 		return g.m.ChestOpen == nil || !g.m.ChestOpen(x, y, z)
 	case registry.BlockFurnace:
 		return registry.StateBool(state, registry.PropLit)
@@ -122,9 +109,6 @@ func (g *catSitOnBlockGoal) Tick(t *tickView) {
 
 func (g *catSitOnBlockGoal) Stop(*tickView) { g.m.SetMetadataTamableSittingPose(false) }
 
-// catRelaxOnOwnerGoal brings a tame cat to the foot of its sleeping owner's
-// bed to settle and lie, and may leave a gift when the owner wakes.
-// vanilla: Cat.CatRelaxOnOwnerGoal
 type catRelaxOnOwnerGoal struct {
 	m        *Mob
 	owner    uuid.UUID
@@ -133,7 +117,6 @@ type catRelaxOnOwnerGoal struct {
 	onBedFor int
 }
 
-// sleepingOwner is the owner while asleep, nil otherwise.
 func (g *catRelaxOnOwnerGoal) sleepingOwner(t *tickView) *Player {
 	if o := g.m.ownerIn(t); o != nil && o.Sleeping {
 		return o
@@ -161,9 +144,6 @@ func (g *catRelaxOnOwnerGoal) CanStart(t *tickView) bool {
 	return !g.crowded(t)
 }
 
-// crowded reports whether another cat already lies or settles near the
-// goal.
-// vanilla: CatRelaxOnOwnerGoal.spaceIsOccupied
 func (g *catRelaxOnOwnerGoal) crowded(t *tickView) bool {
 	const inflate = 2
 	for _, o := range t.others {
@@ -200,7 +180,6 @@ func (g *catRelaxOnOwnerGoal) Tick(t *tickView) {
 	}
 	m := g.m
 	m.SetMetadataTamableSittingPose(false)
-	// The leash may have set a path toward the holder earlier this tick.
 	g.walk(t)
 	if Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z) >= catRelaxNearSq {
 		m.SetMetadataLying(false)
@@ -211,7 +190,6 @@ func (g *catRelaxOnOwnerGoal) Tick(t *tickView) {
 		m.SetMetadataRelaxStateOne(false)
 		return
 	}
-	// vanilla: Mob.lookAt(owner, 45, 45)
 	m.HeadYaw = turnToward(m.HeadYaw, float32(yawToward(o.X-m.X, o.Z-m.Z)), 45)
 	m.SetMetadataRelaxStateOne(true)
 }
@@ -228,13 +206,10 @@ func (g *catRelaxOnOwnerGoal) Stop(t *tickView) {
 	m.stopSeeking()
 }
 
-// vanilla: CatRelaxOnOwnerGoal.giveMorningGift
 func (g *catRelaxOnOwnerGoal) giveGift(t *tickView) {
 	m := g.m
 	const reach = 5
 	cell := m.cell()
-	// A resolved leash keeps its holder across dimensions. Only an unresolved
-	// leash carried by the cat has to wait for a holder in the cat's level.
 	if h := m.leash; h != nil && m.LeashHolderID != 0 && !m.leashDelayed {
 		cell = cellAt(h.X, h.Y, h.Z)
 	}
@@ -253,9 +228,6 @@ func (g *catRelaxOnOwnerGoal) giveGift(t *tickView) {
 	}
 }
 
-// felineAttackGoal walks a cat or ocelot at its target, crouching from far,
-// sprinting from close, and bites within two body widths every second.
-// vanilla: OcelotAttackGoal
 type felineAttackGoal struct {
 	m        *Mob
 	cooldown int
@@ -299,8 +271,6 @@ func (g *felineAttackGoal) Tick(t *tickView) {
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobAttackedPlayer, Damage: m.attackDamage(), Player: *p})
 }
 
-// The attack goal's distances (squared) and the walk pace beyond them.
-// vanilla: OcelotAttackGoal.tick
 const (
 	felineChaseSq = 225
 	felineRushSq  = 16

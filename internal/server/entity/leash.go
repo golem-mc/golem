@@ -22,17 +22,11 @@ type LeashHolder struct {
 	DespawnDelay  int32
 }
 
-// LeashSnapDistance is the box-centre distance at which a lead snaps;
-// LeashElasticDistance the elastic reach, shortened by both widths before
-// the pull.
-// vanilla: Leashable.LEASH_TOO_FAR_DIST, Leashable.LEASH_ELASTIC_DIST
 const (
 	LeashSnapDistance    = 12.0
 	LeashElasticDistance = 6.0
 )
 
-// LeashDistances is the kind's elastic reach and snap distance.
-// vanilla: HappyGhast.leashElasticDistance, HappyGhast.leashSnapDistance
 func LeashDistances(t MobType) (elastic, snap float64) {
 	if t == TypeHappyGhast {
 		return 10, 16
@@ -40,9 +34,6 @@ func LeashDistances(t MobType) (elastic, snap float64) {
 	return LeashElasticDistance, LeashSnapDistance
 }
 
-// LeashRestoreTicks is how long a lead carried across dimensions or read
-// from a save waits for its holder before dropping.
-// vanilla: Leashable.restoreLeashFromSave
 const LeashRestoreTicks = 100
 
 func (m *Mob) CarryLeashAcross(holderID int32) {
@@ -63,17 +54,10 @@ func (m *Mob) RemoveLeash() int32 {
 	return holder
 }
 
-// Leashable is Mob.canBeLeashed: false for Enemy kinds, the fish, the tadpole,
-// the bat, the turtle, the panda, the villager and the wandering trader.
-// vanilla: AbstractVillager.canBeLeashed, Panda.canBeLeashed, WaterAnimal.canBeLeashed, AmbientCreature.canBeLeashed
 func Leashable(t MobType) bool {
 	return (!Enemy(t) || IsHoglinKind(t)) && !FishKind(t) && t != TypeTadpole && t != TypeBat && t != TypeTurtle && t != TypePanda && t != TypeVillager && t != TypeWanderingTrader
 }
 
-// CanBeLeashed is the per-mob Mob.canBeLeashed: the kind is leashable and
-// neither an angry wolf, a mob-controlled camel husk nor an angry, targeting or
-// ridden nautilus.
-// vanilla: Mob.canBeLeashed, CamelHusk.canBeLeashed, Wolf.canBeLeashed
 func CanBeLeashed(m *Mob) bool {
 	if !Leashable(m.Type) || m.MobControlled() || m.Type == TypeWolf && m.Angry() {
 		return false
@@ -82,19 +66,11 @@ func CanBeLeashed(m *Mob) bool {
 		(m.Type != TypeZombieNautilus || len(m.Passengers) == 0)
 }
 
-// LeashableBy reports whether the holder may hold this mob's lead: the mob can
-// be leashed and the holder is present and within reach, measured between box
-// centres.
-// vanilla: Leashable.canHaveALeashAttachedTo
 func LeashableBy(m *Mob, holder *LeashHolder) bool {
 	_, snap := LeashDistances(m.Type)
 	return CanBeLeashed(m) && LeashReaches(m.X, m.Y, m.Z, m.BbHeight(), snap, holder)
 }
 
-// LeashReaches reports whether the holder is within a lead's reach of a body
-// standing at (x, y, z) whose lead snaps past snap, measured between box
-// centres.
-// vanilla: Leashable.canHaveALeashAttachedTo
 func LeashReaches(x, y, z, height, snap float64, holder *LeashHolder) bool {
 	dy := holder.Y + 0.5*holder.Height - (y + 0.5*height)
 	return math.Hypot(math.Hypot(holder.X-x, holder.Z-z), dy) <= snap
@@ -148,14 +124,9 @@ func (m *Mob) leashStep(w World, players []Player, events []MobEvent) []MobEvent
 	if m.LeashHolderID == 0 {
 		return events
 	}
-	// A dead body holds no lead (canInteractWithLevel), including one that
-	// died earlier this tick.
 	if m.Dead {
 		return append(events, m.leashDropEvent(m.RemoveLeash()))
 	}
-	// A lead carried through dimension travel waits for a holder here, and
-	// drops once the grace passes.
-	// vanilla: Leashable.restoreLeashFromSave
 	if m.leashDelayed {
 		if h != nil && h.SameLevel {
 			m.leashDelayed, m.leashDelayedTicks = false, 0
@@ -167,12 +138,6 @@ func (m *Mob) leashStep(w World, players []Player, events []MobEvent) []MobEvent
 			m.leashDelayed, m.leashDelayedTicks = false, 0
 			holderID := m.LeashHolderID
 			m.LeashHolderID = 0
-			// The grace's end clears the leash data without onLeashRemoved,
-			// so the home the crossing carried with the body stands. The
-			// lead it drops is this crossing's own: vanilla removes a
-			// crossed mob's leash with no item
-			// (Entity.removeAfterChangingDimensions).
-			// vanilla: Leashable.restoreLeashFromSave
 			return append(events, m.leashDropEvent(holderID))
 		}
 	}
@@ -201,28 +166,21 @@ func (m *Mob) leashStep(w World, players []Player, events []MobEvent) []MobEvent
 		return append(events, m.leashDropEvent(holderID))
 	}
 	if h != nil && h.SameLevel {
-		// vanilla: PathfinderMob.whenLeashedTo
 		m.RestrictTo(int32(math.Floor(h.X)), int32(math.Floor(h.Y)), int32(math.Floor(h.Z)),
 			int32(elastic)-1)
 		if !pulled && m.Type != TypeAllay && m.Type != TypeHappyGhast && !m.panicking() {
 			m.walkToLeashHolder(w, h)
 		}
 	}
-	// A body pulled up banks no fall: onElasticLeashPull caps it.
-	// vanilla: Entity.checkFallDistanceAccumulation
 	if pulled {
 		CapFallAccumulation(m.VY, &m.FallDistance)
 	}
-	// vanilla: AbstractHorse.onElasticLeashPull
 	if pulled && IsEquine(m.Type) {
 		m.SetMetadataHorseEating(false)
 	}
 	return events
 }
 
-// walkToLeashHolder orders a walk to two blocks short of the holder, or ends
-// the walk when already that close.
-// vanilla: PathfinderMob.closeRangeLeashBehaviour
 func (m *Mob) walkToLeashHolder(w World, h *LeashHolder) {
 	dx, dy, dz := h.X-m.X, h.Y-m.Y, h.Z-m.Z
 	dist := math.Sqrt(dx*dx + dy*dy + dz*dz)
@@ -233,22 +191,16 @@ func (m *Mob) walkToLeashHolder(w World, h *LeashHolder) {
 	k := (dist - 2) / dist
 	pace := 1.0
 	if IsLlama(m.Type) {
-		pace = 2.0 // vanilla: Llama.followLeashSpeed
+		pace = 2.0
 	}
 	m.seekTo(w, m.X+dx*k, m.Y+dy*k, m.Z+dz*k, pace, navReach)
 }
 
-// leashDropEvent is the MobLeashDropped for a lead coming off now, with the
-// mob's current position, since the tick moves the body before the server
-// reports it.
 func (m *Mob) leashDropEvent(holderID int32) MobEvent {
 	return MobEvent{Mob: m, Kind: MobLeashDropped, HolderID: holderID,
 		MobX: m.X, MobY: m.Y, MobZ: m.Z}
 }
 
-// deathLeashDrop drops the lead of a mob that died after its leash step:
-// vanilla's tickLeash would catch it next tick, which this tick's early
-// return would skip.
 func (m *Mob) deathLeashDrop(events []MobEvent) []MobEvent {
 	if m.LeashHolderID == 0 {
 		return events
