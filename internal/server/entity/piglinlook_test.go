@@ -9,7 +9,7 @@ import (
 
 func lovedItemLook(m *Mob) *gatedGoal {
 	for _, goal := range m.ai.goals {
-		if g, ok := goal.(*gatedGoal); ok {
+		if g, ok := goal.Goal.(*gatedGoal); ok {
 			if look, ok := g.Goal.(*lookAtPlayer); ok && look.brain {
 				return g
 			}

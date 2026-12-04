@@ -83,16 +83,16 @@ func (m *Mob) finalizeVex(local rules.LocalDifficulty) {
 	m.rollSpawnEnchantments(m.equipmentDice(), local)
 }
 
-func vexGoals(m *Mob) []Goal {
-	return []Goal{
+func vexGoals(m *Mob) []goalEntry {
+	return []goalEntry{
 		newFloatGoal(m),
-		&hurtByGoal{m: m, priority: 1, alertOthers: true, ignore: isRaiderType},
-		&vexCopyOwnerTargetGoal{m: m},
-		&nearestTargetGoal{m: m, priority: 3},
-		&vexChargeGoal{m: m},
-		&vexWanderGoal{m: m},
-		&lookAtPlayer{m: m, priority: 9, reach: 3, chance: 1},
-		&lookAtMob{m: m, priority: 10},
+		{&hurtByGoal{m: m, alertOthers: true, ignore: isRaiderType}, 1, GoalTarget, goalAlternateTicks},
+		{&vexCopyOwnerTargetGoal{m: m}, 2, GoalTarget, goalAlternateTicks},
+		{&nearestTargetGoal{m: m}, 3, GoalTarget, goalAlternateTicks},
+		{&vexChargeGoal{m: m}, 4, GoalMove, goalEveryTick},
+		{&vexWanderGoal{m: m}, 8, GoalMove, goalAlternateTicks},
+		{&lookAtPlayer{m: m, reach: 3, chance: 1}, 9, GoalLook, goalBrainTicks},
+		{&lookAtMob{m: m}, 10, GoalLook, goalAlternateTicks},
 	}
 }
 
@@ -160,9 +160,6 @@ func (m *Mob) vexLifeStep(t *tickView) {
 
 type vexChargeGoal struct{ m *Mob }
 
-func (g *vexChargeGoal) Priority() int    { return 4 }
-func (g *vexChargeGoal) Flags() GoalFlags { return GoalMove }
-
 func (g *vexChargeGoal) CanStart(t *tickView) bool {
 	p := g.m.targetIn(t)
 	if p == nil || g.m.vex.wanted || g.m.Rand.Intn(reducedTickDelay(vexChargeRoll)) != 0 {
@@ -185,8 +182,6 @@ func (g *vexChargeGoal) Start(t *tickView) {
 }
 
 func (g *vexChargeGoal) Stop(*tickView) { g.m.SetMetadataVexCharging(false) }
-
-func (g *vexChargeGoal) RequiresEveryTick() bool { return true }
 
 func (g *vexChargeGoal) Tick(t *tickView) {
 	m := g.m
@@ -214,9 +209,6 @@ func vexTouches(m *Mob, p *Player) bool {
 
 type vexWanderGoal struct{ m *Mob }
 
-func (g *vexWanderGoal) Priority() int    { return 8 }
-func (g *vexWanderGoal) Flags() GoalFlags { return GoalMove }
-
 func (g *vexWanderGoal) CanStart(*tickView) bool {
 	return !g.m.vex.wanted && g.m.Rand.Intn(reducedTickDelay(vexWanderRoll)) == 0
 }
@@ -226,8 +218,6 @@ func (g *vexWanderGoal) ShouldContinue(*tickView) bool { return false }
 func (g *vexWanderGoal) Start(*tickView) {}
 
 func (g *vexWanderGoal) Stop(*tickView) {}
-
-func (g *vexWanderGoal) RequiresEveryTick() bool { return false }
 
 func (g *vexWanderGoal) Tick(t *tickView) {
 	m := g.m
@@ -248,9 +238,6 @@ func (g *vexWanderGoal) Tick(t *tickView) {
 }
 
 type vexCopyOwnerTargetGoal struct{ m *Mob }
-
-func (g *vexCopyOwnerTargetGoal) Priority() int    { return 2 }
-func (g *vexCopyOwnerTargetGoal) Flags() GoalFlags { return GoalTarget }
 
 func (g *vexCopyOwnerTargetGoal) ownerTarget(t *tickView) int32 {
 	if g.m.vex.ownerID == 0 {
@@ -284,5 +271,3 @@ func (g *vexCopyOwnerTargetGoal) ShouldContinue(t *tickView) bool {
 func (g *vexCopyOwnerTargetGoal) Tick(*tickView) {}
 
 func (g *vexCopyOwnerTargetGoal) Stop(*tickView) { g.m.SetMetadataTargetID(0) }
-
-func (g *vexCopyOwnerTargetGoal) RequiresEveryTick() bool { return false }

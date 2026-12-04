@@ -53,10 +53,6 @@ type obtainBannerGoal struct {
 
 func newObtainBannerGoal(m *Mob) *obtainBannerGoal { return &obtainBannerGoal{m: m} }
 
-func (g *obtainBannerGoal) Priority() int           { return 1 }
-func (g *obtainBannerGoal) Flags() GoalFlags        { return GoalMove }
-func (g *obtainBannerGoal) RequiresEveryTick() bool { return false }
-
 func (g *obtainBannerGoal) inRange(it BannerItem) bool {
 	box, reach := g.m.mobBox(), g.m.followRange()
 	return box.minX-reach < it.X+bannerHalf && box.maxX+reach > it.X-bannerHalf &&

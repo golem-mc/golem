@@ -70,13 +70,10 @@ func (m *Mob) celebrating() bool {
 
 type celebrateGoal struct{ m *Mob }
 
-func (g *celebrateGoal) Priority() int                 { return priorityCelebrate }
-func (g *celebrateGoal) Flags() GoalFlags              { return GoalMove }
 func (g *celebrateGoal) CanStart(*tickView) bool       { return g.m.celebrating() }
 func (g *celebrateGoal) ShouldContinue(*tickView) bool { return g.m.celebrating() }
 func (g *celebrateGoal) Start(*tickView)               {}
 func (g *celebrateGoal) Stop(*tickView)                { g.m.stopSeeking() }
-func (g *celebrateGoal) RequiresEveryTick() bool       { return true }
 
 func (g *celebrateGoal) Tick(t *tickView) {
 	m := g.m

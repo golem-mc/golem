@@ -73,17 +73,17 @@ func (m *Mob) dolphinStep(w World, events []MobEvent) []MobEvent {
 	return events
 }
 
-func dolphinGoals(m *Mob) []Goal {
-	return []Goal{
-		&breathAirGoal{m: m}, &tryFindWaterGoal{m: m},
-		&dolphinTreasureGoal{m: m},
-		&hurtByGoal{m: m, priority: 1, alertOthers: true, ignore: func(t MobType) bool { return kindOf(t).family == TypeGuardian || t == TypeGuardian }, accept: func(*tickView, *Player) bool { return !m.IsBaby() }},
-		&dolphinSwimWithPlayerGoal{m: m},
-		&swimStrollGoal{m: m, interval: 10}, &randomLookAround{m: m, priority: 4},
-		&lookAtPlayer{m: m, priority: 5, reach: 6}, &dolphinJumpGoal{m: m},
-		&meleeAttackGoal{m: m, priority: 6, pace: float64(float32(1.2)), followUnseen: true, refuse: m.IsBaby, holdSwing: m.IsBaby, swingSound: registry.SoundEntityDolphinAttack},
-		&dolphinPlayGoal{m: m}, &dolphinRideGoal{m: m, boat: true}, &dolphinRideGoal{m: m},
-		&avoidGoal{m: m, priority: 9, active: func() bool { return true }, maxDist: 8, walk: 1, sprint: 1, mobs: []MobType{TypeGuardian, TypeElderGuardian}},
+func dolphinGoals(m *Mob) []goalEntry {
+	return []goalEntry{
+		{&breathAirGoal{m: m}, 0, GoalMove | GoalLook, goalEveryTick}, {&tryFindWaterGoal{m: m}, 0, 0, goalAlternateTicks},
+		{&dolphinTreasureGoal{m: m}, 1, GoalMove | GoalLook, goalAlternateTicks},
+		{&hurtByGoal{m: m, alertOthers: true, ignore: func(t MobType) bool { return kindOf(t).family == TypeGuardian || t == TypeGuardian }, accept: func(*tickView, *Player) bool { return !m.IsBaby() }}, 1, GoalTarget, goalAlternateTicks},
+		{&dolphinSwimWithPlayerGoal{m: m}, 2, GoalMove | GoalLook, goalAlternateTicks},
+		{&swimStrollGoal{m: m, interval: 10}, 4, GoalMove, goalEveryTick}, {&randomLookAround{m: m}, 4, GoalMove | GoalLook, goalEveryTick},
+		{&lookAtPlayer{m: m, reach: 6}, 5, GoalLook, goalBrainTicks}, {&dolphinJumpGoal{m: m}, 5, GoalJump, goalAlternateTicks},
+		{&meleeAttackGoal{m: m, pace: float64(float32(1.2)), followUnseen: true, refuse: m.IsBaby, holdSwing: m.IsBaby, swingSound: registry.SoundEntityDolphinAttack}, 6, GoalMove | GoalLook, goalEveryTick},
+		{&dolphinPlayGoal{m: m}, 8, GoalMove, goalAlternateTicks}, {&dolphinRideGoal{m: m, boat: true}, 8, 0, goalAlternateTicks}, {&dolphinRideGoal{m: m}, 8, 0, goalAlternateTicks},
+		{&avoidGoal{m: m, active: func() bool { return true }, maxDist: 8, walk: 1, sprint: 1, mobs: []MobType{TypeGuardian, TypeElderGuardian}}, 9, GoalMove, goalAlternateTicks},
 	}
 }
 
@@ -98,14 +98,11 @@ func (m *Mob) dolphinMoveControl(w World) {
 // breathAirGoal is BreathAirGoal, which cannot be interrupted until refilled.
 type breathAirGoal struct{ m *Mob }
 
-func (g *breathAirGoal) Priority() int                   { return 0 }
-func (g *breathAirGoal) Flags() GoalFlags                { return GoalMove | GoalLook }
 func (g *breathAirGoal) Uninterruptible() bool           { return true }
 func (g *breathAirGoal) CanStart(*tickView) bool         { return g.m.AirSupply < 140 }
 func (g *breathAirGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 func (g *breathAirGoal) Start(t *tickView)               { g.m.stopSeeking(); g.findAir(t.w) }
 func (g *breathAirGoal) Stop(*tickView)                  {}
-func (g *breathAirGoal) RequiresEveryTick() bool         { return true }
 func (g *breathAirGoal) Tick(t *tickView) {
 	m := g.m
 	g.findAir(t.w)
@@ -135,8 +132,6 @@ search:
 // tryFindWaterGoal is TryFindWaterGoal's direct move-control request on land.
 type tryFindWaterGoal struct{ m *Mob }
 
-func (g *tryFindWaterGoal) Priority() int    { return 0 }
-func (g *tryFindWaterGoal) Flags() GoalFlags { return 0 }
 func (g *tryFindWaterGoal) CanStart(t *tickView) bool {
 	at := g.m.cell()
 	return g.m.OnGround && !rules.IsWater(t.w.BlockAt(at.X, at.Y, at.Z))
@@ -156,9 +151,8 @@ func (g *tryFindWaterGoal) Start(t *tickView) {
 		}
 	}
 }
-func (g *tryFindWaterGoal) Tick(*tickView)          {}
-func (g *tryFindWaterGoal) Stop(*tickView)          {}
-func (g *tryFindWaterGoal) RequiresEveryTick() bool { return false }
+func (g *tryFindWaterGoal) Tick(*tickView) {}
+func (g *tryFindWaterGoal) Stop(*tickView) {}
 
 func dolphinSpawnOk(w SpawnWorld, x, y, z int32) bool {
 	// vanilla: AgeableWaterCreature.checkSurfaceAgeableWaterCreatureSpawnRules

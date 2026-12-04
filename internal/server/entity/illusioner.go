@@ -42,22 +42,22 @@ func init() {
 
 // illusionerGoals wires Illusioner.registerGoals in priority order across both
 // selectors.
-func illusionerGoals(m *Mob) []Goal {
-	return withRaidGoals(m, []Goal{
+func illusionerGoals(m *Mob) []goalEntry {
+	return withRaidGoals(m, []goalEntry{
 		newFloatGoal(m),
-		&hurtByGoal{m: m, priority: 1, alertOthers: true, ignore: isRaiderType},
-		&castingSpellGoal{m: m},
-		newObtainBannerGoal(m),
-		&nearestTargetGoal{m: m, priority: 2, memory: evokerMemory},
-		newCreakingAvoidGoal(m, 3, evokerAvoidRun, 1.2),
-		&mobTargetGoal{m: m, priority: 3, unsighted: true, memory: evokerMemory, kinds: abstractVillagerKinds, matches: illagerVillagerTarget},
-		&mobTargetGoal{m: m, priority: 3, unsighted: true, memory: evokerMemory, kinds: ironGolemKinds},
-		&spellGoal{m: m, priority: 4, spell: mirrorSpell{}},
-		&spellGoal{m: m, priority: 5, spell: &blindnessSpell{}},
-		&rangedAttackGoal{m: m, priority: 6, walk: illusionerBowWalk},
-		&randomStroll{m: m, priority: 8, pace: 0.6},
-		&lookAtPlayer{m: m, priority: 9, reach: 3, chance: 1},
-		&lookAtMob{m: m, priority: 10},
+		{&hurtByGoal{m: m, alertOthers: true, ignore: isRaiderType}, 1, GoalTarget, goalAlternateTicks},
+		{&castingSpellGoal{m: m}, 1, GoalMove | GoalLook, goalAlternateTicks},
+		{newObtainBannerGoal(m), 1, GoalMove, goalAlternateTicks},
+		{&nearestTargetGoal{m: m, memory: evokerMemory}, 2, GoalTarget, goalAlternateTicks},
+		{newCreakingAvoidGoal(m, evokerAvoidRun, 1.2), 3, GoalMove, goalAlternateTicks},
+		{&mobTargetGoal{m: m, unsighted: true, memory: evokerMemory, kinds: abstractVillagerKinds, matches: illagerVillagerTarget}, 3, GoalTarget, goalAlternateTicks},
+		{&mobTargetGoal{m: m, unsighted: true, memory: evokerMemory, kinds: ironGolemKinds}, 3, GoalTarget, goalAlternateTicks},
+		{&spellGoal{m: m, spell: mirrorSpell{}}, 4, 0, goalAlternateTicks},
+		{&spellGoal{m: m, spell: &blindnessSpell{}}, 5, 0, goalAlternateTicks},
+		{&rangedAttackGoal{m: m, walk: illusionerBowWalk}, 6, GoalMove | GoalLook, goalEveryTick},
+		{&randomStroll{m: m, pace: 0.6}, 8, GoalMove, goalAlternateTicks},
+		{&lookAtPlayer{m: m, reach: 3, chance: 1}, 9, GoalLook, goalBrainTicks},
+		{&lookAtMob{m: m}, 10, GoalLook, goalAlternateTicks},
 	})
 }
 

@@ -18,19 +18,19 @@ const (
 	piglinAlertMax = 6 * 20
 )
 
-func piglinGoals(m *Mob) []Goal {
-	return []Goal{
-		newZombieBreakDoorGoal(m),
-		&hurtByGoal{m: m, priority: priorityHurtBy, alertOthers: true},
-		&nearestTargetGoal{m: m, priority: priorityNearest, accept: func(t *tickView, p *Player) bool {
+func piglinGoals(m *Mob) []goalEntry {
+	return []goalEntry{
+		{newZombieBreakDoorGoal(m), 1, 0, goalEveryTick},
+		{&hurtByGoal{m: m, alertOthers: true}, priorityHurtBy, GoalTarget, goalAlternateTicks},
+		{&nearestTargetGoal{m: m, accept: func(t *tickView, p *Player) bool {
 			return m.angryAt(t.w, p)
-		}},
-		&meleeAttackGoal{m: m, priority: priorityNearest},
-		newZombieAttackTurtleEggGoal(m),
-		&resetAngerGoal{m: m, alertSame: true},
-		&randomStroll{m: m, priority: hostileStroll},
-		&lookAtPlayer{m: m, priority: hostileLookAt},
-		&randomLookAround{m: m, priority: hostileLookAround},
+		}}, priorityNearest, GoalTarget, goalAlternateTicks},
+		{&meleeAttackGoal{m: m}, priorityNearest, GoalMove | GoalLook, goalEveryTick},
+		{newZombieAttackTurtleEggGoal(m), 4, GoalMove | GoalJump, goalEveryTick},
+		{&resetAngerGoal{m: m, alertSame: true}, 4, 0, goalAlternateTicks},
+		{&randomStroll{m: m}, hostileStroll, GoalMove, goalAlternateTicks},
+		{&lookAtPlayer{m: m}, hostileLookAt, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, hostileLookAround, GoalMove | GoalLook, goalEveryTick},
 	}
 }
 

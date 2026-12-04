@@ -49,15 +49,15 @@ func (m *Mob) finalizePillager(local rules.LocalDifficulty) {
 	}
 }
 
-func pillagerGoals(m *Mob) []Goal {
-	goals := append([]Goal{newFloatGoal(m), newCreakingAvoidGoal(m, 1, illagerCreakingWalk, illagerCreakingSprint),
-		newObtainBannerGoal(m)}, illagerTargets(m, true)...)
+func pillagerGoals(m *Mob) []goalEntry {
+	goals := append([]goalEntry{newFloatGoal(m), {newCreakingAvoidGoal(m, illagerCreakingWalk, illagerCreakingSprint), 1, GoalMove, goalAlternateTicks},
+		{newObtainBannerGoal(m), 1, GoalMove, goalAlternateTicks}}, illagerTargets(m, true)...)
 	return withRaidGoals(m, append(goals,
-		&holdGroundGoal{m: m, priority: 2},
-		&crossbowAttackGoal{m: m, priority: 3},
-		&randomStroll{m: m, priority: 8, pace: 0.6},
-		&lookAtPlayer{m: m, priority: 9, reach: 15, chance: 1},
-		&lookAtMob{m: m, priority: 10, reach: 15},
+		goalEntry{&holdGroundGoal{m: m}, 2, GoalMove | GoalLook, goalEveryTick},
+		goalEntry{&crossbowAttackGoal{m: m}, 3, GoalMove | GoalLook, goalEveryTick},
+		goalEntry{&randomStroll{m: m, pace: 0.6}, 8, GoalMove, goalAlternateTicks},
+		goalEntry{&lookAtPlayer{m: m, reach: 15, chance: 1}, 9, GoalLook, goalBrainTicks},
+		goalEntry{&lookAtMob{m: m, reach: 15}, 10, GoalLook, goalAlternateTicks},
 	))
 }
 
@@ -72,7 +72,6 @@ const (
 
 type crossbowAttackGoal struct {
 	m          *Mob
-	priority   int
 	state      crossbowState
 	seeTime    int
 	attackWait int
@@ -80,9 +79,6 @@ type crossbowAttackGoal struct {
 	chargeSlot int
 	drawn      int
 }
-
-func (g *crossbowAttackGoal) Priority() int    { return g.priority }
-func (g *crossbowAttackGoal) Flags() GoalFlags { return GoalMove | GoalLook }
 
 func (g *crossbowAttackGoal) holdsCrossbow() bool {
 	return isHeldWeapon(g.m.MainHand, registry.ItemCrossbow) || isHeldWeapon(g.m.OffHand, registry.ItemCrossbow)
@@ -121,8 +117,6 @@ func (g *crossbowAttackGoal) cancelCharge() {
 		m.SetEquipment(g.chargeSlot, stack)
 	}
 }
-
-func (g *crossbowAttackGoal) RequiresEveryTick() bool { return true }
 
 func (g *crossbowAttackGoal) Tick(t *tickView) {
 	m := g.m

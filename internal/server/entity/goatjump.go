@@ -351,9 +351,6 @@ func (m *Mob) midJumpStep(t *tickView) {
 // vanilla: LookAtTargetSink
 type goatLookGoal struct{ m *Mob }
 
-func (g *goatLookGoal) Priority() int           { return priorityLookAt }
-func (g *goatLookGoal) Flags() GoalFlags        { return GoalLook }
-func (g *goatLookGoal) RequiresEveryTick() bool { return true }
 func (g *goatLookGoal) CanStart(t *tickView) bool {
 	return g.m.Goat.look.target != 0 && g.player(t) != nil
 }
@@ -405,15 +402,6 @@ type goatJumpGoal struct {
 
 // goatJumpPriority puts the jump behind the ram and ahead of the stroll.
 const goatJumpPriority = goatRamPriority + 1
-
-func (g *goatJumpGoal) Priority() int {
-	if g.m.Type == TypeFrog {
-		return priorityBreed // the LONG_JUMP activity sits under tongue and lay spawn
-	}
-	return goatJumpPriority
-}
-func (g *goatJumpGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *goatJumpGoal) RequiresEveryTick() bool { return true }
 
 // CanStart is the LONG_JUMP activity's memory requirements and
 // checkExtraStartConditions, whose failure costs half a cooldown.

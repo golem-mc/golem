@@ -8,9 +8,6 @@ import (
 
 type restrictSunGoal struct{ m *Mob }
 
-func (g *restrictSunGoal) Priority() int    { return priorityRestrictSun }
-func (g *restrictSunGoal) Flags() GoalFlags { return 0 }
-
 func (g *restrictSunGoal) CanStart(t *tickView) bool {
 	return t.w.BrightOutside() && g.m.Worn[wornHead].Empty()
 }
@@ -25,17 +22,12 @@ func (g *restrictSunGoal) Tick(*tickView) {}
 
 func (g *restrictSunGoal) Stop(*tickView) { g.m.navOf().nav.avoidSun = false }
 
-func (g *restrictSunGoal) RequiresEveryTick() bool { return false }
-
 type fleeSunGoal struct {
 	m                         *Mob
 	wantedX, wantedY, wantedZ float64
 }
 
 const fleeSunPace = 1.0
-
-func (g *fleeSunGoal) Priority() int    { return priorityFleeSun }
-func (g *fleeSunGoal) Flags() GoalFlags { return GoalMove }
 
 func (g *fleeSunGoal) CanStart(t *tickView) bool {
 	if g.m.TargetID != 0 {
@@ -67,8 +59,6 @@ func (g *fleeSunGoal) ShouldContinue(*tickView) bool {
 func (g *fleeSunGoal) Tick(*tickView) {}
 
 func (g *fleeSunGoal) Stop(*tickView) {}
-
-func (g *fleeSunGoal) RequiresEveryTick() bool { return false }
 
 func (g *fleeSunGoal) findHidePos(w World) bool {
 	feet := g.m.cell()

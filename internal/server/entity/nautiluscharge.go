@@ -22,8 +22,6 @@ func (g *nautilusChargeGoal) speed() float64 {
 	return 0.6
 }
 
-func (g *nautilusChargeGoal) Priority() int    { return 3 }
-func (g *nautilusChargeGoal) Flags() GoalFlags { return GoalMove | GoalLook }
 func (g *nautilusChargeGoal) CanStart(t *tickView) bool {
 	m, n := g.m, &g.m.nautilus
 	if m.Tamable.Tame || m.IsBaby() || !m.InWater() || m.IsInLove() || n.chargeCooldown > 0 {
@@ -118,4 +116,3 @@ func (g *nautilusChargeGoal) Stop(*tickView) {
 	g.m.nautilus.chargeCooldown = 80
 	g.m.SetMetadataTargetID(0)
 }
-func (g *nautilusChargeGoal) RequiresEveryTick() bool { return true }

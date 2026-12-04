@@ -20,10 +20,6 @@ type moveThroughVillage struct {
 	visited []Waypoint
 }
 
-func (g *moveThroughVillage) Priority() int           { return moveVillagePriority }
-func (g *moveThroughVillage) Flags() GoalFlags        { return GoalMove }
-func (g *moveThroughVillage) RequiresEveryTick() bool { return false }
-
 func (g *moveThroughVillage) nearestFresh(x, y, z int32) (Waypoint, bool) {
 	pois := g.m.Village.POIs(func(k rules.POIKind) bool { return k != rules.POINone }, x, y, z, moveVillageFind)
 	i := slices.IndexFunc(pois, func(p Waypoint) bool {

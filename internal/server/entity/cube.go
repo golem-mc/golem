@@ -105,23 +105,29 @@ func (m *Mob) SetSpawnSize(special float32) {
 
 // cubeGoals is AbstractCubeMob.registerGoals with the slime's and the
 // magma cube's own attack and target goals.
-func cubeGoals(m *Mob) []Goal {
+func cubeGoals(m *Mob) []goalEntry {
 	// vanilla: AbstractCubeMob.registerGoals enables navigation floating
 	m.canFloat = true
 	if m.Type == TypeSulfurCube {
-		return []Goal{&cubeFloatGoal{m: m}, &temptGoal{m: m, priority: 2, reach: 8, stopAt: 1}, &sulfurSearchGoal{m: m}, &cubeRandomDirectionGoal{m: m}, &cubeKeepJumpingGoal{m: m}}
+		return []goalEntry{
+			{&cubeFloatGoal{m: m}, 1, GoalJump | GoalMove, goalEveryTick},
+			{&temptGoal{m: m, reach: 8, stopAt: 1}, 2, dynamicGoalFlags, goalAlternateTicks},
+			{&sulfurSearchGoal{m: m}, 3, GoalLook, goalAlternateTicks},
+			{&cubeRandomDirectionGoal{m: m}, 4, GoalLook, goalAlternateTicks},
+			{&cubeKeepJumpingGoal{m: m}, 5, GoalJump | GoalMove, goalAlternateTicks},
+		}
 	}
-	return []Goal{
-		&cubeFloatGoal{m: m},
+	return []goalEntry{
+		{&cubeFloatGoal{m: m}, 1, GoalJump | GoalMove, goalEveryTick},
 		// vanilla: NearestAttackableTargetGoal(Player, 10, true, false,
 		// within four blocks up or down)
-		&nearestTargetGoal{m: m, priority: 1, accept: func(_ *tickView, p *Player) bool {
+		{&nearestTargetGoal{m: m, accept: func(_ *tickView, p *Player) bool {
 			return math.Abs(p.Y-m.Y) <= 4
-		}},
-		&cubeAttackGoal{m: m},
-		&mobTargetGoal{m: m, priority: 3, victim: TypeIronGolem},
-		&cubeRandomDirectionGoal{m: m},
-		&cubeKeepJumpingGoal{m: m},
+		}}, 1, GoalTarget, goalAlternateTicks},
+		{&cubeAttackGoal{m: m}, 2, GoalLook, goalEveryTick},
+		{&mobTargetGoal{m: m, victim: TypeIronGolem}, 3, GoalTarget, goalAlternateTicks},
+		{&cubeRandomDirectionGoal{m: m}, 4, GoalLook, goalAlternateTicks},
+		{&cubeKeepJumpingGoal{m: m}, 5, GoalJump | GoalMove, goalAlternateTicks},
 	}
 }
 
@@ -129,15 +135,12 @@ func cubeGoals(m *Mob) []Goal {
 // five and the wanted movement of 1.2.
 type cubeFloatGoal struct{ m *Mob }
 
-func (g *cubeFloatGoal) Priority() int    { return 1 }
-func (g *cubeFloatGoal) Flags() GoalFlags { return GoalJump | GoalMove }
 func (g *cubeFloatGoal) CanStart(*tickView) bool {
 	return g.m.InWater() || g.m.InLava()
 }
 func (g *cubeFloatGoal) Start(*tickView)                 {}
 func (g *cubeFloatGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 func (g *cubeFloatGoal) Stop(*tickView)                  {}
-func (g *cubeFloatGoal) RequiresEveryTick() bool         { return true }
 func (g *cubeFloatGoal) Tick(*tickView) {
 	if g.m.Rand.Float32() < 0.8 {
 		g.m.jump = true
@@ -153,8 +156,6 @@ type cubeAttackGoal struct {
 	growTired int
 }
 
-func (g *cubeAttackGoal) Priority() int    { return 2 }
-func (g *cubeAttackGoal) Flags() GoalFlags { return GoalLook }
 func (g *cubeAttackGoal) CanStart(t *tickView) bool {
 	return g.m.targetIn(t) != nil
 }
@@ -166,8 +167,7 @@ func (g *cubeAttackGoal) ShouldContinue(t *tickView) bool {
 	g.growTired--
 	return g.growTired > 0
 }
-func (g *cubeAttackGoal) Stop(*tickView)          {}
-func (g *cubeAttackGoal) RequiresEveryTick() bool { return true }
+func (g *cubeAttackGoal) Stop(*tickView) {}
 func (g *cubeAttackGoal) Tick(t *tickView) {
 	if p := g.m.targetIn(t); p != nil {
 		// vanilla: Entity.lookAt(target, 10, 10), which turns the body
@@ -184,15 +184,12 @@ type cubeRandomDirectionGoal struct {
 	next   int
 }
 
-func (g *cubeRandomDirectionGoal) Priority() int    { return 4 }
-func (g *cubeRandomDirectionGoal) Flags() GoalFlags { return GoalLook }
 func (g *cubeRandomDirectionGoal) CanStart(*tickView) bool {
 	return g.m.TargetID == 0 && (g.m.OnGround || g.m.InWater() || g.m.InLava())
 }
 func (g *cubeRandomDirectionGoal) Start(*tickView)                 {}
 func (g *cubeRandomDirectionGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 func (g *cubeRandomDirectionGoal) Stop(*tickView)                  {}
-func (g *cubeRandomDirectionGoal) RequiresEveryTick() bool         { return false }
 func (g *cubeRandomDirectionGoal) Tick(*tickView) {
 	g.next--
 	if g.next <= 0 {
@@ -206,13 +203,10 @@ func (g *cubeRandomDirectionGoal) Tick(*tickView) {
 // one, always.
 type cubeKeepJumpingGoal struct{ m *Mob }
 
-func (g *cubeKeepJumpingGoal) Priority() int                 { return 5 }
-func (g *cubeKeepJumpingGoal) Flags() GoalFlags              { return GoalJump | GoalMove }
 func (g *cubeKeepJumpingGoal) CanStart(*tickView) bool       { return true }
 func (g *cubeKeepJumpingGoal) Start(*tickView)               {}
 func (g *cubeKeepJumpingGoal) ShouldContinue(*tickView) bool { return true }
 func (g *cubeKeepJumpingGoal) Stop(*tickView)                {}
-func (g *cubeKeepJumpingGoal) RequiresEveryTick() bool       { return false }
 func (g *cubeKeepJumpingGoal) Tick(*tickView) {
 	// Steering goals can stop movement before this lower-priority default runs.
 	if !g.m.cube.wanted {

@@ -171,16 +171,16 @@ func (m *Mob) parrotMoveStep(t *tickView, events []MobEvent) []MobEvent {
 	return events
 }
 
-func parrotGoals(m *Mob) []Goal {
-	return []Goal{
+func parrotGoals(m *Mob) []goalEntry {
+	return []goalEntry{
 		newFloatGoal(m),
-		&panicGoal{m: m, tame: true, pace: 1.25},
-		&lookAtPlayer{m: m, priority: 1},
-		&sitGoal{m: m},
-		&followOwnerGoal{m: m, priority: 2, start: 5, stop: 1},
-		&randomStroll{m: m, priority: 2, pick: m.parrotWanderPos},
-		&followMobGoal{m: m},
-		&landOnShoulderGoal{m: m},
+		{&panicGoal{m: m, tame: true, pace: 1.25}, priorityPanic, GoalMove, goalBrainTicks},
+		{&lookAtPlayer{m: m}, 1, GoalLook, goalBrainTicks},
+		{&sitGoal{m: m}, wolfPrioritySit, GoalMove | GoalJump, goalAlternateTicks},
+		{&followOwnerGoal{m: m, start: 5, stop: 1}, 2, GoalMove | GoalLook, goalAlternateTicks},
+		{&randomStroll{m: m, pick: m.parrotWanderPos}, 2, GoalMove, goalAlternateTicks},
+		{&followMobGoal{m: m}, parrotPriorityFollowMob, GoalMove | GoalLook, goalAlternateTicks},
+		{&landOnShoulderGoal{m: m}, parrotPriorityShoulder, 0, goalAlternateTicks},
 	}
 }
 
@@ -240,9 +240,6 @@ type followMobGoal struct {
 	recalc int
 }
 
-func (g *followMobGoal) Priority() int    { return parrotPriorityFollowMob }
-func (g *followMobGoal) Flags() GoalFlags { return GoalMove | GoalLook }
-
 func (g *followMobGoal) CanStart(t *tickView) bool {
 	for _, o := range t.others {
 		if o.Type != g.m.Type && !o.hasEffect(mobEffectInvisibility) && o.Alive() && boxesWithin(g.m, o, parrotFollowArea) {
@@ -287,13 +284,9 @@ func (g *followMobGoal) Stop(*tickView) {
 	g.target, g.m.nav.waterFree = nil, false
 	g.m.stopSeeking()
 }
-func (g *followMobGoal) RequiresEveryTick() bool { return false }
 
 type landOnShoulderGoal struct{ m *Mob }
 
-func (g *landOnShoulderGoal) Priority() int                   { return parrotPriorityShoulder }
-func (g *landOnShoulderGoal) Flags() GoalFlags                { return 0 }
-func (g *landOnShoulderGoal) RequiresEveryTick() bool         { return false }
 func (g *landOnShoulderGoal) Start(*tickView)                 {}
 func (g *landOnShoulderGoal) Stop(*tickView)                  {}
 func (g *landOnShoulderGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }

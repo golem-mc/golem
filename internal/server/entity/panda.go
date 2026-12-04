@@ -111,30 +111,30 @@ const (
 	pandaPriorityRoll   = 12
 )
 
-func pandaGoals(m *Mob) []Goal {
-	avoid := func(monsters bool, dist float64) Goal {
-		return &avoidGoal{m: m, priority: pandaPriorityAvoid, maxDist: dist, walk: 2, sprint: 2, monsters: monsters,
-			active: func() bool { return m.pandaVariant() == GeneWorried && m.pandaCanAct() }}
+func pandaGoals(m *Mob) []goalEntry {
+	avoid := func(monsters bool, dist float64) goalEntry {
+		return goalEntry{&avoidGoal{m: m, maxDist: dist, walk: 2, sprint: 2, monsters: monsters,
+			active: func() bool { return m.pandaVariant() == GeneWorried && m.pandaCanAct() }}, pandaPriorityAvoid, GoalMove, goalAlternateTicks}
 	}
-	return []Goal{newFloatGoal(m),
-		&gatedGoal{Goal: &panicGoal{m: m, pace: 2, causes: panicEnvironmentalCauses}, enabled: m.pandaNotSitting},
-		&hurtByGoal{m: m, priority: 1, alertOthers: true,
+	return []goalEntry{newFloatGoal(m),
+		{&gatedGoal{Goal: &panicGoal{m: m, pace: 2, causes: panicEnvironmentalCauses}, enabled: m.pandaNotSitting}, priorityPanic, GoalMove | dynamicGoalFlags, goalBrainTicks},
+		{&hurtByGoal{m: m, alertOthers: true,
 			alertTo: func(o *Mob) bool { return o.Type == TypePanda && o.pandaVariant() == GeneAggressive },
-			drop:    func() bool { return m.panda.gotBamboo || m.panda.didBite }},
-		&breedGoal{m: m, priority: 2},
-		&meleeAttackGoal{m: m, priority: pandaPriorityAttack, followUnseen: true, pace: float64(float32(1.2)),
+			drop:    func() bool { return m.panda.gotBamboo || m.panda.didBite }}, 1, GoalTarget, goalAlternateTicks},
+		{&breedGoal{m: m}, 2, GoalMove | GoalLook, goalAlternateTicks},
+		{&meleeAttackGoal{m: m, followUnseen: true, pace: float64(float32(1.2)),
 			swingSound: registry.SoundEntityPandaBite, refuse: func() bool { return !m.pandaCanAct() },
-			onSwing: func() { m.panda.didBite = m.pandaVariant() != GeneAggressive }},
-		&temptGoal{m: m, priority: 4},
+			onSwing: func() { m.panda.didBite = m.pandaVariant() != GeneAggressive }}, pandaPriorityAttack, GoalMove | GoalLook, goalEveryTick},
+		{&temptGoal{m: m}, 4, dynamicGoalFlags, goalAlternateTicks},
 		avoid(false, 8), avoid(true, 4),
-		&pandaSitGoal{m: m},
-		&pandaLieGoal{m: m},
-		&pandaSneezeGoal{pandaGoalBase{m}},
-		&gatedGoal{Goal: &lookAtPlayer{m: m, priority: 9, reach: 6}, enabled: m.pandaCanAct},
-		&randomLookAround{m: m, priority: 10},
-		&pandaRollGoal{pandaGoalBase{m}},
-		&followParentGoal{m: m, priority: 13},
-		&randomStroll{m: m, priority: 14}}
+		{&pandaSitGoal{m: m}, pandaPrioritySit, GoalMove, goalAlternateTicks},
+		{&pandaLieGoal{m: m}, pandaPriorityLie, 0, goalAlternateTicks},
+		{&pandaSneezeGoal{pandaGoalBase{m}}, pandaPrioritySneeze, 0, goalAlternateTicks},
+		{&gatedGoal{Goal: &lookAtPlayer{m: m, reach: 6}, enabled: m.pandaCanAct}, 9, GoalLook | dynamicGoalFlags, goalBrainTicks},
+		{&randomLookAround{m: m}, 10, GoalMove | GoalLook, goalEveryTick},
+		{&pandaRollGoal{pandaGoalBase{m}}, pandaPriorityRoll, GoalMove | GoalLook | GoalJump, goalAlternateTicks},
+		{&followParentGoal{m: m}, 13, 0, goalAlternateTicks},
+		{&randomStroll{m: m}, 14, GoalMove, goalAlternateTicks}}
 }
 
 func (m *Mob) PandaMainGene() PandaGene   { return m.panda.main }

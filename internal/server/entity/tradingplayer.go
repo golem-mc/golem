@@ -11,10 +11,7 @@ type tradingPlayerGoal struct {
 	trader bool
 }
 
-func (g *tradingPlayerGoal) Priority() int           { return priorityPanic }
-func (g *tradingPlayerGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *tradingPlayerGoal) RequiresEveryTick() bool { return true }
-func (g *tradingPlayerGoal) Start(*tickView)         {}
+func (g *tradingPlayerGoal) Start(*tickView) {}
 
 func (g *tradingPlayerGoal) Stop(*tickView) {
 	if g.trader {

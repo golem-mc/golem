@@ -244,7 +244,7 @@ func burnsWithin(w testWorld, z *Mob, ticks int) bool {
 func leapGoal(t *testing.T, m *Mob) *leapAtTargetGoal {
 	t.Helper()
 	for _, g := range m.ai.goals {
-		if l, ok := g.(*leapAtTargetGoal); ok {
+		if l, ok := g.Goal.(*leapAtTargetGoal); ok {
 			return l
 		}
 	}

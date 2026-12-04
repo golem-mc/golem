@@ -58,13 +58,8 @@ func (m *Mob) chargeSpeedModifier() float64 {
 }
 
 type spearGoal struct {
-	m        *Mob
-	priority int
+	m *Mob
 }
-
-func (g *spearGoal) Priority() int           { return g.priority }
-func (g *spearGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *spearGoal) RequiresEveryTick() bool { return true }
 
 func (g *spearGoal) CanStart(t *tickView) bool {
 	return g.m.holdsSpear() && g.m.targetIn(t) != nil

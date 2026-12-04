@@ -122,35 +122,35 @@ const (
 	wolfPriorityHurtBy = 3
 )
 
-func wolfGoals(m *Mob) []Goal {
-	return []Goal{
+func wolfGoals(m *Mob) []goalEntry {
+	return []goalEntry{
 		newFloatGoal(m),
-		&panicGoal{m: m, tame: true, pace: wolfPanicPace, causes: panicEnvironmentalCauses},
-		&ownerTargetGoal{m: m, priority: wolfPriorityOwnerHurtBy, byAttacker: true},
-		&ownerTargetGoal{m: m, priority: wolfPriorityOwnerHurt},
-		&sitGoal{m: m},
-		&hurtByGoal{m: m, priority: wolfPriorityHurtBy, alertOthers: true},
-		newWolfAvoidGoal(m),
-		&leapAtTargetGoal{m: m, priority: wolfPriorityLeap},
-		&nearestTargetGoal{m: m, priority: 4, accept: func(t *tickView, p *Player) bool { return m.angryAt(t.w, p) }},
-		&meleeAttackGoal{m: m, priority: wolfPriorityMelee, followUnseen: true},
-		&mobTargetGoal{m: m, priority: 5, wildOnly: true, unsighted: true, kinds: wolfPreyKinds},
-		&followOwnerGoal{m: m},
-		&mobTargetGoal{m: m, priority: 6, wildOnly: true, unsighted: true, kinds: babyTurtleKinds, matches: isBabyTurtleAshore},
-		&breedGoal{m: m, priority: wolfPriorityBreed},
-		&mobTargetGoal{m: m, priority: 7, unsighted: true, kinds: skeletonKinds},
-		&randomStroll{m: m, priority: wolfPriorityStroll},
-		&resetAngerGoal{m: m, alertSame: true, priority: 8},
-		&begGoal{m: m},
-		&lookAtPlayer{m: m, priority: wolfPriorityLook},
-		&randomLookAround{m: m, priority: wolfPriorityLook},
+		{&panicGoal{m: m, tame: true, pace: wolfPanicPace, causes: panicEnvironmentalCauses}, priorityPanic, GoalMove, goalBrainTicks},
+		{&ownerTargetGoal{m: m, byAttacker: true}, wolfPriorityOwnerHurtBy, GoalTarget, goalAlternateTicks},
+		{&ownerTargetGoal{m: m}, wolfPriorityOwnerHurt, GoalTarget, goalAlternateTicks},
+		{&sitGoal{m: m}, wolfPrioritySit, GoalMove | GoalJump, goalAlternateTicks},
+		{&hurtByGoal{m: m, alertOthers: true}, wolfPriorityHurtBy, GoalTarget, goalAlternateTicks},
+		{newWolfAvoidGoal(m), wolfPriorityAvoid, GoalMove, goalAlternateTicks},
+		{&leapAtTargetGoal{m: m}, wolfPriorityLeap, GoalJump | GoalMove, goalAlternateTicks},
+		{&nearestTargetGoal{m: m, accept: func(t *tickView, p *Player) bool { return m.angryAt(t.w, p) }}, 4, GoalTarget, goalAlternateTicks},
+		{&meleeAttackGoal{m: m, followUnseen: true}, wolfPriorityMelee, GoalMove | GoalLook, goalEveryTick},
+		{&mobTargetGoal{m: m, wildOnly: true, unsighted: true, kinds: wolfPreyKinds}, 5, GoalTarget, goalAlternateTicks},
+		{&followOwnerGoal{m: m}, wolfPriorityFollowOwner, GoalMove | GoalLook, goalAlternateTicks},
+		{&mobTargetGoal{m: m, wildOnly: true, unsighted: true, kinds: babyTurtleKinds, matches: isBabyTurtleAshore}, 6, GoalTarget, goalAlternateTicks},
+		{&breedGoal{m: m}, wolfPriorityBreed, GoalMove | GoalLook, goalAlternateTicks},
+		{&mobTargetGoal{m: m, unsighted: true, kinds: skeletonKinds}, 7, GoalTarget, goalAlternateTicks},
+		{&randomStroll{m: m}, wolfPriorityStroll, GoalMove, goalAlternateTicks},
+		{&resetAngerGoal{m: m, alertSame: true}, 8, 0, goalAlternateTicks},
+		{&begGoal{m: m}, 9, GoalLook, goalAlternateTicks},
+		{&lookAtPlayer{m: m}, wolfPriorityLook, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, wolfPriorityLook, GoalMove | GoalLook, goalEveryTick},
 	}
 }
 
 type wolfAvoidGoal struct{ avoidGoal }
 
 func newWolfAvoidGoal(m *Mob) *wolfAvoidGoal {
-	g := &wolfAvoidGoal{avoidGoal{m: m, priority: wolfPriorityAvoid,
+	g := &wolfAvoidGoal{avoidGoal{m: m,
 		active: func() bool { return true }, maxDist: 24, walk: 1.5, sprint: 1.5,
 		mobs: []MobType{TypeLlama, TypeTraderLlama}}}
 	g.canFlee = g.avoidLlama
