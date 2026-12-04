@@ -189,11 +189,11 @@ func stackComponentsMap(stack protocol.ItemStack) nbt.Compound {
 		// default glint standing.
 		components["minecraft:enchantment_glint_override"] = protocol.BoolTag(stack.GlintOverride == protocol.GlintShown)
 	}
-	if stack.Lock != nil {
+	if lock := LockTag(stack.Lock); lock != nil {
 		if components == nil {
 			components = nbt.Compound{}
 		}
-		components["minecraft:lock"] = LockTag(stack.Lock)
+		components["minecraft:lock"] = lock
 	}
 	if len(stack.DebugStick) > 0 {
 		if components == nil {

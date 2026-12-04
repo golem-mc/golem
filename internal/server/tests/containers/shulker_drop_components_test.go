@@ -59,3 +59,42 @@ func assertShulkerDropLock(t *testing.T, stack protocol.ItemStack) {
 		t.Errorf("drop lock = %v, want tripwire_hook", stack.Lock)
 	}
 }
+
+func TestUnlockedShulkerBoxDropsCanBeSaved(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Saver")
+	servertest.HoldTicks(t, srv)
+
+	for _, tc := range []struct {
+		name, pos, data, want string
+	}{
+		{"empty", "3 64 4", "", `{count: 1, id: "minecraft:white_shulker_box"}`},
+		{"filled", "7 64 4", `{Items:[{Slot:0b,id:"minecraft:stone",count:2}]}`, `{components: {"minecraft:container": [{item: {count: 2, id: "minecraft:stone"}, slot: 0}]}, count: 1, id: "minecraft:white_shulker_box"}`},
+	} {
+		if !t.Run(tc.name, func(t *testing.T) {
+			for _, block := range []string{"white_shulker_box" + tc.data, "air destroy"} {
+				line := "setblock " + tc.pos + " " + block
+				if out := srv.RunRconLine(line); len(out) != 1 || out[0].Translate != "commands.setblock.success" {
+					t.Fatalf("%q = %+v, want success", line, out)
+				}
+			}
+			servertest.RunTicks(t, srv, 1)
+
+			out := srv.RunRconLine("execute positioned " + tc.pos + " run data get entity @e[type=item,limit=1,sort=nearest] Item")
+			if len(out) != 1 || out[0].Translate != "commands.data.entity.query" || len(out[0].With) != 2 {
+				t.Fatalf("data get Item = %+v, want %s", out, tc.want)
+			}
+			if got := out[0].With[1].Plain(); got != tc.want {
+				t.Errorf("data get Item = %s, want %s", got, tc.want)
+			}
+
+			out = srv.RunRconLine("save-all flush")
+			if len(out) != 2 || out[1].Plain() != "Saved the game" {
+				t.Fatalf("save-all flush = %+v, want Saved the game", out)
+			}
+			servertest.RunTicks(t, srv, 3)
+		}) {
+			return
+		}
+	}
+}
