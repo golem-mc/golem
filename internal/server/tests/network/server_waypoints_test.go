@@ -427,22 +427,21 @@ func TestLocatorBarSettlesPairsWithOneOrTwoMovingPlayers(t *testing.T) {
 // sides where the move of the interval left them.
 func TestTheLocatorBarRuleTakesWaypointsOffAndBack(t *testing.T) {
 	t.Parallel()
-	_, connect := servertest.Start(t, servertest.BlockTestConfig(), servertest.OpsListing(t, "Op"))
-
-	op := connect().Join("Op")
+	srv, op := servertest.Join(t, servertest.BlockTestConfig(), "Op", servertest.OpsListing(t, "Op"))
 	op.Settle()
 
-	mover := connect().Join("Mover")
+	mover := servertest.DialServer(t, srv).Join("Mover")
 	moverID := protocol.OfflineUUID("Mover")
 	opID := protocol.OfflineUUID("Op")
-	moverStart := mover.LastTeleport
-	moverAt := blockOf(moverStart)
+	opStart, moverStart := op.LastTeleport, mover.LastTeleport
 
 	trackWaypoint(t, op, moverID, protocol.WaypointTrack)
 	trackWaypoint(t, mover, opID, protocol.WaypointTrack)
+	servertest.HoldTicks(t, srv)
 
 	op.ChatCommand("gamerule locator_bar false")
 	servertest.AwaitCommandFeedback(t, op, "commands.gamerule.set", "locator_bar", "false")
+	servertest.RunTicks(t, srv, 1)
 
 	// Both sides' waypoints fall away, the entry an untrack leaves naming
 	// no place at all.
@@ -456,19 +455,49 @@ func TestTheLocatorBarRuleTakesWaypointsOffAndBack(t *testing.T) {
 	}
 
 	// While the rule stands off, moves bring no waypoints back.
-	mover.MoveToGround(moverStart.X+2, moverStart.Y, moverStart.Z, true)
-	expectNoWaypoint(t, op, 500*time.Millisecond, moverID)
-	expectNoWaypoint(t, mover, 500*time.Millisecond, opID)
+	clients := []*servertest.Client{op, mover}
+	for _, c := range clients {
+		c.WatchWaypoints = true
+	}
+	const offTicks = 5
+	for tick := 1; tick <= offTicks; tick++ {
+		op.MoveToGround(opStart.X, opStart.Y, opStart.Z+float64(tick), true)
+		mover.MoveToGround(moverStart.X+float64(tick), moverStart.Y, moverStart.Z, true)
+		for _, c := range clients {
+			c.SettleKeeping()
+		}
+		servertest.RunTicks(t, srv, 1)
+		for i, c := range clients {
+			c.ReadTicks(srv, 0, func(id int32, data []byte) bool {
+				if id == protocol.IDPlayWaypoint {
+					t.Errorf("disabled tick %d, receiver %d got waypoint %+v", tick, i, parseWaypoint(t, data))
+				}
+				return false
+			})
+		}
+	}
 
 	op.ChatCommand("gamerule locator_bar true")
 	servertest.AwaitCommandFeedback(t, op, "commands.gamerule.set", "locator_bar", "true")
+	servertest.RunTicks(t, srv, 1)
 
-	wp = trackWaypoint(t, op, moverID, protocol.WaypointTrack)
-	if !wp.at(moverAt.x+2, moverAt.y, moverAt.z) {
-		t.Errorf("the re-track points at (%d, %d, %d), want where the move left the body (%d, %d, %d)",
-			wp.x, wp.y, wp.z, moverAt.x+2, moverAt.y, moverAt.z)
+	opAt, moverAt := blockOf(opStart), blockOf(moverStart)
+	opAt.z += offTicks
+	moverAt.x += offTicks
+	for _, check := range []struct {
+		receiver *servertest.Client
+		id       uuid.UUID
+		want     blockCell
+	}{
+		{op, moverID, moverAt},
+		{mover, opID, opAt},
+	} {
+		wp := trackWaypoint(t, check.receiver, check.id, protocol.WaypointTrack)
+		if wp.kind != protocol.WaypointTypeVec3i || !wp.at(check.want.x, check.want.y, check.want.z) {
+			t.Errorf("re-track for %s has form %d at (%d, %d, %d), want block position %+v",
+				check.id, wp.kind, wp.x, wp.y, wp.z, check.want)
+		}
 	}
-	trackWaypoint(t, mover, opID, protocol.WaypointTrack)
 }
 
 // TestAWaypointUntracksWhenItsPlayerCrossesDimensions checks the leaving: a

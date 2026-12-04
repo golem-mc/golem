@@ -41,3 +41,27 @@ func BenchmarkMobEffectChange(b *testing.B) {
 		m.RemoveEffect(registry.MobEffectHealthBoost)
 	}
 }
+
+func BenchmarkMobTravelEffects(b *testing.B) {
+	w := newTestWorld()
+	w.set(0, 63, 0, defaultState(b, "minecraft:stone"))
+	for _, tc := range []struct {
+		name string
+		ids  []int32
+	}{
+		{name: "bare"},
+		{name: "effects", ids: []int32{registry.MobEffectSpeed, registry.MobEffectHaste, registry.MobEffectResistance, registry.MobEffectNightVision}},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			cow := aimless(NewMob(TypeCow, 1, 0.5, 64, 0.5, 1))
+			for _, id := range tc.ids {
+				cow.AddEffect(effect.New(id, effect.Infinite, 0, false, true, true))
+			}
+			var scan contactScan
+			b.ReportAllocs()
+			for b.Loop() {
+				cow.step(w, &scan, nil)
+			}
+		})
+	}
+}

@@ -783,10 +783,10 @@ type Server struct {
 	// seatHosts carry the mobs seated on an armor stand or a mannequin, by the
 	// body's UUID; guarded by fixturesMu.
 	seatHosts map[uuid.UUID]*fixtureEntity
-	// hasFixtureRiders lets passenger lookups skip the fixture scan. Riders
-	// set it as they join a vehicle, and the seat pass clears it under fixturesMu.
-	hasFixtureRiders atomic.Bool
-	fixtureChunks    entity.ChunkIndex[*fixtureEntity]
+	// seatRiders are the extra passengers of any vehicle, in boarding order.
+	// Guarded by fixturesMu.
+	seatRiders    []*seatLink
+	fixtureChunks entity.ChunkIndex[*fixtureEntity]
 	// pistonPopulated has a kind's bit set while the kind may hold a body:
 	// set on registration, refreshed under the kind's lock by setPistonGrid.
 	// pushByPiston skips a kind whose bit is clear.

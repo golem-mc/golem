@@ -676,3 +676,80 @@ func TestBucketMobSpawnHeight(t *testing.T) {
 		t.Errorf("open trapdoor pufferfish spawn Y = %g, want 65", trapdoorY)
 	}
 }
+
+// vanilla: BucketItem.use, BucketItem.emptyContents, MobBucketItem.checkExtraContent
+func TestBucketMobFallbackPosition(t *testing.T) {
+	t.Parallel()
+	const name = "BucketTester"
+	srv, c := servertest.Join(t, servertest.MobTestConfig(), name)
+	servertest.HoldTicks(t, srv)
+	defer srv.HoldChunk(158, 155)()
+
+	stone := registry.BlockStone.DefaultState()
+	water := registry.BlockWater.DefaultState()
+	for _, tc := range []struct {
+		name         string
+		x            int32
+		target       uint16
+		pitch        float32
+		sneak        bool
+		wantY, wantZ float64
+	}{
+		{
+			name: "double slab", x: 158,
+			target: servertest.BlockStateWith(t, "minecraft:stone_slab", "type=double,waterlogged=false"),
+			pitch:  20, wantY: 141, wantZ: 155.5,
+		},
+		{
+			name: "stone", x: 157, target: stone,
+			pitch: 20, wantY: 140, wantZ: 154.5,
+		},
+		{
+			name: "sneak at a top slab", x: 156,
+			target: servertest.BlockStateWith(t, "minecraft:stone_slab", "type=top,waterlogged=false"),
+			pitch:  12, sneak: true, wantY: 141, wantZ: 155.5,
+		},
+	} {
+		c.Run(t, tc.name, func(t *testing.T) {
+			for z := int32(152); z <= 155; z++ {
+				if !srv.SetBlock(tc.x, 139, z, stone) {
+					t.Fatal("could not set the stone platform")
+				}
+			}
+			if !srv.SetBlock(tc.x, 140, 155, tc.target) {
+				t.Fatal("could not set the target block")
+			}
+
+			x := float64(tc.x) + 0.5
+			c.MoveTo(x, 140, 152.5, 0, tc.pitch)
+			c.SendSneak(tc.sneak)
+			srv.GiveSlot(name, player.HotbarSlot, protocol.ItemStack{ItemID: int32(registry.ItemCodBucket), Count: 1})
+			servertest.UseHeld(c, 0, tc.pitch)
+			var spawn servertest.CapturedEntity
+			spawned := c.ReadTicks(srv, 0, func(id int32, data []byte) bool {
+				if id != protocol.IDPlaySpawnEntity {
+					return false
+				}
+				kind, body, _, _ := servertest.ReadSpawnEntity(t, data)
+				if kind != int32(registry.EntityTypeCod) {
+					return false
+				}
+				spawn = body
+				return true
+			})
+
+			if got := srv.BlockAt(tc.x, 140, 154); got != water {
+				t.Errorf("block north of the target = %d, want water source %d", got, water)
+			}
+			if got := srv.BlockAt(tc.x, 140, 155); got != tc.target {
+				t.Errorf("clicked block = %d, want original state %d", got, tc.target)
+			}
+			if !spawned {
+				t.Fatal("pouring the cod bucket spawned no cod")
+			}
+			if spawn.X != x || spawn.Y != tc.wantY || spawn.Z != tc.wantZ {
+				t.Errorf("cod spawned at (%g, %g, %g), want (%g, %g, %g)", spawn.X, spawn.Y, spawn.Z, x, tc.wantY, tc.wantZ)
+			}
+		})
+	}
+}

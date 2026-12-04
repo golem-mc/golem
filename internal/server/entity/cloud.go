@@ -90,7 +90,7 @@ func (c *Cloud) Restore(age int, radius, radiusPerTick float32) {
 // vanilla: AreaEffectCloud.readAdditionalSaveData
 func (c *Cloud) Reload(age int, radius, radiusPerTick float32) {
 	c.TickCount = age
-	c.radius = radius
+	c.SetRadius(radius)
 	c.radiusPerTick = radiusPerTick
 }
 
@@ -100,6 +100,16 @@ func (c *Cloud) Waiting() bool { return c.waiting }
 
 // Radius is the reach the cloud's rain covers now.
 func (c *Cloud) Radius() float32 { return c.radius }
+
+// SetRadius clamps the cloud's radius. vanilla: AreaEffectCloud.setRadius
+func (c *Cloud) SetRadius(radius float32) {
+	if radius < 0 {
+		radius = 0
+	} else if radius > 32 {
+		radius = 32
+	}
+	c.radius = radius
+}
 
 // Box is the cloud's bounding box at its current radius.
 // vanilla: AreaEffectCloud.getDimensions
@@ -121,60 +131,59 @@ type CloudTarget struct {
 
 // Step advances the cloud one tick and applies its pass to targets.
 func (c *Cloud) Step(targets []CloudTarget) []CloudTarget {
-	if !c.Advance() {
+	radius, apply := c.Advance()
+	if !apply {
 		return nil
 	}
-	return c.Apply(targets)
+	return c.Apply(radius, targets)
 }
 
-// Advance runs the tick's expiry, wait and shrink (AreaEffectCloud.serverTick)
-// and reports whether this tick is one of the cloud's application passes
-// (every 5th tick after the wait, with effects): only then does Apply need
-// targets. Expiry or shrinking may end the cloud.
+// Advance ticks expiry, wait and radius, returning the working radius and
+// whether an application pass is due.
 // vanilla: AreaEffectCloud.serverTick
-func (c *Cloud) Advance() bool {
+func (c *Cloud) Advance() (radius float32, apply bool) {
 	c.TickCount++
 	if c.Duration != -1 && c.TickCount-c.WaitTime >= c.Duration {
 		c.Dead = true
-		return false
+		return 0, false
 	}
 	if waiting := c.TickCount < c.WaitTime; waiting != c.waiting {
 		c.waiting = waiting
 	}
 	if c.waiting {
-		return false
+		return 0, false
 	}
+	radius = c.radius
 	if c.radiusPerTick != 0 {
-		radius := c.radius + c.radiusPerTick
+		radius += c.radiusPerTick
 		if radius < cloudMinRadius {
 			c.Dead = true
-			return false
+			return 0, false
 		}
-		c.radius = radius
+		c.SetRadius(radius)
 	}
 	if c.TickCount%CloudApplicationFlip != 0 {
-		return false
+		return 0, false
 	}
 	if len(c.Effects) == 0 {
 		clear(c.victims)
-		return false
+		return 0, false
 	}
-	return true
+	return radius, true
 }
 
 // Apply is the application pass Advance announced: it returns the bodies the
 // cloud reached, for the caller to apply the effects. A reached body is
 // skipped for 20 ticks. A body immune to all the effects is never reached.
 // vanilla: AreaEffectCloud.serverTick
-func (c *Cloud) Apply(targets []CloudTarget) []CloudTarget {
-	radius := c.radius
+func (c *Cloud) Apply(radius float32, targets []CloudTarget) []CloudTarget {
 	for id, until := range c.victims {
 		if c.TickCount >= until {
 			delete(c.victims, id)
 		}
 	}
-	// The candidates are those meeting the box at the starting radius; the
-	// radius a hit grows only moves the distance test below.
+	// Candidate boxes use the stored radius at the start of the pass.
+	// The distance check uses the unclamped working radius throughout it.
 	box := c.Box()
 	var reached []CloudTarget
 	for i := range targets {
@@ -203,7 +212,7 @@ func (c *Cloud) Apply(targets []CloudTarget) []CloudTarget {
 				c.Dead = true
 				break
 			}
-			c.radius = radius
+			c.SetRadius(radius)
 		}
 		if c.DurationOnUse != 0 && c.Duration != -1 {
 			c.Duration += c.DurationOnUse

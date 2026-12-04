@@ -274,6 +274,57 @@ func BenchmarkHopperCopperChestLookup(b *testing.B) {
 	}
 }
 
+// BenchmarkHopperRefreshMiss measures resolving a block after invalidating the hopper's target cache.
+func BenchmarkHopperRefreshMiss(b *testing.B) {
+	air := registry.BlockAir.DefaultState()
+	left := registry.MustState("minecraft:copper_chest", map[string]string{"facing": "north", "type": "left"})
+	right := registry.MustState("minecraft:copper_chest", map[string]string{"facing": "north", "type": "right"})
+	exposedRight := registry.MustState("minecraft:exposed_copper_chest", map[string]string{"facing": "north", "type": "right"})
+	for _, tc := range []struct {
+		name    string
+		target  uint16
+		kind    world.BlockEntityKind
+		partner uint16
+		paired  bool
+	}{
+		{"air", air, world.KindNone, air, false},
+		{"barrel", registry.BlockBarrel.DefaultState(), world.KindBarrel, air, false},
+		{"single_copper_chest", registry.BlockCopperChest.DefaultState(), world.KindChest, air, false},
+		{"matching_pair", left, world.KindChest, right, true},
+		{"mismatched_pair", left, world.KindChest, exposedRight, false},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			_, w := newBlockBenchServer(b, 1)
+			w.SetBlock(1, 65, 1, tc.target)
+			var target, partner *world.BlockEntity
+			if tc.kind != world.KindNone {
+				target = w.EnsureBlockEntity(1, 65, 1, tc.kind)
+			}
+			if tc.partner != air {
+				w.SetBlock(2, 65, 1, tc.partner)
+				partner = w.EnsureBlockEntity(2, 65, 1, world.KindChest)
+			}
+
+			stamp := w.ContainerStamp(1, 1)
+			var cache world.HopperTargetCache
+			hopperRefresh(w, &cache, 1, 65, 1, stamp, 0)
+			want := [2]*world.BlockEntity{target, nil}
+			if tc.paired {
+				want = [2]*world.BlockEntity{partner, target}
+			}
+			if cache.Entities != want {
+				b.Fatalf("cached entities = %v, want %v", cache.Entities, want)
+			}
+
+			b.ReportAllocs()
+			for b.Loop() {
+				cache.Known = false
+				hopperRefresh(w, &cache, 1, 65, 1, stamp, 0)
+			}
+		})
+	}
+}
+
 // BenchmarkFullBlockedHopper measures a tick of an enabled, full hopper pointing
 // into a full barrel, after its push failed once.
 func BenchmarkFullBlockedHopper(b *testing.B) {
@@ -458,7 +509,7 @@ func BenchmarkHopperItemBox(b *testing.B) {
 }
 
 // BenchmarkHopperItemBoxMany measures a hopper item-box query that finds N
-// items straddling a chunk border, so the section ordering sorts them.
+// items in section order across a chunk border.
 func BenchmarkHopperItemBoxMany(b *testing.B) {
 	stone := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}
 	for _, n := range []int{2, 16, 64} {

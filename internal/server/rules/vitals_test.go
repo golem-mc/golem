@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/internal/server/effect"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
@@ -26,21 +25,14 @@ func tickOne(v *player.Vitals, difficulty uint8, belowVoid bool) (VitalsEvent, [
 // climbing step its own helper below, with no effects and the attribute's
 // own default safe distance.
 func trackFall(v *player.Vitals, was, now player.Position, flying, sprinting bool, water Water) float64 {
-	damage, _ := TrackMovement(v, nil, was, now, flying, sprinting, water, false, false, false, 3.0, 1, Landing{})
+	damage, _ := TrackMovement(v, false, was, now, flying, sprinting, water, false, false, false, 3.0, 1, Landing{})
 	return damage
 }
 
 // trackClimbingFall runs TrackMovement for a step taken with the feet
 // already in what the body climbs, the way the ladder's tests read it.
 func trackClimbingFall(v *player.Vitals, was, now player.Position) float64 {
-	damage, _ := TrackMovement(v, nil, was, now, false, false, Dry, false, true, false, 3.0, 1, Landing{})
-	return damage
-}
-
-// trackFallEffects runs TrackMovement for a faller carrying the given
-// effects, the attribute's own default safe distance.
-func trackFallEffects(v *player.Vitals, effects []effect.Instance, was, now player.Position, flying, sprinting bool, water Water) float64 {
-	damage, _ := TrackMovement(v, effects, was, now, flying, sprinting, water, false, false, false, 3.0, 1, Landing{})
+	damage, _ := TrackMovement(v, false, was, now, false, false, Dry, false, true, false, 3.0, 1, Landing{})
 	return damage
 }
 
@@ -425,7 +417,7 @@ func TestLandingScalesTheFall(t *testing.T) {
 	stone := registry.MustState("minecraft:stone", nil)
 	land := func(landing Landing) float64 {
 		v := FreshVitals(protocol.GameModeSurvival)
-		damage, _ := TrackMovement(&v, nil, player.Position{Y: 100}, player.Position{Y: 90, OnGround: true},
+		damage, _ := TrackMovement(&v, false, player.Position{Y: 100}, player.Position{Y: 90, OnGround: true},
 			false, false, Dry, false, false, false, 3.0, 1, landing)
 		return damage
 	}

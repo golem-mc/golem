@@ -78,6 +78,13 @@ func IsWaterPlant(b registry.Block) bool {
 	return false
 }
 
+// IsLiquidBlockContainer reports a block's capability before state or user checks.
+// vanilla: SimpleWaterloggedBlock, KelpBlock, KelpPlantBlock, SeagrassBlock, TallSeagrassBlock
+func IsLiquidBlockContainer(b registry.Block) bool {
+	return registry.StateHas(b.DefaultState(), registry.PropWaterlogged) ||
+		b != registry.BlockBubbleColumn && IsWaterPlant(b)
+}
+
 // PlaceWater returns a container's waterlogged state and placement sound.
 // An already waterlogged container has no placement effects.
 // vanilla: SimpleWaterloggedBlock.placeLiquid, CampfireBlock.placeLiquid, CandleBlock.placeLiquid

@@ -535,7 +535,7 @@ func ResetImpulse(v *player.Vitals) {
 // centimetres: 0.01 per block in water (all swum, or walked under water, or
 // the horizontal wade) and, out of it, 0.1 per block sprinted on the ground.
 // Walking, sneaking and air cost nothing.
-func TrackMovement(v *player.Vitals, effects []effect.Instance, was, now player.Position, flying, sprinting bool, water Water, swimming, climbing, swept bool, safeFallDistance, fallDamageMultiplier float64, landing Landing) (float64, float64) {
+func TrackMovement(v *player.Vitals, resetFallEffect bool, was, now player.Position, flying, sprinting bool, water Water, swimming, climbing, swept bool, safeFallDistance, fallDamageMultiplier float64, landing Landing) (float64, float64) {
 	dy := now.Y - was.Y
 	stuck := IsPowderSnow(landing.Feet) || overlaps(landing.Overlapped, IsStuckIn)
 	// vanilla: ServerGamePacketListenerImpl.handleMovePlayer (hasLandedInLiquid
@@ -555,7 +555,7 @@ func TrackMovement(v *player.Vitals, effects []effect.Instance, was, now player.
 	if swept {
 		v.FallDistance = 0
 	}
-	if water != Dry || ResetsFall(effects) || stuck {
+	if water != Dry || resetFallEffect || stuck {
 		v.FallDistance = 0
 	} else {
 		if climbing {

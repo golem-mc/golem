@@ -41,15 +41,10 @@ type fixtureEntity struct {
 	age int
 	// riders are the players sitting on a cushion, in boarding order.
 	riders []*client
-	// vehicle is the UUID of the body this one rides, uuid.Nil for none;
-	// vehicleID is its entity ID as the last seat pass found it.
-	vehicle   uuid.UUID
-	vehicleID int32
+	riderSeat
 	// mobRiders are the mobs seated on this fixture, in boarding order.
 	mobRiders []*mobEntity
-	// seatList is the vehicle's passenger list and seatedIDs this one's, as
-	// the last seat pass told clients; pairing sends them to a new viewer.
-	seatList, seatedIDs []int32
+	seatedIDs []int32
 	bodyTrack[struct{}]
 }
 
@@ -76,11 +71,6 @@ var fixtureTracker = trackedKind[*fixtureEntity, struct{}]{
 		return bodyPose{x: ent.x, y: ent.y, z: ent.z, yaw: ent.yaw, pitch: ent.pitch}
 	},
 	pairing: fixturePairing,
-	listed: func(s *Server, ent *fixtureEntity) {
-		if ent.vehicle != uuid.Nil {
-			s.hasFixtureRiders.Store(true)
-		}
-	},
 }
 
 // fixtureOfTag builds a fixture from its saved compound, nil for one that is
@@ -104,9 +94,6 @@ func fixtureOfTag(s *Server, w *world.World, compound nbt.Compound) *fixtureEnti
 		id: s.nextEntity(), w: w, uuid: identity, kind: string(id),
 		x: x, y: y, z: z, yaw: yaw, pitch: pitch,
 		tag: maps.Clone(compound), tags: nbt.NewStringSet(tagsOfTag(compound)),
-	}
-	if arr, ok := ent.tag[savedVehicleKey].(nbt.IntArray); ok {
-		ent.vehicle, _ = nbt.UUIDFromIntArray(arr)
 	}
 	delete(ent.tag, savedVehicleKey)
 	s.resolveDisplayText(ent, ent.tag)
@@ -241,34 +228,20 @@ func fixturePairing(ent *fixtureEntity) []outbound {
 	} else if len(ent.seatedIDs) > 0 {
 		packets = append(packets, outbound{id: protocol.IDPlaySetPassengers, data: setPassengersPayload(ent.id, ent.seatedIDs)})
 	}
-	if ent.vehicle != uuid.Nil && len(ent.seatList) > 0 {
-		// A viewer that met the vehicle first learns the link after the rider's spawn.
-		packets = append(packets, outbound{id: protocol.IDPlaySetPassengers, data: setPassengersPayload(ent.vehicleID, ent.seatList)})
-	}
-	return bundle(packets)
+	return bundle(ent.seatPairing(packets))
 }
 
 // registerFixture puts a built fixture into the world and shows it to every
 // player in range.
-func (s *Server) registerFixture(ent *fixtureEntity) {
-	if ent.vehicle != uuid.Nil {
-		s.mobsMu.Lock()
-		if mount, _ := s.mobByUUIDLocked(ent.vehicle, s.dimensionOfWorld(ent.w)); mount != nil && mount.w == ent.w {
-			// A loaded rider is already aboard when the mob ticks before the seat pass.
-			mount.mob.SetFixtureOccupied(true)
-		}
-		s.mobsMu.Unlock()
-	}
-	fixtureTracker.register(s, ent)
-}
+func (s *Server) registerFixture(ent *fixtureEntity) { fixtureTracker.register(s, ent) }
 
 // killFixture discards a fixture and tells its watchers.
 func (s *Server) killFixture(ent *fixtureEntity) {
+	s.stopSeatRiding(ent)
 	s.fixturesMu.Lock()
 	s.removeFixtureLocked(ent)
 	riders := slices.Clone(ent.riders)
 	s.fixturesMu.Unlock()
-	s.releaseRemovedFixtureRider(ent)
 	ejectCushionRiders(riders)
 	s.broadcastWorld(ent.w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{ent.id}))
 }

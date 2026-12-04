@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/command"
@@ -12,46 +13,42 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
+	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
 )
-
-// Seats of the display, interaction and marker fixtures: one of them rides
-// any body by its UUID, and a mob can sit on a fixture. The seat pass
-// places each rider at its vehicle's passenger point every tick and tells
-// clients the vehicle's passenger list whenever it differs from the last.
 
 const (
 	passengersKey = "Passengers"
 	// savedVehicleKey marks a rider hoisted out of its vehicle's Passengers on
-	// a chunk load, and a fixture rider's saved compound until it is nested
+	// a chunk load, and a rider's saved compound until it is nested
 	// back under its vehicle; it never reaches a command or a file.
 	savedVehicleKey = "golem_vehicle"
 	// seatDepthLimit bounds a walk up a ride chain.
 	seatDepthLimit = 32
 )
 
-// ridingFixtureKind reports whether a saved compound is a fixture that rides.
-func ridingFixtureKind(c nbt.Compound) bool {
+// seatRiderKind reports whether a saved passenger uses the shared seat pass.
+func seatRiderKind(c nbt.Compound) bool {
 	id, _ := nbt.Get[nbt.String](c, "id")
-	switch string(id) {
+	switch registry.Qualify(string(id)) {
 	case entity.FixtureBlockDisplay, entity.FixtureItemDisplay, entity.FixtureTextDisplay,
-		entity.FixtureInteraction, entity.FixtureMarker:
+		entity.FixtureInteraction, entity.FixtureMarker, armorStandEntityID, mannequinEntityID:
 		return true
 	}
 	return false
 }
 
-// splitFixtureRiders is compound without the fixture compounds of its
+// splitSeatRiders is compound without the shared riders of its
 // Passengers (a copy when it has any), and those riders. A marker seats no
 // one, so its Passengers are dropped.
 // vanilla: Marker.canAddPassenger
 // vanilla: EntityType.loadPassengersRecursive
-func splitFixtureRiders(compound nbt.Compound) (nbt.Compound, []nbt.Compound) {
+func splitSeatRiders(compound nbt.Compound) (nbt.Compound, []nbt.Compound) {
 	list, ok := nbt.Get[nbt.List](compound, passengersKey)
 	if !ok {
 		return compound, nil
 	}
-	if id, _ := nbt.Get[nbt.String](compound, "id"); string(id) == entity.FixtureMarker {
+	if id, _ := nbt.Get[nbt.String](compound, "id"); registry.Qualify(string(id)) == entity.FixtureMarker {
 		out := maps.Clone(compound)
 		delete(out, passengersKey)
 		return out, nil
@@ -59,7 +56,7 @@ func splitFixtureRiders(compound nbt.Compound) (nbt.Compound, []nbt.Compound) {
 	var riders []nbt.Compound
 	var rest []nbt.Tag
 	for _, item := range list.Items {
-		if c, ok := item.(nbt.CompoundTag); ok && ridingFixtureKind(c.Entries()) {
+		if c, ok := item.(nbt.CompoundTag); ok && seatRiderKind(c.Entries()) {
 			riders = append(riders, c.Entries())
 			continue
 		}
@@ -77,38 +74,26 @@ func splitFixtureRiders(compound nbt.Compound) (nbt.Compound, []nbt.Compound) {
 	return out, riders
 }
 
-// hoistFixtureRiders lifts the fixture riders out of the tags' Passengers
-// lists to the top level, each marked with the vehicle it rides, so a wake
-// stands them up as bodies of their own.
-func hoistFixtureRiders(tags []nbt.Tag) []nbt.Tag {
+// hoistSeatRiders lifts the shared riders to the top level, each marked
+// with its vehicle, so they wake as bodies of their own.
+func hoistSeatRiders(tags []nbt.Tag) []nbt.Tag {
 	var out []nbt.Tag
 	for i, tag := range tags {
-		c, ok := tag.(nbt.CompoundTag)
-		if !ok {
-			if out != nil {
-				out = append(out, tag)
-			}
-			continue
+		var descendants []nbt.Tag
+		var changed bool
+		if c, ok := tag.(nbt.CompoundTag); ok {
+			tag, changed = hoistSeatChildren(c, &descendants)
 		}
-		rest, riders := splitFixtureRiders(c.Entries())
-		identity, has := entityUUIDOfTag(rest)
-		if len(riders) == 0 || !has {
-			if out != nil {
-				out = append(out, tag)
-			}
-			continue
-		}
-		if out == nil {
+		if out == nil && changed {
 			out = slices.Clone(tags[:i])
+			if out == nil {
+				out = make([]nbt.Tag, 0, len(tags))
+			}
 		}
-		out = append(out, rest)
-		marked := make([]nbt.Tag, len(riders))
-		for j, r := range riders {
-			r = maps.Clone(r)
-			r[savedVehicleKey] = nbt.UUIDToIntArray(identity)
-			marked[j] = r
+		if out != nil {
+			out = append(out, tag)
+			out = append(out, descendants...)
 		}
-		out = append(out, hoistFixtureRiders(marked)...)
 	}
 	if out == nil {
 		return tags
@@ -116,11 +101,63 @@ func hoistFixtureRiders(tags []nbt.Tag) []nbt.Tag {
 	return out
 }
 
-// nestFixtureRiders puts each marked fixture rider back under its vehicle's
+func hoistSeatChildren(c nbt.CompoundTag, out *[]nbt.Tag) (nbt.CompoundTag, bool) {
+	id, ok := entityUUIDOfTag(c)
+	list, listed := nbt.Get[nbt.List](c.Entries(), passengersKey)
+	if !ok || !listed || len(list.Items) == 0 {
+		return c, false
+	}
+	if kind, _ := nbt.Get[nbt.String](c.Entries(), "id"); registry.Qualify(string(kind)) == entity.FixtureMarker {
+		c = nbt.Snapshot(c).(nbt.CompoundTag)
+		c.Delete(passengersKey)
+		return c, true
+	}
+	var items []nbt.Tag
+	changed := false
+	for i, item := range list.Items {
+		r, compound := item.(nbt.CompoundTag)
+		if compound {
+			if seatRiderKind(r.Entries()) {
+				r = nbt.Snapshot(r).(nbt.CompoundTag)
+				r.Set(savedVehicleKey, nbt.UUIDToIntArray(id))
+				slot := len(*out)
+				*out = append(*out, r)
+				child, _ := hoistSeatChildren(r, out)
+				(*out)[slot] = child
+				if !changed {
+					items = slices.Clone(list.Items[:i])
+					changed = true
+				}
+				continue
+			}
+			var updated bool
+			item, updated = hoistSeatChildren(r, out)
+			if !changed && updated {
+				items = slices.Clone(list.Items[:i])
+				changed = true
+			}
+		}
+		if changed {
+			items = append(items, item)
+		}
+	}
+	if !changed {
+		return c, false
+	}
+	c = nbt.Snapshot(c).(nbt.CompoundTag)
+	if len(items) == 0 {
+		c.Delete(passengersKey)
+	} else {
+		c.Set(passengersKey, nbt.List{Elem: list.Elem, Items: items})
+	}
+	return c, true
+}
+
+// nestSeatRiders puts each marked rider back under its vehicle's
 // Passengers, as vanilla saves it, and drops the marker; one whose vehicle is
 // not in the list stays top-level.
 // vanilla: Entity.saveWithoutId
-func nestFixtureRiders(entities []nbt.Tag) []nbt.Tag {
+func nestSeatRiders(entities []nbt.Tag) []nbt.Tag {
 	marked := false
 	for _, t := range entities {
 		if c, ok := t.(nbt.CompoundTag); ok {
@@ -134,13 +171,20 @@ func nestFixtureRiders(entities []nbt.Tag) []nbt.Tag {
 		return entities
 	}
 	present := make(map[uuid.UUID]bool, len(entities))
-	for _, t := range entities {
-		if c, ok := t.(nbt.CompoundTag); ok {
-			if id, ok := entityUUIDOfTag(c); ok {
-				present[id] = true
+	var index func([]nbt.Tag)
+	index = func(tags []nbt.Tag) {
+		for _, t := range tags {
+			if c, ok := t.(nbt.CompoundTag); ok {
+				if id, ok := entityUUIDOfTag(c); ok {
+					present[id] = true
+				}
+				if list, ok := nbt.Get[nbt.List](c.Entries(), passengersKey); ok {
+					index(list.Items)
+				}
 			}
 		}
 	}
+	index(entities)
 	riders := make(map[uuid.UUID][]nbt.CompoundTag)
 	var top []nbt.Tag
 	for _, t := range entities {
@@ -166,16 +210,33 @@ func nestFixtureRiders(entities []nbt.Tag) []nbt.Tag {
 	}
 	var withRiders func(c nbt.CompoundTag) nbt.CompoundTag
 	withRiders = func(c nbt.CompoundTag) nbt.CompoundTag {
-		id, ok := entityUUIDOfTag(c)
-		if !ok || len(riders[id]) == 0 {
+		id, _ := entityUUIDOfTag(c)
+		list, _ := nbt.Get[nbt.List](c.Entries(), passengersKey)
+		attached := riders[id]
+		delete(riders, id)
+		var items []nbt.Tag
+		for i, item := range list.Items {
+			if child, ok := item.(nbt.CompoundTag); ok {
+				n := len(riders)
+				item = withRiders(child)
+				if items == nil && len(riders) != n {
+					items = make([]nbt.Tag, i, len(list.Items)+len(attached))
+					copy(items, list.Items[:i])
+				}
+			}
+			if items != nil {
+				items = append(items, item)
+			}
+		}
+		if len(attached) == 0 && items == nil {
 			return c
 		}
-		list, _ := nbt.Get[nbt.List](c.Entries(), passengersKey)
-		items := slices.Clone(list.Items)
-		for _, r := range riders[id] {
+		if items == nil {
+			items = slices.Clone(list.Items)
+		}
+		for _, r := range attached {
 			items = append(items, withRiders(r))
 		}
-		delete(riders, id)
 		c = nbt.Snapshot(c).(nbt.CompoundTag)
 		c.Set(passengersKey, nbt.List{Elem: nbt.TypeCompound, Items: items})
 		return c
@@ -188,34 +249,137 @@ func nestFixtureRiders(entities []nbt.Tag) []nbt.Tag {
 	return top
 }
 
-// fixtureSaveTag is fixtureTag with the marker of the vehicle it rides.
-func fixtureSaveTag(ent *fixtureEntity) *nbt.OrderedCompound {
-	tag := fixtureTag(ent)
-	if ent.vehicle != uuid.Nil {
-		tag.Set(savedVehicleKey, nbt.UUIDToIntArray(ent.vehicle))
+// standSeatRiders summons the bodies the shared seat pass places, recursively.
+func (s *Server) standSeatRiders(w *world.World, vehicle uuid.UUID, x, y, z float64, riders []nbt.Compound) {
+	for _, r := range riders {
+		kind, _ := nbt.Get[nbt.String](r, "id")
+		id := registry.Qualify(string(kind))
+		rest, nested := splitSeatRiders(r)
+		tag := summonTag(rest, id, x, y, z)
+		ref := s.seatRiderOfTag(w, id, tag)
+		if ref == nil || s.summonDuplicate(ref.uuid) {
+			continue
+		}
+		switch ent := ref.ref.(type) {
+		case *fixtureEntity:
+			s.registerFixture(ent)
+		case *armorStandEntity:
+			s.registerArmorStand(ent)
+		case *mannequinEntity:
+			s.registerMannequin(ent)
+		}
+		s.attachSeat(ref, vehicle)
+		s.standSeatRiders(w, ref.uuid, x, y, z, nested)
+	}
+}
+
+// riderSeat is the active link as read by tracking, simulation and saving,
+// each of which can hold a different entity lock.
+type riderSeat struct {
+	link atomic.Pointer[seatLink]
+}
+
+type seatLink struct {
+	ref     any
+	w       *world.World
+	uuid    uuid.UUID
+	id      int32
+	vehicle uuid.UUID
+	told    atomic.Pointer[seatPacket]
+}
+
+type seatPacket struct {
+	vehicleID int32
+	ref       any
+	ids       []int32
+}
+
+func seatOf(ref any) *riderSeat {
+	switch ent := ref.(type) {
+	case *fixtureEntity:
+		return &ent.riderSeat
+	case *armorStandEntity:
+		return &ent.riderSeat
+	case *mannequinEntity:
+		return &ent.riderSeat
+	}
+	return nil
+}
+
+func (s *Server) seatRiderOfTag(w *world.World, id string, tag nbt.Compound) *seatLink {
+	switch id {
+	case armorStandEntityID:
+		if ent := armorStandOfTag(s, w, tag); ent != nil {
+			return &seatLink{ref: ent, w: w, uuid: ent.uuid, id: ent.stand.ID}
+		}
+	case mannequinEntityID:
+		if ent := mannequinOfTag(s, w, tag); ent != nil {
+			return &seatLink{ref: ent, w: w, uuid: ent.uuid, id: ent.mannequin.ID}
+		}
+	default:
+		if ent := fixtureOfTag(s, w, tag); ent != nil {
+			return &seatLink{ref: ent, w: w, uuid: ent.uuid, id: ent.id}
+		}
+	}
+	return nil
+}
+
+func (r *riderSeat) seatPairing(packets []outbound) []outbound {
+	if link := r.link.Load(); link != nil {
+		if told := link.told.Load(); told != nil {
+			// A viewer that met the vehicle first learns the link after the rider's spawn.
+			packets = append(packets, outbound{id: protocol.IDPlaySetPassengers,
+				data: setPassengersPayload(told.vehicleID, told.ids)})
+		}
+	}
+	return packets
+}
+
+func (r *riderSeat) saveSeat(tag nbt.CompoundTag) nbt.CompoundTag {
+	if link := r.link.Load(); link != nil {
+		tag.Set(savedVehicleKey, nbt.UUIDToIntArray(link.vehicle))
 	}
 	return tag
 }
 
-// standFixtureRiders registers the fixtures of a Passengers list as riders of
-// vehicle, recursively. They are placed at the vehicle's position and by the
-// next seat pass at its passenger point.
-// vanilla: SummonCommand.createEntity, EntityType.loadPassengersRecursive
-func (s *Server) standFixtureRiders(w *world.World, vehicle uuid.UUID, x, y, z float64, riders []nbt.Compound) {
-	for _, r := range riders {
-		rest, nested := splitFixtureRiders(r)
-		id, _ := nbt.Get[nbt.String](rest, "id")
-		ent := fixtureOfTag(s, w, summonTag(rest, string(id), x, y, z))
-		if ent == nil || s.summonDuplicate(ent.uuid) {
-			continue
-		}
-		ent.vehicle = vehicle
-		s.registerFixture(ent)
-		s.standFixtureRiders(w, ent.uuid, x, y, z, nested)
+func (w *wakeResult) savedSeat(link *seatLink, tag nbt.Compound) {
+	if vehicle, ok := nbt.UUIDField(tag, savedVehicleKey); ok && vehicle != uuid.Nil {
+		link.vehicle = vehicle
+		w.seatRiders = append(w.seatRiders, link)
 	}
 }
 
-// seatVehicle is a body a fixture can ride, with its passenger point.
+func (s *Server) attachSeat(link *seatLink, vehicle uuid.UUID) bool {
+	link.vehicle = vehicle
+	s.mobsMu.Lock()
+	s.fixturesMu.Lock()
+	if !seatOf(link.ref).link.CompareAndSwap(nil, link) {
+		s.fixturesMu.Unlock()
+		s.mobsMu.Unlock()
+		return false
+	}
+	s.seatRiders = append(s.seatRiders, link)
+	var send mobSend
+	var playSound bool
+	if mount := s.happyGhastSeatVehicleLocked(link); mount != nil {
+		// A loaded rider counts before the first seat pass.
+		sound := mount.SetSharedSeatOccupied(true)
+		send, playSound = mobVoiceIDSend(link.w, mount, sound, 1, 1)
+	}
+	s.fixturesMu.Unlock()
+	s.mobsMu.Unlock()
+	if playSound {
+		s.sendMobSends([]mobSend{send})
+	}
+	if ent, ok := link.ref.(*mannequinEntity); ok {
+		s.mannequinsMu.Lock()
+		ent.mannequin.Pose = protocol.PoseStanding
+		s.mannequinsMu.Unlock()
+	}
+	return true
+}
+
+// seatVehicle is a vehicle and its point for the rider being placed.
 type seatVehicle struct {
 	id      int32
 	ref     any
@@ -225,12 +389,13 @@ type seatVehicle struct {
 // seatPoint finds the body with the identity in w's dimension and the point
 // its passengers are attached at: a mob's own attachment, otherwise the top
 // of its box; a boat and a cart have their seat. vanilla: Entity.getPassengerRidingPosition
-func (s *Server) seatPoint(w *world.World, identity uuid.UUID) (seatVehicle, bool) {
+func (s *Server) seatPoint(w *world.World, identity uuid.UUID, index, count int) (seatVehicle, bool) {
 	dim := s.dimensionOfWorld(w)
-	// A mob is the common vehicle: find it by its index, not a world query.
+	// Keep riders seated until the mob tick sends the corpse's removal.
+	// vanilla: LivingEntity.tickDeath, Entity.setRemoved
 	s.mobsMu.Lock()
-	if ent, _ := s.mobByUUIDLocked(identity, dim); ent != nil && ent.w == w {
-		x, y, z := entity.PassengerPoint(ent.mob)
+	if ent, _ := s.mobOrCorpseByUUIDLocked(identity, dim); ent != nil && ent.w == w {
+		x, y, z := entity.PassengerPoint(ent.mob, index)
 		id := ent.mob.ID
 		s.mobsMu.Unlock()
 		return seatVehicle{id, ent, x, y, z}, true
@@ -245,14 +410,15 @@ func (s *Server) seatPoint(w *world.World, identity uuid.UUID) (seatVehicle, boo
 		}
 		if ent, ok := snap.ref.(*mobEntity); ok {
 			s.mobsMu.Lock()
-			x, y, z := entity.PassengerPoint(ent.mob)
+			x, y, z := entity.PassengerPoint(ent.mob, index)
 			s.mobsMu.Unlock()
 			return seatVehicle{snap.id, snap.ref, x, y, z}, true
 		}
 		switch ref := snap.ref.(type) {
 		case *boatEntity:
 			s.boatsMu.Lock()
-			x, y, z := entity.BoatSeat(ref.kind, 1, 0, false, ref.boat.X, ref.boat.Y, ref.boat.Z, ref.boat.Yaw)
+			base := len(ref.passengers)
+			x, y, z := entity.BoatSeat(ref.kind, base+count, base+index, false, ref.boat.X, ref.boat.Y, ref.boat.Z, ref.boat.Yaw)
 			s.boatsMu.Unlock()
 			return seatVehicle{snap.id, snap.ref, x, y, z}, true
 		case *minecartEntity:
@@ -330,13 +496,13 @@ type seatGroup struct {
 	id      int32
 	w       *world.World
 	ref     any
-	riders  []*fixtureEntity
+	riders  []*seatLink
+	placed  int
 }
 
 type seatRider struct {
-	ent     *fixtureEntity
-	vehicle uuid.UUID
-	depth   int
+	link  *seatLink
+	depth int
 }
 
 // Each pass owns its scratch through the last send, including command-triggered passes.
@@ -387,35 +553,28 @@ func (b *seatScratch) release() {
 	seatScratchPool.Put(b)
 }
 
-// tickSeats places every fixture rider and mob seated on a fixture, and
-// tells clients each vehicle's passenger list that changed. A rider whose
-// vehicle is gone is let go where it stands.
-// vanilla: Entity.rideTick, Entity.positionRider, Entity.remove (ejectPassengers)
+// tickSeats places shared riders in vehicle order, then publishes changed passenger lists.
+// vanilla: Entity.rideTick, Entity.positionRider
 func (s *Server) tickSeats() {
 	var scratch *seatScratch
 	s.fixturesMu.Lock()
+	if len(s.seatRiders) > 0 || len(s.seatHosts) > 0 {
+		scratch = seatScratchPool.Get().(*seatScratch)
+		for _, link := range s.seatRiders {
+			scratch.riders = append(scratch.riders, seatRider{link: link})
+		}
+		for _, host := range s.seatHosts {
+			scratch.carriers = append(scratch.carriers, host)
+		}
+	}
 	for _, ent := range s.fixtures {
-		if ent.dead || (ent.vehicle == uuid.Nil && len(ent.mobRiders) == 0) {
+		if ent.dead || len(ent.mobRiders) == 0 {
 			continue
 		}
 		if scratch == nil {
 			scratch = seatScratchPool.Get().(*seatScratch)
 		}
-		if ent.vehicle != uuid.Nil {
-			scratch.riders = append(scratch.riders, seatRider{ent: ent, vehicle: ent.vehicle})
-		}
-		if len(ent.mobRiders) > 0 {
-			scratch.carriers = append(scratch.carriers, ent)
-		}
-	}
-	if scratch == nil && len(s.seatHosts) > 0 {
-		scratch = seatScratchPool.Get().(*seatScratch)
-	}
-	for _, host := range s.seatHosts {
-		scratch.carriers = append(scratch.carriers, host)
-	}
-	if scratch == nil || len(scratch.riders) == 0 {
-		s.hasFixtureRiders.Store(false)
+		scratch.carriers = append(scratch.carriers, ent)
 	}
 	s.fixturesMu.Unlock()
 	if scratch == nil {
@@ -426,10 +585,15 @@ func (s *Server) tickSeats() {
 
 	// A rider whose vehicle rides too waits for it to be placed.
 	for _, r := range riders {
-		scratch.parent[r.ent.uuid] = r.vehicle
+		scratch.parent[r.link.uuid] = r.link.vehicle
+		i, grouped := scratch.byVehicle[r.link.vehicle]
+		if !grouped {
+			i = scratch.addGroup(seatGroup{vehicle: r.link.vehicle, w: r.link.w})
+		}
+		scratch.groups[i].riders = append(scratch.groups[i].riders, r.link)
 	}
 	for i := range riders {
-		for at := riders[i].vehicle; riders[i].depth < seatDepthLimit; riders[i].depth++ {
+		for at := riders[i].link.vehicle; riders[i].depth < seatDepthLimit; riders[i].depth++ {
 			next, ok := scratch.parent[at]
 			if !ok {
 				break
@@ -440,25 +604,16 @@ func (s *Server) tickSeats() {
 	slices.SortStableFunc(riders, func(a, b seatRider) int { return a.depth - b.depth })
 
 	for _, r := range riders {
-		v, ok := s.seatPoint(r.ent.w, r.vehicle)
-		if !ok {
-			s.releaseFixtureRider(r.ent)
+		link := r.link
+		g := &scratch.groups[scratch.byVehicle[link.vehicle]]
+		v, found := s.seatPoint(link.w, link.vehicle, g.placed, len(g.riders))
+		if !found {
+			s.detachSeat(link)
 			continue
 		}
-		s.fixturesMu.Lock()
-		r.ent.vehicleID = v.id
-		moved := r.ent.x != v.x || r.ent.y != v.y || r.ent.z != v.z
-		yaw, pitch := r.ent.yaw, r.ent.pitch
-		s.fixturesMu.Unlock()
-		if moved {
-			s.teleportFixture(r.ent, player.Position{X: v.x, Y: v.y, Z: v.z, Yaw: yaw, Pitch: pitch})
-		}
-		i, ok := scratch.byVehicle[r.vehicle]
-		if !ok {
-			i = scratch.addGroup(seatGroup{vehicle: r.vehicle, id: v.id, w: r.ent.w, ref: v.ref})
-		}
-		g := &scratch.groups[i]
-		g.riders = append(g.riders, r.ent)
+		s.placeSeatRider(link, v)
+		g.id, g.ref = v.id, v.ref
+		g.placed++
 	}
 	for _, f := range scratch.carriers {
 		s.placeMobRiders(f)
@@ -467,7 +622,49 @@ func (s *Server) tickSeats() {
 		}
 	}
 	for i := range scratch.groups {
-		scratch.ids = s.tellSeats(&scratch.groups[i], scratch.ids[:0])
+		if g := &scratch.groups[i]; g.id != 0 {
+			scratch.ids = s.tellSeats(g, scratch.ids[:0])
+		}
+	}
+}
+
+func (s *Server) placeSeatRider(link *seatLink, v seatVehicle) {
+	switch ent := link.ref.(type) {
+	case *fixtureEntity:
+		s.fixturesMu.Lock()
+		moved := ent.x != v.x || ent.y != v.y || ent.z != v.z
+		yaw, pitch := ent.yaw, ent.pitch
+		s.fixturesMu.Unlock()
+		if moved {
+			s.teleportFixture(ent, player.Position{X: v.x, Y: v.y, Z: v.z, Yaw: yaw, Pitch: pitch})
+		}
+	case *armorStandEntity:
+		s.armorStandsMu.Lock()
+		defer s.armorStandsMu.Unlock()
+		if ent.link.Load() != link || ent.stand.Dead {
+			return
+		}
+		a := ent.stand
+		moved := a.X != v.x || a.Y != v.y || a.Z != v.z
+		a.SetPos(v.x, v.y, v.z)
+		a.ResetRidingMotion()
+		if moved {
+			standTracker.invalidatePistonGrid(s, ent)
+		}
+	case *mannequinEntity:
+		s.mannequinsMu.Lock()
+		defer s.mannequinsMu.Unlock()
+		if ent.link.Load() != link || ent.mannequin.Dead {
+			return
+		}
+		m := ent.mannequin
+		y := v.y - m.VehicleAttachmentY()
+		moved := m.X != v.x || m.Y != y || m.Z != v.z
+		m.SetPos(v.x, y, v.z)
+		m.ResetRidingMotion()
+		if moved {
+			mannequinTracker.invalidatePistonGrid(s, ent)
+		}
 	}
 }
 
@@ -505,7 +702,7 @@ func (s *Server) hostPoint(f *fixtureEntity) (x, y, z float64, found bool) {
 		defer s.fixturesMu.Unlock()
 		return f.x, entity.FixturePassengerY(f.kind, f.tag, f.y), f.z, true
 	}
-	v, ok := s.seatPoint(f.w, f.uuid)
+	v, ok := s.seatPoint(f.w, f.uuid, 0, 1)
 	if !ok {
 		return 0, 0, 0, false
 	}
@@ -545,147 +742,156 @@ func (s *Server) dropEmptyHost(f *fixtureEntity) {
 func (s *Server) tellSeats(g *seatGroup, scratch []int32) []int32 {
 	ids := s.appendSeatedBaseIDs(scratch, g.vehicle, g.ref)
 	base := len(ids)
+	s.fixturesMu.Lock()
+	g.riders = slices.DeleteFunc(g.riders, func(r *seatLink) bool { return seatOf(r.ref).link.Load() != r })
 	for _, r := range g.riders {
 		ids = append(ids, r.id)
 	}
-	s.fixturesMu.Lock()
 	var told []int32
 	if len(g.riders) > 0 {
-		told = g.riders[0].seatList
+		if packet := g.riders[0].told.Load(); packet != nil && packet.vehicleID == g.id {
+			told = packet.ids
+		}
 	} else if f, ok := g.ref.(*fixtureEntity); ok {
 		told = f.seatedIDs
 	}
 	same := slices.Equal(told, ids)
 	var published []int32
 	if !same {
-		// The published list outlives this pass's scratch and is read by pairing.
 		published = slices.Clone(ids)
-		for _, r := range g.riders {
-			r.seatList = published
+		if len(g.riders) > 0 {
+			packet := &seatPacket{vehicleID: g.id, ref: g.ref, ids: published}
+			for _, r := range g.riders {
+				r.told.Store(packet)
+			}
 		}
 		if f, ok := g.ref.(*fixtureEntity); ok {
 			f.seatedIDs = published
 		}
 	}
 	s.fixturesMu.Unlock()
-	if same {
-		return ids
+	if !same {
+		s.publishSeats(g, published, base)
 	}
-	if ent, ok := g.ref.(*mobEntity); ok {
-		s.tellMobFixtureSeats(ent, published[base:])
-	}
-	s.broadcastWorld(g.w, protocol.IDPlaySetPassengers, setPassengersPayload(g.id, published))
 	return ids
 }
 
-// tellMobFixtureSeats updates the pairing list and plays any occupancy transition.
-func (s *Server) tellMobFixtureSeats(ent *mobEntity, ids []int32) {
-	s.mobsMu.Lock()
-	ent.seatedFixtures = ids
-	sound := ent.mob.SetFixtureOccupied(len(ids) > 0)
-	send, ok := mobVoiceIDSend(ent.w, ent.mob, sound, 1, 1)
-	s.mobsMu.Unlock()
-	if ok {
-		s.sendMobSends([]mobSend{send})
+func (s *Server) publishSeats(g *seatGroup, ids []int32, base int) {
+	if ent, ok := g.ref.(*mobEntity); ok {
+		s.mobsMu.Lock()
+		ent.extraRiderIDs = ids[base:]
+		s.mobsMu.Unlock()
 	}
+	s.broadcastWorld(g.w, protocol.IDPlaySetPassengers, setPassengersPayload(g.id, ids))
 }
 
-// fixtureRiderIDs are the fixtures riding the body with the entity ID.
-func (s *Server) fixtureRiderIDs(vehicleID int32) []int32 {
-	if !s.hasFixtureRiders.Load() {
-		return nil
-	}
+// extraRiderIDs are the shared riders seated on the given vehicle.
+func (s *Server) extraRiderIDs(vehicleID int32) []int32 {
 	s.fixturesMu.Lock()
 	defer s.fixturesMu.Unlock()
 	var ids []int32
-	for _, ent := range s.fixtures {
-		if ent.vehicle != uuid.Nil && ent.vehicleID == vehicleID && !ent.dead {
-			ids = append(ids, ent.id)
+	for _, r := range s.seatRiders {
+		if told := r.told.Load(); told != nil && told.vehicleID == vehicleID {
+			ids = append(ids, r.id)
 		}
 	}
 	return ids
 }
 
-// releaseFixtureRider lets a fixture go of its vehicle where it stands and
-// tells clients the vehicle's passengers without it.
-// vanilla: Entity.stopRiding
-func (s *Server) releaseFixtureRider(ent *fixtureEntity) {
-	vehicle, w := s.unlinkFixtureRider(ent), ent.w
-	if vehicle == uuid.Nil {
-		return
+func (s *Server) ridersOfLocked(vehicle uuid.UUID) []*seatLink {
+	var riders []*seatLink
+	for _, r := range s.seatRiders {
+		if r.vehicle == vehicle {
+			riders = append(riders, r)
+		}
 	}
-	v, ok := s.seatPoint(w, vehicle)
-	if !ok {
-		return
-	}
-	s.tellFixtureDeparture(&seatGroup{vehicle: vehicle, id: v.id, w: w, ref: v.ref})
+	return riders
 }
 
-func (s *Server) unlinkFixtureRider(ent *fixtureEntity) uuid.UUID {
-	s.fixturesMu.Lock()
-	vehicle := ent.vehicle
-	ent.vehicle, ent.vehicleID, ent.seatList = uuid.Nil, 0, nil
-	s.fixturesMu.Unlock()
-	return vehicle
-}
-
-// releaseRemovedFixtureRider refreshes a happy ghast's seats when a fixture leaves the world.
-func (s *Server) releaseRemovedFixtureRider(ent *fixtureEntity) {
-	vehicle, w := s.unlinkFixtureRider(ent), ent.w
-	if vehicle == uuid.Nil {
-		return
-	}
+func (s *Server) detachSeat(link *seatLink) bool {
 	s.mobsMu.Lock()
-	mount, _ := s.mobByUUIDLocked(vehicle, s.dimensionOfWorld(w))
-	if mount == nil || mount.w != w || mount.mob.Type != entity.TypeHappyGhast {
-		s.mobsMu.Unlock()
-		return
-	}
-	id := mount.mob.ID
-	s.mobsMu.Unlock()
-	s.tellFixtureDeparture(&seatGroup{vehicle: vehicle, id: id, w: w, ref: mount})
-}
-
-func (s *Server) tellFixtureDeparture(g *seatGroup) {
 	s.fixturesMu.Lock()
-	for _, other := range s.fixtures {
-		if other.vehicle == g.vehicle && other.w == g.w && !other.dead {
-			g.riders = append(g.riders, other)
-		}
+	if !seatOf(link.ref).link.CompareAndSwap(link, nil) {
+		s.fixturesMu.Unlock()
+		s.mobsMu.Unlock()
+		return false
+	}
+	s.seatRiders = slices.DeleteFunc(s.seatRiders, func(r *seatLink) bool { return r == link })
+	var send mobSend
+	var playSound bool
+	if mount := s.happyGhastSeatVehicleLocked(link); mount != nil {
+		occupied := slices.ContainsFunc(s.seatRiders, func(r *seatLink) bool {
+			return r.vehicle == link.vehicle && r.w == link.w
+		})
+		sound := mount.SetSharedSeatOccupied(occupied)
+		send, playSound = mobVoiceIDSend(link.w, mount, sound, 1, 1)
 	}
 	s.fixturesMu.Unlock()
-	if len(g.riders) == 0 {
-		// The told list is what is left of the base passengers.
-		s.fixturesMu.Lock()
+	s.mobsMu.Unlock()
+	if playSound {
+		s.sendMobSends([]mobSend{send})
+	}
+	return true
+}
+
+// The caller holds mobsMu.
+func (s *Server) happyGhastSeatVehicleLocked(link *seatLink) *entity.Mob {
+	mount, _ := s.mobByUUIDLocked(link.vehicle, s.dimensionOfWorld(link.w))
+	if mount != nil && mount.w == link.w && mount.mob.Type == entity.TypeHappyGhast {
+		return mount.mob
+	}
+	return nil
+}
+
+// releaseSeat removes a rider from the shared seat pass and updates the vehicle's list.
+func (s *Server) releaseSeat(link *seatLink) {
+	if !s.detachSeat(link) {
+		return
+	}
+	told := link.told.Load()
+	if told == nil {
+		return
+	}
+	s.fixturesMu.Lock()
+	riders := s.ridersOfLocked(link.vehicle)
+	s.fixturesMu.Unlock()
+	g := &seatGroup{vehicle: link.vehicle, id: told.vehicleID, w: link.w, ref: told.ref, riders: riders}
+	if len(riders) == 0 {
 		if f, ok := g.ref.(*fixtureEntity); ok {
+			s.fixturesMu.Lock()
 			f.seatedIDs = nil
+			s.fixturesMu.Unlock()
 		}
-		s.fixturesMu.Unlock()
-		if m, ok := g.ref.(*mobEntity); ok {
-			s.tellMobFixtureSeats(m, nil)
-		}
-		s.broadcastWorld(g.w, protocol.IDPlaySetPassengers, setPassengersPayload(g.id, s.appendSeatedBaseIDs(nil, g.vehicle, g.ref)))
+		base := s.appendSeatedBaseIDs(nil, g.vehicle, g.ref)
+		s.publishSeats(g, base, len(base))
 		return
 	}
 	s.tellSeats(g, nil)
 }
 
-// seatParent is the UUID of the body a fixture or a mob on a fixture rides,
-// uuid.Nil for neither.
+// seatParent is the UUID of the vehicle the body rides, uuid.Nil for none.
 func (s *Server) seatParent(identity uuid.UUID) uuid.UUID {
 	s.fixturesMu.Lock()
-	for _, ent := range s.fixtures {
-		if ent.uuid == identity && !ent.dead {
-			vehicle := ent.vehicle
+	for _, r := range s.seatRiders {
+		if r.uuid == identity {
 			s.fixturesMu.Unlock()
-			return vehicle
+			return r.vehicle
 		}
 	}
 	s.fixturesMu.Unlock()
 	s.mobsMu.Lock()
 	defer s.mobsMu.Unlock()
-	if m, _ := s.mobByUUIDLocked(identity, nil); m != nil && m.fixtureSeat != nil {
-		return m.fixtureSeat.uuid
+	if m, _ := s.mobByUUIDLocked(identity, nil); m != nil {
+		switch {
+		case m.fixtureSeat != nil:
+			return m.fixtureSeat.uuid
+		case m.vehicle != nil:
+			return m.vehicle.uuid
+		case m.cart != nil:
+			return m.cart.uuid
+		case m.mob.Vehicle != nil:
+			return m.mob.Vehicle.UUID
+		}
 	}
 	return uuid.Nil
 }
@@ -708,11 +914,12 @@ func (s *Server) seatChainHas(start, target uuid.UUID) bool {
 func (s *Server) seatedOn(ref any) (command.Entity, bool) {
 	var w *world.World
 	var identity uuid.UUID
+	if seat := seatOf(ref); seat != nil {
+		if link := seat.link.Load(); link != nil {
+			w, identity = link.w, link.vehicle
+		}
+	}
 	switch ref := ref.(type) {
-	case *fixtureEntity:
-		s.fixturesMu.Lock()
-		w, identity = ref.w, ref.vehicle
-		s.fixturesMu.Unlock()
 	case *mobEntity:
 		s.mobsMu.Lock()
 		if f := ref.fixtureSeat; f != nil {
@@ -729,22 +936,10 @@ func (s *Server) seatedOn(ref any) (command.Entity, bool) {
 	return nil, false
 }
 
-// seatedPassengers are the fixtures riding the body, and the mobs sitting on
-// it when it is a fixture.
+// seatedPassengers returns the shared riders and the mobs hosted by the body.
 func (s *Server) seatedPassengers(e *entitySnapshot) []command.Entity {
-	var out []command.Entity
 	s.fixturesMu.Lock()
-	if !s.hasFixtureRiders.Load() && !isFixtureRef(e.ref) && s.seatHosts[e.uuid] == nil {
-		s.fixturesMu.Unlock()
-		return nil
-	}
-	for _, ent := range s.fixtures {
-		if ent.vehicle == e.uuid && !ent.dead {
-			if snap := s.fixtureSnapshot(ent, nil); snap != nil {
-				out = append(out, snap)
-			}
-		}
-	}
+	riders := s.ridersOfLocked(e.uuid)
 	var mobs []*mobEntity
 	if f, ok := e.ref.(*fixtureEntity); ok {
 		mobs = slices.Clone(f.mobRiders)
@@ -752,6 +947,12 @@ func (s *Server) seatedPassengers(e *entitySnapshot) []command.Entity {
 		mobs = slices.Clone(host.mobRiders)
 	}
 	s.fixturesMu.Unlock()
+	var out []command.Entity
+	for _, r := range riders {
+		if snap := s.seatRiderSnapshot(r.ref); snap != nil {
+			out = append(out, snap)
+		}
+	}
 	if len(mobs) > 0 {
 		s.mobsMu.Lock()
 		for _, m := range mobs {
@@ -764,35 +965,42 @@ func (s *Server) seatedPassengers(e *entitySnapshot) []command.Entity {
 	return out
 }
 
-func isFixtureRef(ref any) bool {
-	_, ok := ref.(*fixtureEntity)
-	return ok
+func (s *Server) seatRiderSnapshot(ref any) *entitySnapshot {
+	switch ent := ref.(type) {
+	case *fixtureEntity:
+		s.fixturesMu.Lock()
+		defer s.fixturesMu.Unlock()
+		return s.fixtureSnapshot(ent, nil)
+	case *armorStandEntity:
+		s.armorStandsMu.Lock()
+		defer s.armorStandsMu.Unlock()
+		return s.armorStandSnapshot(ent, nil)
+	case *mannequinEntity:
+		s.mannequinsMu.Lock()
+		defer s.mannequinsMu.Unlock()
+		return s.mannequinSnapshot(ent, nil)
+	}
+	return nil
 }
 
-// putFixtureRiders nests the fixtures riding the body, and the mobs seated
-// on it when it is a fixture, an armor stand or a mannequin, under Passengers.
+// putSeatRiders nests the shared riders and hosted mobs under Passengers.
 // vanilla: Entity.saveWithoutId
-func (s *Server) putFixtureRiders(tag nbt.CompoundTag, identity uuid.UUID) {
-	var nested []nbt.Tag
-	var riders []uuid.UUID
+func (s *Server) putSeatRiders(tag nbt.CompoundTag, identity uuid.UUID) {
 	s.fixturesMu.Lock()
+	riders := s.ridersOfLocked(identity)
 	var mobs []*mobEntity
 	if host := s.seatHosts[identity]; host != nil {
 		mobs = slices.Clone(host.mobRiders)
 	}
-	if !s.hasFixtureRiders.Load() && len(mobs) == 0 {
-		s.fixturesMu.Unlock()
-		return
-	}
-	for _, ent := range s.fixtures {
-		if ent.vehicle == identity && !ent.dead {
-			nested = append(nested, fixtureTagWithMode(ent, ent.kind, commandEntityTag))
-			riders = append(riders, ent.uuid)
-		}
-	}
 	s.fixturesMu.Unlock()
-	for i, t := range nested {
-		s.putFixtureRiders(t.(nbt.CompoundTag), riders[i])
+	var nested []nbt.Tag
+	for _, rider := range riders {
+		t := s.seatRiderTag(rider.ref)
+		if t == nil {
+			continue
+		}
+		s.putSeatRiders(t, rider.uuid)
+		nested = append(nested, t)
 	}
 	if len(mobs) > 0 {
 		s.mobsMu.Lock()
@@ -808,32 +1016,90 @@ func (s *Server) putFixtureRiders(tag nbt.CompoundTag, identity uuid.UUID) {
 	tag.Set(passengersKey, nbt.List{Elem: nbt.TypeCompound, Items: slices.Concat(list.Items, nested)})
 }
 
-// startFixtureRiding seats a fixture on the vehicle. The chain above the
-// vehicle must not hold the fixture. vanilla: Entity.startRiding
-func (s *Server) startFixtureRiding(ent *fixtureEntity, vehicle *entitySnapshot) bool {
-	s.fixturesMu.Lock()
-	if ent.dead || ent.vehicle != uuid.Nil || ent.uuid == vehicle.uuid || ent.kind == entity.FixtureCushion {
-		s.fixturesMu.Unlock()
+func (s *Server) seatRiderTag(ref any) nbt.CompoundTag {
+	if ent, ok := ref.(*fixtureEntity); ok {
+		s.fixturesMu.Lock()
+		defer s.fixturesMu.Unlock()
+		if ent.dead {
+			return nil
+		}
+		return fixtureTagWithMode(ent, ent.kind, commandEntityTag)
+	}
+	snap := s.seatRiderSnapshot(ref)
+	if snap == nil {
+		return nil
+	}
+	tag, _, _ := snap.tagAndRiders()
+	tag.Set("id", nbt.String(snap.typ))
+	return tag
+}
+
+// startSeatRiding mounts a shared rider for /ride. vanilla: Entity.startRiding
+func (s *Server) startSeatRiding(rider, vehicle *entitySnapshot) bool {
+	if f, ok := rider.ref.(*fixtureEntity); ok && f.kind == entity.FixtureCushion {
 		return false
 	}
 	if f, ok := vehicle.ref.(*fixtureEntity); ok && f.kind == entity.FixtureMarker {
-		s.fixturesMu.Unlock()
 		return false
 	}
-	s.fixturesMu.Unlock()
-	if s.seatChainHas(vehicle.uuid, ent.uuid) {
+	if s.seatChainHas(vehicle.uuid, rider.uuid) {
 		return false
 	}
-	s.fixturesMu.Lock()
-	ent.vehicle, ent.vehicleID = vehicle.uuid, vehicle.id
-	s.hasFixtureRiders.Store(true)
-	s.fixturesMu.Unlock()
+	w := s.findDimension(rider.dim).w
+	if !s.attachSeat(&seatLink{ref: rider.ref, w: w, uuid: rider.uuid, id: rider.id}, vehicle.uuid) {
+		return false
+	}
 	s.tickSeats()
 	return true
 }
 
-// stopFixtureRiding lets a fixture go of its vehicle.
-func (s *Server) stopFixtureRiding(ent *fixtureEntity) { s.releaseFixtureRider(ent) }
+func (s *Server) stopSeatRiding(ref any) {
+	if seat := seatOf(ref); seat != nil {
+		if link := seat.link.Load(); link != nil {
+			s.releaseSeat(link)
+		}
+	}
+}
+
+// dismountSeat finds the living rider's standing spot using the vehicle's dismount rules.
+// vanilla: LivingEntity.dismountVehicle
+func (e *entitySnapshot) dismountSeat() {
+	s := e.srv
+	if _, ok := e.ref.(*fixtureEntity); ok {
+		s.stopSeatRiding(e.ref)
+		return
+	}
+	vehicle, _ := e.Vehicle()
+	s.stopSeatRiding(e.ref)
+	v, ok := vehicle.(*entitySnapshot)
+	if !ok {
+		return
+	}
+	dims := rules.PlayerDimensions{Width: e.box[3] - e.box[0], Height: e.box[4] - e.box[1]}
+	poses := []rules.DismountPose{{Dims: dims}}
+	w := s.findDimension(e.dim).w
+	pos := player.Position{X: v.pos.X, Y: v.box[4], Z: v.pos.Z}
+	switch ref := v.ref.(type) {
+	case *mobEntity:
+		s.mobsMu.Lock()
+		pos = entity.DismountSpot(w, ref.mob, e.pos.Yaw, dims.Width, dims.Height, poses)
+		s.mobsMu.Unlock()
+	case *boatEntity:
+		pos.X, pos.Y, pos.Z = rules.BoatDismountSpot(w, v.pos.X, v.pos.Y, v.pos.Z, e.pos.Yaw, poses)
+	case *minecartEntity:
+		s.minecartsMu.Lock()
+		dx, dz := ref.cart.MotionDir()
+		s.minecartsMu.Unlock()
+		pos.X, pos.Y, pos.Z = rules.MinecartDismountSpot(w, v.pos.X, v.pos.Y, v.pos.Z, dx, dz, poses)
+	}
+	pos.Yaw, pos.Pitch = e.pos.Yaw, e.pos.Pitch
+	switch ref := e.ref.(type) {
+	case *armorStandEntity:
+		s.teleportArmorStand(ref, pos, "dismount", false)
+	case *mannequinEntity:
+		s.teleportMannequin(ref, command.Move{Pos: pos}, "dismount")
+	}
+}
 
 // mountMobOnFixture seats a mob on a fixture ignoring the mob's own rules, as
 // /ride mount does, dropping its leash first.
@@ -912,14 +1178,10 @@ func (s *Server) releaseMobFromFixture(ent *mobEntity, f *fixtureEntity, tell bo
 	s.mobsMu.Unlock()
 	if tell {
 		s.gameEvent(w, rules.GameEventEntityDismount, x, y, z, rules.GameEventContext{Mob: ent.uuid})
-		g := &seatGroup{vehicle: f.uuid, id: f.id, w: w, ref: f}
 		s.fixturesMu.Lock()
-		for _, other := range s.fixtures {
-			if other.vehicle == f.uuid && !other.dead {
-				g.riders = append(g.riders, other)
-			}
-		}
+		riders := s.ridersOfLocked(f.uuid)
 		s.fixturesMu.Unlock()
+		g := &seatGroup{vehicle: f.uuid, id: f.id, w: w, ref: f, riders: riders}
 		s.tellSeats(g, nil)
 	}
 }

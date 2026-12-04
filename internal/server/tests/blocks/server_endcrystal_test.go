@@ -198,6 +198,64 @@ func TestArrowBlocksEntityPlacement(t *testing.T) {
 	}
 }
 
+// vanilla: EndCrystalItem.useOn
+func TestItemFrameBlocksEndCrystalPlacement(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		item registry.Item
+		typ  int32
+	}{
+		{"item_frame", registry.ItemItemFrame, protocol.EntityTypeItemFrame},
+		{"glow_item_frame", registry.ItemGlowItemFrame, protocol.EntityTypeGlowItemFrame},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			const name = "Placer"
+			srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), name, servertest.OpsListing(t, name))
+			servertest.HoldTicks(t, srv)
+			stone := registry.MustState("minecraft:stone", nil)
+			srv.SetBlock(22, 79, 3, stone)
+			srv.SetBlock(22, 80, 5, registry.MustState("minecraft:obsidian", nil))
+			srv.SetBlock(22, 81, 6, stone)
+			c.MoveTo(22.5, 80, 3.5, 0, 0)
+			srv.GiveSlot(name, player.HotbarSlot, protocol.ItemStack{ItemID: int32(tc.item), Count: 1})
+			c.PlaceBlockAtCursor(22, 81, 6, protocol.FaceNorth, 0.5, 0.5, 0)
+			frame := c.AwaitSpawn(tc.typ)
+			if frame.X != 22.5 || frame.Y != 81.5 || frame.Z != 5.96875 || frame.Data != protocol.FaceNorth {
+				t.Fatalf("frame at (%g, %g, %g) facing %d, want (22.5, 81.5, 5.96875) facing north", frame.X, frame.Y, frame.Z, frame.Data)
+			}
+			c.Settle()
+			srv.GiveSlot(name, player.HotbarSlot, protocol.ItemStack{ItemID: endCrystalItemID, Count: 2})
+
+			c.PlaceBlockAtCursor(22, 80, 5, protocol.FaceNorth, 0.5, 0.5, 0)
+			c.Settle()
+			if got := srv.EndCrystalCount(); got != 0 {
+				t.Errorf("placed crystals with an overlapping frame = %d, want 0", got)
+			}
+			if got := srv.InventorySlot(name, player.HotbarSlot).Count; got != 2 {
+				t.Errorf("held count with an overlapping frame = %d, want 2", got)
+			}
+			if t.Failed() {
+				return
+			}
+
+			// Discard the frame without a dropped item inside the placement box.
+			c.ChatCommand("kill @e[type=" + tc.name + ",limit=1]")
+			servertest.AwaitRemovalsOfTicks(t, c, srv, 0, frame.EntityID)
+			c.PlaceBlockAtCursor(22, 80, 5, protocol.FaceNorth, 0.5, 0.5, 0)
+			c.AwaitSpawn(protocol.EntityTypeEndCrystal)
+			c.Settle()
+			if got := srv.EndCrystalCount(); got != 1 {
+				t.Errorf("placed crystals after removing the frame = %d, want 1", got)
+			}
+			if got := srv.InventorySlot(name, player.HotbarSlot).Count; got != 1 {
+				t.Errorf("held count after removing the frame = %d, want 1", got)
+			}
+		})
+	}
+}
+
 // TestHittingAnEndCrystalExplodesIt removes the crystal and sets off a
 // power-6 blast at it.
 // vanilla: EndCrystal.hurtServer

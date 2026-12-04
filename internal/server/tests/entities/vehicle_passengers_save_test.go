@@ -54,7 +54,7 @@ func TestASavedMinecartAndBoatWakeWithTheirRiders(t *testing.T) {
 	cfg.LevelName = t.TempDir()
 	cart := savedVehicle("minecraft:minecart", servertest.UuidWords(servertest.FixtureUUID(4, 7, 6, 5)), 5.5, 70, 5.5,
 		savedRider("minecraft:villager", servertest.UuidWords(servertest.FixtureUUID(4, 7, 6, 6)), 5.5, 70, 5.5))
-	// A rider of a kind the server does not seat is carried and saved again.
+	// Both the villager and stand wake as seated bodies.
 	stand := savedRider("minecraft:armor_stand", servertest.UuidWords(servertest.FixtureUUID(4, 7, 6, 9)), 5.5, 70, 5.5)
 	stand["Pose"] = nbt.Compound{"Head": nbt.List{Elem: nbt.TypeFloat, Items: []nbt.Tag{nbt.Float(10), nbt.Float(20), nbt.Float(30)}}}
 	riders := cart["Passengers"].(nbt.List)
@@ -66,13 +66,18 @@ func TestASavedMinecartAndBoatWakeWithTheirRiders(t *testing.T) {
 			savedRider("minecraft:pig", servertest.UuidWords(servertest.FixtureUUID(4, 7, 6, 8)), 9.5, 70, 9.5)),
 	)
 
-	srv, _ := servertest.Join(t, cfg, "Keeper")
+	srv, c := servertest.Join(t, cfg, "Keeper", servertest.OpsListing(t, "Keeper"))
 	servertest.WaitFor(t, srv, 200, func() bool {
 		return slices.EqualFunc(srv.MinecartMobRidersInDimension(world.DimensionName), [][]string{{"minecraft:villager"}}, slices.Equal) &&
 			slices.EqualFunc(srv.BoatMobRidersInDimension(world.DimensionName), [][]string{{"minecraft:pig"}}, slices.Equal)
 	})
 	servertest.HoldTicks(t, srv)
 
+	servertest.RunTicks(t, srv, 1)
+	c.Settle()
+	if got := livingData(t, c, "@e[type=armor_stand,limit=1]", "Pos[1]"); got == "70.0d" {
+		t.Error("the armor stand's position never changed from its saved position")
+	}
 	srv.FlushMobs()
 	servertest.EntityFileIs(t, cfg.LevelName, world.ChunkPos{X: 0, Z: 0}, "minecraft:minecart", func(compound nbt.Compound) {
 		got := passengerIDs(compound)
@@ -83,8 +88,8 @@ func TestASavedMinecartAndBoatWakeWithTheirRiders(t *testing.T) {
 		list, _ := nbt.Get[nbt.List](compound, "Passengers")
 		for _, rider := range list.Items {
 			c, ok := rider.(nbt.Compound)
-			if ok && c["id"] == nbt.String("minecraft:armor_stand") && !reflect.DeepEqual(c, stand) {
-				t.Errorf("retained armor stand = %v, want %v", c, stand)
+			if ok && c["id"] == nbt.String("minecraft:armor_stand") && (!reflect.DeepEqual(c["Pose"], stand["Pose"]) || !reflect.DeepEqual(c["UUID"], stand["UUID"])) {
+				t.Errorf("saved armor stand = %v, want %v", c, stand)
 			}
 		}
 	})
