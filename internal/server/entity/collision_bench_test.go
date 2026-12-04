@@ -6,6 +6,37 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
+func BenchmarkClipFall(b *testing.B) {
+	w := world.NewDimensionWorld(b.TempDir(), true, world.NewFlatGenerator())
+	defer w.Close()
+	pos := world.ChunkPos{}
+	w.Acquire(pos)
+	defer w.Release(pos)
+
+	const dy = -0.08
+	for _, tc := range []struct {
+		name    string
+		feetY   float64
+		wantY   float64
+		blocked bool
+	}{
+		{"floor", 64, 64, true},
+		{"air", 68, 68 + dy, false},
+		{"landing", 64.04, 64, true},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			landY, blocked := clipFall(w, collideCtx{}, 8.5, 8.5, 0.45, tc.feetY, dy)
+			if landY != tc.wantY || blocked != tc.blocked {
+				b.Fatalf("clipFall at %g = (%g, %t), want (%g, %t)", tc.feetY, landY, blocked, tc.wantY, tc.blocked)
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				clipFall(w, collideCtx{}, 8.5, 8.5, 0.45, tc.feetY, dy)
+			}
+		})
+	}
+}
+
 // BenchmarkClipMoveFlatGround includes the cell gather shared by a walking
 // mob's vertical and horizontal clips, including its step-up window.
 func BenchmarkClipMoveFlatGround(b *testing.B) {

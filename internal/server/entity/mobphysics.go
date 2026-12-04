@@ -530,10 +530,14 @@ func (m *Mob) moveHorizontal(w World, ctx collideCtx, dx, dz float64) {
 	m.Impulse = m.Impulse || m.bouncedOff || (blockedX || blockedZ) && m.Type == TypeSulfurCube
 }
 
-// clipFall clamps a downward move to the highest colliding top under the
-// box. Exactly reaching a top counts as stopped, which keeps a standing body
-// up.
 func clipFall(w World, c collideCtx, x, z, hw, feetY, dy float64) (landY float64, blocked bool) {
+	y := int32(feetY)
+	if dy < 0 && hw > 0 && feetY == float64(y) && (c.moveCells == nil || c.moveCells.scratch == nil) {
+		state := w.BlockAt(int32(math.Floor(x)), y-1, int32(math.Floor(z)))
+		if boxes, plain := world.PlainCollision(state); plain && len(boxes) == 1 && boxes[0] == (world.CollisionBox{MaxX: 1, MaxY: 1, MaxZ: 1}) {
+			return feetY, true
+		}
+	}
 	out, _, blocked := clipMove(w, c, AABB{x - hw, feetY, z - hw, x + hw, feetY, z + hw}, axisY, dy)
 	return out.minY, blocked
 }
