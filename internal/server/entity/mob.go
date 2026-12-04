@@ -2139,6 +2139,7 @@ type Mob struct {
 	// stuck is the slow factor (cobweb, bush, snow) the last move ended in,
 	// applied to the next.
 	stuck      stuckFactor
+	deferStuck bool
 	justLanded bool
 	// bounced is the last move's landing bounce off a block; the physics step
 	// turns it into a MobBounced.

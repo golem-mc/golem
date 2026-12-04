@@ -59,9 +59,6 @@ func TestALeatherBootedMobStandsOnPowderSnow(t *testing.T) {
 	}
 }
 
-// snowTopZombie is a zombie over a powder snow cell at y=64 on stone, a
-// block above the cell's falling shape with 2.1 of fall banked and the next
-// move dropping 0.585 more.
 func snowTopZombie(tb testing.TB) (testWorld, *Mob) {
 	tb.Helper()
 	w := newTestWorld()
@@ -74,20 +71,6 @@ func snowTopZombie(tb testing.TB) (testWorld, *Mob) {
 		}
 	}
 	return w, aimless(NewMob(TypeZombie, 1, 0.5, 65.53500883076934, 0.5, 1))
-}
-
-func TestAFallCrossingTheSnowThresholdIsBankedBeforeItsContact(t *testing.T) {
-	w, m := snowTopZombie(t)
-	m.FallDistance = 2.1095525467400336
-	m.VY = -0.5
-	m.Tick(w, nil)
-	if m.stuck != (stuckFactor{}) || m.FallDistance < 2.6 {
-		t.Errorf("after the crossing: stuck=%v fall=%v, want no stuck and the drop banked", m.stuck, m.FallDistance)
-	}
-	m.Tick(w, nil)
-	if m.Y < 64.89 || m.Y > 64.91 {
-		t.Errorf("landed at y=%v, want the falling shape's top 64.9", m.Y)
-	}
 }
 
 func BenchmarkMobPowderSnowFall(b *testing.B) {

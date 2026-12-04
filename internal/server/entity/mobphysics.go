@@ -185,6 +185,7 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 	oldX, oldY, oldZ := m.X, m.Y, m.Z
 
 	m.jumpStep(w)
+	m.deferStuck = true
 
 	// travelInAir reads block friction once, before the move, for both the
 	// acceleration and the drag.
@@ -275,6 +276,12 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 	}
 
 	m.bankFall(w, oldX, oldY, oldZ, m.waterAtFeet(w))
+	m.deferStuck = false
+	fall := m.FallDistance
+	if m.justLanded {
+		fall = 0
+	}
+	m.stuck = m.stuckInBlocks(w, scan, fall)
 	events = m.honeySlide(w, events)
 	events = m.finishFall(w, events, wasOnGround)
 
@@ -356,14 +363,10 @@ func (m *Mob) resolveLanding(w World, events []MobEvent, wasOnGround bool) []Mob
 	return events
 }
 
-// move advances the mob by the velocity as far as blocks allow, vertical
-// axis first, then horizontal with the step-up retry. It leaves
-// horizontalCollision set for the spider's climbing.
 func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) {
 	m.justLanded = false
 	m.bounced, m.bouncedOff = false, false
 	m.horizontalCollision = false
-	startY := m.Y
 
 	// vanilla: Entity.move spends the stuck multiplier the last move left,
 	// and the velocity with it.
@@ -429,13 +432,9 @@ func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) {
 	}
 	m.VX *= f
 	m.VZ *= f
-	fall := m.FallDistance
-	if m.justLanded {
-		fall = 0
-	} else if m.Y < startY {
-		fall += startY - m.Y
+	if !m.deferStuck {
+		m.stuck = m.stuckInBlocks(w, scan, m.FallDistance)
 	}
-	m.stuck = m.stuckInBlocks(w, scan, fall)
 }
 
 const honeySlideSound = registry.SoundBlockHoneyBlockSlide
@@ -472,9 +471,6 @@ const typeFox = registry.EntityTypeFox
 
 const effectWeaving = registry.MobEffectWeaving
 
-// stuckInBlocks is the stuck multiplier of the cells in the box. A spider
-// ignores cobweb; a fox or bee ignores berry bushes; the wither ignores all.
-// vanilla: Spider.makeStuckInBlock, SweetBerryBushBlock.entityInside
 func (m *Mob) stuckInBlocks(w World, scan *contactScan, fall float64) stuckFactor {
 	if m.Type == TypeWither {
 		return stuckFactor{} // vanilla: WitherBoss.makeStuckInBlock
