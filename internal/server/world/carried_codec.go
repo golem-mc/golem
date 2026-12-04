@@ -104,30 +104,7 @@ var carriedKinds = map[string]carriedKind{
 		records: map[string][]string{"config": vaultConfigFields},
 		read:    readVaultConfig,
 	},
-	"minecraft:brushable_block": {fields: []string{"LootTable", "LootTableSeed", "item"}, transient: []string{"hit_direction"}, read: func(e nbt.Compound) {
-		// vanilla: Direction.LEGACY_ID_CODEC, from3DDataValue
-		if tag, ok := e["hit_direction"]; ok {
-			if v, isNum := nbt.NumberValue(tag); isNum {
-				face := int(int8(int32(v))) % 6
-				if face < 0 {
-					face = -face
-				}
-				e["hit_direction"] = nbt.Int(face)
-			} else {
-				delete(e, "hit_direction")
-			}
-		}
-		if item, ok := e["item"]; ok {
-			e["item"] = registry.CodecStackTag(item)
-		}
-		qualifyString(e, "LootTable")
-		// ItemStack.CODEC refuses an empty stack, which reads as no item.
-		if stack, ok := nbt.Get[nbt.CompoundTag](e, "item"); ok {
-			if item, ok := registry.StoredStack(stack); ok && item.Empty() {
-				delete(e, "item")
-			}
-		}
-	}},
+	"minecraft:brushable_block":     {fields: []string{"LootTable", "LootTableSeed", "item"}, transient: []string{"hit_direction"}, read: readBrushable},
 	"minecraft:test_instance_block": {fields: []string{"data", "errors"}, readInPlace: readTestInstanceBlock},
 	"minecraft:end_gateway": {fields: []string{"Age", "exit_portal", "ExactTeleport"}, read: func(e nbt.Compound) {
 		readBlockPos(e, "exit_portal", true)
@@ -136,6 +113,32 @@ var carriedKinds = map[string]carriedKind{
 		readBees(e)
 		readBlockPos(e, "flower_pos", false)
 	}},
+}
+
+// readBrushable normalises a brushable block's tag as its loadAdditional reads
+// it, for a command and a chunk file alike: the hit direction through the byte
+// codec, and the item only when no loot table loads.
+// vanilla: BrushableBlockEntity.loadAdditional, Direction.LEGACY_ID_CODEC
+func readBrushable(e nbt.Compound) {
+	if d, ok := beLegacyDirection.read(e, "hit_direction"); ok {
+		e["hit_direction"], _ = beLegacyDirection.write(d)
+	} else {
+		delete(e, "hit_direction")
+	}
+	qualifyString(e, "LootTable")
+	if table, ok := beLootTable.read(e, "LootTable"); ok && protocol.ValidIdentifier(table) {
+		delete(e, "item")
+		return
+	}
+	if item, ok := e["item"]; ok {
+		e["item"] = registry.CodecStackTag(item)
+	}
+	// ItemStack.CODEC refuses an empty stack, which reads as no item.
+	if stack, ok := nbt.Get[nbt.CompoundTag](e, "item"); ok {
+		if item, ok := registry.StoredStack(stack); ok && item.Empty() {
+			delete(e, "item")
+		}
+	}
 }
 
 // trialConfigInRange reports whether the numeric fields of a trial spawner
@@ -346,6 +349,9 @@ func filterSavedCarried(entry nbt.Compound) {
 	id, _ := nbt.Get[nbt.String](entry, "id")
 	if kind, modelled := carriedKinds[string(id)]; modelled || id == "minecraft:end_portal" {
 		dropUnreadKeys(entry, kind)
+		if id == "minecraft:brushable_block" {
+			readBrushable(entry)
+		}
 	}
 }
 

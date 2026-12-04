@@ -1881,6 +1881,8 @@ func (w *World) ItemComponentsAt(x, y, z int32) (ItemComponents, bool) {
 	if !ok {
 		return ItemComponents{}, false
 	}
+	// saveCustomOnly writes no transient key.
+	tag = withoutTransient(tag)
 	kind, _ := nbt.Get[nbt.String](tag, "id")
 	typeID := BlockEntityTypeID(registry.Qualify(string(kind)))
 	if typeID < 0 {

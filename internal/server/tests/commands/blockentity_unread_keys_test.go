@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/nbt"
@@ -32,6 +33,8 @@ func TestDataMergeBlockDropsUnreadKeys(t *testing.T) {
 	if got := replyKey(srv.RunRconLine("forceload add 0 0 15 15")); got != "commands.forceload.added.single" {
 		t.Fatalf("forceload: %q", got)
 	}
+	// kept is the value a query returns for a key the class reads.
+	kept := map[string]string{"CustomName": `"zz"`, "lock": `{items: "minecraft:stick"}`, "LootTable": `"minecraft:chests/simple_dungeon"`, "Items": "3"}
 	kinds := []struct {
 		block string
 		keeps map[string]bool
@@ -70,12 +73,17 @@ func TestDataMergeBlockDropsUnreadKeys(t *testing.T) {
 				if len(out) != 1 {
 					t.Fatalf("data get: %+v", out)
 				}
-				want := missingPath
-				if k.keeps[tg.key] {
-					want = "commands.data.block.query"
+				if !k.keeps[tg.key] {
+					if got := replyKey(out); got != missingPath {
+						t.Fatalf("%s after %s: reply %q, want %q", k.block, tg.key, got, missingPath)
+					}
+					return
 				}
-				if got := replyKey(out); got != want {
-					t.Fatalf("%s after %s: reply %q, want %q", k.block, tg.key, got, want)
+				if got := replyKey(out); got != "commands.data.block.query" {
+					t.Fatalf("%s after %s: reply %q, want a value", k.block, tg.key, got)
+				}
+				if got := out[0].With[len(out[0].With)-1].Plain(); got != kept[tg.key] {
+					t.Fatalf("%s after %s: value %s, want %s", k.block, tg.key, got, kept[tg.key])
 				}
 			})
 		}
@@ -108,34 +116,50 @@ func TestDataMergeBlockKeepPackedAndHitDirection(t *testing.T) {
 	run(missingPath, "data get block 4 64 2 hit_direction")
 }
 
-// A command-loaded brushable block tells its watchers the brushed face and the
-// hidden item.
-// vanilla: BrushableBlockEntity.getUpdateTag
+// A command-loaded brushable block tells its watchers the brushed face as a
+// byte, and the hidden item unless a loot table loads.
+// vanilla: BrushableBlockEntity.getUpdateTag, BrushableBlockEntity.loadAdditional
 func TestSetblockBrushableUpdateCarriesHitDirection(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
-	srv, c := servertest.Dial(t, cfg, servertest.OpsListing(t, "Testificate"))
-	c.Login("Testificate")
-	c.Configure()
-	c.SpawnedAt()
-	c.SkipJoin()
+	cfg.ViewDistance = config.MinDistance
+	cfg.SimulationDistance = config.MinDistance
+	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 	servertest.HoldTicks(t, srv)
-	c.ChatCommand(`setblock 2 64 3 minecraft:suspicious_sand[dusted=3]{item:{id:"minecraft:diamond",count:1},hit_direction:2}`)
-	r := protocol.NewReader(c.ExpectWithinTicks(srv, 1, protocol.IDPlayBlockEntityData))
-	if x, y, z := r.ReadPosition(); x != 2 || y != 64 || z != 3 {
-		t.Errorf("update position = (%d, %d, %d), want (2, 64, 3)", x, y, z)
+	cases := []struct {
+		name, tag string
+		z         int
+		item      bool
+	}{
+		{"direction", `{item:{id:"minecraft:diamond",count:1},hit_direction:2}`, 3, true},
+		// The byte codec keeps the low 8 bits: 2^32 + 2 is north.
+		{"narrowed", `{item:{id:"minecraft:diamond",count:1},hit_direction:4294967298L}`, 4, true},
+		{"loot table", `{LootTable:"minecraft:archaeology/desert_pyramid",item:{id:"minecraft:diamond",count:1},hit_direction:2}`, 5, false},
 	}
-	r.ReadVarInt()
-	tag, _, err := nbt.DecodeNetwork(r.Rest())
-	if err != nil {
-		t.Fatalf("update tag: %v", err)
-	}
-	data, _ := tag.(nbt.Compound)
-	if got, ok := nbt.Get[nbt.Int](data, "hit_direction"); !ok || got != 2 {
-		t.Errorf("hit_direction = %v, want 2: %v", data["hit_direction"], data)
-	}
-	item, _ := nbt.Get[nbt.Compound](data, "item")
-	if id, _ := nbt.Get[nbt.String](item, "id"); id != "minecraft:diamond" {
-		t.Errorf("item id = %q, want minecraft:diamond: %v", id, data)
+	for _, tc := range cases {
+		c.ChatCommand(fmt.Sprintf("setblock 2 64 %d minecraft:suspicious_sand[dusted=3]%s", tc.z, tc.tag))
+		r := protocol.NewReader(c.ExpectWithinTicks(srv, 1, protocol.IDPlayBlockEntityData))
+		if x, y, z := r.ReadPosition(); x != 2 || y != 64 || z != int32(tc.z) {
+			t.Errorf("%s: update position = (%d, %d, %d), want (2, 64, %d)", tc.name, x, y, z, tc.z)
+		}
+		r.ReadVarInt()
+		tag, _, err := nbt.DecodeNetwork(r.Rest())
+		if err != nil {
+			t.Fatalf("%s: update tag: %v", tc.name, err)
+		}
+		data, _ := tag.(nbt.Compound)
+		if got, ok := nbt.Get[nbt.Byte](data, "hit_direction"); !ok || got != 2 {
+			t.Errorf("%s: hit_direction = %#v, want 2b: %v", tc.name, data["hit_direction"], data)
+		}
+		_, hasItem := data["item"]
+		if hasItem != tc.item {
+			t.Errorf("%s: update has item = %v, want %v: %v", tc.name, hasItem, tc.item, data)
+		}
+		if tc.item {
+			item, _ := nbt.Get[nbt.Compound](data, "item")
+			if id, _ := nbt.Get[nbt.String](item, "id"); id != "minecraft:diamond" {
+				t.Errorf("%s: item id = %q, want minecraft:diamond: %v", tc.name, id, data)
+			}
+		}
 	}
 }

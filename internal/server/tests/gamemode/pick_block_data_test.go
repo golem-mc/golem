@@ -316,3 +316,27 @@ func TestPlacingAPickedBlockEntityComponent(t *testing.T) {
 		})
 	}
 }
+
+// A ctrl-pick of a brushable block keeps the hidden item and leaves out the
+// brushed face, which saveAdditional never writes.
+// vanilla: BlockEntity.saveCustomOnly, BrushableBlockEntity.saveAdditional
+func TestPickBlockBrushableDropsHitDirection(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Picker", servertest.OpsListing(t, "Picker"))
+	srv.SetTickFrozen(true)
+	c.ChatCommand(`setblock 3 64 0 minecraft:suspicious_sand[dusted=3]{item:{id:"minecraft:diamond",count:1},hit_direction:2}`)
+	c.Settle()
+
+	_, data, ok := servertest.PickedStack(t, c, 3, 64, 0, true).BlockEntityDataOf()
+	if !ok {
+		t.Fatal("the picked block carried no block_entity_data")
+	}
+	if _, ok := data["hit_direction"]; ok {
+		t.Errorf("block_entity_data kept hit_direction: %v", data)
+	}
+	item, _ := nbt.Get[nbt.Compound](data, "item")
+	if id, _ := nbt.Get[nbt.String](item, "id"); id != "minecraft:diamond" {
+		t.Errorf("block_entity_data lost the hidden item: %v", data)
+	}
+	c.Disconnect()
+}

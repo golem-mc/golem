@@ -1,10 +1,6 @@
 package storage
 
 import (
-	"bytes"
-	"compress/zlib"
-	"encoding/binary"
-	"io"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/servertest"
@@ -26,48 +22,30 @@ func TestChunkLoadDropsUnreadCarriedKeys(t *testing.T) {
 	srv.Shutdown()
 
 	path := servertest.ChunkRegionPath(cfg.LevelName, world.ChunkPos{})
-	servertest.EditChunkRecord(t, path, world.ChunkPos{}, func(record []byte) []byte {
-		zr, err := zlib.NewReader(bytes.NewReader(record[5:]))
-		if err != nil {
-			t.Fatalf("decompress chunk: %v", err)
-		}
-		raw, err := io.ReadAll(zr)
-		if err != nil {
-			t.Fatalf("read chunk: %v", err)
-		}
-		_, tag, err := nbt.Decode(raw)
-		if err != nil {
-			t.Fatalf("decode chunk: %v", err)
-		}
-		root := tag.(nbt.Compound)
+	servertest.EditChunkRecord(t, path, world.ChunkPos{}, func([]byte) []byte {
+		root := servertest.ReadBlockChunkNBT(t, path, world.ChunkPos{})
 		banner := bannerEntity(4)
 		banner["lock"] = nbt.Compound{"items": nbt.String("minecraft:stick")}
 		banner["CustomName"] = nbt.String("zz")
 		banner["keepPacked"] = nbt.Byte(0)
 		banner["components"] = nbt.Compound{"minecraft:custom_name": nbt.String("kept")}
 		banner["plugins"] = nbt.Compound{"p": nbt.Compound{"n": nbt.Int(1)}}
-		root["block_entities"] = nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{banner}}
-		out, err := nbt.Encode("", root)
-		if err != nil {
-			t.Fatalf("encode chunk: %v", err)
+		sand := nbt.Compound{
+			"id": nbt.String("minecraft:brushable_block"), "x": nbt.Int(6), "y": nbt.Int(64), "z": nbt.Int(3),
+			"LootTable":     nbt.String("archaeology/desert_pyramid"),
+			"item":          nbt.Compound{"id": nbt.String("minecraft:diamond"), "count": nbt.Int(1)},
+			"hit_direction": nbt.Long(4294967298),
 		}
-		var buf bytes.Buffer
-		zw := zlib.NewWriter(&buf)
-		zw.Write(out)
-		zw.Close()
-		newRecord := make([]byte, 5+buf.Len())
-		binary.BigEndian.PutUint32(newRecord, uint32(1+buf.Len()))
-		newRecord[4] = record[4]
-		copy(newRecord[5:], buf.Bytes())
-		return newRecord
+		root["block_entities"] = nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{banner, sand}}
+		return servertest.ZlibChunkRecord(t, root)
 	})
 
 	restarted := *cfg
-	srv, connect := servertest.Start(t, &restarted)
-	c := connect()
-	c.Login("Reader")
-	c.Configure()
-	servertest.ChunkAt(t, c, 0, 0)
+	srv, _ = servertest.Start(t, &restarted)
+	servertest.HoldTicks(t, srv)
+	if out := srv.RunRconLine("forceload add 0 0"); len(out) != 1 || out[0].Translate != "commands.forceload.added.single" {
+		t.Fatalf("forceload: %+v", out)
+	}
 	tag, ok := srv.BlockEntityTagAt(4, 64, 3)
 	if !ok {
 		t.Fatal("the banner was not loaded")
@@ -81,5 +59,15 @@ func TestChunkLoadDropsUnreadCarriedKeys(t *testing.T) {
 		if _, ok := tag[key]; !ok {
 			t.Errorf("reloaded banner lost %q: %v", key, tag)
 		}
+	}
+	sandTag, ok := srv.BlockEntityTagAt(6, 64, 3)
+	if !ok {
+		t.Fatal("the brushable block was not loaded")
+	}
+	if _, ok := sandTag["hit_direction"]; ok {
+		t.Errorf("reloaded brushable block saves hit_direction: %v", sandTag)
+	}
+	if _, ok := sandTag["item"]; ok {
+		t.Errorf("reloaded brushable block kept its item beside a loot table: %v", sandTag)
 	}
 }
