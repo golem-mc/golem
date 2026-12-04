@@ -23,22 +23,20 @@ func postEffectNode() *Node {
 			Parser: ParserResourceLoc, Check: checkIdentifierArg,
 		}
 	}
-	list := playersArg()
-	list.Name = "target"
-	list.Executable = true
-	list.Properties = func(b *protocol.Buffer) { b.PutU8(0x03) } // a single player
-	list.EntityArg = &EntityArg{Single: true, PlayersOnly: true}
-	clear := playersArg()
-	clear.Executable = true
+	list := runnable(entityArg("target", &EntityArg{Single: true, PlayersOnly: true}))
+	players := func(children ...*Node) *Node {
+		return entityArg("targets", &EntityArg{PlayersOnly: true}, children...)
+	}
+	clear := runnable(players())
 	return &Node{
 		Type:     NodeLiteral,
 		Name:     "posteffect",
 		Required: PermLevelGamemasters,
 		Children: []*Node{
-			{Type: NodeLiteral, Name: "add", Children: []*Node{playersArg(effect())}},
+			{Type: NodeLiteral, Name: "add", Children: []*Node{players(effect())}},
 			{Type: NodeLiteral, Name: "clear", Children: []*Node{clear}},
 			{Type: NodeLiteral, Name: "list", Children: []*Node{list}},
-			{Type: NodeLiteral, Name: "remove", Children: []*Node{playersArg(effect())}},
+			{Type: NodeLiteral, Name: "remove", Children: []*Node{players(effect())}},
 		},
 	}
 }

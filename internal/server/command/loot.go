@@ -60,30 +60,8 @@ type DeathLootOwner interface {
 // insert, give, spawn - ends in the same source tail.
 // vanilla: LootCommand.register
 func lootNode() *Node {
-	players := &Node{
-		Type:       NodeArgument,
-		Name:       "players",
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x02) }, // players, several
-		EntityArg:  &EntityArg{PlayersOnly: true},
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-		Children: lootTail(true),
-	}
-	entities := &Node{
-		Type:       NodeArgument,
-		Name:       "entities",
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x00) }, // entities, several
-		EntityArg:  &EntityArg{},
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-		Children: []*Node{lootSlotNode()},
-	}
+	players := entityArg("players", &EntityArg{PlayersOnly: true}, lootTail(true)...)
+	entities := entityArg("entities", &EntityArg{}, lootSlotNode())
 	blockSlot := lootSlotNode()
 	return &Node{
 		Type:     NodeLiteral,
@@ -171,18 +149,11 @@ func lootTail(executable bool) []*Node {
 	return []*Node{
 		{Type: NodeLiteral, Name: lootSourceFish, Children: []*Node{tableArg(pos())}},
 		{Type: NodeLiteral, Name: lootSourceLoot, Children: []*Node{tableArg()}},
-		{Type: NodeLiteral, Name: lootSourceKill, Children: []*Node{{
-			Type:       NodeArgument,
-			Name:       "target",
-			Executable: executable,
-			Parser:     ParserEntity,
-			Properties: func(b *protocol.Buffer) { b.PutU8(0x01) }, // a single entity
-			EntityArg:  &EntityArg{Single: true},
-			Suggests:   AskServerSuggestion,
-			Completions: func(ctx any, partial string) (int, []string) {
-				return EntityCompletions(ctx, partial)
-			},
-		}}},
+		{Type: NodeLiteral, Name: lootSourceKill, Children: []*Node{func() *Node {
+			n := entityArg("target", &EntityArg{Single: true})
+			n.Executable = executable
+			return n
+		}()}},
 		{Type: NodeLiteral, Name: lootSourceMine, Children: []*Node{pos()}},
 	}
 }

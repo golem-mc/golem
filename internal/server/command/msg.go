@@ -2,8 +2,6 @@ package command
 
 import (
 	"strings"
-
-	"github.com/golem-mc/golem/internal/protocol"
 )
 
 // Msg is the /msg command.
@@ -37,26 +35,15 @@ func msgNode() *Node {
 		Type: NodeLiteral,
 		Name: "msg",
 		Children: []*Node{
-			{
-				Type:       NodeArgument,
-				Name:       "targets",
-				Parser:     ParserEntity,
-				Properties: func(b *protocol.Buffer) { b.PutU8(0x02) }, // players, several
-				EntityArg:  &EntityArg{PlayersOnly: true},
-				Suggests:   AskServerSuggestion,
-				Completions: func(ctx any, partial string) (int, []string) {
-					return EntityCompletions(ctx, partial)
+			entityArg("targets", &EntityArg{PlayersOnly: true}, []*Node{
+				{
+					Type:       NodeArgument,
+					Name:       "message",
+					Executable: true,
+					Parser:     ParserMessage,
+					Greedy:     true,
 				},
-				Children: []*Node{
-					{
-						Type:       NodeArgument,
-						Name:       "message",
-						Executable: true,
-						Parser:     ParserMessage,
-						Greedy:     true,
-					},
-				},
-			},
+			}...),
 		},
 	}
 }

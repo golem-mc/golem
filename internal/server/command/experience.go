@@ -30,45 +30,15 @@ const experienceInvalidPointsKey = "commands.experience.set.points.invalid"
 // take players, an amount (set's at least 0) and points or levels; query
 // takes one player and points or levels.
 func experienceNode() *Node {
-	targetsArg := &Node{
-		Type:       NodeArgument,
-		Name:       "target",
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x02) }, // players, several
-		EntityArg:  &EntityArg{PlayersOnly: true},
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-	}
-	oneTargetArg := &Node{
-		Type:       NodeArgument,
-		Name:       "target",
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x03) }, // one player
-		EntityArg:  &EntityArg{Single: true, PlayersOnly: true},
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-	}
+	targetsArg := entityArg("target", &EntityArg{PlayersOnly: true})
+	oneTargetArg := entityArg("target", &EntityArg{Single: true, PlayersOnly: true})
 	amountArg := &Node{
 		Type:       NodeArgument,
 		Name:       "amount",
 		Executable: true,
 		Parser:     ParserInteger,
 	}
-	setTargetsArg := &Node{
-		Type:       NodeArgument,
-		Name:       "target",
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x02) }, // players, several
-		EntityArg:  &EntityArg{PlayersOnly: true},
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-	}
+	setTargetsArg := entityArg("target", &EntityArg{PlayersOnly: true})
 	setAmountArg := &Node{
 		Type:       NodeArgument,
 		Name:       "amount",

@@ -11,23 +11,6 @@ var Tellraw = Command{
 	Result: runTellraw,
 }
 
-// playersArg is the targets argument of the commands that act on players:
-// several of them, no other entity.
-func playersArg(children ...*Node) *Node {
-	return &Node{
-		Type:       NodeArgument,
-		Name:       "targets",
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x02) }, // players, several
-		EntityArg:  &EntityArg{PlayersOnly: true},
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-		Children: children,
-	}
-}
-
 // commandComponentArg is the greedy component argument that ends a command.
 func commandComponentArg(name string) *Node {
 	return &Node{
@@ -47,7 +30,7 @@ func tellrawNode() *Node {
 		Type:     NodeLiteral,
 		Name:     "tellraw",
 		Required: PermLevelGamemasters,
-		Children: []*Node{playersArg(commandComponentArg("message"))},
+		Children: []*Node{entityArg("targets", &EntityArg{PlayersOnly: true}, commandComponentArg("message"))},
 	}
 }
 

@@ -42,19 +42,9 @@ type DialogRef struct {
 // vanilla: DialogCommand.register
 func dialogNode() *Node {
 	players := func(children ...*Node) *Node {
-		return &Node{
-			Type:       NodeArgument,
-			Name:       "targets",
-			Executable: len(children) == 0,
-			Parser:     ParserEntity,
-			Properties: func(b *protocol.Buffer) { b.PutU8(0x02) }, // players, several
-			EntityArg:  &EntityArg{PlayersOnly: true},
-			Suggests:   AskServerSuggestion,
-			Completions: func(ctx any, partial string) (int, []string) {
-				return EntityCompletions(ctx, partial)
-			},
-			Children: children,
-		}
+		n := entityArg("targets", &EntityArg{PlayersOnly: true}, children...)
+		n.Executable = len(children) == 0
+		return n
 	}
 	dialogArg := &Node{
 		Type:       NodeArgument,

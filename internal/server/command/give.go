@@ -36,17 +36,7 @@ const (
 // giveNode builds the /give tree as the vanilla report has it: targets, an item
 // with its optional bracketed component list, then an optional count >= 1.
 func giveNode() *Node {
-	targetsArg := &Node{
-		Type:       NodeArgument,
-		Name:       "targets",
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x02) }, // players, several
-		EntityArg:  &EntityArg{PlayersOnly: true},
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-	}
+	targetsArg := entityArg("targets", &EntityArg{PlayersOnly: true})
 	itemArg := &Node{
 		Type:       NodeArgument,
 		Name:       "item",

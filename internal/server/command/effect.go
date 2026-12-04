@@ -31,18 +31,9 @@ const mobEffectRegistry = "minecraft:mob_effect"
 // effectNode builds the /effect tree, matching the vanilla report.
 func effectNode() *Node {
 	targets := func(executable bool) *Node {
-		return &Node{
-			Type:       NodeArgument,
-			Name:       "targets",
-			Executable: executable,
-			Parser:     ParserEntity,
-			Properties: func(b *protocol.Buffer) { b.PutU8(0x00) }, // entities, several
-			EntityArg:  entityTargets(),
-			Suggests:   AskServerSuggestion,
-			Completions: func(ctx any, partial string) (int, []string) {
-				return EntityCompletions(ctx, partial)
-			},
-		}
+		n := entityArg("targets", entityTargets())
+		n.Executable = executable
+		return n
 	}
 	effectArg := func(executable bool) *Node {
 		return &Node{
@@ -50,7 +41,6 @@ func effectNode() *Node {
 			Name:       "effect",
 			Executable: executable,
 			Parser:     ParserResource,
-			Properties: func(b *protocol.Buffer) { b.PutString(mobEffectRegistry) },
 			Resource:   &ResourceArg{Registry: mobEffectRegistry},
 			Suggests:   AskServerSuggestion,
 			Completions: func(_ any, partial string) (int, []string) {

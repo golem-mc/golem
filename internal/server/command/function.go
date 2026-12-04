@@ -58,8 +58,7 @@ func functionNode() *Node {
 		{Type: NodeLiteral, Name: "with", Children: []*Node{
 			{Type: NodeLiteral, Name: "entity", Children: []*Node{
 				{Type: NodeArgument, Name: "source", Parser: ParserEntity,
-					Properties: func(b *protocol.Buffer) { b.PutU8(1) },
-					EntityArg:  &EntityArg{Single: true}, Executable: true, Children: []*Node{path()}},
+					EntityArg: &EntityArg{Single: true}, Executable: true, Children: []*Node{path()}},
 			}},
 			{Type: NodeLiteral, Name: "block", Children: []*Node{
 				{Type: NodeArgument, Name: "source", Parser: ParserBlockPos,

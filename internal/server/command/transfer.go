@@ -43,7 +43,6 @@ func transferNode() *Node {
 								Name:       "players",
 								Executable: true,
 								Parser:     ParserEntity,
-								Properties: func(b *protocol.Buffer) { b.PutU8(0x02) }, // players, several
 								EntityArg:  &EntityArg{PlayersOnly: true},
 							},
 						},

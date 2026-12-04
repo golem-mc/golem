@@ -98,8 +98,7 @@ func executeNode() *Node {
 		{Type: NodeLiteral, Name: "facing", Children: []*Node{
 			{Type: NodeLiteral, Name: "entity", Children: []*Node{
 				{Type: NodeArgument, Name: "targets", Parser: ParserEntity, EntityArg: &EntityArg{},
-					Properties: func(b *protocol.Buffer) { b.PutU8(0) },
-					Children:   []*Node{forkAnchor(execute)}},
+					Children: []*Node{forkAnchor(execute)}},
 			}},
 			redirectTo(execute, &Node{Type: NodeArgument, Name: "pos", Parser: ParserVec3}),
 		}},
@@ -107,12 +106,11 @@ func executeNode() *Node {
 		{Type: NodeLiteral, Name: "anchored", Children: []*Node{redirectTo(execute, anchorArg("anchor"))}},
 		{Type: NodeLiteral, Name: "in", Children: []*Node{redirectTo(execute, dimensionArg("dimension"))}},
 		{Type: NodeLiteral, Name: "summon", Children: []*Node{redirectTo(execute, &Node{
-			Type:       NodeArgument,
-			Name:       "entity",
-			Parser:     ParserResource,
-			Properties: func(b *protocol.Buffer) { b.PutString(entityTypeRegistry) },
-			Resource:   &ResourceArg{Registry: entityTypeRegistry},
-			Suggests:   summonSuggestionType,
+			Type:     NodeArgument,
+			Name:     "entity",
+			Parser:   ParserResource,
+			Resource: &ResourceArg{Registry: entityTypeRegistry},
+			Suggests: summonSuggestionType,
 		})}},
 		relationNode(execute),
 	}
@@ -130,11 +128,10 @@ func redirectTo(execute *Node, n *Node) *Node {
 // as reads: the bodies the modifier splits the execution over.
 func forkTargets(execute *Node) *Node {
 	return redirectTo(execute, &Node{
-		Type:       NodeArgument,
-		Name:       "targets",
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0) },
-		EntityArg:  &EntityArg{},
+		Type:      NodeArgument,
+		Name:      "targets",
+		Parser:    ParserEntity,
+		EntityArg: &EntityArg{},
 	})
 }
 
@@ -210,9 +207,8 @@ func storeKind(execute *Node, kind string) *Node {
 		}},
 		{Type: NodeLiteral, Name: "entity", Children: []*Node{
 			{Type: NodeArgument, Name: "target", Parser: ParserEntity,
-				Properties: func(b *protocol.Buffer) { b.PutU8(1) },
-				EntityArg:  &EntityArg{Single: true},
-				Children:   []*Node{path()}},
+				EntityArg: &EntityArg{Single: true},
+				Children:  []*Node{path()}},
 		}},
 		{Type: NodeLiteral, Name: "block", Children: []*Node{
 			{Type: NodeArgument, Name: "target", Parser: ParserBlockPos,
@@ -231,8 +227,7 @@ func nbtStoreTypes(execute *Node) []*Node {
 	// One shared scale argument stands behind every type word, the way the
 	// vanilla tree carries a single node six of its chains point at.
 	scale := redirectTo(execute, &Node{Type: NodeArgument, Name: "scale", Parser: ParserDouble,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0) },
-		Check:      checkDoubleArg})
+		Check: checkDoubleArg})
 	types := []string{"int", "float", "short", "long", "double", "byte"}
 	nodes := make([]*Node, len(types))
 	for i, name := range types {
@@ -281,8 +276,7 @@ func conditionalNode(execute *Node, name string, expected bool) *Node {
 		}},
 		{Type: NodeLiteral, Name: "entity", Children: []*Node{
 			redirectTo(execute, &Node{Type: NodeArgument, Name: "entities", Parser: ParserEntity, Executable: true,
-				Properties: func(b *protocol.Buffer) { b.PutU8(0) },
-				EntityArg:  &EntityArg{}}),
+				EntityArg: &EntityArg{}}),
 		}},
 		{Type: NodeLiteral, Name: "predicate", Children: []*Node{
 			redirectTo(execute, &Node{Type: NodeArgument, Name: "predicate", Parser: ParserLootPredicate, Executable: true, Check: predicateArgumentCheck(nil)}),
@@ -294,8 +288,7 @@ func conditionalNode(execute *Node, name string, expected bool) *Node {
 		{Type: NodeLiteral, Name: "stopwatch", Children: []*Node{stopwatchTestNode(execute)}},
 		{Type: NodeLiteral, Name: "data", Children: []*Node{
 			dataConditional(execute, "entity", &Node{Type: NodeArgument, Name: "source", Parser: ParserEntity,
-				Properties: func(b *protocol.Buffer) { b.PutU8(1) },
-				EntityArg:  &EntityArg{Single: true}}),
+				EntityArg: &EntityArg{Single: true}}),
 			dataConditional(execute, "block", &Node{Type: NodeArgument, Name: "source", Parser: ParserBlockPos}),
 			dataConditional(execute, "storage", &Node{Type: NodeArgument, Name: "source", Parser: ParserResourceLoc}),
 		}},
@@ -313,7 +306,7 @@ func conditionalNode(execute *Node, name string, expected bool) *Node {
 func dataConditional(execute *Node, name string, source *Node) *Node {
 	return &Node{Type: NodeLiteral, Name: name, Children: []*Node{
 		{Type: NodeArgument, Name: source.Name, Parser: source.Parser,
-			Properties: source.Properties, Check: source.Check, EntityArg: source.EntityArg,
+			Check: source.Check, EntityArg: source.EntityArg,
 			Children: []*Node{redirectTo(execute, &Node{
 				Type: NodeArgument, Name: "path", Parser: ParserNbtPath, Executable: true,
 				Check: checkNbtPathArg,

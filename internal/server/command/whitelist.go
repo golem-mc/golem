@@ -38,9 +38,7 @@ func whitelistNode() *Node {
 			{Type: NodeLiteral, Name: "on", Executable: true},
 			{Type: NodeLiteral, Name: "off", Executable: true},
 			{Type: NodeLiteral, Name: "list", Executable: true},
-			{Type: NodeLiteral, Name: "add", Children: []*Node{target(func(ctx any, partial string) (int, []string) {
-				return EntityCompletions(ctx, partial)
-			})}},
+			{Type: NodeLiteral, Name: "add", Children: []*Node{target(EntityCompletions)}},
 			{Type: NodeLiteral, Name: "remove", Children: []*Node{target(func(ctx any, partial string) (int, []string) {
 				src, ok := ctx.(Source)
 				if !ok {

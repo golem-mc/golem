@@ -60,8 +60,7 @@ func dataNode() *Node {
 		switch kind {
 		case "entity":
 			child = &Node{Type: NodeArgument, Name: "target", Parser: ParserEntity,
-				Properties: func(b *protocol.Buffer) { b.PutU8(1) },
-				EntityArg:  &EntityArg{Single: true}}
+				EntityArg: &EntityArg{Single: true}}
 		case "block":
 			child = &Node{Type: NodeArgument, Name: "target", Parser: ParserBlockPos}
 		default:
@@ -72,8 +71,7 @@ func dataNode() *Node {
 	}
 	scale := func() *Node {
 		return &Node{Type: NodeArgument, Name: "scale", Parser: ParserDouble,
-			Properties: func(b *protocol.Buffer) { b.PutU8(0) },
-			Check:      checkDoubleArg, Executable: true}
+			Check: checkDoubleArg, Executable: true}
 	}
 	// Each branch builds its own nodes, the way the tree's callers never
 	// share one below two parents.
@@ -141,8 +139,7 @@ func dataModifyNode(target func(string, ...*Node) *Node) *Node {
 		switch kind {
 		case "entity":
 			head = &Node{Type: NodeArgument, Name: "source", Parser: ParserEntity,
-				Properties: func(b *protocol.Buffer) { b.PutU8(1) },
-				EntityArg:  &EntityArg{Single: true}, Executable: executable}
+				EntityArg: &EntityArg{Single: true}, Executable: executable}
 		case "block":
 			head = &Node{Type: NodeArgument, Name: "source", Parser: ParserBlockPos,
 				Executable: executable}
@@ -161,11 +158,9 @@ func dataModifyNode(target func(string, ...*Node) *Node) *Node {
 	// one closing per kind, the tree node for each being its own.
 	stringKind := func(kind string) *Node {
 		end := &Node{Type: NodeArgument, Name: "end", Parser: ParserInteger,
-			Properties: func(b *protocol.Buffer) { b.PutU8(0) },
-			Int:        &IntArg{}, Executable: true}
+			Int: &IntArg{}, Executable: true}
 		start := &Node{Type: NodeArgument, Name: "start", Parser: ParserInteger,
-			Properties: func(b *protocol.Buffer) { b.PutU8(0) },
-			Int:        &IntArg{}, Executable: true, Children: []*Node{end}}
+			Int: &IntArg{}, Executable: true, Children: []*Node{end}}
 		sourcePath := pathArg("sourcePath")
 		sourcePath.Executable = true
 		sourcePath.Children = []*Node{start}
@@ -173,8 +168,7 @@ func dataModifyNode(target func(string, ...*Node) *Node) *Node {
 		switch kind {
 		case "entity":
 			head = &Node{Type: NodeArgument, Name: "source", Parser: ParserEntity,
-				Properties: func(b *protocol.Buffer) { b.PutU8(1) },
-				EntityArg:  &EntityArg{Single: true}, Executable: true, Children: []*Node{sourcePath}}
+				EntityArg: &EntityArg{Single: true}, Executable: true, Children: []*Node{sourcePath}}
 		case "block":
 			head = &Node{Type: NodeArgument, Name: "source", Parser: ParserBlockPos,
 				Executable: true, Children: []*Node{sourcePath}}
@@ -201,7 +195,7 @@ func dataModifyNode(target func(string, ...*Node) *Node) *Node {
 	}
 	index := func() *Node {
 		return &Node{Type: NodeArgument, Name: "index", Parser: ParserInteger,
-			Properties: func(b *protocol.Buffer) { b.PutU8(0) }, Int: &IntArg{}, Children: forms()}
+			Int: &IntArg{}, Children: forms()}
 	}
 	targetPath := func() *Node {
 		node := pathArg("targetPath")

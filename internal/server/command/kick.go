@@ -27,11 +27,7 @@ func kickNode() *Node {
 				Name:       "targets",
 				Executable: true,
 				Parser:     ParserEntity,
-				Properties: func(b *protocol.Buffer) { b.PutU8(0x02) }, // players, several
 				EntityArg:  &EntityArg{PlayersOnly: true},
-				Completions: func(ctx any, partial string) (int, []string) {
-					return EntityCompletions(ctx, partial)
-				},
 				Children: []*Node{
 					{
 						Type:       NodeArgument,

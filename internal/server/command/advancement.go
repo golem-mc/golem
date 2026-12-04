@@ -45,17 +45,7 @@ var advancementModes = map[string]advancementMode{
 // vanilla: AdvancementCommands.register
 func advancementNode() *Node {
 	action := func(name string) *Node {
-		targets := &Node{
-			Type:       NodeArgument,
-			Name:       "targets",
-			Parser:     ParserEntity,
-			Properties: func(b *protocol.Buffer) { b.PutU8(0x02) }, // players, several
-			EntityArg:  &EntityArg{PlayersOnly: true},
-			Suggests:   AskServerSuggestion,
-			Completions: func(ctx any, partial string) (int, []string) {
-				return EntityCompletions(ctx, partial)
-			},
-		}
+		targets := entityArg("targets", &EntityArg{PlayersOnly: true})
 		advancementArg := func() *Node {
 			return &Node{
 				Type:        NodeArgument,

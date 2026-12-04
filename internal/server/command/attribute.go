@@ -38,8 +38,7 @@ func attributeNode() *Node {
 	double := func(name string, executable bool, children ...*Node) *Node {
 		return &Node{
 			Type: NodeArgument, Name: name, Executable: executable, Parser: ParserDouble,
-			Properties: func(b *protocol.Buffer) { b.PutU8(0) },
-			Check:      checkDoubleArg, Children: children,
+			Check: checkDoubleArg, Children: children,
 		}
 	}
 	id := func(executable bool, children ...*Node) *Node {
@@ -48,12 +47,11 @@ func attributeNode() *Node {
 	scaled := func() *Node { return double("scale", true) }
 	op := func(name string) *Node { return lit(name, true) }
 	attr := &Node{
-		Type:       NodeArgument,
-		Name:       "attribute",
-		Parser:     ParserResource,
-		Properties: func(b *protocol.Buffer) { b.PutString(attributeRegistry) },
-		Resource:   &ResourceArg{Registry: attributeRegistry},
-		Suggests:   AskServerSuggestion,
+		Type:     NodeArgument,
+		Name:     "attribute",
+		Parser:   ParserResource,
+		Resource: &ResourceArg{Registry: attributeRegistry},
+		Suggests: AskServerSuggestion,
 		Completions: func(_ any, partial string) (int, []string) {
 			names := make([]string, len(registry.Attributes))
 			for i, a := range registry.Attributes {
@@ -76,18 +74,7 @@ func attributeNode() *Node {
 			),
 		},
 	}
-	target := &Node{
-		Type:       NodeArgument,
-		Name:       "target",
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x01) }, // one entity
-		EntityArg:  &EntityArg{Single: true},
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-		Children: []*Node{attr},
-	}
+	target := entityArg("target", &EntityArg{Single: true}, []*Node{attr}...)
 	return &Node{Type: NodeLiteral, Name: "attribute", Required: PermLevelGamemasters, Children: []*Node{target}}
 }
 

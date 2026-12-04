@@ -41,18 +41,7 @@ const damageTypeRegistry = "minecraft:damage_type"
 // damageNode builds the /damage tree.
 func damageNode() *Node {
 	entityNode := func(name string) *Node {
-		return &Node{
-			Type:       NodeArgument,
-			Name:       name,
-			Executable: true,
-			Parser:     ParserEntity,
-			Properties: func(b *protocol.Buffer) { b.PutU8(0x01) }, // one entity
-			EntityArg:  &EntityArg{Single: true},
-			Suggests:   AskServerSuggestion,
-			Completions: func(ctx any, partial string) (int, []string) {
-				return EntityCompletions(ctx, partial)
-			},
-		}
+		return runnable(entityArg(name, &EntityArg{Single: true}))
 	}
 	cause := entityNode("cause")
 	by := entityNode("entity")
@@ -62,7 +51,6 @@ func damageNode() *Node {
 		Name:       "damageType",
 		Executable: true,
 		Parser:     ParserResource,
-		Properties: func(b *protocol.Buffer) { b.PutString(damageTypeRegistry) },
 		Resource:   &ResourceArg{Registry: damageTypeRegistry},
 		Suggests:   AskServerSuggestion,
 		Completions: func(_ any, partial string) (int, []string) {
@@ -84,18 +72,7 @@ func damageNode() *Node {
 		Float:      &FloatArg{Min: 0, HasMin: true},
 		Children:   []*Node{damageType},
 	}
-	target := &Node{
-		Type:       NodeArgument,
-		Name:       "target",
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x01) }, // one entity
-		EntityArg:  &EntityArg{Single: true},
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-		Children: []*Node{amount},
-	}
+	target := entityArg("target", &EntityArg{Single: true}, []*Node{amount}...)
 	return &Node{Type: NodeLiteral, Name: "damage", Required: PermLevelGamemasters, Children: []*Node{target}}
 }
 

@@ -2,8 +2,6 @@ package command
 
 import (
 	"math"
-
-	"github.com/golem-mc/golem/internal/protocol"
 )
 
 // Rotate is the /rotate command.
@@ -22,18 +20,7 @@ const rotateSuccessKey = "commands.rotate.success"
 // report: a set of targets followed by either a rotation or a facing clause.
 func rotateNode() *Node {
 	// facing <entity|location> — the clause that aims the target somewhere.
-	facingEntityArg := &Node{
-		Type:       NodeArgument,
-		Name:       "facingEntity",
-		Executable: true,
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x01) },
-		EntityArg:  &EntityArg{Single: true},
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-	}
+	facingEntityArg := runnable(entityArg("facingEntity", &EntityArg{Single: true}))
 	facingAnchorArg := &Node{
 		Type:       NodeArgument,
 		Name:       "facingAnchor",
@@ -67,20 +54,7 @@ func rotateNode() *Node {
 	}
 
 	// target <entity, single> under which the two clause forms appear.
-	targetsArg := &Node{
-		Type:       NodeArgument,
-		Name:       "target",
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x01) },
-		EntityArg:  &EntityArg{Single: true},
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-		// The rotation argument comes first, which is the order the
-		// either-or of the usage line carries it in.
-		Children: []*Node{rotationArg, facingNode},
-	}
+	targetsArg := entityArg("target", &EntityArg{Single: true}, []*Node{rotationArg, facingNode}...)
 
 	return &Node{
 		Type:     NodeLiteral,

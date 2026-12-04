@@ -34,18 +34,7 @@ const (
 // vanilla: ParticleCommand.register
 func particleNode() *Node {
 	viewers := func() *Node {
-		return &Node{
-			Type:       NodeArgument,
-			Name:       "viewers",
-			Executable: true,
-			Parser:     ParserEntity,
-			Properties: func(b *protocol.Buffer) { b.PutU8(0x02) }, // players, several
-			EntityArg:  &EntityArg{PlayersOnly: true},
-			Suggests:   AskServerSuggestion,
-			Completions: func(ctx any, partial string) (int, []string) {
-				return EntityCompletions(ctx, partial)
-			},
-		}
+		return runnable(entityArg("viewers", &EntityArg{PlayersOnly: true}))
 	}
 	mode := func(name string) *Node {
 		return &Node{Type: NodeLiteral, Name: name, Executable: true, Children: []*Node{viewers()}}

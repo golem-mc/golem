@@ -106,6 +106,21 @@ func Encode(tree *Node) []byte {
 				}
 			} else if node.Properties != nil {
 				node.Properties(&b)
+			} else if node.Parser == ParserDouble {
+				b.PutU8(0)
+			} else if node.Parser == ParserEntity {
+				var flags byte
+				if node.EntityArg != nil {
+					if node.EntityArg.Single {
+						flags |= 0x01
+					}
+					if node.EntityArg.PlayersOnly {
+						flags |= 0x02
+					}
+				}
+				b.PutU8(flags)
+			} else if (node.Parser == ParserResource || node.Parser == ParserResourceKey) && node.Resource != nil {
+				b.PutString(node.Resource.Registry)
 			}
 		}
 		// The suggestion type identifier follows, when the flag is set.
