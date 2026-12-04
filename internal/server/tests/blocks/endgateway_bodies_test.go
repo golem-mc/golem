@@ -96,7 +96,9 @@ func TestEndGatewayCarriesArmorStand(t *testing.T) {
 	srv.SetLoadedBlock(3, gatewayY-1, 3, 0)
 	srv.SpawnArmorStand(3.5, gatewayY-1, 3.5)
 	servertest.UntilTicks(t, srv, 100, "stand at gateway exit", func() bool {
-		return gatewayBody(t, srv, "minecraft:armor_stand").Position().Z == 20.5
+		srv.WaitGatewayMoves() // the landing search runs off the tick
+		p := gatewayBody(t, srv, "minecraft:armor_stand").Position()
+		return p.X == 20.5 && p.Y == 120 && p.Z == 20.5
 	})
 	_, vy, _, ok := srv.ArmorStandVelocity(gatewayBody(t, srv, "minecraft:armor_stand").EntityID())
 	if !ok || vy >= 0 {
