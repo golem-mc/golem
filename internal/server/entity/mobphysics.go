@@ -198,11 +198,7 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 		}
 		blockFriction = float64(computeModifiedFriction(float32(blockFriction), float32(m.attrOr(registry.AttributeFrictionModifier, modifier))))
 	}
-	// Slow Falling and Levitation write the fall off before the travel.
-	// vanilla: LivingEntity.aiStep
-	if rules.ResetsFall(m.effects.All()) {
-		m.FallDistance = 0
-	}
+	_, lift, levitating := m.travelEffects(&m.FallDistance)
 
 	// The fluid trackers pick the travel branch (canStandOnFluid excepted);
 	// the water and lava branches are in mobfluids.go.
@@ -259,7 +255,7 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 		// vanilla: LivingEntity.travelInAir's shouldDiscardFriction
 		discard := m.Type == TypeGoat && m.Goat.jump.noFriction || m.Type == TypeFrog && m.frog.jump.noFriction ||
 			m.Type == TypeBreeze && m.breeze.noFriction
-		if lift, ok := rules.LevitationLift(m.effects.All()); ok {
+		if levitating {
 			m.VY += (lift - m.VY) * 0.2
 		} else {
 			m.VY -= m.effectiveGravity()
