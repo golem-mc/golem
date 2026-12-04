@@ -10,45 +10,56 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A mannequin or armor stand in a ladder column slides down at 0.15 a tick and
-// forgets its fall.
-// vanilla: LivingEntity.handleOnClimbable, LivingEntity.onClimbable
 func TestStandBodiesSlideDownLadders(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
 	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
-	srv, c := servertest.Join(t, cfg, "Climber", servertest.OpsListing(t, "Climber"))
+	srv, _ := servertest.Join(t, cfg, "Climber", servertest.OpsListing(t, "Climber"))
 	servertest.HoldTicks(t, srv)
 	srv.RunLine("forceload add 0 0")
-	srv.RunLine("fill -2 99 -2 2 120 2 air")
-	srv.RunLine("fill -1 99 -1 1 99 1 stone")
-	srv.RunLine("fill 0 100 1 0 110 1 stone")
-	srv.RunLine("fill 0 100 0 0 110 0 ladder[facing=north]")
-	read := func(sel, path string) float64 {
-		for _, text := range srv.RunLine("data get entity " + sel + " " + path) {
-			if text.Translate == "commands.data.entity.query" && len(text.With) == 2 {
-				v, _ := strconv.ParseFloat(strings.TrimRight(text.With[1].Plain(), "dfbs"), 64)
-				return v
-			}
-		}
-		return math.NaN()
+	srv.RunLine("fill 0 99 0 15 120 6 air")
+	srv.RunLine("fill 0 99 0 15 99 6 stone")
+	for _, x := range []int{1, 4, 7, 10} {
+		srv.RunLine("fill " + strconv.Itoa(x) + " 100 3 " + strconv.Itoa(x) + " 110 3 stone")
+		srv.RunLine("fill " + strconv.Itoa(x) + " 100 2 " + strconv.Itoa(x) + " 110 2 ladder[facing=north]")
 	}
-	for _, kind := range []string{"mannequin", "armor_stand"} {
-		srv.RunLine("kill @e[type=minecraft:" + kind + "]")
-		srv.RunLine("summon " + kind + " 0.5 110 0.5 {Tags:[top]}")
-		servertest.RunTicks(t, srv, 20)
-		if y := read("@e[type=minecraft:"+kind+",tag=top,limit=1]", "Pos[1]"); math.Abs(y-107.222) > 0.001 {
-			t.Errorf("%s: Y after 20 ticks = %v, want 107.222", kind, y)
+	// A single rung under a wall: a body falling into the wall leaves the rung's cell on its first step.
+	srv.RunLine("fill 13 100 3 13 112 3 stone")
+	srv.RunLine("setblock 13 110 2 ladder[facing=north]")
+
+	read := func(target, path string) float64 {
+		t.Helper()
+		fb := srv.RunLine("data get entity " + target + " " + path)
+		if len(fb) != 1 || fb[0].Translate != "commands.data.entity.query" || len(fb[0].With) != 2 {
+			t.Fatalf("querying %s on %s returned %v", path, target, fb)
+		}
+		v, err := strconv.ParseFloat(strings.TrimRight(fb[0].With[1].Plain(), "dfbs"), 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+
+	srv.RunLine("summon mannequin 1.5 110 2.5 {Tags:[mannequin_top]}")
+	srv.RunLine("summon armor_stand 4.5 110 2.5 {Tags:[stand_top]}")
+	srv.RunLine("summon mannequin 7.5 105 2.5 {Tags:[mannequin_low]}")
+	srv.RunLine("summon mannequin 13.5 110.05 2.5 {Tags:[mannequin_edge],Motion:[0.0d,-0.3d,0.1d]}")
+	servertest.RunTicks(t, srv, 6)
+	if y := read("@e[tag=mannequin_edge,limit=1]", "Pos[1]"); math.Abs(y-108.049) > 0.001 {
+		t.Errorf("mannequin leaving the rung: Y after 6 ticks = %v, want 108.049", y)
+	}
+	servertest.RunTicks(t, srv, 14)
+	for _, tag := range []string{"mannequin_top", "stand_top"} {
+		if y := read("@e[tag="+tag+",limit=1]", "Pos[1]"); math.Abs(y-107.222) > 0.001 {
+			t.Errorf("%s: Y after 20 ticks = %v, want 107.222", tag, y)
 		}
 	}
-	srv.RunLine("kill @e[type=minecraft:mannequin]")
-	srv.RunLine("summon mannequin 0.5 105 0.5 {Tags:[low]}")
-	servertest.RunTicks(t, srv, 40)
-	if y := read("@e[type=minecraft:mannequin,tag=low,limit=1]", "Pos[1]"); math.Abs(y-100) > 0.001 {
+	servertest.RunTicks(t, srv, 15)
+	low := "@e[tag=mannequin_low,limit=1]"
+	if y := read(low, "Pos[1]"); math.Abs(y-100) > 0.001 {
 		t.Errorf("mannequin did not reach the floor: Y = %v", y)
 	}
-	if h := read("@e[type=minecraft:mannequin,tag=low,limit=1]", "Health"); h != 20 {
+	if h := read(low, "Health"); h != 20 {
 		t.Errorf("mannequin health = %v, want 20", h)
 	}
-	_ = c
 }

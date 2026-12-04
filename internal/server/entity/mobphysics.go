@@ -71,31 +71,23 @@ func blockExtent(state uint16) float64 {
 	return world.CollisionTop(state)
 }
 
-// onClimbable is LivingEntity.onClimbable: a ladder, vine, scaffolding, or
-// an open trapdoor over a ladder at the feet. The spider uses its climbing
-// flag instead.
-// vanilla: LivingEntity.onClimbable, Spider.onClimbable
 func (m *Mob) onClimbable(w World) bool {
 	if m.is(TypeSpider) {
 		return m.Climbing
 	}
 	state, ok := climbableAt(w, m.X, m.Y, m.Z)
 	if ok {
-		// vanilla: LivingEntity.lastClimbablePos
 		m.climbedFrom = rules.BlockFallLocation(state)
 	}
 	return ok
 }
 
-// climbableAt is LivingEntity.onClimbable for a body whose feet are at x, y, z.
 func climbableAt(w World, x, y, z float64) (uint16, bool) {
 	cx, cy, cz := int32(math.Floor(x)), int32(math.Floor(y)), int32(math.Floor(z))
 	state := w.BlockAt(cx, cy, cz)
-	return state, rules.IsClimbable(state, w.BlockAt(cx, cy-1, cz))
+	return state, rules.IsClimbable(state, func() uint16 { return w.BlockAt(cx, cy-1, cz) })
 }
 
-// clampClimb is LivingEntity.handleOnClimbable: the fall is forgotten and the
-// speed clamped to ±0.15 sideways and downward.
 func clampClimb(vx, vy, vz, fall *float64) {
 	*fall = 0
 	*vx = math.Max(-climbSpeed, math.Min(climbSpeed, *vx))
@@ -240,9 +232,6 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 	}
 
 	if !inFluid {
-		// handleOnClimbable: sideways speed and the fall clamped to ±0.15, and the
-		// banked fall cleared before the move, so a body caught by a ladder lands
-		// nothing.
 		climbing := m.onClimbable(w)
 		if climbing {
 			clampClimb(&m.VX, &m.VY, &m.VZ, &m.FallDistance)

@@ -17,7 +17,6 @@ type StandBody struct {
 	LandedFall  float64
 	water, lava fluidTracker
 	stuck       stuckFactor
-	blockedXZ   bool
 }
 
 // Push is Entity.push for an explosion's knockback; the body's tick sends
@@ -109,15 +108,13 @@ func (s *StandBody) settleVelocity() {
 	}
 }
 
-// travel moves before applying gravity and drag, returning the landed fall distance.
-// vanilla: LivingEntity.travelInAir, travelInWater, travelInLava
 func (s *StandBody) travel(w World, box AABB, halfWidth, baseGravity float64, slowFalling bool, lift float64, levitating bool) (landed float64) {
 	s.settleVelocity()
 	falling := s.VY <= 0
 	gravity := effectiveGravity(baseGravity, falling && slowFalling)
 
 	if s.water.height > 0 || s.lava.height > 0 {
-		s.OnGround, landed = s.move(w, box, halfWidth, gravity)
+		s.OnGround, landed, _ = s.move(w, box, halfWidth, gravity)
 		if s.water.height > 0 {
 			s.VX *= defaultWaterSlowDown
 			s.VZ *= defaultWaterSlowDown
@@ -140,9 +137,12 @@ func (s *StandBody) travel(w World, box AABB, halfWidth, baseGravity float64, sl
 		if climbing {
 			clampClimb(&s.VX, &s.VY, &s.VZ, &s.FallDistance)
 		}
-		s.OnGround, landed = s.move(w, box, halfWidth, gravity)
-		if climbing && s.blockedXZ {
-			s.VY = climbUp
+		var blockedXZ bool
+		s.OnGround, landed, blockedXZ = s.move(w, box, halfWidth, gravity)
+		if blockedXZ && climbing {
+			if _, climbing = climbableAt(w, s.X, s.Y, s.Z); climbing {
+				s.VY = climbUp
+			}
 		}
 		if levitating {
 			s.VY += (lift - s.VY) * 0.2
@@ -166,14 +166,7 @@ func (s *StandBody) travel(w World, box AABB, halfWidth, baseGravity float64, sl
 	return landed
 }
 
-// move moves the stand along its velocity as far as blocks allow, axis by
-// axis in vanilla's Y, X, Z order, zeroing stopped axes. It reports whether
-// it ended on the ground: only a downward collision sets it, so a body
-// with no vertical velocity is off the ground.
-// vanilla: Entity.move, Entity.setOnGroundWithMovement
-func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64) (bool, float64) {
-	var onGround bool
-	s.blockedXZ = false
+func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64) (onGround bool, fall float64, blockedXZ bool) {
 	ctx, startY := fallCtx(s.FallDistance), s.Y
 	dx, dy, dz, stuck := s.stuck.scale(s.VX, s.VY, s.VZ)
 	if stuck {
@@ -209,15 +202,15 @@ func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64) (bool, f
 				s.VY = 0
 			}
 		case axisX:
-			s.VX, s.blockedXZ = 0, true
+			s.VX, blockedXZ = 0, true
 		case axisZ:
-			s.VZ, s.blockedXZ = 0, true
+			s.VZ, blockedXZ = 0, true
 		}
 	}
 	f := blockSpeedFactor(w, s.X, s.Y, s.Z)
 	s.VX *= f
 	s.VZ *= f
-	return onGround, bankFall(&s.FallDistance, startY, s.Y, onGround)
+	return onGround, bankFall(&s.FallDistance, startY, s.Y, onGround), blockedXZ
 }
 
 // vanilla: LivingEntity.getEffectiveGravity

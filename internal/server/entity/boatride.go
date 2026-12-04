@@ -232,7 +232,7 @@ func (m *Mob) BlocksBoatSpot(w World) bool {
 	fx, fz := int32(math.Floor(m.X)), int32(math.Floor(m.Z))
 	fy := int32(math.Floor(m.Y))
 	return Family(m.Type) == TypeSpider ||
-		!rules.IsClimbable(w.BlockAt(fx, fy, fz), w.BlockAt(fx, fy-1, fz))
+		!rules.IsClimbable(w.BlockAt(fx, fy, fz), func() uint16 { return w.BlockAt(fx, fy-1, fz) })
 }
 
 // CollisionCellsIn forwards sparse block reads through the body wrapper.

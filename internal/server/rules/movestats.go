@@ -129,7 +129,7 @@ func Climbing(feet, below uint16, spectator, fallFlying bool) bool {
 	if fallFlying && registry.BlockOf(feet).InTag(canGlideThroughBlocks) {
 		return false
 	}
-	return IsClimbable(feet, below)
+	return IsClimbable(feet, func() uint16 { return below })
 }
 
 // canGlideThroughBlocks marks the can_glide_through tag.
