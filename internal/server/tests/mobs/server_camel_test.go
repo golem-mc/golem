@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
@@ -267,17 +268,13 @@ func TestForwardInputStandsARiddenSittingCamelUp(t *testing.T) {
 	}
 }
 
-// TestPlayerBoardsACamelCarryingOneMob: a click seats the player ahead of the
-// mob already aboard.
-// vanilla: Camel.mobInteract, Entity.addPassenger
 func TestPlayerBoardsACamelCarryingOneMob(t *testing.T) {
 	t.Parallel()
-	s, connect := servertest.Start(t, servertest.MobTestConfig(), servertest.OpsListing(t, "Rider"))
-	c := connect()
-	c.Join("Rider")
+	cfg := servertest.MobTestConfig()
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	s, c := servertest.Join(t, cfg, "Rider", servertest.OpsListing(t, "Rider"))
+	servertest.HoldTicks(t, s)
 	c.MoveToGround(2.5, 64, 5.5, true)
-	c.Settle()
-	s.StopTick()
 	s.SetWorldAge(1000)
 	c.ChatCommand(`summon minecraft:camel 5.5 64 5.5 {LastPoseTick:0L,Passengers:[{id:"minecraft:cow",NoAI:1b}]}`)
 	camel := c.AwaitSpawn(camelType(t))
@@ -288,15 +285,12 @@ func TestPlayerBoardsACamelCarryingOneMob(t *testing.T) {
 	}
 	c.Settle()
 	c.UseOn(camel.EntityID)
-	var last []int32
-	c.SettleAndCollect(func(packet int32, data []byte) {
-		if packet == protocol.IDPlaySetPassengers {
-			if vehicle, riders := servertest.ReadPassengers(c, data); vehicle == camel.EntityID {
-				last = riders
-			}
-		}
-	})
-	if want := []int32{c.PlayerEntityID, cows[0]}; !slices.Equal(last, want) {
-		t.Errorf("passengers %v, want %v", last, want)
+	data := c.ExpectWithinTicks(s, 0, protocol.IDPlaySetPassengers)
+	vehicle, riders := servertest.ReadPassengers(c, data)
+	if vehicle != camel.EntityID {
+		t.Errorf("vehicle %d, want %d", vehicle, camel.EntityID)
+	}
+	if want := []int32{c.PlayerEntityID, cows[0]}; !slices.Equal(riders, want) {
+		t.Errorf("passengers %v, want %v", riders, want)
 	}
 }
