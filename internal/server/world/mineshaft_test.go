@@ -81,7 +81,9 @@ func TestMineshaftChestMinecartIsGeneratedWithItsLoot(t *testing.T) {
 	wantRNG := levelgen.NewLegacyRandom(7)
 	wantRNG.NextBoolean() // rail orientation
 	wantSeed := wantRNG.NextLong()
-	w := mineshaftWriter{r: r, g: g, chunk: jbox{minX: 32, minY: worldMinY, minZ: -48, maxX: 47, maxY: 319, maxZ: -33}, p: &mineshaftPiece{}, st: mineshaftBlocks(), rng: rng}
+	chunk := jbox{minX: 32, minY: worldMinY, minZ: -48, maxX: 47, maxY: 319, maxZ: -33}
+	w := mineshaftWriter{piecePlacer: newPiecePlacer(r, chunk, levelgen.PieceFrame{Dir: levelgen.PieceUnoriented}), p: &mineshaftPiece{}, st: mineshaftBlocks()}
+	w.protected, w.rng = w.st.protected[0], rng
 	w.chestMinecart(x, y, z)
 	p := r.protoAt(x, z)
 	r.finishOverworld(p)

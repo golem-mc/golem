@@ -143,8 +143,6 @@ var registryNameAllowed = map[string]nameAllowance{
 	"internal/server/world/nether.go: string registry lookup":                       {count: 1, issue: 6380},
 	"internal/server/world/nether_bastion.go: string block lookup":                  {count: 2, issue: 6380},
 	"internal/server/world/nether_ruinedportal.go: string block lookup":             {count: 3, issue: 6380},
-	"internal/server/world/nether_structures.go: name-keyed block states":           {count: 2, issue: 6380},
-	"internal/server/world/nether_structures.go: string block lookup":               {count: 1, issue: 6380},
 	"internal/server/world/orefeature.go: string block lookup":                      {count: 1, issue: 6380},
 	"internal/server/world/overworld.go: string block lookup":                       {count: 1, issue: 6380},
 	"internal/server/world/overworld_biomes.go: string registry lookup":             {count: 1, issue: 6380},

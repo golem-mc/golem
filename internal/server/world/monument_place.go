@@ -5,23 +5,18 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-var (
-	monumentFillKeep           = blockSet(registry.BlockIce, registry.BlockPackedIce, registry.BlockBlueIce, registry.BlockWater)
-	structureColumnReplaceable = blockSet(registry.BlockWater, registry.BlockLava, registry.BlockGlowLichen, registry.BlockSeagrass, registry.BlockTallSeagrass)
-)
+var monumentFillKeep = blockSet(registry.BlockIce, registry.BlockPackedIce, registry.BlockBlueIce, registry.BlockWater)
 
-// monumentPlacer shares the stronghold's chunk-clipped box, transform and
-// fluid-scheduling primitives. Monument blocks have no directional properties.
 type monumentPlacer struct {
-	strongholdPlacer
+	piecePlacer
 	gray, light, black, lamp uint16
 	seaLevel                 int32
 }
 
 func newMonumentPlacer(r *decorRegion, chunk jbox, frame levelgen.PieceFrame, seaLevel int32) *monumentPlacer {
 	return &monumentPlacer{
-		r: r, st: shStatesOnce(), frame: frame, chunk: chunk,
-		gray: registry.BlockPrismarine.DefaultState(), light: registry.BlockPrismarineBricks.DefaultState(),
+		piecePlacer: newPiecePlacer(r, chunk, frame),
+		gray:        registry.BlockPrismarine.DefaultState(), light: registry.BlockPrismarineBricks.DefaultState(),
 		black: registry.BlockDarkPrismarine.DefaultState(), lamp: registry.BlockSeaLantern.DefaultState(),
 		seaLevel: seaLevel,
 	}
@@ -68,25 +63,15 @@ func (p *monumentPlacer) exterior() {
 
 // vanilla: OceanMonumentPiece.generateWaterBox
 func (p *monumentPlacer) waterBox(x0, y0, z0, x1, y1, z1 int32) {
-	for y := y0; y <= y1; y++ {
-		for x := x0; x <= x1; x++ {
-			for z := z0; z <= z1; z++ {
-				wx, wy, wz := p.worldPos(x, y, z)
-				if !p.chunk.inside(wx, wy, wz) {
-					continue
-				}
-				state := p.r.get(wx, wy, wz)
-				if monumentFillKeep[registry.BlockOf(state)] {
-					continue
-				}
-				fill := p.st.water
-				if wy >= p.seaLevel {
-					fill = airState
-				}
-				p.put(x, y, z, fill)
+	p.visitClippedBox(x0, y0, z0, x1, y1, z1, func(wx, wy, wz int32) {
+		if !monumentFillKeep[registry.BlockOf(p.r.get(wx, wy, wz))] {
+			fill := pieceWater
+			if wy >= p.seaLevel {
+				fill = airState
 			}
+			p.putWorld(wx, wy, wz, fill)
 		}
-	}
+	})
 }
 
 // vanilla: OceanMonumentPiece.chunkIntersects
@@ -116,16 +101,11 @@ func (p *monumentPlacer) roomFloor(x, z int32, downOpening bool) {
 // boxOnWater replaces source water only. Flowing water and ice survive roofs.
 // vanilla: OceanMonumentPiece.generateBoxOnFillOnly
 func (p *monumentPlacer) boxOnWater(x0, y0, z0, x1, y1, z1 int32, state uint16) {
-	for y := y0; y <= y1; y++ {
-		for x := x0; x <= x1; x++ {
-			for z := z0; z <= z1; z++ {
-				wx, wy, wz := p.worldPos(x, y, z)
-				if p.chunk.inside(wx, wy, wz) && p.r.get(wx, wy, wz) == p.st.water {
-					p.put(x, y, z, state)
-				}
-			}
+	p.visitClippedBox(x0, y0, z0, x1, y1, z1, func(wx, wy, wz int32) {
+		if p.r.get(wx, wy, wz) == pieceWater {
+			p.putWorld(wx, wy, wz, state)
 		}
-	}
+	})
 }
 
 func monumentOpeningCount(room *levelgen.MonumentRoom) int {

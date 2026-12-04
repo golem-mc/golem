@@ -14,13 +14,9 @@ func init() { overworldStructureTypes["minecraft:desert_pyramid"] = desertPyrami
 
 // vanilla: DesertPyramidStructure.findGenerationPoint, SinglePieceStructure
 func (desertPyramidStructure) generationPoint(ctx *structureContext) ([3]int32, func() []structurePiece, bool) {
-	x, z := ctx.chunkX*16, ctx.chunkZ*16
-	if min(ctx.g.firstFreeHeight(x, z), ctx.g.firstFreeHeight(x+21, z), ctx.g.firstFreeHeight(x, z+21), ctx.g.firstFreeHeight(x+21, z+21))-1 < ctx.g.SeaLevel() {
-		return [3]int32{}, nil, false
-	}
-	return [3]int32{x + 8, ctx.g.firstFreeHeight(x+8, z+8) - 1, z + 8}, func() []structurePiece {
-		return []structurePiece{newDesertPyramid(ctx.rng, x, z)}
-	}, true
+	return scatteredGenerationPoint(ctx, 21, 21, func(x, z int32) structurePiece {
+		return newDesertPyramid(ctx.rng, x, z)
+	})
 }
 
 // afterPlace turns a deterministic subset of the saved sand candidates into
@@ -127,7 +123,7 @@ func (p *desertPyramidPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	if !p.lowestGround(r, r.rng.NextIntN(3)) {
 		return
 	}
-	pl := &strongholdPlacer{r: r, st: shStatesOnce(), frame: levelgen.PieceFrame{BB: toBoundingBox(p.box), Dir: p.dir}, dir: p.dir, chunk: chunk, rng: r.rng}
+	pl := newPiecePlacer(r, chunk, levelgen.PieceFrame{BB: toBoundingBox(p.box), Dir: p.dir})
 	same := func(x0, y0, z0, x1, y1, z1 int32, state uint16) {
 		pl.solid(x0, y0, z0, x1, y1, z1, state)
 	}
@@ -310,16 +306,16 @@ func (p *desertPyramidPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 		if p.chests[i] {
 			continue
 		}
-		pl.chestAt(pos[0], pos[1], pos[2], "minecraft:chests/desert_pyramid")
+		pl.chest(pos[0], pos[1], pos[2], "minecraft:chests/desert_pyramid")
 		x, y, z := pl.worldPos(pos[0], pos[1], pos[2])
 		p.chests[i] = chunk.inside(x, y, z)
 	}
-	p.addDesertCellar(pl, r)
+	p.addDesertCellar(&pl, r)
 }
 
 // addDesertCellar writes the hidden room and records its collapsed roof's
 // sand candidates. vanilla: DesertPyramidPiece.addCellar
-func (p *desertPyramidPiece) addDesertCellar(pl *strongholdPlacer, r *decorRegion) {
+func (p *desertPyramidPiece) addDesertCellar(pl *piecePlacer, r *decorRegion) {
 	stairs, _ := registry.WithProp(registry.BlockSandstoneStairs.DefaultState(), registry.PropFacing, fenceDirNames[shW])
 	stairs = pl.localState(stairs)
 	pl.put(13, -1, 17, stairs)
@@ -344,15 +340,9 @@ func (p *desertPyramidPiece) addDesertCellar(pl *strongholdPlacer, r *decorRegio
 	pl.put(16, -2, 17, sandstone)
 	pl.put(16, -3, 17, sand)
 	keepSolid := func(x0, y0, z0, x1, y1, z1 int32, state uint16) {
-		for yy := y0; yy <= y1; yy++ {
-			for px := x0; px <= x1; px++ {
-				for pz := z0; pz <= z1; pz++ {
-					if !pl.isAir(px, yy, pz) {
-						pl.put(px, yy, pz, state)
-					}
-				}
-			}
-		}
+		pl.placeBox(x0, y0, z0, x1, y1, z1, state, state, func(x, y, z int32) bool {
+			return !pl.airAt(x, y, z)
+		})
 	}
 	keepSolid(13, -3, 10, 13, -3, 15, cut)
 	keepSolid(19, -3, 10, 19, -3, 15, cut)
