@@ -21,31 +21,40 @@ func TestAMobWithATransmitRangeIsOnTheLocatorBar(t *testing.T) {
 	var pig = srv.Mobs()[0]
 	c.ChatCommand("attribute @e[type=minecraft:pig,limit=1] minecraft:waypoint_transmit_range base set 1000")
 
-	waypoint := func(op int32) {
-		t.Helper()
-		var got bool
-		c.ReadTicks(srv, 5, func(id int32, data []byte) bool {
+	isOp := func(op int32) func(id int32, data []byte) bool {
+		return func(id int32, data []byte) bool {
 			if id != protocol.IDPlayWaypoint {
 				return false
 			}
 			r := protocol.NewReader(data)
-			if r.ReadVarInt() != op || !r.ReadBool() || r.ReadUUID().String() != pig.UUID {
-				return false
-			}
-			r.ReadString(32767)
-			if r.ReadBool() {
-				r.ReadU8()
-				r.ReadU8()
-				r.ReadU8()
-			}
-			got = true
-			return true
-		})
-		if !got {
+			return r.ReadVarInt() == op && r.ReadBool() && r.ReadUUID().String() == pig.UUID
+		}
+	}
+	waypoint := func(op int32) {
+		t.Helper()
+		if !c.ReadTicks(srv, 5, isOp(op)) {
 			t.Fatalf("no waypoint operation %d for the pig within 5 ticks", op)
 		}
 	}
-	waypoint(protocol.WaypointTrack)
+	// once also fails on a second send of the same operation one tick later.
+	// It is not used where the next operation may arrive in that tick.
+	once := func(op int32) {
+		t.Helper()
+		waypoint(op)
+		c.ExpectNoneWithinTicks(srv, 1, isOp(op))
+	}
+	once(protocol.WaypointTrack)
+
+	// The pig keeps transmitting while the bar is switched off or the
+	// receiver's range is zeroed: one untrack, then one track on restoring.
+	srv.SetGameRule("locator_bar", false)
+	once(protocol.WaypointUntrack)
+	srv.SetGameRule("locator_bar", true)
+	once(protocol.WaypointTrack)
+	c.ChatCommand("attribute Keeper minecraft:waypoint_receive_range base set 0")
+	once(protocol.WaypointUntrack)
+	c.ChatCommand("attribute Keeper minecraft:waypoint_receive_range base set 60000000")
+	once(protocol.WaypointTrack)
 
 	// A new icon arrives as an untrack and a track.
 	c.ChatCommand("waypoint modify @e[type=minecraft:pig,limit=1] color hex FF0000")
@@ -69,5 +78,5 @@ func TestAMobWithATransmitRangeIsOnTheLocatorBar(t *testing.T) {
 	}
 
 	c.ChatCommand("attribute @e[type=minecraft:pig,limit=1] minecraft:waypoint_transmit_range base set 0")
-	waypoint(protocol.WaypointUntrack)
+	once(protocol.WaypointUntrack)
 }
