@@ -630,14 +630,14 @@ func BenchmarkHopperItemColumns(b *testing.B) {
 	)
 	s, w := newBlockBenchServer(b, 5)
 	hopperState := registry.BlockHopper.DefaultState()
-	var hoppers [numChunks][2]int32
+	var hoppers [numChunks]*world.BlockEntity
 	for i := range int32(numChunks) {
 		cx, cz := i%6, i/6
 		b.Cleanup(w.HoldEntityTicking(world.ChunkPos{X: cx, Z: cz}))
 		hx, hz := cx*16+4, cz*16+4
 		w.SetBlock(hx, 64, hz, hopperState)
 		w.EnsureBlockEntity(hx, 64, hz, world.KindHopper)
-		hoppers[i] = [2]int32{hx, hz}
+		hoppers[i] = &world.BlockEntity{X: hx, Y: 64, Z: hz}
 	}
 	stone := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}
 	for i := range numItems {
@@ -654,14 +654,14 @@ func BenchmarkHopperItemColumns(b *testing.B) {
 	// Warm the map storage once so the loop measures steady-state clear and refill.
 	s.indexItemColumns(w)
 	for _, h := range hoppers {
-		s.itemsOverColumn(w, h[0], 64, h[1])
+		s.itemsOverColumn(w, h)
 	}
 
 	b.ReportAllocs()
 	for b.Loop() {
 		s.indexItemColumns(w)
 		for _, h := range hoppers {
-			s.itemsOverColumn(w, h[0], 64, h[1])
+			s.itemsOverColumn(w, h)
 		}
 	}
 }

@@ -510,7 +510,7 @@ func (s *Server) hopperSuck(w *world.World, self blockEntitySlots, stamp world.C
 	if skipped || above != nil || cache.MouthBlocked {
 		return false, nil, false, nil, nil
 	}
-	if !s.itemsOverColumn(w, b.X, b.Y, b.Z) {
+	if !s.itemsOverColumn(w, b) {
 		return false, nil, false, nil, nil
 	}
 	x0, y0, z0, x1, y1, z1 := b.HopperSuckBox()
@@ -678,8 +678,13 @@ func (s *Server) syncContainerViewers(w *world.World, x, y, z int32) {
 type itemColumns struct {
 	w       *world.World
 	cols    map[int64]struct{}
-	scanned map[world.ChunkPos]struct{}
+	scanned map[world.ChunkPos]uint8
 }
+
+const (
+	chunkQueried uint8 = iota + 1
+	chunkIndexed
+)
 
 func (c *itemColumns) add(it *itemEntity) {
 	if it.w != c.w || it.item.Dead {
@@ -710,7 +715,7 @@ func (s *Server) indexItemColumns(w *world.World) {
 	idx.w = w
 	if idx.cols == nil {
 		idx.cols = make(map[int64]struct{})
-		idx.scanned = make(map[world.ChunkPos]struct{})
+		idx.scanned = make(map[world.ChunkPos]uint8)
 	} else {
 		clear(idx.cols)
 		clear(idx.scanned)
@@ -725,8 +730,9 @@ func (s *Server) dropItemColumns() {
 	s.itemsMu.Unlock()
 }
 
-// itemsOverColumn reports whether an item may reach the hopper at x, y, z.
-func (s *Server) itemsOverColumn(w *world.World, x, y, z int32) bool {
+// itemsOverColumn reports whether an item may reach the hopper h. A chunk is
+// tested drop by drop on its first query of a pass and indexed on its second.
+func (s *Server) itemsOverColumn(w *world.World, h *world.BlockEntity) bool {
 	if s.itemCount.Load() == 0 {
 		return false
 	}
@@ -739,17 +745,29 @@ func (s *Server) itemsOverColumn(w *world.World, x, y, z int32) bool {
 	if idx == nil || idx.w != w {
 		return true
 	}
-	minX, minZ := float64(x), float64(z)
-	area := itemChunkArea(minX, minZ, minX+1, minZ+1)
-	for pos := range area.each {
-		if _, ok := idx.scanned[pos]; ok {
-			continue
-		}
-		idx.scanned[pos] = struct{}{}
-		for it := range s.itemChunks.In(pos) {
-			idx.add(it)
+	bx0, by0, bz0, bx1, by1, bz1 := h.HopperSuckBox()
+	hit := false
+	for pos := range itemChunkArea(bx0, bz0, bx1, bz1).each {
+		switch idx.scanned[pos] {
+		case 0:
+			idx.scanned[pos] = chunkQueried
+			for it := range s.itemChunks.In(pos) {
+				if hit {
+					break
+				}
+				if it.w != w || it.item.Dead {
+					continue
+				}
+				x0, y0, z0, x1, y1, z1 := it.item.BlastBox()
+				hit = x1 > bx0 && x0 < bx1 && y1 > by0 && y0 < by1 && z1 > bz0 && z0 < bz1
+			}
+		case chunkQueried:
+			idx.scanned[pos] = chunkIndexed
+			for it := range s.itemChunks.In(pos) {
+				idx.add(it)
+			}
 		}
 	}
-	_, ok := idx.cols[entity.PackBlockPos(x, y, z)]
-	return ok
+	_, ok := idx.cols[entity.PackBlockPos(h.X, h.Y, h.Z)]
+	return hit || ok
 }

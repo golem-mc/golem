@@ -85,22 +85,45 @@ func TestHopperColumnSeesItemRegisteredDuringPass(t *testing.T) {
 		}
 	})
 	const y = -16
+	h := &world.BlockEntity{Y: y}
 	s.indexItemColumns(w)
-	if s.itemsOverColumn(w, 0, y, 0) {
+	if s.itemsOverColumn(w, h) {
 		t.Fatal("empty hopper column reported an item")
-	}
-	if scanned := len(s.itemCols.scanned); scanned != 0 {
-		t.Errorf("empty query scanned %d chunks, want 0", scanned)
 	}
 
 	stack := protocol.ItemStack{ItemID: int32(registry.ItemDirt), Count: 1}
 	s.spawnItem(w, stack, 0.5, 192, 0.5, 0, 0, 0, 0)
-	if s.itemsOverColumn(w, 0, y, 0) {
+	if s.itemsOverColumn(w, h) {
 		t.Fatal("drop far above the hopper matched its pickup area")
 	}
 	s.spawnItem(w, stack, 0.5, y+1, 0.5, 0, 0, 0, 0)
-	if !s.itemsOverColumn(w, 0, y, 0) {
+	if !s.itemsOverColumn(w, h) {
 		t.Fatal("hopper column missed the drop registered during the pass")
+	}
+
+	// Third query of the chunk is served by the index; later arrivals still land.
+	for range 2 {
+		s.itemsOverColumn(w, h)
+	}
+	if got := s.itemCols.scanned[world.ChunkPos{}]; got != chunkIndexed {
+		t.Fatalf("chunk state after three queries = %d, want indexed", got)
+	}
+	s.indexItemColumns(w)
+	other := &world.BlockEntity{X: 31, Y: y, Z: 0}
+	// A drop whose box crosses the chunk edge is found from either side.
+	s.spawnItem(w, stack, 15.95, y+1, 0.5, 0, 0, 0, 0)
+	if !s.itemsOverColumn(w, &world.BlockEntity{X: 15, Y: y}) || !s.itemsOverColumn(w, &world.BlockEntity{X: 16, Y: y}) {
+		t.Fatal("hopper beside a chunk edge missed the drop straddling it")
+	}
+	if s.itemsOverColumn(w, other) {
+		t.Fatal("distant hopper matched")
+	}
+	if s.itemsOverColumn(w, other) {
+		t.Fatal("distant hopper matched on second query")
+	}
+	s.spawnItem(w, stack, 31.5, y+1, 0.5, 0, 0, 0, 0)
+	if !s.itemsOverColumn(w, other) {
+		t.Fatal("drop added after a negative query was missed")
 	}
 }
 
@@ -161,7 +184,7 @@ func TestHopperSeesMidTickVehiclesAndItems(t *testing.T) {
 				if got := s.itemCount.Load(); got != 0 {
 					t.Fatalf("itemCount = %d, want 0", got)
 				}
-				if s.itemsOverColumn(w, 0, 64, 0) {
+				if s.itemsOverColumn(w, &world.BlockEntity{Y: 64}) {
 					t.Fatal("itemsOverColumn before spawn = true, want false")
 				}
 				s.spawnItem(w, dirt, 0.5, 65, 0.5, 0, 0, 0, 0)
