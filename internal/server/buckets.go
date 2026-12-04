@@ -201,23 +201,29 @@ func (c *client) pourBucket(w *world.World, pour fluidKind, fx, fy, fz, dx, dy, 
 	evaporates := pour.block == registry.BlockWater && w.WaterEvaporates(nx, ny, nz)
 	if evaporates {
 		c.srv.evaporateWater(w, nx, ny, nz, c)
-	} else if old != state {
-		if !waterlogs {
-			c.srv.dropWashedOutBlock(w, nx, ny, nz, old)
-		}
-		if waterlogs {
-			// vanilla: BucketItem.emptyContents: the block's placeLiquid sound plays
-			// before the bucket's.
-			c.srv.waterlogEffects(w, old, nx, ny, nz)
-		}
-		if !c.bucketChange(nx, ny, nz, state, pour.emptySound, pour.emptyCategory()) {
-			return false
-		}
 	} else {
-		// An existing source or waterlogged state still plays the sound.
-		// vanilla: BucketItem.emptyContents
+		changed := old != state
+		if changed {
+			if !waterlogs {
+				c.srv.dropWashedOutBlock(w, nx, ny, nz, old)
+			} else {
+				// vanilla: BucketItem.emptyContents: the block's placeLiquid sound
+				// plays before the bucket's.
+				c.srv.waterlogEffects(w, old, nx, ny, nz)
+			}
+			if !w.SetBlock(nx, ny, nz, state) {
+				return false
+			}
+			c.srv.markChanged(w, nx, ny, nz)
+			c.srv.relightAsync(w, nx, nz)
+		}
+		// The pourer's client predicted the sound. An existing source or
+		// waterlogged state plays it too. vanilla: BucketItem.emptyContents
 		c.srv.broadcastSoundIDExcept(w, c, pour.emptySound, pour.emptyCategory(),
 			float64(nx)+0.5, float64(ny)+0.5, float64(nz)+0.5, 1.0, 1.0)
+		if changed {
+			c.srv.blockChanged(w, nx, ny, nz, old)
+		}
 	}
 	// A fish bucket still releases its fish where water evaporates, and posts
 	// only entity_place: MobBucketItem.playEmptySound posts nothing.
@@ -245,23 +251,6 @@ func (s *Server) evaporateWater(w *world.World, x, y, z int32, except *client) {
 	px, py, pz := float64(x), float64(y), float64(z)
 	s.sendParticlePayload(w, motionParticlesPayload(protocol.ParticleLargeSmoke, px, py, pz,
 		1, 1, 1, 0, 0, 0, 8, particleRandomAlternative), px, py, pz)
-}
-
-// bucketChange sets the block and propagates it; the sound goes to all but
-// the clicker, whose client predicted it. It reports whether the write landed.
-func (c *client) bucketChange(x, y, z int32, state uint16, sound registry.Sound, category int32) bool {
-	w := c.theWorld()
-	old := w.BlockAt(x, y, z)
-	if !w.SetBlock(x, y, z, state) {
-		return false
-	}
-	c.srv.markChanged(w, x, y, z)
-	c.srv.relightAsync(w, x, z)
-	c.srv.broadcastSoundIDExcept(w, c,
-		sound, category, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1.0, 1.0)
-
-	c.srv.blockChanged(w, x, y, z, old)
-	return true
 }
 
 // pourFluidAt pours a source for a dispenser if the block takes fluid,
