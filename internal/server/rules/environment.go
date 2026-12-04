@@ -730,6 +730,15 @@ func SupportMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool) 
 	return Support{cx, cy, cz, found}, state
 }
 
+func MovementBlockBelow(w BlockAt, x, y, z, halfWidth, dx, dz float64, onGround bool) uint16 {
+	var sup Support
+	var state uint16
+	if onGround {
+		sup, state = SupportMoved(w, x, y, z, halfWidth, dx, dz, false)
+	}
+	return BelowState(w, y, float64(float32(0.999999)), x, z, sup, state)
+}
+
 // FrostSlowAir reports whether the block the frost slow reads under a body
 // is air: OnPos on the ground, else the raw cell 0.2 below. A body falling
 // through powder snow has no supporting block, but getBlockStateOnLegacy

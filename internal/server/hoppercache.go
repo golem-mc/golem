@@ -29,19 +29,25 @@ func hopperRefresh(w *world.World, cache *world.HopperTargetCache, x, y, z int32
 		switch target := blockContainerForState(w, x, y, z, state).(type) {
 		case singleTarget:
 			cache.Entities[0] = target.be
+		case *bookshelfTarget:
+			cache.Entities[0] = target.be
+			cache.SpecialBlock = registry.BlockChiseledBookshelf
 		case *pairTarget:
 			cache.Entities = *target
 			cache.Pair = (*[2]*world.BlockEntity)(target)
 		case *composterTarget:
-			cache.Composter = true
+			cache.SpecialBlock = registry.BlockComposter
 		}
 	}
 }
 
 func (s *Server) hopperTarget(w *world.World, cache *world.HopperTargetCache, x, y, z int32) containerTarget {
-	if cache.Composter {
+	if cache.SpecialBlock != registry.BlockAir {
 		// Each view carries the effects of exactly one attempt.
-		return &composterTarget{x: x, y: y, z: z}
+		if cache.SpecialBlock == registry.BlockComposter {
+			return &composterTarget{x: x, y: y, z: z}
+		}
+		return blockEntityTarget(cache.Entities[0])
 	}
 	if cache.Pair != nil {
 		return (*pairTarget)(cache.Pair)
@@ -59,7 +65,7 @@ func (s *Server) hopperTarget(w *world.World, cache *world.HopperTargetCache, x,
 // failure, where no target is built and the caller must not fall back to loose items.
 // A gated move is never skipped: a listener's refusal is not a fact about the inventories.
 func (s *Server) hopperMove(w *world.World, cache *world.HopperTargetCache, x, y, z int32, move containerMove, slot *moveGate) (target containerTarget, moved, skipped bool) {
-	blockContainer := cache.Entities[0] != nil || cache.Composter
+	blockContainer := cache.Entities[0] != nil || cache.SpecialBlock != registry.BlockAir
 	var versions [2]uint64
 	var self uint64
 	if blockContainer && slot == nil {
