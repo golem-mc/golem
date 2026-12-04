@@ -9,12 +9,19 @@ import (
 // contacts of a walk by effect step, to replay after the walk.
 // vanilla: InsideBlockEffectApplier.StepBasedCollector
 type insideSteps struct {
-	// fires, cauldrons and snows hold every step's cells; a step owns the
-	// range since the previous step's end.
-	fires      []float32
-	cauldrons  [][3]int32
-	snows      [][3]int32
-	steps      []stepEffects
+	// Fires, cauldrons and snows hold every step's cells; a step owns the
+	// range since the previous step's end. Fires and steps live in the arrays
+	// until they outgrow them, then in the more slices: a slice pointing at
+	// its own struct's array would put the struct on the heap.
+	fireBuf   [16]float32
+	fireMore  []float32
+	nFires    int
+	stepBuf   [4]stepEffects
+	stepMore  []stepEffects
+	nSteps    int
+	cauldrons [][3]int32
+	snows     [][3]int32
+
 	lava       int
 	extinguish bool
 	lastStep   int
@@ -26,14 +33,20 @@ type stepEffects struct {
 	extinguish              bool
 }
 
-// insideApplier applies one step's effects to a body. Each callback runs only
-// while the body is alive; dead reports it.
-type insideApplier struct {
-	dead       func() bool
-	snow       func()                            // the step met powder snow
-	fires      func(damages []float32)           // the step's fire cells
-	lava       func(cells int)                   // the step's lava contacts
-	extinguish func(cauldrons, snows [][3]int32) // the step extinguishes
+func (c *insideSteps) start() { c.lastStep = -1 }
+
+func (c *insideSteps) fires() []float32 {
+	if c.fireMore != nil {
+		return c.fireMore
+	}
+	return c.fireBuf[:c.nFires]
+}
+
+func (c *insideSteps) steps() []stepEffects {
+	if c.stepMore != nil {
+		return c.stepMore
+	}
+	return c.stepBuf[:c.nSteps]
 }
 
 func (c *insideSteps) begin(step int) {
@@ -43,9 +56,20 @@ func (c *insideSteps) begin(step int) {
 	}
 }
 
-func (c *insideSteps) addFire(damage float32) { c.fires = append(c.fires, damage) }
-func (c *insideSteps) addLava()               { c.lava++ }
-func (c *insideSteps) addWater()              { c.extinguish = true }
+func (c *insideSteps) addFire(damage float32) {
+	if c.fireMore == nil && c.nFires < len(c.fireBuf) {
+		c.fireBuf[c.nFires] = damage
+	} else {
+		if c.fireMore == nil {
+			c.fireMore = append(make([]float32, 0, 2*len(c.fireBuf)), c.fireBuf[:]...)
+		}
+		c.fireMore = append(c.fireMore, damage)
+	}
+	c.nFires++
+}
+
+func (c *insideSteps) addLava()  { c.lava++ }
+func (c *insideSteps) addWater() { c.extinguish = true }
 
 func (c *insideSteps) addSnow(x, y, z int32) {
 	c.snows = append(c.snows, [3]int32{x, y, z})
@@ -58,40 +82,61 @@ func (c *insideSteps) addCauldron(x, y, z int32) {
 }
 
 func (c *insideSteps) flush() {
-	prev := stepEffects{}
-	if n := len(c.steps); n > 0 {
-		prev = c.steps[n-1]
+	var prev stepEffects
+	if c.nSteps > 0 {
+		prev = c.steps()[c.nSteps-1]
 	}
-	if len(c.fires) > prev.fires || c.lava > 0 || c.extinguish || len(c.cauldrons) > prev.cauldrons || len(c.snows) > prev.snows {
-		c.steps = append(c.steps, stepEffects{len(c.fires), len(c.cauldrons), len(c.snows), c.lava, c.extinguish})
+	if c.nFires > prev.fires || c.lava > 0 || c.extinguish || len(c.cauldrons) > prev.cauldrons || len(c.snows) > prev.snows {
+		st := stepEffects{c.nFires, len(c.cauldrons), len(c.snows), c.lava, c.extinguish}
+		if c.stepMore == nil && c.nSteps < len(c.stepBuf) {
+			c.stepBuf[c.nSteps] = st
+		} else {
+			if c.stepMore == nil {
+				c.stepMore = append(make([]stepEffects, 0, 2*len(c.stepBuf)), c.stepBuf[:]...)
+			}
+			c.stepMore = append(c.stepMore, st)
+		}
+		c.nSteps++
 	}
 	c.lava = 0
 	c.extinguish = false
 }
 
-// replay applies each step in order, stopping when the body dies. A step runs
-// snow, fire, lava, then extinguish.
+// stepView is one step's effects, in the order they apply: snow, fires,
+// lava, then extinguish.
+// vanilla: InsideBlockEffectType.values
+type stepView struct {
+	snow       bool
+	fires      []float32
+	lava       int
+	extinguish bool
+	cauldrons  [][3]int32
+	snows      [][3]int32
+}
+
+// view ends the walk and returns the number of steps; call it after the walk. Callers apply
+// each step only while the body is alive.
 // vanilla: InsideBlockEffectApplier.applyAndClear
-func (c *insideSteps) replay(a *insideApplier) {
+func (c *insideSteps) view() int {
 	c.flush()
-	prev := stepEffects{}
-	for _, st := range c.steps {
-		if a.dead() {
-			return
-		}
-		if st.snows > prev.snows {
-			a.snow()
-		}
-		if st.fires > prev.fires {
-			a.fires(c.fires[prev.fires:st.fires])
-		}
-		if st.lava > 0 && !a.dead() {
-			a.lava(st.lava)
-		}
-		if st.extinguish && !a.dead() {
-			a.extinguish(c.cauldrons[prev.cauldrons:st.cauldrons], c.snows[prev.snows:st.snows])
-		}
-		prev = st
+	return c.nSteps
+}
+
+// step is the effects of step i.
+func (c *insideSteps) step(i int) stepView {
+	steps := c.steps()
+	var prev stepEffects
+	if i > 0 {
+		prev = steps[i-1]
+	}
+	st := steps[i]
+	return stepView{
+		snow:       st.snows > prev.snows,
+		fires:      c.fires()[prev.fires:st.fires],
+		lava:       st.lava,
+		extinguish: st.extinguish,
+		cauldrons:  c.cauldrons[prev.cauldrons:st.cauldrons],
+		snows:      c.snows[prev.snows:st.snows],
 	}
 }
 
@@ -110,9 +155,8 @@ func vehicleBurnPass(w World, move bodyMove, rel AABB, fire, frozen *int, dead *
 	}
 	wasOnFire := *fire > 0
 	previousFire := *fire
-	var fireBuf [16]float32
-	var stepBuf [4]stepEffects
-	steps := insideSteps{fires: fireBuf[:0], steps: stepBuf[:0], lastStep: -1}
+	var steps insideSteps
+	steps.start()
 	walkInside(w, []bodyMove{move}, rel, func(x, y, z int32, state uint16, step int, from AABB, dx, dy, dz float64) bool {
 		steps.begin(step)
 		if *dead {
@@ -146,43 +190,51 @@ func vehicleBurnPass(w World, move bodyMove, rel AABB, fire, frozen *int, dead *
 		}
 		return !*dead
 	})
-	steps.replay(&insideApplier{
-		dead: func() bool { return *dead },
-		snow: func() { *frozen = min(rules.FullyFrozenTicks, *frozen+1) },
-		fires: func(damages []float32) {
+	for i := range steps.view() {
+		if *dead {
+			break
+		}
+		st := steps.step(i)
+		if st.snow {
+			*frozen = min(rules.FullyFrozenTicks, *frozen+1)
+		}
+		if len(st.fires) > 0 {
 			// vanilla: BaseFireBlock.fireIgnite (a vehicle is not a player)
 			if fireContactIgnites(fire) {
 				*fire = max(*fire, fireTicksFire)
 			}
-			for _, damage := range damages {
+			for _, damage := range st.fires {
 				if *dead {
-					return
+					break
 				}
 				hurt(float64(damage), rules.DamageTypeInFire, false)
 			}
-		},
-		lava: func(cells int) {
+		}
+		if *dead {
+			break
+		}
+		if st.lava > 0 {
 			*frozen = 0 // vanilla: InsideBlockEffectType.CLEAR_FREEZE
 			*fire = max(*fire, fireTicksLava)
-			for range cells {
+			for range st.lava {
 				if *dead {
-					return
+					break
 				}
 				if hurt(float64(lavaDamage), rules.DamageTypeLava, false) {
 					burns++
 				}
 			}
-		},
-		extinguish: func(cauldrons, snows [][3]int32) {
+		}
+		if !*dead && st.extinguish {
 			// vanilla: LayeredCauldronBlock.entityInside and
 			// PowderSnowBlock.entityInside act only for a body still on fire.
 			if *fire > 0 {
-				*doused = append(*doused, cauldrons...)
-				*melted = append(*melted, snows...)
+				*doused = append(*doused, st.cauldrons...)
+				*melted = append(*melted, st.snows...)
 			}
 			*fire = 0
-		},
-	})
+		}
+	}
 	if *fire > 0 && rainLandsOn(w, move.tx, move.ty, move.tz, rel.maxY-rel.minY) {
 		*fire = 0
 	}
