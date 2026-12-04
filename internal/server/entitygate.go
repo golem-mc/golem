@@ -49,6 +49,11 @@ func (g entityGate) ticks(w *world.World, x, z float64) bool {
 	return entityTicksIn(w, g.centres[w], g.reach, world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)})
 }
 
+func (g entityGate) ticksLoaded(w *world.World, x, z float64) bool {
+	pos := world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}
+	return w.ChunkLoaded(pos) && entityTicksIn(w, g.centres[w], g.reach, pos)
+}
+
 // entityTicksIn reports whether entities in chunk pos of w are stepped, given
 // the chunks the world's players stand in.
 func entityTicksIn(w *world.World, centres []world.ChunkPos, reach int32, pos world.ChunkPos) bool {

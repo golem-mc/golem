@@ -1,10 +1,12 @@
 package entities
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/internal/server/world"
 )
 
 func mobY(t *testing.T, srv *server.Server, id int32) float64 {
@@ -47,5 +49,71 @@ func TestMobsBeyondTheSimulationDistanceStandStill(t *testing.T) {
 	c.Settle()
 	servertest.UntilTicks(t, srv, 40, "the far pig falls", func() bool {
 		return mobY(t, srv, far) < 84
+	})
+}
+
+func TestStandsAndMannequinsWaitForEntityTicking(t *testing.T) {
+	t.Parallel()
+	cfg := livingSavedConfig()
+	cfg.LevelType = "minecraft:flat"
+	srv, _ := servertest.Join(t, cfg, "Watcher")
+	servertest.HoldTicks(t, srv)
+	command := func(t *testing.T, line, key string) string {
+		t.Helper()
+		reply := srv.RunLine(line)
+		if len(reply) != 1 || reply[0].Translate != key {
+			t.Fatalf("%s returned %v, want %s", line, reply, key)
+		}
+		if key == "commands.data.entity.query" {
+			if len(reply[0].With) != 2 {
+				t.Fatalf("%s returned %v, want entity and value", line, reply)
+			}
+			return reply[0].With[1].Plain()
+		}
+		return ""
+	}
+
+	t.Run("unloaded until forced", func(t *testing.T) {
+		loaded := func() bool { return srv.ChunkLoadedInDimension(world.DimensionName, 70008, 70008) }
+		kinds := []string{"armor_stand", "mannequin"}
+		for i, kind := range kinds {
+			command(t, "summon "+kind+" 3.5 -55 3.5", "commands.summon.success")
+			command(t, fmt.Sprintf("tp @e[type=%s,limit=1] %d -55 70008", kind, 70008+3*i), "commands.teleport.success.location.single")
+		}
+		if loaded() {
+			t.Fatal("teleport destination is already loaded")
+		}
+		servertest.RunTicks(t, srv, 40)
+		if loaded() {
+			t.Fatal("teleport destination loaded before the force-load command")
+		}
+		command(t, "forceload add 70008 70008", "commands.forceload.added.single")
+		servertest.UntilTicks(t, srv, 40, "the destination chunk loads", loaded)
+		servertest.RunTicks(t, srv, 40)
+		for _, kind := range kinds {
+			t.Run(kind, func(t *testing.T) {
+				if got := command(t, "data get entity @e[type="+kind+",limit=1] Pos[1]", "commands.data.entity.query"); got != "-60.0d" {
+					t.Errorf("Pos[1] = %s, want -60.0d", got)
+				}
+			})
+		}
+	})
+
+	t.Run("loaded beyond simulation distance", func(t *testing.T) {
+		w := srv.OverworldWorld()
+		pos := world.ChunkPos{X: 10, Z: 0}
+		w.Acquire(pos)
+		t.Cleanup(func() { w.Release(pos) })
+		command(t, `summon armor_stand 168.5 -55 8.5 {Tags:["far"],Motion:[0.125d,-0.125d,0.0d]}`, "commands.summon.success")
+		const query = "data get entity @e[tag=far,limit=1] "
+		const data = "commands.data.entity.query"
+		beforePos, beforeMotion := command(t, query+"Pos", data), command(t, query+"Motion", data)
+		servertest.RunTicks(t, srv, 20)
+		if got := command(t, query+"Pos", data); got != beforePos {
+			t.Errorf("Pos = %s after 20 ticks, want %s", got, beforePos)
+		}
+		if got := command(t, query+"Motion", data); got != beforeMotion {
+			t.Errorf("Motion = %s after 20 ticks, want %s", got, beforeMotion)
+		}
 	})
 }

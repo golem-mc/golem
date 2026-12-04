@@ -128,8 +128,6 @@ func (s *Server) registerMannequin(ent *mannequinEntity) {
 	mannequinTracker.register(s, ent)
 }
 
-// tickMannequins reads push inputs, steps under the mannequin lock, then applies
-// damage, removals and movement broadcasts with the lock released.
 func (s *Server) tickMannequins() {
 	s.lockTick(&s.mannequinsMu)
 	none := len(s.mannequins) == 0
@@ -147,9 +145,8 @@ func (s *Server) tickMannequins() {
 	var gates []gatewayTouch
 	var bubbles []bubbleSurface
 	gate := s.newEntityGate()
+	var held map[*mannequinEntity]struct{}
 	s.lockTick(&s.mannequinsMu)
-	// The portal pass runs ahead of the step, as for items.
-	// vanilla: Entity.baseTick, handlePortal
 	alive := s.mannequins[:0]
 	for _, ent := range s.mannequins {
 		if ent.mannequin.Dead || ent.riding() {
@@ -157,7 +154,16 @@ func (s *Server) tickMannequins() {
 			continue
 		}
 		m := ent.mannequin
-		state, kind, due := gate.stepPortal(ent.w, m.X, m.Y, m.Z, &ent.portal, portalCooldownTicks)
+		if !gate.ticksLoaded(ent.w, m.X, m.Z) {
+			if held == nil {
+				held = make(map[*mannequinEntity]struct{})
+			}
+			held[ent] = struct{}{}
+			alive = append(alive, ent)
+			continue
+		}
+		state := ent.w.BlockAt(rules.BlockOf(m.X), rules.BlockOf(m.Y), rules.BlockOf(m.Z))
+		kind, due := ent.portal.Step(state, rules.PortalTransitionTime, portalCooldownTicks)
 		s.notePortalTouch(nil, ent.uuid, ent.w, m.X, m.Y, m.Z, state)
 		if due {
 			mannequinTracker.unfile(ent)
@@ -174,6 +180,9 @@ func (s *Server) tickMannequins() {
 	}
 	s.mannequins = alive
 	for _, ent := range s.mannequins {
+		if _, ok := held[ent]; ok {
+			continue
+		}
 		m := ent.mannequin
 		from := player.Position{X: m.X, Y: m.Y, Z: m.Z}
 		riding := ent.riding()
