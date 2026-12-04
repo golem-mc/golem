@@ -7,10 +7,6 @@ import (
 	"unicode/utf8"
 )
 
-// EscapeControls writes the control characters of s other than the newline
-// as Go escapes (\x1b, \r, \u0085), and any byte that is not UTF-8 as \x9b,
-// so that text a player wrote cannot drive the terminal it is printed on: a
-// lone 0x9B is the 8-bit CSI to a terminal outside UTF-8 mode.
 func EscapeControls(s string) string {
 	if utf8.ValidString(s) && !strings.ContainsFunc(s, escaped) {
 		return s

@@ -2,26 +2,20 @@ package protocol
 
 import "slices"
 
-// maxHiddenComponents bounds a tooltip_display list; one entry per data
-// component type is the most a codec that rejects duplicates can carry.
 const maxHiddenComponents = 256
 
-// SetItemName lays minecraft:item_name on the stack, the name an item shows
-// when it has no custom name.
 func (s *ItemStack) SetItemName(name Text) {
 	s.setRaw(DataComponentItemName, func(value *Buffer) {
 		value.PutText(name)
 	})
 }
 
-// SetRarity lays minecraft:rarity on the stack, a Rarity ordinal.
 func (s *ItemStack) SetRarity(rarity int32) {
 	s.setRaw(DataComponentRarity, func(value *Buffer) {
 		value.PutVarInt(rarity)
 	})
 }
 
-// RarityOf returns the stack's minecraft:rarity ordinal, if present.
 func (s ItemStack) RarityOf() (int32, bool) {
 	r, ok := s.rawReader(DataComponentRarity)
 	if !ok {
@@ -31,14 +25,10 @@ func (s ItemStack) RarityOf() (int32, bool) {
 	return rarity, r.Err() == nil && r.Remaining() == 0
 }
 
-// SetHiddenTooltipComponents lays minecraft:tooltip_display on the stack,
-// hiding the named data components from the tooltip.
 func (s *ItemStack) SetHiddenTooltipComponents(components ...int32) {
 	s.SetTooltipDisplay(false, components)
 }
 
-// readTooltipDisplay reads a hide flag and a list of component type IDs.
-// vanilla: TooltipDisplay.STREAM_CODEC
 func readTooltipDisplay(r *Reader) bool {
 	r.ReadBool()
 	n := r.ReadVarInt()
@@ -51,7 +41,6 @@ func readTooltipDisplay(r *Reader) bool {
 	return r.Err() == nil
 }
 
-// ItemNameOf returns the item name component, if present.
 func (s ItemStack) ItemNameOf() (Text, bool) {
 	r, ok := s.rawReader(DataComponentItemName)
 	if !ok {
@@ -61,16 +50,12 @@ func (s ItemStack) ItemNameOf() (Text, bool) {
 	return text, ok && r.Remaining() == 0
 }
 
-// SetItemModel lays minecraft:item_model on the stack.
 func (s *ItemStack) SetItemModel(model string) { s.setIdentifier(DataComponentItemModel, model) }
 
-// ItemModelOf returns the stack's minecraft:item_model, if present.
 func (s ItemStack) ItemModelOf() (string, bool) { return s.identifierOf(DataComponentItemModel) }
 
-// SetTooltipStyle lays minecraft:tooltip_style on the stack.
 func (s *ItemStack) SetTooltipStyle(style string) { s.setIdentifier(DataComponentTooltipStyle, style) }
 
-// TooltipStyleOf returns the stack's minecraft:tooltip_style, if present.
 func (s ItemStack) TooltipStyleOf() (string, bool) { return s.identifierOf(DataComponentTooltipStyle) }
 
 func (s *ItemStack) setIdentifier(component int32, id string) {
@@ -88,7 +73,6 @@ func (s ItemStack) identifierOf(component int32) (string, bool) {
 	return id, r.Err() == nil && r.Remaining() == 0
 }
 
-// BreakSoundOf returns the stack's minecraft:break_sound, if present.
 func (s ItemStack) BreakSoundOf() (SoundHolder, bool) {
 	r, ok := s.rawReader(DataComponentBreakSound)
 	if !ok {

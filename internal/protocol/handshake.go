@@ -2,8 +2,6 @@ package protocol
 
 import "fmt"
 
-// Handshake is the first packet a client sends. It announces the protocol
-// version it speaks and which state to continue in.
 type Handshake struct {
 	ProtocolVersion int32
 	ServerAddress   string
@@ -11,14 +9,12 @@ type Handshake struct {
 	NextState       int32
 }
 
-// Next states requested by a handshake.
 const (
 	NextStateStatus   = 1
 	NextStateLogin    = 2
 	NextStateTransfer = 3
 )
 
-// ReadHandshake parses a handshake from a packet payload.
 func ReadHandshake(data []byte) (Handshake, error) {
 	r := NewReader(data)
 	h := Handshake{

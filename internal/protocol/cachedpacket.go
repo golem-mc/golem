@@ -6,14 +6,11 @@ import (
 	"sync/atomic"
 )
 
-// CachedPacket owns an immutable payload and shares its framed form between
-// connections. Only the most recent threshold is retained, bounding memory
-// even when connections use many different compression settings.
 type CachedPacket struct {
 	id   int32
 	data []byte
 
-	mu     sync.Mutex // Serializes cache misses.
+	mu     sync.Mutex
 	framed atomic.Pointer[cachedFrame]
 }
 
@@ -22,15 +19,12 @@ type cachedFrame struct {
 	bytes     []byte
 }
 
-// NewCachedPacket takes ownership of data; callers must not change it.
 func NewCachedPacket(id int32, data []byte) *CachedPacket {
 	return &CachedPacket{id: id, data: data}
 }
 
-// Data returns the shared payload, which callers must not change.
 func (p *CachedPacket) Data() []byte { return p.data }
 
-// frame returns immutable bytes before encryption, which remains per connection.
 func (p *CachedPacket) frame(c *Conn) ([]byte, error) {
 	threshold := c.threshold
 	if cached := p.framed.Load(); cached != nil && cached.threshold == threshold {
@@ -53,8 +47,6 @@ func (p *CachedPacket) frame(c *Conn) ([]byte, error) {
 	return cached.bytes, nil
 }
 
-// WriteCachedPacket writes a shared packet using this connection's compression
-// and encryption settings.
 func (c *Conn) WriteCachedPacket(p *CachedPacket) error {
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()

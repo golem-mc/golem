@@ -1,11 +1,7 @@
 package protocol
 
-// equipmentSlotNames is EquipmentSlot by its wire ID, which is the enum's
-// own id field and not its ordinal.
-// vanilla: EquipmentSlot.STREAM_CODEC
 var equipmentSlotNames = [...]string{"mainhand", "feet", "legs", "chest", "head", "offhand", "body", "saddle"}
 
-// EquipmentSlotID is the wire ID of an equipment slot name.
 func EquipmentSlotID(name string) (int32, bool) {
 	for id, n := range equipmentSlotNames {
 		if n == name {
@@ -15,12 +11,9 @@ func EquipmentSlotID(name string) (int32, bool) {
 	return 0, false
 }
 
-// Equippable is a stack's own minecraft:equippable as the wire carries it.
-// vanilla: Equippable
 type Equippable struct {
-	Slot       string
-	EquipSound SoundHolder
-	// AssetID and CameraOverlay are identifiers, empty when absent.
+	Slot            string
+	EquipSound      SoundHolder
 	AssetID         string
 	CameraOverlay   string
 	AllowedEntities EntityTypeSet
@@ -32,10 +25,6 @@ type Equippable struct {
 	ShearingSound   SoundHolder
 }
 
-// SoundHolder is a sound event: a registry ID, or, when Name is set, an
-// inline identifier with an optional fixed range. A negative ID forces inline
-// encoding even when Name is empty.
-// vanilla: SoundEvent.STREAM_CODEC
 type SoundHolder struct {
 	ID       int32
 	Name     string
@@ -43,16 +32,12 @@ type SoundHolder struct {
 	HasRange bool
 }
 
-// EntityTypeSet is a holder set of entity types: a tag or inline registry
-// IDs; Present is false for an absent optional set.
 type EntityTypeSet struct {
 	Present bool
 	Tag     string
 	IDs     []int32
 }
 
-// readEquippable reads a minecraft:equippable value.
-// vanilla: Equippable.STREAM_CODEC
 func readEquippable(r *Reader) (Equippable, bool) {
 	var e Equippable
 	slotID := r.ReadVarInt()
@@ -89,9 +74,6 @@ func readEquippable(r *Reader) (Equippable, bool) {
 	return e, true
 }
 
-// readSoundHolder reads a registry ID plus one, or 0 and an inline sound:
-// its identifier and an optional fixed range.
-// vanilla: SoundEvent.STREAM_CODEC
 func readSoundHolder(r *Reader) (SoundHolder, bool) {
 	n := r.ReadVarInt()
 	if r.Err() != nil || n < 0 || n > RegistrySizeSoundEvent {
@@ -110,9 +92,6 @@ func readSoundHolder(r *Reader) (SoundHolder, bool) {
 	return s, r.Err() == nil
 }
 
-// readEntitySet reads 0 and a tag identifier, or the inline entity type
-// count plus one and the IDs.
-// vanilla: ByteBufCodecs.holderSet
 func readEntitySet(r *Reader) (EntityTypeSet, bool) {
 	set := EntityTypeSet{Present: true}
 	n := r.ReadVarInt()
@@ -134,8 +113,6 @@ func readEntitySet(r *Reader) (EntityTypeSet, bool) {
 	return set, true
 }
 
-// EquippableOf returns the stack's own minecraft:equippable, false for a
-// stack without one, which goes by its item's default.
 func (s ItemStack) EquippableOf() (Equippable, bool) {
 	r, ok := s.rawReader(DataComponentEquippable)
 	if !ok {

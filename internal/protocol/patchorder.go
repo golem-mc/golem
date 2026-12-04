@@ -2,10 +2,6 @@ package protocol
 
 import "slices"
 
-// NotePatch records that the patch now holds the component types, an add or a
-// removal alike, after those already noted; a type already noted keeps its
-// place. Copies share the history, so it is never appended in place.
-// vanilla: DataComponentPatch (Reference2ObjectArrayMap)
 func (s *ItemStack) NotePatch(types ...int32) {
 	for _, t := range types {
 		if slices.Contains(s.patchOrder, t) {
@@ -15,9 +11,6 @@ func (s *ItemStack) NotePatch(types ...int32) {
 	}
 }
 
-// ForgetPatch drops the component types from the history, so a later add
-// lands at the end.
-// vanilla: DataComponentPatch (ArrayMap.remove)
 func (s *ItemStack) ForgetPatch(types ...int32) {
 	if len(s.patchOrder) == 0 {
 		return
@@ -41,8 +34,6 @@ func (s *ItemStack) ForgetPatch(types ...int32) {
 	s.patchOrder = kept
 }
 
-// PatchOrdered returns a copy of ids stable-sorted by the patch history; ids
-// the history lacks keep their input order after the noted ones.
 func (s ItemStack) PatchOrdered(ids []int32) []int32 {
 	if len(s.patchOrder) == 0 || len(ids) < 2 {
 		return ids
@@ -52,8 +43,6 @@ func (s ItemStack) PatchOrdered(ids []int32) []int32 {
 	return out
 }
 
-// orderPatch sorts ids in place like PatchOrdered; ranks are looked up once
-// per id, in a stack buffer for the usual few components.
 func (s ItemStack) orderPatch(ids []int32) {
 	if len(s.patchOrder) == 0 || len(ids) < 2 {
 		return
@@ -75,8 +64,6 @@ func (s ItemStack) orderPatch(ids []int32) {
 	}
 }
 
-// DataComponentDebugStickState and DataComponentRecipes have no network codec
-// for their values, though removals still travel by component ID.
 const (
 	DataComponentDebugStickState = 59
 	DataComponentRecipes         = 68

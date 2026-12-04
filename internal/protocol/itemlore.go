@@ -2,26 +2,19 @@ package protocol
 
 import ()
 
-// maxLoreLines bounds a lore list.
-// vanilla: ItemLore.STREAM_CODEC
 const maxLoreLines = 256
 
-// registrySizeAttribute is the minecraft:attribute registry's size, from the
-// vanilla data report.
 const registrySizeAttribute = 40
 
-// AttributeModifierEntry is one entry of minecraft:attribute_modifiers.
-// vanilla: ItemAttributeModifiers.Entry
 type AttributeModifierEntry struct {
-	Attribute int32 // minecraft:attribute registry ID
+	Attribute int32
 	ID        string
 	Amount    float64
-	Operation int32 // AttributeModifier.Operation id
-	Slot      int32 // EquipmentSlotGroup id
-	Display   int32 // 0 default, 1 hidden; override text is not held
+	Operation int32
+	Slot      int32
+	Display   int32
 }
 
-// SetLore lays minecraft:lore on the stack.
 func (s *ItemStack) SetLore(lines []Text) {
 	s.setRaw(DataComponentLore, func(value *Buffer) {
 		value.PutVarInt(int32(len(lines)))
@@ -31,7 +24,6 @@ func (s *ItemStack) SetLore(lines []Text) {
 	})
 }
 
-// LoreOf returns the stack's minecraft:lore lines; nil when it carries none.
 func (s ItemStack) LoreOf() []Text {
 	r, ok := s.rawReader(DataComponentLore)
 	if !ok {
@@ -65,7 +57,6 @@ func readLore(r *Reader) bool {
 	return true
 }
 
-// SetAttributeModifiers lays minecraft:attribute_modifiers on the stack.
 func (s *ItemStack) SetAttributeModifiers(entries []AttributeModifierEntry) {
 	s.setRaw(DataComponentAttributeModifiers, func(value *Buffer) {
 		value.PutVarInt(int32(len(entries)))
@@ -80,8 +71,6 @@ func (s *ItemStack) SetAttributeModifiers(entries []AttributeModifierEntry) {
 	})
 }
 
-// AttributeModifiersOf returns the stack's minecraft:attribute_modifiers
-// entries, and false when it carries none or ones with override text.
 func (s ItemStack) AttributeModifiersOf() ([]AttributeModifierEntry, bool) {
 	r, ok := s.rawReader(DataComponentAttributeModifiers)
 	if !ok {
@@ -90,9 +79,6 @@ func (s ItemStack) AttributeModifiersOf() ([]AttributeModifierEntry, bool) {
 	return readAttributeModifierEntries(r, false)
 }
 
-// AttributeModifiersEffective is AttributeModifiersOf with entries that
-// carry override text kept: what the stack applies when worn, not what it
-// can round-trip.
 func (s ItemStack) AttributeModifiersEffective() ([]AttributeModifierEntry, bool) {
 	r, ok := s.rawReader(DataComponentAttributeModifiers)
 	if !ok {
@@ -101,9 +87,6 @@ func (s ItemStack) AttributeModifiersEffective() ([]AttributeModifierEntry, bool
 	return readAttributeModifierEntries(r, true)
 }
 
-// readAttributeModifierEntries reads the entries; override text (display 2)
-// is skipped when skipText and otherwise makes the read fail, since an entry
-// cannot hold it.
 func readAttributeModifierEntries(r *Reader, skipText bool) ([]AttributeModifierEntry, bool) {
 	n := r.ReadVarInt()
 	if r.Err() != nil || n < 0 || n > 4096 {
@@ -139,8 +122,6 @@ func readAttributeModifiers(r *Reader) bool {
 	return ok
 }
 
-// HiddenTooltipOf returns the stack's minecraft:tooltip_display: the hide
-// flag and the component type IDs it hides, in order.
 func (s ItemStack) HiddenTooltipOf() (hide bool, components []int32) {
 	r, ok := s.rawReader(DataComponentTooltipDisplay)
 	if !ok {
@@ -157,7 +138,6 @@ func (s ItemStack) HiddenTooltipOf() (hide bool, components []int32) {
 	return hide, components
 }
 
-// SetTooltipDisplay lays minecraft:tooltip_display on the stack.
 func (s *ItemStack) SetTooltipDisplay(hide bool, components []int32) {
 	s.setRaw(DataComponentTooltipDisplay, func(value *Buffer) {
 		value.PutBool(hide)

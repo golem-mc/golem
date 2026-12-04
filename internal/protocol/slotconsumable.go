@@ -1,8 +1,5 @@
 package protocol
 
-// ConsumableComponent is a stack's own minecraft:consumable, which replaces
-// the item's default one for every use.
-// vanilla: Consumable.STREAM_CODEC
 type ConsumableComponent struct {
 	Seconds      float32
 	Animation    int32
@@ -11,20 +8,16 @@ type ConsumableComponent struct {
 	Effects      []ConsumeEffectComponent
 }
 
-// ConsumeEffectComponent is one on_consume_effects entry; the fields its
-// Type does not use are zero.
-// vanilla: ConsumeEffect.STREAM_CODEC
 type ConsumeEffectComponent struct {
 	Type        int32
-	Effects     []PotionEffectSpec // apply_effects
-	Probability float32            // apply_effects
-	Remove      []int32            // remove_effects
-	Diameter    float32            // teleport_randomly
-	Directional bool               // teleport_randomly
-	Sound       SoundHolder        // play_sound
+	Effects     []PotionEffectSpec
+	Probability float32
+	Remove      []int32
+	Diameter    float32
+	Directional bool
+	Sound       SoundHolder
 }
 
-// The consume effect type IDs (vanilla: ConsumeEffect.Type registry order).
 const (
 	ConsumeEffectApplyEffects int32 = iota
 	ConsumeEffectRemoveEffects
@@ -33,22 +26,16 @@ const (
 	ConsumeEffectPlaySound
 )
 
-// itemUseAnimationCount is the number of ItemUseAnimation constants.
 const itemUseAnimationCount = 12
 
-// ItemUseAnimationDrink is ItemUseAnimation.DRINK's ID.
 const ItemUseAnimationDrink = 2
 
-// FoodComponent is a stack's own minecraft:food.
-// vanilla: FoodProperties.DIRECT_STREAM_CODEC
 type FoodComponent struct {
 	Nutrition    int32
 	Saturation   float32
 	CanAlwaysEat bool
 }
 
-// PutSoundHolder writes a registered or inline sound event holder.
-// A negative ID with no name preserves the empty inline playback fallback.
 func PutSoundHolder(b *Buffer, h SoundHolder) {
 	if h.Name == "" && h.ID >= 0 {
 		b.PutVarInt(h.ID + 1)
@@ -62,8 +49,6 @@ func PutSoundHolder(b *Buffer, h SoundHolder) {
 	}
 }
 
-// readConsumeEffect reads one ConsumeEffect: a type ID and its value.
-// vanilla: ConsumeEffect.STREAM_CODEC
 func readConsumeEffect(r *Reader) (ConsumeEffectComponent, bool) {
 	e := ConsumeEffectComponent{Type: r.ReadVarInt()}
 	if r.Err() != nil {
@@ -72,7 +57,6 @@ func readConsumeEffect(r *Reader) (ConsumeEffectComponent, bool) {
 	switch e.Type {
 	case ConsumeEffectApplyEffects:
 		count := r.ReadVarInt()
-		// An effect is at least an ID and seven bytes of details.
 		if r.Err() != nil || count < 0 || int(count) > r.Remaining()/8 {
 			return e, false
 		}
@@ -90,7 +74,6 @@ func readConsumeEffect(r *Reader) (ConsumeEffectComponent, bool) {
 		e.Probability = r.ReadF32()
 	case ConsumeEffectRemoveEffects:
 		n := r.ReadVarInt()
-		// 0 would be a mob effect tag; vanilla defines none, so none was ever sent.
 		if r.Err() != nil || n <= 0 {
 			return e, false
 		}
@@ -144,8 +127,6 @@ func putConsumeEffect(b *Buffer, e ConsumeEffectComponent) {
 	}
 }
 
-// readConsumable reads a minecraft:consumable value.
-// vanilla: Consumable.STREAM_CODEC
 func readConsumable(r *Reader) (ConsumableComponent, bool) {
 	c := ConsumableComponent{Seconds: r.ReadF32(), Animation: r.ReadVarInt()}
 	if r.Err() != nil || c.Animation < 0 || c.Animation >= itemUseAnimationCount {
@@ -157,7 +138,6 @@ func readConsumable(r *Reader) (ConsumableComponent, bool) {
 	}
 	c.HasParticles = r.ReadBool()
 	count := r.ReadVarInt()
-	// An effect is at least a type ID and nothing more.
 	if r.Err() != nil || count < 0 || int(count) > r.Remaining() {
 		return ConsumableComponent{}, false
 	}
@@ -171,15 +151,11 @@ func readConsumable(r *Reader) (ConsumableComponent, bool) {
 	return c, r.Err() == nil
 }
 
-// readFood reads a minecraft:food value.
-// vanilla: FoodProperties.DIRECT_STREAM_CODEC
 func readFood(r *Reader) (FoodComponent, bool) {
 	f := FoodComponent{Nutrition: r.ReadVarInt(), Saturation: r.ReadF32(), CanAlwaysEat: r.ReadBool()}
 	return f, r.Err() == nil
 }
 
-// ConsumableOf returns the stack's own minecraft:consumable, false for a
-// stack without one, which is consumed by its item's default.
 func (s ItemStack) ConsumableOf() (ConsumableComponent, bool) {
 	r, ok := s.rawReader(DataComponentConsumable)
 	if !ok {
@@ -189,8 +165,6 @@ func (s ItemStack) ConsumableOf() (ConsumableComponent, bool) {
 	return c, ok && r.Remaining() == 0
 }
 
-// FoodOf returns the stack's own minecraft:food, false for a stack without
-// one.
 func (s ItemStack) FoodOf() (FoodComponent, bool) {
 	r, ok := s.rawReader(DataComponentFood)
 	if !ok {
@@ -200,8 +174,6 @@ func (s ItemStack) FoodOf() (FoodComponent, bool) {
 	return f, ok && r.Remaining() == 0
 }
 
-// SetConsumable lays a minecraft:consumable on the stack in its wire shape,
-// replacing any the stack had.
 func (s *ItemStack) SetConsumable(c ConsumableComponent) {
 	s.setRaw(DataComponentConsumable, func(value *Buffer) {
 		value.PutF32(c.Seconds)
@@ -215,8 +187,6 @@ func (s *ItemStack) SetConsumable(c ConsumableComponent) {
 	})
 }
 
-// SetFood lays a minecraft:food on the stack in its wire shape, replacing
-// any the stack had.
 func (s *ItemStack) SetFood(f FoodComponent) {
 	s.setRaw(DataComponentFood, func(value *Buffer) {
 		value.PutVarInt(f.Nutrition)
@@ -225,7 +195,6 @@ func (s *ItemStack) SetFood(f FoodComponent) {
 	})
 }
 
-// UseRemainderOf returns the stack's own minecraft:use_remainder.
 func (s ItemStack) UseRemainderOf() (ItemStack, bool) {
 	r, ok := s.rawReader(DataComponentUseRemainder)
 	if !ok {
@@ -235,8 +204,6 @@ func (s ItemStack) UseRemainderOf() (ItemStack, bool) {
 	return item, ok && r.Remaining() == 0
 }
 
-// SetUseRemainder replaces the stack's own minecraft:use_remainder.
-// vanilla: UseRemainder.STREAM_CODEC
 func (s *ItemStack) SetUseRemainder(item ItemStack) {
 	if item.Empty() {
 		return
@@ -246,16 +213,11 @@ func (s *ItemStack) SetUseRemainder(item ItemStack) {
 	})
 }
 
-// UseCooldownComponent is a stack's own minecraft:use_cooldown; an empty
-// Group is the item's own.
-// vanilla: UseCooldown.STREAM_CODEC
 type UseCooldownComponent struct {
 	Seconds float32
 	Group   string
 }
 
-// readUseCooldown reads a minecraft:use_cooldown value: a float and an
-// optional identifier.
 func readUseCooldown(r *Reader) (UseCooldownComponent, bool) {
 	c := UseCooldownComponent{Seconds: r.ReadF32()}
 	if r.ReadBool() {
@@ -267,8 +229,6 @@ func readUseCooldown(r *Reader) (UseCooldownComponent, bool) {
 	return c, r.Err() == nil
 }
 
-// UseCooldownOf returns the stack's own minecraft:use_cooldown, false for a
-// stack without one.
 func (s ItemStack) UseCooldownOf() (UseCooldownComponent, bool) {
 	r, ok := s.rawReader(DataComponentUseCooldown)
 	if !ok {
@@ -278,8 +238,6 @@ func (s ItemStack) UseCooldownOf() (UseCooldownComponent, bool) {
 	return c, ok && r.Remaining() == 0
 }
 
-// SetUseCooldown lays a minecraft:use_cooldown on the stack in its wire
-// shape, replacing any the stack had.
 func (s *ItemStack) SetUseCooldown(c UseCooldownComponent) {
 	s.setRaw(DataComponentUseCooldown, func(value *Buffer) {
 		value.PutF32(c.Seconds)

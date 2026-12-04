@@ -2,11 +2,6 @@ package protocol
 
 import "strings"
 
-// FuelComponent is a cooking_fuel (Count = burn_time) or brewing_fuel
-// (Count = uses) component: a resolvable int and a resolvable float, each an
-// inline number or a context provider key. An empty provider selects the
-// number.
-// vanilla: CookingFuel, BrewingFuel, ResolvableInt, ResolvableFloat
 type FuelComponent struct {
 	Count         int32
 	CountProvider string
@@ -76,8 +71,6 @@ func (s ItemStack) BrewingFuelOf() (FuelComponent, bool) {
 
 func (s *ItemStack) SetBrewingFuel(c FuelComponent) { s.SetRaw(c.raw(DataComponentBrewingFuel)) }
 
-// MaxStackSizeRange is the bounds of a max_stack_size value.
-// vanilla: DataComponents.MAX_STACK_SIZE, ExtraCodecs.intRange(1, 99)
 const (
 	MinMaxStackSize = 1
 	MaxMaxStackSize = 99
@@ -103,8 +96,6 @@ func (s *ItemStack) SetMaxStackSize(n int32) {
 	})
 }
 
-// AttackRangeComponent is a stack's own minecraft:attack_range, in blocks.
-// vanilla: AttackRange.STREAM_CODEC
 type AttackRangeComponent struct {
 	MinReach, MaxReach                 float32
 	MinCreativeReach, MaxCreativeReach float32
@@ -112,7 +103,6 @@ type AttackRangeComponent struct {
 	MobFactor                          float32
 }
 
-// readAttackRange reads the six floats of AttackRange.STREAM_CODEC.
 func readAttackRange(r *Reader) (AttackRangeComponent, bool) {
 	a := AttackRangeComponent{
 		MinReach: r.ReadF32(), MaxReach: r.ReadF32(),
@@ -142,9 +132,6 @@ func (s *ItemStack) SetAttackRange(a AttackRangeComponent) {
 	})
 }
 
-// CompostableComponent is a stack's compostable layers: a constant or a
-// context_int_provider key. An empty Provider selects Layers.
-// vanilla: Compostable, ResolvableInt
 type CompostableComponent struct {
 	Layers   int32
 	Provider string

@@ -1,10 +1,7 @@
 package protocol
 
-// readDeathProtection reads a minecraft:death_protection value: a list of
-// consume effects. vanilla: DeathProtection.STREAM_CODEC
 func readDeathProtection(r *Reader) ([]ConsumeEffectComponent, bool) {
 	count := r.ReadVarInt()
-	// An effect is at least a type ID and nothing more.
 	if r.Err() != nil || count < 0 || int(count) > r.Remaining() {
 		return nil, false
 	}
@@ -19,19 +16,15 @@ func readDeathProtection(r *Reader) ([]ConsumeEffectComponent, bool) {
 	return effects, r.Err() == nil
 }
 
-// HasGlider reports whether the stack carries its own minecraft:glider.
 func (s ItemStack) HasGlider() bool {
 	_, ok := s.rawComponent(DataComponentGlider)
 	return ok
 }
 
-// SetGlider lays a minecraft:glider on the stack.
 func (s *ItemStack) SetGlider() {
 	s.SetRaw(RawComponent{Type: DataComponentGlider})
 }
 
-// DeathProtectionOf returns the death effects of the stack's own
-// minecraft:death_protection, false for a stack without one.
 func (s ItemStack) DeathProtectionOf() ([]ConsumeEffectComponent, bool) {
 	r, ok := s.rawReader(DataComponentDeathProtection)
 	if !ok {
@@ -41,8 +34,6 @@ func (s ItemStack) DeathProtectionOf() ([]ConsumeEffectComponent, bool) {
 	return effects, ok && r.Remaining() == 0
 }
 
-// SetDeathProtection lays a minecraft:death_protection on the stack in its
-// wire shape, replacing any the stack had.
 func (s *ItemStack) SetDeathProtection(effects []ConsumeEffectComponent) {
 	s.setRaw(DataComponentDeathProtection, func(value *Buffer) {
 		value.PutVarInt(int32(len(effects)))
@@ -52,8 +43,6 @@ func (s *ItemStack) SetDeathProtection(effects []ConsumeEffectComponent) {
 	})
 }
 
-// DamageTypeTagIndex is installed by registry to bind tag names while decoding.
-// The IDs remain valid across reloads and never appear on the wire.
 var DamageTypeTagIndex func(string) uint16
 
 type damageComponents struct {
@@ -77,8 +66,6 @@ func (raw *RawComponent) decodeDamageComponents() {
 	raw.damage = d
 }
 
-// DamageResistantOf returns an editable copy of the damage types of the stack's own
-// minecraft:damage_resistant (always Present), false for a stack without one.
 func (s ItemStack) DamageResistantOf() (DamageSetComponent, bool) {
 	raw, ok := s.rawComponent(DataComponentDamageResistant)
 	if !ok {
@@ -92,8 +79,6 @@ func (s ItemStack) DamageResistantOf() (DamageSetComponent, bool) {
 	return set, ok && r.Remaining() == 0
 }
 
-// SetDamageResistant lays a minecraft:damage_resistant on the stack in its
-// wire shape, replacing any the stack had.
 func (s *ItemStack) SetDamageResistant(set DamageSetComponent) {
 	s.setRaw(DataComponentDamageResistant, func(value *Buffer) {
 		putDamageTypes(value, set)
