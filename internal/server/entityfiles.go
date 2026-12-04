@@ -13,7 +13,7 @@ import (
 
 // Chunk entity files for the non-mob kinds (items, arrows, orbs, primed TNT,
 // falling blocks, paintings, frames, boats, minecarts, thrown bodies,
-// clouds, rockets, eyes of ender), following the mobs: one wake per chunk
+// clouds, rockets, eyes of ender, fangs), following the mobs: one wake per chunk
 // per load under the mob lock, the file written whole from the live and
 // carried entities, a written entity leaving with its chunk. Each kind's
 // list is taken under its own lock alone, never above the mob lock.
@@ -39,6 +39,7 @@ const (
 	departingCloud
 	departingFirework
 	departingEye
+	departingFangs
 )
 
 // departure is a live entity its unloading chunk releases, with its save
@@ -72,6 +73,7 @@ type departure struct {
 	cloud      *cloudEntity
 	firework   *fireworkEntity
 	eye        *eyeEntity
+	fangs      *fangsEntity
 }
 
 // id is the entity ID for the removal packet.
@@ -109,6 +111,8 @@ func (d departure) id() int32 {
 		return d.firework.rocket.ID
 	case departingEye:
 		return d.eye.eye.ID
+	case departingFangs:
+		return d.fangs.fangs.ID
 	default:
 		return d.armorStand.stand.ID
 	}
@@ -135,7 +139,7 @@ func (s *Server) sweepDepartingEntities() []departure {
 			}
 			out = append(out, departure{
 				kind: departingItem, w: it.w, pos: pos,
-				tag: itemTag(it), item: it,
+				tag: it.saveMounted(itemTag(it)), item: it,
 			})
 			return false
 		}, itemTracker.unfile))
@@ -184,7 +188,7 @@ func (s *Server) sweepDepartingEntities() []departure {
 			}
 			out = append(out, departure{
 				kind: departingCloud, w: it.w, pos: pos,
-				tag: cloudTag(it), cloud: it,
+				tag: it.saveMounted(cloudTag(it)), cloud: it,
 			})
 			return false
 		}, cloudTracker.unfile)
@@ -223,6 +227,8 @@ func (s *Server) sweepDepartingEntities() []departure {
 	}
 	s.unlockTick(&s.eyesMu)
 
+	out = s.sweepDepartingFangs(out)
+
 	s.lockTick(&s.orbsMu)
 	if s.orbHasDead || s.orbChunks.AnyUnloaded() {
 		s.orbs = sweepSaved(s.orbs, func(it *orbEntity) bool {
@@ -235,7 +241,7 @@ func (s *Server) sweepDepartingEntities() []departure {
 			}
 			out = append(out, departure{
 				kind: departingOrb, w: it.w, pos: pos,
-				tag: orbTag(it), orb: it,
+				tag: it.saveMounted(orbTag(it)), orb: it,
 			})
 			return false
 		}, orbTracker.unfile)
@@ -255,7 +261,7 @@ func (s *Server) sweepDepartingEntities() []departure {
 			}
 			out = append(out, departure{
 				kind: departingTNT, w: it.w, pos: pos,
-				tag: tntTag(it), tnt: it,
+				tag: it.saveMounted(tntTag(it)), tnt: it,
 			})
 			return false
 		}, tntTracker.unfile)
@@ -275,7 +281,7 @@ func (s *Server) sweepDepartingEntities() []departure {
 			}
 			out = append(out, departure{
 				kind: departingFalling, w: it.w, pos: pos,
-				tag: fallingTag(it), falling: it,
+				tag: it.saveMounted(fallingTag(it)), falling: it,
 			})
 			return false
 		}, fallingTracker.unfile)
@@ -305,7 +311,7 @@ func (s *Server) sweepDepartingEntities() []departure {
 		}
 		out = append(out, departure{
 			kind: departingFrame, w: f.w, pos: pos,
-			tag: frameTag(f), frame: f,
+			tag: f.saveMounted(frameTag(f)), frame: f,
 		})
 		s.removeFrameCellsLocked(f)
 		return false
@@ -360,7 +366,7 @@ func (s *Server) sweepDepartingEntities() []departure {
 		}
 		out = append(out, departure{
 			kind: departingArmorStand, w: ent.w, pos: pos,
-			tag: ent.saveSeat(armorStandTag(ent)), armorStand: ent,
+			tag: ent.saveMounted(armorStandTag(ent)), armorStand: ent,
 		})
 		return false
 	}, standTracker.unfile)
@@ -377,7 +383,7 @@ func (s *Server) sweepDepartingEntities() []departure {
 		}
 		out = append(out, departure{
 			kind: departingEndCrystal, w: ent.w, pos: pos,
-			tag: endCrystalTag(ent), endCrystal: ent,
+			tag: ent.saveMounted(endCrystalTag(ent)), endCrystal: ent,
 		})
 		return false
 	}, endCrystalTracker.unfile)
@@ -394,7 +400,7 @@ func (s *Server) sweepDepartingEntities() []departure {
 		}
 		out = append(out, departure{
 			kind: departingMannequin, w: ent.w, pos: pos,
-			tag: ent.saveSeat(mannequinTag(ent)), mannequin: ent,
+			tag: ent.saveMounted(mannequinTag(ent)), mannequin: ent,
 		})
 		return false
 	}, mannequinTracker.unfile)
@@ -411,12 +417,31 @@ func (s *Server) sweepDepartingEntities() []departure {
 		}
 		out = append(out, departure{
 			kind: departingFixture, w: ent.w, pos: pos,
-			tag: ent.saveSeat(fixtureTag(ent)), fixture: ent,
+			tag: ent.saveMounted(fixtureTag(ent)), fixture: ent,
 		})
 		return false
 	}, fixtureTracker.unfile)
 	s.unlockTick(&s.fixturesMu)
 
+	return out
+}
+
+func (s *Server) sweepDepartingFangs(out []departure) []departure {
+	s.lockTick(&s.fangs.mu)
+	if anyInUnloaded(&s.fangs.chunks, func(it *fangsEntity) *world.World { return it.w }) {
+		s.fangs.list = sweepSaved(s.fangs.list, func(it *fangsEntity) bool {
+			pos := world.ChunkPos{X: world.ChunkOf(it.fangs.X), Z: world.ChunkOf(it.fangs.Z)}
+			if it.fangs.Dead || it.w.ChunkLoaded(pos) {
+				return true
+			}
+			out = append(out, departure{
+				kind: departingFangs, w: it.w, pos: pos,
+				tag: fangsTag(it), fangs: it,
+			})
+			return false
+		}, fangsTracker.unfile)
+	}
+	s.unlockTick(&s.fangs.mu)
 	return out
 }
 
@@ -437,7 +462,7 @@ func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag 
 			slog.Error("could not name an item entity's stack for its save", "item", it.item.Stack.ItemID)
 			return nil, 0, 0, nil
 		}
-		return it.w, it.item.X, it.item.Z, itemTag(it)
+		return it.w, it.item.X, it.item.Z, it.saveMounted(itemTag(it))
 	})
 	s.itemsMu.Unlock()
 
@@ -458,7 +483,7 @@ func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag 
 		if it.cloud.Dead {
 			return nil, 0, 0, nil
 		}
-		return it.w, it.cloud.X, it.cloud.Z, cloudTag(it)
+		return it.w, it.cloud.X, it.cloud.Z, it.saveMounted(cloudTag(it))
 	})
 	s.arrowsMu.Unlock()
 
@@ -480,12 +505,21 @@ func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag 
 	})
 	s.eyesMu.Unlock()
 
+	s.fangs.mu.Lock()
+	collectSavedTags(tags, s.fangs.list, func(it *fangsEntity) (*world.World, float64, float64, nbt.CompoundTag) {
+		if it.fangs.Dead {
+			return nil, 0, 0, nil
+		}
+		return it.w, it.fangs.X, it.fangs.Z, fangsTag(it)
+	})
+	s.fangs.mu.Unlock()
+
 	s.orbsMu.Lock()
 	collectSavedTags(tags, s.orbs, func(it *orbEntity) (*world.World, float64, float64, nbt.CompoundTag) {
 		if it.orb.Dead {
 			return nil, 0, 0, nil
 		}
-		return it.w, it.orb.X, it.orb.Z, orbTag(it)
+		return it.w, it.orb.X, it.orb.Z, it.saveMounted(orbTag(it))
 	})
 	s.orbsMu.Unlock()
 
@@ -494,7 +528,7 @@ func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag 
 		if it.tnt.Dead {
 			return nil, 0, 0, nil
 		}
-		return it.w, it.tnt.X, it.tnt.Z, tntTag(it)
+		return it.w, it.tnt.X, it.tnt.Z, it.saveMounted(tntTag(it))
 	})
 	s.tntMu.Unlock()
 
@@ -503,7 +537,7 @@ func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag 
 		if it.fb.Dead {
 			return nil, 0, 0, nil
 		}
-		return it.w, it.fb.X, it.fb.Z, fallingTag(it)
+		return it.w, it.fb.X, it.fb.Z, it.saveMounted(fallingTag(it))
 	})
 	s.fallingMu.Unlock()
 
@@ -515,7 +549,7 @@ func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag 
 
 	s.framesMu.Lock()
 	collectSavedTags(tags, s.frames, func(f *frameEntity) (*world.World, float64, float64, nbt.CompoundTag) {
-		return f.w, float64(f.x), float64(f.z), frameTag(f)
+		return f.w, float64(f.x), float64(f.z), f.saveMounted(frameTag(f))
 	})
 	s.framesMu.Unlock()
 
@@ -542,7 +576,7 @@ func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag 
 		if ent.stand.Dead {
 			return nil, 0, 0, nil
 		}
-		return ent.w, ent.stand.X, ent.stand.Z, ent.saveSeat(armorStandTag(ent))
+		return ent.w, ent.stand.X, ent.stand.Z, ent.saveMounted(armorStandTag(ent))
 	})
 	s.armorStandsMu.Unlock()
 
@@ -551,7 +585,7 @@ func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag 
 		if ent.crystal.Dead {
 			return nil, 0, 0, nil
 		}
-		return ent.w, ent.crystal.X, ent.crystal.Z, endCrystalTag(ent)
+		return ent.w, ent.crystal.X, ent.crystal.Z, ent.saveMounted(endCrystalTag(ent))
 	})
 	s.endCrystalsMu.Unlock()
 
@@ -560,7 +594,7 @@ func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag 
 		if ent.mannequin.Dead {
 			return nil, 0, 0, nil
 		}
-		return ent.w, ent.mannequin.X, ent.mannequin.Z, ent.saveSeat(mannequinTag(ent))
+		return ent.w, ent.mannequin.X, ent.mannequin.Z, ent.saveMounted(mannequinTag(ent))
 	})
 	s.mannequinsMu.Unlock()
 
@@ -569,7 +603,7 @@ func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag 
 		if ent.dead {
 			return nil, 0, 0, nil
 		}
-		return ent.w, ent.x, ent.z, ent.saveSeat(fixtureTag(ent))
+		return ent.w, ent.x, ent.z, ent.saveMounted(fixtureTag(ent))
 	})
 	s.fixturesMu.Unlock()
 
@@ -735,6 +769,8 @@ func (s *Server) readd(d departure) {
 		restoreSaved(s, &fireworkTracker, d.firework)
 	case departingEye:
 		restoreSaved(s, &eyeTracker, d.eye)
+	case departingFangs:
+		restoreSaved(s, &fangsTracker, d.fangs)
 	default:
 		restoreSaved(s, &tntTracker, d.tnt)
 	}
@@ -761,12 +797,19 @@ type wakeResult struct {
 	clouds      []*cloudEntity
 	fireworks   []*fireworkEntity
 	eyes        []*eyeEntity
+	fangs       []*fangsEntity
 	// teams are the bodies whose tag names a Team, joined once registered.
 	teams []tagTeam
 	// seats are the mobs a saved boat or cart nested, seated once both are
 	// registered.
-	seats      []vehicleSeat
-	seatRiders []*seatLink
+	seats     []vehicleSeat
+	bodySeats []savedBodySeat
+}
+
+func (r *wakeResult) addBodySeat(body bodyRider, tag nbt.Compound) {
+	if vehicle := entityUUIDFieldOf(tag, savedVehicleKey); vehicle != uuid.Nil {
+		r.bodySeats = append(r.bodySeats, savedBodySeat{body: body, vehicle: vehicle})
+	}
 }
 
 // vehicleSeat is a woken mob and the boat or cart it was saved riding; one
@@ -797,9 +840,10 @@ func (r *wakeResult) add(o wakeResult) {
 	r.clouds = append(r.clouds, o.clouds...)
 	r.fireworks = append(r.fireworks, o.fireworks...)
 	r.eyes = append(r.eyes, o.eyes...)
+	r.fangs = append(r.fangs, o.fangs...)
 	r.teams = append(r.teams, o.teams...)
 	r.seats = append(r.seats, o.seats...)
-	r.seatRiders = append(r.seatRiders, o.seatRiders...)
+	r.bodySeats = append(r.bodySeats, o.bodySeats...)
 }
 
 // wasWritten reports whether d's chunk was in the landed unload write,
@@ -921,8 +965,11 @@ func (s *Server) registerWake(woken wakeResult) {
 	for _, ent := range woken.eyes {
 		s.registerEye(ent)
 	}
-	for _, r := range woken.seatRiders {
-		s.attachSeat(r, r.vehicle)
+	for _, ent := range woken.fangs {
+		s.registerFangs(ent)
+	}
+	for _, seat := range woken.bodySeats {
+		s.linkBodyRider(seat.body, seat.vehicle, 0)
 	}
 	for _, t := range woken.teams {
 		s.joinTagTeam(t)

@@ -96,6 +96,16 @@ func (s *endIslands) sampleGrid3(out []float32, v Volume) {
 	maxima := [9]float32{-100, -100, -100, -100, -100, -100, -100, -100, -100}
 	loX, hiX := min(chunkX[0], chunkX[1], chunkX[2])-12, max(chunkX[0], chunkX[1], chunkX[2])+12
 	loZ, hiZ := min(chunkZ[0], chunkZ[1], chunkZ[2])-12, max(chunkZ[0], chunkZ[1], chunkZ[2])+12
+	// Every candidate chunk inside radius 64 is rejected, so a grid whose
+	// farthest corner is inside it sees only the -100 floor.
+	farX, farZ := max(-int64(loX), int64(hiX)), max(-int64(loZ), int64(hiZ))
+	if farX*farX+farZ*farZ <= 4096 {
+		value := (float32(-100) - 8.0) / 128.0
+		for i := range v.Size() {
+			out[i] = value
+		}
+		return
+	}
 	for cx := loX; cx <= hiX; cx++ {
 		for cz := loZ; cz <= hiZ; cz++ {
 			size, ok := s.islandSize(cx, cz)

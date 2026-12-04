@@ -2052,15 +2052,7 @@ func (s nbtStore) attach(next []execContext, ctx execContext, target dataTarget)
 // vanilla: ExecuteCommand.storeData
 func (t dataTarget) storeData(path nbtPath, tag nbt.Tag) {
 	if t.kind == dataTargetStorage {
-		if path.isKeyChain() {
-			// A refused key-chain set changes nothing, so the live compound is
-			// edited without a copy.
-			t.src.ModifyCommandStorage(t.id, func(live nbt.CompoundTag) bool {
-				return path.setScalarInKeyChain(live, tag)
-			})
-			return
-		}
-		_ = t.modifyData(path, func(path nbtPath, data nbt.CompoundTag) bool {
+		_ = t.modifyData(path, path.canSetLive, func(path nbtPath, data nbt.CompoundTag) bool {
 			changed, refusal := path.set(data, tag)
 			return changed > 0 && refusal == nil
 		})

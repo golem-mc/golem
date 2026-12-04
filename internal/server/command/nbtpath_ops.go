@@ -35,42 +35,52 @@ func (p nbtPath) hasRootMatch() bool {
 	return ok
 }
 
-// isKeyChain reports whether every node names a compound child, the paths
-// whose set changes nothing when it refuses.
-func (p nbtPath) isKeyChain() bool {
-	for _, n := range p.nodes {
-		if _, ok := n.(compoundChildNode); !ok {
-			return false
+// existingTarget resolves one existing storage tag without creating any parents.
+func (p nbtPath) existingTarget(root nbt.CompoundTag, allowIndex bool) nbt.Tag {
+	var tag nbt.Tag = root
+	for _, node := range p.nodes {
+		switch n := node.(type) {
+		case compoundChildNode:
+			compound, ok := tag.(nbt.CompoundTag)
+			if !ok {
+				return nil
+			}
+			tag = compound.Entries()[n.name]
+		case indexedElementNode:
+			list, ok := tag.(nbt.List)
+			if !allowIndex || !ok {
+				return nil
+			}
+			index, in := n.resolveIndex(len(list.Items))
+			if !in {
+				return nil
+			}
+			tag = list.Items[index]
+		default:
+			return nil
 		}
 	}
-	return len(p.nodes) > 0
+	return tag
 }
 
-// setScalarInKeyChain is set for an isKeyChain path and a scalar value, which
-// the stored tag needs no copy of: it creates the missing parents as
-// compounds and reports whether the entry changed.
-func (p nbtPath) setScalarInKeyChain(root nbt.CompoundTag, value nbt.Tag) bool {
-	if nbtTooDeep(value, len(p.nodes)) {
+func (p nbtPath) canSetLive(root nbt.CompoundTag) bool {
+	return p.existingTarget(root, true) != nil
+}
+
+func (p nbtPath) canInsertLive(root nbt.CompoundTag) bool {
+	_, ok := p.existingTarget(root, false).(nbt.List)
+	return ok
+}
+
+func (p nbtPath) canRemoveLive(root nbt.CompoundTag) bool {
+	if len(p.nodes) == 0 {
 		return false
 	}
-	c := root
-	for _, node := range p.nodes[:len(p.nodes)-1] {
-		name := node.(compoundChildNode).name
-		child, ok := c.Entries()[name]
-		if !ok {
-			child = &nbt.OrderedCompound{}
-			c.Set(name, child)
-		}
-		if c, ok = child.(nbt.CompoundTag); !ok {
-			return false
-		}
-	}
-	name := p.nodes[len(p.nodes)-1].(compoundChildNode).name
-	if existing, ok := c.Entries()[name]; ok && nbt.Equal(existing, value) {
+	if _, ok := p.nodes[len(p.nodes)-1].(indexedElementNode); !ok {
 		return false
 	}
-	c.Set(name, value)
-	return true
+	p.nodes = p.nodes[:len(p.nodes)-1]
+	return p.canInsertLive(root)
 }
 
 // rootKey is the only root entry this path can edit, if it names one.
@@ -305,8 +315,13 @@ func (p nbtPath) insert(index int, root nbt.Tag, values []nbt.Tag) (int, *pathEr
 // mixed list's entries unwrapped as the SNBT reader does.
 // vanilla: ListTag.addTag
 func insertListTag(list *nbt.List, pos int, value nbt.Tag) {
-	whole := nbt.ListOf(slices.Insert(list.Items, pos, value))
-	list.Elem, list.Items = whole.Elem, whole.Items
+	items := slices.Insert(list.Items, pos, value)
+	if value.Type() == nbt.TypeCompound {
+		// A list containing a compound has the compound element type even when mixed.
+		*list = nbt.List{Elem: nbt.TypeCompound, Items: items}
+		return
+	}
+	*list = nbt.ListOf(items)
 }
 
 // remove takes the places the path names out and answers how many went;

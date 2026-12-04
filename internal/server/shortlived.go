@@ -149,6 +149,7 @@ func applyBoltTag(it *boltEntity, tag nbt.Compound) {
 		it.bolt.SetPos(x, y, z)
 	}
 	it.load(tag)
+	it.fire = int(shortFieldOf(tag, "Fire"))
 	it.tags.Reset(tagsOfTag(tag))
 }
 
@@ -191,7 +192,7 @@ func (s *Server) teleportFangsAcross(ref *fangsEntity, to *dimension, move comma
 	}
 	s.fangs.mu.Unlock()
 	if tag != nil {
-		twin := s.summonFangs(to.w, tag)
+		twin := s.fangsOfTag(to.w, tag)
 		twin.fangs.SetPos(at.X, at.Y, at.Z)
 		twin.transition(move)
 		twin.fangs.Yaw = at.Yaw

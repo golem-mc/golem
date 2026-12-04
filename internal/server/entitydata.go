@@ -140,7 +140,23 @@ func orderedEntityBaseTag(id string, x, y, z, vx, vy, vz float64, yaw, pitch flo
 	return tag
 }
 
-// putEntityOptions finishes Entity.saveWithoutId before the kind's additional data.
+// entityCounters holds the base counters of bodies without their own fire or portal simulation.
+type entityCounters struct {
+	fire, cooldown, frozen int
+}
+
+// vanilla: Entity.load
+func entityCountersOf(tag nbt.Compound) entityCounters {
+	return entityCounters{fireOfTag(tag), portalCooldownOf(tag), ticksFrozenOfTag(tag)}
+}
+
+// vanilla: Entity.processPortalCooldown
+func (c *entityCounters) tickCooldown() {
+	if c.cooldown > 0 {
+		c.cooldown--
+	}
+}
+
 // putTicksFrozen writes TicksFrozen, left out at 0.
 // vanilla: Entity.saveWithoutId
 func putTicksFrozen(tag nbt.CompoundTag, ticks int) {
@@ -156,6 +172,7 @@ func ticksFrozenOfTag(compound nbt.Compound) int {
 	return int(frozen)
 }
 
+// putEntityOptions finishes Entity.saveWithoutId before the kind's additional data.
 func putEntityOptions(tag nbt.CompoundTag, custom customName, silent, noGravity bool, look entityLook, tags nbt.StringSet) {
 	custom.put(tag)
 	if silent {
@@ -201,7 +218,7 @@ func itemTagAs(ent *itemEntity, id string) *nbt.OrderedCompound {
 	tag := orderedEntityBaseTag(id,
 		it.X, it.Y-entity.ItemHalfSize, it.Z,
 		it.VX, it.VY, it.VZ,
-		ent.look.yaw, ent.look.pitch, ent.uuid, it.OnGround, ent.portal.Cooldown, restingFire, it.InvulnerableTime)
+		ent.look.yaw, ent.look.pitch, ent.uuid, it.OnGround, ent.portal.Cooldown, max(it.FireTicks(), restingFire), it.InvulnerableTime)
 	putEntityOptions(tag, ent.custom, ent.look.silent, it.NoGravity, ent.look, ent.tags)
 	putTicksFrozen(tag, it.TicksFrozen)
 	tag.Set("Invulnerable", boolTag(it.Invulnerable))
@@ -337,7 +354,7 @@ func tntTagAs(ent *tntEntity, id string) *nbt.OrderedCompound {
 	t := ent.tnt
 	tag := orderedEntityBaseTag(id,
 		t.X, t.Y, t.Z, t.VX, t.VY, t.VZ,
-		ent.look.yaw, ent.look.pitch, ent.uuid, t.OnGround, ent.portal.Cooldown, restingFire, 0)
+		ent.look.yaw, ent.look.pitch, ent.uuid, t.OnGround, ent.portal.Cooldown, max(t.FireTicks, restingFire), 0)
 	putEntityOptions(tag, ent.custom, t.Silent, t.NoGravity, ent.look, ent.tags)
 	putTicksFrozen(tag, t.TicksFrozen)
 	tag.Set("Invulnerable", boolTag(ent.look.invulnerable))
@@ -392,7 +409,7 @@ func thrownTagAs(ent *thrownEntity, id string) *nbt.OrderedCompound {
 	t := ent.throwable
 	tag := orderedEntityBaseTag(id,
 		t.X, t.Y, t.Z, t.VX, t.VY, t.VZ,
-		t.Yaw, t.Pitch, ent.uuid, false, ent.portal.Cooldown, t.FireTicks, 0)
+		t.Yaw, t.Pitch, ent.uuid, false, ent.portal.Cooldown, max(t.FireTicks, restingFire), 0)
 	putEntityOptions(tag, ent.custom, t.Silent, t.NoGravity, ent.look, ent.tags)
 	putTicksFrozen(tag, t.TicksFrozen)
 	tag.Set("Invulnerable", boolTag(ent.invulnerable))
@@ -438,15 +455,16 @@ func applyThrownRest(it *thrownEntity, compound nbt.Compound) {
 		}
 	}
 	t.NoGravity = nbt.BoolField(compound, "NoGravity")
-	t.Silent = nbt.BoolField(compound, "Silent")
 	t.TicksFrozen = ticksFrozenOfTag(compound)
 	it.invulnerable = nbt.BoolField(compound, "Invulnerable")
 	t.FireTicks = fireOfTag(compound)
+	it.portal.Cooldown = portalCooldownOf(compound)
 	readFireballFields(t, compound)
 	it.targetUUID = readBulletFields(t, compound)
 	it.tags.Reset(tagsOfTag(compound))
 	it.custom = customNameOfTag(compound)
-	it.look = entityLookOf(compound).dataOnly()
+	it.look = entityLookOf(compound)
+	t.Silent, it.look.silent = it.look.silent, false
 }
 
 // putFireballFields writes the flags after Fireball's Item in subclass order.
@@ -494,8 +512,9 @@ func cloudTagAs(ent *cloudEntity, id string) *nbt.OrderedCompound {
 	c := ent.cloud
 	tag := orderedEntityBaseTag(id,
 		c.X, c.Y, c.Z, ent.vx, ent.vy, ent.vz,
-		ent.look.yaw, ent.look.pitch, ent.uuid, false, 0, restingFire, 0)
+		ent.look.yaw, ent.look.pitch, ent.uuid, false, ent.cooldown, max(ent.fire, restingFire), 0)
 	putEntityOptions(tag, ent.custom, ent.look.silent, ent.look.noGravity, ent.look, ent.tags)
+	putTicksFrozen(tag, ent.frozen)
 	tag.Set("Invulnerable", boolTag(ent.look.invulnerable))
 	tag.Set("Age", nbt.Int(c.TickCount))
 	tag.Set("Duration", nbt.Int(c.Duration))
@@ -533,8 +552,9 @@ func fireworkTagAs(ent *fireworkEntity, id string) *nbt.OrderedCompound {
 	tag := orderedEntityBaseTag(id,
 		f.X, f.Y, f.Z, f.VX, f.VY, f.VZ,
 		f.Yaw, f.Pitch, ent.uuid, false, ent.portal.Cooldown, f.FireTicks, 0)
-	putEntityOptions(tag, ent.custom, false, false, entityLook{}, ent.tags)
+	putEntityOptions(tag, ent.custom, ent.look.silent, ent.look.noGravity, ent.look, ent.tags)
 	putTicksFrozen(tag, f.TicksFrozen)
+	tag.Set("Invulnerable", boolTag(ent.look.invulnerable))
 	putProjectileFields(tag, ent.ownerUUID, f.LeftOwner(), ent.shot)
 	tag.Set("Life", nbt.Int(f.Life))
 	tag.Set("LifeTime", nbt.Int(f.Lifetime))
@@ -573,8 +593,9 @@ func knotTagAs(ent *knotEntity, id string) *nbt.OrderedCompound {
 	x, y, z := float64(knotX(ent)), float64(knotY(ent)), float64(knotZ(ent))
 	tag := orderedEntityBaseTag(id,
 		x, y, z, 0, 0, 0,
-		0, 0, ent.uuid, false, 0, restingFire, 0)
-	putEntityOptions(tag, ent.custom, ent.silent, ent.noGravity, entityLook{}, ent.tags)
+		0, 0, ent.uuid, false, ent.cooldown, max(ent.fire, restingFire), 0)
+	putEntityOptions(tag, ent.custom, ent.look.silent, ent.look.noGravity, ent.look, ent.tags)
+	putTicksFrozen(tag, ent.frozen)
 	tag.Set("Invulnerable", boolTag(ent.invulnerable))
 	return tag
 }
@@ -650,10 +671,8 @@ func itemOfTag(s *Server, w *world.World, compound nbt.Compound) *itemEntity {
 	return it
 }
 
-// applyItemTag reads an item entity's compound onto a live body — the
-// stack, the position, the motion, the counters, the flags and the owner.
-// A saved item's wake and a /data write share it; an absent Item — the
-// stack a write removed — leaves the item empty, which the write discards.
+// applyItemTag loads a dropped item's compound. An absent Item empties the
+// stack so a /data write that removes it can discard the entity.
 // vanilla: ItemEntity.readAdditionalSaveData
 func applyItemTag(it *itemEntity, compound nbt.Compound) {
 	if stack, ok := storedItemStackPartialOf(compound); ok {
@@ -673,6 +692,7 @@ func applyItemTag(it *itemEntity, compound nbt.Compound) {
 	}
 	it.item.NoGravity = nbt.BoolField(compound, "NoGravity")
 	it.item.TicksFrozen = ticksFrozenOfTag(compound)
+	it.item.SetFire(fireOfTag(compound))
 	it.portal.Cooldown = portalCooldownOf(compound)
 	it.tags.Reset(tagsOfTag(compound))
 	it.custom = customNameOfTag(compound)
@@ -990,6 +1010,7 @@ func applyTNTTag(it *tntEntity, compound nbt.Compound) {
 	}
 	t.NoGravity = nbt.BoolField(compound, "NoGravity")
 	t.TicksFrozen = ticksFrozenOfTag(compound)
+	t.FireTicks = fireOfTag(compound)
 	it.ownerUUID = entityUUIDFieldOf(compound, "owner")
 	it.portal.Cooldown = portalCooldownOf(compound)
 	it.tags.Reset(tagsOfTag(compound))
@@ -1110,8 +1131,9 @@ func paintingTagAs(p *paintingEntity, id string) *nbt.OrderedCompound {
 	tag := orderedEntityBaseTag(id,
 		paintingCentreX(p), paintingCentreY(p), paintingCentreZ(p),
 		0, 0, 0,
-		float32(painting2DOf(p.dir)*90), 0, p.uuid, false, 0, restingFire, 0)
+		float32(painting2DOf(p.dir)*90), 0, p.uuid, false, p.cooldown, max(p.fire, restingFire), 0)
 	putEntityOptions(tag, p.custom, p.look.silent, p.look.noGravity, p.look, p.tags)
+	putTicksFrozen(tag, p.frozen)
 	tag.Set("facing", nbt.Byte(uint8(painting2DOf(p.dir))))
 	tag.Set("block_pos", nbt.IntArray{p.x, p.y, p.z})
 	tag.Set("Invulnerable", boolTag(p.invulnerable))
@@ -1152,6 +1174,7 @@ func paintingOfTag(s *Server, w *world.World, compound nbt.Compound) *paintingEn
 // applyPaintingTag reloads the anchor and variant; an unreadable variant keeps the live one.
 // vanilla: Painting.readAdditionalSaveData, BlockAttachedEntity.readAdditionalSaveData
 func applyPaintingTag(p *paintingEntity, compound nbt.Compound) {
+	p.entityCounters = entityCountersOf(compound)
 	p.look = entityLookOf(compound)
 	x, y, z, ok := entityPositionOfTag(compound)
 	if !ok {
@@ -1198,8 +1221,9 @@ func frameTagAs(f *frameEntity, id string) *nbt.OrderedCompound {
 	tag := orderedEntityBaseTag(id,
 		frameCentreX(f), frameCentreY(f), frameCentreZ(f),
 		0, 0, 0,
-		float32(frameYaw(f.dir)), float32(framePitch(f.dir)), f.uuid, false, 0, restingFire, 0)
+		float32(frameYaw(f.dir)), float32(framePitch(f.dir)), f.uuid, false, f.cooldown, max(f.fire, restingFire), 0)
 	putEntityOptions(tag, f.custom, f.look.silent, f.look.noGravity, f.look, f.tags)
+	putTicksFrozen(tag, f.frozen)
 	tag.Set("Invulnerable", boolTag(f.invulnerable))
 	tag.Set("block_pos", nbt.IntArray{f.x, f.y, f.z})
 	if !f.item.Empty() {
@@ -1250,6 +1274,7 @@ func frameOfTag(s *Server, w *world.World, compound nbt.Compound) *frameEntity {
 // which moves the frame's index entries, and the position are not read.
 // vanilla: ItemFrame.readAdditionalSaveData
 func applyFrameFields(f *frameEntity, compound nbt.Compound) {
+	f.entityCounters = entityCountersOf(compound)
 	f.look = entityLookOf(compound)
 	var item protocol.ItemStack
 	if stack, ok := storedItemStackPartialOf(compound); ok {

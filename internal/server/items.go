@@ -28,6 +28,7 @@ const (
 // physics and age are an entity.Item; the server holds the dimension, UUID
 // and tracking.
 type itemEntity struct {
+	bodySeat
 	item *entity.Item
 	w    *world.World
 	uuid uuid.UUID
@@ -68,6 +69,8 @@ type itemEntity struct {
 	sentFrozen int
 	// order is the monotonic registration sequence, guarded by itemsMu.
 	order uint64
+	// sectionOrder orders hopper pickup within a section, guarded by itemsMu.
+	sectionOrder uint64
 }
 
 // itemTracker tracks the items. An item is told by the bottom of its box,
@@ -95,6 +98,7 @@ var itemTracker = trackedKind[*itemEntity, struct{}]{
 		return bodyPose{x: it.item.X, y: it.item.Y - entity.ItemHalfSize, z: it.item.Z, onGround: it.item.OnGround}
 	},
 	pairing: itemPairing,
+	seat:    (*itemEntity).riderSeat,
 }
 
 // canPickUp reports whether this player can pick an item up now: alive and
@@ -362,6 +366,10 @@ func (s *Server) tickItems() {
 			portalAlive = append(portalAlive, it)
 			continue
 		}
+		if it.riding() {
+			portalAlive = append(portalAlive, it)
+			continue
+		}
 		state, kind, due := gate.stepPortal(it.w, it.item.X, it.item.Y, it.item.Z, &it.portal, portalCooldownTicks)
 		s.notePortalTouch(nil, it.uuid, it.w, it.item.X, it.item.Y, it.item.Z, state)
 		if !due {
@@ -477,7 +485,12 @@ func (s *Server) tickItems() {
 		}
 		n := neighbours[it.w]
 		asks.hearHurts(it)
-		events := it.item.Step(colliders[it.w], n.query)
+		var events []entity.ItemEvent
+		if it.riding() {
+			events = it.item.RideTick(colliders[it.w])
+		} else {
+			events = it.item.Step(colliders[it.w], n.query)
+		}
 		it.item.HurtAsk = nil
 		if fall := it.item.LandedFall; fall > 0 {
 			it.item.LandedFall = 0
@@ -876,7 +889,7 @@ func (s *Server) placeItems(w *world.World, its []*itemEntity, show, add bool) {
 
 // itemPairing is what shows an item: the spawn, then the stack.
 func itemPairing(it *itemEntity) []outbound {
-	return spawnAndMetadata(spawnItemPayload(it), itemMetadataPayload(it))
+	return it.seatPairing(spawnAndMetadata(spawnItemPayload(it), itemMetadataPayload(it)))
 }
 
 // itemSpill is a destroyed item entity's stack and where its feet were.
@@ -1702,6 +1715,7 @@ func (s *Server) setItemsLocked(items []*itemEntity) {
 func (s *Server) appendItemLocked(it *itemEntity) {
 	s.itemOrder++
 	it.order = s.itemOrder
+	it.sectionOrder = s.itemOrder
 	s.items = append(s.items, it)
 	s.itemCount.Store(int32(len(s.items)))
 	itemTracker.file(s, it)

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"maps"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -51,6 +52,19 @@ func BenchmarkMobChunkWake(b *testing.B) {
 		woken := h.standUp(world.ChunkPos{}, tags, s, make(map[uuid.UUID]bool), false, true)
 		if len(woken.mobs) != 1 || woken.mobs[0].mob.MainHand.ItemID != int32(registry.ItemStone) {
 			b.Fatal("mob did not wake with equipment")
+		}
+	}
+}
+
+func BenchmarkMobOfTag(b *testing.B) {
+	s, w := newTrackerBenchServer(b)
+	src := &mobEntity{mob: entity.NewMob(entity.TypeZombie, 1, 0.5, 64, 0.5, 7), uuid: uuid.New()}
+	tag := mobTagAs(src, nil, "minecraft:zombie", saveEntityTag)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		if mobOfTag(s, w, maps.Clone(tag.Entries())) == nil {
+			b.Fatal("mob did not load")
 		}
 	}
 }

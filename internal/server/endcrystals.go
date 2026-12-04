@@ -20,6 +20,7 @@ const endCrystalEntityID = "minecraft:end_crystal"
 // endCrystalEntity is one end crystal in a world. Guarded by the end
 // crystals lock, taken beneath no other lock.
 type endCrystalEntity struct {
+	bodySeat
 	crystal *entity.EndCrystal
 	w       *world.World
 	fight   *dragonFight
@@ -29,7 +30,8 @@ type endCrystalEntity struct {
 	custom customName
 	look   entityLook
 	// portal is the crystal's portal state.
-	portal rules.EntityPortal
+	portal       rules.EntityPortal
+	fire, frozen int
 	bodyTrack[struct{}]
 }
 
@@ -55,6 +57,7 @@ var endCrystalTracker = trackedKind[*endCrystalEntity, struct{}]{
 		return bodyPose{x: c.X, y: c.Y, z: c.Z, vx: c.VX, vy: c.VY, vz: c.VZ}
 	},
 	pairing: endCrystalPairing,
+	seat:    (*endCrystalEntity).riderSeat,
 	// vanilla: EntityType.END_CRYSTAL sized 2.0 x 2.0
 	portalDimensions: func(*endCrystalEntity) (float64, float64) { return 2, 2 },
 }
@@ -69,7 +72,7 @@ func (s *Server) newEndCrystalEntity(w *world.World, x, y, z float64) *endCrysta
 
 // endCrystalPairing is what shows a crystal: the spawn, then its metadata.
 func endCrystalPairing(ent *endCrystalEntity) []outbound {
-	return spawnAndMetadata(spawnEndCrystalPayload(ent), endCrystalMetadataPayload(ent))
+	return ent.seatPairing(spawnAndMetadata(spawnEndCrystalPayload(ent), endCrystalMetadataPayload(ent)))
 }
 
 func spawnEndCrystalPayload(ent *endCrystalEntity) []byte {
@@ -88,7 +91,7 @@ func endCrystalMetadataPayload(ent *endCrystalEntity) []byte { return endCrystal
 func endCrystalMetadata(ent *endCrystalEntity, all bool) []byte {
 	c := ent.crystal
 	flags := ent.look.glowFlags()
-	if !all && flags == 0 && !c.HasBeam() && !c.HidesBottom() && !c.Silent && ent.custom == (customName{}) {
+	if !all && flags == 0 && !c.HasBeam() && !c.HidesBottom() && !c.Silent && !c.NoGravity && ent.custom == (customName{}) {
 		return nil
 	}
 	var b protocol.Buffer
@@ -108,6 +111,10 @@ func endCrystalMetadata(ent *endCrystalEntity, all bool) []byte {
 	if all || c.Silent {
 		b.PutMetadata(protocol.MetadataIndexSilent, protocol.MetadataBoolean)
 		b.PutBool(c.Silent)
+	}
+	if all || c.NoGravity {
+		b.PutMetadata(protocol.MetadataIndexNoGravity, protocol.MetadataBoolean)
+		b.PutBool(c.NoGravity)
 	}
 	if all || c.HasBeam() {
 		b.PutMetadata(protocol.MetadataIndexEndCrystalBeam, protocol.MetadataOptionalPosition)
@@ -168,18 +175,25 @@ func (s *Server) tickEndCrystals() {
 			continue
 		}
 		c := ent.crystal
-		state, kind, due := gate.stepPortal(ent.w, c.X, c.Y, c.Z, &ent.portal, portalCooldownTicks)
-		s.notePortalTouch(nil, ent.uuid, ent.w, c.X, c.Y, c.Z, state)
-		if due {
-			endCrystalTracker.unfile(ent)
-			travels = append(travels, endCrystalTravel{ent: ent, kind: kind})
-			continue
+		if ent.fire > restingFire && gate.ticks(ent.w, c.X, c.Z) {
+			ent.fire = restingFire // vanilla: EndCrystal.tick, Entity.applyEffectsFromBlocks
 		}
-		if state == rules.EndGatewayState {
-			gatewayTouchAt(&gates, ent.w, c.X, c.Y, c.Z, gatewayTouch{
-				mu: &s.endCrystalsMu, portal: &ent.portal, cooldown: portalCooldownTicks,
-				move: func(to player.Position) { s.gatewayMoveEndCrystal(ent, to) },
-			})
+		if ent.riding() {
+			c.VX, c.VY, c.VZ = 0, 0, 0
+		} else {
+			state, kind, due := gate.stepPortal(ent.w, c.X, c.Y, c.Z, &ent.portal, portalCooldownTicks)
+			s.notePortalTouch(nil, ent.uuid, ent.w, c.X, c.Y, c.Z, state)
+			if due {
+				endCrystalTracker.unfile(ent)
+				travels = append(travels, endCrystalTravel{ent: ent, kind: kind})
+				continue
+			}
+			if state == rules.EndGatewayState {
+				gatewayTouchAt(&gates, ent.w, c.X, c.Y, c.Z, gatewayTouch{
+					mu: &s.endCrystalsMu, portal: &ent.portal, cooldown: portalCooldownTicks,
+					move: func(to player.Position) { s.gatewayMoveEndCrystal(ent, to) },
+				})
+			}
 		}
 		alive = append(alive, ent)
 		if ent.fight == nil {
@@ -557,10 +571,9 @@ func endCrystalTag(ent *endCrystalEntity) *nbt.OrderedCompound {
 
 func endCrystalTagAs(ent *endCrystalEntity, id string) *nbt.OrderedCompound {
 	c := ent.crystal
-	tag := orderedEntityBaseTag(id, c.X, c.Y, c.Z, c.VX, c.VY, c.VZ, ent.look.yaw, ent.look.pitch, ent.uuid, false, ent.portal.Cooldown, 0, 0)
-	look := ent.look.dataOnly()
-	look.glowing = ent.look.glowing
-	putEntityOptions(tag, ent.custom, c.Silent, c.NoGravity, look, ent.tags)
+	tag := orderedEntityBaseTag(id, c.X, c.Y, c.Z, c.VX, c.VY, c.VZ, ent.look.yaw, ent.look.pitch, ent.uuid, false, ent.portal.Cooldown, max(ent.fire, restingFire), 0)
+	putEntityOptions(tag, ent.custom, c.Silent, c.NoGravity, ent.look, ent.tags)
+	putTicksFrozen(tag, ent.frozen)
 	tag.Set("fall_distance", nbt.Double(c.FallDistance))
 	tag.Set("Invulnerable", boolTag(c.Invulnerable))
 	if c.Beam != nil {
@@ -603,6 +616,8 @@ func applyEndCrystalTag(ent *endCrystalEntity, compound nbt.Compound) {
 	}
 	ent.crystal.VX, ent.crystal.VY, ent.crystal.VZ = entityMotionOfTag(compound)
 	ent.portal.Cooldown = portalCooldownOf(compound)
+	ent.fire = fireOfTag(compound)
+	ent.frozen = ticksFrozenOfTag(compound)
 	ent.crystal.FallDistance = nbt.DoubleFieldOr(compound, "fall_distance", 0)
 	ent.tags.Reset(tagsOfTag(compound))
 	ent.crystal.Invulnerable = nbt.BoolField(compound, "Invulnerable")

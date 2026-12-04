@@ -10,9 +10,10 @@ import (
 )
 
 // TestRiderSeatOnBoatCartAndInteraction: a display or marker rides a boat or
-// cart at +0.1875, a villager sits at the cart's feet, and an interaction
-// seats at its feet until its size is set. Heights measured on vanilla 26.3.
-// vanilla: AbstractBoat.getPassengerAttachmentPoint,
+// cart at +0.1875, a villager sits at the cart's feet, an interaction seats at
+// its feet until its size is set, and a foal seats at the horse's height minus
+// 0.125, times the 0.7 body scale. Heights measured on vanilla 26.3.
+// vanilla: Horse.BABY_DIMENSIONS, AbstractBoat.getPassengerAttachmentPoint,
 // AbstractMinecart.getPassengerAttachmentPoint, Entity.getPassengerRidingPosition
 func TestRiderSeatOnBoatCartAndInteraction(t *testing.T) {
 	t.Parallel()
@@ -33,6 +34,7 @@ func TestRiderSeatOnBoatCartAndInteraction(t *testing.T) {
 		{"interaction", "", "marker", "", y},
 		{"interaction", "", "villager", `NoAI:1b,`, y},
 		{"interaction", "width:2f,height:3f,", "text_display", "", y + 3},
+		{"horse", "NoAI:1b,Age:-24000,", "text_display", "", y + 1.0325},
 	}
 	for i, tc := range cases {
 		tag := "seat" + strconv.Itoa(i)
