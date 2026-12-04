@@ -580,3 +580,8 @@ run = "go run ./tools/gen endcity"
 description = "Regenerate registry/entitycategories_gen.go, the MobCategory of every entity type, from the vanilla client jar"
 tools = { java = "temurin-25" }
 run = "go run ./tools/gen entitycategories"
+
+[tasks."gen:entitysizes"]
+description = "Regenerate registry/entitysizes_gen.go, the size, tracking range and update interval of every entity type, from the vanilla server"
+tools = { java = "temurin-25" }
+run = "go run ./tools/gen entitysizes"
