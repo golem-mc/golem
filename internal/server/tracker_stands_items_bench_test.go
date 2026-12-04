@@ -292,8 +292,25 @@ func BenchmarkTickItemsMoving(b *testing.B) {
 }
 
 func BenchmarkTickItemsRiding(b *testing.B) {
-	const n, row = 2000, 45
+	benchTickItemsRiding(b, 2000, 0)
+}
+
+func BenchmarkTickItemRidingBesideHerd(b *testing.B) {
+	benchTickItemsRiding(b, 1, 2000)
+}
+
+func benchTickItemsRiding(b *testing.B, n, herdSize int) {
+	const row = 45
 	s, w := newTrackerBenchServer(b)
+	dim := s.dimensionOfWorld(w)
+	for i := range herdSize {
+		kind := entity.TypeCow
+		if i%2 == 0 {
+			kind = entity.TypeShulker
+		}
+		x, z := float64(i%row)*2-row+0.5, float64(i/row)*2-row+0.5
+		s.spawnMobInDim(dim, kind, x, float64(world.GroundLevel), z, int64(i), nil)
+	}
 	// Each rider overlaps its own hull and starts 0.01 above a block edge.
 	feetY := float64(world.GroundLevel) + 3.01
 	for i := range n {
@@ -308,7 +325,6 @@ func BenchmarkTickItemsRiding(b *testing.B) {
 		}
 	}
 	step := func() {
-		// Restore seat height so the merge scan comes due on every second tick.
 		for _, it := range s.items {
 			it.item.Y = feetY + entity.ItemHalfSize
 		}

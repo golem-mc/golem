@@ -35,7 +35,6 @@ func TestRidingItemsMerge(t *testing.T) {
 		{
 			name: "raft passenger merges on the second tick",
 			setup: []string{
-				// The raft puts the rider's feet at 69.01, just above the block boundary.
 				`summon bamboo_raft 2.75 68.51 3.5 {NoGravity:1b,Passengers:[{id:"item",Item:{id:"stone",count:1},PickupDelay:60s}]}`,
 				`summon item 2.05 69.08 3.5 {NoGravity:1b,Motion:[0.0d,0.0d,0.0d],Item:{id:"stone",count:1},PickupDelay:60s}`,
 			},
@@ -44,7 +43,6 @@ func TestRidingItemsMerge(t *testing.T) {
 		{
 			name: "grounded rider outside the movement gate stays split",
 			setup: []string{
-				// The rider IDs differ by two, so exactly one can move in the first two ticks.
 				`summon pig 2.5 69.14 3.5 {NoAI:1b,NoGravity:1b,Passengers:[{id:"item",OnGround:1b,Item:{id:"stone",count:1},PickupDelay:60s}]}`,
 				`summon pig 6.5 69.14 3.5 {NoAI:1b,NoGravity:1b,Passengers:[{id:"item",OnGround:1b,Item:{id:"stone",count:1},PickupDelay:60s}]}`,
 				`summon item 3.0 69.74 3.5 {NoGravity:1b,Motion:[0.0d,0.0d,0.0d],Item:{id:"stone",count:1},PickupDelay:60s}`,

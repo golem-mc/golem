@@ -66,7 +66,7 @@ type bodyMount struct {
 	seatList   []int32
 	packet     atomic.Pointer[outbound]
 
-	itemCollisionRoot uuid.UUID // item collision pass scratch, owned by the tick goroutine
+	itemCollisionRoot uuid.UUID
 
 	live  func() bool
 	place func(float64, float64, float64) bool
@@ -209,6 +209,9 @@ func (s *Server) linkBodyRider(r bodyRider, vehicle uuid.UUID, id int32) *bodyMo
 		s.bodyMountsByRider = make(map[uuid.UUID]*bodyMount)
 	}
 	s.bodyMountsByRider[m.rider] = m
+	if _, ok := r.(*itemEntity); ok {
+		s.ridingItems.Add(1)
+	}
 	s.ridingBodies.Store(int32(len(s.bodyMounts)))
 	var send mobSend
 	var playSound bool
@@ -269,6 +272,9 @@ func (s *Server) unlinkBodyRider(m *bodyMount) bool {
 	}
 	if i := slices.Index(s.bodyMounts, m); i >= 0 {
 		s.bodyMounts = slices.Delete(s.bodyMounts, i, i+1)
+	}
+	if _, ok := m.body.(*itemEntity); ok {
+		s.ridingItems.Add(-1)
 	}
 	// A rider can reload before the seat pass removes its old body.
 	if s.bodyMountsByRider[m.rider] == m {

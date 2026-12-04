@@ -163,9 +163,8 @@ type Bodies struct {
 	Skip  []int32  // indices of Boxes left out (the mover and its ride chain)
 	// Drop, when set, marks by index more Boxes left out; built once per
 	// snapshot, so a long list costs no scan per hit.
-	Drop []bool
-	// RideRoots is parallel to Boxes when the pass tracks ride trees.
-	RideRoots     []uuid.UUID
+	Drop          []bool
+	RideRoots     map[int32]uuid.UUID
 	MoverRideRoot uuid.UUID
 }
 

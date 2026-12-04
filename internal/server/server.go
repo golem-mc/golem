@@ -788,6 +788,7 @@ type Server struct {
 	// bodyMountsByRider is guarded by mobsMu, which link and unlink already take.
 	bodyMountsByRider map[uuid.UUID]*bodyMount
 	ridingBodies      atomic.Int32
+	ridingItems       atomic.Int32
 	fixtureChunks     entity.ChunkIndex[*fixtureEntity]
 	// pistonPopulated has a kind's bit set while the kind may hold a body:
 	// set on registration, refreshed under the kind's lock by setPistonGrid.

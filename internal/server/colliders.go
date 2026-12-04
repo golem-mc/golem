@@ -52,15 +52,37 @@ func (s *Server) hardEntityCollision(w *world.World, box entity.AABB) bool {
 // its kind's lock. Only the boat hulls within a chunk of one are read.
 func (s *Server) collidersByWorld(pass collisionPass, movers func(add func(w *world.World, x, z float64))) map[*world.World]entity.World {
 	dims := s.allDims()
-	itemRides := pass == itemCollisions && s.ridingBodies.Load() != 0
+	itemRides := pass == itemCollisions && s.ridingItems.Load() != 0
 	for _, dim := range dims {
 		dim.passHulls = dim.passHulls[:0]
 		w := &dim.colliders[pass]
-		w.RideRoots = w.RideRoots[:0]
+		clear(w.RideRoots)
+		clear(w.itemRoots)
 	}
 	s.boatsMu.Lock()
 	hasBoats := len(s.boats) != 0
 	s.boatsMu.Unlock()
+	if itemRides {
+		// Snapshot mover roots under mobsMu before the item pass takes itemsMu.
+		s.mobsMu.Lock()
+		for _, mount := range s.bodyMountsByRider {
+			if _, ok := mount.body.(*itemEntity); !ok {
+				continue
+			}
+			dim := s.dimensionOfWorld(mount.w)
+			if !hasBoats && dim.mobs.colliders == 0 {
+				continue
+			}
+			root := s.collisionRideRoot(mount.vehicle, dim.mobs)
+			mount.itemCollisionRoot = root
+			w := &dim.colliders[pass]
+			if w.itemRoots == nil {
+				w.itemRoots = make(map[uuid.UUID]struct{})
+			}
+			w.itemRoots[root] = struct{}{}
+		}
+		s.mobsMu.Unlock()
+	}
 	if hasBoats {
 		for _, dim := range dims {
 			dim.moverReach.reset()
@@ -81,8 +103,7 @@ func (s *Server) collidersByWorld(pass collisionPass, movers func(add func(w *wo
 			}, func(it *boatEntity) {
 				dim.passHulls = append(dim.passHulls, entity.NewAABB(it.boat.Box()))
 				if itemRides {
-					w := &dim.colliders[pass]
-					w.RideRoots = append(w.RideRoots, it.uuid)
+					dim.colliders[pass].recordItemHull(len(dim.passHulls)-1, it.uuid)
 				}
 			})
 		}
@@ -96,7 +117,6 @@ func (s *Server) collidersByWorld(pass collisionPass, movers func(add func(w *wo
 		s.colliderMaps[pass] = out
 	}
 	clear(out)
-	hasRideRoots := false
 	for _, dim := range dims {
 		herd := dim.mobs.herd
 		if dim.mobs.colliders == 0 {
@@ -104,24 +124,15 @@ func (s *Server) collidersByWorld(pass collisionPass, movers func(add func(w *wo
 		}
 		w := &dim.colliders[pass]
 		var rideRoot func(*entity.Mob) uuid.UUID
-		if itemRides && len(herd) != 0 {
+		if len(w.itemRoots) != 0 && len(herd) != 0 {
 			rideRoot = func(m *entity.Mob) uuid.UUID {
-				return s.collisionRideRoot(dim.mobs.book[m].uuid, dim.mobs)
+				if m.RidesVehicle {
+					return s.collisionRideRoot(m.UUID, dim.mobs)
+				}
+				return m.UUID
 			}
 		}
 		out[dim.w] = w.reset(dim.w, dim.passHulls, herd, false, rideRoot)
-		hasRideRoots = hasRideRoots || len(w.RideRoots) != 0
-	}
-	if hasRideRoots {
-		// Snapshot mover roots under mobsMu before the item pass takes itemsMu.
-		for _, mount := range s.bodyMountsByRider {
-			if _, ok := mount.body.(*itemEntity); ok {
-				dim := s.dimensionOfWorld(mount.w)
-				if len(dim.colliders[pass].RideRoots) != 0 {
-					mount.itemCollisionRoot = s.collisionRideRoot(mount.vehicle, dim.mobs)
-				}
-			}
-		}
 	}
 	return out
 }
@@ -131,11 +142,11 @@ type mobCollisionWorld struct {
 	grid entity.BoxGrid
 	mobs map[*entity.Mob]int32
 	// shulkers marks the shulker hulls in Boxes.
-	shulkers []bool
-	skip     []int32
-	riders   []*entity.Mob
-	// Reuse the view until the current mover's synchronous tick returns.
-	view entity.Bodies
+	shulkers  []bool
+	skip      []int32
+	riders    []*entity.Mob
+	view      entity.Bodies
+	itemRoots map[uuid.UUID]struct{}
 }
 
 // reset requires mobsMu; the hulls were read before taking it. markShulkers
@@ -162,7 +173,7 @@ func (w *mobCollisionWorld) reset(level *world.World, hulls []entity.AABB, herd 
 				w.shulkers = append(w.shulkers, m.IsShulker())
 			}
 			if rideRoot != nil {
-				w.RideRoots = append(w.RideRoots, rideRoot(m))
+				w.recordItemHull(len(w.Boxes), rideRoot(m))
 			}
 			w.Boxes = append(w.Boxes, entity.NewAABB(m.BlastBox()))
 		}
@@ -226,6 +237,15 @@ func (s *Server) collisionRideRoot(id uuid.UUID, herd *mobHerd) uuid.UUID {
 		break
 	}
 	return id
+}
+
+func (w *mobCollisionWorld) recordItemHull(index int, root uuid.UUID) {
+	if _, ok := w.itemRoots[root]; ok {
+		if w.RideRoots == nil {
+			w.RideRoots = make(map[int32]uuid.UUID)
+		}
+		w.RideRoots[int32(index)] = root
+	}
 }
 
 func (w *mobCollisionWorld) forItem(root uuid.UUID) entity.World {
