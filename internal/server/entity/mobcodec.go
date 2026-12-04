@@ -1,7 +1,6 @@
 package entity
 
 import (
-	"github.com/golem-mc/golem/internal/server/merchant"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
@@ -119,9 +118,7 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 	switch m.Type {
 	case TypeSulfurCube:
 		mobInteger(&c, "pickup_timer", &m.sulfur.pickupTimer, 0)
-		if !load {
-			c.set("from_bucket", boolTag(m.FromBucket))
-		}
+		c.flag("from_bucket", &m.FromBucket, 0)
 		fuse := -1
 		if m.sulfur.primed {
 			fuse = m.sulfur.fuse
@@ -220,7 +217,9 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 	case TypeFrog:
 		m.frogBrainFields(c.output(), c.load)
 	case TypeTurtle:
-		c.requiredHomePos(&m.Home)
+		if !load {
+			c.set("home_pos", nbt.IntArray{m.Home.X, m.Home.Y, m.Home.Z})
+		}
 		c.flag("has_egg", &m.HasEgg, 0)
 	case TypeBogged:
 		c.flag("sheared", &m.Sheared, 0)
@@ -258,14 +257,6 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 	}
 }
 
-func (m *Mob) absorptionFields(c mobCodec) {
-	if !c.load {
-		c.set("AbsorptionAmount", nbt.Float(m.Absorption))
-	} else if v, ok := nbt.FloatField(c.tag, "AbsorptionAmount"); ok {
-		m.Absorption = max(float64(v), 0)
-	}
-}
-
 func (m *Mob) ageFields(c mobCodec, w World) {
 	family := Family(m.Type)
 	if family == TypeZombie {
@@ -299,68 +290,6 @@ func (m *Mob) ageFields(c mobCodec, w World) {
 	}
 }
 
-func (m *Mob) animalFields(c mobCodec) {
-	mobInteger(&c, "InLove", &m.InLove, 0)
-	if c.load {
-		m.LoveCause, m.HasLoveCause = nbt.UUIDField(c.tag, "LoveCause")
-		return
-	}
-	if m.HasLoveCause {
-		c.set("LoveCause", nbt.UUIDToIntArray(m.LoveCause))
-	}
-}
-
-func (m *Mob) sizeFields(c mobCodec) {
-	if c.load {
-		size, _ := nbt.IntField(c.tag, "Size")
-		m.SetSize(int(size)+1, m.Type != TypeSulfurCube)
-		return
-	}
-	if m.Size > 0 {
-		c.set("Size", nbt.Int(m.Size-1))
-		c.set("wasOnGround", boolTag(m.OnGround))
-	}
-}
-
-func (m *Mob) creeperFields(c mobCodec) {
-	if c.load {
-		if nbt.BoolField(c.tag, "ignited") {
-			m.Ignite()
-		}
-	} else {
-		c.set("ignited", boolTag(m.Ignited))
-	}
-	mobShortValue(&c, "Fuse", &m.MaxSwell)
-	mobByteValue(&c, "ExplosionRadius", &m.ExplosionRadius)
-}
-
-func (m *Mob) ghastFields(c mobCodec) {
-	if c.load {
-		power := 1
-		if v, ok := nbt.ByteField(c.tag, "ExplosionPower"); ok {
-			power = int(v)
-		}
-		m.SetGhastExplosionPower(power)
-		return
-	}
-	c.set("ExplosionPower", nbt.Byte(clampToByte(m.GhastExplosionPower())))
-}
-
-func (m *Mob) phantomFields(c mobCodec) {
-	if c.load {
-		size, _ := nbt.IntField(c.tag, "size")
-		m.SetPhantomSize(int(size))
-		if anchor, ok := nbt.Get[nbt.IntArray](c.tag, "anchor_pos"); ok && len(anchor) == 3 {
-			m.SetAnchorPos(anchor[0], anchor[1], anchor[2])
-		}
-		return
-	}
-	if x, y, z, ok := m.AnchorPos(); ok {
-		c.set("anchor_pos", nbt.IntArray{x, y, z})
-	}
-	c.set("size", nbt.Int(int32(m.PhantomSize())))
-}
-
 func (m *Mob) spellFields(c mobCodec) {
 	mobInteger(&c, "SpellTicks", &m.spell.castTicks, mobDefaultZero)
 }
@@ -369,254 +298,6 @@ func (m *Mob) ravagerFields(c mobCodec) {
 	mobInteger(&c, "AttackTick", &m.ravager.attack, mobDefaultZero)
 	mobInteger(&c, "StunTick", &m.ravager.stun, mobDefaultZero)
 	mobInteger(&c, "RoarTick", &m.ravager.roar, mobDefaultZero)
-}
-
-func (m *Mob) vexFields(c mobCodec) {
-	if !c.load {
-		if x, y, z, ok := m.VexBound(); ok {
-			c.set("bound_pos", nbt.IntArray{x, y, z})
-		}
-	} else if pos, ok := nbt.Get[nbt.IntArray](c.tag, "bound_pos"); ok && len(pos) == 3 {
-		m.SetVexBound(pos[0], pos[1], pos[2])
-	}
-	if ticks, ok := nbt.IntField(c.tag, "life_ticks"); c.load && ok {
-		m.SetVexLife(int(ticks))
-	} else if !c.load {
-		if ticks, limited := m.VexLife(); limited {
-			c.set("life_ticks", nbt.Int(ticks))
-		}
-	}
-	if c.load {
-		if owner, ok := nbt.UUIDField(c.tag, "owner"); ok {
-			m.SetVexOwnerUUID(owner)
-		}
-	} else {
-		if owner := m.VexOwnerUUID(); owner != uuid.Nil {
-			c.set("owner", nbt.UUIDToIntArray(owner))
-		}
-	}
-}
-
-func (m *Mob) johnnyFields(c mobCodec) {
-	if c.load {
-		if nbt.BoolField(c.tag, "Johnny") {
-			m.MarkJohnny()
-		}
-		return
-	}
-	c.set("Johnny", boolTag(true))
-}
-
-func (m *Mob) fishFields(c mobCodec) {
-	fromBucketFields(&c, &m.FromBucket, m.Type == TypeTadpole)
-	if m.Type == TypeSalmon {
-		if !c.load {
-			c.set("type", nbt.String(SalmonSizeName(m.SalmonSize)))
-		} else if name, ok := nbt.Get[nbt.String](c.tag, "type"); ok {
-			m.SetSalmonVariant(SalmonSizeByName(string(name)))
-		}
-	}
-	if m.Type == TypeTropicalFish {
-		mobIntVariant(&c, func() nbt.Int { return nbt.Int(m.TropicalVariant) },
-			func(v int32) { m.SetMetadataTropicalVariant(NormalizeTropicalVariant(v)) })
-	}
-	if m.Type == TypePufferfish {
-		puff := m.puffer.state
-		mobInteger(&c, "PuffState", &puff, mobDefaultZero)
-		if c.load {
-			m.SetPuffState(puff)
-		}
-	}
-}
-
-func fromBucketFields(c *mobCodec, v *bool, tadpole bool) {
-	if c.load {
-		*v = nbt.BoolField(c.tag, "FromBucket") || tadpole
-		return
-	}
-	c.set("FromBucket", boolTag(*v))
-}
-
-func mobIntVariant(c *mobCodec, save func() nbt.Int, load func(int32)) {
-	if c.load {
-		v, _ := nbt.IntValue(c.tag["Variant"])
-		load(v)
-		return
-	}
-	c.set("Variant", save())
-}
-
-func (m *Mob) beeFields(c mobCodec) {
-	mem := m.BeeMemory()
-	if !c.load {
-		if mem.Hive != nil {
-			c.set("hive_pos", nbt.IntArray{mem.Hive[0], mem.Hive[1], mem.Hive[2]})
-		}
-		if mem.Flower != nil {
-			c.set("flower_pos", nbt.IntArray{mem.Flower[0], mem.Flower[1], mem.Flower[2]})
-		}
-	} else {
-		mem = BeeMemory{}
-		mem.Hive, mem.Flower = blockPosTag(c.tag, "hive_pos"), blockPosTag(c.tag, "flower_pos")
-	}
-	stung, nectar := m.HasStung(), m.HasNectar()
-	c.flag("HasNectar", &nectar, 0)
-	c.flag("HasStung", &stung, 0)
-	mobInteger(&c, "TicksSincePollination", &mem.NoNectar, mobDefaultZero)
-	mobInteger(&c, "CannotEnterHiveTicks", &mem.StayOut, mobDefaultZero)
-	mobInteger(&c, "CropsGrownSincePollination", &mem.CropsGrown, mobDefaultZero)
-	if c.load {
-		m.SetBeeState(stung, nectar)
-		m.SetBeeMemory(mem)
-	}
-}
-
-func (m *Mob) angerFields(c mobCodec, gameTime func() int64) {
-	if c.load {
-		ticks, never := 0, false
-		if end, ok := c.tag["anger_end_time"].(nbt.Long); ok {
-			ticks, never = int(max(int64(end)-gameTime(), 0)), end == 0
-		} else if legacy, ok := nbt.IntField(c.tag, "AngerTime"); ok {
-			ticks = int(legacy)
-		}
-		target, hasTarget := nbt.UUIDField(c.tag, "angry_at")
-		m.SetAnger(ticks, target, hasTarget)
-		m.anger.neverAngered = never
-		return
-	}
-	endTime := int64(-1)
-	if ticks, _, _ := m.Anger(); ticks > 0 {
-		endTime = gameTime() + int64(ticks)
-	} else if m.anger.neverAngered {
-		endTime = 0
-	}
-	c.set("anger_end_time", nbt.Long(endTime))
-	if _, target, ok := m.Anger(); ok {
-		c.set("angry_at", nbt.UUIDToIntArray(target))
-	}
-}
-
-func (m *Mob) offersFields(c mobCodec) {
-	if c.load {
-		offers, _ := nbt.Get[nbt.CompoundTag](c.tag, "Offers")
-		m.Offers = merchant.ReadOffers(offers)
-		return
-	}
-	if m.Offers != nil {
-		c.set("Offers", m.Offers)
-	}
-}
-
-func (m *Mob) villagerFields(c mobCodec) {
-	if !c.load {
-		if m.Type == TypeVillager && m.vb.assignProfessionWhenSpawned {
-			c.set("AssignProfessionWhenSpawned", nbt.Byte(1))
-		}
-		c.set("VillagerData", villagerDataTag(m.Villager))
-		c.set("VillagerDataFinalized", boolTag(m.Villager.Finalized))
-		return
-	}
-	if m.Type == TypeVillager {
-		m.vb.assignProfessionWhenSpawned = nbt.BoolField(c.tag, "AssignProfessionWhenSpawned")
-	}
-	if c.load {
-		if data, ok := nbt.Get[nbt.Compound](c.tag, "VillagerData"); ok {
-			v := m.Villager
-			if typ, ok := nbt.Get[nbt.String](data, "type"); ok {
-				v.Type = registry.Qualify(string(typ))
-			}
-			if profession, ok := nbt.Get[nbt.String](data, "profession"); ok {
-				v.Profession = registry.Qualify(string(profession))
-			}
-			if level, ok := nbt.IntValue(data["level"]); ok {
-				v.Level = int(level)
-			}
-			if _, _, known := v.IDs(); known {
-				m.Villager = v
-			}
-			m.Villager.Finalized = true
-		}
-		if nbt.BoolField(c.tag, "VillagerDataFinalized") {
-			m.Villager.Finalized = true
-		}
-		return
-	}
-}
-
-func (m *Mob) collarFields(c mobCodec) {
-	if c.load {
-		m.Collar = WolfDefaultCollar
-		if dye, ok := nbt.IntValue(c.tag["CollarColor"]); ok {
-			m.Collar = colourOfDye(uint8(dye))
-		}
-		return
-	}
-	c.set("CollarColor", nbt.Byte(DyeOfColour(m.Collar)))
-}
-
-func (m *Mob) parrotFields(c mobCodec) {
-	mobIntVariant(&c, func() nbt.Int { return nbt.Int(m.parrot.variant) },
-		func(v int32) { m.SetParrotVariant(int(v)) })
-}
-
-func (m *Mob) sheepFields(c mobCodec) {
-	if c.load {
-		if colour, ok := nbt.IntValue(c.tag["Color"]); ok {
-			m.Colour = colourOfDye(uint8(colour))
-		}
-		return
-	}
-	c.set("Color", nbt.Byte(DyeOfColour(m.Colour)))
-}
-
-func (m *Mob) variantFields(c mobCodec, wolfSound bool) {
-	if !c.load {
-		if m.Variant != "" {
-			c.set("variant", nbt.String(m.Variant))
-		}
-		if m.SoundVariant != "" && (m.Type == TypeWolf && wolfSound || m.Type != TypeWolf && m.Variant != "") {
-			c.set("sound_variant", nbt.String(m.SoundVariant))
-		}
-		return
-	}
-	if variants, sounds, ok := VariantRegistries(m.Type); ok {
-		m.Variant = registryEntryOr(c.tag, "variant", variants, m.Variant)
-		m.SoundVariant = registryEntryOr(c.tag, "sound_variant", sounds, m.SoundVariant)
-	}
-}
-
-func (c *mobCodec) requiredHomePos(v *Waypoint) {
-	if c.load {
-		if home, ok := nbt.Get[nbt.IntArray](c.tag, "home_pos"); ok && len(home) == 3 {
-			*v = Waypoint{X: home[0], Y: home[1], Z: home[2]}
-		}
-		return
-	}
-	c.set("home_pos", nbt.IntArray{v.X, v.Y, v.Z})
-}
-
-func (m *Mob) skeletonFields(c mobCodec) {
-	stray := -1
-	if !c.load && m.StrayConverting {
-		stray = m.StrayConversionTime
-	}
-	mobIntTag(&c, "StrayConversionTime", stray, func(v int) {
-		if v != -1 {
-			m.SetMetadataStrayConverting(true)
-			m.StrayConversionTime = v
-		}
-	})
-	freeze := -1
-	if !c.load && m.lastInPowderSnow {
-		freeze = m.inPowderSnowTime
-	}
-	mobIntTag(&c, "FreezingTime", freeze, func(v int) { m.inPowderSnowTime = v })
-}
-
-func (m *Mob) axolotlScalarFields(c mobCodec) {
-	mobIntVariant(&c, func() nbt.Int { return nbt.Int(m.AxolotlVariant()) },
-		func(v int32) { m.SetAxolotlVariant(int(v)) })
-	fromBucketFields(&c, &m.FromBucket, false)
 }
 
 func (c *mobCodec) optionalPos(key string, v **Waypoint) {
@@ -660,28 +341,6 @@ func mobIntTag(c *mobCodec, key string, save int, load func(int)) {
 	} else if v, ok := nbt.IntField(c.tag, key); ok {
 		load(int(v))
 	}
-}
-
-func mobShortValue(c *mobCodec, key string, v *int) {
-	if c.load {
-		n, ok := nbt.ShortField(c.tag, key)
-		if ok {
-			*v = int(n)
-		}
-		return
-	}
-	c.set(key, nbt.Short(clampToShort(*v)))
-}
-
-func mobByteValue(c *mobCodec, key string, v *int) {
-	if c.load {
-		n, ok := nbt.ByteField(c.tag, key)
-		if ok {
-			*v = int(n)
-		}
-		return
-	}
-	c.set(key, nbt.Byte(clampToByte(*v)))
 }
 
 func mobInteger[T ~int | ~int32](c *mobCodec, key string, v *T, policy mobFieldPolicy) {

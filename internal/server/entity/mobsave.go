@@ -7,6 +7,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/effect"
+	"github.com/golem-mc/golem/internal/server/merchant"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
@@ -69,19 +70,25 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 		}
 	}, sleepingPos)
 	c := mobCodec{tag: tag.Entries(), out: tag}
-	m.absorptionFields(c)
+	tag.Set("AbsorptionAmount", nbt.Float(m.Absorption))
 	if equipment := equipmentTag(m); len(equipment.Entries()) > 0 {
 		tag.Set("equipment", equipment)
 	}
 	m.mobFields(c, leash)
 	m.ageFields(c, nil)
 	if IsAnimal(m.Type) {
-		m.animalFields(c)
+		tag.Set("InLove", nbt.Int(m.InLove))
+		if m.HasLoveCause {
+			tag.Set("LoveCause", nbt.UUIDToIntArray(m.LoveCause))
+		}
 	}
-	m.sizeFields(c)
+	if m.Size > 0 {
+		tag.Set("Size", nbt.Int(m.Size-1))
+		tag.Set("wasOnGround", boolTag(m.OnGround))
+	}
 
 	if m.Type == TypeWanderingTrader && m.Offers != nil {
-		m.offersFields(c)
+		tag.Set("Offers", m.Offers)
 	}
 	m.kindFields(c, raider)
 	m.dragonFields(tag, false)
@@ -93,25 +100,28 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 		m.nautilusFields(tag, false)
 	}
 	if m.Type == TypeWolf {
-		m.collarFields(c)
+		tag.Set("CollarColor", nbt.Byte(DyeOfColour(m.Collar)))
 	}
 	if m.Variant != "" {
-		m.variantFields(c, false)
+		tag.Set("variant", nbt.String(m.Variant))
+		if m.SoundVariant != "" && m.Type != TypeWolf {
+			tag.Set("sound_variant", nbt.String(m.SoundVariant))
+		}
 	}
 	if m.Type == TypeCat {
-		m.collarFields(c)
+		tag.Set("CollarColor", nbt.Byte(DyeOfColour(m.Collar)))
 	}
 	if m.Type == TypeSheep {
-		m.sheepFields(c)
+		tag.Set("Color", nbt.Byte(DyeOfColour(m.Colour)))
 	}
 	if m.Type == TypeParrot {
-		m.parrotFields(c)
+		tag.Set("Variant", nbt.Int(int32(m.parrot.variant)))
 	}
 	if m.Type == TypeSniffer {
 		m.snifferFields(tag, false)
 	}
 	if m.Type == TypeAxolotl {
-		m.axolotlScalarFields(c)
+		tag.Set("Variant", nbt.Int(m.AxolotlVariant()))
 		memories := m.newMemoryMap()
 		if m.axolotl.huntingCooldown > 0 {
 			memories.Set("minecraft:has_hunting_cooldown", memoryTag(nbt.Byte(1), int64(m.axolotl.huntingCooldown)))
@@ -123,15 +133,36 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 			memories.Set("minecraft:temptation_cooldown_ticks", memoryTag(nbt.Int(m.axolotl.temptationCooldown)))
 		}
 		tag.Set("Brain", brainTag(memories))
+		tag.Set("FromBucket", boolTag(m.FromBucket))
 	}
 	if m.IsFish() || m.Type == TypeTadpole {
-		m.fishFields(c)
+		tag.Set("FromBucket", boolTag(m.FromBucket))
+		if m.Type == TypeSalmon {
+			tag.Set("type", nbt.String(SalmonSizeName(m.SalmonSize)))
+		}
+		if m.Type == TypeTropicalFish {
+			tag.Set("Variant", nbt.Int(m.TropicalVariant))
+		}
+		if m.Type == TypePufferfish {
+			tag.Set("PuffState", nbt.Int(m.puffer.state))
+		}
 	}
 	if m.Type == TypeTadpole {
 		m.tadpoleFields(tag, false)
 	}
 	if m.Type == TypeBee {
-		m.beeFields(c)
+		mem := m.BeeMemory()
+		if mem.Hive != nil {
+			tag.Set("hive_pos", nbt.IntArray{mem.Hive[0], mem.Hive[1], mem.Hive[2]})
+		}
+		if mem.Flower != nil {
+			tag.Set("flower_pos", nbt.IntArray{mem.Flower[0], mem.Flower[1], mem.Flower[2]})
+		}
+		tag.Set("HasNectar", boolTag(m.HasNectar()))
+		tag.Set("HasStung", boolTag(m.HasStung()))
+		tag.Set("TicksSincePollination", nbt.Int(mem.NoNectar))
+		tag.Set("CannotEnterHiveTicks", nbt.Int(mem.StayOut))
+		tag.Set("CropsGrownSincePollination", nbt.Int(mem.CropsGrown))
 	}
 	if m.Type == TypeMooshroom {
 		tag.Set("Type", nbt.String(m.Mushroom))
@@ -151,10 +182,12 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 		tag.Set("home_pos", nbt.IntArray{x, y, z})
 	}
 	if m.Type == TypeCreeper {
-		m.creeperFields(c)
+		tag.Set("Fuse", nbt.Short(clampToShort(m.MaxSwell)))
+		tag.Set("ExplosionRadius", nbt.Byte(clampToByte(m.ExplosionRadius)))
+		tag.Set("ignited", boolTag(m.Ignited))
 	}
 	if m.IsGhast() {
-		m.ghastFields(c)
+		tag.Set("ExplosionPower", nbt.Byte(clampToByte(m.GhastExplosionPower())))
 	}
 	if m.Type == TypeEnderman {
 		if state := m.CarriedBlock(); state != 0 {
@@ -162,22 +195,38 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 		}
 	}
 	if m.HasAnger() {
-		m.angerFields(c, gameTime)
+		endTime := int64(-1)
+		if ticks, _, _ := m.Anger(); ticks > 0 {
+			endTime = gameTime() + int64(ticks)
+		} else if m.anger.neverAngered {
+			endTime = 0
+		}
+		tag.Set("anger_end_time", nbt.Long(endTime))
+		if _, target, ok := m.Anger(); ok {
+			tag.Set("angry_at", nbt.UUIDToIntArray(target))
+		}
 	}
 	if m.Type == TypeWolf && m.SoundVariant != "" {
-		m.variantFields(c, true)
+		c.set("sound_variant", nbt.String(m.SoundVariant))
 	}
 	if m.Type == TypePhantom {
-		m.phantomFields(c)
+		if x, y, z, ok := m.AnchorPos(); ok {
+			tag.Set("anchor_pos", nbt.IntArray{x, y, z})
+		}
+		tag.Set("size", nbt.Int(int32(m.PhantomSize())))
 	}
 
 	if m.Type == TypeVillager {
 		m.saveBrain(tag)
 		if m.Offers != nil {
-			m.offersFields(c)
+			tag.Set("Offers", m.Offers)
 		}
 		m.putInventory(tag)
-		m.villagerFields(c)
+		if m.vb.assignProfessionWhenSpawned {
+			tag.Set("AssignProfessionWhenSpawned", nbt.Byte(1))
+		}
+		tag.Set("VillagerData", villagerDataTag(m.Villager))
+		tag.Set("VillagerDataFinalized", boolTag(m.Villager.Finalized))
 		m.saveFood(tag)
 		m.saveGossip(tag)
 		tag.Set("LastRestock", nbt.Long(m.vb.lastRestock))
@@ -192,20 +241,34 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 		m.ravagerFields(c)
 	}
 	if m.Type == TypeVex {
-		m.vexFields(c)
+		if x, y, z, ok := m.VexBound(); ok {
+			tag.Set("bound_pos", nbt.IntArray{x, y, z})
+		}
+		if ticks, limited := m.VexLife(); limited {
+			tag.Set("life_ticks", nbt.Int(ticks))
+		}
+		if owner := m.VexOwnerUUID(); owner != uuid.Nil {
+			tag.Set("owner", nbt.UUIDToIntArray(owner))
+		}
 	}
-	if m.Johnny {
-		m.johnnyFields(c)
-	}
+	c.flag("Johnny", &m.Johnny, mobOnlyTrue|mobOmitZero)
 	if m.Type == TypeZombieVillager {
-		m.villagerFields(c)
+		tag.Set("VillagerData", villagerDataTag(m.Villager))
+		tag.Set("VillagerDataFinalized", boolTag(m.Villager.Finalized))
 		if m.Offers != nil {
-			m.offersFields(c)
+			tag.Set("Offers", m.Offers)
 		}
 		m.saveCure(tag)
 	}
 	if m.Type == TypeSkeleton {
-		m.skeletonFields(c)
+		tag.Set("StrayConversionTime", nbt.Int(-1))
+		if m.StrayConverting {
+			tag.Set("StrayConversionTime", nbt.Int(m.StrayConversionTime))
+		}
+		tag.Set("FreezingTime", nbt.Int(-1))
+		if m.lastInPowderSnow {
+			tag.Set("FreezingTime", nbt.Int(m.inPowderSnowTime))
+		}
 	}
 	if m.Type == TypePiglin || m.Type == TypePillager || m.Type == TypeWanderingTrader {
 		m.putInventory(tag)
@@ -219,6 +282,7 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 	m.dragonFields(compound, true)
 	m.pandaFields(compound, true)
 	m.loadDeathLootTable(compound)
+	// Restore the leader bonus before loading the health it caps.
 	if Family(m.Type) == TypeZombie {
 		if t, ok := zombieTraitsOfTag(compound); ok {
 			m.SetTraits(t)
@@ -226,9 +290,12 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 	}
 	m.readRolledAttributes(compound)
 	if m.Size > 0 {
-		m.sizeFields(c)
+		// Restore the cube's size before loading the health it caps.
+		size, _ := nbt.IntField(compound, "Size")
+		m.SetSize(int(size)+1, m.Type != TypeSulfurCube)
 	}
 	if m.Type == TypeWolf || m.Type == TypeCat || IsNautilus(m.Type) || m.Type == TypeParrot {
+		// Restore tameness before loading the health it caps.
 		if owner, ok := animalOwnerUUID(compound); ok {
 			m.Tamable.Tame, m.Tamable.Owner = true, owner
 			if m.Type == TypeWolf {
@@ -236,9 +303,13 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 				m.syncMaxHealth()
 			}
 		}
-		m.collarFields(c)
+		m.Collar = WolfDefaultCollar
+		if dye, ok := nbt.IntValue(compound["CollarColor"]); ok {
+			m.Collar = colourOfDye(uint8(dye))
+		}
 	}
 	if v, ok := nbt.IntValue(compound["RabbitType"]); ok && m.Type == TypeRabbit && ValidRabbitType(v) {
+		// Restore the rabbit variant before reading its attribute modifiers.
 		m.RabbitType = v
 	}
 	m.loadAttributes(compound)
@@ -254,19 +325,21 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 		m.Horse.Owner, _ = animalOwnerUUID(compound)
 	}
 	if m.Type == TypeSheep {
-		m.sheepFields(c)
-	}
-	if m.Type == TypeSulfurCube {
-		m.FromBucket = nbt.BoolField(compound, "from_bucket")
+		if colour, ok := nbt.IntValue(compound["Color"]); ok {
+			m.Colour = colourOfDye(uint8(colour))
+		}
 	}
 	if m.Type == TypeParrot {
-		m.parrotFields(c)
+		variant, _ := nbt.IntValue(compound["Variant"])
+		m.SetParrotVariant(int(variant))
 	}
 	if m.Type == TypeSniffer {
 		m.snifferFields(compound, true)
 	}
 	if m.Type == TypeAxolotl {
-		m.axolotlScalarFields(c)
+		variant, _ := nbt.IntValue(compound["Variant"])
+		m.SetAxolotlVariant(int(variant))
+		m.FromBucket = nbt.BoolField(compound, "FromBucket")
 		brain, _ := nbt.Get[nbt.Compound](compound, "Brain")
 		memories, _ := nbt.Get[nbt.Compound](brain, "memories")
 		cooldown, _ := nbt.Get[nbt.Compound](memories, "minecraft:has_hunting_cooldown")
@@ -282,10 +355,15 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 		m.axolotl.temptationCooldown = int(temptTicks)
 	}
 	if m.IsFish() || m.Type == TypeTadpole {
-		m.fishFields(c)
+		m.loadFish(compound)
 	}
 	if m.Type == TypeBee {
-		m.beeFields(c)
+		m.SetBeeState(nbt.BoolField(compound, "HasStung"), nbt.BoolField(compound, "HasNectar"))
+		var mem BeeMemory
+		mem.Hive, mem.Flower = blockPosTag(compound, "hive_pos"), blockPosTag(compound, "flower_pos")
+		ticks := func(key string) int { v, _ := nbt.IntField(compound, key); return int(v) }
+		mem.NoNectar, mem.StayOut, mem.CropsGrown = ticks("TicksSincePollination"), ticks("CannotEnterHiveTicks"), ticks("CropsGrownSincePollination")
+		m.SetBeeMemory(mem)
 	}
 	if m.Type == TypeFox {
 		if name, ok := nbt.Get[nbt.String](compound, "Type"); ok {
@@ -309,10 +387,22 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 		m.StewEffects = readMooshroomStewEffects(compound)
 	}
 	if m.Type == TypeCreeper {
-		m.creeperFields(c)
+		if nbt.BoolField(compound, "ignited") {
+			m.Ignite()
+		}
+		if fuse, ok := nbt.ShortField(compound, "Fuse"); ok {
+			m.MaxSwell = int(fuse)
+		}
+		if radius, ok := nbt.ByteField(compound, "ExplosionRadius"); ok {
+			m.ExplosionRadius = int(radius)
+		}
 	}
 	if m.IsGhast() {
-		m.ghastFields(c)
+		power := int8(1)
+		if v, ok := nbt.ByteField(compound, "ExplosionPower"); ok {
+			power = v
+		}
+		m.SetGhastExplosionPower(int(power))
 	}
 	if m.Type == TypeEnderman {
 		m.SetCarriedBlock(0)
@@ -324,10 +414,22 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 		}
 	}
 	if m.HasAnger() {
-		m.angerFields(c, gameTime)
+		ticks, never := 0, false
+		if end, ok := compound["anger_end_time"].(nbt.Long); ok {
+			ticks, never = int(max(int64(end)-gameTime(), 0)), end == 0
+		} else if legacy, ok := nbt.IntField(compound, "AngerTime"); ok {
+			ticks = int(legacy)
+		}
+		target, hasTarget := nbt.UUIDField(compound, "angry_at")
+		m.SetAnger(ticks, target, hasTarget)
+		m.anger.neverAngered = never
 	}
 	if m.Type == TypePhantom {
-		m.phantomFields(c)
+		size, _ := nbt.IntField(compound, "size")
+		m.SetPhantomSize(int(size))
+		if anchor, ok := nbt.Get[nbt.IntArray](compound, "anchor_pos"); ok && len(anchor) == 3 {
+			m.SetAnchorPos(anchor[0], anchor[1], anchor[2])
+		}
 	}
 	if m.Type == TypeEvoker || m.Type == TypeIllusioner {
 		m.spellFields(c)
@@ -336,21 +438,49 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 		m.ravagerFields(c)
 	}
 	if m.Type == TypeVex {
-		m.vexFields(c)
+		if pos, ok := nbt.Get[nbt.IntArray](compound, "bound_pos"); ok && len(pos) == 3 {
+			m.SetVexBound(pos[0], pos[1], pos[2])
+		}
+		if ticks, ok := nbt.IntField(compound, "life_ticks"); ok {
+			m.SetVexLife(int(ticks))
+		}
+		if owner, ok := nbt.UUIDField(compound, "owner"); ok {
+			m.SetVexOwnerUUID(owner)
+		}
 	}
 	if m.Type == TypeVindicator {
-		m.johnnyFields(c)
+		c.flag("Johnny", &m.Johnny, mobOnlyTrue|mobOmitZero)
 	}
 	if m.Type == TypeZombieVillager || m.Type == TypeVillager {
-		m.villagerFields(c)
+		if data, ok := nbt.Get[nbt.Compound](compound, "VillagerData"); ok {
+			v := m.Villager
+			if typ, ok := nbt.Get[nbt.String](data, "type"); ok {
+				v.Type = registry.Qualify(string(typ))
+			}
+			if profession, ok := nbt.Get[nbt.String](data, "profession"); ok {
+				v.Profession = registry.Qualify(string(profession))
+			}
+			if level, ok := nbt.IntValue(data["level"]); ok {
+				v.Level = int(level)
+			}
+			if _, _, known := v.IDs(); known {
+				m.Villager = v
+			}
+			m.Villager.Finalized = true
+		}
+		if nbt.BoolField(compound, "VillagerDataFinalized") {
+			m.Villager.Finalized = true
+		}
 	}
 	if m.Type == TypeVillager {
+		m.vb.assignProfessionWhenSpawned = nbt.BoolField(compound, "AssignProfessionWhenSpawned")
 		m.loadBrain(compound)
 		m.loadSleepingPos(compound)
 		m.loadFood(compound)
 	}
 	if m.Type == TypeVillager || m.Type == TypeZombieVillager || m.Type == TypeWanderingTrader {
-		m.offersFields(c)
+		offers, _ := nbt.Get[nbt.CompoundTag](compound, "Offers")
+		m.Offers = merchant.ReadOffers(offers)
 	}
 	if m.IsCreaking() {
 		if home, ok := nbt.Get[nbt.IntArray](compound, "home_pos"); ok && len(home) == 3 {
@@ -363,12 +493,18 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 		}
 		m.RestrictTo(x, y, z, int32(radius))
 	}
-	if m.Type == TypeSkeleton {
-		m.skeletonFields(c)
+	if m.Type == TypeTurtle {
+		if home, ok := nbt.Get[nbt.IntArray](compound, "home_pos"); ok && len(home) == 3 {
+			m.Home = Waypoint{X: home[0], Y: home[1], Z: home[2]}
+		}
 	}
+	m.loadFreezeConversion(compound)
 	m.ageFields(c, w)
 	if IsAnimal(m.Type) {
-		m.animalFields(c)
+		if love, ok := nbt.IntField(compound, "InLove"); ok {
+			m.InLove = int(love)
+		}
+		m.LoveCause, m.HasLoveCause = nbt.UUIDField(compound, "LoveCause")
 	}
 	m.scalarFields(compound, true)
 	if m.Type == TypeTadpole {
@@ -386,7 +522,10 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 		m.fitChest()
 		registry.LoadSlottedItems(compound, m.Horse.Items)
 	}
-	m.variantFields(c, true)
+	if variants, sounds, ok := VariantRegistries(m.Type); ok {
+		m.Variant = registryEntryOr(compound, "variant", variants, m.Variant)
+		m.SoundVariant = registryEntryOr(compound, "sound_variant", sounds, m.SoundVariant)
+	}
 	m.loadEquipment(compound["equipment"])
 	if m.Type == TypePiglin || m.Type == TypePillager || m.Type == TypeWanderingTrader {
 		m.loadInventory(compound)
@@ -408,7 +547,9 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 		}
 		m.loadCure(compound, difficulty)
 	}
-	m.absorptionFields(c)
+	if absorption, ok := nbt.FloatField(compound, "AbsorptionAmount"); ok {
+		m.Absorption = max(float64(absorption), 0)
+	}
 	m.InvalidateMetadata()
 	m.cacheAttributeDimensions()
 	m.equipmentRevision++
@@ -424,6 +565,21 @@ func (m *Mob) loadEquipment(tag nbt.Tag) {
 		}
 		m.SetEquipment(protocol.EquipBody, StoredSlot(equipment, "body"))
 		m.SetEquipment(protocol.EquipSaddle, StoredSlot(equipment, "saddle"))
+	}
+}
+
+func (m *Mob) loadFish(compound nbt.Compound) {
+	m.SetMetadataFromBucket(m.Type == TypeTadpole || nbt.BoolField(compound, "FromBucket"))
+	if name, ok := nbt.Get[nbt.String](compound, "type"); ok && m.Type == TypeSalmon {
+		m.SetSalmonVariant(SalmonSizeByName(string(name)))
+	}
+	if m.Type == TypeTropicalFish {
+		v, _ := nbt.IntValue(compound["Variant"])
+		m.SetMetadataTropicalVariant(NormalizeTropicalVariant(v))
+	}
+	if m.Type == TypePufferfish {
+		puff, _ := nbt.IntField(compound, "PuffState")
+		m.SetPuffState(int(puff))
 	}
 }
 
@@ -610,4 +766,17 @@ func clampToShort(v int) int16 {
 
 func clampToByte(v int) uint8 {
 	return uint8(min(max(v, 0), 255))
+}
+
+func (m *Mob) loadFreezeConversion(compound nbt.Compound) {
+	if m.Type != TypeSkeleton {
+		return
+	}
+	if t, ok := nbt.IntField(compound, "StrayConversionTime"); ok && t != -1 {
+		m.SetMetadataStrayConverting(true)
+		m.StrayConversionTime = int(t)
+	}
+	if t, ok := nbt.IntField(compound, "FreezingTime"); ok {
+		m.inPowderSnowTime = int(t)
+	}
 }
