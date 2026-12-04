@@ -31,6 +31,13 @@ func blockSpeedFactor(w World, x, feetY, z float64) float64 {
 	return rules.BlockSpeedFactor(blockBelowFeet(w, x, feetY, z))
 }
 
+func blockSpeedFactorFromSupport(w World, x, feetY, z, halfWidth, dx, dz float64, onGround bool) float64 {
+	if here, useHere := blockSpeedFactorAtFeet(w, x, feetY, z); useHere {
+		return here
+	}
+	return rules.BlockSpeedFactor(rules.MovementBlockBelow(w, x, feetY, z, halfWidth, dx, dz, onGround))
+}
+
 func blockSpeedFactorAtFeet(w World, x, feetY, z float64) (factor float64, useHere bool) {
 	state := w.BlockAt(int32(math.Floor(x)), int32(math.Floor(feetY)), int32(math.Floor(z)))
 	here := rules.BlockSpeedFactor(state)
