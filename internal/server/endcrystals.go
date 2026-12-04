@@ -176,6 +176,7 @@ func (s *Server) tickEndCrystals() {
 		c := ent.crystal
 		if ent.riding() {
 			c.VX, c.VY, c.VZ = 0, 0, 0
+			gate.stepPortalRider(ent.w, c.X, c.Y, c.Z, &ent.portal, portalCooldownTicks)
 		} else {
 			state, kind, due := gate.stepPortal(ent.w, c.X, c.Y, c.Z, &ent.portal, portalCooldownTicks)
 			s.notePortalTouch(nil, ent.uuid, ent.w, c.X, c.Y, c.Z, state)

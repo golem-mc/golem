@@ -102,3 +102,13 @@ func (g entityGate) stepPortal(w *world.World, x, y, z float64, portal *rules.En
 	kind, due := portal.Step(state, rules.PortalTransitionTime, cooldown)
 	return state, kind, due
 }
+
+// stepPortalRider is stepPortal for a body that rides: its cooldown runs
+// down but it never crosses.
+// vanilla: Entity.rideTick, Entity.handlePortal
+func (g entityGate) stepPortalRider(w *world.World, x, y, z float64, portal *rules.EntityPortal, cooldown int) {
+	if !g.ticks(w, x, z) {
+		return
+	}
+	portal.StepRider(w.BlockAt(rules.BlockOf(x), rules.BlockOf(y), rules.BlockOf(z)), cooldown)
+}

@@ -49,3 +49,22 @@ func TestItemTntAndCrystalSeatTheirPassengers(t *testing.T) {
 	c.ChatCommand(`ride @e[tag=vil,limit=1] dismount`)
 	servertest.AwaitSystemChatSaying(t, c, "commands.ride.dismount.success")
 }
+
+// vanilla: EndCrystal.tick, Entity.rideTick, Entity.handlePortal
+func TestMountedCrystalPortalCooldownRuns(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Rider", servertest.OpsListing(t, "Rider"))
+	servertest.HoldTicks(t, srv)
+	c.Settle()
+
+	c.ChatCommand(`summon pig 9.5 64 3.5 {NoAI:1b,NoGravity:1b,Tags:["cd_pig"]}`)
+	c.ChatCommand(`summon end_crystal 9.5 64 3.5 {ShowBottom:0b,PortalCooldown:100,Tags:["cd_ec"]}`)
+	c.Settle()
+	c.ChatCommand(`ride @e[tag=cd_ec,limit=1] mount @e[tag=cd_pig,limit=1]`)
+	servertest.AwaitSystemChatSaying(t, c, "commands.ride.mount.success")
+	servertest.RunTicks(t, srv, 5)
+	c.Settle()
+	if got := livingData(t, c, "@e[tag=cd_ec,limit=1]", "PortalCooldown"); got != "95" {
+		t.Errorf("PortalCooldown = %s, want 95", got)
+	}
+}
