@@ -173,45 +173,29 @@ func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64) (onGroun
 	if stuck {
 		s.VX, s.VY, s.VZ = 0, 0, 0
 	}
-	for _, axis := range [...]int{axisY, axisX, axisZ} {
-		d := dy
-		switch axis {
-		case axisX:
-			d = dx
-		case axisZ:
-			d = dz
-		}
-		if d == 0 {
-			continue
-		}
+	if dy != 0 {
 		var blocked bool
-		before := box
-		box, _, blocked = clipMove(w, ctx, box, axis, d)
+		box, _, blocked = clipMove(w, ctx, box, axisY, dy)
 		cx, cz := box.centerXZ()
 		s.SetPos(cx, box.minY, cz)
-		switch axis {
-		case axisX:
-			blocked = math.Abs(box.minX-before.minX-d) >= collisionTolerance
-		case axisZ:
-			blocked = math.Abs(box.minZ-before.minZ-d) >= collisionTolerance
-		}
-		if !blocked {
-			if axis == axisY {
-				onGround = false
-			}
-			continue
-		}
-		switch axis {
-		case axisY:
-			onGround = d < 0
+		if blocked {
+			onGround = dy < 0
 			if onGround {
 				s.VY = bounceOffGround(w, s.X, s.Y, s.Z, halfWidth, s.VY, s.Y-startY, gravity, airDragFloat, true)
 			} else {
 				s.VY = 0
 			}
-		case axisX:
+		}
+	}
+	if dx != 0 || dz != 0 {
+		var ax, az float64
+		box, _, ax, az = collideHorizontalAllowed(w, ctx, box, dx, dz)
+		cx, cz := box.centerXZ()
+		s.SetPos(cx, box.minY, cz)
+		if math.Abs(ax-dx) >= collisionTolerance {
 			s.VX, blockedXZ = 0, true
-		case axisZ:
+		}
+		if math.Abs(az-dz) >= collisionTolerance {
 			s.VZ, blockedXZ = 0, true
 		}
 	}

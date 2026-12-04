@@ -2,11 +2,13 @@ package server
 
 import (
 	"fmt"
+	"math"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
+	"github.com/golem-mc/golem/registry"
 )
 
 // BenchmarkMannequinPairing builds the packets a new watcher receives.
@@ -101,6 +103,37 @@ func BenchmarkTickMannequinsFalling(b *testing.B) {
 				ent.mannequin.VY = 0
 			}
 			b.StartTimer()
+		}
+		s.tickMannequins()
+	}
+}
+
+// BenchmarkTickMannequinsPushingWall runs the mannequin pass over bodies on
+// the ground pushed diagonally into a stone block every tick.
+func BenchmarkTickMannequinsPushingWall(b *testing.B) {
+	s, w := newTrackerBenchServer(b)
+	ground := float64(world.GroundLevel)
+	for i := range trackerBenchBodies {
+		x, z := trackerBenchSpot(i)
+		w.SetBlock(int32(math.Floor(x))+1, int32(ground), int32(math.Floor(z)), registry.BlockStone.DefaultState())
+		s.registerMannequin(&mannequinEntity{
+			mannequin: entity.NewMannequin(s.nextEntity(), x, ground, z),
+			w:         w,
+		})
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := range b.N {
+		if i%20 == 0 {
+			b.StopTimer()
+			for j, ent := range s.mannequins {
+				x, z := trackerBenchSpot(j)
+				ent.mannequin.SetPos(x, ground, z)
+			}
+			b.StartTimer()
+		}
+		for _, ent := range s.mannequins {
+			ent.mannequin.VX, ent.mannequin.VZ = 0.3, 0.1
 		}
 		s.tickMannequins()
 	}

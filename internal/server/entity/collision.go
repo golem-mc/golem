@@ -246,8 +246,13 @@ const coreMargin = 1e-6
 // world's collidable bodies stop the move too.
 // vanilla: Shapes.collide / VoxelShape.collide, Entity.collide
 func clipMove(w World, c collideCtx, b AABB, axis int, d float64) (AABB, float64, bool) {
+	b, top, allowed := clipAllowed(w, c, b, axis, d)
+	return b, top, allowed != d
+}
+
+func clipAllowed(w World, c collideCtx, b AABB, axis int, d float64) (AABB, float64, float64) {
 	if d == 0 {
-		return b, math.Inf(-1), false
+		return b, math.Inf(-1), 0
 	}
 	lo := [3]float64{b.minX, b.minY, b.minZ}
 	hi := [3]float64{b.maxX, b.maxY, b.maxZ}
@@ -366,7 +371,7 @@ func clipMove(w World, c collideCtx, b AABB, axis int, d float64) (AABB, float64
 	}
 	lo[axis] += allowed
 	hi[axis] += allowed
-	return AABB{lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]}, obstacleTop, allowed != d
+	return AABB{lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]}, obstacleTop, allowed
 }
 
 // borderWalls is the outside of the world border as four slabs, when the box
@@ -401,17 +406,22 @@ func borderWalls(w World, b AABB, dx, dz float64) []AABB {
 // vanilla's collide does. It reports which axes were stopped and the higher
 // obstacle top, for the step-up.
 func collideHorizontal(w World, c collideCtx, b AABB, dx, dz float64) (AABB, float64, bool, bool) {
+	b, top, ax, az := collideHorizontalAllowed(w, c, b, dx, dz)
+	return b, top, ax != dx, az != dz
+}
+
+func collideHorizontalAllowed(w World, c collideCtx, b AABB, dx, dz float64) (AABB, float64, float64, float64) {
 	if !c.noBorder && !c.borders {
 		c.walls, c.borders = borderWalls(w, b, dx, dz), true
 	}
 	if math.Abs(dx) >= math.Abs(dz) {
-		b, ox, bx := clipMove(w, c, b, axisX, dx)
-		b, oz, bz := clipMove(w, c, b, axisZ, dz)
-		return b, math.Max(ox, oz), bx, bz
+		b, ox, ax := clipAllowed(w, c, b, axisX, dx)
+		b, oz, az := clipAllowed(w, c, b, axisZ, dz)
+		return b, math.Max(ox, oz), ax, az
 	}
-	b, oz, bz := clipMove(w, c, b, axisZ, dz)
-	b, ox, bx := clipMove(w, c, b, axisX, dx)
-	return b, math.Max(ox, oz), bx, bz
+	b, oz, az := clipAllowed(w, c, b, axisZ, dz)
+	b, ox, ax := clipAllowed(w, c, b, axisX, dx)
+	return b, math.Max(ox, oz), ax, az
 }
 
 // collisionIsFull reports whether a block's collision is a full cube, which
