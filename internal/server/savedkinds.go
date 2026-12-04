@@ -180,9 +180,15 @@ func (b *savedBody[B, S]) hasLive(s *Server, want uuid.UUID) bool {
 }
 
 func (b *savedBody[B, S]) scanUUIDs(s *Server, sc *uuidScan) bool {
-	return locked(b.k.lock(s), func() bool {
-		return scanSavedUUIDs(*b.k.list(s), func(body B) (uuid.UUID, bool) { return b.k.uuid(body), b.live(body) }, sc)
-	})
+	mu := b.k.lock(s)
+	mu.Lock()
+	defer mu.Unlock()
+	for _, body := range *b.k.list(s) {
+		if b.live(body) && sc.stop(b.k.uuid(body)) {
+			return false
+		}
+	}
+	return true
 }
 
 func (b *savedBody[B, S]) readd(s *Server, body any) {

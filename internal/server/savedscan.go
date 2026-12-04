@@ -1,8 +1,6 @@
 package server
 
 import (
-	"sync"
-
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/google/uuid"
@@ -24,25 +22,6 @@ func (sc *uuidScan) stop(id uuid.UUID) bool {
 	}
 	sc.found = id == sc.want
 	return sc.found
-}
-
-// scanSavedUUIDs feeds each live body's UUID to sc; it reports false once sc
-// found its UUID. The caller holds the kind's lock. It takes no lock itself
-// so that it inlines, and identity with it, into the mob tick's per-body loop.
-func scanSavedUUIDs[E any](list []E, identity func(E) (uuid.UUID, bool), sc *uuidScan) bool {
-	for _, body := range list {
-		if id, live := identity(body); live && sc.stop(id) {
-			return false
-		}
-	}
-	return true
-}
-
-// locked runs scan under mu.
-func locked(mu *sync.Mutex, scan func() bool) bool {
-	mu.Lock()
-	defer mu.Unlock()
-	return scan()
 }
 
 // restoreSaved puts a body back in its kind's list and chunk index.
