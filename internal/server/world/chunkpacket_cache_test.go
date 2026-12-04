@@ -138,15 +138,19 @@ func TestChunkPacketCacheInvalidation(t *testing.T) {
 			c.removeCarriedBlockEntity(8, 70, 9)
 			w.mu.Unlock()
 			check("removed carried entity", true)
-			// Model a neighbouring relight publishing a fresh immutable array,
-			// without changing this chunk's blocks or heightmaps.
-			w.mu.Lock()
-			c.blockLight[5] = new([lightArrayLen]byte)
-			c.blockLight[5][0] = 15
-			c.invalidateLightForms()
-			c.lightGen++
-			w.mu.Unlock()
+			w.FlushLighting()
+			relight := func(level byte) {
+				w.mu.Lock()
+				c.blockLight[5] = &[lightArrayLen]byte{level}
+				c.invalidateLightForms()
+				c.lightGen++
+				w.mu.Unlock()
+			}
+			relight(15)
 			check("light only", true)
+			be.Use(func(be *BlockEntity) { be.SignFront.Messages[0] = "Edited during a relight" })
+			relight(14)
+			check("light and update tag", true)
 			// The wire entries sit in a 16-entry stack buffer: cross its end.
 			for i := range int32(15) {
 				x, z := i%8, 10+i/8

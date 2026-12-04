@@ -79,8 +79,6 @@ func (w *World) CachedChunkPacket(c *Chunk) *protocol.CachedPacket {
 			w.mu.Unlock()
 			continue
 		}
-		// The cached forms are replaced, never written in place, so they are
-		// copied out after the lock is down.
 		heightmaps, encoded := c.heightmaps, c.encoded
 		entityGen := c.entityGen
 		next := chunkPacketCache{
@@ -90,18 +88,25 @@ func (w *World) CachedChunkPacket(c *Chunk) *protocol.CachedPacket {
 			block:      c.blockLight,
 			entityGen:  entityGen,
 		}
-		unchanged := c.packet.packet != nil && sameForm(encoded, c.packet.encoded) &&
-			sameForm(heightmaps, c.packet.heightmaps) && next.sky == c.packet.sky && next.block == c.packet.block
-		if unchanged && entityGen == c.packet.entityGen && c.ownUpdateGensMatch(c.packet.ownGens) {
+		sameTerrain := c.packet.packet != nil && sameForm(encoded, c.packet.encoded) &&
+			sameForm(heightmaps, c.packet.heightmaps)
+		unchanged := sameTerrain && next.sky == c.packet.sky && next.block == c.packet.block
+		reuseEntities := sameTerrain && entityGen == c.packet.entityGen && c.ownUpdateGensMatch(c.packet.ownGens)
+		if unchanged && reuseEntities {
 			w.mu.RUnlock()
 			return c.packet.packet
 		}
-		light := c.packet.light
+		next.light = c.packet.light
 		if !unchanged {
 			c.lightFormsMu.Lock()
 			c.lightFormsRetained = true
 			c.lightFormsMu.Unlock()
-			light = w.chunkLightWired(c)
+			next.light = w.chunkLightWired(c)
+		}
+		if reuseEntities {
+			w.mu.RUnlock()
+			next.entities, next.ownGens = c.packet.entities, c.packet.ownGens
+			return c.storeChunkPacket(&next)
 		}
 		var ownBuf [16]*BlockEntity
 		var own []*BlockEntity
@@ -137,10 +142,6 @@ func (w *World) CachedChunkPacket(c *Chunk) *protocol.CachedPacket {
 			ownGens = nil
 		}
 
-		// The block entities go out packed with their update tags (a sign's
-		// text, a banner's patterns, a container only its place). This is the
-		// only place a client learns they exist. They are written first, to
-		// scratch, so the payload is allocated once at its size.
 		entities := scratchBuffer()
 		if len(own)+len(rides)+len(carried) == 0 {
 			entities.PutU8(0)
@@ -153,19 +154,22 @@ func (w *World) CachedChunkPacket(c *Chunk) *protocol.CachedPacket {
 			c.packet.ownGens = ownGens
 			return c.packet.packet
 		}
-		var b protocol.Buffer
-		// x and z, then the sections' length prefix of at most 5 bytes.
-		b.Grow(8 + len(heightmaps) + 5 + len(encoded) + entities.Len() + len(light))
-		b.PutI32(c.x)
-		b.PutI32(c.z)
-		b.PutRaw(heightmaps)
-		b.PutBytes(encoded)
-		b.PutRaw(entities.Bytes())
-		b.PutRaw(light)
-		next.light, next.entities, next.ownGens = light, slices.Clone(entities.Bytes()), ownGens
+		next.entities, next.ownGens = slices.Clone(entities.Bytes()), ownGens
 		scratchBuffers.Put(entities)
-		next.packet = protocol.NewCachedPacket(protocol.IDPlayChunkData, b.Bytes())
-		c.packet = next
-		return next.packet
+		return c.storeChunkPacket(&next)
 	}
+}
+
+func (c *Chunk) storeChunkPacket(next *chunkPacketCache) *protocol.CachedPacket {
+	var b protocol.Buffer
+	b.Grow(8 + len(next.heightmaps) + 5 + len(next.encoded) + len(next.entities) + len(next.light))
+	b.PutI32(c.x)
+	b.PutI32(c.z)
+	b.PutRaw(next.heightmaps)
+	b.PutBytes(next.encoded)
+	b.PutRaw(next.entities)
+	b.PutRaw(next.light)
+	next.packet = protocol.NewCachedPacket(protocol.IDPlayChunkData, b.Bytes())
+	c.packet = *next
+	return next.packet
 }
