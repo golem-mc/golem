@@ -5,27 +5,18 @@ import (
 	"math/rand"
 )
 
-// PhantomWorld is what the phantom spawner reads of a dimension.
 type PhantomWorld interface {
 	SpawnWorld
-	// HasSkyLight is the dimension type's has_skylight: the overworld alone
-	// here.
 	HasSkyLight() bool
 }
 
-// PhantomPlayer is one player of the dimension as the phantom spawner reads
-// them.
 type PhantomPlayer struct {
-	X, Y, Z   float64
-	Spectator bool
-	// TimeSinceRest is the player's ticks since they last slept or died.
+	X, Y, Z       float64
+	Spectator     bool
 	TimeSinceRest int
-	// Effective is the local difficulty at the player, the
-	// DifficultyInstance's effective difficulty.
-	Effective float32
+	Effective     float32
 }
 
-// The spawner's numbers, vanilla PhantomSpawner's.
 const (
 	phantomRestThreshold = 72000
 	phantomIntervalMin   = 60
@@ -33,16 +24,10 @@ const (
 	phantomDarkEnough    = 5
 )
 
-// PhantomSpawner is the per-dimension insomnia spawner.
-// vanilla: PhantomSpawner
 type PhantomSpawner struct {
 	nextTick int
 }
 
-// Tick runs one tick of the spawner and hands each phantom it decides on to
-// spawn. The caller has checked spawn_mobs, spawn_monsters and
-// spawn_phantoms; a dimension with no players only counts down.
-// vanilla: PhantomSpawner.tick
 func (s *PhantomSpawner) Tick(w PhantomWorld, rng *rand.Rand, players []PhantomPlayer, spawn func(SpawnRequest)) {
 	s.nextTick--
 	if s.nextTick > 0 {
@@ -69,7 +54,6 @@ func (s *PhantomSpawner) Tick(w PhantomWorld, rng *rand.Rand, players []PhantomP
 		if rng.Intn(rest) < phantomRestThreshold {
 			continue
 		}
-		// The rolls run up, east, south.
 		sy := py + 20 + int32(rng.Intn(15))
 		sx := px - 10 + int32(rng.Intn(21))
 		sz := pz - 10 + int32(rng.Intn(21))

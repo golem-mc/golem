@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkPushCandidates2000 queries a tick's 2,000 zombies in a 64×64 pen.
 func BenchmarkPushCandidates2000(b *testing.B) {
 	const herd = 2000
 	rng := rand.New(rand.NewSource(2429))
@@ -29,8 +28,6 @@ func BenchmarkPushCandidates2000(b *testing.B) {
 	b.ReportMetric(float64(len(grid.cells)), "sparse-cells")
 }
 
-// BenchmarkPushCandidatesOversized queries the 2,000 zombies' pen with a
-// scale-16 slime far off in a sparse cell, which widens every query square.
 func BenchmarkPushCandidatesOversized(b *testing.B) {
 	const herd = 2000
 	rng := rand.New(rand.NewSource(2429))
@@ -55,8 +52,6 @@ func BenchmarkPushCandidatesOversized(b *testing.B) {
 	}
 }
 
-// BenchmarkPushGridBuild times building and resetting the push grid for 2,000
-// zombies in a 64×64 pen.
 func BenchmarkPushGridBuild(b *testing.B) {
 	const herd = 2000
 	rng := rand.New(rand.NewSource(2429))

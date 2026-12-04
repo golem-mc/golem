@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TrialSpawnerSettings is the numeric configuration of one trial spawner mode.
 type TrialSpawnerSettings struct {
 	SpawnRange                     int
 	TotalMobs                      float32
@@ -24,12 +23,10 @@ func trialSettingsKey(ominous bool) string {
 	return "normal_config"
 }
 
-// ReadTrialSpawnerSettings resolves inline or registry configurations with ticker defaults.
 func ReadTrialSpawnerSettings(tag nbt.Compound, ominous bool) TrialSpawnerSettings {
 	return trialSettingsOf(trialConfigTag(tag, trialSettingsKey(ominous)))
 }
 
-// Valid reports whether all numeric settings fit TrialSpawnerConfig.DIRECT_CODEC.
 func (s TrialSpawnerSettings) Valid() bool {
 	if s.SpawnRange < 1 || s.SpawnRange > 128 || s.TicksBetweenSpawn < 0 || int64(s.TicksBetweenSpawn) > math.MaxInt32 {
 		return false
@@ -42,8 +39,6 @@ func (s TrialSpawnerSettings) Valid() bool {
 	return true
 }
 
-// UpdateTrialSpawnerSettings replaces one mode's numeric fields without mutating shared tags.
-// A named config becomes an inline copy; runtime data and the other mode are untouched.
 func UpdateTrialSpawnerSettings(tag nbt.Compound, ominous bool, s TrialSpawnerSettings) {
 	if !s.Valid() {
 		return

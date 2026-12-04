@@ -2,8 +2,6 @@ package entity
 
 import "testing"
 
-// BenchmarkAmphibiousPath plans an axolotl-sized amphibious body across a
-// four-deep pool walled in stone.
 func BenchmarkAmphibiousPath(b *testing.B) {
 	stone := defaultState(b, "minecraft:stone")
 	water := defaultState(b, "minecraft:water")

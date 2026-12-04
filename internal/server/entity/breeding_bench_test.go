@@ -2,8 +2,6 @@ package entity
 
 import "testing"
 
-// BenchmarkMobsTickCourtingHerd ticks pairs of cows in love through the
-// shared animal tick and breed goal, re-arming their love every 120 ticks.
 func BenchmarkMobsTickCourtingHerd(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -40, -40, 40, 40, 63, defaultState(b, "minecraft:stone"))

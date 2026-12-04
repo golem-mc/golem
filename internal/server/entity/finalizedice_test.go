@@ -10,14 +10,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// regionDice is chunk (0, 0)'s WorldGenRegion random at level seed 0.
 func regionDice() levelgen.RandomSource {
 	return levelgen.NewXoroshiroNamedRandom(0, "minecraft:worldgen_region_random").At(0, 0, 0)
 }
 
-// TestRandomSpawnBonusSavesAndLoads holds the follow_range bonus through a
-// save and a load, for an animal's list and beside a zombie's own bonus,
-// without waking an attribute map, and checks it scales the follow range.
 func TestRandomSpawnBonusSavesAndLoads(t *testing.T) {
 	for _, kind := range []MobType{TypeCow, TypeZombie, TypeHorse} {
 		m := NewMob(kind, 1, 0.5, 64, 0.5, 1)
@@ -52,8 +48,6 @@ func TestRandomSpawnBonusSavesAndLoads(t *testing.T) {
 	}
 }
 
-// checkMobStep checks Mob.finalizeSpawn's follow-range triangle and
-// left-handed roll against want.
 func checkMobStep(t *testing.T, want levelgen.RandomSource, m *Mob) {
 	t.Helper()
 	bonus := followSpawnSpread * (want.NextDouble() - want.NextDouble())
@@ -65,8 +59,6 @@ func checkMobStep(t *testing.T, want levelgen.RandomSource, m *Mob) {
 	}
 }
 
-// soundVariantOf draws a sound variant of the named registry from want.
-// vanilla: VariantUtils.pickRandomSoundVariant
 func soundVariantOf(want levelgen.RandomSource, name string) string {
 	r, _ := registry.Get(name)
 	return r.Entries[want.NextIntN(int32(len(r.Entries)))]

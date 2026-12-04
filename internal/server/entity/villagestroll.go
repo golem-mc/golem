@@ -2,19 +2,15 @@ package entity
 
 import "math"
 
-// The village stroll's numbers.
-// vanilla: StrollThroughVillageGoal, Fox.registerGoals
 const (
-	foxVillageInterval = 200 // FoxStrollThroughVillageGoal(this, 32, 200)
-	villageStrollNear  = 6   // isCloseToVillage's sectionDistance
-	villageStrollXZ    = 15  // LandRandomPos.getPos(mob, 15, 7, ...)
+	foxVillageInterval = 200
+	villageStrollNear  = 6
+	villageStrollXZ    = 15
 	villageStrollY     = 7
-	villageStrollLeg   = 10.0 // the leg's length and the distance counted as arrived
-	villageSections    = 6    // ServerLevel.isCloseToVillage's cap
+	villageStrollLeg   = 10.0
+	villageSections    = 6
 )
 
-// inVillage is ServerLevel.isVillage at the feet: a village point of interest
-// within one section.
 func (m *Mob) inVillage() bool {
 	if m.Village == nil {
 		return false
@@ -23,14 +19,10 @@ func (m *Mob) inVillage() bool {
 	return m.Village.SectionsToVillage(c.X, c.Y, c.Z, 1) <= 1
 }
 
-// foxCanMove is Fox.FoxStrollThroughVillageGoal.canFoxMove.
 func (m *Mob) foxCanMove() bool {
 	return !m.Fox.Sleeping && !m.Fox.Sitting && !m.Fox.Defending && m.TargetID == 0
 }
 
-// strollThroughVillage is StrollThroughVillageGoal: by night near a village,
-// pick a spot that is closer to one and walk a leg toward it.
-// vanilla: StrollThroughVillageGoal
 type strollThroughVillage struct {
 	m        *Mob
 	interval int
@@ -65,9 +57,6 @@ func (g *strollThroughVillage) ShouldContinue(*tickView) bool {
 	return g.has && !g.m.navDone() && o.nav.end == g.wanted
 }
 
-// Tick walks a leg of ten blocks toward the spot, on the line through it that
-// runs 0.4 of the distance past it. The heightmap ignores leaves in vanilla
-// and counts them here.
 func (g *strollThroughVillage) Tick(t *tickView) {
 	m := g.m
 	if !g.has || !m.navDone() {

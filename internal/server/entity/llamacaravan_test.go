@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestLlamaJoinsALeashedCaravanAndLeavesWhenItBreaks: a llama falls in behind
-// a leashed llama, a third behind the second, and a lost lead lets go.
-// vanilla: LlamaFollowCaravanGoal.canUse, canContinueToUse
 func TestLlamaJoinsALeashedCaravanAndLeavesWhenItBreaks(t *testing.T) {
 	w := newTestWorld()
 	lead := NewMob(TypeLlama, 1, 0.5, 64, 0.5, 1)
@@ -43,9 +40,6 @@ func TestLlamaJoinsALeashedCaravanAndLeavesWhenItBreaks(t *testing.T) {
 	}
 }
 
-// TestCaravanGridMatchesHerdScan checks that the grid query picks the llama
-// to follow that the whole-herd scan does, over random herds with leashed
-// leads and caravans at the edge of the reach.
 func TestCaravanGridMatchesHerdScan(t *testing.T) {
 	w := newTestWorld()
 	rng := rand.New(rand.NewSource(34))
@@ -66,8 +60,7 @@ func TestCaravanGridMatchesHerdScan(t *testing.T) {
 			}
 			herd = append(herd, m)
 		}
-		// Chain a few llamas behind leashed ones, so some candidates are
-		// caravan tails and some are already followed.
+		// Form chains so the scan sees tails and already-followed llamas.
 		for i, m := range herd[1:] {
 			ahead := herd[i]
 			if IsLlama(m.Type) && IsLlama(ahead.Type) && (ahead.leashed() || ahead.inCaravan()) && ahead.Horse.tail == nil && rng.Intn(2) == 0 {
@@ -105,15 +98,11 @@ func TestCaravanGridMatchesHerdScan(t *testing.T) {
 	}
 }
 
-// TestLlamaCaravanSearchInALargeHerdMatchesTheWholeHerd: past the size at
-// which the search asks the push grid, each llama picks the same head as a
-// scan of the whole herd would.
 func TestLlamaCaravanSearchInALargeHerdMatchesTheWholeHerd(t *testing.T) {
 	const herd = 200
 	build := func() []*Mob {
 		mobs := make([]*Mob, herd)
 		for i := range mobs {
-			// A 20x10 lattice 3 blocks apart, the leashed leads in one column.
 			mobs[i] = NewMob(TypeLlama, int32(i+1), float64(i%20)*3+0.5, 64+float64(i%3), float64(i/20)*3+0.5, int64(i))
 			if i%20 == 0 {
 				mobs[i].LeashHolderID = 999
@@ -155,10 +144,6 @@ func TestLlamaCaravanSearchInALargeHerdMatchesTheWholeHerd(t *testing.T) {
 	}
 }
 
-// TestCaravanSearchStaysInTheEntitySectionWindow: a scaled lead whose box
-// reaches the search window but whose position is filed in a section the
-// window misses is not joined, in the herd scan and the grid alike.
-// vanilla: LlamaFollowCaravanGoal.canUse, EntitySectionStorage.forEachAccessibleNonEmptySection
 func TestCaravanSearchStaysInTheEntitySectionWindow(t *testing.T) {
 	w := newTestWorld()
 	for _, grid := range []bool{false, true} {
@@ -170,8 +155,6 @@ func TestCaravanSearchStaysInTheEntitySectionWindow(t *testing.T) {
 		follower := NewMob(TypeLlama, 2, 146.5, 64, 159.5, 2)
 		herd = append(herd, lead, follower)
 		for i := range 64 {
-			// The grid case fills the candidate list past the grid's
-			// threshold with leashed llamas far from the follower.
 			if grid {
 				far := NewMob(TypeLlama, int32(10+i), 1000.5+float64(i)*20, 64, 0.5, int64(i))
 				far.LeashHolderID = 99
@@ -199,9 +182,6 @@ func TestCaravanSearchStaysInTheEntitySectionWindow(t *testing.T) {
 	}
 }
 
-// TestCaravanSearchReachesTheSectionBelow: the window reaches 4 blocks below
-// the query box, so a tall lead filed in the section under it is found.
-// vanilla: EntitySectionStorage.forEachAccessibleNonEmptySection
 func TestCaravanSearchReachesTheSectionBelow(t *testing.T) {
 	w := newTestWorld()
 	lead := NewMob(TypeLlama, 1, 156.5, 63, 159.5, 1)
@@ -215,10 +195,6 @@ func TestCaravanSearchReachesTheSectionBelow(t *testing.T) {
 	}
 }
 
-// TestCaravanGridFindsAScaledLeadAcrossCells: the grid's reach counts the
-// scale attribute, so a scale-12 lead whose box overlaps the window is found
-// with the list forced onto the grid.
-// vanilla: LlamaFollowCaravanGoal.canUse
 func TestCaravanGridFindsAScaledLeadAcrossCells(t *testing.T) {
 	lead := NewMob(TypeLlama, 1, 164.1, 64, 159.5, 1)
 	lead.LeashHolderID = 99
@@ -242,16 +218,11 @@ func TestCaravanGridFindsAScaledLeadAcrossCells(t *testing.T) {
 	if !(&caravanGoal{m: follower, speed: llamaCaravanSpeed}).CanStart(view) || follower.Horse.head != lead {
 		t.Fatal("the search missed the scale-12 lead overlapping the search window")
 	}
-	// A whole-herd scan can find the same lead without visiting the grid.
 	if scanned != 2 {
 		t.Errorf("the grid visited %d entries, want only the follower and nearby lead", scanned)
 	}
 }
 
-// TestPushIgnoresAScaledBodyFiledInTheNextSection: a scale-16 cow whose box
-// overlaps an ordinary one is neither pushed nor counted when its position is
-// filed outside the sections the ordinary cow's box touches, grid or not.
-// vanilla: LivingEntity.pushEntities, EntitySectionStorage.forEachAccessibleNonEmptySection
 func TestPushIgnoresAScaledBodyFiledInTheNextSection(t *testing.T) {
 	w := newTestWorld()
 	for _, x := range []float64{146, 142} {
@@ -267,17 +238,12 @@ func TestPushIgnoresAScaledBodyFiledInTheNextSection(t *testing.T) {
 		}
 		cow.pushStep(w, nil, herd, nil)
 		g.release()
-		// x=146 is section 9, the cow's box reaches section 8 only.
 		if pushed := cow.VX != 0; pushed != (x == 142) {
 			t.Errorf("giant at x=%v: cow pushed=%v", x, pushed)
 		}
 	}
 }
 
-// TestGatherSkipsEmptyCellsOfAWideQuery: a scale-16 slime far off widens every
-// query, and the sparse grid still hands out the same candidates in the same
-// order as a full scan.
-// vanilla: EntitySectionStorage.forEachAccessibleNonEmptySection
 func TestGatherSkipsEmptyCellsOfAWideQuery(t *testing.T) {
 	herd := make([]*Mob, 0, 41)
 	for i := range 40 {

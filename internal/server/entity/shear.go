@@ -7,17 +7,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// ShearedEquipment is a piece shears took off a mob.
 type ShearedEquipment struct {
-	Stack protocol.ItemStack
-	// Sound is the equippable's shearing_sound.
-	Sound protocol.SoundHolder
-	// DropOffset is the offset from the mob's feet in world axes.
+	Stack      protocol.ItemStack
+	Sound      protocol.SoundHolder
 	DropOffset [3]float64
 }
 
-// ShearEquipment removes the first eligible stack in equipment slot order.
-// vanilla: Mob.canShearEquipment, Mob.attemptToShearEquipment
 func (m *Mob) ShearEquipment(clicker uuid.UUID, creative bool) (ShearedEquipment, bool) {
 	if !m.Alive() {
 		return ShearedEquipment{}, false

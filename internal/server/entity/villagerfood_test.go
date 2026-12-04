@@ -19,7 +19,6 @@ func TestAVillagerEatsUntilFullThenSpendsTwelve(t *testing.T) {
 		t.Fatal("22 food points cannot breed")
 	}
 	m.eatAndDigest()
-	// 2 carrots and 3 bread reach 14; 12 is spent.
 	if m.FoodLevel != 2 || !m.barter.Inventory[0].Empty() || m.barter.Inventory[1].Count != 2 {
 		t.Errorf("food level %d, inventory %v; want 2 and two bread", m.FoodLevel, m.barter.Inventory[:2])
 	}
@@ -50,7 +49,6 @@ func TestVillagersBreedOnlyWithAFreeBedForTheChild(t *testing.T) {
 	if len(tv.events) != 1 || tv.events[0].Kind != MobBred || a.BabyAge != villagerParentAge || b.BabyAge != villagerParentAge {
 		t.Fatalf("events %v, ages %d %d; want a birth", tv.events, a.BabyAge, b.BabyAge)
 	}
-	// The bed is the unborn child's until it spawns.
 	tv = &tickView{w: w, others: []*Mob{a, b, d}}
 	c.giveBirth(tv, d)
 	if len(tv.events) != 2 || tv.events[0].Status != protocol.EntityStatusVillagerAngry || c.BabyAge != 0 {

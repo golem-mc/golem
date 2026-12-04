@@ -4,8 +4,6 @@ import (
 	"testing"
 )
 
-// TestASleepingFoxSnores: a sleeping fox's ambient sound is its sleep sound.
-// vanilla: Fox.getAmbientSound
 func TestASleepingFoxSnores(t *testing.T) {
 	fox := NewMob(TypeFox, 1, 0, 64, 0, 1)
 	if got := fox.Sounds().Ambient.Name(); got != "minecraft:entity.fox.ambient" {
@@ -17,9 +15,6 @@ func TestASleepingFoxSnores(t *testing.T) {
 	}
 }
 
-// TestAFoxStrollsTowardAVillageAtNight: near a village at night the stroll
-// starts, and does not with no village near.
-// vanilla: StrollThroughVillageGoal.canUse
 func TestAFoxStrollsTowardAVillageAtNight(t *testing.T) {
 	w := newTestWorld()
 	stone := defaultState(t, "minecraft:stone")
@@ -36,7 +31,6 @@ func TestAFoxStrollsTowardAVillageAtNight(t *testing.T) {
 		t.Fatal("started by day")
 	}
 	w.bright = false
-	// A pick lands on the one floor layer about one time in fifteen.
 	started := false
 	for range 100 {
 		if started = g.CanStart(&tickView{w: w}); started {

@@ -2,7 +2,6 @@ package entity
 
 import "testing"
 
-// BenchmarkMinecartFallStep measures falling air/fluid ticks and a grounded dry tick.
 func BenchmarkMinecartFallStep(b *testing.B) {
 	for _, tc := range []struct {
 		name        string
@@ -25,7 +24,7 @@ func BenchmarkMinecartFallStep(b *testing.B) {
 				w.set(0, 69, 0, defaultState(b, "minecraft:stone"))
 			}
 			m := NewMinecart(1, .5, tc.y, .5)
-			// Keep the lava case alive so every iteration measures a full tick.
+			// Keep the lava case alive so each iteration measures a full tick.
 			m.Invulnerable = true
 			b.ReportAllocs()
 			for b.Loop() {

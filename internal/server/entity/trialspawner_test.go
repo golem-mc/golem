@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: SpawnPlacements.checkSpawnRules, EntitySpawnReason.ignoresLightRequirements
 func TestTrialSpawnerAllowsPlacementPredicates(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -60,10 +59,6 @@ func BenchmarkTrialSpawnerAllows(b *testing.B) {
 	}
 }
 
-// TestOverrideTrialEntityResetsAndConfigures: a spawn egg's override clears
-// the saved data and makes both configs spawn the one mob, keeping the other
-// config fields.
-// vanilla: TrialSpawner.overrideEntityToSpawn
 func TestOverrideTrialEntityResetsAndConfigures(t *testing.T) {
 	t.Parallel()
 	stored := nbt.Compound{

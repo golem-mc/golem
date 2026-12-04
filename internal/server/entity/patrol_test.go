@@ -125,7 +125,6 @@ func TestPatrolGoalCompanionsAndFailure(t *testing.T) {
 			}
 			leader.Patrolling = true
 			follower.raidWalk.view.Active = false
-			// A wall-filled world cannot produce a path; retry only after 200 ticks.
 			blocked := newSpawnTestWorld()
 			blocked.allStone = true
 			blocked.stoneState, _ = registry.FindState("minecraft:stone", nil)

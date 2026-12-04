@@ -2,10 +2,6 @@ package entity
 
 import "testing"
 
-// TestMoveWithoutVerticalMotionClearsGround verifies that a grounded mob
-// moving sideways with zero vertical motion is airborne after the move, and
-// that a spawn's first tick keeps the flag.
-// vanilla: Entity.move setOnGroundWithMovement
 func TestMoveWithoutVerticalMotionClearsGround(t *testing.T) {
 	for _, tc := range []struct {
 		age  int

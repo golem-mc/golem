@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// sulfurProfile is what the absorbed block's matching archetypes add up to.
-// vanilla: SulfurCube.collectEquipmentChanges
 type sulfurProfile struct {
 	knockbackResist, explosionResist, bounciness float64
 	friction, drag                               float64
@@ -21,17 +19,12 @@ type sulfurProfile struct {
 	pushThreshold, pushCooldown                  float32
 }
 
-// sulfurDefaultProfile is SulfurCube's state with no block: the regular
-// archetype's sounds and DEFAULT_KNOCKBACK_MODIFIERS.
 var sulfurDefaultProfile = sulfurProfile{
 	friction: 1, drag: 1, kbHorizontal: 0.33, kbVertical: 0.06,
 	hitSound: registry.SoundEntitySulfurCubeRegularHit, pushSound: registry.SoundEntitySulfurCubeRegularPush,
 	pushThreshold: 0.2, pushCooldown: 0.5,
 }
 
-// sulfurMatches lists the archetypes whose items hold the item, in registry
-// order.
-// vanilla: SulfurCube.matchingArchetypes
 func sulfurMatches(item int32, fn func(a *registry.SulfurArchetype)) {
 	list := registry.SulfurArchetypes()
 	for i := range list {
@@ -41,7 +34,6 @@ func sulfurMatches(item int32, fn func(a *registry.SulfurArchetype)) {
 	}
 }
 
-// sulfurProf is the profile of the cube's absorbed block, cached per item.
 func (m *Mob) sulfurProf() *sulfurProfile {
 	key := int32(0)
 	if m.SulfurCubeFilled() {
@@ -76,8 +68,6 @@ func (m *Mob) sulfurProf() *sulfurProfile {
 	return &p
 }
 
-// addModifier folds the archetype modifiers the cube's physics reads into the
-// profile; the rest only reach the attribute map.
 func (p *sulfurProfile) addModifier(m registry.SulfurModifier) {
 	switch {
 	case m.Operation == registry.AttributeAddValue && m.Attribute == registry.AttributeKnockbackResistance:
@@ -93,9 +83,6 @@ func (p *sulfurProfile) addModifier(m registry.SulfurModifier) {
 	}
 }
 
-// sulfurFloat lifts a floating cube holding a buoyant block toward the
-// surface of the fluid it is in.
-// vanilla: SulfurCube.travelInFluid
 func (m *Mob) sulfurFloat() {
 	if !m.SulfurCubeFilled() || !m.sulfurProf().buoyant {
 		return
@@ -110,9 +97,6 @@ func (m *Mob) sulfurFloat() {
 	}
 }
 
-// syncSulfurModifiers puts the matching archetypes' modifiers on the map and
-// takes the previous block's off, when the block or the map changed.
-// vanilla: SulfurCube.collectEquipmentChanges
 func (m *Mob) syncSulfurModifiers(a *player.Attributes) {
 	key := int32(0)
 	if m.SulfurCubeFilled() {
@@ -137,12 +121,8 @@ func (m *Mob) syncSulfurModifiers(a *player.Attributes) {
 	})
 }
 
-// ExplosionKnockbackResistance is the share of a blast's push the body
-// shrugs off: its attribute map's (gear's without one), and a cube's archetype.
-// vanilla: Attributes.EXPLOSION_KNOCKBACK_RESISTANCE
 func (m *Mob) ExplosionKnockbackResistance() float64 {
 	if m.attrs != nil {
-		// The map carries the worn pieces' modifiers and a cube's archetype.
 		return math.Max(0, math.Min(1, m.attrs.Value(rules.ExplosionKnockbackResistanceAttribute)))
 	}
 	v := rules.EquipmentAttributeValue(m.EnchEquipment(), rules.ExplosionKnockbackResistanceAttribute)

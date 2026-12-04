@@ -2,7 +2,6 @@ package entity
 
 import "testing"
 
-// BenchmarkMobsTickPolarBears includes idle scans and hunts of stationary foxes.
 func BenchmarkMobsTickPolarBears(b *testing.B) {
 	for _, scene := range []string{"idle", "foxes", "unreachable"} {
 		b.Run(scene, func(b *testing.B) {

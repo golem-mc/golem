@@ -2,10 +2,6 @@ package entity
 
 import "testing"
 
-// TestABlazeRisesTowardATargetAboveItsHeightOffset: a target whose eyes are
-// above the blaze's eyes plus the allowed offset lifts the blaze toward 0.3
-// a tick; a target below it does not.
-// vanilla: Blaze.customServerAiStep
 func TestABlazeRisesTowardATargetAboveItsHeightOffset(t *testing.T) {
 	for _, tc := range []struct {
 		name    string

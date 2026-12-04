@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkMobsTickZombieSiege steps a siege-sized crowd of night zombies
-// near a village, so every tick polls moveThroughVillage.CanStart.
 func BenchmarkMobsTickZombieSiege(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -40, -40, 40, 40, 63, defaultState(b, "minecraft:stone"))

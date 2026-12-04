@@ -2,7 +2,6 @@ package entity
 
 import "testing"
 
-// BenchmarkPiglinCelebration rolls a herd's dance decisions for a hoglin kill.
 func BenchmarkPiglinCelebration(b *testing.B) {
 	var piglins [32]*Mob
 	for i := range piglins {

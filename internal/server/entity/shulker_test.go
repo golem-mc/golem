@@ -4,7 +4,6 @@ import (
 	"testing"
 )
 
-// shulkerFloor is a stone slab at y 63 with air above.
 func shulkerFloor(t *testing.T) testWorld {
 	t.Helper()
 	w := newTestWorld()
@@ -18,12 +17,9 @@ func shulkerFloor(t *testing.T) testWorld {
 	return w
 }
 
-// shulkerPlayer stands five blocks from the shulker.
 var shulkerPlayer = []Player{{X: 5.5, Y: 64, Z: 0.5, EntityID: 7, Huntable: true}}
 
-// openedShulker ticks a shulker until its attack goal has opened the shell
-// fully. A glance at the player may shut it again, so the shell is read at
-// the moment it opens.
+// Read the opening on the same tick because a later glance can close the shell.
 func openedShulker(t *testing.T, w testWorld) *Mob {
 	t.Helper()
 	m := NewMob(TypeShulker, 1, 0.2, 64, 0.9, 3)
@@ -37,9 +33,6 @@ func openedShulker(t *testing.T, w testWorld) *Mob {
 	return nil
 }
 
-// TestAClosedShulkerTurnsArrowsAndWearsArmor: only a shell that has been
-// shut is armoured (20) and arrow-proof; an open one takes arrows.
-// vanilla: Shulker.setRawPeekAmount, Shulker.hurtServer
 func TestAClosedShulkerTurnsArrowsAndWearsArmor(t *testing.T) {
 	w := shulkerFloor(t)
 	m := openedShulker(t, w)
@@ -62,8 +55,7 @@ func TestAClosedShulkerTurnsArrowsAndWearsArmor(t *testing.T) {
 	if got := m.armoured(10); got >= 10 {
 		t.Errorf("a shut shell takes 10 as %v, want less", got)
 	}
-	// The window of the first arrow is over, so only the shell turns the
-	// second.
+	// Wait out the first hit's damage window to isolate the shell's deflection.
 	m.InvulnTicks = 0
 	health := m.Health
 	if hurt := m.HurtByArrow(2, 1, 0, 0, HurtSource{ID: 9, Living: true, Player: true}); hurt.Accepted || m.Health != health {
@@ -71,10 +63,6 @@ func TestAClosedShulkerTurnsArrowsAndWearsArmor(t *testing.T) {
 	}
 }
 
-// TestAStruckShulkerAlertsShulkersButIgnoresShulkerBlows: neighbours of its
-// kind are sent after the attacker, and a blow from a shulker is not
-// answered.
-// vanilla: Shulker.registerGoals, HurtByTargetGoal.alertOthers
 func TestAStruckShulkerAlertsShulkersButIgnoresShulkerBlows(t *testing.T) {
 	w := shulkerFloor(t)
 	shooter := NewMob(TypeSkeleton, 2, 9.5, 64, 0.5, 3)
@@ -99,10 +87,6 @@ func TestAStruckShulkerAlertsShulkersButIgnoresShulkerBlows(t *testing.T) {
 	}
 }
 
-// TestAShulkerWhoseFloorVanishesMovesToAnotherFace: the cell keeps a wall to
-// cling to, so the face changes and the body stays; with nothing around it,
-// it teleports within eight blocks.
-// vanilla: Shulker.findNewAttachment
 func TestAShulkerWhoseFloorVanishesMovesToAnotherFace(t *testing.T) {
 	w := shulkerFloor(t)
 	stone := defaultState(t, "minecraft:stone")
@@ -115,7 +99,6 @@ func TestAShulkerWhoseFloorVanishesMovesToAnotherFace(t *testing.T) {
 		t.Errorf("face %d at %v,%v, want east at 0.5,64", m.ShulkerFace(), m.X, m.Y)
 	}
 	w.set(1, 64, 0, 0)
-	// Each try picks five cells and most hang in the air.
 	for range 60 {
 		m.Tick(w, nil)
 	}

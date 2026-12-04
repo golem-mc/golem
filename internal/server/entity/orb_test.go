@@ -5,16 +5,6 @@ import (
 	"testing"
 )
 
-// The orb simulation as ordinary unit tests, driving the step over the same
-// plain world the item tests use. The black-box tests in internal/server/ remain the
-// proof of the orb's whole life; these are the cheap checks of the fluid and
-// burn behaviour the vanilla tick gives it.
-
-// TestAnOrbInDeepWaterRisesOnVanillasDrift sinks an orb to the bottom of a
-// two-deep pool and steps it: the eye is in the water, so the drift carries
-// it upward at the pace the vanilla recurrence gives, checked exactly for
-// the first three ticks — the rise applied to the whole velocity, not the
-// drag-shrunk one — and by the surface for the float.
 func TestAnOrbInDeepWaterRisesOnVanillasDrift(t *testing.T) {
 	stone := defaultState(t, "minecraft:stone")
 	water := defaultState(t, "minecraft:water")
@@ -32,9 +22,6 @@ func TestAnOrbInDeepWaterRisesOnVanillasDrift(t *testing.T) {
 	if !closeEnough(o.Y, 63+fluidRise) {
 		t.Errorf("y after one tick in water = %v, want %v (carried by the rise)", o.Y, 63+fluidRise)
 	}
-	// The second and third ticks of the recurrence, written out: the rise
-	// adds to the whole of the velocity the drag left, which is what the
-	// vanilla drift is and what a drag-first reading is not.
 	vyTwo := (fluidRise + fluidRise*orbAirDrag) * orbAirDrag
 	o.Step(w, nil, nil)
 	if !closeEnough(o.VY, vyTwo) {
@@ -58,10 +45,6 @@ func TestAnOrbInDeepWaterRisesOnVanillasDrift(t *testing.T) {
 	}
 }
 
-// TestAnOrbInLavaBouncesUpAndBurnsUp drops an orb into a pool of lava: the
-// fluid at its feet throws it upward on the vanilla bounce, the lava hurts
-// it four points a tick, and the five it is given are spent by the second —
-// each hurt playing the burn sound the vanilla orb asks for.
 func TestAnOrbInLavaBouncesUpAndBurnsUp(t *testing.T) {
 	stone := defaultState(t, "minecraft:stone")
 	lava := defaultState(t, "minecraft:lava")
@@ -116,9 +99,6 @@ func TestAnOrbInLavaBouncesUpAndBurnsUp(t *testing.T) {
 	}
 }
 
-// TestAnOrbFollowsByFeetDistance puts a player 7.98 blocks aside with the feet
-// 0.7 below the orb: the feet are out of the eight blocks though the middle
-// height (0.81 up) is within, and the follow measures the feet.
 func TestAnOrbFollowsByFeetDistance(t *testing.T) {
 	players := []OrbPlayer{{X: 7.98, Y: 63.3, Z: 0, EntityID: 1}}
 	o := NewOrb(7, 0, 64, 0, 0, 0, 0, 3, 1)

@@ -29,8 +29,6 @@ type copperGolemAirWorld struct{ spawnTestWorld }
 
 func (copperGolemAirWorld) IsAirAt(x, y, z int32) bool { return true }
 
-// stepToStatue steps an oxidized golem until it turns and returns the events
-// of that step.
 func stepToStatue(t *testing.T, m *Mob) []MobEvent {
 	t.Helper()
 	m.SetCopperWeather(CopperOxidized)
@@ -53,8 +51,8 @@ func TestACopperGolemTurningIntoAStatueDropsItsHandAndAntenna(t *testing.T) {
 	cobble := protocol.ItemStack{ItemID: int32(registry.ItemCobblestone), Count: 7}
 	poppy := protocol.ItemStack{ItemID: int32(registry.ItemPoppy), Count: 1}
 	m.MainHand, m.Antenna = cobble, poppy
-	m.DropChances[0] = guaranteedDropChance   // transport's guaranteed drop
-	m.SaddleDropChance = guaranteedDropChance // iron golem gift's guaranteed drop
+	m.DropChances[0] = guaranteedDropChance
+	m.SaddleDropChance = guaranteedDropChance
 	events := stepToStatue(t, m)
 	if len(events) != 3 || events[2].Kind != MobTurnedToStatue {
 		t.Fatalf("events = %v, want two drops then the statue", events)

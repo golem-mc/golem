@@ -9,17 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The mob's status effects as ordinary unit tests: the doors the immunity
-// checks stand at, the bite a due poison tick takes, and the instant pair
-// the undead take the other way round. The proof of them on the wire is
-// the black-box tests in internal/server/*_test.go; these run the body's own step.
-
-// TestAMobRefusesTheEffectsItsTypeRefuses checks AddEffect against the
-// tags: a cow takes what it is given, the zombie keeps neither poison nor
-// regeneration, the spider and the cave spider keep no poison, and each
-// still takes the instant pair.
-// vanilla: LivingEntity.canBeAffected, Spider.canBeAffected,
-// EntityTypeTags.IGNORES_POISON_AND_REGEN
 func TestAMobRefusesTheEffectsItsTypeRefuses(t *testing.T) {
 	poison := registry.MustMobEffect("minecraft:poison")
 	for _, id := range []int32{poison, registry.MustMobEffect("minecraft:regeneration")} {
@@ -46,20 +35,11 @@ func TestAMobRefusesTheEffectsItsTypeRefuses(t *testing.T) {
 	}
 }
 
-// TestPoisonBitesAMobEveryTwentyFifthTick runs a poisoned cow's own step,
-// one tick at a time: a heart on the first tick, none for the next
-// twenty-four, one again on the twenty-sixth, each told as a hurt of magic
-// with nobody behind it, and nothing once the body is down to the single
-// heart the poison leaves it at.
-// vanilla: PoisonMobEffect.applyEffectTick, ShouldApplyEffectTickThisTick
 func TestPoisonBitesAMobEveryTwentyFifthTick(t *testing.T) {
 	cow := NewMob(TypeCow, 1, 0, 0, 0, 1)
 	if _, ok := cow.AddEffect(effect.New(registry.MustMobEffect("minecraft:poison"), 200, 0, false, true, true)); !ok {
 		t.Fatal("the cow refused its poison")
 	}
-	// The invulnerability window a bite opens is the plain hurt path's,
-	// and its countdown is the whole tick's; the step here steps over
-	// it by hand, one tick at a time.
 	var total float64
 	for tick := range 26 {
 		if cow.InvulnTicks > 0 {
@@ -91,11 +71,6 @@ func TestPoisonBitesAMobEveryTwentyFifthTick(t *testing.T) {
 	}
 }
 
-// TestTheInstantPairTheUndeadWay checks a zombie's own step against the
-// inverted-healing-and-harm tag: the health it is given takes six off it,
-// and the harm II gives eight back, capped at its twenty. Both bites
-// land as magic, and each effect is spent with its tick.
-// vanilla: HealOrHarmMobEffect.applyEffectTick, INVERTED_HEALING_AND_HARM
 func TestTheInstantPairTheUndeadWay(t *testing.T) {
 	zombie := NewMob(TypeZombie, 1, 0, 0, 0, 1)
 	health := registry.MustMobEffect("minecraft:instant_health")
@@ -130,8 +105,6 @@ func TestTheInstantPairTheUndeadWay(t *testing.T) {
 	}
 }
 
-// TestMovementAndDamageEffectsScaleAMob checks the pace and the blow of a
-// zombie under speed, slowness, strength and weakness.
 func TestMovementAndDamageEffectsScaleAMob(t *testing.T) {
 	give := func(z *Mob, name string, amp int32) {
 		z.AddEffect(effect.New(registry.MustMobEffect("minecraft:"+name), 1000, amp, false, true, true))
@@ -156,18 +129,12 @@ func TestMovementAndDamageEffectsScaleAMob(t *testing.T) {
 		for n, amp := range tc.effects {
 			give(z, n, amp)
 		}
-		// The pace comes off the map, whose modifiers are float32 amounts.
 		if math.Abs(z.pace()-tc.pace) > 1e-7 || !closeEnough(z.attackDamage(), tc.hit) {
 			t.Errorf("%s: pace %v damage %v, want %v and %v", tc.name, z.pace(), z.attackDamage(), tc.pace, tc.hit)
 		}
 	}
 }
 
-// TestAbsorptionSpendsBeforeHealthAndEndsWithTheEffect checks a zombie with
-// Absorption II: eight extra hearts, a five-point hurt leaving health alone
-// and three hearts, a bigger one spilling into health, and the extra hearts
-// going with the effect.
-// vanilla: AbsorptionMobEffect.onEffectStarted, LivingEntity.actuallyHurt
 func TestAbsorptionSpendsBeforeHealthAndEndsWithTheEffect(t *testing.T) {
 	absorption := registry.MustMobEffect("minecraft:absorption")
 	zombie := NewMob(TypeZombie, 1, 0, 0, 0, 1)

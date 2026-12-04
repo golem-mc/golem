@@ -13,70 +13,47 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Vault states, the values of the block's vault_state.
-// vanilla: VaultState
 const (
 	VaultInactive  = "inactive"
 	VaultActive    = "active"
 	VaultUnlocking = "unlocking"
 	VaultEjecting  = "ejecting"
 
-	// vaultUnlockingDelay is the ticks the unlocking state lasts.
-	vaultUnlockingDelay = 14
-	// vaultDisplayCycle is the ticks between two display item draws while active.
-	vaultDisplayCycle = 20
-	// vaultPeriod is the pause after a player scan and after each ejection.
-	vaultPeriod = 20
-	// vaultInsertFailBuffer is the ticks between two insert-fail sounds.
+	vaultUnlockingDelay   = 14
+	vaultDisplayCycle     = 20
+	vaultPeriod           = 20
 	vaultInsertFailBuffer = 15
-	// vaultMaxRewarded is how many rewarded players a vault remembers.
-	vaultMaxRewarded = 128
+	vaultMaxRewarded      = 128
 
 	defaultVaultLoot         = "minecraft:chests/trial_chambers/reward"
 	defaultVaultActivation   = 4.0
 	defaultVaultDeactivation = 4.5
 )
 
-// Level events a vault broadcasts.
-// vanilla: LevelEvent.ANIMATION_VAULT_ACTIVATE, ..._DEACTIVATE, ..._EJECT_ITEM
 const (
 	VaultEventActivate   = 3015
 	VaultEventDeactivate = 3016
 	VaultEventEject      = 3017
 )
 
-// VaultHost is what a vault's tick and key use need of the server around it.
 type VaultHost interface {
-	// GameTime is the dimension's game time.
 	GameTime() int64
 	Rand() *rand.Rand
-	// Players are the players of the vault's dimension.
 	Players() []TrialPlayer
-	// Loot rolls a loot table, nil for an unknown table.
 	Loot(table string) []protocol.ItemStack
-	// RewardLoot is Loot for the player inserting key: rolled with their
-	// luck, their body as THIS and key as the tool.
 	RewardLoot(table string, key protocol.ItemStack) []protocol.ItemStack
-	// DropItem lays an item entity with a velocity, subject to the usual
-	// pickup delay.
 	DropItem(stack protocol.ItemStack, x, y, z, vx, vy, vz float64)
 	LevelEvent(event, x, y, z, data int32)
-	// Sound plays a block-category sound at the centre of the block.
 	Sound(sound registry.Sound, x, y, z int32, volume, pitch float32)
-	// SetState moves the vault block to a vault_state.
 	SetState(state string)
 }
 
-// Vault is one vault's configuration and saved data, read from its block
-// entity compound.
-// vanilla: VaultConfig, VaultServerData, VaultSharedData
 type Vault struct {
 	lootTable    string
 	activation   float64
 	deactivation float64
-	// key is the key item, empty for a vault that takes none.
-	key      protocol.ItemStack
-	override string
+	key          protocol.ItemStack
+	override     string
 
 	rewarded       []uuid.UUID
 	resumesAt      int64
@@ -87,19 +64,12 @@ type Vault struct {
 	connected      []uuid.UUID
 	particlesRange float64
 
-	// LastInsertFail is the game time of the last insert-fail sound; the
-	// vanilla block entity keeps it in memory only.
 	LastInsertFail int64
 
-	// Dirty is set when the saved form changed.
-	Dirty bool
-	// SharedDirty is set when the update tag the clients hold changed.
+	Dirty       bool
 	SharedDirty bool
 }
 
-// ParseVault reads the config, the server data and the shared data. A config
-// whose activation range exceeds its deactivation range reads as the default.
-// vanilla: VaultBlockEntity.loadAdditional, VaultConfig.validate
 func ParseVault(tag nbt.Compound) *Vault {
 	v := &Vault{particlesRange: defaultVaultDeactivation}
 	v.setDefaultConfig()
@@ -151,7 +121,6 @@ func (v *Vault) readConfig(cfg nbt.Compound) {
 	}
 }
 
-// vaultStack reads a stack stored under key, empty when absent or unreadable.
 func vaultStack(tag nbt.Compound, key string) protocol.ItemStack {
 	entry, ok := nbt.Get[nbt.Compound](tag, key)
 	if !ok {
@@ -177,9 +146,7 @@ func vaultStacks(tag nbt.Compound, key string) []protocol.ItemStack {
 	return out
 }
 
-// Store returns the compound with the server data and the shared data written
-// over it. The input is not modified: the world hands the same map to readers.
-// vanilla: VaultServerData.CODEC, VaultSharedData.CODEC
+// Leave the input compound intact because the world shares it with other readers.
 func (v *Vault) Store(tag nbt.Compound) nbt.Compound {
 	out := make(nbt.Compound, len(tag)+2)
 	maps.Copy(out, tag)
@@ -220,9 +187,6 @@ func vaultSharedTag(v *Vault) nbt.Compound {
 	return shared
 }
 
-// VaultIdle reports whether a tick of the vault would change nothing, read off
-// the saved compound: between two scans an inactive vault does nothing, and an
-// active one only redraws its display item every twenty ticks.
 func VaultIdle(tag nbt.Compound, state string, now int64) bool {
 	data, _ := nbt.Get[nbt.Compound](tag, "server_data")
 	resumes, _ := nbt.LongValue(data["state_updating_resumes_at"])
@@ -232,9 +196,6 @@ func VaultIdle(tag nbt.Compound, state string, now int64) bool {
 	return state != VaultActive || now%vaultDisplayCycle != 0
 }
 
-// Tick runs one tick of the vault and answers the state its block should be
-// in afterwards; the host has been told to move there when it changed.
-// vanilla: VaultBlockEntity.Server.tick
 func (v *Vault) Tick(h VaultHost, x, y, z int32, state string, ominous bool) string {
 	now := h.GameTime()
 	if now%vaultDisplayCycle == 0 && state == VaultActive {
@@ -251,9 +212,6 @@ func (v *Vault) Tick(h VaultHost, x, y, z int32, state string, ominous bool) str
 	return next
 }
 
-// TryInsertKey is the key use on an active vault. It answers how many items
-// of the held stack the use spent.
-// vanilla: VaultBlockEntity.Server.tryInsertKey
 func (v *Vault) TryInsertKey(h VaultHost, x, y, z int32, state string, ominous bool, player uuid.UUID, held protocol.ItemStack) int32 {
 	if !v.canEject(state) {
 		return 0
@@ -318,9 +276,6 @@ func (v *Vault) setDisplay(stack protocol.ItemStack) {
 	v.SharedDirty = true
 }
 
-// cycleDisplay draws the display item from the loot table, a random one of a
-// roll's results.
-// vanilla: VaultBlockEntity.Server.cycleDisplayItemFromLootTable
 func (v *Vault) cycleDisplay(h VaultHost, state string) {
 	if !v.canEject(state) {
 		v.setDisplay(protocol.ItemStack{})
@@ -338,7 +293,6 @@ func (v *Vault) cycleDisplay(h VaultHost, state string) {
 	v.setDisplay(results[h.Rand().Intn(len(results))])
 }
 
-// tickAndGetNext is VaultState.tickAndGetNext.
 func (v *Vault) tickAndGetNext(h VaultHost, x, y, z int32, state string) string {
 	now := h.GameTime()
 	switch state {
@@ -368,9 +322,6 @@ func (v *Vault) tickAndGetNext(h VaultHost, x, y, z int32, state string) string 
 	return VaultEjecting
 }
 
-// ejectionProgress is how far through its items the ejection is, 1 for the
-// last one, which sets the pitch of the sound.
-// vanilla: VaultServerData.ejectionProgress
 func (v *Vault) ejectionProgress() float32 {
 	if v.totalEjections == 1 {
 		return 1
@@ -379,7 +330,6 @@ func (v *Vault) ejectionProgress() float32 {
 	return 1 - (size-1)/(float32(v.totalEjections)-1)
 }
 
-// scan is VaultState.updateStateForConnectedPlayers.
 func (v *Vault) scan(h VaultHost, x, y, z int32, limit float64) string {
 	v.updateConnected(h, x, y, z, limit)
 	v.pause(h.GameTime() + vaultPeriod)
@@ -389,9 +339,6 @@ func (v *Vault) scan(h VaultHost, x, y, z int32, limit float64) string {
 	return VaultInactive
 }
 
-// updateConnected sets the connected players to the players within limit of
-// the vault that it has not rewarded.
-// vanilla: VaultSharedData.updateConnectedPlayersWithinRange
 func (v *Vault) updateConnected(h VaultHost, x, y, z int32, limit float64) {
 	var found []uuid.UUID
 	for _, p := range h.Players() {
@@ -416,9 +363,6 @@ func (v *Vault) updateConnected(h VaultHost, x, y, z int32, limit float64) {
 	}
 }
 
-// transition runs the exit of the state left and the entry of the state
-// entered.
-// vanilla: VaultState.onTransition
 func (v *Vault) transition(h VaultHost, x, y, z int32, from, to string, ominous bool) {
 	if from == VaultEjecting {
 		h.Sound(registry.SoundBlockVaultCloseShutter, x, y, z, 1, 1)
