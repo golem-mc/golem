@@ -34,7 +34,7 @@ type armorStandEntity struct {
 	stand *entity.ArmorStand
 	w     *world.World
 	uuid  uuid.UUID
-	riderSeat
+	bodySeat
 	bodyTrack[*armorStandMeta]
 	// metaSeen is the snapshot the last tracking pass saw.
 	metaSeen *armorStandMeta
@@ -933,7 +933,7 @@ func trackStand(ent *armorStandEntity, watchers []trackingWatcher, near *nearbyP
 		ent.needsSync = true
 	}
 	ent.metaSeen = now
-	mt := ent.ride(body.t.stepDue(entity.ArmorStandInterval, ent.takeSync()), ent.link.Load() != nil)
+	mt := ent.ride(body.t.stepDue(entity.ArmorStandInterval, ent.takeSync()), ent.riding())
 	var attributes []byte
 	if dirty := ent.stand.Attributes().TakeDirty(); len(dirty) != 0 {
 		attributes = attributesPayload(body.id, dirty)
@@ -1054,7 +1054,7 @@ func (s *Server) tickArmorStands() {
 		trackStand(ent, watchers, near, s.trackingTick(), &out)
 		// The portal pass runs ahead of the step, as for items; only a stand
 		// with physics is inside a block. vanilla: ArmorStand.hasPhysics
-		riding := ent.link.Load() != nil
+		riding := ent.riding()
 		state := airBlockState
 		if !riding && !ent.stand.Marker && !ent.stand.NoGravity {
 			state = ent.w.BlockAt(rules.BlockOf(ent.stand.X), rules.BlockOf(ent.stand.Y), rules.BlockOf(ent.stand.Z))

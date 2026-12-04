@@ -281,8 +281,7 @@ func (it *Item) fireImmune() bool {
 	return registry.StackResistsDamage(it.Stack, rules.DamageTypeInFire)
 }
 
-// SetFire sets the burn the item still has to run, for a test that lights
-// an item without a fire block.
+// SetFire sets the burn the item still has to run.
 func (it *Item) SetFire(ticks int) { it.fireTicks = ticks }
 
 // FireTicks is the burn the item still has to run.
@@ -401,6 +400,19 @@ func (it *Item) FallDistance() float64 { return it.fallDistance }
 // 2nd tick after crossing into another block, every 40th otherwise), and a
 // second fluid read that applies a current again.
 func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
+	return it.step(w, near, false)
+}
+
+// RideTick runs the item's counters where its vehicle left it.
+// vanilla: Entity.rideTick, ItemEntity.tick
+func (it *Item) RideTick(w World) []ItemEvent {
+	it.VX, it.VY, it.VZ = 0, 0, 0
+	it.OnGround = false
+	it.LandedFall = 0
+	return it.step(w, nil, true)
+}
+
+func (it *Item) step(w World, near func(*Item) []*Item, riding bool) []ItemEvent {
 	if it.Dead {
 		return nil
 	}
@@ -417,7 +429,7 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 	it.tickCount++
 
 	// The fluid pass vanilla's base tick opens with.
-	inWater, inLava, waterHeight, lavaHeight := it.updateFluids(w, true)
+	inWater, inLava, waterHeight, lavaHeight := it.updateFluids(w, !riding)
 	if inWater && !it.wasInWater && it.tickCount > 1 {
 		events = append(events, it.splash())
 	}
@@ -444,6 +456,11 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 
 	if it.PickupDelay > 0 && it.PickupDelay != pickupDelayInfinite {
 		it.PickupDelay--
+	}
+
+	if riding {
+		it.ageOneTick()
+		return events
 	}
 
 	// Water drift, lava drift, or gravity: fluid heights are compared at 0.1
@@ -512,11 +529,7 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 		it.mergeWithNeighbours(near)
 	}
 
-	// An item at the unlimited-lifetime marker never ages.
-	// vanilla: ItemEntity.tick
-	if it.Age != ItemUnlimitedAge {
-		it.Age++
-	}
+	it.ageOneTick()
 
 	// The closing fluid pass: the same read at the new position, applying
 	// the current again, and setting the sync flag.
@@ -529,6 +542,14 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 	}
 
 	return events
+}
+
+func (it *Item) ageOneTick() {
+	// An item at the unlimited-lifetime marker never ages.
+	// vanilla: ItemEntity.tick
+	if it.Age != ItemUnlimitedAge {
+		it.Age++
+	}
 }
 
 // groundFrictionBelow is Block.getFriction for the block under feet at

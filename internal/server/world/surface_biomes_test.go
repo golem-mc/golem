@@ -61,8 +61,8 @@ func TestSurfaceBiomePruningMatchesUnpruned(t *testing.T) {
 		serial[i] = build(p, false)
 		compare(serial[i], build(p, true))
 	}
-	if got := serial[0].surfaceCalls; got != 256 {
-		t.Errorf("surface biome lookups at (0,0) = %d, want 256", got)
+	if got := serial[0].surfaceCalls; got != 0 {
+		t.Errorf("surface biome lookups at (0,0) = %d, want 0", got)
 	}
 	// Two pairs per position also overlap readers of the same cached grids.
 	results := make([][2]*surfaceOutcome, len(positions)*2)

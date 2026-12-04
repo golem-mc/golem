@@ -54,3 +54,12 @@ func TestEatAppliesNutritionAndSaturation(t *testing.T) {
 		t.Errorf("a meal on a full bar left %+v, want the saturation alone", v)
 	}
 }
+
+// TestEatNutritionWrapsAsInt32 checks the food sum overflows like a Java int.
+func TestEatNutritionWrapsAsInt32(t *testing.T) {
+	v := player.Vitals{Food: MaxFood}
+	Eat(&v, registry.Food{Nutrition: 2147483647})
+	if v.Food != 0 {
+		t.Errorf("overflowing meal left food at %v, want 0", v.Food)
+	}
+}

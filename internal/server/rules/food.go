@@ -21,7 +21,8 @@ const ticksPerSecond = 20
 // never below zero.
 // vanilla: FoodData.add
 func Eat(v *player.Vitals, food registry.Food) {
-	v.Food = int32(math.Min(float64(MaxFood), float64(v.Food)+float64(food.Nutrition)))
+	// The sum wraps as a Java int before the clamp.
+	v.Food = min(max(v.Food+food.Nutrition, 0), MaxFood)
 	sum := float32(v.Saturation) + food.Saturation
 	v.Saturation = float64(max(0, min(sum, float32(v.Food))))
 }

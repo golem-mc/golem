@@ -24,6 +24,7 @@ import (
 // orbEntity is one orb in a world. The orb itself is entity.Orb; the
 // server holds the dimension, UUID and tracking.
 type orbEntity struct {
+	bodySeat
 	orb  *entity.Orb
 	w    *world.World
 	uuid uuid.UUID
@@ -65,6 +66,7 @@ var orbTracker = trackedKind[*orbEntity, struct{}]{
 	dead:        func(it *orbEntity) bool { return it.orb.Dead },
 	pose:        func(it *orbEntity) bodyPose { return bodyPose{x: it.orb.X, y: it.orb.Y, z: it.orb.Z} },
 	pairing:     orbPairing,
+	seat:        (*orbEntity).riderSeat,
 }
 
 // orbWatcher is one player as the orb passes read them: the client and its
@@ -195,6 +197,10 @@ func (s *Server) tickOrbs() {
 			orbTracker.unfile(it)
 			continue
 		}
+		if it.riding() {
+			portalAlive = append(portalAlive, it)
+			continue
+		}
 		state, kind, due := gate.stepPortal(it.w, it.orb.X, it.orb.Y, it.orb.Z, &it.portal, portalCooldownTicks)
 		s.notePortalTouch(nil, it.uuid, it.w, it.orb.X, it.orb.Y, it.orb.Z, state)
 		if !due {
@@ -249,7 +255,12 @@ func (s *Server) tickOrbs() {
 		}
 		players, neighbours := views[it.w], orbsIn[it.w]
 
-		events := it.orb.Step(colliders[it.w], players, neighbours.query)
+		var events []entity.OrbEvent
+		if it.riding() {
+			events = it.orb.RideTick(colliders[it.w], players)
+		} else {
+			events = it.orb.Step(colliders[it.w], players, neighbours.query)
+		}
 		if it.orb.LandedFall > 0 {
 			it.orb.LandedFall = 0
 			bodyLandings = append(bodyLandings, bodyLanding{w: it.w, x: it.orb.X, y: it.orb.Y, z: it.orb.Z, halfWidth: entity.OrbHalfSize})
@@ -567,7 +578,7 @@ func (s *Server) mergeOrbAt(w *world.World, x, y, z float64, value int) bool {
 // orbPairing is what shows an orb: the spawn, then the worth the client
 // sizes it by.
 func orbPairing(it *orbEntity) []outbound {
-	return spawnAndMetadata(orbSpawnPayload(it), orbMetadataPayload(it))
+	return it.seatPairing(spawnAndMetadata(orbSpawnPayload(it), orbMetadataPayload(it)))
 }
 
 // orbSpawnPayload builds the Spawn Entity packet that puts an orb in the

@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/config"
@@ -8,6 +9,86 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
 )
+
+// vanilla: NbtPathArgument.NbtPath.insert, ListTag.addTag
+func TestStorageSingleTargetListEdits(t *testing.T) {
+	c := dataWorld(t, "Tester")
+	const id = "test:lists"
+	modify := func(edit string) {
+		c.ChatCommand("data modify storage " + id + " " + edit)
+		c.ExpectCommandFeedback("commands.data.storage.modified", id)
+	}
+	get := func(path, want string) {
+		c.ChatCommand("data get storage " + id + " " + path)
+		c.ExpectCommandFeedback("commands.data.storage.query", id, want)
+	}
+	c.ChatCommand(`data merge storage test:lists {queue:{list:[{a:1}]},typed:[I;1]}`)
+	c.ExpectCommandFeedback("commands.data.storage.modified", id)
+	c.ChatCommand("data get storage test:lists queue.list")
+	before := c.NextSystemChat()
+	modify("prior set from storage test:lists queue.list")
+
+	modify("queue.list append value {a:2}")
+	get("queue.list", "[{a: 1}, {a: 2}]")
+	get("prior", "[{a: 1}]")
+	const query = "commands.data.storage.query"
+	servertest.CheckCommandFeedback(t, before, query, servertest.FeedbackArgsForTest(query, []string{id, "[{a: 1}]"})...)
+	modify("queue.list prepend value {a:0}")
+	get("queue.list", "[{a: 0}, {a: 1}, {a: 2}]")
+	modify("queue.list insert -2 value {a:3}")
+	const inserted = "[{a: 0}, {a: 1}, {a: 3}, {a: 2}]"
+	get("queue.list", inserted)
+	c.ChatCommand("data modify storage test:lists queue.list insert 5 value {a:4}")
+	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("commands.data.modify.invalid_index", "5"))
+	get("queue.list", inserted)
+
+	modify(`queue.list append value "mixed"`)
+	get("queue.list", `[{a: 0}, {a: 1}, {a: 3}, {a: 2}, "mixed"]`)
+	c.ChatCommand(`data modify storage test:lists typed append value "wrong"`)
+	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("commands.data.merge.failed"))
+	get("typed", "[I; 1]")
+	c.ChatCommand("data remove storage test:lists queue.list[-1]")
+	c.ExpectCommandFeedback("commands.data.storage.modified", id)
+	get("queue.list", inserted)
+
+	modify("queue.list[-1] set value {a:8}")
+	get("queue.list", "[{a: 0}, {a: 1}, {a: 3}, {a: 8}]")
+	c.ChatCommand("execute store result storage test:lists queue.list[0].a int 2 run data get storage test:lists queue.list[-1].a")
+	c.ExpectCommandFeedback("commands.data.storage.query", id, "8")
+	const stored = "[{a: 16}, {a: 1}, {a: 3}, {a: 8}]"
+	get("queue.list", stored)
+	c.ChatCommand("execute store result storage test:lists queue.list[5].a int 4 run data get storage test:lists queue.list[-1].a")
+	c.ExpectCommandFeedback("commands.data.storage.query", id, "8")
+	get("queue.list", stored)
+	c.Disconnect()
+}
+
+func TestStorageListEditsAvoidCopyingEntries(t *testing.T) {
+	srv, _ := startFunctionServerWith(t, t.TempDir(), nil, nil)
+	servertest.HoldTicks(t, srv)
+	const entries = 256
+	initial := `data merge storage test:lists {list:[` + strings.Repeat(`{a:1},`, entries-1) + `{a:1}]}`
+	if feedback := srv.RunRconLine(initial); len(feedback) != 1 || feedback[0].Translate != "commands.data.storage.modified" {
+		t.Fatalf("populate storage: %+v", feedback)
+	}
+	for _, commands := range [][]string{
+		{"data modify storage test:lists list append value {a:2}", "data remove storage test:lists list[-1]"},
+		{
+			"execute store result storage test:lists list[0].a int 2 run data get storage test:lists list[-1].a",
+			"execute store result storage test:lists list[0].a int 1 run data get storage test:lists list[-1].a",
+		},
+		{"data modify storage test:lists list[0].a set value 2", "data modify storage test:lists list[0].a set value 1"},
+	} {
+		allocs := testing.AllocsPerRun(5, func() {
+			for _, cmd := range commands {
+				srv.RunRconLine(cmd)
+			}
+		})
+		if allocs >= entries {
+			t.Errorf("%q allocated %.0f times for a %d-entry list", commands, allocs, entries)
+		}
+	}
+}
 
 // vanilla: DataCommands.manipulateData
 func TestStoragePathRefusalsDiscardEdits(t *testing.T) {

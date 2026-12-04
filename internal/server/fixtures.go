@@ -22,6 +22,7 @@ import (
 // by the fixtures lock, which its registration takes inside s.mu and
 // nothing takes inside another lock.
 type fixtureEntity struct {
+	bodySeat
 	entity.Filing
 	id      int32
 	w       *world.World
@@ -41,9 +42,9 @@ type fixtureEntity struct {
 	age int
 	// riders are the players sitting on a cushion, in boarding order.
 	riders []*client
-	riderSeat
 	// mobRiders are the mobs seated on this fixture, in boarding order.
 	mobRiders []*mobEntity
+	// seatedIDs is the passenger list the last seat pass told clients.
 	seatedIDs []int32
 	bodyTrack[struct{}]
 }
@@ -71,6 +72,7 @@ var fixtureTracker = trackedKind[*fixtureEntity, struct{}]{
 		return bodyPose{x: ent.x, y: ent.y, z: ent.z, yaw: ent.yaw, pitch: ent.pitch}
 	},
 	pairing: fixturePairing,
+	seat:    (*fixtureEntity).riderSeat,
 }
 
 // fixtureOfTag builds a fixture from its saved compound, nil for one that is

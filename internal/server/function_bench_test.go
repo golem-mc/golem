@@ -100,8 +100,7 @@ func BenchmarkFunctionLines(b *testing.B) {
 	}
 }
 
-// BenchmarkFunctionStorageLines runs a function of 1000 identical lines that
-// read or write a command storage beside a list of N compounds.
+// BenchmarkFunctionStorageLines runs 1000 commands against storage with a list of N compounds.
 func BenchmarkFunctionStorageLines(b *testing.B) {
 	lines := map[string]string{
 		"if_data":          "execute if data storage zz:s v run scoreboard players add #c x 1",
@@ -110,8 +109,12 @@ func BenchmarkFunctionStorageLines(b *testing.B) {
 		"get":              "data get storage zz:s v",
 		"function_with":    "function zz:m with storage zz:s args",
 		"store_storage_as": "execute as @e[type=marker,tag=t] store result storage zz:s v int 1 run scoreboard players get @s x",
+		"append_remove": "data modify storage zz:s big append value {a:1}\n" +
+			"data remove storage zz:s big[-1]",
+		"store_index": "execute store result storage zz:s big[0].score int 1 run scoreboard players get #c x\n" +
+			"execute store result storage zz:s big[0].score int 2 run scoreboard players get #c x",
 	}
-	for _, name := range []string{"if_data", "store", "modify_set", "get", "function_with", "store_storage_as"} {
+	for _, name := range []string{"if_data", "store", "modify_set", "get", "function_with", "store_storage_as", "append_remove", "store_index"} {
 		for _, n := range []int{0, 100, 1000} {
 			b.Run(fmt.Sprintf("%s/N=%d", name, n), func(b *testing.B) {
 				s, _ := newTrackerBenchServer(b)
@@ -130,7 +133,8 @@ func BenchmarkFunctionStorageLines(b *testing.B) {
 				if err := os.WriteFile(filepath.Join(dir, "pack.mcmeta"), []byte(meta), 0o644); err != nil {
 					b.Fatal(err)
 				}
-				body := strings.Repeat(lines[name]+"\n", 1000)
+				line := lines[name] + "\n"
+				body := strings.Repeat(line, 1000/strings.Count(line, "\n"))
 				if err := os.WriteFile(filepath.Join(fnDir, "t.mcfunction"), []byte(body), 0o644); err != nil {
 					b.Fatal(err)
 				}
@@ -159,6 +163,51 @@ func BenchmarkFunctionStorageLines(b *testing.B) {
 			})
 		}
 	}
+}
+
+// BenchmarkFunctionBlockLines reads one item count from a full chest in a 1000-line function.
+func BenchmarkFunctionBlockLines(b *testing.B) {
+	b.Run("get_items_count", func(b *testing.B) {
+		s, _ := newTrackerBenchServer(b)
+		s.mu.Lock()
+		clear(s.clients)
+		s.mu.Unlock()
+		logger := slog.Default()
+		slog.SetDefault(slog.New(slog.DiscardHandler))
+		b.Cleanup(func() { slog.SetDefault(logger) })
+
+		dir := filepath.Join(s.levelDir, "datapacks", "p")
+		fnDir := filepath.Join(dir, "data", "zz", "function")
+		if err := os.MkdirAll(fnDir, 0o755); err != nil {
+			b.Fatal(err)
+		}
+		meta := `{"pack":{"pack_format":101,"description":"bench"}}`
+		if err := os.WriteFile(filepath.Join(dir, "pack.mcmeta"), []byte(meta), 0o644); err != nil {
+			b.Fatal(err)
+		}
+		const lines = 1000
+		body := strings.Repeat("execute store result score #c x run data get block 3 -60 3 Items[0].count\n", lines)
+		if err := os.WriteFile(filepath.Join(fnDir, "t.mcfunction"), []byte(body), 0o644); err != nil {
+			b.Fatal(err)
+		}
+		s.RunRconLine("scoreboard objectives add x dummy")
+		s.RunRconLine("reload")
+		s.RunRconLine("setblock 3 -60 3 minecraft:chest")
+		for i := range 27 {
+			s.RunRconLine(fmt.Sprintf("item replace block 3 -60 3 container.%d with minecraft:stone 64", i))
+		}
+		s.relightWG.Wait()
+		s.RunRconLine("function zz:t")
+		if score, ok := s.scoreboard.Score("#c", "x"); !ok || score.Value != 64 {
+			b.Fatalf("stored item count = %d (present: %t), want 64", score.Value, ok)
+		}
+
+		b.ReportAllocs()
+		for b.Loop() {
+			s.RunRconLine("function zz:t")
+		}
+		b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N)/lines, "ns/line")
+	})
 }
 
 // BenchmarkEntityQueryLines runs 1000 selector commands beside unrelated markers.

@@ -459,25 +459,27 @@ func (t dataTarget) getData() nbt.CompoundTag {
 	}
 }
 
-// readData keeps storage reads under their lock; fn must not retain tags or
-// call Source methods.
+// readData visits the saved block tag or locked storage without copying it;
+// fn must not retain those tags or call Source methods.
 func (t dataTarget) readData(fn func(nbt.CompoundTag)) {
-	if t.kind == dataTargetStorage {
+	switch t.kind {
+	case dataTargetBlock:
+		tag, _ := t.src.BlockEntityTagAt(t.x, t.y, t.z)
+		fn(tag)
+	case dataTargetStorage:
 		t.src.ReadCommandStorage(t.id, fn)
-	} else {
+	default:
 		fn(t.getData())
 	}
 }
 
-// getTag snapshots only the tag at path before releasing the storage lock.
+// getTag snapshots only the selected block or storage tag.
 func (t dataTarget) getTag(path nbtPath) (nbt.Tag, *pathError) {
-	if t.kind != dataTargetStorage {
-		if t.kind == dataTargetEntity {
-			if base, ok := t.entity.(BaseDataTarget); ok {
-				if key, scoped := path.rootKey(); scoped && !path.hasRootMatch() {
-					if entry, ok := base.BaseDataTag(key); ok {
-						return getEntryTag(path, key, entry)
-					}
+	if t.kind == dataTargetEntity {
+		if base, ok := t.entity.(BaseDataTarget); ok {
+			if key, scoped := path.rootKey(); scoped && !path.hasRootMatch() {
+				if entry, ok := base.BaseDataTag(key); ok {
+					return getEntryTag(path, key, entry)
 				}
 			}
 		}
@@ -494,11 +496,17 @@ func (t dataTarget) getTag(path nbtPath) (nbt.Tag, *pathError) {
 	return tag, refusal
 }
 
-// modifyData commits fn's path edits when it reports a change. A storage edit
-// copies only the selected root entry; fn must not retain tags or call Source methods.
-func (t dataTarget) modifyData(path nbtPath, fn func(nbtPath, nbt.CompoundTag) bool) error {
+// modifyData commits fn's path edits when it reports a change. canEditLive
+// permits edits that can refuse without mutating storage; other scoped edits
+// copy the selected root entry. Callbacks run under the storage lock.
+func (t dataTarget) modifyData(path nbtPath, canEditLive func(nbt.CompoundTag) bool, fn func(nbtPath, nbt.CompoundTag) bool) error {
 	if key, scoped := path.rootKey(); t.kind == dataTargetStorage && scoped {
 		t.src.ModifyCommandStorage(t.id, func(live nbt.CompoundTag) bool {
+			if canEditLive != nil && canEditLive(live) {
+				// Storage owns its slices and tags. Reads that escape the lock
+				// take deep snapshots, so an edit may reuse the list's capacity.
+				return fn(path, live)
+			}
 			editPath := path
 			if match, ok := path.nodes[0].(matchRootObjectNode); ok {
 				if !tagsMatchPattern(match.pattern, live) {
@@ -643,9 +651,7 @@ func cachedMergeValue(text string) (nbtRead, nbt.Tag) {
 	return verdict, value
 }
 
-// runDataMerge runs the merge form: the compound argument over the
-// target's own, every entry of it replacing the entry it names, itself
-// refused where nothing changed.
+// runDataMerge applies a compound to the target and refuses a no-op.
 // vanilla: DataCommands.mergeData
 func runDataMerge(src Source, target dataTarget, rest []string, tokens []Token) (int32, error) {
 	verdict, value := cachedMergeValue(wordsInTokens(tokens, rest, 0, len(rest)))
@@ -666,12 +672,11 @@ func runDataMerge(src Source, target dataTarget, rest []string, tokens []Token) 
 	if nbtTooDeep(compound, 0) {
 		return 0, refuse(src, pathTooDeepKey)
 	}
-	merged := nbt.OrderedCopy(data).(nbt.CompoundTag)
-	mergeCompound(merged, compound)
-	if nbt.Equal(merged, data) {
+	data = nbt.CompactCompound(data)
+	if !mergeCompoundChanged(data, compound) {
 		return 0, refuse(src, dataMergeFailedKey)
 	}
-	if err := target.setData(merged); err != nil {
+	if err := target.setData(data); err != nil {
 		return 0, err
 	}
 	return 1, dataModified(src, target)
@@ -687,7 +692,7 @@ func runDataRemove(src Source, target dataTarget, rest []string, tokens []Token)
 		return 0, nil
 	}
 	removed := 0
-	writeErr := target.modifyData(path, func(path nbtPath, data nbt.CompoundTag) bool {
+	writeErr := target.modifyData(path, path.canRemoveLive, func(path nbtPath, data nbt.CompoundTag) bool {
 		removed = path.remove(data)
 		return removed > 0
 	})
@@ -787,7 +792,7 @@ func runDataModify(src Source, input string, args []string, tokens []Token) (int
 			var sourceRefusal *pathError
 			source.readData(func(data nbt.CompoundTag) {
 				values, sourceRefusal = fromSourcesOf(data, sourcePath)
-				if source.kind == dataTargetStorage {
+				if source.kind == dataTargetStorage || source.kind == dataTargetBlock {
 					for i, value := range values {
 						values[i] = nbt.Snapshot(value)
 					}
@@ -815,15 +820,26 @@ func runDataModify(src Source, input string, args []string, tokens []Token) (int
 	if targetErr != nil {
 		return 0, targetErr
 	}
+	var canEditLive func(nbt.CompoundTag) bool
 	switch op {
-	case "set", "insert", "append", "prepend", "merge":
+	case "set":
+		if form == "value" {
+			canEditLive = path.canSetLive
+		}
+	case "append", "prepend", "insert":
+		if form == "value" {
+			// A single insert into an existing list validates depth and index
+			// before writing. ListTag accepts mixed element types.
+			canEditLive = path.canInsertLive
+		}
+	case "merge":
 	default:
 		src.Debug("data modify operation the walk did not know", "op", op)
 		return 0, nil
 	}
 	var changed int
 	var refusal *pathError
-	writeErr := target.modifyData(path, func(path nbtPath, data nbt.CompoundTag) bool {
+	writeErr := target.modifyData(path, canEditLive, func(path nbtPath, data nbt.CompoundTag) bool {
 		switch op {
 		case "set":
 			changed, refusal = path.set(data, values[len(values)-1])
@@ -900,6 +916,30 @@ func mergeCompound(dst, src nbt.CompoundTag) {
 		}
 		dst.Set(name, nbt.OrderedCopy(value))
 	}
+}
+
+func mergeCompoundChanged(dst, src nbt.CompoundTag) bool {
+	changed := false
+	for _, name := range nbt.HashOrderedKeys(src) {
+		value := src.Entries()[name]
+		old, present := dst.Entries()[name]
+		if incoming, ok := value.(nbt.CompoundTag); ok {
+			if existing, ok := old.(nbt.CompoundTag); ok {
+				// The target owns dst, but its children can still belong to live state.
+				child := nbt.OrderedCopy(existing).(nbt.CompoundTag)
+				if mergeCompoundChanged(child, incoming) {
+					dst.Set(name, child)
+					changed = true
+				}
+				continue
+			}
+		}
+		if !present || !nbt.Equal(old, value) {
+			dst.Set(name, nbt.OrderedCopy(value))
+			changed = true
+		}
+	}
+	return changed
 }
 
 // modifyMerge merges the sources' compound into each place the path names

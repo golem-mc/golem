@@ -2,6 +2,7 @@ package terrain
 
 import (
 	"math"
+	"slices"
 
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 )
@@ -133,17 +134,28 @@ func (s *MaterialSystem) BuildSurface(chunk SurfaceChunk, chunkX, chunkZ int32, 
 	defer ctx.close()
 	rule := s.rule(ctx)
 	eroded, frozen, deepFrozen := biomes.Index("eroded_badlands"), biomes.Index("frozen_ocean"), biomes.Index("deep_frozen_ocean")
+	// A nil set means unknown, so the top biome is always read.
+	sampleTop := possibleBiomes == nil
+	for _, b := range []int{eroded, frozen, deepFrozen} {
+		if b >= 0 && slices.Contains(possibleBiomes, b) {
+			sampleTop = true
+		}
+	}
 	col := &surfaceColumn{chunk: chunk, minY: minY, maxY: maxY, defaultMat: s.defaultMat}
 	for x := range int32(16) {
 		for z := range int32(16) {
 			blockX, blockZ := minBlockX+x, minBlockZ+z
 			col.x, col.z = blockX, blockZ
 			startingHeight := chunk.Height(x, z) + 1
-			surfaceBiome := biomes.At(blockX, startingHeight, blockZ)
-			if surfaceBiome == eroded {
-				s.erodedBadlandsExtension(col, blockX, blockZ, startingHeight)
+			height := startingHeight
+			surfaceBiome := -1
+			if sampleTop {
+				surfaceBiome = biomes.At(blockX, startingHeight, blockZ)
+				if surfaceBiome == eroded {
+					s.erodedBadlandsExtension(col, blockX, blockZ, startingHeight)
+					height = chunk.Height(x, z) + 1
+				}
 			}
-			height := chunk.Height(x, z) + 1
 			gradX, gradZ := surfaceGradients(chunk, x, z)
 			ctx.updateXZ(blockX, blockZ, gradX, gradZ)
 			stoneAbove, waterHeight, nextCeilingStoneY := int32(0), int32(noWater), int32(math.MaxInt32)
@@ -178,7 +190,7 @@ func (s *MaterialSystem) BuildSurface(chunk SurfaceChunk, chunkX, chunkZ int32, 
 					col.set(y, m)
 				}
 			}
-			if surfaceBiome == frozen || surfaceBiome == deepFrozen {
+			if sampleTop && (surfaceBiome == frozen || surfaceBiome == deepFrozen) {
 				s.frozenOceanExtension(ctx.minSurfaceLevel(), biomes, surfaceBiome, col, blockX, blockZ, startingHeight)
 			}
 		}
