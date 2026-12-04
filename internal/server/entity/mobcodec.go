@@ -52,7 +52,11 @@ func (m *Mob) entityFields(c mobCodec) {
 	c.flag("Glowing", &m.Glowing, mobOmitZero)
 	mobInteger(&c, "TicksFrozen", &m.TicksFrozen, mobOmitNonPositive)
 	c.flag("HasVisualFire", &m.VisualFire, mobOmitZero)
-	c.field("data", tagIf(len(m.CustomData) > 0, nbt.Copy(m.CustomData)), func(t nbt.Tag) {
+	var data nbt.Tag
+	if !c.load && len(m.CustomData) > 0 {
+		data = nbt.Copy(m.CustomData)
+	}
+	c.field("data", data, func(t nbt.Tag) {
 		m.CustomData = nil
 		if data, ok := nbt.CompoundView(t); ok && len(data) > 0 {
 			m.CustomData = nbt.Copy(data).(nbt.Compound)
@@ -72,8 +76,13 @@ func (m *Mob) fields(c mobCodec) {
 	if !c.load {
 		m.absorptionField(c)
 	}
-	equipment := equipmentTag(m)
-	c.field("equipment", tagIf(len(equipment.Entries()) > 0, equipment), m.loadEquipment)
+	var equipment nbt.Tag
+	if !c.load {
+		if tag := equipmentTag(m); len(tag.Entries()) > 0 {
+			equipment = tag
+		}
+	}
+	c.field("equipment", equipment, m.loadEquipment)
 	m.mobFields(c)
 	m.ageFields(c)
 	if IsAnimal(m.Type) {
@@ -161,8 +170,13 @@ func (m *Mob) mobFields(c mobCodec) {
 	}
 	c.flag("CanPickUpLoot", pickup, pickupPolicy)
 	c.flag("PersistenceRequired", &m.Persistence, 0)
-	chances := m.DropChancesTag()
-	c.field("drop_chances", tagIf(len(chances.Entries()) > 0, chances), func(t nbt.Tag) {
+	var chances nbt.Tag
+	if !c.load {
+		if tag := m.DropChancesTag(); len(tag.Entries()) > 0 {
+			chances = tag
+		}
+	}
+	c.field("drop_chances", chances, func(t nbt.Tag) {
 		if saved, ok := nbt.CompoundView(t); ok {
 			m.DropChances, m.BodyDropChance, m.SaddleDropChance = ReadDropChances(saved)
 		}
@@ -503,7 +517,9 @@ func (m *Mob) kindFields(c mobCodec) {
 		m.axolotlBrain(c)
 	}
 	m.dragonFields(c.output(), load)
-	m.pandaFields(c.output(), load)
+	if !load {
+		m.savePandaGenes(c.out)
+	}
 	if m.Type == TypeTadpole {
 		m.tadpoleFields(c.output(), load)
 		m.tadpoleBrainFields(c.output(), load)
@@ -780,6 +796,9 @@ func (m *Mob) villagerDataFields(c mobCodec) {
 
 func (m *Mob) beeFields(c mobCodec) {
 	mem := m.BeeMemory()
+	if c.load {
+		mem = BeeMemory{}
+	}
 	stung, nectar := m.HasStung(), m.HasNectar()
 	c.arrayPos("hive_pos", &mem.Hive)
 	c.arrayPos("flower_pos", &mem.Flower)

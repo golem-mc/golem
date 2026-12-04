@@ -81,6 +81,7 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 		}
 	}
 	m.readRolledAttributes(compound)
+	m.loadPandaGenes(compound)
 	m.restoreFirst(c)
 	m.loadAttributes(compound)
 	m.healthField(c)
@@ -110,8 +111,10 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 
 func (m *Mob) effectFields(c mobCodec) {
 	var saved nbt.Tag
-	if effects := effect.Encode(m.AllEffects()); effects != nil {
-		saved = *effects
+	if !c.load {
+		if effects := effect.Encode(m.AllEffects()); effects != nil {
+			saved = *effects
+		}
 	}
 	c.field("active_effects", saved, func(t nbt.Tag) {
 		if list, ok := t.(nbt.List); ok {
