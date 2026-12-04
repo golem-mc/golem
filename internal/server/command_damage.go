@@ -148,7 +148,7 @@ func (c damageCause) mobHurtSource() entity.HurtSource {
 		Player: c.player, Creative: c.creative}
 }
 
-// creative cause. hitFrom, if set, runs under the mob lock.
+// hitFrom, if set, runs under the mob lock.
 func (s *Server) hurtMobTyped(w *world.World, m *entity.Mob, amount float64, damageType registry.DamageType, cause *damageCause,
 	direct int32, directType string, spareInvulnerable bool, hitFrom func() *entity.HitSource) bool {
 	landed, _ := s.hurtMobTypedTaken(w, m, amount, damageType, cause, direct, directType, spareInvulnerable, hitFrom)

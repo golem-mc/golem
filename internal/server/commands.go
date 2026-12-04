@@ -209,7 +209,7 @@ func commandErrorContext(input string, cursor int) protocol.Text {
 	return context
 }
 
-// mailbox like success feedback, so the two keep their order.
+// Goes through the mailbox like success feedback, so the two keep their order.
 func (c *client) sendFailure(message protocol.Text) {
 	var b protocol.Buffer
 	b.PutText(protocol.Text{Color: protocol.ColorRed, Extra: []protocol.Text{message}})

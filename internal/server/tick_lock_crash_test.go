@@ -20,7 +20,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// holds an entity kind's lock leaves every kind's lock free, so a leaving
 func TestATickPanicUnderAKindLockReleasesIt(t *testing.T) {
 	for _, tc := range []struct {
 		name  string

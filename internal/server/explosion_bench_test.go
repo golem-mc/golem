@@ -49,8 +49,9 @@ func BenchmarkTNTStoneInputs(b *testing.B) {
 }
 
 type benchBlastSite struct {
-	s   *Server
-	w   *world.World
+	s *Server
+	w *world.World
+
 	rng *rand.Rand
 
 	ground []world.BlockChange // the snapshot, one entry per cell
@@ -117,10 +118,11 @@ func (site *benchBlastSite) runBlast(x, z float64) {
 	site.s.runExplosion(blast{
 		w: site.w,
 		x: x, y: world.GroundLevel + entity.TNTHeight/16, z: z,
-		radius:      entity.TNTExplosionPower,
-		directType:  "minecraft:tnt",
-		damageType:  rules.DamageTypeExplosion,
-		rng:         site.rng,
+		radius:     entity.TNTExplosionPower,
+		directType: "minecraft:tnt",
+		damageType: rules.DamageTypeExplosion,
+		rng:        site.rng,
+
 		interaction: rules.TNTExplosionInteraction(site.s.world),
 	})
 	site.w.FlushLighting()

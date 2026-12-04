@@ -200,7 +200,7 @@ func (p pluginPlayer) AttachedPermission(node string) (bool, bool) {
 	return false, false
 }
 
-// single client connection. Lock order: host.attachMu before c.pluginMu.
+// Lock order: host.attachMu before c.pluginMu.
 type pluginPermissionAttachment struct {
 	host    *pluginHost
 	c       *client

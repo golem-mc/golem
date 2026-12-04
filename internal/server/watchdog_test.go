@@ -18,8 +18,9 @@ import (
 )
 
 type fakeWatchClock struct {
-	mu    sync.Mutex
-	now   time.Time
+	mu  sync.Mutex
+	now time.Time
+
 	moved chan struct{}
 	waits chan time.Time
 }
@@ -172,6 +173,7 @@ func TestWatchdogReportGroupsIdenticalGoroutines(t *testing.T) {
 	}
 	defer close(release)
 	ready.Wait()
+	// Let every goroutine reach its receive before the dump.
 	time.Sleep(50 * time.Millisecond)
 
 	dir := t.TempDir()

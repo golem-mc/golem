@@ -503,7 +503,6 @@ func BenchmarkHopperItemBox(b *testing.B) {
 	}
 }
 
-// items in section order across a chunk border.
 func BenchmarkHopperItemBoxMany(b *testing.B) {
 	stone := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}
 	for _, n := range []int{2, 16, 64} {

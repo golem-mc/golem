@@ -57,7 +57,6 @@ func TestIndexedVehicleQueryMatchesLinearScan(t *testing.T) {
 	}
 
 	check("zero")
-	// chunk traversal and spawn order both differ from the ordered scan.
 	westBoat := s.spawnBoat(w, "minecraft:oak_chest_boat", -0.2, 64, 0.5, 0, customName{})
 	check("one", boatTarget{s: s, it: westBoat})
 	eastCart := s.spawnMinecart(w, "minecraft:chest_minecart", 0.2, 64, 0.5)
@@ -65,7 +64,6 @@ func TestIndexedVehicleQueryMatchesLinearScan(t *testing.T) {
 	westCart := s.spawnMinecart(w, "minecraft:chest_minecart", -0.3, 64, 0.5)
 	check("several", cartTarget{s: s, it: eastCart}, cartTarget{s: s, it: westCart},
 		boatTarget{s: s, it: westBoat}, boatTarget{s: s, it: eastBoat})
-	// chunk traversal order changes, list order must not.
 	s.teleportMinecart(eastCart, player.Position{X: -0.4, Y: 64, Z: 0.5}, 0, "test")
 	s.killBoat(westBoat)
 	check("refiled", cartTarget{s: s, it: eastCart}, cartTarget{s: s, it: westCart},

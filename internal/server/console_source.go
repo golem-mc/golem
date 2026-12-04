@@ -17,11 +17,14 @@ const rconSourceName = "Rcon"
 
 type consoleSource struct {
 	worldScope
-	name  string
-	rcon  bool
+
+	name string
+
+	rcon bool
+
 	level int
 	spawn world.SpawnPos
-	// out collects feedback, refusals and parse errors in order.
+
 	out []protocol.Text
 }
 

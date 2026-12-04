@@ -49,7 +49,6 @@ func (s *Server) randomTickSelectionSorted(dim *dimension) []world.ChunkPos {
 	return cs
 }
 
-// TestRandomTickChunksCacheManyPlayers checks the cache survives map order
 func TestRandomTickChunksCacheManyPlayers(t *testing.T) {
 	cfg := config.Default()
 	cfg.OnlineMode = false

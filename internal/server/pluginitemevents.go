@@ -17,7 +17,8 @@ type itemAsks struct {
 	onDespawn bool
 	onMerge   bool
 	onHurt    bool
-	hurts     map[*itemEntity][]itemHurtAsk
+
+	hurts map[*itemEntity][]itemHurtAsk
 }
 
 type itemHurtAsk struct {

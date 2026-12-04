@@ -38,7 +38,7 @@ func (e *entitySnapshot) LootFacts() rules.LootFacts {
 	}
 }
 
-// player list's lock ranks before mobsMu.
+// The player list's lock ranks before mobsMu.
 func (s *Server) mobLootExtra(h *mobHerd, ent *mobEntity) func(*rules.LootEntity) {
 	return func(out *rules.LootEntity) {
 		m := ent.mob
@@ -100,7 +100,7 @@ func (c *client) lootEntityLocked() rules.LootEntity {
 	return out
 }
 
-// except a mob mount, as the player list's lock ranks before mobsMu.
+// For a roll holding mobsMu the relations stay unset except a mob mount, as the player list's lock ranks before mobsMu.
 func (c *client) playerLootFill(out *rules.LootEntity) {
 	command.FillLootEntity(out, c)
 	out.ScoreHolder = c.Name()

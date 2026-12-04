@@ -16,24 +16,29 @@ import (
 )
 
 type gameTestTicker struct {
-	mu        sync.Mutex
-	run       []*gameTest // every test the run started, reruns included
-	rerun     []*gameTest
+	mu  sync.Mutex
+	run []*gameTest // every test the run started, reruns included
+
+	rerun []*gameTest
+
 	pending   [][]*gameTest
 	failed    map[string]bool                // holder id -> required
 	grids     map[*world.World]*gameTestGrid // written under start
 	request   command.TestRun
 	lastBatch []*gameTest
-	teardown  func()
-	start     sync.Mutex
+
+	teardown func()
+
+	start sync.Mutex
 }
 
 type gameTest struct {
-	w            *world.World
-	pos          [3]int32 // the test instance block
-	id           string
-	test         datapack.TestInstance
-	data         world.TestInstanceData // the block's data as the runner set it
+	w    *world.World
+	pos  [3]int32 // the test instance block
+	id   string
+	test datapack.TestInstance
+	data world.TestInstanceData // the block's data as the runner set it
+
 	tick         int32
 	started      bool
 	done         bool
@@ -45,7 +50,8 @@ type gameTest struct {
 	prepared     bool
 	batch        int
 	grid, verify bool
-	eachTick     bool
+
+	eachTick bool
 }
 
 type gameTestTries struct{ attempts, successes int32 }

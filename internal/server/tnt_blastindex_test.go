@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/entity"
 )
 
-// list order, plus any added since the build, and the whole list once the
 func TestTNTBlastIndexNear(t *testing.T) {
 	mk := func(x float64) *tntEntity { return &tntEntity{tnt: &entity.TNT{X: x, Y: 64, Z: 0.5}} }
 	var list []*tntEntity
@@ -47,7 +46,6 @@ func TestTNTBlastIndexNear(t *testing.T) {
 	}
 }
 
-// drops those beyond, keeps list order, and that ys follows drop and build.
 func TestTNTBlastIndexHeight(t *testing.T) {
 	const cy, radius = 64.0, 4.0
 	ys := []float64{cy + radius + 1, cy + radius, cy, cy - radius, cy - radius - 1, cy + 1, cy - radius - 0.5}

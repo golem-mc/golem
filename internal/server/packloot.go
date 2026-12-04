@@ -85,7 +85,6 @@ func (s *Server) applyPackLoot(tables map[string]registry.LootTable, predicates 
 	registry.ApplyPackLootHiding(tables, predicates, modifiers, hidden)
 }
 
-// another resolves it whatever the files' order, so a pass repeats while it
 func loadPackSlotSources(layers *registry.PackLayers, dirs []string, skip func(file string, err error), bad *packErrors) error {
 	raws, err := datapack.LoadResources(dirs, "slot_source", skip)
 	if err != nil {

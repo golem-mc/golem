@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestParticlesPayloadWireOrder pins Level Particles' field order.
 func TestParticlesPayloadWireOrder(t *testing.T) {
 	var want protocol.Buffer
 	want.PutVarInt(protocol.ParticleSplash)

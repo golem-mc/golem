@@ -187,7 +187,7 @@ func (e *entitySnapshot) StopRiding() {
 	}
 }
 
-// as the boat tick's push does. The boat and mob locks are never held
+// The boat and mob locks are never held together.
 func (s *Server) mountMobOnBoat(ent *mobEntity, it *boatEntity) bool {
 	return s.seatMobOnBoat(ent, it, true)
 }

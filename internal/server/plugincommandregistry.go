@@ -19,7 +19,8 @@ type pluginCommandRegistry struct {
 	roots  []ownedCommand
 	active atomic.Bool
 	// bare caches the tree per level while no plugin is loaded, read without mu.
-	bare       [command.PermLevelOwners + 1]atomic.Pointer[command.Node]
+	bare [command.PermLevelOwners + 1]atomic.Pointer[command.Node]
+
 	epoch      uint64
 	permsEpoch uint64 // epoch+1 that perms was computed for; 0 means never
 	perms      []string

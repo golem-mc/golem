@@ -10,8 +10,10 @@ import (
 type entityOps struct {
 	tag  func(any) nbt.CompoundTag
 	kill func(*Server, any)
-	pos  func(any) (x, y, z float64)
-	rot  func(any) (yaw, pitch float32)
+
+	pos func(any) (x, y, z float64)
+
+	rot func(any) (yaw, pitch float32)
 }
 
 func withRot[E any](ops entityOps, rot func(E) (yaw, pitch float32)) entityOps {

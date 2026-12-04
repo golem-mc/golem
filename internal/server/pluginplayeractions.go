@@ -316,7 +316,7 @@ func (c *client) pluginLevelChange(was, now int) {
 	c.srv.pluginFireAny(&plugin.PlayerLevelChangeEvent{Player: c.pluginSelf(), Old: was, New: now})
 }
 
-// whether a listener cancelled the grant. It runs under the progress's lock.
+// It runs under the progress's lock.
 func (c *client) pluginCriterionVeto(n *advancement.Node, criterion string) bool {
 	if !c.pluginListening(pluginruntime.PlayerAdvancementCriterionGrant) {
 		return false
@@ -468,7 +468,6 @@ func (c *client) pluginItemBreak(item int32) {
 		Item: plugin.ItemStack{Item: registry.Item(item), Count: 1}})
 }
 
-// ahead. The wire slots 0-5 are the plugin slots in the same order.
 func (c *client) pluginStandManipulate(id uuid.UUID, slot int, held, onStand protocol.ItemStack) bool {
 	base := pluginEntity{host: c.srv.pluginAdapter, id: id}
 	stand, ok := pluginTypedHandle(base, registry.EntityTypeArmorStand).(plugin.ArmorStand)
@@ -501,7 +500,7 @@ func (c *client) pluginItemDamageHeld(hand, n int32) int32 {
 	return c.pluginItemDamage(c.heldItem(hand), n)
 }
 
-// inventory lock.
+// Call it outside the inventory lock.
 func (c *client) askWear(n int32, skip func(protocol.ItemStack) bool, slots ...int) []int32 {
 	if !c.pluginListening(pluginruntime.PlayerItemDamage) {
 		return nil

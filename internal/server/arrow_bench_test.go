@@ -67,7 +67,6 @@ func BenchmarkArrowFrameSweep(b *testing.B) {
 	}
 }
 
-// locks and the phase after them, over three hundred arrows in the held
 func BenchmarkTickArrows(b *testing.B) { benchTickArrows(b, 300, 40, arrowsStill, 0) }
 
 func BenchmarkTickArrowsHerd(b *testing.B) { benchTickArrows(b, 300, 2000, arrowsStill, 0) }

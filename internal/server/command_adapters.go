@@ -56,7 +56,6 @@ func (s *Server) informAdmins(runner uuid.UUID, logAdmin bool, name, message pro
 	send, _, logAdminRule := s.world.FeedbackRules()
 	if send {
 		for _, other := range s.playerClients() {
-			// connection's level, and only the list is written under a lock.
 			if other.player.UUID == runner || s.ops.Level(other.player.UUID) == 0 {
 				continue
 			}

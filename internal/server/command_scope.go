@@ -30,7 +30,8 @@ type worldScope struct {
 	in  func() *dimension
 	by  func() player.Profile
 
-	quiet       bool
+	quiet bool
+
 	spawnReason uint8
 }
 
@@ -67,7 +68,6 @@ func (ws worldScope) OnlineTargets() []command.Target {
 	return targets
 }
 
-// player-list order, a world-limited selector's order.
 func (ws worldScope) OnlineTargetsIn(dimension string) []command.Target {
 	clients := ws.srv.playerClientsIn(dimension)
 	targets := make([]command.Target, 0, len(clients))
@@ -154,7 +154,6 @@ func (ws worldScope) SetWeather(raining, thundering bool, rainTime, thunderTime,
 
 func (ws worldScope) RollDice(dice world.Dice) int32 { return dice.Roll(ws.levelDim().w) }
 
-// read (vanilla's order); each draw marks the sequences' file dirty, as
 func (ws worldScope) RandomSequence(id string) command.RandomSequence {
 	return ws.srv.randomSequences.Get(id, ws.srv.world.SeedValue())
 }
@@ -841,7 +840,8 @@ type fillWake struct {
 	x, y, z int32
 	old     uint16
 	handNew bool
-	placed  bool
+
+	placed bool
 }
 
 func (ws worldScope) FillCells(changes []world.BlockChange, accept func(x, y, z int32, old uint16) bool, defined map[string]string, tag nbt.Compound, strict, destroy, handNew bool) int {
@@ -869,7 +869,6 @@ func (ws worldScope) FillCells(changes []world.BlockChange, accept func(x, y, z 
 	if tag != nil && len(changes) > 0 {
 		entityType, hasEntity = blockEntityTypeOf(changes[0].State)
 	}
-	// applied has one entry per successful write in batch order, with the
 	var applied []world.BlockChange
 	var skipped map[int]bool
 	if sequential {
@@ -1107,12 +1106,10 @@ func (ws worldScope) BlockEntityTagAt(x, y, z int32) (nbt.CompoundTag, bool) {
 	return ws.in().w.BlockEntityData(x, y, z)
 }
 
-// the store's lock. vanilla: CommandStorage.get
 func (ws worldScope) ReadCommandStorage(id string, fn func(nbt.CompoundTag)) {
 	ws.srv.storages.Read(id, fn)
 }
 
-// ModifyCommandStorage edits a live compound under the store's lock.
 func (ws worldScope) ModifyCommandStorage(id string, fn func(nbt.CompoundTag) bool) {
 	ws.srv.storages.Modify(id, fn)
 }

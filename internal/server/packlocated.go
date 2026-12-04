@@ -12,7 +12,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// active per slot. The tick loop and a step's survival side both walk, so mu
+// mu guards it: the tick loop and a step's survival side both walk.
 type locatedState struct {
 	mu     sync.Mutex
 	seen   bool
@@ -56,7 +56,7 @@ func (c *client) walkLocated(landed, tick bool) {
 		return
 	}
 
-	// attributes lock.
+	// Snapshot the player's position outside the attributes lock.
 	ctx := c.itemEnchContext()
 	ctx.World = c.theWorld()
 	ctx.BodyOf = func() *rules.LootEntity { return c.lootBody(pos) }

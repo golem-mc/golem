@@ -16,7 +16,7 @@ func loadPackRecipes(dirs []string, decoder datapack.ResourceDecoder, skip func(
 	if err != nil {
 		return recipes, err
 	}
-	// Sorted so recipes that take the same grid are tried in the same order
+	// Sorted so recipes that take the same grid are tried in the same order on every load.
 	ids := make([]string, 0, len(raw))
 	for id := range raw {
 		ids = append(ids, id)

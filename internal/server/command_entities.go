@@ -25,7 +25,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// its kind's lock so a tick cannot leave it half-updated. Kill and Teleport
 type entitySnapshot struct {
 	effectCause effect.Cause
 	srv         *Server
@@ -34,22 +33,27 @@ type entitySnapshot struct {
 	ops         *entityOps
 	ref         any
 	id          int32
-	alive       bool
-	uuid        uuid.UUID
-	typ         string
-	baseName    *protocol.Text
-	nameOnce    sync.Once
-	name        *protocol.Text
-	plain       string
-	// resolved outside the items lock. vanilla: ItemEntity.getName
+
+	alive bool
+	uuid  uuid.UUID
+	typ   string
+
+	baseName *protocol.Text
+	nameOnce sync.Once
+
+	name  *protocol.Text
+	plain string
+	// nameStack is resolved outside the items lock.
 	nameStack     *protocol.ItemStack
 	stackNameOnce sync.Once
 	plainOnce     sync.Once
 	dim           string
 	pos           player.Position
 	box           [6]float64
-	eye           float64
-	tags          []string
+
+	eye float64
+
+	tags []string
 }
 
 func (e *entitySnapshot) DisplayName() protocol.Text {
@@ -124,7 +128,6 @@ func (e *entitySnapshot) changeEntityTags(change func(*nbt.StringSet) bool) bool
 	return change(e.liveTags)
 }
 
-// DataTag is the body's saved compound under its kind's lock, as /data and
 func (e *entitySnapshot) DataTag() (nbt.CompoundTag, bool) {
 	tag, w, riders := e.tagAndRiders()
 	e.srv.putVehicleRiders(tag, w, riders)
@@ -132,7 +135,6 @@ func (e *entitySnapshot) DataTag() (nbt.CompoundTag, bool) {
 	return tag, true
 }
 
-// Rotation is not its plain body value. They are read under the kind's lock
 func (e *entitySnapshot) BaseDataTag(key string) (nbt.Tag, bool) {
 	switch key {
 	case "UUID":
@@ -157,13 +159,11 @@ func (e *entitySnapshot) BaseDataTag(key string) (nbt.Tag, bool) {
 	return nil, false
 }
 
-// riders under the kind's lock, released even if the kind's tag panics.
 func (e *entitySnapshot) tagAndRiders() (tag nbt.CompoundTag, w *world.World, riders []*mobEntity) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if body, ok := e.ref.(*mobEntity); ok {
-		// The mob lock covers the whole ride tree; boats and carts collect
-		// their riders below to avoid holding their lock with the mob lock.
+		// The mob lock covers the ride tree; boats and carts never hold their lock with it.
 		return mobTagAs(body, e.srv.herdOf(body.w).book, "", commandEntityTag), nil, nil
 	}
 	tag = e.ops.tag(e.ref)
@@ -181,8 +181,7 @@ func (e *entitySnapshot) tagAndRiders() (tag nbt.CompoundTag, w *world.World, ri
 	return tag, w, riders
 }
 
-// after the unmodelled riders already there; the vehicle's lock is released
-// first, as the boat and mob locks are never held together.
+// The vehicle's lock is released first: the boat and mob locks are never held together.
 func (s *Server) putVehicleRiders(tag nbt.CompoundTag, w *world.World, riders []*mobEntity) {
 	if len(riders) == 0 {
 		return
@@ -217,7 +216,6 @@ type turnedMobMetadata struct {
 	packets  []outbound
 }
 
-// writes under the kind's lock; an arrow or a cart leaves the change to its
 func (e *entitySnapshot) SetDataTag(tag nbt.CompoundTag) bool {
 	data := tag.Entries()
 	switch body := e.ref.(type) {
@@ -1085,9 +1083,7 @@ func (e *entitySnapshot) Rotate(yaw, pitch float32) {
 	}
 }
 
-// share one hold of the kind's lock, so a body taken since the selector saw
-// which marks the item dead under this lock before giving the stack) is not
-// list lock, which is outside the kind's.
+// Liveness, tag and removal share one hold of the kind's lock; the twin registers after, as that takes the player list lock.
 func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 	at := move.Pos
 	yaw, pitch := at.Yaw, at.Pitch
@@ -1097,7 +1093,8 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		from     *world.World
 		oldID    int32
 		register func()
-		severed  []seatNews
+
+		severed []seatNews
 	)
 	if s.relocateHeldAcross(e.ref, to, at) {
 		return
@@ -1529,7 +1526,6 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 		sortBySection(entities)
 		return entities
 	}
-	// IDs are handed out in spawn order, the order vanilla's level lookup
 	slices.SortStableFunc(entities, func(a, b command.Entity) int { return cmp.Compare(a.EntityID(), b.EntityID()) })
 	return entities
 }

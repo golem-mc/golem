@@ -25,7 +25,7 @@ func (p pluginPlayer) flag(key string) bool {
 	return flagOf(p.c, key)
 }
 
-// takes no Server.mu. c.saved is assigned once at login (playerdata.go) before
+// flagOf takes no Server.mu: c.saved is assigned once at login and never mutated afterwards.
 func flagOf(c *client, key string) bool {
 	c.pluginCarried.mu.Lock()
 	v, set := c.pluginCarried.flags[key]

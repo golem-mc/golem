@@ -265,8 +265,7 @@ func (s *Server) executeCommandChain(w *world.World, startX, startY, startZ int3
 		}
 		var powered, automatic bool
 		be.Use(func(b *world.BlockEntity) { powered, automatic = b.Powered, b.Automatic })
-		// The engine's lock and the entity's must never be held together: the flags
-		// entity's lock.
+		// The engine's lock and the entity's are never held together.
 		if !powered && !automatic {
 			dir = registry.StateFacing(state)
 			continue
@@ -367,7 +366,8 @@ type commandBlockSource struct {
 	trackOutput bool
 	lastOutput  *protocol.Text
 	successes   int
-	self        command.Entity
+
+	self command.Entity
 }
 
 func (src *commandBlockSource) Result(success bool, _ int32) {

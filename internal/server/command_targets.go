@@ -16,8 +16,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// playerClients returns every connection in player-list (join) order, the
-// order targets resolve in. vanilla: PlayerList.getPlayers
+// Player-list (join) order is the order targets resolve in.
 func (s *Server) playerClients() []*client {
 	s.mu.RLock()
 	clients := make([]*client, 0, len(s.clients))
@@ -37,7 +36,7 @@ func (s *Server) clientByUUID(id uuid.UUID) *client {
 	return s.clients[id]
 }
 
-// player-list order (a player who crossed in is last), the order a
+// Player-list order, with a player who crossed in last.
 func (s *Server) playerClientsIn(name string) []*client {
 	s.mu.RLock()
 	clients := make([]*client, 0, len(s.clients))
@@ -92,7 +91,7 @@ func (c *client) Box() (minX, minY, minZ, maxX, maxY, maxZ float64) {
 	return b[0], b[1], b[2], b[3], b[4], b[5]
 }
 
-// It takes the player's lock. vanilla: Entity.getBoundingBox
+// bodyBox takes the player's lock.
 func (c *client) bodyBox() [6]float64 {
 	return c.bodyBoxAt(c.player.Position())
 }
@@ -331,8 +330,7 @@ func (c *client) AddItem(stack protocol.ItemStack) bool {
 	return added
 }
 
-// when the roll asks, which takes the inventory lock, so a roll made under a
-// lock ranked below it reads it first (lootOpener).
+// NBT is read when the roll asks, taking the inventory lock, so a roll under a lower-ranked lock reads it first (lootOpener).
 func (c *client) LootEntity() rules.LootEntity {
 	v := c.player.Vitals()
 	out := rules.LootEntity{Type: "minecraft:player", OnFire: rules.OnFire(&v), ScoreHolder: c.Name(), Profile: c.lootProfile(), Player: c.lootPlayer(),
@@ -342,10 +340,10 @@ func (c *client) LootEntity() rules.LootEntity {
 	return out
 }
 
-// lootNBT can run during a roll that already holds the mob or projectile lock,
+// lootNBT can run during a roll holding the mob or projectile lock, so it carries no ride or pearls.
 func (c *client) lootNBT() nbt.Compound { return c.lootTag(nil, nil) }
 
-// lootNBTRiding reads the ride and flying pearls now, with no server lock
+// lootNBTRiding reads the ride and pearls now, with no server lock held.
 func (c *client) lootNBTRiding() func() nbt.Compound {
 	if c.player == nil {
 		return c.lootNBT
@@ -389,7 +387,6 @@ func (c *client) playPickupSound() {
 			pos.X, pos.Y, pos.Z, 0.2, pitch))
 }
 
-// hasCount (zero counts without removing). The walk order, cursor last, is
 func (c *client) ClearInventory(filter command.ItemFilter, count int64, hasCount bool) int64 {
 	countOnly := hasCount && count == 0
 	var content []byte
@@ -534,7 +531,7 @@ func (c *client) SetItemIn(slot command.ItemSlot, stack protocol.ItemStack) bool
 	})
 }
 
-// player's lock, so a held slot moved, dropped or re-selected in between is
+// One hold of the player's lock, so the stack handed to update is the one written.
 func (c *client) UpdateItemIn(slot command.ItemSlot, update func(protocol.ItemStack) (protocol.ItemStack, bool)) bool {
 	kind, index := itemSlotKind(slot)
 	if kind == itemSlotNone {

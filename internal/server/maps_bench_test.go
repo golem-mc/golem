@@ -77,7 +77,6 @@ func BenchmarkMapHolderPass(b *testing.B) {
 	}
 }
 
-// tickMaps, each player holding its own locked map.
 func BenchmarkTickMapsOwnMap(b *testing.B) {
 	for _, players := range []int{10, 50, 100} {
 		b.Run(fmt.Sprint(players), func(b *testing.B) {
@@ -138,7 +137,6 @@ func BenchmarkTickMapsColourOnly(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMapsHeld sends marker updates for eight decorated, locked inventory maps
 func BenchmarkTickMapsHeld(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	for i := range 8 {

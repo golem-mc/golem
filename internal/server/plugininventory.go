@@ -9,7 +9,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Inventory on it. Each store takes its own locks and tells the viewers.
+// Each store takes its own locks and tells the viewers.
 type invSlots interface {
 	size() int
 	get(i int) protocol.ItemStack
@@ -115,7 +115,6 @@ func (i *pluginInv) Add(stacks ...plugin.ItemStack) []plugin.ItemStack {
 	return left
 }
 
-// first-served in slot order, and answers what was missing.
 func (i *pluginInv) Remove(stacks ...plugin.ItemStack) []plugin.ItemStack {
 	var missing []plugin.ItemStack
 	for _, s := range stacks {

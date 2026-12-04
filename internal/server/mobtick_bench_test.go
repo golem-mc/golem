@@ -14,7 +14,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// the effects applied after the mob lock, over two hundred mobs of the
 func BenchmarkTickMobs(b *testing.B) {
 	mix := []mobMix{
 		{entity.TypeCow, 45}, {entity.TypePig, 45}, {entity.TypeSheep, 45}, {entity.TypeChicken, 35},

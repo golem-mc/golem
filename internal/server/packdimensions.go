@@ -92,7 +92,6 @@ func (s *Server) earlyOverworldGenerator(levelSeed string) world.Generator {
 	})
 }
 
-// order; the others are skipped with a warning. A stem named after a vanilla
 func (s *Server) packDimensions(seed int64) []*dimension {
 	var out []*dimension
 	for _, name := range slices.Sorted(maps.Keys(s.packStems)) {

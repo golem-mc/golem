@@ -16,7 +16,7 @@ var resultSlots = map[windowKind]int32{
 	windowStonecutter: inventory.StonecutterResultSlot, windowLoom: inventory.LoomResultSlot,
 }
 
-// lock held. A listener's result replaces the shown one and the changed
+// No lock may be held.
 func (c *client) pluginPrepare(cv windowView, announced []int32) (changed []int32) {
 	r := c.srv.plugins
 	if r == nil || !r.Has(pluginruntime.PrepareCraft) {

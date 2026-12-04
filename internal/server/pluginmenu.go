@@ -10,18 +10,18 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// shown to any number of players. mu guards slots, and nests inside a
-// player's inventory lock like a boat's cargo lock.
+// mu guards slots and nests inside a player's inventory lock.
 type pluginMenu struct {
-	mu     sync.Mutex
-	kind   windowKind // windowMenu for a chest, else the container kind whose layout it takes
-	slots  []protocol.ItemStack
-	title  protocol.Text
-	inv    *pluginInv
+	mu    sync.Mutex
+	kind  windowKind // windowMenu for a chest, else the container kind whose layout it takes
+	slots []protocol.ItemStack
+	title protocol.Text
+	inv   *pluginInv
+
 	mirror *menuMirror
 }
 
-// menu lock through windowView.use.
+// The caller holds the menu lock through windowView.use.
 type menuSlots struct{ m *pluginMenu }
 
 func (s menuSlots) Slot(i int) protocol.ItemStack {
@@ -113,7 +113,7 @@ func (h *pluginHost) newMenu(slots []protocol.ItemStack, title protocol.Text, ho
 	return m.inv
 }
 
-// with no menu lock held, since it takes the owner's inventory lock.
+// Call with no menu lock held: it takes the owner's inventory lock.
 type menuMirror struct {
 	src  invSlots
 	live func() bool
@@ -187,7 +187,7 @@ func (s *Server) menuViewers(m *pluginMenu, fn func(*client)) {
 	}
 }
 
-// syncMenuViewers sends the menu's slots to its viewers after the menu lock
+// syncMenuViewers runs after the menu lock is released.
 func (s *Server) syncMenuViewers(m *pluginMenu) {
 	m.mu.Lock()
 	slots := slices.Clone(m.slots)

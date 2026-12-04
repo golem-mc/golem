@@ -42,7 +42,7 @@ func (s *Server) runCommandCart(it *minecartEntity) {
 	s.minecartsMu.Unlock()
 }
 
-// under the cart lock.
+// Called under the cart lock.
 func (s *Server) newCommandCartSource(it *minecartEntity, trackOutput bool) *commandBlockSource {
 	m := it.cart
 	name := "@"

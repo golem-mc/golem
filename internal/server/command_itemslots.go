@@ -33,7 +33,7 @@ func (s *Server) cartSetItemIn(ref *minecartEntity, slot command.ItemSlot, stack
 	return true
 }
 
-// caller holds the mob lock.
+// The caller holds the mob lock.
 func mobStorageIn(ref *mobEntity, slot command.ItemSlot) (protocol.ItemStack, bool) {
 	m := ref.mob
 	if slot == command.ItemSlotCursor && m.Chested() {

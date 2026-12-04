@@ -17,7 +17,7 @@ func (s *Server) clientByEntityID(id int32) *client {
 	return nil
 }
 
-// for none. No lock may be held.
+// No lock may be held.
 func (s *Server) relatedByID(w *world.World, id int32) command.Entity {
 	if id == 0 {
 		return nil
@@ -43,7 +43,7 @@ func (s *Server) relatedByID(w *world.World, id int32) command.Entity {
 	return nil
 }
 
-// lock may be held.
+// No lock may be held.
 func (s *Server) relatedByUUID(identity uuid.UUID) command.Entity {
 	if identity == uuid.Nil {
 		return nil

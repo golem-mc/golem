@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// testBlockModes are the modes in wire order.
 var testBlockModes = [...]string{"start", "log", "fail", "accept"}
 
 func (c *client) handleSetTestBlock(r *protocol.Reader) error {
@@ -53,7 +52,6 @@ func (c *client) handleSetTestBlock(r *protocol.Reader) error {
 
 const kindTestInstanceBlock = "minecraft:test_instance_block"
 
-// The test instance block's actions in wire order.
 const (
 	testInstanceBlockInit = iota
 	testInstanceBlockQuery
