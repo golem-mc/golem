@@ -314,6 +314,15 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 				}
 			}
 			d, hurt, soft, effect := m.fallBlow(w, landed)
+			if effect.Powder {
+				kind := rules.FallGeneric
+				if Enemy(m.Type) {
+					kind = rules.FallHostile
+				}
+				if sound, ok := rules.PowderFallSound(landed, kind); ok {
+					events = append(events, MobEvent{Mob: m, Kind: MobSounded, SoundID: sound, Volume: 1, Pitch: 1})
+				}
+			}
 			// vanilla: Creeper.causeFallDamage
 			if m.Type == TypeCreeper && landed > 0 {
 				m.swell = min(m.swell+int(landed*1.5), m.MaxSwell-5)
@@ -1236,10 +1245,10 @@ func (m *Mob) fallParams() (safe, multiplier float64) {
 // landed whole or softened, and the block's damage type.
 // vanilla: LivingEntity.causeFallDamage, Block.fallOn
 func (m *Mob) fallBlow(w World, landed float64) (damage float64, hurt, soft bool, effect rules.FallEffect) {
+	block := rules.FallOn(rules.LandingOnPos(w, m.X, m.Y, m.Z, m.BbWidth()/2, landed))
 	if m.fallDamageImmune() {
-		return 0, false, false, rules.FallEffect{Scale: 1, Modifier: 1, DamageType: rules.DamageTypeFall}
+		return 0, false, false, block
 	}
-	block := rules.FallOn(rules.OnPos(w, m.X, m.Y, m.Z, m.BbWidth()/2))
 	d, hurt, soft := m.fallHurt(landed, block)
 	return d, hurt, soft, block
 }

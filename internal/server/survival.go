@@ -1522,6 +1522,11 @@ func (c *client) trackMovement(was, now player.Position) {
 			c.srv.sendBlockParticles(c.theWorld(), protocol.ParticleBlock, landing.Ground, x, now.Y, z, 0, 0, 0, 0.15, count)
 		}
 	}
+	if now.OnGround && rules.FallOn(landing.Ground).Powder {
+		if sound, ok := rules.PowderFallSound(landedFall, rules.FallPlayer); ok {
+			c.srv.broadcastSoundID(c.theWorld(), sound, protocol.SoundCategoryPlayer, now.X, now.Y, now.Z, 1, 1)
+		}
+	}
 	if fallDamage > 0 {
 		// Both sounds go to all but the faller, whose client plays them, and
 		// before the hurt whatever it then does.
@@ -1949,6 +1954,9 @@ func (c *client) landingAt(now, was player.Position) rules.Landing {
 	gx, gy, gz, ground, noBlocks := rules.OnPosCellMoved(w, now.X, now.Y, now.Z, dims.Width/2, now.X-was.X, now.Z-was.Z, c.onGroundNoBlocks)
 	if now.OnGround {
 		c.onGroundNoBlocks = noBlocks
+		if px, py, pz, state, ok := rules.PowderLanding(w, now.X, now.Y, now.Z, c.player.Vitals().FallDistance+max(0, was.Y-now.Y)); ok {
+			gx, gy, gz, ground = px, py, pz, state
+		}
 	}
 	return rules.Landing{
 		Ground:     ground,

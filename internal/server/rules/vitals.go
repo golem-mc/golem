@@ -293,6 +293,8 @@ type Landing struct {
 type FallEffect struct {
 	Scale, Offset, Modifier float64
 	DamageType              registry.DamageType
+	// Powder is powder snow's landing: no damage and no stat, only the fall sound.
+	Powder bool
 }
 
 // FallOn is the landing block's say on a fall: a bed or shelf mushroom halves the distance
@@ -312,6 +314,8 @@ func FallOn(state uint16) FallEffect {
 		plain.Scale = 0.5
 	case b == registry.BlockSlimeBlock:
 		plain.Modifier = 0
+	case b == registry.BlockPowderSnow:
+		plain.Modifier, plain.Powder = 0, true
 	case b == registry.BlockPointedDripstone &&
 		registry.StateValue(state, registry.PropThickness) == "tip" &&
 		registry.StateValue(state, registry.PropVerticalDirection) == "up":
@@ -400,6 +404,19 @@ func FallSound(damage float64, kind FallKind) registry.Sound {
 		return big
 	}
 	return small
+}
+
+// PowderFallSound is the sound a landing in powder snow plays for a fall of
+// four blocks or more: the small fall below seven, the big one above.
+// vanilla: PowderSnowBlock.fallOn
+func PowderFallSound(fall float64, kind FallKind) (registry.Sound, bool) {
+	if fall < 4 {
+		return 0, false
+	}
+	if fall < 7 {
+		return FallSound(0, kind), true
+	}
+	return FallSound(5, kind), true
 }
 
 // FallResetSweep reports whether a step from was to now crosses, along its
@@ -555,7 +572,9 @@ func TrackMovement(v *player.Vitals, resetFallEffect bool, was, now player.Posit
 	if swept {
 		v.FallDistance = 0
 	}
-	if water != Dry || resetFallEffect || stuck {
+	// vanilla: Entity.checkFallDamage runs fallOn before the stuck reset
+	powderLanding := now.OnGround && FallOn(landing.Ground).Powder
+	if water != Dry || resetFallEffect || stuck && !powderLanding {
 		v.FallDistance = 0
 	} else {
 		if climbing {

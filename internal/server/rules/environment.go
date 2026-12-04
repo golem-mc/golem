@@ -626,6 +626,27 @@ func standingBlock(w BlockAt, x, y, z, halfWidth float64) (bx, by, bz int32, sta
 	return bx, by, bz, state
 }
 
+// LandingOnPos is OnPos for a body that has just landed from a fall: past 2.5
+// blocks the body stands on powder snow's 0.9-high falling shape, so the
+// centre cell's powder snow is the support the plain search misses.
+// vanilla: PowderSnowBlock.getCollisionShape, Entity.setOnGroundWithMovement
+func LandingOnPos(w BlockAt, x, y, z, halfWidth, fall float64) uint16 {
+	if _, _, _, state, ok := PowderLanding(w, x, y, z, fall); ok {
+		return state
+	}
+	return OnPos(w, x, y, z, halfWidth)
+}
+
+// PowderLanding finds the powder snow cell a body of the given fall rests on.
+func PowderLanding(w BlockAt, x, y, z, fall float64) (bx, by, bz int32, state uint16, ok bool) {
+	if fall <= 2.5 {
+		return 0, 0, 0, 0, false
+	}
+	bx, by, bz = int32(math.Floor(x)), int32(math.Floor(y-supportSlab)), int32(math.Floor(z))
+	state = w.BlockAt(bx, by, bz)
+	return bx, by, bz, state, registry.BlockOf(state) == registry.BlockPowderSnow && y <= float64(by)+float64(float32(0.9))+supportSlab
+}
+
 // supportCell finds the supporting block: among the cells of the feet row
 // and the row below (where a fence's post reaches up) whose collision
 // crosses the 1e-6 slab under the feet, the nearest to the position by full

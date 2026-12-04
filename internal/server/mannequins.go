@@ -223,6 +223,9 @@ func (s *Server) tickMannequins() {
 			s.broadcastWorld(fx.ent.w, protocol.IDPlayEntityEvent,
 				entityEventPayload(fx.ent.mannequin.ID, protocol.EntityStatusDeathPoof))
 			s.killMannequin(fx.ent)
+		} else if sound, ok := rules.PowderFallSound(fx.step.PowderFall, rules.FallGeneric); ok {
+			p := fx.pos
+			s.broadcastSoundID(fx.ent.w, sound, protocol.SoundCategoryNeutral, p.X, p.Y, p.Z, 1, 1)
 		} else if fx.step.Damage > 0 {
 			if fx.step.DamageType == rules.DamageTypeFall {
 				p := fx.pos
