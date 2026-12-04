@@ -255,7 +255,6 @@ func (m *Mob) flyGhastControl(o *mobNav, w World) {
 	dx := o.flyX - m.X
 	dy := o.flyY - m.Y
 	dz := o.flyZ - m.Z
-	// The count is read before it is spent, vanilla's floatDuration-- <= 0.
 	old := o.flyFloatDuration
 	o.flyFloatDuration--
 	if old <= 0 {

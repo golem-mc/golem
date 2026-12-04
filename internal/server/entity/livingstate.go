@@ -13,12 +13,10 @@ func (s *LivingState) SaveTo(tag nbt.CompoundTag) {
 	s.SaveWithAttributes(tag, nil)
 }
 
-// SaveWithAttributes inserts the body's attributes, effects and impact before flight and brain.
 func (s *LivingState) SaveWithAttributes(tag nbt.CompoundTag, writeAttributes func()) {
 	s.SaveWithSleepingPos(tag, writeAttributes, nil)
 }
 
-// SaveWithSleepingPos writes an optional bed position before the brain.
 func (s *LivingState) SaveWithSleepingPos(tag nbt.CompoundTag, writeAttributes func(), sleepingPos nbt.IntArray) {
 	s.fields(mobCodec{tag: tag.Entries(), out: tag}, writeAttributes)
 	if sleepingPos != nil {

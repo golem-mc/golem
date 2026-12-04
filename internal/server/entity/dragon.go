@@ -105,7 +105,6 @@ func (m *Mob) DragonSitting() bool {
 	return m.dragon != nil && m.dragon.phase >= DragonSittingFlaming && m.dragon.phase <= DragonSittingAttacking
 }
 
-// DragonDying reports the flight after the killing blow, before tickDeath.
 func (m *Mob) DragonDying() bool {
 	return m.dragon != nil && m.dragon.phase == dragonDying
 }
