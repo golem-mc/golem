@@ -553,7 +553,7 @@ func itemFrictionBelow(w rules.BlockAt, x, feetY, z float64, sup rules.Support) 
 	if sup.Found {
 		supState = w.BlockAt(sup.X, sup.Y, sup.Z)
 	}
-	return float64(float32(rules.BlockFriction(rules.BelowState(w, feetY, 0.999999, x, z, sup, supState))))
+	return float64(float32(rules.BlockFriction(rules.BelowState(w, feetY, x, z, sup, supState))))
 }
 
 // slimeStep scales a grounded body's horizontal velocity by SlimeStepScale
@@ -613,13 +613,9 @@ func (it *Item) setFluidMovement(multiplier float64) {
 	it.VZ *= multiplier
 }
 
-// move moves the item along its velocity as far as blocks allow, vertical
-// first then horizontal larger first, as vanilla's move and collide do,
-// setting OnGround.
 func (it *Item) move(w World) {
 	it.OnGround, it.bouncedOff = false, false
 	ctx, startX, startY, startZ := fallCtx(it.fallDistance), it.X, it.Y, it.Z
-	// vanilla: Entity.move spends the stuck multiplier and the velocity.
 	dx, dy, dz, webbed := it.webbed.scale(it.VX, it.VY, it.VZ)
 	if webbed {
 		it.VX, it.VY, it.VZ = 0, 0, 0
@@ -667,7 +663,7 @@ func (it *Item) move(w World) {
 	}
 	f, useHere := blockSpeedFactorAtFeet(w, it.X, feetY, it.Z)
 	if !useHere {
-		f = rules.BlockSpeedFactor(rules.BelowState(w, feetY, 0.999999, it.X, it.Z, it.support, supState))
+		f = rules.BlockSpeedFactor(rules.BelowState(w, feetY, it.X, it.Z, it.support, supState))
 	}
 	it.VX *= f
 	it.VZ *= f
@@ -692,13 +688,7 @@ func (it *Item) moveTowardsClosestSpace(w World) {
 	it.VX, it.VY, it.VZ = moveTowardsClosestSpace(w, it.X, it.Y, it.Z, it.VX, it.VY, it.VZ, it.dice())
 }
 
-// insideEffects is the item's applyEffectsFromBlocks: water and rain
-// extinguish, lava and fire ignite and hurt (fire more often), cactus
-// hurts. Each cell the box swept on its last move is asked once; sounds
-// come back as events.
 func (it *Item) insideEffects(w World, events *[]ItemEvent) {
-	// stepOn comes first, between the move and the ground friction.
-	// vanilla: Entity.applyEffectsFromBlocks
 	if it.OnGround {
 		x, y, z, state := rules.OnPosSupport(w, it.X, it.Y-halfSize, it.Z, it.support)
 		slimeStepOn(state, it.VY, &it.VX, &it.VZ)

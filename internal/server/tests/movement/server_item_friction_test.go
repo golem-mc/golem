@@ -134,4 +134,20 @@ func TestAnItemSlowsOnADirtPathOverSoulSand(t *testing.T) {
 			}
 		})
 	}
+	t.Run("feet just under the air above it", func(t *testing.T) {
+		srv.SetBlock(1, 63, 6, soulSand)
+		srv.RunLine(`summon minecraft:item 1.25 64.999998993 6.5 {NoGravity:1b,PickupDelay:32767s,Motion:[0.5d,0.0d,0.0d],Item:{id:"minecraft:emerald",count:1}}`)
+
+		servertest.RunTicks(t, srv, 1)
+
+		for _, it := range srv.ItemsInDimension(world.DimensionName) {
+			if it.Item == "minecraft:emerald" {
+				if want := 0.5 * float64(float32(0.98)); math.Abs(it.VX-want) > 1e-6 {
+					t.Errorf("item X velocity after one tick = %.6f, want the air's %.6f", it.VX, want)
+				}
+				return
+			}
+		}
+		t.Fatal("the emerald did not spawn")
+	})
 }

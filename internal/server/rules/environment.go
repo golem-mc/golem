@@ -625,17 +625,18 @@ type Support struct {
 	Found   bool
 }
 
-func BelowState(w BlockAt, feetY, offset, x, z float64, sup Support, supState uint16) uint16 {
+func BelowState(w BlockAt, feetY, x, z float64, sup Support, supState uint16) uint16 {
+	by := int32(math.Floor(feetY - float64(float32(0.999999))))
 	if !sup.Found {
-		return w.BlockAt(int32(math.Floor(x)), int32(math.Floor(feetY-offset)), int32(math.Floor(z)))
+		return w.BlockAt(int32(math.Floor(x)), by, int32(math.Floor(z)))
+	}
+	if by == sup.Y {
+		return supState
 	}
 	if b := registry.BlockOf(supState); b.InTag(registry.TagIDWalls) || fenceGateBlocks[b] {
 		return supState
 	}
-	if by := int32(math.Floor(feetY - offset)); by != sup.Y {
-		return w.BlockAt(sup.X, by, sup.Z)
-	}
-	return supState
+	return w.BlockAt(sup.X, by, sup.Z)
 }
 
 func OnPosSupport(w BlockAt, x, y, z float64, sup Support) (int32, int32, int32, uint16) {
@@ -707,13 +708,6 @@ func searchSupport(w BlockAt, x, y, z, boxX, boxZ, halfWidth float64, skipCentre
 	return bx, by, bz, state, found
 }
 
-// OnPosCellMoved is OnPosCell for a body on the ground that has just moved
-// by (dx, dz). When nothing supports it where it is and the previous check
-// did not already come up empty (noBlocks), the support is searched again
-// with the feet box moved back by the movement, so a box that has just
-// cleared an edge still rests on that block. unsupported is the new noBlocks:
-// whether no support was found at all.
-// vanilla: Entity.checkSupportingBlock
 func OnPosCellMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool) (sx, sy, sz int32, state uint16, unsupported bool) {
 	sup, supState := SupportMoved(w, x, y, z, halfWidth, dx, dz, noBlocks)
 	sx, sy, sz, state = onPosFrom(w, x, y, z, sup.X, sup.Y, sup.Z, supState, sup.Found)
@@ -736,7 +730,7 @@ func MovementBlockBelow(w BlockAt, x, y, z, halfWidth, dx, dz float64, onGround 
 	if onGround {
 		sup, state = SupportMoved(w, x, y, z, halfWidth, dx, dz, false)
 	}
-	return BelowState(w, y, float64(float32(0.999999)), x, z, sup, state)
+	return BelowState(w, y, x, z, sup, state)
 }
 
 // FrostSlowAir reports whether the block the frost slow reads under a body
