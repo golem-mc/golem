@@ -92,11 +92,9 @@ func hostileGoals(m *Mob) []Goal {
 		return silverfishGoals(m)
 	}
 	if m.Type == TypeEndermite {
-		// Endermite.registerGoals: FloatGoal 1,
-		// HurtByTargetGoal(this).setAlertOthers 1, MeleeAttackGoal 2, stroll 3,
-		// NearestAttackableTargetGoal(Player) 2, looks 7 and 8.
 		return []Goal{
 			newFloatGoal(m),
+			&climbPowderSnowGoal{m: m},
 			&hurtByGoal{m: m, priority: 1, alertOthers: true},
 			&nearestTargetGoal{m: m, priority: 2},
 			&meleeAttackGoal{m: m, priority: 2},

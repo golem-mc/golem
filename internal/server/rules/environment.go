@@ -729,6 +729,18 @@ func (s Support) StateBelow(w BlockAt, x, y, z, offset float64) uint16 {
 	return s.State
 }
 
+func ItemMovementBlockBelow(w BlockAt, x, y, z, halfWidth, dx, dz float64, onGround bool) uint16 {
+	by := int32(math.Floor(y - float64(float32(0.999999))))
+	if onGround {
+		sup := SupportMoved(w, x, y, z, halfWidth, dx, dz, false)
+		if sup.Y == by || sup.Found && (registry.BlockOf(sup.State).InTag(registry.TagIDWalls) || fenceGateBlocks[registry.BlockOf(sup.State)]) {
+			return sup.State
+		}
+		return w.BlockAt(sup.X, by, sup.Z)
+	}
+	return w.BlockAt(int32(math.Floor(x)), by, int32(math.Floor(z)))
+}
+
 // FrostSlowAir reports whether the block the frost slow reads under a body
 // is air: OnPos on the ground, else the raw cell 0.2 below. A body falling
 // through powder snow has no supporting block, but getBlockStateOnLegacy

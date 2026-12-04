@@ -786,6 +786,8 @@ type Server struct {
 	seatHosts map[uuid.UUID]*fixtureEntity
 	// bodyMounts holds shared riders in boarding order under fixturesMu.
 	bodyMounts []*bodyMount
+	// Written under fixturesMu and mobsMu together, with immutable rider slices.
+	bodyMountsByVehicle map[uuid.UUID]bodyMountGroup
 	// bodyMountsByRider is guarded by mobsMu, which link and unlink already take.
 	bodyMountsByRider map[uuid.UUID]*bodyMount
 	ridingBodies      atomic.Int32

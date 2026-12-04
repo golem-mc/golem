@@ -222,17 +222,11 @@ func TestMapDrawsAWaterloggedBlockAsItsWater(t *testing.T) {
 	}
 }
 
-// TestMapUpdateRedrawsOneStripe checks the held map's per-tick sweep: the one
-// column in sixteen the step selects is resampled and the rectangle the
-// changed pixels span is reported, and a second pass over an unchanged column
-// reports nothing to send. The rectangle spans the sixteen loaded columns
-// because a column after one that changed is sampled too, so the seam of a
-// redraw that moved the surface leaves no stale strip behind.
-// vanilla: MapItem.update, MapItemSavedData.HoldingPlayer
 func TestMapUpdateRedrawsOneStripe(t *testing.T) {
 	dir := t.TempDir()
 	w := newTestWorld(t, NewFlatGenerator())
-	w.Acquire(ChunkPos{X: 0, Z: 0})
+	w.Acquire(ChunkPos{X: 0, Z: -5})
+	w.Acquire(ChunkPos{X: 0, Z: -4})
 	writeMapData(t, dir, "0.dat", nbt.Compound{
 		"dimension": nbt.String(DimensionName),
 		"xCenter":   nbt.Int(0),
@@ -240,15 +234,19 @@ func TestMapUpdateRedrawsOneStripe(t *testing.T) {
 		"colors":    nbt.ByteArray(make([]byte, MapSide*MapSide)),
 	})
 	maps := NewMaps(dir)
-	if _, ok := maps.Get(0); !ok {
+	data, ok := maps.Get(0)
+	if !ok {
 		t.Fatal("map 0 did not read")
 	}
 	patch, changed := maps.Update(0, w, 0.5, 0.5, 0)
 	if !changed {
 		t.Fatal("the first stripe of a blank map over the loaded chunk changed nothing")
 	}
-	if want := (MapPatch{X: 64, Z: 64, Width: 16, Height: 16}); patch != want {
-		t.Errorf("the first stripe's rectangle = %+v, want the loaded chunk's corner %+v", patch, want)
+	if want := (MapPatch{X: 64, Z: 0, Width: 16, Height: 16}); patch != want {
+		t.Errorf("the first stripe's rectangle = %+v, want the map's north edge %+v", patch, want)
+	}
+	if got := data.Colors[64] & 3; got != mapBrightnessNormal {
+		t.Errorf("the north edge brightness = %d, want normal with level terrain in row -1", got)
 	}
 	if _, changed := maps.Update(0, w, 0.5, 0.5, 0); changed {
 		t.Error("a second pass over the same stripe reported a change, want none")
