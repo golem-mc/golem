@@ -50,6 +50,11 @@ func TestFluidWallFullCubeAndEmpty(t *testing.T) {
 			}
 		}
 	}
+	for _, tc := range fluidWallTestCases() {
+		if got := passWall(tc.src, tc.axis, tc.positive, tc.dst); got != tc.pass {
+			t.Errorf("passWall(%d, %d, %v, %d) = %v, want %v", tc.src, tc.axis, tc.positive, tc.dst, got, tc.pass)
+		}
+	}
 }
 
 type fluidWallTestCase struct {
