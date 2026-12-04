@@ -1366,8 +1366,6 @@ func (c *Chunk) carriedEntries() []nbt.Tag {
 	return out
 }
 
-// savedCarriedEntries is carriedEntries as the chunk file writes it, without
-// the keys a type reads but never saves.
 func (c *Chunk) savedCarriedEntries() []nbt.Tag {
 	out := c.carriedEntries()
 	cloned := false
@@ -1881,7 +1879,6 @@ func (w *World) ItemComponentsAt(x, y, z int32) (ItemComponents, bool) {
 	if !ok {
 		return ItemComponents{}, false
 	}
-	// saveCustomOnly writes no transient key.
 	tag = withoutTransient(tag)
 	kind, _ := nbt.Get[nbt.String](tag, "id")
 	typeID := BlockEntityTypeID(registry.Qualify(string(kind)))
@@ -2464,10 +2461,6 @@ func lockableKind(kind BlockEntityKind) bool {
 	return false
 }
 
-// nameableKind reports a kind whose class reads and saves CustomName: the
-// containers, beacon, enchanting table and command block. The banner's is a
-// carried key.
-// vanilla: BaseContainerBlockEntity, BeaconBlockEntity, EnchantingTableBlockEntity, CommandBlockEntity
 func nameableKind(kind BlockEntityKind) bool {
 	switch kind {
 	case KindEnchantingTable, KindCommandBlock:

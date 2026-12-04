@@ -9,34 +9,26 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// A carried block entity loaded from a chunk file keeps what its class reads,
-// components and plugin data, and drops a key it never reads and keepPacked.
-// vanilla: BlockEntity.loadWithComponents, BannerBlockEntity.loadAdditional
 func TestChunkLoadDropsUnreadCarriedKeys(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
 	cfg.LevelName = t.TempDir()
-	// The torch is the one change that writes chunk (0,0) out.
 	srv, _ := servertest.Start(t, cfg)
-	srv.SetLoadedBlock(5, 64, 5, registry.BlockStates["minecraft:torch"])
+	srv.SetLoadedBlock(4, 64, 3, registry.BlockWhiteBanner.DefaultState())
+	srv.SetLoadedBlock(6, 64, 3, registry.BlockSuspiciousSand.DefaultState())
 	srv.Shutdown()
 
-	path := servertest.ChunkRegionPath(cfg.LevelName, world.ChunkPos{})
-	servertest.EditChunkRecord(t, path, world.ChunkPos{}, func([]byte) []byte {
-		root := servertest.ReadBlockChunkNBT(t, path, world.ChunkPos{})
-		banner := bannerEntity(4)
-		banner["lock"] = nbt.Compound{"items": nbt.String("minecraft:stick")}
-		banner["CustomName"] = nbt.String("zz")
-		banner["keepPacked"] = nbt.Byte(0)
-		banner["components"] = nbt.Compound{"minecraft:custom_name": nbt.String("kept")}
-		banner["plugins"] = nbt.Compound{"p": nbt.Compound{"n": nbt.Int(1)}}
-		sand := nbt.Compound{
-			"id": nbt.String("minecraft:brushable_block"), "x": nbt.Int(6), "y": nbt.Int(64), "z": nbt.Int(3),
-			"LootTable":     nbt.String("archaeology/desert_pyramid"),
-			"item":          nbt.Compound{"id": nbt.String("minecraft:diamond"), "count": nbt.Int(1)},
-			"hit_direction": nbt.Long(4294967298),
-		}
-		root["block_entities"] = nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{banner, sand}}
+	pos := world.ChunkPos{}
+	path := servertest.ChunkRegionPath(cfg.LevelName, pos)
+	banner := bannerEntity(4)
+	banner["lock"] = nbt.Compound{"items": nbt.String("minecraft:stick")}
+	banner["CustomName"] = nbt.String("zz")
+	banner["keepPacked"] = nbt.Byte(0)
+	banner["components"] = nbt.Compound{"minecraft:custom_name": nbt.String("kept")}
+	banner["plugins"] = nbt.Compound{"p": nbt.Compound{"n": nbt.Int(1)}}
+	servertest.EditChunkRecord(t, path, pos, func([]byte) []byte {
+		root := servertest.ReadBlockChunkNBT(t, path, pos)
+		root["block_entities"] = nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{banner, brushableEntity(6)}}
 		return servertest.ZlibChunkRecord(t, root)
 	})
 
@@ -56,18 +48,29 @@ func TestChunkLoadDropsUnreadCarriedKeys(t *testing.T) {
 		}
 	}
 	for _, key := range []string{"patterns", "CustomName", "components", "plugins"} {
-		if _, ok := tag[key]; !ok {
-			t.Errorf("reloaded banner lost %q: %v", key, tag)
+		if !nbt.Equal(tag[key], banner[key]) {
+			t.Errorf("reloaded banner %s = %#v, want %#v", key, tag[key], banner[key])
 		}
 	}
-	sandTag, ok := srv.BlockEntityTagAt(6, 64, 3)
-	if !ok {
-		t.Fatal("the brushable block was not loaded")
+
+	srv.SetLoadedBlock(5, 64, 5, registry.BlockStone.DefaultState())
+	srv.Shutdown()
+	root := servertest.ReadBlockChunkNBT(t, path, pos)
+	entities, _ := nbt.Get[nbt.List](root, "block_entities")
+	for _, entry := range entities.Items {
+		sand, _ := nbt.CompoundView(entry)
+		if sand["id"] != nbt.String("minecraft:brushable_block") {
+			continue
+		}
+		if got := sand["LootTable"]; got != nbt.String("minecraft:archaeology/desert_pyramid") {
+			t.Errorf("saved brushable LootTable = %#v, want minecraft:archaeology/desert_pyramid", got)
+		}
+		for _, key := range []string{"hit_direction", "item"} {
+			if _, ok := sand[key]; ok {
+				t.Errorf("saved brushable block kept %q: %v", key, sand)
+			}
+		}
+		return
 	}
-	if _, ok := sandTag["hit_direction"]; ok {
-		t.Errorf("reloaded brushable block saves hit_direction: %v", sandTag)
-	}
-	if _, ok := sandTag["item"]; ok {
-		t.Errorf("reloaded brushable block kept its item beside a loot table: %v", sandTag)
-	}
+	t.Fatal("saved chunk is missing the brushable block")
 }

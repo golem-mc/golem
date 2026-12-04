@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// replyKey is the translation key of a command's one reply line; a failure
-// wraps its message in the line's extra.
 func replyKey(out []protocol.Text) string {
 	if len(out) != 1 {
 		return fmt.Sprintf("%d lines", len(out))
@@ -24,16 +22,13 @@ func replyKey(out []protocol.Text) string {
 
 const missingPath = "arguments.nbtpath.nothing_found"
 
-// vanilla: BlockEntity.loadWithComponents, BlockEntity.saveWithFullMetadata
 func TestDataMergeBlockDropsUnreadKeys(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Start(t, servertest.BlockTestConfig())
 	servertest.HoldTicks(t, srv)
-	// Keeps chunk (0,0) loaded with no player in it.
 	if got := replyKey(srv.RunRconLine("forceload add 0 0 15 15")); got != "commands.forceload.added.single" {
 		t.Fatalf("forceload: %q", got)
 	}
-	// kept is the value a query returns for a key the class reads.
 	kept := map[string]string{"CustomName": `"zz"`, "lock": `{items: "minecraft:stick"}`, "LootTable": `"minecraft:chests/simple_dungeon"`, "Items": "3"}
 	kinds := []struct {
 		block string
@@ -51,10 +46,8 @@ func TestDataMergeBlockDropsUnreadKeys(t *testing.T) {
 		{"CustomName", "CustomName", `{CustomName:"zz"}`},
 		{"lock", "lock", `{lock:{items:"minecraft:stick"}}`},
 		{"LootTable", "LootTable", `{LootTable:"minecraft:chests/simple_dungeon",LootTableSeed:5L}`},
-		// An untouched chest already saves an empty Items list.
 		{"Items", "Items[0].count", `{Items:[{Slot:0b,id:"minecraft:stone",count:3}]}`},
 	}
-	// One position per case, all in chunk (0,0).
 	n := 0
 	for _, k := range kinds {
 		for _, tg := range tags {
@@ -90,9 +83,6 @@ func TestDataMergeBlockDropsUnreadKeys(t *testing.T) {
 	}
 }
 
-// A command-loaded banner has no keepPacked, the chunk file's bookkeeping; a
-// brushable block's hit_direction is read but never saved.
-// vanilla: LevelChunk.getBlockEntityNbtForSaving, BrushableBlockEntity.saveAdditional
 func TestDataMergeBlockKeepPackedAndHitDirection(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Start(t, servertest.BlockTestConfig())
@@ -116,9 +106,6 @@ func TestDataMergeBlockKeepPackedAndHitDirection(t *testing.T) {
 	run(missingPath, "data get block 4 64 2 hit_direction")
 }
 
-// A command-loaded brushable block tells its watchers the brushed face as a
-// byte, and the hidden item unless a loot table loads.
-// vanilla: BrushableBlockEntity.getUpdateTag, BrushableBlockEntity.loadAdditional
 func TestSetblockBrushableUpdateCarriesHitDirection(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -132,7 +119,6 @@ func TestSetblockBrushableUpdateCarriesHitDirection(t *testing.T) {
 		item      bool
 	}{
 		{"direction", `{item:{id:"minecraft:diamond",count:1},hit_direction:2}`, 3, true},
-		// The byte codec keeps the low 8 bits: 2^32 + 2 is north.
 		{"narrowed", `{item:{id:"minecraft:diamond",count:1},hit_direction:4294967298L}`, 4, true},
 		{"loot table", `{LootTable:"minecraft:archaeology/desert_pyramid",item:{id:"minecraft:diamond",count:1},hit_direction:2}`, 5, false},
 	}

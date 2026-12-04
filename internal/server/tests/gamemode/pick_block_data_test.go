@@ -1,11 +1,12 @@
 package gamemode
 
 import (
-	"github.com/golem-mc/golem/internal/server/servertest"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
+	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
@@ -317,12 +318,12 @@ func TestPlacingAPickedBlockEntityComponent(t *testing.T) {
 	}
 }
 
-// A ctrl-pick of a brushable block keeps the hidden item and leaves out the
-// brushed face, which saveAdditional never writes.
-// vanilla: BlockEntity.saveCustomOnly, BrushableBlockEntity.saveAdditional
 func TestPickBlockBrushableDropsHitDirection(t *testing.T) {
 	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Picker", servertest.OpsListing(t, "Picker"))
+	cfg := servertest.BlockTestConfig()
+	cfg.ViewDistance = config.MinDistance
+	cfg.SimulationDistance = config.MinDistance
+	srv, c := servertest.Join(t, cfg, "Picker", servertest.OpsListing(t, "Picker"))
 	srv.SetTickFrozen(true)
 	c.ChatCommand(`setblock 3 64 0 minecraft:suspicious_sand[dusted=3]{item:{id:"minecraft:diamond",count:1},hit_direction:2}`)
 	c.Settle()

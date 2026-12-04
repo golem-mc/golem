@@ -39,7 +39,7 @@ func BenchmarkChunkPacket(b *testing.B) {
 	})
 
 	// A campfire's update tag carries its items, glint override included.
-	var campfire interface{ Use(func(*BlockEntity)) }
+	var campfire *BlockEntity
 	for i := range 4 {
 		x := int32(i)
 		w.SetBlock(x, GroundLevel+1, 5, registry.BlockStates["minecraft:campfire"])

@@ -556,9 +556,6 @@ func decodeChunkNBT(root nbt.Compound) (*Chunk, error) {
 		}
 	}
 
-	// Modelled block entities become live; the rest are kept as read so a
-	// vanilla world keeps its trial spawners and beehives. The entities list is
-	// carried whole.
 	var carriedBlockEntities []nbt.Tag
 	if be, ok := nbt.Get[nbt.List](root, "block_entities"); ok {
 		for _, entry := range be.Items {

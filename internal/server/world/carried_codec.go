@@ -18,8 +18,7 @@ import (
 // the ties of its display order.
 // vanilla: BlockEntity.loadWithComponents, BlockEntity.saveWithFullMetadata
 type carriedKind struct {
-	fields []string
-	// transient are command-loaded keys the class reads but never saves.
+	fields      []string
 	transient   []string
 	records     map[string][]string
 	read        func(nbt.Compound)
@@ -115,10 +114,6 @@ var carriedKinds = map[string]carriedKind{
 	}},
 }
 
-// readBrushable normalises a brushable block's tag as its loadAdditional reads
-// it, for a command and a chunk file alike: the hit direction through the byte
-// codec, and the item only when no loot table loads.
-// vanilla: BrushableBlockEntity.loadAdditional, Direction.LEGACY_ID_CODEC
 func readBrushable(e nbt.Compound) {
 	if d, ok := beLegacyDirection.read(e, "hit_direction"); ok {
 		e["hit_direction"], _ = beLegacyDirection.write(d)
@@ -326,11 +321,6 @@ func readJigsaw(e nbt.Compound, state uint16) {
 	}
 }
 
-// dropUnreadKeys removes the top-level keys the type's loadAdditional never
-// reads, so a save does not write them back. Components, the position and the
-// plugin data stay, and so do the type's transient keys, which it reads;
-// keepPacked is the chunk file's bookkeeping and never stays.
-// vanilla: BlockEntity.loadWithComponents, LevelChunk.getBlockEntityNbtForSaving
 func dropUnreadKeys(entry nbt.Compound, kind carriedKind) {
 	for key := range entry {
 		switch key {
@@ -343,8 +333,6 @@ func dropUnreadKeys(entry nbt.Compound, kind carriedKind) {
 	}
 }
 
-// filterSavedCarried applies dropUnreadKeys to a carried entry loaded from a
-// chunk file.
 func filterSavedCarried(entry nbt.Compound) {
 	id, _ := nbt.Get[nbt.String](entry, "id")
 	if kind, modelled := carriedKinds[string(id)]; modelled || id == "minecraft:end_portal" {
@@ -355,8 +343,6 @@ func filterSavedCarried(entry nbt.Compound) {
 	}
 }
 
-// withoutTransient is entry minus its kind's transient keys; entry itself when
-// it has none.
 func withoutTransient(entry nbt.Compound) nbt.Compound {
 	id, _ := nbt.Get[nbt.String](entry, "id")
 	var out nbt.Compound
