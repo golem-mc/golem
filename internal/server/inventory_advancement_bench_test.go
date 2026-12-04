@@ -11,14 +11,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkTickInventoryAdvancements runs a player's per-tick inventory read
-// over a full hotbar that does not change between ticks, the common case.
 func BenchmarkTickInventoryAdvancements(b *testing.B) {
 	benchTickInventoryAdvancements(b, false)
 }
 
-// BenchmarkTickInventoryAdvancementsInWater is the same for a player
-// standing in water.
 func BenchmarkTickInventoryAdvancementsInWater(b *testing.B) {
 	benchTickInventoryAdvancements(b, true)
 }
@@ -42,8 +38,6 @@ func benchTickInventoryAdvancements(b *testing.B, water bool) {
 	}
 	tree := advancement.Current()
 	if water {
-		// A criterion that matches the water block but wants another level
-		// stays pending, so every timed tick still evaluates it.
 		pending := registry.Advancement{ID: "bench:pending_water", Criteria: []registry.AdvancementCriterion{{
 			Name: "in_water", Trigger: advancement.TriggerEnterBlock,
 			Where: []registry.AdvancementCondition{{Blocks: []string{"minecraft:water"}, State: map[string]string{"level": "1"}}},

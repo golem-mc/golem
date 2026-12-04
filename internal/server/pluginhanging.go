@@ -41,7 +41,6 @@ func (s *Server) hangingBreakListened() bool {
 	return s.plugins != nil && s.plugins.Has(pluginruntime.HangingBreak)
 }
 
-// The caller holds framesMu, which is released on return.
 func (s *Server) removeFrameAsked(f *frameEntity, by hangingRemover) bool {
 	if !s.hangingBreakListened() {
 		listed := s.frameByIDLocked(f.w, f.id) == f
@@ -62,7 +61,6 @@ func (s *Server) removeFrameAsked(f *frameEntity, by hangingRemover) bool {
 	return true
 }
 
-// The caller holds paintingsMu, which is released on return.
 func (s *Server) removePaintingAsked(p *paintingEntity, by hangingRemover) bool {
 	if !s.hangingBreakListened() {
 		listed := s.paintingByIDLocked(p.w, p.id) == p

@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// LootFacts is the player's flags, effects and age as an entity predicate
-// reads them.
-// vanilla: EntityFlagsPredicate.matches, MobEffectsPredicate.matches, PeriodicEntityTickPredicate.matches
 func (c *client) LootFacts() rules.LootFacts {
 	look := c.player.Appearance()
 	pos := c.player.Position()
@@ -26,8 +23,6 @@ func (c *client) LootFacts() rules.LootFacts {
 	}
 }
 
-// LootFacts is the mob's flags, effects and age as an entity predicate reads
-// them; another kind answers none.
 func (e *entitySnapshot) LootFacts() rules.LootFacts {
 	ref, ok := e.ref.(*mobEntity)
 	if !ok {
@@ -43,11 +38,7 @@ func (e *entitySnapshot) LootFacts() rules.LootFacts {
 	}
 }
 
-// mobLootExtra is a herd's Mob.LootExtra: the mob's scoreboard tags and team
-// and the mob bodies it rides or carries. Player riders and targets are
-// resolved by the caller that holds the players (the death roll), since the
-// player list's lock ranks before mobsMu.
-// vanilla: EntityPredicate.matches
+// The player list's lock ranks before mobsMu.
 func (s *Server) mobLootExtra(h *mobHerd, ent *mobEntity) func(*rules.LootEntity) {
 	return func(out *rules.LootEntity) {
 		m := ent.mob
@@ -72,16 +63,12 @@ func (s *Server) mobLootExtra(h *mobHerd, ent *mobEntity) func(*rules.LootEntity
 	}
 }
 
-// frozenMobLoot is the mob's snapshot with its live facts read now, for a
-// roll that runs after mobsMu is released.
 func frozenMobLoot(m *entity.Mob) *rules.LootEntity {
 	out := m.LootEntity()
 	out.Freeze()
 	return &out
 }
 
-// playerLootRelations adds the players among a mob's riders and its target
-// to its snapshot, from the tick's connections.
 func playerLootRelations(out *rules.LootEntity, m *entity.Mob, clients map[int32]*client) {
 	if k := clients[m.TargetID]; k != nil {
 		target := k.lootEntityLocked()
@@ -107,16 +94,13 @@ func playerLootRelations(out *rules.LootEntity, m *entity.Mob, clients map[int32
 	}
 }
 
-// lootEntityLocked is the player's snapshot for a roll that holds mobsMu.
 func (c *client) lootEntityLocked() rules.LootEntity {
 	out := c.LootEntity()
 	c.playerLootFill(&out)
 	return out
 }
 
-// playerLootFill adds a player's tags, equipment, team and live facts to a
-// loot snapshot, for a roll that holds mobsMu: the relations stay unset
-// except a mob mount, as the player list's lock ranks before mobsMu.
+// For a roll holding mobsMu the relations stay unset except a mob mount, as the player list's lock ranks before mobsMu.
 func (c *client) playerLootFill(out *rules.LootEntity) {
 	command.FillLootEntity(out, c)
 	out.ScoreHolder = c.Name()

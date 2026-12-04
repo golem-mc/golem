@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// BenchmarkTickSurvivalShoulderParrots runs a hundred players' ticks with two
-// perched parrots each, alone or beside a herd the imitation roll must scan.
 func BenchmarkTickSurvivalShoulderParrots(b *testing.B) {
 	for _, crowd := range []int{0, 2000} {
 		name := "Alone"

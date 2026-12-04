@@ -13,9 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkMannequinProjectiles includes the snapshot, selection and deferred
-// application in each full tick. Each operation resets the recipients' effects
-// and attributes so repeated applications still build metadata and attribute packets.
 func BenchmarkMannequinProjectiles(b *testing.B) {
 	logger := slog.Default()
 	slog.SetDefault(slog.New(slog.DiscardHandler))
@@ -33,7 +30,6 @@ func benchMannequinProjectiles(b *testing.B, kind string, recipients int) {
 	s, w := newTrackerBenchServer(b)
 	y := float64(world.GroundLevel)
 	for i := range recipients {
-		// All recipients fit inside one splash/cloud; arrow lanes do not overlap.
 		x, z := float64(i%8)*0.25, float64(i/8)*0.25
 		if kind == "arrow" || kind == "selection" {
 			x, z = trackerBenchSpot(i)
@@ -104,7 +100,6 @@ func benchMannequinProjectiles(b *testing.B, kind string, recipients int) {
 			s.thrown = append(s.thrown[:0], thrown)
 			s.tickThrowables()
 		case "cloud":
-			// Force every measured tick to be an application tick, with expired victims.
 			s.clouds[0].cloud.TickCount += entity.CloudApplicationFlip - 1
 			s.tickClouds()
 		}

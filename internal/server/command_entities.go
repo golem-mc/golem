@@ -25,10 +25,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// entitySnapshot is a non-player entity as a selector sees it, read under
-// its kind's lock so a tick cannot leave it half-updated. Kill and Teleport
-// act on ref, the live *mobEntity, *itemEntity, etc. Players are their own
-// command.Entity (command_targets.go).
 type entitySnapshot struct {
 	effectCause effect.Cause
 	srv         *Server
@@ -37,34 +33,29 @@ type entitySnapshot struct {
 	ops         *entityOps
 	ref         any
 	id          int32
-	// alive is the liveness read with the rest of the snapshot, so the alive
-	// filter sees the same moment.
+
 	alive bool
 	uuid  uuid.UUID
 	typ   string
-	// baseName overrides the kind's name with a custom or state-dependent name.
-	// vanilla: Entity.getName, Villager.getTypeName, FallingBlockEntity.getTypeName
+
 	baseName *protocol.Text
 	nameOnce sync.Once
-	// name is built on first use; a pointer so a snapshot nobody names stays
-	// small.
+
 	name  *protocol.Text
 	plain string
-	// nameStack is captured for unnamed items so the base name can be
-	// resolved outside the items lock. vanilla: ItemEntity.getName
+	// nameStack is resolved outside the items lock.
 	nameStack     *protocol.ItemStack
 	stackNameOnce sync.Once
 	plainOnce     sync.Once
 	dim           string
 	pos           player.Position
 	box           [6]float64
-	// eye is the eyes' height above pos.
+
 	eye float64
-	// tags are captured alongside the other selector fields.
+
 	tags []string
 }
 
-// DisplayName is vanilla's Entity.getDisplayName.
 func (e *entitySnapshot) DisplayName() protocol.Text {
 	e.nameOnce.Do(func() {
 		name := entityDisplayName(e.srv.scoreboard, e.typ, e.uuid, e.nameComponent())
@@ -83,7 +74,6 @@ func (e *entitySnapshot) nameComponent() *protocol.Text {
 	return e.baseName
 }
 
-// PlainName is Entity.getPlainTextName, matched by the name option.
 func (e *entitySnapshot) PlainName() string {
 	if e.nameStack != nil {
 		e.plainOnce.Do(func() {
@@ -93,53 +83,40 @@ func (e *entitySnapshot) PlainName() string {
 	return e.plain
 }
 
-// EntityType is the minecraft:entity_type name.
 func (e *entitySnapshot) EntityType() string { return e.typ }
 
 func (e *entitySnapshot) UUID() uuid.UUID { return e.uuid }
 
-// EntityID is the protocol entity ID a packet names this entity by.
 func (e *entitySnapshot) EntityID() int32 { return e.id }
 
 func (e *entitySnapshot) DimensionName() string { return e.dim }
 
 func (e *entitySnapshot) Position() player.Position { return e.pos }
 
-// EyePosition is the position raised by the eye height captured with it.
-// vanilla: Entity.getEyePosition
 func (e *entitySnapshot) EyePosition() player.Position {
 	p := e.pos
 	p.Y += e.eye
 	return p
 }
 
-// Box is what a selector's dx, dy, dz volume is crossed with.
 func (e *entitySnapshot) Box() (minX, minY, minZ, maxX, maxY, maxZ float64) {
 	return e.box[0], e.box[1], e.box[2], e.box[3], e.box[4], e.box[5]
 }
 
-// Alive is the captured liveness: a mob with health left and not removed,
-// anything else not Dead.
 func (e *entitySnapshot) Alive() bool { return e.alive }
 
-// Tags are the snapshot's scoreboard tags. vanilla: Entity.entityTags
 func (e *entitySnapshot) Tags() []string { return e.tags }
 
-// MatchesLiveTag tests the live set because a function reuses its @s snapshot
-// across commands. vanilla: EntitySelectorOptions.bootStrap
 func (e *entitySnapshot) MatchesLiveTag(filter command.TagFilter) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return filter.Passes(e.liveTags.Len(), e.liveTags.Contains)
 }
 
-// AddTag adds a scoreboard tag to the live body. vanilla: Entity.addTag
 func (e *entitySnapshot) AddTag(tag string) bool {
 	return e.changeEntityTags(func(tags *nbt.StringSet) bool { return player.AddTag(tags, tag) })
 }
 
-// RemoveTag removes a scoreboard tag from the live body.
-// vanilla: Entity.removeTag
 func (e *entitySnapshot) RemoveTag(tag string) bool {
 	return e.changeEntityTags(func(tags *nbt.StringSet) bool { return tags.Remove(tag) })
 }
@@ -151,10 +128,6 @@ func (e *entitySnapshot) changeEntityTags(change func(*nbt.StringSet) bool) bool
 	return change(e.liveTags)
 }
 
-// DataTag is the body's saved compound under its kind's lock, as /data and
-// the nbt option read it: saveWithoutId, the entity file form without
-// "id". A kind with no data here returns false.
-// vanilla: Entity.saveWithoutId, EntityDataAccessor.getData
 func (e *entitySnapshot) DataTag() (nbt.CompoundTag, bool) {
 	tag, w, riders := e.tagAndRiders()
 	e.srv.putVehicleRiders(tag, w, riders)
@@ -162,10 +135,6 @@ func (e *entitySnapshot) DataTag() (nbt.CompoundTag, bool) {
 	return tag, true
 }
 
-// BaseDataTag is the Pos, Rotation or UUID entry of the saved tag, built
-// without the rest of it; false for another key or a kind whose Pos or
-// Rotation is not its plain body value. They are read under the kind's lock
-// because an earlier command may have moved the entity since the selector ran.
 func (e *entitySnapshot) BaseDataTag(key string) (nbt.Tag, bool) {
 	switch key {
 	case "UUID":
@@ -190,16 +159,11 @@ func (e *entitySnapshot) BaseDataTag(key string) (nbt.Tag, bool) {
 	return nil, false
 }
 
-// tagAndRiders builds the saved compound and collects a boat's or cart's mob
-// riders under the kind's lock, released even if the kind's tag panics.
 func (e *entitySnapshot) tagAndRiders() (tag nbt.CompoundTag, w *world.World, riders []*mobEntity) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if body, ok := e.ref.(*mobEntity); ok {
-		// The mob lock covers the whole ride tree; boats and carts collect
-		// their riders below to avoid holding their lock with the mob lock.
-		// Only passengers use saveAsPassenger; inserting and deleting the
-		// root's id can resize its compound even though the key is absent.
+		// The mob lock covers the ride tree; boats and carts never hold their lock with it.
 		return mobTagAs(body, e.srv.herdOf(body.w).book, "", commandEntityTag), nil, nil
 	}
 	tag = e.ops.tag(e.ref)
@@ -217,10 +181,7 @@ func (e *entitySnapshot) tagAndRiders() (tag nbt.CompoundTag, w *world.World, ri
 	return tag, w, riders
 }
 
-// putVehicleRiders nests a boat's or cart's mob riders under Passengers,
-// after the unmodelled riders already there; the vehicle's lock is released
-// first, as the boat and mob locks are never held together.
-// vanilla: Entity.saveWithoutId
+// The vehicle's lock is released first: the boat and mob locks are never held together.
 func (s *Server) putVehicleRiders(tag nbt.CompoundTag, w *world.World, riders []*mobEntity) {
 	if len(riders) == 0 {
 		return
@@ -236,8 +197,6 @@ func (s *Server) putVehicleRiders(tag nbt.CompoundTag, w *world.World, riders []
 	tag.Set(passengersKey, list)
 }
 
-// mobMetadataTurnedFor advances each watcher's baseline with the command's
-// delta, including dependent packets, so the tick does not repeat it.
 func mobMetadataTurnedFor(body *mobEntity) []turnedMobMetadata {
 	now := body.metadataState()
 	deltas := mobMetadataDeltas{ent: body, now: now}
@@ -257,12 +216,6 @@ type turnedMobMetadata struct {
 	packets  []outbound
 }
 
-// SetDataTag loads a merged compound onto the live body, setting named
-// fields and leaving the rest; false for a kind with no writable state. It
-// writes under the kind's lock; an arrow or a cart leaves the change to its
-// next tracker tick, the other kinds tell the changed metadata to the body's
-// viewers after.
-// vanilla: EntityDataAccessor.setData, ServerEntity.sendDirtyEntityData
 func (e *entitySnapshot) SetDataTag(tag nbt.CompoundTag) bool {
 	data := tag.Entries()
 	switch body := e.ref.(type) {
@@ -273,8 +226,6 @@ func (e *entitySnapshot) SetDataTag(tag nbt.CompoundTag) bool {
 		applyMobTag(body.mob, body, data)
 		e.srv.herdOf(body.w).pistonGrid.built = false
 		e.srv.herdOf(body.w).portalAtRest = false
-		// A mob already waiting is on the list once; a second entry would
-		// count its grace twice a tick.
 		if !waited && body.waitingLeash() {
 			h := e.srv.herdOf(body.w)
 			h.leashWaits = append(h.leashWaits, body)
@@ -336,7 +287,6 @@ func (e *entitySnapshot) SetDataTag(tag nbt.CompoundTag) bool {
 		e.srv.endCrystalsMu.Lock()
 		applyEndCrystalTag(body, data)
 		endCrystalTracker.invalidatePistonGrid(e.srv, body)
-		// Crystals have no movement schedule; wake the next tracking pass.
 		body.teleported = true
 		payload := endCrystalMetadata(body, true)
 		watchers := trackedWatchers(body.tracked)
@@ -345,7 +295,6 @@ func (e *entitySnapshot) SetDataTag(tag nbt.CompoundTag) bool {
 		e.srv.sendEntityMetadata(w, watchers, payload)
 		return true
 	case *arrowEntity:
-		// The tracker tells the change on the next tick.
 		e.srv.arrowsMu.Lock()
 		applyArrowTag(body, data)
 		arrowTracker.invalidatePistonGrid(e.srv, body)
@@ -422,7 +371,6 @@ func (e *entitySnapshot) SetDataTag(tag nbt.CompoundTag) bool {
 		}
 		return true
 	case *minecartEntity:
-		// The tracker tells the change on the next tick.
 		e.srv.minecartsMu.Lock()
 		applyMinecartTag(body, data)
 		minecartTracker.invalidatePistonGrid(e.srv, body)
@@ -450,8 +398,6 @@ func (e *entitySnapshot) SetDataTag(tag nbt.CompoundTag) bool {
 		watchers := trackedWatchers(body.tracked)
 		w := body.w
 		e.srv.armorStandsMu.Unlock()
-		// A merge can equip a stand, so the changed slots follow the metadata, as
-		// LivingEntity.detectEquipmentUpdates sends them.
 		packets := []outbound{{id: protocol.IDPlayEntityMetadata, data: payload}}
 		if !bytes.Equal(before, equipment) {
 			packets = append(packets, outbound{id: protocol.IDPlayEntityEquipment, data: equipment})
@@ -526,7 +472,6 @@ func (e *entitySnapshot) SetDataTag(tag nbt.CompoundTag) bool {
 	return false
 }
 
-// trackedWatchers are a body's tracked clients, the metadata recipients.
 func trackedWatchers[V any](tracked watcherSet[V]) []uuid.UUID {
 	var watchers []uuid.UUID
 	for id := range tracked.all() {
@@ -535,8 +480,6 @@ func trackedWatchers[V any](tracked watcherSet[V]) []uuid.UUID {
 	return watchers
 }
 
-// sendEntityMetadata sends a write's metadata to watchers still in the
-// body's world; nil sends nothing.
 func (s *Server) sendEntityMetadata(w *world.World, watchers []uuid.UUID, payload []byte) {
 	if payload == nil {
 		return
@@ -544,8 +487,6 @@ func (s *Server) sendEntityMetadata(w *world.World, watchers []uuid.UUID, payloa
 	s.tellWatchers(w, watchers, []outbound{{id: protocol.IDPlayEntityMetadata, data: payload}})
 }
 
-// LootEntity is what a loot table asks about the mob: age, burning, sheep
-// colour, size. Other kinds are known by type only.
 func (e *entitySnapshot) LootEntity() rules.LootEntity {
 	ref, ok := e.ref.(*mobEntity)
 	if !ok {
@@ -570,15 +511,11 @@ func (e *entitySnapshot) LootEntity() rules.LootEntity {
 	return le
 }
 
-// lootNBT is the body's saved compound, read when a predicate asks for a
-// component held in a saved field.
 func (e *entitySnapshot) lootNBT() nbt.Compound {
 	tag, _ := e.DataTag()
 	return tag.Entries()
 }
 
-// DeathLootTable is a mob's loot table override, "" for none or another
-// kind.
 func (e *entitySnapshot) DeathLootTable() string {
 	ref, ok := e.ref.(*mobEntity)
 	if !ok {
@@ -589,9 +526,6 @@ func (e *entitySnapshot) DeathLootTable() string {
 	return ref.mob.DeathLootTable
 }
 
-// ItemIn reads an entity's equipment, contents or chest-boat cargo slot.
-// A stand's body and saddle are always empty.
-// vanilla: LivingEntity.getSlot, ItemEntity.getSlot, ItemFrame.getSlot, Display.ItemDisplay.getSlot, ContainerEntity.getChestVehicleSlot
 func (e *entitySnapshot) ItemIn(slot command.ItemSlot) (protocol.ItemStack, bool) {
 	switch ref := e.ref.(type) {
 	case *boatEntity:
@@ -638,7 +572,6 @@ func (e *entitySnapshot) ItemIn(slot command.ItemSlot) (protocol.ItemStack, bool
 		case command.ItemSlotOffHand:
 			return ref.mob.OffHand, true
 		case command.ItemSlotFeet, command.ItemSlotLegs, command.ItemSlotChest, command.ItemSlotHead:
-			// Worn runs feet to head, as the slot ids do.
 			return ref.mob.Worn[slot-command.ItemSlotFeet], true
 		case command.ItemSlotBody:
 			return ref.mob.Body, true
@@ -678,10 +611,6 @@ func (e *entitySnapshot) ItemIn(slot command.ItemSlot) (protocol.ItemStack, bool
 	return protocol.ItemStack{}, false
 }
 
-// SetItemIn replaces an entity's equipment, contents or chest-boat cargo,
-// telling viewers. The chest, legs, feet, body and saddle require compatible
-// equipment; a mob's body and saddle are sent by its tick.
-// vanilla: LivingEntity.createEquipmentSlotAccess, ItemEntity.getSlot, ItemFrame.getSlot, ContainerEntity.getChestVehicleSlot
 func (e *entitySnapshot) SetItemIn(slot command.ItemSlot, stack protocol.ItemStack) bool {
 	if ref, ok := e.ref.(*boatEntity); ok {
 		e.srv.boatsMu.Lock()
@@ -737,7 +666,6 @@ func (e *entitySnapshot) SetItemIn(slot command.ItemSlot, stack protocol.ItemSta
 	if slot < command.ItemSlotMainHand || slot > command.ItemSlotHead || !itemSlotAccepts(slot, stack) {
 		return false
 	}
-	// The /item slots 98-103 are the Set Equipment slots 0-5.
 	wire := int(slot - command.ItemSlotMainHand)
 	switch ref := e.ref.(type) {
 	case *mobEntity:
@@ -779,7 +707,6 @@ func (e *entitySnapshot) SetItemIn(slot command.ItemSlot, stack protocol.ItemSta
 	return false
 }
 
-// writeArmorStandSlotLocked releases armorStandsMu before sending.
 func (s *Server) writeArmorStandSlotLocked(ref *armorStandEntity, wire int, stack protocol.ItemStack) {
 	ref.stand.SetStack(wire, stack)
 	equipment, w := armorStandEquipment(ref), ref.w
@@ -787,7 +714,6 @@ func (s *Server) writeArmorStandSlotLocked(ref *armorStandEntity, wire int, stac
 	s.broadcastWorld(w, protocol.IDPlayEntityEquipment, equipment)
 }
 
-// writeMannequinSlotLocked releases mannequinsMu before sending.
 func (s *Server) writeMannequinSlotLocked(ref *mannequinEntity, wire int, stack protocol.ItemStack) {
 	m := ref.mannequin
 	switch wire {
@@ -806,9 +732,6 @@ func (s *Server) writeMannequinSlotLocked(ref *mannequinEntity, wire int, stack 
 	s.tellWatchers(w, watchers, []outbound{{id: protocol.IDPlayEntityEquipment, data: equipment}})
 }
 
-// setMannequinSlot fills a mannequin's body or saddle slot, which takes only
-// a piece that names the slot, telling watchers.
-// vanilla: LivingEntity.createEquipmentSlotAccess
 func (e *entitySnapshot) setMannequinSlot(ref *mannequinEntity, slot command.ItemSlot, stack protocol.ItemStack) bool {
 	if !itemSlotAccepts(slot, stack) {
 		return false
@@ -832,9 +755,6 @@ func (e *entitySnapshot) setMannequinSlot(ref *mannequinEntity, slot command.Ite
 	return true
 }
 
-// tellItemWriteLocked tells viewers about a write to it.item.Stack, made with
-// itemsMu held since before was read; it releases itemsMu. An emptied stack
-// discards the body. vanilla: ItemEntity.tick
 func (s *Server) tellItemWriteLocked(it *itemEntity, before metaFields) {
 	if it.item.Stack.Empty() {
 		it.item.Dead, it.killed = true, true
@@ -850,9 +770,6 @@ func (s *Server) tellItemWriteLocked(it *itemEntity, before metaFields) {
 	s.sendEntityMetadata(w, watchers, payload)
 }
 
-// setContents writes an item entity's, frame's or item display's slot 0,
-// telling the viewers; other kinds have no such slot.
-// vanilla: ItemEntity.getSlot, ItemFrame.getSlot, Display.ItemDisplay.getSlot
 func (e *entitySnapshot) setContents(stack protocol.ItemStack) bool {
 	switch ref := e.ref.(type) {
 	case *itemEntity:
@@ -866,7 +783,6 @@ func (e *entitySnapshot) setContents(stack protocol.ItemStack) bool {
 		e.srv.tellItemWriteLocked(ref, before)
 		return true
 	case *frameEntity:
-		// A frame holds one of the stack. vanilla: ItemFrame.setItem
 		if !stack.Empty() {
 			stack.Count = 1
 		}
@@ -935,12 +851,8 @@ func (e *entitySnapshot) UpdateItemIn(slot command.ItemSlot, update func(protoco
 	return true
 }
 
-// SetEffectCause names what the next effect change is, for
-// EntityPotionEffectEvent.
 func (e *entitySnapshot) SetEffectCause(c effect.Cause) { e.effectCause = c }
 
-// AddEffect gives a living body an effect and tells its viewers.
-// vanilla: LivingEntity.addEffect
 func (e *entitySnapshot) AddEffect(in effect.Instance) bool {
 	return e.changeLivingEffects(func(m effectBody) []effect.Change {
 		ch, ok := m.AddEffect(in)
@@ -951,7 +863,6 @@ func (e *entitySnapshot) AddEffect(in effect.Instance) bool {
 	})
 }
 
-// RemoveEffect removes one effect from a living body for /effect clear.
 func (e *entitySnapshot) RemoveEffect(id int32) bool {
 	return e.changeLivingEffects(func(m effectBody) []effect.Change {
 		ch, ok := m.RemoveEffect(id)
@@ -962,7 +873,6 @@ func (e *entitySnapshot) RemoveEffect(id int32) bool {
 	})
 }
 
-// ClearEffects takes every effect off a living body, for /effect clear said bare.
 func (e *entitySnapshot) ClearEffects() bool {
 	return e.changeLivingEffects(func(m effectBody) []effect.Change {
 		return m.ClearEffects()
@@ -1010,8 +920,6 @@ func (e *entitySnapshot) changeLivingEffects(change func(effectBody) []effect.Ch
 	return len(changes) > 0
 }
 
-// Swing is /swing, for mobs and armor stands, the living kinds here.
-// vanilla: LivingEntity.swing
 func (e *entitySnapshot) Swing(offHand bool, anim registry.SwingAnimation) bool {
 	hand := handOf(offHand)
 	switch ref := e.ref.(type) {
@@ -1025,8 +933,6 @@ func (e *entitySnapshot) Swing(offHand bool, anim registry.SwingAnimation) bool 
 	return true
 }
 
-// Kill is /kill: a mob dies via LivingEntity.kill (animation, drops,
-// sounds); anything else is discarded as by Entity.kill.
 func (e *entitySnapshot) Kill() {
 	e.ops.kill(e.srv, e.ref)
 	if _, mob := e.ref.(*mobEntity); !mob && e.alive {
@@ -1034,18 +940,9 @@ func (e *entitySnapshot) Kill() {
 			e.srv.nonLivingDied(d.w, e.pos.X, e.pos.Y, e.pos.Z, rules.GameEventContext{})
 		}
 	}
-	// The reset lands before the next command, so a body summoned with the
-	// same UUID keeps its new scores.
-	// vanilla: PersistentEntitySectionManager.Callback.onRemove
 	e.srv.flushDestroyed()
 }
 
-// teleportTurn is the rotation transition move gives a mob and its riders.
-// A facing clause turns only the mount, after the teleport, so the
-// riders get a zero relative turn; only /teleport wraps its angles. A
-// coordinate-only /teleport has zero relative offsets, and a plugin's
-// rewritten destination has no relative axes, so both follow the flags.
-// vanilla: TeleportCommand.performTeleport, LookAt.perform
 func teleportTurn(move command.Move) entity.Turn {
 	if move.LookAt != nil {
 		return entity.Turn{RelYaw: true, RelPitch: true}
@@ -1054,8 +951,6 @@ func teleportTurn(move command.Move) entity.Turn {
 	if !move.Command {
 		return t
 	}
-	// A relative axis turns by the wrapped offset, not to move.Pos, whose
-	// pitch is already clamped.
 	t.RelYaw, t.RelPitch = move.RelYaw, move.RelPitch
 	if t.RelYaw {
 		t.Yaw = move.Offset.Yaw
@@ -1066,21 +961,14 @@ func teleportTurn(move command.Move) entity.Turn {
 	return t
 }
 
-// Teleport is Entity.teleportTo: an absolute Teleport Entity to the
-// entity's viewers, or teleportAcross for another dimension. A non-player
-// always gets its absolute destination, so a facing clause turns it here
-// rather than via the client-only Player Look At.
 func (e *entitySnapshot) Teleport(move command.Move, dim string, by string) {
 	if ref, ok := e.ref.(*mobEntity); ok && move.Command {
-		// The event reports where this target is and turns to now, which an
-		// earlier target in the command may have changed.
 		e.srv.mobsMu.Lock()
 		m := ref.mob
 		e.pos = player.Position{X: m.X, Y: m.Y, Z: m.Z, Yaw: m.Yaw, Pitch: m.Pitch}
 		e.srv.mobsMu.Unlock()
 		switch {
 		case move.LookAt != nil:
-			// The facing clause's angles stand.
 		case move.KeepRotation:
 			move.Pos.Yaw, move.Pos.Pitch = e.pos.Yaw, e.pos.Pitch
 		default:
@@ -1100,7 +988,6 @@ func (e *entitySnapshot) Teleport(move command.Move, dim string, by string) {
 	switch ref := e.ref.(type) {
 	case *mobEntity:
 		if move.LookAt != nil && (move.Pos.Yaw != asked.Yaw || move.Pos.Pitch != asked.Pitch) {
-			// A listener's angles replace a facing clause's.
 			move.LookAt = nil
 		}
 		e.srv.turnTeleportMob(ref, move, by)
@@ -1149,17 +1036,10 @@ func (e *entitySnapshot) Teleport(move command.Move, dim string, by string) {
 	}
 }
 
-// LookAt turns the entity in place to face the point; only players receive
-// Player Look At. vanilla: LookAt.perform
 func (e *entitySnapshot) LookAt(yaw, pitch float32, _ command.LookAt) {
 	e.Rotate(yaw, pitch)
 }
 
-// Rotate turns the entity in place, through each kind's teleport path (a
-// fresh Teleport Entity carrying angles), except mobs, whose watchers get
-// the movement path's rotation-only packets. A kind never shown turning
-// (items, orbs, primed TNT, falling blocks) keeps the angle in its saved
-// Rotation; none of its packets carry one. vanilla: RotateCommand.rotate, Entity.setRot
 func (e *entitySnapshot) Rotate(yaw, pitch float32) {
 	to := e.pos
 	to.Yaw, to.Pitch = yaw, pitch
@@ -1203,15 +1083,7 @@ func (e *entitySnapshot) Rotate(yaw, pitch float32) {
 	}
 }
 
-// teleportAcross is Entity.teleportTo into another dimension for a
-// non-player: a twin of the same kind at rest at the position, facing yaw
-// and pitch, and the old body removed. The liveness check, tag and removal
-// share one hold of the kind's lock, so a body taken since the selector saw
-// it (merged, despawned, dead, through a portal, or claimed by a pickup,
-// which marks the item dead under this lock before giving the stack) is not
-// carried twice. The twin registers after, as registering takes the player
-// list lock, which is outside the kind's.
-// vanilla: Entity.teleportCrossDimension
+// Liveness, tag and removal share one hold of the kind's lock; the twin registers after, as that takes the player list lock.
 func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 	at := move.Pos
 	yaw, pitch := at.Yaw, at.Pitch
@@ -1221,8 +1093,7 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		from     *world.World
 		oldID    int32
 		register func()
-		// severed are mob vehicles the travel removed a passenger from, told after
-		// the removal.
+
 		severed []seatNews
 	)
 	if s.relocateHeldAcross(e.ref, to, at) {
@@ -1323,7 +1194,6 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		if alive = !ref.throwable.Dead && slices.Contains(s.thrown, ref); alive {
 			if twin = s.thrownTwinAt(ref, to, at); twin != nil {
 				ref.throwable.Dead = true
-				// The tick's sweep of dead bodies would forget the twin's scores.
 				thrownTracker.unfile(ref)
 				s.thrown = slices.DeleteFunc(s.thrown, func(o *thrownEntity) bool { return o == ref })
 			}
@@ -1492,8 +1362,6 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 	s.sendSeatNews(severed)
 }
 
-// relocateHeldAcross moves a projectile still held back from watchers into
-// the destination in place, to be published there if its events accept it.
 func (s *Server) relocateHeldAcross(ref any, to *dimension, at player.Position) bool {
 	yaw, pitch := at.Yaw, at.Pitch
 	switch ref := ref.(type) {
@@ -1526,7 +1394,6 @@ func (ws worldScope) Entities(filters command.EntityQuery) []command.Entity {
 	return ws.query(newEntityQuery(&filters))
 }
 
-// query answers q for every kind of body.
 func (ws worldScope) query(q entityQuery) []command.Entity {
 	s := ws.srv
 	if q.Box != nil && q.chunk == nil && q.UUID == nil {
@@ -1534,7 +1401,6 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 			q.area = &area
 		}
 	}
-	// Bound maintenance is linear in the batch size; larger limits collect once.
 	if q.Limit > 0 && q.Limit <= 16 && !q.byDistance() && !q.SectionOrder {
 		q.batch = q.Limit
 	}
@@ -1549,8 +1415,6 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 		}()
 	}
 	entities := make([]command.Entity, 0, 16)
-	// A fixed non-player type rules every player out; a UUID names one.
-	// vanilla: EntitySelector.findEntities
 	var players []*client
 	switch {
 	case q.Type != "" && !fixedPlayerType(q.Type):
@@ -1621,7 +1485,6 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 		if q.Limit > 0 {
 			candidates := *q.candidates
 			slices.SortFunc(candidates, q.compareCandidates)
-			// Disable collection while taking each accepted body's full snapshot.
 			q.candidates = nil
 			for _, candidate := range candidates {
 				var e command.Entity
@@ -1647,8 +1510,6 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 			if len(entities) == q.Limit || !q.more {
 				return entities
 			}
-			// The first batch can all fail Accept. Scan the remaining IDs once,
-			// without a batch bound, rather than rescanning for every rejected body.
 			q.after, q.before = int64(candidates[len(candidates)-1].id), math.MaxInt32+1
 			clear(candidates)
 			*q.storage = candidates[:0]
@@ -1666,15 +1527,10 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 		sortBySection(entities)
 		return entities
 	}
-	// IDs are handed out in spawn order, the order vanilla's level lookup
-	// keeps; the herd's map and the per-kind lists above are not.
-	// vanilla: EntityLookup.byId
 	slices.SortStableFunc(entities, func(a, b command.Entity) int { return cmp.Compare(a.EntityID(), b.EntityID()) })
 	return entities
 }
 
-// snapshotAppender binds a kind's query step and uses its index for chunk
-// and UUID queries.
 func snapshotAppender[E comparable, S any](s *Server, q *entityQuery, k *trackedKind[E, S], snap func(*Server, E, *entityQuery) *entitySnapshot) func([]command.Entity) []command.Entity {
 	return func(out []command.Entity) []command.Entity {
 		if q.Type != "" && k.admitsType != nil && !k.admitsType(q.Type) {
@@ -1684,7 +1540,6 @@ func snapshotAppender[E comparable, S any](s *Server, q *entityQuery, k *tracked
 		mu.Lock()
 		defer mu.Unlock()
 		if q.UUID != nil && k.chunks != nil {
-			// vanilla: EntityLookup.getEntity(UUID)
 			ix := k.chunks(s)
 			id := *q.UUID
 			body, ok := ix.ByUUID(id)
@@ -1708,7 +1563,6 @@ func snapshotAppender[E comparable, S any](s *Server, q *entityQuery, k *tracked
 			}
 			return out
 		}
-		// A held body is filed for UUID lookup only: spatial queries skip it.
 		list := k.list(s)
 		if len(*list) == 0 {
 			return out
@@ -1746,7 +1600,6 @@ func snapshotAppender[E comparable, S any](s *Server, q *entityQuery, k *tracked
 			return out
 		}
 		if indexed != nil {
-			// Keep the slice captured by the iterator local to chunk queries.
 			found := out
 			for body := range indexed {
 				if k.track(body).held {
@@ -1759,7 +1612,6 @@ func snapshotAppender[E comparable, S any](s *Server, q *entityQuery, k *tracked
 			return found
 		}
 		for i := range len(*list) {
-			// UUIDs are unique; newest first reaches a just-summoned body at once.
 			if q.UUID != nil {
 				i = len(*list) - 1 - i
 			}
@@ -1775,7 +1627,6 @@ func snapshotAppender[E comparable, S any](s *Server, q *entityQuery, k *tracked
 	}
 }
 
-// rejectsEntityHead filters fields that do not need a box, pose or dimension.
 func rejectsEntityHead(q *entityQuery, typ string, id uuid.UUID, tags nbt.StringSet) bool {
 	return q != nil && (q.UUID != nil && id != *q.UUID || q.Type != "" && typ != q.Type || rejectsEntityTags(q.filters(), tags))
 }
@@ -1791,7 +1642,6 @@ func (s *Server) appendMobSnapshots(out []command.Entity, q *entityQuery) []comm
 			continue
 		}
 		if q.candidates != nil && (len(dim.mobs.book) > 0 || q.IncludeDead && len(dim.mobs.dying) > 0) {
-			// Recheck membership on the second pass: mobs leave the live index at death.
 			q.kind = &entityQueryKind{mu: &s.mobsMu, snapshot: func(ref any, query *entityQuery) *entitySnapshot {
 				ent := ref.(*mobEntity)
 				if dim.mobs.book[ent.mob] != ent {
@@ -1812,7 +1662,6 @@ func (s *Server) appendMobSnapshots(out []command.Entity, q *entityQuery) []comm
 			}
 		}
 		if q.UUID != nil {
-			// vanilla: EntityLookup.getEntity(UUID)
 			if ent := dim.mobs.book[dim.mobs.byUUID[*q.UUID]]; ent != nil {
 				appendMob(ent, dim.name)
 			}
@@ -1843,7 +1692,6 @@ func (s *Server) appendMobSnapshots(out []command.Entity, q *entityQuery) []comm
 	return out
 }
 
-// snapshot checks shared availability, then collects an identity or builds the snapshot's base.
 func (s *Server) snapshot(q *entityQuery, tags nbt.StringSet, ref any, id int32, typ, plain string, identity uuid.UUID, dim string, pos player.Position, box [6]float64) *entitySnapshot {
 	if s.rejectsSnapshot(q, tags, ref, typ, identity, dim, pos, box) {
 		return nil
@@ -1864,11 +1712,6 @@ func (s *Server) rejectsSnapshot(q *entityQuery, tags nbt.StringSet, ref any, ty
 	if filters.Rejects(typ, dim, box, identity) || rejectsEntityTags(filters, tags) {
 		return true
 	}
-	// A body can arrive before its terrain is loaded. Only accessible sections
-	// enter the selector lookup; direct snapshots still serve summons and @s.
-	// A held projectile, which only a UUID lookup reaches, stays resolvable for
-	// the launch listeners' handles wherever one moved it.
-	// vanilla: PersistentEntitySectionManager.startTracking, Visibility.isAccessible
 	if q != nil && !q.includeUnloaded && !s.dimensionByName(dim).w.ChunkLoaded(world.ChunkPos{X: world.ChunkOf(pos.X), Z: world.ChunkOf(pos.Z)}) {
 		h, ok := ref.(interface{ heldBack() bool })
 		return !ok || !h.heldBack()
@@ -1880,7 +1723,7 @@ func box6(minX, minY, minZ, maxX, maxY, maxZ float64) [6]float64 {
 	return [6]float64{minX, minY, minZ, maxX, maxY, maxZ}
 }
 
-// Per-kind snapshots, nil for a dead entity, taken under the kind's lock.
+// Per-kind snapshots, taken under the kind's lock.
 
 func (s *Server) mobSnapshot(ent *mobEntity, dim string, q *entityQuery) *entitySnapshot {
 	typ := ent.mob.Type.Name()
@@ -1904,8 +1747,6 @@ func (s *Server) mobSnapshot(ent *mobEntity, dim string, q *entityQuery) *entity
 	return e
 }
 
-// setCustomName names the entity by a CustomName tag; a nil tag leaves the
-// type's name. vanilla: Entity.getName
 func (e *entitySnapshot) setCustomName(tag nbt.Tag) {
 	if tag == nil {
 		return
@@ -1916,7 +1757,6 @@ func (e *entitySnapshot) setCustomName(tag nbt.Tag) {
 	}
 }
 
-// customNameText is a CustomName tag's text, nil for no tag.
 func customNameText(tag nbt.Tag) *protocol.Text {
 	if custom, _, ok := customNameTag(tag); ok {
 		return &custom
@@ -2056,7 +1896,6 @@ func (s *Server) boatSnapshot(it *boatEntity, q *entityQuery) *entitySnapshot {
 	return e
 }
 
-// minecartSnapshot is a cart's command entity, typed and named by its kind.
 func (s *Server) minecartSnapshot(it *minecartEntity, q *entityQuery) *entitySnapshot {
 	typ := it.kind.Name()
 	if rejectsEntityHead(q, typ, it.uuid, it.tags) {
@@ -2093,7 +1932,6 @@ func (s *Server) fallingSnapshot(it *fallingEntity, q *entityQuery) *entitySnaps
 	}
 	e.bind(&s.fallingMu, &it.tags, &fallingEntityOps)
 	block := registry.BlockOf(f.BlockState).Name()
-	// vanilla: FallingBlockEntity.getTypeName
 	name := protocol.Text{Translate: "entity.minecraft.falling_block_type", With: []protocol.Text{
 		{Translate: "block." + strings.ReplaceAll(block, ":", ".")},
 	}}
@@ -2242,27 +2080,19 @@ func (s *Server) frameSnapshot(it *frameEntity, q *entityQuery) *entitySnapshot 
 	return e
 }
 
-// fixedPlayerType reports whether name is the player entity type.
 func fixedPlayerType(name string) bool {
 	t, ok := registry.EntityTypeByName(name)
 	return ok && t == registry.EntityTypePlayer
 }
 
-// entityTypeDescription is the translatable default name. vanilla: EntityType.getDescription
 func entityTypeDescription(entityType string) protocol.Text {
 	return protocol.Text{Translate: "entity.minecraft." + strings.TrimPrefix(entityType, "minecraft:")}
 }
 
-// entityDisplayName is Entity.getDisplayName: the custom name, or the type's
-// translation when custom is nil, formatted for the team the UUID is on,
-// with UUID insertion and a show-entity hover carrying the undecorated name.
-// vanilla: Entity.getDisplayName, createHoverEvent
 func entityDisplayName(board *scoreboard.Board, entityType string, identity uuid.UUID, custom *protocol.Text) protocol.Text {
 	name := entityTypeDescription(entityType)
 	if custom != nil {
 		name = *custom
-		// vanilla: Entity.getName strips a custom name's click events;
-		// ItemEntity.getName keeps them.
 		if entityType != "minecraft:item" {
 			name = name.WithoutClick()
 		}
@@ -2270,7 +2100,6 @@ func entityDisplayName(board *scoreboard.Board, entityType string, identity uuid
 	return command.EntityDisplayName(board, entityType, identity, name)
 }
 
-// uuidWords is a UUID as the show-entity hover's four big-endian ints.
 func uuidWords(identity uuid.UUID) [4]uint32 {
 	var words [4]uint32
 	for i := range words {
@@ -2279,8 +2108,6 @@ func uuidWords(identity uuid.UUID) [4]uint32 {
 	return words
 }
 
-// itemEnglishName approximates an item's en_us name for the name option:
-// underscores as spaces, words capitalised.
 func itemEnglishName(name string) string {
 	id := strings.TrimPrefix(name, "minecraft:")
 	words := strings.Split(id, "_")
@@ -2293,7 +2120,6 @@ func itemEnglishName(name string) string {
 	return strings.Join(words, " ")
 }
 
-// HasAttributes reports whether the entity has living attributes. vanilla: AttributeCommand.getAttributeInstance, LivingEntity
 func (e *entitySnapshot) HasAttributes() bool {
 	switch e.ref.(type) {
 	case *mobEntity, *mannequinEntity, *armorStandEntity:
@@ -2302,7 +2128,6 @@ func (e *entitySnapshot) HasAttributes() bool {
 	return false
 }
 
-// WithAttributes runs fn on a living body's map; its next tick sends changes.
 func (e *entitySnapshot) WithAttributes(fn func(a *player.Attributes)) {
 	if ref, ok := e.ref.(*armorStandEntity); ok {
 		s := e.srv
@@ -2345,14 +2170,10 @@ func (s *Server) teleportMobAcross(ref *mobEntity, to *dimension, at player.Posi
 	travel := mobPortalTravel{ent: ref}
 	if alive = h.book[ref.mob] == ref && !ref.mob.Dead; alive {
 		if twin = s.mobTwinAt(ref, to, at); twin != nil {
-			// A travelling body's ride ends: the mount stays, the passenger is set down.
-			// vanilla: Entity.teleport stops the riding
 			if veh := ref.mob.Vehicle; veh != nil {
 				entity.Dismount(veh, ref.mob)
 				severed = append(severed, mobSeatNews(ref, veh, rules.GameEventEntityDismount))
 			}
-			// Its riders cross with it, off the herd as the portal pass takes them.
-			// vanilla: Entity.teleportCrossDimension
 			var crossing map[*entity.Mob]bool
 			travel.riders = h.takeRiders(ref.mob, &crossing)
 			for p := range crossing {
@@ -2389,10 +2210,6 @@ func (s *Server) teleportCartAcross(ref *minecartEntity, to *dimension, at playe
 	var twin *minecartEntity
 	if alive = !ref.cart.Dead && slices.Contains(s.minecarts, ref); alive {
 		if twin = s.minecartTwinAt(ref, to, at); twin != nil {
-			// The husk left behind marks itself dead with its loot handed over (the
-			// twin carries it), so the serving pass breaks nothing; its seat is carried
-			// by the crossing below, not left on the husk, and its mobs are taken off
-			// before the pass can eject them.
 			ref.cart.Dead = true
 			ref.cart.NoLoot = true
 			ref.scoresSettled = true // the twin keeps the UUID's scores
@@ -2406,17 +2223,12 @@ func (s *Server) teleportCartAcross(ref *minecartEntity, to *dimension, at playe
 		twin.cart.VX, twin.cart.VY, twin.cart.VZ = 0, 0, 0
 		twin.cart.Yaw = yaw
 		from, oldID = ref.w, ref.cart.ID
-		// Riders cross first, stepping off the husk, so seating below finds them
-		// in the new world with the seat free.
-		// vanilla: Entity.teleportCrossDimension's passengers
 		var crossed []*client
 		for _, r := range riders {
 			if err := r.enterDimension(to, command.Move{Pos: at}, respawnNone, false); err != nil {
 				r.log.Debug("carrying a rider across a cart's teleport failed", "error", err)
 				continue
 			}
-			// A rider already mid-crossing is carried by that crossing, not this cart;
-			// enterDimension left them in place, so they take no seat here.
 			if r.dimension() != to {
 				continue
 			}
@@ -2440,8 +2252,6 @@ func (s *Server) teleportCartAcross(ref *minecartEntity, to *dimension, at playe
 	return
 }
 
-// otherLootEntity is a non-mob entity as a loot predicate reads it: its type,
-// and a bolt's or a bobber's own facts.
 func (e *entitySnapshot) otherLootEntity() rules.LootEntity {
 	le := rules.LootEntity{Type: e.EntityType()}
 	switch body := e.ref.(type) {
@@ -2464,9 +2274,6 @@ func (e *entitySnapshot) otherLootEntity() rules.LootEntity {
 	return le
 }
 
-// struckLootEntities are the players and mobs of w with the entity IDs a bolt
-// hurt, as loot predicates read them.
-// vanilla: LightningBolt.getHitEntities
 func (s *Server) struckLootEntities(w *world.World, ids []int32) []rules.LootEntity {
 	var bodies []command.Entity
 	s.mu.RLock()
@@ -2502,10 +2309,6 @@ func (s *Server) teleportBoatAcross(ref *boatEntity, to *dimension, at player.Po
 	var turn float32
 	if alive = !ref.boat.Dead && slices.Contains(s.boats, ref); alive {
 		if twin = s.boatTwinAt(ref, to, at); twin != nil {
-			// The husk left behind marks itself dead with its loot handed over (the
-			// twin carries it), so the serving pass breaks nothing; its players step
-			// off where they sat, done by the pass, and its mobs are taken off here,
-			// before the pass can eject them, to follow as twins.
 			ref.boat.Dead = true
 			ref.boat.NoLoot = true
 			ref.scoresSettled = true // the twin keeps the UUID's scores
@@ -2516,9 +2319,6 @@ func (s *Server) teleportBoatAcross(ref *boatEntity, to *dimension, at player.Po
 				}
 			}
 			mobs, turn = ref.takeMobs(), yaw-ref.boat.Yaw
-			// Its lead went with the twin: the husk lets go without
-			// laying the item.
-			// vanilla: Entity.removeAfterChangingDimensions
 			leftHolder = ref.untie()
 		}
 	}
@@ -2530,8 +2330,6 @@ func (s *Server) teleportBoatAcross(ref *boatEntity, to *dimension, at player.Po
 		twin.boat.VX, twin.boat.VY, twin.boat.VZ = 0, 0, 0
 		twin.boat.Yaw = yaw
 		from, oldID = ref.w, ref.boat.ID
-		// Players cross first, stepping off the husk.
-		// vanilla: Entity.teleportCrossDimension's passengers
 		var crossed []*client
 		for _, r := range riders {
 			if err := r.enterDimension(to, command.Move{Pos: at}, respawnNone, false); err != nil {

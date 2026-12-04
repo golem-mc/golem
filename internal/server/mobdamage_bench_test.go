@@ -12,8 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkEnchantedMobBlow measures the mob tick's landingBlow through hurt
-// and armourAbsorb, with Breach IV on the attacker and full iron on the player.
 func BenchmarkEnchantedMobBlow(b *testing.B) {
 	s, clients := newIdlePlayersBenchServer(b, 1)
 	victim := clients[0]
@@ -46,9 +44,6 @@ func BenchmarkEnchantedMobBlow(b *testing.B) {
 	}
 }
 
-// BenchmarkMobContactStrike measures landingBlow for a slime's touch on a
-// player and on a cow, with the victim's team allowing or refusing the damage
-// (friendlyFire on or off).
 func BenchmarkMobContactStrike(b *testing.B) {
 	for _, victimKind := range []string{"player", "sting", "mob"} {
 		for _, refused := range []bool{false, true} {
@@ -116,8 +111,6 @@ func BenchmarkMobContactStrike(b *testing.B) {
 	}
 }
 
-// BenchmarkLandingMobBlowInHerd measures landingMobBlow for one iron golem
-// striking a zombie in a herd of 0 or 2000 cows.
 func BenchmarkLandingMobBlowInHerd(b *testing.B) {
 	for _, cows := range []int{0, 2000} {
 		b.Run("cows="+strconv.Itoa(cows), func(b *testing.B) {

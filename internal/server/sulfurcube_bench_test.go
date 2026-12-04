@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkSulfurCubeLoot isolates the shared sensing/pickup pass from movement.
-// Slime geometry backs the sulfur-typed bodies on both revisions so the same
-// fixture runs on main, which does not yet register sulfur cubes. Reset costs
-// are included equally on both sides; every iteration starts empty and due.
 func BenchmarkSulfurCubeLoot(b *testing.B) {
 	logger := slog.Default()
 	slog.SetDefault(slog.New(slog.DiscardHandler))
@@ -50,7 +46,6 @@ func BenchmarkSulfurCubeLoot(b *testing.B) {
 						item = stick
 					}
 				}
-				// No item ticking: these positions and pickup delays stay fixed.
 				s.spawnItem(dim.w, protocol.ItemStack{ItemID: item, Count: 1}, x, 64+float64(height), z, 0, 0, 0, 0)
 			}
 			b.ReportAllocs()

@@ -6,7 +6,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// Listeners can resolve the projectile before its publication to watchers.
 func launchBody[B any, S any](s *Server, k *trackedKind[B, S], it B, after func()) bool {
 	if !s.launchObserved() {
 		k.register(s, it)

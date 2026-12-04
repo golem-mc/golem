@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/config"
 )
 
-// TestRconListenAddr checks the settings RCON refuses to run on, matching
-// RconThread.create: enable-rcon off, an empty password, and a port outside
-// 1-65535; a configured listener answers the game host and rcon.port.
 func TestRconListenAddr(t *testing.T) {
 	t.Parallel()
 	valid := func() *config.Config {

@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkTickFireworksInHerd ticks ten crossbow rockets above a flat world's herd.
 func BenchmarkTickFireworksInHerd(b *testing.B) {
 	for _, cows := range []int{0, 2000} {
 		b.Run(strconv.Itoa(cows), func(b *testing.B) {
@@ -55,8 +54,6 @@ func BenchmarkTickFireworksInHerd(b *testing.B) {
 	}
 }
 
-// BenchmarkUpdateFallFlying measures a gentle glide's per-tick checks between
-// the ten-tick game events and twenty-tick equipment wear.
 func BenchmarkUpdateFallFlying(b *testing.B) {
 	p := &player.Player{}
 	p.SetPosition(player.Position{Y: 90})

@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkTickCloudsInHerd ticks one lingering cloud over a flat world's herd.
 func BenchmarkTickCloudsInHerd(b *testing.B) {
 	for _, cows := range []int{0, 2000} {
 		b.Run(strconv.Itoa(cows), func(b *testing.B) {
@@ -54,7 +53,6 @@ func BenchmarkTickCloudsInHerd(b *testing.B) {
 	}
 }
 
-// BenchmarkObstructedInHerd checks a placement far from a flat world's herd.
 func BenchmarkObstructedInHerd(b *testing.B) {
 	for _, cows := range []int{0, 2000} {
 		b.Run(strconv.Itoa(cows), func(b *testing.B) {

@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// putRconFrame writes one wire frame: the length of the tail, the id, the
-// type, the payload and the terminator pair.
 func putRconFrame(b *bytes.Buffer, id, typ int32, payload string) {
 	var head [4]byte
 	binary.LittleEndian.PutUint32(head[:], uint32(8+len(payload)+2))
@@ -23,7 +21,6 @@ func putRconFrame(b *bytes.Buffer, id, typ int32, payload string) {
 	b.Write([]byte{0, 0})
 }
 
-// readOneFrame reads one frame out of a buffer the writer filled.
 func readOneFrame(t *testing.T, b *bytes.Reader) (id, typ int32, payload string) {
 	t.Helper()
 	var head [4]byte
@@ -40,9 +37,6 @@ func readOneFrame(t *testing.T, b *bytes.Reader) (id, typ int32, payload string)
 		string(frame[8 : len(frame)-2])
 }
 
-// TestWriteRconOutputChunksAndAnswers checks the two halves of a command's
-// answer: a long output leaves in packets of at most 4096 characters, and a
-// command that said nothing is still one empty answer, not silence.
 func TestWriteRconOutputChunksAndAnswers(t *testing.T) {
 	t.Parallel()
 	long := strings.Repeat("word ", 1100) // 5500 characters
@@ -77,10 +71,6 @@ func TestWriteRconOutputChunksAndAnswers(t *testing.T) {
 	}
 }
 
-// TestReadRconRequestFramesAndBounds checks the request reader: a well-formed
-// frame reads back its fields, an embedded null ends the payload where the
-// frame goes on, and a length outside the window vanilla reads requests in is
-// refused rather than read.
 func TestReadRconRequestFramesAndBounds(t *testing.T) {
 	t.Parallel()
 	var in bytes.Buffer

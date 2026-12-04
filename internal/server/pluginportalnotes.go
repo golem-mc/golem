@@ -52,7 +52,6 @@ func (s *Server) notePortalTouch(who command.Entity, id uuid.UUID, w *world.Worl
 	s.queuePortalNote(portalNote{who: who, id: id, w: w, x: rules.BlockOf(x), y: rules.BlockOf(y), z: rules.BlockOf(z), kind: kind})
 }
 
-// Capture from before moving the body.
 func (s *Server) notePortalExit(who command.Entity, id uuid.UUID, from plugin.Location, kind rules.PortalKind) {
 	cause := plugin.TeleportNetherPortal
 	if kind == rules.PortalEnd {

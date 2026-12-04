@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkNaturalSpawning runs every natural spawn category over 36 lit,
-// flat stone chunks with eight players; the ground cannot support land spawns.
 func BenchmarkNaturalSpawning(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	b.ReportAllocs()
@@ -22,8 +20,6 @@ func BenchmarkNaturalSpawning(b *testing.B) {
 	}
 }
 
-// BenchmarkNaturalSpawningHerd runs natural spawning beside two thousand
-// zombies that count toward the monster cap.
 func BenchmarkNaturalSpawningHerd(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	dim := s.allDims()[0]
@@ -37,8 +33,6 @@ func BenchmarkNaturalSpawningHerd(b *testing.B) {
 	}
 }
 
-// BenchmarkSpawnerRoundBesideHerd runs one mob spawner spawn round beside 0
-// or 2000 zombies standing elsewhere in the dimension.
 func BenchmarkSpawnerRoundBesideHerd(b *testing.B) {
 	for _, herd := range []int{0, 2000} {
 		b.Run(strconv.Itoa(herd), func(b *testing.B) {
@@ -87,9 +81,6 @@ func BenchmarkSpawnerRoundBesideHerd(b *testing.B) {
 	}
 }
 
-// BenchmarkNaturalSpawningSpread runs natural spawning's chunk selection with
-// sixteen players 256 blocks apart over 64x64 loaded chunks; spawning itself
-// is off, so only the chunk list is timed.
 func BenchmarkNaturalSpawningSpread(b *testing.B) {
 	s, w := newBlockBenchServer(b, 62)
 	addBlockBenchPlayers(b, s, w, 16, 0, 0)

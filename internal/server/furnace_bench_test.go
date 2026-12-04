@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkFurnaceCooking measures progress and recipe completion in a lit furnace.
 func BenchmarkFurnaceCooking(b *testing.B) {
 	_, w := newBlockBenchServer(b, 0)
 	w.SetBlock(0, 64, 0, registry.BlockFurnace.DefaultState())
@@ -24,10 +23,8 @@ func BenchmarkFurnaceCooking(b *testing.B) {
 	}
 }
 
-// refillTicks is well under the 6400 ticks 64 items take in the slowest cooker.
 const refillTicks = 1000
 
-// BenchmarkActiveCookers measures the block-entity pass over 500 lit cookers.
 func BenchmarkActiveCookers(b *testing.B) {
 	for _, c := range []struct {
 		name  string
@@ -59,7 +56,6 @@ func BenchmarkActiveCookers(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := range b.N {
-				// The input would run dry after 64 items; refill so every tick cooks.
 				if i%refillTicks == 0 {
 					b.StopTimer()
 					for _, be := range cookers {

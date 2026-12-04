@@ -11,9 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkTickArrowsImpact lands three hundred loaded arrows on the flat
-// world's ground per tick, including the deferred impact sounds. Resetting
-// the flight before each tick keeps the same arrows and held chunk in use.
 func BenchmarkTickArrowsImpact(b *testing.B) {
 	for _, sound := range []string{"entity.arrow.hit", "block.bell.use"} {
 		b.Run(sound, func(b *testing.B) {
@@ -67,8 +64,6 @@ func BenchmarkTickArrowsImpact(b *testing.B) {
 	}
 }
 
-// BenchmarkTickArrowsLivingImpact measures a piercing arrow's impact on a
-// living body, including a refusal before damage and a fresh squid's hurt.
 func BenchmarkTickArrowsLivingImpact(b *testing.B) {
 	for _, tc := range []struct {
 		name         string

@@ -14,17 +14,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// testInstanceDataOf reads the saved settings, leaving status and errors cleared.
-// vanilla: TestInstanceBlockEntity.Data.CODEC
 func testInstanceDataOf(tag nbt.Compound) world.TestInstanceData {
 	data, _ := world.ReadTestInstanceData(tag["data"])
 	data.Status, data.ErrorMessage = 0, nil
 	return data
 }
 
-// TestInstanceBlocks lists the test instance blocks within radius blocks
-// (by squared distance) of the point, in chunks in memory or saved.
-// vanilla: StructureUtils.findTestBlocks, PoiManager.findAll
 func (ws worldScope) TestInstanceBlocks(x, y, z int32, radius int, everyDimension bool) []command.TestInstanceBlock {
 	dims := []*dimension{ws.in()}
 	if everyDimension {
@@ -71,8 +66,6 @@ func (ws worldScope) TestInstanceBlocks(x, y, z int32, radius int, everyDimensio
 	return out
 }
 
-// ResetTest restores the saved test settings after placing its template.
-// vanilla: TestInstanceBlockEntity.resetTest
 func (ws worldScope) ResetTest(x, y, z int32) bool {
 	w := ws.in().w
 	tag, ok := w.BlockEntityTag(x, y, z)
@@ -90,8 +83,6 @@ func (ws worldScope) ResetTest(x, y, z int32) bool {
 	return placed
 }
 
-// ClearTest removes the padded structure, its barrier shell and its block.
-// vanilla: TestCommand.clear
 func (ws worldScope) ClearTest(x, y, z int32) {
 	w := ws.in().w
 	tag, _ := w.BlockEntityTag(x, y, z)
@@ -107,8 +98,6 @@ func (ws worldScope) ClearTest(x, y, z int32) {
 	ws.SetBlock(x, y, z, registry.BlockAir.DefaultState())
 }
 
-// StopTests ends a detached run's environment under the same gate as Run.
-// vanilla: GameTestTicker.clear
 func (ws worldScope) StopTests() {
 	ticker := &ws.srv.gameTests
 	ticker.start.Lock()
@@ -116,7 +105,6 @@ func (ws worldScope) StopTests() {
 	ws.srv.stopGameTestsLocked()
 }
 
-// stopGameTestsLocked requires start, so environment changes cannot interleave.
 func (s *Server) stopGameTestsLocked() {
 	ticker := &s.gameTests
 	ticker.mu.Lock()
@@ -130,8 +118,6 @@ func (s *Server) stopGameTestsLocked() {
 	}
 }
 
-// RunTests retains the block's combined rotation as the extra rotation.
-// vanilla: TestCommand.createGameTestInfo
 func (ws worldScope) RunTests(request command.TestRun) {
 	var tests []*gameTest
 	for _, b := range request.Blocks {
@@ -167,11 +153,8 @@ func (ws worldScope) RunTests(request command.TestRun) {
 	}
 }
 
-// TestInstance resolves a registered test.
 func (ws worldScope) TestInstance(id string) (datapack.TestInstance, bool) { return registeredTest(id) }
 
-// FailedTests snapshots the previous run's failed holders.
-// vanilla: FailedTestTracker.getLastFailedTests
 func (ws worldScope) FailedTests(onlyRequired bool) []string {
 	ticker := &ws.srv.gameTests
 	ticker.mu.Lock()
@@ -186,9 +169,6 @@ func (ws worldScope) FailedTests(onlyRequired bool) []string {
 	return ids
 }
 
-// CreateTest clears the structure box, puts a test instance block for id at
-// the point and floors the structure with bedrock at the test's padding.
-// vanilla: StructureUtils.createNewEmptyTest, TestCommand.createNewStructure
 func (ws worldScope) CreateTest(id string, x, y, z int32, size [3]int32) {
 	w := ws.in().w
 	data := world.TestInstanceData{Test: id, Size: size}
@@ -208,9 +188,6 @@ func (ws worldScope) CreateTest(id string, x, y, z int32, size [3]int32) {
 	ws.FillCells(floor, nil, nil, nil, false, false, true)
 }
 
-// lookClip is the player's look ray from the eyes over reach blocks and the
-// first block outline it meets.
-// vanilla: Entity.pick, ClipContext.Block.OUTLINE
 func (c *client) lookClip(reach float64) (hit world.RayHit, ok bool, end [3]float64) {
 	pos := c.player.Position()
 	lx, ly, lz := entity.LookVector(pos.Yaw, pos.Pitch)
@@ -219,9 +196,6 @@ func (c *client) lookClip(reach float64) (hit world.RayHit, ok bool, end [3]floa
 	return hit, ok, [3]float64{pos.X + lx*reach, eyeY + ly*reach, pos.Z + lz*reach}
 }
 
-// PickBlock is the block the look meets within reach, or on a miss the one
-// holding the ray's end.
-// vanilla: Entity.pick, BlockHitResult.miss
 func (c *client) PickBlock(reach float64) (x, y, z int32) {
 	hit, ok, end := c.lookClip(reach)
 	if ok {
@@ -230,8 +204,6 @@ func (c *client) PickBlock(reach float64) (x, y, z int32) {
 	return int32(math.Floor(end[0])), int32(math.Floor(end[1])), int32(math.Floor(end[2]))
 }
 
-// HighlightTestPos sends Game Test Highlight Pos.
-// vanilla: ClientboundGameTestHighlightPosPacket
 func (c *client) HighlightTestPos(absolute, relative [3]int32) {
 	var b protocol.Buffer
 	b.PutPosition(absolute[0], absolute[1], absolute[2])

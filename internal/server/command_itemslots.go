@@ -7,12 +7,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// mobInventoryBase is the first /item slot of an InventoryCarrier's storage.
-// vanilla: AbstractVillager.getSlot
 const mobInventoryBase command.ItemSlot = 300
 
-// cartItemIn reads a container cart's cargo slot.
-// vanilla: AbstractMinecartContainer.getSlot, ContainerEntity.getChestVehicleSlot
 func (s *Server) cartItemIn(ref *minecartEntity, slot command.ItemSlot) (protocol.ItemStack, bool) {
 	s.minecartsMu.Lock()
 	defer s.minecartsMu.Unlock()
@@ -23,7 +19,6 @@ func (s *Server) cartItemIn(ref *minecartEntity, slot command.ItemSlot) (protoco
 	return ref.cargo.slots[slot], true
 }
 
-// cartSetItemIn replaces a container cart's cargo slot, telling viewers.
 func (s *Server) cartSetItemIn(ref *minecartEntity, slot command.ItemSlot, stack protocol.ItemStack) bool {
 	s.minecartsMu.Lock()
 	if slot < 0 || int(slot) >= len(ref.cargo.slots) {
@@ -38,10 +33,7 @@ func (s *Server) cartSetItemIn(ref *minecartEntity, slot command.ItemSlot, stack
 	return true
 }
 
-// mobStorageIn reads the slots only some mobs have: a chested mount's chest
-// (499) and storage (500+), an InventoryCarrier's inventory (300+). The
-// caller holds the mob lock.
-// vanilla: AbstractChestedHorse.getSlot, AbstractHorse.getSlot, AbstractVillager.getSlot
+// The caller holds the mob lock.
 func mobStorageIn(ref *mobEntity, slot command.ItemSlot) (protocol.ItemStack, bool) {
 	m := ref.mob
 	if slot == command.ItemSlotCursor && m.Chested() {
@@ -59,8 +51,6 @@ func mobStorageIn(ref *mobEntity, slot command.ItemSlot) (protocol.ItemStack, bo
 	return protocol.ItemStack{}, false
 }
 
-// mobSetStorage writes a slot mobStorageIn reads; handled is false for a slot
-// the mob does not have, ok whether the mob took the stack.
 func (s *Server) mobSetStorage(ref *mobEntity, slot command.ItemSlot, stack protocol.ItemStack) (handled, ok bool) {
 	s.mobsMu.Lock()
 	m := ref.mob
@@ -89,7 +79,6 @@ func (s *Server) mobSetStorage(ref *mobEntity, slot command.ItemSlot, stack prot
 	i := int(slot - command.ItemSlotHorseBase)
 	m.Horse.Items[i] = stack
 	s.mobsMu.Unlock()
-	// Screens over a mount number the chest after the saddle and armour.
 	s.broadcastMountSlot(ref, int32(inventory.HorseBaseSlots+i), nil)
 	return true, true
 }

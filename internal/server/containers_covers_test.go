@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// A merchant or mount window leaves its block coordinates at the origin and
-// must not count as a viewer of a container there.
 func TestWindowCoversIgnoresTraderAndMount(t *testing.T) {
 	w := &world.World{}
 	chest := &openWindow{kind: windowChest, w: w}

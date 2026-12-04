@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// damageCauseOf is the cause for a /damage source entity or position, nil
-// for neither: the at clause's position, else the carrying entity.
-// vanilla: DamageSource.getSourcePosition, DamageSource.getLocalizedDeathMessage
 func damageCauseOf(origin command.DamageOrigin, damageType registry.DamageType) *damageCause {
 	direct, causing := origin.Direct, origin.Cause
 	if causing == nil {
@@ -33,7 +30,6 @@ func damageCauseOf(origin command.DamageOrigin, damageType registry.DamageType) 
 		if p, ok := causing.(command.Target); ok {
 			cause.player, cause.creative = true, p.GameModeNumber() == protocol.GameModeCreative
 		}
-		// The main-hand item of a living cause names the weapon.
 		if held, ok := causing.ItemIn(command.ItemSlotMainHand); ok {
 			cause.killer.Weapon = held
 		}
@@ -59,10 +55,6 @@ func damageCauseOf(origin command.DamageOrigin, damageType registry.DamageType) 
 	return cause
 }
 
-// Damage applies /damage to the player through the normal hurt, so armour,
-// absorption, the window and the type's death message apply. Difficulty-scaling
-// types are scaled first; an amount scaled to nothing
-// hurts nothing. vanilla: DamageCommand.damage, Player.hurtServer
 func (c *client) Damage(amount float32, damageType registry.DamageType, origin command.DamageOrigin) bool {
 	scaled := float64(amount)
 	causing := origin.Cause
@@ -83,9 +75,6 @@ func (c *client) Damage(amount float32, damageType registry.DamageType, origin c
 	}
 	cause := damageCauseOf(origin, damageType)
 	landed, softened := c.hurt(scaled, damageType, cause)
-	// A whole hit shoves the victim away from the source unless no_knockback,
-	// in a random direction when there is no source; a blocked hit's
-	// knockback stays inside hurt. vanilla: LivingEntity.dealDefaultKnockback
 	if landed && !softened && !damageType.InTag(registry.DamageTypeTagIDNoKnockback) {
 		from := c.player.Position()
 		if cause != nil {
@@ -96,8 +85,6 @@ func (c *client) Damage(amount float32, damageType registry.DamageType, origin c
 	return landed
 }
 
-// Damage routes /damage through the target kind's hurt behavior.
-// vanilla: DamageCommand.damage, DamageSource.getSourcePosition
 func (e *entitySnapshot) Damage(amount float32, damageType registry.DamageType, origin command.DamageOrigin) bool {
 	cause := damageCauseOf(origin, damageType)
 	var directID int32
@@ -161,20 +148,13 @@ func (c damageCause) mobHurtSource() entity.HurtSource {
 		Player: c.player, Creative: c.creative}
 }
 
-// hurtMobTyped hurts m with a typed blow from cause (nil for none), then tells
-// its watchers of the new health and the Damage Event (direct is an entity ID
-// + 1). It reports whether the hurt landed. A landed blow notes directType,
-// the entity type of its direct entity, for the kill criterion. With
-// spareInvulnerable a mob with the invulnerable flag takes nothing even from a
-// creative cause. hitFrom, if set, runs under the mob lock.
-// vanilla: LivingEntity.hurtServer, broadcastDamageEvent
+// hitFrom, if set, runs under the mob lock.
 func (s *Server) hurtMobTyped(w *world.World, m *entity.Mob, amount float64, damageType registry.DamageType, cause *damageCause,
 	direct int32, directType string, spareInvulnerable bool, hitFrom func() *entity.HitSource) bool {
 	landed, _ := s.hurtMobTypedTaken(w, m, amount, damageType, cause, direct, directType, spareInvulnerable, hitFrom)
 	return landed
 }
 
-// hurtMobTypedTaken is hurtMobTyped that also returns the health the blow took.
 func (s *Server) hurtMobTypedTaken(w *world.World, m *entity.Mob, amount float64, damageType registry.DamageType, cause *damageCause,
 	direct int32, directType string, spareInvulnerable bool, hitFrom func() *entity.HitSource) (bool, float64) {
 	s.mobsMu.Lock()
@@ -188,8 +168,6 @@ func (s *Server) hurtMobTypedTaken(w *world.World, m *entity.Mob, amount float64
 	if hitFrom != nil {
 		hs = hitFrom()
 	}
-	// With no source the shove's direction has no length, so knockback
-	// picks a random one. vanilla: LivingEntity.dealDefaultKnockback
 	src := damageCause{x: m.X, z: m.Z}
 	if cause != nil {
 		src = *cause

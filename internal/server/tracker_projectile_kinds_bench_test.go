@@ -13,8 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkTickEndCrystalsTracked runs the whole end crystal tick over
-// crystals of the overworld, every one watched by every player.
 func BenchmarkTickEndCrystalsTracked(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {
@@ -49,10 +47,6 @@ func BenchmarkTickEndCrystalsMounted(b *testing.B) {
 	}
 }
 
-// BenchmarkTickEyesTracked runs the whole eye of ender tick over eyes
-// hovering over their own targets, every one watched by every player. The
-// targets are set again every 64 ticks, before an eye's 80-tick flight
-// ends it.
 func BenchmarkTickEyesTracked(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {
@@ -84,9 +78,6 @@ func BenchmarkTickEyesTracked(b *testing.B) {
 	}
 }
 
-// BenchmarkTickFireworksTracked runs the whole firework rocket tick over
-// rockets shot at an angle with no speed and no end to their life, every
-// one watched by every player.
 func BenchmarkTickFireworksTracked(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {
@@ -123,8 +114,6 @@ func BenchmarkRegisterUnseenFirework(b *testing.B) {
 	}
 }
 
-// BenchmarkWholeTickFireworksFrozen measures a frozen tick with and without
-// rockets in range of the connected players.
 func BenchmarkWholeTickFireworksFrozen(b *testing.B) {
 	for _, count := range []int{0, trackerBenchBodies} {
 		b.Run(fmt.Sprintf("%d_rockets", count), func(b *testing.B) {
@@ -146,9 +135,6 @@ func BenchmarkWholeTickFireworksFrozen(b *testing.B) {
 	}
 }
 
-// BenchmarkTickBobbersTracked runs the whole fishing bobber tick over hooks
-// floating in water, every one watched by every player and all cast by one
-// more player standing in their midst with a rod.
 func BenchmarkTickBobbersTracked(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	rod, _ := registry.ItemID("minecraft:fishing_rod")
@@ -187,9 +173,6 @@ func BenchmarkTickBobbersTracked(b *testing.B) {
 	}
 }
 
-// BenchmarkFrozenTrackingProjectileKinds runs the frozen world's tracking
-// passes of the end crystals, the eyes and the bobbers over every body of
-// each, with every player in range.
 func BenchmarkFrozenTrackingProjectileKinds(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {

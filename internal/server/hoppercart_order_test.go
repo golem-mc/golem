@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// TestIndexedVehicleQueryMatchesLinearScan checks both lookup paths against
-// the ordered scan and its random draw.
 func TestIndexedVehicleQueryMatchesLinearScan(t *testing.T) {
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -59,8 +57,6 @@ func TestIndexedVehicleQueryMatchesLinearScan(t *testing.T) {
 	}
 
 	check("zero")
-	// Spawn one boat across the boundary, then interleave carts and boats so
-	// chunk traversal and spawn order both differ from the ordered scan.
 	westBoat := s.spawnBoat(w, "minecraft:oak_chest_boat", -0.2, 64, 0.5, 0, customName{})
 	check("one", boatTarget{s: s, it: westBoat})
 	eastCart := s.spawnMinecart(w, "minecraft:chest_minecart", 0.2, 64, 0.5)
@@ -68,8 +64,6 @@ func TestIndexedVehicleQueryMatchesLinearScan(t *testing.T) {
 	westCart := s.spawnMinecart(w, "minecraft:chest_minecart", -0.3, 64, 0.5)
 	check("several", cartTarget{s: s, it: eastCart}, cartTarget{s: s, it: westCart},
 		boatTarget{s: s, it: westBoat}, boatTarget{s: s, it: eastBoat})
-	// Refile a cart across the chunk boundary and drop an earlier candidate:
-	// chunk traversal order changes, list order must not.
 	s.teleportMinecart(eastCart, player.Position{X: -0.4, Y: 64, Z: 0.5}, 0, "test")
 	s.killBoat(westBoat)
 	check("refiled", cartTarget{s: s, it: eastCart}, cartTarget{s: s, it: westCart},
@@ -92,8 +86,6 @@ func TestIndexedVehicleQueryMatchesLinearScan(t *testing.T) {
 		boatTarget{s: s, it: eastBoat})
 }
 
-// TestVehicleQuerySurvivesIndexDropWhileWaitingForBoats drops the index while
-// a lookup waits for boatsMu; the lookup must not read a recycled bucket.
 func TestVehicleQuerySurvivesIndexDropWhileWaitingForBoats(t *testing.T) {
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -115,8 +107,8 @@ func TestVehicleQuerySurvivesIndexDropWhileWaitingForBoats(t *testing.T) {
 	func() {
 		s.boatsMu.Lock()
 		defer s.boatsMu.Unlock()
+		// The lookup must be parked on boatsMu, having released minecartsMu, when the index drops.
 		go func() { done <- s.entityContainerAt(w, 0, 64.5, 0.5, nil) }()
-		// Wait until the lookup is parked on boatsMu, having given up minecartsMu.
 		for i := 0; !parkedOnBoatsMu(); i++ {
 			if i > 5000 {
 				t.Error("lookup never blocked on boatsMu")
@@ -124,8 +116,6 @@ func TestVehicleQuerySurvivesIndexDropWhileWaitingForBoats(t *testing.T) {
 			}
 			time.Sleep(time.Millisecond)
 		}
-		// A lookup still holding minecartsMu would deadlock dropCartColumns
-		// while this goroutine holds boatsMu.
 		if !s.minecartsMu.TryLock() {
 			t.Error("lookup holds minecartsMu while waiting for boatsMu")
 			return
@@ -146,8 +136,6 @@ func TestVehicleQuerySurvivesIndexDropWhileWaitingForBoats(t *testing.T) {
 	}
 }
 
-// parkedOnBoatsMu reports whether a goroutine sleeps on a mutex inside
-// entityContainerAt; the test holds boatsMu, so that is the lookup.
 func parkedOnBoatsMu() bool {
 	buf := make([]byte, 1<<20)
 	for len(buf) < 1<<26 {

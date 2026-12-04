@@ -9,18 +9,12 @@ import (
 	"testing"
 )
 
-// vanillaFiller matches the prose the comment rules ban: a comment says what
-// the code does, and "vanilla: Class.method" is where a source is cited. The
-// pattern is split so this file does not match itself.
 var vanillaFiller = regexp.MustCompile(
 	"as vanilla " + "does" +
 		"|the way (a )?" + "vanilla" +
 		"|as in " + "vanilla" +
 		"|mirrors " + "vanilla")
 
-// TestNoVanillaFillerInComments holds the comment rule that a vanilla source
-// is a short "vanilla:" tag, not a retelling. It walks the packages the rule
-// covers, test files included.
 func TestNoVanillaFillerInComments(t *testing.T) {
 	t.Parallel()
 	root := moduleRoot(t)
@@ -53,7 +47,6 @@ func TestNoVanillaFillerInComments(t *testing.T) {
 	}
 }
 
-// moduleRoot finds the directory holding go.mod above the test's directory.
 func moduleRoot(t *testing.T) string {
 	t.Helper()
 	dir, err := os.Getwd()

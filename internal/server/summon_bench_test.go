@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// BenchmarkSummonBesideMarkers summons and kills a tagged-UUID marker beside
-// 2000 others, so the duplicate-UUID check walks a full world.
 func BenchmarkSummonBesideMarkers(b *testing.B) {
 	s := newMarkersBenchServer(b)
 	b.ReportAllocs()
@@ -22,8 +20,6 @@ func BenchmarkSummonBesideMarkers(b *testing.B) {
 	}
 }
 
-// BenchmarkReadMobTickInputsBesideMarkers reads the mob tick's inputs, which
-// gather every live non-mob UUID, beside 2000 markers and no mobs.
 func BenchmarkReadMobTickInputsBesideMarkers(b *testing.B) {
 	s := newMarkersBenchServer(b)
 	b.ReportAllocs()
@@ -34,8 +30,6 @@ func BenchmarkReadMobTickInputsBesideMarkers(b *testing.B) {
 	}
 }
 
-// newMarkersBenchServer is a tracker bench server with no players and 2000
-// live markers.
 func newMarkersBenchServer(b *testing.B) *Server {
 	s, _ := newTrackerBenchServer(b)
 	s.mu.Lock()
@@ -44,7 +38,6 @@ func newMarkersBenchServer(b *testing.B) *Server {
 	logger := slog.Default()
 	slog.SetDefault(slog.New(slog.DiscardHandler))
 	b.Cleanup(func() { slog.SetDefault(logger) })
-	// 2000 markers over the held chunks -48..47 on each axis.
 	for i := range 2000 {
 		s.RunRconLine(fmt.Sprintf("summon marker %d -60 %d", i%80-40, i/80*3-40))
 	}

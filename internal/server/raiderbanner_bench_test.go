@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkRaiderBannersWithoutIllagers measures the banner pass in herds of pigs.
 func BenchmarkRaiderBannersWithoutIllagers(b *testing.B) {
 	for _, pigs := range []int{0, 128, 2048} {
 		b.Run(fmt.Sprintf("%dPigs", pigs), func(b *testing.B) {
@@ -29,9 +28,6 @@ func BenchmarkRaiderBannersWithoutIllagers(b *testing.B) {
 	}
 }
 
-// BenchmarkRaiderBannerLoot runs the full loot pass, including captain claims,
-// with 40 raid members and 1,000 ground items. Movement and clients are excluded;
-// resetting the banner and equipment is timed on both revisions.
 func BenchmarkRaiderBannerLoot(b *testing.B) {
 	for _, replacement := range []bool{false, true} {
 		name := "CaptainPresent"
@@ -56,11 +52,9 @@ func BenchmarkRaiderBannerLoot(b *testing.B) {
 				r.SetLeader(1, captain)
 				captain.ent.mob.Worn[3] = banner
 			}
-			// Keep the stone outside pickup reach so main cannot consume it.
 			for i := range 999 {
 				s.spawnItem(w, protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}, float64(i%40)*4, 70, 0, 0, 0, 0, 0)
 			}
-			// The last raider can take the banner, so the other seekers scan first.
 			s.spawnItem(w, banner, 39*4, 64, 0, 0, 0, 0, 0)
 			it := s.items[len(s.items)-1]
 			heir := dim.mobs.herd[39]
@@ -87,8 +81,6 @@ func BenchmarkRaiderBannerLoot(b *testing.B) {
 			if !replacement && r.Leader(1) != captain {
 				b.Fatal("the living captain was replaced")
 			}
-			// Main lacks the ordinary-pickup captain claim; expose that difference
-			// alongside timing rather than asserting a claim it cannot perform.
 			claims := 0
 			if replacement && heir.Worn[3].Equal(banner) && r.Leader(1) == dim.mobs.book[heir].raider {
 				claims = 1

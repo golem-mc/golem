@@ -14,7 +14,6 @@ func TestHopperItemBoxGrowsInSectionAndRegistrationOrder(t *testing.T) {
 	s := &Server{}
 	w := new(world.World)
 	stack := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}
-	// SectionPos.asLong orders X as signed, then Z and Y as unsigned.
 	positions := [...]struct{ x, y, z float64 }{
 		{-0.25, 0.25, 0.25}, {-0.25, -0.25, 0.25},
 		{-0.25, 0.25, -0.25}, {-0.25, -0.25, -0.25},
@@ -43,7 +42,6 @@ func TestHopperItemBoxGrowsInSectionAndRegistrationOrder(t *testing.T) {
 		removed := s.spawnItem(w, stack, 0.5, 16, 0.5, 0, 0, 0, 0)
 		first := s.spawnItem(w, stack, 0.5, 16, 0.5, 0, 0, 0, 0)
 		last := s.spawnItem(w, stack, 0.5, 16, 0.5, 0, 0, 0, 0)
-		// Removing the first slot moves the last registration ahead of first.
 		s.itemsMu.Lock()
 		itemTracker.unfile(removed)
 		s.itemsMu.Unlock()
@@ -54,7 +52,6 @@ func TestHopperItemBoxGrowsInSectionAndRegistrationOrder(t *testing.T) {
 	t.Run("feet below vertical boundary", func(t *testing.T) {
 		s := &Server{}
 		above := s.spawnItem(w, stack, 0.5, 16, 0.5, 0, 0, 0, 0)
-		// Both centres are above Y=16, but the second drop's feet are below it.
 		straddling := s.spawnItem(w, stack, 0.5, 16-1.0/16, 0.5, 0, 0, 0, 0)
 		got := s.itemEntitiesIn(buf[:0], w, 0, 15, 0, 1, 17, 1)
 		assertHopperItemOrder(t, got, straddling, above)
@@ -143,7 +140,6 @@ func TestHopperSeesMidTickVehiclesAndItems(t *testing.T) {
 				if got := s.entityContainerAt(w, 0.5, 65.5, 0.5, nil); got != nil {
 					t.Fatalf("entityContainerAt before spawn = %v, want nil", got)
 				}
-				// A non-container cart must not drop the empty fast path.
 				s.spawnMinecart(w, "minecraft:minecart", 0.5, 65, 0.5)
 				if got := s.cartColsEmptyWorld.Load(); got != w {
 					t.Fatalf("cartColsEmptyWorld after plain cart = %p, want %p", got, w)
@@ -163,7 +159,6 @@ func TestHopperSeesMidTickVehiclesAndItems(t *testing.T) {
 				if got := s.entityContainerAt(w, 0.5, 65.5, 0.5, nil); got != nil {
 					t.Fatalf("entityContainerAt before spawn = %v, want nil", got)
 				}
-				// A non-chest boat must not drop the empty fast path.
 				s.spawnBoat(w, "minecraft:oak_boat", 0.5, 65, 0.5, 0, customName{})
 				if got := s.cartColsEmptyWorld.Load(); got != w {
 					t.Fatalf("cartColsEmptyWorld after plain boat = %p, want %p", got, w)
@@ -211,7 +206,6 @@ func TestHopperSeesMidTickVehiclesAndItems(t *testing.T) {
 			t.Cleanup(func() { w.Release(pos) })
 			t.Cleanup(w.HoldEntityTicking(pos))
 
-			// The first hopper builds the indexes before the spawn at the second hopper's turn.
 			w.SetBlock(8, 64, 0, hopperState)
 			w.EnsureBlockEntity(8, 64, 0, world.KindHopper)
 			w.SetBlock(0, 64, 0, hopperState)

@@ -7,7 +7,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// A frame that passed a poll is checked against a body that joins later.
 func TestPollFramesSeesALateNeighbour(t *testing.T) {
 	s, w := newTrackerBenchServer(t)
 	a := newFrame(s.nextEntity(), uuid.New(), w, 0, world.GroundLevel, 0, 1, false)

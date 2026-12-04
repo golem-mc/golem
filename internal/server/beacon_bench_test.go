@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkTickBeaconEffects is one full 80-tick cycle of a lit level-one
-// beacon with Speed chosen under a 40-block glass column (five scan ticks per
-// scan), over twenty players, half inside its reach.
 func BenchmarkTickBeaconEffects(b *testing.B) {
 	s, w := newBlockBenchServer(b, 0)
 	for cx := int32(-5); cx <= 5; cx++ {
@@ -31,7 +28,6 @@ func BenchmarkTickBeaconEffects(b *testing.B) {
 	addBlockBenchPlayers(b, s, w, 20, -5, 5)
 	i := 0
 	for _, c := range s.clientsLocked() {
-		// Ten stand at the beacon, ten far outside the reach.
 		x := 0.5
 		if i++; i%2 == 0 {
 			x = 500.5
@@ -59,7 +55,6 @@ func BenchmarkTickBeaconEffects(b *testing.B) {
 	}
 }
 
-// BenchmarkBeaconConstructionObservers measures the recipient scan at activation.
 func BenchmarkBeaconConstructionObservers(b *testing.B) {
 	s, w := newBlockBenchServer(b, 0)
 	addBlockBenchPlayers(b, s, w, 20, -1, 1)

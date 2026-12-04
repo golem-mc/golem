@@ -11,7 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkBeeEnterHive includes removing one bee from a herd of 256 bodies.
 func BenchmarkBeeEnterHive(b *testing.B) {
 	w, err := world.NewWorld(b.TempDir(), world.NewFlatGenerator())
 	if err != nil {

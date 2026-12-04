@@ -38,7 +38,6 @@ func (w pluginWorld) LoadChunk(pos plugin.ChunkPos, generate bool, done func(plu
 				done(pluginChunk{world: w, chunk: chunk})
 			}
 		})
-		// A disabled plugin's cancelled tick task leaves finished open.
 		select {
 		case <-finished:
 		case <-w.host.host.Done():

@@ -15,14 +15,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// loadPackRegistries applies the enabled packs' entries of the synchronized
-// registries, and fails when a pack entry the client would refuse. It runs once per start: vanilla loads world registries with the
-// world, not on /reload or /datapack. The table is process-wide, so a server
-// without pack entries leaves it alone.
-// vanilla: WorldLoader.load, RegistryDataLoader.WORLD_REGISTRIES
 func loadPackRegistries(dirs []string, skip func(file string, err error)) error {
-	// Decoded before anything is applied: an enchantment vanilla rejects fails
-	// the load with no pack registry entry published.
 	enchantments, err := loadPackEnchantments(dirs, skip)
 	if err != nil {
 		return err
@@ -84,9 +77,6 @@ func loadPackRegistries(dirs []string, skip func(file string, err error)) error 
 	return nil
 }
 
-// loadPackJigsaw hands the packs' structure, structure set, template pool and
-// processor list files, and their templates, to world generation.
-// vanilla: RegistryDataLoader.WORLD_REGISTRIES
 func loadPackJigsaw(levelDir string, dirs []string, skip func(file string, err error)) error {
 	var p world.PackWorldgen
 	for dir, out := range map[string]*map[string][]byte{
@@ -109,11 +99,6 @@ func loadPackJigsaw(levelDir string, dirs []string, skip func(file string, err e
 	return nil
 }
 
-// decodePackBiomes decodes overridden built-in biome files. New biomes are
-// ignored here because ApplyPackRegistries logs and skips them; a file that
-// fails decoding keeps the built-in biome's climate and spawns, except an
-// environment attribute entry vanilla's codec rejects, which fails the load.
-// vanilla: Biome.DIRECT_CODEC, MobSpawnSettings.CODEC, EnvironmentAttributeMap.CODEC
 func decodePackBiomes(dirs []string, skip func(file string, err error)) (map[registry.Biome]datapack.BiomeOverride, error) {
 	files, err := datapack.LoadResources(dirs, "worldgen/biome", skip)
 	if err != nil {
@@ -138,8 +123,6 @@ func decodePackBiomes(dirs []string, skip func(file string, err error)) (map[reg
 	return out, nil
 }
 
-// applyPackBiomes hands the decoded biome overrides to the climate, spawn and
-// environment tables.
 func applyPackBiomes(biomes map[registry.Biome]datapack.BiomeOverride) {
 	climates := make(map[registry.Biome]registry.BiomeClimate, len(biomes))
 	envAttrs := make(map[string]map[string]registry.EnvFloatEntry, len(biomes))
@@ -152,11 +135,6 @@ func applyPackBiomes(biomes map[registry.Biome]datapack.BiomeOverride) {
 	entity.ApplyPackBiomeSpawns(biomes)
 }
 
-// loadPackEnchantments decodes the packs' enchantment files into the
-// definitions the rules read, over the built-in ones. What the tree cannot
-// represent is left out with a Warn naming the enchantment. A file vanilla's
-// codec rejects fails world loading, naming it.
-// vanilla: Enchantment.DIRECT_CODEC
 func loadPackEnchantments(dirs []string, skip func(file string, err error)) (map[string]registry.EnchantmentDef, error) {
 	files, err := datapack.LoadResources(dirs, "enchantment", skip)
 	if err != nil {
@@ -188,8 +166,6 @@ func loadPackEnchantments(dirs []string, skip func(file string, err error)) (map
 	return defs, nil
 }
 
-// loadPackDamageTypes layers the packs' damage types over the built-in table
-// the death messages, scaling and exhaustion read.
 func loadPackDamageTypes(dirs []string, skip func(file string, err error)) error {
 	raw, err := datapack.LoadResources(dirs, "damage_type", skip)
 	if err != nil {
@@ -207,8 +183,6 @@ func loadPackDamageTypes(dirs []string, skip func(file string, err error)) error
 	return nil
 }
 
-// loadPackTrialSpawners layers the packs' trial_spawner configs over the
-// built-in ones a spawner names by registry key.
 func loadPackTrialSpawners(dirs []string, skip func(file string, err error)) error {
 	entries, err := datapack.LoadRegistryEntries(dirs, "trial_spawner", skip)
 	if err != nil {
@@ -220,8 +194,6 @@ func loadPackTrialSpawners(dirs []string, skip func(file string, err error)) err
 	return nil
 }
 
-// loadPackEnchantmentProviders layers the packs' enchantment providers over
-// the built-in table the mob equipment, raid and enderman rolls read.
 func loadPackEnchantmentProviders(dirs []string, skip func(file string, err error)) error {
 	raw, err := datapack.LoadResources(dirs, "enchantment_provider", skip)
 	if err != nil {
@@ -240,9 +212,6 @@ func loadPackEnchantmentProviders(dirs []string, skip func(file string, err erro
 	return nil
 }
 
-// loadPackSulfurArchetypes layers the packs' sulfur cube archetypes over the
-// built-in list the cubes' behaviour reads. It runs after the damage types,
-// which a contact damage names.
 func loadPackSulfurArchetypes(dirs []string, skip func(file string, err error)) error {
 	raw, err := datapack.LoadResources(dirs, "sulfur_cube_archetype", skip)
 	if err != nil {

@@ -14,7 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// addPickupBenchClient registers a survival player standing at x, 64, z.
 func addPickupBenchClient(s *Server, dim *dimension, x, z float64) *client {
 	p := &player.Player{UUID: uuid.New(), EntityID: s.nextEntity()}
 	p.SetPosition(player.Position{X: x, Y: 64, Z: z})
@@ -27,8 +26,6 @@ func addPickupBenchClient(s *Server, dim *dimension, x, z float64) *client {
 	return c
 }
 
-// pickupTestClient is a survival player whose box the test sets, in dim. No
-// server or chunk is involved.
 func pickupTestClient(dim *dimension, x, z float64) *client {
 	p := &player.Player{UUID: uuid.New()}
 	p.SetPosition(player.Position{X: x, Y: 64, Z: z})
@@ -37,20 +34,14 @@ func pickupTestClient(dim *dimension, x, z float64) *client {
 	return c
 }
 
-// TestPlayerItemPickupIndexOrder checks the index names the same collector as
-// the direct loop for overlapping boxes across a chunk border, a mounted
-// player's wider box, an owner-only item and another dimension.
 func TestPlayerItemPickupIndexOrder(t *testing.T) {
 	w, other := &world.World{}, &world.World{}
 	dim, otherDim := &dimension{w: w}, &dimension{w: other}
 	var clients []*client
-	// Players straddling the x=16 chunk border, boxes overlapping.
 	for i := range 12 {
 		clients = append(clients, pickupTestClient(dim, 13+float64(i)*0.7, 3))
 	}
-	// One far out whose vehicle box is wide.
 	clients = append(clients, pickupTestClient(dim, 100, 100))
-	// Same XYZ as a client, but in another dimension.
 	foreign := pickupTestClient(otherDim, 16, 3)
 	clients = append(clients, foreign)
 
@@ -59,7 +50,6 @@ func TestPlayerItemPickupIndexOrder(t *testing.T) {
 		pos := c.player.Position()
 		reach[i] = entity.PlayerTouchBox(pos.X, pos.Y, pos.Z, 0.6, 1.8, entity.AABB{})
 	}
-	// The far player rides something reaching back to the border.
 	reach[12] = entity.PlayerTouchBox(100, 64, 100, 0.6, 1.8, entity.NewAABB(12, 64, 2, 101, 65, 101))
 
 	ix := &pickupIndex{reach: reach, eligible: allTrue(len(reach))}
@@ -96,21 +86,17 @@ func TestPlayerItemPickupIndexOrder(t *testing.T) {
 			names = append(names, slices.Index(clients, want))
 		}
 	}
-	// Item at the vehicle's far corner is only the rider's.
 	if got := ix.candidate(newItem(w, 100, 100), clients, 0); got == nil || got.collector != clients[12] {
 		t.Fatalf("far item: %v", got)
 	}
-	// A follow-up search starts after the first collector.
 	if first := ix.candidate(newItem(w, 100, 100), clients, 0); first != nil {
 		if got := ix.candidate(first.entity, clients, first.next); got != nil {
 			t.Fatalf("follow-up after the only toucher: %v", got.collector)
 		}
 	}
-	// Equal XYZ in a world no client but the foreign one is in.
 	if got := ix.candidate(newItem(other, 16, 3), clients, 0); got == nil || got.collector != foreign {
 		t.Fatalf("other-dimension item: %v", got)
 	}
-	// A vehicle reaching past eight cells turns the index off for the pass.
 	reach[12] = entity.PlayerTouchBox(100, 64, 100, 0.6, 1.8, entity.NewAABB(12, 64, 2, 301, 65, 101))
 	ix.build()
 	if ix.indexed {
@@ -121,8 +107,6 @@ func TestPlayerItemPickupIndexOrder(t *testing.T) {
 	}
 }
 
-// BenchmarkDistantPlayerItemPickups times a pickup pass over 2,000 eligible
-// drops outside every player's box.
 func BenchmarkDistantPlayerItemPickups(b *testing.B) {
 	for _, n := range []int{1, 20, 100} {
 		b.Run(strconv.Itoa(n), func(b *testing.B) {
@@ -153,8 +137,6 @@ func BenchmarkDistantPlayerItemPickups(b *testing.B) {
 	}
 }
 
-// BenchmarkClusteredPickupCandidate times the lookup of a drop the first of n
-// players sharing one cell can collect, on a cell border so two buckets match.
 func BenchmarkClusteredPickupCandidate(b *testing.B) {
 	for _, n := range []int{20, 100} {
 		b.Run(strconv.Itoa(n), func(b *testing.B) {

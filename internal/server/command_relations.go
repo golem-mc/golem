@@ -6,7 +6,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// clientByEntityID finds an online player by protocol entity ID, nil for none.
 func (s *Server) clientByEntityID(id int32) *client {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -18,8 +17,7 @@ func (s *Server) clientByEntityID(id int32) *client {
 	return nil
 }
 
-// relatedByID is the player, mob or leash knot an entity ID names in w, nil
-// for none. No lock may be held.
+// No lock may be held.
 func (s *Server) relatedByID(w *world.World, id int32) command.Entity {
 	if id == 0 {
 		return nil
@@ -45,8 +43,7 @@ func (s *Server) relatedByID(w *world.World, id int32) command.Entity {
 	return nil
 }
 
-// relatedByUUID is the player or mob with this identity, nil for none. No
-// lock may be held.
+// No lock may be held.
 func (s *Server) relatedByUUID(identity uuid.UUID) command.Entity {
 	if identity == uuid.Nil {
 		return nil
@@ -64,7 +61,6 @@ func (s *Server) relatedByUUID(identity uuid.UUID) command.Entity {
 	return nil
 }
 
-// relatedMobAnyDim is the mob with this ID in whichever dimension holds it, nil for none.
 func (s *Server) relatedMobAnyDim(id int32) command.Entity {
 	s.mobsMu.Lock()
 	defer s.mobsMu.Unlock()
@@ -78,7 +74,6 @@ func (s *Server) relatedMobAnyDim(id int32) command.Entity {
 	return nil
 }
 
-// firstRelated is the single related entity as a result list.
 func firstRelated(e command.Entity) []command.Entity {
 	if e == nil {
 		return nil
@@ -86,8 +81,6 @@ func firstRelated(e command.Entity) []command.Entity {
 	return []command.Entity{e}
 }
 
-// Relation is the entities the player stands in the named relation to.
-// vanilla: ExecuteCommand.createRelationOperations
 func (c *client) Relation(name string) []command.Entity {
 	switch name {
 	case "vehicle":
@@ -98,7 +91,6 @@ func (c *client) Relation(name string) []command.Entity {
 		id := c.player.Vitals().LastHurtBy
 		related := c.srv.relatedByID(c.theWorld(), id)
 		if related == nil {
-			// vanilla: EntityReference.getEntity
 			related = c.srv.relatedMobAnyDim(id)
 		}
 		return firstRelated(related)
@@ -106,8 +98,6 @@ func (c *client) Relation(name string) []command.Entity {
 	return nil
 }
 
-// Relation is the entities this body stands in the named relation to.
-// vanilla: ExecuteCommand.createRelationOperations
 func (e *entitySnapshot) Relation(name string) []command.Entity {
 	out := e.relation(name)
 	switch name {
@@ -235,8 +225,7 @@ func (s *Server) boatRelation(b *boatEntity, name string) []command.Entity {
 	return out
 }
 
-// mobRelation answers for a mob. The ids are read under the mob lock and
-// resolved after it, since a player or a boat has its own lock.
+// Resolve player and boat ids after releasing the mob lock.
 func (s *Server) mobRelation(ent *mobEntity, self *entitySnapshot, name string) []command.Entity {
 	if name == "vehicle" {
 		if v, ok := self.Vehicle(); ok {
@@ -294,7 +283,6 @@ func (s *Server) mobRelation(ent *mobEntity, self *entitySnapshot, name string) 
 	if targetID != 0 {
 		related := s.relatedByID(ent.w, targetID)
 		if related == nil {
-			// A mob keeps its attacker's ID across dimensions. vanilla: EntityReference.getEntity
 			related = s.relatedMobAnyDim(targetID)
 		}
 		out = append(out, firstRelated(related)...)

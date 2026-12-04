@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkMannequinHurt measures a landed hit through packet enqueue for one tracker.
 func BenchmarkMannequinHurt(b *testing.B) {
 	for _, hit := range []struct {
 		name   string

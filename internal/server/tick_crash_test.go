@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/config"
 )
 
-// TestATickPanicStopsTheLoopAndTheServerStillSaves checks that a panic in a
-// tick ends the main loop and requests a stop, and that the shutdown after it
-// still saves the world.
 func TestATickPanicStopsTheLoopAndTheServerStillSaves(t *testing.T) {
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -21,7 +18,6 @@ func TestATickPanicStopsTheLoopAndTheServerStillSaves(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The world's creation wrote one; the shutdown must write it again.
 	levelDat := filepath.Join(cfg.LevelName, "level.dat")
 	if err := os.Remove(levelDat); err != nil {
 		t.Fatal(err)

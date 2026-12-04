@@ -12,13 +12,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// testBlockModes are the modes in wire order.
-// vanilla: TestBlockMode
 var testBlockModes = [...]string{"start", "log", "fail", "accept"}
 
-// handleSetTestBlock handles Set Test Block: a creative gamemaster sets the
-// block's mode and message.
-// vanilla: ServerGamePacketListenerImpl.handleSetTestBlock
 func (c *client) handleSetTestBlock(r *protocol.Reader) error {
 	x, y, z := r.ReadPosition()
 	mode := r.ReadVarInt()
@@ -26,8 +21,6 @@ func (c *client) handleSetTestBlock(r *protocol.Reader) error {
 	if err := r.Err(); err != nil {
 		return c.decodeFailure("set_test_block", err)
 	}
-	// An id outside the mapper reads as the first mode.
-	// vanilla: ByIdMap.OutOfBoundsStrategy.ZERO
 	if mode < 0 || int(mode) >= len(testBlockModes) {
 		mode = 0
 	}
@@ -57,11 +50,8 @@ func (c *client) handleSetTestBlock(r *protocol.Reader) error {
 	return nil
 }
 
-// kindTestInstanceBlock is the test instance block's entity id.
 const kindTestInstanceBlock = "minecraft:test_instance_block"
 
-// The test instance block's actions in wire order.
-// vanilla: ServerboundTestInstanceBlockActionPacket.Action
 const (
 	testInstanceBlockInit = iota
 	testInstanceBlockQuery
@@ -72,9 +62,6 @@ const (
 	testInstanceBlockRun
 )
 
-// readTestInstanceData reads the data, failing on a test id that is no
-// identifier or an error message the component codec refuses.
-// vanilla: TestInstanceBlockEntity.Data.STREAM_CODEC
 func readTestInstanceData(r *protocol.Reader) (world.TestInstanceData, error) {
 	var d world.TestInstanceData
 	if r.ReadBool() {
@@ -87,7 +74,6 @@ func readTestInstanceData(r *protocol.Reader) (world.TestInstanceData, error) {
 	for i := range d.Size {
 		d.Size[i] = r.ReadVarInt()
 	}
-	// vanilla: Rotation.BY_ID wraps, Status.ID_MAP falls back to the first
 	d.Rotation = protocol.IDWrap(r.ReadVarInt(), 4)
 	d.IgnoreEntities = r.ReadBool()
 	d.Status = r.ReadVarInt()
@@ -101,17 +87,12 @@ func readTestInstanceData(r *protocol.Reader) (world.TestInstanceData, error) {
 	return d, r.Err()
 }
 
-// alwaysPassTest is the core pack's one test instance, which vanilla builds in
-// code rather than reading from a file.
-// vanilla: GameTestInstances.bootstrap
 var alwaysPassTest = datapack.TestInstance{
 	Type: "minecraft:function", Function: "minecraft:always_pass", Environment: "minecraft:default",
 	Dimension: "minecraft:overworld", Structure: "minecraft:empty", MaxTicks: 1, SetupTicks: 1,
 	MaxAttempts: 1, RequiredSuccesses: 1,
 }
 
-// registeredTest returns the test instance registered as id. An entry the
-// codec refuses counts as missing: vanilla would not have started.
 func registeredTest(id string) (datapack.TestInstance, bool) {
 	if id == "" {
 		return datapack.TestInstance{}, false
@@ -135,9 +116,6 @@ func registeredTest(id string) (datapack.TestInstance, bool) {
 	return datapack.TestInstance{}, false
 }
 
-// describeTest is the test's description on the block's screen: one blue
-// valued row per line.
-// vanilla: GameTestInstance.describe, FunctionGameTestInstance.describe
 func describeTest(test datapack.TestInstance) protocol.Text {
 	row := func(key string, value protocol.Text) protocol.Text {
 		value.Color = "blue"
@@ -163,10 +141,6 @@ func describeTest(test datapack.TestInstance) protocol.Text {
 	return out
 }
 
-// handleTestInstanceBlockAction handles the test instance block's screen:
-// Query and Init describe the block's test, every other action first stores
-// the sent data. Run starts the test in place.
-// vanilla: ServerGamePacketListenerImpl.handleTestInstanceBlockAction
 func (c *client) handleTestInstanceBlockAction(r *protocol.Reader) error {
 	x, y, z := r.ReadPosition()
 	action := r.ReadVarInt()
@@ -174,7 +148,6 @@ func (c *client) handleTestInstanceBlockAction(r *protocol.Reader) error {
 	if err != nil {
 		return c.decodeFailure("test_instance_block_action", err)
 	}
-	// vanilla: ByIdMap.OutOfBoundsStrategy.ZERO
 	if action < 0 || action > testInstanceBlockRun {
 		action = testInstanceBlockInit
 	}
@@ -190,7 +163,6 @@ func (c *client) handleTestInstanceBlockAction(r *protocol.Reader) error {
 		} else {
 			b.PutText(protocol.Text{Translate: "test_instance.description.no_test", Color: "red"})
 		}
-		// vanilla: TestInstanceBlockEntity.getStructureSize
 		var t *world.Template
 		found := false
 		if registered && action == testInstanceBlockQuery {
@@ -205,8 +177,6 @@ func (c *client) handleTestInstanceBlockAction(r *protocol.Reader) error {
 		return c.writePacket(protocol.IDPlayTestInstanceBlockStatus, "test instance block status", b.Bytes())
 	}
 	pos := []protocol.Text{{Number: new(int64(x))}, {Number: new(int64(y))}, {Number: new(int64(z))}}
-	// clearErrors drops the error markers a finished test left.
-	// vanilla: TestInstanceBlockEntity.clearErrorMarkers
 	clearErrors := false
 	var started *gameTest
 	switch action {
@@ -217,16 +187,12 @@ func (c *client) handleTestInstanceBlockAction(r *protocol.Reader) error {
 			_ = c.Message(protocol.Text{Translate: "test_instance_block.reset_success", Color: "green",
 				With: []protocol.Text{{Text: data.Test}}})
 		}
-		// vanilla: TestInstanceBlockEntity.Data.withStatus
 		data.Status, data.ErrorMessage = 0, nil
 	case testInstanceBlockSave, testInstanceBlockExport:
-		// Outside the game test server there is nowhere to export to.
-		// vanilla: TestInstanceBlockEntity.export
 		if c.saveTestInstance(w, x, y, z, data, test, registered) && action == testInstanceBlockExport {
 			_ = c.Message(protocol.Text{Text: "Test structure exporting is disabled", Color: "red"})
 		}
 	case testInstanceBlockRun:
-		// vanilla: TestInstanceBlockEntity.runTest
 		switch {
 		case !registered:
 			_ = c.Message(protocol.Text{Translate: "test_instance_block.error.no_test", Color: "red", With: pos})
@@ -253,17 +219,10 @@ func (c *client) handleTestInstanceBlockAction(r *protocol.Reader) error {
 	return nil
 }
 
-// testStructurePos is the structure's north-west corner: one up and one
-// south of the block, then the padding on every axis.
-// vanilla: TestInstanceBlockEntity.getStructurePos, STRUCTURE_OFFSET
 func testStructurePos(x, y, z int32, padding int32) [3]int32 {
 	return [3]int32{x + padding, y + 1 + padding, z + 1 + padding}
 }
 
-// saveTestInstance saves the structure box as the template the test names,
-// or as the test id for an unregistered test, reporting false when the block
-// has no test.
-// vanilla: TestInstanceBlockEntity.saveTest
 func (c *client) saveTestInstance(w *world.World, x, y, z int32, data world.TestInstanceData, test datapack.TestInstance, registered bool) bool {
 	id := data.Test
 	if registered {
@@ -280,9 +239,6 @@ func (c *client) saveTestInstance(w *world.World, x, y, z int32, data world.Test
 	return true
 }
 
-// testStructureBox is the rotated structure's rotation and its lowest and
-// highest cells, without the padding.
-// vanilla: TestInstanceBlockEntity.getStructureBoundingBox, Rotation.getRotated
 func testStructureBox(x, y, z int32, data world.TestInstanceData, test datapack.TestInstance) (rot world.Rotation, lo, hi [3]int32) {
 	rot = world.Rotation((test.Rotation + data.Rotation) % 4)
 	size := data.Size
@@ -297,10 +253,6 @@ func testStructureBox(x, y, z int32, data world.TestInstanceData, test datapack.
 	return rot, lo, hi
 }
 
-// forTestBoundary calls f for every cell of the barrier shell one block
-// around the structure box: its floor, its walls and, unless the test has
-// sky access, its ceiling.
-// vanilla: TestInstanceBlockEntity.processStructureBoundary
 func forTestBoundary(x, y, z int32, data world.TestInstanceData, test datapack.TestInstance, f func(x, y, z int32)) {
 	_, lo, hi := testStructureBox(x, y, z, data, test)
 	for i := range lo {
@@ -318,9 +270,6 @@ func forTestBoundary(x, y, z int32, data world.TestInstanceData, test datapack.T
 	}
 }
 
-// removeTestBarriers turns the barriers in the test's barrier shell to air.
-// An unregistered test reads as padding 0 without sky access.
-// vanilla: TestInstanceBlockEntity.removeBarriers
 func (ws worldScope) removeTestBarriers(w *world.World, x, y, z int32, data world.TestInstanceData, test datapack.TestInstance) {
 	air := registry.BlockAir.DefaultState()
 	var cells []world.BlockChange
@@ -334,9 +283,6 @@ func (ws worldScope) removeTestBarriers(w *world.World, x, y, z int32, data worl
 	}
 }
 
-// discardEntitiesIn discards every entity but a player whose box overlaps
-// box in the scope's dimension; a mob goes without dying.
-// vanilla: Entity.discard
 func (ws worldScope) discardEntitiesIn(box [6]float64) {
 	s := ws.srv
 	for _, e := range ws.Entities(command.EntityQuery{Dimension: ws.in().name, Box: &box}) {
@@ -355,9 +301,6 @@ func (ws worldScope) discardEntitiesIn(box [6]float64) {
 	s.flushDestroyed()
 }
 
-// placeTestStructure clears the registered test's padded box and places its
-// structure there, reporting false when its template is missing.
-// vanilla: TestInstanceBlockEntity.placeStructure, StructureUtils.clearSpaceForStructure
 func (ws worldScope) placeTestStructure(w *world.World, x, y, z int32, data world.TestInstanceData, test datapack.TestInstance) bool {
 	t, ok := ws.srv.structures.Get(test.Structure)
 	if !ok {
@@ -370,12 +313,8 @@ func (ws worldScope) placeTestStructure(w *world.World, x, y, z int32, data worl
 			ws.SetChunkForced(cx, cz, true)
 		}
 	}
-	// Both clearSpaceForStructure and removeEntities discard what touches the
-	// padded box, so once covers them.
 	p := test.Padding
 	ws.clearTestSpace(w, [3]int32{lo[0] - p, lo[1] - p, lo[2] - p}, [3]int32{hi[0] + p, hi[1] + p, hi[2] + p})
-	// The start corner is where the rotated template's origin lands.
-	// vanilla: TestInstanceBlockEntity.getStartCorner
 	origin := corner
 	switch rot {
 	case world.RotateClockwise90:
@@ -394,10 +333,6 @@ func (ws worldScope) placeTestStructure(w *world.World, x, y, z int32, data worl
 	return true
 }
 
-// clearTestSpace clears the box to air, drops its block ticks and block
-// events, and discards every entity but a player touching it. Its floor is
-// at or above the ground row StructureUtils.clearBlock fills with stone.
-// vanilla: StructureUtils.clearSpaceForStructure
 func (ws worldScope) clearTestSpace(w *world.World, lo, hi [3]int32) {
 	minY, maxY := w.MinY(), w.MinY()+w.Height()-1
 	air := registry.BlockAir.DefaultState()

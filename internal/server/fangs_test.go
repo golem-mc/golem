@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/entity"
 )
 
-// TestFangsBiteReachesAcrossChunksAndFindsDistantOwners: a bite on a chunk
-// border hurts mobs filed in both chunks, and the alliance looks a vex's
-// summoner up wherever it stands.
-// vanilla: EvokerFangs.dealDamageTo
 func TestFangsBiteReachesAcrossChunksAndFindsDistantOwners(t *testing.T) {
 	cfg := config.Default()
 	cfg.OnlineMode = false

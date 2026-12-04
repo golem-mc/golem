@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/datapack"
 )
 
-// BenchmarkGameTestTickWaiting measures the active runner between results.
 func BenchmarkGameTestTickWaiting(b *testing.B) {
 	s := &Server{}
 	t := &gameTest{started: true, test: datapack.TestInstance{MaxTicks: math.MaxInt32}}

@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// BenchmarkGameEvent measures player events and registered mob events in a populated herd.
 func BenchmarkGameEvent(b *testing.B) {
 	for _, name := range []string{"NoWarden", "OneWarden", "MobHerd"} {
 		b.Run(name, func(b *testing.B) {
