@@ -654,10 +654,7 @@ func (it *Item) move(w World) {
 	} else {
 		it.support, it.noBlocks = rules.Support{}, false
 	}
-	f, useHere := speedFactorHere(feetBlock(w, it.X, feetY, it.Z))
-	if !useHere {
-		f = rules.BlockSpeedFactor(rules.BelowState(w, feetY, it.X, it.Z, it.support, supState))
-	}
+	f := blockSpeedFactorSupported(w, it.X, feetY, it.Z, it.support, supState)
 	it.VX *= f
 	it.VZ *= f
 	it.LandedFall = bankFall(&it.fallDistance, startY, it.Y, it.OnGround)
