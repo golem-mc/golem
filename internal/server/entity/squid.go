@@ -89,6 +89,7 @@ func (m *Mob) squidTravel(t *tickView) []MobEvent {
 	_, lift, levitating := m.travelEffects(&m.FallDistance)
 	vx, vy, vz := m.VX, m.VY, m.VZ
 	wasStuck := m.stuck != (stuckFactor{})
+	m.deferStuck = true
 	m.move(t.w, &t.contacts, vx, vy, vz)
 	events := t.events
 	if !m.InWater() {
@@ -101,6 +102,7 @@ func (m *Mob) squidTravel(t *tickView) []MobEvent {
 		}
 	}
 	m.bankFall(t.w, oldX, oldY, oldZ, m.InWater())
+	m.settleStuck(t.w, &t.contacts, oldX, oldY, oldZ)
 	events = m.finishFall(t.w, events, wasOnGround)
 	if m.InWater() {
 		return events

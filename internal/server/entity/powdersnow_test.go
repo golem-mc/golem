@@ -59,27 +59,17 @@ func TestALeatherBootedMobStandsOnPowderSnow(t *testing.T) {
 	}
 }
 
-func snowTopZombie(tb testing.TB) (testWorld, *Mob) {
-	tb.Helper()
-	w := newTestWorld()
-	stone := defaultState(tb, "minecraft:stone")
-	snow := defaultState(tb, "minecraft:powder_snow")
-	for x := int32(-2); x <= 2; x++ {
-		for z := int32(-2); z <= 2; z++ {
-			w.set(x, 63, z, stone)
-			w.set(x, 64, z, snow)
-		}
-	}
-	return w, aimless(NewMob(TypeZombie, 1, 0.5, 65.53500883076934, 0.5, 1))
-}
-
 func BenchmarkMobPowderSnowFall(b *testing.B) {
-	w, m := snowTopZombie(b)
+	w := snowField(b)
+	m := aimless(NewMob(TypeZombie, 1, 0.5, 64.53500883076934, 0.5, 1))
 	view := new(tickView)
 	var events []MobEvent
 	b.ReportAllocs()
 	for b.Loop() {
-		m.Y, m.FallDistance, m.VY, m.OnGround, m.stuck = 65.53500883076934, 2.1095525467400336, -0.5, false, stuckFactor{}
+		m.Y, m.FallDistance, m.VY, m.OnGround, m.stuck = 64.53500883076934, 2.1095525467400336, -0.5850090015087522, false, stuckFactor{}
 		events = m.tickInto(events[:0], view, &w, nil, nil)
+	}
+	if m.Y > 63.96 || m.Y < 63.9 || m.FallDistance < 2.5 {
+		b.Fatalf("ended at y=%v fall=%v, want inside the snow cell above its falling top past 2.5", m.Y, m.FallDistance)
 	}
 }

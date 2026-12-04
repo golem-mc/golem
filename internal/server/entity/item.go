@@ -653,7 +653,7 @@ func (it *Item) move(w World) {
 	it.VX *= f
 	it.VZ *= f
 	it.LandedFall = bankFall(&it.fallDistance, startY, it.Y, it.OnGround)
-	it.webbed = stuckIn(w, it.itemBox(), it.X, feetY, it.Z, 0, false, false, false, false)
+	it.webbed = stuckIn(w, it.itemBox(), it.X, feetY, it.Z, contactMove{}, false, false, false, false)
 }
 
 // insideSolid is the vanilla tick's level.noCollision on the deflated box

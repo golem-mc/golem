@@ -78,7 +78,7 @@ func (m *Mannequin) EnvironmentStep(w World, from player.Position, hurt func(flo
 	// vanilla: Entity.makeStuckInBlock clears a fall after the move's landing check.
 	m.stuck = stuckFactor{}
 	if scan.touches(w, box, contactStuck) {
-		m.stuck = stuckIn(w, box, m.X, m.Y, m.Z, m.FallDistance, true, m.HasEffect(effectWeaving), false, false)
+		m.stuck = stuckIn(w, box, m.X, m.Y, m.Z, stillAt(box, m.FallDistance), true, m.HasEffect(effectWeaving), false, false)
 		if m.stuck != (stuckFactor{}) {
 			m.FallDistance = 0
 		}

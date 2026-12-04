@@ -304,7 +304,7 @@ func (f *Firework) move(w World) {
 	// stuck scaling touches only this move's displacement.
 	dx, dy, dz, _ := f.stuck.scale(f.VX, f.VY, f.VZ)
 	defer func() {
-		f.stuck = stuckIn(w, f.Box(), f.X, f.Y, f.Z, 0, false, false, false, false)
+		f.stuck = stuckIn(w, f.Box(), f.X, f.Y, f.Z, contactMove{}, false, false, false, false)
 	}()
 	if dx == 0 && dy == 0 && dz == 0 {
 		return

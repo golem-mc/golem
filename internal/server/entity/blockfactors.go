@@ -61,7 +61,15 @@ func blockBelowFeet(w World, x, feetY, z float64) uint16 {
 	return w.BlockAt(int32(math.Floor(x)), int32(math.Floor(feetY-0.500001)), int32(math.Floor(z)))
 }
 
-func stuckIn(w World, box AABB, x, feetY, z, fall float64, living, weaving, skipWeb, skipBerry bool) stuckFactor {
+// contactMove is the move a body's block contacts follow: its fall after the
+// move and the box it started from; the zero value is a body that did not move.
+type contactMove struct {
+	fall       float64
+	from       AABB
+	dx, dy, dz float64
+}
+
+func stuckIn(w World, box AABB, x, feetY, z float64, mv contactMove, living, weaving, skipWeb, skipBerry bool) stuckFactor {
 	var out stuckFactor
 	fx, fy, fz := int32(math.Floor(x)), int32(math.Floor(feetY)), int32(math.Floor(z))
 	box.insideCells(func(cx, cy, cz int32) {
@@ -70,8 +78,12 @@ func stuckIn(w World, box AABB, x, feetY, z, fall float64, living, weaving, skip
 			if cx != fx || cy != fy || cz != fz {
 				return
 			}
-			if boxes := powderSnowBoxes(fallCtx(fall), cy, feetY); len(boxes) > 0 && feetY >= float64(cy)+boxes[0].MaxY {
-				return
+			if boxes := powderSnowBoxes(fallCtx(mv.fall), cy, feetY); len(boxes) > 0 {
+				fx, fy, fz := float64(cx), float64(cy), float64(cz)
+				part := AABB{fx, fy, fz, fx + 1, fy + boxes[0].MaxY, fz + 1}
+				if !mv.from.collidedAlongVector(mv.dx, mv.dy, mv.dz, part) {
+					return
+				}
 			}
 		}
 		mx, my, mz, ok := rules.StuckMultiplier(state, living, weaving)
@@ -95,3 +107,5 @@ func insideNonLiving(state uint16, sideways bool, stuck *stuckFactor) (flake boo
 	}
 	return sideways && rules.IsPowderSnow(state)
 }
+
+func stillAt(box AABB, fall float64) contactMove { return contactMove{fall: fall, from: box} }

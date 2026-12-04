@@ -276,12 +276,7 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 	}
 
 	m.bankFall(w, oldX, oldY, oldZ, m.waterAtFeet(w))
-	m.deferStuck = false
-	fall := m.FallDistance
-	if m.justLanded {
-		fall = 0
-	}
-	m.stuck = m.stuckInBlocks(w, scan, fall)
+	m.settleStuck(w, scan, oldX, oldY, oldZ)
 	events = m.honeySlide(w, events)
 	events = m.finishFall(w, events, wasOnGround)
 
@@ -367,6 +362,7 @@ func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) {
 	m.justLanded = false
 	m.bounced, m.bouncedOff = false, false
 	m.horizontalCollision = false
+	startX, startY, startZ := m.X, m.Y, m.Z
 
 	// vanilla: Entity.move spends the stuck multiplier the last move left,
 	// and the velocity with it.
@@ -420,9 +416,6 @@ func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) {
 		m.OnGround = false
 	}
 
-	// The block's speed factor scales the horizontal velocity after the move;
-	// then the cells the box ended in set the next move's stuck multiplier.
-	// vanilla: Entity.move, LivingEntity.getBlockSpeedFactor
 	f := blockSpeedFactor(w, m.X, m.Y, m.Z)
 	if m.attrs != nil {
 		// Mth.lerp(float, float, float): efficiency 1 cancels the slowdown.
@@ -433,8 +426,17 @@ func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) {
 	m.VX *= f
 	m.VZ *= f
 	if !m.deferStuck {
-		m.stuck = m.stuckInBlocks(w, scan, m.FallDistance)
+		m.stuck = m.stuckInBlocks(w, scan, m.FallDistance, startX, startY, startZ)
 	}
+}
+
+func (m *Mob) settleStuck(w World, scan *contactScan, oldX, oldY, oldZ float64) {
+	m.deferStuck = false
+	fall := m.FallDistance
+	if m.justLanded {
+		fall = 0
+	}
+	m.stuck = m.stuckInBlocks(w, scan, fall, oldX, oldY, oldZ)
 }
 
 const honeySlideSound = registry.SoundBlockHoneyBlockSlide
@@ -471,16 +473,18 @@ const typeFox = registry.EntityTypeFox
 
 const effectWeaving = registry.MobEffectWeaving
 
-func (m *Mob) stuckInBlocks(w World, scan *contactScan, fall float64) stuckFactor {
+func (m *Mob) stuckInBlocks(w World, scan *contactScan, fall, fromX, fromY, fromZ float64) stuckFactor {
 	if m.Type == TypeWither {
-		return stuckFactor{} // vanilla: WitherBoss.makeStuckInBlock
+		return stuckFactor{}
 	}
 	if scan != nil && !m.touches(w, scan, contactStuck) {
 		return stuckFactor{}
 	}
 	_, weaving := m.effects.Get(effectWeaving)
 	fam := m.family()
-	return stuckIn(w, m.mobBox(), m.X, m.Y, m.Z, fall, true, weaving,
+	dx, dy, dz := m.X-fromX, m.Y-fromY, m.Z-fromZ
+	mv := contactMove{fall: fall, from: m.mobBox().moved(-dx, -dy, -dz), dx: dx, dy: dy, dz: dz}
+	return stuckIn(w, m.mobBox(), m.X, m.Y, m.Z, mv, true, weaving,
 		fam == TypeSpider || fam == TypeCaveSpider, m.Type == typeFox || m.Type == TypeBee)
 }
 
