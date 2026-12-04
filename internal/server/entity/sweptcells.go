@@ -213,6 +213,25 @@ type bodyMove struct {
 	axisSplit              bool
 }
 
+func (m bodyMove) axisPath() (path [4][3]float64, n int) {
+	d := [3]float64{m.tx - m.fx, m.ty - m.fy, m.tz - m.fz}
+	path[0] = [3]float64{m.fx, m.fy, m.fz}
+	n = 1
+	// vanilla: Direction.axisStepOrder, YZX when |x| < |z|, else YXZ
+	axes := [3]int{1, 0, 2}
+	if math.Abs(m.ax) < math.Abs(m.az) {
+		axes = [3]int{1, 2, 0}
+	}
+	for _, axis := range axes {
+		if d[axis] != 0 {
+			path[n] = path[n-1]
+			path[n][axis] += d[axis]
+			n++
+		}
+	}
+	return path, n
+}
+
 // insideVisitor sees one non-air cell of an inside walk, its state, the step
 // it falls in, the body's box at the leg's start and the leg's travel, and
 // returns false to stop the walk.
@@ -287,26 +306,10 @@ func walkInside(w World, moves []bodyMove, rel AABB, visit insideVisitor) {
 		budget := insideStepBudget
 		dx, dy, dz := m.tx-m.fx, m.ty-m.fy, m.tz-m.fz
 		if m.axisSplit && dx*dx+dy*dy+dz*dz > 0 {
-			// vanilla: Direction.axisStepOrder, YZX when |x| < |z|, else YXZ
-			px, py, pz := m.fx, m.fy, m.fz
-			axes := [3]int{1, 0, 2}
-			if math.Abs(m.ax) < math.Abs(m.az) {
-				axes = [3]int{1, 2, 0}
-			}
-			for _, axis := range axes {
-				nx, ny, nz := px, py, pz
-				switch {
-				case axis == 0 && dx != 0:
-					nx += dx
-				case axis == 1 && dy != 0:
-					ny += dy
-				case axis == 2 && dz != 0:
-					nz += dz
-				default:
-					continue
-				}
-				budget -= leg(px, py, pz, nx, ny, nz, budget)
-				px, py, pz = nx, ny, nz
+			path, n := m.axisPath()
+			for i := 1; i < n; i++ {
+				a, b := path[i-1], path[i]
+				budget -= leg(a[0], a[1], a[2], b[0], b[1], b[2], budget)
 			}
 		} else {
 			budget -= leg(m.fx, m.fy, m.fz, m.tx, m.ty, m.tz, budget)

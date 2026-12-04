@@ -360,7 +360,7 @@ func (m *Mob) resolveLanding(w World, events []MobEvent, wasOnGround bool) []Mob
 func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) {
 	fx, fy, fz := m.X, m.Y, m.Z
 	m.moveBody(w, dx, dy, dz)
-	m.stuck = m.stuckInBlocks(w, scan, movedFrom(m.FallDistance, fx, fy, fz, m.X, m.Y, m.Z, dx, dz))
+	m.stuck = m.stuckInBlocks(w, scan, m.FallDistance, fx, fy, fz, dx, dz)
 }
 
 func (m *Mob) moveBody(w World, dx, dy, dz float64) {
@@ -436,7 +436,7 @@ func (m *Mob) settleStuck(w World, scan *contactScan, oldX, oldY, oldZ float64) 
 	if m.justLanded {
 		fall = 0
 	}
-	m.stuck = m.stuckInBlocks(w, scan, movedFrom(fall, oldX, oldY, oldZ, m.X, m.Y, m.Z, m.X-oldX, m.Z-oldZ))
+	m.stuck = m.stuckInBlocks(w, scan, fall, oldX, oldY, oldZ, m.X-oldX, m.Z-oldZ)
 }
 
 const honeySlideSound = registry.SoundBlockHoneyBlockSlide
@@ -473,7 +473,7 @@ const typeFox = registry.EntityTypeFox
 
 const effectWeaving = registry.MobEffectWeaving
 
-func (m *Mob) stuckInBlocks(w World, scan *contactScan, mv contactMove) stuckFactor {
+func (m *Mob) stuckInBlocks(w World, scan *contactScan, fall, fromX, fromY, fromZ, ax, az float64) stuckFactor {
 	if m.Type == TypeWither {
 		return stuckFactor{}
 	}
@@ -482,6 +482,7 @@ func (m *Mob) stuckInBlocks(w World, scan *contactScan, mv contactMove) stuckFac
 	}
 	_, weaving := m.effects.Get(effectWeaving)
 	fam := m.family()
+	mv := movedFrom(fall, fromX, fromY, fromZ, m.X, m.Y, m.Z, ax, az)
 	return stuckIn(w, m.mobBox(), m.X, m.Y, m.Z, mv, true, weaving,
 		fam == TypeSpider || fam == TypeCaveSpider, m.Type == typeFox || m.Type == TypeBee)
 }
