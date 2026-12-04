@@ -123,14 +123,6 @@ func (s ItemStack) BlockEntityDataOf() (int32, nbt.Compound, bool) {
 	return id, view, ok
 }
 
-// EntityDataOf returns the entity type and compound the stack's
-// minecraft:entity_data component carries.
-func (s ItemStack) EntityDataOf() (int32, nbt.Compound, bool) {
-	id, tag, ok := s.EntityDataTag()
-	view, _ := nbt.CompoundView(tag)
-	return id, view, ok
-}
-
 // BlockEntityDataTag reads block entity data retaining compound insertion history.
 func (s ItemStack) BlockEntityDataTag() (int32, nbt.CompoundTag, bool) {
 	return s.typedEntityDataOf(DataComponentBlockEntityData)

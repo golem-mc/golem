@@ -88,7 +88,7 @@ var builtinSulfurArchetypes = []SulfurArchetype{
 				if i > 0 {
 					f.WriteString(", ")
 				}
-				f.Printf("mustItem(%s)", gogen.Quote(item))
+				f.Printf("Item%s", goName(item))
 			}
 			f.WriteString("},\n")
 		}

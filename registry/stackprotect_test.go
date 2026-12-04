@@ -26,7 +26,7 @@ func TestProtectionComponentsRoundTripThroughAStack(t *testing.T) {
 		"minecraft:death_protection": nbt.Compound{"death_effects": effects},
 		"minecraft:damage_resistant": nbt.Compound{"types": nbt.String("minecraft:lava")},
 	} {
-		if !readComponent(&stack, name, value) {
+		if !ReadComponent(&stack, name, value) {
 			t.Fatalf("%s was refused", name)
 		}
 	}
@@ -42,7 +42,7 @@ func TestProtectionComponentsRoundTripThroughAStack(t *testing.T) {
 
 	again := protocol.ItemStack{ItemID: stick, Count: 1}
 	for name, value := range withProtectionTags(nil, stack) {
-		if !readComponent(&again, name, value) {
+		if !ReadComponent(&again, name, value) {
 			t.Fatalf("the written %s was refused on reading back", name)
 		}
 	}
@@ -52,7 +52,7 @@ func TestProtectionComponentsRoundTripThroughAStack(t *testing.T) {
 	if death, ok := again.DeathProtectionOf(); !ok || len(death) != 1 {
 		t.Errorf("the round-tripped death_protection = %+v, %v", death, ok)
 	}
-	if readComponent(&again, "minecraft:damage_resistant", nbt.Compound{}) {
+	if ReadComponent(&again, "minecraft:damage_resistant", nbt.Compound{}) {
 		t.Error("a damage_resistant without types was accepted")
 	}
 

@@ -17,12 +17,12 @@ func TestBlocksAttacksAndWeaponRoundTripThroughAStack(t *testing.T) {
 	reductions := nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
 		nbt.Compound{"base": nbt.Float(0), "factor": nbt.Float(0.5), "type": nbt.String("#minecraft:is_fire")},
 	}}
-	if !readComponent(&stack, "minecraft:blocks_attacks", nbt.Compound{
+	if !ReadComponent(&stack, "minecraft:blocks_attacks", nbt.Compound{
 		"damage_reductions": reductions, "bypassed_by": nbt.String("minecraft:magic"), "block_sound": nbt.String("minecraft:item.shield.block"),
 	}) {
 		t.Fatal("blocks_attacks was refused")
 	}
-	if !readComponent(&stack, "minecraft:weapon", nbt.Compound{"disable_blocking_for_seconds": nbt.Float(3)}) {
+	if !ReadComponent(&stack, "minecraft:weapon", nbt.Compound{"disable_blocking_for_seconds": nbt.Float(3)}) {
 		t.Fatal("weapon was refused")
 	}
 	b, ok := StackBlocksAttacks(stack)
@@ -40,13 +40,13 @@ func TestBlocksAttacksAndWeaponRoundTripThroughAStack(t *testing.T) {
 	}
 	own, _ := stack.BlocksAttacksOf()
 	var again protocol.ItemStack
-	if !readComponent(&again, "minecraft:blocks_attacks", blocksAttacksTag(own)) {
+	if !ReadComponent(&again, "minecraft:blocks_attacks", blocksAttacksTag(own)) {
 		t.Fatal("the written tag was refused on reading back")
 	}
 	if got, _ := again.BlocksAttacksOf(); len(got.Reductions) != 1 || got.BypassedBy.IDs[0] != own.BypassedBy.IDs[0] {
 		t.Errorf("the tag round trip = %+v, want %+v", got, own)
 	}
-	if readComponent(&again, "minecraft:weapon", nbt.Compound{"disable_blocking_for_seconds": nbt.Float(-1)}) {
+	if ReadComponent(&again, "minecraft:weapon", nbt.Compound{"disable_blocking_for_seconds": nbt.Float(-1)}) {
 		t.Error("a negative disable time was accepted")
 	}
 }
