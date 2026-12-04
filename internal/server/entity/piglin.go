@@ -20,7 +20,7 @@ func init() {
 		fireAverse: true,
 		name:       "Piglin", width: 0.6, height: 1.95, eyeHeight: 1.79,
 		babyWidth: 0.49, babyHeight: 0.98, babyEye: 0.78, babyable: true,
-		maxHealth: 16, speed: float64(float32(0.35)), hostile: true, livesInPeaceful: true, attackDamage: 5,
+		hostile: true, livesInPeaceful: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityPiglinAmbient,
 			Hurt:    registry.SoundEntityPiglinHurt,
@@ -31,7 +31,7 @@ func init() {
 	kinds[TypePiglinBrute] = &kind{
 		fireAverse: true,
 		name:       "Piglin Brute", width: 0.6, height: 1.95, eyeHeight: 1.79,
-		maxHealth: 50, speed: float64(float32(0.35)), hostile: true, attackDamage: 7, followRange: 12,
+		hostile: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityPiglinBruteAmbient,
 			Hurt:    registry.SoundEntityPiglinBruteHurt,

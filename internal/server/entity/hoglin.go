@@ -17,7 +17,7 @@ func init() {
 		fireAverse: true,
 		name:       "Hoglin", width: 1.3964844, height: 1.4, eyeHeight: 1.4 * 0.85,
 		babyWidth: 0.75, babyHeight: 0.85, babyEye: 0.625,
-		maxHealth: 40, speed: float64(float32(0.3)), hostile: true, attackDamage: hoglinAttack, attackKnockback: 1, knockbackResist: float64(float32(0.6)),
+		hostile:  true,
 		temptTag: &registry.ItemTagIDHoglinFood, followPace: 0.6,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityHoglinAmbient,
@@ -30,7 +30,7 @@ func init() {
 	kinds[TypeZoglin] = &kind{
 		name: "Zoglin", width: 1.3964844, height: 1.4, eyeHeight: 1.4 * 0.85,
 		babyWidth: 0.75, babyHeight: 0.85, babyEye: 0.625,
-		maxHealth: 40, speed: float64(float32(0.3)), hostile: true, attackDamage: hoglinAttack, attackKnockback: 1, knockbackResist: float64(float32(0.6)),
+		hostile:    true,
 		fireImmune: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityZoglinAmbient,
@@ -465,7 +465,7 @@ func (m *Mob) hoglinBlow(ev *MobEvent) {
 		ev.Damage = rules.HoglinBlowDamage(ev.Damage, m.Rand.Intn(rolls))
 	}
 	b.Throw = true
-	b.Knockback = m.kind().attackKnockback
+	b.Knockback = m.defaultAttribute(registry.AttributeAttackKnockback)
 	if m.attrs != nil {
 		b.Knockback = m.attrs.Value(registry.AttributeAttackKnockback)
 	}

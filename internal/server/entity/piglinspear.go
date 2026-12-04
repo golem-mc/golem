@@ -228,7 +228,7 @@ func (m *Mob) stab(t *tickView, s *spearState, k *registry.KineticWeapon, used i
 			s.stabbed = map[int32]int{}
 		}
 		s.stabbed[b.id] = m.Age
-		stab, damage, ok := KineticContact(k, used, spearMobFactor, speed, (ax*b.vx+ay*b.vy+az*b.vz)*20, m.kind().attackDamage)
+		stab, damage, ok := KineticContact(k, used, spearMobFactor, speed, (ax*b.vx+ay*b.vy+az*b.vz)*20, m.defaultAttribute(registry.AttributeAttackDamage))
 		if !ok {
 			continue
 		}

@@ -185,6 +185,10 @@ run = "go run ./tools/gen stats"
 description = "Generate mob metadata capture, encoding and source invalidation from the server schema"
 run = "go run ./tools/gen mobmeta"
 
+[tasks."gen:mobattributes"]
+description = "Regenerate internal/server/entity/mob_attributes_gen.go from DefaultAttributes"
+run = "go run ./tools/gen mobattributes"
+
 [tasks."gen:mobeffects"]
 description = "Regenerate registry/mobeffects_gen.go from the vanilla server's data report"
 run = "go run ./tools/gen mobeffects"

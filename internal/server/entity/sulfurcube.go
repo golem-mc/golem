@@ -13,7 +13,7 @@ const TypeSulfurCube = registry.EntityTypeSulfurCube
 func init() {
 	kinds[TypeSulfurCube] = &kind{
 		name: "Sulfur Cube", width: 0.49, height: 0.49, eyeHeight: 0.175,
-		maxHealth: 8, speed: 0.4, hostile: true, livesInPeaceful: true, cube: true, spawnScale: 2,
+		hostile: true, livesInPeaceful: true, cube: true, spawnScale: 2,
 		sounds:   MobSounds{Eat: registry.SoundEntitySmallSulfurCubeEat},
 		babyable: true, temptTag: &registry.ItemTagIDSulfurCubeSwallowable,
 	}
