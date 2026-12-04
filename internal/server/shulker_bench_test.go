@@ -88,7 +88,11 @@ func BenchmarkShulkerShellShoves(b *testing.B) {
 	}
 }
 
-func BenchmarkShulkerBulletCollisions(b *testing.B) {
+func BenchmarkShulkerBulletCollisions(b *testing.B) { benchShulkerBulletCollisions(b, 0) }
+
+func BenchmarkShulkerBulletBurningCollisions(b *testing.B) { benchShulkerBulletCollisions(b, 1000) }
+
+func benchShulkerBulletCollisions(b *testing.B, fire int) {
 	s, w := newCommandBenchServer(b, 0)
 	b.Cleanup(w.HoldEntityTicking(world.ChunkPos{}))
 	const bullets = 20
@@ -106,6 +110,9 @@ func BenchmarkShulkerBulletCollisions(b *testing.B) {
 	initial := make([]entity.Thrown, len(all))
 	for i, it := range all {
 		initial[i] = *it.throwable
+		if initial[i].Kind == entity.ThrownShulkerBullet {
+			initial[i].FireTicks = fire
+		}
 	}
 	b.ReportAllocs()
 	b.ResetTimer()
@@ -122,7 +129,14 @@ func BenchmarkShulkerBulletCollisions(b *testing.B) {
 	b.StopTimer()
 	broken := 0
 	for _, it := range all {
-		if it.throwable.Kind == entity.ThrownShulkerBullet && it.throwable.Dead {
+		bullet := it.throwable
+		if bullet.Kind != entity.ThrownShulkerBullet {
+			continue
+		}
+		if bullet.TickCount != 1 {
+			b.Fatalf("shulker bullet tick count = %d, want 1", bullet.TickCount)
+		}
+		if bullet.Dead {
 			broken++
 		}
 	}
