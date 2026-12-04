@@ -13,8 +13,6 @@ type honeySlide struct {
 	x, y, z float64
 }
 
-// rollHoneySlide rolls the slide's sound and particle event, each at one in five.
-// vanilla: HoneyBlock.maybeDoSlideEffects
 func (s *Server) rollHoneySlide() (sound, particle bool) {
 	sound = s.levelRng.Intn(5) == 0
 	particle = s.levelRng.Intn(5) == 0

@@ -188,9 +188,7 @@ type trackedKind[B any, S any] struct {
 	// that goes ahead of each watcher's move on a movement tick.
 	// vanilla: ServerEntity.sendChanges
 	motion func(B) (vx, vy, vz float64)
-	// precise, if not nil, reports a body whose movement tick is sent as an
-	// absolute position, as for a body that collided in its last move.
-	// vanilla: Entity.getRequiresPrecisePosition, ServerEntity.createMovePacket
+	// vanilla: Entity.getRequiresPrecisePosition
 	precise func(B) bool
 
 	lock  func(*Server) *sync.Mutex

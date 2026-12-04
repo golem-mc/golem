@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// rconData reads the first matching entity's numeric NBT path through /data get.
 func rconData(t *testing.T, srv *server.Server, selector, path string) float64 {
 	t.Helper()
 	out := srv.RunRconLine("data get entity " + selector + " " + path)
@@ -44,27 +43,21 @@ func TestMannequinTiltsBigDripleaf(t *testing.T) {
 	}
 }
 
-// honeySeed makes the mannequins' slide effects reproducible.
 const honeySeed = 1
 
-// honeyLane is one honey wall of TestHoneyWallsSlideOrbsFallingBlocksAndMannequins and the body
-// sliding down it.
 type honeyLane struct {
 	name, summon, tag string
 	z                 int
-	// drop is how far the body is below its start after 10 ticks.
-	drop float64
-	// effects: whether the slide's sound and particle event are owed.
-	effects bool
-	silent  bool
-	id      int32
-	motions int
-	events  int
-	sounds  int
+	drop              float64
+	effects           bool
+	silent            bool
+	id                int32
+	motions           int
+	events            int
+	sounds            int
 }
 
-// vanilla: HoneyBlock.entityInside, isSlidingDown, doSlideMovement,
-// maybeDoSlideEffects (living entities only), ServerEntity.sendChanges
+// vanilla: HoneyBlock.entityInside, ServerEntity.sendChanges
 func TestHoneyWallsSlideOrbsFallingBlocksAndMannequins(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "Slider")
@@ -155,7 +148,6 @@ func TestHoneyWallsSlideOrbsFallingBlocksAndMannequins(t *testing.T) {
 			t.Errorf("%s: the watcher was sent no Set Entity Motion while it slid", l.name)
 		}
 	}
-	// The falling block's next update is its 21st tracking pass.
 	// vanilla: EntityTypes.FALLING_BLOCK updateInterval 20
 	read(10, false)
 	read(1, true)

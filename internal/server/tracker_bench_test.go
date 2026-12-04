@@ -483,9 +483,6 @@ func BenchmarkWalkingTracking(b *testing.B) {
 	}
 }
 
-// BenchmarkTickFallingBlocksMoving runs the falling block tick over blocks
-// falling in sight of every player, so each movement gate sends motion and a
-// move.
 func BenchmarkTickFallingBlocksMoving(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	sand, ok := registry.FindState("minecraft:sand", nil)

@@ -49,7 +49,6 @@ type fallingEntity struct {
 	look   entityLook
 }
 
-// fallingTracker tracks the falling blocks.
 var fallingTracker = trackedKind[*fallingEntity, struct{}]{
 	trackWorldChunks: true,
 
@@ -160,9 +159,6 @@ func boxHits(aMinX, aMinY, aMinZ, aMaxX, aMaxY, aMaxZ, bMinX, bMinY, bMinZ, bMax
 		aMinZ < bMaxZ && aMaxZ > bMinZ
 }
 
-// tickFallingBlocks runs one game tick of every falling block: tracking
-// first, then physics under the falling lock alone; the block the landing
-// set, the sends and the dropped item all run after.
 func (s *Server) tickFallingBlocks() {
 	s.lockTick(&s.fallingMu)
 	none := len(s.fallings) == 0

@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// honeyBenchWall is a honey wall at x=1 and a stone floor far below, so a
-// body set against its west side slides every step.
 func honeyBenchWall() testWorld {
 	w := newTestWorld()
 	for y := int32(80); y <= 120; y++ {
@@ -17,7 +15,6 @@ func honeyBenchWall() testWorld {
 	return w
 }
 
-// BenchmarkMannequinEnvironmentHoney steps a mannequin pressed against honey.
 func BenchmarkMannequinEnvironmentHoney(b *testing.B) {
 	w := honeyBenchWall()
 	m := NewMannequin(1, 0.76, 100.5, 0.5)
@@ -33,7 +30,6 @@ func BenchmarkMannequinEnvironmentHoney(b *testing.B) {
 	}
 }
 
-// BenchmarkOrbStepHoney steps an orb pressed against honey.
 func BenchmarkOrbStepHoney(b *testing.B) {
 	w := honeyBenchWall()
 	o := NewOrb(1, 0.7, 100.5, 0.5, 0, -0.3, 0, 1, 1)
@@ -49,7 +45,6 @@ func BenchmarkOrbStepHoney(b *testing.B) {
 	}
 }
 
-// BenchmarkFallingBlockStepHoney steps a falling block pressed against honey.
 func BenchmarkFallingBlockStepHoney(b *testing.B) {
 	w := honeyBenchWall()
 	f := NewFallingBlock(1, 0.52, 100.5, 0.5, 0, -0.3, 0, registry.BlockSand.DefaultState(), 1)

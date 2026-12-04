@@ -161,9 +161,6 @@ func BenchmarkTickMannequinsInHerd(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMannequinsHoney runs the mannequin pass over bodies that slide
-// down a honey wall every tick in sight of every player, so each tick rolls
-// the slide's effects and reads the trackers for the particle event.
 func BenchmarkTickMannequinsHoney(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	honey, ok := registry.FindState("minecraft:honey_block", nil)
