@@ -33,7 +33,7 @@ const (
 
 	// climbSpeed is handleOnClimbable's 0.15 clamp; climbUp is the 0.2 a climb
 	// gives the next move against a wall or when jumping.
-	climbSpeed = 0.15
+	climbSpeed = float64(float32(0.15))
 	climbUp    = 0.2
 
 	// physicsEpsilon shaves collision boxes so a box exactly on a face reads as

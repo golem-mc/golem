@@ -133,14 +133,15 @@ func (s *StandBody) travel(w World, box AABB, halfWidth, baseGravity float64, sl
 		}
 	} else {
 		onGround := s.OnGround
-		_, climbing := climbableAt(w, s.X, s.Y, s.Z)
-		if climbing {
-			clampClimb(&s.VX, &s.VY, &s.VZ, &s.FallDistance)
+		if s.FallDistance != 0 || math.Abs(s.VX) > climbSpeed || math.Abs(s.VZ) > climbSpeed || s.VY < -climbSpeed {
+			if _, climbing := climbableAt(w, s.X, s.Y, s.Z); climbing {
+				clampClimb(&s.VX, &s.VY, &s.VZ, &s.FallDistance)
+			}
 		}
 		var blockedXZ bool
 		s.OnGround, landed, blockedXZ = s.move(w, box, halfWidth, gravity)
 		if blockedXZ {
-			if _, climbing = climbableAt(w, s.X, s.Y, s.Z); climbing {
+			if _, climbing := climbableAt(w, s.X, s.Y, s.Z); climbing {
 				s.VY = climbUp
 			}
 		}
