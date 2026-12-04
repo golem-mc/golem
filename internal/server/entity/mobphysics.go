@@ -73,9 +73,12 @@ func blockExtent(state uint16) float64 {
 
 // onClimbable is LivingEntity.onClimbable: a ladder, vine, scaffolding, or
 // an open trapdoor over a ladder at the feet. The spider uses its climbing
-// flag instead.
-// vanilla: LivingEntity.onClimbable, Spider.onClimbable
+// flag instead; horses, ghasts and phantoms never climb.
+// vanilla: LivingEntity.onClimbable, Spider.onClimbable, AbstractHorse.onClimbable
 func (m *Mob) onClimbable(w World) bool {
+	if IsEquine(m.Type) || m.is(TypeHappyGhast) || m.is(TypeGhast) || m.is(TypePhantom) {
+		return false
+	}
 	if m.is(TypeSpider) {
 		return m.Climbing
 	}
