@@ -117,6 +117,25 @@ func TestACloudsTouchTakesHalfItsRadius(t *testing.T) {
 	}
 }
 
+// vanilla: AreaEffectCloud.serverTick
+func TestCloudApplicationKeepsWorkingRadius(t *testing.T) {
+	c := poisonCloud()
+	c.WaitTime = 0
+	c.RadiusOnUse = -0.25
+	c.Restore(4, 31, 2)
+
+	// The outer cow's box overlaps the stored radius of 32. Its feet are
+	// reachable at the working radius of 32.75 after the first hit.
+	near := cloudBody(2, 0.5, 0.5)
+	edge := cloudBody(3, 32.75, 0.5)
+	if reached := c.Step([]CloudTarget{near, edge}); len(reached) != 2 {
+		t.Errorf("reached %d bodies, want both cows", len(reached))
+	}
+	if got := c.Radius(); got != 32 {
+		t.Errorf("stored radius = %g, want 32", got)
+	}
+}
+
 // TestASplashReachesWhatItsBoxesMakeOfIt shatters a quarter-block potion
 // box among three bodies: the one whose box holds the shatter at scale
 // one, the one a gap inside the range away at the fraction its distance
