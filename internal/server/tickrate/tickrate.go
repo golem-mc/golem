@@ -55,7 +55,7 @@ func New() *Manager {
 }
 
 // Tick settles whether the coming tick runs: unless frozen, or frozen with
-// steps left, one of which it spends. stepped reports a frozen game's step.
+// steps left, one of which it spends.
 // vanilla: TickRateManager.tick
 func (m *Manager) Tick() (stepped bool) {
 	m.mu.Lock()

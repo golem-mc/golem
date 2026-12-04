@@ -18,9 +18,13 @@ type relightAnswer struct {
 	then       func([]LightChange)
 	completion *RelightCompletion
 	bookings   int
+	done       chan<- struct{}
 }
 
 func (a relightAnswer) answer(w *World, changed []LightChange) {
+	if a.done != nil {
+		defer close(a.done)
+	}
 	if a.completion != nil {
 		defer a.completion.Add(-a.bookings)
 		if len(changed) != 0 {
@@ -43,7 +47,7 @@ func (r *relightReq) append(answer relightAnswer) {
 	if len(r.more) != 0 {
 		last = &r.more[len(r.more)-1]
 	}
-	if answer.completion != nil && answer.completion == last.completion {
+	if answer.completion != nil && answer.completion == last.completion && answer.done == nil && last.done == nil {
 		last.bookings += answer.bookings
 		return
 	}
@@ -70,25 +74,6 @@ type relightLane struct {
 	running bool
 	booked  uint64
 	collect bool
-	// taken and finished count the batches taken and answered, so a waiter
-	// for the requests queued so far waits for one batch number.
-	taken, finished uint64
-	done            sync.Cond
-}
-
-// AwaitRelights returns once the relights queued so far have been answered.
-func (w *World) AwaitRelights() {
-	l := &w.relights
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.done.L = &l.mu
-	target := l.taken
-	if len(l.queue) != 0 {
-		target++
-	}
-	for l.finished < target {
-		l.done.Wait()
-	}
 }
 
 // Give a burst of writes time to queue before taking a shadow that those
@@ -173,9 +158,9 @@ func (w *World) RelightAreaThen(minX, minZ, maxX, maxZ int32, then func([]LightC
 
 // RelightAreaTracked queues a recompute and tracks its completion, combining
 // adjacent bookings for the same box and handler into one count.
-func (w *World) RelightAreaTracked(minX, minZ, maxX, maxZ int32, completion *RelightCompletion) {
+func (w *World) RelightAreaTracked(minX, minZ, maxX, maxZ int32, completion *RelightCompletion, done chan<- struct{}) {
 	completion.Add(1)
-	w.queueRelight(relightBox{minX, minZ, maxX, maxZ}, relightAnswer{completion: completion, bookings: 1})
+	w.queueRelight(relightBox{minX, minZ, maxX, maxZ}, relightAnswer{completion: completion, bookings: 1, done: done})
 }
 
 func (w *World) queueRelight(box relightBox, answer relightAnswer) {
@@ -215,10 +200,6 @@ func (w *World) drainRelights() {
 			clear(l.queued)
 			l.running = false
 			l.collect = false
-			l.taken++
-			l.finished = l.taken
-			l.done.L = &l.mu
-			l.done.Broadcast()
 			l.mu.Unlock()
 			for _, requests := range [...][]relightReq{batch, queued} {
 				for i := range requests {
@@ -255,7 +236,6 @@ func (w *World) drainRelights() {
 		l.queue = nil
 		clear(l.queued)
 		l.collect = false
-		l.taken++
 		l.mu.Unlock()
 		for _, g := range mergeRelights(batch) {
 			var changed []LightChange
@@ -267,11 +247,6 @@ func (w *World) drainRelights() {
 				changed = nil
 			}
 		}
-		l.mu.Lock()
-		l.finished = l.taken
-		l.done.L = &l.mu
-		l.done.Broadcast()
-		l.mu.Unlock()
 	}
 }
 

@@ -1216,9 +1216,9 @@ func (s *Server) finishCellWrites(w *world.World, changes []world.BlockChange, w
 			}
 		}
 	}
-	s.relightCellWrites(w, changes)
+	relit := s.relightCellWrites(w, changes)
 	if len(changes) != 0 {
-		w.MarkBlocksChanged(changes)
+		w.MarkBlocksChanged(changes, relit)
 		if !s.loopRunning() {
 			s.flushBlockChanges(w)
 		}
@@ -1226,16 +1226,21 @@ func (s *Server) finishCellWrites(w *world.World, changes []world.BlockChange, w
 }
 
 // relightCellWrites queues lighting for the columns touched by a block batch.
-func (s *Server) relightCellWrites(w *world.World, sent []world.BlockChange) {
+func (s *Server) relightCellWrites(w *world.World, sent []world.BlockChange) <-chan struct{} {
 	if len(sent) == 0 {
-		return
+		return nil
 	}
 	minX, minZ, maxX, maxZ := sent[0].X, sent[0].Z, sent[0].X, sent[0].Z
 	for _, ch := range sent[1:] {
 		minX, minZ = min(minX, ch.X), min(minZ, ch.Z)
 		maxX, maxZ = max(maxX, ch.X), max(maxZ, ch.Z)
 	}
-	s.relightAreaAsync(w, minX, minZ, maxX, maxZ)
+	if !w.LightMarkedIn(minX, minZ, maxX, maxZ) {
+		return nil
+	}
+	done := make(chan struct{})
+	s.bookRelight(w, changeBox{minX, minZ, maxX, maxZ}, done)
+	return done
 }
 
 // BlockTicksIn is this dimension's pending block ticks inside the box.

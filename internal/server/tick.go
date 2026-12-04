@@ -435,10 +435,7 @@ func (s *Server) tick() {
 	// Ahead of the players' tick, whose end acknowledges the blocks these
 	// updates tell.
 	// vanilla: ServerChunkCache.tick (broadcastChangedChunks)
-	if stepped {
-		s.awaitPendingRelights()
-	}
-	s.flushAllBlockChanges()
+	s.flushAllBlockChanges(stepped)
 	s.tickPortals()
 	s.tickAutoSave()
 	s.tickPlayerLatency()

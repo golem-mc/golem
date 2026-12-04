@@ -695,9 +695,17 @@ func (s *Server) markChanged(w *world.World, x, y, z int32) {
 	}
 }
 
-func (s *Server) flushBlockChanges(w *world.World) {
+func (s *Server) flushBlockChanges(w *world.World) { s.flushWorldChanges(w, false) }
+
+func (s *Server) flushWorldChanges(w *world.World, step bool) {
 	// Take blocks first so writes queued during the light broadcast wait for the next flush.
-	sections := w.TakeChanged()
+	sections, relights := w.TakeChanged()
+	if step {
+		for _, done := range relights {
+			s.releaseRelightHold()
+			<-done
+		}
+	}
 	s.broadcastLight(w, w.TakeLightChanged())
 	var changes []world.BlockChange
 	for _, sc := range sections {
@@ -709,21 +717,16 @@ func (s *Server) flushBlockChanges(w *world.World) {
 	s.tellSectionBlocks(w, changes)
 }
 
-// awaitPendingRelights waits for the relights of each world whose block
-// changes the coming flush tells, so the light goes out ahead of them.
-// vanilla: ChunkHolder.broadcastChanges
-func (s *Server) awaitPendingRelights() {
+// flushAllBlockChanges is flushWorldChanges over every dimension.
+func (s *Server) flushAllBlockChanges(step bool) {
 	for _, dim := range s.allDims() {
-		if dim.w.HasChanged() {
-			dim.w.AwaitRelights()
-		}
+		s.flushWorldChanges(dim.w, step)
 	}
 }
 
-// flushAllBlockChanges is flushBlockChanges over every dimension.
-func (s *Server) flushAllBlockChanges() {
-	for _, dim := range s.allDims() {
-		s.flushBlockChanges(dim.w)
+func (s *Server) releaseRelightHold() {
+	if hold := s.relightHold.Swap(nil); hold != nil {
+		close(*hold)
 	}
 }
 
@@ -1562,7 +1565,7 @@ func (s *Server) writeBlockWithUpdates(w *world.World, x, y, z int32, state uint
 		if !registry.SameLight(old, state) {
 			// SwapBlock already marked this column. Book the whole chunk so
 			// the lane can coalesce a burst of writes without rescanning light marks.
-			s.bookRelight(w, changeBox{x &^ 15, z &^ 15, x | 15, z | 15})
+			s.bookRelight(w, changeBox{x &^ 15, z &^ 15, x | 15, z | 15}, nil)
 		}
 	}
 	if policy&writeNow != 0 {

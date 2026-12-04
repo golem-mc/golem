@@ -264,6 +264,9 @@ type Server struct {
 	// tickLockFault, test-only, is called by lockTick with the lock just
 	// taken.
 	tickLockFault atomic.Pointer[func(*sync.Mutex)]
+	// relightHold, test-only, holds relight results until a frozen step waits
+	// on one.
+	relightHold atomic.Pointer[chan struct{}]
 	// tickLocks is the entity-kind locks the tick goroutine holds through
 	// lockTick, innermost last; only that goroutine touches it.
 	tickLocks []*sync.Mutex
@@ -2727,16 +2730,19 @@ func (s *Server) relightBoxesAsync(w *world.World, boxes []changeBox) {
 		if !w.LightMarkedIn(b.minX, b.minZ, b.maxX, b.maxZ) {
 			continue
 		}
-		s.bookRelight(w, b)
+		s.bookRelight(w, b, nil)
 	}
 }
 
-func (s *Server) bookRelight(w *world.World, b changeBox) {
+func (s *Server) bookRelight(w *world.World, b changeBox, done chan<- struct{}) {
 	s.relightsRun.Add(1)
-	w.RelightAreaTracked(b.minX, b.minZ, b.maxX, b.maxZ, &s.relightWG)
+	w.RelightAreaTracked(b.minX, b.minZ, b.maxX, b.maxZ, &s.relightWG, done)
 }
 
 func (s *Server) publishRelight(w *world.World, changed []world.LightChange) {
+	if hold := s.relightHold.Load(); hold != nil {
+		<-*hold
+	}
 	if !s.loopRunning() {
 		s.broadcastLight(w, changed)
 		return

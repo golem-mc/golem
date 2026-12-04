@@ -2,7 +2,6 @@ package blockchanges
 
 import (
 	"testing"
-	"time"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/servertest"
@@ -16,12 +15,11 @@ func TestFillBeforeTickFreezeSendsLight(t *testing.T) {
 	edge.Settle()
 	age, _ := srv.Time()
 	stone := servertest.BlockState(t, "minecraft:stone")
-	release := srv.GateRelights()
+	released, release := srv.HoldRelightsForStep()
 	defer release()
 	srv.RunRconLine("fill 1 100 1 3 100 3 minecraft:stone")
 	srv.RunRconLine("tick freeze")
 	srv.RunRconLine("tick step 1")
-	time.AfterFunc(20*time.Millisecond, release)
 
 	var frozen bool
 	var steps int32
@@ -64,6 +62,9 @@ func TestFillBeforeTickFreezeSendsLight(t *testing.T) {
 		}
 	}
 	edge.ReadTicks(srv, 1, see)
+	if !released() {
+		t.Fatal("the step did not wait for the fill's relight")
+	}
 	if !frozen || steps != 1 {
 		t.Fatalf("frozen = %v, steps = %d, want true and 1", frozen, steps)
 	}

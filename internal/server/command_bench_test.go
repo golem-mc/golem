@@ -151,6 +151,6 @@ func BenchmarkFillFences(b *testing.B) {
 		s.RunRconLine(fence)
 		s.RunRconLine(air)
 		s.relightWG.Wait()
-		s.flushAllBlockChanges()
+		s.flushAllBlockChanges(false)
 	}
 }

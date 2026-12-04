@@ -30,7 +30,7 @@ func TestRelightLaneCoalescesQueuedBoxes(t *testing.T) {
 		t.Error("tracked booking published the channel's result again")
 	}}
 	for range 8 {
-		w.RelightAreaTracked(9, 8, 9, 8, &completion)
+		w.RelightAreaTracked(9, 8, 9, 8, &completion, nil)
 	}
 	if n := len(w.relights.queue); n != 2 {
 		t.Fatalf("queued %d boxes, want two", n)
@@ -90,7 +90,7 @@ func TestRelightLaneAnswersCallbacksOnPanic(t *testing.T) {
 	}}
 	w.relightComputed = func() {
 		w.RelightAreaThen(8, 8, 8, 8, record(2))
-		w.RelightAreaTracked(8, 8, 8, 8, &completion)
+		w.RelightAreaTracked(8, 8, 8, 8, &completion, nil)
 		panic("light compute failed")
 	}
 	func() {
