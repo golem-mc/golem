@@ -211,15 +211,15 @@ func (m *Mob) camelStep(t *tickView) {
 // camelAnchor is the passenger point's height above the feet of the front or
 // back seat, which follows the sit and stand animation.
 // vanilla: Camel.getBodyAnchorAnimationYOffset
-func (m *Mob) camelAnchor(front bool) float64 {
+func (m *Mob) camelAnchor(front bool, scale float64) float64 {
 	sitOffset := camelAdultAnchor
 	if m.IsBaby() {
 		sitOffset = camelBabyAnchor
 	}
 	base := m.height() - sitOffset
-	diff := float64(float32(camelSitHeightDrop))
-	drop := diff - 0.2
-	bottom := diff - drop
+	diff := scale * float64(float32(camelSitHeightDrop))
+	bottom := scale * 0.2
+	drop := diff - bottom
 	sitting, transition := m.CamelSitting(), m.camelInTransition()
 	if transition {
 		var dur, half int
@@ -267,6 +267,10 @@ func (m *Mob) camelAnchor(front bool) float64 {
 // own frame.
 // vanilla: Camel.getPassengerAttachmentPoint
 func (m *Mob) camelSeat(index int, animal bool) (x, y, z float64) {
+	scale := m.attrScale()
+	if m.IsBaby() {
+		scale *= 0.6 // vanilla: Camel.getAgeScale
+	}
 	offset := 0.5
 	if len(m.PassengerIDs()) > 1 {
 		if index > 0 {
@@ -276,7 +280,7 @@ func (m *Mob) camelSeat(index int, animal bool) (x, y, z float64) {
 			offset += 0.2
 		}
 	}
-	return 0, m.camelAnchor(index <= 0), offset * m.attrScale()
+	return 0, m.camelAnchor(index <= 0, scale), offset * scale
 }
 
 // camelCanBeRidden is Camel.mobInteract's room test: a grown camel with a
