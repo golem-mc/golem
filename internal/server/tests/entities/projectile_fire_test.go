@@ -94,61 +94,59 @@ func TestAFallingBlockInLavaIsSetAlight(t *testing.T) {
 	}
 }
 
-// fireReply runs `data get ... Fire` for the kind and returns the number text
-// of the reply, "" when nothing was found.
-func fireReply(c *servertest.Client, id string) string {
-	c.ChatCommand(`data get entity @e[type=minecraft:` + id + `,limit=1] Fire`)
-	reply := ""
-	c.SettleAndCollect(func(pid int32, data []byte) {
-		if pid != protocol.IDPlaySystemChat {
-			return
-		}
-		text, _ := protocol.ReadText(protocol.NewReader(data))
-		if namesTranslation(text, "commands.data.entity.query") {
-			reply = text.With[1].Plain()
-		}
-	})
-	return reply
-}
-
 // vanilla: ShulkerBullet.isOnFire, WitherSkull.isOnFire, Entity.applyEffectsFromBlocks, Entity.baseTick
 func TestAShulkerBulletAndWitherSkullDropFireInClearAir(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
 	servertest.HoldTicks(t, srv)
-	ids := []string{"shulker_bullet", "wither_skull"}
-	for _, id := range ids {
-		c.ChatCommand(`summon minecraft:` + id + ` 5.5 64.2 5.5 {Fire:50s,NoGravity:1b}`)
-		c.SettleAndCollect(func(int32, []byte) {})
-	}
-	for _, id := range ids {
-		if got := fireReply(c, id); got != "50s" {
-			t.Fatalf("%s Fire after summon = %q, want 50s", id, got)
-		}
-	}
-	servertest.RunTicks(t, srv, 1)
-	// The bullet's base tick sets the on-fire bit from the decremented
-	// counter before the block effects clear it.
-	bulletFlagged := false
-	c.SettleAndCollect(func(pid int32, data []byte) {
-		if pid != protocol.IDPlayEntityMetadata {
-			return
-		}
-		r := protocol.NewReader(data)
-		r.ReadVarInt()
-		entries, _ := servertest.ReadMetadata(r)
-		for _, e := range entries {
-			if e.Index == protocol.MetadataIndexEntityFlags && e.ByteVal&protocol.EntityFlagOnFire != 0 {
-				bulletFlagged = true
+	c.ChatCommand(`summon minecraft:shulker_bullet 5.5 64.2 5.5 {Fire:50s,NoGravity:1b}`)
+	bulletID := c.AwaitSpawn(protocol.EntityTypeShulkerBullet).EntityID
+	c.ChatCommand(`summon minecraft:wither_skull 5.5 64.2 5.5 {Fire:50s,NoGravity:1b}`)
+	skullID := c.AwaitSpawn(protocol.EntityTypeWitherSkull).EntityID
+	checkFire := func(step int, want string) {
+		t.Helper()
+		for _, kind := range []string{"shulker_bullet", "wither_skull"} {
+			cmd := `data get entity @e[type=minecraft:` + kind + `,limit=1] Fire`
+			if got := standCommandText(t, c, cmd, "commands.data.entity.query").With[1].Plain(); got != want {
+				t.Errorf("%s Fire after %d ticks = %q, want %q", kind, step, got, want)
 			}
 		}
-	})
-	if !bulletFlagged {
-		t.Error("no metadata set the on-fire bit on the first tick")
 	}
-	for _, id := range ids {
-		if got := fireReply(c, id); got != "0s" {
-			t.Errorf("%s Fire after one tick = %q, want 0s", id, got)
+	checkFlags := func(step int, wantBulletOnFire bool) {
+		t.Helper()
+		bulletFlagsSeen := false
+		c.SettleAndCollect(func(pid int32, data []byte) {
+			if pid != protocol.IDPlayEntityMetadata {
+				return
+			}
+			r := protocol.NewReader(data)
+			id := r.ReadVarInt()
+			flags, ok := servertest.ReadEntityFlags(r)
+			if !ok {
+				return
+			}
+			onFire := flags&protocol.EntityFlagOnFire != 0
+			switch id {
+			case bulletID:
+				bulletFlagsSeen = true
+				if onFire != wantBulletOnFire {
+					t.Errorf("shulker bullet on-fire bit on tick %d = %t, want %t", step, onFire, wantBulletOnFire)
+				}
+			case skullID:
+				if onFire {
+					t.Errorf("wither skull set the on-fire bit on tick %d", step)
+				}
+			}
+		})
+		if !bulletFlagsSeen {
+			t.Errorf("shulker bullet sent no entity flags on tick %d", step)
 		}
 	}
+
+	checkFire(0, "50s")
+	servertest.RunTicks(t, srv, 1)
+	checkFlags(1, true)
+	checkFire(1, "0s")
+	servertest.RunTicks(t, srv, 1)
+	checkFlags(2, false)
 }
