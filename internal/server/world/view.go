@@ -58,7 +58,6 @@ func Abs32(v int32) int32 {
 	return v
 }
 
-// SectionOf packs the section holding a position, so keys compare in vanilla's section visiting order.
 func SectionOf(x, y, z float64) int64 {
 	return PackSectionPos(ChunkOf(x), ChunkOf(y), ChunkOf(z))
 }

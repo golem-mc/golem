@@ -555,7 +555,17 @@ type cloudWorldTargets struct {
 // of the section list's insertion order.
 // vanilla: EntitySectionStorage.forEachAccessibleNonEmptySection, SectionPos.asLong
 func compareMobSections(a, b *entity.Mob) int {
-	return cmp.Or(cmp.Compare(world.SectionOf(a.X, a.Y, a.Z), world.SectionOf(b.X, b.Y, b.Z)), cmp.Compare(a.ID, b.ID))
+	ax, bx := world.ChunkOf(a.X), world.ChunkOf(b.X)
+	if c := cmp.Compare(ax, bx); c != 0 {
+		return c
+	}
+	if c := cmp.Compare(uint32(world.ChunkOf(a.Z))&0x3FFFFF, uint32(world.ChunkOf(b.Z))&0x3FFFFF); c != 0 {
+		return c
+	}
+	if c := cmp.Compare(uint32(world.ChunkOf(a.Y))&0xFFFFF, uint32(world.ChunkOf(b.Y))&0xFFFFF); c != 0 {
+		return c
+	}
+	return cmp.Compare(a.ID, b.ID)
 }
 
 // fill rebuilds the targets for c: the mobs of the chunks its box covers in

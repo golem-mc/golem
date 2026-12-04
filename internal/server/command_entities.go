@@ -1495,7 +1495,6 @@ func (s *Server) relocateHeldAcross(ref any, to *dimension, at player.Position) 
 }
 
 // Entities reads each kind under its own lock, returning a non-nil pool.
-// Limited queries snapshot non-players only until enough entities pass Accept.
 func (ws worldScope) Entities(filters command.EntityQuery) []command.Entity {
 	return ws.query(newEntityQuery(&filters))
 }
