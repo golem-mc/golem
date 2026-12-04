@@ -149,11 +149,8 @@ type Item struct {
 	// vanilla: Entity.finalMovementsThisTick
 	lastMove    bodyMove
 	hasLastMove bool
-	// support is the main supporting block the last collided move left, and
-	// noBlocks whether that check found none.
-	// vanilla: Entity.mainSupportingBlockPos, onGroundNoBlocks
-	support  rules.Support
-	noBlocks bool
+	support     rules.Support
+	noBlocks    bool
 
 	Age         int
 	PickupDelay int
@@ -552,8 +549,11 @@ func groundFrictionBelow(w rules.BlockAt, x, feetY, z, halfWidth float64) float6
 }
 
 func itemFrictionBelow(w rules.BlockAt, x, feetY, z float64, sup rules.Support) float64 {
-	bx, by, bz := rules.BelowSupport(w, feetY, 0.999999, x, z, sup)
-	return float64(float32(rules.BlockFriction(w.BlockAt(bx, by, bz))))
+	var supState uint16
+	if sup.Found {
+		supState = w.BlockAt(sup.X, sup.Y, sup.Z)
+	}
+	return float64(float32(rules.BlockFriction(rules.BelowState(w, feetY, 0.999999, x, z, sup, supState))))
 }
 
 // slimeStep scales a grounded body's horizontal velocity by SlimeStepScale
@@ -657,19 +657,22 @@ func (it *Item) move(w World) {
 			it.VZ = 0
 		}
 	}
-	// vanilla: Entity.move ends with the block's speed factor and the stuck
-	// multiplier the cells the box ended in leave for the next move.
-	f := blockSpeedFactor(w, it.X, it.Y-halfSize, it.Z)
-	it.VX *= f
-	it.VZ *= f
-	it.LandedFall = bankFall(&it.fallDistance, startY, it.Y, it.OnGround)
+	feetY := it.Y - halfSize
+	var supState uint16
 	if it.OnGround {
-		it.support = rules.SupportMoved(w, it.X, it.Y-halfSize, it.Z, halfSize, it.X-startX, it.Z-startZ, it.noBlocks)
+		it.support, supState = rules.SupportMoved(w, it.X, feetY, it.Z, halfSize, it.X-startX, it.Z-startZ, it.noBlocks)
 		it.noBlocks = !it.support.Found
 	} else {
 		it.support, it.noBlocks = rules.Support{}, false
 	}
-	it.webbed = stuckIn(w, it.itemBox(), it.X, it.Y-halfSize, it.Z, false, false, false, false)
+	f, useHere := blockSpeedFactorAtFeet(w, it.X, feetY, it.Z)
+	if !useHere {
+		f = rules.BlockSpeedFactor(rules.BelowState(w, feetY, 0.999999, it.X, it.Z, it.support, supState))
+	}
+	it.VX *= f
+	it.VZ *= f
+	it.LandedFall = bankFall(&it.fallDistance, startY, it.Y, it.OnGround)
+	it.webbed = stuckIn(w, it.itemBox(), it.X, feetY, it.Z, false, false, false, false)
 }
 
 // insideSolid is the vanilla tick's level.noCollision on the deflated box

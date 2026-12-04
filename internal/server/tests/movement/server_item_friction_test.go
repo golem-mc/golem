@@ -33,6 +33,9 @@ func TestAnItemSlidesFurtherOnIceAndShorterOnSlimeThanOnStone(t *testing.T) {
 	srv.SetBlock(2, 63, 32, servertest.BlockState(t, "minecraft:air"))
 	srv.SetBlock(1, 62, 36, blueIce)
 	srv.SetBlock(1, 63, 36, path)
+	srv.SetBlock(1, 62, 40, blueIce)
+	srv.SetBlock(1, 63, 40, path)
+	srv.SetBlock(2, 63, 40, path)
 
 	const startX = 1.5
 	stoneID := srv.SpawnItemEntityMotion(startX, 64+entity.ItemHalfSize, 20.5, "minecraft:stone", 1, 0.5, 0, 0)
@@ -40,7 +43,8 @@ func TestAnItemSlidesFurtherOnIceAndShorterOnSlimeThanOnStone(t *testing.T) {
 	slimeID := srv.SpawnItemEntityMotion(startX, 64+entity.ItemHalfSize, 28.5, "minecraft:stone", 1, 0.5, 0, 0)
 	pathID := srv.SpawnItemEntityMotion(1.9, 63.9375+entity.ItemHalfSize, 32.5, "minecraft:stone", 1, 0.5, 0, 0)
 	pathStayID := srv.SpawnItemEntityMotion(1.4, 63.9375+entity.ItemHalfSize, 36.5, "minecraft:stone", 1, 0.1, 0, 0)
-	if stoneID == 0 || iceID == 0 || slimeID == 0 || pathID == 0 || pathStayID == 0 {
+	gateID := srv.SpawnItemEntityMotion(1.95, 63.9375+entity.ItemHalfSize, 40.5, "minecraft:stone", 1, 0.01, 0, 0)
+	if stoneID == 0 || iceID == 0 || slimeID == 0 || pathID == 0 || pathStayID == 0 || gateID == 0 {
 		t.Fatal("the sliding items did not spawn")
 	}
 
@@ -53,7 +57,13 @@ func TestAnItemSlidesFurtherOnIceAndShorterOnSlimeThanOnStone(t *testing.T) {
 	if _, got := itemSlide(t, srv, pathStayID); math.Abs(got-0.1*blueIceDecay) > 1e-9 {
 		t.Errorf("the item over the path drifts %v, want the blue ice under the path's %v", got, 0.1*blueIceDecay)
 	}
-	servertest.RunTicks(t, srv, 9)
+	gateX, _ := itemSlide(t, srv, gateID)
+	srv.SetBlock(1, 64, 40, servertest.BlockState(t, "minecraft:oak_fence_gate"))
+	servertest.RunTicks(t, srv, 1)
+	if x, got := itemSlide(t, srv, gateID); x < 2 || math.Abs(got-(x-gateX)*blueIceDecay) > 1e-9 {
+		t.Errorf("the item pushed out of a gate into the stone-backed column at x=%v drifts %v after moving %v, want the blue ice's %v of it", x, got, x-gateX, blueIceDecay)
+	}
+	servertest.RunTicks(t, srv, 8)
 	if _, got := itemSlide(t, srv, iceID); math.Abs(got-0.5*math.Pow(decay, 10)) > 1e-9 {
 		t.Errorf("the ice item's drift after ten ticks = %v, want the vanilla %v", got, 0.5*math.Pow(decay, 10))
 	}
@@ -95,4 +105,33 @@ func orbSlide(t *testing.T, srv *server.Server, id int32) float64 {
 		t.Fatalf("orb %d is gone", id)
 	}
 	return x
+}
+
+func TestAnItemSlowsOnADirtPathOverSoulSand(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Slider")
+	servertest.HoldTicks(t, srv)
+	soulSand := servertest.BlockState(t, "minecraft:soul_sand")
+	path := servertest.BlockState(t, "minecraft:dirt_path")
+	for _, tc := range []struct {
+		name string
+		x    float64
+		z    int32
+	}{
+		{"along path", 1.25, 2},
+		{"off edge", 1.75, 4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv.SetBlock(1, 63, tc.z, soulSand)
+			srv.SetBlock(1, 64, tc.z, path)
+			id := srv.SpawnItemEntityMotion(tc.x, 64+15.0/16+entity.ItemHalfSize, float64(tc.z)+0.5, "minecraft:stone", 1, 0.5, 0, 0)
+
+			servertest.RunTicks(t, srv, 1)
+
+			const want = 0.5 * 0.4 * 0.98 * 0.6
+			if _, got := itemSlide(t, srv, id); math.Abs(got-want) > 1e-6 {
+				t.Errorf("item X velocity after one tick = %.6f, want %.6f", got, want)
+			}
+		})
+	}
 }

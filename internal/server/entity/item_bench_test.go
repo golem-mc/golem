@@ -36,7 +36,7 @@ func BenchmarkGroundFrictionBelow(b *testing.B) {
 			return itemFrictionBelow(w, 13.35, 79.9375, 8.5, rules.Support{X: 12, Y: 79, Z: 8, Found: true})
 		}},
 		{"item_support_path_edge", stone, func() float64 {
-			sup := rules.SupportMoved(w, 13.35, 79.9375, 8.5, 0.125, 0.5, 0, false)
+			sup, _ := rules.SupportMoved(w, 13.35, 79.9375, 8.5, 0.125, 0.5, 0, false)
 			return itemFrictionBelow(w, 13.35, 79.9375, 8.5, sup)
 		}},
 	} {

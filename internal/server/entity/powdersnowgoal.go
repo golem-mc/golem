@@ -18,7 +18,13 @@ func (m *Mob) walksOnPowderSnowByKind() bool {
 // vanilla: ClimbOnTopOfPowderSnowGoal
 type climbPowderSnowGoal struct{ m *Mob }
 
-func (g *climbPowderSnowGoal) Priority() int { return priorityPanic }
+func (g *climbPowderSnowGoal) Priority() int {
+	if g.m.Type == TypeEndermite {
+		return priorityFloat
+	}
+	return priorityPanic
+}
+
 func (g *climbPowderSnowGoal) Flags() GoalFlags {
 	return GoalJump
 }

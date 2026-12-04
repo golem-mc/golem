@@ -1,6 +1,8 @@
 package entities
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -65,5 +67,37 @@ func TestABoatInFireTellsWatchersItIsOnFire(t *testing.T) {
 	flags, ok := watcher.MetaEntryWithinTicks(srv, 3, boat, protocol.MetadataIndexEntityFlags)
 	if !ok || flags.ByteVal&protocol.EntityFlagOnFire == 0 {
 		t.Fatalf("flags=%+v, received=%v, want on-fire", flags, ok)
+	}
+}
+
+func TestLavaThawingAVehiclePlaysTheExtinguishSoundOnce(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"oak_boat", "minecart"} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Thaw", servertest.OpsListing(t, "Thaw"))
+			servertest.HoldTicks(t, srv)
+			c.ChatCommand(fmt.Sprintf(`summon minecraft:%s 4.5 64.5 4.5 {NoGravity:1b,Invulnerable:1b,TicksFrozen:40,Tags:["v"]}`, kind))
+			typ, _ := registry.EntityTypeID("minecraft:" + kind)
+			id := c.AwaitSpawn(typ).EntityID
+			c.AwaitMetadataFor(id)
+			c.Settle()
+			srv.SetBlock(4, 64, 4, registry.MustState("minecraft:lava", nil))
+			for tick, want := range []int{1, 0} {
+				heard, _, _ := servertest.CollectSoundsTicks(c, srv, 1)
+				extinguishes := 0
+				for _, sound := range heard {
+					if sound.Name == "minecraft:entity.generic.extinguish_fire" {
+						extinguishes++
+					}
+				}
+				if extinguishes != want {
+					t.Fatalf("lava tick %d: extinguish sounds=%d, want %d", tick+1, extinguishes, want)
+				}
+			}
+			if got := awaitEntityDataCompound(t, srv, c, "@e[tag=v,limit=1]", "Fire"); got == "0s" || strings.HasPrefix(got, "-") {
+				t.Fatalf("Fire after the lava ticks = %s, want still burning", got)
+			}
+		})
 	}
 }

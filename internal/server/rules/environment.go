@@ -620,27 +620,24 @@ func StandingBlock(w BlockAt, x, y, z, halfWidth float64) (bx, by, bz int32) {
 	return bx, by, bz
 }
 
-// Support is a body's main supporting block, as the last ground check left it.
 type Support struct {
 	X, Y, Z int32
 	Found   bool
 }
 
-// BelowSupport is the cell whose friction a body on the ground reads: the
-// support's own for a wall or gate, else the cell offset below the feet in the
-// support's column.
-// vanilla: Entity.getBlockPosBelowThatAffectsMyMovement
-func BelowSupport(w BlockAt, y, offset float64, x, z float64, sup Support) (bx, by, bz int32) {
+func BelowState(w BlockAt, feetY, offset, x, z float64, sup Support, supState uint16) uint16 {
 	if !sup.Found {
-		return int32(math.Floor(x)), int32(math.Floor(y - offset)), int32(math.Floor(z))
+		return w.BlockAt(int32(math.Floor(x)), int32(math.Floor(feetY-offset)), int32(math.Floor(z)))
 	}
-	if b := registry.BlockOf(w.BlockAt(sup.X, sup.Y, sup.Z)); b.InTag(registry.TagIDWalls) || fenceGateBlocks[b] {
-		return sup.X, sup.Y, sup.Z
+	if b := registry.BlockOf(supState); b.InTag(registry.TagIDWalls) || fenceGateBlocks[b] {
+		return supState
 	}
-	return sup.X, int32(math.Floor(y - offset)), sup.Z
+	if by := int32(math.Floor(feetY - offset)); by != sup.Y {
+		return w.BlockAt(sup.X, by, sup.Z)
+	}
+	return supState
 }
 
-// OnPosSupport is OnPosCell for a support the last ground check found.
 func OnPosSupport(w BlockAt, x, y, z float64, sup Support) (int32, int32, int32, uint16) {
 	var state uint16
 	if sup.Found {
@@ -710,30 +707,27 @@ func searchSupport(w BlockAt, x, y, z, boxX, boxZ, halfWidth float64, skipCentre
 	return bx, by, bz, state, found
 }
 
-// SupportMoved is the support search of a body on the ground that has just
-// moved by (dx, dz). When nothing supports it where it is and the previous
-// check did not already come up empty (noBlocks), the search runs again with
-// the feet box moved back by the movement, so a box that has just cleared an
-// edge still rests on that block.
+// OnPosCellMoved is OnPosCell for a body on the ground that has just moved
+// by (dx, dz). When nothing supports it where it is and the previous check
+// did not already come up empty (noBlocks), the support is searched again
+// with the feet box moved back by the movement, so a box that has just
+// cleared an edge still rests on that block. unsupported is the new noBlocks:
+// whether no support was found at all.
 // vanilla: Entity.checkSupportingBlock
-func SupportMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool) Support {
-	if bx, by, bz, _, found := supportCell(w, x, y, z, halfWidth); found {
-		return Support{bx, by, bz, true}
-	}
-	if !noBlocks && (dx != 0 || dz != 0) {
-		if bx, by, bz, _, ok := searchSupport(w, x, y, z, x-dx, z-dz, halfWidth, false); ok {
-			return Support{bx, by, bz, true}
-		}
-	}
-	return Support{}
+func OnPosCellMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool) (sx, sy, sz int32, state uint16, unsupported bool) {
+	sup, supState := SupportMoved(w, x, y, z, halfWidth, dx, dz, noBlocks)
+	sx, sy, sz, state = onPosFrom(w, x, y, z, sup.X, sup.Y, sup.Z, supState, sup.Found)
+	return sx, sy, sz, state, !sup.Found
 }
 
-// OnPosCellMoved is OnPosCell for a body on the ground that has just moved by
-// (dx, dz); unsupported is the new noBlocks.
-func OnPosCellMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool) (sx, sy, sz int32, state uint16, unsupported bool) {
-	sup := SupportMoved(w, x, y, z, halfWidth, dx, dz, noBlocks)
-	sx, sy, sz, state = OnPosSupport(w, x, y, z, sup)
-	return sx, sy, sz, state, !sup.Found
+func SupportMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool) (Support, uint16) {
+	cx, cy, cz, state, found := supportCell(w, x, y, z, halfWidth)
+	if !found && !noBlocks && (dx != 0 || dz != 0) {
+		if bx, by, bz, st, ok := searchSupport(w, x, y, z, x-dx, z-dz, halfWidth, false); ok {
+			return Support{bx, by, bz, true}, st
+		}
+	}
+	return Support{cx, cy, cz, found}, state
 }
 
 // FrostSlowAir reports whether the block the frost slow reads under a body

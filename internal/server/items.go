@@ -289,6 +289,35 @@ var itemNeighbours = sync.Pool{New: func() any {
 	return newBodyNear(entity.ItemMergeReach, func(it *entity.Item) (float64, float64) { return it.X, it.Z })
 }}
 
+func (s *Server) setItemSeat(it *itemEntity, x, y, z float64) {
+	it.item.SetPos(x, y+entity.ItemHalfSize, z)
+	if s.itemCols != nil {
+		s.itemCols.add(it)
+	}
+}
+
+func (s *Server) reseatItem(it *itemEntity, mount *bodyMount, oldX, oldY, oldZ float64) {
+	seat := mount.itemSeat
+	if seat.ref == nil || it.mount.Load() != mount {
+		return
+	}
+	if vehicle, ok := seat.ref.(*itemEntity); ok {
+		if vehicle.item.Dead {
+			return
+		}
+		seat.x, seat.y, seat.z = vehicle.item.X, vehicle.item.Y+entity.ItemHalfSize, vehicle.item.Z
+	}
+	y := seat.y + entity.ItemHalfSize
+	if seat.x != oldX || y != oldY || seat.z != oldZ {
+		s.setItemSeat(it, seat.x, seat.y, seat.z)
+		itemTracker.markTeleportedLocked(s, it)
+	} else if it.item.X != oldX || it.item.Z != oldZ {
+		it.item.SetPos(oldX, oldY, oldZ)
+	} else {
+		it.item.Y = oldY
+	}
+}
+
 // tickItems runs one game tick of everything lying in the worlds. The tick
 // is three phases, for the locks — the item lock is taken beneath the
 // player ones, never above them: positions read first with nothing held;
@@ -487,7 +516,10 @@ func (s *Server) tickItems() {
 		asks.hearHurts(it)
 		var events []entity.ItemEvent
 		w := colliders[it.w]
-		if mount := it.mount.Load(); mount != nil {
+		mount := it.mount.Load()
+		var oldX, oldY, oldZ float64
+		if mount != nil {
+			oldX, oldY, oldZ = it.item.X, it.item.Y, it.item.Z
 			if indexed, ok := w.(*mobCollisionWorld); ok {
 				w = indexed.forItem(mount.itemCollisionRoot)
 			}
@@ -501,7 +533,6 @@ func (s *Server) tickItems() {
 			bodyLandings = append(bodyLandings, bodyLanding{w: it.w, x: it.item.X, y: it.item.Y - entity.ItemHalfSize, z: it.item.Z,
 				halfWidth: entity.ItemHalfSize, dampens: dampensVibrations(it.item.Stack)})
 		}
-		n.moved(list.slot[k])
 		for _, ev := range events {
 			switch ev.Kind {
 			case entity.ItemBurned:
@@ -552,6 +583,11 @@ func (s *Server) tickItems() {
 			continue
 		}
 
+		// Later merge scans must see this rider back in its seat.
+		if mount != nil {
+			s.reseatItem(it, mount, oldX, oldY, oldZ)
+		}
+		n.moved(list.slot[k])
 		if fire := itemFireDelta(it); fire != nil {
 			merges = append(merges, itemMetadataUpdate{it: it, metadata: fire, watchers: trackedWatchers(it.tracked)})
 		}
