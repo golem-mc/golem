@@ -94,36 +94,28 @@ func orbSlide(t *testing.T, srv *server.Server, id int32) float64 {
 	return x
 }
 
-// TestAnOrbOnADirtPathReadsTheFrictionOfTheBlockBelowIt launches an orb along
-// two dirt-path lanes, one over blue ice and one over stone. The path is 15/16
-// high, so the orb's 0.999999 on-pos depth reaches the block under it, and the
-// blue ice lane glides further.
-// vanilla: ExperienceOrb.getBlockPosBelowThatAffectsMyMovement
-func TestAnOrbOnADirtPathReadsTheFrictionOfTheBlockBelowIt(t *testing.T) {
+// vanilla: Entity.checkSupportingBlock, ExperienceOrb.getBlockPosBelowThatAffectsMyMovement
+func TestAnOrbClearingADirtPathEdgeKeepsTheFrictionOfTheBlockBelowIt(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Slider")
-	srv.StopTick()
+	servertest.HoldTicks(t, srv)
 
-	path := servertest.BlockState(t, "minecraft:dirt_path")
-	blueIce := servertest.BlockState(t, "minecraft:blue_ice")
-	stone := servertest.BlockState(t, "minecraft:stone")
-	for x := int32(0); x <= 15; x++ {
-		srv.SetBlock(x, 62, 24, blueIce)
-		srv.SetBlock(x, 62, 28, stone)
-		srv.SetBlock(x, 63, 24, path)
-		srv.SetBlock(x, 63, 28, path)
+	srv.SetBlock(0, 62, 24, servertest.BlockState(t, "minecraft:stone"))
+	srv.SetBlock(0, 63, 24, servertest.BlockState(t, "minecraft:dirt_path"))
+	for x := int32(1); x <= 3; x++ {
+		srv.SetBlock(x, 62, 24, servertest.BlockState(t, "minecraft:blue_ice"))
+		srv.SetBlock(x, 63, 24, 0)
+		srv.SetBlock(x, 64, 24, 0)
 	}
 
-	const startX = 1.5
-	iceID := srv.SpawnOrbMotion(startX, 63.9375, 24.5, 1, 0.5, 0, 0)
-	stoneID := srv.SpawnOrbMotion(startX, 63.9375, 28.5, 1, 0.5, 0, 0)
-	if iceID == 0 || stoneID == 0 {
-		t.Fatal("the sliding orbs did not spawn")
+	id := srv.SpawnOrbMotion(0.8, 63.9375, 24.5, 1, 0.5, 0, 0)
+	if id == 0 {
+		t.Fatal("the orb did not spawn")
 	}
-
-	srv.TickEntities(20)
-	iceX, stoneX := orbSlide(t, srv, iceID), orbSlide(t, srv, stoneID)
-	if iceX-startX < 2*(stoneX-startX) {
-		t.Errorf("the orb slid %v blocks over blue ice but %v over stone, want blue ice at least twice as far", iceX-startX, stoneX-startX)
+	servertest.RunTicks(t, srv, 1)
+	x1 := orbSlide(t, srv, id)
+	servertest.RunTicks(t, srv, 1)
+	if step := orbSlide(t, srv, id) - x1; step > 0.35 {
+		t.Errorf("the orb moved %v on the tick after clearing the edge, want the stone's drag (about 0.29), not blue ice's 0.48", step)
 	}
 }

@@ -145,7 +145,7 @@ func (s *StandBody) travel(w World, box AABB, halfWidth, baseGravity float64, sl
 		s.VY *= ArmorStandDrag
 		g := ArmorStandAirDrag
 		if onGround {
-			g *= groundFrictionBelow(w, s.X, s.Y, s.Z, halfWidth, 0.500001)
+			g *= groundFrictionBelow(w, s.X, s.Y, s.Z, halfWidth)
 		}
 		s.VX *= g
 		s.VZ *= g

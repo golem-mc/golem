@@ -710,6 +710,28 @@ func OnPosCellMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool
 	return sx, sy, sz, state, true
 }
 
+// StateBelowMoved is the state of the cell getOnPos(offset) names for a body on
+// the ground that has just moved by (dx, dz): the supporting block found as in
+// OnPosCellMoved, read offset below the feet. unsupported is the new noBlocks.
+// vanilla: Entity.getOnPos, Entity.checkSupportingBlock
+func StateBelowMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool, offset float64) (state uint16, unsupported bool) {
+	bx, by, bz, st, found := supportCell(w, x, y, z, halfWidth)
+	if !found && !noBlocks && (dx != 0 || dz != 0) {
+		bx, by, bz, st, found = searchSupport(w, x, y, z, x-dx, z-dz, halfWidth, false)
+	}
+	cy := int32(math.Floor(y - offset))
+	if !found {
+		return w.BlockAt(int32(math.Floor(x)), cy, int32(math.Floor(z))), true
+	}
+	if b := registry.BlockOf(st); offset <= 0.5 && b.InTag(registry.TagIDFences) || b.InTag(registry.TagIDWalls) || fenceGateBlocks[b] {
+		return st, false
+	}
+	if by != cy {
+		st = w.BlockAt(bx, cy, bz)
+	}
+	return st, false
+}
+
 // FrostSlowAir reports whether the block the frost slow reads under a body
 // is air: OnPos on the ground, else the raw cell 0.2 below. A body falling
 // through powder snow has no supporting block, but getBlockStateOnLegacy

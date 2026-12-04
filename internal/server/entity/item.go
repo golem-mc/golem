@@ -491,7 +491,7 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 		}
 		g := airDragFloat
 		if it.OnGround {
-			g *= groundFrictionBelow(w, it.X, it.Y-halfSize, it.Z, halfSize, 0.500001)
+			g *= groundFrictionBelow(w, it.X, it.Y-halfSize, it.Z, halfSize)
 		}
 		it.VX *= g
 		it.VY *= airDragFloat
@@ -530,7 +530,7 @@ func (it *Item) ageOneTick() {
 	}
 }
 
-func groundFrictionBelow(w rules.BlockAt, x, feetY, z, halfWidth, depth float64) float64 {
+func groundFrictionBelow(w rules.BlockAt, x, feetY, z, halfWidth float64) float64 {
 	bx, maxX := rules.CellRange(x-halfWidth, x+halfWidth)
 	var bz int32
 	oneColumn := bx == maxX
@@ -542,7 +542,7 @@ func groundFrictionBelow(w rules.BlockAt, x, feetY, z, halfWidth, depth float64)
 	if !oneColumn {
 		bx, _, bz = rules.StandingBlock(w, x, feetY, z, halfWidth)
 	}
-	state := w.BlockAt(bx, int32(math.Floor(feetY-depth)), bz)
+	state := w.BlockAt(bx, int32(math.Floor(feetY-0.500001)), bz)
 	return float64(float32(rules.BlockFriction(state)))
 }
 

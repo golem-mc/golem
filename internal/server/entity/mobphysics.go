@@ -191,7 +191,7 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 	// vanilla: LivingEntity.travelInAir
 	blockFriction := 1.0
 	if m.OnGround {
-		blockFriction = groundFrictionBelow(w, m.X, m.Y, m.Z, m.width()/2, 0.500001)
+		blockFriction = groundFrictionBelow(w, m.X, m.Y, m.Z, m.width()/2)
 		modifier := 1.0
 		if m.Type == TypeSulfurCube {
 			modifier = m.sulfurProf().friction

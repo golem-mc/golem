@@ -26,12 +26,12 @@ func BenchmarkGroundFrictionBelow(b *testing.B) {
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			const want = float64(float32(0.989))
-			if got := groundFrictionBelow(w, tc.x, 80, 8.5, tc.halfWidth, 0.500001); got != want {
+			if got := groundFrictionBelow(w, tc.x, 80, 8.5, tc.halfWidth); got != want {
 				b.Fatalf("friction = %v, want %v", got, want)
 			}
 			b.ReportAllocs()
 			for b.Loop() {
-				groundFrictionBelow(w, tc.x, 80, 8.5, tc.halfWidth, 0.500001)
+				groundFrictionBelow(w, tc.x, 80, 8.5, tc.halfWidth)
 			}
 		})
 	}

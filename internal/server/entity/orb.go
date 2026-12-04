@@ -129,9 +129,12 @@ type Orb struct {
 	LandedFall float64
 	// stuck is the multiplier the last block effects left for the next
 	// move.
-	stuck  stuckFactor
-	Health int
-	Dead   bool
+	stuck stuckFactor
+	// noSupport is whether the last grounded check found nothing under the orb.
+	// vanilla: Entity.onGroundNoBlocks
+	noSupport bool
+	Health    int
+	Dead      bool
 	// Invulnerable is Entity.invulnerable: ExperienceOrb.hurtServer returns
 	// early on isInvulnerableToBase.
 	Invulnerable bool
@@ -371,7 +374,11 @@ func (o *Orb) stepTick(w World, players []OrbPlayer, near func(*Orb) []*Orb, rid
 	// on.
 	drag := orbAirDrag
 	if o.OnGround {
-		drag *= groundFrictionBelow(w, o.X, o.Y, o.Z, orbHalfSize, 0.999999)
+		var below uint16
+		below, o.noSupport = rules.StateBelowMoved(w, o.X, o.Y, o.Z, orbHalfSize, o.X-fx, o.Z-fz, o.noSupport, 0.999999)
+		drag *= float64(float32(rules.BlockFriction(below)))
+	} else {
+		o.noSupport = false
 	}
 	o.VX *= drag
 	o.VY *= drag
