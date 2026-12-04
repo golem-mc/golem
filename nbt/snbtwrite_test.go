@@ -24,6 +24,24 @@ func TestStringifyTags(t *testing.T) {
 	}
 }
 
+func TestJavaFloatText32RoundsFirst(t *testing.T) {
+	for _, tc := range []struct {
+		f    float64
+		want string
+	}{
+		{9999999.75, "1.0E7"},
+		{0.000999999995, "0.001"},
+		{1e-50, "0.0"},
+		{-1e-50, "-0.0"},
+		{1e39, "Infinity"},
+		{1.4e-45, "1.4E-45"},
+	} {
+		if got := JavaFloatText(tc.f, 32); got != tc.want {
+			t.Errorf("JavaFloatText(%v, 32) = %q, want %q", tc.f, got, tc.want)
+		}
+	}
+}
+
 // vanilla: StringTagVisitor.visitByteArray
 func TestStringifyByteArrayUsesSignedBytes(t *testing.T) {
 	tag := ByteArray{0, 127, 128, 255}

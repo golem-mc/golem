@@ -7,11 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// useOnCat handles a click on a cat: a wild one eats cat food and may be
-// tamed; the owner heals a hurt one, breeds a healthy one or toggles
-// sitting; others' food can only start love. The owner's dye recolours the
-// collar, and one the collar already wears sits the cat like any click.
-// vanilla: Cat.mobInteract
 func (c *client) useOnCat(ent *mobEntity, hand int32, held protocol.ItemStack) (bool, error) {
 	s := c.srv
 	s.mobsMu.Lock()
@@ -87,9 +82,6 @@ func (c *client) useOnCat(ent *mobEntity, hand int32, held protocol.ItemStack) (
 	return true, nil
 }
 
-// useOnOcelot handles a click on an ocelot: fish from a player within three
-// blocks while luring rolls trust; other fish starts love.
-// vanilla: Ocelot.mobInteract
 func (c *client) useOnOcelot(ent *mobEntity, hand int32, held protocol.ItemStack) (bool, error) {
 	s := c.srv
 	s.mobsMu.Lock()

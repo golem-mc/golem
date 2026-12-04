@@ -277,11 +277,13 @@ func (c *client) tickMaps() {
 		if sent && !dirty && !markerTick {
 			continue
 		}
-		if others == nil {
-			// Only when building a marker list: the lookup scans every player.
-			others = c.otherHolders(held)
+		var decorations []world.Decoration
+		if !sent || markerTick {
+			if others == nil {
+				others = c.otherHolders(held)
+			}
+			decorations = c.mapDecorations(data, pos, gameTime, dimension, byViewer[id], others[id], marks[id])
 		}
-		decorations := c.mapDecorations(data, pos, gameTime, dimension, byViewer[id], others[id], marks[id])
 		if !sent {
 			c.sentMapDecorations[id] = decorations
 			// The whole face already carries the first redraw's stripes, so their

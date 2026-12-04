@@ -8,30 +8,25 @@ import (
 	"github.com/google/uuid"
 )
 
-// crammer is a pushable body a player's box may share, as it stood when the
-// survival tick first needed the crowd.
 type crammer struct {
 	box   entity.AABB
 	owner *client
 	team  string
 	rule  entity.CollisionRule
-	// riding is whether the body is a passenger; passengers are not counted.
+
 	riding bool
-	// at is where a mob is filed; a body with filed unset is not tied to a section.
+
 	at    [3]float64
 	filed bool
 }
 
-// crammingCrowd is one tick's pushable bodies per world, filed in a grid.
-// It is built once, by the first player whose world has a cramming limit,
-// from one pass over each body list instead of a lock per player.
 type crammingCrowd struct {
 	built   bool
 	clients []*client
 	worlds  map[*world.World]*crammingWorld
-	// self is where each filed player's own body lies.
+
 	self map[*client]crammerAt
-	// visited are the chunks of the current world whose mobs are filed.
+
 	visited map[world.ChunkPos]struct{}
 }
 
@@ -41,11 +36,10 @@ type crammerAt struct {
 }
 
 type crammingWorld struct {
-	// bodies[:players] are the players; the rest cross one of their boxes.
 	bodies  []crammer
 	players int
 	grid    entity.BoxGrid
-	// all bounds the players' boxes.
+
 	all entity.AABB
 }
 
@@ -65,8 +59,6 @@ func (cw *crammingWorld) add(b crammer) int32 {
 	return i
 }
 
-// nearPlayer reports whether box crosses a filed player's box; a body that
-// crosses none can be counted by no player.
 func (cw *crammingWorld) nearPlayer(box entity.AABB) bool {
 	if !box.Crosses(cw.all) {
 		return false
@@ -80,7 +72,6 @@ func (cw *crammingWorld) nearPlayer(box entity.AABB) bool {
 	return found
 }
 
-// lookup is the world's crowd if it holds a player, else nil.
 func (cc *crammingCrowd) lookup(w *world.World) *crammingWorld {
 	if cw := cc.worlds[w]; cw != nil && cw.players > 0 {
 		return cw
@@ -88,9 +79,6 @@ func (cc *crammingCrowd) lookup(w *world.World) *crammingWorld {
 	return nil
 }
 
-// build files the players that are alive and not spectating, then each mob,
-// boat and minecart whose box crosses one of theirs.
-// vanilla: Level.getPushableEntities, EntitySelector.pushableBy
 func (s *Server) buildCrammingCrowd(cc *crammingCrowd) {
 	cc.built = true
 	if cc.worlds == nil {
@@ -142,12 +130,8 @@ func (s *Server) buildCrammingCrowd(cc *crammingCrowd) {
 		if len(herd.herd) == 0 {
 			continue
 		}
-		// Every player is filed before the first mob, so one test of a mob
-		// against the crowd serves every player: a chunk is walked once.
 		clear(cc.visited)
 		file := func(m *entity.Mob) bool {
-			// The box first: it is fewer of the mob's fields to read than
-			// Pushable's.
 			box := entity.NewAABB(m.BlastBox())
 			if cw.nearPlayer(box) && m.Pushable() {
 				cw.add(crammer{box: box, team: m.Team, rule: m.TeamCollision, riding: m.RidesVehicle,
@@ -155,8 +139,6 @@ func (s *Server) buildCrammingCrowd(cc *crammingCrowd) {
 			}
 			return true
 		}
-		// One route per world: the indexed walk only if every player's
-		// area is small, else a single pass over the herd.
 		indexed := true
 		for p := 0; p < cw.players && indexed; p++ {
 			bounds := cw.bodies[p].box.Bounds()
@@ -207,9 +189,6 @@ func (s *Server) buildCrammingCrowd(cc *crammingCrowd) {
 	s.unlockTick(&s.minecartsMu)
 }
 
-// crammingHurt is the cramming hurt of the player's tick, if it lands: the
-// bodies sharing its box counted against max_entity_cramming.
-// vanilla: LivingEntity.pushEntities
 func (c *client) crammingHurt() (rules.Hurt, bool) {
 	w := c.theWorld()
 	limit := int(w.MaxEntityCramming())
@@ -220,7 +199,6 @@ func (c *client) crammingHurt() (rules.Hurt, bool) {
 	if !cc.built {
 		c.srv.buildCrammingCrowd(cc)
 	}
-	// A player missing from the crowd was dead or spectating when it was built.
 	at, ok := cc.self[c]
 	if !ok {
 		return rules.Hurt{}, false
@@ -229,10 +207,6 @@ func (c *client) crammingHurt() (rules.Hurt, bool) {
 	me := cw.bodies[at.i]
 	box, team, rule := me.box, me.team, me.rule
 	total, standing := 0, 0
-	// The shared walk may have filed a mob only another player reaches.
-	// vanilla: EntitySectionStorage.forEachAccessibleNonEmptySection
-	// The window is built on the first filed mob met, so an idle tick pays
-	// nothing for it.
 	var window entity.SectionWindow
 	haveWindow := false
 	cw.grid.Query(box, func(i int32) {
@@ -261,10 +235,6 @@ func (c *client) crammingHurt() (rules.Hurt, bool) {
 	return rules.Hurt{DamageType: rules.DamageTypeCramming, Amount: rules.CrammingDamage}, true
 }
 
-// readMobVehicleCrowds files each dimension's live boats and minecarts for
-// the mob tick's cramming, in the worlds where the rule is on.
-// vanilla: LivingEntity.pushEntities, AbstractBoat.isPushable,
-// AbstractMinecart.isPushable
 func (s *Server) readMobVehicleCrowds(in *mobTickInputs) {
 	body := func(box entity.AABB, id uuid.UUID) entity.PushBody {
 		b := entity.PushBody{Box: box, Rule: entity.CollideAlways}

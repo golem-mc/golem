@@ -1521,8 +1521,6 @@ func (s *Server) relocateHeldAcross(ref any, to *dimension, at player.Position) 
 }
 
 // Entities reads each kind under its own lock, returning a non-nil pool.
-// Results follow entity ID order; limited queries snapshot non-players only
-// until enough entities pass Accept.
 func (ws worldScope) Entities(filters command.EntityQuery) []command.Entity {
 	return ws.query(newEntityQuery(&filters))
 }
@@ -1536,7 +1534,7 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 		}
 	}
 	// Bound maintenance is linear in the batch size; larger limits collect once.
-	if q.Limit > 0 && q.Limit <= 16 && !q.byDistance() {
+	if q.Limit > 0 && q.Limit <= 16 && !q.byDistance() && !q.SectionOrder {
 		q.batch = q.Limit
 	}
 	if q.Limit > 0 {
@@ -1578,7 +1576,7 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 		if q.Limit > 0 {
 			if !q.skipCandidate(c.EntityID()) {
 				p := c.Position()
-				q.collect(entityCandidate{id: c.EntityID(), d: q.distance(p.X, p.Y, p.Z), ref: c})
+				q.collect(entityCandidate{id: c.EntityID(), d: q.distance(p.X, p.Y, p.Z), sec: q.sectionOf(p.X, p.Y, p.Z), ref: c})
 			}
 			continue
 		}
@@ -1661,6 +1659,10 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 	}
 	// A nearest or furthest limit already left the picks in that order.
 	if q.byDistance() {
+		return entities
+	}
+	if q.SectionOrder {
+		sortBySection(entities)
 		return entities
 	}
 	// IDs are handed out in spawn order, the order vanilla's level lookup
@@ -1846,7 +1848,7 @@ func (s *Server) snapshot(q *entityQuery, tags nbt.StringSet, ref any, id int32,
 		return nil
 	}
 	if q != nil && q.candidates != nil {
-		q.collect(entityCandidate{id: id, d: q.distance(pos.X, pos.Y, pos.Z), ref: ref, kind: q.kind})
+		q.collect(entityCandidate{id: id, d: q.distance(pos.X, pos.Y, pos.Z), sec: q.sectionOf(pos.X, pos.Y, pos.Z), ref: ref, kind: q.kind})
 		return nil
 	}
 	return &entitySnapshot{
@@ -2551,4 +2553,23 @@ func (s *Server) teleportBoatAcross(ref *boatEntity, to *dimension, at player.Po
 		}
 	}
 	return
+}
+
+type sectionEntity struct {
+	e   command.Entity
+	sec int64
+}
+
+func sortBySection(entities []command.Entity) {
+	keyed := make([]sectionEntity, len(entities))
+	for i, e := range entities {
+		p := e.Position()
+		keyed[i] = sectionEntity{e, world.SectionOf(p.X, p.Y, p.Z)}
+	}
+	slices.SortStableFunc(keyed, func(a, b sectionEntity) int {
+		return cmp.Or(cmp.Compare(a.sec, b.sec), cmp.Compare(a.e.EntityID(), b.e.EntityID()))
+	})
+	for i := range keyed {
+		entities[i] = keyed[i].e
+	}
 }

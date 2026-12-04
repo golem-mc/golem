@@ -11,14 +11,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// scoreHolder is the player as the scoreboard names a score holder.
 func (c *client) scoreHolder() scoreboard.Holder {
 	return scoreboard.Holder{Name: c.player.Name, Display: func() nbt.Tag { return protocol.TextTag(c.DisplayName()) }}
 }
 
-// tickScoreCriteria writes the health, food, air, armor, xp and level
-// objectives when their values change. Only the tick loop calls it.
-// vanilla: ServerPlayer.doTick
 func (c *client) tickScoreCriteria() {
 	reset := c.scoreResample.Swap(false)
 	if reset {
@@ -52,14 +48,8 @@ func (c *client) tickScoreCriteria() {
 	}
 }
 
-// scoreDeath counts a death for the deathCount objectives.
-// vanilla: ServerPlayer.die
 func (c *client) scoreDeath() { c.bumpCriteria("deathCount") }
 
-// scoreKill counts a kill of victim: player_kills or mob_kills,
-// totalKillCount, playerKillCount for a player victim, and the
-// teamkill.<color> and killedByTeam.<color> objectives of each side's team.
-// vanilla: ServerPlayer.awardKillScore
 func (c *client) scoreKill(victim scoreboard.Holder, victimIsPlayer bool) {
 	c.bumpCriteria("totalKillCount")
 	if victimIsPlayer {
@@ -73,9 +63,6 @@ func (c *client) scoreKill(victim scoreboard.Holder, victimIsPlayer bool) {
 	c.scoreTeamKill(victim, self, "killedByTeam.")
 }
 
-// scoreTeamKill bumps source in every prefix+<color> objective, where color
-// is the colour of target's team; nothing when target has no coloured team.
-// vanilla: ServerPlayer.handleTeamKill
 func (c *client) scoreTeamKill(source, target scoreboard.Holder, prefix string) {
 	c.scoreTeamKillOn(c.srv.scoreboard, source, target, prefix)
 	for _, board := range c.srv.privateScoreboards() {

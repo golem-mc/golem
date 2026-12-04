@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/pluginruntime"
 )
 
-// putChatSession writes RemoteChatSession.Data as INITIALIZE_CHAT's optional value.
 func putChatSession(b *protocol.Buffer, session *chatsecurity.Session) {
 	b.PutBool(session != nil)
 	if session == nil {
@@ -19,9 +18,6 @@ func putChatSession(b *protocol.Buffer, session *chatsecurity.Session) {
 	b.PutBytes(data.Certificate)
 }
 
-// handleChatSession validates trust outside connection-state locks, then orders
-// publication before every subsequent message and joining-player snapshot.
-// vanilla: ServerGamePacketListenerImpl.handleChatSessionUpdate, resetPlayerChatState
 func (c *client) handleChatSession(r *protocol.Reader) error {
 	data := chatsecurity.SessionData{ID: r.ReadUUID(), ExpiresAt: r.ReadI64(), PublicKey: r.ReadBytes(512), Certificate: r.ReadBytes(4096)}
 	if err := r.Err(); err != nil {
