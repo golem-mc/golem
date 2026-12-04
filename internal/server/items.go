@@ -296,9 +296,9 @@ func (s *Server) setItemSeat(it *itemEntity, x, y, z float64) {
 	}
 }
 
-func (s *Server) reseatItem(it *itemEntity, mount *bodyMount, seats map[*bodyMount]seatVehicle) {
-	seat, ok := seats[mount]
-	if !ok || it.mount.Load() != mount {
+func (s *Server) reseatItem(it *itemEntity, mount *bodyMount, oldX, oldY, oldZ float64) {
+	seat := mount.itemSeat
+	if seat.ref == nil || it.mount.Load() != mount {
 		return
 	}
 	if vehicle, ok := seat.ref.(*itemEntity); ok {
@@ -307,9 +307,14 @@ func (s *Server) reseatItem(it *itemEntity, mount *bodyMount, seats map[*bodyMou
 		}
 		seat.x, seat.y, seat.z = vehicle.item.X, vehicle.item.Y+entity.ItemHalfSize, vehicle.item.Z
 	}
-	if it.item.X != seat.x || it.item.Y != seat.y+entity.ItemHalfSize || it.item.Z != seat.z {
+	y := seat.y + entity.ItemHalfSize
+	if seat.x != oldX || y != oldY || seat.z != oldZ {
 		s.setItemSeat(it, seat.x, seat.y, seat.z)
 		itemTracker.markTeleportedLocked(s, it)
+	} else if it.item.X != oldX || it.item.Z != oldZ {
+		it.item.SetPos(oldX, oldY, oldZ)
+	} else {
+		it.item.Y = oldY
 	}
 }
 
@@ -374,11 +379,6 @@ func (s *Server) tickItems() {
 	// Read colliders before the item lock: a move under it may not take
 	// the boat or mob locks.
 	colliders := s.collidersByWorld(itemCollisions, moversOf(s, &s.itemsMu, &s.items, func(it *itemEntity) (*world.World, float64, float64) { return it.w, it.item.X, it.item.Z }))
-	var itemSeats map[*bodyMount]seatVehicle
-	if seats := s.snapshotItemSeats(); seats != nil {
-		defer seats.release()
-		itemSeats = seats.itemSeats
-	}
 	gate := s.newEntityGate()
 	var held []*itemEntity
 	defer func() { itemTracker.dormantPass(s, held) }()
@@ -517,7 +517,9 @@ func (s *Server) tickItems() {
 		var events []entity.ItemEvent
 		w := colliders[it.w]
 		mount := it.mount.Load()
+		var oldX, oldY, oldZ float64
 		if mount != nil {
+			oldX, oldY, oldZ = it.item.X, it.item.Y, it.item.Z
 			if indexed, ok := w.(*mobCollisionWorld); ok {
 				w = indexed.forItem(mount.itemCollisionRoot)
 			}
@@ -583,7 +585,7 @@ func (s *Server) tickItems() {
 
 		// Later merge scans must see this rider back in its seat.
 		if mount != nil {
-			s.reseatItem(it, mount, itemSeats)
+			s.reseatItem(it, mount, oldX, oldY, oldZ)
 		}
 		n.moved(list.slot[k])
 		if fire := itemFireDelta(it); fire != nil {
