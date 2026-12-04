@@ -1,31 +1,24 @@
 package entity
 
-import "math"
+import (
+	"math"
 
-// The leash: a mob tied to a player or a leash knot. The holder reaches the
-// tick as a snapshot; the lead's elastic pull and snap run in the tick. Link
-// packets, the dropped item and sounds are the server's.
+	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/internal/server/world"
+)
 
-// LeashHolder is a player or leash knot as this tick sees it: X, Y, Z its
-// feet, Width and Height its box.
 type LeashHolder struct {
 	EntityID      int32
 	X, Y, Z       float64
 	Width, Height float64
-	// Present says the holder may still hold a lead: alive and not a spectator.
-	// A holder gone from the world is passed as absent too.
-	// vanilla: Entity.canInteractWithLevel
-	Present bool
-	// SameLevel says the holder is in the mob's dimension. A holder elsewhere
-	// keeps the lead (vanilla drops it only for death or leaving) but there is
-	// no pull, having no distance to measure.
-	// vanilla: Leashable.tickLeash
-	SameLevel bool
-	// Knot says the holder is a leash knot, not a player.
-	Knot bool
-	// Trader says the holder is a wandering trader, and DespawnDelay is its
-	// ticks left, which its leashed llamas leave with.
-	// vanilla: TraderLlama.maybeDespawn
+	Yaw           float32
+	Movement      player.Velocity
+	Quad          bool
+	Present       bool
+	// A present holder in another dimension keeps the lead without pulling.
+	SameLevel    bool
+	Knot         bool
 	Trader       bool
 	DespawnDelay int32
 }
@@ -53,44 +46,23 @@ func LeashDistances(t MobType) (elastic, snap float64) {
 // vanilla: Leashable.restoreLeashFromSave
 const LeashRestoreTicks = 100
 
-// CarryLeashAcross re-ties a mob after dimension travel as an unresolved
-// lead: the holder is elsewhere, so the lead drops after LeashRestoreTicks
-// unless the holder arrives first.
-// vanilla: Leashable.restoreLeashFromSave
 func (m *Mob) CarryLeashAcross(holderID int32) {
 	m.LeashHolderID = holderID
+	m.leashMomentum = 0
 	m.leashDelayed = true
 	m.leashDelayedTicks = 0
 }
 
-// RemoveLeash takes a lead off and clears the home, returning the holder it
-// had. A mob without a lead keeps everything it has, home included — the
-// taking-off runs for every mount, lead or none. The dropped item, the link
-// packet and the sound are the caller's. The home cleared is whatever home
-// the mob had, whether a lead (PathfinderMob.whenLeashedTo) or something else
-// set it, as vanilla's clearHome is blind to where the home came from.
-// vanilla: Leashable.dropLeash, Mob.onLeashRemoved
 func (m *Mob) RemoveLeash() int32 {
 	holder := m.LeashHolderID
 	if holder == 0 {
 		return 0
 	}
 	m.LeashHolderID = 0
+	m.leashMomentum = 0
 	m.home = homeState{}
 	return holder
 }
-
-// Spring damping: a displacement along the body's own motion is scaled by
-// 0.3, and the pull is added with per-axis elasticity and a relative-velocity
-// share. Only the drag half of the relative velocity applies, since the
-// holder's snapshot carries no motion.
-// vanilla: Leashable.computeDampenedSpringInteraction, AXIS_SPECIFIC_ELASTICITY, STIFFNESS
-const (
-	leashDampen          = 0.3
-	leashElasticityXandZ = 0.8
-	leashElasticityY     = 0.2
-	leashRelativeDrag    = 0.11
-)
 
 // Leashable is Mob.canBeLeashed: false for Enemy kinds, the fish, the tadpole,
 // the bat, the turtle, the panda, the villager and the wandering trader.
@@ -129,39 +101,45 @@ func LeashReaches(x, y, z, height, snap float64, holder *LeashHolder) bool {
 	return math.Hypot(math.Hypot(holder.X-x, holder.Z-z), dy) <= snap
 }
 
-// LeashTickBody runs a tick of a lead on a body at (x, y, z) with the given
-// box and yaw and the lead's elastic and snap distances, writing the pull
-// into the velocity; found is false if h was
-// not in the tick's list. An absent holder drops the lead; one in another
-// dimension holds it without pull; past the full reach it breaks; inside
-// the elastic band it pulls (pulled). Mobs and boats handle the drop alike.
-// vanilla: Leashable.tickLeash
-func LeashTickBody(x, y, z, width, height float64, yaw float32, elastic, snap float64,
-	vx, vy, vz *float64, h LeashHolder, found bool) (drop, broke, pulled bool) {
-	if !found || !h.Present {
+type leashBody struct {
+	x, y, z, width, height float64
+	yaw                    *float32
+	vx, vy, vz, momentum   *float64
+	movement               player.Velocity
+	quad, noAI             bool
+	onGround, inLiquid     bool
+}
+
+func (b leashBody) step(w World, elastic, snap float64, h LeashHolder) (drop, broke, pulled bool) {
+	if !h.Present {
 		return true, false, false
 	}
 	if !h.SameLevel {
 		return false, false, false
 	}
-	// Measured between box centres (leashDistanceTo).
-	dy := h.Y + 0.5*h.Height - (y + 0.5*height)
-	d := math.Hypot(math.Hypot(h.X-x, h.Z-z), dy)
+	dx, dy, dz := h.X-b.x, h.Y+0.5*h.Height-(b.y+0.5*b.height), h.Z-b.z
+	d := math.Sqrt(dx*dx + dy*dy + dz*dz)
+	if d <= snap && d > elastic-h.Width-b.width {
+		pulled = b.pull(elastic, h)
+	}
+	if *b.momentum != 0 {
+		*b.yaw = float32(float64(*b.yaw) - *b.momentum)
+		friction := float32(0.91)
+		if b.onGround {
+			state := rules.BlockBelowForMovement(w, b.x, b.y, b.z, b.width/2)
+			friction *= float32(rules.BlockFriction(state))
+		} else if b.inLiquid {
+			friction = 0.8
+		}
+		*b.momentum *= float64(friction)
+	}
 	if d > snap {
 		return true, true, false
 	}
-	if d > elastic-width-h.Width {
-		return false, false, LeashSpring(x, y, z, width, height, yaw, elastic, vx, vy, vz, &h)
-	}
-	return false, false, false
+	return false, false, pulled
 }
 
-// leashStep is Leashable.tickLeash for a mob: an absent holder drops the
-// lead; a stretch past the elastic band pulls; past the full reach it snaps,
-// heard at the holder. The holder is Mobs.Tick's snapshot; the drop's packet
-// and sound are the server's.
-// vanilla: Leashable.tickLeash
-func (m *Mob) leashStep(w World, events []MobEvent) []MobEvent {
+func (m *Mob) leashStep(w World, players []Player, events []MobEvent) []MobEvent {
 	h := m.leash
 	m.Horse.knotHeld = h != nil && h.Knot
 	m.Horse.traderLead, m.Horse.traderDelay = h != nil && h.Trader, 0
@@ -204,8 +182,15 @@ func (m *Mob) leashStep(w World, events []MobEvent) []MobEvent {
 		holder = *h
 	}
 	elastic, snap := LeashDistances(m.Type)
-	drop, broke, pulled := LeashTickBody(m.X, m.Y, m.Z, m.BbWidth(), m.BbHeight(), m.Yaw, elastic, snap,
-		&m.VX, &m.VY, &m.VZ, holder, h != nil)
+	movement := player.Velocity{X: m.VX, Y: m.VY, Z: m.VZ}
+	if p := m.controllingPlayer(players); p != nil {
+		movement = player.Velocity{X: p.KnownVX, Y: p.KnownVY, Z: p.KnownVZ}
+	}
+	body := leashBody{x: m.X, y: m.Y, z: m.Z, width: m.BbWidth(), height: m.BbHeight(),
+		yaw: &m.Yaw, vx: &m.VX, vy: &m.VY, vz: &m.VZ, momentum: &m.leashMomentum,
+		movement: movement, quad: IsEquine(m.Type) || m.Type == TypeSniffer, noAI: m.NoAI,
+		onGround: m.OnGround, inLiquid: m.InWater() || m.InLava()}
+	drop, broke, pulled := body.step(w, elastic, snap, holder)
 	if drop {
 		holderID := m.RemoveLeash()
 		if broke {
@@ -272,31 +257,55 @@ func (m *Mob) deathLeashDrop(events []MobEvent) []MobEvent {
 	return append(events, m.leashDropEvent(m.RemoveLeash()))
 }
 
-// LeashSpring is a stretched lead's elastic pull on a body at (x, y, z)
-// toward h: the displacement beyond the elastic slack is added to vx, vy, vz scaled
-// by per-axis elasticity, damped to 0.3 where the body already moves that
-// way, less a drag share of the body's motion. It reports whether the spring
-// reached. The torque and the holder's motion (not in its snapshot) are
-// ignored.
-// vanilla: Leashable.checkElasticInteractions, Leashable.computeDampenedSpringInteraction
-func LeashSpring(x, y, z, width, height float64, yaw float32, elastic float64, vx, vy, vz *float64, h *LeashHolder) bool {
-	rad := float64(yaw) * math.Pi / 180
-	// The body's attachment point, a half-width out the way its yaw faces.
-	mx := x - 0.5*width*math.Sin(rad)
-	my := y + 0.5*height
-	mz := z + 0.5*width*math.Cos(rad)
-	dx, dy, dz := h.X-mx, h.Y+0.5*h.Height-my, h.Z-mz
-	d := math.Sqrt(dx*dx + dy*dy + dz*dz)
-	if d < elastic {
+var quadLeashPoints = [...]struct{ x, z float64 }{{-0.5, 0.5}, {-0.5, -0.5}, {0.5, -0.5}, {0.5, 0.5}}
+
+func (b leashBody) pull(elastic float64, h LeashHolder) bool {
+	angle := float64(-*b.yaw * float32(math.Pi/180))
+	cos, sin := float64(world.MthCos(angle)), float64(world.MthSin(angle))
+	points := 1
+	var holderCos, holderSin float64
+	if b.quad && h.Quad {
+		angle = float64(-h.Yaw * float32(math.Pi/180))
+		holderCos, holderSin = float64(world.MthCos(angle)), float64(world.MthSin(angle))
+		points = len(quadLeashPoints)
+	}
+	move := b.movement
+	if b.noAI {
+		move = player.Velocity{}
+	}
+	var fx, fy, fz, torque float64
+	var pulled bool
+	for i := range points {
+		ax, az := 0.0, 0.5*b.width
+		hx, hz := h.X, h.Z
+		if points > 1 {
+			p := quadLeashPoints[i]
+			ax, az = p.x*b.width, p.z*b.width
+			hx += (p.x*holderCos + p.z*holderSin) * h.Width
+			hz += (p.z*holderCos - p.x*holderSin) * h.Width
+		}
+		ax, az = ax*cos+az*sin, az*cos-ax*sin
+		dx, dy, dz := hx-(b.x+ax), h.Y+0.5*h.Height-(b.y+0.5*b.height), hz-(b.z+az)
+		d := math.Sqrt(dx*dx + dy*dy + dz*dz)
+		if d < elastic {
+			continue
+		}
+		pulled = true
+		dx, dy, dz = dx/d*(d-elastic), dy/d*(d-elastic), dz/d*(d-elastic)
+		torque += az*dx - ax*dz
+		if move.X*dx+move.Y*dy+move.Z*dz >= 0 {
+			const damp = float64(float32(0.3))
+			dx, dy, dz = dx*damp, dy*damp, dz*damp
+		}
+		fx, fy, fz = fx+dx, fy+dy, fz+dz
+	}
+	if !pulled {
 		return false
 	}
-	pull := (d - elastic) / d
-	dx, dy, dz = dx*pull, dy*pull, dz*pull
-	if *vx*dx+*vy*dy+*vz*dz >= 0 {
-		dx, dy, dz = dx*leashDampen, dy*leashDampen, dz*leashDampen
-	}
-	*vx += leashElasticityXandZ*dx - leashRelativeDrag**vx
-	*vy += leashElasticityY*dy - leashRelativeDrag**vy
-	*vz += leashElasticityXandZ*dz - leashRelativeDrag**vz
+	scale := 1 / float64(points)
+	*b.momentum += 10 * (torque * scale)
+	*b.vx += fx*scale*0.8 + (h.Movement.X-b.movement.X)*0.11
+	*b.vy += fy*scale*0.2 + (h.Movement.Y-b.movement.Y)*0.11
+	*b.vz += fz*scale*0.8 + (h.Movement.Z-b.movement.Z)*0.11
 	return true
 }

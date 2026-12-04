@@ -73,7 +73,7 @@ func (m *Mob) baseTick(w World, scan *contactScan, players []Player, events []Mo
 	// The lead runs at the end of baseTick, before goals and walk, so its
 	// stretch adds to this tick's travel.
 	// vanilla: Leashable.tickLeash
-	events = m.leashStep(w, events)
+	events = m.leashStep(w, players, events)
 	events = m.reinforcementStep(w, events)
 	events = m.queuedStep(events)
 	return events, diedInBaseTick
