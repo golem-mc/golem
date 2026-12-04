@@ -171,12 +171,11 @@ func (t *mobDimTick) shulkerTeleported(fx *mobEffects, ev entity.MobEvent) {
 	fx.levelEvent(t.w, protocol.WorldEventShulkerTeleport, x, y, z, protocol.PackPosDiff(x, y, z, tx, ty, tz, 8, 8, 8))
 }
 
-// bulletStruck tells a bullet's end by a hit: it is gone, with a crit burst
-// and its own sound, and the damage is a vibration.
-// vanilla: ShulkerBullet.hurtServer, destroy
-func (s *Server) bulletStruck(w *world.World, id int32, x, y, z float64) {
+func (s *Server) bulletStruck(w *world.World, id int32, silent bool, x, y, z float64) {
 	s.broadcastWorld(w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{id}))
-	s.broadcastSoundID(w, registry.SoundEntityShulkerBulletHurt, protocol.SoundCategoryHostile, x, y, z, 1, 1)
+	if !silent {
+		s.broadcastSoundID(w, registry.SoundEntityShulkerBulletHurt, protocol.SoundCategoryHostile, x, y, z, 1, 1)
+	}
 	s.sendParticles(w, protocol.ParticleCrit, x, y, z, 0.2, 0.2, 0.2, 0, 15)
 	s.gameEvent(w, rules.GameEventEntityDamage, x, y, z, rules.GameEventContext{})
 }
@@ -218,9 +217,9 @@ func (c *client) attackBullet(it *thrownEntity) {
 		return
 	}
 	t.Dead = true
-	x, y, z := t.X, t.Y, t.Z
+	x, y, z, silent := t.X, t.Y, t.Z, t.Silent
 	s.arrowsMu.Unlock()
-	s.bulletStruck(it.w, t.ID, x, y, z)
+	s.bulletStruck(it.w, t.ID, silent, x, y, z)
 	c.endSprintAfterKnockback(rules.AttackKnockback(rules.EnchantedKnockback(held, &blow.context, c.attackKnockbackBase()), blow.feedback.Knockback))
 	if blow.feedback.Sweep {
 		c.sweepHurt(it.w, held, blow.baseDamage, t.ID, minX, minY, minZ, maxX, maxY, maxZ, blow.strength)
@@ -236,5 +235,6 @@ type arrowBulletHit struct {
 	w        *world.World
 	arrow    *arrowEntity
 	id       int32
+	silent   bool
 	x, y, z  float64
 }

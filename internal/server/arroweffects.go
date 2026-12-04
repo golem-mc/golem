@@ -103,7 +103,7 @@ func (fx *arrowEffects) apply(s *Server, removals map[*world.World][]int32) {
 		fx.settle(s, hit.w, hit.arrow, hit.hitSound, s.arrowFrameOutcome(hit))
 	})
 	applyEach(s, fx.bulletHits, func(s *Server, hit arrowBulletHit) {
-		s.bulletStruck(hit.w, hit.id, hit.x, hit.y, hit.z)
+		s.bulletStruck(hit.w, hit.id, hit.silent, hit.x, hit.y, hit.z)
 		fx.settle(s, hit.w, hit.arrow, hit.hitSound, landedOutcome(hit.arrow))
 	})
 	applyEach(s, fx.redirects, (*Server).tellRedirect)
