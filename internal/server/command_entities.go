@@ -1515,7 +1515,7 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 		}
 	}
 	// Bound maintenance is linear in the batch size; larger limits collect once.
-	if q.Limit > 0 && q.Limit <= 16 && !q.byDistance() {
+	if q.Limit > 0 && q.Limit <= 16 && !q.byDistance() && q.Box == nil {
 		q.batch = q.Limit
 	}
 	if q.Limit > 0 {
@@ -1557,7 +1557,7 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 		if q.Limit > 0 {
 			if !q.skipCandidate(c.EntityID()) {
 				p := c.Position()
-				q.collect(entityCandidate{id: c.EntityID(), d: q.distance(p.X, p.Y, p.Z), ref: c})
+				q.collect(entityCandidate{id: c.EntityID(), d: q.distance(p.X, p.Y, p.Z), sec: sectionOf(p.X, p.Y, p.Z), ref: c})
 			}
 			continue
 		}
@@ -1645,7 +1645,15 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 	// IDs are handed out in spawn order, the order vanilla's level lookup
 	// keeps; the herd's map and the per-kind lists above are not.
 	// vanilla: EntityLookup.byId
-	slices.SortStableFunc(entities, func(a, b command.Entity) int { return cmp.Compare(a.EntityID(), b.EntityID()) })
+	slices.SortStableFunc(entities, func(a, b command.Entity) int {
+		if q.Box != nil {
+			pa, pb := a.Position(), b.Position()
+			if c := compareSections(sectionOf(pa.X, pa.Y, pa.Z), sectionOf(pb.X, pb.Y, pb.Z)); c != 0 {
+				return c
+			}
+		}
+		return cmp.Compare(a.EntityID(), b.EntityID())
+	})
 	return entities
 }
 
@@ -1825,7 +1833,7 @@ func (s *Server) snapshot(q *entityQuery, tags nbt.StringSet, ref any, id int32,
 		return nil
 	}
 	if q != nil && q.candidates != nil {
-		q.collect(entityCandidate{id: id, d: q.distance(pos.X, pos.Y, pos.Z), ref: ref, kind: q.kind})
+		q.collect(entityCandidate{id: id, d: q.distance(pos.X, pos.Y, pos.Z), sec: sectionOf(pos.X, pos.Y, pos.Z), ref: ref, kind: q.kind})
 		return nil
 	}
 	return &entitySnapshot{
