@@ -109,7 +109,6 @@ func (s *StandBody) settleVelocity() {
 }
 
 const (
-	standClimbSpeed    = float64(float32(0.15))
 	collisionTolerance = float64(float32(1e-5))
 )
 
@@ -138,12 +137,9 @@ func (s *StandBody) travel(w World, box AABB, halfWidth, baseGravity float64, sl
 		}
 	} else {
 		onGround := s.OnGround
-		if s.FallDistance != 0 || math.Abs(s.VX) > standClimbSpeed || math.Abs(s.VZ) > standClimbSpeed || s.VY < -standClimbSpeed {
+		if s.FallDistance != 0 || math.Abs(s.VX) > climbSpeed || math.Abs(s.VZ) > climbSpeed || s.VY < -climbSpeed {
 			if s.onClimbable(w) {
-				s.FallDistance = 0
-				s.VX = math.Max(-standClimbSpeed, math.Min(standClimbSpeed, s.VX))
-				s.VZ = math.Max(-standClimbSpeed, math.Min(standClimbSpeed, s.VZ))
-				s.VY = math.Max(s.VY, -standClimbSpeed)
+				clampClimb(&s.VX, &s.VY, &s.VZ, &s.FallDistance)
 			}
 		}
 		var blockedXZ bool
@@ -184,12 +180,11 @@ func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64) (onGroun
 		box, _, ay = clipAllowed(w, ctx, box, axisY, dy)
 	}
 	if dx != 0 || dz != 0 {
-		box, _, ax, az = collideHorizontalAllowed(w, ctx, box, dx, dz)
+		_, _, ax, az = collideHorizontalAllowed(w, ctx, box, dx, dz)
 	}
 	moved := ax*ax + ay*ay + az*az
-	if moved > 1e-7 || dx*dx+dy*dy+dz*dz-moved < 1e-7 {
-		cx, cz := box.centerXZ()
-		s.SetPos(cx, box.minY, cz)
+	if moved != 0 && (moved > 1e-7 || dx*dx+dy*dy+dz*dz-moved < 1e-7) {
+		s.SetPos(s.X+ax, s.Y+ay, s.Z+az)
 	}
 	if ay != dy {
 		onGround = dy < 0

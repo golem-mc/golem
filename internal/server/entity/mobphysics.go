@@ -33,7 +33,7 @@ const (
 
 	// climbSpeed is handleOnClimbable's 0.15 clamp; climbUp is the 0.2 a climb
 	// gives the next move against a wall or when jumping.
-	climbSpeed = 0.15
+	climbSpeed = float64(float32(0.15))
 	climbUp    = 0.2
 
 	// physicsEpsilon shaves collision boxes so a box exactly on a face reads as
@@ -97,6 +97,13 @@ func (m *Mob) climbable(w World, feet func() uint16) (bool, rules.FallLocation) 
 		return false, ""
 	}
 	return true, rules.BlockFallLocation(state)
+}
+
+func clampClimb(vx, vy, vz, fall *float64) {
+	*fall = 0
+	*vx = math.Max(-climbSpeed, math.Min(climbSpeed, *vx))
+	*vz = math.Max(-climbSpeed, math.Min(climbSpeed, *vz))
+	*vy = math.Max(*vy, -climbSpeed)
 }
 
 // gravity is LivingEntity.getGravity, including Entity.isNoGravity.
@@ -239,12 +246,7 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 	if !inFluid {
 		climbing := m.onClimbable(w)
 		if climbing {
-			m.FallDistance = 0
-			m.VX = math.Max(-climbSpeed, math.Min(climbSpeed, m.VX))
-			m.VZ = math.Max(-climbSpeed, math.Min(climbSpeed, m.VZ))
-			if m.VY < -climbSpeed {
-				m.VY = -climbSpeed
-			}
+			clampClimb(&m.VX, &m.VY, &m.VZ, &m.FallDistance)
 		}
 
 		feet := m.move(w, scan, m.VX, m.VY, m.VZ)

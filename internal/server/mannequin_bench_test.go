@@ -113,7 +113,9 @@ func BenchmarkTickMannequinsPushingWall(b *testing.B) {
 	ground := float64(world.GroundLevel)
 	for i := range trackerBenchBodies {
 		x, z := trackerBenchSpot(i)
-		w.SetBlock(int32(math.Floor(x))+1, int32(ground), int32(math.Floor(z)), registry.BlockStone.DefaultState())
+		for dz := range int32(3) {
+			w.SetBlock(int32(math.Floor(x))+1, int32(ground), int32(math.Floor(z))+dz, registry.BlockStone.DefaultState())
+		}
 		s.registerMannequin(&mannequinEntity{
 			mannequin: entity.NewMannequin(s.nextEntity(), x, ground, z),
 			w:         w,
