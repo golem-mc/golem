@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: AbstractHorse.onClimbable, Mob.onClimbable, LivingEntity.handleOnClimbable
 func TestHorsesDoNotClimbScaffolding(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
