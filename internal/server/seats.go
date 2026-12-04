@@ -310,9 +310,12 @@ func (s *Server) seatPoint(w *world.World, identity uuid.UUID, index, count int)
 		return seatVehicle{id, ent, x, y, z}, true
 	}
 	s.mobsMu.Unlock()
-	// Only the world query needs a heap copy of the UUID.
+	// Terrain may unload before the entity sweep, especially while frozen.
+	// Keep the seat linked until its vehicle leaves the live entity index.
 	queryID := identity
-	for _, e := range (worldScope{srv: s}).Entities(command.EntityQuery{UUID: &queryID, Dimension: dim.name}) {
+	q := newEntityQuery(&command.EntityQuery{UUID: &queryID, Dimension: dim.name})
+	q.includeUnloaded = true
+	for _, e := range (worldScope{srv: s}).query(q) {
 		snap, ok := e.(*entitySnapshot)
 		if !ok {
 			continue
