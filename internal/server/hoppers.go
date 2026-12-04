@@ -562,7 +562,12 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 	area := itemChunkArea(minX, minZ, maxX, maxZ)
 	s.itemsMu.Lock()
 	defer s.itemsMu.Unlock()
+	var prevX int32
+	var prevZY, prevOrder uint64
+	needsSort := false
 	for pos := range area.each {
+		// vanilla: SectionPos.asLong packs unsigned Z above unsigned Y.
+		z := uint64(uint32(pos.Z)&0x3FFFFF) << 20
 		for it := range s.itemChunks.In(pos) {
 			if it.w != w || it.item.Dead {
 				continue
@@ -571,10 +576,18 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 			if x1 <= minX || x0 >= maxX || y1 <= minY || y0 >= maxY || z1 <= minZ || z0 >= maxZ {
 				continue
 			}
+			// Swap-removal and refiling can disorder even a single chunk's cell.
+			if !needsSort {
+				_, feetY, _ := it.item.FeetPosition()
+				zy := z | uint64(uint32(world.ChunkOf(feetY))&0xFFFFF)
+				needsSort = len(found) > 0 && (pos.X < prevX || pos.X == prevX &&
+					(zy < prevZY || zy == prevZY && it.order < prevOrder))
+				prevX, prevZY, prevOrder = pos.X, zy, it.order
+			}
 			found = append(found, it)
 		}
 	}
-	if len(found) > 1 {
+	if needsSort {
 		slices.SortFunc(found, func(a, b *itemEntity) int {
 			ax, ay, az := sectionSortKey(a)
 			bx, by, bz := sectionSortKey(b)
