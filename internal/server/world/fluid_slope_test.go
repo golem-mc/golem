@@ -373,6 +373,32 @@ func TestWaterSpreadIntoDrySlab(t *testing.T) {
 	origin, feeder := [3]int32{0, 64, 0}, [3]int32{1, 64, 1}
 	floor, above := [3]int32{0, 63, 1}, [3]int32{0, 65, 1}
 	feeders := [][3]int32{origin, feeder, {0, 64, 2}, {-1, 64, 1}}
+	t.Run("conversion reads per plan", func(t *testing.T) {
+		r := &fluidPourTestReader{cells: map[[3]int32]uint16{origin: source}}
+		for _, tc := range []struct {
+			name       string
+			side       uint16
+			convert    bool
+			ruleReads  int
+			blockReads int
+		}{
+			{name: "four unsupported slabs", side: slab, convert: true, ruleReads: 1, blockReads: 8},
+			{name: "conversion turned off", side: slab, ruleReads: 1, blockReads: 4},
+			{name: "four stone sides", side: stoneState, convert: true, blockReads: 4},
+		} {
+			for _, pos := range [4][3]int32{north, east, south, west} {
+				r.cells[pos] = tc.side
+			}
+			r.convert, r.ruleReads, r.reads = tc.convert, 0, nil
+			_, winners := fluidSideFlows(r, 0, 64, 0, source, fluidHolding(source), fluidBehaviours[fluidWater])
+			if winners != [4]bool{} {
+				t.Errorf("%s: winning directions = %v, want none", tc.name, winners)
+			}
+			if r.ruleReads != tc.ruleReads || len(r.reads) != tc.blockReads {
+				t.Errorf("%s: read the conversion rule %d times and %d blocks, want %d and %d", tc.name, r.ruleReads, len(r.reads), tc.ruleReads, tc.blockReads)
+			}
+		}
+	})
 	for _, tc := range []struct {
 		name                string
 		floor, origin, east uint16
