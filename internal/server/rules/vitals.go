@@ -550,8 +550,10 @@ func TrackMovement(v *player.Vitals, resetFallEffect bool, was, now player.Posit
 		landedFall = v.FallDistance
 		// vanilla: Player.causeFallDamage returns before damage and sounds
 		// when mayfly is set, without suppressing Entity.checkFallDamage.
-		if fall := FallOn(landing.Ground); v.FallDistance > 0 && !ModeInvulnerable(v.GameMode) && !fall.Powder {
-			fallDamage = impulseFallDamage(v, v.FallDistance*fall.Scale+fall.Offset, now.Y, safeFallDistance, fall.Modifier*fallDamageMultiplier)
+		if v.FallDistance > 0 && !ModeInvulnerable(v.GameMode) {
+			if fall := FallOn(landing.Ground); !fall.Powder {
+				fallDamage = impulseFallDamage(v, v.FallDistance*fall.Scale+fall.Offset, now.Y, safeFallDistance, fall.Modifier*fallDamageMultiplier)
+			}
 		}
 		v.FallDistance = 0
 	case dy > 0:
