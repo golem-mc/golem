@@ -6,6 +6,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/google/uuid"
 )
 
 type collisionPass uint8
@@ -51,8 +52,15 @@ func (s *Server) hardEntityCollision(w *world.World, box entity.AABB) bool {
 // its kind's lock. Only the boat hulls within a chunk of one are read.
 func (s *Server) collidersByWorld(pass collisionPass, movers func(add func(w *world.World, x, z float64))) map[*world.World]entity.World {
 	dims := s.allDims()
+	itemRides := pass == itemCollisions && s.ridingBodies.Load() != 0
 	for _, dim := range dims {
 		dim.passHulls = dim.passHulls[:0]
+		if pass == itemCollisions {
+			w := &dim.colliders[pass]
+			w.hullIDs = w.hullIDs[:0]
+			clear(w.mountRoots)
+			clear(w.rideHeads)
+		}
 	}
 	s.boatsMu.Lock()
 	hasBoats := len(s.boats) != 0
@@ -76,6 +84,10 @@ func (s *Server) collidersByWorld(pass collisionPass, movers func(add func(w *wo
 				return it.w, it.boat.X, it.boat.Z, it.boat.Dead
 			}, func(it *boatEntity) {
 				dim.passHulls = append(dim.passHulls, entity.NewAABB(it.boat.Box()))
+				if itemRides {
+					w := &dim.colliders[pass]
+					w.hullIDs = append(w.hullIDs, it.uuid)
+				}
 			})
 		}
 		s.boatsMu.Unlock()
@@ -88,12 +100,18 @@ func (s *Server) collidersByWorld(pass collisionPass, movers func(add func(w *wo
 		s.colliderMaps[pass] = out
 	}
 	clear(out)
+	hasItemRideCollisions := false
 	for _, dim := range dims {
 		herd := dim.mobs.herd
 		if dim.mobs.colliders == 0 {
 			herd = nil
 		}
-		out[dim.w] = dim.colliders[pass].reset(dim.w, dim.passHulls, herd, false)
+		w := &dim.colliders[pass]
+		out[dim.w] = w.reset(dim.w, dim.passHulls, herd, false)
+		hasItemRideCollisions = hasItemRideCollisions || itemRides && len(w.Boxes) != 0
+	}
+	if hasItemRideCollisions {
+		s.indexItemRideCollisions(dims)
 	}
 	return out
 }
@@ -106,8 +124,13 @@ type mobCollisionWorld struct {
 	shulkers []bool
 	skip     []int32
 	riders   []*entity.Mob
-	// view is ForMob's result, reused so a mover's view is not boxed anew.
+	// Reuse the view until the current mover's synchronous tick returns.
 	view entity.Bodies
+
+	hullIDs    []uuid.UUID
+	mountRoots map[uuid.UUID]uuid.UUID
+	rideHeads  map[uuid.UUID]int32
+	rideNext   []int32 // links are box indices plus one, with zero ending the list
 }
 
 // reset requires mobsMu; the hulls were read before taking it. markShulkers
@@ -171,6 +194,103 @@ func (w *mobCollisionWorld) ForMob(m *entity.Mob) entity.World {
 	}
 	b.Skip = w.skip
 	return b
+}
+
+// Snapshot the ride trees under mobsMu before taking itemsMu.
+func (s *Server) indexItemRideCollisions(dims []*dimension) {
+	parents := s.itemRideParents
+	clear(parents)
+	s.fixturesMu.Lock()
+	for _, mount := range s.bodyMounts {
+		if _, ok := mount.body.(*itemEntity); !ok {
+			continue
+		}
+		dim := s.dimensionOfWorld(mount.w)
+		w := &dim.colliders[itemCollisions]
+		if len(w.Boxes) == 0 {
+			continue
+		}
+		if len(parents) == 0 {
+			if parents == nil {
+				parents = make(map[uuid.UUID]uuid.UUID, len(s.bodyMounts))
+				s.itemRideParents = parents
+			}
+			for _, rider := range s.bodyMounts {
+				parents[rider.rider] = rider.vehicle
+			}
+		}
+		if w.mountRoots == nil {
+			w.mountRoots = make(map[uuid.UUID]uuid.UUID)
+		}
+		if _, ok := w.mountRoots[mount.vehicle]; !ok {
+			w.mountRoots[mount.vehicle] = collisionRideRoot(mount.vehicle, dim.mobs, parents)
+		}
+	}
+	s.fixturesMu.Unlock()
+	for _, dim := range dims {
+		w := &dim.colliders[itemCollisions]
+		if len(w.mountRoots) == 0 {
+			continue
+		}
+		if w.rideHeads == nil {
+			w.rideHeads = make(map[uuid.UUID]int32)
+		}
+		w.rideNext = slices.Grow(w.rideNext[:0], len(w.Boxes))[:len(w.Boxes)]
+		for _, root := range w.mountRoots {
+			w.rideHeads[root] = 0
+		}
+		for i, id := range w.hullIDs {
+			w.linkRideCollider(id, int32(i))
+		}
+		for mob, i := range w.mobs {
+			root := collisionRideRoot(dim.mobs.book[mob].uuid, dim.mobs, parents)
+			w.linkRideCollider(root, i)
+		}
+	}
+}
+
+func (w *mobCollisionWorld) linkRideCollider(root uuid.UUID, i int32) {
+	if head, ok := w.rideHeads[root]; ok {
+		w.rideNext[i], w.rideHeads[root] = head, i+1
+	}
+}
+
+func collisionRideRoot(id uuid.UUID, herd *mobHerd, parents map[uuid.UUID]uuid.UUID) uuid.UUID {
+	for range seatDepthLimit {
+		if parent, ok := parents[id]; ok {
+			id = parent
+			continue
+		}
+		mob := herd.byUUID[id]
+		if mob == nil {
+			break
+		}
+		root := mob.RootVehicle()
+		if root.RidesVehicle && root.Carrier != uuid.Nil {
+			id = root.Carrier
+			continue
+		}
+		if ent := herd.book[root]; ent != nil {
+			id = ent.uuid
+		}
+		break
+	}
+	return id
+}
+
+func (w *mobCollisionWorld) forItem(vehicle uuid.UUID) entity.World {
+	root, mounted := w.mountRoots[vehicle]
+	head := w.rideHeads[root]
+	if !mounted || head == 0 {
+		return w
+	}
+	w.skip = w.skip[:0]
+	for link := head; link != 0; link = w.rideNext[link-1] {
+		w.skip = append(w.skip, link-1)
+	}
+	w.view = w.Bodies
+	w.view.Skip = w.skip
+	return &w.view
 }
 
 // moversOf reports a kind's bodies to collidersByWorld under its lock.

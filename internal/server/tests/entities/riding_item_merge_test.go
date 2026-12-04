@@ -3,6 +3,7 @@ package entities
 import (
 	"testing"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
@@ -11,31 +12,46 @@ func TestRidingItemsMerge(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name         string
-		xs, ys       [2]string
+		setup        []string
 		ticks        int
 		stillSplitAt int // ticks at which two entities must still exist; 0 for none
 	}{
-		{"level pair merges on the 40th tick", [2]string{"2.5", "3.0"}, [2]string{"69", "69"}, 40, 39},
-		{"staggered pair, upper item first, merges on the second tick", [2]string{"2.5", "3.0"}, [2]string{"69.14", "68.87"}, 2, 0},
+		{
+			name: "level pair merges on the 40th tick",
+			setup: []string{
+				`summon pig 2.5 69 3.5 {NoAI:1b,NoGravity:1b,Passengers:[{id:"item",Item:{id:"stone",count:1},PickupDelay:60s}]}`,
+				`summon pig 3.0 69 3.5 {NoAI:1b,NoGravity:1b,Passengers:[{id:"item",Item:{id:"stone",count:1},PickupDelay:60s}]}`,
+			},
+			ticks: 40, stillSplitAt: 39,
+		},
+		{
+			name: "staggered pair, upper item first, merges on the second tick",
+			setup: []string{
+				`summon pig 2.5 69.14 3.5 {NoAI:1b,NoGravity:1b,Passengers:[{id:"item",Item:{id:"stone",count:1},PickupDelay:60s}]}`,
+				`summon pig 3.0 68.87 3.5 {NoAI:1b,NoGravity:1b,Passengers:[{id:"item",Item:{id:"stone",count:1},PickupDelay:60s}]}`,
+			},
+			ticks: 2,
+		},
+		{
+			name: "raft passenger merges on the second tick",
+			setup: []string{
+				// The raft puts the rider's feet at 69.01, just above the block boundary.
+				`summon bamboo_raft 2.75 68.51 3.5 {NoGravity:1b,Passengers:[{id:"item",Item:{id:"stone",count:1},PickupDelay:60s}]}`,
+				`summon item 2.05 69.08 3.5 {NoGravity:1b,Motion:[0.0d,0.0d,0.0d],Item:{id:"stone",count:1},PickupDelay:60s}`,
+			},
+			ticks: 2, stillSplitAt: 1,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			srv, _ := servertest.Join(t, livingSavedConfig(), "Observer")
 			servertest.HoldTicks(t, srv)
 
-			run := func(command, key string) []string {
-				t.Helper()
+			for _, command := range tc.setup {
 				got := srv.RunRconLine(command)
-				if len(got) != 1 || got[0].Translate != key {
-					t.Fatalf("%s = %v, want %s", command, plainFeedback(got), key)
+				if len(got) != 1 || got[0].Translate != "commands.summon.success" {
+					t.Fatalf("%s = %v, want summon success", command, plainFeedback(got))
 				}
-				return plainFeedback(got)
-			}
-			for i := range tc.xs {
-				tag := string(rune('a' + i))
-				run(`summon pig `+tc.xs[i]+` `+tc.ys[i]+` 3.5 {NoAI:1b,NoGravity:1b,Tags:["seat`+tag+`"]}`, "commands.summon.success")
-				run(`summon item `+tc.xs[i]+` 70 3.5 {Item:{id:"minecraft:stone",count:1},PickupDelay:60s,Tags:["rider`+tag+`"]}`, "commands.summon.success")
-				run("ride @e[tag=rider"+tag+",limit=1] mount @e[tag=seat"+tag+",limit=1]", "commands.ride.mount.success")
 			}
 			count := func(want string) {
 				t.Helper()
@@ -55,5 +71,33 @@ func TestRidingItemsMerge(t *testing.T) {
 				t.Fatalf("survivor count = %v, want 2", plainFeedback(got))
 			}
 		})
+	}
+}
+
+func TestRidingItemSendsNoMotion(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.Join(t, livingSavedConfig(), "Observer")
+	servertest.HoldTicks(t, srv)
+	c.Settle()
+
+	const summon = `summon pig 2.5 69 3.5 {NoAI:1b,NoGravity:1b,Passengers:[{id:"item",Item:{id:"diamond",count:1},PickupDelay:32767s}]}`
+	if got := srv.RunRconLine(summon); len(got) != 1 || got[0].Translate != "commands.summon.success" {
+		t.Fatalf("summon = %v, want summon success", plainFeedback(got))
+	}
+	var itemID int32
+	c.ExpectNoneWithinTicks(srv, 41, func(id int32, data []byte) bool {
+		switch id {
+		case protocol.IDPlaySpawnEntity:
+			kind, body, _, _ := servertest.ReadSpawnEntity(t, data)
+			if kind == protocol.EntityTypeItem {
+				itemID = body.EntityID
+			}
+		case protocol.IDPlaySetEntityMotion:
+			return itemID != 0 && protocol.NewReader(data).ReadVarInt() == itemID
+		}
+		return false
+	})
+	if itemID == 0 {
+		t.Fatal("the mounted diamond was never tracked")
 	}
 }

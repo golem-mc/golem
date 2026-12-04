@@ -572,6 +572,8 @@ type Server struct {
 	mobsMu sync.Mutex
 	// colliderMaps holds each pass's collidersByWorld result, refilled per call on the tick goroutine.
 	colliderMaps [collisionPassCount]map[*world.World]entity.World
+	// itemRideParents is shared-seat scratch for the item collision pass.
+	itemRideParents map[uuid.UUID]uuid.UUID
 	// waypointPass counts the locator bar passes; tick loop only.
 	waypointPass uint64
 	// The locator bar pass reuses its player list and changed receiver indices.
