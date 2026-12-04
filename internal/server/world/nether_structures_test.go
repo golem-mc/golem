@@ -181,12 +181,12 @@ func TestFortressMirrorAndRotation(t *testing.T) {
 		{shE, fN, fE},
 		{shE, fE, fS},
 	} {
-		p := fortressPlacer{piecePlacer: piecePlacer{frame: levelgen.PieceFrame{Dir: c.dir}}}
+		p := fortressPlacer{frame: levelgen.PieceFrame{Dir: c.dir}}
 		if got := p.fence(c.in); got != fortressFences[c.want] {
 			t.Errorf("piece direction %d, fence mask %04b: state %d, want mask %04b", c.dir, c.in, got, c.want)
 		}
 	}
-	p := fortressPlacer{piecePlacer: piecePlacer{frame: levelgen.PieceFrame{Dir: shW}}}
+	p := fortressPlacer{frame: levelgen.PieceFrame{Dir: shW}}
 	if got := registry.StateValue(p.stairs(shN), registry.PropFacing); got != "west" {
 		t.Errorf("stairs on a west piece face %s, want west", got)
 	}
