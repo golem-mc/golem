@@ -49,7 +49,7 @@ func TestAnItemSlidesFurtherOnIceAndShorterOnSlimeThanOnStone(t *testing.T) {
 
 	// Ten ticks of the ice lane, the drift shrunk each by the air drag
 	// times the ice's own friction.
-	decay := float64(float32(0.98)) * float64(float32(rules.BlockFriction(ice)))
+	decay := float64(float32(0.98) * float32(rules.BlockFriction(ice)))
 	srv.TickEntities(10)
 	if _, got := itemSlide(t, srv, iceID); math.Abs(got-0.5*math.Pow(decay, 10)) > 1e-9 {
 		t.Errorf("the ice item's drift after ten ticks = %v, want the vanilla %v", got, 0.5*math.Pow(decay, 10))
