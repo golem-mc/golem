@@ -5,11 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// HarnessDropHeight is the sheared harness's drop height above the feet, the
-// average of the happy ghast's four passenger points.
-// vanilla: Mob.shearItem, EntityTypes.HAPPY_GHAST passengerAttachments
-const HarnessDropHeight = 4.0
-
 // IsHarness reports whether the stack is one of the sixteen harnesses.
 func IsHarness(stack protocol.ItemStack) bool {
 	return !stack.Empty() && registry.Item(stack.ItemID).InTag(registry.ItemTagIDHarnesses)

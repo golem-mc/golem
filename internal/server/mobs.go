@@ -4662,7 +4662,8 @@ func (c *client) shearEquipment(ent *mobEntity, hand int32, shears protocol.Item
 		return false
 	}
 	c.wearHeld(hand, 1)
-	s.spawnItemAtFeet(ent.w, taken.Stack, x, y+taken.DropHeight, z)
+	offset := taken.DropOffset
+	s.spawnItemAtFeet(ent.w, taken.Stack, x+offset[0], y+offset[1], z+offset[2])
 	if !silent {
 		s.broadcastSoundHolder(ent.w, taken.Sound, protocol.SoundCategoryNeutral, x, y, z, 1, 1)
 	}
