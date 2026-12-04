@@ -72,7 +72,7 @@ func TestChunkPacketCacheTracksOnlyUpdateTagKinds(t *testing.T) {
 	if got := pot.useGen.Load(); got == potGen {
 		t.Error("slot write through UseLiveSlots did not advance useGen")
 	}
-	if w.CachedChunkPacket(c) == withPot {
+	if got := w.CachedChunkPacket(c); got == withPot || !bytes.Contains(got.Data(), []byte("minecraft:diamond")) {
 		t.Error("slot write through UseLiveSlots did not reach the next cached chunk packet")
 	}
 	pot.UseLiveSlots(func(b *BlockEntity) { b.Put(0, protocol.ItemStack{}) })

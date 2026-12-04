@@ -77,8 +77,7 @@ func containerBlockEntity(w *world.World, x, y, z int32) *world.BlockEntity {
 // must not carry them. vanilla: HopperBlockEntity.getContainerAt
 type containerTarget interface {
 	// use runs a move under the target's locks and reports success, a double chest's
-	// right half first. UseLive, not Use: the target was found before locking,
-	// and a container a blast removed since must be left alone.
+	// right half first, skipping a container removed since it was found.
 	use(w *world.World, move containerMove) bool
 	// entity is the target's block entity, nil for the composter (whose level
 	// is the block state); the chained cooldown reads it as the source.

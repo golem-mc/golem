@@ -674,9 +674,7 @@ func (b *BlockEntity) UseLive(fn func(*BlockEntity)) {
 	})
 }
 
-// UseLiveSlots is UseLive for a callback that changes the entity only through
-// the slot setters, which wake it and advance the update-tag generation on a
-// real change; a read finds nothing to invalidate.
+// UseLiveSlots is UseLive without the wake and update-tag bump: fn's writes must do both.
 func (b *BlockEntity) UseLiveSlots(fn func(*BlockEntity)) {
 	b.mu.Lock()
 	defer b.mu.Unlock()

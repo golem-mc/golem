@@ -657,8 +657,6 @@ func BenchmarkHopperItemColumns(b *testing.B) {
 	}
 }
 
-// BenchmarkCartBelowPotChunk measures an enabled hopper cart's failed pull
-// from an empty decorated pot above it, then the chunk's cached packet.
 func BenchmarkCartBelowPotChunk(b *testing.B) {
 	s, w := newBlockBenchServer(b, 0)
 	pos := world.ChunkPos{}
