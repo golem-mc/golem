@@ -2241,30 +2241,34 @@ func downwardLiquidAt(w fluidSpreadReader, x, y, z int32, originState, destinati
 	if fluidHolding(originState).kind != kind {
 		return newLiquidAt(w, x, y, z, destinationState, b)
 	}
-	falling := fluidState{kind: kind, amount: 8, falling: true}
-	if !supportsFluidSource(w.BlockAt(x, y-1, z), kind) || !w.BoolRule(b.conversionRule) {
-		return falling
+	if supportsFluidSource(w.BlockAt(x, y-1, z), kind) && w.BoolRule(b.conversionRule) &&
+		hasTwoHorizontalSources(w, x, y, z, destinationState, kind) {
+		return fluidState{kind: kind, amount: 8}
 	}
+	return fluidState{kind: kind, amount: 8, falling: true}
+}
+
+func hasTwoHorizontalSources(w BlockReader, x, y, z int32, state uint16, kind fluidKind) bool {
 	sources, misses := 0, 0
 	for _, d := range horizontal4 {
 		ns := w.BlockAt(x+d[0], y, z+d[1])
 		nfs := fluidHolding(ns)
 		if nfs.kind == kind && nfs.isSource() {
 			axis, positive := faceOf(d[0], d[1])
-			if passWall(destinationState, axis, positive, ns) {
+			if passWall(state, axis, positive, ns) {
 				sources++
 				if sources == 2 {
-					return fluidState{kind: kind, amount: 8}
+					return true
 				}
 				continue
 			}
 		}
 		misses++
 		if misses == 3 {
-			return falling
+			return false
 		}
 	}
-	return falling
+	return false
 }
 
 // spread pours down first, where the face below is open and the cell will take
@@ -2602,14 +2606,14 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 		}
 		side := &sides[i]
 		if fluidContainer(tState) {
-			// A container can only accept source water.
-			if fs.kind == fluidLava {
+			// vanilla: SimpleWaterloggedBlock.canPlaceLiquid accepts only source water.
+			source := fluidState{kind: fluidWater, amount: 8}
+			if fs.kind != fluidWater || !canHoldSpecific(tState, source) || !w.BoolRule(b.conversionRule) ||
+				!supportsFluidSource(w.BlockAt(tx, y-1, tz), fluidWater) ||
+				!hasTwoHorizontalSources(w, tx, y, tz, tState, fluidWater) {
 				continue
 			}
-			side.into = newLiquidAt(w, tx, y, tz, tState, b)
-			if !canHoldSpecific(tState, side.into) {
-				continue
-			}
+			side.into = source
 		}
 		side.state = tState
 		side.held = tFS
