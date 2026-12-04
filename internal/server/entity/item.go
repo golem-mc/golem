@@ -491,7 +491,7 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 		}
 		g := airDragFloat
 		if it.OnGround {
-			g *= groundFrictionBelow(w, it.X, it.Y-halfSize, it.Z, halfSize)
+			g = float64(float32(airDragFloat) * float32(groundFrictionBelow(w, it.X, it.Y-halfSize, it.Z, halfSize)))
 		}
 		it.VX *= g
 		it.VY *= airDragFloat
