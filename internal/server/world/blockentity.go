@@ -1366,6 +1366,26 @@ func (c *Chunk) carriedEntries() []nbt.Tag {
 	return out
 }
 
+// savedCarriedEntries is carriedEntries as the chunk file writes it, without
+// the keys a type reads but never saves.
+func (c *Chunk) savedCarriedEntries() []nbt.Tag {
+	out := c.carriedEntries()
+	cloned := false
+	for i, item := range out {
+		entry, ok := nbt.CompoundView(item)
+		if !ok {
+			continue
+		}
+		if next := withoutTransient(entry); len(next) != len(entry) {
+			if !cloned {
+				out, cloned = slices.Clone(out), true
+			}
+			out[i] = next
+		}
+	}
+	return out
+}
+
 // removeBlockEntity removes and returns the chunk's entity at the position, nil
 // if none.
 func (c *Chunk) removeBlockEntity(x, y, z int32) *BlockEntity {

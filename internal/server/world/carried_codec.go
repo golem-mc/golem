@@ -18,7 +18,9 @@ import (
 // the ties of its display order.
 // vanilla: BlockEntity.loadWithComponents, BlockEntity.saveWithFullMetadata
 type carriedKind struct {
-	fields      []string
+	fields []string
+	// transient are command-loaded keys the class reads but never saves.
+	transient   []string
 	records     map[string][]string
 	read        func(nbt.Compound)
 	readInPlace func(entry, previous nbt.Compound)
@@ -102,7 +104,19 @@ var carriedKinds = map[string]carriedKind{
 		records: map[string][]string{"config": vaultConfigFields},
 		read:    readVaultConfig,
 	},
-	"minecraft:brushable_block": {fields: []string{"LootTable", "LootTableSeed", "item"}, read: func(e nbt.Compound) {
+	"minecraft:brushable_block": {fields: []string{"LootTable", "LootTableSeed", "item"}, transient: []string{"hit_direction"}, read: func(e nbt.Compound) {
+		// vanilla: Direction.LEGACY_ID_CODEC, from3DDataValue
+		if tag, ok := e["hit_direction"]; ok {
+			if v, isNum := nbt.NumberValue(tag); isNum {
+				face := int(int8(int32(v))) % 6
+				if face < 0 {
+					face = -face
+				}
+				e["hit_direction"] = nbt.Int(face)
+			} else {
+				delete(e, "hit_direction")
+			}
+		}
 		if item, ok := e["item"]; ok {
 			e["item"] = registry.CodecStackTag(item)
 		}
@@ -311,18 +325,47 @@ func readJigsaw(e nbt.Compound, state uint16) {
 
 // dropUnreadKeys removes the top-level keys the type's loadAdditional never
 // reads, so a save does not write them back. Components, the position and the
-// plugin data stay.
-// vanilla: BlockEntity.loadWithComponents, BlockEntity.saveWithFullMetadata
+// plugin data stay, and so do the type's transient keys, which it reads;
+// keepPacked is the chunk file's bookkeeping and never stays.
+// vanilla: BlockEntity.loadWithComponents, LevelChunk.getBlockEntityNbtForSaving
 func dropUnreadKeys(entry nbt.Compound, kind carriedKind) {
 	for key := range entry {
 		switch key {
-		case "components", "id", "x", "y", "z", "keepPacked", "plugins":
+		case "components", "id", "x", "y", "z", "plugins":
 		default:
-			if !slices.Contains(kind.fields, key) {
+			if !slices.Contains(kind.fields, key) && !slices.Contains(kind.transient, key) {
 				delete(entry, key)
 			}
 		}
 	}
+}
+
+// filterSavedCarried applies dropUnreadKeys to a carried entry loaded from a
+// chunk file.
+func filterSavedCarried(entry nbt.Compound) {
+	id, _ := nbt.Get[nbt.String](entry, "id")
+	if kind, modelled := carriedKinds[string(id)]; modelled || id == "minecraft:end_portal" {
+		dropUnreadKeys(entry, kind)
+	}
+}
+
+// withoutTransient is entry minus its kind's transient keys; entry itself when
+// it has none.
+func withoutTransient(entry nbt.Compound) nbt.Compound {
+	id, _ := nbt.Get[nbt.String](entry, "id")
+	var out nbt.Compound
+	for _, key := range carriedKinds[string(id)].transient {
+		if _, ok := entry[key]; ok {
+			if out == nil {
+				out = maps.Clone(entry)
+			}
+			delete(out, key)
+		}
+	}
+	if out == nil {
+		return entry
+	}
+	return out
 }
 
 // readCarried normalises a command's tag in place as the type's codecs read it.
@@ -355,6 +398,7 @@ func readCarried(chunk *Chunk, entry nbt.Compound) {
 func orderedCarried(entry nbt.Compound) nbt.CompoundTag {
 	id, _ := nbt.Get[nbt.String](entry, "id")
 	kind := carriedKinds[string(id)]
+	entry = withoutTransient(entry)
 	if kind.readInPlace != nil {
 		// Old chunk files may still carry the original command input.
 		entry = maps.Clone(entry)

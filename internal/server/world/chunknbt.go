@@ -120,7 +120,7 @@ func encodeChunkNBTWith(c *Chunk, live []nbt.Tag, ticks chunkTicks) (nbt.Compoun
 	}
 	blockEntities = append(blockEntities, live...)
 	blockEntities = append(blockEntities, pistonTags...)
-	blockEntities = append(blockEntities, c.carriedEntries()...)
+	blockEntities = append(blockEntities, c.savedCarriedEntries()...)
 	// Text is a JSON string until the file's text component fixer.
 	if c.claimedVersion() < textComponentVersion {
 		blockEntities = flattenBlockEntities(blockEntities)
@@ -582,6 +582,7 @@ func decodeChunkNBT(root nbt.Compound) (*Chunk, error) {
 				c.setBlockEntity(live)
 				continue
 			}
+			filterSavedCarried(compound.Entries())
 			carriedBlockEntities = append(carriedBlockEntities, compound.Entries())
 		}
 	}
