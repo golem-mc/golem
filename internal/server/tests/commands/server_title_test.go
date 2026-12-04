@@ -90,6 +90,35 @@ func TestTellrawSendsSystemChat(t *testing.T) {
 	}
 }
 
+func TestTellrawResolvesNBTSource(t *testing.T) {
+	t.Parallel()
+	_, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "DJ", servertest.OpsListing(t, "DJ"))
+	c.ChatCommand(`data modify storage test:data value set value "hello"`)
+	c.ExpectCommandFeedback("commands.data.storage.modified", "test:data")
+
+	for _, tc := range []struct {
+		fields string
+		want   string
+	}{
+		{`source:"storage",storage:"test:data",entity:"@s"`, "hello"},
+		{`storage:"test:data",entity:1`, "hello"},
+		{`storage:"test:data",entity:"@s trailing",block:"invalid"`, "hello"},
+		{`storage:"test:data",entity:"@s"`, ""},
+		{`storage:"test:data",block:"~ ~ ~"`, ""},
+	} {
+		c.ChatCommand(`tellraw @s {nbt:"value",interpret:1b,` + tc.fields + `}`)
+		lines := chatLines(c)
+		if len(lines) != 1 {
+			t.Errorf("%s: got %d chat lines, want one", tc.fields, len(lines))
+			continue
+		}
+		got, ok := protocol.ReadText(protocol.NewReader(lines[0]))
+		if !ok || got.Plain() != tc.want {
+			t.Errorf("%s: chat = %q (decoded %t), want %q", tc.fields, got.Plain(), ok, tc.want)
+		}
+	}
+}
+
 func TestTitleAndTellrawNeedPermissionLevelTwo(t *testing.T) {
 	t.Parallel()
 	_, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "Pleb")
