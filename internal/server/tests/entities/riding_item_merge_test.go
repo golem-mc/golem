@@ -33,6 +33,14 @@ func TestRidingItemsMerge(t *testing.T) {
 			ticks: 2, wantItems: "1",
 		},
 		{
+			name: "staggered pair, lower item first, merges on the second tick",
+			setup: []string{
+				`summon pig 3.0 68.87 3.5 {NoAI:1b,NoGravity:1b,Passengers:[{id:"item",Item:{id:"stone",count:1},PickupDelay:60s}]}`,
+				`summon pig 2.5 69.14 3.5 {NoAI:1b,NoGravity:1b,Passengers:[{id:"item",Item:{id:"stone",count:1},PickupDelay:60s}]}`,
+			},
+			ticks: 2, stillSplitAt: 1, wantItems: "1",
+		},
+		{
 			name: "raft passenger merges on the second tick",
 			setup: []string{
 				`summon bamboo_raft 2.75 68.51 3.5 {NoGravity:1b,Passengers:[{id:"item",Item:{id:"stone",count:1},PickupDelay:60s}]}`,

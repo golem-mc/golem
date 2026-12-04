@@ -295,9 +295,6 @@ type seatVehicle struct {
 	x, y, z float64
 }
 
-// seatPoint finds the body with the identity in w's dimension and the point
-// its passengers are attached at: a mob's own attachment, otherwise the top
-// of its box; a boat and a cart have their seat. vanilla: Entity.getPassengerRidingPosition
 func (s *Server) seatPoint(w *world.World, identity uuid.UUID, index, count int) (seatVehicle, bool) {
 	dim := s.dimensionOfWorld(w)
 	// Keep riders seated until the mob tick sends the corpse's removal.
@@ -310,6 +307,22 @@ func (s *Server) seatPoint(w *world.World, identity uuid.UUID, index, count int)
 		return seatVehicle{id, ent, x, y, z}, true
 	}
 	s.mobsMu.Unlock()
+	s.boatsMu.Lock()
+	if ref, ok := s.boatChunks.ByUUID(identity); ok && ref.w == w && !ref.boat.Dead {
+		base := len(ref.passengers)
+		x, y, z := entity.BoatSeat(ref.kind, base+count, base+index, false, ref.boat.X, ref.boat.Y, ref.boat.Z, ref.boat.Yaw)
+		id := ref.boat.ID
+		s.boatsMu.Unlock()
+		return seatVehicle{id, ref, x, y, z}, true
+	}
+	s.boatsMu.Unlock()
+	s.minecartsMu.Lock()
+	if ref, ok := s.minecartChunks.ByUUID(identity); ok && ref.w == w && !ref.cart.Dead {
+		v := seatVehicle{ref.cart.ID, ref, ref.cart.X, ref.cart.Y + entity.MinecartSeatY, ref.cart.Z}
+		s.minecartsMu.Unlock()
+		return v, true
+	}
+	s.minecartsMu.Unlock()
 	// Terrain may unload before the entity sweep, especially while frozen.
 	// Keep the seat linked until its vehicle leaves the live entity index.
 	queryID := identity
@@ -324,19 +337,6 @@ func (s *Server) seatPoint(w *world.World, identity uuid.UUID, index, count int)
 			s.mobsMu.Lock()
 			x, y, z := entity.PassengerPoint(ent.mob, index)
 			s.mobsMu.Unlock()
-			return seatVehicle{snap.id, snap.ref, x, y, z}, true
-		}
-		switch ref := snap.ref.(type) {
-		case *boatEntity:
-			s.boatsMu.Lock()
-			base := len(ref.passengers)
-			x, y, z := entity.BoatSeat(ref.kind, base+count, base+index, false, ref.boat.X, ref.boat.Y, ref.boat.Z, ref.boat.Yaw)
-			s.boatsMu.Unlock()
-			return seatVehicle{snap.id, snap.ref, x, y, z}, true
-		case *minecartEntity:
-			s.minecartsMu.Lock()
-			x, y, z := ref.cart.X, ref.cart.Y+entity.MinecartSeatY, ref.cart.Z
-			s.minecartsMu.Unlock()
 			return seatVehicle{snap.id, snap.ref, x, y, z}, true
 		}
 		return seatVehicle{snap.id, snap.ref, snap.pos.X, s.bodySeatY(snap), snap.pos.Z}, true
@@ -424,6 +424,7 @@ type seatScratch struct {
 	groups    []seatGroup
 	parent    map[uuid.UUID]uuid.UUID
 	byVehicle map[uuid.UUID]int
+	itemSeats map[*bodyMount]seatVehicle
 	ids       []int32
 }
 
@@ -448,6 +449,13 @@ func (b *seatScratch) addGroup(g seatGroup) int {
 	return i
 }
 
+func (b *seatScratch) groupFor(r *bodyMount) int {
+	if i, ok := b.byVehicle[r.vehicle]; ok {
+		return i
+	}
+	return b.addGroup(seatGroup{vehicle: r.vehicle, w: r.w})
+}
+
 func (b *seatScratch) release() {
 	clear(b.riders)
 	clear(b.carriers)
@@ -462,7 +470,40 @@ func (b *seatScratch) release() {
 	b.ids = b.ids[:0]
 	clear(b.parent)
 	clear(b.byVehicle)
+	clear(b.itemSeats)
 	seatScratchPool.Put(b)
+}
+
+func (s *Server) snapshotItemSeats() *seatScratch {
+	if s.ridingItems.Load() == 0 {
+		return nil
+	}
+	scratch := seatScratchPool.Get().(*seatScratch)
+	s.fixturesMu.Lock()
+	for _, r := range s.bodyMounts {
+		if _, ok := r.body.(*itemEntity); ok {
+			scratch.groupFor(r)
+		}
+	}
+	for _, r := range s.bodyMounts {
+		if i, ok := scratch.byVehicle[r.vehicle]; ok {
+			scratch.groups[i].riders = append(scratch.groups[i].riders, r)
+		}
+	}
+	s.fixturesMu.Unlock()
+	if scratch.itemSeats == nil {
+		scratch.itemSeats = make(map[*bodyMount]seatVehicle)
+	}
+	for _, g := range scratch.groups {
+		for i, r := range g.riders {
+			if _, ok := r.body.(*itemEntity); ok {
+				if v, found := s.seatPoint(r.w, r.vehicle, i, len(g.riders)); found {
+					scratch.itemSeats[r] = v
+				}
+			}
+		}
+	}
+	return scratch
 }
 
 // tickSeats places every shared rider and mob seated on a fixture, and
@@ -500,10 +541,7 @@ func (s *Server) tickSeats() {
 	// A rider whose vehicle rides too waits for it to be placed.
 	for _, r := range riders {
 		scratch.parent[r.rider] = r.vehicle
-		i, grouped := scratch.byVehicle[r.vehicle]
-		if !grouped {
-			i = scratch.addGroup(seatGroup{vehicle: r.vehicle, w: r.w})
-		}
+		i := scratch.groupFor(r.bodyMount)
 		scratch.groups[i].riders = append(scratch.groups[i].riders, r.bodyMount)
 	}
 	for i := range riders {

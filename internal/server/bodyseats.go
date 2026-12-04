@@ -151,12 +151,7 @@ func (s *Server) newBodyMount(r bodyRider, vehicle uuid.UUID, id int32) *bodyMou
 			return y - b.mannequin.VehicleAttachmentY()
 		})
 	case *itemEntity:
-		return mountBody(s, &itemTracker, b, vehicle, id, func(b *itemEntity, x, y, z float64) {
-			b.item.SetPos(x, y+entity.ItemHalfSize, z)
-			if s.itemCols != nil {
-				s.itemCols.add(b)
-			}
-		}, itemTag, nil)
+		return mountBody(s, &itemTracker, b, vehicle, id, s.setItemSeat, itemTag, nil)
 	case *orbEntity:
 		return mountBody(s, &orbTracker, b, vehicle, id, func(b *orbEntity, x, y, z float64) {
 			b.orb.SetPos(x, y, z)
