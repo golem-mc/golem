@@ -239,14 +239,7 @@ func applyMobTag(m *entity.Mob, ent *mobEntity, compound nbt.Compound) {
 	ent.readLeash(leashOfTag(compound))
 	ent.saved = nil
 	if compound != nil {
-		kept := 0
-		for key := range compound {
-			if _, dropped := mobDroppedKeys[key]; !dropped {
-				kept++
-			}
-		}
-		// Sized to what survives: most of a mob's keys are modelled.
-		ent.saved = make(nbt.Compound, kept)
+		ent.saved = make(nbt.Compound)
 		for key, v := range compound {
 			if _, dropped := mobDroppedKeys[key]; !dropped {
 				ent.saved[key] = v
