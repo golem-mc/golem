@@ -103,9 +103,6 @@ func (k ThrownKind) IsFireball() bool {
 	return k == ThrownSmallFireball || k == ThrownLargeFireball || k == ThrownWitherSkull || k == ThrownDragonFireball
 }
 
-// NeverOnFire reports a kind whose isOnFire is false even with a positive
-// fire counter, so water clears the counter without the extinguish sound.
-// vanilla: ShulkerBullet.isOnFire, WitherSkull.isOnFire
 func (k ThrownKind) NeverOnFire() bool { return k == ThrownShulkerBullet || k == ThrownWitherSkull }
 
 // Burns reports a projectile that sets itself on fire each tick, so its hit
@@ -465,6 +462,10 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	if bullet {
 		owner, targets = gather(t)
 		splash = t.touchWater(w)
+		if t.FireTicks > 0 {
+			t.FireTicks--
+		}
+		t.FireFlag = t.FireTicks > 0
 		bulletTarget = t.steerBullet(targets)
 	} else if !t.NoGravity {
 		// vanilla: applyGravity
@@ -530,7 +531,9 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	moves := [1]bodyMove{{fx: fromX, fy: fromY, fz: fromZ, tx: t.X, ty: t.Y, tz: t.Z}}
 	snow, inLava := false, false
 	var burn burnEffects
-	wasOnFire := t.FireTicks > 0 && !t.Kind.NeverOnFire()
+	previousFire := t.FireTicks
+	neverOnFire := t.Kind.NeverOnFire()
+	wasOnFire := previousFire > 0 && !neverOnFire
 	walkInside(w, moves[:], t.blockBox(0, 0, 0), func(x, y, z int32, state uint16, step int, from AABB, dx, dy, dz float64) bool {
 		t.VY, _ = projectileBubblePush(w, x, y, z, state, from, dx, dy, dz, t.VY, pearl, &bubbles)
 		isSnow, fire := rules.IsPowderSnow(state), rules.IsFire(state)
@@ -557,11 +560,16 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	if wasOnFire && t.FireTicks <= 0 {
 		events = append(events, ThrownEvent{Kind: ThrownExtinguished, X: t.X, Y: t.Y, Z: t.Z})
 	}
-	// vanilla: Entity.baseTick, then AbstractHurtingProjectile.tick's ignite
-	if t.FireTicks > 0 {
-		t.FireTicks--
+	if neverOnFire && t.FireTicks <= previousFire {
+		t.FireTicks = 0
 	}
-	t.FireFlag = t.FireTicks > 0
+	// vanilla: Entity.baseTick, then AbstractHurtingProjectile.tick's ignite
+	if !bullet {
+		if t.FireTicks > 0 {
+			t.FireTicks--
+		}
+		t.FireFlag = t.FireTicks > 0
+	}
 	if t.Kind.Burns() {
 		t.FireTicks = max(t.FireTicks, thrownBurnFireTicks)
 		// vanilla: Entity.igniteForTicks always thaws the entity.

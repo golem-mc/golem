@@ -283,10 +283,8 @@ func (m *Mob) camelSeat(index int, animal bool) (x, y, z float64) {
 	return 0, m.camelAnchor(index <= 0, scale), offset * scale
 }
 
-// camelCanBeRidden is Camel.mobInteract's room test: a grown camel with a
-// free seat among two.
 func (m *Mob) camelCanBeRidden() bool {
-	return m.Alive() && !m.IsBaby() && len(m.Passengers) == 0 && m.riderCount() < 2
+	return m.Alive() && !m.IsBaby() && m.riderCount() < 2
 }
 
 // camelStepVoice is the sound of Camel.playStepSound and CamelHusk.playStepSound.
