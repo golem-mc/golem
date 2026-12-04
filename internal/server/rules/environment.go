@@ -624,7 +624,7 @@ func isPostBlock(state uint16) bool {
 var fenceGateBlocks = registry.BlocksInGroup(registry.GroupFenceGate)
 
 func BlockBelowForMovement(w BlockAt, x, y, z, halfWidth float64) uint16 {
-	sx, sy, sz, state, found := supportCell(w, x, y, z, halfWidth)
+	sx, sy, sz, state, found := supportCell(w, x, y, z, halfWidth, 0)
 	belowY := int32(math.Floor(y - float64(float32(0.500001))))
 	if found {
 		block := registry.BlockOf(state)
