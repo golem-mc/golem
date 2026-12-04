@@ -1054,7 +1054,7 @@ func (k *trackedKind[B, S]) crossPortal(s *Server, b B, kind rules.PortalKind, r
 		}, func() {
 			mu := k.lock(s)
 			mu.Lock()
-			*k.list(s) = append(*k.list(s), b)
+			k.appendLocked(s, b)
 			k.unfile(b)
 			k.file(s, b)
 			mu.Unlock()

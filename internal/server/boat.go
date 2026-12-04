@@ -38,6 +38,8 @@ type boatEntity struct {
 	w    *world.World
 	uuid uuid.UUID
 	kind registry.EntityType
+	// order is the position in s.boats, counting appends; guarded by boatsMu.
+	order uint64
 
 	bodyTrack[boatShown]
 
@@ -161,6 +163,7 @@ var boatTracker = trackedKind[*boatEntity, boatShown]{
 	},
 	interval: entity.BoatUpdateInterval,
 	lock:     func(s *Server) *sync.Mutex { return &s.boatsMu },
+	listed:   func(s *Server, it *boatEntity) { s.boatOrder++; it.order = s.boatOrder },
 	list:     func(s *Server) *[]*boatEntity { return &s.boats },
 	chunks:   func(s *Server) *entity.ChunkIndex[*boatEntity] { return &s.boatChunks },
 	filing:   func(it *boatEntity) *entity.Filing { return &it.boat.Filing },
