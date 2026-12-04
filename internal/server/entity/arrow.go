@@ -34,8 +34,7 @@ type ArrowEffect struct {
 	Name      string
 	Ticks     int32
 	Amplifier int32
-	// More are the effects after the first, in application order.
-	More []ArrowStatus
+	More      []ArrowStatus
 }
 
 type ArrowStatus struct {

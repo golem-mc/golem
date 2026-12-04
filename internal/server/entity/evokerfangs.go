@@ -13,10 +13,9 @@ const (
 	FangsTracking       = 6
 	FangsUpdateInterval = 2
 	FangsDamage         = 6.0
-	// fangsLife is lifeTicks, counted down after the warmup.
-	fangsLife   = 22
-	fangsBiteAt = -8
-	FangsReach  = 0.2
+	fangsLife           = 22
+	fangsBiteAt         = -8
+	FangsReach          = 0.2
 )
 
 type EvokerFangs struct {

@@ -1741,7 +1741,6 @@ func (m *Mob) SetLoveCause(id uuid.UUID) { m.LoveCause, m.HasLoveCause = id, tru
 
 func (m *Mob) RecordSlot() int { return int(m.recordSlot) }
 
-// SetRecordSlot sets the server's record index under its mob lock.
 func (m *Mob) SetRecordSlot(slot int) { m.recordSlot = int32(slot) }
 
 var zeroKind kind
@@ -3062,7 +3061,6 @@ func (m *Mob) nearestPlayerWithin(t *tickView, within float64, seen bool) *Playe
 	return m.nearestPlayerMatching(t, within, seen, nil)
 }
 
-// nearestPlayerMatching filters before choosing the nearest noticed player.
 func (m *Mob) nearestPlayerMatching(t *tickView, within float64, seen bool, accept func(*Player) bool) *Player {
 	var nearest *Player
 	best := math.Inf(1)

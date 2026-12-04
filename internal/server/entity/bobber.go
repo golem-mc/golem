@@ -527,7 +527,6 @@ func projectileMoveBox(box AABB, vx, vy, vz float64) AABB {
 	}
 }
 
-// TargetSearchBox also covers the current impulses applied before the sweep.
 func (b *Bobber) TargetSearchBox() AABB {
 	const currentMargin = waterCurrent + max(fastLavaCurrent, currentStartPush)
 	return b.MoveBox().Inflate(currentMargin)

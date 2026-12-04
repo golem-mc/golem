@@ -40,10 +40,9 @@ func init() {
 }
 
 type camelState struct {
-	lastPose int64
-	pending  []MobEvent
-	dashing  bool
-	// dashCooldown counts down from camelDashCooldown after a dash.
+	lastPose     int64
+	pending      []MobEvent
+	dashing      bool
 	dashCooldown int
 	forward      bool
 }

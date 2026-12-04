@@ -102,7 +102,6 @@ const (
 	DoorOpBreak
 )
 
-// DoorOp is a door change the server applies after the tick.
 type DoorOp struct {
 	Mob     *Mob
 	Kind    DoorOpKind

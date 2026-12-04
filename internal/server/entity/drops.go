@@ -21,7 +21,6 @@ func (m *Mob) RollExperience(killer rules.LootKiller) int {
 	return rules.MobExperience(killer.CreditedPieces, &ctx, m.Rand, xp)
 }
 
-// baseExperience is the reward before the killer's enchantments.
 func (m *Mob) baseExperience() int {
 	if m.Type == TypeTadpole || m.IsBaby() && (!MonsterKind(m.Type) || m.Type == TypeZombieHorse || m.Type == TypeZombieNautilus) {
 		return 0

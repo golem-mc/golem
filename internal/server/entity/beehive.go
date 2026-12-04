@@ -9,18 +9,14 @@ import (
 )
 
 const (
-	beeFarAway    = 48
-	beeEnterRange = 2.0
-	// beeTiredAfter is the ticks without nectar after which a bee goes home.
-	beeTiredAfter  = 3600
-	beeLocateRange = 20
-	// beeLocateCooldown is the pause after a hive search or a dropped hive.
-	beeLocateCooldown = 200
-	// beeMaxTravel is the ticks a bee flies to its hive before dropping it.
-	beeMaxTravel      = 2400
-	beeMaxCrops       = 10
-	beePollinateTicks = 400
-	// beePollinateGiveUp is the ticks after which a flower is dropped.
+	beeFarAway           = 48
+	beeEnterRange        = 2.0
+	beeTiredAfter        = 3600
+	beeLocateRange       = 20
+	beeLocateCooldown    = 200
+	beeMaxTravel         = 2400
+	beeMaxCrops          = 10
+	beePollinateTicks    = 400
 	beePollinateGiveUp   = 600
 	beeFlowerRadius      = 5
 	beeKnownFlowerAfter  = 600

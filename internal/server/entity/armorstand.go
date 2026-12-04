@@ -548,7 +548,6 @@ func (s *ArmorStand) RefusesProjectile(damageType registry.DamageType, creative,
 	return s.Invisible || noBuild || griefingOff || s.InvulnerableTo(damageType, creative)
 }
 
-// StandUse is what a right-click on a stand comes to before the swap.
 type StandUse uint8
 
 const (

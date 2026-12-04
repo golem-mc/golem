@@ -26,6 +26,7 @@ func (f *Filing) Refile(to world.ChunkPos) {
 	}
 }
 
+// Unfile a body before changing its world: detach reads the current world.
 func (f *Filing) Unfile() {
 	if f.ix != nil {
 		f.ix.remove(f)
@@ -37,6 +38,7 @@ type Place struct {
 	Filing
 }
 
+// Move filed bodies through SetPos so they stay in the right chunk.
 func (p *Place) SetPos(x, y, z float64) {
 	p.X, p.Y, p.Z = x, y, z
 	p.Refile(ChunkAt(x, z))
@@ -187,12 +189,14 @@ func (ix *ChunkIndex[T]) ByUUID(id uuid.UUID) (T, bool) {
 	return zero, false
 }
 
+// Hold the bodies' lock through the iteration and leave the visited cell unchanged: a removal swaps the last entry into a visited slot.
 func (ix *ChunkIndex[T]) In(pos world.ChunkPos) iter.Seq[T] {
 	return func(yield func(T) bool) {
 		ix.Visit(pos, yield)
 	}
 }
 
+// Same obligations as In.
 func (ix *ChunkIndex[T]) Visit(pos world.ChunkPos, yield func(T) bool) bool {
 	for _, e := range ix.cells[pos] {
 		if !yield(e.body) {
@@ -222,7 +226,6 @@ func (ix *ChunkIndex[T]) AnyUnloaded() bool {
 	return false
 }
 
-// Occupied yields the index's nonempty chunks under the bodies' lock.
 func (ix *ChunkIndex[T]) Occupied() iter.Seq[world.ChunkPos] {
 	return maps.Keys(ix.cells)
 }

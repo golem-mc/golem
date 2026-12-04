@@ -115,7 +115,6 @@ func (m *Mannequin) RefusesEffectDamage(typ registry.DamageType) bool {
 	return resistant && typ.InTag(registry.DamageTypeTagIDIsFire)
 }
 
-// hurtAfterEffects spends resistance and absorption after the hurt window.
 func (m *Mannequin) hurtAfterEffects(amount float64, typ registry.DamageType) float64 {
 	return m.absorb(rules.Resist(m.AllEffects(), typ, amount))
 }

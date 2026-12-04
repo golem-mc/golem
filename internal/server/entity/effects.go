@@ -11,9 +11,8 @@ import (
 )
 
 type LivingEffects struct {
-	effects  effect.Set
-	revision uint64
-	// Absorption is the extra hearts spent before health.
+	effects    effect.Set
+	revision   uint64
 	Absorption float64
 	ambience   bool
 }
@@ -179,7 +178,6 @@ func (m *Mob) effectChanged(ch effect.Change, mayBuild bool) {
 	}
 }
 
-// AddEffect gives a living body an effect after its type immunity check.
 func (m *LivingEffects) AddEffect(in effect.Instance) (effect.Change, bool) {
 	change, changed := m.effects.Add(in)
 	if changed {

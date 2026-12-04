@@ -37,11 +37,10 @@ const (
 	beePitchTurn       = 20
 	beeAttackPace      = 1.4
 	beeStingDeath      = 1200
-	// beeDrownAfter is the ticks in water before the bee starts to drown.
-	beeDrownAfter  = 20
-	beeWanderRange = 8
-	beeWanderRise  = 7
-	beeWanderTries = 10
+	beeDrownAfter      = 20
+	beeWanderRange     = 8
+	beeWanderRise      = 7
+	beeWanderTries     = 10
 )
 
 const (

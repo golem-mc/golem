@@ -1677,7 +1677,6 @@ func (g *randomLookAround) Stop(*tickView) {}
 
 func (g *randomLookAround) RequiresEveryTick() bool { return true }
 
-// brainStep updates sensor memories before the goal selector runs.
 func (m *Mob) brainStep(t *tickView) {
 	switch m.Type {
 	case TypeTadpole:

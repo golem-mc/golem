@@ -42,13 +42,12 @@ const (
 const CreakingTearDownTicks = 45
 
 type creakingState struct {
-	bound       bool
-	home        Waypoint
-	orphaned    bool
-	frozen      bool
-	active      bool
-	tearingDown bool
-	// sway counts the ticks the body is untouchable after a blow.
+	bound            bool
+	home             Waypoint
+	orphaned         bool
+	frozen           bool
+	active           bool
+	tearingDown      bool
 	sway             int
 	swayDue, hurtDue bool
 	stuckNow         bool

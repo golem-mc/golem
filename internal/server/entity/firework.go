@@ -35,7 +35,6 @@ const (
 	FireworkHitBlock
 	FireworkSplashed
 	FireworkExtinguished
-	// FireworkHitTarget reports a body collision before the burst.
 	FireworkHitTarget
 	FireworkDeflected
 )

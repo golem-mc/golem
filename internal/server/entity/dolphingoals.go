@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// FeedDolphin applies Dolphin.mobInteract after the caller checks #fishes.
 func (m *Mob) FeedDolphin() {
 	if m.IsBaby() && !m.AgeLocked {
 		m.forceAgeUp()

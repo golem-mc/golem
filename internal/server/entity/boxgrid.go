@@ -179,6 +179,7 @@ func (g *BoxGrid) forEachBucket(x0, x1, z0, z1 int32, fn func([]int32)) {
 	}
 }
 
+// The callback must not call Query on the same grid: g.seen is iterated while it runs.
 func (g *BoxGrid) Query(box AABB, yield func(i int32)) {
 	x0, x1, z0, z1 := g.boxCells(box)
 	if x0 == x1 && z0 == z1 {

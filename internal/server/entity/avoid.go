@@ -19,10 +19,9 @@ type avoidGoal struct {
 	mobOK        func(*Mob) bool
 	player       int32
 	threat       *Mob
-	// canFlee gates a planned escape, after selecting the nearest threat.
-	canFlee func(*Mob) bool
-	path    []Waypoint
-	end     Waypoint
+	canFlee      func(*Mob) bool
+	path         []Waypoint
+	end          Waypoint
 }
 
 const (

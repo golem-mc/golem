@@ -46,7 +46,6 @@ func (o *MemoryMapOrder) hash(name string) uint32 {
 	return hash.(uint32)
 }
 
-// memoryMap is native construction history, before resource-ID/NBT encoding.
 type memoryMap struct {
 	order   *MemoryMapOrder
 	entries map[string]nbt.Tag

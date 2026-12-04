@@ -394,7 +394,6 @@ func (m *Mob) nearestHuntable(t *tickView, accept func(*tickView, *Player) bool,
 		if !t.canAttackPlayer(p) || m.alliedTo(p) {
 			continue
 		}
-		// The cheap range test runs before the sight ray.
 		if m.distanceToPlayer(p) > m.visibilityRange(p) {
 			continue
 		}
@@ -534,16 +533,15 @@ func (m *Mob) seesPoint(w World, x, y, z float64) bool {
 }
 
 type meleeAttackGoal struct {
-	m            *Mob
-	priority     int
-	climb        bool
-	pace         float64
-	followUnseen bool
-	interval     int
-	brain        bool
-	refuse       func() bool
-	swingStatus  int32
-	// swingSound is played after each blow where set.
+	m                                           *Mob
+	priority                                    int
+	climb                                       bool
+	pace                                        float64
+	followUnseen                                bool
+	interval                                    int
+	brain                                       bool
+	refuse                                      func() bool
+	swingStatus                                 int32
 	swingSound                                  registry.Sound
 	swingVolume                                 float32
 	swingPitch                                  func() float32

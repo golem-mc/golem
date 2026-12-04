@@ -135,7 +135,6 @@ func (m *Mannequin) Hurt(amount float64, bypassesCooldown bool) (landed, softene
 	return hurt.Landed, hurt.Softened, hurt.Died
 }
 
-// MannequinHurt records a hit's effect on health before death protection.
 type MannequinHurt struct {
 	Landed, Softened, Died bool
 	Taken                  float64
@@ -147,7 +146,6 @@ type MannequinDeathProtection struct {
 	WorldActions []registry.ConsumeEffect
 }
 
-// HurtBy lands typed damage after the hurt window, armor, resistance and absorption.
 func (m *Mannequin) HurtBy(amount float64, typ registry.DamageType, bypassesCooldown bool) (out MannequinHurt) {
 	if m.Dead || m.Dying() || m.RefusesEffectDamage(typ) {
 		return out
