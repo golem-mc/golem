@@ -11,7 +11,7 @@ func (b Block) IsExceptionForConnection() bool {
 	if b >= BlockCount {
 		return false
 	}
-	return connectionExcluded[b] || b.InTag(idTagLeaves) || b.InTag(idTagShulkerBoxes)
+	return connectionExcluded[b] || b.InTag(TagIDLeaves) || b.InTag(TagIDShulkerBoxes)
 }
 
 // connectionExcluded holds the five blocks named; leaves and shulker boxes are

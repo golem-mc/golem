@@ -5,13 +5,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// equippableOf reads a minecraft:equippable value in the shape its codec
-// stores and returns it in its wire shape.
-// vanilla: Equippable.CODEC
-func equippableOf(value nbt.Tag) (protocol.RawComponent, bool) {
-	return CurrentTagLookup().equippableOf(value)
-}
-
 func (lookup *TagLookup) equippableOf(value nbt.Tag) (protocol.RawComponent, bool) {
 	entry, ok := nbt.CompoundView(value)
 	if !ok {

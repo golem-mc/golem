@@ -984,6 +984,26 @@ func ValidIdentifier(id string) bool {
 		namespace != ".." && validIdentifierPart(path, "_./-")
 }
 
+func IdentifierError(id string) string {
+	if ValidIdentifier(id) {
+		return ""
+	}
+	namespace, path := "minecraft", id
+	if i := strings.IndexByte(id, ':'); i >= 0 {
+		path = id[i+1:]
+		if i > 0 {
+			namespace = id[:i]
+		}
+	}
+	location := namespace + ":" + path
+	if !validIdentifierPart(namespace, "_.-") || namespace == ".." {
+		return "Not a valid resource location: " + id +
+			" Non [a-z0-9_.-] character in namespace of identifier: " + location
+	}
+	return "Not a valid resource location: " + id +
+		" Non [a-z0-9/._-] character in path of location: " + location
+}
+
 // validIdentifierPart reports whether s is only lowercase letters, digits
 // and the given punctuation.
 // vanilla: Identifier.validNamespaceChar, Identifier.validPathChar

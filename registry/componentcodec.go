@@ -517,9 +517,6 @@ func textFieldFuzzy(fields nbt.Compound, name string, fuzzy bool, check func(nbt
 	return check(value)
 }
 
-// vanilla: TextColor.parseColor
-func validTextColor(s string) bool { return textColorMessage(s) == "" }
-
 // textColorMessage words why a colour string does not parse, or "" where it
 // does. vanilla: TextColor.parseColor
 func textColorMessage(s string) string {

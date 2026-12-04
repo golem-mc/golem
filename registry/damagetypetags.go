@@ -9,30 +9,17 @@ import (
 // valid across reloads, including pack-only tags.
 type DamageTypeTagID uint16
 
-const noDamageTypeTag DamageTypeTagID = 0xffff
+const noDamageTypeTag DamageTypeTagID = unknownTag
 
-var damageTagNames = append([]string(nil), baseDamageTypeTagNames...)
+var damageTagNames = slices.Clone(baseDamageTypeTagNames)
 var damageTagMu sync.Mutex
 
-type damageTypeTagLookup struct {
-	defined      map[string]bool
-	words, count int
-	bits         []uint64
-}
-
-func newDamageTypeTagTable(tags map[string]map[string]bool) damageTypeTagLookup {
-	members := make(map[string][]int32, len(tags))
-	defined := make(map[string]bool, len(tags))
-	for name, entries := range tags {
-		members[name] = nil
-		defined[name] = true
-		for entry := range entries {
-			if d, ok := DamageTypeByName(entry); ok {
-				members[name] = append(members[name], int32(d))
-			}
-		}
-	}
-	count := len(damageTypesNow.Load().names)
+func newDamageTypeTagTable(tags map[string][]string) tagTable[DamageTypeTagID, DamageType] {
+	state := damageTypesNow.Load()
+	members := namedTagIDs(tags, func(name string) (DamageType, bool) {
+		id, ok := state.ids[name]
+		return id, ok
+	})
 	damageTagMu.Lock()
 	defer damageTagMu.Unlock()
 	var extra []string
@@ -45,8 +32,7 @@ func newDamageTypeTagTable(tags map[string]map[string]bool) damageTypeTagLookup 
 	for _, name := range extra {
 		internDamageTag(name)
 	}
-	_, words, bits := newTagBits(damageTagNames, members, count)
-	return damageTypeTagLookup{defined: defined, words: words, count: count, bits: bits}
+	return newTagTable[DamageTypeTagID, DamageType](damageTagNames, members, len(state.names), false)
 }
 
 // DamageTypeTagOf binds a tag name at data and component decoding boundaries.
@@ -70,8 +56,7 @@ func internDamageTag(name string) DamageTypeTagID {
 }
 
 // InTag reports whether the damage type belongs to the tag.
-// vanilla: DamageSource.is, Holder.Reference.is
 func (d DamageType) InTag(tag DamageTypeTagID) bool {
 	tbl := &tagsNow.Load().damageTable
-	return d > 0 && int(d) < tbl.count && tag != noDamageTypeTag && tagBitSet(tbl.bits, tbl.words, int(d), uint16(tag))
+	return d > 0 && tbl.InTag(d, tag)
 }

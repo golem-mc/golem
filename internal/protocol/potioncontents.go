@@ -156,11 +156,6 @@ func (s ItemStack) OminousBottleAmplifier() (int32, bool) {
 	return 0, false
 }
 
-func (s ItemStack) OminousBottleAmplifierOf() int32 {
-	amplifier, _ := s.OminousBottleAmplifier()
-	return amplifier
-}
-
 // SetOminousBottleAmplifier lays minecraft:ominous_bottle_amplifier on the
 // stack.
 func (s *ItemStack) SetOminousBottleAmplifier(amplifier int32) {

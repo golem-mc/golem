@@ -51,22 +51,5 @@ func PotionTagMembers(tag string) ([]string, bool) {
 }
 
 func (lookup *TagLookup) PotionTagMembers(tag string) ([]string, bool) {
-	for _, r := range lookup.builtin {
-		if r.Registry != "minecraft:potion" {
-			continue
-		}
-		for _, t := range r.Tags {
-			if t.Name != tag {
-				continue
-			}
-			names := make([]string, 0, len(t.IDs))
-			for _, id := range t.IDs {
-				if name, ok := PotionName(id); ok {
-					names = append(names, name)
-				}
-			}
-			return names, true
-		}
-	}
-	return nil, false
+	return lookup.builtinTagMembers("minecraft:potion", tag, PotionName)
 }
