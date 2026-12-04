@@ -29,18 +29,21 @@ func TestBabyMountPassengerAttachments(t *testing.T) {
 			x, z := 6.5+2*float64(i), 6.5
 			c.ChatCommand(fmt.Sprintf(`summon %s %g 64 %g {Age:-24000,NoAI:1b,NoGravity:1b,Rotation:[0f,0f],Passengers:[{id:"minecraft:pig",NoAI:1b,NoGravity:1b}]}`, tc.mount, x, z))
 			servertest.AwaitSystemChatSaying(t, c, "commands.summon.success")
-			checkSeat := func(yaw int, seatX, seatZ float64) {
+			checkSeat := func(yaw int, scale, dx, dz float64) {
 				t.Helper()
 				servertest.RunTicks(t, srv, 1)
-				line := fmt.Sprintf("execute if entity @e[type=pig,x=%g,y=%g,z=%g,distance=..0.001]", seatX, 64+tc.height, seatZ)
+				line := fmt.Sprintf("execute at @e[type=%s,limit=1] positioned ~%g ~%g ~%g if entity @e[type=pig,distance=..0.001]", tc.mount, dx*scale, tc.height*scale, dz*scale)
 				if !runHolds(srv, line) {
-					t.Errorf("yaw %d: %s missed the pig", yaw, line)
+					t.Errorf("yaw %d at scale %g: %s missed the pig", yaw, scale, line)
 				}
 			}
-			checkSeat(0, x, z-tc.depth)
+			checkSeat(0, 1, 0, -tc.depth)
 			c.ChatCommand("rotate @e[type=" + tc.mount + ",limit=1] 90 0")
 			servertest.AwaitSystemChatSaying(t, c, "commands.rotate.success")
-			checkSeat(90, x+tc.depth, z)
+			checkSeat(90, 1, tc.depth, 0)
+			c.ChatCommand("attribute @e[type=" + tc.mount + ",limit=1] minecraft:scale base set 2")
+			servertest.AwaitSystemChatSaying(t, c, "commands.attribute.base_value.set.success")
+			checkSeat(90, 2, tc.depth, 0)
 		})
 	}
 }
