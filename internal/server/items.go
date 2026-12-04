@@ -1219,7 +1219,7 @@ type itemMeta struct {
 }
 
 func itemMetaOf(it *itemEntity) itemMeta {
-	return itemMeta{fire: it.item.FireFlag(), noGravity: it.item.NoGravity, frozen: int32(it.item.TicksFrozen), custom: it.custom, look: it.look, stack: &it.item.Stack}
+	return itemMeta{fire: it.item.FireFlag, noGravity: it.item.NoGravity, frozen: int32(it.item.TicksFrozen), custom: it.custom, look: it.look, stack: &it.item.Stack}
 }
 
 type itemMetaWalk uint8
@@ -1270,7 +1270,7 @@ func (m itemMeta) fields() metaFields {
 }
 
 func itemFireDelta(it *itemEntity) []byte {
-	if it.item.FireFlag() == it.sentFire && it.item.TicksFrozen == it.sentFrozen {
+	if it.item.FireFlag == it.sentFire && it.item.TicksFrozen == it.sentFrozen {
 		return nil
 	}
 	now := itemMetaOf(it)

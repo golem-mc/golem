@@ -19,11 +19,11 @@ func BenchmarkZombieOpen16Chunks(b *testing.B) {
 	from, to := Waypoint{0, 64, 0}, Waypoint{16, 64, 0}
 	for _, r := range []int32{16, 35} {
 		b.Run(fmt.Sprint(r), func(b *testing.B) {
-			if path, reached := findPath(w, foot, from, to, r, 0); !reached || len(path) != 16 {
+			if path, reached := (*MobPathScratch)(nil).findPath(w, foot, from, to, r, 0); !reached || len(path) != 16 {
 				b.Fatalf("path %v, reached=%v", path, reached)
 			}
 			for b.Loop() {
-				findPath(w, foot, from, to, r, 0)
+				(*MobPathScratch)(nil).findPath(w, foot, from, to, r, 0)
 			}
 		})
 	}

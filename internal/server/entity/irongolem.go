@@ -81,7 +81,7 @@ func (g *defendVillageGoal) CanStart(t *tickView) bool {
 		p := v.asTarget()
 		p.Invisible, p.Worn = v.hasEffect(mobEffectInvisibility), v.Worn
 		if !p.Huntable || m.alliedTo(&p) ||
-			!g.inBox(v.X, v.Y, v.Z, v.width(), v.height()) ||
+			!g.inBox(v.X, v.Y, v.Z, v.BbWidth(), v.BbHeight()) ||
 			m.distanceToPlayer(&p) > math.Max(64*visibilityPercent(m, &p), minVisibilityDistance) {
 			continue
 		}
@@ -91,7 +91,7 @@ func (g *defendVillageGoal) CanStart(t *tickView) bool {
 				target = p.EntityID
 			}
 		}
-		if target != 0 && rayClear(t.w, m.X, m.Y+m.eyeHeight(), m.Z, v.X, v.Y+v.eyeHeight(), v.Z) {
+		if target != 0 && rayClear(t.w, m.X, m.Y+m.EyeHeight(), m.Z, v.X, v.Y+v.EyeHeight(), v.Z) {
 			g.target = target
 			canStart = true
 		}
@@ -101,15 +101,15 @@ func (g *defendVillageGoal) CanStart(t *tickView) bool {
 
 func (g *defendVillageGoal) inBox(x, y, z, width, height float64) bool {
 	m := g.m
-	return boxesOverlap(m.X, m.Y-8, m.Z, m.width()+20, m.height()+16, x, y, z, width, height)
+	return boxesOverlap(m.X, m.Y-8, m.Z, m.BbWidth()+20, m.BbHeight()+16, x, y, z, width, height)
 }
 
 func (g *defendVillageGoal) playerInBox(p *Player) bool {
 	m := g.m
-	half := m.width()/2 + 10
+	half := m.BbWidth()/2 + 10
 	return p.X >= m.X-half && p.X < m.X+half &&
 		p.Z >= m.Z-half && p.Z < m.Z+half &&
-		p.Y >= m.Y-8 && p.Y < m.Y+m.height()+8
+		p.Y >= m.Y-8 && p.Y < m.Y+m.BbHeight()+8
 }
 
 func (g *defendVillageGoal) Start(*tickView) { g.m.setTargetBy(g.target, TargetByDefend) }
@@ -266,14 +266,14 @@ func (g *offerFlowerGoal) CanStart(t *tickView) bool {
 	best := math.Inf(1)
 	g.target = nil
 	for _, o := range t.others {
-		if !o.inTag(registry.EntityTypeTagIDCandidateForIronGolemGift) || !o.Alive() || !boxesOverlap(m.X, m.Y-2, m.Z, m.width()+12, m.height()+4, o.X, o.Y, o.Z, o.width(), o.height()) {
+		if !o.inTag(registry.EntityTypeTagIDCandidateForIronGolemGift) || !o.Alive() || !boxesOverlap(m.X, m.Y-2, m.Z, m.BbWidth()+12, m.BbHeight()+4, o.X, o.Y, o.Z, o.BbWidth(), o.BbHeight()) {
 			continue
 		}
 		p := o.asTarget()
 		p.Invisible, p.Worn = o.hasEffect(mobEffectInvisibility), o.Worn
 		reach := math.Max(6*visibilityPercent(m, &p), minVisibilityDistance)
 		d := Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z)
-		if d <= reach*reach && d < best && rayClear(t.w, m.X, m.Y+m.eyeHeight(), m.Z, o.X, o.Y+o.eyeHeight(), o.Z) {
+		if d <= reach*reach && d < best && rayClear(t.w, m.X, m.Y+m.EyeHeight(), m.Z, o.X, o.Y+o.EyeHeight(), o.Z) {
 			g.target, best = o, d
 		}
 	}
@@ -287,7 +287,7 @@ func (g *offerFlowerGoal) Start(t *tickView) {
 func (g *offerFlowerGoal) ShouldContinue(*tickView) bool { return g.left > 0 }
 func (g *offerFlowerGoal) Tick(*tickView) {
 	if g.target != nil {
-		g.m.lookAtPoint(g.target.X, g.target.Y+g.target.eyeHeight(), g.target.Z)
+		g.m.lookAtPoint(g.target.X, g.target.Y+g.target.EyeHeight(), g.target.Z)
 	}
 	g.left--
 }
@@ -297,7 +297,7 @@ func (g *offerFlowerGoal) Stop(t *tickView) {
 	g.target = nil
 	if g.left == 0 && target != nil && target.Alive() && target.inTag(registry.EntityTypeTagIDAcceptsIronGolemGift) &&
 		target.Antenna.Empty() &&
-		boxesOverlap(m.X, m.Y-2, m.Z, m.width()+12, m.height()+4, target.X, target.Y, target.Z, target.width(), target.height()) {
+		boxesOverlap(m.X, m.Y-2, m.Z, m.BbWidth()+12, m.BbHeight()+4, target.X, target.Y, target.Z, target.BbWidth(), target.BbHeight()) {
 		target.SetEquipment(protocol.EquipSaddle, protocol.ItemStack{ItemID: int32(registry.ItemPoppy), Count: 1})
 		target.SaddleDropChance = guaranteedDropChance
 	}

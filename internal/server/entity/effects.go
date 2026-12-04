@@ -83,7 +83,7 @@ func (m *Mob) effectsStep(events []MobEvent) []MobEvent {
 }
 
 func (m *Mob) applyEffectTick(in *effect.Instance, events *[]MobEvent) bool {
-	return applyLivingEffect(in, m.typeID(), m.Health, m.healthCap(), m.Absorption, m.heal, func(amount float64, typ registry.DamageType) { m.effectBite(events, typ, amount) })
+	return applyLivingEffect(in, m.TypeID(), m.Health, m.healthCap(), m.Absorption, m.heal, func(amount float64, typ registry.DamageType) { m.effectBite(events, typ, amount) })
 }
 
 func applyLivingEffect(in *effect.Instance, typ int32, health, cap, absorption float64, heal func(float64), hurt func(float64, registry.DamageType)) bool {
@@ -130,15 +130,13 @@ func (m *Mob) heal(amount float64) {
 	}
 }
 
-func (m *Mob) typeID() int32 {
+func (m *Mob) TypeID() int32 {
 	id, _ := m.typeIDOK()
 	return id
 }
 
-func (m *Mob) TypeID() int32 { return m.typeID() }
-
 func (m *Mob) AddEffect(in effect.Instance) (effect.Change, bool) {
-	if m.Type == TypeWither || m.Type == TypeEnderDragon || !rules.CanBeAffected(m.typeID(), in.ID) {
+	if m.Type == TypeWither || m.Type == TypeEnderDragon || !rules.CanBeAffected(m.TypeID(), in.ID) {
 		m.EffectCause = effect.CauseOther
 		return effect.Change{}, false
 	}

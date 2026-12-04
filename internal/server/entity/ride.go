@@ -87,7 +87,7 @@ func DismountMob(w rules.BoatWorld, vehicle, passenger *Mob) (ok bool) {
 	if !Dismount(vehicle, passenger) {
 		return false
 	}
-	dims := rules.PlayerDimensions{Width: passenger.width(), Height: passenger.height()}
+	dims := rules.PlayerDimensions{Width: passenger.BbWidth(), Height: passenger.BbHeight()}
 	p := DismountSpot(w, vehicle, passenger.Yaw, dims.Width, dims.Height, []rules.DismountPose{{Dims: dims}})
 	passenger.SetPos(p.X, p.Y, p.Z)
 	return true
@@ -104,7 +104,7 @@ func animalDismountSpot(w rules.BoatWorld, vehicle *Mob, poses []rules.DismountP
 
 func DismountSpot(w rules.BoatWorld, m *Mob, riderYaw float32, riderWidth, riderHeight float64, poses []rules.DismountPose) player.Position {
 	if m.Type == TypeHappyGhast {
-		return player.Position{X: m.X, Y: m.Y + m.height(), Z: m.Z}
+		return player.Position{X: m.X, Y: m.Y + m.BbHeight(), Z: m.Z}
 	}
 	if IsEquine(m.Type) {
 		return HorseDismountSpot(w, m, riderWidth, riderHeight)
@@ -115,7 +115,7 @@ func DismountSpot(w rules.BoatWorld, m *Mob, riderYaw float32, riderWidth, rider
 	if x, y, z, ok := animalDismountSpot(w, m, poses); ok {
 		return player.Position{X: x, Y: y, Z: z}
 	}
-	return player.Position{X: m.X, Y: m.Y + m.height(), Z: m.Z}
+	return player.Position{X: m.X, Y: m.Y + m.BbHeight(), Z: m.Z}
 }
 
 func PlayerDismountSpot(w rules.BoatWorld, m *Mob, riderYaw float32, riderWidth, riderHeight float64) player.Position {
@@ -189,7 +189,7 @@ func (m *Mob) AppendPassengerIDs(ids []int32) []int32 {
 }
 
 func riderSeat(vehicle, passenger *Mob) (x, y, z float64) {
-	ax, ay, az := riderVehiclePoint(passenger, vehicle.width())
+	ax, ay, az := riderVehiclePoint(passenger, vehicle.BbWidth())
 	index, animal := 0, false
 	if IsCamel(vehicle.Type) || vehicle.Type == TypeHappyGhast {
 		if index = slices.Index(vehicle.Passengers, passenger); index < 0 {
@@ -340,9 +340,9 @@ func vehiclePassengerPoint(m *Mob, index int, animal bool) (x, y, z float64) {
 		return p[0] * scale, p[1] * scale, p[2] * scale
 	}
 	if m.isCube() {
-		return 0, m.height() - 0.015625*float64(m.Size)*m.attrScale(), 0
+		return 0, m.BbHeight() - 0.015625*float64(m.Size)*m.attrScale(), 0
 	}
-	return 0, m.height(), 0
+	return 0, m.BbHeight(), 0
 }
 
 func (m *Mob) passengerAttachment(index int) [3]float64 {
@@ -414,7 +414,7 @@ func (m *Mob) averagePassengerAttachment() (offset [3]float64) {
 }
 
 func riderVehiclePoint(m *Mob, vehicleWidth float64) (x, y, z float64) {
-	if m.family() == TypeSpider && vehicleWidth <= m.width() {
+	if m.family() == TypeSpider && vehicleWidth <= m.BbWidth() {
 		if m.Type == TypeCaveSpider {
 			return 0, 0.21875 * m.attrScale(), 0
 		}
@@ -479,21 +479,21 @@ func (m *Mob) rollChickenJockey(dice Dice) {
 }
 
 func NearbyJockeyChicken(baby *Mob, herd []*Mob) *Mob {
-	minX := baby.X - baby.width()/2 - 5
-	maxX := baby.X + baby.width()/2 + 5
+	minX := baby.X - baby.BbWidth()/2 - 5
+	maxX := baby.X + baby.BbWidth()/2 + 5
 	minY := baby.Y - 3
-	maxY := baby.Y + baby.height() + 3
-	minZ := baby.Z - baby.width()/2 - 5
-	maxZ := baby.Z + baby.width()/2 + 5
+	maxY := baby.Y + baby.BbHeight() + 3
+	minZ := baby.Z - baby.BbWidth()/2 - 5
+	maxZ := baby.Z + baby.BbWidth()/2 + 5
 	for _, other := range herd {
 		if other == baby || other.Type != TypeChicken || !other.Alive() ||
 			len(other.Passengers) > 0 || other.RidesVehicle {
 			continue
 		}
-		hw := other.width() / 2
+		hw := other.BbWidth() / 2
 		if other.X+hw <= minX || other.X-hw >= maxX ||
 			other.Z+hw <= minZ || other.Z-hw >= maxZ ||
-			other.Y+other.height() <= minY || other.Y >= maxY {
+			other.Y+other.BbHeight() <= minY || other.Y >= maxY {
 			continue
 		}
 		return other

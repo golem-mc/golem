@@ -1667,7 +1667,7 @@ func (m *Mob) IsBaby() bool { return m.BabyAge < 0 && m.kind().babyable }
 
 func (m *Mob) SetAge(w World, age int) {
 	wasBaby := m.IsBaby()
-	oldWidth, oldHeight := m.width(), m.height()
+	oldWidth, oldHeight := m.BbWidth(), m.BbHeight()
 	m.SetMetadataBabyAge(age)
 	if wasBaby != m.IsBaby() {
 		m.ageBoundaryReached()
@@ -1698,7 +1698,7 @@ func (m *Mob) ageBoundaryReached() {
 }
 
 func (m *Mob) refreshDimensions(w World, oldWidth, oldHeight float64) {
-	newWidth, newHeight := m.width(), m.height()
+	newWidth, newHeight := m.BbWidth(), m.BbHeight()
 	if newWidth > 4 || newHeight > 4 {
 		return
 	}
@@ -1791,9 +1791,9 @@ func (m *Mob) forcedAgeStep(out []MobEvent) []MobEvent {
 		return out
 	}
 	if m.forcedAgeTimer%4 == 0 {
-		w := m.width()
+		w := m.BbWidth()
 		x := m.X + (2*m.Rand.Float64()-1)*w
-		y := m.Y + m.height()*m.Rand.Float64() + 0.5
+		y := m.Y + m.BbHeight()*m.Rand.Float64() + 0.5
 		z := m.Z + (2*m.Rand.Float64()-1)*w
 		out = append(out, MobEvent{Mob: m, Kind: MobSparkled, Status: protocol.ParticleHappyVillager, X: x, Y: y, Z: z})
 	}
@@ -1810,7 +1810,7 @@ func (m *Mob) ageLockStep(out []MobEvent) []MobEvent {
 		if m.AgeLocked {
 			particle, lift = protocol.ParticlePauseMobGrowth, 0.2
 		}
-		w, h := m.width(), m.height()
+		w, h := m.BbWidth(), m.BbHeight()
 		x := m.X + (2*m.Rand.Float64()-1)*w
 		y := m.Y + h*(2*m.Rand.Float64()-1)*0.2 + h + lift
 		z := m.Z + (2*m.Rand.Float64()-1)*w
@@ -2428,7 +2428,7 @@ func (m *Mob) SoundVolume() float32 {
 	return MobSoundVolume(m.Type)
 }
 
-func (m *Mob) width() float64 {
+func (m *Mob) BbWidth() float64 {
 	if m.dimsValid {
 		return m.bbWidth
 	}
@@ -2436,7 +2436,7 @@ func (m *Mob) width() float64 {
 	return width
 }
 
-func (m *Mob) height() float64 {
+func (m *Mob) BbHeight() float64 {
 	if m.dimsValid {
 		return m.bbHeight
 	}
@@ -2484,10 +2484,6 @@ func (m *Mob) scale() float64 {
 	return 1
 }
 
-func (m *Mob) BbWidth() float64 { return m.width() }
-
-func (m *Mob) BbHeight() float64 { return m.height() }
-
 func (m *Mob) poseHeight() float64 {
 	if m.wardenUnderground() {
 		return 1
@@ -2507,9 +2503,7 @@ func (m *Mob) poseHeight() float64 {
 	return m.kind().height * m.scale() * m.poseScale()
 }
 
-func (m *Mob) Pace() float64 { return m.pace() }
-
-func (m *Mob) pace() float64 {
+func (m *Mob) Pace() float64 {
 	var speed, mapValue float64
 	mapPaced := m.attrs != nil && m.attrPaced()
 	if mapPaced {
@@ -2546,7 +2540,7 @@ func (m *Mob) pace() float64 {
 }
 
 func (m *Mob) pathSpeed() float64 {
-	speed := m.pace() * m.nav.speedFactor
+	speed := m.Pace() * m.nav.speedFactor
 	if m.Type == TypeTurtle {
 		speed = m.turtleMoveSpeed(speed)
 	}
@@ -2565,9 +2559,7 @@ func (m *Mob) stepHeight() float64 {
 
 func (m *Mob) Hostile() bool { return m.kind().hostile && m.Type != TypeCamelHusk }
 
-func (m *Mob) eyeHeight() float64 { return m.poseEyeHeight() * m.attrScale() }
-
-func (m *Mob) EyeHeight() float64 { return m.eyeHeight() }
+func (m *Mob) EyeHeight() float64 { return m.poseEyeHeight() * m.attrScale() }
 
 func (m *Mob) poseEyeHeight() float64 {
 	if IsCamel(m.Type) && m.CamelSitting() {
@@ -2592,8 +2584,8 @@ func (m *Mob) BlastBox() (minX, minY, minZ, maxX, maxY, maxZ float64) {
 	if m.Type == TypeShulker {
 		return m.shulkerBox().Corners()
 	}
-	hw := m.width() / 2
-	return m.X - hw, m.Y, m.Z - hw, m.X + hw, m.Y + m.height(), m.Z + hw
+	hw := m.BbWidth() / 2
+	return m.X - hw, m.Y, m.Z - hw, m.X + hw, m.Y + m.BbHeight(), m.Z + hw
 }
 
 func (m *Mob) BlastBoxHits(minX, minY, minZ, maxX, maxY, maxZ float64) bool {
@@ -2601,15 +2593,15 @@ func (m *Mob) BlastBoxHits(minX, minY, minZ, maxX, maxY, maxZ float64) bool {
 		bMinX, bMinY, bMinZ, bMaxX, bMaxY, bMaxZ := m.shulkerBox().Corners()
 		return minX < bMaxX && maxX > bMinX && minY < bMaxY && maxY > bMinY && minZ < bMaxZ && maxZ > bMinZ
 	}
-	hw := m.width() / 2
+	hw := m.BbWidth() / 2
 	if !(minX < m.X+hw && maxX > m.X-hw && minZ < m.Z+hw && maxZ > m.Z-hw) {
 		return false
 	}
-	return minY < m.Y+m.height() && maxY > m.Y
+	return minY < m.Y+m.BbHeight() && maxY > m.Y
 }
 
 func (m *Mob) EyePosition() (x, y, z float64) {
-	return m.X, m.Y + m.eyeHeight(), m.Z
+	return m.X, m.Y + m.EyeHeight(), m.Z
 }
 
 func (m *Mob) armoured(amount float64) float64 {
@@ -2675,7 +2667,7 @@ func (m *Mob) afterProtection(amount float64, damageType registry.DamageType) fl
 	if amount <= 0 || rules.ProtectionBypassed(damageType) {
 		return amount
 	}
-	ctx := &rules.EnchContext{DamageType: damageType, Direct: true, Victim: m.typeID()}
+	ctx := &rules.EnchContext{DamageType: damageType, Direct: true, Victim: m.TypeID()}
 	if protection := rules.DamageProtection(m.enchPieces(), ctx, nil); protection > 0 {
 		amount = rules.DamageAfterEnchantmentProtection(amount, protection)
 	}
@@ -2924,7 +2916,7 @@ func (m *Mob) nearestPlayerMatching(t *tickView, within float64, seen bool, acce
 		if accept != nil && !accept(p) {
 			continue
 		}
-		d := Dist2(m.X, m.Y+m.height()*0.85, m.Z, p.X, p.Y, p.Z)
+		d := Dist2(m.X, m.Y+m.BbHeight()*0.85, m.Z, p.X, p.Y, p.Z)
 		if d >= best || !m.noticesPlayer(t, p, within, seen) {
 			continue
 		}
@@ -3274,14 +3266,12 @@ func (m *Mob) noteLastDamage(damageType registry.DamageType) {
 	m.rollInfested()
 }
 
-func (m *Mob) lastDamageSource() registry.DamageType {
+func (m *Mob) LastDamageType() registry.DamageType {
 	if m.Age-m.lastDamageStamp > lastDamageExpiry {
 		return 0
 	}
 	return m.lastDamageType
 }
-
-func (m *Mob) LastDamageType() registry.DamageType { return m.lastDamageSource() }
 
 func (m *Mob) HurtByMob(amount float64, source *Mob) bool {
 	return m.HurtByMobOwned(amount, source, 0).Accepted
@@ -3634,7 +3624,7 @@ func (m *Mob) stepOnBlock(w World, events []MobEvent) []MobEvent {
 	if !m.OnGround {
 		return events
 	}
-	x, y, z, state := rules.OnPosCell(w, m.X, m.Y, m.Z, m.width()/2)
+	x, y, z, state := rules.OnPosCell(w, m.X, m.Y, m.Z, m.BbWidth()/2)
 	livingHotFloorContact(state, m.SteppingCarefully(), m.enchPieces, func(amount float64, typ registry.DamageType) {
 		events = m.burnBite(amount, typ, events)
 	})
@@ -3707,7 +3697,7 @@ func (m *Mob) wallStep(w World, events []MobEvent) []MobEvent {
 	if m.Type == TypeVex {
 		return events
 	}
-	if !rules.EyesInWall(w, m.X, m.Y, m.Z, m.width(), m.eyeHeight()) {
+	if !rules.EyesInWall(w, m.X, m.Y, m.Z, m.BbWidth(), m.EyeHeight()) {
 		return events
 	}
 	if hurt := m.plainHurt(1, rules.DamageTypeInWall, false); hurt.BodyHurt {
@@ -3788,7 +3778,7 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 	if ageableAnimal(m.Type) || m.Type == TypeVillager || m.Type == TypeSulfurCube {
 		switch {
 		case m.BabyAge < 0 && !m.AgeLocked && m.Type != TypeSkeletonHorse && m.Type != TypeZombieHorse:
-			oldWidth, oldHeight := m.width(), m.height()
+			oldWidth, oldHeight := m.BbWidth(), m.BbHeight()
 			m.SetMetadataBabyAge(m.BabyAge + 1)
 			if m.BabyAge == 0 {
 				m.ageBoundaryReached()
@@ -3865,7 +3855,7 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 			return m.converted(append(events, tick.events...), into)
 		}
 	}
-	if m.hasAnger() {
+	if m.HasAnger() {
 		m.angerStep(tick)
 	}
 	if m.Type == TypeZombifiedPiglin {

@@ -163,7 +163,7 @@ func (m *Mob) breezeLongJumpTick(t *tickView) {
 		m.SetMetadataBreezePose(protocol.PoseStanding)
 		b.noFriction = false
 		b.jumpCooldown = 10
-		if m.lastDamageSource() != 0 {
+		if m.LastDamageType() != 0 {
 			b.jumpCooldown = 2
 		}
 		b.shoot = 100
@@ -315,7 +315,7 @@ func (m *Mob) breezeNotices(t *tickView, p *Player) bool {
 		return m.noticesPlayer(t, p, m.followRange(), true)
 	}
 	o := t.mobByID(p.EntityID)
-	return o != nil && m.distanceToPlayer(p) <= m.followRange() && m.seesPoint(t.w, o.X, o.Y+o.eyeHeight(), o.Z)
+	return o != nil && m.distanceToPlayer(p) <= m.followRange() && m.seesPoint(t.w, o.X, o.Y+o.EyeHeight(), o.Z)
 }
 
 func (m *Mob) breezeTarget(t *tickView) *Player {
@@ -368,7 +368,7 @@ func (m *Mob) breezeSound(t *tickView, sound registry.Sound, volume float32) {
 }
 
 func (m *Mob) breezeFire(t *tickView, p *Player) {
-	y := m.Y + m.height()/2 + 0.3
+	y := m.Y + m.BbHeight()/2 + 0.3
 	fraction := 0.3
 	if p.Passenger {
 		fraction = 0.8

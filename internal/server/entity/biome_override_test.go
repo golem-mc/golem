@@ -60,10 +60,10 @@ func TestApplyPackBiomeSpawnsOverridesListsCostsAndProbability(t *testing.T) {
 		registry.BiomePlains: ov,
 	})
 
-	if got := spawnListFor(CategoryMonster, registry.BiomePlains); len(got) != 0 {
+	if got := currentBiomeSpawns().lists[CategoryMonster][registry.BiomePlains].entries; len(got) != 0 {
 		t.Errorf("plains monster list = %+v, want empty", got)
 	}
-	if got, want := spawnListFor(CategoryCreature, registry.BiomePlains), []spawnData{{registry.EntityTypeCow, 10, 2, 2}}; !slices.Equal(got, want) {
+	if got, want := currentBiomeSpawns().lists[CategoryCreature][registry.BiomePlains].entries, []spawnData{{registry.EntityTypeCow, 10, 2, 2}}; !slices.Equal(got, want) {
 		t.Errorf("plains creature list = %+v, want %+v", got, want)
 	}
 	if !HasSpawnCost(registry.EntityTypeCow) {
@@ -82,7 +82,7 @@ func TestApplyPackBiomeSpawnsOverridesListsCostsAndProbability(t *testing.T) {
 	}
 
 	ApplyPackBiomeSpawns(nil)
-	if len(spawnListFor(CategoryMonster, registry.BiomePlains)) == 0 {
+	if len(currentBiomeSpawns().lists[CategoryMonster][registry.BiomePlains].entries) == 0 {
 		t.Error("plains monster list still empty after clear")
 	}
 	if HasSpawnCost(registry.EntityTypeCow) {

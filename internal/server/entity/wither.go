@@ -226,7 +226,7 @@ func (m *Mob) witherStep(t *tickView) {
 	if w.invul > 0 {
 		m.SetMetadataWitherInvul(w.invul - 1)
 		if w.invul <= 0 {
-			t.events = append(t.events, MobEvent{Mob: m, Kind: MobWitherExploded, X: m.X, Y: m.Y + m.eyeHeight(), Z: m.Z,
+			t.events = append(t.events, MobEvent{Mob: m, Kind: MobWitherExploded, X: m.X, Y: m.Y + m.EyeHeight(), Z: m.Z,
 				Radius: witherBlastPower})
 		}
 		if m.Age%witherHealEvery == 0 {
@@ -250,7 +250,7 @@ func (m *Mob) witherStep(t *tickView) {
 		w.destroyTicks--
 		if w.destroyTicks == 0 && t.w.BoolRule(world.RuleMobGriefing) {
 			t.events = append(t.events, MobEvent{Mob: m, Kind: MobWitherSmashed, X: m.X, Y: m.Y, Z: m.Z,
-				Radius: math.Floor(m.width()/2 + 1), Amount: int(math.Floor(m.height()))})
+				Radius: math.Floor(m.BbWidth()/2 + 1), Amount: int(math.Floor(m.BbHeight()))})
 		}
 	}
 	if m.Age%witherRestHealEvery == 0 {
@@ -298,7 +298,7 @@ func (m *Mob) witherSideHead(t *tickView, i int) {
 	for j := range t.players {
 		p := &t.players[j]
 		if !p.Huntable || math.Abs(p.X-m.X) > witherHeadReachXZ+0.3 || math.Abs(p.Z-m.Z) > witherHeadReachXZ+0.3 ||
-			p.Y > m.Y+m.height()+witherHeadReachY || p.Y+p.height() < m.Y-witherHeadReachY {
+			p.Y > m.Y+m.BbHeight()+witherHeadReachY || p.Y+p.height() < m.Y-witherHeadReachY {
 			continue
 		}
 		if m.alliedTo(p) {
@@ -318,7 +318,7 @@ func (m *Mob) witherSideHead(t *tickView, i int) {
 			!reach.Crosses(o.mobBox()) {
 			continue
 		}
-		if Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z) <= witherSideRange*witherSideRange && m.seesPoint(t.w, o.X, o.Y+o.eyeHeight(), o.Z) {
+		if Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z) <= witherSideRange*witherSideRange && m.seesPoint(t.w, o.X, o.Y+o.EyeHeight(), o.Z) {
 			p := o.asTarget()
 			near = append(near, &p)
 		}

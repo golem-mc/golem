@@ -42,7 +42,7 @@ func TestAPathRunsThroughDoorsOnlyAsTheBodyAllows(t *testing.T) {
 		w := doorWall(t, tc.name, tc.open)
 		f := strideOf(t, 0.6, 1.95)
 		f.openDoors = tc.opens
-		path, found := findPath(w, f, Waypoint{2, 64, 0}, Waypoint{8, 64, 0}, 8, 0)
+		path, found := (*MobPathScratch)(nil).findPath(w, f, Waypoint{2, 64, 0}, Waypoint{8, 64, 0}, 8, 0)
 		reached := found && len(path) > 0 && path[len(path)-1] == (Waypoint{8, 64, 0})
 		if reached != tc.want {
 			t.Errorf("%s open=%v opensDoors=%v: reached=%v, want %v", tc.name, tc.open, tc.opens, reached, tc.want)

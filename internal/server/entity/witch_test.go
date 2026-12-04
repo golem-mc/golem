@@ -106,7 +106,7 @@ func TestABurningWitchDrinksFireResistance(t *testing.T) {
 	if got := potionNameOf(t, m); got != "minecraft:fire_resistance" {
 		t.Fatalf("drank %s, want fire resistance", got)
 	}
-	if pace := m.pace(); pace != 0 {
+	if pace := m.Pace(); pace != 0 {
 		t.Errorf("a drinking witch walks at %v, want the drinking modifier to stop it", pace)
 	}
 	for range witchDrinkTicks + 2 {
@@ -118,7 +118,7 @@ func TestABurningWitchDrinksFireResistance(t *testing.T) {
 	if !m.hasEffect(mobEffectFireResistance) {
 		t.Error("the witch has no fire resistance after drinking it")
 	}
-	if pace := m.pace(); pace != 0.25 {
+	if pace := m.Pace(); pace != 0.25 {
 		t.Errorf("the pace after drinking = %v, want 0.25 again", pace)
 	}
 }

@@ -37,7 +37,7 @@ func (m *Mob) flapStep(w World, seated bool, fromX, fromY, fromZ float64, events
 	dx, dy, dz := m.X-fromX, m.Y-fromY, m.Z-fromZ
 	f.flyDist += float32(math.Sqrt(dx*dx+dy*dy+dz*dz) * stepDistScale)
 	flapped := m.isFlapping()
-	if flapped && rules.IsAir(m.supportingState(w, m.width()/2)) {
+	if flapped && rules.IsAir(m.supportingState(w, m.BbWidth()/2)) {
 		events = append(events, MobEvent{Mob: m, Kind: MobFlapped})
 		switch m.Type {
 		case TypeParrot:

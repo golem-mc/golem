@@ -229,6 +229,6 @@ func (g *sulfurSearchGoal) Tick(*tickView) {
 	it := m.sulfur.wanted
 	m.Yaw = turnToward(m.Yaw, float32(yawToward(it.X-m.X, it.Z-m.Z)), 10)
 	m.HeadYaw = m.Yaw
-	m.Pitch = turnToward(m.Pitch, float32(pitchToward(it.X-m.X, it.Y+itemEyeHeight-m.Y-m.eyeHeight(), it.Z-m.Z)), 10)
+	m.Pitch = turnToward(m.Pitch, float32(pitchToward(it.X-m.X, it.Y+itemEyeHeight-m.Y-m.EyeHeight(), it.Z-m.Z)), 10)
 	m.cube.yRot, m.cube.aggressive = m.Yaw, true
 }

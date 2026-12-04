@@ -90,7 +90,7 @@ func (g *rideGoal) Tick(t *tickView) {
 		veh = t.mobByID(r.ride)
 	}
 	if veh == nil || !veh.Alive() || !veh.IsBaby() || Dist2(m.X, m.Y, m.Z, veh.X, veh.Y, veh.Z) >= piglinRideReach*piglinRideReach ||
-		m.lastDamageSource() != 0 || veh.lastDamageSource() != 0 {
+		m.LastDamageType() != 0 || veh.LastDamageType() != 0 {
 		m.getOffMount(t)
 		r.ride, r.rideLeft = 0, 0
 		return

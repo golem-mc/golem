@@ -17,7 +17,7 @@ func (m *Mob) RollExperience(killer rules.LootKiller) int {
 	if len(killer.CreditedPieces) == 0 {
 		return xp
 	}
-	ctx := rules.EnchContext{DamageType: m.lastDamageSource(), Victim: m.typeID(), Attacker: int32(registry.EntityTypePlayer), DirectAttacker: -1}
+	ctx := rules.EnchContext{DamageType: m.LastDamageType(), Victim: m.TypeID(), Attacker: int32(registry.EntityTypePlayer), DirectAttacker: -1}
 	return rules.MobExperience(killer.CreditedPieces, &ctx, m.Rand, xp)
 }
 
@@ -120,7 +120,7 @@ func (m *Mob) RollDrops(killer rules.LootKiller, level rules.LootLevel) []protoc
 	}
 	ctx := rules.LootContext{
 		KilledByPlayer: m.PlayerKillCredit(),
-		DamageType:     m.lastDamageSource(),
+		DamageType:     m.LastDamageType(),
 		This:           m.LootEntity(),
 		Level:          level,
 	}
@@ -155,7 +155,7 @@ func (m *Mob) RollDrops(killer rules.LootKiller, level rules.LootLevel) []protoc
 	if attacker.Type != "" {
 		ctx.Attacker = attacker
 		ctx.DirectAttacker = attacker
-		if direct := projectileOf(m.lastDamageSource(), killer.AttackerType); direct != "" {
+		if direct := projectileOf(m.LastDamageType(), killer.AttackerType); direct != "" {
 			ctx.DirectAttacker, ctx.Indirect = rules.LootEntity{Type: direct}, true
 		} else if player && !killer.Melee {
 			ctx.DirectAttacker, ctx.Indirect = rules.LootEntity{Type: "minecraft:arrow"}, true
@@ -288,7 +288,7 @@ func (m *Mob) takePreservedEquipment(shouldDrop func(int, protocol.ItemStack) bo
 
 func (m *Mob) rollEquipment(killer rules.LootKiller, attacker int32) []protocol.ItemStack {
 	var drops []protocol.ItemStack
-	ctx := rules.EnchContext{DamageType: m.lastDamageSource(), Victim: m.typeID(), Attacker: attacker, DirectAttacker: -1}
+	ctx := rules.EnchContext{DamageType: m.LastDamageType(), Victim: m.TypeID(), Attacker: attacker, DirectAttacker: -1}
 	victimPieces := m.enchPieces()
 	for _, held := range m.equipment() {
 		if held.chance == 0 {

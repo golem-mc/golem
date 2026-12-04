@@ -67,12 +67,6 @@ func (m *Mob) SetBeeMemory(in BeeMemory) {
 	}
 }
 
-func (m *Mob) SetBeeHive(x, y, z int32) {
-	m.bee.mem.hive, m.bee.mem.hasHive = [3]int32{x, y, z}, true
-}
-
-func (m *Mob) SetBeeStayOut(ticks int) { m.bee.mem.stayOut = ticks }
-
 func (m *Mob) beeCloserThan(p [3]int32, d float64) bool {
 	c := cellAt(m.X, m.Y, m.Z)
 	dx, dy, dz := float64(c.X-p[0]), float64(c.Y-p[1]), float64(c.Z-p[2])

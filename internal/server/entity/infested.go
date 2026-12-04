@@ -22,7 +22,7 @@ func (m *Mob) rollInfested() {
 	for range rules.InfestedCount(r) {
 		vx, vy, vz := rules.InfestedLaunch(r, lx, ly, lz)
 		m.queued = append(m.queued, MobEvent{Mob: m, Kind: MobInfestedRelease,
-			X: m.X, Y: m.Y + m.height()/2, Z: m.Z, VX: vx, VY: vy, VZ: vz})
+			X: m.X, Y: m.Y + m.BbHeight()/2, Z: m.Z, VX: vx, VY: vy, VZ: vz})
 	}
 }
 

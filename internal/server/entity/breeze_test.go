@@ -37,7 +37,7 @@ func TestBreezeChargesFifteenTicksThenRecoversAndCoolsDown(t *testing.T) {
 			if tick != 15 {
 				t.Fatalf("shot at tick %d, want 15", tick)
 			}
-			if ev.Y != m.Y+m.height()/2+0.3 {
+			if ev.Y != m.Y+m.BbHeight()/2+0.3 {
 				t.Errorf("firing y=%v", ev.Y)
 			}
 			if speed := math.Sqrt(ev.VX*ev.VX + ev.VY*ev.VY + ev.VZ*ev.VZ); speed < 0.6 || speed > 0.8 {
@@ -159,7 +159,7 @@ func TestBreezeDropsUnseenTargetsAndRejectsCreativeSpectatorAndAllies(t *testing
 
 func TestBreezeAttributesSoundsPathMalusesAndTrialSpawning(t *testing.T) {
 	m, view := breezeScene(t)
-	if m.Health != 30 || m.pace() != float64(float32(0.63)) || m.eyeHeight() != 1.3452 || m.RollExperience(rules.LootKiller{}) != 10 {
+	if m.Health != 30 || m.Pace() != float64(float32(0.63)) || m.EyeHeight() != 1.3452 || m.RollExperience(rules.LootKiller{}) != 10 {
 		t.Fatal("incorrect breeze attributes")
 	}
 	if s := m.Sounds().Ambient.Name(); s != "minecraft:entity.breeze.idle_ground" {

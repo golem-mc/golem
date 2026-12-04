@@ -109,7 +109,7 @@ func TestSpawnCountsAllMatchesPerCategory(t *testing.T) {
 		entity.CategoryUndergroundWater: entity.UndergroundWaterKind,
 		entity.CategoryWaterCreature:    entity.WaterCreatureKind,
 		entity.CategoryWaterAmbient:     entity.WaterAmbientKind,
-		entity.CategoryAmbient:          entity.AmbientKind,
+		entity.CategoryAmbient:          func(t entity.MobType) bool { return t == entity.TypeBat },
 	}
 	for category, kind := range kinds {
 		want := &entity.SpawnCounts{PerPlayer: map[int32]int{}}

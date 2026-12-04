@@ -353,12 +353,6 @@ type SpawnBodies struct {
 	built bool
 }
 
-func NewSpawnBodies(bodies []SpawnBody) *SpawnBodies {
-	b := &SpawnBodies{}
-	b.Reset(func(dst []SpawnBody) []SpawnBody { return append(dst, bodies...) })
-	return b
-}
-
 func (b *SpawnBodies) Reset(build func(dst []SpawnBody) []SpawnBody) {
 	b.Build, b.built = build, false
 	b.list = b.list[:0]
@@ -490,14 +484,6 @@ func (p SpawnPotential) EnergyChange(x, y, z int32, charge float64) float64 {
 	return charge * sum
 }
 
-func pickSpawnData(w SpawnWorld, rng *rand.Rand, x, y, z int32, category SpawnCategory) *spawnData {
-	biome := w.Biome(x, y, z)
-	if category == CategoryWaterAmbient && biome.InTag(registry.BiomeTagIDReduceWaterAmbientSpawns) && rng.Float32() < 0.98 {
-		return nil
-	}
-	return pickFromList(spawnListAt(w, x, y, z, category, biome), GoDice{rng})
-}
-
 var fortressEnemies = []spawnData{
 	{TypeBlaze, 10, 2, 3},
 	{TypeZombifiedPiglin, 5, 4, 4},
@@ -508,22 +494,6 @@ var fortressEnemies = []spawnData{
 
 type fortressWorld interface {
 	FortressAt(x, y, z int32) (inBounds, inPiece bool)
-}
-
-func spawnListAt(w SpawnWorld, x, y, z int32, category SpawnCategory, biome registry.Biome) []spawnData {
-	c := naturalSpawnContext{w: w}
-	return c.listAt(x, y, z, category, biome).entries
-}
-
-func spawnListFor(category SpawnCategory, biome registry.Biome) []spawnData {
-	if biome < 0 || biome >= registry.BiomeCount {
-		return nil
-	}
-	return currentBiomeSpawns().lists[category][biome].entries
-}
-
-func canSpawnMobAt(w SpawnWorld, x, y, z int32, category SpawnCategory, data *spawnData) bool {
-	return slices.Contains(spawnListAt(w, x, y, z, category, w.Biome(x, y, z)), *data)
 }
 
 func pickFromList(list []spawnData, rng Dice) *spawnData {
@@ -595,8 +565,6 @@ func AxolotlKind(t MobType) bool { return t == TypeAxolotl }
 func UndergroundWaterKind(t MobType) bool { return t == TypeGlowSquid }
 
 func WaterAmbientKind(t MobType) bool { return FishKind(t) }
-
-func AmbientKind(t MobType) bool { return kindOf(t).ambient }
 
 func SpawnCategoryOf(t MobType) (SpawnCategory, bool) {
 	c := t.Category()
@@ -848,12 +816,6 @@ func localCapOpen(players []SpawnPlayer, pos ChunkPos, counts *SpawnCounts, cate
 	return false
 }
 
-func spawnCategoryForChunk(w SpawnWorld, spawn spawnPoint, rng *rand.Rand, pos ChunkPos,
-	players []SpawnPlayer, bodies *SpawnBodies, potential *SpawnPotential, counts *SpawnCounts, category SpawnCategory, sink func(SpawnRequest)) {
-	c := naturalSpawnContext{w: w}
-	c.spawnCategoryForChunk(spawn, rng, pos, players, bodies, potential, counts, category, sink)
-}
-
 func (c *naturalSpawnContext) spawnCategoryForChunk(spawn spawnPoint, rng *rand.Rand, pos ChunkPos,
 	players []SpawnPlayer, bodies *SpawnBodies, potential *SpawnPotential, counts *SpawnCounts, category SpawnCategory, sink func(SpawnRequest)) {
 	w := c.w
@@ -887,12 +849,6 @@ func (c *naturalSpawnContext) spawnCategoryForChunk(spawn spawnPoint, rng *rand.
 		c.preparePlayers(pos, players)
 	}
 	c.spawnCategoryForPosition(spawn, rng, pos, int32(y), bx, bz, players, bodies, potential, counts, category, sink)
-}
-
-func spawnCategoryForPosition(w SpawnWorld, spawn spawnPoint, rng *rand.Rand, pos ChunkPos, y int32, bx, bz int32,
-	players []SpawnPlayer, bodies *SpawnBodies, potential *SpawnPotential, counts *SpawnCounts, category SpawnCategory, sink func(SpawnRequest)) {
-	c := naturalSpawnContext{w: w}
-	c.spawnCategoryForPosition(spawn, rng, pos, y, bx, bz, players, bodies, potential, counts, category, sink)
 }
 
 func (c *naturalSpawnContext) spawnCategoryForPosition(spawn spawnPoint, rng *rand.Rand, pos ChunkPos, y int32, bx, bz int32,
@@ -1056,10 +1012,6 @@ func chunkInBorder(w World, cx, cz int32) bool {
 }
 
 func ChunkInBorder(w World, pos ChunkPos) bool { return chunkInBorder(w, pos.X, pos.Z) }
-
-func validSpawnPositionForType(w SpawnWorld, rng *rand.Rand, t MobType, x, y, z int32, distToPlayerSq float64, category SpawnCategory) bool {
-	return validSpawnPositionAt(w, GoDice{rng}, t, float64(x)+0.5, float64(y), float64(z)+0.5, distToPlayerSq, category)
-}
 
 func validSpawnPositionAt(w SpawnWorld, rng Dice, t MobType, x, y, z float64, distToPlayerSq float64, category SpawnCategory) bool {
 	if far := despawnDistanceOf(t); !canSpawnFarFromPlayer(t) && distToPlayerSq > far*far {
@@ -1235,10 +1187,6 @@ func seesSkyForSpawn(w SpawnWorld, t MobType, x, y, z int32) bool {
 		return w.SkyLightAt(x, y, z) >= 15
 	}
 	return true
-}
-
-func validPositionForMob(w SpawnWorld, t MobType, x, y, z int32, distToPlayerSq float64, bodies *SpawnBodies) bool {
-	return validPositionAt(w, t, float64(x)+0.5, float64(y), float64(z)+0.5, distToPlayerSq, bodies)
 }
 
 type undarkenedWorld struct{ SpawnWorld }

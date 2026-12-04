@@ -26,7 +26,9 @@ func BenchmarkDistantLoot(b *testing.B) {
 			}
 			b.ReportAllocs()
 			for b.Loop() {
-				if takes := mobs.TakeLoot(items); len(takes) != 0 {
+				var scratch BoxGrid
+				grid := mobs.PrepareLootGrid(items, &scratch, true)
+				if takes := mobs.TakeLootWithPreparedGrid(items, grid); len(takes) != 0 {
 					b.Fatalf("distant loot yielded %d takes, want zero", len(takes))
 				}
 			}
@@ -44,7 +46,7 @@ func BenchmarkPillagerLootPickup(b *testing.B) {
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		mobs.TakeLoot(items)
+		mobs.TakeLootWithPreparedGrid(items, nil)
 	}
 }
 

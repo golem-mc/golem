@@ -271,9 +271,9 @@ func (m *Mob) flyFollowPath() {
 	}
 	o.nav.navTick++
 	node := o.nav.path[0]
-	reach := m.width() / 2
-	if m.width() <= 0.75 {
-		reach = 0.75 - m.width()/2
+	reach := m.BbWidth() / 2
+	if m.BbWidth() <= 0.75 {
+		reach = 0.75 - m.BbWidth()/2
 	}
 	if math.Abs(o.X-(float64(node.X)+0.5)) < reach && math.Abs(o.Z-(float64(node.Z)+0.5)) < reach &&
 		math.Abs(o.Y-float64(node.Y)) < flyNodeAbove {

@@ -330,7 +330,7 @@ func (g *zoglinTargetGoal) CanStart(t *tickView) bool {
 			continue
 		}
 		if d := Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z); d <= follow*follow && d < best &&
-			rayClear(t.w, m.X, m.Y+m.eyeHeight(), m.Z, o.X, o.Y+o.eyeHeight(), o.Z) {
+			rayClear(t.w, m.X, m.Y+m.EyeHeight(), m.Z, o.X, o.Y+o.EyeHeight(), o.Z) {
 			best, id = d, o.ID
 		}
 	}

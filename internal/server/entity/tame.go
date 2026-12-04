@@ -171,7 +171,7 @@ func (g *followOwnerGoal) Tick(t *tickView) {
 	if !far {
 		dx, dz := owner.X-g.m.X, owner.Z-g.m.Z
 		g.m.HeadYaw = float32(yawToward(dx, dz))
-		g.m.Pitch = float32(pitchToward(dx, owner.Y+owner.eyeHeight()-(g.m.Y+g.m.height()*0.85), dz))
+		g.m.Pitch = float32(pitchToward(dx, owner.Y+owner.eyeHeight()-(g.m.Y+g.m.BbHeight()*0.85), dz))
 	}
 	if g.recalc--; g.recalc > 0 {
 		return
@@ -191,7 +191,7 @@ func (g *followOwnerGoal) Stop(*tickView) {
 
 func (m *Mob) teleportAround(w World, owner *Player) {
 	ox, oy, oz := int32(math.Floor(owner.X)), int32(math.Floor(owner.Y)), int32(math.Floor(owner.Z))
-	foot := footprintOf(m.width(), m.height())
+	foot := footprintOf(m.BbWidth(), m.BbHeight())
 	for range 10 {
 		xd := m.Rand.Intn(7) - 3
 		zd := m.Rand.Intn(7) - 3

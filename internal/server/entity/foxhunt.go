@@ -144,7 +144,7 @@ func (m *Mob) foxPrey(t *tickView) *Mob {
 func (m *Mob) lookAtMob(o *Mob) {
 	dx, dz := o.X-m.X, o.Z-m.Z
 	m.HeadYaw = turnToward(m.HeadYaw, float32(yawToward(dx, dz)), headTurnSpeed)
-	m.Pitch = turnToward(m.Pitch, float32(pitchToward(dx, (o.Y+o.eyeHeight())-(m.Y+m.eyeHeight()), dz)), headTurnSpeed)
+	m.Pitch = turnToward(m.Pitch, float32(pitchToward(dx, (o.Y+o.EyeHeight())-(m.Y+m.EyeHeight()), dz)), headTurnSpeed)
 }
 
 type foxGuard struct {

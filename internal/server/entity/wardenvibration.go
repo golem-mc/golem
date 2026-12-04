@@ -58,7 +58,7 @@ func (m *Mob) WardenOfferVibration(w World, event registry.GameEvent, x, y, z fl
 			return false
 		}
 	}
-	ear := m.Y + m.eyeHeight()
+	ear := m.Y + m.EyeHeight()
 	dx, dy, dz := x-m.X, y-ear, z-m.Z
 	distance := math.Sqrt(dx*dx + dy*dy + dz*dz)
 	if distance > wardenVibrationRadius || world.VibrationOccluded(w, x, y, z, m.X, ear, m.Z) {
@@ -118,7 +118,7 @@ func (m *Mob) wardenVibrationTick(t *tickView) {
 			progress = 1 - float64(s.vibrateTicks)/float64(full)
 		}
 		x := s.vibration.x + progress*(m.X-s.vibration.x)
-		y := s.vibration.y + progress*(m.Y+m.eyeHeight()-s.vibration.y)
+		y := s.vibration.y + progress*(m.Y+m.EyeHeight()-s.vibration.y)
 		z := s.vibration.z + progress*(m.Z-s.vibration.z)
 		m.queueWardenVibration(t, x, y, z, s.vibrateTicks)
 	}

@@ -33,13 +33,11 @@ func (m *Mob) angerFor() int {
 	return angerMinTicks + m.Rand.Intn(angerMaxTicks-angerMinTicks+1)
 }
 
-func (m *Mob) Angry() bool { return m.hasAnger() && m.anger.ticks > 0 }
+func (m *Mob) Angry() bool { return m.HasAnger() && m.anger.ticks > 0 }
 
-func (m *Mob) hasAnger() bool {
+func (m *Mob) HasAnger() bool {
 	return m.Type == TypeEnderman || m.Type == TypeZombifiedPiglin || m.Type == TypePolarBear || m.Type == TypeWolf || m.Type == TypeBee || m.Type == TypeIronGolem
 }
-
-func (m *Mob) HasAnger() bool { return m.hasAnger() }
 
 func (m *Mob) Anger() (ticks int, target uuid.UUID, hasTarget bool) {
 	a := &m.anger
@@ -55,7 +53,7 @@ func (m *Mob) SetAnger(ticks int, target uuid.UUID, hasTarget bool) {
 }
 
 func (m *Mob) AngerEndTime() int64 {
-	if !m.hasAnger() || m.anger.ticks <= 0 {
+	if !m.HasAnger() || m.anger.ticks <= 0 {
 		return -1
 	}
 	return m.GameTime + int64(m.anger.ticks)

@@ -122,7 +122,7 @@ func (g *witchAttackGoal) tick(t *tickView, interval int, shoot func(*tickView, 
 	if dx != 0 || dz != 0 {
 		m.HeadYaw = turnToward(m.HeadYaw, float32(yawToward(dx, dz)), headTurnSpeed)
 	}
-	m.Pitch = turnToward(m.Pitch, float32(pitchToward(dx, witchEye(p)-(m.Y+m.eyeHeight()), dz)), headTurnSpeed)
+	m.Pitch = turnToward(m.Pitch, float32(pitchToward(dx, witchEye(p)-(m.Y+m.EyeHeight()), dz)), headTurnSpeed)
 
 	g.attackTime--
 	if g.attackTime == 0 {
@@ -173,7 +173,7 @@ func (m *Mob) witchThrow(t *tickView, p *Player) {
 	vx, vy, vz := ShootVelocity(xd, yd+dist*witchAimLiftPerDist, zd, float64(float32(power)), witchInaccuracy, m.Rand)
 	t.events = append(t.events, MobEvent{
 		Mob: m, Kind: MobThrewPotion, Potion: potion,
-		X: m.X, Y: m.Y + m.eyeHeight() - ThrownSpawnBelow, Z: m.Z,
+		X: m.X, Y: m.Y + m.EyeHeight() - ThrownSpawnBelow, Z: m.Z,
 		VX: vx, VY: vy, VZ: vz,
 		Pitch: float32(0.8 + m.Rand.Float64()*0.4),
 	})
@@ -207,7 +207,7 @@ func (m *Mob) witchStep(w World, players []Player, others []*Mob, events []MobEv
 
 func (m *Mob) witchPickPotion(t *tickView) string {
 	roll := func() float32 { return float32(m.Rand.Float64()) }
-	fireDamage := m.lastDamageSource() != 0 && m.lastDamageSource().InTag(registry.DamageTypeTagIDIsFire)
+	fireDamage := m.LastDamageType() != 0 && m.LastDamageType().InTag(registry.DamageTypeTagIDIsFire)
 	switch {
 	case roll() < 0.15 && m.waterFluid.eyesIn && !m.hasEffect(mobEffectWaterBreathing):
 		return "minecraft:water_breathing"

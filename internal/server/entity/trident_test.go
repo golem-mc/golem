@@ -52,7 +52,7 @@ func TestATridentHitDealsItsEight(t *testing.T) {
 
 func TestATridentBouncesOffAndNeverHitsAgain(t *testing.T) {
 	w := newTestWorld()
-	body := PlayerTarget(7, 1.5, 63, 0, false)
+	body := SizedPlayerTarget(7, 1.5, 63, 0, PlayerWidth, PlayerHeight, playerEyeHeight, false)
 	a := newTestTrident(0)
 
 	var events []ArrowEvent
@@ -118,7 +118,7 @@ func TestALoyalTridentReturnsToItsOwner(t *testing.T) {
 		t.Fatal("a trident stuck five ticks has its blow marked dealt already")
 	}
 
-	owner := PlayerTarget(7, -4, 63, 0, false)
+	owner := SizedPlayerTarget(7, -4, 63, 0, PlayerWidth, PlayerHeight, playerEyeHeight, false)
 	ownerX := (owner.MinX + owner.MaxX) / 2
 	returns := 0
 	start := math.Abs(a.X - ownerX)

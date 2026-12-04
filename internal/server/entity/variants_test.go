@@ -7,17 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-func diceFor(t *testing.T, w SpawnWorld, x, y, z int32) int64 {
-	t.Helper()
-	for seed := int64(1); seed < 10000; seed++ {
-		if validSpawnPositionForType(w, rand.New(rand.NewSource(seed)), TypeZombie, x, y, z, 100, CategoryMonster) {
-			return seed
-		}
-	}
-	t.Fatal("no dice stand a zombie up here")
-	return 0
-}
-
 func TestAZombieVillagersDataComesFromItsBiome(t *testing.T) {
 	professions := map[string]bool{}
 	for seed := int64(1); seed <= 2000; seed++ {

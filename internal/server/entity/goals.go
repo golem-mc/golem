@@ -601,7 +601,7 @@ func (g *panicGoal) CanStart(t *tickView) bool {
 	if g.babyCauses != 0 && g.m.IsBaby() {
 		causes = g.babyCauses
 	}
-	if src := g.m.lastDamageSource(); src == 0 || !src.InTag(causes) {
+	if src := g.m.LastDamageType(); src == 0 || !src.InTag(causes) {
 		return false
 	}
 	if g.brain {
@@ -720,7 +720,7 @@ func animalPanicWater(w World, m *Mob) (Waypoint, bool) {
 	if blockExtent(w.BlockAt(feet.X, feet.Y, feet.Z)) != 0 {
 		return Waypoint{}, false
 	}
-	return closestWater(w, feet, panicWaterRange, panicWaterRise, math.Ceil(m.width()) == 2)
+	return closestWater(w, feet, panicWaterRange, panicWaterRise, math.Ceil(m.BbWidth()) == 2)
 }
 
 func closestWater(w World, from Waypoint, xz, upOrDown int32, pool bool) (Waypoint, bool) {
@@ -788,7 +788,7 @@ func defaultRandomPos(w World, m *Mob, xzSpread, ySpread int) (Waypoint, bool) {
 }
 
 func randomNavigablePos(w World, m *Mob, xzSpread, ySpread int, swimming bool) (Waypoint, bool) {
-	foot := footprintOf(m.width(), m.height())
+	foot := footprintOf(m.BbWidth(), m.BbHeight())
 	m.setFireMaluses(&foot)
 	return randomPosTries(w, m, func() (Waypoint, bool) {
 		spot := randomDirection(m, xzSpread, ySpread)
@@ -853,7 +853,7 @@ func isStableDestination(w World, m *Mob, spot Waypoint) bool {
 }
 
 func resolveStrollSpot(w World, m *Mob, spot Waypoint) (Waypoint, bool) {
-	foot := footprintOf(m.width(), m.height())
+	foot := footprintOf(m.BbWidth(), m.BbHeight())
 	foot.amphibious = m.Type == TypeDrowned
 	m.setFireMaluses(&foot)
 	return walkableNear(w, foot, float64(spot.X)+0.5, float64(spot.Y), float64(spot.Z)+0.5)
@@ -870,7 +870,7 @@ func hasMalus(w World, m *Mob, spot Waypoint) bool {
 	if m.Type == TypeTurtle && t == pathDoorOpen {
 		return true
 	}
-	foot := footprintOf(m.width(), m.height())
+	foot := footprintOf(m.BbWidth(), m.BbHeight())
 	m.setFireMaluses(&foot)
 	return foot.malusOfType(t) != 0
 }
@@ -1023,7 +1023,7 @@ func (g *breedGoal) Tick(t *tickView) {
 	dx, dz := p.X-g.m.X, p.Z-g.m.Z
 	g.m.HeadYaw = turnToward(g.m.HeadYaw, float32(yawToward(dx, dz)), breedHeadTurn)
 	g.m.Pitch = turnToward(g.m.Pitch,
-		float32(pitchToward(dx, (p.Y+p.eyeHeight())-(g.m.Y+g.m.eyeHeight()), dz)), breedPitchTurn)
+		float32(pitchToward(dx, (p.Y+p.EyeHeight())-(g.m.Y+g.m.EyeHeight()), dz)), breedPitchTurn)
 	g.m.seekTo(t.w, p.X, p.Y, p.Z, g.pace(), navReach)
 	g.loveTime++
 	wait, _ := g.timing()
@@ -1105,8 +1105,8 @@ func (g *followParentGoal) CanStart(t *tickView) bool {
 			}
 			if !boxesOverlap(
 				g.m.X, g.m.Y-followScanRise, g.m.Z,
-				g.m.width()+2*scan, g.m.height()+2*followScanRise,
-				o.X, o.Y, o.Z, o.width(), o.height()) {
+				g.m.BbWidth()+2*scan, g.m.BbHeight()+2*followScanRise,
+				o.X, o.Y, o.Z, o.BbWidth(), o.BbHeight()) {
 				continue
 			}
 			if d := Dist2(g.m.X, g.m.Y, g.m.Z, o.X, o.Y, o.Z); d <= best {
@@ -1326,7 +1326,7 @@ func (g *temptGoal) Tick(t *tickView) {
 		}
 	}
 	g.m.HeadYaw = float32(yawToward(dx, dz))
-	g.m.Pitch = float32(pitchToward(dx, p.Y+p.eyeHeight()-(g.m.Y+g.m.height()*0.85), dz))
+	g.m.Pitch = float32(pitchToward(dx, p.Y+p.eyeHeight()-(g.m.Y+g.m.BbHeight()*0.85), dz))
 	stop := g.stopDistance()
 	if Dist2(g.m.X, g.m.Y, g.m.Z, p.X, p.Y, p.Z) < stop*stop {
 		g.m.stopSeeking()
@@ -1434,7 +1434,7 @@ func (m *Mob) ate(w World) {
 }
 
 func (m *Mob) ageUp(w World, ticks int) {
-	oldWidth, oldHeight := m.width(), m.height()
+	oldWidth, oldHeight := m.BbWidth(), m.BbHeight()
 	m.SetMetadataBabyAge(min(0, m.BabyAge+ticks))
 	if m.BabyAge == 0 {
 		m.SetMetadataBabyAge(m.forcedAge)
@@ -1621,7 +1621,7 @@ func (g *randomLookAround) ShouldContinue(*tickView) bool {
 
 func (g *randomLookAround) Tick(*tickView) {
 	g.remains--
-	g.m.lookAtDefault(g.m.X+g.relX, g.m.Y+g.m.eyeHeight(), g.m.Z+g.relZ)
+	g.m.lookAtDefault(g.m.X+g.relX, g.m.Y+g.m.EyeHeight(), g.m.Z+g.relZ)
 }
 
 func (g *randomLookAround) Stop(*tickView) {}

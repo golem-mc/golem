@@ -31,8 +31,8 @@ func (g *holdGroundGoal) shout(t *tickView, fn func(*Mob)) {
 	for _, o := range t.others {
 		if o == m || !o.Alive() || !isRaiderType(o.Type) ||
 			Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z) > holdGroundShout*holdGroundShout ||
-			!boxesOverlap(m.X, m.Y-holdGroundShout, m.Z, m.width()+2*holdGroundShout, m.height()+2*holdGroundShout,
-				o.X, o.Y, o.Z, o.width(), o.height()) {
+			!boxesOverlap(m.X, m.Y-holdGroundShout, m.Z, m.BbWidth()+2*holdGroundShout, m.BbHeight()+2*holdGroundShout,
+				o.X, o.Y, o.Z, o.BbWidth(), o.BbHeight()) {
 			continue
 		}
 		fn(o)
@@ -66,7 +66,7 @@ func (g *holdGroundGoal) Tick(t *tickView) {
 	if Dist2(m.X, m.Y, m.Z, p.X, p.Y, p.Z) > holdGroundRadius2 {
 		dx, dz := p.X-m.X, p.Z-m.Z
 		m.HeadYaw = float32(yawToward(dx, dz))
-		m.Pitch = float32(pitchToward(dx, p.Y+p.eyeHeight()-(m.Y+m.eyeHeight()), dz))
+		m.Pitch = float32(pitchToward(dx, p.Y+p.eyeHeight()-(m.Y+m.EyeHeight()), dz))
 		if m.Rand.Intn(50) == 0 && !m.Silent {
 			t.events = append(t.events, MobEvent{Mob: m, Kind: MobMoaned})
 		}

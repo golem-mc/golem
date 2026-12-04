@@ -106,7 +106,7 @@ func (m *Mob) drownedMoveStep(t *tickView) {
 	}
 	dy /= d
 	m.Yaw = turnToward(m.Yaw, float32(yawToward(dx, dz)), 90)
-	m.swimSpeed += (m.pace()*meleePace - m.swimSpeed) * 0.125
+	m.swimSpeed += (m.Pace()*meleePace - m.swimSpeed) * 0.125
 	m.VX += m.swimSpeed * dx * 0.005
 	m.VY += m.swimSpeed * dy * 0.1
 	m.VZ += m.swimSpeed * dz * 0.005

@@ -91,10 +91,10 @@ func (g *nautilusChargeGoal) Tick(t *tickView) {
 		m.Pitch = float32(pitchToward(p.X-m.X, p.Y-m.Y, p.Z-m.Z))
 	}
 	hit := func(p Player, width, height float64) bool {
-		if math.Abs(p.X-m.X) >= (width+m.width())/2 || math.Abs(p.Z-m.Z) >= (width+m.width())/2 || p.Y >= m.Y+m.height() || p.Y+height <= m.Y || p.EntityID == m.ID || slices.Contains(m.PassengerIDs(), p.EntityID) || !g.valid(t, &p) {
+		if math.Abs(p.X-m.X) >= (width+m.BbWidth())/2 || math.Abs(p.Z-m.Z) >= (width+m.BbWidth())/2 || p.Y >= m.Y+m.BbHeight() || p.Y+height <= m.Y || p.EntityID == m.ID || slices.Contains(m.PassengerIDs(), p.EntityID) || !g.valid(t, &p) {
 			return false
 		}
-		force := (math.Max(0.2, math.Min(2, g.speed()*m.pace())) + 0.25*float64(m.effectLevel(mobEffectSpeed)-m.effectLevel(mobEffectSlowness))) * 2
+		force := (math.Max(0.2, math.Min(2, g.speed()*m.Pace())) + 0.25*float64(m.effectLevel(mobEffectSpeed)-m.effectLevel(mobEffectSlowness))) * 2
 		t.events = append(t.events, MobEvent{Mob: m, Kind: MobAttackedPlayer, Player: p, Damage: m.attackDamage(), Ram: true, RamYaw: float64(m.Yaw), RamPush: force})
 		m.VX, m.VZ = m.VX*0.6, m.VZ*0.6
 		m.nautilus.chargeCooldown = 80
@@ -107,7 +107,7 @@ func (g *nautilusChargeGoal) Tick(t *tickView) {
 		}
 	}
 	for _, o := range t.others {
-		if hit(o.asTarget(), o.width(), o.height()) {
+		if hit(o.asTarget(), o.BbWidth(), o.BbHeight()) {
 			return
 		}
 	}

@@ -46,7 +46,7 @@ func BenchmarkPotentSulfurGeysers(b *testing.B) {
 	for i := range 64 {
 		x, z := 2.5+float64(i%8)*3, 2.5+float64(i/8)*3
 		hook := entity.NewBobber(s.nextEntity(), x, float64(y)+1.5, z, 0, 0, 0, int64(i), 0, 0)
-		hook.SetFallDistance(10)
+		hook.FallDistance = 10
 		s.registerBobber(newBobberEntity(hook, w, uuid.Nil))
 		s.SpawnFireworkAtAngle(x, float64(y)+1.5, z, 0, 0, 0, 1<<20)
 		s.SpawnEyeEntity(x, float64(y)+1.5, z, 0, 0, 0)

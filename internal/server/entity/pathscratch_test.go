@@ -29,7 +29,7 @@ func BenchmarkZombieNear(b *testing.B) {
 	for _, d := range []int32{1, 3, 4, 5, 8} {
 		b.Run(fmt.Sprint(d), func(b *testing.B) {
 			for b.Loop() {
-				findPath(w, foot, Waypoint{0, 60, 0}, Waypoint{d, 60, 0}, 35, 0)
+				(*MobPathScratch)(nil).findPath(w, foot, Waypoint{0, 60, 0}, Waypoint{d, 60, 0}, 35, 0)
 			}
 		})
 	}
@@ -42,7 +42,7 @@ func BenchmarkZombieDetour(b *testing.B) {
 	wall(w, stone, 10, -40, 40, 30, 31, 60)
 	foot := footprintOf(0.6, 1.95)
 	for b.Loop() {
-		findPath(w, foot, Waypoint{0, 60, 0}, Waypoint{20, 60, 0}, 35, 0)
+		(*MobPathScratch)(nil).findPath(w, foot, Waypoint{0, 60, 0}, Waypoint{20, 60, 0}, 35, 0)
 	}
 }
 
@@ -54,7 +54,7 @@ func BenchmarkZombieOpen16(b *testing.B) {
 	for _, r := range []int32{16, 35} {
 		b.Run(fmt.Sprint(r), func(b *testing.B) {
 			for b.Loop() {
-				findPath(w, foot, Waypoint{0, 60, 0}, Waypoint{16, 60, 0}, r, 0)
+				(*MobPathScratch)(nil).findPath(w, foot, Waypoint{0, 60, 0}, Waypoint{16, 60, 0}, r, 0)
 			}
 		})
 	}
@@ -97,7 +97,7 @@ func TestPathGeometryMatchesPrimitivesAcrossBoundsAndReuse(t *testing.T) {
 						for _, dz := range []int32{-r - 1, -r, 0, r, r + 1} {
 							c := Waypoint{from.X + dx, from.Y + dy, from.Z + dz}
 							for range 2 {
-								if got, want := e.floor(c), floorAt(w, f, c); got != want {
+								if got, want := e.floorCell(c, e.geometry(c)), floorAt(w, f, c); got != want {
 									t.Fatalf("range=%d cell=%v floor=%v want=%v", r, c, got, want)
 								}
 								if got, want := e.floorFrom(c), floorAt(w, f, c); got != want {

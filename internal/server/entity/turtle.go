@@ -531,7 +531,7 @@ func posTowards(w World, m *Mob, xzSpread, ySpread int, target [2]float64, maxAn
 }
 
 func posTowardsWalkable(w World, m *Mob, xzSpread, ySpread int, target [2]float64, maxAngle float64) (Waypoint, bool) {
-	foot := footprintOf(m.width(), m.height())
+	foot := footprintOf(m.BbWidth(), m.BbHeight())
 	return posTowardsWhere(w, m, xzSpread, ySpread, target, maxAngle, func(spot Waypoint) bool {
 		return walkableAt(w, foot, spot.X, spot.Y, spot.Z)
 	})

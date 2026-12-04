@@ -172,7 +172,7 @@ func itemTagAs(ent *itemEntity, id string) *nbt.OrderedCompound {
 	tag := orderedEntityBaseTag(id,
 		it.X, it.Y-entity.ItemHalfSize, it.Z,
 		it.VX, it.VY, it.VZ,
-		ent.look.yaw, ent.look.pitch, ent.uuid, it.OnGround, ent.portal.Cooldown, max(it.FireTicks(), restingFire), it.InvulnerableTime)
+		ent.look.yaw, ent.look.pitch, ent.uuid, it.OnGround, ent.portal.Cooldown, max(it.FireTicks, restingFire), it.InvulnerableTime)
 	putEntityOptions(tag, ent.custom, ent.look.silent, it.NoGravity, ent.look, ent.tags)
 	putTicksFrozen(tag, it.TicksFrozen)
 	tag.Set("Invulnerable", boolTag(it.Invulnerable))
@@ -269,7 +269,7 @@ func orbTagAs(ent *orbEntity, id string) *nbt.OrderedCompound {
 	o := ent.orb
 	tag := orderedEntityBaseTag(id,
 		o.X, o.Y, o.Z, o.VX, o.VY, o.VZ,
-		ent.look.yaw, ent.look.pitch, ent.uuid, o.OnGround, ent.portal.Cooldown, o.FireTicks(), 0)
+		ent.look.yaw, ent.look.pitch, ent.uuid, o.OnGround, ent.portal.Cooldown, o.FireTicks, 0)
 	putEntityOptions(tag, ent.custom, ent.look.silent, o.NoGravity, ent.look, ent.tags)
 	putTicksFrozen(tag, o.TicksFrozen)
 	tag.Set("Invulnerable", boolTag(ent.look.invulnerable))
@@ -472,7 +472,7 @@ func bobberTagAs(ent *bobberEntity, id string) *nbt.OrderedCompound {
 		h.X, h.Y, h.Z, h.VX, h.VY, h.VZ,
 		h.Yaw, h.Pitch, ent.uuid, false, 0, restingFire, 0)
 	putEntityOptions(tag, ent.custom, false, false, entityLook{}, ent.tags)
-	tag.Set("fall_distance", nbt.Double(h.FallDistance()))
+	tag.Set("fall_distance", nbt.Double(h.FallDistance))
 	return tag
 }
 
@@ -565,7 +565,7 @@ func applyItemTag(it *itemEntity, compound nbt.Compound) {
 	}
 	it.item.NoGravity = nbt.BoolField(compound, "NoGravity")
 	it.item.TicksFrozen = ticksFrozenOfTag(compound)
-	it.item.SetFire(fireOfTag(compound))
+	it.item.FireTicks = fireOfTag(compound)
 	it.portal.Cooldown = portalCooldownOf(compound)
 	it.tags.Reset(tagsOfTag(compound))
 	it.custom = customNameOfTag(compound)
@@ -783,7 +783,7 @@ func applyOrbTag(it *orbEntity, compound nbt.Compound) {
 	}
 	o.NoGravity = nbt.BoolField(compound, "NoGravity")
 	o.TicksFrozen = ticksFrozenOfTag(compound)
-	o.SetFire(fireOfTag(compound))
+	o.FireTicks = fireOfTag(compound)
 	o.Invulnerable = it.look.invulnerable
 	it.portal.Cooldown = portalCooldownOf(compound)
 	it.tags.Reset(tagsOfTag(compound))

@@ -154,7 +154,7 @@ func (g *crossbowAttackGoal) Tick(t *tickView) {
 		m.HeadYaw = turnToward(m.HeadYaw, float32(yawToward(dx, dz)), headTurnSpeed)
 	}
 	m.Pitch = turnToward(m.Pitch,
-		float32(pitchToward(dx, p.Y+p.eyeHeight()-(m.Y+m.eyeHeight()), dz)), headTurnSpeed)
+		float32(pitchToward(dx, p.Y+p.eyeHeight()-(m.Y+m.EyeHeight()), dz)), headTurnSpeed)
 
 	g.stepCrossbow(t, p, sees, !needsToMove)
 }
@@ -348,7 +348,7 @@ func rotateAxis(vx, vy, vz, theta, ax, ay, az float64) (float64, float64, float6
 }
 
 func (m *Mob) crossbowEnchContext(w World) *rules.EnchContext {
-	return &rules.EnchContext{Victim: m.typeID(), Attacker: -1, DirectAttacker: -1, Rand: m.Rand,
+	return &rules.EnchContext{Victim: m.TypeID(), Attacker: -1, DirectAttacker: -1, Rand: m.Rand,
 		User:       rules.EnchUser{Riding: m.RidesVehicle, InWater: m.InWater()},
 		Thundering: w.IsThundering(),
 		CanSeeSky:  m.seesSkyAbove(w),

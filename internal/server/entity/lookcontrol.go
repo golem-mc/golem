@@ -105,7 +105,7 @@ func (m *Mob) lookControlTick(lookHeld bool) {
 		if math.Abs(dz) > 1e-5 || math.Abs(dx) > 1e-5 {
 			m.HeadYaw = turnToward(m.HeadYaw, float32(yawToward(dx, dz)), float64(l.yawSpeed))
 		}
-		dy := l.y - (m.Y + m.eyeHeight())
+		dy := l.y - (m.Y + m.EyeHeight())
 		if math.Abs(dy) > 1e-5 || math.Abs(dx) > 1e-5 || math.Abs(dz) > 1e-5 {
 			m.Pitch = turnToward(m.Pitch, float32(pitchToward(dx, dy, dz)), float64(l.pitchMax))
 		}
@@ -142,7 +142,7 @@ func (m *Mob) smoothSwimLookTick(lookHeld bool, center float32) {
 		if math.Abs(dz) > 1e-5 || math.Abs(dx) > 1e-5 {
 			m.HeadYaw = turnToward(m.HeadYaw, float32(yawToward(dx, dz))+20, float64(l.yawSpeed))
 		}
-		dy := l.y - (m.Y + m.eyeHeight())
+		dy := l.y - (m.Y + m.EyeHeight())
 		if math.Abs(dy) > 1e-5 || math.Abs(dx) > 1e-5 || math.Abs(dz) > 1e-5 {
 			m.Pitch = turnToward(m.Pitch, float32(pitchToward(dx, dy, dz))+10, float64(l.pitchMax))
 		}

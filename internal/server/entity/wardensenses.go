@@ -32,10 +32,10 @@ func (m *Mob) wardenSensesTick(t *tickView) {
 	}
 	s.sensorDelay, s.nearest = 20, 0
 	best, player := math.Inf(1), false
-	hw0, r := m.width()/2, m.followRange()
+	hw0, r := m.BbWidth()/2, m.followRange()
 	inBox := func(x, y, z, width, height float64) bool {
 		hw := hw0 + width/2
-		return math.Abs(x-m.X) < hw+r && math.Abs(z-m.Z) < hw+r && y+height > m.Y-r && y < m.Y+m.height()+r
+		return math.Abs(x-m.X) < hw+r && math.Abs(z-m.Z) < hw+r && y+height > m.Y-r && y < m.Y+m.BbHeight()+r
 	}
 	pick := func(s wardenSuspect, p Player) {
 		d := Dist2(m.X, m.Y, m.Z, p.X, p.Y, p.Z)
@@ -57,7 +57,7 @@ func (m *Mob) wardenSensesTick(t *tickView) {
 		if o.Type == TypeWarden {
 			continue
 		}
-		if !inBox(o.X, o.Y, o.Z, o.width(), o.height()) {
+		if !inBox(o.X, o.Y, o.Z, o.BbWidth(), o.BbHeight()) {
 			continue
 		}
 		if s, p, ok := m.wardenCheckMob(t, o); ok {

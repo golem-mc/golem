@@ -35,7 +35,7 @@ func TestMobSightClipsPartialShapes(t *testing.T) {
 					t.Errorf("rayClear(reverse=%v) = %v, want %v", reverse, got, tc.clear)
 				}
 				m := NewMob(TypeZombie, 1, from[0], from[1], from[2], 1)
-				m.Y -= m.eyeHeight()
+				m.Y -= m.EyeHeight()
 				if got := m.seesPoint(w, to[0], to[1], to[2]); got != tc.clear {
 					t.Errorf("seesPoint(reverse=%v) = %v, want %v", reverse, got, tc.clear)
 				}

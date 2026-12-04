@@ -77,7 +77,7 @@ func (g *caravanGoal) CanStart(t *tickView) bool {
 	later := func(d, best float64, o, cur *Mob) bool {
 		return d < best || d == best && (ordered || o.pushIdx > cur.pushIdx)
 	}
-	width, height := m.width(), m.height()
+	width, height := m.BbWidth(), m.BbHeight()
 	window := NewSectionWindow(m.X-width/2-llamaCaravanScanXZ, m.X+width/2+llamaCaravanScanXZ,
 		m.Y-llamaCaravanScanY, m.Y+height+llamaCaravanScanY,
 		m.Z-width/2-llamaCaravanScanXZ, m.Z+width/2+llamaCaravanScanXZ)
@@ -89,7 +89,7 @@ func (g *caravanGoal) CanStart(t *tickView) bool {
 		if !window.holds(o) {
 			continue
 		}
-		if !boxesOverlap(m.X, m.Y-llamaCaravanScanY, m.Z, scanW, scanH, o.X, o.Y, o.Z, o.width(), o.height()) {
+		if !boxesOverlap(m.X, m.Y-llamaCaravanScanY, m.Z, scanW, scanH, o.X, o.Y, o.Z, o.BbWidth(), o.BbHeight()) {
 			continue
 		}
 		d := Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z)

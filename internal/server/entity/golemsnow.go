@@ -12,7 +12,7 @@ func (m *Mob) WaterSensitiveStep(w World, events []MobEvent) []MobEvent {
 	if m.Dead || !m.kind().waterSensitive {
 		return events
 	}
-	if m.InWater() || rules.RainsOnBody(w, m.X, m.Y, m.Z, m.Y+m.height()) {
+	if m.InWater() || rules.RainsOnBody(w, m.X, m.Y, m.Z, m.Y+m.BbHeight()) {
 		events = m.bite(rules.DamageTypeDrown, events)
 	}
 	return events
@@ -76,7 +76,7 @@ const (
 
 func (m *Mob) throwSnowball(t *tickView, p *Player, _ float64) {
 	_, eye := p.targetBody(t)
-	y := m.Y + m.eyeHeight() - snowballStartDrop
+	y := m.Y + m.EyeHeight() - snowballStartDrop
 	dx, dz := p.X-m.X, p.Z-m.Z
 	dy := p.Y + eye - snowballEyeDrop + math.Sqrt(dx*dx+dz*dz)*snowballLift - y
 	vx, vy, vz := ShootVelocity(dx, dy, dz, snowballPower, snowballInaccuracy, m.Rand)

@@ -60,7 +60,7 @@ func (g *spearUseGoal) Tick(t *tickView) {
 	}
 	dx, dz := p.X-m.X, p.Z-m.Z
 	m.Yaw = turnToward(m.Yaw, float32(yawToward(dx, dz)), 30)
-	m.Pitch = turnToward(m.Pitch, float32(pitchToward(dx, p.Y+p.eyeHeight()-(m.Y+m.eyeHeight()), dz)), 30)
+	m.Pitch = turnToward(m.Pitch, float32(pitchToward(dx, p.Y+p.eyeHeight()-(m.Y+m.EyeHeight()), dz)), 30)
 	m.lookAt(p.X, p.Y+p.eyeHeight(), p.Z, 30, 30)
 	k := registry.StackKineticWeapon(m.MainHand)
 	if g.engage < 0 {

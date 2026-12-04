@@ -6,7 +6,7 @@ import (
 )
 
 func (m *Mob) lightDependentMagicValue(w World) float64 {
-	return cellLightDependentMagicValue(w, m.cell().X, int32(math.Floor(m.Y+m.eyeHeight())), m.cell().Z)
+	return cellLightDependentMagicValue(w, m.cell().X, int32(math.Floor(m.Y+m.EyeHeight())), m.cell().Z)
 }
 
 func cellLightDependentMagicValue(w World, x, y, z int32) float64 {

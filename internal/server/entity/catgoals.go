@@ -150,9 +150,9 @@ func (g *catRelaxOnOwnerGoal) crowded(t *tickView) bool {
 		if o == g.m || o.Type != TypeCat || !o.Lying && !o.RelaxStateOne {
 			continue
 		}
-		hw := o.width() / 2
+		hw := o.BbWidth() / 2
 		if o.X+hw > float64(g.goal.X-inflate) && o.X-hw < float64(g.goal.X+1+inflate) &&
-			o.Y+o.height() > float64(g.goal.Y-inflate) && o.Y < float64(g.goal.Y+1+inflate) &&
+			o.Y+o.BbHeight() > float64(g.goal.Y-inflate) && o.Y < float64(g.goal.Y+1+inflate) &&
 			o.Z+hw > float64(g.goal.Z-inflate) && o.Z-hw < float64(g.goal.Z+1+inflate) {
 			return true
 		}
@@ -253,7 +253,7 @@ func (g *felineAttackGoal) Tick(t *tickView) {
 		return
 	}
 	m.HeadYaw = turnToward(m.HeadYaw, float32(yawToward(p.X-m.X, p.Z-m.Z)), 30)
-	reach := m.width() * 2 * (m.width() * 2)
+	reach := m.BbWidth() * 2 * (m.BbWidth() * 2)
 	d := Dist2(m.X, m.Y, m.Z, p.X, p.Y, p.Z)
 	pace := felineWalkPace
 	switch {

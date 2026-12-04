@@ -196,7 +196,7 @@ func mobByID(others []*Mob, id int32) *Mob {
 }
 
 func (o *Mob) asTarget() Player {
-	return Player{X: o.X, Y: o.Y, Z: o.Z, Width: o.width(), Height: o.height(), EntityID: o.ID, Huntable: !o.Invulnerable && !o.PlayingDead(), Team: o.Team}
+	return Player{X: o.X, Y: o.Y, Z: o.Z, Width: o.BbWidth(), Height: o.BbHeight(), EntityID: o.ID, Huntable: !o.Invulnerable && !o.PlayingDead(), Team: o.Team}
 }
 
 type nearestTargetGoal struct {
@@ -358,7 +358,7 @@ func alertReaches(m, o *Mob) bool {
 	follow := m.followRange()
 	return boxesOverlap(
 		m.X+0.5, m.Y-alertRangeY, m.Z+0.5, 2*follow+1, 2*alertRangeY+1,
-		o.X, o.Y, o.Z, o.width(), o.height())
+		o.X, o.Y, o.Z, o.BbWidth(), o.BbHeight())
 }
 
 func (g *hurtByGoal) ShouldContinue(t *tickView) bool {
@@ -391,7 +391,7 @@ func (m *Mob) nearestHuntable(t *tickView, accept func(*tickView, *Player) bool,
 		if mustSee && !m.seesTarget(w, p) {
 			continue
 		}
-		rank := Dist2(p.X, p.Y, p.Z, m.X, m.Y+m.eyeHeight(), m.Z)
+		rank := Dist2(p.X, p.Y, p.Z, m.X, m.Y+m.EyeHeight(), m.Z)
 		if nearest == nil || rank < best {
 			best, nearest = rank, p
 		}
@@ -486,7 +486,7 @@ func (m *Mob) BlowEnchantments(victimType int32, damage float64, bind func(*rule
 	if len(m.MainHand.Enchantments) == 0 {
 		return damage, rules.AttackKnockback(base, false)
 	}
-	self := m.typeID()
+	self := m.TypeID()
 	ctx := rules.EnchContext{
 		DamageType: rules.DamageTypeMobAttack, Direct: true,
 		Victim: victimType, Attacker: self, DirectAttacker: self,
@@ -514,7 +514,7 @@ func (m *Mob) seesPoint(w World, x, y, z float64) bool {
 	if m.ravager.stun > 0 || m.ravager.roar > 0 {
 		return false
 	}
-	return rayClear(w, m.X, m.Y+m.eyeHeight(), m.Z, x, y, z)
+	return rayClear(w, m.X, m.Y+m.EyeHeight(), m.Z, x, y, z)
 }
 
 type meleeAttackGoal struct {
@@ -613,7 +613,7 @@ func (g *meleeAttackGoal) Tick(t *tickView) {
 	dx, dz := p.X-g.m.X, p.Z-g.m.Z
 	g.m.HeadYaw = turnToward(g.m.HeadYaw, float32(yawToward(dx, dz)), headTurnSpeed)
 	g.m.Pitch = turnToward(g.m.Pitch,
-		float32(pitchToward(dx, p.Y+p.eyeHeight()-(g.m.Y+g.m.eyeHeight()), dz)), headTurnSpeed)
+		float32(pitchToward(dx, p.Y+p.eyeHeight()-(g.m.Y+g.m.EyeHeight()), dz)), headTurnSpeed)
 	g.ticksUntilNextPathRecalculation = max(g.ticksUntilNextPathRecalculation-1, 0)
 	if g.ticksUntilNextPathRecalculation <= 0 &&
 		(g.followUnseen || g.m.seesTarget(t.w, p)) &&
@@ -706,7 +706,7 @@ const skeletonMeleePace = 1.2
 
 func (m *Mob) inMeleeReach(p *Player) bool {
 	w, h, _ := p.box()
-	if m.Y >= p.Y+h || p.Y >= m.Y+m.height() {
+	if m.Y >= p.Y+h || p.Y >= m.Y+m.BbHeight() {
 		return false
 	}
 	maxReach, minReach := defaultAttackReach, 0.0
@@ -714,7 +714,7 @@ func (m *Mob) inMeleeReach(p *Player) bool {
 		maxReach, minReach = float64(r.MaxReach*r.MobFactor), float64(r.MinReach*r.MobFactor)
 	}
 	within := func(reach float64) bool {
-		edge := m.width()/2 + reach + w/2
+		edge := m.BbWidth()/2 + reach + w/2
 		return math.Abs(m.X-p.X) < edge && math.Abs(m.Z-p.Z) < edge
 	}
 	return within(maxReach) && (minReach <= 0 || !within(minReach))
@@ -732,7 +732,7 @@ func (m *Mob) burnStep(w World, scan *contactScan, events []MobEvent) []MobEvent
 		return events
 	}
 	pos := m.cell()
-	x, y, z := pos.X, int32(math.Floor(m.Y+m.eyeHeight())), pos.Z
+	x, y, z := pos.X, int32(math.Floor(m.Y+m.EyeHeight())), pos.Z
 	brightness := lightMagicValue(w.MaxLocalRawLightAt(x, y, z))
 	if brightness <= 0.5 || float32(m.Rand.Float64())*30 >= (brightness-0.4)*2 {
 		return events
@@ -846,7 +846,7 @@ func (m *Mob) idleStep(w World) {
 		m.NoActionTicks += 2
 		return
 	}
-	g := lightMagicValue(w.MaxLocalRawLightAt(m.cell().X, int32(math.Floor(m.Y+m.eyeHeight())), m.cell().Z))
+	g := lightMagicValue(w.MaxLocalRawLightAt(m.cell().X, int32(math.Floor(m.Y+m.EyeHeight())), m.cell().Z))
 	if magic := g + w.AmbientLight()*(1-g); magic > 0.5 {
 		m.NoActionTicks += 2
 	}

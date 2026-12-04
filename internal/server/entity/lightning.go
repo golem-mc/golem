@@ -56,9 +56,9 @@ func (b *Bolt) Step() BoltStep {
 
 func (it *Item) ThunderHit() bool {
 	var ignite bool
-	it.fireTicks, ignite = rules.LightningThunderHitFire(it.fireTicks)
+	it.FireTicks, ignite = rules.LightningThunderHitFire(it.FireTicks)
 	if ignite {
-		it.fireTicks = max(it.fireTicks, rules.LightningIgniteTicks)
+		it.FireTicks = max(it.FireTicks, rules.LightningIgniteTicks)
 	}
 	var events []ItemEvent
 	it.hurt(rules.LightningDamage, rules.DamageTypeLightningBolt, &events)

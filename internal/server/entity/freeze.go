@@ -15,7 +15,7 @@ func (m *Mob) freezeStep(w World, scan *contactScan, events []MobEvent) []MobEve
 	m.SetMetadataTicksFrozen(rules.FreezeTicksStep(m.TicksFrozen, inSnow, inSnow && m.canFreeze()))
 	m.wasInPowderSnow, m.lastInPowderSnow = m.lastInPowderSnow, inSnow
 	if m.TicksFrozen > 0 {
-		m.underfootAir = rules.FrostSlowAir(w, m.X, m.Y, m.Z, m.width()/2, m.OnGround)
+		m.underfootAir = rules.FrostSlowAir(w, m.X, m.Y, m.Z, m.BbWidth()/2, m.OnGround)
 	}
 	if m.TicksFrozen < rules.FullyFrozenTicks || m.Age%rules.FreezeHurtTicks != 0 {
 		return events
@@ -153,7 +153,7 @@ func wearEnchPiece(worn *[4]protocol.ItemStack, main, off *protocol.ItemStack, i
 	return enchPieceBreak[i]
 }
 
-func (m *Mob) inRain(w World) bool { return rainLandsOn(w, m.X, m.Y, m.Z, m.height()) }
+func (m *Mob) inRain(w World) bool { return rainLandsOn(w, m.X, m.Y, m.Z, m.BbHeight()) }
 
 func rainLandsOn(w World, bx, by, bz, height float64) bool {
 	x, z := int32(math.Floor(bx)), int32(math.Floor(bz))

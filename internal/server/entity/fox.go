@@ -345,7 +345,7 @@ func (g *foxSleepGoal) canSleep(t *tickView) bool {
 
 func (g *foxSleepGoal) hasShelter(w World) bool {
 	m := g.m
-	cell := Waypoint{int32(math.Floor(m.X)), int32(math.Floor(m.Y + m.height())), int32(math.Floor(m.Z))}
+	cell := Waypoint{int32(math.Floor(m.X)), int32(math.Floor(m.Y + m.BbHeight())), int32(math.Floor(m.Z))}
 	return !canSeeSkyAt(w, cell.X, cell.Y, cell.Z) && m.walkTargetValue(w, cell) >= 0
 }
 
@@ -428,8 +428,8 @@ func (g *foxItemsGoal) nearest() (FoxItem, bool) {
 	best, found := FoxItem{}, false
 	bestD := math.Inf(1)
 	for _, it := range m.Fox.Items {
-		if math.Abs(it.X-m.X) > foxItemRange+m.width()/2 || math.Abs(it.Z-m.Z) > foxItemRange+m.width()/2 ||
-			it.Y > m.Y+m.height()+foxItemRange || it.Y < m.Y-foxItemRange {
+		if math.Abs(it.X-m.X) > foxItemRange+m.BbWidth()/2 || math.Abs(it.Z-m.Z) > foxItemRange+m.BbWidth()/2 ||
+			it.Y > m.Y+m.BbHeight()+foxItemRange || it.Y < m.Y-foxItemRange {
 			continue
 		}
 		if d := Dist2(it.X, it.Y, it.Z, m.X, m.Y, m.Z); d < bestD {
@@ -473,9 +473,9 @@ func (m *Mob) foxScreech(w World, players []Player, moan *MobEvent) {
 			continue
 		}
 		pw, ph, _ := p.box()
-		if math.Abs(p.X-m.X) <= foxScreechReach+(m.width()+pw)/2 &&
-			math.Abs(p.Z-m.Z) <= foxScreechReach+(m.width()+pw)/2 &&
-			p.Y < m.Y+m.height()+foxScreechReach && p.Y+ph > m.Y-foxScreechReach {
+		if math.Abs(p.X-m.X) <= foxScreechReach+(m.BbWidth()+pw)/2 &&
+			math.Abs(p.Z-m.Z) <= foxScreechReach+(m.BbWidth()+pw)/2 &&
+			p.Y < m.Y+m.BbHeight()+foxScreechReach && p.Y+ph > m.Y-foxScreechReach {
 			return
 		}
 	}

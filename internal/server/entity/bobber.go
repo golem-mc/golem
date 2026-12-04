@@ -102,15 +102,11 @@ type Bobber struct {
 	outOfWaterTime    int
 	leftOwner         bool
 	horizontalBlocked bool
-	fallDistance      float64
+	FallDistance      float64
 	LandedFall        float64
 }
 
-func (b *Bobber) CapFall() { CapFallAccumulation(b.VY, &b.fallDistance) }
-
-func (b *Bobber) FallDistance() float64 { return b.fallDistance }
-
-func (b *Bobber) SetFallDistance(d float64) { b.fallDistance = d }
+func (b *Bobber) CapFall() { CapFallAccumulation(b.VY, &b.FallDistance) }
 
 func NewBobber(id int32, x, eyeY, z, yaw, pitch float64, ownerID int32, seed int64, luck, lureTicks int) *Bobber {
 	radYaw := yaw * math.Pi / 180
@@ -198,7 +194,7 @@ func (b *Bobber) Step(w World, owner *BobberOwner, hooked *ArrowTarget, targets 
 	}
 	inWater := liquidHeight > 0
 	if inWater {
-		b.fallDistance = 0
+		b.FallDistance = 0
 	}
 
 	events := splash
@@ -539,13 +535,13 @@ func (b *Bobber) NeedsCollisionTargets() bool {
 func (b *Bobber) move(w World) {
 	oldY := b.Y
 	box := b.bobberCollisionBox()
-	box, _, yBlocked := clipMove(w, fallCtx(b.fallDistance), box, axisY, b.VY)
+	box, _, yBlocked := clipMove(w, fallCtx(b.FallDistance), box, axisY, b.VY)
 	b.OnGround = b.VY < 0 && yBlocked
-	box, _, bx, bz := collideHorizontal(w, fallCtx(b.fallDistance), box, b.VX, b.VZ)
+	box, _, bx, bz := collideHorizontal(w, fallCtx(b.FallDistance), box, b.VX, b.VZ)
 	b.horizontalBlocked = bx || bz
 	x, z := box.centerXZ()
 	b.SetPos(x, box.minY, z)
-	b.LandedFall = bankFall(&b.fallDistance, oldY, b.Y, b.OnGround)
+	b.LandedFall = bankFall(&b.FallDistance, oldY, b.Y, b.OnGround)
 }
 
 func signum(f float64) float64 {

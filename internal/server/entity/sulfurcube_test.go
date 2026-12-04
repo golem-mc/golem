@@ -13,8 +13,8 @@ import (
 func TestSulfurCubeSizeGrowthAndSplits(t *testing.T) {
 	t.Parallel()
 	m := NewMob(TypeSulfurCube, 1, 0.5, 64, 0.5, 1)
-	if m.Size != 2 || m.IsBaby() || m.Health != 8 || m.BbWidth() != 0.98 || m.eyeHeight() != 0.35 {
-		t.Fatalf("adult size/health/box/eyes = %d/%g/%g/%g", m.Size, m.Health, m.BbWidth(), m.eyeHeight())
+	if m.Size != 2 || m.IsBaby() || m.Health != 8 || m.BbWidth() != 0.98 || m.EyeHeight() != 0.35 {
+		t.Fatalf("adult size/health/box/eyes = %d/%g/%g/%g", m.Size, m.Health, m.BbWidth(), m.EyeHeight())
 	}
 	if GoneInPeaceful(m.Type) || Enemy(m.Type) || MonsterClassKind(m.Type) || !MonsterKind(m.Type) || m.cubeDealsDamage() {
 		t.Fatal("sulfur cube must be a non-attacking monster-category AgeableMob")
@@ -139,14 +139,14 @@ func TestSulfurCubeAbsorbsShearsAndPicksUpBlocks(t *testing.T) {
 		t.Fatal("shearing lost block")
 	}
 	items := []LootItem{{X: m.X, Y: m.Y, Z: m.Z, Stack: stack}}
-	if len(herd.TakeLoot(items)) != 0 {
+	if len(herd.TakeLootWithPreparedGrid(items, nil)) != 0 {
 		t.Fatal("ignored shear pickup cooldown")
 	}
 	for range 100 {
 		herd.Tick(w, nil, nil)
 	}
 	items[0].X, items[0].Y, items[0].Z = m.X, m.Y, m.Z
-	takes := herd.TakeLoot(items)
+	takes := herd.TakeLootWithPreparedGrid(items, nil)
 	if len(takes) != 1 || takes[0].Count != 1 {
 		t.Fatal("did not take one block after cooldown")
 	}

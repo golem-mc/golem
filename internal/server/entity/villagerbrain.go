@@ -660,14 +660,6 @@ func (g *workAtPoiGoal) ShouldContinue(*tickView) bool {
 func (g *workAtPoiGoal) Tick(*tickView) { g.left-- }
 func (g *workAtPoiGoal) Stop(*tickView) {}
 
-func cutPrefix(id string) (string, bool) {
-	const p = "minecraft:"
-	if len(id) > len(p) && id[:len(p)] == p {
-		return id[len(p):], true
-	}
-	return id, false
-}
-
 type poiStrollGoal struct {
 	m        *Mob
 	poi      func(t *tickView) (Waypoint, bool)

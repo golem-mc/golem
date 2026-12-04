@@ -12,10 +12,10 @@ func (m *Mob) mobBox() AABB {
 	if m.Type == TypeShulker {
 		return m.shulkerBox()
 	}
-	hw := m.width() / 2
+	hw := m.BbWidth() / 2
 	return AABB{
 		minX: m.X - hw, minY: m.Y, minZ: m.Z - hw,
-		maxX: m.X + hw, maxY: m.Y + m.height(), maxZ: m.Z + hw,
+		maxX: m.X + hw, maxY: m.Y + m.BbHeight(), maxZ: m.Z + hw,
 	}
 }
 
@@ -26,7 +26,7 @@ func (m *Mob) EyeInWater() bool { return m.waterFluid.eyesIn }
 func (m *Mob) InLava() bool { return m.lavaFluid.height > 0 }
 
 func (m *Mob) updateMobFluids(w World) {
-	updateFluid(w, m.mobBox(), m.X, m.Y+m.eyeHeight(), m.Z, true, &m.waterFluid, &m.lavaFluid)
+	updateFluid(w, m.mobBox(), m.X, m.Y+m.EyeHeight(), m.Z, true, &m.waterFluid, &m.lavaFluid)
 	pushed := !m.kind().water && m.Type != TypeTurtle && m.Type != TypeAxolotl && !IsNautilus(m.Type) && m.Type != TypeFrog
 	if m.waterFluid.height > 0 {
 		m.FallDistance = 0
@@ -53,9 +53,9 @@ func (m *Mob) updateMobFluids(w World) {
 
 func (m *Mob) fluidJumpThreshold() float64 {
 	if m.Type == TypeSulfurCube {
-		return m.height() * 0.2
+		return m.BbHeight() * 0.2
 	}
-	if m.eyeHeight() < 0.4 {
+	if m.EyeHeight() < 0.4 {
 		return 0
 	}
 	return 0.4
@@ -206,12 +206,12 @@ func (m *Mob) jumpOutOfFluid(w World, oldY float64) {
 		return
 	}
 	rise := m.VY + 0.6 - m.Y + oldY
-	x, z, hw := m.X+m.VX, m.Z+m.VZ, m.width()/2
-	if !boxFits(w, m.collideCtx(), x, z, m.Y+rise, m.height(), hw) {
+	x, z, hw := m.X+m.VX, m.Z+m.VZ, m.BbWidth()/2
+	if !boxFits(w, m.collideCtx(), x, z, m.Y+rise, m.BbHeight(), hw) {
 		return
 	}
 	liquid := false
-	AABB{x - hw, m.Y + rise, z - hw, x + hw, m.Y + rise + m.height(), z + hw}.insideCells(func(cx, cy, cz int32) {
+	AABB{x - hw, m.Y + rise, z - hw, x + hw, m.Y + rise + m.BbHeight(), z + hw}.insideCells(func(cx, cy, cz int32) {
 		liquid = liquid || world.HoldsFluid(w.BlockAt(cx, cy, cz))
 	})
 	if !liquid {

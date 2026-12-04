@@ -159,13 +159,6 @@ func (b Bodies) InBorderPoint(x, z float64) bool {
 	return true
 }
 
-func WithBodies(w World, boxes []AABB) World {
-	if len(boxes) == 0 {
-		return w
-	}
-	return Bodies{World: w, Boxes: boxes}
-}
-
 func (m *Mob) BlocksBoatSpot(w World) bool {
 	if m.Dead || m.Climbing {
 		return false

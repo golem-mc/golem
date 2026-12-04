@@ -50,7 +50,7 @@ func (g *piglinCrossbowGoal) Tick(t *tickView) {
 		m.HeadYaw = turnToward(m.HeadYaw, float32(yawToward(dx, dz)), headTurnSpeed)
 	}
 	m.Pitch = turnToward(m.Pitch,
-		float32(pitchToward(dx, p.Y+p.eyeHeight()-(m.Y+m.eyeHeight()), dz)), headTurnSpeed)
+		float32(pitchToward(dx, p.Y+p.eyeHeight()-(m.Y+m.EyeHeight()), dz)), headTurnSpeed)
 
 	reach := piglinCrossbowRange - 1
 	if sees && dist2 < reach*reach {

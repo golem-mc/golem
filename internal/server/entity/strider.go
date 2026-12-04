@@ -117,7 +117,7 @@ func (g *lookAtStrider) Tick(*tickView) {
 	if o := g.target; o != nil && o.Alive() {
 		dx, dz := o.X-g.m.X, o.Z-g.m.Z
 		g.m.HeadYaw = float32(yawToward(dx, dz))
-		g.m.Pitch = float32(pitchToward(dx, o.Y+o.eyeHeight()-(g.m.Y+g.m.height()*0.85), dz))
+		g.m.Pitch = float32(pitchToward(dx, o.Y+o.EyeHeight()-(g.m.Y+g.m.BbHeight()*0.85), dz))
 	}
 }
 
@@ -375,7 +375,7 @@ func (m *Mob) striderRider(t MobType) *Mob {
 const striderRiderSalt = 0x5DEECE66D2B7E151
 
 func StriderDismountSpot(w rules.BoatWorld, m *Mob, riderYaw float32) player.Position {
-	width, height := m.width(), m.height()
+	width, height := m.BbWidth(), m.BbHeight()
 	poses := rules.PlayerDismountPoses
 	passengerWidth := poses[0].Dims.Width
 	span := (width + passengerWidth + 1e-5) / 2
@@ -411,7 +411,7 @@ func StriderDismountSpot(w rules.BoatWorld, m *Mob, riderYaw float32) player.Pos
 			}
 		}
 	}
-	return player.Position{X: m.X, Y: m.Y + m.height(), Z: m.Z}
+	return player.Position{X: m.X, Y: m.Y + m.BbHeight(), Z: m.Z}
 }
 
 func striderSpawnOk(w SpawnWorld, x, y, z int32) bool {

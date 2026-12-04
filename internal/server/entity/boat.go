@@ -456,10 +456,6 @@ func (b *Boat) move(w World, ridden bool) bool {
 	return onGround
 }
 
-func spanCells(from, span float64) (int32, int32) {
-	return int32(math.Floor(from + 1e-9)), int32(math.Floor(from + span - 1e-9))
-}
-
 func (b *Boat) groundFriction(w World) (float64, bool) {
 	box := b.boatBox()
 	box.maxY, box.minY = box.minY, box.minY-0.001

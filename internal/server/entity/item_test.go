@@ -519,8 +519,8 @@ func TestAnItemInLavaIsDestroyedInTwoTicks(t *testing.T) {
 	if it.Health != 1 {
 		t.Errorf("health after one tick in lava = %d, want 1 (four of the five spent)", it.Health)
 	}
-	if it.fireTicks != fireTicksLava {
-		t.Errorf("fire after one tick in lava = %d, want %d (the fifteen-second burn lit)", it.fireTicks, fireTicksLava)
+	if it.FireTicks != fireTicksLava {
+		t.Errorf("fire after one tick in lava = %d, want %d (the fifteen-second burn lit)", it.FireTicks, fireTicksLava)
 	}
 	if it.Dead {
 		t.Fatal("the item is dead after one tick of lava, want it holding on with one point left")
@@ -650,10 +650,10 @@ func TestRainPutsOutABurningItemOnlyWhereItLands(t *testing.T) {
 		if c.roof {
 			w.set(0, 66, 0, stone)
 		}
-		it := &Item{X: 0.5, Y: 64 + halfSize, Z: 0.5, Health: 5, fireTicks: 100}
+		it := &Item{X: 0.5, Y: 64 + halfSize, Z: 0.5, Health: 5, FireTicks: 100}
 		it.insideEffects(w, new([]ItemEvent))
-		if it.fireTicks != c.want {
-			t.Errorf("%s: fire after rain = %d, want %d", c.name, it.fireTicks, c.want)
+		if it.FireTicks != c.want {
+			t.Errorf("%s: fire after rain = %d, want %d", c.name, it.FireTicks, c.want)
 		}
 	}
 }

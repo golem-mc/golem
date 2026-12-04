@@ -263,7 +263,7 @@ func TestGatherSkipsEmptyCellsOfAWideQuery(t *testing.T) {
 	m := herd[0]
 	var want []*Mob
 	for _, o := range herd {
-		if boxesOverlap(m.X, m.Y, m.Z, m.width(), m.height(), o.X, o.Y, o.Z, o.width(), o.height()) {
+		if boxesOverlap(m.X, m.Y, m.Z, m.BbWidth(), m.BbHeight(), o.X, o.Y, o.Z, o.BbWidth(), o.BbHeight()) {
 			want = append(want, o)
 		}
 	}

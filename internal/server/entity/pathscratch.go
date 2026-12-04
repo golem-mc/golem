@@ -138,6 +138,7 @@ type MobPathScratch struct {
 	calls        int
 }
 
+// Unlike vanilla, the range is Chebyshev and an unstandable start cannot reach the target.
 func (p *MobPathScratch) findPath(w World, f footprint, from, to Waypoint, maxRange, reachRange int32) ([]Waypoint, bool) {
 	distance := manhattan(from, to)
 	if p == nil {

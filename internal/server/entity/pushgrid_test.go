@@ -24,7 +24,8 @@ func TestPushGridDenseMatchesSparse(t *testing.T) {
 			a[i].SetSize(16, true)
 			b[i].SetSize(16, true)
 		}
-		sparse.add(b[i], i)
+		b[i].pushCell = cellOf(x, z)
+		sparse.addFiled(b[i], i)
 	}
 	dense.build(a)
 	if len(dense.dense) == 0 || len(dense.cells) != 0 {
@@ -128,7 +129,7 @@ func TestPushGridMatchesHerdAtCellEdges(t *testing.T) {
 		for _, offset := range []float64{-epsilon, 0, epsilon} {
 			t.Run(fmt.Sprintf("%g/%g", edge, offset), func(t *testing.T) {
 				query := NewMob(TypeBat, 0, 0, 64, 0, 0)
-				reach := query.width() + inflate
+				reach := query.BbWidth() + inflate
 				query.X, query.Z = edge-reach+offset, edge+reach+offset
 				herd := []*Mob{query}
 				for _, dx := range []float64{epsilon, 0, -epsilon} {
@@ -197,8 +198,8 @@ func TestPushGridScansOnlyReachableCells(t *testing.T) {
 func assertPushCandidates(t *testing.T, grid *pushGrid, query *Mob, inflate float64, herd []*Mob) {
 	t.Helper()
 	box := func(m *Mob, inflate float64) AABB {
-		hw := m.width()/2 + inflate
-		return NewAABB(m.X-hw, m.Y-inflate, m.Z-hw, m.X+hw, m.Y+(m.height()+inflate), m.Z+hw)
+		hw := m.BbWidth()/2 + inflate
+		return NewAABB(m.X-hw, m.Y-inflate, m.Z-hw, m.X+hw, m.Y+(m.BbHeight()+inflate), m.Z+hw)
 	}
 	queryBox := box(query, inflate)
 	var want []int32

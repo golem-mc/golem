@@ -79,17 +79,13 @@ func MobTarget(id, entityType int32, m *Mob) ArrowTarget {
 		Type:     entityType,
 		MinX:     minX, MinY: minY, MinZ: minZ,
 		MaxX: maxX, MaxY: maxY, MaxZ: maxZ,
-		EyeY:       m.Y + m.eyeHeight(),
+		EyeY:       m.Y + m.EyeHeight(),
 		Unhittable: m.Type == TypeEnderDragon,
 	}
 }
 
 func (t *ArrowTarget) Box() AABB {
 	return AABB{t.MinX, t.MinY, t.MinZ, t.MaxX, t.MaxY, t.MaxZ}
-}
-
-func PlayerTarget(id int32, x, y, z float64, unhittable bool) ArrowTarget {
-	return SizedPlayerTarget(id, x, y, z, PlayerWidth, PlayerHeight, playerEyeHeight, unhittable)
 }
 
 func SizedPlayerTarget(id int32, x, y, z, width, height, eye float64, unhittable bool) ArrowTarget {

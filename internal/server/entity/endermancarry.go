@@ -132,7 +132,7 @@ func (g *endermanLeaveBlockGoal) canPlace(t *tickView, x, y, z int32, carried ui
 		}
 	}
 	for _, o := range t.others {
-		if o != g.m && o.Alive() && boxesOverlap(cx, cy, cz, 1, 1, o.X, o.Y, o.Z, o.width(), o.height()) {
+		if o != g.m && o.Alive() && boxesOverlap(cx, cy, cz, 1, 1, o.X, o.Y, o.Z, o.BbWidth(), o.BbHeight()) {
 			return false
 		}
 	}
@@ -238,13 +238,13 @@ func (g *mobTargetGoal) CanStart(t *tickView) bool {
 		if !g.visible(o) || !g.sees(t.w, o) {
 			continue
 		}
-		if rank := Dist2(o.X, o.Y, o.Z, m.X, m.Y+m.eyeHeight(), m.Z); rank < best {
+		if rank := Dist2(o.X, o.Y, o.Z, m.X, m.Y+m.EyeHeight(), m.Z); rank < best {
 			best, nearest = rank, o
 		}
 	}
 	if g.players {
 		if p := m.nearestHuntable(t, nil, true); p != nil &&
-			Dist2(p.X, p.Y, p.Z, m.X, m.Y+m.eyeHeight(), m.Z) < best {
+			Dist2(p.X, p.Y, p.Z, m.X, m.Y+m.EyeHeight(), m.Z) < best {
 			m.SetMetadataTargetID(p.EntityID)
 			return true
 		}
@@ -266,7 +266,7 @@ func (g *mobTargetGoal) visible(o *Mob) bool {
 }
 
 func (g *mobTargetGoal) sees(w World, o *Mob) bool {
-	return rayClear(w, g.m.X, g.m.Y+g.m.eyeHeight(), g.m.Z, o.X, o.Y+o.eyeHeight(), o.Z)
+	return rayClear(w, g.m.X, g.m.Y+g.m.EyeHeight(), g.m.Z, o.X, o.Y+o.EyeHeight(), o.Z)
 }
 
 func (g *mobTargetGoal) Start(*tickView) {

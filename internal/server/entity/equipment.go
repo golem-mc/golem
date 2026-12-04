@@ -276,15 +276,6 @@ func (mobs Mobs) lootGrid(items []LootItem, grid *BoxGrid, sense, pickUp bool) *
 	return grid
 }
 
-func (mobs Mobs) TakeLoot(items []LootItem) []LootTake {
-	var grid BoxGrid
-	return mobs.TakeLootWithGrid(items, &grid)
-}
-
-func (mobs Mobs) TakeLootWithGrid(items []LootItem, grid *BoxGrid) []LootTake {
-	return mobs.TakeLootWithPreparedGrid(items, mobs.lootGrid(items, grid, false, true))
-}
-
 func (mobs Mobs) TakeLootWithPreparedGrid(items []LootItem, grid *BoxGrid) []LootTake {
 	var takes []LootTake
 	for _, m := range mobs {

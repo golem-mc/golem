@@ -35,7 +35,7 @@ func (m *Mob) finalizeFrog(dice Dice, ctx rules.SpawnContext) {
 func (m *Mob) FinishTadpoleGrowth(w World, old *Mob, biome registry.Biome) {
 	m.FinalizeSpawn(m.SpawnDice(), biome, nil, rules.LocalDifficulty{})
 	m.Persistence = true
-	m.refreshDimensions(w, old.width(), old.height())
+	m.refreshDimensions(w, old.BbWidth(), old.BbHeight())
 }
 
 const (
@@ -129,7 +129,7 @@ func (m *Mob) frogBrainStep(t *tickView) {
 	best := 100.0
 	for _, o := range t.others {
 		d := Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z)
-		if o != m && d < best && frogCanEat(o) && !slices.Contains(f.unreachable, o.ID) && m.seesPoint(t.w, o.X, o.Y+o.eyeHeight(), o.Z) {
+		if o != m && d < best && frogCanEat(o) && !slices.Contains(f.unreachable, o.ID) && m.seesPoint(t.w, o.X, o.Y+o.EyeHeight(), o.Z) {
 			m.SetMetadataFrogTarget(o.ID)
 			best = d
 		}
@@ -203,7 +203,7 @@ func (g *frogTongueGoal) Tick(t *tickView) {
 	f.elapsed++
 	o := g.prey(t)
 	if o != nil {
-		m.goatLookAt(o.X, o.Y+o.eyeHeight(), o.Z)
+		m.goatLookAt(o.X, o.Y+o.EyeHeight(), o.Z)
 	}
 	sound := func(sound registry.Sound) {
 		t.events = append(t.events, MobEvent{Mob: m, Kind: MobSounded, SoundID: sound, Volume: 2, Pitch: 1})

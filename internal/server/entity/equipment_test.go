@@ -165,20 +165,17 @@ func TestIndexedLootMatchesDirectPickupOrder(t *testing.T) {
 		LootTake{Mob: allay, Item: 9, Slot: "inventory", Count: 1},
 		LootTake{Mob: allay, Item: 10, Slot: "inventory", Count: 1},
 	)
-	var direct []LootTake
-	for _, m := range mobs {
-		direct = append(direct, (Mobs{m}).TakeLoot(items)...)
-	}
+	direct := mobs.TakeLootWithPreparedGrid(items, nil)
 	if !slices.Equal(direct, want) {
 		t.Fatalf("direct takes = %+v, want %+v", direct, want)
 	}
 	var grid BoxGrid
-	if indexed := mobs.TakeLootWithGrid(items, &grid); !slices.Equal(indexed, direct) {
+	if indexed := mobs.TakeLootWithPreparedGrid(items, mobs.PrepareLootGrid(items, &grid, true)); !slices.Equal(indexed, direct) {
 		t.Fatalf("indexed takes = %+v, want %+v", indexed, direct)
 	}
 	items[3].X = 48
 	want = slices.DeleteFunc(want, func(take LootTake) bool { return take.Item == 3 })
-	if indexed := mobs.TakeLootWithGrid(items, &grid); !slices.Equal(indexed, want) {
+	if indexed := mobs.TakeLootWithPreparedGrid(items, mobs.PrepareLootGrid(items, &grid, true)); !slices.Equal(indexed, want) {
 		t.Fatalf("indexed takes after moving an item = %+v, want %+v", indexed, want)
 	}
 }
@@ -299,7 +296,7 @@ func TestTheLootTakesWearAndHoldWhatTheyBeat(t *testing.T) {
 		m.CanPickUpLoot = true
 		m.MainHand, m.OffHand = tc.holds[0], tc.holds[1]
 		copy(m.Worn[:], tc.holds[2:])
-		takes := Mobs{m}.TakeLoot([]LootItem{{Stack: tc.found}})
+		takes := Mobs{m}.TakeLootWithPreparedGrid([]LootItem{{Stack: tc.found}}, nil)
 		if tc.want < 0 {
 			if len(takes) > 0 {
 				t.Errorf("%s: the mob took %+v, want the found stack left lying", tc.name, takes)
@@ -330,7 +327,7 @@ func TestTheLootTakesWearAndHoldWhatTheyBeat(t *testing.T) {
 		{X: 0, Y: 64, Z: 1.2, Stack: helmet},
 		{X: 0, Y: 65.9, Z: 0, Stack: helmet},
 	} {
-		if takes := (Mobs{zombie}).TakeLoot([]LootItem{loot}); len(takes) != 1 {
+		if takes := (Mobs{zombie}).TakeLootWithPreparedGrid([]LootItem{loot}, nil); len(takes) != 1 {
 			t.Errorf("the item at %v was not taken, want the one within the grown box", loot)
 		}
 	}
@@ -339,17 +336,17 @@ func TestTheLootTakesWearAndHoldWhatTheyBeat(t *testing.T) {
 		{X: 0, Y: 66.1, Z: 0, Stack: helmet},
 		{X: 0, Y: 63.8, Z: 0, Stack: helmet},
 	} {
-		if takes := (Mobs{zombie}).TakeLoot([]LootItem{loot}); len(takes) != 0 {
+		if takes := (Mobs{zombie}).TakeLootWithPreparedGrid([]LootItem{loot}, nil); len(takes) != 0 {
 			t.Errorf("the item at %v was taken, want the one out of the grown box", loot)
 		}
 	}
 
 	bare := NewMob(TypeZombie, 1, 0, 64, 0, 1)
 	bare.CanPickUpLoot = true
-	takes := Mobs{bare}.TakeLoot([]LootItem{
+	takes := Mobs{bare}.TakeLootWithPreparedGrid([]LootItem{
 		{X: 0, Y: 64, Z: 0, Stack: stackOf(t, "minecraft:iron_helmet")},
 		{X: 0.1, Y: 64, Z: 0, Stack: stackOf(t, "minecraft:iron_helmet")},
-	})
+	}, nil)
 	if len(takes) != 2 {
 		t.Fatalf("the bare mob took %d of two helmets, want its head and its hand filled", len(takes))
 	}
@@ -365,10 +362,10 @@ func TestTheLootTakesWearAndHoldWhatTheyBeat(t *testing.T) {
 	held.Count = 5
 	loose := stackOf(t, "minecraft:dirt")
 	loose.Count = 7
-	takes = Mobs{pile}.TakeLoot([]LootItem{
+	takes = Mobs{pile}.TakeLootWithPreparedGrid([]LootItem{
 		{X: 0, Y: 64, Z: 0, Stack: held},
 		{X: 0.1, Y: 64, Z: 0, Stack: loose},
-	})
+	}, nil)
 	if len(takes) != 2 {
 		t.Fatalf("the pile-taking mob made %d takes, want its head and its hand", len(takes))
 	}

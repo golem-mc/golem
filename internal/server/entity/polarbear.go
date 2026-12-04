@@ -49,8 +49,8 @@ func (m *Mob) cubNear(t *tickView) bool {
 		if o.Type != TypePolarBear || !o.IsBaby() || !o.Alive() {
 			continue
 		}
-		if boxesOverlap(m.X, m.Y-polarCubReachY, m.Z, m.width()+2*polarCubReachXZ, m.height()+2*polarCubReachY,
-			o.X, o.Y, o.Z, o.width(), o.height()) {
+		if boxesOverlap(m.X, m.Y-polarCubReachY, m.Z, m.BbWidth()+2*polarCubReachXZ, m.BbHeight()+2*polarCubReachY,
+			o.X, o.Y, o.Z, o.BbWidth(), o.BbHeight()) {
 			return true
 		}
 	}

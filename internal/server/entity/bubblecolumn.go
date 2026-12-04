@@ -83,8 +83,8 @@ func bubbleColumnSpeed(vy float64, drag, surface, clamped bool) float64 {
 type bubbleSpot struct{ x, y, z int32 }
 
 func (m *Mob) bubbleColumnContact(w World, scan *contactScan, fx, fy, fz float64, events []MobEvent) []MobEvent {
-	hw := m.width() / 2
-	rel := AABB{-hw, 0, -hw, hw, m.height(), hw}
+	hw := m.BbWidth() / 2
+	rel := AABB{-hw, 0, -hw, hw, m.BbHeight(), hw}
 	move := bodyMove{fx: fx, fy: fy, fz: fz, tx: m.X, ty: m.Y, tz: m.Z, ax: m.X - fx, az: m.Z - fz, axisSplit: true}
 	livingBubbleColumnContact(w, scan, rel, move, &m.VY, &m.FallDistance, func(x, y, z int32) {
 		events = append(events, MobEvent{Mob: m, Kind: MobBubbleSurface, X: float64(x), Y: float64(y), Z: float64(z)})

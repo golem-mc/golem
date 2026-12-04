@@ -51,7 +51,7 @@ const piglinProvokeReach = 16.0
 func (m *Mob) Provoke(id int32, x, y, z, width, height float64, needSight bool) {
 	if m.Type != TypePiglin || !m.Alive() || !boxesOverlap(
 		x, y-piglinProvokeReach, z, width+2*piglinProvokeReach, height+2*piglinProvokeReach,
-		m.X, m.Y, m.Z, m.width(), m.height()) {
+		m.X, m.Y, m.Z, m.BbWidth(), m.BbHeight()) {
 		return
 	}
 	m.barter.provoker, m.barter.needSight = id, needSight
@@ -97,7 +97,7 @@ func huntableHoglin(o *Mob) bool { return adultHoglin(o) && !o.hoglin.CannotBeHu
 func (m *Mob) sees(t *tickView, o *Mob) bool {
 	r := m.followRange()
 	return Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z) <= r*r &&
-		rayClear(t.w, m.X, m.Y+m.eyeHeight(), m.Z, o.X, o.Y+o.eyeHeight(), o.Z)
+		rayClear(t.w, m.X, m.Y+m.EyeHeight(), m.Z, o.X, o.Y+o.EyeHeight(), o.Z)
 }
 
 func (m *Mob) nearestSeen(t *tickView, distSq float64, accept func(*Mob) bool) *Mob {

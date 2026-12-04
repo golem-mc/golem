@@ -62,7 +62,7 @@ func (m *Mob) beingStaredBy(w World, p *Player) bool {
 	if m.gazeDisguised(p) {
 		return false
 	}
-	gazeY := m.Y + m.eyeHeight()
+	gazeY := m.Y + m.EyeHeight()
 	eyeY := playerEye(p)
 	dx, dy, dz := m.X-p.X, gazeY-eyeY, m.Z-p.Z
 	dist := math.Sqrt(dx*dx + dy*dy + dz*dz)
@@ -139,7 +139,7 @@ func (g *freezeWhenLookedAtGoal) Stop(*tickView) {}
 func (m *Mob) lookAtPoint(x, y, z float64) {
 	dx, dz := x-m.X, z-m.Z
 	m.HeadYaw = turnToward(m.HeadYaw, float32(yawToward(dx, dz)), headTurnSpeed)
-	m.Pitch = turnToward(m.Pitch, float32(pitchToward(dx, y-(m.Y+m.eyeHeight()), dz)), headTurnSpeed)
+	m.Pitch = turnToward(m.Pitch, float32(pitchToward(dx, y-(m.Y+m.EyeHeight()), dz)), headTurnSpeed)
 }
 
 func (m *Mob) angerInducing(t *tickView, p *Player) bool {
@@ -243,7 +243,7 @@ func (m *Mob) endermanStep(w World, events []MobEvent) []MobEvent {
 	}
 	if !m.NoAI && w.BrightOutside() && m.Age >= e.targetChangeAge+endermanDaylightDelay {
 		c := m.cell()
-		brightness := lightMagicValue(w.MaxLocalRawLightAt(c.X, int32(math.Floor(m.Y+m.eyeHeight())), c.Z))
+		brightness := lightMagicValue(w.MaxLocalRawLightAt(c.X, int32(math.Floor(m.Y+m.EyeHeight())), c.Z))
 		if brightness > 0.5 && canSeeSkyAt(w, c.X, c.Y, c.Z) && float32(m.Rand.Float64())*30 < (brightness-0.4)*2 {
 			m.SetMetadataTargetID(0)
 			events = m.teleportRandom(w, events)
@@ -319,7 +319,7 @@ func (m *Mob) teleportTowards(w World, p *Player, events []MobEvent) ([]MobEvent
 	if m.isPassenger() {
 		return events, false
 	}
-	dx, dy, dz := m.X-p.X, m.Y+m.height()/2-playerEye(p), m.Z-p.Z
+	dx, dy, dz := m.X-p.X, m.Y+m.BbHeight()/2-playerEye(p), m.Z-p.Z
 	n := math.Sqrt(dx*dx + dy*dy + dz*dz)
 	if n > 0 {
 		dx, dy, dz = dx/n, dy/n, dz/n

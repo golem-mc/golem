@@ -41,7 +41,7 @@ func TestMountedSpearContactUsesTheMountsSpeed(t *testing.T) {
 				p.X += 2
 			}
 			if tc.wall {
-				w.set(0, int32(husk.Y+husk.eyeHeight()), int32(husk.Z+1), defaultState(t, "minecraft:stone"))
+				w.set(0, int32(husk.Y+husk.EyeHeight()), int32(husk.Z+1), defaultState(t, "minecraft:stone"))
 			}
 			k := registry.StackKineticWeapon(husk.MainHand)
 			used := int(k.Delay)

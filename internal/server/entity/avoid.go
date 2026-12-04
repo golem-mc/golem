@@ -80,8 +80,8 @@ func (g *avoidGoal) nearestThreat(t *tickView) (x, y, z float64, player int32, m
 		}
 		d := Dist2(g.m.X, g.m.Y, g.m.Z, o.X, o.Y, o.Z)
 		reach := max(g.maxDist*visibilityPercent(g.m, &Player{Invisible: o.hasEffect(mobEffectInvisibility), Worn: o.Worn}), minVisibilityDistance)
-		if d > reach*reach || d >= best || !g.inBox(o.X, o.Y, o.Z, o.width(), o.height()) ||
-			!g.m.seesPlayer(t.w, o.X, o.Y+o.eyeHeight()-playerEyeHeight, o.Z) {
+		if d > reach*reach || d >= best || !g.inBox(o.X, o.Y, o.Z, o.BbWidth(), o.BbHeight()) ||
+			!g.m.seesPlayer(t.w, o.X, o.Y+o.EyeHeight()-playerEyeHeight, o.Z) {
 			continue
 		}
 		best, x, y, z, mob, ok = d, o.X, o.Y, o.Z, o, true
@@ -91,9 +91,9 @@ func (g *avoidGoal) nearestThreat(t *tickView) (x, y, z float64, player int32, m
 
 func (g *avoidGoal) inBox(x, y, z, width, height float64) bool {
 	m := g.m
-	reach := g.maxDist + (m.width()+width)/2
+	reach := g.maxDist + (m.BbWidth()+width)/2
 	return math.Abs(x-m.X) < reach && math.Abs(z-m.Z) < reach &&
-		y+height > m.Y-avoidHeight && y < m.Y+m.height()+avoidHeight
+		y+height > m.Y-avoidHeight && y < m.Y+m.BbHeight()+avoidHeight
 }
 
 func (m *Mob) herdNear(t *tickView, inflate float64) []*Mob {

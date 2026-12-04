@@ -34,7 +34,7 @@ func dividedPond(t testing.TB) testWorld {
 func TestASwimPathGoesThroughTheGapOfAWall(t *testing.T) {
 	w := dividedPond(t)
 	start, target := Waypoint{1, 62, 1}, Waypoint{9, 62, 1}
-	path := findSwimPath(w, 1, 1, start, target, 1, 16, 256)
+	path := (*MobPathScratch)(nil).findSwimPath(w, 1, 1, start, target, 1, 16, 256, false)
 	if len(path) == 0 || path[0] != start {
 		t.Fatalf("the path = %v, want it to open with the start", path)
 	}
@@ -100,10 +100,10 @@ func BenchmarkSwimPath(b *testing.B) {
 		}
 	}
 	start, target := Waypoint{0, 55, 0}, Waypoint{9, 58, 7}
-	_ = findSwimPath(w, 1, 1, start, target, 1, 16, 256)
+	_ = (*MobPathScratch)(nil).findSwimPath(w, 1, 1, start, target, 1, 16, 256, false)
 	b.ReportAllocs()
 	for b.Loop() {
-		_ = findSwimPath(w, 1, 1, start, target, 1, 16, 256)
+		_ = (*MobPathScratch)(nil).findSwimPath(w, 1, 1, start, target, 1, 16, 256, false)
 	}
 }
 

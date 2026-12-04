@@ -2,6 +2,7 @@ package entity
 
 import (
 	"math/rand"
+	"slices"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/rules"
@@ -29,16 +30,16 @@ func netherSpawnWorld(t *testing.T) spawnTestWorld {
 func TestBlazesSpawnInLightAndGhastsOnOneRollInTwenty(t *testing.T) {
 	w := netherSpawnWorld(t)
 	rng := rand.New(rand.NewSource(1))
-	if !validSpawnPositionForType(w, rng, TypeBlaze, 10, 64, 10, 100, CategoryMonster) {
+	if !validSpawnPositionAt(w, GoDice{rng}, TypeBlaze, 10.5, 64, 10.5, 100, CategoryMonster) {
 		t.Error("a blaze was refused in block light 15, vanilla has no light check")
 	}
-	if validSpawnPositionForType(w, rng, TypeZombie, 10, 64, 10, 100, CategoryMonster) {
+	if validSpawnPositionAt(w, GoDice{rng}, TypeZombie, 10.5, 64, 10.5, 100, CategoryMonster) {
 		t.Error("a zombie spawned in block light 15")
 	}
 	const trials = 4000
 	passed := 0
 	for range trials {
-		if validSpawnPositionForType(w, rng, TypeGhast, 10, 64, 10, 100, CategoryMonster) {
+		if validSpawnPositionAt(w, GoDice{rng}, TypeGhast, 10.5, 64, 10.5, 100, CategoryMonster) {
 			passed++
 		}
 	}
@@ -52,8 +53,12 @@ func TestBlazesSpawnInLightAndGhastsOnOneRollInTwenty(t *testing.T) {
 
 func TestAFortressPieceSpawnsTheFortressList(t *testing.T) {
 	base := netherSpawnWorld(t)
+	list := func(w SpawnWorld) []spawnData {
+		ctx := naturalSpawnContext{w: w}
+		return ctx.listAt(10, 64, 10, CategoryMonster, w.Biome(10, 64, 10)).entries
+	}
 	inList := func(w SpawnWorld, mob MobType) bool {
-		for _, d := range spawnListAt(w, 10, 64, 10, CategoryMonster, w.Biome(10, 64, 10)) {
+		for _, d := range list(w) {
 			if d.mob == mob {
 				return true
 			}
@@ -76,11 +81,11 @@ func TestAFortressPieceSpawnsTheFortressList(t *testing.T) {
 	if inList(base, TypeWitherSkeleton) {
 		t.Error("a nether wastes position outside a fortress lists the wither skeleton")
 	}
-	data := &fortressEnemies[2]
-	if !canSpawnMobAt(piece, 10, 64, 10, CategoryMonster, data) {
+	data := fortressEnemies[2]
+	if !slices.Contains(list(piece), data) {
 		t.Error("the fortress's entry is refused inside the fortress")
 	}
-	if canSpawnMobAt(base, 10, 64, 10, CategoryMonster, data) {
+	if slices.Contains(list(base), data) {
 		t.Error("the fortress's entry is allowed outside the fortress")
 	}
 }
