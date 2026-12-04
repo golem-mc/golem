@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// MobIdentities resolves the identities owned by the simulation's caller.
 type MobIdentities interface{ MobUUID(*Mob) uuid.UUID }
 
 type wardenSuspect struct {
@@ -21,10 +20,8 @@ type wardenSuspect struct {
 	mob    *Mob
 }
 
-// WardenClientAnger is Warden.CLIENT_ANGER_LEVEL, synchronized once a second.
 func (m *Mob) WardenClientAnger() int { return m.warden.clientAnger }
 
-// wardenSuspect resolves id and validates it; a mob suspect carries its UUID.
 func (m *Mob) wardenSuspect(t *tickView, id int32) (wardenSuspect, Player, bool) {
 	for _, p := range t.players {
 		if p.EntityID == id {
@@ -43,7 +40,6 @@ func (m *Mob) wardenSuspect(t *tickView, id int32) (wardenSuspect, Player, bool)
 	return s, p, ok
 }
 
-// wardenCheckMob validates a resolved mob; the UUID is left unset.
 func (m *Mob) wardenCheckMob(t *tickView, o *Mob) (wardenSuspect, Player, bool) {
 	if o == m || !o.Alive() || o.Type == TypeWarden {
 		return wardenSuspect{}, Player{}, false
@@ -53,7 +49,6 @@ func (m *Mob) wardenCheckMob(t *tickView, o *Mob) (wardenSuspect, Player, bool) 
 	return s, p, ok
 }
 
-// wardenCheck is vanilla's Warden.canTargetEntity for a resolved body.
 func (m *Mob) wardenCheck(t *tickView, p Player, width float64, o *Mob) (wardenSuspect, bool) {
 	if !p.Huntable || p.Dead || p.Creative || p.Spectator || m.Team != "" && m.Team == p.Team {
 		return wardenSuspect{}, false
@@ -65,7 +60,6 @@ func (m *Mob) wardenCheck(t *tickView, p Player, width float64, o *Mob) (wardenS
 	return wardenSuspect{id: p.EntityID, uuid: p.UUID, player: o == nil, mob: o}, true
 }
 
-// vanilla: AngerManagement.Sorter, sortAndUpdateHighestAnger
 func (m *Mob) wardenSortAnger() {
 	slices.SortStableFunc(m.warden.anger, func(a, b wardenSuspect) int {
 		if (a.anger >= 80) != (b.anger >= 80) {
@@ -112,7 +106,6 @@ func (m *Mob) wardenAngerSound() registry.Sound {
 	}
 }
 
-// vanilla: Warden.increaseAngerAt
 func (m *Mob) wardenIncreaseAnger(t *tickView, id int32, amount int, sound bool) {
 	s, p, ok := m.wardenSuspect(t, id)
 	if m.NoAI || !ok {
@@ -127,7 +120,6 @@ func (m *Mob) wardenIncreaseAnger(t *tickView, id int32, amount int, sound bool)
 		old := &state.anger[i]
 		if old.id == id || old.id == 0 && old.uuid == p.UUID {
 			s.anger = min(150, old.anger+amount)
-			// Vanilla adds serialized anger after capping the new live increment.
 			if old.id == 0 {
 				s.anger = old.anger + min(150, amount)
 			}
@@ -140,7 +132,6 @@ func (m *Mob) wardenIncreaseAnger(t *tickView, id int32, amount int, sound bool)
 		state.anger = append(state.anger, s)
 	}
 	m.wardenSortAnger()
-	// An angry player displaces a mob target; an existing player target stays.
 	if s.player && s.anger >= 80 {
 		if target, _, valid := m.wardenSuspect(t, m.TargetID); !valid || !target.player {
 			m.SetMetadataTargetID(0)
@@ -160,16 +151,12 @@ type wardenHurt struct {
 	direct bool
 }
 
-// noteWardenHurt queues every attempted entity-caused hurt, including a refused blow.
-// Identity and targetability are resolved from the next tick's snapshots.
-// vanilla: Warden.hurtServer
 func (m *Mob) noteWardenHurt(id int32, direct bool) {
 	if m.Type == TypeWarden && !m.NoAI && !m.wardenUnderground() && id != 0 {
 		m.warden.hurt = append(m.warden.hurt, wardenHurt{id, direct})
 	}
 }
 
-// vanilla: AngerManagement.tick, convertFromUuids; Warden.customServerAiStep
 func (m *Mob) wardenAngerTick(t *tickView) {
 	state := &m.warden
 	if m.Age%20 != 0 {
@@ -208,7 +195,6 @@ func (m *Mob) wardenAngerTick(t *tickView) {
 				if present || s.mob != nil && !s.mob.Alive() {
 					continue
 				}
-				// Unloaded bodies retain anger by UUID; killed bodies do not.
 				s.id, s.mob = 0, nil
 			} else {
 				resolved.anger = s.anger
@@ -225,7 +211,6 @@ func (m *Mob) wardenAngerTick(t *tickView) {
 	m.SetMetadataWardenClientAnger(m.wardenActiveAnger())
 }
 
-// vanilla: AngerManagement.codec, SUSPECT_ANGER_PAIR
 func (m *Mob) wardenAngerFields(out nbt.CompoundTag, load bool) {
 	tag := out.Entries()
 	s := &m.warden

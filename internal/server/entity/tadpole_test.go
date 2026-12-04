@@ -69,7 +69,6 @@ func TestTadpoleSwimmingTemptationAndFlopping(t *testing.T) {
 	if travelled < 1 || !m.InWater() || m.Health != 6 {
 		t.Fatalf("swam %.2f blocks, water=%v health=%v", travelled, m.InWater(), m.Health)
 	}
-	// FollowTemptation holds a sensed lure and installs its 100-tick cooldown on loss.
 	m = NewMob(TypeTadpole, 2, 0.5, 4, 0.5, 2)
 	p := survivor(7, 5.5)
 	p.Y, p.Z = 4, 0.5
@@ -87,7 +86,6 @@ func TestTadpoleSwimmingTemptationAndFlopping(t *testing.T) {
 	if m.tadpole.temptationCooldown <= 0 {
 		t.Fatal("lost lure did not start cooldown")
 	}
-	// FollowTemptation stops within 2.5 blocks, including a player outside two blocks.
 	m = NewMob(TypeTadpole, 4, 0.5, 4, 0.5, 4)
 	p.X = 2.75
 	m.Tick(w, []Player{p})

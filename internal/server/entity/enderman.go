@@ -34,20 +34,20 @@ func (m *Mob) Creepy() bool { return m.Type == TypeEnderman && m.TargetID != 0 }
 
 func (m *Mob) StaredAt() bool { return m.Type == TypeEnderman && m.enderman.staredAt }
 
-func endermanGoals(m *Mob) []Goal {
-	return []Goal{
+func endermanGoals(m *Mob) []goalEntry {
+	return []goalEntry{
 		newFloatGoal(m),
-		&freezeWhenLookedAtGoal{m: m},
-		&endermanLookGoal{m: m},
-		&meleeAttackGoal{m: m, priority: 2},
-		&hurtByGoal{m: m, priority: 2},
-		&mobTargetGoal{m: m, victim: TypeEndermite, priority: 3},
-		&resetAngerGoal{m: m},
-		&randomStroll{m: m, priority: hostileStroll},
-		&lookAtPlayer{m: m, priority: hostileLookAt},
-		&randomLookAround{m: m, priority: hostileLookAround},
-		&endermanLeaveBlockGoal{m: m},
-		&endermanTakeBlockGoal{m: m},
+		{&freezeWhenLookedAtGoal{m: m}, 1, GoalMove | GoalJump | GoalLook, goalAlternateTicks},
+		{&endermanLookGoal{m: m}, 1, GoalTarget, goalAlternateTicks},
+		{&meleeAttackGoal{m: m}, 2, GoalMove | GoalLook, goalEveryTick},
+		{&hurtByGoal{m: m}, 2, GoalTarget, goalAlternateTicks},
+		{&mobTargetGoal{m: m, victim: TypeEndermite}, 3, GoalTarget, goalAlternateTicks},
+		{&resetAngerGoal{m: m}, 4, 0, goalAlternateTicks},
+		{&randomStroll{m: m}, hostileStroll, GoalMove, goalAlternateTicks},
+		{&lookAtPlayer{m: m}, hostileLookAt, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, hostileLookAround, GoalMove | GoalLook, goalEveryTick},
+		{&endermanLeaveBlockGoal{m: m}, 10, 0, goalAlternateTicks},
+		{&endermanTakeBlockGoal{m: m}, 11, 0, goalAlternateTicks},
 	}
 }
 
@@ -110,9 +110,6 @@ type freezeWhenLookedAtGoal struct {
 	m *Mob
 }
 
-func (g *freezeWhenLookedAtGoal) Priority() int    { return 1 }
-func (g *freezeWhenLookedAtGoal) Flags() GoalFlags { return GoalMove | GoalJump | GoalLook }
-
 func (g *freezeWhenLookedAtGoal) CanStart(t *tickView) bool {
 	if g.m.TargetID == 0 {
 		return false
@@ -139,8 +136,6 @@ func (g *freezeWhenLookedAtGoal) Tick(t *tickView) {
 
 func (g *freezeWhenLookedAtGoal) Stop(*tickView) {}
 
-func (g *freezeWhenLookedAtGoal) RequiresEveryTick() bool { return false }
-
 func (m *Mob) lookAtPoint(x, y, z float64) {
 	dx, dz := x-m.X, z-m.Z
 	m.HeadYaw = turnToward(m.HeadYaw, float32(yawToward(dx, dz)), headTurnSpeed)
@@ -157,9 +152,6 @@ type endermanLookGoal struct {
 	aggroTime    int
 	teleportTime int
 }
-
-func (g *endermanLookGoal) Priority() int    { return 1 }
-func (g *endermanLookGoal) Flags() GoalFlags { return GoalTarget }
 
 func (g *endermanLookGoal) CanStart(t *tickView) bool {
 	p := g.m.nearestHuntable(t, g.m.angerInducing, true)
@@ -226,8 +218,6 @@ func (g *endermanLookGoal) Stop(*tickView) {
 	g.m.SetMetadataEndermanStaredAt(false)
 	g.m.SetMetadataTargetID(0)
 }
-
-func (g *endermanLookGoal) RequiresEveryTick() bool { return false }
 
 func (m *Mob) endermanStep(w World, events []MobEvent) []MobEvent {
 	e := &m.enderman

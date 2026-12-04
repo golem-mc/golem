@@ -69,19 +69,15 @@ func (m *Mob) offsetTowardHome(dx, dy, dz, horizontalDist int) Waypoint {
 }
 
 type homeGoal struct {
-	m        *Mob
-	priority int
-	pace     float64
-	target   Waypoint
+	m      *Mob
+	pace   float64
+	target Waypoint
 }
 
 const (
 	homeGoalSpread  = 16
 	homeGoalSpreadY = 7
 )
-
-func (g *homeGoal) Priority() int    { return g.priority }
-func (g *homeGoal) Flags() GoalFlags { return GoalMove }
 
 func (g *homeGoal) CanStart(t *tickView) bool {
 	m := g.m
@@ -101,4 +97,3 @@ func (g *homeGoal) Start(t *tickView) {
 func (g *homeGoal) ShouldContinue(*tickView) bool { return len(g.m.navOf().nav.path) > 0 }
 func (g *homeGoal) Tick(*tickView)                {}
 func (g *homeGoal) Stop(*tickView)                { g.m.stopSeeking() }
-func (g *homeGoal) RequiresEveryTick() bool       { return false }

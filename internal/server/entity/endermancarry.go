@@ -57,9 +57,6 @@ func takeReachable(w World, fromX, fromZ, x, y, z int32) bool {
 
 type endermanTakeBlockGoal struct{ m *Mob }
 
-func (g *endermanTakeBlockGoal) Priority() int    { return 11 }
-func (g *endermanTakeBlockGoal) Flags() GoalFlags { return 0 }
-
 func (g *endermanTakeBlockGoal) CanStart(t *tickView) bool {
 	if g.m.enderman.carried != 0 || !t.w.MobGriefing() {
 		return false
@@ -88,13 +85,9 @@ func (g *endermanTakeBlockGoal) Tick(t *tickView) {
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobTookBlock, X: float64(x), Y: float64(y), Z: float64(z), BlockState: state})
 }
 
-func (g *endermanTakeBlockGoal) Stop(*tickView)          {}
-func (g *endermanTakeBlockGoal) RequiresEveryTick() bool { return false }
+func (g *endermanTakeBlockGoal) Stop(*tickView) {}
 
 type endermanLeaveBlockGoal struct{ m *Mob }
-
-func (g *endermanLeaveBlockGoal) Priority() int    { return 10 }
-func (g *endermanLeaveBlockGoal) Flags() GoalFlags { return 0 }
 
 func (g *endermanLeaveBlockGoal) CanStart(t *tickView) bool {
 	if g.m.enderman.carried == 0 || !t.w.MobGriefing() {
@@ -146,8 +139,7 @@ func (g *endermanLeaveBlockGoal) canPlace(t *tickView, x, y, z int32, carried ui
 	return true
 }
 
-func (g *endermanLeaveBlockGoal) Stop(*tickView)          {}
-func (g *endermanLeaveBlockGoal) RequiresEveryTick() bool { return false }
+func (g *endermanLeaveBlockGoal) Stop(*tickView) {}
 
 func (m *Mob) carriedDrops(level rules.LootLevel) []protocol.ItemStack {
 	state := m.CarriedBlock()
@@ -169,7 +161,6 @@ type mobTargetGoal struct {
 	m           *Mob
 	victim      MobType
 	victimOnly  bool
-	priority    int
 	unseen      int
 	matches     func(o *Mob) bool
 	kinds       []MobType
@@ -212,9 +203,6 @@ func (g *mobTargetGoal) wants(o *Mob) bool {
 	}
 	return o.Type == g.victim
 }
-
-func (g *mobTargetGoal) Priority() int    { return g.priority }
-func (g *mobTargetGoal) Flags() GoalFlags { return GoalTarget }
 
 func (g *mobTargetGoal) CanStart(t *tickView) bool {
 	m := g.m
@@ -326,8 +314,6 @@ func (g *mobTargetGoal) Stop(*tickView) {
 	g.unseen = 0
 	g.m.SetMetadataTargetID(0)
 }
-
-func (g *mobTargetGoal) RequiresEveryTick() bool { return false }
 
 func (m *Mob) wearsAny() bool {
 	for i := range m.Worn {

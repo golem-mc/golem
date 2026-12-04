@@ -12,10 +12,7 @@ type dolphinJumpGoal struct {
 	breached bool
 }
 
-func (g *dolphinJumpGoal) Priority() int           { return 5 }
-func (g *dolphinJumpGoal) Flags() GoalFlags        { return GoalJump }
-func (g *dolphinJumpGoal) RequiresEveryTick() bool { return false }
-func (g *dolphinJumpGoal) Uninterruptible() bool   { return true }
+func (g *dolphinJumpGoal) Uninterruptible() bool { return true }
 func (g *dolphinJumpGoal) CanStart(t *tickView) bool {
 	m := g.m
 	if m.Rand.Intn(reducedTickDelay(10)) != 0 {

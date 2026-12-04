@@ -85,25 +85,25 @@ func (m *Mob) Sting() {
 	m.stopBeingAngry()
 }
 
-func beeGoals(m *Mob) []Goal {
-	return []Goal{
+func beeGoals(m *Mob) []goalEntry {
+	return []goalEntry{
 		newFloatGoal(m),
-		&beeAttackGoal{m: m},
-		&beeEnterHiveGoal{m: m},
-		&beeHurtByGoal{hurtByGoal{m: m, priority: priorityHurtBy, alertOthers: true, sight: true}},
-		&breedGoal{m: m, priority: beePriorityBreed},
-		&beeAngryTargetGoal{nearestTargetGoal{m: m, priority: priorityNearest, accept: func(t *tickView, p *Player) bool {
+		{&beeAttackGoal{m: m}, 0, GoalMove | GoalLook, goalEveryTick},
+		{&beeEnterHiveGoal{m: m}, 1, 0, goalAlternateTicks},
+		{&beeHurtByGoal{hurtByGoal{m: m, alertOthers: true, sight: true}}, priorityHurtBy, GoalTarget, goalAlternateTicks},
+		{&breedGoal{m: m}, beePriorityBreed, GoalMove | GoalLook, goalAlternateTicks},
+		{&beeAngryTargetGoal{nearestTargetGoal{m: m, accept: func(t *tickView, p *Player) bool {
 			return m.angryAt(t.w, p)
-		}}},
-		&temptGoal{m: m, priority: beePriorityTempt},
-		&resetAngerGoal{m: m, alertSame: true},
-		&beePollinateGoal{m: m},
-		&followParentGoal{m: m, priority: beePriorityFollowParent},
-		&beeLocateHiveGoal{m: m},
-		&beeGoToHiveGoal{m: m},
-		&beeGoToKnownFlowerGoal{m: m},
-		&beeGrowCropGoal{m: m},
-		&beeWanderGoal{m: m},
+		}}}, priorityNearest, GoalTarget, goalAlternateTicks},
+		{&temptGoal{m: m}, beePriorityTempt, dynamicGoalFlags, goalAlternateTicks},
+		{&resetAngerGoal{m: m, alertSame: true}, 4, 0, goalAlternateTicks},
+		{&beePollinateGoal{m: m}, 4, GoalMove, goalEveryTick},
+		{&followParentGoal{m: m}, beePriorityFollowParent, 0, goalAlternateTicks},
+		{&beeLocateHiveGoal{m: m}, 5, 0, goalAlternateTicks},
+		{&beeGoToHiveGoal{m: m}, 5, GoalMove, goalAlternateTicks},
+		{&beeGoToKnownFlowerGoal{m: m}, 6, GoalMove, goalAlternateTicks},
+		{&beeGrowCropGoal{m: m}, 7, 0, goalAlternateTicks},
+		{&beeWanderGoal{m: m}, 8, GoalMove, goalAlternateTicks},
 	}
 }
 
@@ -130,9 +130,6 @@ type beeAttackGoal struct {
 	ticksUntilAttack int
 	window           canUseWindow
 }
-
-func (g *beeAttackGoal) Priority() int    { return 0 }
-func (g *beeAttackGoal) Flags() GoalFlags { return GoalMove | GoalLook }
 
 func (g *beeAttackGoal) CanStart(t *tickView) bool {
 	return g.window.open(g.m.Age) && g.angryForCanUse() && g.holds(t)
@@ -174,12 +171,7 @@ func (g *beeAttackGoal) Stop(*tickView) {
 	g.m.stopSeeking()
 }
 
-func (g *beeAttackGoal) RequiresEveryTick() bool { return true }
-
 type beeWanderGoal struct{ m *Mob }
-
-func (g *beeWanderGoal) Priority() int    { return 8 }
-func (g *beeWanderGoal) Flags() GoalFlags { return GoalMove }
 
 func (g *beeWanderGoal) CanStart(*tickView) bool {
 	return !g.m.flightOn() && g.m.Rand.Intn(10) == 0
@@ -205,7 +197,6 @@ func (g *beeWanderGoal) Start(t *tickView) {
 func (g *beeWanderGoal) ShouldContinue(*tickView) bool { return g.m.flightOn() }
 func (g *beeWanderGoal) Tick(*tickView)                {}
 func (g *beeWanderGoal) Stop(*tickView)                {}
-func (g *beeWanderGoal) RequiresEveryTick() bool       { return false }
 
 func (m *Mob) beeStep(t *tickView) {
 	b := &m.bee

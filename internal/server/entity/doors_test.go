@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// doorState is a door half of the block named, facing south and closed or open.
 func doorState(t *testing.T, name, half string, open bool) uint16 {
 	t.Helper()
 	state, ok := registryDoor(name, half, open)
@@ -17,8 +16,6 @@ func doorState(t *testing.T, name, half string, open bool) uint16 {
 	return state
 }
 
-// doorWall walls the line x = 5 across z -25..25 with stone, two high,
-// leaving a one-cell doorway at z = 0 that holds the door given.
 func doorWall(t *testing.T, name string, open bool) testWorld {
 	w := newTestWorld()
 	stone := defaultState(t, "minecraft:stone")
@@ -29,10 +26,6 @@ func doorWall(t *testing.T, name string, open bool) testWorld {
 	return w
 }
 
-// TestAPathRunsThroughDoorsOnlyAsTheBodyAllows plans across a wall whose one
-// gap holds a door: an open door passes every body, a closed wooden one only
-// a body that opens doors, and an iron one never.
-// vanilla: WalkNodeEvaluator.getPathTypeWithinMobBB
 func TestAPathRunsThroughDoorsOnlyAsTheBodyAllows(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -49,8 +42,6 @@ func TestAPathRunsThroughDoorsOnlyAsTheBodyAllows(t *testing.T) {
 		w := doorWall(t, tc.name, tc.open)
 		f := strideOf(t, 0.6, 1.95)
 		f.openDoors = tc.opens
-		// The doorway's only way through is the door; a wall this long is
-		// beyond the search's range around it.
 		path, found := findPath(w, f, Waypoint{2, 64, 0}, Waypoint{8, 64, 0}, 8, 0)
 		reached := found && len(path) > 0 && path[len(path)-1] == (Waypoint{8, 64, 0})
 		if reached != tc.want {
@@ -59,7 +50,6 @@ func TestAPathRunsThroughDoorsOnlyAsTheBodyAllows(t *testing.T) {
 	}
 }
 
-// TestWhoOpensDoors pins the bodies whose navigation opens doors.
 func TestWhoOpensDoors(t *testing.T) {
 	zombie := NewMob(TypeZombie, 1, 0.5, 64, 0.5, 1)
 	if zombie.canOpenDoors() {
@@ -88,24 +78,18 @@ func TestWhoOpensDoors(t *testing.T) {
 	}
 }
 
-// doorMob stands a mob at the door's side facing a path through it, having
-// run into the door.
 func doorMob(m *Mob, door Waypoint) {
 	m.X, m.Y, m.Z = float64(door.X)-0.3, float64(door.Y), float64(door.Z)+0.5
 	m.horizontalCollision = true
 	m.nav.path = []Waypoint{{door.X, door.Y, door.Z}}
 }
 
-// TestAnOpenDoorGoalOpensTheDoorAndShutsItBehind runs the open-door goal across
-// a closed door: it starts on the collision, queues the opening, and queues
-// the closing once the body is through.
-// vanilla: OpenDoorGoal.start, DoorInteractGoal.tick, OpenDoorGoal.stop
 func TestAnOpenDoorGoalOpensTheDoorAndShutsItBehind(t *testing.T) {
 	w := doorWall(t, "minecraft:oak_door", false)
 	tv := &tickView{w: w}
 	m := NewMob(TypeVindicator, 1, 0, 64, 0, 1)
 	doorMob(m, Waypoint{5, 64, 0})
-	g := newOpenDoorGoal(m, 6, true, nil)
+	g := newOpenDoorGoal(m, true, nil)
 
 	m.horizontalCollision = false
 	if g.CanStart(tv) {
@@ -139,11 +123,6 @@ func hardGriefingWorld(w testWorld) griefingWorld {
 	return griefingWorld{w}
 }
 
-// TestAZombieBreaksADoorOnHard runs the break goal the full 240 ticks: the
-// crack stages climb from 0 to 10, and the door is queued for removal at the
-// last tick, but only on hard, with mob griefing on, and for a zombie that
-// can break doors.
-// vanilla: BreakDoorGoal.tick
 func TestAZombieBreaksADoorOnHard(t *testing.T) {
 	base := doorWall(t, "minecraft:oak_door", false)
 	door := Waypoint{5, 64, 0}
@@ -202,10 +181,6 @@ func TestAZombieBreaksADoorOnHard(t *testing.T) {
 	}
 }
 
-// TestAVillagerOpensDoorsOnItsPathAndShutsThemBehind runs InteractWithDoor
-// along a path through a closed door: it opens the door at the next node
-// without a collision, and shuts it once the villager has moved on.
-// vanilla: InteractWithDoor.create
 func TestAVillagerOpensDoorsOnItsPathAndShutsThemBehind(t *testing.T) {
 	w := doorWall(t, "minecraft:oak_door", false)
 	tv := &tickView{w: w}
@@ -224,7 +199,6 @@ func TestAVillagerOpensDoorsOnItsPathAndShutsThemBehind(t *testing.T) {
 	if len(ops) != 1 || ops[0].Kind != DoorOpOpen || ops[0].Y != 64 {
 		t.Fatalf("queued %+v with the door next, want one open", ops)
 	}
-	// The door is open now and the villager steps through it.
 	w.set(5, 64, 0, doorState(t, "minecraft:oak_door", "lower", true))
 	m.X = 5.5
 	m.nav.advance()
@@ -245,9 +219,6 @@ func TestAVillagerOpensDoorsOnItsPathAndShutsThemBehind(t *testing.T) {
 	}
 }
 
-// lyingDownWithDoor lies a villager down in its bed at x = 5 while it
-// remembers an open oak door dist blocks west, and returns the queued ops.
-// vanilla: SleepInBed.start
 func lyingDownWithDoor(t *testing.T, dist int32) (*Mob, []DoorOp) {
 	t.Helper()
 	w := newTestWorld()

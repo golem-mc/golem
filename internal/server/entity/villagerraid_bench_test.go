@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkMobsTickVillagerRaid steps villagers hiding around a shared bed.
 func BenchmarkMobsTickVillagerRaid(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -30, -30, 30, 30, 63, defaultState(b, "minecraft:stone"))

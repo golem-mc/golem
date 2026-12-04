@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// yieldJobSite hands the potential job site to a nearby villager whose
-// profession holds that kind of site, when this adult has no profession and
-// that villager has no site of its own, or already holds this one.
-// vanilla: YieldJobSite
 func (m *Mob) yieldJobSite(t *tickView) {
 	vb := &m.vb
 	p := vb.potentialJobSite
@@ -43,8 +39,6 @@ func (m *Mob) yieldJobSite(t *tickView) {
 	}
 }
 
-// Display timings of the trades a villager shows.
-// vanilla: ShowTradesToPlayer, SetLookAndInteract
 const (
 	showMaxLook   = 900
 	showStartLook = 40
@@ -55,9 +49,6 @@ const (
 	showSenseSq   = 16
 )
 
-// showTradesGoal faces a player within four blocks and holds up, one at a
-// time, what its offers sell for the item the player is holding.
-// vanilla: SetLookAndInteract, ShowTradesToPlayer
 type showTradesGoal struct {
 	m        *Mob
 	player   int32
@@ -69,10 +60,6 @@ type showTradesGoal struct {
 	lookTime int
 	left     int
 }
-
-func (g *showTradesGoal) Priority() int           { return priorityPoiStrol }
-func (g *showTradesGoal) Flags() GoalFlags        { return GoalLook }
-func (g *showTradesGoal) RequiresEveryTick() bool { return true }
 
 func (g *showTradesGoal) target(t *tickView) *Player {
 	for i := range t.players {
@@ -124,7 +111,6 @@ func (g *showTradesGoal) Tick(t *tickView) {
 		g.display = g.display[:0]
 		if g.held.Count > 0 {
 			g.display = m.offersFor(g.held.ItemID, g.display)
-			// A deferred draw is ready on the next tick, even with the same held item.
 			if m.Offers == nil {
 				g.haveHeld = false
 			}
@@ -157,8 +143,6 @@ func (g *showTradesGoal) clear() {
 	g.m.DropChances[0] = DefaultDropChances()[0]
 }
 
-// offersFor appends what each offer in stock that costs the item sells.
-// vanilla: ShowTradesToPlayer.updateDisplayItems
 func (m *Mob) offersFor(item int32, out []protocol.ItemStack) []protocol.ItemStack {
 	if m.Offers == nil && m.DrawTrades != nil {
 		m.DrawTrades(m)
@@ -187,25 +171,17 @@ func (m *Mob) offersFor(item int32, out []protocol.ItemStack) []protocol.ItemSta
 	return out
 }
 
-// jumpOnBedGoal has a child walk to its nearest reachable bed and jump on it
-// three to six times.
-// vanilla: JumpOnBed, NearestBedSensor
 type jumpOnBedGoal struct {
 	m                     *Mob
 	bed                   Waypoint
 	walkLeft, jumps, wait int
 }
 
-func (g *jumpOnBedGoal) Priority() int           { return priorityPoiStrol }
-func (g *jumpOnBedGoal) Flags() GoalFlags        { return GoalMove | GoalJump }
-func (g *jumpOnBedGoal) RequiresEveryTick() bool { return true }
-
 func (g *jumpOnBedGoal) onOrOver(t *tickView) bool {
 	c := g.m.cell()
 	return g.m.Village.IsBed(c.X, c.Y, c.Z) || g.m.Village.IsBed(c.X, c.Y-1, c.Z)
 }
 
-// CanStart takes the idle package's one-in-eight share for the choice.
 func (g *jumpOnBedGoal) CanStart(t *tickView) bool {
 	m := g.m
 	if m.Village == nil || !m.IsBaby() || m.vb.activity != actIdle || m.Sleeping || m.Rand.Intn(8) != 0 {
@@ -247,8 +223,6 @@ func (g *jumpOnBedGoal) Tick(t *tickView) {
 
 func (g *jumpOnBedGoal) Stop(*tickView) { g.m.stopSeeking() }
 
-// Closest-home search timings.
-// vanilla: SetClosestHomeAsWalkTarget
 const (
 	homeSearchRate  = 20
 	homeSearchBatch = 5
@@ -257,18 +231,11 @@ const (
 	homeSearchOkSq  = 4
 )
 
-// homeSearchGoal walks a homeless villager at rest to the closest bed it can
-// reach, tried five beds at a time, until it is there or the walk ends.
-// vanilla: SetClosestHomeAsWalkTarget (getRestPackage)
 type homeSearchGoal struct {
 	m      *Mob
 	search bedSearch
 	target Waypoint
 }
-
-func (g *homeSearchGoal) Priority() int           { return priorityPoiStrol }
-func (g *homeSearchGoal) Flags() GoalFlags        { return GoalMove }
-func (g *homeSearchGoal) RequiresEveryTick() bool { return false }
 
 func (g *homeSearchGoal) CanStart(t *tickView) bool {
 	m := g.m
@@ -282,8 +249,6 @@ func (g *homeSearchGoal) CanStart(t *tickView) bool {
 	return ok
 }
 
-// bedSearch batches path checks for both nearest-bed sensing and the rest walk.
-// vanilla: NearestBedSensor, SetClosestHomeAsWalkTarget
 type bedSearch struct {
 	next   int64
 	cached map[Waypoint]int64

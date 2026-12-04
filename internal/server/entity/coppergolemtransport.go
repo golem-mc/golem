@@ -74,9 +74,6 @@ type copperTransport struct {
 	visitedUntil, unreachableUntil int64
 }
 
-func (g *copperTransport) Priority() int    { return priorityTransport }
-func (g *copperTransport) Flags() GoalFlags { return GoalMove }
-
 func (g *copperTransport) CanStart(*tickView) bool { return g.canRun() }
 
 func (g *copperTransport) ShouldContinue(*tickView) bool { return g.canRun() }
@@ -89,8 +86,6 @@ func (g *copperTransport) canRun() bool {
 func (g *copperTransport) Start(*tickView) {}
 
 func (g *copperTransport) Stop(t *tickView) { g.onStartTravelling(t) }
-
-func (g *copperTransport) RequiresEveryTick() bool { return true }
 
 func (g *copperTransport) Tick(t *tickView) {
 	updated := g.updateInvalidTarget(t)

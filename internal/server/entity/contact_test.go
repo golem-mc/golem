@@ -13,7 +13,6 @@ type contactReadWorld struct {
 }
 
 func (w *contactReadWorld) BlockAt(x, y, z int32) uint16 {
-	// An upper corner of the zombie's box, away from its feet and eyes.
 	if x == 0 && y == 65 && z == 0 {
 		w.reads++
 	}
@@ -24,7 +23,6 @@ func TestMobContactScansOpenGroundOnce(t *testing.T) {
 	w, m := openGroundZombie(t)
 	watch := &contactReadWorld{testWorld: w}
 	m.Tick(watch, nil)
-	// Fluid and suffocation checks also read this cell.
 	if watch.reads > 3 {
 		t.Errorf("block reads at the upper corner of a stationary zombie: got %d, want at most 3", watch.reads)
 	}
@@ -47,8 +45,6 @@ func TestMobContactRefreshesAfterEnteringCobweb(t *testing.T) {
 	}
 }
 
-// TestContactTableMatchesRules checks every state's contact bits against the
-// predicates the contact steps read, so the table cannot drift from them.
 func TestContactTableMatchesRules(t *testing.T) {
 	for s := range uint16(registry.StateCount) {
 		got := contactOf[registry.BlockOf(s)]
@@ -79,8 +75,6 @@ func TestContactTableMatchesRules(t *testing.T) {
 	}
 }
 
-// TestBaseTickContactEvents steps a mob through baseTick inside each contact
-// block and checks the event it reports.
 func TestBaseTickContactEvents(t *testing.T) {
 	for _, c := range []struct {
 		block string

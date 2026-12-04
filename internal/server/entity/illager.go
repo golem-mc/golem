@@ -79,12 +79,12 @@ func illagerTargetable(o *Mob) bool { return !isAbstractVillager(o.Type) || !o.I
 
 func illagerVillagerTarget(o *Mob) bool { return isAbstractVillager(o.Type) && illagerTargetable(o) }
 
-func illagerTargets(m *Mob, villagerUnsighted bool) []Goal {
-	return []Goal{
-		&hurtByGoal{m: m, priority: 1, alertOthers: true, ignore: isRaiderType},
-		&nearestTargetGoal{m: m, priority: 2},
-		&mobTargetGoal{m: m, priority: 3, unsighted: villagerUnsighted, kinds: abstractVillagerKinds, matches: illagerVillagerTarget},
-		&mobTargetGoal{m: m, priority: 3, kinds: ironGolemKinds},
+func illagerTargets(m *Mob, villagerUnsighted bool) []goalEntry {
+	return []goalEntry{
+		{&hurtByGoal{m: m, alertOthers: true, ignore: isRaiderType}, 1, GoalTarget, goalAlternateTicks},
+		{&nearestTargetGoal{m: m}, 2, GoalTarget, goalAlternateTicks},
+		{&mobTargetGoal{m: m, unsighted: villagerUnsighted, kinds: abstractVillagerKinds, matches: illagerVillagerTarget}, 3, GoalTarget, goalAlternateTicks},
+		{&mobTargetGoal{m: m, kinds: ironGolemKinds}, 3, GoalTarget, goalAlternateTicks},
 	}
 }
 
@@ -93,30 +93,29 @@ const (
 	illagerCreakingSprint = 1.2
 )
 
-func vindicatorGoals(m *Mob) []Goal {
-	goals := append([]Goal{newFloatGoal(m), newCreakingAvoidGoal(m, 1, illagerCreakingWalk, illagerCreakingSprint),
-		newObtainBannerGoal(m)}, illagerTargets(m, false)...)
+func vindicatorGoals(m *Mob) []goalEntry {
+	goals := append([]goalEntry{newFloatGoal(m), {newCreakingAvoidGoal(m, illagerCreakingWalk, illagerCreakingSprint), 1, GoalMove, goalAlternateTicks},
+		{newObtainBannerGoal(m), 1, GoalMove, goalAlternateTicks}}, illagerTargets(m, false)...)
 	goals = append(goals,
-		newVindicatorBreakDoorGoal(m),
-		newOpenDoorGoal(m, 3, false, func() bool { return m.InRaid }),
-		&mobTargetGoal{m: m, priority: 4, gate: func() bool { return m.Johnny }, eager: true, matches: func(o *Mob) bool {
+		goalEntry{newVindicatorBreakDoorGoal(m), 2, GoalMove, goalEveryTick},
+		goalEntry{newOpenDoorGoal(m, false, func() bool { return m.InRaid }), 3, 0, goalEveryTick},
+		goalEntry{&mobTargetGoal{m: m, gate: func() bool { return m.Johnny }, eager: true, matches: func(o *Mob) bool {
 			return !IsIllagerType(o.Type) && illagerTargetable(o)
-		}},
-		&holdGroundGoal{m: m, priority: 4},
-		&meleeAttackGoal{m: m, priority: 5},
-		&randomStroll{m: m, priority: 8, pace: 0.6},
-		&lookAtPlayer{m: m, priority: 9, reach: 3},
-		&lookAtMob{m: m, priority: 10},
+		}}, 4, GoalTarget, goalAlternateTicks},
+		goalEntry{&holdGroundGoal{m: m}, 4, GoalMove | GoalLook, goalEveryTick},
+		goalEntry{&meleeAttackGoal{m: m}, 5, GoalMove | GoalLook, goalEveryTick},
+		goalEntry{&randomStroll{m: m, pace: 0.6}, 8, GoalMove, goalAlternateTicks},
+		goalEntry{&lookAtPlayer{m: m, reach: 3}, 9, GoalLook, goalBrainTicks},
+		goalEntry{&lookAtMob{m: m}, 10, GoalLook, goalAlternateTicks},
 	)
 	return withRaidGoals(m, goals)
 }
 
 type lookAtMob struct {
-	m        *Mob
-	priority int
-	reach    float64
-	remains  int
-	target   int32
+	m       *Mob
+	reach   float64
+	remains int
+	target  int32
 }
 
 const (
@@ -130,9 +129,6 @@ func (g *lookAtMob) rangeSq() float64 {
 	}
 	return lookAtMobRange * lookAtMobRange
 }
-
-func (g *lookAtMob) Priority() int    { return g.priority }
-func (g *lookAtMob) Flags() GoalFlags { return GoalLook }
 
 func (g *lookAtMob) CanStart(t *tickView) bool {
 	m := g.m
@@ -182,5 +178,4 @@ func (g *lookAtMob) Tick(t *tickView) {
 	}
 }
 
-func (g *lookAtMob) Stop(*tickView)          {}
-func (g *lookAtMob) RequiresEveryTick() bool { return false }
+func (g *lookAtMob) Stop(*tickView) {}

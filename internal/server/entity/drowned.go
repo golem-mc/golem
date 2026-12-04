@@ -9,22 +9,22 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-func drownedGoals(m *Mob) []Goal {
-	return withZombieTargets(m, []Goal{
-		&drownedGoToWaterGoal{m: m},
-		newZombieBreakDoorGoal(m),
-		&hurtByGoal{m: m, priority: priorityHurtBy, alertOthers: true, ignore: func(k MobType) bool { return k == TypeDrowned }},
-		&nearestTargetGoal{m: m, priority: priorityNearest, accept: drownedOkTarget(m)},
-		&drownedTridentGoal{witchAttackGoal{m: m}},
-		&drownedAttackGoal{meleeAttackGoal{m: m, priority: 2}},
-		newZombieAttackTurtleEggGoal(m),
-		newDrownedBeachGoal(m),
-		&drownedSwimUpGoal{m: m},
-		&randomStroll{m: m, priority: hostileStroll, pick: func(t *tickView) (Waypoint, bool) { return plainStrollPos(t.w, m) }},
-		&lookAtPlayer{m: m, priority: hostileLookAt},
-		&randomLookAround{m: m, priority: hostileLookAround},
+func drownedGoals(m *Mob) []goalEntry {
+	return withZombieTargets(m, []goalEntry{
+		{&drownedGoToWaterGoal{m: m}, 1, GoalMove, goalAlternateTicks},
+		{newZombieBreakDoorGoal(m), 1, 0, goalEveryTick},
+		{&hurtByGoal{m: m, alertOthers: true, ignore: func(k MobType) bool { return k == TypeDrowned }}, priorityHurtBy, GoalTarget, goalAlternateTicks},
+		{&nearestTargetGoal{m: m, accept: drownedOkTarget(m)}, priorityNearest, GoalTarget, goalAlternateTicks},
+		{&drownedTridentGoal{witchAttackGoal{m: m}}, 2, GoalMove | GoalLook, goalEveryTick},
+		{&drownedAttackGoal{meleeAttackGoal{m: m}}, 2, GoalMove | GoalLook, goalEveryTick},
+		{newZombieAttackTurtleEggGoal(m), 4, GoalMove | GoalJump, goalEveryTick},
+		{newDrownedBeachGoal(m), 5, GoalMove | GoalJump, goalEveryTick},
+		{&drownedSwimUpGoal{m: m}, 6, 0, goalAlternateTicks},
+		{&randomStroll{m: m, pick: func(t *tickView) (Waypoint, bool) { return plainStrollPos(t.w, m) }}, hostileStroll, GoalMove, goalAlternateTicks},
+		{&lookAtPlayer{m: m}, hostileLookAt, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, hostileLookAround, GoalMove | GoalLook, goalEveryTick},
 	},
-		&mobTargetGoal{m: m, priority: 3, fromPrey: true, victim: TypeAxolotl, victimOnly: true})
+		goalEntry{&mobTargetGoal{m: m, fromPrey: true, victim: TypeAxolotl, victimOnly: true}, 3, GoalTarget, goalAlternateTicks})
 }
 
 func drownedOkTarget(m *Mob) func(*tickView, *Player) bool {
@@ -219,9 +219,6 @@ type drownedGoToWaterGoal struct {
 	wanted Waypoint
 }
 
-func (g *drownedGoToWaterGoal) Priority() int    { return 1 }
-func (g *drownedGoToWaterGoal) Flags() GoalFlags { return GoalMove }
-
 func (g *drownedGoToWaterGoal) CanStart(t *tickView) bool {
 	if !t.w.BrightOutside() || g.m.InWater() {
 		return false
@@ -244,15 +241,11 @@ func (g *drownedGoToWaterGoal) Start(t *tickView) {
 func (g *drownedGoToWaterGoal) ShouldContinue(*tickView) bool { return !g.m.navDone() }
 func (g *drownedGoToWaterGoal) Tick(*tickView)                {}
 func (g *drownedGoToWaterGoal) Stop(*tickView)                {}
-func (g *drownedGoToWaterGoal) RequiresEveryTick() bool       { return false }
 
 type drownedSwimUpGoal struct {
 	m     *Mob
 	stuck bool
 }
-
-func (g *drownedSwimUpGoal) Priority() int    { return 6 }
-func (g *drownedSwimUpGoal) Flags() GoalFlags { return 0 }
 
 func (g *drownedSwimUpGoal) CanStart(t *tickView) bool {
 	return !t.w.BrightOutside() && g.m.InWater() && g.m.Y < float64(t.w.SeaLevel()-2)
@@ -287,8 +280,6 @@ func (g *drownedSwimUpGoal) closeToNextPos() bool {
 	}
 	return Dist2(m.X, m.Y, m.Z, float64(m.nav.end.X), float64(m.nav.end.Y), float64(m.nav.end.Z)) < 4
 }
-
-func (g *drownedSwimUpGoal) RequiresEveryTick() bool { return false }
 
 type drownedTridentGoal struct{ witchAttackGoal }
 
@@ -333,7 +324,6 @@ func newDrownedBeachGoal(m *Mob) *drownedBeachGoal {
 	return g
 }
 
-func (g *drownedBeachGoal) Priority() int { return 5 }
 func (g *drownedBeachGoal) CanStart(t *tickView) bool {
 	return g.canUse(t) && !t.w.BrightOutside() && g.m.InWater() && g.m.Y >= float64(t.w.SeaLevel()-3)
 }

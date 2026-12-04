@@ -15,8 +15,6 @@ func beeBlock(t *testing.T, name string, props map[string]string) uint16 {
 	return id
 }
 
-// hiveBee is a bee at (0.5, 64.5, 0.5) whose hive stands at (0, 64, 0) with n
-// bees in it.
 func hiveBee(n int) (*Mob, *tickView) {
 	w := newTestWorld()
 	w.hives = map[[3]int32]int{{0, 64, 0}: n}

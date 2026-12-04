@@ -298,9 +298,6 @@ func (m *Mob) midJumpStep(t *tickView) {
 
 type goatLookGoal struct{ m *Mob }
 
-func (g *goatLookGoal) Priority() int           { return priorityLookAt }
-func (g *goatLookGoal) Flags() GoalFlags        { return GoalLook }
-func (g *goatLookGoal) RequiresEveryTick() bool { return true }
 func (g *goatLookGoal) CanStart(t *tickView) bool {
 	return g.m.Goat.look.target != 0 && g.player(t) != nil
 }
@@ -344,15 +341,6 @@ type goatJumpGoal struct {
 }
 
 const goatJumpPriority = goatRamPriority + 1
-
-func (g *goatJumpGoal) Priority() int {
-	if g.m.Type == TypeFrog {
-		return priorityBreed
-	}
-	return goatJumpPriority
-}
-func (g *goatJumpGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *goatJumpGoal) RequiresEveryTick() bool { return true }
 
 func (g *goatJumpGoal) CanStart(t *tickView) bool {
 	m := g.m

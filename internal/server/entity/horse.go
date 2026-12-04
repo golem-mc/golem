@@ -353,9 +353,6 @@ func (m *Mob) grazeStep(w World) {
 
 type skeletonTrapGoal struct{ m *Mob }
 
-func (g *skeletonTrapGoal) Priority() int    { return priorityPanic }
-func (g *skeletonTrapGoal) Flags() GoalFlags { return 0 }
-
 func (g *skeletonTrapGoal) CanStart(t *tickView) bool {
 	if !g.m.Horse.Trap {
 		return false
@@ -382,16 +379,12 @@ func (g *skeletonTrapGoal) Tick(t *tickView) {
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobSkeletonTrapSprung})
 }
 
-func (g *skeletonTrapGoal) Stop(*tickView)          {}
-func (g *skeletonTrapGoal) RequiresEveryTick() bool { return false }
+func (g *skeletonTrapGoal) Stop(*tickView) {}
 
 type runAroundGoal struct {
 	m       *Mob
 	x, y, z float64
 }
-
-func (g *runAroundGoal) Priority() int    { return priorityPanic }
-func (g *runAroundGoal) Flags() GoalFlags { return GoalMove }
 
 func (g *runAroundGoal) wild() bool {
 	return !g.m.Horse.Tame && g.m.Horse.Rider != uuid.Nil
@@ -434,8 +427,7 @@ func (g *runAroundGoal) Tick(t *tickView) {
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobHorseThrewRider})
 }
 
-func (g *runAroundGoal) Stop(*tickView)          { g.m.stopSeeking() }
-func (g *runAroundGoal) RequiresEveryTick() bool { return false }
+func (g *runAroundGoal) Stop(*tickView) { g.m.stopSeeking() }
 
 type randomStandGoal struct {
 	m         *Mob
@@ -445,9 +437,6 @@ type randomStandGoal struct {
 func newRandomStandGoal(m *Mob) *randomStandGoal {
 	return &randomStandGoal{m: m, nextStand: -m.ambientSoundInterval()}
 }
-
-func (g *randomStandGoal) Priority() int    { return 9 }
-func (g *randomStandGoal) Flags() GoalFlags { return 0 }
 
 func (g *randomStandGoal) CanStart(*tickView) bool {
 	g.nextStand++
@@ -470,39 +459,38 @@ func (g *randomStandGoal) Start(t *tickView) {
 func (g *randomStandGoal) ShouldContinue(*tickView) bool { return false }
 func (g *randomStandGoal) Tick(*tickView)                {}
 func (g *randomStandGoal) Stop(*tickView)                {}
-func (g *randomStandGoal) RequiresEveryTick() bool       { return true }
 
-func horseGoals(m *Mob) []Goal {
+func horseGoals(m *Mob) []goalEntry {
 	if IsCamel(m.Type) {
 		return camelGoals(m)
 	}
 	if m.Type == TypeSkeletonHorse {
-		return []Goal{
-			&skeletonTrapGoal{m: m},
-			&runAroundGoal{m: m},
-			&followParentGoal{m: m},
-			&randomStroll{m: m, pace: horseStrollPace},
-			&lookAtPlayer{m: m, reach: 6},
-			&randomLookAround{m: m},
-			newRandomStandGoal(m),
+		return []goalEntry{
+			{&skeletonTrapGoal{m: m}, priorityPanic, 0, goalAlternateTicks},
+			{&runAroundGoal{m: m}, priorityPanic, GoalMove, goalAlternateTicks},
+			{&followParentGoal{m: m}, priorityFollowParent, 0, goalAlternateTicks},
+			{&randomStroll{m: m, pace: horseStrollPace}, priorityStroll, GoalMove, goalAlternateTicks},
+			{&lookAtPlayer{m: m, reach: 6}, priorityLookAt, GoalLook, goalBrainTicks},
+			{&randomLookAround{m: m}, priorityLookAround, GoalMove | GoalLook, goalEveryTick},
+			{newRandomStandGoal(m), 9, 0, goalEveryTick},
 		}
 	}
 	if IsLlama(m.Type) {
-		goals := []Goal{
+		goals := []goalEntry{
 			newFloatGoal(m),
-			&runAroundGoal{m: m},
-			&hurtByGoal{m: m, priority: 1, drop: m.takeDidSpit},
-			&caravanGoal{m: m, speed: llamaCaravanSpeed},
-			&mobTargetGoal{m: m, priority: 2, victim: TypeWolf, victimOnly: true, unsighted: true, interval: 16,
-				followShare: llamaWolfFollow, matches: isWildWolf},
-			newSpitGoal(m),
-			&panicGoal{m: m, priority: 3},
-			&breedGoal{m: m, priority: 4},
-			&temptGoal{m: m, priority: 5},
-			&followParentGoal{m: m, priority: 6},
-			&randomStroll{m: m, priority: 7, pace: horseStrollPace},
-			&lookAtPlayer{m: m, priority: 8, reach: 6},
-			&randomLookAround{m: m, priority: 9},
+			{&runAroundGoal{m: m}, priorityPanic, GoalMove, goalAlternateTicks},
+			{&hurtByGoal{m: m, drop: m.takeDidSpit}, 1, GoalTarget, goalAlternateTicks},
+			{&caravanGoal{m: m, speed: llamaCaravanSpeed}, priorityBreed, GoalMove, goalAlternateTicks},
+			{&mobTargetGoal{m: m, victim: TypeWolf, victimOnly: true, unsighted: true, interval: 16,
+				followShare: llamaWolfFollow, matches: isWildWolf}, 2, GoalTarget, goalAlternateTicks},
+			{newSpitGoal(m), 3, GoalMove | GoalLook, goalEveryTick},
+			{&panicGoal{m: m}, 3, GoalMove, goalBrainTicks},
+			{&breedGoal{m: m}, 4, GoalMove | GoalLook, goalAlternateTicks},
+			{&temptGoal{m: m}, 5, dynamicGoalFlags, goalAlternateTicks},
+			{&followParentGoal{m: m}, 6, 0, goalAlternateTicks},
+			{&randomStroll{m: m, pace: horseStrollPace}, 7, GoalMove, goalAlternateTicks},
+			{&lookAtPlayer{m: m, reach: 6}, 8, GoalLook, goalBrainTicks},
+			{&randomLookAround{m: m}, 9, GoalMove | GoalLook, goalEveryTick},
 		}
 		if m.Type == TypeTraderLlama {
 			goals = withTraderLlamaTargets(m, goals)
@@ -510,28 +498,28 @@ func horseGoals(m *Mob) []Goal {
 		return goals
 	}
 	if m.Type == TypeZombieHorse {
-		return []Goal{
+		return []goalEntry{
 			newFloatGoal(m),
-			&runAroundGoal{m: m},
-			&temptGoal{m: m},
-			&followParentGoal{m: m},
-			&randomStroll{m: m, pace: horseStrollPace},
-			&lookAtPlayer{m: m, reach: 6},
-			&randomLookAround{m: m},
-			newRandomStandGoal(m),
+			{&runAroundGoal{m: m}, priorityPanic, GoalMove, goalAlternateTicks},
+			{&temptGoal{m: m}, priorityTempt, dynamicGoalFlags, goalAlternateTicks},
+			{&followParentGoal{m: m}, priorityFollowParent, 0, goalAlternateTicks},
+			{&randomStroll{m: m, pace: horseStrollPace}, priorityStroll, GoalMove, goalAlternateTicks},
+			{&lookAtPlayer{m: m, reach: 6}, priorityLookAt, GoalLook, goalBrainTicks},
+			{&randomLookAround{m: m}, priorityLookAround, GoalMove | GoalLook, goalEveryTick},
+			{newRandomStandGoal(m), 9, 0, goalEveryTick},
 		}
 	}
-	return []Goal{
+	return []goalEntry{
 		newFloatGoal(m),
-		&panicGoal{m: m},
-		&runAroundGoal{m: m},
-		&breedGoal{m: m},
-		&temptGoal{m: m},
-		&followParentGoal{m: m},
-		&randomStroll{m: m, pace: horseStrollPace},
-		&lookAtPlayer{m: m, reach: 6},
-		&randomLookAround{m: m},
-		newRandomStandGoal(m),
+		{&panicGoal{m: m}, priorityPanic, GoalMove, goalBrainTicks},
+		{&runAroundGoal{m: m}, priorityPanic, GoalMove, goalAlternateTicks},
+		{&breedGoal{m: m}, priorityBreed, GoalMove | GoalLook, goalAlternateTicks},
+		{&temptGoal{m: m}, priorityTempt, dynamicGoalFlags, goalAlternateTicks},
+		{&followParentGoal{m: m}, priorityFollowParent, 0, goalAlternateTicks},
+		{&randomStroll{m: m, pace: horseStrollPace}, priorityStroll, GoalMove, goalAlternateTicks},
+		{&lookAtPlayer{m: m, reach: 6}, priorityLookAt, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, priorityLookAround, GoalMove | GoalLook, goalEveryTick},
+		{newRandomStandGoal(m), 9, 0, goalEveryTick},
 	}
 }
 

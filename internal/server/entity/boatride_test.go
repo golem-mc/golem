@@ -30,7 +30,6 @@ func TestBoatKindSeats(t *testing.T) {
 			t.Errorf("BoatCapacity(%s) = %d, want %d", tc.kind, got, tc.capacity)
 		}
 	}
-	// Cover every wood family, including additions to the item/registry tables.
 	for typ := range registry.EntityType(registry.EntityTypeCount) {
 		name := typ.Name()
 		if IsChestBoat(typ) != (strings.HasSuffix(name, "_chest_boat") || strings.HasSuffix(name, "_chest_raft")) || IsRaft(typ) != strings.HasSuffix(name, "_raft") {

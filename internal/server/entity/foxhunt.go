@@ -165,12 +165,12 @@ func (g *foxGuard) Start(t *tickView) {
 	g.Goal.Start(t)
 }
 
-func foxPreyGoals(m *Mob) []Goal {
-	return []Goal{
-		&foxPreyGoal{mobTargetGoal{m: m, unsighted: true, interval: foxLandScan, kinds: foxStalkableKinds}, 4, 6},
-		&foxPreyGoal{mobTargetGoal{m: m, unsighted: true, interval: foxLandScan,
-			kinds: babyTurtleKinds, matches: isBabyTurtleAshore}, 4, 6},
-		&foxPreyGoal{mobTargetGoal{m: m, unsighted: true, interval: foxFishScan, kinds: schoolingFishKinds}, 6, 4},
+func foxPreyGoals(m *Mob) []goalEntry {
+	return []goalEntry{
+		{&foxPreyGoal{mobTargetGoal{m: m, unsighted: true, interval: foxLandScan, kinds: foxStalkableKinds}, 4, 6}, dynamicGoalPriority, GoalTarget, goalAlternateTicks},
+		{&foxPreyGoal{mobTargetGoal{m: m, unsighted: true, interval: foxLandScan,
+			kinds: babyTurtleKinds, matches: isBabyTurtleAshore}, 4, 6}, dynamicGoalPriority, GoalTarget, goalAlternateTicks},
+		{&foxPreyGoal{mobTargetGoal{m: m, unsighted: true, interval: foxFishScan, kinds: schoolingFishKinds}, 6, 4}, dynamicGoalPriority, GoalTarget, goalAlternateTicks},
 	}
 }
 
@@ -209,10 +209,6 @@ func (m *Mob) foxAlertable(t *tickView) bool {
 }
 
 type foxStalkGoal struct{ m *Mob }
-
-func (g *foxStalkGoal) Priority() int           { return foxPriorityStalk }
-func (g *foxStalkGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *foxStalkGoal) RequiresEveryTick() bool { return false }
 
 func (g *foxStalkGoal) CanStart(t *tickView) bool {
 	m := g.m
@@ -264,10 +260,6 @@ type foxPounceGoal struct {
 	m       *Mob
 	jumping bool
 }
-
-func (g *foxPounceGoal) Priority() int           { return foxPriorityPounce }
-func (g *foxPounceGoal) Flags() GoalFlags        { return GoalMove | GoalJump }
-func (g *foxPounceGoal) RequiresEveryTick() bool { return false }
 
 func (g *foxPounceGoal) Uninterruptible() bool { return true }
 
@@ -365,9 +357,6 @@ type foxFaceplantGoal struct {
 	countdown int
 }
 
-func (g *foxFaceplantGoal) Priority() int           { return foxPriorityFaceplant }
-func (g *foxFaceplantGoal) Flags() GoalFlags        { return GoalMove | GoalLook | GoalJump }
-func (g *foxFaceplantGoal) RequiresEveryTick() bool { return false }
 func (g *foxFaceplantGoal) CanStart(*tickView) bool { return g.m.Fox.Faceplanted }
 func (g *foxFaceplantGoal) ShouldContinue(*tickView) bool {
 	return g.m.Fox.Faceplanted && g.countdown > 0
@@ -381,10 +370,6 @@ type foxDefendGoal struct {
 	attacker          int32
 	pending, answered int
 }
-
-func (g *foxDefendGoal) Priority() int           { return foxPriorityDefend }
-func (g *foxDefendGoal) Flags() GoalFlags        { return GoalTarget }
-func (g *foxDefendGoal) RequiresEveryTick() bool { return false }
 
 func (g *foxDefendGoal) CanStart(t *tickView) bool {
 	m := g.m
@@ -445,10 +430,6 @@ type foxPerchGoal struct {
 	relX, relZ      float64
 	lookTime, looks int
 }
-
-func (g *foxPerchGoal) Priority() int           { return foxPriorityPerch }
-func (g *foxPerchGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *foxPerchGoal) RequiresEveryTick() bool { return false }
 
 func (g *foxPerchGoal) CanStart(t *tickView) bool {
 	m := g.m

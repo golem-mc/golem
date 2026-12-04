@@ -2,8 +2,6 @@ package entity
 
 import "testing"
 
-// BenchmarkMobsTickBreezes steps sixteen fighting breezes across open flat
-// ground, exercising their shoot, long-jump and slide decisions.
 func BenchmarkMobsTickBreezes(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -70, -70, 70, 70, 63, defaultState(b, "minecraft:stone"))

@@ -9,23 +9,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The spawn's equipment rolls over their seeds: the armour every zombie
-// and every skeleton family inherits from Mob.populateDefaultEquipmentSlots
-// — the difficulty's odds, the material the lifts raise, the head-down
-// dress — the zombie's iron tool beside it, the drowned's own override
-// that carries no armour at all, the share a worn piece takes off a blow
-// and the wear the sun puts on a head's helmet instead of the burn. And
-// the loot pickup the same finalizes set the monsters to, the take a
-// CanPickUpLoot body makes of what it finds — what counts as the better
-// of two pieces, where a found stack goes and how much of it leaves the
-// ground.
-
-// hard is the local difficulty a spawn reads on a hard world at an
-// effective difficulty of four and up: the special multiplier whole, the
-// level's own difficulty hard.
 func hard() rules.LocalDifficulty { return rules.LocalDifficulty{Special: 1, Hard: true} }
 
-// helmetIDs is the spawn's six helmets by their registry IDs.
 func helmetIDs(t *testing.T) map[int32]bool {
 	t.Helper()
 	helmets := map[int32]bool{}
@@ -42,7 +27,6 @@ func helmetIDs(t *testing.T) map[int32]bool {
 	return helmets
 }
 
-// stackOf is one item as a stack of a piece of spawn equipment.
 func stackOf(t testing.TB, name string) protocol.ItemStack {
 	t.Helper()
 	id, ok := registry.ItemID(name)
@@ -52,9 +36,6 @@ func stackOf(t testing.TB, name string) protocol.ItemStack {
 	return protocol.ItemStack{ItemID: id, Count: 1}
 }
 
-// TestWornArmourTakesItsShareOfABlow checks the worn pieces' points behind
-// the natural ones: the iron chestplate's six on the zombie's natural two,
-// and the diamond helmet's three with its two of toughness.
 func TestWornArmourTakesItsShareOfABlow(t *testing.T) {
 	m := NewMob(TypeZombie, 1, 0.5, 64, 0.5, 3)
 	m.Worn[wornChest] = stackOf(t, "minecraft:iron_chestplate")
@@ -68,10 +49,6 @@ func TestWornArmourTakesItsShareOfABlow(t *testing.T) {
 	}
 }
 
-// TestWornArmourDropsAndPaysOnlyForItsKiller checks the drop side of a
-// body in armour: the pieces drop at the eighth-and-a-half's share and
-// only for a player's kill, badly worn — and the experience counts each
-// piece among its own.
 func TestWornArmourDropsAndPaysOnlyForItsKiller(t *testing.T) {
 	m := NewMob(TypeZombie, 1, 0, 64, 0, 7)
 	m.Worn[wornFeet] = stackOf(t, "minecraft:iron_boots")
@@ -79,13 +56,10 @@ func TestWornArmourDropsAndPaysOnlyForItsKiller(t *testing.T) {
 	m.Worn[wornChest] = stackOf(t, "minecraft:iron_chestplate")
 	m.Worn[wornHead] = stackOf(t, "minecraft:iron_helmet")
 
-	// The experience: the monster's five of the base plus one to three a
-	// piece, four pieces worn.
 	if got := m.RollExperience(rules.LootKiller{}); got < 9 || got > 17 {
 		t.Errorf("a zombie in four pieces of armour left %d experience, want the base five with one to three a piece (9 to 17)", got)
 	}
 
-	// Without a player's kill behind the death, no piece drops.
 	for range 100 {
 		for _, stack := range m.RollDrops(rules.LootKiller{}, nil) {
 			name, _ := registry.ItemName(stack.ItemID)
@@ -95,7 +69,6 @@ func TestWornArmourDropsAndPaysOnlyForItsKiller(t *testing.T) {
 		}
 	}
 
-	// With one, the pieces drop within their badly worn share.
 	m.playerMemoryTicks = 100
 	var drops int
 	for range 2000 {
@@ -110,10 +83,6 @@ func TestWornArmourDropsAndPaysOnlyForItsKiller(t *testing.T) {
 	}
 }
 
-// TestTheSunWearsTheHelmetOffBeforeItBurns checks the head the burn reads:
-// a zombie in a leather helmet never lights while the helmet stands, the
-// helmet wearing a point or two a burn tick until it breaks — and the fire
-// comes on only from the roll after the break.
 func TestTheSunWearsTheHelmetOffBeforeItBurns(t *testing.T) {
 	w := newTestWorld()
 	w.burn = true
@@ -126,8 +95,6 @@ func TestTheSunWearsTheHelmetOffBeforeItBurns(t *testing.T) {
 	helmet.Damage = registry.MaxDamage(helmet.ItemID) - 2
 	z.Worn[wornHead] = helmet
 
-	// While the helmet stands, no fire lights and the wear grows; past
-	// its break the fire comes on.
 	worn, lit := false, false
 	for range 400 {
 		z.Tick(w, nil)
@@ -153,8 +120,6 @@ func TestTheSunWearsTheHelmetOffBeforeItBurns(t *testing.T) {
 	}
 }
 
-// The kinds a finalize gives the loot pickup to: the zombie family's and
-// the skeleton family's own finalizes roll it, no other kind's does.
 var lootRolling = []MobType{
 	TypeZombie, TypeHusk, TypeDrowned, TypeZombieVillager,
 	TypeSkeleton, TypeStray, TypeBogged,
@@ -189,7 +154,6 @@ func TestIndexedLootMatchesDirectPickupOrder(t *testing.T) {
 		{X: 16, Y: 63.25, Z: 48, Stack: allay.MainHand},
 		{X: 15.5, Y: 64, Z: 47.5, Stack: allay.MainHand},
 	})
-	// Both zombies can claim the same helmets. The caller arbitrates claims.
 	var want []LootTake
 	for _, m := range mobs[:2] {
 		for _, i := range []int{0, 2, 3} {
@@ -212,7 +176,6 @@ func TestIndexedLootMatchesDirectPickupOrder(t *testing.T) {
 	if indexed := mobs.TakeLootWithGrid(items, &grid); !slices.Equal(indexed, direct) {
 		t.Fatalf("indexed takes = %+v, want %+v", indexed, direct)
 	}
-	// A moved helmet must leave its old cells without disturbing pickup order.
 	items[3].X = 48
 	want = slices.DeleteFunc(want, func(take LootTake) bool { return take.Item == 3 })
 	if indexed := mobs.TakeLootWithGrid(items, &grid); !slices.Equal(indexed, want) {
@@ -220,12 +183,6 @@ func TestIndexedLootMatchesDirectPickupOrder(t *testing.T) {
 	}
 }
 
-// TestTheLootTakesWearAndHoldWhatTheyBeat runs the loot decisions over
-// staged bodies and found stacks: a bare slot filled, an armour piece worn
-// only over a worse one, a weapon taken only over a better none, a
-// skeleton's bow outranking any sword, the equal of a worn piece ranked by
-// its enchantments, its wear and its name, the armour the head refuses
-// held in an empty hand, and the off hand filling only.
 func TestTheLootTakesWearAndHoldWhatTheyBeat(t *testing.T) {
 	enchanted := stackOf(t, "minecraft:iron_helmet")
 	enchanted.Enchantments = map[int32]int32{1: 1}
@@ -239,7 +196,7 @@ func TestTheLootTakesWearAndHoldWhatTheyBeat(t *testing.T) {
 		kind  MobType
 		holds [6]protocol.ItemStack
 		found protocol.ItemStack
-		want  int // the wire slot the found stack goes in, -1 for one left lying
+		want  int
 	}{
 		{
 			name:  "a bare head is filled",
@@ -364,8 +321,6 @@ func TestTheLootTakesWearAndHoldWhatTheyBeat(t *testing.T) {
 		}
 	}
 
-	// The reach: the scan's box grows one block past the body each way
-	// sideways, none up or down.
 	zombie := NewMob(TypeZombie, 1, 0, 64, 0, 1)
 	zombie.CanPickUpLoot = true
 	helmet := stackOf(t, "minecraft:iron_helmet")
@@ -389,9 +344,6 @@ func TestTheLootTakesWearAndHoldWhatTheyBeat(t *testing.T) {
 		}
 	}
 
-	// The takes of one body stand on what its own earlier takes dressed:
-	// bare and bare-handed, one helmet goes to its head and the next to
-	// its hand.
 	bare := NewMob(TypeZombie, 1, 0, 64, 0, 1)
 	bare.CanPickUpLoot = true
 	takes := Mobs{bare}.TakeLoot([]LootItem{
@@ -407,8 +359,6 @@ func TestTheLootTakesWearAndHoldWhatTheyBeat(t *testing.T) {
 		}
 	}
 
-	// The claim's arithmetic the takes carry: an armour slot takes one of
-	// a stack of many, a hand takes the stack whole.
 	pile := NewMob(TypeZombie, 1, 0, 64, 0, 1)
 	pile.CanPickUpLoot = true
 	held := stackOf(t, "minecraft:iron_helmet")
@@ -430,14 +380,10 @@ func TestTheLootTakesWearAndHoldWhatTheyBeat(t *testing.T) {
 	}
 }
 
-// handsAndHead arranges a main hand's stack and a helmet into the wire-slot
-// order the cases' holds are laid out in.
 func handsAndHead(mainhand, head protocol.ItemStack) [6]protocol.ItemStack {
 	return [6]protocol.ItemStack{mainhand, {}, {}, {}, {}, head}
 }
 
-// wireSlot numbers a take's slot the way the Set Equipment packet does: the
-// two hands, then the feet, the legs, the chest and the head.
 func wireSlot(slot string) int {
 	switch slot {
 	case "mainhand":
@@ -453,10 +399,6 @@ func wireSlot(slot string) int {
 	return -1
 }
 
-// TestAnEquipmentSlotDropsByItsOwnChance checks the per-slot chance a death
-// rolls: a chance above one drops the piece undamaged without a player's
-// kill, a chance of nought never drops, and the default drops nothing
-// without one.
 func TestAnEquipmentSlotDropsByItsOwnChance(t *testing.T) {
 	helmet := stackOf(t, "minecraft:diamond_helmet")
 	drops := func(chance float32, slot int) int {

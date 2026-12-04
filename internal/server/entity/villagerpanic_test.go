@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// vanilla: VillagerHostilesSensor
 func TestVillagerHostileSensorUsesEachKindsRange(t *testing.T) {
 	if got := villagerHostileRange(registry.EntityTypeIllusioner); got != 12 {
 		t.Fatalf("illusioner range %g, want 12", got)
@@ -41,7 +40,6 @@ func TestVillagerHostileSensorUsesEachKindsRange(t *testing.T) {
 	}
 }
 
-// vanilla: WakeUp, VillagerPanicTrigger, SetWalkTargetAwayFrom
 func TestVillagerPanicWakesStopsInteractionsAndFlees(t *testing.T) {
 	w := newTestWorld()
 	floor(w, -30, -30, 30, 30, 63, defaultState(t, "minecraft:stone"))
@@ -52,9 +50,8 @@ func TestVillagerPanicWakesStopsInteractionsAndFlees(t *testing.T) {
 	m.startSleeping(Waypoint{0, 64, 0})
 	m.TakeBedOps()
 	m.vb.activity = actRest
-	// An interaction left running on a tick between goal selections must stop.
 	show := &showTradesGoal{m: m}
-	m.ai.running = append(m.ai.running, show)
+	m.ai.running = append(m.ai.running, &goalEntry{show, priorityPoiStrol, GoalLook, goalEveryTick})
 	h := NewMob(TypePillager, 2, m.X+3, 64, m.Z, 2)
 	tick := &tickView{w: w, others: []*Mob{h}}
 	m.villagerDangerStep(tick)
@@ -88,7 +85,6 @@ func TestVillagerPanicWakesStopsInteractionsAndFlees(t *testing.T) {
 	}
 }
 
-// vanilla: VillagerPanicTrigger.tick
 func TestAHostileMakesThreeRestedVillagersRequestAGolem(t *testing.T) {
 	w := flatWorld(t)
 	var herd []*Mob

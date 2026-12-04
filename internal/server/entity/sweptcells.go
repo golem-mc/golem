@@ -8,23 +8,13 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// cellVisitor sees one cell of a swept walk and the step it falls in, and
-// returns false to stop the walk.
-// vanilla: BlockGetter.BlockStepVisitor
 type cellVisitor func(x, y, z int32, step int) bool
 
-// forEachCellBetween yields the cells a box sweeps over moving from f to t,
-// box being the box at t: the cells at the start (step 0), those the leading
-// corner meets on the way (steps 1, 2, ...), then the rest of the box at the
-// target, each cell once. A move shorter than 1e-5 yields only the cells of
-// box, all at step 0. It returns false when visit stopped the walk.
-// vanilla: BlockGetter.forEachBlockIntersectedBetween
 func forEachCellBetween(fx, fy, fz, tx, ty, tz float64, box AABB, visit cellVisitor) bool {
 	dx, dy, dz := tx-fx, ty-fy, tz-fz
 	if dx*dx+dy*dy+dz*dz < float64(float32(1e-5)*float32(1e-5)) {
 		x0, y0, z0 := floorI(box.minX), floorI(box.minY), floorI(box.minZ)
 		x1, y1, z1 := floorI(box.maxX), floorI(box.maxY), floorI(box.maxZ)
-		// betweenClosed: x fastest, z outermost.
 		for z := z0; z <= z1; z++ {
 			for y := y0; y <= y1; y++ {
 				for x := x0; x <= x1; x++ {
@@ -66,11 +56,6 @@ func forEachCellBetween(fx, fy, fz, tx, ty, tz float64, box AABB, visit cellVisi
 		})
 }
 
-// cellsAlongTravel walks the cells the box's leading corner crosses on the
-// way to box, each crossing a step, and yields the not yet seen cells of the
-// box's cross-section there. It returns the number of steps, and false when
-// visit stopped the walk.
-// vanilla: BlockGetter.addCollisionsAlongTravel
 func cellsAlongTravel(add func(x, y, z int32) bool, dx, dy, dz float64, box AABB, visit cellVisitor) (int, bool) {
 	sizeX, sizeY, sizeZ := box.maxX-box.minX, box.maxY-box.minY, box.maxZ-box.minZ
 	cx, cy, cz := furthestCorner(dx, dy, dz)
@@ -132,9 +117,6 @@ func cellsAlongTravel(add func(x, y, z int32) bool, dx, dy, dz float64, box AABB
 	return steps, true
 }
 
-// furthestCorner is the corner of the box, as signs per axis, whose path
-// the travel walk follows. Kept as vanilla computes it, axis swaps and all.
-// vanilla: BlockGetter.getFurthestCorner
 func furthestCorner(dx, dy, dz float64) (int32, int32, int32) {
 	sign := func(d float64) int32 {
 		if d >= 0 {
@@ -153,10 +135,6 @@ func furthestCorner(dx, dy, dz float64) (int32, int32, int32) {
 	return -ys, xs, -zs
 }
 
-// cellsInDirection yields the cells between two corners, starting from the
-// corner the direction leaves and walking y first, then the larger of the
-// horizontal axes, innermost the other. It returns false when yield did.
-// vanilla: BlockPos.betweenCornersInDirection, Direction.axisStepOrder
 func cellsInDirection(x0, y0, z0, x1, y1, z1 int32, dx, dy, dz float64, yield func(x, y, z int32) bool) bool {
 	start := func(a, b int32, d float64) (int32, int32, int32) {
 		lo, hi := min(a, b), max(a, b)
@@ -171,7 +149,6 @@ func cellsInDirection(x0, y0, z0, x1, y1, z1 int32, dx, dy, dz float64, yield fu
 	for i := int32(0); i <= ny; i++ {
 		y := sy + stepY*i
 		if math.Abs(dx) < math.Abs(dz) {
-			// YZX: z second, x innermost.
 			for j := int32(0); j <= nz; j++ {
 				for k := int32(0); k <= nx; k++ {
 					if !yield(sx+stepX*k, y, sz+stepZ*j) {
@@ -192,7 +169,6 @@ func cellsInDirection(x0, y0, z0, x1, y1, z1 int32, dx, dy, dz float64, yield fu
 	return true
 }
 
-// signInt is Mth.sign: -1, 0 or 1.
 func signInt(d float64) int32 {
 	switch {
 	case d > 0:
@@ -203,30 +179,16 @@ func signInt(d float64) int32 {
 	return 0
 }
 
-// bodyMove is one movement of a body's tick, between its positions. One that
-// Entity.move made is axis-split: it walks y, then the horizontal axes in the
-// order of the movement it was asked for (ax, az).
-// vanilla: Entity.Movement
 type bodyMove struct {
 	fx, fy, fz, tx, ty, tz float64
 	ax, az                 float64
 	axisSplit              bool
 }
 
-// insideVisitor sees one non-air cell of an inside walk, its state, the step
-// it falls in, the body's box at the leg's start and the leg's travel, and
-// returns false to stop the walk.
 type insideVisitor func(x, y, z int32, state uint16, step int, from AABB, dx, dy, dz float64) bool
 
-// insideStepBudget is checkInsideBlocks' maxMovementIterations: a move's legs
-// share this many steps, and a move that spends them ends with the cells at
-// its target.
 const insideStepBudget = 16
 
-// walkInside visits, once each, the non-air cells the box swept on the moves,
-// rel being the box with the body at the origin. Every non-air cell counts as
-// met, as a full entity-inside shape does.
-// vanilla: Entity.checkInsideBlocks
 func walkInside(w World, moves []bodyMove, rel AABB, visit insideVisitor) {
 	if len(moves) == 1 {
 		m := moves[0]
@@ -236,7 +198,6 @@ func walkInside(w World, moves []bodyMove, rel AABB, visit insideVisitor) {
 			from := rel.moved(m.fx, m.fy, m.fz)
 			x0, y0, z0 := floorI(box.minX), floorI(box.minY), floorI(box.minZ)
 			x1, y1, z1 := floorI(box.maxX), floorI(box.maxY), floorI(box.maxZ)
-			// betweenClosed visits each cell once, with x fastest and z outermost.
 			for z := z0; z <= z1; z++ {
 				for y := y0; y <= y1; y++ {
 					for x := x0; x <= x1; x++ {
@@ -254,8 +215,6 @@ func walkInside(w World, moves []bodyMove, rel AABB, visit insideVisitor) {
 	var buf [32][3]int32
 	visited := buf[:0]
 	stopped := false
-	// leg walks one stretch within the budget left and returns the steps it
-	// spent: the last step it reached, plus one.
 	leg := func(fx, fy, fz, tx, ty, tz float64, budget int) int {
 		if stopped {
 			return 0
@@ -287,7 +246,6 @@ func walkInside(w World, moves []bodyMove, rel AABB, visit insideVisitor) {
 		budget := insideStepBudget
 		dx, dy, dz := m.tx-m.fx, m.ty-m.fy, m.tz-m.fz
 		if m.axisSplit && dx*dx+dy*dy+dz*dz > 0 {
-			// vanilla: Direction.axisStepOrder, YZX when |x| < |z|, else YXZ
 			px, py, pz := m.fx, m.fy, m.fz
 			axes := [3]int{1, 0, 2}
 			if math.Abs(m.ax) < math.Abs(m.az) {
@@ -320,9 +278,6 @@ func walkInside(w World, moves []bodyMove, rel AABB, visit insideVisitor) {
 	}
 }
 
-// sweptFluid is the fluid of the cell whose surface the box met moving by
-// (dx, dy, dz), or fluidNone.
-// vanilla: Entity.collidedWithFluid, Fluid.getAABB
 func sweptFluid(w World, x, y, z int32, state uint16, from AABB, dx, dy, dz float64) fluidKind {
 	cell := fluidCellOf(state)
 	if cell.kind == fluidNone {
@@ -336,9 +291,6 @@ func sweptFluid(w World, x, y, z int32, state uint16, from AABB, dx, dy, dz floa
 	return cell.kind
 }
 
-// sweptLavaCauldron reports whether the box moving by (dx, dy, dz) meets the
-// lava of a lava cauldron cell: its walls plus the lava column.
-// vanilla: LavaCauldronBlock.getEntityInsideCollisionShape
 func sweptLavaCauldron(x, y, z int32, state uint16, from AABB, dx, dy, dz float64) bool {
 	if !rules.IsLavaCauldron(state) {
 		return false
@@ -357,9 +309,6 @@ func sweptLavaCauldron(x, y, z int32, state uint16, from AABB, dx, dy, dz float6
 	return false
 }
 
-// collidedAlongVector reports whether the box, moving by (dx, dy, dz), meets
-// part.
-// vanilla: AABB.collidedAlongVector
 func (b AABB) collidedAlongVector(dx, dy, dz float64, part AABB) bool {
 	const eps = 1e-7
 	cx, cy, cz := (b.minX+b.maxX)/2, (b.minY+b.maxY)/2, (b.minZ+b.maxZ)/2

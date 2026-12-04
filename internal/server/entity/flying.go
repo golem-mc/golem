@@ -31,18 +31,7 @@ var flyDirections = [6]struct{ dx, dy, dz int32 }{
 
 type flyingWander struct {
 	m        *Mob
-	priority int
 	anywhere bool
-}
-
-func (g *flyingWander) Priority() int {
-	if g.priority != 0 {
-		return g.priority
-	}
-	return priorityStroll
-}
-func (g *flyingWander) Flags() GoalFlags {
-	return GoalMove
 }
 
 func (g *flyingWander) CanStart(*tickView) bool {
@@ -66,17 +55,12 @@ func (g *flyingWander) ShouldContinue(*tickView) bool { return false }
 func (g *flyingWander) Tick(*tickView)                {}
 func (g *flyingWander) Stop(*tickView)                {}
 
-func (g *flyingWander) RequiresEveryTick() bool { return false }
-
 type ghastlingStroll struct{ m *Mob }
 
-func (g *ghastlingStroll) Priority() int                 { return priorityStroll }
-func (g *ghastlingStroll) Flags() GoalFlags              { return GoalMove }
 func (g *ghastlingStroll) CanStart(*tickView) bool       { return g.m.navDone() }
 func (g *ghastlingStroll) ShouldContinue(*tickView) bool { return false }
 func (g *ghastlingStroll) Tick(*tickView)                {}
 func (g *ghastlingStroll) Stop(*tickView)                {}
-func (g *ghastlingStroll) RequiresEveryTick() bool       { return false }
 
 func (g *ghastlingStroll) Start(t *tickView) {
 	if cell, ok := g.m.ghastlingStrollPos(t.w); ok {

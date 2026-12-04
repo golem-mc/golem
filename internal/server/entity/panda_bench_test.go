@@ -21,8 +21,6 @@ func BenchmarkPandaEatingSound(b *testing.B) {
 	}
 }
 
-// BenchmarkPandaBreedGoal measures the bamboo search a panda's breeding
-// attempt runs when none is near, the full 3x15x15 spiral.
 func BenchmarkPandaBreedGoal(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -10, -10, 10, 10, 63, defaultState(b, "minecraft:stone"))

@@ -152,9 +152,6 @@ func (m *Mob) beeMemoryStep(t *tickView) {
 
 type beeEnterHiveGoal struct{ m *Mob }
 
-func (g *beeEnterHiveGoal) Priority() int    { return 1 }
-func (g *beeEnterHiveGoal) Flags() GoalFlags { return 0 }
-
 func (g *beeEnterHiveGoal) CanStart(t *tickView) bool {
 	b := &g.m.bee.mem
 	if !b.hasHive || !g.m.beeWantsHive(t.w) {
@@ -182,14 +179,10 @@ func (g *beeEnterHiveGoal) Start(t *tickView) {
 	t.events = append(t.events, MobEvent{Mob: g.m, Kind: MobEnteredHive, X: float64(h[0]), Y: float64(h[1]), Z: float64(h[2])})
 }
 
-func (g *beeEnterHiveGoal) Tick(*tickView)          {}
-func (g *beeEnterHiveGoal) Stop(*tickView)          {}
-func (g *beeEnterHiveGoal) RequiresEveryTick() bool { return false }
+func (g *beeEnterHiveGoal) Tick(*tickView) {}
+func (g *beeEnterHiveGoal) Stop(*tickView) {}
 
 type beeLocateHiveGoal struct{ m *Mob }
-
-func (g *beeLocateHiveGoal) Priority() int    { return 5 }
-func (g *beeLocateHiveGoal) Flags() GoalFlags { return 0 }
 
 func (g *beeLocateHiveGoal) CanStart(t *tickView) bool {
 	b := &g.m.bee.mem
@@ -228,9 +221,8 @@ func (g *beeLocateHiveGoal) Start(t *tickView) {
 	b.hive, b.hasHive = open[0], true
 }
 
-func (g *beeLocateHiveGoal) Tick(*tickView)          {}
-func (g *beeLocateHiveGoal) Stop(*tickView)          {}
-func (g *beeLocateHiveGoal) RequiresEveryTick() bool { return false }
+func (g *beeLocateHiveGoal) Tick(*tickView) {}
+func (g *beeLocateHiveGoal) Stop(*tickView) {}
 
 func (m *Mob) beeFlyTowards(t *tickView, p [3]int32, direct bool) bool {
 	hx, hy, hz := float64(p[0])+0.5, float64(p[1])+0.5, float64(p[2])+0.5
@@ -260,9 +252,6 @@ type beeGoToHiveGoal struct {
 	travelling int
 }
 
-func (g *beeGoToHiveGoal) Priority() int    { return 5 }
-func (g *beeGoToHiveGoal) Flags() GoalFlags { return GoalMove }
-
 func (g *beeGoToHiveGoal) CanStart(t *tickView) bool {
 	b := &g.m.bee.mem
 	if !b.hasHive || !g.m.beeCloserThan(b.hive, beeFarAway) || g.m.home.set || !g.m.beeWantsHive(t.w) || g.m.beeCloserThan(b.hive, 2) {
@@ -273,7 +262,6 @@ func (g *beeGoToHiveGoal) CanStart(t *tickView) bool {
 
 func (g *beeGoToHiveGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 func (g *beeGoToHiveGoal) Start(*tickView)                 { g.travelling = 0 }
-func (g *beeGoToHiveGoal) RequiresEveryTick() bool         { return false }
 
 func (g *beeGoToHiveGoal) Stop(*tickView) {
 	g.travelling = 0
@@ -312,9 +300,6 @@ type beeGoToKnownFlowerGoal struct {
 	travelling int
 }
 
-func (g *beeGoToKnownFlowerGoal) Priority() int    { return 6 }
-func (g *beeGoToKnownFlowerGoal) Flags() GoalFlags { return GoalMove }
-
 func (g *beeGoToKnownFlowerGoal) CanStart(*tickView) bool {
 	b := &g.m.bee.mem
 	return b.hasFlower && !g.m.home.set && b.noNectar > beeKnownFlowerAfter && !g.m.beeCloserThan(b.flower, 2) && !g.m.Angry()
@@ -322,7 +307,6 @@ func (g *beeGoToKnownFlowerGoal) CanStart(*tickView) bool {
 
 func (g *beeGoToKnownFlowerGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 func (g *beeGoToKnownFlowerGoal) Start(*tickView)                 { g.travelling = 0 }
-func (g *beeGoToKnownFlowerGoal) RequiresEveryTick() bool         { return false }
 
 func (g *beeGoToKnownFlowerGoal) Stop(*tickView) {
 	g.travelling = 0
@@ -354,9 +338,6 @@ type beePollinateGoal struct {
 	hover            [3]float64
 	hasHover         bool
 }
-
-func (g *beePollinateGoal) Priority() int    { return 4 }
-func (g *beePollinateGoal) Flags() GoalFlags { return GoalMove }
 
 func (g *beePollinateGoal) CanStart(t *tickView) bool {
 	m, b := g.m, &g.m.bee.mem
@@ -416,8 +397,6 @@ func (g *beePollinateGoal) Stop(*tickView) {
 	g.m.bee.mem.flowerCooldown = 200
 }
 
-func (g *beePollinateGoal) RequiresEveryTick() bool { return true }
-
 func (g *beePollinateGoal) Tick(t *tickView) {
 	m, b := g.m, &g.m.bee.mem
 	if !b.hasFlower {
@@ -467,9 +446,6 @@ const beeGrowChance = 30
 
 type beeGrowCropGoal struct{ m *Mob }
 
-func (g *beeGrowCropGoal) Priority() int    { return 7 }
-func (g *beeGrowCropGoal) Flags() GoalFlags { return 0 }
-
 func (g *beeGrowCropGoal) CanStart(t *tickView) bool {
 	if g.m.bee.mem.crops >= beeMaxCrops || g.m.Rand.Float32() < 0.3 {
 		return false
@@ -480,7 +456,6 @@ func (g *beeGrowCropGoal) CanStart(t *tickView) bool {
 func (g *beeGrowCropGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 func (g *beeGrowCropGoal) Start(*tickView)                 {}
 func (g *beeGrowCropGoal) Stop(*tickView)                  {}
-func (g *beeGrowCropGoal) RequiresEveryTick() bool         { return false }
 
 func (g *beeGrowCropGoal) Tick(t *tickView) {
 	if g.m.Rand.Intn(reducedTickDelay(beeGrowChance)) != 0 {

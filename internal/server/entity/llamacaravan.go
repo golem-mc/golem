@@ -57,9 +57,6 @@ type caravanGoal struct {
 	distCheckTime int
 }
 
-func (g *caravanGoal) Priority() int    { return priorityBreed }
-func (g *caravanGoal) Flags() GoalFlags { return GoalMove }
-
 func (g *caravanGoal) CanStart(t *tickView) bool {
 	m := g.m
 	if m.leashed() || m.inCaravan() {
@@ -148,8 +145,6 @@ func (g *caravanGoal) Stop(*tickView) {
 	g.m.leaveCaravan()
 	g.speed = llamaCaravanSpeed
 }
-
-func (g *caravanGoal) RequiresEveryTick() bool { return false }
 
 func (g *caravanGoal) Tick(t *tickView) {
 	m := g.m

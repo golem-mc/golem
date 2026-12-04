@@ -8,26 +8,26 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-func ironGolemGoals(m *Mob) []Goal {
-	return []Goal{
-		&defendVillageGoal{m: m},
-		&meleeAttackGoal{m: m, priority: 1, followUnseen: true, modifySwing: m.golemBlow,
-			swingStatus: protocol.EntityStatusIronGolemAttack, swingSound: registry.SoundEntityIronGolemAttack},
-		&golemApproachGoal{m: m, priority: 2, pace: 0.9},
-		&randomStroll{m: m, priority: 2, interval: 10, pace: 0.6, ignoreIdle: true,
-			blocked: func() bool { return m.villageDistanceAt(m.cell(), 1) <= 1 }, pick: m.golemReturnPos},
-		&hurtByGoal{m: m, priority: 2, accept: m.golemCanAttack},
-		&nearestTargetGoal{m: m, priority: 3, recheck: true, accept: func(t *tickView, p *Player) bool {
+func ironGolemGoals(m *Mob) []goalEntry {
+	return []goalEntry{
+		{&defendVillageGoal{m: m}, 1, GoalTarget, goalAlternateTicks},
+		{&meleeAttackGoal{m: m, followUnseen: true, modifySwing: m.golemBlow,
+			swingStatus: protocol.EntityStatusIronGolemAttack, swingSound: registry.SoundEntityIronGolemAttack}, 1, GoalMove | GoalLook, goalEveryTick},
+		{&golemApproachGoal{m: m, pace: 0.9}, 2, GoalMove, goalAlternateTicks},
+		{&randomStroll{m: m, interval: 10, pace: 0.6, ignoreIdle: true,
+			blocked: func() bool { return m.villageDistanceAt(m.cell(), 1) <= 1 }, pick: m.golemReturnPos}, 2, GoalMove, goalAlternateTicks},
+		{&hurtByGoal{m: m, accept: m.golemCanAttack}, 2, GoalTarget, goalAlternateTicks},
+		{&nearestTargetGoal{m: m, recheck: true, accept: func(t *tickView, p *Player) bool {
 			return m.golemCanAttack(t, p) && m.angryAt(t.w, p)
-		}},
-		&mobTargetGoal{m: m, priority: 3, interval: 5, unsighted: true, matches: func(o *Mob) bool {
+		}}, 3, GoalTarget, goalAlternateTicks},
+		{&mobTargetGoal{m: m, interval: 5, unsighted: true, matches: func(o *Mob) bool {
 			return Enemy(o.Type) && o.Type != TypeCreeper && (m.Team == "" || m.Team != o.Team)
-		}},
-		&resetAngerGoal{m: m, priority: 4},
-		&randomStroll{m: m, priority: 4, interval: 240, pace: 0.6, ignoreIdle: true, pick: m.golemStrollPos},
-		&offerFlowerGoal{m: m},
-		&lookAtPlayer{m: m, priority: 7, reach: 6},
-		&randomLookAround{m: m, priority: 8},
+		}}, 3, GoalTarget, goalAlternateTicks},
+		{&resetAngerGoal{m: m}, 4, 0, goalAlternateTicks},
+		{&randomStroll{m: m, interval: 240, pace: 0.6, ignoreIdle: true, pick: m.golemStrollPos}, 4, GoalMove, goalAlternateTicks},
+		{&offerFlowerGoal{m: m}, 5, GoalMove | GoalLook, goalAlternateTicks},
+		{&lookAtPlayer{m: m, reach: 6}, 7, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, 8, GoalMove | GoalLook, goalEveryTick},
 	}
 }
 
@@ -54,10 +54,6 @@ type defendVillageGoal struct {
 	m      *Mob
 	target int32
 }
-
-func (g *defendVillageGoal) Priority() int           { return 1 }
-func (g *defendVillageGoal) Flags() GoalFlags        { return GoalTarget }
-func (g *defendVillageGoal) RequiresEveryTick() bool { return false }
 
 func (g *defendVillageGoal) CanStart(t *tickView) bool {
 	m := g.m
@@ -257,9 +253,6 @@ type offerFlowerGoal struct {
 	left   int
 }
 
-func (g *offerFlowerGoal) Priority() int           { return 5 }
-func (g *offerFlowerGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *offerFlowerGoal) RequiresEveryTick() bool { return false }
 func (g *offerFlowerGoal) CanStart(t *tickView) bool {
 	m := g.m
 	if !t.w.BrightOutside() {

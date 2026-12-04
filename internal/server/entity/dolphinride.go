@@ -10,9 +10,6 @@ type dolphinRideGoal struct {
 	ahead  bool
 }
 
-func (g *dolphinRideGoal) Priority() int           { return 8 }
-func (g *dolphinRideGoal) Flags() GoalFlags        { return 0 }
-func (g *dolphinRideGoal) RequiresEveryTick() bool { return false }
 func dolphinRiderMoving(p *Player) bool {
 	return p.KnownVX*p.KnownVX+p.KnownVZ*p.KnownVZ > float64(float32(1e-5))*float64(float32(1e-5))
 }

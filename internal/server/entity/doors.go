@@ -205,19 +205,14 @@ func (d *doorInteract) tick() {
 
 type openDoorGoal struct {
 	doorInteract
-	priority   int
 	closeAfter bool
 	gate       func() bool
 	forgetTime int
 }
 
-func newOpenDoorGoal(m *Mob, priority int, closeAfter bool, gate func() bool) *openDoorGoal {
-	return &openDoorGoal{m: m, priority: priority, closeAfter: closeAfter, gate: gate}
+func newOpenDoorGoal(m *Mob, closeAfter bool, gate func() bool) *openDoorGoal {
+	return &openDoorGoal{m: m, closeAfter: closeAfter, gate: gate}
 }
-
-func (g *openDoorGoal) Priority() int           { return g.priority }
-func (g *openDoorGoal) Flags() GoalFlags        { return 0 }
-func (g *openDoorGoal) RequiresEveryTick() bool { return true }
 
 func (g *openDoorGoal) CanStart(t *tickView) bool {
 	return g.canUse(t) && (g.gate == nil || g.gate())
@@ -249,8 +244,6 @@ const (
 
 type breakDoorGoal struct {
 	doorInteract
-	priority     int
-	flags        GoalFlags
 	valid        func(difficulty uint8) bool
 	gate         func() bool
 	startRoll    int
@@ -263,19 +256,15 @@ type breakDoorGoal struct {
 func zombieBreaksDoors(difficulty uint8) bool { return difficulty == rules.DifficultyHard }
 
 func newZombieBreakDoorGoal(m *Mob) *breakDoorGoal {
-	return &breakDoorGoal{m: m, priority: 1, lastProgress: -1, valid: zombieBreaksDoors,
+	return &breakDoorGoal{m: m, lastProgress: -1, valid: zombieBreaksDoors,
 		gate: func() bool { return m.CanBreakDoors }}
 }
 
 func newVindicatorBreakDoorGoal(m *Mob) *breakDoorGoal {
-	return &breakDoorGoal{m: m, priority: 2, flags: GoalMove, lastProgress: -1,
+	return &breakDoorGoal{m: m, lastProgress: -1,
 		valid: func(d uint8) bool { return d == rules.DifficultyNormal || d == rules.DifficultyHard },
 		gate:  func() bool { return m.InRaid }, startRoll: 10, noAction: true}
 }
-
-func (g *breakDoorGoal) Priority() int           { return g.priority }
-func (g *breakDoorGoal) Flags() GoalFlags        { return g.flags }
-func (g *breakDoorGoal) RequiresEveryTick() bool { return true }
 
 func (g *breakDoorGoal) CanStart(t *tickView) bool {
 	if g.gate != nil && !g.gate() {
@@ -350,10 +339,6 @@ const (
 )
 
 func newInteractWithDoor(m *Mob) *interactWithDoor { return &interactWithDoor{m: m} }
-
-func (g *interactWithDoor) Priority() int           { return 5 }
-func (g *interactWithDoor) Flags() GoalFlags        { return 0 }
-func (g *interactWithDoor) RequiresEveryTick() bool { return true }
 
 func (g *interactWithDoor) CanStart(t *tickView) bool {
 	nav := &g.m.navOf().nav

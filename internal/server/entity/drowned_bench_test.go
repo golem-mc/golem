@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkDrownedHunt exercises the ranged and melee goal selection and beach
-// searches for sixteen drowned with a player on a stone floor.
 func BenchmarkDrownedHunt(b *testing.B) {
 	w := newTestWorld()
 	witchFloor(w, b)

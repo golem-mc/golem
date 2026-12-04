@@ -29,8 +29,6 @@ func blockEffectBodies() map[string]blockEffectBody {
 	}
 }
 
-// vanilla: Entity.move, WebBlock.entityInside, SweetBerryBushBlock.entityInside,
-// PowderSnowBlock.entityInside
 func TestBodiesSpendBlockStuckMultipliers(t *testing.T) {
 	for _, tc := range []struct {
 		block         string
@@ -40,14 +38,12 @@ func TestBodiesSpendBlockStuckMultipliers(t *testing.T) {
 		{"minecraft:cobweb", 70, 0.25, 0.25},
 		{"minecraft:sweet_berry_bush", 70, float64(float32(0.8)), 1},
 		{"minecraft:powder_snow", 70, float64(float32(0.9)), float64(float32(0.9))},
-		{"minecraft:powder_snow", 71, 1, 1}, // Only a living body's feet cell applies.
+		{"minecraft:powder_snow", 71, 1, 1},
 	} {
 		for name, body := range blockEffectBodies() {
 			t.Run(name+"/"+tc.block+"/"+strconv.Itoa(int(tc.y)), func(t *testing.T) {
 				w := newTestWorld()
 				w.set(0, tc.y, 0, defaultState(t, tc.block))
-				// Armor stands record contact after travel. Inspect the next move
-				// before the tick applies gravity again.
 				body.recordContact(w)
 				*body.vx, *body.vy, *body.vz = 0.2, -0.1, 0.1
 				body.move(w)

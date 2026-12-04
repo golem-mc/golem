@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// zombieCure holds ZombieVillager's conversion countdown and its player credit.
 type zombieCure struct {
 	active bool
 	left   int32
@@ -24,17 +23,12 @@ const (
 	cureStrength = registry.MobEffectStrength
 )
 
-// cureSpeedUp is the blocks near a curing zombie villager that hurry it.
 var cureSpeedUp = registry.BlockTagOf("minecraft:speeds_up_zombie_villager_curing")
 
-// Curing reports whether a zombie villager is becoming a villager.
 func (m *Mob) Curing() bool { return m.Type == TypeZombieVillager && m.cure.active }
 
-// CurePlayer is the player who started the conversion, or the zero UUID.
 func (m *Mob) CurePlayer() uuid.UUID { return m.cure.player }
 
-// CureZombie starts a weak zombie villager's cure with a golden apple.
-// vanilla: ZombieVillager.mobInteract
 func (m *Mob) CureZombie(player uuid.UUID, difficulty uint8) ([]effect.Change, bool) {
 	if m.Type != TypeZombieVillager || !m.Alive() {
 		return nil, false
@@ -45,13 +39,11 @@ func (m *Mob) CureZombie(player uuid.UUID, difficulty uint8) ([]effect.Change, b
 	return m.startCuring(player, int32(m.Rand.Intn(2401)+3600), difficulty), true
 }
 
-// resetCure clears the cure state and the synched curing flag.
 func (m *Mob) resetCure() {
 	m.cure = zombieCure{}
 	m.InvalidateMetadataCure()
 }
 
-// vanilla: ZombieVillager.startConverting
 func (m *Mob) startCuring(player uuid.UUID, ticks int32, difficulty uint8) []effect.Change {
 	m.cure = zombieCure{active: true, left: ticks, player: player}
 	m.InvalidateMetadataCure()
@@ -65,8 +57,6 @@ func (m *Mob) startCuring(player uuid.UUID, ticks int32, difficulty uint8) []eff
 	return changes
 }
 
-// cureStep runs even with NoAI. Coordinates deliberately truncate toward zero.
-// vanilla: ZombieVillager.tick, getConversionProgress
 func (m *Mob) cureStep(w World) bool {
 	if !m.Curing() {
 		return false
@@ -94,17 +84,12 @@ func (m *Mob) cureStep(w World) bool {
 	return m.cure.left <= 0
 }
 
-// CuredFrom transfers a zombie villager's trades and opinions, returning the
-// preserved equipment to drop; binding equipment goes in inventory slots.
-// vanilla: ZombieVillager.finishConversion
 func (m *Mob) CuredFrom(old *Mob) []protocol.ItemStack {
 	m.transferVillagerData(old)
 	drops := old.takePreservedEquipment(func(slot int, stack protocol.ItemStack) bool {
 		if !player.HasBindingCurse(stack) {
 			return true
 		}
-		// EquipmentSlot.getIndex is local to the slot type, not its ordinal:
-		// feet and mainhand both address inventory slot zero.
 		index := [...]int{0, 1, 0, 1, 2, 3, 0, 0}[slot]
 		m.barter.Inventory[index] = stack
 		return false
@@ -113,7 +98,6 @@ func (m *Mob) CuredFrom(old *Mob) []protocol.ItemStack {
 	return drops
 }
 
-// vanilla: ZombieVillager.addAdditionalSaveData
 func (m *Mob) saveCure(out nbt.CompoundTag) {
 	ticks := int32(-1)
 	if m.cure.active {
@@ -132,7 +116,6 @@ func (m *Mob) saveCure(out nbt.CompoundTag) {
 	out.Set("Xp", nbt.Int(m.VillagerXp))
 }
 
-// vanilla: ZombieVillager.readAdditionalSaveData
 func (m *Mob) loadCure(tag nbt.Compound, difficulty uint8) {
 	m.loadGossip(tag)
 	ticks := int32(-1)
@@ -147,10 +130,7 @@ func (m *Mob) loadCure(tag nbt.Compound, difficulty uint8) {
 	m.VillagerXp, _ = nbt.IntField(tag, "Xp")
 }
 
-// InfectedFrom initializes an infected zombie and restores its villager data.
-// vanilla: Zombie.convertVillagerToZombieVillager
 func (m *Mob) InfectedFrom(old *Mob, special float32) {
-	// CONVERSION retains loot pickup, age and equipment.
 	dice := m.SpawnDice()
 	m.finalizeMob(dice)
 	m.rollBreakDoors(dice, special)
@@ -169,9 +149,6 @@ func (m *Mob) transferVillagerData(old *Mob) {
 	m.vg.gossips = maps.Clone(old.vg.gossips)
 }
 
-// Infects reports whether m's kill of a villager converts it: always on hard,
-// by a coin flip on normal, never otherwise.
-// vanilla: Zombie.killedEntity
 func (m *Mob) Infects(victim *Mob, difficulty uint8) bool {
 	if m.family() != TypeZombie || victim.Type != TypeVillager {
 		return false
@@ -180,7 +157,7 @@ func (m *Mob) Infects(victim *Mob, difficulty uint8) bool {
 	case rules.DifficultyHard:
 		return true
 	case rules.DifficultyNormal:
-		return m.Rand.Intn(2) != 0 // nextBoolean true converts
+		return m.Rand.Intn(2) != 0
 	}
 	return false
 }

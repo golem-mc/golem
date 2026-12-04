@@ -182,23 +182,26 @@ func (m *Mob) RamImpactSound() registry.Sound {
 	return m.goatSound(registry.SoundEntityGoatRamImpact, registry.SoundEntityGoatScreamingRamImpact)
 }
 
-func goatGoals(m *Mob) []Goal {
+func goatGoals(m *Mob) []goalEntry {
 	goals := passiveGoals(m)
-	out := make([]Goal, 0, len(goals)+2)
+	out := make([]goalEntry, 0, len(goals)+2)
 	for _, g := range goals {
-		switch g.(type) {
+		switch g.Goal.(type) {
 		case *panicGoal:
-			g = &panicGoal{m: m, pace: 2, brain: true}
+			g.Goal = &panicGoal{m: m, pace: 2, brain: true}
 		case *randomStroll:
-			out = append(out, &goatRamGoal{m: m}, &goatJumpGoal{m: m})
-			g = newBrainIdle(m, g.Priority(), 1, m.lookTarget)
+			out = append(out,
+				goalEntry{&goatRamGoal{m: m}, goatRamPriority, GoalMove | GoalLook, goalEveryTick},
+				goalEntry{&goatJumpGoal{m: m}, goatJumpPriority, GoalMove | GoalLook, goalEveryTick},
+			)
+			g = goalEntry{newBrainIdle(m, 1, m.lookTarget), g.priority, dynamicGoalFlags, goalEveryTick}
 		case *lookAtPlayer:
-			out = append(out, &goatLookGoal{m: m})
+			out = append(out, goalEntry{&goatLookGoal{m: m}, priorityLookAt, GoalLook, goalEveryTick})
 			continue
 		case *randomLookAround:
 			continue
 		}
-		if f, follow := g.(*followParentGoal); follow {
+		if f, follow := g.Goal.(*followParentGoal); follow {
 			f.ranged = &followRange{min: 5, max: 16, scan: 16}
 		}
 		out = append(out, g)
@@ -211,10 +214,6 @@ type goatRamGoal struct {
 }
 
 const goatRamPriority = 4
-
-func (g *goatRamGoal) Priority() int           { return goatRamPriority }
-func (g *goatRamGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *goatRamGoal) RequiresEveryTick() bool { return true }
 
 type ramVictim struct {
 	id      int32

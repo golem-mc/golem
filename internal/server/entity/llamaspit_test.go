@@ -4,9 +4,6 @@ import (
 	"testing"
 )
 
-// TestLlamaSpitFliesThenFalls: the tick moves by the velocity it began with,
-// then drags and drops it.
-// vanilla: LlamaSpit.tick
 func TestLlamaSpitFliesThenFalls(t *testing.T) {
 	w := newTestWorld()
 	spit := NewThrown(1, ThrownLlamaSpit, 0, 64, 0, 0, 0, 1.5, 0, 3)

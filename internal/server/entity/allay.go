@@ -72,13 +72,13 @@ func (m *Mob) allayLikes(causeID int32) bool {
 	return m.allay.likedID != 0 && m.allay.likedID == causeID
 }
 
-func allayGoals(m *Mob) []Goal {
-	return []Goal{newFloatGoal(m), &panicGoal{m: m, pace: 2.5, brain: true},
-		&allayErrand{m: m},
-		&lookAtPlayer{m: m, priority: 2, reach: 6},
-		&randomStroll{m: m, priority: 3, interval: 30, pace: 1, ignoreIdle: true, pick: func(t *tickView) (Waypoint, bool) {
+func allayGoals(m *Mob) []goalEntry {
+	return []goalEntry{newFloatGoal(m), {&panicGoal{m: m, pace: 2.5, brain: true}, priorityPanic, GoalMove, goalBrainTicks},
+		{&allayErrand{m: m}, 1, GoalMove | GoalLook, goalEveryTick},
+		{&lookAtPlayer{m: m, reach: 6}, 2, GoalLook, goalBrainTicks},
+		{&randomStroll{m: m, interval: 30, pace: 1, ignoreIdle: true, pick: func(t *tickView) (Waypoint, bool) {
 			return m.airWanderPos(t, allayWanderRange)
-		}}}
+		}}, 3, GoalMove, goalAlternateTicks}}
 }
 
 type allayTarget struct {
@@ -92,9 +92,6 @@ type allayErrand struct {
 	m *Mob
 	t allayTarget
 }
-
-func (g *allayErrand) Priority() int    { return 1 }
-func (g *allayErrand) Flags() GoalFlags { return GoalMove | GoalLook }
 
 func (g *allayErrand) CanStart(t *tickView) bool {
 	var ok bool
@@ -126,8 +123,7 @@ func (g *allayErrand) Tick(t *tickView) {
 	m.seekTo(t.w, p.x, p.y, p.z, p.pace, p.reach)
 }
 
-func (g *allayErrand) Stop(*tickView)          { g.m.stopSeeking() }
-func (g *allayErrand) RequiresEveryTick() bool { return true }
+func (g *allayErrand) Stop(*tickView) { g.m.stopSeeking() }
 
 func (m *Mob) allayPlan(t *tickView) (allayTarget, bool) {
 	b := &m.barter

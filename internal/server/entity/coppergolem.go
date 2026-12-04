@@ -52,15 +52,19 @@ func init() {
 	mobTracking[TypeCopperGolem] = tracking{rangeChunks: 10, updateInterval: 3}
 }
 
-func copperGolemGoals(m *Mob) []Goal {
-	idle := &runOneGoal{m: m, priority: priorityStroll, flags: GoalMove, choices: []Goal{
+func copperGolemGoals(m *Mob) []goalEntry {
+	idle := &runOneGoal{m: m, flags: GoalMove, choices: []Goal{
 		&randomStroll{m: m, interval: 1, pace: 1, ignoreIdle: true, pick: func(t *tickView) (Waypoint, bool) { return landRandomPos(t.w, m, 2, 2) }},
 		&doNothingGoal{m: m, min: 30, max: 60},
 	}}
-	return []Goal{newFloatGoal(m),
-		&panicGoal{m: m, pace: 1.5, brain: true}, &copperTransport{m: m}, newInteractWithDoor(m),
-		&gatedGoal{Goal: idle, enabled: func() bool { return m.copper.cooldown > 0 }},
-		&lookAtPlayer{m: m, reach: 6}, &randomLookAround{m: m}}
+	return []goalEntry{newFloatGoal(m),
+		{&panicGoal{m: m, pace: 1.5, brain: true}, priorityPanic, GoalMove, goalBrainTicks},
+		{&copperTransport{m: m}, priorityTransport, GoalMove, goalEveryTick},
+		{newInteractWithDoor(m), 5, 0, goalEveryTick},
+		{&gatedGoal{Goal: idle, enabled: func() bool { return m.copper.cooldown > 0 }}, priorityStroll, dynamicGoalFlags, goalEveryTick},
+		{&lookAtPlayer{m: m, reach: 6}, priorityLookAt, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, priorityLookAround, GoalMove | GoalLook, goalEveryTick},
+	}
 }
 
 func (m *Mob) CopperWeather() int { return m.copper.weather }

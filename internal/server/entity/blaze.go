@@ -54,16 +54,16 @@ func (m *Mob) IsBlaze() bool { return m.Type == TypeBlaze }
 
 func (m *Mob) BlazeCharged() bool { return m.blaze.charged }
 
-func blazeGoals(m *Mob) []Goal {
+func blazeGoals(m *Mob) []goalEntry {
 	m.blaze.offset = blazeDefaultOffset
-	return []Goal{
-		&hurtByGoal{m: m, priority: 1, alertOthers: true},
-		&nearestTargetGoal{m: m, priority: 2},
-		&blazeAttackGoal{m: m},
-		&homeGoal{m: m, priority: blazeHomePriority, pace: 1},
-		&randomStroll{m: m, priority: blazeStrollPriority},
-		&lookAtPlayer{m: m, priority: hostileLookAt},
-		&randomLookAround{m: m, priority: hostileLookAt},
+	return []goalEntry{
+		{&hurtByGoal{m: m, alertOthers: true}, 1, GoalTarget, goalAlternateTicks},
+		{&nearestTargetGoal{m: m}, 2, GoalTarget, goalAlternateTicks},
+		{&blazeAttackGoal{m: m}, blazeAttackPriority, GoalMove | GoalLook, goalEveryTick},
+		{&homeGoal{m: m, pace: 1}, blazeHomePriority, GoalMove, goalAlternateTicks},
+		{&randomStroll{m: m}, blazeStrollPriority, GoalMove, goalAlternateTicks},
+		{&lookAtPlayer{m: m}, hostileLookAt, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, hostileLookAt, GoalMove | GoalLook, goalEveryTick},
 	}
 }
 
@@ -95,9 +95,6 @@ type blazeAttackGoal struct {
 	lastSeen   int
 }
 
-func (g *blazeAttackGoal) Priority() int    { return blazeAttackPriority }
-func (g *blazeAttackGoal) Flags() GoalFlags { return GoalMove | GoalLook }
-
 func (g *blazeAttackGoal) CanStart(t *tickView) bool { return g.m.targetIn(t) != nil }
 
 func (g *blazeAttackGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
@@ -108,8 +105,6 @@ func (g *blazeAttackGoal) Stop(*tickView) {
 	g.m.SetMetadataBlazeCharged(false)
 	g.lastSeen = 0
 }
-
-func (g *blazeAttackGoal) RequiresEveryTick() bool { return true }
 
 func (g *blazeAttackGoal) Tick(t *tickView) {
 	m := g.m

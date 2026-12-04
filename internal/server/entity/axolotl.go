@@ -149,7 +149,7 @@ func (m *Mob) axolotlBrainStep() {
 
 func (m *Mob) axolotlBreeding() bool {
 	for _, g := range m.ai.running {
-		if g, ok := g.(*gatedGoal); ok {
+		if g, ok := g.Goal.(*gatedGoal); ok {
 			if b, ok := g.Goal.(*breedGoal); ok && b.partner != nil {
 				return true
 			}
@@ -158,18 +158,18 @@ func (m *Mob) axolotlBreeding() bool {
 	return false
 }
 
-func axolotlGoals(m *Mob) []Goal {
+func axolotlGoals(m *Mob) []goalEntry {
 	idle := func() bool { return !m.PlayingDead() && m.TargetID == 0 }
-	return []Goal{
-		&axolotlPlayDeadGoal{m: m},
-		&axolotlHuntGoal{m: m},
-		&gatedGoal{Goal: &breedGoal{m: m, priority: 2}, enabled: idle},
-		&gatedGoal{Goal: &runOneGoal{m: m, priority: 3, choices: []Goal{
+	return []goalEntry{
+		{&axolotlPlayDeadGoal{m: m}, 0, GoalMove | GoalLook | GoalJump, goalEveryTick},
+		{&axolotlHuntGoal{m: m}, 1, GoalMove | GoalLook, goalEveryTick},
+		{&gatedGoal{Goal: &breedGoal{m: m}, enabled: idle}, 2, GoalMove | GoalLook | dynamicGoalFlags, goalAlternateTicks},
+		{&gatedGoal{Goal: &runOneGoal{m: m, choices: []Goal{
 			&temptGoal{m: m, cooldownTicks: &m.axolotl.temptationCooldown, sensedPlayer: &m.axolotl.tempting},
 			&followParentGoal{m: m, ranged: &followRange{min: 5, max: 16, scan: 16}, sensedParent: &m.axolotl.adult, oneShot: true},
-		}}, enabled: idle},
-		&gatedGoal{Goal: &swimmingIdleGoal{m: m, amphibious: true, lookID: &m.axolotl.lookID}, enabled: idle},
-		&gatedGoal{Goal: &timedPlayerLookGoal{m: m, priority: 7, reach: 6, lookID: &m.axolotl.lookID}, enabled: idle},
+		}}, enabled: idle}, 3, dynamicGoalFlags, goalEveryTick},
+		{&gatedGoal{Goal: &swimmingIdleGoal{m: m, amphibious: true, lookID: &m.axolotl.lookID}, enabled: idle}, 4, GoalMove | dynamicGoalFlags, goalEveryTick},
+		{&gatedGoal{Goal: &timedPlayerLookGoal{m: m, reach: 6, lookID: &m.axolotl.lookID}, enabled: idle}, 7, GoalLook | dynamicGoalFlags, goalBrainTicks},
 	}
 }
 
@@ -208,14 +208,11 @@ func (m *Mob) axolotlSense(t *tickView) {
 
 type axolotlPlayDeadGoal struct{ m *Mob }
 
-func (g *axolotlPlayDeadGoal) Priority() int                 { return 0 }
-func (g *axolotlPlayDeadGoal) Flags() GoalFlags              { return GoalMove | GoalLook | GoalJump }
 func (g *axolotlPlayDeadGoal) CanStart(*tickView) bool       { return g.m.PlayingDead() }
 func (g *axolotlPlayDeadGoal) ShouldContinue(*tickView) bool { return g.m.PlayingDead() }
 func (g *axolotlPlayDeadGoal) Start(*tickView)               { g.m.stopSeeking() }
 func (g *axolotlPlayDeadGoal) Tick(*tickView)                {}
 func (g *axolotlPlayDeadGoal) Stop(*tickView)                {}
-func (g *axolotlPlayDeadGoal) RequiresEveryTick() bool       { return true }
 
 type swimmingIdleGoal struct {
 	amphibious bool
@@ -224,8 +221,6 @@ type swimmingIdleGoal struct {
 	waterRetry int
 }
 
-func (g *swimmingIdleGoal) Priority() int    { return 4 }
-func (g *swimmingIdleGoal) Flags() GoalFlags { return GoalMove }
 func (g *swimmingIdleGoal) CanStart(t *tickView) bool {
 	m := g.m
 	if len(m.nav.path) > 0 {
@@ -270,8 +265,7 @@ func (g *swimmingIdleGoal) Start(*tickView)               {}
 func (g *swimmingIdleGoal) ShouldContinue(*tickView) bool { return false }
 func (g *swimmingIdleGoal) Tick(*tickView)                {}
 
-func (g *swimmingIdleGoal) Stop(*tickView)          {}
-func (g *swimmingIdleGoal) RequiresEveryTick() bool { return true }
+func (g *swimmingIdleGoal) Stop(*tickView) {}
 
 func axolotlWater(w World, m *Mob) (Waypoint, bool) {
 	at := m.cell()
@@ -470,8 +464,6 @@ type axolotlHuntGoal struct {
 	unreachable int
 }
 
-func (g *axolotlHuntGoal) Priority() int    { return 1 }
-func (g *axolotlHuntGoal) Flags() GoalFlags { return GoalMove | GoalLook }
 func (g *axolotlHuntGoal) CanStart(t *tickView) bool {
 	g.target = g.m.axolotl.attackable
 	return !g.m.axolotlBreeding() && !g.m.PlayingDead() && g.target != nil && g.target.Alive() && !g.target.Invulnerable && !g.target.PlayingDead() && (g.m.Team == "" || g.m.Team != g.target.Team) && slices.Contains(t.others, g.target)
@@ -534,4 +526,3 @@ func (g *axolotlHuntGoal) Stop(t *tickView) {
 	g.m.stopSeeking()
 	g.target = nil
 }
-func (g *axolotlHuntGoal) RequiresEveryTick() bool { return true }

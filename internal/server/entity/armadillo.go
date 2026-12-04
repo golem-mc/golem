@@ -27,18 +27,24 @@ func init() {
 
 func (m *Mob) ArmadilloState() int { return m.armadilloState }
 
-func armadilloGoals(m *Mob) []Goal {
+func armadilloGoals(m *Mob) []goalEntry {
 	look := &lookAtPlayer{m: m, reach: 6}
-	idle := &runOneGoal{m: m, priority: priorityStroll, flags: GoalMove, weights: []int{1, 1, 1}, choices: []Goal{
+	idle := &runOneGoal{m: m, flags: GoalMove, weights: []int{1, 1, 1}, choices: []Goal{
 		&randomStroll{m: m, interval: 1, pace: 1, ignoreIdle: true, emptyPick: true,
 			pick: func(t *tickView) (Waypoint, bool) { return landRandomPos(t.w, m, strollSpreadXZ, strollSpreadY) }},
 		&lookWalkChoice{m: m, pace: 1, look: look.player},
 		&doNothingGoal{m: m, min: 30, max: 60},
 	}}
-	return []Goal{&armadilloBallGoal{m: m}, newFloatGoal(m), &panicGoal{m: m, pace: 2, brain: true, causes: panicEnvironmentalCauses},
-		&breedGoal{m: m}, &temptGoal{m: m},
-		&followParentGoal{m: m, ranged: &followRange{min: 5, max: 16, scan: 16}},
-		idle, look, &randomLookAround{m: m}}
+	return []goalEntry{
+		{&armadilloBallGoal{m: m}, -1, GoalMove | GoalLook | GoalJump, goalEveryTick},
+		newFloatGoal(m),
+		{&panicGoal{m: m, pace: 2, brain: true, causes: panicEnvironmentalCauses}, priorityPanic, GoalMove, goalBrainTicks},
+		{&breedGoal{m: m}, priorityBreed, GoalMove | GoalLook, goalAlternateTicks}, {&temptGoal{m: m}, priorityTempt, dynamicGoalFlags, goalAlternateTicks},
+		{&followParentGoal{m: m, ranged: &followRange{min: 5, max: 16, scan: 16}}, priorityFollowParent, 0, goalAlternateTicks},
+		{idle, priorityStroll, dynamicGoalFlags, goalEveryTick},
+		{look, priorityLookAt, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, priorityLookAround, GoalMove | GoalLook, goalEveryTick},
+	}
 }
 
 func (m *Mob) armadilloStep(t *tickView) {
@@ -202,11 +208,8 @@ func (m *Mob) armadilloScareStep(t *tickView) {
 
 type armadilloBallGoal struct{ m *Mob }
 
-func (g *armadilloBallGoal) Priority() int                   { return -1 }
-func (g *armadilloBallGoal) Flags() GoalFlags                { return GoalMove | GoalLook | GoalJump }
 func (g *armadilloBallGoal) CanStart(*tickView) bool         { return g.m.ArmadilloScared() }
 func (g *armadilloBallGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 func (g *armadilloBallGoal) Start(*tickView)                 { g.m.stopSeeking() }
 func (g *armadilloBallGoal) Tick(*tickView)                  { g.m.stopSeeking(); g.m.HeadYaw = g.m.Yaw; g.m.Pitch = 0 }
 func (g *armadilloBallGoal) Stop(*tickView)                  {}
-func (g *armadilloBallGoal) RequiresEveryTick() bool         { return true }

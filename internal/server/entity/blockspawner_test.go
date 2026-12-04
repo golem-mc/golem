@@ -8,11 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestMonsterLightByDimension checks the dimension type's monster light
-// rules at a cell with block light 5 and no sky light: the overworld refuses
-// any block light, the nether allows up to its fixed level of 7, and the End
-// allows none from a block but answers a level of 15.
-// vanilla: Monster.isDarkEnoughToSpawn
 func TestMonsterLightByDimension(t *testing.T) {
 	cases := []struct {
 		dimension string
@@ -38,7 +33,6 @@ func TestMonsterLightByDimension(t *testing.T) {
 	}
 }
 
-// vanilla: SpawnPlacements, BaseSpawner.serverTick
 func TestSpawnerRulesFollowEachTypesPlacement(t *testing.T) {
 	for _, tc := range []struct {
 		name   string

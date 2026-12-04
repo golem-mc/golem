@@ -28,18 +28,15 @@ func TestFurnaceSlowdown(t *testing.T) {
 	if vx, vz := idle.Slowdown(0.1, -0.04, 0.2, false); math.Abs(vx-0.098) > 1e-12 || math.Abs(vz-0.196) > 1e-12 {
 		t.Errorf("idle = (%v, %v), want 0.98 of the speed", vx, vz)
 	}
-	// Moving along the push: 0.8 of the speed plus the push.
 	pushed := FurnaceCart{PushX: 0.5}
 	if vx, vz := pushed.Slowdown(0.1, 0, 0, false); math.Abs(vx-(0.08+0.5)) > 1e-12 || vz != 0 {
 		t.Errorf("pushed = (%v, %v), want (0.58, 0)", vx, vz)
 	}
-	// Below the 0.001 motion epsilon the push is not turned.
 	still := FurnaceCart{PushZ: 0.5}
 	still.Slowdown(0.01, 0, 0, false)
 	if still.PushZ != 0.5 {
 		t.Errorf("a near-still cart turned the push to z=%v", still.PushZ)
 	}
-	// A push square to the motion projects to nothing and is dropped.
 	square := FurnaceCart{PushZ: 0.5}
 	square.Slowdown(0.2, 0, 0, false)
 	if square.PushX != 0 || square.PushZ != 0 {

@@ -2,7 +2,6 @@ package entity
 
 import "testing"
 
-// BenchmarkDragonHoldingTick measures flight, contact selection and wall reads.
 func BenchmarkDragonHoldingTick(b *testing.B) {
 	w := newTestWorld()
 	m := NewMob(TypeEnderDragon, 1, 0, 128, 0, 1)

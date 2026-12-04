@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: ShowTradesToPlayer
 func TestAVillagerShowsWhatItSellsForTheHeldItem(t *testing.T) {
 	w := flatWorld(t)
 	m := NewMob(TypeVillager, 1, 0, 64, 0, 1)
@@ -37,7 +36,6 @@ func TestAVillagerShowsWhatItSellsForTheHeldItem(t *testing.T) {
 	}
 }
 
-// vanilla: Villager.spawnGolemIfNeeded, GolemSensor
 func TestVillagersThatSleptAskForAGolemUnlessOneIsNear(t *testing.T) {
 	asked := func(m *Mob, others []*Mob, need int) bool {
 		tick := &tickView{others: others}
@@ -74,7 +72,6 @@ func TestVillagersThatSleptAskForAGolemUnlessOneIsNear(t *testing.T) {
 	}
 }
 
-// vanilla: SetClosestHomeAsWalkTarget
 func TestAHomelessVillagerAtRestWalksToTheClosestReachableBed(t *testing.T) {
 	w := newTestWorld()
 	floor(w, -12, -12, 12, 12, 63, defaultState(t, "minecraft:stone"))

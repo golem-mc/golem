@@ -209,57 +209,57 @@ func (m *Mob) foxStep(w World, events []MobEvent) []MobEvent {
 	return events
 }
 
-func foxGoals(m *Mob) []Goal {
+func foxGoals(m *Mob) []goalEntry {
 	f := &m.Fox
-	avoidMobs := func(typ MobType, ok func(*Mob) bool) Goal {
-		return &avoidGoal{m: m, priority: foxPriorityAvoid, active: func() bool { return !f.Defending },
-			maxDist: foxAvoidMobs, walk: foxAvoidWalk, sprint: foxAvoidSprint, mobs: []MobType{typ}, mobOK: ok}
+	avoidMobs := func(typ MobType, ok func(*Mob) bool) goalEntry {
+		return goalEntry{&avoidGoal{m: m, active: func() bool { return !f.Defending },
+			maxDist: foxAvoidMobs, walk: foxAvoidWalk, sprint: foxAvoidSprint, mobs: []MobType{typ}, mobOK: ok}, foxPriorityAvoid, GoalMove, goalAlternateTicks}
 	}
 	prey := foxPreyGoals(m)
-	return []Goal{
+	return []goalEntry{
 		newFloatGoal(m),
-		&foxFaceplantGoal{m: m},
-		&climbPowderSnowGoal{m: m},
-		&panicGoal{m: m, pace: foxPanicPace, refuse: func() bool { return f.Defending }},
-		&foxGuard{Goal: &breedGoal{m: m, priority: foxPriorityBreed}, allow: func() bool { return true }, onStart: func() {
+		{&foxFaceplantGoal{m: m}, foxPriorityFaceplant, GoalMove | GoalLook | GoalJump, goalAlternateTicks},
+		{&climbPowderSnowGoal{m: m}, priorityPanic, GoalJump, goalEveryTick},
+		{&panicGoal{m: m, pace: foxPanicPace, refuse: func() bool { return f.Defending }}, priorityPanic, GoalMove, goalBrainTicks},
+		{&foxGuard{Goal: &breedGoal{m: m}, allow: func() bool { return true }, onStart: func() {
 			m.clearFoxStates()
 			if p := foxPartner(m); p != nil {
 				p.clearFoxStates()
 			}
-		}},
-		&foxDefendGoal{m: m},
-		&avoidGoal{m: m, priority: foxPriorityAvoid, active: func() bool { return !f.Defending }, maxDist: foxAvoidPlayers,
+		}}, foxPriorityBreed, GoalMove | GoalLook, goalAlternateTicks},
+		{&foxDefendGoal{m: m}, foxPriorityDefend, GoalTarget, goalAlternateTicks},
+		{&avoidGoal{m: m, active: func() bool { return !f.Defending }, maxDist: foxAvoidPlayers,
 			walk: foxAvoidWalk, sprint: foxAvoidSprint,
-			playerOK: func(p *Player) bool { return !p.Sneaking && !m.foxTrusts(p.UUID) }},
+			playerOK: func(p *Player) bool { return !p.Sneaking && !m.foxTrusts(p.UUID) }}, foxPriorityAvoid, GoalMove, goalAlternateTicks},
 		avoidMobs(TypeWolf, func(o *Mob) bool { return !o.Tamable.Tame }),
 		avoidMobs(TypePolarBear, nil),
 		prey[0], prey[1],
-		&foxStalkGoal{m: m},
-		&foxShelterGoal{m: m, interval: reducedTickDelay(foxShelterInterval)},
-		&foxPounceGoal{m: m},
+		{&foxStalkGoal{m: m}, foxPriorityStalk, GoalMove | GoalLook, goalAlternateTicks},
+		{&foxShelterGoal{m: m, interval: reducedTickDelay(foxShelterInterval)}, foxPriorityShelter, GoalMove, goalAlternateTicks},
+		{&foxPounceGoal{m: m}, foxPriorityPounce, GoalMove | GoalJump, goalAlternateTicks},
 		prey[2],
-		&foxGuard{Goal: &meleeAttackGoal{m: m, priority: foxPriorityMelee, followUnseen: true, pace: foxMeleePace,
+		{&foxGuard{Goal: &meleeAttackGoal{m: m, followUnseen: true, pace: foxMeleePace,
 			swingSound: registry.SoundEntityFoxBite},
 			allow:   func() bool { return !f.Sitting && !f.Sleeping && !f.Crouching && !f.Faceplanted },
-			onStart: func() { m.SetMetadataFoxInterested(false) }},
-		newFoxSleepGoal(m),
-		&foxGuard{Goal: &followParentGoal{m: m, priority: foxPriorityFollow}, allow: func() bool { return !f.Defending },
-			keep: true, onStart: m.clearFoxStates},
-		&foxGuard{Goal: &strollThroughVillage{m: m, interval: reducedTickDelay(foxVillageInterval)},
-			allow: m.foxCanMove, keep: true, onStart: m.clearFoxStates},
-		newFoxBerriesGoal(m),
-		&leapAtTargetGoal{m: m, priority: foxPriorityLeap},
-		&randomStroll{m: m, priority: foxPriorityStroll},
-		&foxItemsGoal{m: m},
-		&foxGuard{Goal: &lookAtPlayer{m: m, priority: foxPriorityLook, reach: foxLookRange},
-			allow: func() bool { return !f.Faceplanted && !f.Interested }, keep: true},
-		&foxPerchGoal{m: m},
+			onStart: func() { m.SetMetadataFoxInterested(false) }}, foxPriorityMelee, GoalMove | GoalLook, goalEveryTick},
+		{newFoxSleepGoal(m), foxPrioritySleep, GoalMove | GoalLook | GoalJump, goalAlternateTicks},
+		{&foxGuard{Goal: &followParentGoal{m: m}, allow: func() bool { return !f.Defending },
+			keep: true, onStart: m.clearFoxStates}, foxPriorityFollow, 0, goalAlternateTicks},
+		{&foxGuard{Goal: &strollThroughVillage{m: m, interval: reducedTickDelay(foxVillageInterval)},
+			allow: m.foxCanMove, keep: true, onStart: m.clearFoxStates}, foxPriorityVillage, GoalMove, goalAlternateTicks},
+		{newFoxBerriesGoal(m), foxPriorityBerry, GoalMove | GoalJump, goalEveryTick},
+		{&leapAtTargetGoal{m: m}, foxPriorityLeap, GoalJump | GoalMove, goalAlternateTicks},
+		{&randomStroll{m: m}, foxPriorityStroll, GoalMove, goalAlternateTicks},
+		{&foxItemsGoal{m: m}, foxPriorityItems, GoalMove, goalAlternateTicks},
+		{&foxGuard{Goal: &lookAtPlayer{m: m, reach: foxLookRange},
+			allow: func() bool { return !f.Faceplanted && !f.Interested }, keep: true}, foxPriorityLook, GoalLook, goalAlternateTicks},
+		{&foxPerchGoal{m: m}, foxPriorityPerch, GoalMove | GoalLook, goalAlternateTicks},
 	}
 }
 
 func foxPartner(m *Mob) *Mob {
 	for _, g := range m.ai.goals {
-		if gg, ok := g.(*foxGuard); ok {
+		if gg, ok := g.Goal.(*foxGuard); ok {
 			if b, ok := gg.Goal.(*breedGoal); ok {
 				return b.partner
 			}
@@ -278,10 +278,6 @@ const (
 	foxShelterInterval = 100
 	foxShelterPace     = 1.25
 )
-
-func (g *foxShelterGoal) Priority() int           { return foxPriorityShelter }
-func (g *foxShelterGoal) Flags() GoalFlags        { return GoalMove }
-func (g *foxShelterGoal) RequiresEveryTick() bool { return false }
 
 func (g *foxShelterGoal) CanStart(t *tickView) bool {
 	m := g.m
@@ -333,10 +329,6 @@ type foxSleepGoal struct {
 func newFoxSleepGoal(m *Mob) *foxSleepGoal {
 	return &foxSleepGoal{m: m, countdown: m.Rand.Intn(reducedTickDelay(foxSleepDelay))}
 }
-
-func (g *foxSleepGoal) Priority() int           { return foxPrioritySleep }
-func (g *foxSleepGoal) Flags() GoalFlags        { return GoalMove | GoalLook | GoalJump }
-func (g *foxSleepGoal) RequiresEveryTick() bool { return false }
 
 func (g *foxSleepGoal) CanStart(t *tickView) bool {
 	if len(g.m.navOf().nav.path) > 0 {
@@ -407,8 +399,6 @@ func foxBerryValid(w World, x, y, z int32) bool {
 	return registry.StateBool(state, registry.PropBerries)
 }
 
-func (g *foxBerriesGoal) Priority() int { return foxPriorityBerry }
-
 func (g *foxBerriesGoal) CanStart(t *tickView) bool { return !g.m.Fox.Sleeping && g.canUse(t) }
 
 func (g *foxBerriesGoal) Start(t *tickView) {
@@ -436,10 +426,6 @@ func (g *foxBerriesGoal) Tick(t *tickView) {
 }
 
 type foxItemsGoal struct{ m *Mob }
-
-func (g *foxItemsGoal) Priority() int           { return foxPriorityItems }
-func (g *foxItemsGoal) Flags() GoalFlags        { return GoalMove }
-func (g *foxItemsGoal) RequiresEveryTick() bool { return false }
 
 func (g *foxItemsGoal) nearest() (FoxItem, bool) {
 	m := g.m

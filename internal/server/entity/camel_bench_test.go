@@ -9,9 +9,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkMobsTickCamels steps a herd of three hundred camels, a third of
-// them sitting, with no players about, through a tick: the camel goals and
-// pose rules each of them runs.
 func BenchmarkMobsTickCamels(b *testing.B) {
 	stone := defaultState(b, "minecraft:stone")
 	w := newTestWorld()
@@ -33,8 +30,6 @@ func BenchmarkMobsTickCamels(b *testing.B) {
 	}
 }
 
-// BenchmarkMobsTickRiddenCamels includes travel and player collision handling
-// for sixty-four saddled camels, each carrying one player.
 func BenchmarkMobsTickRiddenCamels(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -2, -2, 66, 66, 63, defaultState(b, "minecraft:stone"))

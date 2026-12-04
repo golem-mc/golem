@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestASoulSandOrHoneyFloorKeepsFourTenthsOfAMobsDrift holds the speed
-// factor to the block under the feet: a shove of 0.2 leaves 0.4 times what
-// it leaves on stone after one tick.
-// vanilla: Entity.getBlockSpeedFactor
 func TestASoulSandOrHoneyFloorKeepsFourTenthsOfAMobsDrift(t *testing.T) {
 	drift := func(block string) float64 {
 		w := newTestWorld()
@@ -31,10 +27,6 @@ func TestASoulSandOrHoneyFloorKeepsFourTenthsOfAMobsDrift(t *testing.T) {
 	}
 }
 
-// TestACobwebSlowsAMobAndAnItem holds the stuck multiplier: a body moving
-// through a cobweb travels a quarter of the way it travels in the air, and a
-// spider or the wither is not slowed.
-// vanilla: WebBlock.entityInside, Spider.makeStuckInBlock, WitherBoss.makeStuckInBlock
 func TestACobwebSlowsAMobAndAnItem(t *testing.T) {
 	web := defaultState(t, "minecraft:cobweb")
 	run := func(typ MobType, block uint16) float64 {

@@ -139,9 +139,6 @@ func (m *Mob) frogBrainStep(t *tickView) {
 
 type frogTongueGoal struct{ m *Mob }
 
-func (g *frogTongueGoal) Priority() int           { return priorityBreed }
-func (g *frogTongueGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *frogTongueGoal) RequiresEveryTick() bool { return true }
 func (g *frogTongueGoal) prey(t *tickView) *Mob {
 	target := g.m.frog.target
 	if target == 0 {
@@ -251,9 +248,6 @@ type frogLaySpawnGoal struct {
 	cooldown int
 }
 
-func (g *frogLaySpawnGoal) Priority() int           { return priorityBreed }
-func (g *frogLaySpawnGoal) Flags() GoalFlags        { return GoalMove }
-func (g *frogLaySpawnGoal) RequiresEveryTick() bool { return true }
 func (g *frogLaySpawnGoal) CanStart(*tickView) bool {
 	return g.m.pregnant && !g.m.InWater() && !g.m.panicking() && g.m.frog.target == 0
 }
@@ -344,8 +338,6 @@ type frogSwimGoal struct {
 	landNext [2]int
 }
 
-func (g *frogSwimGoal) Priority() int    { return priorityTempt + 1 }
-func (g *frogSwimGoal) Flags() GoalFlags { return GoalMove }
 func (g *frogSwimGoal) CanStart(t *tickView) bool {
 	m := g.m
 	if len(m.nav.path) > 0 || m.frog.jump.mid || m.frog.target != 0 {
@@ -381,8 +373,7 @@ func (g *frogSwimGoal) Start(*tickView)               {}
 func (g *frogSwimGoal) ShouldContinue(*tickView) bool { return false }
 func (g *frogSwimGoal) Tick(*tickView)                {}
 
-func (g *frogSwimGoal) Stop(*tickView)          {}
-func (g *frogSwimGoal) RequiresEveryTick() bool { return true }
+func (g *frogSwimGoal) Stop(*tickView) {}
 
 func frogCanStandOn(w World, p Waypoint) bool {
 	state := w.BlockAt(p.X, p.Y, p.Z)
@@ -392,9 +383,6 @@ func frogCanStandOn(w World, p Waypoint) bool {
 
 type frogCroakGoal struct{ m *Mob }
 
-func (g *frogCroakGoal) Priority() int           { return priorityStroll }
-func (g *frogCroakGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *frogCroakGoal) RequiresEveryTick() bool { return true }
 func (g *frogCroakGoal) CanStart(*tickView) bool {
 	m := g.m
 	return !m.frog.croaking && !m.frog.jump.mid && m.OnGround && !m.InWater() && !m.InLava() &&

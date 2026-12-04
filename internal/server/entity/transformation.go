@@ -6,13 +6,10 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// Transformation is a display's transform split into the four parts the
-// client is sent. Rotations are (x, y, z, w).
 type Transformation struct {
-	Translation  [3]float32
-	LeftRotation [4]float32
-	Scale        [3]float32
-	// RightRotation is applied after the scale.
+	Translation   [3]float32
+	LeftRotation  [4]float32
+	Scale         [3]float32
 	RightRotation [4]float32
 }
 
@@ -20,11 +17,6 @@ var identityTransformation = Transformation{
 	Scale: [3]float32{1, 1, 1}, LeftRotation: [4]float32{0, 0, 0, 1}, RightRotation: [4]float32{0, 0, 0, 1},
 }
 
-// TransformationOf reads a saved transformation: the four-part compound (all
-// four parts required, a rotation as four components or an axis and angle) or
-// a 16-number row-major matrix, which is decomposed. Anything else is the
-// identity.
-// vanilla: Transformation.EXTENDED_CODEC
 func TransformationOf(tag nbt.Tag) Transformation {
 	switch v := tag.(type) {
 	case nbt.CompoundTag:
@@ -43,8 +35,6 @@ func TransformationOf(tag nbt.Tag) Transformation {
 	return identityTransformation
 }
 
-// rotationOf reads a rotation as vanilla's QUATERNIONF codec does: four
-// components, normalized, or an {axis, angle} compound.
 func rotationOf(tag nbt.Tag) *[4]float32 {
 	if compound, ok := tag.(nbt.CompoundTag); ok {
 		c := compound.Entries()
@@ -66,7 +56,6 @@ func rotationOf(tag nbt.Tag) *[4]float32 {
 	return &n
 }
 
-// m3 is a 3x3 matrix indexed [column][row], so m[1][0] is JOML's m10.
 type m3 [3][3]float32
 
 func (a *m3) mul(b *m3) {
@@ -85,7 +74,6 @@ func (a *m3) transpose() {
 	a[1][2], a[2][1] = a[2][1], a[1][2]
 }
 
-// quat is (x, y, z, w).
 type quat [4]float32
 
 func (a *quat) mul(q quat) {
@@ -103,7 +91,6 @@ func (a *quat) normalize() {
 	}
 }
 
-// matrix is the rotation the quaternion stands for.
 func (a quat) matrix() m3 {
 	x, y, z, w := a[0], a[1], a[2], a[3]
 	w2, x2, y2, z2 := w*w, x*x, y*y, z*z
@@ -115,8 +102,6 @@ func (a quat) matrix() m3 {
 	}
 }
 
-// givens is a rotation by an angle given as the sine and cosine of its half.
-// vanilla: GivensParameters
 type givens struct{ sinHalf, cosHalf float32 }
 
 func givensOf(sinHalf, cosHalf float32) givens {
@@ -143,14 +128,12 @@ func (g givens) aroundZ() (quat, m3) {
 	return quat{0, 0, g.sinHalf, g.cosHalf}, m3{{c, s, 0}, {-s, c, 0}, {0, 0, 1}}
 }
 
-// pi4 is the quarter-turn rotation. vanilla: MatrixUtil.PI_4
 var pi4 = func() givens {
 	half := float32(0.7853982) / 2
 	sin := float32(math.Sin(float64(half)))
 	return givens{sin, float32(math.Sqrt(float64(1 - sin*sin)))}
 }()
 
-// vanilla: MatrixUtil.G
 var givensG = float32(3 + 2*math.Sqrt(2))
 
 func approxGivens(a11, a12, a22 float32) givens {
@@ -174,7 +157,6 @@ func qrGivens(a1, a2 float32) givens {
 	return givensOf(sh, ch)
 }
 
-// similarity sets a to qT*a*q.
 func similarity(a, q *m3) {
 	a.mul(q)
 	q.transpose()
@@ -182,8 +164,6 @@ func similarity(a, q *m3) {
 	*a = *q
 }
 
-// stepJacobi is one sweep of the Jacobi eigenvalue iteration on m.
-// vanilla: MatrixUtil.stepJacobi
 func stepJacobi(m *m3, out *quat) {
 	if m[0][1]*m[0][1]+m[1][0]*m[1][0] > 1e-6 {
 		p := approxGivens(m[0][0], 0.5*(m[0][1]+m[1][0]), m[1][1])
@@ -205,9 +185,6 @@ func stepJacobi(m *m3, out *quat) {
 	}
 }
 
-// decomposeMatrix splits a row-major 4x4 matrix into translation, rotations
-// and scale.
-// vanilla: MatrixUtil.svdDecompose
 func decomposeMatrix(list []float32) Transformation {
 	var in m3
 	for c := range 3 {
@@ -235,7 +212,7 @@ func decomposeMatrix(list []float32) Transformation {
 	zero1 := float64(scratch[1][1]) < 1e-6
 
 	rot := v.matrix()
-	in.mul(&rot) // u012s
+	in.mul(&rot)
 	u := quat{0, 0, 0, 1}
 
 	var p givens

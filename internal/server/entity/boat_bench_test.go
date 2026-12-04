@@ -2,7 +2,6 @@ package entity
 
 import "testing"
 
-// BenchmarkBoatGroundedStep measures an empty hull gliding over ice and stone.
 func BenchmarkBoatGroundedStep(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -2, -2, 6, 3, 99, defaultState(b, "minecraft:stone"))
@@ -24,9 +23,6 @@ func BenchmarkBoatGroundedStep(b *testing.B) {
 	}
 }
 
-// BenchmarkBoatLandingSupport measures a hull landing hard enough to bounce:
-// on a full block, on a shelf mushroom's short shape with its backing under
-// the far part of the hull, and over slime.
 func BenchmarkBoatLandingSupport(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -2, -2, 6, 6, 99, defaultState(b, "minecraft:stone"))

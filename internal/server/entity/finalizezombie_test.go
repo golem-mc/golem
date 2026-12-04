@@ -13,8 +13,6 @@ func regionDiceAt(i int32) levelgen.RandomSource {
 	return levelgen.NewXoroshiroNamedRandom(0, "minecraft:worldgen_region_random").At(i, 0, 0)
 }
 
-// mirrorMobStep draws Mob.finalizeSpawn's follow-range triangle and
-// left-handed roll from want.
 func mirrorMobStep(t *testing.T, m *Mob, want levelgen.RandomSource) {
 	t.Helper()
 	bonus := followSpawnSpread * (want.NextDouble() - want.NextDouble())
@@ -26,8 +24,6 @@ func mirrorMobStep(t *testing.T, m *Mob, want levelgen.RandomSource) {
 	}
 }
 
-// mirrorEnchants draws populateDefaultEquipmentEnchantments' slots from want
-// for the stacks the mob ends with and returns the main hand it enchants.
 func mirrorEnchants(want levelgen.RandomSource, local rules.LocalDifficulty, main protocol.ItemStack) protocol.ItemStack {
 	if !main.Empty() && want.NextFloat() < 0.25*local.Special {
 		enchantForSpawn(diceEnchantRandom{want}, &main, local)
@@ -35,10 +31,6 @@ func mirrorEnchants(want levelgen.RandomSource, local rules.LocalDifficulty, mai
 	return main
 }
 
-// TestFinalizeDrownedDrawsFromTheSpawnDice finalizes a drowned without group
-// data on a region random and checks each field against a second copy of the
-// random drawn in vanilla's order.
-// vanilla: Zombie.finalizeSpawn, Drowned.populateDefaultEquipmentSlots, Drowned.finalizeSpawn
 func TestFinalizeDrownedDrawsFromTheSpawnDice(t *testing.T) {
 	ocean := testBiome("minecraft:ocean")
 	for _, special := range []float32{0, 1} {
@@ -97,9 +89,6 @@ func TestFinalizeDrownedDrawsFromTheSpawnDice(t *testing.T) {
 	}
 }
 
-// mirrorZombieEquipment draws Mob.populateDefaultEquipmentSlots' armour and
-// Zombie's iron tool from want, off hard, and returns the main hand and worn
-// slots it gives.
 func mirrorZombieEquipment(want levelgen.RandomSource, local rules.LocalDifficulty) (protocol.ItemStack, [4]protocol.ItemStack) {
 	var worn [4]protocol.ItemStack
 	if want.NextFloat() < armourRollOdds*local.Special {

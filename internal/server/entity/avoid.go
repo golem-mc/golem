@@ -9,7 +9,6 @@ import (
 
 type avoidGoal struct {
 	m            *Mob
-	priority     int
 	active       func() bool
 	maxDist      float64
 	walk, sprint float64
@@ -32,25 +31,22 @@ const (
 	avoidHeight       = 3.0
 )
 
-func newFelineAvoidGoal(m *Mob, priority int, active func() bool) *avoidGoal {
-	return &avoidGoal{m: m, priority: priority, active: active, maxDist: felineAvoidDist,
+func newFelineAvoidGoal(m *Mob, active func() bool) *avoidGoal {
+	return &avoidGoal{m: m, active: active, maxDist: felineAvoidDist,
 		walk: felineWalkPace, sprint: felineSprintPace}
 }
 
-func newCreeperAvoidGoal(m *Mob, priority int) *avoidGoal {
-	return &avoidGoal{m: m, priority: priority, active: func() bool { return true }, maxDist: 6,
+func newCreeperAvoidGoal(m *Mob) *avoidGoal {
+	return &avoidGoal{m: m, active: func() bool { return true }, maxDist: 6,
 		walk: 1.0, sprint: 1.2, mobs: []MobType{TypeCat, TypeOcelot}}
 }
 
 const creakingAvoidDist = 8.0
 
-func newCreakingAvoidGoal(m *Mob, priority int, walk, sprint float64) *avoidGoal {
-	return &avoidGoal{m: m, priority: priority, active: func() bool { return true }, maxDist: creakingAvoidDist,
+func newCreakingAvoidGoal(m *Mob, walk, sprint float64) *avoidGoal {
+	return &avoidGoal{m: m, active: func() bool { return true }, maxDist: creakingAvoidDist,
 		walk: walk, sprint: sprint, mobs: []MobType{TypeCreaking}}
 }
-
-func (g *avoidGoal) Priority() int    { return g.priority }
-func (g *avoidGoal) Flags() GoalFlags { return GoalMove }
 
 func playersThreaten(t *tickView) bool { return t.w.Difficulty() != rules.DifficultyPeaceful }
 
@@ -166,8 +162,7 @@ func (g *avoidGoal) threatPos(t *tickView) (x, y, z float64) {
 	return g.m.X, g.m.Y, g.m.Z
 }
 
-func (g *avoidGoal) Stop(*tickView)          { g.player, g.threat = 0, nil }
-func (g *avoidGoal) RequiresEveryTick() bool { return false }
+func (g *avoidGoal) Stop(*tickView) { g.player, g.threat = 0, nil }
 
 func awayRandomPos(w World, m *Mob, ax, az float64, xzSpread, ySpread int) (Waypoint, bool) {
 	return directedRandomPos(w, m, ax, az, xzSpread, ySpread, false)
