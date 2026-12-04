@@ -183,7 +183,6 @@ func TestFallingBlockWallCollisionSendsAbsoluteSyncAfterMotion(t *testing.T) {
 	c.ExpectNoneWithinTicks(srv, 20, func(packet int32, data []byte) bool {
 		return packet == protocol.IDPlaySetEntityMotion && protocol.NewReader(data).ReadVarInt() == spawn.EntityID
 	})
-	// Physics tick 20 hits the wall, so the next tracking pass sends the stop and an absolute sync.
 	var stopped, synced bool
 	c.ReadTicks(srv, 1, func(packet int32, data []byte) bool {
 		r := protocol.NewReader(data)

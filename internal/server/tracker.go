@@ -914,7 +914,7 @@ func (k *trackedKind[B, S]) settleBody(b B, watchers []trackingWatcher, near *ne
 			continue
 		}
 		if mt.gate || mt.teleported && !v.k.steppedPath {
-			if motionDue && len(out.showTos) == paired { // not paired by this settle
+			if motionDue && len(out.showTos) == paired {
 				if motion == nil {
 					motion = entityVelocityPayload(v.id, v.t.sentVX, v.t.sentVY, v.t.sentVZ)
 				}

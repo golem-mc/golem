@@ -513,7 +513,7 @@ func BenchmarkTickFallingBlocksMoving(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := range b.N {
-		if i%40 == 0 { // back to the top before any lands
+		if i%40 == 0 {
 			b.StopTimer()
 			for _, it := range bodies {
 				it.fb.SetPos(it.fb.X, float64(world.GroundLevel)+200, it.fb.Z)
