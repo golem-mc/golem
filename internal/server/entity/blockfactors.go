@@ -61,12 +61,9 @@ func blockBelowFeet(w World, x, feetY, z float64) uint16 {
 	return w.BlockAt(int32(math.Floor(x)), int32(math.Floor(feetY-0.500001)), int32(math.Floor(z)))
 }
 
-// contactMove is the move a body's block contacts follow: its fall after the
-// move and the box it started from; the zero value is a body that did not move.
 type contactMove struct {
-	fall       float64
-	from       AABB
-	dx, dy, dz float64
+	fall float64
+	move bodyMove
 }
 
 func stuckIn(w World, box AABB, x, feetY, z float64, mv contactMove, living, weaving, skipWeb, skipBerry bool) stuckFactor {
@@ -78,12 +75,8 @@ func stuckIn(w World, box AABB, x, feetY, z float64, mv contactMove, living, wea
 			if cx != fx || cy != fy || cz != fz {
 				return
 			}
-			if boxes := powderSnowBoxes(fallCtx(mv.fall), cy, feetY); len(boxes) > 0 {
-				fx, fy, fz := float64(cx), float64(cy), float64(cz)
-				part := AABB{fx, fy, fz, fx + 1, fy + boxes[0].MaxY, fz + 1}
-				if !mv.from.collidedAlongVector(mv.dx, mv.dy, mv.dz, part) {
-					return
-				}
+			if boxes := powderSnowBoxes(fallCtx(mv.fall), cy, feetY); len(boxes) > 0 && !mv.meets(w, box, cx, cy, cz, boxes[0].MaxY) {
+				return
 			}
 		}
 		mx, my, mz, ok := rules.StuckMultiplier(state, living, weaving)
@@ -108,4 +101,21 @@ func insideNonLiving(state uint16, sideways bool, stuck *stuckFactor) (flake boo
 	return sideways && rules.IsPowderSnow(state)
 }
 
-func stillAt(box AABB, fall float64) contactMove { return contactMove{fall: fall, from: box} }
+func (mv contactMove) meets(w World, box AABB, x, y, z int32, top float64) bool {
+	m := mv.move
+	fx, fy, fz := float64(x), float64(y), float64(z)
+	part := AABB{fx, fy, fz, fx + 1, fy + top, fz + 1}
+	met := false
+	walkInside(w, []bodyMove{m}, box.moved(-m.tx, -m.ty, -m.tz), func(cx, cy, cz int32, _ uint16, _ int, from AABB, dx, dy, dz float64) bool {
+		if cx != x || cy != y || cz != z {
+			return true
+		}
+		met = from.collidedAlongVector(dx, dy, dz, part)
+		return false
+	})
+	return met
+}
+
+func movedFrom(fall, fx, fy, fz, tx, ty, tz, ax, az float64) contactMove {
+	return contactMove{fall: fall, move: bodyMove{fx, fy, fz, tx, ty, tz, ax, az, true}}
+}

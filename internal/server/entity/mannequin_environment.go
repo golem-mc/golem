@@ -77,13 +77,14 @@ func (m *Mannequin) EnvironmentStep(w World, from player.Position, hurt func(flo
 	})
 	// vanilla: Entity.makeStuckInBlock clears a fall after the move's landing check.
 	m.stuck = stuckFactor{}
+	dx, dz := m.X-from.X, m.Z-from.Z
 	if scan.touches(w, box, contactStuck) {
-		m.stuck = stuckIn(w, box, m.X, m.Y, m.Z, stillAt(box, m.FallDistance), true, m.HasEffect(effectWeaving), false, false)
+		mv := movedFrom(m.FallDistance, from.X, from.Y, from.Z, m.X, m.Y, m.Z, dx, dz)
+		m.stuck = stuckIn(w, box, m.X, m.Y, m.Z, mv, true, m.HasEffect(effectWeaving), false, false)
 		if m.stuck != (stuckFactor{}) {
 			m.FallDistance = 0
 		}
 	}
-	dx, dz := m.X-from.X, m.Z-from.Z
 	livingBerryBushContact(w, box, &scan, dx, dz, hurt)
 	livingBubbleColumnContact(w, &scan, rel, bodyMove{
 		fx: from.X, fy: from.Y, fz: from.Z, tx: m.X, ty: m.Y, tz: m.Z, ax: dx, az: dz, axisSplit: true,

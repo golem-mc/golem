@@ -89,8 +89,7 @@ func (m *Mob) squidTravel(t *tickView) []MobEvent {
 	_, lift, levitating := m.travelEffects(&m.FallDistance)
 	vx, vy, vz := m.VX, m.VY, m.VZ
 	wasStuck := m.stuck != (stuckFactor{})
-	m.deferStuck = true
-	m.move(t.w, &t.contacts, vx, vy, vz)
+	m.moveBody(t.w, vx, vy, vz)
 	events := t.events
 	if !m.InWater() {
 		m.updateMobFluids(t.w)

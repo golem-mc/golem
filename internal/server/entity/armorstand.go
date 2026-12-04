@@ -279,8 +279,7 @@ func (s *ArmorStand) step(w World, riding bool) []ArmorStandEvent {
 		wasOnGround, fell := s.OnGround, s.FallDistance
 		gravity := s.attrs.Value(registry.AttributeGravity)
 		s.LandedFall = s.travel(w, box, ArmorStandWidth/2*scale, gravity, slowFalling, lift, levitating)
-		stuckBox := s.boxAtScale(scale)
-		s.stuck = stuckIn(w, stuckBox, s.X, s.Y, s.Z, stillAt(stuckBox, s.FallDistance), true, false, false, false)
+		s.stuck = stuckIn(w, s.boxAtScale(scale), s.X, s.Y, s.Z, movedFrom(s.FallDistance, fx, fy, fz, s.X, s.Y, s.Z, ax, az), true, false, false, false)
 		if !wasOnGround && fell > 0 && s.OnGround && s.locatedActive() {
 			events = append(events, ArmorStandEvent{Kind: ArmorStandLocated, X: s.X, Y: s.Y, Z: s.Z,
 				Level: LocatedMoved | LocatedLanded})
