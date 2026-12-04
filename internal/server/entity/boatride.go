@@ -220,11 +220,6 @@ func WithBodies(w World, boxes []AABB) World {
 	return Bodies{World: w, Boxes: boxes}
 }
 
-// BlocksBoatSpot reports whether the mob blocks a boat placed over it
-// (BoatItem.use's noCollision, entity half): alive and not on a climbable.
-// A spider's onClimbable is only its Climbing flag, so one on a ladder it
-// is not climbing still blocks.
-// vanilla: LivingEntity.isPushable, Spider.isClimbing
 func (m *Mob) BlocksBoatSpot(w World) bool {
 	if m.Dead || m.Climbing {
 		return false

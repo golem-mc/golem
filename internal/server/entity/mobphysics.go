@@ -75,8 +75,14 @@ func (m *Mob) onClimbable(w World) bool {
 	if m.is(TypeSpider) {
 		return m.Climbing
 	}
+	return m.climbsIn(w, feetBlock(w, m.X, m.Y, m.Z))
+}
+
+func (m *Mob) climbsIn(w World, state uint16) bool {
+	if m.is(TypeSpider) {
+		return m.Climbing
+	}
 	cell := m.cell()
-	state := w.BlockAt(cell.X, cell.Y, cell.Z)
 	if !rules.IsClimbable(state, func() uint16 { return w.BlockAt(cell.X, cell.Y-1, cell.Z) }) {
 		return false
 	}
@@ -234,9 +240,9 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 			}
 		}
 
-		m.move(w, scan, m.VX, m.VY, m.VZ)
+		feet := m.move(w, scan, m.VX, m.VY, m.VZ)
 
-		if (m.horizontalCollision || m.jump) && (m.onClimbable(w) || m.wasInPowderSnow && m.collideCtx().walker) {
+		if (m.horizontalCollision || m.jump) && (m.climbsIn(w, feet) || m.wasInPowderSnow && m.collideCtx().walker) {
 			m.VY = climbUp
 		}
 
@@ -347,7 +353,7 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 // move advances the mob by the velocity as far as blocks allow, vertical
 // axis first, then horizontal with the step-up retry. It leaves
 // horizontalCollision set for the spider's climbing.
-func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) {
+func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) (feet uint16) {
 	m.justLanded = false
 	m.bounced, m.bouncedOff = false, false
 	m.horizontalCollision = false
@@ -407,7 +413,8 @@ func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) {
 	// The block's speed factor scales the horizontal velocity after the move;
 	// then the cells the box ended in set the next move's stuck multiplier.
 	// vanilla: Entity.move, LivingEntity.getBlockSpeedFactor
-	f := blockSpeedFactor(w, m.X, m.Y, m.Z)
+	feet = feetBlock(w, m.X, m.Y, m.Z)
+	f := blockSpeedFactorIn(w, feet, m.X, m.Y, m.Z)
 	if m.attrs != nil {
 		// Mth.lerp(float, float, float): efficiency 1 cancels the slowdown.
 		eff := float32(m.attrs.Value(registry.AttributeMovementEfficiency))
@@ -417,6 +424,7 @@ func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) {
 	m.VX *= f
 	m.VZ *= f
 	m.stuck = m.stuckInBlocks(w, scan)
+	return feet
 }
 
 const honeySlideSound = registry.SoundBlockHoneyBlockSlide

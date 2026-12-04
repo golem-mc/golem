@@ -178,7 +178,6 @@ func awardStatsPayload(values map[player.Stat]int32) []byte {
 	return b.Bytes()
 }
 
-// climbingAt is whether the body at pos climbs, for the climb statistic.
 func (c *client) climbingAt(pos player.Position, look player.Appearance) bool {
 	w := c.theWorld()
 	x, z := int32(math.Floor(pos.X)), int32(math.Floor(pos.Z))

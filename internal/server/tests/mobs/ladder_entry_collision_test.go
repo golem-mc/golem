@@ -56,7 +56,11 @@ func TestAMobCollidingOnEnteringOrLeavingALadderCellIsLiftedOnlyOnEntering(t *te
 			if math.Floor(m.X) != 8 {
 				t.Errorf("the chicken leaving the ladder is at X %.3f, want cell 8", m.X)
 			}
-			if _, _, vz, _ := srv.MobVelocity(leave); math.Abs(vz) > 0.2 {
+			_, _, vz, ok := srv.MobVelocity(leave)
+			if !ok {
+				t.Fatal("the chicken leaving the ladder is gone")
+			}
+			if math.Abs(vz) > 1e-9 {
 				t.Errorf("the chicken leaving the ladder has Z velocity %.5f, want it clipped by the wall", vz)
 			}
 		}

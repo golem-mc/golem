@@ -25,14 +25,21 @@ func (s *stuckFactor) scale(dx, dy, dz float64) (float64, float64, float64, bool
 }
 
 func blockSpeedFactor(w World, x, feetY, z float64) float64 {
-	if here, useHere := blockSpeedFactorAtFeet(w, x, feetY, z); useHere {
+	return blockSpeedFactorIn(w, feetBlock(w, x, feetY, z), x, feetY, z)
+}
+
+func blockSpeedFactorIn(w World, feet uint16, x, feetY, z float64) float64 {
+	if here, useHere := speedFactorHere(feet); useHere {
 		return here
 	}
 	return rules.BlockSpeedFactor(blockBelowFeet(w, x, feetY, z))
 }
 
-func blockSpeedFactorAtFeet(w World, x, feetY, z float64) (factor float64, useHere bool) {
-	state := w.BlockAt(int32(math.Floor(x)), int32(math.Floor(feetY)), int32(math.Floor(z)))
+func feetBlock(w World, x, feetY, z float64) uint16 {
+	return w.BlockAt(int32(math.Floor(x)), int32(math.Floor(feetY)), int32(math.Floor(z)))
+}
+
+func speedFactorHere(state uint16) (factor float64, useHere bool) {
 	here := rules.BlockSpeedFactor(state)
 	return here, here != 1 || rules.IsWaterBlock(state) || rules.IsBubbleColumn(state)
 }
@@ -41,7 +48,7 @@ func blockSpeedFactorAtFeet(w World, x, feetY, z float64) (factor float64, useHe
 // blockSpeedFactor does.
 // vanilla: Entity.getBlockJumpFactor
 func blockJumpFactor(w World, x, feetY, z float64) float64 {
-	here := rules.BlockJumpFactor(w.BlockAt(int32(math.Floor(x)), int32(math.Floor(feetY)), int32(math.Floor(z))))
+	here := rules.BlockJumpFactor(feetBlock(w, x, feetY, z))
 	if here != 1 {
 		return here
 	}
