@@ -689,47 +689,44 @@ func searchSupport(w BlockAt, x, y, z, boxX, boxZ, halfWidth float64, skipCentre
 // whether no support was found at all.
 // vanilla: Entity.checkSupportingBlock
 func OnPosCellMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool) (sx, sy, sz int32, state uint16, unsupported bool) {
-	cx, cy, cz, cstate, found := supportCell(w, x, y, z, halfWidth)
-	if found {
-		sx, sy, sz, state = onPosFrom(w, x, y, z, cx, cy, cz, cstate, true)
-		return sx, sy, sz, state, false
-	}
-	if !noBlocks && (dx != 0 || dz != 0) {
-		if bx, by, bz, st, ok := searchSupport(w, x, y, z, x-dx, z-dz, halfWidth, false); ok {
-			if isPostBlock(st) {
-				return bx, by, bz, st, false
-			}
-			cy := int32(math.Floor(y - 0.2))
-			if by != cy {
-				st = w.BlockAt(bx, cy, bz)
-			}
-			return bx, cy, bz, st, false
-		}
-	}
-	sx, sy, sz, state = onPosFrom(w, x, y, z, cx, cy, cz, cstate, false)
-	return sx, sy, sz, state, true
+	sup := SupportMoved(w, x, y, z, halfWidth, dx, dz, noBlocks)
+	sx, sy, sz, state = sup.OnPos(w, x, y, z)
+	return sx, sy, sz, state, !sup.Found
 }
 
-// StateBelowMoved is the state of the cell getOnPos(offset) names for a body on
-// the ground that has just moved by (dx, dz): the supporting block found as in
-// OnPosCellMoved, read offset below the feet. unsupported is the new noBlocks.
-// vanilla: Entity.getOnPos, Entity.checkSupportingBlock
-func StateBelowMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool, offset float64) (state uint16, unsupported bool) {
-	bx, by, bz, st, found := supportCell(w, x, y, z, halfWidth)
+type Support struct {
+	X, Y, Z int32
+	State   uint16
+	Found   bool
+}
+
+func SupportMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool) Support {
+	cx, cy, cz, cstate, found := supportCell(w, x, y, z, halfWidth)
 	if !found && !noBlocks && (dx != 0 || dz != 0) {
-		bx, by, bz, st, found = searchSupport(w, x, y, z, x-dx, z-dz, halfWidth, false)
+		if bx, by, bz, st, ok := searchSupport(w, x, y, z, x-dx, z-dz, halfWidth, false); ok {
+			return Support{bx, by, bz, st, true}
+		}
 	}
+	return Support{cx, cy, cz, cstate, found}
+}
+
+func (s Support) OnPos(w BlockAt, x, y, z float64) (int32, int32, int32, uint16) {
+	return onPosFrom(w, x, y, z, s.X, s.Y, s.Z, s.State, s.Found)
+}
+
+func (s Support) StateBelow(w BlockAt, x, y, z, offset float64) uint16 {
 	cy := int32(math.Floor(y - offset))
-	if !found {
-		return w.BlockAt(int32(math.Floor(x)), cy, int32(math.Floor(z))), true
+	if !s.Found {
+		return w.BlockAt(int32(math.Floor(x)), cy, int32(math.Floor(z)))
 	}
-	if b := registry.BlockOf(st); offset <= 0.5 && b.InTag(registry.TagIDFences) || b.InTag(registry.TagIDWalls) || fenceGateBlocks[b] {
-		return st, false
+	b := registry.BlockOf(s.State)
+	if offset <= 0.5 && b.InTag(registry.TagIDFences) || b.InTag(registry.TagIDWalls) || fenceGateBlocks[b] {
+		return s.State
 	}
-	if by != cy {
-		st = w.BlockAt(bx, cy, bz)
+	if s.Y != cy {
+		return w.BlockAt(s.X, cy, s.Z)
 	}
-	return st, false
+	return s.State
 }
 
 // FrostSlowAir reports whether the block the frost slow reads under a body

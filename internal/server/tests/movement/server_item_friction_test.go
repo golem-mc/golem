@@ -94,28 +94,41 @@ func orbSlide(t *testing.T, srv *server.Server, id int32) float64 {
 	return x
 }
 
-// vanilla: Entity.checkSupportingBlock, ExperienceOrb.getBlockPosBelowThatAffectsMyMovement
 func TestAnOrbClearingADirtPathEdgeKeepsTheFrictionOfTheBlockBelowIt(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Slider")
 	servertest.HoldTicks(t, srv)
 
-	srv.SetBlock(0, 62, 24, servertest.BlockState(t, "minecraft:stone"))
-	srv.SetBlock(0, 63, 24, servertest.BlockState(t, "minecraft:dirt_path"))
-	for x := int32(1); x <= 3; x++ {
-		srv.SetBlock(x, 62, 24, servertest.BlockState(t, "minecraft:blue_ice"))
-		srv.SetBlock(x, 63, 24, 0)
-		srv.SetBlock(x, 64, 24, 0)
+	const edgeZ, stayZ = 24, 26
+	for x := int32(0); x <= 3; x++ {
+		srv.SetBlock(x, 62, stayZ, servertest.BlockState(t, "minecraft:blue_ice"))
+		srv.SetBlock(x, 63, stayZ, servertest.BlockState(t, "minecraft:dirt_path"))
+		srv.SetBlock(x, 64, stayZ, 0)
+		stone := servertest.BlockState(t, "minecraft:stone")
+		if x == 0 {
+			srv.SetBlock(x, 62, edgeZ, servertest.BlockState(t, "minecraft:blue_ice"))
+			srv.SetBlock(x, 63, edgeZ, servertest.BlockState(t, "minecraft:dirt_path"))
+		} else {
+			srv.SetBlock(x, 62, edgeZ, stone)
+			srv.SetBlock(x, 63, edgeZ, 0)
+		}
+		srv.SetBlock(x, 64, edgeZ, 0)
 	}
 
-	id := srv.SpawnOrbMotion(0.8, 63.9375, 24.5, 1, 0.5, 0, 0)
-	if id == 0 {
-		t.Fatal("the orb did not spawn")
+	edge := srv.SpawnOrbMotion(0.8, 63.9375, edgeZ+0.5, 1, 0.5, 0, 0)
+	stay := srv.SpawnOrbMotion(0.8, 63.9375, stayZ+0.5, 1, 0.5, 0, 0)
+	if edge == 0 || stay == 0 {
+		t.Fatal("an orb did not spawn")
 	}
 	servertest.RunTicks(t, srv, 1)
-	x1 := orbSlide(t, srv, id)
+	edgeX, stayX := orbSlide(t, srv, edge), orbSlide(t, srv, stay)
 	servertest.RunTicks(t, srv, 1)
-	if step := orbSlide(t, srv, id) - x1; step > 0.35 {
-		t.Errorf("the orb moved %v on the tick after clearing the edge, want the stone's drag (about 0.29), not blue ice's 0.48", step)
+	for name, step := range map[string]float64{
+		"clearing the edge": orbSlide(t, srv, edge) - edgeX,
+		"on the path":       orbSlide(t, srv, stay) - stayX,
+	} {
+		if step < 0.46 || step > 0.5 {
+			t.Errorf("the orb %s moved %v on the second tick, want blue ice's drag (about 0.48)", name, step)
+		}
 	}
 }

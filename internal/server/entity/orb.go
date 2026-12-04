@@ -5,6 +5,7 @@ import (
 	"math/rand"
 
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/registry"
 )
 
 // The experience orb, from the ExperienceOrb bytecode. A plain value
@@ -129,9 +130,7 @@ type Orb struct {
 	LandedFall float64
 	// stuck is the multiplier the last block effects left for the next
 	// move.
-	stuck stuckFactor
-	// noSupport is whether the last grounded check found nothing under the orb.
-	// vanilla: Entity.onGroundNoBlocks
+	stuck     stuckFactor
 	noSupport bool
 	Health    int
 	Dead      bool
@@ -367,18 +366,22 @@ func (o *Orb) stepTick(w World, players []OrbPlayer, near func(*Orb) []*Orb, rid
 	fx, fy, fz, ax, az := o.X, o.Y, o.Z, o.VX, o.VZ
 	o.OnGround = o.move(w)
 
+	var sup rules.Support
+	if o.OnGround {
+		sup = rules.SupportMoved(w, o.X, o.Y, o.Z, orbHalfSize, o.X-fx, o.Z-fz, o.noSupport)
+		o.noSupport = !sup.Found
+	} else {
+		o.noSupport = false
+	}
+
 	// The effects of the blocks the move carried the orb through.
-	o.insideEffects(w, bodyMove{fx, fy, fz, o.X, o.Y, o.Z, ax, az, true}, &events)
+	o.insideEffects(w, bodyMove{fx, fy, fz, o.X, o.Y, o.Z, ax, az, true}, sup, &events)
 
 	// The drag: the air's, times the friction of the ground the orb rests
 	// on.
 	drag := orbAirDrag
 	if o.OnGround {
-		var below uint16
-		below, o.noSupport = rules.StateBelowMoved(w, o.X, o.Y, o.Z, orbHalfSize, o.X-fx, o.Z-fz, o.noSupport, 0.999999)
-		drag *= float64(float32(rules.BlockFriction(below)))
-	} else {
-		o.noSupport = false
+		drag *= float64(float32(rules.BlockFriction(sup.StateBelow(w, o.X, o.Y, o.Z, 0.999999))))
 	}
 	o.VX *= drag
 	o.VY *= drag
@@ -451,11 +454,12 @@ func (o *Orb) colliding(w World) bool {
 // insideEffects is the orb's applyEffectsFromBlocks over the cells the move
 // swept: water extinguishes, lava and fire ignite and hurt; each cell asked
 // once; sounds as events.
-func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
+func (o *Orb) insideEffects(w World, move bodyMove, sup rules.Support, events *[]OrbEvent) {
 	// vanilla: Entity.applyEffectsFromBlocks's stepOn
 	if o.OnGround {
-		slimeStep(w, o.X, o.Y, o.Z, orbHalfSize, o.VY, &o.VX, &o.VZ)
-		if x, y, z, ok := unlitOreUnder(w, o.X, o.Y, o.Z, orbHalfSize); ok {
+		x, y, z, state := sup.OnPos(w, o.X, o.Y, o.Z)
+		slimeStepOn(state, o.VY, &o.VX, &o.VZ)
+		if rules.IsRedstoneOre(state) && !registry.StateLit(state) {
 			*events = append(*events, OrbEvent{Kind: OrbSteppedOnRedstoneOre, X: x, Y: y, Z: z})
 		}
 	}
