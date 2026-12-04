@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/scoreboard"
@@ -17,58 +18,37 @@ import (
 // vanilla: ResolutionContext.depthLimit, STOP_PROCESSING_AND_COPY_REMAINING
 const resolveDepthLimit = 100
 
-// parseComponentArgument reads one SNBT value with nothing after it: a
-// grammar refusal comes back as its error, a value the component codec
-// refuses as false with the SNBT read.
-// vanilla: ComponentArgument.parse
-func parseComponentArgument(text string) (tag nbt.Tag, ok bool, perr *nbt.ParseError) {
+func parseComponentArgument(text string) parsedComponent {
+	return parseComponent(text, registry.CurrentTagLookup())
+}
+
+func parseComponent(text string, lookup *registry.TagLookup) parsedComponent {
 	tag, end, perr := nbt.ParseValueTag(text)
 	if perr != nil {
-		return nil, false, perr
+		return parsedComponent{perr: perr}
 	}
+	entry := parsedComponent{tag: tag, codecError: lookup.TextComponentMalformed(tag)}
 	if strings.TrimSpace(text[end:]) != "" {
-		return nil, false, nil
+		entry.trailingAt = end
 	}
-	if _, ok := componentText(tag); !ok {
-		return tag, false, nil
-	}
-	return tag, true, nil
+	entry.ok = entry.trailingAt == 0 && entry.codecError == "" && protocol.RawTextFits(tag)
+	return entry
 }
 
-// componentCodecMessage preserves the codec diagnostic, with the tag as a
-// fallback for a component exceeding the client's wire limits.
-// vanilla: CommandArgumentParser.withCodec
-func componentCodecMessage(tag nbt.Tag) string {
-	if msg := registry.TextComponentMalformed(tag); msg != "" {
-		return msg
-	}
-	return nbt.Stringify(tag)
-}
-
-// componentFailure is the message of a refused component argument: the codec
-// diagnostic of a value that read, the input where it did not.
-func componentFailure(tag nbt.Tag, text string) string {
-	if tag == nil {
-		return text
-	}
-	return componentCodecMessage(tag)
-}
-
-// checkSNBTComponent checks the codec before looking for a separator.
-// vanilla: CommandArgumentParser.withCodec
 func checkSNBTComponent(text string) *ParseError {
-	tag, end, perr := nbt.ParseValueTag(text)
+	entry := cachedComponent(text)
+	perr := entry.perr
 	if perr != nil {
 		if perr.Key == "" {
 			return nil
 		}
 		return nbtParseError(perr, 0)
 	}
-	if message := registry.TextComponentMalformed(tag); message != "" {
-		return &ParseError{Key: componentInvalidKey, With: []string{message}}
+	if entry.codecError != "" {
+		return &ParseError{Key: componentInvalidKey, With: []string{entry.codecError}}
 	}
-	if strings.TrimSpace(text[end:]) != "" {
-		return &ParseError{Key: keyExpectedSeparator, Cursor: end}
+	if entry.trailingAt != 0 {
+		return &ParseError{Key: keyExpectedSeparator, Cursor: entry.trailingAt}
 	}
 	return nil
 }
@@ -89,9 +69,62 @@ func ComponentDecodes(tag nbt.Tag) bool {
 	return registry.ComponentDecodes(tag)
 }
 
-// componentAfter reads the component that follows skip words of the command
-// line, the rest of it being the one greedy argument. A component that does
-// not read is refused with argument.component.invalid.
+type componentCacheKey struct {
+	text   string
+	lookup *registry.TagLookup
+}
+
+type parsedComponent struct {
+	tag        nbt.Tag
+	perr       *nbt.ParseError
+	codecError string
+	trailingAt int
+	ok         bool
+}
+
+func (entry parsedComponent) invalid(text string, cursor int) *ParseError {
+	message := text
+	if entry.tag != nil && entry.trailingAt == 0 {
+		message = entry.codecError
+		if message == "" {
+			message = nbt.Stringify(entry.tag)
+		}
+	}
+	return &ParseError{Key: componentInvalidKey, With: []string{message}, Cursor: cursor}
+}
+
+const componentCacheMax = 1024
+
+var (
+	componentCache      sync.Map
+	componentCacheMu    sync.Mutex
+	componentCacheTags  *registry.TagLookup
+	componentCacheCount int
+)
+
+// Cached tags are shared across runs and callers must treat them as read-only.
+func cachedComponent(text string) parsedComponent {
+	key := componentCacheKey{text, registry.CurrentTagLookup()}
+	if entry, ok := componentCache.Load(key); ok {
+		return entry.(parsedComponent)
+	}
+	componentCacheMu.Lock()
+	defer componentCacheMu.Unlock()
+	key.lookup = registry.CurrentTagLookup()
+	if entry, ok := componentCache.Load(key); ok {
+		return entry.(parsedComponent)
+	}
+	if componentCacheTags != key.lookup || componentCacheCount == componentCacheMax {
+		componentCache.Clear()
+		componentCacheTags = key.lookup
+		componentCacheCount = 0
+	}
+	entry := parseComponent(text, key.lookup)
+	componentCache.Store(key, entry)
+	componentCacheCount++
+	return entry
+}
+
 func componentAfter(src Source, input string, skip int) (nbt.Tag, error) {
 	tokens := Tokenize(input)
 	if len(tokens) <= skip {
@@ -99,7 +132,8 @@ func componentAfter(src Source, input string, skip int) (nbt.Tag, error) {
 		return nil, ErrRefused
 	}
 	raw := input[tokens[skip].Start:]
-	tag, ok, perr := parseComponentArgument(raw)
+	entry := cachedComponent(raw)
+	perr := entry.perr
 	if perr != nil && perr.Key != "" {
 		with := make([]protocol.Text, len(perr.With))
 		for i, w := range perr.With {
@@ -107,10 +141,10 @@ func componentAfter(src Source, input string, skip int) (nbt.Tag, error) {
 		}
 		return nil, refuse(src, perr.Key, with...)
 	}
-	if !ok {
-		return nil, componentInvalid(tag, raw, tokens[skip].Start)
+	if !entry.ok {
+		return nil, entry.invalid(raw, tokens[skip].Start)
 	}
-	return tag, nil
+	return entry.tag, nil
 }
 
 // resolveToText resolves selectors and nbt contents against the source, so

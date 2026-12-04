@@ -76,7 +76,7 @@ func (lookup *TagLookup) componentValueMalformed(key string, tag nbt.Tag) string
 	case "minecraft:count":
 		return MinMaxIntsTagMalformed(tag)
 	case "minecraft:custom_name", "minecraft:item_name":
-		return lookup.textComponentMalformed(tag)
+		return lookup.TextComponentMalformed(tag)
 	case "minecraft:enchantments", "minecraft:stored_enchantments":
 		return enchantmentsComponentTagMalformed(tag)
 	case "minecraft:block_state":
@@ -328,10 +328,11 @@ func bannerTranslationKeyTagMalformed(fields nbt.Compound) (string, string) {
 // TextComponentMalformed returns the component codec's diagnostic, or "" on success.
 // vanilla: ComponentSerialization.CODEC
 func TextComponentMalformed(tag nbt.Tag) string {
-	return CurrentTagLookup().textComponentMalformed(tag)
+	return CurrentTagLookup().TextComponentMalformed(tag)
 }
 
-func (lookup *TagLookup) textComponentMalformed(tag nbt.Tag) string {
+// TextComponentMalformed reports a codec error against this tag snapshot.
+func (lookup *TagLookup) TextComponentMalformed(tag nbt.Tag) string {
 	msg, _ := lookup.textComponentDiagnostic(tag)
 	return msg
 }
@@ -660,11 +661,11 @@ func (lookup *TagLookup) hoverEventMalformed(fields nbt.Compound) string {
 	}
 	switch action := string(fields["action"].(nbt.String)); action {
 	case "show_text":
-		return textFieldMalformed(fields, "value", lookup.textComponentMalformed)
+		return textFieldMalformed(fields, "value", lookup.TextComponentMalformed)
 	case "show_entity":
 		msg := ""
 		if name, present := fields["name"]; present {
-			msg = lookup.textComponentMalformed(name)
+			msg = lookup.TextComponentMalformed(name)
 		}
 		return JoinFieldErrors(msg,
 			textFieldMalformed(fields, "uuid", textUUIDMalformed),
@@ -835,7 +836,7 @@ func ComponentDecodes(tag nbt.Tag) bool {
 }
 
 func (lookup *TagLookup) componentDecodes(tag nbt.Tag) bool {
-	return protocol.RawTextFits(tag) && lookup.textComponentMalformed(tag) == ""
+	return protocol.RawTextFits(tag) && lookup.TextComponentMalformed(tag) == ""
 }
 
 // componentFieldMalformed words the codec refusals of a component's size,

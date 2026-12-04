@@ -70,19 +70,17 @@ func titleFeedback(src Source, key string, targets []Target) (int32, error) {
 	return resultOf(int32(len(targets)), feedbackToAdmins(src, key+".multiple", entityCount(len(targets))))
 }
 
-// runTitle runs /title <targets> clear|reset|title|subtitle|actionbar|times.
-// vanilla: TitleCommand
 func runTitle(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 {
 		src.Debug("incomplete title command")
 		return 0, nil
 	}
-	word, rest := splitTargets(input, args)
+	word, span := selectorWordIn(input, args, 0)
+	rest := args[span:]
 	if len(rest) == 0 {
 		src.Debug("incomplete title command")
 		return 0, nil
 	}
-	span, _ := selectorScan(args)
 	var component nbt.Tag
 	switch rest[0] {
 	case "title", "subtitle", "actionbar":
