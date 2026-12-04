@@ -57,10 +57,6 @@ func (b cartBlock) Stacks() []protocol.ItemStack { return b.it.cargo.slots }
 func (b cartBlock) Len() int                     { return len(b.it.cargo.slots) }
 func (b cartBlock) Kind() windowKind             { return inventory.KindHopper }
 
-// hopperCartSuck is one tick's pull of an enabled hopper cart: one item from
-// the container above, else one whole item entity from the hopper suck box
-// or the cart's box widened 0.25. A cart has no cooldown and pushes nothing.
-// vanilla: MinecartHopper.suckInItems, HopperBlockEntity.suckInItems
 func (s *Server) hopperCartSuck(it *minecartEntity) {
 	s.minecartsMu.Lock()
 	if it.cart.Dead {
@@ -91,6 +87,9 @@ func (s *Server) hopperCartSuck(it *minecartEntity) {
 			s.syncCartViewers(it)
 			return
 		}
+	}
+	if s.itemCount.Load() == 0 {
+		return
 	}
 
 	var taken *itemEntity

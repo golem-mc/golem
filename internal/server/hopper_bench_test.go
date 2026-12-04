@@ -537,6 +537,15 @@ func BenchmarkHopperItemBoxMany(b *testing.B) {
 	}
 }
 
+func BenchmarkEmptyHopperCartPickup(b *testing.B) {
+	s, w := newBlockBenchServer(b, 0)
+	cart := s.spawnMinecart(w, "minecraft:hopper_minecart", 4.5, 64, 4.5)
+	b.ReportAllocs()
+	for b.Loop() {
+		s.hopperCartSuck(cart)
+	}
+}
+
 // BenchmarkCartMouthPickup measures a hopper cart taking the item in its
 // mouth while N other items touch only its body.
 func BenchmarkCartMouthPickup(b *testing.B) {
@@ -653,6 +662,25 @@ func BenchmarkHopperItemColumns(b *testing.B) {
 		s.indexItemColumns(w)
 		for _, h := range hoppers {
 			s.itemsOverColumn(w, h[0], 64, h[1])
+		}
+	}
+}
+
+func BenchmarkCartBelowPotChunk(b *testing.B) {
+	s, w := newBlockBenchServer(b, 0)
+	pos := world.ChunkPos{}
+	c, _ := w.Acquire(pos)
+	b.Cleanup(func() { w.Release(pos) })
+	cart := s.spawnMinecart(w, "minecraft:hopper_minecart", 4.5, 64, 4.5)
+	w.SetBlock(4, 65, 4, registry.BlockDecoratedPot.DefaultState())
+	w.EnsureBlockEntity(4, 65, 4, world.KindDecoratedPot)
+	w.FlushLighting()
+	warm := w.CachedChunkPacket(c)
+	b.ReportAllocs()
+	for b.Loop() {
+		s.hopperCartSuck(cart)
+		if w.CachedChunkPacket(c) != warm {
+			b.Fatal("a failed pull rebuilt the chunk packet")
 		}
 	}
 }

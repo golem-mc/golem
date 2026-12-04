@@ -24,18 +24,24 @@ func (s *stuckFactor) scale(dx, dy, dz float64) (float64, float64, float64, bool
 	return dx * f[0], dy * f[1], dz * f[2], true
 }
 
-// blockSpeedFactor is Entity.getBlockSpeedFactor for feet at (x, feetY, z):
-// the block it stands in, or the one below when that is ordinary. Water and
-// bubble columns keep their own factor; a waterlogged block or water plant
-// defers.
-// vanilla: Entity.getBlockSpeedFactor
 func blockSpeedFactor(w World, x, feetY, z float64) float64 {
-	state := w.BlockAt(int32(math.Floor(x)), int32(math.Floor(feetY)), int32(math.Floor(z)))
-	here := rules.BlockSpeedFactor(state)
-	if rules.IsWaterBlock(state) || rules.IsBubbleColumn(state) || here != 1 {
+	if here, useHere := blockSpeedFactorAtFeet(w, x, feetY, z); useHere {
 		return here
 	}
 	return rules.BlockSpeedFactor(blockBelowFeet(w, x, feetY, z))
+}
+
+func blockSpeedFactorFromSupport(w World, x, feetY, z, halfWidth, dx, dz float64, onGround bool) float64 {
+	if here, useHere := blockSpeedFactorAtFeet(w, x, feetY, z); useHere {
+		return here
+	}
+	return rules.BlockSpeedFactor(rules.MovementBlockBelow(w, x, feetY, z, halfWidth, dx, dz, onGround))
+}
+
+func blockSpeedFactorAtFeet(w World, x, feetY, z float64) (factor float64, useHere bool) {
+	state := w.BlockAt(int32(math.Floor(x)), int32(math.Floor(feetY)), int32(math.Floor(z)))
+	here := rules.BlockSpeedFactor(state)
+	return here, here != 1 || rules.IsWaterBlock(state) || rules.IsBubbleColumn(state)
 }
 
 // blockJumpFactor is Entity.getBlockJumpFactor, choosing the block as

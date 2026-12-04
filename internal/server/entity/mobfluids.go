@@ -35,19 +35,11 @@ func (m *Mob) EyeInWater() bool { return m.waterFluid.eyesIn }
 // InLava is Entity.isInLava, the same read for the lava.
 func (m *Mob) InLava() bool { return m.lavaFluid.height > 0 }
 
-// updateMobFluids is baseTick's updateFluidInteraction: refill the trackers,
-// clear the fall in water, and add the current's push to the velocity
-// (applyCurrentTo) for every body but water creatures. The edge splash is
-// left out; these mobs carry no splash sound. It runs at the top of the
-// tick, so goals and jumps see the water as the tick began.
 func (m *Mob) updateMobFluids(w World) {
 	updateFluid(w, m.mobBox(), m.X, m.Y+m.eyeHeight(), m.Z, true, &m.waterFluid, &m.lavaFluid)
 	pushed := !m.kind().water && m.Type != TypeTurtle && m.Type != TypeAxolotl && !IsNautilus(m.Type) && m.Type != TypeFrog
 	if m.waterFluid.height > 0 {
-		// vanilla: updateFluidInteraction — in water the fall is no fall
 		m.FallDistance = 0
-		// vanilla: Entity.isPushedByFluid — water creatures and the turtle
-		// ignore currents
 		if pushed {
 			if dx, dy, dz, any := m.waterFluid.currentImpulse(waterCurrent, m.VX, m.VZ); any {
 				m.VX += dx
@@ -56,14 +48,12 @@ func (m *Mob) updateMobFluids(w World) {
 			}
 		}
 	}
-	if m.lavaFluid.height > 0 {
-		// vanilla: Entity.baseTick — a carried fall halves each tick in lava
-		m.FallDistance *= 0.5
+	if pushed && m.lavaFluid.height > 0 {
 		scale := lavaCurrent
 		if w.FastLava() {
 			scale = fastLavaCurrent
 		}
-		if dx, dy, dz, any := m.lavaFluid.currentImpulse(scale, m.VX, m.VZ); pushed && any {
+		if dx, dy, dz, any := m.lavaFluid.currentImpulse(scale, m.VX, m.VZ); any {
 			m.VX += dx
 			m.VY += dy
 			m.VZ += dz

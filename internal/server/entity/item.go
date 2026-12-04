@@ -608,6 +608,7 @@ func (it *Item) setFluidMovement(multiplier float64) {
 // setting OnGround.
 func (it *Item) move(w World) {
 	it.OnGround, it.bouncedOff = false, false
+	startX, startZ := it.X, it.Z
 	ctx, startY := fallCtx(it.fallDistance), it.Y
 	// vanilla: Entity.move spends the stuck multiplier and the velocity.
 	dx, dy, dz, webbed := it.webbed.scale(it.VX, it.VY, it.VZ)
@@ -647,13 +648,12 @@ func (it *Item) move(w World) {
 			it.VZ = 0
 		}
 	}
-	// vanilla: Entity.move ends with the block's speed factor and the stuck
-	// multiplier the cells the box ended in leave for the next move.
-	f := blockSpeedFactor(w, it.X, it.Y-halfSize, it.Z)
+	feetY := it.Y - halfSize
+	f := blockSpeedFactorFromSupport(w, it.X, feetY, it.Z, halfSize, it.X-startX, it.Z-startZ, it.OnGround)
 	it.VX *= f
 	it.VZ *= f
 	it.LandedFall = bankFall(&it.fallDistance, startY, it.Y, it.OnGround)
-	it.webbed = stuckIn(w, it.itemBox(), it.X, it.Y-halfSize, it.Z, false, false, false, false)
+	it.webbed = stuckIn(w, it.itemBox(), it.X, feetY, it.Z, false, false, false, false)
 }
 
 // insideSolid is the vanilla tick's level.noCollision on the deflated box

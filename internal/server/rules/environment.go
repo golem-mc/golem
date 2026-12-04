@@ -718,25 +718,31 @@ func searchSupport(w BlockAt, x, y, z, boxX, boxZ, halfWidth, fall float64, skip
 // whether no support was found at all.
 // vanilla: Entity.checkSupportingBlock
 func OnPosCellMoved(w BlockAt, x, y, z, halfWidth, dx, dz, fall float64, noBlocks bool) (sx, sy, sz int32, state uint16, unsupported bool) {
-	cx, cy, cz, cstate, found := supportCell(w, x, y, z, halfWidth, fall)
-	if found {
-		sx, sy, sz, state = onPosFrom(w, x, y, z, cx, cy, cz, cstate, true)
-		return sx, sy, sz, state, false
-	}
-	if !noBlocks && (dx != 0 || dz != 0) {
+	bx, by, bz, support, found := supportCellMoved(w, x, y, z, halfWidth, dx, dz, fall, noBlocks)
+	sx, sy, sz, state = onPosFrom(w, x, y, z, bx, by, bz, support, found)
+	return sx, sy, sz, state, !found
+}
+
+func supportCellMoved(w BlockAt, x, y, z, halfWidth, dx, dz, fall float64, noBlocks bool) (int32, int32, int32, uint16, bool) {
+	cx, cy, cz, state, found := supportCell(w, x, y, z, halfWidth, fall)
+	if !found && !noBlocks && (dx != 0 || dz != 0) {
 		if bx, by, bz, st, ok := searchSupport(w, x, y, z, x-dx, z-dz, halfWidth, fall, false); ok {
-			if isPostBlock(st) {
-				return bx, by, bz, st, false
-			}
-			cy := int32(math.Floor(y - 0.2))
-			if by != cy {
-				st = w.BlockAt(bx, cy, bz)
-			}
-			return bx, cy, bz, st, false
+			return bx, by, bz, st, true
 		}
 	}
-	sx, sy, sz, state = onPosFrom(w, x, y, z, cx, cy, cz, cstate, false)
-	return sx, sy, sz, state, true
+	return cx, cy, cz, state, found
+}
+
+func MovementBlockBelow(w BlockAt, x, y, z, halfWidth, dx, dz float64, onGround bool) uint16 {
+	by := int32(math.Floor(y - float64(float32(0.999999))))
+	if onGround {
+		bx, sy, bz, state, found := supportCellMoved(w, x, y, z, halfWidth, dx, dz, 0, false)
+		if sy == by || found && (registry.BlockOf(state).InTag(registry.TagIDWalls) || fenceGateBlocks[registry.BlockOf(state)]) {
+			return state
+		}
+		return w.BlockAt(bx, by, bz)
+	}
+	return w.BlockAt(int32(math.Floor(x)), by, int32(math.Floor(z)))
 }
 
 // FrostSlowAir reports whether the block the frost slow reads under a body
