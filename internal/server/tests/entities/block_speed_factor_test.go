@@ -53,21 +53,27 @@ func TestBodiesSlowOnSoulSandAndSlime(t *testing.T) {
 	pathOrbs := []struct {
 		name        string
 		x, z, speed float64
+		axis        int
 	}{
-		{"along the path", 13.5, 1.5, 0.125},
-		{"off the edge", 15.5, 1.75, 0.5},
+		{"along the path", 13.5, 1.5, 0.125, 2},
+		{"off the edge", 15.5, 1.75, 0.5, 2},
+		{"along X", 18.25, 1.5, 0.5, 0},
 	}
 	for _, orb := range pathOrbs {
 		srv.SetBlock(int32(orb.x), 98, 1, registry.BlockSoulSand.DefaultState())
 		srv.SetBlock(int32(orb.x), 99, 1, registry.BlockDirtPath.DefaultState())
-		c.ChatCommand(fmt.Sprintf("summon experience_orb %v 99.9375 %v {Motion:[0d,0d,%vd]}", orb.x, orb.z, orb.speed))
+		motion := [3]float64{}
+		motion[orb.axis] = orb.speed
+		c.ChatCommand(fmt.Sprintf("summon experience_orb %v 99.9375 %v {Motion:[%vd,0d,%vd]}", orb.x, orb.z, motion[0], motion[2]))
 	}
 	c.Settle()
 	servertest.RunTicks(t, srv, 1)
 	for _, orb := range pathOrbs {
-		want := orb.speed * float64(float32(0.4)) * float64(float32(0.98*0.6))
-		if got := motionZ(srv, "experience_orb", orb.x); math.IsNaN(got) || math.Abs(got-want) > 1e-8 {
-			t.Errorf("experience_orb sliding %s: Motion[2] = %v, want %v", orb.name, got, want)
+		drag := float32(0.98)
+		drag *= 0.6
+		want := orb.speed * float64(float32(0.4)) * float64(drag)
+		if got := motionAxis(srv, "experience_orb", orb.x, orb.axis); math.IsNaN(got) || math.Abs(got-want) > 1e-8 {
+			t.Errorf("experience_orb sliding %s: Motion[%d] = %v, want %v", orb.name, orb.axis, got, want)
 		}
 	}
 	for fi, f := range floors {
@@ -87,8 +93,12 @@ func TestBodiesSlowOnSoulSandAndSlime(t *testing.T) {
 }
 
 func motionZ(srv *server.Server, kind string, x float64) float64 {
+	return motionAxis(srv, kind, x, 2)
+}
+
+func motionAxis(srv *server.Server, kind string, x float64, axis int) float64 {
 	sel := fmt.Sprintf("@e[type=minecraft:%s,x=%v,y=100,z=1,distance=..2,limit=1]", kind, x)
-	for _, text := range srv.RunLine("data get entity " + sel + " Motion[2]") {
+	for _, text := range srv.RunLine("data get entity " + sel + fmt.Sprintf(" Motion[%d]", axis)) {
 		if text.Translate == "commands.data.entity.query" && len(text.With) == 2 {
 			z, _ := strconv.ParseFloat(strings.TrimSuffix(text.With[1].Plain(), "d"), 64)
 			return z

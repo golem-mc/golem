@@ -695,15 +695,12 @@ func (s *Server) markChanged(w *world.World, x, y, z int32) {
 	}
 }
 
-// flushBlockChanges sends w's queued changes: first the Update Light of each
-// chunk whose light was recomputed, then per chunk section a Block Update
-// for one cell or Update Section Blocks for more, each cell read now. Every
-// player with the chunk gets it, the one who changed the block included.
-// vanilla: ChunkHolder.broadcastChanges
 func (s *Server) flushBlockChanges(w *world.World) {
+	// Take blocks first so writes queued during the light broadcast wait for the next flush.
+	sections := w.TakeChanged()
 	s.broadcastLight(w, w.TakeLightChanged())
 	var changes []world.BlockChange
-	for _, sc := range w.TakeChanged() {
+	for _, sc := range sections {
 		for _, c := range sc.Cells {
 			x, y, z := sc.Section[0]<<4|int32(c.X), sc.Section[2]<<4|int32(c.Y), sc.Section[1]<<4|int32(c.Z)
 			changes = append(changes, world.BlockChange{X: x, Y: y, Z: z, State: w.BlockAt(x, y, z)})

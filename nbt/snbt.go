@@ -478,23 +478,17 @@ func (r *snbtReader) list() (Tag, error) {
 		r.suggestAt(r.pos, "]")
 		return nil, r.fail("", "unclosed list")
 	}
-	if r.src[r.pos] == 'B' || r.src[r.pos] == 'I' || r.src[r.pos] == 'L' {
-		kind := r.src[r.pos]
+	if c := r.src[r.pos]; c == 'B' || c == 'I' || c == 'L' {
 		prefixStart := r.pos
 		r.pos++
 		r.skipSpace()
-		if r.pos >= len(r.src) || r.src[r.pos] != ';' {
-			r.lookAt(r.pos, literalIncorrect, ";")
-			r.suggestAt(r.pos, ";")
-			if r.completion != nil {
-				r.pos = prefixStart
-				items, elem, err := r.elements()
-				return List{Elem: elem, Items: items}, err
-			}
-			return nil, r.fail("", "expected a semicolon after the array's type")
+		if r.pos < len(r.src) && r.src[r.pos] == ';' {
+			r.pos++
+			return r.array(c)
 		}
-		r.pos++
-		return r.array(kind)
+		r.lookAt(r.pos, literalIncorrect, ";")
+		r.suggestAt(r.pos, ";")
+		r.pos = prefixStart
 	}
 	items, elem, err := r.elements()
 	if err != nil {

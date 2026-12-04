@@ -149,6 +149,8 @@ type Item struct {
 	// vanilla: Entity.finalMovementsThisTick
 	lastMove    bodyMove
 	hasLastMove bool
+	support     rules.Support
+	noBlocks    bool
 
 	Age         int
 	PickupDelay int
@@ -468,6 +470,10 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 		it.moveTowardsClosestSpace(w)
 	}
 
+	// Move and drag: a grounded item with its drift spent moves only every
+	// fourth tick (by entity id), the rest costing only age. Air drag takes
+	// its share of every axis when it moves, ground friction of the
+	// horizontals.
 	if !it.OnGround || it.VX*it.VX+it.VZ*it.VZ > restThreshold || (it.tickCount+int(it.ID))%4 == 0 {
 		fx, fy, fz, ax, az := it.X, it.Y, it.Z, it.VX, it.VZ
 		if stuck {
@@ -487,7 +493,7 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 		}
 		g := airDragFloat
 		if it.OnGround {
-			g = float64(float32(airDragFloat) * float32(groundFrictionBelow(w, it.X, it.Y-halfSize, it.Z, halfSize)))
+			g *= itemFrictionBelow(w, it.X, it.Y-halfSize, it.Z, it.support)
 		}
 		it.VX *= g
 		it.VY *= airDragFloat
@@ -540,6 +546,14 @@ func groundFrictionBelow(w rules.BlockAt, x, feetY, z, halfWidth float64) float6
 	}
 	state := w.BlockAt(bx, int32(math.Floor(feetY-0.500001)), bz)
 	return float64(float32(rules.BlockFriction(state)))
+}
+
+func itemFrictionBelow(w rules.BlockAt, x, feetY, z float64, sup rules.Support) float64 {
+	var supState uint16
+	if sup.Found {
+		supState = w.BlockAt(sup.X, sup.Y, sup.Z)
+	}
+	return float64(float32(rules.BlockFriction(rules.BelowState(w, feetY, x, z, sup, supState))))
 }
 
 // slimeStep scales a grounded body's horizontal velocity by SlimeStepScale
@@ -599,14 +613,9 @@ func (it *Item) setFluidMovement(multiplier float64) {
 	it.VZ *= multiplier
 }
 
-// move moves the item along its velocity as far as blocks allow, vertical
-// first then horizontal larger first, as vanilla's move and collide do,
-// setting OnGround.
 func (it *Item) move(w World) {
 	it.OnGround, it.bouncedOff = false, false
-	startX, startZ := it.X, it.Z
-	ctx, startY := fallCtx(it.fallDistance), it.Y
-	// vanilla: Entity.move spends the stuck multiplier and the velocity.
+	ctx, startX, startY, startZ := fallCtx(it.fallDistance), it.X, it.Y, it.Z
 	dx, dy, dz, webbed := it.webbed.scale(it.VX, it.VY, it.VZ)
 	if webbed {
 		it.VX, it.VY, it.VZ = 0, 0, 0
@@ -645,7 +654,17 @@ func (it *Item) move(w World) {
 		}
 	}
 	feetY := it.Y - halfSize
-	f := blockSpeedFactorFromSupport(w, it.X, feetY, it.Z, halfSize, it.X-startX, it.Z-startZ, it.OnGround)
+	var supState uint16
+	if it.OnGround {
+		it.support, supState = rules.SupportMoved(w, it.X, feetY, it.Z, halfSize, it.X-startX, it.Z-startZ, it.noBlocks)
+		it.noBlocks = !it.support.Found
+	} else {
+		it.support, it.noBlocks = rules.Support{}, false
+	}
+	f, useHere := blockSpeedFactorAtFeet(w, it.X, feetY, it.Z)
+	if !useHere {
+		f = rules.BlockSpeedFactor(rules.BelowState(w, feetY, it.X, it.Z, it.support, supState))
+	}
 	it.VX *= f
 	it.VZ *= f
 	it.LandedFall = bankFall(&it.fallDistance, startY, it.Y, it.OnGround)
@@ -669,15 +688,9 @@ func (it *Item) moveTowardsClosestSpace(w World) {
 	it.VX, it.VY, it.VZ = moveTowardsClosestSpace(w, it.X, it.Y, it.Z, it.VX, it.VY, it.VZ, it.dice())
 }
 
-// insideEffects is the item's applyEffectsFromBlocks: water and rain
-// extinguish, lava and fire ignite and hurt (fire more often), cactus
-// hurts. Each cell the box swept on its last move is asked once; sounds
-// come back as events.
 func (it *Item) insideEffects(w World, events *[]ItemEvent) {
-	// stepOn comes first, between the move and the ground friction.
-	// vanilla: Entity.applyEffectsFromBlocks
 	if it.OnGround {
-		x, y, z, state := rules.OnPosCell(w, it.X, it.Y-halfSize, it.Z, halfSize)
+		x, y, z, state := rules.OnPosSupport(w, it.X, it.Y-halfSize, it.Z, it.support)
 		slimeStepOn(state, it.VY, &it.VX, &it.VZ)
 		if rules.IsRedstoneOre(state) && !registry.StateLit(state) {
 			*events = append(*events, ItemEvent{Kind: ItemSteppedOnRedstoneOre, X: x, Y: y, Z: z})

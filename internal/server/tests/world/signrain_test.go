@@ -36,7 +36,7 @@ func TestRainFallsThroughASign(t *testing.T) {
 	c := connect()
 	c.Login("Sheltered")
 	c.Configure()
-	maps, _ := parseHeightmaps(t, chunkAt(t, c, 0, 0))
+	maps, _ := servertest.ParseHeightmaps(t, servertest.ChunkAt(t, c, 0, 0))
 	column := 3*16 + 6
 	// The log at y=62: 62 - (-64) + 1.
 	if got := maps[4][column]; got != 127 {
