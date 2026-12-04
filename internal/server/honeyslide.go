@@ -1,8 +1,6 @@
 package server
 
 import (
-	"github.com/google/uuid"
-
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
@@ -15,37 +13,40 @@ type honeySlide struct {
 	x, y, z float64
 }
 
-// slideHoney rolls the slide's sound and particle event, each at one in five.
+// rollHoneySlide rolls the slide's sound and particle event, each at one in five.
 // vanilla: HoneyBlock.maybeDoSlideEffects
-func (s *Server) slideHoney(h honeySlide) { s.slideHoneyTo(h, false, nil) }
-
-// mannequinSlide is a mannequin's slide: its sound honours Silent and its
-// particle event goes to its trackers.
-type mannequinSlide struct {
-	honeySlide
-	silent   bool
-	watchers []uuid.UUID
+func (s *Server) rollHoneySlide() (sound, particle bool) {
+	sound = s.levelRng.Intn(5) == 0
+	particle = s.levelRng.Intn(5) == 0
+	return sound, particle
 }
 
-func (s *Server) slideMannequinHoney(m mannequinSlide) {
-	s.slideHoneyTo(m.honeySlide, m.silent, m.watchers)
-}
-
-// slideHoneyTo is slideHoney with the sound optionally muted and, when
-// watchers is not nil, the particle event sent to them alone.
-// vanilla: HoneyBlock.maybeDoSlideEffects, Entity.playSound, Level.broadcastEntityEvent
-func (s *Server) slideHoneyTo(h honeySlide, silent bool, watchers []uuid.UUID) {
-	if s.levelRng.Intn(5) == 0 && !silent {
+func (s *Server) slideHoney(h honeySlide) {
+	sound, particle := s.rollHoneySlide()
+	if sound {
 		s.broadcastSoundID(h.w, registry.SoundBlockHoneyBlockSlide, protocol.SoundCategoryNeutral, h.x, h.y, h.z, 1, 1)
 	}
-	if s.levelRng.Intn(5) == 0 {
-		payload := entityEventPayload(h.id, protocol.EntityEventHoneySlideParticles)
-		if watchers != nil {
-			s.tellWatchers(h.w, watchers, []outbound{{id: protocol.IDPlayEntityEvent, data: payload}})
-		} else {
-			s.broadcastWorld(h.w, protocol.IDPlayEntityEvent, payload)
-		}
+	if particle {
+		s.broadcastWorld(h.w, protocol.IDPlayEntityEvent, entityEventPayload(h.id, protocol.EntityEventHoneySlideParticles))
 	}
+}
+
+// slideMannequinHoney is slideHoney for a mannequin: its sound honours
+// Silent and its particle event goes to its trackers alone, read only when the
+// roll sends one. Called without the mannequin lock.
+// vanilla: HoneyBlock.maybeDoSlideEffects, Entity.playSound, Level.broadcastEntityEvent
+func (s *Server) slideMannequinHoney(ent *mannequinEntity, h honeySlide, silent bool) {
+	sound, particle := s.rollHoneySlide()
+	if sound && !silent {
+		s.broadcastSoundID(h.w, registry.SoundBlockHoneyBlockSlide, protocol.SoundCategoryNeutral, h.x, h.y, h.z, 1, 1)
+	}
+	if !particle {
+		return
+	}
+	s.mannequinsMu.Lock()
+	watchers := trackedWatchers(ent.tracked)
+	s.mannequinsMu.Unlock()
+	s.tellWatchers(h.w, watchers, []outbound{{id: protocol.IDPlayEntityEvent, data: entityEventPayload(h.id, protocol.EntityEventHoneySlideParticles)}})
 }
 
 // appendSlides adds n slides of one body.

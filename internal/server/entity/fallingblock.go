@@ -85,7 +85,11 @@ type FallingBlock struct {
 	Place
 	VX, VY, VZ float64
 	OnGround   bool
-	stuck      stuckFactor
+	// Collided is whether the last move was stopped on any axis, which
+	// sends the body's position absolute.
+	// vanilla: Entity.setRequiresPrecisePosition
+	Collided bool
+	stuck    stuckFactor
 	// TicksFrozen is the powder snow count, up to rules.FullyFrozenTicks; only
 	// lava takes it down.
 	// vanilla: Entity.setTicksFrozen
@@ -436,7 +440,8 @@ func fallingFree(state uint16) bool {
 // reports whether it ended on the ground.
 func (f *FallingBlock) move(w World) bool {
 	x, y, z := f.X, f.Y, f.Z
-	onGround := moveBox(w, f.collideCtx(), &x, &y, &z, &f.VX, &f.VY, &f.VZ, &f.stuck, FallingHalfWidth, FallingHeight)
+	onGround, collided := moveBox(w, f.collideCtx(), &x, &y, &z, &f.VX, &f.VY, &f.VZ, &f.stuck, FallingHalfWidth, FallingHeight)
+	f.Collided = collided
 	f.SetPos(x, y, z)
 	return onGround
 }

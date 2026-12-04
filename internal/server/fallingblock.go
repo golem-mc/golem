@@ -72,7 +72,11 @@ var fallingTracker = trackedKind[*fallingEntity, struct{}]{
 		fb := it.fb
 		return bodyPose{x: fb.X, y: fb.Y, z: fb.Z, vx: fb.VX, vy: fb.VY, vz: fb.VZ, onGround: fb.OnGround}
 	},
-	pairing: fallingPairing,
+	pairing:        fallingPairing,
+	frozenSchedule: true,
+	precise:        func(it *fallingEntity) bool { return it.fb.Collided },
+	motion:         func(it *fallingEntity) (float64, float64, float64) { return it.fb.VX, it.fb.VY, it.fb.VZ },
+	delta:          func(it *fallingEntity) []byte { return it.frozenDelta(it.fb.ID, it.fb.TicksFrozen) },
 }
 
 // fallingHurt is one landing's harm waiting for the bodies it covers: the
@@ -155,10 +159,9 @@ func boxHits(aMinX, aMinY, aMinZ, aMaxX, aMaxY, aMaxZ, bMinX, bMinY, bMinZ, bMax
 		aMinZ < bMaxZ && aMaxZ > bMinZ
 }
 
-// tickFallingBlocks runs one game tick of every falling block: where
-// everyone stands is read first with nothing held; physics and movements
-// run under the falling lock alone; the block the landing set, the sends
-// and the dropped item all run after.
+// tickFallingBlocks runs one game tick of every falling block: tracking
+// first, then physics under the falling lock alone; the block the landing
+// set, the sends and the dropped item all run after.
 func (s *Server) tickFallingBlocks() {
 	s.lockTick(&s.fallingMu)
 	none := len(s.fallings) == 0
@@ -166,22 +169,9 @@ func (s *Server) tickFallingBlocks() {
 	if none {
 		return
 	}
-	s.mu.RLock()
-	clients := s.clientsLocked()
-	s.mu.RUnlock()
-
-	tick, pct := s.trackingTick(), s.entityBroadcastRange.Load()
-	watchers := make(map[*world.World][]trackingWatcher)
-	for _, c := range clients {
-		if c.player == nil {
-			continue
-		}
-		watchers[c.theWorld()] = append(watchers[c.theWorld()], newTrackingWatcher(c, tick, pct))
-	}
-	near := nearbyWorlds(watchers, func(w trackingWatcher) trackingWatcher { return w })
-	defer releaseNearbyWorlds(near)
-
-	var out trackSends
+	// Tracking precedes physics, as in ServerChunkCache.tick before the entity tick.
+	// vanilla: ServerChunkCache.tick, ChunkMap.tick
+	fallingTracker.pass(s, s.trackingWatchers(), true)
 	removals := make(map[*world.World][]int32)
 
 	// landing is a body whose tick ended it in a placed block; drop is
@@ -212,8 +202,6 @@ func (s *Server) tickFallingBlocks() {
 
 	colliders := s.collidersByWorld(fallingCollisions, moversOf(s, &s.fallingMu, &s.fallings, func(it *fallingEntity) (*world.World, float64, float64) { return it.w, it.fb.X, it.fb.Z }))
 	gate := s.newEntityGate()
-	var held []*fallingEntity
-	defer func() { fallingTracker.dormantPass(s, held) }()
 	s.lockTick(&s.fallingMu)
 	// The portal pass runs ahead of the tick, as for items: a body the
 	// portal is sending across leaves the list here.
@@ -253,7 +241,6 @@ func (s *Server) tickFallingBlocks() {
 			continue // the landing happened before this tick
 		}
 		if !gate.ticks(it.w, it.fb.X, it.fb.Z) {
-			held = append(held, it)
 			alive = append(alive, it)
 			continue
 		}
@@ -294,37 +281,7 @@ func (s *Server) tickFallingBlocks() {
 			continue
 		}
 
-		body := fallingTracker.body(it)
-		mt := body.schedule(false)
-		still, prevTick := body.stillSince(tick)
-		var motion []byte
-		if mt.gate && !mt.rotationOnly && body.t.motionDue(it.fb.VX, it.fb.VY, it.fb.VZ, true) {
-			motion = entityVelocityPayload(it.fb.ID, body.t.sentVX, body.t.sentVY, body.t.sentVZ)
-		}
-		frozen := it.frozenDelta(it.fb.ID, it.fb.TicksFrozen)
-		for _, i := range body.watchers(near[it.w]) {
-			wh := watchers[it.w][i]
-			c := wh.c
-			if c.theWorld() != it.w {
-				continue // crossed to another dimension since the snapshot
-			}
-			paired := len(out.showTos)
-			was, seen := body.settleOrTold(wh, still, prevTick, &out)
-			if seen && frozen != nil {
-				out.moves.add(c, outbound{id: protocol.IDPlayEntityMetadata, data: frozen})
-			}
-			if seen && mt.gate {
-				if motion != nil && len(out.showTos) == paired { // not paired by this settle
-					out.moves.add(c, outbound{id: protocol.IDPlaySetEntityMotion, data: motion})
-				}
-				body.moveTold(was, c, mt, &out)
-			}
-		}
-		if it.fb.Dead {
-			fallingTracker.unfile(it)
-		} else {
-			alive = append(alive, it)
-		}
+		alive = append(alive, it)
 	}
 	s.fallings = alive
 	s.unlockTick(&s.fallingMu)
@@ -400,8 +357,6 @@ func (s *Server) tickFallingBlocks() {
 			s.spawnFallingDrop(d.w, d.ev)
 		}
 	}
-
-	out.send()
 
 	// Each body the portal pass caught arrives as a new falling block in
 	// the dimension its portal goes to; a crossing with nowhere to

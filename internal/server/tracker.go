@@ -188,6 +188,10 @@ type trackedKind[B any, S any] struct {
 	// that goes ahead of each watcher's move on a movement tick.
 	// vanilla: ServerEntity.sendChanges
 	motion func(B) (vx, vy, vz float64)
+	// precise, if not nil, reports a body whose movement tick is sent as an
+	// absolute position, as for a body that collided in its last move.
+	// vanilla: Entity.getRequiresPrecisePosition, ServerEntity.createMovePacket
+	precise func(B) bool
 	// seated limits a rider's movement updates to rotation.
 	seated func(B) bool
 
@@ -1061,6 +1065,10 @@ func (k *trackedKind[B, S]) settleBody(b B, watchers []trackingWatcher, near *ne
 	}
 	if k.seated != nil {
 		mt = v.t.ride(mt, k.seated(b))
+	}
+	if mt.gate && k.precise != nil && k.precise(b) {
+		mt.resync = true
+		v.t.teleportDelay = 0
 	}
 	if mt.gate && k.dirtyAttributes != nil {
 		attributes = k.dirtyAttributes(b)

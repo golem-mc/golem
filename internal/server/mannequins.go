@@ -146,7 +146,6 @@ func (s *Server) tickMannequins() {
 	var travels []mannequinPortalTravel
 	var gates []gatewayTouch
 	var bubbles []bubbleSurface
-	var slides []mannequinSlide
 	gate := s.newEntityGate()
 	s.lockTick(&s.mannequinsMu)
 	// The portal pass runs ahead of the step, as for items.
@@ -192,11 +191,8 @@ func (s *Server) tickMannequins() {
 		}, func(x, y, z int32) {
 			bubbles = append(bubbles, bubbleSurface{ent.w, x, y, z})
 		})
-		if slid {
-			slides = append(slides, mannequinSlide{honeySlide{ent.w, m.ID, m.X, m.Y, m.Z}, ent.look.silent, append([]uuid.UUID{}, trackedWatchers(ent.tracked)...)})
-		}
-		if len(hurts) > 0 || drowned || extinguished {
-			effects = append(effects, mannequinTickEffect{ent: ent, hurts: hurts, drowned: drowned, extinguished: extinguished, pos: player.Position{X: ent.mannequin.X, Y: ent.mannequin.Y, Z: ent.mannequin.Z}})
+		if len(hurts) > 0 || drowned || extinguished || slid {
+			effects = append(effects, mannequinTickEffect{ent: ent, hurts: hurts, drowned: drowned, extinguished: extinguished, slid: slid, silent: ent.look.silent, pos: player.Position{X: ent.mannequin.X, Y: ent.mannequin.Y, Z: ent.mannequin.Z}})
 		}
 		if !riding {
 			pushes.worlds[ent.w].push(ent, teams)
@@ -212,8 +208,10 @@ func (s *Server) tickMannequins() {
 	s.touchGateways(gates)
 	s.applyMannequinPushes(pushes)
 	applyEach(s, bubbles, (*Server).sendBubbleSurface)
-	applyEach(s, slides, (*Server).slideMannequinHoney)
 	for _, fx := range effects {
+		if fx.slid {
+			s.slideMannequinHoney(fx.ent, honeySlide{fx.ent.w, fx.ent.mannequin.ID, fx.pos.X, fx.pos.Y, fx.pos.Z}, fx.silent)
+		}
 		if fx.drowned {
 			s.broadcastWorld(fx.ent.w, protocol.IDPlayEntityEvent, entityEventPayload(fx.ent.mannequin.ID, protocol.EntityEventDrown))
 		}
@@ -264,6 +262,7 @@ func (s *Server) gatewayMoveMannequin(ent *mannequinEntity, to player.Position) 
 
 type mannequinTickEffect struct {
 	drowned, extinguished bool
+	slid, silent          bool // a honey slide this tick, and the body's Silent flag
 	hurts                 []mannequinHurt
 	ent                   *mannequinEntity
 	step                  entity.MannequinStep

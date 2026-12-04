@@ -43,6 +43,9 @@ func TestMannequinTiltsBigDripleaf(t *testing.T) {
 	}
 }
 
+// honeySeed makes the mannequins' slide effects reproducible.
+const honeySeed = 1
+
 // honeyLane is one honey wall of TestHoneyWallsSlideOrbsFallingBlocksAndMannequins and the body
 // sliding down it.
 type honeyLane struct {
@@ -55,8 +58,12 @@ type honeyLane struct {
 	silent  bool
 	id      int32
 	motions int
-	events  int
-	sounds  int
+	// slideMotion: the last Set Entity Motion was a post-contact one (sideways
+	// speed gone, vertical speed the slide's); ordered: a position correction
+	// followed it directly (any movement packet).
+	slideMotion, ordered bool
+	events               int
+	sounds               int
 }
 
 // vanilla: HoneyBlock.entityInside, isSlidingDown, doSlideMovement,
@@ -64,6 +71,7 @@ type honeyLane struct {
 func TestHoneyWallsSlideOrbsFallingBlocksAndMannequins(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "Slider")
+	srv.SetLevelSeed(honeySeed)
 	lanes := []*honeyLane{
 		{name: "orb", summon: "experience_orb", tag: "{Motion:[0.2d,0.0d,0.0d]}", z: 4, drop: 1.283},
 		{name: "falling_block", summon: "falling_block", tag: `{Motion:[0.2d,0.0d,0.0d],BlockState:{Name:"minecraft:white_concrete_powder"},Time:1}`, z: 6, drop: 1.408},
@@ -105,6 +113,12 @@ func TestHoneyWallsSlideOrbsFallingBlocksAndMannequins(t *testing.T) {
 			case protocol.IDPlaySetEntityMotion:
 				if l := byID[r.ReadVarInt()]; l != nil {
 					l.motions++
+					vx, vy, _ := r.ReadLpVec3()
+					l.slideMotion = vx == 0 && vy < 0 && vy > -0.2
+				}
+			case protocol.IDPlayTeleportEntity, protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot:
+				if l := byID[r.ReadVarInt()]; l != nil && l.slideMotion {
+					l.ordered = true
 				}
 			case protocol.IDPlayEntityEvent:
 				if l := byID[r.ReadI32()]; l != nil && r.ReadU8() == protocol.EntityEventHoneySlideParticles {
@@ -113,7 +127,7 @@ func TestHoneyWallsSlideOrbsFallingBlocksAndMannequins(t *testing.T) {
 			case protocol.IDPlaySoundEffect:
 				if s := servertest.DecodePlaySoundEffect(t, data); s.RegistryID == slide {
 					for _, l := range lanes {
-						if l.effects && s.Z >= int32(8*l.z) && s.Z < int32(8*(l.z+1)) {
+						if s.Z >= int32(8*l.z) && s.Z < int32(8*(l.z+1)) {
 							l.sounds++
 						}
 					}
@@ -135,15 +149,20 @@ func TestHoneyWallsSlideOrbsFallingBlocksAndMannequins(t *testing.T) {
 			t.Errorf("%s: the watcher was sent no Set Entity Motion while it slid", l.name)
 		}
 	}
-	read(50)
+	// The falling block's next update is its 21st tracking pass.
+	// vanilla: EntityTypes.FALLING_BLOCK updateInterval 20
+	read(12)
 	for _, l := range lanes {
+		if l.summon == "falling_block" && !l.ordered {
+			t.Errorf("%s: no post-contact Set Entity Motion directly before a position correction on the watching connection", l.name)
+		}
 		switch {
 		case !l.effects && (l.events != 0 || l.sounds != 0):
 			t.Errorf("%s: %d particle events and %d sounds, want none for a body vanilla gives no slide effects", l.name, l.events, l.sounds)
 		case l.effects && l.events == 0:
-			t.Errorf("%s: no honey slide particle event reached its watcher in 60 ticks", l.name)
+			t.Errorf("%s: no honey slide particle event reached its watcher in 22 ticks", l.name)
 		case l.effects && !l.silent && l.sounds == 0:
-			t.Errorf("%s: no slide sound in 60 ticks", l.name)
+			t.Errorf("%s: no slide sound in 22 ticks", l.name)
 		case l.silent && l.sounds != 0:
 			t.Errorf("%s: %d slide sounds from a Silent mannequin", l.name, l.sounds)
 		}
