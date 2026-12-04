@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The allay accelerates by the control's current speed, not its base speed.
 func TestAllayFlyInputAcceleratesByTheControlSpeed(t *testing.T) {
 	speed := NewMob(TypeAllay, 1, 0, 64, 0, 1).defaultAttribute(registry.AttributeMovementSpeed)
 	for _, factor := range []float64{1, 2.25} {

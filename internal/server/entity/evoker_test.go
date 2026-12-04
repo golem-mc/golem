@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// castFangs runs the fang spell of an evoker at the origin against a player
-// dx blocks east and returns the fangs it raised.
 func castFangs(t *testing.T, dx float64) []MobEvent {
 	t.Helper()
 	w := newTestWorld()
@@ -29,9 +27,6 @@ func castFangs(t *testing.T, dx float64) []MobEvent {
 	return out
 }
 
-// TestFangSpellRingsANearTargetAndLinesAFarOne: inside three blocks five fangs
-// stand 1.5 out and eight 2.5 out, delayed 3; beyond, sixteen run in a line.
-// vanilla: Evoker.EvokerAttackSpellGoal.performSpellCasting
 func TestFangSpellRingsANearTargetAndLinesAFarOne(t *testing.T) {
 	near := castFangs(t, 2)
 	if len(near) != evokerFangsInner+evokerFangsOuter {

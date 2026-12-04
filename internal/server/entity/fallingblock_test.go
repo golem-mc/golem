@@ -8,17 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The falling block simulation as ordinary unit tests, driving the step
-// over a world that is nothing but the blocks each case sets — the same
-// plainest world the item's tests step against. No server is involved; the
-// black-box tests in internal/server/*_test.go remain the proof of the whole life of
-// a fall on the wire, and these are the cheapest possible checks of the
-// tick's own decisions: the landing's place test, the powder's
-// solidification, the drop a refused landing gives, and the timeouts.
-
-// fallTick steps a fresh falling body from rest at the position given,
-// carrying the state given, in the world given, until its tick ends it —
-// a landing takes a few ticks of fall before the body comes to rest.
 func fallTick(t *testing.T, w World, x, y, z float64, state uint16) (*FallingBlock, []FallingEvent) {
 	t.Helper()
 	f := NewFallingBlock(1, x, y, z, 0, 0, 0, state, 1)
@@ -32,9 +21,6 @@ func fallTick(t *testing.T, w World, x, y, z float64, state uint16) (*FallingBlo
 	return f, events
 }
 
-// TestALandingPlacesItsBlock checks the plain landing: a body whose feet
-// come to rest on a solid floor places the block it carries in the cell its
-// feet stand in — the vanilla tick's blockPosition — and ends.
 func TestALandingPlacesItsBlock(t *testing.T) {
 	w := newTestWorld()
 	sand := registry.BlockStates["minecraft:sand"]
@@ -56,10 +42,6 @@ func TestALandingPlacesItsBlock(t *testing.T) {
 	}
 }
 
-// TestAConcretePowderSetsAsConcrete checks the solidification: a powder
-// whose landing cell holds water places the concrete of its colour, the
-// pair the vanilla block definitions carry, while a powder landing beside
-// water — the touchesLiquid half of the vanilla test — does the same.
 func TestAConcretePowderSetsAsConcrete(t *testing.T) {
 	powder := registry.BlockStates["minecraft:white_concrete_powder"]
 	concrete := registry.BlockStates["minecraft:white_concrete"]
@@ -95,10 +77,6 @@ func TestAConcretePowderSetsAsConcrete(t *testing.T) {
 	})
 
 	t.Run("on a waterlogged block below", func(t *testing.T) {
-		// The block the powder rests on holds water, but no water stands
-		// beside the landing: touchesLiquid reads the cell below only under
-		// the DOWN a cell that already holds water stands over, so landing
-		// on a waterlogged block leaves the powder as it is.
 		stair, ok := registry.FindState("minecraft:oak_stairs", map[string]string{"facing": "east", "waterlogged": "true"})
 		if !ok {
 			t.Fatal("no waterlogged oak stair")
@@ -112,10 +90,6 @@ func TestAConcretePowderSetsAsConcrete(t *testing.T) {
 	})
 }
 
-// rollRand hands back a random source whose first draw is known: a hit
-// rolls under every chance the wear rolls against, a miss rolls over the
-// largest of them. The seed is found on a throwaway source so the one the
-// body rolls is fresh — its first draw is the one the search saw.
 func rollRand(hit bool) *rand.Rand {
 	for s := int64(1); ; s++ {
 		draw := rand.New(rand.NewSource(s)).Float64()
@@ -125,11 +99,6 @@ func rollRand(hit bool) *rand.Rand {
 	}
 }
 
-// TestAnAnvilsFallWearsIt checks the wear roll of vanilla's
-// causeFallDamage: past the first block of the fall, by the chance that
-// distance grows, the anvil steps one state down its chain; short of that
-// first block, or with the roll missed, or for a block that is no anvil,
-// the fall leaves the block it carries alone.
 func TestAnAnvilsFallWearsIt(t *testing.T) {
 	stone := registry.BlockStates["minecraft:stone"]
 
@@ -147,8 +116,6 @@ func TestAnAnvilsFallWearsIt(t *testing.T) {
 		if !f.Dead {
 			t.Fatal("the body never came to rest")
 		}
-		// The wear test is about the block the tick lands, not the hurt the
-		// same tick reports, which its own test checks.
 		var placed []FallingEvent
 		for _, ev := range events {
 			if ev.Kind != FallingHurt {
@@ -179,8 +146,6 @@ func TestAnAnvilsFallWearsIt(t *testing.T) {
 	})
 
 	t.Run("a short fall rolls nothing", func(t *testing.T) {
-		// Feet half a block up: the distance never passes the first
-		// block of the roll, even with a source that always draws low.
 		anvil := registry.BlockStates["minecraft:anvil"]
 		_, events := drive(t, anvil, 64.5, rollRand(true))
 		if len(events) != 1 || events[0].Kind != FallingLanded || events[0].State != anvil {
@@ -226,18 +191,11 @@ func TestAnAnvilsFallWearsIt(t *testing.T) {
 	})
 }
 
-// TestAFallHurtsWhatItLandsOn checks the hurt half of vanilla's
-// causeFallDamage: past the first block of the fall, a body that hurts what
-// it lands on reports the damage its distance earns — at the per-block
-// amount, under the cap — as a FallingHurt event, typed falling_anvil for
-// an anvil and falling_block for anything else carrying the numbers; short
-// of the first block, or with no hurt carried, nothing is reported.
 func TestAFallHurtsWhatItLandsOn(t *testing.T) {
 	anvil := registry.BlockStates["minecraft:anvil"]
 	chipped := registry.BlockStates["minecraft:chipped_anvil"]
 
-	// A body carrying the anvil's numbers whose wear roll always misses, so
-	// the block it lands keeps its state and only the hurt is under test.
+	// Force a missed wear roll to isolate damage from anvil degradation.
 	hurting := func(state uint16) *FallingBlock {
 		f := NewFallingBlock(1, 4.5, 64, 2.5, 0, 0, 0, state, 1)
 		f.SetHurtsEntities(2.0, 40)
@@ -247,7 +205,7 @@ func TestAFallHurtsWhatItLandsOn(t *testing.T) {
 
 	t.Run("the fall's distance sets the damage", func(t *testing.T) {
 		f := hurting(chipped)
-		f.FallDistance = 6 // five whole blocks past the first
+		f.FallDistance = 6
 		events := f.causeFallDamage()
 		if len(events) != 1 || events[0].Kind != FallingHurt {
 			t.Fatalf("events = %v, want one hurt", events)
@@ -304,9 +262,6 @@ func TestAFallHurtsWhatItLandsOn(t *testing.T) {
 	})
 }
 
-// TestEntityDropsRuleOffSilencesEveryDropSite checks that a body giving its
-// block up drops nothing while entity_drops is false: the lifetime end and the
-// failed landing both.
 func TestEntityDropsRuleOffSilencesEveryDropSite(t *testing.T) {
 	sand := registry.BlockStates["minecraft:sand"]
 	for _, noDrops := range []bool{false, true} {
@@ -326,10 +281,8 @@ func TestEntityDropsRuleOffSilencesEveryDropSite(t *testing.T) {
 			t.Fatalf("noDrops=%v lifetime end: events = %v, dead = %v; want %d", noDrops, events, f.Dead, want)
 		}
 
-		// A torch is not replaceable, so the landing on it cannot place.
 		w.set(4, 64, 2, registry.BlockStates["minecraft:stone"])
 		w.set(4, 65, 2, registry.BlockStates["minecraft:torch"])
-		// The landing breaks the body as well as dropping it.
 		f = NewFallingBlock(2, 4.5, 70, 2.5, 0, 0, 0, sand, 1)
 		events = nil
 		for i := 0; i < 40 && !f.Dead; i++ {
@@ -341,8 +294,6 @@ func TestEntityDropsRuleOffSilencesEveryDropSite(t *testing.T) {
 	}
 }
 
-// BenchmarkFallingBlockLandsInWater steps a waterloggable block from just
-// above a water source until it lands.
 func BenchmarkFallingBlockLandsInWater(b *testing.B) {
 	slab := registry.MustState("minecraft:oak_slab", map[string]string{"type": "top", "waterlogged": "false"})
 	w := newTestWorld()

@@ -26,8 +26,6 @@ func BenchmarkHorsePassengerPoint(b *testing.B) {
 	})
 }
 
-// BenchmarkMobsTickBoatPassengers steps 64 NoAI pigs, each seated among
-// three hulls. The default cramming limit leaves them alive for the run.
 func BenchmarkMobsTickBoatPassengers(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -2, -2, 34, 34, 63, defaultState(b, "minecraft:stone"))

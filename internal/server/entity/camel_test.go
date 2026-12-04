@@ -2,9 +2,6 @@ package entity
 
 import "testing"
 
-// TestACamelStandsUpOnlyWhereItsStandingBoxFits: a sitting camel under a
-// one-block ceiling may not change pose, and may with the ceiling gone.
-// vanilla: Camel.canCamelChangePose, LivingEntity.wouldNotSuffocateAtTargetPose
 func TestACamelStandsUpOnlyWhereItsStandingBoxFits(t *testing.T) {
 	stone := defaultState(t, "minecraft:stone")
 	w := newTestWorld()

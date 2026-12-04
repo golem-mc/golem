@@ -17,9 +17,6 @@ func rabbitTypesIn(biome string, dice int) map[int32]int {
 	return counts
 }
 
-// TestRabbitVariantFollowsTheBiome checks Rabbit.getRandomRabbitVariant:
-// white and white splotched in the snowy biomes, gold in the desert, brown,
-// salt and black elsewhere.
 func TestRabbitVariantFollowsTheBiome(t *testing.T) {
 	snow := rabbitTypesIn("minecraft:snowy_plains", 2000)
 	if len(snow) != 2 || snow[rabbitWhite] < 1400 || snow[rabbitWhiteSplotched] == 0 {
@@ -34,8 +31,6 @@ func TestRabbitVariantFollowsTheBiome(t *testing.T) {
 	}
 }
 
-// TestARabbitDropsHideAndMeat checks the loot table's hide, raw meat and,
-// for a burning body, cooked meat.
 func TestARabbitDropsHideAndMeat(t *testing.T) {
 	seen := map[string]bool{}
 	for seed := range int64(300) {
@@ -67,8 +62,6 @@ func TestARabbitDropsHideAndMeat(t *testing.T) {
 	}
 }
 
-// TestARabbitIsBredIntoEitherParentsVariant checks Rabbit.getBreedOffspring:
-// mostly a parent's variant, and one breeding in twenty the biome's roll.
 func TestARabbitIsBredIntoEitherParentsVariant(t *testing.T) {
 	mother := NewMob(TypeRabbit, 1, 0, 64, 0, 1)
 	mate := NewMob(TypeRabbit, 2, 0, 64, 0, 2)
@@ -95,9 +88,6 @@ func TestARabbitIsBredIntoEitherParentsVariant(t *testing.T) {
 	}
 }
 
-// TestARabbitSunkInPowderSnowClimbsOnTop checks ClimbOnTopOfPowderSnowGoal.canUse:
-// a walker that was in powder snow offers the goal while the cell above is
-// open, and a cow, which is no walker, never does.
 func TestARabbitSunkInPowderSnowClimbsOnTop(t *testing.T) {
 	w := newTestWorld()
 	snow := defaultState(t, "minecraft:powder_snow")

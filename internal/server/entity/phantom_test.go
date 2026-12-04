@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// phantomSpawnWorld is a spawnTestWorld that can be a dimension without sky
-// light.
 type phantomSpawnWorld struct {
 	spawnTestWorld
 	noSky bool
@@ -15,8 +13,6 @@ type phantomSpawnWorld struct {
 
 func (w phantomSpawnWorld) HasSkyLight() bool { return !w.noSky }
 
-// motionWorld is a testWorld whose MOTION_BLOCKING height is set apart from
-// the rest.
 type motionWorld struct {
 	testWorld
 	motion int32
@@ -24,8 +20,6 @@ type motionWorld struct {
 
 func (w motionWorld) MotionBlockingHeight(x, z int32) int32 { return w.motion }
 
-// darkOverworld is the night the spawner works under: a sky darkened past
-// five and open sky light at the player.
 func darkOverworld() phantomSpawnWorld {
 	w := phantomSpawnWorld{spawnTestWorld: newSpawnTestWorld()}
 	w.darken = 11
@@ -33,14 +27,10 @@ func darkOverworld() phantomSpawnWorld {
 	return w
 }
 
-// sleepless is a player over the sea level whose rest roll always lands and
-// whose local difficulty always beats the roll against it.
 func sleepless() PhantomPlayer {
 	return PhantomPlayer{X: 0.5, Y: 64, Z: 0.5, TimeSinceRest: math.MaxInt32, Effective: 3}
 }
 
-// phantomsSpawned runs the spawner for an hour of ticks and counts the
-// phantoms it asks for.
 func phantomsSpawned(w PhantomWorld, p PhantomPlayer) int {
 	var s PhantomSpawner
 	rng := rand.New(rand.NewSource(1))
@@ -51,9 +41,6 @@ func phantomsSpawned(w PhantomWorld, p PhantomPlayer) int {
 	return n
 }
 
-// TestThePhantomSpawnersChecks runs the spawner's checks one at a time
-// against the sleepless player under a dark open sky.
-// vanilla: PhantomSpawner.tick
 func TestThePhantomSpawnersChecks(t *testing.T) {
 	if n := phantomsSpawned(darkOverworld(), sleepless()); n == 0 {
 		t.Fatal("the control: no phantom over a sleepless player under a dark open sky")
@@ -89,8 +76,6 @@ func TestThePhantomSpawnersChecks(t *testing.T) {
 		t.Errorf("%d phantoms over a player rested %d ticks ago, want none", n, phantomRestThreshold)
 	}
 
-	// Without sky light none of the darkness, sea-level or sky checks is
-	// asked.
 	skyless := darkOverworld()
 	skyless.noSky = true
 	skyless.darken = 0

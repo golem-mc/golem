@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// clipMoveEveryCell is clipMove with every cell of the padded sweep offered
-// to the stop test, the reference the core-range skip must match bit for bit.
 func clipMoveEveryCell(w World, c collideCtx, b AABB, axis int, d float64) (AABB, float64, bool) {
 	if d == 0 {
 		return b, math.Inf(-1), false
@@ -22,12 +20,9 @@ func clipMoveEveryCell(w World, c collideCtx, b AABB, axis int, d float64) (AABB
 	} else {
 		sweptLo[axis] += d
 	}
-	// A shape must cross the box on both other axes to be in the way.
 	p, q := (axis+1)%3, (axis+2)%3
 	allowed := d
 	obstacleTop := math.Inf(-1)
-	// stop clamps the leading face to an obstacle crossing both other axes;
-	// the tightest clamp's top is the step-up obstacle.
 	stop := func(oLo, oHi [3]float64) {
 		if hi[p] <= oLo[p] || lo[p] >= oHi[p] || hi[q] <= oLo[q] || lo[q] >= oHi[q] {
 			return
@@ -56,8 +51,6 @@ func clipMoveEveryCell(w World, c collideCtx, b AABB, axis int, d float64) (AABB
 			}
 		}
 	}
-	// One cell past the swept span on every axis, since a shape can reach
-	// out of its cell (a fence's 24/16).
 	x0, x1 := int32(math.Floor(sweptLo[0]))-1, int32(math.Floor(sweptHi[0]))+1
 	y0, y1 := int32(math.Floor(sweptLo[1]))-1, int32(math.Floor(sweptHi[1]))+1
 	z0, z1 := int32(math.Floor(sweptLo[2]))-1, int32(math.Floor(sweptHi[2]))+1
@@ -94,10 +87,6 @@ func clipMoveEveryCell(w World, c collideCtx, b AABB, axis int, d float64) (AABB
 	return AABB{lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]}, obstacleTop, allowed != d
 }
 
-// TestClipMoveCoreSkipMatchesEveryCell sweeps random boxes through random
-// blocks, the shapes that reach out of their cell among them, and holds
-// clipMove to the answer of the walk over every cell. Coordinates sit on
-// cell edges and within the margin of them, where a skip could go wrong.
 func TestClipMoveCoreSkipMatchesEveryCell(t *testing.T) {
 	names := []string{
 		"minecraft:stone", "minecraft:oak_fence", "minecraft:cobblestone_wall", "minecraft:oak_slab",
@@ -111,7 +100,6 @@ func TestClipMoveCoreSkipMatchesEveryCell(t *testing.T) {
 		states[i] = defaultState(t, n)
 	}
 	rng := rand.New(rand.NewSource(2759))
-	// Values that sit on or a hair off a cell edge, and in between.
 	coord := func(base float64) float64 {
 		switch rng.Intn(4) {
 		case 0:
@@ -156,7 +144,6 @@ func TestClipMoveCoreSkipMatchesEveryCell(t *testing.T) {
 			lavaWalker: rng.Intn(3) == 0, fallingBlock: rng.Intn(4) == 0,
 		}
 		axis, d := rng.Intn(3), step()
-		// A wider window makes every axis clip use subrows with nontrivial strides.
 		movement := [3]float64{step(), step(), step()}
 		movement[axis] = d
 		cells := gatherMoveCells(w, b, movement[0], movement[1], movement[2], 0.6)

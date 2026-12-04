@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestAStungBeeDiesAtTheLatestOnTheTwelveHundredthTick holds Bee.
-// customServerAiStep's worst case: the death roll is made on every fifth tick
-// since the sting and cannot miss once the countdown has run out.
 func TestAStungBeeDiesAtTheLatestOnTheTwelveHundredthTick(t *testing.T) {
 	for seed := range int64(100) {
 		m := NewMob(TypeBee, 1, 0, 64, 0, seed)
@@ -31,8 +28,6 @@ func TestAStungBeeDiesAtTheLatestOnTheTwelveHundredthTick(t *testing.T) {
 	}
 }
 
-// TestABeeDrownsAfterTwentyTicksInWater: the first bite comes on the 21st
-// tick in water, Bee.customServerAiStep's underWaterTicks > 20.
 func TestABeeDrownsAfterTwentyTicksInWater(t *testing.T) {
 	m := NewMob(TypeBee, 1, 0, 64, 0, 1)
 	m.waterFluid.height = 1
@@ -71,8 +66,6 @@ func TestABeeSting(t *testing.T) {
 	}
 }
 
-// TestABeesStingPoisonsByDifficulty: ten seconds on normal, eighteen on hard,
-// none on easy.
 func TestABeesStingPoisonsByDifficulty(t *testing.T) {
 	m := NewMob(TypeBee, 1, 0, 64, 0, 1)
 	for _, c := range []struct {

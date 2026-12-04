@@ -7,9 +7,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// TestCatsCourtOnlyWhenBothAreTame: a loving cat finds a loving cat as its
-// partner only when both are tame.
-// vanilla: Cat.canMate
 func TestCatsCourtOnlyWhenBothAreTame(t *testing.T) {
 	for _, tc := range []struct {
 		name         string
@@ -32,9 +29,6 @@ func TestCatsCourtOnlyWhenBothAreTame(t *testing.T) {
 	}
 }
 
-// TestKittensTakeAParentsVariantAndATameMothersOwner: a bred cat wears the
-// variant of one of its parents, and belongs to a tame mother's owner.
-// vanilla: Cat.getBreedOffspring
 func TestKittensTakeAParentsVariantAndATameMothersOwner(t *testing.T) {
 	owner := uuid.New()
 	for _, tame := range []bool{true, false} {
@@ -64,10 +58,6 @@ func TestKittensTakeAParentsVariantAndATameMothersOwner(t *testing.T) {
 	}
 }
 
-// TestAnOcelotSpawnsOverGrassOrLeavesAtSeaLevelTwoTimesInThree: the ocelot's
-// own rule decides in either spawn category, ignoring the light the animals
-// need.
-// vanilla: Ocelot.checkOcelotSpawnRules, Ocelot.checkSpawnObstruction
 func TestAnOcelotSpawnsOverGrassOrLeavesAtSeaLevelTwoTimesInThree(t *testing.T) {
 	for _, tc := range []struct {
 		name  string

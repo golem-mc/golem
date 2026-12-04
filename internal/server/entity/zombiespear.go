@@ -7,27 +7,15 @@ import (
 )
 
 const (
-	// spearUseApproach and spearUseInRange are SpearUseGoal's approach distance
-	// and the target-in-range radius.
-	// vanilla: Zombie.addBehaviourGoals SpearUseGoal(this, 1.0, 1.0, 10.0f, 2.0f)
 	spearUseApproach, spearUseInRange = 10.0, 2.0
-	// spearUseMountExtra is added to the reposition and cooldown distances of a rider.
-	spearUseMountExtra = 2.0
-	// spearUseDone is SpearUseGoal.MAX_FLEEING_TIME in ticks.
-	spearUseDone = 100
-	// priorityZombieSpear is SpearUseGoal's slot in Zombie.addBehaviourGoals.
-	priorityZombieSpear = 2
+	spearUseMountExtra                = 2.0
+	spearUseDone                      = 100
+	priorityZombieSpear               = 2
 )
 
-// spearUseGoal is the zombie family's charge with a kinetic weapon: approach
-// to ten blocks, charge with the item in use, reposition when close, and flee
-// when the use ends. A rider moves at its root vehicle's chargeSpeedModifier.
-// vanilla: SpearUseGoal
 type spearUseGoal struct {
 	m *Mob
 	spearState
-	// engage is the ticks of the use left, -1 before it starts; fleeing counts
-	// from 1 once the use ends, 0 before.
 	engage, fleeing int
 	started, done   bool
 }
@@ -74,7 +62,6 @@ func (g *spearUseGoal) Tick(t *tickView) {
 	if m.Vehicle != nil {
 		mountExtra = spearUseMountExtra
 	}
-	// SpearUseGoal requests both Mob.lookAt and LookControl.setLookAt.
 	dx, dz := p.X-m.X, p.Z-m.Z
 	m.Yaw = turnToward(m.Yaw, float32(yawToward(dx, dz)), 30)
 	m.Pitch = turnToward(m.Pitch, float32(pitchToward(dx, p.Y+p.eyeHeight()-(m.Y+m.eyeHeight()), dz)), 30)
@@ -128,5 +115,4 @@ func (g *spearUseGoal) Tick(t *tickView) {
 	}
 }
 
-// NavSpeedFactor is the speed factor of the navigation this mob controls.
 func (m *Mob) NavSpeedFactor() float64 { return m.navOf().nav.speedFactor }

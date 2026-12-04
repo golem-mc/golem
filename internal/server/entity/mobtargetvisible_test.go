@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/effect"
 )
 
-// The share scales the follow range before the visibility percent, so an
-// invisible wolf is seen from a fraction of the llama's share, not of its full range.
-// vanilla: TargetingConditions.test
 func TestTargetVisibleUsesFollowShare(t *testing.T) {
 	llama := NewMob(TypeLlama, 1, 0, 64, 0, 1)
 	g := llamaWolfGoal(llama)
@@ -21,7 +18,7 @@ func TestTargetVisibleUsesFollowShare(t *testing.T) {
 	if g.visible(wolf) {
 		t.Errorf("an invisible wolf at 3 blocks is visible, reach %v", reach)
 	}
-	wolf.X = 1.5 // inside the 2-block floor
+	wolf.X = 1.5
 	if !g.visible(wolf) {
 		t.Error("an invisible wolf inside the 2-block floor is not visible")
 	}

@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// supplierKey is the inputs of a mob's supplier; mobs that agree share one.
 type supplierKey struct {
 	t                MobType
 	size             int
@@ -18,15 +17,11 @@ type supplierKey struct {
 	killerBunny      bool
 }
 
-var supplierCache sync.Map // supplierKey -> *player.Supplier; read-only once stored
+var supplierCache sync.Map // supplierKey entries are read-only after publication.
 
-// AttributeSupplier is the attribute set and bases of the mob's kind: the
-// living attributes plus the kind's pace base and its own.
-// vanilla: Mob.createMobAttributes, Animal.createAnimalAttributes,
-// Monster.createMonsterAttributes and each kind's createAttributes
 func (m *Mob) AttributeSupplier() *player.Supplier {
 	if m.zombie.LeaderHealth != 0 || IsEquine(m.Type) {
-		return m.buildSupplier() // per-mob bases (leader health, rolled horse stats): not shareable
+		return m.buildSupplier()
 	}
 	speed := m.paceBase()
 	key := supplierKey{m.Type, m.Size, speed, m.MaxHealth, m.KillerBunny()}
@@ -86,8 +81,6 @@ func (m *Mob) defaultAttribute(id registry.AttributeID) float64 {
 	return d.bases[id]
 }
 
-// fallAttributeBases are the kind's unmodified fall attributes.
-// vanilla: AbstractHorse.createBaseHorseAttributes, Fox.createAttributes
 func (m *Mob) fallAttributeBases() (safe, multiplier float64) {
 	switch {
 	case IsEquine(m.Type):
@@ -99,9 +92,6 @@ func (m *Mob) fallAttributeBases() (safe, multiplier float64) {
 	}
 }
 
-// kindArmor is the armor attribute's base: the kind's, 8 for the killer
-// bunny.
-// vanilla: Rabbit.setVariant
 func (m *Mob) kindArmor() float64 {
 	if m.KillerBunny() {
 		return rabbitEvilArmor
@@ -109,9 +99,6 @@ func (m *Mob) kindArmor() float64 {
 	return m.defaultAttribute(registry.AttributeArmor)
 }
 
-// baseArmor is the armor without equipment: kindArmor plus a closed
-// shulker's 20.
-// vanilla: Shulker.setRawPeekAmount COVERED_ARMOR_MODIFIER
 func (m *Mob) baseArmor() float64 {
 	if m.IsShulker() && m.shulker.covered {
 		return m.kindArmor() + shulkerCoveredArmor
@@ -121,7 +108,6 @@ func (m *Mob) baseArmor() float64 {
 
 const modCovered = "minecraft:covered"
 
-// equipmentSlot pairs a stack with the slot its modifiers apply in.
 type equipmentSlot struct {
 	stack protocol.ItemStack
 	name  string
@@ -142,10 +128,6 @@ func (m *Mob) equipmentSlots() [8]equipmentSlot {
 	return out
 }
 
-// SyncEquipmentModifiers moves the modifiers of each slot whose stack changed
-// since the last call onto the map: the old stack's come off, the new one's
-// go on. A closed shulker's armor rides along.
-// vanilla: LivingEntity.collectEquipmentChanges, Shulker.setRawPeekAmount
 func (m *Mob) SyncEquipmentModifiers(a *player.Attributes) {
 	if !m.attrWornValid || m.attrWornRead != m.EquipmentRevision() {
 		syncEquipmentModifiers(a, m.equipmentSlots(), &m.attrWorn)
@@ -156,9 +138,7 @@ func (m *Mob) SyncEquipmentModifiers(a *player.Attributes) {
 	}
 }
 
-// syncEquipmentModifiers removes all changed slots before applying replacements,
-// so a modifier shared across slots survives an equipment swap.
-// vanilla: LivingEntity.collectEquipmentChanges
+// Remove every changed slot's modifiers first so an ID can move between slots.
 func syncEquipmentModifiers(a *player.Attributes, slots [8]equipmentSlot, previous *[8]protocol.ItemStack) {
 	var changed [8]bool
 	for i, sl := range slots {
@@ -179,12 +159,10 @@ func syncEquipmentModifiers(a *player.Attributes, slots [8]equipmentSlot, previo
 	}
 }
 
-// applyEquipment adds the stack's slot modifiers for attributes the map has;
-// when fresh is non-nil it collects the IDs this call instantiated.
 func applyEquipment(a *player.Attributes, stack protocol.ItemStack, slot string, fresh *[]registry.AttributeID) {
 	for _, mod := range rules.EquipmentModifiers(stack, slot) {
 		if !a.Has(mod.Attribute) {
-			continue // vanilla: AttributeMap.getInstance is null
+			continue
 		}
 		if fresh != nil && !a.Instantiated(mod.Attribute) {
 			*fresh = append(*fresh, mod.Attribute)
@@ -193,8 +171,6 @@ func applyEquipment(a *player.Attributes, stack protocol.ItemStack, slot string,
 	}
 }
 
-// paceBase is the unmodified model speed used to build the movement_speed
-// supplier: the cube's size pace, a horse's roll, or the kind's own pace.
 func (m *Mob) paceBase() float64 {
 	switch {
 	case m.isCube():
@@ -202,28 +178,19 @@ func (m *Mob) paceBase() float64 {
 	case IsEquine(m.Type) && m.Horse.Speed > 0:
 		return m.Horse.Speed
 	case m.Type == TypePanda && m.pandaVariant() == GeneLazy:
-		return float64(float32(0.07)) // vanilla: Panda.setAttributes
+		return float64(float32(0.07))
 	}
 	return m.defaultAttribute(registry.AttributeMovementSpeed)
 }
 
-// attrPaced reports whether pace uses movement_speed; the ghast's controller
-// reads flying_speed separately.
-// vanilla: Ghast.GhastMoveControl.tick
 func (m *Mob) attrPaced() bool { return m.family() != TypeGhast }
 
-// BuildAttributes makes the mob's attribute map: the kind's supplier, the
-// instances a pairing carries, and whatever the saved list folds in. It does
-// not install the map on the body, and the dirty the list's reads mark
-// stays pending: a load lets the next tick announce it.
 func (m *Mob) BuildAttributes(saved nbt.List) *player.Attributes {
 	a := player.NewAttributes(m.AttributeSupplier())
 	if m.is(TypeZombie) {
-		// vanilla: Zombie.setBaby
 		a.Instance(registry.AttributeMovementSpeed)
 	}
 	if m.Size > 0 {
-		// vanilla: AbstractCubeMob.setSize, Slime.setSize, MagmaCube.setSize
 		a.Instance(registry.AttributeMaxHealth)
 		a.Instance(registry.AttributeMovementSpeed)
 		if m.Type != TypeSulfurCube {
@@ -237,7 +204,6 @@ func (m *Mob) BuildAttributes(saved nbt.List) *player.Attributes {
 		a.Instance(registry.AttributeAttackDamage)
 	}
 	if m.KillerBunny() {
-		// vanilla: Rabbit.setVariant sets the armor base and adds a transient attack modifier
 		a.Instance(registry.AttributeArmor)
 		a.AddModifier(registry.AttributeAttackDamage, player.Modifier{ID: "minecraft:evil",
 			Amount: rabbitEvilAttack, Operation: registry.AttributeAddValue})
@@ -251,9 +217,6 @@ func (m *Mob) BuildAttributes(saved nbt.List) *player.Attributes {
 		}
 	}
 	if lh := m.zombie.LeaderHealth; lh != 0 {
-		// vanilla: Zombie.ZOMBIE_LEADER_BONUS; the supplier's base holds
-		// the pre-bonus maximum, and the modifier folds it back so an
-		// install cannot trim a healthy leader down to the base.
 		a.AddModifier(registry.AttributeMaxHealth, player.Modifier{ID: modLeaderBonus, Amount: lh,
 			Operation: registry.AttributeAddMultipliedTotal, Persistent: true})
 	}
@@ -263,19 +226,15 @@ func (m *Mob) BuildAttributes(saved nbt.List) *player.Attributes {
 	for _, sl := range m.equipmentSlots() {
 		applyEquipment(a, sl.stack, sl.name, &synthetic)
 	}
-	// vanilla: LivingEntity.aiStep calls removeFrost after equipment updates;
-	// EnderDragon.aiStep replaces it.
 	if m.Type != TypeEnderDragon && !a.Instantiated(registry.AttributeMovementSpeed) {
 		a.Instance(registry.AttributeMovementSpeed)
 		synthetic = append(synthetic, registry.AttributeMovementSpeed)
 	}
-	// The mark must follow every Instance above; Load and the sync below
-	// instantiate for real and clear it.
+	// Mark synthetic instances only after all Instance calls, which clear the mark.
 	for _, id := range synthetic {
 		a.MarkSynthetic(id)
 	}
 	a.Load(saved)
-	// Shell transitions supersede the native modifier kept by the last load.
 	if m.IsShulker() {
 		m.syncShulkerArmor(a)
 	}
@@ -284,9 +243,6 @@ func (m *Mob) BuildAttributes(saved nbt.List) *player.Attributes {
 	return a
 }
 
-// syncPiglinBabySpeed replaces the piglin's transient baby modifier, so a
-// command's edit lasts until the next baby-state write or load.
-// vanilla: Piglin.setBaby, Piglin.SPEED_MODIFIER_BABY
 func (m *Mob) syncPiglinBabySpeed(a *player.Attributes) {
 	if m.Type != TypePiglin || a == nil {
 		return
@@ -298,18 +254,12 @@ func (m *Mob) syncPiglinBabySpeed(a *player.Attributes) {
 	}
 }
 
-// NativeAttributeInstances reports whether the kind instantiates attributes
-// itself before any command touches the map.
-// vanilla: Rabbit.setVariant, Zombie.setBaby, AbstractCubeMob.setSize
 func (m *Mob) NativeAttributeInstances() bool {
 	return m.Type == TypeRabbit || m.is(TypeZombie) || m.isCube()
 }
 
-// Ticked reports whether the body has run a tick.
 func (m *Mob) Ticked() bool { return m.ticked }
 
-// SetAttributes installs the attribute map the body reads its pace and
-// health cap in through; nil for none.
 func (m *Mob) SetAttributes(a *player.Attributes) {
 	if m.attrs != nil {
 		m.attrs.SetScaleChangeHook(nil)
@@ -319,12 +269,11 @@ func (m *Mob) SetAttributes(a *player.Attributes) {
 		a.SetScaleChangeHook(m.cacheAttributeDimensions)
 	}
 	m.cacheAttributeDimensions()
-	m.attrWorn = [8]protocol.ItemStack{} // the next sync lays every slot's modifiers again
+	m.attrWorn = [8]protocol.ItemStack{}
 	m.attrWornValid = false
 }
 
 func (m *Mob) cacheAttributeDimensions() {
-	// Until the first tick, only a pose or size change can replace the installed box.
 	if m.loadScaleRefresh != pendingLoadedScale {
 		m.cacheBoxDimensions()
 	}
@@ -340,10 +289,8 @@ func (m *Mob) applyLoadedScale(w World) {
 	m.refreshScaleDimensions(w, oldWidth, oldHeight)
 }
 
-// Attributes is the installed attribute map, nil for none.
 func (m *Mob) Attributes() *player.Attributes { return m.attrs }
 
-// vanilla: LivingEntity.readAdditionalSaveData, before health and the subclass setters
 func (m *Mob) loadAttributes(compound nbt.Compound) {
 	list, ok := nbt.Get[nbt.List](compound, "attributes")
 	checkScale := m.loadScaleRefresh == checkLoadedScale
@@ -361,7 +308,6 @@ func (m *Mob) loadAttributes(compound nbt.Compound) {
 	if savedAttrEdits(list, m) {
 		m.SetAttributes(m.BuildAttributes(list))
 	} else if m.attrs != nil {
-		// A traits-only merge can still update a map already in use.
 		m.attrs.Load(list)
 	}
 	if checkScale && m.attrScale() == oldScale {
@@ -376,8 +322,6 @@ func (m *Mob) setAttackDamageBase(base float64) {
 	m.attrs.SetBase(registry.AttributeAttackDamage, base)
 }
 
-// attrOr is the attribute's value when the body carries a map holding it
-// (with its modifiers), else direct, the model's own value.
 func (m *Mob) attrOr(attr registry.AttributeID, direct float64) float64 {
 	if m.attrs != nil && m.attrs.Has(attr) {
 		return m.attrs.Value(attr)
@@ -385,11 +329,6 @@ func (m *Mob) attrOr(attr registry.AttributeID, direct float64) float64 {
 	return direct
 }
 
-// The mob's own movement_speed modifiers; the baby's and the witch's are
-// permanent in vanilla, the frost slow, enderman anger and strider shiver transient.
-// vanilla: Zombie.SPEED_MODIFIER_BABY, Witch.SPEED_MODIFIER_DRINKING,
-// EnderMan.SPEED_MODIFIER_ATTACKING_ID,
-// LivingEntity.SPEED_MODIFIER_POWDER_SNOW_ID, Strider.SUFFOCATING_MODIFIER_ID
 const (
 	modBaby        = "minecraft:baby"
 	modDrink       = "minecraft:drinking"
@@ -398,10 +337,6 @@ const (
 	modSuffocating = "minecraft:suffocating"
 )
 
-// SyncSpeedModifiers updates the body's own movement modifiers so the
-// simulation and attribute packets agree.
-// vanilla: LivingEntity.tryAddFrost, Witch.aiStep, Zombie.tick,
-// EnderMan.setTarget, Strider.setSuffocating
 func (m *Mob) SyncSpeedModifiers(a *player.Attributes) {
 	if m.Type == TypeSulfurCube {
 		m.syncSulfurModifiers(a)
@@ -420,7 +355,6 @@ func (m *Mob) SyncSpeedModifiers(a *player.Attributes) {
 			a.RemoveModifier(registry.AttributeMovementSpeed, modSuffocating)
 		}
 	case m.Type == TypeWitch:
-		// vanilla: Witch.SPEED_MODIFIER_DRINKING
 		if m.DrinkingPotion() {
 			a.AddModifier(registry.AttributeMovementSpeed, player.Modifier{ID: modDrink, Amount: witchDrinkSpeed,
 				Operation: registry.AttributeAddValue})
@@ -428,7 +362,6 @@ func (m *Mob) SyncSpeedModifiers(a *player.Attributes) {
 			a.RemoveModifier(registry.AttributeMovementSpeed, modDrink)
 		}
 	case m.Type == TypeEnderman:
-		// vanilla: EnderMan.SPEED_MODIFIER_ATTACKING
 		if m.Creepy() {
 			a.AddModifier(registry.AttributeMovementSpeed, player.Modifier{ID: modAttacking,
 				Amount: float64(float32(0.15)), Operation: registry.AttributeAddValue})
@@ -445,10 +378,6 @@ func (m *Mob) SyncSpeedModifiers(a *player.Attributes) {
 	}
 }
 
-// healthCap is the body's most health: the attribute's value with a map
-// installed, the model's otherwise. Unedited the two agree — the supplier's
-// bases compose to the model's maximum.
-// vanilla: LivingEntity.getMaxHealth
 func (m *Mob) healthCap() float64 {
 	if m.attrs != nil {
 		return m.attrs.Value(registry.AttributeMaxHealth)
@@ -456,8 +385,6 @@ func (m *Mob) healthCap() float64 {
 	return m.MaxHealth
 }
 
-// syncMaxHealth writes the model's maximum through an installed map, as the
-// pre-bonus base and the leader modifier, so the cap follows a model change.
 func (m *Mob) syncMaxHealth() {
 	if m.attrs == nil {
 		return
@@ -472,15 +399,11 @@ func (m *Mob) syncMaxHealth() {
 	}
 }
 
-// attrScale is the scale attribute read as a float and held to the kind's
-// limit, 1 for a body without a map: only a command's edit installs one.
-// vanilla: LivingEntity.getScale
 func (m *Mob) attrScale() float64 {
 	if m.attrs == nil {
 		return 1
 	}
 	s := float64(float32(m.attrs.Value(registry.AttributeScale)))
-	// vanilla: EnderDragon/HappyGhast/Shulker.sanitizeScale
 	switch m.Type {
 	case TypeEnderDragon:
 		return 1
@@ -492,8 +415,6 @@ func (m *Mob) attrScale() float64 {
 	return s
 }
 
-// EditAttributes applies an edit under the mob lock and reports a scale change.
-// vanilla: LivingEntity.onAttributeUpdated
 func (m *Mob) EditAttributes(w World, edit func(*player.Attributes)) bool {
 	oldScale := m.attrScale()
 	oldWidth, oldHeight := m.width(), m.height()
@@ -511,7 +432,6 @@ func (m *Mob) EditAttributes(w World, edit func(*player.Attributes)) bool {
 }
 
 func (m *Mob) refreshScaleDimensions(w World, oldWidth, oldHeight float64) {
-	// vanilla: Vex.tick holds noPhysics through the dimension refresh.
 	if m.Type == TypeVex {
 		return
 	}
@@ -521,11 +441,7 @@ func (m *Mob) refreshScaleDimensions(w World, oldWidth, oldHeight float64) {
 	}
 }
 
-// savedAttrEdits reports whether the saved attributes list holds an
-// attribute the kind's own save (the zombie's traits, an equine's rolls) does
-// not write: a command's edit. Such a list belongs to the map, so a load
-// gives the body its map; a list the model owns wakes nothing. It runs after
-// the reads that set m's bases.
+// Restore the mob's native bases before deciding whether the saved list needs a map.
 func savedAttrEdits(list nbt.List, m *Mob) bool {
 	t := m.Type
 	for _, item := range list.Items {
@@ -544,7 +460,6 @@ func savedAttrEdits(list nbt.List, m *Mob) bool {
 			}
 			return true
 		}
-		// A zombie's health traits model only its leader modifier and the kind's base.
 		if Family(t) == TypeZombie && name == attrMaxHealth {
 			base, ok := nbt.NumberValue(c["base"])
 			if ok && base != m.MaxHealth/(1+m.zombie.LeaderHealth) {
@@ -562,7 +477,6 @@ func savedAttrEdits(list nbt.List, m *Mob) bool {
 		}
 		if IsEquine(t) && horseAttrs[name] {
 			mods, _ := nbt.Get[nbt.List](c, "modifiers")
-			// Rolled stats are positive; keep command bases outside that range in the map.
 			if nbt.DoubleFieldOr(c, "base", 0) <= 0 || len(mods.Items) != 0 {
 				return true
 			}
@@ -577,7 +491,6 @@ func savedAttrEdits(list nbt.List, m *Mob) bool {
 	return false
 }
 
-// horseAttrs are the rolled attributes an equine's own save writes.
 var horseAttrs = map[string]bool{
 	attrMaxHealth: true, "minecraft:movement_speed": true, "minecraft:jump_strength": true,
 }

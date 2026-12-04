@@ -66,7 +66,6 @@ func TestMoveCellsCoverMovesAndStepRetry(t *testing.T) {
 				want = 0
 			}
 			if kind == "step" {
-				// boxFits keeps its separate overlap query.
 				want++
 			}
 			if w.reads != want {

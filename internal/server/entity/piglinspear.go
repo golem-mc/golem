@@ -8,30 +8,15 @@ import (
 )
 
 const (
-	// spearApproachDist is the distance from the target the approach ends at.
-	// vanilla: PiglinAi.initFightActivity SpearApproach(1.0, 10.0)
-	spearApproachDist = 10.0
-	// spearInRange is the distance at which a charge turns to reposition.
-	// vanilla: PiglinAi.initFightActivity SpearAttack(1.0, 1.0, 2.0)
-	spearInRange = 2.0
-	// spearRepositionMin and spearRepositionMax are the distances from the
-	// target a charge repositions to, spearRetreatMin and spearRetreatMax the
-	// ones a retreat runs to.
-	// vanilla: SpearAttack.MIN_REPOSITION_DISTANCE, SpearRetreat.MIN_COOLDOWN_DISTANCE
+	spearApproachDist                      = 10.0
+	spearInRange                           = 2.0
 	spearRepositionMin, spearRepositionMax = 6.0, 7.0
 	spearRetreatMin, spearRetreatMax       = 9.0, 11.0
-	// spearVerticalRange is the vertical spread of both positions.
-	spearVerticalRange = 7
-	// spearMaxFleeing is SpearRetreat.MAX_FLEEING_TIME in ticks.
-	spearMaxFleeing = 100
-	// spearMobFactor scales a kinetic condition's speeds for a mob.
-	// vanilla: KineticWeapon.damageEntities
-	spearMobFactor = 0.2
+	spearVerticalRange                     = 7
+	spearMaxFleeing                        = 100
+	spearMobFactor                         = 0.2
 )
 
-// SpearStab rides a MobAttackedPlayer that is a kinetic weapon's contact: what
-// the hit did to the body, Damage being the blow's damage.
-// vanilla: LivingEntity.stabAttack
 type SpearStab struct {
 	DealsDamage, Knockback, Dismount bool
 }
@@ -45,32 +30,23 @@ const (
 	spearRetreat
 )
 
-// spearState is SPEAR_STATUS and the memories behind it.
 type spearState struct {
-	status spearStatus
-	// used counts the ticks of the charge and engage the ticks left of it.
+	status       spearStatus
 	used, engage int
-	// away is SPEAR_CHARGE_POSITION or SPEAR_FLEEING_POSITION.
-	away    Waypoint
-	hasAway bool
-	fleeing int
-	// stabbed is the age each body was last hit at during this charge.
-	// vanilla: LivingEntity.recentKineticEnemies
-	stabbed map[int32]int
+	away         Waypoint
+	hasAway      bool
+	fleeing      int
+	stabbed      map[int32]int
 }
 
-// holdsKinetic reports a main hand that carries a kinetic weapon.
 func (m *Mob) holdsKinetic() bool {
 	return !m.MainHand.Empty() && registry.StackKineticWeapon(m.MainHand) != nil
 }
 
-// holdsSpear reports a piglin's main hand that carries a kinetic weapon.
 func (m *Mob) holdsSpear() bool {
-	// vanilla: Piglin.canUseNonMeleeWeapon; a brute melees with it
 	return m.Type == TypePiglin && m.holdsKinetic()
 }
 
-// chargeSpeedModifier is the speed factor of the root vehicle's Mob.chargeSpeedModifier.
 func (m *Mob) chargeSpeedModifier() float64 {
 	switch m.RootVehicle().Type {
 	case TypeCamelHusk:
@@ -81,10 +57,6 @@ func (m *Mob) chargeSpeedModifier() float64 {
 	return 1
 }
 
-// spearGoal is the fight activity of a piglin holding a spear: approach to ten
-// blocks, charge with the item in use, reposition when close, and retreat to
-// about ten blocks after the charge ends.
-// vanilla: SpearApproach, SpearAttack, SpearRetreat
 type spearGoal struct {
 	m        *Mob
 	priority int
@@ -138,8 +110,6 @@ func (g *spearGoal) Tick(t *tickView) {
 	}
 }
 
-// charge is SpearAttack: start using the spear, walk at the target and
-// reposition when within two blocks or the walk is done, until the use ends.
 func (g *spearGoal) charge(t *tickView, p *Player, dist2 float64) {
 	m := g.m
 	s := &m.barter.spearState
@@ -171,8 +141,6 @@ func (g *spearGoal) charge(t *tickView, p *Player, dist2 float64) {
 	}
 }
 
-// retreat is SpearRetreat: run to a point about ten blocks from the target for
-// at most 100 ticks, then start over.
 func (g *spearGoal) retreat(t *tickView, p *Player, dist2 float64) {
 	m := g.m
 	s := &m.barter.spearState
@@ -181,8 +149,6 @@ func (g *spearGoal) retreat(t *tickView, p *Player, dist2 float64) {
 		s.away, s.hasAway = posAwayBetween(t.w, m, max(0, spearRetreatMin-d), max(1, spearRetreatMax-d), spearVerticalRange, p.X, p.Z)
 		s.fleeing = 0
 		if !s.hasAway {
-			// vanilla: SpearRetreat.checkExtraStartConditions fails; the status
-			// stays RETREAT and the next tick tries again
 			return
 		}
 	}
@@ -194,11 +160,6 @@ func (g *spearGoal) retreat(t *tickView, p *Player, dist2 float64) {
 	}
 }
 
-// KineticContact is the decision half of KineticWeapon.damageEntities for one
-// body: what its conditions allow at the attacker's speed along the look and
-// the body's, in blocks per second, and the damage base plus the relative
-// speed's share. ok is false when nothing applies. factor scales the minimums
-// (spearMobFactor for a mob, 1 for a player).
 func KineticContact(k *registry.KineticWeapon, used int, factor, speed, targetSpeed, base float64) (stab *SpearStab, damage float64, ok bool) {
 	rel := max(0, speed-targetSpeed)
 	stab = &SpearStab{
@@ -209,19 +170,12 @@ func KineticContact(k *registry.KineticWeapon, used int, factor, speed, targetSp
 	return stab, base + float64(int(rel*float64(k.DamageMultiplier))), stab.Dismount || stab.Knockback || stab.DealsDamage
 }
 
-// stab is KineticWeapon.damageEntities: every body along the look in reach
-// that was not hit for the contact cooldown takes what the weapon's conditions
-// allow at the speeds of this tick, along the reach of AttackRangeWith the
-// main hand: a spear that removes its attack_range reaches the mob's
-// entity_interaction_range.
-// vanilla: KineticWeapon.damageEntities, LivingEntity.getAttackRangeWith
 func (m *Mob) stab(t *tickView, s *spearState, k *registry.KineticWeapon, used int) {
 	if used < int(k.Delay) {
 		return
 	}
 	used -= int(k.Delay)
 	lx, ly, lz := LookVector(m.HeadYaw, m.Pitch)
-	// vanilla: KineticWeapon.getMotion, Entity.getKnownSpeed
 	v := m.RootVehicle().motion.speed
 	ax, ay, az := LookVector(m.Yaw, m.Pitch)
 	speed := (ax*v[0] + ay*v[1] + az*v[2]) * 20
@@ -240,8 +194,6 @@ func (m *Mob) stab(t *tickView, s *spearState, k *registry.KineticWeapon, used i
 	}
 	var bodies []body
 	var boxes []AABB
-	// vanilla: ProjectileUtil.getHitEntitiesAlong searches the ray's box inflated
-	// by 1; a body further from the eye than the ray can reach is left out.
 	near := ray.MaxReach + ray.Forward + ray.Margin + 1
 	within := func(b AABB) bool {
 		dx := max(b.minX-ex, 0, ex-b.maxX)
@@ -261,7 +213,6 @@ func (m *Mob) stab(t *tickView, s *spearState, k *registry.KineticWeapon, used i
 		}
 	}
 	for _, o := range t.others {
-		// vanilla: PiercingWeapon.canHitEntity
 		if !o.Alive() || o.Invulnerable || o.RootVehicle() == m.RootVehicle() {
 			continue
 		}
@@ -282,7 +233,6 @@ func (m *Mob) stab(t *tickView, s *spearState, k *registry.KineticWeapon, used i
 			s.stabbed = map[int32]int{}
 		}
 		s.stabbed[b.id] = m.Age
-		// vanilla: KineticWeapon.damageEntities, the mob's base attack damage
 		stab, damage, ok := KineticContact(k, used, spearMobFactor, speed, (ax*b.vx+ay*b.vy+az*b.vz)*20, m.defaultAttribute(registry.AttributeAttackDamage))
 		if !ok {
 			continue

@@ -18,13 +18,11 @@ var ocelotKind = &kind{
 		Hurt:    registry.SoundEntityOcelotHurt,
 		Death:   registry.SoundEntityOcelotDeath,
 	},
-	temptPace:       0.6, // Ocelot.CROUCH_SPEED_MOD
-	strollPace:      0.8, // Ocelot.WALK_SPEED_MOD
-	ambientInterval: 900, // Ocelot.getAmbientSoundInterval
+	temptPace:       0.6,
+	strollPace:      0.8,
+	ambientInterval: 900,
 }
 
-// The ocelot's goal priorities.
-// vanilla: Ocelot.registerGoals
 const (
 	ocelotPriorityTempt  = 3
 	ocelotPriorityAvoid  = 4
@@ -36,10 +34,6 @@ const (
 	ocelotPriorityLookAt = 11
 )
 
-// ocelotGoals wires float, the fish tempt, fleeing players until trusting,
-// the leap and bite, breeding, stroll and glance, and the hunts of chickens
-// and baby turtles ashore.
-// vanilla: Ocelot.registerGoals
 func ocelotGoals(m *Mob) []Goal {
 	return []Goal{
 		newFloatGoal(m),
@@ -51,13 +45,10 @@ func ocelotGoals(m *Mob) []Goal {
 		&felineAttackGoal{m: m, priority: ocelotPriorityAttack},
 		&breedGoal{m: m, priority: ocelotPriorityBreed},
 		&randomStroll{m: m, priority: ocelotPriorityStroll},
-		&lookAtPlayer{m: m, priority: ocelotPriorityLookAt, reach: 10}, // vanilla: Ocelot.registerGoals
+		&lookAtPlayer{m: m, priority: ocelotPriorityLookAt, reach: 10},
 	}
 }
 
-// TryToTrust is the fish's roll: one time in three the ocelot trusts players
-// from then on. It reports whether it did.
-// vanilla: Ocelot.mobInteract
 func (m *Mob) TryToTrust() bool {
 	if m.Rand.Intn(tameOdds) != 0 {
 		return false
@@ -66,9 +57,6 @@ func (m *Mob) TryToTrust() bool {
 	return true
 }
 
-// TemptRunning reports whether a lure is leading the mob, the condition an
-// ocelot needs to take a fish.
-// vanilla: Ocelot.mobInteract's temptGoal.isRunning
 func (m *Mob) TemptRunning() bool {
 	for _, g := range m.ai.running {
 		if _, ok := g.(*temptGoal); ok {
@@ -78,15 +66,10 @@ func (m *Mob) TemptRunning() bool {
 	return false
 }
 
-// ocelotSpawnOk is the ocelot's spawn rule: two in three, at or above sea
-// level, over grass or leaves.
-// vanilla: Ocelot.checkOcelotSpawnRules, Ocelot.checkSpawnObstruction
 func ocelotSpawnOk(w SpawnWorld, rng Dice, x, y, z int32) bool {
 	return rng.NextIntN(3) != 0 && ocelotSpawnGroundOk(w, x, y, z)
 }
 
-// ocelotSpawnGroundOk checks the height and ground shared by natural and spawner spawns.
-// vanilla: Ocelot.checkSpawnObstruction
 func ocelotSpawnGroundOk(w SpawnWorld, x, y, z int32) bool {
 	if y < w.SeaLevel() {
 		return false

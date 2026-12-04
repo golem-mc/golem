@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// BenchmarkZombieOpen16Chunks reads production chunk storage rather than the
-// cell-by-cell test world, including the search's section-cache fills.
 func BenchmarkZombieOpen16Chunks(b *testing.B) {
 	terrain := world.NewDimensionWorld(b.TempDir(), true, world.NewFlatGenerator())
 	defer terrain.Close()

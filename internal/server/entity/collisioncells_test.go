@@ -34,7 +34,6 @@ func TestSparseClipsMatchEveryCellAcrossSections(t *testing.T) {
 		}
 		box := AABB{-0.3, float64(y), -0.3, 0.3, float64(y) + 1.8, 0.3}
 		dx, dy, dz := rng.Float64()*2-1, rng.Float64()*2-1, rng.Float64()*2-1
-		// Include the forwarding path through the body-world wrapper.
 		view := WithBodies(w, []AABB{{1, float64(y), 1, 2, float64(y) + 1, 2}})
 		cells := gatherMoveCells(view, box, dx, dy, dz, 0.6)
 		ctx := collideCtx{noBorder: true, moveCells: &cells, walker: trial%2 == 0, lavaWalker: trial%3 == 0, fallingBlock: trial%4 == 0, fallDistance: float64(trial % 5)}

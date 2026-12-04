@@ -29,7 +29,6 @@ func BenchmarkRainOnItem(b *testing.B) {
 	for range 21 {
 		terrain.TickWeather()
 	}
-	// Glass lets the lookup reach the motion-blocking height check.
 	if terrain.SkyLightAt(8, 64, 8) != 15 || !terrain.RainingAt(8, 69, 8) {
 		b.Fatal("expected full skylight under the glass and rain above it")
 	}

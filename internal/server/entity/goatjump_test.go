@@ -4,8 +4,6 @@ import (
 	"testing"
 )
 
-// gapWorld is two stone platforms with a gap of three blocks between them,
-// the only place a goat on the first can land that it cannot walk to.
 func gapWorld(t *testing.T) testWorld {
 	w := newTestWorld()
 	stone := defaultState(t, "minecraft:stone")
@@ -28,9 +26,6 @@ func settledGoat(w World, seed int64) *Mob {
 	return g
 }
 
-// The leap comes forty ticks after the landing spot is picked, with the goat
-// standing where it was, and lands the goat across the gap.
-// vanilla: LongJumpToRandomPos.tick
 func TestAGoatLeapsFortyTicksAfterPickingASpot(t *testing.T) {
 	w := gapWorld(t)
 	g := settledGoat(w, 1)
@@ -99,11 +94,6 @@ func flatWorld(t *testing.T) testWorld {
 	return w
 }
 
-// TestFrogLongJumpChecksPreferredBeforePathfinding verifies that a frog
-// wanting a preferred block picks a lily pad on flat stone and, with no
-// preferred block present, pathfinds at most once for the fallback spot rather
-// than once per acceptable stone spot.
-// vanilla: LongJumpToPreferredBlock.getJumpCandidate, LongJumpToRandomPos.pickCandidate
 func TestFrogLongJumpChecksPreferredBeforePathfinding(t *testing.T) {
 	t.Run("picks lily pad", func(t *testing.T) {
 		w := flatWorld(t)
@@ -132,8 +122,7 @@ func TestFrogLongJumpChecksPreferredBeforePathfinding(t *testing.T) {
 
 	t.Run("no lily pad pathfinds once", func(t *testing.T) {
 		w := flatWorld(t)
-		// Find a seed whose first drawn spot is an acceptable flat stone cell
-		// so the fallback spot reaches walkable/findPath.
+		// Find a seed whose first fallback spot reaches the path search.
 		var calls int
 		for seed := int64(1); seed <= 50; seed++ {
 			m := NewMob(TypeFrog, 1, 2.5, 64, 0.5, seed)

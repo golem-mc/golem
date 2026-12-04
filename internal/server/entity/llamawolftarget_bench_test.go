@@ -23,8 +23,6 @@ func llamaWolfGoal(m *Mob) *mobTargetGoal {
 		followShare: llamaWolfFollow, matches: isWildWolf}
 }
 
-// BenchmarkLlamaWolfTarget runs every llama's wolf target scan in a herd of
-// 2,000 holding no wolf.
 func BenchmarkLlamaWolfTarget(b *testing.B) {
 	mobs := llamaWolfHerd(2000, false)
 	grid := takePushGrid(len(mobs), nil)

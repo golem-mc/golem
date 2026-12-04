@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// BenchmarkGoatJumpCandidate measures selection with the same candidates and
-// random stream each time; world construction and settling are outside timing.
 func BenchmarkGoatJumpCandidate(b *testing.B) {
 	for _, layout := range []string{"gap", "platform", "frog-platform"} {
 		b.Run(layout, func(b *testing.B) {

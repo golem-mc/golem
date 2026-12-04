@@ -28,7 +28,6 @@ func TestPortalArrivalPositionClearsAnObstruction(t *testing.T) {
 			t.Fatalf("arrival = %v, want %v", got, want)
 		}
 	}
-	// The collision search deliberately excludes bodies larger than four blocks.
 	got = PortalArrivalPosition(from, to, entry, entry, pos, 5, 2, false)
 	if got != pos {
 		t.Fatalf("oversize arrival = %v, want %v", got, pos)

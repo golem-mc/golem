@@ -5,10 +5,6 @@ import (
 	"testing"
 )
 
-// TestADirectedOrbPopLeavesAlongTheDirection: whatever the roll, the push
-// never points against the direction and the spawn point sits a quarter
-// block along it.
-// vanilla: ExperienceOrb.<init>(Level, Vec3, Vec3, int)
 func TestADirectedOrbPopLeavesAlongTheDirection(t *testing.T) {
 	r := rand.New(rand.NewSource(1))
 	for range 200 {

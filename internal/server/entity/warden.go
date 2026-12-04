@@ -7,14 +7,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The warden lifecycle and senses; vibration reception is in
-// wardenvibration.go.
-// vanilla: Warden, WardenAi
-
-// TypeWarden is the warden.
 const TypeWarden = registry.EntityTypeWarden
 
-// vanilla: WardenAi, Warden.customServerAiStep
 const (
 	wardenEmergeTicks      = 134
 	wardenDigTicks         = 100
@@ -62,15 +56,12 @@ type wardenState struct {
 	vibrating                           bool
 	vibrationOfferedAge                 int64
 	vibrationReload                     bool
-	// Keep unmodelled memories so unloading does not destroy vanilla brain data.
+	// Keep unmodeled memories so unloading preserves the vanilla brain data.
 	memories *memoryMap
 }
 
-// WardenPose is the warden's current animation pose.
 func (m *Mob) WardenPose() int { return m.warden.pose }
 
-// WardenEmerging prepares a triggered spawn before its pairing packets.
-// vanilla: Warden.finalizeSpawn
 func (m *Mob) WardenEmerging() {
 	m.warden.emerging = wardenEmergeTicks
 	m.SetMetadataWardenPose(protocol.PoseEmerging)
@@ -80,8 +71,6 @@ func (m *Mob) wardenUnderground() bool {
 	return m.Type == TypeWarden && (m.warden.pose == protocol.PoseEmerging || m.warden.pose == protocol.PoseDigging)
 }
 
-// wardenStep runs the lifecycle before goals; true holds movement controls.
-// vanilla: Warden.tick, WardenAi, Emerging, Digging
 func (m *Mob) wardenStep(t *tickView) bool {
 	s := &m.warden
 	m.wardenVibrationTick(t)
@@ -117,15 +106,12 @@ func (m *Mob) wardenStep(t *tickView) bool {
 		s.started = false
 	}
 	if s.pose == protocol.PoseDigging {
-		// Behavior.timedOut uses timestamp > endTimestamp.
 		s.digging++
 		if s.digging > wardenDigTicks {
 			m.Discard()
 		}
 		return true
 	}
-	// DIG takes priority even while Digging is waiting for its start conditions.
-	// vanilla: WardenAi.updateActivity, Digging.checkExtraStartConditions
 	if s.digCooldown == 0 && s.roarTarget == 0 && m.TargetID == 0 {
 		if !m.navDone() {
 			return false
@@ -147,8 +133,6 @@ func (m *Mob) wardenStep(t *tickView) bool {
 	return m.wardenSniffStep(t)
 }
 
-// wardenFields reads and writes the lifecycle's expiring unit memories.
-// vanilla: Brain.Packed, ExpirableValue.codec
 func (m *Mob) wardenFields(out nbt.CompoundTag, load bool) {
 	tag := out.Entries()
 	s := &m.warden
@@ -225,7 +209,6 @@ func wardenGoals(m *Mob) []Goal {
 		holdSwing: func() bool { return m.warden.attackCooldown > 0 },
 		onSwing:   func() { m.warden.sonicCooldown = 40 },
 	}, &wardenInvestigateGoal{m: m},
-		// vanilla: WardenAi.initIdleActivity, the RunOne gated on IS_SNIFFING absent
 		&gatedGoal{Goal: newBrainIdle(m, 10, 0.5, nil), enabled: func() bool { return !m.warden.sniffing }}}
 }
 
@@ -233,8 +216,6 @@ func (m *Mob) wardenImmune(damageType registry.DamageType) bool {
 	return m.wardenUnderground() && !rules.InvulnerabilityBypassed(damageType)
 }
 
-// WardenSuppressesShrieker reports whether the body intersects the shrieker's warning exclusion box.
-// vanilla: WardenSpawnTracker.hasNearbyWarden
 func (m *Mob) WardenSuppressesShrieker(x, y, z int32) bool {
 	if m.Type != TypeWarden {
 		return false
