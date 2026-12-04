@@ -2,6 +2,7 @@ package server
 
 import (
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/entity"
@@ -12,8 +13,9 @@ import (
 // BenchmarkTickBurningVehiclesTracked measures lava hurt, metadata and sound
 // collection with the same bodies/watchers as the dry vehicle benchmarks.
 func BenchmarkTickBurningVehiclesTracked(b *testing.B) {
-	for _, kind := range []string{"boat", "minecart"} {
-		b.Run(kind, func(b *testing.B) {
+	for _, name := range []string{"boat", "minecart", "boat-frozen", "minecart-frozen"} {
+		kind, frozen := strings.CutSuffix(name, "-frozen")
+		b.Run(name, func(b *testing.B) {
 			s, w := newTrackerBenchServer(b)
 			lava := registry.MustState("minecraft:lava", nil)
 			resets := make([]func(), 0, trackerBenchBodies)
@@ -26,6 +28,9 @@ func BenchmarkTickBurningVehiclesTracked(b *testing.B) {
 						it.boat.X, it.boat.Y, it.boat.Z = x, float64(world.GroundLevel), z
 						it.boat.VX, it.boat.VY, it.boat.VZ = 0, 0, 0
 						it.boat.HurtDamage = -100
+						if frozen {
+							it.boat.TicksFrozen = 40
+						}
 					})
 				} else {
 					it := s.spawnMinecart(w, entity.MinecartPlain, x, float64(world.GroundLevel), z)
@@ -33,6 +38,9 @@ func BenchmarkTickBurningVehiclesTracked(b *testing.B) {
 						it.cart.X, it.cart.Y, it.cart.Z = x, float64(world.GroundLevel), z
 						it.cart.VX, it.cart.VY, it.cart.VZ = 0, 0, 0
 						it.cart.HurtDamage = -100
+						if frozen {
+							it.cart.TicksFrozen = 40
+						}
 					})
 				}
 			}
