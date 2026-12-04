@@ -1362,23 +1362,21 @@ func (s *Server) setJukeboxHasRecord(w *world.World, x, y, z int32, has bool) {
 		rules.GameEventContext{Affected: w.BlockAt(x, y, z)})
 }
 
-// setBookshelfState redraws a chiseled bookshelf from its slots: six
-// occupied bits, plus the last-touched cell (kept under the entity's lock),
-// and the block change wakes its comparators.
-// vanilla: ChiseledBookShelfBlockEntity.updateState
 func (s *Server) setBookshelfState(w *world.World, be *world.BlockEntity, last int) {
 	state := w.BlockAt(be.X, be.Y, be.Z)
 	if registry.BlockOf(state) != registry.BlockChiseledBookshelf {
 		return
 	}
 	var values []registry.PropValue
-	be.Use(func(b *world.BlockEntity) {
+	be.UseLive(func(b *world.BlockEntity) {
 		b.LastInteractedSlot = last
-		values = values[:0]
 		for slot := range b.Slots {
 			values = append(values, registry.PropValue{P: registry.BookshelfSlotProps[slot], V: strconv.FormatBool(!b.Slots[slot].Empty())})
 		}
 	})
+	if len(values) == 0 {
+		return
+	}
 	newState, ok := registry.WithProps(state, values...)
 	if !ok {
 		return
@@ -1387,29 +1385,6 @@ func (s *Server) setBookshelfState(w *world.World, be *world.BlockEntity, last i
 		s.setBlockAndTell(w, be.X, be.Y, be.Z, newState)
 	}
 	s.gameEvent(w, rules.GameEventBlockChange, float64(be.X)+0.5, float64(be.Y)+0.5, float64(be.Z)+0.5, rules.GameEventContext{Affected: newState})
-}
-
-// syncBookshelfState reconciles a chiseled bookshelf after a hopper move:
-// the flipped cell becomes the last one, and agreeing bits change nothing.
-// Call it with no lock held.
-func (s *Server) syncBookshelfState(w *world.World, be *world.BlockEntity) {
-	state := w.BlockAt(be.X, be.Y, be.Z)
-	if registry.BlockOf(state) != registry.BlockChiseledBookshelf {
-		return
-	}
-	moved := -1
-	be.Use(func(b *world.BlockEntity) {
-		for slot := range b.Slots {
-			if !b.Slots[slot].Empty() != registry.StateBool(state, registry.BookshelfSlotProps[slot]) {
-				moved = slot
-				return
-			}
-		}
-	})
-	if moved < 0 {
-		return
-	}
-	s.setBookshelfState(w, be, moved)
 }
 
 // signalNeighborsChanged wakes what a block's signal reaches when it changed
