@@ -263,3 +263,31 @@ func BenchmarkSettledLightIncreases(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkFlatJoinBorderLight measures newLightJoin for a fresh flat chunk
+// beside a lit glowstone on its border, so block light crosses into it.
+func BenchmarkFlatJoinBorderLight(b *testing.B) {
+	w, err := NewWorld(b.TempDir(), NewFlatGenerator())
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer w.Close()
+	w.Acquire(ChunkPos{X: 0, Z: 0})
+	w.SetBlock(0, 70, 8, registry.BlockStates["minecraft:glowstone"])
+	w.Relight(0, 8)
+	pos := ChunkPos{X: -1, Z: 0}
+	join := func() *lightJoin {
+		c, _, _ := w.readyChunk(pos)
+		w.mu.RLock()
+		defer w.mu.RUnlock()
+		return w.newLightJoin(pos, c)
+	}
+	j := join()
+	if got := j.touched[0].lightGet(&j.over[0].layers[blockLayer], 15, 70, 8); got == 0 {
+		b.Fatal("no block light crossed the border")
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		join()
+	}
+}
