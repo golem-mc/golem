@@ -73,6 +73,45 @@ func BenchmarkChunkPacket(b *testing.B) {
 	})
 }
 
+func BenchmarkChunkPacketRelight(b *testing.B) {
+	for _, count := range []int32{0, 16} {
+		b.Run(strconv.Itoa(int(count))+"signs", func(b *testing.B) {
+			w, err := NewWorld(b.TempDir(), NewFlatGenerator())
+			if err != nil {
+				b.Fatal(err)
+			}
+			b.Cleanup(func() { _ = w.Close() })
+			pos := ChunkPos{}
+			c, _ := w.Acquire(pos)
+			b.Cleanup(func() { w.Release(pos) })
+			for x := range count {
+				w.SetBlock(x, 70, 8, registry.BlockOakSign.DefaultState())
+				w.EnsureBlockEntity(x, 70, 8, KindSign).Use(func(be *BlockEntity) {
+					be.SignFront.Messages[0] = "A sign in a relit chunk"
+				})
+			}
+			w.FlushLighting()
+			previous := w.CachedChunkPacket(c)
+			lights := [2]*[lightArrayLen]byte{{1}, {2}}
+			i := 0
+			b.ReportAllocs()
+			for b.Loop() {
+				w.mu.Lock()
+				c.blockLight[5] = lights[i]
+				c.invalidateLightForms()
+				c.lightGen++
+				w.mu.Unlock()
+				packet := w.CachedChunkPacket(c)
+				if packet == previous {
+					b.Fatal("relight reused the previous packet")
+				}
+				previous = packet
+				i ^= 1
+			}
+		})
+	}
+}
+
 // BenchmarkCachedHopperChunk measures cache hits for a sign among hoppers.
 func BenchmarkCachedHopperChunk(b *testing.B) {
 	for _, count := range []int32{0, 16, 256} {
