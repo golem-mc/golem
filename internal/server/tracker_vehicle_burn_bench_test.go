@@ -9,17 +9,22 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkTickBurningVehiclesTracked measures lava hurt, metadata and sound
-// collection with the same bodies/watchers as the dry vehicle benchmarks.
 func BenchmarkTickBurningVehiclesTracked(b *testing.B) {
+	benchTickBurningVehiclesTracked(b, registry.BlockLava.DefaultState())
+}
+
+func BenchmarkTickVehiclesInFireTracked(b *testing.B) {
+	benchTickBurningVehiclesTracked(b, registry.BlockFire.DefaultState())
+}
+
+func benchTickBurningVehiclesTracked(b *testing.B, state uint16) {
 	for _, kind := range []string{"boat", "minecart"} {
 		b.Run(kind, func(b *testing.B) {
 			s, w := newTrackerBenchServer(b)
-			lava := registry.MustState("minecraft:lava", nil)
 			resets := make([]func(), 0, trackerBenchBodies)
 			for i := range trackerBenchBodies {
 				x, z := trackerBenchSpot(i)
-				w.SetBlock(int32(math.Floor(x)), world.GroundLevel, int32(math.Floor(z)), lava)
+				w.SetBlock(int32(math.Floor(x)), world.GroundLevel, int32(math.Floor(z)), state)
 				if kind == "boat" {
 					it := s.spawnBoat(w, "minecraft:oak_boat", x, float64(world.GroundLevel), z, float32(i*7), customName{})
 					resets = append(resets, func() {
