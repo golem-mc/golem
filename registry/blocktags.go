@@ -31,6 +31,8 @@ func (b Block) InTag(t BlockTagID) bool {
 }
 
 // NameInTag is InTag for a registry name; a name that is no block is in no tag.
+//
+// Deprecated: resolve the name once with BlockByName and use Block.InTag.
 func NameInTag(name string, t BlockTagID) bool {
 	b, ok := blockByName[name]
 	return ok && b.InTag(t)

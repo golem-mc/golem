@@ -78,6 +78,8 @@ func (b Block) IsReplaceable() bool {
 }
 
 // IsReplaceable is Block.IsReplaceable for a caller that only holds a registry name.
+//
+// Deprecated: resolve the name once with BlockByName and use Block.IsReplaceable.
 func IsReplaceable(name string) bool {
 	return NameInTag(name, TagIDReplaceable)
 }

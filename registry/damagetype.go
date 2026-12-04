@@ -8,7 +8,6 @@ import (
 // DamageScaling is a damage type's scaling field: whether its damage grows with the difficulty.
 type DamageScaling uint8
 
-// vanilla: DamageScaling
 const (
 	DamageScalesNever DamageScaling = iota
 	DamageScalesWhenCausedByLivingNonPlayer
@@ -18,7 +17,6 @@ const (
 // DeathMessageType is a damage type's death_message_type field.
 type DeathMessageType uint8
 
-// vanilla: DeathMessageType
 const (
 	DeathMessageDefault DeathMessageType = iota
 	DeathMessageFallVariants
@@ -28,7 +26,6 @@ const (
 // DamageEffects is a damage type's effects field, which picks a player's hurt sound; absent is DamageEffectsHurt.
 type DamageEffects uint8
 
-// vanilla: DamageEffects
 const (
 	DamageEffectsHurt DamageEffects = iota
 	DamageEffectsThorns
