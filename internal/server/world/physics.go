@@ -2883,9 +2883,10 @@ func (p *Physics) spreadTo(x, y, z int32, state uint16, target fluidState, from 
 	if state != airState {
 		switch target.kind {
 		case fluidWater:
-			// WaterFluid.beforeDestroyingBlock: the replaced block drops its
-			// loot. The block entity is read now, before the write removes it.
-			tag, _ := p.w.BlockEntityTag(x, y, z)
+			var tag nbt.Compound
+			if registry.PistonHasBlockEntityBlocks[registry.BlockOf(state)] {
+				tag, _ = p.w.BlockEntityTag(x, y, z)
+			}
 			p.effects = append(p.effects, Effect{BreakDrop: state, BreakTag: tag, X: x, Y: y, Z: z})
 		case fluidLava:
 			// LavaFluid.beforeDestroyingBlock: the fizz and nothing else.

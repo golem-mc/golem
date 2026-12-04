@@ -1,6 +1,7 @@
 package world
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/golem-mc/golem/registry"
@@ -409,6 +410,48 @@ func BenchmarkWaterBesideSlabs(b *testing.B) {
 	}
 	if winners != [4]bool{} {
 		b.Fatalf("winning directions = %v, want none", winners)
+	}
+}
+
+func BenchmarkWaterWashesAwayCobweb(b *testing.B) {
+	for _, hives := range []int{0, 64, 256} {
+		b.Run("hives="+strconv.Itoa(hives), func(b *testing.B) {
+			w := newTestWorld(b, NewFlatGenerator())
+			b.Cleanup(func() { w.Close() })
+			chunk, _ := w.Acquire(ChunkPos{})
+			hive := registry.BlockBeehive.DefaultState()
+			for i := range int32(hives) {
+				x, z := i%16, i/16
+				w.SetBlock(x, 70, z, hive)
+				w.EnsureBlockEntityForBlock(x, 70, z)
+			}
+			if got := len(chunk.carriedBlockEntities.Items); got != hives {
+				b.Fatalf("got %d carried beehives, want %d", got, hives)
+			}
+
+			const x, y, z = 8, 80, 8
+			cobweb := registry.BlockCobweb.DefaultState()
+			water := waterByLevel[1]
+			flow := fluidHolding(water)
+			from := [3]int32{x - 1, y, z}
+			p := NewPhysics(w)
+			var changes []BlockChange
+			w.SetBlock(x, y, z, cobweb)
+			p.spreadTo(x, y, z, cobweb, flow, from, &changes)
+			b.ReportAllocs()
+			for b.Loop() {
+				w.SetBlock(x, y, z, cobweb)
+				p.effects = p.effects[:0]
+				changes = changes[:0]
+				p.spreadTo(x, y, z, cobweb, flow, from, &changes)
+			}
+			if len(changes) != 1 || changes[0].State != water {
+				b.Fatalf("got block changes %+v, want one level-1 water change", changes)
+			}
+			if len(p.effects) != 1 || p.effects[0].BreakDrop != cobweb || p.effects[0].BreakTag != nil {
+				b.Fatalf("got effects %+v, want one cobweb break-drop with no tag", p.effects)
+			}
+		})
 	}
 }
 
