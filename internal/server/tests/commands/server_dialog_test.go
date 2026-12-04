@@ -2,12 +2,35 @@ package commands
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/nbt"
 )
+
+func TestIdentifierErrorWireGolden(t *testing.T) {
+	_, alice, bob, _ := servertest.StartExecuteWorldForTwo(t, "Alice", "Bob")
+	h := sha256.New()
+	for _, command := range []string{
+		`give @s player_head[note_block_sound="minecraft:not a sound"]`,
+		`give @s player_head[note_block_sound="Bad:also Bad"]`,
+		`dialog show Bob {type:"minecraft:notice",title:"x",action:{label:"a",action:{type:"custom",id:"..:also Bad"}}}`,
+		`dialog show Bob {type:"minecraft:notice",title:"x",action:{label:"a",action:{type:"custom",id:":Bad Id"}}}`,
+	} {
+		alice.ChatCommand(command)
+		h.Write(alice.ExpectPlay(protocol.IDPlaySystemChat))
+		h.Write(alice.ExpectPlay(protocol.IDPlaySystemChat))
+	}
+	alice.Disconnect()
+	bob.Disconnect()
+	const want = "61189ac2826f9d123017d2d5de8c996829a56da1858f4366e115df44e63d47be"
+	if got := hex.EncodeToString(h.Sum(nil)); got != want {
+		t.Fatalf("command error payload digest = %s, want %s", got, want)
+	}
+}
 
 // sawAfterSettle reports whether a packet with the id arrived before the
 // server answered a ping, so everything sent earlier has been acted on.
