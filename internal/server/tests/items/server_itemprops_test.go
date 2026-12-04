@@ -894,6 +894,9 @@ func TestMealClampsNegativeSaturation(t *testing.T) {
 	eat := func(want float32) {
 		t.Helper()
 		w.UseItemRightClicks(protocol.HandMain)
+		// The use is handled on the connection, not on a tick; settle it so
+		// the held ticks below cannot run ahead of it.
+		w.Settle()
 		// A meal is thirty-two ticks; the thirty-fifth is safely past it.
 		servertest.RunTicks(t, srv, 35)
 		for id, data := range w.Packets(servertest.ExpectTimeout) {
