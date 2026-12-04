@@ -13,7 +13,6 @@ func init() { overworldStructureTypes["minecraft:monument"] = monumentStructure{
 
 type monumentStructure struct{}
 
-// vanilla: OceanMonumentStructure.findGenerationPoint, BiomeSource.getBiomesWithin
 func (monumentStructure) generationPoint(ctx *structureContext) ([3]int32, func() []structurePiece, bool) {
 	x, z := ctx.chunkX*16+9, ctx.chunkZ*16+9
 	if !ctx.g.biomeSource.AllInQuartBox((x-29)>>2, (x+29)>>2, int32((levelgen.OverworldSeaLevel-29)>>2), (levelgen.OverworldSeaLevel+29)>>2, (z-29)>>2, (z+29)>>2, func(b terrain.OverworldBiome) bool {
