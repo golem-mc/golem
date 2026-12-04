@@ -290,8 +290,7 @@ type Thrown struct {
 	Place
 	VX, VY, VZ float64
 	Yaw, Pitch float32
-	// TicksFrozen is the powder snow count, up to rules.FullyFrozenTicks; only
-	// lava takes it down.
+	// TicksFrozen is the powder snow count, up to rules.FullyFrozenTicks.
 	// vanilla: Entity.setTicksFrozen
 	TicksFrozen int
 
@@ -560,6 +559,8 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	t.FireFlag = t.FireTicks > 0
 	if t.Kind.Burns() {
 		t.FireTicks = max(t.FireTicks, thrownBurnFireTicks)
+		// vanilla: Entity.igniteForTicks always thaws the entity.
+		t.TicksFrozen = 0
 	}
 	for _, p := range bubbles {
 		events = append(events, ThrownEvent{Kind: ThrownBubbleSurface, X: float64(p.x), Y: float64(p.y), Z: float64(p.z)})
