@@ -1,11 +1,12 @@
 package gamemode
 
 import (
-	"github.com/golem-mc/golem/internal/server/servertest"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
+	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
@@ -315,4 +316,28 @@ func TestPlacingAPickedBlockEntityComponent(t *testing.T) {
 			c.Disconnect()
 		})
 	}
+}
+
+func TestPickBlockBrushableDropsHitDirection(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.BlockTestConfig()
+	cfg.ViewDistance = config.MinDistance
+	cfg.SimulationDistance = config.MinDistance
+	srv, c := servertest.Join(t, cfg, "Picker", servertest.OpsListing(t, "Picker"))
+	srv.SetTickFrozen(true)
+	c.ChatCommand(`setblock 3 64 0 minecraft:suspicious_sand[dusted=3]{item:{id:"minecraft:diamond",count:1},hit_direction:2}`)
+	c.Settle()
+
+	_, data, ok := servertest.PickedStack(t, c, 3, 64, 0, true).BlockEntityDataOf()
+	if !ok {
+		t.Fatal("the picked block carried no block_entity_data")
+	}
+	if _, ok := data["hit_direction"]; ok {
+		t.Errorf("block_entity_data kept hit_direction: %v", data)
+	}
+	item, _ := nbt.Get[nbt.Compound](data, "item")
+	if id, _ := nbt.Get[nbt.String](item, "id"); id != "minecraft:diamond" {
+		t.Errorf("block_entity_data lost the hidden item: %v", data)
+	}
+	c.Disconnect()
 }

@@ -462,6 +462,10 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 			t.Dead = true
 			return append(splash, ThrownEvent{Kind: ThrownBurnedUp, X: t.X, Y: t.Y, Z: t.Z})
 		}
+		if t.FireTicks > 0 {
+			t.FireTicks--
+		}
+		t.FireFlag = t.FireTicks > 0
 		owner, targets = gather(t)
 		bulletTarget = t.steerBullet(targets)
 	} else if !t.NoGravity {
@@ -529,6 +533,7 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	snow, inLava := false, false
 	var burn burnEffects
 	wasOnFire := t.FireTicks > 0
+	previousFire := t.FireTicks
 	walkInside(w, moves[:], t.blockBox(0, 0, 0), func(x, y, z int32, state uint16, step int, from AABB, dx, dy, dz float64) bool {
 		t.VY, _ = projectileBubblePush(w, x, y, z, state, from, dx, dy, dz, t.VY, pearl, &bubbles)
 		isSnow, fire := rules.IsPowderSnow(state), rules.IsFire(state)
@@ -555,11 +560,16 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	if wasOnFire && t.FireTicks <= 0 {
 		events = append(events, ThrownEvent{Kind: ThrownExtinguished, X: t.X, Y: t.Y, Z: t.Z})
 	}
-	// vanilla: Entity.baseTick, then AbstractHurtingProjectile.tick's ignite
-	if t.FireTicks > 0 {
-		t.FireTicks--
+	if (bullet || t.Kind == ThrownWitherSkull) && t.FireTicks <= previousFire {
+		t.FireTicks = 0
 	}
-	t.FireFlag = t.FireTicks > 0
+	// vanilla: Entity.baseTick, then AbstractHurtingProjectile.tick's ignite
+	if !bullet {
+		if t.FireTicks > 0 {
+			t.FireTicks--
+		}
+		t.FireFlag = t.FireTicks > 0
+	}
 	if t.Kind.Burns() {
 		t.FireTicks = max(t.FireTicks, thrownBurnFireTicks)
 		// vanilla: Entity.igniteForTicks always thaws the entity.
