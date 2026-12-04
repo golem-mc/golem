@@ -29,7 +29,7 @@ func TestMinecartLandingHurtsItsRider(t *testing.T) {
 		{"zero", "minecraft:stone", 0, 3, 0, 0},
 		{"safe distance", "minecraft:stone", 2, 4, 12, 0},
 		{"double on hay", "minecraft:hay_block", 2, 3, 2, 0},
-		{"hay bale", "minecraft:hay_block", 1, 3, 1, 0}, // floor((10-3)*0.2)
+		{"hay bale", "minecraft:hay_block", 1, 3, 1, 0},
 		{"powder snow", "minecraft:powder_snow", 1, 3, 0, 63 + float64(float32(0.9))},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

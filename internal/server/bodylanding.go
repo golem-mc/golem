@@ -24,10 +24,6 @@ type bodyLanding struct {
 // standSafeFall is an armor stand's safe fall distance.
 const standSafeFall = 3
 
-// runBodyLandings plays an armor stand's landing sounds and posts each body's
-// hit-ground game event with the block it stands on.
-// vanilla: Entity.checkFallDamage, LivingEntity.causeFallDamage,
-// ArmorStand.getFallSounds
 func (s *Server) runBodyLandings(landings []bodyLanding) {
 	for _, l := range landings {
 		sx, sy, sz := rules.StandingBlockFall(l.w, l.x, l.y, l.z, l.halfWidth, l.fall)

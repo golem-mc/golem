@@ -511,35 +511,6 @@ func ResetImpulse(v *player.Vitals) {
 	v.ImpulseGraceTicks, v.ImpulseImpact = 0, nil
 }
 
-// TrackMovement follows one reported step's survival effects. A downward
-// step in the air extends a fall; landing ends it and reports the damage
-// past the safe distance and the fall the landing carried (what trampling
-// reads). Only downward movement counts (Entity.checkFallDamage's
-// `fallDistance -= y`), not a jump's arc or rise. Rising ends a fall; from
-// the ground it is a jump, costing exhaustion like a sprint.
-//
-// Water banks nothing (Entity.baseTick writes the fall off on touch). Feet
-// starting the step on a climbable (LivingEntity.onClimbable: the climbable
-// tag, or an open trapdoor over a ladder of its facing) write the carried
-// fall off before the step's descent banks, so catching a ladder forgives
-// the fall and a slide down keeps one step's worth at most. Slow falling and
-// levitation write it off every tick. Flying and spectator players never
-// fall; creative players track falls but take no landing damage.
-//
-// The damage is FallDamage on the safe_fall_distance attribute (jump boost
-// rides that map), scaled by the landing block (Landing, FallOn) and the
-// fall_damage_multiplier attribute, on the part of the fall below an impulse
-// impact height (SetImpulseImpact) when one is set.
-//
-// A box in a fall-writing block (web, berry bush, powder snow at the feet)
-// banks nothing; so does a step of a block or more swept through one
-// (swept, FallResetSweep), forgiving the carried fall before the step's
-// descent banks.
-//
-// Distance costs exhaustion as checkMovementStatistics measures it, in whole
-// centimetres: 0.01 per block in water (all swum, or walked under water, or
-// the horizontal wade) and, out of it, 0.1 per block sprinted on the ground.
-// Walking, sneaking and air cost nothing.
 func TrackMovement(v *player.Vitals, resetFallEffect bool, was, now player.Position, flying, sprinting bool, water Water, swimming, climbing, swept bool, safeFallDistance, fallDamageMultiplier float64, landing Landing) (float64, float64) {
 	dy := now.Y - was.Y
 	stuck := IsPowderSnow(landing.Feet) || overlaps(landing.Overlapped, IsStuckIn)
@@ -579,8 +550,7 @@ func TrackMovement(v *player.Vitals, resetFallEffect bool, was, now player.Posit
 		landedFall = v.FallDistance
 		// vanilla: Player.causeFallDamage returns before damage and sounds
 		// when mayfly is set, without suppressing Entity.checkFallDamage.
-		if v.FallDistance > 0 && !ModeInvulnerable(v.GameMode) {
-			fall := FallOn(landing.Ground)
+		if fall := FallOn(landing.Ground); v.FallDistance > 0 && !ModeInvulnerable(v.GameMode) && !fall.Powder {
 			fallDamage = impulseFallDamage(v, v.FallDistance*fall.Scale+fall.Offset, now.Y, safeFallDistance, fall.Modifier*fallDamageMultiplier)
 		}
 		v.FallDistance = 0

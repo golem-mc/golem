@@ -1280,10 +1280,7 @@ func (m *Mob) fallHurt(landed float64, block rules.FallEffect) (damage float64, 
 // reports the damage, whether it was hurt and whether the hurt was softened.
 // vanilla: Entity.propagateFallToPassengers
 func (m *Mob) LandOnCart(landed float64, block rules.FallEffect) (damage float64, hurt, soft bool) {
-	if m.fallDamageImmune() {
-		return 0, false, false
-	}
-	return m.fallHurt(landed, block)
+	return m.fallBlow(landed, block)
 }
 
 // CollisionRule is a team's collision rule, numbered as scoreboard.CollisionRule.
