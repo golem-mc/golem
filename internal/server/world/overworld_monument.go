@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
+	"github.com/golem-mc/golem/internal/server/world/terrain"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
@@ -15,15 +16,10 @@ type monumentStructure struct{}
 // vanilla: OceanMonumentStructure.findGenerationPoint, BiomeSource.getBiomesWithin
 func (monumentStructure) generationPoint(ctx *structureContext) ([3]int32, func() []structurePiece, bool) {
 	x, z := ctx.chunkX*16+9, ctx.chunkZ*16+9
-	for qz := (z - 29) >> 2; qz <= (z+29)>>2; qz++ {
-		for qx := (x - 29) >> 2; qx <= (x+29)>>2; qx++ {
-			for qy := int32((levelgen.OverworldSeaLevel - 29) >> 2); qy <= (levelgen.OverworldSeaLevel+29)>>2; qy++ {
-				b := ctx.g.biomeSource.At(qx, qy, qz)
-				if !registry.Biome(ctx.g.biomeIDs[b]).InTag(registry.BiomeTagIDRequiredOceanMonumentSurrounding) {
-					return [3]int32{}, nil, false
-				}
-			}
-		}
+	if !ctx.g.biomeSource.AllInQuartBox((x-29)>>2, (x+29)>>2, int32((levelgen.OverworldSeaLevel-29)>>2), (levelgen.OverworldSeaLevel+29)>>2, (z-29)>>2, (z+29)>>2, func(b terrain.OverworldBiome) bool {
+		return registry.Biome(ctx.g.biomeIDs[b]).InTag(registry.BiomeTagIDRequiredOceanMonumentSurrounding)
+	}) {
+		return [3]int32{}, nil, false
 	}
 	x, z = ctx.chunkX*16+8, ctx.chunkZ*16+8
 	return [3]int32{x, ctx.g.columnHeight(x, z), z}, func() []structurePiece {

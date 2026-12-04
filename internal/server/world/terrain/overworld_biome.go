@@ -146,3 +146,48 @@ func (s *OverworldBiomeSource) FillChunk(cx, cz int32, set func(x, y, z int32, b
 		ctx.release(buf)
 	}
 }
+
+// AllInQuartBox reports whether ok holds for every quart of the inclusive box,
+// visiting z, then x, then y. Each quart gets a fresh climate search.
+// vanilla: BiomeSource.getBiomesWithin, Climate.Sampler.sample
+func (s *OverworldBiomeSource) AllInQuartBox(x0, x1, y0, y1, z0, z1 int32, ok func(OverworldBiome) bool) bool {
+	if !ok(s.At(x0, y0, z0)) {
+		return false
+	}
+	if s.fixed != nil {
+		return true
+	}
+	v := NewVolume(1, y1-y0+1, 1, 0, y0<<2, 0)
+	v.StepY = 4
+	ctx := NewContext(nil)
+	defer ctx.recycle()
+	var values [6][]float32
+	samplers := [...]Sampler{s.router.Temperature, s.router.Vegetation, s.router.Continents, s.router.Erosion, s.router.Depth, s.router.Ridges}
+	for i := range values {
+		values[i] = ctx.acquire(v.Size())
+	}
+	defer func() {
+		for _, buf := range values {
+			ctx.release(buf)
+		}
+	}()
+	index := overworldIndex()
+	for qz := z0; qz <= z1; qz++ {
+		for qx := x0; qx <= x1; qx++ {
+			v.MinX, v.MinZ = qx<<2, qz<<2
+			for i, sampler := range samplers {
+				sampler.SampleVolume(ctx, values[i], v)
+			}
+			for y := range v.SizeY {
+				var target [6]int64
+				for axis := range target {
+					target[axis] = quantizeClimate(values[axis][y])
+				}
+				if !ok(OverworldBiome(index.NewSearch().Find(target))) {
+					return false
+				}
+			}
+		}
+	}
+	return true
+}
