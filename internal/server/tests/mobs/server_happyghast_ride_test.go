@@ -92,6 +92,7 @@ func TestHappyGhastGogglesFollowFixturePassengers(t *testing.T) {
 	srv.RunLine(`item replace entity @e[tag=ghast,limit=1] armor.body with blue_harness`)
 	srv.RunLine(`summon text_display 4.5 64 2.5 {Tags:["first"],text:"First rider"}`)
 	srv.RunLine(`summon text_display 4.5 64 3.5 {Tags:["second"],text:"Second rider"}`)
+	srv.RunLine(`summon armor_stand 4.5 64 4.5 {Tags:["stand"]}`)
 	c.Settle()
 
 	const down = registry.SoundEntityHappyGhastHarnessGogglesDown
@@ -106,6 +107,10 @@ func TestHappyGhastGogglesFollowFixturePassengers(t *testing.T) {
 		{`ride @e[tag=second,limit=1] dismount`, []registry.Sound{up}},
 		{`ride @e[tag=first,limit=1] mount @e[tag=ghast,limit=1]`, []registry.Sound{down}},
 		{`ride @e[tag=first,limit=1] dismount`, []registry.Sound{up}},
+		{`ride @e[tag=stand,limit=1] mount @e[tag=ghast,limit=1]`, []registry.Sound{down}},
+		{`ride Observer mount @e[tag=ghast,limit=1]`, nil},
+		{`ride Observer dismount`, nil},
+		{`ride @e[tag=stand,limit=1] dismount`, []registry.Sound{up}},
 	} {
 		if reply := srv.RunLine(step.command); len(reply) != 1 || reply[0].Translate != "commands.ride.mount.success" && reply[0].Translate != "commands.ride.dismount.success" {
 			t.Fatalf("%s: unexpected feedback %v", step.command, reply)
