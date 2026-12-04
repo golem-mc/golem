@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestAFullPiglinInventoryThrowsTheOverflow: stow keeps what fits and throws
-// the rest.
 func TestAFullPiglinInventoryThrowsTheOverflow(t *testing.T) {
 	m := NewMob(TypePiglin, 1, 0, 64, 0, 1)
 	nugget := int32(registry.ItemGoldNugget)
@@ -26,7 +24,6 @@ func TestAFullPiglinInventoryThrowsTheOverflow(t *testing.T) {
 	}
 }
 
-// TestAPiglinInventorySurvivesSaveAndLoad round-trips "Inventory" through NBT.
 func TestAPiglinInventorySurvivesSaveAndLoad(t *testing.T) {
 	m := NewMob(TypePiglin, 1, 0, 64, 0, 1)
 	nugget := int32(registry.ItemGoldNugget)

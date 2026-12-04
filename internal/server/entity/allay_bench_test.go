@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkMobsTickAllays steps a hundred allays, each holding a diamond and
-// liking a player, with a scan of the diamonds on the ground each tick: the
-// errand planning, flight paths and wanted-item scan.
 func BenchmarkMobsTickAllays(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -65, -65, 64, 64, 63, defaultState(b, "minecraft:stone"))
@@ -37,7 +34,6 @@ func BenchmarkMobsTickAllays(b *testing.B) {
 	}
 }
 
-// BenchmarkAllayDeposit exercises remembered note blocks at and beyond the range limit.
 func BenchmarkAllayDeposit(b *testing.B) {
 	for _, x := range []float64{1024.5, 1025.5} {
 		name := "boundary"

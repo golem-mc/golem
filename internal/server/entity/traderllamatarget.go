@@ -2,11 +2,6 @@ package entity
 
 var traderLlamaZombieKinds = []MobType{TypeZombie, TypeHusk, TypeDrowned, TypeZombieVillager}
 
-// withTraderLlamaTargets adds TraderLlama.registerGoals' goals to the
-// llama's: a panic at 2.0 and defend the trader at 1, zombies and
-// illagers at 2 (not the zombified piglin), each after the goals already at
-// its priority.
-// vanilla: TraderLlama.registerGoals
 func withTraderLlamaTargets(m *Mob, goals []Goal) []Goal {
 	extra := []Goal{
 		&panicGoal{m: m, priority: 1, pace: 2},
@@ -24,20 +19,12 @@ func withTraderLlamaTargets(m *Mob, goals []Goal) []Goal {
 	return goals
 }
 
-// traderGrudgeTicks is how long a trader's attacker stays its last hurt-by.
-// vanilla: LivingEntity.getLastHurtByMob
 const traderGrudgeTicks = 100
 
-// traderDefendGoal targets whoever last hurt the wandering trader holding the
-// llama's lead, once per hurt.
-// vanilla: TraderLlama.TraderLlamaDefendWanderingTraderGoal
 type traderDefendGoal struct {
-	m *Mob
-	// stamp is the trader's lastDamageStamp of the grudge last taken, valid
-	// while taken.
-	stamp int
-	taken bool
-	// attacker and nextStamp are what CanStart found for Start.
+	m         *Mob
+	stamp     int
+	taken     bool
 	attacker  int32
 	nextStamp int
 }

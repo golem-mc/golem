@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkMobsTickChildren steps children playing around occupied beds.
 func BenchmarkMobsTickChildren(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -30, -30, 30, 30, 63, defaultState(b, "minecraft:stone"))

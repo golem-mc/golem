@@ -2,18 +2,12 @@ package entity
 
 import "github.com/golem-mc/golem/internal/server/rules"
 
-// baseTick preserves contact, effect, and death-countdown order before goals.
 func (m *Mob) baseTick(w World, scan *contactScan, players []Player, events []MobEvent) ([]MobEvent, bool) {
 	var diedInBaseTick bool
 	if m.BoardingCooldown > 0 {
 		m.BoardingCooldown--
 	}
-	// Vanilla's order: fluids, the standing fire's burn, suffocation, drowning
-	// and the void, then the hurt countdowns, and only then the block
-	// contacts of aiStep's applyEffectsFromBlocks. A burn therefore sees the
-	// cooldown before it counts down, and a block hit's HurtTime survives the
-	// tick. Lava relights after the burn's countdown, so a body in lava stays
-	// at the full fifteen seconds.
+	// Burn damage reads the hurt cooldown before it counts down or contacts run.
 	wasInWater := m.InWater()
 	m.updateMobFluids(w)
 	if m.InLava() {
@@ -51,38 +45,24 @@ func (m *Mob) baseTick(w World, scan *contactScan, players []Player, events []Mo
 	events = m.powderSnowFlakes(w, players, events)
 	events = m.cauldronContact(w, scan, events)
 	events = m.douseStep(w, events)
-	// Freeze runs after the fire and lava that clear it: vanilla's freeze
-	// bite lands after applyEffectsFromBlocks.
 	events = m.freezeStep(w, scan, events)
 	arrows := m.ArrowCount
 	rules.StuckStep(&arrows, &m.removeArrowTime)
 	m.SetMetadataArrowCount(arrows)
-	// These bites land ahead of vanilla's tickDeath, so a body they kill
-	// counts from this tick rather than the next.
 	diedInBaseTick = m.Dead
-	// Effects tick here, after tickDeath as in baseTick, so a body an effect
-	// kills counts as a baseTick death with its corpse from the next tick.
-	// vanilla: LivingEntity.baseTick
 	events = m.effectsStep(events)
-	// Wither rose after the effects tick (aiStep's applyEffectsFromBlocks
-	// follows baseTick's tickEffects), so its first bite falls a tick after
-	// stepping in.
-	// vanilla: WitherRoseBlock.entityInside
 	events = m.witherRoseContact(w, scan, events)
 	events = m.eyeblossomContact(w, scan, events)
 	events = m.cropContact(w, scan, events)
 	events = m.packLocatedStep(events)
 
-	// The lead runs at the end of baseTick, before goals and walk, so its
-	// stretch adds to this tick's travel.
-	// vanilla: Leashable.tickLeash
+	// Apply leash stretch before goals and travel so it moves the mob this tick.
 	events = m.leashStep(w, players, events)
 	events = m.reinforcementStep(w, events)
 	events = m.queuedStep(events)
 	return events, diedInBaseTick
 }
 
-// queuedStep hands over the events queued since the last step.
 func (m *Mob) queuedStep(events []MobEvent) []MobEvent {
 	events = append(events, m.queued...)
 	m.queued = nil

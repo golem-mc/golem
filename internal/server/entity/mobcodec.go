@@ -182,9 +182,6 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 		c.flag("IsImmuneToZombification", &m.barter.Immune, 0)
 		mobInteger(&c, "TimeInOverworld", &m.barter.inOverworld, mobDefaultZero)
 		if m.Type == TypePiglin {
-			if !load {
-				c.set("IsBaby", boolTag(m.IsBaby()))
-			}
 			c.flag("CannotHunt", &m.barter.CannotHunt, 0)
 		}
 		m.piglinBrainFields(c.output(), load)
@@ -288,7 +285,7 @@ func (m *Mob) ageFields(c mobCodec, w World) {
 			func(v nbt.Byte) { m.SetBaby(v != 0) })
 		mobTag(&c, "CanBreakDoors", func() nbt.Byte { return boolTag(m.CanBreakDoors) },
 			func(v nbt.Byte) { m.CanBreakDoors = v != 0 })
-	} else if m.Type == TypeZoglin {
+	} else if m.Type == TypeZoglin || m.Type == TypePiglin {
 		mobTag(&c, "IsBaby", func() nbt.Byte { return boolTag(m.IsBaby()) },
 			func(v nbt.Byte) { m.SetBaby(v != 0) })
 	} else if savesAge(m.Type) {
@@ -327,9 +324,9 @@ func (m *Mob) creeperFields(c mobCodec) {
 		if nbt.BoolField(c.tag, "ignited") {
 			m.Ignite()
 		}
-		return
+	} else {
+		c.set("ignited", boolTag(m.Ignited))
 	}
-	c.set("ignited", boolTag(m.Ignited))
 	mobShortValue(&c, "Fuse", &m.MaxSwell)
 	mobByteValue(&c, "ExplosionRadius", &m.ExplosionRadius)
 }

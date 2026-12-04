@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The enderman's behaviour as unit tests against the plain test world.
-
-// wideFloor lays a stone slab under y=64 wide enough for the teleports'
-// thirty-two block reach.
 func wideFloor(w testWorld, t testing.TB) {
 	stone := defaultState(t, "minecraft:stone")
 	for x := int32(-40); x <= 40; x++ {
@@ -24,7 +20,6 @@ func wideFloor(w testWorld, t testing.TB) {
 
 func newEnderman() *Mob { return NewMob(TypeEnderman, 1, 0.5, 64, 0.5, 2) }
 
-// gazeAt turns the player to look straight at the enderman's eyes.
 func gazeAt(p *Player, m *Mob) {
 	dx, dy, dz := m.X-p.X, m.Y+m.eyeHeight()-playerEye(p), m.Z-p.Z
 	p.Yaw = math.Atan2(-dx, dz) * 180 / math.Pi
@@ -37,8 +32,6 @@ func starer(m *Mob, dist float64) Player {
 	return p
 }
 
-// tickFor ticks the mob until stop answers true or the ticks run out, and
-// reports the tick it stopped on (or -1).
 func tickFor(m *Mob, w testWorld, players []Player, ticks int, stop func(events []MobEvent) bool) int {
 	for i := range ticks {
 		if stop(m.Tick(w, players)) {
@@ -48,8 +41,7 @@ func tickFor(m *Mob, w testWorld, players []Player, ticks int, stop func(events 
 	return -1
 }
 
-// tickStaring is tickFor with the player re-aiming at the enderman's eyes
-// before every tick, so a stroll does not spoil the gaze.
+// Re-aim every tick so a stroll cannot break the player's gaze.
 func tickStaring(m *Mob, w testWorld, p Player, ticks int, stop func(events []MobEvent) bool) int {
 	for i := range ticks {
 		gazeAt(&p, m)
@@ -94,7 +86,6 @@ func TestACarvedPumpkinMakesAGazeHarmless(t *testing.T) {
 	if tickStaring(m, w, p, 200, func([]MobEvent) bool { return m.TargetID != 0 }) >= 0 {
 		t.Fatal("a player in a carved pumpkin provoked the enderman by staring")
 	}
-	// The same gaze without it does.
 	p.Worn[wornHead] = protocol.ItemStack{}
 	if tickStaring(m, w, p, 60, func([]MobEvent) bool { return m.TargetID != 0 }) < 0 {
 		t.Fatal("the control stare without the pumpkin never provoked the enderman")
@@ -111,8 +102,7 @@ func TestAStaredAtEndermanStandsStill(t *testing.T) {
 	for range 40 {
 		gazeAt(&p, m)
 		m.Tick(w, []Player{p})
-		// Out of the 16-block blink range, so it stays put, as it also
-		// does not walk.
+		// Start outside the blink range to keep the mob stationary.
 		if p.X-m.X < 4 {
 			t.Fatalf("the enderman closed on a staring target to %v", m.X)
 		}
@@ -120,7 +110,6 @@ func TestAStaredAtEndermanStandsStill(t *testing.T) {
 	if math.Abs(m.X-startX) > 0.01 {
 		t.Errorf("a stared-at enderman moved from %v to %v", startX, m.X)
 	}
-	// Looking away frees it.
 	p.Pitch = -80
 	tickFor(m, w, []Player{p}, 60, func([]MobEvent) bool { return m.X > startX+0.5 })
 	if m.X <= startX+0.5 {
@@ -136,8 +125,6 @@ func TestAnEndermanBlinksTowardsAFarTargetThatLooksAway(t *testing.T) {
 	if tickStaring(m, w, p, 60, func([]MobEvent) bool { return m.TargetID == 7 }) < 0 {
 		t.Fatal("a stare from 25 blocks never became a target")
 	}
-	// Looking at the sky is no stare; thirty ticks later the enderman jumps
-	// sixteen blocks closer.
 	p.Pitch = -90
 	before := Dist2(m.X, m.Y, m.Z, p.X, p.Y, p.Z)
 	var after float64
@@ -224,7 +211,6 @@ func TestAnEndermanTeleportsFromEveryProjectile(t *testing.T) {
 		}
 	}
 
-	// Llama spit is not in #minecraft:is_projectile, so it lands and does not teleport.
 	m := newEnderman()
 	m.Tick(w, nil)
 	x, z := m.X, m.Z
@@ -271,7 +257,6 @@ func TestAnEndermanInRainIsHurt(t *testing.T) {
 		t.Fatal("rain landing on the enderman did not hurt it")
 	}
 
-	// A roof keeps the rain off.
 	w.set(0, 70, 0, defaultState(t, "minecraft:stone"))
 	dry := newEnderman()
 	dry.Tick(w, nil)
@@ -312,8 +297,6 @@ func TestAnEndermanDropsAnEnderPearl(t *testing.T) {
 	}
 }
 
-// floorWith lays a wide stone floor under y=64 and fills y=64 with body
-// across it when body is non-zero; floor replaces the stone when non-zero.
 func floorWith(t *testing.T, floor, body uint16) testWorld {
 	w := newTestWorld()
 	wideFloor(w, t)
@@ -330,9 +313,6 @@ func floorWith(t *testing.T, floor, body uint16) testWorld {
 	return w
 }
 
-// An enderman never lands on a floor, or with its body in a block, of
-// #enderman_does_not_teleport_to; a plain stone floor takes it.
-// vanilla: EnderMan.teleport, LivingEntity.checkPositionAndTeleport
 func TestAnEndermanAvoidsItsDoesNotTeleportToBlocks(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
@@ -368,7 +348,6 @@ func TestAnEndermanAvoidsItsDoesNotTeleportToBlocks(t *testing.T) {
 	}
 }
 
-// clampedWorld holds a random teleport inside x and z of [-3, 3).
 type clampedWorld struct{ testWorld }
 
 func (clampedWorld) ClampToBorder(x, z float64) (float64, float64) {

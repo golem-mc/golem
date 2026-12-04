@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// slab raises a wall of stone across x = 5 from y = 60 to y = 70 over z in
-// [z0, z1], so a flight round it has to go through the gap left.
 func slab(t *testing.T, w testWorld, z0, z1 int32) {
 	t.Helper()
 	stone := defaultState(t, "minecraft:stone")

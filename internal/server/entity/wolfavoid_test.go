@@ -4,7 +4,6 @@ import (
 	"testing"
 )
 
-// vanilla: Wolf.registerGoals, Wolf.WolfAvoidEntityGoal
 func TestWolfLlamaAvoidanceSelectsAndClearsTarget(t *testing.T) {
 	w := newTestWorld()
 	floor(w, -32, -32, 32, 32, 63, defaultState(t, "minecraft:stone"))
@@ -25,7 +24,6 @@ func TestWolfLlamaAvoidanceSelectsAndClearsTarget(t *testing.T) {
 		if !started {
 			t.Fatalf("no escape planned from %s", kind)
 		}
-		// The selector stops the previous mover between CanStart and Start.
 		(&meleeAttackGoal{m: wolf}).Stop(view)
 		wolf.TargetID = 7
 		g.Start(view)

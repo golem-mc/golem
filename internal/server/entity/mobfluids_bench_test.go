@@ -2,8 +2,6 @@ package entity
 
 import "testing"
 
-// BenchmarkMobTravelInWater measures horizontal drag and collision movement
-// for the default and overridden water slowdowns.
 func BenchmarkMobTravelInWater(b *testing.B) {
 	for _, kind := range []MobType{TypeCow, TypePolarBear, TypeSkeletonHorse} {
 		b.Run(kind.Name(), func(b *testing.B) {

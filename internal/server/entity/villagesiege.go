@@ -7,26 +7,20 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// SiegeWorld is the overworld as the village siege reads it.
 type SiegeWorld interface {
 	SpawnWorld
 	IsVillage(x, y, z int32) bool
 	VillageSiegeTime() bool
 }
 
-// VillageSiege holds the unsaved state of one night's siege.
-// vanilla: VillageSiege
 type VillageSiege struct {
 	tonight, setup   bool
 	remaining, delay int
 	center           Waypoint
 }
 
-// ForceTonight forces the night's roll for a held server test.
 func (s *VillageSiege) ForceTonight() { *s = VillageSiege{tonight: true} }
 
-// Tick attempts up to twenty zombies, with two countdown ticks between attempts.
-// vanilla: VillageSiege.tick
 func (s *VillageSiege) Tick(w SiegeWorld, rng *rand.Rand, enemies bool, players []SpawnPlayer, spawn func(SpawnRequest)) {
 	if w.BrightOutside() || !enemies {
 		s.tonight, s.setup = false, false
@@ -59,7 +53,6 @@ func (s *VillageSiege) Tick(w SiegeWorld, rng *rand.Rand, enemies bool, players 
 	s.remaining--
 }
 
-// vanilla: VillageSiege.tryToSetupSiege
 func (s *VillageSiege) trySetup(w SiegeWorld, rng *rand.Rand, players []SpawnPlayer) bool {
 	for _, p := range players {
 		at := Waypoint{int32(math.Floor(p.X)), int32(math.Floor(p.Y)), int32(math.Floor(p.Z))}
@@ -74,13 +67,11 @@ func (s *VillageSiege) trySetup(w SiegeWorld, rng *rand.Rand, players []SpawnPla
 				break
 			}
 		}
-		// The first eligible player consumes setup even if every position failed.
 		return true
 	}
 	return false
 }
 
-// vanilla: VillageSiege.findRandomSpawnPos, Monster.checkMonsterSpawnRules (EVENT)
 func (s *VillageSiege) findSpawn(w SiegeWorld, rng *rand.Rand) (Waypoint, bool) {
 	for range 10 {
 		x, z := s.center.X+int32(rng.Intn(16)-8), s.center.Z+int32(rng.Intn(16)-8)

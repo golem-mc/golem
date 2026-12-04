@@ -4,10 +4,6 @@ import (
 	"testing"
 )
 
-// TestADroppedLeadCarriesTheMobsPlaceOfTheDrop checks that the lead is laid
-// where the mob stood when it came off, not where the rest of the tick moved
-// the body to.
-// vanilla: Leashable.tickLeash
 func TestADroppedLeadCarriesTheMobsPlaceOfTheDrop(t *testing.T) {
 	w, _ := pool(t)
 	cow := aimless(NewMob(TypeCow, 1, 0.5, 90, 0.5, 1))
@@ -33,8 +29,6 @@ func TestADroppedLeadCarriesTheMobsPlaceOfTheDrop(t *testing.T) {
 	}
 }
 
-// homeCowWithALead is a cow with its home around (0, 64, 0) and its lead
-// held by entity 2.
 func homeCowWithALead() *Mob {
 	cow := NewMob(TypeCow, 1, 0.5, 68, 0.5, 1)
 	cow.RestrictTo(0, 64, 0, 4)
@@ -51,9 +45,6 @@ func aLeashedCowAt(z float64) (*Mob, *LeashHolder) {
 	return cow, h
 }
 
-// TestALeashedMobWalksAfterItsHolder checks the walk toward the holder and
-// the home a lead sets.
-// vanilla: PathfinderMob.whenLeashedTo, PathfinderMob.closeRangeLeashBehaviour
 func TestALeashedMobWalksAfterItsHolder(t *testing.T) {
 	w := newTestWorld()
 	floor64(w, t)

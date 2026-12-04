@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestWaterAmbientCategoryNumbers pins the category's cap, despawn distance
-// and the fish's cluster sizes.
-// vanilla: MobCategory.WATER_AMBIENT, AbstractFish.getMaxSpawnClusterSize
 func TestWaterAmbientCategoryNumbers(t *testing.T) {
 	if registry.MobCategoryWaterAmbient.Max() != 20 {
 		t.Errorf("the cap is %d, want 20", registry.MobCategoryWaterAmbient.Max())
@@ -32,8 +29,6 @@ func TestWaterAmbientCategoryNumbers(t *testing.T) {
 	}
 }
 
-// oceanAround is a flat ocean of water from y 55 to 63 over the 81 by 81
-// columns around the origin, a stone bed under it.
 func oceanAround(t *testing.T) spawnTestWorld {
 	t.Helper()
 	w := newSpawnTestWorld()
@@ -50,10 +45,6 @@ func oceanAround(t *testing.T) spawnTestWorld {
 	return w
 }
 
-// TestAColdOceanSpawnsSalmonAndCod: the cold ocean's water-ambient list holds
-// cod and salmon at equal weight, so over many seeds both appear, in packs
-// within each one's own size.
-// vanilla: OverworldBiomes.coldOcean, AbstractFish.getMaxSpawnClusterSize
 func TestAColdOceanSpawnsSalmonAndCod(t *testing.T) {
 	w := oceanAround(t)
 	w.biomeName = "minecraft:cold_ocean"

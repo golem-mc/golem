@@ -2,9 +2,6 @@ package entity
 
 import "testing"
 
-// TestMagmaCubeKickNeedsLavaBranch: a cube overlapping water and lava takes
-// the water jump, which neither kicks nor flags a movement sync.
-// vanilla: LivingEntity.jumpInLiquid, MagmaCube.jumpInLiquid
 func TestMagmaCubeKickNeedsLavaBranch(t *testing.T) {
 	w := newTestWorld()
 	m := NewMob(TypeMagmaCube, 1, 0, 64, 0, 1)

@@ -9,24 +9,16 @@ import (
 )
 
 const (
-	// wolfRepairFraction is the 0.125 of the maximum damage one scute mends.
 	wolfRepairFraction = 0.125
-	// wolfWhineHealth is the health below which a tame wolf whines.
-	wolfWhineHealth = 20
+	wolfWhineHealth    = 20
 )
 
-// The wolf armor's crack thresholds, as fractions of durability left.
-// vanilla: Crackiness.WOLF_ARMOR
 var wolfCrackFractions = [3]float32{0.95, 0.69, 0.32}
 
-// WearsWolfArmor reports whether the body slot holds a wolf armor.
 func (m *Mob) WearsWolfArmor() bool {
 	return !m.Body.Empty() && registry.Item(m.Body.ItemID) == registry.ItemWolfArmor
 }
 
-// EquipWolfArmor puts one wolf armor on a grown tame wolf of the player's
-// whose body is bare, and reports whether it did.
-// vanilla: Wolf.mobInteract
 func (m *Mob) EquipWolfArmor(stack protocol.ItemStack, owner bool) bool {
 	if registry.Item(stack.ItemID) != registry.ItemWolfArmor || !m.Body.Empty() || !owner || m.IsBaby() {
 		return false
@@ -37,10 +29,6 @@ func (m *Mob) EquipWolfArmor(stack protocol.ItemStack, owner bool) bool {
 	return true
 }
 
-// RepairWolfArmor spends a scute on a sitting wolf's armour, removing an
-// eighth of max damage. It reports whether the item was a valid repair for
-// damaged armour.
-// vanilla: Wolf.mobInteract
 func (m *Mob) RepairWolfArmor(item int32, owner bool) bool {
 	if !m.Tamable.SittingPose || !m.WearsWolfArmor() || !owner || m.Body.Damage <= 0 ||
 		!registry.StackRepairs(m.Body, item) {
@@ -53,7 +41,6 @@ func (m *Mob) RepairWolfArmor(item int32, owner bool) bool {
 	return true
 }
 
-// armorCrackLevel is Crackiness.byDamage: 0 for none up to 3 for high.
 func armorCrackLevel(s protocol.ItemStack) int {
 	limit := registry.StackMaxDamage(s)
 	if s.Empty() || limit <= 0 {
@@ -71,10 +58,6 @@ func armorCrackLevel(s protocol.ItemStack) int {
 	return 0
 }
 
-// wolfArmorTakes is Wolf.actuallyHurt: body armour soaks a whole blow,
-// wearing by the damage rounded up, unless the type bypasses it. It reports
-// whether the armour took the blow (health unchanged).
-// vanilla: Wolf.canArmorAbsorb, actuallyHurt
 func (m *Mob) wolfArmorTakes(amount float64, damageType registry.DamageType) bool {
 	if m.Type != TypeWolf || !m.WearsWolfArmor() || damageType.InTag(registry.DamageTypeTagIDBypassesWolfArmor) {
 		return false
@@ -87,7 +70,6 @@ func (m *Mob) wolfArmorTakes(amount float64, damageType registry.DamageType) boo
 	return true
 }
 
-// wolfArmorStep turns the crack and the break a blow left into their events.
 func (m *Mob) wolfArmorStep(events []MobEvent) []MobEvent {
 	if m.armorCracked {
 		events = append(events, MobEvent{Mob: m, Kind: MobWolfArmorCracked})
@@ -99,9 +81,6 @@ func (m *Mob) wolfArmorStep(events []MobEvent) []MobEvent {
 	return events
 }
 
-// wolfSounds is the set the wolf speaks; armor that takes the blow answers
-// a hurt with its own sound.
-// vanilla: Wolf.getHurtSound, getDeathSound
 func (m *Mob) wolfSounds() MobSounds {
 	p := m.variantSounds()
 	s := MobSounds{Ambient: p.Ambient, Hurt: p.Hurt, Death: p.Death, Step: p.Step}
@@ -111,9 +90,6 @@ func (m *Mob) wolfSounds() MobSounds {
 	return s
 }
 
-// wolfAmbient picks the idle sound: a growl when angry, else a third of the
-// time a whine (a hurt tame wolf) or a pant, else the plain ambient.
-// vanilla: Wolf.getAmbientSound
 func (m *Mob) wolfAmbient() registry.Sound {
 	p := m.variantSounds()
 	if m.Angry() {
@@ -128,10 +104,6 @@ func (m *Mob) wolfAmbient() registry.Sound {
 	return p.Ambient
 }
 
-// begGoal is BegGoal: while a player within eight blocks holds a bone or
-// wolf food, the wolf tilts its head and watches them for two to four
-// seconds.
-// vanilla: BegGoal
 type begGoal struct {
 	m        *Mob
 	player   int32

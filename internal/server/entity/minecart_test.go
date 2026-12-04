@@ -7,14 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The cart simulation as ordinary unit tests, driving the step over a
-// world that is nothing but the blocks each case sets. The black-box
-// tests in internal/server/minecart_test.go remain the proof of the whole life of
-// a cart — the laying, the boarding, the breaking — and these are the
-// cheapest possible checks of the rail ride itself.
-
-// cartState finds one block state by its name and properties, the state
-// the test's rails are laid as.
 func cartState(t *testing.T, name string, props map[string]string) uint16 {
 	t.Helper()
 	state, ok := registry.FindState(name, props)
@@ -24,8 +16,6 @@ func cartState(t *testing.T, name string, props map[string]string) uint16 {
 	return state
 }
 
-// cartGround lays the stone the test's line stands on and the rails over
-// it, east-west along z=0, from west to east inclusive.
 func cartGround(t *testing.T, w testWorld, west, east, y int32) {
 	t.Helper()
 	for x := west; x <= east; x++ {
@@ -35,7 +25,6 @@ func cartGround(t *testing.T, w testWorld, west, east, y int32) {
 	}
 }
 
-// trackOf runs a cart n ticks and returns its x, y, z.
 func trackOf(m *Minecart, w World, n int) (x, y, z float64) {
 	for range n {
 		m.Step(w, false)
@@ -43,17 +32,10 @@ func trackOf(m *Minecart, w World, n int) (x, y, z float64) {
 	return m.X, m.Y, m.Z
 }
 
-// TestALitPoweredRailShovesARestingCartAlongTheLine: a cart standing at
-// rest on a lit powered rail with stone holding its west end is shoved
-// off eastward a tick's start, the boost carries it up the line, and the
-// siding's own friction brings it to a stand somewhere along the rails.
-// vanilla: OldMinecartBehavior.moveAlongTrack's power half
 func TestALitPoweredRailShovesARestingCartAlongTheLine(t *testing.T) {
 	t.Parallel()
 	w := newTestWorld()
 	cartGround(t, w, 1, 20, 64)
-	// The stone that ends the line behind the lit rail, the conductor the
-	// rest-launch shoves the cart away from.
 	w.set(0, 63, 0, cartState(t, "minecraft:stone", nil))
 	w.set(0, 64, 0, cartState(t, "minecraft:stone", nil))
 	w.set(1, 64, 0, cartState(t, "minecraft:powered_rail",
@@ -71,8 +53,6 @@ func TestALitPoweredRailShovesARestingCartAlongTheLine(t *testing.T) {
 		t.Errorf("the cart rides at z=%v, want pinned to the line's z=0.5", z)
 	}
 
-	// Two hundred ticks: eastward along the whole run, and stopped
-	// somewhere on it by the empty cart's friction.
 	x2, _, _ := trackOf(m, w, 200)
 	if x2 <= x {
 		t.Errorf("the cart ran to x=%v, want further east than the first step's %v", x2, x)
@@ -85,16 +65,10 @@ func TestALitPoweredRailShovesARestingCartAlongTheLine(t *testing.T) {
 	}
 }
 
-// TestACartClimbsAnAscendingRailToTheRaisedLine: a cart with its head of
-// steam reaches a slope and rides it up, its height rising the whole cell
-// to the raised line's own plane, where it carries on east at the height
-// the high rails keep.
-// vanilla: OldMinecartBehavior.moveAlongTrack's ascending half
 func TestACartClimbsAnAscendingRailToTheRaisedLine(t *testing.T) {
 	t.Parallel()
 	w := newTestWorld()
 	cartGround(t, w, 0, 4, 64)
-	// The slope at x=5 climbing east, the raised line from x=6 on.
 	w.set(5, 63, 0, cartState(t, "minecraft:stone", nil))
 	w.set(5, 64, 0, cartState(t, "minecraft:rail",
 		map[string]string{"shape": "ascending_east"}))
@@ -116,16 +90,10 @@ func TestACartClimbsAnAscendingRailToTheRaisedLine(t *testing.T) {
 	}
 }
 
-// TestACartRunOffTheLineDerailsOntoTheGroundAndStops: the end of the
-// rails drops the cart onto the ground, where the derailed half-spends
-// every tick brings it to a stand beside the line.
-// vanilla: AbstractMinecart.comeOffTrack
 func TestACartRunOffTheLineDerailsOntoTheGroundAndStops(t *testing.T) {
 	t.Parallel()
 	w := newTestWorld()
 	cartGround(t, w, 0, 2, 64)
-	// The ground the derail lands on, past the line's end: stone
-	// without its rails.
 	for x := int32(3); x <= 8; x++ {
 		w.set(x, 63, 0, cartState(t, "minecraft:stone", nil))
 	}
@@ -145,11 +113,6 @@ func TestACartRunOffTheLineDerailsOntoTheGroundAndStops(t *testing.T) {
 	}
 }
 
-// TestACartIsPushedFromABodyAndTradesMotionWithAFurnaceCart: a body half a
-// block west pushes the cart east by 0.05 and takes a quarter of that west;
-// a furnace cart running into a plain one along its line keeps 0.95 of its
-// motion and hands it on, and one across the line moves nothing.
-// vanilla: AbstractMinecart.push, AbstractMinecart.pushOtherMinecart
 func TestACartIsPushedFromABodyAndTradesMotionWithAFurnaceCart(t *testing.T) {
 	const share = float64(float32(0.1)) * 0.5
 	m := NewMinecart(1, 0, 64, 0)

@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkMobsTickFenceTiedCatRelaxing ticks a cat between a sleeping
-// owner and its leash knot for the first half of a sleep.
 func BenchmarkMobsTickFenceTiedCatRelaxing(b *testing.B) {
 	w := seatWorld{newTestWorld()}
 	floor(w.testWorld, -4, -4, 12, 12, 63, defaultState(b, "minecraft:stone"))

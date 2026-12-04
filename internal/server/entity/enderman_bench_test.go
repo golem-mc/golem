@@ -6,14 +6,11 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// BenchmarkEndermanProjectileGate measures mob hits passing through the
-// projectile damage gate for ordinary mobs and endermen.
 func BenchmarkEndermanProjectileGate(b *testing.B) {
 	w := newTestWorld()
 	wideFloor(w, b)
 	shooter := HurtSource{ID: 5, Living: true}
 	player := HurtSource{ID: 5, Living: true, Player: true}
-	// Warm up one-time registry/tag tables before timing.
 	warm := newEnderman()
 	warm.Tick(w, nil)
 	warm.HurtByProjectile(6, rules.DamageTypeFireball, 1, 0, shooter, nil)

@@ -136,7 +136,6 @@ func TestFedDolphinApproachesTreasureAndClearsFishWhenStuck(t *testing.T) {
 	trapped := NewMob(TypeDolphin, 2, 0.5, 62, 0.5, 42)
 	trapped.FeedDolphin()
 	trapped.SetDolphinTreasure(40, 0, true)
-	// No legal random step through this solid enclosure.
 	solid := newTestWorld()
 	for y := int32(55); y < 70; y++ {
 		floor(solid, -20, -20, 20, 20, y, registry.BlockStone.DefaultState())

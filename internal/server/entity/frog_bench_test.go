@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// BenchmarkFrogTongues steps sixteen frogs with nearby small cubes.
 func BenchmarkFrogTongues(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -40, -40, 40, 40, 63, defaultState(b, "minecraft:stone"))
@@ -28,7 +27,6 @@ func BenchmarkFrogTongues(b *testing.B) {
 	}
 }
 
-// BenchmarkFrogBreeding ticks courting frogs beside water and follows laying activity.
 func BenchmarkFrogBreeding(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -8, -8, 8, 8, 63, defaultState(b, "minecraft:stone"))
@@ -49,9 +47,6 @@ func BenchmarkFrogBreeding(b *testing.B) {
 	}
 }
 
-// BenchmarkFrogsSwimming steps sixteen frogs in a 9-deep pool sunk in a
-// stone plain, put back on its floor with full air every 200 ticks so the
-// swim and the land search keep running and none drowns.
 func BenchmarkFrogsSwimming(b *testing.B) {
 	w := newTestWorld()
 	stone, water := defaultState(b, "minecraft:stone"), defaultState(b, "minecraft:water")

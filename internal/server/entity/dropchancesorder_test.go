@@ -2,8 +2,6 @@ package entity
 
 import "testing"
 
-// Native HashMap populations recorded by tools/java/DropChancesOrder.java (26.3).
-// Both keep all eight slots until filterDefaultValues removes the defaults.
 func TestDropChancesMapPopulation(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

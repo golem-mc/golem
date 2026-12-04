@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// huntWorld is a nether floor with the given piglins and hoglins on it, the
-// mobs at x = 0.5 + 2i.
 func huntWorld(t *testing.T, piglins, hoglins int) (testWorld, []*Mob, []*Mob) {
 	t.Helper()
 	w := newTestWorld()

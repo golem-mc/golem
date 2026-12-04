@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// vanilla: TamableAnimal.readAdditionalSaveData, AbstractHorse.readAdditionalSaveData
 func TestAnimalsLoadOwnerUUIDStrings(t *testing.T) {
 	t.Parallel()
 	owner := uuid.MustParse("f3d28cb0-7225-3cb1-baeb-2dadd2be89ae")
@@ -36,10 +35,6 @@ func TestAnimalsLoadOwnerUUIDStrings(t *testing.T) {
 	}
 }
 
-// TestEveryKindReadsBackWhatItSaved: once a body's save has been loaded onto
-// a fresh body of the kind (which settles what a load caps or marks, such as
-// a cube's health and a villager's finalized data), loading and saving again
-// changes nothing.
 func TestEveryKindReadsBackWhatItSaved(t *testing.T) {
 	t.Parallel()
 	now := func() int64 { return 1000 }
@@ -74,8 +69,6 @@ func TestEveryKindReadsBackWhatItSaved(t *testing.T) {
 	}
 }
 
-// TestASavedMobKeepsItsKindsFields spot-checks a few kinds' own fields
-// through a save and a load.
 func TestASavedMobKeepsItsKindsFields(t *testing.T) {
 	t.Parallel()
 	now := func() int64 { return 500 }
@@ -172,9 +165,6 @@ func TestGenericEquipmentSurvivesASave(t *testing.T) {
 	}
 }
 
-// TestATameWolfKeepsAnEditedMaxHealthBase checks that a tame wolf's saved
-// max_health base other than 40 is an edit: it wakes the map, caps the
-// health and is saved again.
 func TestATameWolfKeepsAnEditedMaxHealthBase(t *testing.T) {
 	t.Parallel()
 	now := func() int64 { return 0 }
@@ -195,7 +185,6 @@ func TestATameWolfKeepsAnEditedMaxHealthBase(t *testing.T) {
 	if wolf.Attributes() == nil {
 		t.Fatal("edited base woke no map")
 	}
-	// The server's save writes the map over the list.
 	list, _ := nbt.Get[nbt.List](again, "attributes")
 	if out := wolf.Attributes().Save(&list); out != nil {
 		list = *out

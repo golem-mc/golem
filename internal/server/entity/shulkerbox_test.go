@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// openShell asks for a fully open shell and steps the box n ticks.
 func openShell(m *Mob, w testWorld, others []*Mob, n int) {
 	m.shulker.peek = shulkerOpenPeek
 	tv := tickView{w: w, others: others}
@@ -41,10 +40,6 @@ func TestAScaledShulkerBoxFollowsItsAttachFace(t *testing.T) {
 	}
 }
 
-// TestAShulkerBoxGrowsTowardItsOpeningAsTheShellOpens: the box reaches out
-// of the face the shulker holds by the physical peek of the opening, which
-// climbs 0.05 a tick, and is the plain unit box while shut.
-// vanilla: Shulker.makeBoundingBox, getPhysicalPeek, updatePeekAmount
 func TestAShulkerBoxGrowsTowardItsOpeningAsTheShellOpens(t *testing.T) {
 	w := shulkerFloor(t)
 	m := NewMob(TypeShulker, 1, 0.5, 64, 0.5, 3)
@@ -63,9 +58,6 @@ func TestAShulkerBoxGrowsTowardItsOpeningAsTheShellOpens(t *testing.T) {
 	}
 }
 
-// TestAnOpeningShellPushesTheMobInItsWay: a mob standing in the cell the
-// shell opens into is lifted, one beside it is left alone.
-// vanilla: Shulker.onPeekAmountChange
 func TestAnOpeningShellPushesTheMobInItsWay(t *testing.T) {
 	w := shulkerFloor(t)
 	m := NewMob(TypeShulker, 1, 0.5, 64, 0.5, 3)
@@ -80,7 +72,6 @@ func TestAnOpeningShellPushesTheMobInItsWay(t *testing.T) {
 	}
 }
 
-// hullWorld is a test world whose bodies are the given hulls, in order.
 type hullWorld struct {
 	testWorld
 	hulls []AABB
@@ -88,16 +79,9 @@ type hullWorld struct {
 
 func (h hullWorld) BodyBoxes(AABB) []AABB { return h.hulls }
 
-// TestAStepUpObstacleFollowsTheNearestHull: a tall far hull met before a low
-// near one (a parked body ahead of a live shell, or the reverse) does not
-// keep its top as the step-up obstacle once the near hull tightens the
-// clamp, in either direction.
-// vanilla: Entity.collide, Shapes.collide
 func TestAStepUpObstacleFollowsTheNearestHull(t *testing.T) {
 	pig := AABB{0, 63.6, 0, 0.6, 64.4, 0.6}
 	for _, dir := range []float64{1, -1} {
-		// near is 0.1 away on the move's axis with top 64; far is 0.5 away
-		// with top 66.
 		near := AABB{0.7, 63, 0, 1.7, 64, 1}
 		far := AABB{1.1, 63, 0, 2.1, 66, 1}
 		mover := pig
@@ -116,9 +100,6 @@ func TestAStepUpObstacleFollowsTheNearestHull(t *testing.T) {
 	}
 }
 
-// TestAShulkerKeepsItsColourInItsFile: Color is the dye id, 16 for none, and
-// anything past 15 reads as undyed.
-// vanilla: Shulker.readAdditionalSaveData, addAdditionalSaveData
 func TestAShulkerKeepsItsColourInItsFile(t *testing.T) {
 	m := NewMob(TypeShulker, 1, 0.5, 64, 0.5, 3)
 	saved := nbt.Compound{}
@@ -139,21 +120,18 @@ func TestAShulkerKeepsItsColourInItsFile(t *testing.T) {
 	if m.ShulkerColor() != 16 {
 		t.Errorf("a missing Color loaded as %d, want 16", m.ShulkerColor())
 	}
-	// A byte past 15 is kept in the file and on the wire but dyes no copy.
 	m.shulkerFields(nbt.Compound{"Color": nbt.Byte(20)}, true)
 	saved = nbt.Compound{}
 	m.shulkerFields(saved, false)
 	if got, _ := nbt.ByteValue(saved["Color"]); got != 20 || m.ShulkerColor() != 20 || m.dyeColor() != 16 {
 		t.Errorf("Color 20 kept as %d (wire %d, copy %d), want 20, 20, 16", got, m.ShulkerColor(), m.dyeColor())
 	}
-	// A negative byte reads as the first colour, white.
 	m.shulkerFields(nbt.Compound{"Color": nbt.Byte(-3)}, true)
 	if m.ShulkerColor() != 253 || m.dyeColor() != 0 {
 		t.Errorf("Color -3 kept as wire %d, copy %d, want 253, 0", m.ShulkerColor(), m.dyeColor())
 	}
 }
 
-// vanilla: Shulker.setRawPeekAmount, LivingEntity.addAdditionalSaveData
 func TestShulkerCoveredArmorSurvivesSaveAndReload(t *testing.T) {
 	t.Parallel()
 	for _, mapped := range []bool{false, true} {
@@ -198,7 +176,7 @@ func TestShulkerCoveredArmorSurvivesSaveAndReload(t *testing.T) {
 			// Peek alone could otherwise hide a missing saved modifier.
 			attrs := back.BuildAttributes(saved["attributes"].(nbt.List))
 			if mapped {
-				want += 7 // command base and the unrelated permanent modifier
+				want += 7
 			}
 			if armor := attrs.Value(registry.AttributeArmor); armor != want {
 				t.Errorf("mapped %v, covered %v: saved armor attribute = %v, want %v", mapped, covered, armor, want)
@@ -207,9 +185,6 @@ func TestShulkerCoveredArmorSurvivesSaveAndReload(t *testing.T) {
 	}
 }
 
-// TestAShellShoveRefilesTheMobInThePushGrid: the next shell queries the grid,
-// so a mob a shell moved is filed at its new box at once.
-// vanilla: Shulker.onPeekAmountChange
 func TestAShellShoveRefilesTheMobInThePushGrid(t *testing.T) {
 	w := shulkerFloor(t)
 	m := NewMob(TypeShulker, 1, 0.5, 64, 0.5, 3)
@@ -228,12 +203,6 @@ func TestAShellShoveRefilesTheMobInThePushGrid(t *testing.T) {
 	}
 }
 
-// TestAShellShoveMeetsLiveHullsInSnapshotOrder: the pig the shell shoves
-// east meets a low half-open hull just ahead and a tall shut one just past
-// it, both within the shove. The grid files the tall one in an earlier cell;
-// met in snapshot order the low one sets the step-up and the pig climbs onto
-// it.
-// vanilla: Shulker.onPeekAmountChange, Entity.collide
 func TestAShellShoveMeetsLiveHullsInSnapshotOrder(t *testing.T) {
 	for _, grid := range []bool{false, true} {
 		w := newTestWorld()
@@ -242,7 +211,6 @@ func TestAShellShoveMeetsLiveHullsInSnapshotOrder(t *testing.T) {
 		low := NewMob(TypeShulker, 3, 2.5, 70, 4.5, 5)
 		low.shulker.face, low.shulker.peekNow = faceEast, 0.1
 		tall := NewMob(TypeShulker, 4, 2.5, 71, 3.5, 6)
-		// Pressed flush against the low hull's opening, short of the tall one.
 		pig := NewMob(TypePig, 2, low.mobBox().minX-0.45-1e-4, 70.7, 4, 4)
 		pig.OnGround = true
 		herd := []*Mob{m, pig, low, tall}
@@ -264,8 +232,6 @@ func TestAShellShoveMeetsLiveHullsInSnapshotOrder(t *testing.T) {
 	}
 }
 
-// TestAnEndermanKeepsItsOwnCollisionView: the view is refiltered for each
-// mover, so the one an enderman retains for hurt teleports is a copy.
 func TestAnEndermanKeepsItsOwnCollisionView(t *testing.T) {
 	b := &Bodies{World: newTestWorld(), Boxes: make([]AABB, 2), Skip: []int32{0}}
 	m := NewMob(TypeEnderman, 1, 0.5, 64, 0.5, 3)
@@ -277,9 +243,6 @@ func TestAnEndermanKeepsItsOwnCollisionView(t *testing.T) {
 	}
 }
 
-// TestAShellsHullQueryIgnoresAFarWideBody: the live-hull query reaches as
-// far as the widest shulker, so a huge mob elsewhere does not widen it to
-// the whole herd.
 func TestAShellsHullQueryIgnoresAFarWideBody(t *testing.T) {
 	seen := func(giant bool) int {
 		herd := []*Mob{NewMob(TypeShulker, 0, 0.5, 64, 0.5, 0)}
@@ -308,8 +271,6 @@ func TestAShellsHullQueryIgnoresAFarWideBody(t *testing.T) {
 	}
 }
 
-// TestAnOpeningShulkerLeavesItsRideChainUnmoved: the shell pushes a free
-// mob but not its own vehicle or another mount of the chain.
 func TestAnOpeningShulkerLeavesItsRideChainUnmoved(t *testing.T) {
 	for _, grid := range []bool{false, true} {
 		w := newTestWorld()

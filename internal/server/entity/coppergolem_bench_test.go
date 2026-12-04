@@ -5,10 +5,6 @@ import (
 	"testing"
 )
 
-// BenchmarkMobsTickCopperGolems steps a herd of three hundred copper golems,
-// a quarter at each weathering stage and every fifth waxed, through a tick:
-// the goals, the weathering timer and the oxidized golems' statue roll, with
-// a turned golem stood back up before the next tick.
 func BenchmarkMobsTickCopperGolems(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -129, -129, 128, 128, 63, defaultState(b, "minecraft:stone"))

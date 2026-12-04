@@ -6,9 +6,6 @@ import (
 	"testing"
 )
 
-// randomPathWorld is a seeded 24x24 area with a floor and a scatter of
-// solid, liquid and damaging blocks, so searches fill the malus table and
-// read many sections.
 func randomPathWorld(t testing.TB, seed int64) testWorld {
 	names := []string{"stone", "water", "lava", "magma_block", "fire", "cactus", "sweet_berry_bush", "oak_fence"}
 	states := make([]uint16, len(names))
@@ -24,8 +21,6 @@ func randomPathWorld(t testing.TB, seed int64) testWorld {
 	return w
 }
 
-// BenchmarkZombieNear is a zombie's search for a goal a few blocks away on
-// open ground, the case where fixed setup costs show.
 func BenchmarkZombieNear(b *testing.B) {
 	stone := defaultState(b, "minecraft:stone")
 	w := newTestWorld()
@@ -40,8 +35,6 @@ func BenchmarkZombieNear(b *testing.B) {
 	}
 }
 
-// BenchmarkZombieDetour is a zombie's follow-range search that finds its
-// target by walking round a wall through a doorway at the far side.
 func BenchmarkZombieDetour(b *testing.B) {
 	stone := defaultState(b, "minecraft:stone")
 	w := newTestWorld()
@@ -53,7 +46,6 @@ func BenchmarkZombieDetour(b *testing.B) {
 	}
 }
 
-// BenchmarkZombieOpen16 is findPath over sixteen blocks of open ground.
 func BenchmarkZombieOpen16(b *testing.B) {
 	stone := defaultState(b, "minecraft:stone")
 	w := newTestWorld()
@@ -84,14 +76,11 @@ func TestPathGeometryMatchesPrimitivesAcrossBoundsAndReuse(t *testing.T) {
 	variants[5].leavesMalus = 0
 	for _, tiny := range []bool{false, true} {
 		s := newPathScratch(tiny)
-		// Reuse the same slots across dense boxes, the map fallback, worlds and
-		// footprints. A wide footprint's leading edge lies outside the node box.
 		for i, r := range []int32{16, 0, 17, 16, 4, 0, 16} {
 			w := randomPathWorld(t, int64(i+1))
 			from := Waypoint{-3 - int32(i), 60, -5 + int32(i)}
 			s.prepare(from, r)
 			for _, f := range variants {
-				// A new search must invalidate even a different footprint in one world.
 				s.reset()
 				s.prepare(from, r)
 				var rw World = w

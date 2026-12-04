@@ -5,11 +5,6 @@ import (
 	"testing"
 )
 
-// BenchmarkMobsTickSquids steps a dimension's herd through a tick: a school
-// of a hundred and fifty squids in a pool, none of them struck, beside three
-// thousand cows on the stone around it. The squid's flee goal asks for its
-// attacker every tick, and the attacker is looked for among the whole herd.
-// The IDs start at one, as the server's do.
 func BenchmarkMobsTickSquids(b *testing.B) {
 	stone := defaultState(b, "minecraft:stone")
 	water := defaultState(b, "minecraft:water")
@@ -29,7 +24,7 @@ func BenchmarkMobsTickSquids(b *testing.B) {
 	for len(mobs) < cap(mobs) {
 		x, z := (rng.Float64()-0.5)*512, (rng.Float64()-0.5)*512
 		if x > -40 && x < 40 && z > -40 && z < 40 {
-			continue // clear of the pool
+			continue
 		}
 		mobs = append(mobs, NewMob(TypeCow, id, x, 64, z, int64(id)))
 		id++
@@ -41,9 +36,6 @@ func BenchmarkMobsTickSquids(b *testing.B) {
 	}
 }
 
-// BenchmarkSquidAttackerUnstruck is the flee goal's attacker lookup for a
-// squid nobody struck, in a herd of three thousand: what every squid of a
-// loaded dimension asks every tick.
 func BenchmarkSquidAttackerUnstruck(b *testing.B) {
 	others := make([]*Mob, 3000)
 	for i := range others {
@@ -59,7 +51,6 @@ func BenchmarkSquidAttackerUnstruck(b *testing.B) {
 	}
 }
 
-// BenchmarkSquidHayLanding measures the tick in which an eleven-block fall lands.
 func BenchmarkSquidHayLanding(b *testing.B) {
 	w := newTestWorld()
 	w.set(0, 63, 0, defaultState(b, "minecraft:hay_block"))

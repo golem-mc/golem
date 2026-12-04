@@ -18,9 +18,6 @@ func TestBucketTagRoundTrips(t *testing.T) {
 	}
 }
 
-// TestFishDespawnBeyondSixtyFourButASquidDoesNot: the water_ambient category
-// despawns at 64 blocks, the water_creature one at 128.
-// vanilla: MobCategory.WATER_AMBIENT
 func TestFishDespawnBeyondSixtyFourButASquidDoesNot(t *testing.T) {
 	w := newTestWorld()
 	floor64(w, t)
