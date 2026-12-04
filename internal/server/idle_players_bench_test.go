@@ -219,7 +219,19 @@ func BenchmarkTickWaypointsIdle(b *testing.B) {
 // BenchmarkTickWaypointsMoving settles the locator bars of a hundred players
 // every one of whom moved 0.2 blocks since the tick before.
 func BenchmarkTickWaypointsMoving(b *testing.B) {
+	benchmarkTickWaypointsMoving(b, true)
+}
+
+func BenchmarkTickWaypointsDisabledMoving(b *testing.B) {
+	benchmarkTickWaypointsMoving(b, false)
+}
+
+func benchmarkTickWaypointsMoving(b *testing.B, locatorBar bool) {
 	s, clients := newIdlePlayersBenchServer(b, idleBenchPlayers)
+	if !locatorBar {
+		s.tickWaypoints()
+		s.world.SetBoolRule(world.RuleLocatorBar, false)
+	}
 	for range 20 {
 		s.tickWaypoints()
 	}
