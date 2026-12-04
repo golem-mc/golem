@@ -9,14 +9,6 @@ const TypeTadpole = registry.EntityTypeTadpole
 
 const tadpoleGrowTicks = 24000
 
-func init() {
-	kinds[TypeTadpole] = sized(TypeTadpole, &kind{
-		water:    true,
-		temptTag: &registry.ItemTagIDFrogFood, temptPace: 1.25, panicPace: 2,
-		sounds: MobSounds{Hurt: registry.SoundEntityTadpoleHurt, Death: registry.SoundEntityTadpoleDeath},
-	})
-}
-
 type tadpoleState struct {
 	age                         int
 	up                          float64

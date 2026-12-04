@@ -42,14 +42,6 @@ type copperGolemState struct {
 	openedAt        Waypoint
 }
 
-func init() {
-	kinds[TypeCopperGolem] = sized(TypeCopperGolem, &kind{
-		pathLength: 48, fireAverse: true,
-		sounds: MobSounds{Hurt: registry.SoundEntityCopperGolemHurt, Death: registry.SoundEntityCopperGolemDeath,
-			Step: registry.SoundEntityCopperGolemStep, StepVolume: 1},
-	})
-}
-
 func copperGolemGoals(m *Mob) []goalEntry {
 	idle := &runOneGoal{m: m, flags: GoalMove, choices: []Goal{
 		&randomStroll{m: m, interval: 1, pace: 1, ignoreIdle: true, pick: func(t *tickView) (Waypoint, bool) { return landRandomPos(t.w, m, 2, 2) }},

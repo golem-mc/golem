@@ -7,17 +7,6 @@ import (
 
 const TypePanda = registry.EntityTypePanda
 
-func init() {
-	kinds[TypePanda] = sized(TypePanda, &kind{
-		fireAverse: true,
-		babyWidth:  float64(float32(1.3) * float32(0.5)), babyHeight: float64(float32(1.25) * float32(0.5)), babyEye: 0.28125,
-		babyable: true,
-		temptTag: &registry.ItemTagIDPandaFood, temptPace: 1, followPace: 1.25, strollPace: 1,
-		sounds:          MobSounds{Ambient: registry.SoundEntityPandaAmbient, Hurt: registry.SoundEntityPandaHurt, Death: registry.SoundEntityPandaDeath, Eat: registry.SoundEntityPandaEat, Step: registry.SoundEntityPandaStep},
-		ambientInterval: 120,
-	})
-}
-
 type PandaGene uint8
 
 const (

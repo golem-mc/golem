@@ -6,17 +6,6 @@ import (
 
 const TypePufferfish = registry.EntityTypePufferfish
 
-func init() {
-	kinds[TypePufferfish] = sized(TypePufferfish, &kind{
-		water: true,
-		sounds: MobSounds{
-			Hurt:  registry.SoundEntityPufferFishHurt,
-			Death: registry.SoundEntityPufferFishDeath,
-		},
-		ambientInterval: 120,
-	})
-}
-
 const (
 	PuffSmall = 0
 	PuffMid   = 1

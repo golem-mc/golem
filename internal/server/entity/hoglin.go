@@ -12,32 +12,6 @@ const (
 	TypeZoglin = registry.EntityTypeZoglin
 )
 
-func init() {
-	kinds[TypeHoglin] = sized(TypeHoglin, &kind{
-		fireAverse: true,
-		babyWidth:  0.75, babyHeight: 0.85, babyEye: 0.625,
-		hostile:  true,
-		temptTag: &registry.ItemTagIDHoglinFood, followPace: 0.6,
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityHoglinAmbient,
-			Hurt:    registry.SoundEntityHoglinHurt,
-			Death:   registry.SoundEntityHoglinDeath,
-			Step:    registry.SoundEntityHoglinStep,
-		},
-		ambientInterval: 120,
-	})
-	kinds[TypeZoglin] = sized(TypeZoglin, &kind{
-		babyWidth: 0.75, babyHeight: 0.85, babyEye: 0.625,
-		hostile: true,
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityZoglinAmbient,
-			Hurt:    registry.SoundEntityZoglinHurt,
-			Death:   registry.SoundEntityZoglinDeath,
-			Step:    registry.SoundEntityZoglinStep,
-		},
-	})
-}
-
 const (
 	hoglinAttack         = 6.0
 	hoglinBabyAttack     = 0.5

@@ -15,30 +15,6 @@ const (
 	TypePiglinBrute = registry.EntityTypePiglinBrute
 )
 
-func init() {
-	kinds[TypePiglin] = sized(TypePiglin, &kind{
-		fireAverse: true,
-		babyWidth:  0.49, babyHeight: 0.98, babyEye: 0.78, babyable: true,
-		hostile: true, livesInPeaceful: true,
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityPiglinAmbient,
-			Hurt:    registry.SoundEntityPiglinHurt,
-			Death:   registry.SoundEntityPiglinDeath,
-			Step:    registry.SoundEntityPiglinStep,
-		},
-	})
-	kinds[TypePiglinBrute] = sized(TypePiglinBrute, &kind{
-		fireAverse: true,
-		hostile:    true,
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityPiglinBruteAmbient,
-			Hurt:    registry.SoundEntityPiglinBruteHurt,
-			Death:   registry.SoundEntityPiglinBruteDeath,
-			Step:    registry.SoundEntityPiglinBruteStep,
-		},
-	})
-}
-
 const (
 	piglinAdmireTicks    = 119
 	piglinWalkRange      = 9

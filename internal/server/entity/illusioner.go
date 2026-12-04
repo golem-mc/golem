@@ -17,18 +17,6 @@ const (
 
 const mobEffectBlindness = registry.MobEffectBlindness
 
-func init() {
-	kinds[TypeIllusioner] = sized(TypeIllusioner, &kind{
-		hostile:        true,
-		rangedInterval: illusionerBowInterval, rangedIntervalHard: illusionerBowInterval,
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityIllusionerAmbient,
-			Hurt:    registry.SoundEntityIllusionerHurt,
-			Death:   registry.SoundEntityIllusionerDeath,
-		},
-	})
-}
-
 func illusionerGoals(m *Mob) []goalEntry {
 	return withRaidGoals(m, []goalEntry{
 		newFloatGoal(m),

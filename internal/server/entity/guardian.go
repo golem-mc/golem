@@ -13,29 +13,6 @@ const (
 	TypeElderGuardian = registry.EntityTypeElderGuardian
 )
 
-func init() {
-	kinds[TypeGuardian] = sized(TypeGuardian, &kind{
-		maxHeadXRot: 180,
-		hostile:     true,
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityGuardianAmbient,
-			Hurt:    registry.SoundEntityGuardianHurt,
-			Death:   registry.SoundEntityGuardianDeath,
-		},
-		ambientInterval: 160,
-	})
-	kinds[TypeElderGuardian] = sized(TypeElderGuardian, &kind{
-		family:  TypeGuardian,
-		hostile: true,
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityElderGuardianAmbient,
-			Hurt:    registry.SoundEntityElderGuardianHurt,
-			Death:   registry.SoundEntityElderGuardianDeath,
-		},
-		ambientInterval: 160,
-	})
-}
-
 const (
 	guardianAttackTime     = 80
 	elderAttackTime        = 60

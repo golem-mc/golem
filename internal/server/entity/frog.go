@@ -13,17 +13,6 @@ import (
 
 const TypeFrog = registry.EntityTypeFrog
 
-func init() {
-	kinds[TypeFrog] = sized(TypeFrog, &kind{
-		fireAverse:   true,
-		headRotSpeed: 35, maxHeadYRot: 5,
-
-		temptTag: &registry.ItemTagIDFrogFood, temptPace: 1.25, strollPace: 1,
-		sounds:          MobSounds{Ambient: registry.SoundEntityFrogAmbient, Hurt: registry.SoundEntityFrogHurt, Death: registry.SoundEntityFrogDeath, Step: registry.SoundEntityFrogStep, Eat: registry.SoundEntityFrogEat},
-		ambientInterval: 120,
-	})
-}
-
 func (m *Mob) finalizeFrog(dice Dice, ctx rules.SpawnContext) {
 	if v, ok := rules.SelectVariantToSpawn("minecraft:frog_variant", ctx, dice); ok {
 		m.Variant = v

@@ -12,17 +12,6 @@ import (
 
 const TypeArmadillo = registry.EntityTypeArmadillo
 
-func init() {
-	kinds[TypeArmadillo] = sized(TypeArmadillo, &kind{
-		fireAverse: true,
-		babyWidth:  float64(float32(0.7) * float32(0.6)), babyHeight: float64(float32(0.65) * float32(0.6)), babyEye: 0.21875,
-		babyable: true,
-		temptTag: &registry.ItemTagIDArmadilloFood, temptPace: 1.25, followPace: 1.25, strollPace: 1,
-		ambientInterval: 120,
-		sounds:          MobSounds{Ambient: registry.SoundEntityArmadilloAmbient, Hurt: registry.SoundEntityArmadilloHurt, Death: registry.SoundEntityArmadilloDeath, Eat: registry.SoundEntityArmadilloEat, Step: registry.SoundEntityArmadilloStep},
-	})
-}
-
 func (m *Mob) ArmadilloState() int { return m.armadilloState }
 
 func armadilloGoals(m *Mob) []goalEntry {

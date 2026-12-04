@@ -11,15 +11,6 @@ import (
 
 const TypeBreeze = registry.EntityTypeBreeze
 
-func init() {
-	kinds[TypeBreeze] = sized(TypeBreeze, &kind{
-		headRotSpeed: 25, maxHeadYRot: 30,
-
-		hostile: true,
-		sounds:  MobSounds{Hurt: registry.SoundEntityBreezeHurt, Death: registry.SoundEntityBreezeDeath},
-	})
-}
-
 type breezeState struct {
 	shoot, charge, recover, cooldown int
 	slide, pause, unseen             int

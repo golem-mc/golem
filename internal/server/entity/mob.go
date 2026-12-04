@@ -70,6 +70,7 @@ const (
 	TypeCat            = registry.EntityTypeCat
 	TypeOcelot         = registry.EntityTypeOcelot
 	TypeFox            = registry.EntityTypeFox
+	TypeGiant          = registry.EntityTypeGiant
 )
 
 type MobSounds struct {
@@ -130,7 +131,7 @@ type kind struct {
 	flyPath *flyMaluses
 }
 
-var kinds = sizedAll([registry.EntityTypeCount]*kind{
+var kinds = initKinds([registry.EntityTypeCount]*kind{
 	TypeEnderDragon: dragonKind,
 	TypeSilverfish:  silverfishKind,
 	TypeCat:         catKind,
@@ -742,17 +743,367 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 			StepVolume: 1,
 		},
 	},
-})
+	TypeAllay: {
+		volume: 0.4, flying: true, flyPath: &allayFlight,
+		sounds: MobSounds{Ambient: registry.SoundEntityAllayAmbientWithoutItem, Hurt: registry.SoundEntityAllayHurt, Death: registry.SoundEntityAllayDeath},
+	},
+	TypeArmadillo: {
+		fireAverse: true,
+		babyWidth:  float64(float32(0.7) * float32(0.6)), babyHeight: float64(float32(0.65) * float32(0.6)), babyEye: 0.21875,
+		temptTag: &registry.ItemTagIDArmadilloFood, temptPace: 1.25, followPace: 1.25, strollPace: 1,
+		ambientInterval: 120,
+		sounds:          MobSounds{Ambient: registry.SoundEntityArmadilloAmbient, Hurt: registry.SoundEntityArmadilloHurt, Death: registry.SoundEntityArmadilloDeath, Eat: registry.SoundEntityArmadilloEat, Step: registry.SoundEntityArmadilloStep},
+	},
+	TypeAxolotl: {
+		fireAverse:  true,
+		maxHeadXRot: 1, maxHeadYRot: 1,
+		babyWidth: 0.375, babyHeight: float64(float32(0.21)), babyEye: 0.09375,
+		temptTag: &registry.ItemTagIDAxolotlFood, temptPace: 0.5, followPace: 0.6, strollPace: 0.5,
+		ambientInterval: 120,
+		sounds:          MobSounds{Ambient: registry.SoundEntityAxolotlIdleAir, Hurt: registry.SoundEntityAxolotlHurt, Death: registry.SoundEntityAxolotlDeath},
+	},
+	TypeBee: {
+		volume: 0.4, flying: true, flyPath: &beeFlight,
+		babyWidth: 0.275, babyHeight: 0.25, babyEye: 0.15,
+		temptTag:   &registry.ItemTagIDBeeFood,
+		followPace: 1.25, temptPace: 1.25,
+		sounds: MobSounds{
+			Hurt:  registry.SoundEntityBeeHurt,
+			Death: registry.SoundEntityBeeDeath,
+		},
+		ambientInterval: 120,
+	},
+	TypeBlaze: {
+		hostile:        true,
+		waterSensitive: true,
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityBlazeAmbient,
+			Hurt:    registry.SoundEntityBlazeHurt,
+			Death:   registry.SoundEntityBlazeDeath,
+		},
+	},
+	TypeBreeze: {
+		headRotSpeed: 25, maxHeadYRot: 30,
 
-func init() {
-	for i, k := range kinds {
-		if k == nil {
-			continue
-		}
-		t := MobType(i)
-		k.babyable = t != TypeFrog && t != TypeZombieNautilus && (Family(t) == TypeZombie || ageableAnimal(t) || t == TypeVillager || t == TypeWanderingTrader || t == TypeZoglin)
-	}
-}
+		hostile: true,
+		sounds:  MobSounds{Hurt: registry.SoundEntityBreezeHurt, Death: registry.SoundEntityBreezeDeath},
+	},
+	TypeCamel: {
+		fireAverse:  true,
+		maxHeadYRot: 30,
+		babyWidth:   float64(float32(0.95)), babyHeight: float64(float32(1.4)), babyEye: float64(float32(1.38)),
+		temptTag: &registry.ItemTagIDCamelFood, temptPace: 2.5, followPace: 2.5, panicPace: 4, strollPace: 2,
+		volume: 0.8, ambientInterval: 400,
+		sounds: MobSounds{Ambient: registry.SoundEntityCamelAmbient, Hurt: registry.SoundEntityCamelHurt, Death: registry.SoundEntityCamelDeath, Eat: registry.SoundEntityCamelEat, Step: registry.SoundEntityCamelStep},
+	},
+	TypeCamelHusk: {
+		fireAverse: true,
+		hostile:    true, livesInPeaceful: true,
+		temptTag: &registry.ItemTagIDCamelHuskFood, temptPace: 2.5, followPace: 2.5, panicPace: 4, strollPace: 2,
+		volume: 0.8, ambientInterval: 400,
+		sounds: MobSounds{Ambient: registry.SoundEntityCamelHuskAmbient, Hurt: registry.SoundEntityCamelHuskHurt, Death: registry.SoundEntityCamelHuskDeath, Eat: registry.SoundEntityCamelHuskEat, Step: registry.SoundEntityCamelHuskStep},
+	},
+	TypeCopperGolem: {
+		pathLength: 48, fireAverse: true,
+		sounds: MobSounds{Hurt: registry.SoundEntityCopperGolemHurt, Death: registry.SoundEntityCopperGolemDeath,
+			Step: registry.SoundEntityCopperGolemStep, StepVolume: 1},
+	},
+	TypeCreaking: {
+		hostile: true,
+
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityCreakingAmbient,
+			Death:   registry.SoundEntityCreakingDeath,
+			Step:    registry.SoundEntityCreakingStep,
+		},
+	},
+	TypeDolphin: {
+		maxHeadXRot: 1, maxHeadYRot: 1,
+		babyWidth: float64(float32(0.9) * float32(0.65)), babyHeight: float64(float32(0.6) * float32(0.65)), babyEye: 0.09375,
+		water:           true,
+		ambientInterval: 120,
+		sounds:          MobSounds{Ambient: registry.SoundEntityDolphinAmbient, Hurt: registry.SoundEntityDolphinHurt, Death: registry.SoundEntityDolphinDeath},
+	},
+	TypeEvoker: {
+		hostile: true,
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityEvokerAmbient,
+			Hurt:    registry.SoundEntityEvokerHurt,
+			Death:   registry.SoundEntityEvokerDeath,
+		},
+	},
+	TypeCod: {
+		water: true,
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityCodAmbient,
+			Hurt:    registry.SoundEntityCodHurt,
+			Death:   registry.SoundEntityCodDeath,
+		},
+		ambientInterval: 120,
+	},
+	TypeSalmon: {
+		water: true,
+		sounds: MobSounds{
+			Ambient: registry.SoundEntitySalmonAmbient,
+			Hurt:    registry.SoundEntitySalmonHurt,
+			Death:   registry.SoundEntitySalmonDeath,
+		},
+		ambientInterval: 120,
+	},
+	TypeFrog: {
+		fireAverse:   true,
+		headRotSpeed: 35, maxHeadYRot: 5,
+
+		temptTag: &registry.ItemTagIDFrogFood, temptPace: 1.25, strollPace: 1,
+		sounds:          MobSounds{Ambient: registry.SoundEntityFrogAmbient, Hurt: registry.SoundEntityFrogHurt, Death: registry.SoundEntityFrogDeath, Step: registry.SoundEntityFrogStep, Eat: registry.SoundEntityFrogEat},
+		ambientInterval: 120,
+	},
+	TypeGhast: {
+		hostile: true,
+		flying:  true, volume: 5.0,
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityGhastAmbient,
+			Hurt:    registry.SoundEntityGhastHurt,
+			Death:   registry.SoundEntityGhastDeath,
+		},
+	},
+	TypeGiant: {
+		hostile: true,
+		sounds: MobSounds{
+			Hurt:  registry.SoundEntityHostileHurt,
+			Death: registry.SoundEntityHostileDeath,
+		},
+	},
+	TypeGoat: {
+		maxHeadYRot: 15,
+		fireAverse:  true,
+
+		babyWidth:  0.45,
+		babyHeight: 0.65,
+		babyEye:    0.59375,
+		temptTag:   &registry.ItemTagIDGoatFood,
+		sounds:     goatSounds,
+
+		followPace:      1.25,
+		panicPace:       2.0,
+		temptPace:       1.25,
+		strollPace:      1.0,
+		ambientInterval: 120,
+	},
+	TypeGuardian: {
+		maxHeadXRot: 180,
+		hostile:     true,
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityGuardianAmbient,
+			Hurt:    registry.SoundEntityGuardianHurt,
+			Death:   registry.SoundEntityGuardianDeath,
+		},
+		ambientInterval: 160,
+	},
+	TypeElderGuardian: {
+		family:  TypeGuardian,
+		hostile: true,
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityElderGuardianAmbient,
+			Hurt:    registry.SoundEntityElderGuardianHurt,
+			Death:   registry.SoundEntityElderGuardianDeath,
+		},
+		ambientInterval: 160,
+	},
+	TypeHoglin: {
+		fireAverse: true,
+		babyWidth:  0.75, babyHeight: 0.85, babyEye: 0.625,
+		hostile:  true,
+		temptTag: &registry.ItemTagIDHoglinFood, followPace: 0.6,
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityHoglinAmbient,
+			Hurt:    registry.SoundEntityHoglinHurt,
+			Death:   registry.SoundEntityHoglinDeath,
+			Step:    registry.SoundEntityHoglinStep,
+		},
+		ambientInterval: 120,
+	},
+	TypeZoglin: {
+		babyWidth: 0.75, babyHeight: 0.85, babyEye: 0.625,
+		hostile: true,
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityZoglinAmbient,
+			Hurt:    registry.SoundEntityZoglinHurt,
+			Death:   registry.SoundEntityZoglinDeath,
+			Step:    registry.SoundEntityZoglinStep,
+		},
+	},
+	TypeVindicator: {
+		hostile: true,
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityVindicatorAmbient,
+			Hurt:    registry.SoundEntityVindicatorHurt,
+			Death:   registry.SoundEntityVindicatorDeath,
+		},
+	},
+	TypeIllusioner: {
+		hostile:        true,
+		rangedInterval: illusionerBowInterval, rangedIntervalHard: illusionerBowInterval,
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityIllusionerAmbient,
+			Hurt:    registry.SoundEntityIllusionerHurt,
+			Death:   registry.SoundEntityIllusionerDeath,
+		},
+	},
+	TypeNautilus: {
+		babyWidth: 0.4375, babyHeight: float64(float32(0.475)), babyEye: float64(float32(0.13755)),
+		temptTag: &registry.ItemTagIDNautilusFood, temptPace: 1.3, strollPace: 1,
+		ambientInterval: 120,
+		sounds:          MobSounds{Ambient: registry.SoundEntityNautilusAmbient},
+	},
+	TypePanda: {
+		fireAverse: true,
+		babyWidth:  float64(float32(1.3) * float32(0.5)), babyHeight: float64(float32(1.25) * float32(0.5)), babyEye: 0.28125,
+		temptTag: &registry.ItemTagIDPandaFood, temptPace: 1, followPace: 1.25, strollPace: 1,
+		sounds:          MobSounds{Ambient: registry.SoundEntityPandaAmbient, Hurt: registry.SoundEntityPandaHurt, Death: registry.SoundEntityPandaDeath, Eat: registry.SoundEntityPandaEat, Step: registry.SoundEntityPandaStep},
+		ambientInterval: 120,
+	},
+	TypeParrot: {
+		flying: true, flyPath: &parrotFlight,
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityParrotAmbient, Hurt: registry.SoundEntityParrotHurt,
+			Death: registry.SoundEntityParrotDeath, Step: registry.SoundEntityParrotStep,
+		},
+		ambientInterval: 120,
+	},
+	TypePiglin: {
+		fireAverse: true,
+		babyWidth:  0.49, babyHeight: 0.98, babyEye: 0.78, babyable: true,
+		hostile: true, livesInPeaceful: true,
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityPiglinAmbient,
+			Hurt:    registry.SoundEntityPiglinHurt,
+			Death:   registry.SoundEntityPiglinDeath,
+			Step:    registry.SoundEntityPiglinStep,
+		},
+	},
+	TypePiglinBrute: {
+		fireAverse: true,
+		hostile:    true,
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityPiglinBruteAmbient,
+			Hurt:    registry.SoundEntityPiglinBruteHurt,
+			Death:   registry.SoundEntityPiglinBruteDeath,
+			Step:    registry.SoundEntityPiglinBruteStep,
+		},
+	},
+	TypePillager: {
+		hostile: true,
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityPillagerAmbient,
+			Hurt:    registry.SoundEntityPillagerHurt,
+			Death:   registry.SoundEntityPillagerDeath,
+		},
+	},
+	TypePufferfish: {
+		water: true,
+		sounds: MobSounds{
+			Hurt:  registry.SoundEntityPufferFishHurt,
+			Death: registry.SoundEntityPufferFishDeath,
+		},
+		ambientInterval: 120,
+	},
+	TypeRavager: {
+		maxHeadYRot: 45,
+		hostile:     true,
+
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityRavagerAmbient,
+			Hurt:    registry.SoundEntityRavagerHurt,
+			Death:   registry.SoundEntityRavagerDeath,
+			Step:    registry.SoundEntityRavagerStep,
+		},
+	},
+	TypeShulker: {
+		maxHeadXRot: 180, maxHeadYRot: 180,
+		hostile: true, livesInPeaceful: true,
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityShulkerAmbient,
+			Hurt:    registry.SoundEntityShulkerHurt,
+			Death:   registry.SoundEntityShulkerDeath,
+		},
+		ambientInterval: 120,
+	},
+	TypeSniffer: {
+		maxHeadYRot: 50,
+		babyWidth:   float64(float32(1.9) * float32(0.5)), babyHeight: float64(float32(1.75) * float32(0.5)), babyEye: float64(float32(1.05) * float32(0.5)),
+		temptTag: &registry.ItemTagIDSnifferFood, temptPace: 1.25, strollPace: 1,
+		ambientInterval: 120, fireAverse: true,
+		sounds: MobSounds{Ambient: registry.SoundEntitySnifferIdle, Hurt: registry.SoundEntitySnifferHurt, Death: registry.SoundEntitySnifferDeath, Eat: registry.SoundEntitySnifferEat, Step: registry.SoundEntitySnifferStep},
+	},
+	TypeStrider: {
+		walksOnLava: true, waterSensitive: true,
+		babyWidth: 0.45, babyHeight: 0.85, babyEye: 0.4375,
+		temptTag: &registry.ItemTagIDStriderTemptItems,
+		sounds: MobSounds{
+			Ambient:    registry.SoundEntityStriderAmbient,
+			Hurt:       registry.SoundEntityStriderHurt,
+			Death:      registry.SoundEntityStriderDeath,
+			Eat:        registry.SoundEntityStriderEat,
+			Step:       registry.SoundEntityStriderStep,
+			StepVolume: 1,
+		},
+		followPace:      1.0,
+		panicPace:       1.65,
+		temptPace:       1.4,
+		strollPace:      1.0,
+		ambientInterval: 120,
+	},
+	TypeSulfurCube: {
+		hostile: true, livesInPeaceful: true, cube: true, spawnScale: 2,
+		sounds:   MobSounds{Eat: registry.SoundEntitySmallSulfurCubeEat},
+		babyable: true, temptTag: &registry.ItemTagIDSulfurCubeSwallowable,
+	},
+	TypeTadpole: {
+		water:    true,
+		temptTag: &registry.ItemTagIDFrogFood, temptPace: 1.25, panicPace: 2,
+		sounds: MobSounds{Hurt: registry.SoundEntityTadpoleHurt, Death: registry.SoundEntityTadpoleDeath},
+	},
+	TypeTropicalFish: {
+		water: true,
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityTropicalFishAmbient,
+			Hurt:    registry.SoundEntityTropicalFishHurt,
+			Death:   registry.SoundEntityTropicalFishDeath,
+		},
+		ambientInterval: 120,
+	},
+	TypeVex: {
+		hostile: true,
+
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityVexAmbient,
+			Hurt:    registry.SoundEntityVexHurt,
+			Death:   registry.SoundEntityVexDeath,
+		},
+	},
+	TypeWarden: {
+		hostile: true,
+
+		volume: 4,
+		sounds: MobSounds{Ambient: registry.SoundEntityWardenAmbient, Hurt: registry.SoundEntityWardenHurt,
+			Death: registry.SoundEntityWardenDeath, Step: registry.SoundEntityWardenStep, StepVolume: 10},
+	},
+	TypeWither: {
+		hostile: true,
+		flying:  true,
+		sounds: MobSounds{
+			Ambient: registry.SoundEntityWitherAmbient,
+			Hurt:    registry.SoundEntityWitherHurt,
+			Death:   registry.SoundEntityWitherDeath,
+		},
+	},
+	TypeZombieNautilus: {
+		hostile: true, livesInPeaceful: true, burnsInDaylight: true,
+		temptTag: &registry.ItemTagIDNautilusFood, temptPace: 0.9, strollPace: 1, ambientInterval: 120,
+		sounds: MobSounds{Ambient: registry.SoundEntityZombieNautilusAmbient},
+	},
+})
 
 const (
 	eggIntervalMin = 6000

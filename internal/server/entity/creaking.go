@@ -10,18 +10,6 @@ import (
 
 const TypeCreaking = registry.EntityTypeCreaking
 
-func init() {
-	kinds[TypeCreaking] = sized(TypeCreaking, &kind{
-		hostile: true,
-
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityCreakingAmbient,
-			Death:   registry.SoundEntityCreakingDeath,
-			Step:    registry.SoundEntityCreakingStep,
-		},
-	})
-}
-
 const (
 	creakingFollowRange   = 32
 	creakingActivateDist2 = 144.0

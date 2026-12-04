@@ -39,16 +39,17 @@ func effectiveSize(t MobType) (width, height, eye float64) {
 	return
 }
 
-func sized(t MobType, k *kind) *kind {
-	k.width, k.height, k.eyeHeight = effectiveSize(t)
-	k.fireImmune = t.Size().FireImmune
-	return k
-}
-
-func sizedAll(table [registry.EntityTypeCount]*kind) [registry.EntityTypeCount]*kind {
-	for t, k := range table {
-		if k != nil {
-			sized(MobType(t), k)
+func initKinds(table [registry.EntityTypeCount]*kind) [registry.EntityTypeCount]*kind {
+	for id, k := range table {
+		if k == nil {
+			continue
+		}
+		t := MobType(id)
+		k.width, k.height, k.eyeHeight = effectiveSize(t)
+		k.fireImmune = t.Size().FireImmune
+		if t != TypeFrog && t != TypeZombieNautilus {
+			k.babyable = k.babyable || t == TypeZombie || k.family == TypeZombie ||
+				ageableAnimal(t) || t == TypeVillager || t == TypeWanderingTrader || t == TypeZoglin
 		}
 	}
 	return table

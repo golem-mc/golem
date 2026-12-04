@@ -16,16 +16,6 @@ const (
 	wardenDarknessInterval = 120
 )
 
-func init() {
-	kinds[TypeWarden] = sized(TypeWarden, &kind{
-		hostile: true,
-
-		volume: 4,
-		sounds: MobSounds{Ambient: registry.SoundEntityWardenAmbient, Hurt: registry.SoundEntityWardenHurt,
-			Death: registry.SoundEntityWardenDeath, Step: registry.SoundEntityWardenStep, StepVolume: 10},
-	})
-}
-
 type wardenState struct {
 	digCooldown, emerging               int64
 	digging                             int

@@ -65,17 +65,6 @@ type snifferBrain struct {
 	pending                      []MobEvent
 }
 
-func init() {
-	kinds[TypeSniffer] = sized(TypeSniffer, &kind{
-		maxHeadYRot: 50,
-		babyWidth:   float64(float32(1.9) * float32(0.5)), babyHeight: float64(float32(1.75) * float32(0.5)), babyEye: float64(float32(1.05) * float32(0.5)),
-		babyable: true,
-		temptTag: &registry.ItemTagIDSnifferFood, temptPace: 1.25, strollPace: 1,
-		ambientInterval: 120, fireAverse: true,
-		sounds: MobSounds{Ambient: registry.SoundEntitySnifferIdle, Hurt: registry.SoundEntitySnifferHurt, Death: registry.SoundEntitySnifferDeath, Eat: registry.SoundEntitySnifferEat, Step: registry.SoundEntitySnifferStep},
-	})
-}
-
 func (m *Mob) SnifferStateOf() SnifferState { return m.sniffer.state }
 
 func (m *Mob) SnifferDropSeedAt() int { return m.sniffer.dropSeedAt }

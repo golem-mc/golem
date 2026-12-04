@@ -22,29 +22,6 @@ const (
 	itemBoostMin, itemBoostSpread            = 140, 841
 )
 
-func init() {
-	kinds[TypeStrider] = sized(TypeStrider, &kind{
-		walksOnLava: true, waterSensitive: true,
-		babyWidth: 0.45, babyHeight: 0.85, babyEye: 0.4375,
-		// The derived-kind pass in mob.go has already run when this init starts.
-		babyable: true,
-		temptTag: &registry.ItemTagIDStriderTemptItems,
-		sounds: MobSounds{
-			Ambient:    registry.SoundEntityStriderAmbient,
-			Hurt:       registry.SoundEntityStriderHurt,
-			Death:      registry.SoundEntityStriderDeath,
-			Eat:        registry.SoundEntityStriderEat,
-			Step:       registry.SoundEntityStriderStep,
-			StepVolume: 1,
-		},
-		followPace:      1.0,
-		panicPace:       1.65,
-		temptPace:       1.4,
-		strollPace:      1.0,
-		ambientInterval: 120,
-	})
-}
-
 type striderState struct {
 	cold bool
 }

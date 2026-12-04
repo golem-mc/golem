@@ -10,18 +10,6 @@ import (
 
 const TypeGhast = registry.EntityTypeGhast
 
-func init() {
-	kinds[TypeGhast] = sized(TypeGhast, &kind{
-		hostile: true,
-		flying:  true, volume: 5.0,
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityGhastAmbient,
-			Hurt:    registry.SoundEntityGhastHurt,
-			Death:   registry.SoundEntityGhastDeath,
-		},
-	})
-}
-
 const (
 	ghastDefaultPower   = 1
 	ghastWarnTick       = 10
