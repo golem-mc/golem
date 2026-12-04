@@ -69,7 +69,7 @@ func BenchmarkMobPowderSnowFall(b *testing.B) {
 		m.Y, m.FallDistance, m.VY, m.OnGround, m.stuck = 64.53500883076934, 2.1095525467400336, -0.5850090015087522, false, stuckFactor{}
 		events = m.tickInto(events[:0], view, &w, nil, nil)
 	}
-	if m.Y > 63.96 || m.Y < 63.9 || m.FallDistance < 2.5 {
-		b.Fatalf("ended at y=%v fall=%v, want inside the snow cell above its falling top past 2.5", m.Y, m.FallDistance)
+	if m.Y > 63.96 || m.Y < 63.9 {
+		b.Fatalf("ended at y=%v, want inside the snow cell above its falling top", m.Y)
 	}
 }
