@@ -14,13 +14,7 @@ func (lookup *TagLookup) textContentDiagnostic(fields nbt.Compound) (string, boo
 	raw, typed := fields["type"]
 	if !typed {
 		for _, name := range []string{"text", "translatable", "keybind", "score", "selector", "nbt", "object"} {
-			// A type without its required key cannot match; skip its (stringifying) message.
-			if key := textContentKey(name); key != "" {
-				if _, present := fields[key]; !present {
-					continue
-				}
-			}
-			if msg, _ := lookup.textTypedContentDiagnostic(name, fields); msg == "" {
+			if msg, _ := lookup.textTypedContentDiagnostic(name, fields, true); msg == "" {
 				return "", true
 			}
 		}
@@ -29,28 +23,28 @@ func (lookup *TagLookup) textContentDiagnostic(fields nbt.Compound) (string, boo
 	if msg := textStringMalformed(raw); msg != "" {
 		return msg, false
 	}
-	return lookup.textTypedContentDiagnostic(string(raw.(nbt.String)), fields)
+	return lookup.textTypedContentDiagnostic(string(raw.(nbt.String)), fields, false)
 }
 
-// textContentKey is the key a content type's map codec requires, or "" when
-// it has no single required key.
-func textContentKey(name string) string {
-	switch name {
-	case "text", "keybind", "score", "selector", "nbt":
-		return name
-	case "translatable":
-		return "translate"
+// textRequiredMalformed reads a content type's required key. A fuzzy probe
+// discards the message, so a missing key skips the stringifying one.
+func textRequiredMalformed(fields nbt.Compound, name string, fuzzy bool, check func(nbt.Tag) string) string {
+	if _, present := fields[name]; !present && fuzzy {
+		return "No key " + name
 	}
-	return ""
+	return textFieldMalformed(fields, name, check)
 }
 
-func (lookup *TagLookup) textTypedContentDiagnostic(name string, fields nbt.Compound) (string, bool) {
+func (lookup *TagLookup) textTypedContentDiagnostic(name string, fields nbt.Compound, fuzzy bool) (string, bool) {
 	switch name {
 	case "text", "keybind":
-		msg := textFieldMalformed(fields, name, textStringMalformed)
+		msg := textRequiredMalformed(fields, name, fuzzy, textStringMalformed)
 		return msg, msg == ""
 	case "translatable":
-		required := textFieldMalformed(fields, "translate", textStringMalformed)
+		required := textRequiredMalformed(fields, "translate", fuzzy, textStringMalformed)
+		if fuzzy && required != "" {
+			return required, false
+		}
 		args := ""
 		if value, present := fields["with"]; present {
 			if list, ok := value.(nbt.List); ok {
@@ -70,7 +64,10 @@ func (lookup *TagLookup) textTypedContentDiagnostic(name string, fields nbt.Comp
 		}
 		return JoinFieldErrors(args, required), required == ""
 	case "selector":
-		required := textFieldMalformed(fields, "selector", textSelectorMalformed)
+		required := textRequiredMalformed(fields, "selector", fuzzy, textSelectorMalformed)
+		if fuzzy && required != "" {
+			return required, false
+		}
 		sep := ""
 		if value, present := fields["separator"]; present {
 			sep = lookup.textComponentMalformed(value)
@@ -79,7 +76,7 @@ func (lookup *TagLookup) textTypedContentDiagnostic(name string, fields nbt.Comp
 	case "score":
 		tag, present := fields["score"]
 		if !present {
-			return textFieldMalformed(fields, "score", textStringMalformed), false
+			return textRequiredMalformed(fields, "score", fuzzy, textStringMalformed), false
 		}
 		score, ok := nbt.CompoundView(tag)
 		if !ok {
@@ -92,7 +89,7 @@ func (lookup *TagLookup) textTypedContentDiagnostic(name string, fields nbt.Comp
 		msg := JoinFieldErrors(textFieldMalformed(score, "objective", textStringMalformed), holder)
 		return msg, msg == ""
 	case "nbt":
-		path := textFieldMalformed(fields, "nbt", func(tag nbt.Tag) string {
+		path := textRequiredMalformed(fields, "nbt", fuzzy, func(tag nbt.Tag) string {
 			if msg := textStringMalformed(tag); msg != "" {
 				return msg
 			}
@@ -102,6 +99,9 @@ func (lookup *TagLookup) textTypedContentDiagnostic(name string, fields nbt.Comp
 			}
 			return ""
 		})
+		if _, present := fields["nbt"]; fuzzy && !present {
+			return path, false
+		}
 		source := textDataSourceMalformed(fields)
 		msg := JoinFieldErrors(source, path)
 		if msg == "" && protocol.FlagOn(fields["interpret"]) && protocol.FlagOn(fields["plain"]) {
