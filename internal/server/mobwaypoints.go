@@ -83,12 +83,21 @@ func (s *Server) teamStyledIcon(id uuid.UUID, icon player.LocatorIcon) player.Lo
 // the mob ignores it.
 // vanilla: LivingEntity.onAttributeUpdated, ServerWaypointManager.updateWaypoint
 func (s *Server) tickMobWaypoints(rule bool, present []waypointPlayer) {
-	mobs := s.mobWaypointSources()
-	held := false
+	if len(present) == 0 {
+		return
+	}
+	held, eligible := false, false
 	for i := range present {
 		held = held || len(present[i].c.mobWaypoints) > 0
+		eligible = eligible || rule && present[i].receive > 0
 	}
-	if len(present) == 0 || len(mobs) == 0 && !held {
+	// Without an eligible receiver no mob can be tracked; only the held links
+	// are swept.
+	var mobs []waypointMob
+	if eligible {
+		mobs = s.mobWaypointSources()
+	}
+	if len(mobs) == 0 && !held {
 		return
 	}
 	s.waypointPass++
