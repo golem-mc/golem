@@ -537,3 +537,43 @@ func TestPluginLavaSideFlowRereadsOriginAfterPour(t *testing.T) {
 		t.Errorf("outlet = %s %v, want lava level 5 from the remaining feeder", name, props)
 	}
 }
+
+func TestPluginLavaSideFlowRejectsWaterSwappedOrigin(t *testing.T) {
+	t.Parallel()
+	origin, floor := pos(8, 64, 8), pos(8, 63, 8)
+	level2 := stateOf(t, "minecraft:lava", map[string]string{"level": "2"})
+	level3 := stateOf(t, "minecraft:lava", map[string]string{"level": "3"})
+	stone := registry.BlockStone.DefaultState()
+	ran := false
+	srv := servertest.NewTestServerWithPlugins(t, servertest.BlockTestConfig(), []plugin.Registration{{
+		Name: "fluid", Plugin: &testPlugin{enable: func(s plugin.Server) error {
+			plugin.Listen(s, func(e *plugin.BlockPhysicsEvent) {
+				if e.Block.Pos == floor && e.Source.Pos == origin && e.Source.State() == plugin.BlockState(level2) {
+					ran = true
+					e.Block.World.SetBlockState(origin, plugin.DefaultState(registry.BlockWater),
+						plugin.UpdateClients|plugin.UpdateKnownShape|plugin.UpdateSkipOnPlace)
+				}
+			})
+			return nil
+		}},
+	}}, func(srv *server.Server) { servertest.FreezeUntilHeld(t, srv) })
+	servertest.DialServer(t, srv).Join("Builder")
+
+	srv.SetBlock(8, 63, 8, stone)
+	srv.SetBlock(8, 64, 7, stone)
+	srv.SetBlock(8, 64, 9, stone)
+	srv.SetBlockAndTell(8, 64, 8, level3)
+	srv.SetBlock(7, 64, 8, uint16(plugin.DefaultState(registry.BlockLava)))
+	servertest.HoldTicks(t, srv)
+	servertest.RunTicks(t, srv, 30)
+
+	if !ran {
+		t.Fatal("the physics hook never ran")
+	}
+	if name := nameAt(srv, 8, 64, 8); name != "minecraft:water" {
+		t.Errorf("origin = %s, want water", name)
+	}
+	if name := nameAt(srv, 9, 64, 8); name != "minecraft:air" {
+		t.Errorf("east outlet = %s, want air", name)
+	}
+}
