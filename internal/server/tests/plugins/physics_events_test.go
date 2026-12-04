@@ -531,7 +531,7 @@ func TestPluginLavaSideFlowRereadsOriginAfterPour(t *testing.T) {
 	srv.SetBlockAndTell(9, 64, 7, stone)
 	srv.SetBlockAndTell(9, 64, 9, stone)
 	srv.SetBlockAndTell(10, 64, 8, stateOf(t, "minecraft:lava", map[string]string{"level": "3"}))
-	servertest.RunTicks(t, srv, 31)
+	servertest.RunTicks(t, srv, 30)
 	name, props := servertest.StateProps(srv.BlockAt(9, 64, 8))
 	if name != "minecraft:lava" || props["level"] != "5" {
 		t.Errorf("outlet = %s %v, want lava level 5 from the remaining feeder", name, props)

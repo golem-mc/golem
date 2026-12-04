@@ -2177,8 +2177,6 @@ type fluidSpreadReader interface {
 	BoolRule(GameRuleIndex) bool
 }
 
-// newLiquidAt computes the fluid level using the feeders across open faces.
-// vanilla: FlowingFluid.getNewLiquid
 func newLiquidAt(w fluidSpreadReader, x, y, z int32, state uint16, b fluidBehaviour) fluidState {
 	kind := b.kind
 	sources, highest := 0, 0
@@ -2924,7 +2922,6 @@ func (p *Physics) shouldSpreadLiquid(x, y, z int32, fs fluidState, changes *[]Bl
 
 func scheduledLiquidAt(w fluidSpreadReader, x, y, z int32, state uint16, falling bool, b fluidBehaviour) (fluidState, uint16, bool) {
 	if falling && hasFeederAbove(w, x, y, z, state, b.kind) {
-		// With an open feeder above, only source conversion can beat falling level 8.
 		below := w.BlockAt(x, y-1, z)
 		return liquidWithFeederAbove(w, x, y, z, state, below, b), below, true
 	}
