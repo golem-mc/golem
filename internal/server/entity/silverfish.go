@@ -12,10 +12,6 @@ import (
 // health, 0.25 pace, attack damage 1.
 // vanilla: EntityTypes.SILVERFISH's builder, Silverfish.createAttributes
 var silverfishKind = &kind{
-	name:         "Silverfish",
-	width:        0.4,
-	height:       0.3,
-	eyeHeight:    0.13,
 	maxHealth:    8,
 	speed:        0.25,
 	hostile:      true,

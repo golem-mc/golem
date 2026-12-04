@@ -64,7 +64,7 @@ func fangsSpawnPayload(it *fangsEntity) []byte {
 	})
 }
 
-const fangsShowRange = entity.FangsTracking * 16
+var fangsShowRange = float64(registry.EntityTypeEvokerFangs.Size().TrackingRange * 16)
 
 func (s *Server) spawnFangs(cast fangsCast) {
 	it := &fangsEntity{

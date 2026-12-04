@@ -38,11 +38,6 @@ const (
 	// OrbMergeReach is the largest X or Z distance between two orbs' centres
 	// at which orbBoxesTouch can hold.
 	OrbMergeReach = 2*orbHalfSize + orbMergeDistance
-
-	// OrbTracking and OrbInterval are the builder's own clientTrackingRange
-	// and updateInterval for the type, six chunks and twenty ticks.
-	OrbTracking = 6
-	OrbInterval = 20
 )
 
 // standingEyeHeight is a standing player's unscaled eye height, used when a

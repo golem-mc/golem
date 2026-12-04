@@ -9,10 +9,7 @@ import (
 // sounds.
 // vanilla: EntityTypes.OCELOT's builder, Ocelot.createAttributes
 var ocelotKind = &kind{
-	name:         "Ocelot",
 	fireAverse:   true,
-	width:        0.6,
-	height:       0.7,
 	maxHealth:    10,
 	speed:        float64(float32(0.3)),
 	attackDamage: 3,

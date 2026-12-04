@@ -74,14 +74,12 @@ func (e ArrowEffect) IsPlain() bool {
 }
 
 // EntityTypes.ARROW: sized(0.5F, 0.5F) with the position at the bottom
-// centre, clientTrackingRange(4), updateInterval(20). ArrowSpawnBelow is the
+// centre. ArrowSpawnBelow is the
 // 0.1 the AbstractArrow(LivingEntity) constructor takes off the shooter's
 // eye height.
 const (
 	ArrowHalfSize   = 0.25
 	ArrowHeight     = 0.5
-	ArrowTracking   = 4
-	ArrowInterval   = 20
 	ArrowSpawnBelow = 0.1
 )
 

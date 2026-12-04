@@ -24,8 +24,7 @@ func init() {
 	// vanilla: EntityTypes.PIGLIN and Piglin.createAttributes
 	kinds[TypePiglin] = &kind{
 		fireAverse: true,
-		name:       "Piglin", width: 0.6, height: 1.95, eyeHeight: 1.79,
-		babyWidth: 0.49, babyHeight: 0.98, babyEye: 0.78, babyable: true,
+		babyWidth:  0.49, babyHeight: 0.98, babyEye: 0.78, babyable: true,
 		maxHealth: 16, speed: float64(float32(0.35)), hostile: true, livesInPeaceful: true, attackDamage: 5,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityPiglinAmbient,
@@ -37,8 +36,7 @@ func init() {
 	// vanilla: EntityTypes.PIGLIN_BRUTE and PiglinBrute.createAttributes
 	kinds[TypePiglinBrute] = &kind{
 		fireAverse: true,
-		name:       "Piglin Brute", width: 0.6, height: 1.95, eyeHeight: 1.79,
-		maxHealth: 50, speed: float64(float32(0.35)), hostile: true, attackDamage: 7, followRange: 12,
+		maxHealth:  50, speed: float64(float32(0.35)), hostile: true, attackDamage: 7, followRange: 12,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityPiglinBruteAmbient,
 			Hurt:    registry.SoundEntityPiglinBruteHurt,
@@ -46,9 +44,6 @@ func init() {
 			Step:    registry.SoundEntityPiglinBruteStep,
 		},
 	}
-	// vanilla: EntityTypes.PIGLIN, PIGLIN_BRUTE clientTrackingRange(8)
-	mobTracking[TypePiglin] = tracking{rangeChunks: 8, updateInterval: 3}
-	mobTracking[TypePiglinBrute] = tracking{rangeChunks: 8, updateInterval: 3}
 }
 
 const (

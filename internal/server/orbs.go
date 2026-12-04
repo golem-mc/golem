@@ -10,6 +10,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
+	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
 )
 
@@ -36,8 +37,8 @@ var orbTracker = trackedKind[*orbEntity, struct{}]{
 	invalidatePiston: func(dim *dimension) { dim.pistons.orbs.built = false },
 	pistonBit:        pistonOrbs,
 
-	rangeChunks: entity.OrbTracking,
-	interval:    entity.OrbInterval,
+	rangeChunks: registry.EntityTypeExperienceOrb.Size().TrackingRange,
+	interval:    registry.EntityTypeExperienceOrb.Size().UpdateInterval,
 	lock:        func(s *Server) *sync.Mutex { return &s.orbsMu },
 	list:        func(s *Server) *[]*orbEntity { return &s.orbs },
 	chunks:      func(s *Server) *entity.ChunkIndex[*orbEntity] { return &s.orbChunks },

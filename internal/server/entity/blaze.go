@@ -17,7 +17,6 @@ func init() {
 	// vanilla: EntityTypes.BLAZE and Blaze.createAttributes. The box is 0.6
 	// by 1.8 with the default eye height of 0.85 of it.
 	kinds[TypeBlaze] = &kind{
-		name: "Blaze", width: 0.6, height: 1.8,
 		maxHealth: 20, speed: float64(float32(0.23)), hostile: true,
 		followRange: 48, attackDamage: 6, fireImmune: true, waterSensitive: true,
 		sounds: MobSounds{
@@ -26,8 +25,6 @@ func init() {
 			Death:   registry.SoundEntityBlazeDeath,
 		},
 	}
-	// vanilla: EntityTypes.BLAZE clientTrackingRange(8)
-	mobTracking[TypeBlaze] = tracking{rangeChunks: 8, updateInterval: 3}
 }
 
 // The blaze's numbers.

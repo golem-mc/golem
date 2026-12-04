@@ -434,7 +434,7 @@ func (in *thrownTickInputs) mobTargets(targets []entity.ArrowTarget, s *Server, 
 
 func (fx *thrownEffects) watchThrown(it *thrownEntity, watchers []thrownWatcher, near *nearbyPlayers) {
 	t := it.throwable
-	gate := t.TickCount%t.Kind.UpdateInterval() == 0
+	gate := t.TickCount%t.Kind.Size().UpdateInterval == 0
 	fire := t.FireFlag || it.look.visualFire
 	fireTurned := fire != it.toldFire
 	it.toldFire = fire

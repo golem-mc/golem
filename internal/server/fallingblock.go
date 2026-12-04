@@ -41,8 +41,8 @@ var fallingTracker = trackedKind[*fallingEntity, struct{}]{
 	invalidatePiston: func(dim *dimension) { dim.pistons.fallings.built = false },
 	pistonBit:        pistonFallings,
 
-	rangeChunks: entity.FallingBlockTrackingRange,
-	interval:    entity.FallingBlockUpdateInterval,
+	rangeChunks: registry.EntityTypeFallingBlock.Size().TrackingRange,
+	interval:    registry.EntityTypeFallingBlock.Size().UpdateInterval,
 	lock:        func(s *Server) *sync.Mutex { return &s.fallingMu },
 	list:        func(s *Server) *[]*fallingEntity { return &s.fallings },
 	chunks:      func(s *Server) *entity.ChunkIndex[*fallingEntity] { return &s.fallingChunks },

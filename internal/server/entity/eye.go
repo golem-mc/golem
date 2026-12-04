@@ -5,14 +5,11 @@ import (
 	"math/rand"
 )
 
-// The eye of ender's entity type: sized(0.25F, 0.25F),
-// clientTrackingRange(4), updateInterval(4).
+// The eye of ender's entity type: sized(0.25F, 0.25F).
 // vanilla: EntityTypes.EYE_OF_ENDER
 const (
-	EyeTrackingRange = 4
-	EyeInterval      = 4
-	EyeHalfWidth     = 0.125
-	EyeHeight        = 0.25
+	EyeHalfWidth = 0.125
+	EyeHeight    = 0.25
 	// EyeSpawnHeightFraction is how far up its body a player releases the
 	// eye. vanilla: EnderEyeItem.use, Entity.getY(0.5)
 	EyeSpawnHeightFraction = 0.5

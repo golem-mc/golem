@@ -22,7 +22,6 @@ func init() {
 	// 0.3, ten health, speed 0.3, attack damage 2; getSoundVolume 0.4. No
 	// ambient sound: the buzz is a client-side loop.
 	kinds[TypeBee] = &kind{
-		name: "Bee", width: 0.55, height: 0.5, eyeHeight: 0.3,
 		maxHealth: 10, speed: float64(float32(0.3)), attackDamage: 2, volume: 0.4, flying: true, flyPath: &beeFlight,
 		// The baby is Entity.getDimensions scaled by LivingEntity.DEFAULT_BABY_SCALE.
 		babyWidth: 0.275, babyHeight: 0.25, babyEye: 0.15,
@@ -36,8 +35,6 @@ func init() {
 		// The hurt reset still counts it.
 		ambientInterval: 120, // vanilla: Animal.getAmbientSoundInterval
 	}
-	// vanilla: EntityTypes.BEE clientTrackingRange(8)
-	mobTracking[TypeBee] = tracking{rangeChunks: 8, updateInterval: 3}
 }
 
 // The bee's goal priorities that sit between the modelled ones.

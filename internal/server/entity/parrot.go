@@ -53,7 +53,6 @@ const (
 func init() {
 	// vanilla: EntityTypes.PARROT, Parrot.createAttributes; the eyes are 0.54
 	kinds[TypeParrot] = &kind{
-		name: "Parrot", width: 0.5, height: 0.9, eyeHeight: float64(float32(0.54)),
 		maxHealth: 6, speed: float64(float32(0.2)), attackDamage: 3, flying: true, flyPath: &parrotFlight,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityParrotAmbient, Hurt: registry.SoundEntityParrotHurt,
@@ -61,7 +60,6 @@ func init() {
 		},
 		ambientInterval: 120, // vanilla: Animal.getAmbientSoundInterval
 	}
-	mobTracking[TypeParrot] = tracking{rangeChunks: 8, updateInterval: 3}
 }
 
 // parrotState is the parrot's own state.

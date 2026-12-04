@@ -93,19 +93,6 @@ func FixtureKind(name string) bool {
 	return false
 }
 
-// FixtureTrackingRange is the clientTrackingRange of the fixture's type in
-// chunks; the marker's zero means no client is ever shown one.
-// vanilla: EntityTypes.TEXT_DISPLAY, INTERACTION, MARKER, OMINOUS_ITEM_SPAWNER, CUSHION
-func FixtureTrackingRange(kind string) int {
-	switch kind {
-	case FixtureMarker:
-		return 0
-	case FixtureOminousItemSpawner:
-		return 8
-	}
-	return 10
-}
-
 // FixtureTypeID is the protocol entity type ID of the fixture kind.
 func FixtureTypeID(kind string) int32 {
 	id, _ := registry.EntityTypeID(kind)

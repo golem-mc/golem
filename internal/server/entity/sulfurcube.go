@@ -14,12 +14,10 @@ const TypeSulfurCube = registry.EntityTypeSulfurCube
 func init() {
 	// vanilla: EntityTypes.SULFUR_CUBE, SulfurCube.createSulfurCubeAttributes
 	kinds[TypeSulfurCube] = &kind{
-		name: "Sulfur Cube", width: 0.49, height: 0.49, eyeHeight: 0.175,
 		maxHealth: 8, speed: 0.4, hostile: true, livesInPeaceful: true, cube: true, spawnScale: 2,
 		sounds:   MobSounds{Eat: registry.SoundEntitySmallSulfurCubeEat},
 		babyable: true, temptTag: &registry.ItemTagIDSulfurCubeSwallowable,
 	}
-	mobTracking[TypeSulfurCube] = tracking{rangeChunks: 10, updateInterval: 3}
 }
 
 // vanilla: SulfurCube.ageBoundaryReached

@@ -21,7 +21,6 @@ func init() {
 	// 3.5 box (eyes at the default 0.85 of it), 300 health, 0.6 movement and
 	// flying speed, a follow range of 40 and 4 armor.
 	kinds[TypeWither] = &kind{
-		name: "Wither", width: 0.9, height: 3.5,
 		maxHealth: 300, speed: float64(float32(0.6)), hostile: true, followRange: 40, armor: 4,
 		fireImmune: true, flying: true,
 		sounds: MobSounds{
@@ -30,8 +29,6 @@ func init() {
 			Death:   registry.SoundEntityWitherDeath,
 		},
 	}
-	// vanilla: EntityTypes.WITHER clientTrackingRange(10)
-	mobTracking[TypeWither] = tracking{rangeChunks: 10, updateInterval: 3}
 }
 
 // The wither's numbers.

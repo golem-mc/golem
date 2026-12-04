@@ -24,7 +24,6 @@ func init() {
 	// vanilla: EntityTypes.COD and AbstractFish.createAttributes; the 0.7
 	// speed is Mob.createMobAttributes'.
 	kinds[TypeCod] = &kind{
-		name: "Cod", width: 0.5, height: 0.3, eyeHeight: 0.195,
 		maxHealth: 3, speed: 0.7, water: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityCodAmbient,
@@ -35,7 +34,6 @@ func init() {
 	}
 	// vanilla: EntityTypes.SALMON
 	kinds[TypeSalmon] = &kind{
-		name: "Salmon", width: 0.7, height: 0.4, eyeHeight: 0.26,
 		maxHealth: 3, speed: 0.7, water: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntitySalmonAmbient,
@@ -45,9 +43,6 @@ func init() {
 		ambientInterval: 120,
 	}
 
-	// vanilla: EntityTypes.COD and SALMON clientTrackingRange(4)
-	mobTracking[TypeCod] = tracking{rangeChunks: 4, updateInterval: 3}
-	mobTracking[TypeSalmon] = tracking{rangeChunks: 4, updateInterval: 3}
 }
 
 // Salmon sizes, the ids of Salmon.Variant.

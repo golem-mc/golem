@@ -63,8 +63,8 @@ var itemTracker = trackedKind[*itemEntity, struct{}]{
 	invalidatePiston: func(dim *dimension) { dim.pistons.items.built = false },
 	pistonBit:        pistonItems,
 
-	rangeChunks:    entity.ItemTrackingRange,
-	interval:       entity.ItemUpdateInterval,
+	rangeChunks:    registry.EntityTypeItem.Size().TrackingRange,
+	interval:       registry.EntityTypeItem.Size().UpdateInterval,
 	frozenSchedule: true,
 	lock:           func(s *Server) *sync.Mutex { return &s.itemsMu },
 	list:           func(s *Server) *[]*itemEntity { return &s.items },
@@ -752,7 +752,7 @@ func (s *Server) placeItems(w *world.World, its []*itemEntity, show, add bool) {
 		body := itemTracker.body(it)
 		var pairing []outbound
 		for _, wh := range watchers {
-			if !inTrackingRange(wh.x, wh.z, it.item.X, it.item.Z, entity.ItemTrackingRange, int(s.entityBroadcastRange.Load()), wh.chunkRadius) {
+			if !inTrackingRange(wh.x, wh.z, it.item.X, it.item.Z, registry.EntityTypeItem.Size().TrackingRange, int(s.entityBroadcastRange.Load()), wh.chunkRadius) {
 				continue
 			}
 			body.mark(wh.c)

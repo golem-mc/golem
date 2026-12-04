@@ -8,10 +8,9 @@ import (
 )
 
 // The end crystal's numbers, from the EntityTypes.END_CRYSTAL registration:
-// sized(2.0, 2.0), clientTrackingRange(16), updateInterval(Integer.MAX_VALUE).
+// sized(2.0, 2.0).
 const (
-	EndCrystalSize          = 2.0
-	EndCrystalTrackingRange = 16
+	EndCrystalSize = 2.0
 	// EndCrystalBlastPower is the power of the explosion a hurt sets off.
 	// vanilla: EndCrystal.hurtServer
 	EndCrystalBlastPower = 6.0

@@ -51,8 +51,8 @@ type bobberTold struct {
 
 var bobberTracker = trackedKind[*bobberEntity, bobberTold]{
 	admitsType:  func(typ string) bool { return typ == bobberEntityID },
-	rangeChunks: entity.BobberTracking,
-	interval:    entity.BobberInterval,
+	rangeChunks: registry.EntityTypeFishingBobber.Size().TrackingRange,
+	interval:    registry.EntityTypeFishingBobber.Size().UpdateInterval,
 	lock:        func(s *Server) *sync.Mutex { return &s.bobbersMu },
 	list:        func(s *Server) *[]*bobberEntity { return &s.bobbers },
 	chunks:      func(s *Server) *entity.ChunkIndex[*bobberEntity] { return &s.bobberChunks },

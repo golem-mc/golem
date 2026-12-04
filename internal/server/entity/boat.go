@@ -62,13 +62,6 @@ const (
 	BoatHurtBreakTotal = 40.0
 )
 
-// EntityTypes.OAK_BOAT: clientTrackingRange(10), and the builder's default
-// updateInterval of 3.
-const (
-	BoatTrackingRange  = 10
-	BoatUpdateInterval = 3
-)
-
 type boatStatus uint8
 
 const (

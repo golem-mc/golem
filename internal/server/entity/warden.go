@@ -25,14 +25,12 @@ const (
 func init() {
 	// vanilla: EntityTypes.WARDEN, Warden.createAttributes
 	kinds[TypeWarden] = &kind{
-		name: "Warden", width: float64(float32(0.9)), height: float64(float32(2.9)),
 		maxHealth: 500, speed: float64(float32(0.3)), hostile: true,
 		followRange: 24, attackDamage: 30, attackKnockback: 1.5,
 		knockbackResist: 1, fireImmune: true, volume: 4,
 		sounds: MobSounds{Ambient: registry.SoundEntityWardenAmbient, Hurt: registry.SoundEntityWardenHurt,
 			Death: registry.SoundEntityWardenDeath, Step: registry.SoundEntityWardenStep, StepVolume: 10},
 	}
-	mobTracking[TypeWarden] = tracking{rangeChunks: 16, updateInterval: 3}
 }
 
 type wardenState struct {

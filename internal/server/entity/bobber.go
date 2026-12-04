@@ -14,13 +14,11 @@ import (
 // catch (loot, pull, rod wear) is the angler's retrieve; the bobber only
 // runs the water's countdowns and says when a fish bites.
 
-// EntityType FISHING_BOBBER: sized(0.25F, 0.25F), clientTrackingRange(4),
-// updateInterval(5); the position is the box's bottom centre.
+// EntityType FISHING_BOBBER: sized(0.25F, 0.25F); the position is the box's
+// bottom centre.
 const (
 	BobberHalfSize = 0.125
 	BobberHeight   = 0.25
-	BobberTracking = 4
-	BobberInterval = 5
 )
 
 // FishingHook.tick and catchingFish numbers: a flat 0.03 gravity while

@@ -8,7 +8,6 @@ import (
 // vanilla: EntityTypes.TROPICAL_FISH, AbstractFish.createAttributes
 func init() {
 	kinds[TypeTropicalFish] = &kind{
-		name: "Tropical Fish", width: 0.5, height: 0.4, eyeHeight: 0.26,
 		maxHealth: 3, speed: 0.7, water: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityTropicalFishAmbient,
@@ -17,7 +16,6 @@ func init() {
 		},
 		ambientInterval: 120,
 	}
-	mobTracking[TypeTropicalFish] = tracking{rangeChunks: 4, updateInterval: 3}
 }
 
 // vanilla: TropicalFish.COMMON_VARIANTS, in selection order; low 16 bits are

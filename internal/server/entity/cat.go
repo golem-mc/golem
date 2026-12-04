@@ -11,11 +11,7 @@ import (
 // variant's adult set; Sounds swaps in variant, tame and baby sets.
 // vanilla: EntityTypes.CAT's builder, Cat.createAttributes
 var catKind = &kind{
-	name:         "Cat",
 	fireAverse:   true,
-	width:        0.6,
-	height:       0.7,
-	eyeHeight:    0.35,
 	maxHealth:    10,
 	speed:        float64(float32(0.3)),
 	attackDamage: 3,

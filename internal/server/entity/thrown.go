@@ -35,14 +35,12 @@ const (
 )
 
 // EntityType.THROWN_EGG, shared by snowball, ender pearl and potions:
-// sized(0.25F, 0.25F), clientTrackingRange(4), updateInterval(10).
+// sized(0.25F, 0.25F).
 // ThrownSpawnBelow is the 0.1 the projectile constructor taking a
 // LivingEntity takes off the thrower's eye height.
 const (
 	ThrownHalfSize   = 0.125
 	ThrownHeight     = 0.25
-	ThrownTracking   = 4
-	ThrownInterval   = 10
 	ThrownSpawnBelow = 0.1
 )
 
@@ -147,23 +145,8 @@ func (k ThrownKind) EntityType() int32 {
 	return protocol.EntityTypeEgg
 }
 
-// TrackingRange is the kind's client tracking range in chunks.
-// vanilla: EntityTypes.SHULKER_BULLET clientTrackingRange(8)
-func (k ThrownKind) TrackingRange() int {
-	if k == ThrownShulkerBullet {
-		return 8
-	}
-	return ThrownTracking
-}
-
-// UpdateInterval is the kind's movement update period in ticks.
-// vanilla: EntityTypes.SHULKER_BULLET, the builder's default updateInterval 3
-func (k ThrownKind) UpdateInterval() int {
-	if k == ThrownShulkerBullet {
-		return 3
-	}
-	return ThrownInterval
-}
+// Size is the kind's EntityType data.
+func (k ThrownKind) Size() registry.EntityTypeSize { return registry.EntityType(k.EntityType()).Size() }
 
 // halfWidth is half the side of the kind's box, whose height is the side.
 // Only the bullet and the hurting kinds are sized apart from the quarter

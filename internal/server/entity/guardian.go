@@ -25,8 +25,7 @@ func init() {
 	// follow range stays Mob.createMobAttributes' 16.
 	kinds[TypeGuardian] = &kind{
 		maxHeadXRot: 180,
-		name:        "Guardian", width: 0.85, height: 0.85, eyeHeight: 0.425,
-		maxHealth: 30, speed: 0.5, hostile: true, attackDamage: 6,
+		maxHealth:   30, speed: 0.5, hostile: true, attackDamage: 6,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityGuardianAmbient,
 			Hurt:    registry.SoundEntityGuardianHurt,
@@ -36,8 +35,7 @@ func init() {
 	}
 	// vanilla: EntityTypes.ELDER_GUARDIAN and ElderGuardian.createAttributes
 	kinds[TypeElderGuardian] = &kind{
-		family: TypeGuardian,
-		name:   "Elder Guardian", width: 1.9975, height: 1.9975, eyeHeight: 0.99875,
+		family:    TypeGuardian,
 		maxHealth: 80, speed: float64(float32(0.3)), hostile: true, attackDamage: 8,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityElderGuardianAmbient,
@@ -46,9 +44,6 @@ func init() {
 		},
 		ambientInterval: 160,
 	}
-	// vanilla: EntityTypes.GUARDIAN clientTrackingRange(8), ELDER_GUARDIAN (10)
-	mobTracking[TypeGuardian] = tracking{rangeChunks: 8, updateInterval: 3}
-	mobTracking[TypeElderGuardian] = tracking{rangeChunks: 10, updateInterval: 3}
 }
 
 // The guardian's numbers.

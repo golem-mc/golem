@@ -97,12 +97,8 @@ func FoxVariantByName(name string) int32 {
 // foxKind is Fox's builder and createAttributes: box 0.6 by 0.7, ten of
 // health, speed 0.3, bite 2, tempted by nothing.
 var foxKind = &kind{
-	name:            "Fox",
 	pathLength:      32, // vanilla: Fox.<init> setRequiredPathLength(32)
 	fireAverse:      true,
-	width:           0.6,
-	height:          0.7,
-	eyeHeight:       0.4,
 	maxHealth:       10,
 	speed:           float64(float32(0.3)),
 	attackDamage:    2,

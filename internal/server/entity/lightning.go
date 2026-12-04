@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// LightningTrackingRange is the bolt's clientTrackingRange, in chunks.
-// vanilla: EntityTypes.LIGHTNING_BOLT
-const LightningTrackingRange = 16
-
 // boltStartLife is the bolt's first life count; the strike lands on the tick
 // that finds it still there.
 // vanilla: LightningBolt.START_LIFE

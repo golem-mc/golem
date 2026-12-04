@@ -55,8 +55,7 @@ func init() {
 	// vanilla: EntityTypes.RAVAGER and Ravager.createAttributes
 	kinds[TypeRavager] = &kind{
 		maxHeadYRot: 45,
-		name:        "Ravager", width: 1.95, height: 2.2,
-		maxHealth: 100, speed: ravagerWalkPace, hostile: true, followRange: 32,
+		maxHealth:   100, speed: ravagerWalkPace, hostile: true, followRange: 32,
 		attackDamage: 12, attackKnockback: 1.5, knockbackResist: 0.75, stepHeight: 1,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityRavagerAmbient,
@@ -65,7 +64,6 @@ func init() {
 			Step:    registry.SoundEntityRavagerStep,
 		},
 	}
-	mobTracking[TypeRavager] = tracking{rangeChunks: 10, updateInterval: 3}
 }
 
 // ravagerState is what a ravager keeps beyond the common mob.

@@ -68,10 +68,10 @@ var thrownTracker = trackedKind[*thrownEntity, struct{}]{
 		_, ok = savedThrownKind(int32(t))
 		return ok
 	},
-	rangeChunks: entity.ThrownTracking,
-	interval:    entity.ThrownInterval,
-	rangeOf:     func(it *thrownEntity) int { return it.throwable.Kind.TrackingRange() },
-	intervalOf:  func(it *thrownEntity) int { return it.throwable.Kind.UpdateInterval() },
+	rangeChunks: registry.EntityTypeSnowball.Size().TrackingRange,
+	interval:    registry.EntityTypeSnowball.Size().UpdateInterval,
+	rangeOf:     func(it *thrownEntity) int { return it.throwable.Kind.Size().TrackingRange },
+	intervalOf:  func(it *thrownEntity) int { return it.throwable.Kind.Size().UpdateInterval },
 	lock:        func(s *Server) *sync.Mutex { return &s.arrowsMu },
 	list:        func(s *Server) *[]*thrownEntity { return &s.thrown },
 	chunks:      func(s *Server) *entity.ChunkIndex[*thrownEntity] { return &s.thrownChunks },

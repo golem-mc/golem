@@ -47,7 +47,7 @@ var standTracker = trackedKind[*armorStandEntity, *armorStandMeta]{
 	invalidatePiston: func(dim *dimension) { dim.pistons.armorStands.built = false },
 	pistonBit:        pistonArmorStands,
 
-	rangeChunks: entity.ArmorStandTrackingRange,
+	rangeChunks: registry.EntityTypeArmorStand.Size().TrackingRange,
 	lock:        func(s *Server) *sync.Mutex { return &s.armorStandsMu },
 	list:        func(s *Server) *[]*armorStandEntity { return &s.armorStands },
 	chunks:      func(s *Server) *entity.ChunkIndex[*armorStandEntity] { return &s.standChunks },
@@ -765,7 +765,7 @@ func trackStand(ent *armorStandEntity, watchers []trackingWatcher, near *nearbyP
 		ent.needsSync = true
 	}
 	ent.metaSeen = now
-	mt := ent.ride(body.t.stepDue(entity.ArmorStandInterval, ent.takeSync()), ent.riding())
+	mt := ent.ride(body.t.stepDue(registry.EntityTypeArmorStand.Size().UpdateInterval, ent.takeSync()), ent.riding())
 	var attributes []byte
 	if dirty := ent.stand.Attributes().TakeDirty(); len(dirty) != 0 {
 		attributes = attributesPayload(body.id, dirty)

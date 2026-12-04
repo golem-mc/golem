@@ -16,12 +16,10 @@ func init() {
 	// vanilla: EntityTypes.BREEZE, Breeze.createAttributes
 	kinds[TypeBreeze] = &kind{
 		headRotSpeed: 25, maxHeadYRot: 30,
-		name: "Breeze", width: 0.6, height: 1.77, eyeHeight: 1.3452,
 		maxHealth: 30, speed: float64(float32(0.63)), followRange: 24,
 		attackDamage: 3, hostile: true,
 		sounds: MobSounds{Hurt: registry.SoundEntityBreezeHurt, Death: registry.SoundEntityBreezeDeath},
 	}
-	mobTracking[TypeBreeze] = tracking{rangeChunks: 10, updateInterval: 3}
 }
 
 // breezeState stores Brain's expiring memories and the move sink's timeout.

@@ -67,11 +67,7 @@ func init() {
 	// by 1.3, ten of health, movement speed 0.2f, attack damage 2.
 	kinds[TypeGoat] = &kind{
 		maxHeadYRot:  15,
-		name:         "Goat",
 		fireAverse:   true,
-		width:        0.9,
-		height:       1.3,
-		eyeHeight:    1.105,
 		maxHealth:    10,
 		speed:        0.20000000298023224,
 		attackDamage: goatAdultDamage,

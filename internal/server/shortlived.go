@@ -18,7 +18,7 @@ var fangsTracker = trackedKind[*fangsEntity, struct{}]{
 	invalidatePiston: func(dim *dimension) { dim.pistons.fangs.built = false },
 	pistonBit:        pistonFangs,
 	admitsType:       func(typ string) bool { return typ == fangsEntityID },
-	rangeChunks:      entity.FangsTracking,
+	rangeChunks:      registry.EntityTypeEvokerFangs.Size().TrackingRange,
 	lock:             func(s *Server) *sync.Mutex { return &s.fangs.mu },
 	list:             func(s *Server) *[]*fangsEntity { return &s.fangs.list },
 	chunks:           func(s *Server) *entity.ChunkIndex[*fangsEntity] { return &s.fangs.chunks },
@@ -38,7 +38,7 @@ var fangsTracker = trackedKind[*fangsEntity, struct{}]{
 
 var boltTracker = trackedKind[*boltEntity, struct{}]{
 	admitsType:  func(typ string) bool { return typ == boltEntityID },
-	rangeChunks: entity.LightningTrackingRange,
+	rangeChunks: registry.EntityTypeLightningBolt.Size().TrackingRange,
 	lock:        func(s *Server) *sync.Mutex { return &s.boltMu },
 	list:        func(s *Server) *[]*boltEntity { return &s.bolts },
 	chunks:      func(s *Server) *entity.ChunkIndex[*boltEntity] { return &s.boltChunks },

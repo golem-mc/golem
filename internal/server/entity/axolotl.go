@@ -27,14 +27,12 @@ func init() {
 	kinds[TypeAxolotl] = &kind{
 		fireAverse:  true,
 		maxHeadXRot: 1, maxHeadYRot: 1,
-		name: "Axolotl", width: 0.75, height: float64(float32(0.42)), eyeHeight: float64(float32(0.2751)),
 		babyWidth: 0.375, babyHeight: float64(float32(0.21)), babyEye: 0.09375,
 		maxHealth: 14, speed: 1, attackDamage: 2, stepHeight: 1,
 		temptTag: &registry.ItemTagIDAxolotlFood, temptPace: 0.5, followPace: 0.6, strollPace: 0.5,
 		ambientInterval: 120,
 		sounds:          MobSounds{Ambient: registry.SoundEntityAxolotlIdleAir, Hurt: registry.SoundEntityAxolotlHurt, Death: registry.SoundEntityAxolotlDeath},
 	}
-	mobTracking[TypeAxolotl] = tracking{rangeChunks: 10, updateInterval: 3}
 }
 
 type axolotlState struct {

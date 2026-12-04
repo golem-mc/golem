@@ -20,7 +20,6 @@ func init() {
 	// its own plays for a hurt while the shell is shut.
 	kinds[TypeShulker] = &kind{
 		maxHeadXRot: 180, maxHeadYRot: 180,
-		name: "Shulker", width: 1, height: 1, eyeHeight: 0.5,
 		maxHealth: 30, speed: 0.7, hostile: true, livesInPeaceful: true, fireImmune: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityShulkerAmbient,
@@ -29,8 +28,6 @@ func init() {
 		},
 		ambientInterval: 120, // vanilla: AbstractGolem.getAmbientSoundInterval
 	}
-	// vanilla: EntityTypes.SHULKER clientTrackingRange(10)
-	mobTracking[TypeShulker] = tracking{rangeChunks: 10, updateInterval: 3}
 }
 
 // The shulker's numbers.

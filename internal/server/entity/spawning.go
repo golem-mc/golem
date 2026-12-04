@@ -1041,8 +1041,7 @@ func groundStandY(w SpawnWorld, t MobType, x, z int32) (int32, bool) {
 // the chunk, so it stands on the block corner rather than the centre.
 // vanilla: NaturalSpawner.spawnMobsForChunkGeneration
 func clampedStand(t MobType, x, z int32, pos ChunkPos) (fx, fz float64) {
-	// EntityType.getWidth is a float: 0.9 clamps to 0.8999999761581421.
-	width := float64(float32(kinds[t].width))
+	width := kindOf(t).width
 	xo, zo := float64(pos.X*16), float64(pos.Z*16)
 	return min(max(float64(x), xo+width), xo+16-width),
 		min(max(float64(z), zo+width), zo+16-width)

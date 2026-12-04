@@ -778,7 +778,7 @@ func Ageable(t MobType) bool {
 // AgeLocked.
 // vanilla: AgeableMob.canBeABaby
 func savesAge(t MobType) bool {
-	return Ageable(t) && kinds[t].babyable
+	return Ageable(t) && kindOf(t).babyable
 }
 
 // DyeOfColour gives a colour name's dye ID, white's 0 for an unknown name.

@@ -45,8 +45,8 @@ var tntTracker = trackedKind[*tntEntity, int]{
 	invalidatePiston: func(dim *dimension) { dim.pistons.tnts.built = false },
 	pistonBit:        pistonTNTs,
 
-	rangeChunks: entity.TNTTrackingRange,
-	interval:    entity.TNTUpdateInterval,
+	rangeChunks: registry.EntityTypeTnt.Size().TrackingRange,
+	interval:    registry.EntityTypeTnt.Size().UpdateInterval,
 	lock:        func(s *Server) *sync.Mutex { return &s.tntMu },
 	list:        func(s *Server) *[]*tntEntity { return &s.tnts },
 	chunks:      func(s *Server) *entity.ChunkIndex[*tntEntity] { return &s.tntChunks },

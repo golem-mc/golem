@@ -25,11 +25,6 @@ const (
 	MinecartHeight    = float64(float32(0.7))
 	MinecartSeatY     = 0.1875
 
-	// MINECART's clientTrackingRange(8) and the builder default
-	// updateInterval(3).
-	MinecartTrackingRange  = 8
-	MinecartUpdateInterval = 3
-
 	// The rail step cap (0.4, 8 blocks a second; halved in water), the share
 	// a rider takes off the step, and the absolute cap off the rails.
 	// vanilla: OldMinecartBehavior, AbstractMinecart.comeOffTrack

@@ -38,7 +38,7 @@ var eyeTracker = trackedKind[*eyeEntity, struct{}]{
 	invalidatePiston: func(dim *dimension) { dim.pistons.eyes.built = false },
 	pistonBit:        pistonEyes,
 	admitsType:       func(typ string) bool { return typ == eyeEntityID },
-	rangeChunks:      entity.EyeTrackingRange,
+	rangeChunks:      registry.EntityTypeEyeOfEnder.Size().TrackingRange,
 	lock:             func(s *Server) *sync.Mutex { return &s.eyesMu },
 	list:             func(s *Server) *[]*eyeEntity { return &s.eyes },
 	chunks:           func(s *Server) *entity.ChunkIndex[*eyeEntity] { return &s.eyeChunks },
@@ -211,7 +211,7 @@ func (s *Server) tickEyes() {
 			ended = append(ended, landing{ent, ent.eye.X, ent.eye.Y, ent.eye.Z})
 			continue
 		}
-		if ent.tickCount%entity.EyeInterval != 0 {
+		if ent.tickCount%registry.EntityTypeEyeOfEnder.Size().UpdateInterval != 0 {
 			continue
 		}
 		for _, wh := range watchers {

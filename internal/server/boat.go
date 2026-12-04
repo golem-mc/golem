@@ -108,19 +108,19 @@ var boatTracker = trackedKind[*boatEntity, boatShown]{
 	invalidatePiston: func(dim *dimension) { dim.pistons.boats.built = false },
 	pistonBit:        pistonBoats,
 
-	rangeChunks: entity.BoatTrackingRange,
+	rangeChunks: registry.EntityTypeOakBoat.Size().TrackingRange,
 	passengerRange: func(it *boatEntity) int {
 		r := 0
 		for _, p := range it.passengers {
 			if p.c != nil {
-				r = max(r, entity.PlayerTrackingRange)
+				r = max(r, registry.EntityTypePlayer.Size().TrackingRange)
 			} else if p.ent != nil {
 				r = max(r, mobStackRange(p.ent.mob))
 			}
 		}
 		return r
 	},
-	interval: entity.BoatUpdateInterval,
+	interval: registry.EntityTypeOakBoat.Size().UpdateInterval,
 	lock:     func(s *Server) *sync.Mutex { return &s.boatsMu },
 	listed:   func(s *Server, it *boatEntity) { s.boatOrder++; it.order = s.boatOrder },
 	list:     func(s *Server) *[]*boatEntity { return &s.boats },

@@ -14,13 +14,11 @@ func init() {
 	// vanilla: EntityTypes.CAMEL_HUSK, a MONSTER Camel without a baby or a mate
 	kinds[TypeCamelHusk] = &kind{
 		fireAverse: true,
-		name:       "Camel Husk", width: float64(float32(1.7)), height: 2.375, eyeHeight: float64(float32(2.275)),
-		hostile: true, livesInPeaceful: true, maxHealth: 32, speed: float64(float32(0.09)), stepHeight: 1.5,
+		hostile:    true, livesInPeaceful: true, maxHealth: 32, speed: float64(float32(0.09)), stepHeight: 1.5,
 		temptTag: &registry.ItemTagIDCamelHuskFood, temptPace: 2.5, followPace: 2.5, panicPace: 4, strollPace: 2,
 		volume: 0.8, ambientInterval: 400,
 		sounds: MobSounds{Ambient: registry.SoundEntityCamelHuskAmbient, Hurt: registry.SoundEntityCamelHuskHurt, Death: registry.SoundEntityCamelHuskDeath, Eat: registry.SoundEntityCamelHuskEat, Step: registry.SoundEntityCamelHuskStep},
 	}
-	mobTracking[TypeCamelHusk] = mobTracking[TypeCamel]
 }
 
 // IsCamel reports the camel and the camel husk.

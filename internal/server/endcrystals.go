@@ -39,7 +39,7 @@ var endCrystalTracker = trackedKind[*endCrystalEntity, struct{}]{
 	invalidatePiston: func(dim *dimension) { dim.pistons.endCrystals.built = false },
 	pistonBit:        pistonEndCrystals,
 
-	rangeChunks: entity.EndCrystalTrackingRange,
+	rangeChunks: registry.EntityTypeEndCrystal.Size().TrackingRange,
 	lock:        func(s *Server) *sync.Mutex { return &s.endCrystalsMu },
 	list:        func(s *Server) *[]*endCrystalEntity { return &s.endCrystals },
 	chunks:      func(s *Server) *entity.ChunkIndex[*endCrystalEntity] { return &s.crystalChunks },

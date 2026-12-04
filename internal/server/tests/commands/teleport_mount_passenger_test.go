@@ -53,7 +53,7 @@ func TestTeleportTurnsMobPassengerWithMount(t *testing.T) {
 			chicken: "[-90.0f, 0.0f]",
 			pig:     rot{0, 0}, cow: rot{-60, -40}},
 	}
-	interval := max(entity.MobUpdateInterval(entity.TypePig), entity.MobUpdateInterval(entity.TypeCow))
+	interval := max(entity.TypePig.Size().UpdateInterval, entity.TypeCow.Size().UpdateInterval)
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

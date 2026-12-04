@@ -18,7 +18,6 @@ const TypeVindicator = registry.EntityTypeVindicator
 func init() {
 	// vanilla: EntityTypes.VINDICATOR and Vindicator.createAttributes
 	kinds[TypeVindicator] = &kind{
-		name: "Vindicator", width: 0.6, height: 1.95, eyeHeight: 1.6575,
 		maxHealth: 24, speed: float64(float32(0.35)), hostile: true, followRange: 12, attackDamage: 5,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityVindicatorAmbient,
@@ -26,7 +25,6 @@ func init() {
 			Death:   registry.SoundEntityVindicatorDeath,
 		},
 	}
-	mobTracking[TypeVindicator] = tracking{rangeChunks: 8, updateInterval: 3}
 }
 
 var (

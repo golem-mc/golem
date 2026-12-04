@@ -29,8 +29,6 @@ const (
 
 	FallingHalfWidth       = 0.49
 	FallingHeight          = 0.98
-	FallingTrackingRange   = 10
-	FallingUpdateInterval  = 20
 	fallingOutOfWorldTicks = 100
 	fallingLifetimeTicks   = 600
 	fallingFastVelocity    = 1.0

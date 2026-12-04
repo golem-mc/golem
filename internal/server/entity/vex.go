@@ -48,7 +48,6 @@ const (
 func init() {
 	// vanilla: EntityTypes.VEX and Vex.createAttributes
 	kinds[TypeVex] = &kind{
-		name: "Vex", width: 0.4, height: 0.8, eyeHeight: 0.51875,
 		maxHealth: 14, speed: 0.7, hostile: true, fireImmune: true,
 		attackDamage: 4,
 		sounds: MobSounds{
@@ -57,7 +56,6 @@ func init() {
 			Death:   registry.SoundEntityVexDeath,
 		},
 	}
-	mobTracking[TypeVex] = tracking{rangeChunks: 8, updateInterval: 3}
 }
 
 // vexState is what a vex keeps beyond the common mob.

@@ -17,10 +17,6 @@ const (
 	// FangsWidth and FangsHeight are the box.
 	FangsWidth  = 0.5
 	FangsHeight = 0.8
-	// FangsTracking and FangsUpdateInterval are the type's clientTrackingRange
-	// in chunks and updateInterval.
-	FangsTracking       = 6
-	FangsUpdateInterval = 2
 	// FangsDamage is the bite's hurt.
 	FangsDamage = 6.0
 	// fangsLife is lifeTicks, counted down after the warmup.

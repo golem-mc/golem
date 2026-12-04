@@ -62,11 +62,9 @@ func init() {
 	// vanilla: EntityTypes.ALLAY (0.35 by 0.6, eyes 0.36, tracking range 8,
 	// update interval 2), Allay.createAttributes, getSoundVolume
 	kinds[TypeAllay] = &kind{
-		name: "Allay", width: float64(float32(0.35)), height: float64(float32(0.6)), eyeHeight: float64(float32(0.36)),
 		maxHealth: 20, speed: float64(float32(0.1)), attackDamage: 2, volume: 0.4, flying: true, flyPath: &allayFlight,
 		sounds: MobSounds{Ambient: registry.SoundEntityAllayAmbientWithoutItem, Hurt: registry.SoundEntityAllayHurt, Death: registry.SoundEntityAllayDeath},
 	}
-	mobTracking[TypeAllay] = tracking{rangeChunks: 8, updateInterval: 2}
 }
 
 // allayState is what an allay keeps beyond the common mob.

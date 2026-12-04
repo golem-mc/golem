@@ -161,7 +161,7 @@ type witherBars struct {
 func witherBarOf(w *world.World, ent *mobEntity) witherBarView {
 	name := ent.name
 	if !protocol.IsTextComponent(name) {
-		name = nbt.String(mobDisplayName(ent.mob.Type))
+		name = nbt.String(mobTypeName(ent.mob).Plain())
 	}
 	return witherBarView{w: w, id: ent.mob.ID, wire: ent.uuid, name: name, fill: ent.mob.WitherBarFill(),
 		watchers: trackedWatchers(ent.tracked)}

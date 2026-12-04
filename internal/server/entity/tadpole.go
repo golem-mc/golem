@@ -13,12 +13,10 @@ const tadpoleGrowTicks = 24000 // vanilla: Tadpole.ticksToBeFrog
 func init() {
 	// vanilla: EntityTypes.TADPOLE, Tadpole.createAttributes
 	kinds[TypeTadpole] = &kind{
-		name: "Tadpole", width: float64(float32(0.4)), height: float64(float32(0.3)), eyeHeight: float64(float32(0.19500001)),
 		maxHealth: 6, speed: 1, water: true,
 		temptTag: &registry.ItemTagIDFrogFood, temptPace: 1.25, panicPace: 2,
 		sounds: MobSounds{Hurt: registry.SoundEntityTadpoleHurt, Death: registry.SoundEntityTadpoleDeath},
 	}
-	mobTracking[TypeTadpole] = tracking{rangeChunks: 10, updateInterval: 3}
 }
 
 type tadpoleState struct {

@@ -13,6 +13,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
+	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
 )
 
@@ -47,17 +48,21 @@ var fixtureTracker = trackedKind[*fixtureEntity, struct{}]{
 	pistonBit:        pistonCushions,
 	invalidatePiston: func(dim *dimension) { dim.pistons.fixtures.built = false },
 
-	rangeOf: func(ent *fixtureEntity) int { return entity.FixtureTrackingRange(ent.kind) },
-	lock:    func(s *Server) *sync.Mutex { return &s.fixturesMu },
-	list:    func(s *Server) *[]*fixtureEntity { return &s.fixtures },
-	chunks:  func(s *Server) *entity.ChunkIndex[*fixtureEntity] { return &s.fixtureChunks },
-	filing:  func(it *fixtureEntity) *entity.Filing { return &it.Filing },
-	uuid:    func(it *fixtureEntity) uuid.UUID { return it.uuid },
-	track:   func(ent *fixtureEntity) *bodyTrack[struct{}] { return &ent.bodyTrack },
-	world:   func(ent *fixtureEntity) *world.World { return ent.w },
-	id:      func(ent *fixtureEntity) int32 { return ent.id },
+	rangeOf: func(ent *fixtureEntity) int {
+		return registry.EntityType(entity.FixtureTypeID(ent.kind)).Size().TrackingRange
+	},
+	lock:   func(s *Server) *sync.Mutex { return &s.fixturesMu },
+	list:   func(s *Server) *[]*fixtureEntity { return &s.fixtures },
+	chunks: func(s *Server) *entity.ChunkIndex[*fixtureEntity] { return &s.fixtureChunks },
+	filing: func(it *fixtureEntity) *entity.Filing { return &it.Filing },
+	uuid:   func(it *fixtureEntity) uuid.UUID { return it.uuid },
+	track:  func(ent *fixtureEntity) *bodyTrack[struct{}] { return &ent.bodyTrack },
+	world:  func(ent *fixtureEntity) *world.World { return ent.w },
+	id:     func(ent *fixtureEntity) int32 { return ent.id },
 
-	dead: func(ent *fixtureEntity) bool { return ent.dead || entity.FixtureTrackingRange(ent.kind) == 0 },
+	dead: func(ent *fixtureEntity) bool {
+		return ent.dead || registry.EntityType(entity.FixtureTypeID(ent.kind)).Size().TrackingRange == 0
+	},
 	pose: func(ent *fixtureEntity) bodyPose {
 		return bodyPose{x: ent.x, y: ent.y, z: ent.z, yaw: ent.yaw, pitch: ent.pitch}
 	},

@@ -27,8 +27,7 @@ func init() {
 	// range stays Mob.createMobAttributes' 16.
 	kinds[TypeHoglin] = &kind{
 		fireAverse: true,
-		name:       "Hoglin", width: 1.3964844, height: 1.4, eyeHeight: 1.4 * 0.85,
-		babyWidth: 0.75, babyHeight: 0.85, babyEye: 0.625,
+		babyWidth:  0.75, babyHeight: 0.85, babyEye: 0.625,
 		maxHealth: 40, speed: float64(float32(0.3)), hostile: true, attackDamage: hoglinAttack, attackKnockback: 1, knockbackResist: float64(float32(0.6)),
 		temptTag: &registry.ItemTagIDHoglinFood, followPace: 0.6, // vanilla: HoglinAi.initIdleActivity
 		sounds: MobSounds{
@@ -41,7 +40,6 @@ func init() {
 	}
 	// vanilla: EntityTypes.ZOGLIN (fireImmune) and Zoglin.createAttributes
 	kinds[TypeZoglin] = &kind{
-		name: "Zoglin", width: 1.3964844, height: 1.4, eyeHeight: 1.4 * 0.85,
 		babyWidth: 0.75, babyHeight: 0.85, babyEye: 0.625,
 		maxHealth: 40, speed: float64(float32(0.3)), hostile: true, attackDamage: hoglinAttack, attackKnockback: 1, knockbackResist: float64(float32(0.6)),
 		fireImmune: true,
@@ -52,9 +50,6 @@ func init() {
 			Step:    registry.SoundEntityZoglinStep,
 		},
 	}
-	// vanilla: EntityTypes.HOGLIN, ZOGLIN clientTrackingRange(8)
-	mobTracking[TypeHoglin] = tracking{rangeChunks: 8, updateInterval: 3}
-	mobTracking[TypeZoglin] = tracking{rangeChunks: 8, updateInterval: 3}
 }
 
 // The hoglin's numbers.

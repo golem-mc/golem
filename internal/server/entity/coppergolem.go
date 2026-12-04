@@ -57,12 +57,10 @@ func init() {
 	// height 0.8125; getHurtSound and the like follow the weathering stage
 	// (copperSounds).
 	kinds[TypeCopperGolem] = &kind{
-		name: "Copper Golem", width: float64(float32(0.49)), height: float64(float32(0.98)), eyeHeight: float64(float32(0.8125)),
 		maxHealth: 12, speed: float64(float32(0.2)), stepHeight: 1, pathLength: 48, fireAverse: true,
 		sounds: MobSounds{Hurt: registry.SoundEntityCopperGolemHurt, Death: registry.SoundEntityCopperGolemDeath,
 			Step: registry.SoundEntityCopperGolemStep, StepVolume: 1},
 	}
-	mobTracking[TypeCopperGolem] = tracking{rangeChunks: 10, updateInterval: 3}
 }
 
 func copperGolemGoals(m *Mob) []Goal {

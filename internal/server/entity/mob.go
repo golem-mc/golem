@@ -99,15 +99,14 @@ type MobSounds struct {
 // item tag holding it. volume overrides getSoundVolume where the kind
 // departs from LivingEntity's 1.
 type kind struct {
-	// typeID, typeIDOK and updateInterval are resolved once by resolveKinds:
-	// the wire entity type ID (false when the registry has no such type) and
-	// the tracker's updateInterval.
-	typeID         int32
-	typeIDOK       bool
-	updateInterval int
+	// typeID, typeIDOK, updateInterval and the box are resolved once by
+	// resolveKinds: the wire entity type ID (false when the registry has no
+	// such type), the tracker's updateInterval and the type's EntityType size.
+	typeID                   int32
+	typeIDOK                 bool
+	updateInterval           int
+	width, height, eyeHeight float64
 
-	width, height    float64
-	eyeHeight        float64
 	maxHealth, speed float64
 	tempting         []registry.Item
 	// temptTag is the item tag holding the kind's food; nil when tempting
@@ -122,8 +121,6 @@ type kind struct {
 	// family is the kind whose machinery a variant runs (the zombie's for the
 	// husk); empty for a kind that is its own.
 	family MobType
-	// name is the type's en_us display name.
-	name string
 
 	hostile bool
 	// livesInPeaceful marks a hostile kind whose type lacks notInPeaceful, so
@@ -236,11 +233,7 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// vanilla: Cow. Box 0.9 by 1.4, ten of health, movement speed
 	// 0.20000000298023224, tempted by wheat.
 	TypeCow: &kind{
-		name:       "Cow",
 		fireAverse: true,
-		width:      0.9,
-		height:     1.4,
-		eyeHeight:  1.3,
 		maxHealth:  10,
 		speed:      0.20000000298023224,
 		// The calf's box, Cow's BABY_DIMENSIONS: scalable(0.45, 0.7),
@@ -263,11 +256,7 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// cow_food tag and sound set (MushroomCow registers no attributes or sound
 	// set of its own).
 	TypeMooshroom: {
-		name:       "Mooshroom",
 		fireAverse: true,
-		width:      0.9,
-		height:     1.4,
-		eyeHeight:  1.3,
 		maxHealth:  10,
 		speed:      0.20000000298023224,
 		// The calf's box, MushroomCow's BABY_DIMENSIONS: scalable(0.45, 0.7), eyes
@@ -292,10 +281,7 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// vanilla: Pig. Box 0.9 by 0.9, ten of health, movement speed 0.25,
 	// tempted by the root vegetables.
 	TypePig: &kind{
-		name:       "Pig",
 		fireAverse: true,
-		width:      0.9,
-		height:     0.9,
 		maxHealth:  10,
 		speed:      0.25,
 		// The piglet's box, Pig's BABY_DIMENSIONS: scalable(0.45, 0.45),
@@ -314,11 +300,7 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// vanilla: Sheep. Box 0.9 by 1.3, eight of health, movement speed
 	// 0.23000000417232513, tempted by wheat.
 	TypeSheep: &kind{
-		name:       "Sheep",
 		fireAverse: true,
-		width:      0.9,
-		height:     1.3,
-		eyeHeight:  1.235,
 		maxHealth:  8,
 		speed:      0.23000000417232513,
 		// The lamb's box, Sheep's BABY_DIMENSIONS: scalable(0.45, 0.65), eyes
@@ -338,10 +320,7 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// 10 chunks) and PolarBear.createAttributes. The cub is scalable(0.7,
 	// 0.7) with eyes at 0.34375. No food: a polar bear never breeds.
 	TypePolarBear: &kind{
-		name:         "Polar Bear",
 		fireAverse:   true,
-		width:        1.4,
-		height:       1.4,
 		maxHealth:    30,
 		speed:        0.25,
 		followRange:  20,
@@ -365,11 +344,7 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// Box 0.49 by 0.6, three of health, movement speed 0.3, tempted by the
 	// rabbit_food tag.
 	TypeRabbit: &kind{
-		name:         "Rabbit",
 		fireAverse:   true,
-		width:        0.49,
-		height:       0.6,
-		eyeHeight:    0.59,
 		maxHealth:    3,
 		speed:        float64(float32(0.3)),
 		attackDamage: 3,
@@ -393,11 +368,7 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// vanilla: Chicken. Box 0.4 by 0.7, four of health, movement speed
 	// 0.25, tempted by the seeds.
 	TypeChicken: &kind{
-		name:       "Chicken",
 		fireAverse: true,
-		width:      0.4,
-		height:     0.7,
-		eyeHeight:  0.644,
 		maxHealth:  4,
 		speed:      0.25,
 		// The chick's box, Chicken's BABY_DIMENSIONS: scalable(0.3, 0.4),
@@ -418,10 +389,7 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// vanilla: Turtle, EntityTypes.TURTLE. Box 1.2 by 0.4, thirty of health,
 	// movement speed 0.25, tempted by the turtle_food tag.
 	TypeTurtle: &kind{
-		name:       "Turtle",
 		fireAverse: true,
-		width:      1.2,
-		height:     0.4,
 		maxHealth:  30,
 		speed:      0.25,
 		stepHeight: 1,
@@ -440,10 +408,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// by 0.8, eyes 0.4, ten of health; the movement speed is
 	// Mob.createMobAttributes' 0.7, which the tentacle swim never reads.
 	TypeSquid: &kind{
-		name:      "Squid",
-		width:     0.8,
-		height:    0.8,
-		eyeHeight: 0.4,
 		maxHealth: 10,
 		speed:     0.7,
 		// The baby's box, Squid's BABY_DIMENSIONS: scalable(0.5, 0.5),
@@ -467,10 +431,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// attributes and machinery (its family) with its own voice and ink.
 	TypeGlowSquid: &kind{
 		family:     TypeSquid,
-		name:       "Glow Squid",
-		width:      0.8,
-		height:     0.8,
-		eyeHeight:  0.4,
 		maxHealth:  10,
 		speed:      0.7,
 		babyWidth:  0.5,
@@ -490,10 +450,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// 0.9, eyes 0.45, six of health, an unread 0.7 base speed, getSoundVolume
 	// 0.1.
 	TypeBat: &kind{
-		name:      "Bat",
-		width:     0.5,
-		height:    0.9,
-		eyeHeight: 0.45,
 		maxHealth: 6,
 		speed:     0.7,
 		ambient:   true,
@@ -509,11 +465,7 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// 0.05 walking and flying speed. The ghastling
 	// is BABY_SCALE's quarter box (0.95 by 0.95), eyes 0.46875.
 	TypeHappyGhast: &kind{
-		name:       "Happy Ghast",
 		fireAverse: true,
-		width:      4.0,
-		height:     4.0,
-		eyeHeight:  2.6,
 		maxHealth:  20,
 		speed:      0.05,
 		temptTag:   &registry.ItemTagIDHappyGhastTemptItems,
@@ -535,12 +487,8 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// the 53 health and 0.225 pace are rerolled by a finalize. The foal is
 	// BABY_SCALE's 0.7.
 	TypeHorse: &kind{
-		name:       "Horse",
 		stepHeight: 1,
 		fireAverse: true,
-		width:      1.3964844,
-		height:     1.6,
-		eyeHeight:  1.52,
 		maxHealth:  53,
 		speed:      float64(float32(0.225)),
 		babyWidth:  0.97753908,
@@ -562,12 +510,8 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// AbstractChestedHorse.createBaseChestedHorseAttributes. Box 1.3964844 by
 	// 1.5, eyes 1.425; the foal is the type's dimensions halved.
 	TypeDonkey: &kind{
-		name:       "Donkey",
 		stepHeight: 1,
 		fireAverse: true,
-		width:      1.3964844,
-		height:     1.5,
-		eyeHeight:  1.425,
 		maxHealth:  53,
 		speed:      float64(float32(0.175)),
 		babyWidth:  0.6982422,
@@ -588,12 +532,8 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// vanilla: EntityTypes.MULE's builder; Donkey's numbers in a taller box
 	// of 1.6, eyes 1.52.
 	TypeMule: &kind{
-		name:       "Mule",
 		stepHeight: 1,
 		fireAverse: true,
-		width:      1.3964844,
-		height:     1.6,
-		eyeHeight:  1.52,
 		maxHealth:  53,
 		speed:      float64(float32(0.175)),
 		babyWidth:  0.6982422,
@@ -615,12 +555,8 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// SkeletonHorse.createAttributes. The horse's box; 15 health and a 0.2
 	// pace that no finalize rerolls. The foal is BABY_DIMENSIONS' 0.7.
 	TypeSkeletonHorse: &kind{
-		name:       "Skeleton Horse",
 		stepHeight: 1,
 		fireAverse: true,
-		width:      1.3964844,
-		height:     1.6,
-		eyeHeight:  1.52,
 		maxHealth:  15,
 		speed:      float64(float32(0.2)),
 		babyWidth:  0.97753908,
@@ -639,15 +575,11 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// A monster-category kind that is no Monster: it lives in peaceful.
 	// Its speed and jump are rolled at spawn.
 	TypeZombieHorse: &kind{
-		name:            "Zombie Horse",
 		stepHeight:      1,
 		hostile:         true,
 		livesInPeaceful: true,
 		burnsInDaylight: true,
 		fireAverse:      true,
-		width:           1.3964844,
-		height:          1.6,
-		eyeHeight:       1.52,
 		maxHealth:       25,
 		speed:           float64(float32(0.225)), // vanilla: AbstractHorse.createBaseHorseAttributes
 		babyWidth:       0.97753908,
@@ -669,13 +601,9 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// AbstractChestedHorse.createBaseChestedHorseAttributes. Box 0.9 by 1.87,
 	// eyes 1.7765; the foal is Llama.BABY_DIMENSIONS, half of it.
 	TypeLlama: &kind{
-		name:       "Llama",
 		pathLength: 40, // vanilla: Llama.<init> setRequiredPathLength(40)
 		stepHeight: 1,
 		fireAverse: true,
-		width:      0.9,
-		height:     1.87,
-		eyeHeight:  1.7765,
 		maxHealth:  53,
 		speed:      float64(float32(0.175)),
 		babyWidth:  0.45,
@@ -696,13 +624,9 @@ var kinds = [registry.EntityTypeCount]*kind{
 	},
 	// vanilla: EntityTypes.TRADER_LLAMA's builder, Llama's in the same box.
 	TypeTraderLlama: &kind{
-		name:       "Trader Llama",
 		pathLength: 40, // vanilla: Llama.<init> setRequiredPathLength(40)
 		stepHeight: 1,
 		fireAverse: true,
-		width:      0.9,
-		height:     1.87,
-		eyeHeight:  1.7765,
 		maxHealth:  53,
 		speed:      float64(float32(0.175)),
 		babyWidth:  0.45,
@@ -723,10 +647,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	},
 	// vanilla: EntityTypes.PHANTOM, Mob.createMobAttributes, Monster.createMonsterAttributes
 	TypePhantom: &kind{
-		name:         "Phantom",
-		width:        0.9,
-		height:       0.5,
-		eyeHeight:    0.175,
 		maxHealth:    20,
 		speed:        0.7,
 		hostile:      true,
@@ -745,10 +665,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// the monster base has Mob.createMobAttributes' 16). The step sound is
 	// declared but unplayed. On burn_in_daylight.
 	TypeZombie: &kind{
-		name:         "Zombie",
-		width:        0.6,
-		height:       1.95,
-		eyeHeight:    1.74,
 		maxHealth:    20,
 		speed:        float64(float32(0.23)),
 		hostile:      true,
@@ -773,11 +689,7 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// float), the monster base's damage 2 and follow range 16, no armour. Not on
 	// burn_in_daylight.
 	TypeSpider: &kind{
-		name:         "Spider",
 		strollPace:   0.8, // WaterAvoidingRandomStrollGoal(this, 0.8)
-		width:        1.4,
-		height:       0.9,
-		eyeHeight:    0.65,
 		maxHealth:    16,
 		speed:        0.30000001192092896,
 		hostile:      true,
@@ -796,10 +708,7 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// the attack damage of 2 (Monster.createMonsterAttributes) is never read.
 	// No ambient sound: the class overrides no getAmbientSound.
 	TypeCreeper: &kind{
-		name:         "Creeper",
 		strollPace:   0.8, // WaterAvoidingRandomStrollGoal(this, 0.8)
-		width:        0.6,
-		height:       1.7,
 		maxHealth:    20,
 		speed:        0.25,
 		hostile:      true,
@@ -816,10 +725,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// burn_in_daylight: daylight teleports it instead.
 	TypeEnderman: &kind{
 		waterSensitive: true,
-		name:           "Enderman",
-		width:          0.6,
-		height:         2.9,
-		eyeHeight:      2.55,
 		maxHealth:      40,
 		speed:          float64(float32(0.3)),
 		hostile:        true,
@@ -835,10 +740,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// vanilla: EntityTypes.WITCH's builder and Witch.createAttributes. Box 0.6
 	// by 1.95, eyes 1.62, twenty-six health, 0.25 pace, follow range 16.
 	TypeWitch: &kind{
-		name:         "Witch",
-		width:        0.6,
-		height:       1.95,
-		eyeHeight:    1.62,
 		maxHealth:    26,
 		speed:        0.25,
 		hostile:      true,
@@ -856,10 +757,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// 16), no armour. On burn_in_daylight. Its attack is ranged.go's
 	// RangedBowAttackGoal instead of the melee one.
 	TypeSkeleton: &kind{
-		name:         "Skeleton",
-		width:        0.6,
-		height:       1.99,
-		eyeHeight:    1.74,
 		maxHealth:    20,
 		speed:        0.25,
 		hostile:      true,
@@ -881,10 +778,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// (Husk.BABY_DIMENSIONS).
 	TypeHusk: &kind{
 		family:       TypeZombie,
-		name:         "Husk",
-		width:        0.6,
-		height:       1.95,
-		eyeHeight:    1.74,
 		maxHealth:    20,
 		speed:        float64(float32(0.23)),
 		hostile:      true,
@@ -905,10 +798,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// and Stray.getArrow's slowness of 600 ticks on every arrow.
 	TypeStray: &kind{
 		family:       TypeSkeleton,
-		name:         "Stray",
-		width:        0.6,
-		height:       1.99,
-		eyeHeight:    1.74,
 		maxHealth:    20,
 		speed:        0.25,
 		hostile:      true,
@@ -929,10 +818,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// attack intervals of 70, or 50 on hard.
 	TypeBogged: &kind{
 		family:       TypeSkeleton,
-		name:         "Bogged",
-		width:        0.6,
-		height:       1.99,
-		eyeHeight:    1.74,
 		maxHealth:    16,
 		speed:        0.25,
 		hostile:      true,
@@ -956,10 +841,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// on burn_in_daylight, unlike the other skeletons.
 	TypeParched: &kind{
 		family:       TypeSkeleton,
-		name:         "Parched",
-		width:        0.6,
-		height:       1.99,
-		eyeHeight:    1.74,
 		maxHealth:    16,
 		speed:        0.25,
 		hostile:      true,
@@ -980,10 +861,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// AbstractSkeleton.createAttributes. A stone sword makes it fight in melee.
 	TypeWitherSkeleton: &kind{
 		family:       TypeSkeleton,
-		name:         "Wither Skeleton",
-		width:        0.7,
-		height:       2.4,
-		eyeHeight:    2.1,
 		maxHealth:    20,
 		speed:        0.25,
 		hostile:      true,
@@ -1002,11 +879,7 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// attributes and sounds.
 	TypeCaveSpider: &kind{
 		family:       TypeSpider,
-		name:         "Cave Spider",
 		strollPace:   0.8, // WaterAvoidingRandomStrollGoal(this, 0.8)
-		width:        0.7,
-		height:       0.5,
-		eyeHeight:    0.45,
 		maxHealth:    12,
 		speed:        0.30000001192092896,
 		hostile:      true,
@@ -1023,10 +896,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// Box 0.4 by 0.3, eyes 0.13 (set by the builder; the default would be
 	// 0.24), eight of health, 0.25 pace, attack damage 2.
 	TypeEndermite: &kind{
-		name:         "Endermite",
-		width:        0.4,
-		height:       0.3,
-		eyeHeight:    0.13,
 		maxHealth:    8,
 		speed:        0.25,
 		hostile:      true,
@@ -1043,10 +912,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// the zombie's own; on the burn_in_daylight tag.
 	TypeDrowned: &kind{
 		family:       TypeZombie,
-		name:         "Drowned",
-		width:        0.6,
-		height:       1.95,
-		eyeHeight:    1.74,
 		maxHealth:    20,
 		speed:        float64(float32(0.23)),
 		hostile:      true,
@@ -1068,12 +933,8 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// vanilla: EntityTypes.VILLAGER, Villager.createAttributes: 0.6 by 1.95,
 	// twenty of health, speed 0.5; baby box Villager.BABY_DIMENSIONS.
 	TypeVillager: &kind{
-		name:       "Villager",
 		pathLength: 48, // vanilla: Villager.<init> setRequiredPathLength(48)
 		fireAverse: true,
-		width:      0.6,
-		height:     1.95,
-		eyeHeight:  1.62,
 		maxHealth:  20,
 		speed:      0.5,
 		babyWidth:  0.49,
@@ -1089,10 +950,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// by 1.95, twenty of health, speed 0.7.
 	TypeWanderingTrader: &kind{
 		fireAverse: true,
-		name:       "Wandering Trader",
-		width:      0.6,
-		height:     1.95,
-		eyeHeight:  1.62,
 		maxHealth:  20,
 		speed:      0.7,
 		sounds: MobSounds{
@@ -1106,10 +963,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// BABY_DIMENSIONS).
 	TypeZombieVillager: &kind{
 		family:       TypeZombie,
-		name:         "Zombie Villager",
-		width:        0.6,
-		height:       1.95,
-		eyeHeight:    1.74,
 		maxHealth:    20,
 		speed:        float64(float32(0.23)),
 		hostile:      true,
@@ -1132,10 +985,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// and no reinforcements. Neutral: it hunts only what angered it.
 	TypeZombifiedPiglin: &kind{
 		family:       TypeZombie,
-		name:         "Zombified Piglin",
-		width:        0.6,
-		height:       1.95,
-		eyeHeight:    1.79,
 		maxHealth:    20,
 		speed:        float64(float32(0.23)),
 		hostile:      true,
@@ -1157,10 +1006,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// size; attributes by size from AbstractCubeMob.setSize and Slime.setSize,
 	// over Mob's follow range.
 	TypeSlime: &kind{
-		name:        "Slime",
-		width:       0.52,
-		height:      0.52,
-		eyeHeight:   0.325,
 		maxHealth:   1,
 		hostile:     true,
 		followRange: 16,
@@ -1170,10 +1015,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// vanilla: EntityTypes.MAGMA_CUBE's builder; fire immune, and
 	// MagmaCube.setSize's three points of armour a size.
 	TypeMagmaCube: &kind{
-		name:        "Magma Cube",
-		width:       0.52,
-		height:      0.52,
-		eyeHeight:   0.325,
 		maxHealth:   1,
 		hostile:     true,
 		followRange: 16,
@@ -1186,10 +1027,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// freeze_immune_entity_types tag. Shearing is not modelled.
 	TypeSnowGolem: &kind{
 		waterSensitive: true,
-		name:           "Snow Golem",
-		width:          0.7,
-		height:         1.9,
-		eyeHeight:      1.7,
 		maxHealth:      4,
 		speed:          float64(float32(0.2)),
 		sounds: MobSounds{
@@ -1202,11 +1039,7 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// vanilla: EntityType.WOLF's builder and Wolf.createAttributes. Box 0.6 by
 	// 0.85, eyes 0.68, eight of health, speed 0.3. Variants are not simulated.
 	TypeWolf: &kind{
-		name:       "Wolf",
 		fireAverse: true,
-		width:      0.6,
-		height:     0.85,
-		eyeHeight:  0.68,
 		// vanilla: Wolf.BABY_DIMENSIONS
 		babyWidth:  0.3,
 		babyHeight: 0.425,
@@ -1226,9 +1059,6 @@ var kinds = [registry.EntityTypeCount]*kind{
 	// 0.25, knockback resistance 1.0 and base attack damage 15.
 	// AbstractGolem has no ambient sound.
 	TypeIronGolem: &kind{
-		name:            "Iron Golem",
-		width:           1.4,
-		height:          2.7,
 		maxHealth:       100,
 		speed:           0.25,
 		knockbackResist: 1,
@@ -2251,7 +2081,6 @@ func KindDims(t MobType) (width, height float64) {
 // FinalizeSpawn colours it. Hostile kinds get the hostile goals; water kinds
 // get none, since Squid's only goals run as the squid step.
 func NewMob(t MobType, id int32, x, y, z float64, seed int64) *Mob {
-	resolveKinds()
 	k := lookupKind(t)
 	if k == nil {
 		panic("entity: unknown mob type " + t.Name())
@@ -2487,6 +2316,7 @@ var zeroKind kind
 
 // lookupKind returns nil for an unmodelled or out-of-range type.
 func lookupKind(t MobType) *kind {
+	resolveKinds()
 	if uint32(t) < uint32(len(kinds)) {
 		return kinds[t]
 	}
@@ -3264,16 +3094,6 @@ func (m *Mob) family() MobType {
 // is reports whether the mob belongs to the family given.
 func (m *Mob) is(family MobType) bool { return m.family() == family }
 
-// MobName is the type's en_us display name, or false for a type this
-// package does not simulate.
-func MobName(t MobType) (string, bool) {
-	k := lookupKind(t)
-	if k == nil {
-		return "", false
-	}
-	return k.name, true
-}
-
 // MobSoundsOf gives a kind's sound events.
 func MobSoundsOf(t MobType) MobSounds { return kindOf(t).sounds }
 
@@ -3718,10 +3538,7 @@ func (m *Mob) poseEyeHeight() float64 {
 	if m.snifferDigging() {
 		return snifferDigEye
 	}
-	if e := m.kind().eyeHeight; e > 0 {
-		return e * m.scale() * m.poseScale()
-	}
-	return m.kind().height * 0.85
+	return m.kind().eyeHeight * m.scale() * m.poseScale()
 }
 
 // BlastBox is the entity's AABB, which ServerExplosion.getSeenPercent

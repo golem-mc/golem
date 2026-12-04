@@ -999,7 +999,7 @@ func (s *Server) tickPlayerTracking() {
 						continue
 					}
 					seen := inTrackingRange(viewer.x, viewer.z, body.x, body.z,
-						entity.PlayerTrackingRange, rng, viewer.radius) && bodyVisibleToSnap(body, viewer)
+						registry.EntityTypePlayer.Size().TrackingRange, rng, viewer.radius) && bodyVisibleToSnap(body, viewer)
 					held := body.c.seenBy.has(viewer.c)
 					switch {
 					case seen && !held:
@@ -1026,7 +1026,7 @@ func (s *Server) tickPlayerTracking() {
 					continue
 				}
 				seen := inTrackingRange(viewer.x, viewer.z, body.x, body.z,
-					entity.PlayerTrackingRange, rng, viewer.radius) && bodyVisibleToSnap(body, viewer)
+					registry.EntityTypePlayer.Size().TrackingRange, rng, viewer.radius) && bodyVisibleToSnap(body, viewer)
 				switch {
 				case seen && !told[i]:
 					body.c.seenBy.add(viewer.c)
@@ -1085,7 +1085,7 @@ func (s *Server) tickPlayerTracking() {
 	// Only the tick goroutine touches the schedule, so the off ticks take no lock.
 	var movements sendList
 	for _, body := range present {
-		mt := body.c.movement.stepDue(entity.PlayerUpdateInterval, false)
+		mt := body.c.movement.stepDue(registry.EntityTypePlayer.Size().UpdateInterval, false)
 		if !mt.gate {
 			continue
 		}
