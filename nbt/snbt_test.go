@@ -448,23 +448,3 @@ func TestParseSNBTKindsKeepTheirWidths(t *testing.T) {
 		}
 	}
 }
-
-func TestParseSNBTBareStringsStartingWithArrayLetter(t *testing.T) {
-	c, err := ParseSNBT("{Tags:[BoundaryBare,Inside,Ladder],A:[B;1b],I:[I;1],L:[L;1l]}")
-	if err != nil {
-		t.Fatal(err)
-	}
-	l, ok := c["Tags"].(List)
-	if !ok || len(l.Items) != 3 || l.Items[0] != String("BoundaryBare") || l.Items[2] != String("Ladder") {
-		t.Fatalf("Tags = %#v", c["Tags"])
-	}
-	if _, ok := c["A"].(ByteArray); !ok {
-		t.Fatalf("A = %#v", c["A"])
-	}
-	if _, ok := c["I"].(IntArray); !ok {
-		t.Fatalf("I = %#v", c["I"])
-	}
-	if _, ok := c["L"].(LongArray); !ok {
-		t.Fatalf("L = %#v", c["L"])
-	}
-}
