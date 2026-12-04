@@ -141,9 +141,6 @@ type restWanderGoal struct {
 	wait   int
 }
 
-func (g *restWanderGoal) Priority() int           { return priorityStroll }
-func (g *restWanderGoal) Flags() GoalFlags        { return GoalMove }
-func (g *restWanderGoal) RequiresEveryTick() bool { return true }
 func (g *restWanderGoal) CanStart(t *tickView) bool {
 	m := g.m
 	if m.vb.activity != actRest || m.vb.home != nil || m.Sleeping {

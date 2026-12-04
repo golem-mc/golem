@@ -41,16 +41,16 @@ const (
 // ClimbOnTopOfPowderSnowGoal 1, the wake-up call 3, MeleeAttackGoal 4, the
 // merge with stone 5, HurtByTargetGoal (setAlertOthers) 1 and
 // NearestAttackableTargetGoal(Player) 2.
-func silverfishGoals(m *Mob) []Goal {
+func silverfishGoals(m *Mob) []goalEntry {
 	m.friends = &wakeFriendsGoal{m: m}
-	return []Goal{
+	return []goalEntry{
 		newFloatGoal(m),
-		&climbOnPowderSnowGoal{m: m, priority: silverfishPowderPriority},
-		&hurtByGoal{m: m, priority: 1, alertOthers: true},
-		&nearestTargetGoal{m: m, priority: 2},
-		m.friends,
-		&meleeAttackGoal{m: m, priority: silverfishMeleePriority},
-		&mergeWithStoneGoal{m: m, priority: silverfishMergePriority, interval: 10},
+		{&climbOnPowderSnowGoal{m: m}, silverfishPowderPriority, GoalJump, goalEveryTick},
+		{&hurtByGoal{m: m, alertOthers: true}, 1, GoalTarget, goalAlternateTicks},
+		{&nearestTargetGoal{m: m}, 2, GoalTarget, goalAlternateTicks},
+		{m.friends, silverfishFriendsPriority, 0, goalAlternateTicks},
+		{&meleeAttackGoal{m: m}, silverfishMeleePriority, GoalMove | GoalLook, goalEveryTick},
+		{&mergeWithStoneGoal{m: m, interval: 10}, silverfishMergePriority, GoalMove, goalAlternateTicks},
 	}
 }
 
@@ -80,9 +80,6 @@ type wakeFriendsGoal struct {
 	lookForFriends int
 }
 
-func (g *wakeFriendsGoal) Priority() int    { return silverfishFriendsPriority }
-func (g *wakeFriendsGoal) Flags() GoalFlags { return 0 }
-
 // notifyHurt starts the countdown unless one runs.
 func (g *wakeFriendsGoal) notifyHurt() {
 	if g.lookForFriends == 0 {
@@ -94,7 +91,6 @@ func (g *wakeFriendsGoal) CanStart(*tickView) bool       { return g.lookForFrien
 func (g *wakeFriendsGoal) Start(*tickView)               {}
 func (g *wakeFriendsGoal) ShouldContinue(*tickView) bool { return g.lookForFriends > 0 }
 func (g *wakeFriendsGoal) Stop(*tickView)                {}
-func (g *wakeFriendsGoal) RequiresEveryTick() bool       { return false }
 
 // Tick counts down, then walks the surrounding cells in vanilla's offset
 // order 0, 1, -1, 2, -2, ..., waking infested blocks until a coin flip
@@ -187,12 +183,8 @@ func (g *mergeWithStoneGoal) Start(t *tickView) {
 // sinks into the snow, so it surfaces.
 // vanilla: ClimbOnTopOfPowderSnowGoal
 type climbOnPowderSnowGoal struct {
-	m        *Mob
-	priority int
+	m *Mob
 }
-
-func (g *climbOnPowderSnowGoal) Priority() int    { return g.priority }
-func (g *climbOnPowderSnowGoal) Flags() GoalFlags { return GoalJump }
 
 // CanStart needs the body in powder snow (lastInPowderSnow, vanilla's
 // flag from the last move) and the cell above open or powder snow.
@@ -211,6 +203,5 @@ func (g *climbOnPowderSnowGoal) CanStart(t *tickView) bool {
 func (g *climbOnPowderSnowGoal) Start(*tickView)                 {}
 func (g *climbOnPowderSnowGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 func (g *climbOnPowderSnowGoal) Stop(*tickView)                  {}
-func (g *climbOnPowderSnowGoal) RequiresEveryTick() bool         { return true }
 
 func (g *climbOnPowderSnowGoal) Tick(*tickView) { g.m.jump = true }

@@ -98,11 +98,8 @@ func (m *Mob) getOffMount(t *tickView) {
 // vanilla: Mount, DismountOrSkipMounting, PiglinAi.wantsToStopRiding
 type rideGoal struct{ m *Mob }
 
-func (g *rideGoal) Priority() int           { return priorityCelebrate }
-func (g *rideGoal) Flags() GoalFlags        { return GoalMove }
-func (g *rideGoal) Start(*tickView)         {}
-func (g *rideGoal) RequiresEveryTick() bool { return true }
-func (g *rideGoal) Stop(*tickView)          { g.m.stopSeeking() }
+func (g *rideGoal) Start(*tickView) {}
+func (g *rideGoal) Stop(*tickView)  { g.m.stopSeeking() }
 
 func (g *rideGoal) CanStart(*tickView) bool {
 	m := g.m

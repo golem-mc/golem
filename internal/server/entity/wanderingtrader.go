@@ -33,16 +33,16 @@ var traderZombies = []MobType{TypeZombie, TypeHusk, TypeDrowned, TypeZombieVilla
 // flights from zombies and illagers, panic, the walk to its wander target and
 // home, stroll and the glances.
 // vanilla: WanderingTrader.registerGoals
-func traderGoals(m *Mob) []Goal {
-	avoid := func(dist float64, mobs ...MobType) Goal {
-		return &avoidGoal{m: m, priority: 1, active: func() bool { return true }, maxDist: dist,
-			walk: traderPanicPace, sprint: traderPanicPace, mobs: mobs}
+func traderGoals(m *Mob) []goalEntry {
+	avoid := func(dist float64, mobs ...MobType) goalEntry {
+		return goalEntry{&avoidGoal{m: m, active: func() bool { return true }, maxDist: dist,
+			walk: traderPanicPace, sprint: traderPanicPace, mobs: mobs}, 1, GoalMove, goalAlternateTicks}
 	}
-	return []Goal{
+	return []goalEntry{
 		newFloatGoal(m),
-		&traderDrinkGoal{m: m, item: traderPotion, done: registry.SoundEntityWanderingTraderDisappeared},
-		&traderDrinkGoal{m: m, item: traderMilk, done: registry.SoundEntityWanderingTraderReappeared},
-		&tradingPlayerGoal{m: m, trader: true},
+		{&traderDrinkGoal{m: m, item: traderPotion, done: registry.SoundEntityWanderingTraderDisappeared}, 0, 0, goalAlternateTicks},
+		{&traderDrinkGoal{m: m, item: traderMilk, done: registry.SoundEntityWanderingTraderReappeared}, 0, 0, goalAlternateTicks},
+		{&tradingPlayerGoal{m: m, trader: true}, priorityPanic, GoalMove | GoalLook, goalEveryTick},
 		avoid(8, traderZombies...),
 		avoid(12, TypeEvoker),
 		avoid(12, TypeIllusioner),
@@ -50,13 +50,13 @@ func traderGoals(m *Mob) []Goal {
 		avoid(8, TypeVex),
 		avoid(15, TypePillager),
 		avoid(10, TypeZoglin),
-		&panicGoal{m: m, pace: traderPanicPace},
-		&traderWanderGoal{m: m},
-		&homeGoal{m: m, priority: 4, pace: traderWalkPace},
-		&randomStroll{m: m, priority: 8, pace: traderWalkPace},
+		{&panicGoal{m: m, pace: traderPanicPace}, priorityPanic, GoalMove, goalBrainTicks},
+		{&traderWanderGoal{m: m}, traderWanderPriority, GoalMove, goalAlternateTicks},
+		{&homeGoal{m: m, pace: traderWalkPace}, 4, GoalMove, goalAlternateTicks},
+		{&randomStroll{m: m, pace: traderWalkPace}, 8, GoalMove, goalAlternateTicks},
 		// vanilla: InteractGoal(Player, 3, 1.0), LookAtPlayerGoal(Mob, 8)
-		&lookAtPlayer{m: m, priority: 9, reach: 3, chance: 1},
-		&lookAtPlayer{m: m, priority: 10},
+		{&lookAtPlayer{m: m, reach: 3, chance: 1}, 9, GoalLook, goalBrainTicks},
+		{&lookAtPlayer{m: m}, 10, GoalLook, goalBrainTicks},
 	}
 }
 
@@ -121,10 +121,7 @@ type traderDrinkGoal struct {
 	done registry.Sound
 }
 
-func (g *traderDrinkGoal) Priority() int           { return 0 }
-func (g *traderDrinkGoal) Flags() GoalFlags        { return 0 }
-func (g *traderDrinkGoal) RequiresEveryTick() bool { return false }
-func (g *traderDrinkGoal) Tick(*tickView)          {}
+func (g *traderDrinkGoal) Tick(*tickView) {}
 
 func (g *traderDrinkGoal) CanStart(t *tickView) bool {
 	invisible := g.m.hasEffect(mobEffectInvisibility)
@@ -214,10 +211,7 @@ const (
 // vanilla: WanderingTrader.WanderToPositionGoal
 type traderWanderGoal struct{ m *Mob }
 
-func (g *traderWanderGoal) Priority() int           { return traderWanderPriority }
-func (g *traderWanderGoal) Flags() GoalFlags        { return GoalMove }
-func (g *traderWanderGoal) RequiresEveryTick() bool { return false }
-func (g *traderWanderGoal) Start(*tickView)         {}
+func (g *traderWanderGoal) Start(*tickView) {}
 
 func (g *traderWanderGoal) CanStart(*tickView) bool {
 	return g.m.WanderTarget != nil && g.farFrom(*g.m.WanderTarget, traderWanderStop)

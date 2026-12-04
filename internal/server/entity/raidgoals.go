@@ -59,9 +59,14 @@ func (m *Mob) TakeRaidRecruit() bool {
 
 // withRaidGoals adds the patrol and Raider's three goals to a raider's goals,
 // kept in priority order.
-func withRaidGoals(m *Mob, goals []Goal) []Goal {
-	goals = append(goals, &patrolGoal{m: m}, &pathfindToRaidGoal{m: m}, &raidVillageGoal{m: m}, &raidCelebrationGoal{m: m})
-	slices.SortStableFunc(goals, func(a, b Goal) int { return a.Priority() - b.Priority() })
+func withRaidGoals(m *Mob, goals []goalEntry) []goalEntry {
+	goals = append(goals,
+		goalEntry{&patrolGoal{m: m}, 4, GoalMove, goalAlternateTicks},
+		goalEntry{&pathfindToRaidGoal{m: m}, 3, GoalMove, goalAlternateTicks},
+		goalEntry{&raidVillageGoal{m: m}, 4, GoalMove, goalAlternateTicks},
+		goalEntry{&raidCelebrationGoal{m: m}, 5, GoalMove, goalAlternateTicks},
+	)
+	slices.SortStableFunc(goals, func(a, b goalEntry) int { return a.rank() - b.rank() })
 	return goals
 }
 
@@ -71,10 +76,6 @@ type pathfindToRaidGoal struct {
 	m           *Mob
 	recruitTick int
 }
-
-func (g *pathfindToRaidGoal) Priority() int           { return 3 }
-func (g *pathfindToRaidGoal) Flags() GoalFlags        { return GoalMove }
-func (g *pathfindToRaidGoal) RequiresEveryTick() bool { return false }
 
 func (g *pathfindToRaidGoal) CanStart(*tickView) bool {
 	v := &g.m.raidWalk.view
@@ -127,10 +128,6 @@ type raidVillageGoal struct {
 	visited []RaidPos
 	stuck   bool
 }
-
-func (g *raidVillageGoal) Priority() int           { return 4 }
-func (g *raidVillageGoal) Flags() GoalFlags        { return GoalMove }
-func (g *raidVillageGoal) RequiresEveryTick() bool { return false }
 
 // reached is BlockPos.closerToCenterThan the raider.
 func (g *raidVillageGoal) reached(dist float64) bool {
@@ -202,10 +199,6 @@ func (g *raidVillageGoal) Tick(t *tickView) {
 // raidCelebrationGoal makes a raider with no target jump and cheer once its
 // raid is lost.
 type raidCelebrationGoal struct{ m *Mob }
-
-func (g *raidCelebrationGoal) Priority() int           { return 5 }
-func (g *raidCelebrationGoal) Flags() GoalFlags        { return GoalMove }
-func (g *raidCelebrationGoal) RequiresEveryTick() bool { return false }
 
 func (g *raidCelebrationGoal) CanStart(*tickView) bool {
 	return g.m.Alive() && g.m.TargetID == 0 && g.m.raidWalk.view.Has && g.m.raidWalk.view.Loss

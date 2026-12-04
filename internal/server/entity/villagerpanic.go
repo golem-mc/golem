@@ -109,9 +109,6 @@ func (m *Mob) villagerAttacker(t *tickView) (Player, bool) {
 // vanilla: VillagerGoalPackages.getPanicPackage, SetWalkTargetAwayFrom
 type villagerPanicGoal struct{ m *Mob }
 
-func (g *villagerPanicGoal) Priority() int                   { return priorityPanic }
-func (g *villagerPanicGoal) Flags() GoalFlags                { return GoalMove }
-func (g *villagerPanicGoal) RequiresEveryTick() bool         { return true }
 func (g *villagerPanicGoal) CanStart(*tickView) bool         { return g.m.vb.activity == actPanic }
 func (g *villagerPanicGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 func (g *villagerPanicGoal) Start(*tickView)                 {}

@@ -48,7 +48,7 @@ func TestFrogTongueTimingAndPanic(t *testing.T) {
 	}
 	m.frog.target = o.ID
 	g.Start(v)
-	m.ai.running = append(m.ai.running, &panicGoal{m: m})
+	m.ai.running = append(m.ai.running, &goalEntry{&panicGoal{m: m}, priorityPanic, GoalMove, goalBrainTicks})
 	g.Tick(v)
 	if m.FrogTongueTarget() != 0 || m.FrogUsingTongue() {
 		t.Fatal("panic retained tongue")

@@ -1,6 +1,8 @@
 package entity
 
 import (
+	"slices"
+
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/registry"
@@ -28,10 +30,10 @@ func (m *Mob) setVillagerActivity(t *tickView, act villagerActivity) {
 	if m.vb.activity == act {
 		return
 	}
-	for _, g := range append([]Goal(nil), m.ai.running...) {
-		if g.Flags()&(GoalMove|GoalLook) != 0 && g.Priority() > priorityFloat {
+	for _, g := range slices.Clone(m.ai.running) {
+		if g.controls()&(GoalMove|GoalLook) != 0 && g.rank() > priorityFloat {
 			g.Stop(t)
-			m.ai.retire(g)
+			m.ai.retire(g.Goal)
 		}
 	}
 	m.stopSeeking()
@@ -85,9 +87,6 @@ type villagerRaidGoal struct {
 	celebrateUntil int64
 }
 
-func (g *villagerRaidGoal) Priority() int                   { return priorityPanic }
-func (g *villagerRaidGoal) Flags() GoalFlags                { return GoalMove }
-func (g *villagerRaidGoal) RequiresEveryTick() bool         { return true }
 func (g *villagerRaidGoal) CanStart(*tickView) bool         { return g.m.vb.activity >= actPreRaid }
 func (g *villagerRaidGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 func (g *villagerRaidGoal) Start(*tickView) {

@@ -35,7 +35,7 @@ func TestTheRangedBodyTurnsOnlyWhileStrafing(t *testing.T) {
 	s.TargetID = 7
 	s.Yaw, s.HeadYaw = 90, 90
 	players := []Player{{X: 3.5, Y: 64, Z: 0.5, EntityID: 7, Huntable: true}}
-	g := &rangedAttackGoal{m: s, priority: priorityRanged}
+	g := &rangedAttackGoal{m: s}
 
 	g.Tick(&tickView{w: w, players: players})
 

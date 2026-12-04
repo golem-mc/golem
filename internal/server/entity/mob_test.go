@@ -330,7 +330,7 @@ func panicking(m *Mob) bool { return panicOf(m) != nil }
 // panicOf hands back the panic goal holding the mob's legs, or nil.
 func panicOf(m *Mob) *panicGoal {
 	for _, g := range m.ai.running {
-		if p, ok := g.(*panicGoal); ok {
+		if p, ok := g.Goal.(*panicGoal); ok {
 			return p
 		}
 	}
@@ -504,7 +504,7 @@ func TestAPigFollowsAPlayerHoldingACarrot(t *testing.T) {
 // lure alone without the stroll wandering the body between times.
 func temptingOnly(m *Mob) *Mob {
 	m.ai = goalSelector{}
-	m.ai.wire(&temptGoal{m: m})
+	m.ai.wire(goalEntry{&temptGoal{m: m}, priorityTempt, dynamicGoalFlags, goalAlternateTicks})
 	return m
 }
 

@@ -132,9 +132,6 @@ func (m *Mob) unableToMoveToOwner(owner *Player) bool {
 // vanilla: SitWhenOrderedToGoal
 type sitGoal struct{ m *Mob }
 
-func (g *sitGoal) Priority() int    { return wolfPrioritySit }
-func (g *sitGoal) Flags() GoalFlags { return GoalMove | GoalJump }
-
 func (g *sitGoal) CanStart(t *tickView) bool {
 	m := g.m
 	ordered := m.Tamable.OrderedToSit
@@ -166,7 +163,6 @@ func (g *sitGoal) Start(*tickView) {
 func (g *sitGoal) ShouldContinue(*tickView) bool { return g.m.Tamable.OrderedToSit }
 func (g *sitGoal) Tick(*tickView)                {}
 func (g *sitGoal) Stop(*tickView)                { g.m.SetMetadataTamableSittingPose(false) }
-func (g *sitGoal) RequiresEveryTick() bool       { return false }
 
 // followOwnerGoal walks a tame wolf to its owner once ten blocks away until
 // within two, and teleports it from twelve.
@@ -175,11 +171,8 @@ type followOwnerGoal struct {
 	m      *Mob
 	recalc int
 	// stop replaces followStopDistance where nonzero: the cat's 5.
-	stop float64
-	// start replaces followStartDistance and priority wolfPriorityFollowOwner
-	// where nonzero: the parrot's 5 and 2.
-	start    float64
-	priority int
+	stop  float64
+	start float64
 }
 
 func (g *followOwnerGoal) stopDistance() float64 {
@@ -188,14 +181,6 @@ func (g *followOwnerGoal) stopDistance() float64 {
 	}
 	return followStopDistance
 }
-
-func (g *followOwnerGoal) Priority() int {
-	if g.priority != 0 {
-		return g.priority
-	}
-	return wolfPriorityFollowOwner
-}
-func (g *followOwnerGoal) Flags() GoalFlags { return GoalMove | GoalLook }
 
 func (g *followOwnerGoal) CanStart(t *tickView) bool {
 	owner := g.m.ownerIn(t)
@@ -245,7 +230,6 @@ func (g *followOwnerGoal) Stop(*tickView) {
 	g.m.nav.waterFree = false
 	g.m.stopSeeking()
 }
-func (g *followOwnerGoal) RequiresEveryTick() bool { return false }
 
 // teleportAround moves the mob to a free spot two to three blocks from the
 // owner, in ten tries.
@@ -275,15 +259,11 @@ func (m *Mob) teleportAround(w World, owner *Player) {
 // vanilla: OwnerHurtByTargetGoal, OwnerHurtTargetGoal
 type ownerTargetGoal struct {
 	m          *Mob
-	priority   int
 	byAttacker bool
 	// stamp is the owner's age at the blow last taken up.
 	stamp  int
 	target int32
 }
-
-func (g *ownerTargetGoal) Priority() int    { return g.priority }
-func (g *ownerTargetGoal) Flags() GoalFlags { return GoalTarget }
 
 // blow is the entity and the age of the owner's blow the goal answers.
 func (g *ownerTargetGoal) blow(owner *Player) (int32, int) {
@@ -366,9 +346,8 @@ func (g *ownerTargetGoal) ShouldContinue(t *tickView) bool {
 	return p != nil && g.m.inFollowRange(p) && !g.m.IsOwnedBy(p.UUID)
 }
 
-func (g *ownerTargetGoal) Tick(*tickView)          {}
-func (g *ownerTargetGoal) Stop(*tickView)          { g.m.SetMetadataTargetID(0) }
-func (g *ownerTargetGoal) RequiresEveryTick() bool { return false }
+func (g *ownerTargetGoal) Tick(*tickView) {}
+func (g *ownerTargetGoal) Stop(*tickView) { g.m.SetMetadataTargetID(0) }
 
 // safeToTeleportTo is canTeleportTo's PathType.WALKABLE test: no leaves,
 // trapdoor-like, honey, powder-snow or damaging floor; nothing

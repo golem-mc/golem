@@ -51,25 +51,25 @@ const (
 // leap and bite, breeding, stroll and glance, and the hunts of rabbits and
 // baby turtles ashore while wild.
 // vanilla: Cat.registerGoals
-func catGoals(m *Mob) []Goal {
-	m.catTempt = &temptGoal{m: m, priority: catPriorityTempt, untamed: true, canScare: true}
-	return []Goal{
+func catGoals(m *Mob) []goalEntry {
+	m.catTempt = &temptGoal{m: m, untamed: true, canScare: true}
+	return []goalEntry{
 		newFloatGoal(m),
-		&panicGoal{m: m, tame: true},
-		&mobTargetGoal{m: m, priority: catPriorityHunt, victim: TypeRabbit, wildOnly: true, unsighted: true},
-		&mobTargetGoal{m: m, priority: catPriorityHunt, wildOnly: true, unsighted: true, kinds: babyTurtleKinds, matches: isBabyTurtleAshore},
-		&sitGoal{m: m},
-		&catRelaxOnOwnerGoal{m: m},
-		m.catTempt,
-		newFelineAvoidGoal(m, catPriorityTempt, func() bool { return !m.Tamable.Tame }),
-		newCatLieOnBedGoal(m),
-		&followOwnerGoal{m: m, stop: 5},
-		newCatSitOnBlockGoal(m),
-		&leapAtTargetGoal{m: m, priority: catPriorityLeap, yd: catLeapUp},
-		&felineAttackGoal{m: m, priority: catPriorityAttack},
-		&breedGoal{m: m, priority: catPriorityBreed},
-		&randomStroll{m: m, priority: catPriorityStroll},
-		&lookAtPlayer{m: m, priority: catPriorityLookAt, reach: 10}, // vanilla: Cat.registerGoals
+		{&panicGoal{m: m, tame: true}, priorityPanic, GoalMove, goalBrainTicks},
+		{&mobTargetGoal{m: m, victim: TypeRabbit, wildOnly: true, unsighted: true}, catPriorityHunt, GoalTarget, goalAlternateTicks},
+		{&mobTargetGoal{m: m, wildOnly: true, unsighted: true, kinds: babyTurtleKinds, matches: isBabyTurtleAshore}, catPriorityHunt, GoalTarget, goalAlternateTicks},
+		{&sitGoal{m: m}, wolfPrioritySit, GoalMove | GoalJump, goalAlternateTicks},
+		{&catRelaxOnOwnerGoal{m: m}, catPriorityRelax, GoalMove | GoalJump, goalAlternateTicks},
+		{m.catTempt, catPriorityTempt, dynamicGoalFlags, goalAlternateTicks},
+		{newFelineAvoidGoal(m, func() bool { return !m.Tamable.Tame }), catPriorityTempt, GoalMove, goalAlternateTicks},
+		{newCatLieOnBedGoal(m), catPriorityLieOnBed, GoalMove | GoalJump, goalEveryTick},
+		{&followOwnerGoal{m: m, stop: 5}, wolfPriorityFollowOwner, GoalMove | GoalLook, goalAlternateTicks},
+		{newCatSitOnBlockGoal(m), catPrioritySitOn, GoalMove | GoalJump, goalEveryTick},
+		{&leapAtTargetGoal{m: m, yd: catLeapUp}, catPriorityLeap, GoalJump | GoalMove, goalAlternateTicks},
+		{&felineAttackGoal{m: m}, catPriorityAttack, GoalMove | GoalLook, goalEveryTick},
+		{&breedGoal{m: m}, catPriorityBreed, GoalMove | GoalLook, goalAlternateTicks},
+		{&randomStroll{m: m}, catPriorityStroll, GoalMove, goalAlternateTicks},
+		{&lookAtPlayer{m: m, reach: 10}, catPriorityLookAt, GoalLook, goalBrainTicks}, // vanilla: Cat.registerGoals
 	}
 }
 

@@ -90,9 +90,9 @@ func TestTheHuntHasNoExpiryButAGrudgeHas(t *testing.T) {
 
 // goalOf returns the goal of type G in goals, or nil when there is none, so a
 // test does not depend on a goal's position in the list.
-func goalOf[G Goal](goals []Goal) G {
+func goalOf[G Goal](goals []goalEntry) G {
 	for _, g := range goals {
-		if g, ok := g.(G); ok {
+		if g, ok := g.Goal.(G); ok {
 			return g
 		}
 	}

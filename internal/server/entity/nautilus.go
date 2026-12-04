@@ -213,15 +213,19 @@ func (m *Mob) nautilusAirStep(events []MobEvent) []MobEvent {
 	return events
 }
 
-func nautilusGoals(m *Mob) []Goal {
+func nautilusGoals(m *Mob) []goalEntry {
 	if m.Type == TypeZombieNautilus {
-		return []Goal{&temptGoal{m: m, priority: 2, stopAt: 3.5}, &nautilusChargeGoal{m: m}, &swimStrollGoal{m: m, interval: 40}}
+		return []goalEntry{
+			{&temptGoal{m: m, stopAt: 3.5}, 2, dynamicGoalFlags, goalAlternateTicks},
+			{&nautilusChargeGoal{m: m}, 3, GoalMove | GoalLook, goalEveryTick},
+			{&swimStrollGoal{m: m, interval: 40}, 4, GoalMove, goalEveryTick},
+		}
 	}
-	return []Goal{
+	return []goalEntry{
 		// vanilla: NautilusAi.initCoreActivity AnimalPanic(1.6f)
-		&panicGoal{m: m, pace: 1.6, brain: true}, &breedGoal{m: m, priority: 1},
-		&temptGoal{m: m, priority: 2, stopAt: 3.5},
-		&nautilusChargeGoal{m: m}, &swimStrollGoal{m: m, interval: 40},
+		{&panicGoal{m: m, pace: 1.6, brain: true}, priorityPanic, GoalMove, goalBrainTicks}, {&breedGoal{m: m}, 1, GoalMove | GoalLook, goalAlternateTicks},
+		{&temptGoal{m: m, stopAt: 3.5}, 2, dynamicGoalFlags, goalAlternateTicks},
+		{&nautilusChargeGoal{m: m}, 3, GoalMove | GoalLook, goalEveryTick}, {&swimStrollGoal{m: m, interval: 40}, 4, GoalMove, goalEveryTick},
 	}
 }
 

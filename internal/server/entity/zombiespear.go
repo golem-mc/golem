@@ -32,10 +32,6 @@ type spearUseGoal struct {
 	started, done   bool
 }
 
-func (g *spearUseGoal) Priority() int           { return priorityZombieSpear }
-func (g *spearUseGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *spearUseGoal) RequiresEveryTick() bool { return true }
-
 func (g *spearUseGoal) CanStart(t *tickView) bool {
 	return g.able(t) && !g.m.UsingItem
 }

@@ -80,10 +80,6 @@ type obtainBannerGoal struct {
 
 func newObtainBannerGoal(m *Mob) *obtainBannerGoal { return &obtainBannerGoal{m: m} }
 
-func (g *obtainBannerGoal) Priority() int           { return 1 }
-func (g *obtainBannerGoal) Flags() GoalFlags        { return GoalMove }
-func (g *obtainBannerGoal) RequiresEveryTick() bool { return false }
-
 // inRange reports whether the banner's box meets the mob's box grown by the
 // follow range sideways and eight blocks up and down.
 func (g *obtainBannerGoal) inRange(it BannerItem) bool {

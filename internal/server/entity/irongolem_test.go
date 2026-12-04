@@ -90,7 +90,7 @@ func TestIronGolemRetaliationAndHostileTargets(t *testing.T) {
 				m.retaliate = 7
 				var g *hurtByGoal
 				for _, goal := range ironGolemGoals(m) {
-					if h, ok := goal.(*hurtByGoal); ok {
+					if h, ok := goal.Goal.(*hurtByGoal); ok {
 						g = h
 					}
 				}
@@ -125,7 +125,7 @@ func TestIronGolemMeleeRollAndCooldown(t *testing.T) {
 	p := Player{EntityID: 7, UUID: gossipA, X: 1.5, Y: 64, Z: 0.5, Huntable: true}
 	m.TargetID = p.EntityID
 	tick := &tickView{w: flatWorld(t), players: []Player{p}}
-	g := &meleeAttackGoal{m: m, priority: 1, followUnseen: true, modifySwing: m.golemBlow,
+	g := &meleeAttackGoal{m: m, followUnseen: true, modifySwing: m.golemBlow,
 		swingStatus: protocol.EntityStatusIronGolemAttack, swingSound: registry.SoundEntityIronGolemAttack}
 	if !g.CanStart(tick) {
 		t.Fatal("no melee path to adjacent player")

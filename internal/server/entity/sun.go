@@ -17,9 +17,6 @@ import (
 // also canContinueToUse's default.
 type restrictSunGoal struct{ m *Mob }
 
-func (g *restrictSunGoal) Priority() int    { return priorityRestrictSun }
-func (g *restrictSunGoal) Flags() GoalFlags { return 0 }
-
 // CanStart is RestrictSunGoal.canUse: bright outside, a bare head (a helmet
 // blocks the sun), and ground navigation (which every mob here has).
 func (g *restrictSunGoal) CanStart(t *tickView) bool {
@@ -36,9 +33,6 @@ func (g *restrictSunGoal) Tick(*tickView) {}
 
 func (g *restrictSunGoal) Stop(*tickView) { g.m.navOf().nav.avoidSun = false }
 
-// RequiresEveryTick is false; RestrictSunGoal does not override it.
-func (g *restrictSunGoal) RequiresEveryTick() bool { return false }
-
 // fleeSunGoal is FleeSunGoal(this, 1.0) at priority three: a burning
 // skeleton under open sky walks once to shade. It holds MOVE, taking the
 // legs from the stroll and ranged attack it outranks.
@@ -50,9 +44,6 @@ type fleeSunGoal struct {
 
 // fleeSunPace is FleeSunGoal's speed modifier, 1.0.
 const fleeSunPace = 1.0
-
-func (g *fleeSunGoal) Priority() int    { return priorityFleeSun }
-func (g *fleeSunGoal) Flags() GoalFlags { return GoalMove }
 
 // CanStart is FleeSunGoal.canUse in its order: no target; bright outside; on
 // fire (Entity.isOnFire); sky visible over the feet; a bare head (a helmet
@@ -92,9 +83,6 @@ func (g *fleeSunGoal) Tick(*tickView) {}
 
 // Stop does nothing; FleeSunGoal has no stop.
 func (g *fleeSunGoal) Stop(*tickView) {}
-
-// RequiresEveryTick is false; FleeSunGoal does not override it.
-func (g *fleeSunGoal) RequiresEveryTick() bool { return false }
 
 // findHidePos is FleeSunGoal.setWantedPos over getHidePos: ten random cells
 // around the feet, kept when the cell does not see the sky and is not dark

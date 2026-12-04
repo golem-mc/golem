@@ -152,9 +152,6 @@ type wardenInvestigateGoal struct {
 	look Waypoint
 }
 
-func (g *wardenInvestigateGoal) Priority() int           { return 2 }
-func (g *wardenInvestigateGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *wardenInvestigateGoal) RequiresEveryTick() bool { return true }
 func (g *wardenInvestigateGoal) CanStart(*tickView) bool {
 	return g.m.warden.disturbanceTicks > 0 && g.m.TargetID == 0
 }

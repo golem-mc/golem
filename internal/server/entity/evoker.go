@@ -110,24 +110,24 @@ func (m *Mob) evokerStep() {
 
 // evokerGoals wires Evoker.registerGoals in priority order across both
 // selectors.
-func evokerGoals(m *Mob) []Goal {
-	return withRaidGoals(m, []Goal{
+func evokerGoals(m *Mob) []goalEntry {
+	return withRaidGoals(m, []goalEntry{
 		newFloatGoal(m),
-		&hurtByGoal{m: m, priority: 1, alertOthers: true, ignore: isRaiderType},
-		&castingSpellGoal{m: m},
-		newObtainBannerGoal(m),
-		&nearestTargetGoal{m: m, priority: 2, memory: evokerMemory},
-		&avoidGoal{m: m, priority: 2, active: func() bool { return true },
-			maxDist: evokerAvoidDist, walk: evokerAvoidWalk, sprint: evokerAvoidRun},
-		newCreakingAvoidGoal(m, 3, evokerAvoidWalk, evokerAvoidRun),
-		&mobTargetGoal{m: m, priority: 3, unsighted: true, memory: evokerMemory, kinds: abstractVillagerKinds, matches: illagerVillagerTarget},
-		&mobTargetGoal{m: m, priority: 3, unsighted: true, kinds: ironGolemKinds},
-		&spellGoal{m: m, priority: 4, spell: summonSpell{}},
-		&spellGoal{m: m, priority: 5, spell: fangsSpell{}},
-		&spellGoal{m: m, priority: 6, spell: wololoSpell{}},
-		&randomStroll{m: m, priority: 8, pace: 0.6},
-		&lookAtPlayer{m: m, priority: 9, reach: 3, chance: 1},
-		&lookAtMob{m: m, priority: 10},
+		{&hurtByGoal{m: m, alertOthers: true, ignore: isRaiderType}, 1, GoalTarget, goalAlternateTicks},
+		{&castingSpellGoal{m: m}, 1, GoalMove | GoalLook, goalAlternateTicks},
+		{newObtainBannerGoal(m), 1, GoalMove, goalAlternateTicks},
+		{&nearestTargetGoal{m: m, memory: evokerMemory}, 2, GoalTarget, goalAlternateTicks},
+		{&avoidGoal{m: m, active: func() bool { return true },
+			maxDist: evokerAvoidDist, walk: evokerAvoidWalk, sprint: evokerAvoidRun}, 2, GoalMove, goalAlternateTicks},
+		{newCreakingAvoidGoal(m, evokerAvoidWalk, evokerAvoidRun), 3, GoalMove, goalAlternateTicks},
+		{&mobTargetGoal{m: m, unsighted: true, memory: evokerMemory, kinds: abstractVillagerKinds, matches: illagerVillagerTarget}, 3, GoalTarget, goalAlternateTicks},
+		{&mobTargetGoal{m: m, unsighted: true, kinds: ironGolemKinds}, 3, GoalTarget, goalAlternateTicks},
+		{&spellGoal{m: m, spell: summonSpell{}}, 4, 0, goalAlternateTicks},
+		{&spellGoal{m: m, spell: fangsSpell{}}, 5, 0, goalAlternateTicks},
+		{&spellGoal{m: m, spell: wololoSpell{}}, 6, 0, goalAlternateTicks},
+		{&randomStroll{m: m, pace: 0.6}, 8, GoalMove, goalAlternateTicks},
+		{&lookAtPlayer{m: m, reach: 3, chance: 1}, 9, GoalLook, goalBrainTicks},
+		{&lookAtMob{m: m}, 10, GoalLook, goalAlternateTicks},
 	})
 }
 
@@ -135,12 +135,8 @@ func evokerGoals(m *Mob) []Goal {
 // target for as long as the spell lasts.
 type castingSpellGoal struct{ m *Mob }
 
-func (g *castingSpellGoal) Priority() int    { return 1 }
-func (g *castingSpellGoal) Flags() GoalFlags { return GoalMove | GoalLook }
-
 func (g *castingSpellGoal) CanStart(*tickView) bool       { return g.m.spell.castTicks > 0 }
 func (g *castingSpellGoal) ShouldContinue(*tickView) bool { return g.m.spell.castTicks > 0 }
-func (g *castingSpellGoal) RequiresEveryTick() bool       { return false }
 
 func (g *castingSpellGoal) Start(*tickView) { g.m.stopSeeking() }
 
@@ -171,19 +167,13 @@ type spellKind interface {
 
 // spellGoal is SpellcasterIllager.SpellcasterUseSpellGoal.
 type spellGoal struct {
-	m        *Mob
-	priority int
-	spell    spellKind
+	m     *Mob
+	spell spellKind
 	// warmupDelay counts the goal's ticks down to the cast; nextAttack is the
 	// age the next cast is allowed from.
 	warmupDelay int
 	nextAttack  int
 }
-
-func (g *spellGoal) Priority() int    { return g.priority }
-func (g *spellGoal) Flags() GoalFlags { return 0 }
-
-func (g *spellGoal) RequiresEveryTick() bool { return false }
 
 // baseCanUse is the use-spell goal's own canUse: a live target, no spell in
 // the air and the interval run out.

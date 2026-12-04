@@ -53,8 +53,6 @@ const (
 // It holds MOVE and LOOK, and the aggressive bit stays up for the hunt.
 type rangedAttackGoal struct {
 	m *Mob
-	// priority is the goal's own vanilla registration, the skeleton's four.
-	priority int
 	// walk is the walk pace factor (speedModifier); zero means the
 	// skeleton's rangedWalkFactor.
 	walk float64
@@ -72,9 +70,6 @@ type rangedAttackGoal struct {
 	strafingBackwards bool
 	strafingTime      int
 }
-
-func (g *rangedAttackGoal) Priority() int    { return g.priority }
-func (g *rangedAttackGoal) Flags() GoalFlags { return GoalMove | GoalLook }
 
 // CanStart is RangedBowAttackGoal.canUse: a target named and a bow held.
 func (g *rangedAttackGoal) CanStart(*tickView) bool {
@@ -330,7 +325,3 @@ func (m *Mob) rangedIntervalFor(difficulty uint8) int {
 	}
 	return rangedInterval
 }
-
-// RequiresEveryTick is RangedBowAttackGoal's own override: the draw, the
-// sight count and the strafe's clock are ticks of the hunt.
-func (g *rangedAttackGoal) RequiresEveryTick() bool { return true }

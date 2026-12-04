@@ -164,10 +164,6 @@ func (m *Mob) countItem(item int32) int32 {
 // blocks. vanilla: GoToWantedItem.create(0.5, false, 4)
 type villagerFetchGoal struct{ m *Mob }
 
-func (g *villagerFetchGoal) Priority() int           { return priorityPoiStrol }
-func (g *villagerFetchGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *villagerFetchGoal) RequiresEveryTick() bool { return false }
-
 func (g *villagerFetchGoal) CanStart(*tickView) bool {
 	m, b := g.m, &g.m.barter
 	return b.hasWanted && m.CanPickUpLoot && !m.Sleeping && Dist2(m.X, m.Y, m.Z, b.wanted.X, b.wanted.Y, b.wanted.Z) < 16
@@ -197,10 +193,6 @@ type villagerBreedGoal struct {
 	birth  int64
 	recalc int
 }
-
-func (g *villagerBreedGoal) Priority() int           { return priorityPoiStrol }
-func (g *villagerBreedGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *villagerBreedGoal) RequiresEveryTick() bool { return true }
 
 // CanStart picks the courtship one time in eight, InteractWith's weight in
 // the idle RunOne.

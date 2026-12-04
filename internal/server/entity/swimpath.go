@@ -487,8 +487,6 @@ type swimStrollGoal struct {
 	interval int
 }
 
-func (g *swimStrollGoal) Priority() int    { return 4 }
-func (g *swimStrollGoal) Flags() GoalFlags { return GoalMove }
 func (g *swimStrollGoal) CanStart(t *tickView) bool {
 	m := g.m
 	if !m.InWater() || len(m.nav.path) > 0 || m.Rand.Intn(g.interval) != 0 {
@@ -506,4 +504,3 @@ func (g *swimStrollGoal) Start(*tickView)               {}
 func (g *swimStrollGoal) ShouldContinue(*tickView) bool { return len(g.m.nav.path) > 0 }
 func (g *swimStrollGoal) Tick(*tickView)                {}
 func (g *swimStrollGoal) Stop(*tickView)                {}
-func (g *swimStrollGoal) RequiresEveryTick() bool       { return true }

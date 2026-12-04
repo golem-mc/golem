@@ -91,17 +91,17 @@ func (m *Mob) StriderCold() bool { return m.strider.cold }
 
 // striderGoals is Strider.registerGoals.
 // vanilla: Strider.registerGoals
-func striderGoals(m *Mob) []Goal {
-	return []Goal{
-		&panicGoal{m: m},
-		&breedGoal{m: m},
-		&temptGoal{m: m},
-		newStriderGoToLavaGoal(m),
-		&followParentGoal{m: m},
-		&randomStroll{m: m, interval: striderStrollEvery},
-		&lookAtPlayer{m: m, priority: priorityLookAround},
-		&randomLookAround{m: m},
-		&lookAtStrider{m: m},
+func striderGoals(m *Mob) []goalEntry {
+	return []goalEntry{
+		{&panicGoal{m: m}, priorityPanic, GoalMove, goalBrainTicks},
+		{&breedGoal{m: m}, priorityBreed, GoalMove | GoalLook, goalAlternateTicks},
+		{&temptGoal{m: m}, priorityTempt, dynamicGoalFlags, goalAlternateTicks},
+		{newStriderGoToLavaGoal(m), 4, GoalMove | GoalJump, goalEveryTick},
+		{&followParentGoal{m: m}, priorityFollowParent, 0, goalAlternateTicks},
+		{&randomStroll{m: m, interval: striderStrollEvery}, priorityStroll, GoalMove, goalAlternateTicks},
+		{&lookAtPlayer{m: m}, priorityLookAround, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, priorityLookAround, GoalMove | GoalLook, goalEveryTick},
+		{&lookAtStrider{m: m}, priorityLookAround + 1, GoalLook, goalAlternateTicks},
 	}
 }
 
@@ -113,9 +113,6 @@ type lookAtStrider struct {
 	remains int
 	target  *Mob
 }
-
-func (g *lookAtStrider) Priority() int    { return priorityLookAround + 1 }
-func (g *lookAtStrider) Flags() GoalFlags { return GoalLook }
 
 func (g *lookAtStrider) CanStart(t *tickView) bool {
 	if g.m.Rand.Float64() >= lookChance {
@@ -159,8 +156,6 @@ func (g *lookAtStrider) Tick(*tickView) {
 }
 
 func (g *lookAtStrider) Stop(*tickView) { g.target = nil }
-
-func (g *lookAtStrider) RequiresEveryTick() bool { return false }
 
 // striderColdPace is the speed the shivering adds to the strider's pace.
 func (m *Mob) striderColdPace() float64 {
@@ -349,8 +344,6 @@ func landPathfindable(state uint16) bool {
 	return !registry.CollisionShapeFull(state)
 }
 
-func (g *striderGoToLavaGoal) Priority() int { return 4 }
-
 func (g *striderGoToLavaGoal) CanStart(t *tickView) bool {
 	return !g.m.InLava() && g.canUse(t)
 }
@@ -378,7 +371,7 @@ func (m *Mob) striderWalkTargetValue(w World, cell Waypoint) float64 {
 // striderTempted reports whether the tempt goal holds the legs.
 func (m *Mob) striderTempted() bool {
 	for _, g := range m.ai.running {
-		if _, ok := g.(*temptGoal); ok {
+		if _, ok := g.Goal.(*temptGoal); ok {
 			return true
 		}
 	}

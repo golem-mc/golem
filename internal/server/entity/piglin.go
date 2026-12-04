@@ -155,12 +155,12 @@ func piglinSafeArmour(p *Player) bool {
 // admiring first, then grudge, the nearest player it will not leave alone,
 // the swing and idle looks.
 // vanilla: PiglinAi.findNearestValidAttackTarget, PiglinBruteAi
-func piglinMindGoals(m *Mob) []Goal {
+func piglinMindGoals(m *Mob) []goalEntry {
 	m.CanPickUpLoot = true
 	accept := func(t *tickView, p *Player) bool {
 		return !m.IsBaby() && (m.Type == TypePiglinBrute || !piglinSafeArmour(p))
 	}
-	var stroll Goal = &randomStroll{m: m, priority: hostileStroll}
+	stroll := goalEntry{&randomStroll{m: m}, hostileStroll, GoalMove, goalAlternateTicks}
 	if m.Type == TypePiglinBrute {
 		// vanilla: PiglinBruteAi.createIdleMovementBehaviors
 		home := func(t *tickView) (Waypoint, bool) {
@@ -172,78 +172,75 @@ func piglinMindGoals(m *Mob) []Goal {
 		}
 		// The walk home stops within 2 blocks.
 		// vanilla: PiglinBruteAi.HOME_CLOSE_ENOUGH_DISTANCE
-		stroll = &runOneGoal{m: m, priority: hostileStroll, choices: []Goal{
-			&randomStroll{m: m, priority: hostileStroll, pace: 0.6},
+		stroll = goalEntry{&runOneGoal{m: m, choices: []Goal{
+			&randomStroll{m: m, pace: 0.6},
 			&poiStrollGoal{m: m, poi: home, pace: 0.6, reach: 2, maxDist: 100, cooldown: 80, toPoi: true},
 			&poiStrollGoal{m: m, poi: home, pace: 0.6, reach: navReach, maxDist: 5, cooldown: 180},
-		}}
+		}}, hostileStroll, dynamicGoalFlags, goalEveryTick}
 	}
-	goals := []Goal{
-		&admireGoal{m: m},
-		&retreatGoal{m: m},
+	goals := []goalEntry{
+		{&admireGoal{m: m}, priorityFloat, GoalMove | GoalLook | GoalJump, goalEveryTick},
+		{&retreatGoal{m: m}, priorityRetreat, GoalMove, goalAlternateTicks},
 		// vanilla: PiglinAi.wasHurtBy ignores a piglin's blow,
 		// PiglinBruteAi.wasHurtBy any piglin's
-		&piglinHurtByGoal{&hurtByGoal{
-			m: m, priority: priorityHurtBy, brain: true,
+		{&piglinHurtByGoal{&hurtByGoal{
+			m: m, brain: true,
 			ignore: func(t MobType) bool {
 				return t == TypePiglin || m.Type == TypePiglinBrute && t == TypePiglinBrute
 			},
-		}},
-		&huntHoglinGoal{m: m, priority: priorityNearest},
-		&huntNemesisGoal{m: m, priority: priorityNearest},
-		&nearestTargetGoal{m: m, priority: priorityNearest, accept: accept, recheck: true,
-			gate: func(t *tickView) bool { return !m.nearZombified(t) }},
-		newPiglinCrossbowGoal(m, priorityMelee),
-		&spearGoal{m: m, priority: priorityMelee},
+		}}, priorityHurtBy, GoalTarget, goalAlternateTicks},
+		{&huntHoglinGoal{m: m}, priorityNearest, GoalTarget, goalAlternateTicks},
+		{&huntNemesisGoal{m: m}, priorityNearest, GoalTarget, goalAlternateTicks},
+		{&nearestTargetGoal{m: m, accept: accept, recheck: true,
+			gate: func(t *tickView) bool { return !m.nearZombified(t) }}, priorityNearest, GoalTarget, goalAlternateTicks},
+		{newPiglinCrossbowGoal(m), priorityMelee, GoalMove | GoalLook, goalEveryTick},
+		{&spearGoal{m: m}, priorityMelee, GoalMove | GoalLook, goalEveryTick},
 		// vanilla: MeleeAttack is not run with a usable crossbow or spear,
 		// Piglin.canUseNonMeleeWeapon
-		&meleeAttackGoal{m: m, priority: priorityMelee, brain: true, refuse: func() bool {
+		{&meleeAttackGoal{m: m, brain: true, refuse: func() bool {
 			return m.MainHand.ItemID == int32(registry.ItemCrossbow) && !m.MainHand.Empty() || m.holdsSpear()
-		}},
+		}}, priorityMelee, GoalMove | GoalLook, goalEveryTick},
 		// vanilla: PiglinAi.initCoreActivity, PiglinBruteAi.initCoreActivity (InteractWithDoor)
-		newInteractWithDoor(m),
-		&celebrateGoal{m: m},
-		&rideGoal{m: m},
+		{newInteractWithDoor(m), 5, 0, goalEveryTick},
+		{&celebrateGoal{m: m}, priorityCelebrate, GoalMove, goalEveryTick},
+		{&rideGoal{m: m}, priorityCelebrate, GoalMove, goalEveryTick},
 		stroll,
-		&lookAtPlayer{m: m, priority: hostileLookAt},
-		&randomLookAround{m: m, priority: hostileLookAround},
+		{&lookAtPlayer{m: m}, hostileLookAt, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, hostileLookAround, GoalMove | GoalLook, goalEveryTick},
 	}
 	if m.Type != TypePiglin {
 		return goals
 	}
 	// vanilla: PiglinAi.initIdleActivity, initCelebrateActivity, initRideHoglinActivity
 	look := &gatedGoal{
-		Goal: &lookAtPlayer{m: m, priority: hostileLookAt - 1, reach: 14, chance: 1, brain: true,
+		Goal: &lookAtPlayer{m: m, reach: 14, chance: 1, brain: true,
 			accept: func(p *Player) bool {
 				return isPlayerHoldingLovedItem(p) && (m.barter.ride == 0 || m.celebrating() || m.distanceToPlayer(p) <= 8)
 			}},
 		enabled: func() bool { return m.TargetID == 0 && m.barter.admiring == 0 && m.barter.retreat == 0 },
 	}
-	i := slices.IndexFunc(goals, func(g Goal) bool { _, ok := g.(*lookAtPlayer); return ok })
-	goals = slices.Insert(goals, i, Goal(look))
+	i := slices.IndexFunc(goals, func(g goalEntry) bool { _, ok := g.Goal.(*lookAtPlayer); return ok })
+	goals = slices.Insert(goals, i, goalEntry{look, hostileLookAt - 1, GoalLook | dynamicGoalFlags, goalBrainTicks})
 	// vanilla: PiglinAi.avoidRepellent is in the idle and celebrate
 	// activities only, and does nothing while a walk target exists.
-	i = slices.IndexFunc(goals, func(g Goal) bool { _, ok := g.(*celebrateGoal); return ok })
-	repel := &hoglinRepelGoal{m: m, priority: priorityCelebrate - 1, pace: 1.0,
+	i = slices.IndexFunc(goals, func(g goalEntry) bool { _, ok := g.Goal.(*celebrateGoal); return ok })
+	repel := &hoglinRepelGoal{m: m, pace: 1.0,
 		source: func() (Waypoint, bool) { return m.barter.repellent, m.barter.repelSeen },
 		idle: func() bool {
 			return m.TargetID == 0 && m.barter.admiring == 0 && m.barter.retreat == 0 && m.barter.ride == 0 &&
 				len(m.navOf().nav.path) == 0
 		}}
-	return slices.Insert(goals, i, Goal(repel))
+	return slices.Insert(goals, i, goalEntry{repel, priorityCelebrate - 1, GoalMove, goalAlternateTicks})
 }
 
 // admireGoal holds the piglin still while it admires its gold.
 // vanilla: Activity.ADMIRE_ITEM outranks Activity.FIGHT in PiglinAi.updateActivity
 type admireGoal struct{ m *Mob }
 
-func (g *admireGoal) Priority() int                 { return priorityFloat }
-func (g *admireGoal) Flags() GoalFlags              { return GoalMove | GoalLook | GoalJump }
 func (g *admireGoal) CanStart(*tickView) bool       { return g.m.barter.admiring > 0 }
 func (g *admireGoal) Start(*tickView)               { g.m.stopSeeking() }
 func (g *admireGoal) ShouldContinue(*tickView) bool { return g.m.barter.admiring > 0 }
 func (g *admireGoal) Stop(*tickView)                {}
-func (g *admireGoal) RequiresEveryTick() bool       { return true }
 
 // Tick walks an admiring piglin with an empty off hand to the loved item it
 // saw, giving up when the item is out of reach range or the walk drags on.

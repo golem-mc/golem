@@ -20,10 +20,7 @@ type tradingPlayerGoal struct {
 	trader bool
 }
 
-func (g *tradingPlayerGoal) Priority() int           { return priorityPanic }
-func (g *tradingPlayerGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *tradingPlayerGoal) RequiresEveryTick() bool { return true }
-func (g *tradingPlayerGoal) Start(*tickView)         {}
+func (g *tradingPlayerGoal) Start(*tickView) {}
 
 // Stop ends the trade of a wandering trader whose goal fails; a villager's
 // window is closed by its own checks.

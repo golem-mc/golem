@@ -26,10 +26,6 @@ type moveThroughVillage struct {
 	visited []Waypoint
 }
 
-func (g *moveThroughVillage) Priority() int           { return moveVillagePriority }
-func (g *moveThroughVillage) Flags() GoalFlags        { return GoalMove }
-func (g *moveThroughVillage) RequiresEveryTick() bool { return false }
-
 // nearestFresh is PoiManager.find over unvisited, claimed village points of
 // interest (Occupancy.IS_OCCUPIED).
 func (g *moveThroughVillage) nearestFresh(x, y, z int32) (Waypoint, bool) {

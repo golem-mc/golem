@@ -125,23 +125,23 @@ func (g *evilGoal) CanStart(t *tickView) bool { return g.m.KillerBunny() && g.Go
 // rabbitGoals wires the rabbit's mind. The melee and target goals sit behind
 // evilGoal.
 // vanilla: Rabbit.registerGoals, Rabbit.setVariant
-func rabbitGoals(m *Mob) []Goal {
-	return []Goal{
+func rabbitGoals(m *Mob) []goalEntry {
+	return []goalEntry{
 		newFloatGoal(m),
-		&climbPowderSnowGoal{m: m},
-		&panicGoal{m: m},
-		&evilGoal{&hurtByGoal{m: m, priority: priorityHurtBy, alertOthers: true}, m},
-		&breedGoal{m: m},
-		&evilGoal{&nearestTargetGoal{m: m, priority: priorityNearest}, m},
-		&evilGoal{&mobTargetGoal{m: m, victim: TypeWolf, priority: priorityNearest}, m},
-		&temptGoal{m: m},
-		&rabbitAvoidGoal{m: m, avoid: avoidPlayers, maxDist: 8},
-		&rabbitAvoidGoal{m: m, avoid: avoidWolves, maxDist: 10},
-		&rabbitAvoidGoal{m: m, avoid: avoidMonsters, maxDist: 4},
-		&evilGoal{&meleeAttackGoal{m: m, priority: 4, followUnseen: true, pace: rabbitAttackPace}, m},
-		newRaidGardenGoal(m),
-		&randomStroll{m: m},
-		&lookAtPlayer{m: m, priority: 11, reach: rabbitLookRange},
+		{&climbPowderSnowGoal{m: m}, priorityPanic, GoalJump, goalEveryTick},
+		{&panicGoal{m: m}, priorityPanic, GoalMove, goalBrainTicks},
+		{&evilGoal{&hurtByGoal{m: m, alertOthers: true}, m}, priorityHurtBy, GoalTarget, goalAlternateTicks},
+		{&breedGoal{m: m}, priorityBreed, GoalMove | GoalLook, goalAlternateTicks},
+		{&evilGoal{&nearestTargetGoal{m: m}, m}, priorityNearest, GoalTarget, goalAlternateTicks},
+		{&evilGoal{&mobTargetGoal{m: m, victim: TypeWolf}, m}, priorityNearest, GoalTarget, goalAlternateTicks},
+		{&temptGoal{m: m}, priorityTempt, dynamicGoalFlags, goalAlternateTicks},
+		{&rabbitAvoidGoal{m: m, avoid: avoidPlayers, maxDist: 8}, 4, GoalMove, goalAlternateTicks},
+		{&rabbitAvoidGoal{m: m, avoid: avoidWolves, maxDist: 10}, 4, GoalMove, goalAlternateTicks},
+		{&rabbitAvoidGoal{m: m, avoid: avoidMonsters, maxDist: 4}, 4, GoalMove, goalAlternateTicks},
+		{&evilGoal{&meleeAttackGoal{m: m, followUnseen: true, pace: rabbitAttackPace}, m}, 4, GoalMove | GoalLook, goalEveryTick},
+		{newRaidGardenGoal(m), 5, GoalMove | GoalJump, goalEveryTick},
+		{&randomStroll{m: m}, priorityStroll, GoalMove, goalAlternateTicks},
+		{&lookAtPlayer{m: m, reach: rabbitLookRange}, 11, GoalLook, goalBrainTicks},
 	}
 }
 
@@ -164,9 +164,6 @@ type rabbitAvoidGoal struct {
 	path    []Waypoint
 	end     Waypoint
 }
-
-func (g *rabbitAvoidGoal) Priority() int    { return 4 }
-func (g *rabbitAvoidGoal) Flags() GoalFlags { return GoalMove }
 
 func (g *rabbitAvoidGoal) accepts(o *Mob) bool {
 	if !o.Alive() || o == g.m {
@@ -264,8 +261,6 @@ func (g *rabbitAvoidGoal) Stop(*tickView) {
 	g.m.stopSeeking()
 }
 
-func (g *rabbitAvoidGoal) RequiresEveryTick() bool { return false }
-
 // posAway is DefaultRandomPos.getPosAway: ten cells within the spreads,
 // bearing within a quarter turn of away-from-the-point, best walk-target
 // value winning.
@@ -344,8 +339,6 @@ func carrotAge(w World, x, y, z int32) (age int, isCarrot bool) {
 	age, _ = registry.StateInt(state, registry.PropAge)
 	return age, true
 }
-
-func (g *raidGardenGoal) Priority() int { return 5 }
 
 func (g *raidGardenGoal) CanStart(t *tickView) bool {
 	if g.nextStart <= 0 {

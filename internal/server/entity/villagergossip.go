@@ -164,10 +164,6 @@ type villagerChatGoal struct {
 	stop   float64
 }
 
-func (g *villagerChatGoal) Priority() int           { return priorityPoiStrol }
-func (g *villagerChatGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *villagerChatGoal) RequiresEveryTick() bool { return true }
-
 func (g *villagerChatGoal) CanStart(t *tickView) bool {
 	m := g.m
 	switch m.vb.activity {

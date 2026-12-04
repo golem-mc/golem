@@ -17,17 +17,12 @@ import (
 // holds nothing — no controls — so nothing of the mob's own machinery
 // stands in its way.
 type cadenceGoal struct {
-	m        *Mob
-	priority int
-	every    bool
-	start    bool
-	offered  []int
-	started  int
-	ticked   []int
+	m       *Mob
+	start   bool
+	offered []int
+	started int
+	ticked  []int
 }
-
-func (g *cadenceGoal) Priority() int    { return g.priority }
-func (g *cadenceGoal) Flags() GoalFlags { return 0 }
 
 func (g *cadenceGoal) CanStart(*tickView) bool {
 	g.offered = append(g.offered, g.m.Age)
@@ -42,25 +37,18 @@ func (g *cadenceGoal) Tick(*tickView) { g.ticked = append(g.ticked, g.m.Age) }
 
 func (g *cadenceGoal) Stop(*tickView) {}
 
-func (g *cadenceGoal) RequiresEveryTick() bool { return g.every }
-
 // controlGoal is a goal of a chosen control that records whether the
 // selector stopped it, for the ridden mount's control-flag test.
 type controlGoal struct {
-	m        *Mob
-	flags    GoalFlags
-	priority int
-	stopped  bool
+	m       *Mob
+	stopped bool
 }
 
-func (g *controlGoal) Priority() int                 { return g.priority }
-func (g *controlGoal) Flags() GoalFlags              { return g.flags }
 func (g *controlGoal) CanStart(*tickView) bool       { return true }
 func (g *controlGoal) Start(*tickView)               {}
 func (g *controlGoal) ShouldContinue(*tickView) bool { return true }
 func (g *controlGoal) Tick(*tickView)                {}
 func (g *controlGoal) Stop(*tickView)                { g.stopped = true }
-func (g *controlGoal) RequiresEveryTick() bool       { return false }
 
 // TestAMountLosesItsControlledGoalsButKeepsItsTargetGoals holds Mob's
 // control flags over a ridden mount: a rider takes only the MOVE, JUMP and
@@ -71,9 +59,9 @@ func TestAMountLosesItsControlledGoalsButKeepsItsTargetGoals(t *testing.T) {
 	m := NewMob(TypeZombie, 1, 0.5, 64, 0.5, 3)
 	m.ai.goals = nil
 	m.ai.running = nil
-	move := &controlGoal{m: m, flags: GoalMove, priority: 1}
-	target := &controlGoal{m: m, flags: GoalTarget, priority: 2}
-	m.ai.wire(move, target)
+	move := &controlGoal{m: m}
+	target := &controlGoal{m: m}
+	m.ai.wire(goalEntry{move, 1, GoalMove, goalAlternateTicks}, goalEntry{target, 2, GoalTarget, goalAlternateTicks})
 	view := &tickView{}
 
 	m.ai.run(m, view)
@@ -106,9 +94,9 @@ func TestTheSelectorOffersAndTicksOnEveryOtherTick(t *testing.T) {
 	m := NewMob(TypeZombie, 4, 0.5, 64, 0.5, 3)
 	m.ai.goals = nil
 	m.ai.running = nil
-	hold := &cadenceGoal{m: m, priority: 1}
-	run := &cadenceGoal{m: m, priority: 2, start: true}
-	m.ai.wire(hold, run)
+	hold := &cadenceGoal{m: m}
+	run := &cadenceGoal{m: m, start: true}
+	m.ai.wire(goalEntry{hold, 1, 0, goalAlternateTicks}, goalEntry{run, 2, 0, goalAlternateTicks})
 	for range 9 {
 		m.Tick(w, nil)
 	}
@@ -135,7 +123,7 @@ func TestTheSelectorOffersAndTicksOnEveryOtherTick(t *testing.T) {
 func grazingGoal(t *testing.T, m *Mob) *eatBlockGoal {
 	t.Helper()
 	for _, g := range m.ai.goals {
-		if eat, ok := g.(*eatBlockGoal); ok {
+		if eat, ok := g.Goal.(*eatBlockGoal); ok {
 			return eat
 		}
 	}
@@ -242,7 +230,7 @@ func TestAStrollThatCannotBeWalkedIsGivenUp(t *testing.T) {
 	cow := NewMob(TypeCow, 1, 0.5, 64, 0.5, 1)
 	cow.ai.goals = nil
 	cow.ai.running = nil
-	cow.ai.wire(&randomStroll{m: cow})
+	cow.ai.wire(goalEntry{&randomStroll{m: cow}, priorityStroll, GoalMove, goalAlternateTicks})
 	cow.OnGround = true
 	view := &tickView{w: w}
 

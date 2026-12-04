@@ -625,10 +625,6 @@ type poiWalkGoal struct {
 	startDist int32
 }
 
-func (g *poiWalkGoal) Priority() int           { return priorityPoiWalk }
-func (g *poiWalkGoal) Flags() GoalFlags        { return GoalMove }
-func (g *poiWalkGoal) RequiresEveryTick() bool { return false }
-
 func (g *poiWalkGoal) CanStart(t *tickView) bool {
 	m := g.m
 	slot := m.vb.slot(g.slot)
@@ -701,10 +697,6 @@ type potentialJobGoal struct {
 	started int64
 }
 
-func (g *potentialJobGoal) Priority() int           { return priorityPoiWalk }
-func (g *potentialJobGoal) Flags() GoalFlags        { return GoalMove }
-func (g *potentialJobGoal) RequiresEveryTick() bool { return false }
-
 func (g *potentialJobGoal) CanStart(*tickView) bool {
 	m := g.m
 	return (m.vb.activity == actIdle || m.vb.activity == actWork) && m.memHere(m.vb.potentialJobSite)
@@ -737,10 +729,6 @@ type workAtPoiGoal struct {
 	lastCheck int64
 	left      int
 }
-
-func (g *workAtPoiGoal) Priority() int           { return priorityWork }
-func (g *workAtPoiGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *workAtPoiGoal) RequiresEveryTick() bool { return false }
 
 func (g *workAtPoiGoal) CanStart(*tickView) bool {
 	m := g.m
@@ -820,10 +808,6 @@ func villagerPoi(m *Mob, slot memSlot, act villagerActivity) func(*tickView) (Wa
 	}
 }
 
-func (g *poiStrollGoal) Priority() int           { return priorityPoiStrol }
-func (g *poiStrollGoal) Flags() GoalFlags        { return GoalMove }
-func (g *poiStrollGoal) RequiresEveryTick() bool { return false }
-
 func (g *poiStrollGoal) CanStart(t *tickView) bool {
 	m := g.m
 	p, ok := g.poi(t)
@@ -853,10 +837,6 @@ type sleepInBedGoal struct {
 	m      *Mob
 	nextOk int64
 }
-
-func (g *sleepInBedGoal) Priority() int           { return prioritySleep }
-func (g *sleepInBedGoal) Flags() GoalFlags        { return GoalMove | GoalLook | GoalJump }
-func (g *sleepInBedGoal) RequiresEveryTick() bool { return false }
 
 func (g *sleepInBedGoal) CanStart(t *tickView) bool {
 	m := g.m

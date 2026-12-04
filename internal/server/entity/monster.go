@@ -112,9 +112,6 @@ type swellGoal struct {
 	targetID int32
 }
 
-func (g *swellGoal) Priority() int    { return 2 }
-func (g *swellGoal) Flags() GoalFlags { return GoalMove }
-
 // CanStart is SwellGoal.canUse: a rising fuse, or a live target within
 // three blocks.
 func (g *swellGoal) CanStart(t *tickView) bool {
@@ -137,10 +134,6 @@ func (g *swellGoal) ShouldContinue(t *tickView) bool {
 }
 
 func (g *swellGoal) Stop(*tickView) { g.targetID = 0 }
-
-// RequiresEveryTick is SwellGoal's override: the direction is set every
-// tick.
-func (g *swellGoal) RequiresEveryTick() bool { return true }
 
 // Tick is SwellGoal.tick: deflate for a target gone, dead, beyond seven
 // blocks or out of sight, else run. An ignited fuse runs to the blast
@@ -246,16 +239,12 @@ const (
 // leapAtTargetGoal is LeapAtTargetGoal: a grounded mob jumps at a target two
 // to four blocks away, one tick in three on average.
 type leapAtTargetGoal struct {
-	m        *Mob
-	priority int
+	m *Mob
 	// yd replaces leapUpward where nonzero: the cat's and ocelot's 0.3.
 	yd float64
 	// tx, tz are the target's position at the start.
 	tx, tz float64
 }
-
-func (g *leapAtTargetGoal) Priority() int    { return g.priority }
-func (g *leapAtTargetGoal) Flags() GoalFlags { return GoalJump | GoalMove }
 
 func (g *leapAtTargetGoal) CanStart(t *tickView) bool {
 	p := g.m.targetIn(t)
@@ -288,6 +277,5 @@ func (g *leapAtTargetGoal) Start(*tickView) {
 	g.m.OnGround = false
 }
 
-func (g *leapAtTargetGoal) Tick(*tickView)          {}
-func (g *leapAtTargetGoal) Stop(*tickView)          {}
-func (g *leapAtTargetGoal) RequiresEveryTick() bool { return false }
+func (g *leapAtTargetGoal) Tick(*tickView) {}
+func (g *leapAtTargetGoal) Stop(*tickView) {}

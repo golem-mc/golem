@@ -57,10 +57,6 @@ type giveGiftGoal struct {
 	recalc   int
 }
 
-func (g *giveGiftGoal) Priority() int           { return prioritySleep }
-func (g *giveGiftGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *giveGiftGoal) RequiresEveryTick() bool { return true }
-
 // hero is the nearest player the villager sees, when it is a hero.
 func (g *giveGiftGoal) hero(t *tickView) *Player {
 	hasHero := false

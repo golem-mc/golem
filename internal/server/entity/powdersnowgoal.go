@@ -18,17 +18,6 @@ func (m *Mob) walksOnPowderSnowByKind() bool {
 // vanilla: ClimbOnTopOfPowderSnowGoal
 type climbPowderSnowGoal struct{ m *Mob }
 
-func (g *climbPowderSnowGoal) Priority() int {
-	if g.m.Type == TypeEndermite {
-		return priorityFloat
-	}
-	return priorityPanic
-}
-
-func (g *climbPowderSnowGoal) Flags() GoalFlags {
-	return GoalJump
-}
-
 // CanStart is ClimbOnTopOfPowderSnowGoal.canUse.
 func (g *climbPowderSnowGoal) CanStart(t *tickView) bool {
 	m := g.m
@@ -49,5 +38,3 @@ func (g *climbPowderSnowGoal) ShouldContinue(t *tickView) bool { return g.CanSta
 
 func (g *climbPowderSnowGoal) Tick(*tickView) { g.m.jump = true }
 func (g *climbPowderSnowGoal) Stop(*tickView) {}
-
-func (g *climbPowderSnowGoal) RequiresEveryTick() bool { return true }

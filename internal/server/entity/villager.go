@@ -112,45 +112,45 @@ const (
 // farming, the walk to a wanted item, breeding, the chat that trades gossip and food,
 // child tag and play choices, the idle wander and weighted looks.
 // vanilla: VillagerGoalPackages
-func villagerGoals(m *Mob) []Goal {
-	walk := func(slot memSlot, act villagerActivity, close, far int32, giveUp int64) Goal {
-		return &poiWalkGoal{m: m, slot: slot, act: act, pace: villagerWalkPace, close: close, far: far, giveUp: giveUp}
+func villagerGoals(m *Mob) []goalEntry {
+	walk := func(slot memSlot, act villagerActivity, close, far int32, giveUp int64) goalEntry {
+		return goalEntry{&poiWalkGoal{m: m, slot: slot, act: act, pace: villagerWalkPace, close: close, far: far, giveUp: giveUp}, priorityPoiWalk, GoalMove, goalAlternateTicks}
 	}
 	m.vb.doors = newInteractWithDoor(m)
-	return []Goal{
+	return []goalEntry{
 		newFloatGoal(m),
-		&villagerPanicGoal{m: m},
-		&tradingPlayerGoal{m: m},
-		&villagerRaidGoal{m: m},
-		&potentialJobGoal{m: m},
+		{&villagerPanicGoal{m: m}, priorityPanic, GoalMove, goalEveryTick},
+		{&tradingPlayerGoal{m: m}, priorityPanic, GoalMove | GoalLook, goalEveryTick},
+		{&villagerRaidGoal{m: m}, priorityPanic, GoalMove, goalEveryTick},
+		{&potentialJobGoal{m: m}, priorityPoiWalk, GoalMove, goalAlternateTicks},
 		walk(slotJob, actWork, 9, 100, 1200),
 		walk(slotMeeting, actMeet, 6, 100, 200),
 		walk(slotHome, actRest, 1, 150, 1200),
-		&sleepInBedGoal{m: m},
-		&giveGiftGoal{m: m, timeLeft: reducedTickDelay(giftFirstDelay)},
-		&workAtPoiGoal{m: m},
+		{&sleepInBedGoal{m: m}, prioritySleep, GoalMove | GoalLook | GoalJump, goalAlternateTicks},
+		{&giveGiftGoal{m: m, timeLeft: reducedTickDelay(giftFirstDelay)}, prioritySleep, GoalMove | GoalLook, goalEveryTick},
+		{&workAtPoiGoal{m: m}, priorityWork, GoalMove | GoalLook, goalAlternateTicks},
 		// vanilla: VillagerGoalPackages.getCorePackage (InteractWithDoor)
-		m.vb.doors,
-		&farmGoal{m: m, action: FarmHarvest},
-		&farmGoal{m: m, action: FarmBonemeal},
-		&farmlandStrollGoal{m: m},
-		&poiStrollGoal{m: m, poi: villagerPoi(m, slotJob, actWork), pace: 0.4, reach: navReach, maxDist: 4, cooldown: 180},
-		&poiStrollGoal{m: m, poi: villagerPoi(m, slotJob, actWork), pace: 0.4, reach: navReach, maxDist: 10, cooldown: 80, toPoi: true},
-		&poiStrollGoal{m: m, poi: villagerPoi(m, slotMeeting, actMeet), pace: 0.4, reach: navReach, maxDist: 40, cooldown: 180},
-		&kidPlayGoal{m: m},
-		&villagerFetchGoal{m: m},
-		&villagerBreedGoal{m: m},
-		&villagerChatGoal{m: m},
-		&showTradesGoal{m: m},
-		&jumpOnBedGoal{m: m},
-		&homeSearchGoal{m: m},
-		&lookWalkGoal{m: m},
-		&restWanderGoal{m: m},
-		&randomStroll{m: m, pace: villagerWalkPace, blocked: func() bool {
+		{m.vb.doors, 5, 0, goalEveryTick},
+		{&farmGoal{m: m, action: FarmHarvest}, priorityPoiStrol, GoalMove | GoalLook, goalEveryTick},
+		{&farmGoal{m: m, action: FarmBonemeal}, priorityPoiStrol, GoalMove | GoalLook, goalEveryTick},
+		{&farmlandStrollGoal{m: m}, priorityPoiStrol, GoalMove, goalAlternateTicks},
+		{&poiStrollGoal{m: m, poi: villagerPoi(m, slotJob, actWork), pace: 0.4, reach: navReach, maxDist: 4, cooldown: 180}, priorityPoiStrol, GoalMove, goalAlternateTicks},
+		{&poiStrollGoal{m: m, poi: villagerPoi(m, slotJob, actWork), pace: 0.4, reach: navReach, maxDist: 10, cooldown: 80, toPoi: true}, priorityPoiStrol, GoalMove, goalAlternateTicks},
+		{&poiStrollGoal{m: m, poi: villagerPoi(m, slotMeeting, actMeet), pace: 0.4, reach: navReach, maxDist: 40, cooldown: 180}, priorityPoiStrol, GoalMove, goalAlternateTicks},
+		{&kidPlayGoal{m: m}, priorityPoiStrol, GoalMove | GoalLook | GoalJump, goalEveryTick},
+		{&villagerFetchGoal{m: m}, priorityPoiStrol, GoalMove | GoalLook, goalAlternateTicks},
+		{&villagerBreedGoal{m: m}, priorityPoiStrol, GoalMove | GoalLook, goalEveryTick},
+		{&villagerChatGoal{m: m}, priorityPoiStrol, GoalMove | GoalLook, goalEveryTick},
+		{&showTradesGoal{m: m}, priorityPoiStrol, GoalLook, goalEveryTick},
+		{&jumpOnBedGoal{m: m}, priorityPoiStrol, GoalMove | GoalJump, goalEveryTick},
+		{&homeSearchGoal{m: m}, priorityPoiStrol, GoalMove, goalAlternateTicks},
+		{&lookWalkGoal{m: m}, priorityPoiStrol, GoalMove, goalEveryTick},
+		{&restWanderGoal{m: m}, priorityStroll, GoalMove, goalEveryTick},
+		{&randomStroll{m: m, pace: villagerWalkPace, blocked: func() bool {
 			return m.vb.activity != actIdle
-		}, pick: func(t *tickView) (Waypoint, bool) { return m.villageBoundPos(t, 10, 7) }},
-		&villagerLookGoal{m: m},
-		&villagerLookSink{m: m},
+		}, pick: func(t *tickView) (Waypoint, bool) { return m.villageBoundPos(t, 10, 7) }}, priorityStroll, GoalMove, goalAlternateTicks},
+		{&villagerLookGoal{m: m}, priorityLookAt, 0, goalEveryTick},
+		{&villagerLookSink{m: m}, priorityLookAt, GoalLook, goalEveryTick},
 	}
 }
 

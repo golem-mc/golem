@@ -129,7 +129,7 @@ func TestASkeletonWithATargetOrWithoutFireNeverFlees(t *testing.T) {
 	for range 200 {
 		hunted.Tick(w, players)
 		for _, g := range hunted.ai.running {
-			if _, ok := g.(*fleeSunGoal); ok {
+			if _, ok := g.Goal.(*fleeSunGoal); ok {
 				fled = true
 			}
 		}
@@ -159,7 +159,7 @@ func TestASkeletonWithATargetOrWithoutFireNeverFlees(t *testing.T) {
 	for range 200 {
 		calm.Tick(calmWorld, nil)
 		for _, g := range calm.ai.running {
-			if _, ok := g.(*fleeSunGoal); ok {
+			if _, ok := g.Goal.(*fleeSunGoal); ok {
 				fled = true
 			}
 		}

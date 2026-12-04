@@ -28,31 +28,31 @@ const (
 // for a cub, environmental only when grown), cub following, stroll, two
 // glances; the cub-hurt grudge, the hunt of players near a cub, and the
 // anger and fox hunts.
-func polarBearGoals(m *Mob) []Goal {
-	return []Goal{
+func polarBearGoals(m *Mob) []goalEntry {
+	return []goalEntry{
 		newFloatGoal(m),
-		&meleeAttackGoal{m: m, priority: 1, followUnseen: true, pace: polarAttackPace, polar: true},
-		&panicGoal{m: m, causes: panicEnvironmentalCauses, babyCauses: panicCauses},
-		&hurtByGoal{m: m, priority: 1, cub: true},
-		&nearestTargetGoal{m: m, priority: 2, interval: polarScanInterval, followShare: polarFollowShare,
+		{&meleeAttackGoal{m: m, followUnseen: true, pace: polarAttackPace, polar: true}, 1, GoalMove | GoalLook, goalEveryTick},
+		{&panicGoal{m: m, causes: panicEnvironmentalCauses, babyCauses: panicCauses}, priorityPanic, GoalMove, goalBrainTicks},
+		{&hurtByGoal{m: m, cub: true}, 1, GoalTarget, goalAlternateTicks},
+		{&nearestTargetGoal{m: m, interval: polarScanInterval, followShare: polarFollowShare,
 			// vanilla: PolarBearAttackPlayersGoal.canUse returns for a baby before the roll
 			refuse: m.IsBaby,
 			accept: func(t *tickView, p *Player) bool {
 				return m.distanceToPlayer(p) <= max(m.followRange()*polarFollowShare*visibilityPercent(m, p), minVisibilityDistance)
 			},
-			gate: m.cubNear},
-		&nearestTargetGoal{m: m, priority: 3, accept: func(t *tickView, p *Player) bool {
+			gate: m.cubNear}, 2, GoalTarget, goalAlternateTicks},
+		{&nearestTargetGoal{m: m, accept: func(t *tickView, p *Player) bool {
 			return m.angryAt(t.w, p)
-		}},
+		}}, 3, GoalTarget, goalAlternateTicks},
 		// NearestAttackableTargetGoal.findTarget bypasses TargetGoal.canAttack,
 		// so its mustReach constructor argument does not gate the fox hunt.
-		&mobTargetGoal{m: m, priority: 4, victim: TypeFox, interval: 10,
-			gate: func() bool { return !m.IsBaby() }},
-		&followParentGoal{m: m, priority: 4},
-		&resetAngerGoal{m: m, priority: 5},
-		&randomStroll{m: m, priority: 5},
-		&lookAtPlayer{m: m, priority: 6, reach: 6},
-		&randomLookAround{m: m, priority: 7},
+		{&mobTargetGoal{m: m, victim: TypeFox, interval: 10,
+			gate: func() bool { return !m.IsBaby() }}, 4, GoalTarget, goalAlternateTicks},
+		{&followParentGoal{m: m}, 4, 0, goalAlternateTicks},
+		{&resetAngerGoal{m: m}, 5, 0, goalAlternateTicks},
+		{&randomStroll{m: m}, 5, GoalMove, goalAlternateTicks},
+		{&lookAtPlayer{m: m, reach: 6}, 6, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, 7, GoalMove | GoalLook, goalEveryTick},
 	}
 }
 

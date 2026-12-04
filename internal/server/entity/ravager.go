@@ -96,16 +96,16 @@ func (m *Mob) ravagerImmobile() bool {
 // ravagerGoals wires Ravager.registerGoals in priority order across both
 // selectors: the illagers' targets, the charge at 4, stroll 5 at 0.4 and the
 // looks at 6 and 10.
-func ravagerGoals(m *Mob) []Goal {
+func ravagerGoals(m *Mob) []goalEntry {
 	m.ravager.pace = ravagerWalkPace
-	goals := append([]Goal{newFloatGoal(m)}, illagerTargets(m, false)...)
+	goals := append([]goalEntry{newFloatGoal(m)}, illagerTargets(m, false)...)
 	return withRaidGoals(m, append(goals,
-		&meleeAttackGoal{m: m, priority: 4, followUnseen: true, pace: 1,
+		goalEntry{&meleeAttackGoal{m: m, followUnseen: true, pace: 1,
 			swingStatus: protocol.EntityStatusRavagerAttack, swingSound: registry.SoundEntityRavagerAttack,
-			onSwing: func() { m.ravager.attack = ravagerAttackTicks }},
-		&randomStroll{m: m, priority: 5, pace: 0.4},
-		&lookAtPlayer{m: m, priority: 6, reach: 6},
-		&lookAtMob{m: m, priority: 10},
+			onSwing: func() { m.ravager.attack = ravagerAttackTicks }}, 4, GoalMove | GoalLook, goalEveryTick},
+		goalEntry{&randomStroll{m: m, pace: 0.4}, 5, GoalMove, goalAlternateTicks},
+		goalEntry{&lookAtPlayer{m: m, reach: 6}, 6, GoalLook, goalBrainTicks},
+		goalEntry{&lookAtMob{m: m}, 10, GoalLook, goalAlternateTicks},
 	))
 }
 

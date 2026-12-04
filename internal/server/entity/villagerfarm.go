@@ -204,10 +204,6 @@ type farmGoal struct {
 	repick              bool
 }
 
-func (g *farmGoal) Priority() int           { return priorityPoiStrol }
-func (g *farmGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *farmGoal) RequiresEveryTick() bool { return true }
-
 func (g *farmGoal) CanStart(t *tickView) bool {
 	m := g.m
 	if m.vb.activity != actWork || m.Sleeping || m.Trading {
@@ -338,9 +334,6 @@ type farmlandStrollGoal struct {
 	to   Waypoint
 }
 
-func (g *farmlandStrollGoal) Priority() int           { return priorityPoiStrol }
-func (g *farmlandStrollGoal) Flags() GoalFlags        { return GoalMove }
-func (g *farmlandStrollGoal) RequiresEveryTick() bool { return false }
 func (g *farmlandStrollGoal) CanStart(*tickView) bool {
 	m := g.m
 	if m.vb.activity != actWork || m.Sleeping || m.Trading || !m.memHere(m.vb.jobSite) || !m.nearCenter(m.vb.jobSite.at(), 6) || len(m.vb.farmland) == 0 || m.GameTime <= g.next || m.Rand.Intn(5) != 0 {

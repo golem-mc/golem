@@ -54,7 +54,7 @@ func TestAnIdleHoglinStrollsAgainWithinAPause(t *testing.T) {
 		m.ZombificationImmune = true
 		var idle *runOneGoal
 		for _, g := range m.ai.goals {
-			if r, ok := g.(*runOneGoal); ok {
+			if r, ok := g.Goal.(*runOneGoal); ok {
 				idle = r
 			}
 		}

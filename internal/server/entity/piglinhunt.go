@@ -205,16 +205,12 @@ func (m *Mob) hoglinsOutnumber(t *tickView) bool {
 // huntNemesisGoal is the nemesis branch of PiglinAi.findNearestValidAttackTarget:
 // an adult piglin with no target attacks the nearest visible wither skeleton.
 type huntNemesisGoal struct {
-	m        *Mob
-	priority int
+	m *Mob
 }
 
-func (g *huntNemesisGoal) Priority() int           { return g.priority }
-func (g *huntNemesisGoal) Flags() GoalFlags        { return GoalTarget }
-func (g *huntNemesisGoal) Start(*tickView)         {}
-func (g *huntNemesisGoal) Tick(*tickView)          {}
-func (g *huntNemesisGoal) Stop(*tickView)          { g.m.SetMetadataTargetID(0) }
-func (g *huntNemesisGoal) RequiresEveryTick() bool { return false }
+func (g *huntNemesisGoal) Start(*tickView) {}
+func (g *huntNemesisGoal) Tick(*tickView)  {}
+func (g *huntNemesisGoal) Stop(*tickView)  { g.m.SetMetadataTargetID(0) }
 
 func (g *huntNemesisGoal) CanStart(t *tickView) bool {
 	m := g.m
@@ -247,16 +243,12 @@ func (g *huntNemesisGoal) ShouldContinue(t *tickView) bool {
 // huntHoglinGoal is StartHuntingHoglin: the nearest visible adult hoglin
 // becomes the target of the piglin and of the adult piglins around it.
 type huntHoglinGoal struct {
-	m        *Mob
-	priority int
+	m *Mob
 }
 
-func (g *huntHoglinGoal) Priority() int           { return g.priority }
-func (g *huntHoglinGoal) Flags() GoalFlags        { return GoalTarget }
-func (g *huntHoglinGoal) Start(*tickView)         {}
-func (g *huntHoglinGoal) Tick(*tickView)          {}
-func (g *huntHoglinGoal) Stop(*tickView)          { g.m.SetMetadataTargetID(0) }
-func (g *huntHoglinGoal) RequiresEveryTick() bool { return false }
+func (g *huntHoglinGoal) Start(*tickView) {}
+func (g *huntHoglinGoal) Tick(*tickView)  {}
+func (g *huntHoglinGoal) Stop(*tickView)  { g.m.SetMetadataTargetID(0) }
 
 func (g *huntHoglinGoal) CanStart(t *tickView) bool {
 	m := g.m
@@ -486,10 +478,7 @@ func (m *Mob) retreatTarget() int32 {
 // vanilla: PiglinAi.initRetreatActivity, wantsToStopFleeing
 type retreatGoal struct{ m *Mob }
 
-func (g *retreatGoal) Priority() int           { return priorityRetreat }
-func (g *retreatGoal) Flags() GoalFlags        { return GoalMove }
-func (g *retreatGoal) RequiresEveryTick() bool { return false }
-func (g *retreatGoal) Tick(t *tickView)        { g.flee(t) }
+func (g *retreatGoal) Tick(t *tickView) { g.flee(t) }
 
 func (g *retreatGoal) CanStart(t *tickView) bool {
 	m := g.m
