@@ -1,8 +1,21 @@
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.util.TriState;
 import net.minecraft.world.attribute.AttributeTypes;
@@ -22,6 +35,8 @@ public class RegistryTables {
     public static void main(String[] args) throws Exception {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+
+        itemPrototypeValues(Path.of(args[0]), Arrays.copyOfRange(args, 1, args.length));
 
         for (var item : BuiltInRegistries.ITEM) {
             item.builtInRegistryHolder().bindComponents(DataComponentMap.EMPTY);
@@ -136,5 +151,32 @@ public class RegistryTables {
                 }
             }
         }
+    }
+
+    private static void itemPrototypeValues(Path reports, String[] names) throws Exception {
+        var lookup = VanillaRegistries.createReloadableLookup(VanillaRegistries.createWorldLookup());
+        var jsonOps = RegistryOps.create(JsonOps.INSTANCE, lookup);
+        var nbtOps = RegistryOps.create(NbtOps.INSTANCE, lookup);
+        try (var files = Files.list(reports)) {
+            for (var file : files.toList()) {
+                var name = file.getFileName().toString();
+                if (!name.endsWith(".json")) continue;
+                var item = "minecraft:" + name.substring(0, name.length() - 5);
+                var components = JsonParser.parseString(Files.readString(file)).getAsJsonObject()
+                        .getAsJsonObject("components");
+                for (var component : names) {
+                    if (!components.has(component)) continue;
+                    var type = BuiltInRegistries.DATA_COMPONENT_TYPE.getValue(Identifier.parse(component));
+                    var codec = type.codecOrThrow();
+                    var tag = recode(codec, jsonOps, components.get(component), nbtOps);
+                    System.out.println("TABLE ITEMPROTOTYPE " + component + " " + item + " " + tag);
+                }
+            }
+        }
+    }
+
+    private static <T> Tag recode(Codec<T> codec, RegistryOps<JsonElement> jsonOps, JsonElement value,
+            RegistryOps<Tag> nbtOps) {
+        return codec.encodeStart(nbtOps, codec.parse(jsonOps, value).getOrThrow()).getOrThrow();
     }
 }

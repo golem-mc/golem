@@ -29,6 +29,11 @@ func (lookup *TagLookup) readRecordComponent(stack *protocol.ItemStack, name str
 		return false, false
 	}
 	values, ok := lookup.recordValuesOf(fields, value)
+	if ok && id == protocol.DataComponentUseEffects {
+		if tag, encoded := recordTag(fields, values); encoded && resetDefaultComponent(stack, id, tag) {
+			return true, true
+		}
+	}
 	if ok {
 		stack.SetRecord(id, values)
 	}
