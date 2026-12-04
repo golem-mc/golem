@@ -15,6 +15,7 @@ import (
 // vanilla: Entity.baseTick, LivingEntity.baseTick, tickEffects, aiStep
 func (m *Mannequin) EnvironmentStep(w World, from player.Position, hurt func(float64, registry.DamageType), splash func(x, y, z int32)) (drowned, extinguished bool) {
 	m.Age++
+	m.Slid = false
 	if m.Dead || m.Dying() {
 		return
 	}
@@ -82,6 +83,13 @@ func (m *Mannequin) EnvironmentStep(w World, from player.Position, hurt func(flo
 		if m.stuck != (stuckFactor{}) {
 			m.FallDistance = 0
 		}
+	}
+	if scan.touches(w, box, contactHoney) {
+		box.insideCells(func(x, y, z int32) {
+			if !m.Slid && honeySlideCell(w.BlockAt(x, y, z), x, y, z, m.X, m.Y, m.Z, width, m.OnGround, &m.VX, &m.VY, &m.VZ, &m.FallDistance) {
+				m.Slid = true
+			}
+		})
 	}
 	dx, dz := m.X-from.X, m.Z-from.Z
 	livingBerryBushContact(w, box, &scan, dx, dz, hurt)

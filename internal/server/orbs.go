@@ -160,6 +160,7 @@ func (s *Server) tickOrbs() {
 		sounds    []orbSound
 		flakes    []snowflakeSpot
 		ores      []cellSpot
+		slides    []honeySlide
 		cauldrons []cellSpot
 		snows     []cellSpot
 		// removals is the orbs the tick itself ended, per world.
@@ -318,6 +319,8 @@ func (s *Server) tickOrbs() {
 				snows = append(snows, cellSpot{it.w, ev.X, ev.Y, ev.Z})
 			case entity.OrbSteppedOnRedstoneOre:
 				ores = append(ores, cellSpot{it.w, ev.X, ev.Y, ev.Z})
+			case entity.OrbSlid:
+				slides = append(slides, honeySlide{it.w, it.orb.ID, it.orb.X, it.orb.Y, it.orb.Z})
 			case entity.OrbSnowflake:
 				flakes = append(flakes, snowflakeSpot{it.w, it.orb.X, float64(ev.Y + 1), it.orb.Z})
 			}
@@ -353,6 +356,7 @@ func (s *Server) tickOrbs() {
 	}
 	applyEach(s, cauldrons, (*Server).douseCellCauldron)
 	applyEach(s, snows, (*Server).meltCellSnow)
+	applyEach(s, slides, (*Server).slideHoney)
 	for _, o := range ores {
 		s.lightRedstoneOre(o.w, o.x, o.y, o.z)
 	}

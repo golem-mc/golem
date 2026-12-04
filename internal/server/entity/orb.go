@@ -84,6 +84,9 @@ const (
 	// OrbSnowflake: the orb moved sideways in the powder snow cell at Y,
 	// and may kick up a snowflake above it.
 	OrbSnowflake
+	// OrbSlid: the orb slid down a honey block's side, owed the slide's
+	// sound and particles.
+	OrbSlid
 	// OrbSteppedOnRedstoneOre: the orb rests on the unlit redstone ore at
 	// X, Y, Z.
 	OrbSteppedOnRedstoneOre
@@ -443,6 +446,9 @@ func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
 		if vy, ok := projectileBubblePush(w, x, y, z, state, from, dx, dy, dz, o.VY, true, &spots); ok {
 			o.VY = vy
 			spots = spots[:0] // the orb splashes no surface
+		}
+		if honeySlideCell(state, x, y, z, o.X, o.Y, o.Z, 2*orbHalfSize, o.OnGround, &o.VX, &o.VY, &o.VZ, &o.fallDistance) {
+			*events = append(*events, OrbEvent{Kind: OrbSlid})
 		}
 		if insideNonLiving(state, sideways, &o.stuck) {
 			*events = append(*events, OrbEvent{Kind: OrbSnowflake, Y: y})

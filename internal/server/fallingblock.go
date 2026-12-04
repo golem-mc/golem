@@ -208,6 +208,7 @@ func (s *Server) tickFallingBlocks() {
 		hurts        []fallingHurt
 		spawnBreaks  []landing
 		ores         []cellSpot
+		slides       []honeySlide
 		spawnCells   []entity.Waypoint
 	)
 
@@ -268,6 +269,11 @@ func (s *Server) tickFallingBlocks() {
 			spawnBreaks = append(spawnBreaks, landing{w: it.w, x: p.X, y: p.Y, z: p.Z})
 		}
 
+		for _, ev := range events {
+			if ev.Kind == entity.FallingSlid {
+				slides = append(slides, honeySlide{it.w, it.fb.ID, it.fb.X, it.fb.Y, it.fb.Z})
+			}
+		}
 		if it.fb.Dead {
 			// The tick ended the body: it is out of the world before
 			// anything is told about it.
@@ -329,6 +335,7 @@ func (s *Server) tickFallingBlocks() {
 		}
 	}
 	// The ore is lit before the hurts and landings.
+	applyEach(s, slides, (*Server).slideHoney)
 	for _, o := range ores {
 		s.lightRedstoneOre(o.w, o.x, o.y, o.z)
 	}

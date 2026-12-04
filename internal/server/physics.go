@@ -1316,7 +1316,7 @@ func (s *Server) touchBodies(w *world.World, bodies []touchBody) []touchBody {
 		for _, ent := range s.mannequins {
 			if ent.w == w {
 				b := boxBody(ent.mannequin.BlastBox())
-				b.living = true
+				b.living, b.onGround = true, ent.mannequin.OnGround
 				bodies = append(bodies, b)
 			}
 		}
