@@ -39,7 +39,7 @@ func TestBaseDataTagMatchesDataTag(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"minecraft:marker Pos", "minecraft:zombie Pos", "minecraft:armor_stand Pos", "minecraft:item Pos", "minecraft:item Rotation", "minecraft:armor_stand Rotation", "minecraft:zombie Rotation", "minecraft:mannequin Rotation", "minecraft:end_crystal Rotation", "minecraft:zombie UUID"} {
+	for _, want := range []string{"minecraft:marker Pos", "minecraft:zombie Pos", "minecraft:armor_stand Pos", "minecraft:item Pos", "minecraft:item Rotation", "minecraft:armor_stand Rotation", "minecraft:zombie Rotation", "minecraft:mannequin Rotation", "minecraft:marker Rotation", "minecraft:end_crystal Rotation", "minecraft:zombie UUID"} {
 		if !shortcut[want] {
 			t.Errorf("no shortcut checked for %s", want)
 		}
