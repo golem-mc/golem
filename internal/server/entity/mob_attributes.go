@@ -243,8 +243,6 @@ func (m *Mob) NativeAttributeInstances() bool {
 	return m.Type == TypeRabbit || m.is(TypeZombie) || m.isCube()
 }
 
-func (m *Mob) Ticked() bool { return m.ticked }
-
 func (m *Mob) SetAttributes(a *player.Attributes) {
 	if m.attrs != nil {
 		m.attrs.SetScaleChangeHook(nil)

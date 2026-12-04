@@ -19,18 +19,14 @@ const (
 	cookingKinds
 )
 
-// PackCrafting is a crafting_shaped or crafting_shapeless recipe a data pack
-// defines. Its CraftingDisplay carries the recipe in book form, Name its ID,
-// and leaves ID and Group for ApplyPackRecipes to assign.
+// PackCrafting is a crafting_shaped or crafting_shapeless recipe a data pack defines.
 type PackCrafting struct {
 	CraftingDisplay
 	// GroupName is the recipe's group; recipes sharing one share a book group.
 	GroupName string
 }
 
-// PackDisplays are the book displays of a pack recipe that rewrites a stack,
-// a transmute recipe having one per material count. Their ID and Group are for
-// ApplyPackRecipes to assign, and GroupName is the recipe's group.
+// PackDisplays are the book displays of a pack recipe that rewrites a stack, a transmute recipe having one per material count.
 type PackDisplays struct {
 	Displays  []CraftingDisplay
 	GroupName string
@@ -54,22 +50,18 @@ type PackImbue struct {
 	PackDisplays
 }
 
-// PackCooking is a cooking recipe a data pack defines. Its FurnaceDisplay
-// carries the recipe in book form, Name its ID, and leaves ID, Kind and Group
-// for ApplyPackRecipes to assign.
+// PackCooking is a cooking recipe a data pack defines.
 type PackCooking struct {
 	FurnaceDisplay
 	// GroupName is the recipe's group; recipes sharing one share a book group.
 	GroupName string
 }
 
-// recipe returns the cooking recipe the furnaces match.
 func (p *PackCooking) recipe() CookingRecipe {
 	return CookingRecipe{ID: p.Name, Ingredient: p.Ingredient.Items, ResultID: p.ResultID, ResultCount: p.ResultCount, Experience: p.Experience, CookTime: p.Duration}
 }
 
-// PackRecipes holds the recipes the data packs define, by kind. A recipe
-// replaces the built-in one of the same ID, whatever its kind.
+// PackRecipes holds the recipes the data packs define, by kind.
 type PackRecipes struct {
 	Crafting          []PackCrafting
 	Transmute         []PackTransmute
@@ -80,12 +72,9 @@ type PackRecipes struct {
 	SmithingTransform []SmithingTransformRecipe
 	SmithingTrim      []SmithingTrimRecipe
 	Brewing           []BrewingRecipe
-	// Results holds, by recipe ID, the component patch of each recipe whose
-	// result carries one.
-	// vanilla: ItemStackTemplate.CODEC
+	// Results holds, by recipe ID, the component patch of each recipe whose result carries one.
 	Results map[string][]ResultComponent
-	// Dropped lists the IDs of pack files that do not decode: the file
-	// shadows the built-in recipe of that ID, so that recipe goes too.
+	// Dropped lists the IDs of pack files that do not decode: the file shadows the built-in recipe of that ID, so that recipe goes too.
 	Dropped []string
 	// Hidden reports a built-in recipe ID a pack's filter hides; nil hides none.
 	Hidden func(id string) bool
@@ -106,9 +95,6 @@ func (p PackRecipes) Empty() bool {
 
 type laterMatch [2]int32
 
-// recipeSet is the recipes in force: the built-in tables, or those with the
-// data packs' laid over them. It is replaced whole so a craft never sees half
-// a reload.
 type recipeSet struct {
 	shaped            []ShapedRecipe
 	shapeless         []ShapelessRecipe
@@ -118,9 +104,9 @@ type recipeSet struct {
 	transmute         []TransmuteRecipe
 	dye               []DyeRecipe
 	cooking           [cookingKinds][]CookingRecipe
-	cookingByItem     [cookingKinds][]int32                 // first recipe index per item, -1 for none
-	cookingByID       [cookingKinds]map[string]int32        // first recipe index per id
-	cookingLater      [cookingKinds]map[laterMatch]struct{} // (item, recipe) pairs where the recipe is not the item's first match
+	cookingByItem     [cookingKinds][]int32
+	cookingByID       [cookingKinds]map[string]int32
+	cookingLater      [cookingKinds]map[laterMatch]struct{}
 	smithing          []SmithingTransformRecipe
 	trim              []SmithingTrimRecipe
 	brewing           []BrewingRecipe
@@ -160,8 +146,7 @@ var (
 		smithingDisplays: SmithingDisplays,
 		propertySets:     RecipePropertySets,
 	})
-	recipesNow atomic.Pointer[recipeSet]
-	// builtinDisplays is how many crafting displays each built-in recipe has.
+	recipesNow      atomic.Pointer[recipeSet]
 	builtinDisplays = func() map[string]int32 {
 		n := map[string]int32{}
 		for i := range CraftingDisplays {
@@ -171,7 +156,6 @@ var (
 	}()
 )
 
-// craftKind is the list of a recipeSet a craftRef indexes.
 type craftKind uint8
 
 const (
@@ -182,11 +166,6 @@ const (
 	craftImbue
 )
 
-// craftRef names a crafting recipe of a recipeSet, in the order crafting
-// tries them. cells is the number of non-empty grid cells the recipe matches,
-// so a grid holding any other count skips it; 0 leaves the count to the
-// recipe. symmetric says a shaped recipe's mirror is itself.
-// vanilla: ShapedRecipePattern.matches, ShapelessRecipe.matches
 type craftRef struct {
 	kind      craftKind
 	symmetric bool
@@ -194,7 +173,6 @@ type craftRef struct {
 	index     int
 }
 
-// recipes returns the recipes in force.
 func recipes() *recipeSet {
 	if s := recipesNow.Load(); s != nil {
 		return s
@@ -275,11 +253,7 @@ func newRecipeSet(s *recipeSet) *recipeSet {
 	return s
 }
 
-// ApplyPackRecipes layers the data packs' recipes over the built-in ones and
-// makes the result what crafting, cooking, smithing, the stonecutter and the
-// recipe book use. The built-in recipes' tag ingredients follow the item tags
-// in force. An empty set with no item tag changed restores the built-in recipes.
-// vanilla: RecipeManager.prepare, RecipeManager.apply
+// ApplyPackRecipes layers the data packs' recipes over the built-in ones and makes the result what crafting, cooking, smithing, the stonecutter and the recipe book use.
 func ApplyPackRecipes(p PackRecipes) {
 	if p.Empty() && !CurrentTagLookup().itemTagsPacked {
 		recipesNow.Store(nil)
@@ -288,8 +262,6 @@ func ApplyPackRecipes(p PackRecipes) {
 	recipesNow.Store(layerRecipes(p))
 }
 
-// layerRecipes drops every built-in recipe whose ID a pack file defines and
-// adds the pack's.
 func layerRecipes(p PackRecipes) *recipeSet {
 	replaced := map[string]bool{}
 	for _, id := range p.Dropped {
@@ -333,9 +305,6 @@ func layerRecipes(p PackRecipes) *recipeSet {
 	}
 	kept := func(id string) bool { return !replaced[id] }
 
-	// One list per kind, sorted as vanilla's recipe map is, so the first
-	// recipe that matches is the one it finds.
-	// vanilla: RecipeManager.prepare, Identifier.compareTo
 	s := &recipeSet{
 		results:   p.Results,
 		stew:      filterRecipes(StewRecipes, func(r StewRecipe) bool { return kept(r.ID) }),
@@ -385,8 +354,6 @@ func layerRecipes(p PackRecipes) *recipeSet {
 	return newRecipeSet(s)
 }
 
-// builtinRecipeIDs lists the ID of every built-in recipe: the matcher's and
-// every display's, which also names the recipes computed from the grid.
 func builtinRecipeIDs() []string {
 	var ids []string
 	for _, d := range CraftingDisplays {
@@ -439,9 +406,6 @@ func builtinRecipeIDs() []string {
 	return ids
 }
 
-// craftRefs lists the crafting recipes of s sorted by ID, as vanilla's recipe
-// map is, so the first recipe that matches is the one it finds.
-// vanilla: RecipeManager.prepare, Identifier.compareTo
 func craftRefs(s *recipeSet) []craftRef {
 	var refs []craftRef
 	var ids []string
@@ -468,8 +432,6 @@ func craftRefs(s *recipeSet) []craftRef {
 	return sorted
 }
 
-// compareID orders recipe IDs by path, then namespace.
-// vanilla: Identifier.compareTo
 func compareID(a, b string) int {
 	an, ap, _ := strings.Cut(a, ":")
 	bn, bp, _ := strings.Cut(b, ":")
@@ -479,8 +441,6 @@ func compareID(a, b string) int {
 	return strings.Compare(an, bn)
 }
 
-// mergeRecipes returns the pack's recipes and the built-in ones kept, sorted
-// by ID. Recipes of one ID (a stonecutter recipe per input) keep their order.
 func mergeRecipes[T any](pack, builtin []T, kept func(string) bool, id func(T) string) []T {
 	out := slices.Concat(pack, filterRecipes(builtin, func(r T) bool { return kept(id(r)) }))
 	slices.SortStableFunc(out, func(a, b T) int { return compareID(id(a), id(b)) })
@@ -497,15 +457,7 @@ func filterRecipes[T any](in []T, keep func(T) bool) []T {
 	return out
 }
 
-// layerDisplays builds the book displays: the
-// built-in ones the packs do not replace, a pack recipe that replaces a
-// built-in one keeping its display ID (a crafting one also the unlock criteria
-// of its advancement), and the new ones numbered above every display ID the
-// vanilla scan assigns, in alphabetical order.
 func layerDisplays(s *recipeSet, p PackRecipes, replaced map[string]bool) {
-	// The groups the book draws recipes under. Built-in group IDs stay, and a pack
-	// group of a built-in name joins it; any other takes a number above them,
-	// one per name.
 	next := int32(len(RecipeGroupNames))
 	groups := map[string]int32{}
 	for id, name := range RecipeGroupNames {
@@ -522,12 +474,9 @@ func layerDisplays(s *recipeSet, p PackRecipes, replaced map[string]bool) {
 		return groups[name]
 	}
 
-	// Every kind's display shares one ID space, so a new ID must clear the
-	// cooking, smithing and stonecutter displays as well.
 	nextID := int32(BuiltinRecipeDisplayCount)
 	ids := map[string]int32{}
 	var added []string
-	// sizes is how many displays, so display IDs, a recipe takes.
 	sizes := map[string]int32{}
 	idOf := func(name string, size int) {
 		sizes[name] = int32(size)
@@ -622,8 +571,6 @@ func layerDisplays(s *recipeSet, p PackRecipes, replaced map[string]bool) {
 	slices.SortFunc(s.furnaces, func(a, b FurnaceDisplay) int { return cmp.Compare(a.ID, b.ID) })
 
 	s.stonecutters = filterRecipes(StonecutterDisplays, func(d StonecutterDisplay) bool { return !replaced[d.Name] })
-	// The matcher expands a pack ingredient to one recipe per input item;
-	// the book keeps one display with the whole ingredient.
 	cuts := map[string]int{}
 	for _, r := range p.Stonecutting {
 		if i, ok := cuts[r.ID]; ok {
@@ -656,10 +603,6 @@ func layerDisplays(s *recipeSet, p PackRecipes, replaced map[string]bool) {
 	slices.SortFunc(s.smithingDisplays, func(a, b SmithingDisplay) int { return cmp.Compare(a.ID, b.ID) })
 }
 
-// propertySetsOf builds the recipe book's item groups from the recipes of
-// each kind: the items the furnaces and the campfire take, the smithing
-// slots, and the brewing stand's bottles and reagents. The names and their order are the built-in table's.
-// vanilla: RecipeManager.finalizeRecipeLoading
 func propertySetsOf(s *recipeSet) []RecipePropertySet {
 	items := map[string]map[int32]bool{}
 	add := func(set string, ingredient Ingredient) {
@@ -701,12 +644,10 @@ func propertySetsOf(s *recipeSet) []RecipePropertySet {
 	return out
 }
 
-// RecipePropertySetsNow returns the recipe book's item groups for the recipes
-// in force.
+// RecipePropertySetsNow returns the recipe book's item groups for the recipes in force.
 func RecipePropertySetsNow() []RecipePropertySet { return recipes().propertySets }
 
-// StonecutterRecipesNow returns the stonecutter's recipes in the order the
-// Update Recipes packet lists them.
+// StonecutterRecipesNow returns the stonecutter's recipes in the order the Update Recipes packet lists them.
 func StonecutterRecipesNow() []StonecutterRecipe { return recipes().stonecutting }
 
 // CraftingDisplaysNow returns every crafting recipe the book can show.
@@ -721,16 +662,13 @@ func StonecutterDisplaysNow() []StonecutterDisplay { return recipes().stonecutte
 // SmithingDisplaysNow returns every smithing recipe the book can show.
 func SmithingDisplaysNow() []SmithingDisplay { return recipes().smithingDisplays }
 
-// ResultComponent is one entry of a recipe result's component patch: a
-// component name (a "!" prefix removes it) and its value in the codec's NBT shape.
+// ResultComponent is one entry of a recipe result's component patch: a component name (a "!" prefix removes it) and its value in the codec's NBT shape.
 type ResultComponent struct {
 	Name  string
 	Value nbt.Tag
 }
 
-// ApplyResultPatch lays a recipe result's component patch on a stack, false
-// when a component is refused.
-// vanilla: ItemStackTemplate.apply
+// ApplyResultPatch lays a recipe result's component patch on a stack, false when a component is refused.
 func ApplyResultPatch(stack *protocol.ItemStack, patch []ResultComponent) bool {
 	for _, c := range patch {
 		if !ReadComponent(stack, c.Name, c.Value) {
@@ -740,8 +678,7 @@ func ApplyResultPatch(stack *protocol.ItemStack, patch []ResultComponent) bool {
 	return true
 }
 
-// RecipeResult returns the recipe's result: the stack with the patch a data
-// pack gave the recipe laid over its components.
+// RecipeResult returns the recipe's result: the stack with the patch a data pack gave the recipe laid over its components.
 func RecipeResult(id string, stack protocol.ItemStack) protocol.ItemStack {
 	patch := recipes().results[id]
 	if patch == nil {

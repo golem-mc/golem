@@ -1,6 +1,9 @@
 package entity
 
 import (
+	"strings"
+
+	"github.com/golem-mc/golem/internal/server/merchant"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
@@ -22,25 +25,26 @@ const (
 )
 
 type mobCodec struct {
-	tag  nbt.Compound
-	load bool
-	out  nbt.CompoundTag
-}
-
-func (m *Mob) scalarFields(tag nbt.Compound, load bool) {
-	c := mobCodec{tag: tag, load: load}
-	m.entityFields(c)
-	m.mobFields(c, nil)
-	m.kindFields(c, nil)
+	tag           nbt.Compound
+	load          bool
+	out           nbt.CompoundTag
+	w             World
+	leash, raider func()
 }
 
 func (m *Mob) SaveEntityFields(tag nbt.CompoundTag) {
-	tag.Set("Air", nbt.Short(clampToShort(m.AirSupply)))
-	tag.Set("fall_distance", nbt.Double(m.FallDistance))
 	m.entityFields(mobCodec{tag: tag.Entries(), out: tag})
 }
 
 func (m *Mob) entityFields(c mobCodec) {
+	mobNumber(&c, "Air", c.built(func() nbt.Tag { return nbt.Short(clampToShort(m.AirSupply)) }), nbt.IntElement, func(v int32) { m.AirSupply = int(v) })
+	c.field("fall_distance", c.built(func() nbt.Tag { return nbt.Double(m.FallDistance) }), func(t nbt.Tag) {
+		v, ok := nbt.NumberValue(t)
+		if !ok {
+			v = nbt.DoubleFieldOr(c.tag, "FallDistance", 0)
+		}
+		m.FallDistance = max(0, v)
+	})
 	c.flag("Invulnerable", &m.Invulnerable, 0)
 	c.flag("Silent", &m.Silent, mobOmitZero)
 	c.flag("NoGravity", &m.NoGravity, mobOmitZero)
@@ -49,7 +53,7 @@ func (m *Mob) entityFields(c mobCodec) {
 	c.flag("HasVisualFire", &m.VisualFire, mobOmitZero)
 	if c.load {
 		m.CustomData = nil
-		if data, ok := nbt.Get[nbt.Compound](c.tag, "data"); ok && len(data) > 0 {
+		if data, ok := nbt.CompoundView(c.tag["data"]); ok && len(data) > 0 {
 			m.CustomData = nbt.Copy(data).(nbt.Compound)
 		}
 	} else if len(m.CustomData) > 0 {
@@ -57,7 +61,96 @@ func (m *Mob) entityFields(c mobCodec) {
 	}
 }
 
-func (m *Mob) mobFields(c mobCodec, leash func()) {
+func (m *Mob) healthField(c mobCodec) {
+	mobNumber(&c, "Health", c.built(func() nbt.Tag { return nbt.Float(m.Health) }), nbt.FloatValue, func(v float32) { m.Health = min(max(float64(v), 0), m.healthCap()) })
+}
+
+func (m *Mob) absorptionField(c mobCodec) {
+	mobNumber(&c, "AbsorptionAmount", c.built(func() nbt.Tag { return nbt.Float(m.Absorption) }), nbt.FloatValue, func(v float32) { m.Absorption = max(float64(v), 0) })
+}
+
+func (m *Mob) fields(c mobCodec, now func() int64) {
+	if !c.load {
+		m.absorptionField(c)
+	}
+	if c.load {
+		m.loadEquipment(c.tag["equipment"])
+	} else if tag := equipmentTag(m); len(tag.Entries()) > 0 {
+		c.set("equipment", tag)
+	}
+	m.mobFields(c)
+	m.ageFields(c)
+	if IsAnimal(m.Type) {
+		mobInteger(&c, "InLove", &m.InLove, 0)
+		c.field("LoveCause", c.uuidTag(m.HasLoveCause, m.LoveCause), func(t nbt.Tag) { m.LoveCause, m.HasLoveCause = nbt.UUIDElement(t) })
+	}
+	if !c.load {
+		m.restoreFirst(c)
+	}
+	if m.Type == TypeVillager || m.Type == TypeZombieVillager || m.Type == TypeWanderingTrader {
+		c.field("Offers", tagIf(m.Offers != nil, m.Offers), func(t nbt.Tag) {
+			offers, _ := t.(nbt.CompoundTag)
+			m.Offers = merchant.ReadOffers(offers)
+		})
+	}
+	m.kindFields(c, now)
+	m.variantFields(c)
+}
+
+// Everything LoadFrom restores before it loads the health these cap.
+func (m *Mob) restoreFirst(c mobCodec) {
+	if m.Size > 0 {
+		mobNumber(&c, "Size", nbt.Int(m.Size-1), orElse(nbt.IntElement, 0), func(v int32) { m.SetSize(int(v)+1, m.Type != TypeSulfurCube) })
+		c.field("wasOnGround", boolTag(m.OnGround), nil)
+	}
+	if c.load {
+		m.ownerField(c)
+	}
+	if m.tameable() {
+		if c.load {
+			m.Collar = WolfDefaultCollar
+		}
+		collar := tagIf(m.Type == TypeWolf || m.Type == TypeCat, nbt.Byte(DyeOfColour(m.Collar)))
+		mobNumber(&c, "CollarColor", collar, nbt.IntValue, func(v int32) { m.Collar = colourOfDye(uint8(v)) })
+	}
+	if m.Type == TypeRabbit {
+		mobNumber(&c, "RabbitType", nbt.Int(m.RabbitType), nbt.IntValue, func(v int32) {
+			if ValidRabbitType(v) {
+				m.RabbitType = v
+			}
+		})
+	}
+}
+
+func (m *Mob) ownerField(c mobCodec) {
+	equine := IsEquine(m.Type)
+	if !equine && !m.tameable() {
+		return
+	}
+	owner := &m.Tamable.Owner
+	if equine {
+		owner = &m.Horse.Owner
+	}
+	c.field("Owner", c.uuidTag(*owner != uuid.Nil, *owner), func(t nbt.Tag) {
+		id, ok := animalOwner(t)
+		switch {
+		case equine:
+			*owner = id
+		case ok:
+			m.Tamable.Tame, *owner = true, id
+			if m.Type == TypeWolf {
+				m.MaxHealth = 40
+				m.syncMaxHealth()
+			}
+		}
+	})
+}
+
+func (m *Mob) tameable() bool {
+	return m.Type == TypeWolf || m.Type == TypeCat || IsNautilus(m.Type) || m.Type == TypeParrot
+}
+
+func (m *Mob) mobFields(c mobCodec) {
 	var pickupPolicy mobFieldPolicy
 	if m.isPiglin() {
 		pickupPolicy = mobDefaultTrue
@@ -69,41 +162,78 @@ func (m *Mob) mobFields(c mobCodec, leash func()) {
 	}
 	c.flag("CanPickUpLoot", pickup, pickupPolicy)
 	c.flag("PersistenceRequired", &m.Persistence, 0)
-	if !c.load {
-		if chances := m.DropChancesTag(); len(chances.Entries()) > 0 {
-			c.set("drop_chances", chances)
+	if c.load {
+		if saved, ok := nbt.CompoundView(c.tag["drop_chances"]); ok {
+			m.DropChances, m.BodyDropChance, m.SaddleDropChance = ReadDropChances(saved)
 		}
-		if leash != nil {
-			leash()
-		}
-		if x, y, z, radius, ok := m.HomeRestriction(); ok {
-			c.set("home_radius", nbt.Int(radius))
-			c.set("home_pos", nbt.IntArray{x, y, z})
-		}
+	} else if tag := m.DropChancesTag(); len(tag.Entries()) > 0 {
+		c.set("drop_chances", tag)
 	}
+	if !c.load && c.leash != nil {
+		c.leash()
+	}
+	m.homeFields(c)
 	if c.load && m.Type == TypePillager {
 		m.CanPickUpLoot = true
 	}
 	c.flag("LeftHanded", &m.LeftHanded, 0)
-	if !c.load {
-		if m.DeathLootTable != "" {
-			c.set("DeathLootTable", nbt.String(m.DeathLootTable))
+	c.field("DeathLootTable", tagIf(m.DeathLootTable != "", nbt.String(m.DeathLootTable)), func(t nbt.Tag) {
+		m.DeathLootTable = ""
+		if name, ok := t.(nbt.String); ok {
+			m.DeathLootTable = string(name)
+			if !strings.Contains(m.DeathLootTable, ":") {
+				m.DeathLootTable = "minecraft:" + m.DeathLootTable
+			}
 		}
-		if m.DeathLootTableSeed != 0 {
-			c.set("DeathLootTableSeed", nbt.Long(m.DeathLootTableSeed))
-		}
-	}
+	})
+	c.field("DeathLootTableSeed", tagIf(m.DeathLootTableSeed != 0, nbt.Long(m.DeathLootTableSeed)), func(t nbt.Tag) { m.DeathLootTableSeed, _ = nbt.LongValue(t) })
 	c.flag("NoAI", &m.NoAI, mobOmitZero)
 }
 
-func (m *Mob) kindFields(c mobCodec, raider func()) {
-	load := c.load
-	if m.Type == TypeWolf || m.Type == TypeCat || IsNautilus(m.Type) || m.Type == TypeParrot {
-		if !load && m.Tamable.Owner != uuid.Nil {
-			c.set("Owner", nbt.UUIDToIntArray(m.Tamable.Owner))
+func (m *Mob) homeFields(c mobCodec) {
+	x, y, z, radius, restricted := m.HomeRestriction()
+	switch {
+	case c.load:
+		var x, y, z int32
+		p, at := pos3(c.tag["home_pos"])
+		if at {
+			x, y, z = p[0], p[1], p[2]
 		}
-		c.flag("Sitting", &m.Tamable.OrderedToSit, 0)
-		if load {
+		if radius, ok := nbt.IntField(c.tag, "home_radius"); ok && radius >= 0 && !m.IsCreaking() {
+			m.RestrictTo(x, y, z, radius)
+		}
+		if at && m.IsCreaking() {
+			m.CreakingBind(x, y, z)
+		} else if at && m.Type == TypeTurtle {
+			m.Home = Waypoint{x, y, z}
+		}
+	case m.IsCreaking():
+		if x, y, z, bound := m.CreakingHome(); bound {
+			c.set("home_pos", nbt.IntArray{x, y, z})
+		}
+	case restricted:
+		c.set("home_radius", nbt.Int(radius))
+		c.set("home_pos", nbt.IntArray{x, y, z})
+	}
+}
+
+func (m *Mob) kindFields(c mobCodec, now func() int64) {
+	load := c.load
+	var typeName nbt.Tag
+	var setType func(string)
+	if m.IsGhast() {
+		mobNumber(&c, "ExplosionPower", nbt.Byte(clampToByte(m.Ghast.Power)), orElse(nbt.ByteValue, 1), func(v int8) { m.Ghast.Power = int(v) })
+	}
+	sitting := &m.Tamable.OrderedToSit
+	if m.Type == TypeFox {
+		sitting = &m.Fox.Sitting
+	}
+	if m.tameable() || m.Type == TypeFox {
+		if !load && m.tameable() {
+			m.ownerField(c)
+		}
+		c.flag("Sitting", sitting, 0)
+		if load && m.tameable() {
 			m.Tamable.SittingPose = m.Tamable.OrderedToSit
 		}
 	}
@@ -111,8 +241,8 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 		c.optionalPos("patrol_target", &m.PatrolTarget)
 		c.flag("PatrolLeader", &m.PatrolLeader, 0)
 		c.flag("Patrolling", &m.Patrolling, 0)
-		if !load && raider != nil {
-			raider()
+		if !load && c.raider != nil {
+			c.raider()
 		}
 	}
 	switch m.Type {
@@ -136,6 +266,7 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 		mobInteger(&c, "Moistness", &m.dolphin.moistness, 0)
 	case TypeSheep:
 		c.flag("Sheared", &m.Sheared, mobKeepAbsent)
+		mobNumber(&c, "Color", nbt.Byte(DyeOfColour(m.Colour)), nbt.IntValue, func(v int32) { m.Colour = colourOfDye(uint8(v)) })
 	case TypeCamel, TypeCamelHusk, TypeHorse, TypeDonkey, TypeMule, TypeSkeletonHorse, TypeZombieHorse, TypeLlama, TypeTraderLlama:
 		c.flag("EatingHaystack", &m.Horse.Eating, 0)
 		c.flag("Bred", &m.Horse.Bred, 0)
@@ -144,9 +275,8 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 		c.flag("Tame", &tame, 0)
 		if load {
 			m.Horse.Tame = tame || IsCamel(m.Type)
-		}
-		if !load && m.Horse.Owner != uuid.Nil {
-			c.set("Owner", nbt.UUIDToIntArray(m.Horse.Owner))
+		} else {
+			m.ownerField(c)
 		}
 		if m.Chested() {
 			c.flag("ChestedHorse", &m.Horse.Chest, 0)
@@ -158,48 +288,54 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 		case IsCamel(m.Type):
 			m.camelFields(&c)
 		case IsLlama(m.Type):
-			mobInteger(&c, "Variant", &m.Horse.Variant, 0)
 			mobInteger(&c, "Strength", &m.Horse.Strength, 0)
-		case m.Type == TypeHorse:
-			mobInteger(&c, "Variant", &m.Horse.Variant, 0)
 		case m.Type == TypeSkeletonHorse:
 			c.flag("SkeletonTrap", &m.Horse.Trap, 0)
 			mobInteger(&c, "SkeletonTrapTime", &m.Horse.TrapTime, 0)
 		}
-		if m.Type == TypeTraderLlama {
-			mobInteger(&c, "DespawnDelay", &m.DespawnDelay, 0)
-		}
 	case TypeWither:
 		mobInteger(&c, "Invul", &m.Wither.Invul, 0)
-	case TypeHoglin:
-		c.flag("IsImmuneToZombification", &m.ZombificationImmune, 0)
-		mobInteger(&c, "TimeInOverworld", &m.hoglin.inOverworld, mobDefaultZero)
-		c.flag("CannotBeHunted", &m.hoglin.CannotBeHunted, 0)
-	case TypePiglin, TypePiglinBrute:
-		c.flag("IsImmuneToZombification", &m.barter.Immune, 0)
-		mobInteger(&c, "TimeInOverworld", &m.barter.inOverworld, mobDefaultZero)
-		if m.Type == TypePiglin {
-			c.flag("CannotHunt", &m.barter.CannotHunt, 0)
+	case TypeHoglin, TypePiglin, TypePiglinBrute:
+		immune, inOverworld := &m.barter.Immune, &m.barter.inOverworld
+		if m.Type == TypeHoglin {
+			immune, inOverworld = &m.ZombificationImmune, &m.hoglin.inOverworld
 		}
-		m.piglinBrainFields(c.output(), load)
+		c.flag("IsImmuneToZombification", immune, 0)
+		mobInteger(&c, "TimeInOverworld", inOverworld, mobDefaultZero)
+		switch m.Type {
+		case TypeHoglin:
+			c.flag("CannotBeHunted", &m.hoglin.CannotBeHunted, 0)
+		case TypePiglin:
+			c.flag("CannotHunt", &m.barter.CannotHunt, 0)
+			fallthrough
+		default:
+			m.piglinBrainFields(c.output(), load)
+		}
 	case TypeGoat:
 		c.flag("IsScreamingGoat", &m.Goat.Screaming, 0)
 		m.goatBrainFields(c.output(), c.load)
 		c.flag("HasLeftHorn", &m.Goat.NoLeftHorn, mobInvert|mobKeepAbsent)
 		c.flag("HasRightHorn", &m.Goat.NoRightHorn, mobInvert|mobKeepAbsent)
 	case TypeFox:
-		if !load {
-			trusted := nbt.List{Elem: nbt.TypeIntArray}
-			for _, id := range m.Fox.Trusted {
-				trusted.Items = append(trusted.Items, nbt.UUIDToIntArray(id))
+		if load {
+			m.Fox.Trusted = nil
+			list, _ := nbt.Get[nbt.List](c.tag, "Trusted")
+			for _, item := range list.Items {
+				if words, ok := item.(nbt.IntArray); ok {
+					if id, ok := nbt.UUIDFromIntArray(words); ok {
+						m.FoxTrust(id)
+					}
+				}
 			}
-			c.set("Trusted", trusted)
+		} else {
+			list := nbt.List{Elem: nbt.TypeIntArray}
+			for _, id := range m.Fox.Trusted {
+				list.Items = append(list.Items, nbt.UUIDToIntArray(id))
+			}
+			c.set("Trusted", list)
 		}
 		c.flag("Sleeping", &m.Fox.Sleeping, 0)
-		if !load {
-			c.set("Type", nbt.String(FoxVariantName(m.Fox.Variant)))
-		}
-		c.flag("Sitting", &m.Fox.Sitting, 0)
+		typeName, setType = nbt.String(FoxVariantName(m.Fox.Variant)), func(name string) { m.Fox.Variant = FoxVariantByName(name) }
 		c.flag("Crouching", &m.Fox.Crouching, 0)
 	case TypeOcelot:
 		c.flag("Trusting", &m.Trusting, 0)
@@ -229,47 +365,193 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 		c.flag("PlayerCreated", &m.PlayerCreated, 0)
 	case TypeCreeper:
 		c.flag("powered", &m.Powered, 0)
-	case TypeRabbit:
-		if !load {
-			c.set("RabbitType", nbt.Int(m.RabbitType))
+		mobNumber(&c, "Fuse", nbt.Short(clampToShort(m.MaxSwell)), nbt.ShortValue, func(v int16) { m.MaxSwell = int(v) })
+		mobNumber(&c, "ExplosionRadius", nbt.Byte(clampToByte(m.ExplosionRadius)), nbt.ByteValue, func(v int8) { m.ExplosionRadius = int(v) })
+		ignited := m.Ignited
+		c.flag("ignited", &ignited, 0)
+		if load && ignited {
+			m.Ignite()
 		}
+	case TypeRabbit:
 		mobInteger(&c, "MoreCarrotTicks", &m.MoreCarrotTicks, 0)
 	case TypeBat:
-		if c.load {
-			n, _ := nbt.ByteValue(c.tag["BatFlags"])
-			m.Resting = n&1 != 0
-		} else {
-			c.flag("BatFlags", &m.Resting, 0)
-		}
+		mobNumber(&c, "BatFlags", boolTag(m.Resting), orElse(nbt.ByteValue, 0), func(v int8) { m.Resting = v&1 != 0 })
 	case TypeGlowSquid:
 		mobInteger(&c, "DarkTicksRemaining", &m.DarkTicks, mobDefaultZero)
 	case TypeEndermite:
 		mobInteger(&c, "Lifetime", &m.Life, mobDefaultZero)
+	case TypeEnderman:
+		var carried nbt.Tag
+		if state := m.CarriedBlock(); state != 0 && !load {
+			carried = registry.BlockStateCodecTag(state)
+		}
+		c.field(BlockStateKeyCarried, carried, func(t nbt.Tag) {
+			m.SetCarriedBlock(0)
+			if t != nil {
+				name, props := registry.BlockStateOf(t)
+				if state, found := registry.FindState(registry.Qualify(name), props); found && state != 0 {
+					m.SetCarriedBlock(state)
+				}
+			}
+		})
 	case TypeVillager:
-		mobInteger(&c, "Xp", &m.VillagerXp, mobStrictInt)
+		m.villagerFields(c)
+	case TypeZombieVillager:
+		m.villagerDataFields(c)
+		if !load {
+			m.saveCure(c.output())
+		}
 	case TypeWanderingTrader:
-		mobInteger(&c, "DespawnDelay", &m.DespawnDelay, mobDefaultZero)
 		c.optionalPos("wander_target", &m.WanderTarget)
 	case TypeWarden:
 		m.wardenFields(c.output(), load)
 	case TypeShulker:
 		m.shulkerFields(c.output(), load)
+	case TypeMooshroom:
+		typeName, setType = nbt.String(m.Mushroom), func(kind string) {
+			if kind == "brown" {
+				m.Mushroom = kind
+			}
+		}
+		if load {
+			m.StewEffects = readMooshroomStewEffects(c.tag)
+		} else if m.StewEffects != nil {
+			list := nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{}}
+			for _, e := range m.StewEffects {
+				entry := nbt.NewOrderedCompound(2)
+				entry.Set("id", nbt.String(registry.MobEffectName(e.Effect)))
+				entry.Set("duration", nbt.Int(e.Duration))
+				list.Items = append(list.Items, entry)
+			}
+			c.set("stew_effects", list)
+		}
+	case TypeBee:
+		m.beeFields(c)
+	case TypePhantom:
+		c.pos("anchor_pos", m.AnchorPos, m.SetAnchorPos)
+		mobNumber(&c, "size", nbt.Int(m.Phantom.Size), orElse(nbt.IntElement, 0), func(v int32) { m.SetPhantomSize(int(v)) })
+	case TypeEvoker, TypeIllusioner:
+		mobInteger(&c, "SpellTicks", &m.spell.castTicks, mobDefaultZero)
+	case TypeRavager:
+		mobInteger(&c, "AttackTick", &m.ravager.attack, mobDefaultZero)
+		mobInteger(&c, "StunTick", &m.ravager.stun, mobDefaultZero)
+		mobInteger(&c, "RoarTick", &m.ravager.roar, mobDefaultZero)
+	case TypeVex:
+		c.pos("bound_pos", m.VexBound, m.SetVexBound)
+		ticks, limited := m.VexLife()
+		mobNumber(&c, "life_ticks", tagIf(limited, nbt.Int(ticks)), nbt.IntElement, func(v int32) { m.SetVexLife(int(v)) })
+		mobNumber(&c, "owner", c.uuidTag(m.Vex.OwnerUUID != uuid.Nil, m.Vex.OwnerUUID), nbt.UUIDElement, func(v uuid.UUID) { m.Vex.OwnerUUID = v })
+	case TypeSkeleton:
+		mobIntTag(&c, "StrayConversionTime", m.StrayConverting, m.StrayConversionTime, func(v int) {
+			if v != -1 {
+				m.SetMetadataStrayConverting(true)
+				m.StrayConversionTime = v
+			}
+		})
+		mobIntTag(&c, "FreezingTime", m.lastInPowderSnow, m.inPowderSnowTime, func(v int) { m.inPowderSnowTime = v })
+	}
+	if setType != nil {
+		c.field("Type", typeName, func(t nbt.Tag) {
+			if name, ok := t.(nbt.String); ok {
+				setType(string(name))
+			}
+		})
+	}
+	if m.Type == TypeTraderLlama || m.Type == TypeWanderingTrader {
+		policy := mobFieldPolicy(0)
+		if m.Type == TypeWanderingTrader {
+			policy = mobDefaultZero
+		}
+		mobInteger(&c, "DespawnDelay", &m.DespawnDelay, policy)
+	}
+	if m.Type == TypeAxolotl || m.IsFish() || m.Type == TypeTadpole {
+		fromBucket := m.FromBucket
+		c.flag("FromBucket", &fromBucket, 0)
+		switch {
+		case !load:
+		case m.Type == TypeAxolotl:
+			m.FromBucket = fromBucket
+		default:
+			m.SetMetadataFromBucket(m.Type == TypeTadpole || fromBucket)
+		}
+	}
+	if m.Type == TypeSalmon {
+		c.field("type", nbt.String(SalmonSizeName(m.SalmonSize)), func(t nbt.Tag) {
+			if name, ok := t.(nbt.String); ok {
+				m.SetSalmonVariant(SalmonSizeByName(string(name)))
+			}
+		})
+	}
+	if m.Type == TypePufferfish {
+		mobNumber(&c, "PuffState", nbt.Int(m.Puffer.State), orElse(nbt.IntElement, 0), func(v int32) { m.SetPuffState(int(v)) })
+	}
+	if m.Type == TypeAxolotl {
+		m.axolotlBrain(c)
+	}
+	m.dragonFields(c.output(), load)
+	if !load {
+		m.savePandaGenes(c.out)
+	}
+	if m.Type == TypeTadpole {
+		m.tadpoleFields(c.output(), load)
+		m.tadpoleBrainFields(c.output(), load)
+	}
+	if IsNautilus(m.Type) {
+		m.nautilusFields(c.output(), load)
+	}
+	if m.Type == TypeSniffer {
+		m.snifferFields(c.output(), load)
+	}
+	if m.HasAnger() {
+		m.angerFields(c, now())
+	}
+	if !c.load || m.Type == TypeVindicator {
+		c.flag("Johnny", &m.Johnny, mobOnlyTrue|mobOmitZero)
+	}
+	if m.Type == TypePiglin || m.Type == TypePillager || m.Type == TypeWanderingTrader {
+		if load {
+			m.loadInventory(c.tag)
+		} else {
+			m.putInventory(c.out)
+		}
 	}
 }
 
-func (m *Mob) ageFields(c mobCodec, w World) {
+func (m *Mob) variantFields(c mobCodec) {
+	var save nbt.Tag
+	read := nbt.IntElement
+	var set func(int32)
+	switch {
+	case m.Type == TypeHorse || IsLlama(m.Type):
+		save, set = nbt.Int(m.Horse.Variant), func(v int32) { m.Horse.Variant = v }
+	case m.Type == TypeParrot:
+		save, read, set = nbt.Int(m.Parrot.Variant), orElse(nbt.IntValue, 0), func(v int32) { m.SetParrotVariant(int(v)) }
+	case m.Type == TypeAxolotl:
+		save, read, set = nbt.Int(m.AxolotlVariant()), orElse(nbt.IntValue, 0), func(v int32) { m.SetAxolotlVariant(int(v)) }
+	case m.Type == TypeTropicalFish:
+		save, read, set = nbt.Int(m.TropicalVariant), orElse(nbt.IntValue, 0), func(v int32) { m.SetMetadataTropicalVariant(NormalizeTropicalVariant(v)) }
+	}
+	if set != nil {
+		mobNumber(&c, "Variant", save, read, set)
+	}
+	variants, sounds, ok := VariantRegistries(m.Type)
+	c.field("variant", optionalString(m.Variant), func(t nbt.Tag) {
+		if ok {
+			m.Variant = registryEntryOr(t, variants, m.Variant)
+		}
+	})
+	c.field("sound_variant", tagIf(m.Variant != "" || m.Type == TypeWolf, optionalString(m.SoundVariant)), func(t nbt.Tag) {
+		if ok {
+			m.SoundVariant = registryEntryOr(t, sounds, m.SoundVariant)
+		}
+	})
+}
+
+func (m *Mob) ageFields(c mobCodec) {
 	family := Family(m.Type)
 	if family == TypeZombie {
-		inWater := -1
-		if m.waterFluid.eyesIn {
-			inWater = m.InWaterTime
-		}
-		mobIntTag(&c, "InWaterTime", inWater, func(v int) { m.InWaterTime = v })
-		converting := -1
-		if m.DrownedConverting {
-			converting = m.DrownedConversionTime
-		}
-		mobIntTag(&c, "DrownedConversionTime", converting, func(v int) {
+		mobIntTag(&c, "InWaterTime", m.waterFluid.eyesIn, m.InWaterTime, func(v int) { m.InWaterTime = v })
+		mobIntTag(&c, "DrownedConversionTime", m.DrownedConverting, m.DrownedConversionTime, func(v int) {
 			if v != -1 {
 				m.DrownedConverting, m.DrownedConversionTime = true, v
 			}
@@ -284,33 +566,81 @@ func (m *Mob) ageFields(c mobCodec, w World) {
 			m.SetBaby(baby)
 		}
 	case savesAge(m.Type):
-		mobIntTag(&c, "Age", m.BabyAge, func(v int) { m.SetAge(w, v) })
+		mobIntTag(&c, "Age", true, m.BabyAge, func(v int) { m.SetAge(c.w, v) })
 		mobInteger(&c, "ForcedAge", &m.forcedAge, 0)
 		c.flag("AgeLocked", &m.AgeLocked, 0)
 	}
 }
 
-func (m *Mob) spellFields(c mobCodec) {
-	mobInteger(&c, "SpellTicks", &m.spell.castTicks, mobDefaultZero)
+func (c *mobCodec) field(key string, save nbt.Tag, load func(nbt.Tag)) {
+	if !c.load {
+		if save != nil {
+			c.set(key, save)
+		}
+	} else if load != nil {
+		load(c.tag[key])
+	}
 }
 
-func (m *Mob) ravagerFields(c mobCodec) {
-	mobInteger(&c, "AttackTick", &m.ravager.attack, mobDefaultZero)
-	mobInteger(&c, "StunTick", &m.ravager.stun, mobDefaultZero)
-	mobInteger(&c, "RoarTick", &m.ravager.roar, mobDefaultZero)
+func (c *mobCodec) pos(key string, get func() (x, y, z int32, ok bool), set func(x, y, z int32)) {
+	var save nbt.Tag
+	if x, y, z, ok := get(); ok && !c.load {
+		save = nbt.IntArray{x, y, z}
+	}
+	c.field(key, save, func(t nbt.Tag) {
+		if p, ok := pos3(t); ok {
+			set(p[0], p[1], p[2])
+		}
+	})
 }
 
 func (c *mobCodec) optionalPos(key string, v **Waypoint) {
-	if !c.load {
-		if *v != nil {
-			c.set(key, nbt.IntArray{(*v).X, (*v).Y, (*v).Z})
+	var save nbt.Tag
+	if *v != nil && !c.load {
+		save = nbt.IntArray{(*v).X, (*v).Y, (*v).Z}
+	}
+	c.field(key, save, func(t nbt.Tag) {
+		*v = nil
+		if p, ok := pos3(t); ok {
+			*v = &Waypoint{p[0], p[1], p[2]}
 		}
-		return
+	})
+}
+
+func pos3(t nbt.Tag) (nbt.IntArray, bool) {
+	p, ok := t.(nbt.IntArray)
+	if !ok || len(p) != 3 {
+		return nil, false
 	}
-	*v = nil
-	if p, ok := nbt.Get[nbt.IntArray](c.tag, key); ok && len(p) == 3 {
-		*v = &Waypoint{p[0], p[1], p[2]}
+	return p, true
+}
+
+func (c *mobCodec) built(build func() nbt.Tag) nbt.Tag {
+	if c.load {
+		return nil
 	}
+	return build()
+}
+
+func (c *mobCodec) uuidTag(ok bool, id uuid.UUID) nbt.Tag {
+	if c.load || !ok {
+		return nil
+	}
+	return nbt.UUIDToIntArray(id)
+}
+
+func tagIf(ok bool, t nbt.Tag) nbt.Tag {
+	if ok {
+		return t
+	}
+	return nil
+}
+
+func optionalString(s string) nbt.Tag {
+	if s == "" {
+		return nil
+	}
+	return nbt.String(s)
 }
 
 func (c *mobCodec) flag(key string, v *bool, policy mobFieldPolicy) {
@@ -335,9 +665,29 @@ func (c *mobCodec) flag(key string, v *bool, policy mobFieldPolicy) {
 	}
 }
 
-func mobIntTag(c *mobCodec, key string, save int, load func(int)) {
+func mobNumber[T any](c *mobCodec, key string, save nbt.Tag, read func(nbt.Tag) (T, bool), set func(T)) {
+	c.field(key, save, func(t nbt.Tag) {
+		if v, ok := read(t); ok {
+			set(v)
+		}
+	})
+}
+
+func orElse[T any](read func(nbt.Tag) (T, bool), fallback T) func(nbt.Tag) (T, bool) {
+	return func(t nbt.Tag) (T, bool) {
+		if v, ok := read(t); ok {
+			return v, true
+		}
+		return fallback, true
+	}
+}
+
+func mobIntTag(c *mobCodec, key string, active bool, v int, load func(int)) {
 	if !c.load {
-		c.set(key, nbt.Int(int32(save)))
+		if !active {
+			v = -1
+		}
+		c.set(key, nbt.Int(int32(v)))
 	} else if v, ok := nbt.IntField(c.tag, key); ok {
 		load(int(v))
 	}
@@ -375,4 +725,104 @@ func (c *mobCodec) output() nbt.CompoundTag {
 		return c.out
 	}
 	return c.tag
+}
+
+func (m *Mob) villagerFields(c mobCodec) {
+	mobInteger(&c, "Xp", &m.VillagerXp, mobStrictInt)
+	m.villagerDataFields(c)
+	c.flag("AssignProfessionWhenSpawned", &m.vb.assignProfessionWhenSpawned, mobOmitZero)
+	if c.load {
+		m.loadBrain(c.tag)
+		m.loadSleepingPos(c.tag)
+		m.loadFood(c.tag)
+	} else {
+		m.saveBrain(c.out)
+		m.putInventory(c.out)
+		m.saveFood(c.out)
+		m.saveGossip(c.out)
+	}
+	c.field("LastRestock", nbt.Long(m.vb.lastRestock), nil)
+	c.field("LastGossipDecay", nbt.Long(m.vg.lastDecay), nil)
+	c.field("RestocksToday", nbt.Int(m.vb.restocksToday), nil)
+}
+
+func (m *Mob) villagerDataFields(c mobCodec) {
+	if !c.load {
+		data := nbt.NewOrderedCompound(3)
+		data.Set("type", nbt.String(m.Villager.Type))
+		data.Set("profession", nbt.String(m.Villager.Profession))
+		data.Set("level", nbt.Int(m.Villager.Level))
+		c.set("VillagerData", data)
+	} else if data, ok := nbt.CompoundView(c.tag["VillagerData"]); ok {
+		v := m.Villager
+		if typ, ok := nbt.Get[nbt.String](data, "type"); ok {
+			v.Type = registry.Qualify(string(typ))
+		}
+		if profession, ok := nbt.Get[nbt.String](data, "profession"); ok {
+			v.Profession = registry.Qualify(string(profession))
+		}
+		if level, ok := nbt.IntValue(data["level"]); ok {
+			v.Level = int(level)
+		}
+		if _, _, known := v.IDs(); known {
+			m.Villager = v
+		}
+		m.Villager.Finalized = true
+	}
+	c.field("VillagerDataFinalized", boolTag(m.Villager.Finalized), func(t nbt.Tag) {
+		if n, ok := nbt.ByteValue(t); ok && n != 0 {
+			m.Villager.Finalized = true
+		}
+	})
+}
+
+func (m *Mob) beeFields(c mobCodec) {
+	mem := m.BeeMemory()
+	if c.load {
+		mem = BeeMemory{}
+	}
+	stung, nectar := m.Bee.Stung, m.Bee.Nectar
+	c.arrayPos("hive_pos", &mem.Hive)
+	c.arrayPos("flower_pos", &mem.Flower)
+	c.flag("HasNectar", &nectar, 0)
+	c.flag("HasStung", &stung, 0)
+	mobInteger(&c, "TicksSincePollination", &mem.NoNectar, mobDefaultZero)
+	mobInteger(&c, "CannotEnterHiveTicks", &mem.StayOut, mobDefaultZero)
+	mobInteger(&c, "CropsGrownSincePollination", &mem.CropsGrown, mobDefaultZero)
+	if c.load {
+		m.SetBeeState(stung, nectar)
+		m.SetBeeMemory(mem)
+	}
+}
+
+func (c *mobCodec) arrayPos(key string, p **[3]int32) {
+	c.pos(key, func() (x, y, z int32, ok bool) {
+		if *p == nil {
+			return 0, 0, 0, false
+		}
+		return (*p)[0], (*p)[1], (*p)[2], true
+	}, func(x, y, z int32) { *p = &[3]int32{x, y, z} })
+}
+
+func (m *Mob) angerFields(c mobCodec, now int64) {
+	ticks, target, hasTarget := m.Anger()
+	endTime := int64(-1)
+	if ticks > 0 {
+		endTime = now + int64(ticks)
+	} else if m.anger.neverAngered {
+		endTime = 0
+	}
+	ticks, never := 0, false
+	c.field("anger_end_time", nbt.Long(endTime), func(t nbt.Tag) {
+		if end, ok := t.(nbt.Long); ok {
+			ticks, never = int(max(int64(end)-now, 0)), end == 0
+		} else if legacy, ok := nbt.IntField(c.tag, "AngerTime"); ok {
+			ticks = int(legacy)
+		}
+	})
+	c.field("angry_at", c.uuidTag(hasTarget, target), func(t nbt.Tag) { target, hasTarget = nbt.UUIDElement(t) })
+	if c.load {
+		m.SetAnger(ticks, target, hasTarget)
+		m.anger.neverAngered = never
+	}
 }

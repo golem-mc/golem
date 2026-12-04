@@ -1,85 +1,64 @@
 package registry
 
-// The vanilla block and entity loot tables as Go data, generated into
-// loot_gen.go by tools/gen loot; the engine that rolls them is in
-// internal/server/rules.
-//
-// The data is inert because registry has no game logic. Item entries carry
-// typed IDs and tags are expanded when the tables load.
-
 import (
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/nbt"
 )
 
-// LootTable is one loot table: its pools in order, and the functions every
-// stack they produce passes through after the pools' own.
+// LootTable is one loot table: its pools in order, and the functions every stack they produce passes through after the pools' own.
 type LootTable struct {
 	RandomSequence string
 	Pools          []LootPool
 	Functions      []LootFunction
 }
 
-// LootPool is one roll of a table: its entries, its conditions, and the
-// functions every stack passes through after the entry's own.
+// LootPool is one roll of a table: its entries, its conditions, and the functions every stack passes through after the entry's own.
 type LootPool struct {
 	Rolls      LootNumber
-	BonusRolls LootNumber // the zero value is none, which rolls nothing extra
+	BonusRolls LootNumber
 	Entries    []LootEntry
 	Conditions []LootCondition
 	Functions  []LootFunction
 }
 
-// LootNumber is a context int or float provider. Whether a node reads as an
-// int or a float is decided by the field that holds it; the generated tables
-// use only the constant, uniform, binomial and sum.
+// LootNumber is a context int or float provider.
 type LootNumber interface {
 	isLootNumber()
 }
 
-// LootConstant is a fixed number, the float the data pack wrote, floored
-// where an integer is wanted.
-// vanilla: ConstantValue.getInt
+// LootConstant is a fixed number, the float the data pack wrote, floored where an integer is wanted.
 type LootConstant struct {
 	Value float64
 }
 
-// LootUniform rolls between two bounds; for an integer both are floored and
-// the roll is inclusive at both ends, so 0 to 2 is 0, 1 or 2.
-// vanilla: UniformGenerator.getInt
+// LootUniform rolls between two bounds; for an integer both are floored and the roll is inclusive at both ends, so 0 to 2 is 0, 1 or 2.
 type LootUniform struct {
 	Min, Max LootNumber
 }
 
-// LootBinomial is a number provider that counts the successes of n rolls
-// each succeeding with probability p.
+// LootBinomial is a number provider that counts the successes of n rolls each succeeding with probability p.
 type LootBinomial struct {
 	N, P LootNumber
 }
 
 // LootSum is add: an exact int sum, or a float32 sum.
-// vanilla: ints.AddProvider, floats.AddProvider
 type LootSum struct {
 	Summands []LootNumber
 }
 
-// LootUnary is one of abs, negate, ceil, floor, round, truncate, sqrt, sin
-// and cos, named by Op.
+// LootUnary is one of abs, negate, ceil, floor, round, truncate, sqrt, sin and cos, named by Op.
 type LootUnary struct {
 	Op    string
 	Input LootNumber
 }
 
-// LootBinary is one of sub, div, floor_div, floor_mod, mod and pow, named by
-// Op; pow's Left is the base and Right the exponent.
+// LootBinary is one of sub, div, floor_div, floor_mod, mod and pow, named by Op; pow's Left is the base and Right the exponent.
 type LootBinary struct {
 	Op          string
 	Left, Right LootNumber
 }
 
-// LootAggregate is one of mul, max, min, avg and length over its inputs,
-// named by Op.
-// vanilla: AggregateProvider
+// LootAggregate is one of mul, max, min, avg and length over its inputs, named by Op.
 type LootAggregate struct {
 	Op     string
 	Inputs []LootNumber
@@ -96,15 +75,13 @@ type LootWeightedList struct {
 	Weights []int64
 }
 
-// LootConditional is OnTrue where the condition holds, else OnFalse (nil is
-// zero).
+// LootConditional is OnTrue where the condition holds, else OnFalse (nil is zero).
 type LootConditional struct {
 	Condition       LootCondition
 	OnTrue, OnFalse LootNumber
 }
 
-// LootDispatcher is the value of the first case whose condition holds, else
-// Default (nil is zero).
+// LootDispatcher is the value of the first case whose condition holds, else Default (nil is zero).
 type LootDispatcher struct {
 	Cases   []LootDispatchCase
 	Default LootNumber
@@ -116,8 +93,7 @@ type LootDispatchCase struct {
 	Value     LootNumber
 }
 
-// LootScore is a scoreboard value: Target names a context entity, or is the
-// holder's own name when Fixed. A missing score reads Fallback (nil is zero).
+// LootScore is a scoreboard value: Target names a context entity, or is the holder's own name when Fixed.
 type LootScore struct {
 	Target    string
 	Fixed     bool
@@ -125,8 +101,7 @@ type LootScore struct {
 	Fallback  LootNumber
 }
 
-// LootStorage is the single number Path (raw NBT path text) selects in a
-// command storage, else Fallback (nil is zero).
+// LootStorage is the single number Path (raw NBT path text) selects in a command storage, else Fallback (nil is zero).
 type LootStorage struct {
 	Storage, Path string
 	Fallback      LootNumber
@@ -137,14 +112,12 @@ type LootEnvAttribute struct {
 	Attribute string
 }
 
-// LootEnchantmentLevel is a level-based value read at the context's
-// enchantment level.
+// LootEnchantmentLevel is a level-based value read at the context's enchantment level.
 type LootEnchantmentLevel struct {
 	Amount *EnchLevelValue
 }
 
-// LootProviderRef is the context_int_provider (or, when Float,
-// context_float_provider) registry entry Name, decoded when evaluated.
+// LootProviderRef is the context_int_provider (or, when Float, context_float_provider) registry entry Name, decoded when evaluated.
 type LootProviderRef struct {
 	Name  string
 	Float bool
@@ -167,18 +140,16 @@ func (LootEnvAttribute) isLootNumber()     {}
 func (LootEnchantmentLevel) isLootNumber() {}
 func (LootProviderRef) isLootNumber()      {}
 
-// LootEntry is one choice a pool can make: an item, one of the composite
-// shapes, an empty space, a reference to another table, or a tag of items.
+// LootEntry is one choice a pool can make: an item, one of the composite shapes, an empty space, a reference to another table, or a tag of items.
 type LootEntry interface {
 	isLootEntry()
 }
 
-// LootItemEntry is an entry that produces one stack of its item, count one
-// before its functions ran.
+// LootItemEntry is an entry that produces one stack of its item, count one before its functions ran.
 type LootItemEntry struct {
 	Item       Item
 	Weight     int32
-	Quality    int32 // the weight added per point of the roll's luck
+	Quality    int32
 	Conditions []LootCondition
 	Functions  []LootFunction
 }
@@ -187,21 +158,21 @@ type LootItemEntry struct {
 type LootAlternatives struct {
 	Children   []LootEntry
 	Conditions []LootCondition
-	Functions  []LootFunction // applied to every stack a child produces
+	Functions  []LootFunction
 }
 
 // LootGroup is every child, each its own candidate of the roll, in order.
 type LootGroup struct {
 	Children   []LootEntry
 	Conditions []LootCondition
-	Functions  []LootFunction // applied to every stack a child produces
+	Functions  []LootFunction
 }
 
 // LootSequence collects candidates in order until a child fails.
 type LootSequence struct {
 	Children   []LootEntry
 	Conditions []LootCondition
-	Functions  []LootFunction // applied to every stack a child produces
+	Functions  []LootFunction
 }
 
 // LootEmpty is an entry that produces nothing but can still take the roll.
@@ -211,8 +182,7 @@ type LootEmpty struct {
 	Conditions []LootCondition
 }
 
-// LootReference is an entry that rolls another table whole, into this
-// roll's output.
+// LootReference is an entry that rolls another table whole, into this roll's output.
 type LootReference struct {
 	Table string
 	// Inline is a nested table written out in the entry; Table is empty.
@@ -223,8 +193,7 @@ type LootReference struct {
 	Functions  []LootFunction
 }
 
-// LootTag is an item tag expanded by the generator: expanded, each item is
-// its own candidate; whole, every item drops at once.
+// LootTag is an item tag expanded by the generator: expanded, each item is its own candidate; whole, every item drops at once.
 type LootTag struct {
 	Items      []Item
 	Expand     bool
@@ -234,9 +203,7 @@ type LootTag struct {
 	Functions  []LootFunction
 }
 
-// LootDynamic is an entry whose stacks the looted thing supplies at roll
-// time (a decorated pot's sherds); it yields nothing unless the context
-// carries the drop.
+// LootDynamic is an entry whose stacks the looted thing supplies at roll time (a decorated pot's sherds); it yields nothing unless the context carries the drop.
 type LootDynamic struct {
 	Name       string
 	Weight     int32
@@ -244,9 +211,7 @@ type LootDynamic struct {
 	Conditions []LootCondition
 }
 
-// LootSlots is an entry that yields a copy of every stack its slot source
-// finds in the roll's context.
-// vanilla: SlotLoot
+// LootSlots is an entry that yields a copy of every stack its slot source finds in the roll's context.
 type LootSlots struct {
 	Source     SlotSource
 	Weight     int32
@@ -265,77 +230,56 @@ func (LootReference) isLootEntry()    {}
 func (LootTag) isLootEntry()          {}
 func (LootDynamic) isLootEntry()      {}
 
-// LootCondition gates a pool, entry or function on the roll's context. Only
-// the kinds this version's tables use exist; another stops the generator.
+// LootCondition gates a pool, entry or function on the roll's context.
 type LootCondition interface {
 	isLootCondition()
 }
 
-// LootMatchTool requires the tool in play (the breaking item or the killing
-// weapon) to match an item predicate.
+// LootMatchTool requires the tool in play (the breaking item or the killing weapon) to match an item predicate.
 type LootMatchTool struct {
 	Predicate LootItemPredicate
 }
 
-// LootSurvivesExplosion passes outside an explosion, or with one chance in
-// the blast radius.
+// LootSurvivesExplosion passes outside an explosion, or with one chance in the blast radius.
 type LootSurvivesExplosion struct{}
 
-// LootRandomChance is the condition that a chance, a context float
-// provider, came up.
+// LootRandomChance is the condition that a chance, a context float provider, came up.
 type LootRandomChance struct {
 	Chance LootNumber
 }
 
-// LootEnchantedChance passes on a chance that climbs linearly with an
-// enchantment's level on the killer's weapon (looting's rare drops).
+// LootEnchantedChance passes on a chance that climbs linearly with an enchantment's level on the killer's weapon (looting's rare drops).
 type LootEnchantedChance struct {
 	Enchantment string
 	Unenchanted float64
 	Base        float64
 	PerLevel    float64
-	// Chance, when set, is the enchanted chance as any level-based value
-	// and replaces Base and PerLevel, which carry the linear form.
+	// Chance, when set, is the enchanted chance as any level-based value and replaces Base and PerLevel, which carry the linear form.
 	Chance *EnchLevelValue
 }
 
-// LootTableBonus passes on a chance indexed by a tool enchantment's level
-// (fortune on leaves' saplings and gravel's flint).
+// LootTableBonus passes on a chance indexed by a tool enchantment's level (fortune on leaves' saplings and gravel's flint).
 type LootTableBonus struct {
 	Enchantment string
 	Chances     []float64
 }
 
-// LootKilledByPlayer is the condition that a player's kill is what this
-// death was.
+// LootKilledByPlayer is the condition that a player's kill is what this death was.
 type LootKilledByPlayer struct{}
 
-// LootBlockState is the condition that the block in play is a given block
-// in one of the states named - the ripeness of a crop, the crack of a pot.
+// LootBlockState is the condition that the block in play is a given block in one of the states named - the ripeness of a crop, the crack of a pot.
 type LootBlockState struct {
 	Block      string
 	Properties []LootStateProperty
 }
 
-// LootMatchBlock requires the block state in play to be one of the blocks
-// named, with every property equal; a roll with no block in play fails.
-// Blocks nil means any block; an empty non-nil Blocks matches none.
-// vanilla: MatchBlock
+// LootMatchBlock requires the block state in play to be one of the blocks named, with every property equal; a roll with no block in play fails.
 type LootMatchBlock struct {
 	Blocks     []string
 	Properties []LootStateProperty
 }
 
-// LootLocationCheck requires the block at an offset to be a given block in
-// one of the named states, and its biome to be one of the named (the tall
-// grass halves check each other, the mineshaft disc its cave); a part the
-// table left empty asks after nothing. Block is a block name, or "#" and a
-// block tag's name.
-//
-// The rest of vanilla's LocationPredicate is each part present asked after:
-// Position (x, y, z on the double position), Dimension, Structures (a piece
-// of one), Smokey, Light (the raw brightness at the block), Fluid, CanSeeSky
-// and BlockNBT (the block entity's saved data, with or without Block).
+// LootLocationCheck requires the block at an offset to be a given block in one of the named states, and its biome to be one of the named (the tall grass halves check each other, the mineshaft disc its cave); a part the table left empty asks after nothing.
 type LootLocationCheck struct {
 	Block                     string
 	Properties                []LootStateProperty
@@ -353,24 +297,19 @@ type LootLocationCheck struct {
 	BlockNBT   nbt.CompoundTag
 }
 
-// LootFluidCheck is a FluidPredicate: Fluids are the fluid names accepted
-// (nil any) and Properties the exact fluid state properties required.
-// vanilla: FluidPredicate
+// LootFluidCheck is a FluidPredicate: Fluids are the fluid names accepted (nil any) and Properties the exact fluid state properties required.
 type LootFluidCheck struct {
 	Fluids     []string
 	Properties []LootStateProperty
 }
 
-// LootEntityProperties requires a context entity (the dying body, the
-// attacker) to match an entity predicate.
+// LootEntityProperties requires a context entity (the dying body, the attacker) to match an entity predicate.
 type LootEntityProperties struct {
 	Entity    string
 	Predicate LootEntityPredicate
 }
 
-// LootDamageSource requires the killer to be of the named type (and, with
-// FrogVariant, a frog of that variant), or the damage type to be one type or
-// in a tag.
+// LootDamageSource requires the killer to be of the named type (and, with FrogVariant, a frog of that variant), or the damage type to be one type or in a tag.
 type LootDamageSource struct {
 	SourceType  string
 	FrogVariant string
@@ -380,15 +319,13 @@ type LootDamageSource struct {
 	DirectType string
 	// Tags are the TagPredicate terms; each must hold.
 	Tags []LootDamageTag
-	// Direct and Source test the entity that carried the blow and the one
-	// that caused it; a missing entity fails.
+	// Direct and Source test the entity that carried the blow and the one that caused it; a missing entity fails.
 	Direct, Source *LootEntityPredicate
 	// IsDirect asks whether the two are the same entity.
 	IsDirect *bool
 }
 
-// LootDamageTag is one damage-type tag term: the damage type is in Set
-// exactly when Expected.
+// LootDamageTag is one damage-type tag term: the damage type is in Set exactly when Expected.
 type LootDamageTag struct {
 	Set      *DamageTypeSet
 	Expected bool
@@ -409,25 +346,19 @@ type LootAllOf struct {
 	Terms []LootCondition
 }
 
-// LootTimeCheck requires a clock's total ticks, modulo Period when it is
-// not zero, to be in Value.
-// vanilla: TimeCheck
+// LootTimeCheck requires a clock's total ticks, modulo Period when it is not zero, to be in Value.
 type LootTimeCheck struct {
 	Clock  string
 	Period int64
 	Value  LootRange
 }
 
-// LootWeatherCheck requires the level's rain and thunder to be as named; a
-// nil flag asks after nothing.
-// vanilla: WeatherCheck
+// LootWeatherCheck requires the level's rain and thunder to be as named; a nil flag asks after nothing.
 type LootWeatherCheck struct {
 	Raining, Thundering *bool
 }
 
-// LootEntityScores requires a context entity to hold a score in every named
-// objective, each in its range.
-// vanilla: EntityHasScoreCondition
+// LootEntityScores requires a context entity to hold a score in every named objective, each in its range.
 type LootEntityScores struct {
 	Entity string
 	Scores []LootScoreRange
@@ -439,33 +370,25 @@ type LootScoreRange struct {
 	Range     LootRange
 }
 
-// LootEnchantmentActive requires the roll to be an enchantment effect's
-// whose active flag equals Active.
-// vanilla: EnchantmentActiveCheck
+// LootEnchantmentActive requires the roll to be an enchantment effect's whose active flag equals Active.
 type LootEnchantmentActive struct {
 	Active bool
 }
 
-// LootEnvironmentCheck requires a float-convertible environment attribute,
-// read at the roll's origin, to equal Value.
-// vanilla: EnvironmentAttributeCheck
+// LootEnvironmentCheck requires a float-convertible environment attribute, read at the roll's origin, to equal Value.
 type LootEnvironmentCheck struct {
 	Attribute string
 	Value     float32
 }
 
-// LootValueCheck requires a number to be in a range: Float reads both as
-// floats (float_value_check), otherwise as integers (int_value_check).
-// vanilla: IntValueCheck, FloatValueCheck
+// LootValueCheck requires a number to be in a range: Float reads both as floats (float_value_check), otherwise as integers (int_value_check).
 type LootValueCheck struct {
 	Value LootNumber
 	Range LootRange
 	Float bool
 }
 
-// LootRange is an IntRangePredicate or FloatRangePredicate: Exact, when
-// set, is a point the input must equal; otherwise the input lies between
-// Min and Max, a nil end being open.
+// LootRange is an IntRangePredicate or FloatRangePredicate: Exact, when set, is a point the input must equal; otherwise the input lies between Min and Max, a nil end being open.
 type LootRange struct {
 	Exact, Min, Max LootNumber
 }
@@ -493,106 +416,83 @@ func (LootInverted) isLootCondition()          {}
 func (LootAnyOf) isLootCondition()             {}
 func (LootAllOf) isLootCondition()             {}
 
-// LootStateProperty is one exact property match: the block state's value
-// for the property has to be this.
+// LootStateProperty is one exact property match: the block state's value for the property has to be this.
 type LootStateProperty struct {
 	Key, Value string
 }
 
-// LootItemPredicate matches items, enchantments and dyed colour presence, and
-// with Full any other part of an item predicate.
+// LootItemPredicate matches items, enchantments and dyed colour presence, and with Full any other part of an item predicate.
 type LootItemPredicate struct {
-	Items              []string // empty: any item
+	Items              []string
 	Enchantments       []LootEnchantments
 	StoredEnchantments []LootEnchantments
 	HasDyedColor       bool
 	HasMapID           bool
-	// Full is the whole item predicate, set when it asks for more than the
-	// fields above (count, components, other component predicates); it is
-	// tested on the stack itself in addition to them.
+	// Full is the whole item predicate, set when it asks for more than the fields above (count, components, other component predicates); it is tested on the stack itself in addition to them.
 	Full *ItemPredicate
 }
 
-// LootEnchantments requires one enchantment (named, from a tag, or any)
-// within a level range; a zero bound is no bound, as levels start at 1.
+// LootEnchantments requires one enchantment (named, from a tag, or any) within a level range; a zero bound is no bound, as levels start at 1.
 type LootEnchantments struct {
 	Enchantments []string
 	Min, Max     int32
 }
 
-// LootEntityPredicate holds only facts a simulated mob death can answer;
-// any other field stops the generator.
+// LootEntityPredicate holds only facts a simulated mob death can answer; any other field stops the generator.
 type LootEntityPredicate struct {
-	Type        string   // the entity type itself, exact
-	Types       []string // the entity type, one of a tag's members
+	Type        string
+	Types       []string
 	OnFire      *bool
 	Baby        *bool
-	Vehicle     string // the type of the body it rides, when asked
-	SheepColour string // the colour component of a sheep, when asked
-	Sheared     *bool  // whether a sheep has lost its fleece
-	Captain     *bool  // whether a raider is its wave's captain
-	HasRaid     *bool  // whether a raider belongs to or stands near a raid
+	Vehicle     string
+	SheepColour string
+	Sheared     *bool
+	Captain     *bool
+	HasRaid     *bool
 	Mainhand    *LootItemPredicate
-	// Mooshroom is the mooshroom/variant component of a mooshroom, when
-	// asked.
+	// Mooshroom is the mooshroom/variant component of a mooshroom, when asked.
 	Mooshroom string
 	// ChickenVariant is the chicken/variant component, when asked.
 	ChickenVariant string
-	// CubeSizeMin and CubeSizeMax bound a slime's or magma cube's size, nil
-	// for an end the table left open.
+	// CubeSizeMin and CubeSizeMax bound a slime's or magma cube's size, nil for an end the table left open.
 	CubeSizeMin, CubeSizeMax *float64
 
 	// The other flags of EntityFlagsPredicate, nil where not asked.
 	OnGround, Sneaking, Sprinting, Swimming, Flying, InWater, FallFlying *bool
-	// Head, Chest, Legs, Feet, Body and Offhand are the other equipment
-	// stacks asked about.
+	// Head, Chest, Legs, Feet, Body and Offhand are the other equipment stacks asked about.
 	Head, Chest, Legs, Feet, Body, Offhand *LootItemPredicate
-	// Effects maps an effect name to what the active instance must be;
-	// every one listed must be active.
+	// Effects maps an effect name to what the active instance must be; every one listed must be active.
 	Effects map[string]LootEffectPredicate
 	// NBT is the compound the entity's saved data must contain.
 	NBT nbt.CompoundTag
 	// Team is the team the entity must belong to, when HasTeam.
 	Team    string
 	HasTeam bool
-	// TagsAny, TagsAll and TagsNone are the scoreboard tags tests; nil
-	// where not asked.
+	// TagsAny, TagsAll and TagsNone are the scoreboard tags tests; nil where not asked.
 	TagsAny, TagsAll, TagsNone []string
 	HasTags                    bool
 	// Period asks tickCount % Period == 0; zero for no test.
 	Period int32
-	// VehiclePredicate, Passenger and Targeted are nested predicates tested
-	// against the ridden body, any passenger and the mob's target.
+	// VehiclePredicate, Passenger and Targeted are nested predicates tested against the ridden body, any passenger and the mob's target.
 	VehiclePredicate, Passenger, Targeted *LootEntityPredicate
-	// Player, Lightning and FishingHook are the type-specific predicates;
-	// each is nil where the table has none, and a present one fails for any
-	// other kind of body.
+	// Player, Lightning and FishingHook are the type-specific predicates; each is nil where the table has none, and a present one fails for any other kind of body.
 	Player      *LootPlayerPredicate
 	Lightning   *LootLightningPredicate
 	FishingHook *LootFishingHookPredicate
-	// Components maps an entity component's name to the value it must hold
-	// exactly; every one listed must be held.
-	// vanilla: EntityExactDataComponentsPredicate
+	// Components maps an entity component's name to the value it must hold exactly; every one listed must be held.
 	Components map[string]string
-	// TagComponents maps a LootEntityTagComponents name to the value its
-	// saved field must equal.
+	// TagComponents maps a LootEntityTagComponents name to the value its saved field must equal.
 	TagComponents map[string]nbt.Tag
 	// ComponentTests are the entity's partial component predicates.
-	// vanilla: EntityPartialComponentsPredicate
 	ComponentTests []LootComponentTest
-	// Location, SteppingOn and MovementAffectedBy test the block at the
-	// entity's position, below it and under its movement; Distance the offset
-	// from the roll's origin; Movement its known movement; Slots the stacks
-	// in named slot ranges. Nil (or empty) where not asked.
+	// Location, SteppingOn and MovementAffectedBy test the block at the entity's position, below it and under its movement; Distance the offset from the roll's origin; Movement its known movement; Slots the stacks in named slot ranges.
 	Location, SteppingOn, MovementAffectedBy *LootLocationCheck
 	Distance                                 *AdvancementDistance
 	Movement                                 *LootMovement
 	Slots                                    []LootSlotPredicate
 }
 
-// LootEntityComponents are the components an entity holds and an exact
-// components predicate can name, all with a string value.
-// vanilla: Entity.get, the applyImplicitComponent overrides
+// LootEntityComponents are the components an entity holds and an exact components predicate can name, all with a string value.
 var LootEntityComponents = [...]string{
 	"minecraft:wolf/variant", "minecraft:wolf/sound_variant", "minecraft:wolf/collar",
 	"minecraft:cat/variant", "minecraft:cat/sound_variant", "minecraft:cat/collar",
@@ -605,16 +505,12 @@ var LootEntityComponents = [...]string{
 	"minecraft:tropical_fish/pattern_color",
 }
 
-// LootTagComponent is an entity component read from the entity's saved
-// compound: the field Path under one of Types (nil for every kind of entity).
+// LootTagComponent is an entity component read from the entity's saved compound: the field Path under one of Types (nil for every kind of entity).
 type LootTagComponent struct {
 	Types []string
 	Path  []string
 }
 
-// projectileTypes are the kinds extending Projectile, the only ones that
-// hold can_break.
-// vanilla: Projectile.applyImplicitComponent
 var projectileTypes = []string{
 	"minecraft:arrow", "minecraft:spectral_arrow", "minecraft:trident", "minecraft:fishing_bobber",
 	"minecraft:fireball", "minecraft:small_fireball", "minecraft:dragon_fireball", "minecraft:wither_skull",
@@ -623,9 +519,7 @@ var projectileTypes = []string{
 	"minecraft:shulker_bullet", "minecraft:llama_spit", "minecraft:firework_rocket",
 }
 
-// LootEntityTagComponents are the components held by every entity or one
-// non-mob kind, by name; their values are tags, not strings.
-// vanilla: Entity.get, Painting.get, Cushion.get, AreaEffectCloud.get, Mannequin.get, SulfurCube.get, Projectile.applyImplicitComponent
+// LootEntityTagComponents are the components held by every entity or one non-mob kind, by name; their values are tags, not strings.
 var LootEntityTagComponents = map[string]LootTagComponent{
 	"minecraft:custom_name":           {Path: []string{"CustomName"}},
 	"minecraft:custom_data":           {Path: []string{"data"}},
@@ -638,23 +532,17 @@ var LootEntityTagComponents = map[string]LootTagComponent{
 	"minecraft:can_break":             {Types: projectileTypes, Path: []string{"can_break"}},
 }
 
-// LootComponentTest is one partial component predicate of an entity: the
-// villager/variant types one of which the entity must have, the potions one
-// of which its potion_contents must hold, or the compound its custom_data
-// must contain. Any other predicate type reads a component no entity holds,
-// so Never is set and the test fails.
+// LootComponentTest is one partial component predicate of an entity: the villager/variant types one of which the entity must have, the potions one of which its potion_contents must hold, or the compound its custom_data must contain.
 type LootComponentTest struct {
 	Never         bool
 	VillagerTypes []string
-	// Potion marks a potion_contents test; Potions then lists the allowed
-	// potions, nil for any.
+	// Potion marks a potion_contents test; Potions then lists the allowed potions, nil for any.
 	Potion     bool
 	Potions    []string
 	CustomData nbt.CompoundTag
 }
 
-// LootPlayerPredicate holds the fields of vanilla's PlayerPredicate; a
-// range's nil end is open.
+// LootPlayerPredicate holds the fields of vanilla's PlayerPredicate; a range's nil end is open.
 type LootPlayerPredicate struct {
 	LevelMin, LevelMax           *float64
 	FoodMin, FoodMax             *float64
@@ -677,8 +565,7 @@ type LootStatPredicate struct {
 	Min, Max   *float64
 }
 
-// LootAdvancementPredicate is a done test (Criteria nil) or a per-criterion
-// test.
+// LootAdvancementPredicate is a done test (Criteria nil) or a per-criterion test.
 type LootAdvancementPredicate struct {
 	Done     bool
 	Criteria map[string]bool
@@ -695,8 +582,7 @@ type LootLightningPredicate struct {
 	Struck             *LootEntityPredicate
 }
 
-// LootFishingHookPredicate is vanilla's FishingHookPredicate; a nil
-// InOpenWater matches any hook.
+// LootFishingHookPredicate is vanilla's FishingHookPredicate; a nil InOpenWater matches any hook.
 type LootFishingHookPredicate struct {
 	InOpenWater *bool
 }
@@ -704,69 +590,58 @@ type LootFishingHookPredicate struct {
 // LootMovement is a MovementPredicate.
 type LootMovement struct{ X, Y, Z, Speed, HorizontalSpeed, VerticalSpeed, FallDistance AdvancementRange }
 
-// LootSlotPredicate is one entry of an EntitySlotsPredicate: a slot range's
-// name (as /item names it) and the item some slot in it must hold.
+// LootSlotPredicate is one entry of an EntitySlotsPredicate: a slot range's name (as /item names it) and the item some slot in it must hold.
 type LootSlotPredicate struct {
 	Slots string
 	Item  LootItemPredicate
 }
 
-// HasFlagTests reports whether the predicate asks after any flag of
-// EntityFlagsPredicate besides OnFire and Baby.
+// HasFlagTests reports whether the predicate asks after any flag of EntityFlagsPredicate besides OnFire and Baby.
 func (p LootEntityPredicate) HasFlagTests() bool {
 	return p.OnGround != nil || p.Sneaking != nil || p.Sprinting != nil || p.Swimming != nil ||
 		p.Flying != nil || p.InWater != nil || p.FallFlying != nil
 }
 
-// LootEffectPredicate is one entry of an effects predicate: ranges with a
-// nil end open, and booleans nil where not asked.
-// vanilla: MobEffectsPredicate.MobEffectInstancePredicate
+// LootEffectPredicate is one entry of an effects predicate: ranges with a nil end open, and booleans nil where not asked.
 type LootEffectPredicate struct {
 	AmplifierMin, AmplifierMax *float64
 	DurationMin, DurationMax   *float64
 	Ambient, Visible           *bool
 }
 
-// LootFunction is one function of an entry or a pool: a change to a stack
-// the roll produced, made after the entry's own and before the pool's.
+// LootFunction is one function of an entry or a pool: a change to a stack the roll produced, made after the entry's own and before the pool's.
 type LootFunction interface {
 	isLootFunction()
 }
 
-// LootSetCount sets a stack's count from a number provider, or adds to it
-// when Add is set.
+// LootSetCount sets a stack's count from a number provider, or adds to it when Add is set.
 type LootSetCount struct {
 	Count      LootNumber
 	Add        bool
 	Conditions []LootCondition
 }
 
-// LootApplyBonus multiplies a stack's count out by a fortune-style bonus
-// formula rolled against the tool's level of one enchantment.
+// LootApplyBonus multiplies a stack's count out by a fortune-style bonus formula rolled against the tool's level of one enchantment.
 type LootApplyBonus struct {
 	Enchantment string
 	Formula     LootBonusFormula
 	Conditions  []LootCondition
 }
 
-// LootBonusFormula is one of the count bonuses: ore_drops,
-// uniform_bonus_count or binomial_with_bonus_count.
+// LootBonusFormula is one of the count bonuses: ore_drops, uniform_bonus_count or binomial_with_bonus_count.
 type LootBonusFormula interface {
 	isLootBonusFormula()
 }
 
-// LootOreDrops is the ore formula: the count times one more than a bonus
-// that is zero with a chance of one in (level+1), else one to level.
+// LootOreDrops is the ore formula: the count times one more than a bonus that is zero with a chance of one in (level+1), else one to level.
 type LootOreDrops struct{}
 
-// LootUniformBonus is the uniform formula: the count plus a roll between
-// nothing and the level times the multiplier, both ends inclusive.
+// LootUniformBonus is the uniform formula: the count plus a roll between nothing and the level times the multiplier, both ends inclusive.
 type LootUniformBonus struct {
 	Multiplier int32
 }
 
-// LootBinomialBonus is the binomial formula: level plus the extra rounds
-// of a coin that lands with the probability given, each adding one.
+// LootBinomialBonus is the binomial formula: level plus the extra rounds of a coin that lands with the probability given, each adding one.
 type LootBinomialBonus struct {
 	Extra       int32
 	Probability float64
@@ -776,58 +651,48 @@ func (LootOreDrops) isLootBonusFormula()      {}
 func (LootUniformBonus) isLootBonusFormula()  {}
 func (LootBinomialBonus) isLootBonusFormula() {}
 
-// LootExplosionDecay is the function that rolls each item of a stack
-// against the blast's survival, one chance in the radius each.
+// LootExplosionDecay is the function that rolls each item of a stack against the blast's survival, one chance in the radius each.
 type LootExplosionDecay struct {
 	Conditions []LootCondition
 }
 
-// LootLimitCount clamps a stack's count into a range whose bounds are
-// context int providers; a nil bound is open.
+// LootLimitCount clamps a stack's count into a range whose bounds are context int providers; a nil bound is open.
 type LootLimitCount struct {
 	Min, Max   LootNumber
 	Conditions []LootCondition
 }
 
-// LootEnchantedCount grows a stack by the level of one enchantment on the
-// killer's weapon times a number provider - the looting of a mob's drops.
+// LootEnchantedCount grows a stack by the level of one enchantment on the killer's weapon times a number provider - the looting of a mob's drops.
 type LootEnchantedCount struct {
 	Enchantment string
 	Count       LootNumber
-	Limit       int32 // zero: no limit
+	Limit       int32
 	Conditions  []LootCondition
 }
 
-// LootFurnaceSmelt turns a stack into what smelting it would give - the
-// cooked meat of a mob that died burning.
+// LootFurnaceSmelt turns a stack into what smelting it would give - the cooked meat of a mob that died burning.
 type LootFurnaceSmelt struct {
-	UseInputCount bool // multiply the result count by the input count
+	UseInputCount bool
 	Conditions    []LootCondition
 }
 
-// LootCopyComponents copies components off the roll's block entity (a
-// chest's name, a shulker box's contents and lock, a pot's decorations), the
-// tool, or a context entity.
+// LootCopyComponents copies components off the roll's block entity (a chest's name, a shulker box's contents and lock, a pot's decorations), the tool, or a context entity.
 type LootCopyComponents struct {
-	// Source is the context parameter's name: block_entity (also the empty
-	// default), tool, this, attacker, direct_attacker, attacking_player,
-	// target_entity or interacting_entity.
+	// Source is the context parameter's name: block_entity (also the empty default), tool, this, attacker, direct_attacker, attacking_player, target_entity or interacting_entity.
 	Source     string
 	Include    []string
 	Exclude    []string
 	Conditions []LootCondition
 }
 
-// LootCopyState copies block state properties into minecraft:block_state (a
-// silk-touched hive's honey level, a statue's pose).
+// LootCopyState copies block state properties into minecraft:block_state (a silk-touched hive's honey level, a statue's pose).
 type LootCopyState struct {
 	Block      string
 	Properties []string
 	Conditions []LootCondition
 }
 
-// LootSetPotion sets a stack's potion contents to the potion named - the
-// stray's tipped arrow, the bogged's poisoned one.
+// LootSetPotion sets a stack's potion contents to the potion named - the stray's tipped arrow, the bogged's poisoned one.
 type LootSetPotion struct {
 	Potion     string
 	Conditions []LootCondition
@@ -845,58 +710,47 @@ type LootSetRandomDyes struct {
 	Conditions []LootCondition
 }
 
-// LootSetOminousBottleAmplifier sets an ominous bottle's amplifier, clamped
-// to 0..4.
+// LootSetOminousBottleAmplifier sets an ominous bottle's amplifier, clamped to 0..4.
 type LootSetOminousBottleAmplifier struct {
 	Amplifier  LootNumber
 	Conditions []LootCondition
 }
 
-// LootSetStewEffect adds one effect of the listed to a suspicious stew, its
-// seconds twentyfold in ticks unless the effect is instantaneous.
-// vanilla: SetStewEffectFunction
+// LootSetStewEffect adds one effect of the listed to a suspicious stew, its seconds twentyfold in ticks unless the effect is instantaneous.
 type LootSetStewEffect struct {
 	Effects    []LootStewEffect
 	Conditions []LootCondition
 }
 
-// LootStewEffect is one candidate effect of a stew, its duration given in
-// seconds.
+// LootStewEffect is one candidate effect of a stew, its duration given in seconds.
 type LootStewEffect struct {
 	Effect   string
 	Duration LootNumber
 }
 
-// LootSetInstrument sets a goat horn's instrument to one of the options, the
-// names a tag resolved to at generation time.
-// vanilla: SetInstrumentFunction
+// LootSetInstrument sets a goat horn's instrument to one of the options, the names a tag resolved to at generation time.
 type LootSetInstrument struct {
 	Options    []string
 	Conditions []LootCondition
 }
 
-// LootSetDamage sets a damageable stack's wear from a fraction of its
-// durability left, or adds to that fraction when Add is set.
+// LootSetDamage sets a damageable stack's wear from a fraction of its durability left, or adds to that fraction when Add is set.
 type LootSetDamage struct {
 	Damage     LootNumber
 	Add        bool
 	Conditions []LootCondition
 }
 
-// LootSetName sets a stack's custom name, or its minecraft:item_name when
-// ItemName is set.
+// LootSetName sets a stack's custom name, or its minecraft:item_name when ItemName is set.
 type LootSetName struct {
 	Name     protocol.Text
 	ItemName bool
-	// Entity names the context entity the name's selectors resolve against
-	// (this, attacker, ...); empty leaves them for the client.
+	// Entity names the context entity the name's selectors resolve against (this, attacker, ...); empty leaves them for the client.
 	Entity     string
 	Conditions []LootCondition
 }
 
-// LootListOperation is a ListOperation: Mode is replace_all, replace_section,
-// insert or append; Offset and Size (-1 for absent) are the section's.
-// vanilla: ListOperation
+// LootListOperation is a ListOperation: Mode is replace_all, replace_section, insert or append; Offset and Size (-1 for absent) are the section's.
 type LootListOperation struct {
 	Mode   string
 	Offset int
@@ -904,7 +758,6 @@ type LootListOperation struct {
 }
 
 // LootSetLore edits a stack's minecraft:lore by Mode.
-// vanilla: SetLoreFunction
 type LootSetLore struct {
 	Lines     []protocol.Text
 	Operation LootListOperation
@@ -914,24 +767,18 @@ type LootSetLore struct {
 }
 
 // LootSetCustomData merges Tag into a stack's minecraft:custom_data.
-// vanilla: SetCustomDataFunction
 type LootSetCustomData struct {
 	Tag        nbt.CompoundTag
 	Conditions []LootCondition
 }
 
-// LootToggleTooltips shows or hides data components in a stack's tooltip,
-// by component name.
-// vanilla: ToggleTooltips
+// LootToggleTooltips shows or hides data components in a stack's tooltip, by component name.
 type LootToggleTooltips struct {
 	Toggles    map[string]bool
 	Conditions []LootCondition
 }
 
-// LootCopyName copies the custom name of Source (this, attacker,
-// direct_attacker, attacking_player, target_entity, interacting_entity or
-// block_entity) onto the stack; only block_entity has a name here.
-// vanilla: CopyNameFunction
+// LootCopyName copies the custom name of Source (this, attacker, direct_attacker, attacking_player, target_entity, interacting_entity or block_entity) onto the stack; only block_entity has a name here.
 type LootCopyName struct {
 	Source     string
 	Conditions []LootCondition
@@ -943,22 +790,17 @@ type LootAttributeModifier struct {
 	Attribute string
 	Operation AttributeOperation
 	Amount    LootNumber
-	Slots     []int32 // EquipmentSlotGroup ids, one drawn at random
+	Slots     []int32
 }
 
-// LootSetAttributes adds modifiers to a stack's minecraft:attribute_modifiers,
-// or replaces them all.
-// vanilla: SetAttributesFunction
+// LootSetAttributes adds modifiers to a stack's minecraft:attribute_modifiers, or replaces them all.
 type LootSetAttributes struct {
 	Modifiers  []LootAttributeModifier
 	Replace    bool
 	Conditions []LootCondition
 }
 
-// LootExplorationMap turns an empty map into one leading to the nearest of
-// the Destination structures (a tag's members, resolved at generation time)
-// within SearchRadius chunks, marked with Decoration.
-// vanilla: ExplorationMapFunction
+// LootExplorationMap turns an empty map into one leading to the nearest of the Destination structures (a tag's members, resolved at generation time) within SearchRadius chunks, marked with Decoration.
 type LootExplorationMap struct {
 	Destination        []string
 	Decoration         string
@@ -968,17 +810,14 @@ type LootExplorationMap struct {
 	Conditions         []LootCondition
 }
 
-// LootSetEnchantments sets the level of each enchantment named, or adds to
-// it when Add is set; a plain book turns into an enchanted one.
+// LootSetEnchantments sets the level of each enchantment named, or adds to it when Add is set; a plain book turns into an enchanted one.
 type LootSetEnchantments struct {
 	Enchantments map[string]LootNumber
 	Add          bool
 	Conditions   []LootCondition
 }
 
-// LootEnchantRandomly adds one enchantment from Options (nil for all) at a
-// random level; OnlyCompatible keeps to what the item supports. A non-empty
-// OptionsTag replaces Options with the tag's members as loaded.
+// LootEnchantRandomly adds one enchantment from Options (nil for all) at a random level; OnlyCompatible keeps to what the item supports.
 type LootEnchantRandomly struct {
 	Options               []string
 	OptionsTag            string
@@ -987,9 +826,7 @@ type LootEnchantRandomly struct {
 	Conditions            []LootCondition
 }
 
-// LootEnchantWithLevels enchants as an enchanting table offer of the rolled
-// worth would, from Options (nil for all registered) or from OptionsTag's
-// members as loaded.
+// LootEnchantWithLevels enchants as an enchanting table offer of the rolled worth would, from Options (nil for all registered) or from OptionsTag's members as loaded.
 type LootEnchantWithLevels struct {
 	IncludeAdditionalCost bool
 	Levels                LootNumber
@@ -999,82 +836,65 @@ type LootEnchantWithLevels struct {
 }
 
 // LootFiltered applies one branch according to the result stack's predicate.
-// vanilla: FilteredFunction
 type LootFiltered struct {
 	Predicate      LootItemPredicate
 	OnPass, OnFail LootFunction
 	Conditions     []LootCondition
 }
 
-// LootSetItem turns a stack into another item, keeping its count and
-// components.
+// LootSetItem turns a stack into another item, keeping its count and components.
 type LootSetItem struct {
 	Item       string
 	Conditions []LootCondition
 }
 
-// LootSetComponents patches a stack's components: Set holds each set
-// component's SNBT value by its qualified name, Remove the names removed.
+// LootSetComponents patches a stack's components: Set holds each set component's SNBT value by its qualified name, Remove the names removed.
 type LootSetComponents struct {
 	Set        map[string]string
 	Remove     []string
 	Conditions []LootCondition
 }
 
-// LootNBTSource is the NBT a copy_custom_data reads: the context's entity
-// or block entity named by Target, or the command storage named by Storage.
-// vanilla: ContextNbtProvider, StorageNbtProvider
+// LootNBTSource is the NBT a copy_custom_data reads: the context's entity or block entity named by Target, or the command storage named by Storage.
 type LootNBTSource struct {
 	Target  string
 	Storage string
 }
 
-// LootCopyOp is one operation of copy_custom_data: the value at the Source
-// path of the source lands at the Target path of the stack's custom data
-// by Op (replace, append or merge).
+// LootCopyOp is one operation of copy_custom_data: the value at the Source path of the source lands at the Target path of the stack's custom data by Op (replace, append or merge).
 type LootCopyOp struct {
 	Source, Target, Op string
 }
 
-// LootCopyCustomData copies parts of an NBT source into the stack's
-// minecraft:custom_data.
+// LootCopyCustomData copies parts of an NBT source into the stack's minecraft:custom_data.
 type LootCopyCustomData struct {
 	Source     LootNBTSource
 	Ops        []LootCopyOp
 	Conditions []LootCondition
 }
 
-// LootSetContents replaces the items a stack holds in Component
-// (minecraft:container, bundle_contents or charged_projectiles) with what
-// Entries make.
+// LootSetContents replaces the items a stack holds in Component (minecraft:container, bundle_contents or charged_projectiles) with what Entries make.
 type LootSetContents struct {
 	Component  string
 	Entries    []LootEntry
 	Conditions []LootCondition
 }
 
-// LootModifyContents runs Modifier over each non-empty stack a stack holds
-// in Component (minecraft:container, bundle_contents or
-// charged_projectiles).
-// vanilla: ModifyContainerContents
+// LootModifyContents runs Modifier over each non-empty stack a stack holds in Component (minecraft:container, bundle_contents or charged_projectiles).
 type LootModifyContents struct {
 	Component  string
 	Modifier   LootFunction
 	Conditions []LootCondition
 }
 
-// LootSetBannerPattern sets a stack's minecraft:banner_patterns to Patterns,
-// or appends them when Append is set.
-// vanilla: SetBannerPatternFunction
+// LootSetBannerPattern sets a stack's minecraft:banner_patterns to Patterns, or appends them when Append is set.
 type LootSetBannerPattern struct {
 	Patterns   []protocol.BannerPatternLayer
 	Append     bool
 	Conditions []LootCondition
 }
 
-// LootSetBookCover sets the title, author and generation of a stack's
-// minecraft:written_book_content; a nil field keeps the stack's own.
-// vanilla: SetBookCoverFunction
+// LootSetBookCover sets the title, author and generation of a stack's minecraft:written_book_content; a nil field keeps the stack's own.
 type LootSetBookCover struct {
 	Title      *protocol.FilterablePage
 	Author     *string
@@ -1083,16 +903,12 @@ type LootSetBookCover struct {
 }
 
 // LootStandAlone is a ListOperation with the values it lays.
-// vanilla: ListOperation.StandAlone
 type LootStandAlone[T any] struct {
 	Values    []T
 	Operation LootListOperation
 }
 
-// LootSetCustomModelData edits the lists of a stack's
-// minecraft:custom_model_data; a nil list is left as it was. The float and
-// colour providers are rolled per use.
-// vanilla: SetCustomModelDataFunction
+// LootSetCustomModelData edits the lists of a stack's minecraft:custom_model_data; a nil list is left as it was.
 type LootSetCustomModelData struct {
 	Floats     *LootStandAlone[LootNumber]
 	Flags      *LootStandAlone[bool]
@@ -1101,9 +917,7 @@ type LootSetCustomModelData struct {
 	Conditions []LootCondition
 }
 
-// LootSetFireworkExplosion edits a stack's minecraft:firework_explosion; a
-// nil field keeps the stack's own (or the small ball's default).
-// vanilla: SetFireworkExplosionFunction
+// LootSetFireworkExplosion edits a stack's minecraft:firework_explosion; a nil field keeps the stack's own (or the small ball's default).
 type LootSetFireworkExplosion struct {
 	Shape              *int32
 	Colors, FadeColors *[]int32
@@ -1111,9 +925,7 @@ type LootSetFireworkExplosion struct {
 	Conditions         []LootCondition
 }
 
-// LootSetFireworks edits a stack's minecraft:fireworks; a nil field keeps
-// the stack's own.
-// vanilla: SetFireworksFunction
+// LootSetFireworks edits a stack's minecraft:fireworks; a nil field keeps the stack's own.
 type LootSetFireworks struct {
 	Explosions *LootStandAlone[protocol.FireworkExplosion]
 	Flight     *int32
@@ -1121,34 +933,27 @@ type LootSetFireworks struct {
 }
 
 // LootSetContainerLoot sets a stack's minecraft:container_loot.
-// vanilla: SetContainerLootTable
 type LootSetContainerLoot struct {
 	Table      string
 	Seed       int64
 	Conditions []LootCondition
 }
 
-// LootSetWritableBookPages edits the pages of a stack's
-// minecraft:writable_book_content.
-// vanilla: SetWritableBookPagesFunction
+// LootSetWritableBookPages edits the pages of a stack's minecraft:writable_book_content.
 type LootSetWritableBookPages struct {
 	Pages      []protocol.FilterablePage
 	Operation  LootListOperation
 	Conditions []LootCondition
 }
 
-// LootSetWrittenBookPages edits the pages of a stack's
-// minecraft:written_book_content, which leaves it unresolved.
-// vanilla: SetWrittenBookPagesFunction
+// LootSetWrittenBookPages edits the pages of a stack's minecraft:written_book_content, which leaves it unresolved.
 type LootSetWrittenBookPages struct {
 	Pages      []protocol.WrittenPage
 	Operation  LootListOperation
 	Conditions []LootCondition
 }
 
-// LootFillPlayerHead gives a player head the profile of Entity, the context
-// target, when that is a player.
-// vanilla: FillPlayerHead
+// LootFillPlayerHead gives a player head the profile of Entity, the context target, when that is a player.
 type LootFillPlayerHead struct {
 	Entity     string
 	Conditions []LootCondition
@@ -1164,27 +969,18 @@ type LootFunctionSequence struct {
 	Functions []LootFunction
 }
 
-// LootFunctionReference runs the data pack's item modifier Name, looked up
-// when it runs; an unknown name, or one already running, leaves the stack.
-// vanilla: FunctionReference, a LootItemFunctions.CODEC holder by id
+// LootFunctionReference runs the data pack's item modifier Name, looked up when it runs; an unknown name, or one already running, leaves the stack.
 type LootFunctionReference struct {
 	Name       string
 	Conditions []LootCondition
 }
 
-// lootFloat returns a pointer to f; nil means the table carried no bound.
-//
 //go:fix inline
 func lootFloat(f float64) *float64 { return new(f) }
 
-// lootBool returns a pointer to b; nil means the table did not ask.
-//
 //go:fix inline
 func lootBool(b bool) *bool { return new(b) }
 
-// lootItem returns a pointer to p; nil means the table did not ask after
-// that slot.
-//
 //go:fix inline
 func lootItem(p LootItemPredicate) *LootItemPredicate { return new(p) }
 
@@ -1243,12 +1039,10 @@ func (LootFiltered) isLootFunction()             {}
 func (LootFunctionSequence) isLootFunction()     {}
 func (LootFunctionReference) isLootFunction()    {}
 
-// LootTables is every built-in table, keyed by name (minecraft:blocks/
-// diamond_ore, minecraft:entities/sheep/white), filled by loot_gen.go.
+// LootTables is every built-in table, keyed by name (minecraft:blocks/ diamond_ore, minecraft:entities/sheep/white), filled by loot_gen.go.
 var LootTables map[string]LootTable
 
-// FindLootTable returns the table by name, a data pack's table replacing
-// the built-in one.
+// FindLootTable returns the table by name, a data pack's table replacing the built-in one.
 func FindLootTable(name string) (LootTable, bool) {
 	if t, ok := PackLootTable(name); ok {
 		return t, true

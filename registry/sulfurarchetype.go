@@ -5,9 +5,7 @@ import (
 	"sync/atomic"
 )
 
-// SulfurArchetype is one sulfur_cube_archetype entry: which items a cube
-// holding the item takes the archetype from, and what it then does.
-// vanilla: SulfurCubeArchetype
+// SulfurArchetype is one sulfur_cube_archetype entry: which items a cube holding the item takes the archetype from, and what it then does.
 type SulfurArchetype struct {
 	// Name is the registry name, such as "minecraft:bouncy".
 	Name string
@@ -22,8 +20,7 @@ type SulfurArchetype struct {
 	// KnockbackHorizontal and KnockbackVertical are the hit shove's powers.
 	KnockbackHorizontal, KnockbackVertical float32
 	HitSound, PushSound                    Sound
-	// PushThreshold is the shove speed that makes a push sound; PushCooldown is
-	// the seconds between two.
+	// PushThreshold is the shove speed that makes a push sound; PushCooldown is the seconds between two.
 	PushThreshold, PushCooldown float32
 }
 
@@ -42,8 +39,7 @@ type SulfurExplosion struct {
 	Fuse       int
 }
 
-// SulfurContact is the damage a cube deals to what it touches, a constant when
-// Min equals Max and uniform between them otherwise.
+// SulfurContact is the damage a cube deals to what it touches, a constant when Min equals Max and uniform between them otherwise.
 type SulfurContact struct {
 	DamageType        DamageType
 	Min, Max          float32
@@ -60,8 +56,7 @@ func (a *SulfurArchetype) Matches(item Item) bool {
 
 var sulfurArchetypesNow atomic.Pointer[[]SulfurArchetype]
 
-// SulfurArchetypes are the archetypes in registry order: the built-in ones,
-// replaced or joined by the data packs'.
+// SulfurArchetypes are the archetypes in registry order: the built-in ones, replaced or joined by the data packs'.
 func SulfurArchetypes() []SulfurArchetype {
 	if p := sulfurArchetypesNow.Load(); p != nil {
 		return *p
@@ -69,8 +64,7 @@ func SulfurArchetypes() []SulfurArchetype {
 	return builtinSulfurArchetypes
 }
 
-// ApplySulfurArchetypes makes the data packs' archetypes, by registry name,
-// replace and join the built-in ones, sorted by name; nil restores them.
+// ApplySulfurArchetypes makes the data packs' archetypes, by registry name, replace and join the built-in ones, sorted by name; nil restores them.
 func ApplySulfurArchetypes(packs map[string]SulfurArchetype) {
 	if len(packs) == 0 {
 		sulfurArchetypesNow.Store(nil)

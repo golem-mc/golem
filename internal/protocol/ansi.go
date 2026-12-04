@@ -5,10 +5,6 @@ import (
 	"strings"
 )
 
-// ansiColors are the SGR colour codes of the named text colours. The game's
-// sixteen colours are the classic sixteen-colour palette, the dark ones the
-// normal codes and the light ones the bright codes; gold, 0xFFAA00, is
-// closest to yellow.
 var ansiColors = map[string]string{
 	"black":        "30",
 	"dark_blue":    "34",
@@ -28,8 +24,6 @@ var ansiColors = map[string]string{
 	"white":        "97",
 }
 
-// sgr is the escape code that draws text in st, starting from a reset so
-// nothing of the previous style is left on.
 func sgr(st style) string {
 	codes := []string{"0"}
 	if c, ok := ansiColors[st.color]; ok {
@@ -46,7 +40,6 @@ func sgr(st style) string {
 	return "\x1b[" + strings.Join(codes, ";") + "m"
 }
 
-// hexColor reads a "#RRGGBB" colour.
 func hexColor(s string) (int, bool) {
 	if len(s) != 7 || s[0] != '#' {
 		return 0, false

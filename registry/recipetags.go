@@ -1,11 +1,7 @@
 package registry
 
-// noItem fills an ingredient whose tag collects nothing: it keeps the square
-// occupied and matches no stack.
 var noItem = Ingredient{-1}
 
-// resolveItemTag returns a resolver from an item tag name to the items it
-// collects in the tags in force.
 func resolveItemTag(lookup *TagLookup) func(tag string) Ingredient {
 	byName := itemTagIDs(lookup.builtin)
 	return func(tag string) Ingredient {
@@ -16,11 +12,6 @@ func resolveItemTag(lookup *TagLookup) func(tag string) Ingredient {
 	}
 }
 
-// retagBuiltins re-resolves the tag ingredients of the built-in recipes that
-// are still in s against the item tags in force, leaving the generated
-// expansion for a recipe whose ID is replaced. The tag names come from the
-// recipe book displays, which keep them beside the expanded items.
-// vanilla: Ingredient (a HolderSet bound by ReloadableServerResources.updateStaticRegistryTags)
 func retagBuiltins(s *recipeSet, replaced map[string]bool) {
 	lookup := CurrentTagLookup()
 	if !lookup.itemTagsPacked {

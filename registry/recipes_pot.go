@@ -6,14 +6,10 @@ var (
 	potItem = MustItem("minecraft:decorated_pot")
 )
 
-// decoratedPot makes a pot out of four bricks or sherds laid on the edge
-// midpoints of the 3x3 grid, each side carrying the item beside it.
-// vanilla: DecoratedPotRecipe.matches, assemble
 func decoratedPot(cells []protocol.ItemStack) (protocol.ItemStack, bool) {
 	if len(cells) != 9 {
 		return protocol.ItemStack{}, false
 	}
-	// back, left, right, front
 	sides := [4]int{1, 3, 5, 7}
 	var items [4]protocol.ItemStack
 	for _, cell := range sides {

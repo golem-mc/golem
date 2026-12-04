@@ -12,167 +12,80 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// ItemStack is one inventory slot: a count of one item with its data
-// components. A Count of zero is an empty slot, whatever ItemID says.
-//
-// Eight components are modelled; any other the wire codecs read (a potion's
-// contents) rides as the bytes it arrived in, checked against its codec, so
-// the stack can be re-sent unchanged. See Raw and Reader.ReadUntrustedSlot.
 type ItemStack struct {
-	// ItemID is the ID in the minecraft:item registry, which is built into
-	// the client and version-bound. registry.ItemName gives the name.
 	ItemID int32
 	Count  int32
 
-	// Damage is minecraft:damage, zero for a fresh item. Items break at
-	// max damage, so the wire never carries the wear that ends one.
 	Damage int32
 
-	// Enchantments is minecraft:enchantments, registry ID to level; empty
-	// is the default, non-empty draws the glint. Names via
-	// registry.EnchantmentName.
 	Enchantments map[int32]int32
 
-	// StoredEnchantments is minecraft:stored_enchantments, carried by
-	// enchanted books alone; it travels the way Enchantments does.
 	StoredEnchantments                       map[int32]int32
 	enchantmentOrder, storedEnchantmentOrder []int32
 
-	// CustomName is minecraft:custom_name, what the client draws instead of
-	// the item's own name; nil for every stack but a renamed one.
 	CustomName *Text
 
-	// RepairCost is minecraft:repair_cost, the anvil work already spent and
-	// what the next repair's level cost grows from; zero is the default.
 	RepairCost int32
 
-	// GlintOverride is minecraft:enchantment_glint_override, three-valued
-	// because presence is part of the value; unset leaves the item's
-	// default.
 	GlintOverride int8
 
-	// Unbreakable is minecraft:unbreakable; its wire value is the unit, so
-	// a stack carrying it carries nothing with the component but the type.
 	Unbreakable bool
 
-	// Intangible is minecraft:intangible_projectile, set on loaded ammo that
-	// was not taken from the shooter; the arrow it becomes is a creative-only
-	// pickup. No network codec, like Lock.
-	// vanilla: DataComponents.INTANGIBLE_PROJECTILE
 	Intangible bool
 
-	// Removed is the set of prototype components the stack's patch removes.
-	// vanilla: PatchedDataComponentMap.set, DataComponentPatch removed entries
 	Removed Removals
 
-	// Container is minecraft:container, a shulker box's slots; nil is
-	// absence, and entries run only to the last filled one, as stored.
 	Container []ItemStack
 
-	// Lock is minecraft:lock, the item predicate a placed container needs
-	// to open; nil is absence. It has no network codec, so it lives only in
-	// the server's slots and saved files.
-	// vanilla: DataComponents.LOCK, LockCode.CODEC
 	Lock nbt.CompoundTag
 
-	// intangibleLoaded marks, per charged projectile, the ones that carry
-	// Intangible, which the raw-held charged_projectiles bytes cannot; nil
-	// when none does. ChargedProjectiles and SetChargedProjectiles keep it.
 	intangibleLoaded []bool
 
-	// DebugStick is minecraft:debug_stick_state, the property last selected
-	// per block name. No network codec, like Lock. A holder replaces the map
-	// rather than writing into it.
-	// vanilla: DataComponents.DEBUG_STICK_STATE, DebugStickState.CODEC
 	DebugStick      map[string]string
 	debugStickOrder []string
 
-	// Recipes is minecraft:recipes, the recipe names a knowledge book
-	// unlocks; nil is absence. No network codec, like Lock.
-	// vanilla: DataComponents.RECIPES
 	Recipes []string
 
-	// ContainerLoot is minecraft:container_loot; no network codec, like Lock.
 	ContainerLoot ContainerLoot
 
-	// MapDecorations are target markers encoded as NBT on disk and on the wire.
-	// SetMapDecoration retains traversal and isolates an edit from copied stacks.
 	MapDecorations     map[string]MapDecoration
 	mapDecorationOrder []string
 
-	// Raw holds the unmodelled components the wire codecs read (a potion's
-	// contents, a painting's variant) as the checked bytes they arrived in,
-	// which go back on the wire unchanged and into saved files under a key
-	// of this server's own. They can be read only where the wire bounds each
-	// value: the untrusted Set Creative Mode Slot shape, or inside a value it
-	// bounds (container or bundle entries).
 	Raw []RawComponent
 
-	// patchOrder is the component types in the order the patch gained them,
-	// the native traversal of the root. It is history only: presence comes
-	// from the fields above, and Same ignores it. Writers that go through
-	// putRaw, dropRaw, the Set methods and the readers note it; a field
-	// written directly (Damage, RepairCost) is not noted, and its component
-	// falls after the noted ones.
-	// vanilla: DataComponentPatch
 	patchOrder []int32
 
-	// stackIdentity is a server-only identity tag for one stack, zero on
-	// everything read from file, wire or registry data. It follows copies,
-	// but never reaches either representation.
 	stackIdentity uint64
 }
 
-// RawComponent is a data component this server does not model, kept as the
-// bytes its value arrived in.
 type RawComponent struct {
-	// Type is the component's ID in the minecraft:data_component_type
-	// registry, which is version-bound like the item IDs.
 	Type int32
 
-	// Data is the component's value, everything that follows the type on
-	// the wire. Empty for a component whose value is the unit.
 	Data []byte
 
-	// Immutable decoded damage components follow stack copies; Data remains
-	// the serialization authority. Replacing a component replaces its snapshot.
-	damage *damageComponents
-	// Native save traversal differs from the wire codec's open hash map.
+	damage     *damageComponents
 	blockState *nbt.OrderedCompound
 }
 
-// Equal reports whether two stacks are identical: same item, count and
-// components. The comparison a merge wants, counts aside, is Same.
 func (s ItemStack) Equal(other ItemStack) bool {
 	return s.Count == other.Count && s.Same(other)
 }
 
-// Empty reports whether the slot holds nothing.
 func (s ItemStack) Empty() bool { return s.Count <= 0 }
 
-// WithStackIdentity returns a copy carrying the identity tag.
 func (s ItemStack) WithStackIdentity(id uint64) ItemStack {
 	s.stackIdentity = id
 	return s
 }
 
-// StackIdentity is the stack's server-only identity tag.
 func (s ItemStack) StackIdentity() uint64 { return s.stackIdentity }
 
-// Enchanted reports whether the stack holds any enchantment, which draws the
-// glint absent an override; stored enchantments do not count.
-// vanilla: ItemStack.isEnchanted
 func (s ItemStack) Enchanted() bool { return len(s.Enchantments) > 0 }
 
-// Same reports whether two stacks are the same item with the same
-// components, counts aside: the test behind every merge.
-// vanilla: ItemStack.isSameItemSameComponents
 func (s ItemStack) Same(other ItemStack) bool {
 	return s.SamePtr(&other)
 }
 
-// SamePtr is Same without copying either stack by value.
-// vanilla: ItemStack.isSameItemSameComponents
 func (s *ItemStack) SamePtr(other *ItemStack) bool {
 	if s.ItemID != other.ItemID {
 		return false
@@ -230,8 +143,6 @@ func (s *ItemStack) SamePtr(other *ItemStack) bool {
 	return true
 }
 
-// sameRaw reports whether two unmodelled component sets hold the same
-// components byte for byte, in any order.
 func sameRaw(a, b []RawComponent) bool {
 	if len(a) != len(b) {
 		return false
@@ -264,8 +175,6 @@ func sameRaw(a, b []RawComponent) bool {
 	return true
 }
 
-// sameContainer compares two containers as the components they are: both
-// absent-or-empty is both empty, every entry counted as the stack it is.
 func sameContainer(a, b []ItemStack) bool {
 	if len(a) != len(b) {
 		return false
@@ -278,8 +187,6 @@ func sameContainer(a, b []ItemStack) bool {
 	return true
 }
 
-// sameEnchantments compares two enchantment maps as the components they
-// are: both empty is both absent.
 func sameEnchantments(a, b map[int32]int32) bool {
 	if len(a) != len(b) {
 		return false
@@ -292,12 +199,8 @@ func sameEnchantments(a, b map[int32]int32) bool {
 	return true
 }
 
-// TextEqual reports whether two components are the same field for field.
 func TextEqual(a, b Text) bool { return namesEqual(a, b) }
 
-// namesEqual compares two custom names field for field: the same
-// translation with different arguments is a different name, however they
-// render.
 func namesEqual(a, b Text) bool {
 	if a.Raw != nil || b.Raw != nil {
 		return a.Raw != nil && b.Raw != nil && nbt.Equal(a.Raw, b.Raw)
@@ -356,9 +259,6 @@ func namesEqual(a, b Text) bool {
 	return true
 }
 
-// PutComponentData writes one component's data as the full Slot format puts
-// it after the type: the one place a component's wire shape is written, and
-// what hashed slots checksum. A Raw component rides as its bytes.
 func (b *Buffer) PutComponentData(s ItemStack, component int32) {
 	for _, raw := range s.Raw {
 		if raw.Type == component {
@@ -373,7 +273,6 @@ func (b *Buffer) PutComponentData(s ItemStack, component int32) {
 	case DataComponentDamage:
 		b.PutVarInt(s.Damage)
 	case DataComponentUnbreakable:
-		// The unit: the component's presence is all it says.
 	case DataComponentCustomName:
 		b.PutText(*s.CustomName)
 	case DataComponentEnchantments, DataComponentStoredEnchantments:
@@ -392,8 +291,6 @@ func (b *Buffer) PutComponentData(s ItemStack, component int32) {
 	case DataComponentEnchantmentGlintOverride:
 		b.PutBool(s.GlintOverride == GlintShown)
 	case DataComponentContainer:
-		// The list runs to the last filled slot: empty slots before it are
-		// entries with only their absent flag, those after are not sent.
 		length := 0
 		for i, entry := range s.Container {
 			if !entry.Empty() {
@@ -410,8 +307,6 @@ func (b *Buffer) PutComponentData(s ItemStack, component int32) {
 				b.PutBool(false)
 				continue
 			}
-			// A container slot's template: item, count and patch, without
-			// the zero count of an empty slot.
 			b.PutBool(true)
 			b.PutVarInt(entry.ItemID)
 			b.PutVarInt(entry.Count)
@@ -428,8 +323,6 @@ func (b *Buffer) PutComponentData(s ItemStack, component int32) {
 	}
 }
 
-// componentsOf lists the components a stack carries away from its item's
-// defaults, in wire order; the wire only carries what differs.
 func componentsOf(s ItemStack) []int32 {
 	var ids []int32
 	if len(s.MapDecorations) > 0 {
@@ -465,14 +358,10 @@ func componentsOf(s ItemStack) []int32 {
 	return ids
 }
 
-// putRemovedComponents writes only the removed IDs, after the added values.
-// vanilla: DataComponentPatch.createStreamCodec
 func (b *Buffer) putRemovedComponents(s ItemStack) {
 	if s.Removed == (Removals{}) {
 		return
 	}
-	// A single removal has nothing to order; emit it directly to skip zeroing
-	// the full removable-length buffer.
 	if w0, w1 := s.Removed[0], s.Removed[1]; w1 == 0 && w0&(w0-1) == 0 {
 		b.PutVarInt(removable[bits.TrailingZeros64(w0)].Type)
 		return
@@ -494,9 +383,6 @@ func (b *Buffer) putRemovedComponents(s ItemStack) {
 	}
 }
 
-// PutSlot writes an item stack: a zero byte when empty, else count, item,
-// the two component counts, then the added (type and data) and removed
-// arrays.
 func (b *Buffer) PutSlot(s ItemStack) {
 	if s.Empty() {
 		b.PutVarInt(0)
@@ -515,9 +401,6 @@ func (b *Buffer) PutSlot(s ItemStack) {
 	b.putRemovedComponents(s)
 }
 
-// PutUntrustedSlot writes the Set Creative Mode Slot shape: PutSlot's, with
-// each added value prefixed by its byte length so a reader can skip one it
-// does not trust.
 func (b *Buffer) PutUntrustedSlot(s ItemStack) {
 	if s.Empty() {
 		b.PutVarInt(0)
@@ -539,16 +422,6 @@ func (b *Buffer) PutUntrustedSlot(s ItemStack) {
 	b.putRemovedComponents(s)
 }
 
-// ReadSlot reads an item stack. The second result is false for a stack with
-// a component that is neither modelled nor raw-held: a component's shape
-// depends on its type, so an unknown one hides where the stack ends and the
-// caller must drop the whole (length-prefixed) packet. ReadUntrustedSlot's
-// shape prefixes each value with its length, which is how a stack with an
-// unmodelled component gets in at all.
-//
-// An enchantment ID the client's registry lacks, or a level the codec would
-// not read back, is refused too. Wear past the item's max is not refused:
-// breaking the item is the server's job, not the reader's.
 func (r *Reader) ReadSlot() (ItemStack, bool) {
 	count := r.ReadVarInt()
 	if r.Err() != nil {
@@ -560,27 +433,15 @@ func (r *Reader) ReadSlot() (ItemStack, bool) {
 	return readSlotBody(r, count, 0)
 }
 
-// maxComponentDepth bounds component nesting (a bundle in a bundle, a
-// container entry holding either). Vanilla recurses as deep as the bytes
-// allow on a Java stack; a Go stack cannot. 512 matches NBT's depth: above
-// the 17 a survival shulker box of bundles reaches and the couple hundred
-// vanilla takes.
 const maxComponentDepth = 512
 
-// ErrSlotTooDeep reports components nested past maxComponentDepth. Each level
-// is a few wire bytes but a decode frame, so it fails the whole packet, the
-// caller's cue to end the connection.
 var ErrSlotTooDeep = errors.New("item components nested deeper than the limit")
 
-// readSlotBody reads a slot after its count. The caller reads the count
-// because the full Slot format puts it before the item, a container entry
-// after.
 func readSlotBody(r *Reader, count int32, depth int) (ItemStack, bool) {
 	stack := ItemStack{Count: count, ItemID: r.ReadVarInt()}
 	return readSlotPatch(r, stack, depth)
 }
 
-// readSlotPatch reads the added and removed components a stack ends with.
 func readSlotPatch(r *Reader, stack ItemStack, depth int) (ItemStack, bool) {
 	if depth > maxComponentDepth {
 		r.fail(ErrSlotTooDeep)
@@ -609,11 +470,6 @@ func readSlotPatch(r *Reader, stack ItemStack, depth int) (ItemStack, bool) {
 	return stack, true
 }
 
-// ReadUntrustedSlot reads the Set Creative Mode Slot shape, where each added
-// value is prefixed by its byte length and read from a bounded slice. An
-// unmodelled component is kept in Raw after a check against its codec; one
-// no codec knows, a modelled one that does not read, or a slice longer than
-// the packet is refused.
 func (r *Reader) ReadUntrustedSlot() (ItemStack, bool) {
 	count := r.ReadVarInt()
 	if r.Err() != nil {
@@ -634,10 +490,6 @@ func (r *Reader) ReadUntrustedSlot() (ItemStack, bool) {
 		if readLengthPrefixedComponent(r, &stack, component, 0) {
 			stack.NotePatch(component)
 		} else {
-			// The slice is spent either way, so the rest of the patch is
-			// read before the stack is refused: the caller gets a whole
-			// slot, not leftover bytes. A short slice or the nesting
-			// refusal is a decode failure and stops the read.
 			if r.Err() != nil {
 				return ItemStack{}, false
 			}
@@ -653,18 +505,12 @@ func (r *Reader) ReadUntrustedSlot() (ItemStack, bool) {
 	return stack, true
 }
 
-// readLengthPrefixedComponent reads one length-prefixed added component
-// from a reader over its slice alone. Bytes the codec does not spend are
-// left behind in the slice, as the game leaves them, so a raw component is
-// kept as the bytes its codec read.
 func readLengthPrefixedComponent(r *Reader, stack *ItemStack, component int32, depth int) bool {
 	length := r.ReadVarInt()
 	if r.Err() != nil {
 		return false
 	}
 	if length < 0 {
-		// A negative length fails the packet: there is no telling where
-		// the next component starts.
 		r.fail(errors.New("component value length is negative"))
 		return false
 	}
@@ -674,8 +520,6 @@ func readLengthPrefixedComponent(r *Reader, stack *ItemStack, component int32, d
 	}
 	inner := NewReader(value)
 	if ok := readComponentData(inner, stack, component, depth); !ok {
-		// The nesting refusal has to leave the value slice: the packet
-		// failed the decode, not only the one component.
 		if errors.Is(inner.Err(), ErrSlotTooDeep) {
 			r.fail(ErrSlotTooDeep)
 		}
@@ -684,8 +528,6 @@ func readLengthPrefixedComponent(r *Reader, stack *ItemStack, component int32, d
 	return true
 }
 
-// readRemovedComponents keeps supported removals and clears values for the
-// other known types. A type outside the registry is refused.
 func readRemovedComponents(r *Reader, stack *ItemStack, remove int32) bool {
 	for range remove {
 		component := r.ReadVarInt()
@@ -708,15 +550,11 @@ func readRemovedComponents(r *Reader, stack *ItemStack, remove int32) bool {
 	return true
 }
 
-// dropRaw takes one unmodelled component back out of the stack, the way a
-// removal takes a modelled one back to its item's default.
 func (s *ItemStack) dropRaw(component int32) {
 	s.ForgetPatch(component)
 	s.clearRaw(component)
 }
 
-// clearRaw clears the raw payload of component but keeps its place in the
-// patch history, for a removal or replacement that stays in the patch.
 func (s *ItemStack) clearRaw(component int32) {
 	if component == DataComponentChargedProjectiles {
 		s.intangibleLoaded = nil
@@ -753,7 +591,6 @@ func (s *ItemStack) setRaw(component int32, write func(*Buffer)) {
 	s.SetRaw(RawComponent{Type: component, Data: b.Bytes()})
 }
 
-// SetRaw clones Raw first: stack values share its backing array.
 func (s *ItemStack) SetRaw(raw RawComponent) {
 	s.Raw = slices.Clone(s.Raw)
 	s.putRaw(raw)
@@ -773,11 +610,6 @@ func (s *ItemStack) putRaw(raw RawComponent) {
 	s.Raw = append(s.Raw, raw)
 }
 
-// readComponentData reads one added component's data, reporting whether this
-// server can represent it. A malformed modelled one refuses the stack
-// without failing the read; a raw-held one is checked against its codec and
-// kept; any other type is refused, so relaying cannot hand the corruption
-// to every client the stack reaches.
 func readComponentData(r *Reader, stack *ItemStack, component int32, depth int) bool {
 	switch component {
 	case DataComponentMapDecorations:
@@ -838,10 +670,6 @@ func readComponentData(r *Reader, stack *ItemStack, component int32, depth int) 
 	return true
 }
 
-// readContainerContents reads a length, then that many entries, each a
-// present slot template or an absent flag. The codec binds the list to 256,
-// and a present template must hold something: reading it as empty would
-// lose what the flag says.
 func readContainerContents(r *Reader, depth int) ([]ItemStack, bool) {
 	length := r.ReadVarInt()
 	if r.Err() != nil || length < 0 || length > 256 {
@@ -868,21 +696,14 @@ func readContainerContents(r *Reader, depth int) ([]ItemStack, bool) {
 	return contents, true
 }
 
-// readEnchantments reads a count, then pairs of registry ID and level. A map
-// is built even for one entry, since components are compared and stored
-// whole.
 func readEnchantments(r *Reader) (map[int32]int32, []int32, bool) {
 	count := r.ReadVarInt()
 	if r.Err() != nil || count < 0 {
 		return nil, nil, false
 	}
 	if count == 0 {
-		// An empty component is its own default, and reads as absent.
 		return nil, nil, true
 	}
-	// Vanilla presizes at min(count, 65536). Each entry is at least two
-	// varints, so a count the bytes cannot back fails anyway; presizing past
-	// that would only hand a lying packet memory.
 	levels := make(map[int32]int32, min(count, int32(r.Remaining()/2)))
 	ids := make([]int32, 0, len(levels))
 	for range count {
@@ -898,19 +719,10 @@ func readEnchantments(r *Reader) (map[int32]int32, []int32, bool) {
 	return levels, ids, true
 }
 
-// ReadText reads a custom name: a bare string tag for a plain component, a
-// compound otherwise. It reports false for a component the game's codec
-// would refuse or this model cannot hold whole, which would take a reading
-// client down with the stack. Packet NBT has no length, so it is decoded
-// from the unread payload and the reader moved past it.
 func ReadText(r *Reader) (Text, bool) {
 	return readText(r, false)
 }
 
-// ReadComponentText is ReadText for a component the stack relays whole, a
-// book page: one the model has no field for (a selector, a score) is kept as
-// its tag when the codec reads it.
-// vanilla: ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC
 func ReadComponentText(r *Reader) (Text, bool) {
 	return readText(r, true)
 }
@@ -931,24 +743,12 @@ func readText(r *Reader, whole bool) (Text, bool) {
 	return StyledTextOf(tag)
 }
 
-// HashedSlot is a stack as Click Container reports it, its components as
-// CRC32C checksums. They cannot be read back, so Matches compares them
-// against the real slot; removed components carry no checksum and only
-// expect the default.
 type HashedSlot struct {
-	// Stack holds the item and count; its components stay default, the
-	// checksums below standing in for them.
 	Stack ItemStack
 
-	// hashes are the checksums the claim carried for the modelled
-	// components it named, keyed by component type; nil for a plain stack.
 	hashes map[int32]int32
 }
 
-// Matches reports whether a hashed claim agrees with the real slot: same item
-// and count, a checksum for each component it carries and none for one it
-// lacks. A checksum this server cannot compute (an unnamed enchantment)
-// counts as a disagreement, so the slot is corrected.
 func (h HashedSlot) Matches(stack ItemStack) bool {
 	if h.Stack.ItemID != stack.ItemID || h.Stack.Count != stack.Count {
 		return false
@@ -966,15 +766,6 @@ func (h HashedSlot) Matches(stack ItemStack) bool {
 	return true
 }
 
-// ReadHashedSlot reads Click Container's hashed slot, what the client
-// believes a slot or its cursor holds. Unlike ReadSlot's shape, a Has Item
-// boolean comes first, the count follows the item ID, and each CRC32C
-// collection is prefixed by its own count.
-//
-// The second result is false for a claim this server cannot compare (an
-// unmodelled or unreadable component) or a count outside
-// 0..HashedPatchLimit. A readable claim that disagrees is the caller's to
-// correct through HashedSlot.Matches.
 func (r *Reader) ReadHashedSlot() (HashedSlot, bool) {
 	hasItem := r.ReadBool()
 	if r.Err() != nil || !hasItem {
@@ -986,9 +777,6 @@ func (r *Reader) ReadHashedSlot() (HashedSlot, bool) {
 	if r.Err() != nil {
 		return HashedSlot{}, false
 	}
-	// Both counts are bounded at 256 by the codec's map and set; a negative
-	// count fails its capacity allocation.
-	// vanilla: HashedPatchMap.STREAM_CODEC
 	if added < 0 || added > HashedPatchLimit {
 		r.fail(fmt.Errorf("hashed slot adds %d components, at most %d", added, HashedPatchLimit))
 		return HashedSlot{}, false
@@ -1008,9 +796,6 @@ func (r *Reader) ReadHashedSlot() (HashedSlot, bool) {
 			}
 			claim.hashes[component] = hash
 		default:
-			// An unmodelled component has nothing to check against. Its
-			// fields are still read, so the rest of the slot is read
-			// before the claim is refused.
 			comparable = false
 		}
 	}
@@ -1032,8 +817,6 @@ func (r *Reader) ReadHashedSlot() (HashedSlot, bool) {
 			DataComponentEnchantments, DataComponentRepairCost,
 			DataComponentEnchantmentGlintOverride, DataComponentStoredEnchantments,
 			DataComponentContainer:
-			// A removal carries no checksum; the absence it claims is
-			// what Matches reads the claim's checksums against.
 		default:
 			comparable = false
 		}
@@ -1044,9 +827,6 @@ func (r *Reader) ReadHashedSlot() (HashedSlot, bool) {
 	return claim, true
 }
 
-// HasPatch reports whether any field that can put a component into the
-// saved patch is set; false means the stack saves as just id and count.
-// TestItemStackHasPatchCoversFields keeps it in step with the struct.
 func (s ItemStack) HasPatch() bool {
 	return s.Damage != 0 || len(s.Enchantments) > 0 || len(s.StoredEnchantments) > 0 ||
 		s.CustomName != nil || s.RepairCost != 0 || s.GlintOverride != 0 ||

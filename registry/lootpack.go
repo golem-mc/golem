@@ -6,35 +6,28 @@ import (
 	"sync/atomic"
 )
 
-// lootState is the data packs' loot tables, predicates and item modifiers,
-// replaced whole so a roll never sees half a reload.
 type lootState struct {
 	tables     map[string]LootTable
 	predicates map[string]LootCondition
 	modifiers  map[string]LootFunction
-	// hidden holds the built-in table names a pack's filter hides.
-	hidden map[string]bool
+	hidden     map[string]bool
 }
 
 var packLoot atomic.Pointer[lootState]
 
 // LootReferenceCondition is the condition that a loaded predicate holds.
-// vanilla: ConditionReference
 type LootReferenceCondition struct {
 	Name string
 }
 
 func (LootReferenceCondition) isLootCondition() {}
 
-// ApplyPackLoot makes the data packs' loot tables override the built-in ones
-// by name and makes the predicates and item modifiers available to
-// FindPredicate and FindItemModifier. Nil maps clear the layer.
+// ApplyPackLoot makes the data packs' loot tables override the built-in ones by name and makes the predicates and item modifiers available to FindPredicate and FindItemModifier.
 func ApplyPackLoot(tables map[string]LootTable, predicates map[string]LootCondition, modifiers map[string]LootFunction) {
 	ApplyPackLootHiding(tables, predicates, modifiers, nil)
 }
 
-// ApplyPackLootHiding is ApplyPackLoot with the built-in tables in hidden
-// absent, as if their files did not exist.
+// ApplyPackLootHiding is ApplyPackLoot with the built-in tables in hidden absent, as if their files did not exist.
 func ApplyPackLootHiding(tables map[string]LootTable, predicates map[string]LootCondition, modifiers map[string]LootFunction, hidden map[string]bool) {
 	if len(tables) == 0 && len(predicates) == 0 && len(modifiers) == 0 && len(hidden) == 0 {
 		packLoot.Store(nil)
@@ -52,8 +45,7 @@ func BuiltinLootTableNames() []string {
 	return names
 }
 
-// FindItemModifier returns the item modifier a data pack defines under the
-// name.
+// FindItemModifier returns the item modifier a data pack defines under the name.
 func FindItemModifier(name string) (LootFunction, bool) {
 	st := packLoot.Load()
 	if st == nil {
@@ -63,8 +55,7 @@ func FindItemModifier(name string) (LootFunction, bool) {
 	return f, ok
 }
 
-// PackLootTable returns the table a data pack defines under the name, not
-// the built-in one.
+// PackLootTable returns the table a data pack defines under the name, not the built-in one.
 func PackLootTable(name string) (LootTable, bool) {
 	st := packLoot.Load()
 	if st == nil {
@@ -74,13 +65,10 @@ func PackLootTable(name string) (LootTable, bool) {
 	return t, ok
 }
 
-// DecodeBuiltinPredicate reads a built-in predicate's JSON; the data pack
-// decoder installs it, since this package cannot import that one.
+// DecodeBuiltinPredicate reads a built-in predicate's JSON; the data pack decoder installs it, since this package cannot import that one.
 var DecodeBuiltinPredicate func(data []byte) (LootCondition, error)
 
-// DecodeContextProvider reads a context int (or, when float, float)
-// provider's JSON, answering the codec's message on failure; the data pack
-// decoder installs it, since this package cannot import that one.
+// DecodeContextProvider reads a context int (or, when float, float) provider's JSON, answering the codec's message on failure; the data pack decoder installs it, since this package cannot import that one.
 var DecodeContextProvider func(data []byte, float bool) (LootNumber, string)
 
 var (
@@ -88,9 +76,7 @@ var (
 	builtinPredicateCache = map[string]LootCondition{}
 )
 
-// FindPredicate returns the predicate a data pack defines under the name, or
-// the built-in one.
-// vanilla: Registries.PREDICATE
+// FindPredicate returns the predicate a data pack defines under the name, or the built-in one.
 func FindPredicate(name string) (LootCondition, bool) {
 	if st := packLoot.Load(); st != nil {
 		if c, ok := st.predicates[name]; ok {
@@ -132,8 +118,7 @@ func PredicateNames() []string {
 	return names
 }
 
-// LootTableNames lists every loot table by name, the data packs' among the
-// built-in ones, sorted.
+// LootTableNames lists every loot table by name, the data packs' among the built-in ones, sorted.
 func LootTableNames() []string {
 	st := packLoot.Load()
 	names := make([]string, 0, len(LootTables))
@@ -153,8 +138,7 @@ func LootTableNames() []string {
 	return names
 }
 
-// ItemTagMembers returns the names of the items a tag groups, or false for a
-// tag this version does not define.
+// ItemTagMembers returns the names of the items a tag groups, or false for a tag this version does not define.
 func ItemTagMembers(tag string) ([]string, bool) {
 	return CurrentTagLookup().ItemTagMembers(tag)
 }
@@ -184,8 +168,7 @@ func (lookup *TagLookup) builtinTagMembers(registry, tag string, nameOf func(int
 	return nil, false
 }
 
-// EnchantmentTagMembers returns the names of the enchantments a tag groups,
-// or false for a tag this version does not define.
+// EnchantmentTagMembers returns the names of the enchantments a tag groups, or false for a tag this version does not define.
 func EnchantmentTagMembers(tag string) ([]string, bool) {
 	return CurrentTagLookup().EnchantmentTagMembers(tag)
 }
@@ -194,8 +177,7 @@ func (lookup *TagLookup) EnchantmentTagMembers(tag string) ([]string, bool) {
 	return lookup.syncTagMembers("minecraft:enchantment")(tag)
 }
 
-// BiomeTagMembers returns the names of the biomes a tag groups, or false for
-// a tag this version does not define.
+// BiomeTagMembers returns the names of the biomes a tag groups, or false for a tag this version does not define.
 func BiomeTagMembers(tag string) ([]string, bool) {
 	return CurrentTagLookup().BiomeTagMembers(tag)
 }
@@ -204,8 +186,7 @@ func (lookup *TagLookup) BiomeTagMembers(tag string) ([]string, bool) {
 	return lookup.syncTagMembers("minecraft:worldgen/biome")(tag)
 }
 
-// InstrumentTagMembers returns the names of the instruments a tag groups, or
-// false for a tag this version does not define.
+// InstrumentTagMembers returns the names of the instruments a tag groups, or false for a tag this version does not define.
 func InstrumentTagMembers(tag string) ([]string, bool) {
 	return CurrentTagLookup().InstrumentTagMembers(tag)
 }
@@ -215,11 +196,7 @@ func (lookup *TagLookup) InstrumentTagMembers(tag string) ([]string, bool) {
 	return lookup.syncTagMembers("minecraft:instrument")(tag)
 }
 
-// SyncTagMembers returns a resolver for the tags of one synchronized
-// registry; it reports false for a tag no data pack defines, while a defined
-// empty tag is an empty set.
-// vanilla: MappedRegistry.get(TagKey) returns empty for an unbound tag, and
-// HolderSetCodec reports the missing tag
+// SyncTagMembers returns a resolver for the tags of one synchronized registry; it reports false for a tag no data pack defines, while a defined empty tag is an empty set.
 func SyncTagMembers(registryName string) func(string) ([]string, bool) {
 	return func(tag string) ([]string, bool) { return CurrentTagLookup().syncTagMembers(registryName)(tag) }
 }
@@ -240,6 +217,5 @@ func (lookup *TagLookup) syncTagMembers(registryName string) func(string) ([]str
 	}
 }
 
-// EmptyTagMembers resolves a tag of a registry that defines none (the
-// client's built-in attribute registry): every tag is missing.
+// EmptyTagMembers resolves a tag of a registry that defines none (the client's built-in attribute registry): every tag is missing.
 func EmptyTagMembers(string) ([]string, bool) { return nil, false }

@@ -31,9 +31,8 @@ func fillBiomeNode() *Node {
 	}
 	biome := &Node{
 		Type: NodeArgument, Name: "biome", Executable: true, Parser: ParserResource,
-		Properties: func(b *protocol.Buffer) { b.PutString(biomeRegistry) },
-		Resource:   &ResourceArg{Registry: biomeRegistry},
-		Children:   []*Node{{Type: NodeLiteral, Name: "replace", Children: []*Node{filter}}},
+		Resource: &ResourceArg{Registry: biomeRegistry},
+		Children: []*Node{{Type: NodeLiteral, Name: "replace", Children: []*Node{filter}}},
 	}
 	to := &Node{Type: NodeArgument, Name: "to", Parser: ParserBlockPos, Children: []*Node{biome}}
 	from := &Node{Type: NodeArgument, Name: "from", Parser: ParserBlockPos, Children: []*Node{to}}

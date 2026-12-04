@@ -40,7 +40,6 @@ func LockTag(value nbt.CompoundTag) *nbt.OrderedCompound {
 			if Qualify(name) == "minecraft:custom_data" {
 				if data, ok := compoundTagOrSNBT(field); ok {
 					if key == "predicates" {
-						// vanilla: NbtPredicate.CODEC, TagParser.FLATTENED_CODEC
 						field = nbt.String(nbt.Stringify(data))
 					} else {
 						field = nbt.OrderedCopy(data)
@@ -54,9 +53,6 @@ func LockTag(value nbt.CompoundTag) *nbt.OrderedCompound {
 	return out
 }
 
-// qualifiedHolderSet namespaces an item holder set: an id, a #tag or a list of
-// ids; anything else is kept.
-// vanilla: RegistryCodecs.homogeneousList
 func qualifiedHolderSet(tag nbt.Tag) nbt.Tag {
 	switch v := tag.(type) {
 	case nbt.String:
@@ -68,7 +64,6 @@ func qualifiedHolderSet(tag nbt.Tag) nbt.Tag {
 		if v.Elem != nbt.TypeString {
 			return tag
 		}
-		// vanilla: ExtraCodecs.compactListCodec writes a one-element list as the element.
 		if len(v.Items) == 1 {
 			return qualifiedHolderSet(v.Items[0])
 		}

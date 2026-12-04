@@ -8,13 +8,8 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// stackTest is one decoded test of a stack's component.
 type stackTest func(protocol.ItemStack) bool
 
-// collectionTest is CollectionPredicate over elements of type T: every
-// "contains" test needs an element, every "count" entry a count in range, and
-// the element count must lie in "size".
-// vanilla: CollectionPredicate.test, CollectionContentsPredicate, CollectionCountsPredicate
 type collectionTest[T any] struct {
 	contains []func(T) bool
 	counts   []struct {
@@ -44,9 +39,6 @@ func (c collectionTest[T]) test(values []T) bool {
 	return c.size == nil || (int64(len(values)) >= c.size[0] && int64(len(values)) <= c.size[1])
 }
 
-// decodeCollection reads CollectionPredicate.codec; any malformed field fails
-// the whole record, as a record codec does.
-// vanilla: CollectionPredicate.codec
 func decodeCollection[T any](tag nbt.Tag, elem func(nbt.Tag) (func(T) bool, bool)) (collectionTest[T], bool) {
 	var out collectionTest[T]
 	fields, ok := nbt.CompoundView(tag)
@@ -100,9 +92,6 @@ func decodeCollection[T any](tag nbt.Tag, elem func(nbt.Tag) (func(T) bool, bool
 	return out, true
 }
 
-// parseBounds reads MinMaxBounds.Ints strictly: a number, or {min,max} with
-// min <= max; absent bounds are unbounded.
-// vanilla: MinMaxBounds.Ints.CODEC
 func parseBounds(tag nbt.Tag) (lo, hi int64, ok bool) {
 	lo, hi = -1<<31, 1<<31-1
 	if tag == nil {
@@ -130,8 +119,6 @@ func parseBounds(tag nbt.Tag) (lo, hi int64, ok bool) {
 	return lo, hi, lo <= hi
 }
 
-// optionalBounds is parseBounds for a field that may be absent, in which case
-// there is no bound.
 func optionalBounds(fields nbt.Compound, key string) (lo, hi int64, ok bool) {
 	if _, present := fields[key]; !present {
 		return -1 << 31, 1<<31 - 1, true
@@ -139,12 +126,7 @@ func optionalBounds(fields nbt.Compound, key string) (lo, hi int64, ok bool) {
 	return parseBounds(fields[key])
 }
 
-// DecodeComponentPredicate reads one entry of DataComponentMatchers' partial
-// predicates. typed reports whether vanilla tests the component's '~' value
-// with a predicate type of its own rather than by presence; ok is false when
-// the value cannot be read (always, for a typed component this package does
-// not model).
-// vanilla: DataComponentPredicates
+// DecodeComponentPredicate reads one entry of DataComponentMatchers' partial predicates.
 func DecodeComponentPredicate(name string, value nbt.Tag) (test func(protocol.ItemStack) bool, typed, ok bool) {
 	return CurrentTagLookup().decodeComponentPredicate(name, value)
 }
@@ -199,9 +181,6 @@ func (lookup *TagLookup) decodeComponentPredicate(name string, value nbt.Tag) (t
 	return nil, false, false
 }
 
-// decodeEnchantmentsTest reads the list of EnchantmentPredicate: each needs a
-// listed enchantment (any when unlisted) at a level in range.
-// vanilla: EnchantmentsPredicate.codec, EnchantmentPredicate.containedIn
 func (lookup *TagLookup) decodeEnchantmentsTest(stored bool, value nbt.Tag) (stackTest, bool) {
 	list, ok := value.(nbt.List)
 	if !ok {
@@ -269,9 +248,6 @@ func (lookup *TagLookup) decodeEnchantmentsTest(stored bool, value nbt.Tag) (sta
 	}, true
 }
 
-// decodeEnchantmentSet reads an enchantment holder set: one name, a #tag or a
-// list of names.
-// vanilla: RegistryCodecs.homogeneousList
 func (lookup *TagLookup) decodeEnchantmentSet(tag nbt.Tag) ([]int32, bool) {
 	one := func(s string) ([]int32, bool) {
 		if tagName, isTag := strings.CutPrefix(s, "#"); isTag {
@@ -302,10 +278,6 @@ func (lookup *TagLookup) decodeEnchantmentSet(tag nbt.Tag) ([]int32, bool) {
 	return ids, true
 }
 
-// exactComponentMatches compares one exact component with the stack's: the
-// value read onto a bare stack of the hand's item must be the one the hand's
-// patch holds, or both must hold the item's default.
-// vanilla: DataComponentExactPredicate.test
 func exactComponentMatches(hand protocol.ItemStack, name string, want nbt.Tag) bool {
 	probe := protocol.ItemStack{ItemID: hand.ItemID, Count: 1}
 	if !ReadComponent(&probe, name, want) {
@@ -314,7 +286,6 @@ func exactComponentMatches(hand protocol.ItemStack, name string, want nbt.Tag) b
 	wanted, ok := StackComponents(probe)[name]
 	have, held := StackComponents(hand)[name]
 	if name == "minecraft:lore" && ok {
-		// Every item's lore defaults to empty, which a patch of no lines equals.
 		_, removed := StackComponents(hand)["!"+name]
 		wantedList, _ := wanted.(nbt.List)
 		haveList, _ := have.(nbt.List)

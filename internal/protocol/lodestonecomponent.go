@@ -1,27 +1,15 @@
 package protocol
 
-// The minecraft:lodestone_tracker component is one of the unmodelled ones
-// this server keeps as the bytes it arrived in, but a compass used on a
-// lodestone becomes one, so its value is decoded and written here.
-
-// LodestoneTarget is the global place a compass points at: the dimension
-// its lodestone stands in, and the block.
 type LodestoneTarget struct {
 	Dimension string
 	X, Y, Z   int32
 }
 
-// LodestoneTracker is what one stack's minecraft:lodestone_tracker says:
-// the place its compass points at — nil for the spinning of no target — and
-// whether the game keeps the point tied to the lodestone that set it.
 type LodestoneTracker struct {
 	Target  *LodestoneTarget
 	Tracked bool
 }
 
-// LodestoneTrackerOf returns what the tracker a stack carries says,
-// reporting false for a stack that carries none — absent, the component is
-// the item's own default, the compass that points at the world spawn.
 func (s ItemStack) LodestoneTrackerOf() (LodestoneTracker, bool) {
 	r, ok := s.rawReader(DataComponentLodestoneTracker)
 	if !ok {
@@ -30,8 +18,6 @@ func (s ItemStack) LodestoneTrackerOf() (LodestoneTracker, bool) {
 	return lodestoneTrackerValue(r)
 }
 
-// SetLodestoneTracker lays the minecraft:lodestone_tracker component on the
-// stack, storing what it says as the value its codec carries.
 func (s *ItemStack) SetLodestoneTracker(tracker LodestoneTracker) {
 	s.setRaw(DataComponentLodestoneTracker, func(value *Buffer) {
 		value.PutBool(tracker.Target != nil)
@@ -43,17 +29,11 @@ func (s *ItemStack) SetLodestoneTracker(tracker LodestoneTracker) {
 	})
 }
 
-// readLodestoneTracker reads one minecraft:lodestone_tracker value, the
-// shape the raw-component reader checks a stack's arrival against.
-// vanilla: LodestoneTracker.STREAM_CODEC, GlobalPos.STREAM_CODEC
 func readLodestoneTracker(r *Reader) bool {
 	_, ok := lodestoneTrackerValue(r)
 	return ok
 }
 
-// lodestoneTrackerValue decodes one tracker's value, answering whether it
-// is whole: the target's present flag, then its dimension as an identifier
-// and its block, then the tracked flag.
 func lodestoneTrackerValue(r *Reader) (LodestoneTracker, bool) {
 	var tracker LodestoneTracker
 	if !r.ReadBool() {

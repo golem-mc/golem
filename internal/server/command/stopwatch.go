@@ -38,7 +38,7 @@ func stopwatchNode() *Node {
 	query := stopwatchIDArg()
 	query.Executable = true
 	query.Children = []*Node{{Type: NodeArgument, Name: "scale", Parser: ParserDouble, Executable: true,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0) }, Check: checkDoubleArg}}
+		Check: checkDoubleArg}}
 	restart := stopwatchIDArg()
 	restart.Executable = true
 	remove := stopwatchIDArg()

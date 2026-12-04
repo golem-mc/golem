@@ -3,7 +3,7 @@ package registry
 // BeeEffect is the effect a flower gives a bee that touches it or is fed it.
 type BeeEffect struct {
 	Effect   int32
-	Duration int32 // ticks
+	Duration int32
 }
 
 var beeEffects = func() (t [BlockCount]*BeeEffect) {
@@ -12,8 +12,7 @@ var beeEffects = func() (t [BlockCount]*BeeEffect) {
 	return t
 }()
 
-// BeeInteractionEffect returns the effect the block gives a bee, false for a
-// block that gives none. vanilla: FlowerBlock.getBeeInteractionEffect
+// BeeInteractionEffect returns the effect the block gives a bee, false for a block that gives none.
 func (b Block) BeeInteractionEffect() (BeeEffect, bool) {
 	if b >= BlockCount || beeEffects[b] == nil {
 		return BeeEffect{}, false
@@ -21,9 +20,7 @@ func (b Block) BeeInteractionEffect() (BeeEffect, bool) {
 	return *beeEffects[b], true
 }
 
-// BeeInteractionEffect returns the effect a bee takes from feeding it the
-// item, false for an item that places no such flower.
-// vanilla: Bee.mobInteract
+// BeeInteractionEffect returns the effect a bee takes from feeding it the item, false for an item that places no such flower.
 func (i Item) BeeInteractionEffect() (BeeEffect, bool) {
 	b, ok := i.Block()
 	if !ok {

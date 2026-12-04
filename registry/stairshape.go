@@ -1,9 +1,7 @@
 package registry
 
-// stairDirs are the horizontal directions clockwise, from north.
 var stairDirs = [4]string{"north", "east", "south", "west"}
 
-// stairDelta is the cell offset of each stairDirs entry.
 var stairDelta = [4][2]int32{{0, -1}, {1, 0}, {0, 1}, {-1, 0}}
 
 func stairDirIndex(facing string) int {
@@ -15,9 +13,7 @@ func stairDirIndex(facing string) int {
 	return 0
 }
 
-// StairsStateWithShape sets the corner shape of the stair placed at (x, y, z)
-// from the stairs beside it; a block that is not a stair is unchanged.
-// vanilla: StairBlock.getStairsShape
+// StairsStateWithShape sets the corner shape of the stair placed at (x, y, z) from the stairs beside it; a block that is not a stair is unchanged.
 func StairsStateWithShape(w BlockReader, b Block, placed uint16, x, y, z int32) uint16 {
 	if !b.IsStairs() {
 		return placed
@@ -31,10 +27,6 @@ func StairsStateWithShape(w BlockReader, b Block, placed uint16, x, y, z int32) 
 	return placed
 }
 
-// stairsShape: the stair the facing points at makes an outer corner, the one
-// behind an inner corner, each only same-half and perpendicular, and refused
-// when the corner's open side holds a stair facing this way (a straight run).
-// vanilla: StairBlock.getStairsShape
 func stairsShape(w BlockReader, facing int, half string, x, y, z int32) string {
 	counterClockwise := (facing + 3) % 4
 	if behind, ok := stairBeside(w, facing, facing, half, x, y, z); ok &&
@@ -54,9 +46,6 @@ func stairsShape(w BlockReader, facing int, half string, x, y, z int32) string {
 	return "straight"
 }
 
-// stairBeside reads the cell one step along d and reports the facing of the
-// stair there when it is a stair of the same half on a perpendicular axis to
-// facing.
 func stairBeside(w BlockReader, d, facing int, half string, x, y, z int32) (int, bool) {
 	state := w.BlockAt(x+stairDelta[d][0], y, z+stairDelta[d][1])
 	if !BlockOf(state).IsStairs() || StateValue(state, PropHalf) != half {
@@ -69,9 +58,6 @@ func stairBeside(w BlockReader, d, facing int, half string, x, y, z int32) (int,
 	return neighbour, true
 }
 
-// stairCanTakeShape is StairBlock.canTakeShape: the corner is refused when
-// the cell it opens toward holds a stair of the same half facing this stair's
-// way.
 func stairCanTakeShape(w BlockReader, d, facing int, half string, x, y, z int32) bool {
 	state := w.BlockAt(x+stairDelta[d][0], y, z+stairDelta[d][1])
 	if !BlockOf(state).IsStairs() {

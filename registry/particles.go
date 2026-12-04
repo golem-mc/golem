@@ -8,8 +8,7 @@ var particleIDs = func() map[string]int32 {
 	return ids
 }()
 
-// ParticleID reports the ID of the named particle type and whether the
-// type carries data of its own.
+// ParticleID reports the ID of the named particle type and whether the type carries data of its own.
 func ParticleID(name string) (id int32, withData, ok bool) {
 	id, ok = particleIDs[name]
 	return id, ok && particlesWithData[name], ok

@@ -6,31 +6,24 @@ import "sync/atomic"
 type EnchProviderKind uint8
 
 // Enchantment provider types.
-// vanilla: EnchantmentProvider.DIRECT_CODEC
 const (
 	EnchProviderSingle EnchProviderKind = iota
 	EnchProviderByCost
 	EnchProviderByCostWithDifficulty
 )
 
-// IntRange is an int provider that draws uniformly from Min to Max inclusive;
-// a constant has Min == Max.
-// vanilla: ConstantInt, UniformInt
+// IntRange is an int provider that draws uniformly from Min to Max inclusive; a constant has Min == Max.
 type IntRange struct{ Min, Max int32 }
 
-// EnchantmentProvider is one enchantment_provider entry. Candidates are the
-// members of Tag (without the '#'), else Names.
-// vanilla: EnchantmentProvider, EnchantmentsByCost, EnchantmentsByCostWithDifficulty, SingleEnchantment
+// EnchantmentProvider is one enchantment_provider entry.
 type EnchantmentProvider struct {
 	Kind EnchProviderKind
-	// Tag and Names pick the by-cost candidates; Names[0] is the single
-	// provider's enchantment.
+	// Tag and Names pick the by-cost candidates; Names[0] is the single provider's enchantment.
 	Tag   string
 	Names []string
 	// Cost is the by_cost provider's cost, Level the single provider's level.
 	Cost, Level IntRange
-	// MinCost and MaxCostSpan: by_cost_with_difficulty draws MinCost plus up to
-	// MaxCostSpan scaled by the local difficulty's special multiplier.
+	// MinCost and MaxCostSpan: by_cost_with_difficulty draws MinCost plus up to MaxCostSpan scaled by the local difficulty's special multiplier.
 	MinCost, MaxCostSpan int32
 }
 
@@ -50,8 +43,7 @@ func (p EnchantmentProvider) Candidates() []int32 {
 
 var enchantmentProviders atomic.Pointer[map[string]EnchantmentProvider]
 
-// EnchantmentProviderByName returns the provider registered under a resource
-// id, from the data pack over the built-in table.
+// EnchantmentProviderByName returns the provider registered under a resource id, from the data pack over the built-in table.
 func EnchantmentProviderByName(name string) (EnchantmentProvider, bool) {
 	if m := enchantmentProviders.Load(); m != nil {
 		if p, ok := (*m)[name]; ok {
@@ -62,9 +54,7 @@ func EnchantmentProviderByName(name string) (EnchantmentProvider, bool) {
 	return p, ok
 }
 
-// ApplyPackEnchantmentProviders layers the data packs' providers over the
-// built-in ones; nil clears them.
-// vanilla: RegistryDataLoader.WORLD_REGISTRIES
+// ApplyPackEnchantmentProviders layers the data packs' providers over the built-in ones; nil clears them.
 func ApplyPackEnchantmentProviders(packs map[string]EnchantmentProvider) {
 	if len(packs) == 0 {
 		enchantmentProviders.Store(nil)

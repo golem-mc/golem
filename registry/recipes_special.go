@@ -4,14 +4,8 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// The firework special recipes, matched here because their stacks are
-// computed from the grid; the data is the crafting_special_firework_*
-// files. The banner ones are in recipes_banner.go.
-
 const fireworkRocketCount = 3
 
-// The firework explosion shape IDs the star recipe picks by shape item.
-// vanilla: FireworkExplosion.Shape
 const (
 	fireworkShapeSmallBall = 0
 	fireworkShapeLargeBall = 1
@@ -20,7 +14,6 @@ const (
 	fireworkShapeBurst     = 4
 )
 
-// fireworkItems are the item IDs the three recipes name, looked up once.
 var fireworkItems = struct {
 	paper, gunpowder, star, trail, twinkle int32
 	shapes                                 map[int32]int32
@@ -45,7 +38,6 @@ func mustItemID(name string) int32 {
 	return id
 }
 
-// fireworkDye returns the firework colour of a dye item.
 func fireworkDye(stack protocol.ItemStack) (int32, bool) {
 	if !Item(stack.ItemID).InTag(ItemTagIDDyes) {
 		return 0, false
@@ -57,7 +49,6 @@ func fireworkDye(stack protocol.ItemStack) (int32, bool) {
 	return FireworkDyeColour(int(c)), true
 }
 
-// fireworkShape returns the shape a shape item picks, false for any other.
 func fireworkShape(item int32) (int32, bool) {
 	if Item(item).InTag(ItemTagIDSkulls) {
 		return fireworkShapeCreeper, true
@@ -66,8 +57,6 @@ func fireworkShape(item int32) (int32, bool) {
 	return shape, ok
 }
 
-// specialCraftResult returns what the grid-computed recipes make of the
-// grid, the empty stack when none matches.
 func specialCraftResult(cells []protocol.ItemStack) protocol.ItemStack {
 	filled := 0
 	for i := range cells {
@@ -89,8 +78,6 @@ func specialCraftResult(cells []protocol.ItemStack) protocol.ItemStack {
 	return protocol.ItemStack{}
 }
 
-// fireworkRocket is one paper, one to three gunpowder and any stars.
-// vanilla: FireworkRocketRecipe
 func fireworkRocket(cells []protocol.ItemStack) (protocol.ItemStack, bool) {
 	hasShell := false
 	fuel := int32(0)
@@ -108,7 +95,6 @@ func fireworkRocket(cells []protocol.ItemStack) (protocol.ItemStack, bool) {
 				return protocol.ItemStack{}, false
 			}
 		case cell.ItemID == fireworkItems.star:
-			// A star without an explosion adds none.
 			if e, ok := cell.FireworkExplosionOf(); ok {
 				explosions = append(explosions, e)
 			}
@@ -121,17 +107,12 @@ func fireworkRocket(cells []protocol.ItemStack) (protocol.ItemStack, bool) {
 	}
 	rocket, _ := ItemID("minecraft:firework_rocket")
 	result := protocol.ItemStack{ItemID: rocket, Count: fireworkRocketCount}
-	// A component equal to the item's default is dropped from the patch.
-	// vanilla: PatchedDataComponentMap.set
 	if fuel != 1 || len(explosions) > 0 {
 		result.SetRaw(protocol.FireworksRawComponent(fuel, explosions))
 	}
 	return result, true
 }
 
-// fireworkStar is one gunpowder, at least one dye, and at most one each of
-// a shape item, a trail and a twinkle.
-// vanilla: FireworkStarRecipe
 func fireworkStar(cells []protocol.ItemStack) (protocol.ItemStack, bool) {
 	var hasFuel, hasShape, hasTrail, hasTwinkle bool
 	explosion := protocol.FireworkExplosion{Shape: fireworkShapeSmallBall}
@@ -172,9 +153,6 @@ func fireworkStar(cells []protocol.ItemStack) (protocol.ItemStack, bool) {
 	return result, true
 }
 
-// fireworkStarFade is one star and at least one dye: the star with the dyes
-// as its fade colours.
-// vanilla: FireworkStarFadeRecipe
 func fireworkStarFade(cells []protocol.ItemStack) (protocol.ItemStack, bool) {
 	var target protocol.ItemStack
 	var colours []int32

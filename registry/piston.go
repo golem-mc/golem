@@ -1,7 +1,6 @@
 package registry
 
-// The piston tables again, indexed by Block, so a state classifies with
-// BlockOf and one array read.
+// The piston tables again, indexed by Block, so a state classifies with BlockOf and one array read.
 var (
 	PistonDestroyOnPushBlocks  = BlocksWhere(func(n string) bool { return PistonDestroyOnPush[n] })
 	PistonImmovableBlocks      = BlocksWhere(func(n string) bool { return PistonImmovable[n] })

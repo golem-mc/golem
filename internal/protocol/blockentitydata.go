@@ -4,8 +4,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// blockEntityTypeIDs maps every type a chunk entry or command tag may name,
-// modelled or carried, to this version's minecraft:block_entity_type ID.
 var blockEntityTypeIDs = map[string]int32{
 	"minecraft:furnace":                 BlockEntityFurnace,
 	"minecraft:chest":                   BlockEntityChest,
@@ -58,7 +56,6 @@ var blockEntityTypeIDs = map[string]int32{
 	"minecraft:potent_sulfur":           BlockEntityPotentSulfur,
 }
 
-// blockEntityTypeNames is blockEntityTypeIDs inverted, indexed by ID.
 var blockEntityTypeNames = func() []string {
 	names := make([]string, RegistrySizeBlockEntityType)
 	for name, id := range blockEntityTypeIDs {
@@ -67,15 +64,11 @@ var blockEntityTypeNames = func() []string {
 	return names
 }()
 
-// BlockEntityTypeID returns a block entity type's minecraft:block_entity_type
-// ID, false for a name the registry does not carry.
 func BlockEntityTypeID(name string) (int32, bool) {
 	id, ok := blockEntityTypeIDs[name]
 	return id, ok
 }
 
-// BlockEntityTypeName is BlockEntityTypeID's reverse, false for an ID past the
-// registry.
 func BlockEntityTypeName(id int32) (string, bool) {
 	if id < 0 || int(id) >= len(blockEntityTypeNames) || blockEntityTypeNames[id] == "" {
 		return "", false
@@ -83,17 +76,10 @@ func BlockEntityTypeName(id int32) (string, bool) {
 	return blockEntityTypeNames[id], true
 }
 
-// SetBlockEntityData lays minecraft:block_entity_data on the stack: the
-// block entity type's registry ID and the network NBT compound a placed
-// block reads its data from. It reports false for a type the registry does
-// not name or a compound that cannot be encoded.
-// vanilla: BlockItem.setBlockEntityData, TypedEntityData.STREAM_CODEC
 func (s *ItemStack) SetBlockEntityData(entityType int32, tag nbt.CompoundTag) bool {
 	return s.setTypedEntityData(DataComponentBlockEntityData, RegistrySizeBlockEntityType, entityType, tag)
 }
 
-// SetEntityData is SetBlockEntityData for minecraft:entity_data, naming an
-// entity type.
 func (s *ItemStack) SetEntityData(entityType int32, tag nbt.CompoundTag) bool {
 	return s.setTypedEntityData(DataComponentEntityData, RegistrySizeEntityType, entityType, tag)
 }
@@ -113,20 +99,16 @@ func (s *ItemStack) setTypedEntityData(component, registrySize, entityType int32
 	return true
 }
 
-// BlockEntityDataOf returns the block entity type and compound the stack's
-// minecraft:block_entity_data component carries.
 func (s ItemStack) BlockEntityDataOf() (int32, nbt.Compound, bool) {
 	id, tag, ok := s.BlockEntityDataTag()
 	view, _ := nbt.CompoundView(tag)
 	return id, view, ok
 }
 
-// BlockEntityDataTag reads block entity data retaining compound insertion history.
 func (s ItemStack) BlockEntityDataTag() (int32, nbt.CompoundTag, bool) {
 	return s.typedEntityDataOf(DataComponentBlockEntityData)
 }
 
-// EntityDataTag reads entity data retaining compound insertion history.
 func (s ItemStack) EntityDataTag() (int32, nbt.CompoundTag, bool) {
 	return s.typedEntityDataOf(DataComponentEntityData)
 }
@@ -151,7 +133,6 @@ func (s ItemStack) typedEntityDataOf(component int32) (int32, nbt.CompoundTag, b
 	return entityType, withoutEntityID(compound), true
 }
 
-// vanilla: TypedEntityData.stripId
 func withoutEntityID(tag nbt.CompoundTag) nbt.CompoundTag {
 	if tag == nil {
 		return nbt.NewOrderedCompound(0)

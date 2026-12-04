@@ -48,21 +48,7 @@ func gamemodeNode() *Node {
 		Name:     "gamemode",
 		Required: PermLevelGamemasters,
 		Children: []*Node{
-			gamemodeArgNode(&Node{
-				Type:       NodeArgument,
-				Name:       "target",
-				Executable: true,
-				Parser:     ParserEntity,
-				// 0x02 selects players and lets the selector
-				// name several of them; 0x01, not set here,
-				// pins an entity argument to a single target.
-				Properties: func(b *protocol.Buffer) { b.PutU8(0x02) },
-				EntityArg:  &EntityArg{PlayersOnly: true},
-				Suggests:   AskServerSuggestion,
-				Completions: func(ctx any, partial string) (int, []string) {
-					return EntityCompletions(ctx, partial)
-				},
-			}),
+			gamemodeArgNode(runnable(entityArg("target", &EntityArg{PlayersOnly: true}))),
 		},
 	}
 }

@@ -7,18 +7,11 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// enumValue is one constant of an enum component: its wire id and the name
-// its codec writes.
 type enumValue struct {
 	id   int32
 	name string
 }
 
-// enumComponent is a component whose codec writes an enum by its lower-case
-// name and whose stream codec sends the id. values[0] is what an unknown id
-// decodes to, unless oob is clamp (an id past either end is that end) or wrap
-// (floorMod by the count).
-// vanilla: StringRepresentable.fromEnum, ByIdMap
 type enumComponent struct {
 	name   string
 	typ    int32
@@ -26,7 +19,6 @@ type enumComponent struct {
 	oob    oobStrategy
 }
 
-// oobStrategy is a ByIdMap.OutOfBoundsStrategy.
 type oobStrategy uint8
 
 const (
@@ -36,41 +28,30 @@ const (
 )
 
 var enumComponents = [...]enumComponent{
-	// vanilla: Axolotl.Variant (ByIdMap ZERO)
 	{"minecraft:axolotl/variant", protocol.DataComponentAxolotlVariant, []enumValue{
 		{0, "lucy"}, {1, "wild"}, {2, "gold"}, {3, "cyan"}, {4, "blue"},
 	}, zero},
-	// vanilla: Salmon.Variant (ByIdMap CLAMP)
 	{"minecraft:salmon/size", protocol.DataComponentSalmonSize, []enumValue{
 		{0, "small"}, {1, "medium"}, {2, "large"},
 	}, clamp},
-	// vanilla: Rabbit.Variant (ByIdMap.sparse, DEFAULT brown)
 	{"minecraft:rabbit/variant", protocol.DataComponentRabbitVariant, []enumValue{
 		{0, "brown"}, {1, "white"}, {2, "black"}, {3, "white_splotched"}, {4, "gold"}, {5, "salt"}, {99, "evil"},
 	}, zero},
-	// The id is the packed one, base size | index << 8.
-	// vanilla: TropicalFish.Pattern (ByIdMap.sparse, KOB)
 	{"minecraft:tropical_fish/pattern", protocol.DataComponentTropicalFishPattern, []enumValue{
 		{0, "kob"}, {1 << 8, "sunstreak"}, {2 << 8, "snooper"}, {3 << 8, "dasher"}, {4 << 8, "brinely"}, {5 << 8, "spotty"},
 		{1, "flopper"}, {1 | 1<<8, "stripey"}, {1 | 2<<8, "glitter"}, {1 | 3<<8, "blockfish"}, {1 | 4<<8, "betty"}, {1 | 5<<8, "clayfish"},
 	}, zero},
-	// vanilla: Fox.Variant (ByIdMap ZERO)
 	{"minecraft:fox/variant", protocol.DataComponentFoxVariant, []enumValue{{0, "red"}, {1, "snow"}}, zero},
-	// vanilla: Parrot.Variant (ByIdMap CLAMP)
 	{"minecraft:parrot/variant", protocol.DataComponentParrotVariant, []enumValue{
 		{0, "red_blue"}, {1, "blue"}, {2, "green"}, {3, "yellow_blue"}, {4, "gray"},
 	}, clamp},
-	// vanilla: MushroomCow.Variant (ByIdMap CLAMP)
 	{"minecraft:mooshroom/variant", protocol.DataComponentMooshroomVariant, []enumValue{{0, "red"}, {1, "brown"}}, clamp},
-	// vanilla: equine.Variant (ByIdMap WRAP)
 	{"minecraft:horse/variant", protocol.DataComponentHorseVariant, []enumValue{
 		{0, "white"}, {1, "creamy"}, {2, "chestnut"}, {3, "brown"}, {4, "black"}, {5, "gray"}, {6, "dark_brown"},
 	}, wrap},
-	// vanilla: Llama.Variant (ByIdMap CLAMP)
 	{"minecraft:llama/variant", protocol.DataComponentLlamaVariant, []enumValue{
 		{0, "creamy"}, {1, "white"}, {2, "brown"}, {3, "gray"},
 	}, clamp},
-	// vanilla: DyeColor (ByIdMap ZERO)
 	{"minecraft:dye", protocol.DataComponentDye, dyeEnumValues(), zero},
 	{"minecraft:wolf/collar", protocol.DataComponentWolfCollar, dyeEnumValues(), zero},
 	{"minecraft:cat/collar", protocol.DataComponentCatCollar, dyeEnumValues(), zero},
@@ -81,7 +62,6 @@ var enumComponents = [...]enumComponent{
 	{"minecraft:tropical_fish/pattern_color", protocol.DataComponentTropicalFishPatternColor, dyeEnumValues(), zero},
 }
 
-// dyeEnumValues lists DyeNames by their DyeColor ids.
 func dyeEnumValues() []enumValue {
 	values := make([]enumValue, len(DyeNames))
 	for i, name := range DyeNames {
@@ -90,7 +70,6 @@ func dyeEnumValues() []enumValue {
 	return values
 }
 
-// decode is the constant the stream codec reads id as.
 func (c *enumComponent) decode(id int32) enumValue {
 	for _, v := range c.values {
 		if v.id == id {
@@ -106,25 +85,15 @@ func (c *enumComponent) decode(id int32) enumValue {
 	return c.values[0]
 }
 
-// holderComponents are the components naming one registry entry. A stack
-// whose holder is inline (wire ID 0) is not written, and an inline value
-// read from a file is refused.
-// vanilla: RegistryCodecs.holder
 var holderComponents = [...]struct {
 	name, registry string
 	of             func(protocol.ItemStack) (int32, bool)
 	set            func(*protocol.ItemStack, int32)
 }{
-	// vanilla: InstrumentComponent.CODEC
 	{"minecraft:instrument", "minecraft:instrument", protocol.ItemStack.InstrumentOf, (*protocol.ItemStack).SetInstrument},
-	// vanilla: PaintingVariant.CODEC
 	{"minecraft:painting/variant", "minecraft:painting_variant", protocol.ItemStack.PaintingVariantOf, (*protocol.ItemStack).SetPaintingVariant},
 }
 
-// rawHolderComponents are the components naming one entry of a registry by a
-// bare registry ID, with no inline form. builtin lists the entries of a
-// registry the client has built in and the server does not synchronize.
-// vanilla: ByteBufCodecs.holderRegistry
 var rawHolderComponents = [...]struct {
 	name, registry string
 	typ            int32
@@ -148,8 +117,6 @@ var rawHolderComponents = [...]struct {
 	{"minecraft:cat/sound_variant", "minecraft:cat_sound_variant", protocol.DataComponentCatSoundVariant, nil},
 }
 
-// putVariantComponents adds the stack's trim, holder, enum and
-// potion_duration_scale components to components.
 func putVariantComponents(stack protocol.ItemStack, components nbt.Compound) {
 	put := func(name string, tag nbt.Tag) {
 		components[name] = tag
@@ -158,7 +125,6 @@ func putVariantComponents(stack protocol.ItemStack, components nbt.Compound) {
 		m, mok := entryName("minecraft:trim_material", material)
 		p, pok := entryName("minecraft:trim_pattern", pattern)
 		if mok && pok {
-			// vanilla: ArmorTrim.CODEC
 			tag := nbt.NewOrderedCompound(2)
 			tag.Set("material", nbt.String(m))
 			tag.Set("pattern", nbt.String(p))
@@ -190,8 +156,6 @@ func putVariantComponents(stack protocol.ItemStack, components nbt.Compound) {
 	}
 }
 
-// readVariantComponent is readComponentKnown for the components
-// putVariantComponents writes.
 func (lookup *TagLookup) readVariantComponent(stack *protocol.ItemStack, name string, value nbt.Tag) (ok, modeled bool) {
 	switch name {
 	case "minecraft:block_transformer":
@@ -211,7 +175,6 @@ func (lookup *TagLookup) readVariantComponent(stack *protocol.ItemStack, name st
 	case "minecraft:potion_duration_scale":
 		f, isNumber := nbt.NumberValue(value)
 		scale := float32(f)
-		// vanilla: ExtraCodecs.NON_NEGATIVE_FLOAT, read as Number.floatValue
 		if !isNumber || !(scale >= 0) || math.IsInf(float64(scale), 1) {
 			return false, true
 		}
@@ -256,12 +219,8 @@ func (lookup *TagLookup) readVariantComponent(stack *protocol.ItemStack, name st
 	return lookup.readModelDataComponent(stack, name, value)
 }
 
-// entryName is the name of a synchronized registry's entry (or an item's), false for an ID
-// past it.
 func entryName(registry string, id int32) (string, bool) { return entryNameOf(registry, nil, id) }
 
-// entryNameOf is entryName with builtin standing in for a registry that is
-// not synchronized.
 func entryNameOf(registry string, builtin []string, id int32) (string, bool) {
 	if registry == registryItem {
 		return ItemName(id)
@@ -276,13 +235,8 @@ func entryNameOf(registry string, builtin []string, id int32) (string, bool) {
 	return r.Entries[id], true
 }
 
-// entryID reads a registry reference: a string naming an entry of the
-// registry, the namespace defaulting to minecraft. Anything else, an inline
-// value among them, is refused.
 func entryID(registry string, value nbt.Tag) (int32, bool) { return entryIDOf(registry, nil, value) }
 
-// entryIDOf is entryID with builtin standing in for a registry that is not
-// synchronized.
 func entryIDOf(registry string, builtin []string, value nbt.Tag) (int32, bool) {
 	name, ok := value.(nbt.String)
 	if !ok {
@@ -302,10 +256,7 @@ func entryIDOf(registry string, builtin []string, value nbt.Tag) (int32, bool) {
 	return id, id >= 0
 }
 
-// StackVariant is the entry a mob-variant component of the stack names: an
-// enum component's canonical wire id and serialized name, or a registry
-// holder's id and entry name.
-// vanilla: Entity.applyComponentsFromItemStack
+// StackVariant is the entry a mob-variant component of the stack names: an enum component's canonical wire id and serialized name, or a registry holder's id and entry name.
 func StackVariant(stack protocol.ItemStack, component int32) (id int32, name string, ok bool) {
 	raw, found := stack.EnumOf(component)
 	if !found {
@@ -326,8 +277,7 @@ func StackVariant(stack protocol.ItemStack, component int32) (id int32, name str
 	return 0, "", false
 }
 
-// EnumComponentName is the name an enum component's codec writes for a wire
-// id, false for a component that is not an enum.
+// EnumComponentName is the name an enum component's codec writes for a wire id, false for a component that is not an enum.
 func EnumComponentName(component string, id int32) (string, bool) {
 	for i := range enumComponents {
 		if enumComponents[i].name == component {

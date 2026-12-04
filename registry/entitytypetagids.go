@@ -34,7 +34,6 @@ var (
 	EntityTypeTagIDWitherFriends             = mustEntityTypeTag("minecraft:wither_friends")
 )
 
-// mustEntityTypeTag rejects a misspelled built-in tag at initialization.
 func mustEntityTypeTag(tag string) EntityTypeTagID {
 	id := EntityTypeTagOf(tag)
 	if id == noEntityTypeTag {

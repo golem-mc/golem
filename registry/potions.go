@@ -1,11 +1,6 @@
 package registry
 
-// The potion table's accessors: potions_gen.go holds the built-in
-// minecraft:potion registry itself, its entries in the order the wire's IDs
-// number them.
-
-// PotionID returns the ID a potion_contents component names the potion by,
-// or false for a name the registry does not carry.
+// PotionID returns the ID a potion_contents component names the potion by, or false for a name the registry does not carry.
 func PotionID(name string) (int32, bool) {
 	name = Qualify(name)
 	for id, potion := range potions {
@@ -25,8 +20,7 @@ func MustPotion(name string) int32 {
 	return id
 }
 
-// PotionName returns the name a potion ID travels under, or false for an ID
-// the registry does not carry.
+// PotionName returns the name a potion ID travels under, or false for an ID the registry does not carry.
 func PotionName(id int32) (string, bool) {
 	if id < 0 || int(id) >= len(potions) {
 		return "", false
@@ -34,10 +28,7 @@ func PotionName(id int32) (string, bool) {
 	return potions[id].Name, true
 }
 
-// PotionEffects returns the effects drinking the potion named by the ID a
-// potion_contents component carries gives, in the order the potion hands
-// them out. An ID the registry does not carry is nothing: the wire reader
-// has already refused the stack that carried it.
+// PotionEffects returns the effects drinking the potion named by the ID a potion_contents component carries gives, in the order the potion hands them out.
 func PotionEffects(id int32) []EffectSpec {
 	if id < 0 || int(id) >= len(potions) {
 		return nil

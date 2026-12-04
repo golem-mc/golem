@@ -5,11 +5,6 @@ import (
 	"sync/atomic"
 )
 
-// The structure registry and its tags (data/minecraft/tags/worldgen/structure
-// in the server jar). The client holds no copy, so the names never travel.
-
-// packStructures holds the ids of the structures the data packs add to the
-// registry.
 var packStructures atomic.Pointer[[]string]
 
 // ApplyPackStructures sets the structures the data packs add; nil clears them.
@@ -21,8 +16,7 @@ func ApplyPackStructures(ids []string) {
 	packStructures.Store(&ids)
 }
 
-// StructureExists reports whether the structure registry holds the id,
-// whether built in or from a data pack.
+// StructureExists reports whether the structure registry holds the id, whether built in or from a data pack.
 func StructureExists(id string) bool {
 	if slices.Contains(structureIDs, id) {
 		return true
@@ -31,8 +25,7 @@ func StructureExists(id string) bool {
 	return p != nil && slices.Contains(*p, id)
 }
 
-// StructureTagMembers returns the structures a tag holds, nested tags
-// expanded, and false for a tag that does not exist.
+// StructureTagMembers returns the structures a tag holds, nested tags expanded, and false for a tag that does not exist.
 func StructureTagMembers(tag string) ([]string, bool) {
 	members, ok := structureTags[tag]
 	if !ok {
@@ -57,19 +50,16 @@ func cutHash(s string) (string, bool) {
 	return s, false
 }
 
-// PointOfInterestTypeExists reports whether the point of interest registry
-// holds the id.
+// PointOfInterestTypeExists reports whether the point of interest registry holds the id.
 func PointOfInterestTypeExists(id string) bool { return slices.Contains(pointOfInterestTypes, id) }
 
-// PointOfInterestTagExists reports whether the point of interest registry
-// has a tag of the name.
+// PointOfInterestTagExists reports whether the point of interest registry has a tag of the name.
 func PointOfInterestTagExists(tag string) bool {
 	_, ok := PointOfInterestTagMembers(tag)
 	return ok
 }
 
-// PointOfInterestTagMembers returns the point-of-interest types a tag holds,
-// and false for a tag that does not exist.
+// PointOfInterestTagMembers returns the point-of-interest types a tag holds, and false for a tag that does not exist.
 func PointOfInterestTagMembers(tag string) ([]string, bool) {
 	for _, r := range BuiltinTags {
 		if r.Registry != "minecraft:point_of_interest_type" {

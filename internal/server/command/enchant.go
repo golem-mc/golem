@@ -38,23 +38,12 @@ const (
 // zero.
 // vanilla: EnchantCommand.register
 func enchantNode() *Node {
-	targetsArg := &Node{
-		Type:       NodeArgument,
-		Name:       "targets",
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x00) }, // entities, several
-		EntityArg:  entityTargets(),
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-	}
+	targetsArg := entityArg("targets", entityTargets())
 	enchantmentArg := &Node{
 		Type:        NodeArgument,
 		Name:        "enchantment",
 		Executable:  true,
 		Parser:      ParserResource,
-		Properties:  func(b *protocol.Buffer) { b.PutString(enchantmentRegistry) },
 		Resource:    &ResourceArg{Registry: enchantmentRegistry},
 		Suggests:    AskServerSuggestion,
 		Completions: ResourceCompletions(enchantmentRegistry),

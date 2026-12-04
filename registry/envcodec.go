@@ -10,7 +10,6 @@ import (
 )
 
 // DecodeEnvTimeline resolves a holder and reads its numeric and discrete tracks.
-// vanilla: Timeline.CODEC, Timeline.DIRECT_CODEC
 func DecodeEnvTimeline(tag nbt.Tag) (EnvTimeline, error) {
 	if id, ok := tag.(nbt.String); ok {
 		if !protocol.ValidIdentifier(string(id)) {
@@ -77,8 +76,6 @@ var envModifiers = map[string]EnvFloatOp{
 	"and": EnvAnd, "nand": EnvNand, "or": EnvOr, "nor": EnvNor, "xor": EnvXor, "xnor": EnvXnor,
 }
 
-// decodeEnvTrack reads the modifier, easing and ordered keyframes.
-// vanilla: AttributeTrack.createCodec, KeyframeTrack.mapCodec, validatePeriod
 func decodeEnvTrack(tag nbt.Tag, period int32, attr EnvAttribute) (EnvFloatTrack, error) {
 	var track EnvFloatTrack
 	c, ok := nbt.CompoundView(tag)
@@ -127,7 +124,6 @@ func decodeEnvTrack(tag nbt.Tag, period int32, attr EnvAttribute) (EnvFloatTrack
 	return track, nil
 }
 
-// decodeEnvEase reads the easing forms supported by EnvFloatTrack.
 func decodeEnvEase(tag nbt.Tag) (EnvEase, error) {
 	var ease EnvEase
 	if tag == nil || tag == nbt.String("linear") {
@@ -162,15 +158,12 @@ func decodeEnvEase(tag nbt.Tag) (EnvEase, error) {
 	return ease, errors.New("unsupported track easing")
 }
 
-// envArgumentValue encodes false/true as 0/1 and TriState.DEFAULT as -1;
-// discrete tracks use constant interpolation in the shared keyframe sampler.
 func envArgumentValue(tag nbt.Tag, attr EnvAttribute) (float32, bool) {
 	if attr.Discrete {
 		if b, ok := tag.(nbt.Byte); ok && (b == 0 || b == 1) {
 			return float32(b), true
 		}
 		if attr.Min < 0 {
-			// vanilla: TriState.CODEC takes a boolean or its name
 			switch tag {
 			case nbt.String("default"):
 				return -1, true
@@ -196,9 +189,7 @@ func EnvDimensionDefaults(name string) EnvDimension {
 	return EnvDimension{Attributes: envDimensionFloats[name], Timelines: envTimelines[name]}
 }
 
-// DecodeEnvDimension reads supported attributes and a timeline holder set,
-// using the generated defaults when the type has no pack entry.
-// vanilla: DimensionType.DIRECT_CODEC, EnvironmentAttributeMap.CODEC
+// DecodeEnvDimension reads supported attributes and a timeline holder set, using the generated defaults when the type has no pack entry.
 func DecodeEnvDimension(name string) (EnvDimension, error) {
 	d := EnvDimension{Attributes: envDimensionFloats[name]}
 	var holders []nbt.Tag
@@ -293,7 +284,6 @@ func decodeEnvEntries(tag nbt.Tag) (map[string]EnvFloatEntry, error) {
 	return entries, nil
 }
 
-// decodeEnvEntry reads the modifier argument shared by maps and tracks.
 func decodeEnvEntry(attr EnvAttribute, modifier, argument nbt.Tag) (EnvFloatEntry, error) {
 	e := EnvFloatEntry{Alpha: 1}
 	if modifier != nil {

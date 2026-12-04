@@ -23,18 +23,7 @@ func killNode() *Node {
 		Executable: true,
 		Required:   PermLevelGamemasters,
 		Children: []*Node{
-			{
-				Type:       NodeArgument,
-				Name:       "targets",
-				Executable: true,
-				Parser:     ParserEntity,
-				Properties: func(b *protocol.Buffer) { b.PutU8(0x00) }, // entities, several
-				EntityArg:  entityTargets(),
-				Suggests:   AskServerSuggestion,
-				Completions: func(ctx any, partial string) (int, []string) {
-					return EntityCompletions(ctx, partial)
-				},
-			},
+			runnable(entityArg("targets", entityTargets())),
 		},
 	}
 }

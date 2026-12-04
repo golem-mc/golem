@@ -2,12 +2,8 @@ package protocol
 
 import "math/bits"
 
-// Removals is the set of item-default components a stack's patch removes,
-// one bit per entry of removable.
 type Removals [2]uint64
 
-// removable lists the removals a stack keeps in its patch. Names are the
-// registry keys a saved or commanded patch writes.
 var removable = [...]struct {
 	Type int32
 	Name string
@@ -85,7 +81,6 @@ var removable = [...]struct {
 
 var _ [len(Removals{})*64 - len(removable)]struct{}
 
-// removalIndexes stores one-based indexes so unsupported components read as zero.
 var removalIndexes = func() [DataComponentTypeCount]uint8 {
 	var indexes [DataComponentTypeCount]uint8
 	for i, r := range removable {
@@ -109,8 +104,6 @@ func (r Removals) count() int32 {
 	return int32(bits.OnesCount64(r[0]) + bits.OnesCount64(r[1]))
 }
 
-// RemovableType returns the type of the removable component named name (a
-// qualified registry key), false for any other.
 func RemovableType(name string) (int32, bool) {
 	for _, r := range removable {
 		if r.Name == name {
@@ -120,8 +113,6 @@ func RemovableType(name string) (int32, bool) {
 	return 0, false
 }
 
-// RemovedNames returns the registry keys of the components the stack's
-// patch removes, in removable's order.
 func (s ItemStack) RemovedNames() []string {
 	var names []string
 	for i, r := range removable {
@@ -132,16 +123,11 @@ func (s ItemStack) RemovedNames() []string {
 	return names
 }
 
-// Removes reports whether the stack's patch removes component from its
-// item's defaults.
 func (s ItemStack) Removes(component int32) bool {
 	index := removalIndex(component)
 	return index >= 0 && s.Removed.has(index)
 }
 
-// Remove takes component away entirely, the removal rather than a return to
-// its item's default; false, leaving the stack as it was, for a component
-// whose removal the stack cannot keep.
 func (s *ItemStack) Remove(component int32) bool {
 	index := removalIndex(component)
 	if index < 0 {
@@ -153,8 +139,6 @@ func (s *ItemStack) Remove(component int32) bool {
 	return true
 }
 
-// ResetComponent returns component to its item's default.
-// vanilla: PatchedDataComponentMap.applyPatch
 func (s *ItemStack) ResetComponent(component int32) {
 	s.clearComponent(component)
 	s.clearRemoval(component)
@@ -191,7 +175,6 @@ func (s *ItemStack) clearRemoval(component int32) {
 	}
 }
 
-// SetDamage writes the item's wear, restoring the component if it was removed.
 func (s *ItemStack) SetDamage(damage int32) {
 	s.Damage = damage
 	s.clearRemoval(DataComponentDamage)
@@ -202,7 +185,6 @@ func (s *ItemStack) SetDamage(damage int32) {
 	}
 }
 
-// SetRepairCost writes the anvil work, restoring the component if it was removed.
 func (s *ItemStack) SetRepairCost(cost int32) {
 	s.RepairCost = cost
 	s.clearRemoval(DataComponentRepairCost)
@@ -213,8 +195,6 @@ func (s *ItemStack) SetRepairCost(cost int32) {
 	}
 }
 
-// SetGlintOverride writes the enchantment glint override, restoring the
-// component if it was removed.
 func (s *ItemStack) SetGlintOverride(override int8) {
 	s.GlintOverride = override
 	s.clearRemoval(DataComponentEnchantmentGlintOverride)
@@ -225,15 +205,10 @@ func (s *ItemStack) SetGlintOverride(override int8) {
 	}
 }
 
-// SetContainer writes the container contents, restoring the component if it was
-// removed; an empty slice resets the component to its default.
 func (s *ItemStack) SetContainer(contents []ItemStack) {
 	s.SetContainerPatch(contents, false)
 }
 
-// SetContainerPatch writes the minecraft:container patch, keeping an explicit
-// empty patch when keepEmpty is true and otherwise resetting to the item's
-// default.
 func (s *ItemStack) SetContainerPatch(contents []ItemStack, keepEmpty bool) {
 	if len(contents) == 0 && !keepEmpty {
 		s.ResetComponent(DataComponentContainer)
@@ -247,8 +222,6 @@ func (s *ItemStack) SetContainerPatch(contents []ItemStack, keepEmpty bool) {
 	s.NotePatch(DataComponentContainer)
 }
 
-// SetRecipes writes the knowledge book recipes, restoring the component if it
-// was removed.
 func (s *ItemStack) SetRecipes(recipes []string) {
 	s.Recipes = recipes
 	s.clearRemoval(DataComponentRecipes)

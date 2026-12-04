@@ -84,7 +84,6 @@ var (
 	ItemTagIDZombieHorseFood               = mustItemTag("minecraft:zombie_horse_food")
 )
 
-// mustItemTag rejects a misspelled built-in tag at initialization.
 func mustItemTag(tag string) ItemTagID {
 	id := ItemTagOf(tag)
 	if id == noItemTag {

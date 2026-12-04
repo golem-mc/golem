@@ -31,34 +31,10 @@ var (
 // facing clause.
 func teleportNode() *Node {
 	// destination <entity, single> — teleporting to another entity.
-	destinationArg := &Node{
-		Type:       NodeArgument,
-		Name:       "destination",
-		Executable: true,
-		Parser:     ParserEntity,
-		// 0x01: a single entity, of any kind. Everything in this world is
-		// a player, so the suggestion list is the players'.
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x01) },
-		EntityArg:  &EntityArg{Single: true},
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-	}
+	destinationArg := runnable(entityArg("destination", &EntityArg{Single: true}))
 
 	// facing <entity|location> — the clause that aims the target somewhere.
-	facingEntityArg := &Node{
-		Type:       NodeArgument,
-		Name:       "facingEntity",
-		Executable: true,
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x01) },
-		EntityArg:  &EntityArg{Single: true},
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-	}
+	facingEntityArg := runnable(entityArg("facingEntity", &EntityArg{Single: true}))
 	facingAnchorArg := &Node{
 		Type:       NodeArgument,
 		Name:       "facingAnchor",
@@ -108,18 +84,7 @@ func teleportNode() *Node {
 	locationArg.Children = []*Node{rotationArg, facingNode}
 
 	// targets <entity, multiple> under which the same two forms appear.
-	targetsArg := &Node{
-		Type:       NodeArgument,
-		Name:       "targets",
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x00) },
-		EntityArg:  entityTargets(),
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-		Children: []*Node{locationArg, destinationArg},
-	}
+	targetsArg := entityArg("targets", entityTargets(), []*Node{locationArg, destinationArg}...)
 
 	return &Node{
 		Type:     NodeLiteral,

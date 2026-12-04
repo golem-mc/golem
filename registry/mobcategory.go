@@ -1,7 +1,6 @@
 package registry
 
-// MobCategory is vanilla's MobCategory, the group whose spawn cap an entity
-// type counts toward.
+// MobCategory is vanilla's MobCategory, the group whose spawn cap an entity type counts toward.
 type MobCategory uint8
 
 const (
@@ -23,8 +22,6 @@ var mobCategoryNames = [MobCategoryCount]string{
 	"water_creature", "water_ambient", "misc",
 }
 
-// mobCategoryMax is MobCategory.max, the natural spawn cap per player area
-// (-1 for MISC, which never spawns naturally).
 var mobCategoryMax = [MobCategoryCount]int{70, 10, 15, 5, 5, 5, 20, -1}
 
 // String returns the category's serialized name (MobCategory.getName).

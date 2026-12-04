@@ -1,0 +1,26 @@
+package entity
+
+var MobSavedKeys = []string{
+	"HasVisualFire", "Invul", "BatFlags", "DarkTicksRemaining", "Inventory", "Items", "stew_effects",
+	"ChestedHorse", "Strength", "DespawnDelay", "LastPoseTick", "IsImmuneToZombification",
+	"AttachFace", "Peek", "state", "scute_time", "DuplicationCooldown", "listener", "anger",
+	"MainGene", "HiddenGene", "DragonPhase", "DragonDeathTime", "sitting_damage_received",
+	"HurtTime", "DeathTime", "FallFlying", "current_impulse_context_reset_grace_time", "Brain",
+	"fall_distance", "FallDistance", "data",
+	"Air", "NoGravity", "TicksFrozen", "Health", "AbsorptionAmount", "PersistenceRequired",
+	"CanPickUpLoot", "DeathLootTable", "DeathLootTableSeed",
+	"home_pos", "home_radius", "has_egg", "Color", "Sheared", "EggLayTime", "IsChickenJockey",
+	"IsBaby", "CanBreakDoors", "Age", "ForcedAge", "AgeLocked", "InLove", "LoveCause", "variant", "sound_variant", "NoAI", "Silent", "Glowing", "LeftHanded",
+	"RabbitType", "MoreCarrotTicks", "IsScreamingGoat", "HasLeftHorn", "HasRightHorn", "GotFish", "Moistness", "Trusting",
+	"CollarColor", "PuffState", "anchor_pos", "size",
+	"Invulnerable", "FromBucket", "from_bucket", "pickup_timer", "fuse", "type", "HasNectar", "HasStung",
+	"sleeping_pos", "hive_pos", "flower_pos", "TicksSincePollination", "CannotEnterHiveTicks", "CropsGrownSincePollination",
+	"weather_state", "next_weather_age", "equipment", "drop_chances", "sheared", "Offers", "FoodLevel", "LastRestock", "LastGossipDecay", "Gossips", "RestocksToday", "VillagerData", "VillagerDataFinalized", "AssignProfessionWhenSpawned", "Type",
+	"PlayerCreated", "Pumpkin", "ConversionTime", "ConversionPlayer", "Xp", "Size", "wasOnGround", "InWaterTime", "DrownedConversionTime", "StrayConversionTime", "FreezingTime",
+	"ignited", "powered", "Fuse", "ExplosionRadius", "ExplosionPower", "active_effects",
+	"Tame", "Bred", "Temper", "Owner", "EatingHaystack", "Variant", "Lifetime", "SkeletonTrap", "SkeletonTrapTime",
+	"SpellTicks", "AttackTick", "StunTick", "RoarTick", "bound_pos", "life_ticks", "owner",
+	"patrol_target", "Patrolling", "PatrolLeader", "wander_target", "Johnny", "carriedBlockState", "anger_end_time", "angry_at", "AngerTime", "Sitting", "Sleeping", "Crouching", "Trusted",
+	"last_hurt_by_player", "last_hurt_by_player_memory_time", "last_hurt_by_mob", "ticks_since_last_hurt_by_mob",
+	"TimeInOverworld", "CannotHunt", "CannotBeHunted", "still_timeout",
+}

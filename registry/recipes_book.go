@@ -2,20 +2,10 @@ package registry
 
 import "github.com/golem-mc/golem/internal/protocol"
 
-// The book cloning special recipe: its result is the source book with a
-// higher generation, so it is matched here instead of read from
-// recipes_gen.go.
-
 var writtenBookItem = MustItem("minecraft:written_book")
 
-// bookCloneMaxGeneration is the highest generation that can still be copied.
-// vanilla: BookCloningRecipe.DEFAULT_BOOK_GENERATION_RANGES
 const bookCloneMaxGeneration = 1
 
-// bookClone matches one written book and at least one item of the
-// book_cloning_target tag (the book and quill): one copy per book and
-// quill, one generation up. The returned cell is the source's index.
-// vanilla: BookCloningRecipe.matches, BookCloningRecipe.assemble
 func bookClone(cells []protocol.ItemStack) (result protocol.ItemStack, sourceCell int, ok bool) {
 	copies := int32(0)
 	sourceCell = -1
@@ -47,7 +37,6 @@ func bookClone(cells []protocol.ItemStack) (result protocol.ItemStack, sourceCel
 	return result, sourceCell, true
 }
 
-// bookCloneResult is bookClone in the shape specialCraftResult tries.
 func bookCloneResult(cells []protocol.ItemStack) (protocol.ItemStack, bool) {
 	result, _, ok := bookClone(cells)
 	return result, ok

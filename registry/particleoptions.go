@@ -11,7 +11,6 @@ import (
 )
 
 // ParticleOptions encodes a saved particle's type and options for entity metadata.
-// vanilla: ParticleTypes.CODEC, ParticleTypes.STREAM_CODEC
 func ParticleOptions(tag nbt.Tag) (int32, []byte, bool) {
 	opts, ok := nbt.CompoundView(tag)
 	if !ok {
@@ -30,16 +29,12 @@ func ParticleOptions(tag nbt.Tag) (int32, []byte, bool) {
 	return id, data, err == nil
 }
 
-// particleScale is the range of a dust particle's scale.
-// vanilla: ScalableParticleOptionsBase.MIN_SCALE, MAX_SCALE
 const (
 	particleMinScale = 0.01
 	particleMaxScale = 4.0
 )
 
-// ParticleData encodes the SNBT options of a particle type that carries
-// data into the bytes that follow its type ID in the Level Particles packet.
-// vanilla: ParticleType.codec, ParticleType.streamCodec
+// ParticleData encodes the SNBT options of a particle type that carries data into the bytes that follow its type ID in the Level Particles packet.
 func ParticleData(name string, opts nbt.Compound) ([]byte, error) {
 	var b protocol.Buffer
 	var err error
@@ -90,8 +85,6 @@ func ParticleData(name string, opts nbt.Compound) ([]byte, error) {
 	case "minecraft:vibration":
 		err = putVibration(&b, opts)
 	default:
-		// A type without data decodes any map and ignores it.
-		// vanilla: SimpleParticleType.codec (MapCodec.unit)
 		if _, withData, _ := ParticleID(name); withData {
 			err = fmt.Errorf("%s has no option reader", name)
 		}
@@ -102,14 +95,10 @@ func ParticleData(name string, opts nbt.Compound) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-// missingKeyError formats DFU's FieldDecoder missing-key error.
-// vanilla: FieldDecoder.decode
 func missingKeyError(key string, opts nbt.Compound) error {
 	return fmt.Errorf("No key %s in MapLike[%s]", key, nbt.Stringify(opts)) //nolint:staticcheck // shown to the player as vanilla words it
 }
 
-// floatRangeError formats a range check error with Java float formatting.
-// vanilla: ScalableParticleOptionsBase.SCALE, ExtraCodecs.floatRange
 func floatRangeError(minVal, maxVal, val float32) error {
 	return fmt.Errorf("Value must be within range [%s;%s]: %s", //nolint:staticcheck // shown to the player as vanilla words it
 		nbt.JavaFloatText(float64(minVal), 32),
@@ -117,14 +106,10 @@ func floatRangeError(minVal, maxVal, val float32) error {
 		nbt.JavaFloatText(float64(val), 32))
 }
 
-// positiveIntError formats ExtraCodecs.POSITIVE_INT's error.
-// vanilla: ExtraCodecs.POSITIVE_INT
 func positiveIntError(val int32) error {
 	return fmt.Errorf("Value must be positive: %d", val) //nolint:staticcheck // shown to the player as vanilla words it
 }
 
-// joinParticleErrors joins non-nil record field errors with "; ", matching DFU's
-// RecordCodecBuilder / DataResult.Error.ap (which accumulates in reverse field order).
 func joinParticleErrors(errs ...error) error {
 	var parts []string
 	for _, err := range errs {
@@ -138,8 +123,6 @@ func joinParticleErrors(errs ...error) error {
 	return errors.New(strings.Join(parts, "; "))
 }
 
-// putDust writes a dust particle's colour (or colour pair) and scale.
-// vanilla: DustParticleOptions.CODEC, DustColorTransitionOptions.CODEC
 func putDust(b *protocol.Buffer, opts nbt.Compound, transition bool) error {
 	scale, scaleErr := optionFloat(opts, "scale", true, 0)
 	if scaleErr == nil && (scale < particleMinScale || scale > particleMaxScale) {
@@ -164,9 +147,6 @@ func putDust(b *protocol.Buffer, opts nbt.Compound, transition bool) error {
 	return nil
 }
 
-// putGeyser writes a geyser particle's water blocks and, for the base and
-// poof types, the burst impulse.
-// vanilla: GeyserParticleOptions, GeyserBaseParticleOptions
 func putGeyser(b *protocol.Buffer, opts nbt.Compound, base bool) error {
 	var burst float32
 	var burstErr error
@@ -187,10 +167,6 @@ func putGeyser(b *protocol.Buffer, opts nbt.Compound, base bool) error {
 	return nil
 }
 
-// putItem writes an item particle's stack template: item, count, then the
-// component patch, where a slot has the count first.
-// The count must be 1-99.
-// vanilla: ItemStackTemplate.CODEC, ItemStackTemplate.STREAM_CODEC
 func putItem(b *protocol.Buffer, opts nbt.Compound) error {
 	tag, ok := opts["item"]
 	if !ok {
@@ -204,7 +180,6 @@ func putItem(b *protocol.Buffer, opts nbt.Compound) error {
 		return errors.New("not an item")
 	}
 	if tag, present := entry["count"]; present {
-		// The template codec is strict, unlike a stored stack's.
 		n, ok := nbt.IntValue(tag)
 		if !ok {
 			return errors.New("not a valid item")
@@ -229,8 +204,6 @@ func putItem(b *protocol.Buffer, opts nbt.Compound) error {
 	return nil
 }
 
-// putTrail writes a trail particle's target, colour and duration.
-// vanilla: TrailParticleOption.CODEC, TrailParticleOption.STREAM_CODEC
 func putTrail(b *protocol.Buffer, opts nbt.Compound) error {
 	duration, durationErr := optionInt(opts, "duration", true, 0)
 	if durationErr == nil && duration < 1 {
@@ -255,23 +228,18 @@ func putTrail(b *protocol.Buffer, opts nbt.Compound) error {
 	return nil
 }
 
-// putVibration writes a vibration particle's block destination and arrival
-// time. An entity destination is refused.
-// vanilla: VibrationParticleOption.CODEC, PositionSourceType
 func putVibration(b *protocol.Buffer, opts nbt.Compound) error {
 	arrival, arrivalErr := optionInt(opts, "arrival_in_ticks", true, 0)
 	xyz, destErr := optionVibrationDestination(opts)
 	if err := joinParticleErrors(arrivalErr, destErr); err != nil {
 		return err
 	}
-	b.PutVarInt(0) // minecraft:block in the position_source_type registry
+	b.PutVarInt(0)
 	b.PutPosition(xyz[0], xyz[1], xyz[2])
 	b.PutVarInt(arrival)
 	return nil
 }
 
-// optionVibrationDestination reads a vibration particle's destination field.
-// vanilla: VibrationParticleOption.SAFE_POSITION_SOURCE_CODEC, BlockPositionSource.CODEC
 func optionVibrationDestination(opts nbt.Compound) ([3]int32, error) {
 	var xyz [3]int32
 	tag, ok := opts["destination"]
@@ -309,7 +277,6 @@ func optionVibrationDestination(opts nbt.Compound) ([3]int32, error) {
 	return xyz, nil
 }
 
-// optionInt reads an integer field; a missing one is def unless required.
 func optionInt(opts nbt.Compound, key string, required bool, def int32) (int32, error) {
 	tag, ok := opts[key]
 	if !ok {
@@ -325,7 +292,6 @@ func optionInt(opts nbt.Compound, key string, required bool, def int32) (int32, 
 	return v, nil
 }
 
-// optionFloat reads a float field; a missing one is def unless required.
 func optionFloat(opts nbt.Compound, key string, required bool, def float32) (float32, error) {
 	tag, ok := opts[key]
 	if !ok {
@@ -341,7 +307,6 @@ func optionFloat(opts nbt.Compound, key string, required bool, def float32) (flo
 	return float32(v), nil
 }
 
-// numberValue is a numeric tag's value as a double.
 func numberValue(tag nbt.Tag) (float64, bool) {
 	switch v := tag.(type) {
 	case nbt.Byte:
@@ -360,10 +325,6 @@ func numberValue(tag nbt.Tag) (float64, bool) {
 	return 0, false
 }
 
-// listItems is the elements of a list or integer array tag. A list of mixed
-// types is stored with each element wrapped in a compound under the empty
-// key, which is unwrapped here.
-// vanilla: ListTag.tryUnwrap
 func listItems(tag nbt.Tag) ([]nbt.Tag, bool) {
 	switch l := tag.(type) {
 	case nbt.List:
@@ -387,7 +348,6 @@ func listItems(tag nbt.Tag) ([]nbt.Tag, bool) {
 	return nil, false
 }
 
-// numberList reads a list of exactly n numbers.
 func numberList(tag nbt.Tag, n int) ([]float64, bool) {
 	items, ok := listItems(tag)
 	if !ok || len(items) != n {
@@ -402,9 +362,6 @@ func numberList(tag nbt.Tag, n int) ([]float64, bool) {
 	return out, true
 }
 
-// optionColor reads a colour field: a packed integer, or a list of three
-// floats, or four when alpha is allowed, each in 0..1.
-// vanilla: ExtraCodecs.RGB_COLOR_CODEC, ARGB_COLOR_CODEC
 func optionColor(opts nbt.Compound, key string, required bool, def int32, rgb bool) (int32, error) {
 	tag, ok := opts[key]
 	if !ok {
@@ -431,13 +388,10 @@ func optionColor(opts nbt.Compound, key string, required bool, def int32, rgb bo
 	return colorFromFloat(float32(alpha), float32(parts[0]), float32(parts[1]), float32(parts[2])), nil
 }
 
-// colorFromFloat packs channels of 0..1 into ARGB.
-// vanilla: ARGB.colorFromFloat
 func colorFromFloat(a, r, g, b float32) int32 {
 	return channel(a)<<24 | channel(r)&0xFF<<16 | channel(g)&0xFF<<8 | channel(b)&0xFF
 }
 
-// channel is Mth.floor(value * 255), the bits of a channel that are kept.
 func channel(v float32) int32 {
 	f := math.Floor(float64(v * 255))
 	switch {
@@ -451,9 +405,6 @@ func channel(v float32) int32 {
 	return int32(f) & 0xFF
 }
 
-// optionBlockState reads a block state field: a block name, or a compound
-// with id and optional properties.
-// vanilla: BlockParticleOption.BLOCK_STATE_CODEC
 func optionBlockState(opts nbt.Compound, key string) (uint16, error) {
 	tag, ok := opts[key]
 	if !ok {

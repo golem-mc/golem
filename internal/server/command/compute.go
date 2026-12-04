@@ -75,18 +75,7 @@ func computeSources(scale bool) []*Node {
 		{Type: NodeLiteral, Name: "block", Children: []*Node{
 			itemBlockPosArg("computePos", kinds()),
 		}},
-		{Type: NodeLiteral, Name: "entity", Children: []*Node{{
-			Type:       NodeArgument,
-			Name:       "computeTarget",
-			Parser:     ParserEntity,
-			Properties: func(b *protocol.Buffer) { b.PutU8(0x01) }, // one entity
-			EntityArg:  &EntityArg{Single: true},
-			Suggests:   AskServerSuggestion,
-			Completions: func(ctx any, partial string) (int, []string) {
-				return EntityCompletions(ctx, partial)
-			},
-			Children: kinds(),
-		}}},
+		{Type: NodeLiteral, Name: "entity", Children: []*Node{entityArg("computeTarget", &EntityArg{Single: true}, kinds()...)}},
 	}
 }
 

@@ -1,9 +1,6 @@
 package registry
 
-// Attribute is one minecraft:attribute entry: wire ID, default base, clamp
-// range and whether clients are told of it. The registry is built into the
-// client, so the IDs come from the reference server's report and the rest
-// from vanilla's Attributes class; both move between versions.
+// Attribute is one minecraft:attribute entry: wire ID, default base, clamp range and whether clients are told of it.
 type Attribute struct {
 	Name     string
 	ID       int32
@@ -32,8 +29,7 @@ func AttributeByName(name string) (Attribute, bool) {
 	return a, ok
 }
 
-// Sanitize clamps a computed value into the attribute's range, NaN going to
-// the minimum. vanilla: RangedAttribute.sanitizeValue
+// Sanitize clamps a computed value into the attribute's range, NaN going to the minimum.
 func (a Attribute) Sanitize(v float64) float64 {
 	if v != v {
 		return a.Min
@@ -41,8 +37,7 @@ func (a Attribute) Sanitize(v float64) float64 {
 	return min(max(v, a.Min), a.Max)
 }
 
-// AttributeOperation is an attribute modifier's operation, numbered as
-// AttributeModifier.Operation numbers it on the wire.
+// AttributeOperation is an attribute modifier's operation, numbered as AttributeModifier.Operation numbers it on the wire.
 type AttributeOperation int32
 
 const (
@@ -54,7 +49,6 @@ const (
 var attributeOperationNames = [...]string{"add_value", "add_multiplied_base", "add_multiplied_total"}
 
 // Name is the operation's word in commands and saved data.
-// vanilla: AttributeModifier.Operation
 func (o AttributeOperation) Name() string { return attributeOperationNames[o] }
 
 // AttributeOperationByName is the operation a word names.
@@ -67,9 +61,7 @@ func AttributeOperationByName(name string) (AttributeOperation, bool) {
 	return 0, false
 }
 
-// AttributeModifier is one entry of an item's minecraft:attribute_modifiers:
-// the attribute it changes, the modifier's own ID and amount and operation,
-// and the EquipmentSlotGroup it works in.
+// AttributeModifier is one entry of an item's minecraft:attribute_modifiers: the attribute it changes, the modifier's own ID and amount and operation, and the EquipmentSlotGroup it works in.
 type AttributeModifier struct {
 	Attribute AttributeID
 	ID        string
@@ -78,9 +70,7 @@ type AttributeModifier struct {
 	Slot      string
 }
 
-// SlotGroupHolds reports whether an EquipmentSlotGroup takes in an
-// equipment slot, both by their serialized names.
-// vanilla: EquipmentSlotGroup.test
+// SlotGroupHolds reports whether an EquipmentSlotGroup takes in an equipment slot, both by their serialized names.
 func SlotGroupHolds(group, slot string) bool {
 	switch group {
 	case "any":
@@ -100,7 +90,6 @@ func SlotGroupHolds(group, slot string) bool {
 var slotGroupNames = [...]string{"any", "mainhand", "offhand", "hand", "feet", "legs", "chest", "head", "armor", "body", "saddle"}
 
 // SlotGroupID is the wire ID of an EquipmentSlotGroup by its serialized name.
-// vanilla: EquipmentSlotGroup.STREAM_CODEC
 func SlotGroupID(name string) (int32, bool) {
 	for i, n := range slotGroupNames {
 		if n == name {

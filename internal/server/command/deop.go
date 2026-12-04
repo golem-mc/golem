@@ -17,15 +17,13 @@ func deopNode() *Node {
 		Required: PermLevelAdmins,
 		Children: []*Node{
 			{
-				Type:       NodeArgument,
-				Name:       "targets",
-				Executable: true,
-				Parser:     ParserGameProfile,
-				EntityArg:  profileTargets(),
-				Suggests:   AskServerSuggestion,
-				Completions: func(ctx any, partial string) (int, []string) {
-					return EntityCompletions(ctx, partial)
-				},
+				Type:        NodeArgument,
+				Name:        "targets",
+				Executable:  true,
+				Parser:      ParserGameProfile,
+				EntityArg:   profileTargets(),
+				Suggests:    AskServerSuggestion,
+				Completions: EntityCompletions,
 			},
 		},
 	}

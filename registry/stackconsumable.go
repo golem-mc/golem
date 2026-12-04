@@ -5,13 +5,10 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// useAnimationNames is ItemUseAnimation by wire ID.
-// vanilla: ItemUseAnimation
 var useAnimationNames = [...]string{
 	"none", "eat", "drink", "block", "bow", "trident", "crossbow", "spyglass", "toot_horn", "brush", "bundle", "spear",
 }
 
-// consumeEffectNames is ConsumeEffect.Type by wire ID.
 var consumeEffectNames = [...]string{
 	protocol.ConsumeEffectApplyEffects:     "minecraft:apply_effects",
 	protocol.ConsumeEffectRemoveEffects:    "minecraft:remove_effects",
@@ -20,13 +17,9 @@ var consumeEffectNames = [...]string{
 	protocol.ConsumeEffectPlaySound:        "minecraft:play_sound",
 }
 
-// defaultConsumeSeconds is Consumable.DEFAULT_CONSUME_SECONDS.
 const defaultConsumeSeconds = 1.6
 
-// StackConsumable returns how the stack is consumed: its own consumable
-// component, else its item's default. A stack with a food of its own but no
-// consumable anywhere, or whose patch removes it, is not consumable.
-// vanilla: Item.use, stack.get(DataComponents.CONSUMABLE)
+// StackConsumable returns how the stack is consumed: its own consumable component, else its item's default.
 func StackConsumable(stack protocol.ItemStack) (Consumable, bool) {
 	if stack.Removes(protocol.DataComponentConsumable) {
 		return Consumable{}, false
@@ -56,7 +49,6 @@ func StackConsumable(stack protocol.ItemStack) (Consumable, bool) {
 	if removedRemainder {
 		c.Remainder = protocol.ItemStack{}
 	} else if hasRemainder {
-		// vanilla: ItemStackTemplate.create, ItemStack.validateStrict
 		if remainder.Count > StackMaxStackSize(remainder) {
 			remainder = protocol.ItemStack{}
 		}
@@ -65,10 +57,7 @@ func StackConsumable(stack protocol.ItemStack) (Consumable, bool) {
 	return c, true
 }
 
-// StackFood returns what a meal of the stack restores: its own food
-// component, else its item's default. False for a stack whose patch
-// removes it: such a meal skips the hunger check and restores nothing.
-// vanilla: Consumable.canConsume, stack.get(DataComponents.FOOD)
+// StackFood returns what a meal of the stack restores: its own food component, else its item's default.
 func StackFood(stack protocol.ItemStack) (Food, bool) {
 	if stack.Removes(protocol.DataComponentFood) {
 		return Food{}, false
@@ -80,8 +69,7 @@ func StackFood(stack protocol.ItemStack) (Food, bool) {
 	return Food{Nutrition: own.Nutrition, Saturation: own.Saturation, CanAlwaysEat: own.CanAlwaysEat}, true
 }
 
-// ConsumableRemainderOf is the use_remainder item an item's default
-// consumable leaves behind, empty for none.
+// ConsumableRemainderOf is the use_remainder item an item's default consumable leaves behind, empty for none.
 func ConsumableRemainderOf(item int32) protocol.ItemStack {
 	if c := propsOf(item).Consumable; c != nil {
 		return c.Remainder
@@ -112,9 +100,6 @@ func consumeEffectOf(e protocol.ConsumeEffectComponent) ConsumeEffect {
 	return out
 }
 
-// foodOf reads a minecraft:food value: nutrition and saturation are
-// required.
-// vanilla: FoodProperties.DIRECT_CODEC
 func foodOf(value nbt.Tag) (protocol.FoodComponent, bool) {
 	entry, ok := nbt.CompoundView(value)
 	if !ok {
@@ -147,8 +132,6 @@ func foodTag(food protocol.FoodComponent) *nbt.OrderedCompound {
 	return out
 }
 
-// consumableOf reads a minecraft:consumable value; every field is optional.
-// vanilla: Consumable.CODEC
 func consumableOf(value nbt.Tag) (protocol.ConsumableComponent, bool) {
 	entry, ok := nbt.CompoundView(value)
 	if !ok {
@@ -170,7 +153,6 @@ func consumableOf(value nbt.Tag) (protocol.ConsumableComponent, bool) {
 		case "on_consume_effects":
 			c.Effects, ok = consumeEffectsOf(field)
 		default:
-			// Unknown keys are ignored, as the codec ignores them.
 			ok = true
 		}
 		if !ok {
@@ -180,8 +162,6 @@ func consumableOf(value nbt.Tag) (protocol.ConsumableComponent, bool) {
 	return c, true
 }
 
-// nameIndex is the index of the string tag's value in names, false for any
-// other tag or name.
 func nameIndex(names []string, value nbt.Tag) (int32, bool) {
 	s, ok := value.(nbt.String)
 	if !ok {
@@ -215,8 +195,6 @@ func consumeEffectsOf(value nbt.Tag) ([]protocol.ConsumeEffectComponent, bool) {
 	return out, true
 }
 
-// consumeEffectComponentOf reads one on_consume_effects entry.
-// vanilla: ConsumeEffect.CODEC and the effects' MapCodecs
 func consumeEffectComponentOf(entry nbt.Compound) (protocol.ConsumeEffectComponent, bool) {
 	typeName, ok := entry["type"].(nbt.String)
 	if !ok {
@@ -272,8 +250,6 @@ func consumeEffectComponentOf(entry nbt.Compound) (protocol.ConsumeEffectCompone
 	return e, true
 }
 
-// consumableTag writes a minecraft:consumable in the shape consumableOf
-// reads, leaving the fields that hold their defaults out.
 func consumableTag(c protocol.ConsumableComponent) *nbt.OrderedCompound {
 	out := nbt.NewOrderedCompound(0)
 	if c.Seconds != defaultConsumeSeconds {
@@ -331,8 +307,6 @@ func consumeEffectTag(e protocol.ConsumeEffectComponent) *nbt.OrderedCompound {
 	return out
 }
 
-// withConsumableTags adds the stack's own consumption components to the
-// components written for it.
 func withConsumableTags(components nbt.Compound, stack protocol.ItemStack) {
 	food, hasFood := stack.FoodOf()
 	consumable, hasConsumable := stack.ConsumableOf()
@@ -352,9 +326,6 @@ func withConsumableTags(components nbt.Compound, stack protocol.ItemStack) {
 	}
 }
 
-// readConsumableComponent lays the named consumption component on the
-// stack; false for a value the codec refuses, modeled false for any other
-// name, which stays one of the file's own.
 func (lookup *TagLookup) readConsumableComponent(stack *protocol.ItemStack, name string, value nbt.Tag) (ok, modeled bool) {
 	switch name {
 	case "minecraft:cooking_fuel":
@@ -397,7 +368,6 @@ func (lookup *TagLookup) readConsumableComponent(stack *protocol.ItemStack, name
 	return false, false
 }
 
-// vanilla: ItemStackTemplate.CODEC
 func (lookup *TagLookup) useRemainderOf(value nbt.Tag) (protocol.ItemStack, bool) {
 	if name, ok := value.(nbt.String); ok {
 		value = nbt.Compound{"id": name}
@@ -409,9 +379,6 @@ func (lookup *TagLookup) useRemainderOf(value nbt.Tag) (protocol.ItemStack, bool
 	return lookup.storedStackStrict(entry)
 }
 
-// useCooldownOf reads a minecraft:use_cooldown value: a positive seconds
-// and an optional identifier group.
-// vanilla: UseCooldown.CODEC
 func useCooldownOf(value nbt.Tag) (protocol.UseCooldownComponent, bool) {
 	entry, ok := nbt.CompoundView(value)
 	if !ok {
@@ -435,8 +402,6 @@ func useCooldownOf(value nbt.Tag) (protocol.UseCooldownComponent, bool) {
 	return c, true
 }
 
-// useCooldownTag is the saved form of a use_cooldown, the group left out
-// when it is the item's own.
 func useCooldownTag(c protocol.UseCooldownComponent) *nbt.OrderedCompound {
 	out := nbt.NewOrderedCompound(1)
 	out.Set("seconds", nbt.Float(c.Seconds))
@@ -446,8 +411,6 @@ func useCooldownTag(c protocol.UseCooldownComponent) *nbt.OrderedCompound {
 	return out
 }
 
-// itemUseCooldownSeconds is the use_cooldown an item has by default.
-// vanilla: Items.ENDER_PEARL, WIND_CHARGE, CHORUS_FRUIT (Item.Properties.useCooldown)
 func itemUseCooldownSeconds(item Item) float32 {
 	switch item {
 	case ItemEnderPearl, ItemChorusFruit:
@@ -458,9 +421,7 @@ func itemUseCooldownSeconds(item Item) float32 {
 	return 0
 }
 
-// CooldownGroup is the cooldown group a use of the stack starts and checks:
-// its use_cooldown's group, else the item's registry name.
-// vanilla: ItemCooldowns.getCooldownGroup
+// CooldownGroup is the cooldown group a use of the stack starts and checks: its use_cooldown's group, else the item's registry name.
 func CooldownGroup(stack protocol.ItemStack) string {
 	if !stack.Removes(protocol.DataComponentUseCooldown) {
 		if own, ok := stack.UseCooldownOf(); ok && own.Group != "" {
@@ -471,9 +432,7 @@ func CooldownGroup(stack protocol.ItemStack) string {
 	return name
 }
 
-// StackUseCooldown returns the cooldown a finished use of the stack starts:
-// its own use_cooldown, else its item's default; false for none.
-// vanilla: ItemStack.applyAfterUseComponentSideEffects, UseCooldown.ticks
+// StackUseCooldown returns the cooldown a finished use of the stack starts: its own use_cooldown, else its item's default; false for none.
 func StackUseCooldown(stack protocol.ItemStack) (ticks int32, group string, ok bool) {
 	if stack.Removes(protocol.DataComponentUseCooldown) {
 		return 0, "", false

@@ -1,12 +1,5 @@
 package registry
 
-// The tables below are generated from the vanilla server's data; `go generate
-// ./registry` rewrites them (see tools/README.md), and `-run particles` picks
-// one. registry/registries_gen.go is the exception: it comes from a probe of a
-// running server (`DUMP=registries.json mise run gen:registries`). Each
-// generator needs the reference data, so run `mise run reference:setup` and
-// `mise run reference:reports` first.
-
 //go:generate go run ../tools/gen particles
 //go:generate go run ../tools/gen mobeffects
 //go:generate go run ../tools/gen stats

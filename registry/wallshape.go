@@ -2,18 +2,15 @@ package registry
 
 import "strconv"
 
-// BlockReader is the slice of the world the shape rules read: block lookup
-// by world coordinates.
+// BlockReader is the slice of the world the shape rules read: block lookup by world coordinates.
 type BlockReader interface {
 	BlockAt(x, y, z int32) uint16
 }
 
-// HorizontalSideProps are the north, south, east and west connection
-// properties, in that order.
+// HorizontalSideProps are the north, south, east and west connection properties, in that order.
 var HorizontalSideProps = [4]Prop{PropNorth, PropSouth, PropEast, PropWest}
 
-// SideOffset returns the horizontal offset of the neighbour on a side;
-// anything but north, south or east reads as west.
+// SideOffset returns the horizontal offset of the neighbour on a side; anything but north, south or east reads as west.
 func SideOffset(dir string) (dx, dz int32) {
 	switch dir {
 	case "north":
@@ -26,9 +23,6 @@ func SideOffset(dir string) (dx, dz int32) {
 	return -1, 0
 }
 
-// wallSide is a wall's side property: none, low or tall. A connected arm is
-// tall when the block above's down-face collision covers the arm's
-// footprint; air or a top slab keeps it low.
 type wallSide string
 
 const (
@@ -37,9 +31,7 @@ const (
 	wallTall wallSide = "tall"
 )
 
-// WallConnections reports which horizontal neighbours a wall connects to:
-// walls, iron bars, fence gates from the side, sturdy faces.
-// vanilla: WallBlock.connectsTo
+// WallConnections reports which horizontal neighbours a wall connects to: walls, iron bars, fence gates from the side, sturdy faces.
 func WallConnections(w BlockReader, x, y, z int32) (north, south, east, west bool) {
 	north = ConnectsToWall(w.BlockAt(x, y, z-1), "north")
 	south = ConnectsToWall(w.BlockAt(x, y, z+1), "south")
@@ -48,27 +40,19 @@ func WallConnections(w BlockReader, x, y, z int32) (north, south, east, west boo
 	return north, south, east, west
 }
 
-// WallStateWithConnections is the wall's placed state from its neighbours
-// and the block above: sides none/low/tall by connection and cover, up by the
-// corner shape and the block above.
-// vanilla: WallBlock.getStateForPlacement, updateShape
+// WallStateWithConnections is the wall's placed state from its neighbours and the block above: sides none/low/tall by connection and cover, up by the corner shape and the block above.
 func WallStateWithConnections(w BlockReader, b Block, x, y, z int32) uint16 {
 	return WallStateFromState(w, b, b.DefaultState(), x, y, z)
 }
 
-// WallStateFromState returns the state of wall b at (x, y, z)
-// with its sides and post recomputed from the neighbours; base's other
-// properties, waterlogged among them, are kept.
+// WallStateFromState returns the state of wall b at (x, y, z) with its sides and post recomputed from the neighbours; base's other properties, waterlogged among them, are kept.
 func WallStateFromState(w BlockReader, b Block, base uint16, x, y, z int32) uint16 {
 	north, south, east, west := WallConnections(w, x, y, z)
 	above := w.BlockAt(x, y+1, z)
 	return wallStateFrom(b, base, north, south, east, west, above)
 }
 
-// WallStateForNeighbor returns the wall state after the cell on the facing
-// side changed (the cell above when facing is empty; "all" for every side):
-// only that side is recomputed; above and the post follow.
-// vanilla: WallBlock.updateShape
+// WallStateForNeighbor returns the wall state after the cell on the facing side changed (the cell above when facing is empty; "all" for every side): only that side is recomputed; above and the post follow.
 func WallStateForNeighbor(w BlockReader, b Block, base uint16, x, y, z int32, facing string) uint16 {
 	var conn [4]bool
 	for i, d := range [4]string{"north", "south", "east", "west"} {
@@ -83,8 +67,7 @@ func WallStateForNeighbor(w BlockReader, b Block, base uint16, x, y, z int32, fa
 	return wallStateFrom(b, base, conn[0], conn[1], conn[2], conn[3], above)
 }
 
-// WallStateFromConnections builds the wall state from the four connections
-// and the block above, which makes arms tall or low and decides the post.
+// WallStateFromConnections builds the wall state from the four connections and the block above, which makes arms tall or low and decides the post.
 func WallStateFromConnections(b Block, north, south, east, west bool, above uint16) uint16 {
 	return wallStateFrom(b, b.DefaultState(), north, south, east, west, above)
 }
@@ -99,8 +82,6 @@ func wallStateFrom(b Block, base uint16, north, south, east, west bool, above ui
 	eSide := wallSideFromConnection(east, aboveCov.east)
 	wSide := wallSideFromConnection(west, aboveCov.west)
 
-	// A wall post above, or any block in #wall_post_override (a torch, a
-	// sign, ...), forces the post regardless of the sides.
 	abovePostForcing := aboveCov.wallPost || aboveOK && aboveBlock.IsWallPostOverride()
 	up := shouldRaisePost(nSide, sSide, eSide, wSide, abovePostForcing, aboveCov.post)
 
@@ -123,12 +104,6 @@ func wallStateFrom(b Block, base uint16, north, south, east, west bool, above ui
 	return b.DefaultState()
 }
 
-// wallAboveCoverage reports per direction whether the block above covers the
-// arm test shape (tall arm), and whether it covers the post test (raised
-// post). A wall above covers an arm with its side there, and the post with
-// up=true or any arm (arms are wider than the post test). Any other block
-// goes by its down-face collision: a bottom slab or full cube covers all; a
-// top slab, air or a torch nothing.
 type wallAboveCoverage struct {
 	north, south, east, west, post bool
 	wallPost                       bool
@@ -158,9 +133,6 @@ func computeWallAboveCoverage(above uint16, aboveOK bool) wallAboveCoverage {
 	return wallAboveCoverage{north: n, south: s, east: e, west: w, post: post}
 }
 
-// wallSideFromConnection returns the wall side property for a connection: tall
-// if connected and the block above covers the arm, low if connected but not
-// covered, none if not connected.
 func wallSideFromConnection(connected, aboveFull bool) wallSide {
 	if !connected {
 		return wallNone
@@ -171,12 +143,6 @@ func wallSideFromConnection(connected, aboveFull bool) wallSide {
 	return wallLow
 }
 
-// shouldRaisePost reports whether up is true: the block above forces a post
-// (a wall post, or #wall_post_override), there is a corner (all sides none,
-// north≠south, or east≠west), or aboveFull. aboveFull only decides the
-// uncovered cases: a straight run with both arms tall is caught by
-// hasHighWall first, so a full cube over it stays flat.
-// vanilla: WallBlock.shouldRaisePost
 func shouldRaisePost(north, south, east, west wallSide, abovePostForcing, aboveFull bool) bool {
 	if abovePostForcing {
 		return true

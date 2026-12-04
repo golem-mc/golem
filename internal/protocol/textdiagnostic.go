@@ -7,8 +7,6 @@ import (
 	"unicode/utf8"
 )
 
-// UUIDStringMalformed returns UUID.fromString's exception message, or "".
-// vanilla: UUIDUtil.STRING_CODEC, UUID.fromString
 func UUIDStringMalformed(s string) string {
 	if utf16Len(s) > 36 {
 		return "UUID string too large"
@@ -44,8 +42,6 @@ func UUIDStringMalformed(s string) string {
 	return ""
 }
 
-// UntrustedURIMalformed returns the diagnostic of an open_url URI.
-// vanilla: ExtraCodecs.UNTRUSTED_URI, Util.parseAndValidateUntrustedUri
 func UntrustedURIMalformed(s string) string {
 	fail := func(reason string, at int) string { return uriDiagnosticMessage(s, reason, at) }
 	colon := strings.IndexAny(s, ":/?#")
@@ -151,9 +147,6 @@ func uriComponentMessage(s string, start, end int, component string, brackets bo
 	return ""
 }
 
-// A non-server authority may fall back to a registry name; brackets force
-// the server form and retain its hostname, IPv6 and port diagnostics.
-// vanilla: java.net.URI.Parser.parseAuthority, parseServer
 func uriAuthorityMessage(s string, start, end int) string {
 	a := s[start:end]
 	if !strings.ContainsAny(a, "[]") && validURIComponent(a, false) {
@@ -163,7 +156,6 @@ func uriAuthorityMessage(s string, start, end int) string {
 	if !strings.ContainsAny(a, "[]") {
 		return uriComponentMessage(s, start, end, "authority", false)
 	}
-	// Server characters allow literal percent signs in scoped IPv6 addresses.
 	for i := start; i < end; i++ {
 		if s[i] == '%' {
 			if strings.Contains(a, "]") {
@@ -245,7 +237,6 @@ func uriAuthorityMessage(s string, start, end int) string {
 	return ""
 }
 
-// vanilla: java.net.URI.Parser.parseIPv6Reference
 func uriIPv6Message(s string, start, end int) string {
 	fail := func(reason string, at int) string { return uriDiagnosticMessage(s, reason, at) }
 	pos, groups, compressed := start, 0, false
@@ -259,7 +250,6 @@ func uriIPv6Message(s string, start, end int) string {
 			pos++
 		}
 		if pos < end && s[pos] == '.' {
-			// Embedded IPv4 consumes two groups.
 			pos = mark
 			for octet := range 4 {
 				mark = pos

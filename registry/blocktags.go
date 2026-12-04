@@ -38,8 +38,7 @@ func NameInTag(name string, t BlockTagID) bool {
 	return ok && b.InTag(t)
 }
 
-// BlockTagMembers returns the names of the blocks a block tag groups, after
-// the data packs, or false for a tag nothing defines.
+// BlockTagMembers returns the names of the blocks a block tag groups, after the data packs, or false for a tag nothing defines.
 func BlockTagMembers(tag string) ([]string, bool) {
 	return CurrentTagLookup().BlockTagMembers(tag)
 }

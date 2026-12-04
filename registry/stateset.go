@@ -6,9 +6,7 @@ import (
 	"strings"
 )
 
-// Prop is a block-state property name ("facing", "power") interned at init,
-// so states change without hashing or building strings; one Prop names the
-// property on every block, whatever values it takes there.
+// Prop is a block-state property name ("facing", "power") interned at init, so states change without hashing or building strings; one Prop names the property on every block, whatever values it takes there.
 type Prop uint8
 
 // The properties the engine sets on hot paths.
@@ -46,52 +44,32 @@ type PropValue struct {
 	V string
 }
 
-// propSlot is one property of one block: where its value sits in the
-// block's state index and the values it takes.
 type propSlot struct {
-	prop Prop
-	n    uint16 // number of values
-	// stride is how far apart in the block's state index two states are
-	// whose value of this property differs by one place.
-	stride uint16
-	values []string // in the property's declared order, shared between blocks
-	// trueIdx and falseIdx are the indexes of "true" and "false", -1 when
-	// the property has no such value.
+	prop              Prop
+	n                 uint16
+	stride            uint16
+	values            []string
 	trueIdx, falseIdx int8
-	// intMin is the first value when the values are consecutive ascending
-	// integers (intRun), so value v sits at index v-intMin.
-	intMin int16
-	intRun bool
+	intMin            int16
+	intRun            bool
 }
 
-// stateLayout is a block's properties in name order and the map between its
-// states and their index, the mixed-radix number of the states' value
-// indexes with the last property running fastest.
-// vanilla: StateDefinition (the cartesian product of the property values)
 type stateLayout struct {
-	slots []propSlot
-	// indexOf and stateOf are nil when a state's index is its offset from
-	// the block's first state, which holds for every block of the generated
-	// tables (TestStateLayoutsDense); otherwise they map the offset to the
-	// index and the index back to a state, noState where none.
+	slots   []propSlot
 	indexOf []uint16
 	stateOf []uint16
 }
 
-// noState marks an index of stateLayout.stateOf that no state holds.
 const noState = 0xffff
 
-// stateTables holds every block's stateLayout and the Prop names, built
-// together because the layouts intern the names they meet.
 var stateTables = buildStateTables()
 
 type stateTablesT struct {
-	layouts [BlockCount]stateLayout // by Block
-	names   []string                // by Prop
+	layouts [BlockCount]stateLayout
+	names   []string
 	byName  map[string]Prop
 }
 
-// mustProp is the Prop of a property name some block has.
 func mustProp(name string) Prop {
 	p, ok := PropNamed(name)
 	if !ok {
@@ -100,8 +78,7 @@ func mustProp(name string) Prop {
 	return p
 }
 
-// PropNamed returns the Prop of a property name, false for a name no block
-// has.
+// PropNamed returns the Prop of a property name, false for a name no block has.
 func PropNamed(name string) (Prop, bool) {
 	p, ok := stateTables.byName[name]
 	return p, ok
@@ -110,7 +87,6 @@ func PropNamed(name string) (Prop, bool) {
 // Name returns the property's name, such as "facing".
 func (p Prop) Name() string { return stateTables.names[p] }
 
-// intern returns name's Prop, adding it when it is new.
 func (t *stateTablesT) intern(name string) Prop {
 	if p, ok := t.byName[name]; ok {
 		return p
@@ -124,7 +100,6 @@ func (t *stateTablesT) intern(name string) Prop {
 	return p
 }
 
-// buildStateTables reads every block's states out of AllStates.
 func buildStateTables() *stateTablesT {
 	t := &stateTablesT{byName: map[string]Prop{}}
 	shared := map[string][]string{}
@@ -138,8 +113,6 @@ func buildStateTables() *stateTablesT {
 	return t
 }
 
-// buildLayout builds the layout of a block whose states start at first.
-// shared interns the value lists between blocks.
 func (t *stateTablesT) buildLayout(first uint16, states []StateEntry, shared map[string][]string) stateLayout {
 	byID := make([]StateEntry, len(states))
 	copy(byID, states)
@@ -148,9 +121,6 @@ func (t *stateTablesT) buildLayout(first uint16, states []StateEntry, shared map
 			byID[j-1], byID[j] = byID[j], byID[j-1]
 		}
 	}
-	// Every state lists the same keys in the same (sorted) order, so a
-	// value's position in the string is its slot. The values are met in
-	// state ID order, which is the order the property declares them.
 	var l stateLayout
 	for kv := range strings.SplitSeq(byID[0].Props, ",") {
 		k, _, _ := strings.Cut(kv, "=")
@@ -158,12 +128,11 @@ func (t *stateTablesT) buildLayout(first uint16, states []StateEntry, shared map
 	}
 	values := make([][]string, len(l.slots))
 	ns := len(l.slots)
-	// idx holds each state's value indexes, ns per state.
 	idx := make([]uint16, len(byID)*ns)
 	for si, s := range byID {
 		pos := 0
 		for k := range l.slots {
-			pos += len(t.names[l.slots[k].prop]) + 1 // the key and '='
+			pos += len(t.names[l.slots[k].prop]) + 1
 			end := strings.IndexByte(s.Props[pos:], ',')
 			if end < 0 {
 				end = len(s.Props)
@@ -238,7 +207,6 @@ func (t *stateTablesT) buildLayout(first uint16, states []StateEntry, shared map
 	return l
 }
 
-// indexOfValues is the state index of the given value indexes, one per slot.
 func (l *stateLayout) indexOfValues(values []uint16) int {
 	i := 0
 	for k, v := range values {
@@ -247,8 +215,6 @@ func (l *stateLayout) indexOfValues(values []uint16) int {
 	return i
 }
 
-// index is the state index of state, a state of the block whose layout l is
-// and whose first state is first.
 func (l *stateLayout) index(state, first uint16) int {
 	if l.indexOf != nil {
 		return int(l.indexOf[state-first])
@@ -256,7 +222,6 @@ func (l *stateLayout) index(state, first uint16) int {
 	return int(state - first)
 }
 
-// state is the state at index i, false when no state holds it.
 func (l *stateLayout) state(i int, first uint16) (uint16, bool) {
 	if l.stateOf != nil {
 		s := l.stateOf[i]
@@ -265,7 +230,6 @@ func (l *stateLayout) state(i int, first uint16) (uint16, bool) {
 	return first + uint16(i), true
 }
 
-// slot is p's slot, nil when the block has no such property.
 func (l *stateLayout) slot(p Prop) *propSlot {
 	for k := range l.slots {
 		if l.slots[k].prop == p {
@@ -275,7 +239,6 @@ func (l *stateLayout) slot(p Prop) *propSlot {
 	return nil
 }
 
-// slotNamed is slot by the property's name.
 func (l *stateLayout) slotNamed(name string) *propSlot {
 	for k := range l.slots {
 		if stateTables.names[l.slots[k].prop] == name {
@@ -285,7 +248,6 @@ func (l *stateLayout) slotNamed(name string) *propSlot {
 	return nil
 }
 
-// valueIndex is v's index among the slot's values, -1 when it is none.
 func (s *propSlot) valueIndex(v string) int {
 	for i, have := range s.values {
 		if have == v {
@@ -295,14 +257,11 @@ func (s *propSlot) valueIndex(v string) int {
 	return -1
 }
 
-// withIndex moves the state index i to value index v of the slot.
 func (s *propSlot) withIndex(i, v int) int {
 	cur := i / int(s.stride) % int(s.n)
 	return i + (v-cur)*int(s.stride)
 }
 
-// locate is the layout, first state and index of state, and p's slot in it:
-// nil when the state's block has no such property.
 func locate(state uint16, p Prop) (*stateLayout, *propSlot, uint16, int) {
 	if int(state) >= StateCount {
 		return nil, nil, 0, 0
@@ -313,8 +272,6 @@ func locate(state uint16, p Prop) (*stateLayout, *propSlot, uint16, int) {
 	return l, l.slot(p), first, l.index(state, first)
 }
 
-// set returns the state at index i with slot s moved to value index v, and
-// the state given when v is no value of s or no state holds the result.
 func (l *stateLayout) set(state, first uint16, i int, s *propSlot, v int) (uint16, bool) {
 	if v < 0 || v >= int(s.n) {
 		return state, false
@@ -325,10 +282,7 @@ func (l *stateLayout) set(state, first uint16, i int, s *propSlot, v int) (uint1
 	return state, false
 }
 
-// WithProp returns state with property p set to value and every other
-// property kept. false, with state itself, when the state's block has no
-// such property or the value is not one of it.
-// vanilla: StateHolder.setValue
+// WithProp returns state with property p set to value and every other property kept.
 func WithProp(state uint16, p Prop, value string) (uint16, bool) {
 	l, s, first, i := locate(state, p)
 	if s == nil {
@@ -362,8 +316,7 @@ func WithInt(state uint16, p Prop, value int) (uint16, bool) {
 	return l.set(state, first, i, s, value-int(s.intMin))
 }
 
-// WithProps is WithProp for several properties at once; false, with state
-// itself, when any is not the block's or takes no such value.
+// WithProps is WithProp for several properties at once; false, with state itself, when any is not the block's or takes no such value.
 func WithProps(state uint16, values ...PropValue) (uint16, bool) {
 	if int(state) >= StateCount {
 		return state, false
@@ -389,10 +342,7 @@ func WithProps(state uint16, values ...PropValue) (uint16, bool) {
 	return state, false
 }
 
-// WithPropertiesOf returns b's default state with every property it shares
-// with from set to from's value, such as a copper door one stage on. false,
-// with b's default state, when one of those values is none of b's.
-// vanilla: Block.withPropertiesOf
+// WithPropertiesOf returns b's default state with every property it shares with from set to from's value, such as a copper door one stage on.
 func WithPropertiesOf(b Block, from uint16) (uint16, bool) {
 	if b >= BlockCount {
 		return 0, false
@@ -418,9 +368,7 @@ func WithPropertiesOf(b Block, from uint16) (uint16, bool) {
 	return deflt, false
 }
 
-// WithStatePropertiesOf copies properties with the same name and value domain
-// onto state, preserving its other values.
-// vanilla: BlockBehaviour.BlockStateBase.withPropertiesOf, Property.equals
+// WithStatePropertiesOf copies properties with the same name and value domain onto state, preserving its other values.
 func WithStatePropertiesOf(state, from uint16) (uint16, bool) {
 	b, source := BlockOf(state), BlockOf(from)
 	if b >= BlockCount || source >= BlockCount {
@@ -432,7 +380,6 @@ func WithStatePropertiesOf(state, from uint16) (uint16, bool) {
 	for k := range l.slots {
 		slot := &l.slots[k]
 		src := other.slot(slot.prop)
-		// Integer and enum properties with different domains are distinct properties.
 		if src == nil || !slices.Equal(slot.values, src.values) {
 			continue
 		}
@@ -444,10 +391,7 @@ func WithStatePropertiesOf(state, from uint16) (uint16, bool) {
 	return state, false
 }
 
-// FindState returns a block's state with property overrides, the rest at
-// their defaults. Unknown properties and invalid values are ignored;
-// false only for an unknown block. Hot paths use WithProp, which hashes no name.
-// vanilla: StateDefinition.appendPropertyCodec
+// FindState returns a block's state with property overrides, the rest at their defaults.
 func FindState(name string, overrides map[string]string) (uint16, bool) {
 	b, ok := blockByName[name]
 	if !ok {

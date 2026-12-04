@@ -7,31 +7,20 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// Plain flattens the component to the plain text the vanilla console logs:
-// colour and decorations gone, translation keys filled in from the vanilla
-// client's en_us language. An unknown key is shown as the raw key.
 func (t Text) Plain() string {
 	w := textWriter{}
 	w.component(t, style{})
 	return w.String()
 }
 
-// LogComponentKey is the log attribute a line carries the component its
-// message was rendered from under, for a handler that draws it in colour.
 const LogComponentKey = "component"
 
-// ANSI is Plain with the component's colours and decorations drawn as ANSI
-// escape codes, for a terminal. The text's own control characters are
-// escaped (EscapeControls), so only the codes ANSI draws reach the terminal.
 func (t Text) ANSI() string {
 	w := textWriter{ansi: true}
 	w.component(t, style{})
 	return w.String()
 }
 
-// style is what a run of text is drawn in. A component's style is its
-// parent's with its own set over it; the booleans can only be turned on, as
-// Text has no way to turn one off.
 type style struct {
 	color             string
 	italic, underline bool
@@ -46,12 +35,9 @@ func (s style) with(t Text) style {
 	return s
 }
 
-// textWriter collects rendered text, and with ansi set, the escape codes
-// that switch between the styles of its runs.
 type textWriter struct {
-	b    strings.Builder
-	ansi bool
-	// drawn is the style the last escape code set.
+	b     strings.Builder
+	ansi  bool
 	drawn style
 }
 
@@ -70,7 +56,6 @@ func (w *textWriter) write(s string, st style) {
 	w.b.WriteString(EscapeControls(s))
 }
 
-// String is the text written, ending with a reset when a style is drawn.
 func (w *textWriter) String() string {
 	if w.ansi && w.drawn != (style{}) {
 		return w.b.String() + "\x1b[0m"
@@ -78,8 +63,6 @@ func (w *textWriter) String() string {
 	return w.b.String()
 }
 
-// component renders one component in its style over the inherited one and,
-// after it, its siblings, which inherit its style.
 func (w *textWriter) component(t Text, inherited style) {
 	st := inherited.with(t)
 	switch {
@@ -101,8 +84,6 @@ func (w *textWriter) component(t Text, inherited style) {
 	}
 }
 
-// translation renders a translation: the template the language holds for
-// its key, with the arguments in the places its %s placeholders name.
 func (w *textWriter) translation(t Text, st style) {
 	w.template(translationTemplate(t.Translate, t.Translate), t.With, st)
 }
@@ -115,9 +96,6 @@ func translationTemplate(key, fallback string) string {
 	return template
 }
 
-// nextTemplateArg finds a placeholder with the client's template pattern:
-// %(?:(\d+)\$)?([A-Za-z%]|$). An unmatched percent remains literal text,
-// which template refuses even if a later placeholder would match.
 func nextTemplateArg(t string) (start, end int, index string, kind string, ok bool) {
 	start = strings.IndexByte(t, '%')
 	if start < 0 {
@@ -147,10 +125,6 @@ func nextTemplateArg(t string) (start, end int, index string, kind string, ok bo
 	return
 }
 
-// template writes template with its arguments substituted, literal parts in
-// the translation's style. One the reader refuses (unknown format, stray
-// percent, missing argument) is written as is, as the client shows one it
-// cannot decompose.
 func (w *textWriter) template(template string, args []Text, st style) {
 	out := textWriter{ansi: w.ansi, drawn: w.drawn}
 	refuse := func() { w.write(template, st) }
@@ -163,15 +137,12 @@ func (w *textWriter) template(template string, args []Text, st style) {
 		start, end = pos+start, pos+end
 		prefix := template[pos:start]
 		if strings.Contains(prefix, "%") {
-			// The percent of a format the pattern does not match is
-			// left in the literal text, which the reader refuses.
 			refuse()
 			return
 		}
 		out.write(prefix, st)
 		switch kind {
 		case "%":
-			// vanilla: TranslatableContents.decomposeTemplate accepts only %%.
 			if template[start:end] != "%%" {
 				refuse()
 				return
@@ -191,9 +162,6 @@ func (w *textWriter) template(template string, args []Text, st style) {
 			}
 			out.component(args[index], st)
 		default:
-			// A format the reader does not support — a %d that slipped past
-			// the language's rewrite, or the percent ending a template,
-			// whose kind is empty — refuses the whole template.
 			refuse()
 			return
 		}

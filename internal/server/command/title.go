@@ -51,7 +51,7 @@ func titleNode() *Node {
 		Type:     NodeLiteral,
 		Name:     "title",
 		Required: PermLevelGamemasters,
-		Children: []*Node{playersArg(
+		Children: []*Node{entityArg("targets", &EntityArg{PlayersOnly: true},
 			leaf("clear"), leaf("reset"),
 			text("title"), text("subtitle"), text("actionbar"), times,
 		)},
