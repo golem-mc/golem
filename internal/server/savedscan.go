@@ -5,7 +5,6 @@ import (
 
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/world"
-	"github.com/golem-mc/golem/nbt"
 	"github.com/google/uuid"
 )
 
@@ -44,21 +43,6 @@ func locked(mu *sync.Mutex, scan func() bool) bool {
 	mu.Lock()
 	defer mu.Unlock()
 	return scan()
-}
-
-func collectSavedTags[E any](out map[*world.World]map[world.ChunkPos][]nbt.Tag, list []E,
-	project func(E) (*world.World, float64, float64, nbt.CompoundTag)) {
-	for _, body := range list {
-		w, x, z, tag := project(body)
-		if tag == nil {
-			continue
-		}
-		if out[w] == nil {
-			out[w] = make(map[world.ChunkPos][]nbt.Tag)
-		}
-		pos := world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}
-		out[w][pos] = append(out[w][pos], tag)
-	}
 }
 
 // restoreSaved puts a body back in its kind's list and chunk index.

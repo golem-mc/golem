@@ -19,11 +19,11 @@ func (s *Server) registerSummonedVehicle(w *world.World, compound nbt.Compound, 
 	if seat.boat != nil {
 		it := seat.boat
 		identity, x, y, z = it.uuid, it.boat.X, it.boat.Y, it.boat.Z
-		woken.boats = append(woken.boats, it)
+		woken.bodies[boatSaved.slot()] = append(woken.bodies[boatSaved.slot()], it)
 	} else {
 		it := seat.cart
 		identity, x, y, z = it.uuid, it.cart.X, it.cart.Y, it.cart.Z
-		woken.minecarts = append(woken.minecarts, it)
+		woken.bodies[minecartSaved.slot()] = append(woken.bodies[minecartSaved.slot()], it)
 	}
 	if s.relatedByUUID(identity) != nil {
 		return command.ErrDuplicateUUID

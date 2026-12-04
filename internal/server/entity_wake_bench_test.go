@@ -22,7 +22,7 @@ func BenchmarkEntityChunkWake(b *testing.B) {
 		b.ResetTimer()
 		for range b.N {
 			woken := h.standUp(world.ChunkPos{}, tags, s, make(map[uuid.UUID]bool), false, true)
-			if len(woken.arrows) != 1 {
+			if wokenBodies(woken) != 1 {
 				b.Fatal("arrow did not wake")
 			}
 		}
@@ -32,9 +32,17 @@ func BenchmarkEntityChunkWake(b *testing.B) {
 		b.ResetTimer()
 		for range b.N {
 			woken := h.standUp(world.ChunkPos{}, thrownTags, s, make(map[uuid.UUID]bool), false, true)
-			if len(woken.thrown) != 1 {
+			if wokenBodies(woken) != 1 {
 				b.Fatal("wind charge did not wake")
 			}
 		}
 	})
+}
+
+func wokenBodies(r wakeResult) int {
+	n := 0
+	for _, bodies := range r.bodies {
+		n += len(bodies)
+	}
+	return n
 }

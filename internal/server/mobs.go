@@ -1834,133 +1834,8 @@ func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known m
 		} else {
 			woken.collectTeams(compound, known)
 		}
-		switch string(id) {
-		case itemEntityID:
-			if ent := itemOfTag(s, h.w, compound); ent != nil {
-				woken.items = append(woken.items, ent)
-				woken.addBodySeat(ent, compound)
-				known[ent.uuid] = true
-				continue
-			}
-		case arrowEntityID, spectralArrowEntityID, tridentEntityID:
-			// A thrown trident loads the arrow the AbstractArrow it is.
-			if ent := arrowOfTag(s, h.w, compound); ent != nil {
-				woken.arrows = append(woken.arrows, ent)
-				known[ent.uuid] = true
-				continue
-			}
-		case orbEntityID:
-			if ent := orbOfTag(s, h.w, compound); ent != nil {
-				woken.orbs = append(woken.orbs, ent)
-				woken.addBodySeat(ent, compound)
-				known[ent.uuid] = true
-				continue
-			}
-		case tntEntityID:
-			if ent := tntOfTag(s, h.w, compound); ent != nil {
-				woken.tnts = append(woken.tnts, ent)
-				woken.addBodySeat(ent, compound)
-				known[ent.uuid] = true
-				continue
-			}
-		case fallingEntityID:
-			if ent := fallingOfTag(s, h.w, compound); ent != nil {
-				woken.fallings = append(woken.fallings, ent)
-				woken.addBodySeat(ent, compound)
-				known[ent.uuid] = true
-				continue
-			}
-		case paintingEntityID:
-			if ent := paintingOfTag(s, h.w, compound); ent != nil {
-				woken.paintings = append(woken.paintings, ent)
-				known[ent.uuid] = true
-				continue
-			}
-		case frameEntityID, glowFrameEntityID:
-			if ent := frameOfTag(s, h.w, compound); ent != nil {
-				woken.frames = append(woken.frames, ent)
-				woken.addBodySeat(ent, compound)
-				known[ent.uuid] = true
-				continue
-			}
-		case entity.MinecartPlain, entity.MinecartChest, entity.MinecartHopper, entity.MinecartTNT, entity.MinecartFurnace, entity.MinecartCommand, entity.MinecartSpawner:
-			if ent := minecartOfTag(s, h.w, compound); ent != nil {
-				woken.minecarts = append(woken.minecarts, ent)
-				known[ent.uuid] = true
-				ent.carriedPassengers = h.standVehicleRiders(s, compound, known, vehicleSeat{cart: ent}, &woken)
-				continue
-			}
-		case armorStandEntityID:
-			if ent := armorStandOfTag(s, h.w, compound); ent != nil {
-				woken.armorStands = append(woken.armorStands, ent)
-				woken.addBodySeat(ent, compound)
-				known[ent.uuid] = true
-				continue
-			}
-		case mannequinEntityID:
-			if ent := mannequinOfTag(s, h.w, compound); ent != nil {
-				woken.mannequins = append(woken.mannequins, ent)
-				woken.addBodySeat(ent, compound)
-				known[ent.uuid] = true
-				continue
-			}
-		case endCrystalEntityID:
-			if ent := endCrystalOfTag(s, h.w, compound); ent != nil {
-				woken.endCrystals = append(woken.endCrystals, ent)
-				woken.addBodySeat(ent, compound)
-				known[ent.uuid] = true
-				continue
-			}
-		case entity.FixtureBlockDisplay, entity.FixtureItemDisplay, entity.FixtureTextDisplay,
-			entity.FixtureInteraction, entity.FixtureMarker, entity.FixtureOminousItemSpawner, entity.FixtureCushion:
-			if ent := fixtureOfTag(s, h.w, compound); ent != nil {
-				woken.fixtures = append(woken.fixtures, ent)
-				woken.addBodySeat(ent, compound)
-				known[ent.uuid] = true
-				continue
-			}
-		case cloudEntityID:
-			if ent := s.cloudOfTag(h.w, compound); ent != nil {
-				woken.clouds = append(woken.clouds, ent)
-				woken.addBodySeat(ent, compound)
-				known[ent.uuid] = true
-				continue
-			}
-		case fireworkEntityID:
-			if ent := s.fireworkOfTag(h.w, compound); ent != nil {
-				woken.fireworks = append(woken.fireworks, ent)
-				known[ent.uuid] = true
-				continue
-			}
-		case eyeEntityID:
-			if ent := s.eyeOfTag(h.w, compound); ent != nil {
-				woken.eyes = append(woken.eyes, ent)
-				known[ent.uuid] = true
-				continue
-			}
-		case fangsEntityID:
-			if ent := s.fangsOfTag(h.w, compound); ent != nil {
-				woken.fangs = append(woken.fangs, ent)
-				known[ent.uuid] = true
-				continue
-			}
-		default:
-			typ, _ := registry.EntityTypeID(string(id))
-			if kind, ok := savedThrownKind(typ); ok {
-				if ent := s.thrownOfTag(h.w, kind, string(id), compound); ent != nil {
-					woken.thrown = append(woken.thrown, ent)
-					known[ent.uuid] = true
-					continue
-				}
-			} else if id != "" && entity.BoatKind(string(id)) != "" {
-				// Each boat kind's id is its own name, so no constant names them.
-				if ent := boatOfTag(s, h.w, compound); ent != nil {
-					woken.boats = append(woken.boats, ent)
-					known[ent.uuid] = true
-					ent.carriedPassengers = h.standVehicleRiders(s, compound, known, vehicleSeat{boat: ent}, &woken)
-					continue
-				}
-			}
+		if id != "" && h.standSaved(s, string(id), compound, known, &woken, fromDisk) {
+			continue
 		}
 		if ent := mobOfTag(s, h.w, compound); ent != nil {
 			if mobsOnly {
@@ -1980,14 +1855,19 @@ func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known m
 	linkMobRides(woken.mobs)
 	if fromDisk {
 		markOriginsLoaded(woken.mobs)
-		markOriginsLoaded(woken.items)
-		markOriginsLoaded(woken.tnts)
-		markOriginsLoaded(woken.fallings)
-		markOriginsLoaded(woken.boats)
-		markOriginsLoaded(woken.minecarts)
-		markOriginsLoaded(woken.armorStands)
 	}
 	return woken
+}
+
+// standSaved wakes the non-mob kind that answers id, false when none does or
+// its loader refuses the tag.
+func (h *mobHerd) standSaved(s *Server, id string, compound nbt.Compound, known map[uuid.UUID]bool, woken *wakeResult, fromDisk bool) bool {
+	for _, k := range savedKinds {
+		if k.answers(id) {
+			return k.load(h, s, compound, known, woken, fromDisk)
+		}
+	}
+	return false
 }
 
 // passengersOfTag reads the UUIDs of a Passengers list: nested compounds,

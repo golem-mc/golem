@@ -24,36 +24,16 @@ func (s *Server) summonSaved(w *world.World, name string, x, y, z float64, tag n
 		identity uuid.UUID
 		register func()
 	)
+	for _, k := range savedKinds {
+		if i, who, reg, ok := k.summon(s, w, name, compound); ok {
+			id, identity, register = i, who, reg
+			break
+		}
+	}
 	switch name {
-	case endCrystalEntityID:
-		if e := endCrystalOfTag(s, w, compound); e != nil {
-			id, identity, register = e.crystal.ID, e.uuid, func() { s.registerEndCrystal(e) }
-		}
-	case mannequinEntityID:
-		if e := mannequinOfTag(s, w, compound); e != nil {
-			id, identity, register = e.mannequin.ID, e.uuid, func() { s.registerMannequin(e) }
-		}
-	case cloudEntityID:
-		if e := s.buildCloudOfTag(w, compound, false); e != nil {
-			id, identity, register = e.cloud.ID, e.uuid, func() { s.registerCloud(e) }
-		}
-	case fireworkEntityID:
-		if e := s.fireworkOfTag(w, compound); e != nil {
-			e.ownerID = s.resolveOwner(e.ownerUUID)
-			e.rocket.OwnerID = e.ownerID
-			id, identity, register = e.rocket.ID, e.uuid, func() { s.registerFirework(e) }
-		}
 	case "minecraft:lightning_bolt":
 		if e := s.boltOfTag(w, compound); e != nil {
 			id, identity, register = e.bolt.ID, e.uuid, func() { s.registerBolt(e) }
-		}
-	case eyeEntityID:
-		if e := s.eyeOfTag(w, compound); e != nil {
-			id, identity, register = e.eye.ID, e.uuid, func() { s.registerEye(e) }
-		}
-	case fangsEntityID:
-		if it := s.fangsOfTag(w, compound); it != nil {
-			id, identity, register = it.fangs.ID, it.uuid, func() { s.registerFangs(it) }
 		}
 	case knotEntityID:
 		// The knot hangs from the cell the position floors to; a non-fence
