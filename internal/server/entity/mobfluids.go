@@ -21,8 +21,6 @@ func (m *Mob) mobBox() AABB {
 
 func (m *Mob) InWater() bool { return m.waterFluid.height > 0 }
 
-func (m *Mob) EyeInWater() bool { return m.waterFluid.eyesIn }
-
 func (m *Mob) InLava() bool { return m.lavaFluid.height > 0 }
 
 func (m *Mob) updateMobFluids(w World) {

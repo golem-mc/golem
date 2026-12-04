@@ -144,7 +144,7 @@ func TestLootGridCountsPickersAndDueSensors(t *testing.T) {
 		}
 		m := NewMob(TypeAllay, int32(i+1), 0, 64, 0, int64(i+1))
 		m.MainHand = stackOf(t, "minecraft:stick")
-		m.allay.pickupWaitSet = true
+		m.Allay.pickupWaitSet = true
 		m.barter.scanIn = 1
 		mobs[i] = m
 	}

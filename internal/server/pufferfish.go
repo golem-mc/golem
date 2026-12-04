@@ -17,7 +17,7 @@ func pufferTouchOf(w *world.World, m *entity.Mob, ent *mobEntity) (pufferTouch, 
 	if m.Type != entity.TypePufferfish {
 		return pufferTouch{}, false
 	}
-	puff := m.PuffState()
+	puff := m.Puffer.State
 	if puff == 0 || !m.Alive() {
 		return pufferTouch{}, false
 	}

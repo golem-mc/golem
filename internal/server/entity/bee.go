@@ -33,16 +33,12 @@ const (
 )
 
 type beeState struct {
-	stung, nectar, rolling bool
+	Stung, Nectar, rolling bool
 	angerStartedNow        bool
 	sinceSting             int
 	underWater             int
 	mem                    beeMemory
 }
-
-func (m *Mob) HasStung() bool { return m.bee.stung }
-
-func (m *Mob) HasNectar() bool { return m.bee.nectar }
 
 func (m *Mob) SetBeeState(stung, nectar bool) {
 	m.SetMetadataBeeStung(stung)
@@ -51,13 +47,13 @@ func (m *Mob) SetBeeState(stung, nectar bool) {
 
 func (m *Mob) BeeFlags() uint8 {
 	var f uint8
-	if m.bee.rolling {
+	if m.Bee.rolling {
 		f |= BeeFlagRoll
 	}
-	if m.bee.stung {
+	if m.Bee.Stung {
 		f |= BeeFlagStung
 	}
-	if m.bee.nectar {
+	if m.Bee.Nectar {
 		f |= BeeFlagNectar
 	}
 	return f
@@ -98,7 +94,7 @@ func (g *beeHurtByGoal) ShouldContinue(t *tickView) bool {
 
 type beeAngryTargetGoal struct{ nearestTargetGoal }
 
-func (g *beeAngryTargetGoal) beeCanTarget() bool { return g.m.Angry() && !g.m.bee.stung }
+func (g *beeAngryTargetGoal) beeCanTarget() bool { return g.m.Angry() && !g.m.Bee.Stung }
 
 func (g *beeAngryTargetGoal) CanStart(t *tickView) bool {
 	return g.beeCanTarget() && g.nearestTargetGoal.CanStart(t)
@@ -119,11 +115,11 @@ func (g *beeAttackGoal) CanStart(t *tickView) bool {
 }
 
 func (g *beeAttackGoal) holds(t *tickView) bool {
-	return g.m.targetIn(t) != nil && g.m.Angry() && !g.m.bee.stung
+	return g.m.targetIn(t) != nil && g.m.Angry() && !g.m.Bee.Stung
 }
 
 func (g *beeAttackGoal) angryForCanUse() bool {
-	return !g.m.bee.angerStartedNow
+	return !g.m.Bee.angerStartedNow
 }
 
 func (g *beeAttackGoal) ShouldContinue(t *tickView) bool { return g.holds(t) }
@@ -182,10 +178,10 @@ func (g *beeWanderGoal) Tick(*tickView)                {}
 func (g *beeWanderGoal) Stop(*tickView)                {}
 
 func (m *Mob) beeStep(t *tickView) {
-	b := &m.bee
+	b := &m.Bee
 	m.beeMemoryStep(t)
 	if p := m.targetIn(t); p != nil {
-		m.SetMetadataBeeRolling(m.Angry() && !b.stung && Dist2(m.X, m.Y, m.Z, p.X, p.Y, p.Z) < 4)
+		m.SetMetadataBeeRolling(m.Angry() && !b.Stung && Dist2(m.X, m.Y, m.Z, p.X, p.Y, p.Z) < 4)
 	} else {
 		m.SetMetadataBeeRolling(false)
 	}
@@ -201,7 +197,7 @@ func (m *Mob) beeStep(t *tickView) {
 				DamageType: rules.DamageTypeDrown, Softened: hurt.Softened, NoBubble: true})
 		}
 	}
-	if !b.stung {
+	if !b.Stung {
 		return
 	}
 	b.sinceSting++

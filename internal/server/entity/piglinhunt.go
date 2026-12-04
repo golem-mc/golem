@@ -269,11 +269,11 @@ func (g *piglinHurtByGoal) CanStart(t *tickView) bool {
 
 func (g *piglinHurtByGoal) babyFlees(t *tickView) bool {
 	m := g.m
-	if !m.IsBaby() || m.retaliate == 0 || !g.canHunt(t, m.retaliate) {
+	if !m.IsBaby() || m.Retaliate == 0 || !g.canHunt(t, m.Retaliate) {
 		return false
 	}
-	id := m.retaliate
-	m.retaliate = 0
+	id := m.Retaliate
+	m.Retaliate = 0
 	m.alerted = 0
 	m.SetMetadataTargetID(0)
 	m.stopSeeking()
@@ -283,10 +283,10 @@ func (g *piglinHurtByGoal) babyFlees(t *tickView) bool {
 }
 
 func (g *piglinHurtByGoal) endCelebrationIfHurt(t *tickView) {
-	if g.m.retaliate == 0 {
+	if g.m.Retaliate == 0 {
 		return
 	}
-	if o := t.mobByID(g.m.retaliate); o != nil && g.ignore != nil && g.ignore(o.Type) {
+	if o := t.mobByID(g.m.Retaliate); o != nil && g.ignore != nil && g.ignore(o.Type) {
 		return
 	}
 	g.m.endCelebration()
@@ -294,7 +294,7 @@ func (g *piglinHurtByGoal) endCelebrationIfHurt(t *tickView) {
 
 func (g *piglinHurtByGoal) Start(t *tickView) {
 	m := g.m
-	if attacker := t.playerByID(m.retaliate); attacker != nil && t.w.BoolRule(world.RuleUniversalAnger) {
+	if attacker := t.playerByID(m.Retaliate); attacker != nil && t.w.BoolRule(world.RuleUniversalAnger) {
 		for _, o := range t.others {
 			if o != m && o.Alive() && o.isPiglin() && !o.IsBaby() && m.nearbyBox(o) {
 				if p := o.nearestSeenPlayer(t); p != nil {
@@ -306,12 +306,12 @@ func (g *piglinHurtByGoal) Start(t *tickView) {
 			attacker = p
 		}
 		m.SetMetadataTargetID(attacker.EntityID)
-		m.retaliate = 0
+		m.Retaliate = 0
 		m.alerted = 0
 		return
 	}
-	if m.retaliate != 0 {
-		m.broadcastAnger(t, m.retaliate)
+	if m.Retaliate != 0 {
+		m.broadcastAnger(t, m.Retaliate)
 	}
 	g.hurtByGoal.Start(t)
 }
@@ -325,14 +325,14 @@ func (g *piglinHurtByGoal) ShouldContinue(t *tickView) bool {
 
 func (g *piglinHurtByGoal) retreatIfOutnumbered(t *tickView) bool {
 	m := g.m
-	if m.retaliate == 0 {
+	if m.Retaliate == 0 {
 		return false
 	}
-	o := t.mobByID(m.retaliate)
+	o := t.mobByID(m.Retaliate)
 	if o == nil || o.Type != TypeHoglin || m.Type != TypePiglin || m.IsBaby() || !m.hoglinsOutnumber(t) {
 		return false
 	}
-	m.retaliate, m.alerted = 0, 0
+	m.Retaliate, m.alerted = 0, 0
 	m.retreatFrom(t, o)
 	for _, p := range t.others {
 		if p != m && p.Type == TypePiglin && p.Alive() && m.sees(t, p) {

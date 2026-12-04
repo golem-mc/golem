@@ -86,7 +86,7 @@ func TestIronGolemRetaliationAndHostileTargets(t *testing.T) {
 				} else {
 					tick.others = []*Mob{NewMob(typ, 7, 3, 64, 0.5, 7)}
 				}
-				m.retaliate = 7
+				m.Retaliate = 7
 				var g *hurtByGoal
 				for _, goal := range ironGolemGoals(m) {
 					if h, ok := goal.Goal.(*hurtByGoal); ok {

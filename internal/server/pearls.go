@@ -236,7 +236,7 @@ func (s *Server) pearlOfSavedTag(c *client, w *world.World, compound nbt.Compoun
 	eid := s.nextEntity()
 	t := entity.NewThrown(eid, entity.ThrownEnderPearl, x, y, z, vx, vy, vz,
 		c.player.EntityID, s.entitySeed(eid))
-	t.RestoreLeftOwner(nbt.BoolField(compound, "LeftOwner"))
+	t.LeftOwner = nbt.BoolField(compound, "LeftOwner")
 	it := &thrownEntity{
 		throwable: t,
 		w:         w,

@@ -137,7 +137,7 @@ func bodyNow(p *player.Player, was bodyShown) bodyShown {
 }
 
 func mobEffectShown(m *entity.Mob) bodyShown {
-	shown := bodyShown{ambient: m.EffectAmbience()}
+	shown := bodyShown{ambient: m.Ambience}
 	if active := m.AllEffects(); len(active) > 0 {
 		shown.particles, _ = effect.Particles(active)
 		shown.invisible = rules.Invisible(active)

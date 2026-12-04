@@ -9,28 +9,28 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-func (m *Mob) PandaFlags() uint8       { return m.panda.flags }
-func (m *Mob) PandaSneezeCounter() int { return m.panda.sneeze }
-func (m *Mob) PandaEatCounter() int    { return m.panda.eat }
+func (m *Mob) PandaFlags() uint8       { return m.Panda.flags }
+func (m *Mob) PandaSneezeCounter() int { return m.Panda.sneeze }
+func (m *Mob) PandaEatCounter() int    { return m.Panda.eat }
 
-func (m *Mob) ForcePandaSneeze() { m.panda.forceSneeze = true }
+func (m *Mob) ForcePandaSneeze() { m.Panda.forceSneeze = true }
 
-func (m *Mob) SetPandaItems(items []FoxItem) { m.panda.ground = items }
+func (m *Mob) SetPandaItems(items []FoxItem) { m.Panda.ground = items }
 
-func (m *Mob) pandaFlag(f uint8) bool { return m.panda.flags&f != 0 }
+func (m *Mob) pandaFlag(f uint8) bool { return m.Panda.flags&f != 0 }
 
 func (m *Mob) pandaSetFlag(f uint8, on bool) {
 	if on {
-		m.SetMetadataPandaFlags(m.panda.flags | (f))
+		m.SetMetadataPandaFlags(m.Panda.flags | (f))
 	} else {
-		m.SetMetadataPandaFlags(m.panda.flags &^ (f))
+		m.SetMetadataPandaFlags(m.Panda.flags &^ (f))
 	}
 }
 
-func (m *Mob) pandaEating() bool { return m.panda.eat > 0 }
+func (m *Mob) pandaEating() bool { return m.Panda.eat > 0 }
 
 func (m *Mob) pandaCanAct() bool {
-	return !m.pandaFlag(pandaFlagOnBack|pandaFlagRoll|pandaFlagSit) && !m.panda.scared && !m.pandaEating()
+	return !m.pandaFlag(pandaFlagOnBack|pandaFlagRoll|pandaFlagSit) && !m.Panda.scared && !m.pandaEating()
 }
 
 func (m *Mob) pandaNotSitting() bool {
@@ -62,7 +62,7 @@ func (s *stagedSlots) takePanda(stack protocol.ItemStack) (slot string, count in
 }
 
 func (m *Mob) PandaSnack(item int32) (held protocol.ItemStack, ok bool) {
-	if m.panda.scared || m.pandaFlag(pandaFlagSit) || m.InWater() {
+	if m.Panda.scared || m.pandaFlag(pandaFlagSit) || m.InWater() {
 		return protocol.ItemStack{}, false
 	}
 	m.pandaTrySit()
@@ -72,10 +72,10 @@ func (m *Mob) PandaSnack(item int32) (held protocol.ItemStack, ok bool) {
 	return held, true
 }
 
-func (m *Mob) PandaScared() bool { return m.panda.scared }
+func (m *Mob) PandaScared() bool { return m.Panda.scared }
 
 func (m *Mob) PandaStandUp() bool {
-	if m.panda.scared || !m.pandaFlag(pandaFlagOnBack) {
+	if m.Panda.scared || !m.pandaFlag(pandaFlagOnBack) {
 		return false
 	}
 	m.pandaSetFlag(pandaFlagOnBack, false)
@@ -83,7 +83,7 @@ func (m *Mob) PandaStandUp() bool {
 }
 
 func (m *Mob) pandaTick(t *tickView) {
-	p := &m.panda
+	p := &m.Panda
 	thundering := t.w.IsThundering()
 	p.scared = m.pandaVariant() == GeneWorried && thundering
 	if m.pandaVariant() == GeneWorried {
@@ -97,11 +97,11 @@ func (m *Mob) pandaTick(t *tickView) {
 	if m.TargetID == 0 {
 		p.gotBamboo, p.didBite = false, false
 	}
-	if p.unhappy > 0 {
-		if p.unhappy == 29 || p.unhappy == 14 {
+	if p.Unhappy > 0 {
+		if p.Unhappy == 29 || p.Unhappy == 14 {
 			t.events = append(t.events, MobEvent{Mob: m, Kind: MobSounded, SoundID: registry.SoundEntityPandaCantBreed, Volume: 1, Pitch: 1})
 		}
-		m.SetMetadataPandaUnhappy(p.unhappy - 1)
+		m.SetMetadataPandaUnhappy(p.Unhappy - 1)
 	}
 	if m.pandaFlag(pandaFlagSneeze) {
 		m.SetMetadataPandaSneeze(p.sneeze + 1)
@@ -128,7 +128,7 @@ func (m *Mob) pandaTick(t *tickView) {
 }
 
 func (m *Mob) pandaEat(t *tickView) {
-	p := &m.panda
+	p := &m.Panda
 	held := !m.MainHand.Empty()
 	sitting := m.pandaFlag(pandaFlagSit)
 	if !m.pandaEating() && sitting && !p.scared && held && m.Rand.Intn(80) == 1 {
@@ -158,7 +158,7 @@ func (m *Mob) pandaEat(t *tickView) {
 }
 
 func (m *Mob) pandaRoll() {
-	p := &m.panda
+	p := &m.Panda
 	p.rollCount++
 	if p.rollCount > 32 {
 		m.pandaSetFlag(pandaFlagRoll, false)
@@ -205,7 +205,7 @@ func (m *Mob) pandaAfterSneeze(t *tickView) {
 
 func (m *Mob) pandaItemsWithin(r float64) []FoxItem {
 	var found []FoxItem
-	for _, it := range m.panda.ground {
+	for _, it := range m.Panda.ground {
 		if pandaEatsFromGround(it.ItemID) && math.Abs(it.X-m.X) <= r+m.BbWidth()/2+0.125 &&
 			math.Abs(it.Z-m.Z) <= r+m.BbWidth()/2+0.125 && it.Y+0.25 >= m.Y-r && it.Y <= m.Y+m.BbHeight()+r {
 			found = append(found, it)
@@ -218,7 +218,7 @@ type pandaSitGoal struct{ m *Mob }
 
 func (g *pandaSitGoal) CanStart(*tickView) bool {
 	m := g.m
-	if m.panda.sitAfter > m.Age || m.IsBaby() || m.InWater() || !m.pandaCanAct() || m.panda.unhappy > 0 {
+	if m.Panda.sitAfter > m.Age || m.IsBaby() || m.InWater() || !m.pandaCanAct() || m.Panda.Unhappy > 0 {
 		return false
 	}
 	return !m.MainHand.Empty() || len(m.pandaItemsWithin(6)) > 0
@@ -245,7 +245,7 @@ func (g *pandaSitGoal) Start(t *tickView) {
 	} else if items := m.pandaItemsWithin(8); len(items) > 0 {
 		m.seekTo(t.w, items[0].X, items[0].Y, items[0].Z, float64(float32(1.2)), navReach)
 	}
-	m.panda.sitAfter = 0
+	m.Panda.sitAfter = 0
 }
 
 func (g *pandaSitGoal) Stop(t *tickView) {
@@ -257,7 +257,7 @@ func (g *pandaSitGoal) Stop(t *tickView) {
 		if m.pandaVariant() == GeneLazy {
 			seconds = m.Rand.Intn(50) + 10
 		}
-		m.panda.sitAfter = m.Age + seconds*20
+		m.Panda.sitAfter = m.Age + seconds*20
 	}
 	m.pandaSetFlag(pandaFlagSit, false)
 }
@@ -266,7 +266,7 @@ type pandaLieGoal struct{ m *Mob }
 
 func (g *pandaLieGoal) CanStart(*tickView) bool {
 	m := g.m
-	return m.panda.backAfter < m.Age && m.pandaVariant() == GeneLazy && m.pandaCanAct() &&
+	return m.Panda.backAfter < m.Age && m.pandaVariant() == GeneLazy && m.pandaCanAct() &&
 		m.Rand.Intn(reducedTickDelay(400)) == 1
 }
 
@@ -280,12 +280,12 @@ func (g *pandaLieGoal) ShouldContinue(*tickView) bool {
 
 func (g *pandaLieGoal) Start(*tickView) {
 	g.m.pandaSetFlag(pandaFlagOnBack, true)
-	g.m.panda.backAfter = 0
+	g.m.Panda.backAfter = 0
 }
 func (g *pandaLieGoal) Tick(*tickView) {}
 func (g *pandaLieGoal) Stop(*tickView) {
 	g.m.pandaSetFlag(pandaFlagOnBack, false)
-	g.m.panda.backAfter = g.m.Age + 200
+	g.m.Panda.backAfter = g.m.Age + 200
 }
 
 type pandaGoalBase struct{ m *Mob }
@@ -301,8 +301,8 @@ func (g *pandaSneezeGoal) CanStart(*tickView) bool {
 	if !m.IsBaby() || !m.pandaCanAct() {
 		return false
 	}
-	if m.panda.forceSneeze {
-		m.panda.forceSneeze = false
+	if m.Panda.forceSneeze {
+		m.Panda.forceSneeze = false
 		return true
 	}
 	if m.pandaVariant() == GeneWeak && m.Rand.Intn(reducedTickDelay(500)) == 1 {

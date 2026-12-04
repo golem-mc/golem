@@ -559,7 +559,7 @@ func (s *Server) placeMobRiders(f *fixtureEntity) {
 	var gone []*mobEntity
 	s.mobsMu.Lock()
 	for _, ent := range riders {
-		if !found || !ent.mob.Alive() || ent.mob.Discarded() || ent.fixtureSeat != f || ent.w != w {
+		if !found || !ent.mob.Alive() || ent.mob.Discarded || ent.fixtureSeat != f || ent.w != w {
 			gone = append(gone, ent)
 			continue
 		}

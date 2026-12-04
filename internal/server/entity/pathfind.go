@@ -1054,8 +1054,8 @@ func (m *Mob) pathFootprint(w World) footprint {
 }
 
 func (m *Mob) setHomeLeash(f *footprint) {
-	if m.Type == TypeCreaking && m.creaking.bound {
-		f.leashed, f.home = true, m.creaking.home
+	if m.Type == TypeCreaking && m.Creaking.bound {
+		f.leashed, f.home = true, m.Creaking.home
 		f.mobDistSq = homeDistSq(f.home, cellAt(m.X, m.Y, m.Z))
 	}
 }

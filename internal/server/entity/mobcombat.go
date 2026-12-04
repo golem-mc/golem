@@ -38,8 +38,8 @@ func (m *Mob) recordHurt() {
 	if e.DamageType == 0 {
 		e.DamageType = m.lastDamageType
 	}
-	if m.blowAttacker != 0 {
-		e.AttackerID = m.blowAttacker + 1
+	if m.BlowAttacker != 0 {
+		e.AttackerID = m.BlowAttacker + 1
 		e.Attacker = &rules.Killer{}
 	}
 	m.combat.Record(e.Tick, e)

@@ -14,7 +14,7 @@ const TypeBreeze = registry.EntityTypeBreeze
 type breezeState struct {
 	shoot, charge, recover, cooldown int
 	slide, pause, unseen             int
-	pose                             int32
+	Pose                             int32
 	destination                      Waypoint
 
 	jumpCooldown  int
@@ -26,20 +26,18 @@ type breezeState struct {
 	noFriction    bool
 }
 
-func (m *Mob) BreezePose() int32 { return m.breeze.pose }
-
 func (m *Mob) breezeStep(t *tickView) {
 	if m.Dead || m.NoAI {
 		return
 	}
-	b := &m.breeze
+	b := &m.Breeze
 	for _, memory := range []*int{&b.shoot, &b.cooldown, &b.pause, &b.jumpCooldown} {
 		if *memory > 0 {
 			*memory--
 		}
 	}
 	p := m.breezeTarget(t)
-	if b.pose == protocol.PoseShooting {
+	if b.Pose == protocol.PoseShooting {
 		if p == nil || b.shoot == 0 {
 			m.breezeStopShooting()
 		} else {
@@ -59,20 +57,20 @@ func (m *Mob) breezeStep(t *tickView) {
 			return
 		}
 	}
-	if b.pose == protocol.PoseInhaling || b.pose == protocol.PoseLongJumping {
+	if b.Pose == protocol.PoseInhaling || b.Pose == protocol.PoseLongJumping {
 		m.breezeLongJumpTick(t)
 		return
 	}
-	if p != nil && b.shoot > 0 && b.cooldown == 0 && b.slide == 0 && b.pose == protocol.PoseStanding &&
+	if p != nil && b.shoot > 0 && b.cooldown == 0 && b.slide == 0 && b.Pose == protocol.PoseStanding &&
 		len(m.nav.path) == 0 && Dist2(m.X, m.Y, m.Z, p.X, p.Y, p.Z) >= 256 {
 		b.shoot = 0
 	}
-	if p != nil && b.shoot == 0 && b.jumpCooldown == 0 && b.pose == protocol.PoseStanding &&
+	if p != nil && b.shoot == 0 && b.jumpCooldown == 0 && b.Pose == protocol.PoseStanding &&
 		len(m.nav.path) == 0 && m.breezeCanLongJump(t, p) {
 		m.breezeStartLongJump(t)
 		return
 	}
-	if p != nil && b.shoot == 0 && b.pose == protocol.PoseStanding && len(m.nav.path) == 0 &&
+	if p != nil && b.shoot == 0 && b.Pose == protocol.PoseStanding && len(m.nav.path) == 0 &&
 		m.breezeStuck() {
 		b.shoot = 60
 		return
@@ -99,7 +97,7 @@ func (m *Mob) breezeStep(t *tickView) {
 			m.breezeSound(t, registry.SoundEntityBreezeInhale, 1)
 			return
 		}
-		if b.shoot == 0 && b.jumpCooldown == 0 && m.OnGround && !m.InWater() && b.pose == protocol.PoseStanding && len(m.nav.path) == 0 {
+		if b.shoot == 0 && b.jumpCooldown == 0 && m.OnGround && !m.InWater() && b.Pose == protocol.PoseStanding && len(m.nav.path) == 0 {
 			m.breezeStartSlide(t, m.breezeSlidePos(t, p))
 		}
 		return
@@ -113,7 +111,7 @@ func (m *Mob) breezeStep(t *tickView) {
 }
 
 func (m *Mob) breezeLongJumpTick(t *tickView) {
-	b := &m.breeze
+	b := &m.Breeze
 	if b.jumpTimeout > 0 {
 		b.jumpTimeout--
 	}
@@ -131,7 +129,7 @@ func (m *Mob) breezeLongJumpTick(t *tickView) {
 			return
 		}
 	}
-	if b.pose == protocol.PoseInhaling {
+	if b.Pose == protocol.PoseInhaling {
 		target := [3]float64{float64(b.jumpTarget.X) + 0.5, float64(b.jumpTarget.Y), float64(b.jumpTarget.Z) + 0.5}
 		v, ok := m.breezeJumpVector(t.w, target)
 		if !ok {
@@ -162,7 +160,7 @@ func (m *Mob) breezeLongJumpTick(t *tickView) {
 }
 
 func (m *Mob) breezeStopLongJump() {
-	b := &m.breeze
+	b := &m.Breeze
 	m.SetMetadataBreezePose(protocol.PoseStanding)
 	b.jumpInhaling, b.jumpTimeout, b.noFriction = 0, 0, false
 	b.hasJumpTarget, b.leavingWater = false, false
@@ -175,7 +173,7 @@ func (m *Mob) breezeCanLongJump(t *tickView, p *Player) bool {
 	if m.InWater() && m.waterFluid.height > m.fluidJumpThreshold() || m.InLava() {
 		return false
 	}
-	b := &m.breeze
+	b := &m.Breeze
 	if b.hasJumpTarget {
 		return true
 	}
@@ -217,7 +215,7 @@ func (m *Mob) breezeCanLongJump(t *tickView, p *Player) bool {
 }
 
 func (m *Mob) breezeStartLongJump(t *tickView) {
-	b := &m.breeze
+	b := &m.Breeze
 	if b.jumpInhaling == 0 {
 		b.jumpInhaling = 10
 	}
@@ -278,7 +276,7 @@ func (m *Mob) breezeStuck() bool {
 }
 
 func (m *Mob) breezeStopShooting() {
-	b := &m.breeze
+	b := &m.Breeze
 	m.SetMetadataBreezePose(protocol.PoseStanding)
 	b.shoot, b.charge, b.recover, b.cooldown = 0, 0, 0, 10
 }
@@ -309,7 +307,7 @@ func (m *Mob) breezeNotices(t *tickView, p *Player) bool {
 }
 
 func (m *Mob) breezeTarget(t *tickView) *Player {
-	b := &m.breeze
+	b := &m.Breeze
 	if p := m.breezeCandidate(t, m.TargetID); p != nil {
 		if m.breezeNotices(t, p) {
 			b.unseen = 0
@@ -320,8 +318,8 @@ func (m *Mob) breezeTarget(t *tickView) *Player {
 			return p
 		}
 	}
-	if b.unseen >= 100 && m.retaliate == m.TargetID {
-		m.retaliate = 0
+	if b.unseen >= 100 && m.Retaliate == m.TargetID {
+		m.Retaliate = 0
 	}
 	m.SetMetadataTargetID(0)
 	b.unseen = 0
@@ -345,7 +343,7 @@ func (m *Mob) breezeTarget(t *tickView) *Player {
 		}
 	}
 	if target == nil {
-		target = m.breezeCandidate(t, m.retaliate)
+		target = m.breezeCandidate(t, m.Retaliate)
 	}
 	if target != nil {
 		m.SetMetadataTargetID(target.EntityID)
@@ -371,7 +369,7 @@ func (m *Mob) breezeFire(t *tickView, p *Player) {
 }
 
 func (m *Mob) breezeAtDestination() bool {
-	p := m.breeze.destination
+	p := m.Breeze.destination
 	return math.Abs(m.X-(float64(p.X)+0.5))+math.Abs(m.Y-float64(p.Y))+math.Abs(m.Z-(float64(p.Z)+0.5)) <= 1
 }
 
@@ -379,7 +377,7 @@ func (m *Mob) breezeStartSlide(t *tickView, spot Waypoint) {
 	if !m.seekTo(t.w, float64(spot.X)+0.5, float64(spot.Y), float64(spot.Z)+0.5, float64(float32(0.6)), navReach) {
 		return
 	}
-	b := &m.breeze
+	b := &m.Breeze
 	b.destination, b.slide = spot, 20+m.Rand.Intn(21)
 	m.SetMetadataBreezePose(protocol.PoseSliding)
 	m.breezeSound(t, registry.SoundEntityBreezeSlide, 1)

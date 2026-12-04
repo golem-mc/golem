@@ -105,9 +105,9 @@ func TestASavedMobKeepsItsKindsFields(t *testing.T) {
 	zombie.SaveTo(tag, now)
 	back = NewMob(TypeZombie, 2, 0.5, 64, 0.5, 2)
 	back.LoadFrom(tag, nil, now)
-	if back.Traits() != zombie.Traits() || back.MaxHealth != zombie.MaxHealth {
+	if back.Zombie.ZombieTraits != zombie.Zombie.ZombieTraits || back.MaxHealth != zombie.MaxHealth {
 		t.Errorf("zombie came back with traits %+v max %v, want %+v max %v",
-			back.Traits(), back.MaxHealth, zombie.Traits(), zombie.MaxHealth)
+			back.Zombie.ZombieTraits, back.MaxHealth, zombie.Zombie.ZombieTraits, zombie.MaxHealth)
 	}
 }
 

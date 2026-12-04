@@ -164,7 +164,7 @@ func (h *trialHost) Discard(id uuid.UUID) (x, y, z float64, ok bool) {
 		return 0, 0, 0, false
 	}
 	drops := m.TakePreservedEquipment()
-	m.Discard()
+	m.Discarded = true
 	x, y, z = m.X, m.Y, m.Z
 	h.s.mobsMu.Unlock()
 	for _, stack := range drops {

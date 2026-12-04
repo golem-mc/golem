@@ -54,8 +54,8 @@ func (m *Mob) villagerDangerStep(t *tickView) {
 			}
 		}
 		d.hurt = m.LastDamageType() != 0
-		if d.hurt && m.blowAttacker != 0 {
-			d.attacker = m.blowAttacker
+		if d.hurt && m.BlowAttacker != 0 {
+			d.attacker = m.BlowAttacker
 		}
 		if _, ok := m.villagerAttacker(t); !ok {
 			d.attacker = 0

@@ -123,7 +123,7 @@ func (s *Server) readHerdInputs(in *mobTickInputs) {
 				in.sulfurPower[sulfurCell(dim.w, m)] = false
 			}
 			if m.Type == entity.TypeSquid || m.Type == entity.TypeGlowSquid {
-				if id := m.HurtAttackerUUID(); id != uuid.Nil && in.hurtEntities[id].id == 0 {
+				if id := m.Grudge.Uuid; id != uuid.Nil && in.hurtEntities[id].id == 0 {
 					in.hurtOwners[id] = 0
 				}
 			}

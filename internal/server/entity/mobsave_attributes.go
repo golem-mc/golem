@@ -91,7 +91,7 @@ func (a *attrTraits) merge(c nbt.Compound) *nbt.OrderedCompound {
 }
 
 func zombieAttributesTag(m *Mob, kept nbt.Tag) nbt.List {
-	t := m.Traits()
+	t := m.Zombie.ZombieTraits
 	nonzero := (*attrTraits).nonzero
 	reinforce := &attrTraits{id: attrReinforcements, owned: map[string]bool{modLeaderBonus: true, modCallerCharge: true, modCalleeCharge: true}}
 	if t.ReinforceBase != 0 {

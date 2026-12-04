@@ -261,9 +261,9 @@ func (s *Server) mobRelation(ent *mobEntity, self *entitySnapshot, name string) 
 	case "leasher":
 		targetID = m.LeashHolderID
 	case "origin":
-		targetID = m.VexOwnerID()
+		targetID = m.Vex.OwnerID
 		if targetID == 0 {
-			ownerID = m.VexOwnerUUID()
+			ownerID = m.Vex.OwnerUUID
 		}
 	case "owner":
 		if m.Tamable.Tame {

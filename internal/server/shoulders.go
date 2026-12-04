@@ -42,7 +42,7 @@ func shoulderSlots(sh player.Shoulders) int {
 func (t *mobDimTick) landedOnShoulder(fx *mobEffects, in *mobTickInputs, ev entity.MobEvent) {
 	c := in.clientByEntityID[ev.Player.EntityID]
 	ent, ok := t.h.book[ev.Mob]
-	if c == nil || !ok || ev.Mob.Discarded() {
+	if c == nil || !ok || ev.Mob.Discarded {
 		return
 	}
 	taken := 0

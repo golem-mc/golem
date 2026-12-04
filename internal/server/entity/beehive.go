@@ -42,7 +42,7 @@ type BeeMemory struct {
 }
 
 func (m *Mob) BeeMemory() BeeMemory {
-	b := &m.bee.mem
+	b := &m.Bee.mem
 	out := BeeMemory{StayOut: b.stayOut, NoNectar: b.noNectar, CropsGrown: b.crops}
 	if b.hasHive {
 		h := b.hive
@@ -56,7 +56,7 @@ func (m *Mob) BeeMemory() BeeMemory {
 }
 
 func (m *Mob) SetBeeMemory(in BeeMemory) {
-	b := &m.bee.mem
+	b := &m.Bee.mem
 	b.stayOut, b.noNectar, b.crops = in.StayOut, in.NoNectar, in.CropsGrown
 	b.hasHive, b.hasFlower = in.Hive != nil, in.Flower != nil
 	if in.Hive != nil {
@@ -74,7 +74,7 @@ func (m *Mob) beeCloserThan(p [3]int32, d float64) bool {
 }
 
 func (m *Mob) beeHiveValid(w World) bool {
-	b := &m.bee.mem
+	b := &m.Bee.mem
 	if !b.hasHive || !m.beeCloserThan(b.hive, beeFarAway) {
 		return false
 	}
@@ -86,16 +86,16 @@ func (m *Mob) beeHiveNearFire(w World) bool {
 	if !m.beeHiveValid(w) {
 		return false
 	}
-	h := m.bee.mem.hive
+	h := m.Bee.mem.hive
 	return rules.HiveFireNearby(w, h[0], h[1], h[2])
 }
 
 func (m *Mob) beeWantsHive(w World) bool {
-	b := &m.bee
-	if b.mem.stayOut > 0 || b.mem.pollinating || b.stung || m.TargetID != 0 {
+	b := &m.Bee
+	if b.mem.stayOut > 0 || b.mem.pollinating || b.Stung || m.TargetID != 0 {
 		return false
 	}
-	if !b.nectar && b.mem.noNectar <= beeTiredAfter {
+	if !b.Nectar && b.mem.noNectar <= beeTiredAfter {
 		c := cellAt(m.X, m.Y, m.Z)
 		if !w.BeesStayInHive(c.X, c.Y, c.Z) {
 			return false
@@ -105,24 +105,24 @@ func (m *Mob) beeWantsHive(w World) bool {
 }
 
 func (m *Mob) dropHive() {
-	m.bee.mem.hasHive = false
-	m.bee.mem.hiveCooldown = beeLocateCooldown
+	m.Bee.mem.hasHive = false
+	m.Bee.mem.hiveCooldown = beeLocateCooldown
 }
 
 func (m *Mob) dropFlower() {
-	m.bee.mem.hasFlower = false
-	m.bee.mem.flowerCooldown = 20 + m.Rand.Intn(41)
+	m.Bee.mem.hasFlower = false
+	m.Bee.mem.flowerCooldown = 20 + m.Rand.Intn(41)
 }
 
 func (m *Mob) setNectar(v bool) {
 	if v {
-		m.bee.mem.noNectar = 0
+		m.Bee.mem.noNectar = 0
 	}
 	m.SetMetadataBeeNectar(v)
 }
 
 func (m *Mob) beeAIStep(t *tickView) {
-	b := &m.bee.mem
+	b := &m.Bee.mem
 	b.stayOut = max(0, b.stayOut-1)
 	b.hiveCooldown = max(0, b.hiveCooldown-1)
 	b.flowerCooldown = max(0, b.flowerCooldown-1)
@@ -132,8 +132,8 @@ func (m *Mob) beeAIStep(t *tickView) {
 }
 
 func (m *Mob) beeMemoryStep(t *tickView) {
-	b := &m.bee.mem
-	if !m.bee.nectar {
+	b := &m.Bee.mem
+	if !m.Bee.Nectar {
 		b.noNectar++
 	}
 	if m.Age%20 != 0 || m.Angry() {
@@ -147,7 +147,7 @@ func (m *Mob) beeMemoryStep(t *tickView) {
 type beeEnterHiveGoal struct{ m *Mob }
 
 func (g *beeEnterHiveGoal) CanStart(t *tickView) bool {
-	b := &g.m.bee.mem
+	b := &g.m.Bee.mem
 	if !b.hasHive || !g.m.beeWantsHive(t.w) {
 		return false
 	}
@@ -169,7 +169,7 @@ func (g *beeEnterHiveGoal) CanStart(t *tickView) bool {
 func (g *beeEnterHiveGoal) ShouldContinue(*tickView) bool { return false }
 
 func (g *beeEnterHiveGoal) Start(t *tickView) {
-	h := g.m.bee.mem.hive
+	h := g.m.Bee.mem.hive
 	t.events = append(t.events, MobEvent{Mob: g.m, Kind: MobEnteredHive, X: float64(h[0]), Y: float64(h[1]), Z: float64(h[2])})
 }
 
@@ -179,14 +179,14 @@ func (g *beeEnterHiveGoal) Stop(*tickView) {}
 type beeLocateHiveGoal struct{ m *Mob }
 
 func (g *beeLocateHiveGoal) CanStart(t *tickView) bool {
-	b := &g.m.bee.mem
+	b := &g.m.Bee.mem
 	return b.hiveCooldown == 0 && !b.hasHive && g.m.beeWantsHive(t.w) && !g.m.Angry()
 }
 
 func (g *beeLocateHiveGoal) ShouldContinue(*tickView) bool { return false }
 
 func (g *beeLocateHiveGoal) Start(t *tickView) {
-	b := &g.m.bee.mem
+	b := &g.m.Bee.mem
 	b.hiveCooldown = beeLocateCooldown
 	here := cellAt(g.m.X, g.m.Y, g.m.Z)
 	var open [][3]int32
@@ -247,7 +247,7 @@ type beeGoToHiveGoal struct {
 }
 
 func (g *beeGoToHiveGoal) CanStart(t *tickView) bool {
-	b := &g.m.bee.mem
+	b := &g.m.Bee.mem
 	if !b.hasHive || !g.m.beeCloserThan(b.hive, beeFarAway) || g.m.home.set || !g.m.beeWantsHive(t.w) || g.m.beeCloserThan(b.hive, 2) {
 		return false
 	}
@@ -263,7 +263,7 @@ func (g *beeGoToHiveGoal) Stop(*tickView) {
 }
 
 func (g *beeGoToHiveGoal) Tick(t *tickView) {
-	m, b := g.m, &g.m.bee.mem
+	m, b := g.m, &g.m.Bee.mem
 	if !b.hasHive {
 		return
 	}
@@ -281,7 +281,7 @@ func (g *beeGoToHiveGoal) Tick(t *tickView) {
 }
 
 func (g *beeGoToHiveGoal) drop() {
-	b := &g.m.bee.mem
+	b := &g.m.Bee.mem
 	b.blacklist = append(b.blacklist, b.hive)
 	if len(b.blacklist) > 3 {
 		b.blacklist = b.blacklist[1:]
@@ -295,7 +295,7 @@ type beeGoToKnownFlowerGoal struct {
 }
 
 func (g *beeGoToKnownFlowerGoal) CanStart(*tickView) bool {
-	b := &g.m.bee.mem
+	b := &g.m.Bee.mem
 	return b.hasFlower && !g.m.home.set && b.noNectar > beeKnownFlowerAfter && !g.m.beeCloserThan(b.flower, 2) && !g.m.Angry()
 }
 
@@ -308,7 +308,7 @@ func (g *beeGoToKnownFlowerGoal) Stop(*tickView) {
 }
 
 func (g *beeGoToKnownFlowerGoal) Tick(t *tickView) {
-	m, b := g.m, &g.m.bee.mem
+	m, b := g.m, &g.m.Bee.mem
 	if !b.hasFlower {
 		return
 	}
@@ -334,8 +334,8 @@ type beePollinateGoal struct {
 }
 
 func (g *beePollinateGoal) CanStart(t *tickView) bool {
-	m, b := g.m, &g.m.bee.mem
-	if b.flowerCooldown > 0 || m.bee.nectar || t.w.IsRaining() {
+	m, b := g.m, &g.m.Bee.mem
+	if b.flowerCooldown > 0 || m.Bee.Nectar || t.w.IsRaining() {
 		return false
 	}
 	here := cellAt(m.X, m.Y, m.Z)
@@ -366,7 +366,7 @@ func (g *beePollinateGoal) CanStart(t *tickView) bool {
 func (g *beePollinateGoal) longEnough() bool { return g.successful > beePollinateTicks }
 
 func (g *beePollinateGoal) ShouldContinue(t *tickView) bool {
-	b := &g.m.bee.mem
+	b := &g.m.Bee.mem
 	if !b.pollinating || !b.hasFlower || t.w.IsRaining() || g.m.Angry() {
 		return false
 	}
@@ -378,21 +378,21 @@ func (g *beePollinateGoal) ShouldContinue(t *tickView) bool {
 
 func (g *beePollinateGoal) Start(*tickView) {
 	g.successful, g.tick, g.lastSound, g.hasHover = 0, 0, 0, false
-	g.m.bee.mem.pollinating = true
-	g.m.bee.mem.noNectar = 0
+	g.m.Bee.mem.pollinating = true
+	g.m.Bee.mem.noNectar = 0
 }
 
 func (g *beePollinateGoal) Stop(*tickView) {
 	if g.longEnough() {
 		g.m.setNectar(true)
 	}
-	g.m.bee.mem.pollinating = false
+	g.m.Bee.mem.pollinating = false
 	g.m.stopSeeking()
-	g.m.bee.mem.flowerCooldown = 200
+	g.m.Bee.mem.flowerCooldown = 200
 }
 
 func (g *beePollinateGoal) Tick(t *tickView) {
-	m, b := g.m, &g.m.bee.mem
+	m, b := g.m, &g.m.Bee.mem
 	if !b.hasFlower {
 		return
 	}
@@ -441,10 +441,10 @@ const beeGrowChance = 30
 type beeGrowCropGoal struct{ m *Mob }
 
 func (g *beeGrowCropGoal) CanStart(t *tickView) bool {
-	if g.m.bee.mem.crops >= beeMaxCrops || g.m.Rand.Float32() < 0.3 {
+	if g.m.Bee.mem.crops >= beeMaxCrops || g.m.Rand.Float32() < 0.3 {
 		return false
 	}
-	return g.m.bee.nectar && g.m.beeHiveValid(t.w) && !g.m.Angry()
+	return g.m.Bee.Nectar && g.m.beeHiveValid(t.w) && !g.m.Angry()
 }
 
 func (g *beeGrowCropGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
@@ -463,6 +463,6 @@ func (g *beeGrowCropGoal) Tick(t *tickView) {
 		}
 		t.events = append(t.events, MobEvent{Mob: g.m, Kind: MobGrewCrop,
 			X: float64(here.X), Y: float64(here.Y - i), Z: float64(here.Z), BlockState: next})
-		g.m.bee.mem.crops++
+		g.m.Bee.mem.crops++
 	}
 }

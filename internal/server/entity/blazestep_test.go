@@ -10,8 +10,8 @@ func TestABlazeRisesTowardATargetAboveItsHeightOffset(t *testing.T) {
 	}{{"above", 70, true}, {"level", 64, false}} {
 		w := newTestWorld()
 		m := NewMob(TypeBlaze, 1, 0.5, 64, 0.5, 1)
-		m.blaze.offset = 0.5
-		m.blaze.nextOffset = 50
+		m.Blaze.offset = 0.5
+		m.Blaze.nextOffset = 50
 		m.TargetID = 9
 		view := &tickView{w: w, players: []Player{{EntityID: 9, X: 0.5, Y: tc.targetY, Z: 5.5, Huntable: true}}}
 		m.blazeStep(view)

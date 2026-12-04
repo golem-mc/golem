@@ -37,14 +37,14 @@ func TestAFireworkRocketCannotHitItsLauncherAtFirst(t *testing.T) {
 			}
 		}
 	}
-	if f.leftOwner {
+	if f.LeftOwner {
 		t.Fatal("a rocket still within its launcher's reach is told it has left them")
 	}
 
 	f.X, f.Y, f.Z = 0, 70, 0
 	f.VX, f.VY, f.VZ = 0, 0, 0
 	f.Step(w, &launcher, nil, []ArrowTarget{launcher})
-	if !f.leftOwner {
+	if !f.LeftOwner {
 		t.Fatal("a rocket clear of its launcher is still held unable to hit them")
 	}
 

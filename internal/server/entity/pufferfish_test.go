@@ -60,7 +60,7 @@ func TestAPufferfishStingsAnOpenShulkerShellAmongAWholeHerd(t *testing.T) {
 	var mobs Mobs
 	shulker := NewMob(TypeShulker, 1, 0.5, 64, 0.5, 1)
 	shulker.NoAI = true
-	shulker.shulker.face, shulker.shulker.peekNow = faceDown, 1
+	shulker.Shulker.Face, shulker.Shulker.peekNow = faceDown, 1
 	fish := NewMob(TypePufferfish, 2, 0.5, 66.1, 0.5, 2)
 	fish.NoAI = true
 	fish.SetPuffState(PuffFull)

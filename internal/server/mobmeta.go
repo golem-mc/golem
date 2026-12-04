@@ -188,14 +188,14 @@ if m.NoAI {
 if m.LeftHanded {
 		s.mobFlags |= protocol.EntityFlagLeftHanded
 	}`, mobMetaEntry{230, 230, `w.byte(protocol.MetadataIndexMobFlags, now.mobFlags, was.mobFlags)`}),
-	mobMeta("pose sleepingPos", mobMetaSources{{"m.Crouching", "bool", "", ""}, {"m.warden.pose", "int", "", ""}, {"m.breeze.pose", "int32", "", ""}, {"m.frog.phase", "int", "m.FrogUsingTongue()", ""}, {"m.Goat.jump.posed", "bool", "m.LongJumping()", ""}, {"m.frog.jump.posed", "bool", "m.LongJumping()", ""}, {"m.frog.croaking", "bool", "", ""}, {"m.camel.lastPose", "int64", "m.CamelSitting()", ""}, {"m.Sleeping", "bool", "", ""}, {"m.vb.sleepPos.X", "int32", "", ""}, {"m.vb.sleepPos.Y", "int32", "", ""}, {"m.vb.sleepPos.Z", "int32", "", ""}}, `if m.Crouching {
+	mobMeta("pose sleepingPos", mobMetaSources{{"m.Crouching", "bool", "", ""}, {"m.Warden.Pose", "int", "", ""}, {"m.Breeze.Pose", "int32", "", ""}, {"m.frog.phase", "int", "m.FrogUsingTongue()", ""}, {"m.Goat.jump.posed", "bool", "m.LongJumping()", ""}, {"m.frog.jump.posed", "bool", "m.LongJumping()", ""}, {"m.frog.croaking", "bool", "", ""}, {"m.Camel.LastPose", "int64", "m.CamelSitting()", ""}, {"m.Sleeping", "bool", "", ""}, {"m.vb.sleepPos.X", "int32", "", ""}, {"m.vb.sleepPos.Y", "int32", "", ""}, {"m.vb.sleepPos.Z", "int32", "", ""}}, `if m.Crouching {
 		s.pose = protocol.PoseSneaking
 	}
 if m.Type == entity.TypeWarden {
-		s.pose = int32(m.WardenPose())
+		s.pose = int32(m.Warden.Pose)
 	}
 if m.Type == entity.TypeBreeze {
-		s.pose = m.BreezePose()
+		s.pose = m.Breeze.Pose
 	}
 if m.FrogUsingTongue() {
 		s.pose = protocol.PoseUsingTongue
@@ -212,7 +212,7 @@ if x, y, z, ok := m.SleepingPos(); ok {
 		s.sleepingPos = sleepSpot{true, x, y, z}
 	}`, mobMetaEntry{160, 160, `w.varInt(protocol.MetadataIndexPose, protocol.MetadataPose, int(now.pose), int(was.pose))
 w.sleepSpot(protocol.MetadataIndexSleepingPos, now.sleepingPos, was.sleepingPos)`}),
-	mobMeta("wardenAnger", mobMetaSources{{"m.warden.clientAnger", "int", "", ""}}, `if m.Type == entity.TypeWarden { s.wardenAnger = m.WardenClientAnger() }`, mobMetaEntry{300, 300, `if t == entity.TypeWarden {
+	mobMeta("wardenAnger", mobMetaSources{{"m.Warden.clientAnger", "int", "", ""}}, `if m.Type == entity.TypeWarden { s.wardenAnger = m.WardenClientAnger() }`, mobMetaEntry{300, 300, `if t == entity.TypeWarden {
 		w.varInt(protocol.MetadataIndexWardenAnger, protocol.MetadataVarInt, now.wardenAnger, was.wardenAnger)
 	}`}),
 	mobMeta("frogTongue", mobMetaSources{{"m.frog.phase", "int", "m.FrogTongueTarget()", ""}, {"m.frog.target", "int32", "", ""}}, `if id := m.FrogTongueTarget(); id != 0 {
@@ -220,7 +220,7 @@ w.sleepSpot(protocol.MetadataIndexSleepingPos, now.sleepingPos, was.sleepingPos)
 	}`, mobMetaEntry{60, 60, `if t == entity.TypeFrog {
 		w.varInt(protocol.MetadataIndexFrogTongueTarget, protocol.MetadataOptionalVarInt, now.frogTongue, was.frogTongue)
 	}`}),
-	mobMeta("camelDash camelPoseTick", mobMetaSources{{"m.camel.dashing", "bool", "", ""}, {"m.camel.lastPose", "int64", "", ""}}, `if entity.IsCamel(m.Type) { s.camelDash, s.camelPoseTick = m.CamelDashing(), m.CamelPoseTick() }`, mobMetaEntry{731, 731, `if entity.IsCamel(t) { w.boolean(protocol.MetadataIndexCamelDash, now.camelDash, was.camelDash); w.varLong(protocol.MetadataIndexCamelLastPoseChangeTick, now.camelPoseTick, was.camelPoseTick) }`}),
+	mobMeta("camelDash camelPoseTick", mobMetaSources{{"m.Camel.Dashing", "bool", "", ""}, {"m.Camel.LastPose", "int64", "", ""}}, `if entity.IsCamel(m.Type) { s.camelDash, s.camelPoseTick = m.Camel.Dashing, m.Camel.LastPose }`, mobMetaEntry{731, 731, `if entity.IsCamel(t) { w.boolean(protocol.MetadataIndexCamelDash, now.camelDash, was.camelDash); w.varLong(protocol.MetadataIndexCamelLastPoseChangeTick, now.camelPoseTick, was.camelPoseTick) }`}),
 	mobMeta("climbing", mobMetaSources{{"m.Climbing", "bool", "", ""}, {"m.Resting", "bool", "", ""}}, `switch entity.Family(m.Type) { case entity.TypeSpider: s.climbing = m.Climbing; case entity.TypeBat: s.climbing = m.Resting }`, mobMetaEntry{330, 330, `w.flag(protocol.MetadataIndexSpiderClimbing, protocol.EntityFlagClimbing, now.climbing, was.climbing)`}),
 	mobMeta("swell ignited powered", mobMetaSources{{"m.SwellDir", "int", "", ""}, {"m.Ignited", "bool", "", ""}, {"m.Powered", "bool", "", ""}}, `if entity.Family(m.Type) == entity.TypeCreeper { s.swell = int32(m.SwellDir); s.ignited = m.Ignited; s.powered = m.Powered }`, mobMetaEntry{360, 360, `if t == entity.TypeCreeper {
 		w.varInt(protocol.MetadataIndexCreeperSwell, protocol.MetadataVarInt, int(now.swell), int(was.swell))
@@ -233,7 +233,7 @@ w.sleepSpot(protocol.MetadataIndexSleepingPos, now.sleepingPos, was.sleepingPos)
 		w.boolean(protocol.MetadataIndexPillagerCharging, now.charging, was.charging)
 	}`}, mobMetaEntry{551, 551, `if t == entity.TypePiglin { w.boolean(protocol.MetadataIndexPiglinCharging, now.charging, was.charging) }`}),
 	mobMeta("spell", mobMetaSources{{"m.spell.current", "uint8", "", ""}}, `switch entity.Family(m.Type) { case entity.TypeEvoker, entity.TypeIllusioner: s.spell = m.Spell() }`, mobMetaEntry{410, 410, `w.byte(protocol.MetadataIndexSpellcasting, now.spell, was.spell)`}),
-	mobMeta("vexCharging", mobMetaSources{{"m.vex.charging", "bool", "", ""}}, `if entity.Family(m.Type) == entity.TypeVex { s.vexCharging = m.VexCharging() }`, mobMetaEntry{420, 420, `w.flag(protocol.MetadataIndexVexFlags, 1, now.vexCharging, was.vexCharging)`}),
+	mobMeta("vexCharging", mobMetaSources{{"m.Vex.Charging", "bool", "", ""}}, `if entity.Family(m.Type) == entity.TypeVex { s.vexCharging = m.Vex.Charging }`, mobMetaEntry{420, 420, `w.flag(protocol.MetadataIndexVexFlags, 1, now.vexCharging, was.vexCharging)`}),
 	mobMeta("sheepColour", mobMetaSources{{"m.Colour", "string", "", ""}, {"m.Sheared", "bool", "", ""}}, `if m.Type == entity.TypeSheep {
 		s.sheepColour = sheepColourByte(m)
 	}`, mobMetaEntry{240, 240, `w.byte(protocol.MetadataIndexSheepColour, now.sheepColour, was.sheepColour)`}),
@@ -256,23 +256,23 @@ if m.Type == entity.TypeSnowGolem && !m.Sheared {
 	mobMeta("armadilloState", mobMetaSources{{"m.armadilloState", "int", "", ""}}, `s.armadilloState = m.ArmadilloState()`, mobMetaEntry{10, 10, `if t == entity.TypeArmadillo {
 		w.varInt(protocol.MetadataIndexArmadilloState, protocol.MetadataArmadilloState, now.armadilloState, was.armadilloState)
 	}`}),
-	mobMeta("allayDancing allayCooling", mobMetaSources{{"m.allay.dancing", "bool", "", ""}, {"m.allay.cooldown", "int64", "m.AllayCanDuplicate()", ""}}, `s.allayDancing, s.allayCooling = m.AllayDancing(), !m.AllayCanDuplicate()`, mobMetaEntry{20, 20, `if t == entity.TypeAllay {
+	mobMeta("allayDancing allayCooling", mobMetaSources{{"m.Allay.Dancing", "bool", "", ""}, {"m.Allay.cooldown", "int64", "m.AllayCanDuplicate()", ""}}, `s.allayDancing, s.allayCooling = m.Allay.Dancing, !m.AllayCanDuplicate()`, mobMetaEntry{20, 20, `if t == entity.TypeAllay {
 		w.boolean(protocol.MetadataIndexAllayDancing, now.allayDancing, was.allayDancing)
 		// DATA_CAN_DUPLICATE defaults to true, so the state holds its inverse.
 		if now.allayCooling != was.allayCooling {
 			w.putBool(protocol.MetadataIndexAllayCanDuplicate, !now.allayCooling)
 		}
 	}`}),
-	mobMeta("copperWeather copperState", mobMetaSources{{"m.copper.weather", "int", "", ""}, {"m.copper.state", "int", "", ""}}, `s.copperWeather, s.copperState = m.CopperWeather(), m.CopperState()`, mobMetaEntry{30, 30, `if t == entity.TypeCopperGolem {
+	mobMeta("copperWeather copperState", mobMetaSources{{"m.Copper.Weather", "int", "", ""}, {"m.Copper.state", "int", "", ""}}, `s.copperWeather, s.copperState = m.Copper.Weather, m.CopperState()`, mobMetaEntry{30, 30, `if t == entity.TypeCopperGolem {
 		w.varInt(protocol.MetadataIndexCopperGolemWeather, protocol.MetadataWeatheringCopperState, now.copperWeather, was.copperWeather)
 		w.varInt(protocol.MetadataIndexCopperGolemState, protocol.MetadataCopperGolemState, now.copperState, was.copperState)
 	}`}),
-	mobMeta("snifferState snifferDropSeedAt", mobMetaSources{{"m.sniffer.state", "SnifferState", "", ""}, {"m.sniffer.dropSeedAt", "int", "", ""}}, `s.snifferState, s.snifferDropSeedAt = int(m.SnifferStateOf()), m.SnifferDropSeedAt()`, mobMetaEntry{40, 40, `if t == entity.TypeSniffer {
+	mobMeta("snifferState snifferDropSeedAt", mobMetaSources{{"m.Sniffer.State", "SnifferState", "", ""}, {"m.Sniffer.DropSeedAt", "int", "", ""}}, `s.snifferState, s.snifferDropSeedAt = int(m.Sniffer.State), m.Sniffer.DropSeedAt`, mobMetaEntry{40, 40, `if t == entity.TypeSniffer {
 		w.varInt(protocol.MetadataIndexSnifferState, protocol.MetadataSnifferState, now.snifferState, was.snifferState)
 		w.varInt(protocol.MetadataIndexSnifferDropSeedAt, protocol.MetadataVarInt, now.snifferDropSeedAt, was.snifferDropSeedAt)
 	}`}),
-	mobMeta("pandaUnhappy pandaMain pandaHidden pandaSneeze pandaEat pandaFlags", mobMetaSources{{"m.panda.unhappy", "int", "", ""}, {"m.panda.main", "PandaGene", "", ""}, {"m.panda.hidden", "PandaGene", "", ""}, {"m.panda.sneeze", "int", "", ""}, {"m.panda.eat", "int", "", ""}, {"m.panda.flags", "uint8", "", ""}}, `if m.Type == entity.TypePanda {
-		s.pandaUnhappy, s.pandaMain, s.pandaHidden = m.PandaUnhappy(), uint8(m.PandaMainGene()), uint8(m.PandaHiddenGene())
+	mobMeta("pandaUnhappy pandaMain pandaHidden pandaSneeze pandaEat pandaFlags", mobMetaSources{{"m.Panda.Unhappy", "int", "", ""}, {"m.Panda.Main", "PandaGene", "", ""}, {"m.Panda.Hidden", "PandaGene", "", ""}, {"m.Panda.sneeze", "int", "", ""}, {"m.Panda.eat", "int", "", ""}, {"m.Panda.flags", "uint8", "", ""}}, `if m.Type == entity.TypePanda {
+		s.pandaUnhappy, s.pandaMain, s.pandaHidden = m.Panda.Unhappy, uint8(m.Panda.Main), uint8(m.Panda.Hidden)
 		s.pandaSneeze, s.pandaEat, s.pandaFlags = m.PandaSneezeCounter(), m.PandaEatCounter(), m.PandaFlags()
 	}`, mobMetaEntry{50, 50, `if t == entity.TypePanda {
 		w.varInt(protocol.MetadataIndexPandaUnhappyCounter, protocol.MetadataVarInt, now.pandaUnhappy, was.pandaUnhappy)
@@ -296,7 +296,7 @@ if m.Type == entity.TypeSnowGolem && !m.Sheared {
 		w.varInt(protocol.MetadataIndexFoxType, protocol.MetadataVarInt, int(now.fox), int(was.fox))
 		w.byte(protocol.MetadataIndexFoxFlags, now.foxFlags, was.foxFlags)
 	}`}),
-	mobMeta("beeFlags", mobMetaSources{{"m.bee.rolling", "bool", "", ""}, {"m.bee.stung", "bool", "", ""}, {"m.bee.nectar", "bool", "", ""}}, `s.beeFlags = m.BeeFlags()`, mobMetaEntry{721, -1, `w.byte(protocol.MetadataIndexBeeFlags, now.beeFlags, was.beeFlags)`}, mobMetaEntry{-1, 340, `w.byte(protocol.MetadataIndexBeeFlags, now.beeFlags, was.beeFlags)`}),
+	mobMeta("beeFlags", mobMetaSources{{"m.Bee.rolling", "bool", "", ""}, {"m.Bee.Stung", "bool", "", ""}, {"m.Bee.Nectar", "bool", "", ""}}, `s.beeFlags = m.BeeFlags()`, mobMetaEntry{721, -1, `w.byte(protocol.MetadataIndexBeeFlags, now.beeFlags, was.beeFlags)`}, mobMetaEntry{-1, 340, `w.byte(protocol.MetadataIndexBeeFlags, now.beeFlags, was.beeFlags)`}),
 	mobMeta("chest horseFlags horseVariant llamaStrength", mobMetaSources{{"m.Horse.Chest", "bool", "", ""}, {"m.Horse.Tame", "bool", "", ""}, {"m.Horse.Bred", "bool", "", ""}, {"m.Horse.Eating", "bool", "", ""}, {"m.Horse.Standing", "int", "m.Horse.Standing > 0", ""}, {"m.Horse.mouthTicks", "int", "m.Horse.mouthTicks > 0", ""}, {"m.Horse.Variant", "int32", "", ""}, {"m.Horse.Strength", "int32", "", ""}}, `if entity.IsEquine(m.Type) {
 		s.chest = m.Horse.Chest
 		s.horseFlags = m.HorseFlags(protocol.HorseFlagTame, protocol.HorseFlagBred, protocol.HorseFlagEating, protocol.HorseFlagStanding, protocol.HorseFlagMouthOpen)
@@ -325,15 +325,15 @@ s.carried = m.CarriedBlock()`, mobMetaEntry{370, 370, `if t == entity.TypeEnderm
 	mobMeta("angerEnd", mobMetaSources{{"m.GameTime", "int64", "m.AngerEndTime()", "m.Type == TypeWolf || m.Type == TypeBee"}, {"m.anger.ticks", "int", "m.AngerEndTime()", "m.Type == TypeWolf || m.Type == TypeBee"}}, `if m.Type == entity.TypeWolf || m.Type == entity.TypeBee {
 		s.angerEnd = m.AngerEndTime()
 	}`, mobMetaEntry{722, -1, `if t == entity.TypeBee { w.varLong(protocol.MetadataIndexBeeAngerEnd, now.angerEnd, was.angerEnd) }`}, mobMetaEntry{734, 734, `if t == entity.TypeWolf { w.varLong(protocol.MetadataIndexWolfAngerEnd, now.angerEnd, was.angerEnd) }`}, mobMetaEntry{-1, 341, `if t == entity.TypeBee { w.varLong(protocol.MetadataIndexBeeAngerEnd, now.angerEnd, was.angerEnd) }`}),
-	mobMeta("tamableFlags nautilusDash parrotVariant owner collar lying relaxing", mobMetaSources{{"m.Tamable.Tame", "bool", "", ""}, {"m.Tamable.SittingPose", "bool", "", ""}, {"m.nautilus.dashing", "bool", "", ""}, {"m.parrot.variant", "int", "", ""}, {"m.Tamable.Owner", "uuid.UUID", "", ""}, {"m.Collar", "string", "", ""}, {"m.Lying", "bool", "", ""}, {"m.RelaxStateOne", "bool", "", ""}}, `if m.Type == entity.TypeWolf || m.Type == entity.TypeCat || entity.IsNautilus(m.Type) || m.Type == entity.TypeParrot {
+	mobMeta("tamableFlags nautilusDash parrotVariant owner collar lying relaxing", mobMetaSources{{"m.Tamable.Tame", "bool", "", ""}, {"m.Tamable.SittingPose", "bool", "", ""}, {"m.Nautilus.Dashing", "bool", "", ""}, {"m.Parrot.Variant", "int", "", ""}, {"m.Tamable.Owner", "uuid.UUID", "", ""}, {"m.Collar", "string", "", ""}, {"m.Lying", "bool", "", ""}, {"m.RelaxStateOne", "bool", "", ""}}, `if m.Type == entity.TypeWolf || m.Type == entity.TypeCat || entity.IsNautilus(m.Type) || m.Type == entity.TypeParrot {
 		if m.Tamable.Tame {
 			s.tamableFlags |= protocol.TamableTame
 		}
 		if m.Tamable.SittingPose {
 			s.tamableFlags |= protocol.TamableSitting
 		}
-		s.nautilusDash = m.NautilusDashing()
-		s.parrotVariant = m.ParrotVariant()
+		s.nautilusDash = m.Nautilus.Dashing
+		s.parrotVariant = m.Parrot.Variant
 		s.owner = m.Tamable.Owner
 		s.collar = dyeOfColour(m.Collar)
 		s.lying, s.relaxing = m.Lying, m.RelaxStateOne
@@ -370,7 +370,7 @@ s.carried = m.CarriedBlock()`, mobMetaEntry{370, 370, `if t == entity.TypeEnderm
 		w.varInt(protocol.MetadataIndexVillagerUnhappy, protocol.MetadataVarInt, now.unhappy, was.unhappy)
 	}`}),
 	mobMeta("size", mobMetaSources{{"m.Size", "int", "", ""}}, `s.size = m.Size`, mobMetaEntry{510, 510, `w.varIntTold(protocol.MetadataIndexCubeSize, protocol.MetadataVarInt, now.size, was.size, now.size > 1)`}),
-	mobMeta("phantomSize", mobMetaSources{{"m.phantom.size", "int", "", ""}}, `s.phantomSize = m.PhantomSize()`, mobMetaEntry{500, 500, `if t == entity.TypePhantom {
+	mobMeta("phantomSize", mobMetaSources{{"m.Phantom.Size", "int", "", ""}}, `s.phantomSize = m.Phantom.Size`, mobMetaEntry{500, 500, `if t == entity.TypePhantom {
 		w.varIntTold(protocol.MetadataIndexPhantomSize, protocol.MetadataVarInt, now.phantomSize, was.phantomSize, now.phantomSize > 0)
 	}`}),
 	mobMeta("fromBucket", mobMetaSources{{"m.FromBucket", "bool", "", ""}}, `s.fromBucket = m.FromBucket`, mobMetaEntry{521, 521, `if t == entity.TypeSulfurCube { w.boolean(protocol.MetadataIndexSulfurCubeFromBucket, now.fromBucket, was.fromBucket) }`}),
@@ -392,23 +392,23 @@ s.carried = m.CarriedBlock()`, mobMetaEntry{370, 370, `if t == entity.TypeEnderm
 		w.boolean(protocol.MetadataIndexDolphinGotFish, now.dolphinGotFish, was.dolphinGotFish)
 		w.varInt(protocol.MetadataIndexDolphinMoistness, protocol.MetadataVarInt, now.dolphinMoistness, was.dolphinMoistness)
 	}`}),
-	mobMeta("puffState", mobMetaSources{{"m.puffer.state", "int", "", ""}}, `s.puffState = m.PuffState()`, mobMetaEntry{80, 80, `if t == entity.TypePufferfish {
+	mobMeta("puffState", mobMetaSources{{"m.Puffer.State", "int", "", ""}}, `s.puffState = m.Puffer.State`, mobMetaEntry{80, 80, `if t == entity.TypePufferfish {
 		w.varInt(protocol.MetadataIndexPufferfishPuff, protocol.MetadataVarInt, now.puffState, was.puffState)
 	}`}),
-	mobMeta("guardianMoving guardianTarget", mobMetaSources{{"m.guardian.moving", "bool", "", ""}, {"m.guardian.target", "int32", "", ""}}, `s.guardianMoving, s.guardianTarget = m.GuardianMoving(), m.GuardianTarget()`, mobMetaEntry{690, 690, `w.boolean(protocol.MetadataIndexGuardianMoving, now.guardianMoving, was.guardianMoving)`}, mobMetaEntry{700, 700, `w.varInt(protocol.MetadataIndexGuardianTarget, protocol.MetadataVarInt, int(now.guardianTarget), int(was.guardianTarget))`}),
-	mobMeta("shulker", mobMetaSources{{"m.shulker.face", "uint8", "", ""}, {"m.shulker.peek", "uint8", "", ""}, {"m.shulker.colorOff", "uint8", "", ""}}, `if m.IsShulker() {
-		s.shulker = shulkerMetadata{m.ShulkerFace(), m.ShulkerPeek(), m.ShulkerColor() - 16}
+	mobMeta("guardianMoving guardianTarget", mobMetaSources{{"m.Guardian.Moving", "bool", "", ""}, {"m.Guardian.Target", "int32", "", ""}}, `s.guardianMoving, s.guardianTarget = m.Guardian.Moving, m.Guardian.Target`, mobMetaEntry{690, 690, `w.boolean(protocol.MetadataIndexGuardianMoving, now.guardianMoving, was.guardianMoving)`}, mobMetaEntry{700, 700, `w.varInt(protocol.MetadataIndexGuardianTarget, protocol.MetadataVarInt, int(now.guardianTarget), int(was.guardianTarget))`}),
+	mobMeta("shulker", mobMetaSources{{"m.Shulker.Face", "uint8", "", ""}, {"m.Shulker.Peek", "uint8", "", ""}, {"m.Shulker.colorOff", "uint8", "", ""}}, `if m.IsShulker() {
+		s.shulker = shulkerMetadata{m.Shulker.Face, m.Shulker.Peek, m.ShulkerColor() - 16}
 	}`, mobMetaEntry{710, 710, `if t == entity.TypeShulker {
 		putShulkerMetadata(&w.b, now.shulker, was.shulker)
 	}`}),
-	mobMeta("blazeCharged", mobMetaSources{{"m.blaze.charged", "bool", "", ""}}, `s.blazeCharged = m.BlazeCharged()`, mobMetaEntry{590, 630, `
+	mobMeta("blazeCharged", mobMetaSources{{"m.Blaze.Charged", "bool", "", ""}}, `s.blazeCharged = m.Blaze.Charged`, mobMetaEntry{590, 630, `
 		w.flag(protocol.MetadataIndexBlazeFlags, 1, now.blazeCharged, was.blazeCharged)
 	`}),
 	mobMeta("dragonPhase", mobMetaSources{{"m.dragon.phase", "int", "m.DragonPhase()", ""}}, `s.dragonPhase = m.DragonPhase()`, mobMetaEntry{70, 70, `if t == entity.TypeEnderDragon {
 		w.varInt(protocol.MetadataIndexDragonPhase, protocol.MetadataVarInt, now.dragonPhase, was.dragonPhase)
 	}`}),
-	mobMeta("ghastCharging", mobMetaSources{{"m.ghast.charging", "bool", "", ""}}, `s.ghastCharging = m.GhastCharging()`, mobMetaEntry{600, 600, `w.boolean(protocol.MetadataIndexGhastCharging, now.ghastCharging, was.ghastCharging)`}),
-	mobMeta("witherHeads witherInvul", mobMetaSources{{"m.wither.heads", "[3]int32", "", ""}, {"m.wither.invul", "int", "", ""}}, `s.witherHeads, s.witherInvul = m.WitherHeads(), m.WitherInvul()`, mobMetaEntry{610, 610, `if t == entity.TypeWither {
+	mobMeta("ghastCharging", mobMetaSources{{"m.Ghast.Charging", "bool", "", ""}}, `s.ghastCharging = m.Ghast.Charging`, mobMetaEntry{600, 600, `w.boolean(protocol.MetadataIndexGhastCharging, now.ghastCharging, was.ghastCharging)`}),
+	mobMeta("witherHeads witherInvul", mobMetaSources{{"m.Wither.Heads", "[3]int32", "", ""}, {"m.Wither.Invul", "int", "", ""}}, `s.witherHeads, s.witherInvul = m.Wither.Heads, m.Wither.Invul`, mobMetaEntry{610, 610, `if t == entity.TypeWither {
 		// vanilla: WitherBoss.DATA_TARGET_A to C, DATA_ID_INV
 		for i, index := range [3]uint8{protocol.MetadataIndexWitherTargetA, protocol.MetadataIndexWitherTargetB, protocol.MetadataIndexWitherTargetC} {
 			w.varInt(index, protocol.MetadataVarInt, int(now.witherHeads[i]), int(was.witherHeads[i]))
@@ -416,14 +416,14 @@ s.carried = m.CarriedBlock()`, mobMetaEntry{370, 370, `if t == entity.TypeEnderm
 		w.varInt(protocol.MetadataIndexWitherInvul, protocol.MetadataVarInt, now.witherInvul, was.witherInvul)
 	}`}),
 	mobMeta("staysStill", mobMetaSources{{"m.stillTimeout", "int", "m.StaysStill()", ""}}, `s.staysStill = m.StaysStill()`, mobMetaEntry{580, 580, `w.boolean(protocol.MetadataIndexHappyGhastStaysStill, now.staysStill, was.staysStill)`}),
-	mobMeta("creaking", mobMetaSources{{"m.creaking.frozen", "bool", "", ""}, {"m.creaking.active", "bool", "", ""}, {"m.creaking.tearingDown", "bool", "", ""}, {"m.creaking.bound", "bool", "", ""}, {"m.creaking.home.X", "int32", "", ""}, {"m.creaking.home.Y", "int32", "", ""}, {"m.creaking.home.Z", "int32", "", ""}}, `if m.IsCreaking() {
+	mobMeta("creaking", mobMetaSources{{"m.Creaking.frozen", "bool", "", ""}, {"m.Creaking.active", "bool", "", ""}, {"m.Creaking.TearingDown", "bool", "", ""}, {"m.Creaking.bound", "bool", "", ""}, {"m.Creaking.home.X", "int32", "", ""}, {"m.Creaking.home.Y", "int32", "", ""}, {"m.Creaking.home.Z", "int32", "", ""}}, `if m.IsCreaking() {
 		s.creaking = m.CreakingView()
 	}`, mobMetaEntry{620, 620, `if t == entity.TypeCreaking {
 		putCreakingMetadata(&w.b, was.creaking, now.creaking)
 	}`}),
-	mobMeta("striderCold", mobMetaSources{{"m.strider.cold", "bool", "", ""}}, `s.striderCold = m.StriderCold()`, mobMetaEntry{650, 650, `w.boolean(protocol.MetadataIndexStriderCold, now.striderCold, was.striderCold)`}),
+	mobMeta("striderCold", mobMetaSources{{"m.Strider.Cold", "bool", "", ""}}, `s.striderCold = m.Strider.Cold`, mobMetaEntry{650, 650, `w.boolean(protocol.MetadataIndexStriderCold, now.striderCold, was.striderCold)`}),
 	mobMeta("itemBoost", mobMetaSources{{"m.itemSteering.boostTotal", "int", "", ""}}, `s.itemBoost = m.ItemSteeringBoostTime()`, mobMetaEntry{640, 640, `w.varInt(protocol.MetadataIndexPigBoost, protocol.MetadataVarInt, int(now.itemBoost), int(was.itemBoost))`}),
-	mobMeta("curing", mobMetaSources{{"m.cure.active", "bool", "", ""}}, `s.curing = m.Curing()`, mobMetaEntry{470, 470, `w.boolean(protocol.MetadataIndexZombieVillagerCuring, now.curing, was.curing)`}),
+	mobMeta("curing", mobMetaSources{{"m.Cure.active", "bool", "", ""}}, `s.curing = m.Curing()`, mobMetaEntry{470, 470, `w.boolean(protocol.MetadataIndexZombieVillagerCuring, now.curing, was.curing)`}),
 	mobMeta("drowning", mobMetaSources{{"m.DrownedConverting", "bool", "", ""}}, `s.drowning = m.DrownedConverting`, mobMetaEntry{480, 480, `w.boolean(protocol.MetadataIndexZombieDrowning, now.drowning, was.drowning)`}),
 	mobMeta("straying", mobMetaSources{{"m.StrayConverting", "bool", "", ""}}, `s.straying = m.StrayConverting`, mobMetaEntry{490, 490, `w.boolean(protocol.MetadataIndexSkeletonStraying, now.straying, was.straying)`}),
 	mobMeta("dark", mobMetaSources{{"m.DarkTicks", "int", "", ""}}, `if m.Type == entity.TypeGlowSquid {

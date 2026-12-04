@@ -26,43 +26,33 @@ const (
 )
 
 type vexState struct {
-	charging   bool
+	Charging   bool
 	limited    bool
 	lifeTicks  int
 	bound      Waypoint
 	boundSet   bool
-	ownerID    int32
-	ownerUUID  uuid.UUID
+	OwnerID    int32
+	OwnerUUID  uuid.UUID
 	wanted     bool
 	wx, wy, wz float64
 	pace       float64
 }
 
-func (m *Mob) VexCharging() bool { return m.vex.charging }
-
-func (m *Mob) VexOwnerID() int32 { return m.vex.ownerID }
-
-func (m *Mob) VexOwnerUUID() uuid.UUID { return m.vex.ownerUUID }
-
-func (m *Mob) VexLife() (ticks int, limited bool) { return m.vex.lifeTicks, m.vex.limited }
+func (m *Mob) VexLife() (ticks int, limited bool) { return m.Vex.lifeTicks, m.Vex.limited }
 
 func (m *Mob) VexBound() (x, y, z int32, ok bool) {
-	return m.vex.bound.X, m.vex.bound.Y, m.vex.bound.Z, m.vex.boundSet
+	return m.Vex.bound.X, m.Vex.bound.Y, m.Vex.bound.Z, m.Vex.boundSet
 }
 
 func (m *Mob) SetVexLife(ticks int) {
-	m.vex.limited = true
-	m.vex.lifeTicks = ticks
+	m.Vex.limited = true
+	m.Vex.lifeTicks = ticks
 }
 
 func (m *Mob) SetVexBound(x, y, z int32) {
-	m.vex.bound = Waypoint{x, y, z}
-	m.vex.boundSet = true
+	m.Vex.bound = Waypoint{x, y, z}
+	m.Vex.boundSet = true
 }
-
-func (m *Mob) SetVexOwner(id int32) { m.vex.ownerID = id }
-
-func (m *Mob) SetVexOwnerUUID(id uuid.UUID) { m.vex.ownerUUID = id }
 
 func (m *Mob) finalizeVex(local rules.LocalDifficulty) {
 	m.SetEquipment(protocol.EquipMainHand, protocol.ItemStack{ItemID: int32(registry.ItemIronSword), Count: 1})
@@ -84,12 +74,12 @@ func vexGoals(m *Mob) []goalEntry {
 }
 
 func (m *Mob) vexWant(x, y, z, pace float64) {
-	v := &m.vex
+	v := &m.Vex
 	v.wanted, v.wx, v.wy, v.wz, v.pace = true, x, y, z, pace
 }
 
 func (m *Mob) vexMoveStep(t *tickView) {
-	v := &m.vex
+	v := &m.Vex
 	if v.wanted {
 		dx, dy, dz := v.wx-m.X, v.wy-m.Y, v.wz-m.Z
 		length := math.Sqrt(dx*dx + dy*dy + dz*dz)
@@ -129,7 +119,7 @@ func (m *Mob) vexMoveStep(t *tickView) {
 }
 
 func (m *Mob) vexLifeStep(t *tickView) {
-	v := &m.vex
+	v := &m.Vex
 	if !v.limited {
 		return
 	}
@@ -149,14 +139,14 @@ type vexChargeGoal struct{ m *Mob }
 
 func (g *vexChargeGoal) CanStart(t *tickView) bool {
 	p := g.m.targetIn(t)
-	if p == nil || g.m.vex.wanted || g.m.Rand.Intn(reducedTickDelay(vexChargeRoll)) != 0 {
+	if p == nil || g.m.Vex.wanted || g.m.Rand.Intn(reducedTickDelay(vexChargeRoll)) != 0 {
 		return false
 	}
 	return Dist2(g.m.X, g.m.Y, g.m.Z, p.X, p.Y, p.Z) > vexChargeMin
 }
 
 func (g *vexChargeGoal) ShouldContinue(t *tickView) bool {
-	return g.m.vex.wanted && g.m.vex.charging && g.m.targetIn(t) != nil
+	return g.m.Vex.wanted && g.m.Vex.Charging && g.m.targetIn(t) != nil
 }
 
 func (g *vexChargeGoal) Start(t *tickView) {
@@ -197,7 +187,7 @@ func vexTouches(m *Mob, p *Player) bool {
 type vexWanderGoal struct{ m *Mob }
 
 func (g *vexWanderGoal) CanStart(*tickView) bool {
-	return !g.m.vex.wanted && g.m.Rand.Intn(reducedTickDelay(vexWanderRoll)) == 0
+	return !g.m.Vex.wanted && g.m.Rand.Intn(reducedTickDelay(vexWanderRoll)) == 0
 }
 
 func (g *vexWanderGoal) ShouldContinue(*tickView) bool { return false }
@@ -209,8 +199,8 @@ func (g *vexWanderGoal) Stop(*tickView) {}
 func (g *vexWanderGoal) Tick(t *tickView) {
 	m := g.m
 	origin := m.cell()
-	if m.vex.boundSet {
-		origin = m.vex.bound
+	if m.Vex.boundSet {
+		origin = m.Vex.bound
 	}
 	for range 3 {
 		x := origin.X + int32(m.Rand.Intn(15)) - 7
@@ -227,10 +217,10 @@ func (g *vexWanderGoal) Tick(t *tickView) {
 type vexCopyOwnerTargetGoal struct{ m *Mob }
 
 func (g *vexCopyOwnerTargetGoal) ownerTarget(t *tickView) int32 {
-	if g.m.vex.ownerID == 0 {
+	if g.m.Vex.OwnerID == 0 {
 		return 0
 	}
-	owner := t.mobByID(g.m.vex.ownerID)
+	owner := t.mobByID(g.m.Vex.OwnerID)
 	if owner == nil || !owner.Alive() {
 		return 0
 	}

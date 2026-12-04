@@ -34,15 +34,15 @@ func (g *traderDefendGoal) CanStart(t *tickView) bool {
 		return false
 	}
 	trader := t.mobByID(g.m.LeashHolderID)
-	if trader == nil || trader.Type != TypeWanderingTrader || trader.retaliate == 0 ||
+	if trader == nil || trader.Type != TypeWanderingTrader || trader.Retaliate == 0 ||
 		trader.Age-trader.lastDamageStamp > traderGrudgeTicks || g.taken && trader.lastDamageStamp == g.stamp {
 		return false
 	}
-	p := g.m.targetByID(t, trader.retaliate)
-	if p == nil || !p.Huntable || t.playerByID(trader.retaliate) != nil && !t.canAttackPlayer(p) {
+	p := g.m.targetByID(t, trader.Retaliate)
+	if p == nil || !p.Huntable || t.playerByID(trader.Retaliate) != nil && !t.canAttackPlayer(p) {
 		return false
 	}
-	g.attacker, g.nextStamp = trader.retaliate, trader.lastDamageStamp
+	g.attacker, g.nextStamp = trader.Retaliate, trader.lastDamageStamp
 	return true
 }
 

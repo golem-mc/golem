@@ -122,7 +122,7 @@ func (m *Mob) axolotlBrainStep() {
 	}
 	if a.playDead > 0 {
 		a.playDead--
-		if !a.playingDead && m.InWater() && m.retaliate != 0 && m.LastDamageType() != 0 {
+		if !a.playingDead && m.InWater() && m.Retaliate != 0 && m.LastDamageType() != 0 {
 			m.stopSeeking()
 			m.AddEffect(effect.New(mobEffectRegeneration, 200, 0, false, true, true))
 		}
@@ -501,7 +501,7 @@ func (g *axolotlHuntGoal) Stop(t *tickView) {
 			box := g.m.mobBox().Inflate(20)
 			pw, ph, _ := p.box()
 			playerBox := NewAABB(p.X-pw/2, p.Y, p.Z-pw/2, p.X+pw/2, p.Y+ph, p.Z+pw/2)
-			if p.EntityID == o.blowAttacker && box.Crosses(playerBox) {
+			if p.EntityID == o.BlowAttacker && box.Crosses(playerBox) {
 				t.events = append(t.events, MobEvent{Mob: g.m, Kind: MobAxolotlSupported, Player: p})
 				break
 			}

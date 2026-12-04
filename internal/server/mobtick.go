@@ -645,7 +645,7 @@ func (t *mobDimTick) crossPortals(fx *mobEffects) {
 			t.sulfurPortalCooling[m] = true
 		}
 		var state uint16
-		if m.Vehicle == nil && !m.RidesVehicle && !m.Discarded() {
+		if m.Vehicle == nil && !m.RidesVehicle && !m.Discarded {
 			state = w.BlockAt(rules.BlockOf(m.X), rules.BlockOf(m.Y), rules.BlockOf(m.Z))
 			t.s.notePortalTouch(nil, ent.uuid, w, m.X, m.Y, m.Z, state)
 		}
@@ -912,8 +912,8 @@ func (t *mobDimTick) scheduleMovement(fx *mobEffects, in *mobTickInputs, tracked
 				}
 				if !equippedOnce {
 					equippedOnce = true
-					if ent.equipGen == 0 || ent.equipRead != m.EquipmentRevision() {
-						ent.equipRead = m.EquipmentRevision()
+					if ent.equipGen == 0 || ent.equipRead != m.EquipmentRevision {
+						ent.equipRead = m.EquipmentRevision
 						if ent.equipGen == 0 || !mobEquipmentSame(&ent.equipSeen, m) {
 							ent.equipSeen = mobEquipmentNow(m)
 							ent.equipGen++
@@ -955,7 +955,7 @@ func (t *mobDimTick) countCorpses(fx *mobEffects, dyingCount int) {
 		fx.entityEvent(w, body.id, protocol.EntityStatusDeathPoof)
 		fx.remove(w, body.id)
 		fx.scoreDrops = append(fx.scoreDrops, goneMob{body.ent.uuid, plugin.RemoveDeath})
-		if body.ent.mob.CreakingTearingDown() {
+		if body.ent.mob.Creaking.TearingDown {
 			fx.voiceID(w, body.ent.mob, registry.SoundEntityCreakingDeath, body.ent.mob.SoundVolume(), body.ent.mob.VoicePitch())
 		}
 		for _, split := range body.ent.mob.Splits() {

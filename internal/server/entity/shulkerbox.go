@@ -17,7 +17,7 @@ func physicalPeek(amount float32) float32 {
 }
 
 func (m *Mob) shulkerBox() AABB {
-	return shulkerDeltaBox(m.attrScale(), m.shulker.face^1, -1, physicalPeek(m.shulker.peekNow), m.X, m.Y, m.Z)
+	return shulkerDeltaBox(m.attrScale(), m.Shulker.Face^1, -1, physicalPeek(m.Shulker.peekNow), m.X, m.Y, m.Z)
 }
 
 func shulkerDeltaBox(size float64, dir uint8, from, to float32, x, y, z float64) AABB {
@@ -43,8 +43,8 @@ func shulkerDeltaBox(size float64, dir uint8, from, to float32, x, y, z float64)
 }
 
 func (m *Mob) stepShulkerPeek(w World, t *tickView) {
-	old := m.shulker.peekNow
-	target := float32(m.shulker.peek) * 0.01
+	old := m.Shulker.peekNow
+	target := float32(m.Shulker.Peek) * 0.01
 	if old == target {
 		return
 	}
@@ -54,13 +54,13 @@ func (m *Mob) stepShulkerPeek(w World, t *tickView) {
 	} else {
 		now = min(max(old+shulkerPeekStep, 0), target)
 	}
-	m.shulker.peekNow = now
+	m.Shulker.peekNow = now
 	size := m.attrScale()
 	push := (physicalPeek(now) - physicalPeek(old)) * float32(size)
 	if push <= 0 {
 		return
 	}
-	dir := m.shulker.face ^ 1
+	dir := m.Shulker.Face ^ 1
 	slab := shulkerDeltaBox(size, dir, physicalPeek(old), physicalPeek(now), m.X, m.Y, m.Z)
 	step := faceStep[dir]
 	delta := [3]float64{float64(push) * float64(step[0]), float64(push) * float64(step[1]), float64(push) * float64(step[2])}
@@ -88,7 +88,7 @@ func (m *Mob) stepShulkerPeek(w World, t *tickView) {
 
 const shulkerUndyed = 16
 
-func (m *Mob) ShulkerColor() uint8 { return m.shulker.colorOff + shulkerUndyed }
+func (m *Mob) ShulkerColor() uint8 { return m.Shulker.colorOff + shulkerUndyed }
 
 func (m *Mob) SetShulkerColor(raw uint8) { m.SetMetadataShulkerColorOff(raw - shulkerUndyed) }
 
@@ -106,8 +106,8 @@ func (m *Mob) dyeColor() uint8 {
 func (m *Mob) shulkerFields(out nbt.CompoundTag, load bool) {
 	tag := out.Entries()
 	if !load {
-		out.Set("AttachFace", nbt.Byte(int8(m.shulker.face)))
-		out.Set("Peek", nbt.Byte(int8(m.shulker.peek)))
+		out.Set("AttachFace", nbt.Byte(int8(m.Shulker.Face)))
+		out.Set("Peek", nbt.Byte(int8(m.Shulker.Peek)))
 		out.Set("Color", nbt.Byte(int8(m.ShulkerColor())))
 		return
 	}
@@ -148,10 +148,10 @@ func dirIDOf(facing string) uint8 {
 }
 
 func (m *Mob) syncShulkerArmor(a *player.Attributes) {
-	if m.shulker.armorSet {
+	if m.Shulker.armorSet {
 		a.Instance(registry.AttributeArmor)
 	}
-	if m.shulker.covered {
+	if m.Shulker.covered {
 		a.AddModifier(registry.AttributeArmor, player.Modifier{ID: modCovered, Amount: shulkerCoveredArmor,
 			Operation: registry.AttributeAddValue, Persistent: true})
 	} else {
@@ -161,11 +161,11 @@ func (m *Mob) syncShulkerArmor(a *player.Attributes) {
 
 func shulkerAttributesTag(m *Mob, kept nbt.Tag) nbt.List {
 	armor := &attrTraits{id: attrArmor, owned: map[string]bool{modCovered: true}}
-	if m.shulker.armorSet {
+	if m.Shulker.armorSet {
 		base := 0.0
 		armor.base = &base
 	}
-	if m.shulker.covered {
+	if m.Shulker.covered {
 		armor.nonzero(modCovered, shulkerCoveredArmor, opAddValue)
 	}
 	return mergeTraits(kept, []*attrTraits{armor}, nil)
@@ -189,8 +189,8 @@ func onlyShulkerArmor(entry nbt.Compound) bool {
 
 func (m *Mob) readShulkerArmor(tag nbt.Compound) {
 	armor, instantiated := savedAttributeEntry(tag, attrArmor)
-	m.shulker.armorSet = instantiated
-	m.shulker.covered = false
+	m.Shulker.armorSet = instantiated
+	m.Shulker.covered = false
 	mods, _ := nbt.Get[nbt.List](armor, "modifiers")
 	for _, item := range mods.Items {
 		mod, _ := nbt.CompoundView(item)
@@ -199,7 +199,7 @@ func (m *Mob) readShulkerArmor(tag nbt.Compound) {
 			_, amountOK := nbt.NumberValue(mod["amount"])
 			op, _ := nbt.Get[nbt.String](mod, "operation")
 			_, operationOK := registry.AttributeOperationByName(string(op))
-			m.shulker.covered = amountOK && operationOK
+			m.Shulker.covered = amountOK && operationOK
 		}
 	}
 }

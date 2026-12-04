@@ -363,7 +363,7 @@ func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev
 			return arrowMobHit{damageType: damageType}
 		}
 	} else {
-		m.NoteBlowDirect(arrowTypeName(it))
+		m.BlowDirect = arrowTypeName(it)
 		if !it.arrow.Trident && !it.piercingHit {
 			it.arrow.Dead = true
 			m.SetMetadataArrowCount(m.ArrowCount + 1)

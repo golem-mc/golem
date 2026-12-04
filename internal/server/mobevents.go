@@ -381,17 +381,17 @@ func (t *mobDimTick) died(fx *mobEffects, in *mobTickInputs, ev entity.MobEvent)
 	}
 	if ent.raider != nil {
 		var killer uuid.UUID
-		if k, ok := in.clientByEntityID[ev.Mob.AttackerID()]; ok && ev.Mob.HurtByPlayer() {
+		if k, ok := in.clientByEntityID[ev.Mob.Retaliate]; ok && ev.Mob.HurtByPlayer {
 			killer = k.player.UUID
 		}
 		fx.raiderDeaths = append(fx.raiderDeaths, raiderDeath{ent.raider, killer})
 	}
-	if ev.Mob.CreakingTearingDown() {
+	if ev.Mob.Creaking.TearingDown {
 		body.remains = entity.CreakingTearDownTicks + 1
 		fx.sends = append(fx.sends, mobSend{w: w, id: protocol.IDPlayEntityMetadata,
 			data: creakingTearingDownPayload(ev.Mob.ID)})
 	}
-	if killer := s.mobByEntityIDLocked(w, ev.Mob.BlowAttackerID()); killer != nil && killer.mob.Type == entity.TypeFrog {
+	if killer := s.mobByEntityIDLocked(w, ev.Mob.BlowAttacker); killer != nil && killer.mob.Type == entity.TypeFrog {
 		fx.remove(w, ev.Mob.ID)
 		fx.scoreDrops = append(fx.scoreDrops, goneMob{ent.uuid, plugin.RemoveDeath})
 	} else if ev.AfterTickDeath {
@@ -411,34 +411,34 @@ func (t *mobDimTick) died(fx *mobEffects, in *mobTickInputs, ev entity.MobEvent)
 		}
 		var credit *rules.Killer
 		if ev.Mob.PlayerKillCredit() {
-			credit = killerOf(ev.Mob.PlayerCreditID())
+			credit = killerOf(ev.Mob.PlayerCreditID)
 		}
 		fx.petDeaths = append(fx.petDeaths, petDeath{owner: tame.Owner,
 			message: ev.Mob.CombatDeathMessage(s.mobKillerName(ent), killerOf, credit)})
 	}
 	roll := &deathRoll{mob: ev.Mob}
-	killer := rules.LootKiller{Melee: ev.Mob.HurtByMelee(), ThisNBT: func() nbt.Compound {
+	killer := rules.LootKiller{Melee: ev.Mob.HurtByMelee, ThisNBT: func() nbt.Compound {
 		return nbt.PlainCopy(mobDataTag(ent)).(nbt.Compound)
 	}}
 	killer.ThisFill = func(out *rules.LootEntity) { playerLootRelations(out, ev.Mob, in.clientByEntityID) }
-	if p, ok := in.byEntityID[ev.Mob.BlowAttackerID()]; ok {
+	if p, ok := in.byEntityID[ev.Mob.BlowAttacker]; ok {
 		killer.Player = true
 		killer.Weapon = rules.ToolOf(p.HeldItem)
 		killer.AttackerPieces = []rules.EnchPiece{{Stack: p.HeldItem, Slot: "mainhand"}}
-		if k, ok := in.clientByEntityID[ev.Mob.BlowAttackerID()]; ok {
+		if k, ok := in.clientByEntityID[ev.Mob.BlowAttacker]; ok {
 			killer.Profile = k.lootProfile()
 			roll.attacker = k
 			killer.AttackerPieces = k.enchPieces()
 			killer.AttackerFill = k.playerLootFill
 		}
-	} else if other := s.mobByEntityIDLocked(w, ev.Mob.BlowAttackerID()); other != nil {
+	} else if other := s.mobByEntityIDLocked(w, ev.Mob.BlowAttacker); other != nil {
 		killer.AttackerType = other.mob.Type
 		killer.AttackerVariant = other.mob.Variant
 		killer.AttackerFill = func(out *rules.LootEntity) { *out = mobLootEntity(other.mob) }
 		killer.AttackerPieces = other.mob.EnchEquipment()
 	}
 	if ev.Mob.PlayerKillCredit() {
-		if k, ok := in.clientByEntityID[ev.Mob.PlayerCreditID()]; ok {
+		if k, ok := in.clientByEntityID[ev.Mob.PlayerCreditID]; ok {
 			killer.CreditedPlayer = rules.LootEntity{Type: "minecraft:player",
 				ScoreHolder: k.Name(), Profile: k.lootProfile()}
 			if held := k.heldItem(protocol.HandMain); !held.Empty() {
@@ -450,9 +450,9 @@ func (t *mobDimTick) died(fx *mobEffects, in *mobTickInputs, ev entity.MobEvent)
 			killer.CreditedPieces = k.enchPieces()
 		}
 	}
-	credit := ev.Mob.AttackerID()
+	credit := ev.Mob.Retaliate
 	if ev.Mob.PlayerKillCredit() {
-		credit = ev.Mob.PlayerCreditID()
+		credit = ev.Mob.PlayerCreditID
 	}
 	if other := s.mobByEntityIDLocked(w, credit); other != nil && other.mob.IsWither() {
 		fx.roses = append(fx.roses, witherRose{w: w, x: ev.Mob.X, y: ev.Mob.Y, z: ev.Mob.Z})
@@ -461,7 +461,7 @@ func (t *mobDimTick) died(fx *mobEffects, in *mobTickInputs, ev entity.MobEvent)
 
 	xpTaken, spread := s.physicsFor(w).SculkCatalystDeath(ev.Mob.X, ev.Mob.Y, ev.Mob.Z, func() int { return ev.Mob.RollExperience(killer) })
 	if spread && ev.Mob.LastHurtByPlayer() {
-		if k, ok := in.clientByEntityID[ev.Mob.PlayerCreditID()]; ok {
+		if k, ok := in.clientByEntityID[ev.Mob.PlayerCreditID]; ok {
 			k.killedNearSculkCatalystAdvancements()
 		}
 	}
@@ -472,7 +472,7 @@ func (t *mobDimTick) died(fx *mobEffects, in *mobTickInputs, ev entity.MobEvent)
 		fx.deaths = append(fx.deaths, mobDrops{w: w, stacks: eq, x: ev.Mob.X, y: ev.Mob.Y, z: ev.Mob.Z})
 	}
 	note := mobDeathNote{uuid: ent.uuid, w: w, x: ev.Mob.X, y: ev.Mob.Y, z: ev.Mob.Z,
-		damageType: ev.Mob.LastDamageType(), causeID: ev.Mob.AttackerID(), drops: -1, xp: -1}
+		damageType: ev.Mob.LastDamageType(), causeID: ev.Mob.Retaliate, drops: -1, xp: -1}
 	if w.BoolRule(world.RuleMobDrops) {
 		killer.ThisHasRaid = mobHasLootRaid(ent, t.raidCenters)
 		roll.killer, roll.level = killer, s.lootLevelAt(w, ev.Mob.X, ev.Mob.Y, ev.Mob.Z)
@@ -495,7 +495,7 @@ func (t *mobDimTick) died(fx *mobEffects, in *mobTickInputs, ev entity.MobEvent)
 	if s.plugins != nil && s.plugins.Has(pluginruntime.EntityDeath) {
 		fx.deathNotes = append(fx.deathNotes, note)
 	}
-	if !ev.Mob.DeathSoftened() && !ev.Mob.CreakingTearingDown() {
+	if !ev.Mob.DeathSoftened && !ev.Mob.Creaking.TearingDown {
 		fx.voiceHolder(w, ev.Mob, mobSound(ev.Mob, false), ev.Mob.SoundVolume(), ev.Mob.VoicePitch())
 	}
 	fx.sends = append(fx.sends,
@@ -508,14 +508,14 @@ func (t *mobDimTick) died(fx *mobEffects, in *mobTickInputs, ev entity.MobEvent)
 func (t *mobDimTick) killCredit(fx *mobEffects, in *mobTickInputs, ev entity.MobEvent, ent *mobEntity) {
 	s, w := t.s, t.w
 	if ev.Mob.PlayerKillCredit() {
-		if k, ok := in.clientByEntityID[ev.Mob.PlayerCreditID()]; ok {
+		if k, ok := in.clientByEntityID[ev.Mob.PlayerCreditID]; ok {
 			typeName, id, custom := ev.Mob.Type.Name(), ent.uuid, customNameText(ent.name)
 			k.scoreKill(scoreboard.Holder{Name: ent.uuidText, Display: func() nbt.Tag {
 				return protocol.TextTag(entityDisplayName(s.scoreboard, typeName, id, custom))
 			}}, false)
 			victim := s.advancementEntity(ev.Mob.Type.Name(), w)
-			if ev.Mob.HurtByPlayer() {
-				victim.Direct = ev.Mob.BlowDirectType()
+			if ev.Mob.HurtByPlayer {
+				victim.Direct = ev.Mob.BlowDirect
 			}
 			victim.Captain = ev.Mob.Captain()
 			at := k.Position()
@@ -526,8 +526,8 @@ func (t *mobDimTick) killCredit(fx *mobEffects, in *mobTickInputs, ev entity.Mob
 			k.killedEntityAdvancements(victim)
 		}
 	}
-	if ev.Mob.HurtByPlayer() {
-		if k, ok := in.clientByEntityID[ev.Mob.AttackerID()]; ok {
+	if ev.Mob.HurtByPlayer {
+		if k, ok := in.clientByEntityID[ev.Mob.Retaliate]; ok {
 			k.awardStat(player.Stat{Type: registry.StatTypeKilled, Key: int32(ev.Mob.Type)}, 1)
 		}
 	}
@@ -786,7 +786,7 @@ func landingDust(w *world.World, ev entity.MobEvent) mobSend {
 func killingBlow(k *client, m *entity.Mob) *advancement.Blow {
 	player := k.lootEntityLocked()
 	attacker := func() rules.LootEntity { return player }
-	if direct := m.BlowDirectType(); m.HurtByPlayer() && direct != "" {
+	if direct := m.BlowDirect; m.HurtByPlayer && direct != "" {
 		typ := registry.DamageTypeArrow
 		switch id, _ := registry.EntityTypeID(direct); registry.EntityType(id) {
 		case registry.EntityTypeTrident:

@@ -51,8 +51,8 @@ func TestABeeSting(t *testing.T) {
 	m := NewMob(TypeBee, 1, 0, 64, 0, 1)
 	m.SetAnger(100, [16]byte{}, false)
 	m.Sting()
-	if !m.HasStung() || m.Angry() {
-		t.Errorf("after the sting: stung %v, angry %v; want stung and calm", m.HasStung(), m.Angry())
+	if !m.Bee.Stung || m.Angry() {
+		t.Errorf("after the sting: stung %v, angry %v; want stung and calm", m.Bee.Stung, m.Angry())
 	}
 	if got := m.BeeFlags(); got != BeeFlagStung {
 		t.Errorf("flags = %#x, want %#x", got, BeeFlagStung)

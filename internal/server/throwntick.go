@@ -404,7 +404,7 @@ func (in *thrownTickInputs) mobTargets(targets []entity.ArrowTarget, s *Server, 
 			in.mobsNear = append(in.mobsNear, ent.mob)
 		}
 	}
-	if root := in.boatRoots[t.OwnerID]; root != 0 && t.OwnerID != 0 && !t.LeftOwner() {
+	if root := in.boatRoots[t.OwnerID]; root != 0 && t.OwnerID != 0 && !t.LeftOwner {
 		for id, r := range in.boatRoots {
 			if ent := s.mobByEntityIDLocked(it.w, id); r == root && ent != nil && !slices.Contains(in.mobsNear, ent.mob) {
 				in.mobsNear = append(in.mobsNear, ent.mob)

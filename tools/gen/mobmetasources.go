@@ -105,14 +105,14 @@ func metaPathName(path string) string {
 // These shape inputs also refresh the simulation's box when their metadata changes.
 var mobBoxSources = map[string]string{
 	"m.BabyAge":         "",
-	"m.warden.pose":     "",
+	"m.Warden.Pose":     "",
 	"m.Goat.jump.posed": "",
-	"m.camel.lastPose":  "m.CamelSitting()",
+	"m.Camel.LastPose":  "m.CamelSitting()",
 	"m.Sleeping":        "",
-	"m.sniffer.state":   "",
+	"m.Sniffer.State":   "",
 	"m.Size":            "",
-	"m.phantom.size":    "",
-	"m.puffer.state":    "",
+	"m.Phantom.Size":    "",
+	"m.Puffer.State":    "",
 }
 
 func generateMobMetaSources(groups []metaGroup) ([]byte, error) {

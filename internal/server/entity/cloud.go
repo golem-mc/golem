@@ -32,13 +32,13 @@ type Cloud struct {
 	RadiusOnUse   float32
 
 	radius        float32
-	radiusPerTick float32
+	RadiusPerTick float32
 
 	Effects []effect.Instance
 
 	victims map[int32]int
 
-	waiting bool
+	Waiting bool
 }
 
 func NewCloud(id int32, x, y, z float64, effects []effect.Instance) *Cloud {
@@ -50,22 +50,20 @@ func NewCloud(id int32, x, y, z float64, effects []effect.Instance) *Cloud {
 		RadiusOnUse: CloudRadiusOnUse,
 		victims:     make(map[int32]int),
 	}
-	c.radiusPerTick = -c.radius / float32(CloudDuration)
+	c.RadiusPerTick = -c.radius / float32(CloudDuration)
 	return c
 }
 
 func (c *Cloud) Restore(age int, radius, radiusPerTick float32) {
 	c.Reload(age, radius, radiusPerTick)
-	c.waiting = age < c.WaitTime
+	c.Waiting = age < c.WaitTime
 }
 
 func (c *Cloud) Reload(age int, radius, radiusPerTick float32) {
 	c.TickCount = age
 	c.SetRadius(radius)
-	c.radiusPerTick = radiusPerTick
+	c.RadiusPerTick = radiusPerTick
 }
-
-func (c *Cloud) Waiting() bool { return c.waiting }
 
 func (c *Cloud) Radius() float32 { return c.radius }
 
@@ -82,8 +80,6 @@ func (c *Cloud) Box() AABB {
 	r := float64(c.radius)
 	return NewAABB(c.X-r, c.Y, c.Z-r, c.X+r, c.Y+0.5, c.Z+r)
 }
-
-func (c *Cloud) RadiusPerTick() float32 { return c.radiusPerTick }
 
 type CloudTarget struct {
 	ArrowTarget
@@ -104,15 +100,15 @@ func (c *Cloud) Advance() (radius float32, apply bool) {
 		c.Dead = true
 		return 0, false
 	}
-	if waiting := c.TickCount < c.WaitTime; waiting != c.waiting {
-		c.waiting = waiting
+	if waiting := c.TickCount < c.WaitTime; waiting != c.Waiting {
+		c.Waiting = waiting
 	}
-	if c.waiting {
+	if c.Waiting {
 		return 0, false
 	}
 	radius = c.radius
-	if c.radiusPerTick != 0 {
-		radius += c.radiusPerTick
+	if c.RadiusPerTick != 0 {
+		radius += c.RadiusPerTick
 		if radius < cloudMinRadius {
 			c.Dead = true
 			return 0, false

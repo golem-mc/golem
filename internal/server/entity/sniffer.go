@@ -54,8 +54,8 @@ type snifferSpot struct {
 }
 
 type snifferBrain struct {
-	state                        SnifferState
-	dropSeedAt                   int
+	State                        SnifferState
+	DropSeedAt                   int
 	digging, happy               bool
 	hasTarget, hasWalk           bool
 	target, walk                 Waypoint
@@ -65,17 +65,13 @@ type snifferBrain struct {
 	pending                      []MobEvent
 }
 
-func (m *Mob) SnifferStateOf() SnifferState { return m.sniffer.state }
-
-func (m *Mob) SnifferDropSeedAt() int { return m.sniffer.dropSeedAt }
-
 func (m *Mob) StartSnifferSearch(x, y, z int32) {
-	b := &m.sniffer
+	b := &m.Sniffer
 	b.target, b.walk, b.hasTarget, b.hasWalk = Waypoint{x, y, z}, Waypoint{x, y, z}, true, true
 }
 
 func snifferGoals(m *Mob) []goalEntry {
-	b := &m.sniffer
+	b := &m.Sniffer
 	reset := m.snifferReset
 	scenting := m.snifferBehavior(snifferIdle, 40, 80, nil)
 	scenting.ok = func() bool {
@@ -156,7 +152,7 @@ func snifferGoals(m *Mob) []goalEntry {
 type snifferWalkGoal struct{ m *Mob }
 
 func (g *snifferWalkGoal) CanStart(t *tickView) bool {
-	b := &g.m.sniffer
+	b := &g.m.Sniffer
 	if !b.hasWalk {
 		return false
 	}
@@ -168,12 +164,12 @@ func (g *snifferWalkGoal) CanStart(t *tickView) bool {
 }
 func (g *snifferWalkGoal) Start(*tickView) {}
 func (g *snifferWalkGoal) ShouldContinue(*tickView) bool {
-	return g.m.sniffer.hasWalk && len(g.m.navOf().nav.path) > 0
+	return g.m.Sniffer.hasWalk && len(g.m.navOf().nav.path) > 0
 }
 func (g *snifferWalkGoal) Tick(*tickView) {}
 func (g *snifferWalkGoal) Stop(*tickView) {
 	g.m.stopSeeking()
-	g.m.sniffer.hasWalk = false
+	g.m.Sniffer.hasWalk = false
 }
 
 type snifferBehavior struct {
@@ -192,27 +188,27 @@ func (m *Mob) snifferBehavior(a snifferActivity, min, max int, ok func() bool) *
 }
 
 func (g *snifferBehavior) CanStart(t *tickView) bool {
-	g.m.sniffer.w = t.w
+	g.m.Sniffer.w = t.w
 	return g.m.snifferActivityNow() == g.activity && (g.ok == nil || g.ok())
 }
 func (g *snifferBehavior) Start(t *tickView) {
-	g.m.sniffer.w = t.w
+	g.m.Sniffer.w = t.w
 	g.ran, g.span = 0, g.min+g.m.Rand.Intn(g.max-g.min+1)
 	g.begin()
 }
 
 func (g *snifferBehavior) ShouldContinue(t *tickView) bool {
-	g.m.sniffer.w = t.w
+	g.m.Sniffer.w = t.w
 	return g.ran <= g.span && g.keep()
 }
 func (g *snifferBehavior) Tick(*tickView) { g.ran++ }
 func (g *snifferBehavior) Stop(t *tickView) {
-	g.m.sniffer.w = t.w
+	g.m.Sniffer.w = t.w
 	g.end(g.ran > g.span)
 }
 
 func (m *Mob) snifferActivityNow() snifferActivity {
-	b := &m.sniffer
+	b := &m.Sniffer
 	switch {
 	case !m.panicking() && !b.hasWalk && b.digging:
 		return snifferDig
@@ -249,7 +245,7 @@ func (m *Mob) snifferCanSniff() bool {
 func (m *Mob) isPassenger() bool { return m.RidesVehicle || m.Vehicle != nil }
 
 func (m *Mob) snifferReset() {
-	b := &m.sniffer
+	b := &m.Sniffer
 	b.digging, b.hasTarget, b.hasWalk = false, false, false
 	m.snifferTransition(SnifferIdling)
 }
@@ -267,7 +263,7 @@ func (m *Mob) snifferTransition(s SnifferState) {
 		m.snifferSound(registry.SoundEntitySnifferSniffing, 1)
 	case SnifferDigging:
 		m.SetMetadataSnifferDropSeedAt(m.Age + snifferSeedDelay)
-		m.sniffer.pending = append(m.sniffer.pending, MobEvent{Mob: m, Kind: MobStatus, Status: snifferDigStatus})
+		m.Sniffer.pending = append(m.Sniffer.pending, MobEvent{Mob: m, Kind: MobStatus, Status: snifferDigStatus})
 	case SnifferRising:
 		m.snifferSound(registry.SoundEntitySnifferDiggingStop, 1)
 	case SnifferFeelingHappy:
@@ -276,11 +272,11 @@ func (m *Mob) snifferTransition(s SnifferState) {
 }
 
 func (m *Mob) snifferSound(sound registry.Sound, pitch float32) {
-	m.sniffer.pending = append(m.sniffer.pending, MobEvent{Mob: m, Kind: MobSounded, SoundID: sound, Volume: 1, Pitch: pitch})
+	m.Sniffer.pending = append(m.Sniffer.pending, MobEvent{Mob: m, Kind: MobSounded, SoundID: sound, Volume: 1, Pitch: pitch})
 }
 
 func (m *Mob) snifferCanMate() bool {
-	s := m.sniffer.state
+	s := m.Sniffer.State
 	return s == SnifferIdling || s == SnifferScenting || s == SnifferFeelingHappy
 }
 
@@ -292,7 +288,7 @@ func (m *Mob) snifferHead() Waypoint {
 }
 
 func (m *Mob) snifferCanDig() bool {
-	w := m.sniffer.w
+	w := m.Sniffer.w
 	if w == nil {
 		return false
 	}
@@ -305,14 +301,14 @@ func (m *Mob) snifferDiggableAt(w World, p Waypoint) bool {
 	if !registry.BlockOf(w.BlockAt(p.X, p.Y, p.Z)).InTag(snifferDiggable) {
 		return false
 	}
-	if slices.Contains(m.sniffer.explored, snifferSpot{w.DimensionName(), p}) {
+	if slices.Contains(m.Sniffer.explored, snifferSpot{w.DimensionName(), p}) {
 		return false
 	}
 	return m.pathReaches(w, p, 1)
 }
 
 func (m *Mob) snifferPickTarget() {
-	w := m.sniffer.w
+	w := m.Sniffer.w
 	if w == nil {
 		return
 	}
@@ -334,8 +330,8 @@ func (m *Mob) onPos() Waypoint {
 }
 
 func (m *Mob) snifferStep(t *tickView) {
-	b := &m.sniffer
-	m.sniffer.w = t.w
+	b := &m.Sniffer
+	m.Sniffer.w = t.w
 	if !m.Alive() {
 		m.SetMetadataSnifferState(SnifferIdling)
 		return
@@ -346,16 +342,16 @@ func (m *Mob) snifferStep(t *tickView) {
 	if b.temptCooldown > 0 {
 		b.temptCooldown--
 	}
-	if b.state == SnifferDigging && b.dropSeedAt == m.Age {
+	if b.State == SnifferDigging && b.DropSeedAt == m.Age {
 		head := m.snifferHead()
 		t.events = append(t.events, MobEvent{Mob: m, Kind: MobSnifferDug, X: float64(head.X), Y: float64(head.Y), Z: float64(head.Z)})
 	}
-	if b.state == SnifferDigging && m.Age%10 == 0 {
+	if b.State == SnifferDigging && m.Age%10 == 0 {
 		head := m.snifferHead()
 		t.events = append(t.events, MobEvent{Mob: m, Kind: MobActed, X: float64(head.X) + 0.5, Y: float64(head.Y) + 0.5, Z: float64(head.Z) + 0.5})
 	}
-	t.events = append(t.events, m.sniffer.pending...)
-	m.sniffer.pending = m.sniffer.pending[:0]
+	t.events = append(t.events, m.Sniffer.pending...)
+	m.Sniffer.pending = m.Sniffer.pending[:0]
 }
 
 func (m *Mob) RollSnifferDigging(level rules.LootLevel) []protocol.ItemStack {
@@ -364,12 +360,12 @@ func (m *Mob) RollSnifferDigging(level rules.LootLevel) []protocol.ItemStack {
 }
 
 func (m *Mob) snifferDigging() bool {
-	return m.Type == TypeSniffer && m.sniffer.state == SnifferDigging
+	return m.Type == TypeSniffer && m.Sniffer.State == SnifferDigging
 }
 
 func (m *Mob) snifferFields(out nbt.CompoundTag, load bool) {
 	tag := out.Entries()
-	b := &m.sniffer
+	b := &m.Sniffer
 	if !load {
 		memories := m.newMemoryMap()
 		if b.sniffCooldown > 0 {

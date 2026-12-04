@@ -21,17 +21,17 @@ func TestZombieCuringRequiresWeaknessAndKeepsTheStarter(t *testing.T) {
 		}
 		m.AddEffect(effect.New(cureWeakness, 100, 0, false, true, true))
 		changes, ok := m.CureZombie(player, difficulty)
-		if !ok || !m.Curing() || m.CurePlayer() != player || len(changes) != 2 {
-			t.Fatalf("cure = %+v, changes %v", m.cure, changes)
+		if !ok || !m.Curing() || m.Cure.Player != player || len(changes) != 2 {
+			t.Fatalf("cure = %+v, changes %v", m.Cure, changes)
 		}
-		if m.cure.left < 3600 || m.cure.left > 6000 {
-			t.Fatalf("countdown = %d", m.cure.left)
+		if m.Cure.left < 3600 || m.Cure.left > 6000 {
+			t.Fatalf("countdown = %d", m.Cure.left)
 		}
 		if _, weak := m.effects.Get(cureWeakness); weak {
 			t.Fatal("weakness was not removed")
 		}
 		strength, has := m.effects.Get(cureStrength)
-		if !has || strength.Duration != m.cure.left || strength.Amplifier != 0 {
+		if !has || strength.Duration != m.Cure.left || strength.Amplifier != 0 {
 			t.Fatalf("strength = %+v", strength)
 		}
 		if _, ok := m.CureZombie(uuid.New(), difficulty); ok {
@@ -72,8 +72,8 @@ func TestZombieCuringRoundTripsCountdownTradesXpAndGossip(t *testing.T) {
 	m.SaveTo(tag, func() int64 { return 0 })
 	back := NewMob(TypeZombieVillager, 2, 0, 64, 0, 2)
 	back.LoadFrom(tag, w, func() int64 { return 0 })
-	if back.cure != m.cure || back.Villager != m.Villager || back.VillagerXp != 42 || !reflect.DeepEqual(back.vg.gossips, m.vg.gossips) {
-		t.Fatalf("round trip: cure %+v, villager %+v, xp %d, gossip %v", back.cure, back.Villager, back.VillagerXp, back.vg.gossips)
+	if back.Cure != m.Cure || back.Villager != m.Villager || back.VillagerXp != 42 || !reflect.DeepEqual(back.vg.gossips, m.vg.gossips) {
+		t.Fatalf("round trip: cure %+v, villager %+v, xp %d, gossip %v", back.Cure, back.Villager, back.VillagerXp, back.vg.gossips)
 	}
 	if !nbt.Equal(back.Offers, m.Offers) {
 		t.Fatalf("round trip offers: got %s, want %s", nbt.Stringify(back.Offers), nbt.Stringify(m.Offers))

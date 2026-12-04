@@ -33,7 +33,7 @@ type creakingState struct {
 	orphaned         bool
 	frozen           bool
 	active           bool
-	tearingDown      bool
+	TearingDown      bool
 	sway             int
 	swayDue, hurtDue bool
 	stuckNow         bool
@@ -49,31 +49,29 @@ type CreakingView struct {
 func (m *Mob) IsCreaking() bool { return m.Type == TypeCreaking }
 
 func (m *Mob) CreakingView() CreakingView {
-	c := &m.creaking
-	return CreakingView{Frozen: c.frozen, Active: c.active, TearingDown: c.tearingDown,
+	c := &m.Creaking
+	return CreakingView{Frozen: c.frozen, Active: c.active, TearingDown: c.TearingDown,
 		Bound: c.bound, Home: [3]int32{c.home.X, c.home.Y, c.home.Z}}
 }
 
 func (m *Mob) CreakingHome() (x, y, z int32, ok bool) {
-	c := &m.creaking
+	c := &m.Creaking
 	return c.home.X, c.home.Y, c.home.Z, c.bound
 }
 
 func (m *Mob) CanUsePortal() bool {
-	return m.Type != TypeWither && (m.Type != TypeCreaking || !m.creaking.bound)
+	return m.Type != TypeWither && (m.Type != TypeCreaking || !m.Creaking.bound)
 }
 
 func (m *Mob) CreakingBind(x, y, z int32) {
 	m.SetMetadataCreakingBound(true)
-	m.creaking.home = Waypoint{x, y, z}
+	m.Creaking.home = Waypoint{x, y, z}
 	m.InvalidateMetadataCreakingHome()
 }
 
-func (m *Mob) CreakingOrphaned(lost bool) { m.creaking.orphaned = lost }
+func (m *Mob) CreakingOrphaned(lost bool) { m.Creaking.orphaned = lost }
 
-func (m *Mob) CreakingTearingDown() bool { return m.creaking.tearingDown }
-
-func (m *Mob) CreakingTearDown() { m.Discard() }
+func (m *Mob) CreakingTearDown() { m.Discarded = true }
 
 func (m *Mob) CreakingKillByHeart() {
 	m.SetMetadataCreakingTearingDown(true)
@@ -81,7 +79,7 @@ func (m *Mob) CreakingKillByHeart() {
 }
 
 func (m *Mob) CreakingStuckCheck() bool {
-	c := &m.creaking
+	c := &m.Creaking
 	if !c.stuckNow {
 		c.stuck = 0
 		return false
@@ -91,18 +89,18 @@ func (m *Mob) CreakingStuckCheck() bool {
 }
 
 func (m *Mob) creakingSounds(s MobSounds) MobSounds {
-	if m.creaking.active {
+	if m.Creaking.active {
 		s.Ambient = registry.SoundNone
 	}
 	s.Hurt = registry.SoundEntityGenericHurt
-	if m.creaking.bound {
+	if m.Creaking.bound {
 		s.Hurt = registry.SoundEntityCreakingSway
 	}
 	return s
 }
 
 func (m *Mob) creakingShields(damageType registry.DamageType, entityBehind, byPlayer bool) bool {
-	c := &m.creaking
+	c := &m.Creaking
 	if !c.bound || m.Dead || rules.InvulnerabilityBypassed(damageType) {
 		return false
 	}
@@ -129,8 +127,8 @@ func creakingGoals(m *Mob) []goalEntry {
 
 type creakingFreezeGoal struct{ m *Mob }
 
-func (g *creakingFreezeGoal) CanStart(*tickView) bool       { return g.m.creaking.frozen }
-func (g *creakingFreezeGoal) ShouldContinue(*tickView) bool { return g.m.creaking.frozen }
+func (g *creakingFreezeGoal) CanStart(*tickView) bool       { return g.m.Creaking.frozen }
+func (g *creakingFreezeGoal) ShouldContinue(*tickView) bool { return g.m.Creaking.frozen }
 func (g *creakingFreezeGoal) Start(*tickView)               { g.m.stopSeeking() }
 func (g *creakingFreezeGoal) Stop(*tickView)                {}
 
@@ -140,7 +138,7 @@ func (g *creakingFreezeGoal) Tick(*tickView) {
 }
 
 func (m *Mob) creakingStep(t *tickView) {
-	c := &m.creaking
+	c := &m.Creaking
 	if !m.Dead && c.bound && c.orphaned {
 		m.Kill()
 	}
@@ -214,7 +212,7 @@ func (m *Mob) containsPoint(x, y, z float64) bool {
 }
 
 func (m *Mob) creakingCanMove(t *tickView, near []*Player) (frozen bool) {
-	c := &m.creaking
+	c := &m.Creaking
 	if len(near) == 0 {
 		if c.active {
 			m.creakingDeactivate(t)

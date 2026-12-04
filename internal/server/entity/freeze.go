@@ -133,7 +133,7 @@ var enchPieceBreak = [...]uint8{
 }
 
 func (m *Mob) WearEnchPiece(i int, n int32) uint8 {
-	m.equipmentRevision++
+	m.EquipmentRevision++
 	return wearEnchPiece(&m.Worn, &m.MainHand, &m.OffHand, i, n, m.Rand)
 }
 

@@ -11,7 +11,7 @@ import (
 )
 
 func openShell(m *Mob, w testWorld, others []*Mob, n int) {
-	m.shulker.peek = shulkerOpenPeek
+	m.Shulker.Peek = shulkerOpenPeek
 	tv := tickView{w: w, others: others}
 	for range n {
 		m.stepShulkerPeek(w, &tv)
@@ -33,7 +33,7 @@ func TestAScaledShulkerBoxFollowsItsAttachFace(t *testing.T) {
 		m := NewMob(TypeShulker, 1, 0.5, 64, 0.5, 3)
 		m.SetAttributes(m.BuildAttributes(nbt.List{}))
 		m.attrs.SetBase(registry.AttributeScale, 2)
-		m.shulker.face, m.shulker.peekNow = tc.face, 1
+		m.Shulker.Face, m.Shulker.peekNow = tc.face, 1
 		if got := m.shulkerBox(); got != tc.want {
 			t.Errorf("face %d: box %+v, want %+v", tc.face, got, tc.want)
 		}
@@ -207,9 +207,9 @@ func TestAShellShoveMeetsLiveHullsInSnapshotOrder(t *testing.T) {
 	for _, grid := range []bool{false, true} {
 		w := newTestWorld()
 		m := NewMob(TypeShulker, 1, 0.5, 70, 4.5, 3)
-		m.shulker.face, m.shulker.peekNow = faceWest, 0.15
+		m.Shulker.Face, m.Shulker.peekNow = faceWest, 0.15
 		low := NewMob(TypeShulker, 3, 2.5, 70, 4.5, 5)
-		low.shulker.face, low.shulker.peekNow = faceEast, 0.1
+		low.Shulker.Face, low.Shulker.peekNow = faceEast, 0.1
 		tall := NewMob(TypeShulker, 4, 2.5, 71, 3.5, 6)
 		pig := NewMob(TypePig, 2, low.mobBox().minX-0.45-1e-4, 70.7, 4, 4)
 		pig.OnGround = true
@@ -223,7 +223,7 @@ func TestAShellShoveMeetsLiveHullsInSnapshotOrder(t *testing.T) {
 			m.push = g
 			defer g.release()
 		}
-		m.shulker.peek = shulkerOpenPeek
+		m.Shulker.Peek = shulkerOpenPeek
 		tv := tickView{w: w, others: herd}
 		m.stepShulkerPeek(m.shulkerWorld(&tv), &tv)
 		if pig.Y != 71 {
@@ -275,7 +275,7 @@ func TestAnOpeningShulkerLeavesItsRideChainUnmoved(t *testing.T) {
 	for _, grid := range []bool{false, true} {
 		w := newTestWorld()
 		m := NewMob(TypeShulker, 1, 0.5, 64, 0.5, 1)
-		m.shulker.face = faceDown
+		m.Shulker.Face = faceDown
 		pig := NewMob(TypePig, 2, 0.5, 65, 0.5, 2)
 		sibling := NewMob(TypePig, 3, 0.5, 65, 0.5, 3)
 		free := NewMob(TypePig, 4, 0.5, 65, 0.5, 4)

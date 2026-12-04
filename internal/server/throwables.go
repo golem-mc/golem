@@ -444,7 +444,7 @@ func (s *Server) thrownOfFields(w *world.World, kind entity.ThrownKind, stackOf 
 	thrown := entity.NewThrown(eid, kind, x, y, z, vx, vy, vz, ownerID, s.entitySeed(eid))
 	thrown.Yaw, thrown.Pitch = entityRotationOfTag(tagged)
 	thrown.NoGravity = nbt.BoolField(tagged, "NoGravity")
-	thrown.RestoreLeftOwner(nbt.BoolField(tagged, "LeftOwner"))
+	thrown.LeftOwner = nbt.BoolField(tagged, "LeftOwner")
 	thrown.FireTicks = fireOfTag(tagged)
 	thrown.TicksFrozen = ticksFrozenOfTag(tagged)
 	readFireballFields(thrown, tagged)

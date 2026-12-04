@@ -22,7 +22,7 @@ func BenchmarkMobsTickSniffers(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		for _, m := range mobs {
-			m.sniffer.digging, m.sniffer.sniffCooldown = true, 0
+			m.Sniffer.digging, m.Sniffer.sniffCooldown = true, 0
 		}
 		mobs.Tick(w, nil, nil)
 	}

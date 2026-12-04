@@ -340,10 +340,10 @@ func (m *Mob) SetMetadataCrouching(value bool) {
 
 // SetMetadataWardenPose stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataWardenPose(value int) {
-	before0 := m.warden.pose
-	m.warden.pose = value
+	before0 := m.Warden.Pose
+	m.Warden.Pose = value
 	changed := false
-	if before0 != (m.warden.pose) {
+	if before0 != (m.Warden.Pose) {
 		m.metadataDirty[0] |= 1 << 9
 		changed = true
 	}
@@ -355,10 +355,10 @@ func (m *Mob) SetMetadataWardenPose(value int) {
 
 // SetMetadataBreezePose stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataBreezePose(value int32) {
-	before0 := m.breeze.pose
-	m.breeze.pose = value
+	before0 := m.Breeze.Pose
+	m.Breeze.Pose = value
 	changed := false
-	if before0 != (m.breeze.pose) {
+	if before0 != (m.Breeze.Pose) {
 		m.metadataDirty[0] |= 1 << 9
 		changed = true
 	}
@@ -432,15 +432,15 @@ func (m *Mob) SetMetadataFrogCroaking(value bool) {
 // SetMetadataCamelLastPose stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataCamelLastPose(value int64) {
 	before0 := m.CamelSitting()
-	before1 := m.camel.lastPose
+	before1 := m.Camel.LastPose
 	beforeBox := m.CamelSitting()
-	m.camel.lastPose = value
+	m.Camel.LastPose = value
 	changed := false
 	if before0 != (m.CamelSitting()) {
 		m.metadataDirty[0] |= 1 << 9
 		changed = true
 	}
-	if before1 != (m.camel.lastPose) {
+	if before1 != (m.Camel.LastPose) {
 		m.metadataDirty[0] |= 1 << 12
 		changed = true
 	}
@@ -511,10 +511,10 @@ func (m *Mob) SetMetadataVbSleepPosZ(value int32) {
 
 // SetMetadataWardenClientAnger stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataWardenClientAnger(value int) {
-	before0 := m.warden.clientAnger
-	m.warden.clientAnger = value
+	before0 := m.Warden.clientAnger
+	m.Warden.clientAnger = value
 	changed := false
-	if before0 != (m.warden.clientAnger) {
+	if before0 != (m.Warden.clientAnger) {
 		m.metadataDirty[0] |= 1 << 10
 		changed = true
 	}
@@ -539,10 +539,10 @@ func (m *Mob) SetMetadataFrogTarget(value int32) {
 
 // SetMetadataCamelDashing stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataCamelDashing(value bool) {
-	before0 := m.camel.dashing
-	m.camel.dashing = value
+	before0 := m.Camel.Dashing
+	m.Camel.Dashing = value
 	changed := false
-	if before0 != (m.camel.dashing) {
+	if before0 != (m.Camel.Dashing) {
 		m.metadataDirty[0] |= 1 << 12
 		changed = true
 	}
@@ -679,10 +679,10 @@ func (m *Mob) SetMetadataSpellCurrent(value uint8) {
 
 // SetMetadataVexCharging stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataVexCharging(value bool) {
-	before0 := m.vex.charging
-	m.vex.charging = value
+	before0 := m.Vex.Charging
+	m.Vex.Charging = value
 	changed := false
-	if before0 != (m.vex.charging) {
+	if before0 != (m.Vex.Charging) {
 		m.metadataDirty[0] |= 1 << 18
 		changed = true
 	}
@@ -815,10 +815,10 @@ func (m *Mob) SetMetadataArmadilloState(value int) {
 
 // SetMetadataAllayDancing stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataAllayDancing(value bool) {
-	before0 := m.allay.dancing
-	m.allay.dancing = value
+	before0 := m.Allay.Dancing
+	m.Allay.Dancing = value
 	changed := false
-	if before0 != (m.allay.dancing) {
+	if before0 != (m.Allay.Dancing) {
 		m.metadataDirty[0] |= 1 << 26
 		changed = true
 	}
@@ -830,7 +830,7 @@ func (m *Mob) SetMetadataAllayDancing(value bool) {
 // SetMetadataAllayCooldown stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataAllayCooldown(value int64) {
 	before0 := m.AllayCanDuplicate()
-	m.allay.cooldown = value
+	m.Allay.cooldown = value
 	changed := false
 	if before0 != (m.AllayCanDuplicate()) {
 		m.metadataDirty[0] |= 1 << 26
@@ -843,10 +843,10 @@ func (m *Mob) SetMetadataAllayCooldown(value int64) {
 
 // SetMetadataCopperWeather stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataCopperWeather(value int) {
-	before0 := m.copper.weather
-	m.copper.weather = value
+	before0 := m.Copper.Weather
+	m.Copper.Weather = value
 	changed := false
-	if before0 != (m.copper.weather) {
+	if before0 != (m.Copper.Weather) {
 		m.metadataDirty[0] |= 1 << 27
 		changed = true
 	}
@@ -857,10 +857,10 @@ func (m *Mob) SetMetadataCopperWeather(value int) {
 
 // SetMetadataCopperState stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataCopperState(value int) {
-	before0 := m.copper.state
-	m.copper.state = value
+	before0 := m.Copper.state
+	m.Copper.state = value
 	changed := false
-	if before0 != (m.copper.state) {
+	if before0 != (m.Copper.state) {
 		m.metadataDirty[0] |= 1 << 27
 		changed = true
 	}
@@ -871,10 +871,10 @@ func (m *Mob) SetMetadataCopperState(value int) {
 
 // SetMetadataSnifferState stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataSnifferState(value SnifferState) {
-	before0 := m.sniffer.state
-	m.sniffer.state = value
+	before0 := m.Sniffer.State
+	m.Sniffer.State = value
 	changed := false
-	if before0 != (m.sniffer.state) {
+	if before0 != (m.Sniffer.State) {
 		m.metadataDirty[0] |= 1 << 28
 		changed = true
 	}
@@ -886,10 +886,10 @@ func (m *Mob) SetMetadataSnifferState(value SnifferState) {
 
 // SetMetadataSnifferDropSeedAt stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataSnifferDropSeedAt(value int) {
-	before0 := m.sniffer.dropSeedAt
-	m.sniffer.dropSeedAt = value
+	before0 := m.Sniffer.DropSeedAt
+	m.Sniffer.DropSeedAt = value
 	changed := false
-	if before0 != (m.sniffer.dropSeedAt) {
+	if before0 != (m.Sniffer.DropSeedAt) {
 		m.metadataDirty[0] |= 1 << 28
 		changed = true
 	}
@@ -900,10 +900,10 @@ func (m *Mob) SetMetadataSnifferDropSeedAt(value int) {
 
 // SetMetadataPandaUnhappy stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataPandaUnhappy(value int) {
-	before0 := m.panda.unhappy
-	m.panda.unhappy = value
+	before0 := m.Panda.Unhappy
+	m.Panda.Unhappy = value
 	changed := false
-	if before0 != (m.panda.unhappy) {
+	if before0 != (m.Panda.Unhappy) {
 		m.metadataDirty[0] |= 1 << 29
 		changed = true
 	}
@@ -914,10 +914,10 @@ func (m *Mob) SetMetadataPandaUnhappy(value int) {
 
 // SetMetadataPandaMain stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataPandaMain(value PandaGene) {
-	before0 := m.panda.main
-	m.panda.main = value
+	before0 := m.Panda.Main
+	m.Panda.Main = value
 	changed := false
-	if before0 != (m.panda.main) {
+	if before0 != (m.Panda.Main) {
 		m.metadataDirty[0] |= 1 << 29
 		changed = true
 	}
@@ -928,10 +928,10 @@ func (m *Mob) SetMetadataPandaMain(value PandaGene) {
 
 // SetMetadataPandaHidden stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataPandaHidden(value PandaGene) {
-	before0 := m.panda.hidden
-	m.panda.hidden = value
+	before0 := m.Panda.Hidden
+	m.Panda.Hidden = value
 	changed := false
-	if before0 != (m.panda.hidden) {
+	if before0 != (m.Panda.Hidden) {
 		m.metadataDirty[0] |= 1 << 29
 		changed = true
 	}
@@ -942,10 +942,10 @@ func (m *Mob) SetMetadataPandaHidden(value PandaGene) {
 
 // SetMetadataPandaSneeze stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataPandaSneeze(value int) {
-	before0 := m.panda.sneeze
-	m.panda.sneeze = value
+	before0 := m.Panda.sneeze
+	m.Panda.sneeze = value
 	changed := false
-	if before0 != (m.panda.sneeze) {
+	if before0 != (m.Panda.sneeze) {
 		m.metadataDirty[0] |= 1 << 29
 		changed = true
 	}
@@ -956,10 +956,10 @@ func (m *Mob) SetMetadataPandaSneeze(value int) {
 
 // SetMetadataPandaEat stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataPandaEat(value int) {
-	before0 := m.panda.eat
-	m.panda.eat = value
+	before0 := m.Panda.eat
+	m.Panda.eat = value
 	changed := false
-	if before0 != (m.panda.eat) {
+	if before0 != (m.Panda.eat) {
 		m.metadataDirty[0] |= 1 << 29
 		changed = true
 	}
@@ -970,10 +970,10 @@ func (m *Mob) SetMetadataPandaEat(value int) {
 
 // SetMetadataPandaFlags stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataPandaFlags(value uint8) {
-	before0 := m.panda.flags
-	m.panda.flags = value
+	before0 := m.Panda.flags
+	m.Panda.flags = value
 	changed := false
-	if before0 != (m.panda.flags) {
+	if before0 != (m.Panda.flags) {
 		m.metadataDirty[0] |= 1 << 29
 		changed = true
 	}
@@ -1152,10 +1152,10 @@ func (m *Mob) SetMetadataFoxDefending(value bool) {
 
 // SetMetadataBeeRolling stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataBeeRolling(value bool) {
-	before0 := m.bee.rolling
-	m.bee.rolling = value
+	before0 := m.Bee.rolling
+	m.Bee.rolling = value
 	changed := false
-	if before0 != (m.bee.rolling) {
+	if before0 != (m.Bee.rolling) {
 		m.metadataDirty[0] |= 1 << 33
 		changed = true
 	}
@@ -1166,10 +1166,10 @@ func (m *Mob) SetMetadataBeeRolling(value bool) {
 
 // SetMetadataBeeStung stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataBeeStung(value bool) {
-	before0 := m.bee.stung
-	m.bee.stung = value
+	before0 := m.Bee.Stung
+	m.Bee.Stung = value
 	changed := false
-	if before0 != (m.bee.stung) {
+	if before0 != (m.Bee.Stung) {
 		m.metadataDirty[0] |= 1 << 33
 		changed = true
 	}
@@ -1180,10 +1180,10 @@ func (m *Mob) SetMetadataBeeStung(value bool) {
 
 // SetMetadataBeeNectar stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataBeeNectar(value bool) {
-	before0 := m.bee.nectar
-	m.bee.nectar = value
+	before0 := m.Bee.Nectar
+	m.Bee.Nectar = value
 	changed := false
-	if before0 != (m.bee.nectar) {
+	if before0 != (m.Bee.Nectar) {
 		m.metadataDirty[0] |= 1 << 33
 		changed = true
 	}
@@ -1420,10 +1420,10 @@ func (m *Mob) SetMetadataTamableSittingPose(value bool) {
 
 // SetMetadataNautilusDashing stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataNautilusDashing(value bool) {
-	before0 := m.nautilus.dashing
-	m.nautilus.dashing = value
+	before0 := m.Nautilus.Dashing
+	m.Nautilus.Dashing = value
 	changed := false
-	if before0 != (m.nautilus.dashing) {
+	if before0 != (m.Nautilus.Dashing) {
 		m.metadataDirty[0] |= 1 << 38
 		changed = true
 	}
@@ -1434,10 +1434,10 @@ func (m *Mob) SetMetadataNautilusDashing(value bool) {
 
 // SetMetadataParrotVariant stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataParrotVariant(value int) {
-	before0 := m.parrot.variant
-	m.parrot.variant = value
+	before0 := m.Parrot.Variant
+	m.Parrot.Variant = value
 	changed := false
-	if before0 != (m.parrot.variant) {
+	if before0 != (m.Parrot.Variant) {
 		m.metadataDirty[0] |= 1 << 38
 		changed = true
 	}
@@ -1617,10 +1617,10 @@ func (m *Mob) SetMetadataSize(value int) {
 
 // SetMetadataPhantomSize stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataPhantomSize(value int) {
-	before0 := m.phantom.size
-	m.phantom.size = value
+	before0 := m.Phantom.Size
+	m.Phantom.Size = value
 	changed := false
-	if before0 != (m.phantom.size) {
+	if before0 != (m.Phantom.Size) {
 		m.metadataDirty[0] |= 1 << 45
 		changed = true
 	}
@@ -1763,10 +1763,10 @@ func (m *Mob) SetMetadataDolphinMoistness(value int) {
 
 // SetMetadataPufferState stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataPufferState(value int) {
-	before0 := m.puffer.state
-	m.puffer.state = value
+	before0 := m.Puffer.State
+	m.Puffer.State = value
 	changed := false
-	if before0 != (m.puffer.state) {
+	if before0 != (m.Puffer.State) {
 		m.metadataDirty[0] |= 1 << 52
 		changed = true
 	}
@@ -1778,10 +1778,10 @@ func (m *Mob) SetMetadataPufferState(value int) {
 
 // SetMetadataGuardianMoving stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataGuardianMoving(value bool) {
-	before0 := m.guardian.moving
-	m.guardian.moving = value
+	before0 := m.Guardian.Moving
+	m.Guardian.Moving = value
 	changed := false
-	if before0 != (m.guardian.moving) {
+	if before0 != (m.Guardian.Moving) {
 		m.metadataDirty[0] |= 1 << 53
 		changed = true
 	}
@@ -1792,10 +1792,10 @@ func (m *Mob) SetMetadataGuardianMoving(value bool) {
 
 // SetMetadataGuardianTarget stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataGuardianTarget(value int32) {
-	before0 := m.guardian.target
-	m.guardian.target = value
+	before0 := m.Guardian.Target
+	m.Guardian.Target = value
 	changed := false
-	if before0 != (m.guardian.target) {
+	if before0 != (m.Guardian.Target) {
 		m.metadataDirty[0] |= 1 << 53
 		changed = true
 	}
@@ -1806,10 +1806,10 @@ func (m *Mob) SetMetadataGuardianTarget(value int32) {
 
 // SetMetadataShulkerFace stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataShulkerFace(value uint8) {
-	before0 := m.shulker.face
-	m.shulker.face = value
+	before0 := m.Shulker.Face
+	m.Shulker.Face = value
 	changed := false
-	if before0 != (m.shulker.face) {
+	if before0 != (m.Shulker.Face) {
 		m.metadataDirty[0] |= 1 << 54
 		changed = true
 	}
@@ -1820,10 +1820,10 @@ func (m *Mob) SetMetadataShulkerFace(value uint8) {
 
 // SetMetadataShulkerPeek stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataShulkerPeek(value uint8) {
-	before0 := m.shulker.peek
-	m.shulker.peek = value
+	before0 := m.Shulker.Peek
+	m.Shulker.Peek = value
 	changed := false
-	if before0 != (m.shulker.peek) {
+	if before0 != (m.Shulker.Peek) {
 		m.metadataDirty[0] |= 1 << 54
 		changed = true
 	}
@@ -1834,10 +1834,10 @@ func (m *Mob) SetMetadataShulkerPeek(value uint8) {
 
 // SetMetadataShulkerColorOff stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataShulkerColorOff(value uint8) {
-	before0 := m.shulker.colorOff
-	m.shulker.colorOff = value
+	before0 := m.Shulker.colorOff
+	m.Shulker.colorOff = value
 	changed := false
-	if before0 != (m.shulker.colorOff) {
+	if before0 != (m.Shulker.colorOff) {
 		m.metadataDirty[0] |= 1 << 54
 		changed = true
 	}
@@ -1848,10 +1848,10 @@ func (m *Mob) SetMetadataShulkerColorOff(value uint8) {
 
 // SetMetadataBlazeCharged stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataBlazeCharged(value bool) {
-	before0 := m.blaze.charged
-	m.blaze.charged = value
+	before0 := m.Blaze.Charged
+	m.Blaze.Charged = value
 	changed := false
-	if before0 != (m.blaze.charged) {
+	if before0 != (m.Blaze.Charged) {
 		m.metadataDirty[0] |= 1 << 55
 		changed = true
 	}
@@ -1876,10 +1876,10 @@ func (m *Mob) SetMetadataDragonPhase(value int) {
 
 // SetMetadataGhastCharging stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataGhastCharging(value bool) {
-	before0 := m.ghast.charging
-	m.ghast.charging = value
+	before0 := m.Ghast.Charging
+	m.Ghast.Charging = value
 	changed := false
-	if before0 != (m.ghast.charging) {
+	if before0 != (m.Ghast.Charging) {
 		m.metadataDirty[0] |= 1 << 57
 		changed = true
 	}
@@ -1890,10 +1890,10 @@ func (m *Mob) SetMetadataGhastCharging(value bool) {
 
 // SetMetadataWitherHeads stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataWitherHeads(value [3]int32) {
-	before0 := m.wither.heads
-	m.wither.heads = value
+	before0 := m.Wither.Heads
+	m.Wither.Heads = value
 	changed := false
-	if before0 != (m.wither.heads) {
+	if before0 != (m.Wither.Heads) {
 		m.metadataDirty[0] |= 1 << 58
 		changed = true
 	}
@@ -1904,10 +1904,10 @@ func (m *Mob) SetMetadataWitherHeads(value [3]int32) {
 
 // SetMetadataWitherInvul stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataWitherInvul(value int) {
-	before0 := m.wither.invul
-	m.wither.invul = value
+	before0 := m.Wither.Invul
+	m.Wither.Invul = value
 	changed := false
-	if before0 != (m.wither.invul) {
+	if before0 != (m.Wither.Invul) {
 		m.metadataDirty[0] |= 1 << 58
 		changed = true
 	}
@@ -1932,10 +1932,10 @@ func (m *Mob) SetMetadataStillTimeout(value int) {
 
 // SetMetadataCreakingFrozen stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataCreakingFrozen(value bool) {
-	before0 := m.creaking.frozen
-	m.creaking.frozen = value
+	before0 := m.Creaking.frozen
+	m.Creaking.frozen = value
 	changed := false
-	if before0 != (m.creaking.frozen) {
+	if before0 != (m.Creaking.frozen) {
 		m.metadataDirty[0] |= 1 << 60
 		changed = true
 	}
@@ -1946,10 +1946,10 @@ func (m *Mob) SetMetadataCreakingFrozen(value bool) {
 
 // SetMetadataCreakingActive stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataCreakingActive(value bool) {
-	before0 := m.creaking.active
-	m.creaking.active = value
+	before0 := m.Creaking.active
+	m.Creaking.active = value
 	changed := false
-	if before0 != (m.creaking.active) {
+	if before0 != (m.Creaking.active) {
 		m.metadataDirty[0] |= 1 << 60
 		changed = true
 	}
@@ -1960,10 +1960,10 @@ func (m *Mob) SetMetadataCreakingActive(value bool) {
 
 // SetMetadataCreakingTearingDown stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataCreakingTearingDown(value bool) {
-	before0 := m.creaking.tearingDown
-	m.creaking.tearingDown = value
+	before0 := m.Creaking.TearingDown
+	m.Creaking.TearingDown = value
 	changed := false
-	if before0 != (m.creaking.tearingDown) {
+	if before0 != (m.Creaking.TearingDown) {
 		m.metadataDirty[0] |= 1 << 60
 		changed = true
 	}
@@ -1974,10 +1974,10 @@ func (m *Mob) SetMetadataCreakingTearingDown(value bool) {
 
 // SetMetadataCreakingBound stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataCreakingBound(value bool) {
-	before0 := m.creaking.bound
-	m.creaking.bound = value
+	before0 := m.Creaking.bound
+	m.Creaking.bound = value
 	changed := false
-	if before0 != (m.creaking.bound) {
+	if before0 != (m.Creaking.bound) {
 		m.metadataDirty[0] |= 1 << 60
 		changed = true
 	}
@@ -1988,10 +1988,10 @@ func (m *Mob) SetMetadataCreakingBound(value bool) {
 
 // SetMetadataCreakingHomeX stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataCreakingHomeX(value int32) {
-	before0 := m.creaking.home.X
-	m.creaking.home.X = value
+	before0 := m.Creaking.home.X
+	m.Creaking.home.X = value
 	changed := false
-	if before0 != (m.creaking.home.X) {
+	if before0 != (m.Creaking.home.X) {
 		m.metadataDirty[0] |= 1 << 60
 		changed = true
 	}
@@ -2002,10 +2002,10 @@ func (m *Mob) SetMetadataCreakingHomeX(value int32) {
 
 // SetMetadataCreakingHomeY stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataCreakingHomeY(value int32) {
-	before0 := m.creaking.home.Y
-	m.creaking.home.Y = value
+	before0 := m.Creaking.home.Y
+	m.Creaking.home.Y = value
 	changed := false
-	if before0 != (m.creaking.home.Y) {
+	if before0 != (m.Creaking.home.Y) {
 		m.metadataDirty[0] |= 1 << 60
 		changed = true
 	}
@@ -2016,10 +2016,10 @@ func (m *Mob) SetMetadataCreakingHomeY(value int32) {
 
 // SetMetadataCreakingHomeZ stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataCreakingHomeZ(value int32) {
-	before0 := m.creaking.home.Z
-	m.creaking.home.Z = value
+	before0 := m.Creaking.home.Z
+	m.Creaking.home.Z = value
 	changed := false
-	if before0 != (m.creaking.home.Z) {
+	if before0 != (m.Creaking.home.Z) {
 		m.metadataDirty[0] |= 1 << 60
 		changed = true
 	}
@@ -2030,10 +2030,10 @@ func (m *Mob) SetMetadataCreakingHomeZ(value int32) {
 
 // SetMetadataStriderCold stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataStriderCold(value bool) {
-	before0 := m.strider.cold
-	m.strider.cold = value
+	before0 := m.Strider.Cold
+	m.Strider.Cold = value
 	changed := false
-	if before0 != (m.strider.cold) {
+	if before0 != (m.Strider.Cold) {
 		m.metadataDirty[0] |= 1 << 61
 		changed = true
 	}
@@ -2058,10 +2058,10 @@ func (m *Mob) SetMetadataItemSteeringBoostTotal(value int) {
 
 // SetMetadataCureActive stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataCureActive(value bool) {
-	before0 := m.cure.active
-	m.cure.active = value
+	before0 := m.Cure.active
+	m.Cure.active = value
 	changed := false
-	if before0 != (m.cure.active) {
+	if before0 != (m.Cure.active) {
 		m.metadataDirty[0] |= 1 << 63
 		changed = true
 	}

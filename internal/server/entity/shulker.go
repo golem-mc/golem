@@ -39,8 +39,8 @@ const (
 var faceStep = [6][3]int32{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}
 
 type shulkerState struct {
-	face      uint8
-	peek      uint8
+	Face      uint8
+	Peek      uint8
 	covered   bool
 	armorSet  bool
 	teleport  bool
@@ -62,20 +62,17 @@ func (m *Mob) CollidesWithAny() bool {
 	return false
 }
 
-func (m *Mob) ShulkerFace() uint8 { return m.shulker.face }
-func (m *Mob) ShulkerPeek() uint8 { return m.shulker.peek }
-
 func (m *Mob) SetShulkerPeek(raw uint8) { m.SetMetadataShulkerPeek(raw) }
 
-func (m *Mob) ShulkerClosed() bool { return m.IsShulker() && m.shulker.peek == 0 }
+func (m *Mob) ShulkerClosed() bool { return m.IsShulker() && m.Shulker.Peek == 0 }
 
 func (m *Mob) snapShulker() {
 	m.SetPos(math.Floor(m.X)+0.5, math.Floor(m.Y+0.5), math.Floor(m.Z)+0.5)
 }
 
 func (m *Mob) setPeek(amount uint8, t *tickView) {
-	m.shulker.armorSet = true
-	m.shulker.covered = amount == 0
+	m.Shulker.armorSet = true
+	m.Shulker.covered = amount == 0
 	if m.attrs != nil {
 		m.syncShulkerArmor(m.attrs)
 	}
@@ -85,15 +82,15 @@ func (m *Mob) setPeek(amount uint8, t *tickView) {
 
 func (m *Mob) noteShulkerHurt() {
 	if m.IsShulker() && m.Health > 0 && m.Health < m.defaultAttribute(registry.AttributeMaxHealth)*0.5 && m.Rand.Intn(shulkerHurtTeleport) == 0 {
-		m.shulker.teleport = true
+		m.Shulker.teleport = true
 	}
 }
 
 func (m *Mob) HurtByShulkerBullet(amount, flightVX, flightVZ float64, shooter HurtSource, source *HitSource) HurtResult {
 	from := m.mobBox()
 	hurt := m.HurtByProjectile(amount, rules.DamageTypeMobProjectile, flightVX, flightVZ, shooter, source)
-	if hurt.Accepted && m.IsShulker() && !m.shulker.teleport {
-		m.shulker.split, m.shulker.splitFrom = true, from
+	if hurt.Accepted && m.IsShulker() && !m.Shulker.teleport {
+		m.Shulker.split, m.Shulker.splitFrom = true, from
 	}
 	return hurt
 }
@@ -113,7 +110,7 @@ func shulkerGoals(m *Mob) []goalEntry {
 
 func shulkerSlabReaches(m *Mob) [3]float64 {
 	reach := [3]float64{m.followRange(), m.followRange(), m.followRange()}
-	for i, s := range faceStep[m.shulker.face] {
+	for i, s := range faceStep[m.Shulker.Face] {
 		if s != 0 {
 			reach[i] = shulkerSlabReach
 		}
@@ -183,7 +180,7 @@ func (g *shulkerAttackGoal) Tick(t *tickView) {
 	g.attackTime = shulkerShotBase + m.Rand.Intn(shulkerShotSpread)*20/2
 	box := m.mobBox()
 	t.events = append(t.events,
-		MobEvent{Mob: m, Kind: MobShulkerShot, Player: *p, Status: int32(bulletAxis[m.shulker.face]),
+		MobEvent{Mob: m, Kind: MobShulkerShot, Player: *p, Status: int32(bulletAxis[m.Shulker.Face]),
 			X: (box.minX + box.maxX) / 2, Y: (box.minY + box.maxY) / 2, Z: (box.minZ + box.maxZ) / 2,
 			Seed: m.Rand.Int63()})
 	if !m.Silent {
@@ -200,7 +197,7 @@ type shulkerPeekGoal struct {
 func (g *shulkerPeekGoal) CanStart(t *tickView) bool {
 	m := g.m
 	return m.targetIn(t) == nil && m.Rand.Intn(reducedTickDelay(shulkerPeekChance)) == 0 &&
-		m.canStayAt(m.shulkerWorld(t), m.cell(), m.shulker.face)
+		m.canStayAt(m.shulkerWorld(t), m.cell(), m.Shulker.Face)
 }
 
 func (g *shulkerPeekGoal) ShouldContinue(t *tickView) bool {
@@ -286,17 +283,17 @@ func (m *Mob) shulkerStep(t *tickView) {
 	m.VX, m.VY, m.VZ = 0, 0, 0
 	w := m.shulkerWorld(t)
 	if !m.NoAI {
-		if m.shulker.teleport {
-			m.shulker.teleport = false
+		if m.Shulker.teleport {
+			m.Shulker.teleport = false
 			m.teleportShulker(w, t)
 		}
-		if m.shulker.split {
-			m.shulker.split = false
+		if m.Shulker.split {
+			m.Shulker.split = false
 			m.copyShulker(w, t)
 		}
 	}
 	at := m.cell()
-	if !m.RidesVehicle && !m.canStayAt(w, at, m.shulker.face) {
+	if !m.RidesVehicle && !m.canStayAt(w, at, m.Shulker.Face) {
 		if face, ok := m.attachableFace(w, at); ok {
 			m.SetMetadataShulkerFace(face)
 		} else {
@@ -307,10 +304,10 @@ func (m *Mob) shulkerStep(t *tickView) {
 }
 
 func (m *Mob) copyShulker(w World, t *tickView) {
-	if m.shulker.peek == 0 || !m.teleportShulker(w, t) {
+	if m.Shulker.Peek == 0 || !m.teleportShulker(w, t) {
 		return
 	}
-	from := m.shulker.splitFrom
+	from := m.Shulker.splitFrom
 	near := from.inflate(shulkerCopyReach, shulkerCopyReach, shulkerCopyReach)
 	count := 1
 	if !near.Crosses(m.mobBox()) {

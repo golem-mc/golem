@@ -73,7 +73,7 @@ func (s *Server) fireballHitMob(pass *fireballPass, dim *dimension, it *thrownEn
 	if t.Kind == entity.ThrownLargeFireball && shooter.Player && m.ReflectedFireballKills() {
 		hurt := m.HurtByReflectedFireball(t.VX, t.VZ, shooter)
 		if hurt.Accepted {
-			m.NoteBlowDirect("minecraft:fireball")
+			m.BlowDirect = "minecraft:fireball"
 		}
 		return hurt, damageType
 	}

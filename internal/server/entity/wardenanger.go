@@ -20,7 +20,7 @@ type wardenSuspect struct {
 	mob    *Mob
 }
 
-func (m *Mob) WardenClientAnger() int { return m.warden.clientAnger }
+func (m *Mob) WardenClientAnger() int { return m.Warden.clientAnger }
 
 func (m *Mob) wardenSuspect(t *tickView, id int32) (wardenSuspect, Player, bool) {
 	for _, p := range t.players {
@@ -61,7 +61,7 @@ func (m *Mob) wardenCheck(t *tickView, p Player, width float64, o *Mob) (wardenS
 }
 
 func (m *Mob) wardenSortAnger() {
-	slices.SortStableFunc(m.warden.anger, func(a, b wardenSuspect) int {
+	slices.SortStableFunc(m.Warden.anger, func(a, b wardenSuspect) int {
 		if (a.anger >= 80) != (b.anger >= 80) {
 			if a.anger >= 80 {
 				return -1
@@ -80,7 +80,7 @@ func (m *Mob) wardenSortAnger() {
 
 func (m *Mob) wardenActiveAnger() int {
 	highest := 0
-	for _, s := range m.warden.anger {
+	for _, s := range m.Warden.anger {
 		if s.id == 0 {
 			continue
 		}
@@ -111,7 +111,7 @@ func (m *Mob) wardenIncreaseAnger(t *tickView, id int32, amount int, sound bool)
 	if m.NoAI || !ok {
 		return
 	}
-	state := &m.warden
+	state := &m.Warden
 	if state.digCooldown > 0 {
 		state.digCooldown = wardenDigCooldown
 	}
@@ -137,7 +137,7 @@ func (m *Mob) wardenIncreaseAnger(t *tickView, id int32, amount int, sound bool)
 			m.SetMetadataTargetID(0)
 		}
 	}
-	if sound && state.pose != protocol.PoseRoaring {
+	if sound && state.Pose != protocol.PoseRoaring {
 		sound := registry.SoundEntityWardenListening
 		if m.wardenActiveAnger() >= 40 {
 			sound = registry.SoundEntityWardenListeningAngry
@@ -153,12 +153,12 @@ type wardenHurt struct {
 
 func (m *Mob) noteWardenHurt(id int32, direct bool) {
 	if m.Type == TypeWarden && !m.NoAI && !m.wardenUnderground() && id != 0 {
-		m.warden.hurt = append(m.warden.hurt, wardenHurt{id, direct})
+		m.Warden.hurt = append(m.Warden.hurt, wardenHurt{id, direct})
 	}
 }
 
 func (m *Mob) wardenAngerTick(t *tickView) {
-	state := &m.warden
+	state := &m.Warden
 	if m.Age%20 != 0 {
 		return
 	}
@@ -213,7 +213,7 @@ func (m *Mob) wardenAngerTick(t *tickView) {
 
 func (m *Mob) wardenAngerFields(out nbt.CompoundTag, load bool) {
 	tag := out.Entries()
-	s := &m.warden
+	s := &m.Warden
 	if load {
 		s.anger = nil
 		s.hurt = nil
