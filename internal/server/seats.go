@@ -295,48 +295,79 @@ type seatVehicle struct {
 	x, y, z float64
 }
 
-// seatPoint finds the body with the identity in w's dimension and the point
-// its passengers are attached at: a mob's own attachment, otherwise the top
-// of its box; a boat and a cart have their seat. vanilla: Entity.getPassengerRidingPosition
 func (s *Server) seatPoint(w *world.World, identity uuid.UUID, index, count int) (seatVehicle, bool) {
+	return s.seatPoints(w, identity, index, count, nil)
+}
+
+func seatPointsAt(index int, riders []*bodyMount, at func(int) seatVehicle) seatVehicle {
+	if len(riders) == 0 {
+		return at(index)
+	}
+	for i, r := range riders {
+		if _, ok := r.body.(*itemEntity); ok {
+			r.itemSeat = at(i)
+		}
+	}
+	return seatVehicle{}
+}
+
+func boatSeatPointsAt(ref *boatEntity, index, count int, riders []*bodyMount) seatVehicle {
+	base := len(ref.passengers)
+	return seatPointsAt(index, riders, func(i int) seatVehicle {
+		x, y, z := entity.BoatSeat(ref.kind, base+count, base+i, false, ref.boat.X, ref.boat.Y, ref.boat.Z, ref.boat.Yaw)
+		return seatVehicle{ref.boat.ID, ref, x, y, z}
+	})
+}
+
+func (s *Server) seatPoints(w *world.World, identity uuid.UUID, index, count int, riders []*bodyMount) (seatVehicle, bool) {
 	dim := s.dimensionOfWorld(w)
 	// Keep riders seated until the mob tick sends the corpse's removal.
 	// vanilla: LivingEntity.tickDeath, Entity.setRemoved
 	s.mobsMu.Lock()
 	if ent, _ := s.mobOrCorpseByUUIDLocked(identity, dim); ent != nil && ent.w == w {
-		x, y, z := entity.PassengerPoint(ent.mob, index)
-		id := ent.mob.ID
+		v := seatPointsAt(index, riders, func(i int) seatVehicle {
+			x, y, z := entity.PassengerPoint(ent.mob, i)
+			return seatVehicle{ent.mob.ID, ent, x, y, z}
+		})
 		s.mobsMu.Unlock()
-		return seatVehicle{id, ent, x, y, z}, true
+		return v, true
 	}
 	s.mobsMu.Unlock()
-	// Only the world query needs a heap copy of the UUID.
+	s.boatsMu.Lock()
+	if ref, ok := s.boatChunks.ByUUID(identity); ok && ref.w == w && !ref.boat.Dead {
+		v := boatSeatPointsAt(ref, index, count, riders)
+		s.boatsMu.Unlock()
+		return v, true
+	}
+	s.boatsMu.Unlock()
+	s.minecartsMu.Lock()
+	if ref, ok := s.minecartChunks.ByUUID(identity); ok && ref.w == w && !ref.cart.Dead {
+		v := seatVehicle{ref.cart.ID, ref, ref.cart.X, ref.cart.Y + entity.MinecartSeatY, ref.cart.Z}
+		s.minecartsMu.Unlock()
+		return seatPointsAt(index, riders, func(int) seatVehicle { return v }), true
+	}
+	s.minecartsMu.Unlock()
+	// Terrain may unload before the entity sweep, especially while frozen.
+	// Keep the seat linked until its vehicle leaves the live entity index.
 	queryID := identity
-	for _, e := range (worldScope{srv: s}).Entities(command.EntityQuery{UUID: &queryID, Dimension: dim.name}) {
+	q := newEntityQuery(&command.EntityQuery{UUID: &queryID, Dimension: dim.name})
+	q.includeUnloaded = true
+	for _, e := range (worldScope{srv: s}).query(q) {
 		snap, ok := e.(*entitySnapshot)
 		if !ok {
 			continue
 		}
 		if ent, ok := snap.ref.(*mobEntity); ok {
 			s.mobsMu.Lock()
-			x, y, z := entity.PassengerPoint(ent.mob, index)
+			v := seatPointsAt(index, riders, func(i int) seatVehicle {
+				x, y, z := entity.PassengerPoint(ent.mob, i)
+				return seatVehicle{snap.id, ent, x, y, z}
+			})
 			s.mobsMu.Unlock()
-			return seatVehicle{snap.id, snap.ref, x, y, z}, true
+			return v, true
 		}
-		switch ref := snap.ref.(type) {
-		case *boatEntity:
-			s.boatsMu.Lock()
-			base := len(ref.passengers)
-			x, y, z := entity.BoatSeat(ref.kind, base+count, base+index, false, ref.boat.X, ref.boat.Y, ref.boat.Z, ref.boat.Yaw)
-			s.boatsMu.Unlock()
-			return seatVehicle{snap.id, snap.ref, x, y, z}, true
-		case *minecartEntity:
-			s.minecartsMu.Lock()
-			x, y, z := ref.cart.X, ref.cart.Y+entity.MinecartSeatY, ref.cart.Z
-			s.minecartsMu.Unlock()
-			return seatVehicle{snap.id, snap.ref, x, y, z}, true
-		}
-		return seatVehicle{snap.id, snap.ref, snap.pos.X, s.bodySeatY(snap), snap.pos.Z}, true
+		v := seatVehicle{snap.id, snap.ref, snap.pos.X, s.bodySeatY(snap), snap.pos.Z}
+		return seatPointsAt(index, riders, func(int) seatVehicle { return v }), true
 	}
 	return seatVehicle{}, false
 }
@@ -416,12 +447,13 @@ type seatRider struct {
 
 // Each pass owns its scratch through the last send, including command-triggered passes.
 type seatScratch struct {
-	riders    []seatRider
-	carriers  []*fixtureEntity
-	groups    []seatGroup
-	parent    map[uuid.UUID]uuid.UUID
-	byVehicle map[uuid.UUID]int
-	ids       []int32
+	riders     []seatRider
+	carriers   []*fixtureEntity
+	groups     []seatGroup
+	parent     map[uuid.UUID]uuid.UUID
+	byVehicle  map[uuid.UUID]int
+	itemGroups [][]*bodyMount
+	ids        []int32
 }
 
 var seatScratchPool = sync.Pool{New: func() any {
@@ -459,7 +491,23 @@ func (b *seatScratch) release() {
 	b.ids = b.ids[:0]
 	clear(b.parent)
 	clear(b.byVehicle)
+	clear(b.itemGroups)
+	b.itemGroups = b.itemGroups[:0]
 	seatScratchPool.Put(b)
+}
+
+func (s *Server) snapshotItemSeats(groups [][]*bodyMount) {
+	for _, riders := range groups {
+		if len(riders) == 0 {
+			continue
+		}
+		first := riders[0]
+		if _, ok := s.seatPoints(first.w, first.vehicle, 0, len(riders), riders); !ok {
+			for _, r := range riders {
+				r.itemSeat = seatVehicle{}
+			}
+		}
+	}
 }
 
 // tickSeats places every shared rider and mob seated on a fixture, and
@@ -719,18 +767,12 @@ func (s *Server) tellBodyDeparture(g seatGroup) {
 	s.broadcastWorld(g.w, packet.id, packet.data)
 }
 
-// seatParent reports which body a shared rider or a mob on a fixture rides.
 func (s *Server) seatParent(identity uuid.UUID) uuid.UUID {
-	s.fixturesMu.Lock()
-	for _, m := range s.bodyMounts {
-		if m.rider == identity {
-			s.fixturesMu.Unlock()
-			return m.vehicle
-		}
-	}
-	s.fixturesMu.Unlock()
 	s.mobsMu.Lock()
 	defer s.mobsMu.Unlock()
+	if mount := s.bodyMountsByRider[identity]; mount != nil {
+		return mount.vehicle
+	}
 	if m, _ := s.mobByUUIDLocked(identity, nil); m != nil {
 		if m.fixtureSeat != nil {
 			return m.fixtureSeat.uuid

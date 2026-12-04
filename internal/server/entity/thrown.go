@@ -103,6 +103,8 @@ func (k ThrownKind) IsFireball() bool {
 	return k == ThrownSmallFireball || k == ThrownLargeFireball || k == ThrownWitherSkull || k == ThrownDragonFireball
 }
 
+func (k ThrownKind) NeverOnFire() bool { return k == ThrownShulkerBullet || k == ThrownWitherSkull }
+
 // Burns reports a projectile that sets itself on fire each tick, so its hit
 // primes TNT and lights campfires and candles.
 // vanilla: AbstractHurtingProjectile.shouldBurn
@@ -250,8 +252,6 @@ const (
 	// game event. It comes ahead of the tick's other events.
 	// vanilla: Entity.doWaterSplashEffect
 	ThrownSplashed
-	// ThrownBurnedUp: a shulker bullet met lava and was destroyed at X, Y, Z.
-	// vanilla: LavaFluid.entityInside, ShulkerBullet.hurtServer
 	ThrownBurnedUp
 	// ThrownExtinguished: water or rain put out a burning body at X, Y, Z,
 	// which plays the extinguish sound.
@@ -290,8 +290,7 @@ type Thrown struct {
 	Place
 	VX, VY, VZ float64
 	Yaw, Pitch float32
-	// TicksFrozen is the powder snow count, up to rules.FullyFrozenTicks; only
-	// lava takes it down.
+	// TicksFrozen is the powder snow count, up to rules.FullyFrozenTicks.
 	// vanilla: Entity.setTicksFrozen
 	TicksFrozen int
 
@@ -459,8 +458,17 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	var targets []ArrowTarget
 	bullet := t.Kind == ThrownShulkerBullet
 	if bullet {
+		var inLava bool
+		splash, inLava = t.touchWater(w)
+		if t.FireTicks > 0 && t.FireTicks%20 == 0 && (t.TickCount == 1 || !inLava) {
+			t.Dead = true
+			return append(splash, ThrownEvent{Kind: ThrownBurnedUp, X: t.X, Y: t.Y, Z: t.Z})
+		}
+		if t.FireTicks > 0 {
+			t.FireTicks--
+		}
+		t.FireFlag = t.FireTicks > 0
 		owner, targets = gather(t)
-		splash = t.touchWater(w)
 		bulletTarget = t.steerBullet(targets)
 	} else if !t.NoGravity {
 		// vanilla: applyGravity
@@ -509,7 +517,7 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 		t.SetPos(hitX, hitY, hitZ)
 	}
 	if !bullet {
-		splash = t.touchWater(w)
+		splash, _ = t.touchWater(w)
 	}
 
 	// vanilla: updateRotation, a fifth of the way toward the velocity each
@@ -526,7 +534,9 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	moves := [1]bodyMove{{fx: fromX, fy: fromY, fz: fromZ, tx: t.X, ty: t.Y, tz: t.Z}}
 	snow, inLava := false, false
 	var burn burnEffects
-	wasOnFire := t.FireTicks > 0
+	previousFire := t.FireTicks
+	neverOnFire := t.Kind.NeverOnFire()
+	wasOnFire := previousFire > 0 && !neverOnFire
 	walkInside(w, moves[:], t.blockBox(0, 0, 0), func(x, y, z int32, state uint16, step int, from AABB, dx, dy, dz float64) bool {
 		t.VY, _ = projectileBubblePush(w, x, y, z, state, from, dx, dy, dz, t.VY, pearl, &bubbles)
 		isSnow, fire := rules.IsPowderSnow(state), rules.IsFire(state)
@@ -550,16 +560,23 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	if h := t.blockBox(0, 0, 0); rainLandsOn(w, t.X, t.Y, t.Z, h.maxY-h.minY) {
 		t.FireTicks = 0 // vanilla: Entity.applyEffectsFromBlocks clears fire in rain
 	}
-	if wasOnFire && t.FireTicks <= 0 {
+	if wasOnFire && t.FireTicks <= 0 && !t.Kind.Burns() {
 		events = append(events, ThrownEvent{Kind: ThrownExtinguished, X: t.X, Y: t.Y, Z: t.Z})
 	}
-	// vanilla: Entity.baseTick, then AbstractHurtingProjectile.tick's ignite
-	if t.FireTicks > 0 {
-		t.FireTicks--
+	if neverOnFire && t.FireTicks <= previousFire {
+		t.FireTicks = 0
 	}
-	t.FireFlag = t.FireTicks > 0
+	// vanilla: Entity.baseTick, then AbstractHurtingProjectile.tick's ignite
+	if !bullet {
+		if t.FireTicks > 0 {
+			t.FireTicks--
+		}
+		t.FireFlag = t.FireTicks > 0
+	}
 	if t.Kind.Burns() {
 		t.FireTicks = max(t.FireTicks, thrownBurnFireTicks)
+		// vanilla: Entity.igniteForTicks always thaws the entity.
+		t.TicksFrozen = 0
 	}
 	for _, p := range bubbles {
 		events = append(events, ThrownEvent{Kind: ThrownBubbleSurface, X: float64(p.x), Y: float64(p.y), Z: float64(p.z)})
@@ -639,19 +656,16 @@ func (t *Thrown) hitOutcome(hit *ArrowTarget, clip flightClip) []ThrownEvent {
 	return nil
 }
 
-// touchWater sets wasInWater from the box at the body's position and returns
-// the ThrownSplashed of a first touch after the body's first tick, else nil.
-// vanilla: Entity.updateFluidInteraction
-func (t *Thrown) touchWater(w World) []ThrownEvent {
+func (t *Thrown) touchWater(w World) (splash []ThrownEvent, inLava bool) {
 	minX, minY, _, maxX, maxY, _ := t.BlastBox()
-	in, _, _ := BoxInWater(w, t.X, minY, t.Z, maxX-minX, maxY-minY, minY)
+	inWater, inLava, _, _ := BoxFluidContact(w, t.X, minY, t.Z, maxX-minX, maxY-minY, minY)
 	was := t.wasInWater
-	t.wasInWater = in
-	if !in || was || t.TickCount <= 1 {
-		return nil
+	t.wasInWater = inWater
+	if !inWater || was || t.TickCount <= 1 {
+		return nil, inLava
 	}
 	volume, pitch := splashSound(t.VX, t.VY, t.VZ, t.Rand)
-	return []ThrownEvent{{Kind: ThrownSplashed, X: t.X, Y: t.Y, Z: t.Z, Volume: volume, Pitch: pitch}}
+	return []ThrownEvent{{Kind: ThrownSplashed, X: t.X, Y: t.Y, Z: t.Z, Volume: volume, Pitch: pitch}}, inLava
 }
 
 // accelerate adds the heading's push to the velocity, then scales by the

@@ -48,6 +48,7 @@ func knotSliverOf(k *knotEntity) entitySliver {
 
 // knotEntity is one leash knot, at its fence's cell.
 type knotEntity struct {
+	entityCounters
 	entity.Filing
 	id      int32
 	uuid    uuid.UUID
@@ -66,10 +67,7 @@ type knotEntity struct {
 	tags nbt.StringSet
 	// custom is the custom name, guarded like tags.
 	custom customName
-	// silent is the Silent tag, guarded like tags; the knot's own sounds
-	// obey it.
-	silent    bool
-	noGravity bool
+	look   entityLook
 }
 
 // knotTracker tracks the knots, measured from the fence cell's corner. A
@@ -107,24 +105,22 @@ func knotHolderSnapshot(k *knotEntity) entity.LeashHolder {
 	}
 }
 
-// playerLeashHolder is the holder snapshot of player c: their own place and
-// box shape, Present while they may still hold a lead — alive, and no
-// spectator's. The SameLevel flag is the caller's to set.
-// vanilla: Entity.canInteractWithLevel
 func playerLeashHolder(c *client) entity.LeashHolder {
 	pos := c.player.Position()
 	dims := c.dims(c.player.Appearance().Pose)
 	vitals := c.player.Vitals()
-	return c.leashHolderAt(pos, dims, !vitals.Dead && vitals.GameMode != protocol.GameModeSpectator)
+	return c.leashHolderAt(pos, dims, c.player.KnownMovement(), !vitals.Dead && vitals.GameMode != protocol.GameModeSpectator)
 }
 
-func (c *client) leashHolderAt(pos player.Position, dims rules.PlayerDimensions, present bool) entity.LeashHolder {
+func (c *client) leashHolderAt(pos player.Position, dims rules.PlayerDimensions, movement player.Velocity, present bool) entity.LeashHolder {
 	return entity.LeashHolder{
 		EntityID: c.player.EntityID,
 		X:        pos.X, Y: pos.Y, Z: pos.Z,
-		Width:   dims.Width,
-		Height:  dims.Height,
-		Present: present,
+		Width:    dims.Width,
+		Height:   dims.Height,
+		Yaw:      pos.Yaw,
+		Movement: movement,
+		Present:  present,
 	}
 }
 
@@ -171,7 +167,7 @@ type knotTell struct {
 
 // knotTellOf copies the fields a tell reads out of k. The knot lock is held.
 func knotTellOf(k *knotEntity) knotTell {
-	return knotTell{w: k.w, id: k.id, x: knotX(k), y: knotY(k), z: knotZ(k), invulnerable: k.invulnerable, silent: k.silent}
+	return knotTell{w: k.w, id: k.id, x: knotX(k), y: knotY(k), z: knotZ(k), invulnerable: k.invulnerable, silent: k.look.silent}
 }
 
 // box is the knot body's box, the shape a blow's reach check meets.
@@ -240,7 +236,25 @@ func knotPairing(k *knotEntity) []outbound {
 	b.PutAngle(0)        // yaw
 	b.PutAngle(0)        // head yaw
 	b.PutVarInt(0)
-	return spawnAndMetadata(b.Bytes(), k.custom.metadataPayload(k.id))
+	return spawnAndMetadata(b.Bytes(), knotMetadataPayload(k))
+}
+
+func knotMetadataPayload(k *knotEntity) []byte {
+	var b protocol.Buffer
+	b.PutVarInt(k.id)
+	head := b.Len()
+	if flags := k.look.glowFlags(); flags != 0 {
+		b.PutMetadata(protocol.MetadataIndexEntityFlags, protocol.MetadataByte)
+		b.PutU8(flags)
+	}
+	k.custom.putMetadata(&b, customName{})
+	k.look.putSilent(&b, false)
+	k.look.putNoGravity(&b, false)
+	if b.Len() == head {
+		return nil
+	}
+	b.EndMetadata()
+	return b.Bytes()
 }
 
 // leashLinkPayload builds the Set Entity Link packet: the mob attached to
@@ -308,11 +322,11 @@ func (s *Server) knotTwinAt(k *knotEntity, to *dimension, pos player.Position) *
 	return &knotEntity{
 		id: s.nextEntity(), uuid: k.uuid, w: to.w,
 		x: rules.BlockOf(pos.X), y: rules.BlockOf(pos.Y), z: rules.BlockOf(pos.Z),
-		invulnerable: k.invulnerable,
-		tags:         nbt.NewStringSet(k.tags.Values()),
-		custom:       k.custom,
-		silent:       k.silent,
-		noGravity:    k.noGravity,
+		invulnerable:   k.invulnerable,
+		entityCounters: k.entityCounters,
+		tags:           nbt.NewStringSet(k.tags.Values()),
+		custom:         k.custom,
+		look:           k.look,
 	}
 }
 

@@ -2,7 +2,6 @@ package blocks
 
 import (
 	"github.com/golem-mc/golem/internal/server/servertest"
-	"math/bits"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -104,8 +103,8 @@ func TestAClosedDoorPassesLightIntoTheRoomBehindIt(t *testing.T) {
 	// The torch changes block light only, so the packet carries the block
 	// sections near it and no sky section: the client keeps the sky light it
 	// has.
-	_, sentDoorBlock := lightInUpdatePacket(t, sent, 1, 64, 4)
-	sentSky, sentBlock := lightInUpdatePacket(t, sent, 2, 64, 4)
+	_, sentDoorBlock := servertest.ReadLightUpdate(t, sent).At(1, 64, 4)
+	sentSky, sentBlock := servertest.ReadLightUpdate(t, sent).At(2, 64, 4)
 	if sentSky != 0 {
 		t.Errorf("the server sends sky light %d for a torch's relight, want none", sentSky)
 	}
@@ -163,57 +162,4 @@ func readLightUpdate(t *testing.T, srv *server.Server, w *servertest.Client, cx,
 		t.Fatalf("no update light for chunk (%d, %d) arrived within %d ticks", cx, cz, 1200)
 	}
 	return found
-}
-
-// lightInUpdatePacket reads the sky and block light an Update Light payload
-// carries for the block at (x, y, z), the pair a client would render there.
-func lightInUpdatePacket(t *testing.T, data []byte, x, y, z int32) (sky, block uint8) {
-	t.Helper()
-	r := protocol.NewReader(data)
-	r.ReadVarInt() // chunk x
-	r.ReadVarInt() // chunk z
-	skyMask := servertest.ReadTestBitSet(t, r)
-	blockMask := servertest.ReadTestBitSet(t, r)
-	servertest.ReadTestBitSet(t, r) // empty sky mask
-	servertest.ReadTestBitSet(t, r) // empty block mask
-	skies := readTestLightArrays(t, r)
-	blocks := readTestLightArrays(t, r)
-	if err := r.Err(); err != nil {
-		t.Fatalf("update light payload: %v", err)
-	}
-	// The light section holding a world Y is offset by the one below the
-	// world; worldMinY is -64 and a section is 16 tall.
-	section := int((y+64)/16) + 1
-	return lightNibbleIn(skies, skyMask, section, x, y, z),
-		lightNibbleIn(blocks, blockMask, section, x, y, z)
-}
-
-// readTestLightArrays reads the count-prefixed light arrays of an Update Light
-// payload, one 2048-byte array per set bit of the mask in ascending order.
-func readTestLightArrays(t *testing.T, r *protocol.Reader) [][]byte {
-	t.Helper()
-	n := int(r.ReadVarInt())
-	arrays := make([][]byte, n)
-	for i := range arrays {
-		if arrays[i] = r.ReadBytes(2048); len(arrays[i]) != 2048 {
-			t.Fatalf("light array %d length = %d, want 2048", i, len(arrays[i]))
-		}
-	}
-	return arrays
-}
-
-// lightNibbleIn reads the light one of an Update Light payload's array sets
-// holds for a block in the given light section, or 0 when the section is named
-// in no mask (a dark or uniformly lit one).
-func lightNibbleIn(arrays [][]byte, mask uint64, section int, x, y, z int32) uint8 {
-	if mask&(1<<section) == 0 {
-		return 0
-	}
-	arr := arrays[bits.OnesCount64(mask&(1<<section-1))]
-	lx, ly, lz := x&15, (y+64)&15, z&15
-	i := ly<<8 | lz<<4 | lx
-	if i&1 != 0 {
-		return arr[i/2] >> 4
-	}
-	return arr[i/2] & 0x0F
 }

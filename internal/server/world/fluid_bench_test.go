@@ -53,6 +53,94 @@ func BenchmarkFluidWall(b *testing.B) {
 			}
 		})
 	}
+	b.Run("mixture", func(b *testing.B) {
+		type wall struct {
+			src, dst uint16
+			axis     int
+			positive bool
+		}
+		var walls []wall
+		stairs := 0
+		for state := range uint16(registry.StateCount) {
+			if registry.BlockOf(state) != registry.BlockOakStairs || registry.StateBool(state, registry.PropWaterlogged) {
+				continue
+			}
+			stairs++
+			for _, water := range waterByLevel[:8] {
+				for _, d := range horizontal4 {
+					axis, positive := faceOf(d[0], d[1])
+					walls = append(walls, wall{state, water, axis, positive}, wall{water, state, axis, !positive})
+				}
+			}
+		}
+		if stairs != 40 {
+			b.Fatalf("got %d dry oak stair states, want 40", stairs)
+		}
+		want := 0
+		for _, w := range walls {
+			if !mergedFaceOccludes(collisionOf(w.src).boxes, collisionOf(w.dst).boxes, w.axis, w.positive) {
+				want++
+			}
+			fluidWallSink = passWall(w.src, w.axis, w.positive, w.dst)
+		}
+		b.ReportAllocs()
+		open := 0
+		for b.Loop() {
+			for _, w := range walls {
+				if passWall(w.src, w.axis, w.positive, w.dst) {
+					open++
+				}
+			}
+		}
+		if open != b.N*want {
+			b.Fatalf("got %d open faces across %d sweeps, want %d", open, b.N, b.N*want)
+		}
+	})
+}
+
+func BenchmarkFluidWallPartialPairs(b *testing.B) {
+	var wet, dry []uint16
+	for state := range uint16(registry.StateCount) {
+		if registry.BlockOf(state) != registry.BlockOakStairs {
+			continue
+		}
+		shape := collisionOf(state)
+		if shape.fullCube || len(shape.boxes) == 0 {
+			b.Fatalf("oak stair state %d has no partial collision shape", state)
+		}
+		if registry.StateBool(state, registry.PropWaterlogged) {
+			wet = append(wet, state)
+		} else {
+			dry = append(dry, state)
+		}
+	}
+	if len(wet) != 40 || len(dry) != 40 {
+		b.Fatalf("got %d wet and %d dry stair states, want 40 each", len(wet), len(dry))
+	}
+	type wall struct {
+		src, dst uint16
+		axis     int
+		positive bool
+	}
+	cases := make([]wall, 0, len(wet)*len(dry)*4)
+	for _, src := range wet {
+		for _, dst := range dry {
+			cases = append(cases, wall{src, dst, 0, false}, wall{src, dst, 0, true},
+				wall{src, dst, 2, false}, wall{src, dst, 2, true})
+		}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		open := 0
+		for _, c := range cases {
+			if passWall(c.src, c.axis, c.positive, c.dst) {
+				open++
+			}
+		}
+		if open != 1400 {
+			b.Fatalf("got %d open faces, want 1400", open)
+		}
+	}
 }
 
 // BenchmarkFluidWallFallback measures a shape-cache miss and warmed wall checks
@@ -249,6 +337,34 @@ func BenchmarkFluidSingleOutlet(b *testing.B) {
 	}
 	if got := fluidHolding(w.BlockAt(x+1, y, z)); got.kind != fluidWater || got.amount != 7 {
 		b.Fatalf("east cell holds %+v, want level-1 water", got)
+	}
+}
+
+func BenchmarkLavaSourceOutlets(b *testing.B) {
+	w := newTestWorld(b, NewFlatGenerator())
+	b.Cleanup(func() { w.Close() })
+	w.Acquire(ChunkPos{})
+	const x, y, z = 8, 80, 8
+	w.SetBlock(x, y-1, z, stoneState)
+	source := lavaByLevel[0]
+	w.SetBlock(x, y, z, source)
+	for _, d := range horizontal4 {
+		for dy := int32(-1); dy <= 0; dy++ {
+			w.SetBlock(x+d[0], y+dy, z+d[1], airState)
+		}
+	}
+	w.FlushLighting()
+	fs := fluidHolding(source)
+	var flows [4]fluidState
+	var winners [4]bool
+	b.ReportAllocs()
+	for b.Loop() {
+		flows, winners = fluidSideFlows(w, x, y, z, source, fs, fluidBehaviours[fluidLava])
+	}
+	for i := range flows {
+		if !winners[i] || flows[i] != (fluidState{kind: fluidLava, amount: 6}) {
+			b.Fatalf("side %d = %+v winner %v, want nonfalling amount 6", i, flows[i], winners[i])
+		}
 	}
 }
 

@@ -6,10 +6,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// What a sign's editor and the items a hand holds do to its block entity.
-// These run on the entity a Use or UseLive hands over, under its lock.
-// vanilla: SignBlock, SignBlockEntity
-
 // SignEntityKind is the block entity kind a sign block keeps: hanging signs
 // the hanging one, every other sign — standing or on a wall — the plain one.
 // vanilla: SignBlock.newBlockEntity, the hanging blocks' own
@@ -72,11 +68,15 @@ func (b *BlockEntity) WriteSign(editor uuid.UUID, front bool, lines [4]string) b
 	return true
 }
 
-// ReleaseSignEditor clears the sign's edit if editor still holds it. A check
-// and this clear run under two locks, so only the edit that was checked is
-// cleared and a player who opened the editor in between keeps it.
-// vanilla: SignBlockEntity.tick
+func (b *BlockEntity) SignEditor() uuid.UUID {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.Editor
+}
+
 func (b *BlockEntity) ReleaseSignEditor(editor uuid.UUID) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	if b.Editor == editor {
 		b.Editor = uuid.Nil
 	}

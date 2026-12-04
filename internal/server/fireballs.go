@@ -22,15 +22,7 @@ type fireballPass struct {
 	effects    []fireballEffectTell
 	bulletHits []bulletPlayerHit
 	spitHits   []bulletPlayerHit
-	// strikes are bullets a thrown body hit, gone at once.
-	strikes []bulletStrike
-}
-
-// bulletStrike is a shulker bullet broken where it flew.
-type bulletStrike struct {
-	w       *world.World
-	id      int32
-	x, y, z float64
+	strikes    []bulletStrike
 }
 
 // fireballLanding is a fireball's flight ended, on a block or a body.
@@ -163,9 +155,7 @@ func (s *Server) finishFireballs(pass *fireballPass) {
 			s.thornsOnOwner(w, hit.victim, hit.ownerID, damageType, -1)
 		}
 	}
-	for _, hit := range pass.strikes {
-		s.bulletStruck(hit.w, hit.id, hit.x, hit.y, hit.z)
-	}
+	applyEach(s, pass.strikes, (*Server).bulletStruck)
 	for _, hit := range pass.bulletHits {
 		s.bulletHitPlayer(hit)
 	}

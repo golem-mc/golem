@@ -72,8 +72,9 @@ func eyeTag(ent *eyeEntity) *nbt.OrderedCompound {
 func eyeTagAs(ent *eyeEntity, id string) *nbt.OrderedCompound {
 	e := ent.eye
 	tag := orderedEntityBaseTag(id, e.X, e.Y, e.Z, e.VX, e.VY, e.VZ,
-		ent.yaw, ent.pitch, ent.uuid, ent.onGround, ent.cooldown, ent.fire, 0)
+		ent.yaw, ent.pitch, ent.uuid, ent.onGround, ent.cooldown, max(ent.fire, restingFire), 0)
 	ent.put(tag)
+	putTicksFrozen(tag, ent.frozen)
 	putTags(tag, ent.tags.Values())
 	tag.Set("Item", registry.StackTag(ent.stack))
 	return tag
@@ -231,6 +232,7 @@ func (s *Server) tickEyes() {
 		if ent.eye.Dead {
 			continue
 		}
+		ent.tickCounters()
 		over, splash := ent.eye.Step(ent.w)
 		if splash != nil {
 			splashes = append(splashes, projectileSplash{w: ent.w, x: splash.X, y: splash.Y, z: splash.Z,

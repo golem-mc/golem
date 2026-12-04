@@ -36,12 +36,10 @@ func boxF(minX, minY, minZ, maxX, maxY, maxZ float64) box {
 // layers, the blocky sensors).
 func slabBox(from, to float64) box { return boxF(0, from, 0, 16, to, 16) }
 
-// fluidCollision is a state's collision as the fluid engine reads it: the
-// boxes, and whether they are the single full cube the face test short-circuits
-// on.
 type fluidCollision struct {
 	boxes    []box
 	fullCube bool
+	faces    atomic.Uint32
 }
 
 // fluidCollisions caches each state's collision by ID; entries fill lazily and
@@ -59,8 +57,6 @@ const (
 
 var emptyFluidCollision fluidCollision
 
-// collisionOf returns an immutable cached shape; states outside the registry
-// (the air of the world's edges) have none.
 func collisionOf(state uint16) *fluidCollision {
 	if int(state) >= len(fluidCollisions) {
 		return &emptyFluidCollision
@@ -73,8 +69,10 @@ func collisionOf(state uint16) *fluidCollision {
 		c.boxes = collisionGeometry(state, registry.BlockOf(state), props)
 		c.fullCube = len(c.boxes) == 1 && c.boxes[0] == unitBox()
 	}
-	fluidCollisions[state].Store(&c)
-	return &c
+	if fluidCollisions[state].CompareAndSwap(nil, &c) {
+		return &c
+	}
+	return fluidCollisions[state].Load()
 }
 
 // collisionSolid is BlockBehaviour.isSolid, read by the farm blocks' survival.
@@ -349,9 +347,24 @@ func templateTakesWater(state uint16) bool {
 // unions.
 type faceRect struct{ a0, b0, a1, b1 float64 }
 
-// cachedFaceOccludes memoizes the nontrivial face test after the caller's full
-// cube and both-empty shortcuts.
-// vanilla: FlowingFluid.canPassThroughWall
+func (c *fluidCollision) faceOccludes(axis int, positive bool) bool {
+	face := axis * 2
+	if positive {
+		face++
+	}
+	known := uint32(1) << face
+	closed := known << 6
+	if faces := c.faces.Load(); faces&known != 0 {
+		return faces&closed != 0
+	}
+	occludes := mergedFaceOccludes(c.boxes, nil, axis, positive)
+	if occludes {
+		known |= closed
+	}
+	c.faces.Or(known)
+	return occludes
+}
+
 func cachedFaceOccludes(srcState, dstState uint16, axis int, positive bool) bool {
 	direction := uint64(axis * 2)
 	if positive {
@@ -371,17 +384,14 @@ func cachedFaceOccludes(srcState, dstState uint16, axis int, positive bool) bool
 	return occludes
 }
 
-// mergedFaceOccludes reports whether the face between two shapes is blocked:
-// either is the full cube, or the union of their edge slices (each reaching the
-// face from its own side) covers it.
-// vanilla: Shapes.mergedFaceOccludes
 func mergedFaceOccludes(src, dst []box, axis int, positive bool) bool {
 	first, second := src, dst
 	if !positive {
 		first, second = dst, src
 	}
 	eps := 1e-7
-	var face []faceRect
+	var faceBuf [8]faceRect
+	face := faceBuf[:0]
 	for _, b := range first {
 		if boxMax(b, axis) >= 1-eps {
 			face = append(face, projectFace(b, axis))
@@ -395,24 +405,19 @@ func mergedFaceOccludes(src, dst []box, axis int, positive bool) bool {
 	return faceCoversUnit(face)
 }
 
-// faceCoversUnit reports whether the rectangles cover the unit square, by
-// vanilla's coordinate compression: cut at every edge, each cell must lie under
-// some rectangle.
 func faceCoversUnit(rects []faceRect) bool {
 	if len(rects) == 0 {
 		return false
 	}
 	eps := 1e-7
-	for range 2 {
-		for _, r := range rects {
-			if r.a0 < -eps || r.a1 > 1+eps || r.b0 < -eps || r.b1 > 1+eps {
-				// Out of range: the vanilla shape never leaves the block.
-				return false
-			}
+	for _, r := range rects {
+		if r.a0 < -eps || r.a1 > 1+eps || r.b0 < -eps || r.b1 > 1+eps {
+			return false
 		}
 	}
-	us := faceEdges(rects, 0)
-	vs := faceEdges(rects, 1)
+	var uBuf, vBuf [18]float64
+	us := faceEdges(uBuf[:0], rects, 0)
+	vs := faceEdges(vBuf[:0], rects, 1)
 	for i := 0; i+1 < len(us); i++ {
 		for j := 0; j+1 < len(vs); j++ {
 			loU, hiU := us[i], us[i+1]
@@ -432,10 +437,8 @@ func faceCoversUnit(rects []faceRect) bool {
 	return true
 }
 
-// faceEdges collects the rectangle edges along one face axis, clamped, sorted,
-// with 0 and 1 included.
-func faceEdges(rects []faceRect, which int) []float64 {
-	vals := []float64{0, 1}
+func faceEdges(vals []float64, rects []faceRect, which int) []float64 {
+	vals = append(vals, 0, 1)
 	for _, r := range rects {
 		lo, hi := r.a0, r.a1
 		if which == 1 {

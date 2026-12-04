@@ -279,7 +279,7 @@ func (s *Server) readMobTickInputs(in *mobTickInputs) (known map[uuid.UUID]bool)
 		players[w] = append(players[w], snapshot)
 		// A dead or spectating player cannot hold a leash, which drops its mobs.
 		// vanilla: Entity.canInteractWithLevel
-		holder := c.leashHolderAt(pos, dims, !snapshot.Dead && !snapshot.Spectator)
+		holder := c.leashHolderAt(pos, dims, movement, !snapshot.Dead && !snapshot.Spectator)
 		in.holderSpans = append(in.holderSpans, holderSpan{w: w, holder: holder})
 		in.playerTeams[c.player.UUID] = snapshot.Team
 		byEntityID[c.player.EntityID] = &players[w][len(players[w])-1]
@@ -744,37 +744,22 @@ func (t *mobDimTick) crossPortals(fx *mobEffects) {
 			}
 			t.sulfurPortalCooling[m] = true
 		}
-		state := w.BlockAt(rules.BlockOf(m.X), rules.BlockOf(m.Y), rules.BlockOf(m.Z))
-		if m.Vehicle != nil && !m.Discarded() {
-			// A mob's rider is not a body that can use a portal; it crosses
-			// with its mount. vanilla: Entity.canUsePortal
-			ent.portal.StepRider(state, portalCooldownTicks)
-			if ent.portal.Cooldown > 0 || ent.portal.Inside > 0 {
-				atRest = false
-			}
-			portalHerd = append(portalHerd, m)
-			continue
+		var state uint16
+		if m.Vehicle == nil && !m.RidesVehicle && !m.Discarded() {
+			state = w.BlockAt(rules.BlockOf(m.X), rules.BlockOf(m.Y), rules.BlockOf(m.Z))
+			t.s.notePortalTouch(nil, ent.uuid, w, m.X, m.Y, m.Z, state)
 		}
-		if m.RidesVehicle || m.Discarded() {
-			// A boat's rider is no body to use a portal, its boat carrying
-			// it; nor is one already gone. Air (state 0) only runs the
-			// cooldown and decay. vanilla: Entity.canUsePortal
-			state = 0
-		}
-		t.s.notePortalTouch(nil, ent.uuid, w, m.X, m.Y, m.Z, state)
 		kind, due := ent.portal.Step(state, rules.PortalTransitionTime, portalCooldownTicks)
 		if ent.portal.Cooldown > 0 || ent.portal.Inside > 0 || state == rules.EndGatewayState {
 			atRest = false
 		}
 		if !due {
-			if !m.RidesVehicle && !m.Dead {
-				if state == rules.EndGatewayState {
-					srv := t.s
-					gatewayTouchAt(&fx.gateways, w, m.X, m.Y, m.Z, gatewayTouch{
-						mu: &srv.mobsMu, portal: &ent.portal, cooldown: portalCooldownTicks,
-						move: func(to player.Position) { srv.gatewayMoveMob(ent, to) },
-					})
-				}
+			if state == rules.EndGatewayState && !m.Dead {
+				srv := t.s
+				gatewayTouchAt(&fx.gateways, w, m.X, m.Y, m.Z, gatewayTouch{
+					mu: &srv.mobsMu, portal: &ent.portal, cooldown: portalCooldownTicks,
+					move: func(to player.Position) { srv.gatewayMoveMob(ent, to) },
+				})
 			}
 			portalHerd = append(portalHerd, m)
 			continue
@@ -920,7 +905,7 @@ func (t *mobDimTick) advance(fx *mobEffects, in *mobTickInputs) (events []entity
 			m.CreakingOrphaned(creakingOrphaned(w, ent))
 		}
 	}
-	ew := t.dim.colliders[mobCollisions].reset(w, t.hulls[w], h.herd, true)
+	ew := t.dim.colliders[mobCollisions].reset(w, t.hulls[w], h.herd, true, nil)
 	h.herd.BlocksChanged(ew, t.navChanges, &h.paths)
 	var crowd *entity.PushCrowd
 	if len(t.dim.vehicles.Bodies) > 0 {
@@ -1202,15 +1187,13 @@ func (s *Server) addMobHolders(in *mobTickInputs) {
 	in.heldIDs, in.heldWalked = nil, false
 	var late map[int32]bool
 	offer := func(m *entity.Mob, src *dimension) {
-		trader := m.Type == entity.TypeWanderingTrader
-		h := entity.LeashHolder{
-			EntityID: m.ID, X: m.X, Y: m.Y, Z: m.Z,
-			Width: m.BbWidth(), Height: m.BbHeight(),
-			Present: m.Alive(),
+		var movement *player.Velocity
+		if m.Horse.RiderID != 0 {
+			if p := in.byEntityID[m.Horse.RiderID]; p != nil {
+				movement = &player.Velocity{X: p.KnownVX, Y: p.KnownVY, Z: p.KnownVZ}
+			}
 		}
-		if trader {
-			h.Trader, h.DespawnDelay = true, m.DespawnDelay
-		}
+		h := mobLeashHolder(m, movement)
 		for _, dst := range s.allDims() {
 			h.SameLevel = dst == src
 			in.holders[dst.w] = append(in.holders[dst.w], h)

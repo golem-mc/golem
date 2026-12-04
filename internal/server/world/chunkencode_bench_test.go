@@ -39,10 +39,12 @@ func BenchmarkChunkPacket(b *testing.B) {
 	})
 
 	// A campfire's update tag carries its items, glint override included.
+	var campfire *BlockEntity
 	for i := range 4 {
 		x := int32(i)
 		w.SetBlock(x, GroundLevel+1, 5, registry.BlockStates["minecraft:campfire"])
-		w.EnsureBlockEntity(x, GroundLevel+1, 5, KindCampfire).Use(func(be *BlockEntity) {
+		campfire = w.EnsureBlockEntity(x, GroundLevel+1, 5, KindCampfire)
+		campfire.Use(func(be *BlockEntity) {
 			for slot := range be.Slots {
 				be.Slots[slot] = protocol.ItemStack{
 					ItemID: int32(registry.ItemPorkchop), Count: 1, GlintOverride: protocol.GlintHidden,
@@ -53,6 +55,16 @@ func BenchmarkChunkPacket(b *testing.B) {
 	b.Run("4campfiresglint", func(b *testing.B) {
 		b.ReportAllocs()
 		for range b.N {
+			w.ChunkPacket(loaded)
+		}
+	})
+
+	// A use of a campfire advances its update-tag generation, so every packet
+	// rebuilds the block entities' update tags.
+	b.Run("4campfiresglintrebuild", func(b *testing.B) {
+		b.ReportAllocs()
+		for range b.N {
+			campfire.Use(func(*BlockEntity) {})
 			w.ChunkPacket(loaded)
 		}
 	})
@@ -71,6 +83,45 @@ func BenchmarkChunkPacket(b *testing.B) {
 			w.ChunkPacket(loaded)
 		}
 	})
+}
+
+func BenchmarkChunkPacketRelight(b *testing.B) {
+	for _, count := range []int32{0, 16} {
+		b.Run(strconv.Itoa(int(count))+"signs", func(b *testing.B) {
+			w, err := NewWorld(b.TempDir(), NewFlatGenerator())
+			if err != nil {
+				b.Fatal(err)
+			}
+			b.Cleanup(func() { _ = w.Close() })
+			pos := ChunkPos{}
+			c, _ := w.Acquire(pos)
+			b.Cleanup(func() { w.Release(pos) })
+			for x := range count {
+				w.SetBlock(x, 70, 8, registry.BlockOakSign.DefaultState())
+				w.EnsureBlockEntity(x, 70, 8, KindSign).Use(func(be *BlockEntity) {
+					be.SignFront.Messages[0] = "A sign in a relit chunk"
+				})
+			}
+			w.FlushLighting()
+			previous := w.CachedChunkPacket(c)
+			lights := [2]*[lightArrayLen]byte{{1}, {2}}
+			i := 0
+			b.ReportAllocs()
+			for b.Loop() {
+				w.mu.Lock()
+				c.blockLight[5] = lights[i]
+				c.invalidateLightForms()
+				c.lightGen++
+				w.mu.Unlock()
+				packet := w.CachedChunkPacket(c)
+				if packet == previous {
+					b.Fatal("relight reused the previous packet")
+				}
+				previous = packet
+				i ^= 1
+			}
+		})
+	}
 }
 
 // BenchmarkCachedHopperChunk measures cache hits for a sign among hoppers.

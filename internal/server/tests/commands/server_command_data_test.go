@@ -240,10 +240,6 @@ func TestCommandDataGetEntityNamesItsHealth(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestCommandDataBlockEntityReadsItsTag checks the block get and the
-// refusals of a block with no data of its own: the chest's block entity
-// answers the get of the id the whole-registry tag keeps, and a plain block
-// answers with the not-a-block-entity refusal.
 func TestCommandDataBlockEntityReadsItsTag(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -251,14 +247,28 @@ func TestCommandDataBlockEntityReadsItsTag(t *testing.T) {
 	cfg.GameMode = "creative"
 	_, c := servertest.Join(t, cfg, "Setter", servertest.OpsListing(t, "Setter"))
 
-	c.ChatCommand("setblock 1 63 1 minecraft:chest")
+	c.ChatCommand(`setblock 1 63 1 minecraft:chest{Items:[{Slot:0b,id:"minecraft:stone",count:7}]}`)
 	c.ExpectCommandFeedback("commands.setblock.success", "1", "63", "1")
 
 	c.ChatCommand("data get block 1 63 1 id")
 	c.ExpectCommandFeedback("commands.data.block.query", "1", "63", "1", "\"minecraft:chest\"")
+	c.ChatCommand("data get block 1 63 1 Items[0].count")
+	c.ExpectCommandFeedback("commands.data.block.query", "1", "63", "1", "7")
+
+	c.ChatCommand("data get block 1 63 1 Items[1].count")
+	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("arguments.nbtpath.nothing_found", "Items[1]"))
 
 	c.ChatCommand("data get block 2 63 2")
 	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("commands.data.block.invalid"))
+	c.ChatCommand("data get block 2 63 2 Items[0].count")
+	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("commands.data.block.invalid"))
+
+	c.ChatCommand("setblock 3 63 3 minecraft:chest")
+	c.ExpectCommandFeedback("commands.setblock.success", "3", "63", "3")
+	c.ChatCommand("data modify block 3 63 3 Items set from block 1 63 1 Items")
+	c.ExpectCommandFeedback("commands.data.block.modified", "3", "63", "3")
+	c.ChatCommand("data get block 3 63 3 Items[0].count")
+	c.ExpectCommandFeedback("commands.data.block.query", "3", "63", "3", "7")
 
 	c.Disconnect()
 }

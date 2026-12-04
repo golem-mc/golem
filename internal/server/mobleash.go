@@ -2,7 +2,24 @@ package server
 
 import (
 	"github.com/golem-mc/golem/internal/server/entity"
+	"github.com/golem-mc/golem/internal/server/player"
 )
+
+func mobLeashHolder(m *entity.Mob, riderMovement *player.Velocity) entity.LeashHolder {
+	var movement player.Velocity
+	if !m.NoAI {
+		movement = player.Velocity{X: m.VX, Y: m.VY, Z: m.VZ}
+		if riderMovement != nil && m.Steered() {
+			movement = *riderMovement
+		}
+	}
+	return entity.LeashHolder{
+		EntityID: m.ID, X: m.X, Y: m.Y, Z: m.Z,
+		Width: m.BbWidth(), Height: m.BbHeight(), Yaw: m.Yaw, Movement: movement,
+		Quad: m.Type == entity.TypeHappyGhast || m.Type == entity.TypeGhast, Present: m.Alive(),
+		Trader: m.Type == entity.TypeWanderingTrader, DespawnDelay: m.DespawnDelay,
+	}
+}
 
 // tieLeash ties the mob's lead to the body id, which a save names by ref.
 // The caller holds the mob lock.

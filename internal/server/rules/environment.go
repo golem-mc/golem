@@ -612,12 +612,51 @@ func isPostBlock(state uint16) bool {
 
 var fenceGateBlocks = registry.BlocksInGroup(registry.GroupFenceGate)
 
+func BlockBelowForMovement(w BlockAt, x, y, z, halfWidth float64) uint16 {
+	sx, sy, sz, state, found := supportCell(w, x, y, z, halfWidth)
+	belowY := int32(math.Floor(y - float64(float32(0.500001))))
+	if found {
+		block := registry.BlockOf(state)
+		if sy == belowY || block.InTag(registry.TagIDWalls) || fenceGateBlocks[block] {
+			return state
+		}
+	}
+	return w.BlockAt(sx, belowY, sz)
+}
+
 // StandingBlock is the cell a body stands on: the supporting block, else
 // the cell under the centre.
 // vanilla: Entity.getOnPos, mainSupportingBlockPos
 func StandingBlock(w BlockAt, x, y, z, halfWidth float64) (bx, by, bz int32) {
 	bx, by, bz, _ = standingBlock(w, x, y, z, halfWidth)
 	return bx, by, bz
+}
+
+type Support struct {
+	X, Y, Z int32
+	Found   bool
+}
+
+func BelowState(w BlockAt, feetY, x, z float64, sup Support, supState uint16) uint16 {
+	by := int32(math.Floor(feetY - float64(float32(0.999999))))
+	if !sup.Found {
+		return w.BlockAt(int32(math.Floor(x)), by, int32(math.Floor(z)))
+	}
+	if by == sup.Y {
+		return supState
+	}
+	if b := registry.BlockOf(supState); b.InTag(registry.TagIDWalls) || fenceGateBlocks[b] {
+		return supState
+	}
+	return w.BlockAt(sup.X, by, sup.Z)
+}
+
+func OnPosSupport(w BlockAt, x, y, z float64, sup Support) (int32, int32, int32, uint16) {
+	var state uint16
+	if sup.Found {
+		state = w.BlockAt(sup.X, sup.Y, sup.Z)
+	}
+	return onPosFrom(w, x, y, z, sup.X, sup.Y, sup.Z, state, sup.Found)
 }
 
 // standingBlock is StandingBlock with the state it read at the answer.
@@ -681,33 +720,29 @@ func searchSupport(w BlockAt, x, y, z, boxX, boxZ, halfWidth float64, skipCentre
 	return bx, by, bz, state, found
 }
 
-// OnPosCellMoved is OnPosCell for a body on the ground that has just moved
-// by (dx, dz). When nothing supports it where it is and the previous check
-// did not already come up empty (noBlocks), the support is searched again
-// with the feet box moved back by the movement, so a box that has just
-// cleared an edge still rests on that block. unsupported is the new noBlocks:
-// whether no support was found at all.
-// vanilla: Entity.checkSupportingBlock
 func OnPosCellMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool) (sx, sy, sz int32, state uint16, unsupported bool) {
-	cx, cy, cz, cstate, found := supportCell(w, x, y, z, halfWidth)
-	if found {
-		sx, sy, sz, state = onPosFrom(w, x, y, z, cx, cy, cz, cstate, true)
-		return sx, sy, sz, state, false
-	}
-	if !noBlocks && (dx != 0 || dz != 0) {
+	sup, supState := SupportMoved(w, x, y, z, halfWidth, dx, dz, noBlocks)
+	sx, sy, sz, state = onPosFrom(w, x, y, z, sup.X, sup.Y, sup.Z, supState, sup.Found)
+	return sx, sy, sz, state, !sup.Found
+}
+
+func SupportMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool) (Support, uint16) {
+	cx, cy, cz, state, found := supportCell(w, x, y, z, halfWidth)
+	if !found && !noBlocks && (dx != 0 || dz != 0) {
 		if bx, by, bz, st, ok := searchSupport(w, x, y, z, x-dx, z-dz, halfWidth, false); ok {
-			if isPostBlock(st) {
-				return bx, by, bz, st, false
-			}
-			cy := int32(math.Floor(y - 0.2))
-			if by != cy {
-				st = w.BlockAt(bx, cy, bz)
-			}
-			return bx, cy, bz, st, false
+			return Support{bx, by, bz, true}, st
 		}
 	}
-	sx, sy, sz, state = onPosFrom(w, x, y, z, cx, cy, cz, cstate, false)
-	return sx, sy, sz, state, true
+	return Support{cx, cy, cz, found}, state
+}
+
+func MovementBlockBelow(w BlockAt, x, y, z, halfWidth, dx, dz float64, onGround bool) uint16 {
+	var sup Support
+	var state uint16
+	if onGround {
+		sup, state = SupportMoved(w, x, y, z, halfWidth, dx, dz, false)
+	}
+	return BelowState(w, y, x, z, sup, state)
 }
 
 // FrostSlowAir reports whether the block the frost slow reads under a body

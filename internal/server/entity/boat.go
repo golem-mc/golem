@@ -4,6 +4,7 @@ import (
 	"math"
 	"math/rand"
 
+	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
@@ -98,9 +99,10 @@ type Boat struct {
 
 	ID int32
 	Place
-	VX, VY, VZ float64
-	Yaw        float32
-	OnGround   bool
+	VX, VY, VZ    float64
+	Yaw           float32
+	OnGround      bool
+	LeashMomentum float64
 	// fallDistance is the fall banked since the hull last stood on the ground.
 	fallDistance float64
 	// vanilla: Entity.isNoGravity
@@ -208,11 +210,11 @@ func (b *Boat) gravity() float64 {
 	return boatGravity
 }
 
-// Step advances the boat one tick (AbstractBoat.tick, with driving left to
-// the rider's client): unridden it floats and falls, ridden it stays where
-// the driver puts it, and the rocking and the column spell run either way.
-// vanilla: AbstractBoat.tick, with the driving a rider's client runs
 func (b *Boat) Step(w World, ridden bool) {
+	b.StepLeashed(w, ridden, nil, player.Velocity{})
+}
+
+func (b *Boat) StepLeashed(w World, ridden bool, holder *LeashHolder, riderMovement player.Velocity) (drop, broke bool) {
 	b.stepMoved = false
 	b.Movement = MovementEvent{}
 	b.Splash = nil
@@ -239,6 +241,20 @@ func (b *Boat) Step(w World, ridden bool) {
 	// would-be passenger. Currents push only a hull no client drives.
 	b.updateFluids(w, !ridden)
 	b.burnTick()
+	if holder != nil {
+		movement := player.Velocity{X: b.VX, Y: b.VY, Z: b.VZ}
+		if ridden {
+			movement = riderMovement
+		}
+		body := leashBody{x: b.X, y: b.Y, z: b.Z, width: 2 * BoatHalfWidth, height: BoatHeight,
+			yaw: &b.Yaw, vx: &b.VX, vy: &b.VY, vz: &b.VZ, momentum: &b.LeashMomentum,
+			movement: movement, quad: true, onGround: b.OnGround, inLiquid: b.water.height > 0 || b.lava.height > 0}
+		var pulled bool
+		drop, broke, pulled = body.step(w, LeashElasticDistance, LeashSnapDistance, *holder)
+		if pulled {
+			b.CapFall()
+		}
+	}
 	previous := b.lastStatus
 	status, friction := b.status(w)
 	b.lastStatus = status
@@ -302,6 +318,7 @@ func (b *Boat) Step(w World, ridden bool) {
 	b.stepMove, b.stepMoved = bodyMove{fx, fy, fz, b.X, b.Y, b.Z, ax, az, true}, true
 	b.bubbleColumn(w, false)
 	b.tickPaddles(w, under || inWater)
+	return
 }
 
 // status reads water before ground contact, even for a hull on the bottom.

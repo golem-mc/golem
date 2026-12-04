@@ -226,16 +226,11 @@ func (m *Mob) collideCtx() collideCtx {
 	return collideCtx{fallDistance: m.FallDistance, walker: walker, lavaWalker: m.kind().walksOnLava}
 }
 
-// applyFreeze is the FREEZE and CLEAR_FREEZE effects of one pass over a
-// non-living body's cells: one more frozen tick however many powder snow
-// cells it met, then the clear a lava cell asks for. No non-living entity
-// type is in freeze_immune_entity_types.
-// vanilla: InsideBlockEffectType.FREEZE, InsideBlockEffectType.CLEAR_FREEZE
-func applyFreeze(frozen *int, snow, lava bool) {
+func applyFreeze(frozen *int, snow, clearFreeze bool) {
 	if snow {
 		*frozen = min(rules.FullyFrozenTicks, *frozen+1)
 	}
-	if lava {
+	if clearFreeze {
 		*frozen = 0
 	}
 }

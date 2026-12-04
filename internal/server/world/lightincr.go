@@ -191,16 +191,12 @@ func (ctx *lightCtx) putLight(layer int, x, y, z int32, v uint8) {
 		return
 	}
 	i, high := lightNibbleIndex(x&15, lightLocalY(y), z&15)
-	if lightNibbleAt(ctx.layer(c, layer)[si], i, high) == v {
+	if lightNibbleAt(ctx.readLayer(c, layer)[si], i, high) == v {
 		return
 	}
 	ctx.writeLightNibble(c, layer, si, i, high, v)
 }
 
-// updateSkySources moves the column's sky sources to where its blocks put them:
-// lost sources are cleared and queued for decrease, new ones lit and queued
-// where they can light a neighbour. top is the highest changed y of the column.
-// vanilla: SkyLightEngine.updateSourcesInColumn
 func (ctx *lightCtx) updateSkySources(x, top, z int32, dq, iq *lightQueue) {
 	c, ok := ctx.resolve(x, z)
 	if !ok || !contains(top) {
@@ -210,14 +206,19 @@ func (ctx *lightCtx) updateSkySources(x, top, z int32, dq, iq *lightQueue) {
 	sky := ctx.layer(c, skyLayer)
 	var topState uint16 = airState
 	if contains(top + 1) {
-		// No source above the changed cells: none below them before or after.
 		if c.lightGet(sky, lx, top+1, lz) != 15 {
 			return
 		}
 		topState = c.sharedBlockAt(lx, top+1, lz)
 	}
 	newFloor := top + 1
-	for y := top; y >= worldMinY; y-- {
+	for newFloor > worldMinY {
+		y := newFloor - 1
+		local := y - worldMinY
+		if topState == airState && c.sections[local/sectionSize].isUniform(airState) {
+			newFloor = y - (local & (sectionSize - 1))
+			continue
+		}
 		state := c.sharedBlockAt(lx, y, lz)
 		if (state != airState || topState != airState) &&
 			(registry.LightDampening(state) != 0 || registry.LightFacesSeal(topState, dirDown, state)) {
@@ -227,8 +228,18 @@ func (ctx *lightCtx) updateSkySources(x, top, z int32, dq, iq *lightQueue) {
 		topState = state
 	}
 	oldFloor := top + 1
-	for oldFloor > worldMinY && c.lightGet(sky, lx, oldFloor-1, lz) == 15 {
-		oldFloor--
+	for oldFloor > worldMinY {
+		y := oldFloor - 1
+		section := sky[lightSectionOf(y)]
+		localY := (y - worldMinY) & (sectionSize - 1)
+		if section == &fullSection {
+			oldFloor = y - localY
+			continue
+		}
+		if lightNibble(section, lx, localY, lz) != 15 {
+			break
+		}
+		oldFloor = y
 	}
 	for y := oldFloor; y < newFloor; y++ {
 		ctx.putLight(skyLayer, x, y, z, 0)
@@ -329,7 +340,7 @@ func (ctx *lightCtx) runDecreases(dq, iq *lightQueue) {
 			lx, ly, lz := nx&15, ny-worldMinY, nz&15
 			si := int(ly/sectionSize) + 1 // light has one section below the world
 			i, high := lightNibbleIndex(lx, ly%sectionSize, lz)
-			to := lightNibbleAt(ctx.layer(c, layer)[si], i, high)
+			to := lightNibbleAt(ctx.readLayer(c, layer)[si], i, high)
 			if to == 0 {
 				continue
 			}
@@ -366,7 +377,7 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 		source, _ := ctx.resolve(e.x, e.z)
 		var held uint8
 		if source != nil {
-			held = source.lightGet(ctx.layer(source, layer), e.x&15, e.y, e.z&15)
+			held = source.lightGet(ctx.readLayer(source, layer), e.x&15, e.y, e.z&15)
 		}
 		if e.layer&emitFlag != 0 && held < e.v {
 			ctx.putLight(layer, e.x, e.y, e.z, e.v)
@@ -401,7 +412,7 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 				lx, ly, lz := nx&15, ny-worldMinY, nz&15
 				si := int(ly/sectionSize) + 1
 				i, high := lightNibbleIndex(lx, ly%sectionSize, lz)
-				old := lightNibbleAt(ctx.layer(c, layer)[si], i, high)
+				old := lightNibbleAt(ctx.readLayer(c, layer)[si], i, high)
 				if old >= e.v-1 {
 					continue
 				}
@@ -433,7 +444,7 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 			lx, ly, lz := nx&15, ny-worldMinY, nz&15
 			si := int(ly/sectionSize) + 1 // light has one section below the world
 			i, high := lightNibbleIndex(lx, ly%sectionSize, lz)
-			old := lightNibbleAt(ctx.layer(c, layer)[si], i, high)
+			old := lightNibbleAt(ctx.readLayer(c, layer)[si], i, high)
 			// A neighbour holding e.v-1 or more cannot be raised: spread gives at most e.v-1.
 			if old >= e.v-1 {
 				continue

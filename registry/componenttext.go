@@ -9,12 +9,11 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: ComponentSerialization.StrictEither, FuzzyCodec
 func (lookup *TagLookup) textContentDiagnostic(fields nbt.Compound) (string, bool) {
 	raw, typed := fields["type"]
 	if !typed {
 		for _, name := range []string{"text", "translatable", "keybind", "score", "selector", "nbt", "object"} {
-			if msg, _ := lookup.textTypedContentDiagnostic(name, fields); msg == "" {
+			if msg, _ := lookup.textTypedContentDiagnostic(name, fields, true); msg == "" {
 				return "", true
 			}
 		}
@@ -23,16 +22,19 @@ func (lookup *TagLookup) textContentDiagnostic(fields nbt.Compound) (string, boo
 	if msg := textStringMalformed(raw); msg != "" {
 		return msg, false
 	}
-	return lookup.textTypedContentDiagnostic(string(raw.(nbt.String)), fields)
+	return lookup.textTypedContentDiagnostic(string(raw.(nbt.String)), fields, false)
 }
 
-func (lookup *TagLookup) textTypedContentDiagnostic(name string, fields nbt.Compound) (string, bool) {
+func (lookup *TagLookup) textTypedContentDiagnostic(name string, fields nbt.Compound, fuzzy bool) (string, bool) {
 	switch name {
 	case "text", "keybind":
-		msg := textFieldMalformed(fields, name, textStringMalformed)
+		msg := textFieldFuzzy(fields, name, fuzzy, textStringMalformed)
 		return msg, msg == ""
 	case "translatable":
-		required := textFieldMalformed(fields, "translate", textStringMalformed)
+		required := textFieldFuzzy(fields, "translate", fuzzy, textStringMalformed)
+		if fuzzy && required != "" {
+			return required, false
+		}
 		args := ""
 		if value, present := fields["with"]; present {
 			if list, ok := value.(nbt.List); ok {
@@ -52,29 +54,30 @@ func (lookup *TagLookup) textTypedContentDiagnostic(name string, fields nbt.Comp
 		}
 		return JoinFieldErrors(args, required), required == ""
 	case "selector":
-		required := textFieldMalformed(fields, "selector", textSelectorMalformed)
+		required := textFieldFuzzy(fields, "selector", fuzzy, textSelectorMalformed)
+		if fuzzy && required != "" {
+			return required, false
+		}
 		sep := ""
 		if value, present := fields["separator"]; present {
-			sep = lookup.textComponentMalformed(value)
+			sep = lookup.TextComponentMalformed(value)
 		}
 		return JoinFieldErrors(sep, required), required == ""
 	case "score":
-		tag, present := fields["score"]
-		if !present {
-			return textFieldMalformed(fields, "score", textStringMalformed), false
-		}
-		score, ok := nbt.CompoundView(tag)
-		if !ok {
-			return "Not a map: " + nbt.Stringify(tag), false
-		}
-		holder := textFieldMalformed(score, "name", textStringMalformed)
-		if holder == "Not a string" {
-			holder = profileEitherMalformed(holder, holder)
-		}
-		msg := JoinFieldErrors(textFieldMalformed(score, "objective", textStringMalformed), holder)
+		msg := textFieldFuzzy(fields, "score", fuzzy, func(tag nbt.Tag) string {
+			score, ok := nbt.CompoundView(tag)
+			if !ok {
+				return "Not a map: " + nbt.Stringify(tag)
+			}
+			holder := textFieldMalformed(score, "name", textStringMalformed)
+			if holder == "Not a string" {
+				holder = profileEitherMalformed(holder, holder)
+			}
+			return JoinFieldErrors(textFieldMalformed(score, "objective", textStringMalformed), holder)
+		})
 		return msg, msg == ""
 	case "nbt":
-		path := textFieldMalformed(fields, "nbt", func(tag nbt.Tag) string {
+		path := textFieldFuzzy(fields, "nbt", fuzzy, func(tag nbt.Tag) string {
 			if msg := textStringMalformed(tag); msg != "" {
 				return msg
 			}
@@ -84,8 +87,11 @@ func (lookup *TagLookup) textTypedContentDiagnostic(name string, fields nbt.Comp
 			}
 			return ""
 		})
-		source := textDataSourceMalformed(fields)
-		msg := JoinFieldErrors(source, path)
+		if fuzzy && path != "" {
+			return path, false
+		}
+		_, sourceDiagnostic := TextComponentNBTSource(fields)
+		msg := JoinFieldErrors(sourceDiagnostic, path)
 		if msg == "" && protocol.FlagOn(fields["interpret"]) && protocol.FlagOn(fields["plain"]) {
 			msg = "'interpret' and 'plain' flags can't be both on"
 		}
@@ -94,7 +100,7 @@ func (lookup *TagLookup) textTypedContentDiagnostic(name string, fields nbt.Comp
 		msg, partial := textObjectDiagnostic(fields)
 		fallback := ""
 		if tag, present := fields["fallback"]; present {
-			fallback = lookup.textComponentMalformed(tag)
+			fallback = lookup.TextComponentMalformed(tag)
 		}
 		return JoinFieldErrors(fallback, msg), partial
 	}
@@ -136,21 +142,24 @@ func textSyntaxMessage(s string, err *commandsyntax.Error) string {
 	return msg + " at position " + strconv.Itoa(cursor) + ": " + context + "<--[HERE]"
 }
 
-// vanilla: DataSources.CODEC
-func textDataSourceMalformed(fields nbt.Compound) string {
-	raw, typed := fields["source"]
-	if !typed {
-		for _, source := range []string{"entity", "block", "storage"} {
-			if textDataSourceFieldMalformed(source, fields) == "" {
-				return ""
-			}
+// TextComponentNBTSource returns the selected NBT source field or the codec diagnostic.
+func TextComponentNBTSource(fields nbt.Compound) (source, diagnostic string) {
+	if raw, typed := fields["source"]; typed {
+		if msg := textStringMalformed(raw); msg != "" {
+			return "", msg
 		}
-		return componentCodecRefusal
+		source := string(raw.(nbt.String))
+		if msg := textDataSourceFieldMalformed(source, fields); msg != "" {
+			return "", msg
+		}
+		return source, ""
 	}
-	if msg := textStringMalformed(raw); msg != "" {
-		return msg
+	for _, source := range []string{"entity", "block", "storage"} {
+		if _, present := fields[source]; present && textDataSourceFieldMalformed(source, fields) == "" {
+			return source, ""
+		}
 	}
-	return textDataSourceFieldMalformed(string(raw.(nbt.String)), fields)
+	return "", componentCodecRefusal
 }
 
 func textDataSourceFieldMalformed(source string, fields nbt.Compound) string {
@@ -166,12 +175,17 @@ func textDataSourceFieldMalformed(source string, fields nbt.Compound) string {
 	}
 }
 
-// vanilla: ObjectInfos.CODEC
 func textObjectDiagnostic(fields nbt.Compound) (string, bool) {
 	raw, typed := fields["object"]
 	if !typed {
-		for _, kind := range []string{"atlas", "player"} {
-			if msg, _ := textObjectFieldsDiagnostic(kind, fields); msg == "" {
+		for _, candidate := range []struct{ kind, required string }{
+			{"atlas", "sprite"},
+			{"player", "player"},
+		} {
+			if _, present := fields[candidate.required]; !present {
+				continue
+			}
+			if msg, _ := textObjectFieldsDiagnostic(candidate.kind, fields); msg == "" {
 				return "", true
 			}
 		}
@@ -206,7 +220,7 @@ func textObjectFieldsDiagnostic(kind string, fields nbt.Compound) (string, bool)
 
 // vanilla: TranslatableContents.ARG_CODEC
 func (lookup *TagLookup) textContentArgDecodes(tag nbt.Tag) bool {
-	return textNumberMalformed(tag) == "" || textStringMalformed(tag) == "" || lookup.textComponentMalformed(tag) == ""
+	return textNumberMalformed(tag) == "" || textStringMalformed(tag) == "" || lookup.TextComponentMalformed(tag) == ""
 }
 
 // vanilla: ExtraCodecs.UNTRUSTED_URI, Util.parseAndValidateUntrustedUri

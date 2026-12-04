@@ -1,8 +1,6 @@
 package server
 
 import (
-	"maps"
-
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
@@ -136,6 +134,10 @@ func (ent *mobEntity) saveAttributes(tag nbt.CompoundTag) {
 // server does not simulate, which the caller carries through untouched.
 // Missing or unreadable fields keep a fresh spawn's values.
 func mobOfTag(s *Server, w *world.World, compound nbt.Compound) *mobEntity {
+	return loadMobOfTag(s, w, compound, false)
+}
+
+func loadMobOfTag(s *Server, w *world.World, compound nbt.Compound, deferScale bool) *mobEntity {
 	id, _ := nbt.Get[nbt.String](compound, "id")
 	kind := entity.MobTypeOf(string(id))
 	if !entity.KnownMobKind(kind) {
@@ -172,6 +174,9 @@ func mobOfTag(s *Server, w *world.World, compound nbt.Compound) *mobEntity {
 		m.Jockey = entity.JockeyStructureNautilus
 	}
 	delete(compound, entity.StructureNautilusKey)
+	if deferScale {
+		m.DeferLoadedScaleRefresh()
+	}
 	applyMobTag(m, ent, compound)
 	if structure || kind == entity.TypeVillager && !m.Villager.Finalized && nbt.BoolField(compound, "AssignProfessionWhenSpawned") && w != nil {
 		s.finalizeMobSpawn(w, ent, nil, true)
@@ -239,12 +244,14 @@ func applyMobTag(m *entity.Mob, ent *mobEntity, compound nbt.Compound) {
 	}
 	// vanilla: Mob.readAdditionalSaveData
 	ent.readLeash(leashOfTag(compound))
-	ent.saved = maps.Clone(compound)
-	for _, key := range mobEntityTags {
-		delete(ent.saved, key)
-	}
-	for _, key := range entity.MobSavedKeys {
-		delete(ent.saved, key)
+	ent.saved = nil
+	if compound != nil {
+		ent.saved = make(nbt.Compound)
+		for key, v := range compound {
+			if _, dropped := mobDroppedKeys[key]; !dropped {
+				ent.saved[key] = v
+			}
+		}
 	}
 	// vanilla reads the attributes before a phantom's size, so a size the
 	// load changed sets the base over the list's.
@@ -253,6 +260,19 @@ func applyMobTag(m *entity.Mob, ent *mobEntity, compound nbt.Compound) {
 		m.SyncPhantomSize()
 	}
 }
+
+// mobDroppedKeys is the set of keys a loaded mob does not keep in saved: the
+// ones modelled by entity.MobSavedKeys and mobEntityTags.
+var mobDroppedKeys = func() map[string]struct{} {
+	set := make(map[string]struct{}, len(mobEntityTags)+len(entity.MobSavedKeys))
+	for _, key := range mobEntityTags {
+		set[key] = struct{}{}
+	}
+	for _, key := range entity.MobSavedKeys {
+		set[key] = struct{}{}
+	}
+	return set
+}()
 
 // mobEntityTags are the keys mobTag writes beside entity.MobSavedKeys,
 // excluded from what a load keeps for the same reason.

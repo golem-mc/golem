@@ -74,9 +74,6 @@ func (n *rtreeNode) distanceBelow(target *climateTarget, limit int64) int64 {
 	return d
 }
 
-// search returns the leaf nearest the target, a later leaf replacing an
-// earlier one only when strictly nearer, so the first of equals in tree order
-// wins. vanilla: Climate.RTree.SubTree.search
 func (n *rtreeNode) search(target *climateTarget, candidate *rtreeNode) *rtreeNode {
 	if n.children == nil {
 		return n
@@ -85,23 +82,26 @@ func (n *rtreeNode) search(target *climateTarget, candidate *rtreeNode) *rtreeNo
 	if candidate != nil {
 		minDistance = candidate.distance(target)
 	}
-	closest := candidate
+	closest, _ := n.searchSubtree(target, candidate, minDistance, n.distance(target))
+	return closest
+}
+
+func (n *rtreeNode) searchSubtree(target *climateTarget, closest *rtreeNode, minDistance, lowerBound int64) (*rtreeNode, int64) {
 	for _, child := range n.children {
+		if minDistance <= lowerBound {
+			break
+		}
 		childDistance := child.distanceBelow(target, minDistance)
 		if minDistance <= childDistance {
 			continue
 		}
-		leaf := child.search(target, closest)
-		leafDistance := childDistance
-		if child != leaf {
-			leafDistance = leaf.distance(target)
+		if child.children == nil {
+			closest, minDistance = child, childDistance
+		} else {
+			closest, minDistance = child.searchSubtree(target, closest, minDistance, childDistance)
 		}
-		if minDistance <= leafDistance {
-			continue
-		}
-		minDistance, closest = leafDistance, leaf
 	}
-	return closest
+	return closest, minDistance
 }
 
 // newSubTree spans its children's boxes.

@@ -64,7 +64,7 @@ func (e *entitySnapshot) damageNonliving(amount float32, damageType registry.Dam
 		return landed
 	case *minecartEntity:
 		hit := entity.TNTCartHit{DamageType: damageType, OwnerID: causeEntityID(cause),
-			Ignites: damageType.InTag(registry.DamageTypeTagIDIsFire) || damageType.InTag(registry.DamageTypeTagIDIsExplosion)}
+			Ignites: damageIgnitesTNTCart(damageType)}
 		if direct, ok := origin.Direct.(*entitySnapshot); ok {
 			s.arrowsMu.Lock()
 			switch projectile := direct.ref.(type) {
@@ -147,11 +147,10 @@ func (e *entitySnapshot) damageNonliving(amount float32, damageType registry.Dam
 			s.arrowsMu.Unlock()
 			return false
 		}
-		ref.throwable.Dead = true
-		x, y, z := ref.throwable.X, ref.throwable.Y, ref.throwable.Z
+		hit := ref.strikeBullet()
 		s.entityDestroyed(ref.uuid)
 		s.arrowsMu.Unlock()
-		s.bulletStruck(ref.w, ref.throwable.ID, x, y, z)
+		s.bulletStruck(hit)
 		return true
 	}
 	return false

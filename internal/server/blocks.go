@@ -66,20 +66,12 @@ func putBlockUpdate(b *protocol.Buffer, x, y, z int32, state uint16) {
 	b.PutVarInt(int32(state))
 }
 
-// putSectionBlocks writes Update Section Blocks for one section: its position
-// packed into a long, then a VarLong per entry of state and local cell.
 func putSectionBlocks(b *protocol.Buffer, key [3]int32, entries []int64) {
-	b.PutI64(packSectionPos(key[0], key[2], key[1]))
+	b.PutI64(world.PackSectionPos(key[0], key[2], key[1]))
 	b.PutVarInt(int32(len(entries)))
 	for _, entry := range entries {
 		b.PutVarLong(entry)
 	}
-}
-
-// packSectionPos packs section coordinates as X and Z in 22 bits and Y in 20,
-// Y last. vanilla: SectionPos.asLong
-func packSectionPos(x, y, z int32) int64 {
-	return int64(uint64(uint32(x)&0x3FFFFF)<<42 | uint64(uint32(z)&0x3FFFFF)<<20 | uint64(uint32(y)&0xFFFFF))
 }
 
 type sectionBlockGroup struct {

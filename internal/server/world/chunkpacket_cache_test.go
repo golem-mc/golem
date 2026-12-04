@@ -56,6 +56,30 @@ func TestChunkPacketCacheTracksOnlyUpdateTagKinds(t *testing.T) {
 		t.Error("sign edit did not reach the next cached chunk packet")
 	}
 
+	w.SetBlock(3, GroundLevel, 1, registry.BlockDecoratedPot.DefaultState())
+	pot := w.EnsureBlockEntity(3, GroundLevel, 1, KindDecoratedPot)
+	withPot := w.CachedChunkPacket(c)
+	potGen := pot.useGen.Load()
+	pot.UseLiveSlots(func(b *BlockEntity) { _ = b.Slots[0] })
+	if got := pot.useGen.Load(); got != potGen {
+		t.Errorf("read-only UseLiveSlots advanced useGen from %d to %d", potGen, got)
+	}
+	if w.CachedChunkPacket(c) != withPot {
+		t.Error("read-only UseLiveSlots invalidated the cached chunk packet")
+	}
+	stack := protocol.ItemStack{ItemID: int32(registry.ItemDiamond), Count: 1}
+	pot.UseLiveSlots(func(b *BlockEntity) { b.Put(0, stack) })
+	if got := pot.useGen.Load(); got == potGen {
+		t.Error("slot write through UseLiveSlots did not advance useGen")
+	}
+	if got := w.CachedChunkPacket(c); got == withPot || !bytes.Contains(got.Data(), []byte("minecraft:diamond")) {
+		t.Error("slot write through UseLiveSlots did not reach the next cached chunk packet")
+	}
+	pot.UseLiveSlots(func(b *BlockEntity) { b.Put(0, protocol.ItemStack{}) })
+	w.RemoveBlockEntity(3, GroundLevel, 1)
+	w.SetBlock(3, GroundLevel, 1, registry.BlockAir.DefaultState())
+	_ = w.CachedChunkPacket(c)
+
 	w.RemoveBlockEntity(2, GroundLevel, 1)
 	removed := w.CachedChunkPacket(c)
 	if removed == after || !bytes.Equal(removed.Data(), hopperOnly.Data()) {
@@ -138,15 +162,19 @@ func TestChunkPacketCacheInvalidation(t *testing.T) {
 			c.removeCarriedBlockEntity(8, 70, 9)
 			w.mu.Unlock()
 			check("removed carried entity", true)
-			// Model a neighbouring relight publishing a fresh immutable array,
-			// without changing this chunk's blocks or heightmaps.
-			w.mu.Lock()
-			c.blockLight[5] = new([lightArrayLen]byte)
-			c.blockLight[5][0] = 15
-			c.invalidateLightForms()
-			c.lightGen++
-			w.mu.Unlock()
+			w.FlushLighting()
+			relight := func(level byte) {
+				w.mu.Lock()
+				c.blockLight[5] = &[lightArrayLen]byte{level}
+				c.invalidateLightForms()
+				c.lightGen++
+				w.mu.Unlock()
+			}
+			relight(15)
 			check("light only", true)
+			be.Use(func(be *BlockEntity) { be.SignFront.Messages[0] = "Edited during a relight" })
+			relight(14)
+			check("light and update tag", true)
 			// The wire entries sit in a 16-entry stack buffer: cross its end.
 			for i := range int32(15) {
 				x, z := i%8, 10+i/8

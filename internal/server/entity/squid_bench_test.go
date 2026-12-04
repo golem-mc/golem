@@ -64,7 +64,7 @@ func BenchmarkSquidHayLanding(b *testing.B) {
 	w := newTestWorld()
 	w.set(0, 63, 0, defaultState(b, "minecraft:hay_block"))
 	m := NewMob(TypeSquid, 1, 0.5, 64.5, 0.5, 1)
-	tick := &tickView{w: w}
+	tick := &tickView{w: w, events: make([]MobEvent, 0, 2)}
 	b.ReportAllocs()
 	for b.Loop() {
 		m.Y, m.VY, m.FallDistance = 64.5, -1, 10.5

@@ -47,6 +47,27 @@ func BenchmarkUpdateLightSections(b *testing.B) {
 	}
 }
 
+func BenchmarkHighSkySourceScan(b *testing.B) {
+	w := newTestWorld(b, NewFlatGenerator())
+	pos := ChunkPos{0, 0}
+	c, _ := w.Acquire(pos)
+	defer w.Release(pos)
+	w.FlushLighting()
+	if !w.SetBlock(8, 272, 8, torchState) {
+		b.Fatal("could not place torch")
+	}
+
+	ctx := lightCtx{alone: c}
+	var dq, iq lightQueue
+	b.ReportAllocs()
+	for b.Loop() {
+		ctx.updateSkySources(8, 272, 8, &dq, &iq)
+	}
+	if len(dq.entries) != 0 || len(iq.entries) != 0 {
+		b.Fatalf("queued %d decreases and %d increases", len(dq.entries), len(iq.entries))
+	}
+}
+
 func BenchmarkRepeatRelight(b *testing.B) {
 	for _, writes := range []int{4, 520} {
 		b.Run(strconv.Itoa(writes)+"Writes", func(b *testing.B) {
@@ -288,5 +309,34 @@ func BenchmarkSettledLightIncreases(b *testing.B) {
 				b.Fatalf("light changed at (%d,%d)", x, z)
 			}
 		}
+	}
+}
+
+// BenchmarkFlatJoinBorderLight measures newLightJoin for a fresh flat chunk
+// beside a lit glowstone on its border, so block light crosses into it.
+func BenchmarkFlatJoinBorderLight(b *testing.B) {
+	w, err := NewWorld(b.TempDir(), NewFlatGenerator())
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer w.Close()
+	w.Acquire(ChunkPos{X: 0, Z: 0})
+	w.SetBlock(0, 70, 8, registry.BlockStates["minecraft:glowstone"])
+	w.Relight(0, 8)
+	pos := ChunkPos{X: -1, Z: 0}
+	// newLightJoin writes only to overlays, so the prepared chunk is reused.
+	c, _, _ := w.readyChunk(pos)
+	join := func() *lightJoin {
+		w.mu.RLock()
+		defer w.mu.RUnlock()
+		return w.newLightJoin(pos, c)
+	}
+	j := join()
+	if got := j.touched[0].lightGet(&j.over[0].layers[blockLayer], 15, 70, 8); got == 0 {
+		b.Fatal("no block light crossed the border")
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		join()
 	}
 }

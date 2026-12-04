@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/entity"
@@ -19,8 +20,14 @@ import (
 // enable.
 func blockScene(t *testing.T, held string, stone bool, listen func(plugin.Server)) (*server.Server, plugin.Server, *servertest.Client) {
 	t.Helper()
+	return blockSceneWith(t, servertest.SurvivalTestConfig(), held, stone, listen)
+}
+
+// blockSceneWith is blockScene with a caller-chosen config.
+func blockSceneWith(t *testing.T, cfg *config.Config, held string, stone bool, listen func(plugin.Server)) (*server.Server, plugin.Server, *servertest.Client) {
+	t.Helper()
 	var host plugin.Server
-	srv := servertest.NewTestServerWithPlugins(t, servertest.SurvivalTestConfig(), []plugin.Registration{{Name: "blocks", Plugin: &testPlugin{enable: func(s plugin.Server) error {
+	srv := servertest.NewTestServerWithPlugins(t, cfg, []plugin.Registration{{Name: "blocks", Plugin: &testPlugin{enable: func(s plugin.Server) error {
 		host = s
 		listen(s)
 		return nil

@@ -66,6 +66,10 @@ func collectTNTCart(it *minecartEntity, out entity.TNTCartEffects, fx *tntCartEf
 	}
 }
 
+func damageIgnitesTNTCart(damageType registry.DamageType) bool {
+	return damageType.InTag(registry.DamageTypeTagIDIsFire) || damageType.InTag(registry.DamageTypeTagIDIsExplosion)
+}
+
 // tntCartHurt lays a blow on a TNT cart. The cart lock is held.
 func (s *Server) tntCartHurt(it *minecartEntity, damage float64, dropless bool, hit entity.TNTCartHit, fx *tntCartEffects) bool {
 	var out entity.TNTCartEffects

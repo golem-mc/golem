@@ -20,25 +20,26 @@ func BenchmarkLiveColumnHeight(b *testing.B) {
 	w.SetBlock(x, 64, z, registry.BlockStone.DefaultState())
 	w.SetBlock(x, 65, z, registry.BlockOakLeaves.DefaultState())
 	w.SetBlock(x, 66, z, registry.BlockWater.DefaultState())
+	w.SetBlock(x+1, 65, z, registry.BlockOakLeaves.DefaultState())
+	w.SetBlock(x+1, 66, z, registry.BlockWater.DefaultState())
 
-	for _, query := range []struct {
-		name   string
-		height func(int32, int32) int32
-		want   int32
-	}{
-		{"NoLeavesHeight", w.NoLeavesHeight, 66},
-		{"OceanFloorHeight", w.OceanFloorHeight, 65},
-	} {
-		b.Run(query.name, func(b *testing.B) {
-			if got := query.height(x, z); got != query.want {
-				b.Fatalf("height = %d, want %d", got, query.want)
+	run := func(b *testing.B, name string, height func(int32, int32) int32, qx, want int32) {
+		b.Run(name, func(b *testing.B) {
+			if got := height(qx, z); got != want {
+				b.Fatalf("height = %d, want %d", got, want)
 			}
 			b.ReportAllocs()
 			for b.Loop() {
-				query.height(x, z)
+				height(qx, z)
 			}
 		})
 	}
+	run(b, "NoLeavesHeight", w.NoLeavesHeight, x, 66)
+	run(b, "OceanFloorHeight", w.OceanFloorHeight, x, 65)
+
+	w.SetBlock(x, 272, z, registry.BlockStone.DefaultState())
+	run(b, "NoLeavesHeightTallNeighbor", w.NoLeavesHeight, x+1, 66)
+	run(b, "OceanFloorHeightTallNeighbor", w.OceanFloorHeight, x+1, 65)
 }
 
 // BenchmarkEncodeHeightmaps is the three client heightmaps of one flat chunk,

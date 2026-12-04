@@ -103,16 +103,16 @@ func metaPathName(path string) string {
 }
 
 // These shape inputs also refresh the simulation's box when their metadata changes.
-var mobBoxSources = map[string]bool{
-	"m.BabyAge":         true,
-	"m.warden.pose":     true,
-	"m.Goat.jump.posed": true,
-	"m.camel.lastPose":  true,
-	"m.Sleeping":        true,
-	"m.sniffer.state":   true,
-	"m.Size":            true,
-	"m.phantom.size":    true,
-	"m.puffer.state":    true,
+var mobBoxSources = map[string]string{
+	"m.BabyAge":         "",
+	"m.warden.pose":     "",
+	"m.Goat.jump.posed": "",
+	"m.camel.lastPose":  "m.CamelSitting()",
+	"m.Sleeping":        "",
+	"m.sniffer.state":   "",
+	"m.Size":            "",
+	"m.phantom.size":    "",
+	"m.puffer.state":    "",
 }
 
 func generateMobMetaSources(groups []metaGroup) ([]byte, error) {
@@ -195,7 +195,7 @@ func generateMobMetaSources(groups []metaGroup) ([]byte, error) {
 	for bit := range names {
 		all[bit/64] |= 1 << (bit % 64)
 	}
-	emitInvalidate("InvalidateMetadata", all, true)
+	emitInvalidate("InvalidateMetadata", all, false)
 	var ancestors []string
 	masks := map[string][]uint64{}
 	refreshBoxes := map[string]bool{}
@@ -204,6 +204,7 @@ func generateMobMetaSources(groups []metaGroup) ([]byte, error) {
 			continue
 		}
 		parts := strings.Split(s.path, ".")
+		boxKey, refreshBox := mobBoxSources[s.path]
 		for depth := 2; depth < len(parts); depth++ {
 			path := strings.Join(parts[:depth], ".")
 			if masks[path] == nil {
@@ -213,7 +214,7 @@ func generateMobMetaSources(groups []metaGroup) ([]byte, error) {
 			for _, t := range s.targets {
 				masks[path][t.bit/64] |= 1 << (t.bit % 64)
 			}
-			refreshBoxes[path] = refreshBoxes[path] || mobBoxSources[s.path]
+			refreshBoxes[path] = refreshBoxes[path] || refreshBox
 		}
 		name := "SetMetadata" + metaPathName(s.path)
 		fmt.Fprintf(&out, "// %s stores and invalidates; simulation side effects belong to its caller.\nfunc (m *Mob) %s(value %s) {\n", name, name, s.typ)
@@ -222,6 +223,9 @@ func generateMobMetaSources(groups []metaGroup) ([]byte, error) {
 				fmt.Fprintf(&out, "enabled%d := %s\n", i, t.condition)
 			}
 			fmt.Fprintf(&out, "before%d := %s\n", i, t.key)
+		}
+		if boxKey != "" {
+			fmt.Fprintf(&out, "beforeBox := %s\n", boxKey)
 		}
 		fmt.Fprintf(&out, "%s = value\nchanged := false\n", s.path)
 		for i, t := range s.targets {
@@ -232,7 +236,9 @@ func generateMobMetaSources(groups []metaGroup) ([]byte, error) {
 			fmt.Fprintf(&out, "if %sbefore%d != (%s) { m.metadataDirty[%d] |= 1 << %d; changed = true }\n", guard, i, t.key, t.bit/64, t.bit%64)
 		}
 		out.WriteString("if changed { m.metadataRevision++\n")
-		if mobBoxSources[s.path] {
+		if boxKey != "" {
+			fmt.Fprintf(&out, "if beforeBox != %s { m.cacheBoxDimensions() }\n", boxKey)
+		} else if refreshBox {
 			out.WriteString("m.cacheBoxDimensions()\n")
 		}
 		out.WriteString("}\n}\n")

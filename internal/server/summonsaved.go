@@ -51,8 +51,8 @@ func (s *Server) summonSaved(w *world.World, name string, x, y, z float64, tag n
 		if e := s.eyeOfTag(w, compound); e != nil {
 			id, identity, register = e.eye.ID, e.uuid, func() { s.registerEye(e) }
 		}
-	case "minecraft:evoker_fangs":
-		if it := s.summonFangs(w, compound); it != nil {
+	case fangsEntityID:
+		if it := s.fangsOfTag(w, compound); it != nil {
 			id, identity, register = it.fangs.ID, it.uuid, func() { s.registerFangs(it) }
 		}
 	case knotEntityID:
@@ -64,8 +64,9 @@ func (s *Server) summonSaved(w *world.World, name string, x, y, z float64, tag n
 			return 0, uuid.Nil, errNotSimulated
 		}
 		k := &knotEntity{id: s.nextEntity(), uuid: identity, w: w, x: cx, y: cy, z: cz,
-			invulnerable: nbt.BoolField(compound, "Invulnerable"), custom: customNameOfTag(compound),
-			silent: nbt.BoolField(compound, "Silent"), noGravity: nbt.BoolField(compound, "NoGravity")}
+			entityCounters: entityCountersOf(compound),
+			invulnerable:   nbt.BoolField(compound, "Invulnerable"), custom: customNameOfTag(compound),
+			look: entityLookOf(compound)}
 		k.tags.Reset(tagsOfTag(compound))
 		id, register = k.id, func() { s.registerKnot(k) }
 	}
@@ -91,11 +92,9 @@ func (s *Server) summonIdentity(tag nbt.Compound) (identity uuid.UUID, tagged bo
 	return identity, tagged, nil
 }
 
-// summonFangs builds fangs from a compound: the warmup in ticks, the owner
-// and the facing from the rotation's yaw. It returns nil without a position
-// or UUID.
+// fangsOfTag builds fangs from a saved compound, resolving the owner at registration.
 // vanilla: EvokerFangs.readAdditionalSaveData
-func (s *Server) summonFangs(w *world.World, compound nbt.Compound) *fangsEntity {
+func (s *Server) fangsOfTag(w *world.World, compound nbt.Compound) *fangsEntity {
 	x, y, z, ok := entityPositionOfTag(compound)
 	if !ok {
 		return nil
@@ -106,13 +105,11 @@ func (s *Server) summonFangs(w *world.World, compound nbt.Compound) *fangsEntity
 	}
 	yaw, _ := entityRotationOfTag(compound)
 	it := &fangsEntity{
-		fangs: entity.NewEvokerFangs(s.nextEntity(), x, y, z, float64(yaw)*math.Pi/180,
-			intFieldOf(compound, "Warmup"), s.resolveOwner(entityUUIDFieldOf(compound, "Owner"))),
-		w:         w,
-		uuid:      identity,
-		ownerUUID: entityUUIDFieldOf(compound, "Owner"),
+		fangs: entity.NewEvokerFangs(s.nextEntity(), x, y, z, float64(yaw)*math.Pi/180, 0, 0),
+		w:     w,
+		uuid:  identity,
 	}
-	applyFangsTag(it, compound, it.fangs.OwnerID)
+	applyFangsTag(it, compound, 0)
 	return it
 }
 
