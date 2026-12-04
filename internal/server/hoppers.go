@@ -77,8 +77,7 @@ func containerBlockEntity(w *world.World, x, y, z int32) *world.BlockEntity {
 // must not carry them. vanilla: HopperBlockEntity.getContainerAt
 type containerTarget interface {
 	// use runs a move under the target's locks and reports success, a double chest's
-	// right half first. UseLive, not Use: the target was found before locking,
-	// and a container a blast removed since must be left alone.
+	// right half first, skipping a container removed since it was found.
 	use(w *world.World, move containerMove) bool
 	// entity is the target's block entity, nil for the composter (whose level
 	// is the block state); the chained cooldown reads it as the source.
@@ -160,7 +159,7 @@ func applyContainerMove[B inventory.Block](move containerMove, slots B, entity *
 }
 
 func (t singleTarget) use(w *world.World, move containerMove) (moved bool) {
-	t.be.UseLive(func(b *world.BlockEntity) {
+	t.be.UseLiveSlots(func(b *world.BlockEntity) {
 		moved = applyContainerMove(move, containerSlots(b, w), b)
 	})
 	return moved
@@ -174,8 +173,8 @@ func (t *bookshelfTarget) use(w *world.World, move containerMove) (moved bool) {
 }
 
 func (t *pairTarget) use(w *world.World, move containerMove) (moved bool) {
-	t[0].UseLive(func(right *world.BlockEntity) {
-		t[1].UseLive(func(left *world.BlockEntity) {
+	t[0].UseLiveSlots(func(right *world.BlockEntity) {
+		t[1].UseLiveSlots(func(left *world.BlockEntity) {
 			moved = applyContainerMove(move, doubleChestSlots(right, left, w), right)
 		})
 	})
