@@ -2,7 +2,6 @@ package entity
 
 import "github.com/golem-mc/golem/nbt"
 
-// LivingState holds the saved timers, absorption and flight flag shared by living entities.
 type LivingState struct {
 	HurtTime, DeathTime          int
 	FallFlying                   bool
@@ -10,7 +9,6 @@ type LivingState struct {
 	ImpulseContextResetGraceTime int
 }
 
-// SaveTo writes the shared LivingEntity fields; a body's brain writer may replace Brain.
 func (s *LivingState) SaveTo(tag nbt.CompoundTag) {
 	s.SaveWithAttributes(tag, nil)
 }
@@ -29,12 +27,10 @@ func (s *LivingState) SaveWithSleepingPos(tag nbt.CompoundTag, writeAttributes f
 	tag.Set("Brain", brainTag(nil))
 }
 
-// LoadFrom reads the shared LivingEntity fields, defaulting absent timers to zero.
 func (s *LivingState) LoadFrom(tag nbt.Compound) {
 	s.fields(mobCodec{tag: tag, load: true}, nil)
 }
 
-// vanilla: LivingEntity.addAdditionalSaveData, readAdditionalSaveData
 func (s *LivingState) fields(c mobCodec, writeAttributes func()) {
 	c.short("HurtTime", &s.HurtTime)
 	c.short("DeathTime", &s.DeathTime)
@@ -59,8 +55,6 @@ func (c *mobCodec) short(key string, v *int) {
 	}
 }
 
-// TickTimers advances the living countdowns even for a body without AI or a dying body.
-// vanilla: LivingEntity.baseTick, tick
 func (s *LivingState) TickTimers() {
 	if s.HurtTime > 0 {
 		s.HurtTime--

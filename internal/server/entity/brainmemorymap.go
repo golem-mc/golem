@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// MemoryMapOrder fixes module identity hashes and the immutable-map iteration salt.
-// Contexts are immutable and may be shared by mobs in independent simulations.
 type MemoryMapOrder struct {
 	hashes map[string]uint32
 	salt   uint32
@@ -22,7 +20,6 @@ var (
 	defaultMemoryMapOrder = &MemoryMapOrder{salt: rand.Uint32()}
 )
 
-// NewMemoryMapOrder copies explicit module hashes; unspecified modules use process identities.
 func NewMemoryMapOrder(hashes map[string]uint32, salt uint32) *MemoryMapOrder {
 	order := &MemoryMapOrder{hashes: make(map[string]uint32, len(hashes)), salt: salt}
 	for name, hash := range hashes {
@@ -101,9 +98,6 @@ func (m *Mob) loadMemoryMap(tag nbt.Tag) *memoryMap {
 	return b
 }
 
-// packed walks Map.copyOf's MapN table, stepping before examining the first slot.
-// Module names provide equality only; their string hashes never order this table.
-// vanilla: ImmutableCollections.MapN, MapNIterator
 func (b *memoryMap) packed() iter.Seq2[string, nbt.Tag] {
 	return func(yield func(string, nbt.Tag) bool) {
 		if b == nil {

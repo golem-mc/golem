@@ -11,11 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The enderman's carried block: it takes a holdable block from beside it and
-// sets it down again, while mob_griefing allows it.
-// vanilla: EnderMan.EndermanTakeBlockGoal, EnderMan.EndermanLeaveBlockGoal
-
-// CarriedBlock is EnderMan.getCarriedBlock, the block state or 0 for none.
 func (m *Mob) CarriedBlock() uint16 {
 	if m.Type != TypeEnderman {
 		return 0
@@ -23,15 +18,12 @@ func (m *Mob) CarriedBlock() uint16 {
 	return m.enderman.carried
 }
 
-// SetCarriedBlock is EnderMan.setCarriedBlock.
 func (m *Mob) SetCarriedBlock(state uint16) {
 	if m.Type == TypeEnderman {
 		m.SetMetadataEndermanCarried(state)
 	}
 }
 
-// outlineBlocks reports whether the cell holds a block with an outline shape
-// a clip with Fluid.NONE meets: anything but air and a bare fluid.
 func outlineBlocks(w World, x, y, z int32) bool {
 	if w.IsAirAt(x, y, z) {
 		return false
@@ -43,9 +35,6 @@ func outlineBlocks(w World, x, y, z int32) bool {
 	return true
 }
 
-// takeReachable is EndermanTakeBlockGoal's clip: the horizontal ray between
-// the cell centres meets no block before the target. Any block in the way
-// counts whole, where vanilla's clip meets only its outline.
 func takeReachable(w World, fromX, fromZ, x, y, z int32) bool {
 	ox, oz := float64(fromX)+0.5, float64(fromZ)+0.5
 	dx, dz := float64(x)+0.5-ox, float64(z)+0.5-oz
@@ -80,7 +69,6 @@ func (g *endermanTakeBlockGoal) CanStart(t *tickView) bool {
 
 func (g *endermanTakeBlockGoal) Start(*tickView) {}
 
-// ShouldContinue re-rolls the start, as Goal.canContinueToUse defaults to.
 func (g *endermanTakeBlockGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 
 func (g *endermanTakeBlockGoal) Tick(t *tickView) {
@@ -117,7 +105,6 @@ func (g *endermanLeaveBlockGoal) CanStart(t *tickView) bool {
 
 func (g *endermanLeaveBlockGoal) Start(*tickView) {}
 
-// ShouldContinue re-rolls the start, as Goal.canContinueToUse defaults to.
 func (g *endermanLeaveBlockGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 
 func (g *endermanLeaveBlockGoal) Tick(t *tickView) {
@@ -133,9 +120,6 @@ func (g *endermanLeaveBlockGoal) Tick(t *tickView) {
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobPlacedBlock, X: float64(x), Y: float64(y), Z: float64(z), BlockState: carried})
 }
 
-// canPlace is EndermanLeaveBlockGoal.canPlaceBlock: air over a full
-// non-bedrock block, a block that survives there, and no entity in the cell
-// (only the tick's players and mobs count).
 func (g *endermanLeaveBlockGoal) canPlace(t *tickView, x, y, z int32, carried uint16) bool {
 	w := t.w
 	below := w.BlockAt(x, y-1, z)
@@ -165,9 +149,6 @@ func (g *endermanLeaveBlockGoal) canPlace(t *tickView, x, y, z int32, carried ui
 func (g *endermanLeaveBlockGoal) Stop(*tickView)          {}
 func (g *endermanLeaveBlockGoal) RequiresEveryTick() bool { return false }
 
-// carriedDrops is EnderMan.dropCustomDeathLoot: the loot of the carried
-// block, rolled in level as if mined with a silk touch diamond axe.
-// vanilla: VanillaEnchantmentProviders.ENDERMAN_LOOT_DROP
 func (m *Mob) carriedDrops(level rules.LootLevel) []protocol.ItemStack {
 	state := m.CarriedBlock()
 	if state == 0 {
@@ -184,49 +165,24 @@ func (m *Mob) carriedDrops(level rules.LootLevel) []protocol.ItemStack {
 	return rules.RollLoot(rules.BlockLootTable(registry.BlockOf(state)), &ctx, m.lootRand)
 }
 
-// mobTargetGoal is NearestAttackableTargetGoal<victim>(mustSee): about every
-// ten ticks the nearest visible victim-type mob in follow range becomes the
-// target. The search box is the follow range on all three axes.
-// vanilla: NearestAttackableTargetGoal.getTargetSearchArea
 type mobTargetGoal struct {
-	m      *Mob
-	victim MobType
-	// victimOnly says matches admits only victim, so the scan is skipped while
-	// the herd holds none.
-	victimOnly bool
-	priority   int
-	unseen     int
-	// matches replaces the victim type test; unsighted keeps a found target
-	// without sight (mustSee false); finding one always needs sight;
-	// wildOnly is NonTameRandomTargetGoal's gate.
-	matches func(o *Mob) bool
-	// kinds lists every type matches admits, or the accepted types when matches
-	// is nil. A nil list leaves the scan unrestricted by the herd's kinds.
-	kinds     []MobType
-	unsighted bool
-	wildOnly  bool
-	// fromPrey scans the tick's prey rather than the herd; matches must
-	// accept only types isPrey admits.
-	fromPrey bool
-	// players adds the huntable players to the candidates, ranked with the
-	// mobs (NearestAttackableTargetGoal<LivingEntity>).
-	players bool
-	// interval replaces nearestScanInterval where non-zero.
-	interval int
-	// gate refuses the scan while it answers false; eager skips the scan
-	// interval's roll (randomInterval 0).
-	gate  func() bool
-	eager bool
-	// memory replaces unseenMemoryTicks where nonzero.
-	memory int
-	// area limits the scan's candidates, as getTargetSearchArea does; the hunt
-	// itself is not re-asked. nil for the follow-range box.
-	area func(o *Mob) bool
-	// started runs when the goal starts, nil for nothing.
-	started func()
-	// followShare scales the follow range the scan and the hunt hold to, 1 when
-	// zero.
-	// vanilla: NearestAttackableTargetGoal.getFollowDistance
+	m           *Mob
+	victim      MobType
+	victimOnly  bool
+	priority    int
+	unseen      int
+	matches     func(o *Mob) bool
+	kinds       []MobType
+	unsighted   bool
+	wildOnly    bool
+	fromPrey    bool
+	players     bool
+	interval    int
+	gate        func() bool
+	eager       bool
+	memory      int
+	area        func(o *Mob) bool
+	started     func()
 	followShare float64
 }
 
@@ -240,7 +196,6 @@ func mobKindsMatching(matches func(MobType) bool) []MobType {
 	return kinds
 }
 
-// follow is the follow range the goal scans and holds its target within.
 func (g *mobTargetGoal) follow() float64 {
 	if g.followShare != 0 {
 		return g.m.followRange() * g.followShare
@@ -248,7 +203,6 @@ func (g *mobTargetGoal) follow() float64 {
 	return g.m.followRange()
 }
 
-// wants reports whether o is a mob this goal hunts.
 func (g *mobTargetGoal) wants(o *Mob) bool {
 	if g.matches != nil {
 		return g.matches(o)
@@ -290,8 +244,6 @@ func (g *mobTargetGoal) CanStart(t *tickView) bool {
 		cands = nil
 	}
 	for _, o := range cands {
-		// The range test is a field read, so it goes first: most of t.others is
-		// far from a zombie's three scans.
 		if Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z) > follow2 || o == m || m.alliedToMob(o) || !g.wants(o) || !o.Alive() || o.Invulnerable || g.area != nil && !g.area(o) {
 			continue
 		}
@@ -303,7 +255,6 @@ func (g *mobTargetGoal) CanStart(t *tickView) bool {
 		}
 	}
 	if g.players {
-		// A tie goes to the mob.
 		if p := m.nearestHuntable(t, nil, true); p != nil &&
 			Dist2(p.X, p.Y, p.Z, m.X, m.Y+m.eyeHeight(), m.Z) < best {
 			m.SetMetadataTargetID(p.EntityID)
@@ -317,12 +268,8 @@ func (g *mobTargetGoal) CanStart(t *tickView) bool {
 	return true
 }
 
-// visible reports whether o is within the follow range scaled by its
-// visibility percent (invisible or armourless-headed targets are seen late).
-// vanilla: TargetingConditions.test
 func (g *mobTargetGoal) visible(o *Mob) bool {
 	percent := 1.0
-	// Only an invisible or equipped target scales the range; skip copying Worn otherwise.
 	if o.hasEffect(mobEffectInvisibility) || o.wearsAny() {
 		percent = visibilityPercent(g.m, &Player{Invisible: o.hasEffect(mobEffectInvisibility), Worn: o.Worn})
 	}
@@ -330,7 +277,6 @@ func (g *mobTargetGoal) visible(o *Mob) bool {
 	return Dist2(g.m.X, g.m.Y, g.m.Z, o.X, o.Y, o.Z) <= r*r
 }
 
-// sees is the line of sight from the hunter's eyes to the victim's.
 func (g *mobTargetGoal) sees(w World, o *Mob) bool {
 	return rayClear(w, g.m.X, g.m.Y+g.m.eyeHeight(), g.m.Z, o.X, o.Y+o.eyeHeight(), o.Z)
 }
@@ -342,8 +288,6 @@ func (g *mobTargetGoal) Start(*tickView) {
 	}
 }
 
-// ShouldContinue is TargetGoal.canContinueToUse: the target alive, inside the
-// follow range, and not out of sight for more than sixty ticks.
 func (g *mobTargetGoal) ShouldContinue(t *tickView) bool {
 	o := t.mobByID(g.m.TargetID)
 	if o == nil && g.players {
@@ -359,8 +303,6 @@ func (g *mobTargetGoal) ShouldContinue(t *tickView) bool {
 	return g.inSight(g.unsighted || g.sees(t.w, o))
 }
 
-// keepsPlayer is ShouldContinue for a player target.
-// vanilla: TargetGoal.canContinueToUse
 func (g *mobTargetGoal) keepsPlayer(t *tickView) bool {
 	p := g.m.targetIn(t)
 	if p == nil || g.m.alliedTo(p) || g.m.distanceToPlayer(p) > g.follow() {
@@ -369,8 +311,6 @@ func (g *mobTargetGoal) keepsPlayer(t *tickView) bool {
 	return g.inSight(g.unsighted || g.m.seesTarget(t.w, p))
 }
 
-// inSight counts the target's time out of sight and reports whether the
-// unseen memory still holds it.
 func (g *mobTargetGoal) inSight(seen bool) bool {
 	if seen {
 		g.unseen = 0
@@ -389,7 +329,6 @@ func (g *mobTargetGoal) Stop(*tickView) {
 
 func (g *mobTargetGoal) RequiresEveryTick() bool { return false }
 
-// wearsAny reports whether any armour slot holds an item.
 func (m *Mob) wearsAny() bool {
 	for i := range m.Worn {
 		if !m.Worn[i].Empty() {

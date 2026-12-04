@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: DolphinJumpGoal
 type dolphinJumpGoal struct {
 	m        *Mob
 	breached bool
@@ -62,7 +61,6 @@ func (g *dolphinJumpGoal) Tick(t *tickView) {
 	}
 }
 
-// vanilla: Direction.fromYRot
 func dolphinDirection(yaw float64) (int32, int32) {
 	switch int(math.Floor(yaw/90+0.5)) & 3 {
 	case 0:

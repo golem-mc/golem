@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// vanilla: DragonSittingScanningPhase, DragonSittingAttackingPhase, DragonSittingFlamingPhase
 func (m *Mob) dragonSittingTick(w World, players []Player, out []MobEvent) []MobEvent {
 	d := m.dragon
 	switch d.phase {

@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// EnvironmentStep advances the environment even when travel is disabled.
-// vanilla: Entity.baseTick, LivingEntity.baseTick, tickEffects, aiStep
 func (m *Mannequin) EnvironmentStep(w World, from player.Position, hurt func(float64, registry.DamageType), splash func(x, y, z int32)) (drowned, extinguished bool) {
 	m.Age++
 	if m.Dead || m.Dying() {
@@ -22,7 +20,6 @@ func (m *Mannequin) EnvironmentStep(w World, from player.Position, hurt func(flo
 	hw := width / 2
 	rel := AABB{-hw, 0, -hw, hw, height, hw}
 	box := rel.moved(m.X, m.Y, m.Z)
-	// Step already read the fluids for a travelling body.
 	if m.Immovable {
 		updateFluid(w, box, m.X, m.Y+height*0.85, m.Z, true, &m.water, &m.lava)
 	}
@@ -75,7 +72,6 @@ func (m *Mannequin) EnvironmentStep(w World, from player.Position, hurt func(flo
 	livingWitherRoseContact(w, box, &scan, m.InvulnerableTo, func(in effect.Instance) {
 		m.AddEffect(in)
 	})
-	// vanilla: Entity.makeStuckInBlock clears a fall after the move's landing check.
 	m.stuck = stuckFactor{}
 	if scan.touches(w, box, contactStuck) {
 		m.stuck = stuckIn(w, box, m.X, m.Y, m.Z, true, m.HasEffect(effectWeaving), false, false)
@@ -91,14 +87,10 @@ func (m *Mannequin) EnvironmentStep(w World, from player.Position, hurt func(flo
 	return
 }
 
-// IgniteForTicks applies the body's burning-time multiplier and clears frost.
-// vanilla: LivingEntity.igniteForTicks
 func (m *Mannequin) IgniteForTicks(ticks int) {
 	m.IgniteForTicksBy(ticks, CombustSource{})
 }
 
-// IgniteForTicksBy is IgniteForTicks with the block or entity that caused it.
-// vanilla: LivingEntity.igniteForTicks
 func (m *Mannequin) IgniteForTicksBy(ticks int, src CombustSource) {
 	ticks = rules.ScaledIgniteTicks(ticks, m.Attributes.Value(registry.AttributeBurningTime))
 	if ticks > m.FireTicks && m.Combust != nil {
@@ -110,17 +102,14 @@ func (m *Mannequin) IgniteForTicksBy(ticks int, src CombustSource) {
 	m.TicksFrozen = 0
 }
 
-// HealthCap includes health boost's attribute modifier.
 func (m *Mannequin) HealthCap() float64 { return rules.MaxHealthOf(&m.effects, m.Attributes) }
 
-// Heal restores health up to the effect-adjusted cap.
 func (m *Mannequin) Heal(amount float64) {
 	if !m.Dying() {
 		m.SetHealth(math.Min(m.HealthCap(), m.Health+amount))
 	}
 }
 
-// RefusesEffectDamage is LivingEntity.hurtServer's fire-resistance gate.
 func (m *Mannequin) RefusesEffectDamage(typ registry.DamageType) bool {
 	_, resistant := m.effects.Amplifier(registry.MobEffectFireResistance)
 	return resistant && typ.InTag(registry.DamageTypeTagIDIsFire)

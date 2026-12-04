@@ -8,65 +8,43 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The bee's hive and flower numbers.
-// vanilla: Bee, Bee.BeePollinateGoal
 const (
-	// beeFarAway is the distance in blocks past which a hive is forgotten.
-	beeFarAway = 48
-	// beeEnterRange is how close to the hive's centre a bee goes in.
+	beeFarAway    = 48
 	beeEnterRange = 2.0
 	// beeTiredAfter is the ticks without nectar after which a bee goes home.
-	beeTiredAfter = 3600
-	// beeLocateRange is the radius of the hive search.
+	beeTiredAfter  = 3600
 	beeLocateRange = 20
 	// beeLocateCooldown is the pause after a hive search or a dropped hive.
 	beeLocateCooldown = 200
 	// beeMaxTravel is the ticks a bee flies to its hive before dropping it.
-	beeMaxTravel = 2400
-	// beeMaxCrops is the crops one pollination grows.
-	beeMaxCrops = 10
-	// beePollinateTicks is the time over a flower that earns nectar.
+	beeMaxTravel      = 2400
+	beeMaxCrops       = 10
 	beePollinateTicks = 400
 	// beePollinateGiveUp is the ticks after which a flower is dropped.
-	beePollinateGiveUp = 600
-	// beeFlowerRadius is the Manhattan radius of the flower search.
-	beeFlowerRadius = 5
-	// beeKnownFlowerAfter is the ticks without nectar before a bee goes back
-	// to the flower it remembers.
-	beeKnownFlowerAfter = 600
-	// beePollinateSoundGap is the ticks of pollination between two buzzes.
+	beePollinateGiveUp   = 600
+	beeFlowerRadius      = 5
+	beeKnownFlowerAfter  = 600
 	beePollinateSoundGap = 60
-	// beeHoverPace is the speed factor while hovering over a flower.
-	beeHoverPace = 0.35
-	// beeHoverHeight lifts the hover point above the flower's cell floor.
-	beeHoverHeight = float64(float32(0.6))
-	// beeHoverJitter is the width of the hover point's shifts.
-	beeHoverJitter = float64(float32(0.33333334))
+	beeHoverPace         = 0.35
+	beeHoverHeight       = float64(float32(0.6))
+	beeHoverJitter       = float64(float32(0.33333334))
 )
 
-// beeMemory is the hive and flower a bee remembers and its countdowns.
 type beeMemory struct {
-	hive, flower       [3]int32
-	hasHive, hasFlower bool
-	blacklist          [][3]int32
-	// stayOut keeps the bee out of any hive; hiveCooldown and flowerCooldown
-	// pace the searches.
+	hive, flower                          [3]int32
+	hasHive, hasFlower                    bool
+	blacklist                             [][3]int32
 	stayOut, hiveCooldown, flowerCooldown int
-	// noNectar counts the ticks since the bee last had nectar or left a hive.
-	noNectar int
-	crops    int
-	// pollinating is set while the pollinate goal runs.
-	pollinating bool
+	noNectar                              int
+	crops                                 int
+	pollinating                           bool
 }
 
-// BeeMemory is what a bee keeps of its hive, its flower and its errands
-// between saves. Hive and Flower are nil when it knows none.
 type BeeMemory struct {
 	Hive, Flower                  *[3]int32
 	StayOut, NoNectar, CropsGrown int
 }
 
-// BeeMemory reads the saved form of the bee's memory.
 func (m *Mob) BeeMemory() BeeMemory {
 	b := &m.bee.mem
 	out := BeeMemory{StayOut: b.stayOut, NoNectar: b.noNectar, CropsGrown: b.crops}
@@ -81,7 +59,6 @@ func (m *Mob) BeeMemory() BeeMemory {
 	return out
 }
 
-// SetBeeMemory restores the saved memory.
 func (m *Mob) SetBeeMemory(in BeeMemory) {
 	b := &m.bee.mem
 	b.stayOut, b.noNectar, b.crops = in.StayOut, in.NoNectar, in.CropsGrown
@@ -94,25 +71,18 @@ func (m *Mob) SetBeeMemory(in BeeMemory) {
 	}
 }
 
-// SetBeeHive points the bee at a hive, the one a hive released it from.
-// vanilla: Bee.setHivePos
 func (m *Mob) SetBeeHive(x, y, z int32) {
 	m.bee.mem.hive, m.bee.mem.hasHive = [3]int32{x, y, z}, true
 }
 
-// SetBeeStayOut keeps the bee out of hives for the ticks given.
-// vanilla: Bee.setStayOutOfHiveCountdown
 func (m *Mob) SetBeeStayOut(ticks int) { m.bee.mem.stayOut = ticks }
 
-// beeCloserThan is Vec3i.closerThan against the bee's cell: strictly inside d.
-// vanilla: Vec3i.closerThan
 func (m *Mob) beeCloserThan(p [3]int32, d float64) bool {
 	c := cellAt(m.X, m.Y, m.Z)
 	dx, dy, dz := float64(c.X-p[0]), float64(c.Y-p[1]), float64(c.Z-p[2])
 	return dx*dx+dy*dy+dz*dz < d*d
 }
 
-// beeHiveValid is Bee.getBeehiveBlockEntity != null.
 func (m *Mob) beeHiveValid(w World) bool {
 	b := &m.bee.mem
 	if !b.hasHive || !m.beeCloserThan(b.hive, beeFarAway) {
@@ -122,7 +92,6 @@ func (m *Mob) beeHiveValid(w World) bool {
 	return ok
 }
 
-// beeHiveNearFire is BeehiveBlockEntity.isFireNearby for the bee's hive.
 func (m *Mob) beeHiveNearFire(w World) bool {
 	if !m.beeHiveValid(w) {
 		return false
@@ -131,7 +100,6 @@ func (m *Mob) beeHiveNearFire(w World) bool {
 	return rules.HiveFireNearby(w, h[0], h[1], h[2])
 }
 
-// beeWantsHive is Bee.wantsToEnterHive.
 func (m *Mob) beeWantsHive(w World) bool {
 	b := &m.bee
 	if b.mem.stayOut > 0 || b.mem.pollinating || b.stung || m.TargetID != 0 {
@@ -146,19 +114,16 @@ func (m *Mob) beeWantsHive(w World) bool {
 	return !m.beeHiveNearFire(w)
 }
 
-// dropHive is Bee.dropHive.
 func (m *Mob) dropHive() {
 	m.bee.mem.hasHive = false
 	m.bee.mem.hiveCooldown = beeLocateCooldown
 }
 
-// dropFlower is Bee.dropFlower.
 func (m *Mob) dropFlower() {
 	m.bee.mem.hasFlower = false
 	m.bee.mem.flowerCooldown = 20 + m.Rand.Intn(41)
 }
 
-// setNectar is Bee.setHasNectar.
 func (m *Mob) setNectar(v bool) {
 	if v {
 		m.bee.mem.noNectar = 0
@@ -166,9 +131,6 @@ func (m *Mob) setNectar(v bool) {
 	m.SetMetadataBeeNectar(v)
 }
 
-// beeAIStep is the part of Bee.aiStep that runs with NoAI too: the hive and
-// flower cooldowns and the every-20-ticks hive validity drop.
-// vanilla: Bee.aiStep
 func (m *Mob) beeAIStep(t *tickView) {
 	b := &m.bee.mem
 	b.stayOut = max(0, b.stayOut-1)
@@ -179,15 +141,11 @@ func (m *Mob) beeAIStep(t *tickView) {
 	}
 }
 
-// beeMemoryStep is the AI-gated part of the bee's memory: counting ticks
-// without nectar and dropping an invalid remembered flower.
-// vanilla: Bee.customServerAiStep, Bee.ValidateFlowerGoal
 func (m *Mob) beeMemoryStep(t *tickView) {
 	b := &m.bee.mem
 	if !m.bee.nectar {
 		b.noNectar++
 	}
-	// vanilla: ValidateFlowerGoal is a BaseBeeGoal, so anger skips it.
 	if m.Age%20 != 0 || m.Angry() {
 		return
 	}
@@ -196,7 +154,6 @@ func (m *Mob) beeMemoryStep(t *tickView) {
 	}
 }
 
-// beeEnterHiveGoal is BeeEnterHiveGoal.
 type beeEnterHiveGoal struct{ m *Mob }
 
 func (g *beeEnterHiveGoal) Priority() int    { return 1 }
@@ -233,7 +190,6 @@ func (g *beeEnterHiveGoal) Tick(*tickView)          {}
 func (g *beeEnterHiveGoal) Stop(*tickView)          {}
 func (g *beeEnterHiveGoal) RequiresEveryTick() bool { return false }
 
-// beeLocateHiveGoal is BeeLocateHiveGoal.
 type beeLocateHiveGoal struct{ m *Mob }
 
 func (g *beeLocateHiveGoal) Priority() int    { return 5 }
@@ -280,12 +236,6 @@ func (g *beeLocateHiveGoal) Tick(*tickView)          {}
 func (g *beeLocateHiveGoal) Stop(*tickView)          {}
 func (g *beeLocateHiveGoal) RequiresEveryTick() bool { return false }
 
-// beeFlyTowards starts a flight to the cell given. A hive within 16 blocks is
-// pathed to directly, with a tenfold node budget, and reports whether the path
-// ends beside it. Otherwise, and for a flower, the flight is a leg of up to 12
-// blocks toward it, pathed on half the budget, and reports false when no leg
-// is free.
-// vanilla: Bee.BeeGoToHiveGoal.pathfindDirectlyTowards, Bee.pathfindRandomlyTowards
 func (m *Mob) beeFlyTowards(t *tickView, p [3]int32, direct bool) bool {
 	hx, hy, hz := float64(p[0])+0.5, float64(p[1])+0.5, float64(p[2])+0.5
 	if direct && m.beeCloserThan(p, 16) {
@@ -309,7 +259,6 @@ func (m *Mob) beeFlyTowards(t *tickView, p [3]int32, direct bool) bool {
 	return false
 }
 
-// beeGoToHiveGoal is BeeGoToHiveGoal.
 type beeGoToHiveGoal struct {
 	m          *Mob
 	travelling int
@@ -362,8 +311,6 @@ func (g *beeGoToHiveGoal) drop() {
 	g.m.dropHive()
 }
 
-// beeGoToKnownFlowerGoal is BeeGoToKnownFlowerGoal: a bee 600 ticks without
-// nectar flies to its remembered flower unless home-restricted.
 type beeGoToKnownFlowerGoal struct {
 	m          *Mob
 	travelling int
@@ -404,7 +351,6 @@ func (g *beeGoToKnownFlowerGoal) Tick(t *tickView) {
 	}
 }
 
-// beePollinateGoal is BeePollinateGoal.
 type beePollinateGoal struct {
 	m                *Mob
 	successful, tick int
@@ -421,7 +367,6 @@ func (g *beePollinateGoal) CanStart(t *tickView) bool {
 	if b.flowerCooldown > 0 || m.bee.nectar || t.w.IsRaining() {
 		return false
 	}
-	// vanilla: BlockPos.withinManhattan visits the nearest cells first
 	here := cellAt(m.X, m.Y, m.Z)
 	best, bestDist := Waypoint{}, beeFlowerRadius+1
 	for dx := int32(-beeFlowerRadius); dx <= beeFlowerRadius; dx++ {
@@ -441,7 +386,6 @@ func (g *beePollinateGoal) CanStart(t *tickView) bool {
 	if bestDist <= beeFlowerRadius {
 		b.flower, b.hasFlower = [3]int32{best.X, best.Y, best.Z}, true
 		m.seekToFly(float64(best.X)+0.5, float64(best.Y)+0.5, float64(best.Z)+0.5, 1.2)
-		// vanilla: BaseBeeGoal.canUse tests anger after canBeeUse's side effects
 		return !m.Angry()
 	}
 	b.flowerCooldown = 20 + m.Rand.Intn(41)
@@ -523,11 +467,8 @@ func (g *beePollinateGoal) offset() float64 {
 	return (float64(g.m.Rand.Float32())*2 - 1) * beeHoverJitter
 }
 
-// beeGrowChance is the one-in-N roll a grow-crop tick grows on, before the
-// goal's tick delay halves it. vanilla: BeeGrowCropGoal.GROW_CHANCE
 const beeGrowChance = 30
 
-// beeGrowCropGoal is BeeGrowCropGoal.
 type beeGrowCropGoal struct{ m *Mob }
 
 func (g *beeGrowCropGoal) Priority() int    { return 7 }
@@ -546,7 +487,6 @@ func (g *beeGrowCropGoal) Stop(*tickView)                  {}
 func (g *beeGrowCropGoal) RequiresEveryTick() bool         { return false }
 
 func (g *beeGrowCropGoal) Tick(t *tickView) {
-	// vanilla: adjustedTickDelay, halved for a goal ticked every other tick
 	if g.m.Rand.Intn(reducedTickDelay(beeGrowChance)) != 0 {
 		return
 	}

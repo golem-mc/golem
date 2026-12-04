@@ -11,11 +11,10 @@ import (
 	"github.com/google/uuid"
 )
 
-// TypeEnderDragon is the multipart End boss.
 const TypeEnderDragon = registry.EntityTypeEnderDragon
 
 var dragonKind = &kind{name: "Ender Dragon", width: 16, height: 8, maxHealth: 200, speed: 0.7, cameraDistance: 16, fireImmune: true,
-	volume: 5.0, // vanilla: EnderDragon.getSoundVolume
+	volume: 5.0,
 	sounds: MobSounds{Ambient: registry.SoundEntityEnderDragonAmbient, Hurt: registry.SoundEntityEnderDragonHurt, Death: registry.SoundEntityGenericDeath}}
 
 type dragonState struct {
@@ -37,23 +36,17 @@ type dragonState struct {
 	crystal                          int32
 	crystals                         int
 	inWall                           bool
-	// headAimed says the next hurt lands on the head or neck, which take a blow whole. vanilla: EnderDragon.hurt
-	headAimed bool
+	headAimed                        bool
 }
 
-// newDragonState is a fresh dragon's state, which starts hovering.
-// vanilla: EnderDragonPhaseManager.<init>
 func newDragonState() *dragonState {
 	d := &dragonState{phase: DragonHovering}
-	// Parts stay where they were constructed, at the origin, until the first
-	// tickPart; a NoAI dragon never ticks them.
 	for i, size := range [8][2]float64{{1, 1}, {3, 3}, {5, 3}, {2, 2}, {2, 2}, {2, 2}, {4, 2}, {4, 2}} {
 		d.parts[i] = world.Box{MinX: -size[0] / 2, MaxX: size[0] / 2, MaxY: size[1], MinZ: -size[0] / 2, MaxZ: size[0] / 2}
 	}
 	return d
 }
 
-// DragonPhase is the synched phase id, HOVERING (10) for a fresh dragon.
 func (m *Mob) DragonPhase() int {
 	if m.dragon == nil {
 		return DragonHovering
@@ -88,15 +81,12 @@ func (m *Mob) dragonFields(out nbt.CompoundTag, load bool) {
 	}
 }
 
-// DragonHead, DragonNeck and DragonBody are the part indexes a hurt tells
-// apart: the head and neck take a blow whole, every other part as the body does.
 const (
 	DragonHead = 0
 	DragonNeck = 1
 	DragonBody = 2
 )
 
-// Phase ids follow EnderDragonPhase's registration order.
 const (
 	DragonHolding = iota
 	DragonStrafe
@@ -111,7 +101,6 @@ const (
 	DragonHovering
 )
 
-// DragonSitting reports AbstractDragonSittingPhase.isSitting.
 func (m *Mob) DragonSitting() bool {
 	return m.dragon != nil && m.dragon.phase >= DragonSittingFlaming && m.dragon.phase <= DragonSittingAttacking
 }
@@ -121,7 +110,6 @@ func (m *Mob) DragonDying() bool {
 	return m.dragon != nil && m.dragon.phase == dragonDying
 }
 
-// SetDragonPhase begins a phase, optionally targeting a living entity id.
 func (m *Mob) SetDragonPhase(phase int, target int32) {
 	if m.dragon == nil {
 		m.dragon = newDragonState()
@@ -148,7 +136,6 @@ func (m *Mob) SetDragonPhase(phase int, target int32) {
 	}
 }
 
-// dragonIsSitting reports DragonPhaseInstance.isSitting, which hovering also answers.
 func (m *Mob) dragonIsSitting() bool {
 	return m.DragonSitting() || m.dragon != nil && m.dragon.phase == DragonHovering
 }
@@ -164,16 +151,12 @@ func (m *Mob) dragonSittingDamage(before float64) {
 	}
 }
 
-// AimDragonPart names the part the hurts that follow land on, until it is
-// aimed again. A body that is no dragon ignores it.
 func (m *Mob) AimDragonPart(part int) {
 	if m.dragon != nil {
 		m.dragon.headAimed = part == DragonHead || part == DragonNeck
 	}
 }
 
-// DragonPartDamage is the damage a hit of amount deals to the aimed part:
-// whole on the head and neck, softened elsewhere. vanilla: EnderDragon.hurt
 func (m *Mob) DragonPartDamage(amount float64) float64 {
 	if m.dragon.headAimed {
 		return amount
@@ -181,8 +164,6 @@ func (m *Mob) DragonPartDamage(amount float64) float64 {
 	return amount/4 + math.Min(amount, 1)
 }
 
-// dragonHurt reduces the part's damage before the living hurt window.
-// vanilla: EnderDragon.hurt, reallyHurt
 func (m *Mob) dragonHurt(amount float64, damageType registry.DamageType, byPlayer bool) float64 {
 	if m.dragon.phase == dragonDying {
 		return 0
@@ -194,7 +175,6 @@ func (m *Mob) dragonHurt(amount float64, damageType registry.DamageType, byPlaye
 	return amount
 }
 
-// DragonPartBox returns a part's box as last positioned by the dragon's tick; clients address parts as parent id + 1..8.
 func (m *Mob) DragonPartBox(part int) world.Box {
 	if m.dragon == nil {
 		m.dragon = newDragonState()
@@ -203,9 +183,6 @@ func (m *Mob) DragonPartBox(part int) world.Box {
 	return m.dragon.parts[part]
 }
 
-// DragonCrystals checks the last healing crystal before occasionally choosing
-// the nearest crystal in the dragon's box inflated by 32.
-// vanilla: EnderDragon.checkCrystals
 func (m *Mob) DragonCrystals(crystals []EndCrystal) {
 	if m.dragon == nil {
 		m.dragon = newDragonState()
@@ -240,9 +217,6 @@ func (m *Mob) DragonCrystals(crystals []EndCrystal) {
 	}
 }
 
-// DragonCrystalDestroyed hurts the head when its healing crystal, at (x, z),
-// explodes.
-// vanilla: EnderDragon.onCrystalDestroyed
 func (m *Mob) DragonCrystalDestroyed(id int32, x, z float64, source *Player) (landed, softened bool) {
 	if m.dragon != nil && m.dragon.phase == DragonHolding && source != nil && !source.Creative && !source.Spectator && !source.Dead {
 		m.SetDragonPhase(DragonStrafe, source.EntityID)
@@ -269,7 +243,6 @@ func (m *Mob) dragonStep(w World) {
 	}
 	d := m.dragon
 	m.Age++
-	// vanilla: LivingEntity.baseTick
 	if m.InvulnTicks > 0 {
 		m.InvulnTicks--
 	}
@@ -304,12 +277,10 @@ func (m *Mob) dragonStep(w World) {
 		m.dragonNodes(w)
 	}
 	dist := sq(d.target[0]-m.X) + sq(d.target[1]-m.Y) + sq(d.target[2]-m.Z)
-	// vanilla's collision terms are always false: the dragon has noPhysics
 	if d.phase == DragonHolding && (!d.hasTarget || dist < 100 || dist > 22500) {
 		m.dragonTarget()
 	}
 	if d.hasTarget {
-		// vanilla: EnderDragon.aiStep, server flight branch
 		xd, yd, zd := d.target[0]-m.X, d.target[1]-m.Y, d.target[2]-m.Z
 		distance := xd*xd + yd*yd + zd*zd
 		if horizontal := math.Hypot(xd, zd); horizontal > 0 {
@@ -346,7 +317,7 @@ func (m *Mob) dragonStep(w World) {
 		move := 1.0
 		if d.inWall {
 			move = 0.8
-		} // vanilla: EnderDragon.aiStep
+		}
 		m.SetPos(m.X+m.VX*move, m.Y+m.VY*move, m.Z+m.VZ*move)
 		vx, vy, vz := dragonNormalize(m.VX, m.VY, m.VZ)
 		drag := 0.8 + 0.15*(vx*dx+vy*dy+vz*dz+1)/2
@@ -366,7 +337,6 @@ func dragonNormalize(x, y, z float64) (float64, float64, float64) {
 	return x / n, y / n, z / n
 }
 
-// vanilla: EnderDragon.aiStep tickPart offsets and DragonFlightHistory
 func (m *Mob) dragonParts() {
 	if m.dragon == nil {
 		m.dragon = newDragonState()
@@ -387,7 +357,6 @@ func (m *Mob) dragonParts() {
 		d.parts[i] = world.Box{MinX: m.X + x - width/2, MinY: m.Y + y, MinZ: m.Z + z - width/2, MaxX: m.X + x + width/2, MaxY: m.Y + y + height, MaxZ: m.Z + z + width/2}
 	}
 	hs, hc := math.Sin(float64(m.Yaw)*math.Pi/180-d.turn*0.01), math.Cos(float64(m.Yaw)*math.Pi/180-d.turn*0.01)
-	// vanilla: EnderDragon.getHeadYOffset
 	yOff := p5[0] - p0[0]
 	if m.dragonIsSitting() {
 		yOff = -1
@@ -405,7 +374,6 @@ func (m *Mob) dragonParts() {
 	set(7, -c*4.5, 2, -s*4.5, 4, 2)
 }
 
-// vanilla: EnderDragon.findClosestNode
 func (m *Mob) dragonNodes(w World) {
 	d := m.dragon
 	surface, ok := w.(interface{ SurfaceHeight(int32, int32) int32 })
@@ -426,10 +394,8 @@ func (m *Mob) dragonNodes(w World) {
 	d.nodesReady = true
 }
 
-// vanilla: EnderDragon.nodeAdjacency
 var dragonAdjacency = [24]uint32{6146, 8197, 8202, 16404, 32808, 32848, 65696, 131392, 131712, 263424, 526848, 525313, 1581057, 3166214, 2138120, 6373424, 4358208, 12910976, 9044480, 9706496, 15216640, 0xD0E000, 11763712, 0x7E0000}
 
-// SetDragonCrystalCount supplies the fight's most recent spike crystal census.
 func (m *Mob) SetDragonCrystalCount(count int) { m.dragon.crystals = count }
 
 func (m *Mob) dragonClosestNode() int {
@@ -452,7 +418,6 @@ func (m *Mob) dragonMinimumNode() int {
 	return 0
 }
 
-// dragonTarget follows HoldingPattern's node graph.
 func (m *Mob) dragonTarget() {
 	d := m.dragon
 	if len(d.path) == 0 {
@@ -481,7 +446,6 @@ func (m *Mob) dragonTarget() {
 	m.dragonNextNode()
 }
 
-// dragonPath is A* over the fixed 24-node flight graph.
 func dragonPath(nodes [24][3]float64, from, to, minimum int) []int {
 	distance := func(a, b int) float64 {
 		return math.Sqrt(sq(nodes[a][0]-nodes[b][0]) + sq(nodes[a][1]-nodes[b][1]) + sq(nodes[a][2]-nodes[b][2]))
@@ -534,8 +498,6 @@ func dragonPath(nodes [24][3]float64, from, to, minimum int) []int {
 	}
 }
 
-// dragonAccepts is EnderDragon.hurt's result, independent of reallyHurt's
-// window and immunity result; projectiles consume an accepted hit.
 func (m *Mob) dragonAccepts(amount float64) bool {
 	if m.dragon == nil || m.Dead || m.dragon.phase == dragonDying {
 		return false

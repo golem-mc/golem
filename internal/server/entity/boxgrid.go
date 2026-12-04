@@ -5,15 +5,11 @@ import (
 	"slices"
 )
 
-// denseRect is the cell-space bounding rectangle of a dense 2D backing slice,
-// laid out in row-major (x, z) order. Zero value is inactive (sizeX == 0).
 type denseRect struct {
 	minX, minZ   int
 	sizeX, sizeZ int
 }
 
-// set configures the rectangle for [minX, maxX] x [minZ, maxZ] when its area
-// fits within limit, returning the total cell count.
 func (r *denseRect) set(minX, maxX, minZ, maxZ, limit int) (int, bool) {
 	nx := int64(maxX) - int64(minX) + 1
 	nz := int64(maxZ) - int64(minZ) + 1
@@ -33,7 +29,6 @@ func (r *denseRect) active() bool {
 	return r.sizeX > 0
 }
 
-// index returns the flat offset of (x, z) in the dense slice, or -1 outside it.
 func (r *denseRect) index(x, z int) int {
 	dx, dz := x-r.minX, z-r.minZ
 	if uint(dx) < uint(r.sizeX) && uint(dz) < uint(r.sizeZ) {
@@ -42,29 +37,22 @@ func (r *denseRect) index(x, z int) int {
 	return -1
 }
 
-// clip narrows [x0, x1] x [z0, z1] to the rectangle's inclusive cell bounds.
 func (r *denseRect) clip(x0, x1, z0, z1 int) (loX, hiX, loZ, hiZ int) {
 	return max(x0, r.minX), min(x1, r.minX+r.sizeX-1),
 		max(z0, r.minZ), min(z1, r.minZ+r.sizeZ-1)
 }
 
-// row returns the flat offset of (x, minZ) for a clipped x in bounds.
 func (r *denseRect) row(x int) int {
 	return (x - r.minX) * r.sizeZ
 }
 
-// BoxGrid indexes boxes by the columns they overlap, for one tick. It only
-// narrows by cell; the caller still does its exact box test.
 type BoxGrid struct {
 	// Cell is the columns' side in blocks; 0 is 16. Set it before the first Add.
 	Cell  float64
 	cells map[[2]int32][]int32
-	// dense covers a bounded rectangle set by SetPointBounds; cells holds any
-	// overflow outside it (or everything when dense is inactive).
 	dense [][]int32
 	rect  denseRect
 	seen  []int32
-	// spare holds emptied cell slices a new cell can take.
 	spare [][]int32
 }
 
@@ -81,14 +69,12 @@ func (g *BoxGrid) pointCell(x, z float64) (int32, int32) {
 	}
 }
 
-// boxCells is the inclusive range of cells box overlaps in x and z.
 func (g *BoxGrid) boxCells(box AABB) (x0, x1, z0, z1 int32) {
 	x0, z0 = g.pointCell(box.minX, box.minZ)
 	x1, z1 = g.pointCell(box.maxX, box.maxZ)
 	return x0, x1, z0, z1
 }
 
-// Reset clears the cells and keeps their storage.
 func (g *BoxGrid) Reset() {
 	for k, c := range g.cells {
 		g.spare = append(g.spare, c[:0])
@@ -101,9 +87,6 @@ func (g *BoxGrid) Reset() {
 	g.rect.reset()
 }
 
-// SetPointBounds enables dense-array backing for points in [minX, maxX] x
-// [minZ, maxZ] when the cell rectangle is small relative to n. Call after
-// Reset, before adding.
 func (g *BoxGrid) SetPointBounds(minX, maxX, minZ, maxZ float64, n int) {
 	if n <= 0 {
 		return
@@ -143,15 +126,11 @@ func (g *BoxGrid) cell(x, z int32) []int32 {
 	return g.cells[[2]int32{x, z}]
 }
 
-// AddPoint files index i under the single cell containing (x, z). Indices must
-// be added in ascending order.
 func (g *BoxGrid) AddPoint(i int32, x, z float64) {
 	cx, cz := g.pointCell(x, z)
 	g.addCell(cx, cz, i)
 }
 
-// Add files index i under every cell box overlaps in x and z. Indices must be
-// added in ascending order.
 func (g *BoxGrid) Add(i int32, box AABB) {
 	x0, x1, z0, z1 := g.boxCells(box)
 	if !g.rect.active() {
@@ -169,7 +148,6 @@ func (g *BoxGrid) Add(i int32, box AABB) {
 	}
 }
 
-// forEachBucket visits each non-empty bucket in [x0, x1] x [z0, z1].
 func (g *BoxGrid) forEachBucket(x0, x1, z0, z1 int32, fn func([]int32)) {
 	switch {
 	case !g.rect.active():
@@ -201,8 +179,6 @@ func (g *BoxGrid) forEachBucket(x0, x1, z0, z1 int32, fn func([]int32)) {
 	}
 }
 
-// Query yields each index filed under a cell box overlaps, once, in ascending
-// order. yield must not call Query.
 func (g *BoxGrid) Query(box AABB, yield func(i int32)) {
 	x0, x1, z0, z1 := g.boxCells(box)
 	if x0 == x1 && z0 == z1 {
@@ -228,9 +204,6 @@ func (g *BoxGrid) Query(box AABB, yield func(i int32)) {
 	}
 }
 
-// First returns the lowest index filed under a cell box overlaps for which ok
-// holds, or -1. Each bucket is ascending, so it is scanned only up to the best
-// index found so far.
 func (g *BoxGrid) First(box AABB, ok func(i int32) bool) int32 {
 	x0, x1, z0, z1 := g.boxCells(box)
 	best := int32(math.MaxInt32)
@@ -251,16 +224,11 @@ func (g *BoxGrid) First(box AABB, ok func(i int32) bool) int32 {
 	return best
 }
 
-// SpansMore reports whether box overlaps more than n cells on either
-// horizontal axis, by the cells Add files it under.
 func (g *BoxGrid) SpansMore(box AABB, n int32) bool {
 	x0, x1, z0, z1 := g.boxCells(box)
 	return x1-x0+1 > n || z1-z0+1 > n
 }
 
-// QueryPoints yields each index filed under a cell box overlaps, for a grid
-// whose every box is a point and so lies in one cell: no index repeats,
-// and none is sorted. yield must not call Query.
 func (g *BoxGrid) QueryPoints(box AABB, yield func(i int32)) {
 	x0, x1, z0, z1 := g.boxCells(box)
 	g.forEachBucket(x0, x1, z0, z1, func(c []int32) {
@@ -270,12 +238,10 @@ func (g *BoxGrid) QueryPoints(box AABB, yield func(i int32)) {
 	})
 }
 
-// Bounds returns minX, minY, minZ, maxX, maxY, maxZ.
 func (a AABB) Bounds() [6]float64 {
 	return [6]float64{a.minX, a.minY, a.minZ, a.maxX, a.maxY, a.maxZ}
 }
 
-// Union is the smallest box holding both a and b.
 func (a AABB) Union(b AABB) AABB {
 	return AABB{min(a.minX, b.minX), min(a.minY, b.minY), min(a.minZ, b.minZ), max(a.maxX, b.maxX), max(a.maxY, b.maxY), max(a.maxZ, b.maxZ)}
 }

@@ -10,11 +10,9 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TypeArmadillo is minecraft:armadillo.
 const TypeArmadillo = registry.EntityTypeArmadillo
 
 func init() {
-	// vanilla: EntityTypes.ARMADILLO, Armadillo.createAttributes
 	kinds[TypeArmadillo] = &kind{
 		fireAverse: true,
 		name:       "Armadillo", width: float64(float32(0.7)), height: float64(float32(0.65)), eyeHeight: float64(float32(0.26)),
@@ -27,11 +25,9 @@ func init() {
 	mobTracking[TypeArmadillo] = tracking{rangeChunks: 10, updateInterval: 3}
 }
 
-// ArmadilloState is the saved and synched Armadillo.ArmadilloState ordinal.
 func (m *Mob) ArmadilloState() int { return m.armadilloState }
 
 func armadilloGoals(m *Mob) []Goal {
-	// vanilla: ArmadilloAi.initCoreActivity, initIdleActivity
 	look := &lookAtPlayer{m: m, reach: 6}
 	idle := &runOneGoal{m: m, priority: priorityStroll, flags: GoalMove, weights: []int{1, 1, 1}, choices: []Goal{
 		&randomStroll{m: m, interval: 1, pace: 1, ignoreIdle: true, emptyPick: true,
@@ -46,9 +42,6 @@ func armadilloGoals(m *Mob) []Goal {
 }
 
 func (m *Mob) armadilloStep(t *tickView) {
-	// vanilla: Armadillo.customServerAiStep, shouldDropLoot; a baby or a
-	// disabled mob_drops rule leaves the expired timer waiting rather than
-	// rerolling it.
 	if !m.Alive() {
 		return
 	}
@@ -60,16 +53,11 @@ func (m *Mob) armadilloStep(t *tickView) {
 	}
 }
 
-// RollArmadilloShed rolls the shedding gift table.
 func (m *Mob) RollArmadilloShed(level rules.LootLevel) []protocol.ItemStack {
 	ctx := rules.LootContext{This: m.LootEntity(), Level: level}
 	return rules.RollLoot("minecraft:gameplay/armadillo_shed", &ctx, m.Rand)
 }
 
-// RollArmadilloBrush rolls the brush interaction table: the armadillo is the
-// target (named name, nil for none) and interacting the brusher, empty for a
-// dispenser. It carries no this_entity.
-// vanilla: LootContextParamSets.ENTITY_INTERACT, LivingEntity.dropFromEntityInteractLootTable
 func (m *Mob) RollArmadilloBrush(tool protocol.ItemStack, name *protocol.Text, interacting rules.LootEntity, level rules.LootLevel) []protocol.ItemStack {
 	target := m.LootEntity()
 	target.Name = name
@@ -93,7 +81,6 @@ func (m *Mob) armadilloFields(c *mobCodec) {
 	mobInteger(c, "scute_time", &m.ScuteTimer, 0)
 }
 
-// vanilla: Armadillo.hurtServer, actuallyHurt
 func (m *Mob) armadilloHurt(amount float64, damageType registry.DamageType, livingCause bool) {
 	if amount <= 0 || m.NoAI {
 		return
@@ -112,7 +99,6 @@ func (m *Mob) armadilloHurt(amount float64, damageType registry.DamageType, livi
 	}
 }
 
-// ArmadilloScared reports whether the animal is in any threatened state.
 func (m *Mob) ArmadilloScared() bool { return m.Type == TypeArmadillo && m.armadilloState != 0 }
 
 func (m *Mob) armadilloCanRoll() bool {
@@ -138,7 +124,6 @@ func (m *Mob) armadilloSwitch(state int) {
 	}
 }
 
-// vanilla: Armadillo.isScaredBy, ArmadilloAi.ArmadilloBallUp
 func (m *Mob) armadilloScareStep(t *tickView) {
 	m.armadilloTicks++
 	if m.armadilloDanger > 0 {
@@ -148,7 +133,6 @@ func (m *Mob) armadilloScareStep(t *tickView) {
 		reach := 7 + (m.width()+w)/2
 		return math.Abs(x-m.X) < reach && math.Abs(z-m.Z) < reach && y+h > m.Y-2 && y < m.Y+m.height()+2
 	}
-	// vanilla: SensorType.ARMADILLO_SCARE_DETECTED scans every five ticks.
 	m.armadilloScan--
 	if m.armadilloScan <= 0 {
 		m.armadilloScan = 5

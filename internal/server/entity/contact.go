@@ -5,25 +5,22 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// contactSet is a bit set of the contact kinds a block can have.
 type contactSet uint16
 
 const (
-	contactFire contactSet = 1 << iota // fire, soul fire, the campfires tag
+	contactFire contactSet = 1 << iota
 	contactCactus
 	contactLavaCauldron
 	contactPowderSnow
-	contactLayeredCauldron // water cauldron, powder snow cauldron
+	contactLayeredCauldron
 	contactWitherRose
-	contactEyeblossom // open eyeblossom
-	contactCrop       // rules.IsTrampledCrop's blocks
+	contactEyeblossom
+	contactCrop
 	contactBubbleColumn
 	contactBerryBush
 	contactStuck
 )
 
-// contactOf is, per block, the contact kinds any of its states has. It is
-// built from the rules predicates, so a block with one matching state counts.
 var contactOf = func() *[registry.BlockCount]contactSet {
 	t := new([registry.BlockCount]contactSet)
 	for s := range uint16(registry.StateCount) {
@@ -55,16 +52,12 @@ var contactOf = func() *[registry.BlockCount]contactSet {
 	return t
 }()
 
-// contactScan is the contact kinds in a body's cells, valid for box.
 type contactScan struct {
 	box AABB
 	set contactSet
 	ok  bool
 }
 
-// touches reports whether a cell of the mob's box holds a block of want,
-// scanning the cells on first use and again after the box changed. The mob's
-// World writes no block, so only the box can invalidate the scan.
 func (m *Mob) touches(w World, scan *contactScan, want contactSet) bool {
 	return scan.touches(w, m.mobBox(), want)
 }

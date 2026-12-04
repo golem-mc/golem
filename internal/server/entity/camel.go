@@ -9,12 +9,9 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TypeCamel is minecraft:camel.
 const TypeCamel = registry.EntityTypeCamel
 
 const (
-	// vanilla: Camel.DASH_COOLDOWN_TICKS, SITDOWN_DURATION_TICKS,
-	// STANDUP_DURATION_TICKS, IDLE_MINIMAL_DURATION_TICKS (20 s)
 	camelDashCooldown   = 55
 	camelSitTicks       = 40
 	camelStandTicks     = 52
@@ -29,7 +26,6 @@ const (
 )
 
 func init() {
-	// vanilla: EntityTypes.CAMEL, Camel.createAttributes, Camel.BABY_*_DIMENSIONS
 	kinds[TypeCamel] = &kind{
 		fireAverse:  true,
 		maxHeadYRot: 30,
@@ -43,30 +39,21 @@ func init() {
 	mobTracking[TypeCamel] = tracking{rangeChunks: 10, updateInterval: 3}
 }
 
-// camelState is Camel's own synched and counted fields.
 type camelState struct {
-	// lastPose is LAST_POSE_CHANGE_TICK: the game tick of the last pose change,
-	// negative while sitting.
 	lastPose int64
-	// pending holds the entity_action of a stand-up that had no tick view (hurt, panic), sent by camelStep.
-	pending []MobEvent
-	dashing bool
+	pending  []MobEvent
+	dashing  bool
 	// dashCooldown counts down from camelDashCooldown after a dash.
 	dashCooldown int
-	// forward is the controlling rider's forward key, Player.zza > 0.
-	forward bool
+	forward      bool
 }
 
-// SetCamelForward records whether the controlling rider holds forward.
 func (m *Mob) SetCamelForward(v bool) { m.camel.forward = v }
 
-// CamelSitting is Camel.isCamelSitting.
 func (m *Mob) CamelSitting() bool { return m.camel.lastPose < 0 }
 
-// CamelDashing is Camel.DASH.
 func (m *Mob) CamelDashing() bool { return m.camel.dashing }
 
-// CamelPoseTick is the synched LAST_POSE_CHANGE_TICK.
 func (m *Mob) CamelPoseTick() int64 { return m.camel.lastPose }
 
 func (m *Mob) camelPoseTime() int64 {
@@ -84,13 +71,10 @@ func (m *Mob) camelInTransition() bool {
 	return m.camelPoseTime() < camelStandTicks
 }
 
-// camelRefusesToMove is Camel.refuseToMove.
 func (m *Mob) camelRefusesToMove() bool {
 	return IsCamel(m.Type) && (m.CamelSitting() || m.camelInTransition())
 }
 
-// camelPoseHeight is the box height of the camel's sitting or standing pose.
-// vanilla: Camel.ADULT_SITTING_DIMENSIONS, BABY_SITTING_DIMENSIONS
 func (m *Mob) camelPoseHeight(sitting bool) float64 {
 	k := m.kind()
 	switch {
@@ -104,9 +88,6 @@ func (m *Mob) camelPoseHeight(sitting bool) float64 {
 	return k.height
 }
 
-// camelCanChangePose is Camel.canCamelChangePose: the box of the pose to
-// change into overlaps no block.
-// vanilla: LivingEntity.wouldNotSuffocateAtTargetPose
 func (m *Mob) camelCanChangePose(w World) bool {
 	return boxFits(w, m.collideCtx(), m.X, m.Z, m.Y, m.camelPoseHeight(!m.CamelSitting()), m.width()/2)
 }
@@ -115,7 +96,6 @@ func (m *Mob) camelSound(t *tickView, sound registry.Sound) {
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobSounded, SoundID: sound, Volume: m.SoundVolume(), Pitch: m.VoicePitch()})
 }
 
-// camelSitDown is Camel.sitDown.
 func (m *Mob) camelSitDown(t *tickView) {
 	if m.CamelSitting() {
 		return
@@ -125,7 +105,6 @@ func (m *Mob) camelSitDown(t *tickView) {
 	m.SetMetadataCamelLastPose(-m.GameTime)
 }
 
-// camelStandUp is Camel.standUp.
 func (m *Mob) camelStandUp(t *tickView) {
 	if !m.CamelSitting() {
 		return
@@ -135,21 +114,15 @@ func (m *Mob) camelStandUp(t *tickView) {
 	m.SetMetadataCamelLastPose(m.GameTime)
 }
 
-// CamelStandUpInstantly is Camel.standUpInstantly; its entity_action is sent
-// by the next camelStep.
 func (m *Mob) CamelStandUpInstantly() {
 	m.camelResetFullStand()
 	m.camel.pending = append(m.camel.pending, MobEvent{Mob: m, Kind: MobEntityAction})
 }
 
-// camelResetFullStand is Camel.resetLastPoseChangeTickToFullStand.
 func (m *Mob) camelResetFullStand() {
 	m.SetMetadataCamelLastPose(max(0, m.GameTime-camelStandTicks-1))
 }
 
-// CamelJump is the server's half of a rider's dash: the client supplies the
-// impulse. It reports whether the camel dashed (then the dash sound plays).
-// vanilla: Camel.handleStartJump, canJump, onSyncedDataUpdated
 func (m *Mob) CamelJump(power int32) bool {
 	if power <= 0 || m.Horse.Saddle.Empty() || m.camelRefusesToMove() {
 		return false
@@ -158,7 +131,6 @@ func (m *Mob) CamelJump(power int32) bool {
 	return true
 }
 
-// camelSetDashing sets DASH; a change starts the cooldown if none runs.
 func (m *Mob) camelSetDashing(v bool) {
 	if m.camel.dashing == v {
 		return
@@ -169,8 +141,6 @@ func (m *Mob) camelSetDashing(v bool) {
 	}
 }
 
-// camelStep is Camel.tick and the brain's pose rules.
-// vanilla: Camel.tick, CamelMoveControl.tick
 func (m *Mob) camelStep(t *tickView) {
 	t.events = append(t.events, m.camel.pending...)
 	m.camel.pending = m.camel.pending[:0]
@@ -196,21 +166,15 @@ func (m *Mob) camelStep(t *tickView) {
 	if !m.CamelSitting() || !m.Alive() || m.NoAI {
 		return
 	}
-	// Forward on a rider's keys stands a settled camel up without the room
-	// test, as Camel.tickRidden does.
 	if m.camel.forward && !m.camelInTransition() {
 		m.camelStandUp(t)
 		return
 	}
-	// A walk target stands a settled camel up.
 	if !m.camelInTransition() && m.LeashHolderID == 0 && len(m.navOf().nav.path) > 0 && m.camelCanChangePose(t.w) {
 		m.camelStandUp(t)
 	}
 }
 
-// camelAnchor is the passenger point's height above the feet of the front or
-// back seat, which follows the sit and stand animation.
-// vanilla: Camel.getBodyAnchorAnimationYOffset
 func (m *Mob) camelAnchor(front bool, scale float64) float64 {
 	sitOffset := camelAdultAnchor
 	if m.IsBaby() {
@@ -263,13 +227,10 @@ func (m *Mob) camelAnchor(front bool, scale float64) float64 {
 	return base
 }
 
-// camelSeat is the passenger attachment of the seat at index in the camel's
-// own frame.
-// vanilla: Camel.getPassengerAttachmentPoint
 func (m *Mob) camelSeat(index int, animal bool) (x, y, z float64) {
 	scale := m.attrScale()
 	if m.IsBaby() {
-		scale *= 0.6 // vanilla: Camel.getAgeScale
+		scale *= 0.6
 	}
 	offset := 0.5
 	if m.riderCount() > 1 {
@@ -287,7 +248,6 @@ func (m *Mob) camelCanBeRidden() bool {
 	return m.Alive() && !m.IsBaby() && m.riderCount() < 2
 }
 
-// camelStepVoice is the sound of Camel.playStepSound and CamelHusk.playStepSound.
 func (m *Mob) camelStepVoice(state uint16) registry.Sound {
 	sand := registry.BlockOf(state).InTag(registry.TagIDCamelSandStepSoundBlocks)
 	if m.Type == TypeCamelHusk {
@@ -303,7 +263,6 @@ func (m *Mob) camelStepVoice(state uint16) registry.Sound {
 }
 
 func camelGoals(m *Mob) []Goal {
-	// vanilla: CamelAi.initCoreActivity, initIdleActivity
 	idle := func() bool { return !m.camelRefusesToMove() }
 	look := &lookAtPlayer{m: m, reach: 6}
 	wander := &runOneGoal{m: m, priority: priorityStroll, flags: GoalMove, weights: []int{1, 1, 1, 1}, choices: []Goal{
@@ -314,14 +273,12 @@ func camelGoals(m *Mob) []Goal {
 		&doNothingGoal{m: m, min: 30, max: 60},
 	}}
 	return []Goal{newFloatGoal(m),
-		&panicGoal{m: m, pace: 4, brain: true, refuse: func() bool { return m.Horse.Rider != uuid.Nil }, onStart: m.CamelStandUpInstantly}, // vanilla: CamelAi.CamelPanic
+		&panicGoal{m: m, pace: 4, brain: true, refuse: func() bool { return m.Horse.Rider != uuid.Nil }, onStart: m.CamelStandUpInstantly},
 		&breedGoal{m: m}, &temptGoal{m: m, stopAt: 3.5},
 		&gatedGoal{Goal: &followParentGoal{m: m, ranged: &followRange{min: 5, max: 16, scan: 16}}, enabled: idle},
 		wander, look, &randomLookAround{m: m}}
 }
 
-// camelSitGoal is CamelAi.RandomSitting, a one-shot RunOne choice that
-// toggles the pose once it has held for twenty seconds.
 type camelSitGoal struct{ m *Mob }
 
 func (g *camelSitGoal) Priority() int    { return priorityStroll }
@@ -346,8 +303,6 @@ func (g *camelSitGoal) Tick(*tickView)                {}
 func (g *camelSitGoal) Stop(*tickView)                {}
 func (g *camelSitGoal) RequiresEveryTick() bool       { return false }
 
-// camelFields reads and writes LastPoseTick.
-// vanilla: Camel.addAdditionalSaveData, readAdditionalSaveData
 func (m *Mob) camelFields(c *mobCodec) {
 	if !c.load {
 		c.set("LastPoseTick", nbt.Long(m.camel.lastPose))

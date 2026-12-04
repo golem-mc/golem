@@ -9,67 +9,31 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The enderman: it is provoked by a gaze on its eyes, teleports away from
-// what hurts it, and is driven off by daylight and water.
-// vanilla: EnderMan
-
-// endermanState is what the enderman keeps beside the shared mob state.
 type endermanState struct {
-	// staredAt is EnderMan.DATA_STARED_AT, the flag that makes the client
-	// open the mouth; it falls with the target.
-	staredAt bool
-	// w is the world of the last tick: a hurt teleports on the spot and has
-	// no world of its own to do it in.
-	w World
-	// hurtTeleports are the teleports a hurt made since the last tick, told
-	// with the next tick's events.
-	hurtTeleports []MobEvent
-	// dodged is set when a projectile's hit was answered by a teleport, and
-	// read once by the projectile through TookDodge; every hit clears it first.
-	dodged bool
-	// lastTarget and targetChangeAge are EnderMan.targetChangeTime: the age the
-	// target last changed, which holds off the daylight teleport for 600 ticks.
+	staredAt        bool
+	w               World
+	hurtTeleports   []MobEvent
+	dodged          bool
 	lastTarget      int32
 	targetChangeAge int
-	// carried is the block state EnderMan.DATA_CARRY_STATE holds, 0 for none.
-	carried uint16
+	carried         uint16
 }
 
-// The vanilla numbers of the enderman's gaze and teleports.
-// vanilla: EnderMan.isBeingStaredBy, EnderMan.teleport, EnderMan.hurtServer
 const (
-	// stareCone is the cone size isLookingAtMe is asked with; the dot of the
-	// view vector and the direction to the eyes must pass 1 - cone/distance.
-	stareCone = 0.025
-	// stareFreezeRange2 is the squared distance within which a stared-at
-	// enderman stands still.
-	stareFreezeRange2 = 256.0
-	// stareBlinkRange2 is the squared distance under which a stared-at
-	// enderman teleports away from its target.
-	stareBlinkRange2 = 16.0
-	// stareApproachDelay is the ticks a target farther than sixteen blocks
-	// waits before the enderman teleports towards it.
-	stareApproachDelay = 30
-	// stareAggroDelay is the ticks a stare must last before it becomes a
-	// target.
-	stareAggroDelay = 5
-	// endermanDaylightDelay is the ticks since the last target change before
-	// daylight sends the enderman away.
-	endermanDaylightDelay = 600
-	// projectileTeleportTries is how many random teleports a projectile's
-	// hit tries until one lands.
+	stareCone               = 0.025
+	stareFreezeRange2       = 256.0
+	stareBlinkRange2        = 16.0
+	stareApproachDelay      = 30
+	stareAggroDelay         = 5
+	endermanDaylightDelay   = 600
 	projectileTeleportTries = 64
-	// sneakingEyeHeight is a sneaking player's eye height.
-	sneakingEyeHeight = 1.27
+	sneakingEyeHeight       = 1.27
 )
 
-// Creepy is EnderMan.isCreepy, the screaming flag: the enderman has a target.
 func (m *Mob) Creepy() bool { return m.Type == TypeEnderman && m.TargetID != 0 }
 
-// StaredAt is EnderMan.hasBeenStaredAt.
 func (m *Mob) StaredAt() bool { return m.Type == TypeEnderman && m.enderman.staredAt }
 
-// endermanGoals is EnderMan.registerGoals.
 func endermanGoals(m *Mob) []Goal {
 	return []Goal{
 		newFloatGoal(m),
@@ -87,7 +51,6 @@ func endermanGoals(m *Mob) []Goal {
 	}
 }
 
-// playerEye is the y of a player's eyes.
 func playerEye(p *Player) float64 {
 	if p.Sneaking && p.Width == 0 {
 		return p.Y + sneakingEyeHeight
@@ -95,9 +58,6 @@ func playerEye(p *Player) float64 {
 	return p.Y + p.eyeHeight()
 }
 
-// beingStaredBy is EnderMan.isBeingStaredBy: a player without a gaze
-// disguise looks at the eyes with a clear line.
-// vanilla: EnderMan.isBeingStaredBy, LivingEntity.isLookingAtMe
 func (m *Mob) beingStaredBy(w World, p *Player) bool {
 	if m.gazeDisguised(p) {
 		return false
@@ -120,34 +80,23 @@ func (m *Mob) beingStaredBy(w World, p *Player) bool {
 	return rayClear(w, p.X, eyeY, p.Z, m.X, gazeY, m.Z)
 }
 
-// gazeDisguised reports whether the player wears a head piece that hides
-// them from a gaze.
-// vanilla: LivingEntity.PLAYER_NOT_WEARING_DISGUISE_ITEM
 func (m *Mob) gazeDisguised(p *Player) bool {
 	head := p.Worn[wornHead]
 	return !head.Empty() && registry.Item(head.ItemID).InTag(registry.ItemTagIDGazeDisguiseEquipment)
 }
 
-// rayClear reports whether the segment between the two points misses all
-// block collision boxes.
-// vanilla: LivingEntity.hasLineOfSight with ClipContext.Block.COLLIDER
 func rayClear(w World, ox, oy, oz, tx, ty, tz float64) bool {
 	return rayClearSkipping(w, ox, oy, oz, tx, ty, tz, nil)
 }
 
-// rayClearVisual is rayClear seeing through the blocks with an empty visual
-// shape.
-// vanilla: LivingEntity.hasLineOfSight with ClipContext.Block.VISUAL
 func rayClearVisual(w World, ox, oy, oz, tx, ty, tz float64) bool {
 	return rayClearSkipping(w, ox, oy, oz, tx, ty, tz, visuallyEmptyBlocks)
 }
 
-// rayClearSkipping is rayClear ignoring the blocks marked in skip, if any.
 func rayClearSkipping(w World, ox, oy, oz, tx, ty, tz float64, skip *[registry.BlockCount]bool) bool {
 	return !clipBlockShapes(w, ox, oy, oz, tx-ox, ty-oy, tz-oz, skip).ok
 }
 
-// playerByID finds a player of the tick by entity ID.
 func (t *tickView) playerByID(id int32) *Player {
 	for i := range t.players {
 		if t.players[i].EntityID == id {
@@ -157,9 +106,6 @@ func (t *tickView) playerByID(id int32) *Player {
 	return nil
 }
 
-// freezeWhenLookedAtGoal is EnderMan$EndermanFreezeWhenLookedAt: a target
-// player looking at the enderman within sixteen blocks stops it. It holds
-// the head too, which vanilla's look control does on its own.
 type freezeWhenLookedAtGoal struct {
 	m *Mob
 }
@@ -195,27 +141,18 @@ func (g *freezeWhenLookedAtGoal) Stop(*tickView) {}
 
 func (g *freezeWhenLookedAtGoal) RequiresEveryTick() bool { return false }
 
-// lookAtPoint turns the head towards a point at the usual head speed.
 func (m *Mob) lookAtPoint(x, y, z float64) {
 	dx, dz := x-m.X, z-m.Z
 	m.HeadYaw = turnToward(m.HeadYaw, float32(yawToward(dx, dz)), headTurnSpeed)
 	m.Pitch = turnToward(m.Pitch, float32(pitchToward(dx, y-(m.Y+m.eyeHeight()), dz)), headTurnSpeed)
 }
 
-// angerInducing is EndermanLookForPlayerGoal.isAngerInducing: a stare or an
-// anger at the player.
 func (m *Mob) angerInducing(t *tickView, p *Player) bool {
 	return m.beingStaredBy(t.w, p) || m.angryAt(t.w, p)
 }
 
-// endermanLookGoal is EnderMan$EndermanLookForPlayerGoal: a player who
-// stares, or whom it is angry at, for five ticks becomes the target; during
-// the hunt a stared-at enderman blinks away from a near target and toward a
-// far one. Unlike the nearest-player goal it checks every selection and
-// never drops a target for distance or lost sight.
 type endermanLookGoal struct {
-	m *Mob
-	// pendingID is the anger-inducing player not yet taken for the target.
+	m            *Mob
 	pendingID    int32
 	aggroTime    int
 	teleportTime int
@@ -292,12 +229,8 @@ func (g *endermanLookGoal) Stop(*tickView) {
 
 func (g *endermanLookGoal) RequiresEveryTick() bool { return false }
 
-// endermanStep runs the enderman's own tick: the target bookkeeping, the
-// water's bite, the daylight, and the teleports a hurt asked for.
-// vanilla: EnderMan.setTarget, LivingEntity.aiStep, EnderMan.customServerAiStep
 func (m *Mob) endermanStep(w World, events []MobEvent) []MobEvent {
 	e := &m.enderman
-	// The view is shared and refiltered for each mover; keep this one's own.
 	if b, ok := w.(*Bodies); ok {
 		own := *b
 		own.Skip = slices.Clone(b.Skip)
@@ -329,8 +262,6 @@ func (m *Mob) endermanStep(w World, events []MobEvent) []MobEvent {
 	return events
 }
 
-// endermanHurtRoll is the teleport EnderMan.hurtServer rolls after a hurt
-// that has no living entity behind it: nine times in ten, at once.
 func (m *Mob) endermanHurtRoll(damageType registry.DamageType, creative bool) {
 	if m.Type != TypeEnderman || m.Dead || m.isPassenger() || m.InvulnerableTo(damageType, creative) {
 		return
@@ -340,8 +271,6 @@ func (m *Mob) endermanHurtRoll(damageType registry.DamageType, creative bool) {
 	}
 }
 
-// hurtTeleport is a teleport made inside a hurt; its event rides the next
-// tick. It reports whether the enderman landed anywhere.
 func (m *Mob) hurtTeleport() bool {
 	e := &m.enderman
 	if e.w == nil {
@@ -352,9 +281,6 @@ func (m *Mob) hurtTeleport() bool {
 	return len(e.hurtTeleports) > before
 }
 
-// repeatedlyTryToTeleport tries up to 64 random teleports and reports whether
-// one landed.
-// vanilla: Enderman.repeatedlyTryToTeleport
 func (m *Mob) repeatedlyTryToTeleport() bool {
 	if m.Type != TypeEnderman || m.Dead || m.isPassenger() {
 		return false
@@ -367,9 +293,6 @@ func (m *Mob) repeatedlyTryToTeleport() bool {
 	return false
 }
 
-// dodgesProjectile reports whether the hit is answered by a teleport instead
-// of damage; the hit is always refused whether or not a teleport landed.
-// vanilla: Enderman.hurtServer (IS_PROJECTILE)
 func (m *Mob) dodgesProjectile(damageType registry.DamageType, creative bool) bool {
 	if m.Type != TypeEnderman {
 		return false
@@ -386,17 +309,12 @@ func (m *Mob) dodgesProjectile(damageType registry.DamageType, creative bool) bo
 	return true
 }
 
-// TookDodge reports, once, whether the last projectile hit was dodged; such
-// a projectile flies on without sound or effect.
-// vanilla: AbstractArrow.onHitEntity, ThrownTrident.onHitEntity
 func (m *Mob) TookDodge() bool {
 	d := m.enderman.dodged
 	m.enderman.dodged = false
 	return d
 }
 
-// teleportRandom is EnderMan.teleport(): a random spot within thirty-two
-// blocks sideways and thirty-two up or down.
 func (m *Mob) teleportRandom(w World, events []MobEvent) []MobEvent {
 	if m.Dead || m.isPassenger() {
 		return events
@@ -407,8 +325,6 @@ func (m *Mob) teleportRandom(w World, events []MobEvent) []MobEvent {
 	return m.teleportTo(w, x, y, z, registry.TagIDEndermanDoesNotTeleportTo, events)
 }
 
-// teleportTowards is EnderMan.teleportTowards: sixteen blocks along the
-// line to the player, with a spread.
 func (m *Mob) teleportTowards(w World, p *Player, events []MobEvent) ([]MobEvent, bool) {
 	if m.isPassenger() {
 		return events, false
@@ -426,20 +342,10 @@ func (m *Mob) teleportTowards(w World, p *Player, events []MobEvent) ([]MobEvent
 	return events, len(events) > before
 }
 
-// borderClamper is a world that moves a point into its border; a test
-// world without one has no border.
-// vanilla: WorldBorder.clampVec3ToBound
 type borderClamper interface {
 	ClampToBorder(x, z float64) (float64, float64)
 }
 
-// teleportTo is LivingEntity.randomTeleport: the body drops to the first
-// block below the spot it can land on, and stays put if that floor or a
-// block in its box is in the avoid tag, the box is in a block or fluid, or,
-// for an enderman, the floor holds water. The spot is first clamped into
-// the border when the world has one. A landing is reported as
-// MobTeleported from the old place. An unloaded column reads as air and has
-// no ground.
 func (m *Mob) teleportTo(w World, x, y, z float64, avoidTag registry.BlockTagID, events []MobEvent) []MobEvent {
 	if b, ok := w.(borderClamper); ok {
 		x, z = b.ClampToBorder(x, z)
@@ -462,7 +368,6 @@ func (m *Mob) teleportTo(w World, x, y, z float64, avoidTag registry.BlockTagID,
 	avoid := func(state uint16) bool {
 		return registry.BlockOf(state).InTag(avoidTag)
 	}
-	// vanilla: LivingEntity.checkPositionAndTeleport, EnderMan.canRandomlyTeleportTo
 	if avoid(floor) || m.Type == TypeEnderman && rules.IsWater(floor) {
 		return events
 	}

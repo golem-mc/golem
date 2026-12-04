@@ -10,10 +10,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TypeAxolotl is minecraft:axolotl.
 const TypeAxolotl = registry.EntityTypeAxolotl
 
-// Axolotl variants, in Axolotl.Variant's legacy and stream order.
 const (
 	AxolotlLucy = iota
 	AxolotlWild
@@ -23,7 +21,6 @@ const (
 )
 
 func init() {
-	// vanilla: EntityTypes.AXOLOTL, Axolotl.createAttributes, BABY_DIMENSIONS
 	kinds[TypeAxolotl] = &kind{
 		fireAverse:  true,
 		maxHeadXRot: 1, maxHeadYRot: 1,
@@ -51,10 +48,8 @@ type axolotlState struct {
 	lookID             int32
 }
 
-// AxolotlVariant is the synced variant, defaulting unknown legacy IDs to lucy.
 func (m *Mob) AxolotlVariant() int { return m.axolotl.variant }
 
-// SetAxolotlVariant applies Axolotl.Variant.byId's zero fallback.
 func (m *Mob) SetAxolotlVariant(v int) {
 	if v < AxolotlLucy || v > AxolotlBlue {
 		v = AxolotlLucy
@@ -62,11 +57,8 @@ func (m *Mob) SetAxolotlVariant(v int) {
 	m.SetMetadataAxolotlVariant(v)
 }
 
-// PlayingDead is Axolotl.DATA_PLAYING_DEAD.
 func (m *Mob) PlayingDead() bool { return m.Type == TypeAxolotl && m.axolotl.playingDead }
 
-// Rehydrate restores the air supplied by a splash water bottle.
-// vanilla: Axolotl.rehydrate
 func (m *Mob) Rehydrate() {
 	if m.Type == TypeAxolotl {
 		m.SetMetadataAirSupply(min(axolotlMaxAir, m.AirSupply+1800))
@@ -74,7 +66,6 @@ func (m *Mob) Rehydrate() {
 }
 
 func (m *Mob) finalizeAxolotl(group *SpawnGroup) {
-	// vanilla: Axolotl.finalizeSpawn, AxolotlGroupData
 	if group == nil {
 		m.SetMetadataAxolotlVariant(m.Rand.Intn(4))
 		return
@@ -91,7 +82,6 @@ func (m *Mob) finalizeAxolotl(group *SpawnGroup) {
 }
 
 func (m *Mob) breedAxolotl(baby, partner *Mob) {
-	// vanilla: Axolotl.getBreedOffspring
 	baby.SetMetadataAxolotlVariant(m.axolotl.variant)
 	if m.Rand.Intn(1200) == 0 {
 		baby.SetMetadataAxolotlVariant(AxolotlBlue)
@@ -102,7 +92,6 @@ func (m *Mob) breedAxolotl(baby, partner *Mob) {
 }
 
 func (m *Mob) noteAxolotlHurt(damage float64, entityBehind bool) {
-	// vanilla: Axolotl.hurtServer; this roll precedes LivingEntity's hurt window.
 	if m.Type == TypeAxolotl && !m.NoAI && m.Rand.Intn(3) == 0 &&
 		(float64(m.Rand.Intn(3)) < damage || m.Health/m.MaxHealth < 0.5) &&
 		damage < m.Health && m.InWater() && entityBehind && !m.PlayingDead() {
@@ -110,10 +99,9 @@ func (m *Mob) noteAxolotlHurt(damage float64, entityBehind bool) {
 	}
 }
 
-const axolotlMaxAir = 6000 // vanilla: Axolotl.getMaxAirSupply
+const axolotlMaxAir = 6000
 
 func (m *Mob) axolotlAirStep(w World, events []MobEvent) []MobEvent {
-	// vanilla: Axolotl.baseTick, handleAirSupply
 	if m.NoAI {
 		return events
 	}
@@ -146,7 +134,6 @@ func (m *Mob) axolotlBrainStep() {
 	if a.huntingCooldown > 0 {
 		a.huntingCooldown--
 	}
-	// vanilla: ValidatePlayDead, PlayDead.start, Axolotl.customServerAiStep
 	if a.playDead > 0 {
 		a.playDead--
 		if !a.playingDead && m.InWater() && m.retaliate != 0 && m.lastDamageSource() != 0 {
@@ -160,7 +147,6 @@ func (m *Mob) axolotlBrainStep() {
 	m.SetMetadataAxolotlPlayingDead(a.playDead > 0)
 }
 
-// axolotlBreeding is BehaviorUtils.isBreeding: an actual BREED_TARGET, not love alone.
 func (m *Mob) axolotlBreeding() bool {
 	for _, g := range m.ai.running {
 		if g, ok := g.(*gatedGoal); ok {
@@ -187,7 +173,6 @@ func axolotlGoals(m *Mob) []Goal {
 	}
 }
 
-// axolotlSense runs independently of the active activity, at Sensor's 20-tick cadence.
 func (m *Mob) axolotlSense(t *tickView) {
 	a := &m.axolotl
 	if a.senseIn > 0 {
@@ -246,7 +231,6 @@ func (g *swimmingIdleGoal) CanStart(t *tickView) bool {
 	if len(m.nav.path) > 0 {
 		return false
 	}
-	// vanilla: TryFindWater precedes GateBehavior's ORDERED / TRY_ALL.
 	if g.amphibious && !rules.IsWater(t.w.BlockAt(m.cell().X, m.cell().Y, m.cell().Z)) {
 		if m.Age < g.waterRetry {
 			g.waterRetry = m.Age + 22
@@ -286,11 +270,9 @@ func (g *swimmingIdleGoal) Start(*tickView)               {}
 func (g *swimmingIdleGoal) ShouldContinue(*tickView) bool { return false }
 func (g *swimmingIdleGoal) Tick(*tickView)                {}
 
-// A one-shot writes WALK_TARGET; ending it must not cancel MoveToTargetSink.
 func (g *swimmingIdleGoal) Stop(*tickView)          {}
 func (g *swimmingIdleGoal) RequiresEveryTick() bool { return true }
 
-// axolotlWater picks the first surface water in withinManhattan order, then a submerged fallback.
 func axolotlWater(w World, m *Mob) (Waypoint, bool) {
 	at := m.cell()
 	var surface, fallback Waypoint
@@ -322,7 +304,6 @@ func axolotlWater(w World, m *Mob) (Waypoint, bool) {
 	return fallback, fallbackDist < 100
 }
 
-// axolotlSwimPos is RandomStroll.getTargetSwimPos's increasing-distance probe.
 func axolotlSwimPos(w World, m *Mob) ([3]float64, bool) {
 	var last [3]float64
 	found := false
@@ -356,7 +337,6 @@ func axolotlSwimPos(w World, m *Mob) ([3]float64, bool) {
 	return last, found
 }
 
-// timedPlayerLookGoal is SetEntityLookTargetSometimes plus LookAtTargetSink.
 type timedPlayerLookGoal struct {
 	lookID *int32
 	lookAtPlayer
@@ -398,8 +378,6 @@ func (g *timedPlayerLookGoal) Tick(t *tickView) {
 }
 func (g *timedPlayerLookGoal) Stop(*tickView) { *g.lookID = 0 }
 
-// temptRangeOr is the tempt_range attribute, or fallback with no attribute
-// map installed.
 func (m *Mob) temptRangeOr(fallback float64) float64 {
 	if m.attrs != nil {
 		return m.attrs.Value(registry.AttributeTemptRange)
@@ -416,8 +394,6 @@ func (m *Mob) axolotlMoveControl(w World) {
 	m.axolotl.speed, m.axolotl.up = m.smoothSwimMoveControl(w, 0.1, 0.5)
 }
 
-// smoothSwimMoveControl returns the acceleration and vertical input of a swimming move control.
-// vanilla: SmoothSwimmingMoveControl.tick
 func (m *Mob) smoothSwimMoveControl(w World, waterModifier, landModifier float64) (speed, up float64) {
 	m.swimNavTickAt(w, m.pace()*m.nav.speedFactor)
 	if len(m.nav.path) == 0 {
@@ -459,8 +435,6 @@ func (m *Mob) axolotlTravelInWater(w World, scan *contactScan) {
 	m.smoothSwimTravel(w, scan, speed, m.axolotl.up)
 }
 
-// smoothSwimTravel applies swimming input and water drag.
-// vanilla: LivingEntity.travelInWater, LivingEntity.aiStep input damping
 func (m *Mob) smoothSwimTravel(w World, scan *contactScan, speed, up float64) {
 	m.smoothSwimTravelInput(speed, up)
 	m.move(w, scan, m.VX, m.VY, m.VZ)
@@ -489,7 +463,6 @@ func (m *Mob) loadAxolotlBucket(tag nbt.Compound) {
 	m.axolotl.huntingCooldown, _ = nbt.LongValue(tag["HuntingCooldown"])
 }
 
-// axolotlHuntGoal is AxolotlAi's FIGHT activity and attackables sensor.
 type axolotlHuntGoal struct {
 	m           *Mob
 	target      *Mob
@@ -545,8 +518,6 @@ func (g *axolotlHuntGoal) Tick(t *tickView) {
 	g.recalc--
 }
 func (g *axolotlHuntGoal) Stop(t *tickView) {
-	// vanilla: Axolotl.onStopAttacking; kill credit alone is insufficient:
-	// the final fresh damage source must name this player.
 	if o := g.target; t != nil && o != nil && !o.Alive() && o.lastDamageSource() != 0 {
 		for _, p := range t.players {
 			box := g.m.mobBox().Inflate(20)
@@ -558,7 +529,6 @@ func (g *axolotlHuntGoal) Stop(t *tickView) {
 			}
 		}
 	}
-	// vanilla: AxolotlAi.updateActivity, leaving FIGHT for any activity.
 	g.m.axolotl.huntingCooldown = 2400
 	g.m.SetMetadataTargetID(0)
 	g.m.stopSeeking()
