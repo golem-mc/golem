@@ -21,7 +21,6 @@ func pluginArgumentNode(a plugin.Argument) (*command.Node, error) {
 		var id int32
 		switch mode {
 		case "word":
-			// id = 0; walkNode enforces single-word characters.
 		case "quotable":
 			n.Quotable, id = true, 1
 		case "greedy":

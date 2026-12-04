@@ -17,26 +17,23 @@ import (
 
 const endCrystalEntityID = "minecraft:end_crystal"
 
-// endCrystalEntity is one end crystal in a world. Guarded by the end
-// crystals lock, taken beneath no other lock.
+// Take the crystal lock without any other lock held.
 type endCrystalEntity struct {
 	bodySeat
 	crystal *entity.EndCrystal
 	w       *world.World
 	fight   *dragonFight
 	uuid    uuid.UUID
-	// tags are the scoreboard tags, guarded by the end crystals lock.
+
 	tags   nbt.StringSet
 	custom customName
 	look   entityLook
-	// portal is the crystal's portal state.
+
 	portal       rules.EntityPortal
 	fire, frozen int
 	bodyTrack[struct{}]
 }
 
-// endCrystalTracker tracks end crystals without periodic movement updates.
-// vanilla: EntityTypes.END_CRYSTAL
 var endCrystalTracker = trackedKind[*endCrystalEntity, struct{}]{
 	admitsType:       func(typ string) bool { return typ == endCrystalEntityID },
 	invalidatePiston: func(dim *dimension) { dim.pistons.endCrystals.built = false },
@@ -58,7 +55,7 @@ var endCrystalTracker = trackedKind[*endCrystalEntity, struct{}]{
 	},
 	pairing: endCrystalPairing,
 	seat:    (*endCrystalEntity).riderSeat,
-	// vanilla: EntityType.END_CRYSTAL sized 2.0 x 2.0
+
 	portalDimensions: func(*endCrystalEntity) (float64, float64) { return 2, 2 },
 }
 
@@ -70,7 +67,6 @@ func (s *Server) newEndCrystalEntity(w *world.World, x, y, z float64) *endCrysta
 	}
 }
 
-// endCrystalPairing is what shows a crystal: the spawn, then its metadata.
 func endCrystalPairing(ent *endCrystalEntity) []outbound {
 	return ent.seatPairing(spawnAndMetadata(spawnEndCrystalPayload(ent), endCrystalMetadataPayload(ent)))
 }
@@ -83,9 +79,6 @@ func spawnEndCrystalPayload(ent *endCrystalEntity) []byte {
 	})
 }
 
-// endCrystalMetadataPayload sends the fields that differ from their
-// defaults, nil when none does.
-// vanilla: ServerEntity.sendPairingData, EndCrystal.defineSynchedData
 func endCrystalMetadataPayload(ent *endCrystalEntity) []byte { return endCrystalMetadata(ent, false) }
 
 func endCrystalMetadata(ent *endCrystalEntity, all bool) []byte {
@@ -131,8 +124,6 @@ func endCrystalMetadata(ent *endCrystalEntity, all bool) []byte {
 	return b.Bytes()
 }
 
-// registerEndCrystal puts a built crystal into the world and shows it to
-// every player in range.
 func (s *Server) registerEndCrystal(ent *endCrystalEntity) {
 	ent.fight = s.dragonFightOf(ent.w)
 	endCrystalTracker.register(s, ent)
@@ -154,9 +145,6 @@ func (s *Server) removeEndCrystalLocked(ent *endCrystalEntity) {
 	s.entityDestroyed(ent.uuid)
 }
 
-// tickEndCrystals runs the portal pass, lights the fire a crystal stands in,
-// then settles who sees which crystal with the same pass a frozen world runs.
-// vanilla: EndCrystal.tick
 func (s *Server) tickEndCrystals() {
 	watchers := s.trackingWatchers()
 	type spot struct {
@@ -219,14 +207,11 @@ func (s *Server) tickEndCrystals() {
 	endCrystalTracker.frozenPass(s, watchers)
 }
 
-// endCrystalTravel is one crystal the portal pass is sending across.
 type endCrystalTravel struct {
 	ent  *endCrystalEntity
 	kind rules.PortalKind
 }
 
-// finishEndCrystalTravel sends one crystal the portal pass caught across its
-// portal; the arrival's own tick lights the fire there.
 func (s *Server) finishEndCrystalTravel(ent *endCrystalEntity, kind rules.PortalKind) {
 	endCrystalTracker.crossPortal(s, ent, kind, s.registerEndCrystal, func(to *world.World, at player.Position) (*endCrystalEntity, bool) {
 		at.Pitch = ent.look.pitch
@@ -235,9 +220,6 @@ func (s *Server) finishEndCrystalTravel(ent *endCrystalEntity, kind rules.Portal
 	}, nil)
 }
 
-// endCrystalTwinAt is a copy of ent, a new entity with the same UUID, at pos
-// in the world to; nil when the round trip fails.
-// vanilla: Entity.teleportCrossDimension
 func (s *Server) endCrystalTwinAt(ent *endCrystalEntity, to *world.World, pos player.Position) *endCrystalEntity {
 	twin := endCrystalOfTag(s, to, endCrystalTag(ent).Entries())
 	if twin == nil {
@@ -249,10 +231,7 @@ func (s *Server) endCrystalTwinAt(ent *endCrystalEntity, to *world.World, pos pl
 	return twin
 }
 
-// destroyEndCrystal takes a crystal out of the world and tells its watchers;
-// it is the shared tail of a hurt and of a blast that reached it.
 func (s *Server) destroyEndCrystal(ent *endCrystalEntity, sourceID int32) {
-	// vanilla: EnderDragonFight.onCrystalDestroyed
 	if f := ent.fight; f != nil {
 		f.mu.Lock()
 		if f.ritual.Stage != "" && slices.Contains(f.ritual.Crystals, ent.uuid) {
@@ -276,8 +255,6 @@ func (s *Server) destroyEndCrystal(ent *endCrystalEntity, sourceID int32) {
 				source = &p
 				break
 			}
-			// With a null targeter, TargetingConditions applies neither its range
-			// nor line of sight. vanilla: ServerEntityGetter.getNearestPlayer
 			if !c.Alive() || p.Creative || c.player.GameMode() == protocol.GameModeSpectator || ent.w.Difficulty() == rules.DifficultyPeaceful {
 				continue
 			}
@@ -314,15 +291,12 @@ func (s *Server) destroyEndCrystal(ent *endCrystalEntity, sourceID int32) {
 	s.broadcastWorld(ent.w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{ent.crystal.ID}))
 }
 
-// explodeEndCrystal runs a removed crystal's blast with the source entity
-// behind it. vanilla: EndCrystal.hurtServer
 func (s *Server) explodeEndCrystal(ent *endCrystalEntity, causeID int32, causeName string, causeUUID uuid.UUID) {
 	killer := s.entityKiller(ent.w, causeID)
 	sourceTeam, _ := s.scoreboard.PlayerTeam(ent.uuid.String())
 	s.endCrystalsMu.Lock()
 	carrier := &rules.LootEntity{Type: endCrystalEntityID, Tags: ent.tags.Values(), Team: sourceTeam}
 	s.endCrystalsMu.Unlock()
-	// vanilla: DamageSources.explosion picks player_explosion when both entities exist
 	damageType := rules.DamageTypeExplosion
 	if killer != nil {
 		damageType = rules.DamageTypePlayerExplosion
@@ -343,13 +317,10 @@ func (s *Server) explodeEndCrystal(ent *endCrystalEntity, causeID int32, causeNa
 		damageType:  damageType,
 		sourceTeam:  sourceTeam,
 		rng:         entity.NewDice(s.entitySeed(ent.crystal.ID)),
-		// vanilla: Level.ExplosionInteraction.BLOCK
 		interaction: rules.BlockExplosionInteraction(s.world),
 	})
 }
 
-// endCrystalSnapshots reads every live crystal's box under the crystals
-// lock, before a projectile tick takes its own locks.
 func (s *Server) endCrystalSnapshots(reach *thrownReach) map[*world.World][]entity.ArrowTarget {
 	s.endCrystalsMu.Lock()
 	defer s.endCrystalsMu.Unlock()
@@ -375,7 +346,6 @@ func (s *Server) endCrystalSnapshots(reach *thrownReach) map[*world.World][]enti
 	return byWorld
 }
 
-// crystalProjectileHit is a crystal a projectile's sweep met.
 type crystalProjectileHit struct {
 	w         *world.World
 	crystalID int32
@@ -383,10 +353,6 @@ type crystalProjectileHit struct {
 	ownerUUID uuid.UUID
 }
 
-// projectileHitEndCrystal removes the crystal and runs its blast, whatever
-// the damage. It reports landed once the blast ran, and refused when an
-// invulnerable crystal turned the hurt away; neither means the crystal is gone.
-// vanilla: EndCrystal.hurtServer
 func (s *Server) projectileHitEndCrystal(hit crystalProjectileHit) (landed, refused bool) {
 	if s.entityDamageListened() {
 		s.endCrystalsMu.Lock()
@@ -420,10 +386,6 @@ func (s *Server) projectileHitEndCrystal(hit crystalProjectileHit) (landed, refu
 	return true, false
 }
 
-// attackEndCrystal answers a player's blow on a crystal: out of reach it
-// spends nothing, otherwise the crystal is removed and its blast runs, the
-// player the indirect source. It reports whether the target was a crystal.
-// vanilla: EndCrystal.hurtServer
 func (c *client) attackEndCrystal(target int32) bool {
 	s := c.srv
 	s.endCrystalsMu.Lock()
@@ -442,14 +404,11 @@ func (c *client) attackEndCrystal(target int32) bool {
 		s.endCrystalsMu.Unlock()
 		return true
 	}
-	// The blow's cooldown, sweep, sound and exhaustion run as against any
-	// body. vanilla: Player.attack
 	held := c.heldItem(protocol.HandMain)
 	attackDamage := c.attackDamage()
 	strength := rules.AttackStrengthScale(int(c.attackStrengthTicks.Load()), c.attackSpeed())
 	c.attackStrengthTicks.Store(0)
-	// The conditions read the crystal's body, which takes the lock, so they
-	// run with it released and the crystal is found again after.
+	// Evaluate the conditions after releasing the crystal lock.
 	snap := s.endCrystalSnapshot(ent, nil)
 	s.endCrystalsMu.Unlock()
 	ctx := c.attackEnchContext(meleeDamageType(held), protocol.EntityTypeEndCrystal, snapshotLoot(snap))
@@ -488,15 +447,10 @@ func (c *client) attackEndCrystal(target int32) bool {
 	}
 	c.landedBlowFeedback(fx, ent.crystal.ID)
 	c.finishMeleeItemEffects(held, ctx, c.player.Vitals().FallDistance, false)
-	// A non-living target wears nothing. vanilla: Player.itemAttackInteraction
 	c.exhaust(rules.AttackExhaustion)
 	return true
 }
 
-// placeEndCrystal handles one use of the end crystal item.
-// handled is true when the held item was a crystal, the use answered either
-// way.
-// vanilla: EndCrystalItem.useOn
 func (c *client) placeEndCrystal(hand, x, y, z int32) (handled bool, err error) {
 	c.useSwing = swingNone
 	stack := c.heldItem(hand)
@@ -525,7 +479,6 @@ func (c *client) placeEndCrystal(hand, x, y, z int32) (handled bool, err error) 
 	return true, nil
 }
 
-// endCrystalBoxTaken reports whether a crystal's box overlaps the box.
 func (s *Server) endCrystalBoxTaken(w *world.World, box entity.AABB) bool {
 	s.endCrystalsMu.Lock()
 	defer s.endCrystalsMu.Unlock()
@@ -537,10 +490,6 @@ func (s *Server) endCrystalBoxTaken(w *world.World, box entity.AABB) bool {
 	return false
 }
 
-// blastEndCrystals takes out the crystals a blast reaches, none when the
-// blast may not hurt entities or spares their team, and returns them for destroyEndCrystal once
-// the lock is released. An explosion's own hurt does not set off another.
-// vanilla: EndCrystal.hurtServer
 func (s *Server) blastEndCrystals(b blast, in *blastInputs) []*endCrystalEntity {
 	s.endCrystalsMu.Lock()
 	var gone []*endCrystalEntity
@@ -586,9 +535,6 @@ func endCrystalTagAs(ent *endCrystalEntity, id string) *nbt.OrderedCompound {
 	return tag
 }
 
-// endCrystalOfTag builds a crystal from its saved compound, nil for one that
-// is not a crystal or has no position.
-// vanilla: EndCrystal.readAdditionalSaveData
 func endCrystalOfTag(s *Server, w *world.World, compound nbt.Compound) *endCrystalEntity {
 	if id, _ := nbt.Get[nbt.String](compound, "id"); string(id) != endCrystalEntityID {
 		return nil
@@ -610,9 +556,6 @@ func endCrystalOfTag(s *Server, w *world.World, compound nbt.Compound) *endCryst
 	return ent
 }
 
-// applyEndCrystalTag loads the fields a crystal saves from compound; an absent
-// beam_target clears the beam.
-// vanilla: Entity.load, EndCrystal.readAdditionalSaveData
 func applyEndCrystalTag(ent *endCrystalEntity, compound nbt.Compound) {
 	if x, y, z, ok := entityPositionOfTag(compound); ok {
 		ent.crystal.SetPos(x, y, z)
@@ -636,9 +579,6 @@ func applyEndCrystalTag(ent *endCrystalEntity, compound nbt.Compound) {
 	}
 }
 
-// killEndCrystal removes a crystal and tells the dragon fight, with no
-// explosion.
-// vanilla: EndCrystal.kill
 func (s *Server) killEndCrystal(ent *endCrystalEntity) {
 	s.endCrystalsMu.Lock()
 	if ent.crystal.Dead {
@@ -650,8 +590,6 @@ func (s *Server) killEndCrystal(ent *endCrystalEntity) {
 	s.destroyEndCrystal(ent, 0)
 }
 
-// teleportEndCrystal moves a crystal and marks it for the next tracking pass.
-// vanilla: Entity.teleportTo
 func (s *Server) teleportEndCrystal(ent *endCrystalEntity, to player.Position, by string) {
 	endCrystalTracker.teleport(s, ent, func() {
 		ent.crystal.SetPos(to.X, to.Y, to.Z)
@@ -659,15 +597,10 @@ func (s *Server) teleportEndCrystal(ent *endCrystalEntity, to player.Position, b
 	})
 }
 
-// gatewayMoveEndCrystal puts a crystal at a gateway's landing.
 func (s *Server) gatewayMoveEndCrystal(ent *endCrystalEntity, to player.Position) {
 	endCrystalTracker.teleport(s, ent, func() { ent.crystal.SetPos(to.X, to.Y, to.Z) })
 }
 
-// teleportEndCrystalAcross takes a crystal out of its list and raises its twin
-// at pos in dimension to; register is nil when the crystal is gone or the twin
-// could not be built.
-// vanilla: Entity.teleportCrossDimension
 func (s *Server) teleportEndCrystalAcross(ent *endCrystalEntity, to *dimension, pos player.Position) (alive bool, from *world.World, oldID int32, register func()) {
 	s.endCrystalsMu.Lock()
 	var twin *endCrystalEntity

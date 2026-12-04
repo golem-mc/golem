@@ -9,12 +9,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// kindJigsaw is the jigsaw block's entity id.
 const kindJigsaw = "minecraft:jigsaw"
 
-// handleSetJigsawBlock handles Set Jigsaw Block: a creative gamemaster sets
-// the block entity's seven fields.
-// vanilla: ServerGamePacketListenerImpl.handleSetJigsawBlock
 func (c *client) handleSetJigsawBlock(r *protocol.Reader) error {
 	x, y, z := r.ReadPosition()
 	name := r.ReadString(32767)
@@ -27,7 +23,6 @@ func (c *client) handleSetJigsawBlock(r *protocol.Reader) error {
 	if err := r.Err(); err != nil {
 		return c.decodeFailure("set_jigsaw_block", err)
 	}
-	// vanilla: FriendlyByteBuf.readIdentifier
 	if !protocol.ValidIdentifier(name) || !protocol.ValidIdentifier(target) || !protocol.ValidIdentifier(pool) {
 		return c.decodeFailure("set_jigsaw_block", errors.New("jigsaw block packet carries an invalid identifier"))
 	}
@@ -46,7 +41,6 @@ func (c *client) handleSetJigsawBlock(r *protocol.Reader) error {
 	default:
 		return nil
 	}
-	// An unknown joint name is aligned. vanilla: JigsawBlock.JointType.byName
 	if joint != "rollable" {
 		joint = "aligned"
 	}
@@ -63,9 +57,6 @@ func (c *client) handleSetJigsawBlock(r *protocol.Reader) error {
 	return nil
 }
 
-// handleJigsawGenerate handles Jigsaw Generate: a gamemaster grows the
-// assembly the jigsaw block's pool and target name, from the block it faces.
-// vanilla: ServerGamePacketListenerImpl.handleJigsawGenerate, JigsawBlockEntity.generate
 func (c *client) handleJigsawGenerate(r *protocol.Reader) error {
 	x, y, z := r.ReadPosition()
 	levels := r.ReadVarInt()
@@ -85,8 +76,6 @@ func (c *client) handleJigsawGenerate(r *protocol.Reader) error {
 		return nil
 	}
 	dx, dy, dz := world.JigsawFrontStep(w.BlockAt(x, y, z))
-	// An unset pool or target reads as minecraft:empty.
-	// vanilla: JigsawBlockEntity.EMPTY_ID
 	pool, _ := nbt.Get[nbt.String](tag, "pool")
 	target, _ := nbt.Get[nbt.String](tag, "target")
 	if target == "" {

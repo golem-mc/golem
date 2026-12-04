@@ -7,24 +7,17 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Villager.spawnGolemIfNeeded
 const golemAgreeBox = 10
 
-// mobGolemRequest keeps the asker so earlier effects can cancel its request.
 type mobGolemRequest struct {
 	mobAct
 	mob *entity.Mob
 }
 
-// spawnVillageGolem tries ten spots within eight blocks of the villager and
-// puts an iron golem on the first that fits; the villagers around it then
-// remember a golem.
-// vanilla: SpawnUtil.trySpawnMob, IronGolem.checkSpawnObstruction
 func (s *Server) spawnVillageGolem(at mobGolemRequest) {
 	s.mobsMu.Lock()
 	wants := at.mob.WantsGolem()
 	s.mobsMu.Unlock()
-	// An earlier request in this tick may already have spawned a golem.
 	if !wants {
 		return
 	}
@@ -42,8 +35,6 @@ func (s *Server) spawnVillageGolem(at mobGolemRequest) {
 	s.golemSeenAround(dim, at)
 }
 
-// golemSeenAround sets the golem memory of every villager near the asker.
-// vanilla: Villager.spawnGolemIfNeeded
 func (s *Server) golemSeenAround(dim *dimension, at mobGolemRequest) {
 	s.mobsMu.Lock()
 	defer s.mobsMu.Unlock()

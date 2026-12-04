@@ -2178,6 +2178,7 @@ type Mob struct {
 	// vanilla: Leashable.restoreLeashFromSave
 	leashDelayed      bool
 	leashDelayedTicks int
+	leashMomentum     float64
 
 	// LandedFall is the fall distance of the tick's landing, for the server's
 	// farmland trample, which clears it after reading. 0 when nothing landed.
@@ -5423,8 +5424,7 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 				events = m.step(w, scan, events)
 				events = m.stepSoundStep(w, m.X-fromX, m.Y-fromY, m.Z-fromZ, events)
 			} else if m.is(TypeSquid) {
-				// The squid's own movement: goals, aiStep and travel in one.
-				tick.events = append(tick.events, m.squidMoveStep(tick)...)
+				tick.events = m.squidMoveStep(tick)
 			} else if m.IsFish() {
 				tick.events = append(tick.events, m.fishMoveStep(tick)...)
 			} else if m.IsGuardian() {

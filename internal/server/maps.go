@@ -11,24 +11,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Filled maps from vanilla worlds: the data under
-// data/minecraft/maps/<id>.dat (internal/server/world's Maps), sent as Map Item Data
-// to whoever holds one, in their inventory or in a frame within tracking
-// range, with its markers (saved, the holder's, each frame's). A map made
-// from an empty map is drawn once when made; one held in hand is redrawn a
-// stripe at a time as the holder walks, terrain and markers sent on the
-// update interval. A map only read or framed keeps its sent colours.
-
-// frameMark is one frame holding a map: the cell it hangs in and its
-// facing, dir.
 type frameMark struct {
 	x, z int32
 	dir  int32
 }
 
-// frameDirection2D is each face's 2D data value, which a frame's marker
-// rotates by, with vertical faces at -1 as Direction.get2DDataValue gives.
-// vanilla: Direction.get2DDataValue
 var frameDirection2D = [6]int32{
 	protocol.FaceBottom: -1,
 	protocol.FaceTop:    -1,
@@ -38,9 +25,6 @@ var frameDirection2D = [6]int32{
 	protocol.FaceEast:   3,
 }
 
-// filledMapID returns a map's id and whether the stack is a MapItem with
-// one: whatever else carries a minecraft:map_id is no map.
-// vanilla: ServerEntity.sendChanges, MapItem.getSavedData
 func filledMapID(stack protocol.ItemStack) (int32, bool) {
 	if !registry.Item(stack.ItemID).IsMap() {
 		return 0, false
@@ -48,9 +32,6 @@ func filledMapID(stack protocol.ItemStack) (int32, bool) {
 	return stack.MapIDOf()
 }
 
-// toggleMapBanner is a map's useOn: on a banner it adds or removes the
-// map's marker for it, reporting whether the click was handled.
-// vanilla: MapItem.useOn
 func (c *client) toggleMapBanner(hand, x, y, z int32) bool {
 	w := c.theWorld()
 	if !registry.BlockOf(w.BlockAt(x, y, z)).InTag(registry.TagIDBanners) {
@@ -66,52 +47,35 @@ func (c *client) toggleMapBanner(hand, x, y, z int32) bool {
 	return true
 }
 
-// handleUseMap is Use Item on an empty map: a fresh map is made at the
-// player's block position, replacing the held one or landing in the
-// inventory as a copy, and the cartography table take sound plays to
-// everyone in earshot, the player included, as their client does not
-// predict it. vanilla: EmptyMapItem.use
 func (c *client) handleUseMap(hand int32) bool {
 	held := c.heldItem(hand)
 	if held.Empty() || registry.Item(held.ItemID) != registry.ItemMap {
 		return false
 	}
-	// A spectator's use is checked before the item's.
-	// vanilla: ServerPlayerGameMode.useItem
 	if c.player.GameMode() == protocol.GameModeSpectator {
 		return false
 	}
 	filledID := int32(registry.ItemFilledMap)
 	pos := c.player.Position()
-	// The map is centred on the scale-0 area containing the player's block
-	// position, as EmptyMapItem asks. vanilla: EmptyMapItem.use, MapItem.create
 	id, _ := c.srv.maps.Create(c.dimension().name, int32(math.Floor(pos.X)), int32(math.Floor(pos.Z)), 0)
 	c.srv.maps.Draw(id, c.theWorld(), pos.X, pos.Z)
 	filled := protocol.ItemStack{ItemID: filledID, Count: 1}
 	filled.SetMapID(id)
 	c.srv.broadcastNear(c.theWorld(), pos.X, pos.Y, pos.Z, soundRange(1), protocol.IDPlayEntitySoundEffect,
 		entitySoundEffectID(registry.SoundUiCartographyTableTakeResult, protocol.SoundCategoryPlayer, c.player.EntityID, 1.0, 1.0))
-	// vanilla: EmptyMapItem.use
 	c.awardItemStat(registry.StatTypeUsed, held.ItemID, 1)
 	c.filledResult(hand, filled, false)
 	return true
 }
 
-// mapUpdateInterval is the ticks between marker resends of a sent map;
-// colour patches go every tick they are dirty.
-// vanilla: MapItemSavedData.HoldingPlayer.nextUpdatePacket
 const mapUpdateInterval = 5
 
-// mapFrameMarks imports item decorations and collects visible frame markers in registration order.
 func (s *Server) mapFrameMarks(w *world.World, x, z float64, radius int32) map[int32][]frameMark {
 	s.framesMu.Lock()
 	defer s.framesMu.Unlock()
 	if len(s.frames) == 0 {
 		return nil
 	}
-	// A frame given a map mid-tick is seen from the next tick, within the
-	// 10-tick cadence of vanilla's framed-map updates.
-	// vanilla: ServerEntity.sendChanges
 	if now := s.ticksRun.Load(); s.mapFrameWorlds == nil || s.mapFramesTick != now {
 		s.mapFramesTick = now
 		s.mapFrameWorlds = make(map[*world.World]bool)
@@ -140,7 +104,6 @@ func (s *Server) mapFrameMarks(w *world.World, x, z float64, radius int32) map[i
 		}
 	}
 
-	// frameSees uses the hanging cell's corner. The index uses the frame's centre.
 	bound := float64(trackingRangeBlocks(frameTracker.rangeChunks, pct, radius) + 1)
 	minX, maxX := world.ChunkOf(x-bound), world.ChunkOf(x+bound)
 	minZ, maxZ := world.ChunkOf(z-bound), world.ChunkOf(z+bound)
@@ -170,23 +133,11 @@ func (s *Server) mapFrameMarks(w *world.World, x, z float64, radius int32) map[i
 	return marks
 }
 
-// tickMaps sends map data for maps the client newly holds: its inventory
-// stacks plus every visible frame, the union of vanilla's two scans. A map
-// in hand is redrawn a stripe at a time and its markers move, so changes
-// are resent: the touched rectangle every dirty tick, the marker list on
-// the update interval when it moved. A map no longer held or framed in view
-// is forgotten and resent whole on return; one without a saved file sends
-// nothing. Only the tick goroutine touches this state, including mapDirty,
-// which other clients' ticks fill via markMapDirty.
-// vanilla: ServerPlayer.synchronizeSpecialItemUpdates, ServerEntity.sendChanges,
-// vanilla: MapItemSavedData.HoldingPlayer.nextUpdatePacket
 func (c *client) tickMaps() {
 	pos := c.player.Position()
 	w := c.theWorld()
 	radius := c.chunkRadius()
 
-	// Maps the viewer carries and frames in view holding one, by map id. The
-	// 2x2 grid and its output, first in the window, are not scanned by vanilla.
 	held := []int32{}
 	byViewer := map[int32]bool{}
 	inHand := map[int32]bool{}
@@ -247,14 +198,10 @@ func (c *client) tickMaps() {
 		}
 	}
 
-	// Hand-held maps redraw before the sends: the step's stripe, or the whole
-	// face for a map just drawn from its file's colours.
 	for id := range inHand {
 		if data, ok := c.srv.maps.Get(id); ok && data.Dimension == c.dimension().name {
 			c.srv.maps.CheckBanners(id, w)
 		}
-		// The step is incremented before use, so the first stripe is 1.
-		// vanilla: MapItemSavedData.HoldingPlayer.step
 		step := c.mapSteps[id] + 1
 		c.mapSteps[id] = step
 		if patch, changed := c.srv.maps.Update(id, w, pos.X, pos.Z, step); changed {
@@ -277,15 +224,15 @@ func (c *client) tickMaps() {
 		if sent && !dirty && !markerTick {
 			continue
 		}
-		if others == nil {
-			// Only when building a marker list: the lookup scans every player.
-			others = c.otherHolders(held)
+		var decorations []world.Decoration
+		if !sent || markerTick {
+			if others == nil {
+				others = c.otherHolders(held)
+			}
+			decorations = c.mapDecorations(data, pos, gameTime, dimension, byViewer[id], others[id], marks[id])
 		}
-		decorations := c.mapDecorations(data, pos, gameTime, dimension, byViewer[id], others[id], marks[id])
 		if !sent {
 			c.sentMapDecorations[id] = decorations
-			// The whole face already carries the first redraw's stripes, so their
-			// patch would repeat it.
 			delete(c.mapDirty, id)
 			c.send(protocol.IDPlayMapData, mapItemDataPayload(id, data, decorations))
 			continue
@@ -301,21 +248,14 @@ func (c *client) tickMaps() {
 		}
 		delete(c.mapDirty, id)
 		if changed {
-			// Both changed: one packet with the patch and markers, as vanilla's
-			// nextUpdatePacket writes. The markers are then current, so the clock runs
-			// on.
 			c.sentMapDecorations[id] = decorations
 			c.send(protocol.IDPlayMapData, mapPatchPayload(id, data, decorations, patch))
 			continue
 		}
-		// Only colours changed: an absent marker list leaves the client's in place.
 		c.send(protocol.IDPlayMapData, mapPatchPayload(id, data, nil, patch))
 	}
 }
 
-// markMapDirty adds a redraw's patch to every client's pending colours,
-// since everyone holding or framing the map gets the change. Tick loop only.
-// vanilla: MapItemSavedData.setColorsDirty
 func (s *Server) markMapDirty(id int32, patch world.MapPatch) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -327,11 +267,8 @@ func (s *Server) markMapDirty(id int32, patch world.MapPatch) {
 	}
 }
 
-// mapRect is a pixel rectangle on a map face, the union of stripes redrawn
-// since the last colour patch.
 type mapRect struct{ x, z, w, h int }
 
-// add grows the rectangle to cover the patch, an empty one taking it whole.
 func (r mapRect) add(patch world.MapPatch) mapRect {
 	if r.w == 0 {
 		return mapRect{int(patch.X), int(patch.Z), int(patch.Width), int(patch.Height)}
@@ -343,8 +280,6 @@ func (r mapRect) add(patch world.MapPatch) mapRect {
 	return mapRect{x0, z0, x1 - x0, z1 - z0}
 }
 
-// sameDecorations reports whether two marker lists draw the same; names
-// compare by value, so a rebuilt list matches.
 func sameDecorations(a, b []world.Decoration) bool {
 	if len(a) != len(b) {
 		return false
@@ -364,22 +299,17 @@ func sameDecorations(a, b []world.Decoration) bool {
 	return true
 }
 
-// mapHolder is where a player carrying a map stands and in which dimension.
 type mapHolder struct {
 	pos       player.Position
 	dimension string
 }
 
-// mapHolders is one tick's carriers of each map, built on first need from the
-// tick's clients; only the tick goroutine touches it.
 type mapHolders struct {
 	built   bool
 	clients []*client
 	byID    map[int32][]*client
 }
 
-// build files every player not wearing a map-invisibility item under each map
-// it carries, in join order.
 func (m *mapHolders) build() {
 	m.built = true
 	clear(m.byID)
@@ -401,12 +331,6 @@ func (m *mapHolders) build() {
 	}
 }
 
-// otherHolders returns, by map id, each other player carrying the map, in
-// join order, in any dimension. A player wearing a map-invisibility item is
-// omitted; the viewer's own marker never is. The carrier set is read once per
-// tick (vanilla's tickCarriedBy also sees each holder's inventory as of that
-// holder's tick); positions and dimensions are read now.
-// vanilla: MapItemSavedData.tickCarriedBy, hasMapInvisibilityItemEquipped
 func (c *client) otherHolders(ids []int32) map[int32][]mapHolder {
 	out := map[int32][]mapHolder{}
 	if len(ids) == 0 {
@@ -426,10 +350,6 @@ func (c *client) otherHolders(ids []int32) map[int32][]mapHolder {
 	return out
 }
 
-// mapDecorations is the packet's marker list: the saved file's, the
-// viewer's own when carrying it in the map's dimension, one per other
-// holder there, and one per frame in view holding it.
-// vanilla: MapItemSavedData.getDecorations, tickCarriedBy
 func (c *client) mapDecorations(data *world.MapData, pos player.Position, gameTime int64, dimension string, byViewer bool, others []mapHolder, marks []frameMark) []world.Decoration {
 	decorations := c.srv.maps.Markers(data)
 	if byViewer && data.TrackingPosition && data.Dimension == dimension {
@@ -447,7 +367,6 @@ func (c *client) mapDecorations(data *world.MapData, pos player.Position, gameTi
 			}
 		}
 	}
-	// Frame markers share the flag: a map tracking nothing draws no frames.
 	if !data.TrackingPosition {
 		return decorations
 	}
@@ -460,10 +379,6 @@ func (c *client) mapDecorations(data *world.MapData, pos player.Position, gameTi
 	return decorations
 }
 
-// mapItemDataPayload builds one map's Map Data: id, scale, locked flag,
-// markers, and the whole face as the colour patch, the 128x128 update of
-// vanilla's first send to a holder.
-// vanilla: ClientboundMapItemDataPacket.STREAM_CODEC, HoldingPlayer.nextUpdatePacket, createPatch
 func mapItemDataPayload(id int32, data *world.MapData, decorations []world.Decoration) []byte {
 	var b protocol.Buffer
 	putMapDataHeader(&b, id, data, decorations)
@@ -476,9 +391,6 @@ func mapItemDataPayload(id int32, data *world.MapData, decorations []world.Decor
 	return b.Bytes()
 }
 
-// mapIconsPayload builds a marker-only Map Data with no colour patch, as
-// vanilla resends a moved marker.
-// vanilla: ClientboundMapItemDataPacket, HoldingPlayer.nextUpdatePacket
 func mapIconsPayload(id int32, data *world.MapData, decorations []world.Decoration) []byte {
 	var b protocol.Buffer
 	putMapDataHeader(&b, id, data, decorations)
@@ -486,11 +398,6 @@ func mapIconsPayload(id int32, data *world.MapData, decorations []world.Decorati
 	return b.Bytes()
 }
 
-// mapPatchPayload builds a colour patch Map Data: the header, the patch's
-// rectangle and its pixels, as vanilla's nextUpdatePacket sends a holder's
-// dirty rectangle. A nil marker list writes the absent form, read as
-// unchanged.
-// vanilla: ClientboundMapItemDataPacket.STREAM_CODEC, HoldingPlayer.createPatch
 func mapPatchPayload(id int32, data *world.MapData, decorations []world.Decoration, patch mapRect) []byte {
 	var b protocol.Buffer
 	putMapDataHeader(&b, id, data, decorations)
@@ -506,9 +413,6 @@ func mapPatchPayload(id int32, data *world.MapData, decorations []world.Decorati
 	return b.Bytes()
 }
 
-// putMapDataHeader writes the fields all three Map Data shapes share: id,
-// scale, locked flag and markers. A nil list writes the absent form, so the
-// client keeps its list.
 func putMapDataHeader(b *protocol.Buffer, id int32, data *world.MapData, decorations []world.Decoration) {
 	b.PutVarInt(id)
 	b.PutU8(uint8(data.Scale))

@@ -11,27 +11,11 @@ import (
 	"github.com/google/uuid"
 )
 
-// The locator bar (vanilla's ServerWaypointManager): every player in range
-// is a waypoint on every other player's bar in the dimension, at a precision
-// set by visibility (a block within the receiver's chunks, a chunk beyond,
-// an angle past everything). Pairing follows the locator_bar rule and the
-// two waypoint range attributes, whose zero is how crouching, invisibility
-// and head-worn items take a player off the bar.
-//
-// Vanilla re-settles a pairing on each step either side takes; here the tick
-// settles it, sending the same packets at most a tick later.
-
-// waypointLink is a receiver's copy of a transmitter's waypoint as last
-// sent. trackMu guards a transmitter's slot-indexed set of them.
 type waypointLink struct {
 	viewer *client
 	rules.WaypointConnection
 }
 
-// waypointPayload builds Waypoint: operation, the transmitter's UUID in the
-// identifier's Either, icon style and colour, and the form's fields; a nil
-// fill is the formless untrack.
-// vanilla: ClientboundTrackedWaypointPacket, TrackedWaypoint.write
 func waypointPayload(op int32, id uuid.UUID, icon player.LocatorIcon, kind int32, fill func(b *protocol.Buffer)) []byte {
 	var b protocol.Buffer
 	b.PutVarInt(op)
@@ -51,7 +35,6 @@ func waypointPayload(op int32, id uuid.UUID, icon player.LocatorIcon, kind int32
 	return b.Bytes()
 }
 
-// waypointPosition builds the block-position form, used for nearby pairs.
 func waypointPosition(op int32, id uuid.UUID, icon player.LocatorIcon, x, y, z int32) []byte {
 	return waypointPayload(op, id, icon, protocol.WaypointTypeVec3i, func(b *protocol.Buffer) {
 		b.PutVarInt(x)
@@ -60,8 +43,6 @@ func waypointPosition(op int32, id uuid.UUID, icon player.LocatorIcon, x, y, z i
 	})
 }
 
-// waypointChunkNames builds the chunk form, for a transmitter beyond the
-// receiver's chunks.
 func waypointChunkNames(op int32, id uuid.UUID, icon player.LocatorIcon, x, z int32) []byte {
 	return waypointPayload(op, id, icon, protocol.WaypointTypeChunk, func(b *protocol.Buffer) {
 		b.PutVarInt(x)
@@ -69,20 +50,16 @@ func waypointChunkNames(op int32, id uuid.UUID, icon player.LocatorIcon, x, z in
 	})
 }
 
-// waypointBearing builds the angle-only form, for a very distant
-// transmitter.
 func waypointBearing(op int32, id uuid.UUID, icon player.LocatorIcon, angle float32) []byte {
 	return waypointPayload(op, id, icon, protocol.WaypointTypeAzimuth, func(b *protocol.Buffer) {
 		b.PutF32(angle)
 	})
 }
 
-// waypointUntrackPayload is the formless untrack removing a waypoint.
 func waypointUntrackPayload(id uuid.UUID) []byte {
 	return waypointPayload(protocol.WaypointUntrack, id, player.LocatorIcon{}, protocol.WaypointTypeEmpty, nil)
 }
 
-// waypointPoint is a transmitter's position as a pairing reads it.
 type waypointPoint struct {
 	x, y, z                float64
 	blockX, blockY, blockZ int32
@@ -95,8 +72,6 @@ func waypointPointAt(x, y, z float64) waypointPoint {
 		chunk: world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}}
 }
 
-// waypointPlayer is a player as the waypoint pass reads them: body and
-// chunk position, and the locator bar's two current ranges.
 type waypointPlayer struct {
 	c *client
 	w *world.World
@@ -105,12 +80,10 @@ type waypointPlayer struct {
 	transmit, receive float64
 	spectator         bool
 	changed           bool
-	// Every track/update in this pass names the snapshot's coordinates.
 	// Queued payloads are immutable and shared by receivers of the same form.
 	payloads [protocol.WaypointUpdate + 1][2][]byte
 }
 
-// waypointStamp is everything a pairing's settling reads of one side.
 type waypointStamp struct {
 	w                 *world.World
 	x, y, z           float64
@@ -120,11 +93,6 @@ type waypointStamp struct {
 	rule              bool
 }
 
-// tickWaypoints settles each player's locator bar against locator_bar and
-// the two range attributes. A pairing falling out (rule off, spectator,
-// range crossed) is untracked; one coming back is tracked whole; one that
-// holds is updated when its position moved and retracked when it moved too
-// far for its form. vanilla: ServerWaypointManager.updateWaypoint, updatePlayer
 func (s *Server) tickWaypoints() {
 	rule := s.world.BoolRule(world.RuleLocatorBar)
 	s.mu.RLock()
@@ -142,9 +110,7 @@ func (s *Server) tickWaypoints() {
 	}
 	s.mu.RUnlock()
 
-	// Read the attribute map after releasing the player list lock: its lock
-	// sits below that one, and the tick's attribute refresh takes it in
-	// between.
+	// Release s.mu before reading attributes to avoid blocking the tick's attribute refresh.
 	changed := s.waypointChanged[:0]
 	for i := range present {
 		p := &present[i]
@@ -154,7 +120,6 @@ func (s *Server) tickWaypoints() {
 		})
 		p.spectator = p.c.player.GameMode() == protocol.GameModeSpectator
 		stamp := waypointStamp{w: p.w, joined: p.c.joined(), rule: rule}
-		// With the bar off, movement and range cannot change a pairing.
 		if rule {
 			stamp.x, stamp.y, stamp.z = p.x, p.y, p.z
 			stamp.radius = p.radius
@@ -188,14 +153,12 @@ func (s *Server) tickWaypoints() {
 		}
 	}
 	s.tickMobWaypoints(rule, present)
-	// Drop the client pointers of players who left, so they can be collected.
 	s.waypointBuf = present
 	if n := len(present); n < old {
 		clear(s.waypointBuf[n:old])
 	}
 }
 
-// waypointViewOf is the transmitter t as the receiver v sees it.
 func waypointViewOf(t *waypointPoint, v *waypointPlayer) rules.WaypointView {
 	dx, dy, dz := t.x-v.x, t.y-v.y, t.z-v.z
 	return rules.WaypointView{
@@ -207,8 +170,6 @@ func waypointViewOf(t *waypointPoint, v *waypointPlayer) rules.WaypointView {
 	}
 }
 
-// sendWaypoint sends the link as a track or update with the transmitter's
-// icon.
 func sendWaypoint(t, v *waypointPlayer, op int32, l *waypointLink) {
 	var data []byte
 	if l.Form == rules.WaypointAzimuth {
@@ -223,13 +184,10 @@ func sendWaypoint(t, v *waypointPlayer, op int32, l *waypointLink) {
 	v.c.sendIn(t.w, protocol.IDPlayWaypoint, data)
 }
 
-// waypointData builds the transmitter's waypoint at the link's coordinates.
 func waypointData(t *client, op int32, l *waypointLink) []byte {
 	return waypointFormData(t.player.UUID, t.player.LocatorIcon(), op, l)
 }
 
-// waypointFormData builds the waypoint of transmitter id at the link's
-// coordinates.
 func waypointFormData(id uuid.UUID, icon player.LocatorIcon, op int32, l *waypointLink) []byte {
 	switch l.Form {
 	case rules.WaypointAzimuth:
@@ -241,9 +199,6 @@ func waypointFormData(id uuid.UUID, icon player.LocatorIcon, op int32, l *waypoi
 	}
 }
 
-// retrackWaypoints untracks and retracks c's waypoint for each viewer so a
-// changed icon arrives at once; viewers not yet paired get it with their
-// track. vanilla: WaypointCommand.mutateIcon
 func (c *client) retrackWaypoints() {
 	w := c.theWorld()
 	c.trackMu.Lock()
@@ -254,9 +209,7 @@ func (c *client) retrackWaypoints() {
 	}
 }
 
-// settleWaypointLocked settles transmitter t's waypoint on receiver v's bar:
-// kept, untracked, updated in place, or retracked after a drift its form
-// cannot carry. The caller holds t.c.trackMu.
+// Hold the transmitter's trackMu while settling its waypoint.
 func settleWaypointLocked(rule bool, t, v *waypointPlayer) {
 	if !v.c.joined() {
 		return
@@ -267,9 +220,6 @@ func settleWaypointLocked(rule bool, t, v *waypointPlayer) {
 		!rules.WaypointIgnoresReceiver(t.spectator, v.spectator, view.Dist, t.transmit, v.receive)
 
 	link, held := t.c.waypoints.get(v.c)
-	// Two players leaving one world for two others at once skip each other in
-	// forgetWaypoints, so a cross-world link is dropped here. The untrack is
-	// queued past the world check: the client keeps waypoints through Respawn.
 	if held && link.viewer == v.c && t.c.theWorld() != v.c.theWorld() {
 		t.c.waypoints.delete(v.c)
 		v.c.sendIn(nil, protocol.IDPlayWaypoint, waypointUntrackPayload(t.c.player.UUID))
@@ -278,8 +228,6 @@ func settleWaypointLocked(rule bool, t, v *waypointPlayer) {
 	if t.w != v.w {
 		return
 	}
-	// A crossing or leave since the snapshot would leave an orphan waypoint, so
-	// recheck the world under the lock forgetting takes.
 	if t.c.theWorld() != t.w || v.c.theWorld() != t.w || !t.c.joined() || !v.c.joined() {
 		return
 	}
@@ -302,21 +250,12 @@ func settleWaypointLocked(rule bool, t, v *waypointPlayer) {
 	}
 }
 
-// trackWaypointPair pairs a receiver with a transmitter and sends the
-// track, replacing any record of the pair.
 func trackWaypointPair(t, v *waypointPlayer, view *rules.WaypointView) {
 	link := &waypointLink{viewer: v.c, WaypointConnection: rules.NewWaypointConnection(view)}
 	sendWaypoint(t, v, protocol.WaypointTrack, link)
 	t.c.waypoints.set(v.c, link)
 }
 
-// forgetWaypoints removes a leaving, respawning or crossing player from
-// every pairing in w, the world they leave: others' waypoints of them are
-// untracked, and theirs of others are untracked to their own client, whose
-// respawn or crossing would otherwise leave ghosts. Untracks to c are queued
-// past the world check: a crossing calls this once in the new world, and the
-// client keeps waypoints through Respawn.
-// vanilla: ServerWaypointManager.removePlayer
 func (s *Server) forgetWaypoints(c *client, w *world.World) {
 	id := c.player.UUID
 	s.mu.RLock()
@@ -342,7 +281,6 @@ func (s *Server) forgetWaypoints(c *client, w *world.World) {
 		link.viewer.sendIn(w, protocol.IDPlayWaypoint, waypointUntrackPayload(id))
 	}
 	c.trackMu.Unlock()
-	// Publish after deletion: a concurrent tick may consume the flag before
-	// taking the tracking locks, so an earlier store can lose the repair.
+	// Publish after deleting links so the next tick cannot consume the flag before they are gone.
 	c.waypointsForgot.Store(true)
 }

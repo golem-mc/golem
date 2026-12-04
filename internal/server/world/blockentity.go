@@ -667,13 +667,20 @@ func (b *BlockEntity) UseBeacon(fn func(*BlockEntity)) {
 // container a blast, break or command removed meanwhile. A caller that removed
 // the entity itself uses Use, since its read of the contents must still happen.
 func (b *BlockEntity) UseLive(fn func(*BlockEntity)) {
+	b.UseLiveSlots(func(b *BlockEntity) {
+		b.advanceUpdateTagGen()
+		b.Wake()
+		fn(b)
+	})
+}
+
+// UseLiveSlots is UseLive without the wake and update-tag bump: fn's writes must do both.
+func (b *BlockEntity) UseLiveSlots(fn func(*BlockEntity)) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.removed.Load() {
 		return
 	}
-	b.advanceUpdateTagGen()
-	b.Wake()
 	fn(b)
 }
 
@@ -1937,11 +1944,9 @@ func collectImplicitComponents(kind BlockEntityKind, tag nbt.Compound) (ItemComp
 		components.CustomName = name
 		drop[key] = true
 	}
-	// The lock leaves the tag as the minecraft:lock component.
-	// vanilla: BaseContainerBlockEntity.collectImplicitComponents, BeaconBlockEntity.collectImplicitComponents
 	if lockableKind(kind) {
 		if lock, ok := nbt.Get[nbt.CompoundTag](tag, "lock"); ok {
-			components.Lock = registry.LockTag(lock)
+			components.Lock = saveLock(lock)
 			drop["lock"] = true
 		}
 	}

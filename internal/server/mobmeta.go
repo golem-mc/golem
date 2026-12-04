@@ -10,18 +10,14 @@ import (
 	"github.com/google/uuid"
 )
 
-// mobMetadataPayload builds a mob's Set Entity Metadata: health and every
-// field not at the client's default.
 func mobMetadataPayload(ent *mobEntity) []byte {
 	state := mobMetadataStateOf(ent.mob)
 	defaults := &mobMetaDefaults
 	if ent.mob.Type == entity.TypeSnowGolem || ent.mob.Type == entity.TypeDolphin {
 		kindDefaults := mobMetaDefaults
 		if ent.mob.Type == entity.TypeSnowGolem {
-			// vanilla: SnowGolem.defineSynchedData defines DATA_PUMPKIN_ID as 16.
 			kindDefaults.golemFlags = 0x10
 		} else {
-			// vanilla: Dolphin.defineSynchedData defines MOISTNESS_LEVEL as 2400.
 			kindDefaults.dolphinMoistness = 2400
 		}
 		defaults = &kindDefaults
@@ -33,14 +29,11 @@ func mobMetadataPayload(ent *mobEntity) []byte {
 	return w.b.Bytes()
 }
 
-// mobMetadataDeltaPayload builds a metadata update of the fields changed
-// since was.
 func mobMetadataDeltaPayload(ent *mobEntity, was mobMetadataState) []byte {
 	now := mobMetadataStateOf(ent.mob)
 	return mobMetadataDeltaFrom(ent, &now, &was)
 }
 
-// mobMetadataDeltaFrom encodes two captured revisions without reading the mob again.
 func mobMetadataDeltaFrom(ent *mobEntity, now, was *mobMetadataState) []byte {
 	w := mobMetaWriter{delta: true}
 	w.b.PutVarInt(ent.mob.ID)
@@ -49,7 +42,6 @@ func mobMetadataDeltaFrom(ent *mobEntity, now, was *mobMetadataState) []byte {
 	return w.b.Bytes()
 }
 
-// metadataState shares an immutable revision with every watcher until a field changes.
 func (ent *mobEntity) metadataState() *mobMetadataState {
 	revision := ent.mob.MetadataRevision()
 	if ent.metaSeen != nil && ent.metaRead == revision {
@@ -74,8 +66,6 @@ func (ent *mobEntity) metadataState() *mobMetadataState {
 	return ent.metaSeen
 }
 
-// mobMetadataDeltas reuses encodings for watchers sharing a baseline in one pass.
-// A second baseline pays for a map; the usual shared baseline needs none.
 type mobMetadataDeltas struct {
 	ent        *mobEntity
 	now, last  *mobMetadataState
@@ -120,7 +110,6 @@ func (d *mobMetadataDeltas) from(old *mobMetadataState) []outbound {
 	return d.packets
 }
 
-// updateShownMetadata records an immediate broadcast without mutating shared revisions.
 func (ent *mobEntity) updateShownMetadata(update func(*mobMetadataState)) {
 	var before, after *mobMetadataState
 	for _, tr := range ent.tracked.all() {
@@ -136,9 +125,7 @@ func (ent *mobEntity) updateShownMetadata(update func(*mobMetadataState)) {
 
 //go:generate go run ../../tools/gen mobmeta
 
-// mobMetaDescriptor owns the projection and ordered encoders for a capture group.
-// The generator parses the Go bodies in package server; no code runs during generation.
-// Empty fields/capture denotes an opaque spawn-only helper.
+// The metadata generator parses these descriptors and their encoders without running them.
 type mobMetaDescriptor struct {
 	fields, capture string
 	sources         mobMetaSources
@@ -150,8 +137,6 @@ type mobMetaEntry struct {
 	encode       string
 }
 
-// mobMetaSource names storage in entity.Mob; key and condition run in package entity.
-// A zero-argument method selector declares an external revision source.
 type mobMetaSource struct{ path, typ, key, condition string }
 type mobMetaSources []mobMetaSource
 
@@ -159,8 +144,6 @@ func mobMeta(fields string, sources mobMetaSources, capture string, entries ...m
 	return mobMetaDescriptor{fields, capture, sources, entries}
 }
 
-// mobMetadataSchema is shared by pairing, tick deltas and /data.
-// Explicit positions preserve main's differing goat, bee and blaze order and spawn helpers.
 var mobMetadataSchema = []mobMetaDescriptor{
 	mobMeta("health", mobMetaSources{{"m.Health", "float64", "float32(m.Health)", ""}}, `s.health = float32(m.Health)`, mobMetaEntry{200, 200, `w.floatTold(protocol.MetadataIndexLivingHealth, now.health, was.health, true)`}),
 	mobMeta("air", mobMetaSources{{"m.AirSupply", "int", "", ""}}, `s.air = m.AirSupply`, mobMetaEntry{140, 140, `w.varInt(protocol.MetadataIndexAir, protocol.MetadataVarInt, now.air, was.air)`}),
@@ -455,41 +438,32 @@ s.carried = m.CarriedBlock()`, mobMetaEntry{370, 370, `if t == entity.TypeEnderm
 	mobMeta("", nil, ``, mobMetaEntry{723, -1, `if t == entity.TypeSalmon && m.SalmonSize != entity.SalmonMedium { w.putVarInt(protocol.MetadataIndexSalmonSize, protocol.MetadataVarInt, m.SalmonSize) }; putMobAnimalMetadata(&w.b, m)`}),
 }
 
-// defaultCollarDye is the dye ID of the collar a wolf or cat starts with.
 var defaultCollarDye = dyeOfColour(entity.WolfDefaultCollar)
 
-// mobMetaDefaults is what a client assumes of an untold mob, compared by a
-// spawn walk; unset fields default to zero.
 var mobMetaDefaults = mobMetadataState{
-	// vanilla: EnderDragon.DATA_PHASE defaults to HOVERING.
 	dragonPhase: 10,
 	air:         rules.MaxAirSupply,
 	pose:        protocol.PoseStanding,
-	// 1 while the fuse runs, the idle -1 the client's default.
+
 	swell: -1,
-	// A level no data has, so a spawn tells every villager's data.
+
 	villager: entity.VillagerData{Level: -1},
 	collar:   defaultCollarDye,
-	// vanilla: Wolf.DATA_ANGER_END_TIME, -1 for none
+
 	angerEnd: -1,
 }
 
-// mobMetaWriter is a spawn or delta walk of mobMetadataTable. Field methods
-// compare inline and write out of line, so a walk costs one comparison per
-// field.
 type mobMetaWriter struct {
 	b     protocol.Buffer
 	delta bool
 }
 
-// byte is a Byte field.
 func (w *mobMetaWriter) byte(index, now, was uint8) {
 	if now != was {
 		w.putByte(index, now)
 	}
 }
 
-// mobHandState is the hand-state byte of a mob: the use and its off-hand bit.
 func mobHandState(m *entity.Mob) uint8 {
 	var state uint8
 	if m.UsingItem {
@@ -501,50 +475,42 @@ func mobHandState(m *entity.Mob) uint8 {
 	return state
 }
 
-// flag is a boolean sent as a Byte field: bit when true, 0 when false.
 func (w *mobMetaWriter) flag(index, bit uint8, now, was bool) {
 	if now != was {
 		w.putFlag(index, bit, now)
 	}
 }
 
-// boolean is a Boolean field.
 func (w *mobMetaWriter) boolean(index uint8, now, was bool) {
 	if now != was {
 		w.putBool(index, now)
 	}
 }
 
-// spawnFlag is a Boolean a spawn alone tells, while true.
 func (w *mobMetaWriter) spawnFlag(index uint8, v bool) {
 	if v {
 		w.putBool(index, true)
 	}
 }
 
-// varInt is a field sent as a VarInt (VarInt, Pose, Optional Block State).
 func (w *mobMetaWriter) varInt(index uint8, serializer int32, now, was int) {
 	if now != was {
 		w.putVarInt(index, serializer, now)
 	}
 }
 
-// varIntTold is varInt where a spawn sends the field when told, not
-// whenever it is not the default.
 func (w *mobMetaWriter) varIntTold(index uint8, serializer int32, now, was int, told bool) {
 	if w.delta && now != was || !w.delta && told {
 		w.putVarInt(index, serializer, now)
 	}
 }
 
-// floatTold is a Float field a spawn tells where told says.
 func (w *mobMetaWriter) floatTold(index uint8, now, was float32, told bool) {
 	if w.delta && now != was || !w.delta && told {
 		w.putFloat(index, now)
 	}
 }
 
-// sleepSpot is the Optional BlockPos of the bed a body lies in.
 func (w *mobMetaWriter) sleepSpot(index uint8, now, was sleepSpot) {
 	if now != was {
 		w.b.PutMetadata(index, protocol.MetadataOptionalPosition)
@@ -555,22 +521,17 @@ func (w *mobMetaWriter) sleepSpot(index uint8, now, was sleepSpot) {
 	}
 }
 
-// varLong is a VarLong field.
 func (w *mobMetaWriter) varLong(index uint8, now, was int64) {
 	if now != was {
 		w.putVarLong(index, now)
 	}
 }
 
-// owner is an Optional Living Entity Reference field, the zero UUID none.
 func (w *mobMetaWriter) owner(index uint8, now, was uuid.UUID) {
 	if now != was {
 		w.putOwner(index, now)
 	}
 }
-
-// The put methods write one entry; they stay out of line so the field
-// methods above inline.
 
 //go:noinline
 func (w *mobMetaWriter) putByte(index, v uint8) {
@@ -621,13 +582,11 @@ func (w *mobMetaWriter) putOwner(index uint8, owner uuid.UUID) {
 	}
 }
 
-// mobMetadataFields is the comparable part of the metadata state, compared
-// whole by mobMetadataTurned so a new field cannot be missed.
 type mobMetadataFields struct {
 	armadilloState int
 	copperWeather  int
 	copperState    int
-	// snifferState and snifferDropSeedAt are Sniffer.DATA_STATE and DATA_DROP_SEED_AT_TICK.
+
 	snifferState, snifferDropSeedAt int
 	pandaUnhappy                    int
 	pandaMain                       uint8
@@ -685,7 +644,7 @@ type mobMetadataFields struct {
 	unhappy     int
 	hasEgg      bool
 	layingEgg   bool
-	// guardianMoving and guardianTarget are Guardian's two fields.
+
 	ageLocked                             bool
 	allayDancing, allayCooling            bool
 	tropicalVariant                       int
@@ -696,7 +655,7 @@ type mobMetadataFields struct {
 	axolotlPlayingDead, axolotlFromBucket bool
 	guardianMoving                        bool
 	puffState                             int
-	// striderCold is Strider.DATA_SUFFOCATING.
+
 	striderCold    bool
 	itemBoost      int32
 	guardianTarget int32
@@ -705,67 +664,54 @@ type mobMetadataFields struct {
 	ghastCharging  bool
 	witherHeads    [3]int32
 	witherInvul    int
-	// staysStill is HappyGhast.STAYS_STILL, which keeps a client from steering.
+
 	staysStill bool
 	creaking   entity.CreakingView
-	// horseFlags and horseVariant are AbstractHorse's flag byte and Horse's
-	// variant.
+
 	horseFlags   uint8
 	horseVariant int32
-	// llamaStrength is Llama.DATA_STRENGTH_ID.
+
 	llamaStrength int32
 	chest         bool
-	// tamableFlags and owner are TamableAnimal's flag byte and owner
-	// reference; the zero UUID is no owner.
+
 	tamableFlags uint8
 	nautilusDash bool
-	// camelDash and camelPoseTick are Camel.DASH and LAST_POSE_CHANGE_TICK.
+
 	camelDash     bool
 	camelPoseTick int64
 	owner         uuid.UUID
-	// collar is a wolf's or cat's collar dye ID.
+
 	collar uint8
-	// lying and relaxing are a cat's bed poses.
+
 	lying, relaxing bool
-	// begging is a wolf's interested flag.
+
 	begging bool
-	// angerEnd is a wolf's or bee's DATA_ANGER_END_TIME: the game tick its
-	// anger ends, -1 for none.
+
 	angerEnd int64
-	// particleRevision is the mob's effect revision when particles carries a
-	// colored entity_effect option.
+
 	particleRevision uint64
-	// ambient is the mob's effect particle frequency flag.
+
 	ambient bool
-	// sleepingPos is a sleeping villager's bed head.
+
 	sleepingPos sleepSpot
 }
 
-// sleepSpot is an Optional BlockPos: the bed a sleeping body lies in.
 type sleepSpot struct {
 	set     bool
 	x, y, z int32
 }
 
-// mobMetadataState is an immutable revision shared by watchers told the same
-// metadata. particles is outside the comparable fields because a slice makes
-// a struct incomparable with ==.
+// Published revisions are immutable and can be shared by multiple watchers.
 type mobMetadataState struct {
 	mobMetadataFields
-	// particles is the body's effect particles, the baselines mobEffectTells
-	// carries.
 	particles []effect.Particle
 }
 
-// mobMetadataTurned reports whether two states differ, slices compared by
-// content.
 func mobMetadataTurned(now, was mobMetadataState) bool {
 	return now.mobMetadataFields != was.mobMetadataFields ||
 		!slices.Equal(now.particles, was.particles)
 }
 
-// putVillagerMetadata writes changed Villager Data and finalized flag; the
-// villager and zombie villager register them at different indices.
 func putVillagerMetadata(b *protocol.Buffer, t entity.MobType, now, was entity.VillagerData) {
 	dataIndex, finalizedIndex := uint8(protocol.MetadataIndexVillagerData), uint8(protocol.MetadataIndexVillagerDataFinalized)
 	if t == entity.TypeVillager {

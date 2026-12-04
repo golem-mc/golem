@@ -1,6 +1,7 @@
 package world
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/golem-mc/golem/registry"
@@ -340,6 +341,34 @@ func BenchmarkFluidSingleOutlet(b *testing.B) {
 	}
 }
 
+func BenchmarkLavaSourceOutlets(b *testing.B) {
+	w := newTestWorld(b, NewFlatGenerator())
+	b.Cleanup(func() { w.Close() })
+	w.Acquire(ChunkPos{})
+	const x, y, z = 8, 80, 8
+	w.SetBlock(x, y-1, z, stoneState)
+	source := lavaByLevel[0]
+	w.SetBlock(x, y, z, source)
+	for _, d := range horizontal4 {
+		for dy := int32(-1); dy <= 0; dy++ {
+			w.SetBlock(x+d[0], y+dy, z+d[1], airState)
+		}
+	}
+	w.FlushLighting()
+	fs := fluidHolding(source)
+	var flows [4]fluidState
+	var winners [4]bool
+	b.ReportAllocs()
+	for b.Loop() {
+		flows, winners = fluidSideFlows(w, x, y, z, source, fs, fluidBehaviours[fluidLava])
+	}
+	for i := range flows {
+		if !winners[i] || flows[i] != (fluidState{kind: fluidLava, amount: 6}) {
+			b.Fatalf("side %d = %+v winner %v, want nonfalling amount 6", i, flows[i], winners[i])
+		}
+	}
+}
+
 func BenchmarkLavaBesideSlabs(b *testing.B) {
 	w := newTestWorld(b, NewFlatGenerator())
 	b.Cleanup(func() { w.Close() })
@@ -381,6 +410,48 @@ func BenchmarkWaterBesideSlabs(b *testing.B) {
 	}
 	if winners != [4]bool{} {
 		b.Fatalf("winning directions = %v, want none", winners)
+	}
+}
+
+func BenchmarkWaterWashesAwayCobweb(b *testing.B) {
+	for _, hives := range []int{0, 64, 256} {
+		b.Run("hives="+strconv.Itoa(hives), func(b *testing.B) {
+			w := newTestWorld(b, NewFlatGenerator())
+			b.Cleanup(func() { w.Close() })
+			chunk, _ := w.Acquire(ChunkPos{})
+			hive := registry.BlockBeehive.DefaultState()
+			for i := range int32(hives) {
+				x, z := i%16, i/16
+				w.SetBlock(x, 70, z, hive)
+				w.EnsureBlockEntityForBlock(x, 70, z)
+			}
+			if got := len(chunk.carriedBlockEntities.Items); got != hives {
+				b.Fatalf("got %d carried beehives, want %d", got, hives)
+			}
+
+			const x, y, z = 8, 80, 8
+			cobweb := registry.BlockCobweb.DefaultState()
+			water := waterByLevel[1]
+			flow := fluidHolding(water)
+			from := [3]int32{x - 1, y, z}
+			p := NewPhysics(w)
+			var changes []BlockChange
+			w.SetBlock(x, y, z, cobweb)
+			p.spreadTo(x, y, z, cobweb, flow, from, &changes)
+			b.ReportAllocs()
+			for b.Loop() {
+				w.SetBlock(x, y, z, cobweb)
+				p.effects = p.effects[:0]
+				changes = changes[:0]
+				p.spreadTo(x, y, z, cobweb, flow, from, &changes)
+			}
+			if len(changes) != 1 || changes[0].State != water {
+				b.Fatalf("got block changes %+v, want one level-1 water change", changes)
+			}
+			if len(p.effects) != 1 || p.effects[0].BreakDrop != cobweb || p.effects[0].BreakTag != nil {
+				b.Fatalf("got effects %+v, want one cobweb break-drop with no tag", p.effects)
+			}
+		})
 	}
 }
 
@@ -678,5 +749,24 @@ func BenchmarkFallingFluidVisit(b *testing.B) {
 				b.Fatalf("falling fluid visit made %d block changes, want none and the same fluid level", len(changes))
 			}
 		})
+	}
+}
+
+func BenchmarkMissingFallingFeeder(b *testing.B) {
+	w := newTestWorld(b, NewFlatGenerator())
+	b.Cleanup(func() { w.Close() })
+	w.Acquire(ChunkPos{})
+	const x, y, z = 8, 80, 8
+	if !w.SetBlock(x, y, z, waterByLevel[8]) || !w.SetBlock(x-1, y, z, waterByLevel[0]) {
+		b.Fatal("could not place the fixture")
+	}
+	w.FlushLighting()
+	behaviour := fluidBehaviours[fluidWater]
+	want := fluidState{kind: fluidWater, amount: 7}
+	b.ReportAllocs()
+	for b.Loop() {
+		if got, _, _ := scheduledLiquidAt(w, x, y, z, waterByLevel[8], true, behaviour); got != want {
+			b.Fatalf("fluid = %+v, want %+v", got, want)
+		}
 	}
 }

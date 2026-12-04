@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/effect"
+	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
@@ -56,6 +57,7 @@ func TestMobFallDamageAttributesAndJumpBoost(t *testing.T) {
 	t.Parallel()
 	w := newTestWorld()
 	floor(w, -2, -2, 2, 2, 63, defaultState(t, "minecraft:stone"))
+	plainFall := rules.FallOn(rules.OnPos(w, 0.5, 64, 0.5, 0.3))
 	for _, boosted := range []bool{false, true} {
 		m := NewMob(TypeCow, 1, 0.5, 64, 0.5, 1)
 		if boosted {
@@ -71,12 +73,12 @@ func TestMobFallDamageAttributesAndJumpBoost(t *testing.T) {
 		if boosted {
 			want = 2
 		}
-		damage, _, _, _ := m.fallBlow(w, 14)
+		damage, _, _ := m.fallBlow(14, plainFall)
 		if damage != want {
 			t.Errorf("boosted=%v: fourteen-block fall damage=%g, want %g", boosted, damage, want)
 		}
 		m.ClearEffects()
-		if damage, _, _, _ := m.fallBlow(w, 14); damage != 4 {
+		if damage, _, _ := m.fallBlow(14, plainFall); damage != 4 {
 			t.Errorf("fall damage after clearing effects=%g, want 4", damage)
 		}
 	}

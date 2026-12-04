@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Each kind's interface methods sit on a small type of their own, so a handle
-// has exactly the interfaces of its kind. The state
-// they read is the saved compound's, and writes merge over it.
 type (
 	standOps     struct{ e pluginEntity }
 	frameOps     struct{ e pluginEntity }
@@ -78,8 +75,6 @@ type (
 	}
 )
 
-// pluginTypedHandle answers the handle of the kinds whose interfaces follow
-// from the entity type, nil for the rest.
 func pluginTypedHandle(base pluginEntity, t registry.EntityType) plugin.Entity {
 	e := base
 	switch t {
@@ -127,7 +122,6 @@ func floatList(v ...float32) nbt.List {
 	return nbt.NewList(items)
 }
 
-// withEntry merges one nested compound's key over the saved one, keeping its siblings.
 func (e pluginEntity) mergeInto(key, field string, v nbt.Tag) {
 	inner, _ := nbt.CompoundView(e.saved()[key])
 	c := maps.Clone(inner)
@@ -152,10 +146,8 @@ func (e pluginEntity) floatField(key string, def float32) float32 {
 }
 func (e pluginEntity) intField(key string) int { n, _ := nbt.IntField(e.saved(), key); return int(n) }
 
-// Armor stand.
 var standPoseKeys = [...]string{"Head", "Body", "LeftArm", "RightArm", "LeftLeg", "RightLeg"}
 
-// vanilla: ArmorStand.DEFAULT_*_POSE
 var standPoseDefaults = [...][3]float32{{}, {}, {-10, 0, -10}, {-15, 0, 10}, {-1, 0, -1}, {1, 0, 1}}
 
 func (o standOps) Small() bool         { return o.e.flag("Small") }
@@ -180,21 +172,15 @@ func (o standOps) SetPose(p plugin.ArmorStandPart, r plugin.Vec3) {
 	o.e.mergeInto("Pose", standPoseKeys[p], floatList(float32(r.X), float32(r.Y), float32(r.Z)))
 }
 
-// Hanging entities and item frames.
 func (o hangOps) Facing() plugin.BlockFace {
 	saved := o.e.saved()
 	if n, ok := nbt.ByteField(saved, "Facing"); ok {
 		return plugin.BlockFace(n) % 6
 	}
-	// A painting's facing is the 2D id: south, west, north, east.
 	n, _ := nbt.ByteField(saved, "facing")
 	return [...]plugin.BlockFace{plugin.South, plugin.West, plugin.North, plugin.East}[n&3]
 }
 
-// SetFacing turns a frame or painting on the block it hangs from; a vertical
-// painting is refused. force skips nothing here: the anchor cell does not
-// move, so there is no support to check.
-// vanilla: HangingEntity.setDirection
 func (o hangOps) SetFacing(f plugin.BlockFace, force bool) bool {
 	if f > plugin.East {
 		return false
@@ -234,7 +220,6 @@ func (o frameOps) SetFixed(v bool)   { o.e.setFlag("Fixed", v) }
 func (o frameOps) Visible() bool     { return !o.e.flag("Invisible") }
 func (o frameOps) SetVisible(v bool) { o.e.setFlag("Invisible", !v) }
 
-// Primed TNT.
 func (o tntOps) Fuse() int { n, _ := nbt.ShortField(o.e.saved(), "fuse"); return int(n) }
 func (o tntOps) SetFuse(n int) {
 	o.e.merge(nbt.Compound{"fuse": nbt.Short(clampInt16(n))})
@@ -251,12 +236,9 @@ func (o tntOps) Source() (plugin.Entity, bool) {
 	return o.e.host.pluginEntityOf(b), true
 }
 
-// Yield is the explosion power, 4 when unset.
-// vanilla: PrimedTnt.DEFAULT_EXPLOSION_POWER
 func (o tntOps) Yield() float32     { return o.e.floatField("explosion_power", 4) }
 func (o tntOps) SetYield(v float32) { o.e.merge(nbt.Compound{"explosion_power": nbt.Float(max(v, 0))}) }
 
-// Falling block.
 func blockStateOfTag(tag nbt.Tag) plugin.BlockState {
 	st, _ := registry.StateOfTag(tag)
 	return plugin.BlockState(st)
@@ -283,7 +265,6 @@ func (o fallOps) SetDropItem(v bool)       { o.e.setFlag("DropItem", v) }
 func (o fallOps) HurtEntities() bool       { return o.e.flag("HurtEntities") }
 func (o fallOps) SetHurtEntities(v bool)   { o.e.setFlag("HurtEntities", v) }
 
-// Displays.
 func (o dispOps) Transform() plugin.Transform {
 	t, _ := nbt.CompoundView(o.e.saved()["transformation"])
 	out := plugin.Transform{Translation: [3]float32(floatsOf(t, "translation", 3)),
@@ -325,7 +306,6 @@ func (o dispOps) Brightness() *[2]int {
 	return &[2]int{int(block), int(sky)}
 }
 
-// SetBrightness takes [block, sky] light, each 0 to 15, as Brightness answers.
 func (o dispOps) SetBrightness(b *[2]int) {
 	if b == nil {
 		o.e.drop("brightness")
@@ -382,8 +362,6 @@ func (o textDispOps) SetText(t plugin.Text) {
 	o.e.merge(nbt.Compound{"text": protocol.TextTag(pluginProtocolText(t))})
 }
 
-// LineWidth is 200 when unset.
-// vanilla: Display.TextDisplay.readAdditionalSaveData
 func (o textDispOps) LineWidth() int {
 	if n, ok := nbt.IntField(o.e.saved(), "line_width"); ok {
 		return int(n)
@@ -392,8 +370,6 @@ func (o textDispOps) LineWidth() int {
 }
 func (o textDispOps) SetLineWidth(n int) { o.e.merge(nbt.Compound{"line_width": nbt.Int(int32(n))}) }
 
-// Background is the explicit ARGB colour, the default 0x40000000 when the
-// saved form leaves it unset.
 func (o textDispOps) Background() uint32 {
 	if n, ok := nbt.IntField(o.e.saved(), "background"); ok {
 		return uint32(n)
@@ -406,7 +382,6 @@ func (o textDispOps) SetBackground(c uint32) {
 func (o textDispOps) SeeThrough() bool     { return o.e.flag("see_through") }
 func (o textDispOps) SetSeeThrough(v bool) { o.e.setFlag("see_through", v) }
 
-// Interaction.
 func (o interOps) Size() (float32, float32) {
 	return o.e.floatField("width", 1), o.e.floatField("height", 1)
 }
@@ -416,7 +391,6 @@ func (o interOps) SetSize(w, h float32) {
 func (o interOps) Responsive() bool     { return o.e.flag("response") }
 func (o interOps) SetResponsive(v bool) { o.e.setFlag("response", v) }
 
-// Projectiles and arrows.
 func (o projOps) Shooter() (plugin.Entity, bool) {
 	id, ok := o.e.uuidField("Owner")
 	if !ok {
@@ -434,8 +408,6 @@ func (o projOps) SetShooter(s plugin.Entity) {
 		return
 	}
 	o.e.setUUID("Owner", s.UUID())
-	// A player's arrow is no longer disallowed.
-	// vanilla: AbstractArrow.setOwner
 	if _, ok := s.(plugin.Player); ok {
 		if n, ok := nbt.ByteField(o.e.saved(), "pickup"); ok && plugin.ArrowPickup(n) == plugin.PickupDisallowed {
 			o.e.merge(nbt.Compound{"pickup": nbt.Byte(int8(plugin.PickupAllowed))})
@@ -485,8 +457,6 @@ func (o arrowOps) Potion() (plugin.Key, []plugin.EffectInstance, bool) {
 		}
 		key, _ = plugin.ParseKey(name)
 	}
-	// The effects are the shot's own: a tipped arrow's durations are scaled.
-	// vanilla: Arrow.getPotionContents, PotionContents.forEachEffect
 	e := pickupEffect(stack)
 	var out []plugin.EffectInstance
 	add := func(name string, ticks, amp int32) {
@@ -503,9 +473,6 @@ func (o arrowOps) Potion() (plugin.Key, []plugin.EffectInstance, bool) {
 	return key, out, true
 }
 
-// SetPotion turns the arrow into a tipped arrow of the potion; false for a
-// potion this version lacks or a kind that is not a plain arrow.
-// vanilla: Arrow.setPotionContents
 func (o arrowOps) SetPotion(key plugin.Key) bool {
 	if o.e.Type() != registry.EntityTypeArrow {
 		return false
@@ -514,7 +481,6 @@ func (o arrowOps) SetPotion(key plugin.Key) bool {
 	return ok && o.e.merge(item)
 }
 
-// tippedArrowItem is the "item" tag of an arrow tipped with the potion.
 func tippedArrowItem(key plugin.Key) (nbt.Compound, bool) {
 	id, ok := registry.PotionID(key.String())
 	if !ok {

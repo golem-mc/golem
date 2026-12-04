@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// pluginData converts at the boundary; every read and write owns its mutable values.
 type pluginData struct {
 	read  func(string, func(nbt.Tag))
 	keys  func(func(nbt.Tag) bool) []string
@@ -107,7 +106,6 @@ func pluginDataValue(tag nbt.Tag) (any, bool) {
 	}
 }
 
-// pluginDataSupported validates persisted tags without materializing their values.
 func pluginDataSupported(tag nbt.Tag) bool {
 	switch v := tag.(type) {
 	case nbt.Byte, nbt.Int, nbt.Long, nbt.Double, nbt.String, nbt.ByteArray, nbt.IntArray, nbt.LongArray:

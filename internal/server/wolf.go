@@ -8,12 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// useOnWolf handles a click on a wolf. A wild one may be tamed with a
-// bone. A tame one, in order: food heals it when hurt, the owner's dye
-// recolours the collar, anyone's food goes to breeding and growing, and the
-// owner's other clicks toggle sitting. The owner can armor a grown wolf,
-// mend a sitting one's armor with a scute, and shear the armor off.
-// vanilla: Wolf.mobInteract, Entity.interact
 func (c *client) useOnWolf(ent *mobEntity, hand int32, held protocol.ItemStack, sneaking bool) (bool, error) {
 	s := c.srv
 	s.mobsMu.Lock()
@@ -26,7 +20,6 @@ func (c *client) useOnWolf(ent *mobEntity, hand int32, held protocol.ItemStack, 
 	if m.Tamable.Tame {
 		owner := m.IsOwnedBy(c.player.UUID)
 		if registry.Item(held.ItemID).InTag(registry.ItemTagIDWolfCollarDyes) && owner {
-			// A dye the collar already wears is a pass: no toggle either.
 			colour, _ := rules.DyeItemColour(held)
 			changed := m.DyeCollar(colour)
 			s.mobsMu.Unlock()
@@ -77,14 +70,11 @@ func (c *client) useOnWolf(ent *mobEntity, hand int32, held protocol.ItemStack, 
 		}
 		return false, nil
 	}
-	// Make the attribute map before taming raises the maximum, so the rise is
-	// sent as a change.
 	if m.Attributes() == nil {
 		m.SetAttributes(m.BuildAttributes(savedAttributes(ent.saved)))
 	}
 	tamed := m.RollTame()
 	if tamed {
-		// The listener runs with no lock held.
 		s.mobsMu.Unlock()
 		tamed = c.tameAllowed(ent)
 		s.mobsMu.Lock()
@@ -108,8 +98,6 @@ func (c *client) useOnWolf(ent *mobEntity, hand int32, held protocol.ItemStack, 
 	return true, nil
 }
 
-// bodyInteraction is a mob, its variant and its body slot as an advancement
-// criterion reads it.
 func (s *Server) bodyInteraction(ent *mobEntity) advancement.EntityInteraction {
 	m := ent.mob
 	e := advancement.EntityInteraction{Type: m.Type.Name(), Baby: m.IsBaby(), Variant: m.Variant, Loot: s.mobLoot(ent)}
@@ -119,8 +107,6 @@ func (s *Server) bodyInteraction(ent *mobEntity) advancement.EntityInteraction {
 	return e
 }
 
-// wolfScuteParticles is the armadillo scute spray of cracking armor.
-// vanilla: Wolf.actuallyHurt
 func wolfScuteParticles(m *entity.Mob) []byte {
 	const id = protocol.ParticleItem
 	var data protocol.Buffer

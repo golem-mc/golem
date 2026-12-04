@@ -100,18 +100,14 @@ func CapFallAccumulation(vy float64, fall *float64) {
 // noCtx is the context of a body powder snow never holds up.
 var noCtx collideCtx
 
-var (
-	powderSnowFull = []world.CollisionBox{{MaxX: 1, MaxY: 1, MaxZ: 1}}
-	// powderSnowFalling is FALLING_COLLISION_SHAPE, 0.9f high.
-	powderSnowFalling = []world.CollisionBox{{MaxX: 1, MaxY: float64(float32(0.9)), MaxZ: 1}}
-)
+var powderSnowFull = []world.CollisionBox{{MaxX: 1, MaxY: 1, MaxZ: 1}}
 
 // powderSnowBoxes is powder snow's collision for body c with its box floor
 // at bottom, in cell row cellY.
 // vanilla: PowderSnowBlock.getCollisionShape, EntityCollisionContext.isAbove
 func powderSnowBoxes(c collideCtx, cellY int32, bottom float64) []world.CollisionBox {
-	if c.fallDistance > 2.5 {
-		return powderSnowFalling
+	if boxes := world.PowderSnowFalling(c.fallDistance); boxes != nil {
+		return boxes
 	}
 	if c.fallingBlock || c.walker && world.BodyAbove(bottom, float64(cellY)+1) {
 		return powderSnowFull
@@ -238,13 +234,6 @@ func cellBoxes(w World, c collideCtx, state uint16, x, y, z int32, bottom float6
 // and the rounding of the coordinates it compares.
 const coreMargin = 1e-6
 
-// clipMove is Shapes.collide on one axis: how far box b's leading face may
-// travel by d before entering a shape. It returns the box moved (flush
-// against the stopper, or the full distance), obstacleTop (the highest top
-// it stopped on, for the step-up) and blocked. A shape that only touches
-// the box shares nothing with it, so a resting body slides freely. The
-// world's collidable bodies stop the move too.
-// vanilla: Shapes.collide / VoxelShape.collide, Entity.collide
 func clipMove(w World, c collideCtx, b AABB, axis int, d float64) (AABB, float64, bool) {
 	b, top, allowed := clipAllowed(w, c, b, axis, d)
 	return b, top, allowed != d
@@ -402,9 +391,6 @@ func borderWalls(w World, b AABB, dx, dz float64) []AABB {
 	}
 }
 
-// collideHorizontal moves the box horizontally, larger axis first as
-// vanilla's collide does. It reports which axes were stopped and the higher
-// obstacle top, for the step-up.
 func collideHorizontal(w World, c collideCtx, b AABB, dx, dz float64) (AABB, float64, bool, bool) {
 	b, top, ax, az := collideHorizontalAllowed(w, c, b, dx, dz)
 	return b, top, ax != dx, az != dz

@@ -298,14 +298,9 @@ func (e *entitySnapshot) SetDataTag(tag nbt.CompoundTag) bool {
 		s := e.srv
 		s.itemsMu.Lock()
 		before := itemFields(body)
-		oldX, oldY, oldZ := sectionSortKey(body)
+		was := itemSectionOf(body)
 		applyItemTag(body, data)
-		x, y, z := sectionSortKey(body)
-		// vanilla: PersistentEntitySectionManager.Callback.onMove
-		if x != oldX || y != oldY || z != oldZ {
-			s.itemOrder++
-			body.sectionOrder = s.itemOrder
-		}
+		s.reorderIfSectionChanged(body, itemSectionOf(body) != was)
 		if s.itemCols != nil {
 			s.itemCols.add(body)
 		}
@@ -760,45 +755,55 @@ func (e *entitySnapshot) SetItemIn(slot command.ItemSlot, stack protocol.ItemSta
 		return true
 	case *armorStandEntity:
 		e.srv.armorStandsMu.Lock()
-		// A disabled armour slot is one the stand cannot use, so it takes
-		// no armour. vanilla: ArmorStand.canUseSlot
 		if _, armour := armorSlotName(slot); armour && !stack.Empty() && ref.stand.SlotLocked(wire) {
 			e.srv.armorStandsMu.Unlock()
 			return false
 		}
 		old := ref.stand.StackOf(wire)
-		ref.stand.SetStack(wire, stack)
-		equipment := armorStandEquipment(ref)
 		w := ref.w
 		fx := equipFx{x: ref.stand.X, y: ref.stand.Y, z: ref.stand.Z, category: protocol.SoundCategoryNeutral,
 			silent: ref.look.silent}
-		e.srv.armorStandsMu.Unlock()
-		e.srv.broadcastWorld(w, protocol.IDPlayEntityEquipment, equipment)
+		e.srv.writeArmorStandSlotLocked(ref, wire, stack)
 		e.srv.slotEquipFeedback(w, wire, old, stack, fx)
 		return true
 	case *mannequinEntity:
 		e.srv.mannequinsMu.Lock()
 		m := ref.mannequin
-		old := [6]protocol.ItemStack{m.MainHand, m.OffHand, m.Worn[0], m.Worn[1], m.Worn[2], m.Worn[3]}[wire]
+		old := mannequinEquipmentNow(m)[wire]
+		w := ref.w
 		fx := equipFx{x: m.X, y: m.Y, z: m.Z, category: protocol.SoundCategoryNeutral, silent: ref.look.silent}
-		switch wire {
-		case 0:
-			m.MainHand = stack
-		case 1:
-			m.OffHand = stack
-		default:
-			m.Worn[wire-2] = stack
-		}
-		m.SyncEquipmentModifiers()
-		slots := mannequinEquipmentNow(m)
-		equipment := equipmentEntriesPayload(m.ID, slots[:], []int{wire})
-		watchers, w := trackedWatchers(ref.tracked), ref.w
-		e.srv.mannequinsMu.Unlock()
-		e.srv.tellWatchers(w, watchers, []outbound{{id: protocol.IDPlayEntityEquipment, data: equipment}})
+		e.srv.writeMannequinSlotLocked(ref, wire, stack)
 		e.srv.slotEquipFeedback(w, wire, old, stack, fx)
 		return true
 	}
 	return false
+}
+
+// writeArmorStandSlotLocked releases armorStandsMu before sending.
+func (s *Server) writeArmorStandSlotLocked(ref *armorStandEntity, wire int, stack protocol.ItemStack) {
+	ref.stand.SetStack(wire, stack)
+	equipment, w := armorStandEquipment(ref), ref.w
+	s.armorStandsMu.Unlock()
+	s.broadcastWorld(w, protocol.IDPlayEntityEquipment, equipment)
+}
+
+// writeMannequinSlotLocked releases mannequinsMu before sending.
+func (s *Server) writeMannequinSlotLocked(ref *mannequinEntity, wire int, stack protocol.ItemStack) {
+	m := ref.mannequin
+	switch wire {
+	case protocol.EquipMainHand:
+		m.MainHand = stack
+	case protocol.EquipOffHand:
+		m.OffHand = stack
+	default:
+		m.Worn[wire-protocol.EquipFeet] = stack
+	}
+	m.SyncEquipmentModifiers()
+	slots := mannequinEquipmentNow(m)
+	equipment := equipmentEntriesPayload(m.ID, slots[:], []int{wire})
+	watchers, w := trackedWatchers(ref.tracked), ref.w
+	s.mannequinsMu.Unlock()
+	s.tellWatchers(w, watchers, []outbound{{id: protocol.IDPlayEntityEquipment, data: equipment}})
 }
 
 // setMannequinSlot fills a mannequin's body or saddle slot, which takes only
@@ -902,15 +907,31 @@ func (e *entitySnapshot) setContents(stack protocol.ItemStack) bool {
 	return false
 }
 
-// UpdateItemIn runs update on a mob's hand slot and, if asked, stores the
-// result and tells viewers, all in one hold of the mob lock; other kinds
-// and slots return false.
 func (e *entitySnapshot) UpdateItemIn(slot command.ItemSlot, update func(protocol.ItemStack) (protocol.ItemStack, bool)) bool {
-	ref, ok := e.ref.(*mobEntity)
-	if !ok || (slot != command.ItemSlotMainHand && slot != command.ItemSlotOffHand) {
+	if slot != command.ItemSlotMainHand && slot != command.ItemSlotOffHand {
 		return false
 	}
-	e.srv.updateMobSlot(ref, int(slot-command.ItemSlotMainHand), update)
+	wire := int(slot - command.ItemSlotMainHand)
+	switch ref := e.ref.(type) {
+	case *mobEntity:
+		e.srv.updateMobSlot(ref, wire, update)
+	case *armorStandEntity:
+		e.srv.armorStandsMu.Lock()
+		if stack, write := update(ref.stand.StackOf(wire)); write {
+			e.srv.writeArmorStandSlotLocked(ref, wire, stack)
+		} else {
+			e.srv.armorStandsMu.Unlock()
+		}
+	case *mannequinEntity:
+		e.srv.mannequinsMu.Lock()
+		if stack, write := update(mannequinEquipmentNow(ref.mannequin)[wire]); write {
+			e.srv.writeMannequinSlotLocked(ref, wire, stack)
+		} else {
+			e.srv.mannequinsMu.Unlock()
+		}
+	default:
+		return false
+	}
 	return true
 }
 
@@ -1500,8 +1521,6 @@ func (s *Server) relocateHeldAcross(ref any, to *dimension, at player.Position) 
 }
 
 // Entities reads each kind under its own lock, returning a non-nil pool.
-// Results follow entity ID order; limited queries snapshot non-players only
-// until enough entities pass Accept.
 func (ws worldScope) Entities(filters command.EntityQuery) []command.Entity {
 	return ws.query(newEntityQuery(&filters))
 }
@@ -1515,7 +1534,7 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 		}
 	}
 	// Bound maintenance is linear in the batch size; larger limits collect once.
-	if q.Limit > 0 && q.Limit <= 16 && !q.byDistance() {
+	if q.Limit > 0 && q.Limit <= 16 && !q.byDistance() && !q.SectionOrder {
 		q.batch = q.Limit
 	}
 	if q.Limit > 0 {
@@ -1557,7 +1576,7 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 		if q.Limit > 0 {
 			if !q.skipCandidate(c.EntityID()) {
 				p := c.Position()
-				q.collect(entityCandidate{id: c.EntityID(), d: q.distance(p.X, p.Y, p.Z), ref: c})
+				q.collect(entityCandidate{id: c.EntityID(), d: q.distance(p.X, p.Y, p.Z), sec: q.sectionOf(p.X, p.Y, p.Z), ref: c})
 			}
 			continue
 		}
@@ -1640,6 +1659,10 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 	}
 	// A nearest or furthest limit already left the picks in that order.
 	if q.byDistance() {
+		return entities
+	}
+	if q.SectionOrder {
+		sortBySection(entities)
 		return entities
 	}
 	// IDs are handed out in spawn order, the order vanilla's level lookup
@@ -1825,7 +1848,7 @@ func (s *Server) snapshot(q *entityQuery, tags nbt.StringSet, ref any, id int32,
 		return nil
 	}
 	if q != nil && q.candidates != nil {
-		q.collect(entityCandidate{id: id, d: q.distance(pos.X, pos.Y, pos.Z), ref: ref, kind: q.kind})
+		q.collect(entityCandidate{id: id, d: q.distance(pos.X, pos.Y, pos.Z), sec: q.sectionOf(pos.X, pos.Y, pos.Z), ref: ref, kind: q.kind})
 		return nil
 	}
 	return &entitySnapshot{
@@ -2530,4 +2553,23 @@ func (s *Server) teleportBoatAcross(ref *boatEntity, to *dimension, at player.Po
 		}
 	}
 	return
+}
+
+type sectionEntity struct {
+	e   command.Entity
+	sec int64
+}
+
+func sortBySection(entities []command.Entity) {
+	keyed := make([]sectionEntity, len(entities))
+	for i, e := range entities {
+		p := e.Position()
+		keyed[i] = sectionEntity{e, world.SectionOf(p.X, p.Y, p.Z)}
+	}
+	slices.SortStableFunc(keyed, func(a, b sectionEntity) int {
+		return cmp.Or(cmp.Compare(a.sec, b.sec), cmp.Compare(a.e.EntityID(), b.e.EntityID()))
+	})
+	for i := range keyed {
+		entities[i] = keyed[i].e
+	}
 }

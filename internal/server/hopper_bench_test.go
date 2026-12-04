@@ -483,6 +483,29 @@ func BenchmarkHopperCartCompetingContainers(b *testing.B) {
 	}
 }
 
+func BenchmarkHopperVehicleChoice(b *testing.B) {
+	for _, n := range []int{1, 2, 16, 64} {
+		for _, indexed := range []bool{false, true} {
+			b.Run(fmt.Sprintf("N=%d/indexed=%t", n, indexed), func(b *testing.B) {
+				s, w := newBlockBenchServer(b, 0)
+				for range n {
+					s.spawnMinecart(w, "minecraft:chest_minecart", 4.5, 65, 4.5)
+				}
+				if indexed {
+					s.indexCartColumns(w)
+					defer s.dropCartColumns()
+				}
+				b.ReportAllocs()
+				for b.Loop() {
+					if s.entityContainerAt(w, 4.5, 65.5, 4.5, nil) == nil {
+						b.Fatal("no container chosen")
+					}
+				}
+			})
+		}
+	}
+}
+
 // BenchmarkHopperItemBox measures hopper item-box queries with N unrelated
 // items in distant chunks.
 func BenchmarkHopperItemBox(b *testing.B) {
@@ -621,8 +644,6 @@ func BenchmarkCartRejectedPickup(b *testing.B) {
 	}
 }
 
-// BenchmarkHopperItemColumns measures rebuilding the per-pass item-column index
-// across 32 chunks containing 2,000 items at hopper height with one hopper per chunk.
 func BenchmarkHopperItemColumns(b *testing.B) {
 	const (
 		numChunks = 32
@@ -630,14 +651,14 @@ func BenchmarkHopperItemColumns(b *testing.B) {
 	)
 	s, w := newBlockBenchServer(b, 5)
 	hopperState := registry.BlockHopper.DefaultState()
-	var hoppers [numChunks][2]int32
+	var hoppers [numChunks]*world.BlockEntity
 	for i := range int32(numChunks) {
 		cx, cz := i%6, i/6
 		b.Cleanup(w.HoldEntityTicking(world.ChunkPos{X: cx, Z: cz}))
 		hx, hz := cx*16+4, cz*16+4
 		w.SetBlock(hx, 64, hz, hopperState)
 		w.EnsureBlockEntity(hx, 64, hz, world.KindHopper)
-		hoppers[i] = [2]int32{hx, hz}
+		hoppers[i] = &world.BlockEntity{X: hx, Y: 64, Z: hz}
 	}
 	stone := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}
 	for i := range numItems {
@@ -654,14 +675,33 @@ func BenchmarkHopperItemColumns(b *testing.B) {
 	// Warm the map storage once so the loop measures steady-state clear and refill.
 	s.indexItemColumns(w)
 	for _, h := range hoppers {
-		s.itemsOverColumn(w, h[0], 64, h[1])
+		s.itemsOverColumn(w, h, hopperBox(h))
 	}
 
 	b.ReportAllocs()
 	for b.Loop() {
 		s.indexItemColumns(w)
 		for _, h := range hoppers {
-			s.itemsOverColumn(w, h[0], 64, h[1])
+			s.itemsOverColumn(w, h, hopperBox(h))
+		}
+	}
+}
+
+func BenchmarkCartBelowPotChunk(b *testing.B) {
+	s, w := newBlockBenchServer(b, 0)
+	pos := world.ChunkPos{}
+	c, _ := w.Acquire(pos)
+	b.Cleanup(func() { w.Release(pos) })
+	cart := s.spawnMinecart(w, "minecraft:hopper_minecart", 4.5, 64, 4.5)
+	w.SetBlock(4, 65, 4, registry.BlockDecoratedPot.DefaultState())
+	w.EnsureBlockEntity(4, 65, 4, world.KindDecoratedPot)
+	w.FlushLighting()
+	warm := w.CachedChunkPacket(c)
+	b.ReportAllocs()
+	for b.Loop() {
+		s.hopperCartSuck(cart)
+		if w.CachedChunkPacket(c) != warm {
+			b.Fatal("a failed pull rebuilt the chunk packet")
 		}
 	}
 }

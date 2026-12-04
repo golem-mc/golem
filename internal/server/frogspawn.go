@@ -28,8 +28,6 @@ type frogspawn struct {
 	sourceX, sourceY, sourceZ float64
 }
 
-// layFrogspawn places the block before its game event and laying sound.
-// vanilla: TryLaySpawnOnFluidNearLand
 func (s *Server) layFrogspawn(spawn frogspawn) {
 	state := registry.BlockFrogspawn.DefaultState()
 	s.setBlockAndTell(spawn.w, spawn.x, spawn.y, spawn.z, state)

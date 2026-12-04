@@ -24,25 +24,35 @@ func (s *stuckFactor) scale(dx, dy, dz float64) (float64, float64, float64, bool
 	return dx * f[0], dy * f[1], dz * f[2], true
 }
 
-// blockSpeedFactor is Entity.getBlockSpeedFactor for feet at (x, feetY, z):
-// the block it stands in, or the one below when that is ordinary. Water and
-// bubble columns keep their own factor; a waterlogged block or water plant
-// defers.
-// vanilla: Entity.getBlockSpeedFactor
 func blockSpeedFactor(w World, x, feetY, z float64) float64 {
-	state := w.BlockAt(int32(math.Floor(x)), int32(math.Floor(feetY)), int32(math.Floor(z)))
-	here := rules.BlockSpeedFactor(state)
-	if rules.IsWaterBlock(state) || rules.IsBubbleColumn(state) || here != 1 {
+	return blockSpeedFactorIn(w, feetBlock(w, x, feetY, z), x, feetY, z)
+}
+
+func blockSpeedFactorIn(w World, feet uint16, x, feetY, z float64) float64 {
+	if here, useHere := speedFactorHere(feet); useHere {
 		return here
 	}
 	return rules.BlockSpeedFactor(blockBelowFeet(w, x, feetY, z))
 }
 
-// blockJumpFactor is Entity.getBlockJumpFactor, choosing the block as
-// blockSpeedFactor does.
-// vanilla: Entity.getBlockJumpFactor
+func feetBlock(w World, x, feetY, z float64) uint16 {
+	return w.BlockAt(int32(math.Floor(x)), int32(math.Floor(feetY)), int32(math.Floor(z)))
+}
+
+func blockSpeedFactorFromSupport(w World, x, feetY, z, halfWidth, dx, dz float64, onGround bool) float64 {
+	if here, useHere := speedFactorHere(feetBlock(w, x, feetY, z)); useHere {
+		return here
+	}
+	return rules.BlockSpeedFactor(rules.MovementBlockBelow(w, x, feetY, z, halfWidth, dx, dz, onGround))
+}
+
+func speedFactorHere(state uint16) (factor float64, useHere bool) {
+	here := rules.BlockSpeedFactor(state)
+	return here, here != 1 || rules.IsWaterBlock(state) || rules.IsBubbleColumn(state)
+}
+
 func blockJumpFactor(w World, x, feetY, z float64) float64 {
-	here := rules.BlockJumpFactor(w.BlockAt(int32(math.Floor(x)), int32(math.Floor(feetY)), int32(math.Floor(z))))
+	here := rules.BlockJumpFactor(feetBlock(w, x, feetY, z))
 	if here != 1 {
 		return here
 	}

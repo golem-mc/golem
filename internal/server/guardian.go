@@ -10,16 +10,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// elderCurse is an elder guardian's curse come due: its place and whether
-// it is silent.
 type elderCurse struct {
 	w       *world.World
 	x, y, z float64
 	silent  bool
 }
 
-// guardianBeam lands a finished beam's magic damage, difficulty-scaled like
-// the blow after it. vanilla: Guardian.GuardianAttackGoal.tick
 func (s *Server) guardianBeam(strike mobStrike, victim *client) {
 	scaled := rules.ScaledWithDifficulty(strike.beam, strike.w.Difficulty())
 	landed, softened := victim.hurt(scaled, rules.DamageTypeIndirectMagic, &damageCause{
@@ -32,9 +28,6 @@ func (s *Server) guardianBeam(strike mobStrike, victim *client) {
 	}
 }
 
-// guardianBeamOnMob lands a guardian's beam on a mob target; the blow that
-// follows it is landingMobBlow's.
-// vanilla: Guardian.GuardianAttackGoal.tick
 func (s *Server) guardianBeamOnMob(strike mobStrike) {
 	s.mobsMu.Lock()
 	var victim *entity.Mob
@@ -50,24 +43,18 @@ func (s *Server) guardianBeamOnMob(strike mobStrike) {
 	}
 }
 
-// guardianThornsOnMob pricks a mob that struck a guardian with spikes out.
-// vanilla: Guardian.hurtServer
 func (s *Server) guardianThornsOnMob(w *world.World, attacker, guardian *entity.Mob) {
 	s.hurtMobBy(w, attacker, guardian, entity.GuardianThornsDamage(), rules.DamageTypeThorns)
 }
 
-// hurtMobBy hurts m with source behind it, knocking it back and recording
-// the attacker, and tells the damage event, motion, health and hurt sound.
 func (s *Server) hurtMobBy(w *world.World, m, source *entity.Mob, amount float64, damageType registry.DamageType) {
 	s.hurtMobByThen(w, m, source, amount, damageType, nil)
 }
 
-// hurtMobByThen applies a kind's additional push before collecting hurt packets.
 func (s *Server) hurtMobByThen(w *world.World, m, source *entity.Mob, amount float64, damageType registry.DamageType, after func()) {
 	s.hurtMobVia(w, m, source, nil, amount, damageType, after)
 }
 
-// directBody is the entity that carried a blow struck through another's cause.
 type directBody struct {
 	id       int32
 	identity uuid.UUID
@@ -75,8 +62,6 @@ type directBody struct {
 	removed  *removedBody // handle for listeners when the body is already gone
 }
 
-// hurtMobVia is hurtMobByThen with direct, the body that carried the blow
-// when it is not source: the event names it and the shove points away from it.
 func (s *Server) hurtMobVia(w *world.World, m, source *entity.Mob, direct *directBody, amount float64, damageType registry.DamageType, after func()) {
 	s.mobsMu.Lock()
 	ent := s.herdOf(w).book[m]
@@ -116,15 +101,12 @@ func (s *Server) hurtMobVia(w *world.World, m, source *entity.Mob, direct *direc
 	s.sendMobSends(sends)
 }
 
-// guardianPrick is a guardian whose spikes were out when a sweep reached it.
 type guardianPrick struct {
 	id      int32
 	x, y, z float64
 	killer  *rules.Killer
 }
 
-// guardianThorns pricks the player who struck a guardian with its spikes out.
-// vanilla: Guardian.hurtServer
 func (s *Server) guardianThorns(c *client, id int32, x, y, z float64, killer *rules.Killer) {
 	scaled := rules.ScaledWithDifficulty(entity.GuardianThornsDamage(), c.theWorld().Difficulty())
 	landed, softened := c.hurt(scaled, rules.DamageTypeThorns, &damageCause{
@@ -138,9 +120,6 @@ func (s *Server) guardianThorns(c *client, id int32, x, y, z float64, killer *ru
 	}
 }
 
-// elderGuardianCurse gives mining fatigue to players around an elder
-// guardian and shows each the apparition.
-// vanilla: ElderGuardian.customServerAiStep, MobEffectUtil.addEffectToPlayersAround
 func (s *Server) elderGuardianCurse(curse elderCurse, clients []*client) {
 	const fatigue = registry.MobEffectMiningFatigue
 	for _, c := range clients {

@@ -56,21 +56,12 @@ func IsClimbable(state uint16, below func() uint16) bool {
 	if b.InTag(climbableBlocks) {
 		return true
 	}
-	if !trapdoorBlocks[b] {
-		return false
-	}
-	if !registry.StateBool(state, registry.PropOpen) {
+	if !trapdoorBlocks[b] || !registry.StateBool(state, registry.PropOpen) {
 		return false
 	}
 	under := below()
 	return registry.BlockOf(under) == registry.BlockLadder &&
 		registry.StateValue(under, registry.PropFacing) == registry.StateValue(state, registry.PropFacing)
-}
-
-func ClimbableAt(w BlockReader, x, y, z float64) (uint16, bool) {
-	cx, cy, cz := int32(math.Floor(x)), int32(math.Floor(y)), int32(math.Floor(z))
-	state := w.BlockAt(cx, cy, cz)
-	return state, IsClimbable(state, func() uint16 { return w.BlockAt(cx, cy-1, cz) })
 }
 
 var (

@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// chunkSet wraps absolute chunk coordinates into a power-of-two bit window.
-// Reframe only after unloading departures: retained bits then keep their
-// coordinates when the window moves, without copying the overlapping area.
 type chunkSet struct {
 	center       world.ChunkPos
 	radius, side int32

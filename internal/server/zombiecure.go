@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// vanilla: ZombieVillager.mobInteract, startConverting
 func (c *client) cureZombieVillager(ent *mobEntity, hand int32) error {
 	s := c.srv
 	s.mobsMu.Lock()
@@ -25,12 +24,10 @@ func (c *client) cureZombieVillager(ent *mobEntity, hand int32) error {
 	return nil
 }
 
-// zombieVillagerCured applies ZombieVillager.finishConversion after the mob lock.
 func (s *Server) zombieVillagerCured(cv mobConversion, m *entity.Mob) {
 	old := cv.old.mob
 	ent := convertedEntity(cv.old, m, cv.w, conversionParams{})
 	drops := m.CuredFrom(old)
-	// CONVERSION finalizes the villager type without the zombie attribute roll.
 	m.FinalizeSpawn(m.SpawnDice(), cv.w.Biome(rules.BlockOf(old.X), rules.BlockOf(old.Y), rules.BlockOf(old.Z)), nil, rules.NewLocalDifficulty(cv.w.Difficulty(), s.effectiveDifficultyAt(cv.w, old.X, old.Z)))
 	curer := s.clientByUUID(old.CurePlayer())
 	if curer != nil && curer.theWorld() == cv.w {
@@ -50,8 +47,6 @@ func (s *Server) zombieVillagerCured(cv mobConversion, m *entity.Mob) {
 	}
 }
 
-// villagerInfected spawns the zombie villager a zombie's kill made.
-// vanilla: Zombie.convertVillagerToZombieVillager
 func (s *Server) villagerInfected(cv mobConversion, m *entity.Mob) {
 	old := cv.old.mob
 	ent := convertedEntity(cv.old, m, cv.w, conversionParams{keepEquipment: true, keepLootPickup: true})

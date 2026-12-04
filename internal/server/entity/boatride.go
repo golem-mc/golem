@@ -1,6 +1,7 @@
 package entity
 
 import (
+	"math"
 	"slices"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -223,11 +224,10 @@ func (m *Mob) BlocksBoatSpot(w World) bool {
 	if m.Dead || m.Climbing {
 		return false
 	}
-	if Family(m.Type) == TypeSpider {
-		return true
-	}
-	_, climbing := rules.ClimbableAt(w, m.X, m.Y, m.Z)
-	return !climbing
+	fx, fz := int32(math.Floor(m.X)), int32(math.Floor(m.Z))
+	fy := int32(math.Floor(m.Y))
+	return Family(m.Type) == TypeSpider ||
+		!rules.IsClimbable(w.BlockAt(fx, fy, fz), func() uint16 { return w.BlockAt(fx, fy-1, fz) })
 }
 
 // CollisionCellsIn forwards sparse block reads through the body wrapper.

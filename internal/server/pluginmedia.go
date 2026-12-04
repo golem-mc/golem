@@ -39,7 +39,6 @@ func (b pluginJukebox) SetRecord(record plugin.ItemStack) {
 	}) {
 		return
 	}
-	// vanilla: JukeboxBlockEntity.setTheItem, JukeboxSongPlayer.play/stop
 	s, w := b.world.srv, b.world.dim.w
 	x, y, z := b.entity.X, b.entity.Y, b.entity.Z
 	s.setJukeboxHasRecord(w, x, y, z, !stack.Empty())
@@ -72,8 +71,6 @@ func (b pluginLectern) SetBook(book plugin.ItemStack) {
 	}
 	s, w := b.world.srv, b.world.dim.w
 	x, y, z := b.entity.X, b.entity.Y, b.entity.Z
-	// A lectern resolves selectors as a gamemaster at its centre, without @s.
-	// vanilla: LecternBlockEntity.createCommandSourceStack, resolveBook
 	stack = s.resolveLecternBook(w, x, y, z, stack)
 	hasBook := false
 	if !b.mutate(func(e *world.BlockEntity) {
@@ -103,9 +100,6 @@ var (
 	_ plugin.Lectern = pluginLectern{}
 )
 
-// resolveLecternBook resolves a book as the lectern: a gamemaster at its
-// centre, without @s.
-// vanilla: LecternBlockEntity.createCommandSourceStack, resolveBook
 func (s *Server) resolveLecternBook(w *world.World, x, y, z int32, book protocol.ItemStack) protocol.ItemStack {
 	src := &commandBlockSource{name: "Lectern"}
 	src.worldScope = worldScope{srv: s, in: func() *dimension { return s.dimensionOfWorld(w) }, by: src.Profile}

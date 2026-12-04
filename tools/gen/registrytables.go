@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -124,13 +125,22 @@ func runRegistryTables(e *env) error {
 	if err != nil {
 		return err
 	}
-	out, err := e.java("RegistryTables", vanilla.JavaOptions{Xmx: "1g"})
+	reportDir, err := filepath.Abs(e.ref.ReportPath("minecraft/components/item"))
+	if err != nil {
+		return err
+	}
+	args := append([]string{reportDir}, itemPrototypeComponents...)
+	out, err := e.java("RegistryTables", vanilla.JavaOptions{Xmx: "1g", Args: args})
 	if err != nil {
 		return err
 	}
 	rows := map[string][][]string{}
 	for _, m := range tableLine.FindAllStringSubmatch(out, -1) {
-		rows[m[1]] = append(rows[m[1]], strings.Fields(m[2]))
+		fields := strings.Fields(m[2])
+		if m[1] == "ITEMPROTOTYPE" {
+			fields = strings.SplitN(m[2], " ", 3)
+		}
+		rows[m[1]] = append(rows[m[1]], fields)
 	}
 	if err := checkTableRows(registries, rows); err != nil {
 		return err
@@ -431,7 +441,7 @@ func (g *tablesGen) itemComponentDefaults(items []string, components map[string]
 		values = append(values, "{"+strings.Join(literal, ", ")+"}")
 	}
 	g.w.seq("itemComponentDefaults", fmt.Sprintf("[%d]uint64", words), values)
-	return nil
+	return g.itemPrototypeValues(items, components, ids)
 }
 
 // itemTables writes the tables read from the per-item component reports.

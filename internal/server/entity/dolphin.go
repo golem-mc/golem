@@ -167,12 +167,8 @@ func dolphinSpawnOk(w SpawnWorld, x, y, z int32) bool {
 	return y >= sea-13 && y <= sea && rules.IsWater(w.BlockAt(x, y, z)) && rules.IsWater(w.BlockAt(x, y-1, z)) && registry.BlockOf(w.BlockAt(x, y+1, z)) == registry.BlockWater
 }
 
-// waterSplash queues the splash of a body first touching water: the kind's
-// low-speed sound below a volume of 0.25, the generic one above. The volume
-// is 0.2 of the body's own speed, or 0.9 of its controlling passenger's.
-// vanilla: Entity.doWaterSplashEffect, Entity.getSwimSplashSound
-func (m *Mob) waterSplash(events []MobEvent) []MobEvent {
-	vx, vy, vz, scale := m.VX, m.VY, m.VZ, float32(0.2)
+func (m *Mob) waterSplash(events []MobEvent, vx, vy, vz float64) []MobEvent {
+	scale := float32(0.2)
 	switch {
 	case m.Steered():
 		// A riding player's movement is zero on the server: rideTick clears

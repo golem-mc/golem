@@ -8,11 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// tickPhantomSpawners runs each dimension's phantom spawner (only the
-// overworld has one), spawning phantoms over players who have not slept.
-// Off with spawn_mobs, the enemy flag or spawn_phantoms; it only counts down
-// while the dimension has players.
-// vanilla: ServerChunkCache.tickChunks, PhantomSpawner.tick
 func (s *Server) tickPhantomSpawners(clients []*client) {
 	if s.spawnDisabled.Load() || !s.world.BoolRule(world.RuleSpawnMobs) || !s.world.BoolRule(world.RuleSpawnPhantoms) {
 		return

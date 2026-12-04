@@ -1125,27 +1125,19 @@ func (ws worldScope) FillCells(changes []world.BlockChange, accept func(x, y, z 
 			s.replaceBlockEntity(w, ch.X, ch.Y, ch.Z, old, ch.State)
 		}
 		if hasEntity {
-			if tell := ws.applyCellTag(ch.X, ch.Y, ch.Z, entityType, tag, false); tell != nil {
-				tells = append(tells, tell)
-			}
+			ws.applyCellTag(ch.X, ch.Y, ch.Z, entityType, tag, false)
 		}
 		sent = append(sent, ch)
 		if !strict {
 			wakes = append(wakes, fillWake{x: ch.X, y: ch.Y, z: ch.Z, old: old, handNew: handNew, placed: sequential})
 		}
 	}
-	// Non-strict: once all cells are placed, each takes the shape the region
-	// asks for, then neighbours reshape. Cell writes are silent; the tail's
-	// section update carries them, so no cell is left showing the batch's first
-	// state. strict skips both (its UPDATE_KNOWN_SHAPE bit).
-	ws.srv.finishCellWrites(w, sent, wakes, defined, strict)
+	s.finishCellWrites(w, sent, wakes, defined, strict)
 	if !strict {
 		for _, ch := range changes {
 			s.physicsFor(w).PlacementShapeUpdates(ch.X, ch.Y, ch.Z, ch.State)
 		}
 	}
-	// Block entity data goes only now, after the block: a client drops it for
-	// an untold block.
 	for _, tell := range tells {
 		tell()
 	}
@@ -1201,12 +1193,7 @@ func (ws worldScope) placeCellsInOrder(changes []world.BlockChange, accept func(
 	return applied, skipped, broke
 }
 
-// finishCellWrites is a block write batch's shared tail: cells take their
-// region's shape, sections are told, neighbours reshape, physics wakes
-// against old states, columns relight; strict leaves all asleep. sent is
-// the changed cells (sent to clients and relit), wakes those to wake with
-// their old states.
-func (s *Server) finishCellWrites(w *world.World, sent []world.BlockChange, wakes []fillWake, defined map[string]string, strict bool) {
+func (s *Server) finishCellWrites(w *world.World, changes []world.BlockChange, wakes []fillWake, defined map[string]string, strict bool) {
 	if !strict {
 		for _, wake := range wakes {
 			if wake.placed {
@@ -1214,17 +1201,8 @@ func (s *Server) finishCellWrites(w *world.World, sent []world.BlockChange, wake
 			}
 			state := w.BlockAt(wake.x, wake.y, wake.z)
 			shaped := rules.NeighborShapedState(w, s.levelRng, state, wake.x, wake.y, wake.z)
-			// vanilla: BlockInput.overwriteWithDefinedProperties
 			w.SetBlock(wake.x, wake.y, wake.z, rules.WithDefinedProperties(shaped, defined))
 		}
-		for i := range sent {
-			sent[i].State = w.BlockAt(sent[i].X, sent[i].Y, sent[i].Z)
-		}
-	}
-	s.tellSectionBlocks(w, sent)
-	if !strict {
-		// Wake after all cells are placed, so sand under the fill falls only when
-		// it is done.
 		for _, wake := range wakes {
 			if !wake.placed {
 				s.updateNeighborShapes(w, wake.x, wake.y, wake.z)
@@ -1238,7 +1216,13 @@ func (s *Server) finishCellWrites(w *world.World, sent []world.BlockChange, wake
 			}
 		}
 	}
-	s.relightCellWrites(w, sent)
+	s.relightCellWrites(w, changes)
+	if len(changes) != 0 {
+		w.MarkBlocksChanged(changes)
+		if !s.loopRunning() {
+			s.flushBlockChanges(w)
+		}
+	}
 }
 
 // relightCellWrites queues lighting for the columns touched by a block batch.
@@ -1325,7 +1309,7 @@ func (ws worldScope) CloneCells(changes []world.BlockChange, tags []nbt.Compound
 		}
 		if tag != nil {
 			if entityType, hasEntity := blockEntityTypeOf(ch.State); hasEntity {
-				if tell := ws.applyCellTag(ch.X, ch.Y, ch.Z, entityType, tag, false); tell != nil {
+				if tell := ws.applyCellTag(ch.X, ch.Y, ch.Z, entityType, tag, false); tell != nil && stood {
 					tells = append(tells, tell)
 				}
 			}

@@ -17,11 +17,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// deathKeeps is what a death decided to keep, read once by the respawn.
 type deathKeeps struct{ inventory, level bool }
 
-// takeDeathKeeps is the death's keep decision, the game rule when no death
-// recorded one (a dead body that rejoined).
 func (c *client) takeDeathKeeps() deathKeeps {
 	if k := c.deathKeeps.Swap(nil); k != nil {
 		return *k
@@ -30,8 +27,6 @@ func (c *client) takeDeathKeeps() deathKeeps {
 	return deathKeeps{inventory: rule, level: rule}
 }
 
-// pluginSource is the event's view of a hurt's cause: entity handles bound to
-// the listener's host when the event fires (bindPluginEntity).
 func (s *Server) pluginSource(w *world.World, damageType registry.DamageType, cause *damageCause) plugin.DamageSource {
 	src := plugin.DamageSource{Type: damageType}
 	if cause == nil {
@@ -48,7 +43,6 @@ func (s *Server) pluginSource(w *world.World, damageType registry.DamageType, ca
 		src.Causing = handle(cause.entityID)
 		switch {
 		case cause.directUUID != uuid.Nil && x != nil && x.id == cause.directUUID:
-			// The captured identity binds to the live body, or stays a removed handle.
 			src.Direct = x.handle()
 		case cause.directUUID != uuid.Nil:
 			src.Direct = pluginEntity{id: cause.directUUID}
@@ -73,11 +67,6 @@ func (s *Server) pluginSource(w *world.World, damageType registry.DamageType, ca
 	return src
 }
 
-// pluginDamage fires EntityDamageEvent for a hurt of full (shield and helmet
-// already taken). The event's Amount is what the hurt hurt-window lets
-// through; the returned full is the amount to land, and ok is false when a
-// listener cancelled the hurt or left nothing of it.
-// vanilla: LivingEntity.hurtServer, actuallyHurt
 func (c *client) pluginDamage(full float64, damageType registry.DamageType, cause *damageCause, effects []effect.Instance) (float64, bool) {
 	v := c.player.Vitals()
 	var window float64
@@ -92,8 +81,6 @@ func (c *client) pluginDamage(full float64, damageType registry.DamageType, caus
 		Source: c.srv.pluginSource(c.theWorld(), damageType, cause),
 		Amount: float32(full - window),
 	}
-	// Final is the health the hit would take: armour, Resistance, protection
-	// and then absorption, all previewed without wear.
 	left := c.armourAbsorb(float64(e.Amount), damageType, damageIsDirect(cause), effects, causeWeapon(cause), true)
 	e.Final = float32(max(left-v.Absorption, 0))
 	c.srv.plugins.Fire(e)
@@ -103,7 +90,6 @@ func (c *client) pluginDamage(full float64, damageType registry.DamageType, caus
 	return float64(e.Amount) + window, true
 }
 
-// deathPlan is what a player's death does, as plugins left it.
 type deathPlan struct {
 	message                  protocol.Text
 	showMessage              bool
@@ -112,9 +98,6 @@ type deathPlan struct {
 	keepInventory, keepLevel bool
 }
 
-// deathPlan fires PlayerDeathEvent, before the drops spawn, and returns what
-// the death does. With no listener it is the game rules' answer.
-// vanilla: ServerPlayer.die, Player.dropEquipment
 func (c *client) deathPlan(message protocol.Text, damageType registry.DamageType, cause *damageCause) deathPlan {
 	rule := c.theWorld().BoolRule(world.RuleKeepInventory)
 	plan := deathPlan{message: message, showMessage: c.theWorld().BoolRule(world.RuleShowDeathMsg), keepInventory: rule, keepLevel: rule}
@@ -167,8 +150,6 @@ func (c *client) deathPlan(message protocol.Text, damageType registry.DamageType
 	return plan
 }
 
-// bindPluginEntity gives a handle built where no plugin was known the
-// listener's host.
 func bindPluginEntity(e plugin.Entity, host *pluginHost) plugin.Entity {
 	switch h := e.(type) {
 	case nil:
@@ -192,13 +173,10 @@ func bindPluginEntity(e plugin.Entity, host *pluginHost) plugin.Entity {
 	return e
 }
 
-// removedBody names a body that left the world before an event about it
-// fired (a creeper that blew up, a primed TNT).
 type removedBody struct {
 	id  uuid.UUID
 	typ registry.EntityType
-	// isCause is whether the body is also the entity responsible for the
-	// hurt it dealt, as a creeper is for its blast.
+
 	isCause bool
 }
 
@@ -206,12 +184,10 @@ func (r *removedBody) handle() plugin.Entity {
 	return pluginRemoved{id: r.id, typ: r.typ}
 }
 
-// pluginRemoved is the handle of a removed body: invalid, but it still
-// answers its entity type.
 type pluginRemoved struct {
 	pluginEntity
 	typ registry.EntityType
-	// at is where the body was, when the handle is built with a place.
+
 	at plugin.Location
 }
 
@@ -220,7 +196,6 @@ func (r pluginRemoved) Pos() plugin.Vec3          { return r.at.Pos }
 
 func (r pluginRemoved) Type() registry.EntityType { return r.typ }
 
-// bindPluginItem gives an item handle its host.
 func bindPluginItem(e plugin.ItemEntity, host *pluginHost) plugin.ItemEntity {
 	if h, ok := e.(pluginItemEntity); ok {
 		h.host = host
@@ -234,8 +209,7 @@ func bindPluginSource(src *plugin.DamageSource, host *pluginHost) {
 	src.Direct = bindPluginEntity(src.Direct, host)
 }
 
-// mobDeathNote is a mob's death recorded by the tick step for
-// EntityDeathEvent: drops and xp index fx.deaths and fx.xpDrops, -1 for none.
+// The drop and XP indexes refer to fx.deaths and fx.xpDrops, with -1 for no entry.
 type mobDeathNote struct {
 	uuid       uuid.UUID
 	w          *world.World
@@ -245,9 +219,6 @@ type mobDeathNote struct {
 	drops, xp  int
 }
 
-// fireMobDeaths fires EntityDeathEvent for the step's deaths, before their
-// drops spawn, and writes the listeners' drops and experience back.
-// vanilla: LivingEntity.dropAllDeathLoot
 func (s *Server) fireMobDeaths(fx *mobEffects) {
 	for _, n := range fx.deathNotes {
 		e := &plugin.EntityDeathEvent{
@@ -281,17 +252,13 @@ func (s *Server) fireMobDeaths(fx *mobEffects) {
 	}
 }
 
-// pluginLivingHandle is a handle with no host yet, for bindPluginLiving.
 func pluginLivingHandle(id uuid.UUID) plugin.LivingEntity {
 	base := pluginEntity{id: id}
 	return pluginLivingEntity{pluginEntity: base, livingOps: livingOps{base}}
 }
 
-// bindPluginLiving is bindPluginEntity for a living handle: the live body's
-// typed handle, else the bare one given the host.
 func bindPluginLiving(e plugin.LivingEntity, host *pluginHost) plugin.LivingEntity {
 	if h, ok := e.(pluginLivingEntity); ok {
-		// The dying body is still listed for a direct UUID lookup.
 		id := h.id
 		if list := (worldScope{srv: host.srv}).Entities(command.EntityQuery{UUID: &id, IncludeDead: true}); len(list) > 0 {
 			if b, ok := host.pluginEntityOf(list[0]).(plugin.LivingEntity); ok {
@@ -307,9 +274,6 @@ func bindPluginLiving(e plugin.LivingEntity, host *pluginHost) plugin.LivingEnti
 	return e
 }
 
-// totemAllowed fires EntityResurrectEvent when a totem would save the body
-// and reports whether it may; a cancelled one is not spent.
-// vanilla: LivingEntity.checkTotemDeathProtection
 func (c *client) totemAllowed(damageType registry.DamageType) bool {
 	r := c.srv.plugins
 	if r == nil || !r.Has(pluginruntime.EntityResurrect) {
@@ -331,7 +295,6 @@ func (c *client) totemAllowed(damageType registry.DamageType) bool {
 	return !e.Cancelled()
 }
 
-// igniteForTicksBy is igniteForTicks with the entity that set the player alight.
 func (c *client) igniteForTicksBy(ticks int32, by plugin.Entity) {
 	ticks = int32(rules.ScaledIgniteTicks(int(ticks), c.burningTime()))
 	if int(ticks) > c.player.Vitals().FireTicks {
@@ -345,7 +308,6 @@ func (c *client) igniteForTicksBy(ticks int32, by plugin.Entity) {
 	})
 }
 
-// combustBlock finds the lava, lava cauldron or fire block overlapping pos.
 func (c *client) combustBlock(pos player.Position) *plugin.Block {
 	w := c.theWorld()
 	dims := c.dims(c.player.Appearance().Pose)
@@ -377,12 +339,6 @@ func (c *client) combustBlock(pos player.Position) *plugin.Block {
 	return nil
 }
 
-// pluginVitalsTick fires FoodLevelChangeEvent, EntityAirChangeEvent,
-// EntityRegainHealthEvent and EntityCombustEvent for what a tick changed since
-// before, and puts back or resizes what a listener refused. The tick has
-// already run, so a cancelled change is undone here; its exhaustion and
-// saturation stay spent.
-// vanilla: FoodData.tick
 func (c *client) pluginVitalsTick(before player.Vitals, pos player.Position, preTickFire, postTickFire int) {
 	r := c.srv.plugins
 	if r == nil || before.Dead {
@@ -428,9 +384,7 @@ func (c *client) pluginVitalsTick(before player.Vitals, pos player.Position, pre
 		c.player.Attributes(func(a *player.Attributes) { maxHealth = a.Value(registry.AttributeMaxHealth) })
 		c.player.UpdateVitals(func(v *player.Vitals) { v.Health = min(health, maxHealth) })
 	}
-	// preTickFire and postTickFire bracket rules.TickVitals under the vitals
-	// lock so a rise from igniteForTicksBy (Fire Aspect, burning arrows,
-	// lightning, mob blows) cannot trigger a second event here.
+	// Capture both fire counters under the vitals lock to avoid a second combust event.
 	if r.Has(pluginruntime.EntityCombust) && postTickFire > preTickFire && postTickFire > 0 {
 		e := &plugin.EntityCombustEvent{Entity: pluginPlayer{c: c}, Duration: postTickFire, ByBlock: c.combustBlock(pos)}
 		r.Fire(e)
@@ -448,10 +402,6 @@ func (c *client) pluginVitalsTick(before player.Vitals, pos player.Position, pre
 	}
 }
 
-// glideAllowed fires EntityToggleGlideEvent for a glide about to start or
-// stop and reports whether it may; a cancelled start leaves the player
-// grounded, a cancelled stop keeps the wings open.
-// vanilla: Player.tryToStartFallFlying, stopFallFlying
 func (c *client) glideAllowed(on bool) bool {
 	r := c.srv.plugins
 	if r == nil || !r.Has(pluginruntime.EntityToggleGlide) {
@@ -462,9 +412,6 @@ func (c *client) glideAllowed(on bool) bool {
 	return !e.Cancelled()
 }
 
-// mountAllowed fires EntityMountEvent, and VehicleEvent (enter) for a boat
-// or cart, before the player boards the vehicle with this UUID.
-// vanilla: Entity.startRiding
 func (c *client) mountAllowed(vehicle uuid.UUID, isVehicle bool) bool {
 	r := c.srv.plugins
 	if r == nil {
@@ -480,10 +427,6 @@ func (c *client) mountAllowed(vehicle uuid.UUID, isVehicle bool) bool {
 	return !isVehicle || c.fireVehicle(vehicle, plugin.VehicleEnter)
 }
 
-// dismountAllowed fires EntityDismountEvent, and VehicleEvent (exit) for a
-// boat or cart, when the player's sneak would leave the vehicle they ride;
-// cancelling keeps them seated.
-// vanilla: ServerGamePacketListenerImpl.handlePlayerInput, Entity.removeVehicle
 func (c *client) dismountAllowed() bool {
 	r := c.srv.plugins
 	if r == nil || !r.Has(pluginruntime.EntityDismount) && !r.Has(pluginruntime.Vehicle) {
@@ -513,8 +456,6 @@ func (c *client) dismountAllowed() bool {
 	return !isVehicle || c.fireVehicle(id, plugin.VehicleExit)
 }
 
-// fireVehicle fires VehicleEvent for the player and reports whether it
-// stands.
 func (c *client) fireVehicle(id uuid.UUID, action plugin.VehicleAction) bool {
 	r := c.srv.plugins
 	if !r.Has(pluginruntime.Vehicle) {
@@ -526,10 +467,6 @@ func (c *client) fireVehicle(id uuid.UUID, action plugin.VehicleAction) bool {
 	return !e.Cancelled()
 }
 
-// sheepDyeAllowed fires SheepDyeWoolEvent for a dye that would take and
-// returns the colour the sheep ends up with; ok is false when a listener
-// cancelled it.
-// vanilla: DyeItem.interactLivingEntity
 func (c *client) sheepDyeAllowed(ent *mobEntity, colour string) (string, bool) {
 	r := c.srv.plugins
 	if r == nil || !r.Has(pluginruntime.SheepDyeWool) {
@@ -554,9 +491,6 @@ func (c *client) sheepDyeAllowed(ent *mobEntity, colour string) (string, bool) {
 	return registry.DyeNames[e.Color], true
 }
 
-// fireExpBottle fires ExpBottleEvent for a bottle o' enchanting's burst and
-// returns the experience the orbs carry.
-// vanilla: ThrownExperienceBottle.onHit
 func (s *Server) fireExpBottle(br thrownBreak) int {
 	r := s.plugins
 	if r == nil || !r.Has(pluginruntime.ExpBottle) {
@@ -567,9 +501,6 @@ func (s *Server) fireExpBottle(br thrownBreak) int {
 	return max(e.Experience, 0)
 }
 
-// fireEggThrow fires PlayerEggThrowEvent for a player's thrown egg that broke
-// and returns the chicks it hatches.
-// vanilla: ThrownEgg.onHit
 func (s *Server) fireEggThrow(br thrownBreak) int {
 	r := s.plugins
 	owner := s.clientByUUID(br.owner)
@@ -585,8 +516,6 @@ func (s *Server) fireEggThrow(br thrownBreak) int {
 	return max(e.Hatches, 0)
 }
 
-// pendingMob, pendingProjectile and pendingVehicle stand for a handle no
-// host has bound yet; bindPluginEvent swaps in the live body's typed handle.
 type (
 	pendingMob struct {
 		mobHandle
@@ -616,7 +545,6 @@ type (
 	vehicleHandle    = plugin.Vehicle
 )
 
-// bindPending is the live body's handle as T, else e unchanged.
 func bindPending[T plugin.Entity](e T, id uuid.UUID, host *pluginHost) T {
 	if b, ok := bindPluginEntity(pluginEntity{id: id}, host).(T); ok {
 		return b
@@ -624,8 +552,6 @@ func bindPending[T plugin.Entity](e T, id uuid.UUID, host *pluginHost) T {
 	return e
 }
 
-// bindPluginVehicleEvents binds the handles of the events that carry typed
-// pending ones.
 func bindPluginVehicleEvents(event plugin.Event, host *pluginHost) {
 	switch e := event.(type) {
 	case *plugin.SheepDyeWoolEvent:
@@ -702,7 +628,6 @@ func bindPluginVehicleEvents(event plugin.Event, host *pluginHost) {
 		}
 	case *plugin.SlimeSplitEvent:
 		if p, ok := e.Slime.(pendingMob); ok {
-			// The dead cube is gone; a bare handle answers nothing.
 			base := pluginEntity{host: host, id: p.id}
 			e.Slime = pluginMobEntity{pluginEntity: base, livingOps: livingOps{base}, mobOps: mobOps{base}}
 		}
@@ -725,10 +650,6 @@ func bindPluginVehicleEvents(event plugin.Event, host *pluginHost) {
 	}
 }
 
-// loveAllowed fires EntityEnterLoveModeEvent for an animal the player's food
-// just put in love and returns the love ticks it keeps; 0 when a listener
-// cancelled it (the food is spent either way).
-// vanilla: Animal.mobInteract, Animal.setInLove
 func (c *client) loveAllowed(ent *mobEntity, ticks int) int {
 	r := c.srv.plugins
 	if r == nil || !r.Has(pluginruntime.EntityEnterLoveMode) {
@@ -742,11 +663,6 @@ func (c *client) loveAllowed(ent *mobEntity, ticks int) int {
 	return max(e.Ticks, 0)
 }
 
-// shootBowAllowed fires EntityShootBowEvent for a full-enough draw before the
-// ammunition is spent; Projectile is nil because the arrow does not exist
-// until the event is done. It returns the force and whether the ammunition is
-// used up, and ok is false when a listener cancelled the shot.
-// vanilla: BowItem.releaseUsing
 func (c *client) shootBowAllowed(bow protocol.ItemStack, force float64, consume bool) (float64, bool, bool) {
 	r := c.srv.plugins
 	if r == nil || !r.Has(pluginruntime.EntityShootBow) {
@@ -762,15 +678,11 @@ func (c *client) shootBowAllowed(bow protocol.ItemStack, force float64, consume 
 
 type breedableHandle = plugin.Breedable
 
-// pendingBreedable stands for an animal handle no host has bound yet.
 type pendingBreedable struct {
 	breedableHandle
 	id uuid.UUID
 }
 
-// tameAllowed fires EntityTameEvent for a won taming roll and reports whether
-// the animal may be tamed.
-// vanilla: TamableAnimal.tame
 func (c *client) tameAllowed(ent *mobEntity) bool {
 	r := c.srv.plugins
 	if r == nil || !r.Has(pluginruntime.EntityTame) {
@@ -783,16 +695,11 @@ func (c *client) tameAllowed(ent *mobEntity) bool {
 
 type tameableHandle = plugin.Tameable
 
-// pendingTameable stands for a tameable handle no host has bound yet.
 type pendingTameable struct {
 	tameableHandle
 	id uuid.UUID
 }
 
-// pluginEaten fires FoodLevelChangeEvent for the food a meal just gave, with
-// the item eaten; a cancel puts the food and saturation back, a changed
-// Level is what the bar holds.
-// vanilla: FoodData.eat
 func (c *client) pluginEaten(before player.Vitals, item protocol.ItemStack) {
 	r := c.srv.plugins
 	if r == nil || !r.Has(pluginruntime.FoodLevelChange) {
@@ -815,10 +722,6 @@ func (c *client) pluginEaten(before player.Vitals, item protocol.ItemStack) {
 	})
 }
 
-// fireSlimeSplits fires SlimeSplitEvent once per dying cube and returns the
-// splits that stay: none when cancelled, fewer or more (the last cube's
-// place repeated) as Count says.
-// vanilla: AbstractCubeMob.remove
 func (s *Server) fireSlimeSplits(splits []cubeSplit) []cubeSplit {
 	r := s.plugins
 	if r == nil || !r.Has(pluginruntime.SlimeSplit) || len(splits) == 0 {

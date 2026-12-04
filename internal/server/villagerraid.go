@@ -11,12 +11,10 @@ import (
 type villagerSignal struct {
 	w     *world.World
 	event entity.MobEvent
-	// mob is the signalling villager's identity, read under the herd lock.
+
 	mob uuid.UUID
 }
 
-// villagersHearBell runs after block effects, including redstone rings.
-// vanilla: BellBlockEntity.updateEntities
 func (s *Server) villagersHearBell(w *world.World, x, y, z int32) {
 	gameTime, _ := s.world.Time()
 	s.mobsMu.Lock()
@@ -26,8 +24,6 @@ func (s *Server) villagersHearBell(w *world.World, x, y, z int32) {
 	}
 }
 
-// applyVillagerSignal runs with the mob lock released: rings can wake nearby
-// villagers, and rockets take the firework lock.
 func (s *Server) applyVillagerSignal(signal villagerSignal) {
 	e := signal.event
 	if e.Kind == entity.MobRangBell {

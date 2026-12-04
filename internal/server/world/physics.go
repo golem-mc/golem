@@ -2177,9 +2177,11 @@ type fluidSpreadReader interface {
 	BoolRule(GameRuleIndex) bool
 }
 
-// newLiquidAt computes the fluid level using the feeders across open faces.
-// vanilla: FlowingFluid.getNewLiquid
 func newLiquidAt(w fluidSpreadReader, x, y, z int32, state uint16, b fluidBehaviour) fluidState {
+	return liquidFromSides(w, x, y, z, state, b, true)
+}
+
+func liquidFromSides(w fluidSpreadReader, x, y, z int32, state uint16, b fluidBehaviour, checkFeeder bool) fluidState {
 	kind := b.kind
 	sources, highest := 0, 0
 	for _, d := range horizontal4 {
@@ -2207,17 +2209,22 @@ func newLiquidAt(w fluidSpreadReader, x, y, z int32, state uint16, b fluidBehavi
 	if sources >= 2 && w.BoolRule(b.conversionRule) && supportsFluidSource(w.BlockAt(x, y-1, z), kind) {
 		return fluidState{kind: kind, amount: 8}
 	}
-	if y < worldMinY+worldHeight {
-		aboveState := w.BlockAt(x, y+1, z)
-		if afs := fluidHolding(aboveState); afs.kind == kind && passWall(state, 1, true, aboveState) {
-			return fluidState{kind: kind, amount: 8, falling: true}
-		}
+	if checkFeeder && hasFeederAbove(w, x, y, z, state, kind) {
+		return fluidState{kind: kind, amount: 8, falling: true}
 	}
 	amount := highest - b.dropOff
 	if amount <= 0 {
 		return fluidState{}
 	}
 	return fluidState{kind: kind, amount: amount}
+}
+
+func hasFeederAbove(w BlockReader, x, y, z int32, state uint16, kind fluidKind) bool {
+	if y >= worldMinY+worldHeight {
+		return false
+	}
+	aboveState := w.BlockAt(x, y+1, z)
+	return fluidHolding(aboveState).kind == kind && passWall(state, 1, true, aboveState)
 }
 
 func supportsFluidSource(state uint16, kind fluidKind) bool {
@@ -2672,6 +2679,11 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 		}
 	}
 	// Finish planning every write before a spread or plugin hook changes the world.
+	originFeeds := false
+	if fs.kind == fluidLava {
+		held := fluidHolding(state)
+		originFeeds = held.kind == fluidLava && held.amount == 8 && w.BlockAt(x, y, z) == state
+	}
 	for i, d := range horizontal4 {
 		if !winners[i] {
 			continue
@@ -2683,7 +2695,18 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 		}
 		tx, tz := x+d[0], z+d[1]
 		if side.into.kind == fluidNone {
-			side.into = newLiquidAt(w, tx, y, tz, side.state, b)
+			if originFeeds && !conversionRead {
+				converts = w.BoolRule(b.conversionRule)
+				conversionRead = true
+			}
+			if originFeeds && !converts {
+				side.into = fluidState{kind: fs.kind, amount: 8 - b.dropOff}
+				if hasFeederAbove(w, tx, y, tz, side.state, fs.kind) {
+					side.into = fluidState{kind: fs.kind, amount: 8, falling: true}
+				}
+			} else {
+				side.into = newLiquidAt(w, tx, y, tz, side.state, b)
+			}
 		}
 		winners[i] = canReplaceWith(w, side.held, tx, y, tz, side.into.kind, false)
 		flows[i] = side.into
@@ -2864,9 +2887,10 @@ func (p *Physics) spreadTo(x, y, z int32, state uint16, target fluidState, from 
 	if state != airState {
 		switch target.kind {
 		case fluidWater:
-			// WaterFluid.beforeDestroyingBlock: the replaced block drops its
-			// loot. The block entity is read now, before the write removes it.
-			tag, _ := p.w.BlockEntityTag(x, y, z)
+			var tag nbt.Compound
+			if registry.PistonHasBlockEntityBlocks[registry.BlockOf(state)] {
+				tag, _ = p.w.BlockEntityTag(x, y, z)
+			}
 			p.effects = append(p.effects, Effect{BreakDrop: state, BreakTag: tag, X: x, Y: y, Z: z})
 		case fluidLava:
 			// LavaFluid.beforeDestroyingBlock: the fizz and nothing else.
@@ -2902,13 +2926,12 @@ func (p *Physics) shouldSpreadLiquid(x, y, z int32, fs fluidState, changes *[]Bl
 }
 
 func scheduledLiquidAt(w fluidSpreadReader, x, y, z int32, state uint16, falling bool, b fluidBehaviour) (fluidState, uint16, bool) {
-	if falling && y < worldMinY+worldHeight {
-		above := w.BlockAt(x, y+1, z)
-		if fluidHolding(above).kind == b.kind && passWall(state, 1, true, above) {
-			// With an open feeder above, only source conversion can beat falling level 8.
+	if falling {
+		if hasFeederAbove(w, x, y, z, state, b.kind) {
 			below := w.BlockAt(x, y-1, z)
 			return liquidWithFeederAbove(w, x, y, z, state, below, b), below, true
 		}
+		return liquidFromSides(w, x, y, z, state, b, false), 0, false
 	}
 	return newLiquidAt(w, x, y, z, state, b), 0, false
 }

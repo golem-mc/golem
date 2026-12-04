@@ -32,10 +32,14 @@ type SectionChanges struct {
 // Mark records that the cell at (x, y, z) changed. A cell marked twice is
 // recorded once.
 func (c *SectionChanges) Mark(x, y, z int32) {
-	key := [3]int32{x >> 4, z >> 4, y >> 4}
-	cell := SectionCell{uint8(x & 15), uint8(y & 15), uint8(z & 15)}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.mark(x, y, z)
+}
+
+func (c *SectionChanges) mark(x, y, z int32) {
+	key := [3]int32{x >> 4, z >> 4, y >> 4}
+	cell := SectionCell{uint8(x & 15), uint8(y & 15), uint8(z & 15)}
 	if c.at == nil {
 		c.at = make(map[[3]int32]int)
 	}
@@ -72,6 +76,14 @@ func (c *SectionChanges) Take() []SectionChange {
 // MarkChanged records that the cell at (x, y, z) is to be told to the players
 // at the next flush.
 func (w *World) MarkChanged(x, y, z int32) { w.changed.Mark(x, y, z) }
+
+func (w *World) MarkBlocksChanged(changes []BlockChange) {
+	w.changed.mu.Lock()
+	defer w.changed.mu.Unlock()
+	for _, ch := range changes {
+		w.changed.mark(ch.X, ch.Y, ch.Z)
+	}
+}
 
 // TakeChanged returns the cells marked since the last call, per section.
 func (w *World) TakeChanged() []SectionChange { return w.changed.Take() }

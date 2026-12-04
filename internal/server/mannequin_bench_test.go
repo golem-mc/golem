@@ -108,8 +108,6 @@ func BenchmarkTickMannequinsFalling(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMannequinsPushingWall runs the mannequin pass over bodies on
-// the ground pushed diagonally into a stone block every tick.
 func BenchmarkTickMannequinsPushingWall(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	ground := float64(world.GroundLevel)

@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// mobDisk is one replace_disk entry a mob's or stand's location_changed run
-// wrote, to apply after the entity locks.
 type mobDisk struct {
 	w     *world.World
 	r     *registry.EnchReplace
@@ -19,8 +17,6 @@ type mobDisk struct {
 	t     enchantTarget
 }
 
-// diskOf splits a replace_disk off an effect copy for the batch, so
-// applyPackEffects does not run it a second time.
 func diskOf(w *world.World, e *registry.EnchEntityEffect, level int32, t enchantTarget) (mobDisk, bool) {
 	if e.Replace == nil || e.Replace.Radius == nil {
 		return mobDisk{}, false
@@ -30,9 +26,6 @@ func diskOf(w *world.World, e *registry.EnchEntityEffect, level int32, t enchant
 	return d, true
 }
 
-// applyDisks writes one batch's disks, gathering each world's bodies once and
-// filing them in the body grid so a disk's unobstructed test sees only bodies
-// whose boxes can reach its cells.
 func (s *Server) applyDisks(disks []mobDisk) {
 	var (
 		w        *world.World
@@ -57,7 +50,6 @@ func (s *Server) applyDisks(disks []mobDisk) {
 				maxReach = max(maxReach, body.Width/2)
 			}
 		}
-		// The disk selects block centres, but obstruction tests whole blocks.
 		radius := float64(rules.EnchLevelValueAt(d.r.Radius, d.level)) + 0.5 + maxReach
 		indices = grid.near(d.t.x-radius, d.t.z-radius, d.t.x+radius, d.t.z+radius, indices[:0])
 		near = near[:0]
@@ -79,9 +71,6 @@ func (s *Server) applyDisks(disks []mobDisk) {
 	}
 }
 
-// diskBodies gathers the live bodies Server.obstructed walks, each list under
-// its own lock, skipping spectators and markers.
-// vanilla: EntityGetter.isUnobstructed
 func (s *Server) diskBodies(w *world.World) []rules.BodyBox {
 	var bodies []rules.BodyBox
 	s.mu.RLock()

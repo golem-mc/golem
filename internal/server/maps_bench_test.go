@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -104,6 +105,39 @@ func BenchmarkTickMapsOwnMap(b *testing.B) {
 				}
 			}
 		})
+	}
+}
+
+func BenchmarkTickMapsColourOnly(b *testing.B) {
+	s, clients := newIdlePlayersBenchServer(b, 50)
+	id, data := s.maps.Create(world.DimensionName, 0, 0, 2)
+	data.Locked = true
+	stack := protocol.ItemStack{ItemID: int32(registry.ItemFilledMap), Count: 1}
+	stack.SetMapID(id)
+	for _, c := range clients {
+		c.player.Inventory(func(inv *player.Inventory) { inv.Slots[9] = stack })
+	}
+	s.mapHolders.clients = slices.Clone(clients)
+	for _, c := range clients {
+		c.tickMaps()
+		if _, sent := c.sentMapDecorations[id]; !sent {
+			b.Fatal("viewer did not receive the initial map")
+		}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		s.mapHolders.built = false
+		for _, c := range clients {
+			c.mapTicks = 0
+			c.mapDirty[id] = mapRect{0, 0, 1, 1}
+			c.tickMaps()
+			if _, dirty := c.mapDirty[id]; dirty {
+				b.Fatal("colour patch is still dirty after tickMaps")
+			}
+		}
+		if s.mapHolders.built {
+			b.Fatal("colour-only pass built the map holder index")
+		}
 	}
 }
 

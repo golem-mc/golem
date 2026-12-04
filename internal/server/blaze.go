@@ -10,15 +10,13 @@ import (
 	"github.com/google/uuid"
 )
 
-// blazeShot is a blaze's small fireball, spawned outside the mob lock.
 type blazeShot struct {
 	w       *world.World
 	shooter int32
 	uuid    uuid.UUID
 	silent  bool
 	x, y, z float64
-	// eventY is the blaze's height: the level event plays at its block, not
-	// the fireball's.
+
 	eventY     float64
 	dx, dy, dz float64
 	seed       int64
@@ -33,8 +31,6 @@ func blazeShotOf(w *world.World, ev entity.MobEvent, ent *mobEntity) blazeShot {
 	return shot
 }
 
-// blazeShoot plays the launch sound and puts the fireball in the world.
-// vanilla: Blaze.BlazeAttackGoal.tick
 func (s *Server) blazeShoot(shot blazeShot) {
 	if !shot.silent {
 		s.broadcastLevelEvent(shot.w, protocol.WorldEventBlazeShoot, int32(math.Floor(shot.x)), int32(math.Floor(shot.eventY)), int32(math.Floor(shot.z)), 0)
@@ -43,7 +39,6 @@ func (s *Server) blazeShoot(shot blazeShot) {
 		shot.shooter, shot.uuid, 0, shot.seed)
 }
 
-// breezeShoot puts the already aimed charge in the shared thrown tracker.
 func (s *Server) breezeShoot(shot blazeShot) {
 	yaw, pitch := entity.ArrowAngles(shot.dx, shot.dy, shot.dz)
 	s.standThrown(entity.ThrownBreezeWindCharge, shot.w, shot.x, shot.y, shot.z, shot.dx, shot.dy, shot.dz,

@@ -9,16 +9,13 @@ import (
 	"github.com/google/uuid"
 )
 
-// mobProjectileShot is a llama's spit or a snow golem's snowball, spawned
-// outside the mob lock.
 type mobProjectileShot struct {
 	w       *world.World
 	shooter int32
 	uuid    uuid.UUID
 	silent  bool
 	x, y, z float64
-	// soundX, soundY, soundZ is the llama's own position: the sound plays
-	// there, not at the spit's start.
+
 	soundX, soundY, soundZ float64
 	vx, vy, vz             float64
 	pitch                  float32
@@ -34,9 +31,6 @@ func spitOf(w *world.World, ev entity.MobEvent, ent *mobEntity) mobProjectileSho
 	return shot
 }
 
-// spitShoot plays the spit's sound at the llama and puts the spit in the
-// world. The thrown shell wants an item, which a spit never sends.
-// vanilla: Llama.spit
 func (s *Server) spitShoot(shot mobProjectileShot) {
 	if !shot.silent {
 		s.broadcastSoundID(shot.w, registry.SoundEntityLlamaSpit, protocol.SoundCategoryNeutral,
@@ -49,7 +43,6 @@ func (s *Server) spitShoot(shot mobProjectileShot) {
 	}
 }
 
-// readLivingOwners looks up mannequins and stands before the mob lock is taken.
 func (s *Server) readLivingOwners(owners map[uuid.UUID]int32) {
 	if len(owners) == 0 {
 		return
@@ -73,9 +66,6 @@ func (s *Server) readLivingOwners(owners map[uuid.UUID]int32) {
 	s.unlockTick(&s.armorStandsMu)
 }
 
-// spitOwner resolves the saved UUID independent of collision range. A dying
-// owner still counts until removed. The mob lock is held.
-// vanilla: EntityReference.getEntity, ServerLevel.getEntityInAnyDimension
 func (s *Server) spitOwner(in *thrownTickInputs, dim *dimension, id uuid.UUID) entity.HurtSource {
 	if id == uuid.Nil {
 		return entity.HurtSource{}
@@ -92,9 +82,6 @@ func (s *Server) spitOwner(in *thrownTickInputs, dim *dimension, id uuid.UUID) e
 	return entity.HurtSource{}
 }
 
-// snowballShoot puts a snow golem's snowball in the world; the sound was
-// queued with the event.
-// vanilla: SnowGolem.performRangedAttack
 func (s *Server) snowballShoot(shot mobProjectileShot) {
 	t := entity.NewThrown(s.nextEntity(), entity.ThrownSnowball, shot.x, shot.y, shot.z,
 		shot.vx, shot.vy, shot.vz, shot.shooter, shot.seed)
@@ -103,8 +90,6 @@ func (s *Server) snowballShoot(shot mobProjectileShot) {
 	}
 }
 
-// spitHitPlayer hurts a player the spit struck for 1, scaled by difficulty.
-// vanilla: LlamaSpit.onHitEntity
 func (s *Server) spitHitPlayer(hit bulletPlayerHit) {
 	w := hit.victim.theWorld()
 	damage := entity.LlamaSpitDamage

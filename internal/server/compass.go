@@ -9,16 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Compass and lodestone: a compass used on a lodestone becomes a lodestone
-// compass pointing at it, the component the client reads; the block itself
-// is plain.
-
-// tickLodestoneCompasses ticks every carried compass (mobs' are in
-// tickMobCompasses): one whose lodestone is gone (broken, or outside the
-// world's bounds) loses its target and spins, keeping the component and the
-// tracked flag. One pointing into another dimension is left alone; one at an
-// unloaded chunk is judged by the saved chunk.
-// vanilla: CompassItem.inventoryTick, LodestoneTracker.tick
 func (c *client) tickLodestoneCompasses() {
 	d := c.dimension()
 	w, dim := d.w, d.name
@@ -30,20 +20,14 @@ func (c *client) tickLodestoneCompasses() {
 	var syncs []slotSync
 	probe := &c.compassProbe
 	*probe = lodestoneProbe{w: w, misses: probe.misses[:0]}
-	// Slot updates are built only on the pass that writes the stacks: a saved
-	// chunk is read between the passes with the inventory lock released, and an
-	// update built before that would overtake a newer write of the slot.
-	// Crafting slots are menu state, not inventory, and are not ticked.
+	// Read the chunk with the inventory lock released.
 	pass := func(final bool) {
 		c.player.Inventory(func(inv *player.Inventory) {
-			// A dimension change during the unlocked read leaves the answers
-			// for the world the player left.
 			if c.dimension() != d {
 				return
 			}
 			var lost []int
 			for slot := player.ArmorSlot; slot < len(inv.Slots); slot++ {
-				// Only a stack with components can carry a tracker.
 				if len(inv.Slots[slot].Raw) == 0 {
 					continue
 				}
@@ -51,8 +35,6 @@ func (c *client) tickLodestoneCompasses() {
 					lost = append(lost, slot)
 				}
 			}
-			// The first pass defers every write while a target is unknown; the
-			// final one applies each loss known by then.
 			if !final && len(probe.misses) > 0 {
 				return
 			}
@@ -80,10 +62,6 @@ func (c *client) tickLodestoneCompasses() {
 	}
 }
 
-// lodestoneProbe is a rules.LodestoneWorld that answers from memory and notes
-// each position it could not, so the caller reads them once it holds no lock.
-// An unknown position counts as present. resolved holds what an earlier read
-// found out, checked against its chunk's version at each use.
 type lodestoneProbe struct {
 	w        *world.World
 	misses   []world.LodestonePos
@@ -102,8 +80,6 @@ func (p *lodestoneProbe) LodestoneCached(x, y, z int32) (present, known bool) {
 	return true, false
 }
 
-// lodestoneMob is a mob whose compass targets in saved chunks were unknown
-// when it ticked.
 type lodestoneMob struct {
 	h      *mobHerd
 	w      *world.World
@@ -112,9 +88,7 @@ type lodestoneMob struct {
 	misses []world.LodestonePos
 }
 
-// finishMobCompasses reads the saved chunks behind the mobs' compass targets
-// with no lock held, then ticks each mob's compasses again with the answers
-// under the mob lock, if it is still in its herd.
+// Read chunks before taking the mob lock.
 func (s *Server) finishMobCompasses(mobs []lodestoneMob) {
 	if len(mobs) == 0 {
 		return
@@ -138,10 +112,6 @@ func (s *Server) finishMobCompasses(mobs []lodestoneMob) {
 	}
 }
 
-// lockLodestone handles a compass used on a lodestone, reporting whether it
-// did: the lock sound plays for all, and the compass becomes a lodestone
-// compass, in place when it is the only one in a non-creative hand, split
-// off as a new stack otherwise. vanilla: CompassItem.useOn
 func (c *client) lockLodestone(hand, x, y, z int32) (bool, error) {
 	held := c.heldItem(hand)
 	if held.Empty() || held.ItemID != int32(registry.ItemCompass) {
@@ -161,7 +131,6 @@ func (c *client) lockLodestone(hand, x, y, z int32) (bool, error) {
 		Tracked: true,
 	}
 	c.awardUsedHeld(hand)
-	// The consume the split spends below is a no-op for the infinite ones.
 	if rules.LodestoneLocksInPlace(c.player.GameMode() == protocol.GameModeCreative, held.Count) {
 		var payload []byte
 		var visible bool

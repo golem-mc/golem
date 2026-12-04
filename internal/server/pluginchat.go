@@ -11,8 +11,7 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// enqueueChatRelay retains a connection's last continuation so subsequent commands
-// cannot relay a newer signed link or failure before it finishes.
+// Finish the previous chat relay before sending a newer signed link or command failure.
 func (c *client) enqueueChatRelay(fn func()) {
 	done := make(chan struct{})
 	c.chatRelayDone = done
@@ -33,10 +32,6 @@ func (c *client) awaitChatRelay() error {
 	}
 }
 
-// pluginChat relays content as sender's chat line, after signature validation
-// and with no chat-order or server lock held; signed is the message the client
-// sent, nil for text a plugin made the player say, which goes out as unsigned
-// system chat.
 func (s *Server) pluginChat(sender *client, content string, signed *chatsecurity.Message) {
 	p := pluginPlayer{c: sender}
 	if !p.IsValid() || sender.kicked.Load() {
@@ -51,8 +46,6 @@ func (s *Server) pluginChat(sender *client, content string, signed *chatsecurity
 		name := sender.DisplayName()
 		changed := signed == nil || event.Message != content || event.Format != nil
 		if event.Format != nil {
-			// The console shows the line the format renders (viewed by the
-			// sender), as Bukkit logs the formatted message.
 			fallback := protocol.Text{Translate: chatDecorations[chatType], With: []protocol.Text{name, {Text: event.Message}}}
 			line := renderPluginChat(event.Format, event.Player, plugin.Plain(event.Message), event.Player, fallback)
 			slog.Info(line.Plain(), protocol.LogComponentKey, line)

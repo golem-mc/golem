@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The variant-bearing mob handles add one ops type to the family they sit in;
-// the saved compound carries every field, so a write is a merge.
 type (
 	sheepOps    struct{ e pluginEntity }
 	variantOps  struct{ e pluginEntity }
@@ -105,7 +103,6 @@ func (e pluginEntity) setDye(key string, c plugin.DyeColor) {
 	}
 }
 
-// vanilla: Sheep.addAdditionalSaveData, DyeColor.LEGACY_ID_CODEC
 func (o sheepOps) Color() plugin.DyeColor        { return o.e.dye("Color") }
 func (o sheepOps) SetColor(c plugin.DyeColor)    { o.e.setDye("Color", c) }
 func (o sheepOps) Sheared() bool                 { return o.e.flag("Sheared") }
@@ -115,8 +112,6 @@ func (o collarOps) SetCollarColor(c plugin.DyeColor) {
 	o.e.setDye("CollarColor", c)
 }
 
-// Variant is the saved registry key; an unknown key is dropped by the load.
-// vanilla: VariantUtils.writeVariant
 func (o variantOps) Variant() plugin.Key {
 	name, _ := nbt.Get[nbt.String](o.e.saved(), "variant")
 	k, _ := plugin.ParseKey(string(name))
@@ -126,8 +121,6 @@ func (o variantOps) SetVariant(k plugin.Key) {
 	o.e.merge(nbt.Compound{"variant": nbt.String(k.String())})
 }
 
-// A horse's Variant is its colour in the low byte and its markings above.
-// vanilla: Horse.getTypeVariant
 func (o horseOps) variant() int32 { n, _ := nbt.IntValue(o.e.saved()["Variant"]); return n }
 func (o horseOps) Color() plugin.HorseColor {
 	return plugin.HorseColor(o.variant() & 255)
@@ -149,8 +142,6 @@ func (o horseOps) SetMarkings(m plugin.HorseMarkings) {
 func (o creeperOps) Powered() bool     { return o.e.flag("powered") }
 func (o creeperOps) SetPowered(v bool) { o.e.setFlag("powered", v) }
 
-// Size is the saved Size plus one.
-// vanilla: AbstractCubeMob.addAdditionalSaveData
 func (o cubeOps) Size() int { return o.e.intField("Size") + 1 }
 func (o cubeOps) SetSize(n int) {
 	if n >= 1 && n <= 127 {
@@ -167,11 +158,8 @@ func (o fireworkOps) Item() plugin.ItemStack {
 	return pluginStack(st)
 }
 
-// SetItem takes a firework rocket; any other item is ignored.
-// vanilla: FireworkRocketEntity.DATA_ID_FIREWORKS_ITEM
 func (o fireworkOps) SetItem(s plugin.ItemStack) {
 	if st, ok := pluginProtocolStack(s); ok && registry.Item(st.ItemID) == registry.ItemFireworkRocket {
-		// vanilla: FireworkRocketEntity.<init> rolls the life from the stack's flight
 		flight, _ := fireworkFlight(st)
 		o.e.merge(nbt.Compound{"FireworksItem": registry.StackTag(st),
 			"LifeTime": nbt.Int(int32(entity.FireworkLifetime(flight, rand.IntN)))})

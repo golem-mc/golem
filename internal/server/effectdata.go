@@ -5,8 +5,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// effectData holds the shared saved state of fangs, eyes and lightning.
-// Their simulations own position and, for eyes, the moving velocity.
 type effectData struct {
 	vx, vy, vz        float64
 	yaw, pitch        float32
@@ -17,8 +15,6 @@ type effectData struct {
 	look   entityLook
 }
 
-// load reads the common state without changing identity or lifetime.
-// vanilla: Entity.load
 func (d *effectData) load(tag nbt.Compound) {
 	d.vx, d.vy, d.vz = entityMotionOfTag(tag)
 	d.yaw, d.pitch = entityRotationOfTag(tag)
@@ -35,7 +31,6 @@ func (d effectData) put(tag nbt.CompoundTag) {
 	tag.Set("Invulnerable", boolTag(d.look.invulnerable))
 }
 
-// vanilla: Entity.baseTick
 func (d *effectData) tickCounters() {
 	d.tickCooldown()
 	if d.fire > restingFire {
@@ -56,7 +51,6 @@ func (d effectData) fields() metaFields {
 	return fields
 }
 
-// effectMetadata is a pairing's non-default shared metadata.
 func effectMetadata(id int32, d effectData) []byte {
 	return metadataChanges(id, effectData{}.fields(), d.fields())
 }

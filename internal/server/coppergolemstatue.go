@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// copperStatue is an oxidized copper golem turning into its statue block,
-// with the golem's name and where it stood.
 type copperStatue struct {
 	w       *world.World
 	x, y, z int32
@@ -20,9 +18,6 @@ type copperStatue struct {
 	at      [3]float64
 }
 
-// placeCopperStatue puts the statue block in the golem's cell and keeps the
-// golem's name in its block entity; the body is already gone.
-// vanilla: CopperGolem.turnToStatue, CopperGolemStatueBlockEntity.createStatue
 func (s *Server) placeCopperStatue(st copperStatue) {
 	s.setBlockAndTell(st.w, st.x, st.y, st.z, st.state)
 	if be := st.w.EnsureBlockEntity(st.x, st.y, st.z, world.KindCopperGolemStatue); be != nil {
@@ -33,8 +28,6 @@ func (s *Server) placeCopperStatue(st copperStatue) {
 	s.broadcastSoundID(st.w, registry.SoundEntityCopperGolemBecomeStatue, protocol.SoundCategoryNeutral, st.at[0], st.at[1], st.at[2], 1, 1)
 }
 
-// useCopperGolemStatue applies the statue block's click that
-// rules.CopperStatueClickOf decides.
 func (c *client) useCopperGolemStatue(hand, x, y, z int32) bool {
 	w := c.theWorld()
 	state := w.BlockAt(x, y, z)
@@ -54,9 +47,6 @@ func (c *client) useCopperGolemStatue(hand, x, y, z int32) bool {
 	return true
 }
 
-// statueToGolem replaces the statue with a golem facing its way, keeping its
-// name.
-// vanilla: CopperGolemStatueBlockEntity.removeStatue, initCopperGolem
 func (c *client) statueToGolem(w *world.World, x, y, z int32, state uint16) {
 	s := c.srv
 	var name nbt.Tag
@@ -73,9 +63,6 @@ func (c *client) statueToGolem(w *world.World, x, y, z int32, state uint16) {
 	c.setUsedBlock(w, x, y, z, airBlockState)
 }
 
-// turnedToStatue removes the body like a despawn; the block goes in once the
-// locks are released.
-// vanilla: CopperGolem.turnToStatue
 func (t *mobDimTick) turnedToStatue(fx *mobEffects, ev entity.MobEvent) {
 	if ent, ok := t.h.book[ev.Mob]; ok {
 		t.h.forget(ev.Mob)

@@ -10,11 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// stab runs a spear's Stab action with a piercing_weapon main hand: every
-// player and mob along the look within attack range takes the attack
-// damage, each wearing the item once. The charge is spent hit or not.
-// vanilla: ServerGamePacketListenerImpl.handlePlayerAction (STAB),
-// PiercingWeapon.attack, Player.stabAttack
 func (c *client) stab() {
 	if c.player.GameMode() == protocol.GameModeSpectator {
 		return
@@ -38,7 +33,6 @@ func (c *client) stab() {
 		EyeX: pos.X, EyeY: pos.Y + c.dims(c.player.Appearance().Pose).EyeHeight, EyeZ: pos.Z,
 		LookX: lx, LookY: ly, LookZ: lz,
 		MinReach: minReach, MaxReach: maxReach, Margin: margin,
-		// vanilla: Entity.getKnownMovement dotted with the look
 		Forward: movement.X*lx + movement.Y*ly + movement.Z*lz,
 	}
 
@@ -63,7 +57,6 @@ func (c *client) stab() {
 	for _, b := range c.piercingBodies(w, ray) {
 		hitSomething = c.stabBody(b, held, pw, damageType, attackDamage, strength) || hitSomething
 	}
-	// vanilla: Player.onAttack
 	c.attackStrengthTicks.Store(0)
 	c.postPiercingAttack(w, held)
 	if hitSomething && pw.HitSound != registry.SoundNone {
@@ -72,7 +65,6 @@ func (c *client) stab() {
 
 	}
 	if pw.Sound != registry.SoundNone {
-		// The jabber is the source, so their client, which played it, is skipped.
 		c.srv.broadcastSoundIDExcept(w, c,
 			pw.Sound, protocol.SoundCategoryPlayer, pos.X, pos.Y, pos.Z, 1, 1)
 
@@ -82,8 +74,6 @@ func (c *client) stab() {
 	}
 }
 
-// inPiercingRange is false for a box the ray cannot reach: its nearest point
-// to the eye lies beyond the reach, the speed bonus and the margin.
 func inPiercingRange(r entity.PiercingRay, b entity.AABB) bool {
 	minX, minY, minZ, maxX, maxY, maxZ := b.Corners()
 	dx := r.EyeX - min(max(r.EyeX, minX), maxX)
@@ -105,25 +95,17 @@ func piercingChunkArea(r entity.PiercingRay) (chunkArea, bool) {
 	return smallChunkArea(&bounds)
 }
 
-// piercingTargets lists the players and mobs a ray can hit and the indices
-// it does hit, players first then mobs.
 func (c *client) piercingTargets(w *world.World, ray entity.PiercingRay) (players []*client, mobs []*mobEntity, hits []int) {
-	// Candidate boxes are read under their locks and the ray walked after, so
-	// no world read happens under the mob lock.
 	pvp := c.theWorld().BoolRule(world.RulePvp)
 	mount, boat, cart := c.mount.Load(), c.vehicle.Load(), c.minecart.Load()
 	var boxes []entity.AABB
 	c.srv.mu.RLock()
 	for _, v := range c.srv.clients {
-		// A spectator is not pickable, and players are not targets with pvp off
-		// or to a teammate under friendly fire off.
-		// vanilla: PiercingWeapon.canHitEntity, Player.canHarmPlayer
 		if v == c || !pvp || v.theWorld() != w || v.player.Vitals().Dead ||
 			v.player.GameMode() == protocol.GameModeSpectator ||
 			!c.srv.scoreboard.CanHarm(v.player.Name, c.player.Name) {
 			continue
 		}
-		// vanilla: PiercingWeapon.canHitEntity, Entity.isPassengerOfSameVehicle
 		if mount != nil && v.mount.Load() == mount || boat != nil && v.vehicle.Load() == boat ||
 			cart != nil && v.minecart.Load() == cart {
 			continue
@@ -141,11 +123,9 @@ func (c *client) piercingTargets(w *world.World, ray entity.PiercingRay) (player
 			return
 		}
 		m := ent.mob
-		// vanilla: PiercingWeapon.canHitEntity, Entity.isInvulnerableToPiercingWeapon
 		if m.Dead || m.Invulnerable {
 			return
 		}
-		// vanilla: PiercingWeapon.canHitEntity, Entity.isPassengerOfSameVehicle
 		if mount != nil && (ent == mount || m.Vehicle == mount.mob || mount.mob.Vehicle == m) ||
 			boat != nil && ent.vehicle == boat || cart != nil && ent.cart == cart {
 			return
@@ -181,18 +161,14 @@ func (c *client) piercingTargets(w *world.World, ray entity.PiercingRay) (player
 	return players, mobs, entity.PiercingHits(w, ray, boxes)
 }
 
-// stabBody is a non-living body a jab can meet: its box, its entity type for
-// the enchantment context, and the hurt a blow of the damage lands on it.
 type stabBody struct {
 	id, typeID int32
 	box        entity.AABB
 	hurt       func(damage float64) bool
-	// push adds to the body's velocity; nil for a body a push does not move.
+
 	push func(x, y, z float64)
 }
 
-// piercingBodies lists the boats, minecarts and end crystals a ray hits.
-// vanilla: PiercingWeapon.canHitEntity
 func (c *client) piercingBodies(w *world.World, ray entity.PiercingRay) []stabBody {
 	s := c.srv
 	creative := c.player.GameMode() == protocol.GameModeCreative
@@ -235,7 +211,6 @@ func (c *client) piercingBodies(w *world.World, ray entity.PiercingRay) []stabBo
 	s.minecartsMu.Unlock()
 	s.endCrystalsMu.Lock()
 	for _, ent := range s.endCrystals {
-		// An invulnerable crystal is skipped even for a creative jabber.
 		if ent.w != w || ent.crystal.Dead || ent.crystal.Invulnerable {
 			continue
 		}
@@ -273,8 +248,6 @@ func (c *client) piercingBodies(w *world.World, ray entity.PiercingRay) []stabBo
 	return out
 }
 
-// stabBody lands a jab on a non-living body. It wears nothing and counts no
-// use. vanilla: Player.stabAttack, Player.itemAttackInteraction
 func (c *client) stabBody(b stabBody, held protocol.ItemStack, pw registry.PiercingWeapon,
 	damageType registry.DamageType, attackDamage, strength float64) bool {
 	ctx := c.attackEnchContext(damageType, b.typeID, nil)
@@ -282,8 +255,6 @@ func (c *client) stabBody(b stabBody, held protocol.ItemStack, pw registry.Pierc
 	landed := b.hurt(damage)
 	c.stabEndsSprint(pw)
 	if pw.DealsKnockback && b.push != nil {
-		// vanilla: Player.causeExtraKnockback pushes a non-living target
-		// whether or not the blow landed.
 		yaw := float64(c.player.Position().Yaw)
 		for _, k := range [...]float64{rules.StabKnockback,
 			rules.AttackKnockback(rules.EnchantedKnockback(held, &ctx, c.attackKnockbackBase()), false)} {
@@ -303,9 +274,6 @@ func (c *client) stabBody(b stabBody, held protocol.ItemStack, pw registry.Pierc
 	return true
 }
 
-// postPiercingAttack runs the main-hand weapon's post_piercing_attack effects
-// on the jabber, hit or miss: the wear, exhaustion, dash and sound of Lunge.
-// vanilla: LivingEntity.postPiercingAttack, EnchantmentHelper.doPostPiercingAttackEffects
 func (c *client) postPiercingAttack(w *world.World, held protocol.ItemStack) {
 	pos := c.player.Position()
 	vitals := c.player.Vitals()
@@ -324,7 +292,6 @@ func (c *client) postPiercingAttack(w *world.World, held protocol.ItemStack) {
 			width: playerWidth(c), height: playerHeight(c), entityID: c.player.EntityID})
 		if a.HasImpulse {
 			c.addVelocity(w, a.Impulse[0], a.Impulse[1], a.Impulse[2])
-			// vanilla: ApplyEntityImpulse.apply
 			c.player.UpdateVitals(func(v *player.Vitals) { rules.ApplyImpulseGrace(v, 10) })
 		}
 		if a.Sound.Name != "" || a.Sound.ID >= 0 {
@@ -333,16 +300,12 @@ func (c *client) postPiercingAttack(w *world.World, held protocol.ItemStack) {
 	}
 }
 
-// stabBlow is how a jab differs from a swing when it lands on a mob.
 type stabBlow struct {
 	damageType registry.DamageType
-	// knockback is the weapon's deals_knockback.
+
 	knockback bool
 }
 
-// stabMob lands a jab on a mob (hurts false: a kinetic contact whose damage
-// condition failed), reporting whether it counts as a hit: one
-// that knocks back counts even if the hurt did not land.
 func (c *client) stabMob(ent *mobEntity, held protocol.ItemStack, pw registry.PiercingWeapon,
 	damageType registry.DamageType, attackDamage, strength float64, hurts bool) bool {
 	ctx := c.attackEnchContext(damageType, mobEntityType(ent.mob.Type), func() *rules.LootEntity { return c.srv.mobAttackLoot(ent) })
@@ -366,7 +329,6 @@ func (c *client) stabMob(ent *mobEntity, held protocol.ItemStack, pw registry.Pi
 		return false
 	}
 	healthBefore := ent.mob.Health
-	// vanilla: Guardian.hurtServer, only where Player.stabAttack deals damage
 	var pricks *rules.Killer
 	if hurts && ent.mob.ThornsOut() {
 		pricks = c.srv.mobKiller(ent)
@@ -378,7 +340,6 @@ func (c *client) stabMob(ent *mobEntity, held protocol.ItemStack, pw registry.Pi
 	kb := c.srv.holdMobKnockback(ent, c.player.UUID, oldVX, oldVY, oldVZ, oldImpulse)
 	var thorns mobThorns
 	if laid && hurts {
-		// vanilla: Player.stabAttack's wasHurt needs dealsDamage
 		thorns = mobRetaliations(ent, &ctx, held)
 	}
 	mx, my, mz := ent.mob.X, ent.mob.Y, ent.mob.Z
@@ -424,15 +385,12 @@ func (c *client) stabMob(ent *mobEntity, held protocol.ItemStack, pw registry.Pi
 	return true
 }
 
-// stabEndsSprint ends the sprint when the weapon knocks back, landed or not.
-// vanilla: Player.stabAttack, Player.causeExtraKnockback
 func (c *client) stabEndsSprint(pw registry.PiercingWeapon) {
 	if pw.DealsKnockback {
 		c.endSprintAfterKnockback(rules.StabKnockback)
 	}
 }
 
-// stabPlayer lands a jab on a player, reporting a hit as stabMob does.
 func (c *client) stabPlayer(victim *client, held protocol.ItemStack, pw registry.PiercingWeapon,
 	damageType registry.DamageType, attackDamage, strength float64, hurts bool) bool {
 	ctx := c.attackEnchContext(damageType, protocol.EntityTypePlayer, victimLoot(victim))
@@ -455,17 +413,10 @@ func (c *client) stabPlayer(victim *client, held protocol.ItemStack, pw registry
 		})
 	}
 	w := c.theWorld()
-	// The victim's client gets a shove only while hurtMarked is set: by a
-	// whole hurt the shield did not fully block, not a miss or a window-only
-	// hit. The first shove clears it, so the enchantments' following shove
-	// never reaches the victim.
-	// vanilla: Player.stabAttack, Player.causeExtraKnockback, LivingEntity.hurtServer
 	if pw.DealsKnockback && landed && !softened {
 		victim.knockbackFromPointExtraOnlyBy(w, c.player.UUID, float64(from.Yaw), rules.StabKnockback, syncVelocityNow)
 	}
 	if landed {
-		// The victim's pieces answer before the weapon's own effects.
-		// vanilla: EnchantmentHelper.doPostAttackEffectsWithItemSource
 		c.srv.postAttack(w, attackBody{player: c}, attackBody{player: victim}, held, &ctx, syncVelocityNow)
 	}
 	if !rules.StabCountsAsHit(landed, pw.DealsKnockback) {
@@ -477,9 +428,6 @@ func (c *client) stabPlayer(victim *client, held protocol.ItemStack, pw registry
 	return true
 }
 
-// stabFeedback follows each body a jab hit: magic critical, item wear,
-// damage indicator, exhaustion. A jab plays no strong, weak or critical
-// sound. vanilla: Player.stabAttack, attackVisualEffects
 func (c *client) stabFeedback(w *world.World, targetID int32, held protocol.ItemStack, magic, x, y, z, dealt float64) {
 	if magic > 0 {
 		c.srv.broadcastWorld(w, protocol.IDPlayEntityAnimation,

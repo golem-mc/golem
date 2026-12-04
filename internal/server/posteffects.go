@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// AddPostEffect adds id to the player's post effects and resends them; false
-// when it was already there.
-// vanilla: ServerPlayer.addPostEffect
 func (c *client) AddPostEffect(id string) bool {
 	c.postMu.Lock()
 	if slices.Contains(c.postEffects, id) {
@@ -22,8 +19,6 @@ func (c *client) AddPostEffect(id string) bool {
 	return true
 }
 
-// RemovePostEffect removes id and resends the rest; false when it was not set.
-// vanilla: ServerPlayer.removePostEffect
 func (c *client) RemovePostEffect(id string) bool {
 	c.postMu.Lock()
 	i := slices.Index(c.postEffects, id)
@@ -37,8 +32,6 @@ func (c *client) RemovePostEffect(id string) bool {
 	return true
 }
 
-// ClearPostEffects empties the set and resends it; false when it was empty.
-// vanilla: ServerPlayer.clearPostEffects
 func (c *client) ClearPostEffects() bool {
 	if !c.clearPostEffects() {
 		return false
@@ -55,17 +48,12 @@ func (c *client) clearPostEffects() bool {
 	return had
 }
 
-// PostEffects returns a copy of the player's post effect ids.
 func (c *client) PostEffects() []string {
 	c.postMu.Lock()
 	defer c.postMu.Unlock()
 	return slices.Clone(c.postEffects)
 }
 
-// sendPostEffects sends the set. Vanilla sends it on every join and
-// dimension change too; an empty set is skipped unless the client holds a
-// non-empty one, since it has the same effect as no packet.
-// vanilla: ServerPlayer.sendPostEffects
 func (c *client) sendPostEffects() error {
 	c.postMu.Lock()
 	ids := slices.Clone(c.postEffects)
@@ -89,8 +77,6 @@ func (c *client) logPostEffects(err error) {
 	}
 }
 
-// loadPostEffects reads the saved set.
-// vanilla: ServerPlayer.readAdditionalSaveData (post_effects)
 func (c *client) loadPostEffects(root nbt.Compound) {
 	list, ok := nbt.Get[nbt.List](root, "post_effects")
 	if !ok {
@@ -107,8 +93,6 @@ func (c *client) loadPostEffects(root nbt.Compound) {
 	c.postMu.Unlock()
 }
 
-// storePostEffects writes the set into a save compound.
-// vanilla: ServerPlayer.addAdditionalSaveData (post_effects)
 func (c *client) storePostEffects(state nbt.Compound) {
 	ids := c.PostEffects()
 	items := make([]nbt.Tag, len(ids))

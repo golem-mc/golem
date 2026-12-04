@@ -16,22 +16,14 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// Bukkit's /help, which replaces vanilla's whenever a plugin is loaded.
-// Strings, colours and paging are CraftBukkit's: HelpCommand,
-// SimpleHelpMap, IndexHelpTopic, GenericCommandHelpTopic, ChatPaginator.
-
 const (
 	helpFile = "help.yml"
-	// helpPageWidth and helpPageHeight are what a player is paged by:
-	// ChatPaginator.GUARANTEED_NO_WRAP_CHAT_PAGE_WIDTH and
-	// CLOSED_CHAT_PAGE_HEIGHT - 1.
+
 	helpPageWidth  = 55
 	helpPageHeight = 9
-	// helpUnbounded is ChatPaginator.UNBOUNDED_PAGE_WIDTH / _HEIGHT, the
-	// console's.
+
 	helpUnbounded = 1<<31 - 1
-	// builtinHelpGroup is the index topic of the server's own commands,
-	// which CraftBukkit splits into "Minecraft" and "Bukkit".
+
 	builtinHelpGroup = "Golem"
 )
 
@@ -108,9 +100,6 @@ type pluginHelp struct {
 	added []plugin.HelpTopic
 }
 
-// loadHelpConfig writes help.yml when the server has none, and reads it.
-// A file that does not parse is reported and replaced by the defaults in
-// memory.
 func (h *pluginHelp) load() {
 	data, err := os.ReadFile(helpFile)
 	if os.IsNotExist(err) {
@@ -130,7 +119,6 @@ func (h *pluginHelp) load() {
 	h.cfg = cfg
 }
 
-// helpTopic is the one implementation of plugin.HelpTopic the server builds.
 type helpTopic struct {
 	name, short string
 	full        func(plugin.CommandSender) string
@@ -144,8 +132,6 @@ func (t *helpTopic) CanSee(s plugin.CommandSender) bool     { return t.see(s) }
 
 func seeAll(plugin.CommandSender) bool { return true }
 
-// isHelpConsole tells the server console from every other sender; a command
-// block is paged like a player.
 func isHelpConsole(s plugin.CommandSender) bool {
 	switch s := s.(type) {
 	case pluginConsole:
@@ -157,16 +143,12 @@ func isHelpConsole(s plugin.CommandSender) bool {
 	return false
 }
 
-// seeWith shows a topic to the console, and to others holding
-// perm when one is named.
 func seeWith(perm string) func(plugin.CommandSender) bool {
 	return func(s plugin.CommandSender) bool {
 		return isHelpConsole(s) || perm == "" || s.HasPermission(perm)
 	}
 }
 
-// helpNameLess orders topic names: command topics after the others, each
-// group by name ignoring case. vanilla-bukkit: HelpTopicComparator
 func helpNameLess(a, b string) int {
 	if sa, sb := strings.HasPrefix(a, "/"), strings.HasPrefix(b, "/"); sa != sb {
 		if sa {
@@ -181,7 +163,6 @@ func sortHelpTopics(topics []plugin.HelpTopic) {
 	slices.SortStableFunc(topics, func(a, b plugin.HelpTopic) int { return helpNameLess(a.Name(), b.Name()) })
 }
 
-// indexHelpTopic lists topics, one line each. vanilla-bukkit: IndexHelpTopic
 func indexHelpTopic(name, short, preamble string, perm string, topics func() []plugin.HelpTopic) *helpTopic {
 	return &helpTopic{
 		name: name, short: short,
@@ -207,16 +188,14 @@ func indexHelpTopic(name, short, preamble string, perm string, topics func() []p
 	}
 }
 
-// helpCommand is what a command's topic is built from.
 type helpCommand struct {
 	label, description, usage string
 	aliases                   []string
 	plugin                    string
-	// see decides who is shown the topic; the console always is.
+
 	see func(plugin.CommandSender) bool
 }
 
-// commandTopic is a command's own page. vanilla-bukkit: GenericCommandHelpTopic
 func commandTopic(c helpCommand) *helpTopic {
 	name := "/" + c.label
 	short := c.description
@@ -231,8 +210,6 @@ func commandTopic(c helpCommand) *helpTopic {
 	return &helpTopic{name: name, short: short, full: func(plugin.CommandSender) string { return full }, see: c.see}
 }
 
-// helpSnapshot is the table at one moment: the commands change, so every
-// /help builds it again.
 type helpSnapshot struct {
 	topics map[string]plugin.HelpTopic // by lower-cased name
 	index  plugin.HelpTopic
@@ -264,7 +241,6 @@ func applyAmendment(base string, amendment *string) string {
 	return strings.ReplaceAll(colorAmpersands(*amendment), "<text>", base)
 }
 
-// colorAmpersands is ChatColor.translateAlternateColorCodes('&', ...).
 func colorAmpersands(s string) string {
 	b := []byte(s)
 	for i := 0; i+1 < len(b); i++ {
@@ -300,8 +276,6 @@ func (s *Server) helpSnapshot() *helpSnapshot {
 	}
 	s.pluginCommands.mu.Unlock()
 
-	// A topic of a command in a plugin's name for the sender who cannot see
-	// the command's own is hidden with it.
 	var aliasTopic = func(name, target string) {
 		t := &helpTopic{name: "/" + name, short: "§eAlias for §f/" + target}
 		t.full = func(plugin.CommandSender) string { return t.short }
@@ -451,8 +425,7 @@ func (m pluginHelpMap) Add(t plugin.HelpTopic) {
 	h.added = append(h.added, t)
 }
 
-// bukkitHelpRoots are the roots /help runs from: golem:help, and help and ?
-// unless a plugin took them.
+// The default /help uses Bukkit topics even with zero plugins loaded.
 func (s *Server) bukkitHelpRoots(taken map[string]bool) []*command.Node {
 	args := &command.Node{Type: command.NodeArgument, Name: "args", Executable: true, Parser: command.ParserString,
 		Properties: func(b *protocol.Buffer) { b.PutVarInt(2) }, Greedy: true, Handler: s.runBukkitHelp}
@@ -466,7 +439,6 @@ func (s *Server) bukkitHelpRoots(taken map[string]bool) []*command.Node {
 	return roots
 }
 
-// runBukkitHelp is golem:help. vanilla-bukkit: HelpCommand.execute
 func (s *Server) runBukkitHelp(src command.Source, input string, _ map[string]command.ArgumentValue) (int32, error) {
 	sender := s.pluginCommandSender(src)
 	args := strings.Fields(input)
@@ -522,8 +494,6 @@ func isDigits(s string) bool {
 	return s != "" && !strings.ContainsFunc(s, func(r rune) bool { return r < '0' || r > '9' })
 }
 
-// helpMatches is the Search topic for a name no topic has: the topics that
-// start like it, within a few edits. vanilla-bukkit: HelpCommand.findPossibleMatches
 func helpMatches(snap *helpSnapshot, search string) plugin.HelpTopic {
 	maxDistance := len(search)/5 + 3
 	search = strings.TrimPrefix(search, "/")
@@ -546,7 +516,6 @@ func helpMatches(snap *helpSnapshot, search string) plugin.HelpTopic {
 	return indexHelpTopic("Search", "", "Search for: "+search, "", func() []plugin.HelpTopic { return found })
 }
 
-// editDistance is the Damerau-Levenshtein distance with adjacent swaps.
 func editDistance(a, b string) int {
 	d := make([][]int, len(a)+1)
 	for i := range d {
@@ -571,9 +540,6 @@ func editDistance(a, b string) int {
 	return d[len(a)][len(b)]
 }
 
-// paginate cuts text into pages of height lines at most width wide and
-// answers the page asked for, clamped, with the page count.
-// vanilla-bukkit: ChatPaginator.paginate
 func paginate(text string, page, width, height int) (lines []string, number, total int) {
 	all := wordWrap(text, width)
 	total = len(all) / height
@@ -585,9 +551,6 @@ func paginate(text string, page, width, height int) (lines []string, number, tot
 	return all[from:min(from+height, len(all))], number, total
 }
 
-// wordWrap breaks text into lines of width characters, not counting colour
-// codes, and carries the colour of a line to the next.
-// vanilla-bukkit: ChatPaginator.wordWrap
 func wordWrap(text string, width int) []string {
 	if len(text) <= width && !strings.Contains(text, "\n") {
 		return []string{text}
@@ -596,7 +559,6 @@ func wordWrap(text string, width int) []string {
 	var word, line []rune
 	var lines []string
 	colorChars := 0
-	// split is String.split("(?<=\\G.{width})"): pieces of width characters.
 	split := func(w []rune) []string {
 		var out []string
 		for len(w) > width {
@@ -673,8 +635,6 @@ var legacyColorNames = map[rune]string{
 	'd': "light_purple", 'e': "yellow", 'f': "white",
 }
 
-// legacyText is a § coloured string as the components a client draws; a
-// colour code resets the decorations, as in the legacy format.
 func legacyText(s string) protocol.Text {
 	if !strings.Contains(s, "§") {
 		return protocol.Text{Text: s}
@@ -719,7 +679,6 @@ func legacyText(s string) protocol.Text {
 	return protocol.Text{Extra: parts}
 }
 
-// isCommandTopic reports whether t is a command's topic (named "/label").
 func isCommandTopic(t plugin.HelpTopic) bool {
 	n := t.Name()
 	return n != "" && n[0] == '/'

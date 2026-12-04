@@ -31,10 +31,10 @@ const (
 	stepHeight           = 0.6
 	chickenFlap          = 0.6
 
-	climbSpeed = float64(float32(0.15))
+	// climbSpeed is handleOnClimbable's 0.15 clamp; climbUp is the 0.2 a climb
+	// gives the next move against a wall or when jumping.
+	climbSpeed = 0.15
 	climbUp    = 0.2
-
-	collisionTolerance = float64(float32(1e-5))
 
 	// physicsEpsilon shaves collision boxes so a box exactly on a face reads as
 	// touching, not inside.
@@ -72,21 +72,31 @@ func blockExtent(state uint16) float64 {
 }
 
 func (m *Mob) onClimbable(w World) bool {
-	if m.is(TypeSpider) {
-		return m.Climbing
+	climbs, from := m.climbable(w, func() uint16 { return feetBlock(w, m.X, m.Y, m.Z) })
+	if from != "" {
+		m.climbedFrom = from
 	}
-	state, ok := rules.ClimbableAt(w, m.X, m.Y, m.Z)
-	if ok {
-		m.climbedFrom = rules.BlockFallLocation(state)
-	}
-	return ok
+	return climbs
 }
 
-func clampClimb(vx, vy, vz, fall *float64) {
-	*fall = 0
-	*vx = math.Max(-climbSpeed, math.Min(climbSpeed, *vx))
-	*vz = math.Max(-climbSpeed, math.Min(climbSpeed, *vz))
-	*vy = math.Max(*vy, -climbSpeed)
+func (m *Mob) climbable(w World, feet func() uint16) (bool, rules.FallLocation) {
+	if IsEquine(m.Type) {
+		return false, ""
+	}
+	switch m.family() {
+	case TypeHappyGhast, TypeGhast, TypePhantom:
+		return false, ""
+	case TypeSpider:
+		return m.Climbing, ""
+	}
+	state := feet()
+	if !rules.IsClimbable(state, func() uint16 {
+		c := m.cell()
+		return w.BlockAt(c.X, c.Y-1, c.Z)
+	}) {
+		return false, ""
+	}
+	return true, rules.BlockFallLocation(state)
 }
 
 // gravity is LivingEntity.getGravity, including Entity.isNoGravity.
@@ -225,20 +235,26 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 		m.VZ += m.walk.dirZ * pull
 	}
 
+	var climbedTo rules.FallLocation
 	if !inFluid {
 		climbing := m.onClimbable(w)
 		if climbing {
-			clampClimb(&m.VX, &m.VY, &m.VZ, &m.FallDistance)
+			m.FallDistance = 0
+			m.VX = math.Max(-climbSpeed, math.Min(climbSpeed, m.VX))
+			m.VZ = math.Max(-climbSpeed, math.Min(climbSpeed, m.VZ))
+			if m.VY < -climbSpeed {
+				m.VY = -climbSpeed
+			}
 		}
 
-		m.move(w, scan, m.VX, m.VY, m.VZ)
+		feet := m.move(w, scan, m.VX, m.VY, m.VZ)
 
-		// The climb: against a wall or jumping while climbing (or a walker
-		// that was in powder snow), the vertical velocity becomes 0.2 before
-		// gravity.
-		// vanilla: LivingEntity.handleRelativeFrictionAndCalculateMovement
-		if (m.horizontalCollision || m.jump) && (climbing || m.wasInPowderSnow && m.collideCtx().walker) {
-			m.VY = climbUp
+		if m.horizontalCollision || m.jump {
+			var climbs bool
+			climbs, climbedTo = m.climbable(w, func() uint16 { return feet })
+			if climbs || m.wasInPowderSnow && m.collideCtx().walker {
+				m.VY = climbUp
+			}
 		}
 
 		// Gravity and drag come off after the move, so a jump's first tick rises
@@ -266,71 +282,11 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 		slimeStep(w, m.X, m.Y, m.Z, m.width()/2, m.VY, &m.VX, &m.VZ)
 	}
 
-	// Water is read where the move left the feet, as checkFallDamage runs
-	// after the move.
-	m.bankFall(w, oldX, oldY, oldZ)
+	m.bankFall(w, oldX, oldY, oldZ, m.waterAtFeet(w))
 	events = m.honeySlide(w, events)
-	if m.bouncedOff {
-		events = append(events, MobEvent{Mob: m, Kind: MobBouncedOff})
-	}
-	if m.bounced {
-		x, y, z, state := rules.OnPosCell(w, m.X, m.Y, m.Z, m.width()/2)
-		if sound := rules.BounceSound(state); sound != registry.SoundNone {
-			events = append(events, MobEvent{Mob: m, Kind: MobBounced, SoundID: sound, X: float64(x), Y: float64(y), Z: float64(z)})
-		}
-	}
-	if m.justLanded {
-		// Every landing banks its distance for the server's farmland trample,
-		// read after the tick; only a fall from the air hurts.
-		landed := m.FallDistance
-		events = m.locatedLanding(events, landed)
-		m.LandedFall = landed
-		m.FallDistance = 0
-		// vanilla: HoneyBlock.fallOn, before the fall's blow
-		if landed > 0 && rules.IsHoneyBlock(rules.OnPos(w, m.X, m.Y, m.Z, m.BbWidth()/2)) {
-			events = append(events,
-				MobEvent{Mob: m, Kind: MobSounded, SoundID: honeySlideSound, Volume: 1, Pitch: 1},
-				MobEvent{Mob: m, Kind: MobStatus, Status: protocol.EntityEventHoneySlide})
-		}
-		if !wasOnGround {
-			if m.Type == TypeBreeze && landed > 3 {
-				events = append(events, MobEvent{Mob: m, Kind: MobSounded, SoundID: registry.SoundEntityBreezeLand, Volume: 1, Pitch: 1})
-			}
-			if safe, _ := m.fallParams(); landed > 0 {
-				if count := rules.LandingParticleCount(landed, safe); count > 0 {
-					ox, _, oz, state := rules.OnPosCell(w, m.X, m.Y, m.Z, m.BbWidth()/2)
-					if registry.BlockOf(state) != registry.BlockAir {
-						x, z := rules.LandingParticleXZ(m.X, m.Z, ox, oz)
-						events = append(events, MobEvent{Mob: m, Kind: MobLandingDust, BlockState: state, Count: count, X: x, Y: m.Y, Z: z})
-					}
-				}
-			}
-			d, hurt, soft, effect := m.fallBlow(w, landed)
-			// vanilla: Creeper.causeFallDamage
-			if m.Type == TypeCreeper && landed > 0 {
-				m.swell = min(m.swell+int(landed*1.5), m.MaxSwell-5)
-			}
-			damageType := effect.DamageType
-			// A horse's land sound plays for any fall over a block.
-			if hurt || (IsEquine(m.Type) && landed > 1) {
-				events = append(events, MobEvent{
-					Mob: m, Kind: MobLanded, Softened: soft,
-					Damage: d, DamageType: damageType, Fall: landed,
-				})
-			}
-		}
-	}
-
-	// vanilla: LivingEntity.checkFallDamage forgets the climb on the ground
-	if m.OnGround {
-		m.climbedFrom = ""
-	}
-
-	// A cobweb, berry bush or powder snow clears the fall after the landing
-	// was hurt.
-	// vanilla: Entity.makeStuckInBlock
-	if m.stuck != (stuckFactor{}) {
-		m.FallDistance = 0
+	events = m.finishFall(w, events, wasOnGround)
+	if climbedTo != "" {
+		m.climbedFrom = climbedTo
 	}
 
 	// Chicken.aiStep's flap after travel: a falling chicken keeps 0.6 of its
@@ -345,10 +301,79 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 	return events
 }
 
-// move advances the mob by the velocity as far as blocks allow, vertical
-// axis first, then horizontal with the step-up retry. It leaves
-// horizontalCollision set for the spider's climbing.
-func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) {
+func (m *Mob) finishFall(w World, events []MobEvent, wasOnGround bool) []MobEvent {
+	if m.justLanded || m.bouncedOff {
+		events = m.resolveLanding(w, events, wasOnGround)
+	}
+	if m.OnGround {
+		m.climbedFrom = ""
+	}
+	// Stuck block effects clear the fall after the landing.
+	if m.stuck != (stuckFactor{}) {
+		m.FallDistance = 0
+	}
+	return events
+}
+
+func (m *Mob) resolveLanding(w World, events []MobEvent, wasOnGround bool) []MobEvent {
+	if m.bouncedOff {
+		events = append(events, MobEvent{Mob: m, Kind: MobBouncedOff})
+	}
+	if m.bounced {
+		x, y, z, state := rules.OnPosCell(w, m.X, m.Y, m.Z, m.width()/2)
+		if sound := rules.BounceSound(state); sound != registry.SoundNone {
+			events = append(events, MobEvent{Mob: m, Kind: MobBounced, SoundID: sound, X: float64(x), Y: float64(y), Z: float64(z)})
+		}
+	}
+	if m.justLanded {
+		landed := m.FallDistance
+		events = m.locatedLanding(events, landed)
+		m.LandedFall = landed
+		m.FallDistance = 0
+		var ground uint16
+		var ox, oz int32
+		if landed > 0 {
+			ox, _, oz, ground = rules.OnPosCellFall(w, m.X, m.Y, m.Z, m.BbWidth()/2, landed)
+		}
+		if landed > 0 && rules.IsHoneyBlock(ground) {
+			events = append(events,
+				MobEvent{Mob: m, Kind: MobSounded, SoundID: honeySlideSound, Volume: 1, Pitch: 1},
+				MobEvent{Mob: m, Kind: MobStatus, Status: protocol.EntityEventHoneySlide})
+		}
+		if !wasOnGround {
+			block := rules.FallOn(ground)
+			if m.Type == TypeBreeze && landed > 3 && !block.Powder {
+				events = append(events, MobEvent{Mob: m, Kind: MobSounded, SoundID: registry.SoundEntityBreezeLand, Volume: 1, Pitch: 1})
+			}
+			if safe, _ := m.fallParams(); landed > 0 {
+				if count := rules.LandingParticleCount(landed, safe); count > 0 && registry.BlockOf(ground) != registry.BlockAir {
+					x, z := rules.LandingParticleXZ(m.X, m.Z, ox, oz)
+					events = append(events, MobEvent{Mob: m, Kind: MobLandingDust, BlockState: ground, Count: count, X: x, Y: m.Y, Z: z})
+				}
+			}
+			if block.Powder {
+				if sound, ok := rules.PowderFallSound(landed, FallKindOf(m.Type)); ok {
+					events = append(events, MobEvent{Mob: m, Kind: MobSounded, SoundID: sound, Volume: 1, Pitch: 1})
+				}
+			} else {
+				d, hurt, soft := m.fallBlow(landed, block)
+				if m.Type == TypeCreeper && landed > 0 {
+					m.swell = min(m.swell+int(landed*1.5), m.MaxSwell-5)
+				}
+				if hurt || (IsEquine(m.Type) && landed > 1) {
+					events = append(events, MobEvent{
+						Mob: m, Kind: MobLanded, Softened: soft,
+						Damage: d, DamageType: block.DamageType, Fall: landed,
+					})
+				}
+			}
+		}
+	}
+
+	return events
+}
+
+func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) (feet uint16) {
 	m.justLanded = false
 	m.bounced, m.bouncedOff = false, false
 	m.horizontalCollision = false
@@ -405,12 +430,9 @@ func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) {
 		m.OnGround = false
 	}
 
-	// The block's speed factor scales the horizontal velocity after the move;
-	// then the cells the box ended in set the next move's stuck multiplier.
-	// vanilla: Entity.move, LivingEntity.getBlockSpeedFactor
-	f := blockSpeedFactor(w, m.X, m.Y, m.Z)
+	feet = feetBlock(w, m.X, m.Y, m.Z)
+	f := blockSpeedFactorIn(w, feet, m.X, m.Y, m.Z)
 	if m.attrs != nil {
-		// Mth.lerp(float, float, float): efficiency 1 cancels the slowdown.
 		eff := float32(m.attrs.Value(registry.AttributeMovementEfficiency))
 		base := float32(f)
 		f = float64(base + eff*(1-base))
@@ -418,6 +440,7 @@ func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) {
 	m.VX *= f
 	m.VZ *= f
 	m.stuck = m.stuckInBlocks(w, scan)
+	return feet
 }
 
 const honeySlideSound = registry.SoundBlockHoneyBlockSlide
@@ -507,10 +530,14 @@ func (m *Mob) moveHorizontal(w World, ctx collideCtx, dx, dz float64) {
 	m.Impulse = m.Impulse || m.bouncedOff || (blockedX || blockedZ) && m.Type == TypeSulfurCube
 }
 
-// clipFall clamps a downward move to the highest colliding top under the
-// box. Exactly reaching a top counts as stopped, which keeps a standing body
-// up.
 func clipFall(w World, c collideCtx, x, z, hw, feetY, dy float64) (landY float64, blocked bool) {
+	y := int32(feetY)
+	if dy < 0 && hw > 0 && feetY == float64(y) && (c.moveCells == nil || c.moveCells.scratch == nil) {
+		state := w.BlockAt(int32(math.Floor(x)), y-1, int32(math.Floor(z)))
+		if boxes, plain := world.PlainCollision(state); plain && len(boxes) == 1 && boxes[0] == (world.CollisionBox{MaxX: 1, MaxY: 1, MaxZ: 1}) {
+			return feetY, true
+		}
+	}
 	out, _, blocked := clipMove(w, c, AABB{x - hw, feetY, z - hw, x + hw, feetY, z + hw}, axisY, dy)
 	return out.minY, blocked
 }
@@ -1196,19 +1223,21 @@ func boxesOverlap(ax, ay, az, aw, ah, bx, by, bz, bw, bh float64) bool {
 		az+hwA > bz-hwB && az-hwA < bz+hwB
 }
 
-// bankFall adds the drop from (oldX, oldY, oldZ) to the fall, clearing it in
-// water; rises never subtract. A step of a block or more through a web or
-// water clears it on the way (FallResetSweep), so a fast fall through a
-// one-thick layer is forgiven.
-func (m *Mob) bankFall(w World, oldX, oldY, oldZ float64) {
+func (m *Mob) waterAtFeet(w World) bool {
 	feet := m.cell()
+	return rules.IsWater(w.BlockAt(feet.X, feet.Y, feet.Z))
+}
+
+func (m *Mob) bankFall(w World, oldX, oldY, oldZ float64, inWater bool) {
+	if inWater {
+		m.FallDistance = 0
+		return
+	}
 	if rules.FallResetSweep(w, m.FallDistance, player.Position{X: oldX, Y: oldY, Z: oldZ},
 		player.Position{X: m.X, Y: m.Y, Z: m.Z}, false, false) {
 		m.FallDistance = 0
 	}
-	if rules.IsWater(w.BlockAt(feet.X, feet.Y, feet.Z)) {
-		m.FallDistance = 0
-	} else if dy := m.Y - oldY; dy < -physicsEpsilon {
+	if dy := m.Y - oldY; dy < -physicsEpsilon {
 		m.FallDistance += -dy
 	}
 }
@@ -1224,16 +1253,11 @@ func (m *Mob) fallParams() (safe, multiplier float64) {
 	return safe + rules.SafeFallDistance(m.effects.All()) - 3, multiplier
 }
 
-// fallBlow hurts the body for a landing, reporting the damage, whether it
-// landed whole or softened, and the block's damage type.
-// vanilla: LivingEntity.causeFallDamage, Block.fallOn
-func (m *Mob) fallBlow(w World, landed float64) (damage float64, hurt, soft bool, effect rules.FallEffect) {
+func (m *Mob) fallBlow(landed float64, block rules.FallEffect) (damage float64, hurt, soft bool) {
 	if m.fallDamageImmune() {
-		return 0, false, false, rules.FallEffect{Scale: 1, Modifier: 1, DamageType: rules.DamageTypeFall}
+		return 0, false, false
 	}
-	block := rules.FallOn(rules.OnPos(w, m.X, m.Y, m.Z, m.BbWidth()/2))
-	d, hurt, soft := m.fallHurt(landed, block)
-	return d, hurt, soft, block
+	return m.fallHurt(landed, block)
 }
 
 // fallHurt applies a landing of the given distance under a block's effect.
@@ -1264,10 +1288,7 @@ func (m *Mob) fallHurt(landed float64, block rules.FallEffect) (damage float64, 
 // reports the damage, whether it was hurt and whether the hurt was softened.
 // vanilla: Entity.propagateFallToPassengers
 func (m *Mob) LandOnCart(landed float64, block rules.FallEffect) (damage float64, hurt, soft bool) {
-	if m.fallDamageImmune() {
-		return 0, false, false
-	}
-	return m.fallHurt(landed, block)
+	return m.fallBlow(landed, block)
 }
 
 // CollisionRule is a team's collision rule, numbered as scoreboard.CollisionRule.

@@ -118,14 +118,14 @@ func positive(stat registry.CustomStat, cm int32) (registry.CustomStat, int32) {
 	return registry.NoCustomStat, 0
 }
 
-func Climbing(feet, below uint16, spectator, fallFlying bool) bool {
+func Climbing(feet uint16, below func() uint16, spectator, fallFlying bool) bool {
 	if spectator {
 		return false
 	}
 	if fallFlying && registry.BlockOf(feet).InTag(canGlideThroughBlocks) {
 		return false
 	}
-	return IsClimbable(feet, func() uint16 { return below })
+	return IsClimbable(feet, below)
 }
 
 // canGlideThroughBlocks marks the can_glide_through tag.

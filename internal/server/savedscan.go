@@ -9,15 +9,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// uuidScan says what a scan does with each live UUID: add it to into or,
-// with into nil, stop at want.
 type uuidScan struct {
 	into  map[uuid.UUID]bool
 	want  uuid.UUID
 	found bool
 }
 
-// stop takes one live UUID and reports whether the scan is over.
 func (sc *uuidScan) stop(id uuid.UUID) bool {
 	if sc.into != nil {
 		sc.into[id] = true
@@ -27,9 +24,7 @@ func (sc *uuidScan) stop(id uuid.UUID) bool {
 	return sc.found
 }
 
-// scanSavedUUIDs feeds each live body's UUID to sc; it reports false once sc
-// found its UUID. The caller holds the kind's lock. It takes no lock itself
-// so that it inlines, and identity with it, into the mob tick's per-body loop.
+// Hold the kind's lock across the scan.
 func scanSavedUUIDs[E any](list []E, identity func(E) (uuid.UUID, bool), sc *uuidScan) bool {
 	for _, body := range list {
 		if id, live := identity(body); live && sc.stop(id) {
@@ -39,7 +34,6 @@ func scanSavedUUIDs[E any](list []E, identity func(E) (uuid.UUID, bool), sc *uui
 	return true
 }
 
-// locked runs scan under mu.
 func locked(mu *sync.Mutex, scan func() bool) bool {
 	mu.Lock()
 	defer mu.Unlock()
@@ -61,7 +55,6 @@ func collectSavedTags[E any](out map[*world.World]map[world.ChunkPos][]nbt.Tag, 
 	}
 }
 
-// restoreSaved puts a body back in its kind's list and chunk index.
 func restoreSaved[B, S any](s *Server, k *trackedKind[B, S], body B) {
 	mu := k.lock(s)
 	mu.Lock()
@@ -70,9 +63,7 @@ func restoreSaved[B, S any](s *Server, k *trackedKind[B, S], body B) {
 	mu.Unlock()
 }
 
-// sweepSaved keeps the bodies keep accepts and calls drop on each other.
-// keep runs under the kind's lock and records any departure before returning
-// false. The slice header is also replaced under that lock.
+// Hold the kind's lock while keep records departures.
 func sweepSaved[E any](list []E, keep func(E) bool, drop func(E)) []E {
 	alive := list[:0]
 	for _, body := range list {
@@ -86,10 +77,6 @@ func sweepSaved[E any](list []E, keep func(E) bool, drop func(E)) []E {
 	return alive
 }
 
-// anyInUnloaded reports whether a body is filed in a chunk its world no longer
-// holds. It checks each occupied chunk once per world instead of each body,
-// so a kind that keeps everything else skips its sweep when it returns false.
-// The caller holds the index's lock.
 func anyInUnloaded[B any](ix *entity.ChunkIndex[B], worldOf func(B) *world.World) bool {
 	var last *world.World
 	var lastPos world.ChunkPos
@@ -102,8 +89,6 @@ func anyInUnloaded[B any](ix *entity.ChunkIndex[B], worldOf func(B) *world.World
 	})
 }
 
-// sweepKind makes a per-kind sweep: under the kind's lock it keeps the bodies
-// whose world keep accepts.
 func sweepKind[B, S any](k *trackedKind[B, S]) func(*Server, func(*world.World) bool) {
 	return func(s *Server, keep func(*world.World) bool) {
 		m := k.lock(s)
@@ -114,9 +99,6 @@ func sweepKind[B, S any](k *trackedKind[B, S]) func(*Server, func(*world.World) 
 	}
 }
 
-// entitySweeps has one sweep for every list of world-bound entities the
-// server keeps; a new kind is added here to be dropped with its world. Kinds
-// sharing a lock sweep one after another, each under it.
 var entitySweeps = []func(*Server, func(*world.World) bool){
 	func(s *Server, keep func(*world.World) bool) {
 		s.itemsMu.Lock()

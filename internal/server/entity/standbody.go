@@ -108,6 +108,11 @@ func (s *StandBody) settleVelocity() {
 	}
 }
 
+const (
+	standClimbSpeed    = float64(float32(0.15))
+	collisionTolerance = float64(float32(1e-5))
+)
+
 func (s *StandBody) travel(w World, box AABB, halfWidth, baseGravity float64, slowFalling bool, lift float64, levitating bool) (landed float64) {
 	s.settleVelocity()
 	falling := s.VY <= 0
@@ -133,17 +138,18 @@ func (s *StandBody) travel(w World, box AABB, halfWidth, baseGravity float64, sl
 		}
 	} else {
 		onGround := s.OnGround
-		if s.FallDistance != 0 || math.Abs(s.VX) > climbSpeed || math.Abs(s.VZ) > climbSpeed || s.VY < -climbSpeed {
-			if _, climbing := rules.ClimbableAt(w, s.X, s.Y, s.Z); climbing {
-				clampClimb(&s.VX, &s.VY, &s.VZ, &s.FallDistance)
+		if s.FallDistance != 0 || math.Abs(s.VX) > standClimbSpeed || math.Abs(s.VZ) > standClimbSpeed || s.VY < -standClimbSpeed {
+			if s.onClimbable(w) {
+				s.FallDistance = 0
+				s.VX = math.Max(-standClimbSpeed, math.Min(standClimbSpeed, s.VX))
+				s.VZ = math.Max(-standClimbSpeed, math.Min(standClimbSpeed, s.VZ))
+				s.VY = math.Max(s.VY, -standClimbSpeed)
 			}
 		}
 		var blockedXZ bool
 		s.OnGround, landed, blockedXZ = s.move(w, box, halfWidth, gravity)
-		if blockedXZ {
-			if _, climbing := rules.ClimbableAt(w, s.X, s.Y, s.Z); climbing {
-				s.VY = climbUp
-			}
+		if blockedXZ && s.onClimbable(w) {
+			s.VY = climbUp
 		}
 		if levitating {
 			s.VY += (lift - s.VY) * 0.2
@@ -173,36 +179,41 @@ func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64) (onGroun
 	if stuck {
 		s.VX, s.VY, s.VZ = 0, 0, 0
 	}
+	var ax, az, ay float64
 	if dy != 0 {
-		var blocked bool
-		box, _, blocked = clipMove(w, ctx, box, axisY, dy)
-		cx, cz := box.centerXZ()
-		s.SetPos(cx, box.minY, cz)
-		if blocked {
-			onGround = dy < 0
-			if onGround {
-				s.VY = bounceOffGround(w, s.X, s.Y, s.Z, halfWidth, s.VY, s.Y-startY, gravity, airDragFloat, true)
-			} else {
-				s.VY = 0
-			}
-		}
+		box, _, ay = clipAllowed(w, ctx, box, axisY, dy)
 	}
 	if dx != 0 || dz != 0 {
-		var ax, az float64
 		box, _, ax, az = collideHorizontalAllowed(w, ctx, box, dx, dz)
+	}
+	moved := ax*ax + ay*ay + az*az
+	if moved > 1e-7 || dx*dx+dy*dy+dz*dz-moved < 1e-7 {
 		cx, cz := box.centerXZ()
 		s.SetPos(cx, box.minY, cz)
-		if math.Abs(ax-dx) >= collisionTolerance {
-			s.VX, blockedXZ = 0, true
+	}
+	if ay != dy {
+		onGround = dy < 0
+		if onGround {
+			s.VY = bounceOffGround(w, s.X, s.Y, s.Z, halfWidth, s.VY, s.Y-startY, gravity, airDragFloat, true)
+		} else {
+			s.VY = 0
 		}
-		if math.Abs(az-dz) >= collisionTolerance {
-			s.VZ, blockedXZ = 0, true
-		}
+	}
+	if math.Abs(ax-dx) >= collisionTolerance {
+		s.VX, blockedXZ = 0, true
+	}
+	if math.Abs(az-dz) >= collisionTolerance {
+		s.VZ, blockedXZ = 0, true
 	}
 	f := blockSpeedFactor(w, s.X, s.Y, s.Z)
 	s.VX *= f
 	s.VZ *= f
 	return onGround, bankFall(&s.FallDistance, startY, s.Y, onGround), blockedXZ
+}
+
+func (s *StandBody) onClimbable(w World) bool {
+	x, y, z := int32(math.Floor(s.X)), int32(math.Floor(s.Y)), int32(math.Floor(s.Z))
+	return rules.IsClimbable(w.BlockAt(x, y, z), func() uint16 { return w.BlockAt(x, y-1, z) })
 }
 
 // vanilla: LivingEntity.getEffectiveGravity

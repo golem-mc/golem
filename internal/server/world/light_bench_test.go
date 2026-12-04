@@ -47,6 +47,27 @@ func BenchmarkUpdateLightSections(b *testing.B) {
 	}
 }
 
+func BenchmarkHighSkySourceScan(b *testing.B) {
+	w := newTestWorld(b, NewFlatGenerator())
+	pos := ChunkPos{0, 0}
+	c, _ := w.Acquire(pos)
+	defer w.Release(pos)
+	w.FlushLighting()
+	if !w.SetBlock(8, 272, 8, torchState) {
+		b.Fatal("could not place torch")
+	}
+
+	ctx := lightCtx{alone: c}
+	var dq, iq lightQueue
+	b.ReportAllocs()
+	for b.Loop() {
+		ctx.updateSkySources(8, 272, 8, &dq, &iq)
+	}
+	if len(dq.entries) != 0 || len(iq.entries) != 0 {
+		b.Fatalf("queued %d decreases and %d increases", len(dq.entries), len(iq.entries))
+	}
+}
+
 func BenchmarkRepeatRelight(b *testing.B) {
 	for _, writes := range []int{4, 520} {
 		b.Run(strconv.Itoa(writes)+"Writes", func(b *testing.B) {

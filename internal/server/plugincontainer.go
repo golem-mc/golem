@@ -29,7 +29,6 @@ func (b pluginContainer) SetLock(value *plugin.LockPredicate) {
 		if err != nil {
 			return
 		}
-		// Parsing owns all children; LockTag alone defines saved normalization.
 		lock = registry.LockTag(parsed)
 	}
 	b.mutate(func(e *world.BlockEntity) { e.Lock = lock })
