@@ -127,9 +127,23 @@ func (w *World) highestOf(table *[65536]bool, x, z int32) int32 {
 	if !ok {
 		return empty
 	}
-	for y := w.heightmapTop(loaded.chunk); y >= w.dim.minY; y-- {
-		if table[loaded.chunk.BlockAt(lx, y, lz)] {
-			return y
+	c := loaded.chunk
+	minY := w.dim.minY - worldMinY
+	for y := w.heightmapTop(c) - worldMinY; y >= minY; {
+		bottom := max(minY, y&^(sectionSize-1))
+		s := &c.sections[uint32(y)/sectionSize]
+		storage := s.blocks.Load()
+		if storage == nil {
+			if table[s.fill] {
+				return y + worldMinY
+			}
+			y = bottom - 1
+			continue
+		}
+		for ; y >= bottom; y-- {
+			if table[storage.get(blockIndex(lx, y&(sectionSize-1), lz))] {
+				return y + worldMinY
+			}
 		}
 	}
 	return empty
