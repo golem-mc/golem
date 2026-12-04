@@ -30,8 +30,8 @@ func (m *Mob) FeedMooshroomFlower(item registry.Item) (handled, consumed bool) {
 	return false, false
 }
 
-func readMooshroomStewEffects(tag nbt.Tag) []protocol.StewEffect {
-	if list, ok := tag.(nbt.List); ok {
+func readMooshroomStewEffects(compound nbt.Compound) []protocol.StewEffect {
+	if list, ok := nbt.Get[nbt.List](compound, "stew_effects"); ok {
 		effects := make([]protocol.StewEffect, 0, len(list.Items))
 		for _, entry := range list.Items {
 			tag, ok := nbt.CompoundView(entry)

@@ -514,7 +514,6 @@ func (g *axolotlHuntGoal) Stop(t *tickView) {
 }
 
 func (m *Mob) axolotlBrain(c mobCodec) {
-	var brain nbt.Tag
 	if !c.load {
 		memories := m.newMemoryMap()
 		if m.axolotl.huntingCooldown > 0 {
@@ -526,21 +525,20 @@ func (m *Mob) axolotlBrain(c mobCodec) {
 		if m.axolotl.temptationCooldown > 0 {
 			memories.Set("minecraft:temptation_cooldown_ticks", memoryTag(nbt.Int(m.axolotl.temptationCooldown)))
 		}
-		brain = brainTag(memories)
+		c.set("Brain", brainTag(memories))
+		return
 	}
-	c.field("Brain", brain, func(t nbt.Tag) {
-		brain, _ := nbt.CompoundView(t)
-		stored, _ := nbt.Get[nbt.Compound](brain, "memories")
-		cooldown, _ := nbt.Get[nbt.Compound](stored, "minecraft:has_hunting_cooldown")
-		m.axolotl.huntingCooldown = 0
-		if nbt.BoolField(cooldown, "value") {
-			m.axolotl.huntingCooldown, _ = nbt.LongValue(cooldown["ttl"])
-		}
-		playDead, _ := nbt.Get[nbt.Compound](stored, "minecraft:play_dead_ticks")
-		playTicks, _ := nbt.IntValue(playDead["value"])
-		m.axolotl.playDead = int(playTicks)
-		temptation, _ := nbt.Get[nbt.Compound](stored, "minecraft:temptation_cooldown_ticks")
-		temptTicks, _ := nbt.IntValue(temptation["value"])
-		m.axolotl.temptationCooldown = int(temptTicks)
-	})
+	brain, _ := nbt.CompoundView(c.tag["Brain"])
+	stored, _ := nbt.Get[nbt.Compound](brain, "memories")
+	cooldown, _ := nbt.Get[nbt.Compound](stored, "minecraft:has_hunting_cooldown")
+	m.axolotl.huntingCooldown = 0
+	if nbt.BoolField(cooldown, "value") {
+		m.axolotl.huntingCooldown, _ = nbt.LongValue(cooldown["ttl"])
+	}
+	playDead, _ := nbt.Get[nbt.Compound](stored, "minecraft:play_dead_ticks")
+	playTicks, _ := nbt.IntValue(playDead["value"])
+	m.axolotl.playDead = int(playTicks)
+	temptation, _ := nbt.Get[nbt.Compound](stored, "minecraft:temptation_cooldown_ticks")
+	temptTicks, _ := nbt.IntValue(temptation["value"])
+	m.axolotl.temptationCooldown = int(temptTicks)
 }

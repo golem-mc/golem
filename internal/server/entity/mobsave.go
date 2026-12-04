@@ -110,21 +110,17 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 }
 
 func (m *Mob) effectFields(c mobCodec) {
-	var saved nbt.Tag
 	if !c.load {
 		if effects := effect.Encode(m.AllEffects()); effects != nil {
-			saved = *effects
+			c.set("active_effects", *effects)
+		}
+	} else if list, ok := c.tag["active_effects"].(nbt.List); ok {
+		m.RestoreEffects(effect.Decode(list))
+		if m.attrs == nil && slices.ContainsFunc(m.effects.All(), func(in effect.Instance) bool { return rules.HasEffectModifier(in.ID) }) {
+			stored, _ := nbt.Get[nbt.List](c.tag, "attributes")
+			m.SetAttributes(m.BuildAttributes(stored))
 		}
 	}
-	c.field("active_effects", saved, func(t nbt.Tag) {
-		if list, ok := t.(nbt.List); ok {
-			m.RestoreEffects(effect.Decode(list))
-			if m.attrs == nil && slices.ContainsFunc(m.effects.All(), func(in effect.Instance) bool { return rules.HasEffectModifier(in.ID) }) {
-				stored, _ := nbt.Get[nbt.List](c.tag, "attributes")
-				m.SetAttributes(m.BuildAttributes(stored))
-			}
-		}
-	})
 }
 
 func (m *Mob) loadEquipment(tag nbt.Tag) {
