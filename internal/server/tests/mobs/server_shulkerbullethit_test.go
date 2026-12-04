@@ -1,6 +1,7 @@
 package mobs
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -59,18 +60,39 @@ func sawBulletBreak(c *servertest.Client, t *testing.T, id int32) (removed, hurt
 	return removed, hurt, crits
 }
 
-// TestAPlayerBlowBreaksAShulkerBullet: a hit on a bullet in reach destroys it
-// with its own hurt sound.
-// vanilla: ShulkerBullet.hurtServer
 func TestAPlayerBlowBreaksAShulkerBullet(t *testing.T) {
 	t.Parallel()
 	srv, c, y := shulkerTests(t)
+	bystander := servertest.DialServer(t, srv).Join("Bystander")
+	at := srv.PlayerPosition("Watcher")
+	srv.RunLine(fmt.Sprintf("tp Bystander %g %g %g", at.X+160, at.Y, at.Z))
+	if got := srv.PlayerPosition("Bystander").X; got-at.X <= 128 {
+		t.Fatalf("bystander x = %g, still within bullet tracking range of x = %g", got, at.X)
+	}
+
 	bullet := bulletBeside(t, srv, y)
-	c.Settle()
+	for _, viewer := range []struct {
+		client *servertest.Client
+		tracks bool
+	}{{c, true}, {bystander, false}} {
+		spawned := false
+		viewer.client.SettleAndCollect(func(pid int32, data []byte) {
+			if pid == protocol.IDPlaySpawnEntity && protocol.NewReader(data).ReadVarInt() == bullet.ID {
+				spawned = true
+			}
+		})
+		if spawned != viewer.tracks {
+			t.Fatalf("bullet spawn received = %v, want %v", spawned, viewer.tracks)
+		}
+	}
+
 	c.Attack(bullet.ID)
 	removed, hurt, crits := sawBulletBreak(c, t, bullet.ID)
 	if !removed || !hurt || crits != 15 {
 		t.Errorf("bullet removal told %v, hurt sound heard %v, %d crit particles, want both and 15", removed, hurt, crits)
+	}
+	if removed, _, _ := sawBulletBreak(bystander, t, bullet.ID); removed {
+		t.Error("bystander received removal for an untracked bullet")
 	}
 	if n := len(bulletsIn(srv)); n != 0 {
 		t.Errorf("%d bullets still fly after the blow, want none", n)
