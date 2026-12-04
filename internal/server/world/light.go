@@ -251,7 +251,7 @@ func lightArrayFull(a *[lightArrayLen]byte) bool {
 // sections from both sky masks, which only a whole-chunk send may do since the
 // client starts every section full.
 // vanilla: ClientboundLightUpdatePacketData
-func (c *Chunk) encodeLightForm(omitFullSky bool, f lightFilter) []byte {
+func (c *Chunk) encodeLightForm(omitFullSky bool, f lightFilter, pos *ChunkPos) []byte {
 	var m lightMasks
 	for i := range lightSections {
 		sky := c.skyLight[i]
@@ -269,7 +269,7 @@ func (c *Chunk) encodeLightForm(omitFullSky bool, f lightFilter) []byte {
 			m.block |= 1 << i
 		}
 	}
-	return m.filter(f).encode(c.skyLight[:], c.blockLight[:])
+	return m.filter(f).encode(c.skyLight[:], c.blockLight[:], pos)
 }
 
 // lightFilter keeps the light sections to send: bit i of sky or block is light
@@ -287,13 +287,20 @@ func (m lightMasks) filter(f lightFilter) lightMasks {
 // lightMasks is the wire light data's four BitSets, bit i for light section i.
 type lightMasks struct{ sky, block, emptySky, emptyBlock uint64 }
 
-// encode writes the masks, then the arrays of the sections in the sky and the
-// block mask, sky[i] and block[i] being section i's.
-func (m lightMasks) encode(sky, block []*[lightArrayLen]byte) []byte {
+// encode writes the optional chunk position, then the masks and selected
+// arrays. An update with no selected sections has no packet.
+func (m lightMasks) encode(sky, block []*[lightArrayLen]byte, pos *ChunkPos) []byte {
+	if pos != nil && m.sky|m.block|m.emptySky|m.emptyBlock == 0 {
+		return nil
+	}
 	var b protocol.Buffer
-	// The masks and counts fit in 64 bytes; each array has a 2-byte varint
-	// length.
+	// The coordinates, masks and counts fit in 64 bytes; each array has a
+	// 2-byte VarInt length.
 	b.Grow(64 + (bits.OnesCount64(m.sky)+bits.OnesCount64(m.block))*(2+lightArrayLen))
+	if pos != nil {
+		b.PutVarInt(pos.X)
+		b.PutVarInt(pos.Z)
+	}
 	b.PutBitSet([]uint64{m.sky})
 	b.PutBitSet([]uint64{m.block})
 	b.PutBitSet([]uint64{m.emptySky})
@@ -316,11 +323,11 @@ func putLightArrays(b *protocol.Buffer, mask uint64, arrays []*[lightArrayLen]by
 // encodeLight is the light as Update Light and the disk cache carry it: every
 // non-empty section, uniformly lit ones included, so an update corrects a
 // section that became full instead of leaving it stale.
-func (c *Chunk) encodeLight() []byte { return c.encodeLightForm(false, allLight) }
+func (c *Chunk) encodeLight() []byte { return c.encodeLightForm(false, allLight, nil) }
 
 // encodeChunkLight is a Chunk Data packet's light: uniformly lit sky sections
 // are omitted, safe because of the client's full default.
-func (c *Chunk) encodeChunkLight() []byte { return c.encodeLightForm(true, allLight) }
+func (c *Chunk) encodeChunkLight() []byte { return c.encodeLightForm(true, allLight, nil) }
 
 // decodeLight parses encodeLight's format back into the chunk's arrays, so
 // cached light loads from disk without a recompute.
