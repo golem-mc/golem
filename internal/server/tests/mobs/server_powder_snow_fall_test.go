@@ -18,26 +18,33 @@ func TestAZombieLandingInPowderSnowTakesNoFallDamageAndPlaysTheHostileFall(t *te
 	srv, c, _ := servertest.JoinAs(t, cfg, "Watcher", servertest.OpsListing(t, "Watcher"))
 	servertest.HoldTicks(t, srv)
 	srv.SetDayTime(18000)
+	srv.RunRconLine("setblock 4 63 4 stone")
 	srv.RunRconLine("setblock 4 64 4 powder_snow")
-	tag, err := nbt.ParseSNBT(`{attributes:[{id:"minecraft:movement_speed",base:0}]}`)
+	tag, err := nbt.ParseSNBT(`{attributes:[{id:"minecraft:movement_speed",base:0}],equipment:{head:{id:"minecraft:leather_helmet",count:1}}}`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	zombie := srv.SpawnMobTagged("minecraft:zombie", 4.5, 70, 4.5, tag)
+	zombie := srv.SpawnMobTagged("minecraft:zombie", 4.5, 72, 4.5, tag)
 	if zombie == 0 {
 		t.Fatal("the zombie was not summoned")
 	}
-	landed := c.ReadTicks(srv, 40, func(id int32, data []byte) bool {
-		if id != protocol.IDPlaySoundEffect {
-			return false
+	var bigFalls int
+	c.ReadTicks(srv, 40, func(id int32, data []byte) bool {
+		if id == protocol.IDPlaySoundEffect {
+			name, _, _, _, _, _, _ := servertest.ReadAmbient(t, data)
+			if name == "minecraft:entity.hostile.big_fall" {
+				bigFalls++
+			}
 		}
-		name, _, _, _, _, _, _ := servertest.ReadAmbient(t, data)
-		return name == "minecraft:entity.hostile.small_fall"
+		return false
 	})
-	if !landed || !srv.MobOnGround(zombie) {
-		t.Fatalf("hostile small_fall heard %v, on ground %v: the zombie never landed in powder snow", landed, srv.MobOnGround(zombie))
+	if bigFalls != 1 {
+		t.Errorf("heard %d hostile big_fall sounds, want 1", bigFalls)
+	}
+	if !srv.MobOnGround(zombie) {
+		t.Error("zombie is not on the ground after 40 ticks")
 	}
 	if health, ok := srv.MobHealth(zombie); !ok || health != 20 {
-		t.Errorf("zombie health %v (found %v) after landing in powder snow, want 20", health, ok)
+		t.Errorf("zombie health %v (found %v) after 40 ticks, want 20", health, ok)
 	}
 }
