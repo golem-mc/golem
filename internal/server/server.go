@@ -704,7 +704,8 @@ type Server struct {
 	// container vehicles, letting entityContainerAt skip minecartsMu.
 	cartColsEmptyWorld atomic.Pointer[world.World]
 	// cartColBuffer retains storage between passes; cartCols is nil outside them.
-	cartColBuffer cartColumns
+	cartColBuffer        cartColumns
+	hopperVehicleQueried bool // tick goroutine only
 	// pickupCands retains pickUpMobs' per-world storage between ticks.
 	pickupCands map[*world.World]*pickupCands
 
