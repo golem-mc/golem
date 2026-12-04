@@ -110,9 +110,6 @@ type copperTransport struct {
 	visitedUntil, unreachableUntil int64
 }
 
-func (g *copperTransport) Priority() int    { return priorityTransport }
-func (g *copperTransport) Flags() GoalFlags { return GoalMove }
-
 // CanStart is the behaviour's start conditions.
 func (g *copperTransport) CanStart(*tickView) bool { return g.canRun() }
 
@@ -126,9 +123,6 @@ func (g *copperTransport) canRun() bool {
 func (g *copperTransport) Start(*tickView) {}
 
 func (g *copperTransport) Stop(t *tickView) { g.onStartTravelling(t) }
-
-// RequiresEveryTick is true: a behaviour ticks every tick.
-func (g *copperTransport) RequiresEveryTick() bool { return true }
 
 // Tick is Behavior.tick.
 func (g *copperTransport) Tick(t *tickView) {

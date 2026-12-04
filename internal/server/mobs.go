@@ -3002,12 +3002,6 @@ func equipmentEntriesPayload(id int32, slots []protocol.ItemStack, used []int) [
 	return b.Bytes()
 }
 
-func (s *Server) setMobSlot(ent *mobEntity, wire int, stack protocol.ItemStack) {
-	s.updateMobSlot(ent, wire, func(protocol.ItemStack) (protocol.ItemStack, bool) {
-		return stack, true
-	})
-}
-
 func (s *Server) updateMobSlot(ent *mobEntity, wire int, update func(protocol.ItemStack) (protocol.ItemStack, bool)) {
 	s.mobsMu.Lock()
 	stack, write := update(ent.mob.EquipmentSlot(wire))

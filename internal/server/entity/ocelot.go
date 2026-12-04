@@ -35,18 +35,18 @@ const (
 	ocelotPriorityLookAt = 11
 )
 
-func ocelotGoals(m *Mob) []Goal {
-	return []Goal{
+func ocelotGoals(m *Mob) []goalEntry {
+	return []goalEntry{
 		newFloatGoal(m),
-		&mobTargetGoal{m: m, priority: ocelotPriorityHunt, victim: TypeChicken, unsighted: true},
-		&mobTargetGoal{m: m, priority: ocelotPriorityHunt, unsighted: true, kinds: babyTurtleKinds, matches: isBabyTurtleAshore},
-		&temptGoal{m: m, priority: ocelotPriorityTempt, canScare: true, scareOff: func() bool { return m.Trusting }},
-		newFelineAvoidGoal(m, ocelotPriorityAvoid, func() bool { return !m.Trusting }),
-		&leapAtTargetGoal{m: m, priority: ocelotPriorityLeap, yd: catLeapUp},
-		&felineAttackGoal{m: m, priority: ocelotPriorityAttack},
-		&breedGoal{m: m, priority: ocelotPriorityBreed},
-		&randomStroll{m: m, priority: ocelotPriorityStroll},
-		&lookAtPlayer{m: m, priority: ocelotPriorityLookAt, reach: 10},
+		{&mobTargetGoal{m: m, victim: TypeChicken, unsighted: true}, ocelotPriorityHunt, GoalTarget, goalAlternateTicks},
+		{&mobTargetGoal{m: m, unsighted: true, kinds: babyTurtleKinds, matches: isBabyTurtleAshore}, ocelotPriorityHunt, GoalTarget, goalAlternateTicks},
+		{&temptGoal{m: m, canScare: true, scareOff: func() bool { return m.Trusting }}, ocelotPriorityTempt, dynamicGoalFlags, goalAlternateTicks},
+		{newFelineAvoidGoal(m, func() bool { return !m.Trusting }), ocelotPriorityAvoid, GoalMove, goalAlternateTicks},
+		{&leapAtTargetGoal{m: m, yd: catLeapUp}, ocelotPriorityLeap, GoalJump | GoalMove, goalAlternateTicks},
+		{&felineAttackGoal{m: m}, ocelotPriorityAttack, GoalMove | GoalLook, goalEveryTick},
+		{&breedGoal{m: m}, ocelotPriorityBreed, GoalMove | GoalLook, goalAlternateTicks},
+		{&randomStroll{m: m}, ocelotPriorityStroll, GoalMove, goalAlternateTicks},
+		{&lookAtPlayer{m: m, reach: 10}, ocelotPriorityLookAt, GoalLook, goalBrainTicks},
 	}
 }
 
@@ -60,7 +60,7 @@ func (m *Mob) TryToTrust() bool {
 
 func (m *Mob) TemptRunning() bool {
 	for _, g := range m.ai.running {
-		if _, ok := g.(*temptGoal); ok {
+		if _, ok := g.Goal.(*temptGoal); ok {
 			return true
 		}
 	}

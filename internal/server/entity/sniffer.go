@@ -85,7 +85,7 @@ func (m *Mob) StartSnifferSearch(x, y, z int32) {
 	b.target, b.walk, b.hasTarget, b.hasWalk = Waypoint{x, y, z}, Waypoint{x, y, z}, true, true
 }
 
-func snifferGoals(m *Mob) []Goal {
+func snifferGoals(m *Mob) []goalEntry {
 	b := &m.sniffer
 	reset := m.snifferReset
 	scenting := m.snifferBehavior(snifferIdle, 40, 80, nil)
@@ -107,16 +107,14 @@ func snifferGoals(m *Mob) []Goal {
 		}
 	}
 	happy := m.snifferBehavior(snifferIdle, 40, 100, nil)
-	happy.priority, happy.flags = 7, 0
 	happy.ok = func() bool { return b.happy }
 	happy.begin = func() { m.snifferTransition(SnifferFeelingHappy) }
 	happy.end = func(bool) { m.snifferTransition(SnifferIdling); b.happy = false }
-	idle := &runOneGoal{m: m, priority: 8, choices: []Goal{
+	idle := &runOneGoal{m: m, choices: []Goal{
 		scenting, sniffing, &lookAtPlayer{m: m, reach: 6, chance: 1}, &randomStroll{m: m, pace: 1, interval: 1},
 		m.snifferBehavior(snifferIdle, 5, 20, nil), m.snifferBehavior(snifferIdle, 5, 20, nil),
 	}}
 	search := m.snifferBehavior(snifferSniff, snifferSearchTicks, snifferSearchTicks, nil)
-	search.priority, search.flags = 4, 0
 	search.ok = m.snifferCanSniff
 	search.keep = func() bool {
 		if !m.snifferCanSniff() {
@@ -133,7 +131,6 @@ func snifferGoals(m *Mob) []Goal {
 		b.hasWalk, b.hasTarget = false, false
 	}
 	dig := m.snifferBehavior(snifferDig, 160, 180, nil)
-	dig.priority = 3
 	dig.ok = func() bool { return b.sniffCooldown == 0 && m.snifferCanSniff() }
 	dig.keep = func() bool { return b.digging && m.snifferCanDig() && !m.IsInLove() }
 	dig.begin = func() { m.snifferTransition(SnifferDigging) }
@@ -145,7 +142,6 @@ func snifferGoals(m *Mob) []Goal {
 		}
 	}
 	finish := m.snifferBehavior(snifferDig, 40, 40, nil)
-	finish.priority = 3
 	finish.ok = func() bool { return b.sniffCooldown > 0 }
 	finish.keep = func() bool { return b.digging }
 	finish.begin = func() { m.snifferTransition(SnifferRising) }
@@ -158,16 +154,18 @@ func snifferGoals(m *Mob) []Goal {
 		}
 		b.digging, b.happy = false, true
 	}
-	return []Goal{newFloatGoal(m), &panicGoal{m: m, brain: true, pace: 2, onStart: reset}, &snifferWalkGoal{m: m},
-		dig, finish, search,
-		&breedGoal{m: m, priority: 5, onStart: reset}, &temptGoal{m: m, priority: 6, cooldownTicks: &b.temptCooldown, onStart: reset},
-		happy, idle}
+	return []goalEntry{
+		newFloatGoal(m),
+		{&panicGoal{m: m, brain: true, pace: 2, onStart: reset}, priorityPanic, GoalMove, goalBrainTicks},
+		{&snifferWalkGoal{m: m}, 2, GoalMove, goalEveryTick},
+		{dig, 3, GoalMove | GoalLook, goalEveryTick}, {finish, 3, GoalMove | GoalLook, goalEveryTick}, {search, 4, 0, goalEveryTick},
+		{&breedGoal{m: m, onStart: reset}, 5, GoalMove | GoalLook, goalAlternateTicks},
+		{&temptGoal{m: m, cooldownTicks: &b.temptCooldown, onStart: reset}, 6, dynamicGoalFlags, goalAlternateTicks},
+		{happy, 7, 0, goalEveryTick}, {idle, 8, dynamicGoalFlags, goalEveryTick}}
 }
 
 type snifferWalkGoal struct{ m *Mob }
 
-func (g *snifferWalkGoal) Priority() int    { return 2 }
-func (g *snifferWalkGoal) Flags() GoalFlags { return GoalMove }
 func (g *snifferWalkGoal) CanStart(t *tickView) bool {
 	b := &g.m.sniffer
 	if !b.hasWalk {
@@ -188,12 +186,9 @@ func (g *snifferWalkGoal) Stop(*tickView) {
 	g.m.stopSeeking()
 	g.m.sniffer.hasWalk = false
 }
-func (g *snifferWalkGoal) RequiresEveryTick() bool { return true }
 
 type snifferBehavior struct {
 	m         *Mob
-	priority  int
-	flags     GoalFlags
 	activity  snifferActivity
 	min, max  int
 	ok, keep  func() bool
@@ -203,12 +198,10 @@ type snifferBehavior struct {
 }
 
 func (m *Mob) snifferBehavior(a snifferActivity, min, max int, ok func() bool) *snifferBehavior {
-	return &snifferBehavior{m: m, activity: a, min: min, max: max, flags: GoalMove | GoalLook, ok: ok,
+	return &snifferBehavior{m: m, activity: a, min: min, max: max, ok: ok,
 		keep: func() bool { return true }, begin: func() {}, end: func(bool) {}}
 }
 
-func (g *snifferBehavior) Priority() int    { return g.priority }
-func (g *snifferBehavior) Flags() GoalFlags { return g.flags }
 func (g *snifferBehavior) CanStart(t *tickView) bool {
 	g.m.sniffer.w = t.w
 	return g.m.snifferActivityNow() == g.activity && (g.ok == nil || g.ok())
@@ -228,7 +221,6 @@ func (g *snifferBehavior) Stop(t *tickView) {
 	g.m.sniffer.w = t.w
 	g.end(g.ran > g.span)
 }
-func (g *snifferBehavior) RequiresEveryTick() bool { return true }
 
 func (m *Mob) snifferActivityNow() snifferActivity {
 	b := &m.sniffer
@@ -245,7 +237,7 @@ func (m *Mob) snifferActivityNow() snifferActivity {
 
 func (m *Mob) snifferBreeding() bool {
 	for _, g := range m.ai.running {
-		if _, ok := g.(*breedGoal); ok {
+		if _, ok := g.Goal.(*breedGoal); ok {
 			return true
 		}
 	}
@@ -254,7 +246,7 @@ func (m *Mob) snifferBreeding() bool {
 
 func (m *Mob) snifferTempted() bool {
 	for _, g := range m.ai.running {
-		if _, ok := g.(*temptGoal); ok {
+		if _, ok := g.Goal.(*temptGoal); ok {
 			return true
 		}
 	}

@@ -88,9 +88,6 @@ type kidPlayGoal struct {
 	waiting     bool
 }
 
-func (g *kidPlayGoal) Priority() int           { return priorityPoiStrol }
-func (g *kidPlayGoal) Flags() GoalFlags        { return GoalMove | GoalLook | GoalJump }
-func (g *kidPlayGoal) RequiresEveryTick() bool { return true }
 func (g *kidPlayGoal) active() bool {
 	return g.m.IsBaby() && g.m.vb.activity == actPlay && !g.m.Sleeping
 }

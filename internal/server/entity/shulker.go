@@ -111,16 +111,16 @@ func (m *Mob) HurtByShulkerBullet(amount, flightVX, flightVZ float64, shooter Hu
 	return hurt
 }
 
-func shulkerGoals(m *Mob) []Goal {
-	return []Goal{
-		&lookAtPlayer{m: m, priority: 1},
-		&hurtByGoal{m: m, priority: 1, alertOthers: true, ignore: func(k MobType) bool { return k == TypeShulker }},
-		&nearestTargetGoal{m: m, priority: 2, accept: shulkerInSlab(m),
-			gate: func(t *tickView) bool { return t.w.Difficulty() != rules.DifficultyPeaceful }},
-		&mobTargetGoal{m: m, priority: 3, matches: shulkerDefends(m), area: shulkerInMobSlab(m), gate: func() bool { return m.Team != "" }},
-		&shulkerAttackGoal{m: m},
-		&shulkerPeekGoal{m: m},
-		&randomLookAround{m: m, priority: 8},
+func shulkerGoals(m *Mob) []goalEntry {
+	return []goalEntry{
+		{&lookAtPlayer{m: m}, 1, GoalLook, goalBrainTicks},
+		{&hurtByGoal{m: m, alertOthers: true, ignore: func(k MobType) bool { return k == TypeShulker }}, 1, GoalTarget, goalAlternateTicks},
+		{&nearestTargetGoal{m: m, accept: shulkerInSlab(m),
+			gate: func(t *tickView) bool { return t.w.Difficulty() != rules.DifficultyPeaceful }}, 2, GoalTarget, goalAlternateTicks},
+		{&mobTargetGoal{m: m, matches: shulkerDefends(m), area: shulkerInMobSlab(m), gate: func() bool { return m.Team != "" }}, 3, GoalTarget, goalAlternateTicks},
+		{&shulkerAttackGoal{m: m}, 4, GoalMove | GoalLook, goalEveryTick},
+		{&shulkerPeekGoal{m: m}, 7, 0, goalAlternateTicks},
+		{&randomLookAround{m: m}, 8, GoalMove | GoalLook, goalEveryTick},
 	}
 }
 
@@ -163,9 +163,6 @@ type shulkerAttackGoal struct {
 	attackTime int
 }
 
-func (g *shulkerAttackGoal) Priority() int    { return 4 }
-func (g *shulkerAttackGoal) Flags() GoalFlags { return GoalMove | GoalLook }
-
 func (g *shulkerAttackGoal) CanStart(t *tickView) bool {
 	return g.m.targetIn(t) != nil && t.w.Difficulty() != rules.DifficultyPeaceful
 }
@@ -176,8 +173,7 @@ func (g *shulkerAttackGoal) Start(t *tickView) {
 	g.m.setPeek(shulkerOpenPeek, t)
 }
 
-func (g *shulkerAttackGoal) Stop(t *tickView)        { g.m.setPeek(0, t) }
-func (g *shulkerAttackGoal) RequiresEveryTick() bool { return true }
+func (g *shulkerAttackGoal) Stop(t *tickView) { g.m.setPeek(0, t) }
 
 func (g *shulkerAttackGoal) Tick(t *tickView) {
 	p := g.m.targetIn(t)
@@ -214,9 +210,6 @@ type shulkerPeekGoal struct {
 	peekTime int
 }
 
-func (g *shulkerPeekGoal) Priority() int    { return 7 }
-func (g *shulkerPeekGoal) Flags() GoalFlags { return 0 }
-
 func (g *shulkerPeekGoal) CanStart(t *tickView) bool {
 	m := g.m
 	return m.targetIn(t) == nil && m.Rand.Intn(reducedTickDelay(shulkerPeekChance)) == 0 &&
@@ -238,8 +231,7 @@ func (g *shulkerPeekGoal) Stop(t *tickView) {
 	}
 }
 
-func (g *shulkerPeekGoal) Tick(*tickView)          { g.peekTime-- }
-func (g *shulkerPeekGoal) RequiresEveryTick() bool { return false }
+func (g *shulkerPeekGoal) Tick(*tickView) { g.peekTime-- }
 
 type shulkerWorld struct {
 	World

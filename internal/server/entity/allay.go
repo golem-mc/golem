@@ -112,14 +112,14 @@ func (m *Mob) allayLikes(causeID int32) bool {
 // allayGoals are AllayAi's core and idle activities, the errands folded into
 // one goal that picks the first that applies, as the brain's ordered idle list
 // does.
-func allayGoals(m *Mob) []Goal {
-	return []Goal{newFloatGoal(m), &panicGoal{m: m, pace: 2.5, brain: true},
-		&allayErrand{m: m},
-		&lookAtPlayer{m: m, priority: 2, reach: 6},
+func allayGoals(m *Mob) []goalEntry {
+	return []goalEntry{newFloatGoal(m), {&panicGoal{m: m, pace: 2.5, brain: true}, priorityPanic, GoalMove, goalBrainTicks},
+		{&allayErrand{m: m}, 1, GoalMove | GoalLook, goalEveryTick},
+		{&lookAtPlayer{m: m, reach: 6}, 2, GoalLook, goalBrainTicks},
 		// vanilla: RandomStroll.fly has no noActionTime gate.
-		&randomStroll{m: m, priority: 3, interval: 30, pace: 1, ignoreIdle: true, pick: func(t *tickView) (Waypoint, bool) {
+		{&randomStroll{m: m, interval: 30, pace: 1, ignoreIdle: true, pick: func(t *tickView) (Waypoint, bool) {
 			return m.airWanderPos(t, allayWanderRange)
-		}}}
+		}}, 3, GoalMove, goalAlternateTicks}}
 }
 
 // allayTarget is where the allay's errand leads and how.
@@ -138,9 +138,6 @@ type allayErrand struct {
 	m *Mob
 	t allayTarget
 }
-
-func (g *allayErrand) Priority() int    { return 1 }
-func (g *allayErrand) Flags() GoalFlags { return GoalMove | GoalLook }
 
 func (g *allayErrand) CanStart(t *tickView) bool {
 	var ok bool
@@ -172,8 +169,7 @@ func (g *allayErrand) Tick(t *tickView) {
 	m.seekTo(t.w, p.x, p.y, p.z, p.pace, p.reach)
 }
 
-func (g *allayErrand) Stop(*tickView)          { g.m.stopSeeking() }
-func (g *allayErrand) RequiresEveryTick() bool { return true }
+func (g *allayErrand) Stop(*tickView) { g.m.stopSeeking() }
 
 // allayPlan is the first applicable errand.
 // vanilla: AllayAi.initIdleActivity

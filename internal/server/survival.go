@@ -525,9 +525,6 @@ func (c *client) tickVitals() {
 	}
 	pos := c.player.Position()
 	before := c.player.Vitals()
-	if seam := c.srv.vitalsSeam; seam != nil {
-		seam(c.player.Name)
-	}
 	if sh := c.player.Shoulders(); hasShoulder(sh.Left) || hasShoulder(sh.Right) {
 		c.shoulderAmbient(sh)
 		inWater, inSnow := c.perchState(pos)
@@ -2077,10 +2074,6 @@ func (c *client) knockbackFromPoint(w *world.World, x, y, z float64, when veloci
 	c.knockbackFromPointExtraBy(w, uuid.Nil, x, y, z, 0, 0, when)
 }
 
-func (c *client) knockbackFromPointExtra(w *world.World, x, y, z, yaw, extra float64, when velocitySync) {
-	c.knockbackFromPointExtraBy(w, uuid.Nil, x, y, z, yaw, extra, when)
-}
-
 func (c *client) knockbackFromPointExtraBy(w *world.World, pusher uuid.UUID, x, y, z, yaw, extra float64, when velocitySync) {
 	var scale float64
 	c.player.Attributes(func(a *player.Attributes) { scale = rules.KnockbackScale(a) })
@@ -2105,10 +2098,6 @@ func (c *client) knockbackFromPointExtraBy(w *world.World, pusher uuid.UUID, x, 
 		v = c.player.Knock(vx, vy, vz, to.OnGround)
 	}
 	c.syncVelocity(w, v, when)
-}
-
-func (c *client) knockbackFromPointExtraOnly(w *world.World, yaw, extra float64, when velocitySync) {
-	c.knockbackFromPointExtraOnlyBy(w, uuid.Nil, yaw, extra, when)
 }
 
 func (c *client) knockbackFromPointExtraOnlyBy(w *world.World, pusher uuid.UUID, yaw, extra float64, when velocitySync) {

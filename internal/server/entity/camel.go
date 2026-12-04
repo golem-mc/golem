@@ -300,30 +300,31 @@ func (m *Mob) camelStepVoice(state uint16) registry.Sound {
 	return registry.SoundEntityCamelStep
 }
 
-func camelGoals(m *Mob) []Goal {
+func camelGoals(m *Mob) []goalEntry {
 	// vanilla: CamelAi.initCoreActivity, initIdleActivity
 	idle := func() bool { return !m.camelRefusesToMove() }
 	look := &lookAtPlayer{m: m, reach: 6}
-	wander := &runOneGoal{m: m, priority: priorityStroll, flags: GoalMove, weights: []int{1, 1, 1, 1}, choices: []Goal{
+	wander := &runOneGoal{m: m, flags: GoalMove, weights: []int{1, 1, 1, 1}, choices: []Goal{
 		&gatedGoal{Goal: &randomStroll{m: m, interval: 1, pace: 2, ignoreIdle: true, emptyPick: true,
 			pick: func(t *tickView) (Waypoint, bool) { return landRandomPos(t.w, m, strollSpreadXZ, strollSpreadY) }}, enabled: idle},
 		&gatedGoal{Goal: &lookWalkChoice{m: m, pace: 2, look: look.player}, enabled: idle},
 		&camelSitGoal{m: m},
 		&doNothingGoal{m: m, min: 30, max: 60},
 	}}
-	return []Goal{newFloatGoal(m),
-		&panicGoal{m: m, pace: 4, brain: true, refuse: func() bool { return m.Horse.Rider != uuid.Nil }, onStart: m.CamelStandUpInstantly}, // vanilla: CamelAi.CamelPanic
-		&breedGoal{m: m}, &temptGoal{m: m, stopAt: 3.5},
-		&gatedGoal{Goal: &followParentGoal{m: m, ranged: &followRange{min: 5, max: 16, scan: 16}}, enabled: idle},
-		wander, look, &randomLookAround{m: m}}
+	return []goalEntry{newFloatGoal(m),
+		{&panicGoal{m: m, pace: 4, brain: true, refuse: func() bool { return m.Horse.Rider != uuid.Nil }, onStart: m.CamelStandUpInstantly}, priorityPanic, GoalMove, goalBrainTicks}, // vanilla: CamelAi.CamelPanic
+		{&breedGoal{m: m}, priorityBreed, GoalMove | GoalLook, goalAlternateTicks},
+		{&temptGoal{m: m, stopAt: 3.5}, priorityTempt, dynamicGoalFlags, goalAlternateTicks},
+		{&gatedGoal{Goal: &followParentGoal{m: m, ranged: &followRange{min: 5, max: 16, scan: 16}}, enabled: idle}, priorityFollowParent, dynamicGoalFlags, goalAlternateTicks},
+		{wander, priorityStroll, dynamicGoalFlags, goalEveryTick},
+		{look, priorityLookAt, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, priorityLookAround, GoalMove | GoalLook, goalEveryTick},
+	}
 }
 
 // camelSitGoal is CamelAi.RandomSitting, a one-shot RunOne choice that
 // toggles the pose once it has held for twenty seconds.
 type camelSitGoal struct{ m *Mob }
-
-func (g *camelSitGoal) Priority() int    { return priorityStroll }
-func (g *camelSitGoal) Flags() GoalFlags { return 0 }
 
 func (g *camelSitGoal) CanStart(t *tickView) bool {
 	m := g.m
@@ -342,7 +343,6 @@ func (g *camelSitGoal) Start(t *tickView) {
 func (g *camelSitGoal) ShouldContinue(*tickView) bool { return false }
 func (g *camelSitGoal) Tick(*tickView)                {}
 func (g *camelSitGoal) Stop(*tickView)                {}
-func (g *camelSitGoal) RequiresEveryTick() bool       { return false }
 
 // camelFields reads and writes LastPoseTick.
 // vanilla: Camel.addAdditionalSaveData, readAdditionalSaveData

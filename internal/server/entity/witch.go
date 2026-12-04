@@ -52,19 +52,19 @@ func (m *Mob) DrinkingPotion() bool { return m.Type == TypeWitch && m.witch.drin
 
 var witchRaiderKinds = slices.DeleteFunc(slices.Clone(raiderKinds), func(kind MobType) bool { return kind == TypeWitch })
 
-func witchGoals(m *Mob) []Goal {
-	return withRaidGoals(m, []Goal{
+func witchGoals(m *Mob) []goalEntry {
+	return withRaidGoals(m, []goalEntry{
 		newFloatGoal(m),
-		&hurtByGoal{m: m, priority: 1, ignore: isRaiderType},
-		&witchAttackGoal{m: m},
-		&randomStroll{m: m, priority: 2},
-		&mobTargetGoal{m: m, priority: 2, eager: true, kinds: witchRaiderKinds,
+		{&hurtByGoal{m: m, ignore: isRaiderType}, 1, GoalTarget, goalAlternateTicks},
+		{&witchAttackGoal{m: m}, 2, GoalMove | GoalLook, goalEveryTick},
+		{&randomStroll{m: m}, 2, GoalMove, goalAlternateTicks},
+		{&mobTargetGoal{m: m, eager: true, kinds: witchRaiderKinds,
 			gate:    func() bool { return m.witch.healCooldown <= 0 && m.Rand.Intn(2) == 0 && m.InRaid },
 			started: func() { m.witch.healCooldown = reducedTickDelay(witchHealCooldown) },
-		},
-		&nearestTargetGoal{m: m, priority: 3, refuse: func() bool { return m.witch.healCooldown > 0 }},
-		&lookAtPlayer{m: m, priority: 3},
-		&randomLookAround{m: m, priority: 3},
+		}, 2, GoalTarget, goalAlternateTicks},
+		{&nearestTargetGoal{m: m, refuse: func() bool { return m.witch.healCooldown > 0 }}, 3, GoalTarget, goalAlternateTicks},
+		{&lookAtPlayer{m: m}, 3, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, 3, GoalMove | GoalLook, goalEveryTick},
 	})
 }
 
@@ -81,9 +81,6 @@ type witchAttackGoal struct {
 	seeTime    int
 }
 
-func (g *witchAttackGoal) Priority() int    { return 2 }
-func (g *witchAttackGoal) Flags() GoalFlags { return GoalMove | GoalLook }
-
 func (g *witchAttackGoal) CanStart(t *tickView) bool {
 	return g.m.TargetID != 0 && g.m.targetIn(t) != nil
 }
@@ -98,8 +95,6 @@ func (g *witchAttackGoal) Stop(*tickView) {
 	g.seeTime = 0
 	g.attackTime = -1
 }
-
-func (g *witchAttackGoal) RequiresEveryTick() bool { return true }
 
 func (g *witchAttackGoal) Tick(t *tickView) {
 	g.tick(t, witchAttackInterval, g.m.witchThrow)

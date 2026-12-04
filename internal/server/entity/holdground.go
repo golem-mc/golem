@@ -13,13 +13,8 @@ const (
 // around it turn on the target.
 // vanilla: Raider.HoldGroundAttackGoal
 type holdGroundGoal struct {
-	m        *Mob
-	priority int
+	m *Mob
 }
-
-func (g *holdGroundGoal) Priority() int           { return g.priority }
-func (g *holdGroundGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *holdGroundGoal) RequiresEveryTick() bool { return true }
 
 func (g *holdGroundGoal) CanStart(t *tickView) bool {
 	m := g.m

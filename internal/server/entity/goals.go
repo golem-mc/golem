@@ -103,19 +103,12 @@ func (t *tickView) containsMob(m *Mob) bool {
 	return slices.Contains(t.others, m)
 }
 
-// Goal is one behaviour the selector drives. CanStart is offered every
-// selection, so an idle goal also counts down its cooldown there.
-// RequiresEveryTick is vanilla's requiresUpdateEveryTick: whether the goal
-// is ticked on the ticks between selections too (default false).
 type Goal interface {
-	Priority() int
-	Flags() GoalFlags
 	CanStart(*tickView) bool
 	Start(*tickView)
 	ShouldContinue(*tickView) bool
 	Tick(*tickView)
 	Stop(*tickView)
-	RequiresEveryTick() bool
 }
 
 // gatedGoal restricts a shared behavior to an activity and optionally adds controls.
@@ -127,21 +120,28 @@ type gatedGoal struct {
 
 func (g *gatedGoal) CanStart(t *tickView) bool       { return g.enabled() && g.Goal.CanStart(t) }
 func (g *gatedGoal) ShouldContinue(t *tickView) bool { return g.enabled() && g.Goal.ShouldContinue(t) }
-func (g *gatedGoal) Flags() GoalFlags                { return g.Goal.Flags() | g.controls }
+func (g *gatedGoal) Flags() GoalFlags {
+	if inner, ok := g.Goal.(interface{ Flags() GoalFlags }); ok {
+		return inner.Flags() | g.controls
+	}
+	return g.controls
+}
+
+func (g *gatedGoal) RequiresEveryTick() bool {
+	return g.Goal.(interface{ RequiresEveryTick() bool }).RequiresEveryTick()
+}
 
 // runOneGoal is a RunOne over shared behaviors.
 type runOneGoal struct {
-	m        *Mob
-	choices  []Goal
-	chosen   Goal
-	priority int
+	m       *Mob
+	choices []Goal
+	chosen  Goal
 	// weights are the choices' RunOne weights; nil weighs them equally.
 	weights []int
 	// flags replaces GoalMove|GoalLook where nonzero.
 	flags GoalFlags
 }
 
-func (g *runOneGoal) Priority() int { return g.priority }
 func (g *runOneGoal) Flags() GoalFlags {
 	if g.flags != 0 {
 		return g.flags
@@ -166,7 +166,6 @@ func (g *runOneGoal) Start(t *tickView)               { g.chosen.Start(t) }
 func (g *runOneGoal) ShouldContinue(t *tickView) bool { return g.chosen.ShouldContinue(t) }
 func (g *runOneGoal) Tick(t *tickView)                { g.chosen.Tick(t) }
 func (g *runOneGoal) Stop(t *tickView)                { g.chosen.Stop(t); g.chosen = nil }
-func (g *runOneGoal) RequiresEveryTick() bool         { return true }
 
 // maxRunOneWeighted bounds a weighted RunOne's choices so its shuffle needs
 // no allocation.
@@ -200,11 +199,11 @@ func (g *runOneGoal) canStartWeighted(t *tickView) bool {
 // to the player look returns (when look is set) weighted 2, and a 30-60
 // tick pause weighted 1. It takes only the legs, so glances run alongside.
 // vanilla: HoglinAi.createIdleMovementBehaviors, GoatAi.initIdleActivity, CreakingAi, WardenAi
-func newBrainIdle(m *Mob, priority int, pace float64, look func(*tickView) *Player) *runOneGoal {
+func newBrainIdle(m *Mob, pace float64, look func(*tickView) *Player) *runOneGoal {
 	// vanilla: RandomStroll.stroll(speed), LandRandomPos.getPos(body, 10, 7)
 	stroll := &randomStroll{m: m, interval: 1, pace: pace, ignoreIdle: true, emptyPick: true,
 		pick: func(t *tickView) (Waypoint, bool) { return landRandomPos(t.w, m, strollSpreadXZ, strollSpreadY) }}
-	g := &runOneGoal{m: m, priority: priority, flags: GoalMove,
+	g := &runOneGoal{m: m, flags: GoalMove,
 		choices: []Goal{newWalkPause(m, stroll)}, weights: []int{2}}
 	if look != nil {
 		g.choices = append(g.choices, newWalkPause(m, &lookWalkChoice{m: m, pace: pace, look: look}))
@@ -256,8 +255,6 @@ func (g *walkPause) Tick(t *tickView) {
 	}
 }
 
-func (g *walkPause) RequiresEveryTick() bool { return true }
-
 // lookWalkChoice walks to the player the look goal holds, to within 3
 // blocks; it needs no walk under way.
 // vanilla: SetWalkTargetFromLookTarget.create(speed, 3)
@@ -267,9 +264,6 @@ type lookWalkChoice struct {
 	look func(*tickView) *Player
 }
 
-func (g *lookWalkChoice) Priority() int           { return priorityStroll }
-func (g *lookWalkChoice) Flags() GoalFlags        { return GoalMove }
-func (g *lookWalkChoice) RequiresEveryTick() bool { return true }
 func (g *lookWalkChoice) CanStart(t *tickView) bool {
 	return len(g.m.navOf().nav.path) == 0 && g.look(t) != nil
 }
@@ -289,13 +283,10 @@ type doNothingGoal struct {
 	ran, span int
 }
 
-func (g *doNothingGoal) Priority() int           { return priorityStroll }
-func (g *doNothingGoal) Flags() GoalFlags        { return GoalMove }
 func (g *doNothingGoal) CanStart(*tickView) bool { return true }
 func (g *doNothingGoal) Start(*tickView)         { g.ran, g.span = 0, g.min+g.m.Rand.Intn(g.max-g.min+1) }
 func (g *doNothingGoal) Tick(*tickView)          { g.ran++ }
 func (g *doNothingGoal) Stop(*tickView)          {}
-func (g *doNothingGoal) RequiresEveryTick() bool { return true }
 
 // ShouldContinue is DoNothing.tickOrStop: it runs span+1 ticks.
 func (g *doNothingGoal) ShouldContinue(*tickView) bool { return g.ran <= g.span }
@@ -309,27 +300,60 @@ func isUninterruptible(g Goal) bool {
 	return ok && u.Uninterruptible()
 }
 
-// goalSelector is vanilla's GoalSelector: the registered goals in priority
-// order and the running ones.
+type goalCadence uint8
+
+const (
+	goalAlternateTicks goalCadence = iota
+	goalEveryTick
+	goalBrainTicks
+)
+
+const (
+	dynamicGoalPriority = math.MinInt
+	dynamicGoalFlags    = GoalFlags(1 << 7)
+)
+
+type goalEntry struct {
+	Goal
+	priority int
+	flags    GoalFlags
+	cadence  goalCadence
+}
+
+func (g goalEntry) rank() int {
+	if g.priority == dynamicGoalPriority {
+		return g.Goal.(interface{ Priority() int }).Priority()
+	}
+	return g.priority
+}
+
+func (g goalEntry) controls() GoalFlags {
+	if g.flags&dynamicGoalFlags != 0 {
+		return g.flags&^dynamicGoalFlags | g.Goal.(interface{ Flags() GoalFlags }).Flags()
+	}
+	return g.flags
+}
+
+func (g goalEntry) ticksBetweenSelections() bool {
+	return g.cadence == goalEveryTick ||
+		g.cadence == goalBrainTicks && g.Goal.(interface{ RequiresEveryTick() bool }).RequiresEveryTick()
+}
+
 type goalSelector struct {
-	goals   []Goal
-	running []Goal
-	// everyTick selects brain behaviors without GoalSelector's alternate ticks.
+	goals     []goalEntry
+	running   []*goalEntry
 	everyTick bool
 }
 
-// wire registers a mob's goals, in the priority order the selector walks.
-func (sel *goalSelector) wire(goals ...Goal) {
-	for i, g := range goals {
-		if i > 0 && g.Priority() < goals[i-1].Priority() {
+func (sel *goalSelector) wire(goals ...goalEntry) {
+	for i := 1; i < len(goals); i++ {
+		if goals[i].rank() < goals[i-1].rank() {
 			panic("entity: goals wired out of priority order")
 		}
 	}
 	sel.goals = append(sel.goals, goals...)
 }
 
-// clear drops every goal (Mob.removeAllGoals), as the happy ghast does when
-// it crosses the age boundary.
 func (sel *goalSelector) clear() {
 	for _, r := range sel.running {
 		r.Stop(nil)
@@ -339,12 +363,17 @@ func (sel *goalSelector) clear() {
 }
 
 func (sel *goalSelector) isRunning(g Goal) bool {
-	return slices.Contains(sel.running, g)
+	for _, r := range sel.running {
+		if r.Goal == g {
+			return true
+		}
+	}
+	return false
 }
 
 func (sel *goalSelector) retire(g Goal) {
 	for i, r := range sel.running {
-		if r == g {
+		if r.Goal == g {
 			sel.running = append(sel.running[:i], sel.running[i+1:]...)
 			return
 		}
@@ -373,36 +402,30 @@ func (sel *goalSelector) run(m *Mob, t *tickView) (lookHeld bool) {
 	return sel.tick(t, disabled)
 }
 
-// holdsLook says whether a running goal holds the head; its look stands
-// between its own ticks until the goal stops.
 func (sel *goalSelector) holdsLook() bool {
 	for _, g := range sel.running {
-		if g.Flags()&GoalLook != 0 {
+		if g.controls()&GoalLook != 0 {
 			return true
 		}
 	}
 	return false
 }
 
-// tick is GoalSelector.tick: stop goals that no longer hold, offer idle ones
-// a start in priority order (several may start in one tick, a look and a
-// walk together), pre-empting lower-priority holders of clashing controls,
-// then tick each running goal once. Goals on disabled controls are stopped
-// and offered nothing.
 func (sel *goalSelector) tick(t *tickView, disabled GoalFlags) bool {
 	for _, g := range sel.goals {
-		if sel.isRunning(g) && (!g.ShouldContinue(t) || g.Flags()&disabled != 0) {
+		if sel.isRunning(g.Goal) && (!g.ShouldContinue(t) || g.controls()&disabled != 0) {
 			g.Stop(t)
-			sel.retire(g)
+			sel.retire(g.Goal)
 		}
 	}
-	for _, g := range sel.goals {
-		if sel.isRunning(g) || g.Flags()&disabled != 0 {
+	for i := range sel.goals {
+		g := &sel.goals[i]
+		if sel.isRunning(g.Goal) || g.controls()&disabled != 0 {
 			continue
 		}
 		blocked := false
 		for _, r := range sel.running {
-			if (r.Priority() <= g.Priority() || isUninterruptible(r)) && r.Flags()&g.Flags() != 0 {
+			if (r.rank() <= g.rank() || isUninterruptible(r.Goal)) && r.controls()&g.controls() != 0 {
 				blocked = true
 				break
 			}
@@ -410,17 +433,17 @@ func (sel *goalSelector) tick(t *tickView, disabled GoalFlags) bool {
 		if blocked || !g.CanStart(t) {
 			continue
 		}
-		for _, r := range append([]Goal(nil), sel.running...) {
-			if r.Priority() > g.Priority() && r.Flags()&g.Flags() != 0 {
+		for _, r := range slices.Clone(sel.running) {
+			if r.rank() > g.rank() && r.controls()&g.controls() != 0 {
 				r.Stop(t)
-				sel.retire(r)
+				sel.retire(r.Goal)
 			}
 		}
 		g.Start(t)
 		sel.running = append(sel.running, g)
 	}
 	for _, g := range sel.goals {
-		if !sel.isRunning(g) {
+		if !sel.isRunning(g.Goal) {
 			continue
 		}
 		g.Tick(t)
@@ -428,12 +451,9 @@ func (sel *goalSelector) tick(t *tickView, disabled GoalFlags) bool {
 	return sel.holdsLook()
 }
 
-// tickRunningGoals is GoalSelector.tickRunningGoals(false), the tick between
-// selections: only running goals that require every-tick updates are
-// ticked, skipping disabled controls.
 func (sel *goalSelector) tickRunningGoals(t *tickView, disabled GoalFlags) bool {
 	for _, g := range sel.goals {
-		if sel.isRunning(g) && g.RequiresEveryTick() && g.Flags()&disabled == 0 {
+		if sel.isRunning(g.Goal) && g.ticksBetweenSelections() && g.controls()&disabled == 0 {
 			g.Tick(t)
 		}
 	}
@@ -462,31 +482,29 @@ const (
 // breed, tempt, follow parent, stroll and the two glances, with the sheep's
 // grazing between following and stroll.
 // vanilla: Sheep.registerGoals
-func passiveGoals(m *Mob) []Goal {
-	goals := []Goal{
+func passiveGoals(m *Mob) []goalEntry {
+	goals := []goalEntry{
 		newFloatGoal(m),
-		&panicGoal{m: m},
-		&breedGoal{m: m, priority: pigPriority(m, priorityPigBreed)},
-		&temptGoal{m: m, priority: pigPriority(m, priorityPigTempt)},
-		&followParentGoal{m: m, priority: pigPriority(m, priorityPigFollowParent)},
+		{&panicGoal{m: m}, priorityPanic, GoalMove, goalBrainTicks},
+		{&breedGoal{m: m}, pigPriority(m, priorityPigBreed, priorityBreed), GoalMove | GoalLook, goalAlternateTicks},
+		{&temptGoal{m: m}, pigPriority(m, priorityPigTempt, priorityTempt), dynamicGoalFlags, goalAlternateTicks},
+		{&followParentGoal{m: m}, pigPriority(m, priorityPigFollowParent, priorityFollowParent), 0, goalAlternateTicks},
 	}
 	if m.Type == TypeSheep {
-		goals = append(goals, &eatBlockGoal{m: m})
+		goals = append(goals, goalEntry{&eatBlockGoal{m: m}, priorityEat, GoalMove | GoalLook | GoalJump, goalAlternateTicks})
 	}
 	return append(goals,
-		&randomStroll{m: m},
-		&lookAtPlayer{m: m, reach: 6}, // vanilla: Cow/Pig/Sheep/Chicken.registerGoals
-		&randomLookAround{m: m},
+		goalEntry{&randomStroll{m: m}, priorityStroll, GoalMove, goalAlternateTicks},
+		goalEntry{&lookAtPlayer{m: m, reach: 6}, priorityLookAt, GoalLook, goalBrainTicks}, // vanilla: Cow/Pig/Sheep/Chicken.registerGoals
+		goalEntry{&randomLookAround{m: m}, priorityLookAround, GoalMove | GoalLook, goalEveryTick},
 	)
 }
 
-// pigPriority is the pig's priority for a passive goal, or 0 (the goal's
-// default) for other kinds.
-func pigPriority(m *Mob, pig int) int {
+func pigPriority(m *Mob, pig, other int) int {
 	if m.Type == TypePig {
 		return pig
 	}
-	return 0
+	return other
 }
 
 // flyingGoals wires the grown happy ghast's goals and nothing else: float,
@@ -494,11 +512,11 @@ func pigPriority(m *Mob, pig int) int {
 // without pathfinding, and the move control's wander. The ghastling runs
 // flyingBabyGoals.
 // vanilla: HappyGhast.registerGoals, TemptGoal.ForNonPathfinders
-func flyingGoals(m *Mob) []Goal {
-	return []Goal{
+func flyingGoals(m *Mob) []goalEntry {
+	return []goalEntry{
 		newFloatGoal(m),
-		&temptGoal{m: m, reach: temptFlyReach, stopAt: temptFlyStop, nonPathfinding: true},
-		&flyingWander{m: m},
+		{&temptGoal{m: m, reach: temptFlyReach, stopAt: temptFlyStop, nonPathfinding: true}, priorityTempt, dynamicGoalFlags, goalAlternateTicks},
+		{&flyingWander{m: m}, priorityStroll, GoalMove, goalAlternateTicks},
 	}
 }
 
@@ -507,15 +525,15 @@ func flyingGoals(m *Mob) []Goal {
 // mob, wander and the glances. The priorities keep the brain's activity
 // order, so following holds the walk ahead of the wander.
 // vanilla: HappyGhastAi
-func flyingBabyGoals(m *Mob) []Goal {
-	return []Goal{
+func flyingBabyGoals(m *Mob) []goalEntry {
+	return []goalEntry{
 		newFloatGoal(m),
-		&panicGoal{m: m},
-		&temptGoal{m: m, reach: temptFlyReach, stopAt: babyTemptStop, speedFactor: babyTemptPace, nonPathfinding: true},
-		&babyFollowGoal{m: m},
-		&ghastlingStroll{m: m},
-		&lookAtPlayer{m: m},
-		&randomLookAround{m: m},
+		{&panicGoal{m: m}, priorityPanic, GoalMove, goalBrainTicks},
+		{&temptGoal{m: m, reach: temptFlyReach, stopAt: babyTemptStop, speedFactor: babyTemptPace, nonPathfinding: true}, priorityTempt, dynamicGoalFlags, goalAlternateTicks},
+		{&babyFollowGoal{m: m}, priorityFollowParent, GoalMove, goalAlternateTicks},
+		{&ghastlingStroll{m: m}, priorityStroll, GoalMove, goalAlternateTicks},
+		{&lookAtPlayer{m: m}, priorityLookAt, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, priorityLookAround, GoalMove | GoalLook, goalEveryTick},
 	}
 }
 
@@ -547,9 +565,6 @@ type babyFollowGoal struct {
 	m      *Mob
 	recalc int
 }
-
-func (g *babyFollowGoal) Priority() int    { return priorityFollowParent }
-func (g *babyFollowGoal) Flags() GoalFlags { return GoalMove }
 
 // babyFollowInWindow reports whether a squared distance is in the follow window.
 func babyFollowInWindow(d float64) bool {
@@ -610,27 +625,26 @@ func (g *babyFollowGoal) Tick(t *tickView) {
 	g.m.seekToFly(x, y, z, babyFollowPace)
 }
 
-func (g *babyFollowGoal) Stop(*tickView)          { g.m.stopSeeking() }
-func (g *babyFollowGoal) RequiresEveryTick() bool { return false }
+func (g *babyFollowGoal) Stop(*tickView) { g.m.stopSeeking() }
 
 // golemGoals wires the golems' simulated goals: the snow golem's snowballs and
 // wander, both kinds' glances, and the iron golem's village defense and melee.
 // vanilla: SnowGolem.registerGoals, IronGolem.registerGoals
-func golemGoals(m *Mob) []Goal {
+func golemGoals(m *Mob) []goalEntry {
 	if m.Type == TypeIronGolem {
 		return ironGolemGoals(m)
 	}
-	goals := []Goal{}
+	goals := []goalEntry{}
 	if m.Type == TypeSnowGolem {
 		goals = append(goals,
-			&rangedGoal{m: m, speed: snowballSpeed, interval: snowballInterval, radius: snowballRadius, fire: m.throwSnowball},
-			&mobTargetGoal{m: m, priority: priorityPanic, interval: snowballScanInterval,
-				matches: func(o *Mob) bool { return Enemy(o.Type) }},
-			&randomStroll{m: m})
+			goalEntry{&rangedGoal{m: m, speed: snowballSpeed, interval: snowballInterval, radius: snowballRadius, fire: m.throwSnowball}, priorityPanic, GoalMove | GoalLook, goalEveryTick},
+			goalEntry{&mobTargetGoal{m: m, interval: snowballScanInterval,
+				matches: func(o *Mob) bool { return Enemy(o.Type) }}, priorityPanic, GoalTarget, goalAlternateTicks},
+			goalEntry{&randomStroll{m: m}, priorityStroll, GoalMove, goalAlternateTicks})
 	}
 	return append(goals,
-		&lookAtPlayer{m: m, reach: 6}, // vanilla: SnowGolem.registerGoals
-		&randomLookAround{m: m},
+		goalEntry{&lookAtPlayer{m: m, reach: 6}, priorityLookAt, GoalLook, goalBrainTicks}, // vanilla: SnowGolem.registerGoals
+		goalEntry{&randomLookAround{m: m}, priorityLookAround, GoalMove | GoalLook, goalEveryTick},
 	)
 }
 
@@ -646,14 +660,9 @@ type floatGoal struct{ m *Mob }
 
 // newFloatGoal also sets the navigation's canFloat for life, which makes the
 // liquid jump give the water's kick instead of a non-floater's full leap.
-func newFloatGoal(m *Mob) *floatGoal {
+func newFloatGoal(m *Mob) goalEntry {
 	m.canFloat = true
-	return &floatGoal{m: m}
-}
-
-func (g *floatGoal) Priority() int { return priorityFloat }
-func (g *floatGoal) Flags() GoalFlags {
-	return GoalJump
+	return goalEntry{&floatGoal{m: m}, priorityFloat, GoalJump, goalEveryTick}
 }
 
 // CanStart is FloatGoal.canUse: water over the threshold, or any lava, by
@@ -678,10 +687,6 @@ func (g *floatGoal) Tick(*tickView) {
 }
 
 func (g *floatGoal) Stop(*tickView) {}
-
-// RequiresEveryTick is FloatGoal's override, so the kick does not wait on
-// the selector's cadence.
-func (g *floatGoal) RequiresEveryTick() bool { return true }
 
 // panicCauses is the damage-type tag the panic answers to.
 const panicCauses = registry.DamageTypeTagIDPanicCauses
@@ -716,8 +721,6 @@ type panicGoal struct {
 	turtle bool
 	// pace replaces the default panic pace where nonzero.
 	pace float64
-	// priority replaces priorityPanic where nonzero.
-	priority int
 	// causes replaces panicCauses where nonzero; babyCauses replaces it
 	// for a baby.
 	causes, babyCauses registry.DamageTypeTagID
@@ -733,17 +736,6 @@ type panicGoal struct {
 	fleeY   float64
 	fleeZ   float64
 }
-
-func (g *panicGoal) Priority() int {
-	if g.turtle {
-		return 0
-	}
-	if g.priority != 0 {
-		return g.priority
-	}
-	return priorityPanic
-}
-func (g *panicGoal) Flags() GoalFlags { return GoalMove }
 
 // CanStart is PanicGoal.canUse: only a fresh hurt of a panic cause starts
 // it, and a burning body runs to water in range whatever the hurt. Without
@@ -867,7 +859,7 @@ func (g *panicGoal) RequiresEveryTick() bool { return g.brain }
 // holds the legs.
 func (m *Mob) panicking() bool {
 	for _, g := range m.ai.running {
-		if _, ok := g.(*panicGoal); ok {
+		if _, ok := g.Goal.(*panicGoal); ok {
 			return true
 		}
 	}
@@ -1168,9 +1160,6 @@ const (
 // vanilla: BreedGoal, Animal.canMate
 type breedGoal struct {
 	m *Mob
-	// priority is the goal's vanilla registration; zero means the passive
-	// set's.
-	priority int
 	// turtle marks TurtleBreedGoal: a turtle carrying an egg does not court, and
 	// breeding yields an egg rather than a child.
 	// vanilla: Turtle.TurtleBreedGoal
@@ -1182,14 +1171,6 @@ type breedGoal struct {
 	// onStart runs when the goal starts.
 	onStart func()
 }
-
-func (g *breedGoal) Priority() int {
-	if g.priority != 0 {
-		return g.priority
-	}
-	return priorityBreed
-}
-func (g *breedGoal) Flags() GoalFlags { return GoalMove | GoalLook }
 
 func (g *breedGoal) CanStart(t *tickView) bool {
 	if !g.m.IsInLove() || (g.turtle && g.m.HasEgg) || (g.m.Type == TypeFrog && (g.m.pregnant || g.m.InWater())) {
@@ -1320,9 +1301,6 @@ func (g *breedGoal) Stop(*tickView) {
 	g.loveTime = 0
 }
 
-// RequiresEveryTick is false; BreedGoal does not override it.
-func (g *breedGoal) RequiresEveryTick() bool { return false }
-
 // FollowParentGoal's numbers: the search box (8 sideways, 4 vertically
 // around the baby's box), the 3-block no-follow distance, the 16-block
 // give-up, and the goal ticks between replans.
@@ -1342,8 +1320,6 @@ type followParentGoal struct {
 	m      *Mob
 	parent *Mob
 	recalc int
-	// priority overrides the default when non-zero.
-	priority int
 	// ranged, when set, replaces the distances with a brain's BabyFollowAdult:
 	// follow starts at ranged.min and stops within min-1 blocks Manhattan, within ranged.max+1 of an
 	// adult found within ranged.scan.
@@ -1362,14 +1338,6 @@ func (g *followParentGoal) near() float64 {
 	}
 	return followNear
 }
-
-func (g *followParentGoal) Priority() int {
-	if g.priority != 0 {
-		return g.priority
-	}
-	return priorityFollowParent
-}
-func (g *followParentGoal) Flags() GoalFlags { return 0 }
 
 // CanStart is FollowParentGoal.canUse: a baby with a grown body of its kind
 // in the search box, but not already too close to follow.
@@ -1481,9 +1449,6 @@ func (g *followParentGoal) Stop(*tickView) {
 	g.parent = nil
 }
 
-// RequiresEveryTick is false; FollowParentGoal does not override it.
-func (g *followParentGoal) RequiresEveryTick() bool { return false }
-
 // temptGoal follows a lure: the nearest player in range holding the mob's
 // food in either hand is walked to at the tempt pace and looked at, while
 // they stay near and keep holding it. Within the stop distance the walk ends
@@ -1491,9 +1456,6 @@ func (g *followParentGoal) RequiresEveryTick() bool { return false }
 // calm-down.
 type temptGoal struct {
 	m *Mob
-	// priority is the goal's vanilla registration; zero means the passive
-	// set's.
-	priority int
 	// calmDown is TemptGoal.calmDown, the selections left before a lure works
 	// again.
 	calmDown int
@@ -1545,12 +1507,6 @@ func (g *temptGoal) pace() float64 {
 	return temptPace
 }
 
-func (g *temptGoal) Priority() int {
-	if g.priority != 0 {
-		return g.priority
-	}
-	return priorityTempt
-}
 func (g *temptGoal) Flags() GoalFlags {
 	if g.m.isCube() {
 		return GoalLook
@@ -1716,9 +1672,6 @@ func (g *temptGoal) Stop(*tickView) {
 	}
 }
 
-// RequiresEveryTick is false; TemptGoal does not override it.
-func (g *temptGoal) RequiresEveryTick() bool { return false }
-
 // eatBlockGoal is EatBlockGoal, the sheep's grazing: a sheep on grass, or at
 // an edible_for_sheep plant, lowers its head for 40 ticks and bites 4 ticks
 // before raising it. The bite regrows a shorn fleece; changing the block is
@@ -1739,11 +1692,6 @@ const (
 	eatFor      = 40
 	eatBiteAt   = 4
 )
-
-func (g *eatBlockGoal) Priority() int { return priorityEat }
-
-// Flags holds MOVE, LOOK and JUMP while grazing, as vanilla registers it.
-func (g *eatBlockGoal) Flags() GoalFlags { return GoalMove | GoalLook | GoalJump }
 
 func (g *eatBlockGoal) CanStart(t *tickView) bool {
 	die := reducedTickDelay(eatDieGrown)
@@ -1787,9 +1735,6 @@ func (g *eatBlockGoal) Tick(t *tickView) {
 func (g *eatBlockGoal) Stop(*tickView) {
 	g.remains = 0
 }
-
-// RequiresEveryTick is false; EatBlockGoal does not override it.
-func (g *eatBlockGoal) RequiresEveryTick() bool { return false }
 
 // edibleForSheepBlocks is BlockTags.EDIBLE_FOR_SHEEP (short and dry grasses,
 // ferns).
@@ -1860,9 +1805,6 @@ const (
 // randomStroll is the wander of an animal with nowhere to be.
 type randomStroll struct {
 	m *Mob
-	// priority is the goal's vanilla registration; zero means the passive
-	// set's.
-	priority int
 	// interval replaces the roll of strollEvery where nonzero, and blocked
 	// refuses the stroll while it answers true.
 	interval   int
@@ -1879,14 +1821,6 @@ type randomStroll struct {
 	pace   float64
 	target Waypoint
 }
-
-func (g *randomStroll) Priority() int {
-	if g.priority != 0 {
-		return g.priority
-	}
-	return priorityStroll
-}
-func (g *randomStroll) Flags() GoalFlags { return GoalMove }
 
 // CanStart rolls 1 in reducedTickDelay(120) per selection and picks a
 // destination; no walkable spot means no start.
@@ -1943,9 +1877,6 @@ func (g *randomStroll) Stop(*tickView) {
 	g.m.stopSeeking()
 }
 
-// RequiresEveryTick is false; RandomStrollGoal does not override it.
-func (g *randomStroll) RequiresEveryTick() bool { return false }
-
 // lookAtPlayer is LookAtPlayerGoal: offered about every fiftieth tick, it
 // holds the head square on the nearest player within eight blocks for a
 // couple of seconds or until they leave.
@@ -1954,9 +1885,6 @@ type lookAtPlayer struct {
 	remains int
 	// target is the entity id of the player the glance opened on.
 	target int32
-	// priority is the goal's vanilla registration; zero means the passive
-	// set's.
-	priority int
 	// reach overrides lookRange; zero stands for it.
 	reach float64
 	// chance replaces lookChance where non-zero (LookAtPlayerGoal's
@@ -1968,14 +1896,6 @@ type lookAtPlayer struct {
 	// and 45–90 tick lifetime instead of LookAtPlayerGoal's glance.
 	brain bool
 }
-
-func (g *lookAtPlayer) Priority() int {
-	if g.priority != 0 {
-		return g.priority
-	}
-	return priorityLookAt
-}
-func (g *lookAtPlayer) Flags() GoalFlags { return GoalLook }
 
 // lookRange is vanilla's eight-block gaze range.
 const lookRange = 8.0
@@ -2063,18 +1983,7 @@ type randomLookAround struct {
 	m          *Mob
 	relX, relZ float64
 	remains    int
-	// priority is the goal's vanilla registration; zero means the passive
-	// set's.
-	priority int
 }
-
-func (g *randomLookAround) Priority() int {
-	if g.priority != 0 {
-		return g.priority
-	}
-	return priorityLookAround
-}
-func (g *randomLookAround) Flags() GoalFlags { return GoalMove | GoalLook }
 
 func (g *randomLookAround) CanStart(*tickView) bool {
 	return g.m.Rand.Float64() < lookChance
@@ -2096,10 +2005,6 @@ func (g *randomLookAround) Tick(*tickView) {
 }
 
 func (g *randomLookAround) Stop(*tickView) {}
-
-// RequiresEveryTick is RandomLookAroundGoal's override: the head keeps
-// easing between selections.
-func (g *randomLookAround) RequiresEveryTick() bool { return true }
 
 // brainStep updates sensor memories before the goal selector runs.
 func (m *Mob) brainStep(t *tickView) {

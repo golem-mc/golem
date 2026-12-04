@@ -182,17 +182,17 @@ func (m *Mob) creakingShields(damageType registry.DamageType, entityBehind, byPl
 
 // creakingGoals is CreakingAi: the freeze above all, then the swing at 4 and
 // the idle stroll and looks.
-func creakingGoals(m *Mob) []Goal {
-	look := &lookAtPlayer{m: m, priority: hostileLookAt}
-	return []Goal{
+func creakingGoals(m *Mob) []goalEntry {
+	look := &lookAtPlayer{m: m}
+	return []goalEntry{
 		newFloatGoal(m),
-		&creakingFreezeGoal{m: m},
-		&meleeAttackGoal{m: m, priority: creakingMeleePrio, interval: creakingAttackEvery, brain: true,
-			swingStatus: creakingAttackStatus, swingSound: registry.SoundEntityCreakingAttack, swingPitch: m.VoicePitch},
-		&gatedGoal{Goal: newBrainIdle(m, creakingStrollPrio, creakingIdlePace, look.player),
-			enabled: func() bool { return m.TargetID == 0 }},
-		look,
-		&randomLookAround{m: m, priority: hostileLookAt},
+		{&creakingFreezeGoal{m: m}, 0, GoalMove | GoalJump | GoalLook, goalEveryTick},
+		{&meleeAttackGoal{m: m, interval: creakingAttackEvery, brain: true,
+			swingStatus: creakingAttackStatus, swingSound: registry.SoundEntityCreakingAttack, swingPitch: m.VoicePitch}, creakingMeleePrio, GoalMove | GoalLook, goalEveryTick},
+		{&gatedGoal{Goal: newBrainIdle(m, creakingIdlePace, look.player),
+			enabled: func() bool { return m.TargetID == 0 }}, creakingStrollPrio, dynamicGoalFlags, goalEveryTick},
+		{look, hostileLookAt, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, hostileLookAt, GoalMove | GoalLook, goalEveryTick},
 	}
 }
 
@@ -201,14 +201,10 @@ func creakingGoals(m *Mob) []Goal {
 // vanilla: Creaking.CreakingMoveControl, CreakingLookControl, CreakingJumpControl
 type creakingFreezeGoal struct{ m *Mob }
 
-func (g *creakingFreezeGoal) Priority() int    { return 0 }
-func (g *creakingFreezeGoal) Flags() GoalFlags { return GoalMove | GoalJump | GoalLook }
-
 func (g *creakingFreezeGoal) CanStart(*tickView) bool       { return g.m.creaking.frozen }
 func (g *creakingFreezeGoal) ShouldContinue(*tickView) bool { return g.m.creaking.frozen }
 func (g *creakingFreezeGoal) Start(*tickView)               { g.m.stopSeeking() }
 func (g *creakingFreezeGoal) Stop(*tickView)                {}
-func (g *creakingFreezeGoal) RequiresEveryTick() bool       { return true }
 
 func (g *creakingFreezeGoal) Tick(*tickView) {
 	g.m.stopSeeking()

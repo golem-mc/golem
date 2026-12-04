@@ -104,38 +104,32 @@ func (m *Mob) witherSpares(src MobType) bool {
 	return m.Type == TypeWither && (src == TypeWither || src.InTag(registry.EntityTypeTagIDWitherFriends))
 }
 
-func witherGoals(m *Mob) []Goal {
-	return []Goal{
-		&witherIdleGoal{m: m},
-		&hurtByGoal{m: m, priority: 1},
-		&mobTargetGoal{m: m, priority: witherAttackPrio, eager: true, unsighted: true, players: true,
-			matches: func(o *Mob) bool { return !o.Type.InTag(registry.EntityTypeTagIDWitherFriends) }},
-		&witherRangedGoal{m: m, attackTime: -1},
-		&randomStroll{m: m, priority: witherFloatPrio, pick: func(t *tickView) (Waypoint, bool) { return m.airWanderPos(t, witherWanderRange) }},
-		&lookAtPlayer{m: m, priority: witherLookPrio},
-		&randomLookAround{m: m, priority: witherLookAroundPri},
+func witherGoals(m *Mob) []goalEntry {
+	return []goalEntry{
+		{&witherIdleGoal{m: m}, 0, GoalMove | GoalJump | GoalLook, goalAlternateTicks},
+		{&hurtByGoal{m: m}, 1, GoalTarget, goalAlternateTicks},
+		{&mobTargetGoal{m: m, eager: true, unsighted: true, players: true,
+			matches: func(o *Mob) bool { return !o.Type.InTag(registry.EntityTypeTagIDWitherFriends) }}, witherAttackPrio, GoalTarget, goalAlternateTicks},
+		{&witherRangedGoal{m: m, attackTime: -1}, witherAttackPrio, GoalMove | GoalLook, goalEveryTick},
+		{&randomStroll{m: m, pick: func(t *tickView) (Waypoint, bool) { return m.airWanderPos(t, witherWanderRange) }}, witherFloatPrio, GoalMove, goalAlternateTicks},
+		{&lookAtPlayer{m: m}, witherLookPrio, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, witherLookAroundPri, GoalMove | GoalLook, goalEveryTick},
 	}
 }
 
 type witherIdleGoal struct{ m *Mob }
 
-func (g *witherIdleGoal) Priority() int                 { return 0 }
-func (g *witherIdleGoal) Flags() GoalFlags              { return GoalMove | GoalJump | GoalLook }
 func (g *witherIdleGoal) CanStart(*tickView) bool       { return g.m.wither.invul > 0 }
 func (g *witherIdleGoal) ShouldContinue(*tickView) bool { return g.m.wither.invul > 0 }
 func (g *witherIdleGoal) Start(*tickView)               {}
 func (g *witherIdleGoal) Stop(*tickView)                {}
 func (g *witherIdleGoal) Tick(*tickView)                {}
-func (g *witherIdleGoal) RequiresEveryTick() bool       { return false }
 
 type witherRangedGoal struct {
 	m          *Mob
 	attackTime int
 	seeTime    int
 }
-
-func (g *witherRangedGoal) Priority() int    { return witherAttackPrio }
-func (g *witherRangedGoal) Flags() GoalFlags { return GoalMove | GoalLook }
 
 func (g *witherRangedGoal) CanStart(t *tickView) bool { return g.m.targetIn(t) != nil }
 
@@ -149,8 +143,6 @@ func (g *witherRangedGoal) Stop(*tickView) {
 	g.seeTime = 0
 	g.attackTime = -1
 }
-
-func (g *witherRangedGoal) RequiresEveryTick() bool { return true }
 
 func (g *witherRangedGoal) Tick(t *tickView) {
 	m := g.m

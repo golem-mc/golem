@@ -14,11 +14,8 @@ type patrolGoal struct {
 	cooldownUntil int
 }
 
-func (g *patrolGoal) Priority() int           { return 4 }
-func (g *patrolGoal) Flags() GoalFlags        { return GoalMove }
-func (g *patrolGoal) RequiresEveryTick() bool { return false }
-func (g *patrolGoal) Start(*tickView)         {}
-func (g *patrolGoal) Stop(*tickView)          {}
+func (g *patrolGoal) Start(*tickView) {}
+func (g *patrolGoal) Stop(*tickView)  {}
 func (g *patrolGoal) CanStart(*tickView) bool {
 	m := g.m
 	return m.Patrolling && m.TargetID == 0 && len(m.Passengers) == 0 && m.PatrolTarget != nil && m.Age >= g.cooldownUntil

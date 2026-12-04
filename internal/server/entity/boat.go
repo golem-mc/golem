@@ -683,9 +683,3 @@ func (b *Boat) TakeBounce() bool {
 	b.bounced = false
 	return n
 }
-
-// FallDistance is the fall banked since the body last stood on the ground.
-func (b *Boat) FallDistance() float64 { return b.fallDistance }
-
-// SetFallDistance replaces the banked fall.
-func (b *Boat) SetFallDistance(d float64) { b.fallDistance = d }

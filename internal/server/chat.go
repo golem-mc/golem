@@ -133,24 +133,6 @@ func (s *Server) relayCommandChat(kind string, sender protocol.Text, message *ch
 	}
 }
 
-func (c *client) sendPlayerChat(chatType string, sender protocol.Text, senderID uuid.UUID, body string, timestamp, salt int64, resolved protocol.Text, target *protocol.Text) {
-	// Hold chatOrderMu across index assignment and queueing.
-	c.srv.chatOrderMu.Lock()
-	defer c.srv.chatOrderMu.Unlock()
-	if !c.chatReady || c.kicked.Load() {
-		return
-	}
-	c.chatMu.Lock()
-	defer c.chatMu.Unlock()
-	globalIndex := c.nextChatIndex
-	c.nextChatIndex++
-	c.sendImmediateOutbound(outbound{
-		id:   protocol.IDPlayPlayerChat,
-		data: playerChatPayload(globalIndex, sender, senderID, chatType, body, timestamp, salt, resolved, target),
-		raw:  true,
-	})
-}
-
 func playerChatPayload(globalIndex int32, sender protocol.Text, senderID uuid.UUID, chatType string, body string, timestamp, salt int64, resolved protocol.Text, target *protocol.Text) []byte {
 	return chatMessagePayload(globalIndex, sender, senderID, chatType, 0, nil, chatsecurity.NewBody(body, timestamp, salt, nil), resolved, target)
 }

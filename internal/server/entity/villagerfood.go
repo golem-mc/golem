@@ -140,10 +140,6 @@ func (m *Mob) countItem(item int32) int32 {
 
 type villagerFetchGoal struct{ m *Mob }
 
-func (g *villagerFetchGoal) Priority() int           { return priorityPoiStrol }
-func (g *villagerFetchGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *villagerFetchGoal) RequiresEveryTick() bool { return false }
-
 func (g *villagerFetchGoal) CanStart(*tickView) bool {
 	m, b := g.m, &g.m.barter
 	return b.hasWanted && m.CanPickUpLoot && !m.Sleeping && Dist2(m.X, m.Y, m.Z, b.wanted.X, b.wanted.Y, b.wanted.Z) < 16
@@ -168,10 +164,6 @@ type villagerBreedGoal struct {
 	birth  int64
 	recalc int
 }
-
-func (g *villagerBreedGoal) Priority() int           { return priorityPoiStrol }
-func (g *villagerBreedGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *villagerBreedGoal) RequiresEveryTick() bool { return true }
 
 func (g *villagerBreedGoal) CanStart(t *tickView) bool {
 	m := g.m

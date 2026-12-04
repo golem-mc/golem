@@ -55,8 +55,6 @@ func newCatLieOnBedGoal(m *Mob) *catLieOnBedGoal {
 	return g
 }
 
-func (g *catLieOnBedGoal) Priority() int { return catPriorityLieOnBed }
-
 func (g *catLieOnBedGoal) CanStart(t *tickView) bool {
 	m := g.m
 	return m.Tamable.Tame && !m.Tamable.OrderedToSit && !m.Lying && g.canUse(t)
@@ -104,8 +102,6 @@ func (g *catSitOnBlockGoal) seat(w World, x, y, z int32) bool {
 	return registry.BlockOf(state).InTag(catBeds) && registry.StateValue(state, registry.PropPart) != "head"
 }
 
-func (g *catSitOnBlockGoal) Priority() int { return catPrioritySitOn }
-
 func (g *catSitOnBlockGoal) CanStart(t *tickView) bool {
 	return g.m.Tamable.Tame && !g.m.Tamable.OrderedToSit && g.canUse(t)
 }
@@ -136,9 +132,6 @@ type catRelaxOnOwnerGoal struct {
 	hasGoal  bool
 	onBedFor int
 }
-
-func (g *catRelaxOnOwnerGoal) Priority() int    { return catPriorityRelax }
-func (g *catRelaxOnOwnerGoal) Flags() GoalFlags { return GoalMove | GoalJump }
 
 // sleepingOwner is the owner while asleep, nil otherwise.
 func (g *catRelaxOnOwnerGoal) sleepingOwner(t *tickView) *Player {
@@ -260,19 +253,13 @@ func (g *catRelaxOnOwnerGoal) giveGift(t *tickView) {
 	}
 }
 
-func (g *catRelaxOnOwnerGoal) RequiresEveryTick() bool { return false }
-
 // felineAttackGoal walks a cat or ocelot at its target, crouching from far,
 // sprinting from close, and bites within two body widths every second.
 // vanilla: OcelotAttackGoal
 type felineAttackGoal struct {
 	m        *Mob
-	priority int
 	cooldown int
 }
-
-func (g *felineAttackGoal) Priority() int    { return g.priority }
-func (g *felineAttackGoal) Flags() GoalFlags { return GoalMove | GoalLook }
 
 func (g *felineAttackGoal) CanStart(t *tickView) bool { return g.m.targetIn(t) != nil }
 
@@ -311,8 +298,6 @@ func (g *felineAttackGoal) Tick(t *tickView) {
 	g.cooldown = attackInterval
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobAttackedPlayer, Damage: m.attackDamage(), Player: *p})
 }
-
-func (g *felineAttackGoal) RequiresEveryTick() bool { return true }
 
 // The attack goal's distances (squared) and the walk pace beyond them.
 // vanilla: OcelotAttackGoal.tick

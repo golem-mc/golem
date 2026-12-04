@@ -215,8 +215,6 @@ func (m *Mob) senseSulfurItems(items []LootItem, grid *BoxGrid) {
 
 type sulfurSearchGoal struct{ m *Mob }
 
-func (g *sulfurSearchGoal) Priority() int    { return 3 }
-func (g *sulfurSearchGoal) Flags() GoalFlags { return GoalLook }
 func (g *sulfurSearchGoal) CanStart(*tickView) bool {
 	m := g.m
 	return m.sulfur.hasWanted && m.Age <= m.sulfur.wantedUntil && !m.IsBaby() && !m.SulfurCubeFilled() && m.sulfur.pickupTimer <= 0
@@ -224,7 +222,6 @@ func (g *sulfurSearchGoal) CanStart(*tickView) bool {
 func (g *sulfurSearchGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 func (g *sulfurSearchGoal) Start(*tickView)                 {}
 func (g *sulfurSearchGoal) Stop(*tickView)                  {}
-func (g *sulfurSearchGoal) RequiresEveryTick() bool         { return false }
 func (g *sulfurSearchGoal) Tick(*tickView) {
 	m := g.m
 	it := m.sulfur.wanted

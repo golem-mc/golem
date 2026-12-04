@@ -669,6 +669,10 @@ func OnPosSupport(w BlockAt, x, y, z float64, sup Support) (int32, int32, int32,
 	if sup.Found {
 		state = w.BlockAt(sup.X, sup.Y, sup.Z)
 	}
+	return OnPosState(w, x, y, z, sup, state)
+}
+
+func OnPosState(w BlockAt, x, y, z float64, sup Support, state uint16) (int32, int32, int32, uint16) {
 	return onPosFrom(w, x, y, z, sup.X, sup.Y, sup.Z, state, sup.Found)
 }
 
@@ -759,15 +763,6 @@ func supportMoved(w BlockAt, x, y, z, halfWidth, dx, dz, fall float64, noBlocks 
 		}
 	}
 	return Support{cx, cy, cz, found}, state
-}
-
-func MovementBlockBelow(w BlockAt, x, y, z, halfWidth, dx, dz float64, onGround bool) uint16 {
-	var sup Support
-	var state uint16
-	if onGround {
-		sup, state = SupportMoved(w, x, y, z, halfWidth, dx, dz, false)
-	}
-	return BelowState(w, y, x, z, sup, state)
 }
 
 // FrostSlowAir reports whether the block the frost slow reads under a body

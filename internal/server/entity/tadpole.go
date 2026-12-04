@@ -60,12 +60,12 @@ func (m *Mob) ToggleAgeLock() bool {
 	return true
 }
 
-func tadpoleGoals(m *Mob) []Goal {
-	return []Goal{
-		&panicGoal{m: m, pace: 2, brain: true},
-		&temptGoal{m: m, priority: 2, cooldownTicks: &m.tadpole.temptationCooldown, sensedPlayer: &m.tadpole.tempting},
-		&swimmingIdleGoal{m: m, lookID: &m.tadpole.lookID},
-		&timedPlayerLookGoal{m: m, priority: 7, reach: 6, lookID: &m.tadpole.lookID},
+func tadpoleGoals(m *Mob) []goalEntry {
+	return []goalEntry{
+		{&panicGoal{m: m, pace: 2, brain: true}, priorityPanic, GoalMove, goalBrainTicks},
+		{&temptGoal{m: m, cooldownTicks: &m.tadpole.temptationCooldown, sensedPlayer: &m.tadpole.tempting}, 2, dynamicGoalFlags, goalAlternateTicks},
+		{&swimmingIdleGoal{m: m, lookID: &m.tadpole.lookID}, 4, GoalMove, goalEveryTick},
+		{&timedPlayerLookGoal{m: m, reach: 6, lookID: &m.tadpole.lookID}, 7, GoalLook, goalBrainTicks},
 	}
 }
 

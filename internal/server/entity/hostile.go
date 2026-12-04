@@ -51,7 +51,7 @@ const (
 // FloatGoal is registered only where vanilla's class does (the creeper and
 // spider at 1); the zombie and skeleton have none, so they walk a pond's
 // bottom rather than paddle.
-func hostileGoals(m *Mob) []Goal {
+func hostileGoals(m *Mob) []goalEntry {
 	if m.Type == TypeEnderman {
 		return endermanGoals(m)
 	}
@@ -59,48 +59,48 @@ func hostileGoals(m *Mob) []Goal {
 		// Creeper.registerGoals: FloatGoal 1, NearestAttackableTargetGoal 1,
 		// HurtByTargetGoal 2, SwellGoal 2, AvoidEntityGoal 3, MeleeAttackGoal 4,
 		// stroll 5, looks 6.
-		return []Goal{
+		return []goalEntry{
 			newFloatGoal(m),
-			&nearestTargetGoal{m: m, priority: 1},
-			&hurtByGoal{m: m, priority: 2},
-			&swellGoal{m: m},
-			newCreeperAvoidGoal(m, 3),
-			&meleeAttackGoal{m: m, priority: 4},
-			&randomStroll{m: m, priority: 5},
-			&lookAtPlayer{m: m, priority: 6},
-			&randomLookAround{m: m, priority: 6},
+			{&nearestTargetGoal{m: m}, 1, GoalTarget, goalAlternateTicks},
+			{&hurtByGoal{m: m}, 2, GoalTarget, goalAlternateTicks},
+			{&swellGoal{m: m}, 2, GoalMove, goalEveryTick},
+			{newCreeperAvoidGoal(m), 3, GoalMove, goalAlternateTicks},
+			{&meleeAttackGoal{m: m}, 4, GoalMove | GoalLook, goalEveryTick},
+			{&randomStroll{m: m}, 5, GoalMove, goalAlternateTicks},
+			{&lookAtPlayer{m: m}, 6, GoalLook, goalBrainTicks},
+			{&randomLookAround{m: m}, 6, GoalMove | GoalLook, goalEveryTick},
 		}
 	}
 	if m.is(TypeSpider) {
 		// Spider.registerGoals: FloatGoal 1, HurtByTargetGoal 1,
 		// Spider$SpiderTargetGoal 2, LeapAtTargetGoal 3,
 		// Spider$SpiderAttackGoal 4, stroll 5, looks 6.
-		return []Goal{
+		return []goalEntry{
 			newFloatGoal(m),
-			&hurtByGoal{m: m, priority: 1},
-			&spiderTargetGoal{nearestTargetGoal{m: m, priority: 2}},
-			&avoidGoal{m: m, priority: 2, active: func() bool { return true }, maxDist: 6, walk: 1, sprint: 1.2, mobs: []MobType{TypeArmadillo}, mobOK: func(o *Mob) bool { return !o.ArmadilloScared() }},
-			&spiderGolemTargetGoal{mobTargetGoal{m: m, priority: 3, victim: TypeIronGolem}},
-			&leapAtTargetGoal{m: m, priority: 3},
-			&spiderAttackGoal{meleeAttackGoal{m: m, priority: 4, climb: true, followUnseen: true}},
-			&randomStroll{m: m, priority: 5},
-			&lookAtPlayer{m: m, priority: 6},
-			&randomLookAround{m: m, priority: 6},
+			{&hurtByGoal{m: m}, 1, GoalTarget, goalAlternateTicks},
+			{&spiderTargetGoal{nearestTargetGoal{m: m}}, 2, GoalTarget, goalAlternateTicks},
+			{&avoidGoal{m: m, active: func() bool { return true }, maxDist: 6, walk: 1, sprint: 1.2, mobs: []MobType{TypeArmadillo}, mobOK: func(o *Mob) bool { return !o.ArmadilloScared() }}, 2, GoalMove, goalAlternateTicks},
+			{&spiderGolemTargetGoal{mobTargetGoal{m: m, victim: TypeIronGolem}}, 3, GoalTarget, goalAlternateTicks},
+			{&leapAtTargetGoal{m: m}, 3, GoalJump | GoalMove, goalAlternateTicks},
+			{&spiderAttackGoal{meleeAttackGoal{m: m, climb: true, followUnseen: true}}, 4, GoalMove | GoalLook, goalEveryTick},
+			{&randomStroll{m: m}, 5, GoalMove, goalAlternateTicks},
+			{&lookAtPlayer{m: m}, 6, GoalLook, goalBrainTicks},
+			{&randomLookAround{m: m}, 6, GoalMove | GoalLook, goalEveryTick},
 		}
 	}
 	if m.Type == TypeSilverfish {
 		return silverfishGoals(m)
 	}
 	if m.Type == TypeEndermite {
-		return []Goal{
+		return []goalEntry{
 			newFloatGoal(m),
-			&climbPowderSnowGoal{m: m},
-			&hurtByGoal{m: m, priority: 1, alertOthers: true},
-			&nearestTargetGoal{m: m, priority: 2},
-			&meleeAttackGoal{m: m, priority: 2},
-			&randomStroll{m: m, priority: 3},
-			&lookAtPlayer{m: m, priority: 7},
-			&randomLookAround{m: m, priority: 8},
+			{&climbPowderSnowGoal{m: m}, priorityFloat, GoalJump, goalEveryTick},
+			{&hurtByGoal{m: m, alertOthers: true}, 1, GoalTarget, goalAlternateTicks},
+			{&nearestTargetGoal{m: m}, 2, GoalTarget, goalAlternateTicks},
+			{&meleeAttackGoal{m: m}, 2, GoalMove | GoalLook, goalEveryTick},
+			{&randomStroll{m: m}, 3, GoalMove, goalAlternateTicks},
+			{&lookAtPlayer{m: m}, 7, GoalLook, goalBrainTicks},
+			{&randomLookAround{m: m}, 8, GoalMove | GoalLook, goalEveryTick},
 		}
 	}
 	if m.Type == TypeWitch {
@@ -122,26 +122,26 @@ func hostileGoals(m *Mob) []Goal {
 		// weapon on every equipment change; here both are registered and each
 		// refuses to run, or stops, while the hand holds the other's weapon.
 		// vanilla: AbstractSkeleton.reassessWeaponGoal
-		goals := []Goal{
-			&hurtByGoal{m: m, priority: priorityHurtBy},
-			&nearestTargetGoal{m: m, priority: priorityNearest},
-			&restrictSunGoal{m: m},
-			&fleeSunGoal{m: m},
-			&avoidGoal{m: m, priority: 3, active: func() bool { return true }, maxDist: 6,
-				walk: 1.0, sprint: 1.2, mobs: []MobType{TypeWolf}},
-			&mobTargetGoal{m: m, priority: priorityGolemTarget, victim: TypeIronGolem},
-			&mobTargetGoal{m: m, priority: priorityGolemTarget, kinds: babyTurtleKinds, matches: isBabyTurtleAshore},
-			&rangedAttackGoal{m: m, priority: priorityRanged},
-			&meleeAttackGoal{m: m, priority: priorityRanged, pace: skeletonMeleePace, refuse: m.holdsBow},
-			&randomStroll{m: m, priority: skeletonStroll},
-			&lookAtPlayer{m: m, priority: skeletonLookAt},
-			&randomLookAround{m: m, priority: skeletonLookAround},
+		goals := []goalEntry{
+			{&hurtByGoal{m: m}, priorityHurtBy, GoalTarget, goalAlternateTicks},
+			{&nearestTargetGoal{m: m}, priorityNearest, GoalTarget, goalAlternateTicks},
+			{&restrictSunGoal{m: m}, priorityRestrictSun, 0, goalAlternateTicks},
+			{&fleeSunGoal{m: m}, priorityFleeSun, GoalMove, goalAlternateTicks},
+			{&avoidGoal{m: m, active: func() bool { return true }, maxDist: 6,
+				walk: 1.0, sprint: 1.2, mobs: []MobType{TypeWolf}}, 3, GoalMove, goalAlternateTicks},
+			{&mobTargetGoal{m: m, victim: TypeIronGolem}, priorityGolemTarget, GoalTarget, goalAlternateTicks},
+			{&mobTargetGoal{m: m, kinds: babyTurtleKinds, matches: isBabyTurtleAshore}, priorityGolemTarget, GoalTarget, goalAlternateTicks},
+			{&rangedAttackGoal{m: m}, priorityRanged, GoalMove | GoalLook, goalEveryTick},
+			{&meleeAttackGoal{m: m, pace: skeletonMeleePace, refuse: m.holdsBow}, priorityRanged, GoalMove | GoalLook, goalEveryTick},
+			{&randomStroll{m: m}, skeletonStroll, GoalMove, goalAlternateTicks},
+			{&lookAtPlayer{m: m}, skeletonLookAt, GoalLook, goalBrainTicks},
+			{&randomLookAround{m: m}, skeletonLookAround, GoalMove | GoalLook, goalEveryTick},
 		}
 		if m.Type == TypeWitherSkeleton {
 			// vanilla: WitherSkeleton.registerGoals; slotted before the priority-4 attack
-			piglins := &mobTargetGoal{m: m, priority: priorityGolemTarget, kinds: piglinKinds}
-			i := slices.IndexFunc(goals, func(g Goal) bool { return g.Priority() > priorityGolemTarget })
-			goals = slices.Insert(goals, i, Goal(piglins))
+			piglins := &mobTargetGoal{m: m, kinds: piglinKinds}
+			i := slices.IndexFunc(goals, func(g goalEntry) bool { return g.rank() > priorityGolemTarget })
+			goals = slices.Insert(goals, i, goalEntry{piglins, priorityGolemTarget, GoalTarget, goalAlternateTicks})
 		}
 		return goals
 	}
@@ -156,24 +156,24 @@ func hostileGoals(m *Mob) []Goal {
 	// NearestAttackableTargetGoal(Player) 2, SpearUseGoal 2, ZombieAttackGoal 3,
 	// MoveThroughVillageGoal 6, stroll 7, looks 8. The alert sends zombies in follow range, except zombified
 	// piglins, after the attacker.
-	return withZombieTargets(m, []Goal{
-		newZombieBreakDoorGoal(m),
-		&spearUseGoal{m: m},
-		&hurtByGoal{m: m, priority: priorityHurtBy, alertOthers: true},
-		&nearestTargetGoal{m: m, priority: priorityNearest},
-		&meleeAttackGoal{m: m, priority: priorityMelee},
-		&moveThroughVillage{m: m},
-		newZombieAttackTurtleEggGoal(m),
-		&randomStroll{m: m, priority: hostileStroll},
-		&lookAtPlayer{m: m, priority: hostileLookAt},
-		&randomLookAround{m: m, priority: hostileLookAround},
+	return withZombieTargets(m, []goalEntry{
+		{newZombieBreakDoorGoal(m), 1, 0, goalEveryTick},
+		{&spearUseGoal{m: m}, priorityZombieSpear, GoalMove | GoalLook, goalEveryTick},
+		{&hurtByGoal{m: m, alertOthers: true}, priorityHurtBy, GoalTarget, goalAlternateTicks},
+		{&nearestTargetGoal{m: m}, priorityNearest, GoalTarget, goalAlternateTicks},
+		{&meleeAttackGoal{m: m}, priorityMelee, GoalMove | GoalLook, goalEveryTick},
+		{&moveThroughVillage{m: m}, moveVillagePriority, GoalMove, goalAlternateTicks},
+		{newZombieAttackTurtleEggGoal(m), 4, GoalMove | GoalJump, goalEveryTick},
+		{&randomStroll{m: m}, hostileStroll, GoalMove, goalAlternateTicks},
+		{&lookAtPlayer{m: m}, hostileLookAt, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, hostileLookAround, GoalMove | GoalLook, goalEveryTick},
 	})
 }
 
 // withZombieTargets adds the zombie's mob targets to goals in priority order.
-func withZombieTargets(m *Mob, goals []Goal, extra ...Goal) []Goal {
+func withZombieTargets(m *Mob, goals []goalEntry, extra ...goalEntry) []goalEntry {
 	goals = append(append(goals, extra...), zombieMobTargets(m)...)
-	slices.SortStableFunc(goals, func(a, b Goal) int { return cmp.Compare(a.Priority(), b.Priority()) })
+	slices.SortStableFunc(goals, func(a, b goalEntry) int { return cmp.Compare(a.rank(), b.rank()) })
 	return goals
 }
 
@@ -188,11 +188,11 @@ func isPrey(k MobType) bool {
 
 // zombieMobTargets is Zombie.addBehaviourGoals' mob targets: villagers and
 // wandering traders unsighted and iron golems at 3, baby turtles ashore at 5.
-func zombieMobTargets(m *Mob) []Goal {
-	return []Goal{
-		&mobTargetGoal{m: m, priority: 3, fromPrey: true, unsighted: true, kinds: abstractVillagerKinds},
-		&mobTargetGoal{m: m, priority: 3, fromPrey: true, kinds: ironGolemKinds},
-		&mobTargetGoal{m: m, priority: 5, fromPrey: true, kinds: babyTurtleKinds, matches: isBabyTurtleAshore},
+func zombieMobTargets(m *Mob) []goalEntry {
+	return []goalEntry{
+		{&mobTargetGoal{m: m, fromPrey: true, unsighted: true, kinds: abstractVillagerKinds}, 3, GoalTarget, goalAlternateTicks},
+		{&mobTargetGoal{m: m, fromPrey: true, kinds: ironGolemKinds}, 3, GoalTarget, goalAlternateTicks},
+		{&mobTargetGoal{m: m, fromPrey: true, kinds: babyTurtleKinds, matches: isBabyTurtleAshore}, 5, GoalTarget, goalAlternateTicks},
 	}
 }
 
@@ -263,8 +263,6 @@ func (o *Mob) asTarget() Player {
 // target.
 type nearestTargetGoal struct {
 	m *Mob
-	// priority is the goal's own vanilla registration.
-	priority int
 	// unseen counts the selections the target has been out of sight, TargetGoal's
 	// memory before it lets a hidden target go.
 	unseen int
@@ -287,9 +285,6 @@ type nearestTargetGoal struct {
 	// vanilla: TargetGoal.setUnseenMemoryTicks
 	memory int
 }
-
-func (g *nearestTargetGoal) Priority() int    { return g.priority }
-func (g *nearestTargetGoal) Flags() GoalFlags { return GoalTarget }
 
 func (g *nearestTargetGoal) CanStart(t *tickView) bool {
 	interval := nearestScanInterval
@@ -338,9 +333,6 @@ func (g *nearestTargetGoal) Stop(*tickView) {
 	g.m.SetMetadataTargetID(0)
 }
 
-// RequiresEveryTick is false: revalidation waits for selections.
-func (g *nearestTargetGoal) RequiresEveryTick() bool { return false }
-
 // alliedTo reports whether the target shares the mob's scoreboard team.
 // vanilla: TargetGoal.canContinueToUse, TargetingConditions.test
 func (m *Mob) alliedTo(p *Player) bool { return m.Team != "" && m.Team == p.Team }
@@ -362,8 +354,6 @@ const unseenMemoryTicks = 60
 // for it.
 type hurtByGoal struct {
 	m *Mob
-	// priority is the goal's own vanilla registration.
-	priority int
 	// alertOthers is HurtByTargetGoal.setAlertOthers: on taking the grudge,
 	// targetless mobs of this kind in follow range are sent after the attacker
 	// too.
@@ -387,9 +377,6 @@ type hurtByGoal struct {
 	// vanilla: PiglinAi.wasHurtBy, HoglinAi.wasHurtBy, Zoglin.hurtServer
 	brain bool
 }
-
-func (g *hurtByGoal) Priority() int    { return g.priority }
-func (g *hurtByGoal) Flags() GoalFlags { return GoalTarget }
 
 // CanStart takes the grudge when the attacker is still huntable
 // (HurtByTargetGoal applies the nearest scan's targeting conditions to
@@ -524,9 +511,6 @@ func (g *hurtByGoal) Tick(*tickView) {}
 // Stop drops the target with the grudge, or the nearest scan would never
 // name another.
 func (g *hurtByGoal) Stop(*tickView) { g.m.SetMetadataTargetID(0) }
-
-// RequiresEveryTick is false: the grudge waits for selections.
-func (g *hurtByGoal) RequiresEveryTick() bool { return false }
 
 // nearestHuntable is NearestAttackableTargetGoal.findTarget: of the players
 // the targeting conditions accept (huntable, within the visibility range feet
@@ -730,8 +714,6 @@ func (m *Mob) seesPoint(w World, x, y, z float64) bool {
 // interval away.
 type meleeAttackGoal struct {
 	m *Mob
-	// priority is the goal's own vanilla registration.
-	priority int
 	// climb marks WallClimberNavigation (the spider), whose walk falls back to a
 	// straight drive when no path is found.
 	climb bool
@@ -793,9 +775,6 @@ func (g *meleeAttackGoal) speed() float64 {
 // raiseArmsAfter is ZombieAttackGoal.tick's five hunting ticks before the
 // arms may rise.
 const raiseArmsAfter = 5
-
-func (g *meleeAttackGoal) Priority() int    { return g.priority }
-func (g *meleeAttackGoal) Flags() GoalFlags { return GoalMove | GoalLook }
 
 func (g *meleeAttackGoal) CanStart(t *tickView) bool {
 	if g.refuse != nil && g.refuse() {
@@ -949,10 +928,6 @@ func (g *meleeAttackGoal) Stop(*tickView) {
 	g.m.SetMetadataStanding(false)
 	g.m.stopSeeking()
 }
-
-// RequiresEveryTick is MeleeAttackGoal's override: the cooldown and arm
-// count are per tick.
-func (g *meleeAttackGoal) RequiresEveryTick() bool { return true }
 
 // attackInterval is resetAttackCooldown's adjustedTickDelay(20).
 const attackInterval = 20

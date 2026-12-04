@@ -130,7 +130,6 @@ func spitBoxSolidOrWet(w World, t *Thrown) bool {
 // interval ticks.
 type rangedGoal struct {
 	m        *Mob
-	priority int // zero means priorityPanic
 	speed    float64
 	interval int
 	radius   float64
@@ -142,16 +141,8 @@ type rangedGoal struct {
 
 // newSpitGoal is the llama's RangedAttackGoal(1.25, 40, 20) at priority 3.
 func newSpitGoal(m *Mob) *rangedGoal {
-	return &rangedGoal{m: m, priority: 3, speed: llamaSpitSpeed, interval: llamaSpitInterval, radius: llamaSpitRadius, fire: m.spit}
+	return &rangedGoal{m: m, speed: llamaSpitSpeed, interval: llamaSpitInterval, radius: llamaSpitRadius, fire: m.spit}
 }
-
-func (g *rangedGoal) Priority() int {
-	if g.priority != 0 {
-		return g.priority
-	}
-	return priorityPanic
-}
-func (g *rangedGoal) Flags() GoalFlags { return GoalMove | GoalLook }
 
 func (g *rangedGoal) CanStart(t *tickView) bool { return g.m.targetIn(t) != nil }
 
@@ -165,8 +156,6 @@ func (g *rangedGoal) Stop(*tickView) {
 	g.seeTime = 0
 	g.attackTime = -1
 }
-
-func (g *rangedGoal) RequiresEveryTick() bool { return true }
 
 func (g *rangedGoal) Tick(t *tickView) {
 	m := g.m

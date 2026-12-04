@@ -344,10 +344,6 @@ func (m *Mob) createSwimPath(w World, x, y, z float64, reach int32) (path []Wayp
 	return m.tickPaths.findSwimPath(w, ew, eh, o.swimStart(), end, reach, rng, int(math.Floor(rng*swimVisitedPerRange)), o.Type == TypeDolphin), end, true
 }
 
-func (m *Mob) SwimTo(w World, x, y, z, speedFactor float64) bool {
-	return m.swimTo(w, x, y, z, speedFactor)
-}
-
 func (m *Mob) swimTo(w World, x, y, z, speedFactor float64) bool {
 	o := m.navOf()
 	if len(o.nav.path) > 0 && o.nav.end == cellAt(x, y, z) {
@@ -419,8 +415,6 @@ type swimStrollGoal struct {
 	interval int
 }
 
-func (g *swimStrollGoal) Priority() int    { return 4 }
-func (g *swimStrollGoal) Flags() GoalFlags { return GoalMove }
 func (g *swimStrollGoal) CanStart(t *tickView) bool {
 	m := g.m
 	if !m.InWater() || len(m.nav.path) > 0 || m.Rand.Intn(g.interval) != 0 {
@@ -438,4 +432,3 @@ func (g *swimStrollGoal) Start(*tickView)               {}
 func (g *swimStrollGoal) ShouldContinue(*tickView) bool { return len(g.m.nav.path) > 0 }
 func (g *swimStrollGoal) Tick(*tickView)                {}
 func (g *swimStrollGoal) Stop(*tickView)                {}
-func (g *swimStrollGoal) RequiresEveryTick() bool       { return true }

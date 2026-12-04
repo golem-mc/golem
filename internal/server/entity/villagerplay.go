@@ -61,10 +61,6 @@ type showTradesGoal struct {
 	left     int
 }
 
-func (g *showTradesGoal) Priority() int           { return priorityPoiStrol }
-func (g *showTradesGoal) Flags() GoalFlags        { return GoalLook }
-func (g *showTradesGoal) RequiresEveryTick() bool { return true }
-
 func (g *showTradesGoal) target(t *tickView) *Player {
 	for i := range t.players {
 		if p := &t.players[i]; p.EntityID == g.player {
@@ -181,10 +177,6 @@ type jumpOnBedGoal struct {
 	walkLeft, jumps, wait int
 }
 
-func (g *jumpOnBedGoal) Priority() int           { return priorityPoiStrol }
-func (g *jumpOnBedGoal) Flags() GoalFlags        { return GoalMove | GoalJump }
-func (g *jumpOnBedGoal) RequiresEveryTick() bool { return true }
-
 func (g *jumpOnBedGoal) onOrOver(t *tickView) bool {
 	c := g.m.cell()
 	return g.m.Village.IsBed(c.X, c.Y, c.Z) || g.m.Village.IsBed(c.X, c.Y-1, c.Z)
@@ -244,10 +236,6 @@ type homeSearchGoal struct {
 	search bedSearch
 	target Waypoint
 }
-
-func (g *homeSearchGoal) Priority() int           { return priorityPoiStrol }
-func (g *homeSearchGoal) Flags() GoalFlags        { return GoalMove }
-func (g *homeSearchGoal) RequiresEveryTick() bool { return false }
 
 func (g *homeSearchGoal) CanStart(t *tickView) bool {
 	m := g.m

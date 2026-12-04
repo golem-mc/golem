@@ -135,41 +135,41 @@ func isPiglinRepellent(state uint16) bool {
 // hoglinGoals is HoglinAi's idle and fight activities: grudge, repellent
 // flight, player hunt, melee, piglin avoidance, courtship, slow stroll and
 // glances.
-func hoglinGoals(m *Mob) []Goal {
-	look := &lookAtPlayer{m: m, priority: hostileLookAt}
-	return []Goal{
-		&hoglinRetreatGoal{m: m},
+func hoglinGoals(m *Mob) []goalEntry {
+	look := &lookAtPlayer{m: m}
+	return []goalEntry{
+		{&hoglinRetreatGoal{m: m}, 0, GoalMove | GoalTarget, goalAlternateTicks},
 		// A retreating hoglin does not answer a piglin's blow.
 		// vanilla: HoglinAi.maybeRetaliate
-		&hoglinHurtGoal{grudgeGoal{m: m, priority: 1, brain: true, ignore: func(t MobType) bool {
+		{&hoglinHurtGoal{grudgeGoal{m: m, brain: true, ignore: func(t MobType) bool {
 			return t == TypeHoglin || t == TypePiglin && m.hoglin.retreat > 0
-		}}},
-		&hoglinRepelGoal{m: m, priority: 2, pace: meleePace,
-			source: func() (Waypoint, bool) { return m.hoglin.repellent, m.hoglin.seen }},
-		&hoglinTargetGoal{m: m, priority: 2, interval: hoglinSensorInterval,
-			refuse: func() bool { return m.hoglin.pacified > 0 || m.IsInLove() }},
-		&meleeAttackGoal{m: m, priority: 3, brain: true},
-		&hoglinAvoidPiglinGoal{m: m},
-		&breedGoal{m: m, priority: 4},
-		&gatedGoal{Goal: &followParentGoal{m: m, ranged: &followRange{min: 5, max: 16, scan: 16}},
-			controls: GoalMove, enabled: func() bool { return m.TargetID == 0 && m.hoglin.retreat == 0 }},
-		newBrainIdle(m, hostileStroll, hoglinStrollPace, look.player),
-		look,
-		&randomLookAround{m: m, priority: hostileLookAround},
+		}}}, 1, GoalTarget, goalAlternateTicks},
+		{&hoglinRepelGoal{m: m, pace: meleePace,
+			source: func() (Waypoint, bool) { return m.hoglin.repellent, m.hoglin.seen }}, 2, GoalMove, goalAlternateTicks},
+		{&hoglinTargetGoal{m: m, interval: hoglinSensorInterval,
+			refuse: func() bool { return m.hoglin.pacified > 0 || m.IsInLove() }}, 2, GoalTarget, goalAlternateTicks},
+		{&meleeAttackGoal{m: m, brain: true}, 3, GoalMove | GoalLook, goalEveryTick},
+		{&hoglinAvoidPiglinGoal{m: m}, 3, GoalMove, goalAlternateTicks},
+		{&breedGoal{m: m}, 4, GoalMove | GoalLook, goalAlternateTicks},
+		{&gatedGoal{Goal: &followParentGoal{m: m, ranged: &followRange{min: 5, max: 16, scan: 16}},
+			controls: GoalMove, enabled: func() bool { return m.TargetID == 0 && m.hoglin.retreat == 0 }}, priorityFollowParent, dynamicGoalFlags, goalAlternateTicks},
+		{newBrainIdle(m, hoglinStrollPace, look.player), hostileStroll, dynamicGoalFlags, goalEveryTick},
+		{look, hostileLookAt, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, hostileLookAround, GoalMove | GoalLook, goalEveryTick},
 	}
 }
 
 // zoglinGoals is Zoglin's idle and fight activities: grudge, a hunt of the
 // nearest living non-zoglin, non-creeper, melee, stroll and glances.
-func zoglinGoals(m *Mob) []Goal {
-	look := &lookAtPlayer{m: m, priority: hostileLookAt}
-	return []Goal{
-		&grudgeGoal{m: m, priority: 1, brain: true},
-		&zoglinTargetGoal{m: m, priority: 2},
-		&meleeAttackGoal{m: m, priority: 3, brain: true},
-		newBrainIdle(m, hostileStroll, hoglinStrollPace, look.player),
-		look,
-		&randomLookAround{m: m, priority: hostileLookAround},
+func zoglinGoals(m *Mob) []goalEntry {
+	look := &lookAtPlayer{m: m}
+	return []goalEntry{
+		{&grudgeGoal{m: m, brain: true}, 1, GoalTarget, goalAlternateTicks},
+		{&zoglinTargetGoal{m: m}, 2, GoalTarget, goalAlternateTicks},
+		{&meleeAttackGoal{m: m, brain: true}, 3, GoalMove | GoalLook, goalEveryTick},
+		{newBrainIdle(m, hoglinStrollPace, look.player), hostileStroll, dynamicGoalFlags, goalEveryTick},
+		{look, hostileLookAt, GoalLook, goalBrainTicks},
+		{&randomLookAround{m: m}, hostileLookAround, GoalMove | GoalLook, goalEveryTick},
 	}
 }
 
@@ -296,11 +296,8 @@ func (m *Mob) hoglinAvoid(t *tickView, from int32) {
 // vanilla: HoglinAi.initRetreatActivity, wantsToStopFleeing
 type hoglinRetreatGoal struct{ m *Mob }
 
-func (g *hoglinRetreatGoal) Priority() int           { return 0 }
-func (g *hoglinRetreatGoal) Flags() GoalFlags        { return GoalMove | GoalTarget }
-func (g *hoglinRetreatGoal) RequiresEveryTick() bool { return false }
-func (g *hoglinRetreatGoal) Tick(t *tickView)        { g.flee(t) }
-func (g *hoglinRetreatGoal) Start(t *tickView)       { g.flee(t) }
+func (g *hoglinRetreatGoal) Tick(t *tickView)  { g.flee(t) }
+func (g *hoglinRetreatGoal) Start(t *tickView) { g.flee(t) }
 
 func (g *hoglinRetreatGoal) CanStart(t *tickView) bool { return g.ShouldContinue(t) }
 
@@ -337,12 +334,9 @@ type hoglinAvoidPiglinGoal struct{ m *Mob }
 // (Vec3.closerThan is strict, nearestSeen's bound inclusive).
 var hoglinPiglinNear = math.Nextafter(hoglinPiglinReach*hoglinPiglinReach, 0)
 
-func (g *hoglinAvoidPiglinGoal) Priority() int           { return 3 }
-func (g *hoglinAvoidPiglinGoal) Flags() GoalFlags        { return GoalMove }
-func (g *hoglinAvoidPiglinGoal) RequiresEveryTick() bool { return false }
-func (g *hoglinAvoidPiglinGoal) Start(*tickView)         {}
-func (g *hoglinAvoidPiglinGoal) Tick(*tickView)          {}
-func (g *hoglinAvoidPiglinGoal) Stop(*tickView)          { g.m.stopSeeking() }
+func (g *hoglinAvoidPiglinGoal) Start(*tickView) {}
+func (g *hoglinAvoidPiglinGoal) Tick(*tickView)  {}
+func (g *hoglinAvoidPiglinGoal) Stop(*tickView)  { g.m.stopSeeking() }
 
 // ShouldContinue gives way to an attack target at once (HoglinAi.java:93).
 func (g *hoglinAvoidPiglinGoal) ShouldContinue(*tickView) bool {
@@ -397,12 +391,8 @@ func (g *hoglinTargetGoal) ShouldContinue(t *tickView) bool {
 // that is no zoglin or creeper.
 // vanilla: Zoglin.findNearestValidAttackTarget
 type zoglinTargetGoal struct {
-	m        *Mob
-	priority int
+	m *Mob
 }
-
-func (g *zoglinTargetGoal) Priority() int    { return g.priority }
-func (g *zoglinTargetGoal) Flags() GoalFlags { return GoalTarget }
 
 func (g *zoglinTargetGoal) CanStart(t *tickView) bool {
 	m := g.m
@@ -440,11 +430,6 @@ func (g *zoglinTargetGoal) ShouldContinue(t *tickView) bool { return g.m.targetI
 
 func (g *zoglinTargetGoal) Tick(*tickView)               {}
 func (g *zoglinTargetGoal) Stop(*tickView)               { g.m.SetMetadataTargetID(0) }
-func (g *zoglinTargetGoal) RequiresEveryTick() bool      { return false }
-func (g *hoglinTargetGoal) RequiresEveryTick() bool      { return false }
-func (g *hoglinRepelGoal) RequiresEveryTick() bool       { return false }
-func (g *hoglinRepelGoal) Priority() int                 { return g.priority }
-func (g *hoglinRepelGoal) Flags() GoalFlags              { return GoalMove }
 func (g *hoglinRepelGoal) Start(*tickView)               {}
 func (g *hoglinRepelGoal) Stop(*tickView)                { g.m.stopSeeking() }
 func (g *hoglinRepelGoal) Tick(*tickView)                {}
@@ -454,9 +439,8 @@ func (g *hoglinRepelGoal) ShouldContinue(*tickView) bool { return len(g.m.navOf(
 // within eight blocks of a repellent the mob walks away from it. The piglin
 // shares it.
 type hoglinRepelGoal struct {
-	m        *Mob
-	priority int
-	pace     float64
+	m    *Mob
+	pace float64
 	// source is the remembered repellent and whether one is set.
 	source func() (Waypoint, bool)
 	// idle makes the goal wait for a mob with no target, activity or walk

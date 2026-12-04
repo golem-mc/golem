@@ -10,8 +10,8 @@ type piglinCrossbowGoal struct {
 	crossbowAttackGoal
 }
 
-func newPiglinCrossbowGoal(m *Mob, priority int) *piglinCrossbowGoal {
-	return &piglinCrossbowGoal{crossbowAttackGoal{m: m, priority: priority}}
+func newPiglinCrossbowGoal(m *Mob) *piglinCrossbowGoal {
+	return &piglinCrossbowGoal{crossbowAttackGoal{m: m}}
 }
 
 func (g *piglinCrossbowGoal) CanStart(t *tickView) bool {

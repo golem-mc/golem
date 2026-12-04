@@ -88,9 +88,6 @@ type villagerLookGoal struct {
 	waiting bool
 }
 
-func (g *villagerLookGoal) Priority() int           { return priorityLookAt }
-func (g *villagerLookGoal) Flags() GoalFlags        { return 0 }
-func (g *villagerLookGoal) RequiresEveryTick() bool { return true }
 func (g *villagerLookGoal) CanStart(t *tickView) bool {
 	if g.m.Sleeping || g.m.Trading {
 		return false
@@ -175,9 +172,6 @@ func (g *villagerLookGoal) Stop(*tickView) { g.m.vb.look = villagerLookTarget{} 
 
 type villagerLookSink struct{ m *Mob }
 
-func (g *villagerLookSink) Priority() int           { return priorityLookAt }
-func (g *villagerLookSink) Flags() GoalFlags        { return GoalLook }
-func (g *villagerLookSink) RequiresEveryTick() bool { return true }
 func (g *villagerLookSink) CanStart(*tickView) bool {
 	return !g.m.Sleeping && !g.m.Trading && g.m.vb.look != (villagerLookTarget{})
 }
@@ -193,9 +187,6 @@ type lookWalkGoal struct {
 	left        int
 }
 
-func (g *lookWalkGoal) Priority() int           { return priorityPoiStrol }
-func (g *lookWalkGoal) Flags() GoalFlags        { return GoalMove }
-func (g *lookWalkGoal) RequiresEveryTick() bool { return true }
 func (g *lookWalkGoal) CanStart(t *tickView) bool {
 	if g.m.vb.activity != actIdle || g.m.Sleeping || g.m.Trading || len(g.m.navOf().nav.path) != 0 || g.m.Rand.Intn(8) != 0 {
 		return false

@@ -126,26 +126,26 @@ func (m *Mob) Sting() {
 
 // beeGoals is Bee.registerGoals, the part that is modelled, with the three
 // target goals among the others by priority.
-func beeGoals(m *Mob) []Goal {
-	return []Goal{
+func beeGoals(m *Mob) []goalEntry {
+	return []goalEntry{
 		newFloatGoal(m),
-		&beeAttackGoal{m: m},
-		&beeEnterHiveGoal{m: m},
+		{&beeAttackGoal{m: m}, 0, GoalMove | GoalLook, goalEveryTick},
+		{&beeEnterHiveGoal{m: m}, 1, 0, goalAlternateTicks},
 		// vanilla: BeeHurtByOtherGoal alerts the bees that see the attacker
-		&beeHurtByGoal{hurtByGoal{m: m, priority: priorityHurtBy, alertOthers: true, sight: true}},
-		&breedGoal{m: m, priority: beePriorityBreed},
-		&beeAngryTargetGoal{nearestTargetGoal{m: m, priority: priorityNearest, accept: func(t *tickView, p *Player) bool {
+		{&beeHurtByGoal{hurtByGoal{m: m, alertOthers: true, sight: true}}, priorityHurtBy, GoalTarget, goalAlternateTicks},
+		{&breedGoal{m: m}, beePriorityBreed, GoalMove | GoalLook, goalAlternateTicks},
+		{&beeAngryTargetGoal{nearestTargetGoal{m: m, accept: func(t *tickView, p *Player) bool {
 			return m.angryAt(t.w, p)
-		}}},
-		&temptGoal{m: m, priority: beePriorityTempt},
-		&resetAngerGoal{m: m, alertSame: true},
-		&beePollinateGoal{m: m},
-		&followParentGoal{m: m, priority: beePriorityFollowParent},
-		&beeLocateHiveGoal{m: m},
-		&beeGoToHiveGoal{m: m},
-		&beeGoToKnownFlowerGoal{m: m},
-		&beeGrowCropGoal{m: m},
-		&beeWanderGoal{m: m},
+		}}}, priorityNearest, GoalTarget, goalAlternateTicks},
+		{&temptGoal{m: m}, beePriorityTempt, dynamicGoalFlags, goalAlternateTicks},
+		{&resetAngerGoal{m: m, alertSame: true}, 4, 0, goalAlternateTicks},
+		{&beePollinateGoal{m: m}, 4, GoalMove, goalEveryTick},
+		{&followParentGoal{m: m}, beePriorityFollowParent, 0, goalAlternateTicks},
+		{&beeLocateHiveGoal{m: m}, 5, 0, goalAlternateTicks},
+		{&beeGoToHiveGoal{m: m}, 5, GoalMove, goalAlternateTicks},
+		{&beeGoToKnownFlowerGoal{m: m}, 6, GoalMove, goalAlternateTicks},
+		{&beeGrowCropGoal{m: m}, 7, 0, goalAlternateTicks},
+		{&beeWanderGoal{m: m}, 8, GoalMove, goalAlternateTicks},
 	}
 }
 
@@ -178,9 +178,6 @@ type beeAttackGoal struct {
 	ticksUntilAttack int
 	window           canUseWindow
 }
-
-func (g *beeAttackGoal) Priority() int    { return 0 }
-func (g *beeAttackGoal) Flags() GoalFlags { return GoalMove | GoalLook }
 
 func (g *beeAttackGoal) CanStart(t *tickView) bool {
 	// vanilla: MeleeAttackGoal.canUse runs first, so a refused check still
@@ -229,16 +226,11 @@ func (g *beeAttackGoal) Stop(*tickView) {
 	g.m.stopSeeking()
 }
 
-func (g *beeAttackGoal) RequiresEveryTick() bool { return true }
-
 // beeWanderGoal is BeeWanderGoal: one tick in ten once the flight is done, a
 // point in a half circle ahead. Vanilla's HoverRandomPos lifts it above the
 // ground; here any free air cell is taken.
 // vanilla: Bee.BeeWanderGoal
 type beeWanderGoal struct{ m *Mob }
-
-func (g *beeWanderGoal) Priority() int    { return 8 }
-func (g *beeWanderGoal) Flags() GoalFlags { return GoalMove }
 
 func (g *beeWanderGoal) CanStart(*tickView) bool {
 	return !g.m.flightOn() && g.m.Rand.Intn(10) == 0
@@ -264,7 +256,6 @@ func (g *beeWanderGoal) Start(t *tickView) {
 func (g *beeWanderGoal) ShouldContinue(*tickView) bool { return g.m.flightOn() }
 func (g *beeWanderGoal) Tick(*tickView)                {}
 func (g *beeWanderGoal) Stop(*tickView)                {}
-func (g *beeWanderGoal) RequiresEveryTick() bool       { return false }
 
 // beeStep is the part of Bee.aiStep and customServerAiStep that is modelled:
 // the roll, the drowning in water and the death that follows a sting.

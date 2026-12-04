@@ -114,11 +114,7 @@ func (s *Server) lookupProfileByName(name string) (player.Profile, bool) {
 	if len(name) > 16 || protocol.HasDisallowedNameChar(name) {
 		return player.Profile{}, false
 	}
-	base := s.profileLookupServer
-	if base == "" {
-		base = defaultProfileLookupServer
-	}
-	resp, err := (&http.Client{Timeout: 10 * time.Second}).Get(base + "/" + url.PathEscape(name))
+	resp, err := (&http.Client{Timeout: 10 * time.Second}).Get(defaultProfileLookupServer + "/" + url.PathEscape(name))
 	if err != nil {
 		return player.Profile{}, false
 	}

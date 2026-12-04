@@ -33,10 +33,7 @@ type dolphinTreasureGoal struct {
 	stuck bool
 }
 
-func (g *dolphinTreasureGoal) Priority() int           { return 1 }
-func (g *dolphinTreasureGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *dolphinTreasureGoal) Uninterruptible() bool   { return true }
-func (g *dolphinTreasureGoal) RequiresEveryTick() bool { return false }
+func (g *dolphinTreasureGoal) Uninterruptible() bool { return true }
 func (g *dolphinTreasureGoal) CanStart(*tickView) bool {
 	return g.m.dolphin.gotFish && g.m.AirSupply >= 100 && g.m.dolphin.treasureReady
 }
@@ -105,9 +102,6 @@ type dolphinSwimWithPlayerGoal struct {
 	player int32
 }
 
-func (g *dolphinSwimWithPlayerGoal) Priority() int           { return 2 }
-func (g *dolphinSwimWithPlayerGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *dolphinSwimWithPlayerGoal) RequiresEveryTick() bool { return false }
 func (g *dolphinSwimWithPlayerGoal) CanStart(t *tickView) bool {
 	nearest := g.m.nearestPlayerWithin(t, 10, false)
 	if nearest == nil || !nearest.Swimming || g.m.TargetID == nearest.EntityID {
