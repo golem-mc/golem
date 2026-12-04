@@ -648,6 +648,7 @@ func (c *client) projectileTarget(pos player.Position, unhittable bool) entity.A
 	return entity.SizedPlayerTarget(c.player.EntityID, pos.X, pos.Y, pos.Z, d.Width, d.Height, d.EyeHeight, unhittable)
 }
 
+// Pose fitting checks blocks only. Vanilla also checks entity collisions.
 func (c *client) poseFits(pose rules.Pose) bool {
 	dims := c.dims(pose)
 	pos := c.player.Position()

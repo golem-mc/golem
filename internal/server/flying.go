@@ -9,6 +9,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
+// The floating check omits vanilla's verticalCollisionBelow term.
 func (c *client) noteFloating(was, pos player.Position) {
 	mode := c.player.GameMode()
 	dims := c.dims(c.player.Appearance().Pose)

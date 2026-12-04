@@ -315,6 +315,7 @@ func (s *Server) creakingHurtHeart(call creakingHurtCall) {
 	}
 }
 
+// Creaking trails reach 32 blocks here and 512 in vanilla.
 func (s *Server) creakingTrail(w *world.World, be *world.BlockEntity, body creakingBody, found bool, emitter int32, target [3]float64) {
 	if emitter > rules.CreakingTrailStream {
 		s.creakingParticles(w, be, body, 1, true)

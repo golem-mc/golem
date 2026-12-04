@@ -861,7 +861,7 @@ func (s *Server) blastBlocks(b blast, destroyed rules.BlastBlocks) {
 	w := b.w
 	var removed []world.BlockChange
 	if b.interaction.RemovesBlocks() {
-		// Sort crater cells instead of using vanilla's hash-set iteration order.
+		// Batch sorted crater removals. Vanilla shuffles and removes each block separately.
 		dug := make([]world.BlockChange, 0, len(destroyed))
 		for _, pos := range destroyed {
 			dug = append(dug, world.BlockChange{X: pos[0], Y: pos[1], Z: pos[2], State: airBlockState})

@@ -1027,6 +1027,7 @@ func (s *Server) unpackBoatLoot(it *boatEntity, opener lootOpener) string {
 	if table == "" || it.cargo == nil {
 		return ""
 	}
+	// Keep unknown loot tables pending through saves. Vanilla clears them on unpack.
 	if !s.fillContainerLoot(it.w, rules.BlockOf(it.boat.X), rules.BlockOf(it.boat.Y), rules.BlockOf(it.boat.Z), table, it.lootSeed, it.cargo, opener) {
 		return ""
 	}

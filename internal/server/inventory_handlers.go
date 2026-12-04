@@ -14,6 +14,7 @@ func (c *client) handleCreativeSlot(r *protocol.Reader) error {
 	slot := int32(r.ReadI16())
 	stack, ok := r.ReadUntrustedSlot()
 	if err := r.Err(); err != nil {
+		// Excess nesting disconnects with the packet name. Vanilla's decoder overflows its stack.
 		if errors.Is(err, protocol.ErrSlotTooDeep) {
 			return c.decodeFailure("set_creative_mode_slot", err)
 		}

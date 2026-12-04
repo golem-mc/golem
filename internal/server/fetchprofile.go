@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
+// Profile lookup stays local. Vanilla can query the session service.
 func (ws worldScope) FetchProfileByName(name string) (player.Profile, bool) {
 	ws.srv.mu.RLock()
 	for _, c := range ws.srv.clients {

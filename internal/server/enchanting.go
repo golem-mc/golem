@@ -141,6 +141,7 @@ func (c *client) handleContainerButtonClick(r *protocol.Reader) error {
 	if err := c.updateEnchantOffers(view); err != nil {
 		return err
 	}
+	// The click sends the level bar immediately. Vanilla sends it the next tick.
 	var levelErr error
 	c.player.UpdateVitals(func(v *player.Vitals) {
 		rules.GiveExperienceLevels(v, -int(cost))
@@ -150,6 +151,7 @@ func (c *client) handleContainerButtonClick(r *protocol.Reader) error {
 		return levelErr
 	}
 
+	// The click queues the sound after its writes. Vanilla plays it before the slot updates.
 	sound := soundEffectIDAt(registry.SoundBlockEnchantmentTableUse,
 		protocol.SoundCategoryBlock,
 		float64(view.w.x)+0.5, float64(view.w.y)+0.5, float64(view.w.z)+0.5,

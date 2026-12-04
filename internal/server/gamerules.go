@@ -9,6 +9,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
+// Cap game rule packet allocations. Vanilla leaves the entry count uncapped.
 const gameRuleEntryLimit = 256
 
 type gameRuleEntry struct {

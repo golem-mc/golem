@@ -119,6 +119,7 @@ func (c *client) mayInteractAt(x, z int32) bool {
 
 func (c *client) targetOutsideBorder(id int32) bool {
 	border := c.dimension().border
+	// The default-border shortcut can allow hits in the outer 16 blocks.
 	if st := border.State(); st.Size >= world.BorderMaxSize && st.CenterX == 0 && st.CenterZ == 0 && st.AbsoluteMax == world.BorderAbsoluteMax {
 		return false
 	}

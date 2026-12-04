@@ -1869,6 +1869,7 @@ func playerWindowSlotOf(inv *player.Inventory, invSlot int) []byte {
 	return inv.WindowSlot(playerWindowID, int32(invSlot), inv.Slots[invSlot])
 }
 
+// The taker hears this after the click's writes. Vanilla sends it before the slot updates.
 func (c *client) tableTakeSound(view windowView, sound registry.Sound) {
 	if view.w.virtual {
 		return
