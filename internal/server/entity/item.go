@@ -584,13 +584,9 @@ func gravityOf(noGravity bool) float64 {
 	return gravity
 }
 
-// bounceOffGround is the vertical velocity after landing: the supporting
-// block's restitution of the landing speed, else zero. A positive result is
-// a bounce, which vanilla sends at once.
-// vanilla: Entity.restituteMovementAfterCollisions, Entity.getOnPos
 func bounceOffGround(w World, x, feetY, z, halfWidth, dx, dz, vy, moved, g, airDrag float64, living bool) float64 {
 	if -vy <= g {
-		return 0 // BouncedFall's cut-off, ahead of the support lookup
+		return 0
 	}
 	_, _, _, state, _ := rules.OnPosCellMoved(w, x, feetY, z, halfWidth, dx, dz, 0, false)
 	return rules.BouncedFall(vy, moved, g, airDrag, rules.BlockBounceRestitution(state, living))

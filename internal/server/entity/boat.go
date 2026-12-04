@@ -594,7 +594,6 @@ func (b *Boat) move(w World, ridden bool) bool {
 	// A boat a player steers is moved by that client, which keeps no restitution.
 	// vanilla: Entity.move, Entity.canSimulateMovement
 	if onGround && !ridden {
-		// vanilla: AbstractBoat.getAirDrag is 1.0
 		b.VY = bounceOffGround(w, b.X, b.Y, b.Z, BoatHalfWidth, 0, 0, landingVY, b.Y-startY, b.gravity(), 1, false)
 		if b.VY > 0 {
 			b.bounced = true
