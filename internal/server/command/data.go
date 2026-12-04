@@ -643,9 +643,7 @@ func cachedMergeValue(text string) (nbtRead, nbt.Tag) {
 	return verdict, value
 }
 
-// runDataMerge runs the merge form: the compound argument over the
-// target's own, every entry of it replacing the entry it names, itself
-// refused where nothing changed.
+// runDataMerge applies a compound to the target and refuses a no-op.
 // vanilla: DataCommands.mergeData
 func runDataMerge(src Source, target dataTarget, rest []string, tokens []Token) (int32, error) {
 	verdict, value := cachedMergeValue(wordsInTokens(tokens, rest, 0, len(rest)))
@@ -666,12 +664,11 @@ func runDataMerge(src Source, target dataTarget, rest []string, tokens []Token) 
 	if nbtTooDeep(compound, 0) {
 		return 0, refuse(src, pathTooDeepKey)
 	}
-	merged := nbt.OrderedCopy(data).(nbt.CompoundTag)
-	mergeCompound(merged, compound)
-	if nbt.Equal(merged, data) {
+	data = nbt.CompactCompound(data)
+	if !mergeCompoundChanged(data, compound) {
 		return 0, refuse(src, dataMergeFailedKey)
 	}
-	if err := target.setData(merged); err != nil {
+	if err := target.setData(data); err != nil {
 		return 0, err
 	}
 	return 1, dataModified(src, target)
@@ -900,6 +897,30 @@ func mergeCompound(dst, src nbt.CompoundTag) {
 		}
 		dst.Set(name, nbt.OrderedCopy(value))
 	}
+}
+
+func mergeCompoundChanged(dst, src nbt.CompoundTag) bool {
+	changed := false
+	for _, name := range nbt.HashOrderedKeys(src) {
+		value := src.Entries()[name]
+		old, present := dst.Entries()[name]
+		if incoming, ok := value.(nbt.CompoundTag); ok {
+			if existing, ok := old.(nbt.CompoundTag); ok {
+				// The target owns dst, but its children can still belong to live state.
+				child := nbt.OrderedCopy(existing).(nbt.CompoundTag)
+				if mergeCompoundChanged(child, incoming) {
+					dst.Set(name, child)
+					changed = true
+				}
+				continue
+			}
+		}
+		if !present || !nbt.Equal(old, value) {
+			dst.Set(name, nbt.OrderedCopy(value))
+			changed = true
+		}
+	}
+	return changed
 }
 
 // modifyMerge merges the sources' compound into each place the path names
