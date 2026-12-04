@@ -1633,8 +1633,8 @@ type Mob struct {
 	// Passengers are the riders in mounting order, as Set Passengers lists
 	// them.
 	Passengers []*Mob
-	// fixtureOccupied reflects the server's fixture seats on a happy ghast.
-	fixtureOccupied bool
+	// sharedSeatOccupied tracks riders outside the mob's own passenger list.
+	sharedSeatOccupied bool
 
 	// CanBreakDoors is Zombie's canBreakDoors, rolled at the finalize: it adds
 	// the door-breaking goal and lets paths run through doors.

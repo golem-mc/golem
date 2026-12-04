@@ -278,11 +278,14 @@ func FixtureMobSeat(m *Mob, x, y, z float64) (float64, float64, float64) {
 	return x - ax, y - ay, z - az
 }
 
-// PassengerPoint is the world position of the mob's first passenger
-// attachment, where a rider anchored at its own feet stands.
-// vanilla: Entity.getPassengerRidingPosition
-func PassengerPoint(m *Mob) (x, y, z float64) {
-	return seatAt(m, 0, 0, 0, 0)
+// PassengerPoint is the world position of a shared rider's attachment,
+// following the mount's own passengers. vanilla: Entity.getPassengerRidingPosition
+func PassengerPoint(m *Mob, index int) (x, y, z float64) {
+	index += len(m.Passengers) + len(m.Horse.ExtraRiderIDs)
+	if m.Horse.Rider != uuid.Nil {
+		index++
+	}
+	return seatAt(m, index, 0, 0, 0)
 }
 
 // playerVehicleY is the height of a player's vehicle attachment.

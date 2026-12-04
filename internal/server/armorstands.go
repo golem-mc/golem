@@ -34,6 +34,7 @@ type armorStandEntity struct {
 	stand *entity.ArmorStand
 	w     *world.World
 	uuid  uuid.UUID
+	riderSeat
 	bodyTrack[*armorStandMeta]
 	// metaSeen is the snapshot the last tracking pass saw.
 	metaSeen *armorStandMeta
@@ -284,7 +285,7 @@ func armorStandPairing(ent *armorStandEntity) []outbound {
 		packets = append(packets, outbound{id: protocol.IDPlayUpdateAttributes, data: attributesPayload(ent.stand.ID, attrs)})
 	}
 	packets = append(packets, outbound{id: protocol.IDPlayEntityEquipment, data: armorStandEquipment(ent)})
-	return bundle(pairing(packets...))
+	return bundle(ent.seatPairing(pairing(packets...)))
 }
 
 // spawnArmorStandPayload builds the Spawn Entity packet for a stand: the
@@ -797,6 +798,7 @@ type armorStandBreak struct {
 // the stand item at the stand's own cell, the equipment a block above.
 // vanilla: ArmorStand.brokenByPlayer, brokenByAnything, showBreakingParticles
 func (s *Server) breakArmorStandTail(ent *armorStandEntity, brk armorStandBreak) {
+	s.stopSeatRiding(ent)
 	s.nonLivingDied(ent.w, ent.stand.X, ent.stand.Y, ent.stand.Z, rules.GameEventContext{})
 	if !brk.removed {
 		s.broadcastWorld(ent.w, protocol.IDPlayRemoveEntities,
@@ -931,7 +933,7 @@ func trackStand(ent *armorStandEntity, watchers []trackingWatcher, near *nearbyP
 		ent.needsSync = true
 	}
 	ent.metaSeen = now
-	mt := body.t.stepDue(entity.ArmorStandInterval, ent.takeSync())
+	mt := ent.ride(body.t.stepDue(entity.ArmorStandInterval, ent.takeSync()), ent.link.Load() != nil)
 	var attributes []byte
 	if dirty := ent.stand.Attributes().TakeDirty(); len(dirty) != 0 {
 		attributes = attributesPayload(body.id, dirty)
@@ -1052,8 +1054,9 @@ func (s *Server) tickArmorStands() {
 		trackStand(ent, watchers, near, s.trackingTick(), &out)
 		// The portal pass runs ahead of the step, as for items; only a stand
 		// with physics is inside a block. vanilla: ArmorStand.hasPhysics
+		riding := ent.link.Load() != nil
 		state := airBlockState
-		if !ent.stand.Marker && !ent.stand.NoGravity {
+		if !riding && !ent.stand.Marker && !ent.stand.NoGravity {
 			state = ent.w.BlockAt(rules.BlockOf(ent.stand.X), rules.BlockOf(ent.stand.Y), rules.BlockOf(ent.stand.Z))
 		}
 		s.notePortalTouch(nil, ent.uuid, ent.w, ent.stand.X, ent.stand.Y, ent.stand.Z, state)
@@ -1065,7 +1068,13 @@ func (s *Server) tickArmorStands() {
 			continue
 		}
 		from := ent.stand.Box()
-		if ev := ent.stand.Step(colliders[ent.w]); len(ev) > 0 {
+		var ev []entity.ArmorStandEvent
+		if riding {
+			ev = ent.stand.RideStep(colliders[ent.w])
+		} else {
+			ev = ent.stand.Step(colliders[ent.w])
+		}
+		if len(ev) > 0 {
 			var torn, fell, broke bool
 			for _, item := range ev {
 				switch item.Kind {
@@ -1106,13 +1115,13 @@ func (s *Server) tickArmorStands() {
 				halfWidth: ent.stand.HalfWidth(), stand: true, silent: ent.look.silent, fall: fall})
 		}
 		ent.onFire = ent.stand.Burning || ent.look.visualFire
-		if ent.stand.OnGround && !ent.stand.Marker && !ent.stand.NoGravity {
+		if !riding && ent.stand.OnGround && !ent.stand.Marker && !ent.stand.NoGravity {
 			if st, ok := groundStepOf(ent.w, ent.stand.X, ent.stand.Y, ent.stand.Z, ent.stand.HalfWidth(), true); ok {
 				groundSteps = append(groundSteps, st)
 			}
 		}
 		// ArmorStand.hasPhysics gates all inside-block effects.
-		if !ent.stand.Marker && !ent.stand.NoGravity {
+		if !riding && !ent.stand.Marker && !ent.stand.NoGravity {
 			if gx, gy, gz, ok := entity.EndGatewayInside(ent.w, from, ent.stand.Box()); ok {
 				gates = append(gates, gatewayTouch{
 					w: ent.w, x: gx, y: gy, z: gz, mu: &s.armorStandsMu,
@@ -1144,6 +1153,7 @@ func (s *Server) tickArmorStands() {
 		s.breakArmorStandTail(t.ent, armorStandBreak{equipment: true, removed: true})
 	}
 	for _, t := range voided {
+		s.stopSeatRiding(t.ent)
 		s.tellWatchers(t.ent.w, t.watchers, []outbound{{id: protocol.IDPlayRemoveEntities, data: removeEntitiesPayload([]int32{t.ent.stand.ID})}})
 	}
 	s.touchGateways(gates)
@@ -1213,6 +1223,7 @@ func (s *Server) summonArmorStand(w *world.World, x, y, z float64, tag nbt.Compo
 // killArmorStand discards a stand the way the /kill command and vanilla's
 // Entity.kill do: out of the world with nothing laid down behind it.
 func (s *Server) killArmorStand(ent *armorStandEntity) {
+	s.stopSeatRiding(ent)
 	s.armorStandsMu.Lock()
 	ent.stand.Dead = true
 	s.removeArmorStandLocked(ent)

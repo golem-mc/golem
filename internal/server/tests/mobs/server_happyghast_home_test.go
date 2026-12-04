@@ -144,4 +144,20 @@ func TestHappyGhastClearsHomeWhenItsLastRiderLeaves(t *testing.T) {
 	srv.RunLine("ride " + display + " mount " + ghast)
 	srv.RunLine("kill " + display)
 	checkCleared()
+
+	servertest.RunTicks(t, srv, 1)
+	checkRadius("64")
+	const stand = "@e[type=armor_stand,limit=1]"
+	const mannequin = "@e[type=mannequin,limit=1]"
+	srv.RunLine("summon armor_stand 4.5 64 4.5")
+	srv.RunLine("summon mannequin 4.5 64 4.5")
+	srv.RunLine("ride " + stand + " mount " + ghast)
+	srv.RunLine("ride " + pig + " mount " + ghast)
+	srv.RunLine("ride " + pig + " dismount")
+	checkRadius("64")
+	srv.RunLine("ride " + mannequin + " mount " + ghast)
+	srv.RunLine("ride " + stand + " dismount")
+	checkRadius("64")
+	srv.RunLine("kill " + mannequin)
+	checkCleared()
 }
