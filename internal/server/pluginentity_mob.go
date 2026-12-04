@@ -181,7 +181,6 @@ func (e orbOps) SetValue(n int) {
 	e.e.merge(nbt.Compound{"Value": nbt.Short(clampInt16(max(n, 0)))})
 }
 
-// The plugin API exposes only player targets even when a mob hunts another entity.
 func (e mobOps) Target() (plugin.LivingEntity, bool) {
 	m, ok := e.e.mobBody()
 	if !ok {

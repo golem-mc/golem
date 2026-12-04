@@ -260,7 +260,6 @@ func pluginJSONValue(value any) any {
 	}
 }
 
-// Keep NBT numeric widths and arrays across the plugin boundary.
 func pluginValueTag(value any) (nbt.Tag, error) {
 	switch v := value.(type) {
 	case nbt.Tag:

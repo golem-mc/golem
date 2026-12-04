@@ -13,7 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Use 85% of the box height when the entity lacks a modelled eye height.
 func eyePositionOf(b command.Entity) player.Position {
 	p := b.EyePosition()
 	if s, ok := b.(*entitySnapshot); ok {
@@ -193,7 +192,6 @@ func (e livingOps) SetNoDamageTicks(n int) {
 	}
 }
 
-// Only mobs expose pushability through this adapter.
 func (e livingOps) Collidable() bool {
 	m, ok := e.e.mobBody()
 	if !ok {
@@ -212,7 +210,6 @@ func (e livingOps) SetCollidable(v bool) {
 	}
 }
 
-// Only players expose their active item through the plugin API.
 func (e livingOps) ActiveItem() (plugin.ItemStack, plugin.Hand, bool) {
 	return plugin.ItemStack{}, plugin.MainHand, false
 }

@@ -36,7 +36,7 @@ type pluginBossBar struct {
 	id      string
 	wire    uuid.UUID
 	private *world.BossBar
-	// A UUID survives reconnecting; the entity ID identifies this connection.
+
 	viewers  map[uuid.UUID]int32
 	progress float32
 	removed  bool
