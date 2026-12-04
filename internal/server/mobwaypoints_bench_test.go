@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// BenchmarkMobWaypointSources reads 2000 mobs with attribute maps, none
-// transmitting.
 func BenchmarkMobWaypointSources(b *testing.B) {
 	s := newWaypointBenchServer(b)
 	b.ResetTimer()
@@ -20,9 +18,6 @@ func BenchmarkMobWaypointSources(b *testing.B) {
 	}
 }
 
-// BenchmarkMobWaypointsWithoutReceivers times tickMobWaypoints over the 2000
-// pigs of BenchmarkMobWaypointSources for receiver lists that leave the scan
-// nothing to track, and for one eligible receiver as the control.
 func BenchmarkMobWaypointsWithoutReceivers(b *testing.B) {
 	s := newWaypointBenchServer(b)
 	one := func(receive float64) []waypointPlayer {
@@ -49,8 +44,6 @@ func BenchmarkMobWaypointsWithoutReceivers(b *testing.B) {
 	}
 }
 
-// newWaypointBenchServer holds 2000 pigs with attribute maps, none
-// transmitting.
 func newWaypointBenchServer(b *testing.B) *Server {
 	s, _ := newTrackerBenchServer(b)
 	for i := range 2000 {

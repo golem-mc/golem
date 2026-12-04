@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkTellSectionBlocks measures batch preparation and lookup across
-// eight loaded sections, without network writes or chunk generation.
 func BenchmarkTellSectionBlocks(b *testing.B) {
 	w, err := world.NewWorld(b.TempDir(), world.NewFlatGenerator())
 	if err != nil {
@@ -36,8 +34,6 @@ func BenchmarkTellSectionBlocks(b *testing.B) {
 	}
 }
 
-// BenchmarkUntrackedSectionChanges is BenchmarkTellSectionBlocks with the
-// only client tracking a chunk the changes are not in.
 func BenchmarkUntrackedSectionChanges(b *testing.B) {
 	s, w := newBlockBenchServer(b, 0)
 	for x := range int32(2) {

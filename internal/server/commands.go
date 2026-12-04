@@ -12,15 +12,12 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// Translation keys for command parse errors.
-// vanilla: BrigadierExceptions, Commands.finishParsing
 const (
 	commandUnknownCommandKey  = "command.unknown.command"
 	commandUnknownArgumentKey = "command.unknown.argument"
 	commandContextHereKey     = "command.context.here"
 )
 
-// sendJoiningCommands hands the connection's tree event to the tick before writing it.
 func (c *client) sendJoiningCommands() error {
 	if r := c.srv.plugins; r != nil && (c.srv.pluginCommands.active.Load() || r.Has(pluginruntime.PlayerCommandSend)) {
 		var data []byte
@@ -33,12 +30,8 @@ func (c *client) sendJoiningCommands() error {
 		command.Encode(c.srv.pluginCommandTree(c, c.PermLevel())))
 }
 
-// maxArgumentSignatures is the signed chat command's argument signature
-// array limit (8).
 const maxArgumentSignatures = 8
 
-// handleChatCommand runs a client command without its leading slash.
-// Signed arguments share the typed-chat decoder and acknowledgement window.
 func (c *client) handleChatCommand(r *protocol.Reader, signed bool, packet string) error {
 	if err := c.awaitChatRelay(); err != nil {
 		return err
@@ -47,8 +40,6 @@ func (c *client) handleChatCommand(r *protocol.Reader, signed bool, packet strin
 	if err := r.Err(); err != nil {
 		return c.decodeFailure(packet, err)
 	}
-	// Only a chat-session client's packet ends in an acknowledgement; the
-	// unsigned form is the command alone.
 	acknowledges := true
 	var timestamp, salt int64
 	var entries []chatsecurity.ArgumentSignature
@@ -72,25 +63,17 @@ func (c *client) handleChatCommand(r *protocol.Reader, signed bool, packet strin
 			return c.decodeFailure(packet, err)
 		}
 	}
-	// A kick is already on its way: the rest of a burst already read is not run
-	// or counted again.
 	if c.kicked.Load() {
 		return nil
 	}
-	// The ack is validated after the kicked guard, so a burst past the threshold
-	// brings one Disconnect, not one per packet.
 	if !acknowledges {
 		return c.disconnectChatValidation()
 	}
-	// vanilla: ServerGamePacketListenerImpl.tryHandleChat
 	if ch, ok := illegalChatCharacter(input); ok {
 		return c.disconnect(fmt.Errorf("chat command contains %q, which is not allowed", ch), protocol.Text{Text: illegalCharactersShown})
 	}
 
 	tokens := command.Tokenize(input)
-	// Every command packet counts, even an empty one: vanilla counts packets,
-	// not matched commands. The count runs after the command, so a kick lands
-	// after its output. vanilla: ServerGamePacketListenerImpl.handleChatCommand
 	defer c.detectCommandRateSpam()
 	level := c.PermLevel()
 	ranges, _ := command.SignableArguments(command.ForLevel(level), input, tokens, level >= command.PermLevelGamemasters)
@@ -125,7 +108,6 @@ func (c *client) handleChatCommand(r *protocol.Reader, signed bool, packet strin
 	return nil
 }
 
-// runPluginChatCommand keeps event captures off the inactive path's stack.
 func (c *client) runPluginChatCommand(input string, arguments chatsecurity.Arguments) error {
 	var err error
 	r := c.srv.plugins
@@ -146,8 +128,6 @@ func (c *client) runPluginChatCommand(input string, arguments chatsecurity.Argum
 	return err
 }
 
-// runChatCommand matches and dispatches the command, sending parse
-// refusals.
 func (c *client) runChatCommand(src command.Source, input string, tokens []command.Token) error {
 	_, err := runSourceCommand(src, input, tokens, c.sendFailure)
 	if errors.Is(err, command.ErrRefused) {
@@ -156,8 +136,6 @@ func (c *client) runChatCommand(src command.Source, input string, tokens []comma
 	return err
 }
 
-// runSourceCommand shares parsing, results and failure presentation across senders.
-// vanilla: Commands.finishParsing, Commands.performCommand
 func runSourceCommand(src command.Source, input string, tokens []command.Token, failure func(protocol.Text)) (int, error) {
 	parseFailure := func(key string, with []string, cursor int, noContext bool) (int, error) {
 		message := protocol.Text{Translate: key}
@@ -203,9 +181,6 @@ func runSourceCommand(src command.Source, input string, tokens []command.Token, 
 	return int(result), err
 }
 
-// commandErrorContext is the gray context line: up to 10 characters before
-// the cursor, the rest in red underline, then "<--[HERE]"; clicking it puts
-// the command back in the chat box.
 func commandErrorContext(input string, cursor int) protocol.Text {
 	cursor = min(cursor, len(input))
 
@@ -234,9 +209,7 @@ func commandErrorContext(input string, cursor int) protocol.Text {
 	return context
 }
 
-// sendFailure wraps the message in a red component and sends it via the
 // mailbox like success feedback, so the two keep their order.
-// vanilla: CommandSourceStack.sendFailure
 func (c *client) sendFailure(message protocol.Text) {
 	var b protocol.Buffer
 	b.PutText(protocol.Text{Color: protocol.ColorRed, Extra: []protocol.Text{message}})
@@ -244,8 +217,6 @@ func (c *client) sendFailure(message protocol.Text) {
 	c.send(protocol.IDPlaySystemChat, b.Bytes())
 }
 
-// handleCommandSuggestion answers a tab-completion request for the text
-// left of the cursor (with the slash).
 func (c *client) handleCommandSuggestion(r *protocol.Reader) error {
 	id := r.ReadVarInt()
 	text := r.ReadString(32500)
@@ -261,7 +232,6 @@ func (c *client) handleCommandSuggestion(r *protocol.Reader) error {
 		at, matches = command.Suggest(c.CommandTree(), text, c)
 	}
 
-	// Brigadier's empty Suggestions have the range at 0, whatever was asked.
 	start, length := 0, 0
 	if len(matches) > 0 {
 		start, length = command.SuggestionRange(text, at)

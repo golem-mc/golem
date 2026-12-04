@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkCopperGolemChestSearch is one golem's chest listing beside a chest
-// with 8100 hoppers loaded in chunks outside its search box.
 func BenchmarkCopperGolemChestSearch(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	hopper := registry.MustState("minecraft:hopper", map[string]string{"facing": "down", "enabled": "true"})

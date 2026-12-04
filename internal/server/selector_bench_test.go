@@ -15,8 +15,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkSelectorSort runs 1000 closest-entity or random-entity picks beside
-// 2000 markers, as a data pack's tick function might.
 func BenchmarkSelectorSort(b *testing.B) {
 	for _, order := range []string{"random", "nearest"} {
 		b.Run(order, func(b *testing.B) {
@@ -60,11 +58,8 @@ func BenchmarkSelectorSort(b *testing.B) {
 	}
 }
 
-// BenchmarkSelectorSweep resolves @e selectors beside 1000 cows and 1000 item
-// entities, with no players: what a data pack's per-tick checks cost.
 func BenchmarkSelectorSweep(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
-	// The bench players have no connection for a selector to read.
 	s.mu.Lock()
 	clear(s.clients)
 	s.mu.Unlock()

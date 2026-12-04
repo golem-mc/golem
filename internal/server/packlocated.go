@@ -12,10 +12,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// locatedState is a player's record of the location_changed and tick
-// components: the block and equipment the last walk saw, and the entries
 // active per slot. The tick loop and a step's survival side both walk, so mu
-// guards it.
 type locatedState struct {
 	mu     sync.Mutex
 	seen   bool
@@ -24,21 +21,11 @@ type locatedState struct {
 	active rules.LocatedState
 }
 
-// tickPackLocated walks the worn enchantments each tick, running their tick
-// entries too.
-// vanilla: EnchantmentHelper.tickEffects
 func (c *client) tickPackLocated() { c.walkLocated(false, true) }
 
-// walkLocated runs the location_changed entries of the worn stacks when the
-// player's block changed, on a landing and for a slot whose stack changed, and
-// with tick the tick entries as well. A step's survival side walks as the move
-// lands, ahead of the tick.
-// vanilla: LivingEntity.baseTick, checkFallDamage, collectEquipmentChanges,
-// EnchantmentHelper.runLocationChangedEffects, stopLocationBasedEffects, tickEffects
 func (c *client) walkLocated(landed, tick bool) {
 	st := &c.located
 	st.mu.Lock()
-	// Active entries still need deactivation after the last enchantment leaves.
 	enchanted := !st.active.Empty()
 	var now player.Equipment
 	c.player.Inventory(func(inv *player.Inventory) {
@@ -55,8 +42,6 @@ func (c *client) walkLocated(landed, tick bool) {
 	}
 	pos := c.player.Position()
 	block := [3]int32{rules.BlockOf(pos.X), rules.BlockOf(pos.Y), rules.BlockOf(pos.Z)}
-	// A spectator's block changes run nothing, its equipment changes do.
-	// vanilla: ServerPlayer.onChangedBlock
 	moved := (!st.seen || st.block != block || landed) && c.player.GameMode() != protocol.GameModeSpectator
 	worn := st.worn
 	st.seen, st.block, st.worn = true, block, now
@@ -71,7 +56,6 @@ func (c *client) walkLocated(landed, tick bool) {
 		return
 	}
 
-	// The snapshot reads the player's position, so it is built outside the
 	// attributes lock.
 	ctx := c.itemEnchContext()
 	ctx.World = c.theWorld()
@@ -99,10 +83,6 @@ func (c *client) walkLocated(landed, tick bool) {
 	}
 }
 
-// applyLocatedAction runs the entity effects of one entry that holds: mob
-// effects, the data-pack-only effects, the sound and the wear on the slot's
-// stack.
-// vanilla: EnchantmentEntityEffect.apply
 func (c *client) applyLocatedAction(w *world.World, act rules.LocatedAction, ctx *rules.EnchContext, target enchantTarget) {
 	e := act.Entry.Effect
 	for _, in := range act.MobEffects(ctx.Rand) {
@@ -119,8 +99,6 @@ func (c *client) applyLocatedAction(w *world.World, act rules.LocatedAction, ctx
 	}
 }
 
-// lootBody is the snapshot of the player the entity_properties conditions
-// of its worn enchantments read.
 func (c *client) lootBody(pos player.Position) *rules.LootEntity {
 	movement := c.player.KnownMovement()
 	return bodyLootEntity(c.theWorld(), "minecraft:player", pos.X, pos.Y, pos.Z, c.dims(c.player.Appearance().Pose).Width/2,
@@ -128,15 +106,10 @@ func (c *client) lootBody(pos player.Position) *rules.LootEntity {
 		int64(c.player.Vitals().AgeTicks), [3]float64{movement.X, movement.Y, movement.Z})
 }
 
-// bodyLootEntity is the frozen snapshot of a body at (x, y, z) that a located
-// enchantment's entity_properties conditions read; age is its tick count and
-// movement its known movement per tick.
 func bodyLootEntity(w rules.BlockAt, kind string, x, y, z, halfWidth float64, flags rules.LootEntityFlags, age int64, movement [3]float64) *rules.LootEntity {
 	return new(lootBody).fill(w, kind, x, y, z, halfWidth, flags, age, movement)
 }
 
-// lootBody holds a snapshot and what it points at in one allocation, so a hot
-// walk can take one from lootBodies and return it after the run.
 type lootBody struct {
 	ent   rules.LootEntity
 	place rules.LootPlace
@@ -145,7 +118,6 @@ type lootBody struct {
 
 var lootBodies = sync.Pool{New: func() any { return new(lootBody) }}
 
-// fill makes b the snapshot bodyLootEntity describes.
 func (b *lootBody) fill(w rules.BlockAt, kind string, x, y, z, halfWidth float64, flags rules.LootEntityFlags, age int64, movement [3]float64) *rules.LootEntity {
 	bx, by, bz := rules.StandingBlock(w, x, y, z, halfWidth)
 	b.facts = rules.LootFacts{Flags: flags, TickCount: age, Movement: movement}
@@ -156,7 +128,6 @@ func (b *lootBody) fill(w rules.BlockAt, kind string, x, y, z, halfWidth float64
 	return &b.ent
 }
 
-// boots is the stack in the player's feet slot.
 func (c *client) boots() protocol.ItemStack {
 	var boots protocol.ItemStack
 	c.player.Inventory(func(inv *player.Inventory) {

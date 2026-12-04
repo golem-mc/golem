@@ -10,19 +10,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// soundHolder is the Sound Event field the two sound packets open with, as
-// either side of the wire may encode it: a registry reference, or the inline
-// definition a name that is not in the registry travels as.
 type soundHolder struct {
 	registryID int32  // the minecraft:sound_event ID a reference names, -1 when inline
 	name       string // the inline definition's name, empty for a reference
 	fixedRange bool   // the inline definition's fixed-range flag, meaningless for a reference
 }
 
-// soundEffectFields are the fields a Sound Effect packet carries beside its
-// sound: the category, the effect position in the eighths of a block the wire
-// sends it in, and the volume and pitch. The seed is left out — both sides
-// roll a fresh random long per packet, so it is never the same twice.
 type soundEffectFields struct {
 	sound    soundHolder
 	category int32
@@ -31,10 +24,6 @@ type soundEffectFields struct {
 	pitch    float32
 }
 
-// decodeSoundEffect reads a Sound Effect packet into its fields, decoding the
-// holder the way the ID-or-X encoding says: a zero ID opens the inline
-// definition that follows, anything else is the registry ID one above the
-// registry's own numbering.
 func decodeSoundEffect(t *testing.T, data []byte) soundEffectFields {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -58,10 +47,6 @@ func decodeSoundEffect(t *testing.T, data []byte) soundEffectFields {
 	return out
 }
 
-// compareSoundEffect checks the decoded fields of one of our packets against
-// the vanilla server's, field by field. It fails if the two encode the sound
-// differently — a registry reference against an inline definition among
-// them — or if any field but the seed disagrees.
 func compareSoundEffect(t *testing.T, what string, got, want soundEffectFields) {
 	t.Helper()
 	if got.sound != want.sound {
@@ -82,20 +67,8 @@ func compareSoundEffect(t *testing.T, what string, got, want soundEffectFields) 
 	}
 }
 
-// TestSoundEffectMatchesVanillaCreeperPrimed builds the packet the creeper's
-// fuse beginning sends and compares it, field by field, with the packet the
-// vanilla server sent for the same sound, captured with the probe's
-// HEXDUMP=0x75 against `summon minecraft:creeper ~ ~ ~ {ignited:1b}`. The
-// seed is excluded: each side rolls a fresh random long per packet — the
-// vanilla Level's soundSeedGenerator, ours the global source — so the two
-// packets agree in every field but that one.
 func TestSoundEffectMatchesVanillaCreeperPrimed(t *testing.T) {
 	t.Parallel()
-	// The whole packet: the sound event holder (the registry ID of
-	// minecraft:entity.creeper.primed plus one, 481 + 1), the hostile
-	// category, the effect position at the eighths of a block (30.5,
-	// -60.0, 15.5), the volume and pitch the swell's playSound passes,
-	// and the seed the capture happened to roll.
 	vanilla := "e20305000000f4fffffe200000007c3f8000003f0000003b30337b196c7266"
 	raw, err := hex.DecodeString(vanilla)
 	if err != nil {
@@ -111,9 +84,6 @@ func TestSoundEffectMatchesVanillaCreeperPrimed(t *testing.T) {
 	compareSoundEffect(t, "creeper primed", got, want)
 }
 
-// TestSoundEffectRegistryReference checks the builder sends any known sound
-// the same way: as the registry ID one above the
-// registry's own numbering, with no name on the wire.
 func TestSoundEffectRegistryReference(t *testing.T) {
 	t.Parallel()
 	fields := decodeSoundEffect(t, soundEffectAt("minecraft:entity.creeper.primed", protocol.SoundCategoryHostile, 30.5, -60, 15.5, 1.0, 0.5))
@@ -122,10 +92,6 @@ func TestSoundEffectRegistryReference(t *testing.T) {
 	}
 }
 
-// TestSoundEffectInlineFallback checks the form a name that is not in the
-// registry keeps: the zero ID, the name and the fixed-range flag of the
-// inline definition, which is what the packet read as before the registry
-// table existed and what keeps a name the version does not carry sendable.
 func TestSoundEffectInlineFallback(t *testing.T) {
 	t.Parallel()
 	fields := decodeSoundEffect(t, soundEffectAt("minecraft:no.such.sound", protocol.SoundCategoryBlock, 0, 0, 0, 1.0, 1.0))
@@ -159,10 +125,6 @@ func TestRegisteredEntitySoundIDsMatchNames(t *testing.T) {
 	}
 }
 
-// Name-based encoders are test oracles for the typed playback builders.
-// putSoundEvent writes the sound packets' leading Sound Event field as an
-// ID-or-X holder: the minecraft:sound_event registry ID plus one for a known
-// sound, else 0 and an inline definition (name, fixed-range flag).
 func putSoundEvent(b *protocol.Buffer, name string) {
 	if id, ok := registry.SoundEventID(name); ok {
 		b.PutVarInt(id + 1)
@@ -173,23 +135,12 @@ func putSoundEvent(b *protocol.Buffer, name string) {
 	b.PutBool(false) // no fixed range
 }
 
-// soundEffectAt builds the Sound Effect packet at the exact position given,
-// which is the wire's own units already — the coordinates travel as eighths
-// of a block. Vanilla plays an entity's sounds from its exact position and a
-// block's from its centre (Level.playSound with a BlockPos adds the half),
-// so a caller with a block passes its centre. The sound travels by its
-// registry reference, as the vanilla server sends its own.
 func soundEffectAt(name string, category int32, x, y, z float64, volume, pitch float32) []byte {
 	var b protocol.Buffer
 	putSoundEvent(&b, name)
 	return soundEffectTail(&b, category, x, y, z, volume, pitch)
 }
 
-// entitySoundEffect builds the Entity Sound Effect packet, which plays a
-// sound as the body the packet names: the wire carries the entity ID and no
-// position, so the client follows the entity. Used for a sound a player
-// makes on another body, which the player's own client plays itself.
-// vanilla: ServerLevel.playSeededSound(Entity)
 func entitySoundEffect(name string, category, entityID int32, volume, pitch float32) []byte {
 	var b protocol.Buffer
 	putSoundEvent(&b, name)

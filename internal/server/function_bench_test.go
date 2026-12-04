@@ -12,8 +12,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// BenchmarkFunctionLines runs a function of 1000 identical lines, which a
-// datapack's tick function does every tick.
 func BenchmarkFunctionLines(b *testing.B) {
 	lines := map[string]string{
 		"score":                       "scoreboard players add #c x 1",
@@ -52,7 +50,6 @@ func BenchmarkFunctionLines(b *testing.B) {
 			}
 			body := strings.Repeat(lines[name]+"\n", 1000)
 			if name == "execute_as_setblock_toggle" {
-				// Two lines per copy: 500 copies keep the function at 1000 lines.
 				body = strings.Repeat(lines[name]+"\n", 500)
 				s.backstopMu.Lock()
 				s.tickRunning = true
@@ -102,7 +99,6 @@ func BenchmarkFunctionLines(b *testing.B) {
 	}
 }
 
-// BenchmarkFunctionStorageLines runs 1000 commands against storage with a list of N compounds.
 func BenchmarkFunctionStorageLines(b *testing.B) {
 	lines := map[string]string{
 		"if_data":          "execute if data storage zz:s v run scoreboard players add #c x 1",
@@ -167,7 +163,6 @@ func BenchmarkFunctionStorageLines(b *testing.B) {
 	}
 }
 
-// BenchmarkFunctionBlockLines reads one item count from a full chest in a 1000-line function.
 func BenchmarkFunctionBlockLines(b *testing.B) {
 	b.Run("get_items_count", func(b *testing.B) {
 		s, _ := newTrackerBenchServer(b)
@@ -212,7 +207,6 @@ func BenchmarkFunctionBlockLines(b *testing.B) {
 	})
 }
 
-// BenchmarkEntityQueryLines runs 1000 selector commands beside unrelated markers.
 func BenchmarkEntityQueryLines(b *testing.B) {
 	lines := []struct{ name, line string }{
 		{"missing_type", "execute if entity @e[type=zombie]"},
@@ -275,8 +269,6 @@ func BenchmarkEntityQueryLines(b *testing.B) {
 	}
 }
 
-// BenchmarkFunctionLinesWithPlugin is BenchmarkFunctionLines/score with a
-// plugin command registered.
 func BenchmarkFunctionLinesWithPlugin(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	s.mu.Lock()
@@ -314,8 +306,6 @@ func BenchmarkFunctionLinesWithPlugin(b *testing.B) {
 	}
 }
 
-// BenchmarkExecutePredicate runs an execute-if-predicate line over 20
-// executors, which a datapack's tick function does every tick.
 func BenchmarkExecutePredicate(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	s.mu.Lock()

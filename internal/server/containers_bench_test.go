@@ -92,8 +92,6 @@ func BenchmarkContainerStillOpenMerchant(b *testing.B) {
 	}
 }
 
-// openOriginMix opens one barrel window at the origin among trade and mount
-// windows, whose block position is also the origin.
 func openOriginMix(b *testing.B) (*Server, *world.World) {
 	s, w := newCommandBenchServer(b, 0)
 	w.SetBlock(0, 0, 0, registry.BlockBarrel.DefaultState())
@@ -109,13 +107,10 @@ func openOriginMix(b *testing.B) (*Server, *world.World) {
 		add(i, &openWindow{kind: windowMerchant, w: w, trader: &merchant{}})
 		add(i+10, &openWindow{kind: windowHorse, w: w, mount: &mobEntity{}})
 	}
-	// The fake clients have no connection for shutdown to close.
 	b.Cleanup(func() { clear(s.clients) })
 	return s, w
 }
 
-// BenchmarkSyncContainerViewers runs the viewer scan of a hopper transfer
-// at the origin with one chest viewer among trade and mount windows.
 func BenchmarkSyncContainerViewers(b *testing.B) {
 	s, w := openOriginMix(b)
 	b.ReportAllocs()
@@ -124,8 +119,6 @@ func BenchmarkSyncContainerViewers(b *testing.B) {
 	}
 }
 
-// BenchmarkContainerOpenerCount is the scheduled lid recheck's count over
-// the same mix.
 func BenchmarkContainerOpenerCount(b *testing.B) {
 	s, w := openOriginMix(b)
 	b.ReportAllocs()

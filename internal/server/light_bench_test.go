@@ -12,8 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkBroadcastLight measures one changed sky section reaching twenty
-// players, half on the view border and half tracking all eight neighbours.
 func BenchmarkBroadcastLight(b *testing.B) {
 	s, w := newBlockBenchServer(b, 0)
 	dim := s.dimensionOfWorld(w)
@@ -29,8 +27,6 @@ func BenchmarkBroadcastLight(b *testing.B) {
 				}
 			}
 		}
-		// Drain the queues directly to measure selection, encoding and enqueue
-		// without a network writer's scheduling or socket cost.
 		c.out = &mailbox{c: c, wake: make(chan struct{}, 1)}
 		s.assignPlayerSlot(c)
 		s.clients[p.UUID] = c
@@ -50,9 +46,6 @@ func BenchmarkBroadcastLight(b *testing.B) {
 	}
 }
 
-// BenchmarkBroadcastLightCompressed is BenchmarkBroadcastLight's recipients
-// with a real writer each at compression threshold 256, timing the
-// broadcast and every border recipient's write of one large light update.
 func BenchmarkBroadcastLightCompressed(b *testing.B) {
 	s, w := newBlockBenchServer(b, 0)
 	dim := s.dimensionOfWorld(w)

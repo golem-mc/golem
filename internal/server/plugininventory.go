@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// invSlots is a fixed-size store of slots; pluginInv builds the whole
 // Inventory on it. Each store takes its own locks and tells the viewers.
 type invSlots interface {
 	size() int
@@ -17,19 +16,14 @@ type invSlots interface {
 	set(i int, s protocol.ItemStack)
 }
 
-// pluginInv is a plugin.Inventory over a slot store.
 type pluginInv struct {
 	kind    plugin.InventoryType
 	slots   invSlots
 	holder  any
 	viewers func() []plugin.Player
-	// storage is how many leading slots Add and FirstEmpty use, 0 for all;
-	// a player's 41 slots fill only the 36 of storage.
-	// vanilla: Inventory.getFreeSlot, Inventory.add
 	storage int
 }
 
-// room is the number of slots Add and FirstEmpty may fill.
 func (i *pluginInv) room() int {
 	if i.storage > 0 {
 		return i.storage
@@ -55,7 +49,6 @@ func (i *pluginInv) Item(slot int) plugin.ItemStack {
 	return pluginStack(i.slots.get(slot))
 }
 
-// SetItem leaves the slot alone for a stack the codec refuses.
 func (i *pluginInv) SetItem(slot int, s plugin.ItemStack) {
 	st, ok := pluginProtocolStack(s)
 	if ok && slot >= 0 && slot < i.Size() {
@@ -82,9 +75,6 @@ func (i *pluginInv) SetContents(stacks []plugin.ItemStack) {
 	}
 }
 
-// Add merges into similar stacks first, then fills empty slots, as
-// Container.addItem does.
-// vanilla: SimpleContainer.addItem
 func (i *pluginInv) Add(stacks ...plugin.ItemStack) []plugin.ItemStack {
 	var left []plugin.ItemStack
 	for _, s := range stacks {
@@ -125,9 +115,7 @@ func (i *pluginInv) Add(stacks ...plugin.ItemStack) []plugin.ItemStack {
 	return left
 }
 
-// Remove takes the stacks' counts out of the similar stacks, last slot
 // first-served in slot order, and answers what was missing.
-// vanilla: SimpleContainer.removeItemType
 func (i *pluginInv) Remove(stacks ...plugin.ItemStack) []plugin.ItemStack {
 	var missing []plugin.ItemStack
 	for _, s := range stacks {
@@ -159,8 +147,6 @@ func (i *pluginInv) Remove(stacks ...plugin.ItemStack) []plugin.ItemStack {
 	return missing
 }
 
-// pluginProtoCounted converts a stack that may exceed one slot's size: the
-// codec reads a count past the item's maximum as 1, so the count is set after.
 func pluginProtoCounted(s plugin.ItemStack) (protocol.ItemStack, bool) {
 	count := s.Count
 	s.Count = min(s.Count, 1)
@@ -211,8 +197,6 @@ func (i *pluginInv) Clear() {
 	}
 }
 
-// playerSlots is a player's slots addressed as /item does: the 36 of the
-// inventory with the hotbar first, or the 27 of the ender chest.
 type playerSlots struct {
 	c     *client
 	base  command.ItemSlot
@@ -235,7 +219,6 @@ func (p pluginPlayer) viewerList() func() []plugin.Player {
 	}
 }
 
-// pluginPlayerInv is a player's inventory with its equipment and held slot.
 type pluginPlayerInv struct {
 	*pluginInv
 	pluginPlayerEquipment
@@ -268,9 +251,6 @@ func (i pluginPlayerInv) SetHeldSlot(slot int) {
 	c.broadcastEquipment()
 }
 
-// pluginPlayerEquipment is a player's worn and held items. A player drops
-// all of it on death, so drop chances read 0 (the unused value) and ignore
-// writes.
 type pluginPlayerEquipment struct{ c *client }
 
 func (p pluginPlayer) Equipment() plugin.Equipment { return pluginPlayerEquipment{p.c} }
@@ -302,8 +282,6 @@ func (p pluginPlayer) SetCursor(s plugin.ItemStack) {
 	}
 }
 
-// blockSlots is a container block entity's slots. A write reaches every
-// window open on the container.
 type blockSlots struct{ b pluginBlockEntity }
 
 func (s blockSlots) size() int {
@@ -330,7 +308,6 @@ func (s blockSlots) set(i int, st protocol.ItemStack) {
 	})
 }
 
-// containerInventoryTypes maps container kinds to the API's kinds.
 var containerInventoryTypes = map[world.BlockEntityKind]plugin.InventoryType{
 	world.KindChest: plugin.InvChest, world.KindTrappedChest: plugin.InvChest, world.KindBarrel: plugin.InvBarrel,
 	world.KindShulkerBox: plugin.InvShulkerBox, world.KindHopper: plugin.InvHopper,
@@ -339,8 +316,6 @@ var containerInventoryTypes = map[world.BlockEntityKind]plugin.InventoryType{
 	world.KindFurnace: plugin.InvFurnace, world.KindBlastFurnace: plugin.InvBlastFurnace, world.KindSmoker: plugin.InvSmoker,
 }
 
-// Inventory is the container's own slots; a double chest's halves are two
-// inventories.
 func (b pluginContainer) Inventory() plugin.Inventory {
 	return &pluginInv{
 		kind:   containerInventoryTypes[b.entity.Kind],

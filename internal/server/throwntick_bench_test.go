@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// BenchmarkTickThrownInHerd ticks thrown bodies above a flat world's herd,
-// one more snowball every 20 ticks.
 func BenchmarkTickThrownInHerd(b *testing.B) {
 	for _, cows := range []int{0, 2000} {
 		b.Run(strconv.Itoa(cows), func(b *testing.B) {
@@ -53,8 +51,6 @@ func BenchmarkTickThrownInHerd(b *testing.B) {
 	}
 }
 
-// BenchmarkTickThrowablesIdleCarts runs the thrown tick over idle minecarts
-// with no thrown body anywhere.
 func BenchmarkTickThrowablesIdleCarts(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	for i := range 2000 {
@@ -71,8 +67,6 @@ func BenchmarkTickThrowablesIdleCarts(b *testing.B) {
 	}
 }
 
-// BenchmarkTickThrownBesideHulls runs the thrown tick over one snowball
-// hanging beside idle minecarts and boats far from it.
 func BenchmarkTickThrownBesideHulls(b *testing.B) {
 	for _, hulls := range []int{0, 2000} {
 		b.Run(strconv.Itoa(hulls), func(b *testing.B) {
@@ -103,8 +97,6 @@ func BenchmarkTickThrownBesideHulls(b *testing.B) {
 	}
 }
 
-// BenchmarkTickThrownBesideStands ticks snowballs held aloft over a spread of
-// armor stands no flight reaches.
 func BenchmarkTickThrownBesideStands(b *testing.B) {
 	for _, balls := range []int{100, 1} {
 		for _, stands := range []int{0, 2000} {

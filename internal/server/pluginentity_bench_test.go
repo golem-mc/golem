@@ -10,8 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkPluginEntityLocation times resolving a plugin entity handle's
-// location beside 2000 cows and 2000 item entities.
 func BenchmarkPluginEntityLocation(b *testing.B) {
 	mob, item := newPluginEntityBenchHandles(b)
 	for _, bc := range []struct {

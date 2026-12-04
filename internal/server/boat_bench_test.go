@@ -29,7 +29,6 @@ func BenchmarkTickBoatOnStretchedLeash(b *testing.B) {
 	}
 }
 
-// BenchmarkTickBoatsInHerd times one empty boat far from a herd of cows.
 func BenchmarkTickBoatsInHerd(b *testing.B) {
 	for _, cows := range []int{0, 2000} {
 		b.Run(fmt.Sprint(cows), func(b *testing.B) {

@@ -80,8 +80,6 @@ func TestWriteBatchBusySliceDoesNotResetLightSlice(t *testing.T) {
 }
 
 func TestWriteBatchCountsSlackPerSlice(t *testing.T) {
-	// A busy batch alternating with a small one must not reset or advance
-	// the other buffer's count.
 	m := testMailbox()
 	fillMailbox(m, 2048)
 	for range 2 * spareSlackFlushes {
@@ -91,7 +89,6 @@ func TestWriteBatchCountsSlackPerSlice(t *testing.T) {
 		t.Fatalf("oversized buffer kept: spare %d, queue %d", cap(m.spare), cap(m.queue))
 	}
 
-	// Two lightly used oversized buffers each need their own flushes.
 	m = testMailbox()
 	m.spare = make([]outbound, 0, 2048)
 	m.queue = make([]outbound, 0, 2048)
@@ -146,8 +143,6 @@ func TestMailboxOverflowLogsQueuedBytesDuringDrain(t *testing.T) {
 			t.Fatal("mailbox rejected the first packet")
 		}
 		go func() {
-			// Fake time advances once the logger blocks on the read, without
-			// synchronizing the warning's queued-byte read with the drain.
 			time.Sleep(time.Nanosecond)
 			c.out.release()
 		}()

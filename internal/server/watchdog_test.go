@@ -17,15 +17,10 @@ import (
 	"github.com/golem-mc/golem/internal/config"
 )
 
-// fakeWatchClock is a tickClock the test moves by hand: Wait returns once
-// the test has set the time to its argument or past it.
 type fakeWatchClock struct {
-	mu  sync.Mutex
-	now time.Time
-	// moved is closed and replaced on every set, waking the waiters.
+	mu    sync.Mutex
+	now   time.Time
 	moved chan struct{}
-	// waits gets each Wait's target while it has room, so the test can
-	// move the clock to where the loop waits.
 	waits chan time.Time
 }
 
@@ -63,9 +58,6 @@ func (c *fakeWatchClock) Wait(t time.Time, done <-chan struct{}) bool {
 	}
 }
 
-// startHungTick starts a server whose loop runs on a fake clock and whose
-// first tick blocks until the test ends, and returns the clock and the
-// tick's scheduled start as the loop published it.
 func startHungTick(t *testing.T, maxTickTime int64) (*Server, *fakeWatchClock, time.Time) {
 	t.Helper()
 	cfg := config.Default()
@@ -96,7 +88,6 @@ func startHungTick(t *testing.T, maxTickTime int64) (*Server, *fakeWatchClock, t
 		s.Shutdown()
 	})
 
-	// The loop's first wait is the one in waits: nothing else waits yet.
 	clock.set(<-clock.waits)
 	<-entered
 	return s, clock, time.Unix(0, s.nextTickNanos.Load())
@@ -111,9 +102,6 @@ func stopRequested(s *Server) bool {
 	}
 }
 
-// TestWatchdogCrashesAServerWhoseTickOverrunsMaxTickTime checks that a tick
-// running past max-tick-time requests the crash stop, writes the crash
-// report and exits with 1 ten seconds later.
 func TestWatchdogCrashesAServerWhoseTickOverrunsMaxTickTime(t *testing.T) {
 	s, clock, start := startHungTick(t, 100)
 	s.Config.ServerID = "lobby-1"
@@ -161,8 +149,6 @@ func TestWatchdogCrashesAServerWhoseTickOverrunsMaxTickTime(t *testing.T) {
 	}
 }
 
-// TestWatchdogIsOffAtMaxTickTimeZero checks that max-tick-time 0 watches
-// nothing: a tick hung for a minute requests no stop.
 func TestWatchdogIsOffAtMaxTickTimeZero(t *testing.T) {
 	s, clock, start := startHungTick(t, 0)
 	s.StartWatchdog(t.TempDir(), io.Discard, func(code int) { t.Errorf("exit(%d) with the watchdog off", code) })
@@ -172,9 +158,6 @@ func TestWatchdogIsOffAtMaxTickTimeZero(t *testing.T) {
 	}
 }
 
-// TestWatchdogReportGroupsIdenticalGoroutines checks that a crash with many
-// goroutines parked in one place prints the tickLoop stack first, folds the
-// identical stacks into one counted entry and writes that same text to disk.
 func TestWatchdogReportGroupsIdenticalGoroutines(t *testing.T) {
 	s, clock, start := startHungTick(t, 100)
 	release := make(chan struct{})
@@ -189,7 +172,6 @@ func TestWatchdogReportGroupsIdenticalGoroutines(t *testing.T) {
 	}
 	defer close(release)
 	ready.Wait()
-	// Let every goroutine reach its receive before the dump.
 	time.Sleep(50 * time.Millisecond)
 
 	dir := t.TempDir()

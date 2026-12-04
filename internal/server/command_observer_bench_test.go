@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkCommandObserverPlacement places an observer and runs its pulse out.
 func BenchmarkCommandObserverPlacement(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	ws := worldScope{srv: s, in: func() *dimension { return s.allDims()[0] }}

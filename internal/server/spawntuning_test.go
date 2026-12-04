@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestPluginWorldSpawnTuning checks that the plugin.World spawn limit and
-// rate methods act on their own dimension only and ignore a category out of
-// range.
 func TestPluginWorldSpawnTuning(t *testing.T) {
 	t.Parallel()
 	a, b := pluginWorld{dim: &dimension{}}, pluginWorld{dim: &dimension{}}

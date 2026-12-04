@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkHopperRing measures a tick of 64 closed, 16-hopper rings.
 func BenchmarkHopperRing(b *testing.B) {
 	logger := slog.Default()
 	slog.SetDefault(slog.New(slog.DiscardHandler))
@@ -35,17 +34,13 @@ func BenchmarkHopperRing(b *testing.B) {
 		}
 	}
 	b.Cleanup(func() {
-		// The idle observer has no connection to close during shutdown.
 		delete(s.clients, uuid.Nil)
 		for _, pos := range holds {
 			w.Release(pos)
 		}
 		s.Shutdown()
 	})
-	// Exercise notification discovery with a player present and no window open.
 	s.clients[uuid.Nil] = &client{}
-	// A closed path visiting all 16 cells of a 4x4 square, folding inward
-	// because its outer perimeter alone has only 12 cells.
 	ring := [16][2]int32{
 		{0, 0}, {1, 0}, {2, 0}, {3, 0},
 		{3, 1}, {2, 1}, {1, 1}, {1, 2},
@@ -88,8 +83,6 @@ func BenchmarkHopperRing(b *testing.B) {
 	b.StopTimer()
 }
 
-// BenchmarkChainedHoppersWithChests measures blocked, empty and transferring
-// chains, including the block-entity dispatch and container wake drain.
 func BenchmarkChainedHoppersWithChests(b *testing.B) {
 	const side = int32(64)
 	s, w := newBlockBenchServer(b, side/16)
@@ -118,8 +111,6 @@ func BenchmarkChainedHoppersWithChests(b *testing.B) {
 				w.SetBlock(x, 65, z, chest)
 				w.EnsureBlockEntity(x, 65, z, world.KindChest)
 			default:
-				// Prime each hopper so the chain transfers before the first
-				// item from the source reaches its far end.
 				be.Put(0, protocol.ItemStack{ItemID: cobble.ItemID, Count: 1})
 				if x == 0 {
 					w.SetBlock(x, 65, z, chest)
@@ -156,7 +147,6 @@ func BenchmarkChainedHoppersWithChests(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := range b.N {
-		// Renew the stock before the source or sink runs out of space.
 		if i > 0 && i%(512*int(world.HopperMoveInterval)) == 0 {
 			b.StopTimer()
 			for j, source := range sources {
@@ -171,8 +161,6 @@ func BenchmarkChainedHoppersWithChests(b *testing.B) {
 	}
 }
 
-// BenchmarkHopperCachedFailedPull measures a tick of an enabled, empty hopper whose pull
-// from an unchanged empty container above already failed once.
 func BenchmarkHopperCachedFailedPull(b *testing.B) {
 	hopper := registry.MustState("minecraft:hopper", map[string]string{"facing": "down", "enabled": "true"})
 	chest := func(typ string) uint16 {
@@ -222,7 +210,6 @@ func BenchmarkHopperCachedFailedPull(b *testing.B) {
 	}
 }
 
-// BenchmarkHopperPullFromDoubleChest measures a successful pull from a double chest above.
 func BenchmarkHopperPullFromDoubleChest(b *testing.B) {
 	hopper := registry.MustState("minecraft:hopper", map[string]string{"facing": "down", "enabled": "true"})
 	chest := func(typ string) uint16 {
@@ -255,7 +242,6 @@ func BenchmarkHopperPullFromDoubleChest(b *testing.B) {
 	}
 }
 
-// BenchmarkHopperCopperChestLookup measures the lookup on a hopper's target cache miss.
 func BenchmarkHopperCopperChestLookup(b *testing.B) {
 	_, w := newBlockBenchServer(b, 1)
 	w.SetBlock(1, 65, 1, registry.MustState("minecraft:copper_chest", map[string]string{"facing": "north", "type": "left"}))
@@ -274,7 +260,6 @@ func BenchmarkHopperCopperChestLookup(b *testing.B) {
 	}
 }
 
-// BenchmarkHopperRefreshMiss measures resolving a block after invalidating the hopper's target cache.
 func BenchmarkHopperRefreshMiss(b *testing.B) {
 	air := registry.BlockAir.DefaultState()
 	left := registry.MustState("minecraft:copper_chest", map[string]string{"facing": "north", "type": "left"})
@@ -325,8 +310,6 @@ func BenchmarkHopperRefreshMiss(b *testing.B) {
 	}
 }
 
-// BenchmarkFullBlockedHopper measures a tick of an enabled, full hopper pointing
-// into a full barrel, after its push failed once.
 func BenchmarkFullBlockedHopper(b *testing.B) {
 	hopper := registry.MustState("minecraft:hopper", map[string]string{"facing": "down", "enabled": "true"})
 	barrel := registry.MustState("minecraft:barrel", map[string]string{"facing": "up", "open": "false"})
@@ -367,7 +350,6 @@ func BenchmarkFullBlockedHopper(b *testing.B) {
 	}
 }
 
-// BenchmarkHopperUnwatchedRemainders measures a hopper retrying incompatible drops.
 func BenchmarkHopperUnwatchedRemainders(b *testing.B) {
 	stone := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 63}
 	dirt := protocol.ItemStack{ItemID: int32(registry.ItemDirt), Count: 64}
@@ -396,8 +378,6 @@ func BenchmarkHopperUnwatchedRemainders(b *testing.B) {
 	}
 }
 
-// BenchmarkHopperDistantItems measures the block-entity pass with one hopper
-// and N drops outside its pickup area.
 func BenchmarkHopperDistantItems(b *testing.B) {
 	stone := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}
 	for _, n := range []int{0, 1024, 8192} {
@@ -418,8 +398,6 @@ func BenchmarkHopperDistantItems(b *testing.B) {
 	}
 }
 
-// BenchmarkHopperHeight measures a block-entity pass over hoppers sharing a
-// column with unreachable drops.
 func BenchmarkHopperHeight(b *testing.B) {
 	stone := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}
 	for _, n := range []int{0, 16, 256} {
@@ -445,8 +423,6 @@ func BenchmarkHopperHeight(b *testing.B) {
 	}
 }
 
-// BenchmarkHopperCartDistantVehicles measures an empty hopper cart's pull
-// with N container vehicles outside its pickup area.
 func BenchmarkHopperCartDistantVehicles(b *testing.B) {
 	for _, n := range []int{0, 256, 2048} {
 		b.Run(fmt.Sprintf("N=%d", n), func(b *testing.B) {
@@ -463,8 +439,6 @@ func BenchmarkHopperCartDistantVehicles(b *testing.B) {
 	}
 }
 
-// BenchmarkHopperCartCompetingContainers is BenchmarkHopperCartDistantVehicles
-// with two empty chest carts sharing the hopper cart's pickup box.
 func BenchmarkHopperCartCompetingContainers(b *testing.B) {
 	for _, n := range []int{0, 256, 2048} {
 		b.Run(fmt.Sprintf("N=%d", n), func(b *testing.B) {
@@ -506,8 +480,6 @@ func BenchmarkHopperVehicleChoice(b *testing.B) {
 	}
 }
 
-// BenchmarkHopperItemBox measures hopper item-box queries with N unrelated
-// items in distant chunks.
 func BenchmarkHopperItemBox(b *testing.B) {
 	stone := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}
 	for _, n := range []int{0, 1024, 8192} {
@@ -531,7 +503,6 @@ func BenchmarkHopperItemBox(b *testing.B) {
 	}
 }
 
-// BenchmarkHopperItemBoxMany measures a hopper item-box query that finds N
 // items in section order across a chunk border.
 func BenchmarkHopperItemBoxMany(b *testing.B) {
 	stone := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}
@@ -539,7 +510,6 @@ func BenchmarkHopperItemBoxMany(b *testing.B) {
 		b.Run(fmt.Sprintf("N=%d", n), func(b *testing.B) {
 			s, w := newBlockBenchServer(b, 1)
 			for i := range n {
-				// Alternate sides of the x=0 chunk border inside the box.
 				x := 0.2 + 0.5*float64(i%2)
 				if i%2 == 0 {
 					x = -x
@@ -569,8 +539,6 @@ func BenchmarkEmptyHopperCartPickup(b *testing.B) {
 	}
 }
 
-// BenchmarkCartMouthPickup measures a hopper cart taking the item in its
-// mouth while N other items touch only its body.
 func BenchmarkCartMouthPickup(b *testing.B) {
 	stone := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}
 	for _, n := range []int{0, 16, 128} {
@@ -606,8 +574,6 @@ func BenchmarkCartMouthPickup(b *testing.B) {
 	}
 }
 
-// BenchmarkCartRejectedPickup measures a failed mouth search followed by a
-// failed body search with disjoint drops.
 func BenchmarkCartRejectedPickup(b *testing.B) {
 	stone := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 63}
 	dirt := protocol.ItemStack{ItemID: int32(registry.ItemDirt), Count: 64}
@@ -672,7 +638,6 @@ func BenchmarkHopperItemColumns(b *testing.B) {
 	w.FlushLighting()
 	b.Cleanup(s.dropItemColumns)
 
-	// Warm the map storage once so the loop measures steady-state clear and refill.
 	s.indexItemColumns(w)
 	for _, h := range hoppers {
 		s.itemsOverColumn(w, h, hopperBox(h))

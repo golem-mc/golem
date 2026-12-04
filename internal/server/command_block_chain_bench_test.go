@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkCommandBlockChain100 walks one hundred inactive chain blocks,
-// isolating the chain's state and entity lookups from command runs.
 func BenchmarkCommandBlockChain100(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	const y = int32(world.GroundLevel + 2)

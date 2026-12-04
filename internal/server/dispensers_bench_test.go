@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkDispenserChest measures a complete dispense visit facing a tame donkey.
 func BenchmarkDispenserChest(b *testing.B) {
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -52,7 +51,6 @@ func BenchmarkDispenserChest(b *testing.B) {
 		m.Horse.Items = nil
 		s.SetInventoryAt(4, 64, 0, 0, stack)
 		s.Dispense(4, 64, 0, protocol.FaceSouth)
-		// Bound the item list when comparing a behaviour that ejects the chest.
 		clear(s.items)
 		s.items = s.items[:0]
 	}

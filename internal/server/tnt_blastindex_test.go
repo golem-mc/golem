@@ -7,9 +7,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/entity"
 )
 
-// TestTNTBlastIndexNear checks the index yields the bodies within reach in
 // list order, plus any added since the build, and the whole list once the
-// indexed prefix changed.
 func TestTNTBlastIndexNear(t *testing.T) {
 	mk := func(x float64) *tntEntity { return &tntEntity{tnt: &entity.TNT{X: x, Y: 64, Z: 0.5}} }
 	var list []*tntEntity
@@ -49,7 +47,6 @@ func TestTNTBlastIndexNear(t *testing.T) {
 	}
 }
 
-// TestTNTBlastIndexHeight checks the height cut keeps bodies at cy±radius,
 // drops those beyond, keeps list order, and that ys follows drop and build.
 func TestTNTBlastIndexHeight(t *testing.T) {
 	const cy, radius = 64.0, 4.0
@@ -111,8 +108,6 @@ func BenchmarkTNTBlastIndex(b *testing.B) {
 		z := float64(i/64)*32 + 0.5
 		scattered[i] = &tntEntity{tnt: &entity.TNT{X: x, Y: 64, Z: z}}
 	}
-	// Place a nearby survivor in an adjacent cell so the sparse query returns
-	// candidates across cells without shrinking the scattered bounding box.
 	scattered[count-1] = &tntEntity{tnt: &entity.TNT{X: 39.5, Y: 64, Z: 32.5}}
 	b.Run("ScatteredBuild", func(b *testing.B) {
 		b.ReportAllocs()

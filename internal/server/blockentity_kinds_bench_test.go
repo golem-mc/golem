@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkIdleBlockEntities is one block entity tick over 16384 block
-// entities of one kind that have nothing to do.
 func BenchmarkIdleBlockEntities(b *testing.B) {
 	const side = 128
 	y := int32(world.GroundLevel + 3)

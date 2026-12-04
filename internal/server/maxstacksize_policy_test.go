@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// maxStackSizeByIDAllowed lists the callers with only an item id, no stack.
 var maxStackSizeByIDAllowed = map[string]bool{
 	"internal/server/entity/villagerfood.go":   true,
 	"internal/server/inventory/merchant.go":    true,
@@ -17,8 +16,6 @@ var maxStackSizeByIDAllowed = map[string]bool{
 	"internal/server/rules/loot.go":            true,
 }
 
-// TestMaxStackSizeByIDStaysWithIDOnlyCallers keeps stack holders on
-// registry.StackMaxStackSize, vanilla's ItemStack.getMaxStackSize.
 func TestMaxStackSizeByIDStaysWithIDOnlyCallers(t *testing.T) {
 	t.Parallel()
 	root := moduleRoot(t)

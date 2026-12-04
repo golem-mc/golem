@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// runCommandCart performs the cart's command as the cart.
-// vanilla: BaseCommandBlock.performCommand
 func (s *Server) runCommandCart(it *minecartEntity) {
 	gameTime, _ := s.world.Time()
 	enabled := it.w.BoolRule(world.RuleCommandBlocksWork)
@@ -44,10 +42,7 @@ func (s *Server) runCommandCart(it *minecartEntity) {
 	s.minecartsMu.Unlock()
 }
 
-// newCommandCartSource is the runner the cart's command runs as: at the
-// cart, facing its yaw, @s the cart itself, at gamemaster permission. Called
 // under the cart lock.
-// vanilla: MinecartCommandBlock.MinecartCommandBase.createCommandSourceStack
 func (s *Server) newCommandCartSource(it *minecartEntity, trackOutput bool) *commandBlockSource {
 	m := it.cart
 	name := "@"
@@ -75,9 +70,6 @@ func nbtOfNetwork(data string) nbt.Tag {
 	return tag
 }
 
-// handleSetCommandMinecart handles Program Command Minecart, the edit
-// screen's Done button, for a creative gamemaster.
-// vanilla: ServerGamePacketListenerImpl.handleSetCommandMinecart
 func (c *client) handleSetCommandMinecart(r *protocol.Reader) error {
 	id := r.ReadVarInt()
 	input := r.ReadString(32767)

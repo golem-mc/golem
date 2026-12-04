@@ -12,9 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// loadPackStems reads the enabled packs' level stems (data/*/dimension/*.json)
-// by dimension name, those replacing a vanilla dimension included.
-// vanilla: RegistryDataLoader.DIMENSION_REGISTRIES
 func loadPackStems(dirs []string) (map[string]nbt.Compound, error) {
 	stems, err := datapack.LoadRegistryEntries(dirs, "dimension", func(file string, err error) {
 		slog.Warn("Skipping data pack file " + file + ": " + err.Error())
@@ -33,15 +30,12 @@ func loadPackStems(dirs []string) (map[string]nbt.Compound, error) {
 	return out, nil
 }
 
-// vanillaDimensionTypes is each vanilla dimension's type, which a pack stem
-// replacing it must name.
 var vanillaDimensionTypes = map[string]string{
 	world.DimensionName: world.DimensionType,
 	world.NetherName:    world.NetherType,
 	world.EndName:       world.EndType,
 }
 
-// stemWorldShape resolves a stem's dimension type: its registry id and shape.
 func stemWorldShape(stem nbt.Compound) (typeID int32, shape world.DimensionShape, err error) {
 	types, _ := registry.Get("minecraft:dimension_type")
 	typeName, _ := nbt.Get[nbt.String](stem, "type")
@@ -53,11 +47,6 @@ func stemWorldShape(stem nbt.Compound) (typeID int32, shape world.DimensionShape
 	return typeID, shape, err
 }
 
-// vanillaStemGenerator builds the generator of the pack stem replacing the
-// vanilla dimension name, if there is one the server can model and whose type
-// is the vanilla dimension's; otherwise it warns and answers nil. build makes
-// the generator from the stem's generator compound and shape.
-// vanilla: WorldDimensions.bake
 func vanillaStemGenerator(stems map[string]nbt.Compound, name string, build func(nbt.Compound, world.DimensionShape) (world.Generator, error)) world.Generator {
 	stem, ok := stems[name]
 	if !ok {
@@ -82,9 +71,6 @@ func vanillaStemGenerator(stems map[string]nbt.Compound, name string, build func
 	return gen
 }
 
-// earlyOverworldGenerator is the generator of a pack stem replacing
-// minecraft:overworld, read from the packs level.dat selects before the world
-// is opened; nil when no pack replaces it.
 func (s *Server) earlyOverworldGenerator(levelSeed string) world.Generator {
 	if s.Config.SafeMode {
 		return nil
@@ -106,9 +92,7 @@ func (s *Server) earlyOverworldGenerator(levelSeed string) world.Generator {
 	})
 }
 
-// packDimensions builds a dimension for each stem the server can model, in name
 // order; the others are skipped with a warning. A stem named after a vanilla
-// dimension is not one: makeDimensions applies it to that dimension.
 func (s *Server) packDimensions(seed int64) []*dimension {
 	var out []*dimension
 	for _, name := range slices.Sorted(maps.Keys(s.packStems)) {

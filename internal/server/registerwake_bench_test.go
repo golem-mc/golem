@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/entity"
 )
 
-// BenchmarkRegisterWakeEmptyHerd times the per-tick wake registration when
-// nothing woke, beside a large herd with no vex.
 func BenchmarkRegisterWakeEmptyHerd(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	dim := s.allDims()[0]

@@ -4,16 +4,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// gameTestGrid is one dimension's next test corner and current row bounds.
-// vanilla: StructureGridSpawner.DimensionGridState
 type gameTestGrid struct {
 	first, next   [3]int32
 	rowZ, rowMaxZ int32
 	columns       int32
 }
 
-// spawnGameTest advances by padded structure bounds, not the template's size.
-// vanilla: StructureGridSpawner.spawnStructure
 func (s *Server) spawnGameTest(t *gameTest) *gameTest {
 	ticker := &s.gameTests
 	if ticker.grids == nil {

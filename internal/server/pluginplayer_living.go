@@ -13,9 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// pluginCarried holds the Entity flags a player carries from its file
-// without simulating them (Invulnerable, NoCollide), as a plugin last set
-// them. They last the session; the save keeps the loaded values.
 type pluginCarried struct {
 	mu    sync.Mutex
 	flags map[string]bool
@@ -28,9 +25,7 @@ func (p pluginPlayer) flag(key string) bool {
 	return flagOf(p.c, key)
 }
 
-// flagOf reads a carried flag without the validity check, so the damage path
 // takes no Server.mu. c.saved is assigned once at login (playerdata.go) before
-// the client can be hurt and never mutated afterwards.
 func flagOf(c *client, key string) bool {
 	c.pluginCarried.mu.Lock()
 	v, set := c.pluginCarried.flags[key]
@@ -50,9 +45,6 @@ func (p pluginPlayer) setFlag(key string, v bool) {
 	p.c.pluginCarried.mu.Unlock()
 }
 
-// carriedInvulnerable is the Invulnerable flag, which refuses every damage
-// type that does not bypass invulnerability.
-// vanilla: Entity.isInvulnerableToBase
 func (c *client) carriedInvulnerable() bool { return flagOf(c, "Invulnerable") }
 
 func (p pluginPlayer) NameVisible() bool { return p.look().NameVisible }
@@ -73,8 +65,6 @@ func (p pluginPlayer) look() player.Appearance {
 	return p.c.player.Appearance()
 }
 
-// setLook changes one carried entity field and tells everyone who sees the
-// player, the player included.
 func (p pluginPlayer) setLook(change func(*player.Appearance)) {
 	if !p.IsValid() {
 		return
@@ -115,8 +105,6 @@ func (p pluginPlayer) SetCustomName(t *plugin.Text) {
 	p.setLook(func(a *player.Appearance) { a.Name = wire })
 }
 
-// entity is the UUID-bound handle whose methods read and drive the live body
-// through the command layer, which serves a player as it serves a mob.
 func (p pluginPlayer) entity() pluginEntity {
 	return pluginEntity{host: p.hostOrAdapter(), id: p.c.profile.UUID}
 }
@@ -184,14 +172,12 @@ func (p pluginPlayer) Velocity() plugin.Vec3 {
 	return plugin.Vec3{X: v.X, Y: v.Y, Z: v.Z}
 }
 
-// SetVelocity replaces the delta movement and sends it to the client.
 func (p pluginPlayer) SetVelocity(v plugin.Vec3) {
 	if p.IsValid() {
 		p.c.setVelocity(p.c.theWorld(), v.X, v.Y, v.Z)
 	}
 }
 
-// vitalsField reads one field of the vitals, zero for a handle that is not valid.
 func vitalsField[T any](p pluginPlayer, read func(*player.Vitals) T) (out T) {
 	if v := p.vitals(); p.IsValid() {
 		out = read(&v)
@@ -203,8 +189,6 @@ func (p pluginPlayer) FireTicks() int {
 	return max(vitalsField(p, func(v *player.Vitals) int { return v.FireTicks }), 0)
 }
 
-// SetFireTicks sets the burn; zero or less puts it out.
-// vanilla: Entity.setRemainingFireTicks
 func (p pluginPlayer) SetFireTicks(n int) {
 	if p.IsValid() {
 		p.c.player.UpdateVitals(func(v *player.Vitals) { v.FireTicks = max(n, 0) })
@@ -257,8 +241,6 @@ func (p pluginPlayer) MaxHealth() float32 {
 	return 0
 }
 
-// SetHealth clamps to max health; zero kills as /kill does.
-// vanilla: LivingEntity.setHealth
 func (p pluginPlayer) SetHealth(h float32) {
 	if !p.IsValid() || p.vitals().Dead {
 		return
@@ -271,8 +253,6 @@ func (p pluginPlayer) SetHealth(h float32) {
 	p.setVitals(func(v *player.Vitals) { v.Health = health })
 }
 
-// Heal adds health after EntityRegainHealthEvent.
-// vanilla: LivingEntity.heal
 func (p pluginPlayer) Heal(amount float32, reason plugin.RegainReason) {
 	if !p.IsValid() || amount <= 0 || p.vitals().Dead {
 		return
@@ -297,8 +277,6 @@ func (p pluginPlayer) Kill() {
 	}
 }
 
-// Killer is the player credited with the last hurt, while that credit lasts.
-// vanilla: LivingEntity.getLastHurtByPlayer
 func (p pluginPlayer) Killer() (plugin.Player, bool) {
 	v := p.vitals()
 	if !p.IsValid() || v.LastHurtByPlayer == [16]byte{} || v.AgeTicks-v.LastHurtByPlayerAge >= 100 {
@@ -350,9 +328,6 @@ func (p pluginPlayer) ClearEffects() {
 
 func (p pluginPlayer) Gliding() bool { return p.IsValid() && p.c.player.Appearance().FallFlying }
 
-// SetGliding does nothing: the client starts and ends a glide with its own
-// command, and the server follows it.
-// vanilla: ServerGamePacketListenerImpl.handlePlayerCommand
 func (p pluginPlayer) SetGliding(bool) {}
 
 func (p pluginPlayer) Sleeping() bool { return p.IsValid() && p.c.player.Sleep().Lying }

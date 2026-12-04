@@ -10,8 +10,6 @@ import (
 )
 
 type (
-
-	// Keep method sets separate so handles satisfy only their own kind's interfaces.
 	mobOps  struct{ e pluginEntity }
 	ageOps  struct{ e pluginEntity }
 	loveOps struct{ e pluginEntity }

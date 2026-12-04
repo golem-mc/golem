@@ -166,7 +166,6 @@ func (p pluginPlayer) requestCookie(key plugin.Key, fn func([]byte, bool)) {
 	requests := c.pluginCookies[key.String()]
 	c.pluginCookies[key.String()] = append(requests, pluginCookieRequest{p.hostOrAdapter(), fn})
 	c.pluginMu.Unlock()
-	// Coalesce outstanding requests: one response completes all callbacks for its key.
 	if len(requests) == 0 {
 		var b protocol.Buffer
 		b.PutString(key.String())
@@ -232,7 +231,6 @@ func pluginParticleOptions(particle plugin.Particle) (int32, []byte, bool) {
 	opts["arrival_in_ticks"] = nbt.Int(int32(particle.ArrivalTicks))
 	opts["water_blocks"] = nbt.Int(int32(particle.WaterBlocks))
 	opts["burst_impulse_base"] = nbt.Float(particle.BurstImpulse)
-	// Reuse the shared codec; a block particle must retain its exact state properties.
 	var data []byte
 	var ok bool
 	switch id {

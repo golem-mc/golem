@@ -5,8 +5,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// Team is the body's effective team at the time the command reads it.
-// vanilla: TamableAnimal.getTeam
 func (e *entitySnapshot) Team() string {
 	s := e.srv
 	team, _ := s.scoreboard.PlayerTeam(e.uuid.String())

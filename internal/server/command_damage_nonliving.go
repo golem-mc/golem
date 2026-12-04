@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// vanilla: DamageCommand.damage, Entity.hurtServer
 func (e *entitySnapshot) damageNonliving(amount float32, damageType registry.DamageType, origin command.DamageOrigin, cause *damageCause) bool {
 	s := e.srv
 	causing := origin.Cause
@@ -156,9 +155,6 @@ func (e *entitySnapshot) damageNonliving(amount float32, damageType registry.Dam
 	return false
 }
 
-// attacker is the hurting entity's ID, 0 for none; a shaking punch or a
-// surviving hurt posts the entity_damage event.
-// vanilla: ArmorStand.hurtServer, ArmorStand.causeDamage
 func (s *Server) damageArmorStand(ref *armorStandEntity, damageType registry.DamageType, creative, noBuild, mob bool, attacker int32) bool {
 	s.armorStandsMu.Lock()
 	stand := ref.stand
@@ -198,7 +194,6 @@ func (s *Server) damageArmorStand(ref *armorStandEntity, damageType registry.Dam
 	return hit.Landed
 }
 
-// vanilla: ItemFrame.hurtServer, BlockAttachedEntity.hurtServer
 func (s *Server) damageFrame(ref *frameEntity, damageType registry.DamageType, creative, mob bool, cause *damageCause) bool {
 	return s.hurtFrame(arrowFrameHit{w: ref.w, frameID: ref.id, damageType: damageType, dropless: creative, mob: mob, cause: cause},
 		damageType.InTag(registry.DamageTypeTagIDIsExplosion))

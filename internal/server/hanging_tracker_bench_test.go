@@ -10,15 +10,11 @@ import (
 	"github.com/google/uuid"
 )
 
-// hangingBenchSpot is body i's cell on trackerBenchSpot's grid, a block
-// above the ground.
 func hangingBenchSpot(i int) (x, y, z int32) {
 	fx, fz := trackerBenchSpot(i)
 	return int32(fx), world.GroundLevel + 1, int32(fz)
 }
 
-// BenchmarkTickPaintingsTracked runs the whole painting tick over paintings
-// whose survives poll never comes due, every one watched by every player.
 func BenchmarkTickPaintingsTracked(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	dims := registry.PaintingVariants[0]
@@ -39,8 +35,6 @@ func BenchmarkTickPaintingsTracked(b *testing.B) {
 	}
 }
 
-// BenchmarkTickFramesTracked runs the whole item frame tick over frames
-// whose survives poll never comes due, every one watched by every player.
 func BenchmarkTickFramesTracked(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {
@@ -60,8 +54,6 @@ func BenchmarkTickFramesTracked(b *testing.B) {
 	}
 }
 
-// BenchmarkTickKnotsTracked runs the whole leash knot tick over knots whose
-// survives poll never comes due, every one watched by every player.
 func BenchmarkTickKnotsTracked(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {
@@ -80,8 +72,6 @@ func BenchmarkTickKnotsTracked(b *testing.B) {
 	}
 }
 
-// BenchmarkTickFixturesTracked runs the fixtures' tracking pass over text
-// displays, every one watched by every player.
 func BenchmarkTickFixturesTracked(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {

@@ -23,7 +23,6 @@ func (s *Server) askBreed(birth *mobBirth) bool {
 	return !e.Cancelled()
 }
 
-// Register the body before firing so the listener can resolve its handle.
 func (s *Server) hangingPlaced(c *client, w *world.World, id uuid.UUID, entityID, x, y, z, face int32) bool {
 	r := s.plugins
 	if r == nil || !r.Has(pluginruntime.HangingPlace) {

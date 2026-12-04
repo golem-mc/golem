@@ -19,14 +19,11 @@ import (
 	"github.com/google/uuid"
 )
 
-// pluginPlayer binds a handle to a connection, never to a reusable UUID lookup.
 type pluginPlayer struct {
 	host *pluginHost
 	c    *client
 }
 
-// hostOrAdapter is the listener's host the handle was bound to, else the
-// adapter, so a handle built from a connection alone works too.
 func (p pluginPlayer) hostOrAdapter() *pluginHost {
 	if p.host != nil {
 		return p.host
@@ -34,18 +31,12 @@ func (p pluginPlayer) hostOrAdapter() *pluginHost {
 	return p.c.srv.pluginAdapter
 }
 
-// ArrowsInBody is the arrows stuck in the player.
-// vanilla: LivingEntity.getArrowCount
 func (p pluginPlayer) ArrowsInBody() int { return p.c.player.Vitals().ArrowCount }
 
 func (p pluginPlayer) SetArrowsInBody(n int) {
 	p.c.player.UpdateVitals(func(v *player.Vitals) { v.ArrowCount = max(n, 0) })
 }
 
-// ActiveItem is the item the player is using: a drawn bow or food being
-// eaten. A raised trident or shield has no use session here and reads as
-// not using.
-// vanilla: LivingEntity.getUseItem, getUsedItemHand, isUsingItem
 func (p pluginPlayer) ActiveItem() (plugin.ItemStack, plugin.Hand, bool) {
 	p.c.eatMu.Lock()
 	eating := p.c.eat
@@ -106,7 +97,6 @@ func (h *pluginHost) Broadcast(msg plugin.Text) {
 	h.srv.broadcastSystemMessage(pluginProtocolText(msg))
 }
 
-// Remove leaves the player in place: /kill's removal is a death for them.
 func (p pluginPlayer) Remove() {}
 
 func (p pluginPlayer) IsValid() bool {
@@ -210,7 +200,6 @@ func (p pluginPlayer) AttachedPermission(node string) (bool, bool) {
 	return false, false
 }
 
-// pluginPermissionAttachment holds one plugin's transient permission map for a
 // single client connection. Lock order: host.attachMu before c.pluginMu.
 type pluginPermissionAttachment struct {
 	host    *pluginHost
@@ -275,8 +264,6 @@ func (a *pluginPermissionAttachment) Unset(node string) {
 	delete(a.values, node)
 }
 
-// detachLocked marks the attachment removed, clears its values, and drops it
-// from c.pluginAttachments. Caller holds a.c.pluginMu.
 func (a *pluginPermissionAttachment) detachLocked() {
 	if a.removed {
 		return
@@ -468,7 +455,6 @@ func (h *pluginHost) OfflinePlayer(id plugin.UUID) (plugin.OfflinePlayer, bool) 
 	name, cached := h.srv.usercache.nameOf(uuid.UUID(id))
 	p := &pluginOfflinePlayer{host: h, id: id, name: name}
 	root, err := p.loadOnce()
-	// load can return usable backup data alongside a recovery warning.
 	if (err != nil || !cached) && root == nil {
 		return nil, false
 	}
@@ -526,7 +512,6 @@ func (p *pluginOfflinePlayer) RespawnPoint() (plugin.Location, bool) {
 	return plugin.Location{}, false
 }
 func (s *Server) pluginPlayedTimes(id uuid.UUID, root nbt.Compound) (first, last time.Time) {
-	// Vanilla files have no play timestamps; their modification time is the fallback.
 	if info, err := os.Stat(s.players.path(id, ".dat")); err == nil {
 		first = info.ModTime()
 		last = first
@@ -540,7 +525,6 @@ func (s *Server) pluginPlayedTimes(id uuid.UUID, root nbt.Compound) (first, last
 	return first, last
 }
 
-// Statistic reads the counter from the player's stats file.
 func (p *pluginOfflinePlayer) Statistic(s plugin.Statistic) int {
 	stats, err := p.host.srv.players.loadStats(uuid.UUID(p.id))
 	if err != nil || stats == nil {

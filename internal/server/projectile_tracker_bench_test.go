@@ -10,8 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkTickArrowsTracked runs the whole arrow tick over arrows hanging in
-// the air with no gravity, every one watched by every player.
 func BenchmarkTickArrowsTracked(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {
@@ -37,8 +35,6 @@ func BenchmarkTickArrowsTracked(b *testing.B) {
 	}
 }
 
-// BenchmarkTickThrowablesTracked runs the whole thrown tick over snowballs
-// hanging in the air with no gravity, every one watched by every player.
 func BenchmarkTickThrowablesTracked(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	item, _ := registry.ItemID("minecraft:snowball")
@@ -64,8 +60,6 @@ func BenchmarkTickThrowablesTracked(b *testing.B) {
 	}
 }
 
-// BenchmarkFrozenProjectileTracking runs the frozen world's tracking passes
-// of the arrows and the thrown bodies, with every player in range.
 func BenchmarkFrozenProjectileTracking(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	item, _ := registry.ItemID("minecraft:snowball")
@@ -86,16 +80,10 @@ func BenchmarkFrozenProjectileTracking(b *testing.B) {
 	}
 }
 
-// BenchmarkTickThrownHerd runs the thrown tick over snowballs hanging above
-// a herd of cows, the herd's targets what every flight's query sees.
 func BenchmarkTickThrownHerd(b *testing.B) { benchTickThrownHerd(b, 0) }
 
-// BenchmarkTickThrownHerdCharges is BenchmarkTickThrownHerd with wind
-// charges hanging out of every snowball's reach, which a flight may turn.
 func BenchmarkTickThrownHerdCharges(b *testing.B) { benchTickThrownHerd(b, 20) }
 
-// benchTickThrownHerd stands 300 snowballs and the charges over the herd
-// and times the thrown tick.
 func benchTickThrownHerd(b *testing.B, charges int) {
 	s, w := newTrackerBenchServer(b)
 	dim := s.allDims()[0]

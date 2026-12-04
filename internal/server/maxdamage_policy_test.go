@@ -8,13 +8,10 @@ import (
 	"testing"
 )
 
-// maxDamageIDOnly lists the callers that hold an item id and no stack.
 var maxDamageIDOnly = map[string]bool{
 	"internal/server/rules/fishing.go": true, // rolls wear for a stack it is creating
 }
 
-// TestStacksReadStackMaxDamage keeps callers that hold a stack on
-// registry.StackMaxDamage, so a stack's own max_damage is honoured.
 func TestStacksReadStackMaxDamage(t *testing.T) {
 	t.Parallel()
 	root := filepath.Join(moduleRoot(t), "internal", "server")

@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkRecipeBookEntries measures encoding every crafting and cooking recipe.
 func BenchmarkRecipeBookEntries(b *testing.B) {
 	var names []string
 	for _, d := range registry.CraftingDisplaysNow() {

@@ -28,7 +28,6 @@ func (g mobHurtGate) Ask(p *entity.HurtProbe) {
 		Amount: float32(p.Amount),
 		Final:  float32(p.Final),
 	}
-	// Resolve the source after releasing mobsMu because relatedByID takes it.
 	s.askUnlocked(func() {
 		e.Source = s.pluginSource(ent.w, p.Type, &damageCause{entityID: p.CauseID, directUUID: p.Direct, exploder: exploder})
 		s.plugins.Fire(e)

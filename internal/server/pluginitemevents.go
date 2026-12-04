@@ -17,8 +17,7 @@ type itemAsks struct {
 	onDespawn bool
 	onMerge   bool
 	onHurt    bool
-	// An item with a tentative lethal hit stays live until the listener answers.
-	hurts map[*itemEntity][]itemHurtAsk
+	hurts     map[*itemEntity][]itemHurtAsk
 }
 
 type itemHurtAsk struct {

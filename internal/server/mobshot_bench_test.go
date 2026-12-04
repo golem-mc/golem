@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkMobCrossbowShotCollect measures the mob tick's collection of a
-// loaded crossbow shot into the effects collector.
 func BenchmarkMobCrossbowShotCollect(b *testing.B) {
 	m := entity.NewMob(entity.TypePillager, 1, .5, 64, .5, 3)
 	crossbow := protocol.ItemStack{ItemID: int32(registry.ItemCrossbow), Count: 1}
@@ -28,9 +26,6 @@ func BenchmarkMobCrossbowShotCollect(b *testing.B) {
 	}
 }
 
-// BenchmarkMobCrossbowRocketShot measures a loaded rocket's whole shot: the
-// collector, then the spawn into the world with the loaded stack's effects.
-// The rockets are cleared out again every 64 shots, untimed.
 func BenchmarkMobCrossbowRocketShot(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	m := entity.NewMob(entity.TypePillager, 1, .5, 64, .5, 3)

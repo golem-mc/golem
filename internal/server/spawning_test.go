@@ -112,7 +112,6 @@ func TestSpawnCountsAllMatchesPerCategory(t *testing.T) {
 		entity.CategoryAmbient:          entity.AmbientKind,
 	}
 	for category, kind := range kinds {
-		// The per-category walk spawnCountsAll replaces.
 		want := &entity.SpawnCounts{PerPlayer: map[int32]int{}}
 		for _, m := range herd {
 			if !kind(m.Type) || !m.CountsForSpawnCap() {

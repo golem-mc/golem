@@ -21,7 +21,6 @@ func revisitServer(tb testing.TB) *Server {
 	return s
 }
 
-// revisitSquare loads, ticks, unloads and ticks a 10x10 square of chunks.
 func revisitSquare(s *Server, cycles int) {
 	w := s.allDims()[0].w
 	for range cycles {
@@ -68,7 +67,6 @@ func BenchmarkLeaveUnloadedAfterRevisits(b *testing.B) {
 			s := revisitServer(b)
 			s.SetSpawning(false)
 			if stale {
-				// The records 10 000 revisited chunks left: woken, unlisted, unloaded.
 				h := s.allDims()[0].mobs
 				s.mobsMu.Lock()
 				for x := range int32(100) {

@@ -10,20 +10,17 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// pluginMenu is a chest menu a plugin made: slots no block or entity holds,
 // shown to any number of players. mu guards slots, and nests inside a
 // player's inventory lock like a boat's cargo lock.
 type pluginMenu struct {
-	mu    sync.Mutex
-	kind  windowKind // windowMenu for a chest, else the container kind whose layout it takes
-	slots []protocol.ItemStack
-	title protocol.Text
-	inv   *pluginInv
-	// mirror is non-nil for a menu showing another player's inventory.
+	mu     sync.Mutex
+	kind   windowKind // windowMenu for a chest, else the container kind whose layout it takes
+	slots  []protocol.ItemStack
+	title  protocol.Text
+	inv    *pluginInv
 	mirror *menuMirror
 }
 
-// menuSlots is a menu's slots as a window Container; the caller holds the
 // menu lock through windowView.use.
 type menuSlots struct{ m *pluginMenu }
 
@@ -40,14 +37,10 @@ func (s menuSlots) Put(i int, st protocol.ItemStack) {
 	}
 }
 
-// SlotDisabled reports a slot past the store a mirrored menu follows: the
-// rows' spare cells, which an item put there would be lost from.
 func (s menuSlots) SlotDisabled(i int) bool {
 	return s.m.mirror != nil && i >= len(s.m.mirror.last)
 }
 
-// menuInvSlots is a menu's slot store for the plugin handle; a write reaches
-// every viewer.
 type menuInvSlots struct {
 	s *Server
 	m *pluginMenu
@@ -68,8 +61,6 @@ func (a menuInvSlots) set(i int, st protocol.ItemStack) {
 	a.s.syncMenuViewers(a.m)
 }
 
-// stationKinds are the menu types with no block to hold their slots: the
-// window keeps them for each viewer, as a crafting table's does.
 var stationKinds = map[plugin.InventoryType]windowKind{
 	plugin.InvCrafting: windowCrafting, plugin.InvAnvil: windowAnvil, plugin.InvGrindstone: windowGrindstone,
 	plugin.InvLoom: windowLoom, plugin.InvSmithing: windowSmithing, plugin.InvStonecutter: windowStonecutter,
@@ -77,9 +68,6 @@ var stationKinds = map[plugin.InventoryType]windowKind{
 	plugin.InvMerchant: windowMerchant,
 }
 
-// stationSlots is the inventory CreateInventory answers for a station: a
-// template that OpenInventory turns into a window of its own for each viewer,
-// whose slots are then the view's Top. It holds no stacks itself.
 type stationSlots struct {
 	kind  windowKind
 	title protocol.Text
@@ -89,8 +77,6 @@ func (s stationSlots) size() int                 { return int(s.kind.Layout().In
 func (stationSlots) get(int) protocol.ItemStack  { return protocol.ItemStack{} }
 func (stationSlots) set(int, protocol.ItemStack) {}
 
-// containerMenuKinds are the container types a plugin menu can take the
-// layout of: slots a plugin owns, with the kind's screen and shift-click rules.
 var containerMenuKinds = map[plugin.InventoryType]struct {
 	kind  windowKind
 	slots int
@@ -101,10 +87,6 @@ var containerMenuKinds = map[plugin.InventoryType]struct {
 	plugin.InvBrewing: {windowBrewingStand, 5}, plugin.InvCrafter: {windowCrafter, 9}, plugin.InvLectern: {windowLectern, 1},
 }
 
-// CreateInventory answers a chest menu of 1 to 6 rows, or a station menu
-// (crafting table, anvil, grindstone, loom, smithing table, stonecutter,
-// cartography table, enchanting table, beacon, merchant), or a furnace, brewing stand, crafter, lectern, hopper, dispenser, dropper, barrel or shulker box
-// whose slots the plugin holds; any other kind or row count answers nil.
 func (h *pluginHost) CreateInventory(kind plugin.InventoryType, rows int, title plugin.Text, holder any) plugin.Inventory {
 	if wk, ok := stationKinds[kind]; ok {
 		return &pluginInv{kind: kind, slots: stationSlots{kind: wk, title: pluginProtocolText(title)}, holder: holder}
@@ -131,9 +113,6 @@ func (h *pluginHost) newMenu(slots []protocol.ItemStack, title protocol.Text, ho
 	return m.inv
 }
 
-// menuMirror ties a menu to a live store (another player's inventory or
-// ender chest): last is what the store and the menu agreed on, so a sync
-// copies a change on either side to the other. The store is read and written
 // with no menu lock held, since it takes the owner's inventory lock.
 type menuMirror struct {
 	src  invSlots
@@ -141,9 +120,6 @@ type menuMirror struct {
 	last []protocol.ItemStack
 }
 
-// invseeSlots is a player's inventory as /invsee shows it and Bukkit numbers
-// it: the 36 slots with the hotbar first, then boots, leggings, chestplate,
-// helmet and the offhand.
 type invseeSlots struct{ c *client }
 
 var invseeExtra = [...]command.ItemSlot{command.ItemSlotFeet, command.ItemSlotLegs, command.ItemSlotChest, command.ItemSlotHead, command.ItemSlotOffHand}
@@ -163,8 +139,6 @@ func (s invseeSlots) get(i int) protocol.ItemStack {
 }
 func (s invseeSlots) set(i int, st protocol.ItemStack) { s.c.SetItemIn(s.slot(i), st) }
 
-// syncMenuMirror copies changes between a mirrored menu and its store, in
-// both directions; the menu's side wins when both changed the same slot.
 func (s *Server) syncMenuMirror(m *pluginMenu) {
 	mir := m.mirror
 	n := mir.src.size()
@@ -185,7 +159,6 @@ func (s *Server) syncMenuMirror(m *pluginMenu) {
 	}
 	m.mu.Lock()
 	for i := range n {
-		// A click since the snapshot keeps its slot for the next sync.
 		if pulled && m.slots[i].Equal(mir.last[i]) {
 			m.slots[i] = cur[i]
 		}
@@ -197,7 +170,6 @@ func (s *Server) syncMenuMirror(m *pluginMenu) {
 	}
 }
 
-// menuViewers calls fn for every player with the menu open.
 func (s *Server) menuViewers(m *pluginMenu, fn func(*client)) {
 	s.mu.RLock()
 	clients := slices.Collect(func(yield func(*client) bool) {
@@ -216,7 +188,6 @@ func (s *Server) menuViewers(m *pluginMenu, fn func(*client)) {
 }
 
 // syncMenuViewers sends the menu's slots to its viewers after the menu lock
-// is released.
 func (s *Server) syncMenuViewers(m *pluginMenu) {
 	m.mu.Lock()
 	slots := slices.Clone(m.slots)
@@ -224,9 +195,6 @@ func (s *Server) syncMenuViewers(m *pluginMenu) {
 	s.menuViewers(m, func(c *client) { c.sendContainerChanges(c.openContainerWindow(), 0, slots) })
 }
 
-// OpenInventory shows a menu made by CreateInventory, or another player's
-// live inventory or ender chest (/invsee, /enderchest); any other inventory
-// answers nil, as does a cancelled InventoryOpenEvent.
 func (p pluginPlayer) OpenInventory(inv plugin.Inventory) plugin.InventoryView {
 	var pi *pluginInv
 	switch v := inv.(type) {
@@ -245,7 +213,6 @@ func (p pluginPlayer) OpenInventory(inv plugin.Inventory) plugin.InventoryView {
 	case stationSlots:
 		window := &openWindow{kind: slots.kind, w: c.theWorld(), virtual: true, title: &slots.title}
 		if slots.kind == windowEnchant {
-			// No table to count shelves around, so no offers (vanilla: ContainerLevelAccess.NULL).
 			window.Props = inventory.EnchantStartProps(c.xpSeed.Load())
 		}
 		return p.openWindow(window)
@@ -257,8 +224,6 @@ func (p pluginPlayer) OpenInventory(inv plugin.Inventory) plugin.InventoryView {
 	return nil
 }
 
-// openMirror shows a menu that follows a store of owner's, closed when the
-// owner leaves; kind is the type its top inventory reports.
 func (p pluginPlayer) openMirror(owner *client, src invSlots, title protocol.Text, kind plugin.InventoryType) plugin.InventoryView {
 	h := p.host
 	live := func() bool { return !owner.leaving.Load() && h.srv.clientByUUID(owner.profile.UUID) == owner }
@@ -277,7 +242,6 @@ func (p pluginPlayer) openMirror(owner *client, src invSlots, title protocol.Tex
 	return p.openWindow(&openWindow{kind: windowMenu, w: p.c.theWorld(), menu: menu.slots.(menuInvSlots).m})
 }
 
-// openWindow shows a window to the player, firing InventoryOpenEvent.
 func (p pluginPlayer) openWindow(window *openWindow) plugin.InventoryView {
 	c := p.c
 	view := windowView{kind: window.kind, w: window, srv: c.srv, menu: window.menu}

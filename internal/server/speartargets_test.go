@@ -47,11 +47,8 @@ func TestPiercingTargetsMatchesFullWalk(t *testing.T) {
 	boosted := addMob(entity.TypeZombie, 0.5, -12.8)
 	addMob(entity.TypeZombie, 0.5, -15.5).mob.Invulnerable = true
 	addMob(entity.TypeZombie, 0.5, -15.5).mob.Dead = true
-	// This slime is inside the index window and must be visited only once.
 	small := addMob(entity.TypeSlime, 0.5, -15.5)
 	small.mob.SetSize(4, true)
-	// The other slime's feet are in chunk X=2, outside the padded window.
-	// Its 33-block half-width still reaches the ray.
 	giant := addMob(entity.TypeSlime, 32.5, -15)
 	giant.mob.SetSize(127, true)
 	ghast := addMob(entity.TypeGhast, 32.25, -15)
@@ -88,7 +85,6 @@ func TestPiercingTargetsMatchesFullWalk(t *testing.T) {
 		t.Fatalf("area %+v (indexed %v) should exclude the giant slime's chunk", area, indexed)
 	}
 	check(near.mob.ID, boosted.mob.ID, small.mob.ID, giant.mob.ID, ghast.mob.ID)
-	// The same wall also keeps the final block walk short for oversized bounds.
 	stone := registry.BlockStone.DefaultState()
 	if !w.SetBlock(0, int32(ray.EyeY), -15, stone) {
 		t.Fatal("could not place the wall")

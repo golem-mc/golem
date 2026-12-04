@@ -14,9 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// pluginAbilities is what a plugin changed in a player's abilities. mayFly is
-// 0 to follow the game mode, 1 to grant flight and -1 to revoke it; a game
-// mode change resets it. vanilla: Abilities.mayfly, flyingSpeed, walkingSpeed
 type pluginAbilities struct {
 	mayFly              int8
 	flySpeed, walkSpeed float32
@@ -40,15 +37,12 @@ func (c *client) updateAbilities(change func(*pluginAbilities)) {
 	}
 }
 
-// resetFlightGrant drops a plugin's flight grant on a game mode change.
-// vanilla: ServerPlayer.setGameMode, GameType.updatePlayerAbilities
 func (c *client) resetFlightGrant() {
 	if c.abilities.Load() != nil {
 		c.updateAbilities(func(a *pluginAbilities) { a.mayFly = 0 })
 	}
 }
 
-// hides reports whether this player is not shown the entity with the ID.
 func (c *client) hides(id int32) bool {
 	m := c.hidden.Load()
 	if m == nil {
@@ -58,8 +52,6 @@ func (c *client) hides(id int32) bool {
 	return ok
 }
 
-// setHidden changes whether the entity is hidden from this player and reports
-// whether that was a change.
 func (c *client) setHidden(id int32, hide bool) bool {
 	for {
 		old := c.hidden.Load()
@@ -100,7 +92,6 @@ func (p pluginPlayer) SetGameMode(mode plugin.GameMode) {
 	}
 }
 
-// SetOpLevel changes the operator list entry as /op and /deop do.
 func (p pluginPlayer) SetOpLevel(level int) {
 	if !p.IsValid() {
 		return
@@ -115,7 +106,6 @@ func (p pluginPlayer) SetOpLevel(level int) {
 	p.c.ResendPermissionState()
 }
 
-// Chat says msg as the player; a slash makes it a command.
 func (p pluginPlayer) Chat(msg string) {
 	if !p.IsValid() {
 		return
@@ -139,8 +129,6 @@ func (p pluginPlayer) Cooldown(group plugin.Key) int {
 	return int(p.c.cooldowns[group.String()])
 }
 
-// SetCooldown starts a cooldown group, or ends it with ticks of 0 or less.
-// vanilla: ItemCooldowns.addCooldown, removeCooldown
 func (p pluginPlayer) SetCooldown(group plugin.Key, ticks int) {
 	if !p.IsValid() {
 		return
@@ -214,7 +202,6 @@ func (p pluginPlayer) GiveExperience(points int) {
 
 func (p pluginPlayer) Flying() bool { return p.IsValid() && p.c.flying.Load() }
 
-// SetFlying starts or ends flight; a player who may not fly stays on the ground.
 func (p pluginPlayer) SetFlying(fly bool) {
 	if !p.IsValid() || fly && p.c.abilityFlags()&protocol.AbilityAllowFlying == 0 {
 		return
@@ -249,8 +236,6 @@ func (p pluginPlayer) SetAllowFlight(allow bool) {
 	p.c.send(protocol.IDPlayAbilities, p.c.abilitiesPayload())
 }
 
-// FlySpeed and WalkSpeed answer on Bukkit's scale, twice vanilla's ability
-// values. vanilla-bukkit: CraftPlayer.getFlySpeed
 func (p pluginPlayer) FlySpeed() float32 {
 	if !p.IsValid() {
 		return 0
@@ -258,8 +243,6 @@ func (p pluginPlayer) FlySpeed() float32 {
 	return p.c.abilityState().flySpeed * 2
 }
 
-// SetFlySpeed takes Bukkit's scale, clamped to -1..1, and stores half of it.
-// vanilla-bukkit: CraftPlayer.setFlySpeed
 func (p pluginPlayer) SetFlySpeed(v float32) {
 	if p.IsValid() {
 		p.c.updateAbilities(func(a *pluginAbilities) { a.flySpeed = min(max(v, -1), 1) / 2 })
@@ -274,9 +257,6 @@ func (p pluginPlayer) WalkSpeed() float32 {
 	return p.c.abilityState().walkSpeed * 2
 }
 
-// SetWalkSpeed takes Bukkit's scale, clamped to -1..1, and sets half of it as
-// the walking speed the client draws its field of view by and as the movement
-// speed attribute's base. vanilla-bukkit: CraftPlayer.setWalkSpeed
 func (p pluginPlayer) SetWalkSpeed(v float32) {
 	if !p.IsValid() {
 		return
@@ -290,8 +270,6 @@ func (p pluginPlayer) SetWalkSpeed(v float32) {
 func (p pluginPlayer) Sneaking() bool  { return p.IsValid() && p.c.player.Appearance().Sneaking }
 func (p pluginPlayer) Sprinting() bool { return p.IsValid() && p.c.player.Appearance().Sprinting }
 
-// SetRespawnPoint sets where the player respawns; nil returns them to the
-// world spawn. vanilla: ServerPlayer.setRespawnPosition
 func (p pluginPlayer) SetRespawnPoint(loc *plugin.Location, forced bool) {
 	if !p.IsValid() {
 		return
@@ -308,7 +286,6 @@ func (p pluginPlayer) SetRespawnPoint(loc *plugin.Location, forced bool) {
 	p.c.setRespawn(pos, loc.Yaw, loc.Pitch, w.dim.name, forced)
 }
 
-// CanSee reports whether other is shown to the player.
 func (p pluginPlayer) CanSee(other plugin.Entity) bool {
 	if !p.IsValid() {
 		return false
@@ -317,9 +294,6 @@ func (p pluginPlayer) CanSee(other plugin.Entity) bool {
 	return ok && !p.c.hides(target.EntityID())
 }
 
-// Hide takes the entity out of this player's world, and a player out of their
-// tab list. The tracker withholds it from then on.
-// vanilla: ServerPlayer.hidePlayer's counterpart in ChunkMap.TrackedEntity.updatePlayer
 func (p pluginPlayer) Hide(other plugin.Entity) {
 	if !p.IsValid() {
 		return
@@ -342,8 +316,6 @@ func (p pluginPlayer) Hide(other plugin.Entity) {
 	p.c.send(protocol.IDPlayPlayerInfoRemove, playerInfoRemove(hidden.player))
 }
 
-// Show undoes Hide: a player is listed again at once and drawn when the next
-// tracking pass pairs them.
 func (p pluginPlayer) Show(other plugin.Entity) {
 	if !p.IsValid() {
 		return
@@ -357,8 +329,6 @@ func (p pluginPlayer) Show(other plugin.Entity) {
 	}
 }
 
-// Advancements answers the player's progress in a; its changes are sent and
-// announced as /advancement does.
 func (p pluginPlayer) Advancements(a plugin.Advancement) plugin.AdvancementProgress {
 	adv, ok := a.(pluginAdvancement)
 	if !ok || !p.IsValid() {
@@ -367,8 +337,6 @@ func (p pluginPlayer) Advancements(a plugin.Advancement) plugin.AdvancementProgr
 	return pluginProgress{c: p.c, node: adv}
 }
 
-// Recipes answers the keys of the recipes the player has unlocked.
-// vanilla: ServerRecipeBook.known
 func (p pluginPlayer) Recipes() []plugin.Key {
 	if !p.IsValid() {
 		return nil
@@ -383,10 +351,6 @@ func (p pluginPlayer) Recipes() []plugin.Key {
 	return out
 }
 
-// UnlockRecipes adds known server recipes to the player's recipe book,
-// omitting the "new recipe" toast when silent is set, and returns how many
-// changed. Unknown keys are ignored.
-// vanilla: ServerPlayer.awardRecipes
 func (p pluginPlayer) UnlockRecipes(keys []plugin.Key, silent bool) int {
 	if !p.IsValid() || len(keys) == 0 {
 		return 0
@@ -404,9 +368,6 @@ func (p pluginPlayer) UnlockRecipes(keys []plugin.Key, silent bool) int {
 	return p.c.giveRecipesAndAnnounce(names, !silent)
 }
 
-// LockRecipes removes recipes from the player's recipe book and returns how
-// many changed.
-// vanilla: ServerPlayer.resetRecipes
 func (p pluginPlayer) LockRecipes(keys []plugin.Key) int {
 	if !p.IsValid() || len(keys) == 0 {
 		return 0
@@ -425,8 +386,6 @@ func (p pluginPlayer) Statistic(s plugin.Statistic) int {
 	return int(p.c.statValue(player.Stat{Type: s.Type, Key: s.Value}))
 }
 
-// SetStatistic sets a counter, moving scoreboard objectives that track it by
-// the difference. vanilla: ServerStatsCounter.setValue
 func (p pluginPlayer) SetStatistic(s plugin.Statistic, v int) {
 	if !p.IsValid() {
 		return
@@ -440,7 +399,6 @@ func (p pluginPlayer) SetStatistic(s plugin.Statistic, v int) {
 	p.c.awardStat(stat, int32(v)-p.c.statValue(stat))
 }
 
-// Spectating answers the entity the player's view follows.
 func (p pluginPlayer) Spectating() (plugin.Entity, bool) {
 	if !p.IsValid() {
 		return nil, false
@@ -456,9 +414,6 @@ func (p pluginPlayer) Spectating() (plugin.Entity, bool) {
 	return p.hostOrAdapter().pluginEntityOf(target), true
 }
 
-// SetSpectating points a spectator's view at the entity; nil returns it to
-// their own eyes. Anyone else is left alone, as vanilla's /spectate refuses.
-// vanilla: ServerPlayer.setCamera
 func (p pluginPlayer) SetSpectating(e plugin.Entity) {
 	if !p.IsValid() {
 		return
@@ -475,7 +430,6 @@ func (p pluginPlayer) SetSpectating(e plugin.Entity) {
 	}
 }
 
-// pluginProgress is one player's progress in one advancement.
 type pluginProgress struct {
 	c    *client
 	node pluginAdvancement
@@ -516,23 +470,17 @@ func (a pluginProgress) Revoke(criterion string) bool {
 	return pr != nil && pr.Revoke(a.node.node, criterion)
 }
 
-// SetAwarded replaces the obtained criteria without a toast, chat line,
-// reward or plugin event; the client is sent the change on the next flush.
 func (a pluginProgress) SetAwarded(criteria []string) {
 	pr := a.c.Advancements()
 	if pr == nil {
 		return
 	}
-	// Held so a tick's flush cannot send the change with show advancements
-	// set; earlier pending changes go out first, with the tick's flag.
-	// vanilla: PlayerAdvancements.flushDirty
 	defer pr.Hold()()
 	a.c.FlushAdvancements(true)
 	pr.SetAwarded(a.node.node, criteria, time.Now())
 	a.c.FlushAdvancements(false)
 }
 
-// compassTarget is a spawn position a plugin pointed one player's compasses at.
 type compassTarget struct {
 	dim string
 	pos world.SpawnPos
@@ -549,8 +497,6 @@ func (p pluginPlayer) CompassTarget() plugin.Location {
 	return p.host.pluginWorldByName(p.c.srv.world.SpawnDimension()).SpawnPoint()
 }
 
-// SetCompassTarget sends a Set Default Spawn Position the world spawn does
-// not follow; nil sends the world spawn again.
 func (p pluginPlayer) SetCompassTarget(loc *plugin.Location) {
 	if !p.IsValid() {
 		return
@@ -585,8 +531,6 @@ func (p pluginPlayer) SetTotalExperience(points int) {
 	p.c.giveExperience(func(v *player.Vitals) *rules.LevelUp {
 		v.ExperienceLevel, v.ExperienceProgress, v.ExperienceTotal, v.Score = 0, 0, 0, 0
 		up := rules.GivePluginExperiencePoints(v, max(points, 0))
-		// Float progress lands a point short of a level boundary; the level
-		// and remainder are exact in integers.
 		level, rest := 0, max(points, 0)
 		for rest >= rules.XpNeededForNextLevel(level) {
 			rest -= rules.XpNeededForNextLevel(level)
@@ -607,8 +551,6 @@ func (p pluginPlayer) SetExperience(points int) bool {
 	return p.IsValid() && p.c.SetExperiencePoints(points)
 }
 
-// TargetBlock answers the first block outline within max blocks of the eyes.
-// vanilla: Level.clip
 func (p pluginPlayer) TargetBlock(max int) (plugin.Block, bool) {
 	return pluginEntity{host: p.host, id: p.c.player.UUID}.TargetBlock(max)
 }

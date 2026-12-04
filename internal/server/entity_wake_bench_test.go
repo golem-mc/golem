@@ -11,7 +11,6 @@ import (
 
 func BenchmarkEntityChunkWake(b *testing.B) {
 	arrow := &arrowEntity{uuid: uuid.New(), arrow: entity.NewArrow(1, 4, 70, 4, 0, 0, 0, false, entity.ArrowBaseDamage, entity.PickupAllowed, 0, 1)}
-	// Disk reads decode into map compounds; pending snapshots retain ordered ones.
 	tags := []nbt.Tag{nbt.PlainCopy(arrowTag(arrow))}
 	s := &Server{}
 	h := &mobHerd{}

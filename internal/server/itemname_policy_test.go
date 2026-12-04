@@ -161,7 +161,6 @@ func scanItemNames(f *ast.File, fset *token.FileSet, rel string) []itemNameViola
 		}
 		return true
 	})
-	// A literal comparison on an ItemName result is already reported as such.
 	named := map[int]bool{}
 	for _, v := range out {
 		if v.kind == "comparison on an item name" || v.kind == "case on an item name" {
@@ -173,8 +172,6 @@ func scanItemNames(f *ast.File, fset *token.FileSet, rel string) []itemNameViola
 	})
 }
 
-// isItemOnlyName reports whether s is an item ID that is not also a block or
-// entity name (those belong to the block-name policy).
 func isItemOnlyName(s string, ok bool) bool {
 	if !ok {
 		return false
@@ -189,21 +186,15 @@ func isItemOnlyName(s string, ok bool) bool {
 	return !ok
 }
 
-// scanItemNameFunction reports comparisons and switches on item names in body.
 func scanItemNameFunction(f *ast.File, body *ast.BlockStmt, add func(token.Pos, string)) {
 	scanNameFunction(body, func(c *ast.CallExpr) bool { return registryName(f, c.Fun, "ItemName") },
 		"comparison on an item name", "case on an item name", add)
 }
 
-// scanNameFunction reports the == / != comparisons of a string literal with a
-// name in body, and (when caseKind is not empty) the switches on one. A name is
-// a variable assigned the first result of a call isSource accepts, or such a
-// call used directly. It works per function: a closure is scanned on its own.
 func scanNameFunction(body *ast.BlockStmt, isSource func(*ast.CallExpr) bool, compareKind, caseKind string, add func(token.Pos, string)) {
 	if body == nil {
 		return
 	}
-	// Two passes also catch assignments and comparisons in separate branches.
 	names := map[string]bool{}
 	assign := func(lhs []ast.Expr, rhs []ast.Expr) {
 		if len(lhs) == 0 || len(rhs) == 0 {

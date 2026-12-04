@@ -32,7 +32,6 @@ func BenchmarkTickHivePayloads(b *testing.B) {
 
 func BenchmarkCancelledHiveRelease(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
-	// Spawn event binding resolves entities through the command query.
 	for _, c := range s.clients {
 		c.worldScope = worldScope{srv: s, in: c.dimension, by: c.Profile}
 	}

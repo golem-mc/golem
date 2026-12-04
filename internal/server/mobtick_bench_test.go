@@ -14,11 +14,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkTickMobs runs the server's whole mob tick, the herd's step and
 // the effects applied after the mob lock, over two hundred mobs of the
-// natural generation's mix on the flat stone ground of held chunks, no
-// players in the world. The monsters are persistent, so the absence of
-// players spares them the despawn.
 func BenchmarkTickMobs(b *testing.B) {
 	mix := []mobMix{
 		{entity.TypeCow, 45}, {entity.TypePig, 45}, {entity.TypeSheep, 45}, {entity.TypeChicken, 35},
@@ -27,8 +23,6 @@ func BenchmarkTickMobs(b *testing.B) {
 	benchTickMobs(b, mix, 96, 180)
 }
 
-// BenchmarkTickMobsCrowd is BenchmarkTickMobs over three thousand mobs, a
-// third of them zombies, in the middle 110 blocks.
 func BenchmarkTickMobsCrowd(b *testing.B) {
 	mix := []mobMix{
 		{entity.TypeCow, 600}, {entity.TypePig, 600}, {entity.TypeSheep, 600}, {entity.TypeChicken, 200},
@@ -37,9 +31,6 @@ func BenchmarkTickMobsCrowd(b *testing.B) {
 	benchTickMobs(b, mix, 110, 2800)
 }
 
-// BenchmarkTickMobsAmongVehicles is BenchmarkTickMobs with a hundred
-// minecarts and a hundred boats parked among the mobs, which their cramming
-// counts.
 func BenchmarkTickMobsAmongVehicles(b *testing.B) {
 	mix := []mobMix{
 		{entity.TypeCow, 45}, {entity.TypePig, 45}, {entity.TypeSheep, 45}, {entity.TypeChicken, 35},
@@ -54,9 +45,6 @@ func BenchmarkTickMobsAmongVehicles(b *testing.B) {
 	})
 }
 
-// BenchmarkTickMobsTicketed is BenchmarkTickMobs with a plugin ticket held
-// over the herd and four players in it, so each mob checks its chunk against
-// the tickets, the players and the forced chunks.
 func BenchmarkTickMobsTicketed(b *testing.B) {
 	mix := []mobMix{
 		{entity.TypeCow, 45}, {entity.TypePig, 45}, {entity.TypeSheep, 45}, {entity.TypeChicken, 35},
@@ -75,7 +63,6 @@ func BenchmarkTickMobsTicketed(b *testing.B) {
 			s.clients[p.UUID] = c
 			s.mu.Unlock()
 		}
-		// The players have no connection to shut down with the server.
 		b.Cleanup(func() {
 			s.mu.Lock()
 			clear(s.clients)
@@ -84,9 +71,6 @@ func BenchmarkTickMobsTicketed(b *testing.B) {
 	})
 }
 
-// BenchmarkTickMobsCalves is a thousand cows in 96 blocks, every second one
-// a calf, and a spectator so the herd keeps ticking: each calf looks for a
-// parent.
 func BenchmarkTickMobsCalves(b *testing.B) {
 	benchTickMobs(b, []mobMix{{entity.TypeCow, 1000}}, 96, 900, func(s *Server, rng *rand.Rand) {
 		dim := s.allDims()[0]
@@ -102,14 +86,10 @@ func BenchmarkTickMobsCalves(b *testing.B) {
 	})
 }
 
-// BenchmarkTickMobsCowsInHerd is BenchmarkTickMobsShulkersInHerd without the
-// shulkers: the herd and the spectator alone.
 func BenchmarkTickMobsCowsInHerd(b *testing.B) {
 	benchTickMobs(b, herdMix(0), 96, 2000, benchMobSpectator(b))
 }
 
-// BenchmarkTickMobsPufferfishInHerd measures the extra cost of 60 pufferfish
-// among 2000 cows, with a spectator keeping the herd ticking.
 func BenchmarkTickMobsPufferfishInHerd(b *testing.B) {
 	const ticks = 150
 	for _, tc := range []struct {
@@ -147,14 +127,10 @@ func BenchmarkTickMobsCalfFollow(b *testing.B) {
 		})
 }
 
-// BenchmarkTickMobsShulkersInHerd is BenchmarkTickMobs with 2000 cows and 50
-// shulkers added and a spectator, so the herd ticks and each shulker's
-// collision and push queries run beside a large herd.
 func BenchmarkTickMobsShulkersInHerd(b *testing.B) {
 	benchTickMobs(b, herdMix(50), 96, 2000, benchMobSpectator(b))
 }
 
-// herdMix is the BenchmarkTickMobs mix plus 2000 cows and shulkers shulkers.
 func herdMix(shulkers int) []mobMix {
 	return []mobMix{
 		{entity.TypeCow, 45 + 2000}, {entity.TypePig, 45}, {entity.TypeSheep, 45}, {entity.TypeChicken, 35},
@@ -163,12 +139,10 @@ func herdMix(shulkers int) []mobMix {
 	}
 }
 
-// BenchmarkTickMobsFrogs ticks a thousand frogs with no tongue targets.
 func BenchmarkTickMobsFrogs(b *testing.B) {
 	benchTickMobs(b, []mobMix{{entity.TypeFrog, 1000}}, 96, 1000, benchMobSpectator(b))
 }
 
-// BenchmarkTickMobsDenseAvoiders packs mobs into a collection area with no threats.
 func BenchmarkTickMobsDenseAvoiders(b *testing.B) {
 	for _, herd := range []struct {
 		name string
@@ -183,7 +157,6 @@ func BenchmarkTickMobsDenseAvoiders(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMobsWolfPack ticks a thousand wolves with a spectator and no prey.
 func BenchmarkTickMobsWolfPack(b *testing.B) {
 	benchTickMobs(b, []mobMix{{entity.TypeWolf, 1000}}, 96, 1000, benchMobSpectator(b))
 }
@@ -199,7 +172,6 @@ func benchMobSpectator(b *testing.B) func(*Server, *rand.Rand) {
 		s.assignPlayerSlot(c)
 		s.clients[p.UUID] = c
 		s.mu.Unlock()
-		// The spectator has no connection to shut down with the server.
 		b.Cleanup(func() {
 			s.mu.Lock()
 			delete(s.clients, p.UUID)
@@ -213,7 +185,6 @@ type mobMix struct {
 	n    int
 }
 
-// BenchmarkTickFrozenMobTracking tracks two hundred frozen pigs from a nearby watcher.
 func BenchmarkTickFrozenMobTracking(b *testing.B) {
 	s := benchMobHerd(b, []mobMix{{entity.TypePig, 200}}, 32, 200, benchMobSpectator(b))
 	s.tickRate.SetFrozen(true)
@@ -225,8 +196,6 @@ func BenchmarkTickFrozenMobTracking(b *testing.B) {
 	}
 }
 
-// benchTickMobs runs the mob tick over mix spread across span blocks; each
-// setup runs after the spawns.
 func benchTickMobs(b *testing.B, mix []mobMix, span float64, minHerd int, setups ...func(*Server, *rand.Rand)) {
 	s := benchMobHerd(b, mix, span, minHerd, setups...)
 	b.ReportAllocs()
@@ -252,8 +221,6 @@ func benchMobHerd(b *testing.B, mix []mobMix, span float64, minHerd int, setups 
 	}
 	dim := s.allDims()[0]
 	w := dim.w
-	// 8x8 chunks around the origin, the mobs kept to the middle 96 blocks
-	// so a random walk does not carry one into an unheld chunk.
 	var holds []world.ChunkPos
 	for cx := int32(-4); cx < 4; cx++ {
 		for cz := int32(-4); cz < 4; cz++ {
@@ -288,8 +255,6 @@ func benchMobHerd(b *testing.B, mix []mobMix, span float64, minHerd int, setups 
 	for _, setup := range setups {
 		setup(s, rng)
 	}
-	// The first ticks settle the spawns onto the ground and wake the held
-	// chunks' entity records.
 	for range 20 {
 		s.tickMobs()
 	}
@@ -303,8 +268,6 @@ func benchMobHerd(b *testing.B, mix []mobMix, span float64, minHerd int, setups 
 	return s
 }
 
-// BenchmarkTickMobsNoMobs runs the mob tick with no mob in the world: one
-// player's view of loaded chunks (21x21) and 2000 item entities lying in it.
 func BenchmarkTickMobsNoMobs(b *testing.B) {
 	benchNoMobs(b, func(s *Server, w *world.World) {
 		stone, _ := registry.ItemID("minecraft:stone")
@@ -351,10 +314,6 @@ func benchNoMobs(b *testing.B, fill func(*Server, *world.World)) {
 	}
 }
 
-// BenchmarkTickMobsOnSculk runs the mob tick over two hundred pigs without
-// AI, each standing on a sculk sensor of its own, so every tick schedules a
-// step at each sensor. Pigs, as zombies would burn in the daylight and thin
-// the herd as b.N grows.
 func BenchmarkTickMobsOnSculk(b *testing.B) {
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -386,7 +345,6 @@ func BenchmarkTickMobsOnSculk(b *testing.B) {
 
 	sensor := registry.BlockSculkSensor.DefaultState()
 	var ids []int32
-	// A 20x10 grid, two blocks apart so no pig touches a neighbour's sensor.
 	for i := range 200 {
 		x, z := int32(i%20)*2-20, int32(i/20)*2-10
 		w.SetBlock(x, world.GroundLevel, z, sensor)
@@ -410,8 +368,6 @@ func BenchmarkTickMobsOnSculk(b *testing.B) {
 	s.mobsMu.Unlock()
 }
 
-// BenchmarkTickMobsWatched runs the mob tick over two thousand cows that
-// every one of the tracker bench's watching players is told about.
 func BenchmarkTickMobsWatched(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	dim := s.allDims()[0]
@@ -429,9 +385,6 @@ func BenchmarkTickMobsWatched(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMobsFoxAmongItems times the mob tick over 500 cows and 2000
-// dropped items with no pickup delay, spread over 94 blocks, beside one pig, one
-// fox or ten dolphins: the items a mob cannot reach should cost nothing.
 func BenchmarkTickMobsFoxAmongItems(b *testing.B) {
 	for _, extra := range []mobMix{{entity.TypePig, 1}, {entity.TypeFox, 1}, {entity.TypeDolphin, 10}} {
 		b.Run(extra.kind.Name(), func(b *testing.B) {
@@ -449,9 +402,6 @@ func BenchmarkTickMobsFoxAmongItems(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMobsBesideVehicles runs the mob tick with one NoAI cow and
-// two thousand boats or minecarts parked far from it, over 8x8 chunks, and a
-// no-mob case beside the boats.
 func BenchmarkTickMobsBesideVehicles(b *testing.B) {
 	for _, c := range []struct {
 		name         string
@@ -506,8 +456,6 @@ func BenchmarkTickMobsBesideVehicles(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMobsGoatBesideStands ticks one NoAI mob among armor stands
-// spread over the dimension: a goat's ram targets must not cost every stand.
 func BenchmarkTickMobsGoatBesideStands(b *testing.B) {
 	for _, c := range []struct {
 		name   string

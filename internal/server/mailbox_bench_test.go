@@ -13,7 +13,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// countingConn counts Write calls and discards the bytes.
 type countingConn struct {
 	net.Conn
 	writes int
@@ -70,7 +69,6 @@ func BenchmarkMailboxSend(b *testing.B) {
 	}
 }
 
-// BenchmarkBroadcast50KBTo50 includes enqueueing and draining every recipient.
 func BenchmarkBroadcast50KBTo50(b *testing.B) {
 	s := &Server{clients: make(map[uuid.UUID]*client)}
 	s.deferWakes.Store(true)

@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// pluginTrade fires PlayerTradeEvent for a click that takes the merchant
-// window's result, before the click runs, and reports whether a listener
-// cancelled it (the click then does nothing and the window is resent).
-// vanilla: MerchantResultSlot.onTake
 func (c *client) pluginTrade(cv windowView, slot int32, mode int32) (cancelled bool) {
 	r := c.srv.plugins
 	if r == nil || cv.kind != windowMerchant || slot != inventory.MerchantResultSlot || !r.Has(pluginruntime.PlayerTrade) ||
@@ -51,7 +47,6 @@ func (c *client) pluginTrade(cv windowView, slot int32, mode int32) (cancelled b
 	return cancelled
 }
 
-// pluginTradeOf is an offer as the plugin API shows it.
 func pluginTradeOf(o inventory.Offer) plugin.Trade {
 	cost := func(c inventory.Cost, count int32) plugin.ItemStack {
 		if c.Count <= 0 {

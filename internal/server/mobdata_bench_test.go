@@ -42,7 +42,6 @@ func BenchmarkMobSave(b *testing.B) {
 func BenchmarkMobChunkWake(b *testing.B) {
 	ent := &mobEntity{mob: entity.NewMob(entity.TypeSkeleton, 1, 4, 70, 4, 7), uuid: uuid.New()}
 	ent.mob.SetEquipment(protocol.EquipMainHand, protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1})
-	// Disk reads have map children; pending snapshots use native compounds.
 	tags := []nbt.Tag{nbt.PlainCopy(mobTagIn(ent, nil))}
 	s := &Server{}
 	h := &mobHerd{}

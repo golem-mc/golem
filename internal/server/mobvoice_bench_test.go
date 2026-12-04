@@ -9,7 +9,6 @@ import (
 
 var mobEventPacketSink []byte
 
-// BenchmarkMobEventSound encodes a mob action through the tick-effect collector.
 func BenchmarkMobEventSound(b *testing.B) {
 	m := entity.NewMob(entity.TypeWarden, 1, 1.5, 64, 2.5, 17)
 	voice := entity.MobEvent{Mob: m, Kind: entity.MobSounded, SoundID: registry.SoundEntityWardenDig, Volume: 1, Pitch: 1}
