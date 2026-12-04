@@ -59,8 +59,7 @@ type Conn struct {
 
 	r io.Reader
 
-	// State is the connection state. It is only touched by the goroutine
-	// reading from the connection.
+	// Only the reading goroutine touches State.
 	State State
 
 	Trace *slog.Logger
@@ -113,8 +112,7 @@ func (c *Conn) EnableCompression(threshold int) {
 }
 
 func (c *Conn) EnableEncryption(secret []byte) error {
-	// The secret is also the feedback register, so any other key size would
-	// garble the stream a few packets later rather than fail here.
+	// The secret is also the CFB8 register, so its size must be one block.
 	if len(secret) != aes.BlockSize {
 		return fmt.Errorf("shared secret is %d bytes, want %d", len(secret), aes.BlockSize)
 	}
@@ -125,8 +123,7 @@ func (c *Conn) EnableEncryption(secret []byte) error {
 
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
-	// The buffered reader sits below the cipher, so bytes it read ahead are
-	// decrypted as they are consumed.
+	// The buffered reader sits below the cipher.
 	c.r = &encryptedReader{
 		S: newCFB8(block, secret, true),
 		R: c.br}
@@ -410,8 +407,7 @@ func (f *frame) deflate(data []byte, bodyLen int) ([]byte, error) {
 	return out.data[start:], nil
 }
 
-// reading must not be able to block us forever. The caller holds writeMu and
-// must own b if encryption is enabled, since the cipher modifies it in place.
+// The caller holds writeMu; with encryption on, b is encrypted in place.
 func (c *Conn) writeFrames(b []byte) error {
 	if err := c.conn.SetWriteDeadline(time.Now().Add(writeTimeout)); err != nil {
 		return err
