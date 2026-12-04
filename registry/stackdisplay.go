@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -73,9 +74,7 @@ func addDisplayComponents(stack protocol.ItemStack, components nbt.Compound) {
 			display["minecraft:break_sound"] = tag
 		}
 	}
-	for k, v := range display {
-		components[k] = v
-	}
+	maps.Copy(components, display)
 }
 
 var rarityNames = [...]string{"common", "uncommon", "rare", "epic"}
