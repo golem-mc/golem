@@ -494,11 +494,17 @@ func (t dataTarget) getTag(path nbtPath) (nbt.Tag, *pathError) {
 	return tag, refusal
 }
 
-// modifyData commits fn's path edits when it reports a change. A storage edit
-// copies only the selected root entry; fn must not retain tags or call Source methods.
-func (t dataTarget) modifyData(path nbtPath, fn func(nbtPath, nbt.CompoundTag) bool) error {
+// modifyData commits fn's path edits when it reports a change. canEditLive
+// permits edits that can refuse without mutating storage; other scoped edits
+// copy the selected root entry. Callbacks run under the storage lock.
+func (t dataTarget) modifyData(path nbtPath, canEditLive func(nbt.CompoundTag) bool, fn func(nbtPath, nbt.CompoundTag) bool) error {
 	if key, scoped := path.rootKey(); t.kind == dataTargetStorage && scoped {
 		t.src.ModifyCommandStorage(t.id, func(live nbt.CompoundTag) bool {
+			if canEditLive != nil && canEditLive(live) {
+				// Storage owns its slices and tags. Reads that escape the lock
+				// take deep snapshots, so an edit may reuse the list's capacity.
+				return fn(path, live)
+			}
 			editPath := path
 			if match, ok := path.nodes[0].(matchRootObjectNode); ok {
 				if !tagsMatchPattern(match.pattern, live) {
@@ -687,7 +693,7 @@ func runDataRemove(src Source, target dataTarget, rest []string, tokens []Token)
 		return 0, nil
 	}
 	removed := 0
-	writeErr := target.modifyData(path, func(path nbtPath, data nbt.CompoundTag) bool {
+	writeErr := target.modifyData(path, path.canRemoveLive, func(path nbtPath, data nbt.CompoundTag) bool {
 		removed = path.remove(data)
 		return removed > 0
 	})
@@ -815,15 +821,26 @@ func runDataModify(src Source, input string, args []string, tokens []Token) (int
 	if targetErr != nil {
 		return 0, targetErr
 	}
+	var canEditLive func(nbt.CompoundTag) bool
 	switch op {
-	case "set", "insert", "append", "prepend", "merge":
+	case "set":
+		if form == "value" {
+			canEditLive = path.canSetLive
+		}
+	case "append", "prepend", "insert":
+		if form == "value" {
+			// A single insert into an existing list validates depth and index
+			// before writing. ListTag accepts mixed element types.
+			canEditLive = path.canInsertLive
+		}
+	case "merge":
 	default:
 		src.Debug("data modify operation the walk did not know", "op", op)
 		return 0, nil
 	}
 	var changed int
 	var refusal *pathError
-	writeErr := target.modifyData(path, func(path nbtPath, data nbt.CompoundTag) bool {
+	writeErr := target.modifyData(path, canEditLive, func(path nbtPath, data nbt.CompoundTag) bool {
 		switch op {
 		case "set":
 			changed, refusal = path.set(data, values[len(values)-1])
