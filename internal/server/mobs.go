@@ -1572,7 +1572,7 @@ func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known m
 }
 
 func (h *mobHerd) standSaved(s *Server, id string, compound nbt.Compound, known map[uuid.UUID]bool, woken *wakeResult, fromDisk bool) bool {
-	k := savedByType[id]
+	k := savedByType[registry.Qualify(id)]
 	return k != nil && k.load(h, s, compound, known, woken, fromDisk)
 }
 

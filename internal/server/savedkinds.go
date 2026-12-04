@@ -19,7 +19,7 @@ type savedKind interface {
 	unseat(s *Server, body any)
 	collectTags(s *Server, tags map[*world.World]map[world.ChunkPos][]nbt.Tag)
 	hasLive(s *Server, want uuid.UUID) bool
-	scanUUIDs(s *Server, sc *uuidScan) bool
+	scanUUIDs(s *Server, into map[uuid.UUID]bool)
 	readd(s *Server, body any)
 	register(s *Server, bodies []any)
 	loadable(id string) bool
@@ -114,7 +114,11 @@ func (b *savedBody[B, S]) sweep(s *Server, out []departure) []departure {
 			return out
 		}
 	case b.keepDead:
-		if !anyInUnloaded(k.chunks(s), k.world) {
+		if k.trackWorldChunks {
+			if !k.chunks(s).AnyUnloaded() {
+				return out
+			}
+		} else if !anyInUnloaded(k.chunks(s), k.world) {
 			return out
 		}
 	}
@@ -187,16 +191,15 @@ func (b *savedBody[B, S]) hasLive(s *Server, want uuid.UUID) bool {
 	return ok && b.live(body)
 }
 
-func (b *savedBody[B, S]) scanUUIDs(s *Server, sc *uuidScan) bool {
+func (b *savedBody[B, S]) scanUUIDs(s *Server, into map[uuid.UUID]bool) {
 	mu := b.k.lock(s)
 	mu.Lock()
 	defer mu.Unlock()
 	for _, body := range *b.k.list(s) {
-		if b.live(body) && sc.stop(b.k.uuid(body)) {
-			return false
+		if b.live(body) {
+			into[b.k.uuid(body)] = true
 		}
 	}
-	return true
 }
 
 func (b *savedBody[B, S]) readd(s *Server, body any) {

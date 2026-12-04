@@ -3,23 +3,7 @@ package server
 import (
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/world"
-	"github.com/google/uuid"
 )
-
-type uuidScan struct {
-	into  map[uuid.UUID]bool
-	want  uuid.UUID
-	found bool
-}
-
-func (sc *uuidScan) stop(id uuid.UUID) bool {
-	if sc.into != nil {
-		sc.into[id] = true
-		return false
-	}
-	sc.found = id == sc.want
-	return sc.found
-}
 
 func restoreSaved[B, S any](s *Server, k *trackedKind[B, S], body B) {
 	mu := k.lock(s)

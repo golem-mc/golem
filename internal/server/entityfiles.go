@@ -61,7 +61,9 @@ func (s *Server) liveEntityUUIDs() map[uuid.UUID]bool {
 }
 
 func (s *Server) liveEntityUUIDsInto(known map[uuid.UUID]bool) {
-	s.scanLiveEntityUUIDs(&uuidScan{into: known})
+	for _, k := range savedKinds {
+		k.scanUUIDs(s, known)
+	}
 }
 
 func (s *Server) liveEntityUUID(want uuid.UUID) bool {
@@ -71,15 +73,6 @@ func (s *Server) liveEntityUUID(want uuid.UUID) bool {
 		}
 	}
 	return false
-}
-
-func (s *Server) scanLiveEntityUUIDs(sc *uuidScan) bool {
-	for _, k := range savedKinds {
-		if !k.scanUUIDs(s, sc) {
-			return false
-		}
-	}
-	return true
 }
 
 func (s *Server) summonDuplicate(identity uuid.UUID) bool {
