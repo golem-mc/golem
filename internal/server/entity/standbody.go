@@ -87,6 +87,12 @@ func (s *StandBody) updateFluids(w World, box AABB, eyeHeight float64) {
 	}
 }
 
+// ResetRidingMotion clears independent motion and falling while seated.
+// vanilla: Entity.rideTick, LivingEntity.rideTick
+func (s *StandBody) ResetRidingMotion() {
+	s.VX, s.VY, s.VZ, s.FallDistance = 0, 0, 0, 0
+}
+
 func (s *StandBody) settleVelocity() {
 	// A velocity component under 0.003 is zeroed before the walk, so a slow
 	// stand settles instead of creeping.

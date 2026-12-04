@@ -31,7 +31,12 @@ func TestDataGetOmitsPassengerPluginData(t *testing.T) {
 			}
 			assertPassengerQuery(t, srv, tc.vehicle, "Passengers[0]", "minecraft:zombie")
 			if tc.vehicle == "oak_boat" {
-				servertest.RunTicks(t, srv, 1)
+				const query = "data get entity @e[type=oak_boat,limit=1] Passengers[1].id"
+				out := srv.RunRconLine(query)
+				if len(out) != 1 || out[0].Translate != "commands.data.entity.query" ||
+					len(out[0].With) != 2 || out[0].With[1].Plain() != `"minecraft:text_display"` {
+					t.Fatalf("%s: %+v", query, out)
+				}
 				assertPassengerQuery(t, srv, tc.vehicle, "Passengers[1]", "minecraft:text_display")
 			}
 		})
@@ -48,7 +53,7 @@ func TestDataGetOmitsCarriedPassengerPluginData(t *testing.T) {
 	for i, kind := range kinds {
 		// These kinds are carried as saved compounds when nested in a mob or vehicle.
 		tag, err := nbt.ParseSNBT(fmt.Sprintf(`{id:%q,Pos:[%d.5d,64d,4.5d],NoAI:1b,NoGravity:1b,
-			Passengers:[{id:"minecraft:armor_stand","Paper.SpawnReason":"CUSTOM","Paper.Origin":[1d,2d,3d],
+			Passengers:[{id:"minecraft:falling_block","Paper.SpawnReason":"CUSTOM","Paper.Origin":[1d,2d,3d],
 			Passengers:[{id:"minecraft:item","Paper.SpawnReason":"COMMAND","Paper.Origin":[4d,5d,6d]}]}]}`,
 			kind, 2+3*i))
 		if err != nil {
@@ -69,7 +74,7 @@ func TestDataGetOmitsCarriedPassengerPluginData(t *testing.T) {
 		return true
 	})
 	for _, kind := range kinds {
-		assertPassengerQuery(t, srv, kind, "Passengers[0]", "minecraft:armor_stand")
+		assertPassengerQuery(t, srv, kind, "Passengers[0]", "minecraft:falling_block")
 		assertPassengerQuery(t, srv, kind, "Passengers[0].Passengers[0]", "minecraft:item")
 	}
 	srv.FlushMobs()

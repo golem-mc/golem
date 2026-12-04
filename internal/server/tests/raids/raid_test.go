@@ -152,7 +152,7 @@ func TestTheBarFollowsTheRaidersHealth(t *testing.T) {
 		t.Fatalf("progress with the wave whole = %v, want 1", got)
 	}
 	ids := raiderIDs(srv)
-	srv.KillMob(ids[0])
+	srv.RunLine("kill @e[type=minecraft:pillager,limit=1]")
 	events := run(c, srv, 3)
 	r := srv.Raids()[0]
 	want := float32(len(ids)-1) / float32(len(ids))

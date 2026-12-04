@@ -22,9 +22,8 @@ func repairItem(cells []protocol.ItemStack) (protocol.ItemStack, bool) {
 		return protocol.ItemStack{}, false
 	}
 	maxDamage := max(firstMax, secondMax)
-	// vanilla: ItemStack.getDamageValue clamps each tool to its own maximum.
-	firstRemaining := firstMax - min(max(first.Damage, 0), firstMax)
-	secondRemaining := secondMax - min(max(second.Damage, 0), secondMax)
+	firstRemaining := firstMax - ClampDamage(first.Damage, firstMax)
+	secondRemaining := secondMax - ClampDamage(second.Damage, secondMax)
 	remaining := firstRemaining + secondRemaining + maxDamage*repairBonusPercent/100
 	result := protocol.ItemStack{ItemID: first.ItemID, Count: 1}
 	SetStackMaxDamage(&result, maxDamage)

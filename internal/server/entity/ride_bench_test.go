@@ -1,6 +1,30 @@
 package entity
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/golem-mc/golem/nbt"
+	"github.com/golem-mc/golem/registry"
+)
+
+func BenchmarkHorsePassengerPoint(b *testing.B) {
+	m := NewMob(TypeHorse, 1, 0.5, 64, 0.5, 1)
+	b.Run("default", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			PassengerPoint(m, 0)
+		}
+	})
+	b.Run("scaled", func(b *testing.B) {
+		attrs := m.BuildAttributes(nbt.List{})
+		attrs.SetBase(registry.AttributeScale, 2)
+		m.SetAttributes(attrs)
+		b.ReportAllocs()
+		for b.Loop() {
+			PassengerPoint(m, 0)
+		}
+	})
+}
 
 // BenchmarkMobsTickBoatPassengers steps 64 NoAI pigs, each seated among
 // three hulls. The default cramming limit leaves them alive for the run.

@@ -116,10 +116,10 @@ type mobEntity struct {
 	carriedPassengers []nbt.Tag
 
 	// fixtureSeat is the display, interaction or marker the mob sits on; guarded
-	// by mobsMu. seatedFixtures are the fixtures riding it, as the last seat
+	// by mobsMu. extraRiderIDs are the shared riders, as the last seat
 	// pass told clients.
-	fixtureSeat    *fixtureEntity
-	seatedFixtures []int32
+	fixtureSeat   *fixtureEntity
+	extraRiderIDs []int32
 
 	// saved holds the tags of the loaded compound this server does not
 	// model (Brain, attributes, LoveCause, ...), written back unchanged.
@@ -1812,7 +1812,7 @@ func (h *mobHerd) wake(pos world.ChunkPos, s *Server, known map[uuid.UUID]bool, 
 func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known map[uuid.UUID]bool, mobsOnly, fromDisk bool) wakeResult {
 	var woken wakeResult
 	if !mobsOnly {
-		tags = hoistFixtureRiders(tags)
+		tags = hoistSeatRiders(tags)
 	}
 	for _, tag := range tags {
 		compoundTag, ok := tag.(nbt.CompoundTag)
@@ -1888,12 +1888,14 @@ func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known m
 		case armorStandEntityID:
 			if ent := armorStandOfTag(s, h.w, compound); ent != nil {
 				woken.armorStands = append(woken.armorStands, ent)
+				woken.savedSeat(&seatLink{ref: ent, w: h.w, uuid: ent.uuid, id: ent.stand.ID}, compound)
 				known[ent.uuid] = true
 				continue
 			}
 		case mannequinEntityID:
 			if ent := mannequinOfTag(s, h.w, compound); ent != nil {
 				woken.mannequins = append(woken.mannequins, ent)
+				woken.savedSeat(&seatLink{ref: ent, w: h.w, uuid: ent.uuid, id: ent.mannequin.ID}, compound)
 				known[ent.uuid] = true
 				continue
 			}
@@ -1907,6 +1909,7 @@ func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known m
 			entity.FixtureInteraction, entity.FixtureMarker, entity.FixtureOminousItemSpawner, entity.FixtureCushion:
 			if ent := fixtureOfTag(s, h.w, compound); ent != nil {
 				woken.fixtures = append(woken.fixtures, ent)
+				woken.savedSeat(&seatLink{ref: ent, w: h.w, uuid: ent.uuid, id: ent.id}, compound)
 				known[ent.uuid] = true
 				continue
 			}
@@ -2143,7 +2146,7 @@ func (h *mobHerd) chunkEntities(pos world.ChunkPos, mobs []*entity.Mob, extra []
 		}
 		entities = append(entities, t)
 	}
-	return nestFixtureRiders(entities)
+	return nestSeatRiders(entities)
 }
 
 // seatedVehicle is the UUID of the boat or cart the mob sits in, or that
@@ -2421,7 +2424,7 @@ func mobPairingPackets(ent *mobEntity) []outbound {
 }
 
 func (ent *mobEntity) passengerIDs() []int32 {
-	return append(ent.mob.PassengerIDs(), ent.seatedFixtures...)
+	return append(ent.mob.PassengerIDs(), ent.extraRiderIDs...)
 }
 
 // spawnGhastling spawns a dried ghast's baby happy ghast at the cell's
@@ -4677,7 +4680,8 @@ func (c *client) shearEquipment(ent *mobEntity, hand int32, shears protocol.Item
 		return false
 	}
 	c.wearHeld(hand, 1)
-	s.spawnItemAtFeet(ent.w, taken.Stack, x, y+taken.DropHeight, z)
+	offset := taken.DropOffset
+	s.spawnItemAtFeet(ent.w, taken.Stack, x+offset[0], y+offset[1], z+offset[2])
 	if !silent {
 		s.broadcastSoundHolder(ent.w, taken.Sound, protocol.SoundCategoryNeutral, x, y, z, 1, 1)
 	}
