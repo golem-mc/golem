@@ -18,12 +18,8 @@ import (
 // vanilla: ResolutionContext.depthLimit, STOP_PROCESSING_AND_COPY_REMAINING
 const resolveDepthLimit = 100
 
-func parseComponentArgument(text string) (tag nbt.Tag, ok bool, perr *nbt.ParseError) {
-	entry := parseComponent(text, registry.CurrentTagLookup())
-	if entry.trailingAt != 0 {
-		return nil, false, nil
-	}
-	return entry.tag, entry.ok, entry.perr
+func parseComponentArgument(text string) parsedComponent {
+	return parseComponent(text, registry.CurrentTagLookup())
 }
 
 func parseComponent(text string, lookup *registry.TagLookup) parsedComponent {
@@ -37,25 +33,6 @@ func parseComponent(text string, lookup *registry.TagLookup) parsedComponent {
 	}
 	entry.ok = entry.trailingAt == 0 && entry.codecError == "" && protocol.RawTextFits(tag)
 	return entry
-}
-
-// componentCodecMessage preserves the codec diagnostic, with the tag as a
-// fallback for a component exceeding the client's wire limits.
-// vanilla: CommandArgumentParser.withCodec
-func componentCodecMessage(tag nbt.Tag) string {
-	if msg := registry.TextComponentMalformed(tag); msg != "" {
-		return msg
-	}
-	return nbt.Stringify(tag)
-}
-
-// componentFailure is the message of a refused component argument: the codec
-// diagnostic of a value that read, the input where it did not.
-func componentFailure(tag nbt.Tag, text string) string {
-	if tag == nil {
-		return text
-	}
-	return componentCodecMessage(tag)
 }
 
 func checkSNBTComponent(text string) *ParseError {
@@ -103,6 +80,17 @@ type parsedComponent struct {
 	codecError string
 	trailingAt int
 	ok         bool
+}
+
+func (entry parsedComponent) invalid(text string, cursor int) *ParseError {
+	message := text
+	if entry.tag != nil && entry.trailingAt == 0 {
+		message = entry.codecError
+		if message == "" {
+			message = nbt.Stringify(entry.tag)
+		}
+	}
+	return &ParseError{Key: componentInvalidKey, With: []string{message}, Cursor: cursor}
 }
 
 const componentCacheMax = 1024
@@ -154,14 +142,7 @@ func componentAfter(src Source, input string, skip int) (nbt.Tag, error) {
 		return nil, refuse(src, perr.Key, with...)
 	}
 	if !entry.ok {
-		message := raw
-		if entry.tag != nil && entry.trailingAt == 0 {
-			message = entry.codecError
-			if message == "" {
-				message = nbt.Stringify(entry.tag)
-			}
-		}
-		return nil, &ParseError{Key: componentInvalidKey, With: []string{message}, Cursor: tokens[skip].Start}
+		return nil, entry.invalid(raw, tokens[skip].Start)
 	}
 	return entry.tag, nil
 }
