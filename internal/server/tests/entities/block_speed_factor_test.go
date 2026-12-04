@@ -66,8 +66,13 @@ func TestBodiesSlowOnSoulSandAndSlime(t *testing.T) {
 		motion[orb.axis] = orb.speed
 		c.ChatCommand(fmt.Sprintf("summon experience_orb %v 99.9375 %v {Motion:[%vd,0d,%vd]}", orb.x, orb.z, motion[0], motion[2]))
 	}
+	srv.SetBlock(11, 99, 1, registry.BlockStone.DefaultState())
+	c.ChatCommand("summon experience_orb 11.25 100 1.5 {Motion:[0.5d,0d,0d]}")
 	c.Settle()
 	servertest.RunTicks(t, srv, 1)
+	if got, want := motionAxis(srv, "experience_orb", 11.25, 0), 0.2940000295639038; got != want {
+		t.Errorf("experience orb on stone: Motion[0] = %v, want %v", got, want)
+	}
 	for _, orb := range pathOrbs {
 		drag := float32(0.98)
 		drag *= 0.6
