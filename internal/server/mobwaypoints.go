@@ -10,19 +10,13 @@ import (
 	"github.com/google/uuid"
 )
 
-// mobWaypointLink is a receiver's record of a mob's waypoint: the link as
-// last sent, the icon it carried, and the world it was sent in. Only the
-// tick loop touches a client's map of them.
 type mobWaypointLink struct {
 	waypointLink
 	w    *world.World
 	icon player.LocatorIcon
-	// pass is the tick pass that last settled the link; one left behind is
-	// untracked.
 	pass uint64
 }
 
-// waypointMob is a mob transmitting a waypoint, as the pass reads it.
 type waypointMob struct {
 	ent *mobEntity
 	w   *world.World
@@ -31,9 +25,6 @@ type waypointMob struct {
 	icon     player.LocatorIcon
 }
 
-// mobWaypointSources reads the transmitting mobs of every dimension: those
-// whose transmit range is above zero.
-// vanilla: LivingEntity.isTransmittingWaypoint
 func (s *Server) mobWaypointSources() []waypointMob {
 	var out []waypointMob
 	s.lockTick(&s.mobsMu)
@@ -44,7 +35,6 @@ func (s *Server) mobWaypointSources() []waypointMob {
 			if a == nil {
 				continue
 			}
-			// Only an instance can lift the range off the kind's zero.
 			if !a.Instantiated(registry.AttributeWaypointTransmitRange) || !m.Alive() {
 				continue
 			}
@@ -63,9 +53,7 @@ func (s *Server) mobWaypointSources() []waypointMob {
 	return out
 }
 
-// teamStyledIcon gives an icon without a colour its holder's team colour.
-// The board lock is taken under mobsMu; the board never takes mobsMu.
-// vanilla: Waypoint.Icon.cloneAndAssignStyle
+// The board lock may nest inside mobsMu, and never the reverse.
 func (s *Server) teamStyledIcon(id uuid.UUID, icon player.LocatorIcon) player.LocatorIcon {
 	if icon.HasColor {
 		return icon
@@ -76,12 +64,6 @@ func (s *Server) teamStyledIcon(id uuid.UUID, icon player.LocatorIcon) player.Lo
 	return icon
 }
 
-// tickMobWaypoints settles each receiver's bar against the transmitting
-// mobs, the way the pairs of players are: a mob in range is tracked, one
-// that moved is updated or retracked, and one that stopped transmitting,
-// died, left the dimension or changed icon is untracked. A receiver riding
-// the mob ignores it.
-// vanilla: LivingEntity.onAttributeUpdated, ServerWaypointManager.updateWaypoint
 func (s *Server) tickMobWaypoints(rule bool, present []waypointPlayer) {
 	if len(present) == 0 {
 		return
@@ -91,8 +73,6 @@ func (s *Server) tickMobWaypoints(rule bool, present []waypointPlayer) {
 		held = held || len(present[i].c.mobWaypoints) > 0
 		eligible = eligible || rule && present[i].receive > 0
 	}
-	// Without an eligible receiver no mob can be tracked; only the held links
-	// are swept.
 	var mobs []waypointMob
 	if eligible {
 		mobs = s.mobWaypointSources()
@@ -120,7 +100,6 @@ func (s *Server) tickMobWaypoints(rule bool, present []waypointPlayer) {
 	}
 }
 
-// settleMobWaypoint settles mob m's waypoint on receiver v's bar.
 func settleMobWaypoint(rule bool, pass uint64, m *waypointMob, v *waypointPlayer) {
 	v0 := waypointViewOf(&m.waypointPoint, v)
 	view := &v0

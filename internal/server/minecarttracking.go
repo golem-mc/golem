@@ -5,8 +5,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// tickMinecartTracking advances tracking before physics, including frozen ticks.
-// vanilla: ServerChunkCache.tick, ChunkMap.tick, ServerEntity.sendChanges
 func (s *Server) tickMinecartTracking() {
 	s.lockTick(&s.minecartsMu)
 	empty := len(s.minecarts) == 0
@@ -26,8 +24,6 @@ func (s *Server) tickMinecartTracking() {
 			continue
 		}
 		body := minecartTracker.body(it)
-		// Consume the flag on interval ticks too, so it cannot force the
-		// following tick.
 		synced := it.takeSync()
 		pending := it.cart.TakeBounce() || synced || it.teleported
 		mt := body.schedule(pending)
@@ -43,7 +39,6 @@ func (s *Server) tickMinecartTracking() {
 			if !seen {
 				continue
 			}
-			// Metadata changes are independent of the movement schedule.
 			if was.own != now {
 				if data := minecartDeltaMetadata(it.cart.ID, &was.own, &now); data != nil {
 					metas.add(c, outbound{id: protocol.IDPlayEntityMetadata, data: data})

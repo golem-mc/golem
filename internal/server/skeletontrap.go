@@ -7,19 +7,13 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// skeletonTrap is a trap horse a player came near this tick.
 type skeletonTrap struct {
 	w     *world.World
 	horse *mobEntity
 }
 
-// trapHorseOdds is the share of the effective difficulty a strike's trap
-// roll succeeds at. vanilla: ServerLevel.tickThunder
 const trapHorseOdds = 0.01
 
-// rollTrapHorse decides whether a thunderstorm strike at the cell brings a
-// skeleton trap, and spawns the waiting horse if so; the bolt that comes
-// with a trap is visual only. vanilla: ServerLevel.tickThunder
 func (s *Server) rollTrapHorse(dim *dimension, x, y, z int32) bool {
 	w := dim.w
 	odds := float64(s.effectiveDifficultyAt(w, float64(x), float64(z))) * trapHorseOdds
@@ -34,10 +28,6 @@ func (s *Server) rollTrapHorse(dim *dimension, x, y, z int32) bool {
 	return trap
 }
 
-// springSkeletonTrap strikes a sprung trap horse with a harmless bolt, seats
-// an armed skeleton on it and brings three more horses with riders, pushed
-// apart. A horse that died or left since its tick springs nothing.
-// vanilla: SkeletonTrapGoal.tick
 func (s *Server) springSkeletonTrap(trap skeletonTrap) {
 	dim := s.dimensionOfWorld(trap.w)
 	s.mobsMu.Lock()

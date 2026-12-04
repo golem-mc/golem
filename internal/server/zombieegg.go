@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// eggStomped queues the effects of a zombie's stomp on the egg at ev's cell.
-// vanilla: RemoveBlockGoal.tick, Zombie.ZombieAttackTurtleEggGoal
 func (fx *mobEffects) eggStomped(w *world.World, ev entity.MobEvent) {
 	x, y, z := int32(ev.X), int32(ev.Y), int32(ev.Z)
 	near := func(data []byte) {
@@ -39,8 +37,6 @@ func (fx *mobEffects) eggStomped(w *world.World, ev entity.MobEvent) {
 	}
 }
 
-// removeStompedEgg removes the egg block without effects of its own.
-// vanilla: Level.removeBlock
 func (s *Server) removeStompedEgg(egg turtleEgg) {
 	s.setBlockAndTell(egg.w, egg.x, egg.y, egg.z, registry.BlockAir.DefaultState())
 }

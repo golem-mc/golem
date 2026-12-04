@@ -21,8 +21,6 @@ const (
 	collisionPassCount
 )
 
-// hardEntityCollision reads live bodies for a collision query without a moving entity.
-// vanilla: EntityGetter.getEntityCollisions
 func (s *Server) hardEntityCollision(w *world.World, box entity.AABB) bool {
 	box = box.Inflate(1e-7)
 	s.boatsMu.Lock()
@@ -44,12 +42,7 @@ func (s *Server) hardEntityCollision(w *world.World, box entity.AABB) bool {
 	return false
 }
 
-// collidersByWorld reads solid bodies before a mover takes its own lock.
-// Each pass owns its storage; queries and rebuilds run on the tick goroutine.
-// vanilla: EntityGetter.getEntityCollisions, Entity.canCollideWith
-//
-// When boats exist, movers reports each body by its world and place under
-// its kind's lock. Only the boat hulls within a chunk of one are read.
+// On the tick goroutine, read solid bodies before taking the mover's lock.
 func (s *Server) collidersByWorld(pass collisionPass, movers func(add func(w *world.World, x, z float64))) map[*world.World]entity.World {
 	dims := s.allDims()
 	itemRides := pass == itemCollisions && s.ridingItems.Load() != 0
@@ -70,7 +63,6 @@ func (s *Server) collidersByWorld(pass collisionPass, movers func(add func(w *wo
 		for _, dim := range dims {
 			dim.moverReach.reset()
 		}
-		// movers takes its kind's lock, so collect reach before locking boats again.
 		movers(func(w *world.World, x, z float64) {
 			for _, dim := range dims {
 				if dim.w == w {
@@ -165,7 +157,7 @@ type mobCollisionWorld struct {
 	entity.Bodies
 	grid entity.BoxGrid
 	mobs map[*entity.Mob]int32
-	// shulkers marks the shulker hulls in Boxes.
+
 	shulkers  []bool
 	skip      []int32
 	riders    []*entity.Mob
@@ -173,9 +165,7 @@ type mobCollisionWorld struct {
 	itemRoots map[uuid.UUID]int // A positive index identifies the root vehicle's item group.
 }
 
-// reset requires mobsMu; the hulls were read before taking it. markShulkers
-// builds the mask ForMob drops for a shulker; only the mob pass reads it. The
-// returned view is valid until this dimension's same pass rebuilds it next tick.
+// The caller holds mobsMu.
 func (w *mobCollisionWorld) reset(level *world.World, hulls []entity.AABB, herd entity.Mobs, markShulkers bool, rideRoot func(*entity.Mob) uuid.UUID) entity.World {
 	w.World = level
 	w.Boxes = append(w.Boxes[:0], hulls...)
@@ -211,12 +201,7 @@ func (w *mobCollisionWorld) reset(level *world.World, hulls []entity.AABB, herd 
 	return w
 }
 
-// ForMob excludes the mover and its current ride tree, and for a shulker
-// every shulker hull: its tick reads those live from the herd, and a hull
-// recorded before the tick would still block where a carried shulker left.
-// Called under mobsMu; the view lasts until the next mover's synchronous
-// tick starts.
-// vanilla: Entity.isPassengerOfSameVehicle
+// The view lasts until the next mover uses the scratch storage.
 func (w *mobCollisionWorld) ForMob(m *entity.Mob) entity.World {
 	w.view = w.Bodies
 	b := &w.view
@@ -283,7 +268,6 @@ func (w *mobCollisionWorld) forItem(root uuid.UUID) entity.World {
 	return &w.view
 }
 
-// moversOf reports a kind's bodies to collidersByWorld under its lock.
 func moversOf[T any](s *Server, mu *sync.Mutex, list *[]T, at func(T) (*world.World, float64, float64)) func(add func(*world.World, float64, float64)) {
 	return func(add func(*world.World, float64, float64)) {
 		s.lockTick(mu)

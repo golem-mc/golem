@@ -13,39 +13,26 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// entityDestroyed queues a killed or discarded non-mob body's scores and team
-// for forgetting. It is safe under any entity lock; flushDestroyed applies
-// the queue, since the board's listener broadcasts.
-// vanilla: ServerLevel.EntityCallbacks.onDestroyed
 func (s *Server) entityDestroyed(id uuid.UUID) { s.entityDestroyedBy(id, plugin.RemoveDiscard) }
 
-// entityDestroyedBy is entityDestroyed with the reason EntityRemoveEvent
-// reports.
 func (s *Server) entityDestroyedBy(id uuid.UUID, cause plugin.RemoveCause) {
 	s.destroyedMu.Lock()
 	s.destroyed = append(s.destroyed, goneMob{id, cause})
 	s.destroyedMu.Unlock()
 }
 
-// goneMob is an entity that left the world for good and why.
 type goneMob struct {
 	id    uuid.UUID
 	cause plugin.RemoveCause
 }
 
-// fireEntityRemove tells the listeners an entity is gone; the handle no
-// longer resolves, so a listener has its UUID and the cause. Runs with no
-// lock held.
-// vanilla: ServerLevel.EntityCallbacks.onDestroyed
+// Release the entity lock before calling remove listeners.
 func (s *Server) fireEntityRemove(id uuid.UUID, cause plugin.RemoveCause) {
 	if r := s.plugins; r != nil && r.Has(pluginruntime.EntityRemove) {
 		r.Fire(&plugin.EntityRemoveEvent{Entity: pluginEntity{host: s.pluginAdapter, id: id}, Cause: cause})
 	}
 }
 
-// flushDestroyed forgets the queued bodies' scores and teams with no entity
-// lock held.
-// vanilla: Scoreboard.entityRemoved
 func (s *Server) flushDestroyed() {
 	s.destroyedMu.Lock()
 	ids := s.destroyed
@@ -58,7 +45,6 @@ func (s *Server) flushDestroyed() {
 	}
 }
 
-// forgetEntity drops a gone body's scores, teams and plugin data.
 func (s *Server) forgetEntity(id uuid.UUID) {
 	s.scoreboard.EntityRemoved(id.String())
 	s.dropEntityData(id.String())
@@ -67,8 +53,6 @@ func (s *Server) forgetEntity(id uuid.UUID) {
 	}
 }
 
-// newScoreboard is the world's scoreboard from scoreboard.dat, broadcasting
-// changes to every player.
 func (s *Server) newScoreboard(root string) *scoreboard.Board {
 	board := scoreboard.New(func(e scoreboard.Event) {
 		id, payload := scoreboardPacket(e)
@@ -88,8 +72,6 @@ func (s *Server) newScoreboard(root string) *scoreboard.Board {
 	return board
 }
 
-// saveScoreboard writes scoreboard.dat if the board changed since the last
-// save.
 func (s *Server) saveScoreboard() {
 	if !s.scoreboard.Dirty() {
 		return
@@ -100,8 +82,6 @@ func (s *Server) saveScoreboard() {
 	}
 }
 
-// sendScoreboard tells a joining player every displayed objective.
-// vanilla: PlayerList.updateEntireScoreboard
 func (c *client) sendScoreboard() error {
 	for _, e := range c.srv.scoreboard.JoinEvents() {
 		id, payload := scoreboardPacket(e)
@@ -112,12 +92,10 @@ func (c *client) sendScoreboard() error {
 	return nil
 }
 
-// scoreboardPacket is the packet that carries a scoreboard event.
 func scoreboardPacket(e scoreboard.Event) (int32, []byte) {
 	var b protocol.Buffer
 	switch e := e.(type) {
 	case *scoreboard.ObjectiveEvent:
-		// vanilla: ClientboundSetObjectivePacket
 		b.PutString(e.Objective.Name)
 		b.PutU8(uint8(e.Mode))
 		if e.Mode != scoreboard.ObjectiveRemove {
@@ -127,12 +105,10 @@ func scoreboardPacket(e scoreboard.Event) (int32, []byte) {
 		}
 		return protocol.IDPlayUpdateObjectives, b.Bytes()
 	case *scoreboard.DisplayEvent:
-		// vanilla: ClientboundSetDisplayObjectivePacket
 		b.PutVarInt(int32(e.Slot))
 		b.PutString(e.Objective)
 		return protocol.IDPlayDisplayObjective, b.Bytes()
 	case *scoreboard.ScoreEvent:
-		// vanilla: ClientboundSetScorePacket
 		b.PutString(e.Holder)
 		b.PutString(e.Objective)
 		b.PutVarInt(e.Score.Value)
@@ -143,8 +119,6 @@ func scoreboardPacket(e scoreboard.Event) (int32, []byte) {
 		putOptionalFormat(&b, e.Score.Format)
 		return protocol.IDPlayUpdateScore, b.Bytes()
 	case *scoreboard.ResetEvent:
-		// vanilla: ClientboundResetScorePacket; no objective resets the holder in
-		// all of them.
 		b.PutString(e.Holder)
 		b.PutBool(e.Objective != "")
 		if e.Objective != "" {
@@ -152,14 +126,12 @@ func scoreboardPacket(e scoreboard.Event) (int32, []byte) {
 		}
 		return protocol.IDPlayResetScore, b.Bytes()
 	case *scoreboard.TeamEvent:
-		// vanilla: ClientboundSetPlayerTeamPacket
 		b.PutString(e.Team.Name)
 		b.PutU8(uint8(e.Mode))
 		if e.Mode != scoreboard.TeamRemove {
 			putComponent(&b, e.Team.DisplayName)
 			putComponent(&b, e.Team.Prefix)
 			putComponent(&b, e.Team.Suffix)
-			// The options byte: bit 0 friendly fire, bit 1 see friendly invisibles.
 			var options uint8
 			if e.Team.FriendlyFire {
 				options |= 1
@@ -192,22 +164,17 @@ func scoreboardPacket(e scoreboard.Event) (int32, []byte) {
 	panic("unknown scoreboard event")
 }
 
-// putComponent writes a stored component tag as network NBT.
 func putComponent(b *protocol.Buffer, tag nbt.Tag) {
 	if tag == nil {
 		tag = nbt.String("")
 	}
 	encoded, err := nbt.EncodeNetwork(tag)
 	if err != nil {
-		// The command only stores tags TextOf read, which encode.
 		encoded, _ = nbt.EncodeNetwork(nbt.String(""))
 	}
 	b.PutRaw(encoded)
 }
 
-// putOptionalFormat writes an optional number format: its
-// minecraft:number_format_type id, then a styled format's style or a fixed
-// one's component. vanilla: NumberFormatTypes.OPTIONAL_STREAM_CODEC
 func putOptionalFormat(b *protocol.Buffer, format *scoreboard.NumberFormat) {
 	b.PutBool(format != nil)
 	if format == nil {

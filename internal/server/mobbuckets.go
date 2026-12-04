@@ -7,12 +7,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Mob buckets preserve the mob data between pickup and release.
-
 const fishPickupSound = registry.SoundItemBucketFillFish
 
-// bucketMob removes a mob and exchanges the held bucket for its saved form.
-// vanilla: Bucketable.bucketMobPickup
 func (c *client) bucketMob(ent *mobEntity, hand int32) error {
 	s := c.srv
 	s.mobsMu.Lock()
@@ -41,7 +37,6 @@ func (c *client) bucketMob(ent *mobEntity, hand int32) error {
 	if kind == entity.TypeSulfurCube && !body.Empty() {
 		bucket.SetSulfurCubeContent(body)
 	}
-	// vanilla: Bucketable.saveDefaultDataToBucketTag copies the custom name
 	if named {
 		bucket.CustomName = &name
 	}
@@ -54,7 +49,6 @@ func (c *client) bucketMob(ent *mobEntity, hand int32) error {
 	if kind == entity.TypeSalmon {
 		bucket.SetSalmonSize(size)
 	}
-	// vanilla: Entity.playSound
 	if !silent {
 		pickupSound := fishPickupSound
 		if kind == entity.TypeTadpole {
@@ -73,9 +67,6 @@ func (c *client) bucketMob(ent *mobEntity, hand int32) error {
 	return nil
 }
 
-// releaseBucketMob spawns a bucket's mob with its saved data and reports whether
-// the item was a mob bucket.
-// vanilla: MobBucketItem.spawn, EntityType.create
 func (s *Server) releaseBucketMob(dim *dimension, bucket protocol.ItemStack, bx, by, bz int32) bool {
 	kind, ok := entity.BucketMobKind(registry.Item(bucket.ItemID))
 	if !ok {
@@ -120,8 +111,6 @@ func (s *Server) releaseBucketMob(dim *dimension, bucket protocol.ItemStack, bx,
 	return true
 }
 
-// emptySulfurCubeBucket releases a land mob without placing or replacing a block.
-// vanilla: MobBucketItem.emptyContents (Fluids.EMPTY), BucketItem.use
 func (c *client) emptySulfurCubeBucket(hand int32, held protocol.ItemStack) bool {
 	w := c.theWorld()
 	pos := c.player.Position()

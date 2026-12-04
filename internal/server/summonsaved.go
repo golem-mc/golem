@@ -10,9 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// summonSaved builds the named kind from the tag as its saved loader reads
-// it, with the position and id written in, and registers it.
-// vanilla: SummonCommand.createEntity, EntityType.loadEntityRecursive
 func (s *Server) summonSaved(w *world.World, name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
 	compound := summonTag(tag, name, x, y, z)
 	if woken, fresh := s.wakeChunkOnce(s.dimensionOfWorld(w),
@@ -36,8 +33,6 @@ func (s *Server) summonSaved(w *world.World, name string, x, y, z float64, tag n
 			id, identity, register = e.bolt.ID, e.uuid, func() { s.registerBolt(e) }
 		}
 	case knotEntityID:
-		// The knot hangs from the cell the position floors to; a non-fence
-		// cell is only found out by the survives poll.
 		cx, cy, cz := int32(math.Floor(x)), int32(math.Floor(y)), int32(math.Floor(z))
 		var ok bool
 		if identity, ok = entityUUIDOfTag(compound); !ok {
@@ -60,10 +55,6 @@ func (s *Server) summonSaved(w *world.World, name string, x, y, z float64, tag n
 	return id, identity, nil
 }
 
-// summonIdentity is the UUID a summon tag names, with tagged false when it
-// names none (the body keeps its fresh one); ErrDuplicateUUID when a live
-// body already has it.
-// vanilla: SummonCommand.createEntity
 func (s *Server) summonIdentity(tag nbt.Compound) (identity uuid.UUID, tagged bool, err error) {
 	identity, tagged = entityUUIDOfTag(tag)
 	if tagged && s.summonDuplicate(identity) {
@@ -72,8 +63,6 @@ func (s *Server) summonIdentity(tag nbt.Compound) (identity uuid.UUID, tagged bo
 	return identity, tagged, nil
 }
 
-// fangsOfTag builds fangs from a saved compound, resolving the owner at registration.
-// vanilla: EvokerFangs.readAdditionalSaveData
 func (s *Server) fangsOfTag(w *world.World, compound nbt.Compound) *fangsEntity {
 	x, y, z, ok := entityPositionOfTag(compound)
 	if !ok {
@@ -93,8 +82,6 @@ func (s *Server) fangsOfTag(w *world.World, compound nbt.Compound) *fangsEntity 
 	return it
 }
 
-// boltOfTag loads the base fields; lightning has no additional saved state.
-// vanilla: LightningBolt.readAdditionalSaveData
 func (s *Server) boltOfTag(w *world.World, tag nbt.Compound) *boltEntity {
 	x, y, z, ok := entityPositionOfTag(tag)
 	if !ok {

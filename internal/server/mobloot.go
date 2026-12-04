@@ -14,32 +14,22 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The mobs' half of loot pickup. Reach, which piece is better and where a
-// stack goes (Mob.pickUpItem's questions) are the entity package's; this pass owns the item bodies,
-// locks and packets: wanting under the mob lock, claims under the item
-// lock, never both at once, and packets with neither held.
+// Decide under mobsMu, claim under itemsMu, then equip under mobsMu.
 
-// mobLootTake is a decided pickup: the item claimed from, the take, the
-// stack as decided (the copy vanilla's pickUpItem equips) and, once
-// claimed, whether it emptied the item.
 type mobLootTake struct {
 	w        *world.World
 	it       *itemEntity
 	take     entity.LootTake
 	stack    protocol.ItemStack
 	consumed bool
-	// mobUUID is the taking mob's UUID, for its equip game event.
+
 	mobUUID uuid.UUID
-	// leads is the raider that takes a captain's banner, set to lead its wave
-	// once it wears it.
+
 	leads *raiderRef
-	// thrower is the claimed item's thrower, uuid.Nil for none.
+
 	thrower uuid.UUID
 }
 
-// mobEquipped is a mob's slot change from a take, for its equip sound and
-// game event once the locks are released.
-// vanilla: LivingEntity.onEquipItem
 type mobEquipped struct {
 	w          *world.World
 	uuid       uuid.UUID
@@ -48,8 +38,6 @@ type mobEquipped struct {
 	equippable bool // the new stack has an equippable component
 }
 
-// mobThrownPickup is a mob's take of a thrown item, for the thrower's
-// thrown_item_picked_up_by_entity.
 type mobThrownPickup struct {
 	w         *world.World
 	thrower   uuid.UUID
@@ -57,27 +45,19 @@ type mobThrownPickup struct {
 	collector advancement.Entity
 }
 
-// foxSpitPickupDelay is the pickup delay of a stack a fox spat out.
-// vanilla: Fox.spitOutItem
 const foxSpitPickupDelay = 40
 
-// mobLootDropped is a piece a take displaced, dropped where the mob stands.
 type mobLootDropped struct {
 	w       *world.World
 	stack   protocol.ItemStack
 	x, y, z float64
-	// spat marks a fox's spat stack: it lands a block ahead of the mouth, out
-	// of reach for a second, with the spit sound.
+
 	spat       bool
 	spatSilent bool
-	// mouthX, mouthY, mouthZ is the fox itself, where the spit is heard.
+
 	mouthX, mouthY, mouthZ float64
 }
 
-// tickMobLoot runs the item pickups of mobs with CanPickUpLoot, where
-// mob_griefing allows, keeping better pieces. It runs before the advance so
-// the sweep's equipment diff tells watchers.
-// vanilla: Mob.aiStep, pickUpItem
 func (s *Server) tickMobLoot() {
 	s.lockTick(&s.itemsMu)
 	empty := len(s.items) == 0
@@ -104,18 +84,12 @@ func (s *Server) tickMobLoot() {
 		return
 	}
 
-	// Snapshot the claimable items near a mob that may take one, for both
-	// ordinary pickup and the banner goal, which can take a banner with
-	// mob_griefing disabled. Items keep their registration order.
-	// vanilla: Raider.ObtainRaidLeaderBannerGoal.tick
 	s.lockTick(&s.itemsMu)
 	for _, dim := range dims {
 		s.gatherLootItems(dim)
 	}
 	s.unlockTick(&s.itemsMu)
 
-	// Decide under the mob lock without equipping, so an item claimed away in
-	// between equips nobody.
 	var takes []mobLootTake
 	s.lockTick(&s.mobsMu)
 	for _, dim := range dims {
@@ -127,8 +101,6 @@ func (s *Server) tickMobLoot() {
 		mobGriefing := dim.w.BoolRule(world.RuleMobGriefing)
 		grid := herd.PrepareLootGrid(view, &dim.mobLootGrid, mobGriefing)
 		herd.SenseWantedItemsWithGrid(dim.w, view, grid, mobGriefing)
-		// Captain claims precede ordinary banner equipment, even without a goal.
-		// vanilla: Raider.pickUpItem
 		takes = append(takes, s.bannerTakes(dim, mobGriefing)...)
 		if mobGriefing {
 			for _, take := range herd.TakeLootWithPreparedGrid(view, grid) {
@@ -143,8 +115,6 @@ func (s *Server) tickMobLoot() {
 				}
 			}
 		}
-		// Takes carry only the items they claim. Release the snapshot even
-		// if the next tick finds no items or no looting mobs.
 		clear(ground)
 		clear(view)
 		dim.mobLootGround, dim.mobLootView = ground[:0], view[:0]
@@ -154,8 +124,6 @@ func (s *Server) tickMobLoot() {
 		return
 	}
 
-	// Claim under the item lock: take the count, kill an emptied item. A stack
-	// an earlier take left short, or an item gone since, claims nothing.
 	var claimed []mobLootTake
 	var shrunk []itemMetadataUpdate
 	s.lockTick(&s.itemsMu)
@@ -180,8 +148,6 @@ func (s *Server) tickMobLoot() {
 	}
 	s.unlockTick(&s.itemsMu)
 
-	// Equip under the mob lock again; a mob that died meanwhile takes nothing.
-	// Displaced pieces are dropped once both locks are released.
 	var dropped []mobLootDropped
 	var sounds []mobSend
 	var equips []mobEquipped
@@ -242,8 +208,6 @@ func (s *Server) tickMobLoot() {
 		s.raiderTookBanner(ref)
 	}
 
-	// Send the pickup animation, emptied items' removal and survivors' smaller
-	// stacks; Set Equipment goes with the advance's equipment diff.
 	removals := make(map[*world.World][]int32)
 	for _, t := range claimed {
 		s.lockTick(&s.itemsMu)
@@ -263,9 +227,6 @@ func (s *Server) tickMobLoot() {
 		s.thrownItemPickedUpAdvancements(p.w, p.thrower, p.item, nil, p.collector)
 	}
 
-	// Displaced pieces drop at the body with ItemEntity's toss; the pickup
-	// delay stops the mob taking them straight back.
-	// vanilla: Entity.spawnAtLocation
 	for _, d := range dropped {
 		vx, vy, vz := entity.PopVelocity(s.popRng)
 		delay := entity.BreakPickupDelay
@@ -279,13 +240,8 @@ func (s *Server) tickMobLoot() {
 	}
 }
 
-// lootArea is the chunk rectangle a looting mob may sense items in.
 type lootArea struct{ minX, minZ, maxX, maxZ int32 }
 
-// lootAreaOf is the chunks within the mob's reach plus the box width and an
-// item's half size: a pickup 1 block, a sulfur cube's sense 8, a banner goal 16,
-// a piglin's, villager's or allay's sense 32.
-// vanilla: Mob.aiStep, Raider.ObtainRaidLeaderBannerGoal, PiglinSpecificSensor
 func lootAreaOf(m *entity.Mob) lootArea {
 	reach := 2.0
 	switch {
@@ -299,8 +255,7 @@ func lootAreaOf(m *entity.Mob) lootArea {
 	return lootArea{world.ChunkOf(m.X - reach), world.ChunkOf(m.Z - reach), world.ChunkOf(m.X + reach), world.ChunkOf(m.Z + reach)}
 }
 
-// gatherLootItems fills dim's loot snapshot with the pickup-due items in the
-// chunks around its looting mobs, in registration order. Caller holds itemsMu.
+// Hold itemsMu and preserve item registration order.
 func (s *Server) gatherLootItems(dim *dimension) {
 	if len(dim.mobLootAreas) == 0 {
 		return

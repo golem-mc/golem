@@ -11,19 +11,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The server half of natural spawning: each tick, every dimension with a
-// player gathers the chunks and mob counts entity.SpawnNaturally reads, then spawns their requests through the
-// normal mob path. vanilla: ServerChunkCache.tickChunks, ChunkMap
-
-// spawnReachChunks is the chunk radius around each player that the global
-// cap's chunk count covers. vanilla: NaturalSpawner.SPAWN_DISTANCE_CHUNK
 const spawnReachChunks = 8
 
-// tickNaturalSpawning runs a tick of natural spawning in every dimension
-// with a player. Nearby chunks first gain inhabited time, ungated;
-// spawn_mobs off disables all else (water categories and creatures too),
-// the latched spawnEnemies flag gates only monsters.
-// vanilla: ServerChunkCache.tickChunks, getFilteredSpawningCategories
 func (s *Server) tickNaturalSpawning() {
 	s.mu.RLock()
 	clients := s.clientsLocked()
@@ -35,7 +24,6 @@ func (s *Server) tickNaturalSpawning() {
 	s.tickPatrolSpawner(clients)
 	s.tickVillageSiege(clients)
 
-	// One snapshot serves every dimension, built when the first one spawns.
 	var gate *entityGate
 	for _, dim := range s.allDims() {
 		players := spawnPlayersOf(clients, dim.w)
@@ -70,11 +58,6 @@ func (s *Server) tickNaturalSpawning() {
 		}
 		chunks := dim.spawnablePositions[:0]
 		for _, pos := range spawning {
-			// A chunk whose light is still building reads as pitch dark, so wait
-			// (vanilla walks only FULL-status chunks).
-			// vanilla: ServerLevel.canSpawnEntitiesInChunk
-			// A spawn origin also has to entity-tick.
-			// vanilla: ServerChunkCache.tickChunks (isPositionEntityTicking)
 			if w.ChunkLightReady(pos) && entity.ChunkInBorder(w, entity.ChunkPos(pos)) && ticking(entity.ChunkPos(pos)) {
 				chunks = append(chunks, entity.ChunkPos(pos))
 			}
@@ -86,20 +69,12 @@ func (s *Server) tickNaturalSpawning() {
 
 		worldAge, _ := w.Time()
 
-		// Each mob spawns and is finalized as the pass emits it, before the
-		// walk's next roll: the pass reads what finalizing wrote to the pack's
-		// group (a solitary tropical fish ends its pack) and shares its dice.
-		// vanilla: NaturalSpawner.spawnCategoryForPosition
 		spawn := func(r entity.SpawnRequest) { s.spawnMobInDim(dim, r.Type, r.X, r.Y, r.Z, 0, r.Group) }
 		spawnable := spawnableChunkCount(players)
 		dim.spawnBodies.Reset(func(dst []entity.SpawnBody) []entity.SpawnBody {
 			return s.appendSpawnBodies(dst, dim, players, entity.AABB{}, false)
 		})
 		counts, potential := s.spawnCountsAll(dim, players)
-		// MobCategory order. Creatures join every 400 game ticks; the water
-		// categories are friendly but not persistent: they spawn every tick,
-		// not every 400th, and ignore spawn_monsters, so squid spawn in
-		// peaceful like animals. The world's tuning overrides cap and rate.
 		var passes []entity.SpawnPass
 		for _, c := range [...]registry.MobCategory{
 			registry.MobCategoryMonster, registry.MobCategoryCreature, registry.MobCategoryAmbient,
@@ -117,7 +92,6 @@ func (s *Server) tickNaturalSpawning() {
 	}
 }
 
-// spawnPlayersOf lists w's players with position and spectator flag.
 func spawnPlayersOf(clients []*client, w *world.World) []entity.SpawnPlayer {
 	var players []entity.SpawnPlayer
 	for _, c := range clients {
@@ -140,10 +114,6 @@ func spawnPlayersOf(clients []*client, w *world.World) []entity.SpawnPlayer {
 	return players
 }
 
-// chunkIsSpawning reports whether a chunk's centre is within
-// 128 blocks of a non-spectator. A centre within 128 blocks is never
-// outside the 8-chunk reach, so this one check suffices.
-// vanilla: ChunkMap.anyPlayerCloseEnoughForSpawning
 func chunkIsSpawning(players []entity.SpawnPlayer, pos world.ChunkPos) bool {
 	for i := range players {
 		if players[i].CloseForSpawning(entity.ChunkPos(pos)) {
@@ -153,12 +123,7 @@ func chunkIsSpawning(players []entity.SpawnPlayer, pos world.ChunkPos) bool {
 	return false
 }
 
-// spawnableChunkCount counts chunk positions within spawnReachChunks of any
-// player, loaded or not, as vanilla's tracker does; it scales the global cap
-// (70 monsters per 17x17 chunks).
 func spawnableChunkCount(players []entity.SpawnPlayer) int {
-	// All spans have the same width, so the preceding span in a sorted row
-	// also has the furthest covered endpoint.
 	type span struct{ z, x int32 }
 	const width = 2*spawnReachChunks + 1
 	spans := make([]span, 0, len(players)*width)
@@ -185,20 +150,13 @@ func spawnableChunkCount(players []entity.SpawnPlayer) int {
 	return count
 }
 
-// spawnCountsAll counts every category's non-persistent mobs in one walk of
-// the herd, globally and per player whose range covers the mob's chunk.
-// vanilla: NaturalSpawner.createState
 func (s *Server) spawnCountsAll(dim *dimension, players []entity.SpawnPlayer) ([entity.SpawnCategoryCount]*entity.SpawnCounts, *entity.SpawnPotential) {
 	var counts [entity.SpawnCategoryCount]*entity.SpawnCounts
 	potential := &entity.SpawnPotential{}
 	for i := range counts {
 		counts[i] = &entity.SpawnCounts{}
 	}
-	// near[category*len(players)+i] counts the category's mobs close to player
-	// i; the maps are built from it once the walk ends.
 	near := make([]int, entity.SpawnCategoryCount*len(players))
-	// The players close to each chunk seen in this walk, by index. A herd
-	// stands in runs of one chunk, so the last chunk skips the map.
 	nearOf := map[entity.ChunkPos][]int{}
 	var last entity.ChunkPos
 	var lastNear []int
@@ -250,10 +208,6 @@ func (s *Server) spawnCountsAll(dim *dimension, players []entity.SpawnPlayer) ([
 	return counts, potential
 }
 
-// spawnBodies gathers every blocksBuilding body the obstruction test checks
-// a new mob against: non-spectator players, herd and corpses, primed TNT,
-// falling blocks, boats, minecarts and end crystals. Each list is read
-// under its own lock alone, the server's usual lock order.
 func (s *Server) spawnBodies(dim *dimension, players []entity.SpawnPlayer) []entity.SpawnBody {
 	return s.appendSpawnBodies(nil, dim, players, entity.AABB{}, false)
 }
@@ -270,10 +224,6 @@ func bodyCrosses(b entity.SpawnBody, area entity.AABB) bool {
 	return area.Crosses(entity.NewAABB(b.MinX, b.MinY, b.MinZ, b.MaxX, b.MaxY, b.MaxZ))
 }
 
-// appendMobSpawnBodies appends the living mobs and corpses of dim to bodies.
-// When bounded is true, live mobs are read through the chunk index and only
-// boxes intersecting area are included; when matchKind is true, only mobs of
-// kind are included.
 func (s *Server) appendMobSpawnBodies(bodies []entity.SpawnBody, dim *dimension, area entity.AABB, bounded bool, kind entity.MobType, matchKind bool) []entity.SpawnBody {
 	add := func(m *entity.Mob) {
 		if matchKind && m.Type != kind {
@@ -297,16 +247,12 @@ func (s *Server) appendMobSpawnBodies(bodies []entity.SpawnBody, dim *dimension,
 			add(m)
 		}
 	}
-	// A corpse keeps its box for the twenty ticks its death animation runs.
 	for _, corpse := range dim.mobs.dying {
 		add(corpse.ent.mob)
 	}
 	return bodies
 }
 
-// appendSpawnBodies is spawnBodies appending to dst, so a caller can reuse
-// the backing slice. When bounded is true, only bodies whose box intersects
-// area are appended and mobs are read through the chunk index.
 func (s *Server) appendSpawnBodies(bodies []entity.SpawnBody, dim *dimension, players []entity.SpawnPlayer, area entity.AABB, bounded bool) []entity.SpawnBody {
 	add := func(b entity.SpawnBody) {
 		if !bounded || bodyCrosses(b, area) {

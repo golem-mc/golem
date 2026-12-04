@@ -9,10 +9,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// noteFloating tells the flight check about a step from was to pos; c.tp.mu
-// is held. Not modelled: the "stands on something" term
-// (verticalCollisionBelow), which needs the collision move.
-// vanilla: ServerGamePacketListenerImpl.handleMovePlayer
+// The floating check omits vanilla's verticalCollisionBelow term.
 func (c *client) noteFloating(was, pos player.Position) {
 	mode := c.player.GameMode()
 	dims := c.dims(c.player.Appearance().Pose)
@@ -31,9 +28,7 @@ func (c *client) noteFloating(was, pos player.Position) {
 		box := [6]float64{
 			pos.X - hw, pos.Y - 0.0625 - 0.55, pos.Z - hw,
 			pos.X + hw, pos.Y + dims.Height + 0.0625, pos.Z + hw}
-		// A chunk still loading reads as air, but vanilla's scan loads it and finds
-		// ground, so a step over one is not floating.
-		// vanilla: ServerGamePacketListenerImpl.noBlocksAround
+		// Golem skips the floating check until the chunks load, where vanilla loads them on demand.
 		loaded := true
 		for _, x := range [2]float64{box[0], box[3]} {
 			for _, z := range [2]float64{box[2], box[5]} {
@@ -45,8 +40,6 @@ func (c *client) noteFloating(was, pos player.Position) {
 	c.tp.fly.Moved(step)
 }
 
-// tickFlying counts a hovering tick and kicks a body that hovered too long.
-// vanilla: ServerGamePacketListenerImpl.tickPlayer
 func (c *client) tickFlying() {
 	exempt := c.player.Sleep().Lying || c.player.Vitals().Dead || c.isPassenger()
 	var gravity float64

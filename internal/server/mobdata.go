@@ -11,11 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// Mob persistence: entity file compounds and the overworld generator's
-// animals. As in playerdata.go, saves use vanilla's keys and loads read what
-// they can, defaulting the rest.
-
-// mobTag adapts the native save for map-facing loaders, shoulders and rule predicates.
 func mobTag(ent *mobEntity) nbt.Compound {
 	return nbt.PlainCopy(mobTagIn(ent, nil)).(nbt.Compound)
 }
@@ -24,7 +19,6 @@ func mobDataTag(ent *mobEntity) *nbt.OrderedCompound {
 	return mobTagAs(ent, nil, "", commandEntityTag)
 }
 
-// mobTagIn writes a native entity save with the herd's passenger wrappers; nil omits riders.
 func mobTagIn(ent *mobEntity, book map[*entity.Mob]*mobEntity) *nbt.OrderedCompound {
 	return mobPassengerTag(ent, book, saveEntityTag)
 }
@@ -38,7 +32,6 @@ func mobTagAs(ent *mobEntity, book map[*entity.Mob]*mobEntity, id string, mode e
 	tag := nbt.NewOrderedCompound(28)
 	x, z := m.X, m.Z
 	if v := m.Vehicle; v != nil {
-		// vanilla: Entity.saveWithoutId stores the vehicle's X/Z and the rider's Y.
 		x, z = v.X, v.Z
 	}
 	writeEntityBaseTag(tag, id,
@@ -56,7 +49,6 @@ func mobTagAs(ent *mobEntity, book map[*entity.Mob]*mobEntity, id string, mode e
 		tag.Set("locator_bar_icon", ent.locatorIcon.Tag())
 	}
 	putEntityPluginData(tag, mode == saveEntityTag, ent.spawnReason, ent.origin)
-	// Unmodelled fields have no native writer; known fields below replace them.
 	for _, key := range nbt.HashOrderedKeys(ent.saved) {
 		if key != "attributes" {
 			tag.Set(key, nbt.Copy(ent.saved[key]))
@@ -64,7 +56,6 @@ func mobTagAs(ent *mobEntity, book map[*entity.Mob]*mobEntity, id string, mode e
 	}
 	m.SaveWith(tag, func() int64 { return mobGameTime(ent) }, ent.saved["attributes"], func() { ent.saveAttributes(tag) }, func() { putLeash(tag, ent.savedLeash()) }, func() { ent.saveRaid(tag) })
 	if len(ent.carriedPassengers) > 0 || (book != nil && len(m.Passengers) > 0) {
-		// vanilla: Entity.saveAsPassenger
 		passengerMode := mode
 		if mode == lootEntityTag {
 			passengerMode = saveEntityTag
@@ -88,7 +79,6 @@ func mobTagAs(ent *mobEntity, book map[*entity.Mob]*mobEntity, id string, mode e
 func (ent *mobEntity) saveRaid(tag nbt.CompoundTag) {
 	m := ent.mob
 	if entity.IsRaiderType(m.Type) {
-		// vanilla: Raider.addAdditionalSaveData
 		wave, canJoin := 0, false
 		if ent.raider != nil {
 			wave, canJoin = ent.raider.wave, ent.raider.canJoin
@@ -105,21 +95,11 @@ func (ent *mobEntity) saveRaid(tag nbt.CompoundTag) {
 	}
 }
 
-// saveAttributes writes every instantiated attribute over the attributes
-// list, defaults included; a body with no map yet saves the instances its kind
-// creates natively, and after its first tick its first-tick instances too. The
-// instances the map makes for pairing and equipment are vanilla's first-tick
-// ones, so a body that has not ticked leaves them out unless something
-// instantiated them.
-// vanilla: LivingEntity.addAdditionalSaveData, AttributeMap.pack,
-// LivingEntity.removeFrost
 func (ent *mobEntity) saveAttributes(tag nbt.CompoundTag) {
 	m := ent.mob
 	a := m.Attributes()
 	loaded, _ := nbt.Get[nbt.List](tag.Entries(), "attributes")
 	if a == nil {
-		// A loaded list still goes through the map, which drops the entries
-		// the kind lacks.
 		if !m.NativeAttributeInstances() && !m.Ticked() && len(loaded.Items) == 0 {
 			return
 		}
@@ -130,9 +110,6 @@ func (ent *mobEntity) saveAttributes(tag nbt.CompoundTag) {
 	}
 }
 
-// mobOfTag reads an entity compound as a live mob, or nil for a kind this
-// server does not simulate, which the caller carries through untouched.
-// Missing or unreadable fields keep a fresh spawn's values.
 func mobOfTag(s *Server, w *world.World, compound nbt.Compound) *mobEntity {
 	return loadMobOfTag(s, w, compound, false)
 }
@@ -144,14 +121,11 @@ func loadMobOfTag(s *Server, w *world.World, compound nbt.Compound, deferScale b
 		return nil
 	}
 
-	// Unlike other kinds, a mob with no usable Pos stands at the origin.
 	x, y, z, ok := entityPositionOfTag(compound)
 	if !ok {
 		x, y, z = 0, 0, 0
 	}
 
-	// The saved UUID is kept so references survive a reload; a lost one is
-	// replaced by a random one.
 	identity, ok := entityUUIDOfTag(compound)
 	if !ok {
 		identity = uuid.New()
@@ -169,7 +143,6 @@ func loadMobOfTag(s *Server, w *world.World, compound nbt.Compound, deferScale b
 	if structure {
 		delete(compound, world.StructureFinalizeKey)
 	}
-	// A drowned finalized at generation rides the zombie nautilus it rolled.
 	if nbt.BoolField(compound, entity.StructureNautilusKey) {
 		m.Jockey = entity.JockeyStructureNautilus
 	}
@@ -184,8 +157,6 @@ func loadMobOfTag(s *Server, w *world.World, compound nbt.Compound, deferScale b
 	return ent
 }
 
-// mobGameTime is the mob's world's game time, which persistent anger ends
-// are counted on; 0 with no world.
 func mobGameTime(ent *mobEntity) int64 {
 	if ent == nil || ent.w == nil {
 		return 0
@@ -194,8 +165,6 @@ func mobGameTime(ent *mobEntity) int64 {
 	return gameTime
 }
 
-// applyMobTag reads a compound's fields onto a live mob, missing or
-// unreadable fields left alone; shared by a load and /data.
 func applyMobTag(m *entity.Mob, ent *mobEntity, compound nbt.Compound) {
 	if x, y, z, ok := entityPositionOfTag(compound); ok {
 		m.SetPos(x, y, z)
@@ -218,13 +187,10 @@ func applyMobTag(m *entity.Mob, ent *mobEntity, compound nbt.Compound) {
 	m.SetMetadataFireTicks(fireOfTag(compound))
 	ent.portal.Cooldown = portalCooldownOf(compound)
 	if entity.IsRaiderType(m.Type) {
-		// vanilla: Raider.readAdditionalSaveData
 		wave, _ := nbt.IntField(compound, "Wave")
 		raidID, _ := nbt.IntField(compound, "RaidId")
 		ent.raider = &raiderRef{ent: ent, wave: int(wave), canJoin: nbt.BoolField(compound, "CanJoinRaid"), savedRaid: int(raidID)}
 	}
-	// A name the component codec refuses leaves the mob unnamed.
-	// vanilla: Entity.readAdditionalSaveData
 	if name, ok := protocol.ComponentTextOf(protocol.CleanStyle(compound["CustomName"])); ok {
 		ent.name = protocol.TextTag(name)
 	} else {
@@ -232,7 +198,6 @@ func applyMobTag(m *entity.Mob, ent *mobEntity, compound nbt.Compound) {
 	}
 	ent.mob.Named = ent.name != nil
 	ent.nameVisible = nbt.BoolField(compound, "CustomNameVisible")
-	// vanilla: LivingEntity.readAdditionalSaveData's locator_bar_icon
 	ent.locatorIcon = player.LocatorIcon{}
 	if icon, ok := nbt.Get[nbt.Compound](compound, "locator_bar_icon"); ok {
 		ent.locatorIcon = player.LocatorIconFromTag(icon)
@@ -242,7 +207,6 @@ func applyMobTag(m *entity.Mob, ent *mobEntity, compound nbt.Compound) {
 	if ent.w != nil {
 		readOrigin(&ent.origin, ent.w.DimensionName(), compound)
 	}
-	// vanilla: Mob.readAdditionalSaveData
 	ent.readLeash(leashOfTag(compound))
 	ent.saved = nil
 	if compound != nil {
@@ -253,16 +217,11 @@ func applyMobTag(m *entity.Mob, ent *mobEntity, compound nbt.Compound) {
 			}
 		}
 	}
-	// vanilla reads the attributes before a phantom's size, so a size the
-	// load changed sets the base over the list's.
-	// vanilla: Phantom.readAdditionalSaveData
 	if m.PhantomSize() != size {
 		m.SyncPhantomSize()
 	}
 }
 
-// mobDroppedKeys is the set of keys a loaded mob does not keep in saved: the
-// ones modelled by entity.MobSavedKeys and mobEntityTags.
 var mobDroppedKeys = func() map[string]struct{} {
 	set := make(map[string]struct{}, len(mobEntityTags)+len(entity.MobSavedKeys))
 	for _, key := range mobEntityTags {
@@ -274,19 +233,11 @@ var mobDroppedKeys = func() map[string]struct{} {
 	return set
 }()
 
-// mobEntityTags are the keys mobTag writes beside entity.MobSavedKeys,
-// excluded from what a load keeps for the same reason.
 var mobEntityTags = []string{
 	"id", "Pos", "Motion", "Rotation", "Fire", "OnGround", "NoGravity", "PortalCooldown", "UUID",
 	"Passengers", "CustomName", "CustomNameVisible", "Tags", "Wave", "CanJoinRaid", "RaidId", "locator_bar_icon", leashKey, spawnReasonNBTKey, originNBTKey,
 }
 
-// resolveVexOwners points loaded vexes at the evoker their saved owner names,
-// by identity, since a reload renumbers every body; a name no live mob
-// answers to resolves to 0 and the UUID stays on the vex for the evoker's
-// next arrival to retry. Callers hold neither the player nor the mob lock;
-// the IDs are written under the mob lock, which the readers of the IDs hold.
-// vanilla: Vex.readAdditionalSaveData, OwnableEntity.getOwner
 func (s *Server) resolveVexOwners(mobs []*mobEntity) {
 	var vexes []*mobEntity
 	for _, ent := range mobs {
@@ -309,12 +260,6 @@ func (s *Server) resolveVexOwners(mobs []*mobEntity) {
 	}
 }
 
-// relinkVexOwners re-resolves the owner of every live vex: a wake or a
-// summon may have brought the evoker in after its vex, and a reload that
-// renumbered it left the ID on a live vex stale, so the saved identity is
-// the only name that still holds. vanilla: EntityReference.getEntity,
-// resolved at the owner's arrival into the herd. Callers hold neither the
-// player nor the mob lock.
 func (s *Server) relinkVexOwners() {
 	var vexes []*mobEntity
 	s.mobsMu.Lock()
@@ -336,9 +281,6 @@ func (s *Server) relinkVexOwners() {
 	s.resolveVexOwners(vexes)
 }
 
-// putMobNameMetadata writes a non-default custom name and visibility. The
-// name goes out as the file's tag in network NBT, if the component codec
-// accepts it.
 func putMobNameMetadata(b *protocol.Buffer, ent *mobEntity) {
 	if protocol.IsTextComponent(ent.name) {
 		if data, err := nbt.EncodeNetwork(ent.name); err == nil {
@@ -353,8 +295,6 @@ func putMobNameMetadata(b *protocol.Buffer, ent *mobEntity) {
 	}
 }
 
-// putMobAnimalMetadata writes non-default age lock, variant and sound
-// variant.
 func putMobAnimalMetadata(b *protocol.Buffer, m *entity.Mob) {
 	if m.AgeLocked && entity.Ageable(m.Type) {
 		b.PutMetadata(protocol.MetadataIndexAgeLocked, protocol.MetadataBoolean)
@@ -380,7 +320,6 @@ func putMobAnimalMetadata(b *protocol.Buffer, m *entity.Mob) {
 	}
 }
 
-// registryEntryID is an entry's ID in a synchronized registry, -1 for none.
 func registryEntryID(registryName, entry string) int32 {
 	r, ok := registry.Get(registryName)
 	if !ok {
@@ -389,9 +328,6 @@ func registryEntryID(registryName, entry string) int32 {
 	return r.ID(entry)
 }
 
-// nameMob applies a name tag and makes the mob persistent, using the tag
-// outside creative; an unnamed tag does nothing.
-// vanilla: NameTagItem.interactLivingEntity, Player.interactOn
 func (c *client) nameMob(ent *mobEntity, hand int32) error {
 	held := c.heldItem(hand)
 	if held.CustomName == nil {
@@ -418,14 +354,10 @@ func (c *client) nameMob(ent *mobEntity, hand int32) error {
 	return c.consumeHeld(hand)
 }
 
-// mobCustomName is a mob's custom name as customNameTag reads it.
 func mobCustomName(ent *mobEntity) (protocol.Text, string, bool) {
 	return customNameTag(ent.name)
 }
 
-// customNameTag is a CustomName tag as a component and as the plain string a
-// selector matches; false if tag is nil. A name protocol.Text cannot carry
-// falls back to its plain text.
 func customNameTag(tag nbt.Tag) (protocol.Text, string, bool) {
 	if tag == nil {
 		return protocol.Text{}, "", false
@@ -437,22 +369,14 @@ func customNameTag(tag nbt.Tag) (protocol.Text, string, bool) {
 	return protocol.Text{Text: plain}, plain, true
 }
 
-// mobDropChancesTag adapts the native drop_chances compound for map-facing readers.
 func mobDropChancesTag(m *entity.Mob) nbt.Compound { return m.DropChancesTag().Entries() }
 
-// readDropChances reads a drop_chances compound (entity.ReadDropChances).
 func readDropChances(compound nbt.Compound) (chances [6]float32, body, saddle float32) {
 	return entity.ReadDropChances(compound)
 }
 
-// dyeOfColour is entity.DyeOfColour, the dye ID a colour word is.
 func dyeOfColour(colour string) uint8 { return entity.DyeOfColour(colour) }
 
-// generateNaturalMobs grows a chunk's first-generation animals (entity.OriginalMobs).
-// Only the non-flat overworld and the Nether grow any (a flat world with
-// structure sets is a flat-mode OverworldGenerator), and spawn_mobs off
-// stops them before any roll.
-// vanilla: NoiseBasedChunkGenerator.spawnOriginalMobs; FlatLevelSource's own is empty
 func generateNaturalMobs(s *Server, w *world.World, pos world.ChunkPos) []*mobEntity {
 	d := s.dimensionOfWorld(w)
 	switch g := d.gen.(type) {
@@ -477,8 +401,6 @@ func generateNaturalMobs(s *Server, w *world.World, pos world.ChunkPos) []*mobEn
 	return generatedHerd(s, w, mobs)
 }
 
-// generatedHerd wraps a chunk's first-generation mobs, each strider's rider
-// seated behind its strider; nobody views the chunk yet.
 func generatedHerd(s *Server, w *world.World, mobs []*entity.Mob) []*mobEntity {
 	herd := make([]*mobEntity, 0, len(mobs))
 	for _, m := range mobs {
@@ -495,8 +417,6 @@ func generatedHerd(s *Server, w *world.World, mobs []*entity.Mob) []*mobEntity {
 	return herd
 }
 
-// mobTagFields is the synched values mobMetadataState leaves out, defaults
-// included: name, visibility, silence, age lock and variants.
 func mobTagFields(ent *mobEntity) metaFields {
 	var m metaFields
 	m.add(protocol.MetadataIndexCustomName, protocol.MetadataOptionalText, func(b *protocol.Buffer) {
@@ -526,7 +446,6 @@ func mobTagFields(ent *mobEntity) metaFields {
 	return m
 }
 
-// mobVariantSlots is where a farm animal's variant and sound variant sit.
 func mobVariantSlots(t entity.MobType) (variantIndex, soundIndex uint8, variantType, soundType int32) {
 	switch t {
 	case entity.TypeZombieNautilus:

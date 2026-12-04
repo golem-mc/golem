@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Axolotl.applySupportingEffects
 func (c *client) applyAxolotlSupport() {
 	const regen = registry.MobEffectRegeneration
 	c.changeEffectsFrom(func(v *player.Vitals, s *effect.Set, _ *player.Attributes) []effect.Change {
@@ -25,6 +24,5 @@ func (c *client) applyAxolotlSupport() {
 		}
 		return []effect.Change{ch}
 	}, "minecraft:axolotl")
-	// Removal has no source in LivingEntity.onEffectRemoved.
 	c.RemoveEffect(registry.MobEffectMiningFatigue)
 }

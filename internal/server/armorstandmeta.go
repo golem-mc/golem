@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// armorStandMeta is an immutable synched state shared by watchers.
 type armorStandMeta struct {
 	name      customName
 	pose      [6][3]float32
@@ -17,7 +16,6 @@ type armorStandMeta struct {
 	silent    bool
 }
 
-// armorStandMetaOf reuses a snapshot until a synched value changes.
 // The stands lock is held.
 func armorStandMetaOf(ent *armorStandEntity) *armorStandMeta {
 	s := ent.stand
@@ -28,7 +26,6 @@ func armorStandMetaOf(ent *armorStandEntity) *armorStandMeta {
 	if ent.onFire {
 		flags |= protocol.EntityFlagOnFire
 	}
-	// ArmorStand.updateInvisibilityStatus uses only the stand's saved flag.
 	if s.Invisible {
 		flags |= protocol.EntityFlagInvisible
 	}
@@ -51,14 +48,10 @@ const (
 	armorStandMetaFull
 )
 
-// armorStandMetaDefaults is the client's state before it receives metadata.
-// vanilla: LivingEntity.defineSynchedData, ArmorStand.defineSynchedData
 var armorStandMetaDefaults = armorStandMeta{health: 1, pose: armorStandDefaultPose}
 
 var armorStandDefaultPose = entity.NewArmorStand(0, 0, 0, 0).Pose
 
-// armorStandMetadataPayload builds pairing or full metadata, including resets
-// to defaults for a /data write.
 func armorStandMetadataPayload(ent *armorStandEntity, full bool) []byte {
 	walk := armorStandMetaSpawn
 	if full {
@@ -68,9 +61,6 @@ func armorStandMetadataPayload(ent *armorStandEntity, full bool) []byte {
 	return armorStandMetadataTable(ent.stand.ID, now, &armorStandMetaDefaults, walk)
 }
 
-// armorStandMetadataTable writes each synched field for pairing, tick deltas
-// and command updates from the same declaration.
-// vanilla: SynchedEntityData.getNonDefaultValues, SynchedEntityData.packDirty
 func armorStandMetadataTable(id int32, now, was *armorStandMeta, walk armorStandMetaWalk) []byte {
 	full := walk == armorStandMetaFull
 	var b protocol.Buffer
@@ -115,8 +105,6 @@ func armorStandMetadataTable(id int32, now, was *armorStandMeta, walk armorStand
 	return b.Bytes()
 }
 
-// markArmorStandMetadata records a command's immediate full metadata update
-// so the next tick compares against what watchers were actually told.
 // The stands lock is held.
 func markArmorStandMetadata(ent *armorStandEntity) {
 	now := armorStandMetaOf(ent)

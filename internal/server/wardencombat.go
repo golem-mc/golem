@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: SonicBoom.tick
 func (s *Server) sonicBoom(strike mobStrike, victim *client) {
 	ray := strike.sonic
 	const particle = protocol.ParticleSonicBoom
@@ -16,8 +15,6 @@ func (s *Server) sonicBoom(strike mobStrike, victim *client) {
 		s.sendParticles(strike.w, particle, strike.x+ray.DX*float64(i), strike.y+1.6+ray.DY*float64(i), strike.z+ray.DZ*float64(i), 0, 0, 0, 0, 1)
 	}
 	if victim != nil {
-		// sonic_boom scales for players and bypasses shields,
-		// armour and Protection; Resistance and the hurt window still apply.
 		landed, softened := victim.hurt(rules.ScaledWithDifficulty(strike.damage, strike.w.Difficulty()), registry.DamageTypeSonicBoom, &damageCause{
 			entityID: strike.mob.ID, x: strike.x, y: strike.y, z: strike.z, killer: strike.killer, weapon: strike.mob.MainHand,
 		})

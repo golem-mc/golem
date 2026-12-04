@@ -11,13 +11,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// hiveWorkChance is the per-tick chance that a hive holding bees buzzes.
-// vanilla: BeehiveBlockEntity.serverTick
 const hiveWorkChance = 0.005
 
-// tickHives advances stored bees' clocks and releases those whose stay is
-// up; a nectar-carrying bee raises the honey level.
-// vanilla: BeehiveBlockEntity.serverTick, tickOccupants
 func (s *Server) tickHives(w *world.World, ticks func(world.ChunkPos) bool) {
 	type dueHive struct {
 		world.BeehiveAt
@@ -39,9 +34,6 @@ func (s *Server) tickHives(w *world.World, ticks func(world.ChunkPos) bool) {
 	if len(due) == 0 {
 		return
 	}
-	// Clocks advance under one lock; the chunk is marked only when a bee
-	// leaves. Releases below read the list from before this advance and the
-	// stored one from after it.
 	w.AdvanceHiveClocks(positions)
 	globalStay, global := w.GlobalBeesStayInHive()
 	for _, d := range due {
@@ -54,8 +46,6 @@ func (s *Server) tickHives(w *world.World, ticks func(world.ChunkPos) bool) {
 		}
 		frontBlocked := len(world.CollisionBoxes(w.BlockAt(hive.X+dx, hive.Y, hive.Z+dz))) > 0
 		var gone []int
-		// Every release reads the state from before this tick.
-		// vanilla: BeehiveBlockEntity.tickOccupants
 		base, level, honey := hiveHoney(state), hiveHoney(state), false
 		for i, item := range list.Items {
 			occupant, ok := nbt.CompoundView(item)
@@ -81,12 +71,8 @@ func (s *Server) tickHives(w *world.World, ticks func(world.ChunkPos) bool) {
 			}
 		}
 		if len(gone) > 0 {
-			// Release from the advanced list, not the one read before the clocks
-			// moved.
 			current, _ := w.BlockEntityTag(hive.X, hive.Y, hive.Z)
 			advanced, _ := nbt.Get[nbt.List](current, "bees")
-			// A changed length means the occupants changed since the read, so gone's
-			// indexes no longer match.
 			if len(advanced.Items) != len(list.Items) {
 				advanced = list
 			}
@@ -99,7 +85,6 @@ func (s *Server) tickHives(w *world.World, ticks func(world.ChunkPos) bool) {
 			w.ReplaceCarried(hive.X, hive.Y, hive.Z, tag)
 			s.emptyHiveNearFire(w, hive.X, hive.Y, hive.Z)
 		}
-		// Only an occupied hive rolls, so empty ones draw nothing from the RNG.
 		if len(list.Items) > len(gone) && s.levelRng.Float64() < hiveWorkChance {
 			s.broadcastSoundID(w, registry.SoundBlockBeehiveWork, protocol.SoundCategoryBlock,
 				float64(hive.X)+0.5, float64(hive.Y), float64(hive.Z)+0.5, 1, 1)

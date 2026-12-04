@@ -8,20 +8,13 @@ import (
 	"github.com/google/uuid"
 )
 
-// tickSprintReportKey is the line a finished sprint answers with.
 const tickSprintReportKey = "commands.tick.sprint.report"
 
-// tickRateView is the /tick command's side of the loop's ticking state:
-// each change is told to everyone at once, a freeze ends a running sprint
-// and the remaining steps, and a finished sprint reports and restores what
-// it found. Deliberately unlike vanilla, whose onTickRateChanged re-paces
-// the auto-save, a rate change or sprint finish leaves it on its tick
-// count. vanilla: ServerTickRateManager
+// Keep autosaves on their tick count. Vanilla recalculates after rate changes and sprint finishes.
 type tickRateView struct {
 	s *Server
 }
 
-// The reads and setters the state itself carries.
 func (t tickRateView) Rate() float32             { return t.s.tickRate.Rate() }
 func (t tickRateView) NanosecondsPerTick() int64 { return t.s.tickRate.NanosPerTick() }
 func (t tickRateView) SetRate(rate float32) {
@@ -30,9 +23,6 @@ func (t tickRateView) SetRate(rate float32) {
 }
 func (t tickRateView) Frozen() bool { return t.s.tickRate.Frozen() }
 
-// SetFrozen freezes or unfreezes the game; freezing first ends a running
-// sprint (with its report), then the remaining steps.
-// vanilla: TickCommand.setFreeze
 func (t tickRateView) SetFrozen(frozen bool) {
 	if frozen {
 		if report, stopped := t.s.tickRate.StopSprint(); stopped {
@@ -64,9 +54,6 @@ func (t tickRateView) StopStep() bool {
 
 func (t tickRateView) Sprinting() bool { return t.s.tickRate.Sprinting() }
 
-// Sprint hands the sprint to the loop; the request already tells every
-// player the unfrozen state it leaves.
-// vanilla: ServerTickRateManager.requestGameToSprint
 func (t tickRateView) Sprint(ticks int) bool {
 	interrupted := t.s.tickRate.Sprint(ticks)
 	t.s.broadcastTickingState()
@@ -81,9 +68,6 @@ func (t tickRateView) StopSprint() bool {
 	return stopped
 }
 
-// sprintReported delivers a finished sprint's report (a loop log line and
-// the [Server: ...] echo to operators) and broadcasts the restored freeze
-// state. vanilla: ServerTickRateManager.finishTickSprint
 func (s *Server) sprintReported(report *tickrate.SprintReport) {
 	tps := report.TicksPerSecond
 	line := protocol.Text{

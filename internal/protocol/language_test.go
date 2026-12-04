@@ -1,6 +1,9 @@
 package protocol
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 // num is a whole number as an argument carries it.
 func num(n int64) Text { return Text{Number: &n} }
@@ -220,6 +223,20 @@ func TestPlainFloatsJavaStyle(t *testing.T) {
 		{f: 1.5, want: "1.5"},
 		{f: -179.5, want: "-179.5"},
 		{f: 0.25, want: "0.25"},
+		{f: 0, want: "0.0"},
+		{f: 1, want: "1.0"},
+		{f: 0.5, want: "0.5"},
+		{f: 400.5, want: "400.5"},
+		{f: 1234567.2, want: "1234567.2"},
+		{f: 9999999, want: "9999999.0"},
+		{f: 1e7, want: "1.0E7"},
+		{f: 3e7, want: "3.0E7"},
+		{f: 2.9999e7, want: "2.9999E7"},
+		{f: 1.5e-3, want: "0.0015"},
+		{f: 1e-4, want: "1.0E-4"},
+		{f: -2.5e10, want: "-2.5E10"},
+		{f: float32(math.Inf(1)), want: "Infinity"},
+		{f: float32(math.Inf(-1)), want: "-Infinity"},
 	}
 	for _, test := range tests {
 		if got := javaFloat(test.f); got != test.want {

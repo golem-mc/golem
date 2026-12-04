@@ -14,24 +14,17 @@ import (
 )
 
 const (
-	// sulfurNauseaEvery and sulfurNauseaTicks are the stride and length of the
-	// Nausea a gas cloud gives. vanilla: PotentSulfurBlockEntity.EFFECT_APPLICATION_FREQUENCY_TICKS
 	sulfurNauseaEvery = 10
 	sulfurNauseaTicks = 80
-	// sulfurCountdownEvery is the stride of a geyser's countdown, in game ticks.
+
 	sulfurCountdownEvery = 20
-	// sulfurLaunchSpeed and sulfurLaunchForce are the speed under which a body
-	// is pushed (plus 0.1 per water block) and the push.
-	// vanilla: PotentSulfurBlockEntity.GEYSER_BASE_LAUNCH_SPEED, GEYSER_LAUNCH_FORCE
+
 	sulfurLaunchSpeed = float64(float32(0.3))
 	sulfurLaunchForce = float64(float32(0.2))
-	// geyserSalt xors the world seed for the countdown rolls.
-	// vanilla: PotentSulfurBlockEntity.geyserPositional
+
 	geyserSalt = -904011478
 )
 
-// tickPotentSulfur runs one potent sulfur block's ticker for its state.
-// vanilla: PotentSulfurBlock.getTicker
 func (s *Server) tickPotentSulfur(dim *dimension, be *world.BlockEntity, age int64) {
 	w := dim.w
 	state := w.BlockAt(be.X, be.Y, be.Z)
@@ -52,31 +45,20 @@ func (s *Server) tickPotentSulfur(dim *dimension, be *world.BlockEntity, age int
 	}
 }
 
-// sulfurBodies is the mobs, items and players of one dimension, gathered once
-// per tick on a geyser's first use and shared by every geyser after it, so a
-// geyser costs a pass over the gathered boxes rather than over the world.
-// Positions are those at the start of the block entity pass.
 type sulfurBodies struct {
 	gathered bool
 	mobs     []sulfurBody[*entity.Mob]
 	items    []sulfurBody[*itemEntity]
 	players  []sulfurBody[*client]
 	pushed   []sulfurPushed
-	// launches are the geysers that fired this tick, applied to pushed once
-	// the entities have stepped.
 	launches []sulfurLaunchBox
 }
 
-// sulfurLaunchBox is a firing geyser's column and its speed limit.
 type sulfurLaunchBox struct {
 	box   [6]float64
 	limit float64
 }
 
-// sulfurPushed is a body of another kind: its hull box, the lock guarding
-// its fields, a pointer to its vertical velocity, and the fall-distance cap
-// (nil for a body that banks none). controlled is a body a player's client
-// moves.
 type sulfurPushed struct {
 	mu         *sync.Mutex
 	box        [6]float64
@@ -85,11 +67,8 @@ type sulfurPushed struct {
 	controlled bool
 }
 
-// sulfurCapper is a body that banks fall distance.
 type sulfurCapper interface{ CapFall() }
 
-// sulfurRead is one body as gatherSulfurKind reads it; ok is false for one the
-// geyser skips outright.
 type sulfurRead struct {
 	box        [6]float64
 	vy         *float64
@@ -98,7 +77,6 @@ type sulfurRead struct {
 	ok         bool
 }
 
-// gatherSulfurKind appends every live body of one tracked kind in the world.
 func gatherSulfurKind[B comparable, S any](s *Server, k *trackedKind[B, S], w *world.World, out *[]sulfurPushed, read func(B) sulfurRead) {
 	mu := k.lock(s)
 	mu.Lock()
@@ -117,14 +95,12 @@ func sulfurBoxOf(x0, y0, z0, x1, y1, z1 float64) [6]float64 {
 	return [6]float64{x0, y0, z0, x1, y1, z1}
 }
 
-// sulfurBody is a body with its hull box and, for a player, the eye position.
 type sulfurBody[T any] struct {
 	b   T
 	box [6]float64
 	eye [3]float64
 }
 
-// gather fills the lists on the first call after reset.
 func (g *sulfurBodies) gather(s *Server, dim *dimension) {
 	if g.gathered {
 		return
@@ -165,8 +141,6 @@ func (g *sulfurBodies) gather(s *Server, dim *dimension) {
 	s.mu.RUnlock()
 }
 
-// gatherOthers fills pushed with the kinds that have a server-side velocity
-// besides mobs and items. Crystals retain the impulse without integrating it.
 func (g *sulfurBodies) gatherOthers(s *Server, w *world.World) {
 	gatherSulfurKind(s, &endCrystalTracker, w, &g.pushed, func(it *endCrystalEntity) sulfurRead {
 		return sulfurRead{box: sulfurBoxOf(it.crystal.BlastBox()), vy: &it.crystal.VY, capFall: it.crystal, ok: true}
@@ -211,7 +185,6 @@ func (g *sulfurBodies) gatherOthers(s *Server, w *world.World) {
 	})
 }
 
-// reset empties the lists for the next tick, keeping their capacity.
 func (g *sulfurBodies) reset() {
 	g.gathered = false
 	clear(g.mobs)
@@ -222,8 +195,6 @@ func (g *sulfurBodies) reset() {
 	g.mobs, g.items, g.players, g.pushed = g.mobs[:0], g.items[:0], g.players[:0], g.pushed[:0]
 }
 
-// sulfurNausea gives Nausea to the living bodies the gas reaches.
-// vanilla: PotentSulfurBlockEntity.SERVER_NAUSEA_EFFECT_TICKER
 func (s *Server) sulfurNausea(dim *dimension, be *world.BlockEntity, age int64) {
 	if age%sulfurNauseaEvery != 0 {
 		return
@@ -263,9 +234,6 @@ func (s *Server) sulfurNausea(dim *dimension, be *world.BlockEntity, age int64) 
 	}
 }
 
-// sulfurCountdown steps a geyser's countdown every 20 ticks and swaps its
-// state at zero.
-// vanilla: PotentSulfurBlockEntity.SERVER_WAITING_COUNTDOWN_TICKER
 func (s *Server) sulfurCountdown(dim *dimension, be *world.BlockEntity, state uint16, age int64) {
 	if age%sulfurCountdownEvery != 0 {
 		return
@@ -306,10 +274,6 @@ func (s *Server) sulfurCountdown(dim *dimension, be *world.BlockEntity, state ui
 	}
 }
 
-// sulfurLaunch pushes the bodies in the column above a geyser upward, and caps
-// the fall distance of every body in it, players included; players and
-// steered mounts are left to their clients.
-// vanilla: PotentSulfurBlockEntity.LAUNCH_ENTITY_TICKER, Entity.canSimulateMovement
 func (s *Server) sulfurLaunch(dim *dimension, be *world.BlockEntity) {
 	w := dim.w
 	sy, ok := w.PotentSulfurGasSource(be.X, be.Y, be.Z)
@@ -318,7 +282,6 @@ func (s *Server) sulfurLaunch(dim *dimension, be *world.BlockEntity) {
 	}
 	water := int(sy - be.Y - 1)
 	height := w.PotentSulfurLaunchHeight(be.X, be.Y, be.Z, water)
-	// vanilla: AABB(pos.above()).expandTowards(0, height - 1, 0)
 	grow := float64(height - 1)
 	box := [6]float64{float64(be.X), float64(be.Y+1) + math.Min(0, grow), float64(be.Z),
 		float64(be.X + 1), float64(be.Y+2) + math.Max(0, grow), float64(be.Z + 1)}
@@ -329,7 +292,6 @@ func (s *Server) sulfurLaunch(dim *dimension, be *world.BlockEntity) {
 	s.mobsMu.Lock()
 	for _, mb := range g.mobs {
 		m := mb.b
-		// vanilla: Entity.canSimulateMovement; the rider's client moves a steered mount
 		if !boxesTouch(box, mb.box) || !m.Alive() {
 			continue
 		}
@@ -361,9 +323,6 @@ func (s *Server) sulfurLaunch(dim *dimension, be *world.BlockEntity) {
 	}
 }
 
-// finishSulfurLaunches pushes the boats, carts, projectiles, TNT, falling
-// blocks, orbs and armor stands over this tick's firing geysers, after the
-// entities have stepped. vanilla: ServerLevel.tick (entities, then block entities)
 func (s *Server) finishSulfurLaunches() {
 	for _, dim := range s.allDims() {
 		g := &dim.sulfur
@@ -391,7 +350,6 @@ func (s *Server) finishSulfurLaunches() {
 	}
 }
 
-// boxesTouch is AABB.intersects: overlap with positive volume.
 func boxesTouch(a, b [6]float64) bool {
 	return a[0] < b[3] && a[3] > b[0] && a[1] < b[4] && a[4] > b[1] && a[2] < b[5] && a[5] > b[2]
 }

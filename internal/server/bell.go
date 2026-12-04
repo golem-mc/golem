@@ -19,9 +19,7 @@ const (
 	bellHearRadius     = 32
 )
 
-// bellRung starts a bell's swing and refreshes its nearby mob cache.
 // Runs where the block event is applied, with no lock held.
-// vanilla: BellBlockEntity.triggerEvent, updateEntities
 func (s *Server) bellRung(w *world.World, x, y, z int32) {
 	be := w.EnsureBlockEntity(x, y, z, world.KindBell)
 	if be == nil {
@@ -53,10 +51,6 @@ func (s *Server) bellRung(w *world.World, x, y, z int32) {
 	be.UseLive(func(b *world.BlockEntity) { b.Bell.NearbyMobs = nearby })
 }
 
-// tickBell advances a bell's swing and resonance: from tick 5 of a swing a
-// live raider within 32 blocks makes it resonate, and 40 ticks later every
-// raider within 48 blocks glows.
-// vanilla: BellBlockEntity.serverTick
 func (s *Server) tickBell(dim *dimension, be *world.BlockEntity) {
 	var nearby []uuid.UUID
 	var check, ending bool

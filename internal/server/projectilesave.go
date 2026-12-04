@@ -6,7 +6,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// putProjectileFields writes the inherited Projectile data before the subclass.
 func putProjectileFields(tag nbt.CompoundTag, owner uuid.UUID, leftOwner, shot bool) {
 	if owner != uuid.Nil {
 		tag.Set("Owner", nbt.UUIDToIntArray(owner))
@@ -17,8 +16,6 @@ func putProjectileFields(tag nbt.CompoundTag, owner uuid.UUID, leftOwner, shot b
 	tag.Set("HasBeenShot", boolTag(shot))
 }
 
-// thrownSavesItem reports whether a thrown body's NBT includes an item stack.
-// vanilla: Projectile.addAdditionalSaveData, Fireball.addAdditionalSaveData, ThrowableItemProjectile.addAdditionalSaveData
 func thrownSavesItem(kind entity.ThrownKind) bool {
 	switch kind {
 	case entity.ThrownDragonFireball, entity.ThrownWindCharge, entity.ThrownBreezeWindCharge,
@@ -28,9 +25,6 @@ func thrownSavesItem(kind entity.ThrownKind) bool {
 	return true
 }
 
-// thrownDefaultItem is the item a saved body without an Item is drawn as;
-// for throwable kinds the entity id names it.
-// vanilla: Fireball.getDefaultItem, ThrowableItemProjectile.getDefaultItem
 func thrownDefaultItem(kind entity.ThrownKind, id string) string {
 	switch kind {
 	case entity.ThrownWindCharge, entity.ThrownBreezeWindCharge:
@@ -45,8 +39,6 @@ func thrownDefaultItem(kind entity.ThrownKind, id string) string {
 	return id
 }
 
-// putBulletFields writes a shulker bullet's flight state and target UUID.
-// vanilla: ShulkerBullet.addAdditionalSaveData
 func putBulletFields(tag nbt.CompoundTag, ent *thrownEntity) {
 	t := ent.throwable
 	if t.Kind != entity.ThrownShulkerBullet || t.Bullet == nil {
@@ -65,9 +57,6 @@ func putBulletFields(tag nbt.CompoundTag, ent *thrownEntity) {
 	tag.Set("TZD", nbt.Double(dz))
 }
 
-// readBulletFields restores a shulker bullet's flight state and returns its
-// target UUID, resolved at registration; other kinds are untouched.
-// vanilla: ShulkerBullet.readAdditionalSaveData
 func readBulletFields(t *entity.Thrown, compound nbt.Compound) uuid.UUID {
 	if t.Kind != entity.ThrownShulkerBullet {
 		return uuid.Nil
@@ -75,7 +64,6 @@ func readBulletFields(t *entity.Thrown, compound nbt.Compound) uuid.UUID {
 	dir := int8(-1)
 	if d, ok := nbt.Get[nbt.Tag](compound, "Dir"); ok {
 		if v, ok := nbt.IntValue(d); ok {
-			// vanilla: Direction.from3DDataValue wraps by abs(data % 6)
 			dir = int8(max(v%6, -(v % 6)))
 		}
 	}
@@ -84,8 +72,7 @@ func readBulletFields(t *entity.Thrown, compound nbt.Compound) uuid.UUID {
 	return entityUUIDFieldOf(compound, "Target")
 }
 
-// resolveBulletTarget resolves a woken bullet's target UUID to an entity
-// ID. It takes the player and mob locks, so callers must hold neither.
+// Call without player or mob locks. Resolving the target takes both.
 func (s *Server) resolveBulletTarget(it *thrownEntity) {
 	t := it.throwable
 	if t.Kind != entity.ThrownShulkerBullet || t.Bullet == nil || it.targetUUID == uuid.Nil || t.BulletTargetID() != 0 {
@@ -94,8 +81,6 @@ func (s *Server) resolveBulletTarget(it *thrownEntity) {
 	t.SetBulletTarget(s.resolveOwner(it.targetUUID))
 }
 
-// entityIdentityOf is the UUID of the player or mob with entity ID id, or
-// the nil UUID. It takes the player and mob locks.
 func (s *Server) entityIdentityOf(id int32) uuid.UUID {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
