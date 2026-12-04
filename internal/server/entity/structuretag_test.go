@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Raider.finalizeSpawn(STRUCTURE)
 func TestStructureRaidersCanJoinRaids(t *testing.T) {
 	for _, kind := range []MobType{TypeWitch, TypeVindicator, TypeEvoker, TypePillager, TypeRavager} {
 		t.Run(kind.Name(), func(t *testing.T) {
@@ -24,10 +23,6 @@ func TestStructureRaidersCanJoinRaids(t *testing.T) {
 	}
 }
 
-// TestFinalizeStructureTag: a structure mob's tag finalizes on the
-// WorldGenRegion random, the Mob step (follow_range bonus, then
-// left-handedness) first, then a cat's variant and sound variant.
-// vanilla: Cat.finalizeSpawn, Villager.finalizeSpawn, Mob.finalizeSpawn
 func TestFinalizeStructureTag(t *testing.T) {
 	sounds, _ := registry.Get("minecraft:cat_sound_variant")
 	for _, tc := range []struct {
@@ -49,7 +44,7 @@ func TestFinalizeStructureTag(t *testing.T) {
 			var wantVariant, wantSound string
 			if tc.id == "minecraft:cat" {
 				catReg, _ := registry.Get("minecraft:cat_variant")
-				open := catReg.Entries // a full moon: every variant's condition holds
+				open := catReg.Entries
 				if tc.blackCat {
 					open = []string{"minecraft:all_black"}
 				}

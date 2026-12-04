@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// TestAWolfShakesFor42DryTicksAndSoundsOnce steps a wet wolf in dry weather:
-// the shake sound plays on its first dry tick only, and the shake ends on
-// the 42nd, after which the wolf is dry.
-// vanilla: Wolf.tick
 func TestAWolfShakesFor42DryTicksAndSoundsOnce(t *testing.T) {
 	w := newTestWorld()
 	m := NewMob(TypeWolf, 1, 0.5, 64, 0.5, 1)
@@ -34,9 +30,6 @@ func TestAWolfShakesFor42DryTicksAndSoundsOnce(t *testing.T) {
 	}
 }
 
-// TestAStruckWolfTurnsOnItsAttackerAndRalliesThePack: a wild wolf hit by a
-// player targets them, and a neighbouring wolf is sent after them too.
-// vanilla: Wolf.registerGoals' HurtByTargetGoal.setAlertOthers
 func TestAStruckWolfTurnsOnItsAttackerAndRalliesThePack(t *testing.T) {
 	w := newTestWorld()
 	floor64(w, t)
@@ -55,8 +48,6 @@ func TestAStruckWolfTurnsOnItsAttackerAndRalliesThePack(t *testing.T) {
 	}
 }
 
-// TestAWolfBitesForFour: the hunt's bite carries the wolf's attack damage.
-// vanilla: Wolf.createAttributes
 func TestAWolfBitesForFour(t *testing.T) {
 	w := newTestWorld()
 	floor64(w, t)
@@ -84,7 +75,6 @@ var (
 	ownerB = uuid.MustParse("00000000-0000-0000-0000-00000000000b")
 )
 
-// tameWolf is a tame wolf of the owner at the place given, standing.
 func tameWolf(id int32, x, z float64, owner uuid.UUID) *Mob {
 	m := NewMob(TypeWolf, id, x, 64, z, int64(id))
 	m.OnGround = true
@@ -92,9 +82,6 @@ func tameWolf(id int32, x, z float64, owner uuid.UUID) *Mob {
 	return m
 }
 
-// TestATameWolfSitsWithoutItsOwnerAndStandsWithThem: a tame wolf whose owner
-// is away sits; with the owner about it stands unless ordered down.
-// vanilla: SitWhenOrderedToGoal.canUse
 func TestATameWolfSitsWithoutItsOwnerAndStandsWithThem(t *testing.T) {
 	w := newTestWorld()
 	floor64(w, t)
@@ -127,10 +114,6 @@ func TestATameWolfSitsWithoutItsOwnerAndStandsWithThem(t *testing.T) {
 	}
 }
 
-// TestAWolfTakesItsVariantFromTheBiomeAndItsPackKeepsIt: the first wolf of a
-// pack picks the variant of the biome, the rest repeat it, whatever biome
-// they stand in; a biome without a variant gives the pale wolf.
-// vanilla: Wolf.finalizeSpawn, WolfVariants.bootstrap
 func TestAWolfTakesItsVariantFromTheBiomeAndItsPackKeepsIt(t *testing.T) {
 	for biome, want := range map[string]string{
 		"minecraft:forest":                  "minecraft:woods",
@@ -160,8 +143,6 @@ func TestAWolfTakesItsVariantFromTheBiomeAndItsPackKeepsIt(t *testing.T) {
 	}
 }
 
-// spawnGroundCases checks validSpawnPositionAt for creature t, in full sky
-// light, on each ground block.
 func spawnGroundCases(t *testing.T, typ MobType, cases map[string]bool) {
 	t.Helper()
 	rng := rand.New(rand.NewSource(1))

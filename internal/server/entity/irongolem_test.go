@@ -31,7 +31,6 @@ func TestIronGolemVillageDefenseSelection(t *testing.T) {
 		{"player bottom boundary", func(_, _ *Mob, p *Player, _ testWorld) { p.Y = 56 }, true},
 		{"villager inside box", func(_, v *Mob, _ *Player, _ testWorld) { v.X = 10.99 }, true},
 		{"villager outside box", func(_, v *Mob, _ *Player, _ testWorld) { v.X = 11.01 }, false},
-		// The corner is farther than the golem's 16-block follow range; selection uses 64.
 		{"box corner", func(_, v *Mob, _ *Player, _ testWorld) { v.X, v.Y, v.Z = 10.9, 72, 10.9 }, true},
 		{"player invisible", func(_, _ *Mob, p *Player, _ testWorld) { p.X, p.Invisible = 5, true }, false},
 		{"player invisible nearby", func(_, _ *Mob, p *Player, _ testWorld) { p.X, p.Invisible = 4, true }, true},
@@ -90,7 +89,7 @@ func TestIronGolemRetaliationAndHostileTargets(t *testing.T) {
 				m.retaliate = 7
 				var g *hurtByGoal
 				for _, goal := range ironGolemGoals(m) {
-					if h, ok := goal.(*hurtByGoal); ok {
+					if h, ok := goal.Goal.(*hurtByGoal); ok {
 						g = h
 					}
 				}
@@ -125,7 +124,7 @@ func TestIronGolemMeleeRollAndCooldown(t *testing.T) {
 	p := Player{EntityID: 7, UUID: gossipA, X: 1.5, Y: 64, Z: 0.5, Huntable: true}
 	m.TargetID = p.EntityID
 	tick := &tickView{w: flatWorld(t), players: []Player{p}}
-	g := &meleeAttackGoal{m: m, priority: 1, followUnseen: true, modifySwing: m.golemBlow,
+	g := &meleeAttackGoal{m: m, followUnseen: true, modifySwing: m.golemBlow,
 		swingStatus: protocol.EntityStatusIronGolemAttack, swingSound: registry.SoundEntityIronGolemAttack}
 	if !g.CanStart(tick) {
 		t.Fatal("no melee path to adjacent player")

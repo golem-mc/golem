@@ -225,8 +225,7 @@ func (s *Server) boatRelation(b *boatEntity, name string) []command.Entity {
 	return out
 }
 
-// mobRelation answers for a mob. The ids are read under the mob lock and
-// resolved after it, since a player or a boat has its own lock.
+// Resolve player and boat ids after releasing the mob lock.
 func (s *Server) mobRelation(ent *mobEntity, self *entitySnapshot, name string) []command.Entity {
 	if name == "vehicle" {
 		if v, ok := self.Vehicle(); ok {

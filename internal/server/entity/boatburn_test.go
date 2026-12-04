@@ -6,10 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestABoatCaughtInLavaBurnsAndWaterPutsItOut: lava sets a hull alight for
-// 15 s, the flag shows from the next tick, it keeps burning in air and
-// water ends it.
-// vanilla: Entity.lavaIgnite, Entity.baseTick
 func TestABoatCaughtInLavaBurnsAndWaterPutsItOut(t *testing.T) {
 	t.Parallel()
 	w := newTestWorld()

@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// convertedAt is the tick a hoglin on a stone floor reports MobConverted on,
-// 0 when it never does in 400 ticks.
 func convertedAt(nether bool) int {
 	w := newTestWorld()
 	w.nether = nether
@@ -37,7 +35,6 @@ func TestAHoglinConvertsOnTheThreeHundredFirstTickOutsideTheNether(t *testing.T)
 	}
 }
 
-// BenchmarkHoglinGrowthTick repeats the age transition around the tick where a piglet grows up.
 func BenchmarkHoglinGrowthTick(b *testing.B) {
 	w := newTestWorld()
 	floor64(w, b)
@@ -51,9 +48,6 @@ func BenchmarkHoglinGrowthTick(b *testing.B) {
 	}
 }
 
-// TestTheHuntHasNoExpiryButAGrudgeHas: StartAttacking sets the target with no
-// expiry, while a retaliation holds it for 200 ticks.
-// vanilla: StartAttacking, HoglinAi.setAttackTarget
 func TestTheHuntHasNoExpiryButAGrudgeHas(t *testing.T) {
 	w := newTestWorld()
 	floor64(w, t)
@@ -88,11 +82,9 @@ func TestTheHuntHasNoExpiryButAGrudgeHas(t *testing.T) {
 	}
 }
 
-// goalOf returns the goal of type G in goals, or nil when there is none, so a
-// test does not depend on a goal's position in the list.
-func goalOf[G Goal](goals []Goal) G {
+func goalOf[G Goal](goals []goalEntry) G {
 	for _, g := range goals {
-		if g, ok := g.(G); ok {
+		if g, ok := g.Goal.(G); ok {
 			return g
 		}
 	}

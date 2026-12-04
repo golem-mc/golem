@@ -227,7 +227,7 @@ func (s *Server) tickOrbs() {
 		body := orbTracker.body(it)
 		mt := body.schedule(it.orb.TakeSync())
 		var motion []byte
-		if mt.gate && it.motionDue(it.orb.VX, it.orb.VY, it.orb.VZ, true) {
+		if mt.gate && !mt.rotationOnly && it.motionDue(it.orb.VX, it.orb.VY, it.orb.VZ, true) {
 			motion = entityVelocityPayload(it.orb.ID, it.orb.VX, it.orb.VY, it.orb.VZ)
 		}
 		frozen := it.frozenDelta(it.orb.ID, it.orb.TicksFrozen)
@@ -236,6 +236,7 @@ func (s *Server) tickOrbs() {
 			if w.c.theWorld() != it.w {
 				continue // crossed to another dimension since the snapshot
 			}
+			paired := len(out.showTos)
 			was, seen := body.settle(w.c, w.view.X, w.view.Z, w.c.chunkRadius(), &out)
 			if seen && frozen != nil {
 				out.moves.add(w.c, outbound{id: protocol.IDPlayEntityMetadata, data: frozen})
@@ -243,7 +244,7 @@ func (s *Server) tickOrbs() {
 			if !seen || !mt.gate {
 				continue
 			}
-			if motion != nil {
+			if motion != nil && len(out.showTos) == paired { // not paired by this settle
 				out.moves.add(w.c, outbound{id: protocol.IDPlaySetEntityMotion, data: motion})
 			}
 			body.moveTold(was, w.c, mt, &out)

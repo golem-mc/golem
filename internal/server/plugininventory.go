@@ -64,7 +64,6 @@ func (i *pluginInv) Contents() []plugin.ItemStack {
 	return out
 }
 
-// SetContents writes the stacks in order and empties the slots past them.
 func (i *pluginInv) SetContents(stacks []plugin.ItemStack) {
 	for n := range i.Size() {
 		if n < len(stacks) {

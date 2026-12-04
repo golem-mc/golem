@@ -133,10 +133,8 @@ func (ws worldScope) SetDifficulty(d uint8) { ws.levelDim().w.SetDifficulty(d) }
 
 func (ws worldScope) BroadcastDifficulty() { ws.srv.broadcastDifficultyOf(ws.levelDim().w) }
 
-// broadcastDifficulty sends every player the difficulty and lock.
 func (s *Server) broadcastDifficulty() { s.broadcastDifficultyOf(s.world) }
 
-// broadcastDifficultyOf sends the players of w's level its difficulty and lock.
 func (s *Server) broadcastDifficultyOf(w *world.World) {
 	s.broadcastLevel(w, protocol.IDPlayDifficulty, difficultyPayload(w.Difficulty(), w.DifficultyLocked()))
 }
@@ -217,8 +215,6 @@ func (ws worldScope) changedClock(clock string, changed bool) bool {
 	}
 	return changed
 }
-
-func (s *Server) broadcastTime(clocks ...string) { s.broadcastTimeOf(s.world, clocks...) }
 
 func (s *Server) broadcastTimeOf(w *world.World, clocks ...string) {
 	if len(clocks) == 0 {

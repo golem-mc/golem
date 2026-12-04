@@ -14,9 +14,6 @@ func saddleStack() protocol.ItemStack {
 	return protocol.ItemStack{ItemID: int32(registry.ItemSaddle), Count: 1}
 }
 
-// TestHorseFinalizeRollsVanillasRanges: the rolled health, pace and jump stay
-// inside the bounds the generators allow, and the colour and markings inside
-// their enums.
 func TestHorseFinalizeRollsVanillasRanges(t *testing.T) {
 	const speedLow, speedHigh = 0.45 * 0.25, 1.35 * 0.25
 	for seed := range int64(300) {
@@ -37,7 +34,6 @@ func TestHorseFinalizeRollsVanillasRanges(t *testing.T) {
 	}
 }
 
-// riddenWildHorse is a wild horse with a player on it and temper given.
 func riddenWildHorse(seed int64, temper int32) (*Mob, uuid.UUID) {
 	m := NewMob(TypeHorse, 1, 0.5, 64, 0.5, seed)
 	rider := uuid.New()
@@ -47,7 +43,6 @@ func riddenWildHorse(seed int64, temper int32) (*Mob, uuid.UUID) {
 	return m, rider
 }
 
-// runTicks ticks the goal until an event comes, up to a bound.
 func runTicks(g *runAroundGoal) (MobEvent, bool) {
 	for range 20000 {
 		view := &tickView{w: newTestWorld()}
@@ -59,8 +54,6 @@ func runTicks(g *runAroundGoal) (MobEvent, bool) {
 	return MobEvent{}, false
 }
 
-// TestWildHorseThrowsAnUnluckyRider: with no temper built up a rider is
-// always thrown, the temper grows by five and the horse rears.
 func TestWildHorseThrowsAnUnluckyRider(t *testing.T) {
 	m, _ := riddenWildHorse(3, 0)
 	ev, ok := runTicks(&runAroundGoal{m: m})
@@ -78,8 +71,6 @@ func TestRiddenHorseTakesFallDamageOnLanding(t *testing.T) {
 	w := newTestWorld()
 	m := NewMob(TypeHorse, 1, 0, 54, 0, 1)
 	m.Health, m.MaxHealth = 20, 20
-	// The horse's safe distance is 6 and its multiplier 0.5: a 10-block
-	// fall costs floor((10-6)*0.5), where the generic numbers give 7.
 	if _, _, hurt, _, _ := m.RideLanding(w, 0, 64, 0, false); hurt {
 		t.Fatal("a fall in the air hurt")
 	}
@@ -97,7 +88,6 @@ func TestRiddenHorseTakesFallDamageOnLanding(t *testing.T) {
 	}
 }
 
-// openBoxes is a world with nothing to collide with.
 type openBoxes struct{}
 
 func (openBoxes) BoxCollides(_, _, _, _, _, _ float64) bool { return false }
@@ -134,10 +124,6 @@ func horseItem(t *testing.T, name string) int32 {
 	return id
 }
 
-// TestHorseFoodHealsGrowsAndTempers: wheat heals a hurt horse two points and
-// adds three temper; a full tame adult it does nothing for keeps the wheat,
-// while a wild one still eats it for temper; a foal grows twenty seconds.
-// vanilla: AbstractHorse.handleEating
 func TestHorseFoodHealsGrowsAndTempers(t *testing.T) {
 	w := newTestWorld()
 	wheat := horseItem(t, "minecraft:wheat")
@@ -177,9 +163,6 @@ func TestHorseFoodHealsGrowsAndTempers(t *testing.T) {
 	}
 }
 
-// TestHorsesMateAcrossKindsIntoAMule: a horse courts a donkey, a mule courts
-// nothing, and a wild or hurt one is no partner.
-// vanilla: Horse.canMate, Donkey.canMate, AbstractHorse.canParent
 func TestHorsesMateAcrossKindsIntoAMule(t *testing.T) {
 	tame := func(id int32, x float64, kind MobType) *Mob {
 		m := lover(id, x, kind)
@@ -210,10 +193,6 @@ func TestHorsesMateAcrossKindsIntoAMule(t *testing.T) {
 	}
 }
 
-// TestAFoalInheritsWithinTheRanges: a bred foal's health, jump and speed stay
-// inside the generators' ranges, and a horse foal of two like parents mostly
-// wears their colour.
-// vanilla: AbstractHorse.createOffspringAttribute, Horse.getBreedOffspring
 func TestAFoalInheritsWithinTheRanges(t *testing.T) {
 	same := 0
 	for seed := range int64(300) {
@@ -237,15 +216,11 @@ func TestAFoalInheritsWithinTheRanges(t *testing.T) {
 			same++
 		}
 	}
-	// 8 in 9 colours and 4 in 5 markings come from the parents, about 72%.
 	if same < 180 {
 		t.Errorf("%d of 300 foals wore their parents' look, want about 216", same)
 	}
 }
 
-// TestWearsFollowsTheKindsTagsAndTheSaddlesConditions pins the mount screen's
-// slot rules: the saddle tag, the horse-armour tag, and a saddle only on a
-// living tame adult.
 func TestWearsFollowsTheKindsTagsAndTheSaddlesConditions(t *testing.T) {
 	saddle := stackOf(t, "minecraft:saddle")
 	armour := stackOf(t, "minecraft:iron_horse_armor")

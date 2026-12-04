@@ -2222,9 +2222,6 @@ func (s *Server) teleportCartAcross(ref *minecartEntity, to *dimension, at playe
 		twin.cart.VX, twin.cart.VY, twin.cart.VZ = 0, 0, 0
 		twin.cart.Yaw = yaw
 		from, oldID = ref.w, ref.cart.ID
-		if seam := s.minecartCrossSeam; seam != nil {
-			seam()
-		}
 		var crossed []*client
 		for _, r := range riders {
 			if err := r.enterDimension(to, command.Move{Pos: at}, respawnNone, false); err != nil {

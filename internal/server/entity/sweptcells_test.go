@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// A box moving 3 blocks along -x yields each cell between its start and end
-// once, the start's at step 0 and the steps never going back.
 func TestForEachCellBetweenSweepsThePathOnceInStepOrder(t *testing.T) {
 	box := AABB{4.75, 65.2, 0.25, 5.25, 65.7, 0.75}
 	box.deflate(insideShave)
@@ -38,10 +36,6 @@ func TestForEachCellBetweenSweepsThePathOnceInStepOrder(t *testing.T) {
 	}
 }
 
-// The cells a box sweeps, with their steps, are the ones vanilla's walk
-// visits, including the cells its perpendicular corner skips on a diagonal.
-// The wants were printed by BlockGetter.forEachBlockIntersectedBetween on
-// the 26.3 server's classes, for these boxes (at the target) and moves.
 func TestSweptCellsMatchVanilla(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -106,8 +100,6 @@ func TestWalkInsideStationary(t *testing.T) {
 	moves := []bodyMove{{fx: x, fy: y, fz: z, tx: x, ty: y, tz: z, axisSplit: true}}
 	rel := AABB{-.25, -.25, -.25, 1, 1, 1}
 	from := AABB{-1.25, 64.75, .75, 0, 66, 2}
-	// The box touches the next cells on all three axes. The shave excludes
-	// those cells from BlockPos.betweenClosed but leaves the visitor's box intact.
 	reads := [][3]int32{
 		{-2, 64, 0}, {-1, 64, 0}, {-2, 65, 0}, {-1, 65, 0},
 		{-2, 64, 1}, {-1, 64, 1}, {-2, 65, 1}, {-1, 65, 1},

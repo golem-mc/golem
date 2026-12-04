@@ -9,10 +9,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// The enderman's carried block, persistent anger and endermite hunt.
-
-// carryWorld is the test world with the two reads the block goals make,
-// air and mob_griefing, answered truthfully, and rules a test can turn off.
 type carryWorld struct {
 	testWorld
 	noGriefing bool
@@ -34,8 +30,6 @@ func newCarryWorld(t testing.TB) carryWorld {
 	return carryWorld{testWorld: w, off: map[world.GameRuleIndex]bool{}}
 }
 
-// tickUntil ticks the mob until stop answers true, reporting whether it did
-// within the ticks given.
 func tickUntil(m *Mob, w World, players []Player, ticks int, stop func() bool) bool {
 	for range ticks {
 		m.Tick(w, players)
@@ -55,7 +49,6 @@ func eventOf(events []MobEvent, kind MobEventKind) (MobEvent, bool) {
 	return MobEvent{}, false
 }
 
-// takeTries drives the take goal's tick directly, as often as the dice take.
 func takeTries(m *Mob, w World, tries int) (MobEvent, bool) {
 	g := &endermanTakeBlockGoal{m: m}
 	for range tries {
@@ -170,7 +163,6 @@ func TestAnEndermanDropsTheBlockItCarriesOnDeath(t *testing.T) {
 	}
 }
 
-// angerPlayer is player 7, looking away from the enderman but in plain view.
 func angerPlayer(m *Mob, dist float64) Player {
 	p := Player{X: m.X + dist, Y: 64, Z: m.Z, EntityID: 7, Huntable: true, UUID: uuid.MustParse("00000000-0000-0000-0000-000000000007")}
 	gazeAt(&p, m)
@@ -188,8 +180,6 @@ func TestAProvokedEndermanStaysAngryForTwentyToThirtyNineSeconds(t *testing.T) {
 	if !m.Angry() || ticks < 400 || ticks > 780 || !ok || target != p.UUID {
 		t.Fatalf("after provocation Angry = %v with %d ticks left for %v/%v, want 400 to 780 for the player", m.Angry(), ticks, target, ok)
 	}
-	// The target lost, the anger stays and points the enderman at the
-	// player again though the player looks away.
 	m.TargetID = 0
 	if !tickUntil(m, w, []Player{p}, 100, func() bool { return m.TargetID == p.EntityID }) {
 		t.Fatal("an angry enderman never turned on the player it is angry at")
@@ -217,8 +207,6 @@ func TestAnEndermanHuntsAnEndermiteItSees(t *testing.T) {
 func TestAnEndermanNeverPathsThroughWater(t *testing.T) {
 	w := newCarryWorld(t)
 	water := defaultState(t, "minecraft:water")
-	// A pool two cells wide across the way to the east; the dry way round
-	// is open. A footprint that prices water at -1 plans round it.
 	for z := int32(-20); z <= 20; z++ {
 		for x := int32(3); x <= 4; x++ {
 			w.set(x, 63, z, water)

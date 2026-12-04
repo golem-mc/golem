@@ -106,7 +106,7 @@ var registryNameAllowed = map[string]nameAllowance{
 	"internal/server/rules/witherpattern.go: string block lookup":                   {count: 1, issue: 6380},
 	"internal/server/servertest_hooks.go: string block lookup":                      {count: 4, issue: 6380},
 	"internal/server/servertest_hooks.go: string damage lookup":                     {count: 1, boundary: "test inputs"},
-	"internal/server/servertest_hooks.go: string registry lookup":                   {count: 3, issue: 6380},
+	"internal/server/servertest_hooks.go: string registry lookup":                   {count: 2, issue: 6380},
 	"internal/server/summonsaved.go: case on an entity name":                        {count: 1, issue: 6380},
 	"internal/server/throwables.go: case on an entity name":                         {count: 13, issue: 6380},
 	"internal/server/traderspawner.go: string block lookup":                         {count: 1, issue: 6380},

@@ -113,8 +113,8 @@ func (h *pluginHost) newMenu(slots []protocol.ItemStack, title protocol.Text, ho
 	return m.inv
 }
 
-// Call with no menu lock held: it takes the owner's inventory lock.
 type menuMirror struct {
+	// Read and write src with the menu lock released.
 	src  invSlots
 	live func() bool
 	last []protocol.ItemStack

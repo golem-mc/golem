@@ -7,11 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The powder snow's collision is per body: empty for an arrow, an item or a
-// plain mob, whole for a falling block or a walker standing above it.
-// vanilla: PowderSnowBlock.getCollisionShape
-
-// snowField is a stone floor at y=62 with powder snow filling y=63.
 func snowField(t testing.TB) testWorld {
 	t.Helper()
 	w := newTestWorld()

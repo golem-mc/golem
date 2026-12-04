@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkVindicatorBannerPath searches for a banner across a wall with a
-// passage thirteen blocks from the start.
 func BenchmarkVindicatorBannerPath(b *testing.B) {
 	w := newTestWorld()
 	stone := registry.BlockStone.DefaultState()

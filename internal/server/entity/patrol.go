@@ -2,8 +2,6 @@ package entity
 
 import "math"
 
-// findPatrolTarget chooses a distant block, keeping the patrol active.
-// vanilla: PatrollingMonster.findPatrolTarget
 func (m *Mob) findPatrolTarget() {
 	at := m.cell()
 	at.X += int32(m.Rand.Intn(1000) - 500)
@@ -11,18 +9,13 @@ func (m *Mob) findPatrolTarget() {
 	m.PatrolTarget, m.Patrolling = &at, true
 }
 
-// patrolGoal walks ten blocks at a time along a curved long-distance route.
-// vanilla: PatrollingMonster.LongDistancePatrolGoal
 type patrolGoal struct {
 	m             *Mob
 	cooldownUntil int
 }
 
-func (g *patrolGoal) Priority() int           { return 4 }
-func (g *patrolGoal) Flags() GoalFlags        { return GoalMove }
-func (g *patrolGoal) RequiresEveryTick() bool { return false }
-func (g *patrolGoal) Start(*tickView)         {}
-func (g *patrolGoal) Stop(*tickView)          {}
+func (g *patrolGoal) Start(*tickView) {}
+func (g *patrolGoal) Stop(*tickView)  {}
 func (g *patrolGoal) CanStart(*tickView) bool {
 	m := g.m
 	return m.Patrolling && m.TargetID == 0 && len(m.Passengers) == 0 && m.PatrolTarget != nil && m.Age >= g.cooldownUntil
@@ -44,7 +37,6 @@ func (g *patrolGoal) Tick(t *tickView) {
 		if o == m || !o.Alive() || !isRaiderType(o.Type) || o.raidWalk.view.Active {
 			continue
 		}
-		// Bounding boxes intersect the caller's box inflated by sixteen.
 		if math.Abs(o.X-m.X) < 16+(m.width()+o.width())/2 &&
 			math.Abs(o.Z-m.Z) < 16+(m.width()+o.width())/2 &&
 			o.Y+o.height() > m.Y-16 && o.Y < m.Y+m.height()+16 {
@@ -62,7 +54,6 @@ func (g *patrolGoal) Tick(t *tickView) {
 	}
 	tx, ty, tz := float64(at.X)+0.5, float64(at.Y), float64(at.Z)+0.5
 	dx, dy, dz := m.X-tx, m.Y-ty, m.Z-tz
-	// vanilla: Vec3.yRot consumes the literal 90.0f as radians.
 	sin, cos := math.Sin(90), math.Cos(90)
 	tx += (dx*cos + dz*sin) * 0.4
 	ty += dy * 0.4

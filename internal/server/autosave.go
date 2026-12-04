@@ -11,8 +11,6 @@ type saveGroup struct {
 	mu      sync.Mutex
 	running int
 	idle    *sync.Cond
-
-	parked func()
 }
 
 func (g *saveGroup) Go(f func()) {
@@ -40,9 +38,6 @@ func (g *saveGroup) Wait() {
 		g.idle = sync.NewCond(&g.mu)
 	}
 	for g.running > 0 {
-		if g.parked != nil {
-			g.parked()
-		}
 		g.idle.Wait()
 	}
 }

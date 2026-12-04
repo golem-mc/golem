@@ -463,3 +463,31 @@ func BenchmarkWalkingTracking(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkTickFallingBlocksMoving(b *testing.B) {
+	s, w := newTrackerBenchServer(b)
+	sand, ok := registry.FindState("minecraft:sand", nil)
+	if !ok {
+		b.Fatal("no sand")
+	}
+	var bodies []*fallingEntity
+	for i := range trackerBenchBodies {
+		x, z := trackerBenchSpot(i)
+		it := s.spawnFallingBlock(w, world.FallingSpawn{X: int32(x), Y: world.GroundLevel + 200, Z: int32(z), State: sand})
+		it.fb.Time = -1 << 30
+		bodies = append(bodies, it)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := range b.N {
+		if i%40 == 0 {
+			b.StopTimer()
+			for _, it := range bodies {
+				it.fb.SetPos(it.fb.X, float64(world.GroundLevel)+200, it.fb.Z)
+				it.fb.VY = 0
+			}
+			b.StartTimer()
+		}
+		s.tickFallingBlocks()
+	}
+}

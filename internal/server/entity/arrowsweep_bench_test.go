@@ -2,10 +2,6 @@ package entity
 
 import "testing"
 
-// BenchmarkArrowStepFlying is one full-power arrow's flight tick, three
-// blocks sideways: the clip, the body sweep and the block effects of the
-// cells it passes, through open air and through the powder snow field's top
-// layer, where each snow cell crossed is a snowflake event.
 func BenchmarkArrowStepFlying(b *testing.B) {
 	w := snowField(b)
 	for _, bc := range []struct {

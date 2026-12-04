@@ -2385,7 +2385,19 @@ func NewMob(t MobType, id int32, x, y, z float64, seed int64) *Mob {
 		m.frog.scan = m.Rand.Intn(20)
 		m.frog.jump.cooldown = rollJumpGap(m, GoDice{m.Rand})
 		tempt := &temptGoal{m: m}
-		m.ai.wire(&panicGoal{m: m, pace: 2, brain: true}, &frogTongueGoal{m: m}, &breedGoal{m: m}, &frogLaySpawnGoal{m: m}, &goatJumpGoal{m: m, tempt: tempt}, tempt, &frogSwimGoal{m: m}, &frogCroakGoal{m: m}, &randomStroll{m: m, blocked: m.InWater}, &lookAtPlayer{m: m}, &randomLookAround{m: m})
+		m.ai.wire(
+			goalEntry{&panicGoal{m: m, pace: 2, brain: true}, priorityPanic, GoalMove, goalBrainTicks},
+			goalEntry{&frogTongueGoal{m: m}, priorityBreed, GoalMove | GoalLook, goalEveryTick},
+			goalEntry{&breedGoal{m: m}, priorityBreed, GoalMove | GoalLook, goalAlternateTicks},
+			goalEntry{&frogLaySpawnGoal{m: m}, priorityBreed, GoalMove, goalEveryTick},
+			goalEntry{&goatJumpGoal{m: m, tempt: tempt}, priorityBreed, GoalMove | GoalLook, goalEveryTick},
+			goalEntry{tempt, priorityTempt, dynamicGoalFlags, goalAlternateTicks},
+			goalEntry{&frogSwimGoal{m: m}, priorityTempt + 1, GoalMove, goalEveryTick},
+			goalEntry{&frogCroakGoal{m: m}, priorityStroll, GoalMove | GoalLook, goalEveryTick},
+			goalEntry{&randomStroll{m: m, blocked: m.InWater}, priorityStroll, GoalMove, goalAlternateTicks},
+			goalEntry{&lookAtPlayer{m: m}, priorityLookAt, GoalLook, goalBrainTicks},
+			goalEntry{&randomLookAround{m: m}, priorityLookAround, GoalMove | GoalLook, goalEveryTick},
+		)
 	} else if t == TypeTadpole {
 		m.FromBucket = true
 		m.ai.everyTick = true
@@ -5767,11 +5779,6 @@ func (m *Mob) TakeDamagedEvent() bool {
 	d := m.damagedEvent
 	m.damagedEvent = false
 	return d
-}
-
-// SetMemoryMapOrder selects the immutable native memory-map packing context.
-func (m *Mob) SetMemoryMapOrder(order *MemoryMapOrder) {
-	m.memoryMapOrder = order
 }
 
 // TargetWhy is which goal chose a mob's target, for the goals whose choice a

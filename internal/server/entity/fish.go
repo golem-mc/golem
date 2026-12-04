@@ -338,12 +338,12 @@ func fishPosAway(w World, m *Mob, xz, y int, fromX, fromZ float64) (Waypoint, bo
 
 // fishGoals is AbstractFish.registerGoals and, for the schooling fish, the
 // flock goal AbstractSchoolingFish adds.
-func fishGoals(m *Mob) []Goal {
-	return []Goal{
-		&fishPanicGoal{m: m},
-		&fishAvoidGoal{m: m},
-		&fishSwimGoal{m: m},
-		&flockGoal{m: m, next: m.fish.nextFlock},
+func fishGoals(m *Mob) []goalEntry {
+	return []goalEntry{
+		{&fishPanicGoal{m: m}, 0, GoalMove, goalAlternateTicks},
+		{&fishAvoidGoal{m: m}, 2, GoalMove, goalAlternateTicks},
+		{&fishSwimGoal{m: m}, 4, GoalMove, goalAlternateTicks},
+		{&flockGoal{m: m, next: m.fish.nextFlock}, 5, 0, goalAlternateTicks},
 	}
 }
 
@@ -352,9 +352,6 @@ type fishPanicGoal struct {
 	m      *Mob
 	target Waypoint
 }
-
-func (g *fishPanicGoal) Priority() int    { return 0 }
-func (g *fishPanicGoal) Flags() GoalFlags { return GoalMove }
 
 func (g *fishPanicGoal) CanStart(t *tickView) bool {
 	if !g.m.lastDamageSource().InTag(panicCauses) {
@@ -369,7 +366,6 @@ func (g *fishPanicGoal) Start(t *tickView)             { g.m.seekWater(t.w, g.ta
 func (g *fishPanicGoal) ShouldContinue(*tickView) bool { return g.m.fishOrdered() }
 func (g *fishPanicGoal) Tick(*tickView)                {}
 func (g *fishPanicGoal) Stop(*tickView)                { g.m.stopSeeking() }
-func (g *fishPanicGoal) RequiresEveryTick() bool       { return false }
 
 // fishAvoidGoal is AvoidEntityGoal(Player, 8, 1.6, 1.4) with the players that
 // are neither creative nor spectating.
@@ -379,9 +375,6 @@ type fishAvoidGoal struct {
 	end  Waypoint
 	from int32 // entity ID of the fled player; the snapshots are reused between ticks
 }
-
-func (g *fishAvoidGoal) Priority() int    { return 2 }
-func (g *fishAvoidGoal) Flags() GoalFlags { return GoalMove }
 
 func (g *fishAvoidGoal) CanStart(t *tickView) bool {
 	if !playersThreaten(t) {
@@ -438,8 +431,7 @@ func (g *fishAvoidGoal) Tick(t *tickView) {
 	g.m.navOf().nav.speedFactor = pace
 }
 
-func (g *fishAvoidGoal) Stop(*tickView)          { g.m.stopSeeking() }
-func (g *fishAvoidGoal) RequiresEveryTick() bool { return false }
+func (g *fishAvoidGoal) Stop(*tickView) { g.m.stopSeeking() }
 
 // fishSwimGoal is FishSwimGoal, a RandomSwimmingGoal(1.0, 40) a follower does
 // not run.
@@ -447,9 +439,6 @@ type fishSwimGoal struct {
 	m      *Mob
 	target Waypoint
 }
-
-func (g *fishSwimGoal) Priority() int    { return 4 }
-func (g *fishSwimGoal) Flags() GoalFlags { return GoalMove }
 
 func (g *fishSwimGoal) CanStart(t *tickView) bool {
 	if g.m.isFollower() || g.m.NoActionTicks >= strollIdleLimit {
@@ -467,7 +456,6 @@ func (g *fishSwimGoal) Start(t *tickView)             { g.m.seekWater(t.w, g.tar
 func (g *fishSwimGoal) ShouldContinue(*tickView) bool { return g.m.fishOrdered() }
 func (g *fishSwimGoal) Tick(*tickView)                {}
 func (g *fishSwimGoal) Stop(*tickView)                { g.m.stopSeeking() }
-func (g *fishSwimGoal) RequiresEveryTick() bool       { return false }
 
 // flockGoal is FollowFlockLeaderGoal.
 type flockGoal struct {
@@ -475,9 +463,6 @@ type flockGoal struct {
 	next   int
 	recalc int
 }
-
-func (g *flockGoal) Priority() int    { return 5 }
-func (g *flockGoal) Flags() GoalFlags { return 0 }
 
 func (g *flockGoal) CanStart(t *tickView) bool {
 	m := g.m
@@ -542,8 +527,7 @@ func (g *flockGoal) Tick(t *tickView) {
 	}
 }
 
-func (g *flockGoal) Stop(*tickView)          { g.m.stopFollowing() }
-func (g *flockGoal) RequiresEveryTick() bool { return false }
+func (g *flockGoal) Stop(*tickView) { g.m.stopFollowing() }
 
 // MobBucketItem is the filled bucket a bucketable mob is carried in.
 // vanilla: Cod.getBucketItemStack, Salmon.getBucketItemStack

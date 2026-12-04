@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Warden.setAttackTarget
 func (m *Mob) wardenSetAttackTarget(id int32) {
 	s := &m.warden
 	m.SetMetadataTargetID(id)
@@ -19,8 +18,6 @@ func (m *Mob) wardenSetAttackTarget(id int32) {
 	s.sniffing = false
 }
 
-// wardenCombatStep selects the roar/fight activity and runs its timed behaviours.
-// vanilla: WardenAi, SetRoarTarget, Roar, SonicBoom
 func (m *Mob) wardenCombatStep(t *tickView) bool {
 	s := &m.warden
 	if m.TargetID != 0 {
@@ -33,7 +30,6 @@ func (m *Mob) wardenCombatStep(t *tickView) bool {
 				}
 				for i := range s.anger {
 					suspect := &s.anger[i]
-					// Unloaded bodies keep their saved UUID anger.
 					if suspect.id == m.TargetID && (present || suspect.mob != nil && !suspect.mob.Alive()) {
 						suspect.anger = 0
 					}
@@ -46,7 +42,6 @@ func (m *Mob) wardenCombatStep(t *tickView) bool {
 			m.stopSeeking()
 		}
 	}
-	// A running behaviour finishes even if its target disappears.
 	if s.roarTarget != 0 {
 		s.roarTicks++
 		if !s.roarPlayed && s.roarTicks >= 25 && s.roarSoundDelay == 0 && s.roarSoundCooldown == 0 {
@@ -97,7 +92,6 @@ func (m *Mob) wardenCombatStep(t *tickView) bool {
 		if !s.sonicFired && s.sonicTicks >= 35 && s.sonicSoundDelay == 0 && s.sonicSoundCooldown == 0 {
 			s.sonicFired, s.sonicSoundCooldown = true, 26
 			if inRange() {
-				// Warden's chest attachment is (0, 1.6, 0); target eyes vary by body.
 				eye := p.eyeHeight()
 				if o := t.mobByID(p.EntityID); o != nil {
 					eye = o.eyeHeight()
@@ -128,14 +122,11 @@ func (m *Mob) wardenSound(t *tickView, sound registry.Sound, volume float32) {
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobSounded, SoundID: sound, Volume: volume, Pitch: 1})
 }
 
-// SonicBoom carries the normalized ray from the chest through the target's eyes.
 type SonicBoom struct {
 	DX, DY, DZ float64
 	Steps      int
 }
 
-// Push scales the sonic ray by the victim's knockback resistance.
-// vanilla: SonicBoom.tick
 func (b SonicBoom) Push(resistance float64) (x, y, z float64) {
 	return b.DX * 2.5 * (1 - resistance), b.DY * 0.5 * (1 - resistance), b.DZ * 2.5 * (1 - resistance)
 }

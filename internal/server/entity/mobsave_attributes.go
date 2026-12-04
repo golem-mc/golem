@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Saved ids for native attributes and rolled spawn modifiers.
-// vanilla: Attributes.SPAWN_REINFORCEMENTS_CHANCE, Zombie, Mob.RANDOM_SPAWN_BONUS_ID
 const (
 	attrArmor           = "minecraft:armor"
 	attrMaxHealth       = "minecraft:max_health"
@@ -25,15 +23,11 @@ const (
 	opAddMultiplyBase = "add_multiplied_base"
 )
 
-// zombieModelledAttributes are the attributes the zombie traits write into
-// the saved list themselves.
 var zombieModelledAttributes = map[string]bool{
 	attrReinforcements: true, attrKnockbackResist: true, attrFollowRange: true, attrMaxHealth: true,
 }
 
-// traitAttributes are the attribute ids the kind's save writes from its own
-// traits (a list holding only these wakes no map); nil for none. The map is
-// shared and must not be changed.
+// Leave the returned shared map unchanged.
 func traitAttributes(t MobType) map[string]bool {
 	switch {
 	case Family(t) == TypeZombie:
@@ -42,12 +36,6 @@ func traitAttributes(t MobType) map[string]bool {
 	return nil
 }
 
-// wolfTamingBase reports whether a saved max_health entry is only the base
-// the wolf's taming sets: no modifiers, and base 40 on a tame wolf. A wild
-// wolf's base is reset to 8 whatever was saved, so any base counts; a tame
-// wolf keeps a saved base, so another one is an edit.
-// vanilla: TamableAnimal.readAdditionalSaveData (setTame(true, false) skips
-// Wolf.applyTamingSideEffects; setTame(false, true) runs it)
 func wolfTamingBase(m *Mob, c nbt.Compound) bool {
 	if mods, ok := nbt.Get[nbt.List](c, "modifiers"); ok && len(mods.Items) > 0 {
 		return false
@@ -55,17 +43,11 @@ func wolfTamingBase(m *Mob, c nbt.Compound) bool {
 	return !m.Tamable.Tame || nbt.DoubleFieldOr(c, "base", -1) == m.MaxHealth
 }
 
-// wolfAttributesTag is a wolf's "attributes" list with the maximum health
-// merged in: 8 wild, 40 tame.
-// vanilla: Wolf.applyTamingSideEffects sets the base either way, so
-// AttributeMap.pack writes it.
 func wolfAttributesTag(m *Mob, kept nbt.Tag) nbt.List {
 	base := m.MaxHealth
 	return mergeTraits(kept, []*attrTraits{{id: attrMaxHealth, base: &base}}, nil)
 }
 
-// attrTraits is what this server models of an attribute: its owned
-// modifiers (written only when nonzero), their ids, and a rolled base.
 type attrTraits struct {
 	id      string
 	base    *float64
@@ -73,7 +55,6 @@ type attrTraits struct {
 	written []nbt.Tag
 }
 
-// entry is a new saved attribute, nil where there is nothing to write.
 func (a *attrTraits) entry(defaultBase float64) *nbt.OrderedCompound {
 	if len(a.written) == 0 && a.base == nil {
 		return nil
@@ -85,8 +66,6 @@ func (a *attrTraits) entry(defaultBase float64) *nbt.OrderedCompound {
 	return a.merge(nbt.Compound{"id": nbt.String(a.id), "base": nbt.Double(base)})
 }
 
-// merge puts this attribute's traits into a loaded entry, leaving the
-// modifiers it does not own where they were.
 func (a *attrTraits) merge(c nbt.Compound) *nbt.OrderedCompound {
 	base, _ := nbt.NumberValue(c["base"])
 	if a.base != nil {
@@ -111,11 +90,6 @@ func (a *attrTraits) merge(c nbt.Compound) *nbt.OrderedCompound {
 	return player.AttributeTag(a.id, base, mods.Items)
 }
 
-// zombieAttributesTag is a zombie-family body's "attributes" list with the
-// modelled attributes merged into the loaded entries. Caller and callee
-// charges save as one caller charge.
-// vanilla: LivingEntity.addAdditionalSaveData, AttributeInstance.Packed,
-// Zombie.hurtServer (the caller charge exists only after a call)
 func zombieAttributesTag(m *Mob, kept nbt.Tag) nbt.List {
 	t := m.Traits()
 	nonzero := (*attrTraits).nonzero
@@ -141,32 +115,23 @@ func zombieAttributesTag(m *Mob, kept nbt.Tag) nbt.List {
 	return mergeTraits(kept, ours, defaults)
 }
 
-// spawnBonusAttributes is a body's "attributes" list (kept, as the kind's
-// save left it) with Mob.finalizeSpawn's follow_range bonus merged in; false
-// when there is no list to write.
-// vanilla: LivingEntity.addAdditionalSaveData, Mob.finalizeSpawn
 func spawnBonusAttributes(m *Mob, kept nbt.Tag) (nbt.List, bool) {
 	list := mergeTraits(kept, []*attrTraits{m.followTraits()}, map[string]float64{attrFollowRange: m.BaseFollowRange()})
 	return list, len(list.Items) > 0
 }
 
-// followTraits is the follow_range entry of Mob.finalizeSpawn's bonus.
 func (m *Mob) followTraits() *attrTraits {
 	follow := &attrTraits{id: attrFollowRange, owned: map[string]bool{modRandomSpawn: true}}
 	follow.nonzero(modRandomSpawn, m.followSpawnBonus, opAddMultiplyBase)
 	return follow
 }
 
-// nonzero writes an owned modifier unless its amount is 0.
 func (a *attrTraits) nonzero(id string, amount float64, op string) {
 	if amount != 0 {
 		a.written = append(a.written, player.AttributeModifierTag(id, amount, op))
 	}
 }
 
-// mergeTraits merges the modelled attributes into the kept "attributes"
-// list, appending an entry for each one the list lacks; defaults holds the
-// base of a new entry whose trait rolls none.
 func mergeTraits(kept nbt.Tag, ours []*attrTraits, defaults map[string]float64) nbt.List {
 	list := nbt.List{Elem: nbt.TypeCompound}
 	done := map[string]bool{}
@@ -202,8 +167,6 @@ func mergeTraits(kept nbt.Tag, ours []*attrTraits, defaults map[string]float64) 
 	return list
 }
 
-// zombieTraitsOfTag reads the modelled attributes from the "attributes"
-// list; false when the list is absent.
 func zombieTraitsOfTag(compound nbt.Compound) (t ZombieTraits, ok bool) {
 	list, ok := nbt.Get[nbt.List](compound, "attributes")
 	if !ok {
@@ -232,8 +195,6 @@ func zombieTraitsOfTag(compound nbt.Compound) (t ZombieTraits, ok bool) {
 	return t, true
 }
 
-// modifierAmount is the amount of a saved attribute entry's modifier, 0
-// when it has none by that id.
 func modifierAmount(entry nbt.Compound, mod string) float64 {
 	mods, _ := nbt.Get[nbt.List](entry, "modifiers")
 	for _, mi := range mods.Items {
@@ -246,13 +207,10 @@ func modifierAmount(entry nbt.Compound, mod string) float64 {
 	return 0
 }
 
-// followRangeEntry is the "attributes" list's follow_range entry; false for
-// none.
 func followRangeEntry(compound nbt.Compound) (nbt.Compound, bool) {
 	return savedAttributeEntry(compound, attrFollowRange)
 }
 
-// savedAttributeEntry finds an attribute in the saved list, accepting unqualified ids.
 func savedAttributeEntry(compound nbt.Compound, name string) (nbt.Compound, bool) {
 	list, _ := nbt.Get[nbt.List](compound, "attributes")
 	for _, it := range list.Items {
@@ -265,7 +223,6 @@ func savedAttributeEntry(compound nbt.Compound, name string) (nbt.Compound, bool
 	return nil, false
 }
 
-// readRolledAttributes restores native attributes before an edited map is built.
 func (m *Mob) readRolledAttributes(compound nbt.Compound) {
 	if IsEquine(m.Type) {
 		readHorseAttributes(m, compound)
@@ -278,9 +235,6 @@ func (m *Mob) readRolledAttributes(compound nbt.Compound) {
 	}
 }
 
-// onlySpawnBonus reports whether a saved follow_range entry is what
-// spawnBonusAttributes writes: the kind's base and no modifier but
-// Mob.finalizeSpawn's.
 func onlySpawnBonus(entry nbt.Compound, base float64) bool {
 	if nbt.DoubleFieldOr(entry, "base", base) != base {
 		return false
@@ -295,8 +249,6 @@ func onlySpawnBonus(entry nbt.Compound, base float64) bool {
 	return true
 }
 
-// horseAttributesTag saves only the horse attributes that have instances.
-// vanilla: AttributeMap.pack
 func horseAttributesTag(m *Mob) nbt.List {
 	entry := func(id string, base float64) nbt.Tag {
 		return player.AttributeTag(id, base, nil)
@@ -312,7 +264,6 @@ func horseAttributesTag(m *Mob) nbt.List {
 	return list
 }
 
-// readHorseAttributes reads a horse's rolled health, pace and jump back.
 func readHorseAttributes(m *Mob, compound nbt.Compound) {
 	list, ok := nbt.Get[nbt.List](compound, "attributes")
 	if !ok {

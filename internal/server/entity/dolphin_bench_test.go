@@ -2,12 +2,10 @@ package entity
 
 import "testing"
 
-// BenchmarkDolphinBrains steps sixteen dolphins beside players in a water tank.
 func BenchmarkDolphinBrains(b *testing.B) {
 	benchmarkDolphinBrains(b, false)
 }
 
-// BenchmarkDolphinBrainsSwimming includes the swim-with-player look requests.
 func BenchmarkDolphinBrainsSwimming(b *testing.B) {
 	benchmarkDolphinBrains(b, true)
 }

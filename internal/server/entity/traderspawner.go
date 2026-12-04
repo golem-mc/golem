@@ -8,16 +8,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TraderWorld is what the wandering trader spawner reads of the overworld.
 type TraderWorld interface {
 	SpawnWorld
-	// MeetingPoint is the first bell within r blocks of the cell, in
-	// PoiManager.find's order.
 	MeetingPoint(x, y, z int32, r int) (Waypoint, bool)
 }
 
-// The spawner's numbers.
-// vanilla: WanderingTraderSpawner
 const (
 	traderTickDelay      = 1200
 	traderSpawnDelay     = 24000
@@ -34,18 +29,12 @@ const (
 	traderLlamaRadius    = 4
 )
 
-// TraderSpawn is a wandering trader the spawner decided on: the block it
-// stands in and the meeting point (or player block) it wanders to.
 type TraderSpawn struct {
 	X, Y, Z int32
 	Target  Waypoint
-	// Llamas are the blocks of the trader llamas that come with it, each
-	// led by the trader.
-	Llamas []Waypoint
+	Llamas  []Waypoint
 }
 
-// Prepare gives a just-spawned trader its despawn delay, wander target and
-// home. vanilla: WanderingTraderSpawner.spawn
 func (s TraderSpawn) Prepare(m *Mob) {
 	m.DespawnDelay = traderSpawnedDespawn
 	target := s.Target
@@ -53,22 +42,14 @@ func (s TraderSpawn) Prepare(m *Mob) {
 	m.RestrictTo(target.X, target.Y, target.Z, traderHomeRadius)
 }
 
-// WanderingTraderSpawner is the overworld's wandering trader spawner; its
-// saved countdown lives in world.WanderingTraderData.
-// vanilla: WanderingTraderSpawner
 type WanderingTraderSpawner struct {
 	tickDelay int
 }
 
-// NewWanderingTraderSpawner is a spawner with its first check 1200 ticks off.
 func NewWanderingTraderSpawner() *WanderingTraderSpawner {
 	return &WanderingTraderSpawner{tickDelay: traderTickDelay}
 }
 
-// Due counts the 1200-tick check down and reports whether this tick runs it,
-// so the caller takes its locks only then. The caller has checked spawn_mobs
-// and spawn_wandering_traders.
-// vanilla: WanderingTraderSpawner.tick
 func (s *WanderingTraderSpawner) Due() bool {
 	if s.tickDelay--; s.tickDelay > 0 {
 		return false
@@ -77,9 +58,6 @@ func (s *WanderingTraderSpawner) Due() bool {
 	return true
 }
 
-// Check is a due check: the saved delay counts down 1200, and when it runs
-// out the chance is rolled and raised.
-// vanilla: WanderingTraderSpawner.tick
 func (s *WanderingTraderSpawner) Check(w TraderWorld, rng *rand.Rand, players []SpawnPlayer, st *world.TraderSpawnState, spawn func(TraderSpawn)) {
 	st.SpawnDelay -= traderTickDelay
 	if st.SpawnDelay > 0 {
@@ -96,10 +74,6 @@ func (s *WanderingTraderSpawner) Check(w TraderWorld, rng *rand.Rand, players []
 	}
 }
 
-// spawn picks a random live player and, one time in ten, a spot near the
-// first bell within 48 blocks of them (else near them). It reports whether
-// the chance resets: a trader stood up, or no player was there to roll for.
-// vanilla: WanderingTraderSpawner.spawn
 func (s *WanderingTraderSpawner) spawn(w TraderWorld, rng *rand.Rand, players []SpawnPlayer, spawn func(TraderSpawn)) bool {
 	var alive []SpawnPlayer
 	for _, p := range players {
@@ -125,7 +99,6 @@ func (s *WanderingTraderSpawner) spawn(w TraderWorld, rng *rand.Rand, players []
 	}
 	trader := TraderSpawn{X: pos.X, Y: pos.Y, Z: pos.Z, Target: target}
 	for range traderLlamaCount {
-		// vanilla: WanderingTraderSpawner.tryToSpawnLlamaFor
 		if at, ok := traderSpawnSpot(w, rng, pos, traderLlamaRadius); ok {
 			trader.Llamas = append(trader.Llamas, at)
 		}
@@ -134,15 +107,11 @@ func (s *WanderingTraderSpawner) spawn(w TraderWorld, rng *rand.Rand, players []
 	return true
 }
 
-// traderSpawnSpot tries ten columns within radius of ref for a ground spot on
-// the MOTION_BLOCKING_NO_LEAVES surface.
-// vanilla: WanderingTraderSpawner.findSpawnPositionNear
 func traderSpawnSpot(w TraderWorld, rng *rand.Rand, ref Waypoint, radius int) (Waypoint, bool) {
 	for range traderSpawnTries {
 		x := ref.X + int32(rng.Intn(radius*2)-radius)
 		z := ref.Z + int32(rng.Intn(radius*2)-radius)
 		y := w.NoLeavesHeight(x, z) + 1
-		// vanilla: SpawnPlacementTypes.ON_GROUND
 		if spawnPositionOk(w, TypeWanderingTrader, x, y, z) {
 			return Waypoint{x, y, z}, true
 		}
@@ -150,9 +119,6 @@ func traderSpawnSpot(w TraderWorld, rng *rand.Rand, ref Waypoint, radius int) (W
 	return Waypoint{}, false
 }
 
-// traderHasRoom reports whether the 2x3x2 cells from pos up and to the east
-// and south have no collision.
-// vanilla: WanderingTraderSpawner.hasEnoughSpace
 func traderHasRoom(w World, pos Waypoint) bool {
 	for x := pos.X; x <= pos.X+1; x++ {
 		for y := pos.Y; y <= pos.Y+2; y++ {

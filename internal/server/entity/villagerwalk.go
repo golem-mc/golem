@@ -5,9 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// villageCenters derives occupied village sections from the same loaded
-// herd that owns the POIs. Unloaded owners do not contribute centers.
-// vanilla: PoiManager.isVillageCenter
 func (m *Mob) villageCenters(t *tickView) []Waypoint {
 	var centers []Waypoint
 	add := func(o *Mob) {
@@ -39,8 +36,6 @@ func (m *Mob) villageCenters(t *tickView) []Waypoint {
 
 func sectionOf(p Waypoint) Waypoint { return Waypoint{p.X >> 4, p.Y >> 4, p.Z >> 4} }
 
-// villageDistance is the section graph's Chebyshev distance, capped at seven.
-// vanilla: PoiManager.DistanceTracker
 func villageDistance(s Waypoint, centers []Waypoint) int32 {
 	d := int32(7)
 	for _, c := range centers {
@@ -49,8 +44,6 @@ func villageDistance(s Waypoint, centers []Waypoint) int32 {
 	return d
 }
 
-// closerVillageSection preserves SectionPos.cube's x, then y, then z tie order.
-// vanilla: BehaviorUtils.findSectionClosestToVillage
 func closerVillageSection(from Waypoint, centers []Waypoint) (Waypoint, bool) {
 	best := villageDistance(from, centers)
 	if best <= 1 {
@@ -70,18 +63,13 @@ func closerVillageSection(from Waypoint, centers []Waypoint) (Waypoint, bool) {
 	return target, target != from
 }
 
-// villageBoundPos strolls on land in a village, otherwise toward a closer section.
-// vanilla: VillageBoundRandomStroll
 func (m *Mob) villageBoundPos(t *tickView, xz, y int) (Waypoint, bool) {
 	if s, ok := closerVillageSection(sectionOf(m.cell()), m.villageCenters(t)); ok {
-		// Reflect the target so the shared directional search points toward it.
 		return directedRandomPos(t.w, m, 2*m.X-float64(s.X*16+8)-0.5, 2*m.Z-float64(s.Z*16+8)-0.5, xz, y, false)
 	}
 	return landRandomPos(t.w, m, xz, y)
 }
 
-// closestVillagePos scores each batch of ten land picks by village distance.
-// vanilla: GoToClosestVillage
 func (m *Mob) closestVillagePos(t *tickView) (target Waypoint, found bool) {
 	centers := m.villageCenters(t)
 	d := villageDistance(sectionOf(m.cell()), centers)
@@ -105,9 +93,6 @@ func (m *Mob) closestVillagePos(t *tickView) (target Waypoint, found bool) {
 	return
 }
 
-// insidePos shuffles the surrounding 27 blocks, checking support at the
-// target block and collision at the current body, not at a hypothetical body.
-// vanilla: InsideBrownianWalk
 func (m *Mob) insidePos(t *tickView) (Waypoint, bool) {
 	if m.seesSkyAbove(t.w) || overlapsSolid(t.w, m.collideCtx(), m.mobBox()) {
 		return Waypoint{}, false
@@ -131,9 +116,6 @@ func (m *Mob) insidePos(t *tickView) (Waypoint, bool) {
 	return Waypoint{}, false
 }
 
-// restWanderGoal runs the homeless rest package's indoor walk, village walk
-// and 20-40 tick pause; the higher-priority home search supplies its bed walk.
-// vanilla: VillagerGoalPackages.getRestPackage
 type restWanderGoal struct {
 	m      *Mob
 	target Waypoint
@@ -141,9 +123,6 @@ type restWanderGoal struct {
 	wait   int
 }
 
-func (g *restWanderGoal) Priority() int           { return priorityStroll }
-func (g *restWanderGoal) Flags() GoalFlags        { return GoalMove }
-func (g *restWanderGoal) RequiresEveryTick() bool { return true }
 func (g *restWanderGoal) CanStart(t *tickView) bool {
 	m := g.m
 	if m.vb.activity != actRest || m.vb.home != nil || m.Sleeping {

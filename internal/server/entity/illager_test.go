@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// TestAVindicatorDropsEmeraldsOnlyToAPlayerKill: the vindicator's table rolls
-// an emerald for a kill a player is credited with and nothing otherwise.
-// vanilla: entities/vindicator loot table
 func TestAVindicatorDropsEmeraldsOnlyToAPlayerKill(t *testing.T) {
 	table := rules.EntityLootTable(TypeVindicator.Name())
 	rng := rand.New(rand.NewSource(1))

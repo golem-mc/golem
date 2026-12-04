@@ -6,11 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestEmptySpawnBlockRefusesOnlyAFullCollision: a mob spawns inside a cell
-// whose collision is not the whole cube, so a carpet, a lily pad and a slab
-// pass, and a coral block does not; a cell holding fluid or a signal source
-// is refused whatever its shape.
-// vanilla: NaturalSpawner.isValidEmptySpawnBlock
 func TestEmptySpawnBlockRefusesOnlyAFullCollision(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

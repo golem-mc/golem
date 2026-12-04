@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: WardenEntitySensor, NearestLivingEntitySensor; WardenAi
 func (m *Mob) wardenSensesTick(t *tickView) {
 	s := &m.warden
 	for _, hurt := range s.hurt {
@@ -67,7 +66,6 @@ func (m *Mob) wardenSensesTick(t *tickView) {
 	}
 }
 
-// vanilla: Warden.doPush
 func (m *Mob) wardenTouch(t *tickView, touched Player, events *[]MobEvent) {
 	s := &m.warden
 	if m.NoAI || m.wardenUnderground() || s.touchCooldown > 0 {
@@ -80,7 +78,6 @@ func (m *Mob) wardenTouch(t *tickView, touched Player, events *[]MobEvent) {
 	*events = t.events
 }
 
-// vanilla: WardenAi.setDisturbanceLocation
 func (m *Mob) wardenDisturbance(t *tickView, p *Player) {
 	at := Waypoint{int32(math.Floor(p.X)), int32(math.Floor(p.Y)), int32(math.Floor(p.Z))}
 	m.wardenDisturbanceAt(t, at)
@@ -101,16 +98,12 @@ func (m *Mob) wardenDisturbanceAt(t *tickView, at Waypoint) {
 	m.stopSeeking()
 }
 
-// vanilla: TryToSniff, Sniffing (84 ticks, Behavior.timedOut uses > endTimestamp)
 func (m *Mob) wardenSniffStep(t *tickView) bool {
 	s := &m.warden
 	if m.TargetID != 0 {
 		return false
 	}
 	if s.sniffing {
-		// An investigation takes the activity, but the running sniff keeps
-		// ticking until its timeout and the warden may walk meanwhile.
-		// vanilla: Brain.tickRunningBehaviors, WardenAi.updateActivity
 		if s.sniffTicks >= 84 {
 			m.wardenStopSniffing(t)
 			return s.disturbanceTicks == 0
@@ -152,9 +145,6 @@ type wardenInvestigateGoal struct {
 	look Waypoint
 }
 
-func (g *wardenInvestigateGoal) Priority() int           { return 2 }
-func (g *wardenInvestigateGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *wardenInvestigateGoal) RequiresEveryTick() bool { return true }
 func (g *wardenInvestigateGoal) CanStart(*tickView) bool {
 	return g.m.warden.disturbanceTicks > 0 && g.m.TargetID == 0
 }
@@ -162,7 +152,6 @@ func (g *wardenInvestigateGoal) ShouldContinue(t *tickView) bool { return g.CanS
 func (g *wardenInvestigateGoal) Start(*tickView)                 { g.m.stopSeeking() }
 func (g *wardenInvestigateGoal) Stop(*tickView)                  { g.m.stopSeeking() }
 
-// vanilla: GoToTargetLocation
 func (g *wardenInvestigateGoal) Tick(t *tickView) {
 	m, at := g.m, g.m.warden.disturbance
 	if m.navDone() {

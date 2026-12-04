@@ -104,7 +104,6 @@ func TestVillagerFarmSensorAndWorkGoals(t *testing.T) {
 	if len(m.vb.farmland) != 0 {
 		t.Fatal("a non-farmer kept secondary POIs")
 	}
-	// UseBonemeal is in every working profession's package, even with griefing off.
 	w.set(p.X, p.Y, p.Z, defaultState(t, "minecraft:beetroots"))
 	m.barter.Inventory[0] = farmStack("bone_meal", 2)
 	g = &farmGoal{m: m, action: FarmBonemeal}
@@ -126,7 +125,7 @@ func TestVillagerFarmSensorAndWorkGoals(t *testing.T) {
 	if !m.MainHand.Empty() || g.CanStart(v) {
 		t.Fatal("bone meal hand/session cooldown was not cleared/set")
 	}
-	m.Age = 361 // the other selector parity can start after the session cooldown
+	m.Age = 361
 	for tries := 0; !g.CanStart(v); tries++ {
 		if tries > 1000 {
 			t.Fatal("odd selection parity never offered bone meal after cooldown")

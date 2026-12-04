@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// BenchmarkOriginalMobs grows the first-generation herds of an 8x8-chunk
-// plains pasture at seed 0: the dice set-up, gate, picks, walk and finalize
-// one freshly generated chunk costs.
 func BenchmarkOriginalMobs(b *testing.B) {
 	w := newSpawnTestWorld()
 	w.sky = 15

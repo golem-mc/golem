@@ -7,8 +7,6 @@ import (
 
 func newGoat(seed int64) *Mob { return NewMob(TypeGoat, 1, 0, 64, 0, seed) }
 
-// Goat.dropHorn takes one horn at a time, never from a calf, and nothing
-// once both are gone.
 func TestAGoatLosesOneHornAtATime(t *testing.T) {
 	g := newGoat(1)
 	for range 2 {
@@ -35,8 +33,6 @@ func TestAGoatLosesOneHornAtATime(t *testing.T) {
 	}
 }
 
-// Goat.getBreedOffspring: a calf of a screaming parent it takes after is
-// screaming; two plain parents give one in fifty.
 func TestAGoatCalfInheritsTheScreamingVariant(t *testing.T) {
 	mother, father := newGoat(4), newGoat(5)
 	mother.Goat.Screaming, father.Goat.Screaming = true, true

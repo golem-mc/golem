@@ -84,7 +84,6 @@ func BenchmarkSelectorSweep(b *testing.B) {
 	}
 }
 
-// BenchmarkSelectorLimit runs 1000 arbitrary-order picks beside 1 or 2000 markers.
 func BenchmarkSelectorLimit(b *testing.B) {
 	for _, filter := range []string{"type=marker", "tag=t"} {
 		for _, n := range []int{1, 2000} {

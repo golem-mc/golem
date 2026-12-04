@@ -8,20 +8,16 @@ import (
 	"github.com/google/uuid"
 )
 
-// TypeNautilus is minecraft:nautilus.
 const TypeNautilus = registry.EntityTypeNautilus
 
 func init() {
-	// vanilla: EntityTypes.NAUTILUS, AbstractNautilus.createAttributes
 	kinds[TypeNautilus] = &kind{
 		name: "Nautilus", width: 0.875, height: float64(float32(0.95)), eyeHeight: float64(float32(0.2751)),
 		babyWidth: 0.4375, babyHeight: float64(float32(0.475)), babyEye: float64(float32(0.13755)),
 		babyable: true, maxHealth: 15, speed: 1, attackDamage: 3, knockbackResist: float64(float32(0.3)),
 		temptTag: &registry.ItemTagIDNautilusFood, temptPace: 1.3, strollPace: 1,
 		ambientInterval: 120,
-		// Sounds picks the variant event; a non-empty Ambient lets the idle
-		// roll in Mob.baseTick run.
-		sounds: MobSounds{Ambient: registry.SoundEntityNautilusAmbient},
+		sounds:          MobSounds{Ambient: registry.SoundEntityNautilusAmbient},
 	}
 	mobTracking[TypeNautilus] = tracking{rangeChunks: 10, updateInterval: 3}
 }
@@ -37,7 +33,6 @@ type nautilusState struct {
 	speed, up                      float64
 }
 
-// NautilusFood follows AbstractNautilus.isFood's tame/baby distinction.
 func (m *Mob) NautilusFood(stack protocol.ItemStack) bool {
 	tag := "minecraft:nautilus_food"
 	if !m.Tamable.Tame && !m.IsBaby() {
@@ -46,12 +41,10 @@ func (m *Mob) NautilusFood(stack protocol.ItemStack) bool {
 	return !stack.Empty() && registry.Item(stack.ItemID).InTag(registry.ItemTagOf(tag))
 }
 
-// NautilusCanEquip is AbstractNautilus.canUseSlot for body and saddle.
 func (m *Mob) NautilusCanEquip() bool {
 	return IsNautilus(m.Type) && m.Alive() && !m.IsBaby() && m.Tamable.Tame
 }
 
-// TameNautilus attempts the one-in-three fish taming roll without a sit order.
 func (m *Mob) TameNautilus(owner uuid.UUID) bool {
 	if !m.TryToTame(owner) {
 		return false
@@ -60,7 +53,6 @@ func (m *Mob) TameNautilus(owner uuid.UUID) bool {
 	return true
 }
 
-// FeedNautilus heals an adult before trying the shared animal feeding.
 func (m *Mob) FeedNautilus(stack protocol.ItemStack) bool {
 	if !m.IsBaby() && m.Health < m.MaxHealth {
 		m.feedHeal(stack, 2, 1)
@@ -69,7 +61,6 @@ func (m *Mob) FeedNautilus(stack protocol.ItemStack) bool {
 	return false
 }
 
-// NautilusSoundEvent selects one of a nautilus's age and underwater sounds.
 type NautilusSoundEvent uint8
 
 const (
@@ -82,8 +73,6 @@ const (
 	NautilusSwim
 )
 
-// NautilusSound selects the age and underwater variant of a sound.
-// vanilla: Nautilus, ZombieNautilus, AbstractNautilus
 func (m *Mob) NautilusSound(event NautilusSoundEvent) registry.Sound {
 	set := 0
 	if m.Type == TypeZombieNautilus {
@@ -128,7 +117,6 @@ var nautilusSounds = [3][7][2]registry.Sound{
 	},
 }
 
-// NautilusDashing is AbstractNautilus.DASH.
 func (m *Mob) NautilusDashing() bool { return m.nautilus.dashing }
 
 func (m *Mob) nautilusStep(t *tickView) {
@@ -194,7 +182,6 @@ func (m *Mob) nautilusStep(t *tickView) {
 }
 
 func (m *Mob) nautilusAirStep(events []MobEvent) []MobEvent {
-	// vanilla: Nautilus.handleAirSupply; rain does not rehydrate it.
 	if m.NoAI {
 		return events
 	}
@@ -213,20 +200,22 @@ func (m *Mob) nautilusAirStep(events []MobEvent) []MobEvent {
 	return events
 }
 
-func nautilusGoals(m *Mob) []Goal {
+func nautilusGoals(m *Mob) []goalEntry {
 	if m.Type == TypeZombieNautilus {
-		return []Goal{&temptGoal{m: m, priority: 2, stopAt: 3.5}, &nautilusChargeGoal{m: m}, &swimStrollGoal{m: m, interval: 40}}
+		return []goalEntry{
+			{&temptGoal{m: m, stopAt: 3.5}, 2, dynamicGoalFlags, goalAlternateTicks},
+			{&nautilusChargeGoal{m: m}, 3, GoalMove | GoalLook, goalEveryTick},
+			{&swimStrollGoal{m: m, interval: 40}, 4, GoalMove, goalEveryTick},
+		}
 	}
-	return []Goal{
-		// vanilla: NautilusAi.initCoreActivity AnimalPanic(1.6f)
-		&panicGoal{m: m, pace: 1.6, brain: true}, &breedGoal{m: m, priority: 1},
-		&temptGoal{m: m, priority: 2, stopAt: 3.5},
-		&nautilusChargeGoal{m: m}, &swimStrollGoal{m: m, interval: 40},
+	return []goalEntry{
+		{&panicGoal{m: m, pace: 1.6, brain: true}, priorityPanic, GoalMove, goalBrainTicks}, {&breedGoal{m: m}, 1, GoalMove | GoalLook, goalAlternateTicks},
+		{&temptGoal{m: m, stopAt: 3.5}, 2, dynamicGoalFlags, goalAlternateTicks},
+		{&nautilusChargeGoal{m: m}, 3, GoalMove | GoalLook, goalEveryTick}, {&swimStrollGoal{m: m, interval: 40}, 4, GoalMove, goalEveryTick},
 	}
 }
 
 func (m *Mob) nautilusMoveControl(w World) {
-	// vanilla: SmoothSwimmingMoveControl(85,10,0.011,0,true)
 	if m.InWater() {
 		m.VY += 0.005
 	}
@@ -241,8 +230,6 @@ func (m *Mob) nautilusTravel(w World, scan *contactScan) {
 	m.smoothSwimTravel(w, scan, speed, m.nautilus.up)
 }
 
-// NautilusJump starts the client-simulated dash; the client supplies its impulse.
-// vanilla: AbstractNautilus.handleStartJump, onSyncedDataUpdated
 func (m *Mob) NautilusJump(power int32) bool {
 	if power <= 0 || !m.Steered() || m.nautilus.dashCooldown > 0 {
 		return false
@@ -257,8 +244,6 @@ func nautilusSpawnOk(w SpawnWorld, x, y, z int32) bool {
 	return y >= sea-25 && y <= sea-5 && rules.IsWater(w.BlockAt(x, y, z)) && rules.IsWater(w.BlockAt(x, y-1, z)) && registry.BlockOf(w.BlockAt(x, y+1, z)) == registry.BlockWater
 }
 
-// nautilusFields keeps the brain's codec-backed memories across unloading.
-// vanilla: Brain.Packed, MemoryModuleType
 func (m *Mob) nautilusFields(out nbt.CompoundTag, load bool) {
 	tag := out.Entries()
 	n := &m.nautilus

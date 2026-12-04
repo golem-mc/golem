@@ -113,6 +113,7 @@ func TestNoConfigurationPingOutlivesThePhase(t *testing.T) {
 	select {
 	case <-stopped:
 	case <-time.After(200 * time.Millisecond):
+		// The configuration writer can block on the pipe until the ping is read.
 		if err := peerConn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
 			t.Fatal(err)
 		}

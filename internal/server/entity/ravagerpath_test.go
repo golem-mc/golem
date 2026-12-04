@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Ravager.<init> setPathfindingMalus, PathType.LEAVES
 func TestOnlyRavagersPathThroughALeafWall(t *testing.T) {
 	for _, typ := range []MobType{TypeRavager, TypeZombie} {
 		w := newTestWorld()

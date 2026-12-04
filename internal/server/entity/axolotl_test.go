@@ -213,7 +213,7 @@ func TestAxolotlBrainActivitiesAndSensors(t *testing.T) {
 	w := tank(t, rules.DifficultyNormal)
 	m := NewMob(TypeAxolotl, 1, 0.5, 61, 0.5, 1)
 	m.SetMetadataBabyAge(-100)
-	m.Age = 4 // An alternate GoalSelector tick must still select brain behaviors.
+	m.Age = 4
 	m.updateMobFluids(w)
 	prey := NewMob(TypeCod, 2, 3.5, 61, 0.5, 2)
 	prey.updateMobFluids(w)
@@ -225,7 +225,7 @@ func TestAxolotlBrainActivitiesAndSensors(t *testing.T) {
 		t.Fatalf("sensor memories: %+v", m.axolotl)
 	}
 	for _, g := range m.ai.goals {
-		if gate, ok := g.(*gatedGoal); ok {
+		if gate, ok := g.Goal.(*gatedGoal); ok {
 			if choice, ok := gate.Goal.(*runOneGoal); ok {
 				seen := map[Goal]bool{}
 				for range 20 {
@@ -244,7 +244,7 @@ func TestAxolotlBrainActivitiesAndSensors(t *testing.T) {
 		t.Fatal("temptation or parent following prevented the fight activity")
 	}
 	for _, g := range m.ai.running {
-		if _, ok := g.(*gatedGoal); ok {
+		if _, ok := g.Goal.(*gatedGoal); ok {
 			t.Fatal("idle behavior ran during fight")
 		}
 	}
@@ -259,9 +259,8 @@ func TestAxolotlBrainActivitiesAndSensors(t *testing.T) {
 	if m.axolotl.attackable != nil {
 		t.Fatal("sensor failed to refresh during fight")
 	}
-	// Leaving water alone does not erase ATTACK_TARGET.
 	for _, g := range m.ai.running {
-		if hunt, ok := g.(*axolotlHuntGoal); ok {
+		if hunt, ok := g.Goal.(*axolotlHuntGoal); ok {
 			if !hunt.ShouldContinue(view) {
 				t.Fatal("pursuit stopped when prey left water")
 			}

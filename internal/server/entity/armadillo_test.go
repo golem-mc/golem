@@ -109,7 +109,7 @@ func TestSpidersAvoidIdleArmadillos(t *testing.T) {
 			t.Fatalf("%s: distance squared %v -> %v", typ, before, after)
 		}
 		for _, goal := range hostileGoals(spider) {
-			if g, ok := goal.(*avoidGoal); ok {
+			if g, ok := goal.Goal.(*avoidGoal); ok {
 				armadillo.armadilloSwitch(2)
 				if g.threatens(armadillo) {
 					t.Fatal("spider fears a rolled armadillo")

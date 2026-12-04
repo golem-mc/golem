@@ -7,15 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The hostile machinery as ordinary unit tests, the way the passive mob's
-// walking and wandering is: each case steps a zombie against a world that is
-// nothing but the blocks and the weather it sets, with the players as the
-// plain list the tick is handed, and asserts on the decisions vanilla's
-// goals and despawn run on. The black-box tests in internal/server/server_hostile_
-// test.go remain the proof of the whole pipeline over the wire.
-
-// hunter is a zombie stood on a stone floor at the middle of the map, with
-// its goals left wired the way a spawned one comes.
 func hunter() *Mob {
 	return NewMob(TypeZombie, 1, 0.5, 64, 0.5, 3)
 }
@@ -49,7 +40,6 @@ func TestMeleeReachUsesTargetBox(t *testing.T) {
 	}
 }
 
-// floor64 lays the stone floor the tests stand their mobs on.
 func floor64(w testWorld, t testing.TB) {
 	stone := defaultState(t, "minecraft:stone")
 	for x := int32(-4); x <= 4; x++ {
@@ -59,15 +49,10 @@ func floor64(w testWorld, t testing.TB) {
 	}
 }
 
-// survivor is the player the tests put in the world: huntable, five blocks
-// east of the zombie, alive.
 func survivor(id int32, x float64) Player {
 	return Player{X: x, Y: 64, Z: 0.5, EntityID: id, Huntable: true}
 }
 
-// TestAZombieTargetsTheNearestHuntablePlayer checks the hunt's first half: a
-// zombie with a survival player inside its follow range finds them, holds
-// their entity ID as its target, and walks to them.
 func TestAZombieTargetsTheNearestHuntablePlayer(t *testing.T) {
 	w := newTestWorld()
 	floor64(w, t)
@@ -90,10 +75,6 @@ func TestAZombieTargetsTheNearestHuntablePlayer(t *testing.T) {
 	}
 }
 
-// TestABurningZombieBurnsInTheDaylightAndGoesOutInTheWater checks the sun:
-// a zombie under an open sky in the burning daylight catches fire, the fire
-// bites a point at vanilla's rhythm, and the water puts the whole thing
-// out.
 func TestABurningZombieBurnsInTheDaylightAndGoesOutInTheWater(t *testing.T) {
 	w := newTestWorld()
 	w.burn = true
@@ -114,11 +95,6 @@ func TestABurningZombieBurnsInTheDaylightAndGoesOutInTheWater(t *testing.T) {
 		t.Fatal("a zombie in full daylight under an open sky never caught fire")
 	}
 
-	// The fire bites once every twentieth tick of it: over the eight
-	// seconds of the burn, eight bites land, each the whole point of fire
-	// damage — on_fire is on the bypasses-armor tag, so the zombie's two
-	// armour points leave it alone. The daylight attribute is dropped for
-	// the count: while it stands the sun rolls the fire afresh each tick.
 	w.burn = false
 	wounded := 0
 	for range 160 {
@@ -135,7 +111,6 @@ func TestABurningZombieBurnsInTheDaylightAndGoesOutInTheWater(t *testing.T) {
 		t.Errorf("the burn left the zombie at %v of %v, want eight whole bites off", z.Health, z.MaxHealth)
 	}
 
-	// And the water puts it out whole.
 	water := defaultState(t, "minecraft:water")
 	w.set(0, 64, 0, water)
 	z.Tick(w, nil)
@@ -144,11 +119,7 @@ func TestABurningZombieBurnsInTheDaylightAndGoesOutInTheWater(t *testing.T) {
 	}
 }
 
-// TestAZombieInTheShadeDoesNotBurn checks the other half of the sun: under a
-// roof — no sky light at the eye — the same burning daylight lights nothing,
-// and neither does a night under an open sky.
 func TestAZombieInTheShadeDoesNotBurn(t *testing.T) {
-	// Under a roof: the sky light the burn reads is nothing.
 	w := newTestWorld()
 	w.burn = true
 	w.sky = 0
@@ -161,7 +132,6 @@ func TestAZombieInTheShadeDoesNotBurn(t *testing.T) {
 		}
 	}
 
-	// In the dark of night, under an open sky: the attribute is down.
 	night := newTestWorld()
 	floor64(night, t)
 	z2 := hunter()
@@ -173,7 +143,6 @@ func TestAZombieInTheShadeDoesNotBurn(t *testing.T) {
 	}
 }
 
-// vanilla: Mob.isSunBurnTick
 func TestDaylightRollIsConsumedWhenIgnitionIsSuppressed(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -210,9 +179,6 @@ func TestDaylightRollIsConsumedWhenIgnitionIsSuppressed(t *testing.T) {
 	}
 }
 
-// TestAZombieRetaliatesOnWhoeverStruckIt checks the grudge: a zombie struck
-// by a huntable player turns on them the next tick, ahead of any nearer
-// stranger, and a strike from a mode it may not hunt leaves it idle.
 func TestAZombieRetaliatesOnWhoeverStruckIt(t *testing.T) {
 	w := newTestWorld()
 	floor64(w, t)
@@ -229,8 +195,6 @@ func TestAZombieRetaliatesOnWhoeverStruckIt(t *testing.T) {
 	if panicking(z) {
 		t.Error("a struck zombie panicked, want the hostile mind to hold its ground")
 	}
-	// A punch from a creative player earns nothing: the mode may not be
-	// hunted, so the grudge is dropped at the first look.
 	struck := hunter()
 	creative := Player{X: 5.5, Y: 64, Z: 0.5, EntityID: 3, Huntable: false}
 	struck.TakeDamage(1, creative)
@@ -243,8 +207,6 @@ func TestAZombieRetaliatesOnWhoeverStruckIt(t *testing.T) {
 	}
 }
 
-// pillarFor stands the pillar of the searches: four blocks of stone at the
-// cell given, on the floor the caller laid under it.
 func pillarFor(t *testing.T, w testWorld, x, z int32) {
 	t.Helper()
 	stone := defaultState(t, "minecraft:stone")
@@ -253,32 +215,20 @@ func pillarFor(t *testing.T, w testWorld, x, z int32) {
 	}
 }
 
-// countingWorld is a test world that counts the block reads made against
-// it, so a test can hold a hunt's searches to their cadence by the work
-// they do alone.
 type countingWorld struct {
 	testWorld
 	reads int
 }
 
-// BlockAt is the plain test world's read, counted on the way past.
 func (w *countingWorld) BlockAt(x, y, z int32) uint16 {
 	w.reads++
 	return w.testWorld.BlockAt(x, y, z)
 }
 
-// BlocksIn counts every cell of the box as a read.
 func (w *countingWorld) BlocksIn(x0, y0, z0, x1, y1, z1 int32, buf []uint16) []uint16 {
 	return blocksVia(w.BlockAt, x0, y0, z0, x1, y1, z1, buf)
 }
 
-// huntReadBudget is the most block reads a hunt of a few hundred ticks
-// against a target it has no way to may spend: a search reads the ground
-// over all around itself, and MeleeAttackGoal's clock lets a hunt that
-// keeps finding no way run one only every few dozen ticks — never one a
-// tick, which would spend a search's worth of reads on every tick of the
-// wait. The figure sits an order below the one-a-tick hunt and a wide
-// margin above the cadence's handful of searches.
 const huntReadBudget = 400000
 
 func burnsWithin(w testWorld, z *Mob, ticks int) bool {
@@ -291,11 +241,10 @@ func burnsWithin(w testWorld, z *Mob, ticks int) bool {
 	return false
 }
 
-// leapGoal finds the leap goal a spider was wired with.
 func leapGoal(t *testing.T, m *Mob) *leapAtTargetGoal {
 	t.Helper()
 	for _, g := range m.ai.goals {
-		if l, ok := g.(*leapAtTargetGoal); ok {
+		if l, ok := g.Goal.(*leapAtTargetGoal); ok {
 			return l
 		}
 	}
@@ -303,8 +252,6 @@ func leapGoal(t *testing.T, m *Mob) *leapAtTargetGoal {
 	return nil
 }
 
-// leapsWithin offers the goal the start a hundred times and reports whether
-// it ever took it.
 func leapsWithin(g *leapAtTargetGoal, view *tickView) bool {
 	for range 100 {
 		if g.CanStart(view) {
@@ -314,10 +261,6 @@ func leapsWithin(g *leapAtTargetGoal, view *tickView) bool {
 	return false
 }
 
-// TestASpiderLeapsAtATargetTwoToFourBlocksAway checks LeapAtTargetGoal: from
-// the ground, a target at three blocks gets the spider an upward and a
-// forward velocity; closer than two, further than four, or in the air it
-// stays put.
 func TestASpiderLeapsAtATargetTwoToFourBlocksAway(t *testing.T) {
 	w := newTestWorld()
 	floor64(w, t)

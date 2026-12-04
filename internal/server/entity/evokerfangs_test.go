@@ -6,7 +6,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// TestFangsAlliedSparesIllagersAndOwnVexes covers the alliance the bite checks.
 func TestFangsAlliedSparesIllagersAndOwnVexes(t *testing.T) {
 	evoker := NewMob(TypeEvoker, 1, 0, 64, 0, 1)
 	own := NewMob(TypeVex, 2, 0, 64, 0, 2)
