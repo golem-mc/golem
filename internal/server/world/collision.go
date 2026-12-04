@@ -282,8 +282,11 @@ func StateCollides(state uint16, x, y, z int32, minX, minY, minZ, maxX, maxY, ma
 		return false
 	}
 	ox, oz := collisionOffset(state, x, z)
-	fx, fy, fz := float64(x)+ox, float64(y), float64(z)+oz
-	for _, b := range CollisionBoxes(state) {
+	return BoxesCross(CollisionBoxes(state), float64(x)+ox, float64(y), float64(z)+oz, minX, minY, minZ, maxX, maxY, maxZ)
+}
+
+func BoxesCross(boxes []CollisionBox, fx, fy, fz, minX, minY, minZ, maxX, maxY, maxZ float64) bool {
+	for _, b := range boxes {
 		if b.MinX+fx < maxX && b.MaxX+fx > minX &&
 			b.MinY+fy < maxY && b.MaxY+fy > minY &&
 			b.MinZ+fz < maxZ && b.MaxZ+fz > minZ {
@@ -291,6 +294,15 @@ func StateCollides(state uint16, x, y, z int32, minX, minY, minZ, maxX, maxY, ma
 		}
 	}
 	return false
+}
+
+var powderSnowFalling = []CollisionBox{{MaxX: 1, MaxY: float64(float32(0.9)), MaxZ: 1}}
+
+func PowderSnowFalling(fall float64) []CollisionBox {
+	if fall > 2.5 {
+		return powderSnowFalling
+	}
+	return nil
 }
 
 // CollidesAnew reports whether moving from box from to box to crosses a block

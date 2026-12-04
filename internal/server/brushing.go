@@ -12,45 +12,33 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// levelEventBrushComplete plays when a brushable block is brushed through;
-// its data is the block state. vanilla: LevelEvent.PARTICLES_AND_SOUND_BRUSH_BLOCK_COMPLETE
 const levelEventBrushComplete = 3008
 
-// brushSession is a held brush: its hand and ticks held, from 1.
 type brushSession struct {
 	active  bool
 	hand    int32
 	elapsed int
 }
 
-// brushKey names a brushable block in a world.
 type brushKey struct {
 	w       *world.World
 	x, y, z int32
 }
 
-// brushBook is the brushing progress of blocks being brushed, under its own
-// lock.
 type brushBook struct {
 	mu     sync.Mutex
 	blocks map[brushKey]*rules.BrushProgress
 }
 
-// isBrush reports whether the stack is a brush.
 func isBrush(stack protocol.ItemStack) bool {
 	return stack.Count > 0 && registry.Item(stack.ItemID) == registry.ItemBrush
 }
 
-// lookedBlock is the block outline the player's look meets within reach.
-// vanilla: BrushItem.calculateHitResult
 func (c *client) lookedBlock() (x, y, z, face int32, ok bool) {
 	hit, ok, _ := c.lookClip(c.blockRange())
 	return hit.X, hit.Y, hit.Z, hit.Face, ok
 }
 
-// useBrush starts brushing for a click on a block, reporting whether a
-// brush is held; brushing needs the look to meet a block.
-// vanilla: BrushItem.useOn
 func (c *client) useBrush(hand int32) bool {
 	if !isBrush(c.heldItem(hand)) {
 		return false
@@ -69,7 +57,6 @@ func (c *client) beginBrush(hand int32) {
 	c.updateAppearance(func(a *player.Appearance) { a.Eating = true; a.EatingHand = hand })
 }
 
-// cancelBrush ends a hold of the brush.
 func (c *client) cancelBrush() {
 	c.brushMu.Lock()
 	was := c.brush.active
@@ -80,8 +67,6 @@ func (c *client) cancelBrush() {
 	}
 }
 
-// tickBrush runs a brushing tick: it ends when the item, look or time gives
-// out, and a stroke lands every tenth tick. vanilla: BrushItem.onUseTick
 func (c *client) tickBrush() {
 	c.brushMu.Lock()
 	s := c.brush
@@ -119,8 +104,6 @@ func (c *client) tickBrush() {
 	}
 }
 
-// brushBlock lands c's stroke of brush, reporting whether it finished the
-// block, the only stroke that wears the item. vanilla: BrushableBlockEntity.brush
 func (s *Server) brushBlock(w *world.World, c *client, brush protocol.ItemStack, x, y, z, face int32, brushable rules.BrushableBlock) bool {
 	now, _ := w.Time()
 	key := brushKey{w, x, y, z}
@@ -162,9 +145,6 @@ func (s *Server) brushBlock(w *world.World, c *client, brush protocol.ItemStack,
 	return false
 }
 
-// dropBrushed drops the hidden item against the brushed face, at rest and
-// pickable at once, in a stack of 10 to 30 at most.
-// vanilla: BrushableBlockEntity.dropContent
 func (s *Server) dropBrushed(w *world.World, x, y, z, face int32, item protocol.ItemStack) {
 	if item.Empty() {
 		return
@@ -180,9 +160,6 @@ func (s *Server) dropBrushed(w *world.World, x, y, z, face int32, item protocol.
 	s.spawnItem(w, item, px, py, pz, 0, 0, 0, 0)
 }
 
-// setDusted sets a brushable block's dusted stage and sends watchers its
-// update tag: brushed face and hidden item.
-// vanilla: BrushableBlockEntity.getUpdateTag
 func (s *Server) setDusted(w *world.World, x, y, z int32, stage int, face int32) {
 	next, ok := registry.WithInt(w.BlockAt(x, y, z), registry.PropDusted, stage)
 	if !ok {
@@ -202,8 +179,6 @@ func (s *Server) setDusted(w *world.World, x, y, z int32, stage int, face int32)
 		blockEntityData(x, y, z, protocol.BlockEntityBrushableBlock, update))
 }
 
-// tickBrushes lets brushed blocks recover, forgetting those recovered or
-// gone. vanilla: BrushableBlock.tick, BrushableBlockEntity.checkReset
 func (s *Server) tickBrushes() {
 	type recovery struct {
 		key      brushKey

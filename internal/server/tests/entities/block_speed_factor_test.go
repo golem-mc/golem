@@ -66,8 +66,13 @@ func TestBodiesSlowOnSoulSandAndSlime(t *testing.T) {
 		motion[orb.axis] = orb.speed
 		c.ChatCommand(fmt.Sprintf("summon experience_orb %v 99.9375 %v {Motion:[%vd,0d,%vd]}", orb.x, orb.z, motion[0], motion[2]))
 	}
+	srv.SetBlock(11, 99, 1, registry.BlockStone.DefaultState())
+	c.ChatCommand("summon experience_orb 11.25 100 1.5 {Motion:[0.5d,0d,0d]}")
 	c.Settle()
 	servertest.RunTicks(t, srv, 1)
+	if got, want := motionAxis(srv, "experience_orb", 11.25, 0), 0.2940000295639038; got != want {
+		t.Errorf("experience orb on stone: Motion[0] = %v, want %v", got, want)
+	}
 	for _, orb := range pathOrbs {
 		drag := float32(0.98)
 		drag *= 0.6
@@ -89,6 +94,29 @@ func TestBodiesSlowOnSoulSandAndSlime(t *testing.T) {
 	servertest.RunTicks(t, srv, 1)
 	if got := motionZ(srv, "armor_stand", floors[1].x+8); math.Abs(got-0.172) > 1e-3 {
 		t.Errorf("armor_stand on slime_block at tick 2: Motion[2] = %v, want 0.172", got)
+	}
+}
+
+func TestAnOrbStopsOnADirtPathOverSoulSand(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.BlockTestConfig()
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	srv, c := servertest.Join(t, cfg, "Watcher", servertest.OpsListing(t, "Watcher"))
+	servertest.HoldTicks(t, srv)
+	srv.RunLine("tp Watcher 94.5 104 114.5")
+	t.Cleanup(srv.HoldChunk(103, 114))
+	for x := int32(103); x <= 105; x++ {
+		srv.SetBlock(x, 98, 114, registry.BlockSoulSand.DefaultState())
+		srv.SetBlock(x, 99, 114, registry.BlockDirtPath.DefaultState())
+	}
+	srv.RunLine("summon experience_orb 103.85 99.9375 114.5 {Motion:[0.5d,0d,0d]}")
+	c.Settle()
+	servertest.RunTicks(t, srv, 20)
+	pos := livingData(t, c, "@e[type=experience_orb,limit=1]", "Pos[0]")
+	x, err := strconv.ParseFloat(strings.TrimSuffix(pos, "d"), 64)
+	const want = 104.5036550394
+	if err != nil || math.IsNaN(x) || math.Abs(x-want) > 1e-7 {
+		t.Errorf("orb X after 20 ticks = %s, want %.10f within 1e-7 blocks", pos, want)
 	}
 }
 

@@ -9,13 +9,8 @@ import (
 	"github.com/golem-mc/golem/internal/server/metrics"
 )
 
-// maxDebugSubscriptions is the most subscriptions one request may carry.
-// vanilla: ServerboundDebugSubscriptionRequestPacket.SET_STREAM_CODEC
 const maxDebugSubscriptions = 32
 
-// handleDebugSubscriptionRequest records whether the client wants tick-time
-// samples; each request replaces the set, kept even for a player not yet
-// allowed them. vanilla: ServerPlayer.requestDebugSubscriptions
 func (c *client) handleDebugSubscriptionRequest(r *protocol.Reader) error {
 	n := r.ReadVarInt()
 	if n < 0 || n > maxDebugSubscriptions {
@@ -40,9 +35,6 @@ func (c *client) handleDebugSubscriptionRequest(r *protocol.Reader) error {
 	return nil
 }
 
-// sendTickSamples sends subscribed operators the F3 TPS chart sample of the
-// cycle ending now; nothing is built without subscribers.
-// vanilla: RemoteSampleLogger.useSample, ServerDebugSubscribers
 func (s *Server) sendTickSamples(now time.Time) {
 	var to []*client
 	s.mu.RLock()
@@ -67,8 +59,6 @@ func (s *Server) sendTickSamples(now time.Time) {
 	}
 }
 
-// debugSamplePayload builds Debug Sample: the sample as a prefixed long
-// array, then its type.
 func debugSamplePayload(sample []int64, sampleType int32) []byte {
 	var b protocol.Buffer
 	b.PutVarInt(int32(len(sample)))
@@ -79,8 +69,6 @@ func debugSamplePayload(sample []int64, sampleType int32) []byte {
 	return b.Bytes()
 }
 
-// ServerDir is the directory the server's files live in.
 func (ws worldScope) ServerDir() string { return filepath.Dir(ws.srv.configPath) }
 
-// Metrics hands the commands the main loop's recorder.
 func (ws worldScope) Metrics() *metrics.Recorder { return ws.srv.metrics }

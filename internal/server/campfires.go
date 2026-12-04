@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// useCampfire puts one item with a campfire recipe on the first empty slot
-// of a campfire, lit or not, the click spent either way; else a
-// douses_campfires item puts a lit one out.
-// vanilla: CampfireBlock.useItemOn
 func (c *client) useCampfire(hand, x, y, z int32) bool {
 	w := c.theWorld()
 	state := w.BlockAt(x, y, z)
@@ -41,8 +37,6 @@ func (c *client) useCampfire(hand, x, y, z int32) bool {
 	return true
 }
 
-// douseCampfire puts a lit campfire out with a douses_campfires item: the
-// extinguish event to everyone, one wear. vanilla: CampfireBlock.useItemOn, douse
 func (c *client) douseCampfire(hand, x, y, z int32, state uint16, held protocol.ItemStack) bool {
 	if held.Empty() || !registry.Item(held.ItemID).InTag(registry.ItemTagIDDousesCampfires) || !registry.StateLit(state) {
 		return false
@@ -59,8 +53,6 @@ func (c *client) douseCampfire(hand, x, y, z int32, state uint16, held protocol.
 	return true
 }
 
-// tickCampfire cooks a lit campfire's items and cools an unlit one's,
-// dropping finished items. vanilla: CampfireBlockEntity.cookTick, cooldownTick
 func (s *Server) tickCampfire(w *world.World, be *world.BlockEntity) {
 	var state uint16
 	var done []protocol.ItemStack

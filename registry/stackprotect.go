@@ -110,7 +110,9 @@ func (lookup *TagLookup) readProtectionComponent(stack *protocol.ItemStack, name
 		if _, isMap := nbt.CompoundView(value); !isMap {
 			return false, true
 		}
-		stack.SetGlider()
+		if !resetDefaultComponent(stack, protocol.DataComponentGlider, nbt.Compound{}) {
+			stack.SetGlider()
+		}
 	case "minecraft:death_protection":
 		entry, isMap := nbt.CompoundView(value)
 		if !isMap {

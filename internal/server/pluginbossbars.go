@@ -36,7 +36,7 @@ type pluginBossBar struct {
 	id      string
 	wire    uuid.UUID
 	private *world.BossBar
-	// A UUID survives reconnecting; the entity ID identifies this connection.
+
 	viewers  map[uuid.UUID]int32
 	progress float32
 	removed  bool
@@ -119,7 +119,6 @@ func (b *pluginBossBar) SetProgress(v float32) {
 			b.progress = v
 			return true
 		}
-		// CustomBossEvent keeps progress as an integer value over its maximum.
 		value := int32(math.Round(float64(v) * float64(bar.Max)))
 		if bar.Value == value {
 			return false

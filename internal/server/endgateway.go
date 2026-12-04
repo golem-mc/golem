@@ -16,25 +16,18 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// gatewayKey names one end gateway block.
 type gatewayKey struct {
 	w       *world.World
 	x, y, z int32
 }
 
-// gatewayCooldowns holds each cooling gateway's expiry as a ticksRun count,
-// so nothing counts down per tick. Not persisted, like vanilla's
-// teleportCooldown.
 type gatewayCooldowns struct {
 	mu    sync.Mutex
 	until map[gatewayKey]uint64
-	// creating serialises exit creation, so two bodies in one exit-less
-	// gateway build one exit.
+
 	creating sync.Mutex
 }
 
-// trigger starts the gateway's cooldown at now, returning false if already
-// cooling. vanilla: TheEndGatewayBlockEntity.isCoolingDown, triggerCooldown
 func (g *gatewayCooldowns) trigger(k gatewayKey, now uint64) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -51,7 +44,6 @@ func (g *gatewayCooldowns) trigger(k gatewayKey, now uint64) bool {
 	return true
 }
 
-// gatewayInBody finds an end gateway touching the player's box or movement.
 func (c *client) gatewayInBody(prev, pos player.Position) (x, y, z int32, ok bool) {
 	dims := c.dims(c.player.Appearance().Pose)
 	hw := dims.Width / 2
@@ -60,9 +52,6 @@ func (c *client) gatewayInBody(prev, pos player.Position) (x, y, z int32, ok boo
 	return entity.EndGatewayInside(c.theWorld(), from, to)
 }
 
-// triggerEndGateway starts the gateway's cooldown and tells clients the beam,
-// returning false while it is cooling.
-// vanilla: TheEndGatewayBlockEntity.triggerCooldown
 func (s *Server) triggerEndGateway(w *world.World, x, y, z int32) bool {
 	if !s.gateways.trigger(gatewayKey{w, x, y, z}, s.ticksRun.Load()) {
 		return false
@@ -76,19 +65,11 @@ func (s *Server) triggerEndGateway(w *world.World, x, y, z int32) bool {
 	return true
 }
 
-// touchEndGateway handles a player in an end gateway: the gateway starts
-// its cooldown and tells clients (the beam), and a player not on cooldown
-// moves to the exit its block entity names. No exit, no teleport.
-// vanilla: EndGatewayBlock.entityInside, getPortalDestination
 func (c *client) touchEndGateway(x, y, z int32) {
-	// Spectators have no physics, so no entityInside runs for them.
-	// vanilla: Player.tick noPhysics
 	if c.player.GameMode() == protocol.GameModeSpectator {
 		return
 	}
 	c.enteredBlockAdvancements(x, y, z)
-	// A rider is not a body that can use a portal.
-	// vanilla: Entity.canUsePortal
 	if c.ridingBoat() || c.ridingMinecart() || c.ridingCushion() {
 		return
 	}
@@ -104,9 +85,6 @@ func (c *client) touchEndGateway(x, y, z int32) {
 	s.gatewayWG.Go(func() { c.travelByEndGateway(w, x, y, z) })
 }
 
-// travelByEndGateway moves the player to the gateway's exit, keeping
-// velocity and facing; the exit search reads possibly unloaded columns, so it
-// runs off the tick. vanilla: EndGatewayBlock.getPortalDestination
 func (c *client) travelByEndGateway(w *world.World, x, y, z int32) {
 	if c.theWorld() != w || c.player.Vitals().Dead {
 		return
@@ -118,8 +96,6 @@ func (c *client) travelByEndGateway(w *world.World, x, y, z int32) {
 	c.teleportToGatewayExit(px, py, pz)
 }
 
-// teleportToGatewayExit moves the player to a gateway exit, keeping facing.
-// The look is sent as zero deltas; Pos holds it for the stored position.
 func (c *client) teleportToGatewayExit(px, py, pz float64) {
 	cur := c.player.Position()
 	c.teleport(command.Move{
@@ -129,10 +105,7 @@ func (c *client) teleportToGatewayExit(px, py, pz float64) {
 	})
 }
 
-// gatewayTouch is a non-player body found inside an end gateway cell, left
-// to run once the tick's locks are released. mu guards portal, the body's
-// portal state, whose cooldown restarts at cooldown ticks; move puts the body
-// at the landing.
+// Apply gateway touches after releasing the tick's locks.
 type gatewayTouch struct {
 	w        *world.World
 	x, y, z  int32
@@ -142,24 +115,17 @@ type gatewayTouch struct {
 	move     func(to player.Position)
 }
 
-// gatewayTouchAt notes a body inside the end gateway at its cell. Callers test
-// the cell first, so the touch's closure is only built for a body in one.
 func gatewayTouchAt(out *[]gatewayTouch, w *world.World, x, y, z float64, g gatewayTouch) {
 	g.w, g.x, g.y, g.z = w, rules.BlockOf(x), rules.BlockOf(y), rules.BlockOf(z)
 	*out = append(*out, g)
 }
 
-// touchGateways runs each body's touch in order.
 func (s *Server) touchGateways(touches []gatewayTouch) {
 	for _, g := range touches {
 		s.touchGateway(g)
 	}
 }
 
-// touchGateway starts the gateway's cooldown for a body inside it and, if
-// the body is off portal cooldown, moves it to the exit. A body in the
-// cooldown has the cooldown restarted instead.
-// vanilla: EndGatewayBlock.entityInside, Entity.setAsInsidePortal
 func (s *Server) touchGateway(g gatewayTouch) {
 	if !s.triggerEndGateway(g.w, g.x, g.y, g.z) {
 		return
@@ -173,8 +139,6 @@ func (s *Server) touchGateway(g gatewayTouch) {
 	}
 	s.gatewayWG.Go(func() {
 		if px, py, pz, ok := s.gatewayDestination(g.w, g.x, g.y, g.z); ok {
-			// The landing search can outlast a short cooldown; it counts
-			// from the move. vanilla: Entity.handlePortal
 			g.mu.Lock()
 			g.portal.Cooldown = g.cooldown
 			g.mu.Unlock()
@@ -183,8 +147,6 @@ func (s *Server) touchGateway(g gatewayTouch) {
 	})
 }
 
-// gatewayLanding is rules.EndGatewayLanding with the columns it reads held
-// loaded; the search may generate, so it runs off the tick.
 func gatewayLanding(w *world.World, ex, ey, ez int32, exact bool) (px, py, pz float64) {
 	var held []world.ChunkPos
 	for cx := world.ChunkOf(float64(ex - rules.EndGatewayReach)); cx <= world.ChunkOf(float64(ex+rules.EndGatewayReach)); cx++ {
@@ -201,22 +163,16 @@ func gatewayLanding(w *world.World, ex, ey, ez int32, exact bool) (px, py, pz fl
 	return px, py, pz
 }
 
-// The gateway movers set only the position, so a body keeps its velocity and
-// look. vanilla: EndGatewayBlock.getPortalDestination, Relative.DELTA, ROTATION
-
-// gatewayMoveItem puts an item at a gateway's landing, its box's middle there.
 func (s *Server) gatewayMoveItem(it *itemEntity, to player.Position) {
 	itemTracker.teleport(s, it, func() {
 		it.item.SetPos(to.X, to.Y+entity.ItemHalfSize, to.Z)
 	})
 }
 
-// gatewayMoveOrb puts an orb at a gateway's landing.
 func (s *Server) gatewayMoveOrb(it *orbEntity, to player.Position) {
 	orbTracker.teleport(s, it, func() { it.orb.SetPos(to.X, to.Y, to.Z) })
 }
 
-// gatewayMoveTNT puts a primed TNT at a gateway's landing.
 func (s *Server) gatewayMoveTNT(it *tntEntity, to player.Position) {
 	tntTracker.teleport(s, it, func() {
 		it.tnt.SetPos(to.X, to.Y, to.Z)
@@ -224,12 +180,10 @@ func (s *Server) gatewayMoveTNT(it *tntEntity, to player.Position) {
 	})
 }
 
-// gatewayMoveFalling puts a falling block at a gateway's landing.
 func (s *Server) gatewayMoveFalling(it *fallingEntity, to player.Position) {
 	fallingTracker.teleport(s, it, func() { it.fb.SetPos(to.X, to.Y, to.Z) })
 }
 
-// gatewayMoveMob puts a mob at a gateway's landing.
 func (s *Server) gatewayMoveMob(ent *mobEntity, to player.Position) {
 	s.mobsMu.Lock()
 	ent.mob.SetPos(to.X, to.Y, to.Z)
@@ -240,9 +194,6 @@ func (s *Server) gatewayMoveMob(ent *mobEntity, to player.Position) {
 	s.mobsMu.Unlock()
 }
 
-// gatewayMoveThrown puts a thrown body at a gateway's landing: a pearl stops
-// with its look zeroed, any other body keeps its velocity and look.
-// vanilla: EndGatewayBlock.getPortalDestination
 func (s *Server) gatewayMoveThrown(it *thrownEntity, to player.Position) {
 	t := it.throwable
 	thrownTracker.teleport(s, it, func() {
@@ -256,7 +207,6 @@ func (s *Server) gatewayMoveThrown(it *thrownEntity, to player.Position) {
 	})
 }
 
-// gatewayMoveArrow puts an arrow at a gateway's landing, its velocity kept.
 func (s *Server) gatewayMoveArrow(it *arrowEntity, to player.Position) {
 	arrowTracker.teleport(s, it, func() {
 		if !it.arrow.Dead {
@@ -265,7 +215,6 @@ func (s *Server) gatewayMoveArrow(it *arrowEntity, to player.Position) {
 	})
 }
 
-// gatewayMoveFirework puts a rocket at the landing with its flight intact.
 func (s *Server) gatewayMoveFirework(it *fireworkEntity, to player.Position) {
 	fireworkTracker.teleport(s, it, func() {
 		if !it.rocket.Dead {
@@ -274,7 +223,6 @@ func (s *Server) gatewayMoveFirework(it *fireworkEntity, to player.Position) {
 	})
 }
 
-// gatewayMoveArmorStand puts a stand at the landing without stopping its fall.
 func (s *Server) gatewayMoveArmorStand(ent *armorStandEntity, to player.Position) {
 	s.armorStandsMu.Lock()
 	if !ent.stand.Dead {
@@ -285,9 +233,6 @@ func (s *Server) gatewayMoveArmorStand(ent *armorStandEntity, to player.Position
 	s.armorStandsMu.Unlock()
 }
 
-// gatewayVehicleMove is the passenger phase of a same-dimension teleport.
-// delta preserves each passenger's offset, motion and look.
-// vanilla: Entity.calculatePassengerTransition, teleportSameDimension
 // The caller releases the vehicle lock before apply takes any other lock.
 type gatewayVehicleMove struct {
 	w            *world.World
@@ -301,7 +246,6 @@ type gatewayVehicleMove struct {
 }
 
 func (g gatewayVehicleMove) apply(s *Server) {
-	// Off the tick: touchGateway runs this in its own goroutine.
 	lockedDo(&s.mobsMu, func() {
 		for _, ent := range g.mobs {
 			aboard := ent.vehicle != nil && ent.vehicle.boat.ID == g.id || ent.cart != nil && ent.cart.cart.ID == g.id
@@ -343,8 +287,6 @@ func (g gatewayVehicleMove) apply(s *Server) {
 	}
 }
 
-// gatewayVehiclePacket sends the transition to the controller and an absolute
-// snapshot to the other riders. vanilla: Entity.sendTeleportTransitionToRidingPlayers
 func gatewayVehiclePacket(id int32, p bodyPose, relative bool) []byte {
 	var flags int32
 	if relative {
@@ -367,7 +309,6 @@ func gatewayVehiclePacket(id int32, p bodyPose, relative bool) []byte {
 	return b.Bytes()
 }
 
-// gatewayMoveBoat carries a hull and all its passengers to the landing.
 func (s *Server) gatewayMoveBoat(it *boatEntity, to player.Position) {
 	g := gatewayVehicleMove{id: it.boat.ID}
 	boatTracker.teleport(s, it, func() {
@@ -396,7 +337,6 @@ func (s *Server) gatewayMoveBoat(it *boatEntity, to player.Position) {
 	g.apply(s)
 }
 
-// gatewayMoveMinecart carries a cart and its riders to the landing.
 func (s *Server) gatewayMoveMinecart(it *minecartEntity, to player.Position) {
 	g := gatewayVehicleMove{id: it.cart.ID}
 	minecartTracker.teleport(s, it, func() {
@@ -414,20 +354,12 @@ func (s *Server) gatewayMoveMinecart(it *minecartEntity, to player.Position) {
 	g.apply(s)
 }
 
-// tickEndGateways ages every ticking gateway of w and sends the beam of one
-// that is idle at a multiple of the beam interval.
-// vanilla: TheEndGatewayBlockEntity.portalTick
 func (s *Server) tickEndGateways(w *world.World, ticks func(world.ChunkPos) bool) {
 	for _, pos := range w.TickEndGatewaysIn(rules.EndGatewayBeamInterval, ticks) {
 		s.triggerEndGateway(w, pos[0], pos[1], pos[2])
 	}
 }
 
-// gatewayDestination is where the gateway at (x, y, z) sends a body: the
-// bottom centre of its exit, or the landing beside an inexact one. A gateway
-// in the End without an exit builds one first. It may generate chunks, so it
-// runs off the tick.
-// vanilla: TheEndGatewayBlockEntity.getPortalPosition
 func (s *Server) gatewayDestination(w *world.World, x, y, z int32) (px, py, pz float64, ok bool) {
 	tag, _ := w.BlockEntityTag(x, y, z)
 	ex, ey, ez, exact, found := rules.EndGatewayExit(tag)
@@ -456,12 +388,6 @@ func (s *Server) gatewayDestination(w *world.World, x, y, z int32) (px, py, pz f
 	return px, py, pz, true
 }
 
-// createGatewayExit finds or builds the exit of the End gateway at (x, y, z):
-// the tallest block in a chunk about 1024 blocks out along its direction (an
-// island grown there if the chunk has no end stone to stand on), ten above
-// which a return gateway is placed that leads back. The chunks it reads are
-// held loaded meanwhile.
-// vanilla: TheEndGatewayBlockEntity.findOrCreateValidTeleportPos, spawnGatewayPortal
 func (s *Server) createGatewayExit(w *world.World, x, y, z int32) (ex, ey, ez int32) {
 	var held []world.ChunkPos
 	defer func() {
@@ -494,7 +420,6 @@ func (s *Server) createGatewayExit(w *world.World, x, y, z int32) (ex, ey, ez in
 	sx, sy, sz, found := rules.EndGatewayValidSpawn(w, cx, cz, chunkTop)
 	if !found {
 		sx, sy, sz = int32(math.Floor(tx+0.5)), 75, int32(math.Floor(tz+0.5))
-		// The island reaches at most a few blocks past its origin.
 		for dx := int32(-1); dx <= 1; dx++ {
 			for dz := int32(-1); dz <= 1; dz++ {
 				hold((sx>>4)+dx, (sz>>4)+dz)
@@ -502,7 +427,6 @@ func (s *Server) createGatewayExit(w *world.World, x, y, z int32) (ex, ey, ez in
 		}
 		s.writeBatch(w, world.EndIslandChanges(sx, sy, sz))
 	}
-	// The tallest search reads 16 columns around the spot.
 	for dx := int32(-1); dx <= 1; dx++ {
 		for dz := int32(-1); dz <= 1; dz++ {
 			hold((sx>>4)+dx, (sz>>4)+dz)
@@ -510,7 +434,6 @@ func (s *Server) createGatewayExit(w *world.World, x, y, z int32) (ex, ey, ez in
 	}
 	ex, ey, ez = rules.EndGatewayTallest(w, sx, sy, sz, 16, true, minY, maxY)
 	ey += 10
-	// The return gateway leads back to this one; its exit is inexact.
 	for dx := int32(-1); dx <= 1; dx++ {
 		for dz := int32(-1); dz <= 1; dz++ {
 			hold(((ex)>>4)+dx, ((ez)>>4)+dz)

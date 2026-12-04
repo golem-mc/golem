@@ -32,39 +32,61 @@ func mannequinTravelPosition(t *testing.T, tag nbt.Compound) [3]float64 {
 func TestAMannequinFallsAndTellsItsWatcher(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "Falling")
-	c.ChatCommand("summon mannequin 3.5 69 3.5")
-	id := awaitMannequin(t, c, srv).id
-	checkMannequinLanding(t, c, srv, id)
-}
-
-func checkMannequinLanding(t *testing.T, c *servertest.Client, srv *server.Server, id int32) {
-	t.Helper()
-	var moved, damaged, fallSound bool
-	c.ReadTicks(srv, 40, func(packet int32, data []byte) bool {
-		r := protocol.NewReader(data)
-		if packet == protocol.IDPlayTeleportEntity {
-			if sync := servertest.ParseEntityPositionSync(data); sync.ID == id {
-				moved = moved || sync.Y == 64
+	powderTop := 64 + float64(float32(0.9))
+	for _, tc := range []struct {
+		name       string
+		summon     string
+		landY      float64
+		health     float32
+		damaged    bool
+		fallSounds int
+		bigFalls   int
+	}{
+		{"stone", "summon mannequin 3.5 69 3.5", 64, 18, true, 1, 0},
+		{"silent in powder snow", "summon mannequin 3.5 70 3.5 {Silent:1b}", powderTop, 20, false, 0, 0},
+		{"powder snow", "summon mannequin 3.5 70 3.5", powderTop, 20, false, 1, 0},
+	} {
+		c.Run(t, tc.name, func(t *testing.T) {
+			if tc.landY == powderTop {
+				srv.RunRconLine("setblock 3 64 3 powder_snow")
 			}
-		}
-		if packet == protocol.IDPlayDamageEvent && r.ReadVarInt() == id {
-			damaged = true
-		}
-		if packet == protocol.IDPlaySoundEffect {
-			sound, _, _, _, _, _, _ := servertest.ReadAmbient(t, data)
-			fallSound = fallSound || sound == "minecraft:entity.generic.small_fall"
-		}
-		return moved && damaged && fallSound
-	})
-	tag := mannequinTravelData(t, c, srv)
-	if pos := mannequinTravelPosition(t, tag); pos != [3]float64{3.5, 64, 3.5} {
-		t.Errorf("landed position = %v, want [3.5 64 3.5]", pos)
-	}
-	if health, _ := nbt.FloatField(tag, "Health"); health != 18 {
-		t.Errorf("health = %v, want 18 after a five-block fall", health)
-	}
-	if !moved || !damaged || !fallSound || !nbt.BoolField(tag, "OnGround") {
-		t.Errorf("watcher saw landing=%v damage=%v fall sound=%v, OnGround=%v", moved, damaged, fallSound, nbt.BoolField(tag, "OnGround"))
+			c.ChatCommand(tc.summon)
+			id := awaitMannequin(t, c, srv).id
+			var moved, damaged bool
+			var small, big int
+			see := func(packet int32, data []byte) bool {
+				switch packet {
+				case protocol.IDPlayTeleportEntity:
+					if sync := servertest.ParseEntityPositionSync(data); sync.ID == id {
+						moved = moved || sync.X == 3.5 && sync.Y == tc.landY && sync.Z == 3.5 && sync.OnGround
+					}
+				case protocol.IDPlayDamageEvent:
+					damaged = damaged || protocol.NewReader(data).ReadVarInt() == id
+				case protocol.IDPlaySoundEffect:
+					sound, _, _, _, _, _, _ := servertest.ReadAmbient(t, data)
+					switch sound {
+					case "minecraft:entity.generic.small_fall":
+						small++
+					case "minecraft:entity.generic.big_fall":
+						big++
+					}
+				}
+				return moved
+			}
+			c.ReadTicks(srv, 40, see)
+			c.ReadTicks(srv, 0, func(packet int32, data []byte) bool {
+				see(packet, data)
+				return false
+			})
+			if !moved || damaged != tc.damaged || small != tc.fallSounds || big != tc.bigFalls {
+				t.Errorf("watcher saw landing at y %v=%v damage=%v small=%d big=%d; want damage=%v small=%d big=%d",
+					tc.landY, moved, damaged, small, big, tc.damaged, tc.fallSounds, tc.bigFalls)
+			}
+			if health, _ := nbt.FloatField(mannequinTravelData(t, c, srv), "Health"); health != tc.health {
+				t.Errorf("health = %v, want %v", health, tc.health)
+			}
+			srv.RunRconLine("kill @e[type=mannequin]")
+		})
 	}
 }
 

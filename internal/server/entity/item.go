@@ -6,6 +6,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
 )
@@ -135,7 +136,8 @@ type Item struct {
 	fallDistance float64
 	// LandedFall is the fall a landing this tick ended, 0 when none; the
 	// server posts the hit-ground game event for it and clears it.
-	LandedFall float64
+	LandedFall     float64
+	CrossedSection bool
 	// vanilla: Entity.isNoGravity
 	NoGravity bool
 	// Invulnerable is the permanent Invulnerable save flag.
@@ -401,12 +403,9 @@ func (it *Item) RideTick(w World, near func(*Item) []*Item) []ItemEvent {
 }
 
 func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
-	if it.Dead {
-		return nil
-	}
-	// vanilla: Entity.checkBelowWorld
-	if it.Y < float64(w.MinY())-64 {
+	if it.Dead || it.Y < float64(w.MinY())-64 {
 		it.Dead = true
+		it.CrossedSection = false
 		return nil
 	}
 	var events []ItemEvent
@@ -424,8 +423,6 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 	it.wasInWater = inWater
 	oldVX, oldVY, oldVZ := it.VX, it.VY, it.VZ
 
-	// xo/yo/zo, the feet position before the move, for the merge schedule's
-	// crossed-a-block check.
 	oldX, oldY, oldZ := it.X, it.Y-halfSize, it.Z
 
 	// Fire ticks run down by one, biting one damage every 20th tick unless
@@ -470,10 +467,6 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 		it.moveTowardsClosestSpace(w)
 	}
 
-	// Move and drag: a grounded item with its drift spent moves only every
-	// fourth tick (by entity id), the rest costing only age. Air drag takes
-	// its share of every axis when it moves, ground friction of the
-	// horizontals.
 	if !it.OnGround || it.VX*it.VX+it.VZ*it.VZ > restThreshold || (it.tickCount+int(it.ID))%4 == 0 {
 		fx, fy, fz, ax, az := it.X, it.Y, it.Z, it.VX, it.VZ
 		if stuck {
@@ -493,7 +486,7 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 		}
 		g := airDragFloat
 		if it.OnGround {
-			g *= itemFrictionBelow(w, it.X, it.Y-halfSize, it.Z, it.support)
+			g = float64(float32(airDragFloat) * float32(itemFrictionBelow(w, it.X, it.Y-halfSize, it.Z, it.support)))
 		}
 		it.VX *= g
 		it.VY *= airDragFloat
@@ -505,7 +498,13 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 		it.insideEffects(w, &events)
 	}
 
-	if it.tickCount%mergeScanPeriod(it.crossedABlockThisTick(oldX, oldY, oldZ)) == 0 {
+	x0, y0, z0 := math.Floor(oldX), math.Floor(oldY), math.Floor(oldZ)
+	x1, y1, z1 := math.Floor(it.X), math.Floor(it.Y-halfSize), math.Floor(it.Z)
+	crossedBlock := x0 != x1 || y0 != y1 || z0 != z1
+	it.CrossedSection = crossedBlock &&
+		world.PackSectionPos(int32(x0)>>4, int32(y0)>>4, int32(z0)>>4) !=
+			world.PackSectionPos(int32(x1)>>4, int32(y1)>>4, int32(z1)>>4)
+	if it.tickCount%mergeScanPeriod(crossedBlock) == 0 {
 		it.mergeWithNeighbours(near)
 	}
 
@@ -661,10 +660,7 @@ func (it *Item) move(w World) {
 	} else {
 		it.support, it.noBlocks = rules.Support{}, false
 	}
-	f, useHere := blockSpeedFactorAtFeet(w, it.X, feetY, it.Z)
-	if !useHere {
-		f = rules.BlockSpeedFactor(rules.BelowState(w, feetY, it.X, it.Z, it.support, supState))
-	}
+	f := blockSpeedFactorSupported(w, it.X, feetY, it.Z, it.support, supState)
 	it.VX *= f
 	it.VZ *= f
 	it.LandedFall = bankFall(&it.fallDistance, startY, it.Y, it.OnGround)
@@ -794,14 +790,6 @@ func mergeScanPeriod(moved bool) int {
 		return 2
 	}
 	return 40
-}
-
-// crossedABlockThisTick compares the floored positions before and after the
-// move on all three axes, as the vanilla tick does; Y uses the feet.
-func (it *Item) crossedABlockThisTick(oldX, oldY, oldZ float64) bool {
-	return math.Floor(oldX) != math.Floor(it.X) ||
-		math.Floor(oldY) != math.Floor(it.Y-halfSize) ||
-		math.Floor(oldZ) != math.Floor(it.Z)
 }
 
 // isMergable is ItemEntity.isMergable, asked of both parties: alive, not

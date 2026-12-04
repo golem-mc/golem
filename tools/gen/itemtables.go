@@ -6,7 +6,82 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/golem-mc/golem/nbt"
+	"github.com/golem-mc/golem/tools/internal/gogen"
 )
+
+var itemPrototypeComponents = []string{
+	"minecraft:block_state",
+	"minecraft:lore",
+	"minecraft:attribute_modifiers",
+	"minecraft:use_effects",
+	"minecraft:entity_data",
+	"minecraft:bucket_entity_data",
+	"minecraft:bees",
+	"minecraft:consumable",
+	"minecraft:glider",
+}
+
+func (g *tablesGen) itemPrototypeValues(items []string, components map[string]obj, ids map[string]int) error {
+	values := make(map[string]map[string]string, len(itemPrototypeComponents))
+	for _, name := range itemPrototypeComponents {
+		values[name] = map[string]string{}
+	}
+	for _, row := range g.rows["ITEMPROTOTYPE"] {
+		if len(row) != 3 {
+			return fmt.Errorf("invalid item prototype row: %v", row)
+		}
+		name, item, snbt := row[0], row[1], row[2]
+		if _, ok := components[item][name]; !ok || values[name] == nil || values[name][item] != "" {
+			return fmt.Errorf("unexpected item prototype for %s on %s", name, item)
+		}
+		if _, end, err := nbt.ParseValueTag(snbt); err != nil || end != len(snbt) {
+			return fmt.Errorf("invalid item prototype for %s on %s: %s", name, item, snbt)
+		}
+		values[name][item] = snbt
+	}
+
+	g.w.f.WriteString("var itemPrototypeDefaults = map[int32]itemPrototypeValues{\n")
+	for _, name := range itemPrototypeComponents {
+		id, ok := ids[name]
+		if !ok {
+			return fmt.Errorf("unregistered item prototype component %s", name)
+		}
+		counts := map[string]int{}
+		for _, item := range items {
+			if _, present := components[item][name]; present {
+				snbt := values[name][item]
+				if snbt == "" {
+					return fmt.Errorf("missing item prototype for %s on %s", name, item)
+				}
+				counts[snbt]++
+			}
+		}
+		common := ""
+		for _, snbt := range sortedKeys(counts) {
+			if counts[snbt] > counts[common] {
+				common = snbt
+			}
+		}
+		if common == "" {
+			continue
+		}
+		g.w.f.Printf("\t%d: {common: itemPrototypeTag(%s)", id, gogen.Quote(common))
+		if counts[common] < len(values[name]) {
+			g.w.f.WriteString(", overrides: itemPrototypeOverrides{\n")
+			for itemID, item := range items {
+				if snbt := values[name][item]; snbt != "" && snbt != common {
+					g.w.f.Printf("\t\t%d: itemPrototypeTag(%s),\n", itemID, gogen.Quote(snbt))
+				}
+			}
+			g.w.f.WriteString("\t}")
+		}
+		g.w.f.WriteString("},\n")
+	}
+	g.w.f.WriteString("}\n")
+	return nil
+}
 
 // itemTableComponents reads defaults only when the release registers the component.
 func itemTableComponents(e *env, component string) (map[string]obj, bool) {

@@ -7,16 +7,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// piglinThrow is an item a mob tossed or left during the tick.
 type piglinThrow struct {
 	w       *world.World
 	event   entity.MobEvent
 	thrower uuid.UUID
 }
 
-// throwPiglinItem drops the item: a piglin's with the default pickup delay, a
-// cat's gift with none and a dolphin's toss with a forty-tick delay.
-// vanilla: BehaviorUtils.throwItem, ItemEntity
 func (s *Server) throwPiglinItem(t piglinThrow) {
 	ev := t.event
 	delay := entity.BreakPickupDelay
@@ -34,8 +30,6 @@ func (s *Server) throwPiglinItem(t piglinThrow) {
 	}
 }
 
-// offerGoldToPiglin gives the held gold ingot to a piglin to admire before
-// bartering; creative keeps the ingot. vanilla: PiglinAi.mobInteract
 func (c *client) offerGoldToPiglin(ent *mobEntity, hand int32, held protocol.ItemStack) (bool, error) {
 	s := c.srv
 	s.mobsMu.Lock()
@@ -55,9 +49,6 @@ func (c *client) offerGoldToPiglin(ent *mobEntity, hand int32, held protocol.Ite
 	return true, nil
 }
 
-// angerNearbyPiglins tells the piglins near the player that it opened a
-// guarded container (needSight) or broke a guarded block.
-// vanilla: PiglinAi.angerNearbyPiglins
 func (c *client) angerNearbyPiglins(needSight bool) {
 	s := c.srv
 	at := c.player.Position()

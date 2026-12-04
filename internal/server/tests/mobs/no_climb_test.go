@@ -18,6 +18,9 @@ func TestHorsesDoNotClimbScaffolding(t *testing.T) {
 	srv.RunLine("forceload add 0 0")
 	srv.RunLine("fill 0 99 0 8 99 0 stone")
 	srv.RunLine("fill 0 100 0 8 101 0 scaffolding")
+	srv.RunLine("fill 0 99 4 4 99 4 stone")
+	srv.RunLine("setblock 2 100 4 scaffolding")
+	srv.RunLine("fill 3 100 4 3 102 4 stone")
 	for _, tc := range []struct {
 		mob  string
 		want float64
@@ -33,5 +36,26 @@ func TestHorsesDoNotClimbScaffolding(t *testing.T) {
 		if err != nil || math.Abs(x-(1.5+tc.want)) > 0.001 {
 			t.Errorf("%s x = %v, want %v", tc.mob, x, 1.5+tc.want)
 		}
+	}
+	srv.RunLine("kill @e[type=!player]")
+	srv.RunLine(`summon minecraft:horse 1.5 100 4.5 {NoAI:0b,PersistenceRequired:1b,Silent:1b,Motion:[1d,0d,0d],attributes:[{id:"minecraft:movement_speed",base:0d}]}`)
+	var id int32
+	for _, m := range srv.Mobs() {
+		if m.Kind == "minecraft:horse" {
+			id = m.ID
+		}
+	}
+	servertest.RunTicks(t, srv, 1)
+	vx, vy, _, ok := srv.MobVelocity(id)
+	if !ok {
+		t.Fatal("the horse at the wall is gone")
+	}
+	for _, m := range srv.Mobs() {
+		if m.ID == id && math.Floor(m.X) != 2 {
+			t.Errorf("the horse at the wall is at X %.3f, want the scaffolding cell 2", m.X)
+		}
+	}
+	if vx != 0 || math.Abs(vy-(-0.0784)) > 1e-4 {
+		t.Errorf("the horse at the wall has velocity (%.5f, %.5f), want (0, -0.07840)", vx, vy)
 	}
 }

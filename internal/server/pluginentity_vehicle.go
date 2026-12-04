@@ -14,7 +14,6 @@ type (
 	}
 )
 
-// pluginVehicleOf wraps a minecart or boat body, nil for any other.
 func pluginVehicleOf(base pluginEntity, b command.Entity) plugin.Entity {
 	snap, ok := b.(*entitySnapshot)
 	if !ok {
@@ -27,8 +26,6 @@ func pluginVehicleOf(base pluginEntity, b command.Entity) plugin.Entity {
 	return nil
 }
 
-// DamageTaken is the hurt damage the tracker tells the client as the wobble.
-// vanilla: VehicleEntity.getDamage
 func (o vehicleOps) DamageTaken() float32 {
 	b, ok := o.e.live()
 	if !ok {
@@ -51,9 +48,6 @@ func (o vehicleOps) DamageTaken() float32 {
 	return 0
 }
 
-// SetDamageTaken writes the damage under the kind's lock; the kind's tracker
-// tells the client on its next tick.
-// vanilla: VehicleEntity.setDamage
 func (o vehicleOps) SetDamageTaken(n float32) {
 	b, ok := o.e.live()
 	if !ok {
@@ -76,8 +70,6 @@ func (o vehicleOps) SetDamageTaken(n float32) {
 	}
 }
 
-// Each handle type has exactly the interfaces of its kind, with no method
-// left to a nil embedded interface.
 var (
 	_ plugin.Mob           = pluginMobEntity{}
 	_ plugin.Ageable       = pluginAgeableEntity{}

@@ -40,8 +40,6 @@ func (e pluginEntity) readMob(f func(m *entity.Mob)) bool {
 	return false
 }
 
-// saved reads the body's saved compound, the form /data shows; nil for a
-// stale handle or a kind with no save form.
 func (e pluginEntity) saved() nbt.Compound {
 	b, ok := e.live()
 	if !ok {
@@ -58,9 +56,6 @@ func (e pluginEntity) saved() nbt.Compound {
 	return tag.Entries()
 }
 
-// merge loads fields over the saved compound onto the live body as /data
-// merge does: a load resets every field its compound lacks.
-// vanilla: DataCommands.MERGE
 func (e pluginEntity) merge(fields nbt.Compound) bool {
 	b, ok := e.live()
 	if !ok {
@@ -184,8 +179,6 @@ func (e pluginEntity) EyePos() plugin.Vec3 {
 
 func clampInt16(n int) int16 { return int16(min(max(n, -1<<15), 1<<15-1)) }
 
-// SetHealth clamps to the max_health attribute as LivingEntity.setHealth does.
-// vanilla: LivingEntity.setHealth
 func (e pluginEntity) SetHealth(h float32) {
 	e.merge(nbt.Compound{"Health": nbt.Float(min(max(h, 0), e.MaxHealth()))})
 }
@@ -211,8 +204,6 @@ func (e pluginEntity) Swing(h plugin.Hand) {
 	}
 }
 
-// Damage hurts through the body's own hurt path, as /damage does.
-// vanilla: LivingEntity.hurtServer
 func (e pluginEntity) Damage(amount float32, src plugin.DamageSource) bool {
 	b, ok := e.live()
 	t, hurts := b.(command.DamageTarget)
@@ -242,7 +233,6 @@ var equipmentSlots = [...]command.ItemSlot{
 	plugin.SlotBody: command.ItemSlotBody, plugin.SlotSaddle: command.ItemSlotSaddle,
 }
 
-// pluginEquipment reads and writes a body's slots and drop chances.
 type pluginEquipment struct{ e pluginEntity }
 
 func (e pluginEntity) Equipment() plugin.Equipment { return pluginEquipment{e: e} }
@@ -262,7 +252,6 @@ func (q pluginEquipment) Set(s plugin.EquipmentSlot, item plugin.ItemStack) {
 	}
 }
 
-// Effects are read from the saved compound and written through the /effect path.
 func (e pluginEntity) Effects() []plugin.EffectInstance {
 	list, _ := nbt.Get[nbt.List](e.saved(), "active_effects")
 	var out []plugin.EffectInstance
@@ -337,7 +326,6 @@ func (e pluginEntity) ClearEffects() {
 	}
 }
 
-// pluginAttribute reads and edits one attribute under the body's lock on every call.
 type pluginAttribute struct {
 	live func() (command.Entity, bool)
 	id   registry.AttributeID
@@ -347,8 +335,6 @@ func (e pluginEntity) Attribute(id registry.AttributeID) (plugin.AttributeInstan
 	return attributeOf(e.live, id)
 }
 
-// attributeOf is the handle to one of the live body's attributes, false when
-// the body has none.
 func attributeOf(live func() (command.Entity, bool), id registry.AttributeID) (plugin.AttributeInstance, bool) {
 	b, ok := live()
 	if !ok {
@@ -418,7 +404,6 @@ func boolByte(v bool) int8 {
 	return 0
 }
 
-// setEffectCause names what the target's next effect change is.
 func setEffectCause(t any, c effect.Cause) {
 	if t, ok := t.(interface{ SetEffectCause(effect.Cause) }); ok {
 		t.SetEffectCause(c)

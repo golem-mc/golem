@@ -279,8 +279,7 @@ func clearComponentFilter(name string, op byte, value string) (ItemFilter, bool)
 
 // genericComponentFilter tests any component the stack serialises: presence
 // for a bare name or a '~' on a component without a predicate type, and the
-// codec's value for '='. A value equal to the item's default is not one the
-// stack's patch can show, so it is left unanswered.
+// codec's value for '='.
 // vanilla: ItemPredicateArgument.Context.lookupComponentType, lookupPredicateType
 func genericComponentFilter(name string, op byte, value string) (ItemFilter, bool) {
 	switch op {
@@ -310,12 +309,12 @@ func genericComponentFilter(name string, op byte, value string) (ItemFilter, boo
 		if !applyComponent(&built, built.ItemID, name, value) {
 			return nil, false
 		}
-		want := registry.StackComponents(built)[name]
+		want := registry.StackComponentOrDefault(built, name)
 		if want == nil {
 			return nil, false
 		}
 		return func(stack protocol.ItemStack) bool {
-			have := registry.StackComponents(stack)[name]
+			have := registry.StackComponentOrDefault(stack, name)
 			return have != nil && nbt.Equal(have, want)
 		}, true
 	}

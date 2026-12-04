@@ -52,8 +52,7 @@ func (b pluginBlockEntity) write(change func(*world.BlockEntity)) bool {
 func (b pluginBlockEntity) mutate(change func(*world.BlockEntity)) bool {
 	changed := false
 	b.entity.UseLive(func(e *world.BlockEntity) {
-		// The dirty generation and comparator wake must accompany the mutation
-		// under the entity lock, as for a container write.
+		// Mark the entity dirty and wake comparators under the same lock as the mutation.
 		if b.world.dim.w.TouchEntity(e) {
 			change(e)
 			changed = true
@@ -142,7 +141,6 @@ func (b pluginSpawner) EntityType() registry.EntityType {
 	return pluginBlockEntityRead(b.pluginBlockEntity, func(e *world.BlockEntity) registry.EntityType {
 		id, ok := registry.EntityTypeByName(e.SpawnEntityID())
 		if !ok {
-			// vanilla: SpawnData.<init>, BaseSpawner.getOrCreateDisplayEntity
 			return -1
 		}
 		return id
@@ -153,7 +151,6 @@ func (b pluginSpawner) SetEntityType(kind registry.EntityType) {
 		return
 	}
 	b.write(func(e *world.BlockEntity) {
-		// vanilla: BaseSpawner.getOrCreateNextSpawnData
 		if e.SpawnData == nil {
 			e.RollSpawnPotential(b.world.srv.levelRng.Intn)
 		}
@@ -210,7 +207,6 @@ func (b pluginBeacon) Effects() (primary, secondary plugin.Effect) {
 	return effects[0], effects[1]
 }
 func (b pluginBeacon) SetEffects(primary, secondary plugin.Effect) {
-	// vanilla: BeaconBlockEntity.filterEffect
 	if !registry.BeaconOffersEffect(int32(primary)) {
 		primary = -1
 	}
@@ -221,7 +217,6 @@ func (b pluginBeacon) SetEffects(primary, secondary plugin.Effect) {
 		return
 	}
 	// Block entity update tags do not carry the menu's separate data slots.
-	// vanilla: AbstractContainerMenu.broadcastChanges, BeaconMenu
 	s := b.world.srv
 	s.containerViewers(b.world.dim.w, b.entity.X, b.entity.Y, b.entity.Z, nil, func(c *client) {
 		window := c.openContainerWindow()

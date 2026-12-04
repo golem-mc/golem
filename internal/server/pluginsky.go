@@ -6,20 +6,16 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// playerSky is the time and weather one player sees instead of the world's.
-// A nil field follows the world.
 type playerSky struct {
 	time    *playerTime
 	weather *playerWeather
 }
 
-// playerTime is a fixed clock reading, or an offset from the world's.
 type playerTime struct {
 	ticks    int64
 	relative bool
 }
 
-// playerWeather is the rain level a player sees; thunder follows it.
 type playerWeather struct{ raining bool }
 
 func (c *client) updateSky(change func(*playerSky)) {
@@ -35,9 +31,6 @@ func (c *client) updateSky(change func(*playerSky)) {
 	c.sky.Store(&s)
 }
 
-// skyFilter rewrites an Update Time packet to carry the player's own time and
-// drops the game events that would change the player's weather; ok is false
-// for a packet to drop. vanilla: Update Time, Game Event
 func (c *client) skyFilter(id int32, data []byte) ([]byte, bool) {
 	s := c.sky.Load()
 	if s == nil {
@@ -56,8 +49,6 @@ func (c *client) skyFilter(id int32, data []byte) ([]byte, bool) {
 	return data, true
 }
 
-// playerTimePayload is an Update Time packet whose overworld clock reads the
-// player's time: held still when fixed, running with the world's when relative.
 func (c *client) playerTimePayload(t playerTime) []byte {
 	age, views := c.srv.world.ClockViews(world.OverworldClock)
 	var b protocol.Buffer
@@ -77,8 +68,6 @@ func (c *client) playerTimePayload(t playerTime) []byte {
 	return b.Bytes()
 }
 
-// PlayerTime is the player's time, the overworld clock's total, and whether it
-// is fixed.
 func (p pluginPlayer) PlayerTime() (ticks int64, fixed, overridden bool) {
 	if !p.IsValid() {
 		return 0, false, false
@@ -93,8 +82,6 @@ func (p pluginPlayer) PlayerTime() (ticks int64, fixed, overridden bool) {
 	return views[0].Total, false, false
 }
 
-// SetPlayerTime shows the player a clock at ticks, held still, or ahead of
-// the world's by ticks when relative. Bukkit: setPlayerTime
 func (p pluginPlayer) SetPlayerTime(ticks int64, relative bool) {
 	if p.IsValid() {
 		p.c.updateSky(func(s *playerSky) { s.time = &playerTime{ticks: ticks, relative: relative} })
@@ -102,7 +89,6 @@ func (p pluginPlayer) SetPlayerTime(ticks int64, relative bool) {
 	}
 }
 
-// ResetPlayerTime shows the world's time again. Bukkit: resetPlayerTime
 func (p pluginPlayer) ResetPlayerTime() {
 	if p.IsValid() {
 		p.c.updateSky(func(s *playerSky) { s.time = nil })
@@ -112,8 +98,6 @@ func (p pluginPlayer) ResetPlayerTime() {
 	}
 }
 
-// PlayerWeather answers the weather the player is shown, when it is not the
-// world's.
 func (p pluginPlayer) PlayerWeather() (raining, overridden bool) {
 	if !p.IsValid() {
 		return false, false
@@ -124,8 +108,6 @@ func (p pluginPlayer) PlayerWeather() (raining, overridden bool) {
 	return false, false
 }
 
-// SetPlayerWeather shows the player rain or a clear sky whatever the world
-// does. Bukkit: setPlayerWeather
 func (p pluginPlayer) SetPlayerWeather(raining bool) {
 	if !p.IsValid() {
 		return
@@ -143,7 +125,6 @@ func (p pluginPlayer) SetPlayerWeather(raining bool) {
 	}
 }
 
-// ResetPlayerWeather shows the world's weather again. Bukkit: resetPlayerWeather
 func (p pluginPlayer) ResetPlayerWeather() {
 	if !p.IsValid() {
 		return
@@ -167,5 +148,4 @@ func (c *client) sendSkyTime() {
 	c.writeSky(protocol.IDPlayUpdateTime, c.playerTimePayload(*c.sky.Load().time))
 }
 
-// writeSky queues a packet that bypasses the sky filter.
 func (c *client) writeSky(id int32, data []byte) { c.sendUnfiltered(id, data) }

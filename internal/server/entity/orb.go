@@ -124,16 +124,17 @@ type Orb struct {
 	Count      int
 	Age        int
 	OnGround   bool
+	support    rules.Support
+	noBlocks   bool
 	// fallDistance is the fall banked since the orb last stood on the ground.
 	fallDistance float64
 	// LandedFall is the fall a landing this tick ended, 0 when none.
 	LandedFall float64
 	// stuck is the multiplier the last block effects left for the next
 	// move.
-	stuck     stuckFactor
-	noSupport bool
-	Health    int
-	Dead      bool
+	stuck  stuckFactor
+	Health int
+	Dead   bool
 	// Invulnerable is Entity.invulnerable: ExperienceOrb.hurtServer returns
 	// early on isInvulnerableToBase.
 	Invulnerable bool
@@ -361,19 +362,21 @@ func (o *Orb) stepTick(w World, players []OrbPlayer, near func(*Orb) []*Orb, rid
 		o.syncNeeded = true
 	}
 
+	// The move records OnGround, which the drag below and the save read.
 	beforeY := o.VY
 	fx, fy, fz, ax, az := o.X, o.Y, o.Z, o.VX, o.VZ
-	sup, supState := o.move(w)
+	o.OnGround = o.move(w)
 
-	o.insideEffects(w, bodyMove{fx, fy, fz, o.X, o.Y, o.Z, ax, az, true}, sup, &events)
+	// The effects of the blocks the move carried the orb through.
+	o.insideEffects(w, bodyMove{fx, fy, fz, o.X, o.Y, o.Z, ax, az, true}, &events)
 
-	drag := orbAirDrag
+	drag := float32(orbAirDrag)
 	if o.OnGround {
-		drag *= float64(float32(rules.BlockFriction(rules.BelowState(w, o.Y, o.X, o.Z, sup, supState))))
+		drag *= float32(itemFrictionBelow(w, o.X, o.Y, o.Z, o.support))
 	}
-	o.VX *= drag
-	o.VY *= drag
-	o.VZ *= drag
+	o.VX *= float64(drag)
+	o.VY *= float64(drag)
+	o.VZ *= float64(drag)
 
 	// Bounce: a landing still falling returns with 0.4 of its speed. Under
 	// noPhysics the fall is measured against zero, so any downward speed
@@ -439,9 +442,13 @@ func (o *Orb) colliding(w World) bool {
 	return overlapsSolid(w, noCtx, o.orbBox())
 }
 
-func (o *Orb) insideEffects(w World, move bodyMove, sup rules.Support, events *[]OrbEvent) {
+// insideEffects is the orb's applyEffectsFromBlocks over the cells the move
+// swept: water extinguishes, lava and fire ignite and hurt; each cell asked
+// once; sounds as events.
+func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
+	// vanilla: Entity.applyEffectsFromBlocks's stepOn
 	if o.OnGround {
-		x, y, z, state := rules.OnPosSupport(w, o.X, o.Y, o.Z, sup)
+		x, y, z, state := rules.OnPosSupport(w, o.X, o.Y, o.Z, o.support)
 		slimeStepOn(state, o.VY, &o.VX, &o.VZ)
 		if rules.IsRedstoneOre(state) && !registry.StateLit(state) {
 			*events = append(*events, OrbEvent{Kind: OrbSteppedOnRedstoneOre, X: x, Y: y, Z: z})
@@ -637,33 +644,33 @@ func (o *Orb) updateFluids(w World) (inWater, inLava bool) {
 	return inWater, inLava
 }
 
-func (o *Orb) move(w World) (rules.Support, uint16) {
+func (o *Orb) move(w World) bool {
 	o.OnGround = false
-	startX, startZ := o.X, o.Z
-	ctx, startY := fallCtx(o.fallDistance), o.Y
-	// vanilla: Entity.move spends the stuck multiplier and the velocity.
+	x, y, z := o.X, o.Y, o.Z
+	ctx := fallCtx(o.fallDistance)
 	dx, dy, dz, held := o.stuck.scale(o.VX, o.VY, o.VZ)
 	if held {
 		o.VX, o.VY, o.VZ = 0, 0, 0
 	}
 	if dy < 0 {
 		landY, blocked := clipFall(w, ctx, o.X, o.Z, orbHalfSize, o.Y, dy)
-		o.Y = landY
+		y = landY
 		if blocked {
 			o.VY = 0
 			o.OnGround = true
 		}
 	} else if dy > 0 {
 		topY, blocked := clipRise(w, ctx, o.X, o.Z, orbHalfSize, o.Y+orbHeight, dy)
-		o.Y = topY - orbHeight
+		y = topY - orbHeight
 		if blocked {
 			o.VY = 0
 		}
 	}
 	if dx != 0 || dz != 0 {
-		box, _, blockedX, blockedZ := collideHorizontal(w, ctx, o.orbBox(), dx, dz)
-		cx, cz := box.centerXZ()
-		o.SetPos(cx, o.Y, cz)
+		box := o.orbBox()
+		box.minY, box.maxY = y, y+orbHeight
+		box, _, blockedX, blockedZ := collideHorizontal(w, ctx, box, dx, dz)
+		x, z = box.centerXZ()
 		if blockedX {
 			o.VX = 0
 		}
@@ -671,20 +678,29 @@ func (o *Orb) move(w World) (rules.Support, uint16) {
 			o.VZ = 0
 		}
 	}
-	var sup rules.Support
+	startY := o.Y
+	movedX, movedZ := x-o.X, z-o.Z
+	const moveThresholdSqr = 1e-7
+	movedSqr := sq(movedX) + sq(y-startY) + sq(movedZ)
+	if movedSqr > moveThresholdSqr || sq(dx)+sq(dy)+sq(dz)-movedSqr < moveThresholdSqr {
+		if movedX != 0 || movedZ != 0 {
+			o.SetPos(x, y, z)
+		} else {
+			o.Y = y
+		}
+	}
 	var supState uint16
 	if o.OnGround {
-		sup, supState = rules.SupportMoved(w, o.X, o.Y, o.Z, orbHalfSize, o.X-startX, o.Z-startZ, o.noSupport)
+		o.support, supState = rules.SupportMoved(w, o.X, o.Y, o.Z, orbHalfSize, movedX, movedZ, o.noBlocks)
+		o.noBlocks = !o.support.Found
+	} else {
+		o.support, o.noBlocks = rules.Support{}, false
 	}
-	o.noSupport = o.OnGround && !sup.Found
-	f, here := blockSpeedFactorAtFeet(w, o.X, o.Y, o.Z)
-	if !here {
-		f = rules.BlockSpeedFactor(rules.BelowState(w, o.Y, o.X, o.Z, sup, supState))
-	}
+	f := blockSpeedFactorSupported(w, o.X, o.Y, o.Z, o.support, supState)
 	o.VX *= f
 	o.VZ *= f
-	o.LandedFall = bankFall(&o.fallDistance, startY, o.Y, o.OnGround)
-	return sup, supState
+	o.LandedFall = bankFall(&o.fallDistance, startY, y, o.OnGround)
+	return o.OnGround
 }
 
 // WithinPickupRangeOf is the per-tick pickup check: the player's reach box

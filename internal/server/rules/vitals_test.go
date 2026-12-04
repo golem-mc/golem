@@ -439,4 +439,11 @@ func TestLandingScalesTheFall(t *testing.T) {
 			t.Errorf("a ten-block fall onto %s hurt for %v, want %v", tc.name, got, tc.want)
 		}
 	}
+	v := FreshVitals(protocol.GameModeSurvival)
+	SetImpulseImpact(&v, [3]float64{0, 89, 0})
+	TrackMovement(&v, false, player.Position{Y: 100}, player.Position{Y: 90, OnGround: true},
+		false, false, Dry, false, false, false, 3.0, 1, Landing{Ground: snow, Feet: snow})
+	if v.ImpulseImpact == nil || v.ImpulseGraceTicks == 0 {
+		t.Errorf("a powder snow landing cleared the impulse impact (%v) or its grace (%d)", v.ImpulseImpact, v.ImpulseGraceTicks)
+	}
 }

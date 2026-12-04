@@ -45,6 +45,10 @@ func ChunkOf(coordinate float64) int32 {
 	return int32(math.Floor(coordinate)) >> 4
 }
 
+func PackSectionPos(x, y, z int32) int64 {
+	return int64(uint64(x&0x3FFFFF)<<42 | uint64(z&0x3FFFFF)<<20 | uint64(y&0xFFFFF))
+}
+
 // Abs32 is the absolute value of an int32, for the ring walks and the view
 // squares.
 func Abs32(v int32) int32 {
@@ -52,4 +56,8 @@ func Abs32(v int32) int32 {
 		return -v
 	}
 	return v
+}
+
+func SectionOf(x, y, z float64) int64 {
+	return PackSectionPos(ChunkOf(x), ChunkOf(y), ChunkOf(z))
 }

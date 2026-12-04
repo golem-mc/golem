@@ -150,11 +150,6 @@ func nbtJSON(tag nbt.Tag) any {
 	return nbt.Stringify(tag)
 }
 
-// patchComponent sets one component of a stack from its SNBT value, the
-// old value cleared first so that a default value clears it, or removes it;
-// replacements keep their patch position, resets to defaults forget it.
-// false is a component this server cannot carry or clear.
-// vanilla: PatchedDataComponentMap.applyPatch
 func patchComponent(stack *protocol.ItemStack, name, value string, remove bool) bool {
 	if component, kept := protocol.RemovableType(name); kept && remove {
 		if registry.ItemHasComponentDefault(stack.ItemID, name) {
@@ -190,6 +185,7 @@ func patchComponent(stack *protocol.ItemStack, name, value string, remove bool) 
 		stack.ForgetPatch(component)
 		return true
 	}
+	stack.NotePatch(component)
 	if !applyComponent(stack, stack.ItemID, name, value) {
 		return false
 	}
@@ -206,9 +202,7 @@ func patchComponent(stack *protocol.ItemStack, name, value string, remove bool) 
 	case protocol.DataComponentStoredEnchantments:
 		present = len(stack.StoredEnchantments) > 0
 	}
-	if present {
-		stack.NotePatch(component)
-	} else {
+	if !present {
 		stack.ForgetPatch(component)
 	}
 	return true

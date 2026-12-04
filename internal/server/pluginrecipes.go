@@ -13,9 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// pluginRecipeLayer is what plugins changed in the recipe list: the recipes
-// they added, in order, and the built-in or pack recipes they removed. It is
-// laid over the packs' recipes by applyPackRecipes, so a reload keeps it.
 type pluginRecipeLayer struct {
 	added   []plugin.Recipe
 	removed []string
@@ -25,9 +22,6 @@ func (h *pluginHost) Recipes() plugin.Recipes { return pluginRecipeList{h} }
 
 type pluginRecipeList struct{ h *pluginHost }
 
-// Add decodes r through the data pack recipe reader, so a plugin's recipe
-// crafts, cooks and shows in the book exactly as the same file in a pack
-// does, then gives it to every online player.
 func (l pluginRecipeList) Add(r plugin.Recipe) error {
 	s := l.h.srv
 	key := r.RecipeKey()
@@ -57,7 +51,6 @@ func (l pluginRecipeList) Add(r plugin.Recipe) error {
 	return nil
 }
 
-// Remove drops a recipe a plugin added, or hides a built-in or pack recipe.
 func (l pluginRecipeList) Remove(key plugin.Key) bool {
 	s := l.h.srv
 	name := key.String()
@@ -90,8 +83,7 @@ func (l pluginRecipeList) All() []plugin.Recipe {
 	return s.allPluginRecipes()
 }
 
-// pluginRecipeOf finds a recipe by key among the plugins' and the loaded
-// ones; the caller holds pluginRecipeMu.
+// The caller holds pluginRecipeMu.
 func (s *Server) pluginRecipeOf(key plugin.Key) (plugin.Recipe, bool) {
 	if i := slices.IndexFunc(s.pluginRecipes.added, func(r plugin.Recipe) bool { return r.RecipeKey() == key }); i >= 0 {
 		return s.pluginRecipes.added[i], true
@@ -131,7 +123,6 @@ func mustKey(name string) plugin.Key {
 	return k
 }
 
-// reapplyRecipes lays the plugins' recipes over the packs' again.
 func (s *Server) reapplyRecipes() {
 	s.pluginRecipeMu.Lock()
 	packs := s.packRecipes
@@ -139,8 +130,6 @@ func (s *Server) reapplyRecipes() {
 	s.applyPackRecipes(packs)
 }
 
-// layerPluginRecipes returns the packs' recipes with the plugins' laid over
-// them: theirs added, the ones they removed dropped.
 func (s *Server) layerPluginRecipes(packs registry.PackRecipes) registry.PackRecipes {
 	s.pluginRecipeMu.Lock()
 	defer s.pluginRecipeMu.Unlock()
@@ -172,15 +161,12 @@ func (s *Server) layerPluginRecipes(packs registry.PackRecipes) registry.PackRec
 			out.Results[r.RecipeKey().String()] = patch
 		}
 	}
-	// A plugin's crafting recipes are in every new player's book.
 	for i := first; i < len(out.Crafting); i++ {
 		out.Crafting[i].Fresh = true
 	}
 	return out
 }
 
-// sendRecipeChange tells every online player: the stonecutter's list is
-// resent and the book gains or loses the recipes.
 func (s *Server) sendRecipeChange(added, removed []string) {
 	for _, c := range s.playerClients() {
 		_ = c.sendUpdateRecipes()
@@ -193,7 +179,6 @@ func (s *Server) sendRecipeChange(added, removed []string) {
 	}
 }
 
-// registryRecipe reads a loaded recipe back as the API's value.
 func registryRecipe(name string) (plugin.Recipe, bool) {
 	key, err := plugin.ParseKey(name)
 	if err != nil {
@@ -260,7 +245,6 @@ func bookIngredient(b registry.BookIngredient) plugin.Ingredient {
 	return out
 }
 
-// recipeJSON writes r as the data pack file that defines the same recipe.
 func recipeJSON(r plugin.Recipe) ([]byte, error) {
 	var o map[string]any
 	var err error
@@ -342,8 +326,6 @@ func resultJSON(s plugin.ItemStack) (any, error) {
 	return map[string]any{"id": name, "count": st.Count}, nil
 }
 
-// resultPatch is the component patch of r's result, which the recipe JSON
-// does not carry: the components the stack holds away from its item's defaults.
 func resultPatch(r plugin.Recipe) ([]registry.ResultComponent, error) {
 	var result plugin.ItemStack
 	switch r := r.(type) {

@@ -10,19 +10,15 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vehicleCargo is a vehicle's container: slots and the pending loot table.
-// The vehicle's lock guards it; a vehicle holding nothing has no slots.
-// vanilla: ContainerEntity
+// The vehicle's lock guards cargo slots and pending loot.
 type vehicleCargo struct {
 	slots   []protocol.ItemStack
 	version uint64 // slot writes, guarded by the vehicle lock
-	// lootTable is pending until first contents read or break; lootSeed is its seed, 0
-	// for the server's loot source.
+
 	lootTable string
 	lootSeed  int64
 }
 
-// newVehicleCargo is an empty container of n slots.
 func newVehicleCargo(n int) vehicleCargo {
 	if n == 0 {
 		return vehicleCargo{}
@@ -30,9 +26,6 @@ func newVehicleCargo(n int) vehicleCargo {
 	return vehicleCargo{slots: make([]protocol.ItemStack, n)}
 }
 
-// putTag writes the container into a vehicle's compound: the pending table
-// instead of contents, else the filled slots.
-// vanilla: ContainerEntity.addChestVehicleSaveData
 func (v *vehicleCargo) putTag(tag nbt.CompoundTag) {
 	if v.lootTable != "" {
 		tag.Set("LootTable", nbt.String(v.lootTable))
@@ -44,9 +37,6 @@ func (v *vehicleCargo) putTag(tag nbt.CompoundTag) {
 	registry.PutSlottedItems(tag, v.slots, len(v.slots) > 0)
 }
 
-// readVehicleCargo reads an n-slot container from a vehicle's compound; a
-// pending table stands for the contents, so items are not read.
-// vanilla: ContainerEntity.readChestVehicleSaveData
 func readVehicleCargo(compound nbt.Compound, n int) vehicleCargo {
 	v := newVehicleCargo(n)
 	if n == 0 {
@@ -64,11 +54,6 @@ func readVehicleCargo(compound nbt.Compound, n int) vehicleCargo {
 	return v
 }
 
-// unpackVehicleLoot rolls the pending table into the empty slots and clears
-// it, returning the table it rolled ("" for none); a table without data here
-// stays pending so the tag survives a save. The roll's origin is the
-// vehicle's block at x, y, z in w.
-// vanilla: ContainerEntity.unpackChestVehicleLootTable
 func (s *Server) unpackVehicleLoot(w *world.World, x, y, z float64, v *vehicleCargo, opener lootOpener) string {
 	table := v.lootTable
 	if table == "" || v.slots == nil {

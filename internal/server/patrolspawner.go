@@ -5,8 +5,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// tickPatrolSpawner runs the overworld's custom enemy spawner.
-// vanilla: ServerChunkCache.tickChunks, PatrolSpawner.tick
 func (s *Server) tickPatrolSpawner(clients []*client) {
 	if s.spawnDisabled.Load() || !s.world.BoolRule(world.RuleSpawnMobs) ||
 		!s.world.BoolRule(world.RuleSpawnPatrols) {

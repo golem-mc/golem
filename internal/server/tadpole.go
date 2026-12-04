@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// lockAge toggles the golden dandelion age lock of a baby.
-// vanilla: AgeableMob.mobInteract, AgeableMob.setAgeLocked
 func (c *client) lockAge(ent *mobEntity, hand int32) error {
 	s := c.srv
 	s.mobsMu.Lock()
@@ -34,7 +32,6 @@ func (c *client) lockAge(ent *mobEntity, hand int32) error {
 	if locked {
 		sound = registry.SoundItemGoldenDandelionUse
 	}
-	// vanilla: Level.playSound centers the mob's BlockPos on all three axes.
 	s.broadcastSoundID(ent.w, sound, protocol.SoundCategoryPlayer, math.Floor(x)+0.5, math.Floor(y)+0.5, math.Floor(z)+0.5, 1, 1)
 	return nil
 }

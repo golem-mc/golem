@@ -8,20 +8,15 @@ import (
 	"github.com/google/uuid"
 )
 
-// bodyBounce is a boat, minecart or primed TNT that bounced off the block
-// below, noted under its lock and answered once the lock is down.
 type bodyBounce struct {
 	w         *world.World
 	source    uuid.UUID
 	x, y, z   float64
 	halfWidth float64
-	// quiet bodies (primed TNT) make no block sound.
+
 	quiet bool
 }
 
-// runBodyBounces plays the bounce sound of the block each body landed on and
-// posts its bounce game event.
-// vanilla: Entity.restituteMovementAfterCollisions, ShelfMushroomBlock.bounceOn
 func (s *Server) runBodyBounces(bounces []bodyBounce) {
 	for _, b := range bounces {
 		if !b.quiet {

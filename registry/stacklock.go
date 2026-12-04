@@ -6,16 +6,22 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// LockTag writes the shared item predicate codec used by stacks and containers.
-// Unchanged children are borrowed, as in StackTag; rebuilt records own their roots.
-// vanilla: LockCode.CODEC, ItemPredicate.CODEC, DataComponentMatchers.CODEC
+// LockTag encodes the lock predicate for a stack or container, borrowing unchanged child tags.
 func LockTag(value nbt.CompoundTag) *nbt.OrderedCompound {
 	if value == nil {
 		return nil
 	}
+	ordered, isOrdered := value.(*nbt.OrderedCompound)
+	if isOrdered && ordered == nil {
+		return nil
+	}
+	fields := value.Entries()
+	if fields == nil && !isOrdered {
+		return nil
+	}
 	out := nbt.NewOrderedCompound(4)
 	for _, key := range []string{"items", "count", "components", "predicates"} {
-		if field, ok := value.Entries()[key]; ok {
+		if field, ok := fields[key]; ok {
 			if key == "items" {
 				field = qualifiedHolderSet(field)
 			}
@@ -23,7 +29,7 @@ func LockTag(value nbt.CompoundTag) *nbt.OrderedCompound {
 		}
 	}
 	for _, key := range []string{"components", "predicates"} {
-		entries, ok := value.Entries()[key].(nbt.CompoundTag)
+		entries, ok := fields[key].(nbt.CompoundTag)
 		if !ok || len(entries.Entries()) == 0 {
 			out.Delete(key)
 			continue

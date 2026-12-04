@@ -12,21 +12,16 @@ import (
 
 const effectInfested = registry.MobEffectInfested
 
-// mobInfest is a silverfish's action on an infested block (the block it
-// wakes or the host it enters), applied after the mob lock.
 type mobInfest struct {
 	w       *world.World
 	x, y, z int32
 	merge   bool
-	// release is a silverfish leaving an infested body at (x, y, z) with
-	// velocity (vx, vy, vz).
+
 	release    bool
 	px, py, pz float64
 	vx, vy, vz float64
 }
 
-// finishInfest carries out a silverfish's wake-up call or merge.
-// vanilla: Silverfish.SilverfishWakeUpFriendsGoal.tick, SilverfishMergeWithStoneGoal.start
 func (s *Server) finishInfest(in mobInfest) {
 	if in.release {
 		s.releaseSilverfish(in)
@@ -47,15 +42,11 @@ func (s *Server) finishInfest(in mobInfest) {
 		s.setBlockAndTell(in.w, in.x, in.y, in.z, host)
 		return
 	}
-	// Level.destroyBlock with the silverfish as breaker: no tool, so no silk
-	// touch, and the break releases a silverfish.
 	if s.destroyBlockContentsBy(in.w, in.x, in.y, in.z, old, entity.TypeSilverfish.Name()) {
 		s.setBlockAndTell(in.w, in.x, in.y, in.z, world.RemovalLeaves(old))
 	}
 }
 
-// spawnInfestation releases a silverfish from a broken infested block,
-// standing on its floor with the poof. vanilla: InfestedBlock.spawnInfestation
 func (s *Server) spawnInfestation(w *world.World, x, y, z int32) {
 	if !w.BoolRule(world.RuleBlockDrops) {
 		return
@@ -65,8 +56,6 @@ func (s *Server) spawnInfestation(w *world.World, x, y, z int32) {
 	s.broadcastWorld(w, protocol.IDPlayEntityEvent, entityEventPayload(id, entityStatusSpawnAnim))
 }
 
-// releaseSilverfish spawns a silverfish at the body it left, facing
-// randomly, with its hurt sound. vanilla: InfestedMobEffect.spawnSilverfish
 func (s *Server) releaseSilverfish(in mobInfest) {
 	s.spawnMobArriving(s.dimensionOfWorld(in.w), entity.TypeSilverfish, in.px, in.py, in.pz, 0, nil,
 		false, "", false, func(e *mobEntity) {
@@ -77,8 +66,6 @@ func (s *Server) releaseSilverfish(in mobInfest) {
 		in.px, in.py, in.pz, 1, 1)
 }
 
-// infestedHurt handles a hurt on a player with the infested effect, which
-// may release silverfish from the body. vanilla: InfestedMobEffect.onMobHurt
 func (c *client) infestedHurt() {
 	if _, ok := c.player.Effect(effectInfested); !ok {
 		return

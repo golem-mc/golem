@@ -13,11 +13,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The hopper's turn of the block entity tick (vanilla's pushItemsTick).
-// Move rules are package inventory's (transfer.go), the cooldown the
-// world's (world/hopper.go); this is locking and notification. Moves run
-// under the hopper's lock, reached containers taking theirs in turn;
-// viewers are told once every lock is released.
+// Take container locks in transfer order and release them before notifying viewers.
 
 func oppositeFace(face int32) int32 {
 	switch face {
@@ -46,18 +42,13 @@ func faceStep(face int32) (int32, int32, int32) {
 	return offset[0], offset[1], offset[2]
 }
 
-// stateFacing is the face a state points at, FaceBottom for one without facing.
 func stateFacing(id uint16) int32 {
 	if !registry.StateHasFacing(id) {
 		return protocol.FaceBottom
 	}
-	// StateFacing's Direction.values order is the protocol face numbering.
 	return int32(registry.StateFacing(id))
 }
 
-// containerBlockEntity is the second step of vanilla's getBlockContainer:
-// the block entity at a position if its kind keeps slots. Not the ender
-// chest (its contents are the opener's), nor the bell, comparator or signs.
 func containerBlockEntity(w *world.World, x, y, z int32) *world.BlockEntity {
 	be := w.BlockEntity(x, y, z)
 	if be == nil {
@@ -69,28 +60,13 @@ func containerBlockEntity(w *world.World, x, y, z int32) *world.BlockEntity {
 	return be
 }
 
-// containerTarget is what moves reach at a position: one container block
-// entity, a vehicle, a double chest's halves (right first), or the composter's level
-// view. Moves run under the target's locks (the composter has none, its
-// state being the block); settle applies the target's world changes (the
-// composter's block change, a jukebox's song) after the mover's lock, which
-// must not carry them. vanilla: HopperBlockEntity.getContainerAt
 type containerTarget interface {
-	// use runs a move under the target's locks and reports success, a double chest's
-	// right half first, skipping a container removed since it was found.
 	use(w *world.World, move containerMove) bool
-	// entity is the target's block entity, nil for the composter (whose level
-	// is the block state); the chained cooldown reads it as the source.
 	entity() *world.BlockEntity
-	// sync sends the target's viewers its slots; a composter has no window.
 	sync(s *Server, w *world.World)
-	// settle applies what a move changed about the target after the mover's
-	// lock: a jukebox's song, a pot's or shelf's rendered items, a composter's
-	// level.
 	settle(s *Server, w *world.World)
 }
 
-// singleTarget is pointer-shaped so a single container needs no interface box.
 type singleTarget struct{ be *world.BlockEntity }
 
 type bookshelfTarget struct {
@@ -121,23 +97,18 @@ func blockEntityTarget(be *world.BlockEntity) containerTarget {
 	return target
 }
 
-// pairTarget keeps the double chest's right half first.
-// vanilla: ChestBlock.getContainer
 type pairTarget [2]*world.BlockEntity
 
-// containerMove carries a hopper move by value across target dispatch. Cold
-// callers can supply fn; the hopper path needs no escaping callback or slot box.
 type containerMove struct {
 	self  blockEntitySlots
 	pull  bool
 	face  int32
 	fn    func(inventory.Block)
 	cache *world.HopperTargetCache
-	// gate is the plugin's veto on the item moved; nil unless one listens.
+
 	gate inventory.Gate
 }
 
-// applyContainerMove keeps concrete slot adapters unboxed on the hopper path.
 func applyContainerMove[B inventory.Block](move containerMove, slots B, entity *world.BlockEntity) bool {
 	if move.fn != nil {
 		move.fn(slots)
@@ -214,21 +185,13 @@ func (t *pairTarget) settle(s *Server, w *world.World) {
 	}
 }
 
-// composterTarget is the composter's container, built over the block state
-// like vanilla's WorldlyContainerHolder: level 8 holds one bone meal given
-// up only downward, levels below 7 take one compostable only from the top,
-// and level 7 (awaiting its ready tick) holds nothing. settle writes the
-// changed level, since a block change runs the engine's wake, whose lock
-// the mover's must not carry. vanilla: ComposterBlock.getContainer
+// Settle the composter after releasing the hopper lock, since a block change wakes the engine.
 type composterTarget struct {
 	x, y, z int32
-	// received is the one compostable a move put in through the top (a hopper
-	// moves one item a turn); emptied is the bone meal a take removed.
+
 	moves inventory.ComposterMoves
 }
 
-// use rereads the level so a move sees the current one; a block swapped in
-// between lookups gets no view. vanilla: ComposterBlock.getContainer
 func (t *composterTarget) use(w *world.World, move containerMove) bool {
 	state := w.BlockAt(t.x, t.y, t.z)
 	if registry.BlockOf(state) != registry.BlockComposter {
@@ -245,13 +208,10 @@ func (t *composterTarget) use(w *world.World, move containerMove) bool {
 	}
 }
 
-// entity is nil: the composter slots the block state holds alone.
 func (t *composterTarget) entity() *world.BlockEntity { return nil }
 
-// sync tells nothing; the composter opens no window.
 func (t *composterTarget) sync(*Server, *world.World) {}
 
-// settle writes the level the move changed and the fill's event.
 func (t *composterTarget) settle(s *Server, w *world.World) {
 	if t.moves.Received != nil {
 		s.composterFed(w, t.x, t.y, t.z, *t.moves.Received)
@@ -261,15 +221,10 @@ func (t *composterTarget) settle(s *Server, w *world.World) {
 	}
 }
 
-// containerAt is the container target at a position: the block's, else a
-// container vehicle in the block. vanilla: HopperBlockEntity.getContainerAt
 func (s *Server) containerAt(w *world.World, x, y, z int32) containerTarget {
 	return s.containerAtExcept(w, x, y, z, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, nil)
 }
 
-// containerAtExcept is containerAt excluding one cart, so a hopper cart
-// never reads itself; the entity search uses the unit box centred on (cx, cy,
-// cz), which a hopper cart sets to its own position.
 func (s *Server) containerAtExcept(w *world.World, x, y, z int32, cx, cy, cz float64, self *minecartEntity) containerTarget {
 	if target := blockContainerAt(w, x, y, z); target != nil {
 		return target
@@ -277,19 +232,15 @@ func (s *Server) containerAtExcept(w *world.World, x, y, z int32, cx, cy, cz flo
 	return s.entityContainerAt(w, cx, cy, cz, self)
 }
 
-// containerBlocks are the blocks whose block entity keeps slots.
-// vanilla: BlockState.hasBlockEntity ahead of getBlockEntity
 var containerBlocks = registry.BlocksOf(func(b registry.Block) bool {
 	kind, ok := containerEntityKindOf(b)
 	return ok && world.ContainerSize(kind) > 0
 })
 
-// blockContainerAt is the block's container target, nil for none.
 func blockContainerAt(w *world.World, x, y, z int32) containerTarget {
 	return blockContainerForState(w, x, y, z, w.BlockAt(x, y, z))
 }
 
-// vanilla: HopperBlockEntity.getBlockContainer checks WorldlyContainerHolder before the block entity.
 func blockContainerForState(w *world.World, x, y, z int32, state uint16) containerTarget {
 	block := registry.BlockOf(state)
 	if block == registry.BlockComposter {
@@ -315,11 +266,6 @@ func blockContainerForState(w *world.World, x, y, z int32, state uint16) contain
 	return singleTarget{be}
 }
 
-// composterFed composts the item a move put in the top: the player use's
-// layer provider and level rise, with the matching fill event. A composter
-// that filled meanwhile (another move, a player, a command) gives the item
-// nothing and it comes back out the top, the hopper's slot already spent.
-// vanilla: ComposterBlock.addItem, InputContainer.setChanged
 func (s *Server) composterFed(w *world.World, x, y, z int32, fed protocol.ItemStack) {
 	one := fed
 	one.Count = min(one.Count, 1)
@@ -339,9 +285,6 @@ func (s *Server) composterFed(w *world.World, x, y, z int32, fed protocol.ItemSt
 		rules.LevelEventComposterFill, x, y, z, rose)
 }
 
-// composterEmptied empties a full composter whose bone meal a take
-// removed; one another taker already emptied settles as is.
-// vanilla: ComposterBlock.empty
 func (s *Server) composterEmptied(w *world.World, x, y, z int32) {
 	if !rules.ComposterReady(w.BlockAt(x, y, z)) {
 		return
@@ -349,18 +292,11 @@ func (s *Server) composterEmptied(w *world.World, x, y, z int32) {
 	s.setComposterLevel(w, x, y, z, registry.BlockComposter.DefaultState())
 }
 
-// setComposterLevel writes a composter's new level, tells everyone and posts
-// the sourceless block_change; the wake books the ready tick for a rise to 7
-// and updates comparators.
-// vanilla: ComposterBlock.addLayer, empty (a hopper's or dropper's null entity)
 func (s *Server) setComposterLevel(w *world.World, x, y, z int32, state uint16) {
 	s.setBlockAndTell(w, x, y, z, state)
 	s.gameEvent(w, rules.GameEventBlockChange, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, rules.GameEventContext{Affected: state})
 }
 
-// pourInto is inventory.AddItem plus the chained cooldown when into is an
-// empty hopper; src is nil for an item entity, into nil for a target with no
-// block entity (the composter).
 func pourInto[B inventory.Block](src, into *world.BlockEntity, dest B, stack protocol.ItemStack, face int32, throughFace bool) protocol.ItemStack {
 	left, intoEmpty := inventory.AddItem(dest, stack, face, throughFace)
 	if intoEmpty && into != nil {
@@ -369,15 +305,12 @@ func pourInto[B inventory.Block](src, into *world.BlockEntity, dest B, stack pro
 	return left
 }
 
-// tickHopper runs one hopper's turn. Viewer syncs and settles wait until
-// after the hopper's lock: a sync takes that lock again, which would stall
-// the tick, and a settle's composter block change takes the engine's lock.
+// Release the hopper lock before syncing viewers or settling the composter.
 func (s *Server) tickHopper(w *world.World, be *world.BlockEntity, age int64) {
 	var gate *hopperGate
 	if s.hopperListening() {
 		var due bool
 		be.Tick(func(b *world.BlockEntity) bool {
-			// The commit owns the countdown on turns that may transfer items.
 			due = b.Cooldown <= 1
 			if !due {
 				b.HopperReady(age)
@@ -391,8 +324,7 @@ func (s *Server) tickHopper(w *world.World, be *world.BlockEntity, age int64) {
 	}
 	var synced [1]*world.BlockEntity
 	var turn hopperTurn
-	// The list was read before locking, and a break since has already
-	// spilled the hopper, so it must not move those items again.
+	// Revalidate the hopper after locking so a concurrent break cannot duplicate its items.
 	be.Tick(func(b *world.BlockEntity) bool {
 		if !b.HopperReady(age) {
 			return false
@@ -428,8 +360,6 @@ func (s *Server) tickHopper(w *world.World, be *world.BlockEntity, age int64) {
 			target.sync(s, w)
 		}
 	}
-	// Container-side changes (a composter's level, a jukebox's song, a pot's or
-	// shelf's items) apply after the hopper's lock.
 	for _, target := range sets {
 		if target != nil {
 			target.settle(s, w)
@@ -438,8 +368,6 @@ func (s *Server) tickHopper(w *world.World, be *world.BlockEntity, age int64) {
 	s.notifyItemsAbsorbed(w, turn.taken, turn.shrunk)
 }
 
-// hopperTurn is what one hopper turn did: moved reports a whole item moved,
-// partial a partly taken item entity; the targets are synced after the lock.
 type hopperTurn struct {
 	moved, partial bool
 	pushed, pulled containerTarget
@@ -447,8 +375,6 @@ type hopperTurn struct {
 	shrunk         []*itemEntity
 }
 
-// hopperStep is one turn's moves under the hopper's lock, recorded in t; a
-// probing gate makes it write nothing.
 func (s *Server) hopperStep(w *world.World, b *world.BlockEntity, state uint16, stamp world.ContainerStamp, gate *hopperGate, t *hopperTurn) {
 	self := containerSlots(b, w)
 	tags := registry.TagsGeneration()
@@ -463,9 +389,6 @@ func (s *Server) hopperStep(w *world.World, b *world.BlockEntity, state uint16, 
 	}
 }
 
-// hopperEject pushes one item out the spout (vanilla's ejectItems),
-// returning the container it went into, nil if none, for the caller to sync
-// after the hopper's lock.
 func (s *Server) hopperEject(w *world.World, self blockEntitySlots, face int32, selfStamp world.ContainerStamp, tags uint64, gate *hopperGate) containerTarget {
 	b := self.be
 	tx, ty, tz := faceOffset(b.X, b.Y, b.Z, face)
@@ -487,13 +410,6 @@ func (s *Server) hopperEject(w *world.World, self blockEntitySlots, face int32, 
 	return target
 }
 
-// hopperSuck is vanilla's suckInItems: from the container above if any,
-// else item entities in the suck box (a full block above covers the mouth).
-// It reports whether a whole item was taken, the container above it took
-// from (synced by the caller after the locks), and whether a partly taken
-// entity changed the slots without being a move (a partial take sets no
-// cooldown). The viewers of the whole drop and the shrunk stacks are told
-// after the lock is released.
 func (s *Server) hopperSuck(w *world.World, self blockEntitySlots, stamp world.ContainerStamp, tags uint64, gate *hopperGate) (moved bool, pulled containerTarget, partial bool, taken *itemEntity, shrunk []*itemEntity) {
 	b := self.be
 	cache := &b.HopperTargets.Pull
@@ -510,10 +426,13 @@ func (s *Server) hopperSuck(w *world.World, self blockEntitySlots, stamp world.C
 	if skipped || above != nil || cache.MouthBlocked {
 		return false, nil, false, nil, nil
 	}
-	if !s.itemsOverColumn(w, b.X, b.Y, b.Z) {
+	if s.itemCount.Load() == 0 {
 		return false, nil, false, nil, nil
 	}
 	x0, y0, z0, x1, y1, z1 := b.HopperSuckBox()
+	if !s.itemsOverColumn(w, b, entity.NewAABB(x0, y0, z0, x1, y1, z1)) {
+		return false, nil, false, nil, nil
+	}
 	var buf [64]*itemEntity
 	for _, it := range s.itemEntitiesIn(buf[:0], w, x0, y0, z0, x1, y1, z1) {
 		if it.item.Stack.Empty() {
@@ -539,7 +458,6 @@ func (s *Server) hopperSuck(w *world.World, self blockEntitySlots, stamp world.C
 			it.item.Dead = true
 			return true, nil, false, it, shrunk
 		}
-		// vanilla: addItem(Container, ItemEntity) returns false for a remainder.
 		it.item.Stack = left
 		shrunk = append(shrunk, it)
 		partial = true
@@ -547,8 +465,6 @@ func (s *Server) hopperSuck(w *world.World, self blockEntitySlots, stamp world.C
 	return false, nil, partial, nil, shrunk
 }
 
-// notifyItemsAbsorbed tells item viewers about a pickup after the hopper's
-// lock is released. vanilla: HopperBlockEntity.addItem, TrackedEntity.broadcastRemoved
 func (s *Server) notifyItemsAbsorbed(w *world.World, taken *itemEntity, shrunk []*itemEntity) {
 	if taken == nil && len(shrunk) == 0 {
 		return
@@ -591,66 +507,44 @@ func itemChunkArea(minX, minZ, maxX, maxZ float64) chunkArea {
 	}
 }
 
-// itemEntitiesIn appends w's live item entities that intersect the box to
-// dst[:0], in section order (X, Z, Y) and by arrival within each section.
-// vanilla: EntitySectionStorage.forEachAccessibleNonEmptySection
 func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, minZ, maxX, maxY, maxZ float64) []*itemEntity {
 	found := dst[:0]
 	if minX >= maxX || minY >= maxY || minZ >= maxZ {
 		return found
 	}
 	area := itemChunkArea(minX, minZ, maxX, maxZ)
+	box := entity.NewAABB(minX, minY, minZ, maxX, maxY, maxZ)
 	s.itemsMu.Lock()
 	defer s.itemsMu.Unlock()
-	var prevX int32
-	var prevZY, prevOrder uint64
+	var prevSec int64
+	var prevOrder uint64
 	needsSort := false
 	for pos := range area.each {
-		// vanilla: SectionPos.asLong packs unsigned Z above unsigned Y.
-		z := uint64(uint32(pos.Z)&0x3FFFFF) << 20
 		for it := range s.itemChunks.In(pos) {
-			if it.w != w || it.item.Dead {
+			if !it.liveIn(w) || !box.CrossesBounds(it.item.BlastBox()) {
 				continue
 			}
-			x0, y0, z0, x1, y1, z1 := it.item.BlastBox()
-			if x1 <= minX || x0 >= maxX || y1 <= minY || y0 >= maxY || z1 <= minZ || z0 >= maxZ {
-				continue
-			}
-			// Swap-removal and refiling can disorder even a single chunk's cell.
 			if !needsSort {
-				_, feetY, _ := it.item.FeetPosition()
-				zy := z | uint64(uint32(world.ChunkOf(feetY))&0xFFFFF)
-				needsSort = len(found) > 0 && (pos.X < prevX || pos.X == prevX &&
-					(zy < prevZY || zy == prevZY && it.sectionOrder < prevOrder))
-				prevX, prevZY, prevOrder = pos.X, zy, it.sectionOrder
+				sec := world.PackSectionPos(pos.X, world.ChunkOf(it.item.Y-entity.ItemHalfSize), pos.Z)
+				needsSort = len(found) > 0 && (sec < prevSec || sec == prevSec && it.sectionOrder < prevOrder)
+				prevSec, prevOrder = sec, it.sectionOrder
 			}
 			found = append(found, it)
 		}
 	}
 	if needsSort {
 		slices.SortFunc(found, func(a, b *itemEntity) int {
-			ax, ay, az := sectionSortKey(a)
-			bx, by, bz := sectionSortKey(b)
-			return cmp.Or(cmp.Compare(ax, bx), cmp.Compare(az, bz), cmp.Compare(ay, by), cmp.Compare(a.sectionOrder, b.sectionOrder))
+			return cmp.Or(cmp.Compare(itemSectionOf(a), itemSectionOf(b)), cmp.Compare(a.sectionOrder, b.sectionOrder))
 		})
 	}
 	return found
 }
 
-// sectionSortKey is an item's section coordinates in vanilla's visiting
-// order: the section set is sorted by the packed long, whose Z and Y fields
-// compare as unsigned, so negative sections come after positive ones.
-func sectionSortKey(it *itemEntity) (x int32, y, z uint32) {
-	fx, fy, fz := it.item.FeetPosition()
-	return world.ChunkOf(fx), uint32(world.ChunkOf(fy)) & 0xFFFFF, uint32(world.ChunkOf(fz)) & 0x3FFFFF
+func (it *itemEntity) liveIn(w *world.World) bool {
+	return it.w == w && !it.item.Dead
 }
 
-// syncContainerViewers tells each viewer of the container at a position
-// which slots changed since they were last told, in their window's
-// numbering.
 func (s *Server) syncContainerViewers(w *world.World, x, y, z int32) {
-	// Read the entity and slots at the first viewer, so an unviewed container
-	// needs neither a lookup nor a clone.
 	var slots []protocol.ItemStack
 	read := false
 	s.containerViewers(w, x, y, z, nil, func(c *client) {
@@ -672,22 +566,23 @@ func (s *Server) syncContainerViewers(w *world.World, x, y, z int32) {
 	})
 }
 
-// itemColumns records hopper positions reachable by items in the chunks already
-// queried during one world's block-entity pass. Removals leave harmless positives
-// for the exact box query, and arrivals add positions immediately. Guarded by itemsMu.
+// itemsMu guards the section and column indices.
 type itemColumns struct {
 	w       *world.World
 	cols    map[int64]struct{}
-	scanned map[world.ChunkPos]struct{}
+	scanned map[world.ChunkPos]uint8
 }
+
+const (
+	chunkQueried uint8 = iota + 1
+	chunkIndexed
+)
 
 func (c *itemColumns) add(it *itemEntity) {
 	if it.w != c.w || it.item.Dead {
 		return
 	}
 	x0, y0, z0, x1, y1, z1 := it.item.BlastBox()
-	// Any hopper whose SUCK_AABB intersects this box must start at or above
-	// floor(y0)-1 and at or below floor(y1). Clamp before converting to block Y.
 	minY := max(math.Floor(y0)-1, float64(c.w.MinY()))
 	maxY := min(math.Floor(y1), float64(c.w.MaxY()-1))
 	if minY > maxY {
@@ -702,7 +597,6 @@ func (c *itemColumns) add(it *itemEntity) {
 	}
 }
 
-// indexItemColumns starts a fresh pass for w.
 func (s *Server) indexItemColumns(w *world.World) {
 	s.itemsMu.Lock()
 	defer s.itemsMu.Unlock()
@@ -710,7 +604,7 @@ func (s *Server) indexItemColumns(w *world.World) {
 	idx.w = w
 	if idx.cols == nil {
 		idx.cols = make(map[int64]struct{})
-		idx.scanned = make(map[world.ChunkPos]struct{})
+		idx.scanned = make(map[world.ChunkPos]uint8)
 	} else {
 		clear(idx.cols)
 		clear(idx.scanned)
@@ -725,11 +619,7 @@ func (s *Server) dropItemColumns() {
 	s.itemsMu.Unlock()
 }
 
-// itemsOverColumn reports whether an item may reach the hopper at x, y, z.
-func (s *Server) itemsOverColumn(w *world.World, x, y, z int32) bool {
-	if s.itemCount.Load() == 0 {
-		return false
-	}
+func (s *Server) itemsOverColumn(w *world.World, h *world.BlockEntity, box entity.AABB) bool {
 	s.itemsMu.Lock()
 	defer s.itemsMu.Unlock()
 	if len(s.items) == 0 {
@@ -739,17 +629,28 @@ func (s *Server) itemsOverColumn(w *world.World, x, y, z int32) bool {
 	if idx == nil || idx.w != w {
 		return true
 	}
-	minX, minZ := float64(x), float64(z)
-	area := itemChunkArea(minX, minZ, minX+1, minZ+1)
-	for pos := range area.each {
-		if _, ok := idx.scanned[pos]; ok {
-			continue
-		}
-		idx.scanned[pos] = struct{}{}
-		for it := range s.itemChunks.In(pos) {
-			idx.add(it)
+	bx0, _, bz0, bx1, _, bz1 := box.Corners()
+	hit := false
+	for pos := range itemChunkArea(bx0, bz0, bx1, bz1).each {
+		switch idx.scanned[pos] {
+		case 0:
+			idx.scanned[pos] = chunkQueried
+			if hit {
+				continue
+			}
+			for it := range s.itemChunks.In(pos) {
+				if it.liveIn(w) && box.CrossesBounds(it.item.BlastBox()) {
+					hit = true
+					break
+				}
+			}
+		case chunkQueried:
+			idx.scanned[pos] = chunkIndexed
+			for it := range s.itemChunks.In(pos) {
+				idx.add(it)
+			}
 		}
 	}
-	_, ok := idx.cols[entity.PackBlockPos(x, y, z)]
-	return ok
+	_, ok := idx.cols[entity.PackBlockPos(h.X, h.Y, h.Z)]
+	return hit || ok
 }

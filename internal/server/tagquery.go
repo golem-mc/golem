@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// handleBlockEntityTagQuery answers F3+I on a block: a gamemaster gets the
-// block entity's compound without id and position (empty if none); anyone
-// else gets nothing. vanilla: ServerGamePacketListenerImpl.handleBlockEntityTagQuery
 func (c *client) handleBlockEntityTagQuery(r *protocol.Reader) error {
 	transaction := r.ReadVarInt()
 	x, y, z := r.ReadPosition()
@@ -33,9 +30,6 @@ func (c *client) handleBlockEntityTagQuery(r *protocol.Reader) error {
 	return c.sendTagQuery(transaction, reply)
 }
 
-// handleEntityTagQuery answers F3+I on an entity: a gamemaster gets its
-// saved compound, nothing if no such entity is in the player's dimension.
-// vanilla: ServerGamePacketListenerImpl.handleEntityTagQuery
 func (c *client) handleEntityTagQuery(r *protocol.Reader) error {
 	transaction := r.ReadVarInt()
 	id := r.ReadVarInt()
@@ -49,7 +43,6 @@ func (c *client) handleEntityTagQuery(r *protocol.Reader) error {
 	var ok bool
 	switch e := c.tagQueryEntity(id).(type) {
 	case *client:
-		// The query sends saveWithoutId; only /data get adds SelectedItem.
 		tag, ok = e.savedTag()
 	case command.DataTarget:
 		tag, ok = e.DataTag()
@@ -60,9 +53,6 @@ func (c *client) handleEntityTagQuery(r *protocol.Reader) error {
 	return c.sendTagQuery(transaction, tag)
 }
 
-// tagQueryEntity is the entity with the ID in the player's dimension:
-// players and mobs directly, other kinds via the filtered scan.
-// vanilla: ServerGamePacketListenerImpl.handleEntityTagQuery
 func (c *client) tagQueryEntity(id int32) command.Entity {
 	dim := c.dimension()
 	for _, p := range c.srv.playerClientsIn(dim.name) {
@@ -83,7 +73,6 @@ func (c *client) tagQueryEntity(id int32) command.Entity {
 	return c.cameraCommandByID(id)
 }
 
-// sendTagQuery sends the Tag Query Response; a nil tag goes as TAG_End.
 func (c *client) sendTagQuery(transaction int32, tag nbt.Tag) error {
 	var body []byte
 	if tag == nil {

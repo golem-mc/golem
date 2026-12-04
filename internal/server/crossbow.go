@@ -12,19 +12,10 @@ import (
 	"github.com/google/uuid"
 )
 
-// The crossbow uses the bow's session (bow.go): Use Item starts the charge,
-// the tick loads charged_projectiles when it completes, and the next Use
-// Item fires. Releasing the charge fires nothing.
-// vanilla: CrossbowItem
-
-// isFireworkRocket reports whether the stack is a firework rocket.
 func isFireworkRocket(stack protocol.ItemStack) bool {
 	return registry.Item(stack.ItemID) == registry.ItemFireworkRocket
 }
 
-// findCrossbowAmmo finds a crossbow's load: an arrow or rocket in the off
-// hand, then main hand, else the first arrow in the inventory.
-// vanilla: Player.getProjectile, CrossbowItem.getSupportedHeldProjectiles
 func (c *client) findCrossbowAmmo() bowFind {
 	var found bowFind
 	c.player.Inventory(func(inv *player.Inventory) {
@@ -41,14 +32,10 @@ func (c *client) findCrossbowAmmo() bowFind {
 	return c.findArrow()
 }
 
-// isCrossbow reports whether the stack is a crossbow.
 func isCrossbow(stack protocol.ItemStack) bool {
 	return registry.Item(stack.ItemID) == registry.ItemCrossbow
 }
 
-// handleUseCrossbow fires a loaded crossbow or starts charging an unloaded
-// one, reporting whether a use began or a shot went.
-// vanilla: CrossbowItem.use
 func (c *client) handleUseCrossbow(hand int32) bool {
 	if c.player.Vitals().Dead {
 		return false
@@ -84,11 +71,7 @@ func (c *client) handleUseCrossbow(hand int32) bool {
 	return true
 }
 
-// chargeCrossbow plays the charging sounds and loads after ticks of charge.
-// vanilla: CrossbowItem.onUseTick
 func (c *client) chargeCrossbow(hand, item, ticks int32) {
-	// The session counts from one at the use and ticks before this runs, so the
-	// use's own tick is vanilla's zeroth.
 	elapsed := ticks - 2
 	held := c.heldItem(hand)
 	if held.ItemID != item || !isCrossbow(held) || len(held.ChargedProjectiles()) > 0 {
@@ -114,9 +97,6 @@ func (c *client) chargeCrossbow(hand, item, ticks int32) {
 	}
 }
 
-// loadCrossbow draws the volley's arrows into the crossbow, reporting
-// whether it loaded.
-// vanilla: CrossbowItem.tryLoadProjectiles, ProjectileWeaponItem.draw
 func (c *client) loadCrossbow(hand int32, crossbow protocol.ItemStack) bool {
 	creative := c.player.GameMode() == protocol.GameModeCreative
 	ammo := c.findCrossbowAmmo()
@@ -138,7 +118,6 @@ func (c *client) loadCrossbow(hand int32, crossbow protocol.ItemStack) bool {
 	return true
 }
 
-// setHeld replaces the hand's stack and tells the owner and watchers.
 func (c *client) setHeld(hand int32, stack protocol.ItemStack) {
 	var payload []byte
 	var visible bool
@@ -154,8 +133,6 @@ func (c *client) setHeld(hand int32, stack protocol.ItemStack) {
 	}
 }
 
-// fireCrossbow fires each loaded projectile, one wear each.
-// vanilla: CrossbowItem.performShooting, ProjectileWeaponItem.shoot
 func (c *client) fireCrossbow(hand int32) {
 	crossbow := c.heldItem(hand)
 	projectiles := crossbow.ChargedProjectiles()
@@ -190,8 +167,6 @@ func (c *client) fireCrossbow(hand int32) {
 		if projectile.Intangible {
 			pickup = entity.PickupCreativeOnly
 		}
-		// A shooter that is a player always shoots critical arrows.
-		// vanilla: CrossbowItem.performShooting
 		it := newArrowEntity(s, c.theWorld(),
 			pos.X, pos.Y+c.dims(c.player.Appearance().Pose).EyeHeight-entity.ArrowSpawnBelow, pos.Z,
 			vx, vy, vz, yaw, pitch, true, entity.ArrowBaseDamage, pickup,
@@ -205,21 +180,14 @@ func (c *client) fireCrossbow(hand int32) {
 			break
 		}
 	}
-	// vanilla: CrossbowItem.performShooting
 	c.shotCrossbowAdvancements(crossbow)
 	c.awardItemStat(registry.StatTypeUsed, crossbow.ItemID, 1)
 }
 
-// spawnCrossbowRocket launches a loaded rocket along the velocity and runs its
-// stack's projectile_spawned effects, ignite included. deferStep holds back the
-// first step to the next tick, for a mob's shot made in the mob pass.
-// vanilla: CrossbowItem.createProjectile, Projectile.applyOnProjectileSpawned
 func (s *Server) spawnCrossbowRocket(w *world.World, stack protocol.ItemStack, x, y, z, vx, vy, vz float64,
 	ownerID int32, ownerUUID uuid.UUID, deferStep bool) {
 	yaw, pitch := entity.ArrowAngles(vx, vy, vz)
 	rocket := s.newFirework(w, stack, x, y, z, ownerID, ownerUUID, 0)
-	// The rocket carries the whole loaded stack, count and all.
-	// vanilla: CrossbowItem.createProjectile, FireworkRocketEntity(Level, ItemStack, ...)
 	rocket.stack = stack
 	r := rocket.rocket
 	r.ShotAtAngle = true
@@ -232,8 +200,6 @@ func (s *Server) spawnCrossbowRocket(w *world.World, stack protocol.ItemStack, x
 	}
 }
 
-// shotSoundAndWear plays the index-th projectile's shot sound and wears the
-// crossbow. vanilla: CrossbowItem.getShotPitch, ProjectileWeaponItem.shoot
 func (c *client) shotSoundAndWear(hand int32, index int, firework bool) {
 	s := c.srv
 	pos := c.player.Position()

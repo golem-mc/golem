@@ -11,17 +11,13 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// golemOpeners counts the copper golems holding each chest open: the golems'
-// share of ContainerOpenersCounter, beside the players' windows. Its lock is
-// a leaf, taken under the mob lock and by connection goroutines.
-// vanilla: CopperGolem.hasContainerOpen
+// The golem chest opener lock is a leaf under the mob lock.
 type golemOpeners struct {
 	mu    sync.Mutex
 	cells map[*entity.Mob][]lidRecheck
 	count map[lidRecheck]int
 }
 
-// open books the golem as an opener of the cells.
 func (g *golemOpeners) open(m *entity.Mob, cells []lidRecheck) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -35,7 +31,6 @@ func (g *golemOpeners) open(m *entity.Mob, cells []lidRecheck) {
 	}
 }
 
-// close ends the golem's opening and returns the cells it held.
 func (g *golemOpeners) close(m *entity.Mob) []lidRecheck {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -53,15 +48,12 @@ func (g *golemOpeners) closeLocked(m *entity.Mob) []lidRecheck {
 	return cells
 }
 
-// at is how many golems hold the cell's container open.
 func (g *golemOpeners) at(w *world.World, x, y, z int32) int {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.count[lidRecheck{w: w, x: x, y: y, z: z}]
 }
 
-// chestLid is a golem's chest gaining or losing its lid opener, applied
-// after the mob lock.
 type chestLid struct {
 	w       *world.World
 	m       *entity.Mob
@@ -69,17 +61,13 @@ type chestLid struct {
 	open    bool
 }
 
-// syncGolemChest sends the chest's viewers what the golem's move changed;
-// it takes s.mu, so it runs after the mob lock.
+// Take s.mu after releasing the mob lock.
 func (s *Server) syncGolemChest(l chestLid) {
 	if target := blockContainerAt(l.w, l.x, l.y, l.z); target != nil {
 		target.sync(s, l.w)
 	}
 }
 
-// applyChestLid books the golem's opening and tells the lid: the action, the
-// open sound for the first opener, the close sound for the last leaving.
-// vanilla: ContainerOpenersCounter.incrementOpeners, decrementOpeners
 func (s *Server) applyChestLid(l chestLid) {
 	var cells []lidRecheck
 	if l.open {
@@ -114,9 +102,6 @@ func golemChestPartner(w *world.World, x, y, z int32) ([3]int32, bool) {
 	return first, true
 }
 
-// golemChests is a dimension's chests as its copper golems reach them. The
-// clients are the tick's, read before the mob lock, which s.mu may not be
-// taken under.
 type golemChests struct {
 	s       *Server
 	w       *world.World
@@ -127,9 +112,6 @@ type golemChests struct {
 
 var _ entity.ChestAccess = (*golemChests)(nil)
 
-// ChestsIn lists the chests' cells in the box, walking the chunks around its
-// centre in ChunkPos.rangeClosed order.
-// vanilla: TransportItemsBetweenContainers.getTransportTarget
 func (c *golemChests) ChestsIn(x0, y0, z0, x1, y1, z1 int32, into [][3]int32) [][3]int32 {
 	cx, cz := ((x0+x1)>>1)>>4, ((z0+z1)>>1)>>4
 	r := (x1-x0)/2/16 + 1
@@ -152,8 +134,6 @@ func (c *golemChests) ChestBlocked(x, y, z int32) bool {
 	return c.w.ChestBlockedAtBy(x, y, z, sittingCatSource{s: c.s, dim: c.dim, held: true})
 }
 
-// ChestInUse counts players looking in and golems holding the chest open.
-// vanilla: TransportItemsBetweenContainers.isAnotherMobInteractingWithTarget
 func (c *golemChests) ChestInUse(x, y, z int32) bool {
 	cells := [][3]int32{{x, y, z}}
 	if other, ok := golemChestPartner(c.w, x, y, z); ok {
@@ -167,7 +147,6 @@ func (c *golemChests) ChestInUse(x, y, z int32) bool {
 	return false
 }
 
-// ChestLocked is isContainerLocked: an empty predicate is NO_LOCK.
 func (c *golemChests) ChestLocked(x, y, z int32) (locked bool) {
 	if be := c.w.BlockEntity(x, y, z); be != nil {
 		be.Use(func(b *world.BlockEntity) { locked = b.Lock != nil && len(b.Lock.Entries()) > 0 })
@@ -179,8 +158,6 @@ func (c *golemChests) ChestPartner(x, y, z int32) ([3]int32, bool) {
 	return golemChestPartner(c.w, x, y, z)
 }
 
-// use runs fn on the chest's slots, a double chest as one container, under
-// the block entities' locks.
 func (c *golemChests) use(x, y, z int32, fn func(inventory.Block)) bool {
 	target := blockContainerAt(c.w, x, y, z)
 	if target == nil {
@@ -208,7 +185,6 @@ func (c *golemChests) ChestHolds(x, y, z int32, item protocol.ItemStack) (holds 
 	return holds
 }
 
-// ChestTake is pickupItemFromContainer.
 func (c *golemChests) ChestTake(x, y, z int32) (taken protocol.ItemStack) {
 	c.use(x, y, z, func(b inventory.Block) {
 		for slot := range b.Len() {
@@ -229,8 +205,6 @@ func (c *golemChests) ChestTake(x, y, z int32) (taken protocol.ItemStack) {
 	return taken
 }
 
-// ChestPut is addItemsToContainer, including the leftover count it leaves
-// when a merge overfills.
 func (c *golemChests) ChestPut(x, y, z int32, held protocol.ItemStack) protocol.ItemStack {
 	c.use(x, y, z, func(b inventory.Block) {
 		for slot := range b.Len() {
@@ -256,7 +230,6 @@ func (c *golemChests) ChestPut(x, y, z int32, held protocol.ItemStack) protocol.
 	return held
 }
 
-// copperGolemEvent turns a copper golem's statue or chest event into effects.
 func (t *mobDimTick) copperGolemEvent(fx *mobEffects, ev entity.MobEvent) {
 	if ev.Kind == entity.MobTurnedToStatue {
 		t.turnedToStatue(fx, ev)

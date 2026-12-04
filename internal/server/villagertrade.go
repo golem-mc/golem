@@ -26,16 +26,8 @@ func (villagerOfferUpdater) UpdateOfferState(offers nbt.Compound, update func(us
 	return inventory.UpdateOfferState(offers, update)
 }
 
-// villagerTradeRangeExtra is the buffer a trade window keeps beyond the
-// entity interaction range.
-// vanilla: AbstractVillager.stillValid
 const villagerTradeRangeExtra = 4.0
 
-// useOnVillager opens a villager's or wandering trader's trades, or makes a
-// tradeless villager shake its head. Only the main hand talks, and only the
-// main hand shakes a grown villager.
-// vanilla: Villager.mobInteract, Villager.startTrading,
-// WanderingTrader.mobInteract
 func (c *client) useOnVillager(ent *mobEntity, hand int32) (bool, error) {
 	s := c.srv
 	s.mobsMu.Lock()
@@ -45,7 +37,6 @@ func (c *client) useOnVillager(ent *mobEntity, hand int32) (bool, error) {
 		<-pending.done
 		s.mobsMu.Lock()
 	}
-	// vanilla: Villager.mobInteract refuses a sleeper
 	if m.Dead || m.Trading || m.Sleeping {
 		s.mobsMu.Unlock()
 		return false, nil
@@ -63,8 +54,6 @@ func (c *client) useOnVillager(ent *mobEntity, hand int32) (bool, error) {
 	var saved []int
 	if !baby {
 		if m.Offers == nil {
-			// vanilla: AbstractVillager.getOffers draws them on first use; a
-			// baby returns from mobInteract before reaching it.
 			draw := s.prepareTradeDraw(ent.w, m)
 			s.mobsMu.Unlock()
 			s.finishTradeDraw(draw)
@@ -83,8 +72,6 @@ func (c *client) useOnVillager(ent *mobEntity, hand int32) (bool, error) {
 	level, xp := int32(m.Villager.Level), m.VillagerXp
 	title := protocol.Text{Translate: "entity.minecraft.villager." + strings.TrimPrefix(m.Villager.Profession, "minecraft:")}
 	if trader {
-		// vanilla: WanderingTrader.mobInteract opens at level 1;
-		// AbstractVillager.getVillagerXp is 0
 		level, xp = 1, 0
 		title = protocol.Text{Translate: "entity.minecraft.wandering_trader"}
 	}
@@ -95,8 +82,6 @@ func (c *client) useOnVillager(ent *mobEntity, hand int32) (bool, error) {
 	}
 	after := s.bodyInteraction(ent)
 	s.mobsMu.Unlock()
-	// A click that opens the trades or shakes the head both consume it.
-	// vanilla: ServerGamePacketListenerImpl.handleInteract
 	c.interactedWithEntityAdvancements(after, c.heldItem(hand))
 
 	if !baby && hand == protocol.HandMain {
@@ -107,7 +92,6 @@ func (c *client) useOnVillager(ent *mobEntity, hand int32) (bool, error) {
 			c.useSwing = swingNone
 		}
 		if !trader && (baby || hand == protocol.HandMain) {
-			// vanilla: Villager.setUnhappy
 			s.mobsMu.Lock()
 			was := mobMetadataStateOf(m)
 			m.SetMetadataUnhappy(40)
@@ -151,11 +135,9 @@ func (c *client) useOnVillager(ent *mobEntity, hand int32) (bool, error) {
 		stillValid: func(w *world.World, rng, ex, ey, ez float64) bool {
 			s.mobsMu.Lock()
 			defer s.mobsMu.Unlock()
-			// vanilla: AbstractVillager.stillValid (getTradingPlayer() == player)
 			if m.Dead || ent.w != w || !m.Trading || m.TradingPlayer != c.player.UUID {
 				return false
 			}
-			// vanilla: Villager.customServerAiStep stops trading once the profession is gone
 			if !trader && m.Villager.Profession == "minecraft:none" {
 				return false
 			}
@@ -192,11 +174,8 @@ func (c *client) useOnVillager(ent *mobEntity, hand int32) (bool, error) {
 	return true, err
 }
 
-// heroOfTheVillage is the effect that discounts a villager's trades.
 const heroOfTheVillage = registry.MobEffectHeroOfTheVillage
 
-// clearSpecialPrices zeroes the special price of every saved offer.
-// vanilla: Villager.resetSpecialPrices
 func clearSpecialPrices(tag nbt.Compound) nbt.Compound {
 	if tag == nil {
 		return nil
@@ -208,14 +187,6 @@ func clearSpecialPrices(tag nbt.Compound) nbt.Compound {
 	return inventory.WriteOfferState(tag, offers, saved)
 }
 
-// villagerTraded writes the window's offer state back to the villager and
-// rewards each trade: its experience, an orb half a block up, and the happy
-// particles. A trade that levels the villager up draws the new level's trades
-// before it returns; levelled reports that, with the buyer's reputation
-// before this trade's gossip, which the refreshed window's prices use.
-// vanilla: AbstractVillager.notifyTrade, Villager.rewardTradeXp,
-// Villager.increaseMerchantCareer, Villager.updateTrades,
-// Villager.customServerAiStep (entity event 14)
 func (s *Server) villagerTraded(ent *mobEntity, buyer uuid.UUID, now []inventory.Offer, saved []int, traded []inventory.Offer) (levelled bool, reputation int) {
 	s.mobsMu.Lock()
 	m := ent.mob
@@ -228,8 +199,6 @@ func (s *Server) villagerTraded(ent *mobEntity, buyer uuid.UUID, now []inventory
 	if len(traded) > 0 {
 		m.TradeNotified()
 		if m.Type == entity.TypeVillager {
-			// vanilla: Villager.customServerAiStep applies the TRADE gossip on
-			// the next tick, after updateSpecialPrices read the reputation.
 			reputation = int(m.PlayerReputation(buyer))
 			m.OnReputationEvent(entity.ReputationTrade, buyer)
 		}
@@ -256,7 +225,6 @@ func (s *Server) villagerTraded(ent *mobEntity, buyer uuid.UUID, now []inventory
 	}
 	s.tellSplashMob(w, regenTell)
 	for _, value := range orbs {
-		// Added whole (addFreshEntity), so it does not merge.
 		vx, vy, vz := s.orbPopVector()
 		s.spawnOrb(w, x, y+0.5, z, vx, vy, vz, value)
 	}
@@ -267,14 +235,12 @@ func (s *Server) villagerTraded(ent *mobEntity, buyer uuid.UUID, now []inventory
 	return len(draws) > 0, reputation
 }
 
-// tradeDrawState keeps first-use readers waiting until all queued levels are drawn.
 type tradeDrawState struct {
 	done    chan struct{}
 	tail    chan struct{}
 	pending int
 }
 
-// mobTradeDraw owns a trade draw's inputs while destination chunks are loaded.
 type mobTradeDraw struct {
 	w                  *world.World
 	mob                *entity.Mob
@@ -286,7 +252,6 @@ type mobTradeDraw struct {
 	previous, finished chan struct{}
 }
 
-// prepareTradeDraw snapshots inputs under the mob lock.
 func (s *Server) prepareTradeDraw(w *world.World, m *entity.Mob) mobTradeDraw {
 	sets := []string{strings.TrimPrefix(m.Villager.Profession, "minecraft:") + "/level_" + strconv.Itoa(m.Villager.Level)}
 	if m.Type == entity.TypeWanderingTrader {
@@ -315,10 +280,7 @@ func (s *Server) prepareTradeDraw(w *world.World, m *entity.Mob) mobTradeDraw {
 		rng: entity.NewDice(m.Rand.Int63())}
 }
 
-// finishTradeDraw searches and renders maps without the mob lock, then publishes offers.
-// vanilla: Villager.updateTrades, WanderingTrader.updateTrades
 func (s *Server) finishTradeDraw(draw mobTradeDraw) {
-	// A first-use search can still be running when a tick queues the next level.
 	if draw.previous != nil {
 		<-draw.previous
 	}
@@ -332,12 +294,9 @@ func (s *Server) finishTradeDraw(draw mobTradeDraw) {
 	s.tradeRollMu.Unlock()
 	tag = s.askAcquiredTrades(draw, tag)
 	s.mobsMu.Lock()
-	// vanilla: AbstractVillager.getOffers publishes a list even without a trade set.
 	if draw.mob.Offers == nil {
 		draw.mob.Offers = nbt.Compound{"Recipes": nbt.List{Elem: nbt.TypeCompound}}
 	}
-	// Trades can update the existing recipes while a level-up draw searches.
-	// Append to the live offers so those uses, demand and discounts survive.
 	if tag != nil {
 		old, _ := nbt.Get[nbt.List](draw.mob.Offers, "Recipes")
 		added, _ := nbt.Get[nbt.List](tag, "Recipes")

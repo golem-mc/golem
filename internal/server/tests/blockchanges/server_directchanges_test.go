@@ -61,7 +61,7 @@ func TestFillSendsLightBeforeBlocksOnFirstFlush(t *testing.T) {
 	collect := func(id int32, data []byte) {
 		switch id {
 		case protocol.IDPlayUpdateLight:
-			if x, z, _, _, _, _ := lightMasks(t, data); x == 0 && z == 0 {
+			if u := servertest.ReadLightUpdate(t, data); u.X == 0 && u.Z == 0 {
 				ids = append(ids, id)
 			}
 		case protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks:
@@ -87,15 +87,6 @@ func TestFillSendsLightBeforeBlocksOnFirstFlush(t *testing.T) {
 	if beforeFlush != 0 || !slices.Equal(ids, want) {
 		t.Fatalf("got packets %v (%d before the flush), want Update Light then Update Section Blocks on the flush", ids, beforeFlush)
 	}
-}
-
-// lightMasks reads an Update Light payload's chunk position and four masks.
-func lightMasks(t *testing.T, data []byte) (x, z int32, sky, block, emptySky, emptyBlock uint64) {
-	t.Helper()
-	r := protocol.NewReader(data)
-	x, z = r.ReadVarInt(), r.ReadVarInt()
-	set := r.ReadBitSet
-	return x, z, set(), set(), set(), set()
 }
 
 // A /setblock with a block entity tag arrives as the Block Update, then the
@@ -133,7 +124,7 @@ func TestUpdateLightGoesOnlyToBorderPlayers(t *testing.T) {
 	var edgeLight bool
 	edge.ReadTicks(srv, 1, func(id int32, data []byte) bool {
 		if id == protocol.IDPlayUpdateLight {
-			if x, z, _, _, _, _ := lightMasks(t, data); x == 0 && z == 0 {
+			if u := servertest.ReadLightUpdate(t, data); u.X == 0 && u.Z == 0 {
 				edgeLight = true
 			}
 		}

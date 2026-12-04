@@ -1,9 +1,10 @@
 package protocol
 
 import (
-	"math"
 	"strconv"
 	"strings"
+
+	"github.com/golem-mc/golem/nbt"
 )
 
 // Plain flattens the component to the plain text the vanilla console logs:
@@ -208,43 +209,6 @@ func (w *textWriter) template(template string, args []Text, st style) {
 	w.drawn = out.drawn
 }
 
-// javaFloat renders a float the way Java's Float.toString does, which is
-// what the vanilla client's argument rendering falls back to: the shortest
-// digits that read back as the same number, with a fraction always shown.
-func javaFloat(f float32) string {
-	s := strconv.FormatFloat(float64(f), 'g', -1, 32)
-	if !strings.ContainsAny(s, ".eE") {
-		s += ".0"
-	}
-	return s
-}
+func javaFloat(f float32) string { return nbt.JavaFloatText(float64(f), 32) }
 
-// javaDouble keeps Double.toString's precision, fraction and exponent form.
-// vanilla: TranslatableContents.getArgument
-func javaDouble(f float64) string {
-	if math.IsInf(f, 1) {
-		return "Infinity"
-	}
-	if math.IsInf(f, -1) {
-		return "-Infinity"
-	}
-	format := byte('f')
-	if a := math.Abs(f); a != 0 && (a < 1e-3 || a >= 1e7) {
-		format = 'E'
-	}
-	s := strconv.FormatFloat(f, format, -1, 64)
-	mantissa, exponent, scientific := strings.Cut(s, "E")
-	if scientific && !strings.Contains(mantissa, ".") {
-		// Double.toString chooses the closest decimal with at least two
-		// significant digits, even when one digit would round-trip.
-		mantissa, exponent, _ = strings.Cut(strconv.FormatFloat(f, 'E', 1, 64), "E")
-	}
-	if !strings.Contains(mantissa, ".") && !math.IsNaN(f) {
-		mantissa += ".0"
-	}
-	if scientific {
-		n, _ := strconv.Atoi(exponent)
-		return mantissa + "E" + strconv.Itoa(n)
-	}
-	return mantissa
-}
+func javaDouble(f float64) string { return nbt.JavaFloatText(f, 64) }

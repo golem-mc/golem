@@ -21,9 +21,6 @@ type dragonDeathEffect struct {
 	silent  bool
 }
 
-// discardMob removes the body without tickDeath's animation, drops or
-// experience, answering where it stood; false when it is not in a herd.
-// vanilla: Entity.discard
 func (s *Server) discardMob(ent *mobEntity) (x, y, z float64, ok bool) {
 	s.mobsMu.Lock()
 	h := s.herdOf(ent.w)
@@ -50,9 +47,7 @@ func (s *Server) discardMob(ent *mobEntity) (x, y, z float64, ok bool) {
 	return x, y, z, true
 }
 
-// killDragon removes the body before completing the fight. The fight lock
-// must never be taken under mobsMu.
-// vanilla: EnderDragon.kill
+// Release mobsMu before taking the fight lock.
 func (s *Server) killDragon(ent *mobEntity) {
 	x, y, z, ok := s.discardMob(ent)
 	if !ok {
@@ -77,8 +72,6 @@ func (t *mobDimTick) dragonDeath(fx *mobEffects, ev entity.MobEvent) {
 	}
 }
 
-// applyDragonDeath runs after mobsMu; the fight mutex precedes that lock.
-// vanilla: EnderDragon.tickDeath, EnderDragonFight.setDragonKilled
 func (s *Server) applyDragonDeath(d dragonDeathEffect) {
 	f := s.dimensionOfWorld(d.w).dragonFight
 	if f != nil {
@@ -108,8 +101,6 @@ func (s *Server) applyDragonDeath(d dragonDeathEffect) {
 	}
 }
 
-// setDragonKilled completes only the fight's linked dragon; f.mu is held.
-// vanilla: EnderDragonFight.setDragonKilled
 func (s *Server) setDragonKilled(w *world.World, f *dragonFight, id uuid.UUID) {
 	if id != f.dragon {
 		return
@@ -149,7 +140,6 @@ func dragonPodium(f *dragonFight) [3]int32 {
 }
 
 func (s *Server) placeDragonPodium(w *world.World, f *dragonFight, active bool) {
-	// vanilla: EnderDragonFight.spawnExitPortal
 	if _, ok := f.data["exit_portal_location"]; !ok {
 		y := w.NoLeavesHeight(0, 0)
 		for y > 63 && registry.BlockOf(w.BlockAt(0, y, 0)) == registry.BlockBedrock {
@@ -181,8 +171,6 @@ func (s *Server) placeDragonPodium(w *world.World, f *dragonFight, active bool) 
 	}
 }
 
-// tryRespawnDragon tests the four unit boxes above the podium rim.
-// vanilla: EndCrystalItem.useOn, EnderDragonFight.tryRespawn
 func (s *Server) tryRespawnDragon(w *world.World) {
 	f := s.dimensionOfWorld(w).dragonFight
 	if f == nil {
@@ -224,9 +212,6 @@ type dragonRitualEffect struct {
 	players  []uuid.UUID
 }
 
-// stepDragonRespawn changes saved state under the fight lock; explosions run
-// after it releases because a blast calls back into onCrystalDestroyed.
-// vanilla: DragonRespawnStage
 func (s *Server) stepDragonRespawn(w *world.World, f *dragonFight) dragonRitualEffect {
 	fx := dragonRitualEffect{w: w, f: f, spike: -1}
 	s.lockTick(&s.endCrystalsMu)
@@ -321,7 +306,6 @@ func (s *Server) applyDragonRitual(fx dragonRitualEffect) {
 	}
 	if fx.finish {
 		s.resetDragonSpikeCrystals(fx.w, fx.f)
-		// Remove all ritual crystals before the blasts so they cannot set each other off.
 		s.lockTick(&s.endCrystalsMu)
 		for _, ent := range fx.crystals {
 			s.removeEndCrystalLocked(ent)
@@ -342,7 +326,6 @@ func (s *Server) applyDragonRitual(fx dragonRitualEffect) {
 	}
 }
 
-// dragonEvent routes a dragon's shot, flame or death event.
 func (t *mobDimTick) dragonEvent(fx *mobEffects, ev entity.MobEvent) {
 	if ev.Kind == entity.MobDragonDeath {
 		t.dragonDeath(fx, ev)

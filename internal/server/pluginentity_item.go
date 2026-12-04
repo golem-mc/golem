@@ -36,11 +36,6 @@ func (e pluginItemEntity) Owner() (plugin.UUID, bool)   { return e.uuidField("Ow
 func (e pluginItemEntity) SetOwner(id plugin.UUID)      { e.setUUID("Owner", id) }
 func (e pluginItemEntity) Thrower() (plugin.UUID, bool) { return e.uuidField("Thrower") }
 
-// DropItem drops the stack as a broken block's drop does when naturally is
-// set: each axis offset up to a quarter block and the entity's half height
-// below the point, with the item's own random motion; otherwise it appears
-// at rest where asked.
-// vanilla: Block.popResource, ItemEntity.<init>
 func (w pluginWorld) DropItem(pos plugin.Vec3, s plugin.ItemStack, naturally bool) plugin.ItemEntity {
 	st, ok := pluginProtocolStack(s)
 	if !ok || s.Empty() || math.IsNaN(pos.X+pos.Y+pos.Z) || math.IsInf(pos.X+pos.Y+pos.Z, 0) {

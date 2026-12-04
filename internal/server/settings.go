@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// persistSetting applies edit to the config and writes server.properties at
-// once. vanilla: DedicatedServerSettings.update
 func (s *Server) persistSetting(edit func(*config.Config)) {
 	s.settingsMu.Lock()
 	defer s.settingsMu.Unlock()
@@ -22,24 +20,17 @@ func (s *Server) persistSetting(edit func(*config.Config)) {
 	}
 }
 
-// autoSaving reports whether the auto-save writes the levels.
-// vanilla: MinecraftServer.isAutoSave
 func (s *Server) autoSaving() bool {
 	s.savingMu.Lock()
 	defer s.savingMu.Unlock()
 	return !s.savingOff
 }
 
-// setIdleTimeout applies an idle kick of minutes and persists it.
-// vanilla: DedicatedServer.setPlayerIdleTimeout
 func (s *Server) setIdleTimeout(minutes int) {
 	s.idleTimeout.Store(int32(min(minutes, math.MaxInt32)))
 	s.persistSetting(func(c *config.Config) { c.PlayerIdleTimeout = minutes })
 }
 
-// setViewDistance applies a view distance of d chunks, persists it and
-// resizes every player's view.
-// vanilla: DedicatedServer.setViewDistance, PlayerList.setViewDistance
 func (s *Server) setViewDistance(d int) {
 	d = clampDistance(d)
 	s.viewDistance.Store(int32(d))
@@ -48,8 +39,6 @@ func (s *Server) setViewDistance(d int) {
 	s.resizeViews()
 }
 
-// setSimulationDistance is setViewDistance for the simulation distance.
-// vanilla: DedicatedServer.setSimulationDistance, PlayerList.setSimulationDistance
 func (s *Server) setSimulationDistance(d int) {
 	d = clampDistance(d)
 	s.simulationDistance.Store(int32(d))
@@ -58,25 +47,17 @@ func (s *Server) setSimulationDistance(d int) {
 	s.resizeViews()
 }
 
-// clampDistance bounds a distance to 2-32. Unlike vanilla, which stores the
-// raw value and clamps only where it reads it: config.parseDistance refuses
-// anything outside 2-32, so a stored 40 would stop the next start.
-// vanilla: ChunkMap.setServerViewDistance
+// Clamp the saved value. Vanilla clamps only when reading it.
 func clampDistance(d int) int {
 	return min(max(d, config.MinDistance), config.MaxDistance)
 }
 
-// distancePayload is set_chunk_cache_radius's and set_simulation_distance's
-// one field.
 func distancePayload(d int) []byte {
 	var b protocol.Buffer
 	b.PutVarInt(int32(d))
 	return b.Bytes()
 }
 
-// resizeViews has every player's sender re-book its view at the current
-// distances, sending the new ring and forgetting chunks outside it.
-// vanilla: ChunkMap.updateChunkTracking
 func (s *Server) resizeViews() {
 	for _, c := range s.playerClients() {
 		c.sendChunksAsync()
@@ -98,9 +79,6 @@ type stringSetting struct {
 	set func(*Server, string)
 }
 
-// boolSettings, intSettings and stringSettings are the management
-// serversettings the server holds, by method name.
-// vanilla: DedicatedServer's setters
 var boolSettings = map[string]boolSetting{
 	"accept_transfers": {
 		get: func(s *Server) bool { return s.acceptsTransfers.Load() },
@@ -125,7 +103,6 @@ var boolSettings = map[string]boolSetting{
 	},
 	"autosave": {
 		get: (*Server).autoSaving,
-		// Not persisted: it is /save-off's flag. vanilla: MinecraftServer.setAutoSave
 		set: func(s *Server, v bool) { s.SetSaving(v) },
 	},
 	"use_allowlist": {
@@ -151,7 +128,6 @@ var boolSettings = map[string]boolSetting{
 			s.persistSetting(func(c *config.Config) { c.AllowFlight = v })
 		},
 	},
-	// vanilla: DedicatedServer.setForceGameMode
 	"force_game_mode": {
 		get: func(s *Server) bool { return s.forceGameMode.Load() },
 		set: func(s *Server, v bool) {
@@ -233,8 +209,6 @@ var stringSettings = map[string]stringSetting{
 			s.persistSetting(func(c *config.Config) { c.MOTD = v })
 		},
 	},
-	// Ignores the difficulty lock, and is hard on a hardcore world whatever
-	// was asked. vanilla: DedicatedServer.setDifficulty, forceDifficulty
 	"difficulty": {
 		get: func(s *Server) string { return difficultyName(s.world.Difficulty()) },
 		set: func(s *Server, v string) {
@@ -243,8 +217,6 @@ var stringSettings = map[string]stringSetting{
 			s.broadcastDifficulty()
 		},
 	},
-	// The properties' gamemode, which /defaultgamemode leaves alone.
-	// vanilla: DedicatedServer.gameMode, setGameMode
 	"game_mode": {
 		get: func(s *Server) string {
 			s.settingsMu.Lock()
@@ -259,7 +231,6 @@ var stringSettings = map[string]stringSetting{
 	},
 }
 
-// difficultyName is the server.properties name of difficulty d.
 func difficultyName(d uint8) string {
 	for name, n := range configDifficultyNames {
 		if n == d {

@@ -352,3 +352,38 @@ func TestATamedWolfsDeathIsToldToItsOwnerOnly(t *testing.T) {
 		})
 	}
 }
+
+func TestATamedWolfLandingInALadderCellDiesFromAHighPlace(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.MobTestConfig()
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	srv, _, owner := wolfSceneWith(t, "Owner", cfg)
+	srv.RunLine("fill 4 64 1 4 65 3 stone")
+	srv.RunLine("setblock 3 64 2 ladder[facing=west]")
+	id := srv.SpawnMob(wolfType, 2.95, 64.3, 2.5)
+	if !srv.TameMobFor(id, "Owner") {
+		t.Fatal("wolf not tamed")
+	}
+	identity, ok := srv.MobUUID(id)
+	if !ok {
+		t.Fatal("wolf has no UUID")
+	}
+	srv.RunLine("data merge entity " + identity + " {Health:1f,OnGround:0b,Motion:[1d,-0.5d,0d],fall_distance:30d}")
+	owner.Settle()
+	servertest.RunTicks(t, srv, 1)
+
+	var want protocol.Buffer
+	want.PutText(protocol.Text{Translate: "death.fell.accident.generic", With: []protocol.Text{
+		servertest.EntityDisplayComponent(wolfType, "entity.minecraft.wolf", uuid.MustParse(identity)),
+	}})
+	want.PutBool(false)
+	var got []byte
+	owner.SettleAndCollect(func(pid int32, data []byte) {
+		if pid == protocol.IDPlaySystemChat && bytes.Contains(data, []byte("death.")) {
+			got = data
+		}
+	})
+	if !bytes.Equal(got, want.Bytes()) {
+		t.Errorf("pet death message = %q, want %q", got, want.Bytes())
+	}
+}

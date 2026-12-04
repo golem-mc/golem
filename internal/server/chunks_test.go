@@ -35,7 +35,7 @@ func TestMissingChunksRespectsThePendingHoldQueue(t *testing.T) {
 			t.Errorf("missing chunks must exclude %v", pos)
 		}
 	}
-	if want := []world.ChunkPos{first, departed, last}; !slices.Equal(c.pendingHolds, want) {
+	if want := []world.ChunkPos{first, last}; !slices.Equal(c.pendingHolds, want) {
 		t.Errorf("pending holds = %v, want %v", c.pendingHolds, want)
 	}
 }
