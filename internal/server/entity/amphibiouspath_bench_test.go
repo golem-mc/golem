@@ -15,6 +15,6 @@ func BenchmarkAmphibiousPath(b *testing.B) {
 	f := footprintOf(0.75, 0.42)
 	f.amphibious = true
 	for b.Loop() {
-		findPath(w, f, Waypoint{0, 60, 0}, Waypoint{12, 60, 12}, pathMaxRange, 0)
+		(*MobPathScratch)(nil).findPath(w, f, Waypoint{0, 60, 0}, Waypoint{12, 60, 12}, pathMaxRange, 0)
 	}
 }

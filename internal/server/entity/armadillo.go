@@ -108,7 +108,7 @@ func (m *Mob) armadilloHurt(amount float64, damageType registry.DamageType, livi
 func (m *Mob) ArmadilloScared() bool { return m.Type == TypeArmadillo && m.armadilloState != 0 }
 
 func (m *Mob) armadilloCanRoll() bool {
-	if src := m.lastDamageSource(); src != 0 && src.InTag(panicEnvironmentalCauses) {
+	if src := m.LastDamageType(); src != 0 && src.InTag(panicEnvironmentalCauses) {
 		return false
 	}
 	return !m.panicking() && !m.InWater() && !m.InLava() && m.LeashHolderID == 0 && !m.RidesVehicle && len(m.Passengers) == 0
@@ -136,14 +136,14 @@ func (m *Mob) armadilloScareStep(t *tickView) {
 		m.armadilloDanger--
 	}
 	near := func(x, y, z, w, h float64) bool {
-		reach := 7 + (m.width()+w)/2
-		return math.Abs(x-m.X) < reach && math.Abs(z-m.Z) < reach && y+h > m.Y-2 && y < m.Y+m.height()+2
+		reach := 7 + (m.BbWidth()+w)/2
+		return math.Abs(x-m.X) < reach && math.Abs(z-m.Z) < reach && y+h > m.Y-2 && y < m.Y+m.BbHeight()+2
 	}
 	m.armadilloScan--
 	if m.armadilloScan <= 0 {
 		m.armadilloScan = 5
 		for _, o := range t.others {
-			if o != m && o.Alive() && (o.ID == m.LastAttackerID() || registry.EntityType(o.typeID()).InTag(registry.EntityTypeTagIDUndead)) && near(o.X, o.Y, o.Z, o.width(), o.height()) {
+			if o != m && o.Alive() && (o.ID == m.LastAttackerID() || registry.EntityType(o.TypeID()).InTag(registry.EntityTypeTagIDUndead)) && near(o.X, o.Y, o.Z, o.BbWidth(), o.BbHeight()) {
 				m.armadilloDanger = 80
 				break
 			}

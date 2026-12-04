@@ -221,9 +221,9 @@ func (m *Mob) creakingPlayers(t *tickView) []*Player {
 }
 
 func (m *Mob) containsPoint(x, y, z float64) bool {
-	half := m.width() / 2
+	half := m.BbWidth() / 2
 	return x >= m.X-half && x < m.X+half && z >= m.Z-half && z < m.Z+half &&
-		y >= m.Y && y < m.Y+m.height()
+		y >= m.Y && y < m.Y+m.BbHeight()
 }
 
 func (m *Mob) creakingCanMove(t *tickView, near []*Player) (frozen bool) {
@@ -286,7 +286,7 @@ func (m *Mob) creakingTarget(t *tickView, near []*Player) {
 }
 
 func (m *Mob) lookedAt(w World, p *Player) bool {
-	eyeY := m.Y + m.eyeHeight()
+	eyeY := m.Y + m.EyeHeight()
 	yaw, pitch := p.Yaw*math.Pi/180, p.Pitch*math.Pi/180
 	lx := -math.Sin(yaw) * math.Cos(pitch)
 	ly := -math.Sin(pitch)

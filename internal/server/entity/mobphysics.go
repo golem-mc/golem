@@ -160,7 +160,7 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 
 	blockFriction := 1.0
 	if m.OnGround {
-		blockFriction = groundFrictionBelow(w, m.X, m.Y, m.Z, m.width()/2)
+		blockFriction = groundFrictionBelow(w, m.X, m.Y, m.Z, m.BbWidth()/2)
 		modifier := 1.0
 		if m.Type == TypeSulfurCube {
 			modifier = m.sulfurProf().friction
@@ -221,7 +221,7 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 		}
 	}
 	if m.OnGround && !m.SteppingCarefully() {
-		slimeStep(w, m.X, m.Y, m.Z, m.width()/2, m.VY, &m.VX, &m.VZ)
+		slimeStep(w, m.X, m.Y, m.Z, m.BbWidth()/2, m.VY, &m.VX, &m.VZ)
 	}
 
 	m.bankFall(w, oldX, oldY, oldZ, m.waterAtFeet(w))
@@ -257,7 +257,7 @@ func (m *Mob) resolveLanding(w World, events []MobEvent, wasOnGround bool) []Mob
 		events = append(events, MobEvent{Mob: m, Kind: MobBouncedOff})
 	}
 	if m.bounced {
-		x, y, z, state := rules.OnPosCell(w, m.X, m.Y, m.Z, m.width()/2)
+		x, y, z, state := rules.OnPosCell(w, m.X, m.Y, m.Z, m.BbWidth()/2)
 		if sound := rules.BounceSound(state); sound != registry.SoundNone {
 			events = append(events, MobEvent{Mob: m, Kind: MobBounced, SoundID: sound, X: float64(x), Y: float64(y), Z: float64(z)})
 		}
@@ -327,7 +327,7 @@ func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) (feet uint16)
 
 	if dy < 0 {
 		oldY := m.Y
-		landY, blocked := clipFall(w, ctx, m.X, m.Z, m.width()/2, m.Y, dy)
+		landY, blocked := clipFall(w, ctx, m.X, m.Z, m.BbWidth()/2, m.Y, dy)
 		if blocked {
 			m.Y = landY
 			m.VY = m.bounceOnLanding(w, m.Y-oldY)
@@ -343,9 +343,9 @@ func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) (feet uint16)
 			m.OnGround = false
 		}
 	} else if dy > 0 {
-		topY, blocked := clipRise(w, ctx, m.X, m.Z, m.width()/2, m.Y+m.height(), dy)
-		moved := topY - m.height() - m.Y
-		m.Y = topY - m.height()
+		topY, blocked := clipRise(w, ctx, m.X, m.Z, m.BbWidth()/2, m.Y+m.BbHeight(), dy)
+		moved := topY - m.BbHeight() - m.Y
+		m.Y = topY - m.BbHeight()
 		if blocked {
 			m.VY = m.bounceOffCeiling(moved)
 			m.Impulse = m.Impulse || m.VY != 0
@@ -418,7 +418,7 @@ func (m *Mob) stuckInBlocks(w World, scan *contactScan) stuckFactor {
 }
 
 func (m *Mob) moveHorizontal(w World, ctx collideCtx, dx, dz float64) {
-	h, hw := m.height(), m.width()/2
+	h, hw := m.BbHeight(), m.BbWidth()/2
 	startX, startZ := m.X, m.Z
 
 	box, obstacle, blockedX, blockedZ := collideHorizontal(w, ctx, m.mobBox(), dx, dz)
@@ -495,7 +495,7 @@ func PushApart(fromX, fromZ, toX, toZ float64) (px, pz float64) {
 }
 
 func (m *Mob) pushStep(w World, players []Player, others []*Mob, events []MobEvent) []MobEvent {
-	bw, h, pushable := m.width(), m.height(), m.Pushable() && !m.isVehicle()
+	bw, h, pushable := m.BbWidth(), m.BbHeight(), m.Pushable() && !m.isVehicle()
 	ghost := m.Type == TypeVex
 	total, standing := 0, 0
 	for i := range players {
@@ -546,7 +546,7 @@ func (m *Mob) pushStep(w World, players []Player, others []*Mob, events []MobEve
 			continue
 		}
 		if !boxesOverlap(m.X, m.Y, m.Z, bw, h,
-			other.X, other.Y, other.Z, other.width(), other.height()) {
+			other.X, other.Y, other.Z, other.BbWidth(), other.BbHeight()) {
 			continue
 		}
 		if !PushableBy(m.Team, m.TeamCollision, other.Team, other.TeamCollision) {
@@ -670,7 +670,7 @@ type pushEntry struct {
 }
 
 func (g *pushGrid) entryOf(m *Mob) pushEntry {
-	hw := m.width() / 2
+	hw := m.BbWidth() / 2
 	if hw > g.wide {
 		g.wide = hw
 	}
@@ -680,7 +680,7 @@ func (g *pushGrid) entryOf(m *Mob) pushEntry {
 	return pushEntry{
 		m:    m,
 		minX: m.X - hw, maxX: m.X + hw,
-		minY: m.Y, maxY: m.Y + m.height(),
+		minY: m.Y, maxY: m.Y + m.BbHeight(),
 		minZ: m.Z - hw, maxZ: m.Z + hw,
 	}
 }
@@ -847,11 +847,6 @@ func (g *pushGrid) file(cell pushCellKey, e pushEntry) int {
 	return len(c)
 }
 
-func (g *pushGrid) add(m *Mob, idx int) {
-	m.pushCell = cellOf(m.X, m.Z)
-	g.addFiled(m, idx)
-}
-
 func (g *pushGrid) addFiled(m *Mob, idx int) {
 	m.pushIdx = idx
 	m.pushSlot = g.file(m.pushCell, g.entryOf(m))
@@ -906,8 +901,8 @@ func (g *pushGrid) candidates(m *Mob, inflate float64) []*Mob {
 
 // The returned slice is valid until the next grid query.
 func (g *pushGrid) gather(m *Mob, inflate float64) []*Mob {
-	hw := m.width() / 2
-	qw, qh := hw+inflate, m.height()+inflate
+	hw := m.BbWidth() / 2
+	qw, qh := hw+inflate, m.BbHeight()+inflate
 	box := AABB{m.X - qw, m.Y - inflate, m.Z - qw, m.X + qw, m.Y + qh, m.Z + qw}
 	return g.gatherBox(box)
 }
@@ -1131,7 +1126,7 @@ func (m *Mob) bounceOnLanding(w World, moved float64) float64 {
 	if -m.VY <= gravity {
 		return 0
 	}
-	state := rules.OnPos(w, m.X, m.Y, m.Z, m.width()/2)
+	state := rules.OnPos(w, m.X, m.Y, m.Z, m.BbWidth()/2)
 	rest := 0.0
 	if !registry.BlockOf(state).InTag(registry.TagIDSuppressesBounce) {
 		rest = math.Max(m.bounciness(), rules.BlockBounceRestitution(state, true))

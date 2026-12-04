@@ -19,7 +19,7 @@ func BenchmarkProjectileWaterTick(b *testing.B) {
 				a := newTestTrident(7)
 				a.Loyalty = 3
 				a.RestoreDealtDamage(true)
-				owner := PlayerTarget(7, 10, 64, 0, false)
+				owner := SizedPlayerTarget(7, 10, 64, 0, PlayerWidth, PlayerHeight, playerEyeHeight, false)
 				b.ReportAllocs()
 				for b.Loop() {
 					a.X, a.Y, a.Z = 0.5, 64, 0.5

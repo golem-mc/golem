@@ -58,7 +58,7 @@ func (g *dolphinPlayGoal) drop(t *tickView) {
 	m := g.m
 	yaw, pitch := float64(m.Yaw)*math.Pi/180, float64(m.Pitch)*math.Pi/180
 	dir, power := float64(m.Rand.Float32())*math.Pi*2, float64(0.02*m.Rand.Float32())
-	t.events = append(t.events, MobEvent{Mob: m, Kind: MobThrewItem, Stack: m.MainHand, Owned: true, X: m.X, Y: m.Y + m.eyeHeight() - float64(float32(0.3)), Z: m.Z,
+	t.events = append(t.events, MobEvent{Mob: m, Kind: MobThrewItem, Stack: m.MainHand, Owned: true, X: m.X, Y: m.Y + m.EyeHeight() - float64(float32(0.3)), Z: m.Z,
 		VX: float64(float32(0.3))*-math.Sin(yaw)*math.Cos(pitch) + math.Cos(dir)*power,
 		VY: float64(float32(0.3)) * math.Sin(pitch) * 1.5,
 		VZ: float64(float32(0.3))*math.Cos(yaw)*math.Cos(pitch) + math.Sin(dir)*power})

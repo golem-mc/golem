@@ -73,7 +73,7 @@ func TestDolphinBreathMoistnessAndSave(t *testing.T) {
 	if !back.dolphin.gotFish || back.dolphin.moistness != 1234 || !back.IsBaby() || back.AirSupply != 4800 {
 		t.Fatalf("lost saved state: %v", tag)
 	}
-	if IsAnimal(TypeDolphin) || !Leashable(TypeDolphin) || back.eyeHeight() != 0.09375 {
+	if IsAnimal(TypeDolphin) || !Leashable(TypeDolphin) || back.EyeHeight() != 0.09375 {
 		t.Fatal("ageable water creature capabilities")
 	}
 	back.LoadFrom(nbt.Compound{}, nil, nil)
@@ -211,7 +211,7 @@ func TestDolphinPlaysWithWaterItemsAndThrowsItsWholeHand(t *testing.T) {
 		t.Fatal("no play sound")
 	}
 	stack := protocol.ItemStack{ItemID: int32(registry.ItemStick), Count: 12}
-	takes := Mobs{m}.TakeLoot([]LootItem{{X: m.X, Y: m.Y, Z: m.Z, Stack: stack}})
+	takes := Mobs{m}.TakeLootWithPreparedGrid([]LootItem{{X: m.X, Y: m.Y, Z: m.Z, Stack: stack}}, nil)
 	if len(takes) != 1 || takes[0].Count != 12 || takes[0].Slot != "mainhand" {
 		t.Fatalf("pickup %+v", takes)
 	}

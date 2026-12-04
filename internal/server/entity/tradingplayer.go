@@ -54,7 +54,7 @@ func (g *tradingPlayerGoal) Tick(t *tickView) {
 	m := g.m
 	dx, dz := p.X-m.X, p.Z-m.Z
 	m.HeadYaw = float32(yawToward(dx, dz))
-	m.Pitch = float32(pitchToward(dx, p.Y+p.eyeHeight()-(m.Y+m.height()*0.85), dz))
+	m.Pitch = float32(pitchToward(dx, p.Y+p.eyeHeight()-(m.Y+m.BbHeight()*0.85), dz))
 	if g.trader {
 		m.stopSeeking()
 		return

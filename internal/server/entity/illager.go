@@ -138,7 +138,7 @@ func (g *lookAtMob) CanStart(t *tickView) bool {
 	var nearest *Mob
 	best := g.rangeSq()
 	for _, o := range t.others {
-		if o == m || !o.Alive() || math.Abs(o.Y-m.Y) > m.height()+lookAtMobRangeY {
+		if o == m || !o.Alive() || math.Abs(o.Y-m.Y) > m.BbHeight()+lookAtMobRangeY {
 			continue
 		}
 		if d := Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z); d <= best {
@@ -174,7 +174,7 @@ func (g *lookAtMob) Tick(t *tickView) {
 		m := g.m
 		dx, dz := o.X-m.X, o.Z-m.Z
 		m.HeadYaw = float32(yawToward(dx, dz))
-		m.Pitch = float32(pitchToward(dx, o.Y+o.eyeHeight()-(m.Y+m.eyeHeight()), dz))
+		m.Pitch = float32(pitchToward(dx, o.Y+o.EyeHeight()-(m.Y+m.EyeHeight()), dz))
 	}
 }
 

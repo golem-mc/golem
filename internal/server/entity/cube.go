@@ -254,7 +254,7 @@ func (m *Mob) cubeTouches(w World, players []Player) []Player {
 }
 
 func (m *Mob) cubeHitsGolem(w World, golem *Mob, events []MobEvent) []MobEvent {
-	if !m.isCube() || !m.cubeDealsDamage() || !golem.Alive() || !m.seesPoint(w, golem.X, golem.Y+golem.eyeHeight(), golem.Z) {
+	if !m.isCube() || !m.cubeDealsDamage() || !golem.Alive() || !m.seesPoint(w, golem.X, golem.Y+golem.EyeHeight(), golem.Z) {
 		return events
 	}
 	pitch := (m.Rand.Float32()-m.Rand.Float32())*0.2 + 1
@@ -271,7 +271,7 @@ func (m *Mob) Splits() []Split {
 	if !m.isCube() || m.Size <= 1 || m.SulfurPrimed() {
 		return nil
 	}
-	offset := float32(m.width()) / 2
+	offset := float32(m.BbWidth()) / 2
 	count := 2
 	if m.Type != TypeSulfurCube {
 		count += m.Rand.Intn(3)

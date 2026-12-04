@@ -226,10 +226,6 @@ func swimCellOpen(w World, ew, eh, x, y, z int32) bool {
 	return waterPathfindable(w.BlockAt(x+ew-1, y+eh-1, z+ew-1))
 }
 
-func findSwimPath(w World, ew, eh int32, start, target Waypoint, reach int32, maxLength float64, maxVisited int) []Waypoint {
-	return (*MobPathScratch)(nil).findSwimPath(w, ew, eh, start, target, reach, maxLength, maxVisited, false)
-}
-
 func findSwimPathBreaching(s *swimScratch, w World, ew, eh int32, start, target Waypoint, reach int32, maxLength float64, maxVisited int, breach bool) []Waypoint {
 	maxRange := int32(-1)
 	if maxLength <= 0 {
@@ -322,14 +318,14 @@ func swimSideOpen(around [6]*swimNode, d [2]int32) bool {
 }
 
 func (m *Mob) footprintCells() (ew, eh int32) {
-	return int32(math.Floor(m.width() + 1)), int32(math.Floor(m.height() + 1))
+	return int32(math.Floor(m.BbWidth() + 1)), int32(math.Floor(m.BbHeight() + 1))
 }
 
 func (m *Mob) swimStart() Waypoint {
 	return Waypoint{
-		int32(math.Floor(m.X - m.width()/2)),
+		int32(math.Floor(m.X - m.BbWidth()/2)),
 		int32(math.Floor(m.Y + 0.5)),
-		int32(math.Floor(m.Z - m.width()/2)),
+		int32(math.Floor(m.Z - m.BbWidth()/2)),
 	}
 }
 
@@ -388,19 +384,19 @@ func (m *Mob) swimNavTickAt(w World, speed float64) {
 	if len(n.path) == 0 {
 		return
 	}
-	n.flyX, n.flyZ = waypointPoint(n.path[0], m.width())
+	n.flyX, n.flyZ = waypointPoint(n.path[0], m.BbWidth())
 	n.flyY = float64(n.path[0].Y)
 }
 
 func (m *Mob) swimMovesDirectly(w World, py float64) bool {
-	tx, tz := waypointPoint(m.nav.path[0], m.width())
-	ty := float64(m.nav.path[0].Y) + m.height()*0.5
+	tx, tz := waypointPoint(m.nav.path[0], m.BbWidth())
+	ty := float64(m.nav.path[0].Y) + m.BbHeight()*0.5
 	// Unlike vanilla's center ray, both edge rays must be clear to avoid wedging.
 	dx, dz := tx-m.X, tz-m.Z
 	l := math.Hypot(dx, dz)
 	var sx, sz float64
 	if l > 0 {
-		sx, sz = -dz/l*m.width()/2, dx/l*m.width()/2
+		sx, sz = -dz/l*m.BbWidth()/2, dx/l*m.BbWidth()/2
 	}
 	for _, k := range [...]float64{0, 1, -1} {
 		if clipArrowFlight(w, m.X+sx*k, py, m.Z+sz*k, dx, ty-py, dz).ok {

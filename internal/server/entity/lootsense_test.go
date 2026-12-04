@@ -38,7 +38,7 @@ func TestIndexedWantedItemsMatchDirectSensing(t *testing.T) {
 				}
 				mobs.SenseWantedItemsWithGrid(w, items, grid, true)
 			} else {
-				mobs.SenseWantedItems(w, items)
+				mobs.SenseWantedItemsWithGrid(w, items, nil, w.MobGriefing())
 			}
 			for _, m := range mobs {
 				if !m.barter.hasWanted || m.barter.wanted.X != items[0].X || m.barter.scanIn != piglinScanTicks {
@@ -75,7 +75,7 @@ func TestIndexedWantedItemsMatchDirectSensing(t *testing.T) {
 				}
 				mobs.SenseWantedItemsWithGrid(w, items, grid, false)
 			} else {
-				mobs.SenseWantedItems(w, items)
+				mobs.SenseWantedItemsWithGrid(w, items, nil, w.MobGriefing())
 			}
 			for _, m := range mobs {
 				if !m.sulfur.hasWanted || m.sulfur.wanted.X != items[0].X || m.sulfur.wantedUntil != m.Age+2 {
@@ -121,7 +121,7 @@ func TestWantedItemSensingUsesBoxOverlap(t *testing.T) {
 					}
 					mobs.SenseWantedItemsWithGrid(w, items, grid, true)
 				} else {
-					mobs.SenseWantedItems(w, items)
+					mobs.SenseWantedItemsWithGrid(w, items, nil, w.MobGriefing())
 				}
 				for _, m := range mobs {
 					if m.barter.hasWanted != tc.want || tc.want && m.barter.wanted.Y != tc.y {

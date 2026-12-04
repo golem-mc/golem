@@ -239,7 +239,7 @@ func (g *goatRamGoal) victims(t *tickView) []ramVictim {
 	}
 	for _, o := range t.others {
 		if o != g.m && o.Alive() && o.Type != TypeGoat {
-			out = append(out, ramVictim{id: o.ID, x: o.X, y: o.Y, z: o.Z, w: o.width(), h: o.height(), eye: o.eyeHeight(), vis: 1})
+			out = append(out, ramVictim{id: o.ID, x: o.X, y: o.Y, z: o.Z, w: o.BbWidth(), h: o.BbHeight(), eye: o.EyeHeight(), vis: 1})
 		}
 	}
 	if t.w.MobGriefing() {
@@ -252,7 +252,7 @@ func (g *goatRamGoal) victims(t *tickView) []ramVictim {
 
 func (g *goatRamGoal) walkable(w World, cell Waypoint) bool {
 	m := g.m
-	foot := footprintOf(g.m.width(), g.m.height())
+	foot := footprintOf(g.m.BbWidth(), g.m.BbHeight())
 	return isStableDestination(w, m, cell) && !hasMalus(w, m, cell) && walkableAt(w, foot, cell.X, cell.Y, cell.Z)
 }
 
@@ -451,15 +451,15 @@ func sign32(v int32) int32 {
 func (g *goatRamGoal) chargeTick(t *tickView) {
 	r, m := &g.m.Goat.ram, g.m
 	for _, v := range g.victims(t) {
-		if math.Abs(v.x-m.X) >= (v.w+m.width())/2 || math.Abs(v.z-m.Z) >= (v.w+m.width())/2 ||
-			v.y >= m.Y+m.height() || v.y+v.h <= m.Y {
+		if math.Abs(v.x-m.X) >= (v.w+m.BbWidth())/2 || math.Abs(v.z-m.Z) >= (v.w+m.BbWidth())/2 ||
+			v.y >= m.Y+m.BbHeight() || v.y+v.h <= m.Y {
 			continue
 		}
 		force := goatAdultKnockback
 		if m.IsBaby() {
 			force = goatBabyKnockback
 		}
-		speed := math.Min(math.Max(float64(float32(goatRamPace*m.pace()))*goatRamSpeedFactor, 0.2), 3.0)
+		speed := math.Min(math.Max(float64(float32(goatRamPace*m.Pace()))*goatRamSpeedFactor, 0.2), 3.0)
 		speed += 0.25 * float64(m.effectLevel(mobEffectSpeed)-m.effectLevel(mobEffectSlowness))
 		if v.stand {
 			t.events = append(t.events, MobEvent{Mob: m, Kind: MobGoatRammedStand, Player: Player{EntityID: v.id},

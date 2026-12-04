@@ -110,7 +110,7 @@ func TestMovementAndDamageEffectsScaleAMob(t *testing.T) {
 		z.AddEffect(effect.New(registry.MustMobEffect("minecraft:"+name), 1000, amp, false, true, true))
 	}
 	base := NewMob(TypeZombie, 1, 0, 0, 0, 1)
-	pace, dmg := base.pace(), base.attackDamage()
+	pace, dmg := base.Pace(), base.attackDamage()
 	cases := []struct {
 		name      string
 		effects   map[string]int32
@@ -129,8 +129,8 @@ func TestMovementAndDamageEffectsScaleAMob(t *testing.T) {
 		for n, amp := range tc.effects {
 			give(z, n, amp)
 		}
-		if math.Abs(z.pace()-tc.pace) > 1e-7 || !closeEnough(z.attackDamage(), tc.hit) {
-			t.Errorf("%s: pace %v damage %v, want %v and %v", tc.name, z.pace(), z.attackDamage(), tc.pace, tc.hit)
+		if math.Abs(z.Pace()-tc.pace) > 1e-7 || !closeEnough(z.attackDamage(), tc.hit) {
+			t.Errorf("%s: pace %v damage %v, want %v and %v", tc.name, z.Pace(), z.attackDamage(), tc.pace, tc.hit)
 		}
 	}
 }

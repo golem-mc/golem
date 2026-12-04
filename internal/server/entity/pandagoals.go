@@ -189,7 +189,7 @@ func (m *Mob) pandaAfterSneeze(t *tickView) {
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobSounded, SoundID: registry.SoundEntityPandaSneeze, Volume: 1, Pitch: 1})
 	for _, o := range t.others {
 		if o.Type != TypePanda || o.IsBaby() || !o.OnGround || o.InWater() || !o.pandaCanAct() ||
-			!boxesOverlap(m.X, m.Y-10, m.Z, m.width()+20, m.height()+20, o.X, o.Y, o.Z, o.width(), o.height()) {
+			!boxesOverlap(m.X, m.Y-10, m.Z, m.BbWidth()+20, m.BbHeight()+20, o.X, o.Y, o.Z, o.BbWidth(), o.BbHeight()) {
 			continue
 		}
 		o.jumpFromGround(blockJumpFactor(t.w, o.X, o.Y, o.Z))
@@ -206,8 +206,8 @@ func (m *Mob) pandaAfterSneeze(t *tickView) {
 func (m *Mob) pandaItemsWithin(r float64) []FoxItem {
 	var found []FoxItem
 	for _, it := range m.panda.ground {
-		if pandaEatsFromGround(it.ItemID) && math.Abs(it.X-m.X) <= r+m.width()/2+0.125 &&
-			math.Abs(it.Z-m.Z) <= r+m.width()/2+0.125 && it.Y+0.25 >= m.Y-r && it.Y <= m.Y+m.height()+r {
+		if pandaEatsFromGround(it.ItemID) && math.Abs(it.X-m.X) <= r+m.BbWidth()/2+0.125 &&
+			math.Abs(it.Z-m.Z) <= r+m.BbWidth()/2+0.125 && it.Y+0.25 >= m.Y-r && it.Y <= m.Y+m.BbHeight()+r {
 			found = append(found, it)
 		}
 	}

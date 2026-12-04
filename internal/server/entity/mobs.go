@@ -237,22 +237,18 @@ type MobEvent struct {
 type Mobs []*Mob
 
 func (mobs *Mobs) Tick(w World, players []Player, holders []LeashHolder) []MobEvent {
-	return mobs.tickBuf(w, players, holders, nil, nil, nil, nil, nil, nil)
+	return mobs.tickBuf(w, players, holders, nil, nil, nil, nil, nil)
 }
 
 func (mobs *Mobs) TickInto(buf []MobEvent, w World, players []Player, holders []LeashHolder, crowd *PushCrowd, stands []StandTarget, corpses []*Mob, paths *MobPathScratch) []MobEvent {
-	return mobs.tickBuf(w, players, holders, nil, buf[:0], crowd, stands, corpses, paths)
+	return mobs.tickBuf(w, players, holders, buf[:0], crowd, stands, corpses, paths)
 }
 
-func (mobs *Mobs) tick(w World, players []Player, holders []LeashHolder, gathered *int) []MobEvent {
-	return mobs.tickBuf(w, players, holders, gathered, nil, nil, nil, nil, nil)
-}
-
-func (mobs *Mobs) tickBuf(w World, players []Player, holders []LeashHolder, gathered *int, events []MobEvent, crowd *PushCrowd, stands []StandTarget, corpses []*Mob, paths *MobPathScratch) []MobEvent {
+func (mobs *Mobs) tickBuf(w World, players []Player, holders []LeashHolder, events []MobEvent, crowd *PushCrowd, stands []StandTarget, corpses []*Mob, paths *MobPathScratch) []MobEvent {
 	// Compacting the live slice would overwrite the herd seen by tick queries.
 	others := make([]*Mob, len(*mobs))
 	copy(others, *mobs)
-	grid := takePushGrid(len(others), gathered)
+	grid := takePushGrid(len(others), nil)
 	grid.crowd = crowd
 	defer grid.release()
 	grid.build(others)

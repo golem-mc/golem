@@ -171,9 +171,9 @@ func (m *Mob) senseGoat(t *tickView) {
 	s.delay = goatSenseInterval
 	var found []seen
 	inReach := func(x, y, z, w, h float64) bool {
-		return math.Abs(x-m.X) < goatSenseRange+(m.width()+w)/2 &&
-			math.Abs(z-m.Z) < goatSenseRange+(m.width()+w)/2 &&
-			y < m.Y+m.height()+goatSenseRange && y+h > m.Y-goatSenseRange
+		return math.Abs(x-m.X) < goatSenseRange+(m.BbWidth()+w)/2 &&
+			math.Abs(z-m.Z) < goatSenseRange+(m.BbWidth()+w)/2 &&
+			y < m.Y+m.BbHeight()+goatSenseRange && y+h > m.Y-goatSenseRange
 	}
 	for i := range t.players {
 		p := &t.players[i]
@@ -183,7 +183,7 @@ func (m *Mob) senseGoat(t *tickView) {
 		}
 	}
 	for _, o := range t.others {
-		if o != m && o.Alive() && inReach(o.X, o.Y, o.Z, o.width(), o.height()) {
+		if o != m && o.Alive() && inReach(o.X, o.Y, o.Z, o.BbWidth(), o.BbHeight()) {
 			found = append(found, seen{o.ID, Dist2(o.X, o.Y, o.Z, m.X, m.Y, m.Z)})
 		}
 	}
@@ -332,7 +332,7 @@ func (g *goatLookGoal) Tick(t *tickView) {
 func (m *Mob) goatLookAt(x, y, z float64) {
 	dx, dz := x-m.X, z-m.Z
 	m.HeadYaw = float32(yawToward(dx, dz))
-	m.Pitch = float32(pitchToward(dx, y-(m.Y+m.eyeHeight()), dz))
+	m.Pitch = float32(pitchToward(dx, y-(m.Y+m.EyeHeight()), dz))
 }
 
 type goatJumpGoal struct {
@@ -522,7 +522,7 @@ func (g *goatJumpGoal) landing(w World, cell Waypoint) bool {
 		}
 	}
 	return isStableDestination(w, m, cell) && !hasMalus(w, m, cell) &&
-		walkableAt(w, footprintOf(m.width(), m.height()), cell.X, cell.Y, cell.Z)
+		walkableAt(w, footprintOf(m.BbWidth(), m.BbHeight()), cell.X, cell.Y, cell.Z)
 }
 
 func (g *goatJumpGoal) walkable(w World, cell Waypoint) bool {
@@ -582,7 +582,7 @@ func jumpVectorForAngle(w World, m *Mob, target [3]float64, maxV float64, angle 
 	if checkCollision {
 		samples := int(math.Ceil(r/v0r)) * 2
 		scale := m.jumpSpec().poseScale
-		dimW, dimH := m.width()*scale, m.height()*scale
+		dimW, dimH := m.BbWidth()*scale, m.BbHeight()*scale
 		ri := 0.0
 		var prev *[3]float64
 		for i := 0; i < samples-1; i++ {

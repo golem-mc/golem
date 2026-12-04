@@ -93,7 +93,7 @@ func (g *moveThroughVillage) reached(dist float64) bool {
 func (g *moveThroughVillage) Start(*tickView) {}
 
 func (g *moveThroughVillage) ShouldContinue(*tickView) bool {
-	return !g.m.navDone() && !g.reached(g.m.width()+moveVillagePoiDist)
+	return !g.m.navDone() && !g.reached(g.m.BbWidth()+moveVillagePoiDist)
 }
 
 func (g *moveThroughVillage) Tick(*tickView) {}

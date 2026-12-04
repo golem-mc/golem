@@ -77,7 +77,7 @@ func (m *Mob) wolfWetStep(w World, events []MobEvent) []MobEvent {
 		s.shaking, s.ticks = true, 0
 		events = append(events, MobEvent{Mob: m, Kind: MobWolfShook})
 	}
-	if m.InWater() || rules.RainsOnBody(w, m.X, m.Y, m.Z, m.Y+m.height()) {
+	if m.InWater() || rules.RainsOnBody(w, m.X, m.Y, m.Z, m.Y+m.BbHeight()) {
 		s.wet = true
 		if s.shaking {
 			s.shaking, s.ticks = false, 0

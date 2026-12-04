@@ -83,7 +83,7 @@ func (m *Mob) blazeStep(t *tickView) {
 		b.nextOffset = blazeOffsetEvery
 		b.offset = float64(float32(blazeOffsetMode + blazeOffsetSpread*(m.Rand.Float64()-m.Rand.Float64())))
 	}
-	if p := m.targetIn(t); p != nil && p.Y+p.eyeHeight() > m.Y+m.eyeHeight()+b.offset {
+	if p := m.targetIn(t); p != nil && p.Y+p.eyeHeight() > m.Y+m.EyeHeight()+b.offset {
 		m.VY += (float64(float32(blazeRise)) - m.VY) * blazeRiseEase
 	}
 }
@@ -159,7 +159,7 @@ func (g *blazeAttackGoal) burst(t *tickView, p *Player, distSq float64) {
 	if g.attackStep <= 1 {
 		return
 	}
-	half := m.height() * 0.5
+	half := m.BbHeight() * 0.5
 	sqd := math.Sqrt(math.Sqrt(distSq)) * 0.5
 	dev := blazeSpread * sqd
 	dx := p.X - m.X + dev*(m.Rand.Float64()-m.Rand.Float64())

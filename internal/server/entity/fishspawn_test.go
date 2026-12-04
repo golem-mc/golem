@@ -52,7 +52,8 @@ func TestAColdOceanSpawnsSalmonAndCod(t *testing.T) {
 	var cod, salmon int
 	for seed := int64(1); seed <= 3000; seed++ {
 		var bodies SpawnBodies
-		spawnCategoryForPosition(w, readSpawnPoint(w), rand.New(rand.NewSource(seed)), ChunkPos{}, 62, 0, 0,
+		ctx := naturalSpawnContext{w: w}
+		ctx.spawnCategoryForPosition(readSpawnPoint(w), rand.New(rand.NewSource(seed)), ChunkPos{}, 62, 0, 0,
 			players, &bodies, &SpawnPotential{}, &SpawnCounts{PerPlayer: make(map[int32]int)}, CategoryWaterAmbient,
 			func(r SpawnRequest) {
 				switch r.Type {

@@ -16,7 +16,7 @@ func TestOverlapsSolid(t *testing.T) {
 	level.SetBlock(5, 64, 5, stone)
 	level.SetBlock(6, 64, 5, defaultState(t, "minecraft:oak_fence"))
 	level.SetBlock(12, 66, 12, stone)
-	w := WithBodies(level, []AABB{{13, 65, 13, 14, 66, 14}})
+	w := Bodies{World: level, Boxes: []AABB{{13, 65, 13, 14, 66, 14}}}
 
 	for _, tc := range []struct {
 		name string

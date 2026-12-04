@@ -83,7 +83,7 @@ type Orb struct {
 
 	water, lava fluidTracker
 
-	fireTicks   int
+	FireTicks   int
 	TicksFrozen int
 
 	syncNeeded bool
@@ -193,11 +193,11 @@ func (o *Orb) stepTick(w World, players []OrbPlayer, near func(*Orb) []*Orb, rid
 	o.Splash = o.step(w, o.orbBox(), o.VX, o.VY, o.VZ)
 	_, inLava := o.updateFluids(w)
 
-	if o.fireTicks > 0 {
-		if o.fireTicks%20 == 0 && !inLava {
+	if o.FireTicks > 0 {
+		if o.FireTicks%20 == 0 && !inLava {
 			o.hurt(onFireDamage, &events)
 		}
-		o.fireTicks--
+		o.FireTicks--
 	}
 
 	if riding {
@@ -319,7 +319,7 @@ func (o *Orb) insideEffects(w World, move bodyMove, supState uint16, events *[]O
 		}
 	}
 	var spots []bubbleSpot
-	wasOnFire := o.fireTicks > 0
+	wasOnFire := o.FireTicks > 0
 	sideways := o.VX != 0 || o.VZ != 0
 	rel := AABB{-orbHalfSize, 0, -orbHalfSize, orbHalfSize, orbHeight, orbHalfSize}
 	var steps insideSteps
@@ -362,8 +362,8 @@ func (o *Orb) insideEffects(w World, move bodyMove, supState uint16, events *[]O
 		st := steps.step(i)
 		applyFreeze(&o.TicksFrozen, st.snow, len(st.fires) > 0 || st.lava > 0)
 		if len(st.fires) > 0 {
-			if o.fireTicks < fireTicksFire {
-				o.fireTicks = fireTicksFire
+			if o.FireTicks < fireTicksFire {
+				o.FireTicks = fireTicksFire
 			}
 			for _, damage := range st.fires {
 				if o.Dead {
@@ -376,8 +376,8 @@ func (o *Orb) insideEffects(w World, move bodyMove, supState uint16, events *[]O
 			break
 		}
 		if st.lava > 0 {
-			if o.fireTicks < fireTicksLava {
-				o.fireTicks = fireTicksLava
+			if o.FireTicks < fireTicksLava {
+				o.FireTicks = fireTicksLava
 			}
 			for range st.lava {
 				if o.Dead {
@@ -390,7 +390,7 @@ func (o *Orb) insideEffects(w World, move bodyMove, supState uint16, events *[]O
 			}
 		}
 		if !o.Dead && st.extinguish {
-			if o.fireTicks > 0 {
+			if o.FireTicks > 0 {
 				for _, c := range st.cauldrons {
 					*events = append(*events, OrbEvent{Kind: OrbDousedCauldron, X: c[0], Y: c[1], Z: c[2]})
 				}
@@ -398,20 +398,16 @@ func (o *Orb) insideEffects(w World, move bodyMove, supState uint16, events *[]O
 					*events = append(*events, OrbEvent{Kind: OrbMeltedSnow, X: c[0], Y: c[1], Z: c[2]})
 				}
 			}
-			o.fireTicks = 0
+			o.FireTicks = 0
 		}
 	}
 	if rainLandsOn(w, o.X, o.Y, o.Z, orbHeight) {
-		o.fireTicks = 0
+		o.FireTicks = 0
 	}
-	if wasOnFire && o.fireTicks <= 0 {
+	if wasOnFire && o.FireTicks <= 0 {
 		*events = append(*events, OrbEvent{Kind: OrbExtinguished})
 	}
 }
-
-func (o *Orb) FireTicks() int { return o.fireTicks }
-
-func (o *Orb) SetFire(ticks int) { o.fireTicks = ticks }
 
 func (o *Orb) followNearbyPlayer(players []OrbPlayer) {
 	var followed *OrbPlayer

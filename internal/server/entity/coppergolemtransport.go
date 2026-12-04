@@ -155,7 +155,7 @@ func (g *copperTransport) validTravellingPath(t *tickView) bool {
 		end := g.pathEnd
 		fx, fy, fz = float64(end.X)+0.5, float64(end.Y), float64(end.Z)+0.5
 	}
-	fy += m.height() / 2
+	fy += m.BbHeight() / 2
 	canReach := g.within(t, g.interactionRange(), g.target, fx, fy, fz)
 	return (!g.pathed && !canReach) || (canReach && g.seesTargetSide(t, fx, fy, fz))
 }
@@ -188,7 +188,7 @@ func (g *copperTransport) within(t *tickView, dist float64, c Waypoint, cx, cy, 
 		b.MinX, b.MinY, b.MinZ = min(b.MinX, o.MinX), min(b.MinY, o.MinY), min(b.MinZ, o.MinZ)
 		b.MaxX, b.MaxY, b.MaxZ = max(b.MaxX, o.MaxX), max(b.MaxY, o.MaxY), max(b.MaxZ, o.MaxZ)
 	}
-	hw, hh := g.m.width()/2, g.m.height()/2
+	hw, hh := g.m.BbWidth()/2, g.m.BbHeight()/2
 	x, y, z := float64(c.X), float64(c.Y), float64(c.Z)
 	return x+b.MinX-dist < cx+hw && x+b.MaxX+dist > cx-hw &&
 		y+b.MinY-0.5 < cy+hh && y+b.MaxY+0.5 > cy-hh &&
@@ -196,7 +196,7 @@ func (g *copperTransport) within(t *tickView, dist float64, c Waypoint, cx, cy, 
 }
 
 func (g *copperTransport) centre() (x, y, z float64) {
-	return g.m.X, g.m.Y + g.m.height()/2, g.m.Z
+	return g.m.X, g.m.Y + g.m.BbHeight()/2, g.m.Z
 }
 
 func (g *copperTransport) findTarget(t *tickView) (Waypoint, bool) {

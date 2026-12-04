@@ -203,7 +203,7 @@ func TestAHurtCowPanicsWhileItsHurtIsFresh(t *testing.T) {
 	if !cow.TakeDamage(3, Player{X: 0.5, Y: 64, Z: 1.5}) {
 		t.Fatal("the hit did not land")
 	}
-	if got := cow.lastDamageSource(); got != rules.DamageTypePlayerAttack {
+	if got := cow.LastDamageType(); got != rules.DamageTypePlayerAttack {
 		t.Errorf("the hurt's source after the hit = %q, want the swing's own", got)
 	}
 	startX, startZ := cow.X, cow.Z
@@ -215,11 +215,11 @@ func TestAHurtCowPanicsWhileItsHurtIsFresh(t *testing.T) {
 			math.Hypot(cow.X-startX, cow.Z-startZ))
 	}
 
-	if got := cow.lastDamageSource(); got != rules.DamageTypePlayerAttack {
+	if got := cow.LastDamageType(); got != rules.DamageTypePlayerAttack {
 		t.Errorf("the hurt's source after forty ticks = %q, want it still fresh", got)
 	}
 	cow.Tick(w, nil)
-	if got := cow.lastDamageSource(); got != 0 {
+	if got := cow.LastDamageType(); got != 0 {
 		t.Errorf("the hurt's source after forty-one ticks = %q, want it spent", got)
 	}
 
@@ -298,7 +298,7 @@ func panicLegs(t *testing.T, cow *Mob, w testWorld, legsWanted int) (legs int, a
 			if cow.Dead {
 				t.Fatal("the burning cow died in its legs")
 			}
-			if cow.FireTicks == 0 && cow.lastDamageSource() == 0 {
+			if cow.FireTicks == 0 && cow.LastDamageType() == 0 {
 				break
 			}
 		}
@@ -345,41 +345,41 @@ func TestAKnockbackShovesAMobAwayFromTheHit(t *testing.T) {
 
 func TestABabyIsTheSmallerBoxItsKindGrowsOutOf(t *testing.T) {
 	hen := NewMob(TypeChicken, 1, 0.5, 64, 0.5, 1)
-	if hen.width() != 0.4 || hen.height() != 0.7 || !closeEnough(hen.eyeHeight(), 0.644) {
+	if hen.BbWidth() != 0.4 || hen.BbHeight() != 0.7 || !closeEnough(hen.EyeHeight(), 0.644) {
 		t.Fatalf("the grown chicken's measures are not the grown ones: %v %v %v",
-			hen.width(), hen.height(), hen.eyeHeight())
+			hen.BbWidth(), hen.BbHeight(), hen.EyeHeight())
 	}
 	hen.SetBaby(true)
 	if !hen.IsBaby() {
 		t.Fatal("a hen set baby is no baby")
 	}
-	if !closeEnough(hen.width(), 0.3) || !closeEnough(hen.height(), 0.4) || !closeEnough(hen.eyeHeight(), 0.28125) {
+	if !closeEnough(hen.BbWidth(), 0.3) || !closeEnough(hen.BbHeight(), 0.4) || !closeEnough(hen.EyeHeight(), 0.28125) {
 		t.Errorf("the chick's measures = %v %v %v, want the 0.3 by 0.4 box with its eyes 0.28125 up",
-			hen.width(), hen.height(), hen.eyeHeight())
+			hen.BbWidth(), hen.BbHeight(), hen.EyeHeight())
 	}
 	hen.SetBaby(false)
-	if hen.IsBaby() || hen.width() != 0.4 || !closeEnough(hen.eyeHeight(), 0.644) {
+	if hen.IsBaby() || hen.BbWidth() != 0.4 || !closeEnough(hen.EyeHeight(), 0.644) {
 		t.Error("a grown hen did not come back to the grown measures")
 	}
 
 	zombie := NewMob(TypeZombie, 2, 0.5, 64, 0.5, 2)
-	if !closeEnough(zombie.pace(), float64(float32(0.23))) {
-		t.Errorf("the grown zombie's pace = %v, want the vanilla 0.23", zombie.pace())
+	if !closeEnough(zombie.Pace(), float64(float32(0.23))) {
+		t.Errorf("the grown zombie's pace = %v, want the vanilla 0.23", zombie.Pace())
 	}
 	zombie.SetBaby(true)
-	if !closeEnough(zombie.width(), 0.49) || !closeEnough(zombie.height(), 0.98) || !closeEnough(zombie.eyeHeight(), 0.775) {
+	if !closeEnough(zombie.BbWidth(), 0.49) || !closeEnough(zombie.BbHeight(), 0.98) || !closeEnough(zombie.EyeHeight(), 0.775) {
 		t.Errorf("the baby zombie's box = %v by %v with its eyes %v up, want the vanilla baby's",
-			zombie.width(), zombie.height(), zombie.eyeHeight())
+			zombie.BbWidth(), zombie.BbHeight(), zombie.EyeHeight())
 	}
-	if !closeEnough(zombie.pace(), float64(float32(0.23))*1.5) {
-		t.Errorf("the baby zombie's pace = %v, want the haste's half again 0.345", zombie.pace())
+	if !closeEnough(zombie.Pace(), float64(float32(0.23))*1.5) {
+		t.Errorf("the baby zombie's pace = %v, want the haste's half again 0.345", zombie.Pace())
 	}
 
 	calf := NewMob(TypeCow, 3, 0.5, 64, 0.5, 3)
 	calf.SetBaby(true)
-	if !closeEnough(calf.width(), 0.45) || !closeEnough(calf.height(), 0.7) || !closeEnough(calf.eyeHeight(), 0.69) {
+	if !closeEnough(calf.BbWidth(), 0.45) || !closeEnough(calf.BbHeight(), 0.7) || !closeEnough(calf.EyeHeight(), 0.69) {
 		t.Errorf("the calf's box = %v by %v with its eyes %v up, want the vanilla calf's",
-			calf.width(), calf.height(), calf.eyeHeight())
+			calf.BbWidth(), calf.BbHeight(), calf.EyeHeight())
 	}
 
 	spider := NewMob(TypeSpider, 4, 0.5, 64, 0.5, 4)
@@ -387,8 +387,8 @@ func TestABabyIsTheSmallerBoxItsKindGrowsOutOf(t *testing.T) {
 	if spider.IsBaby() {
 		t.Error("a spider read as a baby")
 	}
-	if spider.width() != 1.4 || spider.height() != 0.9 {
-		t.Errorf("the spider's box = %v by %v, want the grown one it has no baby of", spider.width(), spider.height())
+	if spider.BbWidth() != 1.4 || spider.BbHeight() != 0.9 {
+		t.Errorf("the spider's box = %v by %v, want the grown one it has no baby of", spider.BbWidth(), spider.BbHeight())
 	}
 }
 

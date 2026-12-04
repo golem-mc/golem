@@ -21,7 +21,7 @@ func wideFloor(w testWorld, t testing.TB) {
 func newEnderman() *Mob { return NewMob(TypeEnderman, 1, 0.5, 64, 0.5, 2) }
 
 func gazeAt(p *Player, m *Mob) {
-	dx, dy, dz := m.X-p.X, m.Y+m.eyeHeight()-playerEye(p), m.Z-p.Z
+	dx, dy, dz := m.X-p.X, m.Y+m.EyeHeight()-playerEye(p), m.Z-p.Z
 	p.Yaw = math.Atan2(-dx, dz) * 180 / math.Pi
 	p.Pitch = -math.Atan2(dy, math.Hypot(dx, dz)) * 180 / math.Pi
 }

@@ -176,7 +176,7 @@ func (m *Mob) stab(t *tickView, s *spearState, k *registry.KineticWeapon, used i
 	speed := (ax*v[0] + ay*v[1] + az*v[2]) * 20
 	reach := rules.AttackRangeWith(m.MainHand, m.attrOr(registry.AttributeEntityInteractionRange,
 		registry.AttributeEntityInteractionRange.Attribute().Default))
-	ex, ey, ez := m.X, m.Y+m.eyeHeight(), m.Z
+	ex, ey, ez := m.X, m.Y+m.EyeHeight(), m.Z
 	ray := PiercingRay{
 		EyeX: ex, EyeY: ey, EyeZ: ez, LookX: lx, LookY: ly, LookZ: lz,
 		MinReach: float64(reach.MinReach * reach.MobFactor), MaxReach: float64(reach.MaxReach * reach.MobFactor),

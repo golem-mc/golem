@@ -165,7 +165,7 @@ func rngUnderHalf() *rand.Rand {
 func atChunk(cx, cz int32) (int32, int32) { return cx*16 + 3, cz*16 + 3 }
 
 func slimeValidate(w SpawnWorld, rng *rand.Rand, x, y, z int32) bool {
-	return validSpawnPositionForType(w, rng, registry.EntityTypeSlime, x, y, z, 100, CategoryMonster)
+	return validSpawnPositionAt(w, GoDice{rng}, registry.EntityTypeSlime, float64(x)+0.5, float64(y), float64(z)+0.5, 100, CategoryMonster)
 }
 
 func TestSlimeChunkDiceMatchVanillaWorldC(t *testing.T) {

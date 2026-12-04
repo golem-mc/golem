@@ -121,7 +121,7 @@ func (m *Mob) finalizeFish(group *SpawnGroup) {
 	}
 }
 
-func (m *Mob) isFollower() bool {
+func (m *Mob) Following() bool {
 	return m.fish.leader != nil && m.fish.leader.Alive()
 }
 
@@ -294,7 +294,7 @@ type fishPanicGoal struct {
 }
 
 func (g *fishPanicGoal) CanStart(t *tickView) bool {
-	if !g.m.lastDamageSource().InTag(panicCauses) {
+	if !g.m.LastDamageType().InTag(panicCauses) {
 		return false
 	}
 	c, ok := fishSwimmablePos(t.w, g.m, fishPanicSpread, fishPanicSpreadY)
@@ -322,7 +322,7 @@ func (g *fishAvoidGoal) CanStart(t *tickView) bool {
 	best := math.Inf(1)
 	for i := range t.players {
 		p := &t.players[i]
-		if p.Creative || math.Abs(p.Y-g.m.Y) > 3+g.m.height() {
+		if p.Creative || math.Abs(p.Y-g.m.Y) > 3+g.m.BbHeight() {
 			continue
 		}
 		d := Dist2(g.m.X, g.m.Y, g.m.Z, p.X, p.Y, p.Z)
@@ -374,7 +374,7 @@ type fishSwimGoal struct {
 }
 
 func (g *fishSwimGoal) CanStart(t *tickView) bool {
-	if g.m.isFollower() || g.m.NoActionTicks >= strollIdleLimit {
+	if g.m.Following() || g.m.NoActionTicks >= strollIdleLimit {
 		return false
 	}
 	if g.m.Rand.Intn(reducedTickDelay(fishSwimEvery)) != 0 {
@@ -401,7 +401,7 @@ func (g *flockGoal) CanStart(t *tickView) bool {
 	if m.hasFollowers() {
 		return false
 	}
-	if m.isFollower() {
+	if m.Following() {
 		return true
 	}
 	if g.next > 0 {
@@ -411,7 +411,7 @@ func (g *flockGoal) CanStart(t *tickView) bool {
 	g.next = reducedTickDelay(200 + m.Rand.Intn(200)%20)
 	var near []*Mob
 	for _, f := range m.schoolmates(t) {
-		if f.canBeFollowed() || !f.isFollower() {
+		if f.canBeFollowed() || !f.Following() {
 			near = append(near, f)
 		}
 	}
@@ -425,7 +425,7 @@ func (g *flockGoal) CanStart(t *tickView) bool {
 	room := max(leader.maxSchoolSize()-leader.fish.schoolSize, 0)
 	taken := 0
 	for _, f := range near {
-		if f.isFollower() {
+		if f.Following() {
 			continue
 		}
 		if taken == room {
@@ -436,12 +436,12 @@ func (g *flockGoal) CanStart(t *tickView) bool {
 			f.startFollowing(leader)
 		}
 	}
-	return m.isFollower()
+	return m.Following()
 }
 
 func (g *flockGoal) ShouldContinue(*tickView) bool {
 	l := g.m.fish.leader
-	return g.m.isFollower() &&
+	return g.m.Following() &&
 		Dist2(g.m.X, g.m.Y, g.m.Z, l.X, l.Y, l.Z) <= fishLeaderRange2
 }
 
@@ -453,7 +453,7 @@ func (g *flockGoal) Tick(t *tickView) {
 		return
 	}
 	g.recalc = reducedTickDelay(fishRecalc)
-	if l := g.m.fish.leader; g.m.isFollower() {
+	if l := g.m.fish.leader; g.m.Following() {
 		g.m.seekWater(t.w, cellAt(l.X, l.Y, l.Z), 1.0)
 	}
 }
@@ -614,8 +614,6 @@ func SalmonSizeByName(name string) int {
 	}
 	return SalmonMedium
 }
-
-func (m *Mob) Following() bool { return m.isFollower() }
 
 func (m *Mob) SchoolSize() int { return m.fish.schoolSize }
 

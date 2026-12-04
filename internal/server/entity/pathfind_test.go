@@ -29,7 +29,7 @@ func TestWaypointReachUsesNavigationHeight(t *testing.T) {
 			node := Waypoint{0, 64, 0}
 			m.moveTo([]Waypoint{node}, node, 1)
 			if tc.swim {
-				m.swimNavTickAt(w, m.pace())
+				m.swimNavTickAt(w, m.Pace())
 			} else {
 				m.navigate(w)
 			}
@@ -88,7 +88,7 @@ func TestAPathFindsItsWayAroundAnObstacle(t *testing.T) {
 	floor(w, -25, -25, 25, 25, 63, stone)
 	wall(w, stone, 5, -25, 25, -1, 0, 64)
 
-	path, ok := findPath(w, strideOf(t, 0.9, 1.4), Waypoint{2, 64, 4}, Waypoint{8, 64, 4}, pathMaxRange, 0)
+	path, ok := (*MobPathScratch)(nil).findPath(w, strideOf(t, 0.9, 1.4), Waypoint{2, 64, 4}, Waypoint{8, 64, 4}, pathMaxRange, 0)
 	if !ok {
 		t.Fatal("no path around the wall with a door open in it, want one found")
 	}
@@ -129,7 +129,7 @@ func TestAPathIsNotFoundWhenTheTargetIsEnclosed(t *testing.T) {
 	}
 	w.set(0, 66, 0, stone)
 
-	if _, ok := findPath(w, strideOf(t, 0.9, 1.4), Waypoint{4, 64, 4}, Waypoint{0, 64, 0}, pathMaxRange, 0); ok {
+	if _, ok := (*MobPathScratch)(nil).findPath(w, strideOf(t, 0.9, 1.4), Waypoint{4, 64, 4}, Waypoint{0, 64, 0}, pathMaxRange, 0); ok {
 		t.Error("a path was found into a sealed cell, want the search honest")
 	}
 }
@@ -151,16 +151,16 @@ func TestAPathClimbsOneAndDropsThreeNoFarther(t *testing.T) {
 		}
 	}
 
-	if path, ok := findPath(w, strideOf(t, 0.9, 1.4), Waypoint{1, 64, 0}, Waypoint{2, 65, 0}, pathMaxRange, 0); !ok {
+	if path, ok := (*MobPathScratch)(nil).findPath(w, strideOf(t, 0.9, 1.4), Waypoint{1, 64, 0}, Waypoint{2, 65, 0}, pathMaxRange, 0); !ok {
 		t.Error("no path up a one-block step, want it climbed")
 	} else if len(path) != 1 || path[0] != (Waypoint{2, 65, 0}) {
 		t.Errorf("the climb came out as %v, want the single step onto the plateau", path)
 	}
 
-	if _, ok := findPath(w, strideOf(t, 0.9, 1.4), Waypoint{5, 65, 0}, Waypoint{6, 62, 0}, pathMaxRange, 0); !ok {
+	if _, ok := (*MobPathScratch)(nil).findPath(w, strideOf(t, 0.9, 1.4), Waypoint{5, 65, 0}, Waypoint{6, 62, 0}, pathMaxRange, 0); !ok {
 		t.Error("no path down a three-block drop, want it taken")
 	}
-	if path, ok := findPath(w, strideOf(t, 0.9, 1.4), Waypoint{2, 65, 0}, Waypoint{1, 64, 0}, pathMaxRange, 0); !ok {
+	if path, ok := (*MobPathScratch)(nil).findPath(w, strideOf(t, 0.9, 1.4), Waypoint{2, 65, 0}, Waypoint{1, 64, 0}, pathMaxRange, 0); !ok {
 		t.Error("no path back down off the plateau, want it stepped down")
 	} else if len(path) != 1 || path[0] != (Waypoint{1, 64, 0}) {
 		t.Errorf("the step down came out as %v, want the single cell off the plateau", path)
@@ -185,7 +185,7 @@ func TestAFloatingMobPathsOutOfADeepPond(t *testing.T) {
 
 	floating := strideOf(t, 0.9, 1.4)
 	floating.floats = true
-	path, reached := findPath(w, floating, Waypoint{0, 63, 0}, Waypoint{8, 64, 0}, pathMaxRange, 0)
+	path, reached := (*MobPathScratch)(nil).findPath(w, floating, Waypoint{0, 63, 0}, Waypoint{8, 64, 0}, pathMaxRange, 0)
 	if !reached {
 		t.Fatal("a body that may float found no way out of the pond, want it on the bank")
 	}
@@ -194,7 +194,7 @@ func TestAFloatingMobPathsOutOfADeepPond(t *testing.T) {
 	}
 
 	sinking := strideOf(t, 0.9, 1.4)
-	if _, reached := findPath(w, sinking, Waypoint{0, 63, 0}, Waypoint{8, 64, 0}, pathMaxRange, 0); reached {
+	if _, reached := (*MobPathScratch)(nil).findPath(w, sinking, Waypoint{0, 63, 0}, Waypoint{8, 64, 0}, pathMaxRange, 0); reached {
 		t.Error("a body that may not float climbed out of the pond, want the bank out of its reach")
 	}
 }
@@ -211,7 +211,7 @@ func TestAWideMobWillNotSqueezeThroughANarrowGap(t *testing.T) {
 	wall(w, stone, 5, -25, 25, 0, 0, 64)
 
 	zombie := strideOf(t, 0.6, 1.95)
-	path, ok := findPath(w, zombie, Waypoint{2, 64, 0}, Waypoint{8, 64, 0}, pathMaxRange, 0)
+	path, ok := (*MobPathScratch)(nil).findPath(w, zombie, Waypoint{2, 64, 0}, Waypoint{8, 64, 0}, pathMaxRange, 0)
 	if !ok {
 		t.Fatal("no path through a one-wide door for the one-wide zombie, want it walked")
 	}
@@ -229,7 +229,7 @@ func TestAWideMobWillNotSqueezeThroughANarrowGap(t *testing.T) {
 	}
 
 	spider := strideOf(t, 1.4, 0.9)
-	if _, ok := findPath(w, spider, Waypoint{2, 64, 0}, Waypoint{8, 64, 0}, pathMaxRange, 0); ok {
+	if _, ok := (*MobPathScratch)(nil).findPath(w, spider, Waypoint{2, 64, 0}, Waypoint{8, 64, 0}, pathMaxRange, 0); ok {
 		t.Error("a path through a one-wide door for the two-wide spider, want the search honest")
 	}
 }
@@ -247,10 +247,10 @@ func TestAZombieDropsThreeButNotFour(t *testing.T) {
 		return w
 	}
 
-	if _, ok := findPath(pillar(3), zombie, Waypoint{3, 67, 0}, Waypoint{2, 64, 0}, pathMaxRange, 0); !ok {
+	if _, ok := (*MobPathScratch)(nil).findPath(pillar(3), zombie, Waypoint{3, 67, 0}, Waypoint{2, 64, 0}, pathMaxRange, 0); !ok {
 		t.Error("no way down a three-block drop, want it taken")
 	}
-	if _, ok := findPath(pillar(4), zombie, Waypoint{3, 68, 0}, Waypoint{2, 64, 0}, pathMaxRange, 0); ok {
+	if _, ok := (*MobPathScratch)(nil).findPath(pillar(4), zombie, Waypoint{3, 68, 0}, Waypoint{2, 64, 0}, pathMaxRange, 0); ok {
 		t.Error("a way down a four-block drop was found, want it beyond the fall a walker may take")
 	}
 }
@@ -264,7 +264,7 @@ func BenchmarkHunterFlatSearch(b *testing.B) {
 			foot := footprintOf(0.6, 1.95)
 			foot.maxFall = maxFall
 			for b.Loop() {
-				findPath(w, foot, Waypoint{0, 60, 0}, Waypoint{500, 60, 0}, 16, 0)
+				(*MobPathScratch)(nil).findPath(w, foot, Waypoint{0, 60, 0}, Waypoint{500, 60, 0}, 16, 0)
 			}
 		})
 	}
@@ -313,7 +313,7 @@ func TestAPathNeverCrossesARailUnlessTheBodyStandsOnOne(t *testing.T) {
 	from, to := Waypoint{2, 64, 3}, Waypoint{8, 64, 3}
 	for _, kind := range []MobType{TypeZombie, TypeCow} {
 		m := NewMob(kind, 1, 2.5, 64, 3.5, 1)
-		path, ok := findPath(w, m.pathFootprint(w), from, to, pathMaxRange*2, 0)
+		path, ok := (*MobPathScratch)(nil).findPath(w, m.pathFootprint(w), from, to, pathMaxRange*2, 0)
 		if !ok {
 			t.Fatalf("%s: no path through the gap", kind)
 		}
@@ -332,7 +332,7 @@ func TestAPathNeverCrossesARailUnlessTheBodyStandsOnOne(t *testing.T) {
 		{NewMob(TypeCow, 1, 2.5, 64, 3.5, 1), false},
 		{newTestWarden(), true},
 	} {
-		if _, ok := findPath(w, tc.m.pathFootprint(w), from, to, pathMaxRange*2, 0); ok != tc.cross {
+		if _, ok := (*MobPathScratch)(nil).findPath(w, tc.m.pathFootprint(w), from, to, pathMaxRange*2, 0); ok != tc.cross {
 			t.Errorf("%s: path across the rails = %v, want %v", tc.m.Type, ok, tc.cross)
 		}
 	}
@@ -341,7 +341,7 @@ func TestAPathNeverCrossesARailUnlessTheBodyStandsOnOne(t *testing.T) {
 	if foot.railMalus != 0 {
 		t.Fatalf("railMalus on a rail = %v, want 0", foot.railMalus)
 	}
-	if _, ok := findPath(w, foot, Waypoint{5, 64, 3}, to, pathMaxRange*2, 0); !ok {
+	if _, ok := (*MobPathScratch)(nil).findPath(w, foot, Waypoint{5, 64, 3}, to, pathMaxRange*2, 0); !ok {
 		t.Fatal("a body on a rail finds no path")
 	}
 	for _, tc := range []struct {
@@ -419,7 +419,7 @@ func TestAPathKeepsOutOfPowderSnowBerryBushesAndCactus(t *testing.T) {
 			if k.name == "warden" {
 				k.m.X, k.m.Y, k.m.Z = 2.5, 64, 3.5
 			}
-			_, ok := findPath(w, k.m.pathFootprint(w), Waypoint{2, 64, 3}, Waypoint{8, 64, 3}, pathMaxRange*2, 0)
+			_, ok := (*MobPathScratch)(nil).findPath(w, k.m.pathFootprint(w), Waypoint{2, 64, 3}, Waypoint{8, 64, 3}, pathMaxRange*2, 0)
 			if ok != k.want {
 				t.Errorf("%s across %s: ok=%v, want %v", k.name, c.block, ok, k.want)
 			}
@@ -430,7 +430,7 @@ func TestAPathKeepsOutOfPowderSnowBerryBushesAndCactus(t *testing.T) {
 	w := fireStrip(t, bush)
 	zombie := NewMob(TypeZombie, 1, 2.5, 64, 3.5, 1)
 	foot := zombie.pathFootprint(w)
-	path, ok := findPath(w, foot, Waypoint{2, 64, 3}, Waypoint{8, 64, 3}, pathMaxRange*2, 0)
+	path, ok := (*MobPathScratch)(nil).findPath(w, foot, Waypoint{2, 64, 3}, Waypoint{8, 64, 3}, pathMaxRange*2, 0)
 	if !ok {
 		t.Fatal("no path through the gap beside the bushes")
 	}
@@ -477,7 +477,7 @@ func TestAPathStepsOntoAFenceOnlyWithPermission(t *testing.T) {
 				}
 				foot := footprintOf(1.7, 2.375)
 				foot.jumpHeight, foot.overFences = 1.5, overFences
-				path, reached := findPath(w, foot, Waypoint{2, 64, 0}, Waypoint{8, 64, 0}, pathMaxRange, 0)
+				path, reached := (*MobPathScratch)(nil).findPath(w, foot, Waypoint{2, 64, 0}, Waypoint{8, 64, 0}, pathMaxRange, 0)
 				if reached != overFences {
 					t.Fatalf("path %v reached=%v, want %v", path, reached, overFences)
 				}
@@ -501,7 +501,7 @@ func TestAPathStepsOntoAFenceOnlyWithPermission(t *testing.T) {
 
 func TestNarrowMobReachesWaypointPerAxis(t *testing.T) {
 	m := NewMob(TypeFox, 1, 0.5, 64, 0.5, 1)
-	reach := float64(float32(0.75) - float32(m.width())/2)
+	reach := float64(float32(0.75) - float32(m.BbWidth())/2)
 	for _, tc := range []struct {
 		name   string
 		dx, dz float64

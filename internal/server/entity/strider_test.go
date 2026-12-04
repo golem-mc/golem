@@ -38,7 +38,8 @@ func TestStridersSpawnOnlyInLava(t *testing.T) {
 	striders := 0
 	for seed := int64(1); seed <= 300; seed++ {
 		var bodies SpawnBodies
-		spawnCategoryForPosition(w, readSpawnPoint(w), rand.New(rand.NewSource(seed)), ChunkPos{}, y, bx, bz,
+		ctx := naturalSpawnContext{w: w}
+		ctx.spawnCategoryForPosition(readSpawnPoint(w), rand.New(rand.NewSource(seed)), ChunkPos{}, y, bx, bz,
 			players, &bodies, &SpawnPotential{}, &SpawnCounts{PerPlayer: make(map[int32]int)}, CategoryCreature, func(r SpawnRequest) {
 				if r.Type != TypeStrider {
 					return

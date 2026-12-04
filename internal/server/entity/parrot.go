@@ -152,9 +152,9 @@ func (m *Mob) parrotStep(t *tickView) {
 }
 
 func boxesWithin(a, b *Mob, r float64) bool {
-	return math.Abs(a.X-b.X) < r+(a.width()+b.width())/2 &&
-		b.Y < a.Y+a.height()+r && b.Y+b.height() > a.Y-r &&
-		math.Abs(a.Z-b.Z) < r+(a.width()+b.width())/2
+	return math.Abs(a.X-b.X) < r+(a.BbWidth()+b.BbWidth())/2 &&
+		b.Y < a.Y+a.BbHeight()+r && b.Y+b.BbHeight() > a.Y-r &&
+		math.Abs(a.Z-b.Z) < r+(a.BbWidth()+b.BbWidth())/2
 }
 
 func (m *Mob) parrotMoveStep(t *tickView, events []MobEvent) []MobEvent {
@@ -309,8 +309,8 @@ func (g *landOnShoulderGoal) Tick(t *tickView) {
 	if w == 0 {
 		w, h = 0.6, 1.8
 	}
-	if math.Abs(m.X-owner.X) < (m.width()+w)/2 && m.Y < owner.Y+h && m.Y+m.height() > owner.Y &&
-		math.Abs(m.Z-owner.Z) < (m.width()+w)/2 {
+	if math.Abs(m.X-owner.X) < (m.BbWidth()+w)/2 && m.Y < owner.Y+h && m.Y+m.BbHeight() > owner.Y &&
+		math.Abs(m.Z-owner.Z) < (m.BbWidth()+w)/2 {
 		t.events = append(t.events, MobEvent{Mob: m, Kind: MobLandedOnShoulder, Player: *owner})
 	}
 }

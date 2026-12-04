@@ -130,17 +130,17 @@ func (g *guardianTargetGoal) CanStart(t *tickView) bool {
 	var id int32
 	best := math.Inf(1)
 	if p := m.nearestHuntable(t, g.accept, true); p != nil {
-		id, best = p.EntityID, Dist2(p.X, p.Y, p.Z, m.X, m.Y+m.eyeHeight(), m.Z)
+		id, best = p.EntityID, Dist2(p.X, p.Y, p.Z, m.X, m.Y+m.EyeHeight(), m.Z)
 	}
 	follow := m.followRange()
 	for _, o := range t.others {
 		if !o.is(TypeSquid) && o.Type != TypeAxolotl || !o.Alive() || o.Invulnerable || o.PlayingDead() ||
 			Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z) <= guardianMinTargetDist2 ||
 			Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z) > follow*follow ||
-			!rayClear(t.w, m.X, m.Y+m.eyeHeight(), m.Z, o.X, o.Y+o.eyeHeight(), o.Z) {
+			!rayClear(t.w, m.X, m.Y+m.EyeHeight(), m.Z, o.X, o.Y+o.EyeHeight(), o.Z) {
 			continue
 		}
-		if rank := Dist2(o.X, o.Y, o.Z, m.X, m.Y+m.eyeHeight(), m.Z); rank < best {
+		if rank := Dist2(o.X, o.Y, o.Z, m.X, m.Y+m.EyeHeight(), m.Z); rank < best {
 			id, best = o.ID, rank
 		}
 	}
@@ -160,7 +160,7 @@ func (g *guardianTargetGoal) ShouldContinue(t *tickView) bool {
 	if !o.Alive() || o.Invulnerable || o.PlayingDead() || Dist2(g.m.X, g.m.Y, g.m.Z, o.X, o.Y, o.Z) > follow*follow {
 		return false
 	}
-	if rayClear(t.w, g.m.X, g.m.Y+g.m.eyeHeight(), g.m.Z, o.X, o.Y+o.eyeHeight(), o.Z) {
+	if rayClear(t.w, g.m.X, g.m.Y+g.m.EyeHeight(), g.m.Z, o.X, o.Y+o.EyeHeight(), o.Z) {
 		g.unseen = 0
 		return true
 	}
@@ -234,7 +234,7 @@ func (m *Mob) lookAtTarget(p *Player) {
 		m.HeadYaw = turnToward(m.HeadYaw, float32(yawToward(dx, dz)), guardianTurn)
 	}
 	m.Pitch = turnToward(m.Pitch,
-		float32(pitchToward(dx, p.Y+p.eyeHeight()-(m.Y+m.eyeHeight()), dz)), guardianTurn)
+		float32(pitchToward(dx, p.Y+p.eyeHeight()-(m.Y+m.EyeHeight()), dz)), guardianTurn)
 }
 
 type guardianStrollGoal struct {
@@ -343,7 +343,7 @@ func (g *lookAtGuardian) CanStart(t *tickView) bool {
 	var nearest *Mob
 	best := guardianLookRange * guardianLookRange
 	for _, o := range t.others {
-		if o == m || !o.IsGuardian() || !o.Alive() || math.Abs(o.Y-m.Y) > m.height()+guardianLookRangeY {
+		if o == m || !o.IsGuardian() || !o.Alive() || math.Abs(o.Y-m.Y) > m.BbHeight()+guardianLookRangeY {
 			continue
 		}
 		if d := Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z); d <= best {
@@ -379,7 +379,7 @@ func (g *lookAtGuardian) Tick(t *tickView) {
 		m := g.m
 		dx, dz := o.X-m.X, o.Z-m.Z
 		m.HeadYaw = float32(yawToward(dx, dz))
-		m.Pitch = float32(pitchToward(dx, o.Y+o.eyeHeight()-(m.Y+m.eyeHeight()), dz))
+		m.Pitch = float32(pitchToward(dx, o.Y+o.EyeHeight()-(m.Y+m.EyeHeight()), dz))
 	}
 }
 

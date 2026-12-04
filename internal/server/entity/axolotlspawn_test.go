@@ -16,7 +16,9 @@ func TestAxolotlNaturalSpawnPlacementAndCategory(t *testing.T) {
 	w.set(x, y-1, z, clay)
 	w.set(x, y, z, water)
 	rng := rand.New(rand.NewSource(1))
-	if got := pickSpawnData(w, rng, x, y, z, CategoryAxolotls); got == nil || got.mob != TypeAxolotl || got.minCount != 4 || got.maxCount != 6 {
+	ctx := naturalSpawnContext{w: w}
+	list := ctx.listAt(x, y, z, CategoryAxolotls, w.Biome(x, y, z))
+	if got := pickFromList(list.entries, GoDice{rng}); got == nil || got.mob != TypeAxolotl || got.minCount != 4 || got.maxCount != 6 {
 		t.Fatalf("lush cave spawn list: %+v", got)
 	}
 	if !AxolotlKind(TypeAxolotl) || CreatureKind(TypeAxolotl) || WaterCreatureKind(TypeAxolotl) || UndergroundWaterKind(TypeAxolotl) || WaterAmbientKind(TypeAxolotl) {
@@ -38,17 +40,18 @@ func TestAxolotlNaturalSpawnPlacementAndCategory(t *testing.T) {
 			w.set(x, y-1, z, tc.below)
 			w.set(x, y, z, tc.at)
 			w.set(x, y+1, z, tc.above)
-			if got := validSpawnPositionForType(w, rng, TypeAxolotl, x, y, z, 10000, CategoryAxolotls); got != tc.want {
+			if got := validSpawnPositionAt(w, GoDice{rng}, TypeAxolotl, float64(x)+0.5, float64(y), float64(z)+0.5, 10000, CategoryAxolotls); got != tc.want {
 				t.Fatalf("placement=%v, want %v", got, tc.want)
 			}
 		})
 	}
 	w.set(x, y, z, water)
-	if !validPositionForMob(w, TypeAxolotl, x, y, z, 10000, nil) {
+	if !validPositionAt(w, TypeAxolotl, float64(x)+0.5, y, float64(z)+0.5, 10000, nil) {
 		t.Fatal("water obstructed an axolotl")
 	}
 	w.biomeName = "minecraft:plains"
-	if pickSpawnData(w, rng, x, y, z, CategoryAxolotls) != nil {
+	list = ctx.listAt(x, y, z, CategoryAxolotls, w.Biome(x, y, z))
+	if pickFromList(list.entries, GoDice{rng}) != nil {
 		t.Fatal("axolotl spawned outside lush caves")
 	}
 	SpawnNaturally(w, rng, []ChunkPos{{}}, []SpawnPlayer{{EntityID: 1}}, nil, nil,

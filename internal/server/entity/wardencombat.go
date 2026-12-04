@@ -69,7 +69,7 @@ func (m *Mob) wardenCombatStep(t *tickView) bool {
 				m.stopSeeking()
 				eye := p.eyeHeight()
 				if target.mob != nil {
-					eye = target.mob.eyeHeight()
+					eye = target.mob.EyeHeight()
 				}
 				m.lookAtPoint(p.X, p.Y+eye, p.Z)
 				m.wardenIncreaseAnger(t, suspect.id, 20, false)
@@ -94,7 +94,7 @@ func (m *Mob) wardenCombatStep(t *tickView) bool {
 			if inRange() {
 				eye := p.eyeHeight()
 				if o := t.mobByID(p.EntityID); o != nil {
-					eye = o.eyeHeight()
+					eye = o.EyeHeight()
 				}
 				dx, dy, dz := p.X-m.X, p.Y+eye-(m.Y+1.6), p.Z-m.Z
 				length := math.Sqrt(dx*dx + dy*dy + dz*dz)

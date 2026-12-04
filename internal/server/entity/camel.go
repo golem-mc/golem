@@ -88,7 +88,7 @@ func (m *Mob) camelPoseHeight(sitting bool) float64 {
 }
 
 func (m *Mob) camelCanChangePose(w World) bool {
-	return boxFits(w, m.collideCtx(), m.X, m.Z, m.Y, m.camelPoseHeight(!m.CamelSitting()), m.width()/2)
+	return boxFits(w, m.collideCtx(), m.X, m.Z, m.Y, m.camelPoseHeight(!m.CamelSitting()), m.BbWidth()/2)
 }
 
 func (m *Mob) camelSound(t *tickView, sound registry.Sound) {
@@ -179,7 +179,7 @@ func (m *Mob) camelAnchor(front bool, scale float64) float64 {
 	if m.IsBaby() {
 		sitOffset = camelBabyAnchor
 	}
-	base := m.height() - sitOffset
+	base := m.BbHeight() - sitOffset
 	diff := scale * float64(float32(camelSitHeightDrop))
 	bottom := scale * 0.2
 	drop := diff - bottom

@@ -52,7 +52,7 @@ func (m *Mob) batMoveStep(t *tickView) []MobEvent {
 
 func (m *Mob) batHang() {
 	m.VX, m.VY, m.VZ = 0, 0, 0
-	m.Y = math.Floor(m.Y) + 1 - m.height()
+	m.Y = math.Floor(m.Y) + 1 - m.BbHeight()
 }
 
 func (m *Mob) batWake(events []MobEvent) []MobEvent {

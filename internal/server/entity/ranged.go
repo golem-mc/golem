@@ -132,7 +132,7 @@ func (g *rangedAttackGoal) Tick(t *tickView) {
 		g.m.HeadYaw = turnToward(g.m.HeadYaw, yaw, headTurnSpeed)
 	}
 	g.m.Pitch = turnToward(g.m.Pitch,
-		float32(pitchToward(gdx, p.Y+p.eyeHeight()-(g.m.Y+g.m.eyeHeight()), gdz)), headTurnSpeed)
+		float32(pitchToward(gdx, p.Y+p.eyeHeight()-(g.m.Y+g.m.EyeHeight()), gdz)), headTurnSpeed)
 
 	if g.strafingTime > -1 {
 		if distanceSq > rangedAttackRadiusSq*strafeBackOffFraction {
@@ -176,7 +176,7 @@ func (g *rangedAttackGoal) Tick(t *tickView) {
 }
 
 func arrowAim(m *Mob, p *Player, lift, below float64) (ox, oy, oz, ax, ay, az float64) {
-	ox, oy, oz = m.X, m.Y+m.eyeHeight()-below, m.Z
+	ox, oy, oz = m.X, m.Y+m.EyeHeight()-below, m.Z
 	_, h, _ := p.box()
 	ax, ay, az = p.X-ox, p.Y+h/3-oy, p.Z-oz
 	ay += math.Sqrt(ax*ax+az*az) * lift
@@ -217,7 +217,7 @@ func (g *rangedAttackGoal) strafe(w World, backwards, clockwise bool) {
 func (m *Mob) strafeInput(w World, forwards, right float64) {
 	yaw := float64(m.Yaw) * math.Pi / 180
 	sin, cos := math.Sin(yaw), math.Cos(yaw)
-	pace := m.pace()
+	pace := m.Pace()
 	modifiedSpeed := pace * 0.25
 	length := math.Hypot(forwards, right)
 	if length < 1e-9 {

@@ -142,7 +142,7 @@ func (g *raidVillageGoal) ShouldContinue(*tickView) bool {
 	if m.navDone() {
 		return false
 	}
-	return m.TargetID == 0 && !g.reached(m.width()+1) && !g.stuck
+	return m.TargetID == 0 && !g.reached(m.BbWidth()+1) && !g.stuck
 }
 
 func (g *raidVillageGoal) Stop(*tickView) {

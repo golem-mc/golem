@@ -45,7 +45,7 @@ func (m *Mob) wardenCheckMob(t *tickView, o *Mob) (wardenSuspect, Player, bool) 
 		return wardenSuspect{}, Player{}, false
 	}
 	p := o.asTarget()
-	s, ok := m.wardenCheck(t, p, o.width(), o)
+	s, ok := m.wardenCheck(t, p, o.BbWidth(), o)
 	return s, p, ok
 }
 

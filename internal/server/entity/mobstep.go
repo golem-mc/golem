@@ -28,7 +28,7 @@ func (st *stepState) advance(distance float32) bool {
 
 func (m *Mob) stepSoundStep(w World, dx, dy, dz float64, events []MobEvent) []MobEvent {
 	st := &m.stride
-	hw := m.width() / 2
+	hw := m.BbWidth() / 2
 	flat := float32(math.Hypot(dx, dz) * stepDistScale)
 	walked := flat
 	var supporting uint16
@@ -243,6 +243,6 @@ func (m *Mob) swimEventName() registry.Sound {
 }
 
 func (m *Mob) RiddenStepSounds(w World, fromX, fromY, fromZ float64) []MobEvent {
-	updateFluid(w, m.mobBox(), m.X, m.Y+m.eyeHeight(), m.Z, false, &m.waterFluid, &m.lavaFluid)
+	updateFluid(w, m.mobBox(), m.X, m.Y+m.EyeHeight(), m.Z, false, &m.waterFluid, &m.lavaFluid)
 	return m.stepSoundStep(w, m.X-fromX, m.Y-fromY, m.Z-fromZ, nil)
 }

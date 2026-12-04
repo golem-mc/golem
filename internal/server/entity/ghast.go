@@ -129,7 +129,7 @@ func (g *ghastShootGoal) shoot(t *tickView, p *Player) {
 	m := g.m
 	vx, _, vz := lookVector(m.Yaw, m.Pitch)
 	x, z := m.X+vx*ghastMuzzle, m.Z+vz*ghastMuzzle
-	half := m.Y + m.height()*0.5
+	half := m.Y + m.BbHeight()*0.5
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobShotLargeFireball,
 		X: x, Y: half + 0.5, Z: z,
 		VX: p.X - x, VY: p.Y + p.height()*0.5 - (half + 0.5), VZ: p.Z - z,

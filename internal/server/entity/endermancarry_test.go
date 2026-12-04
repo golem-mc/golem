@@ -213,7 +213,7 @@ func TestAnEndermanNeverPathsThroughWater(t *testing.T) {
 		}
 	}
 	m := newEnderman()
-	foot := footprintOf(m.width(), m.height())
+	foot := footprintOf(m.BbWidth(), m.BbHeight())
 	m.setFireMaluses(&foot)
 	if foot.waterMalus >= 0 {
 		t.Fatalf("an enderman's water malus = %v, want impassable", foot.waterMalus)
@@ -222,7 +222,7 @@ func TestAnEndermanNeverPathsThroughWater(t *testing.T) {
 		t.Error("a cell of water is passable for an enderman")
 	}
 	cow := NewMob(TypeCow, 2, 0.5, 64, 0.5, 1)
-	cowFoot := footprintOf(cow.width(), cow.height())
+	cowFoot := footprintOf(cow.BbWidth(), cow.BbHeight())
 	cow.setFireMaluses(&cowFoot)
 	if cellMalus(w, cowFoot, 3, 63, 0) < 0 {
 		t.Error("water became impassable for a cow")

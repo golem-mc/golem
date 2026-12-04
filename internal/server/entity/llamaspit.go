@@ -164,7 +164,7 @@ func (g *rangedGoal) Tick(t *tickView) {
 
 func (p *Player) targetBody(t *tickView) (height, eye float64) {
 	if o := t.mobByID(p.EntityID); o != nil {
-		return o.height(), o.eyeHeight()
+		return o.BbHeight(), o.EyeHeight()
 	}
 	_, height, eye = p.box()
 	return height, eye
@@ -172,9 +172,9 @@ func (p *Player) targetBody(t *tickView) (height, eye float64) {
 
 func (m *Mob) spit(t *tickView, p *Player, targetHeight float64) {
 	rad := float64(m.Yaw) * math.Pi / 180
-	reach := (m.width() + 1) * 0.5
+	reach := (m.BbWidth() + 1) * 0.5
 	x := m.X - reach*math.Sin(rad)
-	y := m.Y + m.eyeHeight() - float64(float32(0.1))
+	y := m.Y + m.EyeHeight() - float64(float32(0.1))
 	z := m.Z + reach*math.Cos(rad)
 	dx, dz := p.X-m.X, p.Z-m.Z
 	dy := p.Y + targetHeight*llamaSpitAimHeight - y + math.Sqrt(dx*dx+dz*dz)*llamaSpitLift

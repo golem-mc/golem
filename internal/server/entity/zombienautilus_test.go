@@ -19,7 +19,7 @@ func TestZombieNautilusVariantsAndSavedControls(t *testing.T) {
 		if m.IsBaby() || m.TakesBabyEgg() || m.Variant != tc.variant || GoneInPeaceful(m.Type) || Enemy(m.Type) {
 			t.Fatalf("kind/variant: baby=%v variant=%s", m.IsBaby(), m.Variant)
 		}
-		if m.MaxHealth != 15 || m.pace() != float64(float32(1.1)) || !m.kind().hostile {
+		if m.MaxHealth != 15 || m.Pace() != float64(float32(1.1)) || !m.kind().hostile {
 			t.Fatal("attributes/category")
 		}
 		m.Tamable.Tame, m.Tamable.Owner = true, uuid.New()

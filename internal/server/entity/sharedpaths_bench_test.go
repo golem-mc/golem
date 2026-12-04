@@ -29,7 +29,7 @@ func BenchmarkMobsTickFlyersAndGatherers(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for range b.N {
-		mobs.SenseWantedItems(w, items)
+		mobs.SenseWantedItemsWithGrid(w, items, nil, w.MobGriefing())
 		mobs.Tick(w, nil, nil)
 	}
 }

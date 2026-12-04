@@ -219,10 +219,6 @@ func (m *Mob) wantedItemScanDue(mobGriefing bool) bool {
 	return mobGriefing && m.barter.scanIn <= 1 && m.canSenseWantedItem()
 }
 
-func (mobs Mobs) SenseWantedItems(w World, items []LootItem) {
-	mobs.SenseWantedItemsWithGrid(w, items, nil, w.MobGriefing())
-}
-
 func (mobs Mobs) SenseWantedItemsWithGrid(w World, items []LootItem, grid *BoxGrid, mobGriefing bool) {
 	for _, m := range mobs {
 		if m.Type == TypeSulfurCube {
@@ -267,7 +263,7 @@ func (mobs Mobs) SenseWantedItemsWithGrid(w World, items []LootItem, grid *BoxGr
 			if _, _, ok := probe.take(m, it.Stack); !ok {
 				return
 			}
-			if !rayClear(w, m.X, m.Y+m.eyeHeight(), m.Z, it.X, it.Y+itemEyeHeight, it.Z) {
+			if !rayClear(w, m.X, m.Y+m.EyeHeight(), m.Z, it.X, it.Y+itemEyeHeight, it.Z) {
 				return
 			}
 			staged, best, b.wanted, b.hasWanted = probe, d, *it, true
@@ -569,7 +565,7 @@ func (m *Mob) throwEvent(stack protocol.ItemStack, tx, ty, tz, horizontal, verti
 	}
 	return MobEvent{
 		Mob: m, Kind: MobThrewItem, Stack: stack, Owned: true,
-		X: m.X, Y: m.Y + m.eyeHeight() - drop, Z: m.Z,
+		X: m.X, Y: m.Y + m.EyeHeight() - drop, Z: m.Z,
 		VX: dx / norm * horizontal, VY: dy / norm * vertical, VZ: dz / norm * horizontal,
 	}
 }

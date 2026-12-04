@@ -147,6 +147,6 @@ func (g *begGoal) Tick(t *tickView) {
 	if p := t.playerByID(g.player); p != nil {
 		dx, dz := p.X-g.m.X, p.Z-g.m.Z
 		g.m.HeadYaw = float32(yawToward(dx, dz))
-		g.m.Pitch = float32(pitchToward(dx, p.Y+p.eyeHeight()-(g.m.Y+g.m.height()*0.85), dz))
+		g.m.Pitch = float32(pitchToward(dx, p.Y+p.eyeHeight()-(g.m.Y+g.m.BbHeight()*0.85), dz))
 	}
 }

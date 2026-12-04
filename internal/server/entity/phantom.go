@@ -212,9 +212,9 @@ func (m *Mob) phantomScan(t *tickView) *Player {
 			continue
 		}
 		pw, ph, _ := p.box()
-		if math.Abs(p.X-m.X) > 16+m.width()/2+pw/2 ||
+		if math.Abs(p.X-m.X) > 16+m.BbWidth()/2+pw/2 ||
 			math.Abs(p.Y-m.Y) > 64+ph ||
-			math.Abs(p.Z-m.Z) > 16+m.width()/2+pw/2 {
+			math.Abs(p.Z-m.Z) > 16+m.BbWidth()/2+pw/2 {
 			continue
 		}
 		reach := max(phantomTargetRange*visibilityPercent(m, p), minVisibilityDistance)
@@ -255,8 +255,8 @@ func (m *Mob) phantomSweepContinues(t *tickView, target *Player) bool {
 
 func (m *Mob) boxNear(o *Mob, r float64) bool {
 	return boxesOverlap(
-		m.X, m.Y-r, m.Z, m.width()+2*r, m.height()+2*r,
-		o.X, o.Y, o.Z, o.width(), o.height())
+		m.X, m.Y-r, m.Z, m.BbWidth()+2*r, m.BbHeight()+2*r,
+		o.X, o.Y, o.Z, o.BbWidth(), o.BbHeight())
 }
 
 func (m *Mob) phantomStrategyStop(w World) {
@@ -290,7 +290,7 @@ func (m *Mob) phantomSweepTick(t *tickView, events []MobEvent) []MobEvent {
 	}
 	pw, pbh, _ := p.box()
 	ph.moveX, ph.moveY, ph.moveZ = p.X, p.Y+pbh*0.5, p.Z
-	hw, h := m.width()/2+phantomHitInflate, m.height()+2*phantomHitInflate
+	hw, h := m.BbWidth()/2+phantomHitInflate, m.BbHeight()+2*phantomHitInflate
 	hit := m.X+hw > p.X-pw/2 && m.X-hw < p.X+pw/2 &&
 		m.Y-phantomHitInflate < p.Y+pbh && m.Y-phantomHitInflate+h > p.Y &&
 		m.Z+hw > p.Z-pw/2 && m.Z-hw < p.Z+pw/2

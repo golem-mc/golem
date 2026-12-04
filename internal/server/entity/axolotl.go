@@ -135,7 +135,7 @@ func (m *Mob) axolotlBrainStep() {
 	}
 	if a.playDead > 0 {
 		a.playDead--
-		if !a.playingDead && m.InWater() && m.retaliate != 0 && m.lastDamageSource() != 0 {
+		if !a.playingDead && m.InWater() && m.retaliate != 0 && m.LastDamageType() != 0 {
 			m.stopSeeking()
 			m.AddEffect(effect.New(mobEffectRegeneration, 200, 0, false, true, true))
 		}
@@ -187,7 +187,7 @@ func (m *Mob) axolotlSense(t *tickView) {
 			continue
 		}
 		d := Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z)
-		if d > max(64, senseDist) || !rayClear(t.w, m.X, m.Y+m.eyeHeight(), m.Z, o.X, o.Y+o.eyeHeight(), o.Z) {
+		if d > max(64, senseDist) || !rayClear(t.w, m.X, m.Y+m.EyeHeight(), m.Z, o.X, o.Y+o.EyeHeight(), o.Z) {
 			continue
 		}
 		if o.Type == m.Type && !o.IsBaby() && d <= adultDist {
@@ -366,7 +366,7 @@ func (g *timedPlayerLookGoal) Tick(t *tickView) {
 	if p := g.player(t); p != nil {
 		m := g.m
 		m.HeadYaw = turnToward(m.HeadYaw, float32(yawToward(p.X-m.X, p.Z-m.Z)), 90)
-		m.Pitch = turnToward(m.Pitch, float32(pitchToward(p.X-m.X, p.Y+p.eyeHeight()-(m.Y+m.eyeHeight()), p.Z-m.Z)), 45)
+		m.Pitch = turnToward(m.Pitch, float32(pitchToward(p.X-m.X, p.Y+p.eyeHeight()-(m.Y+m.EyeHeight()), p.Z-m.Z)), 45)
 	}
 }
 func (g *timedPlayerLookGoal) Stop(*tickView) { *g.lookID = 0 }
@@ -388,7 +388,7 @@ func (m *Mob) axolotlMoveControl(w World) {
 }
 
 func (m *Mob) smoothSwimMoveControl(w World, waterModifier, landModifier float64) (speed, up float64) {
-	m.swimNavTickAt(w, m.pace()*m.nav.speedFactor)
+	m.swimNavTickAt(w, m.Pace()*m.nav.speedFactor)
 	if len(m.nav.path) == 0 {
 		m.walk.speed = 0
 		return 0, 0
@@ -401,7 +401,7 @@ func (m *Mob) smoothSwimMoveControl(w World, waterModifier, landModifier float64
 	targetYaw := float32(yawToward(dx, dz))
 	m.Yaw = turnToward(m.Yaw, targetYaw, 10)
 	m.HeadYaw = m.Yaw
-	pace := m.pace() * m.nav.speedFactor
+	pace := m.Pace() * m.nav.speedFactor
 	if m.InWater() {
 		pitch := math.Max(-85, math.Min(85, pitchToward(dx, dy, dz)))
 		m.Pitch = turnToward(m.Pitch, float32(pitch), 5)
@@ -487,7 +487,7 @@ func (g *axolotlHuntGoal) Tick(t *tickView) {
 	if g.unreachable > 0 {
 		g.unreachable++
 	}
-	if m.inMeleeReach(&p) && rayClear(t.w, m.X, m.Y+m.eyeHeight(), m.Z, o.X, o.Y+o.eyeHeight(), o.Z) {
+	if m.inMeleeReach(&p) && rayClear(t.w, m.X, m.Y+m.EyeHeight(), m.Z, o.X, o.Y+o.EyeHeight(), o.Z) {
 		m.stopSeeking()
 		if m.axolotl.attackCooldown == 0 {
 			m.axolotl.attackCooldown = 20
@@ -509,7 +509,7 @@ func (g *axolotlHuntGoal) Tick(t *tickView) {
 	g.recalc--
 }
 func (g *axolotlHuntGoal) Stop(t *tickView) {
-	if o := g.target; t != nil && o != nil && !o.Alive() && o.lastDamageSource() != 0 {
+	if o := g.target; t != nil && o != nil && !o.Alive() && o.LastDamageType() != 0 {
 		for _, p := range t.players {
 			box := g.m.mobBox().Inflate(20)
 			pw, ph, _ := p.box()

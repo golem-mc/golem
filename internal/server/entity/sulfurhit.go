@@ -56,7 +56,7 @@ func (m *Mob) sulfurKnockback(src HitSource, power, xd, zd, damage float64, from
 	eye := vec3{src.X, src.Eye, src.Z}
 	lx, ly, lz := LookVector(float32(src.Yaw), float32(src.Pitch))
 	look := vec3{lx, ly, lz}.normalize()
-	h := float32(m.height())
+	h := float32(m.BbHeight())
 	center := vec3{m.X, m.Y + float64(h)/2, m.Z}
 
 	toTarget := center.sub(eye).normalize()

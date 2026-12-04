@@ -268,7 +268,7 @@ func (m *Mob) applyLoadedScale(w World) {
 	if m.loadScaleRefresh != pendingLoadedScale {
 		return
 	}
-	oldWidth, oldHeight := m.width(), m.height()
+	oldWidth, oldHeight := m.BbWidth(), m.BbHeight()
 	m.loadScaleRefresh = noLoadedScaleRefresh
 	m.cacheBoxDimensions()
 	m.refreshScaleDimensions(w, oldWidth, oldHeight)
@@ -402,7 +402,7 @@ func (m *Mob) attrScale() float64 {
 
 func (m *Mob) EditAttributes(w World, edit func(*player.Attributes)) bool {
 	oldScale := m.attrScale()
-	oldWidth, oldHeight := m.width(), m.height()
+	oldWidth, oldHeight := m.BbWidth(), m.BbHeight()
 	edit(m.attrs)
 	if cap := m.healthCap(); m.Health > cap {
 		m.SetMetadataHealth(cap)

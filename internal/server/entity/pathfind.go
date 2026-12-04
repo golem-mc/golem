@@ -512,10 +512,6 @@ func (e *pathEvaluator) geometry(c Waypoint) *pathCell {
 	return nil
 }
 
-func (e *pathEvaluator) floor(c Waypoint) float64 {
-	return e.floorCell(c, e.geometry(c))
-}
-
 func (e *pathEvaluator) floorCell(c Waypoint, n *pathCell) float64 {
 	if n == nil || n.geometryFlags&floorKnown == 0 {
 		return e.loadFloor(c, n)
@@ -567,11 +563,6 @@ func (e *pathEvaluator) columnOpen(c Waypoint) bool {
 		}
 	}
 	return pathOpen(e.World, e.footprint, c.X, c.Y, c.Z)
-}
-
-func stepTaken(w World, f footprint, from Waypoint, s pathStep) bool {
-	e := pathEvaluator{World: w, footprint: f}
-	return e.stepTaken(from, s)
 }
 
 func (e *pathEvaluator) stepTaken(from Waypoint, s pathStep) bool {
@@ -678,11 +669,6 @@ func (f frontier) Swap(i, j int) { f[i], f[j] = f[j], f[i] }
 
 func (m *Mob) maxPathLength() float64 {
 	return max(16, m.followRange(), m.kind().pathLength)
-}
-
-// Unlike vanilla, the range is Chebyshev and an unstandable start cannot reach the target.
-func findPath(w World, f footprint, from, to Waypoint, maxRange, reachRange int32) ([]Waypoint, bool) {
-	return (*MobPathScratch)(nil).findPath(w, f, from, to, maxRange, reachRange)
 }
 
 // The caller must pass empty scratch space.
@@ -1053,7 +1039,7 @@ func (h Mobs) BlocksChanged(w World, cells []Waypoint, paths *MobPathScratch) {
 }
 
 func (m *Mob) pathFootprint(w World) footprint {
-	foot := footprintOf(m.width(), m.height())
+	foot := footprintOf(m.BbWidth(), m.BbHeight())
 	foot.jumpHeight = max(mobJumpHeight, m.stepHeight())
 	foot.overFences = IsCamel(m.Type)
 	foot.floats = m.canFloat
@@ -1112,7 +1098,7 @@ func waypointPoint(node Waypoint, width float64) (x, z float64) {
 }
 
 func (m *Mob) atWaypoint(dx, dz float64) bool {
-	w := float32(m.width())
+	w := float32(m.BbWidth())
 	reach := 0.75 - w/2
 	if w > 0.75 {
 		reach = w / 2
@@ -1146,7 +1132,7 @@ func (m *Mob) cutsPathCorner(w World, waterBound bool) bool {
 	amphibious := m.usesAmphibiousNavigation()
 	var y float64
 	if waterBound || amphibious {
-		y = m.Y + m.height()*0.5
+		y = m.Y + m.BbHeight()*0.5
 	} else {
 		y = m.groundNavigationY(w)
 	}
@@ -1216,8 +1202,8 @@ func (m *Mob) navigate(w World) {
 			return
 		}
 		c, pos := o.nav.climbTo, [3]float64{o.X, o.Y, o.Z}
-		if closerToCentre(c, pos, o.width()) ||
-			o.Y > float64(c.Y) && closerToCentre(Waypoint{c.X, int32(math.Floor(o.Y)), c.Z}, pos, o.width()) {
+		if closerToCentre(c, pos, o.BbWidth()) ||
+			o.Y > float64(c.Y) && closerToCentre(Waypoint{c.X, int32(math.Floor(o.Y)), c.Z}, pos, o.BbWidth()) {
 			o.nav.climbSet = false
 			return
 		}
@@ -1240,7 +1226,7 @@ func (m *Mob) navigate(w World) {
 		}
 	}
 
-	centreX, centreZ := waypointPoint(o.nav.path[0], o.width())
+	centreX, centreZ := waypointPoint(o.nav.path[0], o.BbWidth())
 	dx := centreX - o.X
 	dz := centreZ - o.Z
 	distance := math.Hypot(dx, dz)
@@ -1258,7 +1244,7 @@ func (m *Mob) navigate(w World) {
 		cellY := math.Floor(o.Y)
 		here := w.BlockAt(int32(math.Floor(o.X)), int32(cellY), int32(math.Floor(o.Z)))
 		top := blockExtent(here)
-		if floor-o.Y > o.stepHeight() && dx*dx+dz*dz < math.Max(1.0, o.width()) ||
+		if floor-o.Y > o.stepHeight() && dx*dx+dz*dz < math.Max(1.0, o.BbWidth()) ||
 			top > 0 && o.Y < cellY+top && !registry.BlockOf(here).InTag(registry.TagIDDoors) && !registry.BlockOf(here).InTag(registry.TagIDFences) {
 			o.jump = true
 		}
@@ -1337,7 +1323,7 @@ func (m *Mob) moveControl(w World) {
 			m.VY += 0.005
 		}
 	} else if m.Type == TypeDrowned && m.nav.swim {
-		m.swimNavTickAt(w, m.pace()*meleePace)
+		m.swimNavTickAt(w, m.Pace()*meleePace)
 	} else if !m.Sleeping {
 		m.navigate(w)
 	}

@@ -60,7 +60,7 @@ func TestAnArrowSticksInTheWallItHits(t *testing.T) {
 
 func TestAnArrowCannotHitItsShooterAtFirst(t *testing.T) {
 	w := newTestWorld()
-	shooter := PlayerTarget(7, 0, 63, 0, false)
+	shooter := SizedPlayerTarget(7, 0, 63, 0, PlayerWidth, PlayerHeight, playerEyeHeight, false)
 	a := NewArrow(1, 0, 64, 0, 3, 0, 0, false, ArrowBaseDamage, PickupAllowed, 7, 3)
 
 	for range 3 {

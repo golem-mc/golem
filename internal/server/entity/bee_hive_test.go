@@ -19,7 +19,7 @@ func hiveBee(n int) (*Mob, *tickView) {
 	w := newTestWorld()
 	w.hives = map[[3]int32]int{{0, 64, 0}: n}
 	m := NewMob(TypeBee, 1, 0.5, 64.5, 0.5, 1)
-	m.SetBeeHive(0, 64, 0)
+	m.bee.mem.hive, m.bee.mem.hasHive = [3]int32{0, 64, 0}, true
 	return m, &tickView{w: w}
 }
 
@@ -33,11 +33,11 @@ func TestABeeEntersAHiveOnlyWhenItWantsTo(t *testing.T) {
 	if !g.CanStart(tv) {
 		t.Fatal("a bee with nectar stays out")
 	}
-	m.SetBeeStayOut(10)
+	m.bee.mem.stayOut = 10
 	if g.CanStart(tv) {
 		t.Fatal("a bee kept out goes in")
 	}
-	m.SetBeeStayOut(0)
+	m.bee.mem.stayOut = 0
 	m.Sting()
 	if g.CanStart(tv) {
 		t.Fatal("a bee that stung goes in")

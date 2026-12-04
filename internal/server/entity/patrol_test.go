@@ -102,8 +102,7 @@ func TestPatrolGoalCompanionsAndFailure(t *testing.T) {
 			if indexed {
 				grid := takePushGrid(2, nil)
 				defer grid.release()
-				grid.add(leader, 0)
-				grid.add(follower, 1)
+				grid.build([]*Mob{leader, follower})
 				leader.push = grid
 			}
 			tick := tickView{w: w, others: []*Mob{leader, follower}}

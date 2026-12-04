@@ -15,9 +15,11 @@ func BenchmarkStructureSpawnList(b *testing.B) {
 	pos := world.ChunkPos{X: 0, Z: 0}
 	w.Acquire(pos)
 	defer w.Release(pos)
-	spawnListAt(w, 0, 64, 0, CategoryMonster, registry.BiomeSwamp)
+	ctx := naturalSpawnContext{w: w}
+	ctx.listAt(0, 64, 0, CategoryMonster, registry.BiomeSwamp)
 	b.ReportAllocs()
 	for b.Loop() {
-		structureSpawnBenchList = spawnListAt(w, 0, 64, 0, CategoryMonster, registry.BiomeSwamp)
+		ctx := naturalSpawnContext{w: w}
+		structureSpawnBenchList = ctx.listAt(0, 64, 0, CategoryMonster, registry.BiomeSwamp).entries
 	}
 }

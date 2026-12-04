@@ -89,9 +89,9 @@ type Item struct {
 
 	water, lava fluidTracker
 
-	fireTicks   int
+	FireTicks   int
 	TicksFrozen int
-	fireFlag    bool
+	FireFlag    bool
 
 	tickCount  int
 	wasInWater bool
@@ -160,14 +160,8 @@ func (it *Item) fireImmune() bool {
 	return registry.StackResistsDamage(it.Stack, rules.DamageTypeInFire)
 }
 
-func (it *Item) SetFire(ticks int) { it.fireTicks = ticks }
-
-func (it *Item) FireTicks() int { return it.fireTicks }
-
-func (it *Item) FireFlag() bool { return it.fireFlag }
-
 func (it *Item) isOnFire() bool {
-	return it.fireTicks > 0 && !it.fireImmune()
+	return it.FireTicks > 0 && !it.fireImmune()
 }
 
 func (it *Item) hurt(damage float32, damageType registry.DamageType, events *[]ItemEvent) bool {
@@ -263,17 +257,17 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 
 	oldX, oldY, oldZ := it.X, it.Y-halfSize, it.Z
 
-	if it.fireTicks > 0 {
+	if it.FireTicks > 0 {
 		if it.fireImmune() {
-			it.fireTicks = 0
+			it.FireTicks = 0
 		} else {
-			if it.fireTicks%20 == 0 && !inLava {
+			if it.FireTicks%20 == 0 && !inLava {
 				it.hurt(onFireDamage, rules.DamageTypeOnFire, &events)
 			}
-			it.fireTicks--
+			it.FireTicks--
 		}
 	}
-	it.fireFlag = it.fireTicks > 0
+	it.FireFlag = it.FireTicks > 0
 
 	if it.PickupDelay > 0 && it.PickupDelay != pickupDelayInfinite {
 		it.PickupDelay--
@@ -493,7 +487,7 @@ func (it *Item) insideEffects(w World, events *[]ItemEvent) {
 		}
 	}
 	wasOnFire := it.isOnFire()
-	previousFireTicks := it.fireTicks
+	previousFireTicks := it.FireTicks
 	var spots []bubbleSpot
 	var cauldrons [][3]int32
 	inSnow, inLava := false, false
@@ -515,11 +509,11 @@ func (it *Item) insideEffects(w World, events *[]ItemEvent) {
 		case rules.IsLayeredCauldron(state):
 			cauldrons = append(cauldrons, [3]int32{x, y, z})
 		case fluid == fluidWater:
-			it.fireTicks = 0
+			it.FireTicks = 0
 		case fluid == fluidLava || sweptLavaCauldron(x, y, z, state, from, dx, dy, dz):
 			inLava = true
-			if !it.fireImmune() && it.fireTicks < fireTicksLava {
-				it.fireTicks = fireTicksLava
+			if !it.fireImmune() && it.FireTicks < fireTicksLava {
+				it.FireTicks = fireTicksLava
 			}
 			if it.hurt(lavaDamage, rules.DamageTypeLava, events) && (it.Health <= 0 || it.tickCount%10 == 0) {
 				*events = append(*events, ItemEvent{Kind: ItemBurned})
@@ -529,8 +523,8 @@ func (it *Item) insideEffects(w World, events *[]ItemEvent) {
 			if rules.IsSoulFire(state) {
 				damage = soulFireDamage
 			}
-			if !it.fireImmune() && it.fireTicks < fireTicksFire {
-				it.fireTicks = fireTicksFire
+			if !it.fireImmune() && it.FireTicks < fireTicksFire {
+				it.FireTicks = fireTicksFire
 			}
 			it.hurt(damage, rules.DamageTypeInFire, events)
 		case rules.IsHoneyBlock(state):
@@ -551,18 +545,18 @@ func (it *Item) insideEffects(w World, events *[]ItemEvent) {
 	applyFreeze(&it.TicksFrozen, inSnow, inLava)
 	if it.isOnFire() {
 		for _, c := range cauldrons {
-			it.fireTicks = 0
+			it.FireTicks = 0
 			*events = append(*events, ItemEvent{Kind: ItemDousedCauldron, X: c[0], Y: c[1], Z: c[2]})
 		}
 	}
 	if b := it.itemBox(); rainLandsOn(w, it.X, b.minY, it.Z, b.maxY-b.minY) {
-		it.fireTicks = 0
+		it.FireTicks = 0
 	}
 	if wasOnFire && !it.isOnFire() {
 		*events = append(*events, ItemEvent{Kind: ItemExtinguished})
 	}
-	if !it.isOnFire() && it.fireTicks <= previousFireTicks {
-		it.fireTicks = -1
+	if !it.isOnFire() && it.FireTicks <= previousFireTicks {
+		it.FireTicks = -1
 	}
 }
 

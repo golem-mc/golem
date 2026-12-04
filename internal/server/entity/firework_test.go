@@ -25,7 +25,7 @@ func TestAFireworkRocketPassesOverABodyItsLineBeginsInside(t *testing.T) {
 
 func TestAFireworkRocketCannotHitItsLauncherAtFirst(t *testing.T) {
 	w := newTestWorld()
-	launcher := PlayerTarget(7, 0, 64, 0, false)
+	launcher := SizedPlayerTarget(7, 0, 64, 0, PlayerWidth, PlayerHeight, playerEyeHeight, false)
 	// Start above the launcher so the return flight crosses the launcher's box.
 	f := NewFirework(1, 0, 66, 0, 7, 0, 1, 0, 3)
 	f.VY = -1

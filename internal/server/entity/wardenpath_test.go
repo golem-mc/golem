@@ -18,6 +18,6 @@ func BenchmarkWardenPath(b *testing.B) {
 	foot := newTestWarden().pathFootprint(w)
 	b.ReportAllocs()
 	for b.Loop() {
-		findPath(w, foot, Waypoint{0, 64, 0}, Waypoint{9, 64, 0}, 16, 0)
+		(*MobPathScratch)(nil).findPath(w, foot, Waypoint{0, 64, 0}, Waypoint{9, 64, 0}, 16, 0)
 	}
 }

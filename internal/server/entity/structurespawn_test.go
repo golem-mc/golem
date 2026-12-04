@@ -2,6 +2,7 @@ package entity
 
 import (
 	"math/rand"
+	"slices"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/rules"
@@ -55,7 +56,8 @@ func TestStructureOverrideSpawnsWitchesGuardiansAndCats(t *testing.T) {
 			for seed := range int64(30) {
 				var bodies SpawnBodies
 				counts := SpawnCounts{PerPlayer: make(map[int32]int)}
-				spawnCategoryForPosition(w, readSpawnPoint(w), rand.New(rand.NewSource(seed)), ChunkPos{}, 50, 0, 0,
+				ctx := naturalSpawnContext{w: w}
+				ctx.spawnCategoryForPosition(readSpawnPoint(w), rand.New(rand.NewSource(seed)), ChunkPos{}, 50, 0, 0,
 					[]SpawnPlayer{{EntityID: 1, X: 80, Y: 50, Z: 0}}, &bodies, &SpawnPotential{}, &counts, tc.category, func(r SpawnRequest) {
 						if r.Type != tc.mob {
 							t.Errorf("spawned %s, want %s", r.Type, tc.mob)
@@ -66,8 +68,11 @@ func TestStructureOverrideSpawnsWitchesGuardiansAndCats(t *testing.T) {
 			if spawned == 0 {
 				t.Fatal("no structure mob spawned")
 			}
-			data := pickSpawnData(w, rand.New(rand.NewSource(1)), 0, 50, 0, tc.category)
-			if data == nil || canSpawnMobAt(w, 21, 50, 0, tc.category, data) {
+			ctx := naturalSpawnContext{w: w}
+			inside := ctx.listAt(0, 50, 0, tc.category, w.Biome(0, 50, 0))
+			outside := ctx.listAt(21, 50, 0, tc.category, w.Biome(21, 50, 0))
+			data := pickFromList(inside.entries, GoDice{rand.New(rand.NewSource(1))})
+			if data == nil || slices.Contains(outside.entries, *data) {
 				t.Fatal("structure pack may escape the structure")
 			}
 		})
@@ -80,7 +85,7 @@ func TestGuardianNaturalSpawnRules(t *testing.T) {
 	w.set(0, 49, 0, water)
 	w.set(0, 50, 0, water)
 	ok := func() bool {
-		return validSpawnPositionForType(w, rand.New(rand.NewSource(1)), TypeGuardian, 0, 50, 0, 100, CategoryMonster)
+		return validSpawnPositionAt(w, GoDice{rand.New(rand.NewSource(1))}, TypeGuardian, 0.5, 50, 0.5, 100, CategoryMonster)
 	}
 	if !ok() {
 		t.Fatal("covered water refused a guardian")
@@ -99,7 +104,7 @@ func TestGuardianNaturalSpawnRules(t *testing.T) {
 	passed := 0
 	rng := rand.New(rand.NewSource(2))
 	for range 2000 {
-		if validSpawnPositionForType(w, rng, TypeGuardian, 0, 50, 0, 100, CategoryMonster) {
+		if validSpawnPositionAt(w, GoDice{rng}, TypeGuardian, 0.5, 50, 0.5, 100, CategoryMonster) {
 			passed++
 		}
 	}

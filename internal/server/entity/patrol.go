@@ -37,9 +37,9 @@ func (g *patrolGoal) Tick(t *tickView) {
 		if o == m || !o.Alive() || !isRaiderType(o.Type) || o.raidWalk.view.Active {
 			continue
 		}
-		if math.Abs(o.X-m.X) < 16+(m.width()+o.width())/2 &&
-			math.Abs(o.Z-m.Z) < 16+(m.width()+o.width())/2 &&
-			o.Y+o.height() > m.Y-16 && o.Y < m.Y+m.height()+16 {
+		if math.Abs(o.X-m.X) < 16+(m.BbWidth()+o.BbWidth())/2 &&
+			math.Abs(o.Z-m.Z) < 16+(m.BbWidth()+o.BbWidth())/2 &&
+			o.Y+o.BbHeight() > m.Y-16 && o.Y < m.Y+m.BbHeight()+16 {
 			companions = append(companions, o)
 		}
 	}

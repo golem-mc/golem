@@ -306,7 +306,7 @@ func (wololoSpell) perform(g *spellGoal, t *tickView) {
 }
 
 func overlapsInflated(m, o *Mob, rx, ry float64) bool {
-	reach := (m.width()+o.width())/2 + rx
+	reach := (m.BbWidth()+o.BbWidth())/2 + rx
 	return math.Abs(o.X-m.X) < reach && math.Abs(o.Z-m.Z) < reach &&
-		o.Y < m.Y+m.height()+ry && o.Y+o.height() > m.Y-ry
+		o.Y < m.Y+m.BbHeight()+ry && o.Y+o.BbHeight() > m.Y-ry
 }

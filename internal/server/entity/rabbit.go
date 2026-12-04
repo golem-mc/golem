@@ -146,9 +146,9 @@ func (g *rabbitAvoidGoal) nearest(t *tickView) (x, y, z float64, found bool) {
 	m := g.m
 	best := math.Inf(1)
 	consider := func(tx, ty, tz, width, height, vis float64) {
-		if math.Abs(tx-m.X) > g.maxDist+(m.width()+width)/2 ||
-			ty >= m.Y+m.height()+3 || ty+height <= m.Y-3 ||
-			math.Abs(tz-m.Z) > g.maxDist+(m.width()+width)/2 {
+		if math.Abs(tx-m.X) > g.maxDist+(m.BbWidth()+width)/2 ||
+			ty >= m.Y+m.BbHeight()+3 || ty+height <= m.Y-3 ||
+			math.Abs(tz-m.Z) > g.maxDist+(m.BbWidth()+width)/2 {
 			return
 		}
 		d := Dist2(tx, ty, tz, m.X, m.Y, m.Z)
@@ -179,7 +179,7 @@ func (g *rabbitAvoidGoal) nearest(t *tickView) (x, y, z float64, found bool) {
 	}
 	for _, o := range m.herdNear(t, max(g.maxDist, avoidHeight)) {
 		if g.accepts(o) {
-			consider(o.X, o.Y, o.Z, o.width(), o.height(), 1)
+			consider(o.X, o.Y, o.Z, o.BbWidth(), o.BbHeight(), 1)
 		}
 	}
 	return
@@ -225,7 +225,7 @@ func posAway(w World, m *Mob, xzSpread, ySpread int, fromX, fromZ float64) (Wayp
 }
 
 func posAwayBetween(w World, m *Mob, minXZ, maxXZ float64, ySpread int, fromX, fromZ float64) (Waypoint, bool) {
-	foot := footprintOf(m.width(), m.height())
+	foot := footprintOf(m.BbWidth(), m.BbHeight())
 	at := m.cell()
 	center := math.Atan2(m.Z-fromZ, m.X-fromX) - math.Pi/2
 	best := math.Inf(-1)
@@ -366,7 +366,7 @@ func (m *Mob) rabbitMoveStep(t *tickView) {
 		if length > 0 {
 			m.walk.dirX, m.walk.dirZ = m.walk.dirX/length, m.walk.dirZ/length
 		}
-		m.walk.speed = m.pace() * r.nextJumpSpeed
+		m.walk.speed = m.Pace() * r.nextJumpSpeed
 	}
 	if m.jump {
 		m.rabbitStartJumping(t)
