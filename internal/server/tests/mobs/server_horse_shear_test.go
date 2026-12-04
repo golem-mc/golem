@@ -1,6 +1,7 @@
 package mobs
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/nbt"
+	"github.com/golem-mc/golem/registry"
 )
 
 // saddledHorse is a still tame horse beside a survival player, saddled by a
@@ -52,6 +54,72 @@ func TestShearsTakeTheSaddleOffAHorse(t *testing.T) {
 	}
 	if got := srv.InventorySlot("Rider", player.HotbarSlot); got.Damage != 1 {
 		t.Errorf("shears damage = %d, want 1", got.Damage)
+	}
+}
+
+// vanilla: Mob.shearItem uses the unrotated average of the current passenger attachments.
+func TestShearedEquipmentSpawnPosition(t *testing.T) {
+	t.Parallel()
+	const horseSeatY = float64(float32(1.44375))
+	for _, tc := range []struct {
+		name, kind, slot, item string
+		scale                  float64
+		yaw                    float32
+		age                    int32
+		offset                 [3]float64
+	}{
+		{name: "horse", kind: "horse", slot: "saddle", item: "saddle", scale: 1, offset: [3]float64{0, horseSeatY, 0}},
+		{name: "scaled horse", kind: "horse", slot: "saddle", item: "saddle", scale: 2, offset: [3]float64{0, 2 * horseSeatY, 0}},
+		{name: "foal", kind: "horse", slot: "saddle", item: "saddle", scale: 1, age: -24000,
+			offset: [3]float64{0, float64(float32(1.6)-0.125) * float64(float32(0.7)), 0}},
+		{name: "wolf south", kind: "wolf", slot: "body", item: "wolf_armor", scale: 1, offset: [3]float64{0, 0.81875, -0.0625}},
+		{name: "wolf east", kind: "wolf", slot: "body", item: "wolf_armor", scale: 1, yaw: -90, offset: [3]float64{0, 0.81875, -0.0625}},
+		{name: "camel", kind: "camel", slot: "saddle", item: "saddle", scale: 2, offset: [3]float64{0, 2 * 2.375, 0}},
+		{name: "happy ghast", kind: "happy_ghast", slot: "body", item: "white_harness", scale: 0.5, offset: [3]float64{0, 2, 0}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const name = "Rider"
+			const x, y, z = 1.5, 64, 0.5
+			srv, c := wolfScene(t, name)
+			id := srv.SpawnMobTagged("minecraft:"+tc.kind, x, y, z, nbt.Compound{
+				"NoAI": nbt.Byte(1), "NoGravity": nbt.Byte(1), "Tame": nbt.Byte(1),
+				"Age": nbt.Int(tc.age), "Rotation": nbt.List{Elem: nbt.TypeFloat, Items: []nbt.Tag{nbt.Float(tc.yaw), nbt.Float(0)}},
+			})
+			selector, ok := srv.MobUUID(id)
+			if !ok {
+				t.Fatal("mob did not spawn")
+			}
+			if tc.kind == "wolf" && !srv.TameMobFor(id, name) {
+				t.Fatal("wolf did not tame")
+			}
+			item := "minecraft:" + tc.item
+			srv.SetMobEquipment(id, tc.slot, protocol.ItemStack{ItemID: servertest.MustItemID(t, item), Count: 1})
+			srv.RunLine(fmt.Sprintf("attribute %s minecraft:scale base set %g", selector, tc.scale))
+			giveHand(t, srv, name, "minecraft:shears", 1)
+
+			c.UseOn(id)
+			var drop servertest.CapturedEntity
+			if !c.ReadTicks(srv, 0, func(packet int32, data []byte) bool {
+				if packet != protocol.IDPlaySpawnEntity {
+					return false
+				}
+				kind, pos, _, _ := servertest.ReadSpawnEntity(t, data)
+				if kind != int32(registry.EntityTypeItem) {
+					return false
+				}
+				drop = pos
+				return true
+			}) {
+				t.Fatal("no item spawn from shearing")
+			}
+			if drops := srv.ItemsInDimension("minecraft:overworld"); len(drops) != 1 || drops[0].Item != item {
+				t.Fatalf("drops = %v, want one %s", drops, item)
+			}
+			want := [3]float64{x + tc.offset[0], y + tc.offset[1], z + tc.offset[2]}
+			if got := [3]float64{drop.X, drop.Y, drop.Z}; got != want {
+				t.Errorf("drop position = %v, want %v", got, want)
+			}
+		})
 	}
 }
 

@@ -4,13 +4,23 @@ import (
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/effect"
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/registry"
 )
 
 // BenchmarkOwnMovement measures an accepted own step through move and
 // trackMovement: walking on the ground, and a bounce landing cycle on slime.
 func BenchmarkOwnMovement(b *testing.B) {
+	benchmarkOwnMovement(b, false)
+}
+
+func BenchmarkOwnMovementEffects(b *testing.B) {
+	benchmarkOwnMovement(b, true)
+}
+
+func benchmarkOwnMovement(b *testing.B, buffed bool) {
 	cases := []struct {
 		name  string
 		block string
@@ -26,7 +36,18 @@ func BenchmarkOwnMovement(b *testing.B) {
 		b.Run(tc.name, func(b *testing.B) {
 			s, clients := newIdlePlayersBenchServer(b, 1)
 			c := clients[0]
-			c.player.UpdateVitals(func(v *player.Vitals) { v.GameMode = protocol.GameModeSurvival })
+			c.player.UpdateBody(func(v *player.Vitals, effects *effect.Set, a *player.Attributes) {
+				v.GameMode = protocol.GameModeSurvival
+				if buffed {
+					for _, id := range [...]int32{
+						registry.MobEffectSpeed, registry.MobEffectHaste,
+						registry.MobEffectResistance, registry.MobEffectNightVision,
+					} {
+						effects.Add(effect.Instance{ID: id, Duration: effect.Infinite})
+					}
+					rules.UpdateEffectAttributes(a, effects.All())
+				}
+			})
 			s.SetBlock(0, 62, 0, registry.MustState("minecraft:stone", nil))
 			s.SetBlock(0, 63, 0, registry.MustState(tc.block, nil))
 			c.player.SetPosition(tc.steps[0])

@@ -277,6 +277,12 @@ func StackMaxDamage(stack protocol.ItemStack) int32 {
 	return MaxDamage(stack.ItemID)
 }
 
+// ClampDamage returns the raw damage within 0..maxDamage.
+// vanilla: ItemStack.getDamageValue
+func ClampDamage(damage, maxDamage int32) int32 {
+	return min(max(damage, 0), maxDamage)
+}
+
 // SetStackMaxDamage writes a positive maximum, dropping a patch equal to the item default.
 func SetStackMaxDamage(stack *protocol.ItemStack, maxDamage int32) {
 	if maxDamage == MaxDamage(stack.ItemID) {
