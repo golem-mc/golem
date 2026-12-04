@@ -111,7 +111,6 @@ func TestIdleVillagerWalksToItsLookTargetAndReplans(t *testing.T) {
 	if !g.ShouldContinue(tick) || g.destination.X != 5 {
 		t.Fatal("no walk toward player")
 	}
-	// A copied tracker survives expiration of LOOK_TARGET.
 	m.vb.look = villagerLookTarget{}
 	tick.players[0].X = 8.5
 	g.Tick(tick)

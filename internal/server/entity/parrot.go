@@ -11,47 +11,28 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The parrot: a tameable flyer that is never a baby, takes no fall damage and
-// imitates the monsters near it and lands on its owner's shoulder.
-// vanilla: Parrot
-
-// TypeParrot is minecraft:parrot.
 const TypeParrot = registry.EntityTypeParrot
 
-// parrotVariants is Parrot.Variant's count: red_blue, blue, green,
-// yellow_blue, gray.
 const parrotVariants = 5
 
-// The parrot's numbers.
 const (
-	// parrotFlyingSpeed is the FLYING_SPEED attribute (0.4f).
-	parrotFlyingSpeed = float64(float32(0.4))
-	// parrotPitchTurn is the maxTurn of FlyingMoveControl(this, 10, false).
-	parrotPitchTurn = 10
-	// parrotFlap is the share of a fall kept each tick while airborne.
-	// vanilla: Parrot.calculateFlapping
-	parrotFlap = 0.6
-	// parrotPriorityFollowMob is the registration of FollowMobGoal(1.0, 3, 7).
-	parrotPriorityFollowMob = 3
-	parrotFollowStop        = 3.0
-	parrotFollowArea        = 7.0
-	// parrotImitateRange is imitateNearbyMobs' inflate(20).
-	parrotImitateRange = 20.0
-	parrotImitateVol   = float32(0.7)
-	// parrotWander* are getTreePos' box half sizes and HoverRandomPos'
-	// 8 blocks across and 7 up or down.
+	parrotFlyingSpeed         = float64(float32(0.4))
+	parrotPitchTurn           = 10
+	parrotFlap                = 0.6
+	parrotPriorityFollowMob   = 3
+	parrotFollowStop          = 3.0
+	parrotFollowArea          = 7.0
+	parrotImitateRange        = 20.0
+	parrotImitateVol          = float32(0.7)
 	parrotTreeXZ, parrotTreeY = 3, 6
 	parrotWanderRange         = 8.0
 	parrotWanderRise          = 7
 	parrotWanderTries         = 10
-	// parrotRideCooldown is ShoulderRidingEntity.canSitOnShoulder's 100 ticks.
-	parrotRideCooldown = 100
-	// parrotPriorityShoulder is the registration of LandOnOwnersShoulderGoal.
-	parrotPriorityShoulder = 3
+	parrotRideCooldown        = 100
+	parrotPriorityShoulder    = 3
 )
 
 func init() {
-	// vanilla: EntityTypes.PARROT, Parrot.createAttributes; the eyes are 0.54
 	kinds[TypeParrot] = &kind{
 		name: "Parrot", width: 0.5, height: 0.9, eyeHeight: float64(float32(0.54)),
 		maxHealth: 6, speed: float64(float32(0.2)), attackDamage: 3, flying: true, flyPath: &parrotFlight,
@@ -59,40 +40,30 @@ func init() {
 			Ambient: registry.SoundEntityParrotAmbient, Hurt: registry.SoundEntityParrotHurt,
 			Death: registry.SoundEntityParrotDeath, Step: registry.SoundEntityParrotStep,
 		},
-		ambientInterval: 120, // vanilla: Animal.getAmbientSoundInterval
+		ambientInterval: 120,
 	}
 	mobTracking[TypeParrot] = tracking{rangeChunks: 8, updateInterval: 3}
 }
 
-// parrotState is the parrot's own state.
 type parrotState struct {
-	rng     *rand.Rand
-	variant int
-	// quiet is true in Peaceful, where the ambient sound never imitates.
-	quiet bool
-	// rideCooldown counts ticks lived; a parrot lands on a shoulder after
-	// parrotRideCooldown. Not saved. vanilla: ShoulderRidingEntity.rideCooldownCounter
+	rng          *rand.Rand
+	variant      int
+	quiet        bool
 	rideCooldown int
 }
 
-// SetParrotSoundRandom binds the level stream used for imitation and ambient selection.
 func (m *Mob) SetParrotSoundRandom(rng *rand.Rand) {
 	if m.Type == TypeParrot {
 		m.parrot.rng = rng
 	}
 }
 
-// ParrotVariant is the synched Parrot.Variant id.
 func (m *Mob) ParrotVariant() int { return m.parrot.variant }
 
-// SetParrotVariant applies Variant.byId's clamp.
 func (m *Mob) SetParrotVariant(v int) {
 	m.SetMetadataParrotVariant(max(0, min(v, parrotVariants-1)))
 }
 
-// TameParrot is the seed's one-in-ten roll: the parrot becomes the player's,
-// standing. It reports success.
-// vanilla: Parrot.mobInteract, TamableAnimal.tame
 func (m *Mob) TameParrot(owner uuid.UUID) bool {
 	if m.Rand.Intn(10) != 0 {
 		return false
@@ -102,9 +73,6 @@ func (m *Mob) TameParrot(owner uuid.UUID) bool {
 	return true
 }
 
-// parrotImitations maps the monsters a parrot copies to its sound; the empty
-// sound is the happy ghast's.
-// vanilla: Parrot.MOB_SOUND_MAP
 var parrotImitations = [registry.EntityTypeCount]registry.Sound{
 	registry.EntityTypeBlaze: registry.SoundEntityParrotImitateBlaze, registry.EntityTypeBogged: registry.SoundEntityParrotImitateBogged, registry.EntityTypeBreeze: registry.SoundEntityParrotImitateBreeze,
 	registry.EntityTypeCamelHusk: registry.SoundEntityParrotImitateCamelHusk, registry.EntityTypeCaveSpider: registry.SoundEntityParrotImitateSpider, registry.EntityTypeCreaking: registry.SoundEntityParrotImitateCreaking,
@@ -123,11 +91,9 @@ var parrotImitations = [registry.EntityTypeCount]registry.Sound{
 	registry.EntityTypeZombieVillager: registry.SoundEntityParrotImitateZombieVillager,
 }
 
-// parrotImitationSounds is parrotImitations' sounds in a fixed order, for the
-// ambient roll.
 var parrotImitationSounds = func() []registry.Sound {
 	var out []registry.Sound
-	// Ascending type IDs preserve the ambient sound selection order.
+	// Keep type ID order so the same ambient roll picks the same sound.
 	for t, name := range parrotImitations {
 		if _, ok := parrotImitation(MobType(t)); ok {
 			out = append(out, name)
@@ -136,8 +102,6 @@ var parrotImitationSounds = func() []registry.Sound {
 	return out
 }()
 
-// ParrotImitationSound reports the sound copied from kind, including a happy
-// ghast's empty sound.
 func ParrotImitationSound(kind MobType) (registry.Sound, bool) {
 	name, ok := parrotImitation(kind)
 	return name, ok
@@ -151,8 +115,6 @@ func parrotImitation(kind MobType) (registry.Sound, bool) {
 	return name, name != registry.SoundNone
 }
 
-// ParrotAmbientSound rolls a parrot's idle voice, occasionally an imitation
-// outside Peaceful. vanilla: Parrot.getAmbient
 func ParrotAmbientSound(rng *rand.Rand, peaceful bool) registry.Sound {
 	if !peaceful && rng.Intn(1000) == 0 {
 		return parrotImitationSounds[rng.Intn(len(parrotImitationSounds))]
@@ -160,16 +122,10 @@ func ParrotAmbientSound(rng *rand.Rand, peaceful bool) registry.Sound {
 	return registry.SoundEntityParrotAmbient
 }
 
-// parrotAmbient is the ambient sound, a monster's imitation one time in a
-// thousand outside Peaceful.
-// vanilla: Parrot.getAmbient
 func (m *Mob) parrotAmbient() registry.Sound {
 	return ParrotAmbientSound(m.parrot.rng, m.parrot.quiet)
 }
 
-// parrotStep is the part of Parrot.aiStep that makes sound: one tick in 400
-// the parrot may copy a monster within 20 blocks.
-// vanilla: Parrot.aiStep, imitateNearbyMobs
 func (m *Mob) parrotStep(t *tickView) {
 	m.parrot.rideCooldown++
 	m.parrot.quiet = t.w.Difficulty() == rules.DifficultyPeaceful
@@ -196,25 +152,18 @@ func (m *Mob) parrotStep(t *tickView) {
 	}
 }
 
-// boxesWithin reports whether b's box meets a's box grown by r on every side.
-// vanilla: AABB.inflate, intersects
 func boxesWithin(a, b *Mob, r float64) bool {
 	return math.Abs(a.X-b.X) < r+(a.width()+b.width())/2 &&
 		b.Y < a.Y+a.height()+r && b.Y+b.height() > a.Y-r &&
 		math.Abs(a.Z-b.Z) < r+(a.width()+b.width())/2
 }
 
-// parrotMoveStep is the parrot's travel: the flying control's order drives it
-// through the air with gravity off; with no order it falls and walks like any
-// body, and a fall is slowed to 0.6.
-// vanilla: FlyingMoveControl.tick, Parrot.calculateFlapping
 func (m *Mob) parrotMoveStep(t *tickView, events []MobEvent) []MobEvent {
 	m.flyFollowPath()
 	m.SetMetadataNoGravity(false)
 	m.flyBabyControl(&m.navOf().nav)
 	fromX, fromY, fromZ := m.X, m.Y, m.Z
 	events = m.step(t.w, &t.contacts, events)
-	// vanilla: Parrot.playStepSound
 	events = m.stepSoundStep(t.w, m.X-fromX, m.Y-fromY, m.Z-fromZ, events)
 	if !m.OnGround && m.VY < 0 {
 		m.VY *= parrotFlap
@@ -225,7 +174,6 @@ func (m *Mob) parrotMoveStep(t *tickView, events []MobEvent) []MobEvent {
 func parrotGoals(m *Mob) []Goal {
 	return []Goal{
 		newFloatGoal(m),
-		// Vanilla registers the panic at 0; it holds only the move control, which the float goal does not.
 		&panicGoal{m: m, tame: true, pace: 1.25},
 		&lookAtPlayer{m: m, priority: 1},
 		&sitGoal{m: m},
@@ -236,11 +184,7 @@ func parrotGoals(m *Mob) []Goal {
 	}
 }
 
-// parrotWanderPos is ParrotWanderGoal.getPosition: a free cell beside a tree
-// to perch on, else a point in the air ahead.
-// vanilla: Parrot.ParrotWanderGoal.getTreePos, WaterAvoidingRandomFlyingGoal.getPosition
 func (m *Mob) parrotWanderPos(t *tickView) (Waypoint, bool) {
-	// The 0.001 chance of skipping the trees is WaterAvoidingRandomStrollGoal's probability.
 	if m.Rand.Float32() >= 0.001 {
 		if c, ok := m.parrotTreeCell(t.w); ok {
 			return c, true
@@ -249,9 +193,6 @@ func (m *Mob) parrotWanderPos(t *tickView) (Waypoint, bool) {
 	return m.airWanderPos(t, parrotWanderRange)
 }
 
-// airWanderPos is a free cell within reach blocks ahead and seven up or down,
-// tried ten times.
-// vanilla: HoverRandomPos, AirAndWaterRandomPos
 func (m *Mob) airWanderPos(t *tickView, reach float64) (Waypoint, bool) {
 	sin, cos := math.Sincos(float64(m.Yaw) * math.Pi / 180)
 	base := math.Atan2(cos, -sin)
@@ -293,9 +234,6 @@ func (m *Mob) parrotTreeCell(w World) (Waypoint, bool) {
 	return Waypoint{}, false
 }
 
-// followMobGoal keeps a parrot near the first visible mob of another kind
-// within seven blocks, backing off inside three.
-// vanilla: FollowMobGoal
 type followMobGoal struct {
 	m      *Mob
 	target *Mob
@@ -351,9 +289,6 @@ func (g *followMobGoal) Stop(*tickView) {
 }
 func (g *followMobGoal) RequiresEveryTick() bool { return false }
 
-// landOnShoulderGoal sends a tame, standing parrot onto its owner's shoulder
-// when their boxes meet.
-// vanilla: LandOnOwnersShoulderGoal
 type landOnShoulderGoal struct{ m *Mob }
 
 func (g *landOnShoulderGoal) Priority() int                   { return parrotPriorityShoulder }
@@ -375,7 +310,6 @@ func (g *landOnShoulderGoal) Tick(t *tickView) {
 	if owner == nil || m.Tamable.SittingPose || m.LeashHolderID != 0 {
 		return
 	}
-	// A body is Entity.setEntityOnShoulder's: grounded, dry, not riding, a free side.
 	if owner.Passenger || !owner.OnGround || owner.InWater || owner.InPowderSnow || owner.ShoulderSlots <= 0 {
 		return
 	}

@@ -5,8 +5,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// PortalArrivalPosition maps the entry offset and clears blocks around the exit.
-// vanilla: NetherPortalBlock.createDimensionTransition, PortalShape.findCollisionFreePosition
 func PortalArrivalPosition(from rules.BlockReader, to World, entry, exit world.SpawnPos, pos [3]float64, width, height float64, centered bool) [3]float64 {
 	at := rules.NetherPortalPosition(from, to, entry, exit, pos, width, height, centered)
 	if width > 4 || height > 4 {

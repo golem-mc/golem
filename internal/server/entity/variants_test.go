@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// diceFor scans the seeds in order for one under which a zombie's spawn
-// check at the position passes, so a variant's own rule is what decides.
 func diceFor(t *testing.T, w SpawnWorld, x, y, z int32) int64 {
 	t.Helper()
 	for seed := int64(1); seed < 10000; seed++ {
@@ -20,10 +18,6 @@ func diceFor(t *testing.T, w SpawnWorld, x, y, z int32) int64 {
 	return 0
 }
 
-// TestAZombieVillagersDataComesFromItsBiome checks ZombieVillager's
-// VillagerData: a profession drawn from the whole registry at level one,
-// the type left at plains until finalizeSpawn reads it off the biome
-// (VillagerType.byBiome), and a type read from a tag never re-read.
 func TestAZombieVillagersDataComesFromItsBiome(t *testing.T) {
 	professions := map[string]bool{}
 	for seed := int64(1); seed <= 2000; seed++ {
@@ -54,10 +48,6 @@ func TestAZombieVillagersDataComesFromItsBiome(t *testing.T) {
 	}
 }
 
-// TestAZombieUnderWaterConverts checks Zombie.tick's timing: the
-// conversion starts on the 600th tick with the eyes in water and ends 300
-// ticks later; eyes out of the water reset the count, and a drowned or a
-// zombie villager never converts.
 func TestAZombieUnderWaterConverts(t *testing.T) {
 	m := NewMob(TypeZombie, 1, 0, 64, 0, 1)
 	m.waterFluid.eyesIn = true
@@ -99,17 +89,12 @@ func TestAZombieUnderWaterConverts(t *testing.T) {
 	}
 }
 
-// TestMooshroomBreedingFlipsASameVariantPair holds MushroomCow's
-// getOffspringVariant: a same-variant pair turns the other variant out of a
-// one-in-1024 roll, and a mixed pair takes either parent's by coin.
 func TestMooshroomBreedingFlipsASameVariantPair(t *testing.T) {
 	brown := func() *Mob {
 		m := NewMob(TypeMooshroom, 1, 0, 64, 0, 1)
 		m.Mushroom = "brown"
 		return m
 	}
-	// A seed whose first draw lands under one in 1024 turns the brown pair
-	// red; the old coin alone never could.
 	flip := int64(0)
 	for rand.New(rand.NewSource(flip)).Intn(1024) != 0 {
 		flip++
@@ -122,7 +107,6 @@ func TestMooshroomBreedingFlipsASameVariantPair(t *testing.T) {
 		t.Errorf("a brown pair's calf at the flip = %q, want the other variant red", calf.Mushroom)
 	}
 
-	// A mixed pair gives each variant by coin, never a third.
 	mate.Mushroom = "red"
 	seen := map[string]bool{}
 	for seed := range int64(40) {

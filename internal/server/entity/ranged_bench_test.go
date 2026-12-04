@@ -7,9 +7,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkActiveRangedGoals measures one goal tick with a visible target.
-// Positions stay fixed so every iteration strafes or backs off, rather than
-// eventually losing the target or walking out of range.
+// Hold positions fixed so the target stays visible and in range every iteration.
 func BenchmarkActiveRangedGoals(b *testing.B) {
 	for _, kind := range []MobType{TypeSkeleton, TypePiglin} {
 		b.Run(kind.Name(), func(b *testing.B) {

@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkMobsTickLlamas steps two thousand unleashed llamas, none in a
-// caravan, through a tick: the caravan goal every one of them asks.
 func BenchmarkMobsTickLlamas(b *testing.B) {
 	stone := defaultState(b, "minecraft:stone")
 	w := newTestWorld()
@@ -27,14 +25,8 @@ func BenchmarkMobsTickLlamas(b *testing.B) {
 	}
 }
 
-// BenchmarkMobsTickLlamasLeashed is BenchmarkMobsTickLlamas with every tenth
-// llama on a lead held a block away, spread over the area so most pairs are
-// far apart; more leashed llamas than caravanGridMinList keeps the grid
-// fallback in the timed loop.
 func BenchmarkMobsTickLlamasLeashed(b *testing.B) { benchLlamasLeashed(b, false) }
 
-// BenchmarkMobsTickLlamasLeashedScaled is the same with one scale-16 llama,
-// which widens the grid's reach for every query.
 func BenchmarkMobsTickLlamasLeashedScaled(b *testing.B) { benchLlamasLeashed(b, true) }
 
 func benchLlamasLeashed(b *testing.B, giant bool) {

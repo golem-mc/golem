@@ -15,7 +15,6 @@ func floats(v ...float32) nbt.Tag {
 	return nbt.List{Elem: nbt.TypeFloat, Items: items}
 }
 
-// compose is translation * leftRotation * scale * rightRotation as a row-major matrix.
 func compose(t Transformation) [16]float64 {
 	l, r := quat(t.LeftRotation).matrix(), quat(t.RightRotation).matrix()
 	var out [16]float64
@@ -33,9 +32,6 @@ func compose(t Transformation) [16]float64 {
 	return out
 }
 
-// TestAMatrixTransformationDecomposesToTheSameMatrix checks that the parts a
-// matrix splits into compose back to it.
-// vanilla: MatrixUtil.svdDecompose
 func TestAMatrixTransformationDecomposesToTheSameMatrix(t *testing.T) {
 	source := Transformation{
 		Translation: [3]float32{1, 2, 3}, Scale: [3]float32{2, 0.5, 3},

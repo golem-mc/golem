@@ -2,8 +2,6 @@ package entity
 
 import "testing"
 
-// BenchmarkWitchesTickInRaid ticks eight witches among sixteen pillagers and
-// a player on a stone floor, in a raid (the heal goal at work) and outside.
 func BenchmarkWitchesTickInRaid(b *testing.B) {
 	for _, raiding := range []bool{true, false} {
 		name := "outside"

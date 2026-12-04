@@ -65,7 +65,6 @@ func TestBoxGridAddPoint(t *testing.T) {
 				x := rng.Float64()*120 - 60
 				z := rng.Float64()*120 - 60
 				if round == 2 && i == 0 {
-					// Scattered point forces sparse fallback.
 					x, z = 1e6, -1e6
 				}
 				pts[i] = pt{x, z}
@@ -80,7 +79,6 @@ func TestBoxGridAddPoint(t *testing.T) {
 				sparse.Add(int32(i), NewAABB(p.x, 0, p.z, p.x, 0, p.z))
 			}
 			if round == 3 {
-				// Extra point outside the declared bounds lands in sparse overflow.
 				dense.AddPoint(int32(len(pts)), 500, -500)
 				sparse.Add(int32(len(pts)), NewAABB(500, 0, -500, 500, 0, -500))
 			}
@@ -111,7 +109,6 @@ func TestBoxGridAddPoint(t *testing.T) {
 
 func TestBoxGridFirstAndSpansMore(t *testing.T) {
 	var g BoxGrid
-	// Index 0 sits in the far cell, 1 and 2 in the near one.
 	g.Add(0, NewAABB(40, 0, 0, 41, 1, 1))
 	g.Add(1, NewAABB(10, 0, 0, 20, 1, 1))
 	g.Add(2, NewAABB(10, 0, 0, 20, 1, 1))
@@ -121,7 +118,6 @@ func TestBoxGridFirstAndSpansMore(t *testing.T) {
 	if got != 1 {
 		t.Fatalf("First = %d, want 1", got)
 	}
-	// Both buckets hold eligible indices and the lowest is in the later one.
 	if got := g.First(query, func(i int32) bool { return i <= 1 }); got != 0 {
 		t.Fatalf("First = %d, want the lowest index 0", got)
 	}

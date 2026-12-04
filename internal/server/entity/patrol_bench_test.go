@@ -11,8 +11,6 @@ type patrolBenchWorld struct{ spawnTestWorld }
 
 func (w patrolBenchWorld) NoLeavesHeight(x, z int32) int32 { return 63 }
 
-// BenchmarkMobsTickPatrol steps a captain and two followers for 200 ticks,
-// restarting the group so navigation stays within the loaded flat terrain.
 func BenchmarkMobsTickPatrol(b *testing.B) {
 	w := patrolBenchWorld{newSpawnTestWorld()}
 	stone, _ := registry.FindState("minecraft:stone", nil)

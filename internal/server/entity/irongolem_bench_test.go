@@ -2,7 +2,6 @@ package entity
 
 import "testing"
 
-// BenchmarkMobsTickVillageDefense includes reputation scans and golem melee.
 func BenchmarkMobsTickVillageDefense(b *testing.B) {
 	for _, withPlayer := range []bool{false, true} {
 		name := "NoPlayers"

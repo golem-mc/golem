@@ -13,7 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// spawnList keeps the original entry order and the weighted draw's bound.
 type spawnList struct {
 	entries []spawnData
 	total   int
@@ -40,8 +39,6 @@ func (l *spawnList) pick(rng *rand.Rand) *spawnData {
 	return nil
 }
 
-// biomeSpawnTable holds the active per-biome spawn lists, representatives,
-// spawn costs, chunk-generation creature probabilities and max pack bound.
 type biomeSpawnTable struct {
 	lists                 [SpawnCategoryCount][registry.BiomeCount]spawnList
 	representatives       [SpawnCategoryCount][registry.BiomeCount]registry.Biome
@@ -73,8 +70,6 @@ func currentBiomeSpawns() *biomeSpawnTable {
 	return builtinBiomeSpawns
 }
 
-// ApplyPackBiomeSpawns layers the data packs' biome spawn overrides over the
-// built-in generated tables; nil or empty restores the built-in tables.
 func ApplyPackBiomeSpawns(overrides map[registry.Biome]datapack.BiomeOverride) {
 	if len(overrides) == 0 {
 		activeBiomeSpawns.Store(nil)
@@ -140,10 +135,7 @@ func buildBiomeSpawnTable(overrides map[registry.Biome]datapack.BiomeOverride) *
 			}
 		}
 	}
-	// representatives maps each biome to the lowest biome of its equivalence
-	// class: equal ordered list and equal ordered spawn costs. Only list lookup
-	// and cost lookup may read the representative. Water ambient keeps identity:
-	// its suppression reads the reloadable biome tag, which a data pack can change.
+	// Only list and cost lookups may use a representative because biome tags can reload.
 	for c := range SpawnCategory(SpawnCategoryCount) {
 		for b := range registry.Biome(registry.BiomeCount) {
 			t.representatives[c][b] = b
@@ -160,7 +152,6 @@ func buildBiomeSpawnTable(overrides map[registry.Biome]datapack.BiomeOverride) *
 			}
 		}
 	}
-	// maxPack bounds both the initial walk and every selected list entry.
 	m := int64(4)
 	for _, lists := range t.lists {
 		for _, list := range lists {
@@ -185,8 +176,6 @@ func (c *naturalSpawnContext) spawns() *biomeSpawnTable {
 	return c.table
 }
 
-// spawnBiome is the actual biome, or its category representative where the
-// origin chunk is held.
 func (c *naturalSpawnContext) spawnBiome(category SpawnCategory, x, y, z int32) registry.Biome {
 	if c.chunk != nil {
 		return c.chunk.SpawnBiome(x, y, z, &c.spawns().representatives[category])
@@ -210,10 +199,8 @@ var naturalOverrideLists = func() []spawnList {
 }()
 var emptyNaturalList spawnList
 
-// naturalSpawnContext retains origin references, never position-dependent overrides.
 type naturalSpawnContext struct {
-	w SpawnWorld
-	// ticking says whether a landing chunk entity-ticks; nil accepts any loaded chunk.
+	w               SpawnWorld
 	ticking         func(ChunkPos) bool
 	chunk           *world.SpawnChunk
 	table           *biomeSpawnTable
@@ -290,7 +277,6 @@ func (c *naturalSpawnContext) listAt(x, y, z int32, category SpawnCategory, biom
 	return &c.spawns().lists[category][biome]
 }
 
-// spawnTerrainPossible rejects terrain without dice; full placement follows list membership.
 func spawnTerrainPossible(w SpawnWorld, t MobType, x, y, z int32, category SpawnCategory) bool {
 	switch {
 	case t == TypeGuardian || t == TypeDrowned || t == TypeDolphin || IsNautilus(t):
@@ -308,7 +294,6 @@ func spawnTerrainPossible(w SpawnWorld, t MobType, x, y, z int32, category Spawn
 	}
 }
 
-// spawnWalkDie inlines Intn(6)'s rejection with unchanged Rand.Int31 consumption.
 func spawnWalkDie(rng interface{ Int31() int32 }) int32 {
 	for {
 		v := rng.Int31()
@@ -318,8 +303,6 @@ func spawnWalkDie(rng interface{ Int31() int32 }) int32 {
 	}
 }
 
-// preparePlayers bounds every reachable walk before filtering distant observers.
-// Unusual coordinates retain the unbounded oracle, including its overflow rules.
 func (c *naturalSpawnContext) preparePlayers(pos ChunkPos, players []SpawnPlayer) {
 	c.origin, c.query, c.anyPlayer = pos, false, false
 	c.closePlayers, c.nearPlayers = c.closePlayers[:0], c.nearPlayers[:0]
@@ -364,7 +347,6 @@ func (c *naturalSpawnContext) localCapOpen(players []SpawnPlayer, pos ChunkPos, 
 	return false
 }
 
-// playerDistance clips only beyond the largest distance any spawn check uses.
 func (c *naturalSpawnContext) playerDistance(players []SpawnPlayer, x, y, z float64) (float64, bool) {
 	if !c.query {
 		p := nearestSpawnPlayer(players, x, y, z)
@@ -376,7 +358,6 @@ func (c *naturalSpawnContext) playerDistance(players []SpawnPlayer, x, y, z floa
 	best := math.MaxFloat64
 	for _, i := range c.nearPlayers {
 		p := &players[i]
-		// The walk stays at one height; an axis alone can exclude an observer.
 		if dy := y - p.Y; dy*dy > 128*128 {
 			continue
 		}
@@ -390,7 +371,6 @@ func (c *naturalSpawnContext) playerDistance(players []SpawnPlayer, x, y, z floa
 	return best, c.anyPlayer
 }
 
-// packOutOfRange proves every remaining feet centre is beyond this type's band.
 func (c *naturalSpawnContext) packOutOfRange(players []SpawnPlayer, x, y, z float64, remaining int, farSq float64) bool {
 	r := float64(5 * max(0, remaining))
 	for _, i := range c.nearPlayers {

@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkMannequinArmoredHurt lands the lava contact's four-point hurt on
-// unchanged diamond equipment; resets keep every iteration outside the hurt window.
 func BenchmarkMannequinArmoredHurt(b *testing.B) {
 	m := NewMannequin(1, 0.5, 64, 0.5)
 	for i, item := range [...]registry.Item{registry.ItemDiamondBoots, registry.ItemDiamondLeggings, registry.ItemDiamondChestplate, registry.ItemDiamondHelmet} {

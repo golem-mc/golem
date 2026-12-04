@@ -7,14 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The visibility the targeting conditions read, as the unit-side checks:
-// the scan's range cut by the target's own state before a hunt may name
-// it, and the hunt that has opened held to the whole range instead. The
-// black-box tests in internal/server/server_hostile_visibility_test.go carry the
-// same across the wire.
-
-// headPiece is the stack the tests put on a target's head slot, the Worn
-// index the match reads.
 func headPiece(t *testing.T, item string) protocol.ItemStack {
 	t.Helper()
 	id, ok := registry.ItemID(item)
@@ -24,22 +16,15 @@ func headPiece(t *testing.T, item string) protocol.ItemStack {
 	return protocol.ItemStack{ItemID: id, Count: 1}
 }
 
-// TestTheScanCutsItsReachByTheTargetsVisibility probes the scan at each
-// shape's own boundary: the reach a standing, sneaking, invisible or
-// head-hidden target leaves, and no farther than half a block past it.
 func TestTheScanCutsItsReachByTheTargetsVisibility(t *testing.T) {
 	w := newTestWorld()
 	floor64(w, t)
 	zombieHead := headPiece(t, "minecraft:zombie_head")
 	for _, tc := range []struct {
-		name string
-		// player is the target exactly as the shape dresses them, placed
-		// by distance from the scan's own rows.
-		player Player
-		// distance is how far east of the zombie the target stands.
+		name     string
+		player   Player
 		distance float64
-		// want names whether the scan finds the target there.
-		want bool
+		want     bool
 	}{
 		{"standing inside the follow range", Player{}, 34.9, true},
 		{"standing outside the follow range", Player{}, 35.1, false},
@@ -67,9 +52,6 @@ func TestTheScanCutsItsReachByTheTargetsVisibility(t *testing.T) {
 	}
 }
 
-// TestTheLookAndLureCutTheirReachByTheTargetsVisibility pins that the idle
-// glance and the lure read the same visibility cut as the hunt scan, and
-// that only the glance needs line of sight.
 func TestTheLookAndLureCutTheirReachByTheTargetsVisibility(t *testing.T) {
 	w := newTestWorld()
 	floor64(w, t)
@@ -116,7 +98,6 @@ func TestTheLookAndLureCutTheirReachByTheTargetsVisibility(t *testing.T) {
 		}
 	}
 
-	// A block between the two blinds the glance and not the lure.
 	stone := defaultState(t, "minecraft:stone")
 	for y := int32(64); y <= 67; y++ {
 		w.set(2, y, 0, stone)

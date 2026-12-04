@@ -2,7 +2,6 @@ package entity
 
 import "testing"
 
-// BenchmarkMobsTickWardens measures the shared tick with sixteen persistent bodies.
 func BenchmarkMobsTickWardens(b *testing.B) {
 	for _, scene := range []string{"idle", "players"} {
 		b.Run(scene, func(b *testing.B) {

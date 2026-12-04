@@ -16,7 +16,6 @@ func (testOfferUpdater) UpdateOfferState(offers nbt.Compound, update func(uses, 
 	return inventory.UpdateOfferState(offers, update)
 }
 
-// fakeVillage lists the POIs a test placed, closest first.
 type fakeVillage struct {
 	w    testWorld
 	pois []Waypoint
@@ -94,7 +93,6 @@ func TestAJobSiteGivesItsProfession(t *testing.T) {
 		if m.Villager.Profession != want || m.vb.jobSite == nil || m.vb.potentialJobSite != nil {
 			t.Errorf("%s: profession %q, job %v, potential %v; want %q", block, m.Villager.Profession, m.vb.jobSite, m.vb.potentialJobSite, want)
 		}
-		// A villager that holds a profession keeps it at another site.
 		if !acquirableJobSite(want, rules.POIKindOf(defaultState(t, block))) || acquirableJobSite("minecraft:nitwit", rules.POIKindOf(defaultState(t, block))) {
 			t.Errorf("%s: acquirable by %s or by a nitwit wrongly", block, want)
 		}
@@ -187,7 +185,6 @@ func (v fakeVillage) Claimed(x, y, z int32) bool {
 	return false
 }
 
-// SectionsToVillage is the Chebyshev section distance to the nearest listed POI.
 func (v fakeVillage) SectionsToVillage(x, y, z int32, limit int) int {
 	best := limit + 1
 	for _, p := range v.pois {

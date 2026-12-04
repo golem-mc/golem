@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// pathTickFixture makes a cow take each kind of ground search while following wheat.
 func pathTickFixture(t testing.TB) (Mobs, World, []Player) {
 	t.Helper()
 	w := newTestWorld()
@@ -28,7 +27,6 @@ func pathTick(mobs *Mobs, w World, players []Player, events []MobEvent, paths *M
 		m.VX, m.VY, m.VZ = 0, 0, 0
 		m.stopSeeking()
 	}
-	// TemptGoal runs on the full goal pass, once every two ticks.
 	for range 2 {
 		events = mobs.TickInto(events, w, players, nil, nil, nil, nil, paths)
 	}
@@ -40,7 +38,6 @@ func TestMobTickReusesPathMemoryAcrossGC(t *testing.T) {
 	var paths MobPathScratch
 	events := pathTick(&mobs, w, players, nil, &paths)
 	for i := range 3 {
-		// Two collections evict scratches that are reachable only from a sync.Pool.
 		runtime.GC()
 		runtime.GC()
 		var before, after runtime.MemStats
@@ -53,14 +50,12 @@ func TestMobTickReusesPathMemoryAcrossGC(t *testing.T) {
 				t.Fatalf("iteration %d: cow %d did not plan a path to its wheat holder", i, j)
 			}
 		}
-		// One new 33-cubed cell array alone costs about 2 MiB.
 		if allocated := after.TotalAlloc - before.TotalAlloc; allocated >= 1<<20 {
 			t.Fatalf("iteration %d: warm mob ticks allocated %d bytes after GC, want under 1 MiB", i, allocated)
 		}
 	}
 }
 
-// BenchmarkMobsTickPathScratchGC runs sixteen herd ticks between double GCs.
 func BenchmarkMobsTickPathScratchGC(b *testing.B) {
 	mobs, w, players := pathTickFixture(b)
 	var paths MobPathScratch

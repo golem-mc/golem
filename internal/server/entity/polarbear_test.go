@@ -4,8 +4,6 @@ import (
 	"testing"
 )
 
-// polarSwingAt runs one polarSwing with the bear's cooldown at ticks and the
-// player dist blocks along x, outside the reach of a blow.
 func polarSwingAt(ticks int, dist float64) (*Mob, *meleeAttackGoal, []MobEvent) {
 	m := NewMob(TypePolarBear, 1, 0, 64, 0, 1)
 	g := &meleeAttackGoal{m: m, polar: true, ticksUntilAttack: ticks}
@@ -14,9 +12,6 @@ func polarSwingAt(ticks int, dist float64) (*Mob, *meleeAttackGoal, []MobEvent) 
 	return m, g, tv.events
 }
 
-// TestAPolarBearRearsUpOnlyForTheLastTenTicksBeforeABlow checks
-// PolarBearMeleeAttackGoal.checkAndPerformAttack: within 3.6 blocks of the
-// target it stands once the cooldown is 10 or less, and growls once.
 func TestAPolarBearRearsUpOnlyForTheLastTenTicksBeforeABlow(t *testing.T) {
 	if m, _, ev := polarSwingAt(11, 3); m.Standing || len(ev) != 0 {
 		t.Errorf("11 ticks out: standing %v, events %v; want neither", m.Standing, ev)

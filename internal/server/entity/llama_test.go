@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestLlamaFinalizeRollsStrengthAndColour: strength is 1 to 3 (1 to 5 for one
-// llama in 25), the colour one of four, and a pack shares its colour.
-// vanilla: Llama.setRandomStrength, Llama.finalizeSpawn
 func TestLlamaFinalizeRollsStrengthAndColour(t *testing.T) {
 	strong := false
 	for seed := int64(1); seed < 400; seed++ {
@@ -44,9 +41,6 @@ func TestLlamaFinalizeRollsStrengthAndColour(t *testing.T) {
 	}
 }
 
-// TestALlamaKeepsItsFieldsThroughASave: strength, colour and chest are
-// saved, and a bad strength or colour is clamped on load.
-// vanilla: Llama.addAdditionalSaveData, Llama.readAdditionalSaveData
 func TestALlamaKeepsItsFieldsThroughASave(t *testing.T) {
 	now := func() int64 { return 500 }
 	m := NewMob(TypeTraderLlama, 1, 0.5, 64, 0.5, 1)
