@@ -25,10 +25,7 @@ type watcherEntry[T any] struct {
 	value      *T
 }
 
-// watcherSet indexes connection-local state by an online player's reusable slot.
-// Identity and generation checks keep departures and old tick snapshots from
-// touching the next connection to occupy a slot. vanilla: TrackedEntity.seenBy
-// The body's kind lock (trackMu for waypoints) guards every access.
+// The kind's lock guards watcher slots. Validate identity and generation before reuse.
 type watcherSet[T any] []watcherEntry[T]
 
 func (s watcherSet[T]) get(c *client) (*T, bool) {
@@ -79,10 +76,6 @@ type clientSlot struct {
 	indexPlus1 int
 }
 
-// clientSet tracks online clients by reusable slot with a dense slice for
-// iteration. Identity and generation checks keep departures and reconnects from
-// touching a newer connection that reused a slot.
-// vanilla: ChunkMap.TrackedEntity.seenBy
 type clientSet struct {
 	list  []*client
 	slots []clientSlot
@@ -97,7 +90,6 @@ func (s *clientSet) has(c *client) bool {
 	return false
 }
 
-// add inserts c (replacing any older generation in its slot) and reports whether the set changed.
 func (s *clientSet) add(c *client) bool {
 	if c.slot >= len(s.slots) {
 		s.slots = append(s.slots, make([]clientSlot, c.slot+1-len(s.slots))...)
@@ -122,7 +114,6 @@ func (s *clientSet) add(c *client) bool {
 	return true
 }
 
-// delete removes c and reports whether it was present.
 func (s *clientSet) delete(c *client) bool {
 	if c.slot >= len(s.slots) {
 		return false

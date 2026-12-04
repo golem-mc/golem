@@ -12,23 +12,13 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// cartReachHalf is how far from a cart's centre, sideways, its box or its
-// sweep reaches at any point of the tick: half its width, the 0.2 sweep and
-// at most a block of step (the snap onto the rail's line, half a block, and
-// the step capped at 0.4). A deliberate bound, not vanilla's; the reach box
-// also spans 2 blocks and the fall speed up and down for slopes and falls.
+// Vanilla has no fixed cap for the area a cart can reach in one tick.
 const cartReachHalf = entity.MinecartHalfWidth + 0.2 + 1.0
 
-// cartPushCell is the side of the push grids' columns: carts parked side by
-// side would crowd a 16-block one.
 const cartPushCell = 4
 
-// standPushRange is the squared distance within which an armor stand pushes a cart.
-// vanilla: ArmorStand.pushEntities
 const standPushRange = 0.2
 
-// cartPushBody is one body near a cart, frozen before the cart lock.
-// A player takes its share of a push on its own client.
 type cartPushBody struct {
 	box   entity.AABB
 	x, z  float64
@@ -37,23 +27,18 @@ type cartPushBody struct {
 	team  string
 	rule  entity.CollisionRule
 	golem bool
-	// seated is whether the mob rides something.
+
 	seated bool
-	// pushes is whether the body's own push step runs; pushable whether
-	// it takes a push. vanilla: LivingEntity.pushEntities, LivingEntity.isPushable
+
 	pushes, pushable bool
 	collides         bool
-	// stand marks an armor stand, which pushes a cart whose centre is within
-	// standPushRange of (x, y, z) whatever the teams. vanilla: ArmorStand.pushEntities
+
 	stand *armorStandEntity
 	y     float64
-	// rootCart excludes the cart itself and its indirect passengers.
+
 	rootCart *minecartEntity
 }
 
-// cartPushWorld is one world's frozen bodies and its carts as they stood
-// before the tick: each cart's reach box, the cart filed in cartGrid by its
-// centre, and all the union of the reach boxes.
 type cartPushWorld struct {
 	bodies   []cartPushBody
 	grid     entity.BoxGrid
@@ -63,8 +48,6 @@ type cartPushWorld struct {
 	all      entity.AABB
 }
 
-// cartPushes is the tick's push inputs and the mob shares it leaves; its
-// storage is reused from tick to tick, touched by the cart tick alone.
 type cartPushes struct {
 	worlds map[*world.World]*cartPushWorld
 	teams  pushTeams
@@ -73,8 +56,6 @@ type cartPushes struct {
 	move   cartBodyWorld
 }
 
-// pushTeams is the tick's team of every member and each team's collision
-// rule, both nil while no team has members.
 type pushTeams struct {
 	names map[string]string
 	rules map[string]entity.CollisionRule
@@ -88,7 +69,6 @@ func (s *Server) pushTeams() pushTeams {
 	return t
 }
 
-// of is the entity's team and its collision rule, "" while it has none.
 func (t pushTeams) of(id uuid.UUID) (string, entity.CollisionRule) {
 	if t.names == nil {
 		return "", entity.CollideAlways
@@ -97,23 +77,17 @@ func (t pushTeams) of(id uuid.UUID) (string, entity.CollisionRule) {
 	return team, t.rules[team]
 }
 
-// mobPushShare is a mob's share of a cart's or boat's push, added to its
-// velocity once the vehicle lock is down.
 type mobPushShare struct {
 	w      *world.World
 	ent    *mobEntity
 	dx, dz float64
 }
 
-// standPushShare is an armor stand's share of a cart's push, added to its
-// velocity once the vehicle lock is down.
 type standPushShare struct {
 	ent    *armorStandEntity
 	dx, dz float64
 }
 
-// near yields each cart whose reach box, as filed before the tick, may meet
-// box.
 func (wp *cartPushWorld) near(box entity.AABB, yield func(i int32)) {
 	if !box.Crosses(wp.all) {
 		return
@@ -131,10 +105,7 @@ func (wp *cartPushWorld) inReach(box entity.AABB) bool {
 	return found
 }
 
-// minecartPushInputs reads, before the cart lock, the carts' places under
-// the cart lock alone, the players near one from the tick's snapshot and the
-// mobs and boats near one under their own locks. The result is valid until
-// the next call.
+// Snapshot each kind independently before stepping the carts.
 func (s *Server) minecartPushInputs(clients []*client) *cartPushes {
 	p := s.cartPushScratch
 	if p == nil {
@@ -268,15 +239,13 @@ func (s *Server) minecartPushInputs(clients []*client) *cartPushes {
 	return p
 }
 
-// cartBodyWorld supplies the move's colliders without taking another entity lock.
-// vanilla: AbstractMinecart.canCollideWith, AbstractBoat.canVehicleCollide
+// Supply colliders without taking another entity lock.
 type cartBodyWorld struct {
 	*world.World
 	bodies *cartPushWorld
 	cart   *minecartEntity
 }
 
-// BodyBoxes returns the colliders the cart may meet, excluding its own riders.
 func (w cartBodyWorld) BodyBoxes(box entity.AABB) []entity.AABB {
 	var boxes []entity.AABB
 	w.bodies.grid.Query(box, func(i int32) {
@@ -290,14 +259,12 @@ func (w cartBodyWorld) BodyBoxes(box entity.AABB) []entity.AABB {
 
 func (p *cartPushes) bodyWorld(it *minecartEntity) entity.World {
 	if wp := p.worlds[it.w]; wp != nil && len(wp.bodies) > 1 {
-		// Step consumes the wrapper synchronously; the next cart may reuse it.
 		p.move = cartBodyWorld{World: it.w, bodies: wp, cart: it}
 		return &p.move
 	}
 	return it.w
 }
 
-// carries reports whether the body rides the cart.
 func (it *minecartEntity) carries(b *cartPushBody) bool {
 	if b.c != nil {
 		return slices.Contains(it.passengers, b.c)
@@ -305,11 +272,6 @@ func (it *minecartEntity) carries(b *cartPushBody) bool {
 	return slices.Contains(it.mobs, b.ent)
 }
 
-// pushedByBodies runs, before the cart's step, the push steps of the
-// bodies overlapping it: the cart takes its share now, a mob's share is
-// queued. It stands for the bodies ticking ahead of the cart, so a body a
-// rolling cart reaches is taken aboard by the cart's sweep before it pushes.
-// vanilla: LivingEntity.pushEntities, AbstractMinecart.push
 func (p *cartPushes) pushedByBodies(it *minecartEntity) {
 	wp := p.worlds[it.w]
 	if wp == nil || len(wp.bodies) == 0 {
@@ -337,11 +299,6 @@ func (p *cartPushes) pushedByBodies(it *minecartEntity) {
 	})
 }
 
-// pushOut runs the cart's own sweep after its step: a moving rideable cart
-// shoves the players, iron golems and, once it carries someone, anyone it
-// meets, and every cart pushes the other carts it meets. The cart takes its
-// share now; a mob's share is queued.
-// vanilla: OldMinecartBehavior.pushAndPickupEntities
 func (p *cartPushes) pushOut(it *minecartEntity) {
 	wp := p.worlds[it.w]
 	if wp == nil {
@@ -358,7 +315,6 @@ func (p *cartPushes) pushOut(it *minecartEntity) {
 			if !b.pushable || !sweep.Crosses(b.box) || it.carries(b) || !entity.PushableBy(team, rule, b.team, b.rule) {
 				return
 			}
-			// Anyone else is the pick-up's to take aboard.
 			if b.ent != nil && !b.golem && !ridden && !b.seated {
 				return
 			}
@@ -370,7 +326,6 @@ func (p *cartPushes) pushOut(it *minecartEntity) {
 	if len(wp.carts) < 2 {
 		return
 	}
-	// The other cart has moved inside its reach box since it was filed.
 	wp.near(sweep, func(i int32) {
 		o := wp.carts[i]
 		if o == it || o.w != it.w || o.cart.Dead || !sweep.Crosses(entity.NewAABB(o.cart.Box())) {
@@ -385,9 +340,6 @@ func (p *cartPushes) pushOut(it *minecartEntity) {
 	})
 }
 
-// applyMobShares adds each queued share to its mob's velocity, under the
-// mob lock and after the vehicle lock is down; a mob gone since is skipped.
-// vanilla: Entity.push
 func (s *Server) applyMobShares(shares []mobPushShare) {
 	if len(shares) == 0 {
 		return
@@ -403,9 +355,6 @@ func (s *Server) applyMobShares(shares []mobPushShare) {
 	s.unlockTick(&s.mobsMu)
 }
 
-// applyStandShares adds each queued share to its armor stand's velocity,
-// under the stand lock and after the vehicle lock is down.
-// vanilla: Entity.push
 func (s *Server) applyStandShares(shares []standPushShare) {
 	if len(shares) == 0 {
 		return

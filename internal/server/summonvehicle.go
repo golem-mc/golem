@@ -9,9 +9,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// registerSummonedVehicle loads a boat's or cart's nested mob riders and shows
-// every body before sending the links between them.
-// vanilla: SummonCommand.createEntity, EntityType.loadPassengersRecursive
+// Spawn the entire passenger tree before sending its links.
 func (s *Server) registerSummonedVehicle(w *world.World, compound nbt.Compound, seat vehicleSeat, reason plugin.SpawnReason) error {
 	var woken wakeResult
 	var identity uuid.UUID
@@ -37,7 +35,6 @@ func (s *Server) registerSummonedVehicle(w *world.World, compound nbt.Compound, 
 		if s.summonDuplicate(ent.uuid) || s.relatedByUUID(ent.uuid) != nil {
 			return command.ErrDuplicateUUID
 		}
-		// The command's post-load processor applies to every nested body.
 		ent.mob.SetPos(x, y, z)
 		if ent.spawnReason == 0 {
 			ent.spawnReason = spawnReasonCode(reason)
@@ -48,8 +45,6 @@ func (s *Server) registerSummonedVehicle(w *world.World, compound nbt.Compound, 
 	} else {
 		seat.cart.carriedPassengers = carried
 	}
-	// Keep mob links pending during registration: pairing a linked parent
-	// would name its riders before their spawn packets reached the client.
 	s.registerWake(woken)
 	var packets []outbound
 	s.mobsMu.Lock()
@@ -64,7 +59,6 @@ func (s *Server) registerSummonedVehicle(w *world.World, compound nbt.Compound, 
 	for _, packet := range packets {
 		s.broadcastWorld(w, packet.id, packet.data)
 	}
-	// The command's own summon asks only after the riders are in, as for a mob.
 	s.bodySpawned(identity, reason)
 	s.standBodyRiders(w, identity, x, y, z, fixtureRiders)
 	return nil

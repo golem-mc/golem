@@ -6,12 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// The server's half of a raider taking a dropped captain's banner: who may
-// look for one and which banners lie about, then the take through the loot
-// pass's claim. The walk is entity.obtainBannerGoal's.
-// vanilla: Raider.ObtainRaidLeaderBannerGoal, Raider.pickUpItem
-
-// bannerSeeker is a raider with its raid and wave read under the mob lock.
 type bannerSeeker struct {
 	ref     *raiderRef
 	raid    *raid.Raid
@@ -20,10 +14,6 @@ type bannerSeeker struct {
 	restore bool
 }
 
-// tickRaiderBanners tells each raider in a raid whether it may take a
-// captain's banner and where the banners lie. A raider outside a raid is told
-// to look for none.
-// vanilla: Raider.ObtainRaidLeaderBannerGoal.canUse, cannotPickUpBanner
 func (s *Server) tickRaiderBanners() {
 	s.raidsMu.Lock()
 	defer s.raidsMu.Unlock()
@@ -51,7 +41,6 @@ func (s *Server) tickRaiderBanners() {
 	anyWants := false
 	for i := range seekers {
 		sk := &seekers[i]
-		// Restore before ordinary pickup can put a captain's banner in the hand.
 		if sk.restore {
 			sk.raid = s.restoreRaider(s.dimensionOfWorld(sk.ref.ent.w), sk.ref)
 		}
@@ -85,9 +74,6 @@ func (s *Server) tickRaiderBanners() {
 	s.unlockTick(&s.mobsMu)
 }
 
-// bannerTakes turns the banners the dimension's raiders reached into takes of
-// the head slot, one per wave. The mob lock is held.
-// vanilla: Raider.pickUpItem
 func (s *Server) bannerTakes(dim *dimension, mobGriefing bool) []mobLootTake {
 	var takes []mobLootTake
 	taken := map[*raid.Raid]map[int]bool{}
@@ -136,9 +122,6 @@ func (s *Server) bannerTakes(dim *dimension, mobGriefing bool) []mobLootTake {
 	return takes
 }
 
-// raiderTookBanner makes the raider the captain of its wave, unless another
-// took the post since.
-// vanilla: Raider.pickUpItem, Raid.setLeader
 func (s *Server) raiderTookBanner(ref *raiderRef) {
 	s.raidsMu.Lock()
 	defer s.raidsMu.Unlock()

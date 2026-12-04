@@ -10,18 +10,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The player's spear charge: holding use with a kinetic_weapon item. Use Item
-// starts it, release or a held-item swap ends it, and each tick of it stabs
-// what the look ray meets (KineticContact, shared with the mob's charge).
-
-// playerBaseAttackDamage is the player's attack_damage base value, which a
-// kinetic contact starts from instead of the attribute. vanilla:
-// KineticWeapon.damageEntities, getAttributeBaseValue
 const playerBaseAttackDamage = 1.0
 
-// spearCharge is the running charge: hand and item (a swap ends it), ticks of
-// use so far, and the tick each body was last hit at.
-// vanilla: LivingEntity.recentKineticEnemies
 type spearCharge struct {
 	hand    int32
 	item    int32
@@ -30,8 +20,6 @@ type spearCharge struct {
 	stabbed map[int32]int32
 }
 
-// handleUseSpear starts a charge with a kinetic_weapon item in the hand,
-// reporting whether it did. vanilla: Item.use (startUsingItem)
 func (c *client) handleUseSpear(hand int32) bool {
 	if c.player.Vitals().Dead || c.player.GameMode() == protocol.GameModeSpectator {
 		return false
@@ -61,14 +49,12 @@ func (c *client) handleUseSpear(hand int32) bool {
 	c.spearMu.Unlock()
 	c.updateAppearance(func(a *player.Appearance) { a.Eating = true; a.EatingHand = hand })
 	if k := registry.StackKineticWeapon(held); k.Sound != registry.SoundNone {
-		// The user's client plays it itself. vanilla: KineticWeapon.makeSound
 		pos := c.player.Position()
 		c.srv.broadcastSoundIDExcept(c.theWorld(), c, k.Sound, protocol.SoundCategoryPlayer, pos.X, pos.Y, pos.Z, 1, 1)
 	}
 	return true
 }
 
-// releaseSpear ends the charge. vanilla: LivingEntity.stopUsingItem
 func (c *client) releaseSpear() {
 	c.spearMu.Lock()
 	was := c.spear.active
@@ -79,9 +65,6 @@ func (c *client) releaseSpear() {
 	}
 }
 
-// tickSpearCharge ends the charge on death, spectator or the item leaving the
-// hand, else stabs along the look for this tick of use.
-// vanilla: ItemStack.onUseTick, KineticWeapon.damageEntities
 func (c *client) tickSpearCharge() {
 	c.spearMu.Lock()
 	sp := c.spear
@@ -96,8 +79,6 @@ func (c *client) tickSpearCharge() {
 		c.releaseSpear()
 		return
 	}
-	// A release between the copy and here clears the session: count the tick
-	// only if it is still running. sp.stabbed is private to this goroutine.
 	c.spearMu.Lock()
 	still := c.spear.active
 	if still {
@@ -118,7 +99,6 @@ func (c *client) tickSpearCharge() {
 	minReach, maxReach, margin := rules.AttackReach(held, v.GameMode == protocol.GameModeCreative, c.entityRange())
 	lx, ly, lz := entity.LookVector(pos.Yaw, pos.Pitch)
 	movement := c.player.KnownMovement()
-	// vanilla: KineticWeapon.getMotion, Entity.getKnownSpeed
 	forward := movement.X*lx + movement.Y*ly + movement.Z*lz
 	ray := entity.PiercingRay{
 		EyeX: pos.X, EyeY: pos.Y + c.dims(c.player.Appearance().Pose).EyeHeight, EyeZ: pos.Z,
@@ -130,7 +110,6 @@ func (c *client) tickSpearCharge() {
 	if damageType == 0 {
 		damageType = rules.DamageTypePlayerAttack
 	}
-	// The hit mobs' known speeds, read under one lock for the whole tick.
 	var mobVel map[int]([3]float64)
 	for _, i := range hits {
 		if i >= len(players) {
@@ -187,8 +166,6 @@ func (c *client) tickSpearCharge() {
 	}
 	if affected {
 		c.srv.broadcastWorld(w, protocol.IDPlayEntityEvent, entityEventPayload(c.player.EntityID, protocol.EntityStatusKineticHit))
-		// Every body the charge has met so far, players and mobs alike, is
-		// living. vanilla: LivingEntity.stabbedEntities
 		if progress := c.advancements.Load(); progress != nil {
 			progress.SpearMobs(len(sp.stabbed), time.Now())
 		}

@@ -23,12 +23,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// Survival: hurt, death, respawn and their packets. Numbers and decisions
-// are package rules'; this runs them and sends the results.
-
-// directNameOf is the display name of an entity of type typeID that carried a
-// blow, for a death message; nil when killer is set, as the killer is named.
-// vanilla: DamageSource.getLocalizedDeathMessage
 func (s *Server) directNameOf(killer *rules.Killer, typeID int32, id uuid.UUID, custom customName) *protocol.Text {
 	if killer != nil {
 		return nil
@@ -37,111 +31,62 @@ func (s *Server) directNameOf(killer *rules.Killer, typeID int32, id uuid.UUID, 
 	return &name
 }
 
-// damageCause is a hurt's source, nil for none. x, y, z set the flinch
-// direction; killer goes in the death message. directID is the wire ID
-// (entity ID + 1) of what carried the blow (e.g. an arrow), 0 when the
-// cause itself did. disableSeconds is the weapon's
-// disable_blocking_for_seconds of a direct melee blow, which puts a raised
-// blocks_attacks item away for that long times its disable_cooldown_scale.
 type damageCause struct {
 	entityID int32
-	// nonLiving marks an entityID that is not a LivingEntity (e.g. /damage by
-	// an arrow), so it does not become the target's lastHurtByMob.
+
 	nonLiving  bool
 	sourceUUID uuid.UUID
-	// exploder is the body a blast came from, already removed when its hurt
-	// lands; nil for any other cause.
+
 	exploder *removedBody
 	directID int32
-	// directUUID is the direct entity's identity, which plugins are told; nil
-	// to resolve directID instead.
+
 	directUUID uuid.UUID
-	// directType is the entity type name of a projectile direct entity, which
-	// is neither a player nor a mob; empty otherwise.
+
 	directType string
-	// directBurning is the projectile's fire flag when it hit.
+
 	directBurning bool
-	// directIsSource makes the projectile itself the source when it has no
-	// shooter: advancement predicates and the Damage Event's cause ID use it.
-	// vanilla: AbstractArrow.onHitEntity, ThrownTrident.onHitEntity
+
 	directIsSource bool
 	x, y, z        float64
-	// weapon belongs to the direct entity, independently of death attribution.
-	// vanilla: DamageSource.getWeaponItem
+
 	weapon protocol.ItemStack
 	killer *rules.Killer
-	// directName names the direct entity (an arrow, a TNT) when no living
-	// entity caused the blow; the death message names it.
-	// vanilla: DamageSource.getLocalizedDeathMessage
+
 	directName     *protocol.Text
 	disableSeconds float32
-	// piercing marks a piercing arrow's blow, which no shield blocks.
-	// vanilla: LivingEntity.applyItemBlocking
+
 	piercing bool
-	// flying marks a projectile's blow, whose knockback follows its flight
-	// (flightVX, flightVZ) rather than its position. The flight is in blocks
-	// per tick at the hit; flightVY only feeds a directType's movement.
-	// vanilla: Projectile.calculateHorizontalHurtKnockbackDirection
+
 	flying                       bool
 	flightVX, flightVY, flightVZ float64
-	// posOnly marks a position cause with no entity (/damage at); eventPos one
-	// whose x, y, z the Damage Event also carries.
-	// vanilla: DamageSource.sourcePositionRaw
+
 	posOnly, eventPos bool
-	// noEvent skips EntityDamageEvent: a plugin's setHealth(0) kills outright.
-	// Bukkit: CraftLivingEntity.setHealth
+
 	noEvent bool
-	// player marks a player cause, creative one in creative mode, for a mob's
-	// retaliation.
+
 	player, creative bool
-	// blocked is set by hurt when a raised shield turned the blow aside.
+
 	blocked bool
-	// freshBlock is set by hurt when a shield fully blocked a hit outside the
-	// hurt window, which still fires the attacker's player_hurt_entity.
+
 	freshBlock bool
-	// shieldAsked is set once hurt consulted the shield, so a caller whose hurt
-	// returned earlier can ask itself.
+
 	shieldAsked bool
-	// shove marks a blow whose direct entity is a living attacker at (x, z)
-	// that a partial block shoves the holder toward.
-	// vanilla: LivingEntity.blockedByItem
+
 	shove bool
 }
 
-// clientLoadTicks is how long after a join or respawn the server waits for
-// Player Loaded before treating the client as loaded anyway. vanilla:
-// ServerGamePacketListenerImpl.clientLoadedTimeoutTimer
 const clientLoadTicks = 60
 
-// clientLoaded reports whether the client has loaded the world (vanilla:
-// ServerGamePacketListenerImpl.hasClientLoaded); until then world-acting
-// packets are dropped and the player cannot be hurt.
 func (c *client) clientLoaded() bool {
 	return !c.awaitingRespawn.Load() && c.loadTicks.Load() <= 0
 }
 
-// hurt applies damage after armour and enchantment protection and tells
-// everyone. It reports whether damage landed, and whether only the excess
-// over the last hurt landed through the invulnerability window (softened:
-// no damage event, flinch or base knockback). A shield-blocked hurt
-// (shield.go) lands nothing but still opens the window, with the block
-// sound and no knockback: the shield blocks the whole amount. A
-// landed hit gives rules.HurtInvulnerableTicks (10) of invulnerability,
-// during which a hit lands only what it exceeds the opener by and a weaker
-// one is dropped. A loading client ignores hits, as do creative and
-// spectator players unless the type bypasses invulnerability (out_of_world,
-// /kill's generic_kill), and a hurt of zero is refused
-// (vanilla: Player.hurtServer).
 func (c *client) hurt(amount float64, damageType registry.DamageType, cause *damageCause) (landed, softened bool) {
 	return c.hurtFalling(amount, damageType, cause, c.player.Vitals().FallDistance)
 }
 
-// hurtFalling is hurt for a body that fell fall blocks, recorded with the
-// hit in the combat tracker.
 func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cause *damageCause, fall float64) (landed, softened bool) {
 	original := amount
-	// Refuse before taking anything, so an unlandable hit wears no armour; the
-	// lock below decides and takes the hit.
 	if !c.clientLoaded() {
 		return false, false
 	}
@@ -149,8 +94,6 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 	if v := c.player.Vitals(); v.Dead || ((rules.ModeInvulnerable(v.GameMode) || c.carriedInvulnerable()) && !throughMode) {
 		return false, false
 	}
-	// Damage game rules (fall, drowning, fire) apply to players only.
-	// vanilla: ServerPlayer.isInvulnerableTo
 	if gate := rules.DamageRuleGate(damageType); gate != world.RuleUnknown && !c.theWorld().BoolRule(gate) {
 		return false, false
 	}
@@ -158,28 +101,17 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 	if rules.FireImmune(effects, damageType) {
 		return false, false
 	}
-	// An enchantment's damage_immunity (Frost Walker's hot floor) is an
-	// immunity of its own beside fire resistance.
-	// vanilla: EnchantmentHelper.isImmuneToDamage, LivingEntity.isInvulnerableTo
 	if rules.ImmuneToDamage(c.enchPieces(), c.hurtEnchContext(damageType, damageIsDirect(cause))) {
 		return false, false
 	}
-	// With pvp off, or a teammate's blow on a team without friendly fire, a
-	// hurt a player caused (a blow, their arrow, their TNT) is refused before
-	// the shield or window. vanilla: ServerPlayer.hurtServer
 	if attacker := c.playerBlow(cause); attacker != nil &&
 		(!c.theWorld().BoolRule(world.RulePvp) || !c.srv.scoreboard.CanHarm(c.player.Name, attacker.player.Name)) {
 		return false, false
 	}
-	// vanilla: Player.hurtServer
 	c.removeEntitiesOnShoulder()
-	// A hurt of nothing is refused before the shield, window or knockback.
 	if amount == 0 {
 		return false, false
 	}
-	// A raised shield blocks a frontal hurt first, its wear and any disable
-	// being the shield's; a fully blocked blow has no damage event or flinch.
-	// vanilla: LivingEntity.hurtServer calls applyItemBlocking first
 	blocked, blockSound := c.shieldBlocks(damageType, cause, amount)
 	amount -= blocked
 	if cause != nil {
@@ -187,18 +119,10 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 		cause.blocked = blocked > 0
 	}
 	c.awardDamageStat(registry.CustomStatDamageBlockedByShield, blocked)
-	// The sleeper wakes and the helmet wears before the window check, which
-	// compares the softened amount. vanilla: LivingEntity.hurtServer
 	c.stopSleeping(true, true)
 	if damageType.InTag(registry.DamageTypeTagIDDamagesHelmet) && c.hurtHelmet(amount) {
 		amount *= 0.75
 	}
-	// Land the hit and move the window under the lock, so the excess is taken
-	// from the last hurt actually to beat. A hit inside the window leaves it
-	// running; only a fresh hit opens one. A blocked fresh hit lands nothing
-	// but still quietly opens the window: blows within it are turned aside
-	// silently, as a window-excess hit is held back.
-	// vanilla: LivingEntity.hurtServer
 	full := amount
 	if r := c.srv.plugins; r != nil && r.Has(pluginruntime.EntityDamage) && (cause == nil || !cause.noEvent) {
 		var ok bool
@@ -228,19 +152,14 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 		if setResponsible {
 			v.LastHurtByPlayer, v.LastHurtByPlayerAge = responsible, v.AgeTicks
 		}
-		// A partial block still lands what it left. vanilla: LivingEntity.hurtServer
 		landed = blocked == 0 || full > 0
 		if landed {
 			v.LastHurtNoWolfRetaliation = damageType.InTag(registry.DamageTypeTagIDNoWolfRetaliation)
 		}
-		// vanilla: LivingEntity.resolveMobResponsibleForDamage
 		if id := causeEntityID(cause); id != 0 && !damageType.InTag(registry.DamageTypeTagIDNoAnger) {
 			v.LastHurtBy, v.LastHurtByAge = id-1, v.AgeTicks
 		}
 	})
-	// A fully blocked hit takes neither the default knockback nor a shove; only
-	// a hoglin's, zoglin's or ravager's own blockedByItem answers (mobs.go).
-	// vanilla: LivingEntity.hurtServer (fullyBlocked), LivingEntity.blockedByItem
 	if !landed {
 		if fresh && blocked > 0 {
 			if cause != nil {
@@ -290,17 +209,12 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 		}
 		c.recordCombat(tick, entry)
 	}
-	// Before dying, an item in hand may save the body. vanilla:
-	// LivingEntity.hurtServer runs checkTotemDeathProtection before it lets the
-	// body die
 	dying := died
 	if died && c.checkTotemDeathProtection(damageType) {
 		died = false
 	}
 	c.sendHealth(c.player.Vitals())
 	c.infestedHurt()
-	// A softened hit is told by health alone; a whole hit's damage event and
-	// flinch stay back.
 	if !softened {
 		direct := causeEntityID(cause)
 		wireCause := direct
@@ -310,22 +224,16 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 				wireCause = direct
 			}
 		}
-		// A blocked blow plays the item's sound in place of the damage event.
-		// vanilla: LivingEntity.hurtServer
 		if blocked > 0 {
 			c.playShieldBlock(blockSound)
 		} else {
 			c.srv.broadcastWorld(c.theWorld(), protocol.IDPlayDamageEvent,
 				damageEventPayloadAt(c.player.EntityID, damageType, wireCause, direct, damageEventPos(cause)))
 		}
-		// Only the victim is told, and only of an unblocked hit that knocks back.
-		// vanilla: ServerPlayer.indicateDamage via LivingEntity.dealDefaultKnockback
 		if blocked == 0 && !damageType.InTag(registry.DamageTypeTagIDNoKnockback) {
 			c.send(protocol.IDPlayHurtAnimation,
 				hurtAnimationPayload(c.player.EntityID, hurtYaw(c, cause)))
 		}
-		// A body a totem saves makes neither sound; a blocked blow still
-		// makes the hurt one. vanilla: LivingEntity.hurtServer (tookFullDamage)
 		switch {
 		case died:
 			c.playHurtSound(registry.SoundEntityPlayerDeath)
@@ -333,21 +241,13 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 			c.playHurtSound(damageType.Info().Effects.PlayerHurtSound())
 		}
 	}
-	// Fired right after the health is set, so a killing blow vibrates before
-	// its death. A hit that absorption or Resistance took to nothing stays
-	// silent. vanilla: Player.actuallyHurt
 	pos := c.player.Position()
 	if amount != 0 {
 		c.srv.gameEvent(c.theWorld(), rules.GameEventEntityDamage, pos.X, pos.Y, pos.Z, c.gameEventContext(0))
 	}
 	if died {
-		// A body that truly dies banks no fall for a landing that never comes; one
-		// a totem saves keeps it and still takes landing damage.
-		// vanilla: LivingEntity.checkTotemDeathProtection
-		// leaves fallDistance alone.
 		c.player.UpdateVitals(func(v *player.Vitals) { v.FallDistance = 0 })
-		// The attackers are resolved with no combat lock held: the lookups
-		// take the server lock.
+		// Release combatMu before resolving attackers, which takes s.mu.
 		c.combatMu.Lock()
 		ids := c.combat.Attackers(tick)
 		c.combatMu.Unlock()
@@ -366,10 +266,6 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 		c.combat.Clear()
 		c.combatMu.Unlock()
 		c.die(message, damageType, cause)
-		// A credited player gets the kill; a credited mob gets the killed_by
-		// stat. Either way the victim's entity_killed_player fires.
-		// vanilla: ServerPlayer.die, LivingEntity.getKillCredit,
-		// Entity.awardKillScore
 		credited := false
 		blow := c.srv.blowOf(c.theWorld(), damageType, cause, 0, 0, false)
 		var killer advancement.Entity
@@ -382,7 +278,6 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 			c.awardStat(player.Stat{Type: registry.StatTypeKilledBy, Key: int32(registry.EntityTypePlayer)}, 1)
 			credited = true
 		} else if mob := c.srv.mobByEntityID(c.theWorld(), creditID-1); creditID != 0 && mob != nil {
-			// vanilla: ServerPlayer.die, LivingEntity.createWitherRose
 			if mob.mob.IsWither() {
 				c.srv.witherRoseLeft(witherRose{w: c.theWorld(), x: pos.X, y: pos.Y, z: pos.Z})
 			}
@@ -399,11 +294,6 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 	return true, softened
 }
 
-// playerResponsible is the player a blow by the entity (ID plus one) makes
-// responsible for the hurt: that player, or a tame wolf's owner (uuid.Nil
-// when it has none). set is false for any other source, which leaves the
-// memory alone.
-// vanilla: LivingEntity.resolvePlayerResponsibleForDamage
 func (s *Server) playerResponsible(w *world.World, causeID int32) (id uuid.UUID, set bool) {
 	if causeID == 0 {
 		return uuid.Nil, false
@@ -419,13 +309,7 @@ func (s *Server) playerResponsible(w *world.World, causeID int32) (id uuid.UUID,
 	return uuid.Nil, false
 }
 
-// rememberedPlayer is the online player, in any dimension, that victim's
-// remembered kill credit names, nil for none, with the name the death
-// message gives. remembered reports that the memory is set and unexpired,
-// even when its player is offline or is victim; a remembered player then
-// leaves no credit to a mob. Unlike vanilla, victim never credits their own
-// death.
-// vanilla: LivingEntity.getKillCredit
+// A player's own death can count toward their kills in vanilla.
 func (s *Server) rememberedPlayer(victim *client) (k *client, killer *rules.Killer, remembered bool) {
 	v := victim.player.Vitals()
 	if v.LastHurtByPlayer == uuid.Nil || v.AgeTicks-v.LastHurtByPlayerAge > 100 {
@@ -438,9 +322,6 @@ func (s *Server) rememberedPlayer(victim *client) (k *client, killer *rules.Kill
 	return k, &rules.Killer{Name: k.DisplayName(), Weapon: k.heldItem(protocol.HandMain)}, true
 }
 
-// attackerAlive reports whether the entity is a living player other than
-// victim, or a mob still in the world.
-// vanilla: LivingEntity.getKillCredit
 func (s *Server) attackerAlive(victim *client, entityID int32, w *world.World) bool {
 	if k := s.entityClient(entityID); k != nil {
 		return k != victim && !k.player.Vitals().Dead
@@ -448,18 +329,12 @@ func (s *Server) attackerAlive(victim *client, entityID int32, w *world.World) b
 	return s.mobByEntityID(w, entityID) != nil
 }
 
-// awardDamageStat adds damage in tenths of a health point to a custom stat;
-// nothing for a non-positive amount or vanilla's "infinite" (the void's
-// kill). vanilla: LivingEntity.actuallyHurt, Player.actuallyHurt
 func (c *client) awardDamageStat(key registry.CustomStat, damage float64) {
 	if damage > 0 && damage < math.MaxFloat32/1e3 {
 		c.awardStat(player.Custom(key), rules.DamageStat(damage))
 	}
 }
 
-// recordCombat adds a hit to the combat tracker with the body's fall
-// location: the block last climbed, else the water it is in.
-// vanilla: CombatTracker.recordDamage, FallLocation.getCurrentFallLocation
 func (c *client) recordCombat(tick int, entry rules.CombatEntry) {
 	c.combatMu.Lock()
 	climbed, cell := c.hasLastClimbable, c.lastClimbable
@@ -475,9 +350,6 @@ func (c *client) recordCombat(tick int, entry rules.CombatEntry) {
 	c.combatMu.Unlock()
 }
 
-// playerBlow is the player a hurt's cause entity is (their blow, arrow or
-// TNT), nil for a mob's blow or arrow, so pvp leaves those alone.
-// vanilla: ServerPlayer.hurtServer
 func (c *client) playerBlow(cause *damageCause) *client {
 	if cause == nil || cause.posOnly {
 		return nil
@@ -485,16 +357,7 @@ func (c *client) playerBlow(cause *damageCause) *client {
 	return c.srv.entityClient(cause.entityID)
 }
 
-// checkTotemDeathProtection runs a death-saving item in hand: one is spent,
-// health stands at half a heart with the item's death effects applied, and
-// the totem animation (entity event 35) reaches the player and watchers. It
-// reports whether the body was saved; bypasses_invulnerability (/kill, the
-// void) is beyond any totem.
-// vanilla: LivingEntity.checkTotemDeathProtection
 func (c *client) checkTotemDeathProtection(damageType registry.DamageType) bool {
-	// Picking the hand and spending its item are one critical section: a held
-	// slot change from the reader goroutine between them would spend a
-	// different stack than the one checked.
 	if !c.totemAllowed(damageType) {
 		return false
 	}
@@ -525,7 +388,6 @@ func (c *client) checkTotemDeathProtection(damageType registry.DamageType) bool 
 	}
 	c.awardItemStat(registry.StatTypeUsed, totem.ItemID, 1)
 	c.usedTotemAdvancements(totem)
-	// The spent totem's copy posts it. vanilla: LivingEntity.checkTotemDeathProtection
 	c.useVibration(totem, rules.GameEventItemInteractFinish)
 	c.send(protocol.IDPlayContainerSlot, payload)
 	c.broadcastEquipment()
@@ -540,7 +402,6 @@ func (c *client) checkTotemDeathProtection(damageType registry.DamageType) bool 
 	return true
 }
 
-// causeEntityID is the Damage Event's cause ID: entity ID + 1, 0 for none.
 func causeEntityID(cause *damageCause) int32 {
 	if cause == nil || cause.posOnly {
 		return 0
@@ -548,9 +409,6 @@ func causeEntityID(cause *damageCause) int32 {
 	return cause.entityID + 1
 }
 
-// damageIsDirect reports whether the cause also carried the blow, for
-// enchantment conditions (vanilla: DamageSource.isDirect); a nil cause is
-// direct, as vanilla's null == null. An ownerless projectile fills both roles.
 func damageIsDirect(cause *damageCause) bool {
 	if cause == nil || cause.posOnly {
 		return true
@@ -558,8 +416,6 @@ func damageIsDirect(cause *damageCause) bool {
 	return cause.directID == 0 || cause.directIsSource || cause.directID == cause.entityID+1
 }
 
-// meleeDamageType is the damage type a player's blow with held deals.
-// vanilla: ItemStack.getDamageSource
 func meleeDamageType(held protocol.ItemStack) registry.DamageType {
 	if d := registry.StackDamageType(held); d != 0 {
 		return d
@@ -567,16 +423,10 @@ func meleeDamageType(held protocol.ItemStack) registry.DamageType {
 	return rules.DamageTypePlayerAttack
 }
 
-// hurtEnchContext is the context of a blow on this player, whose worn
-// enchantments run.
 func (c *client) hurtEnchContext(damageType registry.DamageType, direct bool) *rules.EnchContext {
 	return &rules.EnchContext{DamageType: damageType, Direct: direct, Victim: protocol.EntityTypePlayer, BodyOf: victimLoot(c)}
 }
 
-// attackEnchContext is the enchantment context of a player's melee blow on
-// a victim of victimType.
-// victim is the hurt body's loot snapshot for a data-pack effect's loot
-// conditions; nil gives one that knows only the type.
 func (c *client) attackEnchContext(damageType registry.DamageType, victimType int32, victim func() *rules.LootEntity) rules.EnchContext {
 	ctx := rules.EnchContext{
 		DamageType:     damageType,
@@ -589,8 +439,6 @@ func (c *client) attackEnchContext(damageType registry.DamageType, victimType in
 	return ctx
 }
 
-// causeWeapon is the item the blow's source weapon is, empty for none.
-// vanilla: DamageSource.getWeaponItem
 func causeWeapon(cause *damageCause) protocol.ItemStack {
 	if cause == nil {
 		return protocol.ItemStack{}
@@ -598,15 +446,8 @@ func causeWeapon(cause *damageCause) protocol.ItemStack {
 	return cause.weapon
 }
 
-// armorSlotNames are the armour slots' equipment names in inventory order,
-// as enchantment slot lists name them.
 var armorSlotNames = [player.ArmorSlots]string{"head", "chest", "legs", "feet"}
 
-// armourAbsorb returns the damage left after armour, then enchantment
-// protection (vanilla: LivingEntity.getDamageAfterArmorAbsorb, then
-// getDamageAfterMagicAbsorb). Worn pieces take wear unless the type bypasses
-// armour; enchantment protection (e.g. feather falling) applies either way.
-// dry takes no wear and awards no stat, to preview the amount.
 func (c *client) armourAbsorb(damage float64, damageType registry.DamageType, direct bool, effects []effect.Instance, weapon protocol.ItemStack, dry bool) float64 {
 	c.refreshAttributes(effects)
 	var points, toughness float64
@@ -631,12 +472,8 @@ func (c *client) armourAbsorb(damage float64, damageType registry.DamageType, di
 			}
 			enchPieces = append(enchPieces, rules.EnchPiece{Stack: wornStack, Slot: armorSlotNames[i]})
 			if dry || bypassed || registry.StackSparedHurtWear(wornStack, damageType) {
-				// vanilla never calls hurtArmor for a bypassing type, and doHurtEquipment
-				// skips a spared piece.
 				continue
 			}
-			// Every worn piece wears (even without armour points, e.g. a carved
-			// pumpkin), after its unbreaking roll.
 			pieceWear := perPiece
 			if asked != nil {
 				pieceWear = asked[i]
@@ -644,7 +481,6 @@ func (c *client) armourAbsorb(damage float64, damageType registry.DamageType, di
 			wear := rules.ProcessDurabilityChange(wornStack, pieceWear, c.ownDice())
 			worn = append(worn, c.wearUnder(inv, slot, wear))
 		}
-		// Hands count too. vanilla: EnchantmentHelper.runIterationOnEquipment
 		enchPieces = append(enchPieces,
 			rules.EnchPiece{Stack: inv.Slots[player.HotbarSlot+int(inv.Selected)], Slot: "mainhand"},
 			rules.EnchPiece{Stack: inv.Slots[player.OffHandSlot], Slot: "offhand"})
@@ -667,8 +503,6 @@ func (c *client) armourAbsorb(damage float64, damageType registry.DamageType, di
 	if rules.ProtectionBypassed(damageType) {
 		return damage
 	}
-	// Protection is capped at 20 points.
-	// vanilla: CombatRules.getDamageAfterMagicAbsorb
 	ctx := c.hurtEnchContext(damageType, direct)
 	if protection := rules.DamageProtection(enchPieces, ctx, c.ownDice()); protection > 0 {
 		damage = rules.DamageAfterEnchantmentProtection(damage, protection)
@@ -676,26 +510,16 @@ func (c *client) armourAbsorb(damage float64, damageType registry.DamageType, di
 	return damage
 }
 
-// tickVitals runs a tick of survival state (rules.TickVitals), the meal and
-// the bow draw, and sends changes. Hurts go through hurt in vanilla's order,
-// so each window applies to the next. It runs on the main loop, so all
-// sends use the mailbox.
 func (c *client) tickVitals() {
-	// vanilla: ServerGamePacketListenerImpl.tickClientLoadTimeout
 	if c.loadTicks.Load() > 0 {
 		c.loadTicks.Add(-1)
 	}
-	// A dead join's empty bar waited for its chunk; once the first fill went
-	// out, the client stands on it, so the bar can open the death screen
-	// without skipping the chunk wait. A body that respawned meanwhile sends
-	// nothing here.
 	if c.deadHealthPending.Load() && c.chunkFillSent.Load() {
 		c.deadHealthPending.Store(false)
 		if v := c.player.Vitals(); v.Dead {
 			c.sendHealth(v)
 		}
 	}
-	// vanilla: Player.tick counts takeXpDelay down every tick.
 	if d := c.takeXpDelay.Load(); d > 0 {
 		c.takeXpDelay.Store(d - 1)
 	}
@@ -704,7 +528,6 @@ func (c *client) tickVitals() {
 	if seam := c.srv.vitalsSeam; seam != nil {
 		seam(c.player.Name)
 	}
-	// vanilla: ServerPlayer.doTick
 	if sh := c.player.Shoulders(); hasShoulder(sh.Left) || hasShoulder(sh.Right) {
 		c.shoulderAmbient(sh)
 		inWater, inSnow := c.perchState(pos)
@@ -719,8 +542,6 @@ func (c *client) tickVitals() {
 	if around.OnGround && !around.Sneaking {
 		c.trampleTurtleEgg(world.TurtleEggStepOdds)
 	}
-	// The helmet (for a turtle helmet's water breathing), read before the
-	// vitals lock.
 	var headArmor protocol.ItemStack
 	c.player.Inventory(func(inv *player.Inventory) {
 		headArmor = inv.Slots[player.ArmorSlot]
@@ -734,9 +555,6 @@ func (c *client) tickVitals() {
 	var fellFrom *[3]float64
 	var preTickFire, postTickFire int
 	c.player.UpdateBody(func(v *player.Vitals, effects *effect.Set, a *player.Attributes) {
-		// A rider's fall is written off every tick, so none is left to land
-		// on after the dismount; a fall that began fires fall_from_height at
-		// the seat. vanilla: LivingEntity.rideTick, ServerPlayer.resetFallDistance
 		if passenger {
 			v.FallDistance = 0
 			fellFrom = fallEnded(v, pos)
@@ -767,8 +585,6 @@ func (c *client) tickVitals() {
 	c.stepOnSculkSensor(pos, around)
 	c.powderSnowFlakes(pos, around.PowderSnows)
 	c.tickWardenSpawn()
-	// The border hurts only a body not crushed in a wall this tick, after burn
-	// and wall and before drowning. vanilla: LivingEntity.baseTick
 	if !before.Dead && !slices.ContainsFunc(hurts, func(h rules.Hurt) bool { return h.DamageType == rules.DamageTypeInWall }) {
 		if h, ok := c.borderHurt(pos.X, pos.Z); ok {
 			at := slices.IndexFunc(hurts, func(h rules.Hurt) bool { return h.DamageType != rules.DamageTypeOnFire })
@@ -778,26 +594,20 @@ func (c *client) tickVitals() {
 			hurts = slices.Insert(hurts, at, h)
 		}
 	}
-	// vanilla: LivingEntity.aiStep runs pushEntities after the block effects.
 	if !before.Dead {
 		if h, ok := c.crammingHurt(); ok {
 			hurts = append(hurts, h)
 		}
 	}
-	// The cauldron that doused the burn drops a level, after the tick's fire is
-	// counted.
 	for _, cell := range douse.Cauldrons {
 		w := c.theWorld()
 		c.srv.cauldronDoused(w, cell.X, cell.Y, cell.Z)
 	}
 
-	// The powder snow a burning body stood in melts as it puts the fire out.
 	for _, cell := range douse.PowderSnows {
 		c.srv.meltPowderSnow(c.theWorld(), cell.X, cell.Y, cell.Z)
 	}
 
-	// The bite sound goes to all but the eater, whose client plays it; a
-	// finished meal's bars are sent by the end-of-tick comparison.
 	if use, hand, ok, bite := c.eatDue(); ok {
 		hurts = append(hurts, c.finishEating(hand, use)...)
 	} else if bite {
@@ -812,8 +622,6 @@ func (c *client) tickVitals() {
 	c.tickShield()
 	c.tickSpearCharge()
 
-	// Drowning's bubble event precedes the blow; a landed lava hurt plays the
-	// fizz (vanilla: Entity.lavaHurt).
 	w := c.theWorld()
 	var landed bool
 	for _, h := range hurts {
@@ -823,14 +631,10 @@ func (c *client) tickVitals() {
 		}
 		var cause *damageCause
 		if h.DamageType == rules.DamageTypeIndirectMagic {
-			// A drunk harm is indirectMagic(drinker, drinker).
-			// vanilla: HealOrHarmMobEffect.applyInstantenousEffect
 			cause = &damageCause{entityID: c.player.EntityID,
 				killer: &rules.Killer{Name: c.DisplayName()}}
 		}
 		landedHit, softened := c.hurt(h.Amount, h.DamageType, cause)
-		// Only a drunk harm is outside no_knockback; with no source position
-		// its shove goes in a random direction. vanilla: LivingEntity.dealDefaultKnockback
 		if landedHit && !softened && !h.DamageType.InTag(registry.DamageTypeTagIDNoKnockback) {
 			c.knockbackFromPoint(w, pos.X, pos.Y, pos.Z, syncVelocityNow)
 		}
@@ -843,7 +647,6 @@ func (c *client) tickVitals() {
 			}
 		}
 	}
-	// vanilla: Entity.playEntityOnFireExtinguishedSound
 	if douse.Sound {
 		c.srv.broadcastSoundPacketExcept(w, nil,
 			c.srv.extinguishSound(protocol.SoundCategoryPlayer, pos.X, pos.Y, pos.Z))
@@ -859,9 +662,6 @@ func (c *client) tickVitals() {
 	c.tellEnvironment(c.player.Vitals())
 	c.tellBody()
 
-	// A landed hurt already sent health; otherwise send the tick's heal or
-	// exhaustion. A dead body sends none: its bars went with the death, and a
-	// stale one queued here would cross the Respawn as a gone body's empty bar.
 	if !landed {
 		after := c.player.Vitals()
 		if !after.Dead && c.lastHealth.differs(after) {
@@ -870,9 +670,6 @@ func (c *client) tickVitals() {
 	}
 }
 
-// broadcastDeathMessage shows the death in chat as the victim's team allows.
-// vanilla: ServerPlayer.die, PlayerList.broadcastSystemToTeam,
-// PlayerList.broadcastSystemToAllExceptTeam
 func (c *client) broadcastDeathMessage(message protocol.Text) {
 	board := c.srv.scoreboard
 	visibility := scoreboard.VisibleAlways
@@ -907,32 +704,19 @@ func (c *client) broadcastDeathMessage(message protocol.Text) {
 	}
 }
 
-// die drops inventory and experience (unless keep_inventory), shows the
-// death screen and message, and plays the death animation for others. The
-// body lies until tickDeadBodies removes it.
 func (c *client) die(message protocol.Text, damageType registry.DamageType, cause *damageCause) {
-	// vanilla: LivingEntity.die
 	c.removeEntitiesOnShoulder()
 	at := c.player.Position()
 	c.srv.gameEvent(c.theWorld(), rules.GameEventEntityDie, at.X, at.Y, at.Z, c.gameEventContext(0))
-	// The view returns to the dead body; a dead player follows no camera.
 	c.clearCamera()
-	// vanilla: ServerPlayer.die
 	c.resetStat(player.Custom(registry.CustomStatTimeSinceRest))
-	// A dead body leaves any seat: the boat stays, the body where the seat
-	// held it.
 	c.dismountBoat(true)
 	c.dismountMinecart(true)
 	c.dismountCushion(true)
-	// A dead player counts as unloaded until respawn. vanilla:
-	// ServerGamePacketListenerImpl.markClientUnloadedAfterDeath
 	c.awaitingRespawn.Store(true)
-	// vanilla: ServerPlayer.die
 	c.awardStat(player.Custom(registry.CustomStatDeaths), 1)
 	c.resetStat(player.Custom(registry.CustomStatTimeSinceDeath))
 	c.scoreDeath()
-	// A sculk catalyst in reach takes the reward before the orbs drop.
-	// vanilla: CatalystListener.handleGameEvent
 	plan := c.deathPlan(message, damageType, cause)
 	at = c.player.Position()
 	xpTaken, _ := c.srv.physicsFor(c.theWorld()).SculkCatalystDeath(at.X, at.Y, at.Z, func() int {
@@ -941,8 +725,6 @@ func (c *client) die(message protocol.Text, damageType registry.DamageType, caus
 		}
 		return plan.experience
 	})
-	// With keep_inventory nothing drops and respawn keeps items and experience
-	// (vanilla: transferInventoryXpAndScore).
 	var emptied [][]byte
 	if !plan.keepInventory {
 		emptied = c.dropInventory(plan.drops)
@@ -951,42 +733,32 @@ func (c *client) die(message protocol.Text, damageType registry.DamageType, caus
 		c.srv.spawnOrbs(c.theWorld(), at.X, at.Y, at.Z, plan.experience)
 	}
 	c.deathKeeps.Store(&deathKeeps{inventory: plan.keepInventory, level: plan.keepLevel})
-	// With show_death_messages off, Combat Death has an empty message and
-	// nothing goes to chat.
 	if plan.showMessage {
 		c.send(protocol.IDPlayCombatDeath, combatDeathPayload(c.player.EntityID, plan.message))
 	} else {
 		c.send(protocol.IDPlayCombatDeath, combatDeathPayload(c.player.EntityID, protocol.Text{}))
 	}
-	// Emptied slots follow the death screen packet, vanilla's container sync
-	// order.
 	for _, payload := range emptied {
 		c.send(protocol.IDPlayContainerSlot, payload)
 	}
 	if plan.showMessage {
 		c.broadcastDeathMessage(plan.message)
 	}
-	// vanilla: ServerPlayer.die clearFire, setTicksFrozen(0), setSharedFlagOnFire(false)
 	pos := c.player.Position()
 	c.player.UpdateVitals(func(v *player.Vitals) {
 		v.FireTicks = 0
 		v.TicksFrozen = 0
-		// vanilla: Player.die
 		v.LastDeath = player.DeathLocation{
 			Set: true, Dimension: c.dimension().name,
 			X: int32(math.Floor(pos.X)), Y: int32(math.Floor(pos.Y)), Z: int32(math.Floor(pos.Z)),
 		}
 	})
-	// The event plays the victim's death sound too. The watchers' health
-	// metadata follows it to tip the body over red. vanilla: ServerPlayer.die
 	c.srv.broadcastWorld(c.theWorld(), protocol.IDPlayEntityEvent,
 		entityEventPayload(c.player.EntityID, protocol.EntityStatusDeath))
 	c.srv.broadcastWorldExcept(c.theWorld(), c, protocol.IDPlayEntityMetadata,
 		playerMetadata(c.player, true))
 }
 
-// deathExperience is the reward the dying body carries: min(level*7, 100),
-// none for a spectator. vanilla: Player.getBaseExperienceReward
 func (c *client) deathExperience() int {
 	if c.player.GameMode() == protocol.GameModeSpectator {
 		return 0
@@ -994,29 +766,21 @@ func (c *client) deathExperience() int {
 	return rules.XpDeathDrops(c.player.Vitals().ExperienceLevel)
 }
 
-// respawnPlacement records the body's position, facing and supporting respawn block.
 type respawnPlacement struct {
 	x, y, z    float64
 	yaw, pitch float32
 	block      registry.Block
 }
 
-// position is the placement as the player position a teleport takes.
 func (p respawnPlacement) position() player.Position {
 	return player.Position{X: p.x, Y: p.y, Z: p.z, Yaw: p.yaw, Pitch: p.pitch}
 }
 
-// respawnPlacement resolves the dimension and placement of the body after death.
-// The last result reports whether to drop an unusable point. Points outside
-// the world or in unknown dimensions fall back to world spawn and are kept.
-// vanilla: ServerPlayer.findRespawnPositionAndUseSpawnBlock, TeleportTransition
 func (c *client) respawnPlacement(own *respawnPos, consumeAnchor bool) (respawnPlacement, *dimension, bool) {
 	if own == nil {
 		return c.worldSpawnFallback(false)
 	}
 
-	// A point outside the world or in an unknown dimension uses the world
-	// spawn, keeping the point.
 	pointDim := c.srv.findDimension(own.dim)
 	if pointDim == nil {
 		return c.worldSpawnFallback(false)
@@ -1026,29 +790,21 @@ func (c *client) respawnPlacement(own *respawnPos, consumeAnchor bool) (respawnP
 	}
 
 	w := pointDim.w
-	// The saved point can be outside the player's loaded chunks. Hold its
-	// chunk before reading the block or its biome.
 	x, y, z := own.pos.X, own.pos.Y, own.pos.Z
 	chunk := world.ChunkPos{X: world.ChunkOf(float64(x)), Z: world.ChunkOf(float64(z))}
 	w.Acquire(chunk)
 	defer w.Release(chunk)
 
 	state, charges, anchor := anchorState(w, x, y, z)
-	// vanilla: RespawnAnchorBlock.canSetSpawn, ServerPlayer.findRespawnAndUseSpawnBlock
 	if anchor && w.RespawnAnchorWorks(x, y, z) {
 		if place, ok := c.anchorRespawn(w, own, state, charges, consumeAnchor); ok {
 			return place, pointDim, false
 		}
 		return c.worldSpawnFallback(true)
 	}
-	// Unforced points in the End require a usable anchor.
 	if own.dim == world.EndName && !own.forced {
 		return c.worldSpawnFallback(true)
 	}
-	// A bed point: the first free cell around it, facing the bed; an
-	// obstructed bed is refused like a gone one.
-	// vanilla: BedBlock.findStandUpPosition
-	// vanilla: ServerPlayer.findRespawnAndUseSpawnBlock, the bed rule's canSetSpawn
 	if block := registry.BlockOf(state); block.InGroup(registry.GroupBed) &&
 		rules.BedRuleOf(w.DimensionTypeName(), block).CanSetSpawn.Holds(!w.BrightOutside()) {
 		if forward, known := facingDelta[registry.StateValue(state, registry.PropFacing)]; known {
@@ -1065,8 +821,6 @@ func (c *client) respawnPlacement(own *respawnPos, consumeAnchor bool) (respawnP
 		return c.worldSpawnFallback(true)
 	}
 
-	// A /spawnpoint forced point: the cell and the one above must both fit a
-	// body, which stands 0.1 into the floor, just above the point.
 	if own.forced {
 		top := w.BlockAt(x, y+1, z)
 		if rules.PossibleToRespawnInThis(state) && rules.PossibleToRespawnInThis(top) {
@@ -1080,13 +834,9 @@ func (c *client) respawnPlacement(own *respawnPos, consumeAnchor bool) (respawnP
 		return c.worldSpawnFallback(true)
 	}
 
-	// A point with neither bed nor forced flag has nothing to stand on.
-	// vanilla: the empty return before the forced fallback
 	return c.worldSpawnFallback(true)
 }
 
-// holdChunksAround acquires every chunk the square (x±r, z±r) touches and
-// returns their release, standing in for vanilla's chunk-loading reads.
 func holdChunksAround(w *world.World, x, z, r int32) func() {
 	minX, minZ := world.ChunkOf(float64(x-r)), world.ChunkOf(float64(z-r))
 	maxX, maxZ := world.ChunkOf(float64(x+r)), world.ChunkOf(float64(z+r))
@@ -1105,10 +855,6 @@ func holdChunksAround(w *world.World, x, z, r int32) func() {
 	}
 }
 
-// worldSpawnFallback is respawnPlacement's world spawn answer: the shared
-// spawn after the respawn_radius search, facing the world spawn's rotation,
-// its dimension, and whether the player's point is dropped.
-// vanilla: TeleportTransition.createDefault, TeleportTransition.missingRespawnBlock
 func (c *client) worldSpawnFallback(missing bool) (respawnPlacement, *dimension, bool) {
 	dim, spawn := c.srv.worldSpawn()
 	spot := c.srv.adjustSpawnLocation(dim.w, spawn)
@@ -1118,19 +864,12 @@ func (c *client) worldSpawnFallback(missing bool) (respawnPlacement, *dimension,
 	}, dim, missing
 }
 
-// worldSpawn is the world spawn and its dimension (the overworld if unknown),
-// read as one pair so a concurrent /setworldspawn cannot split them, moved
-// into the dimension's border when it lies outside.
 func (s *Server) worldSpawn() (*dimension, world.SpawnPos) {
 	spot, name := s.world.SpawnIn()
 	dim := s.dimensionByName(name)
 	return dim, borderAdjustedSpawn(dim, spot)
 }
 
-// borderAdjustedSpawn moves a spawn outside the border to the top
-// motion-blocking position at the border's centre, keeping the rotation. The
-// stored spawn is untouched.
-// vanilla: Level.getWorldBorderAdjustedRespawnData
 func borderAdjustedSpawn(dim *dimension, spot world.SpawnPos) world.SpawnPos {
 	if dim.border.ContainsBlock(spot.X, spot.Z) {
 		return spot
@@ -1139,29 +878,21 @@ func borderAdjustedSpawn(dim *dimension, spot world.SpawnPos) world.SpawnPos {
 	spot.X, spot.Z = int32(math.Floor(st.CenterX)), int32(math.Floor(st.CenterZ))
 	pos := world.ChunkPos{X: world.ChunkOf(float64(spot.X)), Z: world.ChunkOf(float64(spot.Z))}
 	dim.w.Acquire(pos)
-	// The height map value is the first free y, one above the block.
 	spot.Y = dim.w.MotionBlockingHeight(spot.X, spot.Z) + 1
 	dim.w.Release(pos)
 	return spot
 }
 
-// sendNoRespawnBlock tells the client its spawn point was unusable (the
-// block.minecraft.spawn.not_valid game event).
 func (c *client) sendNoRespawnBlock() {
 	c.send(protocol.IDPlayGameEvent, gameEventPayload(protocol.GameEventNoRespawnBlockAvailable, 0))
 }
 
-// respawn brings a dead player back in their respawn point's dimension
-// (Client Command perform-respawn). After Respawn the client has cleared its
-// world state and expects the full join sequence again.
 func (c *client) respawn() error {
 	if !c.player.Vitals().Dead {
 		c.log.Debug("ignoring a respawn from a player who is alive")
 		return nil
 	}
 
-	// Claim the corpse under the lock that protects its removal. The traveling
-	// flag keeps the tracker off records the Respawn invalidates.
 	c.trackMu.Lock()
 	started := c.traveling.CompareAndSwap(false, true)
 	c.trackMu.Unlock()
@@ -1169,26 +900,15 @@ func (c *client) respawn() error {
 		return nil
 	}
 	defer c.traveling.Store(false)
-	// The new body's first move only reads the water it stands in.
 	c.waterSeen = false
 
-	// The body is removed, and what its windows held (grids and cursor, not
-	// dropped by the death) falls where it lay. vanilla: Player.remove(KILLED)
 	if err := c.closeWindows(false, true, true); err != nil {
 		return err
 	}
 
-	// The new body starts with no post effects, and the client is told after
-	// the respawn.
-	// vanilla: ServerPlayer.restoreFrom (post_effects are not copied)
 	c.clearPostEffects()
 	defer func() { c.logPostEffects(c.sendPostEffects()) }()
 
-	// Resolve the return before any reset. A point whose bed or anchor is gone,
-	// whose anchor is empty, or where no body fits, is unusable: the client is
-	// told and the point dropped.
-	// vanilla:
-	// ServerPlayer.findRespawnPositionAndUseSpawnBlock, PlayerList.respawn
 	point := c.spawnPoint.Load()
 	place, dest, missing := c.respawnPlacement(point, true)
 	if missing {
@@ -1196,15 +916,8 @@ func (c *client) respawn() error {
 		c.spawnPoint.Store(nil)
 	}
 
-	// A respawn before the corpse's twenty ticks are up removes the body
-	// itself. vanilla: PlayerList.respawn's removePlayerImmediately(KILLED)
 	c.srv.fireMobEffectTrigger(c.takeDeathEffects())
 
-	// Only a same-dimension respawn holds the writer for its whole sequence:
-	// what the death queued (its bars included) goes before the Respawn, and a
-	// bars packet a tick queues for the new body waits behind the sequence
-	// rather than reaching the client before or inside it. A cross-dimension
-	// respawn takes the hold at the dimension change below.
 	pos := place.position()
 	if c.pluginListening(pluginruntime.PlayerRespawn) {
 		pos, dest = c.pluginRespawn(pos, dest, place.block)
@@ -1218,14 +931,10 @@ func (c *client) respawn() error {
 		}
 	}
 
-	// The respawn removes and readds the player to the player list, putting
-	// them at its end. vanilla: PlayerList.respawn
 	c.srv.mu.Lock()
 	c.srv.appendToPlayerList(c)
 	c.srv.mu.Unlock()
 
-	// A death in another dimension respawns through the full dimension change,
-	// which readds and mints the body there.
 	if !sameDimension {
 		if err := c.enterDimensionHeld(dest, command.Move{Pos: pos}, respawnDeath, false); err != nil {
 			return err
@@ -1235,35 +944,22 @@ func (c *client) respawn() error {
 	}
 
 	if kept := c.resetRespawnBody(pos, respawnDeath); kept {
-		// The client may have dropped the slots with the world, so resend the kept
-		// inventory in full, after the Respawn below.
 		c.player.Inventory(func(inv *player.Inventory) {
 			c.send(protocol.IDPlayContainerContent, inv.ContainerContent())
 		})
 	}
 
-	// A same-dimension Respawn keeps the client's world, so held bodies must be
-	// removed first; a dimension change's new world drops them anyway. The
-	// records then clear and the next tick pairs whatever is in range at the new
-	// spot; a repeated Add of the same ID is harmless. vanilla: PlayerList.respawn
-	// removes the old player, whose ChunkMap.removeEntity sends every body
-	// it held back out first.
+	// Remove observers before same-dimension Respawn because the client keeps the existing world.
 	if ids := c.srv.observerRemovals(c); len(ids) > 0 {
 		if err := c.writePacket(protocol.IDPlayRemoveEntities, "remove entities", removeEntitiesPayload(ids)); err != nil {
 			return err
 		}
 	}
 	c.srv.forgetObserver(c)
-	// Waypoint pairings go with the bodies; the pass remakes them within a
-	// tick, a repeated track of the same UUID repairing the bar.
 	c.srv.forgetWaypoints(c, c.theWorld())
 
-	// A same-dimension respawn still readds the body at the end of its
-	// dimension's list. vanilla: ServerLevel.addRespawnedPlayer
 	c.srv.appendToLevel(c)
 
-	// Respawn's layout is Login (play)'s from dimension type to sea level, plus
-	// the data-kept flags.
 	if err := c.writePacket(protocol.IDPlayRespawn, "respawn",
 		respawnPayload(c.dimension(), c.srv.world, c.player.Vitals(), 0, 0)); err != nil {
 		return err
@@ -1271,7 +967,6 @@ func (c *client) respawn() error {
 	if err := c.writeHealth(); err != nil {
 		return err
 	}
-	// Empty, or the carried-over bar under keep_inventory or for a spectator.
 	if err := c.sendExperience(); err != nil {
 		return err
 	}
@@ -1281,9 +976,6 @@ func (c *client) respawn() error {
 	if err := c.syncPosition(); err != nil {
 		return err
 	}
-	// vanilla: PlayerList.respawn sends time, world spawn, weather and the
-	// start-waiting-for-chunks game event; without it "Loading terrain" never
-	// closes.
 	if err := c.sendInitializeBorder(); err != nil {
 		return err
 	}
@@ -1293,25 +985,20 @@ func (c *client) respawn() error {
 	if err := c.sendSpawnPosition(); err != nil {
 		return err
 	}
-	// A same-dimension respawn is an arrival too, into a clear sky.
 	if err := c.sendWeather(c.dimension().w); err != nil {
 		return err
 	}
 	if err := c.writePacket(protocol.IDPlayGameEvent, "game event", gameEventStartWaitingPayload()); err != nil {
 		return err
 	}
-	// The client's new body starts from its defaults; so does the server's.
 	c.player.ResetAttributes()
 	if err := c.introduceAttributes(); err != nil {
 		return err
 	}
-	// The anchor the body returned to plays its charge sound to this body only.
-	// vanilla: PlayerList.respawn
 	if payload := c.anchorDepletePayload(); payload != nil {
 		c.send(protocol.IDPlaySoundEffect, payload)
 	}
 
-	// Replace the corpse others see with a live body at the spawn.
 	w := c.theWorld()
 	c.srv.broadcastWorldExcept(w, c, protocol.IDPlayRemoveEntities, removeEntity(c.player))
 	c.srv.broadcastBodyWorldExcept(w, c, playerPairing(c.player, spawnPlayer(c.player)), true)
@@ -1323,44 +1010,25 @@ func (c *client) respawn() error {
 	return nil
 }
 
-// spectateAfterHardcoreDeath puts a hardcore world's respawned body in
-// spectator. vanilla: ServerGamePacketListenerImpl.handleClientCommand PERFORM_RESPAWN
 func (c *client) spectateAfterHardcoreDeath() {
 	if c.srv.world.Hardcore() {
 		c.SetGameMode(protocol.GameModeSpectator)
 	}
 }
 
-// respawnFromCredits ends the end credits (the Client Command their screen
-// ends with): a respawn keeping everything the live body holds (health,
-// effects, experience, inventory), moving it to the respawn point through a
-// death's dimension change, out of the end.
-// vanilla: ServerGamePacketListenerImpl.handleClientCommand's wonGame branch,
-// PlayerList.respawn(player, keepAllPlayerData=true)
 func (c *client) respawnFromCredits() error {
-	// The respawn holds the traveling flag like a death's: a change in flight
-	// refuses it with nothing half-done. The credits come off only once the
-	// flag is held, or the portal's own travel could carry the player out ahead
-	// of this respawn.
 	if !c.traveling.CompareAndSwap(false, true) {
 		return nil
 	}
 	defer c.traveling.Store(false)
 	c.wonGame.Store(false)
 
-	// Resolve the destination before moving. An unusable point is told and
-	// dropped (vanilla keeps the point only where it stood). The credits spend
-	// no anchor charge: PlayerList.respawn passes keepAll, so the search runs
-	// with useSpawnBlock false.
-	// vanilla: PlayerList.respawn's copyRespawnPosition
 	place, dest, missing := c.respawnPlacement(c.spawnPoint.Load(), false)
 	if missing {
 		c.sendNoRespawnBlock()
 		c.spawnPoint.Store(nil)
 	}
 
-	// The respawned player goes to the end of the player list, as after a
-	// death. vanilla: PlayerList.respawn
 	c.srv.mu.Lock()
 	c.srv.appendToPlayerList(c)
 	c.srv.mu.Unlock()
@@ -1369,9 +1037,6 @@ func (c *client) respawnFromCredits() error {
 		command.Move{Pos: place.position()}, respawnCredits, false)
 }
 
-// takeDeathEffects clears the dead body's effects and captures the removal
-// trigger so it can run at the corpse's position after the tracking lock is released.
-// vanilla: LivingEntity.remove's triggerOnDeathMobEffects
 func (c *client) takeDeathEffects() mobEffectTrigger {
 	var dying []effect.Instance
 	c.player.UpdateBody(func(_ *player.Vitals, effects *effect.Set, _ *player.Attributes) {
@@ -1399,36 +1064,18 @@ func (c *client) takeDeathEffects() mobEffectTrigger {
 	}
 }
 
-// resetRespawnBody sets up the body a respawn places at pos as newly
-// arrived: metadata baseline, dig reset, client-load timer. A death's body is
-// fresh (vitals reset, effects gone); the credits' keeps everything. It runs
-// only once pos is in the respawn dimension, so no tick sees a fresh live
-// body in the old world, and reports whether a death's vitals kept the
-// inventory.
 func (c *client) resetRespawnBody(pos player.Position, respawn respawnKind) bool {
 	var kept bool
 	if respawn == respawnDeath {
-		// Experience carries over exactly when dropExperience dropped none; vitals
-		// reset and bar kept in one update so no tick interleaves. The credits'
-		// respawn is restoreFrom with everything, so nothing resets.
-		// vanilla: ServerPlayer.restoreFrom
 		keep := c.takeDeathKeeps()
 		c.player.UpdateBody(func(v *player.Vitals, _ *effect.Set, attrs *player.Attributes) {
 			*v, kept = rules.RespawnVitalsKeeping(*v, keep.inventory, keep.level)
-			// The new body keeps bases, without the dead body's modifiers.
 			v.Health = attrs.Base(registry.AttributeMaxHealth)
 		})
-		// Effects go with the dead body (vanilla:
-		// LivingEntity.triggerOnDeathMobEffects); the credits' body keeps its own.
 		c.player.UpdateBody(func(_ *player.Vitals, effects *effect.Set, _ *player.Attributes) { effects.Clear() })
 	} else {
-		// The credits' new body copies health but starts its own death counter,
-		// which a loaded file can leave nonzero on a living body.
-		// vanilla: ServerPlayer.restoreFrom, LivingEntity.deathTime
 		c.player.UpdateVitals(func(v *player.Vitals) { v.DeathTime = 0 })
 	}
-	// The new body has no use or cooldown from before: vanilla builds the
-	// respawned player fresh ItemCooldowns. vanilla: ServerPlayer.<init>
 	c.shieldMu.Lock()
 	c.raise = raiseSession{}
 	c.cooldowns = nil
@@ -1446,28 +1093,20 @@ func (c *client) resetRespawnBody(pos player.Position, respawn respawnKind) bool
 	c.sentFrozen = 0
 	c.sentArrows = 0
 	c.sentStingers = 0
-	// Baseline the new body's look, so a spectator's invisible bit is not a
-	// change on the first tick.
 	c.shown = bodyNow(c.player, bodyShown{})
 	c.trackMu.Unlock()
-	// Drop the interrupted dig and its delayed destroy: vanilla's respawn
-	// builds a fresh game mode.
 	c.resetDig()
-	// vanilla: ServerGamePacketListenerImpl.restartClientLoadTimerAfterRespawn
 	c.awaitingRespawn.Store(false)
 	c.scoreResample.Store(true)
 	c.loadTicks.Store(clientLoadTicks)
 	c.player.SetPosition(pos)
 	c.portalPrevStale.Store(true)
-	// Otherwise the first move would be sent as a delta from the death spot.
 	c.trackMu.Lock()
 	c.tracked = track(pos)
 	c.trackMu.Unlock()
 	return kept
 }
 
-// trackMovement applies a step's survival effects (rules.TrackMovement):
-// fall damage, farmland trampling, jump and sprint exhaustion.
 func (c *client) trackMovement(was, now player.Position) {
 	look := c.player.Appearance()
 
@@ -1480,8 +1119,6 @@ func (c *client) trackMovement(was, now player.Position) {
 		carried = 0
 	}
 	landing := c.landingAt(now, was, carried+max(0, was.Y-now.Y))
-	// vanilla: ServerGamePacketListenerImpl.handleMovePlayer (isFallFlying,
-	// isAutoSpinAttack, hasLandedInLava); TrackMovement covers the rest.
 	impulseReset := look.FallFlying || look.SpinAttack
 	if !impulseReset && c.player.Vitals().ImpulseImpact != nil && now.Y-was.Y < 1e-5 {
 		dims := c.dims(look.Pose)
@@ -1497,7 +1134,6 @@ func (c *client) trackMovement(was, now player.Position) {
 	c.player.UpdateBody(func(v *player.Vitals, effects *effect.Set, a *player.Attributes) {
 		safeFall = a.Value(registry.AttributeSafeFallDistance)
 		fallMultiplier := a.Value(registry.AttributeFallDamageMultiplier)
-		// vanilla: LivingEntity.aiStep
 		_, slowFalling := effects.Amplifier(registry.MobEffectSlowFalling)
 		_, levitation := effects.Amplifier(registry.MobEffectLevitation)
 		fallDamage, landedFall = rules.TrackMovement(v, slowFalling || levitation, was, now, c.flying.Load(), look.Sprinting, water, look.Swimming, climbing, swept, safeFall, fallMultiplier, landing)
@@ -1523,7 +1159,6 @@ func (c *client) trackMovement(was, now player.Position) {
 		powder = rules.FallOn(landing.Ground).Powder
 		c.smashDust(landing.Ground, now, landedFall)
 		if count := rules.LandingParticleCount(landedFall, safeFall); count > 0 && registry.BlockOf(landing.Ground) != registry.BlockAir {
-			// vanilla: LivingEntity.checkFallDamage, before fallOn scales anything
 			x, z := rules.LandingParticleXZ(now.X, now.Z, landing.GroundX, landing.GroundZ)
 			c.srv.sendBlockParticles(c.theWorld(), protocol.ParticleBlock, landing.Ground, x, now.Y, z, 0, 0, 0, 0.15, count)
 		}
@@ -1534,9 +1169,6 @@ func (c *client) trackMovement(was, now player.Position) {
 		}
 	}
 	if fallDamage > 0 {
-		// Both sounds go to all but the faller, whose client plays them, and
-		// before the hurt whatever it then does.
-		// vanilla: LivingEntity.causeFallDamage, playBlockFallSound
 		w := c.theWorld()
 		c.srv.broadcastSoundIDExcept(w, c, rules.FallSound(fallDamage, rules.FallPlayer),
 			protocol.SoundCategoryPlayer, now.X, now.Y, now.Z, 1, 1)
@@ -1553,8 +1185,6 @@ func (c *client) trackMovement(was, now player.Position) {
 	if now.OnGround && landedFall > 0 && rules.IsHoneyBlock(landing.Ground) {
 		c.honeyLanded(fallDamage > 0)
 	}
-	// Restitution needs the held downward movement to beat gravity.
-	// vanilla: Entity.restituteMovementAfterCollisions
 	bounced := false
 	if now.OnGround && now.Y < was.Y && !look.Sneaking && rules.BlockBounceRestitution(landing.Ground, true) > 0 {
 		var gravity float64
@@ -1575,23 +1205,14 @@ func (c *client) trackMovement(was, now player.Position) {
 	if landedFall > 0 {
 		c.trampleUnderfoot(landedFall, landing)
 		c.trampleTurtleEgg(world.TurtleEggLandOdds)
-		// vanilla: Entity.checkFallDamage
 		c.srv.gameEvent(c.theWorld(), rules.GameEventHitGround, now.X, now.Y, now.Z, c.gameEventContext(landing.Ground))
 	}
-	// The location_changed entries run when the step changed the block, and on
-	// a settled fall cell change or not.
-	// vanilla: LivingEntity.checkFallDamage calls onChangedBlock
 	c.walkLocated(landedFall > 0, false)
 	if fellFrom != nil {
 		c.fellAdvancements(*fellFrom, now)
 	}
 }
 
-// honeyLanded plays a honey block landing: the slide sound and, if the
-// fall damaged, the block's fall sound at playBlockFallSound's half volume
-// and three-quarter pitch. Both go to all but the lander, whose client plays
-// them; the slide event reaches everyone.
-// vanilla: HoneyBlock.fallOn, LivingEntity.playBlockFallSound
 func (c *client) honeyLanded(damaged bool) {
 	w := c.theWorld()
 	pos := c.player.Position()
@@ -1610,10 +1231,6 @@ func (c *client) honeyLanded(damaged bool) {
 	}
 }
 
-// bounceLanded plays the bounce sound of the block a landing player bounces
-// on, to everyone, the player included: vanilla plays it with no player to
-// skip. The client bounces itself.
-// vanilla: Entity.restituteMovementAfterCollisions, ShelfMushroomBlock.bounceOn
 func (c *client) bounceLanded(now player.Position) {
 	w := c.theWorld()
 	dims := c.dims(c.player.Appearance().Pose)
@@ -1623,37 +1240,24 @@ func (c *client) bounceLanded(now player.Position) {
 	}
 }
 
-// trampleUnderfoot may turn farmland 0.2 below the feet to dirt after a
-// fall; creative tramples too. It is the player half of FarmlandBlock.fallOn:
-// spawn protection and a body too small in its pose (crawling, swimming)
-// keep the farmland. Unlike vanilla, a gated landing rolls no dice.
-// vanilla: FarmlandBlock.fallOn
+// Vanilla rolls for farmland trampling even when the landing is gated.
 func (c *client) trampleUnderfoot(fallDistance float64, landing rules.Landing) {
 	w := c.theWorld()
 	dims := c.dims(c.player.Appearance().Pose)
-	// The landing's supporting block, not the one under the centre: an edge
-	// landing tramples the farmland the feet rest on.
 	x, ground, z := landing.GroundX, landing.GroundY, landing.GroundZ
 	if c.underSpawnProtection(x, z) {
 		return
 	}
-	// vanilla compares the float bounding box against 0.512f.
 	if bw, bh := float32(dims.Width), float32(dims.Height); bw*bw*bh <= 0.512 {
 		return
 	}
 	changes := c.srv.physicsFor(w).FarmlandFallenOn(x, ground, z, fallDistance)
-	// The event is posted before the client is told, as vanilla's comes
-	// within the tick and the block reaches the client at its end.
 	if len(changes) > 0 {
 		c.gameEventAt(rules.GameEventBlockChange, float64(x)+0.5, float64(ground)+0.5, float64(z)+0.5, w.BlockAt(x, ground, z))
 	}
 	c.srv.tellBlockChanges(w, changes)
 }
 
-// powderSnowFlakes sends, for each powder snow cell the player is inside
-// while its feet are in powder snow and it moves sideways, a snowflake above
-// the cell on half the ticks.
-// vanilla: PowderSnowBlock.entityInside
 func (c *client) powderSnowFlakes(pos player.Position, snows []rules.CauldronCell) {
 	if len(snows) == 0 || c.player.GameMode() == protocol.GameModeSpectator {
 		return
@@ -1674,9 +1278,6 @@ func (c *client) powderSnowFlakes(pos player.Position, snows []rules.CauldronCel
 	}
 }
 
-// sendSnowflake sends the snowflake a body kicks up from powder snow at x,
-// y, z, drifting sideways at random and rising.
-// vanilla: PowderSnowBlock.entityInside
 func (s *Server) sendSnowflake(w *world.World, x, y, z float64) {
 	sx := (s.levelRng.Float32()*2 - 1) * 0.083333336
 	sz := (s.levelRng.Float32()*2 - 1) * 0.083333336
@@ -1684,15 +1285,11 @@ func (s *Server) sendSnowflake(w *world.World, x, y, z float64) {
 		0, 0, 0, sx, 0.05, sz, 1, particleRandomAlternative), x, y, z)
 }
 
-// snowflakeSpot is one point a body kicked up a snowflake's chance at.
 type snowflakeSpot struct {
 	w       *world.World
 	x, y, z float64
 }
 
-// rollSnowflakes sends a snowflake at each spot on the level random's even
-// odds.
-// vanilla: PowderSnowBlock.entityInside
 func (s *Server) rollSnowflakes(spots []snowflakeSpot) {
 	for _, f := range spots {
 		if s.levelRng.Intn(2) == 1 {
@@ -1701,9 +1298,6 @@ func (s *Server) rollSnowflakes(spots []snowflakeSpot) {
 	}
 }
 
-// meltPowderSnow destroys the powder snow a burning body doused itself in,
-// with the break event and no drops.
-// vanilla: PowderSnowBlock.entityInside, Level.destroyBlock
 func (s *Server) meltPowderSnow(w *world.World, x, y, z int32) {
 	state := w.BlockAt(x, y, z)
 	if !rules.IsPowderSnow(state) {
@@ -1715,26 +1309,18 @@ func (s *Server) meltPowderSnow(w *world.World, x, y, z int32) {
 	s.setBlockAndTell(w, x, y, z, airBlockState)
 }
 
-// mobMeltedSnow melts the powder snow a burning mob doused itself in, when
-// mob_griefing allows.
 func (s *Server) mobMeltedSnow(g mobGraze) {
 	if g.w.BoolRule(world.RuleMobGriefing) {
 		s.meltPowderSnow(g.w, g.x, g.y, g.z)
 	}
 }
 
-// habitat gathers what the environment rules read for one tick. It scans
-// only the cells the pose's box overlaps now; unlike vanilla's
-// checkInsideBlocks it does not sweep the path between reports, so a fast
-// fall is judged where it landed.
+// Check only the current pose's cells. Vanilla sweeps the path between reports.
 func (c *client) habitat(pos player.Position) rules.Habitat {
 	w := c.theWorld()
 	dims := c.dims(c.player.Appearance().Pose)
 	raining := rules.RainsOnBody(w, pos.X, pos.Y, pos.Z, pos.Y+dims.Height)
 	effects := c.player.Effects()
-	// A spectator never freezes; others are protected only by
-	// freeze_immune_wearables in the four armour slots vanilla's canFreeze
-	// checks, never by held items.
 	freezeImmune := c.player.GameMode() == protocol.GameModeSpectator
 	if !freezeImmune {
 		c.player.Inventory(func(inv *player.Inventory) {
@@ -1767,9 +1353,6 @@ func (c *client) habitat(pos player.Position) rules.Habitat {
 	}
 }
 
-// bubbleSurfaceSplash sends the splash of each bubble column surface cell
-// the player's box overlaps; a spectator and a flier are skipped.
-// vanilla: Player.onAboveBubbleColumn, Entity.sendBubbleColumnParticles
 func (c *client) bubbleSurfaceSplash(pos player.Position) {
 	if c.player.GameMode() == protocol.GameModeSpectator || c.flying.Load() {
 		return
@@ -1781,8 +1364,6 @@ func (c *client) bubbleSurfaceSplash(pos player.Position) {
 	})
 }
 
-// burningTime is the player's burning_time attribute, scaling ignition
-// ticks.
 func (c *client) burningTime() float64 {
 	var v float64
 	c.player.Attributes(func(a *player.Attributes) {
@@ -1791,10 +1372,6 @@ func (c *client) burningTime() float64 {
 	return v
 }
 
-// overlapCells returns the block states of cells a box of halfWidth and
-// height at pos overlaps, plus the layered cauldrons and powder snow among
-// them, which a burning body lowers and melts.
-// vanilla: LayeredCauldronBlock.entityInside, PowderSnowBlock.entityInside
 func (c *client) overlapCells(pos player.Position, halfWidth, height float64) ([]uint16, []rules.CauldronCell, []rules.CauldronCell) {
 	w := c.theWorld()
 	minX, maxX := rules.CellRange(pos.X-halfWidth, pos.X+halfWidth)
@@ -1819,15 +1396,11 @@ func (c *client) overlapCells(pos player.Position, halfWidth, height float64) ([
 	return cells, cauldrons, snows
 }
 
-// eyesInWall reports whether a suffocating block is at the eyes, by the
-// rules' mob slab (vanilla: Entity.isInWall).
 func (c *client) eyesInWall(pos player.Position) bool {
 	dims := c.dims(c.player.Appearance().Pose)
 	return rules.EyesInWall(c.theWorld(), pos.X, pos.Y, pos.Z, dims.Width, dims.EyeHeight)
 }
 
-// tellEnvironment sends on-fire, air and frozen ticks, when changed, to the
-// whole world including the player.
 func (c *client) tellEnvironment(v player.Vitals) {
 	c.trackMu.Lock()
 	fire := rules.OnFire(&v)
@@ -1845,20 +1418,16 @@ func (c *client) tellEnvironment(v player.Vitals) {
 	c.sentFrozen = v.TicksFrozen
 	c.sentArrows = v.ArrowCount
 	c.sentStingers = v.StingerCount
-	// Broadcast after the unlock: it uses s.mu's read lock, which a mover holds
-	// while taking trackMu.
+	// Release trackMu before broadcasting, which takes s.mu.
 	c.trackMu.Unlock()
 	c.srv.broadcastWorld(c.theWorld(), protocol.IDPlayEntityMetadata,
 		burningMetadata(c.player, burn, fire, air, v.AirSupply, frozen, v.TicksFrozen, arrows, v.ArrowCount, stingers, v.StingerCount))
 }
 
-// exhaust adds food exhaustion under the vitals lock.
 func (c *client) exhaust(amount float64) {
 	c.player.UpdateVitals(func(v *player.Vitals) { rules.Exhaust(v, amount) })
 }
 
-// tickAttackStrength advances the attack cooldown, resetting it when the
-// main-hand item changes. vanilla: Player.tick
 func (c *client) tickAttackStrength() {
 	c.attackStrengthTicks.Add(1)
 	c.swing.tick()
@@ -1869,8 +1438,6 @@ func (c *client) tickAttackStrength() {
 	}
 }
 
-// sameAttackItem compares item IDs only, ignoring count and components.
-// vanilla: ItemStack.isSameItem
 func sameAttackItem(a, b protocol.ItemStack) bool {
 	if a.Empty() || b.Empty() {
 		return a.Empty() == b.Empty()
@@ -1878,10 +1445,6 @@ func sameAttackItem(a, b protocol.ItemStack) bool {
 	return a.ItemID == b.ItemID
 }
 
-// waterAt reports Submerged with the eyes under water and Wading with the
-// box in it, via the fluid box walk vanilla's isEyeInFluid and isInWater
-// use: a box overlapping a water cell is in the water even if its centre is
-// beside it. vanilla: EntityFluidInteraction.update, Entity.isInWater
 func (c *client) waterAt(pos player.Position) rules.Water {
 	dims := c.dims(c.player.Appearance().Pose)
 	inWater, eyesIn, _ := entity.BoxInWater(c.theWorld(), pos.X, pos.Y, pos.Z,
@@ -1902,12 +1465,7 @@ func (c *client) climbableAt(pos player.Position) bool {
 	return rules.IsClimbable(w.BlockAt(x, y, z), func() uint16 { return w.BlockAt(x, y-1, z) })
 }
 
-// attackDamage is the current attack_damage attribute: the fist's base with
-// held item, strength and weakness modifiers.
-// vanilla: Player.attack, getAttributeValue(ATTACK_DAMAGE)
 func (c *client) attackDamage() float64 {
-	// A spin hits with its starting damage, not the attribute.
-	// vanilla: Player.attack (isAutoSpinAttack ? autoSpinAttackDmg)
 	if c.player.Appearance().SpinAttack {
 		return rules.SpinAttackDamage
 	}
@@ -1918,9 +1476,6 @@ func (c *client) attackDamage() float64 {
 	return damage
 }
 
-// attackKnockbackBase is the attack_knockback attribute, the knockback the
-// weapon's enchantments start from.
-// vanilla: LivingEntity.getKnockback
 func (c *client) attackKnockbackBase() float64 {
 	var base float64
 	c.player.Attributes(func(a *player.Attributes) {
@@ -1929,9 +1484,6 @@ func (c *client) attackKnockbackBase() float64 {
 	return base
 }
 
-// attackSpeed is the current attack_speed attribute: the fist's base with
-// held item, haste and mining fatigue modifiers.
-// vanilla: Player.getCurrentItemAttackStrengthDelay
 func (c *client) attackSpeed() float64 {
 	var speed float64
 	c.player.Attributes(func(a *player.Attributes) {
@@ -1940,10 +1492,6 @@ func (c *client) attackSpeed() float64 {
 	return speed
 }
 
-// landingAt gathers what a landing reads: the supporting block, the feet
-// block (for powder snow), and the box's cells, where a web or berry bush
-// cancels the fall. A step that neither lands nor falls skips the scan.
-// vanilla: Entity.getOnPosLegacy, Entity.checkInsideBlocks
 func (c *client) landingAt(now, was player.Position, fall float64) rules.Landing {
 	if !now.OnGround {
 		c.onGroundNoBlocks = false
@@ -1968,17 +1516,11 @@ func (c *client) landingAt(now, was player.Position, fall float64) rules.Landing
 	}
 }
 
-// handleAttack handles serverbound Attack on a player or a mob (see
-// attackMob). Damage scales with the attack cooldown (vanilla:
-// Player.getAttackStrengthScale); a landed hit knocks back and wears the
-// weapon (registry.StackDamagePerAttack).
 func (c *client) handleAttack(r *protocol.Reader) error {
 	target := r.ReadVarInt()
 	if err := r.Err(); err != nil {
 		return c.decodeFailure("attack", err)
 	}
-	// vanilla: ServerGamePacketListenerImpl.handleAttack ignores loading clients
-	// and spectators; the packet is decoded first.
 	if !c.clientLoaded() {
 		return nil
 	}
@@ -1991,8 +1533,6 @@ func (c *client) handleAttack(r *protocol.Reader) error {
 	if c.targetOutsideBorder(target) {
 		return nil
 	}
-	// A piercing weapon's blow is its jab; vanilla refuses it after the reach
-	// check, both silently, so the order does not show.
 	if _, ok := registry.StackPiercingWeapon(c.heldItem(protocol.HandMain)); ok {
 		return nil
 	}
@@ -2004,15 +1544,12 @@ func (c *client) handleAttack(r *protocol.Reader) error {
 		return nil
 	}
 	if victim == nil {
-		// Not a player: try a painting, then a frame in this dimension, an armor
-		// stand, a boat, then a mob.
 		if c.attackPainting(target) {
 			return nil
 		}
 		if c.attackItemFrame(target) {
 			return nil
 		}
-		// Leash knots come before mobs, like the other hanging bodies.
 		if c.attackKnot(target) {
 			return nil
 		}
@@ -2031,12 +1568,10 @@ func (c *client) handleAttack(r *protocol.Reader) error {
 		if c.attackCushion(target) {
 			return nil
 		}
-		// Boats come before mobs, with their own reach and handling.
 		if c.srv.boatByEntityID(c.theWorld(), target) != nil {
 			c.attackBoat(target)
 			return nil
 		}
-		// Then carts, with their own reach and accumulated damage.
 		if c.srv.minecartByEntityID(c.theWorld(), target) != nil {
 			c.attackMinecart(target)
 			return nil
@@ -2051,23 +1586,17 @@ func (c *client) handleAttack(r *protocol.Reader) error {
 	return nil
 }
 
-// noteHurtMob records id as the entity this player last hit, which a tame
-// wolf's owner-hurt-target goal reads.
-// vanilla: LivingEntity.setLastHurtMob
 func (c *client) noteHurtMob(id int32) {
 	c.player.UpdateVitals(func(v *player.Vitals) {
 		v.LastHurtMob, v.LastHurtMobAge = id, v.AgeTicks
 	})
 }
 
-// ownerHurtMark is a projectile's hit on id, to record as its player owner's
-// last-hurt entity once the locks are released.
 type ownerHurtMark struct {
 	owner *client
 	id    int32
 }
 
-// markOwnerHurt appends the mark when the owner is a connected player.
 func markOwnerHurt(marks []ownerHurtMark, clients map[int32]*client, ownerID, id int32) []ownerHurtMark {
 	if c := clients[ownerID]; c != nil {
 		marks = append(marks, ownerHurtMark{c, id})
@@ -2077,10 +1606,7 @@ func markOwnerHurt(marks []ownerHurtMark, clients map[int32]*client, ownerID, id
 
 func (*Server) noteOwnerHurt(m ownerHurtMark) { m.owner.noteHurtMob(m.id) }
 
-// attackClient is the player's half of a hit on another player.
-// vanilla: Player.attack
 func (c *client) attackClient(victim *client) {
-	// Out of reach spends nothing, not even the cooldown.
 	minX, minY, minZ, maxX, maxY, maxZ := victim.Box()
 	if !c.withinAttackRange(minX, minY, minZ, maxX, maxY, maxZ) {
 		return
@@ -2111,13 +1637,9 @@ func (c *client) attackClient(victim *client) {
 		c.attackSound(soundAttackNoDamage)
 		return
 	}
-	// The blow was decided in the victim's world; a victim who changed
-	// dimension meanwhile is not pushed.
 	extra := rules.AttackKnockback(rules.EnchantedKnockback(held, &blow.context, c.attackKnockbackBase()), blow.feedback.Knockback)
 	c.endSprintAfterKnockback(extra)
 	if softened {
-		// A window-only hit skipped default knockback; the attacker's extra shove
-		// still applies.
 		if extra > 0 {
 			victim.knockbackFromPointExtraOnlyBy(c.theWorld(), c.player.UUID, float64(from.Yaw), extra, syncVelocityNow)
 		}
@@ -2147,7 +1669,6 @@ func (c *client) attackClient(victim *client) {
 	c.exhaust(rules.AttackExhaustion)
 }
 
-// The sounds of a player's blow.
 const (
 	soundAttackCrit      = registry.SoundEntityPlayerAttackCrit
 	soundAttackKnockback = registry.SoundEntityPlayerAttackKnockback
@@ -2157,10 +1678,6 @@ const (
 	soundAttackWeak      = registry.SoundEntityPlayerAttackWeak
 )
 
-// canCriticalAttack reports whether a full-strength blow now would crit,
-// against a living target or not. It needs fallDistance > 0, not just the
-// ground bit unset, so a fresh join's first blow never crits.
-// vanilla: Player.canCriticalAttack
 func (c *client) canCriticalAttack(living bool) bool {
 	if !living || c.isPassenger() ||
 		rules.HasBlindness(c.player.Effects()) {
@@ -2172,9 +1689,6 @@ func (c *client) canCriticalAttack(living bool) bool {
 		!c.player.Appearance().Sprinting
 }
 
-// endSprintAfterKnockback ends the attacker's sprint after a blow shoved
-// its victim; the attacker's own motion is the client's.
-// vanilla: Player.causeExtraKnockback
 func (c *client) endSprintAfterKnockback(extra float64) {
 	if extra <= 0 {
 		return
@@ -2185,18 +1699,14 @@ func (c *client) endSprintAfterKnockback(extra float64) {
 	})
 }
 
-// playerHeight is the height of the player's body in its pose.
 func playerHeight(c *client) float64 {
 	return c.dims(c.player.Appearance().Pose).Height
 }
 
-// playerWidth is the player's box width by pose and scale.
 func playerWidth(c *client) float64 {
 	return c.dims(c.player.Appearance().Pose).Width
 }
 
-// attackSound plays a blow's sound from the attacker to everyone, attacker
-// included. vanilla: Player.playServerSideSound
 func (c *client) attackSound(sound registry.Sound) {
 	pos := c.player.Position()
 	c.srv.broadcastSoundID(c.theWorld(),
@@ -2204,8 +1714,6 @@ func (c *client) attackSound(sound registry.Sound) {
 
 }
 
-// blowFeedback decides a blow's feedback and plays its pre-hurt part, the
-// sprint knockback sound. vanilla: Player.attack
 func (c *client) blowFeedback(held protocol.ItemStack, strength float64, critical bool, magicBoost float64) rules.AttackFeedback {
 	movement := c.player.KnownMovement()
 	var speed float64
@@ -2226,9 +1734,6 @@ func (c *client) blowFeedback(held protocol.ItemStack, strength float64, critica
 	return fx
 }
 
-// landedBlowFeedback plays what follows a landed blow: sweep, crit, strong
-// or weak sound, and crit animations to the attacker and their trackers.
-// vanilla: Player.doSweepAttack, attackVisualEffects, ServerPlayer.crit, magicCrit
 func (c *client) landedBlowFeedback(fx rules.AttackFeedback, targetID int32) {
 	w := c.theWorld()
 	if fx.Sweep {
@@ -2256,8 +1761,6 @@ func (c *client) landedBlowFeedback(fx rules.AttackFeedback, targetID int32) {
 	}
 }
 
-// sweepHurt applies a landed blow's sweep to every other living body in
-// the victim's grown box. vanilla: Player.doSweepAttack
 func (c *client) sweepHurt(w *world.World, held protocol.ItemStack, attackDamage float64, targetID int32,
 	vMinX, vMinY, vMinZ, vMaxX, vMaxY, vMaxZ, strength float64) {
 	from := c.player.Position()
@@ -2266,8 +1769,6 @@ func (c *client) sweepHurt(w *world.World, held protocol.ItemStack, attackDamage
 	sweep := rules.SweepDamage(ratio, rules.AttackDamage(attackDamage, false, strength))
 	volMin, volMax := rules.SweptVolume(vMinX, vMinY, vMinZ, vMaxX, vMaxY, vMaxZ)
 
-	// Other players: gathered under the read lock, hurt after it, as in the
-	// blast's player pass.
 	c.srv.mu.RLock()
 	var players, inWorld []*client
 	for _, v := range c.srv.clients {
@@ -2285,7 +1786,6 @@ func (c *client) sweepHurt(w *world.World, held protocol.ItemStack, attackDamage
 	cause := &damageCause{entityID: c.player.EntityID, x: from.X, y: from.Y, z: from.Z,
 		weapon: held, killer: &rules.Killer{Name: c.DisplayName(), Weapon: held}, shove: true}
 	for _, v := range players {
-		// vanilla: Player.doSweepAttack skips allies whatever the flag
 		if allies[v.player.UUID] {
 			continue
 		}
@@ -2296,8 +1796,6 @@ func (c *client) sweepHurt(w *world.World, held protocol.ItemStack, attackDamage
 			[3]float64{bMinX, bMinY, bMinZ}, [3]float64{bMaxX, bMaxY, bMaxZ}) {
 			continue
 		}
-		// Enchantments apply against each swept body's kind, as against the
-		// victim's.
 		ctx.Body, ctx.BodyOf = nil, victimLoot(v)
 		landed, softened := v.hurt(rules.EnchantedDamage(held, &ctx, sweep)*strength,
 			ctx.DamageType, cause)
@@ -2319,8 +1817,6 @@ func (c *client) sweepHurt(w *world.World, held protocol.ItemStack, attackDamage
 			[3]float64{bMinX, bMinY, bMinZ}, [3]float64{bMaxX, bMaxY, bMaxZ})
 	})
 
-	// Mobs: the herd walked under the mob lock, hurts taken there and told
-	// after, as for the blow's own mob half.
 	attacker := entity.Player{
 		X: from.X, Y: from.Y, Z: from.Z,
 		Yaw:      float64(from.Yaw),
@@ -2355,7 +1851,6 @@ func (c *client) sweepHurt(w *world.World, held protocol.ItemStack, attackDamage
 		}
 		return true
 	})
-	// Hurts apply in spawn order, sorted by ID so the order is deterministic.
 	slices.SortFunc(reached, func(a, b *entity.Mob) int { return cmp.Compare(a.ID, b.ID) })
 	for _, m := range reached {
 		ent := herd.record(m)
@@ -2363,7 +1858,6 @@ func (c *client) sweepHurt(w *world.World, held protocol.ItemStack, attackDamage
 			continue
 		}
 		mobCtx := c.attackEnchContext(meleeDamageType(held), mobEntityType(m.Type), func() *rules.LootEntity { return c.srv.mobLootLocked(ent) })
-		// The spikes are read before the blow lands. vanilla: Guardian.hurtServer
 		if m.ThornsOut() {
 			pricks = append(pricks, guardianPrick{id: m.ID, x: m.X, y: m.Y, z: m.Z, killer: c.srv.mobKiller(ent)})
 		}
@@ -2417,9 +1911,6 @@ func (c *client) sweepHurt(w *world.World, held protocol.ItemStack, attackDamage
 	}
 }
 
-// alliesAmong returns the attacker's team ("" for none) and the UUIDs of
-// the attacker and their teammates among others, whose tamed pets are the
-// attacker's allies too.
 func (c *client) alliesAmong(others []*client) (string, map[uuid.UUID]bool) {
 	myTeam, _ := c.srv.scoreboard.PlayerTeam(c.player.Name)
 	allies := map[uuid.UUID]bool{c.player.UUID: true}
@@ -2431,18 +1922,12 @@ func (c *client) alliesAmong(others []*client) (string, map[uuid.UUID]bool) {
 	return myTeam, allies
 }
 
-// alliedTo reports whether the mob is an ally of the attacking player: on
-// their team, tamed by them or by a teammate in allies, or the allay that
-// likes them.
-// vanilla: Entity.isAlliedTo, TamableAnimal.considersEntityAsAlly, Allay.considersEntityAsAlly
 func alliedTo(attacker uuid.UUID, team string, allies map[uuid.UUID]bool, m *entity.Mob) bool {
 	return team != "" && m.Team == team ||
 		m.Tamable.Tame && allies[m.Tamable.Owner] ||
 		m.AllayLikesPlayer(attacker)
 }
 
-// mobHurt is a mob's landed, unsoftened hurt as told: body, sound origin,
-// shove, health left, and post-attack effect metadata with its watchers.
 type mobHurt struct {
 	id                  int32
 	attackerID          int32
@@ -2452,15 +1937,12 @@ type mobHurt struct {
 	kind                entity.MobType
 	silent              bool
 	health              []byte
-	// ink is a struck squid's ink, nil otherwise.
+
 	ink *inkCloud
-	// damageType is the damage event's type, zero for player_attack.
+
 	damageType registry.DamageType
 }
 
-// landMobHurt lands a blow on a mob under the mob lock and returns its feedback.
-// Squid ink is returned separately even when the hurt window softens the blow.
-// vanilla: LivingEntity.hurtServer
 func landMobHurt(ent *mobEntity, damage float64, attacker entity.Player, extra float64,
 	held protocol.ItemStack, ctx rules.EnchContext, stab *stabBlow, part ...int) (*mobHurt, *inkCloud, bool, bool) {
 	m := ent.mob
@@ -2473,7 +1955,6 @@ func landMobHurt(ent *mobEntity, damage float64, attacker entity.Player, extra f
 	if stab != nil {
 		hurt = m.TakeStabDamage(damage, stab.damageType, attacker)
 		if stab.knockback {
-			// Applied whether or not the hurt landed. vanilla: Player.stabAttack
 			m.KnockbackAlong(attacker.Yaw, rules.StabKnockback)
 			if extra > 0 {
 				m.KnockbackAlong(attacker.Yaw, extra)
@@ -2489,14 +1970,10 @@ func landMobHurt(ent *mobEntity, damage float64, attacker entity.Player, extra f
 	if !hurt.Accepted {
 		return nil, nil, false, false
 	}
-	// A softened blow still landed a hurt in vanilla, so its ink still comes
-	// out, returned beside the nil hurt for the caller to tell.
 	ink := takeInk(m)
 	if hurt.Softened {
 		return nil, ink, true, true
 	}
-	// Record the new health for every watcher, so the metadata pass does not
-	// resend what the broadcast below says.
 	ent.updateShownMetadata(func(state *mobMetadataState) { state.health = float32(m.Health) })
 	sound := mobSound(m, true)
 	return &mobHurt{
@@ -2516,8 +1993,6 @@ func landMobHurt(ent *mobEntity, damage float64, attacker entity.Player, extra f
 	}, nil, true, false
 }
 
-// broadcastMobHurt tells w of a mob's landed hurt (damage event, hurt
-// animation, shove, health, hurt sound). vanilla: Player.attack
 func (s *Server) broadcastMobHurt(w *world.World, h *mobHurt) {
 	damageType := h.damageType
 	if damageType == 0 {
@@ -2534,15 +2009,11 @@ func (s *Server) broadcastMobHurt(w *world.World, h *mobHurt) {
 	s.sendInk(w, h.kind, h.ink)
 }
 
-// damageDealt counts the health a blow took and raises the damage
-// indicator. vanilla: Player.damageStatsAndHearts
 func (c *client) damageDealt(w *world.World, x, y, z, dealt float64) {
 	c.awardStat(player.Custom(registry.CustomStatDamageDealt), rules.DamageStat(dealt))
 	c.srv.damageIndicator(w, x, y, z, dealt)
 }
 
-// damageIndicator raises the dark hearts over a body a player's blow took
-// dealt health from. vanilla: Player.damageStatsAndHearts
 func (s *Server) damageIndicator(w *world.World, x, y, z, dealt float64) {
 	if n := rules.DamageIndicatorCount(dealt); n > 0 {
 		s.sendParticles(w, protocol.ParticleDamageIndicator, x, y, z, 0.1, 0, 0.1, 0.2, n)
@@ -2554,12 +2025,9 @@ type velocitySync uint8
 const (
 	syncVelocityNow velocitySync = iota
 	syncVelocityAfterTravel
-	// syncVelocityBeforeTravel holds the shove at full strength until the
-	// next travel step, so the sends queued after the hit go out first.
 	syncVelocityBeforeTravel
 )
 
-// stepVelocity ages the player's motion and sends an entity-tick shove.
 func (c *client) stepVelocity(w *world.World, onGround bool) {
 	if c.velocityFlushFirst {
 		c.velocityFlushFirst = false
@@ -2573,9 +2041,6 @@ func (c *client) stepVelocity(w *world.World, onGround bool) {
 	}
 }
 
-// syncVelocity defers entity-tick hits until travel has aged their motion.
-// Packet-time hits reach tracking before travel in vanilla, so send those now.
-// vanilla: ServerLevel.tick, MinecraftServer.tickChildren, ServerEntity.sendChanges
 func (c *client) syncVelocity(w *world.World, v player.Velocity, when velocitySync) {
 	switch when {
 	case syncVelocityAfterTravel:
@@ -2588,42 +2053,30 @@ func (c *client) syncVelocity(w *world.World, v player.Velocity, when velocitySy
 	c.sendVelocity(w, v)
 }
 
-// sendVelocity tells this player's client its delta movement.
 func (c *client) sendVelocity(w *world.World, v player.Velocity) {
 	c.sendIn(w, protocol.IDPlaySetEntityMotion,
 		entityVelocityPayload(c.player.EntityID, v.X, v.Y, v.Z))
 }
 
-// setVelocity replaces this player's delta movement and tells their client.
 func (c *client) setVelocity(w *world.World, vx, vy, vz float64) {
 	v := player.Velocity{X: vx, Y: vy, Z: vz}
 	c.player.SetVelocity(v)
 	c.sendVelocity(w, v)
 }
 
-// addVelocity adds (vx, vy, vz) to this player's movement and tells their
-// client. vanilla: Entity.push
 func (c *client) addVelocity(w *world.World, vx, vy, vz float64) {
 	c.player.AddVelocity(vx, vy, vz)
 	c.sendVelocity(w, c.player.Velocity())
 }
 
-// knockVelocity folds a knockback into this player's movement and tells
-// their client. vanilla: LivingEntity.knockback
 func (c *client) knockVelocity(w *world.World, vx, vy, vz float64, when velocitySync) {
 	c.syncVelocity(w, c.player.Knock(vx, vy, vz, c.player.Position().OnGround), when)
 }
 
-// knockbackFromPoint pushes this player away from (x, y, z) in w; only the
-// victim's client is told, others see the movement.
 func (c *client) knockbackFromPoint(w *world.World, x, y, z float64, when velocitySync) {
 	c.knockbackFromPointExtraBy(w, uuid.Nil, x, y, z, 0, 0, when)
 }
 
-// knockbackFromPointExtra adds the attack's extra strength along the
-// attacker's yaw. The hurt's shove and the extra are two knockbacks, each
-// halving the kept velocity, so the victim's old motion is quartered.
-// vanilla: LivingEntity.knockback, Player.causeExtraKnockback
 func (c *client) knockbackFromPointExtra(w *world.World, x, y, z, yaw, extra float64, when velocitySync) {
 	c.knockbackFromPointExtraBy(w, uuid.Nil, x, y, z, yaw, extra, when)
 }
@@ -2654,8 +2107,6 @@ func (c *client) knockbackFromPointExtraBy(w *world.World, pusher uuid.UUID, x, 
 	c.syncVelocity(w, v, when)
 }
 
-// knockbackFromPointExtraOnly pushes with only the attacker's extra shove,
-// what a window-only hit still deals after skipping default knockback.
 func (c *client) knockbackFromPointExtraOnly(w *world.World, yaw, extra float64, when velocitySync) {
 	c.knockbackFromPointExtraOnlyBy(w, uuid.Nil, yaw, extra, when)
 }
@@ -2677,11 +2128,6 @@ func (c *client) knockbackFromPointExtraOnlyBy(w *world.World, pusher uuid.UUID,
 	c.knockVelocity(w, vx, vy, vz, when)
 }
 
-// arrowKnockback pushes this player along the shaft's flight: the default
-// shove for a whole hit and Punch's extra on every landed hit, each scaled
-// by knockback resistance. A window-only hit skips the default but keeps
-// Punch, per vanilla's tookFullDamage gate.
-// vanilla: Projectile.calculateHorizontalHurtKnockbackDirection, LivingEntity.hurtServer
 func (c *client) arrowKnockback(w *world.World, flightVX, flightVZ, punch float64, full bool, when velocitySync) {
 	c.arrowKnockbackBy(w, uuid.Nil, flightVX, flightVZ, punch, full, when)
 }
@@ -2713,8 +2159,6 @@ func (c *client) arrowKnockbackBy(w *world.World, pusher uuid.UUID, flightVX, fl
 		c.applyPlayerKnockback(w, pusher, old, v, when)
 		return
 	}
-	// The default shove is a knockback, Punch a push on top.
-	// vanilla: AbstractArrow.doKnockback
 	if full {
 		c.player.Knock(kx, ky, kz, onGround)
 	}
@@ -2736,31 +2180,21 @@ func (c *client) applyPlayerKnockback(w *world.World, pusher uuid.UUID, old, tar
 	c.syncVelocity(w, nv, when)
 }
 
-// igniteForTicks raises fire ticks to at least ticks (scaled by
-// burning_time) and thaws the body; an invulnerable mode holds the count at
-// one. vanilla: LivingEntity.igniteForTicks
 func (c *client) igniteForTicks(ticks int32) {
 	c.igniteForTicksBy(ticks, nil)
 }
 
-// handleClientCommand handles Client Command: a respawn (after death or the
-// end credits) or a gamemaster's game rule values request.
 func (c *client) handleClientCommand(r *protocol.Reader) error {
 	action := r.ReadVarInt()
 	if err := r.Err(); err != nil {
 		return c.decodeFailure("client_command", err)
 	}
-	// An action past the vanilla enum fails its decode.
-	// vanilla: FriendlyByteBuf.readEnum
 	if action < 0 || action > protocol.ClientCommandRequestGameRuleValues {
 		return c.decodeFailure("client_command",
 			fmt.Errorf("client command carries action %d, which is not an action", action))
 	}
 	switch action {
 	case protocol.ClientCommandPerformRespawn:
-		// The credits' PERFORM_RESPAWN takes the living player home; one from a
-		// body that died racing the credits takes the death path. The credits end
-		// either way. vanilla: ServerGamePacketListenerImpl.handleClientCommand
 		if c.wonGame.Load() && !c.player.Vitals().Dead {
 			return c.respawnFromCredits()
 		}
@@ -2774,7 +2208,6 @@ func (c *client) handleClientCommand(r *protocol.Reader) error {
 	return nil
 }
 
-// setHealthPayload builds the Set Health packet.
 func setHealthPayload(v player.Vitals) []byte {
 	var b protocol.Buffer
 	b.PutF32(float32(v.Health))
@@ -2783,9 +2216,6 @@ func setHealthPayload(v player.Vitals) []byte {
 	return b.Bytes()
 }
 
-// sentHealth is the last health, food and saturation-zero state sent to the
-// client; the zero value means nothing was sent yet.
-// vanilla: ServerPlayer.lastSentHealth, lastSentFood, lastFoodSaturationZero
 type sentHealth struct {
 	mu      sync.Mutex
 	set     bool
@@ -2800,28 +2230,23 @@ func (s *sentHealth) record(v player.Vitals) {
 	s.mu.Unlock()
 }
 
-// differs reports whether v needs a Set Health: health or food changed, or
-// saturation crossed zero. vanilla: ServerPlayer.doTick
 func (s *sentHealth) differs(v player.Vitals) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return !s.set || float32(v.Health) != s.health || v.Food != s.food || (v.Saturation == 0) != s.satZero
 }
 
-// sendHealth queues Set Health for v and records it as sent.
 func (c *client) sendHealth(v player.Vitals) {
 	c.lastHealth.record(v)
 	c.send(protocol.IDPlaySetHealth, setHealthPayload(v))
 }
 
-// writeHealth writes this client's Set Health directly.
 func (c *client) writeHealth() error {
 	v := c.player.Vitals()
 	c.lastHealth.record(v)
 	return c.writePacket(protocol.IDPlaySetHealth, "set health", setHealthPayload(v))
 }
 
-// setExperiencePayload builds the Set Experience packet.
 func setExperiencePayload(v player.Vitals) []byte {
 	var b protocol.Buffer
 	b.PutF32(v.ExperienceProgress)
@@ -2830,19 +2255,14 @@ func setExperiencePayload(v player.Vitals) []byte {
 	return b.Bytes()
 }
 
-// sendExperience sends this client its experience, on join and respawn.
 func (c *client) sendExperience() error {
 	return c.writePacket(protocol.IDPlaySetExperience, "set experience", setExperiencePayload(c.player.Vitals()))
 }
 
-// damageEventPayload builds Damage Event. causeID is who is responsible
-// (an arrow's shooter), directID what carried the blow (the arrow); both
-// entity ID + 1, 0 for none.
 func damageEventPayload(victimID int32, damageType registry.DamageType, causeID, directID int32) []byte {
 	return damageEventPayloadAt(victimID, damageType, causeID, directID, nil)
 }
 
-// damageEventPos is a cause's explicit source position, nil for none.
 func damageEventPos(cause *damageCause) *[3]float64 {
 	if cause == nil || !cause.eventPos {
 		return nil
@@ -2850,8 +2270,6 @@ func damageEventPos(cause *damageCause) *[3]float64 {
 	return &[3]float64{cause.x, cause.y, cause.z}
 }
 
-// damageEventPayloadAt is damageEventPayload with the optional source
-// position, set only by /damage's at clause.
 func damageEventPayloadAt(victimID int32, damageType registry.DamageType, causeID, directID int32, at *[3]float64) []byte {
 	var b protocol.Buffer
 	b.PutVarInt(victimID)
@@ -2867,7 +2285,6 @@ func damageEventPayloadAt(victimID int32, damageType registry.DamageType, causeI
 	return b.Bytes()
 }
 
-// hurtAnimationPayload builds the Hurt Animation packet.
 func hurtAnimationPayload(victimID int32, yaw float32) []byte {
 	var b protocol.Buffer
 	b.PutVarInt(victimID)
@@ -2875,8 +2292,6 @@ func hurtAnimationPayload(victimID int32, yaw float32) []byte {
 	return b.Bytes()
 }
 
-// hurtYaw is the direction of the blow relative to the victim's facing, in
-// degrees, for Hurt Animation. vanilla: ServerPlayer.indicateDamage
 func hurtYaw(victim *client, cause *damageCause) float32 {
 	var xd, zd float64
 	switch {
@@ -2890,8 +2305,6 @@ func hurtYaw(victim *client, cause *damageCause) float32 {
 	return float32(math.Atan2(zd, xd)*57.2957763671875 - float64(victim.player.Position().Yaw))
 }
 
-// entityEventPayload builds Entity Event; the entity ID is an Int here, not
-// a VarInt.
 func entityEventPayload(entityID int32, status uint8) []byte {
 	var b protocol.Buffer
 	b.PutI32(entityID)
@@ -2899,7 +2312,6 @@ func entityEventPayload(entityID int32, status uint8) []byte {
 	return b.Bytes()
 }
 
-// combatDeathPayload builds the Combat Death packet (the death screen).
 func combatDeathPayload(entityID int32, message protocol.Text) []byte {
 	var b protocol.Buffer
 	b.PutVarInt(entityID)
@@ -2907,7 +2319,6 @@ func combatDeathPayload(entityID int32, message protocol.Text) []byte {
 	return b.Bytes()
 }
 
-// systemChatPayload builds the System Chat packet.
 func systemChatPayload(message protocol.Text, overlay bool) []byte {
 	var b protocol.Buffer
 	b.PutText(message)
@@ -2915,17 +2326,14 @@ func systemChatPayload(message protocol.Text, overlay bool) []byte {
 	return b.Bytes()
 }
 
-// entityVelocityPayload builds Set Entity Velocity, in blocks per tick.
 func entityVelocityPayload(entityID int32, vx, vy, vz float64) []byte {
 	var b protocol.Buffer
-	// The ID, then an LpVec3 of six bytes and a scale of at most five.
 	b.Grow(5 + 6 + 5)
 	b.PutVarInt(entityID)
 	b.PutLpVec3(vx, vy, vz)
 	return b.Bytes()
 }
 
-// gameEventPayload builds Game Event; value's meaning depends on the event.
 func gameEventPayload(event uint8, value float32) []byte {
 	var b protocol.Buffer
 	b.PutU8(event)
@@ -2933,7 +2341,6 @@ func gameEventPayload(event uint8, value float32) []byte {
 	return b.Bytes()
 }
 
-// entityClient returns the client with this player entity ID, or nil.
 func (s *Server) entityClient(entityID int32) *client {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -2945,8 +2352,6 @@ func (s *Server) entityClient(entityID int32) *client {
 	return nil
 }
 
-// abilityFlags returns the Player Abilities flags the game mode grants, as a
-// plugin's flight grant or revocation adjusts them.
 func (c *client) abilityFlags() int8 {
 	mayFly := c.abilityState().mayFly
 	switch c.player.GameMode() {
@@ -2972,7 +2377,6 @@ func (c *client) abilityFlags() int8 {
 	}
 }
 
-// abilitiesPayload builds the Player Abilities packet.
 func (c *client) abilitiesPayload() []byte {
 	var b protocol.Buffer
 	b.PutI8(c.abilityFlags())
@@ -2982,8 +2386,6 @@ func (c *client) abilitiesPayload() []byte {
 	return b.Bytes()
 }
 
-// gameModeNames is indexed by protocol game mode; package command keeps its
-// own copy for /gamemode.
 var gameModeNames = []string{
 	"survival",
 	"creative",
@@ -2991,8 +2393,6 @@ var gameModeNames = []string{
 	"spectator",
 }
 
-// configGameMode maps a server.properties gamemode to its protocol number,
-// defaulting to survival (Load already validated it).
 func configGameMode(name string) int32 {
 	for mode, candidate := range gameModeNames {
 		if strings.EqualFold(candidate, name) {
@@ -3002,11 +2402,7 @@ func configGameMode(name string) int32 {
 	return protocol.GameModeSurvival
 }
 
-// stepOnRedstoneOre lights redstone ore a standing, unsneaking body rests
-// on. vanilla: RedStoneOreBlock.stepOn, Entity.applyEffectsFromBlocks
 func (c *client) stepOnRedstoneOre(pos player.Position, around rules.Habitat) {
-	// A spectator is never on the ground.
-	// vanilla: Player.tick, Entity.applyEffectsFromBlocks
 	if c.player.GameMode() == protocol.GameModeSpectator || !around.OnGround || around.Sneaking || !rules.IsRedstoneOre(around.Ground) {
 		return
 	}
@@ -3015,14 +2411,7 @@ func (c *client) stepOnRedstoneOre(pos player.Position, around rules.Habitat) {
 	c.lightRedstoneOre(x, y, z)
 }
 
-// stepEvent plays a step or swim sound and posts its game event when the
-// walk distance crosses the next step, for the block under the player's feet.
-// The sounds go to everyone near but the walker, whose client plays its own.
-// The move's delta stands in for the velocity the swim sound's volume reads.
-// vanilla: Entity.applyMovementEmissionAndPlaySound, Player.playSound
 func (c *client) stepEvent(was, now player.Position, look player.Appearance, inWater bool) {
-	// A flying body and one sneaking on the ground emit nothing and add no
-	// walk distance. vanilla: Player.getMovementEmission
 	if c.flying.Load() || now.OnGround && look.Sneaking {
 		return
 	}
@@ -3046,7 +2435,6 @@ func (c *client) stepEvent(was, now player.Position, look player.Appearance, inW
 	}
 	switch {
 	case stepped:
-		// vanilla: Entity.walkingStepSound
 		step, muffled := rules.PlayerStepSounds(ground, w.BlockAt(gx, gy+1, gz), inWater)
 		if inWater {
 			swim()
@@ -3063,11 +2451,6 @@ func (c *client) stepEvent(was, now player.Position, look player.Appearance, inW
 	}
 }
 
-// splashEvent plays the splash of a body entering water and posts its game
-// event, on a move that takes it from dry into water; the first move after
-// a join or respawn only reads the water, and a spectator makes no splash.
-// The move's delta stands in for the velocity the volume reads.
-// vanilla: Entity.updateFluidInteraction, doWaterSplashEffect, Player.doWaterSplashEffect
 func (c *client) splashEvent(was, now player.Position, inWater bool) {
 	entered := inWater && !c.wasInWater && c.waterSeen
 	c.wasInWater, c.waterSeen = inWater, true
@@ -3081,16 +2464,11 @@ func (c *client) splashEvent(was, now player.Position, inWater bool) {
 	c.srv.gameEvent(w, rules.GameEventSplash, now.X, now.Y, now.Z, c.gameEventContext(0))
 }
 
-// playHurtSound plays a player's hurt or death sound at the body for everyone
-// in earshot but the victim, whose client plays its own.
-// vanilla: Player.playSound, Player.getHurtSound
 func (c *client) playHurtSound(sound registry.Sound) {
 	pos := c.player.Position()
 	c.srv.broadcastSoundIDExcept(c.theWorld(), c, sound, protocol.SoundCategoryPlayer, pos.X, pos.Y, pos.Z, 1, 1)
 }
 
-// smashDust raises the block dust of a landing after a smash on a grounded
-// victim, once. vanilla: ServerPlayer.checkFallDamage
 func (c *client) smashDust(ground uint16, now player.Position, fall float64) {
 	pending := false
 	c.player.UpdateVitals(func(v *player.Vitals) {

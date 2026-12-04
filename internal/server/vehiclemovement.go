@@ -8,8 +8,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// vehicleMovement carries a vibration past the vehicle lock: listeners can
-// acquire entity locks, and the source is the vehicle rather than its riders.
 type vehicleMovement struct {
 	w      *world.World
 	source uuid.UUID

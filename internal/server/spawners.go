@@ -15,21 +15,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// spawnerEventDelay is the block event a spawner broadcasts on each new
-// delay, which resets the client's own countdown and spin.
-// vanilla: BaseSpawner.EVENT_SPAWN
 const spawnerEventDelay = 1
 
-// worldEventSpawnerSpawn is the smoke and flames at a spawner that stood a
-// mob up. vanilla: LevelEvent.PARTICLES_MOBBLOCK_SPAWN
 const worldEventSpawnerSpawn = 2004
 
-// entityStatusSpawnAnim is the poof a spawned mob shows.
-// vanilla: Mob.spawnAnim
 const entityStatusSpawnAnim = 20
 
-// spawnerHost is entity.SpawnerHost for one dimension during one block
-// entity pass. The players are read once, not per spawner.
 type spawnerHost struct {
 	s       *Server
 	dim     *dimension
@@ -37,7 +28,6 @@ type spawnerHost struct {
 	read    bool
 }
 
-// tickSpawner runs one spawner block's server tick.
 func (s *Server) tickSpawner(host *spawnerHost, be *world.BlockEntity) {
 	entity.TickSpawner(host, be)
 }
@@ -88,15 +78,11 @@ func (h *spawnerHost) StandUp(kind entity.MobType, x, y, z float64, yaw float32,
 	return id, s.mobByEntityID(h.dim.w, id) != nil
 }
 
-// Loot rolls in the spawner's level with no origin, as trialHost.Loot does.
-// vanilla: Mob.equip(EquipmentTable)
 func (h *spawnerHost) Loot(table string) []protocol.ItemStack {
 	stacks, _ := h.s.rollLootWith(&rules.LootContext{Level: h.s.lootLevelWithoutOrigin(h.dim.w)}, table, 0)
 	return stacks
 }
 
-// SpawnDataRolled sends the spawner's update tag.
-// vanilla: SpawnerBlockEntity.setNextSpawnData
 func (h *spawnerHost) SpawnDataRolled(x, y, z int32) {
 	be := h.dim.w.BlockEntity(x, y, z)
 	if be == nil {
@@ -109,8 +95,6 @@ func (h *spawnerHost) SpawnDataRolled(x, y, z int32) {
 
 }
 
-// DelayRolled is the block event a new delay broadcasts.
-// vanilla: SpawnerBlockEntity.broadcastEvent
 func (h *spawnerHost) DelayRolled(x, y, z int32) {
 	var b protocol.Buffer
 	b.PutPosition(x, y, z)
@@ -126,10 +110,6 @@ func (h *spawnerHost) Spawned(x, y, z int32, mobID int32) {
 	h.s.postEntityPlace(h.dim.w, mobID)
 }
 
-// cartSpawnerHost is the host of a spawner cart: the block spawner's, except
-// that a new delay is entity event 1 and the spawn data goes out with no
-// update.
-// vanilla: MinecartSpawner.broadcastEvent
 type cartSpawnerHost struct {
 	*spawnerHost
 	cart *minecartEntity
@@ -141,9 +121,6 @@ func (h cartSpawnerHost) DelayRolled(x, y, z int32) {
 	h.s.broadcastWorld(h.dim.w, protocol.IDPlayEntityEvent, entityEventPayload(h.cart.cart.ID, spawnerEventDelay))
 }
 
-// tickSpawnerCart runs a spawner cart's spawner at the block its cart is in,
-// on the dimension's shared host.
-// vanilla: MinecartSpawner.tick
 func (s *Server) tickSpawnerCart(it *minecartEntity, base *spawnerHost) {
 	s.lockTick(&s.minecartsMu)
 	x, y, z := int32(math.Floor(it.cart.X)), int32(math.Floor(it.cart.Y)), int32(math.Floor(it.cart.Z))
@@ -152,9 +129,6 @@ func (s *Server) tickSpawnerCart(it *minecartEntity, base *spawnerHost) {
 	entity.TickSpawner(cartSpawnerHost{base, it}, it.spawner)
 }
 
-// postEntityPlace posts entity_place at the block a spawner's new mob stands
-// in, sourced by the mob.
-// vanilla: BaseSpawner.serverTick, TrialSpawner.spawnMob
 func (s *Server) postEntityPlace(w *world.World, mobID int32) {
 	ent := s.mobByEntityID(w, mobID)
 	if ent == nil {

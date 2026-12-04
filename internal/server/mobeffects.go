@@ -10,55 +10,42 @@ import (
 	"github.com/google/uuid"
 )
 
-// mobEffects is what a mob tick leaves to do after the mob lock: collected
-// under it and applied by apply. A new behaviour adds a kind here and a
-// place in apply.
 type mobEffects struct {
-	// moves are the mobs that moved this tick while a plugin listens.
 	moves []mobMove
-	// pufferTouches are the puffed pufferfish a player may touch, applied after the mob lock.
+
 	pufferTouches []pufferTouch
 	dragonDeaths  []dragonDeathEffect
-	// lodestoneMobs are mobs whose compass targets lie in saved chunks, read
-	// after the mob lock; the mob is ticked again with the answers.
 	lodestoneMobs []lodestoneMob
-	// gateways are the mobs found in an end gateway.
+
 	gateways []gatewayTouch
-	// raiderDeaths are raiders that died this tick, removed from their raids
-	// after the mob lock.
+
 	raiderDeaths []raiderDeath
-	// releases are mobs whose boat seat ended this tick (dead, despawned or
-	// converted), for the boat lock's phase after the herd's.
+
 	releases []mobSeatRelease
-	// The four kinds' arrivals from woken chunks and departures from unloading
-	// ones, gathered before the mob lock (each sweep under its own kind's lock,
-	// in turn) and handled after.
+
 	loaded     wakeResult
 	departures []departure
 	travels    []mobPortalTravel
-	// written is the chunks the unload write covered: a leaver there is gone,
-	// any other stays.
+
 	written map[*world.World]map[world.ChunkPos]struct{}
-	// births are the breedings due, spawned after the mob lock.
+
 	births []mobBirth
 	sends  []mobSend
-	// horseEvents are the tamings and the throws of the tick.
+
 	horseEvents []horseNews
 	inks        []mobInk
 	turtleEggs  []turtleEgg
 	stompedEggs []turtleEgg
 	frogspawns  []frogspawn
 	eggs        []mobEgg
-	// leashDrops are leads the tick removed, told and dropped after the mob
-	// lock.
+
 	leashDrops []mobLeashDrop
 	deaths     []mobDrops
-	// deathNotes are the deaths EntityDeathEvent fires for, indexing deaths and xpDrops.
+
 	deathNotes []mobDeathNote
-	// scoreDrops are the scoreboard names (UUID strings) of mobs removed this
-	// tick (a killed one when its corpse goes), reset after the removal packets.
+
 	scoreDrops []goneMob
-	// petDeaths are the death messages owed to a dead tame mob's owner.
+
 	petDeaths   []petDeath
 	xpDrops     []mobXpDrop
 	strikes     []mobStrike
@@ -70,7 +57,7 @@ type mobEffects struct {
 	ghastShots  []ghastShot
 	standRams   []standRam
 	dragonShots []ghastShot
-	// witherSpawns are the summonings' global sounds.
+
 	witherSpawns []witherSpawnSound
 	witherShots  []witherShot
 	witherBars   []witherBarView
@@ -80,14 +67,12 @@ type mobEffects struct {
 	curses       []elderCurse
 	horns        []goatHorn
 
-	// axolotlSupport is applied after combat, outside the mob lock.
 	axolotlSupport []*client
 	dolphinGrace   []*client
 	blinded        []*client
 
-	// tradeDraws can load destination chunks and run before offer resends.
 	tradeDraws []mobTradeDraw
-	// resends are the mobs whose open trade window needs fresh offers.
+
 	resends    []*mobEntity
 	throws     []piglinThrow
 	tramples   []mobTrample
@@ -95,10 +80,10 @@ type mobEffects struct {
 	raids      []mobGraze
 	berryPicks []mobBerryPick
 	snowMelts  []mobGraze
-	// blockTakes are the blocks endermen picked up and set down.
+
 	blockTakes []mobBlockMove
 	farming    []mobFarm
-	// breaks are the blocks mobs broke with their bodies.
+
 	breaks        []mobBlockBreak
 	smashes       []witherSmash
 	roses         []witherRose
@@ -120,9 +105,9 @@ type mobEffects struct {
 	copies        []shulkerShot
 	shoves        []bodyShove
 	potions       []mobPotionThrow
-	// removals are the entity IDs each world's players take out of view.
+
 	removals map[*world.World][]int32
-	// mountNews are mob vehicles a crossing body left, told after the mob lock.
+
 	mountNews  []seatNews
 	splits     []cubeSplit
 	converts   []mobConversion
@@ -137,15 +122,11 @@ type mobEffects struct {
 	vexCalls   []vexSummon
 	triggers   []mobEffectTrigger
 
-	// villagerSignals ring bells and launch celebration rockets after the mob lock.
 	villagerSignals []villagerSignal
 
-	// creakingHurts are the blows on heart-bound creakings, answered by their
-	// hearts.
 	creakingHurts []creakingHurtCall
 }
 
-// newMobEffects is an empty collector for a tick over s's dimensions.
 func newMobEffects(s *Server) mobEffects {
 	return mobEffects{
 		removals: make(map[*world.World][]int32),
@@ -153,8 +134,6 @@ func newMobEffects(s *Server) mobEffects {
 	}
 }
 
-// mobGameEvent is a game event posted after the mob lock, since the warden
-// listener pass takes that lock.
 type mobGameEvent struct {
 	w       *world.World
 	event   rules.GameEvent
@@ -162,13 +141,10 @@ type mobGameEvent struct {
 	context rules.GameEventContext
 }
 
-// gameEvent queues an event for after the mob lock, since the warden listener
-// pass takes that lock.
 func (fx *mobEffects) gameEvent(w *world.World, event rules.GameEvent, x, y, z float64, context rules.GameEventContext) {
 	fx.gameEvents = append(fx.gameEvents, mobGameEvent{w: w, event: event, x: x, y: y, z: z, context: context})
 }
 
-// voiceHolder queues a resolved voice after the mob lock.
 func (fx *mobEffects) voiceHolder(w *world.World, m *entity.Mob, sound protocol.SoundHolder, volume, pitch float32) {
 	if send, ok := mobVoiceSend(w, m, sound, volume, pitch); ok {
 		fx.sends = append(fx.sends, send)
@@ -181,20 +157,17 @@ func (fx *mobEffects) voiceID(w *world.World, m *entity.Mob, sound registry.Soun
 	}
 }
 
-// entityEvent queues an entity event to the whole of w.
 func (fx *mobEffects) entityEvent(w *world.World, id int32, status uint8) {
 	fx.sends = append(fx.sends, mobSend{w: w, id: protocol.IDPlayEntityEvent,
 		data: entityEventPayload(id, status)})
 }
 
-// levelEvent queues a World Event to the players within levelEventRange.
 func (fx *mobEffects) levelEvent(w *world.World, event, x, y, z, data int32) {
 	fx.sends = append(fx.sends, mobSend{w: w, id: protocol.IDPlayWorldEvent,
 		data: worldEvent(event, x, y, z, data),
 		near: true, x: float64(x), y: float64(y), z: float64(z), radius: levelEventRange})
 }
 
-// wardenVibrationSend is one vibration particle addressed to a moving warden.
 type wardenVibrationSend struct {
 	w        *world.World
 	id       int32
@@ -202,13 +175,9 @@ type wardenVibrationSend struct {
 	eye      float64
 }
 
-// wardenVibrationQueue queues the particle, whose destination follows the
-// warden by entity ID rather than a fixed block.
 func (fx *mobEffects) wardenVibrationQueue(send wardenVibrationSend) {
 	const id = protocol.ParticleVibration
 	var data protocol.Buffer
-	// The destination is an entity position source (type 1), the entity ID and
-	// the eye-height offset its constructor chooses.
 	data.PutVarInt(1)
 	data.PutVarInt(send.id)
 	data.PutF32(float32(send.eye))
@@ -218,7 +187,6 @@ func (fx *mobEffects) wardenVibrationQueue(send wardenVibrationSend) {
 		near: true, x: send.particle.X, y: send.particle.Y, z: send.particle.Z, radius: particleRange})
 }
 
-// mobSeatRelease ends a vehicle link after the mob lock is released.
 type mobSeatRelease struct {
 	ent          *mobEntity
 	keepPosition bool
@@ -229,20 +197,17 @@ func (s *Server) releaseMobSeat(release mobSeatRelease) {
 	s.removeMobFromMinecart(release.ent, !release.keepPosition)
 }
 
-// remove queues id's removal from the view of w's players.
 func (fx *mobEffects) remove(w *world.World, id int32) {
 	fx.removals[w] = append(fx.removals[w], id)
 }
 
-// release queues the end of a leaving body's boat or cart seat, if any.
 func (fx *mobEffects) release(ent *mobEntity) {
 	if ent.vehicle != nil || ent.cart != nil {
 		fx.releases = append(fx.releases, mobSeatRelease{ent: ent})
 	}
 }
 
-// convert defers removal's seat release until the SINGLE replacement takes over.
-// Caller holds mobsMu and has removed the old body from the herd's books.
+// Hold mobsMu and remove the old body before transferring its seat to the replacement.
 func (fx *mobEffects) convert(cv mobConversion) {
 	cv.old.converting = true
 	fx.remove(cv.w, cv.old.mob.ID)
@@ -250,10 +215,7 @@ func (fx *mobEffects) convert(cv mobConversion) {
 	fx.converts = append(fx.converts, cv)
 }
 
-// apply runs the effects with the mob lock released, kind by kind and each
-// kind in collection order. That is the order packets and world changes
-// reach clients, which the black-box tests read and vanilla fixes, so a new
-// kind goes where its packets belong, not at the end.
+// Apply effects in packet order after releasing mobsMu.
 func (fx *mobEffects) apply(s *Server, in *mobTickInputs) {
 	s.finishMobCompasses(fx.lodestoneMobs)
 	s.rollDeathLoot(fx.deaths)
@@ -262,16 +224,10 @@ func (fx *mobEffects) apply(s *Server, in *mobTickInputs) {
 	})
 	applyEach(s, fx.villagerSignals, (*Server).applyVillagerSignal)
 	applyEach(s, fx.raiderDeaths, (*Server).finishRaiderDeath)
-	// Bodies whose seat ended leave their hull's list, under the boat lock
-	// alone.
 	applyEach(s, fx.releases, (*Server).releaseMobSeat)
-	// Arrivals first: registered, shown, and owner references resolved in
-	// their new world so a skeleton and its saved arrow find each other.
 	s.registerWake(fx.loaded)
 	s.touchGateways(fx.gateways)
-	// Portal crossings arrive as new bodies (new entity ID, same UUID).
 	applyEach(s, fx.travels, (*Server).finishMobTravel)
-	// The leavers last.
 	s.settleDepartures(fx.departures, fx.written)
 	applyEach(s, fx.births, (*Server).finishBreeding)
 	applyEach(s, fx.vibrations, func(_ *Server, send wardenVibrationSend) {
@@ -279,8 +235,6 @@ func (fx *mobEffects) apply(s *Server, in *mobTickInputs) {
 	})
 	s.sendMobSends(fx.sends)
 	s.finishHorseEvents(fx.horseEvents)
-	// Not an effect: the mounts pass, ending seats of mounts the step killed or
-	// removed, belongs here.
 	s.tickMounts()
 	applyEach(s, fx.inks, (*Server).sendMobInk)
 	applyEach(s, fx.turtleEggs, (*Server).layTurtleEgg)
@@ -379,20 +333,15 @@ func (fx *mobEffects) apply(s *Server, in *mobTickInputs) {
 	applyEach(s, fx.chestSyncs, (*Server).syncGolemChest)
 	applyEach(s, fx.fangCasts, (*Server).spawnFangs)
 	applyEach(s, fx.vexCalls, (*Server).summonVex)
-	// Death effects fire last, after the splits, so the cramming cap counts a
-	// cube's smaller selves.
 	applyEach(s, fx.triggers, (*Server).fireMobEffectTrigger)
 }
 
-// applyEach applies one kind of effect, in the order collected.
 func applyEach[T any](s *Server, effects []T, apply func(*Server, T)) {
 	for _, e := range effects {
 		apply(s, e)
 	}
 }
 
-// tellRemovals sends each world's players one removal packet, worlds in
-// dimension order.
 func (fx *mobEffects) tellRemovals(s *Server) {
 	for _, dim := range s.allDims() {
 		if ids, ok := fx.removals[dim.w]; ok {
@@ -401,14 +350,11 @@ func (fx *mobEffects) tellRemovals(s *Server) {
 	}
 }
 
-// petDeath is a dead tame mob's death message and its owner.
 type petDeath struct {
 	owner   uuid.UUID
 	message protocol.Text
 }
 
-// tellPetDeath sends the message to the owner if they are online.
-// vanilla: TamableAnimal.die
 func (s *Server) tellPetDeath(d petDeath) {
 	if c := s.clientByUUID(d.owner); c != nil {
 		c.send(protocol.IDPlaySystemChat, systemChatPayload(d.message, false))

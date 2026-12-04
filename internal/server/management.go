@@ -16,9 +16,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// newManagement builds the management server cfg enables, or nil. The secret
-// is checked before TLS, and both before the world loads.
-// vanilla: JsonRpc.create
 func newManagement(s *Server, cfg *config.Config) (*management.Server, error) {
 	if !cfg.ManagementServerEnabled {
 		return nil, nil
@@ -33,7 +30,7 @@ func newManagement(s *Server, cfg *config.Config) (*management.Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Deliberately unlike vanilla, which serves TLS from a keystore.
+	// Vanilla serves management TLS from a keystore.
 	if cfg.ManagementServerTLSEnabled {
 		return nil, errors.New("management-server-tls-enabled needs a PKCS12 keystore, which this server " +
 			"does not read; set management-server-tls-enabled=false")
@@ -41,9 +38,6 @@ func newManagement(s *Server, cfg *config.Config) (*management.Server, error) {
 	return m, nil
 }
 
-// listenManagement binds the management port and serves it until a stop
-// request, which accepts no new connection; the open ones close at the end
-// of shutdown. A failed bind stops startup. vanilla: ManagementServer.start
 func (s *Server) listenManagement() error {
 	if s.mgmt == nil {
 		return nil
@@ -66,7 +60,6 @@ func (s *Server) listenManagement() error {
 	return nil
 }
 
-// managementHost lets the management methods reach the server.
 type managementHost struct{ s *Server }
 
 func (h managementHost) OnlinePlayers() []management.OnlinePlayer {
@@ -92,11 +85,7 @@ func (h managementHost) Tell(id uuid.UUID, text protocol.Text, overlay bool) {
 	}
 }
 
-// LookupProfile resolves an id through the online players and the user
-// cache, then as given when a name comes with it: deliberately unlike
-// vanilla's fetchUserById, as this server has no Mojang lookup. A name alone
-// goes through the same, then, in offline mode, its offline UUID.
-// vanilla: MinecraftPlayerListService.getUser
+// Profile lookup uses only local data. Vanilla can resolve UUIDs remotely.
 func (h managementHost) LookupProfile(id *uuid.UUID, name string) (player.Profile, bool) {
 	ws := worldScope{srv: h.s}
 	if id != nil {
@@ -135,9 +124,6 @@ func (h managementHost) Operators() []management.Operator {
 
 func (h managementHost) DefaultOpLevel() int { return int(h.s.opLevel.Load()) }
 
-// OpPut, Deop and OpsClear refresh an online player's cached level and
-// command tree, as /op does. Deliberately unlike vanilla's clear, which
-// leaves the client's tree stale. vanilla: PlayerList.op, deop
 func (h managementHost) OpPut(op management.Operator) {
 	h.s.opPut(opEntry{UUID: op.Profile.UUID.String(), Name: op.Profile.Name,
 		Level: op.Level, BypassesPlayerLimit: op.BypassesPlayerLimit})
@@ -150,6 +136,7 @@ func (h managementHost) Deop(p player.Profile) {
 	}
 }
 
+// Clearing operators refreshes their command trees. Vanilla leaves them stale.
 func (h managementHost) OpsClear() {
 	for _, e := range h.s.opsClear() {
 		if id, err := uuid.Parse(e.UUID); err == nil {
@@ -158,7 +145,6 @@ func (h managementHost) OpsClear() {
 	}
 }
 
-// refreshLevel tells an online player the level the list now gives them.
 func (h managementHost) refreshLevel(id uuid.UUID) {
 	if c := h.s.clientByUUID(id); c != nil {
 		c.SetPermLevel(h.s.ops.Level(id))
@@ -211,8 +197,6 @@ func (h managementHost) Kick(id uuid.UUID, reason protocol.Text) bool {
 	return true
 }
 
-// GameRules walks the table, skipping the feature-gated rule as the Edit
-// Game Rules screen does.
 func (h managementHost) GameRules() []management.GameRule {
 	var out []management.GameRule
 	for _, r := range world.GameRuleTable {
@@ -232,7 +216,6 @@ func (h managementHost) SetGameRule(r management.GameRule) {
 	worldScope{srv: h.s}.RuleChanged(r.ID)
 }
 
-// managementRule is rule r with its current value.
 func (s *Server) managementRule(r world.GameRule) management.GameRule {
 	if r.Kind == world.RuleInt {
 		return management.GameRule{ID: r.ID, Integer: true, Int: s.world.IntRule(world.RuleIndex(r.ID)), Min: r.Min, Max: r.Max}
@@ -240,7 +223,6 @@ func (s *Server) managementRule(r world.GameRule) management.GameRule {
 	return management.GameRule{ID: r.ID, Bool: s.world.BoolRule(world.RuleIndex(r.ID))}
 }
 
-// The serversettings methods look the name up in the server's tables.
 func (h managementHost) BoolSetting(name string) bool { return boolSettings[name].get(h.s) }
 
 func (h managementHost) SetBoolSetting(name string, v bool) bool {

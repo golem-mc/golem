@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// trackingRegion groups eight chunks per axis; membership conservatively covers
-// the player's streamed square. Entity ranges and dimensions are checked later.
 type trackingRegion struct{ x, z int32 }
 
 type trackingBounds struct{ lo, hi trackingRegion }
@@ -30,19 +28,15 @@ func watcherBounds(w trackingWatcher) trackingBounds {
 	return trackingBounds{trackingRegion{(x - r) >> 3, (z - r) >> 3}, trackingRegion{(x + r) >> 3, (z + r) >> 3}}
 }
 
-// trackingArea keeps player coverage between passes, without retaining clients.
-// A pool gives each pass exclusive ownership.
 type trackingArea struct {
 	cells  map[trackingRegion][]trackingSlot
 	bounds map[trackingSlot]trackingBounds
-	// Scratch for the current pass only: numeric, so nothing retains a client.
 	bySlot []trackingIndex
 	all    []int
 	buf    []int
 }
 
-// shortWatchers holds 0..7 for passes with at most shortWatcherLimit watchers.
-// Callers must not modify the returned slices.
+// The returned short watcher slices are immutable shared storage.
 const shortWatcherLimit = 8
 
 var shortWatchers = [shortWatcherLimit]int{0, 1, 2, 3, 4, 5, 6, 7}
@@ -71,8 +65,6 @@ func (a *trackingArea) change(id trackingSlot, b trackingBounds, add bool) {
 	}
 }
 
-// nearbyPlayers maps coverage back into this pass's original watcher order.
-// The area is populated lazily: ticks with no bodies need no index.
 type nearbyPlayers struct {
 	n    int
 	view func(int) trackingWatcher
@@ -146,15 +138,11 @@ func (n *nearbyPlayers) update() {
 	}
 }
 
-// watchers includes old watchers even outside the area so range departures get
-// their removal. Sorting preserves the pass's packet order; only rejected pairs
-// can be omitted. Coverage uses view distance, so passenger or broadcast range
-// changes cannot invalidate it. vanilla: ChunkMap.TrackedEntity.updatePlayer
+// Include old watchers outside the area so they receive removals.
 func (v *trackedBody[B, S]) watchers(n *nearbyPlayers) []int {
 	if n == nil {
 		return nil
 	}
-	// A short list is cheaper to walk than to index.
 	if n.n <= shortWatcherLimit {
 		return shortWatchers[:n.n]
 	}

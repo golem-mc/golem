@@ -22,13 +22,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// outdatedClientProtocol is the protocol below which the version mismatch
-// uses the outdated_client key instead of incompatible.
-// vanilla: ServerHandshakePacketListenerImpl.beginLogin
 const outdatedClientProtocol = 754
 
-// login runs the login phase: identify, authenticate in online mode,
-// enable compression unless disabled, and hand over to configuration.
 func (c *client) login(handshake protocol.Handshake) error {
 	timeout := loginTimeout
 	if c.srv.loginTimeout > 0 {
@@ -39,7 +34,6 @@ func (c *client) login(handshake protocol.Handshake) error {
 	}
 	err := c.runLogin(handshake)
 	if errors.Is(err, os.ErrDeadlineExceeded) {
-		// vanilla: ServerLoginPacketListenerImpl.tick
 		if werr := c.rejectLoginComponent(protocol.Text{Translate: "multiplayer.disconnect.slow_login"}); werr != nil {
 			return fmt.Errorf("%w (%w)", err, werr)
 		}
@@ -47,12 +41,9 @@ func (c *client) login(handshake protocol.Handshake) error {
 	return err
 }
 
-// runLogin is login without the deadline handling.
 func (c *client) runLogin(handshake protocol.Handshake) error {
 
 	if handshake.ProtocolVersion != protocol.Version {
-		// Below 1.16.5 (protocol 754) is outdated, newer incompatible; both name
-		// this version. vanilla: ServerHandshakePacketListenerImpl.beginLogin
 		key := "multiplayer.disconnect.incompatible"
 		if handshake.ProtocolVersion < outdatedClientProtocol {
 			key = "multiplayer.disconnect.outdated_client"
@@ -89,7 +80,6 @@ func (c *client) runLogin(handshake protocol.Handshake) error {
 	if c.srv.Config.OnlineMode {
 		profile, err := c.authenticate(name)
 		if err != nil {
-			// rejectLoginQuery has already written the Disconnect.
 			if errors.Is(err, errLoginQueryAnswered) {
 				return err
 			}
@@ -104,7 +94,6 @@ func (c *client) runLogin(handshake protocol.Handshake) error {
 		c.profile = profile
 		c.srv.mgmt.LoginActivity()
 	} else {
-		// Without authentication the UUID is vanilla's offline UUID.
 		c.profile = player.Profile{UUID: protocol.OfflineUUID(name), Name: name}
 	}
 
@@ -119,9 +108,6 @@ func (c *client) runLogin(handshake protocol.Handshake) error {
 		c.pluginConnecting.Store(true)
 	}
 
-	// Banned players, unlisted ones with the white-list on, banned addresses,
-	// and arrivals at a full server are refused before login is confirmed.
-	// vanilla: PlayerList.canPlayerLogin
 	reason, refused := c.srv.loginRefusal(c.profile, c.remoteIP())
 	hostname := fmt.Sprintf("%s:%d", handshake.ServerAddress, handshake.ServerPort)
 	if reason, refused = c.pluginLogin(hostname, reason, refused); refused {
@@ -150,8 +136,6 @@ func (c *client) runLogin(handshake protocol.Handshake) error {
 	return nil
 }
 
-// loginAndPlay runs login, configuration and play, for both the Login and
-// an accepted Transfer intent.
 func (c *client) loginAndPlay(handshake protocol.Handshake) error {
 	defer func() { c.pluginConnecting.Store(false) }()
 	if err := c.login(handshake); err != nil {
@@ -163,9 +147,7 @@ func (c *client) loginAndPlay(handshake protocol.Handshake) error {
 	return c.play()
 }
 
-// validUsername reports whether a name is at most 16 printable ASCII
-// characters (33 to 126). Unlike vanilla's check, an empty name is refused.
-// vanilla: StringUtil.isValidPlayerName
+// Vanilla's name check accepts an empty name.
 func validUsername(name string) bool {
 	if len(name) < 1 || len(name) > 16 {
 		return false
@@ -178,7 +160,6 @@ func validUsername(name string) bool {
 	return true
 }
 
-// rejectLogin tells the client why it cannot join and returns the reason.
 func (c *client) rejectLogin(reason error, message string) error {
 	var b protocol.Buffer
 	b.PutJSONTextComponent(message)
@@ -188,8 +169,6 @@ func (c *client) rejectLogin(reason error, message string) error {
 	return reason
 }
 
-// rejectLoginKeyed is rejectLogin with a translatable reason, returning
-// the causing error.
 func (c *client) rejectLoginKeyed(reason error, key string) error {
 	var b protocol.Buffer
 	b.PutString(protocol.JSONText(protocol.Text{Translate: key}))
@@ -199,12 +178,8 @@ func (c *client) rejectLoginKeyed(reason error, key string) error {
 	return reason
 }
 
-// errLoginQueryAnswered marks a Disconnect rejectLoginQuery already wrote,
-// so the caller does not reject twice.
 var errLoginQueryAnswered = errors.New("unexpected login query answered")
 
-// rejectLoginQuery disconnects a client answering a cookie or login plugin
-// request never sent, reporting whether it was one.
 func (c *client) rejectLoginQuery(packetID int32) error {
 	switch packetID {
 	case protocol.IDLoginPluginResponse, protocol.IDLoginCookieResponse:
@@ -213,8 +188,6 @@ func (c *client) rejectLoginQuery(packetID int32) error {
 	return nil
 }
 
-// rejectLoginComponent is rejectLogin with a translated reason, sent as the
-// component's JSON in the login Disconnect.
 func (c *client) rejectLoginComponent(reason protocol.Text) error {
 	var b protocol.Buffer
 	if reason.Raw != nil {
@@ -233,7 +206,6 @@ func (c *client) rejectLoginComponent(reason protocol.Text) error {
 	return fmt.Errorf("login refused: %s", reason.Plain())
 }
 
-// remoteIP is the client's address without port, the IP ban list's key.
 func (c *client) remoteIP() string {
 	addr := c.conn.RemoteAddr().String()
 	host, _, err := net.SplitHostPort(addr)
@@ -243,9 +215,6 @@ func (c *client) remoteIP() string {
 	return host
 }
 
-// loginRefusal is the reason the player is refused at login, checked as:
-// player ban, white-list, address ban, full server. False means may join.
-// vanilla: PlayerList.canPlayerLogin
 func (s *Server) loginRefusal(profile player.Profile, ip string) (protocol.Text, bool) {
 	if reason, refused := s.listRefusal(profile, ip, 0); refused {
 		return reason, true
@@ -256,9 +225,6 @@ func (s *Server) loginRefusal(profile player.Profile, ip string) (protocol.Text,
 	return protocol.Text{}, false
 }
 
-// listRefusal is loginRefusal without the capacity check: bans and
-// white-list, which need no server lock.
-// bypass is a mask of plugin.LoginResult categories allowed by the login listener.
 func (s *Server) listRefusal(profile player.Profile, ip string, bypass uint8) (protocol.Text, bool) {
 	if entry, banned := s.bans.bannedProfile(profile); banned && bypass&(1<<plugin.LoginBanned) == 0 {
 		return banRefusal("multiplayer.disconnect.banned.reason", "multiplayer.disconnect.banned.expiration", entry.Expires, entry.Reason), true
@@ -272,8 +238,6 @@ func (s *Server) listRefusal(profile player.Profile, ip string, bypass uint8) (p
 	return protocol.Text{}, false
 }
 
-// banRefusal is a live ban's login refusal: its reason, and expiry date for
-// a dated ban. vanilla: PlayerList.canPlayerLogin
 func banRefusal(reasonKey, expiryKey, expires, reason string) protocol.Text {
 	refusal := protocol.Text{Translate: reasonKey, With: []protocol.Text{banReasonMessage(reason)}}
 	if date, ok := banExpiry(expires); ok {
@@ -285,8 +249,6 @@ func banRefusal(reasonKey, expiryKey, expires, reason string) protocol.Text {
 	return refusal
 }
 
-// whitelistAllows is PlayerList.isWhiteListed: anyone with the white-list
-// off, else operators and listed players.
 func (s *Server) whitelistAllows(profile player.Profile) bool {
 	if !s.whitelist.isEnabled() {
 		return true
@@ -294,10 +256,6 @@ func (s *Server) whitelistAllows(profile player.Profile) bool {
 	return s.ops.listed(profile.UUID) || s.whitelist.contains(profile.UUID)
 }
 
-// enableCompression sends the network-compression-threshold (negative
-// disables) and switches to the compressed format; disabled sends nothing
-// and keeps the plain format.
-// vanilla: ServerLoginPacketListenerImpl.verifyLoginAndFinishConnectionSetup
 func (c *client) enableCompression() error {
 	if c.srv.Config.NetworkCompressionThreshold < 0 {
 		return nil
@@ -311,7 +269,6 @@ func (c *client) enableCompression() error {
 	return nil
 }
 
-// sendLoginSuccess confirms the login and moves the client to configuration.
 func (c *client) sendLoginSuccess() error {
 	sessionID, err := uuid.NewRandom()
 	if err != nil {
@@ -325,8 +282,6 @@ func (c *client) sendLoginSuccess() error {
 	})
 }
 
-// authenticate runs the encrypted handshake and asks Mojang's session
-// server to verify the player, returning its authoritative profile.
 func (c *client) authenticate(name string) (player.Profile, error) {
 	verifyToken := make([]byte, 4)
 	if _, err := rand.Read(verifyToken); err != nil {
@@ -360,8 +315,6 @@ func (c *client) authenticate(name string) (player.Profile, error) {
 		return player.Profile{}, fmt.Errorf("encryption response: %w", err)
 	}
 
-	// The client encrypts with RSA/ECB/PKCS1Padding, so the protocol requires
-	// PKCS #1 v1.5 here; OAEP is not an option.
 	secret, err := rsa.DecryptPKCS1v15(nil, c.srv.privateKey, encryptedSecret) //nolint:staticcheck // SA1019: fixed by the protocol
 	if err != nil {
 		return player.Profile{}, fmt.Errorf("decrypt shared secret: %w", err)
@@ -374,8 +327,6 @@ func (c *client) authenticate(name string) (player.Profile, error) {
 		return player.Profile{}, fmt.Errorf("verify token does not match")
 	}
 
-	// From here on everything is encrypted with the shared secret, including
-	// the reply to the session check below.
 	if err := c.conn.EnableEncryption(secret); err != nil {
 		return player.Profile{}, err
 	}
@@ -383,8 +334,6 @@ func (c *client) authenticate(name string) (player.Profile, error) {
 	return c.hasJoined(name, serverHash(secret, c.srv.publicKey))
 }
 
-// serverHash is the login attempt's digest for the session server.
-// Minecraft prints the SHA-1 as a signed number, not unsigned hex.
 func serverHash(secret, publicKey []byte) string {
 	h := sha1.New()
 	h.Write(nil) // the server ID, which is empty
@@ -394,13 +343,11 @@ func serverHash(secret, publicKey []byte) string {
 	sum := h.Sum(nil)
 	n := new(big.Int).SetBytes(sum)
 	if sum[0]&0x80 != 0 {
-		// Interpret the digest as a two's complement negative number.
 		n.Sub(n, new(big.Int).Lsh(big.NewInt(1), uint(len(sum)*8)))
 	}
 	return n.Text(16)
 }
 
-// sessionServer is Mojang's endpoint for confirming that a player has joined.
 const defaultSessionServer = "https://sessionserver.mojang.com/session/minecraft/hasJoined"
 
 func (s *Server) sessionServerURL() string {
@@ -410,20 +357,14 @@ func (s *Server) sessionServerURL() string {
 	return defaultSessionServer
 }
 
-// errSessionUnverified is a session server not knowing the player's join;
-// errSessionUnavailable one that could not be asked or failed.
-// vanilla: ServerLoginPacketListenerImpl.handleKey
 var (
 	errSessionUnverified  = errors.New("session server did not verify the player")
 	errSessionUnavailable = errors.New("session server unavailable")
 )
 
-// hasJoined asks the session server for the player's profile, which only
-// succeeds if the client authenticated with the same hash.
 func (c *client) hasJoined(name, hash string) (player.Profile, error) {
 	query := url.Values{"username": {name}, "serverId": {hash}}
 	if c.srv.Config.PreventProxyConnections {
-		// vanilla: ServerLoginPacketListenerImpl.getAddress
 		query.Set("ip", c.remoteIP())
 	}
 	req, err := http.NewRequest(http.MethodGet, c.srv.sessionServerURL()+"?"+query.Encode(), nil)
@@ -438,8 +379,6 @@ func (c *client) hasJoined(name, hash string) (player.Profile, error) {
 	}
 	defer resp.Body.Close()
 
-	// 204 means the player never authenticated for this hash: an
-	// unauthenticated client.
 	if resp.StatusCode == http.StatusNoContent {
 		return player.Profile{}, fmt.Errorf("%s is not authenticated with Mojang: %w", name, errSessionUnverified)
 	}

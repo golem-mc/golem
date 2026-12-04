@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// tickVillageSiege runs the overworld's custom siege spawner.
-// vanilla: ServerChunkCache.tickChunks, VillageSiege.tick
 func (s *Server) tickVillageSiege(clients []*client) {
 	if s.spawnDisabled.Load() || !s.world.BoolRule(world.RuleSpawnMobs) {
 		return
