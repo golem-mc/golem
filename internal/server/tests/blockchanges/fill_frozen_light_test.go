@@ -8,6 +8,14 @@ import (
 )
 
 func TestFillBeforeTickFreezeSendsLight(t *testing.T) {
+	fillBeforeFreeze(t, true)
+}
+
+func TestFillBeforeTickFreezeSendsLightWhileRelighting(t *testing.T) {
+	fillBeforeFreeze(t, false)
+}
+
+func fillBeforeFreeze(t *testing.T, wait bool) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
 	edge := servertest.JoinAtViewEdge(t, srv, connect, "Edge")
@@ -18,7 +26,9 @@ func TestFillBeforeTickFreezeSendsLight(t *testing.T) {
 	srv.RunRconLine("fill 1 100 1 3 100 3 minecraft:stone")
 	srv.RunRconLine("tick freeze")
 	srv.RunRconLine("tick step 1")
-	srv.WaitRelights()
+	if wait {
+		srv.WaitRelights()
+	}
 
 	var frozen bool
 	var steps int32

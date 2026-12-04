@@ -435,6 +435,10 @@ func (s *Server) tick() {
 	// Ahead of the players' tick, whose end acknowledges the blocks these
 	// updates tell.
 	// vanilla: ServerChunkCache.tick (broadcastChangedChunks)
+	if s.tickRate.Frozen() {
+		// A frozen game has no later tick to carry the fill's light; a step must show it.
+		s.relightWG.Wait()
+	}
 	s.flushAllBlockChanges()
 	s.tickPortals()
 	s.tickAutoSave()
