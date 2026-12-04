@@ -143,6 +143,7 @@ func TestMailboxOverflowLogsQueuedBytesDuringDrain(t *testing.T) {
 			t.Fatal("mailbox rejected the first packet")
 		}
 		go func() {
+			// Let the logger block on the pipe before draining, without synchronizing the queued-byte read.
 			time.Sleep(time.Nanosecond)
 			c.out.release()
 		}()
