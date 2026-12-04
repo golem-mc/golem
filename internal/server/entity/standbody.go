@@ -100,9 +100,10 @@ func (s *StandBody) travel(w World, box AABB, halfWidth, baseGravity float64, sl
 	falling := s.VY <= 0
 	gravity := effectiveGravity(baseGravity, falling && slowFalling)
 
-	if s.water.height > 0 || s.lava.height > 0 {
-		s.OnGround, landed = s.move(w, box, halfWidth, gravity, false)
-		if s.water.height > 0 {
+	inWater := s.water.height > 0
+	if inWater || s.lava.height > 0 {
+		s.OnGround, landed = s.move(w, box, halfWidth, gravity, inWater)
+		if inWater {
 			s.VX *= defaultWaterSlowDown
 			s.VZ *= defaultWaterSlowDown
 			s.VY = fluidFallVelocity(s.VY*0.8, gravity, falling)
@@ -145,7 +146,7 @@ func (s *StandBody) travel(w World, box AABB, halfWidth, baseGravity float64, sl
 	return landed
 }
 
-func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64, dry bool) (onGround bool, fall float64) {
+func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64, climbOnCollision bool) (onGround bool, fall float64) {
 	ctx := fallCtx(s.FallDistance)
 	dx, dy, dz, stuck := s.stuck.scale(s.VX, s.VY, s.VZ)
 	if stuck {
@@ -178,7 +179,7 @@ func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64, dry bool
 		s.VZ, blockedXZ = 0, true
 	}
 	feet := feetBlock(w, s.X, s.Y, s.Z)
-	if dry && blockedXZ && rules.ClimbableFrom(w, feet, s.X, s.Y, s.Z) {
+	if climbOnCollision && blockedXZ && rules.ClimbableFrom(w, feet, s.X, s.Y, s.Z) {
 		s.VY = climbUp
 	}
 	f := blockSpeedFactorIn(w, feet, s.X, s.Y, s.Z)
