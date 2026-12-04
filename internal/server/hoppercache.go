@@ -26,7 +26,7 @@ func hopperRefresh(w *world.World, cache *world.HopperTargetCache, x, y, z int32
 				cache.PartnerStamp = w.ContainerStamp(px, pz)
 			}
 		}
-		switch target := blockContainerAt(w, x, y, z).(type) {
+		switch target := blockContainerForState(w, x, y, z, state).(type) {
 		case singleTarget:
 			cache.Entities[0] = target.be
 		case *pairTarget:

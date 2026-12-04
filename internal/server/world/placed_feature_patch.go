@@ -67,7 +67,7 @@ func vegetationPatch(cfg jobj, waterlogged bool) featureFn {
 		"extra_bottom_block_chance", "vertical_range", "vegetation_chance", "xz_radius", "extra_edge_column_chance")
 	replaceable := blockSetOf(cfg["replaceable"])
 	ground := compileState(cfg["ground_state"])
-	vegetation := nestedPlaced(jobjOf(cfg["vegetation_feature"]))
+	vegetation := placedRef(cfg["vegetation_feature"])
 	inwards := int32(-1) // the surface's direction: down for a floor
 	switch cfg.str("surface") {
 	case "floor":
@@ -76,12 +76,13 @@ func vegetationPatch(cfg jobj, waterlogged bool) featureFn {
 	default:
 		modelFail("vegetation patch surface %q", cfg.str("surface"))
 	}
-	depth := compileInt(cfg["depth"])
-	extraBottom := float32(cfg.num("extra_bottom_block_chance"))
-	vertical := cfg.integer("vertical_range")
-	vegChance := float32(cfg.num("vegetation_chance"))
+	// vanilla: VegetationPatchFeature.makeCodec
+	depth := compileIntIn(cfg["depth"], 1, 128)
+	extraBottom := cfg.floatIn("extra_bottom_block_chance", 0, 1)
+	vertical := cfg.intIn("vertical_range", 1, 256)
+	vegChance := cfg.floatIn("vegetation_chance", 0, 1)
 	radius := compileInt(cfg["xz_radius"])
-	extraEdge := float32(cfg.num("extra_edge_column_chance"))
+	extraEdge := cfg.floatIn("extra_edge_column_chance", 0, 1)
 	faceTowards := dirUp // the face of the ground that must be sturdy
 	if inwards > 0 {
 		faceTowards = dirDown

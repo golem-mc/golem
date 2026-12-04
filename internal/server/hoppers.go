@@ -247,11 +247,14 @@ var containerBlocks = registry.BlocksOf(func(b registry.Block) bool {
 	return ok && world.ContainerSize(kind) > 0
 })
 
-// blockContainerAt is the block's container target, nil for none. The
-// composter comes first, as vanilla reads WorldlyContainerHolder before any
-// block entity. vanilla: HopperBlockEntity.getBlockContainer
+// blockContainerAt is the block's container target, nil for none.
 func blockContainerAt(w *world.World, x, y, z int32) containerTarget {
-	block := registry.BlockOf(w.BlockAt(x, y, z))
+	return blockContainerForState(w, x, y, z, w.BlockAt(x, y, z))
+}
+
+// vanilla: HopperBlockEntity.getBlockContainer checks WorldlyContainerHolder before the block entity.
+func blockContainerForState(w *world.World, x, y, z int32, state uint16) containerTarget {
+	block := registry.BlockOf(state)
 	if block == registry.BlockComposter {
 		return &composterTarget{x: x, y: y, z: z}
 	}
@@ -265,7 +268,7 @@ func blockContainerAt(w *world.World, x, y, z int32) containerTarget {
 	if !world.IsChestBlock(block) {
 		return singleTarget{be}
 	}
-	if first, second, ok := w.ChestPair(x, y, z); ok {
+	if first, second, ok := w.ChestPairForState(x, y, z, state); ok {
 		right := containerBlockEntity(w, first[0], first[1], first[2])
 		left := containerBlockEntity(w, second[0], second[1], second[2])
 		if right != nil && left != nil {
@@ -562,7 +565,12 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 	area := itemChunkArea(minX, minZ, maxX, maxZ)
 	s.itemsMu.Lock()
 	defer s.itemsMu.Unlock()
+	var prevX int32
+	var prevZY, prevOrder uint64
+	needsSort := false
 	for pos := range area.each {
+		// vanilla: SectionPos.asLong packs unsigned Z above unsigned Y.
+		z := uint64(uint32(pos.Z)&0x3FFFFF) << 20
 		for it := range s.itemChunks.In(pos) {
 			if it.w != w || it.item.Dead {
 				continue
@@ -571,10 +579,18 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 			if x1 <= minX || x0 >= maxX || y1 <= minY || y0 >= maxY || z1 <= minZ || z0 >= maxZ {
 				continue
 			}
+			// Swap-removal and refiling can disorder even a single chunk's cell.
+			if !needsSort {
+				_, feetY, _ := it.item.FeetPosition()
+				zy := z | uint64(uint32(world.ChunkOf(feetY))&0xFFFFF)
+				needsSort = len(found) > 0 && (pos.X < prevX || pos.X == prevX &&
+					(zy < prevZY || zy == prevZY && it.order < prevOrder))
+				prevX, prevZY, prevOrder = pos.X, zy, it.order
+			}
 			found = append(found, it)
 		}
 	}
-	if len(found) > 1 {
+	if needsSort {
 		slices.SortFunc(found, func(a, b *itemEntity) int {
 			ax, ay, az := sectionSortKey(a)
 			bx, by, bz := sectionSortKey(b)

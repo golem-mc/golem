@@ -5,11 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// HarnessDropHeight is the sheared harness's drop height above the feet, the
-// average of the happy ghast's four passenger points.
-// vanilla: Mob.shearItem, EntityTypes.HAPPY_GHAST passengerAttachments
-const HarnessDropHeight = 4.0
-
 // IsHarness reports whether the stack is one of the sixteen harnesses.
 func IsHarness(stack protocol.ItemStack) bool {
 	return !stack.Empty() && registry.Item(stack.ItemID).InTag(registry.ItemTagIDHarnesses)
@@ -62,7 +57,7 @@ func (m *Mob) PlayerBoarded() registry.Sound {
 	// A player on top holds it still again on the next tick.
 	// vanilla: HappyGhast.addPassenger
 	m.SetMetadataStillTimeout(0)
-	if len(m.PassengerIDs()) == 1 {
+	if !m.sharedSeatOccupied && len(m.PassengerIDs()) == 1 {
 		return registry.SoundEntityHappyGhastHarnessGogglesDown
 	}
 	return registry.SoundNone
@@ -83,18 +78,23 @@ func (m *Mob) PlayerLeft() registry.Sound {
 	return registry.SoundNone
 }
 
-// SetFixtureOccupied updates the happy ghast's fixture occupancy after a seat change.
-func (m *Mob) SetFixtureOccupied(occupied bool) {
-	if m.Type != TypeHappyGhast || m.fixtureOccupied == occupied {
-		return
+// SetSharedSeatOccupied updates shared seat occupancy and returns the sound for a first or last passenger.
+// vanilla: HappyGhast.addPassenger, HappyGhast.removePassenger
+func (m *Mob) SetSharedSeatOccupied(occupied bool) registry.Sound {
+	if m.Type != TypeHappyGhast || m.sharedSeatOccupied == occupied {
+		return registry.SoundNone
 	}
-	m.fixtureOccupied = occupied
-	if !occupied {
-		m.clearHappyGhastHomeAfterDismount()
+	m.sharedSeatOccupied = occupied
+	if occupied && !m.isVehicle() {
+		return registry.SoundEntityHappyGhastHarnessGogglesDown
 	}
+	if !occupied && m.clearHappyGhastHomeAfterDismount() {
+		return registry.SoundEntityHappyGhastHarnessGogglesUp
+	}
+	return registry.SoundNone
 }
 
-func (m *Mob) happyGhastHasPassengers() bool { return m.fixtureOccupied || m.isVehicle() }
+func (m *Mob) happyGhastHasPassengers() bool { return m.sharedSeatOccupied || m.isVehicle() }
 
 // vanilla: HappyGhast.removePassenger
 func (m *Mob) clearHappyGhastHomeAfterDismount() bool {

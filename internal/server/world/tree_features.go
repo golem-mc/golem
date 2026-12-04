@@ -104,21 +104,16 @@ func compileConfigured(name string) func(*decorRegion, treePos) bool {
 }
 
 func parseTreeConfig(c jobj) *treeConfig {
-	// TreeFeature uses fieldOf(...).orElse(false) for ignore_vines.
+	// vanilla: TreeFeature.CODEC falls back to false even for a mistyped ignore_vines.
 	ignoreVines, _ := jbool(c["ignore_vines"])
 	tc := &treeConfig{
 		trunkProvider:   compileState(c["trunk_provider"]),
 		foliageProvider: compileState(c["foliage_provider"]),
+		belowTrunk:      compileOptState(c["below_trunk_provider"]),
 		trunk:           parseTrunk(c.obj("trunk_placer")),
 		foliage:         parseFoliage(c.obj("foliage_placer")),
 		minSize:         parseFeatureSize(c.obj("minimum_size")),
 		ignoreVines:     ignoreVines,
-	}
-	if c.has("below_trunk_provider") {
-		tc.belowTrunk = compileOptState(c["below_trunk_provider"])
-	} else {
-		dirt := registry.BlockDirt.DefaultState()
-		tc.belowTrunk = func(*decorRegion, treePos) (uint16, bool) { return dirt, true }
 	}
 	if c.has("root_placer") {
 		tc.root = parseRoots(c.obj("root_placer"))
@@ -138,9 +133,9 @@ func parseDecoratorOrSkip(o jobj) treeDecorator {
 }
 
 // parseFallenTree reads a FallenTreeConfiguration.
-// vanilla: FallenTreeFeature
+// vanilla: FallenTreeFeature.CODEC
 func parseFallenTree(c jobj) func(*decorRegion, treePos) bool {
-	trunk, length := compileState(c["trunk_provider"]), compileInt(c["log_length"])
+	trunk, length := compileState(c["trunk_provider"]), compileIntIn(c["log_length"], 0, 16)
 	var stump, logs []treeDecorator
 	for _, d := range c.arr("stump_decorators") {
 		stump = append(stump, parseDecoratorOrSkip(jobjOf(d)))

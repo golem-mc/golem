@@ -3,7 +3,6 @@ package server
 import (
 	"cmp"
 	"maps"
-	"math"
 	"slices"
 	"sync"
 
@@ -274,7 +273,7 @@ func applyCloudTagWith(it *cloudEntity, compound nbt.Compound, upgradeLegacy boo
 	cloud.Reapplication = intFieldOr(compound, "ReapplicationDelay", 20)
 	cloud.DurationOnUse = intFieldOr(compound, "DurationOnUse", 0)
 	cloud.RadiusOnUse = float32(floatFieldOr(compound, "RadiusOnUse", 0))
-	cloud.Reload(intFieldOf(compound, "Age"), float32(math.Max(0, math.Min(32, floatFieldOr(compound, "Radius", 3)))), float32(floatFieldOr(compound, "RadiusPerTick", 0)))
+	cloud.Reload(intFieldOf(compound, "Age"), float32(floatFieldOr(compound, "Radius", 3)), float32(floatFieldOr(compound, "RadiusPerTick", 0)))
 	it.contents, it.durationScale, it.colour = contents, float32(scale), rules.PotionColour(contents)
 	owner := entityUUIDFieldOf(compound, "Owner")
 	if owner != it.ownerUUID {
@@ -439,7 +438,7 @@ func (s *Server) tickClouds() {
 			wt      *cloudWorldTargets
 			reached []entity.CloudTarget
 		)
-		if it.cloud.Advance() {
+		if radius, apply := it.cloud.Advance(); apply {
 			if scratch == nil {
 				scratch = &cloudWorldTargets{
 					mobsByID:    make(map[int32]*entity.Mob),
@@ -448,7 +447,7 @@ func (s *Server) tickClouds() {
 			}
 			wt = scratch
 			wt.fill(it.cloud, dim, it.w, mannequins, watchers[it.w])
-			reached = it.cloud.Apply(wt.targets)
+			reached = it.cloud.Apply(radius, wt.targets)
 		}
 		if s.plugins != nil && s.plugins.Has(pluginruntime.AreaEffectCloudApply) && len(reached) > 0 {
 			held = append(held, s.holdCloudApply(it, dim, wt, reached))

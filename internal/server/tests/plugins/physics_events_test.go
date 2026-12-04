@@ -129,6 +129,45 @@ func TestPluginFluidSpreadKeepsPlannedLevelsAndRereadsTargets(t *testing.T) {
 	}
 }
 
+// vanilla: FlowingFluid.tick, FlowingFluid.spread
+func TestPluginFallingFluidRereadsFloorAfterLevelChange(t *testing.T) {
+	t.Parallel()
+	const x, y, z = 4, 70, 4
+	origin, floor := pos(x, y, z), pos(x, y-1, z)
+	source := plugin.DefaultState(registry.BlockWater)
+	stone := plugin.DefaultState(registry.BlockStone)
+	falling := stateOf(t, "minecraft:water", map[string]string{"level": "8"})
+	srv := servertest.NewTestServerWithPlugins(t, servertest.BlockTestConfig(), []plugin.Registration{{
+		Name: "fluid", Plugin: &testPlugin{enable: func(s plugin.Server) error {
+			plugin.Listen(s, func(e *plugin.BlockPhysicsEvent) {
+				if e.Source.Pos == origin && e.Block.Pos == floor && e.State == stone && e.Source.State() == source {
+					e.Block.World.SetBlockState(floor, plugin.DefaultState(registry.BlockAir),
+						plugin.UpdateClients|plugin.UpdateKnownShape|plugin.UpdateSkipOnPlace)
+				}
+			})
+			return nil
+		}},
+	}}, func(srv *server.Server) { servertest.FreezeUntilHeld(t, srv) })
+	servertest.DialServer(t, srv).Join("Builder")
+
+	// Give the scheduled falling cell a feeder and enough support to convert to a source.
+	srv.SetBlock(x, y-1, z, uint16(stone))
+	srv.SetBlock(x, y+1, z, uint16(source))
+	srv.SetBlock(x-1, y, z, uint16(source))
+	srv.SetBlock(x+1, y, z, uint16(source))
+	srv.SetBlockAndTell(x, y, z, falling)
+	servertest.HoldTicks(t, srv)
+	servertest.RunTicks(t, srv, 5)
+
+	if got := srv.BlockAt(x, y, z); got != uint16(source) {
+		t.Fatalf("fluid at the origin = %d, want a water source", got)
+	}
+	if got := srv.BlockAt(x, y-1, z); got != falling {
+		name, props := servertest.StateProps(got)
+		t.Errorf("fluid after the hook removed the floor = %s %v, want water[level=8]", name, props)
+	}
+}
+
 // vanilla: LiquidBlock.shouldSpreadLiquid
 func TestPluginBlockFormLavaHardensCancelAndEdit(t *testing.T) {
 	t.Parallel()

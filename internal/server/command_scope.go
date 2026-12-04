@@ -1664,7 +1664,7 @@ func (ws worldScope) SummonMob(kind string, x, y, z float64) (int32, uuid.UUID, 
 }
 
 func (ws worldScope) SummonMobTagged(kind string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
-	tag, riders := splitFixtureRiders(tag)
+	tag, riders := splitSeatRiders(tag)
 	id, snap, err := ws.summonMob(kind, x, y, z, tag)
 	if err != nil {
 		return 0, uuid.Nil, err
@@ -1672,7 +1672,7 @@ func (ws worldScope) SummonMobTagged(kind string, x, y, z float64, tag nbt.Compo
 	if snap == nil {
 		return id, uuid.Nil, nil
 	}
-	ws.srv.standFixtureRiders(ws.in().w, snap.uuid, snap.pos.X, snap.pos.Y, snap.pos.Z, riders)
+	ws.srv.standSeatRiders(ws.in().w, snap.uuid, snap.pos.X, snap.pos.Y, snap.pos.Z, riders)
 	return id, snap.uuid, nil
 }
 
@@ -1681,7 +1681,7 @@ func (ws worldScope) SummonMobTagged(kind string, x, y, z float64, tag nbt.Compo
 // random pop is for awards, not summons.
 // vanilla: SummonCommand.createEntity, ExperienceOrb.readAdditionalSaveData
 func (ws worldScope) SummonOrb(x, y, z float64, value int, noGravity bool, tag nbt.Compound) (int32, uuid.UUID, error) {
-	tag, riders := splitFixtureRiders(tag)
+	tag, riders := splitSeatRiders(tag)
 	identity, tagged, err := ws.srv.summonIdentity(tag)
 	if err != nil {
 		return 0, uuid.Nil, err
@@ -1703,7 +1703,7 @@ func (ws worldScope) SummonOrb(x, y, z float64, value int, noGravity bool, tag n
 
 // SummonTNT loads primed TNT from the tag at the command's position.
 func (ws worldScope) SummonTNT(x, y, z float64, fuse int, noGravity bool, tag nbt.Compound) (int32, uuid.UUID, error) {
-	tag, riders := splitFixtureRiders(tag)
+	tag, riders := splitSeatRiders(tag)
 	identity, tagged, err := ws.srv.summonIdentity(tag)
 	if err != nil {
 		return 0, uuid.Nil, err
@@ -1759,7 +1759,7 @@ func (ws worldScope) SummonLightning(x, y, z float64) (int32, uuid.UUID, bool) {
 // scoreboard tags.
 // vanilla: ItemEntity.readAdditionalSaveData, SummonCommand.createEntity
 func (ws worldScope) SummonItem(x, y, z float64, stack protocol.ItemStack, pickupDelay int, noGravity bool, tag nbt.Compound) (int32, uuid.UUID, error) {
-	tag, riders := splitFixtureRiders(tag)
+	tag, riders := splitSeatRiders(tag)
 	identity, tagged, err := ws.srv.summonIdentity(tag)
 	if err != nil {
 		return 0, uuid.Nil, err
@@ -1788,7 +1788,7 @@ func (ws worldScope) SummonItem(x, y, z float64, stack protocol.ItemStack, picku
 // Passengers, and its mobs, on the body just summoned.
 // vanilla: SummonCommand.createEntity, EntityType.loadPassengersRecursive
 func (ws worldScope) standRiders(vehicle uuid.UUID, x, y, z float64, tag nbt.Compound, riders []nbt.Compound) {
-	ws.srv.standFixtureRiders(ws.in().w, vehicle, x, y, z, riders)
+	ws.srv.standSeatRiders(ws.in().w, vehicle, x, y, z, riders)
 	ws.seatSummonedMobs(vehicle, x, y, z, tag)
 }
 
@@ -1824,7 +1824,7 @@ func (ws worldScope) seatSummonedMobs(vehicle uuid.UUID, x, y, z float64, tag nb
 
 // SummonArmorStand spawns a stand from the tag, or at defaults with none.
 func (ws worldScope) SummonArmorStand(x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
-	tag, riders := splitFixtureRiders(tag)
+	tag, riders := splitSeatRiders(tag)
 	ent, err := ws.srv.summonArmorStand(ws.in().w, x, y, z, tag, ws.summonReason())
 	if err != nil {
 		return 0, uuid.Nil, err
@@ -1837,7 +1837,7 @@ func (ws worldScope) SummonArmorStand(x, y, z float64, tag nbt.Compound) (int32,
 // SummonFallingBlock spawns the tag's block falling, held up as the tag
 // says, read like a saved fall.
 func (ws worldScope) SummonFallingBlock(x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
-	tag, riders := splitFixtureRiders(tag)
+	tag, riders := splitSeatRiders(tag)
 	it, err := ws.srv.summonFallingBlock(ws.in().w, x, y, z, tag)
 	if err != nil {
 		return 0, uuid.Nil, err
@@ -1849,7 +1849,7 @@ func (ws worldScope) SummonFallingBlock(x, y, z float64, tag nbt.Compound) (int3
 
 // SummonArrow spawns the named shaft type, flying as the tag points.
 func (ws worldScope) SummonArrow(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
-	tag, riders := splitFixtureRiders(tag)
+	tag, riders := splitSeatRiders(tag)
 	it, err := ws.srv.summonArrow(ws.in().w, name, x, y, z, tag)
 	if err != nil {
 		return 0, uuid.Nil, err
@@ -1862,7 +1862,7 @@ func (ws worldScope) SummonArrow(name string, x, y, z float64, tag nbt.Compound)
 // SummonThrown spawns a thrown body flying the tag's motion, drawn as its
 // kind's stack.
 func (ws worldScope) SummonThrown(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
-	tag, riders := splitFixtureRiders(tag)
+	tag, riders := splitSeatRiders(tag)
 	it, err := ws.srv.summonThrown(ws.in().w, name, x, y, z, tag)
 	if err != nil {
 		return 0, uuid.Nil, err
@@ -1886,7 +1886,7 @@ func (ws worldScope) SummonPainting(x, y, z float64, tag nbt.Compound) (int32, u
 // SummonFrame hangs the named frame type at the command's position, holding
 // what the tag says.
 func (ws worldScope) SummonFrame(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
-	tag, riders := splitFixtureRiders(tag)
+	tag, riders := splitSeatRiders(tag)
 	f, err := ws.srv.summonFrame(ws.in().w, name, x, y, z, tag)
 	if err != nil {
 		return 0, uuid.Nil, err
@@ -1899,19 +1899,19 @@ func (ws worldScope) SummonFrame(name string, x, y, z float64, tag nbt.Compound)
 // SummonFixture spawns the named display, interaction, marker or cushion
 // from the tag.
 func (ws worldScope) SummonFixture(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
-	tag, riders := splitFixtureRiders(tag)
+	tag, riders := splitSeatRiders(tag)
 	ent, err := ws.srv.summonFixture(ws.in().w, name, x, y, z, tag)
 	if err != nil {
 		return 0, uuid.Nil, err
 	}
-	ws.srv.standFixtureRiders(ws.in().w, ent.uuid, x, y, z, riders)
+	ws.srv.standSeatRiders(ws.in().w, ent.uuid, x, y, z, riders)
 	ws.logSummon("fixture summoned", "name", name, "x", x, "y", y, "z", z)
 	return ent.id, ent.uuid, nil
 }
 
 // SummonSaved spawns a kind built from its saved tag.
 func (ws worldScope) SummonSaved(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
-	tag, riders := splitFixtureRiders(tag)
+	tag, riders := splitSeatRiders(tag)
 	id, identity, err := ws.srv.summonSaved(ws.in().w, name, x, y, z, tag)
 	if err != nil {
 		return 0, uuid.Nil, err

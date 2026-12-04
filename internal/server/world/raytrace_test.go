@@ -235,6 +235,31 @@ func TestOutlineBoxesReadsTheOutlines(t *testing.T) {
 	}
 }
 
+// vanilla: SeaPickleBlock.getShape
+func TestSeaPickleOutlineBounds(t *testing.T) {
+	t.Parallel()
+	want := [...]box{
+		boxF(6, 0, 6, 10, 6, 10),
+		boxF(3, 0, 3, 13, 6, 13),
+		boxF(2, 0, 2, 14, 6, 14),
+		boxF(2, 0, 2, 14, 7, 14),
+	}
+	for i, bounds := range want {
+		for _, wet := range []bool{false, true} {
+			count := i + 1
+			state, ok := registry.FindState("minecraft:sea_pickle", map[string]string{
+				"pickles": fmt.Sprint(count), "waterlogged": fmt.Sprint(wet),
+			})
+			if !ok {
+				t.Fatalf("no sea pickle state for pickles=%d, waterlogged=%t", count, wet)
+			}
+			if boxes := outlineBoxes(state); len(boxes) != 1 || boxes[0] != bounds {
+				t.Errorf("outline for pickles=%d, waterlogged=%t = %v, want %v", count, wet, boxes, bounds)
+			}
+		}
+	}
+}
+
 // strconvCell writes a cell the way the test reads it back.
 func strconvCell(x, y, z int32) string {
 	return fmt.Sprintf("%d,%d,%d", x, y, z)

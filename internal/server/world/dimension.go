@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"os"
 
-	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/nbt"
 )
 
@@ -186,7 +185,7 @@ func (w *World) encodeChunk(c *Chunk) {
 // Without sky light, the sky mask stays empty and every sky section goes in the
 // empty sky mask, as in the nether, where no light comes from the sky whatever
 // is above the bedrock.
-func (c *Chunk) encodeLightSpan(offset, sections int, skyLight bool, f lightFilter) []byte {
+func (c *Chunk) encodeLightSpan(offset, sections int, skyLight bool, f lightFilter, pos *ChunkPos) []byte {
 	var m lightMasks
 	sky, block := c.skyLight[offset:offset+sections], c.blockLight[offset:offset+sections]
 	for i := range sections {
@@ -201,7 +200,7 @@ func (c *Chunk) encodeLightSpan(offset, sections int, skyLight bool, f lightFilt
 			m.emptyBlock |= 1 << i
 		}
 	}
-	return m.filter(f).encode(sky, block)
+	return m.filter(f).encode(sky, block, pos)
 }
 
 // lightWired is a chunk's Update Light payload here: the overworld's cached
@@ -211,7 +210,7 @@ func (w *World) lightWired(c *Chunk) []byte {
 	if w.dim.minY == worldMinY && w.dim.height == worldHeight {
 		return c.lightForm()
 	}
-	return c.encodeLightSpan(w.firstSection(), w.wireSections()+2, w.dim.skyLight, allLight)
+	return c.encodeLightSpan(w.firstSection(), w.wireSections()+2, w.dim.skyLight, allLight, nil)
 }
 
 // chunkLightWired is a whole-chunk Chunk Data light payload: the overworld
@@ -230,6 +229,9 @@ func (w *World) chunkLightWired(c *Chunk) []byte {
 // band changed.
 // vanilla: ClientboundLightUpdatePacketData(ChunkPos, LevelLightEngine, BitSet, BitSet)
 func (w *World) UpdateLightPacket(pos ChunkPos, sky, block uint32) []byte {
+	if sky|block == 0 {
+		return nil
+	}
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 	loaded, ok := w.chunks[pos]
@@ -237,29 +239,17 @@ func (w *World) UpdateLightPacket(pos ChunkPos, sky, block uint32) []byte {
 		return nil
 	}
 	c := loaded.chunk
-	// Every light section is in a sky or an empty-sky mask, so a filter with
-	// no bit left leaves all four masks empty.
 	f := lightFilter{uint64(sky), uint64(block)}
-	var data []byte
 	if w.dim.minY == worldMinY && w.dim.height == worldHeight {
-		if f.sky|f.block == 0 {
-			return nil
-		}
-		data = c.encodeLightForm(false, f)
-	} else {
-		offset, sections := w.firstSection(), w.wireSections()+2
-		span := uint64(1)<<sections - 1
-		f = lightFilter{f.sky >> offset & span, f.block >> offset & span}
-		if f.sky|f.block == 0 {
-			return nil
-		}
-		data = c.encodeLightSpan(offset, sections, w.dim.skyLight, f)
+		return c.encodeLightForm(false, f, &pos)
 	}
-	var b protocol.Buffer
-	b.PutVarInt(pos.X)
-	b.PutVarInt(pos.Z)
-	b.PutRaw(data)
-	return b.Bytes()
+	offset, sections := w.firstSection(), w.wireSections()+2
+	span := uint64(1)<<sections - 1
+	f = lightFilter{f.sky >> offset & span, f.block >> offset & span}
+	if f.sky|f.block == 0 {
+		return nil
+	}
+	return c.encodeLightSpan(offset, sections, w.dim.skyLight, f, &pos)
 }
 
 // clipChunkNBT trims a chunk's disk compound to the dimension's band as vanilla

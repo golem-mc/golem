@@ -330,7 +330,18 @@ func outlineOf(state uint16, block registry.Block, props string) []box {
 	case block == registry.BlockGlowLichen || block == registry.BlockSculkVein || block == registry.BlockResinClump:
 		return lichenBoxes(faceMask(p))
 	case block == registry.BlockSeaPickle:
-		return []box{boxF(5, 0, 5, 11, 6, 11)}
+		// vanilla: SeaPickleBlock.getShape
+		count, _ := registry.StateInt(state, registry.PropPickles)
+		switch count {
+		case 2:
+			return []box{boxF(3, 0, 3, 13, 6, 13)}
+		case 3:
+			return []box{boxF(2, 0, 2, 14, 6, 14)}
+		case 4:
+			return []box{boxF(2, 0, 2, 14, 7, 14)}
+		default:
+			return []box{boxF(6, 0, 6, 10, 6, 10)}
+		}
 	case block.InGroup(registry.GroupCoralFan):
 		return []box{slabBox(0, 1)}
 	case block.InGroup(registry.GroupCoralWallFan):

@@ -6,6 +6,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/registry"
 )
 
 // TestAHarnessedHappyGhastSeatsRidersAndFliesWhereTheFirstSteers: a plain
@@ -79,5 +80,59 @@ func TestAHarnessedHappyGhastSeatsRidersAndFliesWhereTheFirstSteers(t *testing.T
 	}
 	if !seen.heard("minecraft:entity.happy_ghast.harness_goggles_up") {
 		t.Errorf("no goggles-up sound in %v", seen.sounds)
+	}
+}
+
+// vanilla: HappyGhast.addPassenger, HappyGhast.removePassenger
+func TestHappyGhastGogglesFollowFixturePassengers(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Observer")
+	servertest.HoldTicks(t, srv)
+	srv.RunLine(`summon happy_ghast 4.5 64 0.5 {NoAI:1b,Tags:["ghast"]}`)
+	srv.RunLine(`item replace entity @e[tag=ghast,limit=1] armor.body with blue_harness`)
+	srv.RunLine(`summon text_display 4.5 64 2.5 {Tags:["first"],text:"First rider"}`)
+	srv.RunLine(`summon text_display 4.5 64 3.5 {Tags:["second"],text:"Second rider"}`)
+	srv.RunLine(`summon armor_stand 4.5 64 4.5 {Tags:["stand"]}`)
+	c.Settle()
+
+	const down = registry.SoundEntityHappyGhastHarnessGogglesDown
+	const up = registry.SoundEntityHappyGhastHarnessGogglesUp
+	for _, step := range []struct {
+		command string
+		want    []registry.Sound
+	}{
+		{`ride @e[tag=first,limit=1] mount @e[tag=ghast,limit=1]`, []registry.Sound{down}},
+		{`ride @e[tag=second,limit=1] mount @e[tag=ghast,limit=1]`, nil},
+		{`ride @e[tag=first,limit=1] dismount`, nil},
+		{`ride @e[tag=second,limit=1] dismount`, []registry.Sound{up}},
+		{`ride @e[tag=first,limit=1] mount @e[tag=ghast,limit=1]`, []registry.Sound{down}},
+		{`ride @e[tag=first,limit=1] dismount`, []registry.Sound{up}},
+		{`ride @e[tag=stand,limit=1] mount @e[tag=ghast,limit=1]`, []registry.Sound{down}},
+		{`ride Observer mount @e[tag=ghast,limit=1]`, nil},
+		{`ride Observer dismount`, nil},
+		{`ride @e[tag=stand,limit=1] dismount`, []registry.Sound{up}},
+	} {
+		if reply := srv.RunLine(step.command); len(reply) != 1 || reply[0].Translate != "commands.ride.mount.success" && reply[0].Translate != "commands.ride.dismount.success" {
+			t.Fatalf("%s: unexpected feedback %v", step.command, reply)
+		}
+		var got []registry.Sound
+		c.SettleAndCollect(func(id int32, data []byte) {
+			if id != protocol.IDPlaySoundEffect {
+				return
+			}
+			sound := servertest.DecodePlaySoundEffect(t, data)
+			holder := registry.Sound(sound.RegistryID + 1)
+			if holder != down && holder != up {
+				return
+			}
+			got = append(got, holder)
+			if sound.Category != protocol.SoundCategoryNeutral || sound.X != 36 || sound.Y != 512 || sound.Z != 4 ||
+				sound.Volume != 1 || sound.Pitch != 1 || !sound.HasSeed {
+				t.Errorf("%s: sound packet = %+v, want a neutral sound at the ghast with unit volume and pitch", step.command, sound)
+			}
+		})
+		if !slices.Equal(got, step.want) {
+			t.Errorf("%s: goggles sounds = %v, want %v", step.command, got, step.want)
+		}
 	}
 }
