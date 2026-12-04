@@ -3,6 +3,7 @@ package entity
 import (
 	"testing"
 
+	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 )
@@ -28,8 +29,16 @@ func BenchmarkGroundFrictionBelow(b *testing.B) {
 		{"item_center", ice, func() float64 { return groundFrictionBelow(w, 8.5, 80, 8.5, 0.125) }},
 		{"mob_center", ice, func() float64 { return groundFrictionBelow(w, 8.5, 80, 8.5, 0.3) }},
 		{"item_edge", ice, func() float64 { return groundFrictionBelow(w, 9.05, 80, 8.5, 0.125) }},
-		{"item_moved_center", ice, func() float64 { return itemFrictionBelow(w, 8.5, 80, 8.5, 0.1, 0) }},
-		{"item_moved_path_edge", stone, func() float64 { return itemFrictionBelow(w, 13.35, 79.9375, 8.5, 0.5, 0) }},
+		{"item_moved_center", ice, func() float64 {
+			return itemFrictionBelow(w, 8.5, 80, 8.5, rules.Support{X: 8, Y: 79, Z: 8, Found: true})
+		}},
+		{"item_moved_path_edge", stone, func() float64 {
+			return itemFrictionBelow(w, 13.35, 79.9375, 8.5, rules.Support{X: 12, Y: 79, Z: 8, Found: true})
+		}},
+		{"item_support_path_edge", stone, func() float64 {
+			sup := rules.SupportMoved(w, 13.35, 79.9375, 8.5, 0.125, 0.5, 0, false)
+			return itemFrictionBelow(w, 13.35, 79.9375, 8.5, sup)
+		}},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			if got := tc.f(); got != tc.want {

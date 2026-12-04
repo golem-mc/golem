@@ -149,6 +149,11 @@ type Item struct {
 	// vanilla: Entity.finalMovementsThisTick
 	lastMove    bodyMove
 	hasLastMove bool
+	// support is the main supporting block the last collided move left, and
+	// noBlocks whether that check found none.
+	// vanilla: Entity.mainSupportingBlockPos, onGroundNoBlocks
+	support  rules.Support
+	noBlocks bool
 
 	Age         int
 	PickupDelay int
@@ -491,7 +496,7 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 		}
 		g := airDragFloat
 		if it.OnGround {
-			g *= itemFrictionBelow(w, it.X, it.Y-halfSize, it.Z, it.X-fx, it.Z-fz)
+			g *= itemFrictionBelow(w, it.X, it.Y-halfSize, it.Z, it.support)
 		}
 		it.VX *= g
 		it.VY *= airDragFloat
@@ -546,8 +551,8 @@ func groundFrictionBelow(w rules.BlockAt, x, feetY, z, halfWidth float64) float6
 	return float64(float32(rules.BlockFriction(state)))
 }
 
-func itemFrictionBelow(w rules.BlockAt, x, feetY, z, dx, dz float64) float64 {
-	bx, by, bz := rules.BelowCellMoved(w, x, feetY, z, halfSize, dx, dz, 0.999999)
+func itemFrictionBelow(w rules.BlockAt, x, feetY, z float64, sup rules.Support) float64 {
+	bx, by, bz := rules.BelowSupport(w, feetY, 0.999999, x, z, sup)
 	return float64(float32(rules.BlockFriction(w.BlockAt(bx, by, bz))))
 }
 
@@ -613,7 +618,7 @@ func (it *Item) setFluidMovement(multiplier float64) {
 // setting OnGround.
 func (it *Item) move(w World) {
 	it.OnGround, it.bouncedOff = false, false
-	ctx, startY := fallCtx(it.fallDistance), it.Y
+	ctx, startX, startY, startZ := fallCtx(it.fallDistance), it.X, it.Y, it.Z
 	// vanilla: Entity.move spends the stuck multiplier and the velocity.
 	dx, dy, dz, webbed := it.webbed.scale(it.VX, it.VY, it.VZ)
 	if webbed {
@@ -658,6 +663,12 @@ func (it *Item) move(w World) {
 	it.VX *= f
 	it.VZ *= f
 	it.LandedFall = bankFall(&it.fallDistance, startY, it.Y, it.OnGround)
+	if it.OnGround {
+		it.support = rules.SupportMoved(w, it.X, it.Y-halfSize, it.Z, halfSize, it.X-startX, it.Z-startZ, it.noBlocks)
+		it.noBlocks = !it.support.Found
+	} else {
+		it.support, it.noBlocks = rules.Support{}, false
+	}
 	it.webbed = stuckIn(w, it.itemBox(), it.X, it.Y-halfSize, it.Z, false, false, false, false)
 }
 
@@ -686,7 +697,7 @@ func (it *Item) insideEffects(w World, events *[]ItemEvent) {
 	// stepOn comes first, between the move and the ground friction.
 	// vanilla: Entity.applyEffectsFromBlocks
 	if it.OnGround {
-		x, y, z, state := rules.OnPosCell(w, it.X, it.Y-halfSize, it.Z, halfSize)
+		x, y, z, state := rules.OnPosSupport(w, it.X, it.Y-halfSize, it.Z, it.support)
 		slimeStepOn(state, it.VY, &it.VX, &it.VZ)
 		if rules.IsRedstoneOre(state) && !registry.StateLit(state) {
 			*events = append(*events, ItemEvent{Kind: ItemSteppedOnRedstoneOre, X: x, Y: y, Z: z})
