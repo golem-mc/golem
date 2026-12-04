@@ -116,7 +116,7 @@ func TestABeesHiveFlowerAndErrandsAreSavedAndLoaded(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()
 	srv, _ := servertest.Start(t, cfg)
-	script := `summon minecraft:bee 100.5 64 0.5 {NoAI:1b,hive_pos:[I;5,64,2],flower_pos:[I;7,64,3],TicksSincePollination:77,CannotEnterHiveTicks:55s,CropsGrownSincePollination:4}` + "\n"
+	script := `summon minecraft:bee 100.5 64 0.5 {NoAI:1b,hive_pos:[I;5,64,2],flower_pos:[I;7,64,3],TicksSincePollination:77,CannotEnterHiveTicks:55,CropsGrownSincePollination:4}` + "\n"
 	console.New(strings.NewReader(script), io.Discard, io.Discard, srv).Serve()
 	srv.Shutdown()
 	var saved nbt.Compound

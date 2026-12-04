@@ -6,23 +6,17 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"reflect"
 	"testing"
-	"time"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestASummonReadsTheMobTagsASavedMobDoes summons a pig whose compound names
-// every field a save keeps — the custom name and its visibility, the
-// persistence, the variant and sound variant, the fractional age and its lock, and
-// NoAI — and reads each back off the spawn metadata and the compound the
-// world later saves: the summon's tag goes through the same reader a chunk's
-// saved mobs do.
 func TestASummonReadsTheMobTagsASavedMobDoes(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
 	srv, c := servertest.Join(t, cfg, "Summoner", servertest.OpsListing(t, "Summoner"))
+	servertest.HoldTicks(t, srv)
 
 	c.ChatCommand(`summon minecraft:pig 3.5 64 3.5 {CustomName:"Bob",CustomNameVisible:1b,` +
 		`PersistenceRequired:1b,variant:"minecraft:cold",sound_variant:"minecraft:big",` +
@@ -53,8 +47,7 @@ func TestASummonReadsTheMobTagsASavedMobDoes(t *testing.T) {
 		t.Errorf("the summoned pig's sound variant = %d, want the big %d", pig.SoundVariant, want)
 	}
 
-	c.Disconnect()
-	servertest.PollUntil(t, 10*time.Second, func() bool { return srv.MobCount() == 0 })
+	c.Settle()
 	srv.FlushMobs()
 
 	saved := servertest.SavedMobsByUUID(t, cfg.LevelName)
@@ -68,8 +61,8 @@ func TestASummonReadsTheMobTagsASavedMobDoes(t *testing.T) {
 				t.Errorf("the summoned husk saved IsBaby %v CanBreakDoors %v AbsorptionAmount %v",
 					compound["IsBaby"], compound["CanBreakDoors"], compound["AbsorptionAmount"])
 			}
-			if ticks, _ := compound["DrownedConversionTime"].(nbt.Int); ticks <= 0 {
-				t.Errorf("the summoned husk saved DrownedConversionTime %v, want it converting", compound["DrownedConversionTime"])
+			if got := compound["DrownedConversionTime"]; got != nbt.Int(30000) {
+				t.Errorf("the summoned husk saved DrownedConversionTime %v, want 30000", got)
 			}
 			continue
 		}

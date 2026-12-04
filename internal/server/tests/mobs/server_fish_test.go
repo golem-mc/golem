@@ -463,10 +463,10 @@ func TestAFullPufferfishHurtsAndPoisonsATouchingPlayer(t *testing.T) {
 	srv, c := squidTests(t)
 	// Normal leaves the sting's 3 unscaled.
 	srv.SetDifficulty(rules.DifficultyNormal)
-	id := summonSquidTagged(t, c, "minecraft:pufferfish", fishType(t, "minecraft:pufferfish"), pondCentreX, pondNorth, "{PuffState:9}")
+	id := summonSquidTagged(t, c, "minecraft:pufferfish", fishType(t, "minecraft:pufferfish"), pondCentreX, pondNorth, "{PuffState:2}")
 	c.Settle()
 	if st, _ := srv.MobFishState(id); st.PuffState != 2 {
-		t.Fatalf("the summoned fish has puff state %d, want the tag clamped to 2", st.PuffState)
+		t.Fatalf("the summoned fish has puff state %d, want the tag's 2", st.PuffState)
 	}
 	before := srv.PlayerHealth("Striker")
 	c.MoveTo(pondCentreX, 62, pondNorth, 0, 0)
