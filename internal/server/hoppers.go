@@ -632,11 +632,7 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 }
 
 func (it *itemEntity) liveIn(w *world.World, box entity.AABB) bool {
-	if it.w != w || it.item.Dead {
-		return false
-	}
-	x0, y0, z0, x1, y1, z1 := it.item.BlastBox()
-	return box.Crosses(entity.NewAABB(x0, y0, z0, x1, y1, z1))
+	return it.w == w && !it.item.Dead && box.CrossesBounds(it.item.BlastBox())
 }
 
 // syncContainerViewers tells each viewer of the container at a position
@@ -666,9 +662,7 @@ func (s *Server) syncContainerViewers(w *world.World, x, y, z int32) {
 	})
 }
 
-// itemColumns records hopper positions reachable by items in the chunks already
-// queried during one world's block-entity pass. Removals leave harmless positives
-// for the exact box query, and arrivals add positions immediately. Guarded by itemsMu.
+// Guarded by itemsMu.
 type itemColumns struct {
 	w       *world.World
 	cols    map[int64]struct{}
