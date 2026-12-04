@@ -256,10 +256,9 @@ func buildFluidHoldFlags(tags *registry.BlockTagLookup) *[registry.StateCount]ui
 	for id := range t {
 		state := uint16(id)
 		b := registry.BlockOf(state)
-		plant := blocklogic.IsWaterPlant(b)
-		if plant && b != registry.BlockBubbleColumn || waterloggable[b] {
+		if blocklogic.IsLiquidBlockContainer(b) {
 			t[id] = holdsContainer | holdsAny
-			if plant {
+			if blocklogic.IsWaterPlant(b) {
 				t[id] |= holdsNoWater
 			}
 		} else if tags.InTag(b, tagWashedAwayByFluids) {
