@@ -39,7 +39,10 @@ func awaitSystemText(t *testing.T, c *servertest.Client, want protocol.Text) {
 func TestTheTestInstanceBlockScreenSetsAndSaves(t *testing.T) {
 	t.Parallel()
 	srv, c, dir := structureScene(t)
+	servertest.HoldTicks(t, srv)
 	servertest.Setblock(t, c, 10, 64, 10, "minecraft:test_instance_block")
+	// Flush the placement update before waiting for the Set update.
+	servertest.RunTicks(t, srv, 1)
 	c.Settle()
 
 	c.TestInstanceBlockAction(10, 64, 10, servertest.TestInstanceInit, myTest)
