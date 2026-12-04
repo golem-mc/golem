@@ -510,10 +510,10 @@ func (s *Server) hopperSuck(w *world.World, self blockEntitySlots, stamp world.C
 	if skipped || above != nil || cache.MouthBlocked {
 		return false, nil, false, nil, nil
 	}
-	if !s.itemsOverColumn(w, b) {
+	x0, y0, z0, x1, y1, z1 := b.HopperSuckBox()
+	if !s.itemsOverColumn(w, b, entity.NewAABB(x0, y0, z0, x1, y1, z1)) {
 		return false, nil, false, nil, nil
 	}
-	x0, y0, z0, x1, y1, z1 := b.HopperSuckBox()
 	var buf [64]*itemEntity
 	for _, it := range s.itemEntitiesIn(buf[:0], w, x0, y0, z0, x1, y1, z1) {
 		if it.item.Stack.Empty() {
@@ -600,6 +600,7 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 		return found
 	}
 	area := itemChunkArea(minX, minZ, maxX, maxZ)
+	box := entity.NewAABB(minX, minY, minZ, maxX, maxY, maxZ)
 	s.itemsMu.Lock()
 	defer s.itemsMu.Unlock()
 	var prevX int32
@@ -609,11 +610,7 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 		// vanilla: SectionPos.asLong packs unsigned Z above unsigned Y.
 		z := uint64(uint32(pos.Z)&0x3FFFFF) << 20
 		for it := range s.itemChunks.In(pos) {
-			if it.w != w || it.item.Dead {
-				continue
-			}
-			x0, y0, z0, x1, y1, z1 := it.item.BlastBox()
-			if x1 <= minX || x0 >= maxX || y1 <= minY || y0 >= maxY || z1 <= minZ || z0 >= maxZ {
+			if !it.liveIn(w, box) {
 				continue
 			}
 			// Swap-removal and refiling can disorder even a single chunk's cell.
@@ -635,6 +632,14 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 		})
 	}
 	return found
+}
+
+func (it *itemEntity) liveIn(w *world.World, box entity.AABB) bool {
+	if it.w != w || it.item.Dead {
+		return false
+	}
+	x0, y0, z0, x1, y1, z1 := it.item.BlastBox()
+	return box.Crosses(entity.NewAABB(x0, y0, z0, x1, y1, z1))
 }
 
 // sectionSortKey is an item's section coordinates in vanilla's visiting
@@ -730,9 +735,10 @@ func (s *Server) dropItemColumns() {
 	s.itemsMu.Unlock()
 }
 
-// itemsOverColumn reports whether an item may reach the hopper h. A chunk is
-// tested drop by drop on its first query of a pass and indexed on its second.
-func (s *Server) itemsOverColumn(w *world.World, h *world.BlockEntity) bool {
+// itemsOverColumn reports whether an item may reach the hopper h whose suction
+// box is box. A chunk is tested drop by drop on its first query of a pass and
+// indexed on its second.
+func (s *Server) itemsOverColumn(w *world.World, h *world.BlockEntity, box entity.AABB) bool {
 	if s.itemCount.Load() == 0 {
 		return false
 	}
@@ -745,21 +751,20 @@ func (s *Server) itemsOverColumn(w *world.World, h *world.BlockEntity) bool {
 	if idx == nil || idx.w != w {
 		return true
 	}
-	bx0, by0, bz0, bx1, by1, bz1 := h.HopperSuckBox()
+	bx0, _, bz0, bx1, _, bz1 := box.Corners()
 	hit := false
 	for pos := range itemChunkArea(bx0, bz0, bx1, bz1).each {
 		switch idx.scanned[pos] {
 		case 0:
 			idx.scanned[pos] = chunkQueried
+			if hit {
+				continue
+			}
 			for it := range s.itemChunks.In(pos) {
-				if hit {
+				if it.liveIn(w, box) {
+					hit = true
 					break
 				}
-				if it.w != w || it.item.Dead {
-					continue
-				}
-				x0, y0, z0, x1, y1, z1 := it.item.BlastBox()
-				hit = x1 > bx0 && x0 < bx1 && y1 > by0 && y0 < by1 && z1 > bz0 && z0 < bz1
 			}
 		case chunkQueried:
 			idx.scanned[pos] = chunkIndexed

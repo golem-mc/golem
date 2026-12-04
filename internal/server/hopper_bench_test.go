@@ -621,8 +621,8 @@ func BenchmarkCartRejectedPickup(b *testing.B) {
 	}
 }
 
-// BenchmarkHopperItemColumns measures rebuilding the per-pass item-column index
-// across 32 chunks containing 2,000 items at hopper height with one hopper per chunk.
+// BenchmarkHopperItemColumns measures one hopper query per chunk across 32 chunks
+// containing 2,000 items at hopper height.
 func BenchmarkHopperItemColumns(b *testing.B) {
 	const (
 		numChunks = 32
@@ -654,14 +654,14 @@ func BenchmarkHopperItemColumns(b *testing.B) {
 	// Warm the map storage once so the loop measures steady-state clear and refill.
 	s.indexItemColumns(w)
 	for _, h := range hoppers {
-		s.itemsOverColumn(w, h)
+		s.itemsOverColumn(w, h, hopperBox(h))
 	}
 
 	b.ReportAllocs()
 	for b.Loop() {
 		s.indexItemColumns(w)
 		for _, h := range hoppers {
-			s.itemsOverColumn(w, h)
+			s.itemsOverColumn(w, h, hopperBox(h))
 		}
 	}
 }
