@@ -483,8 +483,6 @@ func BenchmarkHopperCartCompetingContainers(b *testing.B) {
 	}
 }
 
-// BenchmarkHopperVehicleChoice measures entityContainerAt with N chest carts
-// overlapping the query box, with and without the cart column index.
 func BenchmarkHopperVehicleChoice(b *testing.B) {
 	for _, n := range []int{1, 2, 16, 64} {
 		for _, indexed := range []bool{false, true} {

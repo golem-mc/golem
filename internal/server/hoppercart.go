@@ -344,9 +344,6 @@ func (s *Server) dropCartColumns() {
 	s.minecartsMu.Unlock()
 }
 
-// entityContainerAt picks a random living container vehicle whose box meets the
-// unit box centred on (cx, cy, cz), never except; nil for none.
-// vanilla: HopperBlockEntity.getEntityContainer
 func (s *Server) entityContainerAt(w *world.World, cx, cy, cz float64, except *minecartEntity) containerTarget {
 	if w != nil && s.cartColsEmptyWorld.Load() == w {
 		return nil
@@ -404,15 +401,11 @@ func (s *Server) entityContainerAt(w *world.World, cx, cy, cz float64, except *m
 			boats.each(appendBoat)
 		} else if area, ok := smallChunkArea(&[6]float64{cx - 0.5, cy - 0.5, cz - 0.5, cx + 0.5, cy + 0.5, cz + 0.5}); ok {
 			bodiesInChunks(&s.minecartChunks, nil, &area, func(it *minecartEntity) bool {
-				if matchesCart(it) {
-					foundCarts = append(foundCarts, it)
-				}
+				appendCart(it)
 				return true
 			})
 			bodiesInChunks(&s.boatChunks, nil, &area, func(it *boatEntity) bool {
-				if matchesBoat(it) {
-					foundBoats = append(foundBoats, it)
-				}
+				appendBoat(it)
 				return true
 			})
 			// Chunk traversal order differs from list order, which the random draw indexes.
