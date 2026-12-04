@@ -1,6 +1,7 @@
 package mobs
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -125,6 +126,62 @@ func TestAGoatRamUsesAttackDamage(t *testing.T) {
 			}
 			if damage != tc.damage {
 				t.Errorf("the ram dealt %g damage, want %g", damage, tc.damage)
+			}
+		})
+	}
+}
+
+// vanilla: RamTarget.tick
+func TestAGoatRamUsesWeaponEnchantmentsAfterDamage(t *testing.T) {
+	t.Parallel()
+	for _, mode := range []string{"survival", "creative"} {
+		t.Run(mode, func(t *testing.T) {
+			srv, c := servertest.BreedingPlayer(t, mode, goatOp, "", 0, servertest.OpsListing(t, goatOp))
+			servertest.HoldTicks(t, srv)
+			srv.SetDifficulty(rules.DifficultyNormal)
+
+			// A creative observer leaves the pig as the only target.
+			var pig servertest.SpawnedMob
+			if mode == "creative" {
+				c.ChatCommand("summon minecraft:pig 0.5 64 0.5 {NoAI:1b}")
+				pig = c.ExpectMobSpawn(protocol.EntityTypePig)
+			}
+			c.ChatCommand(`summon minecraft:goat 7.5 64 0.5 {Brain:{memories:{"minecraft:long_jump_cooling_down":{value:100000}}},` +
+				`equipment:{mainhand:{id:"minecraft:wooden_sword",count:1,components:{"minecraft:enchantments":{"minecraft:sharpness":5,"minecraft:fire_aspect":1}}}}}`)
+			c.ExpectMobSpawn(protocol.EntityTypeGoat)
+			want, err := strconv.ParseFloat(attributeGet(c, "@e[type=minecraft:goat,limit=1]", "minecraft:attack_damage"), 32)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			before := float32(20)
+			if mode == "creative" {
+				before = pig.Health
+			}
+			var health float32
+			if !c.ReadTicks(srv, 400, func(id int32, data []byte) bool {
+				switch {
+				case mode == "survival" && id == protocol.IDPlaySetHealth:
+					health = servertest.ExpectHealthReport(c, data).Health
+				case mode == "creative" && id == protocol.IDPlayEntityMetadata && protocol.NewReader(data).ReadVarInt() == pig.EntityID:
+					c.ReadMobMetadataInto(&pig, data)
+					health = pig.Health
+				default:
+					return false
+				}
+				return health < before
+			}) {
+				t.Fatal("the goat did not hurt its target")
+			}
+			if damage := before - health; damage != float32(want) {
+				t.Errorf("the ram dealt %g damage, want the goat's attack damage of %g", damage, want)
+			}
+			fire := srv.PlayerFire(goatOp)
+			if mode == "creative" {
+				fire = srv.MobFireTicks(pig.EntityID)
+			}
+			if fire <= 0 {
+				t.Error("Fire Aspect did not ignite the target")
 			}
 		})
 	}
