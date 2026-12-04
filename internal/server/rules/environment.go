@@ -561,14 +561,25 @@ func CellRange(from, to float64) (int32, int32) {
 // body's.
 // vanilla: Entity.getOnPos, getOnPosLegacy
 func OnPos(w BlockAt, x, y, z, halfWidth float64) uint16 {
-	_, _, _, state := OnPosCell(w, x, y, z, halfWidth)
+	return OnPosFall(w, x, y, z, halfWidth, 0)
+}
+
+// OnPosFall is OnPos for a body that fell the given distance, which decides
+// whether powder snow holds it.
+func OnPosFall(w BlockAt, x, y, z, halfWidth, fall float64) uint16 {
+	_, _, _, state := onPosCell(w, x, y, z, halfWidth, fall)
 	return state
 }
 
 // OnPosCell is OnPos with the cell of the block it found; air gets the cell
 // under the centre.
 func OnPosCell(w BlockAt, x, y, z, halfWidth float64) (int32, int32, int32, uint16) {
-	return onPosCell(w, x, y, z, halfWidth)
+	return onPosCell(w, x, y, z, halfWidth, 0)
+}
+
+// OnPosCellFall is OnPosCell for a body that fell the given distance.
+func OnPosCellFall(w BlockAt, x, y, z, halfWidth, fall float64) (int32, int32, int32, uint16) {
+	return onPosCell(w, x, y, z, halfWidth, fall)
 }
 
 // onPosCell resolves the support once (supportCell) and reads the legacy
@@ -577,8 +588,8 @@ func OnPosCell(w BlockAt, x, y, z, halfWidth float64) (int32, int32, int32, uint
 // centre answers, and only a block with collision counts there: a flower
 // supports nothing.
 // vanilla: Entity.getOnPosLegacy
-func onPosCell(w BlockAt, x, y, z, halfWidth float64) (int32, int32, int32, uint16) {
-	sx, sy, sz, sstate, found := supportCell(w, x, y, z, halfWidth)
+func onPosCell(w BlockAt, x, y, z, halfWidth, fall float64) (int32, int32, int32, uint16) {
+	sx, sy, sz, sstate, found := supportCell(w, x, y, z, halfWidth, fall)
 	return onPosFrom(w, x, y, z, sx, sy, sz, sstate, found)
 }
 
@@ -620,31 +631,16 @@ func StandingBlock(w BlockAt, x, y, z, halfWidth float64) (bx, by, bz int32) {
 	return bx, by, bz
 }
 
+// StandingBlockFall is StandingBlock for a body that fell the given distance.
+func StandingBlockFall(w BlockAt, x, y, z, halfWidth, fall float64) (bx, by, bz int32) {
+	bx, by, bz, _, _ = supportCell(w, x, y, z, halfWidth, fall)
+	return bx, by, bz
+}
+
 // standingBlock is StandingBlock with the state it read at the answer.
 func standingBlock(w BlockAt, x, y, z, halfWidth float64) (bx, by, bz int32, state uint16) {
-	bx, by, bz, state, _ = supportCell(w, x, y, z, halfWidth)
+	bx, by, bz, state, _ = supportCell(w, x, y, z, halfWidth, 0)
 	return bx, by, bz, state
-}
-
-// LandingOnPos is OnPos for a body that has just landed from a fall: past 2.5
-// blocks the body stands on powder snow's 0.9-high falling shape, so the
-// centre cell's powder snow is the support the plain search misses.
-// vanilla: PowderSnowBlock.getCollisionShape, Entity.setOnGroundWithMovement
-func LandingOnPos(w BlockAt, x, y, z, halfWidth, fall float64) uint16 {
-	if _, _, _, state, ok := PowderLanding(w, x, y, z, fall); ok {
-		return state
-	}
-	return OnPos(w, x, y, z, halfWidth)
-}
-
-// PowderLanding finds the powder snow cell a body of the given fall rests on.
-func PowderLanding(w BlockAt, x, y, z, fall float64) (bx, by, bz int32, state uint16, ok bool) {
-	if fall <= 2.5 {
-		return 0, 0, 0, 0, false
-	}
-	bx, by, bz = int32(math.Floor(x)), int32(math.Floor(y-supportSlab)), int32(math.Floor(z))
-	state = w.BlockAt(bx, by, bz)
-	return bx, by, bz, state, registry.BlockOf(state) == registry.BlockPowderSnow && y <= float64(by)+float64(float32(0.9))+supportSlab
 }
 
 // supportCell finds the supporting block: among the cells of the feet row
@@ -655,14 +651,14 @@ func PowderLanding(w BlockAt, x, y, z, fall float64) (bx, by, bz int32, state ui
 // candidate there is, so it answers alone on contact. Without a support it
 // answers the cell under the centre and its state, found false.
 // vanilla: Entity.setOnGroundWithMovement, CollisionGetter.findSupportingBlock
-func supportCell(w BlockAt, x, y, z, halfWidth float64) (bx, by, bz int32, state uint16, found bool) {
+func supportCell(w BlockAt, x, y, z, halfWidth, fall float64) (bx, by, bz int32, state uint16, found bool) {
 	cx, cz := int32(math.Floor(x)), int32(math.Floor(z))
 	cy := int32(math.Floor(y - supportSlab))
 	centre := w.BlockAt(cx, cy, cz)
-	if world.StateCollides(centre, cx, cy, cz, x-halfWidth, y-supportSlab, z-halfWidth, x+halfWidth, y, z+halfWidth) {
+	if supportCollides(centre, cx, cy, cz, x-halfWidth, y-supportSlab, z-halfWidth, x+halfWidth, y, z+halfWidth, fall) {
 		return cx, cy, cz, centre, true
 	}
-	if bx, by, bz, state, found = searchSupport(w, x, y, z, x, z, halfWidth, true); found {
+	if bx, by, bz, state, found = searchSupport(w, x, y, z, x, z, halfWidth, fall, true); found {
 		return bx, by, bz, state, true
 	}
 	return cx, cy, cz, centre, false
@@ -670,11 +666,23 @@ func supportCell(w BlockAt, x, y, z, halfWidth float64) (bx, by, bz int32, state
 
 const supportSlab = 1e-6
 
+var powderFallTop = float64(float32(0.9))
+
+// supportCollides is world.StateCollides, with powder snow holding a body
+// that fell past 2.5 blocks on its 0.9-high shape.
+// vanilla: PowderSnowBlock.getCollisionShape
+func supportCollides(state uint16, x, y, z int32, minX, minY, minZ, maxX, maxY, maxZ, fall float64) bool {
+	if fall > 2.5 && registry.BlockOf(state) == registry.BlockPowderSnow {
+		return float64(y)+powderFallTop > minY
+	}
+	return world.StateCollides(state, x, y, z, minX, minY, minZ, maxX, maxY, maxZ)
+}
+
 // searchSupport is the nearest-support search over the feet slab of a box
 // centred on (boxX, boxZ), distances taken to (x, y, z). skipCentre leaves
 // out the centre column's feet-row cell, which the caller has read.
 // vanilla: CollisionGetter.findSupportingBlock
-func searchSupport(w BlockAt, x, y, z, boxX, boxZ, halfWidth float64, skipCentre bool) (bx, by, bz int32, state uint16, found bool) {
+func searchSupport(w BlockAt, x, y, z, boxX, boxZ, halfWidth, fall float64, skipCentre bool) (bx, by, bz int32, state uint16, found bool) {
 	cy := int32(math.Floor(y - supportSlab))
 	loX, loY, loZ, hiX, hiZ := boxX-halfWidth, y-supportSlab, boxZ-halfWidth, boxX+halfWidth, boxZ+halfWidth
 	minX, maxX := CellRange(loX, hiX)
@@ -689,7 +697,7 @@ func searchSupport(w BlockAt, x, y, z, boxX, boxZ, halfWidth float64, skipCentre
 					continue
 				}
 				s := w.BlockAt(xx, row, zz)
-				if !world.StateCollides(s, xx, row, zz, loX, loY, loZ, hiX, y, hiZ) {
+				if !supportCollides(s, xx, row, zz, loX, loY, loZ, hiX, y, hiZ, fall) {
 					continue
 				}
 				dx, dz := float64(xx)+0.5-x, float64(zz)+0.5-z
@@ -709,14 +717,14 @@ func searchSupport(w BlockAt, x, y, z, boxX, boxZ, halfWidth float64, skipCentre
 // cleared an edge still rests on that block. unsupported is the new noBlocks:
 // whether no support was found at all.
 // vanilla: Entity.checkSupportingBlock
-func OnPosCellMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool) (sx, sy, sz int32, state uint16, unsupported bool) {
-	cx, cy, cz, cstate, found := supportCell(w, x, y, z, halfWidth)
+func OnPosCellMoved(w BlockAt, x, y, z, halfWidth, dx, dz, fall float64, noBlocks bool) (sx, sy, sz int32, state uint16, unsupported bool) {
+	cx, cy, cz, cstate, found := supportCell(w, x, y, z, halfWidth, fall)
 	if found {
 		sx, sy, sz, state = onPosFrom(w, x, y, z, cx, cy, cz, cstate, true)
 		return sx, sy, sz, state, false
 	}
 	if !noBlocks && (dx != 0 || dz != 0) {
-		if bx, by, bz, st, ok := searchSupport(w, x, y, z, x-dx, z-dz, halfWidth, false); ok {
+		if bx, by, bz, st, ok := searchSupport(w, x, y, z, x-dx, z-dz, halfWidth, fall, false); ok {
 			if isPostBlock(st) {
 				return bx, by, bz, st, false
 			}

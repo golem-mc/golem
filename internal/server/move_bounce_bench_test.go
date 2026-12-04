@@ -31,6 +31,8 @@ func benchmarkOwnMovement(b *testing.B, buffed bool) {
 		{"bounce", "minecraft:slime_block", []player.Position{
 			{X: 0.5, Y: 65.5, Z: 0.5}, {X: 0.5, Y: 64.890, Z: 0.5}, {X: 0.5, Y: 64, Z: 0.5, OnGround: true},
 			{X: 0.5, Y: 65.091, Z: 0.5}, {X: 0.5, Y: 65.4, Z: 0.5}}},
+		{"land", "minecraft:stone", []player.Position{
+			{X: 0.5, Y: 70, Z: 0.5}, {X: 0.5, Y: 67, Z: 0.5}, {X: 0.5, Y: 64, Z: 0.5, OnGround: true}}},
 	}
 	for _, tc := range cases {
 		b.Run(tc.name, func(b *testing.B) {
@@ -38,6 +40,7 @@ func benchmarkOwnMovement(b *testing.B, buffed bool) {
 			c := clients[0]
 			c.player.UpdateBody(func(v *player.Vitals, effects *effect.Set, a *player.Attributes) {
 				v.GameMode = protocol.GameModeSurvival
+				a.SetBase(registry.AttributeFallDamageMultiplier, 0)
 				if buffed {
 					for _, id := range [...]int32{
 						registry.MobEffectSpeed, registry.MobEffectHaste,

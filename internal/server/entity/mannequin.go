@@ -270,7 +270,6 @@ type MannequinStep struct {
 	Remove     bool
 	Damage     float64
 	DamageType registry.DamageType
-	// PowderFall is the fall that landed in powder snow, for its sound.
 	PowderFall float64
 }
 
@@ -328,7 +327,7 @@ func (m *Mannequin) step(w World, riding bool) (out MannequinStep) {
 		m.FallDistance, landed = 0, 0
 	}
 	if landed > 0 && out.Damage == 0 {
-		block := rules.FallOn(rules.LandingOnPos(w, m.X, m.Y, m.Z, width/2, landed))
+		block := rules.FallOn(rules.OnPosFall(w, m.X, m.Y, m.Z, width/2, landed))
 		out.Damage = rules.FallDamage(landed*block.Scale+block.Offset, m.Attributes.Value(registry.AttributeSafeFallDistance), block.Modifier)
 		out.DamageType = block.DamageType
 		if block.Powder {

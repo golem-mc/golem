@@ -294,46 +294,45 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 		events = m.locatedLanding(events, landed)
 		m.LandedFall = landed
 		m.FallDistance = 0
+		var ground uint16
+		var ox, oz int32
+		if landed > 0 {
+			ox, _, oz, ground = rules.OnPosCellFall(w, m.X, m.Y, m.Z, m.BbWidth()/2, landed)
+		}
 		// vanilla: HoneyBlock.fallOn, before the fall's blow
-		if landed > 0 && rules.IsHoneyBlock(rules.OnPos(w, m.X, m.Y, m.Z, m.BbWidth()/2)) {
+		if landed > 0 && rules.IsHoneyBlock(ground) {
 			events = append(events,
 				MobEvent{Mob: m, Kind: MobSounded, SoundID: honeySlideSound, Volume: 1, Pitch: 1},
 				MobEvent{Mob: m, Kind: MobStatus, Status: protocol.EntityEventHoneySlide})
 		}
 		if !wasOnGround {
-			if m.Type == TypeBreeze && landed > 3 {
+			block := rules.FallOn(ground)
+			if m.Type == TypeBreeze && landed > 3 && !block.Powder {
 				events = append(events, MobEvent{Mob: m, Kind: MobSounded, SoundID: registry.SoundEntityBreezeLand, Volume: 1, Pitch: 1})
 			}
 			if safe, _ := m.fallParams(); landed > 0 {
-				if count := rules.LandingParticleCount(landed, safe); count > 0 {
-					ox, _, oz, state := rules.OnPosCell(w, m.X, m.Y, m.Z, m.BbWidth()/2)
-					if registry.BlockOf(state) != registry.BlockAir {
-						x, z := rules.LandingParticleXZ(m.X, m.Z, ox, oz)
-						events = append(events, MobEvent{Mob: m, Kind: MobLandingDust, BlockState: state, Count: count, X: x, Y: m.Y, Z: z})
-					}
+				if count := rules.LandingParticleCount(landed, safe); count > 0 && registry.BlockOf(ground) != registry.BlockAir {
+					x, z := rules.LandingParticleXZ(m.X, m.Z, ox, oz)
+					events = append(events, MobEvent{Mob: m, Kind: MobLandingDust, BlockState: ground, Count: count, X: x, Y: m.Y, Z: z})
 				}
 			}
-			d, hurt, soft, effect := m.fallBlow(w, landed)
-			if effect.Powder {
-				kind := rules.FallGeneric
-				if Enemy(m.Type) {
-					kind = rules.FallHostile
-				}
-				if sound, ok := rules.PowderFallSound(landed, kind); ok {
+			if block.Powder {
+				if sound, ok := rules.PowderFallSound(landed, FallKindOf(m.Type)); ok {
 					events = append(events, MobEvent{Mob: m, Kind: MobSounded, SoundID: sound, Volume: 1, Pitch: 1})
 				}
-			}
-			// vanilla: Creeper.causeFallDamage
-			if m.Type == TypeCreeper && landed > 0 {
-				m.swell = min(m.swell+int(landed*1.5), m.MaxSwell-5)
-			}
-			damageType := effect.DamageType
-			// A horse's land sound plays for any fall over a block.
-			if hurt || (IsEquine(m.Type) && landed > 1) {
-				events = append(events, MobEvent{
-					Mob: m, Kind: MobLanded, Softened: soft,
-					Damage: d, DamageType: damageType, Fall: landed,
-				})
+			} else {
+				d, hurt, soft := m.fallBlow(landed, block)
+				// vanilla: Creeper.causeFallDamage
+				if m.Type == TypeCreeper && landed > 0 {
+					m.swell = min(m.swell+int(landed*1.5), m.MaxSwell-5)
+				}
+				// A horse's land sound plays for any fall over a block.
+				if hurt || (IsEquine(m.Type) && landed > 1) {
+					events = append(events, MobEvent{
+						Mob: m, Kind: MobLanded, Softened: soft,
+						Damage: d, DamageType: block.DamageType, Fall: landed,
+					})
+				}
 			}
 		}
 	}
@@ -1241,16 +1240,11 @@ func (m *Mob) fallParams() (safe, multiplier float64) {
 	return safe + rules.SafeFallDistance(m.effects.All()) - 3, multiplier
 }
 
-// fallBlow hurts the body for a landing, reporting the damage, whether it
-// landed whole or softened, and the block's damage type.
-// vanilla: LivingEntity.causeFallDamage, Block.fallOn
-func (m *Mob) fallBlow(w World, landed float64) (damage float64, hurt, soft bool, effect rules.FallEffect) {
-	block := rules.FallOn(rules.LandingOnPos(w, m.X, m.Y, m.Z, m.BbWidth()/2, landed))
+func (m *Mob) fallBlow(landed float64, block rules.FallEffect) (damage float64, hurt, soft bool) {
 	if m.fallDamageImmune() {
-		return 0, false, false, block
+		return 0, false, false
 	}
-	d, hurt, soft := m.fallHurt(landed, block)
-	return d, hurt, soft, block
+	return m.fallHurt(landed, block)
 }
 
 // fallHurt applies a landing of the given distance under a block's effect.

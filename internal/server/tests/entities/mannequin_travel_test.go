@@ -37,6 +37,29 @@ func TestAMannequinFallsAndTellsItsWatcher(t *testing.T) {
 	checkMannequinLanding(t, c, srv, id)
 }
 
+func TestAMannequinLandingInPowderSnowIsHeardAndUnhurt(t *testing.T) {
+	t.Parallel()
+	srv, c := joinMannequinOp(t, "PowderFall")
+	srv.RunRconLine("setblock 3 64 3 powder_snow")
+	c.ChatCommand("summon mannequin 3.5 70 3.5")
+	id := awaitMannequin(t, c, srv).id
+	var damaged, fallSound bool
+	c.ReadTicks(srv, 40, func(packet int32, data []byte) bool {
+		if packet == protocol.IDPlayDamageEvent && protocol.NewReader(data).ReadVarInt() == id {
+			damaged = true
+		}
+		if packet == protocol.IDPlaySoundEffect {
+			sound, _, _, _, _, _, _ := servertest.ReadAmbient(t, data)
+			fallSound = fallSound || sound == "minecraft:entity.generic.small_fall"
+		}
+		return fallSound
+	})
+	tag := mannequinTravelData(t, c, srv)
+	if health, _ := nbt.FloatField(tag, "Health"); damaged || health != 20 || !fallSound {
+		t.Errorf("health = %v, damage event = %v, fall sound = %v; want 20, none, heard", health, damaged, fallSound)
+	}
+}
+
 func checkMannequinLanding(t *testing.T, c *servertest.Client, srv *server.Server, id int32) {
 	t.Helper()
 	var moved, damaged, fallSound bool

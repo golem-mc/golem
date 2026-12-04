@@ -462,14 +462,16 @@ func (s *Server) tickMinecarts() {
 		}
 		it.cart.LandedFall = 0
 		if landed > 0 && !it.cart.Dead {
-			bodyLandings = append(bodyLandings, bodyLanding{w: it.w, x: it.cart.X, y: it.cart.Y, z: it.cart.Z, halfWidth: entity.MinecartHalfWidth})
+			bodyLandings = append(bodyLandings, bodyLanding{w: it.w, x: it.cart.X, y: it.cart.Y, z: it.cart.Z, halfWidth: entity.MinecartHalfWidth, fall: landed})
 		}
 		if landed > 0 && !it.cart.Dead && (len(it.passengers) > 0 || len(it.mobs) > 0) {
-			falls = append(falls, cartFall{
-				w: it.w, landed: landed,
-				effect: rules.FallOn(rules.OnPos(it.w, it.cart.X, it.cart.Y, it.cart.Z, 0.49)),
-				riders: slices.Clone(it.passengers), mobs: slices.Clone(it.mobs),
-			})
+			// vanilla: PowderSnowBlock.fallOn never reaches causeFallDamage
+			if effect := rules.FallOn(rules.OnPosFall(it.w, it.cart.X, it.cart.Y, it.cart.Z, 0.49, landed)); !effect.Powder {
+				falls = append(falls, cartFall{
+					w: it.w, landed: landed, effect: effect,
+					riders: slices.Clone(it.passengers), mobs: slices.Clone(it.mobs),
+				})
+			}
 		}
 		if it.spawner != nil && !it.cart.Dead {
 			spawners = append(spawners, it)

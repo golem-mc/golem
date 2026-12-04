@@ -114,7 +114,8 @@ func (m *Mob) squidTravel(t *tickView) []MobEvent {
 	if wasOnGround || landed <= 0 {
 		return nil
 	}
-	if damage, hurt, soft, effect := m.fallBlow(t.w, landed); hurt {
+	effect := rules.FallOn(rules.OnPosFall(t.w, m.X, m.Y, m.Z, m.BbWidth()/2, landed))
+	if damage, hurt, soft := m.fallBlow(landed, effect); hurt {
 		return []MobEvent{{
 			Mob: m, Kind: MobLanded, Softened: soft,
 			Damage: damage, DamageType: effect.DamageType,

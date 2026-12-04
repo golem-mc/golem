@@ -676,11 +676,7 @@ func (t *mobDimTick) landed(fx *mobEffects, ev entity.MobEvent) {
 	// beneath, both ungated. A killing fall's hurt sound goes beside MobDied's
 	// death sound; the damage event and hurt sound go only with a whole fall,
 	// a softened one told by health alone, like MobBurned.
-	kind := rules.FallGeneric
-	if entity.Enemy(ev.Mob.Type) {
-		kind = rules.FallHostile
-	}
-	fx.voiceID(w, ev.Mob, rules.FallSound(ev.Damage, kind), 1.0, 1.0)
+	fx.voiceID(w, ev.Mob, rules.FallSound(ev.Damage, entity.FallKindOf(ev.Mob.Type)), 1.0, 1.0)
 	if fall, volume, pitch, ok := blockFallSound(w, ev.Mob.X, ev.Mob.Y, ev.Mob.Z); ok {
 		fx.voiceID(w, ev.Mob, fall, volume, pitch)
 	}

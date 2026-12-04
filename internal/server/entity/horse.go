@@ -1046,7 +1046,8 @@ func (m *Mob) RideLanding(w World, fromX, fromY, fromZ float64, onGround bool) (
 	}
 	landed = m.FallDistance
 	m.FallDistance = 0
-	damage, hurt, soft, effect = m.fallBlow(w, landed)
+	effect = rules.FallOn(rules.OnPosFall(w, m.X, m.Y, m.Z, m.BbWidth()/2, landed))
+	damage, hurt, soft = m.fallBlow(landed, effect)
 	m.climbedFrom = ""
 	return landed, damage, hurt, soft, effect
 }

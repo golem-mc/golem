@@ -197,7 +197,7 @@ func (s *Server) tickMannequins() {
 		if !riding {
 			pushes.worlds[ent.w].push(ent, teams)
 		}
-		if step.Remove || step.Damage > 0 {
+		if step.Remove || step.Damage > 0 || step.PowderFall > 0 {
 			effects = append(effects, mannequinTickEffect{ent: ent, step: step, pos: player.Position{X: ent.mannequin.X, Y: ent.mannequin.Y, Z: ent.mannequin.Z}})
 		}
 	}
