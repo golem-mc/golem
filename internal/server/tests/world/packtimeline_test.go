@@ -3,6 +3,7 @@ package world
 import (
 	"testing"
 
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
@@ -15,6 +16,9 @@ func TestPackDimensionTypesEvaluateTimelines(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil); registry.ApplyPackTags(nil) })
 	cfg := servertest.BlockTestConfig()
 	cfg.LevelName = t.TempDir()
+	cfg.LevelSeed = "0"
+	cfg.ViewDistance = config.MinDistance
+	cfg.SimulationDistance = config.MinDistance
 	files := map[string]string{
 		"data/pk/tags/timeline/day.json": `{"values":["minecraft:day"]}`,
 		"data/pk/timeline/shift.json": `{"clock":"minecraft:overworld","period_ticks":24000,"tracks":{
@@ -33,11 +37,11 @@ func TestPackDimensionTypesEvaluateTimelines(t *testing.T) {
 	srv.SetPaused(true)
 	for _, name := range []string{"day", "still", "shift"} {
 		dim := "pk:" + name
+		// Holding the chunk loads it on this goroutine's terms, not the
+		// sender's backlog, which the dimension switch does not reset.
+		t.Cleanup(srv.HoldChunkInDimension(dim, 6, 6))
 		c.ChatCommand("execute in " + dim + " run tp @s 0 64 0")
 		c.ExpectWithinTicks(srv, 200, protocol.IDPlayRespawn)
-		// The chunk loads on workers beside the held loop, so wait on the
-		// senders, not on ticks.
-		servertest.AwaitChunksSettled(t, srv)
 		servertest.UntilTicks(t, srv, 200, "the destination chunk in "+dim, func() bool {
 			return srv.ChunkLoadedInDimension(dim, 6, 6)
 		})
@@ -53,6 +57,7 @@ func TestPackDimensionTypesEvaluateTimelines(t *testing.T) {
 		}{{6000, 15, 0, true, false}, {0, 7, 0, true, false}, {18000, 0, 15, false, true}} {
 			srv.SetDayTime(tc.time)
 			mob := srv.SpawnMobInDimension("minecraft:zombie", dim, 3.5, 64, 3.5)
+			srv.SetMobNoAI(mob)
 			burnt := false
 			sawFire := func(id int32, data []byte) bool {
 				if id == protocol.IDPlayEntityMetadata && protocol.NewReader(data).ReadVarInt() == mob {
@@ -61,23 +66,15 @@ func TestPackDimensionTypesEvaluateTimelines(t *testing.T) {
 				}
 				return false
 			}
-			// Hold the clock while the detector's twenty-tick cadence runs.
-			// Read the fire flag sent to the watcher.
-			c.ReadTicks(srv, 120, sawFire)
+			// One detector period; the zombie's ignition roll is seeded, so
+			// a burn shows within it.
+			c.ReadTicks(srv, 20, sawFire)
 			power, burn := 15, false
 			if name == "day" {
 				power, burn = tc.dayPower, tc.dayBurn
 			}
 			if name == "shift" {
 				power, burn = tc.shiftPower, tc.shiftBurn
-			}
-			if burn && !burnt {
-				// Sunlight ignites by chance (about 4% a tick), so a fixed window
-				// misses now and then; keep reading until it does.
-				c.ReadTicks(srv, 1000, func(id int32, data []byte) bool {
-					sawFire(id, data)
-					return burnt
-				})
 			}
 			if got := registry.StatePower(srv.BlockInDimension(dim, 6, 64, 6)); got != power {
 				t.Errorf("%s time %d: power = %d, want %d", dim, tc.time, got, power)
