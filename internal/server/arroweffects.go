@@ -431,7 +431,6 @@ func (s *Server) arrowPlayerOutcome(hit arrowPlayerHit) arrowOutcome {
 	return arrowRefused
 }
 
-// bounceRefused bounces the refused shafts under the arrow lock: the hurts ran without it.
 func (fx *arrowEffects) bounceRefused(s *Server) {
 	s.arrowsMu.Lock()
 	for _, it := range fx.refused {

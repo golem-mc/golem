@@ -38,16 +38,7 @@ type dispenseAct struct {
 	pushed containerTarget
 }
 
-// runDispense is one dispense visit; a container without a block entity
-// dispenses nothing.
-//
-// The dispenser's lock never reaches the engine: decide under it, act
-// without it, commit under it again. A pour's block change and bone meal's
-// growth wait for the engine's lock, and a comparator reading this
-// dispenser holds the engine's lock while waiting for the dispenser's, so
-// carrying one into the other would deadlock. Leftovers and viewer syncs
-// also wait for the lock to drop (a sync retakes it); what no slot takes is
-// dropped.
+// Never hold the dispenser lock into the engine: a comparator holds the engine lock while waiting for it.
 func (s *Server) runDispense(w *world.World, d world.Dispense) {
 	block := registry.BlockOf(w.BlockAt(d.X, d.Y, d.Z))
 	if block == registry.BlockCrafter {

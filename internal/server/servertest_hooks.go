@@ -53,7 +53,7 @@ type netherFixture struct {
 	structures bool
 }
 
-var netherFixtures sync.Map // netherFixture -> func() *world.GenerationFixture
+var netherFixtures sync.Map
 
 func NewSeededSharingNether(cfg *config.Config, seed, netherSeed int64, plugins ...plugin.Registration) (*Server, error) {
 	return newServerWith(cfg, seed, func(_ int64, structures bool) (int64, *world.GenerationFixture) {
@@ -237,7 +237,7 @@ func (s *Server) ScanOverworldSurfaces(x0, z0, x1, z1, top int32, visit func(x, 
 			for z := range int32(16) {
 				wz := cz*16 + z
 				if wz < z0 || wz > z1 {
-					continue // outside the square: another test's column
+					continue
 				}
 				for x := range int32(16) {
 					wx := cx*16 + x
@@ -246,7 +246,7 @@ func (s *Server) ScanOverworldSurfaces(x0, z0, x1, z1, top int32, visit func(x, 
 					}
 					for y := top; y > 0; y-- {
 						if state := c.BlockAt(x, y, z); state != 0 && !visit(wx, y, wz, state) {
-							break // the column's surface, named
+							break
 						}
 					}
 				}
@@ -3354,9 +3354,9 @@ func (s *Server) ThrowPotion(kind entity.ThrownKind, potion int32, x, y, z float
 	var value protocol.Buffer
 	value.PutBool(true)
 	value.PutVarInt(potion)
-	value.PutBool(false) // no custom colour
-	value.PutVarInt(0)   // no custom effects
-	value.PutBool(false) // no custom name
+	value.PutBool(false)
+	value.PutVarInt(0)
+	value.PutBool(false)
 	return s.spawnThrown(kind, s.allDims()[0].w, x, y, z, yaw, pitch, 0, 0, 0, ownerID, uuid.Nil, seed,
 		protocol.ItemStack{ItemID: id, Count: 1, Raw: []protocol.RawComponent{
 			{Type: protocol.DataComponentPotionContents, Data: value.Bytes()},
@@ -3790,9 +3790,9 @@ type TestArrow struct {
 	VX, VY, VZ  float64
 	Burning     bool
 	Weapon      protocol.ItemStack
-	Pickup      string // "allowed", "creative" or "disallowed"
+	Pickup      string
 	PickupStack protocol.ItemStack
-	PostHit     []string // names of the effects a landed hit leaves in the body
+	PostHit     []string
 	CrossbowHit bool
 	PierceLevel int32
 	Foil        bool
@@ -4384,7 +4384,7 @@ func (s *Server) TameMobFor(id int32, name string) bool {
 		if mob.ID == id {
 			mob.SetMetadataTamableTame(true)
 			mob.SetMetadataTamableOwner(c.player.UUID)
-			mob.MaxHealth = 40 // vanilla: Wolf.applyTamingSideEffects
+			mob.MaxHealth = 40
 			return true
 		}
 	}
@@ -5231,78 +5231,6 @@ func (s *Server) FixtureIDForTest(kind string) int32 {
 		}
 	}
 	return 0
-}
-
-func (s *Server) bodyFallForTest(kind string, id int32, set *float64) (float64, bool) {
-	switch kind {
-	case "boat":
-		s.boatsMu.Lock()
-		defer s.boatsMu.Unlock()
-		for _, it := range s.boats {
-			if it.boat.ID == id {
-				if set != nil {
-					it.boat.SetFallDistance(*set)
-				}
-				return it.boat.FallDistance(), true
-			}
-		}
-	case "minecart":
-		s.minecartsMu.Lock()
-		defer s.minecartsMu.Unlock()
-		for _, it := range s.minecarts {
-			if it.cart.ID == id {
-				if set != nil {
-					it.cart.SetFallDistance(*set)
-				}
-				return it.cart.FallDistance(), true
-			}
-		}
-	case "orb":
-		s.orbsMu.Lock()
-		defer s.orbsMu.Unlock()
-		for _, it := range s.orbs {
-			if it.orb.ID == id {
-				if set != nil {
-					it.orb.SetFallDistance(*set)
-				}
-				return it.orb.FallDistance(), true
-			}
-		}
-	case "tnt":
-		s.tntMu.Lock()
-		defer s.tntMu.Unlock()
-		for _, it := range s.tnts {
-			if it.tnt.ID == id {
-				if set != nil {
-					it.tnt.SetFallDistance(*set)
-				}
-				return it.tnt.FallDistance(), true
-			}
-		}
-	case "falling_block":
-		s.fallingMu.Lock()
-		defer s.fallingMu.Unlock()
-		for _, it := range s.fallings {
-			if it.fb.ID == id {
-				if set != nil {
-					it.fb.FallDistance = *set
-				}
-				return it.fb.FallDistance, true
-			}
-		}
-	case "armor_stand":
-		s.armorStandsMu.Lock()
-		defer s.armorStandsMu.Unlock()
-		for _, it := range s.armorStands {
-			if it.stand.ID == id {
-				if set != nil {
-					it.stand.FallDistance = *set
-				}
-				return it.stand.FallDistance, true
-			}
-		}
-	}
-	return 0, false
 }
 
 func (s *Server) PutBlockEntityStack(kind world.BlockEntityKind, x, y, z int32, slot int, stack protocol.ItemStack) bool {

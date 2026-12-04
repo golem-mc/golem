@@ -1618,7 +1618,6 @@ func (c *client) tellObserversTeleportedLocked() {
 	}
 }
 
-// recordMovement is sendMovement for a step a client reported.
 func (c *client) recordMovement(pos player.Position) {
 	c.player.SetPosition(pos)
 	c.trackMu.Lock()

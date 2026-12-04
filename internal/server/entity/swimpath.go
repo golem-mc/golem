@@ -395,11 +395,6 @@ func (m *Mob) createSwimPath(w World, x, y, z float64, reach int32) (path []Wayp
 	return m.tickPaths.findSwimPath(w, ew, eh, o.swimStart(), end, reach, rng, int(math.Floor(rng*swimVisitedPerRange)), o.Type == TypeDolphin), end, true
 }
 
-// SwimTo is swimTo for a caller outside the package.
-func (m *Mob) SwimTo(w World, x, y, z, speedFactor float64) bool {
-	return m.swimTo(w, x, y, z, speedFactor)
-}
-
 // swimTo is PathNavigation.moveTo(x, y, z, speed) with reach 1: a path to
 // the same block stands, otherwise a new one replaces it. It reports whether
 // a path remains.

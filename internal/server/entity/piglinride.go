@@ -145,9 +145,3 @@ func (g *rideGoal) Tick(t *tickView) {
 	}
 	m.seekTo(t.w, veh.X, veh.Y, veh.Z, piglinMountSpeed, 0)
 }
-
-// SetRideTarget gives a baby piglin the baby hoglin id as its RIDE_TARGET for
-// the longest a roll lasts, for a test that does not wait out the ticker.
-func (m *Mob) SetRideTarget(id int32) {
-	m.barter.ride, m.barter.rideLeft = id, piglinRideMax
-}
