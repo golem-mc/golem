@@ -24,12 +24,6 @@ type entityLook struct {
 	yaw, pitch float32
 }
 
-// dataOnly is the look reduced to what a kind with no presentation flags
-// keeps: custom data, air and fall distance.
-func (l entityLook) dataOnly() entityLook {
-	return entityLook{customData: l.customData, airOffset: l.airOffset, fallDistance: l.fallDistance}
-}
-
 // air is the saved Air tag.
 func (l entityLook) air() int16 { return defaultAirSupply + l.airOffset }
 
@@ -98,8 +92,13 @@ func (l entityLook) put(tag nbt.CompoundTag) {
 // on-fire bit set where fire burns or the look draws flames.
 // vanilla: Entity.setGlowingTag, Entity.setSharedFlagOnFire
 func (l entityLook) flags(fire bool) uint8 {
+	return l.flagsWithFire(fire || l.visualFire)
+}
+
+// flagsWithFire uses the on-fire bit already computed by the body's tick.
+func (l entityLook) flagsWithFire(fire bool) uint8 {
 	var f uint8
-	if fire || l.visualFire {
+	if fire {
 		f |= protocol.EntityFlagOnFire
 	}
 	if l.glowing {
@@ -110,9 +109,10 @@ func (l entityLook) flags(fire bool) uint8 {
 
 // glowFlags is flags for a kind whose tick skips Entity.baseTick, so never
 // sets the on-fire bit: the glowing bit alone.
-// vanilla: PrimedTnt.tick, FallingBlockEntity.tick, AbstractMinecart.tick
+// vanilla: PrimedTnt.tick, FallingBlockEntity.tick, AbstractMinecart.tick,
+// EndCrystal.tick, BlockAttachedEntity.tick
 func (l entityLook) glowFlags() uint8 {
-	return entityLook{glowing: l.glowing}.flags(false)
+	return l.flagsWithFire(false)
 }
 
 // putSilent writes a change to Entity.DATA_SILENT, including a reset to false.

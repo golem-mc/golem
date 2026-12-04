@@ -576,7 +576,6 @@ func (s *Server) thrownOfFields(w *world.World, kind entity.ThrownKind, stackOf 
 	thrown := entity.NewThrown(eid, kind, x, y, z, vx, vy, vz, ownerID, s.entitySeed(eid))
 	thrown.Yaw, thrown.Pitch = entityRotationOfTag(tagged)
 	thrown.NoGravity = nbt.BoolField(tagged, "NoGravity")
-	thrown.Silent = nbt.BoolField(tagged, "Silent")
 	thrown.RestoreLeftOwner(nbt.BoolField(tagged, "LeftOwner"))
 	thrown.FireTicks = fireOfTag(tagged)
 	thrown.TicksFrozen = ticksFrozenOfTag(tagged)
@@ -593,7 +592,8 @@ func (s *Server) thrownOfFields(w *world.World, kind entity.ThrownKind, stackOf 
 	it.uuid = identity
 	it.tags.Reset(tagsOfTag(tagged))
 	it.custom = customNameOfTag(tagged)
-	it.look = entityLookOf(tagged).dataOnly()
+	it.look = entityLookOf(tagged)
+	thrown.Silent, it.look.silent = it.look.silent, false
 	return it, nil
 }
 
@@ -1039,9 +1039,13 @@ func thrownSpawnPayload(it *thrownEntity) []byte {
 func thrownMetadataPayload(it *thrownEntity, full bool) []byte {
 	var b protocol.Buffer
 	b.PutVarInt(it.throwable.ID)
-	if flags := it.look.flags(it.throwable.FireFlag); full || flags != 0 {
+	if flags := it.look.flagsWithFire(it.toldFire); full || flags != 0 {
 		b.PutMetadata(protocol.MetadataIndexEntityFlags, protocol.MetadataByte)
 		b.PutU8(flags)
+	}
+	if full || it.throwable.Silent {
+		b.PutMetadata(protocol.MetadataIndexSilent, protocol.MetadataBoolean)
+		b.PutBool(it.throwable.Silent)
 	}
 	if full || it.throwable.NoGravity {
 		b.PutMetadata(protocol.MetadataIndexNoGravity, protocol.MetadataBoolean)
@@ -1081,7 +1085,7 @@ func thrownFlagsPayload(it *thrownEntity) []byte {
 	var b protocol.Buffer
 	b.PutVarInt(it.throwable.ID)
 	b.PutMetadata(protocol.MetadataIndexEntityFlags, protocol.MetadataByte)
-	b.PutU8(it.look.flags(it.throwable.FireFlag))
+	b.PutU8(it.look.flagsWithFire(it.toldFire))
 	b.EndMetadata()
 	return b.Bytes()
 }

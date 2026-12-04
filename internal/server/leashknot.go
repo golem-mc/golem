@@ -67,10 +67,7 @@ type knotEntity struct {
 	tags nbt.StringSet
 	// custom is the custom name, guarded like tags.
 	custom customName
-	// silent is the Silent tag, guarded like tags; the knot's own sounds
-	// obey it.
-	silent    bool
-	noGravity bool
+	look   entityLook
 }
 
 // knotTracker tracks the knots, measured from the fence cell's corner. A
@@ -172,7 +169,7 @@ type knotTell struct {
 
 // knotTellOf copies the fields a tell reads out of k. The knot lock is held.
 func knotTellOf(k *knotEntity) knotTell {
-	return knotTell{w: k.w, id: k.id, x: knotX(k), y: knotY(k), z: knotZ(k), invulnerable: k.invulnerable, silent: k.silent}
+	return knotTell{w: k.w, id: k.id, x: knotX(k), y: knotY(k), z: knotZ(k), invulnerable: k.invulnerable, silent: k.look.silent}
 }
 
 // box is the knot body's box, the shape a blow's reach check meets.
@@ -241,7 +238,25 @@ func knotPairing(k *knotEntity) []outbound {
 	b.PutAngle(0)        // yaw
 	b.PutAngle(0)        // head yaw
 	b.PutVarInt(0)
-	return spawnAndMetadata(b.Bytes(), k.custom.metadataPayload(k.id))
+	return spawnAndMetadata(b.Bytes(), knotMetadataPayload(k))
+}
+
+func knotMetadataPayload(k *knotEntity) []byte {
+	var b protocol.Buffer
+	b.PutVarInt(k.id)
+	head := b.Len()
+	if flags := k.look.glowFlags(); flags != 0 {
+		b.PutMetadata(protocol.MetadataIndexEntityFlags, protocol.MetadataByte)
+		b.PutU8(flags)
+	}
+	k.custom.putMetadata(&b, customName{})
+	k.look.putSilent(&b, false)
+	k.look.putNoGravity(&b, false)
+	if b.Len() == head {
+		return nil
+	}
+	b.EndMetadata()
+	return b.Bytes()
 }
 
 // leashLinkPayload builds the Set Entity Link packet: the mob attached to
@@ -313,8 +328,7 @@ func (s *Server) knotTwinAt(k *knotEntity, to *dimension, pos player.Position) *
 		entityCounters: k.entityCounters,
 		tags:           nbt.NewStringSet(k.tags.Values()),
 		custom:         k.custom,
-		silent:         k.silent,
-		noGravity:      k.noGravity,
+		look:           k.look,
 	}
 }
 

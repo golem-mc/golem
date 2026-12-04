@@ -1752,11 +1752,8 @@ func (ws worldScope) SummonLightning(x, y, z float64) (int32, uuid.UUID, bool) {
 	return it.bolt.ID, it.uuid, true
 }
 
-// SummonItem spawns a stack moving with the tag's Motion. Summon
-// coordinates are the box bottom and the simulation uses its middle, so it
-// goes half a box higher. Age, Health and Owner come from the tag like a
-// saved item's, pickupDelay defaults to none, and the tag's Tags are its
-// scoreboard tags.
+// SummonItem spawns a stack using the saved item loader and the command's
+// position, which is the bottom of the item's box.
 // vanilla: ItemEntity.readAdditionalSaveData, SummonCommand.createEntity
 func (ws worldScope) SummonItem(x, y, z float64, stack protocol.ItemStack, pickupDelay int, noGravity bool, tag nbt.Compound) (int32, uuid.UUID, error) {
 	tag, riders := splitBodyRiders(tag)
@@ -1766,15 +1763,14 @@ func (ws worldScope) SummonItem(x, y, z float64, stack protocol.ItemStack, picku
 	}
 	vx, vy, vz := entityMotionOfTag(tag)
 	it := ws.srv.newItemEntity(ws.in().w, stack, x, y, z, vx, vy, vz, pickupDelay)
+	applyItemTag(it, tag)
 	if tagged {
 		it.uuid = identity
 	}
+	it.item.SetPos(x, y+entity.ItemHalfSize, z)
+	it.item.Stack = stack
 	it.item.NoGravity = noGravity
-	applyItemTagCounters(it.item, tag)
-	it.tags.Reset(tagsOfTag(tag))
-	it.custom = customNameOfTag(tag)
-	it.look = entityLookOf(tag)
-	it.thrower = entityUUIDFieldOf(tag, "Thrower")
+	it.item.PickupDelay = pickupDelay
 	reason := ws.summonReason()
 	it.spawnReason = spawnReasonCode(reason)
 	ws.srv.registerItem(it)

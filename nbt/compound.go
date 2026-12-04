@@ -107,3 +107,15 @@ func ShallowCopyCompound(tag CompoundTag) *OrderedCompound {
 	}
 	return out
 }
+
+// CompactCompound returns an ordered compound with the table capacity of a fresh
+// copy. It reuses tag if already compact and shares children otherwise.
+func CompactCompound(tag CompoundTag) *OrderedCompound {
+	if ordered, ok := tag.(*OrderedCompound); ok {
+		half := ordered.capacity / 2
+		if ordered.capacity <= 16 || len(ordered.values) > half-half/4 {
+			return ordered
+		}
+	}
+	return ShallowCopyCompound(tag)
+}

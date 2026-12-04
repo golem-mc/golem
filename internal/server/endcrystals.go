@@ -91,7 +91,7 @@ func endCrystalMetadataPayload(ent *endCrystalEntity) []byte { return endCrystal
 func endCrystalMetadata(ent *endCrystalEntity, all bool) []byte {
 	c := ent.crystal
 	flags := ent.look.glowFlags()
-	if !all && flags == 0 && !c.HasBeam() && !c.HidesBottom() && !c.Silent && ent.custom == (customName{}) {
+	if !all && flags == 0 && !c.HasBeam() && !c.HidesBottom() && !c.Silent && !c.NoGravity && ent.custom == (customName{}) {
 		return nil
 	}
 	var b protocol.Buffer
@@ -111,6 +111,10 @@ func endCrystalMetadata(ent *endCrystalEntity, all bool) []byte {
 	if all || c.Silent {
 		b.PutMetadata(protocol.MetadataIndexSilent, protocol.MetadataBoolean)
 		b.PutBool(c.Silent)
+	}
+	if all || c.NoGravity {
+		b.PutMetadata(protocol.MetadataIndexNoGravity, protocol.MetadataBoolean)
+		b.PutBool(c.NoGravity)
 	}
 	if all || c.HasBeam() {
 		b.PutMetadata(protocol.MetadataIndexEndCrystalBeam, protocol.MetadataOptionalPosition)
@@ -568,9 +572,7 @@ func endCrystalTag(ent *endCrystalEntity) *nbt.OrderedCompound {
 func endCrystalTagAs(ent *endCrystalEntity, id string) *nbt.OrderedCompound {
 	c := ent.crystal
 	tag := orderedEntityBaseTag(id, c.X, c.Y, c.Z, c.VX, c.VY, c.VZ, ent.look.yaw, ent.look.pitch, ent.uuid, false, ent.portal.Cooldown, max(ent.fire, restingFire), 0)
-	look := ent.look.dataOnly()
-	look.glowing = ent.look.glowing
-	putEntityOptions(tag, ent.custom, c.Silent, c.NoGravity, look, ent.tags)
+	putEntityOptions(tag, ent.custom, c.Silent, c.NoGravity, ent.look, ent.tags)
 	putTicksFrozen(tag, ent.frozen)
 	tag.Set("fall_distance", nbt.Double(c.FallDistance))
 	tag.Set("Invulnerable", boolTag(c.Invulnerable))
