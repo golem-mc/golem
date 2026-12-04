@@ -162,10 +162,10 @@ func (e *entitySnapshot) DataTag() (nbt.CompoundTag, bool) {
 	return tag, true
 }
 
-// BaseDataTag is the Pos or UUID entry of the saved tag, built without the
-// rest of it; false for another key or a kind whose Pos is
-// not its plain body position. Pos is read under the kind's lock because an
-// earlier command may have moved the entity since the selector ran.
+// BaseDataTag is the Pos, Rotation or UUID entry of the saved tag, built
+// without the rest of it; false for another key or a kind whose Pos or
+// Rotation is not its plain body value. They are read under the kind's lock
+// because an earlier command may have moved the entity since the selector ran.
 func (e *entitySnapshot) BaseDataTag(key string) (nbt.Tag, bool) {
 	switch key {
 	case "UUID":
@@ -178,6 +178,14 @@ func (e *entitySnapshot) BaseDataTag(key string) (nbt.Tag, bool) {
 		x, y, z := e.ops.pos(e.ref)
 		e.mu.Unlock()
 		return vec3Tag(x, y, z), true
+	case "Rotation":
+		if e.ops == nil || e.ops.rot == nil {
+			return nil, false
+		}
+		e.mu.Lock()
+		yaw, pitch := e.ops.rot(e.ref)
+		e.mu.Unlock()
+		return nbt.List{Elem: nbt.TypeFloat, Items: []nbt.Tag{nbt.Float(yaw), nbt.Float(pitch)}}, true
 	}
 	return nil, false
 }

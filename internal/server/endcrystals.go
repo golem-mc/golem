@@ -30,7 +30,8 @@ type endCrystalEntity struct {
 	custom customName
 	look   entityLook
 	// portal is the crystal's portal state.
-	portal rules.EntityPortal
+	portal       rules.EntityPortal
+	fire, frozen int
 	bodyTrack[struct{}]
 }
 
@@ -174,6 +175,9 @@ func (s *Server) tickEndCrystals() {
 			continue
 		}
 		c := ent.crystal
+		if ent.fire > restingFire && gate.ticks(ent.w, c.X, c.Z) {
+			ent.fire = restingFire // vanilla: EndCrystal.tick, Entity.applyEffectsFromBlocks
+		}
 		if ent.riding() {
 			c.VX, c.VY, c.VZ = 0, 0, 0
 		} else {
@@ -567,8 +571,9 @@ func endCrystalTag(ent *endCrystalEntity) *nbt.OrderedCompound {
 
 func endCrystalTagAs(ent *endCrystalEntity, id string) *nbt.OrderedCompound {
 	c := ent.crystal
-	tag := orderedEntityBaseTag(id, c.X, c.Y, c.Z, c.VX, c.VY, c.VZ, ent.look.yaw, ent.look.pitch, ent.uuid, false, ent.portal.Cooldown, 0, 0)
+	tag := orderedEntityBaseTag(id, c.X, c.Y, c.Z, c.VX, c.VY, c.VZ, ent.look.yaw, ent.look.pitch, ent.uuid, false, ent.portal.Cooldown, max(ent.fire, restingFire), 0)
 	putEntityOptions(tag, ent.custom, c.Silent, c.NoGravity, ent.look, ent.tags)
+	putTicksFrozen(tag, ent.frozen)
 	tag.Set("fall_distance", nbt.Double(c.FallDistance))
 	tag.Set("Invulnerable", boolTag(c.Invulnerable))
 	if c.Beam != nil {
@@ -611,6 +616,8 @@ func applyEndCrystalTag(ent *endCrystalEntity, compound nbt.Compound) {
 	}
 	ent.crystal.VX, ent.crystal.VY, ent.crystal.VZ = entityMotionOfTag(compound)
 	ent.portal.Cooldown = portalCooldownOf(compound)
+	ent.fire = fireOfTag(compound)
+	ent.frozen = ticksFrozenOfTag(compound)
 	ent.crystal.FallDistance = nbt.DoubleFieldOr(compound, "fall_distance", 0)
 	ent.tags.Reset(tagsOfTag(compound))
 	ent.crystal.Invulnerable = nbt.BoolField(compound, "Invulnerable")

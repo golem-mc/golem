@@ -1938,6 +1938,12 @@ func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known m
 				known[ent.uuid] = true
 				continue
 			}
+		case fangsEntityID:
+			if ent := s.fangsOfTag(h.w, compound); ent != nil {
+				woken.fangs = append(woken.fangs, ent)
+				known[ent.uuid] = true
+				continue
+			}
 		default:
 			typ, _ := registry.EntityTypeID(string(id))
 			if kind, ok := savedThrownKind(typ); ok {

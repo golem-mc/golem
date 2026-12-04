@@ -327,7 +327,6 @@ func (s *Server) pearlOfSavedTag(c *client, w *world.World, compound nbt.Compoun
 		stack:     protocol.ItemStack{ItemID: pearlItem, Count: 1},
 		firstPass: true,
 		ownerUUID: c.player.UUID,
-		portal:    rules.EntityPortal{Cooldown: portalCooldownOf(compound)},
 	}
 	applyThrownRest(it, compound)
 	return it

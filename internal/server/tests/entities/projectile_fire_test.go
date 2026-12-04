@@ -60,6 +60,31 @@ func TestASmallFireballBurnsEveryTick(t *testing.T) {
 	}
 }
 
+// vanilla: AbstractHurtingProjectile.tick, Entity.igniteForTicks
+func TestFireballIgnitionClearsFrozenTicks(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"fireball", "small_fireball"} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
+			servertest.HoldTicks(t, srv)
+			standCommandText(t, c, `summon `+kind+` 5.5 68 5.5 {Fire:50s,TicksFrozen:30,NoGravity:1b}`, "commands.summon.success")
+			query := `data get entity @e[type=` + kind + `,limit=1] `
+			frozen := standCommandText(t, c, query+"TicksFrozen", "commands.data.entity.query").With[1].Plain()
+			if frozen != "30" {
+				t.Fatalf("TicksFrozen before the first tick = %q, want 30", frozen)
+			}
+
+			servertest.RunTicks(t, srv, 1)
+			fire := standCommandText(t, c, query+"Fire", "commands.data.entity.query").With[1].Plain()
+			if fire != "49s" {
+				t.Errorf("Fire after one tick = %q, want 49s", fire)
+			}
+			standCommandText(t, c, query+"TicksFrozen", "arguments.nbtpath.nothing_found")
+		})
+	}
+}
+
 // vanilla: LavaFluid.entityInside, Entity.lavaIgnite
 func TestAProjectileInLavaIsSetAlight(t *testing.T) {
 	t.Parallel()
