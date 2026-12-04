@@ -1,7 +1,6 @@
 package blockchanges
 
 import (
-	"math/bits"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -13,54 +12,56 @@ func TestFillBeforeTickFreezeSendsLight(t *testing.T) {
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
 	edge := servertest.JoinAtViewEdge(t, srv, connect, "Edge")
 	servertest.HoldTicks(t, srv)
-	readPackets(t, srv, edge)
+	edge.Settle()
 	age, _ := srv.Time()
+	stone := servertest.BlockState(t, "minecraft:stone")
 	srv.RunRconLine("fill 1 100 1 3 100 3 minecraft:stone")
 	srv.RunRconLine("tick freeze")
 	srv.RunRconLine("tick step 1")
 	srv.WaitRelights()
 
-	// Light section 0 is the one below the world, so y=101 is bit 11.
-	const bit = 11
-	lightAt, stoneAt, sky := -1, -1, byte(0)
-	n := 0
+	var frozen bool
+	var steps int32
+	var sky uint8
+	var light bool
+	cells := map[[3]int32]uint16{}
 	edge.ReadTicks(srv, 1, func(id int32, data []byte) bool {
 		switch id {
-		case protocol.IDPlayUpdateLight:
+		case protocol.IDPlayTickingState:
 			r := protocol.NewReader(data)
-			x, z := r.ReadVarInt(), r.ReadVarInt()
-			skyMask := r.ReadBitSet()
-			r.ReadBitSet()
-			r.ReadBitSet()
-			r.ReadBitSet()
-			if x != 0 || z != 0 || skyMask>>bit&1 == 0 {
-				break
-			}
-			lightAt = n
-			for i := range int(r.ReadVarInt()) {
-				arr := r.ReadBytes(2048)
-				if i == bits.OnesCount64(skyMask&(1<<bit-1)) {
-					const idx = 5<<8 | 1<<4 | 1
-					sky = arr[idx>>1] >> (idx & 1 * 4) & 15
-				}
+			r.ReadF32()
+			frozen = r.ReadBool()
+		case protocol.IDPlayTickingStep:
+			steps = protocol.NewReader(data).ReadVarInt()
+		case protocol.IDPlayUpdateLight:
+			if u := servertest.ReadLightUpdate(t, data); u.X == 0 && u.Z == 0 && u.Sky>>11&1 != 0 {
+				light = true
+				sky, _ = u.At(1, 101, 1)
 			}
 		case protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks:
 			for _, c := range servertest.BlockChangesIn(t, id, data) {
-				if c.Y == 100 && stoneAt < 0 {
-					stoneAt = n
-				}
+				cells[[3]int32{c.X, c.Y, c.Z}] = c.State
 			}
 		}
-		n++
 		return false
 	})
+	if !frozen || steps != 1 {
+		t.Fatalf("frozen = %v, steps = %d, want true and 1", frozen, steps)
+	}
 	if after, _ := srv.Time(); after != age+1 {
 		t.Fatalf("world age advanced %d, want 1", after-age)
 	}
-	if lightAt < 0 || stoneAt < 0 {
-		t.Fatalf("light at packet %d, fill's blocks at %d, want both", lightAt, stoneAt)
+	if !light {
+		t.Fatal("no Update Light for the fill's section")
 	}
 	if sky != 15 {
 		t.Fatalf("skylight above the fill = %d, want 15", sky)
+	}
+	for x := int32(1); x <= 3; x++ {
+		for z := int32(1); z <= 3; z++ {
+			if got, ok := cells[[3]int32{x, 100, z}]; !ok || got != stone {
+				t.Fatalf("cell (%d, 100, %d) = %d (sent %v), want stone %d", x, z, got, ok, stone)
+			}
+		}
 	}
 }
