@@ -16,7 +16,7 @@ func TestCactusDestroysBodies(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		kind, drop string
-		sweep      string // "lava" or "snow" above the cactus: the body falls through both in one tick
+		sweep      string // above the cactus: the body falls through it and the cactus in one tick; "snowlava" is snow over lava
 	}{
 		{"experience_orb", "", ""},
 		{"oak_boat", "oak_boat", ""},
@@ -27,6 +27,7 @@ func TestCactusDestroysBodies(t *testing.T) {
 		{"oak_boat", "", "lava"}, // the drop burns in the lava
 		{"experience_orb", "", "lava"},
 		{"experience_orb", "", "snow"},
+		{"experience_orb", "", "snowlava"}, // no cactus: the snow melts in an earlier step than the lava kills
 	}
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Prick", servertest.OpsListing(t, "Prick"))
 	servertest.HoldTicks(t, srv)
@@ -38,13 +39,18 @@ func TestCactusDestroysBodies(t *testing.T) {
 		srv.SetBlock(x, 64, 4, registry.MustState("minecraft:cactus", nil))
 		y, extra := "65.1", ""
 		if tc.sweep != "" {
-			srv.SetBlock(x, 65, 4, registry.MustState("minecraft:"+map[string]string{"lava": "lava", "snow": "powder_snow"}[tc.sweep], nil))
+			srv.SetBlock(x, 65, 4, registry.MustState("minecraft:"+map[string]string{"lava": "lava", "snow": "powder_snow", "snowlava": "lava"}[tc.sweep], nil))
 			y, extra = "66.0", ",Motion:[0.0,-3.0,0.0]"
+			if tc.sweep == "snowlava" {
+				srv.SetBlock(x, 64, 4, registry.MustState("minecraft:sand", nil))
+				srv.SetBlock(x, 66, 4, registry.MustState("minecraft:powder_snow", nil))
+				y = "67.0"
+			}
 			if tc.kind == "experience_orb" {
 				extra += ",Health:1s" // /damage does not reach an orb
 			}
-			if tc.sweep == "snow" {
-				extra += ",Fire:100s"
+			if tc.sweep == "snow" || tc.sweep == "snowlava" {
+				extra += ",Fire:101s" // 100 would burn the orb to death on its first base tick
 			}
 		}
 		pos := float64(x) + 0.5
@@ -62,6 +68,7 @@ func TestCactusDestroysBodies(t *testing.T) {
 		got := srv.RunRconLine("execute if entity @e[tag=b" + itoa(i) + "]")
 		return len(got) == 1 && !strings.Contains(got[0].Plain(), "Test failed")
 	}
+	burns := 0 // first-tick burn sounds; only the snow-over-lava orb burns
 	wobbled := map[int32]int{}
 	removed := map[int32]int{}
 	for tick := 1; tick <= 10; tick++ {
@@ -77,7 +84,7 @@ func TestCactusDestroysBodies(t *testing.T) {
 			case protocol.IDPlaySoundEffect:
 				name, _ := servertest.SoundEventName(r.ReadVarInt() - 1)
 				if name == "minecraft:entity.generic.burn" && tick == 1 { // later burns are the drop in lava
-					t.Errorf("tick %d: burn sound removed=%v", tick, removed)
+					burns++
 				}
 			case protocol.IDPlayEntityMetadata:
 				about := r.ReadVarInt()
@@ -98,6 +105,9 @@ func TestCactusDestroysBodies(t *testing.T) {
 			}
 		}
 		if tick == 1 {
+			if burns != 1 {
+				t.Errorf("first tick: %d burn sounds, want 1 (the orb through lava), removed=%v", burns, removed)
+			}
 			for i, tc := range tests {
 				if tc.sweep != "" && exists(i) {
 					t.Errorf("%s (sweep %s) still there after the first tick", tc.kind, tc.sweep)
@@ -105,6 +115,9 @@ func TestCactusDestroysBodies(t *testing.T) {
 			}
 			if got := srv.RunRconLine("execute if block " + itoa(4+4*8) + " 65 4 minecraft:powder_snow"); len(got) != 1 || strings.Contains(got[0].Plain(), "Test failed") {
 				t.Errorf("a dead orb melted the powder snow: %v", got)
+			}
+			if got := srv.RunRconLine("execute if block " + itoa(4+4*9) + " 66 4 minecraft:powder_snow"); len(got) != 1 || !strings.Contains(got[0].Plain(), "Test failed") {
+				t.Errorf("the powder snow a burning orb fell through before the lava survived: %v", got)
 			}
 		}
 		if tick == 3 {

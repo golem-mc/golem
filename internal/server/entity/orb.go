@@ -437,18 +437,14 @@ func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
 	sideways := o.VX != 0 || o.VZ != 0
 	rel := AABB{-orbHalfSize, 0, -orbHalfSize, orbHalfSize, orbHeight, orbHalfSize}
 	inSnow, inLava := false, false
-	var cauldrons, snows [][3]int32
-	// Water, lava and fire apply in walk order after the whole walk, and only
-	// to a live orb; a cactus hurts during the walk.
+	// Water, lava, fire, snow and cauldrons replay by step after the whole
+	// walk, and only for a live orb; a cactus hurts during the walk.
 	// vanilla: InsideBlockEffectApplier.applyAndClear, CactusBlock.entityInside
-	type effect struct {
-		water  bool
-		lava   bool
-		damage float32
-	}
-	var effBuf [4]effect
-	effects := effBuf[:0]
-	walkInside(w, []bodyMove{move}, rel, func(x, y, z int32, state uint16, _ int, from AABB, dx, dy, dz float64) bool {
+	var fireBuf [4]float32
+	var stepBuf [4]stepEffects
+	steps := insideSteps{fires: fireBuf[:0], steps: stepBuf[:0], lastStep: -1}
+	walkInside(w, []bodyMove{move}, rel, func(x, y, z int32, state uint16, step int, from AABB, dx, dy, dz float64) bool {
+		steps.begin(step)
 		inSnow = inSnow || rules.IsPowderSnow(state)
 		if vy, ok := projectileBubblePush(w, x, y, z, state, from, dx, dy, dz, o.VY, true, &spots); ok {
 			o.VY = vy
@@ -460,13 +456,13 @@ func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
 		fluid := sweptFluid(w, x, y, z, state, from, dx, dy, dz)
 		switch {
 		case rules.IsLayeredCauldron(state):
-			cauldrons = append(cauldrons, [3]int32{x, y, z})
+			steps.addCauldron(x, y, z)
 		case rules.IsPowderSnow(state):
-			snows = append(snows, [3]int32{x, y, z})
+			steps.addSnow(x, y, z)
 		case fluid == fluidWater:
-			effects = append(effects, effect{water: true})
+			steps.addWater()
 		case fluid == fluidLava || sweptLavaCauldron(x, y, z, state, from, dx, dy, dz):
-			effects = append(effects, effect{lava: true})
+			steps.addLava()
 		case rules.IsCactus(state):
 			o.hurt(cactusDamage, events)
 		case rules.IsFire(state):
@@ -474,49 +470,53 @@ func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
 			if rules.IsSoulFire(state) {
 				damage = soulFireDamage
 			}
-			effects = append(effects, effect{damage: damage})
+			steps.addFire(damage)
 		}
 		return !o.Dead // vanilla: the walk stops for a body no longer alive
 	})
-	for _, e := range effects {
-		if o.Dead {
-			break
-		}
-		switch {
-		case e.water:
-			o.fireTicks = 0
-		case e.lava:
+	steps.replay(&insideApplier{
+		dead: func() bool { return o.Dead },
+		snow: func() {},
+		fires: func(damages []float32) {
+			if o.fireTicks < fireTicksFire {
+				o.fireTicks = fireTicksFire
+			}
+			for _, damage := range damages {
+				if o.Dead {
+					return
+				}
+				o.hurt(damage, events)
+			}
+		},
+		lava: func(cells int) {
 			inLava = true
 			if o.fireTicks < fireTicksLava {
 				o.fireTicks = fireTicksLava
 			}
-			o.hurt(lavaDamage, events)
-			if !o.Invulnerable {
-				*events = append(*events, OrbEvent{Kind: OrbBurned})
+			for range cells {
+				if o.Dead {
+					return
+				}
+				o.hurt(lavaDamage, events)
+				if !o.Invulnerable {
+					*events = append(*events, OrbEvent{Kind: OrbBurned})
+				}
 			}
-		default:
-			if o.fireTicks < fireTicksFire {
-				o.fireTicks = fireTicksFire
+		},
+		extinguish: func(cauldrons, snows [][3]int32) {
+			// vanilla: LayeredCauldronBlock.entityInside, PowderSnowBlock.entityInside
+			if o.fireTicks > 0 {
+				for _, c := range cauldrons {
+					*events = append(*events, OrbEvent{Kind: OrbDousedCauldron, X: c[0], Y: c[1], Z: c[2]})
+				}
+				for _, c := range snows {
+					*events = append(*events, OrbEvent{Kind: OrbMeltedSnow, X: c[0], Y: c[1], Z: c[2]})
+				}
 			}
-			o.hurt(e.damage, events)
-		}
-	}
-	applyFreeze(&o.TicksFrozen, inSnow, inLava)
-	// Both run before the extinguish, so a burning orb in each lowers the
-	// cauldron and breaks the snow; a dead orb skips both, like the other
-	// deferred effects.
-	// vanilla: LayeredCauldronBlock.entityInside, PowderSnowBlock.entityInside
-	if o.fireTicks > 0 && !o.Dead {
-		for _, c := range cauldrons {
-			*events = append(*events, OrbEvent{Kind: OrbDousedCauldron, X: c[0], Y: c[1], Z: c[2]})
-		}
-		for _, c := range snows {
-			*events = append(*events, OrbEvent{Kind: OrbMeltedSnow, X: c[0], Y: c[1], Z: c[2]})
-		}
-		if len(cauldrons)+len(snows) > 0 {
 			o.fireTicks = 0
-		}
-	}
+		},
+	})
+	applyFreeze(&o.TicksFrozen, inSnow, inLava)
 	if rainLandsOn(w, o.X, o.Y, o.Z, orbHeight) {
 		o.fireTicks = 0
 	}
