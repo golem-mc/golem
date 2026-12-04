@@ -70,7 +70,12 @@ func UUIDWords(tag Tag) (IntArray, bool) {
 // only when the field is missing or malformed, so the zero UUID reads as a
 // real UUID.
 func UUIDField(c Compound, key string) (uuid.UUID, bool) {
-	words, ok := UUIDWords(c[key])
+	return UUIDElement(c[key])
+}
+
+// UUIDElement reads one tag as UUIDField reads a field.
+func UUIDElement(tag Tag) (uuid.UUID, bool) {
+	words, ok := UUIDWords(tag)
 	if !ok {
 		return uuid.Nil, false
 	}
