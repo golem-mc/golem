@@ -21,10 +21,9 @@ func (s *Server) summonSaved(w *world.World, name string, x, y, z float64, tag n
 		identity uuid.UUID
 		register func()
 	)
-	for _, k := range savedKinds {
-		if i, who, reg, ok := k.summon(s, w, name, compound); ok {
+	if k := savedByType[name]; k != nil {
+		if i, who, reg, ok := k.summon(s, w, compound); ok {
 			id, identity, register = i, who, reg
-			break
 		}
 	}
 	switch name {

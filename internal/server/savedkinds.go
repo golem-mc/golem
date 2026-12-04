@@ -2,47 +2,45 @@ package server
 
 import (
 	"log/slog"
-	"slices"
+	"sync"
 
-	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
 )
 
-// savedKind is one non-mob kind as a chunk's entity file keeps it.
 type savedKind interface {
 	setSlot(slot int)
 	slot() int
 	idOf(body any) int32
+	saveLock(s *Server) *sync.Mutex
 	sweep(s *Server, out []departure) []departure
+	unseat(s *Server, body any)
 	collectTags(s *Server, tags map[*world.World]map[world.ChunkPos][]nbt.Tag)
 	hasLive(s *Server, want uuid.UUID) bool
 	scanUUIDs(s *Server, sc *uuidScan) bool
 	readd(s *Server, body any)
 	register(s *Server, bodies []any)
-	answers(id string) bool
+	loadable(id string) bool
 	load(h *mobHerd, s *Server, compound nbt.Compound, known map[uuid.UUID]bool, woken *wakeResult, fromDisk bool) bool
-	summon(s *Server, w *world.World, name string, compound nbt.Compound) (int32, uuid.UUID, func(), bool)
+	summon(s *Server, w *world.World, compound nbt.Compound) (int32, uuid.UUID, func(), bool)
 }
 
-// savedSpec is what a kind says beyond its trackedKind to be saved and woken.
 type savedSpec[B any] struct {
-	ids        func(id string) bool
-	ofTag      func(*Server, *world.World, nbt.Compound) B
-	summonOf   func(*Server, *world.World, nbt.Compound) B
-	summonable bool
-	show       func(*Server, B)
-	afterLoad  func(*Server, B)
-	carry      func(*mobHerd, *Server, nbt.Compound, map[uuid.UUID]bool, B, *wakeResult)
-	tag        func(B) *nbt.OrderedCompound
-	skip       func(B) bool
-	gone       func(B) bool
-	keep       func(B) bool
-	keepDead   bool
-	// hasDead is the kind's flag that a dead body is listed; without an unloaded
-	// chunk the sweep runs only then.
+	ofTag       func(*Server, *world.World, nbt.Compound) B
+	summonOf    func(*Server, *world.World, nbt.Compound) B
+	summonable  bool
+	show        func(*Server, B)
+	afterLoad   func(*Server, B)
+	carry       func(*mobHerd, *Server, nbt.Compound, map[uuid.UUID]bool, B, *wakeResult)
+	tag         func(B) *nbt.OrderedCompound
+	skip        func(B) bool
+	autosave    func(B) bool
+	seated      bool
+	gone        func(B) bool
+	keep        func(B) bool
+	keepDead    bool
 	hasDead     func(*Server) *bool
 	setList     func(*Server, []B)
 	leave       func(*Server, B)
@@ -66,11 +64,16 @@ func savedOf[B comparable, S any](k *trackedKind[B, S], spec savedSpec[B]) *save
 func (b *savedBody[B, S]) setSlot(slot int)    { b.index = slot }
 func (b *savedBody[B, S]) slot() int           { return b.index }
 func (b *savedBody[B, S]) idOf(body any) int32 { return b.k.id(body.(B)) }
-func (b *savedBody[B, S]) answers(id string) bool {
-	return b.ids != nil && b.ids(id)
+func (b *savedBody[B, S]) loadable(id string) bool {
+	return b.ofTag != nil && b.k.admitsType != nil && b.k.admitsType(id)
 }
 
-// saveTag is a live body's tag, nil if it is not saved.
+func (b *savedBody[B, S]) unseat(s *Server, body any) {
+	if b.seated {
+		s.stopSeatRiding(body)
+	}
+}
+
 func (b *savedBody[B, S]) saveTag(body B) *nbt.OrderedCompound {
 	if b.tag == nil || b.dead(body) || b.skip != nil && b.skip(body) {
 		return nil
@@ -94,14 +97,15 @@ func (b *savedBody[B, S]) chunkAt(body B) world.ChunkPos {
 	return world.ChunkPos{X: world.ChunkOf(p.x), Z: world.ChunkOf(p.z)}
 }
 
+func (b *savedBody[B, S]) saveLock(s *Server) *sync.Mutex {
+	if b.tag == nil {
+		return nil
+	}
+	return b.k.lock(s)
+}
+
 func (b *savedBody[B, S]) sweep(s *Server, out []departure) []departure {
 	k := b.k
-	if b.tag == nil {
-		return out
-	}
-	mu := k.lock(s)
-	s.lockTick(mu)
-	defer s.unlockTick(mu)
 	var dead *bool
 	switch {
 	case b.hasDead != nil:
@@ -156,6 +160,9 @@ func (b *savedBody[B, S]) collectTags(s *Server, tags map[*world.World]map[world
 	mu.Lock()
 	defer mu.Unlock()
 	for _, body := range *b.k.list(s) {
+		if b.autosave != nil && !b.autosave(body) {
+			continue
+		}
 		tag := b.saveTag(body)
 		if tag == nil {
 			continue
@@ -232,9 +239,9 @@ func (b *savedBody[B, S]) load(h *mobHerd, s *Server, compound nbt.Compound, kno
 	return true
 }
 
-func (b *savedBody[B, S]) summon(s *Server, w *world.World, name string, compound nbt.Compound) (int32, uuid.UUID, func(), bool) {
+func (b *savedBody[B, S]) summon(s *Server, w *world.World, compound nbt.Compound) (int32, uuid.UUID, func(), bool) {
 	var zero B
-	if !b.summonable || !b.answers(name) {
+	if !b.summonable {
 		return 0, uuid.Nil, nil, false
 	}
 	of := b.ofTag
@@ -251,45 +258,35 @@ func (b *savedBody[B, S]) summon(s *Server, w *world.World, name string, compoun
 	return b.k.id(body), b.k.uuid(body), func() { b.show(s, body) }, true
 }
 
-func idIn(ids ...string) func(string) bool {
-	return func(id string) bool {
-		return slices.Contains(ids, id)
-	}
-}
-
-// savedKinds is the order of a chunk's entity file and of a UUID scan.
 var savedKinds []savedKind
 
-// wakeOrder is the kinds in the order a wake registers them, which decides
-// the packets.
+// Registration order decides the packets of a wake.
 var wakeOrder []savedKind
+
+var savedByType = map[string]savedKind{}
 
 var boatSaved, minecartSaved savedKind
 
 func init() {
 	items := savedOf(&itemTracker, savedSpec[*itemEntity]{
-		ids: idIn(itemEntityID), ofTag: itemOfTag,
-		show: (*Server).registerItem, hasDead: func(s *Server) *bool { return &s.itemHasDead },
+		ofTag: itemOfTag,
+		show:  (*Server).registerItem, hasDead: func(s *Server) *bool { return &s.itemHasDead },
 		setList: (*Server).setItemsLocked, restore: (*Server).appendItemLocked, loadsOrigin: true,
-		tag: func(it *itemEntity) *nbt.OrderedCompound {
+		tag: itemTag,
+		autosave: func(it *itemEntity) bool {
 			if _, ok := registry.ItemName(it.item.Stack.ItemID); !ok {
 				slog.Error("could not name an item entity's stack for its save", "item", it.item.Stack.ItemID)
-				return nil
+				return false
 			}
-			return itemTag(it)
+			return true
 		},
 	})
 	arrows := savedOf(&arrowTracker, savedSpec[*arrowEntity]{
-		ids: idIn(arrowEntityID, spectralArrowEntityID, tridentEntityID), ofTag: arrowOfTag, tag: arrowTag,
+		ofTag: arrowOfTag, tag: arrowTag,
 		show: (*Server).registerArrow, hasDead: func(s *Server) *bool { return &s.arrowHasDead },
 		afterLoad: func(s *Server, it *arrowEntity) { it.arrow.OwnerID = s.resolveOwner(it.ownerUUID) },
 	})
 	thrown := savedOf(&thrownTracker, savedSpec[*thrownEntity]{
-		ids: func(id string) bool {
-			typ, _ := registry.EntityTypeID(id)
-			_, ok := savedThrownKind(typ)
-			return ok
-		},
 		ofTag: func(s *Server, w *world.World, c nbt.Compound) *thrownEntity {
 			id, _ := nbt.Get[nbt.String](c, "id")
 			typ, _ := registry.EntityTypeID(string(id))
@@ -301,12 +298,12 @@ func init() {
 		afterLoad: func(s *Server, it *thrownEntity) { it.throwable.OwnerID = s.resolveOwner(it.ownerUUID) },
 	})
 	clouds := savedOf(&cloudTracker, savedSpec[*cloudEntity]{
-		ids: idIn(cloudEntityID), ofTag: (*Server).cloudOfTag, tag: cloudTag, show: (*Server).registerCloud, keepDead: true,
+		ofTag: (*Server).cloudOfTag, tag: cloudTag, show: (*Server).registerCloud, keepDead: true,
 		summonable: true,
 		summonOf:   func(s *Server, w *world.World, c nbt.Compound) *cloudEntity { return s.buildCloudOfTag(w, c, false) },
 	})
 	fireworks := savedOf(&fireworkTracker, savedSpec[*fireworkEntity]{
-		ids: idIn(fireworkEntityID), ofTag: (*Server).fireworkOfTag, tag: fireworkTag, show: (*Server).registerFirework, keepDead: true,
+		ofTag: (*Server).fireworkOfTag, tag: fireworkTag, show: (*Server).registerFirework, keepDead: true,
 		summonable: true,
 		afterLoad: func(s *Server, it *fireworkEntity) {
 			it.ownerID = s.resolveOwner(it.ownerUUID)
@@ -314,42 +311,39 @@ func init() {
 		},
 	})
 	eyes := savedOf(&eyeTracker, savedSpec[*eyeEntity]{
-		ids: idIn(eyeEntityID), ofTag: (*Server).eyeOfTag, tag: eyeTag, show: (*Server).registerEye, keepDead: true, summonable: true,
+		ofTag: (*Server).eyeOfTag, tag: eyeTag, show: (*Server).registerEye, keepDead: true, summonable: true,
 	})
 	fangs := savedOf(&fangsTracker, savedSpec[*fangsEntity]{
-		ids: idIn(fangsEntityID), ofTag: (*Server).fangsOfTag, tag: fangsTag, show: (*Server).registerFangs, keepDead: true, summonable: true,
+		ofTag: (*Server).fangsOfTag, tag: fangsTag, show: (*Server).registerFangs, keepDead: true, summonable: true,
 	})
 	bolts := savedOf(&boltTracker, savedSpec[*boltEntity]{})
 	orbs := savedOf(&orbTracker, savedSpec[*orbEntity]{
-		ids: idIn(orbEntityID), ofTag: orbOfTag, tag: orbTag, show: (*Server).registerOrb,
+		ofTag: orbOfTag, tag: orbTag, show: (*Server).registerOrb,
 		hasDead: func(s *Server) *bool { return &s.orbHasDead },
 	})
 	tnts := savedOf(&tntTracker, savedSpec[*tntEntity]{
-		ids: idIn(tntEntityID), ofTag: tntOfTag, tag: tntTag, show: (*Server).registerTNT, loadsOrigin: true,
+		ofTag: tntOfTag, tag: tntTag, show: (*Server).registerTNT, loadsOrigin: true,
 		hasDead:   func(s *Server) *bool { return &s.tntHasDead },
 		afterLoad: func(s *Server, it *tntEntity) { it.tnt.OwnerID = s.resolveOwner(it.ownerUUID) },
 	})
 	fallings := savedOf(&fallingTracker, savedSpec[*fallingEntity]{
-		ids: idIn(fallingEntityID), ofTag: fallingOfTag, tag: fallingTag, show: (*Server).registerFalling, loadsOrigin: true,
+		ofTag: fallingOfTag, tag: fallingTag, show: (*Server).registerFalling, loadsOrigin: true,
 		hasDead: func(s *Server) *bool { return &s.fallingHasDead },
 	})
 	paintings := savedOf(&paintingTracker, savedSpec[*paintingEntity]{
-		ids: idIn(paintingEntityID), ofTag: paintingOfTag, tag: paintingTag, show: (*Server).registerPainting,
+		ofTag: paintingOfTag, tag: paintingTag, show: (*Server).registerPainting,
 	})
 	frames := savedOf(&frameTracker, savedSpec[*frameEntity]{
-		ids: idIn(frameEntityID, glowFrameEntityID), ofTag: frameOfTag, tag: frameTag, show: (*Server).registerFrame,
+		ofTag: frameOfTag, tag: frameTag, show: (*Server).registerFrame,
 		restore: (*Server).registerFrameLocked, leave: (*Server).removeFrameCellsLocked,
 	})
 	boats := savedOf(&boatTracker, savedSpec[*boatEntity]{
-		ids:   func(id string) bool { return id != "" && entity.BoatKind(id) != "" },
 		ofTag: boatOfTag, tag: boatTag, show: (*Server).registerBoat, keepDead: true, loadsOrigin: true,
 		carry: func(h *mobHerd, s *Server, c nbt.Compound, known map[uuid.UUID]bool, it *boatEntity, woken *wakeResult) {
 			it.carriedPassengers = h.standVehicleRiders(s, c, known, vehicleSeat{boat: it}, woken)
 		},
 	})
 	minecarts := savedOf(&minecartTracker, savedSpec[*minecartEntity]{
-		ids: idIn(entity.MinecartPlain, entity.MinecartChest, entity.MinecartHopper, entity.MinecartTNT,
-			entity.MinecartFurnace, entity.MinecartCommand, entity.MinecartSpawner),
 		ofTag: minecartOfTag, tag: minecartTag, show: (*Server).registerMinecart, keepDead: true, loadsOrigin: true,
 		keep: func(it *minecartEntity) bool { return len(it.passengers) > 0 || it.boarding },
 		carry: func(h *mobHerd, s *Server, c nbt.Compound, known map[uuid.UUID]bool, it *minecartEntity, woken *wakeResult) {
@@ -357,18 +351,17 @@ func init() {
 		},
 	})
 	stands := savedOf(&standTracker, savedSpec[*armorStandEntity]{
-		ids: idIn(armorStandEntityID), ofTag: armorStandOfTag, tag: armorStandTag, show: (*Server).registerArmorStand, loadsOrigin: true,
+		ofTag: armorStandOfTag, tag: armorStandTag, show: (*Server).registerArmorStand, loadsOrigin: true,
+		seated: true, hasDead: func(s *Server) *bool { return &s.standHasDead },
 	})
 	crystals := savedOf(&endCrystalTracker, savedSpec[*endCrystalEntity]{
-		ids: idIn(endCrystalEntityID), ofTag: endCrystalOfTag, tag: endCrystalTag, show: (*Server).registerEndCrystal, summonable: true,
+		ofTag: endCrystalOfTag, tag: endCrystalTag, show: (*Server).registerEndCrystal, summonable: true,
 	})
 	mannequins := savedOf(&mannequinTracker, savedSpec[*mannequinEntity]{
-		ids: idIn(mannequinEntityID), ofTag: mannequinOfTag, tag: mannequinTag, show: (*Server).registerMannequin, summonable: true,
+		ofTag: mannequinOfTag, tag: mannequinTag, show: (*Server).registerMannequin, summonable: true, seated: true,
 	})
 	fixtures := savedOf(&fixtureTracker, savedSpec[*fixtureEntity]{
-		ids: idIn(entity.FixtureBlockDisplay, entity.FixtureItemDisplay, entity.FixtureTextDisplay,
-			entity.FixtureInteraction, entity.FixtureMarker, entity.FixtureOminousItemSpawner, entity.FixtureCushion),
-		ofTag: fixtureOfTag, gone: func(it *fixtureEntity) bool { return it.dead }, tag: fixtureTag, show: (*Server).registerFixture,
+		ofTag: fixtureOfTag, gone: func(it *fixtureEntity) bool { return it.dead }, tag: fixtureTag, show: (*Server).registerFixture, seated: true,
 	})
 	boatSaved, minecartSaved = boats, minecarts
 	savedKinds = []savedKind{items, arrows, thrown, clouds, fireworks, eyes, fangs, bolts, orbs, tnts, fallings,
@@ -380,5 +373,13 @@ func init() {
 	}
 	for i, k := range savedKinds {
 		k.setSlot(i)
+	}
+	for _, name := range registry.EntityTypes {
+		for _, k := range savedKinds {
+			if k.loadable(name) {
+				savedByType[name] = k
+				break
+			}
+		}
 	}
 }

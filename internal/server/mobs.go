@@ -1571,15 +1571,9 @@ func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known m
 	return woken
 }
 
-// standSaved wakes the non-mob kind that answers id, false when none does or
-// its loader refuses the tag.
 func (h *mobHerd) standSaved(s *Server, id string, compound nbt.Compound, known map[uuid.UUID]bool, woken *wakeResult, fromDisk bool) bool {
-	for _, k := range savedKinds {
-		if k.answers(id) {
-			return k.load(h, s, compound, known, woken, fromDisk)
-		}
-	}
-	return false
+	k := savedByType[id]
+	return k != nil && k.load(h, s, compound, known, woken, fromDisk)
 }
 
 func passengersOfTag(compound nbt.Compound) []uuid.UUID {

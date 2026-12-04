@@ -1343,6 +1343,7 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		if alive = !ref.stand.Dead && slices.Contains(s.armorStands, ref); alive {
 			if twin = s.armorStandTwinAt(ref, to, at); twin != nil {
 				ref.stand.Dead = true
+				s.standHasDead = true
 			}
 		}
 		s.armorStandsMu.Unlock()
