@@ -12,23 +12,15 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// cameraView is a live body a spectator's view follows: its position and
-// whether it is still in the world, read each tick so the spectator moves
-// with it.
 type cameraView interface {
 	cameraPosition() player.Position
 	cameraAlive() bool
 }
 
-// cameraFollow is the body a spectator's client renders from, on the
-// player's connection. vanilla: ServerPlayer.camera
 type cameraFollow struct {
 	view cameraView
 }
 
-// SetCamera points the player's view at the entity, storing it, snapping
-// the player to it and telling the client. The player itself, or an entity
-// gone from the world, clears the camera. vanilla: ServerPlayer.setCamera
 func (c *client) SetCamera(target command.Entity) {
 	if target == nil || target == command.Entity(c) {
 		c.clearCamera()
@@ -39,8 +31,6 @@ func (c *client) SetCamera(target command.Entity) {
 		c.clearCamera()
 		return
 	}
-	// The crossing clears any old camera, so it comes before the store.
-	// vanilla: ServerPlayer.setCamera teleports into the camera's level
 	if d := c.srv.findDimension(target.DimensionName()); d != nil && d != c.dimension() {
 		if err := c.enterDimension(d, command.Move{Pos: target.Position()}, respawnNone, false); err != nil {
 			c.log.Debug("carrying a spectator into its camera's dimension failed", "error", err)
@@ -53,8 +43,6 @@ func (c *client) SetCamera(target command.Entity) {
 	c.resetPosition()
 }
 
-// clearCamera returns the view to the player's eyes, telling the client if
-// it was following a body.
 func (c *client) clearCamera() {
 	if c.camera.Swap(nil) != nil {
 		c.sendSetCamera(c.player.EntityID)
@@ -62,15 +50,11 @@ func (c *client) clearCamera() {
 	}
 }
 
-// resetPosition syncs the client's position with the server's: a camera
-// snaps the body without telling the client, whose own moves would
-// otherwise drag the view off the camera.
 func (c *client) resetPosition() {
 	c.teleport(command.Move{Pos: c.player.Position()})
 }
 
-// watchersOf returns clients whose camera is on body, read under the player
-// list lock. A camera may drop after the lock, so callers recheck.
+// Recheck the camera after releasing the player list lock.
 func (s *Server) watchersOf(body *client) []*client {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -83,13 +67,8 @@ func (s *Server) watchersOf(body *client) []*client {
 	return watchers
 }
 
-// teleportSpectatorsWith moves every spectator watching body into the
-// dimension it crossed to, at its arrival; the watcher's crossing clears
-// its camera, returning the view to its eyes.
-// vanilla: Entity.teleportSpectators
 func (s *Server) teleportSpectatorsWith(body *client, dim *dimension, move command.Move) {
 	for _, other := range s.watchersOf(body) {
-		// The camera may have been dropped since the lock was given back.
 		if f := other.camera.Load(); f == nil || f.view != cameraView(body) {
 			continue
 		}
@@ -99,9 +78,6 @@ func (s *Server) teleportSpectatorsWith(body *client, dim *dimension, move comma
 	}
 }
 
-// teleportSpectatorsOf moves every spectator whose camera is the non-player
-// body oldID in from into dimension to, at where the body arrived.
-// vanilla: Entity.teleportSpectators
 func (s *Server) teleportSpectatorsOf(from *world.World, oldID int32, to *dimension, at player.Position) {
 	dimName := s.dimensionOfWorld(from).name
 	watching := func(f *cameraFollow) bool {
@@ -117,7 +93,6 @@ func (s *Server) teleportSpectatorsOf(from *world.World, oldID int32, to *dimens
 	}
 	s.mu.RUnlock()
 	for _, other := range watchers {
-		// The camera may have been dropped since the lock was given back.
 		if f := other.camera.Load(); f == nil || !watching(f) {
 			continue
 		}
@@ -127,12 +102,8 @@ func (s *Server) teleportSpectatorsOf(from *world.World, oldID int32, to *dimens
 	}
 }
 
-// clearWatchersOf returns every camera on body to its own eyes: a respawn
-// replaces the followed body, so each view ends rather than following the
-// new body. vanilla: PlayerList.respawn, ServerPlayer.tick
 func (s *Server) clearWatchersOf(body *client) {
 	for _, other := range s.watchersOf(body) {
-		// The camera may have been dropped since the lock was given back.
 		if f := other.camera.Load(); f == nil || f.view != cameraView(body) {
 			continue
 		}
@@ -140,17 +111,12 @@ func (s *Server) clearWatchersOf(body *client) {
 	}
 }
 
-// sendSetCamera sends Set Camera for entityID; the player's own ID returns
-// the camera to them.
 func (c *client) sendSetCamera(entityID int32) {
 	var b protocol.Buffer
 	b.PutVarInt(entityID)
 	c.send(protocol.IDPlaySetCamera, b.Bytes())
 }
 
-// snapToCamera moves the player's body to the camera's position, so chunk
-// tracking and others' view follow the spectator.
-// vanilla: ServerPlayer.absSnapTo
 func (c *client) snapToCamera() {
 	f := c.camera.Load()
 	if f == nil {
@@ -160,9 +126,6 @@ func (c *client) snapToCamera() {
 	c.sendChunksAsync()
 }
 
-// tickCamera moves a spectator with the followed body and drops a camera
-// whose body died; sneaking or the body dying returns the view to the
-// player's eyes. vanilla: ServerPlayer.tick
 func (c *client) tickCamera() {
 	f := c.camera.Load()
 	if f == nil {
@@ -175,7 +138,6 @@ func (c *client) tickCamera() {
 	c.snapToCamera()
 }
 
-// cameraPosition is where the live entity the snapshot stands for now stands.
 func (e *entitySnapshot) cameraPosition() player.Position {
 	s := e.srv
 	switch ref := e.ref.(type) {
@@ -264,8 +226,6 @@ func (e *entitySnapshot) cameraPosition() player.Position {
 	return e.pos
 }
 
-// cameraAlive reports whether the snapshot's live entity is still in the
-// world.
 func (e *entitySnapshot) cameraAlive() bool {
 	s := e.srv
 	switch ref := e.ref.(type) {
@@ -329,8 +289,6 @@ func (e *entitySnapshot) cameraAlive() bool {
 		s.bobbersMu.Lock()
 		defer s.bobbersMu.Unlock()
 		return !ref.hook.Dead
-	// The block-attached bodies and fixtures have no dead flag: they live
-	// while in their list.
 	case *paintingEntity:
 		s.paintingsMu.Lock()
 		defer s.paintingsMu.Unlock()
@@ -351,8 +309,6 @@ func (e *entitySnapshot) cameraAlive() bool {
 	return false
 }
 
-// cameraPosition and cameraAlive read a spectated player: their position
-// and whether they died or left.
 func (c *client) cameraPosition() player.Position { return c.player.Position() }
 
 func (c *client) cameraAlive() bool {
@@ -361,13 +317,9 @@ func (c *client) cameraAlive() bool {
 		return false
 	default:
 	}
-	// A body on the end credits is not watchable; the watcher's view returns
-	// before the credits' respawn.
 	return !c.wonGame.Load() && !c.player.Vitals().Dead
 }
 
-// cameraCommandByID is the command entity with this protocol ID in the
-// player's dimension, nil if not there: a Spectator Action's target.
 func (c *client) cameraCommandByID(id int32) command.Entity {
 	for _, e := range c.Entities(command.EntityQuery{}) {
 		if e.EntityID() == id && e.DimensionName() == c.dimension().name {
@@ -377,9 +329,6 @@ func (c *client) cameraCommandByID(id int32) command.Entity {
 	return nil
 }
 
-// pickableForCamera reports whether a camera may point at a body: not a
-// spectator, and not an unpickable body (item, orb, flying projectile,
-// marker armor stand). vanilla: Entity.isPickable
 func pickableForCamera(e command.Entity) bool {
 	switch v := e.(type) {
 	case *client:
@@ -390,12 +339,6 @@ func pickableForCamera(e command.Entity) bool {
 	return false
 }
 
-// cameraPickable is Entity.isPickable for a snapshot's live body: living
-// mobs and mannequins, boats, minecarts, end crystals, non-marker armor
-// stands, primed TNT, falling blocks, block-attached bodies, cushions,
-// interactions, shulker bullets and redirectable projectiles; arrows and
-// the rest fall through to never. Read under the kind's lock.
-// vanilla: Entity.isPickable, LivingEntity.isPickable, ArmorStand.isPickable, PrimedTnt.isPickable, FallingBlockEntity.isPickable, Projectile.isPickable, AbstractMinecart.isPickable, EndCrystal.isPickable, BlockAttachedEntity.isPickable, Interaction.isPickable, ShulkerBullet.isPickable
 func (e *entitySnapshot) cameraPickable() bool {
 	s := e.srv
 	switch ref := e.ref.(type) {
@@ -444,10 +387,6 @@ func (e *entitySnapshot) cameraPickable() bool {
 	return false
 }
 
-// handleTeleportToEntity moves a spectator to the player the teleport menu
-// names, across dimensions if needed. Only players are looked up; an
-// unknown UUID or non-spectator sender is ignored.
-// vanilla: ServerGamePacketListenerImpl.handleTeleportToEntityPacket
 func (c *client) handleTeleportToEntity(r *protocol.Reader) error {
 	id := r.ReadUUID()
 	if err := r.Err(); err != nil {
@@ -465,10 +404,6 @@ func (c *client) handleTeleportToEntity(r *protocol.Reader) error {
 	return nil
 }
 
-// handleSpectatorAction handles a spectator's left-click on a body,
-// pointing the camera at it unless it is outside the world border, beyond
-// entity interaction reach, or never a camera target.
-// vanilla: ServerGamePacketListenerImpl.handleSpectatorAction
 func (c *client) handleSpectatorAction(r *protocol.Reader) error {
 	id := r.ReadVarInt()
 	if err := r.Err(); err != nil {
@@ -487,15 +422,12 @@ func (c *client) handleSpectatorAction(r *protocol.Reader) error {
 	if target == nil {
 		return nil
 	}
-	// Reach is from the eyes to the body's box, as for a right-click.
-	// vanilla: Player.isWithinEntityInteractionRange
 	pos := c.player.Position()
 	eyeY := pos.Y + c.dims(c.player.Appearance().Pose).EyeHeight
 	minX, minY, minZ, maxX, maxY, maxZ := target.Box()
 	if !rules.WithinEntityInteractionRange(c.entityRange(), pos.X, eyeY, pos.Z, minX, minY, minZ, maxX, maxY, maxZ) {
 		return nil
 	}
-	// vanilla: ServerGamePacketListenerImpl.handleSpectatorAction
 	if p := target.Position(); !c.dimension().border.ContainsBlock(int32(math.Floor(p.X)), int32(math.Floor(p.Z))) {
 		return nil
 	}

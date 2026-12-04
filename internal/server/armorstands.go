@@ -20,37 +20,20 @@ import (
 	"github.com/google/uuid"
 )
 
-// The armor stands of the worlds, the patterns the paintings': one lock for
-// the whole collection, sends made outside it, the thin adapter over the
-// plain value internal/server/entity ticks. What a stand is and what its tick does
-// lives there; this file holds the dimension it belongs to, the identity
-// the packets and the save address it by, and what each client has been
-// told about it. A stand arrives on a placement or a summon and leaves in a
-// break — a punch's second, a fire's last bite, a blast — with the item it
-// is and everything it was holding laid behind it.
-
-// armorStandEntity is one armor stand in a world.
 type armorStandEntity struct {
 	stand *entity.ArmorStand
 	w     *world.World
 	uuid  uuid.UUID
 	bodySeat
 	bodyTrack[*armorStandMeta]
-	// metaSeen is the snapshot the last tracking pass saw.
 	metaSeen *armorStandMeta
 	portal   rules.EntityPortal
 
-	// tags are the scoreboard tags, what the tag selector option matches
-	// and /tag edits. Guarded by the stands lock, like the rest of a
-	// stand's own fields.
 	tags nbt.StringSet
 
 	custom customName
 	look   entityLook
 
-	// Entity.load changes Fire and HasVisualFire without changing the shared
-	// fire flag; only an entity tick refreshes it.
-	// vanilla: Entity.load, Entity.setSharedFlagOnFire
 	onFire      bool
 	spawnReason uint8 // plugin.SpawnReason+1; 0 means SpawnDefault
 
@@ -58,9 +41,6 @@ type armorStandEntity struct {
 	metadata *armorStandMeta
 }
 
-// standTracker tracks the armor stands. A stand is told where it went on a
-// movement tick (every entity.ArmorStandInterval ticks; a teleport waits for
-// the next one), see standMove.
 var standTracker = trackedKind[*armorStandEntity, *armorStandMeta]{
 	admitsType:       func(typ string) bool { return typ == armorStandEntityID },
 	steppedPath:      true,
@@ -85,7 +65,6 @@ var standTracker = trackedKind[*armorStandEntity, *armorStandMeta]{
 	own:     armorStandMetaOf,
 }
 
-// newArmorStandEntity builds one stand of a world with a fresh identity.
 func (s *Server) newArmorStandEntity(w *world.World, x, y, z float64) *armorStandEntity {
 	return &armorStandEntity{
 		stand: entity.NewArmorStand(s.nextEntity(), x, y, z),
@@ -94,20 +73,14 @@ func (s *Server) newArmorStandEntity(w *world.World, x, y, z float64) *armorStan
 	}
 }
 
-// registerArmorStand puts a built stand into the world, the summon's and
-// the wake's door, and shows it to every player in range.
 func (s *Server) registerArmorStand(ent *armorStandEntity) { standTracker.register(s, ent) }
 
-// removeArmorStandLocked takes a stand out of the list. The stands lock is
-// held.
 func (s *Server) removeArmorStandLocked(ent *armorStandEntity) {
 	standTracker.unfile(ent)
 	s.armorStands = slices.DeleteFunc(s.armorStands, func(o *armorStandEntity) bool { return o == ent })
 	s.entityDestroyed(ent.uuid)
 }
 
-// armorStandByIDLocked finds the stand an entity ID names, nil for one
-// gone. The stands lock is held.
 func (s *Server) armorStandByIDLocked(w *world.World, id int32) *armorStandEntity {
 	for _, ent := range s.armorStands {
 		if ent.stand.ID == id && ent.w == w {
@@ -117,11 +90,7 @@ func (s *Server) armorStandByIDLocked(w *world.World, id int32) *armorStandEntit
 	return nil
 }
 
-// armorStandSnapshots reads every live stand's box under the stands lock,
-// before a projectile tick takes its own locks: the stands lock is taken
-// beneath none of them. Each world's stands come back as the boxes a
-// flight's swept line may meet, the target type what tells a stand from the
-// bodies beside it. A marker holds no box to hit.
+// Read before taking projectile locks.
 func (s *Server) armorStandSnapshots(reach *thrownReach) map[*world.World][]entity.ArrowTarget {
 	s.armorStandsMu.Lock()
 	defer s.armorStandsMu.Unlock()
@@ -147,18 +116,9 @@ func (s *Server) armorStandSnapshots(reach *thrownReach) map[*world.World][]enti
 	return byWorld
 }
 
-// goatSensorReach is how far from a goat a stand can matter, in blocks: the
-// 16-block sensor box plus the half widths of a goat and a stand.
-// vanilla: NearestLivingEntitySensor
 const goatSensorReach = 16.7
 
-// armorStandRamTargets reads the visible stands near each goat under the
-// stands lock, before the mob lock, as the targets a goat's ram may pick. A
-// marker, invisible or invulnerable stand is no target. Stands keep their
-// list order, which the goals' nearest-target ties read. Nil when there is
-// none.
-// vanilla: LivingEntity.canBeSeenAsEnemy, ArmorStand.canBeSeenByAnyone,
-// NearestLivingEntitySensor
+// Read before taking the mob lock and preserve list order for target ties.
 func (s *Server) armorStandRamTargets() map[*world.World][]entity.StandTarget {
 	var goatAreas map[*world.World][][2]float64
 	s.lockTick(&s.mobsMu)
@@ -184,8 +144,6 @@ func (s *Server) armorStandRamTargets() map[*world.World][]entity.StandTarget {
 	}
 	s.armorStandsMu.Lock()
 	defer s.armorStandsMu.Unlock()
-	// keys pack a stand's ID over its place in ents, so that sorting plain
-	// integers puts ents in ID order.
 	ents := make([]*armorStandEntity, 0, 512)
 	keys := make([]uint64, 0, 512)
 	var (
@@ -217,8 +175,6 @@ func (s *Server) armorStandRamTargets() map[*world.World][]entity.StandTarget {
 	if len(ents) == 0 {
 		return nil
 	}
-	// Goats whose areas overlap find a stand twice. The list is in the order
-	// the stands were made, which their IDs follow.
 	slices.Sort(keys)
 	byWorld := make(map[*world.World][]entity.StandTarget)
 	var (
@@ -251,7 +207,6 @@ func (s *Server) armorStandRamTargets() map[*world.World][]entity.StandTarget {
 	return byWorld
 }
 
-// standRam is a goat's ram landing on a stand.
 type standRam struct {
 	w    *world.World
 	id   int32
@@ -259,8 +214,6 @@ type standRam struct {
 	push float64
 }
 
-// ramStand shoves the stand a goat rammed; the blow does no damage.
-// vanilla: RamTarget.tick, LivingEntity.knockback
 func (s *Server) ramStand(r standRam) {
 	s.armorStandsMu.Lock()
 	defer s.armorStandsMu.Unlock()
@@ -269,13 +222,11 @@ func (s *Server) ramStand(r standRam) {
 	}
 }
 
-// the two sounds of an armor stand's arrival and its end.
 const (
 	soundArmorStandPlace = registry.SoundEntityArmorStandPlace
 	soundArmorStandBreak = registry.SoundEntityArmorStandBreak
 )
 
-// armorStandPairing is what shows a stand: the spawn, then what follows it.
 func armorStandPairing(ent *armorStandEntity) []outbound {
 	packets := []outbound{
 		{id: protocol.IDPlaySpawnEntity, data: spawnArmorStandPayload(ent)},
@@ -288,10 +239,6 @@ func armorStandPairing(ent *armorStandEntity) []outbound {
 	return bundle(ent.seatPairing(pairing(packets...)))
 }
 
-// spawnArmorStandPayload builds the Spawn Entity packet for a stand: the
-// type, the position of its feet, the yaw it was placed or summoned at,
-// and no velocity, of which a stand standing still has none. The head yaw
-// is the yaw again, a living body's needing one somewhere.
 func spawnArmorStandPayload(ent *armorStandEntity) []byte {
 	s := ent.stand
 	return spawnEntityPayload(spawnEntity{
@@ -302,8 +249,6 @@ func spawnArmorStandPayload(ent *armorStandEntity) []byte {
 	})
 }
 
-// armorStandPoseIndices pairs each pose entry's metadata index with its
-// slot in the stand's own Pose array, in the order the metadata sends them.
 var armorStandPoseIndices = [][2]uint8{
 	{protocol.MetadataIndexArmorStandHead, 0},
 	{protocol.MetadataIndexArmorStandBody, 1},
@@ -313,13 +258,8 @@ var armorStandPoseIndices = [][2]uint8{
 	{protocol.MetadataIndexArmorStandRightLeg, 5},
 }
 
-// armorStandPoseParts names the six pose parts in the stand's own Pose
-// array's order, the names the Pose compound of a save and of a summon's
-// tag carry.
 var armorStandPoseParts = [...]string{"Head", "Body", "LeftArm", "RightArm", "LeftLeg", "RightLeg"}
 
-// armorStandFlags is the stand's own flags byte at metadata index 15.
-// vanilla: ArmorStand.defineSynchedData
 func armorStandFlags(s *entity.ArmorStand) uint8 {
 	var flags uint8
 	if s.Small {
@@ -337,9 +277,6 @@ func armorStandFlags(s *entity.ArmorStand) uint8 {
 	return flags
 }
 
-// armorStandEquipment builds the Set Equipment packet carrying all six of
-// a stand's slots, held and worn, whether or not they hold anything, so
-// taking a piece off reaches the watchers as clearly as putting one on.
 func armorStandEquipment(ent *armorStandEntity) []byte {
 	s := ent.stand
 	stacks := [6]protocol.ItemStack{
@@ -359,9 +296,6 @@ func armorStandEquipment(ent *armorStandEntity) []byte {
 	return b.Bytes()
 }
 
-// armorStandWithinReach reports whether the player's eyes are within the
-// attack or the entity-interaction range of the stand's box, the reach
-// check the punch and the use both run before they read the click.
 func (c *client) armorStandWithinReach(ent *armorStandEntity, attack bool) bool {
 	minX, minY, minZ, maxX, maxY, maxZ := ent.stand.BlastBox()
 	if attack {
@@ -372,20 +306,12 @@ func (c *client) armorStandWithinReach(ent *armorStandEntity, attack bool) bool 
 		minX, minY, minZ, maxX, maxY, maxZ)
 }
 
-// placeArmorStand handles one use of the armor stand item, vanilla
-// ArmorStandItem.useOn: a stand stands where a block would go — the
-// clicked cell where it can be replaced, the face's neighbour otherwise —
-// facing its placer, where its box is free of blocks and of every body.
-// handled is true when the held item was a stand, the use answered either
-// way.
 func (c *client) placeArmorStand(hand, x, y, z, face int32) (handled bool, err error) {
 	c.useSwing = swingNone
 	stack := c.heldItem(hand)
 	if registry.Item(stack.ItemID) != registry.ItemArmorStand {
 		return false, nil
 	}
-	// The bottom face is no face to stand one on.
-	// vanilla: ArmorStandItem.useOn
 	if face == protocol.FaceBottom {
 		return true, nil
 	}
@@ -395,22 +321,14 @@ func (c *client) placeArmorStand(hand, x, y, z, face int32) (handled bool, err e
 	if !rules.CanBeReplaced(w.BlockAt(x, y, z), registry.Block(registry.BlockCount), ctx) {
 		off := protocol.FaceOffset[face]
 		nx, ny, nz = x+off[0], y+off[1], z+off[2]
-		// A neighbour nothing replaces — solid blocks on every side of
-		// the click — answers with nothing stood up and the item kept.
 		if !rules.CanBeReplaced(w.BlockAt(nx, ny, nz), registry.Block(registry.BlockCount), rules.PlacementContext{Face: face}) {
 			return true, nil
 		}
 	}
-	// The box the stand would fill has to be free of blocks and of every
-	// body: it cannot be stood into a ceiling or onto a player.
-	// vanilla: ArmorStandItem.useOn, CollisionGetter.noCollision, getEntities
 	box := entity.ArmorStandPlacementBox(nx, ny, nz)
 	if w.BoxCollides(box.Corners()) || c.srv.boxTaken(w, box) {
 		return true, nil
 	}
-	// The stand drops onto the shapes of the cell below, EntityType.create's
-	// getYOffset, so one placed on a bottom slab rests on the slab's top.
-	// vanilla: ArmorStandItem.useOn, EntityType.getYOffset
 	spawnY := float64(ny) + w.SpawnYOffset(nx, ny, nz, true, entity.ArmorStandWidth/2)
 	ent := c.srv.newArmorStandEntity(w, float64(nx)+0.5, spawnY, float64(nz)+0.5)
 	ent.stand.Yaw = entity.ArmorStandPlacementYaw(c.player.Position().Yaw)
@@ -421,12 +339,9 @@ func (c *client) placeArmorStand(hand, x, y, z, face int32) (handled bool, err e
 		return true, nil
 	}
 	c.gameEventAt(rules.GameEventEntityPlace, ent.stand.X, ent.stand.Y, ent.stand.Z, 0)
-	// The place sound reaches the players within its earshot, the placer
-	// included. vanilla: ArmorStandItem.useOn, SoundEvents.ARMOR_STAND_PLACE
 	c.srv.broadcastSoundID(w, soundArmorStandPlace, protocol.SoundCategoryBlock,
 		ent.stand.X, ent.stand.Y, ent.stand.Z, 0.75, 0.8)
 	c.awardUsedHeld(hand)
-	// The stand is spent outside creative. vanilla: ItemStack.consume
 	if c.player.GameMode() != protocol.GameModeCreative {
 		if err := c.consumeHeld(hand); err != nil {
 			return true, err
@@ -435,9 +350,6 @@ func (c *client) placeArmorStand(hand, x, y, z, face int32) (handled bool, err e
 	return true, nil
 }
 
-// boxTaken reports whether any non-spectator body's box overlaps the box a
-// placement would fill — vanilla's Level.getEntities(null, box).isEmpty().
-// Each entity list is walked under its own lock alone.
 func (s *Server) boxTaken(w *world.World, box entity.AABB) bool {
 	s.mu.RLock()
 	clients := s.clientsLocked()
@@ -481,8 +393,6 @@ func (s *Server) boxTaken(w *world.World, box entity.AABB) bool {
 	return s.looseBoxTaken(w, box) || s.arrowOrCloudBoxTaken(w, box) || s.frameBoxTaken(w, box)
 }
 
-// looseBoxTaken is boxTaken's half over the items, orbs, TNT, falling
-// blocks, boats and minecarts.
 func (s *Server) looseBoxTaken(w *world.World, box entity.AABB) bool {
 	s.itemsMu.Lock()
 	for _, it := range s.items {
@@ -534,16 +444,10 @@ func (s *Server) looseBoxTaken(w *world.World, box entity.AABB) bool {
 	return false
 }
 
-// applyArmorStandItemData applies an armor stand item's own data to a
-// stand being placed: the custom_name component's name first, the
-// entity_data compound's fields after, so an entity_data CustomName wins.
-// entity_data that names a type other than armor_stand is ignored.
-// vanilla: EntityType.createDefaultStackConfig
 func (s *Server) applyArmorStandItemData(ent *armorStandEntity, stack protocol.ItemStack) {
 	ent.custom = customNameOfStack(stack)
 	if compound := itemEntityData(stack, protocol.EntityTypeArmorStand); compound != nil {
 		custom := customNameOfTag(compound)
-		// Item entity_data is merged over the entity's component-derived name.
 		if _, named := compound["CustomName"]; !named {
 			custom.wire = ent.custom.wire
 		}
@@ -552,14 +456,6 @@ func (s *Server) applyArmorStandItemData(ent *armorStandEntity, stack protocol.I
 	}
 }
 
-// attackArmorStand handles a swing at a stand: a creative hand takes it
-// down at once, a survival one shakes it and — punched again within the
-// window — takes it down with its drops; the blow's sounds, sweep, wear, use count
-// and exhaustion follow as against a mob. An invisible or marker stand ignores the
-// hit, an invulnerable one refuses a survival hand's punch whole, and a
-// player who may not build cannot break one. handled is true when the
-// target was a stand, in reach or not.
-// vanilla: Player.attack, ArmorStand.hurtServer
 func (c *client) attackArmorStand(target int32) bool {
 	s := c.srv
 	s.armorStandsMu.Lock()
@@ -568,14 +464,11 @@ func (c *client) attackArmorStand(target int32) bool {
 		s.armorStandsMu.Unlock()
 		return false
 	}
-	// Out of reach spends nothing; the swing was still spent on the stand
-	// and not on some mob behind it.
 	mode := c.player.GameMode()
 	if ent.stand.IgnoresPunch(mode == protocol.GameModeAdventure) || !c.armorStandWithinReach(ent, true) {
 		s.armorStandsMu.Unlock()
 		return true
 	}
-	// vanilla: ArmorStand.skipAttackInteraction
 	if !c.mayInteractAt(int32(math.Floor(ent.stand.X)), int32(math.Floor(ent.stand.Z))) {
 		s.armorStandsMu.Unlock()
 		return true
@@ -587,7 +480,6 @@ func (c *client) attackArmorStand(target int32) bool {
 		s.armorStandsMu.Unlock()
 		_, ok := s.askNonlivingDamage(c.theWorld(), id, meleeDamageType(held), &damageCause{entityID: c.player.EntityID}, 1)
 		s.armorStandsMu.Lock()
-		// The swing is spent on a refused or vanished stand all the same.
 		if !ok || s.armorStandByIDLocked(c.theWorld(), target) != ent {
 			s.armorStandsMu.Unlock()
 			return true
@@ -607,15 +499,11 @@ func (c *client) attackArmorStand(target int32) bool {
 	}
 	s.armorStandsMu.Unlock()
 	if outcome == entity.PunchRefused {
-		// The refused hurt lands nothing, and vanilla's Player.attack plays
-		// the no-damage sound for a blow that did not land.
 		c.attackSound(soundAttackNoDamage)
 		return true
 	}
 	c.standBlowFeedback(ent, held, victim.loot, bx0, by0, bz0, bx1, by1, bz1)
 	if outcome == entity.PunchBroke {
-		// A creative hand's punch leaves the burst and the sound behind
-		// but no drops; a survival break lays the item and the equipment.
 		brk := armorStandBreak{particles: true}
 		if !creative {
 			brk.item, brk.equipment = true, true
@@ -634,9 +522,6 @@ func (c *client) attackArmorStand(target int32) bool {
 	return true
 }
 
-// standBlowFeedback plays a landed blow's knockback, sweep and sounds on a
-// stand; the swing packet spends the cooldown, and smashStand the smash.
-// vanilla: Player.attack
 func (c *client) standBlowFeedback(ent *armorStandEntity, held protocol.ItemStack, loot func() *rules.LootEntity, minX, minY, minZ, maxX, maxY, maxZ float64) {
 	strength := rules.AttackStrengthScale(int(c.attackStrengthTicks.Load()), c.attackSpeed())
 	ctx := c.attackEnchContext(meleeDamageType(held), protocol.EntityTypeArmorStand, loot)
@@ -661,19 +546,12 @@ func (c *client) standBlowFeedback(ent *armorStandEntity, held protocol.ItemStac
 	c.landedBlowFeedback(fx, standID)
 }
 
-// standBlowCosts charges the weapon's use count, wear and the exhaustion of
-// a blow that hurt a stand. vanilla: Player.itemAttackInteraction, causeFoodExhaustion
 func (c *client) standBlowCosts(held protocol.ItemStack) {
 	c.awardWeaponHit(held)
 	c.wearHeld(protocol.HandMain, registry.StackDamagePerAttack(held))
 	c.exhaust(rules.AttackExhaustion)
 }
 
-// sweepStands punches every stand a sword's sweep reaches: the shake or the
-// break a hand's own punch would land, none for a marker, an invisible
-// stand or a hand that may not build. reaches decides which stands lie in
-// the sweep; a stand that only shakes is shoved along yaw.
-// vanilla: Player.doSweepAttack, ArmorStand.hurtServer
 func (c *client) sweepStands(yaw float64, reaches func(ent *armorStandEntity) bool) {
 	s := c.srv
 	w := c.theWorld()
@@ -708,9 +586,6 @@ func (c *client) sweepStands(yaw float64, reaches func(ent *armorStandEntity) bo
 	}
 }
 
-// smashStand lands the held mace's smash on a stand a punch hurt: any hurt
-// that returns true counts as a hit, the shaking one included.
-// vanilla: ArmorStand.hurtServer, MaceItem.hurtEnemy
 func (c *client) smashStand(v smashVictim) {
 	held := c.heldItem(protocol.HandMain)
 	fall, smash := c.smashFall(held)
@@ -720,12 +595,6 @@ func (c *client) smashStand(v smashVictim) {
 	c.finishMeleeItemEffects(held, c.attackEnchContext(meleeDamageType(held), protocol.EntityTypeArmorStand, v.loot), fall, smash)
 }
 
-// useOnArmorStand right-clicks a stand, vanilla ArmorStand.interact: a held
-// item goes into its own slot and only an empty hand uses the clicked slot;
-// a locked slot refuses the click. handled is true when the target was a
-// stand and the use was consumed, false where the click falls through to
-// the plain entity interact.
-// vanilla: ArmorStand.interact, swapItem
 func (c *client) useOnArmorStand(target int32, hand int32, ox, oy, oz float64) (handled bool, err error) {
 	s := c.srv
 	asked := false
@@ -736,9 +605,6 @@ again:
 		s.armorStandsMu.Unlock()
 		return false, nil
 	}
-	// Vanilla's handleInteract verifies the body's box against the entity
-	// interaction range before the use is read at all: a use past the
-	// reach is no use.
 	if !c.armorStandWithinReach(ent, false) {
 		s.armorStandsMu.Unlock()
 		return true, nil
@@ -774,29 +640,19 @@ again:
 	c.replaceHeldWith(hand, handStack)
 	s.broadcastWorld(c.theWorld(), protocol.IDPlayEntityEquipment, equipment)
 	s.slotEquipFeedback(c.theWorld(), slot, before, after, fx)
-	// vanilla: InteractionResult.SUCCESS_SERVER — the use swings the arm.
 	c.useSwing = swingServer
 	return true, nil
 }
 
-// armorStandBreak says what a stand's end leaves behind.
 type armorStandBreak struct {
-	// item lays the item the stand is, named with the stand's own.
 	item bool
-	// equipment lays what the stand held and wore.
+
 	equipment bool
-	// particles sends the ten oak-plank block particles.
 	particles bool
-	// removed says the removal already went to the stand's watchers.
+
 	removed bool
 }
 
-// breakArmorStandTail is the half of a stand's end that runs after the
-// lock: the removal out of every view, the break sound — which plays
-// whatever the game rules — the plank burst where the caller asks, and,
-// while block_drops stands, the drops each about the block its end names:
-// the stand item at the stand's own cell, the equipment a block above.
-// vanilla: ArmorStand.brokenByPlayer, brokenByAnything, showBreakingParticles
 func (s *Server) breakArmorStandTail(ent *armorStandEntity, brk armorStandBreak) {
 	s.stopSeatRiding(ent)
 	s.nonLivingDied(ent.w, ent.stand.X, ent.stand.Y, ent.stand.Z, rules.GameEventContext{})
@@ -826,12 +682,6 @@ func (s *Server) breakArmorStandTail(ent *armorStandEntity, brk armorStandBreak)
 	}
 }
 
-// arrowStandHit is an armor stand a shaft's sweep met: the world it stands
-// in, its entity ID, and the shaft itself, so the caller can spend or
-// deflect it once the hurt has answered. damageType, when set, is a thrown
-// body's hurt, which has no shaft. dropless is a creative shooter's
-// hand, which lays nothing; mob is a mob's shaft, which mob_griefing binds;
-// noBuild is a player's shaft whose hand may not build.
 type arrowStandHit struct {
 	hitSound   registry.Sound
 	w          *world.World
@@ -843,13 +693,6 @@ type arrowStandHit struct {
 	noBuild    bool
 }
 
-// arrowHitArmorStand runs the always-kills hurt a projectile deals a stand,
-// ArmorStand.hurtServer's instant break: the body out of the world with the
-// item it is and everything it held laid behind it, a creative shooter's
-// hand laying nothing. It reports whether the hurt landed and whether it was
-// refused; a stand gone from the world between the sweep and the hit is
-// neither, the shaft flying on as if it had never met it.
-// vanilla: ArmorStand.hurtServer
 func (s *Server) arrowHitArmorStand(hit arrowStandHit) (landed, refused bool) {
 	s.armorStandsMu.Lock()
 	ent := s.armorStandByIDLocked(hit.w, hit.standID)
@@ -857,7 +700,6 @@ func (s *Server) arrowHitArmorStand(hit arrowStandHit) (landed, refused bool) {
 		s.armorStandsMu.Unlock()
 		return false, false
 	}
-	// A refused hurt still blocks the shaft, which bounces off the stand.
 	damageType := hit.damageType
 	switch {
 	case damageType != 0:
@@ -899,17 +741,11 @@ func (s *Server) arrowHitArmorStand(hit arrowStandHit) (landed, refused bool) {
 	return true, false
 }
 
-// armorStandBreakingParticles sends the ten oak-plank block particles of a
-// stand's end.
-// vanilla: ArmorStand.showBreakingParticles
 func (s *Server) armorStandBreakingParticles(ent *armorStandEntity) {
 	x, y, z, dx, dy, dz := ent.stand.BreakingParticles()
 	s.sendBlockParticles(ent.w, protocol.ParticleBlock, registry.BlockOakPlanks.DefaultState(), x, y, z, dx, dy, dz, 0.05, 10)
 }
 
-// standSends is what a stand pass gathers: the tracker's pairings and
-// removals, then the moves, each dropped for a client that has left the
-// stand's world by the time it is sent.
 type standSends struct {
 	trackSends
 	told   []outbound
@@ -921,13 +757,9 @@ func (o *standSends) send() {
 	sendShows(o.told, o.toldTo)
 }
 
-// trackStand settles every watcher's view of one stand and tells each one
-// already shown where it went and which metadata changed. The stands lock is held.
 func trackStand(ent *armorStandEntity, watchers []trackingWatcher, near *nearbyPlayers, tick uint64, out *standSends) {
 	body := standTracker.body(ent)
 	now := armorStandMetaOf(ent)
-	// A changed synched value asks for a movement tick off the period.
-	// vanilla: ServerEntity.sendChanges (SynchedEntityData.isDirty)
 	metaChanged := ent.metaSeen != now
 	if ent.metaSeen != nil && metaChanged {
 		ent.needsSync = true
@@ -940,8 +772,6 @@ func trackStand(ent *armorStandEntity, watchers []trackingWatcher, near *nearbyP
 	}
 	still, prevTick := body.stillSince(tick)
 	listed := body.watchers(near)
-	// Every shown watcher already holds this metadata and position, and no
-	// movement is due: nothing is left to tell or settle.
 	if still && !metaChanged && !mt.gate && attributes == nil && !watchersChanged(watchers, listed, prevTick) {
 		return
 	}
@@ -973,8 +803,6 @@ func trackStand(ent *armorStandEntity, watchers []trackingWatcher, near *nearbyP
 	}
 }
 
-// watchersChanged reports whether any listed watcher read different inputs
-// since the pass of tick prevTick.
 func watchersChanged(watchers []trackingWatcher, listed []int, prevTick uint64) bool {
 	for _, i := range listed {
 		if !unchanged(true, watchers[i].changedAt, prevTick) {
@@ -984,10 +812,6 @@ func watchersChanged(watchers []trackingWatcher, listed []int, prevTick uint64) 
 	return false
 }
 
-// standMove tells one watcher where the stand went: a relative move when the
-// step fits and the ground flag is unchanged, a stepped Teleport Entity
-// otherwise (see moveDiff).
-// vanilla: ServerEntity.sendChanges
 func standMove(v *trackedBody[*armorStandEntity, *armorStandMeta], told *toldBody[*armorStandMeta], c *client, mt moveTick, out *standSends) {
 	mt.forced = false
 	if packet, ok := v.movePacket(told, mt); ok {
@@ -996,9 +820,6 @@ func standMove(v *trackedBody[*armorStandEntity, *armorStandMeta], told *toldBod
 	}
 }
 
-// tickArmorStandTracking settles the view of every stand a frozen world
-// holds, teleports included.
-// vanilla: ChunkMap.tick
 func (s *Server) tickArmorStandTracking(watchers []trackingWatcher) {
 	near := nearbyTracking(watchers)
 	defer near.release()
@@ -1027,12 +848,10 @@ func (s *Server) tickArmorStands() {
 
 	var (
 		broken []tornStand
-		// voided are the stands that fell out of the world: removed with
-		// nothing laid down.
 		voided []tornStand
 		out    standSends
 		gates  []gatewayTouch
-		// travels are the stands the portal pass caught.
+
 		travels []armorStandPortalTravel
 	)
 	var located []standLocated
@@ -1062,7 +881,6 @@ func (s *Server) tickArmorStands() {
 		s.notePortalTouch(nil, ent.uuid, ent.w, ent.stand.X, ent.stand.Y, ent.stand.Z, state)
 		if kind, due := ent.portal.Step(state, rules.PortalTransitionTime, portalCooldownTicks); due {
 			standTracker.unfile(ent)
-			// The watchers left after any pre-step pass get the removal.
 			watchers := trackedWatchers(ent.tracked)
 			travels = append(travels, armorStandPortalTravel{ent: ent, kind: kind, watchers: watchers})
 			continue
@@ -1081,8 +899,6 @@ func (s *Server) tickArmorStands() {
 				case entity.ArmorStandVoided:
 					fell, torn = true, true
 				case entity.ArmorStandBroke:
-					// The health the tick took ran out; the tail — the removal,
-					// the sound, the drops — runs once the lock is given back.
 					broke, torn = true, true
 				case entity.ArmorStandDousedCauldron:
 					cauldrons = append(cauldrons, cellSpot{ent.w, int32(item.X), int32(item.Y), int32(item.Z)})
@@ -1095,9 +911,6 @@ func (s *Server) tickArmorStands() {
 				}
 			}
 			if torn {
-				// The watchers left after the pre-step pass dropped any the
-				// teleport took out of range; the removal goes to them only.
-				// vanilla: ServerEntity.removePairing
 				t := tornStand{ent, trackedWatchers(ent.tracked)}
 				if fell {
 					voided = append(voided, t)
@@ -1120,7 +933,6 @@ func (s *Server) tickArmorStands() {
 				groundSteps = append(groundSteps, st)
 			}
 		}
-		// ArmorStand.hasPhysics gates all inside-block effects.
 		if !riding && !ent.stand.Marker && !ent.stand.NoGravity {
 			if gx, gy, gz, ok := entity.EndGatewayInside(ent.w, from, ent.stand.Box()); ok {
 				gates = append(gates, gatewayTouch{
@@ -1134,7 +946,6 @@ func (s *Server) tickArmorStands() {
 	}
 	s.armorStands = alive
 	s.unlockTick(&s.armorStandsMu)
-	// Before the removals: a stand told its pose may break this tick.
 	out.send()
 	s.runBodyLandings(bodyLandings)
 	s.runGroundSteps(groundSteps)
@@ -1162,21 +973,17 @@ func (s *Server) tickArmorStands() {
 	}
 }
 
-// tornStand is a stand the tick ended, with the watchers its removal goes to.
 type tornStand struct {
 	ent      *armorStandEntity
 	watchers []uuid.UUID
 }
 
-// armorStandPortalTravel is one stand the portal pass caught.
 type armorStandPortalTravel struct {
 	ent      *armorStandEntity
 	kind     rules.PortalKind
 	watchers []uuid.UUID
 }
 
-// finishArmorStandTravel sends one stand the portal pass caught across its
-// portal, equipment and all.
 func (s *Server) finishArmorStandTravel(ent *armorStandEntity, kind rules.PortalKind, watchers []uuid.UUID) {
 	standTracker.crossPortal(s, ent, kind, s.registerArmorStand, func(to *world.World, at player.Position) (*armorStandEntity, bool) {
 		twin := armorStandOfTag(s, to, armorStandTag(ent).Entries())
@@ -1189,20 +996,12 @@ func (s *Server) finishArmorStandTravel(ent *armorStandEntity, kind rules.Portal
 	}, &watchers)
 }
 
-// summonArmorStand stands a /summon's stand up at the position given: a
-// tagged one through the same reader a saved stand's wake reads — the
-// command's position the one it ends at, the tag's Pos overridden on the
-// way — and a bare one at its defaults. A tag whose UUID is already a
-// live body's is refused, the caller answering with vanilla's
-// duplicate-UUID message.
 func (s *Server) summonArmorStand(w *world.World, x, y, z float64, tag nbt.Compound, reason plugin.SpawnReason) (*armorStandEntity, error) {
 	if woken, fresh := s.wakeChunkOnce(s.dimensionOfWorld(w),
 		world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}); fresh {
 		s.registerWake(woken)
 	}
 	compound := summonTag(tag, armorStandEntityID, x, y, z)
-	// The chunk the stand stands in is loaded for it, the way every
-	// summon's is.
 	pos := world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}
 	w.Acquire(pos)
 	ent := armorStandOfTag(s, w, compound)
@@ -1220,8 +1019,6 @@ func (s *Server) summonArmorStand(w *world.World, x, y, z float64, tag nbt.Compo
 	return ent, nil
 }
 
-// killArmorStand discards a stand the way the /kill command and vanilla's
-// Entity.kill do: out of the world with nothing laid down behind it.
 func (s *Server) killArmorStand(ent *armorStandEntity) {
 	s.stopSeatRiding(ent)
 	s.armorStandsMu.Lock()
@@ -1232,12 +1029,7 @@ func (s *Server) killArmorStand(ent *armorStandEntity) {
 		removeEntitiesPayload([]int32{ent.stand.ID}))
 }
 
-// armorStandTwinAt builds the stand that continues this one in another
-// dimension, standing at pos: a new stand — new ID, the same UUID — raised
-// from the old one's entity tag, which keeps its flags, pose, equipment,
-// health, name and tags. The caller holds the stands lock or has taken the
-// stand out of the list.
-// vanilla: Entity.teleportCrossDimension
+// Hold the stands lock while saving a registered stand.
 func (s *Server) armorStandTwinAt(ent *armorStandEntity, to *dimension, pos player.Position) *armorStandEntity {
 	twin := armorStandOfTag(s, to.w, armorStandTag(ent).Entries())
 	if twin == nil {
@@ -1247,10 +1039,6 @@ func (s *Server) armorStandTwinAt(ent *armorStandEntity, to *dimension, pos play
 	return twin
 }
 
-// teleportArmorStand puts a stand somewhere else, facing to.Yaw, and leaves
-// the telling to the tracking pass. A /tp (command) also lands it on the
-// ground, gravity or not.
-// vanilla: Entity.teleportTo, TeleportCommand.performTeleport, ServerEntity.sendChanges
 func (s *Server) teleportArmorStand(ent *armorStandEntity, to player.Position, by string, command bool) {
 	standTracker.teleport(s, ent, func() {
 		ent.stand.SetPos(to.X, to.Y, to.Z)
@@ -1263,8 +1051,6 @@ func (s *Server) teleportArmorStand(ent *armorStandEntity, to player.Position, b
 	logTeleported("armor stand", to, by)
 }
 
-// logTeleported logs an entity teleport at debug level. It checks the level
-// first so the arguments are not boxed when debug logging is off.
 func logTeleported(kind string, to player.Position, by string, extra ...any) {
 	if !slog.Default().Enabled(context.Background(), slog.LevelDebug) {
 		return
@@ -1272,9 +1058,6 @@ func logTeleported(kind string, to player.Position, by string, extra ...any) {
 	slog.Debug(kind+" teleported", append([]any{"x", to.X, "y", to.Y, "z", to.Z, "by", by}, extra...)...)
 }
 
-// nameArmorStand gives a stand in reach the name of a name tag, reporting
-// whether it did.
-// vanilla: NameTagItem.interactLivingEntity
 func (c *client) nameArmorStand(target int32, held protocol.ItemStack) bool {
 	s := c.srv
 	s.armorStandsMu.Lock()
@@ -1295,7 +1078,6 @@ func (c *client) nameArmorStand(target int32, held protocol.ItemStack) bool {
 	return true
 }
 
-// standKnockbackScale is what the stand's knockback resistance leaves of a shove.
 func standKnockbackScale(a *entity.ArmorStand) float64 {
 	if attrs := a.Attributes(); attrs != nil {
 		return rules.KnockbackScale(attrs)

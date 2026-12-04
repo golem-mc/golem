@@ -7,17 +7,13 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// standLocated is one armor stand's pack location_changed check, queued under
-// the stands lock and run after it.
+// Run the selector predicate after releasing the stands lock.
 type standLocated struct {
 	ent     *armorStandEntity
 	x, y, z float64
 	changed int32 // the event's Level: entity.LocatedMoved and a bit per changed piece
 }
 
-// standLocated runs the stand's location_changed and tick enchantment effects
-// and returns replace_disk work for the batch.
-// vanilla: EnchantmentHelper.runLocationChangedEffects, tickEffects
 func (s *Server) standLocated(l standLocated) []mobDisk {
 	ent := l.ent
 	ctx := entityItemEnchContext(ent.w, l.x, l.y, l.z, int32(registry.EntityTypeArmorStand))

@@ -8,11 +8,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// runCrafter is one crafter visit: the grid is crafted and the result and
-// remainders go into the container in front or out of the face, one item
-// spent per cell. As with a dispense, the decision is made under the
-// crafter's lock and the act runs after, since the push locks the target.
-// vanilla: CrafterBlock.dispenseFrom
+// Push after releasing the crafter lock because the target takes its own lock.
 func (s *Server) runCrafter(w *world.World, d world.Dispense) {
 	be := w.BlockEntity(d.X, d.Y, d.Z)
 	if be == nil {
@@ -56,9 +52,6 @@ func (s *Server) runCrafter(w *world.World, d world.Dispense) {
 	s.syncContainerViewers(w, d.X, d.Y, d.Z)
 }
 
-// crafterEject puts a product into the container the face opens onto and
-// drops what it did not take, reporting whether it dropped; a craft that found room makes no sound or
-// smoke. vanilla: CrafterBlock.dispenseItem
 func (s *Server) crafterEject(w *world.World, be *world.BlockEntity, stack protocol.ItemStack, d world.Dispense) bool {
 	face := int32(d.Dir)
 	tx, ty, tz := faceOffset(d.X, d.Y, d.Z, face)
@@ -86,9 +79,6 @@ func (s *Server) crafterEject(w *world.World, be *world.BlockEntity, stack proto
 	return true
 }
 
-// setCrafterCrafting writes a crafter's crafting flag: raising it is
-// vanilla's flag-2 write (no neighbour updates), clearing it flag 3.
-// vanilla: CrafterBlock.dispenseFrom, CrafterBlockEntity.serverTick
 func (s *Server) setCrafterCrafting(w *world.World, x, y, z int32, crafting bool) {
 	state := w.BlockAt(x, y, z)
 	if registry.BlockOf(state) != registry.BlockCrafter {
@@ -105,8 +95,6 @@ func (s *Server) setCrafterCrafting(w *world.World, x, y, z int32, crafting bool
 	s.writeBlock(w, x, y, z, state, nil, writeNeighborShapes)
 }
 
-// tickCrafter counts down the crafting animation of one crafter.
-// vanilla: CrafterBlockEntity.serverTick
 func (s *Server) tickCrafter(w *world.World, be *world.BlockEntity) {
 	var done bool
 	be.Tick(func(b *world.BlockEntity) bool {

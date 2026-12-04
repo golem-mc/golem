@@ -18,52 +18,35 @@ import (
 	"github.com/google/uuid"
 )
 
-// Area effect clouds, left by lingering potions, kept like thrown
-// projectiles in one list and tracked by cloudTracker.
-// The pass and shrink are entity.Cloud's; effects on mobs and players apply
-// like a splash's, tells gathered under the locks and sent outside.
-
-// cloudEntity is one cloud: entity.Cloud plus dimension, UUID and
-// tracking.
 type cloudEntity struct {
 	bodySeat
-	// vx, vy, vz is the saved Motion; a cloud never moves on it.
 	vx, vy, vz float64
 	flame      bool
-	// ownerDragon caches the resolved owner type, as AreaEffectCloud.getOwner does.
+
 	ownerDragon bool
 	cloud       *entity.Cloud
 	w           *world.World
 	uuid        uuid.UUID
-	// colour is the potion's colour before forcing the particle's alpha.
+
 	colour int32
-	// contents is the shattered stack's potion contents, kept whole for the
-	// potion_contents NBT /data get reads.
+
 	contents protocol.PotionContents
-	// durationScale is the lingering potion's potion_duration_scale, already
-	// applied to the instances.
+
 	durationScale float32
-	// customParticle overrides the potion-colour particle and is saved as custom_particle.
+
 	customParticle nbt.Tag
-	// ownerUUID is the potion's thrower, the saved Owner.
+
 	ownerUUID uuid.UUID
 	bodyTrack[cloudShown]
-	// fresh marks a cloud spawned since the last cloud pass: vanilla ticks an
-	// entity added during the entity loop only next tick, so a new cloud skips
-	// the pass after its throw.
 	fresh bool
 
-	// tags are the scoreboard tags (tag selector, /tag). Guarded by the cloud
-	// lock.
 	tags nbt.StringSet
-	// custom is the custom name, guarded like tags.
+
 	custom customName
 	look   entityLook
 	entityCounters
 }
 
-// cloudShown is a cloud as one client was last told it; the wire's
-// defaults (radius 3, not waiting) stand for never told.
 type cloudShown struct {
 	radius    float32
 	waiting   bool
@@ -72,12 +55,8 @@ type cloudShown struct {
 	noGravity bool
 }
 
-// cloudUnshown is an untold client's state: the metadata defaults a first
-// tell may omit.
 var cloudUnshown = cloudShown{radius: entity.CloudStartRadius}
 
-// cloudTracker tracks the clouds, which never move: a watcher's own state is
-// the radius and waiting flag it was last told.
 var cloudTracker = trackedKind[*cloudEntity, cloudShown]{
 	admitsType:  func(typ string) bool { return typ == cloudEntityID },
 	rangeChunks: entity.CloudTracking,
@@ -96,14 +75,10 @@ var cloudTracker = trackedKind[*cloudEntity, cloudShown]{
 	own:         (*cloudEntity).cloudState,
 }
 
-// cloudPairing is what shows a cloud: spawn, then non-default metadata
-// (always the particle, and radius and waiting once they changed).
 func cloudPairing(it *cloudEntity) []outbound {
 	return it.seatPairing(spawnAndMetadata(cloudSpawnPayload(it), cloudSpill(it, cloudUnshown, true)))
 }
 
-// cloudSpawnPayload builds a cloud's Spawn Entity; it never moves and has
-// no owner, so velocity and data are zero.
 func cloudSpawnPayload(it *cloudEntity) []byte {
 	c := it.cloud
 	return spawnEntityPayload(spawnEntity{
@@ -112,14 +87,10 @@ func cloudSpawnPayload(it *cloudEntity) []byte {
 	})
 }
 
-// cloudSpill builds a cloud's metadata: radius and waiting where they
-// differ from told, and the particle when particle is set; nil
-// when nothing differs.
 func cloudSpill(it *cloudEntity, told cloudShown, particle bool) []byte {
 	return cloudMetadataTable(it, told, particle, customName{})
 }
 
-// cloudMetadataTable serves pairing, ticking and data writes from one field list.
 func cloudMetadataTable(it *cloudEntity, told cloudShown, particle bool, name customName) []byte {
 	c := it.cloud
 	var b protocol.Buffer
@@ -150,7 +121,6 @@ func cloudMetadataTable(it *cloudEntity, told cloudShown, particle bool, name cu
 			b.PutRaw(data)
 		} else {
 			b.PutVarInt(protocol.ParticleEntityEffect)
-			// vanilla: AreaEffectCloud.updateParticle uses ARGB.opaque.
 			b.PutI32(it.colour | -0x1000000)
 		}
 		wrote = true
@@ -162,13 +132,10 @@ func cloudMetadataTable(it *cloudEntity, told cloudShown, particle bool, name cu
 	return b.Bytes()
 }
 
-// cloudState is the record of what a tell left the client holding.
 func (it *cloudEntity) cloudState() cloudShown {
 	return cloudShown{radius: it.cloud.Radius(), waiting: it.cloud.Waiting(), silent: it.look.silent, flags: it.look.flags(false), noGravity: it.look.noGravity}
 }
 
-// spawnCloud spawns a lingering potion's cloud raining its effects, in the
-// world event's colour, keeping the stack's contents for its NBT.
 func (s *Server) spawnCloud(w *world.World, x, y, z float64, effects []effect.Instance, colour int32, contents protocol.PotionContents, durationScale float32, ownerUUID uuid.UUID) {
 	it := &cloudEntity{
 		cloud:         entity.NewCloud(s.nextEntity(), x, y, z, effects),
@@ -183,8 +150,6 @@ func (s *Server) spawnCloud(w *world.World, x, y, z float64, effects []effect.In
 	s.registerCloud(it)
 }
 
-// The cloud a creeper's blast leaves.
-// vanilla: Creeper.spawnLingeringCloud
 const (
 	creeperCloudRadius        = 2.5
 	creeperCloudRadiusOnUse   = -0.5
@@ -193,16 +158,12 @@ const (
 	creeperCloudDurationScale = 0.25
 )
 
-// creeperCloud is a creeper's effects at its blast, read under the mob lock.
 type creeperCloud struct {
 	w       *world.World
 	x, y, z float64
 	effects []effect.Instance
 }
 
-// spawnCreeperCloud leaves the cloud carrying the creeper's effects as its
-// custom effects, with no potion and no owner.
-// vanilla: Creeper.spawnLingeringCloud
 func (s *Server) spawnCreeperCloud(c creeperCloud) {
 	contents := protocol.PotionContents{Potion: protocol.NoPotion}
 	for _, in := range c.effects {
@@ -219,18 +180,10 @@ func (s *Server) spawnCreeperCloud(c creeperCloud) {
 		colour: rules.PotionColour(contents), contents: contents, durationScale: creeperCloudDurationScale})
 }
 
-// cloudOfTag builds a cloud from a saved compound, nil without a place or
-// identity. Effects come from the saved potion contents at the saved
-// duration scale; timing fields take vanilla's defaults.
-// vanilla: AreaEffectCloud.readAdditionalSaveData
 func (s *Server) cloudOfTag(w *world.World, compound nbt.Compound) *cloudEntity {
 	return s.buildCloudOfTag(w, compound, true)
 }
 
-// buildCloudOfTag builds a cloud from compound, optionally upgrading pre-26.3
-// block_state tags in custom_particle for disk loads while keeping command
-// inputs on the 26.3 codec.
-// vanilla: AreaEffectCloud.readAdditionalSaveData, BlockStateFieldNamesFix
 func (s *Server) buildCloudOfTag(w *world.World, compound nbt.Compound, upgradeLegacy bool) *cloudEntity {
 	x, y, z, ok := entityPositionOfTag(compound)
 	if !ok {
@@ -246,8 +199,6 @@ func (s *Server) buildCloudOfTag(w *world.World, compound nbt.Compound, upgradeL
 	return it
 }
 
-// applyCloudTag reloads saved fields without replacing the cloud's victim cooldowns.
-// vanilla: AreaEffectCloud.readAdditionalSaveData
 func applyCloudTag(it *cloudEntity, compound nbt.Compound) {
 	applyCloudTagWith(it, compound, false)
 }
@@ -297,9 +248,6 @@ func applyCloudTagWith(it *cloudEntity, compound nbt.Compound, upgradeLegacy boo
 	}
 }
 
-// upgradeLegacyCloudParticle rewrites a pre-26.3 {Name, Properties} block_state
-// inside a saved cloud's custom_particle to the 26.3 codec tag.
-// vanilla: V4420, V3818_4, BlockStateFieldNamesFix
 func upgradeLegacyCloudParticle(tag nbt.Tag) nbt.Tag {
 	particle, ok := nbt.CompoundView(tag)
 	if !ok {
@@ -321,7 +269,6 @@ func upgradeLegacyCloudParticle(tag nbt.Tag) nbt.Tag {
 	return upgraded
 }
 
-// registerCloud adds a built cloud and shows it to players in range.
 func (s *Server) registerCloud(it *cloudEntity) { cloudTracker.register(s, it) }
 
 func (s *Server) arrowOrCloudBoxTaken(w *world.World, box entity.AABB) bool {
@@ -340,7 +287,6 @@ func (s *Server) arrowOrCloudBoxTaken(w *world.World, box entity.AABB) bool {
 	return false
 }
 
-// killCloud discards a cloud. vanilla: Entity.kill
 func (s *Server) killCloud(it *cloudEntity) {
 	s.arrowsMu.Lock()
 	it.cloud.Dead = true
@@ -352,8 +298,6 @@ func (s *Server) killCloud(it *cloudEntity) {
 		removeEntitiesPayload([]int32{it.cloud.ID}))
 }
 
-// teleportCloud moves a cloud; the tick tells its viewers.
-// vanilla: Entity.teleportTo, ServerEntity.sendChanges
 func (s *Server) teleportCloud(it *cloudEntity, to player.Position, by string) {
 	cloudTracker.teleport(s, it, func() {
 		it.cloud.SetPos(to.X, to.Y, to.Z)
@@ -361,10 +305,6 @@ func (s *Server) teleportCloud(it *cloudEntity, to player.Position, by string) {
 	})
 }
 
-// cloudTwinAt builds the cloud continuing this one in another dimension at
-// pos: a copy with a new ID and same UUID, nothing touched yet. The caller
-// holds the clouds lock or has taken it out of the list.
-// vanilla: Entity.teleportCrossDimension
 func (s *Server) cloudTwinAt(it *cloudEntity, to *dimension, pos player.Position) *cloudEntity {
 	body := *it.cloud
 	body.ID = s.nextEntity()
@@ -379,9 +319,6 @@ func (s *Server) cloudTwinAt(it *cloudEntity, to *dimension, pos player.Position
 	}
 }
 
-// tickClouds ticks every cloud against its dimension's bodies, applying
-// its effects, and gathers sends, effect tells and removals for after the
-// locks, like the thrown projectiles' tick.
 func (s *Server) tickClouds() {
 	s.lockTick(&s.arrowsMu)
 	none := len(s.clouds) == 0
@@ -390,7 +327,6 @@ func (s *Server) tickClouds() {
 		return
 	}
 
-	// Where everyone is, read before any lock the tick takes.
 	s.mu.RLock()
 	clients := make([]*client, 0, len(s.clients))
 	byUUID := make(map[uuid.UUID]*client, len(s.clients))
@@ -418,10 +354,9 @@ func (s *Server) tickClouds() {
 	mannequins := s.mannequinTargets(nil)
 	lnd := &cloudLanding{mannequins: mannequins, byUUID: byUUID}
 	var (
-		// out's moves are the metadata deltas, sent after the pairings.
 		out   trackSends
 		drops []cloudDrop
-		// held are the clouds whose reach waits for AreaEffectCloudApplyEvent.
+
 		held []heldCloudApply
 	)
 	var scratch *cloudWorldTargets
@@ -434,8 +369,7 @@ func (s *Server) tickClouds() {
 			continue
 		}
 		if it.fresh {
-			// A cloud spawned this tick skips this pass: vanilla ticks a body added
-			// mid-loop next tick.
+			// Leave clouds added this tick for the next pass.
 			it.fresh = false
 			alive = append(alive, it)
 			continue
@@ -478,7 +412,6 @@ func (s *Server) tickClouds() {
 				continue // crossed to another dimension since the snapshot
 			}
 			shown, told := it.tracked.get(w.c)
-			// A dead cloud is never paired; its watchers get the removal.
 			if !told && it.cloud.Dead {
 				continue
 			}
@@ -494,8 +427,6 @@ func (s *Server) tickClouds() {
 			}
 		}
 		if it.cloud.Dead {
-			// Only players still tracking the cloud are told of its removal; one that
-			// left range already had it removed and must not get a second removal.
 			var paired []*client
 			for _, i := range body.watchers(near[it.w]) {
 				w := watchers[it.w][i]
@@ -534,15 +465,12 @@ func (s *Server) tickClouds() {
 	}
 }
 
-// cloudWatcher is a player in range of the clouds, as of the tick's start.
 type cloudWatcher struct {
 	c           *client
 	pos         player.Position
 	chunkRadius int32
 }
 
-// cloudWorldTargets is the living mobs, mannequins and players one cloud's
-// application pass may reach.
 type cloudWorldTargets struct {
 	targets     []entity.CloudTarget
 	mobsByID    map[int32]*entity.Mob
@@ -550,10 +478,6 @@ type cloudWorldTargets struct {
 	mobs        []*entity.Mob
 }
 
-// compareMobSections orders mobs as vanilla's section walk visits them: by
-// section X, then Z and Y as unsigned key fields, then by entity ID in place
-// of the section list's insertion order.
-// vanilla: EntitySectionStorage.forEachAccessibleNonEmptySection, SectionPos.asLong
 func compareMobSections(a, b *entity.Mob) int {
 	ax, bx := world.ChunkOf(a.X), world.ChunkOf(b.X)
 	if c := cmp.Compare(ax, bx); c != 0 {
@@ -568,8 +492,7 @@ func compareMobSections(a, b *entity.Mob) int {
 	return cmp.Compare(a.ID, b.ID)
 }
 
-// fill rebuilds the targets for c: the mobs of the chunks its box covers in
-// section order, then the world's mannequins, then its players. The mob lock is held.
+// The caller holds the mob lock.
 func (wt *cloudWorldTargets) fill(c *entity.Cloud, dim *dimension, w *world.World, mannequins mannequinTargetSnapshot, watchers []cloudWatcher) {
 	wt.targets = wt.targets[:0]
 	clear(wt.mobsByID)
@@ -580,8 +503,6 @@ func (wt *cloudWorldTargets) fill(c *entity.Cloud, dim *dimension, w *world.Worl
 	area, indexed := smallChunkArea(&box)
 	cloudBox := c.Box()
 	dim.mobs.mobsInArea(area, indexed, func(m *entity.Mob) bool {
-		// Apply drops what the starting-radius box misses, so skip the sort and
-		// the target for it.
 		bx0, by0, bz0, bx1, by1, bz1 := m.BlastBox()
 		if !cloudBox.Crosses(entity.NewAABB(bx0, by0, bz0, bx1, by1, bz1)) {
 			return true
@@ -591,7 +512,6 @@ func (wt *cloudWorldTargets) fill(c *entity.Cloud, dim *dimension, w *world.Worl
 	})
 	slices.SortFunc(wt.mobs, compareMobSections)
 	for _, m := range wt.mobs {
-		// Skip the dying: vanilla: isAffectedByPotions, !isDeadOrDying
 		if !m.Alive() {
 			continue
 		}
@@ -616,8 +536,6 @@ func (wt *cloudWorldTargets) fill(c *entity.Cloud, dim *dimension, w *world.Worl
 	}
 }
 
-// cloudLanding collects what the clouds' effects did, to tell once the locks
-// are released; byUUID maps each player.
 type cloudLanding struct {
 	mannequins     mannequinTargetSnapshot
 	byUUID         map[uuid.UUID]*client
@@ -625,12 +543,10 @@ type cloudLanding struct {
 	mobTells       []splashMobTell
 	tellWorlds     []*world.World
 	playerTells    []splashPlayerTell
-	// instantHurts are the blows the clouds' instant harm landed on mobs.
+
 	instantHurts []thrownMobHit
 }
 
-// land gives each body the cloud reached its own copy of the instances, with
-// separate countdowns. The mob lock is held.
 func (l *cloudLanding) land(it *cloudEntity, dim *dimension, wt *cloudWorldTargets, reached []entity.CloudTarget) {
 	mobsByID, clientsByID := wt.mobsByID, wt.clientsByID
 	var src instantSource
@@ -665,10 +581,6 @@ func (l *cloudLanding) land(it *cloudEntity, dim *dimension, wt *cloudWorldTarge
 	}
 }
 
-// cloudInstantSource is where a cloud's instant effects come from: the cloud
-// and its owner, a player (ownerClient) or a mob of the dimension. The mob
-// lock is held.
-// vanilla: AreaEffectCloud.getOwner
 func cloudInstantSource(it *cloudEntity, dim *dimension, ownerClient *client) instantSource {
 	src := instantSource{bodyID: it.cloud.ID, ownerUUID: it.ownerUUID, bodyName: "entity.minecraft.area_effect_cloud", bodyX: it.cloud.X, bodyZ: it.cloud.Z}
 	if ownerClient != nil {
@@ -679,8 +591,6 @@ func cloudInstantSource(it *cloudEntity, dim *dimension, ownerClient *client) in
 	return src
 }
 
-// cloudDrop is a cloud whose life ended and the clients still holding its
-// pairing.
 type cloudDrop struct {
 	it     *cloudEntity
 	paired []*client

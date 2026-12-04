@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// mobComponent is the value of the entity component name that m holds, false
-// for a component its kind does not read.
-// vanilla: Entity.get, the applyImplicitComponent overrides
 func mobComponent(m *entity.Mob, name string) (string, bool) {
 	enum := func(id int32) (string, bool) { return registry.EnumComponentName(name, id) }
 	switch name {
@@ -85,7 +82,6 @@ func mobComponent(m *entity.Mob, name string) (string, bool) {
 			return enum(m.Horse.Variant)
 		}
 	case "minecraft:shulker/color":
-		// An undyed shulker holds no colour (DATA_COLOR_ID's NO_COLOR, 16).
 		if m.Type == entity.TypeShulker && m.ShulkerColor() < 16 {
 			return enum(int32(m.ShulkerColor()))
 		}
@@ -105,13 +101,11 @@ func mobComponent(m *entity.Mob, name string) (string, bool) {
 	return "", false
 }
 
-// mobVariantOf is a registry-entry variant, held by the one kind only.
 func mobVariantOf(m *entity.Mob, kind entity.MobType, variant string) (string, bool) {
 	return variant, m.Type == kind && variant != ""
 }
 
-// mobLootEntity is m's loot snapshot with its components readable; the
-// caller holds the lock that guards m for as long as the snapshot is used.
+// Hold the lock guarding m for the snapshot's lifetime.
 func mobLootEntity(m *entity.Mob) rules.LootEntity {
 	le := m.LootEntity()
 	le.Component = func(name string) (string, bool) { return mobComponent(m, name) }

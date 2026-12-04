@@ -9,11 +9,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// handleEditBook applies an Edit Book packet to the hotbar or off-hand slot
-// it names. vanilla: ServerGamePacketListenerImpl.handleEditBook
 func (c *client) handleEditBook(r *protocol.Reader) error {
 	slot := r.ReadVarInt()
-	// vanilla: ServerboundEditBookPacket.STREAM_CODEC
 	count := r.ReadVarInt()
 	if r.Err() != nil || count < 0 || count > 100 {
 		return c.decodeFailure("edit_book", fmt.Errorf("edit book carries %d pages", count))
@@ -50,8 +47,6 @@ func (c *client) handleEditBook(r *protocol.Reader) error {
 	return nil
 }
 
-// handleUseBook opens the held written book; a spectator uses no item.
-// vanilla: WrittenBookItem.use, ServerPlayer.openItemGui, ServerPlayerGameMode.useItem
 func (c *client) handleUseBook(hand int32) bool {
 	held := c.heldItem(hand)
 	item := registry.Item(held.ItemID)
@@ -59,10 +54,7 @@ func (c *client) handleUseBook(hand int32) bool {
 		(item != registry.ItemWrittenBook && item != registry.ItemWritableBook) {
 		return false
 	}
-	// vanilla: WrittenBookItem.use, WritableBookItem.use
 	c.awardUsedHeld(hand)
-	// The item's use succeeds even when openItemGui sends no packet.
-	// vanilla: WritableBookItem.use, ServerPlayer.openItemGui
 	if !rules.OpensBook(held) {
 		return true
 	}
@@ -73,10 +65,7 @@ func (c *client) handleUseBook(hand int32) bool {
 	return true
 }
 
-// resolveHeldBook resolves the selectors in the held book's pages with the
-// player as the source and writes the book back. The resolving runs outside
-// the inventory lock, which a selector's search takes.
-// vanilla: WrittenBookContent.resolveForItem
+// Resolve selectors before taking the inventory lock.
 func (c *client) resolveHeldBook(hand int32) {
 	resolve := func(t protocol.Text) protocol.Text { return command.ResolveText(c, t) }
 	resolved, ok := rules.ResolveBook(c.heldItem(hand), resolve)
@@ -95,10 +84,6 @@ func (c *client) resolveHeldBook(hand int32) {
 	})
 }
 
-// handleUseKnowledgeBook spends the held knowledge book and unlocks its
-// recipes. The book is spent even when it names none or names one that does
-// not exist, which unlocks nothing.
-// vanilla: KnowledgeBookItem.use
 func (c *client) handleUseKnowledgeBook(hand int32) bool {
 	held := c.heldItem(hand)
 	if c.player.Vitals().Dead || c.player.GameMode() == protocol.GameModeSpectator ||

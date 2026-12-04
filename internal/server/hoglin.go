@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// hoglinCharge tells a hoglin's or zoglin's blow: attack animation and
-// sound. vanilla: Hoglin.doHurtTarget, Zoglin.doHurtTarget
 func (s *Server) hoglinCharge(strike mobStrike) {
 	s.broadcastWorld(strike.w, protocol.IDPlayEntityEvent,
 		entityEventPayload(strike.mob.ID, protocol.EntityStatusHoglinAttack))
@@ -21,8 +19,6 @@ func (s *Server) hoglinCharge(strike mobStrike) {
 		name, strike.mob.SoundVolume(), strike.mob.VoicePitch())
 }
 
-// hoglinThrowPlayer throws a player a landed blow hit.
-// vanilla: HoglinBase.throwTarget
 func (s *Server) hoglinThrowPlayer(strike mobStrike, c *client) {
 	if strike.hoglin == nil || !strike.hoglin.Throw {
 		return
@@ -36,8 +32,6 @@ func (s *Server) hoglinThrowPlayer(strike mobStrike, c *client) {
 	}
 }
 
-// hoglinThrowMob throws a mob a landed blow hit; the caller holds the mob
-// lock.
 func hoglinThrowMob(strike mobStrike, victim *entity.Mob) {
 	if strike.hoglin == nil || !strike.hoglin.Throw {
 		return
@@ -48,8 +42,6 @@ func hoglinThrowMob(strike mobStrike, victim *entity.Mob) {
 	}
 }
 
-// hoglinConverted spawns the zoglin in the hoglin's place, nauseous for ten
-// seconds, with the conversion sound. vanilla: Hoglin.finishConversion
 func (s *Server) hoglinConverted(cv mobConversion, zoglin *entity.Mob) {
 	ent := convertedEntity(cv.old, zoglin, cv.w, conversionParams{keepEquipment: true})
 	zoglin.AddEffect(blowEffect(registry.MobEffectNausea, 200, 0))

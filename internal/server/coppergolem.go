@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// takeFromCopperGolem is an empty-handed click: the golem throws the stack it
-// carries toward the player.
-// vanilla: CopperGolem.mobInteract, BehaviorUtils.throwItem
 func (c *client) takeFromCopperGolem(ent *mobEntity) error {
 	s := c.srv
 	pos := c.player.Position()
@@ -26,11 +23,6 @@ func (c *client) takeFromCopperGolem(ent *mobEntity) error {
 	return nil
 }
 
-// useOnCopperGolem is a click the golem accepts (CopperAccepts): shearing the
-// antenna's item, waxing with honeycomb, scraping the wax or one stage of
-// oxidation with an axe. The golem's weathering stage reaches watchers with
-// its next metadata delta.
-// vanilla: CopperGolem.mobInteract, shear
 func (c *client) useOnCopperGolem(ent *mobEntity, hand int32, held protocol.ItemStack) error {
 	s := c.srv
 	item := registry.Item(held.ItemID)
