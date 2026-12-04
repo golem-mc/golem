@@ -339,15 +339,14 @@ func (c *client) containerPlaced(state uint16, x, y, z int32, stack protocol.Ite
 	be.Use(func(b *world.BlockEntity) { b.ApplyItemStack(stack) })
 }
 
-// brokenBlockEntity reads components before removal and retains the saved
-// compound for loot functions, including fields the removal consumes.
-// vanilla: BlockEntity.collectComponents, Block.dropResources
 func brokenBlockEntity(w *world.World, x, y, z int32) (world.ItemComponents, func() nbt.Compound) {
 	if be := w.BlockEntity(x, y, z); be != nil {
 		var components world.ItemComponents
 		var tag nbt.Compound
 		be.Use(func(b *world.BlockEntity) {
-			components.Lock = registry.LockTag(b.Lock)
+			if lock := registry.LockTag(b.Lock); lock != nil {
+				components.Lock = lock
+			}
 			if len(b.Components) > 0 {
 				components.Extra = nbt.Copy(b.Components).(nbt.Compound)
 			}
