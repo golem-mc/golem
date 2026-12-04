@@ -55,6 +55,51 @@ func BenchmarkFluidWall(b *testing.B) {
 	}
 }
 
+func BenchmarkFluidWallPartialPairs(b *testing.B) {
+	var wet, dry []uint16
+	for state := range uint16(registry.StateCount) {
+		if registry.BlockOf(state) != registry.BlockOakStairs {
+			continue
+		}
+		shape := collisionOf(state)
+		if shape.fullCube || len(shape.boxes) == 0 {
+			b.Fatalf("oak stair state %d has no partial collision shape", state)
+		}
+		if registry.StateBool(state, registry.PropWaterlogged) {
+			wet = append(wet, state)
+		} else {
+			dry = append(dry, state)
+		}
+	}
+	if len(wet) != 40 || len(dry) != 40 {
+		b.Fatalf("got %d wet and %d dry stair states, want 40 each", len(wet), len(dry))
+	}
+	type wall struct {
+		src, dst uint16
+		axis     int
+		positive bool
+	}
+	cases := make([]wall, 0, len(wet)*len(dry)*4)
+	for _, src := range wet {
+		for _, dst := range dry {
+			cases = append(cases, wall{src, dst, 0, false}, wall{src, dst, 0, true},
+				wall{src, dst, 2, false}, wall{src, dst, 2, true})
+		}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		open := 0
+		for _, c := range cases {
+			if passWall(c.src, c.axis, c.positive, c.dst) {
+				open++
+			}
+		}
+		if open != 1400 {
+			b.Fatalf("got %d open faces, want 1400", open)
+		}
+	}
+}
+
 // BenchmarkFluidWallFallback measures a shape-cache miss and warmed wall checks
 // for waterloggable blocks that reach collisionGeometry's unmodelled fallback.
 func BenchmarkFluidWallFallback(b *testing.B) {
