@@ -2,9 +2,8 @@
 
 package registry
 
-// EntityTypeSize is what an entity type's builder in EntityTypes sets: the
-// bounding box and eye height (float, as in vanilla), the client tracking range
-// in chunks and the movement update interval in ticks.
+// EntityTypeSize is an entity type's box, eye height, tracking range in chunks
+// and update interval in ticks.
 type EntityTypeSize struct {
 	Width, Height, EyeHeight      float32
 	TrackingRange, UpdateInterval int

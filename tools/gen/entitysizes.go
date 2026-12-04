@@ -36,9 +36,8 @@ func runEntitySizes(e *env) error {
 		return fmt.Errorf("entitysizes: the dump has %d entity types, the registry %d", len(lines), len(names))
 	}
 	f := e.file("registry", "from the entity types of the vanilla server of Minecraft {version}")
-	f.WriteString("// EntityTypeSize is what an entity type's builder in EntityTypes sets: the\n" +
-		"// bounding box and eye height (float, as in vanilla), the client tracking range\n" +
-		"// in chunks and the movement update interval in ticks.\n" +
+	f.WriteString("// EntityTypeSize is an entity type's box, eye height, tracking range in chunks\n" +
+		"// and update interval in ticks.\n" +
 		"type EntityTypeSize struct {\n" +
 		"\tWidth, Height, EyeHeight float32\n" +
 		"\tTrackingRange, UpdateInterval int\n" +
