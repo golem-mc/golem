@@ -155,3 +155,35 @@ func TestUpdateLightGoesOnlyToBorderPlayers(t *testing.T) {
 		t.Fatal("middle player received Update Light for an interior chunk")
 	}
 }
+
+// A platform filled over open sky and then a stepped frozen tick tell the
+// client daylight above the platform.
+// vanilla: LevelChunk.setBlockState
+func TestFillOnFrozenStepSendsDaylightAbovePlatform(t *testing.T) {
+	t.Parallel()
+	srv, builder, edge := edgeRig(t, servertest.OpsListing(t, "Builder"))
+	for _, line := range []string{
+		"fill 4 170 4 15 170 12 stone",
+		"setblock 8 171 8 hopper",
+		"fill 11 171 8 13 171 8 rail",
+		"tick freeze",
+		"tick step 1",
+	} {
+		builder.ChatCommand(line)
+	}
+	builder.Settle()
+	srv.WaitRelights()
+	var sky, below uint8
+	edge.ReadTicks(srv, 1, func(id int32, data []byte) bool {
+		if id == protocol.IDPlayUpdateLight {
+			if u := servertest.ReadLightUpdate(t, data); u.X == 0 && u.Z == 0 {
+				sky, _ = u.At(8, 172, 8)
+				below, _ = u.At(8, 169, 8)
+			}
+		}
+		return false
+	})
+	if sky != 15 || below >= 15 {
+		t.Fatalf("sky light sent above, below the platform = %d, %d, want 15 and under 15", sky, below)
+	}
+}
