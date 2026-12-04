@@ -66,11 +66,17 @@ func TestIncrementalRelightSkySourcesFromTheChangedCell(t *testing.T) {
 			for _, overlay := range []bool{false, true} {
 				t.Run(fmt.Sprintf("%d_to_%d/overlay_%t", oldFloor, newFloor, overlay), func(t *testing.T) {
 					c := newChunk(0, 0)
-					if newFloor > worldMinY {
+					if newFloor > worldMinY && newFloor < top && (newFloor-worldMinY)%sectionSize == 0 {
+						c.SetBlock(8, newFloor, 8, registry.BlockStates["minecraft:oak_slab"])
+					} else if newFloor > worldMinY {
 						c.SetBlock(8, newFloor-1, 8, stoneState)
 					}
-					for y := oldFloor; y < top; y++ {
+					y := oldFloor
+					for ; (y-worldMinY)%sectionSize != 0; y++ {
 						c.lightSet(skyLayer, 8, y, 8, 15)
+					}
+					for ; y < top; y += sectionSize {
+						c.loadLightArray(skyLayer, lightSectionOf(y), &fullSection)
 					}
 					ctx := &lightCtx{alone: c}
 					if overlay {
