@@ -2,7 +2,6 @@ package entity
 
 import "testing"
 
-// BenchmarkMobsTickWolves steps wild and tame packs with and without llamas.
 func BenchmarkMobsTickWolves(b *testing.B) {
 	for _, scene := range []string{"wild", "tame", "llamas"} {
 		b.Run(scene, func(b *testing.B) {

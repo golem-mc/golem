@@ -4,23 +4,19 @@ import (
 	"slices"
 )
 
-// villagerKids holds unsaved visible-child and interaction memories.
-// vanilla: VillagerBabiesSensor, PlayTagWithOtherKids
 type villagerKids struct {
 	scan        int
 	visible     []*Mob
 	interaction *Mob
 }
 
-// villagerKidsStep samples children every sensor interval, nearest first.
 func (m *Mob) villagerKidsStep(t *tickView) {
 	k := &m.vb.kids
 	if !m.IsBaby() {
 		k.visible, k.interaction = nil, nil
 		return
 	}
-	// Deliberately limit this play-only memory to PLAY: other activities use
-	// goal-local targets rather than vanilla's shared INTERACTION_TARGET.
+	// The shared vanilla interaction target is modeled here only for PLAY.
 	if m.vb.activity != actPlay || k.interaction != nil && (!k.interaction.Alive() || !t.containsMob(k.interaction)) {
 		k.interaction = nil
 	}
@@ -51,9 +47,6 @@ func (m *Mob) villagerKidsStep(t *tickView) {
 	})
 }
 
-// tagTarget first joins the least crowded chase (up to five chasers), then
-// falls back to the nearest child. The herd order breaks tied counts.
-// vanilla: PlayTagWithOtherKids.findSomeoneBeingChased
 func (m *Mob) tagTarget() (target *Mob, fleeing bool) {
 	kids := m.vb.kids.visible
 	for _, o := range kids {
@@ -83,9 +76,6 @@ func (m *Mob) tagTarget() (target *Mob, fleeing bool) {
 	return target, false
 }
 
-// kidPlayGoal adapts the PLAY package's walk target and RunOne to the goal
-// selector. A walk keeps its target until arrival, failure or the sink timeout.
-// vanilla: VillagerGoalPackages.getPlayPackage, MoveToTargetSink(80, 120)
 type kidPlayGoal struct {
 	m           *Mob
 	target      *Mob
@@ -118,7 +108,6 @@ func (g *kidPlayGoal) CanStart(t *tickView) bool {
 			g.target = target
 			return target != nil
 		}
-		// A tagged child flees only to land inside an occupied village.
 		centers := g.m.villageCenters(t)
 		for range 10 {
 			if p, ok := landRandomPos(t.w, g.m, 20, 8); ok && villageDistance(sectionOf(p), centers) <= 1 {
@@ -131,9 +120,6 @@ func (g *kidPlayGoal) CanStart(t *tickView) bool {
 	return g.fallback(t)
 }
 
-// fallback runs only without visible children: interact with a villager or
-// cat, stroll, follow the look target, jump on a bed, or pause.
-// vanilla: VillagerGoalPackages.getPlayPackage
 func (g *kidPlayGoal) fallback(t *tickView) bool {
 	m := g.m
 	g.pace, g.reach = villagerWalkPace, 2

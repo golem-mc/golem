@@ -13,8 +13,6 @@ func turtleBeach(t *testing.T) spawnTestWorld {
 	return w
 }
 
-// TestATurtleSpawnsOnSandUnderFourAboveSeaLevel: Turtle.checkTurtleSpawnRules
-// wants sand under the feet, a y below sea level plus four and light above 8.
 func TestATurtleSpawnsOnSandUnderFourAboveSeaLevel(t *testing.T) {
 	w := turtleBeach(t)
 	rng := rand.New(rand.NewSource(1))
@@ -45,8 +43,6 @@ func TestATurtleSpawnsOnSandUnderFourAboveSeaLevel(t *testing.T) {
 	}
 }
 
-// TestABredTurtleCarriesAnEggInsteadOfBearingAChild: TurtleBreedGoal.breed
-// sets the egg on the goal's turtle and starts both cooldowns.
 func TestABredTurtleCarriesAnEggInsteadOfBearingAChild(t *testing.T) {
 	a := lover(1, 0.5, TypeTurtle)
 	b := lover(2, 1.5, TypeTurtle)
@@ -67,8 +63,6 @@ func TestABredTurtleCarriesAnEggInsteadOfBearingAChild(t *testing.T) {
 	}
 }
 
-// TestATurtleLaysItsEggOnSandNearHome: with an egg and home in reach the
-// lay goal walks onto sand, digs for 200 goal ticks and sets the egg.
 func TestATurtleLaysItsEggOnSandNearHome(t *testing.T) {
 	w := turtleBeach(t)
 	m := NewMob(TypeTurtle, 1, 0.5, 64, 0.5, 1)
@@ -111,7 +105,6 @@ func TestATurtleLaysItsEggOnSandNearHome(t *testing.T) {
 	}
 }
 
-// holedWorld is a world whose chunk at (hx, hz) is not loaded.
 type holedWorld struct {
 	spawnTestWorld
 	hx, hz int32

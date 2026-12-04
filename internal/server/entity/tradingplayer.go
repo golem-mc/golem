@@ -1,20 +1,11 @@
 package entity
 
-// Distances to the player a merchant trades with.
-// vanilla: VillagerGoalPackages.getCorePackage (LookAndFollowTradingPlayerSink),
-// TradeWithPlayerGoal
 const (
-	villagerFollowTradeRange = 4 // blocks within which the villager follows
-	villagerTradeCloseEnough = 2 // blocks it walks to
+	villagerFollowTradeRange = 4
+	villagerTradeCloseEnough = 2
 	traderHoldRange2         = 16
 )
 
-// tradingPlayerGoal keeps a merchant with a window open at its trading
-// player: a villager walks to within two blocks of them within four and looks
-// at them, a wandering trader stands still on the ground within four blocks
-// and looks at them.
-// vanilla: LookAndFollowTradingPlayerSink, TradeWithPlayerGoal,
-// LookAtTradingPlayerGoal
 type tradingPlayerGoal struct {
 	m      *Mob
 	trader bool
@@ -22,9 +13,6 @@ type tradingPlayerGoal struct {
 
 func (g *tradingPlayerGoal) Start(*tickView) {}
 
-// Stop ends the trade of a wandering trader whose goal fails; a villager's
-// window is closed by its own checks.
-// vanilla: TradeWithPlayerGoal.stop
 func (g *tradingPlayerGoal) Stop(*tickView) {
 	if g.trader {
 		g.m.Trading = false
@@ -35,7 +23,6 @@ func (g *tradingPlayerGoal) ShouldContinue(t *tickView) bool {
 	return g.player(t) != nil
 }
 
-// player is the trading player while the goal applies.
 func (g *tradingPlayerGoal) player(t *tickView) *Player {
 	m := g.m
 	if !m.Trading || m.Dead {

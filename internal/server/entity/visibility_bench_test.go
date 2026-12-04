@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkTargetVisibility measures the per-player visibility check in target scans.
 func BenchmarkTargetVisibility(b *testing.B) {
 	for _, tc := range []struct {
 		name string

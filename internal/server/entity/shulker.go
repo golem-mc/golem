@@ -8,16 +8,9 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The shulker: stuck to a block face, it opens for a player in range and
-// hops to another face when its own is gone. The client moves a player
-// pushed by an opening shell; the server sends no position sync.
-// vanilla: Shulker
-
 const TypeShulker = registry.EntityTypeShulker
 
 func init() {
-	// vanilla: EntityTypes.SHULKER, Shulker.createAttributes. A sound of
-	// its own plays for a hurt while the shell is shut.
 	kinds[TypeShulker] = &kind{
 		maxHeadXRot: 180, maxHeadYRot: 180,
 		name: "Shulker", width: 1, height: 1, eyeHeight: 0.5,
@@ -27,31 +20,28 @@ func init() {
 			Hurt:    registry.SoundEntityShulkerHurt,
 			Death:   registry.SoundEntityShulkerDeath,
 		},
-		ambientInterval: 120, // vanilla: AbstractGolem.getAmbientSoundInterval
+		ambientInterval: 120,
 	}
-	// vanilla: EntityTypes.SHULKER clientTrackingRange(10)
 	mobTracking[TypeShulker] = tracking{rangeChunks: 10, updateInterval: 3}
 }
 
-// The shulker's numbers.
 const (
-	shulkerOpenPeek      = 100 // ShulkerAttackGoal.start
-	shulkerIdlePeek      = 30  // ShulkerPeekGoal.start
+	shulkerOpenPeek      = 100
+	shulkerIdlePeek      = 30
 	shulkerCoveredArmor  = 20.0
 	shulkerTeleportTries = 5
 	shulkerTeleportSpan  = 8
-	shulkerShootRange2   = 400.0 // ShulkerAttackGoal.tick, 20 blocks squared
-	shulkerSlabReach     = 4.0   // ShulkerNearestAttackGoal.getTargetSearchArea
-	shulkerPeekChance    = 40    // ShulkerPeekGoal.canUse
-	shulkerHurtTeleport  = 4     // Shulker.hurtServer's nextInt(4)
+	shulkerShootRange2   = 400.0
+	shulkerSlabReach     = 4.0
+	shulkerPeekChance    = 40
+	shulkerHurtTeleport  = 4
 	shulkerDeflate       = 1e-6
-	shulkerCopyReach     = 8.0 // Shulker.hitByShulkerBullet's inflate(8.0)
-	shulkerFirstShot     = 20  // ShulkerAttackGoal.start's attackTime
-	shulkerShotBase      = 20  // ShulkerAttackGoal.tick: 20 + nextInt(10) * 20 / 2
+	shulkerCopyReach     = 8.0
+	shulkerFirstShot     = 20
+	shulkerShotBase      = 20
 	shulkerShotSpread    = 10
 )
 
-// Direction ids of the attach face, in Direction's own order.
 const (
 	faceDown uint8 = iota
 	faceUp
@@ -61,41 +51,22 @@ const (
 	faceEast
 )
 
-// faceStep is each direction's unit step, indexed by id.
 var faceStep = [6][3]int32{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}
 
-// shulkerState is what a shulker keeps beyond the common mob.
 type shulkerState struct {
-	// face is DATA_ATTACH_FACE_ID: the side of the cell it clings to.
-	face uint8
-	// peek is DATA_PEEK_ID: 0 shut, up to 100 fully open.
-	peek uint8
-	// covered is the "covered" armour modifier, added the first time the shell
-	// shuts and removed when it opens, so a never-opened shulker has no armour.
-	// vanilla: Shulker.setRawPeekAmount
-	covered bool
-	// armorSet records the armour instance first accessed by a shell transition.
-	armorSet bool
-	// teleport is a hurt's roll that came up, run on the next step.
-	teleport bool
-	// split is a landed bullet's hit awaiting its teleport and copy, from
-	// the box the shulker stood in.
+	face      uint8
+	peek      uint8
+	covered   bool
+	armorSet  bool
+	teleport  bool
 	split     bool
 	splitFrom AABB
-	// peekNow is currentPeekAmount: the opening the box has reached, 0 to 1,
-	// moving 0.05 a tick toward peek/100.
-	peekNow float32
-	// colorOff is DATA_COLOR_ID less its default 16, wrapping, so the zero
-	// value is the undyed default; the byte is kept as given, past 15 too.
-	colorOff uint8
+	peekNow   float32
+	colorOff  uint8
 }
 
-// IsShulker reports whether the mob is a shulker.
 func (m *Mob) IsShulker() bool { return m.Type == TypeShulker }
 
-// CollidesWithAny is canBeCollidedWith(null): a live shulker, or a live
-// adult happy ghast on its still timeout; every other mob is passed through.
-// vanilla: Shulker.canBeCollidedWith, HappyGhast.canBeCollidedWith
 func (m *Mob) CollidesWithAny() bool {
 	switch m.Type {
 	case TypeShulker:
@@ -106,27 +77,17 @@ func (m *Mob) CollidesWithAny() bool {
 	return false
 }
 
-// ShulkerFace is the shulker's attach face direction id and ShulkerPeek its
-// raw shell opening.
 func (m *Mob) ShulkerFace() uint8 { return m.shulker.face }
 func (m *Mob) ShulkerPeek() uint8 { return m.shulker.peek }
 
-// SetShulkerPeek sets the raw shell opening, 0 to 100, as the Peek tag does.
 func (m *Mob) SetShulkerPeek(raw uint8) { m.SetMetadataShulkerPeek(raw) }
 
-// ShulkerClosed reports whether the shell is shut.
-// vanilla: Shulker.isClosed
 func (m *Mob) ShulkerClosed() bool { return m.IsShulker() && m.shulker.peek == 0 }
 
-// snapShulker puts the shulker on the centre of its block cell.
-// vanilla: Shulker.setPos
 func (m *Mob) snapShulker() {
 	m.SetPos(math.Floor(m.X)+0.5, math.Floor(m.Y+0.5), math.Floor(m.Z)+0.5)
 }
 
-// setPeek opens or shuts the shell, with the sound and game event that go
-// with it.
-// vanilla: Shulker.setRawPeekAmount
 func (m *Mob) setPeek(amount uint8, t *tickView) {
 	m.shulker.armorSet = true
 	m.shulker.covered = amount == 0
@@ -137,17 +98,12 @@ func (m *Mob) setPeek(amount uint8, t *tickView) {
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobShulkerShell, Status: int32(amount)})
 }
 
-// noteShulkerHurt rolls the teleport a hurt below half health may start.
-// vanilla: Shulker.hurtServer
 func (m *Mob) noteShulkerHurt() {
 	if m.IsShulker() && m.Health > 0 && m.Health < m.kind().maxHealth*0.5 && m.Rand.Intn(shulkerHurtTeleport) == 0 {
 		m.shulker.teleport = true
 	}
 }
 
-// HurtByShulkerBullet is a bullet's blow. An open shulker it hits may
-// teleport and leave a copy behind.
-// vanilla: Shulker.hurtServer
 func (m *Mob) HurtByShulkerBullet(amount, flightVX, flightVZ float64, shooter HurtSource, source *HitSource) HurtResult {
 	from := m.mobBox()
 	hurt := m.HurtByProjectile(amount, rules.DamageTypeMobProjectile, flightVX, flightVZ, shooter, source)
@@ -157,7 +113,6 @@ func (m *Mob) HurtByShulkerBullet(amount, flightVX, flightVZ float64, shooter Hu
 	return hurt
 }
 
-// shulkerGoals is Shulker.registerGoals.
 func shulkerGoals(m *Mob) []goalEntry {
 	return []goalEntry{
 		{&lookAtPlayer{m: m}, 1, GoalLook, goalBrainTicks},
@@ -171,7 +126,6 @@ func shulkerGoals(m *Mob) []goalEntry {
 	}
 }
 
-// shulkerSlabReaches is how far the hunt reaches along each axis.
 func shulkerSlabReaches(m *Mob) [3]float64 {
 	reach := [3]float64{m.followRange(), m.followRange(), m.followRange()}
 	for i, s := range faceStep[m.shulker.face] {
@@ -182,9 +136,6 @@ func shulkerSlabReaches(m *Mob) [3]float64 {
 	return reach
 }
 
-// shulkerInSlab limits the hunt to the shulker's box grown four blocks along
-// its attach axis and by the follow range on the other two.
-// vanilla: Shulker.ShulkerNearestAttackGoal.getTargetSearchArea
 func shulkerInSlab(m *Mob) func(*tickView, *Player) bool {
 	return func(_ *tickView, p *Player) bool {
 		reach := shulkerSlabReaches(m)
@@ -196,14 +147,10 @@ func shulkerInSlab(m *Mob) func(*tickView, *Player) bool {
 	}
 }
 
-// shulkerDefends is ShulkerDefenseAttackGoal's selector: an Enemy that is
-// not on the shulker's own team.
 func shulkerDefends(m *Mob) func(*Mob) bool {
 	return func(o *Mob) bool { return Enemy(o.Type) && (m.Team == "" || o.Team != m.Team) }
 }
 
-// shulkerInMobSlab is shulkerInSlab for a mob's box.
-// vanilla: Shulker.ShulkerDefenseAttackGoal.getTargetSearchArea
 func shulkerInMobSlab(m *Mob) func(*Mob) bool {
 	return func(o *Mob) bool {
 		b, mb, reach := o.mobBox(), m.mobBox(), shulkerSlabReaches(m)
@@ -213,8 +160,6 @@ func shulkerInMobSlab(m *Mob) func(*Mob) bool {
 	}
 }
 
-// shulkerAttackGoal is Shulker.ShulkerAttackGoal: the shell opens wide
-// while a target is held, and a target beyond 20 blocks is let go.
 type shulkerAttackGoal struct {
 	m          *Mob
 	attackTime int
@@ -262,8 +207,6 @@ func (g *shulkerAttackGoal) Tick(t *tickView) {
 	}
 }
 
-// shulkerPeekGoal is Shulker.ShulkerPeekGoal: an idle shulker cracks its
-// shell for one to three seconds now and then.
 type shulkerPeekGoal struct {
 	m        *Mob
 	peekTime int
@@ -292,9 +235,6 @@ func (g *shulkerPeekGoal) Stop(t *tickView) {
 
 func (g *shulkerPeekGoal) Tick(*tickView) { g.peekTime-- }
 
-// shulkerWorld is the world for a shulker's collision queries: the world's
-// bodies plus other live shulkers, excluding its own ride chain.
-// vanilla: Shulker.canBeCollidedWith, CollisionGetter.noCollision
 type shulkerWorld struct {
 	World
 	self   *Mob
@@ -312,8 +252,6 @@ func (s *shulkerWorld) BodyBoxes(box AABB) []AABB {
 	}
 	if s.self != nil && s.self.push != nil {
 		g := s.self.push
-		// A grown shell reaches at most one body size past the body box, and
-		// shellWide is half the widest shell's, so twice it covers it.
 		r := g.shellWide
 		g.near = g.gatherBoxInto(g.near[:0], box.inflate(2*r, 2*r, 2*r), r)
 		hits := g.near[:0]
@@ -322,8 +260,7 @@ func (s *shulkerWorld) BodyBoxes(box AABB) []AABB {
 				hits = append(hits, o)
 			}
 		}
-		// clipMove's step-up top depends on the order it meets the hulls
-		// in, so they go in the whole-herd scan's order.
+		// Preserve herd order because the step-up top depends on hull order.
 		sortSnapshot(hits)
 		for _, o := range hits {
 			out = append(out, o.mobBox())
@@ -338,16 +275,11 @@ func (s *shulkerWorld) BodyBoxes(box AABB) []AABB {
 	return out
 }
 
-// blocks reports whether o is a live shulker outside self's ride chain whose
-// hull crosses box.
 func (s *shulkerWorld) blocks(o *Mob, box AABB) bool {
 	if !o.IsShulker() || !o.Alive() || o.RootVehicle() == s.self.RootVehicle() {
 		return false
 	}
-	// Bound every attach face's fully open box before computing its peek.
 	side, down, up := 1.5, 1.0, 2.0
-	// Most candidates have no attribute edits; avoid an attribute read
-	// for every distant pair in the herd.
 	if o.attrs != nil {
 		size := o.attrScale()
 		side, down, up = side*size, down*size, up*size
@@ -359,16 +291,12 @@ func (s *shulkerWorld) blocks(o *Mob, box AABB) bool {
 	return box.Crosses(o.mobBox())
 }
 
-// shulkerWorld fills the tick view's reusable shulkerWorld, so the check does
-// not box a new one; it is valid until the next call on the same view.
+// The returned view is valid until the next call on the same tick view.
 func (m *Mob) shulkerWorld(t *tickView) *shulkerWorld {
 	t.shulkerView = shulkerWorld{World: t.w, self: m, others: t.others}
 	return &t.shulkerView
 }
 
-// shulkerStep is Shulker.tick's server half: no velocity movement, a lost
-// attachment replaced by another face or a teleport, a hurt's roll, and the
-// box's opening.
 func (m *Mob) shulkerStep(t *tickView) {
 	m.VX, m.VY, m.VZ = 0, 0, 0
 	w := m.shulkerWorld(t)
@@ -382,7 +310,6 @@ func (m *Mob) shulkerStep(t *tickView) {
 			m.copyShulker(w, t)
 		}
 	}
-	// A NoAI shulker still reattaches; teleportShulker refuses it.
 	at := m.cell()
 	if !m.RidesVehicle && !m.canStayAt(w, at, m.shulker.face) {
 		if face, ok := m.attachableFace(w, at); ok {
@@ -394,9 +321,6 @@ func (m *Mob) shulkerStep(t *tickView) {
 	m.stepShulkerPeek(w, t)
 }
 
-// copyShulker teleports an open shulker a bullet hit and, unless the
-// neighbourhood is crowded, leaves a new shulker where it stood.
-// vanilla: Shulker.hitByShulkerBullet
 func (m *Mob) copyShulker(w World, t *tickView) {
 	if m.shulker.peek == 0 || !m.teleportShulker(w, t) {
 		return
@@ -419,9 +343,6 @@ func (m *Mob) copyShulker(w World, t *tickView) {
 		X: (from.minX + from.maxX) / 2, Y: from.minY, Z: (from.minZ + from.maxZ) / 2})
 }
 
-// attachableFace is the first face, in Direction order, the shulker can
-// hold at the cell.
-// vanilla: Shulker.findAttachableSurface
 func (m *Mob) attachableFace(w World, at Waypoint) (uint8, bool) {
 	for face := faceDown; face <= faceEast; face++ {
 		if m.canStayAt(w, at, face) {
@@ -431,9 +352,6 @@ func (m *Mob) attachableFace(w World, at Waypoint) (uint8, bool) {
 	return 0, false
 }
 
-// canStayAt reports whether the cell is free, the block on the face is full
-// toward it and the fully opened shell has room.
-// vanilla: Shulker.canStayAt
 func (m *Mob) canStayAt(w World, at Waypoint, face uint8) bool {
 	if state := w.BlockAt(at.X, at.Y, at.Z); !world.IsAirState(state) &&
 		(!world.IsMovingPiston(state) || at != m.cell()) {
@@ -443,15 +361,11 @@ func (m *Mob) canStayAt(w World, at Waypoint, face uint8) bool {
 	if !faceFullFor(w.BlockAt(at.X+s[0], at.Y+s[1], at.Z+s[2]), at.Y+s[1], m.Y, face^1) {
 		return false
 	}
-	// getProgressAabb at full peek, deflated.
 	open := shulkerDeltaBox(m.attrScale(), face^1, -1, 1, float64(at.X)+0.5, float64(at.Y), float64(at.Z)+0.5)
 	open = open.inflate(-shulkerDeflate, -shulkerDeflate, -shulkerDeflate)
 	return !overlapsSolid(w, collideCtx{feetY: m.Y, feet: true}, open) && !crossesBorder(w, open)
 }
 
-// crossesBorder reports whether the box strictly overlaps the outside of the
-// world border.
-// vanilla: CollisionGetter.noBorderCollision
 func crossesBorder(w World, b AABB) bool {
 	for _, wall := range borderWalls(w, b, 0, 0) {
 		if b.minX < wall.maxX && b.maxX > wall.minX && b.minY < wall.maxY && b.maxY > wall.minY &&
@@ -462,9 +376,6 @@ func crossesBorder(w World, b AABB) bool {
 	return false
 }
 
-// teleportShulker tries five random cells within eight blocks and takes the
-// first free one that has a face to hold.
-// vanilla: Shulker.teleportSomewhere
 func (m *Mob) teleportShulker(w World, t *tickView) bool {
 	if m.NoAI || !m.Alive() {
 		return false
@@ -506,9 +417,6 @@ func (m *Mob) teleportShulker(w World, t *tickView) bool {
 	return false
 }
 
-// faceFull reports whether the state's collision shape covers its whole
-// face toward the direction id (down, up, north, south, west, east).
-// vanilla: Block.isFaceFull
 func faceFull(state uint16, face uint8) bool {
 	return registry.CollisionFaceFull(state, int(face))
 }

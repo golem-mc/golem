@@ -12,8 +12,6 @@ type weightedChoice struct {
 	score float64
 }
 
-// weightedChoices is a weighted permutation: an unavailable choice lets the
-// next one try. vanilla: ShufflingList.WeightedEntry.setRandom
 func weightedChoices(m *Mob, weights ...float64) []weightedChoice {
 	choices := make([]weightedChoice, len(weights))
 	for i, w := range weights {
@@ -31,9 +29,6 @@ func weightedChoices(m *Mob, weights ...float64) []weightedChoice {
 	return choices
 }
 
-// villagerLookTarget tracks a body without retaining a player tick snapshot.
-// It is also the position tracker used by a walk copied from LOOK_TARGET.
-// vanilla: EntityTracker
 type villagerLookTarget struct {
 	mob    *Mob
 	player int32
@@ -86,9 +81,6 @@ func (l villagerLookTarget) look(m *Mob, t *tickView) {
 	}
 }
 
-// villagerLookGoal selects the activity's weighted look target.
-// A pause holds no look memory, so play cannot turn it into a walk.
-// vanilla: VillagerGoalPackages.getFullLookBehavior/getMinimalLookBehavior
 type villagerLookGoal struct {
 	m       *Mob
 	left    int
@@ -126,7 +118,7 @@ func (g *villagerLookGoal) choose(t *tickView, k int) villagerLookTarget {
 	m := g.m
 	if k == 2 {
 		var target villagerLookTarget
-		best := 64.0 // vanilla: SetEntityLookTarget's raw eight-block reach
+		best := 64.0
 		for i := range t.players {
 			p := &t.players[i]
 			if d := Dist2(m.X, m.Y, m.Z, p.X, p.Y, p.Z); d <= best && m.noticesPlayer(t, p, m.followRange(), true) {
@@ -178,13 +170,9 @@ func (g *villagerLookGoal) ShouldContinue(t *tickView) bool {
 func (g *villagerLookGoal) Tick(*tickView) { g.left-- }
 func (g *villagerLookGoal) Stop(*tickView) { g.m.vb.look = villagerLookTarget{} }
 
-// villagerLookSink applies the remembered gaze when no interaction owns the
-// head. Selection runs independently so a child's walk cannot starve it.
-// vanilla: LookAtTargetSink
 type villagerLookSink struct{ m *Mob }
 
 func (g *villagerLookSink) CanStart(*tickView) bool {
-	// The preceding look goal clears memory when its visibility check fails.
 	return !g.m.Sleeping && !g.m.Trading && g.m.vb.look != (villagerLookTarget{})
 }
 func (g *villagerLookSink) Start(*tickView)                 {}
@@ -192,8 +180,6 @@ func (g *villagerLookSink) ShouldContinue(t *tickView) bool { return g.CanStart(
 func (g *villagerLookSink) Tick(t *tickView)                { g.m.vb.look.look(g.m, t) }
 func (g *villagerLookSink) Stop(*tickView)                  {}
 
-// lookWalkGoal is the IDLE RunOne's one-in-eight walk from LOOK_TARGET.
-// vanilla: SetWalkTargetFromLookTarget, MoveToTargetSink
 type lookWalkGoal struct {
 	m           *Mob
 	target      villagerLookTarget

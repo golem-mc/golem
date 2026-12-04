@@ -8,36 +8,21 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The goals Raider adds to every raider: walking to the raid, wandering the
-// village's beds and celebrating a lost raid.
-// vanilla: Raider.registerGoals, PathfindToRaidGoal, Raider.RaiderMoveThroughVillageGoal, Raider.RaiderCelebration
-
-// RaidPos is a block position in a raider's view of its raid.
 type RaidPos struct{ X, Y, Z int }
 
-// RaidView is what a raider's goals read of its raid, set once a tick.
 type RaidView struct {
-	// Has is a raid at all (Raider.getCurrentRaid != null); Active is
-	// Raid.isActive, Over isOver and Loss isLoss.
 	Has, Active, Over, Loss bool
-	// Preparing is before the first wave or during the countdown between waves.
-	Preparing bool
-	// Center is the raid's centre block.
-	Center RaidPos
-	// InVillage is ServerLevel.isVillage at the raider's block.
-	InVillage bool
-	// Homes are the beds near the raider; nil keeps the last list.
-	Homes []RaidPos
+	Preparing               bool
+	Center                  RaidPos
+	InVillage               bool
+	Homes                   []RaidPos
 }
 
-// raidWalk is a raider's raid view with the goals' own memory.
 type raidWalk struct {
-	view RaidView
-	// recruit asks the server to enrol the raiders around the mob.
+	view    RaidView
 	recruit bool
 }
 
-// SetRaidView tells a raider about its raid, once a tick.
 func (m *Mob) SetRaidView(v RaidView) {
 	if v.Homes == nil {
 		v.Homes = m.raidWalk.view.Homes
@@ -48,17 +33,12 @@ func (m *Mob) SetRaidView(v RaidView) {
 	m.raidWalk.view = v
 }
 
-// TakeRaidRecruit reports, once, that the raider's walk to the raid is due to
-// recruit raiders within 16 blocks.
-// vanilla: PathfindToRaidGoal.recruitNearby
 func (m *Mob) TakeRaidRecruit() bool {
 	r := m.raidWalk.recruit
 	m.raidWalk.recruit = false
 	return r
 }
 
-// withRaidGoals adds the patrol and Raider's three goals to a raider's goals,
-// kept in priority order.
 func withRaidGoals(m *Mob, goals []goalEntry) []goalEntry {
 	goals = append(goals,
 		goalEntry{&patrolGoal{m: m}, 4, GoalMove, goalAlternateTicks},
@@ -70,8 +50,6 @@ func withRaidGoals(m *Mob, goals []goalEntry) []goalEntry {
 	return goals
 }
 
-// pathfindToRaidGoal walks a raider that stands outside the village toward the
-// raid's centre, recruiting the raiders it passes.
 type pathfindToRaidGoal struct {
 	m           *Mob
 	recruitTick int
@@ -109,19 +87,14 @@ func (g *pathfindToRaidGoal) Tick(t *tickView) {
 	}
 }
 
-// RaidHomeRadius is how far a raider looks for a bed, in blocks.
 const RaidHomeRadius = 48
 
 const (
-	// raidRecruitInterval is the ticks between PathfindToRaidGoal's recruiting.
 	raidRecruitInterval = 20
-	// raidVisitedKept is how many visited beds a raider remembers.
-	raidVisitedKept = 3
-	raidVillagePace = 1.05
+	raidVisitedKept     = 3
+	raidVillagePace     = 1.05
 )
 
-// raidVillageGoal walks a raider in a raid from bed to bed, skipping the last
-// few it reached.
 type raidVillageGoal struct {
 	m       *Mob
 	poi     RaidPos
@@ -129,7 +102,6 @@ type raidVillageGoal struct {
 	stuck   bool
 }
 
-// reached is BlockPos.closerToCenterThan the raider.
 func (g *raidVillageGoal) reached(dist float64) bool {
 	m := g.m
 	dx, dy, dz := float64(g.poi.X)+0.5-m.X, float64(g.poi.Y)+0.5-m.Y, float64(g.poi.Z)+0.5-m.Z
@@ -196,8 +168,6 @@ func (g *raidVillageGoal) Tick(t *tickView) {
 	m.seekTo(t.w, float64(cell.X)+0.5, float64(cell.Y), float64(cell.Z)+0.5, raidVillagePace, navReach)
 }
 
-// raidCelebrationGoal makes a raider with no target jump and cheer once its
-// raid is lost.
 type raidCelebrationGoal struct{ m *Mob }
 
 func (g *raidCelebrationGoal) CanStart(*tickView) bool {
@@ -219,7 +189,6 @@ func (g *raidCelebrationGoal) Tick(t *tickView) {
 	}
 }
 
-// vanilla: Raider.getCelebrateSound, Illusioner.getCelebrateSound
 var raidCelebrationSounds = [registry.EntityTypeCount]registry.Sound{
 	TypeEvoker:     registry.SoundEntityEvokerCelebrate,
 	TypeIllusioner: registry.SoundEntityIllusionerAmbient,

@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestPrimedTNTRestsOnTheBlocksCollisionShape checks that the body's fall is
-// clipped against each block's collision shape rather than the full cell.
-// vanilla: Entity.move
 func TestPrimedTNTRestsOnTheBlocksCollisionShape(t *testing.T) {
 	cases := []struct {
 		block string

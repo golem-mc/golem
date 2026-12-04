@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The witch's behaviour as unit tests against the plain test world.
-
 func witchFloor(w testWorld, t testing.TB) {
 	stone := defaultState(t, "minecraft:stone")
 	for x := int32(-30); x <= 30; x++ {
@@ -86,8 +84,6 @@ func TestAWitchPicksItsPotionByDistanceHealthAndEffects(t *testing.T) {
 	}
 }
 
-// drinkUntil ticks the witch until it holds a potion and reports the
-// tick the drink began on, or -1.
 func drinkUntil(m *Mob, w testWorld, players []Player, ticks int) int {
 	for i := range ticks {
 		m.Tick(w, players)
@@ -147,8 +143,6 @@ func TestAHurtWitchDrinksHealing(t *testing.T) {
 	}
 }
 
-// witchThrowsAmong ticks the witch among others until its first throw and
-// returns the potion and the tick, or "" after limit ticks.
 func witchThrowsAmong(m *Mob, w testWorld, players []Player, others []*Mob, limit int) (string, int) {
 	for tick := range limit {
 		for _, ev := range m.tick(w, players, others) {

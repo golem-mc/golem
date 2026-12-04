@@ -20,8 +20,6 @@ func bubbleColumnState(t *testing.T, drag bool) uint16 {
 	return state
 }
 
-// bubblePool fills a 3x3 pool y=0..height-1 with either bubble column cells
-// or plain water.
 func bubblePool(t *testing.T, height int32, column, drag bool) testWorld {
 	t.Helper()
 	w := newTestWorld()
@@ -99,8 +97,6 @@ func TestAMobInALiftingColumnRises(t *testing.T) {
 func TestAnUnriddenBoatAtAColumnsSurfaceIsThrownAfterSixtyTicks(t *testing.T) {
 	t.Parallel()
 	lift := bubblePool(t, 4, true, false)
-	// The pool ends at y=4; the hull must straddle its surface.
-	// vanilla: AbstractBoat.floatBoat, onAboveBubbleColumn
 	b := NewBoat(1, 0.5, 4-boatBuoyancyDiv*BoatHeight, 0.5, 0)
 	peak, firstThrow := 0.0, 0
 	for i := 1; i <= 120; i++ {
@@ -207,8 +203,6 @@ func TestBodiesAtAColumnsSurfaceSendParticlesAndInsideOnesDoNot(t *testing.T) {
 	}
 }
 
-// bodyRise runs the same body in a plain pool and in a lifting column and
-// reports how far each ended up from where it began.
 func bodyRise(t *testing.T, y0 float64, step func(w World) float64) (plain, lift float64) {
 	t.Helper()
 	return step(bubblePool(t, 40, false, false)) - y0, step(bubblePool(t, 40, true, false)) - y0

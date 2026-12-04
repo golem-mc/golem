@@ -8,16 +8,14 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// FarmAction is a villager's deferred crop or workstation use.
 type FarmAction uint8
 
 const (
-	FarmHarvest FarmAction = iota // harvest a ripe crop, or plant an empty cell
+	FarmHarvest FarmAction = iota
 	FarmBonemeal
 	FarmCompost
 )
 
-// FarmResult is the block edit, drops and effects of a validated farm action.
 type FarmResult struct {
 	State                         uint16
 	Changed, Break, Bonemeal      bool
@@ -26,8 +24,6 @@ type FarmResult struct {
 	SurplusBread, ComposterOutput protocol.ItemStack
 }
 
-// cropAge models CropBlock subclasses, not every block in #crops (pitchers
-// and stems are not CropBlocks). vanilla: HarvestFarmland.validPos
 func cropAge(state uint16) (age, maxAge int, ok bool) {
 	switch registry.BlockOf(state) {
 	case registry.BlockWheat, registry.BlockCarrots, registry.BlockPotatoes:
@@ -43,7 +39,6 @@ func cropAge(state uint16) (age, maxAge int, ok bool) {
 	return age, maxAge, true
 }
 
-// farmlandStep is SecondaryPoiSensor: only farmers have secondary POIs.
 func (m *Mob) farmlandStep(t *tickView) {
 	v := &m.vb
 	if m.Villager.Profession != "minecraft:farmer" || m.Village == nil {
@@ -74,9 +69,7 @@ func (m *Mob) farmEvent(t *tickView, action FarmAction, p Waypoint) {
 		X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)})
 }
 
-// Farm rechecks live state and spends inventory only when the action can
-// apply. The server calls it under the mob lock during the effects phase;
-// two villagers reaching the same cell cannot both spend a seed or meal.
+// Recheck the live cell under the mob lock before spending inventory.
 func (m *Mob) Farm(w World, action FarmAction, p Waypoint) (r FarmResult) {
 	if m.Type != TypeVillager || !m.Alive() {
 		return r
@@ -130,8 +123,6 @@ func (m *Mob) spendFarmItem(i int) {
 	}
 }
 
-// workComposter is WorkAtComposter.useWorkstation. It does not depend on
-// mob_griefing; only HarvestFarmland checks that rule in vanilla.
 func (m *Mob) workComposter(state uint16, ctx *rules.LootContext) (r FarmResult) {
 	if m.countItem(breadItem) <= 36 {
 		n := min(int32(3), m.countItem(wheatItem)/3)
@@ -191,9 +182,6 @@ func (m *Mob) workComposter(state uint16, ctx *rules.LootContext) (r FarmResult)
 	return r
 }
 
-// farmGoal ports HarvestFarmland and UseBonemeal's nearby targets, work
-// cycles and session cooldowns. Start gates adapt the work RunOne weights
-// to the goal selector, as the other villager interaction goals do.
 type farmGoal struct {
 	m                   *Mob
 	action              FarmAction
@@ -219,8 +207,6 @@ func (g *farmGoal) CanStart(t *tickView) bool {
 		if m.Villager.Profession != "minecraft:farmer" {
 			weight, total = 7, 31
 		}
-		// Selection alternates with the entity ID's parity; a two-tick
-		// window gives either parity one check per ten ticks.
 		if m.Age%10 > 1 || g.lastSession != 0 && m.Age < g.lastSession+160 || m.countItem(int32(registry.ItemBoneMeal)) == 0 {
 			return false
 		}
@@ -262,14 +248,12 @@ func (g *farmGoal) choose() {
 
 func (g *farmGoal) walk(t *tickView) {
 	if p := g.target; p != nil {
-		// MoveToTargetSink.tryComputePath uses reach 0; stopping at an
-		// adjacent path node would leave the crop outside the use radius.
 		g.m.seekTo(t.w, float64(p.X)+0.5, float64(p.Y), float64(p.Z)+0.5, villagerWalkPace, 0)
 	}
 }
 
 func (g *farmGoal) Start(t *tickView) {
-	g.worked, g.repick, g.end = 0, false, g.m.GameTime+60 // Behavior.DEFAULT_DURATION
+	g.worked, g.repick, g.end = 0, false, g.m.GameTime+60
 	if g.action == FarmBonemeal {
 		g.m.SetEquipment(protocol.EquipMainHand, protocol.ItemStack{ItemID: int32(registry.ItemBoneMeal), Count: 1})
 		g.next = g.m.GameTime
@@ -327,7 +311,6 @@ func (g *farmGoal) Stop(*tickView) {
 	g.m.stopSeeking()
 }
 
-// farmlandStrollGoal is StrollToPoiList(SECONDARY_JOB_SITE, 0.5, 1, 6, JOB_SITE).
 type farmlandStrollGoal struct {
 	m    *Mob
 	next int64

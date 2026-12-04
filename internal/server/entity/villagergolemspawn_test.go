@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// A village spawn checks its column even when nearby blocks obstruct its box.
 type golemSpawnTestWorld map[[3]int32]uint16
 
 func (w golemSpawnTestWorld) BlockAt(x, y, z int32) uint16 {

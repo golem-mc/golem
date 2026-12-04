@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// BenchmarkStridersStrollLava ticks active striders spread over a lava lake.
 func BenchmarkStridersStrollLava(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -48, -48, 48, 48, 62, defaultState(b, "minecraft:stone"))

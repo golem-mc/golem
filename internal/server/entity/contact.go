@@ -20,6 +20,7 @@ const (
 	contactBubbleColumn
 	contactBerryBush
 	contactStuck
+	contactHoney
 )
 
 // contactOf is, per block, the contact kinds any of its states has. It is
@@ -44,6 +45,7 @@ var contactOf = func() *[registry.BlockCount]contactSet {
 			{contactWitherRose, rules.IsWitherRose},
 			{contactCrop, rules.IsTrampledCrop},
 			{contactEyeblossom, func(s uint16) bool { return registry.BlockOf(s) == registry.BlockOpenEyeblossom }},
+			{contactHoney, rules.IsHoneyBlock},
 			{contactBubbleColumn, func(s uint16) bool { _, ok := rules.BubbleColumnDrag(s); return ok }},
 		} {
 			if c.test(s) {

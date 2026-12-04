@@ -15,13 +15,11 @@ func creakingFloor(t *testing.T) testWorld {
 	return w
 }
 
-// frozenAfterTick ticks once and reports whether the creaking holds still.
 func frozenAfterTick(m *Mob, w testWorld, players ...Player) bool {
 	m.Tick(w, players)
 	return m.CreakingView().Frozen
 }
 
-// vanilla: Creaking.checkCanMove, LivingEntity.isLookingAtMe
 func TestACreakingFreezesUnderAClearGazeOnly(t *testing.T) {
 	w := creakingFloor(t)
 	m := newCreaking()
@@ -40,7 +38,6 @@ func TestACreakingFreezesUnderAClearGazeOnly(t *testing.T) {
 	}
 }
 
-// vanilla: Creaking.checkCanMove, LivingEntity.PLAYER_NOT_WEARING_DISGUISE_ITEM
 func TestAGazeDisguiseHidesOnlyFromAnAwakeCreaking(t *testing.T) {
 	w := creakingFloor(t)
 	pumpkin, ok := registry.ItemID("minecraft:carved_pumpkin")

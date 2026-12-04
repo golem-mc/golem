@@ -4,14 +4,9 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The pufferfish: a fish that puffs up near anything scary and stings what it
-// touches while puffed.
-// vanilla: Pufferfish
-
 const TypePufferfish = registry.EntityTypePufferfish
 
 func init() {
-	// vanilla: EntityTypes.PUFFERFISH; the 0.7 speed is Mob.createMobAttributes'.
 	kinds[TypePufferfish] = &kind{
 		name: "Pufferfish", width: 0.7, height: 0.7, eyeHeight: 0.455,
 		maxHealth: 3, speed: 0.7, water: true,
@@ -24,51 +19,37 @@ func init() {
 	mobTracking[TypePufferfish] = tracking{rangeChunks: 4, updateInterval: 3}
 }
 
-// Puff states, Pufferfish.STATE_SMALL, STATE_MID and STATE_FULL.
 const (
 	PuffSmall = 0
 	PuffMid   = 1
 	PuffFull  = 2
 )
 
-// The puff timers, in ticks (Pufferfish.tick), and the boxes the puff goal
-// and the sting scan.
 const (
-	puffFullAfter   = 40  // inflateCounter past this takes state 1 to 2
-	puffDeflateFull = 60  // deflateTimer past this takes state 2 to 1
-	puffDeflateMid  = 100 // deflateTimer past this takes state 1 to 0
-	puffScanGrow    = 2.0 // PufferfishPuffGoal.canUse
-	puffStingGrow   = 0.3 // Pufferfish.aiStep
+	puffFullAfter   = 40
+	puffDeflateFull = 60
+	puffDeflateMid  = 100
+	puffScanGrow    = 2.0
+	puffStingGrow   = 0.3
 )
 
-// puffScale is Pufferfish.getScale, by puff state.
 var puffScale = [3]float64{0.5, 0.7, 1.0}
 
-// pufferState is the puff a pufferfish keeps: the state and the goal's two
-// counters.
 type pufferState struct {
 	state                   int
 	inflateCounter, deflate int
 }
 
-// PuffState is the pufferfish's puff state, 0 for any other mob.
 func (m *Mob) PuffState() int { return m.puffer.state }
 
-// SetPuffState sets the saved puff state, clamped like Pufferfish.readAdditionalSaveData.
 func (m *Mob) SetPuffState(s int) { m.SetMetadataPufferState(max(0, min(s, PuffFull))) }
 
-// scaryTo is Pufferfish.SCARY_MOB for a mob: alive and of a type outside
-// #not_scary_for_pufferfish.
 func scaryTo(o *Mob) bool {
 	return o.Alive() && !registry.EntityType(o.TypeID()).InTag(registry.EntityTypeTagIDNotScaryForPufferfish)
 }
 
-// maxShulkerShell is how far an open shulker's shell reaches past its cell:
-// the largest scale (3) at a full peek.
-// vanilla: Shulker.sanitizeScale, Shulker.getPhysicalPeek
 const maxShulkerShell = 3
 
-// pufferQueryBox covers open shells, which the grid files by their closed boxes.
 func (g *pushGrid) pufferQueryBox(reach AABB) AABB {
 	if g.shellWide > 0 {
 		return reach.Inflate(maxShulkerShell)
@@ -76,20 +57,15 @@ func (g *pushGrid) pufferQueryBox(reach AABB) AABB {
 	return reach
 }
 
-// scaryIn reports whether o is a scary mob other than the fish whose box
-// crosses reach and whose section the walk of window visits.
-// vanilla: EntityGetter.getEntitiesOfClass, EntitySection.getEntities
 func (m *Mob) scaryIn(window SectionWindow, reach AABB, o *Mob) bool {
 	return o != m && window.holds(o) && o.mobBox().Crosses(reach) && scaryTo(o)
 }
 
-// NewSectionWindowOf is the sections an entity query for box reaches.
 func NewSectionWindowOf(box AABB) SectionWindow {
 	b := box.Bounds()
 	return NewSectionWindow(b[0], b[3], b[1], b[4], b[2], b[5])
 }
 
-// anyScaryMob reports whether a scary mob is in the fish's box grown by grow.
 func (m *Mob) anyScaryMob(t *tickView, grow float64) bool {
 	reach := m.mobBox().Inflate(grow)
 	window := NewSectionWindowOf(reach)
@@ -106,9 +82,6 @@ func (m *Mob) anyScaryMob(t *tickView, grow float64) bool {
 	return false
 }
 
-// scaryPlayerNear reports whether a player that is neither creative nor a
-// spectator is in the fish's box grown by grow. Invisibility and line of
-// sight do not matter.
 func (m *Mob) scaryPlayerNear(t *tickView, grow float64) bool {
 	box := m.mobBox()
 	for i := range t.players {
@@ -126,16 +99,12 @@ func (m *Mob) scaryPlayerNear(t *tickView, grow float64) bool {
 	return false
 }
 
-// setPuff changes the state with the blow sound a change makes.
 func (m *Mob) setPuff(state int, sound registry.Sound, events []MobEvent) []MobEvent {
 	m.SetMetadataPufferState(state)
 	return append(events, MobEvent{Mob: m, Kind: MobSounded, SoundID: sound,
 		Volume: m.SoundVolume(), Pitch: m.VoicePitch()})
 }
 
-// pufferStep is the pufferfish's tick and aiStep: the puff counters, then
-// the stings.
-// vanilla: Pufferfish.tick, Pufferfish.aiStep
 func (m *Mob) pufferStep(t *tickView, events []MobEvent) []MobEvent {
 	p := &m.puffer
 	if p.inflateCounter > 0 {
@@ -156,9 +125,6 @@ func (m *Mob) pufferStep(t *tickView, events []MobEvent) []MobEvent {
 	return m.pufferStings(t, events)
 }
 
-// pufferStings is the sting on every scary mob in reach, which runs without
-// AI; a player's touch is the server's (applyPufferTouches).
-// vanilla: Pufferfish.aiStep
 func (m *Mob) pufferStings(t *tickView, events []MobEvent) []MobEvent {
 	p := &m.puffer
 	if p.state == PuffSmall {
@@ -181,8 +147,6 @@ func (m *Mob) pufferStings(t *tickView, events []MobEvent) []MobEvent {
 	return events
 }
 
-// pufferGoal is PufferfishPuffGoal: running while anything scary is within
-// two blocks; a run restarts the inflation.
 type pufferGoal struct{ m *Mob }
 
 func (g *pufferGoal) CanStart(t *tickView) bool {
@@ -197,8 +161,6 @@ func (g *pufferGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 func (g *pufferGoal) Tick(*tickView)                  {}
 func (g *pufferGoal) Stop(*tickView)                  { g.m.puffer.inflateCounter = 0 }
 
-// pufferfishGoals is Pufferfish.registerGoals over AbstractFish's: panic,
-// the puff goal, the player flee and the swim, with no school.
 func pufferfishGoals(m *Mob) []goalEntry {
 	return []goalEntry{
 		{&fishPanicGoal{m: m}, 0, GoalMove, goalAlternateTicks},

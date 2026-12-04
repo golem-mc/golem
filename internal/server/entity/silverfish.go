@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// silverfishKind is the silverfish: box 0.4 by 0.3, eyes 0.13, eight of
-// health, 0.25 pace, attack damage 1.
-// vanilla: EntityTypes.SILVERFISH's builder, Silverfish.createAttributes
 var silverfishKind = &kind{
 	name:         "Silverfish",
 	width:        0.4,
@@ -29,7 +26,6 @@ var silverfishKind = &kind{
 	},
 }
 
-// Silverfish.registerGoals' priorities for the goals of its own.
 const (
 	silverfishPowderPriority  = 1
 	silverfishFriendsPriority = 3
@@ -37,10 +33,6 @@ const (
 	silverfishMergePriority   = 5
 )
 
-// silverfishGoals is Silverfish.registerGoals: FloatGoal 1,
-// ClimbOnTopOfPowderSnowGoal 1, the wake-up call 3, MeleeAttackGoal 4, the
-// merge with stone 5, HurtByTargetGoal (setAlertOthers) 1 and
-// NearestAttackableTargetGoal(Player) 2.
 func silverfishGoals(m *Mob) []goalEntry {
 	m.friends = &wakeFriendsGoal{m: m}
 	return []goalEntry{
@@ -54,9 +46,6 @@ func silverfishGoals(m *Mob) []goalEntry {
 	}
 }
 
-// noteSilverfishHurt arms the wake-up call of a hurt with a body behind it
-// or of a type on always_triggers_silverfish.
-// vanilla: Silverfish.hurtServer
 func (m *Mob) noteSilverfishHurt(entityBehind bool, damageType registry.DamageType) {
 	if m.friends == nil {
 		return
@@ -66,21 +55,16 @@ func (m *Mob) noteSilverfishHurt(entityBehind bool, damageType registry.DamageTy
 	}
 }
 
-// Reach of the wake-up call around the silverfish's block.
 const (
 	wakeReachXZ = 10
 	wakeReachY  = 5
 )
 
-// wakeFriendsGoal is the call a hurt silverfish makes twenty ticks after the
-// blow.
-// vanilla: Silverfish.SilverfishWakeUpFriendsGoal
 type wakeFriendsGoal struct {
 	m              *Mob
 	lookForFriends int
 }
 
-// notifyHurt starts the countdown unless one runs.
 func (g *wakeFriendsGoal) notifyHurt() {
 	if g.lookForFriends == 0 {
 		g.lookForFriends = reducedTickDelay(20)
@@ -92,10 +76,6 @@ func (g *wakeFriendsGoal) Start(*tickView)               {}
 func (g *wakeFriendsGoal) ShouldContinue(*tickView) bool { return g.lookForFriends > 0 }
 func (g *wakeFriendsGoal) Stop(*tickView)                {}
 
-// Tick counts down, then walks the surrounding cells in vanilla's offset
-// order 0, 1, -1, 2, -2, ..., waking infested blocks until a coin flip
-// stops it.
-// vanilla: SilverfishWakeUpFriendsGoal.tick
 func (g *wakeFriendsGoal) Tick(t *tickView) {
 	g.lookForFriends--
 	if g.lookForFriends > 0 {
@@ -119,7 +99,6 @@ func (g *wakeFriendsGoal) Tick(t *tickView) {
 	}
 }
 
-// alternate steps an offset through 0, 1, -1, 2, -2, ...
 func alternate(v int32) int32 {
 	if v <= 0 {
 		return 1 - v
@@ -127,13 +106,8 @@ func alternate(v int32) int32 {
 	return -v
 }
 
-// mergeDirections are Direction.VALUES in vanilla's order, which
-// Direction.getRandom indexes.
 var mergeDirections = [6][3]int32{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}
 
-// mergeWithStoneGoal is the stroll that, one try in ten, enters an adjacent
-// host block instead of walking.
-// vanilla: Silverfish.SilverfishMergeWithStoneGoal
 type mergeWithStoneGoal struct {
 	randomStroll
 	cell    Waypoint
@@ -164,8 +138,6 @@ func (g *mergeWithStoneGoal) ShouldContinue(t *tickView) bool {
 	return !g.doMerge && g.randomStroll.ShouldContinue(t)
 }
 
-// Start infests the block and takes the silverfish out of the world, the
-// server telling the poof.
 func (g *mergeWithStoneGoal) Start(t *tickView) {
 	if !g.doMerge {
 		g.randomStroll.Start(t)
@@ -179,15 +151,10 @@ func (g *mergeWithStoneGoal) Start(t *tickView) {
 	g.m.Discard()
 }
 
-// climbOnPowderSnowGoal keeps a walker of the powder snow jumping while it
-// sinks into the snow, so it surfaces.
-// vanilla: ClimbOnTopOfPowderSnowGoal
 type climbOnPowderSnowGoal struct {
 	m *Mob
 }
 
-// CanStart needs the body in powder snow (lastInPowderSnow, vanilla's
-// flag from the last move) and the cell above open or powder snow.
 func (g *climbOnPowderSnowGoal) CanStart(t *tickView) bool {
 	if !g.m.lastInPowderSnow {
 		return false

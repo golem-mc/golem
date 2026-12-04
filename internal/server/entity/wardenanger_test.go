@@ -91,7 +91,6 @@ func TestWardenAngerPersistenceAndUUIDResolution(t *testing.T) {
 	if loaded.WardenClientAnger() != 0 || len(loaded.warden.anger) != 2 || !loaded.warden.sniffing || loaded.warden.touchCooldown != 13 || loaded.warden.sniffCooldown != 78 {
 		t.Fatalf("saved senses lost: %+v", loaded.warden)
 	}
-	// UUIDs, not session entity IDs, survive unloading and reconnection.
 	p.EntityID, cow.ID = 42, 43
 	loaded.WardenIdentities = wardenIdentities{cow: cowUUID}
 	view.players = []Player{p}

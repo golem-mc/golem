@@ -1,41 +1,21 @@
 package entity
 
 const (
-	// piglinRideStartMin and piglinRideStartMax bound the ticker between a
-	// baby's looks for a baby hoglin to ride: 10 to 40 seconds.
-	// vanilla: PiglinAi.RIDE_START_INTERVAL
 	piglinRideStartMin = 200
 	piglinRideStartMax = 800
-	// piglinRideMin and piglinRideMax bound RIDE_TARGET's expiry in ticks:
-	// 10 to 30 seconds.
-	// vanilla: PiglinAi.RIDE_DURATION
-	piglinRideMin = 200
-	piglinRideMax = 600
-	// piglinRideReach is how near the baby hoglin must be to keep the ride
-	// target.
-	// vanilla: PiglinAi.MAX_WALK_DISTANCE_TO_START_RIDING
-	piglinRideReach = 8.0
-	// piglinMountReach is Mount's closerThan distance.
-	piglinMountReach = 1.0
-	// piglinMountSpeed is the walk speed towards the mount.
-	// vanilla: PiglinAi.SPEED_MULTIPLIER_WHEN_MOUNTING
-	piglinMountSpeed = 0.8
+	piglinRideMin      = 200
+	piglinRideMax      = 600
+	piglinRideReach    = 8.0
+	piglinMountReach   = 1.0
+	piglinMountSpeed   = 0.8
 )
 
-// rideState is a baby piglin's RIDE_TARGET memory and the ticker that fills it.
 type rideState struct {
-	// rideIn is SetEntityLookTargetSometimes.Ticker's countdown.
-	rideIn int
-	// ride is the baby hoglin's ID and rideLeft the ticks the target lasts; 0
-	// for none.
+	rideIn   int
 	ride     int32
 	rideLeft int
 }
 
-// rideStep is the baby's idle roll for a baby hoglin to ride and the
-// countdown of the target it set; a baby on a baby mount with no target left
-// gets off.
-// vanilla: PiglinAi.babySometimesRideBabyHoglin, updateActivity
 func (m *Mob) rideStep(t *tickView) {
 	r := &m.barter.rideState
 	if r.rideLeft > 0 {
@@ -77,13 +57,11 @@ func (m *Mob) rideStep(t *tickView) {
 	}
 }
 
-// ridesBaby is PiglinAi.isBabyRidingBaby.
 func (m *Mob) ridesBaby() bool {
 	v := m.Vehicle
 	return m.IsBaby() && v != nil && (v.Type == TypeHoglin || v.Type == TypePiglin) && v.IsBaby()
 }
 
-// getOffMount is Entity.stopRiding, told to the dimension.
 func (m *Mob) getOffMount(t *tickView) {
 	v := m.Vehicle
 	if v == nil || !Dismount(v, m) {
@@ -92,10 +70,6 @@ func (m *Mob) getOffMount(t *tickView) {
 	t.events = append(t.events, mountEvent(m, v, MobDismounted), MobEvent{Mob: v, Kind: MobSeated})
 }
 
-// rideGoal is Activity.RIDE: walk to the baby hoglin, get on within a block,
-// and get off when it is dead, grown, hurt, or further than eight blocks, or
-// the baby was hurt.
-// vanilla: Mount, DismountOrSkipMounting, PiglinAi.wantsToStopRiding
 type rideGoal struct{ m *Mob }
 
 func (g *rideGoal) Start(*tickView) {}
@@ -125,7 +99,6 @@ func (g *rideGoal) Tick(t *tickView) {
 		return
 	}
 	if Dist2(m.X, m.Y, m.Z, veh.X, veh.Y, veh.Z) < piglinMountReach*piglinMountReach {
-		// vanilla: Piglin.getTopPassenger(vehicle, MAX_PASSENGERS_ON_ONE_HOGLIN)
 		for range 2 {
 			if len(veh.Passengers) == 0 {
 				break
@@ -143,8 +116,6 @@ func (g *rideGoal) Tick(t *tickView) {
 	m.seekTo(t.w, veh.X, veh.Y, veh.Z, piglinMountSpeed, 0)
 }
 
-// SetRideTarget gives a baby piglin the baby hoglin id as its RIDE_TARGET for
-// the longest a roll lasts, for a test that does not wait out the ticker.
 func (m *Mob) SetRideTarget(id int32) {
 	m.barter.ride, m.barter.rideLeft = id, piglinRideMax
 }

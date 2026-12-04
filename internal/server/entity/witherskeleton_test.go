@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestAWitherSkeletonIsBornWithAStoneSwordAndHitsHard checks
-// WitherSkeleton.finalizeSpawn: a stone sword and four points of attack
-// damage, with no armour rolled and no bow.
 func TestAWitherSkeletonIsBornWithAStoneSwordAndHitsHard(t *testing.T) {
 	m := NewMob(TypeWitherSkeleton, 1, 0, 64, 0, 1)
 	m.FinalizeSpawn(GoDice{m.Rand}, testBiome("minecraft:plains"), nil, rules.LocalDifficulty{Special: 1})
@@ -27,8 +24,6 @@ func TestAWitherSkeletonIsBornWithAStoneSwordAndHitsHard(t *testing.T) {
 	}
 }
 
-// TestAWitherSkeletonFightsInMelee checks that the skeleton family's melee
-// goal runs only without a bow, and its bow goal only with one.
 func TestAWitherSkeletonFightsInMelee(t *testing.T) {
 	m := NewMob(TypeWitherSkeleton, 1, 0, 64, 0, 1)
 	m.TargetID = 7

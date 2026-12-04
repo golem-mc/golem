@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// tank is a lake the guardians swim in: water from y 60 to 63 over a stone
-// floor, sixteen blocks across.
 func tank(t *testing.T, difficulty uint8) testWorld {
 	t.Helper()
 	w := newTestWorld()
@@ -24,9 +22,6 @@ func tank(t *testing.T, difficulty uint8) testWorld {
 	return w
 }
 
-// beamFrom ticks a guardian against a player on the shore until its beam
-// finishes charging and returns the tick the target was told on, the tick
-// the beam landed on and the beam event.
 func beamFrom(t *testing.T, w testWorld, kind MobType) (told, landed int, beam MobEvent) {
 	t.Helper()
 	g := NewMob(kind, 1, 0.5, 61, 0.5, 5)
@@ -49,9 +44,6 @@ func beamFrom(t *testing.T, w testWorld, kind MobType) (told, landed int, beam M
 	return
 }
 
-// TestAGuardianBeamsMagicDamageGrowsWithDifficultyAndElderhood: the beam is
-// 1, plus 2 on hard, plus 2 for the elder.
-// vanilla: Guardian.GuardianAttackGoal.tick
 func TestAGuardianBeamsMagicDamageGrowsWithDifficultyAndElderhood(t *testing.T) {
 	cases := []struct {
 		kind       MobType

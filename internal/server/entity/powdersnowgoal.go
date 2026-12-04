@@ -6,23 +6,14 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// walksOnPowderSnowByKind reports whether the kind is on the
-// powder_snow_walkable_mobs tag.
 func (m *Mob) walksOnPowderSnowByKind() bool {
 	return m.inTag(registry.EntityTypeTagIDPowderSnowWalkableMobs)
 }
 
-// climbPowderSnowGoal is ClimbOnTopOfPowderSnowGoal: a sunken powder-snow
-// walker keeps jumping while the cell above is powder snow or empty, which
-// lifts it back on top.
-// vanilla: ClimbOnTopOfPowderSnowGoal
 type climbPowderSnowGoal struct{ m *Mob }
 
-// CanStart is ClimbOnTopOfPowderSnowGoal.canUse.
 func (g *climbPowderSnowGoal) CanStart(t *tickView) bool {
 	m := g.m
-	// freezeStep has already moved this tick's read into lastInPowderSnow,
-	// so wasInPowderSnow is the previous tick's isInPowderSnow.
 	if !m.wasInPowderSnow || !m.walksOnPowderSnowByKind() {
 		return false
 	}
@@ -33,7 +24,6 @@ func (g *climbPowderSnowGoal) CanStart(t *tickView) bool {
 
 func (g *climbPowderSnowGoal) Start(*tickView) {}
 
-// ShouldContinue is the canContinueToUse the base Goal supplies.
 func (g *climbPowderSnowGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 
 func (g *climbPowderSnowGoal) Tick(*tickView) { g.m.jump = true }

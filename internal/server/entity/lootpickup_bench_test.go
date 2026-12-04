@@ -93,8 +93,6 @@ func BenchmarkWantedItemSensing(b *testing.B) {
 	}
 }
 
-// BenchmarkWantedItemSensingUnwanted scans 200 due piglins among 1000 unwanted
-// drops inside their range, a bartering farm's leftovers.
 func BenchmarkWantedItemSensingUnwanted(b *testing.B) {
 	w := griefingWorld{newTestWorld()}
 	items := make([]LootItem, 1000)

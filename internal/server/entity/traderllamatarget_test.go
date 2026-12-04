@@ -4,9 +4,6 @@ import (
 	"testing"
 )
 
-// TestTraderLlamaDefendsItsTraderOncePerHurt: the llama leashed to a trader
-// takes the trader's attacker as its target, and not again for the same hurt.
-// vanilla: TraderLlama.TraderLlamaDefendWanderingTraderGoal
 func TestTraderLlamaDefendsItsTraderOncePerHurt(t *testing.T) {
 	w := newTestWorld()
 	trader := NewMob(TypeWanderingTrader, 10, 0.5, 64, 0.5, 1)

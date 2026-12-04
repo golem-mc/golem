@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkMobBuildAttributes measures the throwaway pairing map a mob
-// without an installed map gets for each spawn packet.
 func BenchmarkMobBuildAttributes(b *testing.B) {
 	for _, tc := range []struct {
 		name  string
@@ -28,8 +26,6 @@ func BenchmarkMobBuildAttributes(b *testing.B) {
 	}
 }
 
-// BenchmarkEntityAttributeUpdates covers pairing attributes, resizing an
-// already tracked cube, and mannequin ticks after spawn.
 func BenchmarkEntityAttributeUpdates(b *testing.B) {
 	b.Run("cube_pairing", func(b *testing.B) {
 		m := NewMob(TypeMagmaCube, 1, 0.5, 64, 0.5, 1)
@@ -74,8 +70,6 @@ func equippedBenchMob(kind MobType) *Mob {
 	return m
 }
 
-// BenchmarkMobBuildAttributesEquipped is the pairing map of a mob holding
-// equipment with attribute modifiers.
 func BenchmarkMobBuildAttributesEquipped(b *testing.B) {
 	for _, tc := range []struct {
 		name string
@@ -91,8 +85,6 @@ func BenchmarkMobBuildAttributesEquipped(b *testing.B) {
 	}
 }
 
-// BenchmarkMobSyncEquipmentChange is the tick sync after the main hand
-// changes between two stacks with modifiers.
 func BenchmarkMobSyncEquipmentChange(b *testing.B) {
 	for _, tc := range []struct {
 		name string
@@ -115,10 +107,6 @@ func BenchmarkMobSyncEquipmentChange(b *testing.B) {
 	}
 }
 
-// BenchmarkApplyLocatedModsActivating is a boots location_changed attribute
-// entry becoming active on a mob's live map, then stopping. The pig lacks
-// attack_speed, so the entry adds nothing; movement_speed is on every mob and
-// attack_damage on a zombie.
 func BenchmarkApplyLocatedModsActivating(b *testing.B) {
 	for _, tc := range []struct {
 		name, attr string

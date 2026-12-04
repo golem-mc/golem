@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// TestFollowParentLeavesHerd keeps a parent present in the tick's herd and
-// drops one that left it, with and without the tick's by-ID index.
 func TestFollowParentLeavesHerd(t *testing.T) {
 	for _, indexed := range []bool{false, true} {
 		calf := NewMob(TypeCow, 1, 0.5, 64, 0.5, 1)
@@ -33,8 +31,6 @@ func TestFollowParentLeavesHerd(t *testing.T) {
 	}
 }
 
-// TestFollowParentDyingAdult starts toward a nearer dying adult and stops
-// once it is dead.
 func TestFollowParentDyingAdult(t *testing.T) {
 	calf := NewMob(TypeCow, 1, 8.85, 64, 0.5, 1)
 	calf.SetMetadataBabyAge(-24000)
@@ -54,8 +50,6 @@ func TestFollowParentDyingAdult(t *testing.T) {
 	}
 }
 
-// TestFollowParentRangedIgnoresCorpses: the brain variants sense living
-// adults only.
 func TestFollowParentRangedIgnoresCorpses(t *testing.T) {
 	calf := NewMob(TypeCow, 1, 8.85, 64, 0.5, 1)
 	calf.SetMetadataBabyAge(-24000)
@@ -68,8 +62,6 @@ func TestFollowParentRangedIgnoresCorpses(t *testing.T) {
 	}
 }
 
-// BenchmarkFollowParentCanStart measures a calf's parent search over a herd
-// of the given size, with a tenth of it dying adults.
 func BenchmarkFollowParentCanStart(b *testing.B) {
 	for _, n := range []int{8, 64, 512, 4096} {
 		b.Run(fmt.Sprintf("herd=%d", n), func(b *testing.B) {
@@ -101,8 +93,6 @@ func BenchmarkFollowParentCanStart(b *testing.B) {
 	}
 }
 
-// BenchmarkFollowParentShouldContinue measures an active follow goal's
-// per-tick check with the parent last in a herd of the given size.
 func BenchmarkFollowParentShouldContinue(b *testing.B) {
 	for _, n := range []int{8, 64, 512, 4096} {
 		b.Run(fmt.Sprintf("herd=%d", n), func(b *testing.B) {
@@ -131,9 +121,6 @@ func BenchmarkFollowParentShouldContinue(b *testing.B) {
 	}
 }
 
-// TestFollowParentFindsRiderSeatedAcrossCell: a grown cow its pig carries
-// into another push cell during Mobs.Tick is found by a calf at the edge of
-// the search that ticks after them, as the whole-herd scan finds it.
 func TestFollowParentFindsRiderSeatedAcrossCell(t *testing.T) {
 	w := newTestWorld()
 	floor64(w, t)
@@ -143,7 +130,6 @@ func TestFollowParentFindsRiderSeatedAcrossCell(t *testing.T) {
 	cow := NewMob(TypeCow, 3, -0.1, 64, 0.5, 3)
 	Ride(pig, cow)
 	herd := Mobs{pig, cow}
-	// Enough bodies for the tick to serve searches from the push grid.
 	for i := range villagerGridMinHerd {
 		id := int32(10 + i)
 		herd = append(herd, NewMob(TypeCow, id, 60+float64(i), 64, 60, int64(id)))

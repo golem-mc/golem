@@ -5,9 +5,6 @@ import (
 	"testing"
 )
 
-// BenchmarkMobsTickIdleHoglins steps a herd of three hundred idle,
-// zombification-immune hoglins through a tick: their idle RunOne of stroll,
-// walk to a look target and pause, the glances and the walks under way.
 func BenchmarkMobsTickIdleHoglins(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -129, -129, 128, 128, 63, defaultState(b, "minecraft:stone"))
@@ -30,8 +27,6 @@ func BenchmarkMobsTickIdleHoglins(b *testing.B) {
 	}
 }
 
-// BenchmarkHoglinPiglinHerd ticks adult hoglins idling among adult piglins
-// over flat stone, the piglins' sight the hoglins' piglin checks scan.
 func BenchmarkHoglinPiglinHerd(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -32, -32, 32, 32, 63, defaultState(b, "minecraft:stone"))

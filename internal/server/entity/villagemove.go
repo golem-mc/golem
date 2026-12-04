@@ -7,27 +7,19 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// The numbers of MoveThroughVillageGoal as Zombie.addBehaviourGoals builds it.
-// vanilla: MoveThroughVillageGoal, Zombie.addBehaviourGoals
 const (
 	moveVillagePriority = 6
-	moveVillagePoiDist  = 4  // distanceToPoi
-	moveVillageFind     = 10 // PoiManager.find radius
-	moveVillageVisited  = 15 // visited list cap
+	moveVillagePoiDist  = 4
+	moveVillageFind     = 10
+	moveVillageVisited  = 15
 )
 
-// moveThroughVillage walks a mob at night to a village point of interest it
-// has not visited lately. CanStart plans the path into the navigation, so a
-// mob with no way there never takes the goal; Start has nothing left to do.
-// vanilla: MoveThroughVillageGoal
 type moveThroughVillage struct {
 	m       *Mob
 	poi     Waypoint
 	visited []Waypoint
 }
 
-// nearestFresh is PoiManager.find over unvisited, claimed village points of
-// interest (Occupancy.IS_OCCUPIED).
 func (g *moveThroughVillage) nearestFresh(x, y, z int32) (Waypoint, bool) {
 	pois := g.m.Village.POIs(func(k rules.POIKind) bool { return k != rules.POINone }, x, y, z, moveVillageFind)
 	i := slices.IndexFunc(pois, func(p Waypoint) bool {
@@ -51,7 +43,6 @@ func (g *moveThroughVillage) CanStart(t *tickView) bool {
 	if m.Village.SectionsToVillage(c.X, c.Y, c.Z, villageSections) > villageSections {
 		return false
 	}
-	// found remembers each scored cell's point, so the pick needs no second find.
 	type scored struct{ at, poi Waypoint }
 	var found []scored
 	score := func(_ World, p Waypoint) float64 {
@@ -81,8 +72,6 @@ func (g *moveThroughVillage) CanStart(t *tickView) bool {
 	return g.plan(t)
 }
 
-// plan installs the path to the point, or to a partial step towards it.
-// vanilla: MoveThroughVillageGoal.canUse createPath and getPosTowards
 func (g *moveThroughVillage) plan(t *tickView) bool {
 	m := g.m
 	if m.seekTo(t.w, float64(g.poi.X)+0.5, float64(g.poi.Y), float64(g.poi.Z)+0.5, 1, 0) {
@@ -95,7 +84,6 @@ func (g *moveThroughVillage) plan(t *tickView) bool {
 
 func sq64(v int32) int64 { return int64(v) * int64(v) }
 
-// reached is BlockPos.closerToCenterThan the mob.
 func (g *moveThroughVillage) reached(dist float64) bool {
 	m := g.m
 	dx, dy, dz := float64(g.poi.X)+0.5-m.X, float64(g.poi.Y)+0.5-m.Y, float64(g.poi.Z)+0.5-m.Z

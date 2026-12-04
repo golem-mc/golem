@@ -7,17 +7,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// VillagerData is vanilla's VillagerData: type and profession by name,
-// level, and whether the type was finalized from the birth biome.
 type VillagerData struct {
 	Type, Profession string
 	Level            int
 	Finalized        bool
 }
 
-// villagerTypes and villagerProfessions are the minecraft:villager_type and
-// minecraft:villager_profession registries in ID order (registries
-// report); the client has them built in.
 var (
 	villagerTypes = []string{
 		"minecraft:desert", "minecraft:jungle", "minecraft:plains", "minecraft:savanna",
@@ -31,7 +26,6 @@ var (
 	}
 )
 
-// villagerTypeOfBiome is VillagerType.BY_BIOME; every other biome is plains.
 var villagerTypeOfBiome = map[registry.Biome]string{
 	registry.BiomeBadlands:               "minecraft:desert",
 	registry.BiomeDesert:                 "minecraft:desert",
@@ -64,7 +58,6 @@ var villagerTypeOfBiome = map[registry.Biome]string{
 	registry.BiomeWindsweptForest:        "minecraft:taiga",
 }
 
-// VillagerTypeByBiome is VillagerType.byBiome.
 func VillagerTypeByBiome(biome registry.Biome) string {
 	if t, ok := villagerTypeOfBiome[biome]; ok {
 		return t
@@ -72,9 +65,6 @@ func VillagerTypeByBiome(biome registry.Biome) string {
 	return "minecraft:plains"
 }
 
-// newZombieVillagerData is ZombieVillager.initializeZombieVillagerData:
-// plains, level one, and a profession from the whole registry (none and
-// nitwit included).
 func newZombieVillagerData(rng *rand.Rand) VillagerData {
 	return VillagerData{
 		Type:       "minecraft:plains",
@@ -83,8 +73,6 @@ func newZombieVillagerData(rng *rand.Rand) VillagerData {
 	}
 }
 
-// IDs is the data as the Villager Data metadata carries it: the type's and
-// the profession's registry IDs, ok false for a name neither registry has.
 func (v VillagerData) IDs() (typ, profession int32, ok bool) {
 	typ, profession = -1, -1
 	for i, name := range villagerTypes {
@@ -100,18 +88,11 @@ func (v VillagerData) IDs() (typ, profession int32, ok bool) {
 	return typ, profession, typ >= 0 && profession >= 0
 }
 
-// The villager's speed modifiers over its 0.5 movement speed.
-// vanilla: Villager.SPEED_MODIFIER, VillagerGoalPackages.getPanicPackage
 const (
 	villagerWalkPace  = 0.5
 	villagerPanicPace = 0.75
 )
 
-// villagerGoals wires float, flight from danger, the activity-gated goals of
-// the schedule (walking to a POI, the job, the stroll about it, sleeping),
-// farming, the walk to a wanted item, breeding, the chat that trades gossip and food,
-// child tag and play choices, the idle wander and weighted looks.
-// vanilla: VillagerGoalPackages
 func villagerGoals(m *Mob) []goalEntry {
 	walk := func(slot memSlot, act villagerActivity, close, far int32, giveUp int64) goalEntry {
 		return goalEntry{&poiWalkGoal{m: m, slot: slot, act: act, pace: villagerWalkPace, close: close, far: far, giveUp: giveUp}, priorityPoiWalk, GoalMove, goalAlternateTicks}
@@ -129,7 +110,6 @@ func villagerGoals(m *Mob) []goalEntry {
 		{&sleepInBedGoal{m: m}, prioritySleep, GoalMove | GoalLook | GoalJump, goalAlternateTicks},
 		{&giveGiftGoal{m: m, timeLeft: reducedTickDelay(giftFirstDelay)}, prioritySleep, GoalMove | GoalLook, goalEveryTick},
 		{&workAtPoiGoal{m: m}, priorityWork, GoalMove | GoalLook, goalAlternateTicks},
-		// vanilla: VillagerGoalPackages.getCorePackage (InteractWithDoor)
 		{m.vb.doors, 5, 0, goalEveryTick},
 		{&farmGoal{m: m, action: FarmHarvest}, priorityPoiStrol, GoalMove | GoalLook, goalEveryTick},
 		{&farmGoal{m: m, action: FarmBonemeal}, priorityPoiStrol, GoalMove | GoalLook, goalEveryTick},
@@ -154,24 +134,14 @@ func villagerGoals(m *Mob) []goalEntry {
 	}
 }
 
-// villagerLevelXp is the trade experience each level needs to reach the next,
-// indexed by level - 1. vanilla: VillagerData.NEXT_LEVEL_XP_THRESHOLDS
 var villagerLevelXp = [...]int32{0, 10, 70, 150, 250}
 
-// Villager trade reward and level-up amounts. vanilla: Villager.rewardTradeXp
 const (
-	villagerLevelUpRegen    = 200 // ticks of regeneration the level-up gives
-	villagerTradeOrbBase    = 3   // plus 0-3, the orb a trade drops
+	villagerLevelUpRegen    = 200
+	villagerTradeOrbBase    = 3
 	villagerLevelUpOrbBonus = 5
 )
 
-// RewardTrade adds a trade's experience and returns the orb value it drops,
-// zero for none. Reaching the next level's threshold raises the level at once
-// (levelled: the caller draws that level's trades) and gives regeneration,
-// whose change regen reports. A wandering trader gains nothing and rolls only
-// for an orb it drops.
-// vanilla: Villager.rewardTradeXp, Villager.shouldIncreaseLevel,
-// Villager.increaseMerchantCareer, WanderingTrader.rewardTradeXp
 func (m *Mob) RewardTrade(xp int32, rewardExp bool) (orb int, levelled bool, regen []effect.Change) {
 	if m.Type == TypeWanderingTrader && !rewardExp {
 		return 0, false, nil

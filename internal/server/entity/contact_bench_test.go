@@ -5,7 +5,7 @@ import "testing"
 func openGroundZombie(tb testing.TB) (testWorld, *Mob) {
 	w := newTestWorld()
 	floor64(w, tb)
-	// The box straddles both block edges, so contact scans cover several cells.
+	// Straddle both block edges to measure multi-cell contact scans.
 	m := aimless(NewMob(TypeZombie, 1, 1, 64, 1, 3))
 	for range 3 {
 		m.Tick(w, nil)

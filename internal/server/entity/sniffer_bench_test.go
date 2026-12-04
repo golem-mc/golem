@@ -5,9 +5,6 @@ import (
 	"testing"
 )
 
-// BenchmarkMobsTickSniffers steps a herd of three hundred sniffers on
-// diggable ground, each in the middle of a dig, through a tick: the goals,
-// and the canDig check with its path search that the dig continuation makes.
 func BenchmarkMobsTickSniffers(b *testing.B) {
 	dirt := defaultState(b, "minecraft:dirt")
 	w := newTestWorld()
@@ -25,7 +22,6 @@ func BenchmarkMobsTickSniffers(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		for _, m := range mobs {
-			// Back into a dig each tick, whatever the last one finished.
 			m.sniffer.digging, m.sniffer.sniffCooldown = true, 0
 		}
 		mobs.Tick(w, nil, nil)

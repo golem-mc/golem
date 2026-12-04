@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The mount's displacement supplies speed; turning in the seat cannot create it.
-// vanilla: KineticWeapon.getMotion, damageEntities; ProjectileUtil.getHitEntitiesAlong
 func TestMountedSpearContactUsesTheMountsSpeed(t *testing.T) {
 	for _, tc := range []struct {
 		name                 string
@@ -57,7 +55,6 @@ func TestMountedSpearContactUsesTheMountsSpeed(t *testing.T) {
 			for _, ev := range view.events {
 				if ev.Kind == MobAttackedPlayer && ev.Player.EntityID == p.EntityID && ev.Stab.DealsDamage {
 					damaged = true
-					// floor(6 blocks/s * iron's 0.95) + the husk's base 3.
 					if ev.Damage != 8 {
 						t.Errorf("damage = %v, want 8", ev.Damage)
 					}

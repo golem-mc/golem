@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// nautilusChargeGoal is NautilusAi's FIGHT activity and ChargeAttack.
 type nautilusChargeGoal struct {
 	m                   *Mob
 	target              int32
@@ -16,7 +15,6 @@ type nautilusChargeGoal struct {
 	ticks               int
 }
 
-// vanilla: NautilusAi and ZombieNautilusAi.initFightActivity
 func (g *nautilusChargeGoal) speed() float64 {
 	if g.m.Type == TypeZombieNautilus {
 		return 0.5

@@ -2,8 +2,6 @@ package entity
 
 import "testing"
 
-// A snapshot with no size is a standing player; one with a size is read
-// as given, its eyes at 0.9 of the height when none are.
 func TestPlayerBoxFallback(t *testing.T) {
 	for _, c := range []struct {
 		p       Player

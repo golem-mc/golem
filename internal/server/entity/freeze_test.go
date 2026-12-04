@@ -8,15 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The mob simulation's freeze, as ordinary unit tests: the counter the
-// powder snow runs on a body whose own box shares a cell with it, the
-// kinds the snow holds no hold on, and the hurts of the frozen. The
-// black-box tests in internal/server/*_test.go remain the proof of a mob the server
-// actually spawns and freezes.
-
-// snowPit builds the standing powder snow a test freezes a body in: a
-// two-deep pillar of it on a stone floor, the cells the body the test
-// stands at suffuses.
 func snowPit(t *testing.T) testWorld {
 	t.Helper()
 	snow := defaultState(t, "minecraft:powder_snow")
@@ -33,10 +24,6 @@ func snowPit(t *testing.T) testWorld {
 	return w
 }
 
-// TestACowInPowderSnowFreezesAndThaws runs the counter on a body the snow
-// holds: a tick up a tick while the body stands in it, two back down a tick
-// out of it — no bite through the thaw, the counter leaving the full freeze
-// the tick the body steps out.
 func TestACowInPowderSnowFreezesAndThaws(t *testing.T) {
 	w := snowPit(t)
 	cow := aimless(NewMob(TypeCow, 1, 0.5, 64, 0.5, 1))
@@ -56,8 +43,6 @@ func TestACowInPowderSnowFreezesAndThaws(t *testing.T) {
 		t.Fatalf("the freeze of a full counter took health, want the whole ten")
 	}
 
-	// The counter stops at the full freeze: the FREEZE effect's min holds
-	// a body that stands on past it.
 	for range 5 {
 		cow.Tick(w, nil)
 	}
@@ -65,7 +50,6 @@ func TestACowInPowderSnowFreezesAndThaws(t *testing.T) {
 		t.Fatalf("standing on past the freeze left the counter at %d, want the %d cap", cow.TicksFrozen, rules.FullyFrozenTicks)
 	}
 
-	// Out of the snow: two a tick down to nought, no bite on the way.
 	dry := newTestWorld()
 	floor(dry, -2, -2, 2, 2, 63, defaultState(t, "minecraft:stone"))
 	for i := 1; i <= rules.FullyFrozenTicks/rules.FreezeThawTicks; i++ {
@@ -80,10 +64,6 @@ func TestACowInPowderSnowFreezesAndThaws(t *testing.T) {
 	}
 }
 
-// TestAStrayIsHeldByNothingInPowderSnow checks the kinds on vanilla's
-// freeze_immune_entity_types tag among the herd this package runs: the
-// stray never counts a frozen tick, and the freeze_immune_wearables spare
-// nothing held in the hands, which are no armour slot.
 func TestAStrayIsHeldByNothingInPowderSnow(t *testing.T) {
 	w := snowPit(t)
 	stray := aimless(NewMob(TypeStray, 1, 0.5, 64, 0.5, 1))
@@ -98,11 +78,6 @@ func TestAStrayIsHeldByNothingInPowderSnow(t *testing.T) {
 		t.Errorf("the stray in the snow lost health, want the kind the freeze spares")
 	}
 
-	// The herd's own kinds on the tag, and the freeze_hurts_extra ones:
-	// what the registry names among the kinds here is the stray, the
-	// polar bear, the wither and the snow golem — of the powder snow it is
-	// built of, on the tag — spared, and the magma cube alone,
-	// hurt for five.
 	for i, k := range kinds {
 		if k == nil {
 			continue
@@ -126,9 +101,6 @@ func TestAStrayIsHeldByNothingInPowderSnow(t *testing.T) {
 		}
 	}
 
-	// A mob's hands are no armour slot, so the leather the
-	// freeze_immune_wearables name held there never stays its freeze off: it
-	// counts as a bare body does.
 	boots, _ := registry.ItemID("minecraft:leather_boots")
 	cow := aimless(NewMob(TypeCow, 1, 0.5, 64, 0.5, 1))
 	cow.NoAI = true
@@ -141,9 +113,6 @@ func TestAStrayIsHeldByNothingInPowderSnow(t *testing.T) {
 	}
 }
 
-// TestWornFireProtectionShortensAMobsBurn checks burning_time on a mob's
-// ignition: Fire Protection IV boots turn 160 ticks into 64.
-// vanilla: LivingEntity.igniteForTicks
 func TestWornFireProtectionShortensAMobsBurn(t *testing.T) {
 	cow := NewMob(TypeCow, 1, 0.5, 64, 0.5, 1)
 	id, _ := registry.ItemID("minecraft:diamond_boots")

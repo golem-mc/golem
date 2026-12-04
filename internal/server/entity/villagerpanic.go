@@ -1,6 +1,5 @@
 package entity
 
-// The hostile sensor's radii. vanilla: VillagerHostilesSensor
 func villagerHostileRange(typ MobType) float64 {
 	switch typ {
 	case TypeDrowned, TypeHusk, TypeVex, TypeZombie, TypeZombieVillager:
@@ -16,16 +15,10 @@ func villagerHostileRange(typ MobType) float64 {
 	}
 }
 
-// villagerMaxHostileRange is the largest villagerHostileRange (the pillager's).
 const villagerMaxHostileRange = 15
 
-// villagerGridMinHerd is the herd size above which the grid query beats a full
-// scan (measured with BenchmarkMobsTickVillage).
 const villagerGridMinHerd = 64
 
-// villagerDanger holds unsaved sensor memories; an attacker survives the
-// damage-source expiry until it dies, leaves the dimension or is far away.
-// vanilla: HurtBySensor, VillagerHostilesSensor
 type villagerDanger struct {
 	scan     int
 	hostile  *Mob
@@ -34,12 +27,10 @@ type villagerDanger struct {
 }
 
 const (
-	villagerDangerScan = 20 // vanilla: Sensor.DEFAULT_SCAN_RATE
-	villagerSafeDistSq = 36 // vanilla: VillagerCalmDown
+	villagerDangerScan = 20
+	villagerSafeDistSq = 36
 )
 
-// villagerDangerStep selects PANIC before the schedule and wakes sleepers.
-// vanilla: VillagerPanicTrigger, VillagerCalmDown
 func (m *Mob) villagerDangerStep(t *tickView) {
 	d := &m.vb.danger
 	if d.scan--; d.scan <= 0 {
@@ -48,9 +39,7 @@ func (m *Mob) villagerDangerStep(t *tickView) {
 		best := m.followRange() * m.followRange()
 		scan := t.others
 		if m.push != nil && len(t.others) > villagerGridMinHerd {
-			// A superset of the mobs within villagerMaxHostileRange, in snapshot
-			// order. The scratch is valid until the next query, so nothing in the
-			// loop may call candidates.
+			// Avoid grid queries inside the loop because they overwrite the candidate slice.
 			scan = m.push.candidates(m, villagerMaxHostileRange)
 		}
 		for _, o := range scan {
@@ -90,7 +79,6 @@ func (m *Mob) villagerDangerStep(t *tickView) {
 	}
 }
 
-// villagerAttacker resolves the remembered entity in this tick's dimension.
 func (m *Mob) villagerAttacker(t *tickView) (Player, bool) {
 	id := m.vb.danger.attacker
 	if id != 0 {
@@ -104,9 +92,6 @@ func (m *Mob) villagerAttacker(t *tickView) (Player, bool) {
 	return Player{}, false
 }
 
-// villagerPanicGoal holds the legs throughout PANIC, so normal activities
-// cannot start when a flee has no reachable destination.
-// vanilla: VillagerGoalPackages.getPanicPackage, SetWalkTargetAwayFrom
 type villagerPanicGoal struct{ m *Mob }
 
 func (g *villagerPanicGoal) CanStart(*tickView) bool         { return g.m.vb.activity == actPanic }
@@ -116,7 +101,7 @@ func (g *villagerPanicGoal) Stop(*tickView)                  { g.m.stopSeeking()
 func (g *villagerPanicGoal) Tick(t *tickView) {
 	m := g.m
 	if m.vb.activity != actPanic || len(m.navOf().nav.path) != 0 {
-		return // interruptCurrentWalk=false
+		return
 	}
 	flee := func(x, y, z float64) bool {
 		if Dist2(m.X, m.Y, m.Z, x, y, z) >= villagerSafeDistSq {

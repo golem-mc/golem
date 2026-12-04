@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// pounceScene is a fox mid-crouch beside a chicken it targets, on stone.
 func pounceScene(t *testing.T) (testWorld, *Mob, *Mob) {
 	t.Helper()
 	w := newTestWorld()
@@ -17,10 +16,6 @@ func pounceScene(t *testing.T) (testWorld, *Mob, *Mob) {
 	return w, fox, chicken
 }
 
-// TestAFoxPouncingIntoSnowFaceplants: landing head-down in a snow layer
-// drops the target, plants the head at sixty degrees, which the look control
-// turns thirty back toward the target the tick began with, and stops the leap.
-// vanilla: Fox.FoxPounceGoal.tick, Fox.FaceplantGoal
 func TestAFoxPouncingIntoSnowFaceplants(t *testing.T) {
 	w, fox, chicken := pounceScene(t)
 	chicken.X = 9.5
@@ -42,10 +37,6 @@ func TestAFoxPouncingIntoSnowFaceplants(t *testing.T) {
 	}
 }
 
-// TestAFoxScreechesOnlyAtNightAwayFromPlayers: the idle sound becomes the
-// screech, at twice the volume, in the dark with nobody within sixteen
-// blocks.
-// vanilla: Fox.getAmbientSound, Fox.playAmbientSound
 func TestAFoxScreechesOnlyAtNightAwayFromPlayers(t *testing.T) {
 	screeches := func(bright bool, players []Player) (n int) {
 		w := newTestWorld()

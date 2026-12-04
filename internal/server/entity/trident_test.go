@@ -8,34 +8,16 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The trident simulation as ordinary unit tests, driving the step over the
-// world that is nothing but the blocks each case sets, the way the
-// arrow's own are. The black-box tests in internal/server/server_trident_test.go
-// remain the proof of the whole life of a trident — the charge, the throw,
-// the hit, the pickup, the return — and these are the cheapest possible
-// checks of the flight's own differences from an arrow's.
-
-// newTestTrident lays a plain trident flying east at chest height, the
-// shape every case but the return's starts from, carrying the stack of the
-// plain item.
 func newTestTrident(ownerID int32) *Arrow {
 	return NewTrident(1, 0, 64, 0, 3, 0, 0, PickupAllowed, ownerID,
 		protocol.ItemStack{ItemID: int32(registry.ItemTrident), Count: 1}, 3)
 }
 
-// TestATridentHitDealsItsEight checks the hit's damage against the
-// arithmetic ThrownTrident.onHitEntity runs: the fixed eight without a
-// velocity's scale, the enchantments of the thrown stack added over it —
-// impaling's 2.5 a level against the aquatic, none against a body the
-// impaling tag does not name.
 func TestATridentHitDealsItsEight(t *testing.T) {
 	a := newTestTrident(0)
 	if got := a.hitDamage(&ArrowTarget{}); got != 8 {
 		t.Errorf("a plain trident's hit = %v, want the eight of the thrown body", got)
 	}
-	// A trident read back from a file carries the arrow's own 2.0 in
-	// baseDamage — ThrownTrident never sets it — and still fights with the
-	// fixed eight.
 	saved := newTestTrident(0)
 	saved.BaseDamage = ArrowBaseDamage
 	if got := saved.hitDamage(&ArrowTarget{}); got != 8 {
@@ -68,11 +50,6 @@ func TestATridentHitDealsItsEight(t *testing.T) {
 	}
 }
 
-// TestATridentBouncesOffAndNeverHitsAgain plays the server's part in a
-// hit — the deflection the hurt settles — and checks what the flight is
-// left with: the almost-dead bounce back, the dealt mark that empties the
-// sweep of every body, the trident alive to fall and stick where it
-// lands.
 func TestATridentBouncesOffAndNeverHitsAgain(t *testing.T) {
 	w := newTestWorld()
 	body := PlayerTarget(7, 1.5, 63, 0, false)
@@ -101,9 +78,6 @@ func TestATridentBouncesOffAndNeverHitsAgain(t *testing.T) {
 		t.Error("a hit trident is dead, want it bouncing off alive")
 	}
 
-	// The body keeps standing, the trident falls: the dealt mark leaves
-	// the sweep empty of every body, so the flight on past it lands
-	// nothing.
 	for range 80 {
 		for _, ev := range a.Step(w, nil, []ArrowTarget{body}) {
 			if ev.Kind == ArrowHitTarget {
@@ -116,11 +90,6 @@ func TestATridentBouncesOffAndNeverHitsAgain(t *testing.T) {
 	}
 }
 
-// TestALoyalTridentReturnsToItsOwner sticks a loyalty trident into a wall
-// and ticks it with its owner standing behind: the fifth tick stuck marks
-// the blow dealt, the sixth turns the flight for the owner's eyes, the
-// return sounding once, and the position closes on the owner until the
-// world could hand it to them.
 func TestALoyalTridentReturnsToItsOwner(t *testing.T) {
 	w := newTestWorld()
 	stone := defaultState(t, "minecraft:stone")
@@ -142,8 +111,6 @@ func TestALoyalTridentReturnsToItsOwner(t *testing.T) {
 		t.Fatal("the trident shot into the wall did not stick")
 	}
 
-	// Five ticks stuck: the blow is not dealt yet, and so far the return
-	// has not begun.
 	for range 5 {
 		a.Step(w, nil, nil)
 	}
@@ -176,8 +143,6 @@ func TestALoyalTridentReturnsToItsOwner(t *testing.T) {
 	}
 }
 
-// registryEnchantmentID is the numeric ID of a named enchantment, loud
-// where the registry has none.
 func registryEnchantmentID(t *testing.T, name string) int32 {
 	t.Helper()
 	id, ok := registry.EnchantmentID(name)

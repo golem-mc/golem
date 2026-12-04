@@ -5,16 +5,8 @@ import (
 	"testing"
 )
 
-// The pathfinding as ordinary unit tests: the A* itself against worlds of
-// the blocks each case lays. The walks found are followed in the physics
-// tests of mob_test.go; these check the ways the search finds and the ways
-// it honestly fails.
-
-// pathMaxRange is the Chebyshev distance, in blocks, that the tests' direct
-// findPath calls let a path wander from its first cell.
 const pathMaxRange = 20
 
-// vanilla: PathNavigation.followThePath, WaterBoundPathNavigation.getMaxVerticalDistanceToWaypoint
 func TestWaypointReachUsesNavigationHeight(t *testing.T) {
 	w := newTestWorld()
 	for _, tc := range []struct {
@@ -48,7 +40,6 @@ func TestWaypointReachUsesNavigationHeight(t *testing.T) {
 	}
 }
 
-// vanilla: PathNavigation.canCutCorner, PathNavigation.shouldTargetNextNodeInDirection
 func TestAGroundMobCutsACornerOnlyWhenTheNodeAllowsIt(t *testing.T) {
 	stone := defaultState(t, "minecraft:stone")
 	fire := defaultState(t, "minecraft:fire")
@@ -80,8 +71,6 @@ func TestAGroundMobCutsACornerOnlyWhenTheNodeAllowsIt(t *testing.T) {
 	}
 }
 
-// wall raises a two-block wall along a column of Z, two high so no step-up
-// or one-block climb routes over it, leaving the doorway given open.
 func wall(w testWorld, state uint16, x, z0, z1, door0, door1 int32, y int32) {
 	for _, layer := range []int32{y, y + 1} {
 		for z := z0; z <= z1; z++ {
@@ -93,10 +82,6 @@ func wall(w testWorld, state uint16, x, z0, z1, door0, door1 int32, y int32) {
 	}
 }
 
-// TestAPathFindsItsWayAroundAnObstacle lays a wall between the start and
-// the finish with one doorway in it, and checks the search routes through
-// the doorway: found, every waypoint on walkable ground, and the door's own
-// cells on the way.
 func TestAPathFindsItsWayAroundAnObstacle(t *testing.T) {
 	stone := defaultState(t, "minecraft:stone")
 	w := newTestWorld()
@@ -127,16 +112,11 @@ func TestAPathFindsItsWayAroundAnObstacle(t *testing.T) {
 	}
 }
 
-// TestAPathIsNotFoundWhenTheTargetIsEnclosed seals a cell behind walls two
-// blocks high and a roof above them — beyond a step, a hop and a three-block
-// drop alike — and checks the search gives up rather than cheating.
 func TestAPathIsNotFoundWhenTheTargetIsEnclosed(t *testing.T) {
 	stone := defaultState(t, "minecraft:stone")
 	w := newTestWorld()
 	floor(w, -25, -25, 25, 25, 63, stone)
 
-	// Seal the cell (0, 64, 0) off: pillars of stone around it from the
-	// ground to a roof, so nothing climbs, drops or squeezes in.
 	for x := int32(-1); x <= 1; x++ {
 		for z := int32(-1); z <= 1; z++ {
 			if x == 0 && z == 0 {
@@ -147,44 +127,36 @@ func TestAPathIsNotFoundWhenTheTargetIsEnclosed(t *testing.T) {
 			}
 		}
 	}
-	w.set(0, 66, 0, stone) // the roof over the cell itself
+	w.set(0, 66, 0, stone)
 
 	if _, ok := findPath(w, strideOf(t, 0.9, 1.4), Waypoint{4, 64, 4}, Waypoint{0, 64, 0}, pathMaxRange, 0); ok {
 		t.Error("a path was found into a sealed cell, want the search honest")
 	}
 }
 
-// TestAPathClimbsOneAndDropsThreeNoFarther checks the slopes one waypoint
-// may take: a one-block climb is a way, a drop of three is a way, and a
-// drop of four is not one for a walker.
 func TestAPathClimbsOneAndDropsThreeNoFarther(t *testing.T) {
 	stone := defaultState(t, "minecraft:stone")
 	w := newTestWorld()
 
-	// A mesa: ground at 64 for x<2, a plateau with its top at 65 for x>=2,
-	// and beyond it a floor with its top at 62 edges the map's far side.
 	for z := int32(-3); z <= 3; z++ {
 		for x := int32(-6); x <= 1; x++ {
 			w.set(x, 63, z, stone)
 		}
 		for x := int32(2); x <= 5; x++ {
 			w.set(x, 64, z, stone)
-			w.set(x, 61, z, stone) // the plateau drops into a floor three below
+			w.set(x, 61, z, stone)
 		}
 		for x := int32(6); x <= 9; x++ {
 			w.set(x, 61, z, stone)
 		}
 	}
 
-	// Up one, from the ground onto the plateau.
 	if path, ok := findPath(w, strideOf(t, 0.9, 1.4), Waypoint{1, 64, 0}, Waypoint{2, 65, 0}, pathMaxRange, 0); !ok {
 		t.Error("no path up a one-block step, want it climbed")
 	} else if len(path) != 1 || path[0] != (Waypoint{2, 65, 0}) {
 		t.Errorf("the climb came out as %v, want the single step onto the plateau", path)
 	}
 
-	// Down three, from the plateau's edge to the floor below it, and back
-	// off the plateau the way it came up.
 	if _, ok := findPath(w, strideOf(t, 0.9, 1.4), Waypoint{5, 65, 0}, Waypoint{6, 62, 0}, pathMaxRange, 0); !ok {
 		t.Error("no path down a three-block drop, want it taken")
 	}
@@ -195,20 +167,11 @@ func TestAPathClimbsOneAndDropsThreeNoFarther(t *testing.T) {
 	}
 }
 
-// TestAFloatingMobPathsOutOfADeepPond floats a body in the middle of a pond
-// two deep and asks for the bank above it. Without the canFloat half of
-// vanilla's WalkNodeEvaluator.getFloorLevel the surface reads its floor from
-// the water's bed two blocks down, the one-block bank outruns the jump
-// height and the body is trapped; a body that may float reads the water's
-// own half-block top and walks the surface out, the way over water a wading
-// body has no floor to take.
 func TestAFloatingMobPathsOutOfADeepPond(t *testing.T) {
 	stone := defaultState(t, "minecraft:stone")
 	water := defaultState(t, "minecraft:water")
 	w := newTestWorld()
 	floor(w, -8, -8, 8, 8, 61, stone)
-	// The pond: water two deep over its bed, and the bank two blocks higher
-	// to the east.
 	for z := int32(-8); z <= 8; z++ {
 		for x := int32(-8); x <= 3; x++ {
 			w.set(x, 62, z, water)
@@ -230,32 +193,22 @@ func TestAFloatingMobPathsOutOfADeepPond(t *testing.T) {
 		t.Errorf("the way out ends at %v, want the bank (8,64,0)", end)
 	}
 
-	// The same body without the float reads the bed as its floor and is
-	// held in the pond, the bank out of its jump.
 	sinking := strideOf(t, 0.9, 1.4)
 	if _, reached := findPath(w, sinking, Waypoint{0, 63, 0}, Waypoint{8, 64, 0}, pathMaxRange, 0); reached {
 		t.Error("a body that may not float climbed out of the pond, want the bank out of its reach")
 	}
 }
 
-// strideOf is the pathing footprint the kinds the tests name stand their
-// paths with, the floor(width + 1) across and floor(height + 1) up vanilla's
-// node evaluator counts for a body. The body's own width and height ride
-// along, the figures the risen step's box check is measured with.
 func strideOf(t *testing.T, width, height float64) footprint {
 	t.Helper()
 	return footprintOf(width, height)
 }
 
-// TestAWideMobWillNotSqueezeThroughANarrowGap plants a wall across the way
-// with a door one cell wide in it, and holds the width the body walks with:
-// the zombie's one-cell stride steps through the door, while the spider,
-// twice as wide, finds no way at all.
 func TestAWideMobWillNotSqueezeThroughANarrowGap(t *testing.T) {
 	stone := defaultState(t, "minecraft:stone")
 	w := newTestWorld()
 	floor(w, -25, -25, 25, 25, 63, stone)
-	wall(w, stone, 5, -25, 25, 0, 0, 64) // the door: z = 0 alone
+	wall(w, stone, 5, -25, 25, 0, 0, 64)
 
 	zombie := strideOf(t, 0.6, 1.95)
 	path, ok := findPath(w, zombie, Waypoint{2, 64, 0}, Waypoint{8, 64, 0}, pathMaxRange, 0)
@@ -281,14 +234,10 @@ func TestAWideMobWillNotSqueezeThroughANarrowGap(t *testing.T) {
 	}
 }
 
-// TestAZombieDropsThreeButNotFour checks the deepest fall one waypoint may
-// take: the no-target Mob.getMaxFallDistance of three, so a pillar top three
-// blocks over the floor is a step down to it and one four over is not.
 func TestAZombieDropsThreeButNotFour(t *testing.T) {
 	stone := defaultState(t, "minecraft:stone")
 	zombie := strideOf(t, 0.6, 1.95)
 
-	// A floor with a one-cell pillar at (3,0) of the given height above it.
 	pillar := func(height int32) testWorld {
 		w := newTestWorld()
 		floor(w, -6, -6, 6, 6, 63, stone)
@@ -306,8 +255,6 @@ func TestAZombieDropsThreeButNotFour(t *testing.T) {
 	}
 }
 
-// BenchmarkHunterFlatSearch is a full-range search over open flat ground
-// that never reaches its target, at the idle drop allowance and a hunter's.
 func BenchmarkHunterFlatSearch(b *testing.B) {
 	stone := defaultState(b, "minecraft:stone")
 	w := newTestWorld()
@@ -323,8 +270,6 @@ func BenchmarkHunterFlatSearch(b *testing.B) {
 	}
 }
 
-// TestMaxFallDistanceByKindAndDifficulty covers the creeper branch and the
-// difficulty subtraction at full health: 20 - 6.6 truncates to 13.
 func TestMaxFallDistanceByKindAndDifficulty(t *testing.T) {
 	for _, c := range []struct {
 		kind       MobType
@@ -348,8 +293,6 @@ func TestMaxFallDistanceByKindAndDifficulty(t *testing.T) {
 	}
 }
 
-// fireStrip lays a stone floor with a two-wide strip of the block given
-// across the way at x = 5 except for a one-wide gap at z = 0, across the floor.
 func fireStrip(t *testing.T, strip uint16) testWorld {
 	t.Helper()
 	stone := defaultState(t, "minecraft:stone")
@@ -364,9 +307,6 @@ func fireStrip(t *testing.T, strip uint16) testWorld {
 	return w
 }
 
-// TestAPathNeverCrossesARailUnlessTheBodyStandsOnOne: a rail cell is
-// impassable except to a body on or over a rail, and to the warden.
-// vanilla: PathType.UNPASSABLE_RAIL
 func TestAPathNeverCrossesARailUnlessTheBodyStandsOnOne(t *testing.T) {
 	rail := defaultState(t, "minecraft:rail")
 	w := fireStrip(t, rail)
@@ -416,10 +356,6 @@ func TestAPathNeverCrossesARailUnlessTheBodyStandsOnOne(t *testing.T) {
 	}
 }
 
-// TestPositionPathTypeClassifiesTheBlockInTheFeetCell pins the types a rail,
-// cocoa, powder snow or dripstone in the cell give, and that they keep
-// priority over the fire next to them.
-// vanilla: WalkNodeEvaluator.getPathTypeFromState
 func TestPositionPathTypeClassifiesTheBlockInTheFeetCell(t *testing.T) {
 	stone := defaultState(t, "minecraft:stone")
 	for _, c := range []struct {
@@ -449,7 +385,6 @@ func TestPositionPathTypeClassifiesTheBlockInTheFeetCell(t *testing.T) {
 			}
 		}
 	}
-	// A dripstone beside an open cell on a floor makes it damage-cautious.
 	w := newTestWorld()
 	w.set(0, 63, 0, stone)
 	w.set(1, 64, 0, defaultState(t, "minecraft:pointed_dripstone"))
@@ -458,9 +393,6 @@ func TestPositionPathTypeClassifiesTheBlockInTheFeetCell(t *testing.T) {
 	}
 }
 
-// TestAPathKeepsOutOfPowderSnowBerryBushesAndCactus: a sealed strip of each
-// block is not crossed, except by the kinds that price it at or above zero.
-// vanilla: PathType DAMAGING, POWDER_SNOW, DAMAGING_IN_NEIGHBOR
 func TestAPathKeepsOutOfPowderSnowBerryBushesAndCactus(t *testing.T) {
 	cases := []struct {
 		block                string
@@ -527,7 +459,6 @@ func TestAPathKeepsOutOfPowderSnowBerryBushesAndCactus(t *testing.T) {
 	}
 }
 
-// axolotlStride is an amphibious one-cell body, the axolotl's.
 func axolotlStride(t *testing.T) footprint {
 	t.Helper()
 	f := strideOf(t, 0.75, 0.42)
@@ -535,7 +466,6 @@ func axolotlStride(t *testing.T) footprint {
 	return f
 }
 
-// vanilla: WalkNodeEvaluator.getMobJumpHeight, findAcceptedNode
 func TestAPathStepsOntoAFenceOnlyWithPermission(t *testing.T) {
 	for _, name := range []string{"oak_fence", "cobblestone_wall", "oak_fence_gate"} {
 		for _, overFences := range []bool{false, true} {
@@ -569,7 +499,6 @@ func TestAPathStepsOntoAFenceOnlyWithPermission(t *testing.T) {
 	}
 }
 
-// vanilla: PathNavigation.followThePath
 func TestNarrowMobReachesWaypointPerAxis(t *testing.T) {
 	m := NewMob(TypeFox, 1, 0.5, 64, 0.5, 1)
 	reach := float64(float32(0.75) - float32(m.width())/2)
