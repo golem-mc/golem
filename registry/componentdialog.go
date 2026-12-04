@@ -29,7 +29,6 @@ func (lookup *TagLookup) lenientTextOf(tag nbt.Tag) (protocol.Text, bool) {
 }
 
 // DialogMalformed reports inline-dialog codec refusals in codec field order.
-// vanilla: Dialog.DIRECT_CODEC, CommonDialogData.MAP_CODEC
 func DialogMalformed(c nbt.Compound) string {
 	msg, _ := dialogDiagnostic(c)
 	return msg
@@ -108,7 +107,6 @@ func (lookup *TagLookup) dialogBodies(c nbt.Compound) string {
 	return ""
 }
 
-// vanilla: DialogBody.DIALOG_BODY_CODEC, PlainMessage.MAP_CODEC, ItemBody.MAP_CODEC
 func (lookup *TagLookup) dialogBodyDiagnostic(tag nbt.Tag) (string, bool) {
 	b, ok := nbt.CompoundView(tag)
 	if !ok {
@@ -133,13 +131,11 @@ func (lookup *TagLookup) dialogBodyDiagnostic(tag nbt.Tag) (string, bool) {
 		optionalBool(b, "show_tooltip"), optionalBool(b, "show_decorations"), description, required), partial
 }
 
-// vanilla: PlainMessage.MAP_CODEC
 func (lookup *TagLookup) plainMessageMapDiagnostic(b nbt.Compound) (string, bool) {
 	msg, partial := codecFieldDiagnostic(b, "contents", lookup.textComponentDiagnostic)
 	return JoinFieldErrors(optionalRange(b, "width", 1, 1024), msg), partial
 }
 
-// vanilla: PlainMessage.CODEC
 func (lookup *TagLookup) plainMessageCheck(tag nbt.Tag) string {
 	msg, _ := codecAlternative(tag, func(tag nbt.Tag) (string, bool) {
 		b, ok := nbt.CompoundView(tag)
@@ -151,7 +147,6 @@ func (lookup *TagLookup) plainMessageCheck(tag nbt.Tag) string {
 	return msg
 }
 
-// vanilla: Input.CODEC
 func (lookup *TagLookup) dialogInputs(c nbt.Compound) string {
 	tag, ok := c["inputs"]
 	if !ok {
@@ -178,7 +173,6 @@ func (lookup *TagLookup) dialogInputs(c nbt.Compound) string {
 	return msg
 }
 
-// vanilla: HolderSetCodec, TagKey.hashedCodec
 func (lookup *TagLookup) dialogHoldersDiagnostic(tag nbt.Tag) (string, bool) {
 	tagError := textStringMalformed(tag)
 	if name, ok := tag.(nbt.String); ok {
@@ -231,7 +225,6 @@ func dialogTagExists(name string) bool {
 }
 
 // DialogRefMalformed checks a registry id or inline dialog; tags require a dialogs list.
-// vanilla: Dialog.CODEC
 func DialogRefMalformed(item nbt.Tag) string {
 	return CurrentTagLookup().dialogRefMalformed(item)
 }
@@ -241,7 +234,6 @@ func (lookup *TagLookup) dialogRefMalformed(item nbt.Tag) string {
 	return msg
 }
 
-// vanilla: RegistryFileCodec.decode
 func (lookup *TagLookup) dialogRefDiagnostic(item nbt.Tag) (string, bool) {
 	if id, ok := item.(nbt.String); ok && protocol.ValidIdentifier(string(id)) {
 		reg, _ := Get(DialogRegistry)
@@ -313,7 +305,6 @@ func (lookup *TagLookup) buttonCheck(tag nbt.Tag) string {
 		lookup.optionalComponent(b, "tooltip"), lookup.requiredComponent(b, "label"))
 }
 
-// vanilla: ClickEvent.*.CODEC, CommandTemplate.MAP_CODEC, CustomAll.MAP_CODEC
 func (lookup *TagLookup) actionPayloadCheck(kind string, a nbt.Compound) string {
 	switch kind {
 	case "dynamic/run_command":
@@ -340,7 +331,6 @@ func (lookup *TagLookup) actionPayloadCheck(kind string, a nbt.Compound) string 
 	}
 }
 
-// vanilla: StringTemplate.fromString
 func stringTemplateError(input string) string {
 	start := 0
 	index := strings.IndexByte(input, '$')
@@ -374,9 +364,6 @@ func stringTemplateError(input string) string {
 	return ""
 }
 
-// validVariableName reports whether every UTF-16 unit is a letter, digit or
-// underscore; Java checks units, so a supplementary letter is refused.
-// vanilla: StringTemplate.isValidVariableName
 func validVariableName(name string) bool {
 	for _, u := range utf16.Encode([]rune(name)) {
 		if r := rune(u); r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r) {
@@ -416,7 +403,6 @@ func (lookup *TagLookup) optionalComponent(c nbt.Compound, key string) string {
 	return ""
 }
 
-// vanilla: ComponentSerialization.CODEC
 func (lookup *TagLookup) componentCheck(v nbt.Tag) string {
 	return lookup.TextComponentMalformed(v)
 }
@@ -428,7 +414,6 @@ func optionalBool(c nbt.Compound, key string) string {
 	return ""
 }
 
-// vanilla: ExtraCodecs.intRange, NbtOps.getNumberValue
 func optionalRange(c nbt.Compound, key string, lo, hi int32) string {
 	v, ok := c[key]
 	if !ok {
@@ -444,13 +429,11 @@ func optionalRange(c nbt.Compound, key string, lo, hi int32) string {
 	return ""
 }
 
-// boolOf reads any nonzero number as true.
 func boolOf(v nbt.Tag) (bool, bool) {
 	_, ok := nbt.ByteValue(v)
 	return protocol.FlagOn(v), ok
 }
 
-// dialogFloatOf narrows numbers to the float32 used by Codec.FLOAT.
 func dialogFloatOf(v nbt.Tag) (float64, bool) {
 	switch n := v.(type) {
 	case nbt.Float:
@@ -466,14 +449,12 @@ func dialogFloatOf(v nbt.Tag) (float64, bool) {
 	return 0, false
 }
 
-// vanilla: ActionTypes.bootstrap
 var actionTypes = map[string]struct{}{
 	"open_url": {}, "run_command": {}, "suggest_command": {}, "show_dialog": {},
 	"change_page": {}, "copy_to_clipboard": {}, "custom": {},
 	"dynamic/run_command": {}, "dynamic/custom": {},
 }
 
-// vanilla: TextInput, NumberRangeInput, SingleOptionInput, BooleanInput
 func (lookup *TagLookup) inputControlCheck(in nbt.Compound) string {
 	if msg := textFieldMalformed(in, "type", func(tag nbt.Tag) string {
 		return textRegistryMalformed(tag, "minecraft:input_control_type", func(name string) bool {
@@ -534,7 +515,6 @@ func textInputCheck(in nbt.Compound) string {
 		}
 		maxLength = int64(n)
 	}
-	// Java's String.length counts UTF-16 units.
 	if s, ok := in["initial"].(nbt.String); ok && int64(len(utf16.Encode([]rune(string(s))))) > maxLength {
 		return "Default text length exceeds allowed size"
 	}
@@ -553,8 +533,6 @@ func textInputCheck(in nbt.Compound) string {
 	return ""
 }
 
-// optionCheck checks a single_option control: a non-empty "options" list of
-// ids or {id, display, initial} entries, at most one of them initial.
 func (lookup *TagLookup) optionCheck(in nbt.Compound) string {
 	if msg := optionalRange(in, "width", 1, 1024); msg != "" {
 		return msg
@@ -600,7 +578,6 @@ func (lookup *TagLookup) optionCheck(in nbt.Compound) string {
 	return ""
 }
 
-// numberRangeCheck applies float32 bounds and range restrictions.
 func numberRangeCheck(in nbt.Compound) string {
 	if msg := optionalRange(in, "width", 1, 1024); msg != "" {
 		return msg
@@ -618,12 +595,11 @@ func numberRangeCheck(in nbt.Compound) string {
 		if !isNum {
 			return "Not a number: " + nbt.Stringify(v)
 		}
-		bounds[i] = float64(float32(f)) // vanilla stores the bounds as floats
+		bounds[i] = float64(float32(f))
 	}
 	if v, ok := in["step"]; ok {
 		if f, isNum := dialogFloatOf(v); !isNum || f <= 0 || f > math.MaxFloat32 {
 			if f > math.MaxFloat32 {
-				// vanilla prints the float it decoded, not the tag.
 				return "Value must be positive: Infinity"
 			}
 			return "Value must be positive: " + nbt.Stringify(v)
@@ -646,7 +622,6 @@ func numberRangeCheck(in nbt.Compound) string {
 // DialogRegistry is the dialog holder registry.
 const DialogRegistry = "minecraft:dialog"
 
-// vanilla: DialogTypes.bootstrap
 var dialogTypes = map[string]struct{}{
 	"notice": {}, "server_links": {}, "dialog_list": {}, "multi_action": {}, "confirmation": {},
 }

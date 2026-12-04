@@ -8,17 +8,14 @@ import (
 	"sync/atomic"
 )
 
-// tradeSetDef is a trade set before its tag is resolved to trades.
 type tradeSetDef struct {
 	Amount         int
 	Duplicates     bool
-	Tag            string // the villager_trade tag the set draws from
+	Tag            string
 	RandomSequence string
 }
 
-// PackTradeSet is a trade_set file: the trades holder set is a tag or a list
-// of trade ids.
-// vanilla: TradeSet
+// PackTradeSet is a trade_set file: the trades holder set is a tag or a list of trade ids.
 type PackTradeSet struct {
 	Amount         int
 	Duplicates     bool
@@ -26,18 +23,14 @@ type PackTradeSet struct {
 	RandomSequence string
 }
 
-// tradeSets is the built-in trade sets, resolved from the generated tables.
 var tradeSets = func() map[string]TradeSet {
 	sets, _ := BuildTradeSets(nil, nil, nil)
 	return sets
 }()
 
-// packTradeSets are the sets the data packs define or change; they win over
-// tradeSets.
 var packTradeSets atomic.Pointer[map[string]TradeSet]
 
-// ApplyPackTradeSets makes sets, by name, replace the built-in trade sets of
-// the same name for FindTradeSet. nil restores the built-in ones.
+// ApplyPackTradeSets makes sets, by name, replace the built-in trade sets of the same name for FindTradeSet.
 func ApplyPackTradeSets(sets map[string]TradeSet) {
 	if sets == nil {
 		packTradeSets.Store(nil)
@@ -46,15 +39,9 @@ func ApplyPackTradeSets(sets map[string]TradeSet) {
 	packTradeSets.Store(&sets)
 }
 
-// tradeSetName names a trade set the way FindTradeSet does: without the
-// minecraft namespace.
 func tradeSetName(id string) string { return strings.TrimPrefix(id, "minecraft:") }
 
-// BuildTradeSets resolves every trade set from the built-in trades, tags and
-// sets with the packs' villager_trade files (by id), villager_trade tags and
-// trade_set files (by id) layered over them. A set whose trades do not all
-// load is left out and described in the returned messages.
-// vanilla: TagLoader.build, TradeSet
+// BuildTradeSets resolves every trade set from the built-in trades, tags and sets with the packs' villager_trade files (by id), villager_trade tags and trade_set files (by id) layered over them.
 func BuildTradeSets(trades map[string]VillagerTrade, tags map[string]PackTag, sets map[string]PackTradeSet) (map[string]TradeSet, []string) {
 	exists := func(id string) bool {
 		if _, ok := trades[id]; ok {

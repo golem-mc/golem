@@ -44,8 +44,6 @@ const (
 func (b Block) InGroup(group BlockGroup) bool { return b < BlockCount && blockGroups[b]&group != 0 }
 
 // BlockNamedInGroup is InGroup for callers working with registry names.
-//
-// Deprecated: resolve the name once with BlockByName and use Block.InGroup.
 func BlockNamedInGroup(name string, group BlockGroup) bool {
 	b, ok := BlockByName(Qualify(name))
 	return ok && b.InGroup(group)

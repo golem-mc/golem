@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: BlocksAttacks.CODEC, DamageReduction.CODEC
 const (
 	defaultBlockingAngle   = 90
 	defaultDisableCooldown = 1
@@ -15,13 +14,10 @@ const (
 
 var (
 	defaultDamageReduction = protocol.DamageReductionComponent{Angle: defaultBlockingAngle, Factor: 1}
-	defaultItemDamage      = [3]float32{1, 0, 1} // vanilla: BlocksAttacks.ItemDamageFunction.DEFAULT
+	defaultItemDamage      = [3]float32{1, 0, 1}
 )
 
-// StackBlocksAttacks returns the stack's blocks_attacks: its own component
-// when it carries one, else the item's default. False for a stack that
-// blocks nothing, including one whose patch removes the component.
-// vanilla: ItemStack.get(DataComponents.BLOCKS_ATTACKS)
+// StackBlocksAttacks returns the stack's blocks_attacks: its own component when it carries one, else the item's default.
 func StackBlocksAttacks(stack protocol.ItemStack) (BlocksAttacks, bool) {
 	if stack.Removes(protocol.DataComponentBlocksAttacks) {
 		return BlocksAttacks{}, false
@@ -39,10 +35,7 @@ func StackBlocksAttacks(stack protocol.ItemStack) (BlocksAttacks, bool) {
 	return BlocksAttacks{}, false
 }
 
-// StackWeapon returns the stack's weapon component: its own, else the
-// item's. False for a stack that is no weapon, including one whose patch
-// removes the component.
-// vanilla: ItemStack.get(DataComponents.WEAPON)
+// StackWeapon returns the stack's weapon component: its own, else the item's.
 func StackWeapon(stack protocol.ItemStack) (Weapon, bool) {
 	if stack.Removes(protocol.DataComponentWeapon) {
 		return Weapon{}, false
@@ -58,8 +51,7 @@ func StackWeapon(stack protocol.ItemStack) (Weapon, bool) {
 	return Weapon{}, false
 }
 
-// StackDamagePerAttack is the wear one landed hit costs the stack, zero for
-// one that is no weapon.
+// StackDamagePerAttack is the wear one landed hit costs the stack, zero for one that is no weapon.
 func StackDamagePerAttack(stack protocol.ItemStack) int32 {
 	w, _ := StackWeapon(stack)
 	return w.DamagePerAttack
@@ -104,8 +96,6 @@ func resolveDamageSet(own protocol.DamageSetComponent) (*DamageTypeSet, bool) {
 	return set, true
 }
 
-// blocksAttacksOf reads the optional blocking fields and fills their defaults.
-// vanilla: BlocksAttacks.CODEC
 func (lookup *TagLookup) blocksAttacksOf(value nbt.Tag) (protocol.BlocksAttacksComponent, bool) {
 	entry, ok := nbt.CompoundView(value)
 	if !ok {
@@ -194,8 +184,6 @@ func (lookup *TagLookup) damageReductionOf(value nbt.Tag) (protocol.DamageReduct
 	return d, true
 }
 
-// damageSetOf reads a damage type holder set: a "#tag", a name or a list of
-// names. vanilla: RegistryCodecs.homogeneousList
 func (lookup *TagLookup) damageSetOf(value nbt.Tag) (protocol.DamageSetComponent, bool) {
 	set := protocol.DamageSetComponent{Present: true}
 	names := []nbt.Tag{value}
@@ -222,7 +210,6 @@ func (lookup *TagLookup) damageSetOf(value nbt.Tag) (protocol.DamageSetComponent
 	return set, true
 }
 
-// blocksAttacksTag omits optional fields equal to their codec defaults.
 func blocksAttacksTag(b protocol.BlocksAttacksComponent) *nbt.OrderedCompound {
 	out := nbt.NewOrderedCompound(7)
 	if b.BlockDelaySeconds != 0 {
@@ -287,7 +274,6 @@ func damageSetTag(set protocol.DamageSetComponent) nbt.Tag {
 	return names
 }
 
-// weaponOf reads a minecraft:weapon value. vanilla: Weapon.CODEC
 func weaponOf(value nbt.Tag) (protocol.WeaponComponent, bool) {
 	entry, ok := nbt.CompoundView(value)
 	if !ok {
@@ -314,8 +300,6 @@ func weaponTag(w protocol.WeaponComponent) *nbt.OrderedCompound {
 	return out
 }
 
-// withBlocksAndWeaponTags adds the stack's own blocks_attacks and weapon to
-// components as stored components.
 func withBlocksAndWeaponTags(components nbt.Compound, stack protocol.ItemStack) {
 	b, hasBlocks := stack.BlocksAttacksOf()
 	w, hasWeapon := stack.WeaponOf()
@@ -327,8 +311,6 @@ func withBlocksAndWeaponTags(components nbt.Compound, stack protocol.ItemStack) 
 	}
 }
 
-// readCombatComponent reads one stored tool, weapon, blocks_attacks or attack_range into
-// the stack, reporting whether the value is whole.
 func (lookup *TagLookup) readCombatComponent(stack *protocol.ItemStack, name string, value nbt.Tag) bool {
 	switch name {
 	case "minecraft:attack_range":

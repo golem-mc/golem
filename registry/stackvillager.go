@@ -16,9 +16,7 @@ func init() {
 	}
 }
 
-// StackVillagerFood returns the stack's food points for a villager: its own
-// villager_food nutrition, else the item's unless the patch removes it.
-// vanilla: Villager.eatUntilFull, DataComponents.VILLAGER_FOOD
+// StackVillagerFood returns the stack's food points for a villager: its own villager_food nutrition, else the item's unless the patch removes it.
 func StackVillagerFood(stack protocol.ItemStack) (int32, bool) {
 	if stack.Empty() {
 		return 0, false
@@ -36,10 +34,7 @@ func StackVillagerFood(stack protocol.ItemStack) (int32, bool) {
 	return n, ok
 }
 
-// StackMobVisibility returns the visibility share the stack gives against
-// the named entity type: its own mob_visibility, else the item's unless the
-// patch removes it; false when the component does not name the type.
-// vanilla: LivingEntity.getVisibilityPercent
+// StackMobVisibility returns the visibility share the stack gives against the named entity type: its own mob_visibility, else the item's unless the patch removes it; false when the component does not name the type.
 func StackMobVisibility(stack protocol.ItemStack, entityType string) (float32, bool) {
 	if stack.Empty() {
 		return 0, false

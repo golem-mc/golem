@@ -8,8 +8,7 @@ var explosionResistance = func() *[BlockCount]float64 {
 	return t
 }()
 
-// ExplosionResistance is the block's blast resistance, without any fluid
-// held by its state; an unknown block resists nothing.
+// ExplosionResistance is the block's blast resistance, without any fluid held by its state; an unknown block resists nothing.
 func (b Block) ExplosionResistance() float64 {
 	if b >= BlockCount {
 		return 0

@@ -7,18 +7,9 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// The banner special crafting recipes: a banner decorating a shield and a
-// banner copied onto a blank one. Their results depend on the grid, so the
-// data pack carries none.
-
 var shieldItem = MustItem("minecraft:shield")
 
-// CraftRemainders returns the stack each grid cell leaves behind when a
-// craft spends one of it, index for index with the cells: the item's own
-// crafting remainder, and for a banner duplicate or book clone the source
-// too.
-// vanilla: CraftingRecipe.getRemainingItems, BannerDuplicateRecipe.getRemainingItems,
-// BookCloningRecipe.getRemainingItems
+// CraftRemainders returns the stack each grid cell leaves behind when a craft spends one of it, index for index with the cells: the item's own crafting remainder, and for a banner duplicate or book clone the source too.
 func CraftRemainders(cells []protocol.ItemStack) []protocol.ItemStack {
 	remainders := make([]protocol.ItemStack, len(cells))
 	_, sourceCell, duplicate := bannerDuplicate(cells)
@@ -41,13 +32,11 @@ func CraftRemainders(cells []protocol.ItemStack) []protocol.ItemStack {
 	return remainders
 }
 
-// bannerPatternCount is how many layers the stack's banner_patterns holds.
 func bannerPatternCount(stack protocol.ItemStack) int {
 	layers, _ := stack.BannerPatternsOf()
 	return len(layers)
 }
 
-// bannerColor returns the dye of a banner item, false for any other item.
 func bannerColor(item int32) (int32, bool) {
 	name, ok := ItemName(item)
 	if !ok {
@@ -61,8 +50,6 @@ func bannerColor(item int32) (int32, bool) {
 	return int32(dye), dye >= 0
 }
 
-// gridPair returns the indices of the grid's two non-empty cells, in grid
-// order; ok is false unless exactly two are filled.
 func gridPair(cells []protocol.ItemStack) (first, second int, ok bool) {
 	filled := 0
 	for i := range cells {
@@ -82,9 +69,6 @@ func gridPair(cells []protocol.ItemStack) (first, second int, ok bool) {
 	return first, second, filled == 2
 }
 
-// shieldDecoration matches a banner beside a shield without patterns: the
-// shield carries the banner's patterns and its colour as the base.
-// vanilla: ShieldDecorationRecipe
 func shieldDecoration(cells []protocol.ItemStack) (protocol.ItemStack, bool) {
 	i, j, ok := gridPair(cells)
 	if !ok {
@@ -100,8 +84,6 @@ func shieldDecoration(cells []protocol.ItemStack) (protocol.ItemStack, bool) {
 	}
 	result := shield
 	result.Count = 1
-	// An explicit empty list equals the shield's default, which vanilla's
-	// component patch drops.
 	if layers, _ := banner.BannerPatternsOf(); len(layers) > 0 {
 		result.SetBannerPatterns(layers)
 	}
@@ -109,16 +91,11 @@ func shieldDecoration(cells []protocol.ItemStack) (protocol.ItemStack, bool) {
 	return result, true
 }
 
-// bannerDuplicateResult is bannerDuplicate in the shape specialCraftResult
-// tries.
 func bannerDuplicateResult(cells []protocol.ItemStack) (protocol.ItemStack, bool) {
 	source, _, ok := bannerDuplicate(cells)
 	return source, ok
 }
 
-// bannerDuplicate matches two banners of one colour, one with patterns and
-// one blank: the result is the patterned one, and sourceCell its index.
-// vanilla: BannerDuplicateRecipe
 func bannerDuplicate(cells []protocol.ItemStack) (source protocol.ItemStack, sourceCell int, ok bool) {
 	i, j, ok := gridPair(cells)
 	if !ok {

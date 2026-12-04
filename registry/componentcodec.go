@@ -13,7 +13,6 @@ import (
 const componentCodecRefusal = "No matching codec found"
 
 // ComponentValueMalformed validates modelled components; unmodelled codecs remain unchecked.
-// vanilla: DataComponentType.codecOrThrow
 func ComponentValueMalformed(key string, tag nbt.Tag) string {
 	return CurrentTagLookup().componentValueMalformed(key, tag)
 }
@@ -22,8 +21,6 @@ func (lookup *TagLookup) componentValueMalformed(key string, tag nbt.Tag) string
 	switch key {
 	case "minecraft:damage", "minecraft:repair_cost":
 		if s, isString := tag.(nbt.String); isString {
-			// A string whose name escape the reader has no table for is a
-			// value only the shape of; nothing more can be checked of it.
 			if strings.ContainsRune(string(s), '\uFFFD') {
 				return ""
 			}
@@ -37,7 +34,6 @@ func (lookup *TagLookup) componentValueMalformed(key string, tag nbt.Tag) string
 			return "Value must be non-negative: " + strconv.FormatInt(int64(n), 10)
 		}
 	case "minecraft:max_stack_size":
-		// vanilla: DataComponents.MAX_STACK_SIZE, ExtraCodecs.intRange
 		n, ok := nbt.IntValue(tag)
 		if !ok {
 			return "Not a number"
@@ -46,7 +42,6 @@ func (lookup *TagLookup) componentValueMalformed(key string, tag nbt.Tag) string
 			return fmt.Sprintf("Value must be within range [%d;%d]: %d", protocol.MinMaxStackSize, protocol.MaxMaxStackSize, n)
 		}
 	case "minecraft:dyed_color":
-		// vanilla: ExtraCodecs.RGB_COLOR_CODEC
 		if lookup.componentRefused(key, tag) {
 			switch tag.(type) {
 			case nbt.List, nbt.ByteArray, nbt.IntArray, nbt.LongArray:
@@ -56,7 +51,6 @@ func (lookup *TagLookup) componentValueMalformed(key string, tag nbt.Tag) string
 			}
 		}
 	case "minecraft:entity_data", "minecraft:block_entity_data":
-		// vanilla: TypedEntityData.codec
 		if lookup.componentRefused(key, tag) {
 			if data, ok := compoundTagOrSNBT(tag); ok {
 				if _, hasID := data.Entries()["id"]; !hasID {
@@ -86,7 +80,6 @@ func (lookup *TagLookup) componentValueMalformed(key string, tag nbt.Tag) string
 	case "minecraft:profile":
 		return ProfileComponentMalformed(tag)
 	case "minecraft:use_remainder", "minecraft:sulfur_cube_content":
-		// vanilla: UseRemainder.CODEC, ItemStackTemplate.CODEC
 		if msg, _ := lookup.itemTemplateDiagnostic(tag); msg != "" {
 			return msg
 		}
@@ -94,7 +87,6 @@ func (lookup *TagLookup) componentValueMalformed(key string, tag nbt.Tag) string
 			return componentCodecRefusal
 		}
 	case "minecraft:bundle_contents", "minecraft:charged_projectiles":
-		// vanilla: BundleContents.CODEC, ChargedProjectiles.CODEC
 		if msg, _ := codecListDiagnostic(tag, lookup.itemTemplateDiagnostic, false); msg != "" {
 			return msg
 		}
@@ -102,7 +94,6 @@ func (lookup *TagLookup) componentValueMalformed(key string, tag nbt.Tag) string
 			return componentCodecRefusal
 		}
 	case "minecraft:container":
-		// vanilla: ItemContainerContents.CODEC, ItemContainerContents.Slot.CODEC
 		if msg := componentFieldMalformed(key, tag); msg != "" {
 			return msg
 		}
@@ -115,15 +106,12 @@ func (lookup *TagLookup) componentValueMalformed(key string, tag nbt.Tag) string
 	case "minecraft:note_block_sound":
 		return resourceLocationMalformed(tag)
 	case "minecraft:writable_book_content", "minecraft:written_book_content":
-		// vanilla: WrittenBookContent.CODEC, WritableBookContent.CODEC
 		var probe protocol.ItemStack
 		if !lookup.ReadComponent(&probe, key, tag) {
 			return "Invalid book content"
 		}
 
 	case "minecraft:potion_contents":
-		// The alternative codec reports both of its failures.
-		// vanilla: PotionContents.CODEC
 		switch tag.(type) {
 		case nbt.CompoundTag, nbt.String:
 		default:
@@ -154,8 +142,6 @@ func (lookup *TagLookup) componentValueMalformed(key string, tag nbt.Tag) string
 	return ""
 }
 
-// resourceLocationMalformed preserves the identifier codec's error wording.
-// vanilla: Identifier.CODEC, Identifier.parse
 func resourceLocationMalformed(tag nbt.Tag) string {
 	s, isString := tag.(nbt.String)
 	if !isString {
@@ -164,8 +150,6 @@ func resourceLocationMalformed(tag nbt.Tag) string {
 	return protocol.IdentifierError(string(s))
 }
 
-// blockStateComponentTagMalformed checks string values; placement checks property names.
-// vanilla: BlockItemStateProperties.CODEC
 func blockStateComponentTagMalformed(tag nbt.Tag) string {
 	entries, isMap := nbt.CompoundView(tag)
 	if !isMap {
@@ -179,8 +163,6 @@ func blockStateComponentTagMalformed(tag nbt.Tag) string {
 	return ""
 }
 
-// enchantmentsComponentTagMalformed checks keys before levels, preserving codec error order.
-// vanilla: ItemEnchantments.CODEC
 func enchantmentsComponentTagMalformed(tag nbt.Tag) string {
 	entries, isMap := nbt.CompoundView(tag)
 	if !isMap {
@@ -202,14 +184,12 @@ func enchantmentsComponentTagMalformed(tag nbt.Tag) string {
 	return ""
 }
 
-// vanilla: BannerPatternLayers.CODEC
 func bannerPatternsTagMalformed(tag nbt.Tag) string {
 	_, refusal := ParseBannerPatterns(tag)
 	return refusal
 }
 
 // ParseBannerPatterns reads layers, reporting the last codec refusal first.
-// vanilla: BannerPatternLayers.CODEC, Codec.listOf
 func ParseBannerPatterns(tag nbt.Tag) ([]protocol.BannerPatternLayer, string) {
 	list, isList := tag.(nbt.List)
 	if !isList {
@@ -232,8 +212,6 @@ func ParseBannerPatterns(tag nbt.Tag) ([]protocol.BannerPatternLayer, string) {
 	return layers, ""
 }
 
-// bannerPatternLayerTagMalformed reports colour failures before pattern failures.
-// vanilla: BannerPatternLayers.Layer.CODEC
 func bannerPatternLayerTagMalformed(tag nbt.Tag, patterns Registry) (protocol.BannerPatternLayer, string) {
 	fields, isMap := nbt.CompoundView(tag)
 	if !isMap {
@@ -245,8 +223,6 @@ func bannerPatternLayerTagMalformed(tag nbt.Tag, patterns Registry) (protocol.Ba
 	return layer, JoinFieldErrors(colorRefusal, patternRefusal)
 }
 
-// bannerDyeTagMalformed returns -1 when the dye name does not decode.
-// vanilla: DyeColor.CODEC
 func bannerDyeTagMalformed(fields nbt.Compound) (string, int32) {
 	tag, ok := fields["color"]
 	if !ok {
@@ -264,8 +240,6 @@ func bannerDyeTagMalformed(fields nbt.Compound) (string, int32) {
 	return "Unknown element name:" + string(name), -1
 }
 
-// bannerPatternTagMalformed reads a registry holder or an inline pattern.
-// vanilla: BannerPattern.CODEC, RegistryFileCodec
 func bannerPatternTagMalformed(fields nbt.Compound, patterns Registry) (string, protocol.BannerPatternLayer) {
 	layer := protocol.BannerPatternLayer{Pattern: -1}
 	tag, ok := fields["pattern"]
@@ -283,8 +257,6 @@ func bannerPatternTagMalformed(fields nbt.Compound, patterns Registry) (string, 
 	return bannerInlinePatternTagMalformed(tag, layer)
 }
 
-// bannerInlinePatternTagMalformed folds translation-key errors before asset errors.
-// vanilla: BannerPattern.DIRECT_CODEC, Identifier.CODEC
 func bannerInlinePatternTagMalformed(tag nbt.Tag, layer protocol.BannerPatternLayer) (string, protocol.BannerPatternLayer) {
 	fields, isMap := nbt.CompoundView(tag)
 	if !isMap {
@@ -300,7 +272,6 @@ func bannerInlinePatternTagMalformed(tag nbt.Tag, layer protocol.BannerPatternLa
 	return "", layer
 }
 
-// vanilla: BannerPattern.assetId, Identifier.CODEC
 func bannerAssetTagMalformed(fields nbt.Compound) (string, string) {
 	tag, ok := fields["asset_id"]
 	if !ok {
@@ -312,7 +283,6 @@ func bannerAssetTagMalformed(fields nbt.Compound) (string, string) {
 	return "", string(tag.(nbt.String))
 }
 
-// vanilla: BannerPattern.translationKey, Codec.STRING
 func bannerTranslationKeyTagMalformed(fields nbt.Compound) (string, string) {
 	tag, ok := fields["translation_key"]
 	if !ok {
@@ -326,7 +296,6 @@ func bannerTranslationKeyTagMalformed(fields nbt.Compound) (string, string) {
 }
 
 // TextComponentMalformed returns the component codec's diagnostic, or "" on success.
-// vanilla: ComponentSerialization.CODEC
 func TextComponentMalformed(tag nbt.Tag) string {
 	return CurrentTagLookup().TextComponentMalformed(tag)
 }
@@ -338,7 +307,6 @@ func (lookup *TagLookup) TextComponentMalformed(tag nbt.Tag) string {
 }
 
 // ParseTextStyle reads the style fields, preserving fields outside the Text model.
-// vanilla: Style.Serializer.CODEC
 func ParseTextStyle(tag nbt.Tag) (nbt.Compound, string) {
 	fields, ok := nbt.CompoundView(tag)
 	if !ok {
@@ -356,8 +324,6 @@ func ParseTextStyle(tag nbt.Tag) (nbt.Compound, string) {
 	return style, ""
 }
 
-// textComponentDiagnostic retains whether decoding produced a partial value:
-// EitherCodec suppresses its alternative's error when a partial value exists.
 func (lookup *TagLookup) textComponentDiagnostic(tag nbt.Tag) (string, bool) {
 	switch v := tag.(type) {
 	case nbt.String:
@@ -385,14 +351,10 @@ func (lookup *TagLookup) textComponentDiagnostic(tag nbt.Tag) (string, bool) {
 	}
 }
 
-// vanilla: ExtraCodecs.nonEmptyList, ListCodec.decode
 func (lookup *TagLookup) textComponentListDiagnostic(tag nbt.Tag) (string, bool) {
 	return codecListDiagnostic(tag, lookup.textComponentDiagnostic, true)
 }
 
-// codecListDiagnostic retains the partial list even when all elements fail.
-// A non-empty-list validation loses that partial when no element survived.
-// vanilla: ListCodec.decode, ExtraCodecs.nonEmptyList
 func codecListDiagnostic(tag nbt.Tag, read func(nbt.Tag) (string, bool), nonempty bool) (string, bool) {
 	items, ok := textListItems(tag)
 	if !ok {
@@ -412,7 +374,6 @@ func codecListDiagnostic(tag nbt.Tag, read func(nbt.Tag) (string, bool), nonempt
 	return msg, !nonempty || count > 0
 }
 
-// vanilla: EitherCodec.decode
 func codecAlternative(tag nbt.Tag, first, second func(nbt.Tag) (string, bool)) (string, bool) {
 	msg, partial := first(tag)
 	if msg == "" || partial {
@@ -425,7 +386,6 @@ func codecAlternative(tag nbt.Tag, first, second func(nbt.Tag) (string, bool)) (
 	return profileEitherMalformed(msg, other), false
 }
 
-// vanilla: ExtraCodecs.compactListCodec
 func compactListDiagnostic(tag nbt.Tag, read func(nbt.Tag) (string, bool)) (string, bool) {
 	return codecAlternative(tag, func(tag nbt.Tag) (string, bool) {
 		return codecListDiagnostic(tag, read, false)
@@ -440,7 +400,6 @@ func codecFieldDiagnostic(fields nbt.Compound, key string, read func(nbt.Tag) (s
 	return read(value)
 }
 
-// vanilla: Style.Serializer.MAP_CODEC
 var textStyleFields = []string{
 	"color", "shadow_color", "bold", "italic", "underlined", "strikethrough",
 	"obfuscated", "click_event", "hover_event", "insertion", "font",
@@ -517,8 +476,6 @@ func textFieldFuzzy(fields nbt.Compound, name string, fuzzy bool, check func(nbt
 	return check(value)
 }
 
-// textColorMessage words why a colour string does not parse, or "" where it
-// does. vanilla: TextColor.parseColor
 func textColorMessage(s string) string {
 	if strings.HasPrefix(s, "#") {
 		value, err := strconv.ParseInt(s[1:], 16, 32)
@@ -536,7 +493,6 @@ func textColorMessage(s string) string {
 	return ""
 }
 
-// textNamedColors is the sixteen colours TextColor names.
 var textNamedColors = map[string]bool{
 	"black": true, "dark_blue": true, "dark_green": true, "dark_aqua": true,
 	"dark_red": true, "dark_purple": true, "gold": true, "gray": true,
@@ -544,7 +500,6 @@ var textNamedColors = map[string]bool{
 	"red": true, "light_purple": true, "yellow": true, "white": true,
 }
 
-// vanilla: ExtraCodecs.ARGB_COLOR_CODEC
 func shadowColorMalformed(tag nbt.Tag) string {
 	if textNumberMalformed(tag) == "" {
 		return ""
@@ -570,7 +525,6 @@ func shadowColorMalformed(tag nbt.Tag) string {
 	return profileEitherMalformed("Not a number", listError)
 }
 
-// vanilla: NbtOps.getStream
 func textListItems(tag nbt.Tag) ([]nbt.Tag, bool) {
 	switch v := tag.(type) {
 	case nbt.List:
@@ -597,7 +551,6 @@ func textListItems(tag nbt.Tag) ([]nbt.Tag, bool) {
 	return nil, false
 }
 
-// vanilla: ClickEvent.CODEC, ClickEvent.Action.isAllowedFromServer
 func (lookup *TagLookup) clickEventMalformed(fields nbt.Compound) string {
 	if msg := textFieldMalformed(fields, "action", textStringMalformed); msg != "" {
 		return msg
@@ -605,7 +558,6 @@ func (lookup *TagLookup) clickEventMalformed(fields nbt.Compound) string {
 	return lookup.clickActionMalformed(string(fields["action"].(nbt.String)), fields)
 }
 
-// vanilla: ClickEvent payload codecs, also wrapped by StaticAction.
 func (lookup *TagLookup) clickActionMalformed(action string, fields nbt.Compound) string {
 	key, check := "", textStringMalformed
 	switch action {
@@ -638,7 +590,6 @@ func (lookup *TagLookup) clickActionMalformed(action string, fields nbt.Compound
 	return textFieldMalformed(fields, key, check)
 }
 
-// vanilla: ExtraCodecs.CHAT_STRING
 func textChatStringMalformed(tag nbt.Tag) string {
 	if msg := textStringMalformed(tag); msg != "" {
 		return msg
@@ -651,7 +602,6 @@ func textChatStringMalformed(tag nbt.Tag) string {
 	return ""
 }
 
-// vanilla: HoverEvent.CODEC
 func (lookup *TagLookup) hoverEventMalformed(fields nbt.Compound) string {
 	if msg := textFieldMalformed(fields, "action", textStringMalformed); msg != "" {
 		return msg
@@ -678,7 +628,6 @@ func (lookup *TagLookup) hoverEventMalformed(fields nbt.Compound) string {
 	}
 }
 
-// vanilla: ItemContainerContents.Slot.CODEC
 func (lookup *TagLookup) containerSlotDiagnostic(tag nbt.Tag) (string, bool) {
 	fields, ok := nbt.CompoundView(tag)
 	if !ok {
@@ -698,7 +647,6 @@ func (lookup *TagLookup) containerSlotDiagnostic(tag nbt.Tag) (string, bool) {
 	return JoinFieldErrors(itemErr, slotErr), slotErr == "" && itemPartial
 }
 
-// vanilla: ItemStackTemplate.MAP_CODEC
 func (lookup *TagLookup) itemTemplateMapDiagnostic(fields nbt.Compound) (string, bool) {
 	required := textFieldMalformed(fields, "id", textItemMalformed)
 	msg := ""
@@ -708,7 +656,6 @@ func (lookup *TagLookup) itemTemplateMapDiagnostic(fields nbt.Compound) (string,
 	return JoinFieldErrors(msg, optionalRange(fields, "count", 1, 99), required), required == ""
 }
 
-// vanilla: ItemStackTemplate.CODEC
 func (lookup *TagLookup) itemTemplateDiagnostic(tag nbt.Tag) (string, bool) {
 	return codecAlternative(tag, func(tag nbt.Tag) (string, bool) {
 		fields, ok := nbt.CompoundView(tag)
@@ -719,7 +666,6 @@ func (lookup *TagLookup) itemTemplateDiagnostic(tag nbt.Tag) (string, bool) {
 	}, func(tag nbt.Tag) (string, bool) { msg := textItemMalformed(tag); return msg, msg == "" })
 }
 
-// textRegistryMalformed validates a registry key against known; registry only names the diagnostic.
 func textRegistryMalformed(tag nbt.Tag, registry string, known func(string) bool) string {
 	if msg := resourceLocationMalformed(tag); msg != "" {
 		return msg
@@ -756,7 +702,6 @@ func textUUIDMalformed(tag nbt.Tag) string {
 	return profileEitherMalformed(first, second)
 }
 
-// vanilla: DataComponentPatch.CODEC, UnboundedMapCodec.decode
 func (lookup *TagLookup) textPatchMalformed(tag nbt.Tag) string {
 	fields, ok := nbt.CompoundView(tag)
 	if !ok {
@@ -795,7 +740,6 @@ func textComponentEither(listErr, mapErr string) string {
 }
 
 // MinMaxIntsTagMalformed reads an exact int or optional ordered bounds.
-// vanilla: MinMaxBounds.Ints.CODEC
 func MinMaxIntsTagMalformed(tag nbt.Tag) string {
 	if c, isMap := nbt.CompoundView(tag); isMap {
 		min, hadMin, minOK := MinMaxField(c, "min")
@@ -836,20 +780,15 @@ func (lookup *TagLookup) componentDecodes(tag nbt.Tag) bool {
 	return protocol.RawTextFits(tag) && lookup.TextComponentMalformed(tag) == ""
 }
 
-// componentFieldMalformed words the codec refusals of a component's size,
-// range, enum and registry checks; "" when none of them applies.
 func componentFieldMalformed(key string, tag nbt.Tag) string {
 	switch key {
 	case "minecraft:lore", "minecraft:container":
-		// vanilla: ExtraCodecs.sizeLimitedList
 		return listTooLong(tag, 256)
 	case "minecraft:fireworks":
-		// vanilla: Fireworks.CODEC, Codec.list(0, 256)
 		if entry, ok := nbt.CompoundView(tag); ok {
 			return listTooLong(entry["explosions"], maxFireworkExplosions)
 		}
 	case "minecraft:max_damage":
-		// vanilla: ExtraCodecs.POSITIVE_INT
 		n, ok := nbt.IntValue(tag)
 		if !ok {
 			return "Not a number"
@@ -858,7 +797,6 @@ func componentFieldMalformed(key string, tag nbt.Tag) string {
 			return "Value must be positive: " + strconv.FormatInt(int64(n), 10)
 		}
 	case "minecraft:rarity":
-		// vanilla: Rarity.CODEC, StringRepresentable.fromEnum
 		name, ok := tag.(nbt.String)
 		if !ok {
 			return "Not a string"
@@ -867,7 +805,6 @@ func componentFieldMalformed(key string, tag nbt.Tag) string {
 			return "Unknown element name:" + string(name)
 		}
 	case "minecraft:ominous_bottle_amplifier":
-		// vanilla: ExtraCodecs.intRange
 		n, ok := nbt.IntValue(tag)
 		if !ok {
 			return "Not a number"
@@ -876,7 +813,6 @@ func componentFieldMalformed(key string, tag nbt.Tag) string {
 			return fmt.Sprintf("Value must be within range [0;4]: %d", n)
 		}
 	case "minecraft:food":
-		// vanilla: FoodProperties.DIRECT_CODEC, ExtraCodecs.NON_NEGATIVE_INT
 		if entry, ok := nbt.CompoundView(tag); ok {
 			if value, has := entry["nutrition"]; has {
 				n, ok := nbt.IntValue(value)
@@ -889,7 +825,6 @@ func componentFieldMalformed(key string, tag nbt.Tag) string {
 			}
 		}
 	case "minecraft:consumable":
-		// vanilla: Consumable.CODEC, ExtraCodecs.NON_NEGATIVE_FLOAT
 		if entry, ok := nbt.CompoundView(tag); ok {
 			if value, has := entry["consume_seconds"]; has {
 				v, ok := floatOf(value)
@@ -902,7 +837,6 @@ func componentFieldMalformed(key string, tag nbt.Tag) string {
 			}
 		}
 	case "minecraft:trim":
-		// vanilla: ArmorTrim.CODEC, RegistryFileCodec; field errors last first
 		if entry, ok := nbt.CompoundView(tag); ok {
 			return JoinFieldErrors(trimHolderMalformed(entry, "pattern", "minecraft:trim_pattern"),
 				trimHolderMalformed(entry, "material", "minecraft:trim_material"))
@@ -911,7 +845,6 @@ func componentFieldMalformed(key string, tag nbt.Tag) string {
 	return ""
 }
 
-// listTooLong is the list codec's refusal of a list past limit entries.
 func listTooLong(tag nbt.Tag, limit int) string {
 	if list, ok := tag.(nbt.List); ok && len(list.Items) > limit {
 		return fmt.Sprintf("List is too long: %d, expected range [0-%d]", len(list.Items), limit)
@@ -919,8 +852,6 @@ func listTooLong(tag nbt.Tag, limit int) string {
 	return ""
 }
 
-// trimHolderMalformed is the registry holder codec's refusal of a named
-// entry the registry lacks; an inline value is left to the reader.
 func trimHolderMalformed(entry nbt.Compound, field, registry string) string {
 	name, ok := entry[field].(nbt.String)
 	if !ok || !protocol.ValidIdentifier(string(name)) {

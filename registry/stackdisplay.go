@@ -13,9 +13,7 @@ func ComponentID(name string) (int32, bool) {
 	return id, ok
 }
 
-// DropRemovalsWithoutDefault takes out the stack's removals of components its
-// item prototype lacks, as a decoded patch does.
-// vanilla: PatchedDataComponentMap.fromPatch
+// DropRemovalsWithoutDefault takes out the stack's removals of components its item prototype lacks, as a decoded patch does.
 func DropRemovalsWithoutDefault(stack *protocol.ItemStack) {
 	if stack.Removed == (protocol.Removals{}) {
 		return
@@ -27,7 +25,6 @@ func DropRemovalsWithoutDefault(stack *protocol.ItemStack) {
 	}
 }
 
-// componentNames indexes ItemComponentIDs by ID once.
 var componentNames = func() map[int32]string {
 	names := make(map[int32]string, len(ItemComponentIDs))
 	for name, id := range ItemComponentIDs {
@@ -36,8 +33,6 @@ var componentNames = func() map[int32]string {
 	return names
 }()
 
-// addDisplayComponents writes the item_model, tooltip_style, rarity,
-// tooltip_display and break_sound components of a stack.
 func addDisplayComponents(stack protocol.ItemStack, components nbt.Compound) {
 	if model, ok := stack.ItemModelOf(); ok {
 		components["minecraft:item_model"] = nbt.String(model)
@@ -45,7 +40,6 @@ func addDisplayComponents(stack protocol.ItemStack, components nbt.Compound) {
 	if style, ok := stack.TooltipStyleOf(); ok {
 		components["minecraft:tooltip_style"] = nbt.String(style)
 	}
-	// vanilla: PatchedDataComponentMap.set stores no patch for the prototype's value
 	if rarity, ok := stack.RarityOf(); ok && rarity != int32(RarityOf(stack.ItemID)) {
 		if name, ok := rarityName(Rarity(rarity)); ok {
 			components["minecraft:rarity"] = nbt.String(name)
@@ -83,8 +77,6 @@ func rarityName(r Rarity) (string, bool) {
 	return rarityNames[r], true
 }
 
-// readDisplayComponent is readComponentKnown for item_model, tooltip_style,
-// rarity, tooltip_display and break_sound.
 func readDisplayComponent(stack *protocol.ItemStack, name string, value nbt.Tag) (ok, modeled bool) {
 	switch name {
 	case "minecraft:item_model", "minecraft:tooltip_style":
@@ -93,7 +85,6 @@ func readDisplayComponent(stack *protocol.ItemStack, name string, value nbt.Tag)
 			return false, true
 		}
 		if name == "minecraft:item_model" {
-			// vanilla: Item.Properties.model defaults to the item's own ID
 			if own, _ := ItemName(stack.ItemID); Qualify(string(id)) != own {
 				stack.SetItemModel(Qualify(string(id)))
 			}
@@ -142,7 +133,6 @@ func readDisplayComponent(stack *protocol.ItemStack, name string, value nbt.Tag)
 				if !ok {
 					return false, true
 				}
-				// vanilla: TooltipDisplay keeps a ReferenceLinkedOpenHashSet
 				if !slices.Contains(ids, id) {
 					ids = append(ids, id)
 				}
@@ -168,8 +158,6 @@ func readDisplayComponent(stack *protocol.ItemStack, name string, value nbt.Tag)
 	return true, true
 }
 
-// defaultBreakSound is the break_sound of an item's prototype.
-// vanilla: DataComponents.COMMON_ITEM_COMPONENTS, Items.SHIELD, Item.Properties.wolfArmor
 func defaultBreakSound(item Item) string {
 	switch item {
 	case ItemShield:

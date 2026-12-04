@@ -5,10 +5,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// adventurePredicatesOf reads a can_place_on or can_break value: one
-// predicate, or a non-empty list of them. A predicate with component
-// matchers is refused, as the wire reader refuses one.
-// vanilla: AdventureModePredicate.CODEC
 func (lookup *TagLookup) adventurePredicatesOf(value nbt.Tag) ([]protocol.BlockPredicate, bool) {
 	if entry, ok := nbt.CompoundView(value); ok {
 		p, ok := lookup.blockPredicateOf(entry)
@@ -33,8 +29,6 @@ func (lookup *TagLookup) adventurePredicatesOf(value nbt.Tag) ([]protocol.BlockP
 	return predicates, true
 }
 
-// blockPredicateOf reads one predicate; unknown keys are skipped.
-// vanilla: BlockPredicate.CODEC
 func (lookup *TagLookup) blockPredicateOf(entry nbt.Compound) (protocol.BlockPredicate, bool) {
 	var p protocol.BlockPredicate
 	for _, key := range [...]string{"components", "predicates"} {
@@ -59,7 +53,6 @@ func (lookup *TagLookup) blockPredicateOf(entry nbt.Compound) (protocol.BlockPre
 		p.Props = props
 	}
 	if field, has := entry["nbt"]; has {
-		// vanilla: TagParser.LENIENT_CODEC, an SNBT string or a compound
 		tag, ok := compoundOrSNBT(field)
 		if !ok {
 			return p, false
@@ -69,9 +62,6 @@ func (lookup *TagLookup) blockPredicateOf(entry nbt.Compound) (protocol.BlockPre
 	return p, true
 }
 
-// statePropertiesOf reads a property name -> exact string or {min, max}
-// map, retaining the codec's entry traversal.
-// vanilla: StatePropertiesPredicate.CODEC
 func statePropertiesOf(value nbt.Tag) ([]protocol.BlockPredicateProp, bool) {
 	state, ok := value.(nbt.CompoundTag)
 	if !ok {
@@ -102,8 +92,6 @@ func statePropertiesOf(value nbt.Tag) ([]protocol.BlockPredicateProp, bool) {
 	return props, true
 }
 
-// adventurePredicatesTag writes predicates in the shape adventurePredicatesOf
-// reads: a lone predicate bare, more as a list, as the compact codec writes.
 func adventurePredicatesTag(predicates []protocol.BlockPredicate) nbt.Tag {
 	entries := make([]nbt.Tag, 0, len(predicates))
 	for _, p := range predicates {
@@ -130,7 +118,6 @@ func adventurePredicatesTag(predicates []protocol.BlockPredicate) nbt.Tag {
 			entry.Set("state", state)
 		}
 		if p.NBT != nil {
-			// The lenient codec's primary form is the SNBT string.
 			entry.Set("nbt", nbt.String(nbt.Stringify(p.NBT)))
 		}
 		entries = append(entries, entry)
@@ -141,8 +128,6 @@ func adventurePredicatesTag(predicates []protocol.BlockPredicate) nbt.Tag {
 	return nbt.List{Elem: nbt.TypeCompound, Items: entries}
 }
 
-// readAdventureOrEntityData is readComponentKnown for can_place_on,
-// can_break, entity_data and block_entity_data.
 func (lookup *TagLookup) readAdventureOrEntityData(stack *protocol.ItemStack, name string, value nbt.Tag) (ok, modeled bool) {
 	switch name {
 	case "minecraft:can_place_on", "minecraft:can_break":
@@ -183,7 +168,6 @@ func putAdventureAndEntityData(stack protocol.ItemStack, components nbt.Compound
 		name       string
 		predicates func() ([]protocol.BlockPredicate, bool)
 	}{{"minecraft:can_place_on", stack.CanPlaceOn}, {"minecraft:can_break", stack.CanBreak}} {
-		// An empty list, which a client may send, has no NBT shape.
 		if predicates, ok := adventure.predicates(); ok && len(predicates) > 0 {
 			components[adventure.name] = adventurePredicatesTag(predicates)
 		}

@@ -5,24 +5,18 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// StackCookingFuel returns the stack's own cooking_fuel as burn time and
-// speed providers; own is false when it carries none, and the caller then
-// falls back to the item default unless removed.
+// StackCookingFuel returns the stack's own cooking_fuel as burn time and speed providers; own is false when it carries none, and the caller then falls back to the item default unless removed.
 func StackCookingFuel(stack protocol.ItemStack) (burn, speed LootNumber, own, removed bool) {
 	return stackFuel(stack, protocol.DataComponentCookingFuel)
 }
 
-// HasCookingFuel reports whether the stack has a cooking_fuel component, its
-// own or the item's.
-// vanilla: AbstractFurnaceMenu.isFuel
+// HasCookingFuel reports whether the stack has a cooking_fuel component, its own or the item's.
 func HasCookingFuel(stack protocol.ItemStack) bool {
 	_, _, own, removed := StackCookingFuel(stack)
 	return !stack.Empty() && (own || !removed && FuelBurnTicks(stack.ItemID) > 0)
 }
 
-// HasBrewingFuel reports whether the stack has a brewing_fuel component, its
-// own or the item's.
-// vanilla: BrewingStandMenu.FuelSlot.mayPlace
+// HasBrewingFuel reports whether the stack has a brewing_fuel component, its own or the item's.
 func HasBrewingFuel(stack protocol.ItemStack) bool {
 	_, _, own, removed := StackBrewingFuel(stack)
 	return !stack.Empty() && (own || !removed && BrewingFuelUses(stack.ItemID) > 0)
@@ -57,9 +51,6 @@ func stackFuel(stack protocol.ItemStack, component int32) (count, speed LootNumb
 	return count, speed, true, false
 }
 
-// readFuelComponent reads cooking_fuel (burnKey "burn_time") or brewing_fuel
-// ("uses") from a stored stack.
-// vanilla: CookingFuel.CODEC, BrewingFuel.CODEC, ResolvableInt.CODEC
 func readFuelComponent(stack *protocol.ItemStack, value nbt.Tag, countKey string, set func(*protocol.ItemStack, protocol.FuelComponent)) bool {
 	entry, ok := nbt.CompoundView(value)
 	if !ok {

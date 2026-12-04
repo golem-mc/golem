@@ -2,9 +2,6 @@ package registry
 
 import "github.com/golem-mc/golem/internal/protocol"
 
-// The suspicious stew recipes: the result carries an effect fixed per recipe.
-
-// stewResult matches the shapeless suspicious stew recipes.
 func stewResult(cells []protocol.ItemStack) (string, protocol.ItemStack, bool) {
 	stew := recipes().stew
 	for i := range stew {

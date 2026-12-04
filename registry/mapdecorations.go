@@ -10,9 +10,7 @@ func init() {
 	}
 }
 
-// MapDecorationIsExploration reports whether a marker type is an exploration
-// map element: the ones with an item tint.
-// vanilla: MapDecorationType.explorationMapElement
+// MapDecorationIsExploration reports whether a marker type is an exploration map element: the ones with an item tint.
 func MapDecorationIsExploration(id int32) bool {
 	for _, entry := range mapDecorationTypes {
 		if entry.id == id {

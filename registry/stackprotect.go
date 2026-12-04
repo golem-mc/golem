@@ -7,18 +7,13 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// StackGlider reports whether the stack is a glider: its own glider
-// component, else its item's (the elytra's); false when its patch removes it.
-// vanilla: ItemStack.has(DataComponents.GLIDER)
+// StackGlider reports whether the stack is a glider: its own glider component, else its item's (the elytra's); false when its patch removes it.
 func StackGlider(stack protocol.ItemStack) bool {
 	return !stack.Removes(protocol.DataComponentGlider) &&
 		(stack.HasGlider() || propsOf(stack.ItemID).Glider)
 }
 
-// StackDeathProtection returns the stack's death effects: its own
-// death_protection, else its item's. False for a stack that saves nobody,
-// one whose patch removes it included.
-// vanilla: ItemStack.get(DataComponents.DEATH_PROTECTION)
+// StackDeathProtection returns the stack's death effects: its own death_protection, else its item's.
 func StackDeathProtection(stack protocol.ItemStack) ([]ConsumeEffect, bool) {
 	if stack.Removes(protocol.DataComponentDeathProtection) {
 		return nil, false
@@ -34,11 +29,7 @@ func StackDeathProtection(stack protocol.ItemStack) ([]ConsumeEffect, bool) {
 	return effects, true
 }
 
-// StackResistsDamage reports whether the stack's damage_resistant (its own,
-// else its item's: the fire and explosion tables) names damageType, so a
-// blow of it cannot hurt the stack's item entity or wear it worn. False for
-// a stack whose patch removes it.
-// vanilla: ItemStack.canBeHurtBy, DamageResistant.isResistantTo
+// StackResistsDamage reports whether the stack's damage_resistant (its own, else its item's: the fire and explosion tables) names damageType, so a blow of it cannot hurt the stack's item entity or wear it worn.
 func StackResistsDamage(stack protocol.ItemStack, damageType DamageType) bool {
 	if stack.Removes(protocol.DataComponentDamageResistant) {
 		return false
@@ -59,10 +50,7 @@ func StackResistsDamage(stack protocol.ItemStack, damageType DamageType) bool {
 	return false
 }
 
-// StackSparedHurtWear reports whether a worn piece takes no wear from a blow
-// of damageType: one with no equippable component or damage_on_hurt false,
-// or one resistant to the type.
-// vanilla: LivingEntity.doHurtEquipment
+// StackSparedHurtWear reports whether a worn piece takes no wear from a blow of damageType: one with no equippable component or damage_on_hurt false, or one resistant to the type.
 func StackSparedHurtWear(stack protocol.ItemStack, damageType DamageType) bool {
 	if eq, ok := StackEquippable(stack); !ok || !eq.DamageOnHurt {
 		return true
@@ -70,8 +58,6 @@ func StackSparedHurtWear(stack protocol.ItemStack, damageType DamageType) bool {
 	return StackResistsDamage(stack, damageType)
 }
 
-// withProtectionTags adds the stack's own glider, death_protection and
-// damage_resistant to components as stored components.
 func withProtectionTags(components nbt.Compound, stack protocol.ItemStack) {
 	death, hasDeath := stack.DeathProtectionOf()
 	resistant, hasResistant := stack.DamageResistantOf()
@@ -95,14 +81,9 @@ func withProtectionTags(components nbt.Compound, stack protocol.ItemStack) {
 	}
 }
 
-// readProtectionComponent lays the named glider, death_protection or
-// damage_resistant value on the stack; false for a value the codec refuses,
-// modeled false for any other name.
-// vanilla: Unit.CODEC, DeathProtection.CODEC, DamageResistant.CODEC
 func (lookup *TagLookup) readProtectionComponent(stack *protocol.ItemStack, name string, value nbt.Tag) (ok, modeled bool) {
 	switch name {
 	case "minecraft:glider":
-		// Unit.CODEC takes any map and keeps nothing of it.
 		if _, isMap := nbt.CompoundView(value); !isMap {
 			return false, true
 		}

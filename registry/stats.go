@@ -25,12 +25,7 @@ func indexNames(names []string) map[string]int32 {
 	return ids
 }
 
-// StatID returns the numeric IDs the Award Statistics packet names a
-// statistic by: the type's in minecraft:stat_type and the key's in the
-// registry that type counts over (blocks for mined, entity types for killed
-// and killed_by, minecraft:custom_stat for custom, items for the rest). A
-// type or key this version does not have reads as false.
-// vanilla: StatType.getRegistry
+// StatID returns the numeric IDs the Award Statistics packet names a statistic by: the type's in minecraft:stat_type and the key's in the registry that type counts over (blocks for mined, entity types for killed and killed_by, minecraft:custom_stat for custom, items for the rest).
 func StatID(statType, key string) (typeID, keyID int32, ok bool) {
 	typeID, ok = statTypeIDs[statType]
 	if !ok {
@@ -49,8 +44,7 @@ func StatID(statType, key string) (typeID, keyID int32, ok bool) {
 	return typeID, keyID, ok
 }
 
-// NoCustomStat is a CustomStat that names no statistic, for a rule that
-// counts none.
+// NoCustomStat is a CustomStat that names no statistic, for a rule that counts none.
 const NoCustomStat CustomStat = -1
 
 // Name is the statistic type's resource location.
@@ -59,8 +53,7 @@ func (t StatType) Name() string { return StatTypes[t] }
 // Name is the custom statistic's resource location.
 func (k CustomStat) Name() string { return CustomStats[k] }
 
-// StatName is StatID's inverse: the type's and key's resource locations,
-// false for an ID this version does not have.
+// StatName is StatID's inverse: the type's and key's resource locations, false for an ID this version does not have.
 func StatName(typeID, keyID int32) (statType, key string, ok bool) {
 	if typeID < 0 || int(typeID) >= len(StatTypes) {
 		return "", "", false

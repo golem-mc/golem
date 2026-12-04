@@ -6,9 +6,7 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// SoundVariantSet is one mob sound set of a *_sound_variant entry; a field a
-// registry's entries do not have stays SoundNone.
-// vanilla: WolfSoundVariant.WolfSoundSet, CatSoundVariant.CatSoundSet, PigSoundVariant.PigSoundSet, ChickenSoundVariant.ChickenSoundSet, CowSoundVariant
+// SoundVariantSet is one mob sound set of a *_sound_variant entry; a field a registry's entries do not have stays SoundNone.
 type SoundVariantSet struct {
 	Ambient, Hurt, Death, Eat, Step               Sound
 	Growl, Whine, Pant                            Sound
@@ -24,7 +22,6 @@ var SoundVariantRegistries = []string{
 	"minecraft:wolf_sound_variant",
 }
 
-// soundVariantFields maps a sound key of an entry to its field.
 var soundVariantFields = map[string]func(*SoundVariantSet) *Sound{
 	"ambient_sound":       func(s *SoundVariantSet) *Sound { return &s.Ambient },
 	"hurt_sound":          func(s *SoundVariantSet) *Sound { return &s.Hurt },
@@ -43,8 +40,6 @@ var soundVariantFields = map[string]func(*SoundVariantSet) *Sound{
 
 type soundVariantKey [2]string
 
-// soundVariantsNow holds the adult and baby sets by registry then entry name:
-// the built-in ones with the data packs' entries over them.
 var soundVariantsNow = func() *atomic.Pointer[map[soundVariantKey][2]SoundVariantSet] {
 	var p atomic.Pointer[map[soundVariantKey][2]SoundVariantSet]
 	m := buildSoundVariants()
@@ -57,10 +52,7 @@ func reindexSoundVariants() {
 	soundVariantsNow.Store(&m)
 }
 
-// SoundVariantOf returns the adult or baby sound set of a *_sound_variant
-// entry, false for an entry the registry does not have. A farm animal's baby
-// speaks its own set only for kinds whose entries carry one; cows do not.
-// vanilla: Wolf.getSoundSet, Cat.getSoundSet
+// SoundVariantOf returns the adult or baby sound set of a *_sound_variant entry, false for an entry the registry does not have.
 func SoundVariantOf(registryName, entry string, baby bool) (SoundVariantSet, bool) {
 	sets, ok := (*soundVariantsNow.Load())[soundVariantKey{registryName, entry}]
 	if !ok {
@@ -98,8 +90,6 @@ func buildSoundVariants() map[soundVariantKey][2]SoundVariantSet {
 	return out
 }
 
-// packSoundSets reads a pack entry; false when a sound the registry's entries
-// need is missing, which keeps the built-in entry of that name.
 func packSoundSets(regName string, data nbt.Compound) ([2]SoundVariantSet, bool) {
 	var sets [2]SoundVariantSet
 	adult, hasAdult := nbt.CompoundView(data["adult_sounds"])
@@ -124,9 +114,6 @@ func packSoundSets(regName string, data nbt.Compound) ([2]SoundVariantSet, bool)
 	return sets, true
 }
 
-// soundEventName is the name a sound_event field holds: a string, or the
-// inline form's sound_id (its fixed range is not kept).
-// vanilla: SoundEvent.CODEC
 func soundEventName(tag nbt.Tag) string {
 	if s, ok := tag.(nbt.String); ok {
 		return Qualify(string(s))
@@ -139,8 +126,6 @@ func soundEventName(tag nbt.Tag) string {
 	return ""
 }
 
-// soundSetOf resolves the named sounds; with strict, a key the registry's
-// classic entry has but raw lacks fails the entry.
 func soundSetOf(regName string, raw map[string]string, strict bool) (SoundVariantSet, bool) {
 	var set SoundVariantSet
 	if strict {

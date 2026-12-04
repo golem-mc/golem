@@ -66,8 +66,6 @@ func (lookup *TagLookup) equippableOf(value nbt.Tag) (protocol.RawComponent, boo
 	return protocol.RawComponent{Type: protocol.DataComponentEquippable, Data: out.Bytes()}, true
 }
 
-// soundOr reads the sound holder an entry names under key, or the
-// registered sound def when the key is absent.
 func soundOr(entry nbt.Compound, key, def string) (protocol.SoundHolder, bool) {
 	value, has := entry[key]
 	if !has {
@@ -77,10 +75,6 @@ func soundOr(entry nbt.Compound, key, def string) (protocol.SoundHolder, bool) {
 	return soundHolderOf(value)
 }
 
-// soundHolderOf reads a Holder<SoundEvent>: a registered sound's name, or an
-// inline {sound_id, range} whose malformed range is dropped.
-// vanilla: SoundEvent.CODEC, RegistryFileCodec.decode (an unregistered name
-// is refused), SoundEvent.DIRECT_CODEC (range is lenientOptionalFieldOf)
 func soundHolderOf(value nbt.Tag) (protocol.SoundHolder, bool) {
 	switch v := value.(type) {
 	case nbt.String:
@@ -103,10 +97,6 @@ func soundHolderOf(value nbt.Tag) (protocol.SoundHolder, bool) {
 	return protocol.SoundHolder{}, false
 }
 
-// soundHolderTag writes a sound holder in the shape soundHolderOf reads: a
-// registry entry's name, or an inline sound as {sound_id, range}; false for
-// an ID outside the registry.
-// vanilla: RegistryFileCodec.encode
 func soundHolderTag(h protocol.SoundHolder) (nbt.Tag, bool) {
 	if h.Name == "" {
 		if h.ID < 0 || int(h.ID) >= len(SoundEvents) {
@@ -122,9 +112,6 @@ func soundHolderTag(h protocol.SoundHolder) (nbt.Tag, bool) {
 	return tag, true
 }
 
-// putSoundHolder writes a sound holder: a registry ID plus one, else 0 and
-// the inline sound.
-// vanilla: SoundEvent.STREAM_CODEC
 func putSoundHolder(out *protocol.Buffer, h protocol.SoundHolder) {
 	if h.Name == "" {
 		out.PutVarInt(h.ID + 1)
@@ -138,9 +125,6 @@ func putSoundHolder(out *protocol.Buffer, h protocol.SoundHolder) {
 	}
 }
 
-// equippableTag writes a minecraft:equippable in the shape equippableOf
-// reads, leaving out the fields that hold the codec's defaults.
-// vanilla: Equippable.CODEC
 func equippableTag(e protocol.Equippable) *nbt.OrderedCompound {
 	out := nbt.NewOrderedCompound(1)
 	out.Set("slot", nbt.String(e.Slot))
@@ -172,8 +156,6 @@ func equippableTag(e protocol.Equippable) *nbt.OrderedCompound {
 	return out
 }
 
-// putSoundTag writes a sound holder under key unless it is the registered
-// sound def, the codec's default.
 func putSoundTag(out nbt.CompoundTag, key string, h protocol.SoundHolder, def string) {
 	if id, ok := SoundEventID(def); ok && h == (protocol.SoundHolder{ID: id}) {
 		return
@@ -183,9 +165,6 @@ func putSoundTag(out nbt.CompoundTag, key string, h protocol.SoundHolder, def st
 	}
 }
 
-// entitySetOf reads allowed_entities: a "#tag", an entity type name or a
-// list of names.
-// vanilla: RegistryCodecs.homogeneousList, ByteBufCodecs.holderSet
 func (lookup *TagLookup) entitySetOf(value nbt.Tag) (protocol.EntityTypeSet, bool) {
 	names := []nbt.Tag{value}
 	if list, ok := value.(nbt.List); ok {
@@ -212,13 +191,11 @@ func (lookup *TagLookup) entitySetOf(value nbt.Tag) (protocol.EntityTypeSet, boo
 	return set, true
 }
 
-// entitySetTag writes a set in the shape entitySetOf reads.
 func entitySetTag(set protocol.EntityTypeSet) nbt.Tag {
 	switch {
 	case set.Tag != "":
 		return nbt.String("#" + set.Tag)
 	case len(set.IDs) == 1:
-		// vanilla: ExtraCodecs.compactListCodec
 		return nbt.String(EntityTypes[set.IDs[0]])
 	}
 	names := nbt.List{Elem: nbt.TypeString, Items: []nbt.Tag{}}

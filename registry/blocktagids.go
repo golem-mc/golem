@@ -119,8 +119,6 @@ var (
 	TagIDWoolCarpets                      = mustBlockTag("minecraft:wool_carpets")
 )
 
-// mustBlockTag is BlockTagOf for a tag the server code names, where a tag the
-// registry lacks is a typo rather than a version difference.
 func mustBlockTag(tag string) BlockTagID {
 	id := BlockTagOf(tag)
 	if id == noBlockTag {

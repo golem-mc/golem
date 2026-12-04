@@ -25,7 +25,6 @@ func StackCompostable(stack protocol.ItemStack) (LootNumber, bool) {
 	return n, n != nil
 }
 
-// vanilla: Compostable.CODEC, ResolvableInt.CODEC
 func readCompostableComponent(stack *protocol.ItemStack, value nbt.Tag) bool {
 	entry, ok := nbt.CompoundView(value)
 	if !ok {

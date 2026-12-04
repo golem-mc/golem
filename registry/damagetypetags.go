@@ -5,8 +5,7 @@ import (
 	"sync"
 )
 
-// DamageTypeTagID indexes a damage type's tag membership bitset. IDs stay
-// valid across reloads, including pack-only tags.
+// DamageTypeTagID indexes a damage type's tag membership bitset.
 type DamageTypeTagID uint16
 
 const noDamageTypeTag DamageTypeTagID = unknownTag
@@ -36,7 +35,6 @@ func newDamageTypeTagTable(tags map[string][]string) tagTable[DamageTypeTagID, D
 }
 
 // DamageTypeTagOf binds a tag name at data and component decoding boundaries.
-// An undefined tag holds nothing until a reload defines it.
 func DamageTypeTagOf(name string) DamageTypeTagID {
 	damageTagMu.Lock()
 	defer damageTagMu.Unlock()

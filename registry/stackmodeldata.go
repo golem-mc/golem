@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// customModelDataTag writes custom_model_data with only the lists that have
-// entries: an empty list equals the field's default, which the codec leaves
-// out.
-// vanilla: CustomModelData.CODEC (optionalFieldOf with List.of())
 func customModelDataTag(d protocol.CustomModelData) *nbt.OrderedCompound {
 	tag := nbt.NewOrderedCompound(0)
 	list := func(key string, elem nbt.Type, n int, at func(int) nbt.Tag) {
@@ -35,9 +31,6 @@ func customModelDataTag(d protocol.CustomModelData) *nbt.OrderedCompound {
 	return tag
 }
 
-// customModelDataOf reads custom_model_data; each list is optional and a
-// colour is an int or a list of three channel floats.
-// vanilla: CustomModelData.CODEC, ExtraCodecs.RGB_COLOR_CODEC
 func customModelDataOf(value nbt.Tag) (protocol.CustomModelData, bool) {
 	tag, ok := nbt.CompoundView(value)
 	if !ok {
@@ -80,9 +73,7 @@ func customModelDataOf(value nbt.Tag) (protocol.CustomModelData, bool) {
 	return d, ok
 }
 
-// RGBColorOf reads an RGB colour: an int, or a list of three channel floats
-// from 0 to 1.
-// vanilla: ExtraCodecs.RGB_COLOR_CODEC, ARGB.colorFromFloat
+// RGBColorOf reads an RGB colour: an int, or a list of three channel floats from 0 to 1.
 func RGBColorOf(value nbt.Tag) (int32, bool) {
 	if c, ok := nbt.IntValue(value); ok {
 		return c, true
@@ -91,14 +82,14 @@ func RGBColorOf(value nbt.Tag) (int32, bool) {
 	if items == nil {
 		return 0, false
 	}
-	rgb := int32(-1 << 24) // opaque: colorFromFloat's alpha of 1
+	rgb := int32(-1 << 24)
 	i := 0
 	for item := range items {
 		f, ok := floatOf(item)
 		if !ok || i == 3 {
 			return 0, false
 		}
-		rgb |= int32(math.Floor(float64(f*255))) & 0xFF << (16 - 8*i) // vanilla: ARGB.as8BitChannel
+		rgb |= int32(math.Floor(float64(f*255))) & 0xFF << (16 - 8*i)
 		i++
 	}
 	if i != 3 {
@@ -107,8 +98,6 @@ func RGBColorOf(value nbt.Tag) (int32, bool) {
 	return rgb, true
 }
 
-// containerLootTag writes container_loot, the seed only when set.
-// vanilla: SeededContainerLoot.CODEC
 func containerLootTag(loot protocol.ContainerLoot) *nbt.OrderedCompound {
 	tag := nbt.NewOrderedCompound(1)
 	tag.Set("loot_table", nbt.String(loot.Table))
@@ -118,7 +107,6 @@ func containerLootTag(loot protocol.ContainerLoot) *nbt.OrderedCompound {
 	return tag
 }
 
-// containerLootOf reads container_loot: a table name and an optional seed.
 func containerLootOf(value nbt.Tag) (protocol.ContainerLoot, bool) {
 	tag, ok := nbt.CompoundView(value)
 	if !ok {
@@ -137,8 +125,6 @@ func containerLootOf(value nbt.Tag) (protocol.ContainerLoot, bool) {
 	return loot, true
 }
 
-// readModelDataComponent is readComponentKnown for custom_model_data and
-// container_loot.
 func (lookup *TagLookup) readModelDataComponent(stack *protocol.ItemStack, name string, value nbt.Tag) (ok, modeled bool) {
 	switch name {
 	case "minecraft:custom_model_data":

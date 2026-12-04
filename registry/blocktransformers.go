@@ -21,7 +21,6 @@ var blockTransformerRegistryIndex = slices.IndexFunc(Synchronized, func(r Regist
 })
 
 // StackBlockTransformer resolves the stack's patch, removal, then item default.
-// vanilla: Item.useOn
 func StackBlockTransformer(stack protocol.ItemStack) (BlockTransformer, bool) {
 	if stack.Empty() {
 		return "", false

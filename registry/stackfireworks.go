@@ -5,19 +5,10 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// fireworkShapes names each explosion shape by its ID, the string the file
-// stores in place of the wire's VarInt.
-// vanilla: FireworkExplosion.Shape
 var fireworkShapes = [...]string{"small_ball", "large_ball", "star", "creeper", "burst"}
 
-// maxFireworkExplosions caps a rocket's list on read.
-// vanilla: Fireworks.MAX_EXPLOSIONS
 const maxFireworkExplosions = 256
 
-// fireworksTag writes a stack's fireworks component in the file's shape,
-// false when it carries none or carries the rocket's own default, which the
-// item's prototype supplies and the patch leaves out.
-// vanilla: Fireworks.CODEC, PatchedDataComponentMap.set
 func fireworksTag(stack protocol.ItemStack) (*nbt.OrderedCompound, bool) {
 	flight, explosions, ok := stack.FireworksComponentOf()
 	if !ok {
@@ -27,9 +18,6 @@ func fireworksTag(stack protocol.ItemStack) (*nbt.OrderedCompound, bool) {
 		flight == 1 && len(explosions) == 0 {
 		return nil, false
 	}
-	// The file's codec is an unsigned byte: it refuses only values above
-	// 255, and saves a negative one as its low byte.
-	// vanilla: ExtraCodecs.UNSIGNED_BYTE
 	if flight > 255 {
 		return nil, false
 	}
@@ -47,10 +35,6 @@ func fireworksTag(stack protocol.ItemStack) (*nbt.OrderedCompound, bool) {
 	return tag, true
 }
 
-// fireworkExplosionTag writes one explosion, the fields at their defaults
-// left out. A shape ID past the known ones is the small ball, the stream
-// codec's out-of-bounds answer.
-// vanilla: FireworkExplosion.CODEC, ByIdMap.OutOfBoundsStrategy.ZERO
 func fireworkExplosionTag(e protocol.FireworkExplosion) *nbt.OrderedCompound {
 	shape := fireworkShapes[0]
 	if e.Shape >= 0 && int(e.Shape) < len(fireworkShapes) {
@@ -58,7 +42,6 @@ func fireworkExplosionTag(e protocol.FireworkExplosion) *nbt.OrderedCompound {
 	}
 	tag := nbt.NewOrderedCompound(1)
 	tag.Set("shape", nbt.String(shape))
-	// Codec.INT.listOf builds a list of int tags, not an int array.
 	for _, field := range []struct {
 		name    string
 		colours []int32
@@ -82,9 +65,6 @@ func fireworkExplosionTag(e protocol.FireworkExplosion) *nbt.OrderedCompound {
 	return tag
 }
 
-// fireworksOf reads a fireworks component: both fields optional, the
-// duration an unsigned byte and the explosions a list of at most 256.
-// vanilla: Fireworks.CODEC
 func fireworksOf(value nbt.Tag) (int32, []protocol.FireworkExplosion, bool) {
 	entry, ok := nbt.CompoundView(value)
 	if !ok {
@@ -113,15 +93,11 @@ func fireworksOf(value nbt.Tag) (int32, []protocol.FireworkExplosion, bool) {
 				explosions = append(explosions, e)
 			}
 		default:
-			// The codec skips keys it does not know.
 		}
 	}
 	return flight, explosions, true
 }
 
-// fireworkExplosionOf reads one explosion: the shape by a name it knows,
-// required, and the colours, fade colours and two flags optional.
-// vanilla: FireworkExplosion.CODEC
 func fireworkExplosionOf(value nbt.Tag) (protocol.FireworkExplosion, bool) {
 	entry, ok := nbt.CompoundView(value)
 	if !ok {
@@ -162,15 +138,11 @@ func fireworkExplosionOf(value nbt.Tag) (protocol.FireworkExplosion, bool) {
 				e.Twinkle = flag
 			}
 		default:
-			// The codec skips keys it does not know.
 		}
 	}
 	return e, shaped
 }
 
-// intListOf reads a Codec.INT list: the list of numbers it writes, or the
-// int array NbtOps also streams to it.
-// vanilla: NbtOps.getStream
 func intListOf(value nbt.Tag) ([]int32, bool) {
 	switch v := value.(type) {
 	case nbt.IntArray:

@@ -5,8 +5,6 @@ import (
 	"sync/atomic"
 )
 
-// packContextProviders is the data packs' layer over the built-in context
-// providers, nil before the first pack load.
 var packContextProviders atomic.Pointer[contextProviderLayer]
 var builtinContextProviders contextProviderLayer
 
@@ -21,9 +19,7 @@ type decodedContextProvider struct {
 	message string
 }
 
-// ApplyPackContextProviders makes the data packs' context int and float
-// providers (JSON by qualified name) override the built-in ones. Empty maps
-// clear the layer. Each new layer starts with an empty decoded cache.
+// ApplyPackContextProviders makes the data packs' context int and float providers (JSON by qualified name) override the built-in ones.
 func ApplyPackContextProviders(ints, floats map[string][]byte) {
 	packContextProviders.Store(&contextProviderLayer{ints: ints, floats: floats})
 }
@@ -47,21 +43,17 @@ func (l *contextProviderLayer) json(name string, float bool) ([]byte, bool) {
 	return []byte(s), ok
 }
 
-// ContextIntProviderJSON returns the JSON of the context int provider entry
-// with the qualified name, a data pack's before the built-in one.
-// vanilla: ContextIntProviders
+// ContextIntProviderJSON returns the JSON of the context int provider entry with the qualified name, a data pack's before the built-in one.
 func ContextIntProviderJSON(name string) ([]byte, bool) {
 	return contextProvidersNow().json(name, false)
 }
 
 // ContextFloatProviderJSON is ContextIntProviderJSON for float providers.
-// vanilla: ContextFloatProviders
 func ContextFloatProviderJSON(name string) ([]byte, bool) {
 	return contextProvidersNow().json(name, true)
 }
 
-// ResolveContextProvider returns a registry entry decoded once per pack layer,
-// or its codec error. References remain holders, resolved during evaluation.
+// ResolveContextProvider returns a registry entry decoded once per pack layer, or its codec error.
 func ResolveContextProvider(ref LootProviderRef) (LootNumber, string) {
 	l := contextProvidersNow()
 	l.mu.Lock()

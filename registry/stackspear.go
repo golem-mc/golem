@@ -2,9 +2,7 @@ package registry
 
 import "github.com/golem-mc/golem/internal/protocol"
 
-// StackKineticWeapon returns the stack's effective kinetic_weapon: its own,
-// else the item's, nil when neither or the patch removes it.
-// vanilla: ItemStack.get(DataComponents.KINETIC_WEAPON)
+// StackKineticWeapon returns the stack's effective kinetic_weapon: its own, else the item's, nil when neither or the patch removes it.
 func StackKineticWeapon(stack protocol.ItemStack) *KineticWeapon {
 	if stack.Empty() {
 		return nil
@@ -24,9 +22,7 @@ func StackKineticWeapon(stack protocol.ItemStack) *KineticWeapon {
 	return KineticWeaponOf(stack.ItemID)
 }
 
-// StackPiercingWeapon returns the stack's effective piercing_weapon: its own,
-// else the item's, false when neither or the patch removes it.
-// vanilla: ItemStack.get(DataComponents.PIERCING_WEAPON)
+// StackPiercingWeapon returns the stack's effective piercing_weapon: its own, else the item's, false when neither or the patch removes it.
 func StackPiercingWeapon(stack protocol.ItemStack) (PiercingWeapon, bool) {
 	if stack.Empty() {
 		return PiercingWeapon{}, false
@@ -53,8 +49,6 @@ func kineticConditionOf(v any) *KineticCondition {
 	return &KineticCondition{MaxDuration: f[0].(int32), MinSpeed: f[1].(float32), MinRelativeSpeed: f[2].(float32)}
 }
 
-// soundOfRecord maps a record's sound holder to a registered sound; an
-// absent or unregistered one plays nothing.
 func soundOfRecord(v any) Sound {
 	h, ok := v.(protocol.SoundHolder)
 	if !ok {

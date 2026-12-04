@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// propComponent is a component that overrides an item's prototype, held as
-// its wire bytes: read turns the codec's NBT into them, show the reverse (false
-// for a value with no NBT form, such as an inline holder).
 type propComponent struct {
 	name string
 	typ  int32
@@ -18,40 +15,29 @@ type propComponent struct {
 }
 
 var propComponents = [...]propComponent{
-	// vanilla: DataComponents.MAX_DAMAGE, ExtraCodecs.POSITIVE_INT
 	{"minecraft:max_damage", protocol.DataComponentMaxDamage, readPositive(""), showPositive("")},
-	// vanilla: Enchantable.CODEC
 	{"minecraft:enchantable", protocol.DataComponentEnchantable, readPositive("value"), showPositive("value")},
-	// vanilla: DataComponents.MINIMUM_ATTACK_CHARGE, ExtraCodecs.floatRange(0, 1)
 	{"minecraft:minimum_attack_charge", protocol.DataComponentMinimumAttackCharge,
 		func(value nbt.Tag, b *protocol.Buffer) bool {
 			f, ok := nbt.NumberValue(value)
-			if !ok || !(f >= 0 && f <= 1) { // not NaN either
+			if !ok || !(f >= 0 && f <= 1) {
 				return false
 			}
 			b.PutF32(float32(f))
 			return true
 		},
 		func(r *protocol.Reader) (nbt.Tag, bool) { return nbt.Float(r.ReadF32()), r.Err() == nil }},
-	// vanilla: DamageType.CODEC
 	{"minecraft:damage_type", protocol.DataComponentDamageType, readRef("minecraft:damage_type", 0), showRef("minecraft:damage_type", 0)},
-	// vanilla: DecoratedPotPatterns.CODEC
 	{"minecraft:provides_pottery_pattern", protocol.DataComponentProvidesPotteryPattern,
 		readRef("minecraft:decorated_pot_pattern", 0), showRef("minecraft:decorated_pot_pattern", 0)},
-	// An inline material is neither read from a file nor written to one.
-	// vanilla: TrimMaterial.CODEC
 	{"minecraft:provides_trim_material", protocol.DataComponentProvidesTrimMaterial,
 		readRef("minecraft:trim_material", 1), showRef("minecraft:trim_material", 1)},
-	// vanilla: Repairable.CODEC
 	{"minecraft:repairable", protocol.DataComponentRepairable,
 		readItemsField(readSet("minecraft:item")), showItemsField(showSet("minecraft:item"))},
-	// vanilla: RegistryCodecs.holderSet(BANNER_PATTERN)
 	{"minecraft:provides_banner_patterns", protocol.DataComponentProvidesBannerPatterns,
 		readSet("minecraft:banner_pattern"), showSet("minecraft:banner_pattern")},
 }
 
-// propDefaults reports, for the propComponents the item has its own value
-// of, whether the wire bytes equal that value.
 var propDefaults = map[int32]func(item int32, b []byte) bool{
 	protocol.DataComponentMaxDamage:   varIntDefault(MaxDamage),
 	protocol.DataComponentEnchantable: varIntDefault(Enchantable),
@@ -105,8 +91,6 @@ func showPositive(field string) func(*protocol.Reader) (nbt.Tag, bool) {
 	}
 }
 
-// readRef reads a registry entry name; shift is what the wire adds to its ID
-// (1 where zero is an inline holder).
 func readRef(registry string, shift int32) func(nbt.Tag, *protocol.Buffer) bool {
 	return func(value nbt.Tag, b *protocol.Buffer) bool {
 		id, ok := entryID(registry, value)
@@ -125,7 +109,6 @@ func showRef(registry string, shift int32) func(*protocol.Reader) (nbt.Tag, bool
 	}
 }
 
-// tagExists reports whether the registry has a tag of this name.
 func tagExists(registry, tag string) bool {
 	if registry == registryItem {
 		return ItemTagOf(tag) != noItemTag
@@ -134,8 +117,6 @@ func tagExists(registry, tag string) bool {
 	return ok
 }
 
-// readSet reads a holder set: "#tag", an entry name or a list of names.
-// vanilla: HolderSetCodec
 func readSet(registry string) func(nbt.Tag, *protocol.Buffer) bool {
 	return func(value nbt.Tag, b *protocol.Buffer) bool {
 		names := []nbt.Tag{value}
@@ -167,7 +148,6 @@ func readSet(registry string) func(nbt.Tag, *protocol.Buffer) bool {
 	}
 }
 
-// showSet writes one entry as a bare name, any other count as a list.
 func showSet(registry string) func(*protocol.Reader) (nbt.Tag, bool) {
 	return func(r *protocol.Reader) (nbt.Tag, bool) {
 		n := r.ReadVarInt()
@@ -205,7 +185,6 @@ func showItemsField(inner func(*protocol.Reader) (nbt.Tag, bool)) func(*protocol
 	}
 }
 
-// propBytes is the stack's own wire bytes of a component.
 func propBytes(stack protocol.ItemStack, typ int32) ([]byte, bool) {
 	for _, raw := range stack.Raw {
 		if raw.Type == typ {
@@ -215,7 +194,6 @@ func propBytes(stack protocol.ItemStack, typ int32) ([]byte, bool) {
 	return nil, false
 }
 
-// readPropComponent is readComponentKnown for the propComponents.
 func readPropComponent(stack *protocol.ItemStack, name string, value nbt.Tag) (ok, modeled bool) {
 	for i := range propComponents {
 		if c := &propComponents[i]; c.name == name {
@@ -247,8 +225,6 @@ func withPropTags(components nbt.Compound, stack protocol.ItemStack) {
 	}
 }
 
-// stackVarInt is the VarInt a component's bytes hold; false when the stack has
-// no such component of its own.
 func stackVarInt(stack protocol.ItemStack, typ int32) (int32, bool) {
 	data, ok := propBytes(stack, typ)
 	if !ok {
@@ -259,9 +235,7 @@ func stackVarInt(stack protocol.ItemStack, typ int32) (int32, bool) {
 	return n, r.Err() == nil
 }
 
-// StackMaxDamage returns the wear the stack takes before it breaks: its own
-// max_damage, 0 when the patch removes it, else the item's.
-// vanilla: ItemStack.getMaxDamage
+// StackMaxDamage returns the wear the stack takes before it breaks: its own max_damage, 0 when the patch removes it, else the item's.
 func StackMaxDamage(stack protocol.ItemStack) int32 {
 	if n, ok := stackVarInt(stack, protocol.DataComponentMaxDamage); ok {
 		return n
@@ -273,7 +247,6 @@ func StackMaxDamage(stack protocol.ItemStack) int32 {
 }
 
 // ClampDamage returns the raw damage within 0..maxDamage.
-// vanilla: ItemStack.getDamageValue
 func ClampDamage(damage, maxDamage int32) int32 {
 	return min(max(damage, 0), maxDamage)
 }
@@ -293,14 +266,11 @@ func SetStackMaxDamage(stack *protocol.ItemStack, maxDamage int32) {
 }
 
 // StackDamageable reports whether the stack can accumulate wear.
-// vanilla: ItemStack.isDamageableItem
 func StackDamageable(stack protocol.ItemStack) bool {
 	return !stack.Unbreakable && !stack.Removes(protocol.DataComponentDamage) && StackMaxDamage(stack) > 0
 }
 
-// StackEnchantable returns the stack's enchantability: its own, 0 when the
-// patch removes it, else the item's.
-// vanilla: ItemStack.getEnchantmentValue
+// StackEnchantable returns the stack's enchantability: its own, 0 when the patch removes it, else the item's.
 func StackEnchantable(stack protocol.ItemStack) int32 {
 	if n, ok := stackVarInt(stack, protocol.DataComponentEnchantable); ok {
 		return n
@@ -311,9 +281,7 @@ func StackEnchantable(stack protocol.ItemStack) int32 {
 	return Enchantable(stack.ItemID)
 }
 
-// StackRepairs reports whether the stack's repairable holder set takes other:
-// its own, none when the patch removes it, else the item's.
-// vanilla: Repairable.isValidRepairItem
+// StackRepairs reports whether the stack's repairable holder set takes other: its own, none when the patch removes it, else the item's.
 func StackRepairs(stack protocol.ItemStack, other int32) bool {
 	data, ok := propBytes(stack, protocol.DataComponentRepairable)
 	if !ok {
@@ -335,5 +303,4 @@ func StackRepairs(stack protocol.ItemStack, other int32) bool {
 	return false
 }
 
-// registryItem names the item registry, which is built in rather than synchronized.
 const registryItem = "minecraft:item"

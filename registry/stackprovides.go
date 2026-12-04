@@ -2,27 +2,21 @@ package registry
 
 import "github.com/golem-mc/golem/internal/protocol"
 
-// StackTrimMaterial returns the trim_material registry ID the stack provides:
-// its own provides_trim_material, none once removed, else its item's default.
-// An inline material has no registry ID and counts as none.
-// vanilla: SmithingTrimRecipe.applyTrim, DataComponents.PROVIDES_TRIM_MATERIAL
+// StackTrimMaterial returns the trim_material registry ID the stack provides: its own provides_trim_material, none once removed, else its item's default.
 func StackTrimMaterial(stack protocol.ItemStack) (int32, bool) {
 	if stack.Empty() || stack.Removes(protocol.DataComponentProvidesTrimMaterial) {
 		return 0, false
 	}
 	if data, ok := propBytes(stack, protocol.DataComponentProvidesTrimMaterial); ok {
 		r := protocol.NewReader(data)
-		id := r.ReadVarInt() - 1 // 0 is an inline holder
+		id := r.ReadVarInt() - 1
 		return id, r.Err() == nil && id >= 0
 	}
 	id, ok := TrimMaterials[stack.ItemID]
 	return id, ok
 }
 
-// StackBannerPatterns returns the banner_pattern registry IDs the stack
-// provides: its own provides_banner_patterns, none once removed, else its
-// item's default. The bool is false when the stack provides no set at all.
-// vanilla: LoomMenu.getSelectablePatterns, DataComponents.PROVIDES_BANNER_PATTERNS
+// StackBannerPatterns returns the banner_pattern registry IDs the stack provides: its own provides_banner_patterns, none once removed, else its item's default.
 func StackBannerPatterns(stack protocol.ItemStack) ([]int32, bool) {
 	if stack.Empty() || stack.Removes(protocol.DataComponentProvidesBannerPatterns) {
 		return nil, false

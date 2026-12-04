@@ -124,7 +124,6 @@ func textSelectorMalformed(tag nbt.Tag) string {
 	return ""
 }
 
-// textSyntaxMessage includes Brigadier's ten-character context in codec errors.
 func textSyntaxMessage(s string, err *commandsyntax.Error) string {
 	args := make([]protocol.Text, len(err.With))
 	for i, value := range err.With {
@@ -218,12 +217,10 @@ func textObjectFieldsDiagnostic(kind string, fields nbt.Compound) (string, bool)
 	}
 }
 
-// vanilla: TranslatableContents.ARG_CODEC
 func (lookup *TagLookup) textContentArgDecodes(tag nbt.Tag) bool {
 	return textNumberMalformed(tag) == "" || textStringMalformed(tag) == "" || lookup.TextComponentMalformed(tag) == ""
 }
 
-// vanilla: ExtraCodecs.UNTRUSTED_URI, Util.parseAndValidateUntrustedUri
 func textURIMalformed(tag nbt.Tag) string {
 	if msg := textStringMalformed(tag); msg != "" {
 		return msg
@@ -231,7 +228,6 @@ func textURIMalformed(tag nbt.Tag) string {
 	return protocol.UntrustedURIMalformed(string(tag.(nbt.String)))
 }
 
-// vanilla: BlockDataSource.BLOCK_POS_CODEC, WorldCoordinates.parseInt, LocalCoordinates.parse
 func textBlockPositionMalformed(tag nbt.Tag) string {
 	if msg := textStringMalformed(tag); msg != "" {
 		return msg

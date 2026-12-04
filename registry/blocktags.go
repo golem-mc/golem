@@ -31,15 +31,12 @@ func (b Block) InTag(t BlockTagID) bool {
 }
 
 // NameInTag is InTag for a registry name; a name that is no block is in no tag.
-//
-// Deprecated: resolve the name once with BlockByName and use Block.InTag.
 func NameInTag(name string, t BlockTagID) bool {
 	b, ok := blockByName[name]
 	return ok && b.InTag(t)
 }
 
-// BlockTagMembers returns the names of the blocks a block tag groups, after
-// the data packs, or false for a tag nothing defines.
+// BlockTagMembers returns the names of the blocks a block tag groups, after the data packs, or false for a tag nothing defines.
 func BlockTagMembers(tag string) ([]string, bool) {
 	return CurrentTagLookup().BlockTagMembers(tag)
 }

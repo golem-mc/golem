@@ -1,11 +1,5 @@
 package registry
 
-// Per-state property tables indexed by state ID, built once from
-// StateProps so the redstone hot path hashes no names. A state without the
-// property, or no state, reads as the accessor's documented default.
-
-// facingOrder is the Direction.values order the facing table encodes.
-// vanilla: Direction.values
 var facingOrder = map[string]uint8{"down": 0, "up": 1, "north": 2, "south": 3, "west": 4, "east": 5}
 
 // WireSide values of the north/south/east/west wire properties.
@@ -76,9 +70,7 @@ func init() {
 	}
 }
 
-// StateFacing returns the "facing" property as a Direction.values index
-// (down, up, north, south, west, east); a state without the property reads as
-// east.
+// StateFacing returns the "facing" property as a Direction.values index (down, up, north, south, west, east); a state without the property reads as east.
 func StateFacing(id uint16) int {
 	if int(id) >= len(stateFacing) {
 		return int(facingOrder["east"])
@@ -114,8 +106,7 @@ func StatePowered(id uint16) bool {
 	return int(id) < len(statePowered) && statePowered[id]
 }
 
-// StateWireSide returns a wire's connection on side (WireNorth, WireSouth,
-// WireEast, WireWest) as WireSideNone, WireSideSide or WireSideUp.
+// StateWireSide returns a wire's connection on side (WireNorth, WireSouth, WireEast, WireWest) as WireSideNone, WireSideSide or WireSideUp.
 func StateWireSide(id uint16, side int) uint8 {
 	if int(id) >= len(stateWire) {
 		return WireSideNone
@@ -123,8 +114,7 @@ func StateWireSide(id uint16, side int) uint8 {
 	return stateWire[id][side]
 }
 
-// FacingIndex maps a facing name to its Direction.values index; a name that
-// is no direction reads as east.
+// FacingIndex maps a facing name to its Direction.values index; a name that is no direction reads as east.
 func FacingIndex(name string) int {
 	if f, ok := facingOrder[name]; ok {
 		return int(f)
