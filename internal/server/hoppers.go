@@ -555,7 +555,7 @@ func itemChunkArea(minX, minZ, maxX, maxZ float64) chunkArea {
 }
 
 // itemEntitiesIn appends w's live item entities that intersect the box to
-// dst[:0], in section order (X, Z, Y) and by registration within each section.
+// dst[:0], in section order (X, Z, Y) and by arrival within each section.
 // vanilla: EntitySectionStorage.forEachAccessibleNonEmptySection
 func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, minZ, maxX, maxY, maxZ float64) []*itemEntity {
 	found := dst[:0]
@@ -584,8 +584,8 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 				_, feetY, _ := it.item.FeetPosition()
 				zy := z | uint64(uint32(world.ChunkOf(feetY))&0xFFFFF)
 				needsSort = len(found) > 0 && (pos.X < prevX || pos.X == prevX &&
-					(zy < prevZY || zy == prevZY && it.order < prevOrder))
-				prevX, prevZY, prevOrder = pos.X, zy, it.order
+					(zy < prevZY || zy == prevZY && it.sectionOrder < prevOrder))
+				prevX, prevZY, prevOrder = pos.X, zy, it.sectionOrder
 			}
 			found = append(found, it)
 		}
@@ -594,7 +594,7 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 		slices.SortFunc(found, func(a, b *itemEntity) int {
 			ax, ay, az := sectionSortKey(a)
 			bx, by, bz := sectionSortKey(b)
-			return cmp.Or(cmp.Compare(ax, bx), cmp.Compare(az, bz), cmp.Compare(ay, by), cmp.Compare(a.order, b.order))
+			return cmp.Or(cmp.Compare(ax, bx), cmp.Compare(az, bz), cmp.Compare(ay, by), cmp.Compare(a.sectionOrder, b.sectionOrder))
 		})
 	}
 	return found
