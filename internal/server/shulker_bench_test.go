@@ -94,10 +94,7 @@ func BenchmarkShulkerBulletBurningCollisions(b *testing.B) { benchShulkerBulletC
 
 func benchShulkerBulletCollisions(b *testing.B, fire int) {
 	s, w := newCommandBenchServer(b, 0)
-	pos := world.ChunkPos{}
-	w.SetChunkForced(pos, true)
-	b.Cleanup(func() { w.SetChunkForced(pos, false) })
-	w.FlushLighting()
+	b.Cleanup(w.HoldEntityTicking(world.ChunkPos{}))
 	const shots = 20
 	for i := range shots {
 		x, z := float64(i%5)*3+1.5, float64(i/5)*3+1.5

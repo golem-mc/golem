@@ -12,7 +12,12 @@ import (
 func TestAPlayerBlowBreaksAShulkerBullet(t *testing.T) {
 	t.Parallel()
 	srv, c, y := shulkerTests(t)
+	bystander := servertest.DialServer(t, srv).Join("Bystander")
 	at := srv.PlayerPosition("Watcher")
+	srv.RunLine(fmt.Sprintf("tp Bystander %g %g %g", at.X+160, at.Y, at.Z))
+	if got := srv.PlayerPosition("Bystander").X; got-at.X <= 128 {
+		t.Fatalf("bystander x = %g, still within bullet tracking range of x = %g", got, at.X)
+	}
 	for _, tc := range []struct {
 		name, tag string
 		want      []string
@@ -32,6 +37,11 @@ func TestAPlayerBlowBreaksAShulkerBullet(t *testing.T) {
 		if bulletID == 0 {
 			t.Fatalf("%s bullet did not spawn", tc.name)
 		}
+		bystander.SettleAndCollect(func(pid int32, data []byte) {
+			if pid == protocol.IDPlaySpawnEntity && protocol.NewReader(data).ReadVarInt() == bulletID {
+				t.Fatalf("bystander tracked the %s bullet", tc.name)
+			}
+		})
 
 		c.Attack(bulletID)
 		var got []string
@@ -47,17 +57,19 @@ func TestAPlayerBlowBreaksAShulkerBullet(t *testing.T) {
 					got = append(got, fmt.Sprintf("%d crit particles", servertest.ReadParticleTail(t, r).Count))
 				}
 			case protocol.IDPlayRemoveEntities:
-				r := protocol.NewReader(data)
-				for range r.ReadVarInt() {
-					if r.ReadVarInt() == bulletID {
-						got = append(got, "removal")
-					}
+				if slices.Contains(servertest.RemovedIDs(t, data), bulletID) {
+					got = append(got, "removal")
 				}
 			}
 		})
 		if !slices.Equal(got, tc.want) {
 			t.Errorf("%s bullet packets = %q, want %q", tc.name, got, tc.want)
 		}
+		bystander.SettleAndCollect(func(pid int32, data []byte) {
+			if pid == protocol.IDPlayRemoveEntities && slices.Contains(servertest.RemovedIDs(t, data), bulletID) {
+				t.Errorf("bystander received removal for the untracked %s bullet", tc.name)
+			}
+		})
 		if n := len(bulletsIn(srv)); n != 0 {
 			t.Errorf("%d bullets still fly after the blow, want none", n)
 		}

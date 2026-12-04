@@ -172,17 +172,20 @@ func (t *mobDimTick) shulkerTeleported(fx *mobEffects, ev entity.MobEvent) {
 }
 
 type bulletStrike struct {
-	w       *world.World
-	id      int32
-	silent  bool
-	x, y, z float64
+	w        *world.World
+	id       int32
+	silent   bool
+	x, y, z  float64
+	watchers watcherSet[toldBody[struct{}]]
 }
 
-// strikeBullet runs with arrowsMu held.
+// Transfer the watcher set under arrowsMu so the removal can run after unlocking.
 func (it *thrownEntity) strikeBullet() bulletStrike {
 	t := it.throwable
 	t.Dead = true
-	return bulletStrike{w: it.w, id: t.ID, silent: t.Silent, x: t.X, y: t.Y, z: t.Z}
+	hit := bulletStrike{w: it.w, id: t.ID, silent: t.Silent, x: t.X, y: t.Y, z: t.Z, watchers: it.tracked}
+	it.tracked = nil
+	return hit
 }
 
 func (s *Server) bulletStruck(hit bulletStrike) {
@@ -190,7 +193,12 @@ func (s *Server) bulletStruck(hit bulletStrike) {
 		s.broadcastSoundID(hit.w, registry.SoundEntityShulkerBulletHurt, protocol.SoundCategoryHostile, hit.x, hit.y, hit.z, 1, 1)
 	}
 	s.sendParticles(hit.w, protocol.ParticleCrit, hit.x, hit.y, hit.z, 0.2, 0.2, 0.2, 0, 15)
-	s.broadcastWorld(hit.w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{hit.id}))
+	if len(hit.watchers) > 0 {
+		data := removeEntitiesPayload([]int32{hit.id})
+		for c := range hit.watchers.clients() {
+			c.sendIn(hit.w, protocol.IDPlayRemoveEntities, data)
+		}
+	}
 	s.gameEvent(hit.w, rules.GameEventEntityDamage, hit.x, hit.y, hit.z, rules.GameEventContext{})
 }
 
