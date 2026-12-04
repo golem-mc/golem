@@ -86,9 +86,32 @@ func TestBodiesSlowOnSoulSandAndSlime(t *testing.T) {
 	}
 }
 
+// vanilla: Entity.move (getBlockSpeedFactor) scales X and Z alike
+func TestOrbSlowsAlongXOnDirtPathOverSoulSand(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.BlockTestConfig()
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	srv, c := servertest.Join(t, cfg, "Pusher", servertest.OpsListing(t, "Pusher"))
+	servertest.HoldTicks(t, srv)
+	srv.RunLine("tp Pusher 13.5 100 20")
+	srv.SetBlock(13, 98, 1, registry.BlockSoulSand.DefaultState())
+	srv.SetBlock(13, 99, 1, registry.BlockDirtPath.DefaultState())
+	c.ChatCommand("summon experience_orb 13.25 99.9375 1.5 {Motion:[0.5d,0d,0d]}")
+	c.Settle()
+	servertest.RunTicks(t, srv, 1)
+	want := 0.5 * float64(float32(0.4)) * float64(float32(0.98*0.6))
+	if got := motionAxis(srv, "experience_orb", 13.25, 0); math.IsNaN(got) || math.Abs(got-want) > 1e-8 {
+		t.Errorf("Motion[0] = %v, want %v", got, want)
+	}
+}
+
 func motionZ(srv *server.Server, kind string, x float64) float64 {
+	return motionAxis(srv, kind, x, 2)
+}
+
+func motionAxis(srv *server.Server, kind string, x float64, axis int) float64 {
 	sel := fmt.Sprintf("@e[type=minecraft:%s,x=%v,y=100,z=1,distance=..2,limit=1]", kind, x)
-	for _, text := range srv.RunLine("data get entity " + sel + " Motion[2]") {
+	for _, text := range srv.RunLine("data get entity " + sel + fmt.Sprintf(" Motion[%d]", axis)) {
 		if text.Translate == "commands.data.entity.query" && len(text.With) == 2 {
 			z, _ := strconv.ParseFloat(strings.TrimSuffix(text.With[1].Plain(), "d"), 64)
 			return z
