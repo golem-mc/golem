@@ -304,21 +304,18 @@ func (f featureSize) sizeAt(height, y int32) int32 {
 func parseFeatureSize(o jobj) featureSize {
 	f := featureSize{minClipped: -1}
 	if o.has("min_clipped_height") {
-		f.minClipped = o.integer("min_clipped_height")
+		f.minClipped = o.intIn("min_clipped_height", 0, 80)
 	}
-	get := func(k string, def int32) int32 {
-		if o.has(k) {
-			return o.integer(k)
-		}
-		return def
-	}
-	switch o.str("type") {
-	case "minecraft:two_layers_feature_size":
-		f.limit, f.lower, f.upper = get("limit", 1), get("lower_size", 0), get("upper_size", 1)
-	case "minecraft:three_layers_feature_size":
+	f.lower = o.intInOr("lower_size", 0, 16, 0)
+	f.upper = o.intInOr("upper_size", 0, 16, 1)
+	switch jtype(o) {
+	case "two_layers_feature_size":
+		f.limit = o.intInOr("limit", 0, 81, 1)
+	case "three_layers_feature_size":
 		f.three = true
-		f.limit, f.upperLimit = get("limit", 1), get("upper_limit", 1)
-		f.lower, f.middle, f.upper = get("lower_size", 0), get("middle_size", 1), get("upper_size", 1)
+		f.limit = o.intInOr("limit", 0, 80, 1)
+		f.upperLimit = o.intInOr("upper_limit", 0, 80, 1)
+		f.middle = o.intInOr("middle_size", 0, 16, 1)
 	default:
 		panic("world: tree data: feature size " + o.str("type"))
 	}

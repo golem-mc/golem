@@ -52,6 +52,31 @@ func (o jobj) integerOr(k string, def int32) int32 {
 	return o.integer(k)
 }
 
+// intIn reads a Codec.intRange field.
+func (o jobj) intIn(k string, lo, hi int32) int32 {
+	n := o.integer(k)
+	if n < lo || n > hi {
+		modelFail("%s must be within [%d-%d], got %d", k, lo, hi, n)
+	}
+	return n
+}
+
+func (o jobj) intInOr(k string, lo, hi, def int32) int32 {
+	if !o.has(k) {
+		return def
+	}
+	return o.intIn(k, lo, hi)
+}
+
+// floatIn reads a Codec.floatRange field.
+func (o jobj) floatIn(k string, lo, hi float32) float32 {
+	n := float32(o.num(k))
+	if !(n >= lo && n <= hi) {
+		modelFail("%s must be within [%g-%g], got %g", k, lo, hi, n)
+	}
+	return n
+}
+
 func (o jobj) str(k string) string {
 	v, ok := o[k].(string)
 	if !ok {
@@ -250,6 +275,15 @@ func compileInt(v any) intProvider {
 		jonly(o, "min_inclusive", "max_inclusive")
 		lo, hi := inclusiveIntBounds(o)
 		return func(rng *levelgen.WorldgenRandom) int32 { return lo + rng.NextIntN(rng.NextIntN(hi-lo+1)+1) }
+	case "very_biased_to_bottom":
+		jonly(o, "min_inclusive", "max_inclusive")
+		lo, hi := inclusiveIntBounds(o)
+		// vanilla: VeryBiasedToBottomInt.sample
+		return func(rng *levelgen.WorldgenRandom) int32 {
+			outer := rng.NextIntN(hi - lo + 1)
+			middle := rng.NextIntN(outer + 1)
+			return lo + rng.NextIntN(middle+1)
+		}
 	case "clamped":
 		jonly(o, "min_inclusive", "max_inclusive", "source")
 		src := compileInt(o["source"])
@@ -291,7 +325,7 @@ func intProviderRange(v any) (lo, hi int32) {
 	switch jtype(o) {
 	case "constant":
 		return jint(o["value"]), jint(o["value"])
-	case "uniform", "clamped_normal", "biased_to_bottom":
+	case "uniform", "clamped_normal", "biased_to_bottom", "very_biased_to_bottom":
 		return jint(o["min_inclusive"]), jint(o["max_inclusive"])
 	case "clamped":
 		lo, hi = intProviderRange(o["source"])
@@ -320,26 +354,58 @@ func compileIntIn(v any, lo, hi int32) intProvider {
 
 type floatProvider func(rng *levelgen.WorldgenRandom) float32
 
-// compileFloat reads the FloatProviders used by speleothem clusters.
-func compileFloat(v any) floatProvider {
+// compileFloatIn reads a FloatProviders.codec(min, max).
+func compileFloatIn(v any, minValue, maxValue float32) floatProvider {
+	p, lo, hi := compileFloat(v)
+	if !(lo >= minValue && hi <= maxValue) {
+		modelFail("value provider range [%g-%g] is outside [%g-%g]", lo, hi, minValue, maxValue)
+	}
+	return p
+}
+
+func compileFloat(v any) (floatProvider, float32, float32) {
+	constant := func(f float32) (floatProvider, float32, float32) {
+		return func(*levelgen.WorldgenRandom) float32 { return f }, f, f
+	}
 	if f, ok := v.(float64); ok {
-		return func(*levelgen.WorldgenRandom) float32 { return float32(f) }
+		return constant(float32(f))
 	}
 	o := jobjOf(v)
 	switch jtype(o) {
+	case "constant":
+		jonly(o, "value")
+		return constant(float32(o.num("value")))
 	case "uniform":
 		jonly(o, "min_inclusive", "max_exclusive")
 		lo, hi := float32(o.num("min_inclusive")), float32(o.num("max_exclusive"))
-		return func(rng *levelgen.WorldgenRandom) float32 { return float32(rng.NextFloat()*(hi-lo)) + lo }
+		if !(hi > lo) {
+			modelFail("max_exclusive must be greater than min_inclusive")
+		}
+		return func(rng *levelgen.WorldgenRandom) float32 { return float32(rng.NextFloat()*(hi-lo)) + lo }, lo, hi
 	case "clamped_normal":
 		jonly(o, "mean", "deviation", "min", "max")
 		mean, deviation := float32(o.num("mean")), float32(o.num("deviation"))
 		lo, hi := float32(o.num("min")), float32(o.num("max"))
-		return func(rng *levelgen.WorldgenRandom) float32 { return clampedNormal(rng, mean, deviation, lo, hi) }
-	default:
-		modelFail("unhandled float provider %q", jtype(o))
-		return nil
+		if !(hi >= lo) {
+			modelFail("max must be at least min")
+		}
+		return func(rng *levelgen.WorldgenRandom) float32 { return clampedNormal(rng, mean, deviation, lo, hi) }, lo, hi
+	case "trapezoid":
+		jonly(o, "min", "max", "plateau")
+		lo, hi, plateau := float32(o.num("min")), float32(o.num("max")), float32(o.num("plateau"))
+		span := hi - lo
+		if !(span >= 0 && plateau <= span) {
+			modelFail("trapezoid requires max at least min and plateau at most the span")
+		}
+		start := (span - plateau) / 2
+		end := span - start
+		// vanilla: TrapezoidFloat.sample
+		return func(rng *levelgen.WorldgenRandom) float32 {
+			return lo + float32(rng.NextFloat()*end) + float32(rng.NextFloat()*start)
+		}, lo, hi
 	}
+	modelFail("unhandled float provider %q", jtype(o))
+	return nil, 0, 0
 }
 
 // clampedNormal is ClampedNormalFloat.sample; Mth.normal rounds the Gaussian
@@ -1046,9 +1112,9 @@ func compileScan(o jobj) placementMod {
 // vanilla: PlacedFeature.placeWithContext
 func compilePlaced(doc jobj, biomes uint64, top bool) ([]placementMod, featureFn) {
 	if name, ok := doc["feature"].(string); ok { // a tree-table feature, by name
-		return compileMods(doc["placement"].([]any), biomes, top), compileConfigured(name)
+		return compileMods(doc.arr("placement"), biomes, top), compileConfigured(registry.Qualify(name))
 	}
-	return compileMods(doc["placement"].([]any), biomes, top), compileFeature(jobjOf(doc["feature"]))
+	return compileMods(doc.arr("placement"), biomes, top), compileFeature(doc.obj("feature"))
 }
 
 // nestedPlaced is a placed feature a selector holds, run on a position of the
@@ -1071,7 +1137,7 @@ func nestedPlaced(doc jobj) featureFn {
 // an inline one.
 func placedRef(v any) featureFn {
 	if name, ok := v.(string); ok {
-		f := treePlaced(name, 0)
+		f := treePlaced(registry.Qualify(name), 0)
 		return func(r *decorRegion, p [3]int32) bool { return f.run(r, p) }
 	}
 	return nestedPlaced(jobjOf(v))

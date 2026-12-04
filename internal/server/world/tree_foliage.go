@@ -150,19 +150,20 @@ func constHeight(h int32) func(*levelgen.WorldgenRandom, int32) int32 {
 }
 
 func parseFoliage(o jobj) foliagePlacer {
-	f := &foliageKind{radius: compileInt(o["radius"]), offset: compileInt(o["offset"])}
-	switch o.str("type") {
-	case "minecraft:poplar_foliage_placer":
-		return poplarFoliage{f.radius, f.offset, compileInt(o["height"]), float32(o.num("side_hole_chance"))}
-	case "minecraft:blob_foliage_placer":
-		f.height, f.skip = constHeight(o.integer("height")), blobSkip
+	// vanilla: FoliagePlacer.foliagePlacerParts
+	f := &foliageKind{radius: compileIntIn(o["radius"], 0, 16), offset: compileIntIn(o["offset"], 0, 16)}
+	switch jtype(o) {
+	case "poplar_foliage_placer":
+		return poplarFoliage{f.radius, f.offset, compileIntIn(o["height"], 5, 16), o.floatIn("side_hole_chance", 0, 1)}
+	case "blob_foliage_placer":
+		f.height, f.skip = constHeight(o.intIn("height", 0, 16)), blobSkip
 		f.create = func(f *foliageKind, t *treeBuild, a foliageAttach, fh, lr, off int32) {
 			for yo := off; yo >= off-fh; yo-- {
 				f.placeLeavesRow(t, a.pos, max(lr+a.radiusOffset-1-yo/2, 0), yo, a.doubleTrunk)
 			}
 		}
-	case "minecraft:bush_foliage_placer":
-		f.height = constHeight(o.integer("height"))
+	case "bush_foliage_placer":
+		f.height = constHeight(o.intIn("height", 0, 16))
 		f.skip = func(rng *levelgen.WorldgenRandom, dx, _, dz, cr int32, _ bool) bool {
 			return dx == cr && dz == cr && rng.NextIntN(2) == 0
 		}
@@ -171,8 +172,8 @@ func parseFoliage(o jobj) foliagePlacer {
 				f.placeLeavesRow(t, a.pos, lr+a.radiusOffset-1-yo, yo, a.doubleTrunk)
 			}
 		}
-	case "minecraft:fancy_foliage_placer":
-		f.height = constHeight(o.integer("height"))
+	case "fancy_foliage_placer":
+		f.height = constHeight(o.intIn("height", 0, 16))
 		f.skip = func(_ *levelgen.WorldgenRandom, dx, _, dz, cr int32, _ bool) bool {
 			sq := func(v float32) float32 { return v * v }
 			return sq(float32(dx)+0.5)+sq(float32(dz)+0.5) > float32(cr*cr)
@@ -186,7 +187,7 @@ func parseFoliage(o jobj) foliagePlacer {
 				f.placeLeavesRow(t, a.pos, cr, yo, a.doubleTrunk)
 			}
 		}
-	case "minecraft:acacia_foliage_placer":
+	case "acacia_foliage_placer":
 		f.height = constHeight(0)
 		f.skip = func(_ *levelgen.WorldgenRandom, dx, y, dz, cr int32, _ bool) bool {
 			if y == 0 {
@@ -200,11 +201,11 @@ func parseFoliage(o jobj) foliagePlacer {
 			f.placeLeavesRow(t, p, lr-1, -fh, a.doubleTrunk)
 			f.placeLeavesRow(t, p, lr+a.radiusOffset-1, 0, a.doubleTrunk)
 		}
-	case "minecraft:cherry_foliage_placer":
-		height := compileInt(o["height"])
+	case "cherry_foliage_placer":
+		height := compileIntIn(o["height"], 4, 16)
 		f.height = func(rng *levelgen.WorldgenRandom, _ int32) int32 { return height(rng) }
-		wide, corner := float32(o.num("wide_bottom_layer_hole_chance")), float32(o.num("corner_hole_chance"))
-		f.hanging, f.hangingExt = float32(o.num("hanging_leaves_chance")), float32(o.num("hanging_leaves_extension_chance"))
+		wide, corner := o.floatIn("wide_bottom_layer_hole_chance", 0, 1), o.floatIn("corner_hole_chance", 0, 1)
+		f.hanging, f.hangingExt = o.floatIn("hanging_leaves_chance", 0, 1), o.floatIn("hanging_leaves_extension_chance", 0, 1)
 		f.skip = func(rng *levelgen.WorldgenRandom, dx, y, dz, cr int32, _ bool) bool {
 			if y == -1 && (dx == cr || dz == cr) && rng.NextFloat() < wide {
 				return true
@@ -226,7 +227,7 @@ func parseFoliage(o jobj) foliagePlacer {
 			f.placeLeavesRowWithHangingLeavesBelow(t, p, cr, -1, a.doubleTrunk)
 			f.placeLeavesRowWithHangingLeavesBelow(t, p, cr-1, -2, a.doubleTrunk)
 		}
-	case "minecraft:dark_oak_foliage_placer":
+	case "dark_oak_foliage_placer":
 		f.height = constHeight(4)
 		f.skip = func(_ *levelgen.WorldgenRandom, dx, y, dz, cr int32, double bool) bool {
 			if y == -1 && !double {
@@ -257,8 +258,8 @@ func parseFoliage(o jobj) foliagePlacer {
 			f.placeLeavesRow(t, p, lr+2, -1, false)
 			f.placeLeavesRow(t, p, lr+1, 0, false)
 		}
-	case "minecraft:jungle_foliage_placer":
-		f.height, f.skip = constHeight(o.integer("height")), bigCircleSkip
+	case "jungle_foliage_placer":
+		f.height, f.skip = constHeight(o.intIn("height", 0, 16)), bigCircleSkip
 		f.create = func(f *foliageKind, t *treeBuild, a foliageAttach, fh, lr, off int32) {
 			leafHeight := fh
 			if !a.doubleTrunk {
@@ -268,8 +269,8 @@ func parseFoliage(o jobj) foliagePlacer {
 				f.placeLeavesRow(t, a.pos, lr+a.radiusOffset+1-yo, yo, a.doubleTrunk)
 			}
 		}
-	case "minecraft:mega_pine_foliage_placer":
-		crown := compileInt(o["crown_height"])
+	case "mega_pine_foliage_placer":
+		crown := compileIntIn(o["crown_height"], 0, 24)
 		f.height = func(rng *levelgen.WorldgenRandom, _ int32) int32 { return crown(rng) }
 		f.skip = bigCircleSkip
 		f.create = func(f *foliageKind, t *treeBuild, a foliageAttach, fh, lr, off int32) {
@@ -285,8 +286,8 @@ func parseFoliage(o jobj) foliagePlacer {
 				prev = smooth
 			}
 		}
-	case "minecraft:pine_foliage_placer":
-		height := compileInt(o["height"])
+	case "pine_foliage_placer":
+		height := compileIntIn(o["height"], 0, 24)
 		f.height = func(rng *levelgen.WorldgenRandom, _ int32) int32 { return height(rng) }
 		f.extraRadius = func(rng *levelgen.WorldgenRandom, trunkHeight int32) int32 {
 			return rng.NextIntN(max(trunkHeight+1, 1))
@@ -303,8 +304,8 @@ func parseFoliage(o jobj) foliagePlacer {
 				}
 			}
 		}
-	case "minecraft:spruce_foliage_placer":
-		trunkH := compileInt(o["trunk_height"])
+	case "spruce_foliage_placer":
+		trunkH := compileIntIn(o["trunk_height"], 0, 24)
 		f.height = func(rng *levelgen.WorldgenRandom, treeHeight int32) int32 { return max(4, treeHeight-trunkH(rng)) }
 		f.skip = cornerSkip
 		f.create = func(f *foliageKind, t *treeBuild, a foliageAttach, fh, lr, off int32) {
@@ -321,10 +322,10 @@ func parseFoliage(o jobj) foliagePlacer {
 				}
 			}
 		}
-	case "minecraft:random_spread_foliage_placer":
-		height := compileInt(o["foliage_height"])
+	case "random_spread_foliage_placer":
+		height := compileIntIn(o["foliage_height"], 1, 512)
 		f.height = func(rng *levelgen.WorldgenRandom, _ int32) int32 { return height(rng) }
-		attempts := o.integer("leaf_placement_attempts")
+		attempts := o.intIn("leaf_placement_attempts", 0, 256)
 		f.skip = func(*levelgen.WorldgenRandom, int32, int32, int32, int32, bool) bool { return false }
 		f.create = func(f *foliageKind, t *treeBuild, a foliageAttach, fh, lr, off int32) {
 			rng := t.rng
