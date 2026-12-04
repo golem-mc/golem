@@ -60,13 +60,10 @@ func TestCommandPlacementShapes(t *testing.T) {
 					if command == "fill" {
 						cmd = fmt.Sprintf("fill %d %d %d %d %d %d %s", x, y, z, x, y, z, tc.requested)
 					}
-					c.ChatCommand(cmd)
-					ticks := 2
-					if command == "fill" {
-						ticks = 100
-					}
+					srv.RunRconLine(cmd)
+					srv.WaitRelights()
 					var sent uint16
-					if !c.ReadTicks(srv, ticks, func(id int32, data []byte) bool {
+					if !c.ReadTicks(srv, 2, func(id int32, data []byte) bool {
 						for _, ch := range servertest.BlockChangesIn(t, id, data) {
 							if ch.X == x && ch.Y == y && ch.Z == z {
 								sent = ch.State
