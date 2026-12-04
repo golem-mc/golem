@@ -715,30 +715,25 @@ func (s Support) OnPos(w BlockAt, x, y, z float64) (int32, int32, int32, uint16)
 }
 
 func (s Support) StateBelow(w BlockAt, x, y, z, offset float64) uint16 {
-	cy := int32(math.Floor(y - offset))
+	cy := int32(math.Floor(y - float64(float32(offset))))
 	if !s.Found {
 		return w.BlockAt(int32(math.Floor(x)), cy, int32(math.Floor(z)))
+	}
+	if s.Y == cy {
+		return s.State
 	}
 	b := registry.BlockOf(s.State)
 	if offset <= 0.5 && b.InTag(registry.TagIDFences) || b.InTag(registry.TagIDWalls) || fenceGateBlocks[b] {
 		return s.State
 	}
-	if s.Y != cy {
-		return w.BlockAt(s.X, cy, s.Z)
-	}
-	return s.State
+	return w.BlockAt(s.X, cy, s.Z)
 }
 
 func ItemMovementBlockBelow(w BlockAt, x, y, z, halfWidth, dx, dz float64, onGround bool) uint16 {
-	by := int32(math.Floor(y - float64(float32(0.999999))))
 	if onGround {
-		sup := SupportMoved(w, x, y, z, halfWidth, dx, dz, false)
-		if sup.Y == by || sup.Found && (registry.BlockOf(sup.State).InTag(registry.TagIDWalls) || fenceGateBlocks[registry.BlockOf(sup.State)]) {
-			return sup.State
-		}
-		return w.BlockAt(sup.X, by, sup.Z)
+		return SupportMoved(w, x, y, z, halfWidth, dx, dz, false).StateBelow(w, x, y, z, 0.999999)
 	}
-	return w.BlockAt(int32(math.Floor(x)), by, int32(math.Floor(z)))
+	return w.BlockAt(int32(math.Floor(x)), int32(math.Floor(y-float64(float32(0.999999)))), int32(math.Floor(z)))
 }
 
 // FrostSlowAir reports whether the block the frost slow reads under a body

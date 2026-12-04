@@ -99,7 +99,7 @@ func TestAnOrbClearingADirtPathEdgeKeepsTheFrictionOfTheBlockBelowIt(t *testing.
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Slider")
 	servertest.HoldTicks(t, srv)
 
-	const edgeZ, stayZ = 24, 26
+	const edgeZ, stayZ, slimeZ = 24, 26, 28
 	for x := int32(0); x <= 3; x++ {
 		srv.SetBlock(x, 62, stayZ, servertest.BlockState(t, "minecraft:blue_ice"))
 		srv.SetBlock(x, 63, stayZ, servertest.BlockState(t, "minecraft:dirt_path"))
@@ -115,20 +115,28 @@ func TestAnOrbClearingADirtPathEdgeKeepsTheFrictionOfTheBlockBelowIt(t *testing.
 		srv.SetBlock(x, 64, edgeZ, 0)
 	}
 
+	for x := int32(0); x <= 3; x++ {
+		srv.SetBlock(x, 63, slimeZ, 0)
+		srv.SetBlock(x, 64, slimeZ, 0)
+	}
+	srv.SetBlock(0, 63, slimeZ, servertest.BlockState(t, "minecraft:slime_block"))
+
 	edge := srv.SpawnOrbMotion(0.8, 63.9375, edgeZ+0.5, 1, 0.5, 0, 0)
 	stay := srv.SpawnOrbMotion(0.8, 63.9375, stayZ+0.5, 1, 0.5, 0, 0)
-	if edge == 0 || stay == 0 {
+	slime := srv.SpawnOrbMotion(0.8, 64, slimeZ+0.5, 1, 0.5, 0, 0)
+	if edge == 0 || stay == 0 || slime == 0 {
 		t.Fatal("an orb did not spawn")
 	}
 	servertest.RunTicks(t, srv, 1)
-	edgeX, stayX := orbSlide(t, srv, edge), orbSlide(t, srv, stay)
+	edgeX, stayX, slimeX := orbSlide(t, srv, edge), orbSlide(t, srv, stay), orbSlide(t, srv, slime)
 	servertest.RunTicks(t, srv, 1)
-	for name, step := range map[string]float64{
-		"clearing the edge": orbSlide(t, srv, edge) - edgeX,
-		"on the path":       orbSlide(t, srv, stay) - stayX,
+	for name, tc := range map[string]struct{ step, want float64 }{
+		"clearing the edge": {orbSlide(t, srv, edge) - edgeX, 0.48461},
+		"on the path":       {orbSlide(t, srv, stay) - stayX, 0.48461},
+		"off slime":         {orbSlide(t, srv, slime) - slimeX, 0.1568},
 	} {
-		if step < 0.46 || step > 0.5 {
-			t.Errorf("the orb %s moved %v on the second tick, want blue ice's drag (about 0.48)", name, step)
+		if math.Abs(tc.step-tc.want) > 0.002 {
+			t.Errorf("the orb %s moved %v on the second tick, want %v", name, tc.step, tc.want)
 		}
 	}
 }
