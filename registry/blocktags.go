@@ -27,7 +27,7 @@ func CurrentBlockTags() *BlockTagLookup { return &tagsNow.Load().blockTable }
 
 // InTag reports whether the block is in the tag, vanilla's BlockState.is(TagKey).
 func (b Block) InTag(t BlockTagID) bool {
-	return CurrentBlockTags().InTag(b, t)
+	return b < BlockCount && CurrentBlockTags().contains(int(b), t)
 }
 
 // NameInTag is InTag for a registry name; a name that is no block is in no tag.

@@ -62,9 +62,12 @@ func (t *tagTable[ID, Member]) hasTag(name string) bool {
 }
 
 func (t *tagTable[ID, Member]) InTag(member Member, tag ID) bool {
+	return uint(member) < uint(t.count) && t.contains(int(member), tag)
+}
+
+func (t *tagTable[ID, Member]) contains(member int, tag ID) bool {
 	word := int(tag) / 64
-	return tag != unknownTag && uint(member) < uint(t.count) && word < t.words &&
-		t.bits[int(member)*t.words+word]&(1<<(tag%64)) != 0
+	return tag != unknownTag && word < t.words && t.bits[member*t.words+word]&(1<<(tag%64)) != 0
 }
 
 func builtinTagNames(registry string) []string {
