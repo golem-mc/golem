@@ -438,7 +438,6 @@ func applyThrownRest(it *thrownEntity, compound nbt.Compound) {
 		}
 	}
 	t.NoGravity = nbt.BoolField(compound, "NoGravity")
-	t.Silent = nbt.BoolField(compound, "Silent")
 	t.TicksFrozen = ticksFrozenOfTag(compound)
 	it.invulnerable = nbt.BoolField(compound, "Invulnerable")
 	t.FireTicks = fireOfTag(compound)
@@ -446,7 +445,8 @@ func applyThrownRest(it *thrownEntity, compound nbt.Compound) {
 	it.targetUUID = readBulletFields(t, compound)
 	it.tags.Reset(tagsOfTag(compound))
 	it.custom = customNameOfTag(compound)
-	it.look = entityLookOf(compound).dataOnly()
+	it.look = entityLookOf(compound)
+	t.Silent, it.look.silent = it.look.silent, false
 }
 
 // putFireballFields writes the flags after Fireball's Item in subclass order.
@@ -533,8 +533,9 @@ func fireworkTagAs(ent *fireworkEntity, id string) *nbt.OrderedCompound {
 	tag := orderedEntityBaseTag(id,
 		f.X, f.Y, f.Z, f.VX, f.VY, f.VZ,
 		f.Yaw, f.Pitch, ent.uuid, false, ent.portal.Cooldown, f.FireTicks, 0)
-	putEntityOptions(tag, ent.custom, false, false, entityLook{}, ent.tags)
+	putEntityOptions(tag, ent.custom, ent.look.silent, ent.look.noGravity, ent.look, ent.tags)
 	putTicksFrozen(tag, f.TicksFrozen)
+	tag.Set("Invulnerable", boolTag(ent.look.invulnerable))
 	putProjectileFields(tag, ent.ownerUUID, f.LeftOwner(), ent.shot)
 	tag.Set("Life", nbt.Int(f.Life))
 	tag.Set("LifeTime", nbt.Int(f.Lifetime))
@@ -574,7 +575,7 @@ func knotTagAs(ent *knotEntity, id string) *nbt.OrderedCompound {
 	tag := orderedEntityBaseTag(id,
 		x, y, z, 0, 0, 0,
 		0, 0, ent.uuid, false, 0, restingFire, 0)
-	putEntityOptions(tag, ent.custom, ent.silent, ent.noGravity, entityLook{}, ent.tags)
+	putEntityOptions(tag, ent.custom, ent.look.silent, ent.look.noGravity, ent.look, ent.tags)
 	tag.Set("Invulnerable", boolTag(ent.invulnerable))
 	return tag
 }

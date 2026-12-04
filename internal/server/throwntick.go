@@ -484,8 +484,9 @@ func (fx *thrownEffects) watchThrown(it *thrownEntity, watchers []thrownWatcher,
 	gate := t.TickCount%t.Kind.UpdateInterval() == 0
 	// The on-fire bit goes out the tick it turns, off the movement schedule.
 	// vanilla: ServerEntity.sendChanges, SynchedEntityData.packDirty
-	fireTurned := t.FireFlag != it.toldFire
-	it.toldFire = t.FireFlag
+	fire := t.FireFlag || it.look.visualFire
+	fireTurned := fire != it.toldFire
+	it.toldFire = fire
 	told := !t.Dead && (it.firstPass || gate || fireTurned)
 	if gate {
 		it.teleported = false // the gate's own Teleport Entity tells it
