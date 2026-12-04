@@ -744,37 +744,22 @@ func (t *mobDimTick) crossPortals(fx *mobEffects) {
 			}
 			t.sulfurPortalCooling[m] = true
 		}
-		state := w.BlockAt(rules.BlockOf(m.X), rules.BlockOf(m.Y), rules.BlockOf(m.Z))
-		if m.Vehicle != nil && !m.Discarded() {
-			// A mob's rider is not a body that can use a portal; it crosses
-			// with its mount. vanilla: Entity.canUsePortal
-			ent.portal.StepRider(state, portalCooldownTicks)
-			if ent.portal.Cooldown > 0 || ent.portal.Inside > 0 {
-				atRest = false
-			}
-			portalHerd = append(portalHerd, m)
-			continue
+		var state uint16
+		if m.Vehicle == nil && !m.RidesVehicle && !m.Discarded() {
+			state = w.BlockAt(rules.BlockOf(m.X), rules.BlockOf(m.Y), rules.BlockOf(m.Z))
+			t.s.notePortalTouch(nil, ent.uuid, w, m.X, m.Y, m.Z, state)
 		}
-		if m.RidesVehicle || m.Discarded() {
-			// A boat's rider is no body to use a portal, its boat carrying
-			// it; nor is one already gone. Air (state 0) only runs the
-			// cooldown and decay. vanilla: Entity.canUsePortal
-			state = 0
-		}
-		t.s.notePortalTouch(nil, ent.uuid, w, m.X, m.Y, m.Z, state)
 		kind, due := ent.portal.Step(state, rules.PortalTransitionTime, portalCooldownTicks)
 		if ent.portal.Cooldown > 0 || ent.portal.Inside > 0 || state == rules.EndGatewayState {
 			atRest = false
 		}
 		if !due {
-			if !m.RidesVehicle && !m.Dead {
-				if state == rules.EndGatewayState {
-					srv := t.s
-					gatewayTouchAt(&fx.gateways, w, m.X, m.Y, m.Z, gatewayTouch{
-						mu: &srv.mobsMu, portal: &ent.portal, cooldown: portalCooldownTicks,
-						move: func(to player.Position) { srv.gatewayMoveMob(ent, to) },
-					})
-				}
+			if state == rules.EndGatewayState && !m.Dead {
+				srv := t.s
+				gatewayTouchAt(&fx.gateways, w, m.X, m.Y, m.Z, gatewayTouch{
+					mu: &srv.mobsMu, portal: &ent.portal, cooldown: portalCooldownTicks,
+					move: func(to player.Position) { srv.gatewayMoveMob(ent, to) },
+				})
 			}
 			portalHerd = append(portalHerd, m)
 			continue
