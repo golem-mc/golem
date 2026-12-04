@@ -732,9 +732,6 @@ func babyDropsLoot(t MobType) bool {
 // zombie horse, a plain AbstractHorse.
 func Enemy(t MobType) bool { return kindOf(t).enemy(t) }
 
-// FallKindOf is the pair of fall sounds a mob of the kind plays: the hostile
-// pair belongs to Monster, which the other Enemy kinds do not extend.
-// vanilla: Monster.getFallSounds, LivingEntity.getFallSounds
 func FallKindOf(t MobType) rules.FallKind {
 	switch t {
 	case TypeSlime, TypeMagmaCube, TypeGhast, TypePhantom, TypeShulker, TypeEnderDragon, TypeHoglin:

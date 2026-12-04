@@ -326,7 +326,6 @@ func (m *Mob) resolveLanding(w World, events []MobEvent, wasOnGround bool) []Mob
 		if landed > 0 {
 			ox, _, oz, ground = rules.OnPosCellFall(w, m.X, m.Y, m.Z, m.BbWidth()/2, landed)
 		}
-		// vanilla: HoneyBlock.fallOn, before the fall's blow
 		if landed > 0 && rules.IsHoneyBlock(ground) {
 			events = append(events,
 				MobEvent{Mob: m, Kind: MobSounded, SoundID: honeySlideSound, Volume: 1, Pitch: 1},
@@ -349,11 +348,9 @@ func (m *Mob) resolveLanding(w World, events []MobEvent, wasOnGround bool) []Mob
 				}
 			} else {
 				d, hurt, soft := m.fallBlow(landed, block)
-				// vanilla: Creeper.causeFallDamage
 				if m.Type == TypeCreeper && landed > 0 {
 					m.swell = min(m.swell+int(landed*1.5), m.MaxSwell-5)
 				}
-				// A horse's land sound plays for any fall over a block.
 				if hurt || (IsEquine(m.Type) && landed > 1) {
 					events = append(events, MobEvent{
 						Mob: m, Kind: MobLanded, Softened: soft,

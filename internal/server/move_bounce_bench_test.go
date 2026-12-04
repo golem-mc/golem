@@ -11,7 +11,8 @@ import (
 )
 
 // BenchmarkOwnMovement measures an accepted own step through move and
-// trackMovement: walking on the ground, and a bounce landing cycle on slime.
+// trackMovement: walking on the ground, a bounce landing cycle on slime, and
+// six-block falls landing on stone and in powder snow.
 func BenchmarkOwnMovement(b *testing.B) {
 	benchmarkOwnMovement(b, false)
 }
@@ -33,6 +34,8 @@ func benchmarkOwnMovement(b *testing.B, buffed bool) {
 			{X: 0.5, Y: 65.091, Z: 0.5}, {X: 0.5, Y: 65.4, Z: 0.5}}},
 		{"land", "minecraft:stone", []player.Position{
 			{X: 0.5, Y: 70, Z: 0.5}, {X: 0.5, Y: 67, Z: 0.5}, {X: 0.5, Y: 64, Z: 0.5, OnGround: true}}},
+		{"powder", "minecraft:powder_snow", []player.Position{
+			{X: 0.5, Y: 70, Z: 0.5}, {X: 0.5, Y: 67, Z: 0.5}, {X: 0.5, Y: 63 + float64(float32(0.9)), Z: 0.5, OnGround: true}}},
 	}
 	for _, tc := range cases {
 		b.Run(tc.name, func(b *testing.B) {

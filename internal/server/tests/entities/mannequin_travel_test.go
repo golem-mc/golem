@@ -41,22 +41,32 @@ func TestAMannequinLandingInPowderSnowIsHeardAndUnhurt(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "PowderFall")
 	srv.RunRconLine("setblock 3 64 3 powder_snow")
-	c.ChatCommand("summon mannequin 3.5 70 3.5")
-	id := awaitMannequin(t, c, srv).id
-	var damaged, fallSound bool
-	c.ReadTicks(srv, 40, func(packet int32, data []byte) bool {
-		if packet == protocol.IDPlayDamageEvent && protocol.NewReader(data).ReadVarInt() == id {
-			damaged = true
+	for _, silent := range []bool{true, false} {
+		summon := "summon mannequin 3.5 70 3.5"
+		if silent {
+			summon += " {Silent:1b}"
 		}
-		if packet == protocol.IDPlaySoundEffect {
-			sound, _, _, _, _, _, _ := servertest.ReadAmbient(t, data)
-			fallSound = fallSound || sound == "minecraft:entity.generic.small_fall"
+		c.ChatCommand(summon)
+		id := awaitMannequin(t, c, srv).id
+		var damaged, fallSound bool
+		c.ReadTicks(srv, 40, func(packet int32, data []byte) bool {
+			if packet == protocol.IDPlayDamageEvent && protocol.NewReader(data).ReadVarInt() == id {
+				damaged = true
+			}
+			if packet == protocol.IDPlaySoundEffect {
+				sound, _, _, _, _, _, _ := servertest.ReadAmbient(t, data)
+				fallSound = fallSound || sound == "minecraft:entity.generic.small_fall"
+			}
+			return fallSound
+		})
+		tag := mannequinTravelData(t, c, srv)
+		health, _ := nbt.FloatField(tag, "Health")
+		onGround := nbt.BoolField(tag, "OnGround")
+		if damaged || health != 20 || !onGround || fallSound == silent {
+			t.Errorf("silent %v: health = %v, damage event = %v, on ground = %v, fall sound = %v; want 20, none, landed, heard unless silent",
+				silent, health, damaged, onGround, fallSound)
 		}
-		return fallSound
-	})
-	tag := mannequinTravelData(t, c, srv)
-	if health, _ := nbt.FloatField(tag, "Health"); damaged || health != 20 || !fallSound {
-		t.Errorf("health = %v, damage event = %v, fall sound = %v; want 20, none, heard", health, damaged, fallSound)
+		srv.RunRconLine("kill @e[type=mannequin]")
 	}
 }
 

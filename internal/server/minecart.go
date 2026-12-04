@@ -465,7 +465,6 @@ func (s *Server) tickMinecarts() {
 			bodyLandings = append(bodyLandings, bodyLanding{w: it.w, x: it.cart.X, y: it.cart.Y, z: it.cart.Z, halfWidth: entity.MinecartHalfWidth, fall: landed})
 		}
 		if landed > 0 && !it.cart.Dead && (len(it.passengers) > 0 || len(it.mobs) > 0) {
-			// vanilla: PowderSnowBlock.fallOn never reaches causeFallDamage
 			if effect := rules.FallOn(rules.OnPosFall(it.w, it.cart.X, it.cart.Y, it.cart.Z, 0.49, landed)); !effect.Powder {
 				falls = append(falls, cartFall{
 					w: it.w, landed: landed, effect: effect,

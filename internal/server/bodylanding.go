@@ -16,11 +16,9 @@ type bodyLanding struct {
 	halfWidth float64
 	// dampens is set for an item whose stack dampens vibrations.
 	dampens bool
-	// stand is an armor stand, whose landing is heard; fall is the fall that
-	// ended, which also decides whether powder snow holds a stand or cart.
-	stand  bool
-	silent bool
-	fall   float64
+	stand   bool
+	silent  bool
+	fall    float64
 }
 
 // standSafeFall is an armor stand's safe fall distance.

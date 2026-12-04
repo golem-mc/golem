@@ -267,52 +267,72 @@ func TestSneakClickingATameHorseDoesNotMountIt(t *testing.T) {
 
 // TestRiddenHorseLandingUsesTheHorseNumbersAndHurtsTheRider: a 9-block
 // fall costs the horse floor((9-6)*0.5) and the rider the generic 6, with
-// the horse's land sound and no generic fall sound.
+// the horse's land sound and no generic fall sound. In powder snow neither
+// is hurt and the horse plays only the generic big fall.
 func TestRiddenHorseLandingUsesTheHorseNumbersAndHurtsTheRider(t *testing.T) {
 	t.Parallel()
-	rider, horse, _ := horseSummon(t, "{Tame:1b,equipment:{saddle:{id:\"minecraft:saddle\",count:1}}}")
-	rider.ChatCommand("gamemode survival")
-	rider.UseOn(horse.entityID)
-	rider.Settle()
-	report := func(y float64, onGround bool) {
-		rider.Send(protocol.IDPlayMoveVehicleIn, func(b *protocol.Buffer) {
-			b.PutF64(5.5)
-			b.PutF64(y)
-			b.PutF64(5.5)
-			b.PutF32(0)
-			b.PutF32(0)
-			b.PutBool(onGround)
+	for _, tc := range []struct {
+		name        string
+		powder      bool
+		top         float64
+		horseHurt   bool
+		landSound   bool
+		fallSound   bool
+		riderHealth float32
+	}{
+		{"stone", false, 64, true, true, false, 14},
+		{"powder snow", true, 63 + float64(float32(0.9)), false, false, true, 20},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			rider, horse, srv := horseSummon(t, "{Tame:1b,equipment:{saddle:{id:\"minecraft:saddle\",count:1}}}")
+			if tc.powder {
+				srv.RunRconLine("fill 4 63 4 6 63 6 minecraft:powder_snow")
+			}
+			rider.ChatCommand("gamemode survival")
+			rider.UseOn(horse.entityID)
+			rider.Settle()
+			report := func(y float64, onGround bool) {
+				rider.Send(protocol.IDPlayMoveVehicleIn, func(b *protocol.Buffer) {
+					b.PutF64(5.5)
+					b.PutF64(y)
+					b.PutF64(5.5)
+					b.PutF32(0)
+					b.PutF32(0)
+					b.PutBool(onGround)
+				})
+			}
+			report(tc.top+9, false)
+			report(tc.top, true)
+			var horseHurt, landSound, fallSound bool
+			health := float32(20)
+			rider.SettleAndCollect(func(id int32, data []byte) {
+				switch id {
+				case protocol.IDPlayDamageEvent:
+					if protocol.NewReader(data).ReadVarInt() == horse.entityID {
+						horseHurt = true
+					}
+				case protocol.IDPlaySoundEffect:
+					switch servertest.SoundOf(data) {
+					case "minecraft:entity.horse.land":
+						landSound = true
+					case "minecraft:entity.generic.big_fall":
+						fallSound = true
+					case "minecraft:entity.generic.small_fall":
+						t.Error("the horse played the small fall sound")
+					}
+				case protocol.IDPlaySetHealth:
+					health = protocol.NewReader(data).ReadF32()
+				}
+			})
+			if horseHurt != tc.horseHurt || landSound != tc.landSound || fallSound != tc.fallSound {
+				t.Errorf("horse hurt %v, land sound %v, generic big fall %v; want %v, %v, %v",
+					horseHurt, landSound, fallSound, tc.horseHurt, tc.landSound, tc.fallSound)
+			}
+			if health != tc.riderHealth {
+				t.Errorf("rider health %v, want %v after the 9-block fall", health, tc.riderHealth)
+			}
 		})
-	}
-	report(73, false)
-	report(64, true)
-	var horseHurt, landSound, fallSound bool
-	health := float32(20)
-	rider.SettleAndCollect(func(id int32, data []byte) {
-		switch id {
-		case protocol.IDPlayDamageEvent:
-			if protocol.NewReader(data).ReadVarInt() == horse.entityID {
-				horseHurt = true
-			}
-		case protocol.IDPlaySoundEffect:
-			switch servertest.SoundOf(data) {
-			case "minecraft:entity.horse.land":
-				landSound = true
-			case "minecraft:entity.generic.small_fall", "minecraft:entity.generic.big_fall":
-				fallSound = true
-			}
-		case protocol.IDPlaySetHealth:
-			health = protocol.NewReader(data).ReadF32()
-		}
-	})
-	if !horseHurt || !landSound {
-		t.Errorf("horse hurt %v, land sound %v, want both", horseHurt, landSound)
-	}
-	if fallSound {
-		t.Error("the horse played the generic fall sound")
-	}
-	if health != 14 {
-		t.Errorf("rider health %v, want 14 after the 9-block fall", health)
 	}
 }
 

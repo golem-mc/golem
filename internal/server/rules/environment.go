@@ -564,8 +564,6 @@ func OnPos(w BlockAt, x, y, z, halfWidth float64) uint16 {
 	return OnPosFall(w, x, y, z, halfWidth, 0)
 }
 
-// OnPosFall is OnPos for a body that fell the given distance, which decides
-// whether powder snow holds it.
 func OnPosFall(w BlockAt, x, y, z, halfWidth, fall float64) uint16 {
 	_, _, _, state := onPosCell(w, x, y, z, halfWidth, fall)
 	return state
@@ -577,7 +575,6 @@ func OnPosCell(w BlockAt, x, y, z, halfWidth float64) (int32, int32, int32, uint
 	return onPosCell(w, x, y, z, halfWidth, 0)
 }
 
-// OnPosCellFall is OnPosCell for a body that fell the given distance.
 func OnPosCellFall(w BlockAt, x, y, z, halfWidth, fall float64) (int32, int32, int32, uint16) {
 	return onPosCell(w, x, y, z, halfWidth, fall)
 }
@@ -643,7 +640,6 @@ func StandingBlock(w BlockAt, x, y, z, halfWidth float64) (bx, by, bz int32) {
 	return bx, by, bz
 }
 
-// StandingBlockFall is StandingBlock for a body that fell the given distance.
 func StandingBlockFall(w BlockAt, x, y, z, halfWidth, fall float64) (bx, by, bz int32) {
 	bx, by, bz, _, _ = supportCell(w, x, y, z, halfWidth, fall)
 	return bx, by, bz
@@ -705,14 +701,11 @@ func supportCell(w BlockAt, x, y, z, halfWidth, fall float64) (bx, by, bz int32,
 
 const supportSlab = 1e-6
 
-var powderFallTop = float64(float32(0.9))
-
-// supportCollides is world.StateCollides, with powder snow holding a body
-// that fell past 2.5 blocks on its 0.9-high shape.
-// vanilla: PowderSnowBlock.getCollisionShape
 func supportCollides(state uint16, x, y, z int32, minX, minY, minZ, maxX, maxY, maxZ, fall float64) bool {
-	if fall > 2.5 && registry.BlockOf(state) == registry.BlockPowderSnow {
-		return float64(y)+powderFallTop > minY
+	if registry.BlockOf(state) == registry.BlockPowderSnow {
+		if boxes := world.PowderSnowFalling(fall); boxes != nil {
+			return world.BoxesCross(boxes, float64(x), float64(y), float64(z), minX, minY, minZ, maxX, maxY, maxZ)
+		}
 	}
 	return world.StateCollides(state, x, y, z, minX, minY, minZ, maxX, maxY, maxZ)
 }
@@ -749,13 +742,6 @@ func searchSupport(w BlockAt, x, y, z, boxX, boxZ, halfWidth, fall float64, skip
 	return bx, by, bz, state, found
 }
 
-// OnPosCellMoved is OnPosCell for a body on the ground that has just moved
-// by (dx, dz). When nothing supports it where it is and the previous check
-// did not already come up empty (noBlocks), the support is searched again
-// with the feet box moved back by the movement, so a box that has just
-// cleared an edge still rests on that block. unsupported is the new noBlocks:
-// whether no support was found at all.
-// vanilla: Entity.checkSupportingBlock
 func OnPosCellMoved(w BlockAt, x, y, z, halfWidth, dx, dz, fall float64, noBlocks bool) (sx, sy, sz int32, state uint16, unsupported bool) {
 	sup, supState := supportMoved(w, x, y, z, halfWidth, dx, dz, fall, noBlocks)
 	sx, sy, sz, state = onPosFrom(w, x, y, z, sup.X, sup.Y, sup.Z, supState, sup.Found)

@@ -56,7 +56,7 @@ func TestALooseBodyLandingActivatesASculkSensor(t *testing.T) {
 }
 
 // TestAnArmorStandLandingMakesItsFallSound: a stand dropped six blocks says
-// entity.armor_stand.fall, while a 3.5-block drop (below floor threshold), a
+// entity.armor_stand.fall, onto stone or into powder snow, while a 3.5-block drop (below floor threshold), a
 // landing on a hay bale (damageModifier 0.2), and a Silent stand stay quiet.
 // vanilla: LivingEntity.causeFallDamage, LivingEntity.calculateFallDamage,
 // ArmorStand.getFallSounds
@@ -92,6 +92,16 @@ func TestAnArmorStandLandingMakesItsFallSound(t *testing.T) {
 					t.Fatal("spawn came to nothing")
 				}
 			},
+		},
+		{
+			name: "powder_snow",
+			setup: func(t *testing.T, srv *server.Server) {
+				srv.SetBlock(0, 63, 2, servertest.MustState(t, "minecraft:powder_snow", nil))
+				if srv.SpawnArmorStand(0.5, 70, 2.5) == 0 {
+					t.Fatal("spawn came to nothing")
+				}
+			},
+			wantSound: true,
 		},
 		{
 			name: "silent",
