@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -20,7 +21,7 @@ func TestEntitySizesGolden(t *testing.T) {
 		if k == nil {
 			continue
 		}
-		name, _ := MobName(id)
+		name := protocol.Text{Translate: "entity.minecraft." + strings.TrimPrefix(id.Name(), "minecraft:")}.Plain()
 		m := NewMob(id, 1, 0.5, 64, 0.5, 1)
 		aw, ah, ae := m.BbWidth(), m.BbHeight(), m.EyeHeight()
 		m.SetBaby(true)
@@ -28,40 +29,45 @@ func TestEntitySizesGolden(t *testing.T) {
 		x, z := clampedStand(id, 0, 15, ChunkPos{})
 		fmt.Fprintf(&b, "%s %q adult %s %s %s baby %s %s %s edge %s %s fire=%t track=%d/%d\n",
 			registry.EntityType(id).Name(), name, f(aw), f(ah), f(ae), f(bw), f(bh), f(be), f(x), f(z),
-			k.fireImmune, MobTrackingRange(id), MobUpdateInterval(id))
+			k.fireImmune, id.Size().TrackingRange, id.Size().UpdateInterval)
 	}
 	for _, c := range []struct {
-		id            registry.EntityType
-		rng, interval int
+		id         registry.EntityType
+		noInterval bool
 	}{
-		{registry.EntityTypeTnt, TNTTrackingRange, TNTUpdateInterval},
-		{registry.EntityTypeFireworkRocket, FireworkTrackingRange, FireworkUpdateInterval},
-		{registry.EntityTypePlayer, PlayerTrackingRange, PlayerUpdateInterval},
-		{registry.EntityTypeFallingBlock, FallingBlockTrackingRange, FallingBlockUpdateInterval},
-		{registry.EntityTypeFallingBlock, FallingTrackingRange, FallingUpdateInterval},
-		{registry.EntityTypeItem, ItemTrackingRange, ItemUpdateInterval},
-		{registry.EntityTypePainting, PaintingTrackingRange, -1},
-		{registry.EntityTypeItemFrame, ItemFrameTrackingRange, -1},
-		{registry.EntityTypeArmorStand, ArmorStandTrackingRange, ArmorStandInterval},
-		{registry.EntityTypeOakBoat, BoatTrackingRange, BoatUpdateInterval},
-		{registry.EntityTypeMinecart, MinecartTrackingRange, MinecartUpdateInterval},
-		{registry.EntityTypeEndCrystal, EndCrystalTrackingRange, -1},
-		{registry.EntityTypeEvokerFangs, FangsTracking, FangsUpdateInterval},
-		{registry.EntityTypeEyeOfEnder, EyeTrackingRange, EyeInterval},
-		{registry.EntityTypeMannequin, MannequinTrackingRange, MannequinInterval},
-		{registry.EntityTypeLightningBolt, LightningTrackingRange, -1},
-		{registry.EntityTypeExperienceOrb, OrbTracking, OrbInterval},
-		{registry.EntityTypeFishingBobber, BobberTracking, BobberInterval},
-		{registry.EntityTypeArrow, ArrowTracking, ArrowInterval},
+		{registry.EntityTypeTnt, false},
+		{registry.EntityTypeFireworkRocket, false},
+		{registry.EntityTypePlayer, false},
+		{registry.EntityTypeFallingBlock, false},
+		{registry.EntityTypeFallingBlock, false},
+		{registry.EntityTypeItem, false},
+		{registry.EntityTypePainting, true},
+		{registry.EntityTypeItemFrame, true},
+		{registry.EntityTypeArmorStand, false},
+		{registry.EntityTypeOakBoat, false},
+		{registry.EntityTypeMinecart, false},
+		{registry.EntityTypeEndCrystal, true},
+		{registry.EntityTypeEvokerFangs, false},
+		{registry.EntityTypeEyeOfEnder, false},
+		{registry.EntityTypeMannequin, false},
+		{registry.EntityTypeLightningBolt, true},
+		{registry.EntityTypeExperienceOrb, false},
+		{registry.EntityTypeFishingBobber, false},
+		{registry.EntityTypeArrow, false},
 	} {
-		fmt.Fprintf(&b, "%s track=%d/%d\n", c.id.Name(), c.rng, c.interval)
+		interval := c.id.Size().UpdateInterval
+		if c.noInterval {
+			interval = -1
+		}
+		fmt.Fprintf(&b, "%s track=%d/%d\n", c.id.Name(), c.id.Size().TrackingRange, interval)
 	}
 	for k := range ThrownLlamaSpit + 1 {
-		fmt.Fprintf(&b, "thrown %d track=%d/%d\n", k, k.TrackingRange(), k.UpdateInterval())
+		fmt.Fprintf(&b, "thrown %d track=%d/%d\n", k, k.Size().TrackingRange, k.Size().UpdateInterval)
 	}
 	for _, name := range []string{FixtureOminousItemSpawner, FixtureCushion, FixtureBlockDisplay, FixtureItemDisplay,
 		FixtureTextDisplay, FixtureInteraction, FixtureMarker} {
-		fmt.Fprintf(&b, "%s track=%d spectatable=%t\n", name, FixtureTrackingRange(name), SpectatableType(name))
+		id, _ := registry.EntityTypeByName(name)
+		fmt.Fprintf(&b, "%s track=%d spectatable=%t\n", name, id.Size().TrackingRange, id.Size().TrackingRange != 0)
 	}
 	got := b.String()
 	if os.Getenv("GOLDEN_UPDATE") != "" {
