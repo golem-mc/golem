@@ -17,7 +17,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// packTemplate is a 3x1x3 slab of gold blocks as a structure file.
 func packTemplate(t *testing.T) []byte {
 	t.Helper()
 	ints := func(v ...int32) nbt.List {
@@ -33,9 +32,25 @@ func packTemplate(t *testing.T) []byte {
 			blocks = append(blocks, nbt.Compound{"pos": ints(x, 0, z), "state": nbt.Int(0)})
 		}
 	}
+	blocks = append(blocks, nbt.Compound{
+		"pos": ints(1, 1, 1), "state": nbt.Int(1),
+		"nbt": nbt.Compound{
+			"id": nbt.String("minecraft:banner"), "CustomName": nbt.String("Slab"),
+			"lock":      nbt.Compound{"items": nbt.String("minecraft:stick")},
+			"LootTable": nbt.String("minecraft:chests/simple_dungeon"), "LootTableSeed": nbt.Long(5),
+			"Items": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
+				nbt.Compound{"Slot": nbt.Byte(0), "id": nbt.String("minecraft:stone"), "count": nbt.Int(3)},
+			}},
+			"components": nbt.Compound{"minecraft:custom_data": nbt.Compound{"marker": nbt.Int(1)}},
+			"plugins":    nbt.Compound{"test": nbt.String("kept")},
+		},
+	})
 	raw, err := nbt.Encode("", nbt.Compound{
-		"size":        ints(3, 1, 3),
-		"palette":     nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{nbt.Compound{"Name": nbt.String("minecraft:gold_block")}}},
+		"size": ints(3, 2, 3),
+		"palette": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
+			nbt.Compound{"Name": nbt.String("minecraft:gold_block")},
+			nbt.Compound{"Name": nbt.String("minecraft:white_banner")},
+		}},
 		"blocks":      nbt.List{Elem: nbt.TypeCompound, Items: blocks},
 		"DataVersion": nbt.Int(4440),
 	})
@@ -136,6 +151,33 @@ func TestPackJigsawStructureGenerates(t *testing.T) {
 	servertest.UntilTicks(t, srv, 300, "the located structure's slab to generate", func() bool {
 		return goldAround(srv, x, z) == 9
 	})
+	servertest.HoldTicks(t, srv)
+	var banner nbt.Compound
+	for dx := int32(-4); dx <= 4 && banner == nil; dx++ {
+		for dz := int32(-4); dz <= 4; dz++ {
+			if tag, ok := srv.BlockEntityTagAt(x+dx, 100, z+dz); ok && tag["id"] == nbt.String("minecraft:banner") {
+				banner = tag
+				break
+			}
+		}
+	}
+	if banner == nil {
+		t.Fatal("generated slab has no banner block entity")
+	}
+	for _, key := range []string{"lock", "LootTable", "LootTableSeed", "Items"} {
+		if got, ok := banner[key]; ok {
+			t.Errorf("generated banner kept unread key %s: %v", key, got)
+		}
+	}
+	for key, want := range (nbt.Compound{
+		"CustomName": nbt.String("Slab"),
+		"components": nbt.Compound{"minecraft:custom_data": nbt.Compound{"marker": nbt.Int(1)}},
+		"plugins":    nbt.Compound{"test": nbt.String("kept")},
+	}) {
+		if got := banner[key]; !nbt.Equal(got, want) {
+			t.Errorf("generated banner %s = %v, want %v", key, got, want)
+		}
+	}
 }
 
 // goldAround counts the gold blocks at y 99 within 4 blocks of (x, z).

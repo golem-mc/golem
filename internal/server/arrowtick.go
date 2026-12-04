@@ -1010,9 +1010,6 @@ func (s *Server) arrowHitTarget(fx *arrowEffects, in *arrowTickInputs, hv *arrow
 			speedSq:  it.arrow.VX*it.arrow.VX + it.arrow.VY*it.arrow.VY + it.arrow.VZ*it.arrow.VZ,
 		})
 	case target.Type == protocol.EntityTypeShulkerBullet:
-		// Any hurt destroys a bullet; it goes now, so a second shaft of the
-		// tick passes through.
-		// vanilla: ShulkerBullet.hurtServer
 		if b := s.bulletByIDLocked(it.w, target.EntityID); b != nil {
 			fx.bulletHits = append(fx.bulletHits, arrowBulletHit{bulletStrike: b.strikeBullet(), hitSound: ev.HitSound, arrow: it})
 		}

@@ -22,8 +22,7 @@ type fireballPass struct {
 	effects    []fireballEffectTell
 	bulletHits []bulletPlayerHit
 	spitHits   []bulletPlayerHit
-	// strikes are bullets a thrown body hit, gone at once.
-	strikes []bulletStrike
+	strikes    []bulletStrike
 }
 
 // fireballLanding is a fireball's flight ended, on a block or a body.

@@ -1011,8 +1011,6 @@ type furnaceBurn struct {
 // time gate on its vanilla ticker. vanilla: DaylightDetectorBlock.tickEntity
 const daylightDetectorCadence = 20
 
-// tickBlockEntities ticks every loaded ticking block entity in every
-// dimension, then the lid rechecks.
 func (s *Server) tickBlockEntities() {
 	age, _ := s.world.Time()
 	gate := s.newEntityGate()
@@ -1031,14 +1029,15 @@ func (s *Server) tickBlockEntities() {
 			clear(dim.tickingBuf[n:old])
 		}
 		dim.sulfur.reset()
-		var indexedHopperColumns bool
+		s.hopperVehicleQueried = false
+		var indexedItems, indexedCarts bool
 		var tickCache [8][8]struct {
 			pos        world.ChunkPos
 			generation uint64
 			valid      bool
 			ticks      bool
 		}
-		for _, be := range dim.tickingBuf {
+		for i, be := range dim.tickingBuf {
 			if seam := s.blockEntityTickSeam; seam != nil {
 				seam(be)
 			}
@@ -1107,12 +1106,16 @@ func (s *Server) tickBlockEntities() {
 				}
 			case be.Kind == world.KindHopper:
 				// A hopper can wake or gain a ticket earlier in this pass.
-				if !indexedHopperColumns {
+				if !indexedItems {
 					s.indexItemColumns(dim.w)
-					s.indexCartColumns(dim.w)
-					indexedHopperColumns = true
+					indexedItems = true
 				}
 				s.tickHopper(dim.w, be, age)
+				if !indexedCarts && s.hopperVehicleQueried && i+1 < len(dim.tickingBuf) {
+					// Take the vehicle locks outside the hopper's block entity lock.
+					s.indexCartColumns(dim.w)
+					indexedCarts = true
+				}
 			case be.Kind == world.KindCrafter:
 				s.tickCrafter(dim.w, be)
 			case be.Kind == world.KindConduit:
@@ -1139,8 +1142,10 @@ func (s *Server) tickBlockEntities() {
 				s.clearFarSignEditor(dim.w, be)
 			}
 		}
-		if indexedHopperColumns {
+		if indexedItems {
 			s.dropItemColumns()
+		}
+		if indexedCarts {
 			s.dropCartColumns()
 		}
 	}

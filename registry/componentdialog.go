@@ -418,7 +418,7 @@ func (lookup *TagLookup) optionalComponent(c nbt.Compound, key string) string {
 
 // vanilla: ComponentSerialization.CODEC
 func (lookup *TagLookup) componentCheck(v nbt.Tag) string {
-	return lookup.textComponentMalformed(v)
+	return lookup.TextComponentMalformed(v)
 }
 
 func optionalBool(c nbt.Compound, key string) string {

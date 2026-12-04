@@ -560,7 +560,7 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	if h := t.blockBox(0, 0, 0); rainLandsOn(w, t.X, t.Y, t.Z, h.maxY-h.minY) {
 		t.FireTicks = 0 // vanilla: Entity.applyEffectsFromBlocks clears fire in rain
 	}
-	if wasOnFire && t.FireTicks <= 0 {
+	if wasOnFire && t.FireTicks <= 0 && !t.Kind.Burns() {
 		events = append(events, ThrownEvent{Kind: ThrownExtinguished, X: t.X, Y: t.Y, Z: t.Z})
 	}
 	if neverOnFire && t.FireTicks <= previousFire {

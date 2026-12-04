@@ -1,6 +1,7 @@
 package entities
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -82,6 +83,57 @@ func TestFireballIgnitionClearsFrozenTicks(t *testing.T) {
 				t.Errorf("Fire after one tick = %q, want 49s", fire)
 			}
 			standCommandText(t, c, query+"TicksFrozen", "arguments.nbtpath.nothing_found")
+		})
+	}
+}
+
+func TestFireballsDouseSilently(t *testing.T) {
+	t.Parallel()
+	for _, medium := range []string{"water", "rain"} {
+		t.Run(medium, func(t *testing.T) {
+			srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
+			servertest.HoldTicks(t, srv)
+			kinds := []string{"small_fireball", "fireball"}
+			if medium == "rain" {
+				c.ChatCommand("weather rain")
+				c.ExpectCommandFeedback("commands.weather.set.rain")
+				servertest.DrainWeather(c, srv, 25)
+			} else {
+				kinds = append(kinds, "snowball")
+			}
+
+			const firstX = 4
+			for i, kind := range kinds {
+				x := firstX + i*2
+				if medium == "water" {
+					srv.SetBlock(int32(x), 64, 5, registry.BlockWater.DefaultState())
+				}
+				standCommandText(t, c, fmt.Sprintf(`summon %s %d.5 64.2 5.5 {Fire:50s,NoGravity:1b,Motion:[0d,0d,0d]}`, kind, x), "commands.summon.success")
+			}
+
+			sounds, _, _ := servertest.CollectSoundsTicks(c, srv, 1)
+			extinguishes := map[int32]int{}
+			for _, sound := range sounds {
+				if sound.Name == "minecraft:entity.generic.extinguish_fire" {
+					extinguishes[sound.X]++
+				}
+			}
+			for i, kind := range kinds {
+				x := int32((firstX+i*2)*8 + 4)
+				if kind == "snowball" {
+					if got := extinguishes[x]; got != 1 {
+						t.Errorf("snowball extinguish sounds = %d, want 1", got)
+					}
+					continue
+				}
+				if got := extinguishes[x]; got != 0 {
+					t.Errorf("%s extinguish sounds = %d, want 0", kind, got)
+				}
+				query := `data get entity @e[type=` + kind + `,limit=1] Fire`
+				if fire := standCommandText(t, c, query, "commands.data.entity.query").With[1].Plain(); fire != "20s" {
+					t.Errorf("%s Fire after one tick = %q, want 20s", kind, fire)
+				}
+			}
 		})
 	}
 }

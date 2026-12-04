@@ -392,27 +392,13 @@ func (it *Item) SetFallDistance(d float64) { it.fallDistance = d }
 // FallDistance is the fall banked since the item last stood on the ground.
 func (it *Item) FallDistance() float64 { return it.fallDistance }
 
-// Step advances the item one tick (ItemEntity.tick); near stands in for
-// vanilla's box query, returning the world's items that may meet the item's
-// merge box, in tick order (nil: none). In water it floats, in lava it
-// burns, netherite does neither. Order: fluid interaction, fire ticks,
-// pickup delay, movement, move, block effects, drag, the merge scan (every
-// 2nd tick after crossing into another block, every 40th otherwise), and a
-// second fluid read that applies a current again.
-func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
-	return it.step(w, near, false)
-}
-
-// RideTick runs the item's counters where its vehicle left it.
-// vanilla: Entity.rideTick, ItemEntity.tick
-func (it *Item) RideTick(w World) []ItemEvent {
+func (it *Item) RideTick(w World, near func(*Item) []*Item) []ItemEvent {
 	it.VX, it.VY, it.VZ = 0, 0, 0
-	it.OnGround = false
 	it.LandedFall = 0
-	return it.step(w, nil, true)
+	return it.Step(w, near)
 }
 
-func (it *Item) step(w World, near func(*Item) []*Item, riding bool) []ItemEvent {
+func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 	if it.Dead {
 		return nil
 	}
@@ -429,7 +415,7 @@ func (it *Item) step(w World, near func(*Item) []*Item, riding bool) []ItemEvent
 	it.tickCount++
 
 	// The fluid pass vanilla's base tick opens with.
-	inWater, inLava, waterHeight, lavaHeight := it.updateFluids(w, !riding)
+	inWater, inLava, waterHeight, lavaHeight := it.updateFluids(w)
 	if inWater && !it.wasInWater && it.tickCount > 1 {
 		events = append(events, it.splash())
 	}
@@ -456,11 +442,6 @@ func (it *Item) step(w World, near func(*Item) []*Item, riding bool) []ItemEvent
 
 	if it.PickupDelay > 0 && it.PickupDelay != pickupDelayInfinite {
 		it.PickupDelay--
-	}
-
-	if riding {
-		it.ageOneTick()
-		return events
 	}
 
 	// Water drift, lava drift, or gravity: fluid heights are compared at 0.1
@@ -522,9 +503,6 @@ func (it *Item) step(w World, near func(*Item) []*Item, riding bool) []ItemEvent
 		it.insideEffects(w, &events)
 	}
 
-	// The merge scan on its schedule (every 2nd tick moving, 40th settled),
-	// only for an item that can take more; from there it is
-	// mergeWithNeighbours.
 	if it.tickCount%mergeScanPeriod(it.crossedABlockThisTick(oldX, oldY, oldZ)) == 0 {
 		it.mergeWithNeighbours(near)
 	}
@@ -533,7 +511,7 @@ func (it *Item) step(w World, near func(*Item) []*Item, riding bool) []ItemEvent
 
 	// The closing fluid pass: the same read at the new position, applying
 	// the current again, and setting the sync flag.
-	it.updateFluids(w, true)
+	it.updateFluids(w)
 	if dx, dy, dz := it.VX-oldVX, it.VY-oldVY, it.VZ-oldVZ; dx*dx+dy*dy+dz*dz > 0.01 {
 		it.syncNeeded = true
 	}

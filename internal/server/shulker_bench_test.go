@@ -95,8 +95,8 @@ func BenchmarkShulkerBulletBurningCollisions(b *testing.B) { benchShulkerBulletC
 func benchShulkerBulletCollisions(b *testing.B, fire int) {
 	s, w := newCommandBenchServer(b, 0)
 	b.Cleanup(w.HoldEntityTicking(world.ChunkPos{}))
-	const bullets = 20
-	for i := range bullets {
+	const shots = 20
+	for i := range shots {
 		x, z := float64(i%5)*3+1.5, float64(i/5)*3+1.5
 		for _, kind := range []entity.ThrownKind{entity.ThrownShulkerBullet, entity.ThrownSnowball} {
 			sx, sy, vx := x, float64(world.GroundLevel+4), 0.0
@@ -125,6 +125,7 @@ func benchShulkerBulletCollisions(b *testing.B, fire int) {
 			thrownTracker.file(s, it)
 		}
 		s.tickThrowables()
+		s.destroyed = s.destroyed[:0]
 	}
 	b.StopTimer()
 	broken := 0
@@ -140,8 +141,8 @@ func benchShulkerBulletCollisions(b *testing.B, fire int) {
 			broken++
 		}
 	}
-	if broken != bullets {
-		b.Fatalf("%d bullets broke, want %d", broken, bullets)
+	if broken != shots {
+		b.Fatalf("%d bullets broken, want %d", broken, shots)
 	}
 	b.ReportMetric(float64(broken), "bullets-broken/op")
 }

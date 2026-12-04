@@ -124,16 +124,15 @@ func componentSpanCount(tokens []Token) int {
 	return len(words)
 }
 
-// readComponentArg reads the text of a text component argument.
 func readComponentArg(text string) (nbt.Tag, *ParseError) {
-	tag, ok, perr := parseComponentArgument(text)
-	if perr != nil {
-		return nil, nbtParseError(perr, 0)
+	entry := parseComponentArgument(text)
+	if entry.perr != nil {
+		return nil, nbtParseError(entry.perr, 0)
 	}
-	if !ok {
-		return nil, componentInvalid(tag, text, 0)
+	if !entry.ok {
+		return nil, entry.invalid(text, 0)
 	}
-	return tag, nil
+	return entry.tag, nil
 }
 
 func checkComponentArg(text string) *ParseError {

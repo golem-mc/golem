@@ -189,16 +189,16 @@ func (it *thrownEntity) strikeBullet() bulletStrike {
 }
 
 func (s *Server) bulletStruck(hit bulletStrike) {
+	if !hit.silent {
+		s.broadcastSoundID(hit.w, registry.SoundEntityShulkerBulletHurt, protocol.SoundCategoryHostile, hit.x, hit.y, hit.z, 1, 1)
+	}
+	s.sendParticles(hit.w, protocol.ParticleCrit, hit.x, hit.y, hit.z, 0.2, 0.2, 0.2, 0, 15)
 	if len(hit.watchers) > 0 {
 		data := removeEntitiesPayload([]int32{hit.id})
 		for c := range hit.watchers.clients() {
 			c.sendIn(hit.w, protocol.IDPlayRemoveEntities, data)
 		}
 	}
-	if !hit.silent {
-		s.broadcastSoundID(hit.w, registry.SoundEntityShulkerBulletHurt, protocol.SoundCategoryHostile, hit.x, hit.y, hit.z, 1, 1)
-	}
-	s.sendParticles(hit.w, protocol.ParticleCrit, hit.x, hit.y, hit.z, 0.2, 0.2, 0.2, 0, 15)
 	s.gameEvent(hit.w, rules.GameEventEntityDamage, hit.x, hit.y, hit.z, rules.GameEventContext{})
 }
 
