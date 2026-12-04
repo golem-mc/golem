@@ -68,6 +68,9 @@ type itemEntity struct {
 	sentFrozen int
 	// order is the monotonic registration sequence, guarded by itemsMu.
 	order uint64
+	// sectionOrder is the order it entered its current entity section, for
+	// hopper queries; guarded by itemsMu.
+	sectionOrder uint64
 }
 
 // itemTracker tracks the items. An item is told by the bottom of its box,
@@ -477,9 +480,11 @@ func (s *Server) tickItems() {
 		}
 		n := neighbours[it.w]
 		asks.hearHurts(it)
-		was := itemSectionOf(it)
+		fx, fy, fz := it.item.FeetPosition()
 		events := it.item.Step(colliders[it.w], n.query)
-		s.reorderIfSectionChanged(it, was)
+		if it.item.CrossedBlock {
+			s.reorderIfSectionChanged(it, itemSectionAt(fx, fy, fz))
+		}
 		it.item.HurtAsk = nil
 		if fall := it.item.LandedFall; fall > 0 {
 			it.item.LandedFall = 0
@@ -1637,9 +1642,9 @@ func (s *Server) killItem(it *itemEntity) {
 func (s *Server) teleportItem(it *itemEntity, to player.Position, by string) {
 	itemTracker.teleport(s, it, func() {
 		// The simulation runs the box's middle.
-		was := itemSectionOf(it)
+		fx, fy, fz := it.item.FeetPosition()
 		it.item.SetPos(to.X, to.Y+entity.ItemHalfSize, to.Z)
-		s.reorderIfSectionChanged(it, was)
+		s.reorderIfSectionChanged(it, itemSectionAt(fx, fy, fz))
 		it.item.VX, it.item.VY, it.item.VZ = 0, 0, 0
 		it.look.yaw, it.look.pitch = to.Yaw, to.Pitch
 		if s.itemCols != nil {
@@ -1706,6 +1711,7 @@ func (s *Server) setItemsLocked(items []*itemEntity) {
 func (s *Server) appendItemLocked(it *itemEntity) {
 	s.itemOrder++
 	it.order = s.itemOrder
+	it.sectionOrder = s.itemOrder
 	s.items = append(s.items, it)
 	s.itemCount.Store(int32(len(s.items)))
 	itemTracker.file(s, it)
@@ -1716,18 +1722,17 @@ func (s *Server) appendItemLocked(it *itemEntity) {
 
 type itemSection struct{ x, y, z int32 }
 
-func itemSectionOf(it *itemEntity) itemSection {
-	x, y, z := it.item.FeetPosition()
+func itemSectionAt(x, y, z float64) itemSection {
 	return itemSection{world.ChunkOf(x), world.ChunkOf(y), world.ChunkOf(z)}
 }
 
 // reorderIfSectionChanged gives an item that entered another entity section
-// the next registration order, as it is appended to that section's list.
+// the next section-entry order, as it is appended to that section's list.
 // Caller holds itemsMu. vanilla: PersistentEntitySectionManager.Callback.onMove
 func (s *Server) reorderIfSectionChanged(it *itemEntity, was itemSection) {
-	if itemSectionOf(it) != was {
+	if x, y, z := it.item.FeetPosition(); itemSectionAt(x, y, z) != was {
 		s.itemOrder++
-		it.order = s.itemOrder
+		it.sectionOrder = s.itemOrder
 	}
 }
 

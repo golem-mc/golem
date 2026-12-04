@@ -136,6 +136,10 @@ type Item struct {
 	// LandedFall is the fall a landing this tick ended, 0 when none; the
 	// server posts the hit-ground game event for it and clears it.
 	LandedFall float64
+	// CrossedBlock is whether the last Step moved the feet into another block;
+	// an entity section is a multiple of blocks, so no block crossing means no
+	// section crossing.
+	CrossedBlock bool
 	// vanilla: Entity.isNoGravity
 	NoGravity bool
 	// Invulnerable is the permanent Invulnerable save flag.
@@ -508,7 +512,8 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 	// The merge scan on its schedule (every 2nd tick moving, 40th settled),
 	// only for an item that can take more; from there it is
 	// mergeWithNeighbours.
-	if it.tickCount%mergeScanPeriod(it.crossedABlockThisTick(oldX, oldY, oldZ)) == 0 {
+	it.CrossedBlock = it.crossedABlockThisTick(oldX, oldY, oldZ)
+	if it.tickCount%mergeScanPeriod(it.CrossedBlock) == 0 {
 		it.mergeWithNeighbours(near)
 	}
 
