@@ -48,9 +48,9 @@ func TestOverworldIsDeterministic(t *testing.T) {
 // solidFooting reports a block a sea plant can root in: anything but air,
 // water or a sea plant, as the surface rules leave bare stone on the floor of
 // some oceans.
-func solidFooting(g *OverworldGenerator, s uint16) bool {
+func solidFooting(s uint16) bool {
 	switch s {
-	case airState, g.waterState, seaStates.seagrass, seaStates.tall[0], seaStates.tall[1],
+	case airState, registry.BlockWater.DefaultState(), seaStates.seagrass, seaStates.tall[0], seaStates.tall[1],
 		seaStates.kelpPlant, seaStates.kelpHead[0], seaStates.kelpHead[1], seaStates.kelpHead[2], seaStates.kelpHead[3]:
 		return false
 	}
@@ -68,14 +68,12 @@ func TestOverworldSeaPlantsAreRooted(t *testing.T) {
 	t.Parallel()
 	var grass, tall, kelp, kelpHigh int
 	const seed = 6
-	fixture := seaPlantTerrain()
-	g := fixture.gen
-	for _, c := range fixture.chunks {
+	for _, c := range seaPlantTerrain() {
 		for x := range int32(sectionSize) {
 			for z := range int32(sectionSize) {
 				for y := int32(waterTop + 2); y >= waterTop-40; y-- {
 					at := func(dy int32) uint16 { return c.BlockAt(x, y+dy, z) }
-					floor := solidFooting(g, at(-1))
+					floor := solidFooting(at(-1))
 					switch at(0) {
 					case seaStates.seagrass:
 						grass++
@@ -161,12 +159,14 @@ func TestOverworldKelpColumns(t *testing.T) {
 	const kelpMax = 11
 	var columns, tallest, loneHeads int
 	const seed = 6
-	fixture := seaPlantTerrain()
-	g := fixture.gen
 	onFloor := func(s uint16) bool {
-		return s == g.gravelState || s == g.sandState || s == g.dirtState || s == g.clayState
+		switch s {
+		case registry.BlockGravel.DefaultState(), registry.BlockSand.DefaultState(), registry.BlockDirt.DefaultState(), registry.BlockClay.DefaultState():
+			return true
+		}
+		return false
 	}
-	for _, c := range fixture.chunks {
+	for _, c := range seaPlantTerrain() {
 		for x := range int32(sectionSize) {
 			for z := range int32(sectionSize) {
 				for y := int32(waterTop); y >= waterTop-40; y-- {
@@ -507,7 +507,7 @@ func BenchmarkOverworldGenerateAndLight(b *testing.B) {
 // inner columns, and the same vein shows on both sides of a border.
 func TestOverworldOreVeinsCrossChunkBorders(t *testing.T) {
 	t.Parallel()
-	g := NewOverworldGenerator(5)
+	coal, deepslateCoal := registry.BlockCoalOre.DefaultState(), registry.BlockDeepslateCoalOre.DefaultState()
 	// Border counts depend on decoration order, so other readers cannot warm this cache.
 	terrain := newTestTerrain(5, false)
 	// Nine adjacent pairs cover both boundary columns and thousands of inner cells.
@@ -522,7 +522,7 @@ func TestOverworldOreVeinsCrossChunkBorders(t *testing.T) {
 				for z := range int32(16) {
 					for x := range int32(16) {
 						s := a.BlockAt(x, y, z)
-						if s != g.coalOreState && s != g.deepslateCoalOreState {
+						if s != coal && s != deepslateCoal {
 							continue
 						}
 						if x == 0 || x == 15 {
@@ -531,7 +531,7 @@ func TestOverworldOreVeinsCrossChunkBorders(t *testing.T) {
 							inner++
 						}
 					}
-					if (a.BlockAt(15, y, z) == g.coalOreState) && (b.BlockAt(0, y, z) == g.coalOreState) {
+					if a.BlockAt(15, y, z) == coal && b.BlockAt(0, y, z) == coal {
 						paired++
 					}
 				}
@@ -583,20 +583,16 @@ func TestOverworldChunkBiomesAreTheBiomeSource(t *testing.T) {
 
 // Seed 6's 3x3 ocean window at (0..2, -4..-2) contains all sea-plant kinds,
 // kelp reaching the surface and lone heads in shallows. Both tests only read it.
-type seaPlantFixture struct {
-	gen    *OverworldGenerator
-	chunks []*Chunk
-}
-
-var seaPlantTerrain = sync.OnceValue(func() seaPlantFixture {
-	fixture := seaPlantFixture{gen: NewOverworldGenerator(6)}
-	fixture.gen.DisableStructures()
+var seaPlantTerrain = sync.OnceValue(func() []*Chunk {
+	g := NewOverworldGenerator(6)
+	g.DisableStructures()
+	var chunks []*Chunk
 	for cx := int32(0); cx <= 2; cx++ {
 		for cz := int32(-4); cz <= -2; cz++ {
 			c := newChunk(cx, cz)
-			fixture.gen.Generate(c)
-			fixture.chunks = append(fixture.chunks, c)
+			g.Generate(c)
+			chunks = append(chunks, c)
 		}
 	}
-	return fixture
+	return chunks
 })

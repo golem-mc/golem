@@ -19,41 +19,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The overworld generator: seeded, deterministic terrain. Its shape is vanilla's
-// density (terrain.NewRandomState); the surface, caves, ores, trees and
-// snow are hand-made Perlin noise fields derived from the world seed.
-//
-// Every feature is a pure function of the seed and world coordinates, so chunks
-// generate on demand, in any order, identically after a restart. No feature
-// consults a neighbouring chunk: a canopy crossing a border is grown again by
-// the neighbour from the same seeds.
-
-// Salts keep the noise fields independent while all derive from the one seed.
-const (
-	saltForest     = 0x94D049BB
-	saltOceanFloor = 0xC2B2AE3D
-	saltSandstone  = 0x3C6EF372
-)
-
 // Terrain shape, in blocks. Sea level is the SeaLevel the login packet sends
 // (63); water fills to the block below it, waterTop.
 const (
 	waterTop = SeaLevel - 1 // the top water block, at y=62
-)
-
-// No two fields of a generator may share an origin: a Perlin field collapses
-// toward zero along the lattice diagonal in every seed, so fields sampled on a
-// shared diagonal would all run quiet along one line. Each field uses its own
-// offsets, different on every axis.
-const (
-	originForestX     = 909.63
-	originForestZ     = 223.51
-	originOceanFloorX = 557.61
-	originOceanFloorZ = 883.09
-	originSandstoneX  = 143.77
-	originSandstoneZ  = 361.53
-	originDeepslateX  = 317.93
-	originBedrockZ    = 377.09
 )
 
 // OverworldGenerator generates the seeded overworld. Build it with NewGenerator
@@ -105,48 +74,6 @@ type OverworldGenerator struct {
 	// masks holds each chunk's biomes as a bit set, under masksMu.
 	masksMu sync.Mutex
 	masks   map[ChunkPos]uint64
-
-	forest     *perlin // where trees grow thick
-	oceanFloor *perlin // gravel, sand and dirt patches under the sea
-	sandstone  *perlin // how thick the sandstone under a beach's sand is
-
-	// The surface rule's vertical gradients draw from these, as RandomState
-	// seeds them.
-	bedrockRandom levelgen.PositionalRandomFactory
-
-	// The terrain's block states, resolved once so generation never touches the
-	// registry again.
-	grassState      uint16
-	grassSnowyState uint16
-	dirtState       uint16
-	stoneFillState  uint16
-	sandState       uint16
-	gravelState     uint16
-	clayState       uint16
-	sandstoneState  uint16
-	waterState      uint16
-	lavaState       uint16
-	bedrockState    uint16
-	deepslateState  uint16
-	coalOreState    uint16
-	ironOreState    uint16
-	graniteState    uint16
-	dioriteState    uint16
-	andesiteState   uint16
-	tuffState       uint16
-	shortGrassState uint16
-	snowLayerState  uint16
-	snowBlockState  uint16
-
-	calciteState uint16
-
-	// The ores' deepslate variants, written where a vein meets deepslate or
-	// tuff (deepslate_ore_replaceables).
-	deepslateCoalOreState uint16
-
-	// The vein blocks the terrain fill writes (levelgen.BlockCopperOre and kin).
-	copperOreState, rawCopperState      uint16
-	deepslateIronOreState, rawIronState uint16
 
 	// biomeSource is the climate-driven biome source of the seed; biomeIDs
 	// maps its biomes to registry IDs for the wire.
@@ -234,8 +161,6 @@ func (g *OverworldGenerator) minY() int32 {
 	return worldMinY
 }
 
-// setSeed builds the noise fields for a seed; called by the constructors and by
-// NewWorld for a deferred seed, always before the first chunk.
 func (g *OverworldGenerator) setSeed(seed int64) {
 	g.seed, g.deferred = seed, false
 	g.state = terrain.NewRandomState(g.terrainPreset().dimension(), seed)
@@ -246,49 +171,6 @@ func (g *OverworldGenerator) setSeed(seed int64) {
 	g.shapers = make(chan struct{}, max(1, runtime.GOMAXPROCS(0)-2))
 	g.masks = map[ChunkPos]uint64{}
 	g.setSurface(seed)
-	g.forest = newPerlin(seed, saltForest)
-	g.oceanFloor = newPerlin(seed, saltOceanFloor)
-	g.sandstone = newPerlin(seed, saltSandstone)
-	g.bedrockRandom = levelgen.NewXoroshiroNamedRandom(seed, "minecraft:bedrock_floor")
-
-	mustState := func(name string, overrides map[string]string) uint16 {
-		state, ok := registry.FindState(name, overrides)
-		if !ok {
-			panic("the block registry has no " + name)
-		}
-		return state
-	}
-	g.grassState = mustState("minecraft:grass_block", nil)
-	g.grassSnowyState = mustState("minecraft:grass_block", map[string]string{"snowy": "true"})
-	g.dirtState = mustState("minecraft:dirt", nil)
-	g.stoneFillState = stoneState
-	g.sandState = mustState("minecraft:sand", nil)
-	g.gravelState = mustState("minecraft:gravel", nil)
-	g.clayState = mustState("minecraft:clay", nil)
-	g.sandstoneState = mustState("minecraft:sandstone", nil)
-	g.waterState = mustState("minecraft:water", nil)
-	g.lavaState = mustState("minecraft:lava", nil)
-	g.bedrockState = mustState("minecraft:bedrock", nil)
-	g.deepslateState = mustState("minecraft:deepslate", nil)
-	g.coalOreState = mustState("minecraft:coal_ore", nil)
-	g.ironOreState = mustState("minecraft:iron_ore", nil)
-	g.graniteState = mustState("minecraft:granite", nil)
-	g.dioriteState = mustState("minecraft:diorite", nil)
-	g.andesiteState = mustState("minecraft:andesite", nil)
-	g.tuffState = mustState("minecraft:tuff", nil)
-	g.deepslateCoalOreState = mustState("minecraft:deepslate_coal_ore", nil)
-	g.copperOreState = mustState("minecraft:copper_ore", nil)
-	g.rawCopperState = mustState("minecraft:raw_copper_block", nil)
-	g.deepslateIronOreState = mustState("minecraft:deepslate_iron_ore", nil)
-	g.rawIronState = mustState("minecraft:raw_iron_block", nil)
-	g.shortGrassState = mustState("minecraft:short_grass", nil)
-	// The generated cover is snow's default single layer, what
-	// SnowAndFreezeFeature places.
-	// vanilla: SnowAndFreezeFeature.place
-	g.snowLayerState = mustState("minecraft:snow", map[string]string{"layers": "1"})
-	g.snowBlockState = mustState("minecraft:snow_block", nil)
-	g.calciteState = mustState("minecraft:calcite", nil)
-
 	g.initOverworldFeatures()
 }
 
@@ -437,18 +319,6 @@ func (w *World) settleCreation(spawn SpawnPos) {
 // plants and snow are not counted.
 func (g *OverworldGenerator) SurfaceHeight(x, z int32) int32 {
 	return g.height(x, z)
-}
-
-// forestAt reports woods thick enough to fill with trees rather than dot.
-func (g *OverworldGenerator) forestAt(x, z int32) bool {
-	return 1.6*g.forest.fbm2(float64(x)+originForestX, float64(z)+originForestZ, 1/150.0, 3) > 0.12
-}
-
-// OverworldWoodsAt reports whether the overworld's tree pass plants the column
-// as woods, false for any other generator.
-func (w *World) OverworldWoodsAt(x, z int32) bool {
-	g, ok := w.gen.(*OverworldGenerator)
-	return ok && g.flat == nil && g.forestAt(x, z)
 }
 
 // Generate fills a chunk with the overworld at its coordinates.

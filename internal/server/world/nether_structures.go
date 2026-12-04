@@ -1,7 +1,6 @@
 package world
 
 import (
-	"strconv"
 	"sync"
 
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
@@ -13,13 +12,10 @@ import (
 // netherFortress holds the fortress's block states and grown starts, the same
 // for every chunk reading them.
 type netherFortress struct {
-	states  levelgen.FortressStates
-	chest   [4]uint16
-	chests  map[uint16]bool
-	liquids map[uint16]bool
-	spawner uint16
-	mu      sync.Mutex
-	starts  map[[2]int32]*levelgen.FortressStart
+	states levelgen.FortressStates
+	chest  [4]uint16
+	mu     sync.Mutex
+	starts map[[2]int32]*levelgen.FortressStart
 }
 
 const (
@@ -40,39 +36,23 @@ func (g *NetherGenerator) DisableStructures() { g.noStructures = true }
 
 func (g *NetherGenerator) initFortress() {
 	f := &g.fortress
-	mustState := func(name string, overrides map[string]string) uint16 {
-		state, ok := registry.FindState(name, overrides)
-		if !ok {
-			panic("the block registry has no " + name)
-		}
-		return state
+	f.states = levelgen.FortressStates{
+		Air:          airState,
+		NetherBricks: registry.BlockNetherBricks.DefaultState(),
+		SoulSand:     registry.BlockSoulSand.DefaultState(),
+		NetherWart:   registry.BlockNetherWart.DefaultState(),
+		Lava:         registry.BlockLava.DefaultState(),
 	}
-	f.states.Air = airState
-	f.states.NetherBricks = mustState("minecraft:nether_bricks", nil)
-	f.states.SoulSand = g.soulSandState
-	f.states.NetherWart = mustState("minecraft:nether_wart", nil)
-	f.states.Lava = g.lavaState
 	for mask := range f.states.Fence {
-		props := map[string]string{}
-		for d, name := range fenceDirNames {
-			props[name] = strconv.FormatBool(mask&(1<<d) != 0)
+		state := registry.BlockNetherBrickFence.DefaultState()
+		for d, prop := range fenceSideProps {
+			state, _ = registry.WithBool(state, prop, mask&(1<<d) != 0)
 		}
-		f.states.Fence[mask] = mustState("minecraft:nether_brick_fence", props)
+		f.states.Fence[mask] = state
 	}
 	for d, name := range fenceDirNames {
-		f.states.Stairs[d] = mustState("minecraft:nether_brick_stairs", map[string]string{"facing": name})
-		f.chest[d] = mustState("minecraft:chest", map[string]string{"facing": name})
-	}
-	f.spawner = mustState("minecraft:spawner", nil)
-	f.chests = map[uint16]bool{}
-	for _, st := range registry.AllStates["minecraft:chest"] {
-		f.chests[st.ID] = true
-	}
-	f.liquids = map[uint16]bool{}
-	for _, name := range []string{"minecraft:lava", "minecraft:water"} {
-		for _, st := range registry.AllStates[name] {
-			f.liquids[st.ID] = true
-		}
+		f.states.Stairs[d], _ = registry.WithProp(registry.BlockNetherBrickStairs.DefaultState(), registry.PropFacing, name)
+		f.chest[d], _ = registry.WithProp(registry.BlockChest.DefaultState(), registry.PropFacing, name)
 	}
 	f.starts = map[[2]int32]*levelgen.FortressStart{}
 }
@@ -169,12 +149,15 @@ func (l *fortressLevel) SetBlock(x, y, z int, state uint16) {
 }
 
 func (l *fortressLevel) ReplaceableByStructures(state uint16) bool {
-	return l.r.g.isAir(state) || l.r.g.fortress.liquids[state]
+	block := registry.BlockOf(state)
+	return l.r.g.isAir(state) || block == registry.BlockLava || block == registry.BlockWater
 }
 
 func (l *fortressLevel) SolidRender(state uint16) bool { return registry.IsSolidRender(state) }
 
-func (l *fortressLevel) IsChest(state uint16) bool { return l.r.g.fortress.chests[state] }
+func (*fortressLevel) IsChest(state uint16) bool {
+	return registry.BlockOf(state) == registry.BlockChest
+}
 
 func (l *fortressLevel) PlaceChest(x, y, z, facing int) {
 	l.SetBlock(x, y, z, l.r.g.fortress.chest[facing])
@@ -183,7 +166,7 @@ func (l *fortressLevel) PlaceChest(x, y, z, facing int) {
 }
 
 func (l *fortressLevel) PlaceSpawner(x, y, z int) {
-	l.SetBlock(x, y, z, l.r.g.fortress.spawner)
+	l.SetBlock(x, y, z, registry.BlockSpawner.DefaultState())
 	p := l.owner(x, z)
 	p.entities = append(p.entities, protoEntity{spawner: true, x: int32(x) & 15, y: int32(y), z: int32(z) & 15})
 }

@@ -414,20 +414,20 @@ func (g *NetherGenerator) initNetherFeatures() {
 			return air(r, p) && r.get(p[0], p[1]-1, p[2]) == state
 		})
 	}
-	netherrackOnly := func(s uint16) bool { return s == g.netherrackState }
+	netherrackOnly := func(s uint16) bool { return s == registry.BlockNetherrack.DefaultState() }
 	// vanilla: NetherFeatures.DELTA
 	delta := deltaConfig{
-		contents: g.lavaState, rim: g.magmaState,
+		contents: registry.BlockLava.DefaultState(), rim: registry.BlockMagmaBlock.DefaultState(),
 		size:    func(rng *levelgen.WorldgenRandom) int32 { return rng.NextIntN(5) + 3 },
 		rimSize: func(rng *levelgen.WorldgenRandom) int32 { return rng.NextIntN(3) },
 	}
 	deltaSprings := map[uint16]bool{
-		g.netherrackState: true, g.soulSandState: true, g.gravelState: true,
-		g.magmaState: true, g.blackstoneState: true,
+		registry.BlockNetherrack.DefaultState(): true, registry.BlockSoulSand.DefaultState(): true, registry.BlockGravel.DefaultState(): true,
+		registry.BlockMagmaBlock.DefaultState(): true, registry.BlockBlackstone.DefaultState(): true,
 	}
 	deltaSpring := func(s uint16) bool { return deltaSprings[s] }
 	baseStone := func(s uint16) bool {
-		return s == g.netherrackState || s == g.basaltState || s == g.blackstoneState
+		return s == registry.BlockNetherrack.DefaultState() || s == registry.BlockBasalt.DefaultState() || s == registry.BlockBlackstone.DefaultState()
 	}
 	// vanilla: FireBlock.canSurvive, MushroomBlock.canSurvive
 	setIf := func(state uint16, survives func(r *decorRegion, p [3]int32) bool) func(*decorRegion, [3]int32) {
@@ -441,7 +441,7 @@ func (g *NetherGenerator) initNetherFeatures() {
 		return registry.FaceSturdy(r.get(p[0], p[1]-1, p[2]), dirUp, registry.SupportFull)
 	}
 	mushroomSurvives := func(r *decorRegion, p [3]int32) bool {
-		return placementSurvives(r, g.brownMushroomState, p[0], p[1], p[2])
+		return placementSurvives(r, registry.BlockBrownMushroom.DefaultState(), p[0], p[1], p[2])
 	}
 	ore := func(state uint16, size int32) func(*decorRegion, [3]int32) {
 		cfg := &oreConfig{size: size, targets: []oreTarget{{
@@ -451,24 +451,26 @@ func (g *NetherGenerator) initNetherFeatures() {
 	}
 	scattered := func(size int32) func(*decorRegion, [3]int32) {
 		cfg := &oreConfig{size: size, discard: 1, targets: []oreTarget{{
-			test: func(_ *registry.BlockTagLookup, s uint16, _ int32) bool { return baseStone(s) }, state: g.ancientDebrisState,
+			test: func(_ *registry.BlockTagLookup, s uint16, _ int32) bool { return baseStone(s) }, state: registry.BlockAncientDebris.DefaultState(),
 		}}}
 		return func(r *decorRegion, p [3]int32) { r.placeScatteredOre(p, cfg) }
 	}
 	blobs := func(state uint16) func(*decorRegion, [3]int32) {
-		cfg := &replaceBlobsConfig{target: g.netherrackState, state: state, radius: func(rng *levelgen.WorldgenRandom) int32 { return rng.NextIntN(5) + 3 }}
+		cfg := &replaceBlobsConfig{target: registry.BlockNetherrack.DefaultState(), state: state, radius: func(rng *levelgen.WorldgenRandom) int32 { return rng.NextIntN(5) + 3 }}
 		return func(r *decorRegion, p [3]int32) { r.placeReplaceBlobs(p, cfg) }
 	}
 	spring := func(valid func(uint16) bool, requiresBelow bool, rocks, holes int) func(*decorRegion, [3]int32) {
-		return func(r *decorRegion, p [3]int32) { r.placeSpring(g.lavaState, p, valid, requiresBelow, rocks, holes) }
+		return func(r *decorRegion, p [3]int32) {
+			r.placeSpring(registry.BlockLava.DefaultState(), p, valid, requiresBelow, rocks, holes)
+		}
 	}
 	// patch_crimson_roots has no in_square, so its positions start at the
 	// chunk's corner.
 	crimsonRoots := func(b placementMod) ([]placementMod, func(*decorRegion, [3]int32)) {
 		mods := []placementMod{heightUniformMod(0, netherMaxGenY), b, countMod(96), patchOffset, airFilter}
 		return mods, func(r *decorRegion, p [3]int32) {
-			if g.netherPlantSupport(r.get(p[0], p[1]-1, p[2])) {
-				r.set(p[0], p[1], p[2], g.crimsonRootsState)
+			if netherPlantSupport(r.get(p[0], p[1]-1, p[2])) {
+				r.set(p[0], p[1], p[2], registry.BlockCrimsonRoots.DefaultState())
 			}
 		}
 	}
@@ -504,7 +506,7 @@ func (g *NetherGenerator) initNetherFeatures() {
 	fireHeight := heightUniformMod(lo4, hi4)
 	soulBase := func(r *decorRegion, p [3]int32) bool {
 		s := r.get(p[0], p[1]-1, p[2])
-		return s == g.soulSoilState || s == g.soulSandState
+		return s == registry.BlockSoulSoil.DefaultState() || s == registry.BlockSoulSand.DefaultState()
 	}
 	defs := map[string]def{
 		"minecraft:spring_open":          band(countMod(8), lo4, hi4, spring(netherrackOnly, false, 4, 1)),
@@ -512,19 +514,19 @@ func (g *NetherGenerator) initNetherFeatures() {
 		"minecraft:spring_closed_double": band(countMod(32), lo10, hi10, spring(netherrackOnly, false, 5, 0)),
 		"minecraft:spring_delta":         band(countMod(16), lo4, hi4, spring(deltaSpring, true, 4, 1)),
 
-		"minecraft:patch_fire":      patch(fireCount, fireHeight, ground(g.netherrackState), setIf(g.fireState, fireSurvives)),
-		"minecraft:patch_soul_fire": patch(fireCount, fireHeight, ground(g.soulSoilState), setIf(g.soulFireState, soulBase)),
+		"minecraft:patch_fire":      patch(fireCount, fireHeight, ground(registry.BlockNetherrack.DefaultState()), setIf(registry.BlockFire.DefaultState(), fireSurvives)),
+		"minecraft:patch_soul_fire": patch(fireCount, fireHeight, ground(registry.BlockSoulSoil.DefaultState()), setIf(registry.BlockSoulFire.DefaultState(), soulBase)),
 
-		"minecraft:ore_magma":         band(countMod(4), 27, 36, ore(g.magmaState, 33)),
-		"minecraft:ore_soul_sand":     band(countMod(12), 0, 31, ore(g.soulSandState, 12)),
-		"minecraft:ore_gravel_nether": band(countMod(2), 5, 41, ore(g.gravelState, 33)),
-		"minecraft:ore_blackstone":    band(countMod(2), 5, 31, ore(g.blackstoneState, 33)),
-		"minecraft:ore_gold_nether":   band(countMod(10), lo10, hi10, ore(g.goldOreState, 10)),
-		"minecraft:ore_quartz_nether": band(countMod(16), lo10, hi10, ore(g.quartzOreState, 14)),
-		"minecraft:ore_gold_deltas":   band(countMod(20), lo10, hi10, ore(g.goldOreState, 10)),
-		"minecraft:ore_quartz_deltas": band(countMod(32), lo10, hi10, ore(g.quartzOreState, 14)),
-		"minecraft:basalt_blobs":      band(countMod(75), 0, netherMaxGenY, blobs(g.basaltState)),
-		"minecraft:blackstone_blobs":  band(countMod(25), 0, netherMaxGenY, blobs(g.blackstoneState)),
+		"minecraft:ore_magma":         band(countMod(4), 27, 36, ore(registry.BlockMagmaBlock.DefaultState(), 33)),
+		"minecraft:ore_soul_sand":     band(countMod(12), 0, 31, ore(registry.BlockSoulSand.DefaultState(), 12)),
+		"minecraft:ore_gravel_nether": band(countMod(2), 5, 41, ore(registry.BlockGravel.DefaultState(), 33)),
+		"minecraft:ore_blackstone":    band(countMod(2), 5, 31, ore(registry.BlockBlackstone.DefaultState(), 33)),
+		"minecraft:ore_gold_nether":   band(countMod(10), lo10, hi10, ore(registry.BlockNetherGoldOre.DefaultState(), 10)),
+		"minecraft:ore_quartz_nether": band(countMod(16), lo10, hi10, ore(registry.BlockNetherQuartzOre.DefaultState(), 14)),
+		"minecraft:ore_gold_deltas":   band(countMod(20), lo10, hi10, ore(registry.BlockNetherGoldOre.DefaultState(), 10)),
+		"minecraft:ore_quartz_deltas": band(countMod(32), lo10, hi10, ore(registry.BlockNetherQuartzOre.DefaultState(), 14)),
+		"minecraft:basalt_blobs":      band(countMod(75), 0, netherMaxGenY, blobs(registry.BlockBasalt.DefaultState())),
+		"minecraft:blackstone_blobs":  band(countMod(25), 0, netherMaxGenY, blobs(registry.BlockBlackstone.DefaultState())),
 
 		"minecraft:delta": layered(40, func(r *decorRegion, p [3]int32) { r.placeDelta(p, &delta) }),
 		"minecraft:small_basalt_columns": layered(4, func(r *decorRegion, p [3]int32) {
@@ -536,10 +538,10 @@ func (g *NetherGenerator) initNetherFeatures() {
 
 		"minecraft:patch_crimson_roots": crimsonRoots,
 		"minecraft:crimson_fungi": layered(8, func(r *decorRegion, p [3]int32) {
-			placeHugeFungus(r, p, g.fungusConfig(g.crimsonNyliumState, g.crimsonStemState, g.netherWartState, true))
+			placeHugeFungus(r, p, g.fungusConfig(registry.BlockCrimsonNylium.DefaultState(), registry.BlockCrimsonStem.DefaultState(), registry.BlockNetherWartBlock.DefaultState(), true))
 		}),
 		"minecraft:warped_fungi": layered(8, func(r *decorRegion, p [3]int32) {
-			placeHugeFungus(r, p, g.fungusConfig(g.warpedNyliumState, g.warpedStemState, g.warpedWartState, false))
+			placeHugeFungus(r, p, g.fungusConfig(registry.BlockWarpedNylium.DefaultState(), registry.BlockWarpedStem.DefaultState(), registry.BlockWarpedWartBlock.DefaultState(), false))
 		}),
 
 		"minecraft:ore_debris_small":         single(heightUniformMod(8, netherMaxGenY-8), scattered(2)),
@@ -547,10 +549,10 @@ func (g *NetherGenerator) initNetherFeatures() {
 
 		// The nether's own mushrooms take half the chunks at any height; the
 		// forests' take 1 in 256 and 1 in 512 from the heightmap.
-		"minecraft:brown_mushroom_nether": patch(rarityMod(2), heightUniformMod(0, netherMaxGenY), airFilter, setIf(g.brownMushroomState, mushroomSurvives)),
-		"minecraft:red_mushroom_nether":   patch(rarityMod(2), heightUniformMod(0, netherMaxGenY), airFilter, setIf(g.redMushroomState, mushroomSurvives)),
-		"minecraft:brown_mushroom_normal": patch(rarityMod(256), heightmapMotionBlockingMod, airFilter, setIf(g.brownMushroomState, mushroomSurvives)),
-		"minecraft:red_mushroom_normal":   patch(rarityMod(512), heightmapMotionBlockingMod, airFilter, setIf(g.redMushroomState, mushroomSurvives)),
+		"minecraft:brown_mushroom_nether": patch(rarityMod(2), heightUniformMod(0, netherMaxGenY), airFilter, setIf(registry.BlockBrownMushroom.DefaultState(), mushroomSurvives)),
+		"minecraft:red_mushroom_nether":   patch(rarityMod(2), heightUniformMod(0, netherMaxGenY), airFilter, setIf(registry.BlockRedMushroom.DefaultState(), mushroomSurvives)),
+		"minecraft:brown_mushroom_normal": patch(rarityMod(256), heightmapMotionBlockingMod, airFilter, setIf(registry.BlockBrownMushroom.DefaultState(), mushroomSurvives)),
+		"minecraft:red_mushroom_normal":   patch(rarityMod(512), heightmapMotionBlockingMod, airFilter, setIf(registry.BlockRedMushroom.DefaultState(), mushroomSurvives)),
 	}
 	jsonFeatures := netherJSONFeatures()
 	for _, f := range levelgen.NetherFeatures {

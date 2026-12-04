@@ -8,18 +8,20 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-var netherMaterials = [...]terrain.Material{terrain.Air, terrain.Lava, terrain.Netherrack, terrain.Bedrock, terrain.Basalt, terrain.Blackstone, terrain.SoulSand, terrain.SoulSoil, terrain.Gravel, terrain.WarpedWartBlock, terrain.WarpedNylium, terrain.NetherWartBlock, terrain.CrimsonNylium}
-
-func (g *NetherGenerator) materialStates() []uint16 {
-	return []uint16{airState, g.lavaState, g.netherrackState, g.bedrockState, g.basaltState, g.blackstoneState, g.soulSandState, g.soulSoilState, g.gravelState, g.warpedWartState, g.warpedNyliumState, g.netherWartState, g.crimsonNyliumState}
-}
-
-func (g *NetherGenerator) copyMaterials(c *Chunk, chunk *terrain.ProtoChunk) {
-	var states [256]uint16
-	for i, s := range g.materialStates() {
-		states[netherMaterials[i]] = s
-	}
-	c.fillFromProto(chunk, &states, false)
+var netherMaterialStates = [256]uint16{
+	terrain.Air:             airState,
+	terrain.Lava:            registry.BlockLava.DefaultState(),
+	terrain.Netherrack:      registry.BlockNetherrack.DefaultState(),
+	terrain.Bedrock:         registry.BlockBedrock.DefaultState(),
+	terrain.Basalt:          registry.BlockBasalt.DefaultState(),
+	terrain.Blackstone:      registry.BlockBlackstone.DefaultState(),
+	terrain.SoulSand:        registry.BlockSoulSand.DefaultState(),
+	terrain.SoulSoil:        registry.BlockSoulSoil.DefaultState(),
+	terrain.Gravel:          registry.BlockGravel.DefaultState(),
+	terrain.WarpedWartBlock: registry.BlockWarpedWartBlock.DefaultState(),
+	terrain.WarpedNylium:    registry.BlockWarpedNylium.DefaultState(),
+	terrain.NetherWartBlock: registry.BlockNetherWartBlock.DefaultState(),
+	terrain.CrimsonNylium:   registry.BlockCrimsonNylium.DefaultState(),
 }
 
 type netherMaterialBiomes struct {
@@ -65,6 +67,6 @@ func (g *NetherGenerator) buildTerrain(c *Chunk, carve bool) {
 	q := g.quartBiomes(c.x, c.z)
 	mask := g.state.BuildTerrain(chunk, c.x, c.z, g.fossilBeardifier(c.x, c.z), g.terrainBiomes(&q, c.x, c.z, carve))
 	mask.Recycle()
-	g.copyMaterials(c, chunk)
+	c.fillFromProto(chunk, &netherMaterialStates, false)
 	g.fillBiomes(c, &q)
 }
