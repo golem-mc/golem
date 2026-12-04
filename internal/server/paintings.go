@@ -34,6 +34,7 @@ func paintingCandidate(variant int32) (rules.PaintingCandidate, bool) {
 // hangs in, in front of the wall (vanilla's block_pos), and dir the way it
 // faces in the packets' numbering. The box is its variant's sliver there.
 type paintingEntity struct {
+	entityCounters
 	entity.Filing
 	id      int32
 	uuid    uuid.UUID

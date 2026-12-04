@@ -523,6 +523,22 @@ func (ctx *lightCtx) writable(c *Chunk, layer, si int) *[lightArrayLen]byte {
 	return writableLight(&o.layers[layer], &o.borrowed[layer], si)
 }
 
+// readLayer is layer for a read used at once: a chunk without an overlay is
+// read from its own arrays, so only a write allocates one. The result is stale
+// after a write to c.
+func (ctx *lightCtx) readLayer(c *Chunk, layer int) *[lightSections]*[lightArrayLen]byte {
+	if ctx.cow != nil {
+		if ctx.lastC == c {
+			return &ctx.lastO.layers[layer]
+		}
+		if o := ctx.cow[c]; o != nil {
+			ctx.lastC, ctx.lastO = c, o
+			return &o.layers[layer]
+		}
+	}
+	return c.lightLayer(layer)
+}
+
 func (ctx *lightCtx) overlay(c *Chunk) *lightOverlay {
 	if ctx.lastC == c {
 		return ctx.lastO
@@ -583,26 +599,7 @@ func (ctx *lightCtx) getLight(layer int, x, y, z int32) uint8 {
 	if !ok {
 		return 0
 	}
-	return c.lightGet(ctx.layer(c, layer), x&15, y, z&15)
-}
-
-// setLight raises the cell to v (above 0) if it holds less, reporting whether
-// it did.
-func (ctx *lightCtx) setLight(layer int, x, y, z int32, v uint8) bool {
-	c, ok := ctx.resolve(x, z)
-	if !ok {
-		return false
-	}
-	si := lightSectionOf(y)
-	if si < 0 || si >= lightSections {
-		return false
-	}
-	i, high := lightNibbleIndex(x&15, lightLocalY(y), z&15)
-	if s := ctx.layer(c, layer)[si]; s != nil && lightNibbleAt(s, i, high) >= v {
-		return false
-	}
-	ctx.writeLightNibble(c, layer, si, i, high, v)
-	return true
+	return c.lightGet(ctx.readLayer(c, layer), x&15, y, z&15)
 }
 
 func (ctx *lightCtx) writeLightNibble(c *Chunk, layer, si, i int, high bool, v uint8) {
@@ -704,48 +701,6 @@ func (q *lightQueue) pop() (lightEntry, bool) {
 	e := q.entries[q.head]
 	q.head++
 	return e, true
-}
-
-// runLightBFS spreads each queued cell's light to its six neighbours, raising a
-// neighbour only above what it holds; unloaded chunks stop it.
-// vanilla: BlockLightEngine.propagateIncrease, SkyLightEngine.propagateIncrease
-func (ctx *lightCtx) runLightBFS(q *lightQueue) {
-	neighbors := [6]struct{ dx, dy, dz, dir int32 }{
-		{0, -1, 0, dirDown},
-		{0, 1, 0, dirUp},
-		{0, 0, -1, dirNorth},
-		{0, 0, 1, dirSouth},
-		{-1, 0, 0, dirWest},
-		{1, 0, 0, dirEast},
-	}
-	for {
-		e, ok := q.pop()
-		if !ok {
-			return
-		}
-		// spread subtracts at least one, so even seeded level-one cells stop here.
-		if e.v <= 1 {
-			continue
-		}
-		fromState, _ := ctx.blockAt(e.x, e.y, e.z)
-		for _, n := range neighbors {
-			nx, ny, nz := e.x+n.dx, e.y+n.dy, e.z+n.dz
-			if ny < worldMinY || ny >= worldMinY+worldHeight {
-				continue
-			}
-			nbState, loaded := ctx.blockAt(nx, ny, nz)
-			if !loaded {
-				continue
-			}
-			cand := spread(e.v, int(n.dir), fromState, nbState)
-			if cand == 0 {
-				continue
-			}
-			if ctx.setLight(int(e.layer), nx, ny, nz, cand) && cand > 1 {
-				q.push(nx, ny, nz, cand, int(e.layer))
-			}
-		}
-	}
 }
 
 // wipeLightBox clears sky and block light in the box for loaded chunks: whole
@@ -963,7 +918,7 @@ func (ctx *lightCtx) fillSkyColumns(minX, minZ, maxX, maxZ int32, q *lightQueue)
 					}
 				}
 				if seed {
-					q.push(x, y, z, 15, skyLayer)
+					q.push(x, y, z, 15, skyLayer|allDirs)
 				}
 			}
 		}
@@ -1010,7 +965,7 @@ func (ctx *lightCtx) scanEmitters(minX, minZ, maxX, maxZ int32, q *lightQueue) {
 							}
 							if c.lightGet(&c.blockLight, lx, y, lz) < e {
 								c.lightSet(blockLayer, lx, y, lz, e)
-								q.push(wx, y, wz, e, blockLayer)
+								q.pushWithState(wx, y, wz, e, blockLayer|allDirs, state+1)
 							}
 						}
 					}
@@ -1148,10 +1103,10 @@ func (ctx *lightCtx) seedAcross(ox, oz, ix, iz, dir int32, q *lightQueue, shades
 		outerState := oc.sharedBlockAt(olx, y, olz)
 		state := ic.sharedBlockAt(ilx, y, ilz)
 		if spread(sky, int(dir), outerState, state) > ic.lightGet(&ic.skyLight, ilx, y, ilz) {
-			q.push(ox, y, oz, sky, skyLayer)
+			q.pushWithState(ox, y, oz, sky, skyLayer|allDirs, outerState+1)
 		}
 		if spread(block, int(dir), outerState, state) > ic.lightGet(&ic.blockLight, ilx, y, ilz) {
-			q.push(ox, y, oz, block, blockLayer)
+			q.pushWithState(ox, y, oz, block, blockLayer|allDirs, outerState+1)
 		}
 	}
 }
@@ -1217,7 +1172,7 @@ func (w *World) relightBox(minX, minZ, maxX, maxZ int32) {
 	ctx.scanEmitters(minX, minZ, maxX, maxZ, q)
 	ctx.seedShell(minX, minZ, maxX, maxZ, q)
 
-	ctx.runLightBFS(q)
+	ctx.runIncreases(q)
 
 	for _, snap := range snapshots {
 		loaded := w.chunks[snap.pos]
@@ -1249,7 +1204,7 @@ func (w *World) lightAlone(c *Chunk) {
 	ctx := &lightCtx{w: w, alone: c}
 	ctx.fillSkyColumns(minX, minZ, minX+15, minZ+15, q)
 	ctx.scanEmitters(minX, minZ, minX+15, minZ+15, q)
-	ctx.runLightBFS(q)
+	ctx.runIncreases(q)
 }
 
 // joinBorders runs light across the chunk's four borders, both ways.
@@ -1279,5 +1234,5 @@ func (ctx *lightCtx) joinBorders(pos ChunkPos) {
 			ctx.seedAcross(x, maxZ, x, maxZ+1, dirSouth, q, shades)
 		}
 	}
-	ctx.runLightBFS(q)
+	ctx.runIncreases(q)
 }

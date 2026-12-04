@@ -2,6 +2,22 @@ package entity
 
 import "testing"
 
+// BenchmarkFireballStep measures the flight tick of a burning fireball in air.
+func BenchmarkFireballStep(b *testing.B) {
+	w := newTestWorld()
+	p := NewThrown(1, ThrownLargeFireball, 0, 65, 0, .25, 0, 0, 0, 1)
+	b.ReportAllocs()
+	for b.Loop() {
+		p.X, p.Y, p.Z = 0, 65, 0
+		p.VX, p.VY, p.VZ = .25, 0, 0
+		p.FireTicks = 50
+		p.Step(w, nil, nil)
+	}
+	if p.Dead {
+		b.Fatal("fireball hit something")
+	}
+}
+
 // BenchmarkThrownWaterStep measures a snowball's submerged flight tick.
 func BenchmarkThrownWaterStep(b *testing.B) {
 	w := newTestWorld()

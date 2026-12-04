@@ -16,6 +16,8 @@ type entityQuery struct {
 	*command.EntityQuery
 	candidates *[]entityCandidate
 	storage    *[]entityCandidate
+	// Seat maintenance can still resolve a live vehicle after its terrain leaves.
+	includeUnloaded bool
 	// A small first batch avoids bounds, chunk and tag work for higher IDs.
 	// If it cannot fill the result, the remainder is collected in one pass.
 	batch int

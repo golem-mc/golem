@@ -191,7 +191,7 @@ func (ctx *lightCtx) putLight(layer int, x, y, z int32, v uint8) {
 		return
 	}
 	i, high := lightNibbleIndex(x&15, lightLocalY(y), z&15)
-	if lightNibbleAt(ctx.layer(c, layer)[si], i, high) == v {
+	if lightNibbleAt(ctx.readLayer(c, layer)[si], i, high) == v {
 		return
 	}
 	ctx.writeLightNibble(c, layer, si, i, high, v)
@@ -329,7 +329,7 @@ func (ctx *lightCtx) runDecreases(dq, iq *lightQueue) {
 			lx, ly, lz := nx&15, ny-worldMinY, nz&15
 			si := int(ly/sectionSize) + 1 // light has one section below the world
 			i, high := lightNibbleIndex(lx, ly%sectionSize, lz)
-			to := lightNibbleAt(ctx.layer(c, layer)[si], i, high)
+			to := lightNibbleAt(ctx.readLayer(c, layer)[si], i, high)
 			if to == 0 {
 				continue
 			}
@@ -366,7 +366,7 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 		source, _ := ctx.resolve(e.x, e.z)
 		var held uint8
 		if source != nil {
-			held = source.lightGet(ctx.layer(source, layer), e.x&15, e.y, e.z&15)
+			held = source.lightGet(ctx.readLayer(source, layer), e.x&15, e.y, e.z&15)
 		}
 		if e.layer&emitFlag != 0 && held < e.v {
 			ctx.putLight(layer, e.x, e.y, e.z, e.v)
@@ -401,7 +401,7 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 				lx, ly, lz := nx&15, ny-worldMinY, nz&15
 				si := int(ly/sectionSize) + 1
 				i, high := lightNibbleIndex(lx, ly%sectionSize, lz)
-				old := lightNibbleAt(ctx.layer(c, layer)[si], i, high)
+				old := lightNibbleAt(ctx.readLayer(c, layer)[si], i, high)
 				if old >= e.v-1 {
 					continue
 				}
@@ -433,7 +433,7 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 			lx, ly, lz := nx&15, ny-worldMinY, nz&15
 			si := int(ly/sectionSize) + 1 // light has one section below the world
 			i, high := lightNibbleIndex(lx, ly%sectionSize, lz)
-			old := lightNibbleAt(ctx.layer(c, layer)[si], i, high)
+			old := lightNibbleAt(ctx.readLayer(c, layer)[si], i, high)
 			// A neighbour holding e.v-1 or more cannot be raised: spread gives at most e.v-1.
 			if old >= e.v-1 {
 				continue

@@ -4,7 +4,13 @@ Thanks for wanting to help. golem is a Minecraft: Java Edition server written
 from scratch in Go. Its goal is a server that a vanilla client cannot tell
 apart from the vanilla one, plus Bukkit-style plugins written in Go. It
 implements exactly one Minecraft version at a time (currently 26.3), so
-"matches vanilla" always means that version.
+"matches vanilla" always means that version. golem matches what a player or a
+client can observe, but it is not a port of vanilla's Java: the code is meant
+to be simple, fast, idiomatic Go.
+
+The rules for the code itself (where things live, the patterns to copy,
+comments and tests) are in [AGENTS.md](AGENTS.md). They are written for
+coding agents and apply to everyone.
 
 ## Setup
 
@@ -43,21 +49,8 @@ There is no need to run the whole suite locally (`mise run test` and
 `mise run check` do); CI runs it on every pull request, alongside the Build,
 Lint, Fix, Format and Tidy jobs.
 
-Tests have to be cheap, because every pull request waits for the whole suite:
-
-- Generate only the chunks the assertion needs (an overworld chunk costs about
-  0.1s of CPU) and share a package's existing generator or fixture rather than
-  building a new one.
-- Aim for well under 10 seconds per test. If one must be slower, say why in a
-  comment.
-- Black-box tests live in `internal/server/tests/` and use the helpers in
-  [internal/server/servertest](internal/server/servertest): join with
-  `servertest.Join` or `JoinAs`, and wait in ticks (`HoldTicks`, `RunTicks`,
-  `UntilTicks`) rather than wall-clock time. Hold or freeze the loop
-  (`HoldTicks`, `FreezeUntilHeld`) when a test counts ticks or reads state
-  that keeps changing on its own.
-- A test that fails only on a busy machine is a flaky test; fix it rather than
-  retrying it.
+Tests have to be cheap, because every pull request waits for the whole suite;
+[AGENTS.md](AGENTS.md#tests) says how to keep them so.
 
 ## Matching vanilla
 
@@ -83,52 +76,6 @@ Where golem deliberately differs from vanilla, the difference is documented
 (for example `/help` is Bukkit's paged help, described in
 [docs/plugins.md](docs/plugins.md)). If you think a deviation is warranted,
 raise it in the pull request instead of slipping it in.
-
-## Code conventions
-
-New code is written by copying the nearest existing example, so look for one
-first. If your case does not fit it, extend the shared mechanism instead of
-writing a private copy.
-
-- **Registry IDs are typed, never names.** Compare `registry.Item` or
-  `registry.Block` constants, test tags with `InTag`, and use per-block tables
-  such as `registry.BlocksOf`. Never compare an item or block name string, and
-  never match on a name suffix.
-- **Block state** is read with `registry.StateValue`, `StateBool`, `StateInt`
-  and changed with `registry.WithProp`, `WithBool`, `WithInt`, `WithProps`,
-  keyed by a `registry.Prop`.
-- **Generated files are not edited by hand.** Every `*_gen.go` comes from a
-  generator in [tools/gen](tools/gen); change the generator and run
-  `mise run gen` (or one `gen:<name>`). `mise run gen:check` verifies the
-  committed tables are current. CI does not run it, so run it yourself after
-  changing a generator.
-- **Entity tracking** goes through the generic tracker in
-  `internal/server/tracker.go`; `internal/server/orbs.go` is a small complete
-  example. Synched entity metadata is declared once in a table
-  (`internal/server/mobmeta.go`, `arrowmeta.go`, `minecartmeta.go`).
-- **Large ticks are phased**: read inputs with no lock held, step under the
-  locks while collecting effects, release, then apply them in a documented
-  order (`internal/server/mobtick.go` with `mobeffects.go`). Do not grow a tick
-  function by another block.
-- **Item uses on a block** are entries in the table in
-  `internal/server/itemuseon.go`, not another branch in `placeBlock`.
-- **A refactor should shrink the code.** Its production diff should be net zero
-  or negative. A refactor that must not change what the client is sent should
-  prove it with a test that records the packets before and after.
-
-### Comments
-
-- Keep the non-obvious why: an invariant, a lock order, a wire-format quirk, a
-  reason for an ordering, a deliberate difference from vanilla, the unit or
-  range of a number.
-- Point at vanilla with a short tag, such as
-  `// vanilla: ServerExplosion.calculateExplodedPositions`, and keep the
-  source of a number next to the number.
-- Leave out comments that restate the code or retell vanilla's behaviour at
-  length, history ("previously", "no longer"), and issue or pull request
-  numbers.
-- Doc comments on exported identifiers are one sentence starting with the
-  identifier's name.
 
 ## Plugins
 
