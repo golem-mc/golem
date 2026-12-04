@@ -38,8 +38,8 @@ func (m *Mob) SaveEntityFields(tag nbt.CompoundTag) {
 }
 
 func (m *Mob) entityFields(c mobCodec) {
-	mobNumber(&c, "Air", nbt.Short(clampToShort(m.AirSupply)), nbt.IntElement, func(v int32) { m.AirSupply = int(v) })
-	c.field("fall_distance", nbt.Double(m.FallDistance), func(t nbt.Tag) {
+	mobNumber(&c, "Air", c.built(func() nbt.Tag { return nbt.Short(clampToShort(m.AirSupply)) }), nbt.IntElement, func(v int32) { m.AirSupply = int(v) })
+	c.field("fall_distance", c.built(func() nbt.Tag { return nbt.Double(m.FallDistance) }), func(t nbt.Tag) {
 		v, ok := nbt.NumberValue(t)
 		if !ok {
 			v = nbt.DoubleFieldOr(c.tag, "FallDistance", 0)
@@ -65,11 +65,11 @@ func (m *Mob) entityFields(c mobCodec) {
 }
 
 func (m *Mob) healthField(c mobCodec) {
-	mobNumber(&c, "Health", nbt.Float(m.Health), nbt.FloatValue, func(v float32) { m.Health = min(max(float64(v), 0), m.healthCap()) })
+	mobNumber(&c, "Health", c.built(func() nbt.Tag { return nbt.Float(m.Health) }), nbt.FloatValue, func(v float32) { m.Health = min(max(float64(v), 0), m.healthCap()) })
 }
 
 func (m *Mob) absorptionField(c mobCodec) {
-	mobNumber(&c, "AbsorptionAmount", nbt.Float(m.Absorption), nbt.FloatValue, func(v float32) { m.Absorption = max(float64(v), 0) })
+	mobNumber(&c, "AbsorptionAmount", c.built(func() nbt.Tag { return nbt.Float(m.Absorption) }), nbt.FloatValue, func(v float32) { m.Absorption = max(float64(v), 0) })
 }
 
 func (m *Mob) fields(c mobCodec) {
@@ -642,6 +642,13 @@ func pos3(t nbt.Tag) (nbt.IntArray, bool) {
 		return nil, false
 	}
 	return p, true
+}
+
+func (c *mobCodec) built(build func() nbt.Tag) nbt.Tag {
+	if c.load {
+		return nil
+	}
+	return build()
 }
 
 func (c *mobCodec) uuidTag(ok bool, id uuid.UUID) nbt.Tag {
