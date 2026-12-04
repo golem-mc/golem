@@ -250,12 +250,15 @@ func BenchmarkVehicleColumnDispatch(b *testing.B) {
 		spaced, above int
 		hopper        bool
 		powered       bool
+		covered       bool
 	}{
 		{name: "no_hopper", spaced: 200},
 		{name: "one_hopper", spaced: 200, hopper: true},
 		{name: "powered_hopper", spaced: 200, hopper: true, powered: true},
 		{name: "empty_index", hopper: true},
 		{name: "overlapping_boats", spaced: 200, above: 8, hopper: true},
+		{name: "covered_hopper", hopper: true, covered: true},
+		{name: "covered_hopper_with_boats", spaced: 200, hopper: true, covered: true},
 	} {
 		b.Run(bc.name, func(b *testing.B) {
 			s, w := newBlockBenchServer(b, 0)
@@ -273,9 +276,17 @@ func BenchmarkVehicleColumnDispatch(b *testing.B) {
 				// Without the hold the block entity pass skips the hopper.
 				b.Cleanup(w.HoldEntityTicking(world.ChunkPos{}))
 			}
+			var chest *world.BlockEntity
+			if bc.covered {
+				w.SetBlock(0, 65, 0, registry.BlockChest.DefaultState())
+				chest = w.EnsureBlockEntity(0, 65, 0, world.KindChest)
+			}
 			s.tickBlockEntities()
 			if bc.powered && !hopper.Sleeping() {
 				b.Fatal("powered hopper did not sleep after warmup")
+			}
+			if bc.covered && (hopper.Sleeping() || hopper.HopperTargets == nil || !hopper.HopperTargets.Pull.Failed || hopper.HopperTargets.Pull.Entities[0] != chest) {
+				b.Fatal("covered hopper did not stay awake and cache a failed chest pull")
 			}
 			b.ReportAllocs()
 			b.ResetTimer()
