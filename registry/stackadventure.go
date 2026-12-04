@@ -178,8 +178,6 @@ func (lookup *TagLookup) readAdventureOrEntityData(stack *protocol.ItemStack, na
 	return true, true
 }
 
-// putAdventureAndEntityData is StackComponents for the components
-// readAdventureOrEntityData reads; it returns components, made when nil.
 func putAdventureAndEntityData(stack protocol.ItemStack, components nbt.Compound) {
 	for _, adventure := range [...]struct {
 		name       string
