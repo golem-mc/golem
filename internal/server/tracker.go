@@ -434,16 +434,22 @@ func (v *trackedBody[B, S]) schedule(synced bool) moveTick {
 	return mt
 }
 
-// teleportTick is the movement tick of a kind with no schedule of its own: it
-// carries a pending teleport and nothing else, and takes the mark.
+// teleportTick keeps the idle path small enough to inline in the tracking pass.
 func (v *trackedBody[B, S]) teleportTick() moveTick {
-	mt := v.t.takeTeleport()
-	if v.k.seat != nil {
-		riding := v.k.seat(v.b).riding()
-		mt.gate = v.t.wasRiding || riding && mt.teleported
-		return v.t.ride(mt, riding)
+	if v.t.teleported || v.t.wasRiding {
+		return v.teleportOrDismount()
 	}
-	return mt
+	return moveTick{}
+}
+
+func (v *trackedBody[B, S]) teleportOrDismount() moveTick {
+	mt := v.t.takeTeleport()
+	if v.k.seat == nil {
+		return mt
+	}
+	riding := v.k.seat(v.b).riding()
+	mt.gate = riding || v.t.wasRiding
+	return v.t.ride(mt, riding)
 }
 
 // stepDue advances one movement tick and reports what it owes. synced opens
