@@ -5,8 +5,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// spawnEntity holds wire values; angles are already quantized so a tracked
-// baseline can be sent without a second conversion.
 type spawnEntity struct {
 	id, typ             int32
 	uuid                uuid.UUID
@@ -16,12 +14,8 @@ type spawnEntity struct {
 	data                int32
 }
 
-// spawnEntityPayload encodes Spawn Entity; metadata and pairing order are
-// supplied by the caller.
-// vanilla: ClientboundAddEntityPacket
 func spawnEntityPayload(v spawnEntity) []byte {
 	var b protocol.Buffer
-	// Ordinary IDs, coordinates and packed motion fit in one allocation.
 	b.Grow(64)
 	b.PutVarInt(v.id)
 	b.PutUUID(v.uuid)

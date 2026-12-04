@@ -14,28 +14,16 @@ import (
 	"github.com/google/uuid"
 )
 
-// fireballPass gathers what the fireballs of one thrown tick do after the
-// tick's locks are released.
 type fireballPass struct {
 	landings   []fireballLanding
 	playerHits []fireballPlayerHit
 	effects    []fireballEffectTell
 	bulletHits []bulletPlayerHit
 	spitHits   []bulletPlayerHit
-	// strikes are bullets a thrown body hit, gone at once.
-	strikes []bulletStrike
+	strikes    []bulletStrike
 }
 
-// bulletStrike is a shulker bullet broken where it flew.
-type bulletStrike struct {
-	w       *world.World
-	id      int32
-	x, y, z float64
-}
-
-// fireballLanding is a fireball's flight ended, on a block or a body.
 type fireballLanding struct {
-	// tags are the projectile's scoreboard tags, read under its lock.
 	tags                   []string
 	cloudX, cloudY, cloudZ float64
 	silent                 bool
@@ -47,10 +35,10 @@ type fireballLanding struct {
 	ownerID                int32
 	ownerUUID              uuid.UUID
 	ownerMob               bool
-	// ownerPlayer marks a fireball a player owns: one they turned back.
+
 	ownerPlayer bool
 	power       int
-	// dangerous is a charged wither skull's flag.
+
 	dangerous bool
 	rng       *rand.Rand
 	x, y, z   float64
@@ -58,7 +46,6 @@ type fireballLanding struct {
 	onBlock   bool
 }
 
-// fireballPlayerHit is a fireball striking a player.
 type fireballPlayerHit struct {
 	victim      *client
 	kind        entity.ThrownKind
@@ -70,20 +57,15 @@ type fireballPlayerHit struct {
 	custom      customName
 	x, y, z     float64
 	vx, vz      float64
-	// heal is the owner a wither skull heals when the blow kills.
+
 	heal skullHeal
 }
 
-// fireballEffectTell is the effect a skull or bullet left on a mob, told to
-// the players tracking and riding it.
 type fireballEffectTell struct {
 	w *world.World
 	splashMobTell
 }
 
-// fireballHitMob deals a fireball's blow to a mob under the mob lock: the
-// burn of a small fireball (put back if the hurt is refused) and the Wither
-// of a skull.
 func (s *Server) fireballHitMob(pass *fireballPass, dim *dimension, it *thrownEntity, m *entity.Mob,
 	shooter entity.HurtSource, from *entity.HitSource) (entity.HurtResult, registry.DamageType) {
 	t := it.throwable
@@ -120,13 +102,10 @@ func (s *Server) fireballHitMob(pass *fireballPass, dim *dimension, it *thrownEn
 	return hurt, damageType
 }
 
-// finishFireballs runs what the tick's fireballs did to players, blocks and
-// the air around them, with no tick lock held.
 func (s *Server) finishFireballs(pass *fireballPass) {
 	for _, hit := range pass.playerHits {
 		w := hit.victim.theWorld()
 		damage, damageType := entity.FireballDamage(hit.kind, hit.ownerID != 0, hit.ownerLiving)
-		// All three damage types scale only when a living non-player caused them.
 		if hit.ownerMob {
 			damage = rules.ScaledWithDifficulty(damage, w.Difficulty())
 		}
@@ -139,7 +118,6 @@ func (s *Server) finishFireballs(pass *fireballPass) {
 			entityID: hit.ownerID, directID: hit.id + 1, x: hit.x, y: hit.y, z: hit.z,
 			killer: killer, directName: s.directNameOf(killer, hit.kind.EntityType(), hit.uuid, hit.custom),
 			flying: true, flightVX: hit.vx, flightVZ: hit.vz})
-		// vanilla: LargeFireball.onHitEntity runs the walk whether or not the hurt landed
 		if hit.kind == entity.ThrownLargeFireball {
 			s.thornsOnOwner(w, hit.victim, hit.ownerID, damageType, -1)
 		}
@@ -163,9 +141,7 @@ func (s *Server) finishFireballs(pass *fireballPass) {
 			s.thornsOnOwner(w, hit.victim, hit.ownerID, damageType, -1)
 		}
 	}
-	for _, hit := range pass.strikes {
-		s.bulletStruck(hit.w, hit.id, hit.x, hit.y, hit.z)
-	}
+	applyEach(s, pass.strikes, (*Server).bulletStruck)
 	for _, hit := range pass.bulletHits {
 		s.bulletHitPlayer(hit)
 	}
@@ -188,7 +164,6 @@ func (s *Server) finishFireballs(pass *fireballPass) {
 		case entity.ThrownShulkerBullet:
 			s.bulletLand(land)
 		case entity.ThrownLlamaSpit:
-			// vanilla: LlamaSpit.onHitBlock discards the spit, nothing more
 
 		case entity.ThrownSmallFireball:
 			s.fireballLight(land)
@@ -198,9 +173,6 @@ func (s *Server) finishFireballs(pass *fireballPass) {
 	}
 }
 
-// fireballLight sets fire on the air in front of the block a small fireball
-// struck; a mob's fireball does so only while mob_griefing allows it.
-// vanilla: SmallFireball.onHitBlock
 func (s *Server) fireballLight(land fireballLanding) {
 	if !land.onBlock || (land.ownerMob && !land.w.BoolRule(world.RuleMobGriefing)) {
 		return
@@ -213,10 +185,6 @@ func (s *Server) fireballLight(land fireballLanding) {
 	s.setBlockAndTell(land.w, x, y, z, rules.FireStateForPlacement(land.w, x, y, z))
 }
 
-// fireballExplode is a large fireball's or a wither skull's blast. The
-// skull's power is fixed at 1 and sets no fires; the fireball's fires follow
-// mob_griefing.
-// vanilla: LargeFireball.onHit, WitherSkull.onHit
 func (s *Server) fireballExplode(land fireballLanding) {
 	radius, fire := 1.0, false
 	if land.kind == entity.ThrownLargeFireball {
@@ -227,7 +195,6 @@ func (s *Server) fireballExplode(land fireballLanding) {
 		directType, directTypeID = "minecraft:wither_skull", protocol.EntityTypeWitherSkull
 	}
 	killer := s.entityKiller(land.w, land.ownerID)
-	// vanilla: DamageSources.explosion picks player_explosion when both entities exist
 	damageType := rules.DamageTypeExplosion
 	if killer != nil {
 		damageType = rules.DamageTypePlayerExplosion
@@ -247,10 +214,9 @@ func (s *Server) fireballExplode(land fireballLanding) {
 		directLoot:  &rules.LootEntity{Type: directType, Tags: land.tags},
 		damageType:  damageType,
 		rng:         land.rng,
-		// vanilla: Level.ExplosionInteraction.MOB
 		interaction: rules.MobExplosionInteraction(s.world),
 		fire:        fire,
-		// vanilla: Ghast.isReflectedFireball
+
 		reflectedFireball: land.kind == entity.ThrownLargeFireball && land.ownerPlayer,
 		sourceTeam:        sourceTeam,
 	}
@@ -260,9 +226,6 @@ func (s *Server) fireballExplode(land fireballLanding) {
 	s.runExplosion(b)
 }
 
-// dangerousSkullResistanceOf caps a cell's blast resistance at 0.8 unless
-// the block is wither-immune, so a charged skull breaks what the Wither can.
-// vanilla: WitherSkull.getBlockExplosionResistance, WitherBoss.canDestroy
 func dangerousSkullResistanceOf(w *world.World) func(bx, by, bz int32) (float64, bool) {
 	return func(bx, by, bz int32) (float64, bool) {
 		state := w.BlockAt(bx, by, bz)
@@ -277,9 +240,6 @@ func dangerousSkullResistanceOf(w *world.World) func(bx, by, bz int32) (float64,
 	}
 }
 
-// spawnFireball puts a hurting projectile of the kind given into the world,
-// flying along the direction given at its acceleration power.
-// vanilla: AbstractHurtingProjectile.assignDirectionalMovement
 func (s *Server) spawnFireball(kind entity.ThrownKind, w *world.World, x, y, z, dx, dy, dz float64,
 	ownerID int32, ownerUUID uuid.UUID, explosionPower int, seed int64, prep ...func(*entity.Thrown)) int32 {
 	item := "minecraft:fire_charge"
@@ -308,12 +268,6 @@ func (s *Server) spawnFireball(kind entity.ThrownKind, w *world.World, x, y, z, 
 	return t.ID
 }
 
-// attackFireball is a player's blow on a thrown body: a redirectable one in
-// reach turns along the player's look and becomes theirs, and the blow
-// deals no damage. A fresh wind charge refuses the turn, and the blow's
-// hurt, which it refuses too, plays the same sound. It reports whether the
-// target was a thrown body at all.
-// vanilla: Player.attack, Player.deflectProjectile
 func (c *client) attackFireball(target int32) bool {
 	s := c.srv
 	pos := c.player.Position()
@@ -350,18 +304,13 @@ func (c *client) attackFireball(target int32) bool {
 	return true
 }
 
-// redirectTell is the motion a redirection sends the body's watchers; w is
-// nil when the body kept its motion.
 type redirectTell struct {
 	w        *world.World
 	watchers []uuid.UUID
 	packets  []outbound
 }
 
-// redirectLocked deflects a redirectable body along the look (aimed false:
-// the deflector is gone, the motion stays) and hands it to the owner. The
-// arrow lock is held.
-// vanilla: Projectile.deflect, ProjectileDeflection.AIM_DEFLECT
+// The caller holds the arrow lock.
 func redirectLocked(it *thrownEntity, lx, ly, lz float64, aimed bool, ownerID int32, ownerUUID uuid.UUID) redirectTell {
 	t := it.throwable
 	if !t.Deflect(lx, ly, lz, aimed, ownerID) {
@@ -375,17 +324,13 @@ func redirectLocked(it *thrownEntity, lx, ly, lz float64, aimed bool, ownerID in
 		packets: hurtingMotion(t)}
 }
 
-// tellRedirect sends a redirection's motion with no lock held.
 func (s *Server) tellRedirect(tell redirectTell) {
 	if tell.w != nil {
 		s.tellWatchers(tell.w, tell.watchers, tell.packets)
 	}
 }
 
-// redirectByHitLocked is a projectile's hit on a redirectable body: it turns
-// along the look of the hitter's owner, when that body is here, and takes
-// the hitter's owner. The arrow and mob locks are held.
-// vanilla: Projectile.onRedirectProjectile
+// The caller holds the arrow and mob locks.
 func (s *Server) redirectByHitLocked(w *world.World, id int32, bodies *arrowBodies, ownerID int32, ownerUUID uuid.UUID) redirectTell {
 	it := s.redirectableByIDLocked(w, id)
 	if it == nil {
@@ -404,8 +349,6 @@ func (s *Server) redirectByHitLocked(w *world.World, id int32, bodies *arrowBodi
 	return redirectLocked(it, lx, ly, lz, aimed, ownerID, ownerUUID)
 }
 
-// redirectableByIDLocked finds the live redirectable body with the ID in
-// the world. The arrow lock is held.
 func (s *Server) redirectableByIDLocked(w *world.World, id int32) *thrownEntity {
 	for _, it := range s.thrown {
 		if it.throwable.ID == id && it.w == w && !it.throwable.Dead && it.throwable.Redirectable() {

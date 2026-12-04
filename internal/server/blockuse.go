@@ -10,19 +10,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Blocks that respond to an item or bare hand themselves: cakes, candles,
-// flower pots, composters, cauldrons. Package rules decides the block changes.
-
-// useCakeOrCandle puts a candle on a cake, puts a candle out, or takes a
-// bite. vanilla: CakeBlock, CandleBlock, CandleCakeBlock
 func (c *client) useCakeOrCandle(hand, x, y, z int32, ctx rules.PlacementContext) rules.BlockUseKind {
 	w := c.theWorld()
 	state := w.BlockAt(x, y, z)
 	held := c.heldItem(hand)
 	if held.Empty() {
-		// Only a hand that may build douses a candle; any hand douses a candle
-		// cake, and the bite needs none.
-		// vanilla: CandleBlock.useItemOn, CandleCakeBlock.useItemOn
 		if out, ok := rules.CandleOut(state, ctx.CursorY); ok &&
 			(rules.ModeMayBuild(c.player.GameMode()) || !registry.BlockOf(state).InTag(registry.TagIDCandles)) {
 			c.srv.broadcastSoundPacketExcept(w, nil, candleExtinguishSound(float64(x), float64(y), float64(z)))
@@ -54,7 +46,6 @@ func (c *client) useCakeOrCandle(hand, x, y, z int32, ctx rules.PlacementContext
 		return rules.BlockUsePass
 	}
 	if registry.BlockOf(state) != registry.BlockCake {
-		// The candle comes off with the first bite. vanilla: CandleCakeBlock.dropResources
 		loot := rules.LootContext{BlockState: state, HasBlock: true, Level: c.srv.lootLevelAtBlock(w, x, y, z)}
 		for _, stack := range rules.RollLoot(rules.BlockLootTable(registry.BlockOf(state)), &loot, c.srv.lootRng) {
 			c.srv.spawnBlockDrop(w, x, y, z, stack)
@@ -71,7 +62,6 @@ func (c *client) useCakeOrCandle(hand, x, y, z int32, ctx rules.PlacementContext
 	return rules.BlockUseDefault
 }
 
-// useFlowerPot pots or unpots a plant. vanilla: FlowerPotBlock
 func (c *client) useFlowerPot(hand, x, y, z int32) rules.BlockUseKind {
 	w := c.theWorld()
 	held := c.heldItem(hand)
@@ -85,7 +75,6 @@ func (c *client) useFlowerPot(hand, x, y, z int32) rules.BlockUseKind {
 		return use
 	}
 	if after == state {
-		// Both unchanged interactions return CONSUME. vanilla: FlowerPotBlock
 		c.useSwing = swingNone
 		return use
 	}
@@ -101,9 +90,6 @@ func (c *client) useFlowerPot(hand, x, y, z int32) rules.BlockUseKind {
 	return use
 }
 
-// useComposter adds a compostable, or takes bone meal from a ready
-// composter. vanilla: ComposterBlock.useItemOn, useWithoutItem,
-// extractProduce
 func (c *client) useComposter(hand, x, y, z int32) rules.BlockUseKind {
 	w := c.theWorld()
 	state := w.BlockAt(x, y, z)
@@ -137,9 +123,6 @@ func (c *client) useComposter(hand, x, y, z int32) rules.BlockUseKind {
 	return rules.BlockUseDefault
 }
 
-// useCauldron handles a held stack on a cauldron: buckets pour or fill,
-// anything else goes to useCauldronItem.
-// vanilla: CauldronInteractions.emptyBucket, fillBucket
 func (c *client) useCauldron(hand, x, y, z int32) bool {
 	w := c.theWorld()
 	held := c.heldItem(hand)
@@ -153,7 +136,6 @@ func (c *client) useCauldron(hand, x, y, z int32) bool {
 	if !ok || refused {
 		return ok
 	}
-	// vanilla: CauldronInteractions.fillBucket, emptyBucket
 	state, allowed := c.pluginCauldronChange(w, x, y, z, use.State)
 	if !allowed {
 		return true
@@ -167,8 +149,6 @@ func (c *client) useCauldron(hand, x, y, z int32) bool {
 	}
 	c.filledResult(hand, protocol.ItemStack{ItemID: int32(use.Bucket), Count: 1}, true)
 	c.setUsedBlock(w, x, y, z, use.State)
-	// The bucket's own events name no source entity.
-	// vanilla: CauldronInteractions.fillBucket, emptyBucket
 	fluidEvent := rules.GameEventFluidPickup
 	if use.Bucket == registry.ItemBucket {
 		fluidEvent = rules.GameEventFluidPlace
@@ -180,8 +160,6 @@ func (c *client) useCauldron(hand, x, y, z int32) bool {
 	return true
 }
 
-// useCauldronItem handles a bottle, dyed item, banner or shulker box on a
-// cauldron. vanilla: CauldronInteractions.bootStrap
 func (c *client) useCauldronItem(hand, x, y, z int32, held protocol.ItemStack) bool {
 	w := c.theWorld()
 	use, ok := rules.CauldronItemUse(w.BlockAt(x, y, z), held)
@@ -193,9 +171,6 @@ func (c *client) useCauldronItem(hand, x, y, z int32, held protocol.ItemStack) b
 		return true
 	}
 	use.State = state
-	// Only bottle and potion interactions count item use; dye, banner and
-	// shulker box ones count their own custom stats.
-	// vanilla: CauldronInteractions.bootStrap
 	if name := registry.Item(held.ItemID); name == registry.ItemGlassBottle || name == registry.ItemPotion {
 		c.awardItemStat(registry.StatTypeUsed, held.ItemID, 1)
 	}
@@ -218,9 +193,6 @@ func (c *client) useCauldronItem(hand, x, y, z int32, held protocol.ItemStack) b
 	return true
 }
 
-// cauldronItemEvents posts what an item used on a cauldron made: block_change
-// for a level lowered or taken, and fluid_place or fluid_pickup for a bottle.
-// vanilla: LayeredCauldronBlock.lowerFillLevel, CauldronInteractions.bootStrap
 func (c *client) cauldronItemEvents(w *world.World, x, y, z int32, before uint16, use rules.CauldronItem) {
 	was, _ := registry.StateInt(before, registry.PropLevel)
 	now, _ := registry.StateInt(use.State, registry.PropLevel) // 0 for the emptied cauldron
@@ -240,14 +212,8 @@ func (c *client) cauldronItemEvents(w *world.World, x, y, z int32, before uint16
 	c.srv.gameEvent(w, fluid, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, rules.GameEventContext{})
 }
 
-// useWaterBottleOnMud is PotionItem.useOn: a water bottle on a non-bottom
-// face of a convertible_to_mud block makes mud, with splash and empty
-// sounds and five splash particles. vanilla: PotionItem.useOn
 func (c *client) useWaterBottleOnMud(hand, x, y, z, face int32) bool {
 	held := c.heldItem(hand)
-	// Only the potion family runs PotionItem.useOn (ThrowablePotionItem extends
-	// it without overriding), so other stacks with water potion_contents do not
-	// convert. vanilla: PotionItem.useOn, ThrowablePotionItem
 	if name := registry.Item(held.ItemID); name != registry.ItemPotion && name != registry.ItemSplashPotion && name != registry.ItemLingeringPotion {
 		return false
 	}
@@ -265,8 +231,6 @@ func (c *client) useWaterBottleOnMud(hand, x, y, z, face int32) bool {
 		float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1.0, 1.0)
 
 	c.filledResult(hand, protocol.ItemStack{ItemID: int32(registry.ItemGlassBottle), Count: 1}, true)
-	// The particles are a block above the cell (vanilla sendParticles' y+1),
-	// scattered across the top.
 	for range 5 {
 		c.srv.sendParticles(w, protocol.ParticleSplash,
 			float64(x)+c.srv.levelRng.Float64(), float64(y)+1, float64(z)+c.srv.levelRng.Float64(),
@@ -277,24 +241,17 @@ func (c *client) useWaterBottleOnMud(hand, x, y, z, face int32) bool {
 		float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1.0, 1.0)
 
 	c.setUsedBlock(w, x, y, z, mud)
-	// No entity: PotionItem.useOn posts it with a null source.
 	c.srv.gameEvent(w, rules.GameEventFluidPlace, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, rules.GameEventContext{})
 	c.awardItemStat(registry.StatTypeUsed, held.ItemID, 1)
 	return true
 }
 
-// spendHeld takes one of the held item, except in creative. vanilla:
-// ItemStack.consume
 func (c *client) spendHeld(hand int32) {
 	if c.player.GameMode() != protocol.GameModeCreative {
 		_ = c.consumeHeld(hand)
 	}
 }
 
-// useJukebox inserts a disc into an empty jukebox or ejects the one in it,
-// reporting whether the click was spent. has_record decides: while set, an
-// insert is refused even with an empty slot.
-// vanilla: JukeboxBlock.useItemOn, useWithoutItem
 func (c *client) useJukebox(hand, x, y, z int32) bool {
 	w := c.theWorld()
 	state := w.BlockAt(x, y, z)
@@ -306,8 +263,6 @@ func (c *client) useJukebox(hand, x, y, z int32) bool {
 		return false
 	}
 	if registry.StateBool(state, registry.PropHasRecord) {
-		// With a song set, only the main hand ejects; the off hand's click is
-		// consumed without it. vanilla: useWithoutItem
 		if hand != protocol.HandMain {
 			c.useSwing = swingNone
 			return true
@@ -327,8 +282,6 @@ func (c *client) useJukebox(hand, x, y, z int32) bool {
 		if b.Slots[0].Empty() {
 			b.Put(0, one)
 			started = b.InventoryVersion()
-			// The song starts now; a jukebox loaded without the ticks tag carries -1
-			// and is not playing until this.
 			b.TicksSinceSongStarted = 0
 			inserted = true
 		}
@@ -344,17 +297,11 @@ func (c *client) useJukebox(hand, x, y, z int32) bool {
 		c.srv.broadcastLevelEvent(w,
 			protocol.WorldEventJukeboxPlay, x, y, z, registry.JukeboxSongID(song))
 	}
-	// In w, not the player's world: a listener of the first event may have
-	// moved the player. vanilla: JukeboxPlayable.tryInsertIntoJukebox
 	c.srv.gameEvent(w, rules.GameEventBlockChange, float64(x)+.5, float64(y)+.5, float64(z)+.5, c.gameEventContext(before))
 
 	return true
 }
 
-// ejectJukebox pops the disc from a jukebox with has_record, stopping its
-// song, clearing the property and dropping the disc above. A finished song
-// sends no stop; only a set one does. An empty slot leaves the block as is.
-// vanilla: JukeboxBlockEntity.popOutTheItem
 func (c *client) ejectJukebox(w *world.World, be *world.BlockEntity, x, y, z int32) bool {
 	var disc protocol.ItemStack
 	playing := false
@@ -379,13 +326,6 @@ func (c *client) ejectJukebox(w *world.World, be *world.BlockEntity, x, y, z int
 	return true
 }
 
-// useChiseledBookshelf inserts the held book into the clicked front cell or
-// takes the book there, reporting whether the click was spent. A book over
-// an empty cell goes in; an occupied cell is taken from with any hand (but
-// only the main hand's click takes); other front cells spend the click with
-// nothing done. The shelf redraws its bits and records the cell as last,
-// which its comparator outputs.
-// vanilla: ChiseledBookShelfBlock.useItemOn, useWithoutItem, addBook, removeBook
 func (c *client) useChiseledBookshelf(hand, x, y, z int32, ctx rules.PlacementContext) bool {
 	w := c.theWorld()
 	state := w.BlockAt(x, y, z)
@@ -402,7 +342,6 @@ func (c *client) useChiseledBookshelf(hand, x, y, z int32, ctx rules.PlacementCo
 	}
 	occupied := registry.StateBool(state, registry.BookshelfSlotProps[slot])
 	if held := c.heldItem(hand); !held.Empty() && registry.Item(held.ItemID).InTag(registry.ItemTagIDBookshelfBooks) && !occupied {
-		// The book the click put in, one of the held stack.
 		one := held
 		one.Count = 1
 		be.Use(func(b *world.BlockEntity) {
@@ -418,13 +357,10 @@ func (c *client) useChiseledBookshelf(hand, x, y, z int32, ctx rules.PlacementCo
 		c.srv.setBookshelfState(w, be, slot)
 		return true
 	}
-	// The rest was vanilla's TRY_WITH_EMPTY_HAND, answered only by the main
-	// hand's follow-up.
 	if hand != protocol.HandMain {
 		return false
 	}
 	if !occupied {
-		// The front's cells take the click even when nothing happened.
 		c.useSwing = swingNone
 		return true
 	}
@@ -441,8 +377,6 @@ func (c *client) useChiseledBookshelf(hand, x, y, z int32, ctx rules.PlacementCo
 		float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1.0, 1.0)
 
 	if book.Empty() {
-		// A cell the state marked occupied whose slot is empty (a stored compound
-		// reads empty) played vanilla's sound and changed nothing else.
 		return true
 	}
 	c.takeResult(book)
@@ -451,11 +385,6 @@ func (c *client) useChiseledBookshelf(hand, x, y, z int32, ctx rules.PlacementCo
 	return true
 }
 
-// useShelf spends a click on a shelf's front: a powered shelf swaps its
-// three cells with the far end of the hotbar, an unpowered one swaps the
-// clicked cell with the held stack. An off-hand click or a miss passes
-// through before that, so the held item's use follows.
-// vanilla: ShelfBlock.useItemOn
 func (c *client) useShelf(hand, x, y, z int32, ctx rules.PlacementContext) bool {
 	w := c.theWorld()
 	state := w.BlockAt(x, y, z)
@@ -463,7 +392,6 @@ func (c *client) useShelf(hand, x, y, z int32, ctx rules.PlacementContext) bool 
 		return false
 	}
 	if hand != protocol.HandMain {
-		// vanilla answers the off hand with PASS before the front hit.
 		return false
 	}
 	slot, hit := rules.ContainerHitSlot(registry.StateValue(state, registry.PropFacing), 1, 3, ctx)
@@ -477,12 +405,6 @@ func (c *client) useShelf(hand, x, y, z int32, ctx rules.PlacementContext) bool 
 	return c.shelfSwapSingle(x, y, z, slot, state)
 }
 
-// shelfSwapSingle swaps the held stack with the clicked cell either way. A
-// creative hand over an empty cell keeps its stack; an empty hand over an
-// empty cell passes through to the item's use. The sound is take, swap or
-// place by what moved. The shelf posts item_interact_finish, sourceless,
-// even for a click that moved nothing, unless the stack put in the hand turns
-// interact_vibrations off. vanilla: ShelfBlock.swapSingleItem
 func (c *client) shelfSwapSingle(x, y, z int32, slot int, state uint16) bool {
 	w := c.theWorld()
 	be := w.EnsureBlockEntity(x, y, z, world.KindShelf)
@@ -501,15 +423,12 @@ func (c *client) shelfSwapSingle(x, y, z int32, slot int, state uint16) bool {
 		held = inv.Slots[handSlot]
 		be.Use(func(b *world.BlockEntity) {
 			removed = b.Slots[slot]
-			// Lock order: inventory, entity, world. The mark fails when a break or
-			// unload removed the entity since the lookup; a stack put into it then
-			// would duplicate the broken block's spill.
+			// Lock order: inventory, entity, world.
 			if !w.TouchEntity(b) {
 				return
 			}
 			present = true
 			if removed.Empty() && held.Empty() {
-				// Nothing moves either way: vanilla passes the click through.
 				return
 			}
 			b.Put(slot, held)
@@ -549,19 +468,10 @@ func (c *client) shelfSwapSingle(x, y, z int32, slot int, state uint16) bool {
 	return true
 }
 
-// shelfSwapHotbar swaps each cell of every shelf in the clicked one's side
-// chain with a three-slot hotbar stretch anchored at the right: the
-// rightmost shelf takes 6-8, each to its left the three before, so a chain
-// of two takes 3-5 and 6-8. A powered shelf always spends the click, the
-// multi-swap sound playing only when something moved; the held stack stays.
-// Each shelf of the chain posts entity_interact, sourceless, moved or not.
-// vanilla: ShelfBlock.swapHotbar
 func (c *client) shelfSwapHotbar(x, y, z int32) bool {
 	w := c.theWorld()
 	chain := c.srv.physicsFor(w).ShelfChain(x, y, z)
-	// Block entities are prepared before the inventory lock: reading them
-	// takes the world lock, which the inventory closure must not want while the
-	// tick loop takes them the other way round.
+	// Resolve block entities before taking the inventory lock.
 	type shelfBE struct {
 		i       int
 		x, y, z int32
@@ -584,9 +494,6 @@ func (c *client) shelfSwapHotbar(x, y, z int32) bool {
 		for _, t := range touched {
 			marked := false
 			for s := range 3 {
-				// From the right: the rightmost shelf takes 6-8, each to its left the three
-				// before, so three shelves span 0-8. The bounds guard is dead in vanilla,
-				// which caps the chain at three.
 				hotbar := 9 - (len(chain)-t.i)*3 + s
 				if hotbar < 0 || hotbar >= player.HotbarSlots {
 					continue
@@ -597,9 +504,7 @@ func (c *client) shelfSwapHotbar(x, y, z int32) bool {
 					if cell.Empty() && stack.Empty() {
 						return
 					}
-					// Lock order: inventory, entity, world, once per shelf that still moves a
-					// cell. A failed mark means a break or unload removed the shelf since the
-					// lookup, so its cells are left alone rather than duplicating its spill.
+					// Lock order: inventory, entity, world.
 					if !marked {
 						if !w.TouchEntity(b) {
 							return
@@ -635,8 +540,6 @@ func (c *client) shelfSwapHotbar(x, y, z int32) bool {
 	return true
 }
 
-// bookshelfSound is a shelf click's insert or pickup sound, the enchanted
-// book's own for one. vanilla: ChiseledBookShelfBlock.addBook, removeBook
 func bookshelfSound(kind string, item int32) registry.Sound {
 	if registry.Item(item) == registry.ItemEnchantedBook {
 		if kind == "insert" {
@@ -650,11 +553,6 @@ func bookshelfSound(kind string, item int32) registry.Sound {
 	return registry.SoundBlockChiseledBookshelfPickup
 }
 
-// useDecoratedPot adds one held item to the pot's slot when empty or the
-// same item below its stack size, and wobbles the pot. A refused item or
-// bare main hand wobbles the other way with the failure sound; an off-hand
-// refusal falls through.
-// vanilla: DecoratedPotBlock.useItemOn, useWithoutItem
 func (c *client) useDecoratedPot(hand, x, y, z int32) bool {
 	w := c.theWorld()
 	state := w.BlockAt(x, y, z)
@@ -672,13 +570,10 @@ func (c *client) useDecoratedPot(hand, x, y, z int32) bool {
 		one := held
 		one.Count = 1
 		be.Use(func(b *world.BlockEntity) {
-			// A pending table rolls before the slot is read.
-			// vanilla: DecoratedPotBlockEntity.getTheItem
 			w.UnpackLoot(b)
 			slot := b.Slots[0]
 			maxCount := registry.StackMaxStackSize(held)
 			fits := slot.Empty() || (slot.Same(held) && slot.Count < maxCount)
-			// Mark first, so a pot broken since the lookup takes nothing.
 			if !fits || !w.TouchEntity(b) {
 				return
 			}
@@ -723,19 +618,12 @@ func (c *client) useDecoratedPot(hand, x, y, z int32) bool {
 	return true
 }
 
-// The pot's block event and wobble styles.
-// vanilla: DecoratedPotBlockEntity.EVENT_POT_WOBBLES, WobbleStyle
 const (
 	potWobbleEvent    = 1
 	potWobblePositive = 0
 	potWobbleNegative = 1
 )
 
-// useBell rings a bell hit on its body, reporting whether it did; other
-// clicks fall through to the held item. The ring is the block event the
-// client swings the bell away from the clicked side by, then the sound at
-// volume 2, both to the whole world since no client predicts them.
-// vanilla: BellBlock.useWithoutItem, onHit, attemptToRing, BellBlockEntity.onHit
 func (c *client) useBell(x, y, z int32, ctx rules.PlacementContext) bool {
 	if !rules.BellHit(c.theWorld().BlockAt(x, y, z), ctx.Face, ctx.CursorY) {
 		return false
@@ -746,12 +634,6 @@ func (c *client) useBell(x, y, z int32, ctx rules.PlacementContext) bool {
 	return true
 }
 
-// ringBell rings the bell, swinging it away from dir (a Direction 3D data
-// value: the click's side, or the facing for a redstone ring, which has no
-// direction) and playing its sound.
-// by is the client whose click rings it, nil on the tick goroutine; false
-// means a plugin cancelled the ring.
-// vanilla: BellBlock.attemptToRing, BellBlockEntity.onHit
 func (s *Server) ringBell(w *world.World, x, y, z int32, dir uint8, ctx rules.GameEventContext, by *client) bool {
 	if s.pluginOn(pluginruntime.BellRing) {
 		e := &plugin.BellRingEvent{Block: s.pluginBlock(w, x, y, z), Face: plugin.BlockFace(dir)}
@@ -783,11 +665,6 @@ func (s *Server) ringBell(w *world.World, x, y, z int32, dir uint8, ctx rules.Ga
 	return true
 }
 
-// filledResult swaps one held item for result. In creative the hand keeps
-// its item and result is added unless the inventory already has an equal
-// one (same components); limitCreative applies that rule, off for the
-// mooshroom's bowl, which adds stew on every creative click.
-// vanilla: ItemUtils.createFilledResult
 func (c *client) filledResult(hand int32, result protocol.ItemStack, limitCreative bool) {
 	held := c.heldItem(hand)
 	if c.player.GameMode() == protocol.GameModeCreative {
@@ -797,8 +674,6 @@ func (c *client) filledResult(hand int32, result protocol.ItemStack, limitCreati
 		}
 		has := false
 		c.player.Inventory(func(inv *player.Inventory) {
-			// contains checks carried slots, not the 2x2 grid, and matches components
-			// (another potion is not the water bottle). vanilla: Inventory.contains
 			for _, s := range inv.Slots[player.ArmorSlot:] {
 				if !s.Empty() && s.Same(result) {
 					has = true
@@ -818,13 +693,8 @@ func (c *client) filledResult(hand int32, result protocol.ItemStack, limitCreati
 	c.takeResult(result)
 }
 
-// takeResult adds a use's result to the inventory and sends the changed
-// slots. A survival overflow is thrown from the eyes with a throw's pickup
-// delay; creative's is voided. vanilla: player.drop, hasInfiniteMaterials
 func (c *client) takeResult(result protocol.ItemStack) {
 	if left := c.addToInventory(result); left > 0 && c.player.GameMode() != protocol.GameModeCreative {
-		// The leftover keeps the result's components: an enchanted book dropped
-		// from a full inventory must stay that book.
 		leftover := result
 		leftover.Count = left
 		c.throwItem(leftover)

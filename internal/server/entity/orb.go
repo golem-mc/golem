@@ -367,15 +367,13 @@ func (o *Orb) stepTick(w World, players []OrbPlayer, near func(*Orb) []*Orb, rid
 	// The effects of the blocks the move carried the orb through.
 	o.insideEffects(w, bodyMove{fx, fy, fz, o.X, o.Y, o.Z, ax, az, true}, &events)
 
-	// The drag: the air's, times the friction of the ground the orb rests
-	// on.
-	drag := orbAirDrag
+	drag := float32(orbAirDrag)
 	if o.OnGround {
-		drag *= groundFrictionBelow(w, o.X, o.Y, o.Z, orbHalfSize)
+		drag *= float32(groundFrictionBelow(w, o.X, o.Y, o.Z, orbHalfSize))
 	}
-	o.VX *= drag
-	o.VY *= drag
-	o.VZ *= drag
+	o.VX *= float64(drag)
+	o.VY *= float64(drag)
+	o.VZ *= float64(drag)
 
 	// Bounce: a landing still falling returns with 0.4 of its speed. Under
 	// noPhysics the fall is measured against zero, so any downward speed
@@ -458,10 +456,10 @@ func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
 	// held the orb from the tick before.
 	sideways := o.VX != 0 || o.VZ != 0
 	rel := AABB{-orbHalfSize, 0, -orbHalfSize, orbHalfSize, orbHeight, orbHalfSize}
-	inSnow, inLava := false, false
-	var cauldrons, snows [][3]int32
-	walkInside(w, []bodyMove{move}, rel, func(x, y, z int32, state uint16, _ int, from AABB, dx, dy, dz float64) bool {
-		inSnow = inSnow || rules.IsPowderSnow(state)
+	var steps insideSteps
+	steps.start()
+	walkInside(w, []bodyMove{move}, rel, func(x, y, z int32, state uint16, step int, from AABB, dx, dy, dz float64) bool {
+		steps.begin(step)
 		if vy, ok := projectileBubblePush(w, x, y, z, state, from, dx, dy, dz, o.VY, true, &spots); ok {
 			o.VY = vy
 			spots = spots[:0] // the orb splashes no surface
@@ -473,44 +471,67 @@ func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
 		fluid := sweptFluid(w, x, y, z, state, from, dx, dy, dz)
 		switch {
 		case rules.IsLayeredCauldron(state):
-			cauldrons = append(cauldrons, [3]int32{x, y, z})
+			steps.addCauldron(x, y, z)
 		case rules.IsPowderSnow(state):
-			snows = append(snows, [3]int32{x, y, z})
+			steps.addSnow(x, y, z)
 		case fluid == fluidWater:
-			o.fireTicks = 0
+			steps.addWater()
 		case fluid == fluidLava || sweptLavaCauldron(x, y, z, state, from, dx, dy, dz):
-			inLava = true
-			if o.fireTicks < fireTicksLava {
-				o.fireTicks = fireTicksLava
-			}
-			o.hurt(lavaDamage, events)
-			if !o.Invulnerable {
-				*events = append(*events, OrbEvent{Kind: OrbBurned})
-			}
+			steps.addLava()
+		case rules.IsCactus(state):
+			o.hurt(cactusDamage, events)
 		case rules.IsFire(state):
 			damage := fireBlockDamage
 			if rules.IsSoulFire(state) {
 				damage = soulFireDamage
 			}
-			if o.fireTicks < fireTicksFire {
-				o.fireTicks = fireTicksFire
-			}
-			o.hurt(damage, events)
+			steps.addFire(damage)
 		}
 		return !o.Dead // vanilla: the walk stops for a body no longer alive
 	})
-	applyFreeze(&o.TicksFrozen, inSnow, inLava)
-	// Both run before the extinguish, so a burning orb in each lowers the
-	// cauldron and breaks the snow.
-	// vanilla: LayeredCauldronBlock.entityInside, PowderSnowBlock.entityInside
-	if o.fireTicks > 0 {
-		for _, c := range cauldrons {
-			*events = append(*events, OrbEvent{Kind: OrbDousedCauldron, X: c[0], Y: c[1], Z: c[2]})
+	for i := range steps.view() {
+		if o.Dead {
+			break
 		}
-		for _, c := range snows {
-			*events = append(*events, OrbEvent{Kind: OrbMeltedSnow, X: c[0], Y: c[1], Z: c[2]})
+		st := steps.step(i)
+		applyFreeze(&o.TicksFrozen, st.snow, len(st.fires) > 0 || st.lava > 0)
+		if len(st.fires) > 0 {
+			if o.fireTicks < fireTicksFire {
+				o.fireTicks = fireTicksFire
+			}
+			for _, damage := range st.fires {
+				if o.Dead {
+					break
+				}
+				o.hurt(damage, events)
+			}
 		}
-		if len(cauldrons)+len(snows) > 0 {
+		if o.Dead {
+			break
+		}
+		if st.lava > 0 {
+			if o.fireTicks < fireTicksLava {
+				o.fireTicks = fireTicksLava
+			}
+			for range st.lava {
+				if o.Dead {
+					break
+				}
+				o.hurt(lavaDamage, events)
+				if !o.Invulnerable {
+					*events = append(*events, OrbEvent{Kind: OrbBurned})
+				}
+			}
+		}
+		if !o.Dead && st.extinguish {
+			if o.fireTicks > 0 {
+				for _, c := range st.cauldrons {
+					*events = append(*events, OrbEvent{Kind: OrbDousedCauldron, X: c[0], Y: c[1], Z: c[2]})
+				}
+				for _, c := range st.snows {
+					*events = append(*events, OrbEvent{Kind: OrbMeltedSnow, X: c[0], Y: c[1], Z: c[2]})
+				}
+			}
 			o.fireTicks = 0
 		}
 	}
@@ -620,35 +641,33 @@ func (o *Orb) updateFluids(w World) (inWater, inLava bool) {
 	return inWater, inLava
 }
 
-// move moves the orb along its velocity as far as blocks allow, vertical
-// first then horizontal larger first, as vanilla's move and collide do. It
-// reports whether a stopped fall left it on the ground.
 func (o *Orb) move(w World) bool {
 	o.OnGround = false
-	ctx, startY := fallCtx(o.fallDistance), o.Y
-	// vanilla: Entity.move spends the stuck multiplier and the velocity.
+	x, y, z := o.X, o.Y, o.Z
+	ctx := fallCtx(o.fallDistance)
 	dx, dy, dz, held := o.stuck.scale(o.VX, o.VY, o.VZ)
 	if held {
 		o.VX, o.VY, o.VZ = 0, 0, 0
 	}
 	if dy < 0 {
 		landY, blocked := clipFall(w, ctx, o.X, o.Z, orbHalfSize, o.Y, dy)
-		o.Y = landY
+		y = landY
 		if blocked {
 			o.VY = 0
 			o.OnGround = true
 		}
 	} else if dy > 0 {
 		topY, blocked := clipRise(w, ctx, o.X, o.Z, orbHalfSize, o.Y+orbHeight, dy)
-		o.Y = topY - orbHeight
+		y = topY - orbHeight
 		if blocked {
 			o.VY = 0
 		}
 	}
 	if dx != 0 || dz != 0 {
-		box, _, blockedX, blockedZ := collideHorizontal(w, ctx, o.orbBox(), dx, dz)
-		cx, cz := box.centerXZ()
-		o.SetPos(cx, o.Y, cz)
+		box := o.orbBox()
+		box.minY, box.maxY = y, y+orbHeight
+		box, _, blockedX, blockedZ := collideHorizontal(w, ctx, box, dx, dz)
+		x, z = box.centerXZ()
 		if blockedX {
 			o.VX = 0
 		}
@@ -656,11 +675,21 @@ func (o *Orb) move(w World) bool {
 			o.VZ = 0
 		}
 	}
-	// vanilla: Entity.move ends with the block speed factor
-	f := blockSpeedFactor(w, o.X, o.Y, o.Z)
+	startY := o.Y
+	movedX, movedZ := x-o.X, z-o.Z
+	const moveThresholdSqr = 1e-7
+	movedSqr := sq(movedX) + sq(y-startY) + sq(movedZ)
+	if movedSqr > moveThresholdSqr || sq(dx)+sq(dy)+sq(dz)-movedSqr < moveThresholdSqr {
+		if movedX != 0 || movedZ != 0 {
+			o.SetPos(x, y, z)
+		} else {
+			o.Y = y
+		}
+	}
+	f := blockSpeedFactorFromSupport(w, o.X, o.Y, o.Z, orbHalfSize, movedX, movedZ, o.OnGround)
 	o.VX *= f
 	o.VZ *= f
-	o.LandedFall = bankFall(&o.fallDistance, startY, o.Y, o.OnGround)
+	o.LandedFall = bankFall(&o.fallDistance, startY, y, o.OnGround)
 	return o.OnGround
 }
 

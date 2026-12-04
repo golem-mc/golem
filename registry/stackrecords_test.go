@@ -38,7 +38,7 @@ func TestEveryPersistentComponentIsModelled(t *testing.T) {
 func TestRecordComponentsRoundTrip(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, in, want string }{
-		{"use_effects", "{}", "{}"},
+		{"use_effects", "{}", ""},
 		{"use_effects", "{can_sprint:true,interact_vibrations:false,speed_multiplier:0.5f}", "{can_sprint:1b,interact_vibrations:0b,speed_multiplier:0.5f}"},
 		{"attack_animation", "{type:'stab',duration:12}", "{duration:12,type:\"stab\"}"},
 		{"interact_animation", "{}", "{}"},

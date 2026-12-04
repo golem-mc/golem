@@ -10,9 +10,6 @@ import (
 	"maps"
 )
 
-// askBreed puts a mating to EntityBreedEvent listeners and applies the edited
-// experience; false means a listener cancelled it.
-// vanilla: Animal.spawnChildFromBreeding
 func (s *Server) askBreed(birth *mobBirth) bool {
 	if s.plugins == nil || !s.plugins.Has(pluginruntime.EntityBreed) {
 		return true
@@ -26,11 +23,7 @@ func (s *Server) askBreed(birth *mobBirth) bool {
 	return !e.Cancelled()
 }
 
-// hangingPlaced asks HangingPlaceEvent about a painting or item frame the
-// placing player just hung and discards it on a cancel, reporting whether it
-// stands. The body is registered first so the handle resolves; a refused one
-// is removed in the same tick. The clicked block and face are the event's.
-// vanilla: HangingEntityItem.useOn
+// Register the body before firing so the listener can resolve its handle.
 func (s *Server) hangingPlaced(c *client, w *world.World, id uuid.UUID, entityID, x, y, z, face int32) bool {
 	r := s.plugins
 	if r == nil || !r.Has(pluginruntime.HangingPlace) {
@@ -64,10 +57,6 @@ func (s *Server) hangingPlaced(c *client, w *world.World, id uuid.UUID, entityID
 	return false
 }
 
-// askCareer puts a villager's new profession to VillagerCareerChangeEvent
-// listeners with every lock the mob step holds released, and reports whether
-// it may change.
-// vanilla: Villager.setVillagerData
 func (s *Server) askCareer(m *entity.Mob, profession string) bool {
 	if s.plugins == nil || !s.plugins.Has(pluginruntime.VillagerCareerChange) {
 		return true
@@ -82,10 +71,7 @@ func (s *Server) askCareer(m *entity.Mob, profession string) bool {
 	return !e.Cancelled() && !m.Dead
 }
 
-// askAcquiredTrades puts each trade a level's draw added to
-// VillagerAcquireTradeEvent listeners, with no lock held: a cancel drops the
-// trade and a changed one is written back.
-// vanilla: Villager.updateTrades
+// Call with all server locks released.
 func (s *Server) askAcquiredTrades(draw mobTradeDraw, tag nbt.Compound) nbt.Compound {
 	if tag == nil || draw.id == (uuid.UUID{}) || s.plugins == nil || !s.plugins.Has(pluginruntime.VillagerAcquireTrade) || draw.mob.Type != entity.TypeVillager {
 		return tag

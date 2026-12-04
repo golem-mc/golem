@@ -2,6 +2,7 @@ package world
 
 import (
 	"math/bits"
+	"sync"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/registry"
@@ -127,36 +128,60 @@ func (w *World) highestOf(table *[65536]bool, x, z int32) int32 {
 	if !ok {
 		return empty
 	}
-	for y := w.heightmapTop(loaded.chunk); y >= w.dim.minY; y-- {
-		if table[loaded.chunk.BlockAt(lx, y, lz)] {
-			return y
+	c := loaded.chunk
+	minY := w.dim.minY - worldMinY
+	for y := w.heightmapTop(c) - worldMinY; y >= minY; {
+		bottom := max(minY, y&^(sectionSize-1))
+		s := &c.sections[uint32(y)/sectionSize]
+		storage := s.blocks.Load()
+		if storage == nil {
+			if table[s.fill] {
+				return y + worldMinY
+			}
+			y = bottom - 1
+			continue
+		}
+		for ; y >= bottom; y-- {
+			if table[storage.get(blockIndex(lx, y&(sectionSize-1), lz))] {
+				return y + worldMinY
+			}
 		}
 	}
 	return empty
 }
 
-// encodeHeightmaps builds the chunk's three client heightmaps: values packed at
-// the dimension's bit width, each prefixed by type and long count.
-// vanilla: Heightmap.Types, ClientboundLevelChunkPacketData
 func (w *World) encodeHeightmaps(c *Chunk) []byte {
 	bits := heightmapBits(w.dim.height)
-	perLong := 64 / bits
-
-	var values [3][sectionSize * sectionSize]uint64
 	top := w.heightmapTop(c)
-	for lx := range int32(sectionSize) {
-		for lz := range int32(sectionSize) {
-			surface, motion, noLeaves := w.heightmapColumnBelow(c, lx, lz, top)
-			i := int(lz*sectionSize + lx) // the fastest-increasing coordinate is x
-			values[0][i] = uint64(surface)
-			values[1][i] = uint64(motion)
-			values[2][i] = uint64(noLeaves)
+	if top < w.dim.minY && bits == voidHeightmapBits {
+		return voidHeightmaps()
+	}
+	var values [3][sectionSize * sectionSize]uint64
+	if top >= w.dim.minY {
+		for lx := range int32(sectionSize) {
+			for lz := range int32(sectionSize) {
+				surface, motion, noLeaves := w.heightmapColumnBelow(c, lx, lz, top)
+				i := int(lz*sectionSize + lx)
+				values[0][i] = uint64(surface)
+				values[1][i] = uint64(motion)
+				values[2][i] = uint64(noLeaves)
+			}
 		}
 	}
+	return packHeightmaps(&values, bits)
+}
 
+const voidHeightmapBits = 9
+
+// voidHeightmaps is the immutable encoding of three all-zero maps.
+var voidHeightmaps = sync.OnceValue(func() []byte {
+	return packHeightmaps(new([3][sectionSize * sectionSize]uint64), voidHeightmapBits)
+})
+
+func packHeightmaps(values *[3][sectionSize * sectionSize]uint64, bits int) []byte {
+	perLong := 64 / bits
 	longs := (sectionSize*sectionSize + perLong - 1) / perLong
 	var b protocol.Buffer
-	// The count, then per map its type and long count, each one varint byte.
 	b.Grow(1 + 3*(2+longs*8))
 	b.PutVarInt(3)
 	types := [3]int32{heightmapWorldSurface, heightmapMotionBlocking, heightmapMotionBlockingNoLeaves}

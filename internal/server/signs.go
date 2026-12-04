@@ -12,29 +12,14 @@ import (
 	"github.com/google/uuid"
 )
 
-// Signs: the editor a placement or right-click opens, the Update Sign that
-// writes it, and held dye, glow ink, ink and honeycomb. The text lives in
-// the saved block entity (internal/server/world/blockentity.go); this is the wire
-// around it. vanilla: SignBlock, SignItem, SignBlockEntity
-
-// signLineMax is the editor's wire line limit, the String length each
-// Update Sign line has.
 const signLineMax = 384
 
-// signPlaced gives a placed sign its block entity: the stack's data, then
-// its sign_text_front, sign_text_back and waxed over it (every sign item
-// carries both sides, empty by default), sent when the sign holds any text,
-// dye, glow or wax. The placer's editor then opens on the front, the side
-// facing them, unless the sign is waxed or a front line is not plain text.
-// vanilla: BlockItem.place, SignBlockEntity.applyImplicitComponents,
-// SignBlock.setPlacedBy
 func (c *client) signPlaced(b registry.Block, x, y, z int32, stack protocol.ItemStack) {
 	kind, ok := world.SignEntityKind(b)
 	if !ok {
 		return
 	}
 	w := c.theWorld()
-	// A new sign must not inherit the cell's old block entity's text and wax.
 	w.RemoveBlockEntity(x, y, z)
 	be := w.EnsureBlockEntity(x, y, z, kind)
 	if be == nil {
@@ -58,8 +43,6 @@ func (c *client) signPlaced(b registry.Block, x, y, z int32, stack protocol.Item
 		editable = !b.Waxed && b.SignFront.Editable()
 	})
 	if written {
-		// Send the laid text: the block update had none, and the placer's client
-		// does not see the server's copy.
 		c.srv.broadcastBlockEntity(w, x, y, z, be)
 	}
 	if editable {
@@ -72,7 +55,6 @@ type signResolver struct {
 	w *world.World
 }
 
-// vanilla: SignBlockEntity.resolveLine, createCommandSourceStack(null, ...)
 func (r signResolver) ResolveSignLine(x, y, z int32, line nbt.Tag) nbt.Tag {
 	src := &commandBlockSource{name: "Sign"}
 	src.worldScope = worldScope{srv: r.s, in: func() *dimension { return r.s.dimensionOfWorld(r.w) }, by: src.Profile}
@@ -80,9 +62,6 @@ func (r signResolver) ResolveSignLine(x, y, z int32, line nbt.Tag) nbt.Tag {
 	return command.ResolveComponent(src, line)
 }
 
-// openSignEditor gives this player alone the edit of the sign (displacing
-// any previous holder) and opens their editor for the side, after the block
-// update. vanilla: SignBlock.openTextEdit, ServerPlayer.openTextEdit
 func (c *client) openSignEditor(x, y, z int32, front bool) {
 	w := c.theWorld()
 	be := w.BlockEntity(x, y, z)
@@ -94,7 +73,6 @@ func (c *client) openSignEditor(x, y, z int32, front bool) {
 	c.send(protocol.IDPlayOpenSignEditor, openSignEditorPayload(x, y, z, front))
 }
 
-// openSignEditorPayload builds Open Sign Editor: the position and side.
 func openSignEditorPayload(x, y, z int32, front bool) []byte {
 	var b protocol.Buffer
 	b.PutPosition(x, y, z)
@@ -102,13 +80,8 @@ func openSignEditorPayload(x, y, z int32, front bool) []byte {
 	return b.Bytes()
 }
 
-// clearFarSignEditor revokes a sign's edit once its holder disconnected,
-// changed dimension or walked out of range, as vanilla's SignBlockEntity.tick
-// does, so placement's permission does not outlast leaving.
-// vanilla: SignBlockEntity.tick, SignBlockEntity.playerIsTooFarAwayToEdit
 func (s *Server) clearFarSignEditor(w *world.World, be *world.BlockEntity) {
-	var editor uuid.UUID
-	be.Use(func(b *world.BlockEntity) { editor = b.Editor })
+	editor := be.SignEditor()
 	if editor == uuid.Nil {
 		return
 	}
@@ -122,14 +95,9 @@ func (s *Server) clearFarSignEditor(w *world.World, be *world.BlockEntity) {
 			return
 		}
 	}
-	be.Use(func(b *world.BlockEntity) { b.ReleaseSignEditor(editor) })
+	be.ReleaseSignEditor(editor)
 }
 
-// handleSignUpdate writes one side's four lines from the editor, stripping
-// §-codes. It applies only from the edit's holder, in reach, on an unwaxed
-// sign; anything else is ignored.
-// vanilla: ServerGamePacketListenerImpl.handleSignUpdate,
-// SignBlockEntity.updateSignText, SignBlockEntity.playerIsTooFarAwayToEdit
 func (c *client) handleSignUpdate(r *protocol.Reader) error {
 	x, y, z := r.ReadPosition()
 	var lines [4]string
@@ -152,9 +120,7 @@ func (c *client) handleSignUpdate(r *protocol.Reader) error {
 	if !refused && c.pluginListening(pluginruntime.SignChange) {
 		var cancelled bool
 		if lines, cancelled = c.pluginSignChange(x, y, z, front, lines); cancelled {
-			// The editor closes without changing the text; the client's
-			// own edit goes back with the sign's data.
-			be.Use(func(b *world.BlockEntity) { b.ReleaseSignEditor(c.player.UUID) })
+			be.ReleaseSignEditor(c.player.UUID)
 			c.srv.broadcastBlockEntity(w, x, y, z, be)
 			return nil
 		}
@@ -171,28 +137,18 @@ func (c *client) handleSignUpdate(r *protocol.Reader) error {
 	return nil
 }
 
-// broadcastBlockEntity sends the world a block entity's whole state (sign
-// text, pot or shelf items) as Block Entity Data, as vanilla's
-// sendBlockUpdated does.
-// vanilla: SignBlockEntity.markUpdated, ShelfBlockEntity.setChanged
 func (s *Server) broadcastBlockEntity(w *world.World, x, y, z int32, be *world.BlockEntity) {
 	var data nbt.Compound
 	be.Use(func(b *world.BlockEntity) { data = b.UpdateTag() })
 	s.broadcastBlockChunkExcept(w, nil, x, z, protocol.IDPlayBlockEntityData, blockEntityData(x, y, z, be.TypeID(), data))
 }
 
-// useSign handles a right-click on a sign with nothing applicable: a waxed
-// one wobbles; otherwise the clicker's facing side's editor opens for them,
-// only if no one else holds the edit, the side is plain text and the hand
-// may build. vanilla: SignBlock.useWithoutItem
 func (c *client) useSign(b registry.Block, x, y, z int32) (bool, error) {
 	kind, ok := world.SignEntityKind(b)
 	if !ok {
 		return false, nil
 	}
 	w := c.theWorld()
-	// A sign saved before signs were modelled, or without its entity, gets an
-	// empty one, still editable.
 	be := w.EnsureBlockEntity(x, y, z, kind)
 	if be == nil {
 		return false, nil
@@ -222,12 +178,6 @@ func (c *client) useSign(b registry.Block, x, y, z int32) (bool, error) {
 	return true, nil
 }
 
-// runSignClicks runs the click events on the lines of the sign's side front
-// names, for c: a command as c at the sign's centre at gamemaster level with
-// its output dropped, a dialog shown to c, a custom action logged. A sign
-// without allow_op_features runs none and tells c so if any line had one.
-// The result is whether any line had one.
-// vanilla: SignBlockEntity.executeClickCommandsIfPresent, SignBlockEntity.createCommandSourceStack
 func (c *client) runSignClicks(w *world.World, be *world.BlockEntity, x, y, z int32, front bool) bool {
 	var allowed bool
 	var events [4]nbt.Compound
@@ -249,7 +199,6 @@ func (c *client) runSignClicks(w *world.World, be *world.BlockEntity, x, y, z in
 			}
 		case "custom":
 			if allowed {
-				// vanilla: MinecraftServer.handleCustomClickAction only logs.
 				c.pluginSignClick(event)
 				c.log.Debug("received custom click action", "id", event["id"], "payload", event["payload"])
 			}
@@ -265,9 +214,6 @@ func (c *client) runSignClicks(w *world.World, be *world.BlockEntity, x, y, z in
 	return clicked
 }
 
-// newSignClickSource is the source a sign's run_command runs from: c as @s
-// and the name, at the sign's centre facing 0/0, output dropped.
-// vanilla: SignBlockEntity.createCommandSourceStack
 func (s *Server) newSignClickSource(w *world.World, c *client, x, y, z int32) *commandBlockSource {
 	src := &commandBlockSource{name: c.player.Name, self: c}
 	src.worldScope = worldScope{
@@ -279,12 +225,6 @@ func (s *Server) newSignClickSource(w *world.World, c *client, x, y, z int32) *c
 	return src
 }
 
-// useSignApplicator handles held dye, glow ink, ink or honeycomb on a sign
-// before the item's own use: the facing side takes the colour, glow, glow
-// removal or wax, one item spent outside creative. A waxed sign, one whose
-// edit another holds, or a side already so set is left alone.
-// vanilla: SignBlock.useItemOn, DyeItem, GlowInkSacItem, InkSacItem,
-// HoneycombItem.tryApplyToSign
 func (c *client) useSignApplicator(hand, x, y, z int32) bool {
 	w := c.theWorld()
 	state := w.BlockAt(x, y, z)
@@ -292,7 +232,6 @@ func (c *client) useSignApplicator(hand, x, y, z int32) bool {
 	if !isSign {
 		return false
 	}
-	// The applicators sit behind mayBuild: adventure never dyes.
 	if !rules.ModeMayBuild(c.player.GameMode()) {
 		return false
 	}
@@ -321,7 +260,6 @@ func (c *client) useSignApplicator(hand, x, y, z int32) bool {
 	c.srv.broadcastBlockChunkExcept(w, nil, x, z, protocol.IDPlayBlockEntityData, blockEntityData(x, y, z, be.TypeID(), data))
 	c.runSignClicks(w, be, x, y, z, front)
 	if waxEvent {
-		// vanilla: HoneycombItem.useOn, LevelEvent.PARTICLES_WAX_ON (particles only)
 		c.srv.broadcastLevelEvent(w, protocol.WorldEventWaxOn, x, y, z, 0)
 		c.srv.broadcastSoundID(w, rules.SoundWaxOn, protocol.SoundCategoryBlock,
 			float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1.0, 1.0)

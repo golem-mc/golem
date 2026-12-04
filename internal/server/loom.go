@@ -6,18 +6,8 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// The loom window: banner, dye and pattern inputs, the result, and one
-// property, the selected pattern. Take and pick are package inventory's
-// (inventory/loom.go); this sends them.
-// vanilla: LoomMenu, LoomBlock
-
-// LoomSelectedProperty is the loom's one property: the selected pattern's
-// index among those offered, -1 for none.
-// vanilla: LoomMenu.selectedBannerPatternIndex
 const LoomSelectedProperty = 0
 
-// handleLoomButton handles a pattern pick, sending the result slot if it
-// changed and the selection if it moved. vanilla: LoomMenu.clickMenuButton
 func (c *client) handleLoomButton(view windowView, button int32) error {
 	var result protocol.ItemStack
 	var changed, picked bool
@@ -41,7 +31,6 @@ func (c *client) handleLoomButton(view windowView, button int32) error {
 	return c.sendLoomSelected(view)
 }
 
-// sendLoomSelected sends the selection when it changed.
 func (c *client) sendLoomSelected(view windowView) error {
 	if view.kind != windowLoom || view.w == nil {
 		return nil

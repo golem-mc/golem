@@ -151,13 +151,11 @@ func (e protoEntity) place(c *Chunk, minY int32) {
 	c.placeGeneratedBlockEntity(be)
 }
 
-// placeGeneratedBlockEntity puts a block entity compound generation placed in
-// the chunk; a kind the server does not model (trial spawner, vault, beehive)
-// is kept as its carried compound.
 func (c *Chunk) placeGeneratedBlockEntity(entry nbt.Compound) {
 	if be, ok := decodeBlockEntity(entry); ok {
 		c.setBlockEntity(be)
 	} else {
+		filterSavedCarried(entry)
 		c.setCarriedBlockEntity(asSaved(entry))
 	}
 }

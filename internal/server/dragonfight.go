@@ -16,9 +16,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// dragonFight is the End's non-command boss event and saved fight state. Its
-// mutex precedes mobsMu; packets are sent after the simulation locks release.
-// vanilla: EnderDragonFight
+// Take the dragon fight mutex before mobsMu.
 type dragonFight struct {
 	mu                     sync.Mutex
 	data                   nbt.Compound
@@ -29,8 +27,7 @@ type dragonFight struct {
 	crystalTicks, crystals int
 	spikeBoxes             [10]world.Box
 	held                   []world.ChunkPos
-	// loading is the arena chunks still on the generation pool; the fight
-	// waits for them all. vanilla: EnderDragonFight.isArenaLoaded
+
 	loading []arenaChunk
 	ritual  dragonfight.Ritual
 }
@@ -109,8 +106,6 @@ func (s *Server) saveDragonFights() {
 	}
 }
 
-// dropDragonFight clears the fight's boss bar from any remaining watchers
-// before its dimension is unloaded.
 func (s *Server) dropDragonFight(dim *dimension) {
 	f := dim.dragonFight
 	if f == nil {
@@ -125,9 +120,6 @@ func (s *Server) dropDragonFight(dim *dimension) {
 	}
 }
 
-// tickDragonFight updates membership every second and reconciles the boss
-// with its saved identity. No players means no fight work or arena ticket.
-// vanilla: EnderDragonFight.tick, updatePlayers, scanState, findOrCreateDragon
 func (s *Server) tickDragonFight() {
 	for _, dim := range s.allDims() {
 		if dim.dragonFight != nil {
@@ -158,9 +150,6 @@ func (s *Server) tickDragonFightDim(dim *dimension) {
 		s.mu.RUnlock()
 	}
 	if len(f.bar.Players) > 0 && len(f.held)+len(f.loading) == 0 {
-		// The fight owns the arena while watched, so a dragon cannot be saved
-		// and forgotten when it flies beyond a player's chunk view. Its 289
-		// chunks generate on the pool: in the tick they would stall it.
 		for x := int32(-8); x <= 8; x++ {
 			for z := int32(-8); z <= 8; z++ {
 				pos := world.ChunkPos{X: x, Z: z}
@@ -181,13 +170,10 @@ func (s *Server) tickDragonFightDim(dim *dimension) {
 		return true
 	})
 	if len(f.loading) > 0 {
-		// Neither scan nor spawn into a partly loaded arena, nor release a
-		// hold that has yet to arrive.
 	} else if len(f.bar.Players) > 0 {
 		scanning := f.scan
 		if f.scan {
 			active := false
-			// An end portal's entity is carried, never a modelled kind.
 			lo, hi := [3]int32{-128, dim.w.MinY(), -128}, [3]int32{143, dim.w.MaxY(), 143}
 			if len(dim.w.CarriedOfKind("minecraft:end_portal", lo, hi)) > 0 {
 				active = true
@@ -214,7 +200,6 @@ func (s *Server) tickDragonFightDim(dim *dimension) {
 			s.countDragonCrystals(dim.w, f)
 		}
 		s.lockTick(&s.mobsMu)
-		// The fight's own dragon by its UUID, else any other in the herd.
 		var dragon *mobEntity
 		live := func(m *entity.Mob) bool { return m.Type == entity.TypeEnderDragon && !m.Dead && !m.Discarded() }
 		if m := dim.mobs.byUUID[f.dragon]; m != nil && live(m) {
@@ -240,7 +225,6 @@ func (s *Server) tickDragonFightDim(dim *dimension) {
 			dragon.mob.SetDragonCrystalCount(f.crystals)
 			f.unseen = 0
 			f.bar.Value = int32(math.Round(dragon.mob.Health / dragon.mob.MaxHealth * barScale))
-			// Only a dragon with a custom name pays for the comparison.
 			if dragon.name != nil && !reflect.DeepEqual(dragon.name, f.bar.Name) {
 				f.bar.Name = dragon.name
 				renamed = true
@@ -267,8 +251,7 @@ func (s *Server) tickDragonFightDim(dim *dimension) {
 		f.held = nil
 	}
 	f.bar.Visible = !f.killed
-	// Reconcile visibility and membership before deltas, so a joiner always
-	// receives ADD before a progress or title update.
+	// Reconcile visibility and membership before sending boss bar deltas.
 	for _, p := range before.Players {
 		if before.Visible && (!f.bar.Visible || !slices.Contains(f.bar.Players, p)) {
 			s.sendBossEvent([]uuid.UUID{p}, before, protocol.BossEventRemove)
@@ -293,8 +276,6 @@ func (s *Server) tickDragonFightDim(dim *dimension) {
 	}
 }
 
-// tickDragonCrystals reads the crystal list before taking mobsMu. A dimension
-// without a dragon costs one atomic read.
 func (s *Server) tickDragonCrystals() {
 	for _, dim := range s.allDims() {
 		if dim.mobs.dragons.Load() == 0 {
@@ -318,8 +299,6 @@ func (s *Server) tickDragonCrystals() {
 	}
 }
 
-// countDragonCrystals runs only while an observed fight's arena is loaded.
-// vanilla: EnderDragonFight.tick, updateCrystalCount
 func (s *Server) countDragonCrystals(w *world.World, f *dragonFight) {
 	f.crystalTicks++
 	if f.crystalTicks < 100 {

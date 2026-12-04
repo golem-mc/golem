@@ -14,21 +14,14 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The sculk shrieker's server half: players' warden warning trackers, the
-// reply, summon and darkness; the block is world/shrieker.go.
-// vanilla: SculkShriekerBlockEntity, WardenSpawnTracker
-
 const (
-	// vanilla: SculkShriekerBlockEntity.WARNING_SOUND_RADIUS
 	shriekWarningRadius = 10
-	// vanilla: SculkShriekerBlockEntity.DARKNESS_RADIUS
+
 	shriekDarknessRadius = 40
-	// vanilla: WardenSpawnTracker.PLAYER_SEARCH_RADIUS
+
 	wardenSearchRadius = 16
 )
 
-// shriekWarningSounds is the answer by warning level.
-// vanilla: SculkShriekerBlockEntity.SOUND_BY_LEVEL
 var shriekWarningSounds = map[int]registry.Sound{
 	1: registry.SoundEntityWardenNearbyClose,
 	2: registry.SoundEntityWardenNearbyCloser,
@@ -36,7 +29,6 @@ var shriekWarningSounds = map[int]registry.Sound{
 	4: registry.SoundEntityWardenListeningAngry,
 }
 
-// clientInWorld is w's player with the UUID, nil for none.
 func (s *Server) clientInWorld(w *world.World, id uuid.UUID) *client {
 	if c := s.clientByUUID(id); c != nil && c.theWorld() == w {
 		return c
@@ -44,16 +36,12 @@ func (s *Server) clientInWorld(w *world.World, id uuid.UUID) *client {
 	return nil
 }
 
-// tickWardenSpawn runs the player's warning timers.
-// vanilla: ServerPlayer.tick
 func (c *client) tickWardenSpawn() {
 	c.srv.wardenMu.Lock()
 	c.wardenTracker.Tick()
 	c.srv.wardenMu.Unlock()
 }
 
-// stepOnShrieker has a body standing on a shrieker try to shriek.
-// vanilla: SculkShriekerBlock.stepOn, Entity.applyEffectsFromBlocks
 func (c *client) stepOnShrieker(pos player.Position, around rules.Habitat) {
 	if !around.OnGround || registry.BlockOf(around.Ground) != registry.BlockSculkShrieker {
 		return
@@ -63,9 +51,6 @@ func (c *client) stepOnShrieker(pos player.Position, around rules.Habitat) {
 	c.srv.tryShriek(c.theWorld(), x, y, z, c)
 }
 
-// stepOnSculkSensor has a body on a sculk sensor schedule its step, even when
-// sneaking and every tick it stands there.
-// vanilla: SculkSensorBlock.stepOn, Entity.applyEffectsFromBlocks
 func (c *client) stepOnSculkSensor(pos player.Position, around rules.Habitat) {
 	if c.player.GameMode() == protocol.GameModeSpectator || !around.OnGround {
 		return
@@ -78,7 +63,6 @@ func (c *client) stepOnSculkSensor(pos player.Position, around rules.Habitat) {
 	c.srv.stepOnSculkSensor(c.theWorld(), x, y, z, pos.X, pos.Y, pos.Z, c.player.UUID, uuid.Nil)
 }
 
-// groundStep is a non-living body resting on a sculk sensor or redstone ore.
 type groundStep struct {
 	w       *world.World
 	x, y, z int32
@@ -86,10 +70,6 @@ type groundStep struct {
 	sensor  bool
 }
 
-// groundStepOf is Block.stepOn for a body resting on the ground at (x, y, z):
-// the cell under it, when it is a sculk sensor, or with ore an unlit
-// redstone ore.
-// vanilla: Entity.applyEffectsFromBlocks, SculkSensorBlock.stepOn, RedStoneOreBlock.stepOn
 func groundStepOf(w *world.World, x, y, z, halfWidth float64, ore bool) (groundStep, bool) {
 	cx, cy, cz, state := rules.OnPosCell(w, x, y, z, halfWidth)
 	b := registry.BlockOf(state)
@@ -100,7 +80,6 @@ func groundStepOf(w *world.World, x, y, z, halfWidth float64, ore bool) (groundS
 	return groundStep{w: w, x: cx, y: cy, z: cz, at: [3]float64{x, y, z}, sensor: sensor}, true
 }
 
-// runGroundSteps applies the steps collected during a tick.
 func (s *Server) runGroundSteps(steps []groundStep) {
 	for _, st := range steps {
 		if st.sensor {
@@ -111,7 +90,6 @@ func (s *Server) runGroundSteps(steps []groundStep) {
 	}
 }
 
-// stepOnSculkSensor posts a body's step to the sensor it stands on.
 func (s *Server) stepOnSculkSensor(w *world.World, x, y, z int32, bx, by, bz float64, player, mob uuid.UUID) {
 	const event = registry.GameEventStep
 	s.physicsFor(w).StepOnSensor(x, y, z, world.Vibration{
@@ -119,15 +97,10 @@ func (s *Server) stepOnSculkSensor(w *world.World, x, y, z int32, bx, by, bz flo
 	})
 }
 
-// shriekerCanRespond is whether a shrieker may warn and summon.
-// vanilla: SculkShriekerBlockEntity.canRespond
 func (s *Server) shriekerCanRespond(w *world.World, canSummon bool) bool {
 	return canSummon && w.Difficulty() != rules.DifficultyPeaceful && w.BoolRule(world.RuleSpawnWardens)
 }
 
-// tryShriek has the shrieker shriek for the player, first raising nearby
-// players' warnings if it can respond.
-// vanilla: SculkShriekerBlockEntity.tryShriek, WardenSpawnTracker.tryWarn
 func (s *Server) tryShriek(w *world.World, x, y, z int32, c *client) {
 	if c == nil {
 		return
@@ -157,8 +130,6 @@ func (s *Server) tryShriek(w *world.World, x, y, z int32, c *client) {
 	}
 }
 
-// warnPlayersAround is WardenSpawnTracker.tryWarn over living
-// non-spectators within 16 blocks of the shrieker, plus the trigger.
 func (s *Server) warnPlayersAround(w *world.World, x, y, z int32, trigger *client) (int, bool) {
 	cx, cy, cz := float64(x)+0.5, float64(y)+0.5, float64(z)+0.5
 	var near []*client
@@ -185,9 +156,6 @@ func (s *Server) warnPlayersAround(w *world.World, x, y, z int32, trigger *clien
 	return rules.WardenWarn(trackers)
 }
 
-// shriekRespond ends a shriek: the warning sound near the shrieker and
-// darkness on nearby survival players.
-// vanilla: SculkShriekerBlockEntity.tryRespond, playWardenReplySound, Warden.applyDarknessAround
 func (s *Server) shriekRespond(w *world.World, r world.ShriekResponse) {
 	if !s.shriekerCanRespond(w, r.CanSummon) || r.Warning <= 0 {
 		return
@@ -201,9 +169,6 @@ func (s *Server) shriekRespond(w *world.World, r world.ShriekResponse) {
 	s.applyWardenDarkness(wardenDarkness{w: w, x: float64(r.X) + 0.5, y: float64(r.Y) + 0.5, z: float64(r.Z) + 0.5, radius: shriekDarknessRadius})
 }
 
-// shriekerRemoved answers at once for a shrieking shrieker whose block entity
-// was removed; old is the removed cell's state.
-// vanilla: SculkShriekerBlockEntity.preRemoveSideEffects
 func (s *Server) shriekerRemoved(w *world.World, x, y, z int32, old uint16, be *world.BlockEntity) {
 	if be == nil || be.Kind != world.KindSculkShrieker || registry.BlockOf(old) != registry.BlockSculkShrieker ||
 		!registry.StateBool(old, registry.PropShrieking) {
@@ -219,7 +184,6 @@ type wardenDarkness struct {
 	x, y, z, radius float64
 }
 
-// vanilla: MobEffectUtil.addEffectToPlayersAround, Warden.applyDarknessAround
 func (s *Server) applyWardenDarkness(at wardenDarkness) {
 	darkness := effect.New(registry.MobEffectDarkness, 260, 0, false, false, false)
 	cx, cy, cz := at.x, at.y, at.z
@@ -245,7 +209,6 @@ func (s *Server) applyWardenDarkness(at wardenDarkness) {
 	}
 }
 
-// vanilla: WardenSpawnTracker.hasNearbyWarden
 func (s *Server) nearbyWarden(w *world.World, x, y, z int32) bool {
 	s.mobsMu.Lock()
 	defer s.mobsMu.Unlock()
@@ -263,7 +226,6 @@ func (s *Server) nearbyWarden(w *world.World, x, y, z int32) bool {
 	return false
 }
 
-// vanilla: SculkShriekerBlockEntity.trySummonWarden
 func (s *Server) summonShriekerWarden(w *world.World, x, y, z int32) bool {
 	dim := s.dimensionOfWorld(w)
 	s.mu.RLock()

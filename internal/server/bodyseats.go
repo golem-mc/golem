@@ -13,8 +13,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// bodySeat links a rider to the seat pass without taking the seat
-// lock in its physics, save or pairing code.
+// Read rider state without taking the seat lock.
 type bodySeat struct {
 	mount      atomic.Pointer[bodyMount]
 	passengers atomic.Pointer[outbound]
@@ -53,7 +52,6 @@ type bodyRider interface {
 }
 
 // bodyMount's vehicleID, vehicleRef and seatList belong to fixturesMu.
-// The paired packet is published for readers under their own kind locks.
 type bodyMount struct {
 	body    bodyRider
 	w       *world.World
@@ -66,19 +64,25 @@ type bodyMount struct {
 	seatList   []int32
 	packet     atomic.Pointer[outbound]
 
+	itemCollisionRoot uuid.UUID
+	itemSeat          seatVehicle // Written and read by the item tick.
+
 	live  func() bool
 	place func(float64, float64, float64) bool
 	save  func() nbt.CompoundTag
 }
 
-// mountBody uses the kind's filing and pose while its lock is held, so a
-// rider unloaded or replaced since the seat pass began cannot be moved.
+type bodyMountGroup struct {
+	riders []*bodyMount
+	items  int
+}
+
+// The caller holds the body's kind lock.
 func mountBody[B bodyRider, S any](s *Server, k *trackedKind[B, S], b B, vehicle uuid.UUID, id int32,
 	set func(B, float64, float64, float64), tag func(B) *nbt.OrderedCompound,
 	prepare func(B, float64) float64,
 ) *bodyMount {
 	mu := k.lock(s)
-	// A marker is excluded from tracking but can still ride.
 	_, fixture := any(b).(*fixtureEntity)
 	present := func() bool {
 		return (fixture || !k.dead(b)) && k.chunks(s).Contains(k.filing(b))
@@ -149,12 +153,7 @@ func (s *Server) newBodyMount(r bodyRider, vehicle uuid.UUID, id int32) *bodyMou
 			return y - b.mannequin.VehicleAttachmentY()
 		})
 	case *itemEntity:
-		return mountBody(s, &itemTracker, b, vehicle, id, func(b *itemEntity, x, y, z float64) {
-			b.item.SetPos(x, y+entity.ItemHalfSize, z)
-			if s.itemCols != nil {
-				s.itemCols.add(b)
-			}
-		}, itemTag, nil)
+		return mountBody(s, &itemTracker, b, vehicle, id, s.setItemSeat, itemTag, nil)
 	case *orbEntity:
 		return mountBody(s, &orbTracker, b, vehicle, id, func(b *orbEntity, x, y, z float64) {
 			b.orb.SetPos(x, y, z)
@@ -174,7 +173,6 @@ func (s *Server) newBodyMount(r bodyRider, vehicle uuid.UUID, id int32) *bodyMou
 		}, frameTag, nil)
 		place := m.place
 		m.place = func(x, y, z float64) bool {
-			// vanilla: BlockAttachedEntity.setPos
 			return place(float64(rules.BlockOf(x)), float64(rules.BlockOf(y)), float64(rules.BlockOf(z)))
 		}
 		return m
@@ -203,11 +201,24 @@ func (s *Server) linkBodyRider(r bodyRider, vehicle uuid.UUID, id int32) *bodyMo
 		return nil
 	}
 	s.bodyMounts = append(s.bodyMounts, m)
+	if s.bodyMountsByVehicle == nil {
+		s.bodyMountsByVehicle = make(map[uuid.UUID]bodyMountGroup)
+	}
+	group := s.bodyMountsByVehicle[vehicle]
+	group.riders = append(slices.Clip(group.riders), m)
+	if s.bodyMountsByRider == nil {
+		s.bodyMountsByRider = make(map[uuid.UUID]*bodyMount)
+	}
+	s.bodyMountsByRider[m.rider] = m
+	if _, ok := r.(*itemEntity); ok {
+		s.ridingItems.Add(1)
+		group.items++
+	}
+	s.bodyMountsByVehicle[vehicle] = group
 	s.ridingBodies.Store(int32(len(s.bodyMounts)))
 	var send mobSend
 	var playSound bool
 	if mount := s.happyGhastSeatVehicleLocked(m); mount != nil {
-		// A loaded rider counts before the first seat pass.
 		sound := mount.SetSharedSeatOccupied(true)
 		send, playSound = mobVoiceIDSend(m.w, mount, sound, 1, 1)
 	}
@@ -236,12 +247,7 @@ func (s *Server) happyGhastSeatVehicleLocked(m *bodyMount) *entity.Mob {
 func (s *Server) bodyMountsOn(identity uuid.UUID, dst []*bodyMount) []*bodyMount {
 	s.fixturesMu.Lock()
 	defer s.fixturesMu.Unlock()
-	for _, m := range s.bodyMounts {
-		if m.vehicle == identity {
-			dst = append(dst, m)
-		}
-	}
-	return dst
+	return append(dst, s.bodyMountsByVehicle[identity].riders...)
 }
 
 func (s *Server) bodyMountSnapshot(w *world.World, identity uuid.UUID) *entitySnapshot {
@@ -263,6 +269,21 @@ func (s *Server) unlinkBodyRider(m *bodyMount) bool {
 	}
 	if i := slices.Index(s.bodyMounts, m); i >= 0 {
 		s.bodyMounts = slices.Delete(s.bodyMounts, i, i+1)
+	}
+	group := s.bodyMountsByVehicle[m.vehicle]
+	if _, ok := m.body.(*itemEntity); ok {
+		s.ridingItems.Add(-1)
+		group.items--
+	}
+	if len(group.riders) == 1 {
+		delete(s.bodyMountsByVehicle, m.vehicle)
+	} else {
+		i := slices.Index(group.riders, m)
+		group.riders = slices.Concat(group.riders[:i], group.riders[i+1:])
+		s.bodyMountsByVehicle[m.vehicle] = group
+	}
+	if s.bodyMountsByRider[m.rider] == m {
+		delete(s.bodyMountsByRider, m.rider)
 	}
 	s.ridingBodies.Store(int32(len(s.bodyMounts)))
 	var send mobSend

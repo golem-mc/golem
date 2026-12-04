@@ -12,18 +12,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Eating. The client sends Use Item when it starts and Player Action status
-// 5 only if it lets go early; holding the button sends nothing more. The
-// server ends the meal: when the countdown runs out it sends the
-// use-finished entity event (the client waits for it whatever the consume
-// time), applies the food and lowers the hand. A client still holding then
-// sends a new Use Item, so holding right click eats until full.
-
 const burpSound = registry.SoundEntityPlayerBurp
 
-// eatSession is the meal or drink in progress. item makes a mid-meal slot
-// swap apply nothing; a mode change cancels; length is the starting count
-// the bite rhythm reads. ticks == 0 means no meal.
 type eatSession struct {
 	hand   int32
 	item   int32
@@ -33,9 +23,6 @@ type eatSession struct {
 	length int32
 }
 
-// beginEating starts a meal of the hand's food unless one is running; the
-// server keeps its meal even if the client restarts its use. The countdown
-// is the consume time in ticks; hand-state metadata shows others eating.
 func (c *client) beginEating(hand int32, use registry.Consumable) {
 	c.eatMu.Lock()
 	if c.eat.ticks > 0 {
@@ -54,9 +41,6 @@ func (c *client) beginEating(hand int32, use registry.Consumable) {
 		item = inv.Slots[rules.SlotOfHand(inv, hand)].ItemID
 	})
 	ticks := rules.ConsumeTicks(use.Seconds)
-	// A consumable of 0 ticks is consumed at once, which is the next tick
-	// boundary here, without ever raising the hand.
-	// vanilla: Consumable.startConsuming
 	instant := ticks == 0
 	if instant {
 		ticks = 1
@@ -69,7 +53,6 @@ func (c *client) beginEating(hand int32, use registry.Consumable) {
 	c.log.Debug("eating started", "hand", hand, "ticks", ticks)
 }
 
-// cancelEating calls the meal off with nothing applied.
 func (c *client) cancelEating() {
 	c.eatMu.Lock()
 	if c.eat.ticks == 0 {
@@ -82,15 +65,10 @@ func (c *client) cancelEating() {
 	c.log.Debug("eating cancelled")
 }
 
-// eatDue counts the meal down a tick from the main loop. bite reports
-// whether this tick's bite sounds; ok reports a meal completed this tick,
-// with its hand; use is its consumable.
 func (c *client) eatDue() (use registry.Consumable, hand int32, ok bool, bite bool) {
 	v := c.player.Vitals()
 	c.eatMu.Lock()
 	defer c.eatMu.Unlock()
-	// The meal continues in creative (canConsume is checked only at the
-	// start), but death, spectator or any mode change cancels it.
 	if v.Dead || v.GameMode == protocol.GameModeSpectator || v.GameMode != c.eat.mode {
 		if c.eat.ticks != 0 {
 			c.eat.ticks = 0
@@ -102,8 +80,6 @@ func (c *client) eatDue() (use registry.Consumable, hand int32, ok bool, bite bo
 	if c.eat.ticks <= 0 {
 		return registry.Consumable{}, 0, false, false
 	}
-	// The hand must still hold the item the use began with.
-	// vanilla: LivingEntity.updatingUsingItem
 	var inHand int32
 	c.player.Inventory(func(inv *player.Inventory) {
 		inHand = inv.Slots[rules.SlotOfHand(inv, c.eat.hand)].ItemID
@@ -114,15 +90,13 @@ func (c *client) eatDue() (use registry.Consumable, hand int32, ok bool, bite bo
 		c.log.Debug("eating cancelled")
 		return registry.Consumable{}, 0, false, false
 	}
-	// Read before the decrement: vanilla reads the ticks still remaining.
+	// Pass the tick count before decrementing it.
 	bite = rules.EatBiteTicks(c.eat.length, c.eat.ticks)
 	c.eat.ticks--
 	if c.eat.ticks > 0 {
 		return c.eat.use, 0, false, bite
 	}
 
-	// The food must still be in its starting hand; the player may have swapped
-	// it mid-meal.
 	hand = c.eat.hand
 	var held protocol.ItemStack
 	c.player.Inventory(func(inv *player.Inventory) {
@@ -135,13 +109,6 @@ func (c *client) eatDue() (use registry.Consumable, hand int32, ok bool, bite bo
 	return c.eat.use, hand, true, bite
 }
 
-// finishEating completes a meal in vanilla's order (vanilla:
-// ServerPlayer.completeUsingItem, Consumable.onConsume): use-finished
-// event, last bite, food with eat sound and burp, potion contents,
-// on_consume_effects, then the consumed item and use_remainder. The last
-// bite goes to all but the eater, whose client plays it; the neutral eat and
-// burp go to everyone. A harming potion's blow is returned for the caller's
-// hurt pipeline, where the drink's tick runs it.
 func (c *client) finishEating(hand int32, use registry.Consumable) []rules.Hurt {
 	held, ok := c.pluginConsume(hand)
 	if !ok {
@@ -156,11 +123,8 @@ func (c *client) finishEating(hand int32, use registry.Consumable) []rules.Hurt 
 	c.srv.broadcastSoundPacketExcept(c.theWorld(), c,
 		c.srv.eatBiteSoundAt(use, pos.X, pos.Y, pos.Z))
 
-	// vanilla: Consumable.onConsume
 	c.awardItemStat(registry.StatTypeUsed, held.ItemID, 1)
 	c.consumedItemAdvancements(held)
-	// The use_cooldown starts when the use finishes, in any game mode.
-	// vanilla: ItemStack.applyAfterUseComponentSideEffects, UseCooldown.apply
 	c.startUseCooldown(held)
 	if food, ok := registry.StackFood(held); ok {
 		c.srv.broadcastSoundHolder(c.theWorld(),
@@ -176,9 +140,6 @@ func (c *client) finishEating(hand int32, use registry.Consumable) []rules.Hurt 
 
 	}
 
-	// The stack's consume listeners run before on_consume_effects, so a
-	// potion's effects apply first, with the player's own dice (vanilla's
-	// user.getRandom()). vanilla: Consumable.onConsume
 	var changes []effect.Change
 	var hurts []rules.Hurt
 	c.player.UpdateBody(func(v *player.Vitals, effects *effect.Set, a *player.Attributes) {
@@ -192,8 +153,6 @@ func (c *client) finishEating(hand int32, use registry.Consumable) []rules.Hurt 
 	})
 	c.tellEffects(changes)
 	c.applyConsumeEffects(use.Effects)
-	// After on_consume_effects, at the position a teleport may have moved the
-	// player to. vanilla: Consumable.onConsume
 	ev := rules.GameEventEat
 	if use.Drink {
 		ev = rules.GameEventDrink
@@ -201,8 +160,6 @@ func (c *client) finishEating(hand int32, use registry.Consumable) []rules.Hurt 
 	at := c.player.Position()
 	c.srv.gameEvent(c.theWorld(), ev, at.X, at.Y, at.Z, c.gameEventContext(0))
 
-	// Creative keeps the item (hasInfiniteMaterials) but still gets the food;
-	// onConsume has no gate of its own.
 	if c.player.GameMode() != protocol.GameModeCreative {
 		var payload []byte
 		var visible, extra, spent bool
@@ -210,8 +167,6 @@ func (c *client) finishEating(hand int32, use registry.Consumable) []rules.Hurt 
 			slot := rules.SlotOfHand(inv, hand)
 			stack := inv.Slots[slot]
 			stack.Count--
-			// vanilla: UseRemainder.convertIntoRemainder: an emptied slot takes the
-			// remainder, else it goes to the inventory.
 			if stack.Count <= 0 {
 				spent = true
 				stack = use.Remainder
@@ -222,7 +177,6 @@ func (c *client) finishEating(hand int32, use registry.Consumable) []rules.Hurt 
 			payload = inv.WindowSlot(playerWindowID, int32(slot), stack)
 			visible = player.VisibleSlot(inv, slot)
 		})
-		// Sent through the mailbox: this runs on the main loop.
 		c.send(protocol.IDPlayContainerSlot, payload)
 		if visible {
 			c.broadcastEquipment()
@@ -231,8 +185,6 @@ func (c *client) finishEating(hand int32, use registry.Consumable) []rules.Hurt 
 			c.spendUse()
 		}
 		if extra {
-			// The bowl is not a /give item: it goes to the inventory, and what does not
-			// fit drops normally. vanilla: ServerPlayer.handleExtraItemsCreatedOnUse
 			remainder := use.Remainder
 			if left := c.addToInventory(remainder); left > 0 {
 				remainder.Count = left
@@ -240,18 +192,14 @@ func (c *client) finishEating(hand int32, use registry.Consumable) []rules.Hurt 
 			}
 		}
 	}
-	// Metadata is absolute, so the lowered hand has to be sent explicitly.
 	c.updateAppearance(func(a *player.Appearance) { a.Eating = false })
 	return hurts
 }
 
-// applyConsumeEffects completes each action before starting the next one.
-// vanilla: Consumable.onConsume
 func (c *client) applyConsumeEffects(actions []registry.ConsumeEffect) {
 	for i := range actions {
 		var consumed rules.Consumed
-		// Teleports need the player lock released, and must finish before the
-		// next action reads the position or draws from the player's random.
+		// Release the player lock before teleporting and finish before sending status.
 		c.player.UpdateBody(func(v *player.Vitals, effects *effect.Set, a *player.Attributes) {
 			consumed = rules.Consume(v, effects, a, actions[i:i+1], c.ownDice())
 			if len(consumed.Changes) > 0 {
@@ -277,36 +225,25 @@ func applyConsumeWorldEffects(actions []registry.ConsumeEffect, teleport func(fl
 	}
 }
 
-// vanilla: PlaySoundConsumeEffect.apply, Level.playSound(BlockPos)
 func (s *Server) playConsumeSound(w *world.World, sound protocol.SoundHolder, category int32, x, y, z float64) {
 	s.broadcastSoundHolder(w, sound, category, math.Floor(x)+0.5, math.Floor(y)+0.5, math.Floor(z)+0.5, 1, 1)
 }
 
-// eatBiteSoundAt builds the Sound Effect packet for one bite: volume 0.5 or
-// 1, pitch 1 +/- 0.2 (triangle); a sip is volume 0.5, pitch 0.9 to 1.
-// vanilla: Consumable.emitParticlesAndSounds
 func (s *Server) eatBiteSoundAt(use registry.Consumable, x, y, z float64) []byte {
 	volume, pitch := rules.ConsumableSound(s.soundRng, use.Drink)
 	return soundEffectHolderAt(use.Sound, protocol.SoundCategoryPlayer, x, y, z, volume, pitch)
 }
 
-// eatFoodPitch is the completion bite's pitch, 1 +/- 0.4 (triangle).
 func (s *Server) eatFoodPitch() float32 {
 	return 1.0 + (s.soundRng.Float32()-s.soundRng.Float32())*0.4
 }
 
-// burpPitch is the burp's pitch, uniform in [0.9, 1.0).
-// vanilla: FoodProperties.onConsume, Mth.randomBetween
 func (s *Server) burpPitch() float32 {
-	// Variables, not constants: the bound difference must round in float32.
+	// Keep the bounds as variables so their difference rounds in float32.
 	lo, hi := float32(0.9), float32(1.0)
 	return float32(s.soundRng.Float32()*(hi-lo)) + lo
 }
 
-// handleUseEating starts a meal for a right-click with food and reports
-// whether one began. Creative can always eat; others need the bar not full
-// unless the food is always-edible (vanilla: Consumable.canConsume). The
-// client applies the same rule, so both agree.
 func (c *client) handleUseEating(hand int32) bool {
 	mode := c.player.GameMode()
 	if mode == protocol.GameModeSpectator {
@@ -326,8 +263,6 @@ func (c *client) handleUseEating(hand int32) bool {
 	return true
 }
 
-// handleReleaseUse handles Player Action status 5: it cancels a meal,
-// lowers a shield (shield.go) and releases a drawn bow (bow.go).
 func (c *client) handleReleaseUse() {
 	c.cancelEating()
 	c.releaseShield()
@@ -336,10 +271,6 @@ func (c *client) handleReleaseUse() {
 	c.cancelBrush()
 }
 
-// stopUsingItem ends a use with nothing applied: meal, shield and bow draw.
-// Vanilla's stopUsingItem never calls releaseUsing, so a drawn bow fires
-// nothing. Switching to spectator and swapping the held slot run it.
-// vanilla: LivingEntity.stopUsingItem
 func (c *client) stopUsingItem() {
 	c.cancelEating()
 	c.releaseShield()
@@ -348,14 +279,8 @@ func (c *client) stopUsingItem() {
 	c.cancelBrush()
 }
 
-// chorusTeleportSound is teleport_randomly's landing sound.
-// vanilla: SoundEvents.CHORUS_FRUIT_TELEPORT
 const chorusTeleportSound = registry.SoundItemChorusFruitTeleport
 
-// teleportRandomly moves the eater to a fitting spot within diameter, with
-// portal particles and the sound at the landing and fall distance reset;
-// nothing if no try fits. A rider is dismounted first, even if none fits.
-// vanilla: TeleportRandomlyConsumeEffect.apply
 func (c *client) teleportRandomly(diameter float32, directional bool) {
 	c.dismountBoat(false)
 	c.dismountMinecart(false)

@@ -10,26 +10,16 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Buckets pick up and pour water and lava sources, both via Use Item
-// (vanilla BucketItem has no useOn): the empty bucket takes the first fluid
-// source or waterlogged block the ray meets, the filled one pours where the
-// ray stops. Each change is an ordinary block change (broadcast, relit,
-// handed to physics), so fluids flow and stop. Milking is not modelled here.
-
-// fluidKind is a bucket fluid: source state, bucket item, fill and empty
-// sounds.
 type fluidKind struct {
 	block      registry.Block
 	source     uint16
 	item       registry.Item
 	fillSound  registry.Sound
 	emptySound registry.Sound
-	// neutral plays the empty sound in the neutral category, not block.
-	// vanilla: MobBucketItem.playEmptySound
+
 	neutral bool
 }
 
-// emptyCategory is the sound category of the empty sound.
 func (f fluidKind) emptyCategory() int32 {
 	if f.neutral {
 		return protocol.SoundCategoryNeutral
@@ -37,8 +27,6 @@ func (f fluidKind) emptyCategory() int32 {
 	return protocol.SoundCategoryBlock
 }
 
-// fluids are in vanilla's fluid order, water first, via MustState since
-// state IDs move between versions.
 var fluids = []fluidKind{
 	{
 		block:      registry.BlockWater,
@@ -56,8 +44,6 @@ var fluids = []fluidKind{
 	},
 }
 
-// mobBucketPour is a fish bucket's water, with the mob bucket's empty sound
-// in the neutral category. vanilla: MobBucketItem.playEmptySound
 func mobBucketPour(item registry.Item) fluidKind {
 	pour := fluids[0]
 	pour.emptySound = registry.SoundItemBucketEmptyFish
@@ -71,7 +57,6 @@ func mobBucketPour(item registry.Item) fluidKind {
 	return pour
 }
 
-// fluidOf is the bucket fluid whose block is b.
 func fluidOf(b registry.Block) (fluidKind, bool) {
 	for _, fluid := range fluids {
 		if fluid.block == b {
@@ -81,10 +66,6 @@ func fluidOf(b registry.Block) (fluidKind, bool) {
 	return fluidKind{}, false
 }
 
-// handleUseBucket is Use Item for a bucket: empty takes the first fluid
-// source or waterlogged block the ray meets, draining it and refilling the
-// hand; filled pours a source where the ray stops, emptying the hand via the
-// filled result. vanilla: BucketItem.use, Item.getPlayerPOVHitResult
 func (c *client) handleUseBucket(hand int32) bool {
 	held := c.heldItem(hand)
 	if held.Empty() {
@@ -106,7 +87,6 @@ func (c *client) handleUseBucket(hand int32) bool {
 	}
 	w := c.theWorld()
 	pos := c.player.Position()
-	// The eye is at the pose's height, lower when sneaking.
 	fx, fy, fz := pos.X, pos.Y+c.dims(c.player.Appearance().Pose).EyeHeight, pos.Z
 	dirX, dirY, dirZ := entity.LookVector(pos.Yaw, pos.Pitch)
 	reach := c.blockRange()
@@ -120,8 +100,6 @@ func (c *client) handleUseBucket(hand int32) bool {
 	if !ok {
 		return false
 	}
-	// The clicked block gates the use: adventure only scoops where can_place_on
-	// allows. vanilla: BucketItem.use, Player.mayUseItemAt
 	if !rules.MayUseItemAt(c.player.GameMode(), held, adventureTarget(w, hit.X, hit.Y, hit.Z, hit.State)) || !c.mayInteractAt(hit.X, hit.Z) {
 		return false
 	}
@@ -137,27 +115,19 @@ func (c *client) handleUseBucket(hand int32) bool {
 	}
 	c.srv.pickUpBlock(w, hit.X, hit.Y, hit.Z, target, pickup)
 	c.gameEventAtCell(rules.GameEventFluidPickup, hit.X, hit.Y, hit.Z)
-	// At the player's feet, in the Players category. vanilla: BucketItem.use, Player.playSound
 	c.srv.broadcastSoundIDExcept(w, c,
 		pickup.sound, protocol.SoundCategoryPlayer, pos.X, pos.Y, pos.Z, 1.0, 1.0)
-	// vanilla: BucketItem.use
 	c.awardItemStat(registry.StatTypeUsed, held.ItemID, 1)
 	c.filledResult(hand, filled, true)
 	c.filledBucketAdvancements(filled)
 	return true
 }
 
-// pourBucket tries the clicked liquid container for water, falling back
-// to the cell beyond the struck face if the container refuses the pour.
-// vanilla: BucketItem.use, BucketItem.emptyContents
 func (c *client) pourBucket(w *world.World, pour fluidKind, fx, fy, fz, dx, dy, dz float64, hand int32, held protocol.ItemStack) bool {
 	hit, ok := w.ClipBlocks(fx, fy, fz, dx, dy, dz, nil)
 	if !ok {
 		return false
 	}
-	// The clicked block gates the pour as it gates the scoop.
-	// vanilla: Player.mayUseItemAt
-	// vanilla: BucketItem.use, Level.mayInteract
 	if !rules.MayUseItemAt(c.player.GameMode(), held, adventureTarget(w, hit.X, hit.Y, hit.Z, hit.State)) || !c.mayInteractAt(hit.X, hit.Z) {
 		return false
 	}
@@ -168,7 +138,6 @@ func (c *client) pourBucket(w *world.World, pour fluidKind, fx, fy, fz, dx, dy, 
 	creative := c.player.GameMode() == protocol.GameModeCreative
 	waterlogs := false
 	if pour.block == registry.BlockWater && blocklogic.IsLiquidBlockContainer(registry.BlockOf(hit.State)) {
-		// BucketItem.use keeps placePos even if emptyContents retries next door.
 		useX, useY, useZ = hit.X, hit.Y, hit.Z
 		if logged, ok := rules.CanPlaceLiquid(pour.block, hit.State, c.player.Appearance().Sneaking, creative); ok {
 			nx, ny, nz = useX, useY, useZ
@@ -176,8 +145,6 @@ func (c *client) pourBucket(w *world.World, pour fluidKind, fx, fy, fz, dx, dy, 
 		}
 	}
 	old := w.BlockAt(nx, ny, nz)
-	// The neighbour cell takes the water into itself too; the sneak no longer
-	// matters there. vanilla: BucketItem.emptyContents (hitResult null)
 	if !waterlogs {
 		if logged, ok := rules.CanPlaceLiquid(pour.block, old, false, creative); ok {
 			state, waterlogs = logged, true
@@ -186,8 +153,6 @@ func (c *client) pourBucket(w *world.World, pour fluidKind, fx, fy, fz, dx, dy, 
 	if !waterlogs && old != state && !rules.CanBeReplacedByFluid(old) {
 		return false
 	}
-	// The creative hand keeps the filled bucket and gains another.
-	// vanilla: getEmptySuccessItem
 	result := protocol.ItemStack{ItemID: int32(registry.ItemBucket), Count: 1}
 	if creative {
 		result = held
@@ -196,42 +161,45 @@ func (c *client) pourBucket(w *world.World, pour fluidKind, fx, fy, fz, dx, dy, 
 	if !ok {
 		return false
 	}
-	// Where water evaporates, the source never lands: the hiss plays and the
-	// hand still empties. vanilla: BucketItem.emptyContents
 	evaporates := pour.block == registry.BlockWater && w.WaterEvaporates(nx, ny, nz)
 	if evaporates {
 		c.srv.evaporateWater(w, nx, ny, nz, c)
-	} else if old != state {
-		if !waterlogs {
-			c.srv.dropWashedOutBlock(w, nx, ny, nz, old)
+	} else {
+		changed := old != state
+		if changed {
+			if !waterlogs {
+				c.srv.dropWashedOutBlock(w, nx, ny, nz, old)
+			} else {
+				c.srv.waterlogEffects(w, old, nx, ny, nz)
+			}
+			prev, wrote := w.SwapBlock(nx, ny, nz, state)
+			if wrote {
+				old = prev
+				c.srv.markChanged(w, nx, ny, nz)
+				c.srv.relightAsync(w, nx, nz)
+			} else if w.BlockAt(nx, ny, nz) != state {
+				return false
+			} else {
+				changed = false
+			}
 		}
-		if waterlogs {
-			// vanilla: BucketItem.emptyContents: the block's placeLiquid sound plays
-			// before the bucket's.
-			c.srv.waterlogEffects(w, old, nx, ny, nz)
-		}
-		if !c.bucketChange(nx, ny, nz, state, pour.emptySound, pour.emptyCategory()) {
-			return false
+		c.srv.broadcastSoundIDExcept(w, c, pour.emptySound, pour.emptyCategory(),
+			float64(nx)+0.5, float64(ny)+0.5, float64(nz)+0.5, 1.0, 1.0)
+		if changed {
+			c.srv.blockChanged(w, nx, ny, nz, old)
 		}
 	}
-	// A fish bucket still releases its fish where water evaporates, and posts
-	// only entity_place: MobBucketItem.playEmptySound posts nothing.
-	// vanilla: BucketItem.use, MobBucketItem.checkExtraContent
 	if c.srv.releaseBucketMob(c.dimension(), held, useX, useY, useZ) {
 		c.gameEventAtCell(rules.GameEventEntityPlace, useX, useY, useZ)
 	} else if !evaporates {
-		// vanilla: BucketItem.playEmptySound; not reached where water evaporates
 		c.gameEventAtCell(rules.GameEventFluidPlace, nx, ny, nz)
 	}
-	// vanilla: BucketItem.use
 	c.placedBlockAdvancements(w, useX, useY, useZ, held)
 	c.awardItemStat(registry.StatTypeUsed, held.ItemID, 1)
 	c.filledResult(hand, result, true)
 	return true
 }
 
-// evaporateWater sends the hiss and smoke. except is the pourer whose client
-// played the hiss, nil for a dispenser. vanilla: BucketItem.emptyContents
 func (s *Server) evaporateWater(w *world.World, x, y, z int32, except *client) {
 	s.broadcastSoundIDExcept(w, except,
 		registry.SoundBlockFireExtinguish, protocol.SoundCategoryBlock,
@@ -242,30 +210,6 @@ func (s *Server) evaporateWater(w *world.World, x, y, z int32, except *client) {
 		1, 1, 1, 0, 0, 0, 8, particleRandomAlternative), px, py, pz)
 }
 
-// bucketChange sets the block and propagates it; the sound goes to all but
-// the clicker, whose client predicted it. It reports whether the write landed.
-func (c *client) bucketChange(x, y, z int32, state uint16, sound registry.Sound, category int32) bool {
-	w := c.theWorld()
-	old := w.BlockAt(x, y, z)
-	if !w.SetBlock(x, y, z, state) {
-		return false
-	}
-	c.srv.markChanged(w, x, y, z)
-	c.srv.relightAsync(w, x, z)
-	c.srv.broadcastSoundIDExcept(w, c,
-		sound, category, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1.0, 1.0)
-
-	c.srv.blockChanged(w, x, y, z, old)
-	return true
-}
-
-// pourFluidAt pours a source for a dispenser if the block takes fluid,
-// dropping what it washes out. The same source already there still counts
-// as a pour with sound. A waterloggable block takes the water into its own
-// cell; the dispenser's nil user never sneaks and is never creative. It
-// posts fluid_place unless event is false (a mob bucket posts entity_place
-// instead), and reports whether it poured.
-// vanilla: DispenserBlock's bucket behavior, BucketItem.emptyContents
 func (s *Server) pourFluidAt(w *world.World, x, y, z int32, fluid fluidKind, event bool) bool {
 	old := w.BlockAt(x, y, z)
 	same := old == fluid.source
@@ -308,8 +252,6 @@ func (s *Server) pourFluidAt(w *world.World, x, y, z int32, fluid fluidKind, eve
 	return true
 }
 
-// waterlogEffects emits a container's placeLiquid sound and extinguish event.
-// vanilla: CampfireBlock.placeLiquid, CandleBlock.placeLiquid, DriedGhastBlock.placeLiquid
 func (s *Server) waterlogEffects(w *world.World, old uint16, x, y, z int32) {
 	_, sound, _ := blocklogic.PlaceWater(old)
 	if sound == registry.SoundNone {
@@ -322,9 +264,6 @@ func (s *Server) waterlogEffects(w *world.World, old uint16, x, y, z int32) {
 	}
 }
 
-// dropWashedOutBlock drops the loot of a block a poured source replaces,
-// rolled before the source is written so a double plant's halves still find
-// each other. vanilla: BucketItem.emptyContents, Level.destroyBlock
 func (s *Server) dropWashedOutBlock(w *world.World, x, y, z int32, state uint16) {
 	if state == airBlockState {
 		return
@@ -339,16 +278,12 @@ func (s *Server) dropWashedOutBlock(w *world.World, x, y, z int32, state uint16)
 	})
 }
 
-// bucketPickup is what an empty bucket takes from a block: the filled
-// bucket and the sound.
 type bucketPickup struct {
 	block registry.Block
 	item  registry.Item
 	sound registry.Sound
 }
 
-// pickupFor is the pickup for BucketScoopTarget's block: a bucket fluid or
-// powder snow.
 func pickupFor(b registry.Block) bucketPickup {
 	if b == registry.BlockPowderSnow {
 		return bucketPickup{b, registry.ItemPowderSnowBucket, registry.SoundItemBucketFillPowderSnow}
@@ -357,10 +292,6 @@ func pickupFor(b registry.Block) bucketPickup {
 	return bucketPickup{b, fluid.item, fluid.fillSound}
 }
 
-// pickUpBlock writes the block a pickup leaves and propagates it, for
-// player and dispenser alike. Powder snow breaks with its break event; the
-// sound is not played here, since the player's goes to all but the clicker.
-// vanilla: BucketPickup.pickupBlock, PowderSnowBlock.pickupBlock
 func (s *Server) pickUpBlock(w *world.World, x, y, z int32, after uint16, pickup bucketPickup) bool {
 	old := w.BlockAt(x, y, z)
 	if !w.SetBlock(x, y, z, after) {
@@ -375,8 +306,6 @@ func (s *Server) pickUpBlock(w *world.World, x, y, z int32, after uint16, pickup
 	return true
 }
 
-// replaceHeldWith puts stack in the hand and sends the slot, since the
-// client waits for the server's confirmation, then broadcasts equipment.
 func (c *client) replaceHeldWith(hand int32, stack protocol.ItemStack) {
 	var payload []byte
 	c.player.Inventory(func(inv *player.Inventory) {

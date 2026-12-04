@@ -6,11 +6,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// hopperRefresh revalidates the cached block container at the position until a block or
-// container is replaced. The target stamp covers both chest halves in the same chunk.
 // Across a boundary, watch the partner's chunk even when that half has no entity yet.
-// vanilla: HopperBlockEntity.getContainerAt; Lithium: cacheInsertBlockInventory
-// stamp is w.ContainerStamp(x, z), which the caller may already hold for the same chunk.
 func hopperRefresh(w *world.World, cache *world.HopperTargetCache, x, y, z int32, stamp world.ContainerStamp, tags uint64) {
 	if !cache.Known || cache.Position != [3]int32{x, y, z} || cache.Stamp != stamp || cache.Tags != tags ||
 		(cache.WatchPartnerChunk && cache.PartnerStamp != w.ContainerStamp(cache.Partner[0], cache.Partner[1])) {
@@ -29,20 +25,24 @@ func hopperRefresh(w *world.World, cache *world.HopperTargetCache, x, y, z int32
 		switch target := blockContainerForState(w, x, y, z, state).(type) {
 		case singleTarget:
 			cache.Entities[0] = target.be
+		case *bookshelfTarget:
+			cache.Entities[0] = target.be
+			cache.SpecialBlock = registry.BlockChiseledBookshelf
 		case *pairTarget:
 			cache.Entities = *target
 			cache.Pair = (*[2]*world.BlockEntity)(target)
 		case *composterTarget:
-			cache.Composter = true
+			cache.SpecialBlock = registry.BlockComposter
 		}
 	}
 }
 
-// hopperTarget materializes the container of a refreshed cache.
 func (s *Server) hopperTarget(w *world.World, cache *world.HopperTargetCache, x, y, z int32) containerTarget {
-	if cache.Composter {
-		// Each view carries the effects of exactly one attempt.
-		return &composterTarget{x: x, y: y, z: z}
+	if cache.SpecialBlock != registry.BlockAir {
+		if cache.SpecialBlock == registry.BlockComposter {
+			return &composterTarget{x: x, y: y, z: z}
+		}
+		return blockEntityTarget(cache.Entities[0])
 	}
 	if cache.Pair != nil {
 		return (*pairTarget)(cache.Pair)
@@ -50,21 +50,17 @@ func (s *Server) hopperTarget(w *world.World, cache *world.HopperTargetCache, x,
 	if cache.Entities[0] != nil {
 		return singleTarget{cache.Entities[0]}
 	}
+	s.hopperVehicleQueried = true
 	return s.entityContainerAt(w, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, nil)
 }
 
-// hopperMove builds the refreshed cache's target and runs the move. Failures are
-// remembered only for block inventories; vehicles must still consume the random
-// selection draw. target is nil when there is no container; skipped reports a known
-// failure, where no target is built and the caller must not fall back to loose items.
-// A gated move is never skipped: a listener's refusal is not a fact about the inventories.
+// Never cache vehicle or plugin-gated failures.
 func (s *Server) hopperMove(w *world.World, cache *world.HopperTargetCache, x, y, z int32, move containerMove, slot *moveGate) (target containerTarget, moved, skipped bool) {
-	blockContainer := cache.Entities[0] != nil || cache.Composter
+	blockContainer := cache.Entities[0] != nil || cache.SpecialBlock != registry.BlockAir
 	var versions [2]uint64
 	var self uint64
 	if blockContainer && slot == nil {
-		// Read before the locked attempt: a concurrent write after it must force
-		// another attempt rather than be recorded as a failure for the new contents.
+		// Read the stamp before the attempt so a concurrent write invalidates the result.
 		self = move.self.be.InventoryVersion()
 		for i, be := range cache.Entities {
 			if be != nil {
@@ -96,8 +92,6 @@ func (s *Server) hopperMove(w *world.World, cache *world.HopperTargetCache, x, y
 	return target, false, false
 }
 
-// cachedVehicleMove runs after selection, under the vehicle lock: random draws
-// and membership checks still happen even when the transfer itself can sleep.
 func cachedVehicleMove[B inventory.Block](move containerMove, slots B, version uint64) bool {
 	cache := move.cache
 	if cache == nil || slots.Len() == 0 {
@@ -114,8 +108,7 @@ func cachedVehicleMove[B inventory.Block](move containerMove, slots B, version u
 	return moved
 }
 
-// hopperSelf returns b's own block state, re-read only when its chunk's stamp
-// moves, with that stamp. The caller holds b's lock.
+// The caller holds the block entity lock.
 func hopperSelf(w *world.World, b *world.BlockEntity) (state uint16, stamp world.ContainerStamp) {
 	if b.HopperTargets == nil {
 		b.HopperTargets = &world.HopperTargets{}

@@ -6,12 +6,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// bellBlock is the block of the minecraft:meeting point of interest.
 var bellBlock, _ = registry.BlockByName("minecraft:bell")
 
-// tickTraderSpawner runs the overworld's wandering trader spawner. Off with
-// spawn_mobs or spawn_wandering_traders.
-// vanilla: ServerChunkCache.tickChunks, WanderingTraderSpawner.tick
 func (s *Server) tickTraderSpawner(clients []*client) {
 	if s.spawnDisabled.Load() || !s.world.BoolRule(world.RuleSpawnMobs) || !s.world.BoolRule(world.RuleSpawnTraders) {
 		return
@@ -41,17 +37,12 @@ func (s *Server) tickTraderSpawner(clients []*client) {
 	}
 }
 
-// traderLevel is a dimension as the wandering trader spawner reads it; the
-// caller holds raidsMu.
 type traderLevel struct {
 	*world.World
 	s   *Server
 	dim *dimension
 }
 
-// MeetingPoint walks the chunks of PoiManager.getInSquare (z outer, x inner,
-// radius/16+1 around the cell's), and in a chunk the lowest section first.
-// vanilla: PoiManager.find
 func (l traderLevel) MeetingPoint(x, y, z int32, r int) (entity.Waypoint, bool) {
 	reach := int32(r/16 + 1)
 	cx, cz := x>>4, z>>4

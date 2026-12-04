@@ -8,14 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// The server half of the spawn search, used for a first join without a
-// saved position (vanilla: PrepareSpawnTask) and a respawn without a spawn
-// point (vanilla: TeleportTransition's missing-respawn-block fallback).
-
-// adjustSpawnLocation searches the respawn_radius square for a spot a body
-// fits, blocking until done. In adventure (the server's game mode, not the
-// player's, as vanilla reads it) only the height is fixed up.
-// vanilla: ServerPlayer.adjustSpawnLocation
 func (s *Server) adjustSpawnLocation(w *world.World, suggestion world.SpawnPos) world.SpawnPos {
 	bodiesClear := s.spawnBodiesClear(w)
 	if s.defaultGameMode.Load() == protocol.GameModeAdventure {
@@ -26,11 +18,6 @@ func (s *Server) adjustSpawnLocation(w *world.World, suggestion world.SpawnPos) 
 	}, bodiesClear)
 }
 
-// spawnBodiesClear is the entity half of the candidate check: the bodies
-// noCollision(null, ...) counts, which are boats, live shulkers and still
-// adult happy ghasts. Players and other mobs never block. Touching counts,
-// through vanilla's 1e-7 inflate. The hulls are read once per search.
-// vanilla: PlayerSpawnFinder.noCollisionNoLiquid, EntityGetter.getEntityCollisions
 func (s *Server) spawnBodiesClear(w *world.World) func(world.SpawnPos) bool {
 	hulls := s.hullsByWorld()[w]
 	dim := s.dimensionOfWorld(w)

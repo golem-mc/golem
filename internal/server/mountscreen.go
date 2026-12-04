@@ -11,12 +11,9 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// mountScreenRangeExtra is the buffer a mount screen keeps beyond the entity
-// interaction range. vanilla: AbstractMountInventoryMenu.stillValid
 const mountScreenRangeExtra = 4.0
 
-// inventory runs fn under the player's inventory lock; a mount's window takes
-// the mob lock first, since the mob tick reads players under it.
+// Take mobsMu before the player's inventory lock for mount windows.
 func (v windowView) inventory(c *client, fn func(*player.Inventory)) {
 	if v.mount == nil {
 		c.player.Inventory(fn)
@@ -37,19 +34,15 @@ func (v windowView) inventory(c *client, fn func(*player.Inventory)) {
 	}
 }
 
-// mountLive reports whether the mount is alive and still in its world's
-// herd. The caller holds the mob lock.
 func (s *Server) mountLive(ent *mobEntity) bool {
 	return ent.mob.Alive() && s.herdOf(ent.w).book[ent.mob] == ent
 }
 
-// mountSlots is a horse's saddle, body armour and chest slots as a window
-// Container, in the mount screen's order; the caller holds the mob lock.
+// Hold mobsMu while accessing mount slots.
 type mountSlots struct {
 	ent *mobEntity
 }
 
-// gear returns the saddle or armour stack, and false for a chest slot.
 func (b mountSlots) gear(slot int) (protocol.ItemStack, bool) {
 	switch slot {
 	case inventory.HorseSaddleSlot:
@@ -60,8 +53,6 @@ func (b mountSlots) gear(slot int) (protocol.ItemStack, bool) {
 	return protocol.ItemStack{}, false
 }
 
-// Slot is what the given one of the mount's slots holds; a chest slot past
-// the chest reads empty.
 func (b mountSlots) Slot(slot int) protocol.ItemStack {
 	if g, ok := b.gear(slot); ok {
 		return g
@@ -73,9 +64,6 @@ func (b mountSlots) Slot(slot int) protocol.ItemStack {
 	return protocol.ItemStack{}
 }
 
-// Put replaces the slot's stack. Fitting a piece queues its equip sound,
-// which inventory plays once the locks are released.
-// vanilla: ArmorSlot.setByPlayer, LivingEntity.onEquipItem
 func (b mountSlots) Put(slot int, stack protocol.ItemStack) {
 	if g, ok := b.gear(slot); ok {
 		if !stack.Empty() && !stack.Equal(g) {
@@ -102,9 +90,6 @@ func (b mountSlots) Put(slot int, stack protocol.ItemStack) {
 	}
 }
 
-// Fits reports whether the mount wears the stack in its saddle or armour
-// slot; the chest slots take anything.
-// vanilla: ArmorSlot.mayPlace
 func (b mountSlots) Fits(slot int, stack protocol.ItemStack) bool {
 	if slot < len(inventory.HorseSlotNames) {
 		return b.ent.mob.Wears(inventory.HorseSlotNames[slot], stack)
@@ -112,9 +97,6 @@ func (b mountSlots) Fits(slot int, stack protocol.ItemStack) bool {
 	return true
 }
 
-// openMountScreen opens a tame horse's screen: its saddle, armour and any
-// chest. Nothing opens for an untamed horse or one somebody else rides.
-// vanilla: AbstractHorse.openCustomInventoryScreen, ServerPlayer.openHorseInventory
 func (c *client) openMountScreen(ent *mobEntity) error {
 	s := c.srv
 	s.mobsMu.Lock()
@@ -130,9 +112,6 @@ func (c *client) openMountScreen(ent *mobEntity) error {
 	return c.openVehicleCargo(&openWindow{kind: windowHorse, w: ent.w, mount: ent, columns: columns})
 }
 
-// openRiddenMountScreen is the inventory key pressed while riding: it opens
-// the ridden mount's screen or chest boat's cargo.
-// vanilla: ServerGamePacketListenerImpl.handlePlayerCommand's OPEN_INVENTORY
 func (c *client) openRiddenMountScreen() error {
 	if it := c.vehicle.Load(); it != nil && entity.IsChestBoat(it.kind) {
 		return c.openBoatCargo(it)
@@ -144,10 +123,6 @@ func (c *client) openRiddenMountScreen() error {
 	return c.openMountScreen(ent)
 }
 
-// mountStillOpen reports whether the player may keep the mount's screen: the
-// horse is alive in the player's world and in reach, and has neither gained
-// nor lost its chest.
-// vanilla: AbstractMountInventoryMenu.stillValid
 func (c *client) mountStillOpen(window *openWindow) bool {
 	s := c.srv
 	w := c.theWorld()
@@ -165,9 +140,6 @@ func (c *client) mountStillOpen(window *openWindow) bool {
 		minX, minY, minZ, maxX, maxY, maxZ)
 }
 
-// broadcastMountSlot tells every other player with the mount's screen open
-// that one of its slots changed; every screen over a mount numbers its
-// slots alike.
 func (s *Server) broadcastMountSlot(ent *mobEntity, slot int32, except *client) {
 	s.mobsMu.Lock()
 	stack := mountSlots{ent: ent}.Slot(int(slot))

@@ -21,20 +21,17 @@ import (
 // snapshotted. The zero value keeps every entity.
 // vanilla: ServerLevel.getEntities(EntityTypeTest, AABB, ...)
 type EntityQuery struct {
-	Type      string      // an entity type's name; "" for any
-	Dimension string      // a dimension's name; "" for every dimension
-	Box       *[6]float64 // min x, y, z then max x, y, z; nil for anywhere
-	UUID      *uuid.UUID  // the one entity asked for; nil for any
-	Tags      []TagFilter // every one must pass
+	Type         string      // an entity type's name; "" for any
+	Dimension    string      // a dimension's name; "" for every dimension
+	Box          *[6]float64 // min x, y, z then max x, y, z; nil for anywhere
+	SectionOrder bool
+	UUID         *uuid.UUID  // the one entity asked for; nil for any
+	Tags         []TagFilter // every one must pass
 
 	// Limit bounds results passing Accept (nil accepts all); 0 is unlimited.
-	// Results have the lowest entity IDs first.
 	Limit  int
 	Accept func(Entity) bool
 
-	// Order, with Limit, asks for the nearest or furthest to Anchor that pass
-	// Accept, nearest first, ties by entity ID. Any other order keeps the
-	// lowest entity IDs.
 	Order  int
 	Anchor player.Position
 

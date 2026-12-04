@@ -667,13 +667,20 @@ func (b *BlockEntity) UseBeacon(fn func(*BlockEntity)) {
 // container a blast, break or command removed meanwhile. A caller that removed
 // the entity itself uses Use, since its read of the contents must still happen.
 func (b *BlockEntity) UseLive(fn func(*BlockEntity)) {
+	b.UseLiveSlots(func(b *BlockEntity) {
+		b.advanceUpdateTagGen()
+		b.Wake()
+		fn(b)
+	})
+}
+
+// UseLiveSlots is UseLive without the wake and update-tag bump: fn's writes must do both.
+func (b *BlockEntity) UseLiveSlots(fn func(*BlockEntity)) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.removed.Load() {
 		return
 	}
-	b.advanceUpdateTagGen()
-	b.Wake()
 	fn(b)
 }
 
@@ -1366,6 +1373,24 @@ func (c *Chunk) carriedEntries() []nbt.Tag {
 	return out
 }
 
+func (c *Chunk) savedCarriedEntries() []nbt.Tag {
+	out := c.carriedEntries()
+	cloned := false
+	for i, item := range out {
+		entry, ok := nbt.CompoundView(item)
+		if !ok {
+			continue
+		}
+		if next := withoutTransient(entry); len(next) != len(entry) {
+			if !cloned {
+				out, cloned = slices.Clone(out), true
+			}
+			out[i] = next
+		}
+	}
+	return out
+}
+
 // removeBlockEntity removes and returns the chunk's entity at the position, nil
 // if none.
 func (c *Chunk) removeBlockEntity(x, y, z int32) *BlockEntity {
@@ -1861,6 +1886,7 @@ func (w *World) ItemComponentsAt(x, y, z int32) (ItemComponents, bool) {
 	if !ok {
 		return ItemComponents{}, false
 	}
+	tag = withoutTransient(tag)
 	kind, _ := nbt.Get[nbt.String](tag, "id")
 	typeID := BlockEntityTypeID(registry.Qualify(string(kind)))
 	if typeID < 0 {
@@ -1918,11 +1944,9 @@ func collectImplicitComponents(kind BlockEntityKind, tag nbt.Compound) (ItemComp
 		components.CustomName = name
 		drop[key] = true
 	}
-	// The lock leaves the tag as the minecraft:lock component.
-	// vanilla: BaseContainerBlockEntity.collectImplicitComponents, BeaconBlockEntity.collectImplicitComponents
 	if lockableKind(kind) {
 		if lock, ok := nbt.Get[nbt.CompoundTag](tag, "lock"); ok {
-			components.Lock = registry.LockTag(lock)
+			components.Lock = saveLock(lock)
 			drop["lock"] = true
 		}
 	}
@@ -2440,6 +2464,14 @@ func lockableKind(kind BlockEntityKind) bool {
 		return true
 	}
 	return false
+}
+
+func nameableKind(kind BlockEntityKind) bool {
+	switch kind {
+	case KindEnchantingTable, KindCommandBlock:
+		return true
+	}
+	return lockableKind(kind)
 }
 
 // decodeSignText reads one side: four messages, colour, glow. A side whose

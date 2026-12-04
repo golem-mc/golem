@@ -9,15 +9,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// pistonMove is a body's share of a piston's tick: the carry offset and any
-// slime block axis velocity.
 type pistonMove struct {
 	dx, dy, dz float64
 	bounce     bool
 }
 
-// bodyPistonGrid indexes one kind's boxes for a dimension's physics step.
-// The kind's lock guards the grid and its source list.
+// The kind's lock guards the grid and the source list.
 type bodyPistonGrid[B comparable] struct {
 	grid             entity.BoxGrid
 	bodies           []B
@@ -30,9 +27,7 @@ type bodyPistonGrid[B comparable] struct {
 	active           bool
 }
 
-// candidates keeps list order. Outside a physics step positions can change
-// without invalidating the grid, so that path must scan the list. The returned
-// slice is reused by the next query under the kind's lock.
+// Preserve list order and consume the returned slice before the next query reuses it.
 func (g *bodyPistonGrid[B]) candidates(list []B, pp *world.PistonPush) []B {
 	if !g.active {
 		return list
@@ -41,8 +36,6 @@ func (g *bodyPistonGrid[B]) candidates(list []B, pp *world.PistonPush) []B {
 		g.built = false
 		return nil
 	}
-	// Kind lists append new bodies and shorten on removal. The last element
-	// also catches a removal followed by an append of the same total length.
 	if g.length != len(list) || g.last != list[len(list)-1] {
 		g.built = false
 	}
@@ -59,11 +52,7 @@ func (g *bodyPistonGrid[B]) candidates(list []B, pp *world.PistonPush) []B {
 	return g.hits
 }
 
-// build caches boxes only after a collection with no effects, so repeated
-// pushes that invalidate the cache keep scanning without construction work.
 func (g *bodyPistonGrid[B]) build(list []B, eligible func(B) bool, box func(B) [6]float64) {
-	// Half-section cells keep a narrow sweep from visiting distant bodies
-	// that share its section.
 	g.grid.Cell = 8
 	g.grid.Reset()
 	clear(g.bodies)
@@ -86,7 +75,6 @@ func (g *bodyPistonGrid[B]) build(list []B, eligible func(B) bool, box func(B) [
 	g.built = true
 }
 
-// Bits of Server.pistonPopulated.
 const (
 	pistonItems uint32 = 1 << iota
 	pistonOrbs
@@ -124,9 +112,6 @@ type bodyPistonGrids struct {
 	mannequins  bodyPistonGrid[*mannequinEntity]
 }
 
-// setBodyPistonGrid toggles a kind's piston grid and, when turning it on,
-// refreshes its pistonPopulated bit under mu; a nil populated leaves the bit to
-// the kind's own collector.
 func setBodyPistonGrid[B comparable](s *Server, mu *sync.Mutex, g *bodyPistonGrid[B], bit uint32, active bool, populated func() bool) {
 	mu.Lock()
 	defer mu.Unlock()
@@ -143,8 +128,6 @@ func setBodyPistonGrid[B comparable](s *Server, mu *sync.Mutex, g *bodyPistonGri
 	}
 }
 
-// setTrackedPistonGrid is setBodyPistonGrid for a tracked kind; turning it on
-// also refreshes the kind's pistonPopulated bit from its list.
 func setTrackedPistonGrid[B comparable, S any](s *Server, k *trackedKind[B, S], g *bodyPistonGrid[B], active bool) {
 	mu := k.lock(s)
 	mu.Lock()
@@ -159,10 +142,7 @@ func setTrackedPistonGrid[B comparable, S any](s *Server, k *trackedKind[B, S], 
 	}
 }
 
-// pistonCarry reads a piston move's sweep of a body's box. A move that would
-// put the box into a block is dropped, where vanilla slides the body as far
-// as blocks allow.
-// vanilla: PistonMovingBlockEntity.moveCollidedEntities, moveStuckEntities
+// Skip moves into blocks. Vanilla slides the body as far as the blocks allow.
 func pistonCarry(w *world.World, pp *world.PistonPush, box [6]float64, onGround bool) (pistonMove, bool) {
 	var m pistonMove
 	if !pp.Reaches(box) {
@@ -187,10 +167,7 @@ func pistonCarry(w *world.World, pp *world.PistonPush, box [6]float64, onGround 
 	return m, true
 }
 
-// pushByPiston carries w's bodies a moving piston sweeps, each kind under
-// its own lock, none held across teleports. Players are skipped: the
-// client moves and bounces itself.
-// vanilla: PistonMovingBlockEntity.moveCollidedEntities, ServerPlayer
+// Players take piston movement client-side.
 func (s *Server) pushByPiston(w *world.World, pp *world.PistonPush) {
 	populated := s.pistonPopulated.Load()
 	if populated == 0 {
@@ -240,8 +217,6 @@ func (s *Server) collectMobsPistonPush(dim *dimension, pp *world.PistonPush) []f
 		herd.pistonGrid.built = false
 		return nil
 	}
-	// A warm cache yields column hits in herd order; cold and inactive
-	// collections scan the herd.
 	g := &herd.pistonGrid
 	candidates := herd.herd
 	if g.active {
@@ -256,8 +231,6 @@ func (s *Server) collectMobsPistonPush(dim *dimension, pp *world.PistonPush) []f
 		reachTop = pp.ReachBox()[4]
 	}
 	for _, m := range candidates {
-		// A mob's box starts at its feet, so one standing at or above the
-		// reach is out before its size is worked out.
 		if !(m.Y < reachTop) {
 			continue
 		}
@@ -279,7 +252,6 @@ func (s *Server) collectMobsPistonPush(dim *dimension, pp *world.PistonPush) []f
 			func() { s.teleportMob(ent, to, to.Yaw, to.Pitch, "piston") }))
 	}
 	if len(moves) > 0 {
-		// The moves teleport mobs once the lock is down.
 		g.built = false
 	} else if g.active && !g.built {
 		g.build(herd.herd, func(*entity.Mob) bool { return true }, func(m *entity.Mob) [6]float64 {
@@ -290,8 +262,6 @@ func (s *Server) collectMobsPistonPush(dim *dimension, pp *world.PistonPush) []f
 	return moves
 }
 
-// bounceVelocity sets the movement axis component to the axis step.
-// vanilla: PistonMovingBlockEntity.moveCollidedEntities
 func bounceVelocity(dir int, vx, vy, vz float64) (float64, float64, float64) {
 	switch dir {
 	case 0:
@@ -310,9 +280,6 @@ func bounceVelocity(dir int, vx, vy, vz float64) (float64, float64, float64) {
 	return vx, vy, vz
 }
 
-// keepVelocity wraps a teleport so the body keeps its velocity (or the
-// slime bounce of it), which the teleport helpers would zero.
-// vanilla: Entity.move(MoverType.PISTON)
 func keepVelocity(mu *sync.Mutex, dir int, m pistonMove, vx, vy, vz float64, set func(vx, vy, vz float64), teleport func()) func() {
 	if m.bounce {
 		vx, vy, vz = bounceVelocity(dir, vx, vy, vz)
@@ -325,10 +292,6 @@ func keepVelocity(mu *sync.Mutex, dir int, m pistonMove, vx, vy, vz float64, set
 	}
 }
 
-// collectPushedBodies gathers one kind's swept bodies under mu. box is the
-// body's box and onGround whether it rests on ground (for the honey carry);
-// move reads fields under mu into the closure that sends the carry after mu
-// is released.
 func collectPushedBodies[T any](
 	mu *sync.Mutex,
 	list *[]*T,
@@ -389,7 +352,6 @@ type pistonBodyState struct {
 	vx, vy, vz float64
 }
 
-// collectTrackedPistonPush snapshots one tracked kind under its lock; moves run after unlocking.
 func collectTrackedPistonPush[B comparable, S any](s *Server, k *trackedKind[B, S], g *bodyPistonGrid[B], w *world.World, pp *world.PistonPush,
 	read func(B) pistonBodyState, set func(B, float64, float64, float64), teleport func(*Server, B, player.Position, string)) []func() {
 	mu := k.lock(s)
@@ -489,8 +451,6 @@ func (s *Server) collectBoatsPistonPush(dim *dimension, pp *world.PistonPush) []
 		})
 }
 
-// collectArmorStandsPistonPush skips markers, which vanilla's push reaction
-// ignores. vanilla: ArmorStand.getPistonPushReaction
 func (s *Server) collectArmorStandsPistonPush(dim *dimension, pp *world.PistonPush) []func() {
 	w := dim.w
 	return collectPushedBodies(&s.armorStandsMu, &s.armorStands, &dim.pistons.armorStands, w, pp,
@@ -506,10 +466,6 @@ func (s *Server) collectArmorStandsPistonPush(dim *dimension, pp *world.PistonPu
 		})
 }
 
-// collectCushionsPistonPush breaks each cushion the move sweeps, with its
-// drop: a block-attached entity dies on any non-zero move, even one blocks
-// would stop.
-// vanilla: BlockAttachedEntity.move
 func (s *Server) collectCushionsPistonPush(dim *dimension, pp *world.PistonPush) []func() {
 	w := dim.w
 	s.fixturesMu.Lock()
@@ -531,9 +487,6 @@ func (s *Server) collectCushionsPistonPush(dim *dimension, pp *world.PistonPush)
 		}
 	}
 	if !g.built && !seenCushion {
-		// Filing a fixture sets the bit under this lock; a full scan that
-		// finds no cushion clears it. A built grid skips the scan, and its
-		// bounds check already rejected the push.
 		s.pistonPopulated.And(^pistonCushions)
 	}
 	if len(breaks) > 0 {
@@ -558,8 +511,6 @@ func (s *Server) collectMinecartsPistonPush(dim *dimension, pp *world.PistonPush
 		func(s *Server, it *minecartEntity, to player.Position, _ string) {
 			s.minecartsMu.Lock()
 			defer s.minecartsMu.Unlock()
-			// The client predicts piston carries; retain ordinary tracking.
-			// vanilla: PistonMovingBlockEntity.moveEntityByPiston
 			it.cart.SetPos(to.X, to.Y, to.Z)
 			minecartTracker.invalidatePistonGrid(s, it)
 			s.invalidateCartColumnsLocked()
@@ -578,16 +529,12 @@ func (s *Server) collectEndCrystalsPistonPush(dim *dimension, pp *world.PistonPu
 			return func() {
 				s.endCrystalsMu.Lock()
 				defer s.endCrystalsMu.Unlock()
-				// The client applies the piston move too; forcing a teleport
-				// here can move it a second time. Commanded teleports still sync.
-				// vanilla: EntityTypes.END_CRYSTAL, ServerEntity.sendChanges
 				ent.crystal.SetPos(to.X, to.Y, to.Z)
 				endCrystalTracker.invalidatePistonGrid(s, ent)
 			}
 		})
 }
 
-// vanilla: Entity.getPistonPushReaction is PUSH_PULL for these kinds
 func (s *Server) collectThrownPistonPush(dim *dimension, pp *world.PistonPush) []func() {
 	return collectTrackedPistonPush(s, &thrownTracker, &dim.pistons.thrown, dim.w, pp,
 		func(it *thrownEntity) pistonBodyState {

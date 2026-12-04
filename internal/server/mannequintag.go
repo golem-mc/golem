@@ -11,8 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// mannequinPoses are the poses a mannequin accepts, by saved name.
-// vanilla: Mannequin.VALID_POSES
 var mannequinPoses = map[string]int32{
 	"standing":    protocol.PoseStanding,
 	"crouching":   protocol.PoseSneaking,
@@ -21,13 +19,10 @@ var mannequinPoses = map[string]int32{
 	"sleeping":    protocol.PoseSleeping,
 }
 
-// mannequinParts are the PlayerModelPart names in bit order.
 var mannequinParts = [...]string{
 	"cape", "jacket", "left_sleeve", "right_sleeve", "left_pants_leg", "right_pants_leg", "hat",
 }
 
-// mannequinTag writes a mannequin as the compound an entity file holds.
-// vanilla: Mannequin.addAdditionalSaveData
 func mannequinTag(ent *mannequinEntity) *nbt.OrderedCompound {
 	return mannequinTagAs(ent, mannequinEntityID)
 }
@@ -60,7 +55,6 @@ func mannequinTagAs(ent *mannequinEntity, id string) *nbt.OrderedCompound {
 	living := m.LivingState
 	living.AbsorptionAmount = float32(m.Absorption)
 	living.SaveWithAttributes(tag, func() {
-		// vanilla: LivingEntity.addAdditionalSaveData always stores TAG_ATTRIBUTES.
 		attrs := m.Attributes.SaveInstances(nil, false)
 		if attrs == nil {
 			attrs = &nbt.List{Elem: nbt.TypeCompound}
@@ -113,9 +107,6 @@ func mannequinTagAs(ent *mannequinEntity, id string) *nbt.OrderedCompound {
 	return tag
 }
 
-// mannequinOfTag builds a mannequin from its saved compound, nil for one
-// that is not a mannequin, has no position or names an invalid pose.
-// vanilla: Mannequin.readAdditionalSaveData
 func mannequinOfTag(s *Server, w *world.World, compound nbt.Compound) *mannequinEntity {
 	if id, _ := nbt.Get[nbt.String](compound, "id"); string(id) != mannequinEntityID {
 		return nil
@@ -139,9 +130,6 @@ func mannequinOfTag(s *Server, w *world.World, compound nbt.Compound) *mannequin
 	return ent
 }
 
-// applyMannequinTag loads a compound onto a mannequin: the base fields, then
-// its own. false when the pose is invalid, which leaves the pose alone.
-// vanilla: Entity.load, Mannequin.readAdditionalSaveData
 func applyMannequinTag(ent *mannequinEntity, compound nbt.Compound) bool {
 	m := ent.mannequin
 	ent.needsSync = true
@@ -211,9 +199,6 @@ func applyMannequinTag(ent *mannequinEntity, compound nbt.Compound) bool {
 	return true
 }
 
-// mannequinProfileOfTag reads a profile compound or a bare player name, nil
-// for anything the codec refuses.
-// vanilla: ResolvableProfile.CODEC
 func mannequinProfileOfTag(tag nbt.Tag) []byte {
 	var compound nbt.Compound
 	switch v := tag.(type) {
@@ -228,9 +213,6 @@ func mannequinProfileOfTag(tag nbt.Tag) []byte {
 	return wire
 }
 
-// mannequinLayersOf is the shown mask once the listed parts are hidden; a
-// list naming an unknown part is refused whole.
-// vanilla: Mannequin.LAYERS_CODEC
 func mannequinLayersOf(list nbt.List) byte {
 	mask := byte(entity.MannequinAllLayers)
 	for _, item := range list.Items {

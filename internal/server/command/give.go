@@ -207,11 +207,11 @@ func parseItemStackComponents(text string) (protocol.ItemStack, bool) {
 		if value == "" {
 			value = spans[key]
 		}
-		if !applyComponent(&stack, itemID, registry.Qualify(key), value) {
-			return protocol.ItemStack{}, false
-		}
 		if id, named := registry.ComponentID(registry.Qualify(key)); named {
 			stack.NotePatch(id)
+		}
+		if !applyComponent(&stack, itemID, registry.Qualify(key), value) {
+			return protocol.ItemStack{}, false
 		}
 	}
 	return stack, true

@@ -13,10 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// useBeehive harvests a full hive with shears (three honeycomb, one wear)
-// or a glass bottle (honey bottle), resetting honey to 0. Without a lit
-// campfire below, the bees come out at the player and nearby bees anger.
-// vanilla: BeehiveBlock.useItemOn
 func (c *client) useBeehive(hand, x, y, z int32) bool {
 	held := c.heldItem(hand)
 	if held.Empty() {
@@ -32,7 +28,6 @@ func (c *client) useBeehive(hand, x, y, z int32) bool {
 		return false
 	}
 	pos := c.player.Position()
-	// vanilla: BeehiveBlock.useItemOn
 	c.awardUsedHeld(hand)
 	if shear {
 		c.srv.dropHiveHarvest(w, x, y, z, state, held, c.LootEntity())
@@ -42,7 +37,6 @@ func (c *client) useBeehive(hand, x, y, z int32) bool {
 		c.wearHeld(hand, 1)
 	} else {
 		honey := int32(registry.ItemHoneyBottle)
-		// Unlike BottleItem, the creative player's bottle is spent too.
 		bottle := protocol.ItemStack{ItemID: honey, Count: 1}
 		if held.Count <= 1 {
 			c.replaceHeldWith(hand, bottle)
@@ -65,11 +59,8 @@ func (c *client) useBeehive(hand, x, y, z int32) bool {
 	return true
 }
 
-// hiveOccupantIgnored are the tags a released occupant does not keep.
-// vanilla: BeehiveBlockEntity.IGNORED_BEE_TAGS
 var hiveOccupantIgnored = []string{"Air", "drop_chances", "equipment", "Brain", "CanPickUpLoot", "DeathTime", "fall_distance", "FallFlying", "Fire", "HurtTime", "LeftHanded", "Motion", "NoGravity", "OnGround", "PortalCooldown", "Pos", "Rotation", "sleeping_pos", "CannotEnterHiveTicks", "TicksSincePollination", "CropsGrownSincePollination", "hive_pos", "Passengers", "leash", "UUID"}
 
-// hiveBees is the occupant list the hive at the cell stores.
 func hiveBees(w *world.World, x, y, z int32) nbt.List {
 	tag, ok := w.BlockEntityTag(x, y, z)
 	if !ok {
@@ -79,11 +70,6 @@ func hiveBees(w *world.World, x, y, z int32) nbt.List {
 	return list
 }
 
-// collectHive reads a hive about to break and returns a func freeing its
-// bees once the cell is air, nil if none are freed (creative, or a tool
-// with prevents_bee_spawns_when_mining). Either way a survival break fires
-// bee_nest_destroyed.
-// vanilla: BeehiveBlock.playerDestroy
 func (c *client) collectHive(x, y, z int32, state uint16) func() {
 	block := registry.BlockOf(state)
 	if !block.InTag(registry.TagIDBeehives) ||
@@ -106,9 +92,6 @@ func (c *client) collectHive(x, y, z int32, state uint16) func() {
 	}
 }
 
-// releaseHiveBees removes successfully freed bees from the block entity.
-// emergency bypasses time, weather and a blocked front.
-// vanilla: BeehiveBlockEntity.emptyAllLivingFromHive
 func (s *Server) releaseHiveBees(w *world.World, x, y, z int32, state uint16, by *client, emergency bool) {
 	list := hiveBees(w, x, y, z)
 	if len(list.Items) == 0 {
@@ -120,17 +103,11 @@ func (s *Server) releaseHiveBees(w *world.World, x, y, z int32, state uint16, by
 	}
 }
 
-// releaseHiveAndResetHoney empties a full hive and frees its bees with no
-// player to anger them. vanilla: BeehiveBlock.releaseBeesAndResetHoneyLevel
 func (s *Server) releaseHiveAndResetHoney(w *world.World, x, y, z int32, state uint16) {
 	s.emptyHive(w, x, y, z, state)
 	s.releaseHiveBees(w, x, y, z, w.BlockAt(x, y, z), nil, false)
 }
 
-// spawnHiveBees spawns stored bees at the hive's front and returns those
-// that could not leave: without emergency, none leave while bees stay in
-// the hive or the front block has collision. A bee within 4 blocks of the player attacks unless
-// sedated. vanilla: BeehiveBlockEntity.releaseOccupant, emptyAllLivingFromHive
 func (s *Server) spawnHiveBees(w *world.World, x, y, z int32, state uint16, list nbt.List, by *client, sedated, emergency bool) []nbt.Tag {
 	dx, dz := rules.HiveFacingStep(registry.StateValue(state, registry.PropFacing))
 	frontBlocked := len(world.CollisionBoxes(w.BlockAt(x+dx, y, z+dz))) > 0
@@ -154,9 +131,6 @@ func (s *Server) spawnHiveBees(w *world.World, x, y, z int32, state uint16, list
 	return kept
 }
 
-// spawnOccupant spawns one stored bee at the hive's front, reporting
-// whether it left; a nectar-carrying bee delivers it.
-// vanilla: BeehiveBlockEntity.releaseOccupant, Occupant.createEntity
 func (s *Server) spawnOccupant(w *world.World, x, y, z, dx, dz int32, frontBlocked bool, item nbt.Tag, delivered bool, prep func(*mobEntity)) bool {
 	occupant, ok := nbt.CompoundView(item)
 	data, hasData := nbt.Get[nbt.Compound](occupant, "entity_data")
@@ -173,14 +147,11 @@ func (s *Server) spawnOccupant(w *world.World, x, y, z, dx, dz int32, frontBlock
 		delete(tag, "CropsGrownSincePollination")
 	}
 	tag["hive_pos"] = nbt.IntArray{x, y, z}
-	// vanilla: BeehiveBlockEntity.releaseOccupant
 	if hiveTag, _ := w.BlockEntityTag(x, y, z); hiveTag != nil {
 		if flower, ok := hiveTag["flower_pos"].(nbt.IntArray); ok && tag["flower_pos"] == nil && s.levelRng.Float32() < 0.9 {
 			tag["flower_pos"] = flower
 		}
 	}
-	// vanilla: Occupant.updateBeeAge: hive time ages a baby and counts an
-	// adult's breeding delay down
 	ticks, _ := nbt.IntValue(occupant["ticks_in_hive"])
 	if !nbt.BoolField(tag, "AgeLocked") {
 		if age, ok := nbt.IntField(tag, "Age"); ok && age < 0 {
@@ -201,8 +172,6 @@ func (s *Server) spawnOccupant(w *world.World, x, y, z, dx, dz int32, frontBlock
 	return true
 }
 
-// angerBeesAround sends every targetless bee near the hive after a random
-// nearby non-spectator. vanilla: BeehiveBlock.angerNearbyBees
 func (s *Server) angerBeesAround(w *world.World, x, y, z int32) {
 	minX, maxX := float64(x)-8, float64(x)+9
 	minY, maxY := float64(y)-6, float64(y)+7
@@ -234,15 +203,12 @@ func (s *Server) angerBeesAround(w *world.World, x, y, z int32) {
 	}
 }
 
-// hiveStay is a bee that reached its hive, with the tag of its body.
 type hiveStay struct {
 	w       *world.World
 	x, y, z int32
 	tag     nbt.Compound
 }
 
-// storeHiveBee puts the bee into the hive's list, at tick 0 of its stay.
-// vanilla: BeehiveBlockEntity.addOccupant, Occupant.of
 func (s *Server) storeHiveBee(stay hiveStay) {
 	data := maps.Clone(stay.tag)
 	for _, key := range hiveOccupantIgnored {
@@ -262,7 +228,6 @@ func (s *Server) storeHiveBee(stay hiveStay) {
 	if next == nil {
 		next = nbt.Compound{}
 	}
-	// vanilla: BeehiveBlockEntity.addOccupant
 	if flower, ok := data["flower_pos"].(nbt.IntArray); ok && (next["flower_pos"] == nil || s.levelRng.Intn(2) == 0) {
 		next["flower_pos"] = flower
 	}
@@ -274,9 +239,6 @@ func (s *Server) storeHiveBee(stay hiveStay) {
 	s.emptyHiveNearFire(stay.w, stay.x, stay.y, stay.z)
 }
 
-// emptyHiveNearFire frees every bee of a hive beside fire, regardless of
-// time or weather; vanilla runs it whenever the block entity is marked
-// changed. vanilla: BeehiveBlockEntity.setChanged, BeeReleaseStatus.EMERGENCY
 func (s *Server) emptyHiveNearFire(w *world.World, x, y, z int32) {
 	if !rules.HiveFireNearby(w, x, y, z) {
 		return
@@ -286,8 +248,6 @@ func (s *Server) emptyHiveNearFire(w *world.World, x, y, z int32) {
 	}
 }
 
-// emptyHivesBesideFire frees the bees of every hive next to a fire block
-// just set at the cell. vanilla: BeehiveBlock.updateShape
 func (s *Server) emptyHivesBesideFire(w *world.World, x, y, z int32) {
 	if registry.BlockOf(w.BlockAt(x, y, z)) != registry.BlockFire {
 		return
@@ -299,8 +259,6 @@ func (s *Server) emptyHivesBesideFire(w *world.World, x, y, z int32) {
 	}
 }
 
-// hiveBlasters are the entities whose blast frees a hive's bees as it breaks.
-// vanilla: BeehiveBlock.getDrops
 var hiveBlasters = map[string]bool{
 	"minecraft:tnt": true, "minecraft:creeper": true, "minecraft:wither_skull": true,
 	"minecraft:wither": true, string(entity.MinecartTNT): true,
@@ -310,36 +268,28 @@ func isHiveState(state uint16) bool {
 	return registry.BlockOf(state).InTag(registry.TagIDBeehives)
 }
 
-// cropGrow is a crop a bee grew one age.
 type cropGrow struct {
 	w       *world.World
 	x, y, z int32
 	state   uint16
 }
 
-// growBeeCrop sets the grown crop and sparkles over it.
-// vanilla: Bee.BeeGrowCropGoal.tick
 func (s *Server) growBeeCrop(g cropGrow) {
 	s.broadcastLevelEvent(g.w, protocol.WorldEventBeeGrowth, g.x, g.y, g.z, 15)
 	s.setBlockAndTell(g.w, g.x, g.y, g.z, g.state)
 }
 
-// enteredHive stores a bee in its hive if there is room, counting stays
-// not yet stored this tick.
 func (t *mobDimTick) enteredHive(fx *mobEffects, ev entity.MobEvent) {
 	h, w := t.h, t.w
-	// The bee leaves the world like a despawn; the store runs after the locks.
 	ent, ok := h.book[ev.Mob]
 	x, y, z := int32(ev.X), int32(ev.Y), int32(ev.Z)
 	n, hive := w.BeehiveOccupants(x, y, z)
-	// The stays of this tick are not stored yet; they count.
 	for _, pending := range fx.hiveStays {
 		if pending.w == w && pending.x == x && pending.y == y && pending.z == z {
 			n++
 		}
 	}
 	if ok && hive && n < rules.HiveMaxOccupants {
-		// vanilla: BeehiveBlockEntity.addOccupant (bee.dropLeash)
 		if holder := ent.mob.RemoveLeash(); holder != 0 {
 			fx.leashDrops = append(fx.leashDrops, mobLeashDrop{w: w, mobID: ev.Mob.ID, holder: holder,
 				x: ent.mob.X, y: ent.mob.Y, z: ent.mob.Z, laid: true})
@@ -353,8 +303,6 @@ func (t *mobDimTick) enteredHive(fx *mobEffects, ev entity.MobEvent) {
 	}
 }
 
-// dropHiveHarvest rolls the hive's harvest before its honey level resets.
-// vanilla: BeehiveBlock.dropHoneycomb
 func (s *Server) dropHiveHarvest(w *world.World, x, y, z int32, state uint16, tool protocol.ItemStack, interacting rules.LootEntity) {
 	ctx := s.blockInteractLootContext(w, x, y, z, state, tool, interacting)
 	for _, stack := range rules.RollLoot("minecraft:harvest/beehive", &ctx, s.lootRng) {

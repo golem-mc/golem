@@ -31,63 +31,39 @@ import (
 	"github.com/google/uuid"
 )
 
-// Player files in vanilla's layout (one gzipped NBT file per UUID in the
-// world directory), so worlds move between this server and vanilla.
 const (
-	// playerDataDir is relative to the world directory.
 	playerDataDir = "players/data"
 
-	// playerStatsDir holds one <uuid>.json statistics file per player,
-	// relative to the world directory. vanilla: LevelResource.PLAYER_STATS_DIR
 	playerStatsDir = "players/stats"
 
-	// playerAdvancementsDir holds one <uuid>.json advancement file per player,
-	// relative to the world directory.
-	// vanilla: LevelResource.PLAYER_ADVANCEMENTS_DIR
 	playerAdvancementsDir = "players/advancements"
 
-	// The previous file is kept as a backup, and saves go to a temp file first
-	// so a crash mid-write leaves the old file whole.
 	playerFileSuffix   = ".dat"
 	playerBackupSuffix = ".dat_old"
 	playerTempSuffix   = ".dat_tmp"
 
-	// dataVersion is 26.3's world_version, from the server jar's version.json;
-	// the game upgrades files with an older one.
 	dataVersion = 5023
 
-	// maxPlayerFile caps decompressed size against a crafted endlessly
-	// expanding file; real ones are a few kilobytes.
 	maxPlayerFile = 16 << 20
 )
 
-// World versions of the data fixes applied on load: v4312 moved worn items
-// from Inventory into an equipment tag, v4314 moved SpawnX/Y/Z and their
-// neighbours into the respawn compound, and v4548 split its angle into yaw
-// and pitch and defaulted a missing dimension. vanilla: DataFixers (PlayerEquipmentFix at
-// v4312, InlineBlockPosFormatFix at v4314, PlayerRespawnDataFix at v4548)
 const (
 	playerEquipmentVersion      = 4312
 	inlineBlockPosFormatVersion = 4314
 	playerRespawnDataFixVersion = 4548
 )
 
-// playerStore reads and writes player files. mu serialises saves, since a
-// leave and a shutdown can save the same player at once.
 type playerStore struct {
 	dir             string
 	statsDir        string
 	advancementsDir string
-	// seq numbers the saves as they read the player.
+
 	seq atomic.Uint64
 	mu  sync.Mutex
-	// written is the seq of each player's save last on disk, guarded by mu.
+	// mu guards written.
 	written map[uuid.UUID]uint64
 }
 
-// playerWrite is one player's three files as a save read them: the
-// uncompressed NBT, and the encoded statistics and advancements, nil for a
-// player without them. seq orders it against the player's other saves.
 type playerWrite struct {
 	id                  uuid.UUID
 	seq                 uint64
@@ -104,38 +80,30 @@ func newPlayerStore(level string) *playerStore {
 	}
 }
 
-// statsPath is a player's statistics file.
 func (s *playerStore) statsPath(id uuid.UUID) string {
 	return filepath.Join(s.statsDir, id.String()+".json")
 }
 
-// loadStats reads a player's statistics; missing or damaged reads as empty.
-// vanilla: PlayerList.getPlayerStats
 func (s *playerStore) loadStats(id uuid.UUID) (*player.Stats, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return player.LoadStats(s.statsPath(id))
 }
 
-// advancementsPath is a player's advancement progress file.
 func (s *playerStore) advancementsPath(id uuid.UUID) string {
 	return filepath.Join(s.advancementsDir, id.String()+".json")
 }
 
-// loadAdvancements reads advancement progress; missing or damaged reads as
-// none. vanilla: PlayerList.getPlayerAdvancements
 func (s *playerStore) loadAdvancements(id uuid.UUID) (*advancement.Progress, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return advancement.Load(advancement.Current(), s.advancementsPath(id))
 }
 
-// path is a player's file with one of the three suffixes.
 func (s *playerStore) path(id uuid.UUID, suffix string) string {
 	return filepath.Join(s.dir, id.String()+suffix)
 }
 
-// list answers the UUID of every player data file in the player data directory.
 func (s *playerStore) list() ([]uuid.UUID, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -164,11 +132,6 @@ func (s *playerStore) list() ([]uuid.UUID, error) {
 	return ids, nil
 }
 
-// load reads a player's file. A missing current file (the crash window
-// between save's two renames) or an unreadable one falls back to the
-// backup; a damaged one is first copied to a timestamped corrupted name as
-// evidence. A player with neither returns nil, nil.
-// vanilla: PlayerDataStorage.load
 func (s *playerStore) load(id uuid.UUID) (nbt.Compound, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -197,14 +160,10 @@ func (s *playerStore) load(id uuid.UUID) (nbt.Compound, error) {
 	}
 }
 
-// corruptedPlayerSuffix names a damaged file's timestamped copy, so the
-// next save does not lose the evidence.
 func corruptedPlayerSuffix() string {
 	return "_corrupted_" + time.Now().Format("2006-01-02_15-04-05") + playerFileSuffix
 }
 
-// copyCorruptPlayerFile copies a damaged player file to dst, leaving the
-// original for a later load.
 func copyCorruptPlayerFile(src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {
@@ -223,8 +182,6 @@ func copyCorruptPlayerFile(src, dst string) error {
 	return out.Close()
 }
 
-// readPlayerFile reads one gzipped NBT file; a missing file returns
-// fs.ErrNotExist.
 func readPlayerFile(path string) (nbt.Compound, error) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -238,7 +195,6 @@ func readPlayerFile(path string) (nbt.Compound, error) {
 	}
 	defer gz.Close()
 
-	// Read one byte past the limit to tell a capped file from one ending there.
 	data, err := io.ReadAll(io.LimitReader(gz, maxPlayerFile+1))
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", path, err)
@@ -258,11 +214,6 @@ func readPlayerFile(path string) (nbt.Compound, error) {
 	return root, nil
 }
 
-// write writes the player file, keeping the previous as backup, then the
-// statistics and advancements, each one the save read; errors are joined. A save
-// read before the one last written is dropped, so an auto-save finishing
-// beside the tick never overwrites the file the player wrote on leaving.
-// vanilla: PlayerList.save
 func (s *playerStore) write(w playerWrite) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -283,7 +234,6 @@ func (s *playerStore) write(w playerWrite) error {
 	return err
 }
 
-// writePlayerFile compresses and writes a player's NBT, with mu held.
 func (s *playerStore) writePlayerFile(id uuid.UUID, data []byte) error {
 	var compressed bytes.Buffer
 	gz := gzip.NewWriter(&compressed)
@@ -298,12 +248,7 @@ func (s *playerStore) writePlayerFile(id uuid.UUID, data []byte) error {
 		return fmt.Errorf("create %s: %w", s.dir, err)
 	}
 
-	// Write to temp, then rotate final to backup and temp to final, so the
-	// loaded file is never half-written.
 	final, backup, temp := s.path(id, playerFileSuffix), s.path(id, playerBackupSuffix), s.path(id, playerTempSuffix)
-	// Sync the temp file before the rename, or a power loss right after could
-	// leave an empty player file.
-	// vanilla: NbtIo.writeCompressed uses StandardOpenOption.SYNC
 	file, err := os.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
 	if err != nil {
 		return fmt.Errorf("write %s: %w", temp, err)
@@ -331,12 +276,6 @@ func (s *playerStore) writePlayerFile(id uuid.UUID, data []byte) error {
 	return nil
 }
 
-// playerState is the compound to save: the loaded one with the modelled
-// fields overwritten, everything else carried through so a vanilla world's
-// unmodelled data survives. spawn is the personal respawn point, nil for
-// none; pearls are the flying ender pearls, written as vanilla's
-// ender_pearls list; book is the recipe book, saved under recipeBook;
-// portalCooldown is the ticks before a portal can take the player.
 func playerState(loaded nbt.Compound, p *player.Player, flying bool, dimension string,
 	xpSeed int32, spawn *respawnPos, vehicle nbt.Compound, pearls []nbt.Compound,
 	book *inventory.RecipeBook, portalCooldown int32) nbt.Compound {
@@ -347,15 +286,11 @@ func playerState(loaded nbt.Compound, p *player.Player, flying bool, dimension s
 	return orderedPlayerState(loaded, p, flying, dimension, xpSeed, spawn, vehicle, items, book, portalCooldown, playerSaveExtras{}).Entries()
 }
 
-// playerSaveExtras carries tags built outside the player; speeds, when set,
-// replace the fly and walk speeds kept from the loaded file.
 type playerSaveExtras struct {
 	warden, raid, post nbt.Tag
 	speeds             *pluginAbilities
 }
 
-// orderedPlayerState follows Entity, LivingEntity, Player and ServerPlayer save order.
-// vanilla: Entity.saveWithoutId, Player.addAdditionalSaveData, ServerPlayer.addAdditionalSaveData
 func orderedPlayerState(loaded nbt.Compound, p *player.Player, flying bool, dimension string,
 	xpSeed int32, spawn *respawnPos, vehicle nbt.Compound, pearls []nbt.Tag,
 	book *inventory.RecipeBook, portalCooldown int32, extra playerSaveExtras) *nbt.OrderedCompound {
@@ -372,7 +307,6 @@ func orderedPlayerState(loaded nbt.Compound, p *player.Player, flying bool, dime
 	put("fall_distance", nbt.Double(v.FallDistance))
 	put("Air", nbt.Short(clampToShort(v.AirSupply)))
 	put("Invulnerable", boolTag(nbt.BoolField(loaded, "Invulnerable")))
-	// These Entity fields are carried rather than simulated on a player.
 	look := p.Appearance()
 	put("CustomName", nil)
 	put("CustomNameVisible", nil)
@@ -422,8 +356,6 @@ func orderedPlayerState(loaded nbt.Compound, p *player.Player, flying bool, dime
 	if icon := p.LocatorIcon(); icon.HasData() {
 		put("locator_bar_icon", icon.Tag())
 	}
-	// Retain the loaded version claim so carried legacy fields still run through
-	// vanilla's fixers; a file without a claim belongs to this server.
 	claim := int32(dataVersion)
 	if version, ok := nbt.Get[nbt.Int](loaded, "DataVersion"); ok && version != 0 {
 		claim = int32(version)
@@ -525,7 +457,6 @@ func orderedPlayerState(loaded nbt.Compound, p *player.Player, flying bool, dime
 			put(shoulder.key, shoulder.tag)
 		}
 	}
-	// Unmodelled loaded fields survive without overriding the native writer.
 	for _, key := range nbt.HashOrderedKeys(kept) {
 		if _, written := state.Entries()[key]; !written {
 			state.Set(key, kept[key])
@@ -534,7 +465,6 @@ func orderedPlayerState(loaded nbt.Compound, p *player.Player, flying bool, dime
 	return state
 }
 
-// storedVec3 reads a list of three doubles. vanilla: Vec3.CODEC
 func storedVec3(root nbt.Compound, key string) ([3]float64, bool) {
 	var xyz [3]float64
 	list, ok := nbt.Get[nbt.List](root, key)
@@ -551,13 +481,10 @@ func storedVec3(root nbt.Compound, key string) ([3]float64, bool) {
 	return xyz, true
 }
 
-// vec3Tag writes a list of three doubles. vanilla: Vec3.CODEC
 func vec3Tag(x, y, z float64) nbt.List {
 	return nbt.List{Elem: nbt.TypeDouble, Items: []nbt.Tag{nbt.Double(x), nbt.Double(y), nbt.Double(z)}}
 }
 
-// storedPosition reads a saved position; missing or out of the world is
-// false, and the player starts at spawn.
 func storedPosition(root nbt.Compound) (player.Position, bool) {
 	xyz, ok := storedVec3(root, "Pos")
 	if !ok || !inWorld(xyz[0], xyz[1], xyz[2]) {
@@ -565,10 +492,7 @@ func storedPosition(root nbt.Compound) (player.Position, bool) {
 	}
 	pos := player.Position{X: xyz[0], Y: xyz[1], Z: xyz[2]}
 
-	// A bad rotation is ignored rather than refusing the position. The yaw is
-	// kept raw: the join teleport sends it as stored, and the client's accept
-	// is where vanilla wraps it. The pitch is clamped at load, where vanilla
-	// clamps it.
+	// Clamp saved pitch during load. Vanilla clamps it when the client accepts the teleport.
 	if rotation, ok := nbt.Get[nbt.List](root, "Rotation"); ok && len(rotation.Items) == 2 {
 		yaw, yawOK := rotation.Items[0].(nbt.Float)
 		pitch, pitchOK := rotation.Items[1].(nbt.Float)
@@ -583,10 +507,6 @@ func storedPosition(root nbt.Compound) (player.Position, bool) {
 	return pos, true
 }
 
-// compound is the respawn point as vanilla writes it in the player file:
-// the position as an int array, the dimension, the angles, and the forced
-// flag only where vanilla writes it (a /spawnpoint point).
-// vanilla: ServerPlayer.addAdditionalSaveData
 func (r respawnPos) compound() *nbt.OrderedCompound {
 	out := nbt.NewOrderedCompound(5)
 	out.Set("dimension", nbt.String(r.dim))
@@ -599,10 +519,6 @@ func (r respawnPos) compound() *nbt.OrderedCompound {
 	return out
 }
 
-// store writes the respawn point in the shape of the file's DataVersion,
-// which its fixers upgrade: before v4314 top-level SpawnX/Y/Z with the
-// angle, before v4548 the compound with one angle, from playerRespawnDataFixVersion the
-// compound with yaw and pitch. vanilla: DataFixers
 func (r respawnPos) store(root nbt.CompoundTag, version int32) {
 	for _, key := range []string{
 		"respawn", "SpawnX", "SpawnY", "SpawnZ", "SpawnAngle", "SpawnDimension", "SpawnForced",
@@ -635,12 +551,6 @@ func (r respawnPos) store(root nbt.CompoundTag, version int32) {
 	root.Set("respawn", r.compound())
 }
 
-// fixPlayerRespawn upgrades a loaded file's respawn data to the current
-// version, the respawn part of the game's fixers: before v4314, top-level SpawnX/Y/Z
-// with angle, dimension and forced flag move into the respawn compound;
-// before v4548, its angle splits into yaw and pitch and a missing dimension
-// defaults to the overworld. A file at or past the current version is untouched.
-// vanilla: DataFixTypes.PLAYER.updateToCurrentVersion
 func fixPlayerRespawn(root nbt.Compound) {
 	version, _ := nbt.Get[nbt.Int](root, "DataVersion")
 	if int(version) >= dataVersion {
@@ -655,10 +565,6 @@ func fixPlayerRespawn(root nbt.Compound) {
 	}
 }
 
-// migrateSpawnFields is InlineBlockPosFormatFix's player half: the old
-// top-level fields become a respawn compound (position as an int array,
-// angle, dimension and forced flag renamed).
-// vanilla: InlineBlockPosFormatFix.fixPlayer
 func migrateSpawnFields(root nbt.Compound) {
 	x, xok := nbt.Get[nbt.Int](root, "SpawnX")
 	y, yok := nbt.Get[nbt.Int](root, "SpawnY")
@@ -682,9 +588,6 @@ func migrateSpawnFields(root nbt.Compound) {
 	root["respawn"] = respawn
 }
 
-// migrateEnteredNether turns the old enteredNetherPosition {x,y,z} compound
-// into the entered_nether_pos list of doubles.
-// vanilla: InlineBlockPosFormatFix.fixPlayer
 func migrateEnteredNether(root nbt.Compound) {
 	old, ok := nbt.Get[nbt.Compound](root, "enteredNetherPosition")
 	if !ok {
@@ -698,10 +601,6 @@ func migrateEnteredNether(root nbt.Compound) {
 	})
 }
 
-// migrateRespawnAngle is PlayerRespawnDataFix: the compound's angle becomes
-// yaw, pitch 0, and a missing dimension defaults to the overworld. A
-// compound already naming yaw keeps its rotation, so only an old angle is
-// folded. vanilla: PlayerRespawnDataFix
 func migrateRespawnAngle(root nbt.Compound) {
 	respawn, ok := nbt.Get[nbt.Compound](root, "respawn")
 	if !ok {
@@ -720,13 +619,6 @@ func migrateRespawnAngle(root nbt.Compound) {
 	root["respawn"] = respawn
 }
 
-// storedRespawn reads the saved respawn point from vanilla's compound, by
-// tag type rather than the game's codec: a well-shaped compound reads back
-// whatever its dimension and distance, and angles beyond the codec's
-// [-180, 180] and [-90, 90] are kept (no respawn here uses them, but they
-// survive to the next save), while a missing field or wrong tag type reads
-// as none and the next save drops it.
-// vanilla: ServerPlayer.readAdditionalSaveData
 func storedRespawn(root nbt.Compound) (respawnPos, bool) {
 	compound, ok := nbt.Get[nbt.Compound](root, "respawn")
 	if !ok {
@@ -758,7 +650,6 @@ func storedRespawn(root nbt.Compound) (respawnPos, bool) {
 	}, true
 }
 
-// boolTag encodes a flag as a byte; NBT has no boolean tag.
 func boolTag(v bool) nbt.Byte {
 	if v {
 		return 1
@@ -766,18 +657,12 @@ func boolTag(v bool) nbt.Byte {
 	return 0
 }
 
-// restore loads a returning player's file into c.saved so unmodelled
-// fields survive the next save. It runs under the player list lock, before
-// the player is shown or the join reads them, so nobody sees them at the
-// spawn they move from and the join describes the restored dimension.
-// Without a readable file the player keeps play()'s placement.
+// Restore under the player-list lock before the connection becomes visible.
 func (c *client) restore() {
 	stats, err := c.srv.players.loadStats(c.player.UUID)
 	if err != nil {
 		c.log.Warn("could not load player statistics", "error", err)
 	}
-	// The first Award Statistics after a join sends every counter.
-	// vanilla: PlayerList.placeNewPlayer
 	stats.MarkAllDirty()
 	c.stats.Store(stats)
 
@@ -799,34 +684,26 @@ func (c *client) restore() {
 			c.pluginFirstPlayed = time.Now()
 		}
 	}
-	// Store the recipe book before anything reads it: the join sends it and
-	// every save writes it, which leave and shutdown can reach without a file.
 	c.recipeBook.Store(inventory.RecipeBookOf(root))
 	if root == nil {
 		return
 	}
 	c.saved = root
 	c.loadPostEffects(root)
-	// vanilla: ServerPlayer.readAdditionalSaveData (warden_spawn_tracker)
 	tracker, _ := nbt.Get[nbt.Compound](root, "warden_spawn_tracker")
 	c.srv.wardenMu.Lock()
 	c.wardenTracker = rules.WardenSpawnTrackerFromTag(tracker)
 	c.srv.wardenMu.Unlock()
-	// Fix old respawn data before anything reads it, as the game upgrades a
-	// file on load.
 	fixPlayerRespawn(root)
 	world.UpgradePlayerData(root)
 
 	loaded := player.LoadInventory(root)
 	c.player.Inventory(func(inv *player.Inventory) { *inv = loaded })
 
-	// An unknown dimension name falls back to the overworld.
 	if name, ok := nbt.Get[nbt.String](root, "Dimension"); ok {
 		c.dim.Store(c.srv.dimensionByName(string(name)))
 	}
 
-	// The join's abilities packet reads the restored flying flag.
-	// mayfly stays reset, as the game mode sets it.
 	if abilities, ok := nbt.Get[nbt.Compound](root, "abilities"); ok {
 		saved := c.abilityState()
 		fly, hasFly := nbt.Get[nbt.Float](abilities, "flySpeed")
@@ -845,29 +722,18 @@ func (c *client) restore() {
 		}
 	}
 
-	// Take the respawn point before handling the dead below, whose respawn
-	// needs it, unlike the position restored at the end.
 	if spawn, ok := storedRespawn(root); ok {
 		c.spawnPoint.Store(&spawn)
 	}
 
-	// The boat the file has them riding, held for the post-join tick that
-	// reseats them.
 	if saved, ok := nbt.Get[nbt.Compound](root, "RootVehicle"); ok {
 		c.vehicleOnJoin.Store(&saved)
 	}
 
-	// Flying pearls from the file, held for the post-join tick that respawns
-	// them; the vanish rule is checked there, whatever the returning body's
-	// vitals. vanilla: ThrownEnderpearl.tick's gamerule check
 	if pearls := storedPearlTags(root); pearls != nil {
 		c.pearlsOnJoin.Store(&pearls)
 	}
 
-	// Values are trusted as vanilla trusts them, clamped only to the possible:
-	// mode 0..3, health, food and saturation in [0, max], exhaustion not
-	// negative. The health cap waits for the effects below, whose health boost
-	// raises it.
 	v := c.player.Vitals()
 	if mode, ok := nbt.Get[nbt.Int](root, "playerGameType"); ok && mode >= 0 && mode <= 3 {
 		v.GameMode = int32(mode)
@@ -882,18 +748,15 @@ func (c *client) restore() {
 			v.LastDeath = player.DeathLocation{Set: true, Dimension: string(dim), X: pos[0], Y: pos[1], Z: pos[2]}
 		}
 	}
-	// vanilla: ServerPlayer.readAdditionalSaveData (raid_omen_position)
 	if pos, ok := nbt.Get[nbt.IntArray](root, "raid_omen_position"); ok && len(pos) == 3 {
 		c.srv.setRaidOmenPosition(c.player.UUID, raid.Pos{X: int(pos[0]), Y: int(pos[1]), Z: int(pos[2])})
 	}
-	// vanilla: ServerPlayer.calculateGameModeForNewPlayer
 	if c.srv.forceGameMode.Load() {
 		v.GameMode = c.srv.defaultGameMode.Load()
 	}
 	if health, ok := nbt.Get[nbt.Float](root, "Health"); ok {
 		v.Health = math.Max(float64(health), 0)
 	}
-	// Zero health means the player left on the death screen.
 	v.Dead = v.Health <= 0
 	if food, ok := nbt.Get[nbt.Int](root, "foodLevel"); ok {
 		v.Food = int32(math.Min(math.Max(float64(food), 0), rules.MaxFood))
@@ -904,12 +767,9 @@ func (c *client) restore() {
 	if exhausted, ok := nbt.Get[nbt.Float](root, "foodExhaustionLevel"); ok {
 		v.Exhaustion = math.Max(float64(exhausted), 0)
 	}
-	// vanilla: FoodData.readAdditionalSaveData
 	if timer, ok := nbt.IntField(root, "foodTickTimer"); ok {
 		v.FoodTicks = int(timer)
 	}
-	// Air and fire as Entity.load reads them, and the fall, falling back to
-	// the legacy FallDistance float. vanilla: Entity.load
 	if air, ok := nbt.IntField(root, "Air"); ok {
 		v.AirSupply = int(air)
 	}
@@ -924,7 +784,6 @@ func (c *client) restore() {
 	if entered, ok := storedVec3(root, "entered_nether_pos"); ok {
 		v.EnteredNether = &entered
 	}
-	// vanilla: LivingEntity.readAdditionalSaveData
 	var living entity.LivingState
 	living.LoadFrom(root)
 	v.HurtTime = living.HurtTime
@@ -943,7 +802,6 @@ func (c *client) restore() {
 	if impact, ok := storedVec3(root, "current_explosion_impact_pos"); ok {
 		v.ImpulseImpact = &impact
 	}
-	// vanilla: ServerPlayer.readAdditionalSaveData
 	v.SpawnExtraParticlesOnFall = nbt.BoolField(root, "spawn_extra_particles_on_fall")
 	if progress, ok := nbt.Get[nbt.Float](root, "XpP"); ok && progress > 0 {
 		v.ExperienceProgress = float32(progress)
@@ -957,9 +815,6 @@ func (c *client) restore() {
 	if score, ok := nbt.Get[nbt.Int](root, "Score"); ok {
 		v.Score = int32(score)
 	}
-	// A stored seed of 0 is rerolled so players who never enchanted do not
-	// share their offers.
-	// vanilla: Player.readAdditionalSaveData
 	seed, _ := nbt.Get[nbt.Int](root, "XpSeed")
 	if seed == 0 {
 		seed = nbt.Int(int32(c.srv.levelRng.Uint32()))
@@ -968,31 +823,18 @@ func (c *client) restore() {
 	if absorption, ok := nbt.Get[nbt.Float](root, "AbsorptionAmount"); ok {
 		v.Absorption = math.Max(float64(absorption), 0)
 	}
-	// The file's scoreboard tags; absent means none.
-	// vanilla: Entity's read of Tags
 	c.player.SetTags(tagsOfTag(root))
-	// vanilla: LivingEntity.readAdditionalSaveData's locator_bar_icon
 	if icon, ok := nbt.Get[nbt.Compound](root, "locator_bar_icon"); ok {
 		c.player.SetLocatorIcon(player.LocatorIconFromTag(icon))
 	}
-	// Seen credits from the file, so the next end exit skips them.
-	// vanilla: ServerPlayer.readAdditionalSaveData's seenCredits
 	if seen, ok := nbt.Get[nbt.Byte](root, "seenCredits"); ok {
 		c.player.SetSeenCredits(seen != 0)
 	}
 	c.player.SetShoulders(shouldersFromTag(root))
-	// The file's sleep counter (a sleeper's count or a wake's residue), so a
-	// body that left mid-count resumes; one that left awake reads 0, and lying
-	// down is not restored. vanilla: Player.readAdditionalSaveData's SleepTimer
 	if timer, ok := nbt.ShortField(root, "SleepTimer"); ok {
 		c.player.SetSleep(player.Sleep{Ticks: int(timer)})
 	}
 	if deadOnArrival := v.Dead; deadOnArrival {
-		// A dead body returns dead where it fell: the empty bar alone shows the
-		// death screen, and the respawn creates a fresh body. The experience bar is
-		// normalised as for a live respawn (the join's Set Experience reads it), but
-		// health stays empty and effects are not restored; the respawn replaces
-		// both. vanilla: LivingEntity.readAdditionalSaveData
 		hurtTime, frozen, deathTime := v.HurtTime, v.TicksFrozen, v.DeathTime
 		keepInv := c.theWorld().BoolRule(world.RuleKeepInventory)
 		v, _ = rules.RespawnVitalsKeeping(v, keepInv, keepInv)
@@ -1009,7 +851,6 @@ func (c *client) restore() {
 			if list, ok := nbt.Get[nbt.List](root, "attributes"); ok {
 				a.Load(list)
 			}
-			// vanilla: Player.readAdditionalSaveData
 			if st := c.abilities.Load(); st != nil {
 				a.SetBase(registry.AttributeMovementSpeed, float64(st.walkSpeed))
 			}
@@ -1025,10 +866,6 @@ func (c *client) restore() {
 	c.log.Debug("restored player", "x", pos.X, "y", pos.Y, "z", pos.Z)
 }
 
-// savePlayerData writes the player's file, with the boat and pearls given,
-// without touching windows: /save-all must leave an online player's open
-// container, grid and cursor alone. Errors are logged, not returned.
-// vanilla: PlayerList.saveAll
 func (c *client) savePlayerData(vehicle nbt.Compound, pearls []nbt.Tag) {
 	w, ok := c.snapshotPlayerData(vehicle, pearls)
 	if !ok {
@@ -1039,9 +876,6 @@ func (c *client) savePlayerData(vehicle nbt.Compound, pearls []nbt.Tag) {
 	}
 }
 
-// snapshotPlayerData reads and encodes what savePlayerData writes, so the
-// files can be written later; false for a client without a player. An encode
-// error is logged and leaves that file out.
 func (c *client) snapshotPlayerData(vehicle nbt.Compound, pearls []nbt.Tag) (playerWrite, bool) {
 	if c.player == nil {
 		return playerWrite{}, false
@@ -1053,7 +887,6 @@ func (c *client) snapshotPlayerData(vehicle nbt.Compound, pearls []nbt.Tag) (pla
 	}
 	w := playerWrite{id: c.player.UUID, seq: c.srv.players.seq.Add(1)}
 	var err error
-	// The root tag is unnamed, as the game writes it.
 	if w.state, err = nbt.Encode("", state); err != nil {
 		c.log.Error("could not save player data", "error", err)
 	}
@@ -1070,9 +903,6 @@ func (c *client) snapshotPlayerData(vehicle nbt.Compound, pearls []nbt.Tag) (pla
 	return w, true
 }
 
-// savePlayer saves a departing player with the ridden boat and the pearls
-// the departure removed. Grids and cursor drop where the player stands, as
-// vanilla's Player.remove does on disconnect; none are saved.
 func (c *client) savePlayer(vehicle nbt.Compound, pearls []nbt.Tag) {
 	if c.player == nil {
 		return
@@ -1080,7 +910,6 @@ func (c *client) savePlayer(vehicle nbt.Compound, pearls []nbt.Tag) {
 	if err := c.closeWindows(false, true, true); err != nil {
 		c.log.Debug("closing the window of a departing player failed", "error", err)
 	}
-	// vanilla: PlayerList.remove
 	c.awardStat(player.Custom(registry.CustomStatLeaveGame), 1)
 	c.savePlayerData(vehicle, pearls)
 }

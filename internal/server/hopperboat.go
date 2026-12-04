@@ -4,9 +4,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// boatTarget is a chest boat as a transfer target; its lock nests inside
-// a block container's lock and outside a hopper cart's lock.
-// vanilla: HopperBlockEntity.getEntityContainer, ContainerEntity.getChestVehicleItem
+// Lock order: block container, chest boat, hopper cart.
 type boatTarget struct {
 	s  *Server
 	it *boatEntity

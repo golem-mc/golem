@@ -19,171 +19,100 @@ import (
 	"github.com/google/uuid"
 )
 
-// The server side of an explosion. The decisions (which blocks go, each
-// body's exposure, damage and push, what a removed block leaves) are in
-// internal/server/rules/explosion.go; this file reads the bodies, applies the
-// decisions and tells the clients.
-//
-// Order matches vanilla: blocks are ray-cast and entities measured against
-// the intact world, then the blocks are removed.
-// vanilla: ServerExplosion.explode (calculateExplodedPositions,
-// hurtEntities, interactWithBlocks)
-
-// blast is one queued explosion. causeID/causeName are the indirect source
-// (damage event cause, death message killer); directID is the carrier, e.g.
-// the primed TNT. damageType is player_explosion when both sources are
-// entities, else explosion (vanilla: Explosion.getDefaultDamageSource); a bed
-// passes bad_respawn_point. rng is the exploding entity's own, or the loot
-// dice for a bed. A blast runs outside every lock.
+// Run blasts outside every lock.
 type blast struct {
 	w         *world.World
 	x, y, z   float64
 	radius    float64
 	causeID   int32
 	causeName string
-	// causeKiller is the name the blast's death message carries — a mob's
-	// translated kind for a creeper — or nil for a blast with nobody behind
-	// it. causeName is only the plain word the logging and a primed TNT's
-	// owner record keep.
+
 	causeKiller *rules.Killer
-	// causeUUID is the source's persistent identity: a TNT block the blast
-	// primes is saved as owned by it.
+
 	causeUUID uuid.UUID
 	directID  int32
-	// directUUID is the exploding entity, asked of the plugin listeners; the
-	// zero UUID for a blast without one.
+
 	directUUID uuid.UUID
-	// directRemoved is the exploding entity's handle when it is gone before
-	// the blast and no entity event asks about it (a wind charge); the
-	// pusher of its knockback.
+
 	directRemoved *removedBody
-	// directName names the carrier for a death message when no living entity
-	// caused the blast.
+
 	directName *protocol.Text
-	// directType is the carrier's entity type, the THIS_ENTITY of the
-	// destroyed blocks' loot rolls. vanilla: BlockBehaviour.onExplosionHit
 	directType string
-	// directLoot is the carrier's snapshot when it has one, frozen at the
-	// blast; nil rolls with the type alone.
 	directLoot *rules.LootEntity
-	// directInWater is whether the carrier (the primed TNT, the creeper)
-	// stood in water, which spares a block-attached body.
-	// vanilla: BlockAttachedEntity.ignoreExplosion
+
 	directInWater bool
-	// directLiving is whether the carrier is a living entity (the creeper),
-	// which a blocking shield shoves the holder away from.
+
 	directLiving bool
 	damageType   registry.DamageType
-	// silent is the source entity's Silent flag, which mutes the blast's
-	// sound. vanilla: ServerLevel.explode
+
 	silent bool
 	rng    *rand.Rand
-	// chargedHeads is set on a charged creeper's blast: the first kill that
-	// has a head to drop drops it; headless kills leave it set.
-	// vanilla: Creeper.killedEntity
+
 	chargedHeads bool
-	// blockResist overrides a cell's blast resistance, including water-braced
-	// anchors and portal cells; nil uses the block's default resistance.
+
 	blockResist func(bx, by, bz int32) (float64, bool)
-	// spared reports a cell the blast leaves standing though its rays reach
-	// it; nil for none. vanilla: Entity.shouldBlockExplode
+
 	spared func(bx, by, bz int32) bool
-	// interaction is the ExplosionInteraction the caller chose, resolved by
-	// game rules. vanilla: ServerLevel.explode
+
 	interaction rules.ExplosionInteraction
-	// harmless is a damage calculator that hurts no entity: the blast only
-	// pushes. knockbackScale is its knockback multiplier, 0 meaning 1.
-	// vanilla: SimpleExplosionDamageCalculator
+
 	harmless       bool
 	knockbackScale float64
-	// burst replaces the packet's particle and sound with the wind charge
-	// burst's own. vanilla: ServerLevel.explode
+
 	burst       bool
 	breezeBurst bool
-	// look replaces the packet's particles and sound with a data pack
-	// explode effect's. vanilla: ExplodeEffect.apply
+
 	look *registry.EnchExplosionLook
-	// gust is the burst of a wind_charged body's death: the large emitter
-	// and the breeze's sound. vanilla: WindChargedMobEffect.onMobRemoved
 	gust bool
-	// fire is whether the blast leaves fires on the cleared ground, the
-	// bed's and the respawn anchor's. vanilla: ServerExplosion.fire
 	fire bool
-	// reflectedFireball marks a large fireball a player owns, which kills
-	// a ghast it blasts.
+
 	reflectedFireball bool
-	// sourceTeam is the scoreboard team of the exploding entity itself (the
-	// creeper, TNT minecart, end crystal or fireball), "" for none.
-	// vanilla: ServerExplosion.source
+
 	sourceTeam string
-	// source is the block that exploded (a bed or an anchor), asked of the
-	// plugin listeners; nil for any other blast.
+
 	source *blastSourceBlock
-	// yield replaces the share of blocks that drop when a listener changed
-	// it; nil keeps the interaction's own.
+
 	yield *float32
 }
 
-// blastSourceBlock is the block a block explosion comes from, with the state
-// it had before it was removed.
 type blastSourceBlock struct {
 	x, y, z int32
 	state   uint16
 }
 
-// playerBlast is one player's share of a blast, one per player of its
-// world. pushable is false for one out of reach, and for a spectator or a
-// flying creative player, whom vanilla leaves out of the hit-players map the
-// packet's knockback comes from.
 type playerBlast struct {
 	c          *client
 	kx, ky, kz float64
 	pushable   bool
-	// reached is whether the blast hit the player at all. vanilla: Entity.onExplosionHit
+
 	reached bool
 }
 
-// pushedMotion is a velocity packet for a body the blast pushed, sent the
-// same tick as vanilla's tracking pass would, to the clients already
-// tracking it. Destroyed bodies get a removal instead.
 type pushedMotion struct {
 	data     []byte
 	watchers []uuid.UUID
 }
 
-// blastInputs is what a blast reads before it hurts anything.
 type blastInputs struct {
 	cancelled bool
 	at        rules.Blast
 	blocks    *world.BlockSnapshot
-	// destroyed is the ray-cast against the intact world, less the cells
-	// the blast spares.
 	destroyed rules.BlastBlocks
-	// items and orbs are read before any hurt lands — vanilla's
-	// hurtEntities collects its bodies first — so what a death during the
-	// pass drops, the victim's inventory and experience, is not among them
-	// and survives the blast that killed them.
-	// vanilla: ServerExplosion.hurtEntities
+	// Read items and orbs before hurts can spawn either.
 	items []*itemEntity
 	orbs  []*orbEntity
-	// clients are the players in the blast's world.
+
 	clients []*client
-	// sparedTeam is the source's team when its friendly fire is off, whose
-	// members the blast pushes but does not hurt; teams maps each member to
-	// its team then. vanilla: Entity.doTeamsAllowDamage
+
 	sparedTeam string
 	teams      map[string]string
-	// causeCreative is whether the indirect source — the player who lit the
-	// TNT, looked up by the identity the blast carries — is a creative
-	// player.
+
 	causeCreative bool
 	causeIsPlayer bool
 	mobCause      entity.HurtSource
 }
 
-// blastEffects is what the steps under the bodies' locks leave for after
-// them. applyBlastEffects applies the first group in field order, the kinds'
-// order; sendBlast sends the second with the Explosion packet.
+// Apply each body kind in field order before sending the explosion packet.
 type blastEffects struct {
 	heads     []mobDrops
 	paintings []paintingTell
@@ -192,23 +121,18 @@ type blastEffects struct {
 	cushions  []*fixtureEntity
 	stands    []*armorStandEntity
 	crystals  []*endCrystalEntity
-	// removed are the IDs of the items and orbs the hurt killed.
+
 	removed []int32
-	// spills are the stacks of the items the hurt killed.
 	spills  []itemSpill
-	bullets []arrowBulletHit
+	bullets []bulletStrike
 
 	players   []playerBlast
 	pushed    []pushedMotion
 	destroyed int
-	// cancelled is a listener's cancelled explode event: the blocks stay and
-	// no packet or sound goes out, the entities are still hurt.
 	cancelled bool
 }
 
-// runExplosion applies one blast and sends the packets it calls for.
 func (s *Server) runExplosion(blast blast) {
-	// vanilla: ServerExplosion.explode
 	var ok bool
 	if blast, ok = s.explosionPrime(blast); !ok {
 		return
@@ -217,11 +141,7 @@ func (s *Server) runExplosion(blast blast) {
 	s.sendBlast(blast, s.applyBlast(blast))
 }
 
-// applyBlast decides a blast and applies it, in phases: the inputs are read
-// with no lock held; each kind's bodies are stepped under that kind's lock
-// alone, the hurts and pushes landing on the bodies and the rest collected;
-// the collected effects are applied once the locks are released; then the
-// blocks go. No mob lock is held while a player lock is taken.
+// Take each kind's lock separately and release them all before applying effects.
 func (s *Server) applyBlast(b blast) blastEffects {
 	in := s.blastInputs(b)
 	if b.source != nil {
@@ -251,10 +171,7 @@ func (s *Server) applyBlast(b blast) blastEffects {
 	return fx
 }
 
-// blastInputs reads the blast's destroyed cells, the items and orbs it may
-// hurt, the players of its world and its source's mode.
 func (s *Server) blastInputs(b blast) blastInputs {
-	// Each blast starts after the preceding blast has applied its blocks.
 	in := blastInputs{
 		at:     rules.Blast{X: b.x, Y: b.y, Z: b.z, Radius: b.radius, KnockbackScale: b.knockbackScale},
 		blocks: b.w.SnapshotBlocks(),
@@ -288,24 +205,15 @@ func (s *Server) blastInputs(b blast) blastInputs {
 	return in
 }
 
-// spares reports whether the blast pushes the body held by id without
-// hurting it: it is on the source's team, whose friendly fire is off.
-// vanilla: Entity.doTeamsAllowDamage
 func (in *blastInputs) spares(id uuid.UUID) bool {
 	return in.sparedTeam != "" && in.teams[id.String()] == in.sparedTeam
 }
 
-// sparesHanging reports whether both the hurt and the push leave a hanging
-// body standing: invulnerability and friendly fire only refuse the hurt.
-// vanilla: ServerExplosion.hurtEntities, BlockAttachedEntity.push
 func (in *blastInputs) sparesHanging(w rules.BlockReader, id uuid.UUID, invulnerable bool, minX, minY, minZ, maxX, maxY, maxZ float64) bool {
 	return (invulnerable && !in.causeCreative || in.spares(id)) &&
 		rules.ExplosionExposure(w, minX, minY, minZ, maxX, maxY, maxZ, in.at.X, in.at.Y, in.at.Z) == 0
 }
 
-// blastPlayers hurts the players in reach through the normal hurt pipeline
-// (invulnerability is its call) as they are found, holding no lock, and
-// keeps each one's push for the Explosion packet.
 func (s *Server) blastPlayers(b blast, in *blastInputs, fx *blastEffects) {
 	difficulty := b.w.Difficulty()
 	fx.players = make([]playerBlast, len(in.clients))
@@ -320,7 +228,6 @@ func (s *Server) blastPlayers(b blast, in *blastInputs, fx *blastEffects) {
 		c.player.Attributes(func(a *player.Attributes) {
 			resist = a.Value(rules.ExplosionKnockbackResistanceAttribute)
 		})
-		// vanilla: ServerExplosion.hurtEntities aims from getEyePosition, which follows the pose
 		eyeY := pos.Y + c.dims(c.player.Appearance().Pose).EyeHeight
 		hit := in.at.Hit(in.blocks, dist, c.Box, func() (x, y, z float64) { return pos.X, eyeY, pos.Z }).Resisted(resist)
 		fx.players[i] = playerBlast{c: c, kx: hit.KX, ky: hit.KY, kz: hit.KZ,
@@ -337,8 +244,6 @@ func (s *Server) blastPlayers(b blast, in *blastInputs, fx *blastEffects) {
 	}
 }
 
-// blastPusher is the entity EntityKnockbackEvent names as pushing: the
-// exploder, else the cause; nil for neither.
 func (s *Server) blastPusher(b blast) plugin.Entity {
 	switch {
 	case b.directRemoved != nil:
@@ -351,9 +256,6 @@ func (s *Server) blastPusher(b blast) plugin.Entity {
 	return nil
 }
 
-// blastMobs hurts and pushes the mobs in reach: raw damage, difficulty
-// scaling being player-only. The exploding creeper was already removed from
-// the herd. A charged creeper's blast keeps the first head a kill drops.
 func (s *Server) blastMobs(b blast, in *blastInputs, fx *blastEffects) {
 	w := b.w
 	pusher := s.blastPusher(b)
@@ -374,7 +276,6 @@ func (s *Server) blastMobs(b blast, in *blastInputs, fx *blastEffects) {
 		}
 	}
 	for _, m := range herd.herd {
-		// vanilla: ServerExplosion.hurtEntities leaves the source entity out
 		if b.directLiving && m.ID == b.directID {
 			continue
 		}
@@ -422,13 +323,9 @@ func (s *Server) blastMobs(b blast, in *blastInputs, fx *blastEffects) {
 	for _, kb := range pushes {
 		s.applyMobKnockback(kb)
 	}
-	// vanilla: LivingEntity.hurtServer fires player_hurt_entity for any
-	// damage whose causing entity is a player.
 	if len(hurts) > 0 {
 		if k := s.entityClient(b.causeID); k != nil {
 			cause := blastCause(b)
-			// The exploder is gone by now, so blowOf cannot look its Direct
-			// up; it is the type the blast carries.
 			direct := rules.LootEntity{Type: b.directType}
 			for _, h := range hurts {
 				blow := s.blowOf(b.w, b.damageType, cause, h.dealt, h.took, false)
@@ -441,13 +338,6 @@ func (s *Server) blastMobs(b blast, in *blastInputs, fx *blastEffects) {
 	}
 }
 
-// blastBoats hurts and pushes the boats in reach. The blast's hurt lays the
-// tenfold a blow's own does, the total past forty destroying the hull,
-// which the next boat tick takes out with the item and cargo its break
-// leaves. The push goes on whatever the hurt did. Only a mob's blast with
-// mob_griefing off spares a boat, the hurt and the push both.
-// vanilla: ServerExplosion.hurtEntities, VehicleEntity.hurtServer,
-// VehicleEntity.ignoreExplosion, Entity.push
 func (s *Server) blastBoats(b blast, in *blastInputs) {
 	if b.interaction == rules.ExplosionKeep {
 		return
@@ -468,11 +358,7 @@ func (s *Server) blastBoats(b blast, in *blastInputs) {
 	}
 }
 
-// blastMinecarts pushes the carts in reach and hurts them, the damage landing
-// once the cart lock is released: a hurt takes the lock itself, and a TNT
-// cart's explosion source ignites it.
-// vanilla: ServerExplosion.hurtEntities, VehicleEntity.ignoreExplosion,
-// MinecartTNT.damageSourceIgnitesTnt
+// Release the cart lock before a hurt retakes it.
 func (s *Server) blastMinecarts(b blast, in *blastInputs, fx *blastEffects) {
 	if b.interaction == rules.ExplosionKeep {
 		return
@@ -504,11 +390,6 @@ func (s *Server) blastMinecarts(b blast, in *blastInputs, fx *blastEffects) {
 	}
 }
 
-// blastHanging takes down the paintings, frames, knots and cushions in
-// reach. A refused hurt still leaves a push that breaks an exposed body.
-// Fixed frames ignore the explosion, and knots drop no item.
-// vanilla: ServerExplosion.hurtEntities, BlockAttachedEntity.hurtServer,
-// BlockAttachedEntity.push, ItemFrame.ignoreExplosion
 func (s *Server) blastHanging(b blast, in *blastInputs, fx *blastEffects) {
 	if b.interaction.SparesHanging(b.directInWater) {
 		return
@@ -576,13 +457,6 @@ func (s *Server) blastHanging(b blast, in *blastInputs, fx *blastEffects) {
 	})
 }
 
-// blastStands takes out the visible stands in reach, killed outright by the
-// explosion damage whatever its amount, their equipment laid behind them
-// and the stand item not. An invisible stand, like a marker, is untouched.
-// One invulnerable to the blast — any blast but a creative player's own —
-// or on the team it spares is pushed instead, its own tick carrying the
-// velocity to its watchers.
-// vanilla: ArmorStand.hurtServer, ignoreExplosion, Entity.push
 func (s *Server) blastStands(b blast, in *blastInputs, fx *blastEffects) {
 	if !b.interaction.RemovesBlocks() {
 		return
@@ -610,18 +484,11 @@ func (s *Server) blastStands(b blast, in *blastInputs, fx *blastEffects) {
 		s.armorStandsMu.Lock()
 		fx.stands = slices.DeleteFunc(fx.stands, func(e *armorStandEntity) bool { return s.armorStandByIDLocked(b.w, e.stand.ID) != e })
 	}
-	// Removing shifts the tail down, so every removal waits until the range
-	// above is done; doing it in place would skip a stand and read the
-	// zeroed last slot.
 	for _, ent := range fx.stands {
 		s.removeArmorStandLocked(ent)
 	}
 }
 
-// blastMannequins hurts and pushes the mannequins in reach: a living body's
-// hurt, the push scaled by its explosion knockback resistance; a harmless
-// blast or a spared team only pushes. The hurts are told after the lock.
-// vanilla: ServerExplosion.hurtEntities
 func (s *Server) blastMannequins(b blast, in *blastInputs) {
 	var told []mannequinHurt
 	at := &[3]float64{b.x, b.y, b.z}
@@ -658,8 +525,6 @@ func (s *Server) blastMannequins(b blast, in *blastInputs) {
 	}
 }
 
-// sparesItems reports whether the blast ignores item entities: no hurt, no push.
-// vanilla: ItemEntity.ignoreExplosion, ServerExplosion.shouldAffectBlocklikeEntities
 func (b blast) sparesItems() bool {
 	if b.directType == "minecraft:wind_charge" || b.directType == "minecraft:breeze_wind_charge" {
 		return true
@@ -667,12 +532,8 @@ func (b blast) sparesItems() bool {
 	return !b.w.BoolRule(world.RuleMobGriefing) && !b.interaction.RemovesBlocks()
 }
 
-// tntSightCacheMin is the count of primed TNT near a blast from which its
-// exposure rays read a cell cache; below it the cache's reset costs more.
 const tntSightCacheMin = 64
 
-// tntParallelMin is the count of primed TNT in reach from which one blast fans
-// its exposure rays out across workers instead of running them serially.
 const tntParallelMin = tntSightCacheMin
 
 type tntBlastTarget struct {
@@ -680,13 +541,7 @@ type tntBlastTarget struct {
 	dist float64
 }
 
-// blastPushed hurts and pushes the items and orbs in reach, and pushes the
-// arrows, thrown bodies, primed TNT and falling blocks; a hurt does nothing
-// else to those.
 func (s *Server) blastPushed(b blast, in *blastInputs, fx *blastEffects) {
-	// A stack's damage_resistant component (the nether star's is_explosion)
-	// can protect it; an orb has none. A body the hurt kills is gone before
-	// the blocks go, as vanilla discards it.
 	var hurtItems [][3]float64
 	verdicts := s.askBlastItems(b, in)
 	s.itemsMu.Lock()
@@ -742,11 +597,6 @@ func (s *Server) blastPushed(b blast, in *blastInputs, fx *blastEffects) {
 	}
 	s.orbsMu.Unlock()
 
-	// A stuck arrow carries the push until its block lets go. A thrown body
-	// sends no motion: its next periodic teleport carries the result. A wind
-	// charge ignores the push. A redirectable body becomes the blast's
-	// cause's, nobody's without one.
-	// vanilla: AbstractWindCharge.push, ServerExplosion.hurtEntities
 	s.arrowsMu.Lock()
 	for _, it := range s.arrows {
 		if it.arrow.Dead || it.w != b.w {
@@ -770,12 +620,8 @@ func (s *Server) blastPushed(b blast, in *blastInputs, fx *blastEffects) {
 				continue
 			}
 			hit := in.at.Hit(in.blocks, dist, it.throwable.BlastBox, it.throwable.EyePosition)
-			// Any hurt destroys a bullet.
-			// vanilla: ShulkerBullet.hurtServer
 			if it.throwable.Kind == entity.ThrownShulkerBullet && !b.harmless && !in.spares(it.uuid) {
-				it.throwable.Dead = true
-				fx.bullets = append(fx.bullets, arrowBulletHit{w: b.w, id: it.throwable.ID,
-					x: it.throwable.X, y: it.throwable.Y, z: it.throwable.Z})
+				fx.bullets = append(fx.bullets, it.strikeBullet())
 				continue
 			}
 			it.throwable.Push(hit.KX, hit.KY, hit.KZ)
@@ -783,9 +629,6 @@ func (s *Server) blastPushed(b blast, in *blastInputs, fx *blastEffects) {
 	}
 	s.arrowsMu.Unlock()
 
-	// A primed TNT's hurt returns false: the push is the chain reaction's
-	// shove. A falling block sends no motion: its next position packet
-	// carries it.
 	s.blastTNT(b, in, fx, tntParallelMin, runtime.GOMAXPROCS(0))
 	s.fallingMu.Lock()
 	for _, it := range s.fallings {
@@ -801,10 +644,6 @@ func (s *Server) blastPushed(b blast, in *blastInputs, fx *blastEffects) {
 	s.blastDrifters(b, in, fx)
 }
 
-// blastDrifters pushes the rockets and eyes of ender, which fly on with the
-// push, and adds it to the saved Motion of the clouds, fangs and fixtures,
-// which never move on it.
-// vanilla: ServerExplosion.hurtEntities, Entity.push
 func (s *Server) blastDrifters(b blast, in *blastInputs, fx *blastEffects) {
 	s.fireworksMu.Lock()
 	for _, it := range s.fireworks {
@@ -884,7 +723,6 @@ func (s *Server) blastDrifters(b blast, in *blastInputs, fx *blastEffects) {
 	s.fixturesMu.Unlock()
 }
 
-// pushAt measures a body at (x, y, z) when it is in reach of the blast.
 func (in *blastInputs) pushAt(x, y, z float64, box func() (float64, float64, float64, float64, float64, float64), eye func() (float64, float64, float64)) (rules.BlastHit, bool) {
 	dist, ok := in.at.Reach(x, y, z)
 	if !ok {
@@ -893,15 +731,8 @@ func (in *blastInputs) pushAt(x, y, z float64, box func() (float64, float64, flo
 	return in.at.Hit(in.blocks, dist, box, eye), true
 }
 
-// eyeOfHeight is the default eye height of a body height tall.
-// vanilla: EntityType.dimensions eyeHeight, EntityDimensions.defaultEyeHeight
 func eyeOfHeight(height float64) float64 { return float64(float32(height) * 0.85) }
 
-// blastTNT pushes every primed TNT in reach of b. When at least parallelMin
-// TNT are in reach and workers > 1, exposures are computed in parallel against
-// a prefilled read-only block box, then pushes and motion packets are applied
-// serially in input order.
-// vanilla: ServerExplosion.hurtEntities
 func (s *Server) blastTNT(b blast, in *blastInputs, fx *blastEffects, parallelMin, workers int) {
 	s.tntMu.Lock()
 	defer s.tntMu.Unlock()
@@ -981,9 +812,7 @@ func (s *Server) blastTNT(b blast, in *blastInputs, fx *blastEffects, parallelMi
 	s.tntBlastTargets = targets[:0]
 }
 
-// queueMotion queues the motion packet of a pushed body whose velocity
-// moved past the tracker's threshold, for sendBlast to send this tick to
-// the body's watchers. The body's lock is held.
+// The caller holds the body's lock.
 func queueMotion[S any](fx *blastEffects, t *bodyTrack[S], id int32, vx, vy, vz float64) {
 	if t.motionDue(vx, vy, vz, false) && len(t.tracked) > 0 {
 		fx.pushed = append(fx.pushed, pushedMotion{
@@ -992,10 +821,6 @@ func queueMotion[S any](fx *blastEffects, t *bodyTrack[S], id int32, vx, vy, vz 
 	}
 }
 
-// applyBlastEffects applies what the bodies' steps collected, in the kinds'
-// order. The indirect source's mode decides the hanging bodies' drops:
-// hurtServer hands dropItem source.getEntity(), which skips the item for a
-// creative player. vanilla: BlockAttachedEntity.hurtServer, Painting.dropItem
 func (s *Server) applyBlastEffects(w *world.World, fx *blastEffects, causeCreative bool, causeID int32, causeIsPlayer bool) {
 	for _, drops := range fx.heads {
 		s.scatterDrops(drops)
@@ -1029,35 +854,20 @@ func (s *Server) applyBlastEffects(w *world.World, fx *blastEffects, causeCreati
 		s.broadcastWorld(w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{id}))
 	}
 	s.spillContents(fx.spills)
-	for _, hit := range fx.bullets {
-		s.bulletStruck(w, hit.id, hit.x, hit.y, hit.z)
-	}
+	applyEach(s, fx.bullets, (*Server).bulletStruck)
 }
 
-// blastBlocks applies the blast to its cells: the removal, what each
-// removed block leaves, the toggles of a trigger blast, the wakes, the
-// fires and the relight.
 func (s *Server) blastBlocks(b blast, destroyed rules.BlastBlocks) {
 	w := b.w
 	var removed []world.BlockChange
 	if b.interaction.RemovesBlocks() {
-		// One batched write is this server's own design, not vanilla's, whose
-		// ServerExplosion.interactWithBlocks shuffles its target blocks and
-		// setBlock(pos, AIR, 3)s them one at a time, with neighbour updates in
-		// between: one hold of the world lock and one chunk re-encode serve the
-		// whole crater, and the wakes, the packets and the relight follow it
-		// whole. The cells are written in sorted order, a deliberate departure
-		// from vanilla's shuffle, so the fuse dice of a chain a TNT wall lights
-		// read the same cells in the same order every run.
+		// Batch sorted crater removals. Vanilla shuffles and removes each block separately.
 		dug := make([]world.BlockChange, 0, len(destroyed))
 		for _, pos := range destroyed {
 			dug = append(dug, world.BlockChange{X: pos[0], Y: pos[1], Z: pos[2], State: airBlockState})
 		}
 		removed = w.SetBlocks(dug)
-		// The clients hear the crater as one packet per section rather than
-		// one per cell, straight after the write and before the drops and
-		// wakes, /fill's order: nothing the removals cause can write a cell
-		// the batch already told air.
+		// Finish all removals before any neighbor wake can write into the crater.
 		updates := make([]world.BlockChange, len(removed))
 		for i, old := range removed {
 			updates[i] = world.BlockChange{X: old.X, Y: old.Y, Z: old.Z, State: airBlockState}
@@ -1071,16 +881,10 @@ func (s *Server) blastBlocks(b blast, destroyed rules.BlastBlocks) {
 			s.explodedBlock(b, old, &drops, &loot)
 		}
 	}
-	// Spawned after every block has rolled, so the loots have merged.
-	// vanilla: ServerExplosion.interactWithBlocks
 	for _, d := range drops.Drops() {
 		s.spawnBlockDrop(w, d.Pos[0], d.Pos[1], d.Pos[2], d.Stack)
 	}
-	// A wind charge's rays toggle what they reach instead of breaking it, in
-	// sorted order for the same reason the crater is.
-	// vanilla: ServerExplosion.interactWithBlocks, BlockBehaviour.onExplosionHit
-	// A breeze's charge only triggers with mob_griefing on.
-	// vanilla: ServerExplosion.canTriggerBlocks
+	// Sort fire positions for the same deterministic order as crater cells.
 	if b.interaction == rules.ExplosionTrigger && (!b.breezeBurst || w.BoolRule(world.RuleMobGriefing)) {
 		for _, pos := range destroyed {
 			changes, effects, primes := s.physicsFor(w).ExplosionTrigger(pos[0], pos[1], pos[2])
@@ -1093,9 +897,6 @@ func (s *Server) blastBlocks(b blast, destroyed rules.BlastBlocks) {
 			}
 		}
 	}
-	// The wake per removed cell, the flags-3 treatment any block change
-	// gets: state before removal, neighbours read after every cell is air.
-	// A stair, fence or wall left standing beside the crater reshapes first.
 	for _, old := range removed {
 		s.updateNeighborShapes(w, old.X, old.Y, old.Z)
 		s.blockChanged(w, old.X, old.Y, old.Z, old.State)
@@ -1105,7 +906,6 @@ func (s *Server) blastBlocks(b blast, destroyed rules.BlastBlocks) {
 			s.setBlockAndTell(w, c[0], c[1], c[2], rules.FireStateForPlacement(w, c[0], c[1], c[2]))
 		}
 	}
-	// The crater's relight, one box per chunk it spans.
 	s.relightChanges(w, removed)
 }
 
@@ -1120,7 +920,6 @@ func (loot *blastBlockLoot) setBlock(b blast, old world.BlockChange) {
 		w := b.w
 		ctx.Level = rules.LevelWithoutOrigin(w, w.LootReads())
 		ctx.HasBlock = true
-		// vanilla: BlockBehaviour.onExplosionHit
 		ctx.Radius = b.interaction.LootRadius(b.radius)
 		if b.yield != nil {
 			ctx.Radius = yieldLootRadius(*b.yield)
@@ -1138,7 +937,6 @@ func (loot *blastBlockLoot) setBlock(b blast, old world.BlockChange) {
 	ctx.SetBlockOrigin(old.X, old.Y, old.Z)
 }
 
-// explodedBlock applies what one removed block leaves.
 func (s *Server) explodedBlock(b blast, old world.BlockChange, drops *rules.BlastDrops, loot *blastBlockLoot) {
 	w := b.w
 	block := registry.BlockOf(old.State)
@@ -1146,7 +944,6 @@ func (s *Server) explodedBlock(b blast, old world.BlockChange, drops *rules.Blas
 	case rules.ExplodedNothing:
 		return
 	case rules.ExplodedPrimed:
-		// Owned by the blast's indirect source.
 		s.spawnTNT(w,
 			float64(old.X)+0.5, float64(old.Y), float64(old.Z)+0.5,
 			rules.TNTShortFuse(b.rng, entity.TNTDefaultFuse),
@@ -1174,21 +971,17 @@ func (s *Server) explodedBlock(b blast, old world.BlockChange, drops *rules.Blas
 func (s *Server) explodeBlockEntity(b blast, old world.BlockChange, block registry.Block, ctx *rules.LootContext) {
 	w := b.w
 	if isHiveState(old.State) {
-		// vanilla: BeehiveBlock.getDrops releases before the loot reads the hive.
 		if hiveBlasters[b.directType] {
 			s.releaseHiveBees(w, old.X, old.Y, old.Z, old.State, nil, true)
 		}
-		// vanilla: BeehiveBlock.onExplosionHit
 		s.angerBeesAround(w, old.X, old.Y, old.Z)
 	}
-	// A skull's carried compound holds its profile and name until removal.
 	components, tag := brokenBlockEntity(w, old.X, old.Y, old.Z)
 	setBlockLootComponents(ctx, w, old.X, old.Y, old.Z, nil, components)
 	ctx.BlockEntity, ctx.Extra = tag, components.Extra
 	if block == registry.BlockCreakingHeart {
 		s.creakingHeartExploded(b, old.X, old.Y, old.Z, old.State)
 	}
-	// Detach before spilling so an off-tick bed blast cannot duplicate a hopper move.
 	container, customName := s.breakBlockEntity(w, old.X, old.Y, old.Z, old.State, true,
 		func(be *world.BlockEntity, spills []protocol.ItemStack) {
 			if s.blastSpillSeam != nil {
@@ -1204,15 +997,7 @@ func (s *Server) explodeBlockEntity(b blast, old world.BlockChange, block regist
 	}
 }
 
-// sendBlast queues a blast's packets the same tick its damage landed: the
-// Explosion packet — whose Player Delta Velocity pushes the client's own
-// player — and the pushed bodies' motions. Each packet is about the world
-// the blast was decided in, so sendIn drops it for a player who crossed
-// dimensions while the blast ran rather than pushing them in the one they
-// arrived at.
 func (s *Server) sendBlast(b blast, fx blastEffects) {
-	// Players strictly within 64 blocks get the packet (vanilla:
-	// ServerLevel.explode), with their own knockback if they were pushed.
 	for _, p := range fx.players {
 		pos := p.c.player.Position()
 		if entity.Dist2(pos.X, pos.Y, pos.Z, b.x, b.y, b.z) >= 64*64 {
@@ -1225,7 +1010,6 @@ func (s *Server) sendBlast(b blast, fx blastEffects) {
 			impact := [3]float64{pos.X, pos.Y, pos.Z}
 			p.c.player.UpdateVitals(func(v *player.Vitals) {
 				v.ExplosionImpact, v.ExplosionCause = &impact, b.directType
-				// vanilla: ServerPlayer.onExplosionHit; the else branch keeps the position.
 				if b.directType == "minecraft:wind_charge" {
 					rules.SetImpulseImpact(v, impact)
 				} else {
@@ -1238,25 +1022,18 @@ func (s *Server) sendBlast(b blast, fx blastEffects) {
 		}
 		p.c.sendIn(b.w, protocol.IDPlayExplosion, b.payload(int32(fx.destroyed), p.kx, p.ky, p.kz, p.pushable))
 	}
-	// Send the pushes now, as vanilla's tracking pass does in the blast's
-	// tick. The sent baseline moved under the lock, so the body's next tick
-	// only reports the physics after the push.
 	for _, m := range fx.pushed {
 		s.tellWatchers(b.w, m.watchers, []outbound{{id: protocol.IDPlaySetEntityMotion, data: m.data}})
 	}
 }
 
-// hurtByBlast hurts m by the blast, naming the removed exploder to the
-// damage listeners. The caller holds mobsMu, which guards pendingExploder.
+// mobsMu guards pendingExploder.
 func (s *Server) hurtByBlast(b blast, m *entity.Mob, damage, kx, ky, kz float64, cause entity.HurtSource) {
 	s.pendingExploder = blastCause(b).exploder
 	defer func() { s.pendingExploder = nil }()
 	m.HurtByCausedBlast(damage, kx, ky, kz, b.damageType, cause)
 }
 
-// blastCause is the damage cause for a blast's hurt. No indirect source is
-// encoded as ID -1, which the wire's +1 encoding turns into 0 (nobody); the
-// carrier's ID is encoded +1, 0 when there is no carrier.
 func blastCause(b blast) *damageCause {
 	cause, direct := b.causeID, b.directID
 	if cause == 0 {
@@ -1272,11 +1049,6 @@ func blastCause(b blast) *damageCause {
 	return c
 }
 
-// payload builds the blast's Explosion packet (vanilla:
-// ClientboundExplodePacket), carrying (kx, ky, kz) when pushed. Particle is
-// explosion below radius 2, else the emitter. The block particles are
-// vanilla's default weighted list: poof at scale 0.5 and smoke at 1.0, both
-// speed 1, weight 1.
 func (b blast) payload(blockCount int32, kx, ky, kz float64, pushed bool) []byte {
 	var p protocol.Buffer
 	p.PutF64(b.x)
@@ -1292,8 +1064,6 @@ func (b blast) payload(blockCount int32, kx, ky, kz float64, pushed bool) []byte
 	}
 	switch {
 	case b.gust:
-		// vanilla: WindChargedMobEffect.onMobRemoved, ServerLevel.explode
-		// picks the emitter by radius
 		if rules.ExplosionSmall(b.radius) {
 			p.PutVarInt(protocol.ParticleGustEmitterSmall)
 		} else {
@@ -1304,7 +1074,6 @@ func (b blast) payload(blockCount int32, kx, ky, kz float64, pushed bool) []byte
 		p.PutBool(!b.silent)
 		return p.Bytes()
 	case b.burst:
-		// vanilla: WindCharge.explode
 		if rules.ExplosionSmall(b.radius) {
 			p.PutVarInt(protocol.ParticleGustEmitterSmall)
 		} else {
@@ -1358,13 +1127,8 @@ func (b blast) payload(blockCount int32, kx, ky, kz float64, pushed bool) []byte
 	return p.Bytes()
 }
 
-// creeperExploded takes a creeper out of the world and queues its blast,
-// and the death effects its removal fires.
 func (t *mobDimTick) creeperExploded(fx *mobEffects, ev entity.MobEvent) {
 	h, w := t.h, t.w
-	// A creeper went up: out of the world like a despawn —
-	// no corpse, no death sound, no drops — and the blast,
-	// whose own sound is its telling, is the tick's to run.
 	var explodedUUID uuid.UUID
 	portalCooldown := 0
 	causeName := mobDisplayName(ev.Mob.Type)
@@ -1377,11 +1141,6 @@ func (t *mobDimTick) creeperExploded(fx *mobEffects, ev entity.MobEvent) {
 		h.forget(ev.Mob)
 		fx.scoreDrops = append(fx.scoreDrops, goneMob{ent.uuid, plugin.RemoveDiscard})
 		fx.remove(w, ev.Mob.ID)
-		// The creeper is gone with the blast to come, its
-		// dice and effects read here under the lock, the
-		// death's own fire waiting outside it.
-		// vanilla: LivingEntity.remove's
-		// triggerOnDeathMobEffects
 		m := ev.Mob
 		if m.Type == entity.TypeCreeper {
 			if active := m.AllEffects(); len(active) > 0 {
@@ -1399,7 +1158,6 @@ func (t *mobDimTick) creeperExploded(fx *mobEffects, ev entity.MobEvent) {
 	}
 	interaction := rules.MobExplosionInteraction(w)
 	if ev.Mob.Type == entity.TypeSulfurCube {
-		// vanilla: SulfurCube.tickFuse, TNT interaction unless mob_griefing is off
 		interaction = rules.TNTExplosionInteraction(w)
 		if !w.BoolRule(world.RuleMobGriefing) {
 			interaction = rules.ExplosionKeep
@@ -1425,29 +1183,19 @@ func (t *mobDimTick) creeperExploded(fx *mobEffects, ev entity.MobEvent) {
 		directLoot:   frozenMobLoot(ev.Mob),
 		directLiving: true,
 		silent:       ev.Mob.Silent,
-		// The creeper is the direct source; a wet one spares
-		// the paintings its blast reaches.
+
 		directInWater: ev.Mob.InWater(),
 		chargedHeads:  ev.Mob.Powered,
-		// The creeper is both sources of its own blast: the
-		// direct one, and the indirect one
-		// Explosion.getIndirectSourceEntity finds in any
-		// living body, so DamageSources.explosion picks
-		// player_explosion and the death message names it.
+
 		causeUUID:  explodedUUID,
 		damageType: rules.DamageTypePlayerExplosion,
 		rng:        ev.Mob.Rand,
 		sourceTeam: ev.Mob.Team,
-		// A creeper's blast is a mob's: the mob_griefing
-		// rule vetoes the blocks whole, and the mob decay
-		// rule scales what the survivors drop.
+
 		interaction: interaction,
 	})
 }
 
-// blastDragon measures each part independently, including parts beyond the
-// parent's reach. Part pushes belong to the parts, not their parent.
-// vanilla: ServerExplosion.hurtEntities, Level.getEntities
 func (s *Server) blastDragon(b blast, in *blastInputs, m *entity.Mob, ent *mobEntity, pusher plugin.Entity, pushes *[]*mobKnockback, landedHurt func(dealt, took float64)) {
 	defer m.AimDragonPart(entity.DragonBody)
 	typ := int32(m.Type)
@@ -1480,22 +1228,16 @@ func (s *Server) blastDragon(b blast, in *blastInputs, m *entity.Mob, ent *mobEn
 			before := m.Health
 			s.hurtByBlast(b, m, hit.Damage, 0, 0, 0, in.mobCause)
 			if took := before - m.Health; took > 0 && b.causeID != 0 {
-				// A part other than the head and neck takes the softened
-				// damage. vanilla: EnderDragon.hurt
 				landedHurt(m.DragonPartDamage(hit.Damage), took)
 			}
 		}
 	}
 }
 
-// portalSparing is the blast's spared / blockResist pair for a body that
-// came through a portal: nether portal blocks neither break nor slow a ray.
-// vanilla: PrimedTnt.USED_PORTAL_DAMAGE_CALCULATOR
 func portalSparing(w *world.World) (spared func(int32, int32, int32) bool, blockResist func(int32, int32, int32) (float64, bool)) {
 	spared = func(x, y, z int32) bool { return registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockNetherPortal }
 	blockResist = func(x, y, z int32) (float64, bool) {
 		if spared(x, y, z) {
-			// Cancel the resistance-step loss: Optional.empty costs a ray nothing.
 			return -0.3, true
 		}
 		return 0, false

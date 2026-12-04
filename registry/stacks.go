@@ -189,11 +189,11 @@ func stackComponentsMap(stack protocol.ItemStack) nbt.Compound {
 		// default glint standing.
 		components["minecraft:enchantment_glint_override"] = protocol.BoolTag(stack.GlintOverride == protocol.GlintShown)
 	}
-	if stack.Lock != nil {
+	if lock := LockTag(stack.Lock); lock != nil {
 		if components == nil {
 			components = nbt.Compound{}
 		}
-		components["minecraft:lock"] = LockTag(stack.Lock)
+		components["minecraft:lock"] = lock
 	}
 	if len(stack.DebugStick) > 0 {
 		if components == nil {
@@ -227,11 +227,7 @@ func stackComponentsMap(stack protocol.ItemStack) nbt.Compound {
 		if components == nil {
 			components = nbt.Compound{}
 		}
-		tags := make([]nbt.Tag, len(lines))
-		for i, line := range lines {
-			tags[i] = protocol.TextTag(line)
-		}
-		components["minecraft:lore"] = nbt.List{Elem: tagElem(tags), Items: tags}
+		components["minecraft:lore"] = loreTag(lines)
 	}
 	if entries, ok := stack.AttributeModifiersOf(); ok {
 		if tag, ok := attributeModifiersTag(entries); ok {
@@ -307,7 +303,7 @@ func stackComponentsMap(stack protocol.ItemStack) nbt.Compound {
 		}
 		components["minecraft:lodestone_tracker"] = lodestoneTrackerTag(tracker)
 	}
-	if props, ok := stack.BlockStatePropertiesTag(); ok && len(props.Entries()) > 0 {
+	if props, ok := stack.BlockStatePropertiesTag(); ok {
 		if components == nil {
 			components = nbt.Compound{}
 		}
@@ -810,8 +806,18 @@ func readLore(stack *protocol.ItemStack, value nbt.Tag, textOf func(nbt.Tag) (pr
 		}
 		lines = append(lines, line)
 	}
-	stack.SetLore(lines)
+	if !resetDefaultComponent(stack, protocol.DataComponentLore, loreTag(lines)) {
+		stack.SetLore(lines)
+	}
 	return true
+}
+
+func loreTag(lines []protocol.Text) nbt.List {
+	tags := make([]nbt.Tag, len(lines))
+	for i, line := range lines {
+		tags[i] = protocol.TextTag(line)
+	}
+	return nbt.List{Elem: tagElem(tags), Items: tags}
 }
 
 // ComponentRefused reports whether the stored-stack reader models the named
@@ -933,7 +939,10 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 		if !ok {
 			return false, true
 		}
-		stack.SetAttributeModifiers(entries)
+		tag, _ := attributeModifiersTag(entries)
+		if !resetDefaultComponent(stack, protocol.DataComponentAttributeModifiers, tag) {
+			stack.SetAttributeModifiers(entries)
+		}
 	case "minecraft:custom_data":
 		tag, ok := value.(nbt.CompoundTag)
 		if !ok {
@@ -945,7 +954,9 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 		if !ok {
 			return false, true
 		}
-		stack.SetBucketEntityData(tag)
+		if !resetDefaultComponent(stack, protocol.DataComponentBucketEntityData, tag) {
+			stack.SetBucketEntityData(tag)
+		}
 	case "minecraft:sulfur_cube_content":
 		tag, ok := nbt.CompoundView(value)
 		if !ok {
@@ -987,14 +998,8 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 		}
 		stack.SetLodestoneTracker(tracker)
 	case "minecraft:block_state":
-		props, ok := BlockStatePropertiesTag(value)
-		if !ok {
-			return false, true
-		}
-		// An empty component is the item's default and reads as absent.
-		if len(props) > 0 {
-			stack.SetBlockStatePropertiesTag(value.(nbt.CompoundTag))
-		}
+		props, ok := value.(nbt.CompoundTag)
+		return ok && SetStackBlockState(stack, props), true
 	case "minecraft:banner_patterns":
 		list, ok := value.(nbt.List)
 		if !ok {
@@ -1051,9 +1056,7 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 			return false, true
 		}
 		bees, ok := BeesOf(list)
-		if !ok || !stack.SetBees(bees) {
-			return false, true
-		}
+		return ok && (resetDefaultComponent(stack, protocol.DataComponentBees, BeesTag(bees)) || stack.SetBees(bees)), true
 	case "minecraft:sign_text_front", "minecraft:sign_text_back":
 		// A non-compound reads as one with no messages, refused.
 		tag, _ := nbt.CompoundView(value)
@@ -1503,7 +1506,6 @@ func BlockStatePropertiesTag(value nbt.Tag) (map[string]string, bool) {
 		return nil, false
 	}
 	if len(entries) == 0 {
-		// An empty component is its own default, and reads as absent.
 		return nil, true
 	}
 	props := make(map[string]string, len(entries))
@@ -1946,7 +1948,7 @@ func attributeModifiersOf(value nbt.Tag) ([]protocol.AttributeModifierEntry, boo
 		if !ok {
 			return nil, false
 		}
-		e := protocol.AttributeModifierEntry{Attribute: attr.ID, ID: string(id), Amount: amount, Operation: int32(op)}
+		e := protocol.AttributeModifierEntry{Attribute: attr.ID, ID: Qualify(string(id)), Amount: amount, Operation: int32(op)}
 		if slot, has := nbt.Get[nbt.String](tag, "slot"); has {
 			if e.Slot, ok = SlotGroupID(string(slot)); !ok {
 				return nil, false

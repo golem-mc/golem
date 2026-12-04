@@ -49,8 +49,6 @@ func (c *client) pluginRefusalBypassed(reason protocol.Text) bool {
 	return c.pluginLoginBypass&(1<<pluginLoginResult(reason, true)) != 0
 }
 
-// pluginConnectionPlayer exposes connection operations before a world body exists.
-// Its embedded world handle remains invalid until the player has joined.
 type pluginConnectionPlayer struct {
 	pluginPlayer
 	active *atomic.Bool
@@ -164,7 +162,6 @@ func (p pluginConnectionPlayer) Kick(reason plugin.Text) {
 	p.c.conn.Close()
 }
 
-// sendPluginCommon serialises phase changes with plugin-originated common packets.
 func (c *client) sendPluginCommon(configID, playID int32, data []byte) {
 	c.pluginConnectionMu.Lock()
 	defer c.pluginConnectionMu.Unlock()

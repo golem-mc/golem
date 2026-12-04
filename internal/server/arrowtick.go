@@ -14,13 +14,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// tickArrows runs one game tick of every arrow, phased for the locks: the
-// players, hulls and stands read first with nothing held; each arrow stepped
-// against its world under both the arrow and mob locks, watchers settled
-// against the tracking range of the arrow type, its hits, sticks and pickups
-// collected; the effects applied after them.
+// Read before taking the arrow and mob locks, and apply deferred effects after releasing both.
 func (s *Server) tickArrows() {
-	// Nothing to step: skip every snapshot. Released before they are read.
 	s.lockTick(&s.arrowsMu)
 	loaded := len(s.arrows) > 0
 	s.unlockTick(&s.arrowsMu)
@@ -34,9 +29,6 @@ func (s *Server) tickArrows() {
 	})
 	defer releaseNearbyWorlds(in.nearby)
 	var fx arrowEffects
-	// removals is the arrows the tick itself ended, per world. It is kept
-	// beside fx rather than in it: the collector's methods leak its
-	// fields, which would carry the map to the heap.
 	removals := make(map[*world.World][]int32)
 
 	gate := s.newEntityGate()
@@ -63,7 +55,6 @@ func (s *Server) tickArrows() {
 			continue
 		}
 		s.stepArrow(&fx, &in, &hv, &scratch, it)
-		// Expired in the ground or spent on a mob: vanilla's discard.
 		if it.arrow.Dead {
 			removals[it.w] = append(removals[it.w], it.arrow.ID)
 			s.entityDestroyed(it.uuid)
@@ -81,8 +72,6 @@ func (s *Server) tickArrows() {
 	s.fireBlockHits(fx.blockHits)
 }
 
-// arrowWatcher is one player as the arrow tick sees them, read before any
-// lock the tick takes.
 type arrowWatcher struct {
 	c           *client
 	pos         player.Position
@@ -91,41 +80,27 @@ type arrowWatcher struct {
 	creative    bool
 }
 
-// arrowTickInputs is what the arrow tick reads before the arrow lock.
 type arrowTickInputs struct {
-	// watchers is each world's players: the pickup and the sweep compare a
-	// player's place with an arrow's.
 	watchers map[*world.World][]arrowWatcher
 	nearby   map[*world.World]*nearbyPlayers
-	// The hulls of every world, read under the boat lock the tick's own
-	// never holds: the boxes a flight line can reach, the frames' and the
-	// mobs' own, and the vehicle each rider belongs to.
+
 	boatsByWorld map[*world.World][]entity.ArrowTarget
 	boatsByID    map[int32]bool
 	boatRoots    map[int32]int32
-	// standsByWorld is the stands' boxes, read under the stands lock the
-	// tick's own never holds, the boats' way: each flight's sweep cuts them
-	// to the slivers its line can reach.
+
 	standsByWorld map[*world.World][]entity.ArrowTarget
 	mannequins    mannequinTargetSnapshot
-	// crystalsByWorld is the end crystals' boxes, read under their lock.
+
 	crystalsByWorld map[*world.World][]entity.ArrowTarget
-	// reach is the chunk columns the flying arrows can meet, read first: the
-	// snapshots and the hanging view keep only the bodies filed there.
+
 	reach *thrownReach
-	// cushionsByWorld is the cushions' boxes, read under the fixtures lock.
+
 	cushionsByWorld map[*world.World][]entity.ArrowTarget
-	// worldTargets is the shared part of each world's target search.
+
 	worldTargets map[*world.World]*arrowWorldTargets
-	// spareByOwner maps a player on a team without friendly fire to the
-	// entity IDs of every member of that team, itself included: the bodies
-	// its shot passes. Nil while no such team has an online member.
-	// vanilla: AbstractArrow.canHitEntity, Player.canHarmPlayer
 	spareByOwner map[int32][]int32
 }
 
-// arrowWorldTargets holds the shared targets and the vertical bounds of
-// the mob chunks searched so far.
 type arrowWorldTargets struct {
 	targets             []entity.ArrowTarget // players, then mannequins
 	index               map[int32]int
@@ -140,15 +115,10 @@ type arrowTargetScratch struct {
 	byID    map[int32]*entity.Mob
 }
 
-// newArrowTickInputs makes the empty inputs of a tick. It is small enough to
-// inline, so the watchers map stays in tickArrows' frame as long as no step
-// leaks a map out of arrowTickInputs.
 func newArrowTickInputs() arrowTickInputs {
 	return arrowTickInputs{watchers: make(map[*world.World][]arrowWatcher)}
 }
 
-// readArrowTickInputs reads the players, the hulls and the stands into in,
-// in that order, before the arrow lock.
 func (s *Server) readArrowTickInputs(in *arrowTickInputs) {
 	s.mu.RLock()
 	clients := s.clientsLocked()
@@ -171,7 +141,6 @@ func (s *Server) readArrowTickInputs(in *arrowTickInputs) {
 	s.lockTick(&s.arrowsMu)
 	in.reach = s.arrowReachLocked()
 	s.unlockTick(&s.arrowsMu)
-	// A lodged arrow reads no body: an empty reach skips the snapshots.
 	if in.reach.all() || len(in.reach.chunks) != 0 {
 		in.boatsByWorld, in.boatsByID, in.boatRoots = s.boatSnapshots(in.reach)
 		in.standsByWorld = s.armorStandSnapshots(in.reach)
@@ -182,10 +151,7 @@ func (s *Server) readArrowTickInputs(in *arrowTickInputs) {
 	in.spareByOwner = s.teamSpares(clients)
 }
 
-// arrowReachLocked reads the chunk columns the flying arrows' swept boxes can
-// reach; empty when every arrow is lodged or dead. A trident that may return
-// reads everything. The arrow lock is held.
-// vanilla: AbstractArrow.tick (no hit search while in the ground)
+// The caller holds the arrow lock.
 func (s *Server) arrowReachLocked() *thrownReach {
 	var b reachBuilder
 	for _, it := range s.arrows {
@@ -206,8 +172,6 @@ func (s *Server) arrowReachLocked() *thrownReach {
 	return b.reach()
 }
 
-// teamSpares groups the online players by their team, keeping the teams
-// with friendly fire off, as arrowTickInputs.spareByOwner.
 func (s *Server) teamSpares(clients []*client) map[int32][]int32 {
 	teams := s.scoreboard.MemberTeams()
 	if teams == nil {
@@ -237,17 +201,11 @@ func (s *Server) teamSpares(clients []*client) map[int32][]int32 {
 	return out
 }
 
-// arrowPortalTravel is one arrow the portal pass is sending across.
 type arrowPortalTravel struct {
 	it   *arrowEntity
 	kind rules.PortalKind
 }
 
-// crossArrowPortalsLocked runs the portal pass ahead of the tick, as for
-// items: an arrow the portal is sending across leaves the list here, its
-// arrival left to fx. It reports whether a retained arrow is not lodged in a
-// block, the only kind whose step reads the hanging-entity view. The arrow
-// lock is held.
 func (s *Server) crossArrowPortalsLocked(fx *arrowEffects, gate entityGate) (flying bool) {
 	portalAlive := s.arrows[:0]
 	for _, it := range s.arrows {
@@ -256,7 +214,6 @@ func (s *Server) crossArrowPortalsLocked(fx *arrowEffects, gate entityGate) (fly
 			continue
 		}
 		if it.spawning {
-			// Portals wait for the arrow's first tick, after its spawn effects.
 			portalAlive = append(portalAlive, it)
 			continue
 		}
@@ -281,23 +238,16 @@ func (s *Server) crossArrowPortalsLocked(fx *arrowEffects, gate entityGate) (fly
 	return flying
 }
 
-// arrowHangingView is the frames, the paintings and the leash knots of each
-// dimension, read once for the whole tick so the arrows do not each walk the
-// world's lists: the per-arrow sweep cuts them down to the slivers its
-// flight line can reach.
 type arrowHangingView struct {
 	frames    map[*world.World][]entitySliver
 	frameByID map[*world.World]map[int32]*entitySliver
 	paintings paintingSnapshot
 	knots     map[*world.World][]entitySliver
 	knotByID  map[*world.World]map[int32]bool
-	// projectiles are the shulker bullets in flight, which a shaft breaks,
-	// and the redirectable bodies, which it turns.
+
 	projectiles map[*world.World][]entity.ArrowTarget
 }
 
-// newArrowHangingView makes the empty view, small enough to inline so its
-// maps stay in tickArrows' frame.
 func newArrowHangingView() arrowHangingView {
 	return arrowHangingView{
 		frames:    make(map[*world.World][]entitySliver),
@@ -307,9 +257,7 @@ func newArrowHangingView() arrowHangingView {
 	}
 }
 
-// readArrowHanging reads the paintings and the frames, under the painting
-// lock and the frame lock beneath it, then the knots under theirs, into hv.
-// The arrow and mob locks are held.
+// The caller holds the arrow and mob locks.
 func (s *Server) readArrowHanging(hv *arrowHangingView, reach *thrownReach) {
 	s.lockTick(&s.paintingsMu)
 	hv.paintings = s.snapshotPaintingsLocked(reach)
@@ -339,8 +287,6 @@ func (s *Server) readArrowHanging(hv *arrowHangingView, reach *thrownReach) {
 	hv.projectiles = s.snapshotProjectileTargetsLocked(reach)
 }
 
-// snapshotProjectileTargetsLocked is each world's shulker bullets and
-// redirectable bodies in flight as targets. The arrow lock is held.
 func (s *Server) snapshotProjectileTargetsLocked(reach *thrownReach) map[*world.World][]entity.ArrowTarget {
 	out := make(map[*world.World][]entity.ArrowTarget)
 	for it := range reachedBodies(reach, s.thrown, &s.thrownChunks, func(e *thrownEntity) *world.World { return e.w }) {
@@ -363,14 +309,11 @@ func (s *Server) snapshotProjectileTargetsLocked(reach *thrownReach) map[*world.
 	return out
 }
 
-// arrowBodies is the bodies of an arrow's dimension by the entity ID the
-// hits and the owner's checks look them up by.
 type arrowBodies struct {
 	mobs    map[int32]*entity.Mob
 	clients map[int32]*client
 }
 
-// hurtSource resolves the owner among the living bodies of the projectile's world.
 func (b *arrowBodies) hurtSource(id int32) entity.HurtSource {
 	return projectileHurtSource(id, b.clients[id], b.mobs[id])
 }
@@ -385,29 +328,18 @@ func projectileHurtSource(id int32, c *client, m *entity.Mob) entity.HurtSource 
 	return entity.HurtSource{ID: id}
 }
 
-// stepArrow runs one arrow's tick, the arrow and mob locks held: its targets
-// gathered, its step against the world, its watchers settled and its events
-// turned into fx's kinds.
+// The caller holds the arrow and mob locks.
 func (s *Server) stepArrow(fx *arrowEffects, in *arrowTickInputs, hv *arrowHangingView, scratch *arrowTargetScratch, it *arrowEntity) {
 	dim := s.dimensionOfWorld(it.w)
 	targets, owner, bodies := s.arrowTargets(it, dim, in, hv, scratch)
 
-	// pvp off: a shot a player owns passes every player by — no hit,
-	// no ignite, no deflection — its own shooter's body included.
-	// vanilla: AbstractArrow.canHitEntity
 	byPlayer := shooterIsPlayer(it.arrow.OwnerID, bodies.clients)
 	it.arrow.SparePlayers = !it.w.BoolRule(world.RulePvp) && byPlayer
-	// A teammate under friendly fire off is passed the same way.
 	it.arrow.SpareIDs = nil
 	if byPlayer && !it.arrow.SparePlayers {
 		it.arrow.SpareIDs = in.spareByOwner[it.arrow.OwnerID]
 	}
 
-	// A loyalty trident asking after a return its owner cannot take —
-	// dead, or spectating — falls out of the trident's hands instead:
-	// the stack lies where the body stands and the body goes, the
-	// drop the tick after the locks lays.
-	// vanilla: ThrownTrident.tick, isAcceptibleReturnOwner
 	if it.arrow.Trident && it.arrow.Loyalty > 0 && it.arrow.DealtDamage() {
 		if ownerClient := bodies.clients[it.arrow.OwnerID]; ownerClient != nil &&
 			(ownerClient.player.Vitals().Dead || ownerClient.player.GameMode() == protocol.GameModeSpectator) {
@@ -428,7 +360,6 @@ func (s *Server) stepArrow(fx *arrowEffects, in *arrowTickInputs, hv *arrowHangi
 		before = *it.arrow
 		rollMark = it.arrow.RandSrc.Mark()
 	}
-	// Only an enchanted weapon asks for loot conditions (hitDamage).
 	it.arrow.BindLoot = nil
 	if len(it.arrow.Weapon.Enchantments) > 0 {
 		it.arrow.BindLoot = s.arrowLootBinder(it, bodies)
@@ -437,7 +368,6 @@ func (s *Server) stepArrow(fx *arrowEffects, in *arrowTickInputs, hv *arrowHangi
 	it.arrow.BindLoot = nil
 	if asking {
 		if ask, held := s.arrowHitAskOf(it, &bodies, before.HitAllowed, events); held {
-			// Rewind the filing as well if the speculative step crossed a chunk.
 			it.arrow.SetPos(before.X, before.Y, before.Z)
 			before.Filing = it.arrow.Filing
 			*it.arrow = before
@@ -452,7 +382,6 @@ func (s *Server) stepArrow(fx *arrowEffects, in *arrowTickInputs, hv *arrowHangi
 	}
 	for _, ev := range events {
 		s.arrowEvent(fx, in, hv, &bodies, it, dim, ev)
-		// vanilla: AbstractArrow.stepMoveAndHit, ProjectileDeflection.REVERSE
 		if ev.Kind == entity.ArrowHitTarget || ev.Kind == entity.ArrowStuck || ev.Kind == entity.ArrowDeflected {
 			it.needsSync = true
 		}
@@ -496,12 +425,9 @@ func (in *arrowTickInputs) targetsIn(w *world.World, hv *arrowHangingView) *arro
 	return wt
 }
 
-// arrowTargets gathers the bodies the arrow might hit and its shooter.
 // The arrow and mob locks are held until the scratch is done being read.
 func (s *Server) arrowTargets(it *arrowEntity, dim *dimension, in *arrowTickInputs, hv *arrowHangingView, scratch *arrowTargetScratch) (targets []entity.ArrowTarget, owner *entity.ArrowTarget, bodies arrowBodies) {
 	ownerID := it.arrow.OwnerID
-	// A lodged arrow only needs targets to resolve its owner.
-	// vanilla: AbstractArrow.tick, ThrownTrident.tick
 	if ownerID == 0 && it.arrow.InGround {
 		return nil, nil, bodies
 	}
@@ -537,8 +463,6 @@ func (s *Server) arrowTargets(it *arrowEntity, dim *dimension, in *arrowTickInpu
 	}
 	boxMinX, boxMinY, boxMinZ, boxMaxX, boxMaxY, boxMaxZ := it.arrow.SweptBox()
 	if hasMobs {
-		// SweptBox already includes the horizontal block of inflation.
-		// vanilla: AbstractArrow.findHitEntities
 		box := [6]float64{boxMinX, boxMinY - 1, boxMinZ, boxMaxX, boxMaxY + 1, boxMaxZ}
 		for _, m := range wt.mobsInSweep(dim.mobs, box, mobOwner, scratch) {
 			shooter := scratch.addMob(m, ownerID, in.boatRoots[m.ID])
@@ -551,10 +475,6 @@ func (s *Server) arrowTargets(it *arrowEntity, dim *dimension, in *arrowTickInpu
 		}
 	}
 	bodies.mobs = scratch.byID
-	// The frames and the paintings of the dimension whose slivers the
-	// flight line can reach, their boxes what a shaft meets as
-	// readily as a body's. The world's whole lists were read once
-	// for the tick; this is the cut to the arrow's own swept box.
 	for _, f := range hv.frames[it.w] {
 		if !rules.BoxesIntersect(
 			[3]float64{boxMinX, boxMinY, boxMinZ}, [3]float64{boxMaxX, boxMaxY, boxMaxZ},
@@ -594,9 +514,6 @@ func (s *Server) arrowTargets(it *arrowEntity, dim *dimension, in *arrowTickInpu
 			MaxX: k.maxX, MaxY: k.maxY, MaxZ: k.maxZ,
 		})
 	}
-	// The hulls of the dimension the flight line can reach, what a
-	// shaft meets as readily as a body's. The world's whole list was
-	// read once for the tick; this is the cut to the arrow's own swept box.
 	for _, bt := range in.boatsByWorld[it.w] {
 		if !rules.BoxesIntersect(
 			[3]float64{boxMinX, boxMinY, boxMinZ}, [3]float64{boxMaxX, boxMaxY, boxMaxZ},
@@ -605,8 +522,6 @@ func (s *Server) arrowTargets(it *arrowEntity, dim *dimension, in *arrowTickInpu
 		}
 		targets = append(targets, bt)
 	}
-	// The stands of the dimension the flight line can reach, whose
-	// always-kills hurt breaks them where it lands.
 	for _, st := range in.standsByWorld[it.w] {
 		if !rules.BoxesIntersect(
 			[3]float64{boxMinX, boxMinY, boxMinZ}, [3]float64{boxMaxX, boxMaxY, boxMaxZ},
@@ -615,8 +530,6 @@ func (s *Server) arrowTargets(it *arrowEntity, dim *dimension, in *arrowTickInpu
 		}
 		targets = append(targets, st)
 	}
-	// Any hurt blows a crystal up, so a shaft meets it as a body.
-	// vanilla: Projectile.canHitEntity, EndCrystal.isPickable
 	for _, cr := range in.crystalsByWorld[it.w] {
 		if !rules.BoxesIntersect(
 			[3]float64{boxMinX, boxMinY, boxMinZ}, [3]float64{boxMaxX, boxMaxY, boxMaxZ},
@@ -645,8 +558,7 @@ func (s *Server) arrowTargets(it *arrowEntity, dim *dimension, in *arrowTickInpu
 	return targets, owner, bodies
 }
 
-// mobsInSweep uses the live chunk filings. Place.SetPos refiles under mobsMu
-// as each mob moves, and the mob tick runs before the arrow tick.
+// The live chunk index is guarded by mobsMu.
 func (wt *arrowWorldTargets) mobsInSweep(h *mobHerd, box [6]float64, owner *entity.Mob, scratch *arrowTargetScratch) []*entity.Mob {
 	mobs := scratch.mobs[:0]
 	if owner != nil {
@@ -660,7 +572,6 @@ func (wt *arrowWorldTargets) mobsInSweep(h *mobHerd, box [6]float64, owner *enti
 			mobs = wt.mobsInSweepChunk(mobs, h, pos, box, owner)
 		}
 	} else {
-		// A long flight can span more chunks than are occupied in the world.
 		area, bounded := chunkAreaOf(&box)
 		for pos := range h.chunks.Occupied() {
 			if !bounded || area.contains(pos) {
@@ -668,8 +579,6 @@ func (wt *arrowWorldTargets) mobsInSweep(h *mobHerd, box [6]float64, owner *enti
 			}
 		}
 	}
-	// Dragon parts can lie outside the padding around their parent's chunk.
-	// vanilla: Level.getEntities
 	for _, m := range h.dragonBodies {
 		if m == owner {
 			continue
@@ -690,7 +599,6 @@ func (wt *arrowWorldTargets) mobsInSweep(h *mobHerd, box [6]float64, owner *enti
 }
 
 func (wt *arrowWorldTargets) mobsInSweepChunk(dst []*entity.Mob, h *mobHerd, pos world.ChunkPos, box [6]float64, owner *entity.Mob) []*entity.Mob {
-	// Cache the bounds so a volley above a crowded chunk only walks it once.
 	heights, cached := wt.mobHeights[pos]
 	if cached {
 		if heights[1] <= box[1] || heights[0] >= box[4] {
@@ -738,16 +646,10 @@ func (scratch *arrowTargetScratch) addMob(m *entity.Mob, ownerID, root int32) *e
 	return owner
 }
 
-// watchArrow settles the watchers of an arrow that has stepped: its velocity,
-// its pairings and removals, the metadata the tick turned, its movement on
-// the schedule, and the pickup a watcher's touch claims. The arrow lock is
-// held.
 func (fx *arrowEffects) watchArrow(it *arrowEntity, watchers []arrowWatcher, near *nearbyPlayers, events []entity.ArrowEvent) {
 	body := arrowTracker.body(it)
 	mt := body.schedule(it.takeSync())
 
-	// Velocity updates go to the watchers alone, including newly paired ones.
-	// vanilla: ServerEntity.sendChanges, sendToTrackingPlayers
 	var motion *outbound
 	if it.motionDue(it.arrow.VX, it.arrow.VY, it.arrow.VZ, false) {
 		motion = &outbound{id: protocol.IDPlaySetEntityMotion,
@@ -767,10 +669,8 @@ func (fx *arrowEffects) watchArrow(it *arrowEntity, watchers []arrowWatcher, nea
 		if motion != nil {
 			fx.track.moves.add(w.c, *motion)
 		}
-		// The metadata a tick turned goes out the tick it turned in.
 		if was.own != now {
 			if slices.ContainsFunc(events, func(e entity.ArrowEvent) bool { return e.Kind == entity.ArrowEffectFaded }) {
-				// vanilla: Arrow.tick, broadcastEntityEvent
 				fx.metas.add(w.c, outbound{id: protocol.IDPlayEntityEvent, data: entityEventPayload(it.arrow.ID, protocol.EntityStatusArrowEffectPuff)})
 			}
 			if data := arrowMetadataDeltaPayload(it, was.own); data != nil {
@@ -782,11 +682,8 @@ func (fx *arrowEffects) watchArrow(it *arrowEntity, watchers []arrowWatcher, nea
 			body.moveTold(was, w.c, mt, &fx.track)
 		}
 
-		// Every watcher whose grown box touches a takeable arrow claims it;
-		// the first claim run after the locks takes it.
 		takeable := it.arrow.CanPickUp(w.creative)
 		if it.arrow.Trident {
-			// vanilla: ThrownTrident.playerTouch, tryPickup
 			takeable = tridentCanTake(it.arrow, w.c.player.EntityID, w.creative)
 		}
 		if takeable && arrowWithinTouch(w.pos, w.dims, it.arrow) {
@@ -795,8 +692,6 @@ func (fx *arrowEffects) watchArrow(it *arrowEntity, watchers []arrowWatcher, nea
 	}
 }
 
-// arrowEvent turns one event of an arrow's step into the effects it leaves.
-// The arrow and mob locks are held.
 func (s *Server) arrowEvent(fx *arrowEffects, in *arrowTickInputs, hv *arrowHangingView, bodies *arrowBodies, it *arrowEntity, dim *dimension, ev entity.ArrowEvent) {
 	switch ev.Kind {
 	case entity.ArrowStuck:
@@ -807,7 +702,6 @@ func (s *Server) arrowEvent(fx *arrowEffects, in *arrowTickInputs, hv *arrowHang
 		if it.arrow.Channeling > 0 || !it.arrow.Weapon.Empty() {
 			fx.channelHits = append(fx.channelHits, channelBlockHit(it, ev.BlockHit))
 		}
-		// The hit-ground voice, the trident's own for its body.
 		fx.sounds = append(fx.sounds, arrowHitSound(it.w, it.arrow, ev.HitSound))
 		if isTargetBlock(ev.BlockHit.State) {
 			fx.targetHits = append(fx.targetHits, targetBlockHit{w: it.w, block: ev.BlockHit, arrow: true, ownerID: it.arrow.OwnerID})
@@ -833,7 +727,6 @@ func (s *Server) arrowEvent(fx *arrowEffects, in *arrowTickInputs, hv *arrowHang
 			})
 		}
 	case entity.ArrowDousedCauldron:
-		// vanilla: Projectile.mayInteract — a mob's arrow needs mob_griefing
 		if bodies.mobs[it.arrow.OwnerID] == nil || it.w.BoolRule(world.RuleMobGriefing) {
 			fx.cauldronDouses = append(fx.cauldronDouses, arrowCauldron{it.w, int32(ev.X), int32(ev.Y), int32(ev.Z)})
 		}
@@ -850,8 +743,6 @@ func (s *Server) arrowEvent(fx *arrowEffects, in *arrowTickInputs, hv *arrowHang
 		fx.splashes = append(fx.splashes, projectileSplash{w: it.w, x: ev.X, y: ev.Y, z: ev.Z,
 			volume: ev.Volume, pitch: ev.Pitch, owner: it.ownerUUID})
 	case entity.ArrowTridentReturn:
-		// The loyalty's homecoming, played once at volume ten,
-		// whose earshot is 160 blocks.
 		fx.sounds = append(fx.sounds, pendingSound{w: it.w, sound: registry.SoundItemTridentReturn.Holder(),
 			category: protocol.SoundCategoryNeutral, x: ev.X, y: ev.Y, z: ev.Z,
 			volume: entity.TridentReturnVolume, pitch: 1.0})
@@ -865,12 +756,7 @@ func (s *Server) arrowEvent(fx *arrowEffects, in *arrowTickInputs, hv *arrowHang
 	}
 }
 
-// arrowHitTarget sorts one body an arrow's flight met into the hurt it
-// takes. A mob's hurt runs here under the mob lock, every other body's after
-// the locks, the shaft staying in the list until that hurt answers whether
-// it lands or bounces. The ignition a burning shaft grants runs ahead of the
-// hurt and is put back when the hurt is refused; a body gone from the world
-// between sweep and hit is deflected off, as a hurt that cannot land.
+// Leave the shaft registered until the deferred target's hurt resolves.
 func (s *Server) arrowHitTarget(fx *arrowEffects, in *arrowTickInputs, hv *arrowHangingView, bodies *arrowBodies, it *arrowEntity, dim *dimension, ev entity.ArrowEvent) {
 	if it.arrow.Channeling > 0 && ev.Target.Type != protocol.EntityTypeEnderman {
 		target := ev.Target
@@ -887,8 +773,6 @@ func (s *Server) arrowHitTarget(fx *arrowEffects, in *arrowTickInputs, hv *arrow
 		}
 		fx.channelHits = append(fx.channelHits, hit)
 	}
-	// The body turns, then refuses the shaft's hurt, which bounces it below.
-	// vanilla: Projectile.onHit, AbstractHurtingProjectile.hurtServer
 	if registry.EntityType(ev.Target.Type).InTag(registry.EntityTypeTagIDRedirectableProjectile) {
 		fx.redirects = append(fx.redirects, s.redirectByHitLocked(it.w, ev.Target.EntityID, bodies, it.arrow.OwnerID, it.ownerUUID))
 	}
@@ -901,19 +785,15 @@ func (s *Server) arrowHitTarget(fx *arrowEffects, in *arrowTickInputs, hv *arrow
 		before := entity.ChunkAt(m.X, m.Z)
 		fx.ownerHurts = markOwnerHurt(fx.ownerHurts, bodies.clients, it.arrow.OwnerID, m.ID)
 		priorFire := m.FireTicks
-		// vanilla: AbstractArrow.onHitEntity skips an enderman
 		if ev.IgniteTicks > 0 && m.Type != entity.TypeEnderman {
 			m.IgniteForTicksBy(int(ev.IgniteTicks), entity.CombustSource{By: pluginEntity{id: it.uuid}})
 		}
 		shooter := bodies.hurtSource(it.arrow.OwnerID)
 		hit := s.arrowHurtMob(it, dim, m, ev, shooter, shooterHitSource(it.arrow.OwnerID, bodies, m))
-		// A dodge can refile the mob before the next arrow's query.
 		heights := in.worldTargets[it.w].mobHeights
 		delete(heights, before)
 		delete(heights, entity.ChunkAt(m.X, m.Z))
 		if (hit.victimID == 0 || hit.refused) && !it.arrow.Trident {
-			// A refused hurt puts back the burn the arrow lit.
-			// vanilla: AbstractArrow.onHitEntity
 			m.SetMetadataFireTicks(priorFire)
 		}
 		fx.mobHits = append(fx.mobHits, hit)
@@ -921,9 +801,6 @@ func (s *Server) arrowHitTarget(fx *arrowEffects, in *arrowTickInputs, hv *arrow
 			fx.landChanneling(it)
 		}
 		if it.arrow.Trident && !hit.dodged {
-			// The trident's hit is spent, not the body: the
-			// deflection it bounces off with is queued for
-			// the phase after the locks.
 			fx.tridentBounces = append(fx.tridentBounces, it)
 		}
 	case bodies.clients[target.EntityID] != nil:
@@ -941,10 +818,6 @@ func (s *Server) arrowHitTarget(fx *arrowEffects, in *arrowTickInputs, hv *arrow
 			vx: ev.VX, vy: ev.VY, vz: ev.VZ,
 		})
 	case hv.frameByID[it.w][target.EntityID] != nil:
-		// A frame takes the hurt a body does: its item pops, or
-		// it breaks whole; a fixed one refuses every hurt but a
-		// creative shooter's.
-		// vanilla: ItemFrame.hurtServer, BlockAttachedEntity.hurtServer
 		f := hv.frameByID[it.w][target.EntityID]
 		shooter := bodies.clients[it.arrow.OwnerID]
 		hit := arrowFrameHit{
@@ -957,9 +830,6 @@ func (s *Server) arrowHitTarget(fx *arrowEffects, in *arrowTickInputs, hv *arrow
 		}
 		if f.fixed && !hit.dropless {
 			if it.arrow.Trident {
-				// A fixed frame the blow cannot take is one
-				// the trident bounces off standing, the same
-				// every hit it ever lands holds for it.
 				fx.tridentBounces = append(fx.tridentBounces, it)
 			} else {
 				it.arrow.Bounce(it.w)
@@ -968,9 +838,6 @@ func (s *Server) arrowHitTarget(fx *arrowEffects, in *arrowTickInputs, hv *arrow
 		}
 		fx.frameHits = append(fx.frameHits, hit)
 	case hv.knotByID[it.w][target.EntityID]:
-		// A knot takes the shaft's hurt as a hanging body
-		// does; a mob's shaft is refused where mob_griefing is off.
-		// vanilla: BlockAttachedEntity.hurtServer
 		fx.knotHits = append(fx.knotHits, arrowKnotHit{
 			hitSound: ev.HitSound,
 			w:        it.w,
@@ -980,9 +847,6 @@ func (s *Server) arrowHitTarget(fx *arrowEffects, in *arrowTickInputs, hv *arrow
 			creative: creativeClient(bodies.clients[it.arrow.OwnerID]),
 		})
 	case hv.paintings.byIDWorld[it.w][target.EntityID]:
-		// A shaft takes a painting down at one blow, a mob's
-		// only what mob_griefing lets it.
-		// vanilla: BlockAttachedEntity.hurtServer, Painting.dropItem
 		shooter := bodies.clients[it.arrow.OwnerID]
 		fx.paintingHits = append(fx.paintingHits, paintingHit{
 			hitSound:   ev.HitSound,
@@ -993,10 +857,6 @@ func (s *Server) arrowHitTarget(fx *arrowEffects, in *arrowTickInputs, hv *arrow
 			arrow:      it,
 		})
 	case in.boatsByID[target.EntityID]:
-		// A hull takes the shaft's hurt as any body does, in the boat
-		// lock's own phase after the locks, which answers whether it
-		// lands or the hull is gone.
-		// vanilla: VehicleEntity.hurtServer
 		shooter := bodies.clients[it.arrow.OwnerID]
 		fx.boatHits = append(fx.boatHits, boatProjectileBlow{
 			hitSound: ev.HitSound,
@@ -1010,16 +870,10 @@ func (s *Server) arrowHitTarget(fx *arrowEffects, in *arrowTickInputs, hv *arrow
 			speedSq:  it.arrow.VX*it.arrow.VX + it.arrow.VY*it.arrow.VY + it.arrow.VZ*it.arrow.VZ,
 		})
 	case target.Type == protocol.EntityTypeShulkerBullet:
-		// Any hurt destroys a bullet; it goes now, so a second shaft of the
-		// tick passes through.
-		// vanilla: ShulkerBullet.hurtServer
 		if b := s.bulletByIDLocked(it.w, target.EntityID); b != nil {
-			b.throwable.Dead = true
-			fx.bulletHits = append(fx.bulletHits, arrowBulletHit{hitSound: ev.HitSound, w: it.w, arrow: it, id: b.throwable.ID,
-				x: b.throwable.X, y: b.throwable.Y, z: b.throwable.Z})
+			fx.bulletHits = append(fx.bulletHits, arrowBulletHit{bulletStrike: b.strikeBullet(), hitSound: ev.HitSound, arrow: it})
 		}
 	case target.Type == protocol.EntityTypeEndCrystal:
-		// vanilla: EndCrystal.hurtServer
 		fx.crystalHits = append(fx.crystalHits, arrowCrystalHit{
 			hitSound: ev.HitSound,
 			w:        it.w, crystalID: target.EntityID,
@@ -1027,7 +881,6 @@ func (s *Server) arrowHitTarget(fx *arrowEffects, in *arrowTickInputs, hv *arrow
 			arrow: it,
 		})
 	case target.Type == protocol.EntityTypeCushion:
-		// vanilla: Cushion.hurtServer
 		fx.cushionHits = append(fx.cushionHits, cushionProjectileHit{
 			hitSound: ev.HitSound,
 			w:        it.w, id: target.EntityID, arrow: it,
@@ -1035,9 +888,6 @@ func (s *Server) arrowHitTarget(fx *arrowEffects, in *arrowTickInputs, hv *arrow
 			mob:     bodies.mobs[it.arrow.OwnerID] != nil,
 		})
 	case target.Type == protocol.EntityTypeArmorStand:
-		// A stand takes an arrow's or a trident's hurt as the
-		// always_kills_armor_stands tag's instant break.
-		// vanilla: ArmorStand.hurtServer
 		shooter := bodies.clients[it.arrow.OwnerID]
 		fx.standHits = append(fx.standHits, arrowStandHit{
 			hitSound: ev.HitSound,
@@ -1057,10 +907,6 @@ func (s *Server) arrowHitTarget(fx *arrowEffects, in *arrowTickInputs, hv *arrow
 	}
 }
 
-// arrowLootBinder lets a data-pack effect's loot conditions read a hit's
-// bodies: the victim when it is a mob or player, the shooter as attacker, and
-// the arrow itself as direct attacker. The arrow and mob locks are held.
-// vanilla: Enchantment.damageContext
 func (s *Server) arrowLootBinder(it *arrowEntity, bodies arrowBodies) func(*rules.EnchContext, *entity.ArrowTarget) {
 	book := s.herdOf(it.w).book
 	mobLoot := func(m *entity.Mob) *rules.LootEntity {
@@ -1090,9 +936,6 @@ func (s *Server) arrowLootBinder(it *arrowEntity, bodies arrowBodies) func(*rule
 			if snap == nil {
 				return typed(ctx.DirectAttacker)()
 			}
-			// The arrow lock is held by this step and the snapshot's saved
-			// compound would take it again. The snapshot is read-only and
-			// local to this call, so a private lock stands in for it.
 			snap.mu = new(sync.Mutex)
 			return snapshotLoot(snap)()
 		}

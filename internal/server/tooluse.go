@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// useTool handles a right-click with honeycomb or shears
-// on a block, reporting whether it did; package rules decides the result.
-// vanilla: HoneycombItem.useOn, ShearsItem.useOn
 func (c *client) useTool(hand, x, y, z int32) bool {
 	held := c.heldItem(hand)
 	if held.Empty() {
@@ -30,8 +27,6 @@ func (c *client) useTool(hand, x, y, z int32) bool {
 	return true
 }
 
-// useBlockTransformer runs Item.useOn's component after any subclass use.
-// vanilla: Item.useOn, BlockTransformer.transformBlock
 func (c *client) useBlockTransformer(hand, x, y, z, face int32) (bool, error) {
 	held := c.heldItem(hand)
 	transformer, present := registry.StackBlockTransformer(held)
@@ -62,11 +57,8 @@ func (c *client) useBlockTransformer(hand, x, y, z, face int32) (bool, error) {
 	return true, nil
 }
 
-// applyToolUse applies the conversion's effects and charges its item or tool.
 func (c *client) applyToolUse(hand, x, y, z int32, held protocol.ItemStack, use rules.ToolUse, transformer registry.BlockTransformer) {
 	w := c.theWorld()
-	// This trigger reads the original block state.
-	// vanilla: BlockTransformer.transformBlock, HoneycombItem.useOn, ShearsItem.useOn
 	c.itemUsedOnBlockAdvancements(w, x, y, z, held)
 	if use.Sound != registry.SoundNone {
 		c.srv.broadcastSoundIDExcept(w, c,
@@ -97,8 +89,6 @@ func (c *client) applyToolUse(hand, x, y, z int32, held protocol.ItemStack, use 
 	}
 }
 
-// spendBlockTransform pays the built-in transform's consumeOnUse or itemDamagePerUse.
-// vanilla: BlockTransformer.transformBlock, ItemStack.isStackable
 func (c *client) spendBlockTransform(hand int32, held protocol.ItemStack) {
 	if c.player.GameMode() == protocol.GameModeCreative {
 		return
@@ -111,13 +101,7 @@ func (c *client) spendBlockTransform(hand int32, held protocol.ItemStack) {
 	}
 }
 
-// useItemOnBlock is the block's own response to an item or bare hand,
-// before the item's: carving pumpkins, picking berries, dyeing signs, and
-// using cakes, candles, flower pots, composters, cauldrons, bookshelves,
-// active vaults, anchors (blockuse.go) and redstone ore.
-// vanilla: Block.useItemOn, then useWithoutItem for the main hand
 func (c *client) useItemOnBlock(hand, x, y, z int32, ctx rules.PlacementContext) (use rules.BlockUseKind) {
-	// Handled uses default to SUCCESS; CONSUME and SUCCESS_SERVER branches override it.
 	c.useSwing = swingPredicted
 	defer func() {
 		if use == rules.BlockUsePass {
@@ -153,9 +137,6 @@ func (c *client) useItemOnBlock(hand, x, y, z int32, ctx rules.PlacementContext)
 	return rules.BlockUsePass
 }
 
-// harvestBerries picks a ripe sweet berry bush or a berried cave vine and
-// reports whether it did. vanilla: SweetBerryBushBlock.useItemOn and
-// useWithoutItem, CaveVines.use
 func (c *client) harvestBerries(hand, x, y, z int32) bool {
 	if hand != protocol.HandMain {
 		return false
@@ -173,15 +154,11 @@ func (c *client) harvestBerries(hand, x, y, z int32) bool {
 	c.srv.broadcastSoundID(w,
 		pick.Sound, protocol.SoundCategoryBlock, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1.0, 0.8+c.srv.soundRng.Float32()*0.4)
 
-	// Flag 2: clients are told, no neighbour is woken.
 	c.srv.writeBlock(w, x, y, z, pick.After, nil, writeLight|writeLightAfter|writeNeighborShapes)
 	c.gameEventAt(rules.GameEventBlockChange, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, pick.After)
 	return true
 }
 
-// carvePumpkin handles shears on a pumpkin, reporting whether it did: four
-// seeds out of the carved side, the carve sound for all, a carved pumpkin,
-// one wear. vanilla: PumpkinBlock.useItemOn
 func (c *client) carvePumpkin(hand, x, y, z int32, ctx rules.PlacementContext) bool {
 	held := c.heldItem(hand)
 	w := c.theWorld()
@@ -209,8 +186,6 @@ func (c *client) carvePumpkin(hand, x, y, z int32, ctx rules.PlacementContext) b
 	return true
 }
 
-// setUsedBlock writes the block a player's use changed and tells it at once:
-// the use's echoes and drops follow it on the wire.
 func (c *client) setUsedBlock(w *world.World, x, y, z int32, state uint16) {
 	c.srv.writeBlock(w, x, y, z, state, nil, writeLight|writeLightAfter|writeWake)
 }

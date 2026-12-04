@@ -11,22 +11,22 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// entityQuery collects identities through the same filters as full snapshots.
 type entityQuery struct {
 	*command.EntityQuery
 	candidates *[]entityCandidate
 	storage    *[]entityCandidate
-	// A small first batch avoids bounds, chunk and tag work for higher IDs.
-	// If it cannot fill the result, the remainder is collected in one pass.
+
+	includeUnloaded bool
+
 	batch int
 	worst int
 	more  bool
-	// Exclusive int64 bounds can contain the complete int32 ID range.
+
 	before, after int64
 	kind          *entityQueryKind
-	// chunk, when set, keeps only bodies whose feet are in that chunk.
+
 	chunk *world.ChunkPos
-	// area narrows an overlap query to chunks that can contain matches.
+
 	area *chunkArea
 }
 
@@ -52,12 +52,8 @@ func smallChunkArea(b *[6]float64) (chunkArea, bool) {
 }
 
 func chunkAreaOf(b *[6]float64) (chunkArea, bool) {
-	// Bodies filed across a border can still overlap the box.
-	// vanilla: EntitySectionStorage.forEachAccessibleNonEmptySection
 	const padding = 2.0
 	minX, minZ, maxX, maxZ := b[0]-padding, b[2]-padding, b[3]+padding, b[5]+padding
-	// ChunkOf floors to int32 block coordinates. Keep unbounded or
-	// unrepresentable plugin boxes on the list path.
 	if !(math.MinInt32 <= minX && minX <= maxX && maxX < math.MaxInt32+1 &&
 		math.MinInt32 <= minZ && minZ <= maxZ && maxZ < math.MaxInt32+1) {
 		return chunkArea{}, false
@@ -78,7 +74,6 @@ func bodiesInChunks[E any](ix *entity.ChunkIndex[E], chunk *world.ChunkPos, area
 }
 
 func (h *mobHerd) mobsInArea(area chunkArea, indexed bool, yield func(*entity.Mob) bool) {
-	// Place.SetPos refiles a moving mob under mobsMu before readers can see it.
 	if indexed {
 		bodiesInChunks(&h.chunks, nil, &area, yield)
 		return
@@ -90,9 +85,6 @@ func (h *mobHerd) mobsInArea(area chunkArea, indexed bool, yield func(*entity.Mo
 	}
 }
 
-// mobsNearBoxes yields each live mob filed within the padded chunk area of any
-// box once, or the whole herd when the areas cover more than 256 chunks. The
-// caller holds mobsMu and tests each mob against the boxes itself.
 func (h *mobHerd) mobsNearBoxes(boxes []entity.AABB, yield func(*entity.Mob) bool) {
 	var areas [8]chunkArea
 	areaList := areas[:0]
@@ -147,6 +139,7 @@ func (q *entityQuery) filters() *command.EntityQuery {
 type entityCandidate struct {
 	id   int32
 	d    float64 // squared distance to the query's Anchor
+	sec  int64
 	ref  any
 	kind *entityQueryKind // nil for a player, which is already a command.Entity
 }
@@ -158,12 +151,10 @@ type entityQueryKind struct {
 
 var entityCandidates = sync.Pool{New: func() any { return new([]entityCandidate) }}
 
-// byDistance reports whether candidates are taken nearest or furthest first.
 func (q *entityQuery) byDistance() bool {
 	return q.Limit > 0 && (q.Order == commandsyntax.OrderNearest || q.Order == commandsyntax.OrderFurthest)
 }
 
-// compareCandidates orders by the query's sort, ties by entity ID.
 func (q *entityQuery) compareCandidates(a, b entityCandidate) int {
 	if q.byDistance() && a.d != b.d {
 		if (a.d < b.d) == (q.Order == commandsyntax.OrderNearest) {
@@ -171,7 +162,20 @@ func (q *entityQuery) compareCandidates(a, b entityCandidate) int {
 		}
 		return 1
 	}
+	if q.SectionOrder {
+		if c := cmp.Compare(a.sec, b.sec); c != 0 {
+			return c
+		}
+	}
+	// Entity IDs approximate vanilla's section entry order for bodies that changed sections.
 	return cmp.Compare(a.id, b.id)
+}
+
+func (q *entityQuery) sectionOf(x, y, z float64) int64 {
+	if !q.SectionOrder {
+		return 0
+	}
+	return world.SectionOf(x, y, z)
 }
 
 func (q *entityQuery) distance(x, y, z float64) float64 {

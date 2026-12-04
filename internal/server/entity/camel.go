@@ -266,26 +266,25 @@ func (m *Mob) camelAnchor(front bool, scale float64) float64 {
 // camelSeat is the passenger attachment of the seat at index in the camel's
 // own frame.
 // vanilla: Camel.getPassengerAttachmentPoint
-func (m *Mob) camelSeat(index int) (x, y, z float64) {
+func (m *Mob) camelSeat(index int, animal bool) (x, y, z float64) {
 	scale := m.attrScale()
 	if m.IsBaby() {
 		scale *= 0.6 // vanilla: Camel.getAgeScale
 	}
-	passengers := len(m.Passengers) + len(m.Horse.ExtraRiderIDs)
-	if m.Horse.Rider != uuid.Nil {
-		passengers++
-	}
 	offset := 0.5
-	if index > 0 && passengers > 1 {
-		offset = -0.7
+	if m.riderCount() > 1 {
+		if index > 0 {
+			offset = -0.7
+		}
+		if animal {
+			offset += 0.2
+		}
 	}
 	return 0, m.camelAnchor(index <= 0, scale), offset * scale
 }
 
-// camelCanBeRidden is Camel.mobInteract's room test: a grown camel with a
-// free seat among two.
 func (m *Mob) camelCanBeRidden() bool {
-	return m.Alive() && !m.IsBaby() && len(m.Passengers) == 0 && len(m.PassengerIDs()) < 2
+	return m.Alive() && !m.IsBaby() && m.riderCount() < 2
 }
 
 // camelStepVoice is the sound of Camel.playStepSound and CamelHusk.playStepSound.

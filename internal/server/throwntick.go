@@ -15,9 +15,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// tickThrowables runs one game tick of every thrown body: the players and
-// hulls read with no lock held, each body stepped under the arrow and mob
-// locks collecting its effects, and the effects applied after them.
+// Read players and hulls before taking arrowsMu and mobsMu. Apply effects after release.
 func (s *Server) tickThrowables() {
 	in := thrownTickInputs{worlds: make(map[*world.World]*thrownWorld)}
 	s.readThrownTickInputs(&in)
@@ -58,7 +56,6 @@ func (s *Server) tickThrowables() {
 	s.fireBlockHits(fx.blockHits)
 }
 
-// thrownWatcher is one player, read before any lock the tick takes.
 type thrownWatcher struct {
 	c           *client
 	pos         player.Position
@@ -66,9 +63,6 @@ type thrownWatcher struct {
 	unhittable  bool
 }
 
-// thrownWorld is one world's players and, built under the locks when a
-// flight there first steps, its bodies by entity ID and its mob and player
-// targets: no step adds or removes a body, so one build serves the tick.
 type thrownWorld struct {
 	watchers []thrownWatcher
 	nearby   *nearbyPlayers
@@ -76,34 +70,30 @@ type thrownWorld struct {
 	bodies   arrowBodies
 	frames   map[int32]entitySliver
 	knots    map[int32]bool
-	// targets is the players' targets; index is each one's entry in it, by
-	// entity ID. A body's mobs are gathered per body.
+
 	targets []entity.ArrowTarget
 	index   map[int32]int
 }
 
-// thrownTickInputs is what the thrown tick reads before and as it steps.
 type thrownTickInputs struct {
 	projectileTargetSnapshots
 	clients []*client
 	worlds  map[*world.World]*thrownWorld
-	// byUUID is built on a flight's first owner lookup.
+
 	byUUID map[uuid.UUID]*client
-	// Non-mob living owners outside the flight locks, including distant bodies.
+
 	spitOwners map[uuid.UUID]int32
-	// The hulls, read under the boat lock the tick never holds.
+
 	boatsByWorld map[*world.World][]entity.ArrowTarget
 	boatsByID    map[int32]bool
 	boatRoots    map[int32]int32
-	// mobsNear is the stepping body's mobs.
+
 	mobsNear []*entity.Mob
-	// targets is the stepping body's, built in buf.
+
 	targets []entity.ArrowTarget
 	buf     []entity.ArrowTarget
 }
 
-// readThrownTickInputs reads the players, raises the pearls a returning
-// player's file carried, then reads the hulls.
 func (s *Server) readThrownTickInputs(in *thrownTickInputs) {
 	s.mu.RLock()
 	in.clients = make([]*client, 0, len(s.clients))
@@ -123,7 +113,6 @@ func (s *Server) readThrownTickInputs(in *thrownTickInputs) {
 		tw.watchers = append(tw.watchers, thrownWatcher{c: c, pos: c.player.Position(),
 			chunkRadius: c.chunkRadius(), unhittable: projectileUnhittable(c)})
 	}
-	// A player behind the loading screen has theirs raised on a later tick.
 	for _, c := range in.clients {
 		saved := c.pearlsOnJoin.Swap(nil)
 		if saved == nil {
@@ -171,7 +160,6 @@ func (in *thrownTickInputs) world(w *world.World) *thrownWorld {
 	return tw
 }
 
-// stepWorld is w's thrownWorld with its bodies by ID built, the mob lock held.
 func (in *thrownTickInputs) stepWorld(s *Server, w *world.World) *thrownWorld {
 	tw := in.world(w)
 	if tw.dim != nil {
@@ -199,7 +187,6 @@ func (in *thrownTickInputs) stepWorld(s *Server, w *world.World) *thrownWorld {
 	return tw
 }
 
-// clientByUUID is the online player of the identity given, nil for none.
 func (in *thrownTickInputs) clientByUUID(id uuid.UUID) *client {
 	if in.byUUID == nil {
 		in.byUUID = make(map[uuid.UUID]*client, len(in.clients))
@@ -212,14 +199,11 @@ func (in *thrownTickInputs) clientByUUID(id uuid.UUID) *client {
 	return in.byUUID[id]
 }
 
-// thrownPortalTravel is one thrown body the portal pass is sending across.
 type thrownPortalTravel struct {
 	it   *thrownEntity
 	kind rules.PortalKind
 }
 
-// crossThrownPortalsLocked takes the bodies a portal is sending across out
-// of the list ahead of the tick, their arrival left to fx.
 func (s *Server) crossThrownPortalsLocked(fx *thrownEffects, gate entityGate) {
 	portalAlive := s.thrown[:0]
 	for _, it := range s.thrown {
@@ -246,34 +230,24 @@ func (s *Server) crossThrownPortalsLocked(fx *thrownEffects, gate entityGate) {
 	s.thrown = portalAlive
 }
 
-// stepThrown runs one body's tick into fx, the arrow and mob locks held, and
-// reports whether the body flies on.
 func (s *Server) stepThrown(fx *thrownEffects, in *thrownTickInputs, it *thrownEntity) bool {
 	t := it.throwable
-	// A dead owner's pearl vanishes by the gamerule; an offline owner's
-	// flies on. vanilla: ThrownEnderpearl.tick
 	if t.Kind == entity.ThrownEnderPearl {
 		if owner := in.clientByUUID(it.ownerUUID); owner != nil && owner.player.Vitals().Dead &&
 			it.w.BoolRule(world.RuleEnderPearlsVanishOnDeath) {
 			return fx.vanish(it)
 		}
 	}
-	// vanilla: AbstractHurtingProjectile.tick
 	if (t.Kind.IsWindCharge() || t.Kind.IsFireball()) &&
 		!it.w.ChunkLoadedAt(int32(math.Floor(t.X)), int32(math.Floor(t.Z))) {
 		return fx.vanish(it)
 	}
-	// vanilla: ShulkerBullet.checkDespawn
 	if t.Kind == entity.ThrownShulkerBullet && it.w.Difficulty() == rules.DifficultyPeaceful {
 		return fx.vanish(it)
 	}
 	tw := in.stepWorld(s, it.w)
-	// No discard for a removed owner: vanilla's getOwner never returns one,
-	// so AbstractHurtingProjectile.tick's owner.isRemoved() never holds.
-	// vanilla: EntityReference.getEntity
 	in.targets = nil
 
-	// A pearl carries its owner to vanilla's oldPosition, not the hit point.
 	fromX, fromY, fromZ := t.X, t.Y, t.Z
 	it.queue(&fx.shots, it.w, t.X, t.Y, t.Z, it.ownerUUID)
 	var before entity.Thrown
@@ -298,7 +272,6 @@ func (s *Server) stepThrown(fx *thrownEffects, in *thrownTickInputs, it *thrownE
 	}
 	events := fx.takeBubbles(it.w, raw)
 	fx.watchThrown(it, tw.watchers, tw.nearby)
-	// vanilla: AbstractWindCharge.tick
 	if t.Kind.IsWindCharge() && !t.Dead && t.Y > float64(it.w.MinY()+it.w.Height())+windChargeCullAbove {
 		t.Dead = true
 	}
@@ -333,7 +306,9 @@ func (s *Server) stepThrown(fx *thrownEffects, in *thrownTickInputs, it *thrownE
 				fx.deflects = append(fx.deflects, d)
 			}
 		case entity.ThrownBurnedUp:
-			fx.fireballs.strikes = append(fx.fireballs.strikes, bulletStrike{w: it.w, id: t.ID, x: ev.X, y: ev.Y, z: ev.Z})
+			strike := it.strikeBullet()
+			strike.x, strike.y, strike.z = ev.X, ev.Y, ev.Z
+			fx.fireballs.strikes = append(fx.fireballs.strikes, strike)
 		case entity.ThrownExtinguished:
 			fx.fizzles = append(fx.fizzles, burnSpot{it.w, ev.X, ev.Y, ev.Z})
 		case entity.ThrownSplashed:
@@ -342,7 +317,7 @@ func (s *Server) stepThrown(fx *thrownEffects, in *thrownTickInputs, it *thrownE
 		}
 	}
 	if !t.Dead {
-		// The pearl's chunk hold moves after the locks, where generation costs.
+		// Move the pearl's chunk hold after releasing the entity locks.
 		if t.Kind == entity.ThrownEnderPearl {
 			fx.pearlHolds = append(fx.pearlHolds, it)
 		}
@@ -352,9 +327,6 @@ func (s *Server) stepThrown(fx *thrownEffects, in *thrownTickInputs, it *thrownE
 	return false
 }
 
-// gatherTargets sets in.targets to what a flight may meet: the mobs near it, players, paintings, frames, hulls, cushions, stands, crystals,
-// shulker bullets and redirectable bodies. owner is the thrower's body
-// among them, which the first ticks cannot hit; nil when not there.
 func (s *Server) gatherTargets(in *thrownTickInputs, it *thrownEntity, tw *thrownWorld) (owner *entity.ArrowTarget) {
 	t := it.throwable
 	box := thrownReachBox(t)
@@ -365,7 +337,6 @@ func (s *Server) gatherTargets(in *thrownTickInputs, it *thrownEntity, tw *throw
 		}
 	}
 	targets = append(targets, tw.targets...)
-	// Only the bodies the flight's box meets: a snapshot may cover more.
 	near := func(from []entity.ArrowTarget) {
 		for i := range from {
 			if meetsBox(&from[i], &box) {
@@ -408,29 +379,19 @@ func (s *Server) gatherTargets(in *thrownTickInputs, it *thrownEntity, tw *throw
 	return owner
 }
 
-// mobTargets appends to targets the mobs the body may meet or splash, sorted
-// by entity ID so the nearest-hit tie-break is stable, with tw.bodies.mobs
-// holding them. ownerAt is the thrower's first entry in the result, -1 when
-// it has none. The thrower and a bullet's target are always among them. Mobs
-// refile under mobsMu, which is held, so the chunk index is current.
+// Refile a pushed target under mobsMu before querying the chunk index again.
 func (in *thrownTickInputs) mobTargets(targets []entity.ArrowTarget, s *Server, it *thrownEntity, tw *thrownWorld, box *[6]float64) (_ []entity.ArrowTarget, ownerAt int) {
 	if len(tw.dim.mobs.herd) == 0 {
 		return targets, -1
 	}
 	t := it.throwable
-	// A mob is filed by its centre and found within smallChunkArea's padding
-	// of the box, however wide its own box is.
-	// vanilla: EntitySectionStorage.forEachAccessibleNonEmptySection
 	area, indexed := smallChunkArea(box)
-	// Vertically the query runs over 16-block sections, padded 4 below and
-	// 0 above.
 	minSection, maxSection := math.Floor((box[1]-4)/16), math.Floor(box[4]/16)
 	in.mobsNear = in.mobsNear[:0]
 	tw.dim.mobs.mobsInArea(area, indexed, func(m *entity.Mob) bool {
 		if section := math.Floor(math.Floor(m.Y) / 16); section < minSection || section > maxSection {
 			return true
 		}
-		// vanilla: EntitySection.getEntities tests the entity's own box
 		minX, minY, minZ, maxX, maxY, maxZ := m.BlastBox()
 		if maxX < box[0] || minX > box[3] || maxZ < box[2] || minZ > box[5] || maxY < box[1] || minY > box[4] {
 			return true
@@ -438,15 +399,11 @@ func (in *thrownTickInputs) mobTargets(targets []entity.ArrowTarget, s *Server, 
 		in.mobsNear = append(in.mobsNear, m)
 		return true
 	})
-	// The thrower, and the mob a bullet homes on, wherever they are.
 	for _, id := range [...]int32{t.OwnerID, t.BulletTargetID()} {
 		if ent := s.mobByEntityIDLocked(it.w, id); ent != nil && !slices.Contains(in.mobsNear, ent.mob) {
 			in.mobsNear = append(in.mobsNear, ent.mob)
 		}
 	}
-	// While the thrower is excluded, its vehicle group's mobs wherever they
-	// are: the moved box must clear every one of them.
-	// vanilla: Projectile.isOutsideOwnerCollisionRange
 	if root := in.boatRoots[t.OwnerID]; root != 0 && t.OwnerID != 0 && !t.LeftOwner() {
 		for id, r := range in.boatRoots {
 			if ent := s.mobByEntityIDLocked(it.w, id); r == root && ent != nil && !slices.Contains(in.mobsNear, ent.mob) {
@@ -454,7 +411,6 @@ func (in *thrownTickInputs) mobTargets(targets []entity.ArrowTarget, s *Server, 
 			}
 		}
 	}
-	// A dragon's parts reach beyond the chunks around its feet.
 	for _, m := range tw.dim.mobs.dragonBodies {
 		if !slices.Contains(in.mobsNear, m) {
 			in.mobsNear = append(in.mobsNear, m)
@@ -476,14 +432,9 @@ func (in *thrownTickInputs) mobTargets(targets []entity.ArrowTarget, s *Server, 
 	return targets, ownerAt
 }
 
-// watchThrown settles a stepped body's watchers and, while it flies, tells
-// them the first pass the tick after the throw and the motion and place on
-// its own flight's schedule.
 func (fx *thrownEffects) watchThrown(it *thrownEntity, watchers []thrownWatcher, near *nearbyPlayers) {
 	t := it.throwable
 	gate := t.TickCount%t.Kind.UpdateInterval() == 0
-	// The on-fire bit goes out the tick it turns, off the movement schedule.
-	// vanilla: ServerEntity.sendChanges, SynchedEntityData.packDirty
 	fire := t.FireFlag || it.look.visualFire
 	fireTurned := fire != it.toldFire
 	it.toldFire = fire
@@ -505,7 +456,6 @@ func (fx *thrownEffects) watchThrown(it *thrownEntity, watchers []thrownWatcher,
 	if len(fx.tellTo) > from {
 		tell := thrownTell{from: from, to: len(fx.tellTo)}
 		if it.firstPass {
-			// The tracked entity's first pass: no distance, metadata again.
 			tell.data[0], tell.data[1] = thrownZeroDeltaPayload(it), thrownMetadataPayload(it, false)
 		} else if fireTurned {
 			tell.data[1] = thrownFlagsPayload(it)
@@ -521,14 +471,8 @@ func (fx *thrownEffects) watchThrown(it *thrownEntity, watchers []thrownWatcher,
 	it.firstPass = false
 }
 
-// thrownHitTarget sorts a body a flight met into its hurt: a mob's runs here
-// under the mob lock, every other's after the locks. Player.hurtServer
-// refuses a 0-damage blow, so an egg or snowball only breaks on a player.
-// vanilla: onHitEntity
 func (s *Server) thrownHitTarget(fx *thrownEffects, in *thrownTickInputs, tw *thrownWorld, it *thrownEntity, ev entity.ThrownEvent) {
 	t := it.throwable
-	// The body turns, then refuses the hurt that follows.
-	// vanilla: Projectile.onHit, AbstractHurtingProjectile.hurtServer
 	if registry.EntityType(ev.Target.Type).InTag(registry.EntityTypeTagIDRedirectableProjectile) {
 		fx.redirects = append(fx.redirects, s.redirectByHitLocked(it.w, ev.Target.EntityID, &tw.bodies, t.OwnerID, it.ownerUUID))
 		return
@@ -538,7 +482,6 @@ func (s *Server) thrownHitTarget(fx *thrownEffects, in *thrownTickInputs, tw *th
 	}
 	var spitOwner entity.HurtSource
 	if t.Kind == entity.ThrownLlamaSpit {
-		// vanilla: LlamaSpit.onHitEntity hurts only for a living owner
 		spitOwner = s.spitOwner(in, tw.dim, it.ownerUUID)
 		t.OwnerID = spitOwner.ID
 		if t.OwnerID == 0 {
@@ -577,25 +520,16 @@ func (s *Server) thrownHitTarget(fx *thrownEffects, in *thrownTickInputs, tw *th
 			id: t.ID, uuid: it.uuid, custom: it.custom, kind: t.Kind, x: ev.X, y: ev.Y, z: ev.Z, damage: ev.Damage, vx: t.VX, vz: t.VZ,
 		})
 	case target.Type == protocol.EntityTypeShulkerBullet:
-		// Any hurt destroys a bullet, a snowball's none included.
-		// vanilla: ShulkerBullet.hurtServer
 		if b := s.bulletByIDLocked(it.w, target.EntityID); b != nil && b != it {
-			b.throwable.Dead = true
-			fx.fireballs.strikes = append(fx.fireballs.strikes, bulletStrike{w: it.w, id: b.throwable.ID,
-				x: b.throwable.X, y: b.throwable.Y, z: b.throwable.Z})
+			fx.fireballs.strikes = append(fx.fireballs.strikes, b.strikeBullet())
 		}
 	case target.Type == protocol.EntityTypeEndCrystal:
-		// vanilla: EndCrystal.hurtServer
 		fx.crystalHits = append(fx.crystalHits, crystalProjectileHit{w: it.w, crystalID: target.EntityID,
 			ownerID: t.OwnerID, ownerUUID: it.ownerUUID})
 	case target.Type == protocol.EntityTypeCushion:
-		// vanilla: Cushion.hurtServer
 		fx.cushionHits = append(fx.cushionHits, cushionProjectileHit{w: it.w, id: target.EntityID,
 			shooter: clients[t.OwnerID], mob: ownerMob})
 	case target.Type == protocol.EntityTypeArmorStand:
-		// Only an always_kills_armor_stands hurt breaks the stand; every
-		// other body just ends its flight on it.
-		// vanilla: ArmorStand.hurtServer, DamageSources.fireball, WitherSkull.onHitEntity
 		var damageType registry.DamageType
 		switch {
 		case t.Kind.IsFireball(): // the dragon's returned above
@@ -610,42 +544,33 @@ func (s *Server) thrownHitTarget(fx *thrownEffects, in *thrownTickInputs, tw *th
 		hit := thrownStandHit{w: it.w, standID: target.EntityID, damageType: damageType,
 			dropless: creativeClient(owner), mob: ownerMob,
 			noBuild: owner != nil && !rules.ModeMayBuild(owner.player.GameMode())}
-		// Only a living owner makes the hurt wither_skull.
 		if damageType == rules.DamageTypeWitherSkull {
 			hit.heal = skullHealOf(tw, it)
 		}
 		fx.standHits = append(fx.standHits, hit)
 	case in.paintings.byIDWorld[it.w][target.EntityID]:
-		// vanilla: BlockAttachedEntity.hurtServer, Painting.dropItem
 		fx.paintingHits = append(fx.paintingHits, paintingHit{w: it.w, paintingID: target.EntityID,
 			dropless: creativeClient(clients[t.OwnerID]), mob: ownerMob})
 	case tw.frames[target.EntityID].id != 0:
-		// A fixed frame refuses all but a creative thrower; the body breaks
-		// on it either way. vanilla: ItemFrame.canHurtWhenFixed
 		dropless := creativeClient(clients[t.OwnerID])
 		if tw.frames[target.EntityID].fixed && !dropless {
 			break
 		}
 		fx.frameHits = append(fx.frameHits, arrowFrameHit{w: it.w, frameID: target.EntityID, dropless: dropless, mob: ownerMob})
 	case in.mannequins.byID[target.EntityID] != nil:
-		// A potion or a bottle only breaks on it.
 		if t.Kind.IsPotion() || t.Kind == entity.ThrownExperienceBottle {
 			break
 		}
 		fx.mannequinHits = append(fx.mannequinHits, thrownMannequinHitOf(tw, it, in.mannequins.byID[target.EntityID], ev, ownerMob))
 	case tw.knots[target.EntityID]:
-		// vanilla: BlockAttachedEntity.hurtServer
 		fx.knotHits = append(fx.knotHits, arrowKnotHit{w: it.w, knotID: target.EntityID, mob: ownerMob,
 			creative: creativeClient(clients[t.OwnerID])})
 	case in.boatsByID[target.EntityID]:
-		// A broken hull's removal and drop are the boat tick's next pass.
-		// vanilla: VehicleEntity.hurtServer
 		fx.boatHits = append(fx.boatHits, boatProjectileBlow{w: it.w, boatID: target.EntityID, damage: ev.Damage,
 			dropless: creativeClient(clients[t.OwnerID])})
 	}
 }
 
-// thrownHurtMob runs a thrown blow's hurt on a mob under the mob lock.
 func (s *Server) thrownHurtMob(fx *thrownEffects, tw *thrownWorld, it *thrownEntity, m *entity.Mob, ev entity.ThrownEvent, shooter entity.HurtSource) {
 	if m.Type == entity.TypeEnderDragon {
 		m.AimDragonPart(int(ev.Target.EntityID - m.ID - 1))
@@ -667,7 +592,6 @@ func (s *Server) thrownHurtMob(fx *thrownEffects, tw *thrownWorld, it *thrownEnt
 		damageType = rules.DamageTypeMobProjectile
 		hurt = s.bulletHitMob(&fx.fireballs, tw.dim, it, m, shooter, from)
 	case t.Kind.IsWindCharge():
-		// vanilla: AbstractWindCharge.onHitEntity, before the hurt
 		fx.ownerHurts = markOwnerHurt(fx.ownerHurts, clients, t.OwnerID, m.ID)
 		damageType = rules.DamageTypeWindCharge
 		hurt = m.HurtByWindCharge(ev.Damage, t.VX, t.VZ, shooter, from)
@@ -677,14 +601,12 @@ func (s *Server) thrownHurtMob(fx *thrownEffects, tw *thrownWorld, it *thrownEnt
 	if !hurt.BodyHurt && !hurt.Accepted {
 		return
 	}
-	// vanilla: WitherSkull.onHitEntity heals the owner when the blow kills
 	if t.Kind == entity.ThrownWitherSkull && !m.Alive() {
 		fx.skullHeals = append(fx.skullHeals, skullHealOf(tw, it))
 	}
 	hit := thrownMobHitOf(tw.dim, it, m, damageType, hurt.Softened, ev.Damage > 0)
 	var pusher plugin.Entity = pluginEntity{host: s.pluginAdapter, id: it.uuid}
 	if t.Kind.IsWindCharge() {
-		// the charge bursts in this same tick, so it is gone when the event fires
 		pusher = pluginRemoved{host: s.pluginAdapter, id: it.uuid, typ: registry.EntityType(t.Kind.EntityType()),
 			at: plugin.Location{World: pluginWorld{srv: s, dim: tw.dim, host: s.pluginAdapter}, Pos: plugin.Vec3{X: t.X, Y: t.Y, Z: t.Z}}}
 	}
@@ -692,14 +614,10 @@ func (s *Server) thrownHurtMob(fx *thrownEffects, tw *thrownWorld, it *thrownEnt
 	fx.mobHits = append(fx.mobHits, hit)
 }
 
-// thrownMobHitOf is what a landed blow of the body on the mob tells. The
-// health rides the telling, so the mobs' metadata pass does not repeat it.
 func thrownMobHitOf(dim *dimension, it *thrownEntity, m *entity.Mob, damageType registry.DamageType, softened, damaged bool) thrownMobHit {
 	return bodyMobHitOf(dim, it.w, it.throwable.OwnerID, it.throwable.ID, m, damageType, softened, damaged)
 }
 
-// bodyMobHitOf is thrownMobHitOf for any body (a thrown one or a cloud)
-// with its owner's and its own entity ID.
 func bodyMobHitOf(dim *dimension, w *world.World, ownerID, bodyID int32, m *entity.Mob, damageType registry.DamageType, softened, damaged bool) thrownMobHit {
 	causeID := causeEntityID(&damageCause{entityID: ownerID})
 	if ownerID == 0 {
@@ -722,17 +640,13 @@ func bodyMobHitOf(dim *dimension, w *world.World, ownerID, bodyID int32, m *enti
 	return hit
 }
 
-// endThrown collects the end of a body the step finished, by kind; events
-// is the step's.
 func (s *Server) endThrown(fx *thrownEffects, in *thrownTickInputs, tw *thrownWorld, it *thrownEntity,
 	events []entity.ThrownEvent, fromX, fromY, fromZ float64) {
 	t := it.throwable
 	switch t.Kind {
 	case entity.ThrownEnderPearl:
-		// No break event: vanilla's pearl puffs client-side.
 		land := pearlLanding{w: it.w, id: t.ID, it: it, x: fromX, y: fromY, z: fromZ,
 			owner: in.clientByUUID(it.ownerUUID), endermite: t.Rand.Float32() < enderPearlEndermiteChance}
-		// Only its watchers: one out of range was already told the removal.
 		for _, watch := range tw.watchers {
 			if _, told := it.tracked.get(watch.c); told {
 				land.seenBy = append(land.seenBy, watch.c)
@@ -775,7 +689,6 @@ func (s *Server) endThrown(fx *thrownEffects, in *thrownTickInputs, tw *thrownWo
 		}
 		fx.fireballs.landings = append(fx.fireballs.landings, land)
 	case entity.ThrownWindCharge, entity.ThrownBreezeWindCharge:
-		// vanilla: AbstractWindCharge.onHitBlock
 		burst := windBurst{w: it.w, id: t.ID, uuid: it.uuid, custom: it.custom, ownerID: t.OwnerID, ownerUUID: it.ownerUUID, rng: t.Rand, x: t.X, y: t.Y, z: t.Z}
 		burst.radius = windChargeRadius
 		if t.Kind == entity.ThrownBreezeWindCharge {
@@ -797,8 +710,6 @@ func (s *Server) endThrown(fx *thrownEffects, in *thrownTickInputs, tw *thrownWo
 	}
 }
 
-// thrownBreakOf is any other body's break; a potion's spray is read here,
-// with the bodies it reaches at hand.
 func (s *Server) thrownBreakOf(in *thrownTickInputs, tw *thrownWorld, it *thrownEntity, events []entity.ThrownEvent) thrownBreak {
 	t := it.throwable
 	br := thrownBreak{w: it.w, id: t.ID, uuid: it.uuid, kind: t.Kind, x: t.X, y: t.Y, z: t.Z, variant: it.variant, yaw: t.Yaw, silent: t.Silent, owner: it.ownerUUID}
@@ -815,7 +726,6 @@ func (s *Server) thrownBreakOf(in *thrownTickInputs, tw *thrownWorld, it *thrown
 		br.potion = s.potionBreakOf(it, tw.dim, tw.bodies.mobs, tw.bodies.clients, in.targets, in.mannequins.byID)
 		shl := br.potion
 		shl.cloudX, shl.cloudY, shl.cloudZ = br.x, br.y, br.z
-		// vanilla: ThrownLingeringPotion.onHitAsPotion
 		if br.kind == entity.ThrownLingeringPotion && struck.EntityID != 0 {
 			shl.cloudX, shl.cloudY, shl.cloudZ = (struck.MinX+struck.MaxX)/2, struck.MinY, (struck.MinZ+struck.MaxZ)/2
 			if m := tw.bodies.mobs[struck.EntityID]; m != nil {
@@ -826,8 +736,6 @@ func (s *Server) thrownBreakOf(in *thrownTickInputs, tw *thrownWorld, it *thrown
 			}
 		}
 	}
-	// Orbs leave along the face's normal, or against the flight off a body.
-	// vanilla: ThrownExperienceBottle.onHit
 	if br.kind == entity.ThrownExperienceBottle {
 		br.xp = 3 + t.Rand.Intn(5) + t.Rand.Intn(5)
 		br.dirX, br.dirY, br.dirZ = -t.VX, -t.VY, -t.VZ

@@ -19,7 +19,6 @@ type pluginBanList struct {
 	ip  bool
 }
 
-// Ban only records the ban; the caller kicks with its own message.
 func (b pluginBanList) Ban(target, reason string, expires time.Time, source string) {
 	if b.ip {
 		b.srv.ipBanPut(ipBanEntry{IP: target, Reason: reason, Source: source, Created: listTime(), Expires: banExpiryString(expires)})
@@ -27,7 +26,6 @@ func (b pluginBanList) Ban(target, reason string, expires time.Time, source stri
 	}
 	id, err := uuid.Parse(target)
 	if err != nil {
-		// A name that may never have joined: the entry gets its UUID at login.
 		b.srv.banPut(banEntry{Name: target, Reason: reason, Source: source, Created: listTime(), Expires: banExpiryString(expires)})
 		return
 	}

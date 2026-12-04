@@ -354,8 +354,6 @@ func TestStoredStacksQualifyIDAndDefaultCount(t *testing.T) {
 	}
 }
 
-// TestALockSurvivesTheStackCodec saves a stack carrying the lock component
-// and reads it back.
 func TestALockSurvivesTheStackCodec(t *testing.T) {
 	id, _ := ItemID("minecraft:chest")
 	lock := nbt.Compound{"items": nbt.List{Elem: nbt.TypeString, Items: []nbt.Tag{nbt.String("minecraft:tripwire_hook"), nbt.String("minecraft:chest")}}}
@@ -368,6 +366,17 @@ func TestALockSurvivesTheStackCodec(t *testing.T) {
 	got, ok = StoredStack(StackTag(protocol.ItemStack{ItemID: id, Count: 1, Lock: single}))
 	if want := (nbt.Compound{"items": nbt.String("minecraft:diamond")}); !ok || !nbt.Equal(got.Lock, want) {
 		t.Errorf("stored singleton lock = %v (ok %v), want %v", got.Lock, ok, want)
+	}
+	for _, missing := range []nbt.CompoundTag{(*nbt.OrderedCompound)(nil), nbt.Compound(nil)} {
+		tag := StackTag(protocol.ItemStack{ItemID: id, Count: 1, Lock: missing})
+		if _, ok := tag.Entries()["components"]; ok {
+			t.Errorf("stack with nil %T lock = %v, want no components", missing, tag)
+		}
+	}
+	empty := &nbt.OrderedCompound{}
+	got, ok = StoredStack(StackTag(protocol.ItemStack{ItemID: id, Count: 1, Lock: empty}))
+	if !ok || !nbt.Equal(got.Lock, empty) {
+		t.Errorf("stored empty lock = %v (ok %v), want an empty compound", got.Lock, ok)
 	}
 }
 

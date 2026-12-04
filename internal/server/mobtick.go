@@ -16,26 +16,16 @@ import (
 	"github.com/google/uuid"
 )
 
-// tickMobs runs one tick of every dimension's mobs in lock phases: players,
-// leash holders, identities, leavers and hulls read with nothing held; each
-// herd stepped under the mob lock alone, collecting effects; then the
-// effects applied.
+// Read inputs before mobsMu, gather effects under it, and apply them after release.
 func (s *Server) tickMobs() {
-	// A frozen game step shares the tracking cadence with the loop ticks
-	// around it. Track before physics so its new pose first reaches the
-	// next scheduled gate, as on vanilla's chunk pass.
-	// vanilla: ServerLevel.tick, ChunkMap.tick
+	// Track before physics on a frozen step so the new pose reaches the next scheduled gate.
 	trackedBeforeStep := s.tickRate.Frozen()
 	if trackedBeforeStep {
 		s.tickMobTracking(s.trackingWatchers())
 	}
-	// Loot pickup goes before the advance, so the sweep's equipment diff tells
-	// watchers what was picked up.
 	s.tickRaiderBanners()
 	s.tickMobLoot()
 	in := s.resetMobTickInputs()
-	// The raid tick ages the village scans; it takes a lock that comes before
-	// the mob lock.
 	villageTick := s.raidTick()
 	for _, dim := range s.allDims() {
 		if dim.villageView == nil {
@@ -43,16 +33,13 @@ func (s *Server) tickMobs() {
 		}
 		dim.villageView.tick = villageTick
 	}
-	// Ahead of the inputs, so a knot a saved lead stands up is a holder
-	// this tick.
 	s.restoreMobLeashes()
 	known := s.readMobTickInputs(in)
 	fx := newMobEffects(s)
 	fx.sends, s.mobTickSends = s.mobTickSends[:0], nil
 	fx.departures = s.sweepDepartingEntities()
 	s.stepOffDepartingVehicles(fx.departures)
-	// Boat hulls are read before the mob lock, which a mob's move may not hold
-	// while taking the boat lock.
+	// Read hulls before taking mobsMu. A mob move cannot nest boatsMu under it.
 	s.readMobReach()
 	hulls := s.nearHullsByWorld()
 	s.readMobVehicleCrowds(in)
@@ -90,70 +77,53 @@ func (s *Server) tickMobs() {
 	s.recycleMobTickSends(fx.sends)
 }
 
-// recycleMobTickSends retains backing storage after mailboxes took sends by value.
 func (s *Server) recycleMobTickSends(sends []mobSend) {
 	clear(sends)
 	s.mobTickSends = sends[:0]
 }
 
-// mobTickInputs is what the mob tick reads before the mob lock.
 type mobTickInputs struct {
-	// players is each world's player snapshots; inWorld their clients, index
-	// for index.
 	players map[*world.World][]entity.Player
 	inWorld map[*world.World][]*client
-	// byEntityID is the snapshots by entity ID, which is how a death finds its
-	// killer.
+
 	byEntityID map[int32]*entity.Player
-	// clientByEntityID is their connections, for crediting a kill.
+
 	clientByEntityID map[int32]*client
-	// hurtEntities indexes players and remembered mob corpses by UUID.
+
 	hurtEntities map[uuid.UUID]hurtEntityState
-	// hurtOwners holds remembered identities for the indexed stand and mannequin lookups.
+
 	hurtOwners map[uuid.UUID]int32
-	// holders is every leash holder, handed to every world's herd.
+
 	holders map[*world.World][]entity.LeashHolder
-	// loadedBefore is each world's chunks loaded before the sweep: a chunk
-	// counts as gone only if it was gone before the sweep and still is, so one
-	// that unloads in between is left for the next tick rather than written
-	// without the entities the sweep found in it.
+
 	loadedBefore map[*world.World]map[world.ChunkPos]struct{}
-	// prepared is the worlds whose loadedBefore and UUID set were read.
+
 	prepared map[*world.World]bool
-	// teams maps a member's name (a player's name, a mob's UUID) to its team.
+
 	teams       map[string]string
 	playerTeams map[uuid.UUID]string
-	// teamRules maps a team's name to its collision rule.
+
 	teamRules map[string]entity.CollisionRule
-	// sulfurPower is neighbor power at unprimed explosive cubes, resolved
-	// before the mob lock because the physics lock comes first.
+	// Read neighbor power before mobsMu because the physics lock comes first.
 	sulfurPower map[sulfurPowerCell]bool
-	// treasures is the dolphins asking for a treasure structure, resolved
-	// before the mob lock.
+
 	treasures []dolphinTreasureInput
-	// parrotOwners is the players owning a tamed parrot; only theirs get the
-	// water and snow facts a landing needs. Nil when there is none.
+
 	parrotOwners map[uuid.UUID]bool
-	// holderSpans is every leash holder with its world, before the per-world
-	// copies in holders.
+
 	holderSpans []holderSpan
-	// heldIDs is addVehicleHolders' herd walk for addMobHolders; nil when
-	// it made none.
+
 	heldIDs    map[int32]bool
 	heldWalked bool
-	// stands is each world's visible armor stands, a goat's ram targets.
+
 	stands map[*world.World][]entity.StandTarget
 }
 
-// holderSpan is a leash holder with its world.
 type holderSpan struct {
 	holder entity.LeashHolder
 	w      *world.World
 }
 
-// resetMobTickInputs empties the server's inputs for a new tick, keeping the
-// maps and slices. Tick goroutine only. Nothing may hold a pointer into them
-// past fx.apply: the snapshots and the maps are overwritten by the next tick.
 func (s *Server) resetMobTickInputs() *mobTickInputs {
 	in := &s.mobInputs
 	if in.players == nil {
@@ -167,8 +137,6 @@ func (s *Server) resetMobTickInputs() *mobTickInputs {
 		in.holders = make(map[*world.World][]entity.LeashHolder, len(s.allDims()))
 		in.sulfurPower = make(map[sulfurPowerCell]bool)
 	}
-	// Slices are truncated, not their map entries dropped, so each world's
-	// capacity survives; contents are cleared so no snapshot keeps a stack alive.
 	for w, ps := range in.players {
 		clear(ps)
 		in.players[w] = ps[:0]
@@ -195,12 +163,7 @@ func (s *Server) resetMobTickInputs() *mobTickInputs {
 	return in
 }
 
-// readMobTickInputs reads players, leash holders and loaded chunks into in
-// before the sweep and the mob lock, returning every live entity's UUID
-// (read between the holders and the chunks).
 func (s *Server) readMobTickInputs(in *mobTickInputs) (known map[uuid.UUID]bool) {
-	// Read before the mob lock: positions and held stacks are under the player
-	// locks.
 	s.mu.RLock()
 	clients := s.clientsLocked()
 	s.mu.RUnlock()
@@ -209,9 +172,6 @@ func (s *Server) readMobTickInputs(in *mobTickInputs) (known map[uuid.UUID]bool)
 	players := in.players
 	in.teams = s.scoreboard.MemberTeams()
 	in.teamRules = s.teamCollisionRules()
-	// A mob whose holder went to another dimension keeps its lead (only death
-	// or removal drops it), so every herd gets every holder, SameLevel marking
-	// those that may pull.
 	byEntityID, clientByEntityID, inWorld := in.byEntityID, in.clientByEntityID, in.inWorld
 	for _, c := range clients {
 		w := c.theWorld()
@@ -231,26 +191,24 @@ func (s *Server) readMobTickInputs(in *mobTickInputs) (known map[uuid.UUID]bool)
 			HeldItem:      state.Equipment[0],
 			OffHandItem:   state.Equipment[1],
 			EntityID:      c.player.EntityID,
-			// Huntable: alive and in a mode a monster may hunt.
 			Huntable: !vitals.Dead &&
 				mode != protocol.GameModeCreative &&
 				mode != protocol.GameModeSpectator,
-			// Pushable: alive and in a mode that can be pushed.
 			Pushable: !vitals.Dead &&
 				mode != protocol.GameModeSpectator,
 			Passenger: c.isPassenger(),
-			// Spectator keeps despawn distance from measuring against a spectator.
+
 			Spectator: mode == protocol.GameModeSpectator,
 			Creative:  mode == protocol.GameModeCreative,
 			Dead:      vitals.Dead,
-			// The facts the targeting conditions cut the hunt's reach by.
+
 			Sneaking:   state.Appearance.Sneaking,
 			Sprinting:  state.Appearance.Sprinting,
 			Swimming:   state.Appearance.Swimming,
 			Sleeping:   state.Sleep.Lying,
 			SleepTimer: state.Sleep.Ticks,
 			Invisible:  state.Invisible,
-			// The facts a witch picks its potion by.
+
 			Health:   vitals.Health,
 			Slowed:   state.Slowed,
 			Poisoned: state.Poisoned,
@@ -264,22 +222,17 @@ func (s *Server) readMobTickInputs(in *mobTickInputs) (known map[uuid.UUID]bool)
 			c.mobRiderSnapshot(&snapshot)
 		}
 		c.shoulderSnapshot(&snapshot, pos, in.parrotOwners[c.player.UUID])
-		// Forget a blow older than lastHurtByMemory ticks. vanilla: LivingEntity.tick
 		if vitals.LastHurtBy != 0 && vitals.AgeTicks-vitals.LastHurtByAge <= lastHurtByMemory {
 			snapshot.HurtBy, snapshot.HurtByStamp = vitals.LastHurtBy, vitals.LastHurtByAge
 		}
 		snapshot.HurtNoWolfRetaliation = vitals.LastHurtNoWolfRetaliation
 		snapshot.HurtMob, snapshot.HurtMobStamp = vitals.LastHurtMob, vitals.LastHurtMobAge
 		if cap(players[w]) < len(clients) {
-			// Each client contributes once; keeping capacity for all of them
-			// makes the snapshot pointers stable for the rest of the tick.
 			players[w] = slices.Grow(players[w], len(clients))
 			inWorld[w] = slices.Grow(inWorld[w], len(clients))
 		}
 		players[w] = append(players[w], snapshot)
-		// A dead or spectating player cannot hold a leash, which drops its mobs.
-		// vanilla: Entity.canInteractWithLevel
-		holder := c.leashHolderAt(pos, dims, !snapshot.Dead && !snapshot.Spectator)
+		holder := c.leashHolderAt(pos, dims, movement, !snapshot.Dead && !snapshot.Spectator)
 		in.holderSpans = append(in.holderSpans, holderSpan{w: w, holder: holder})
 		in.playerTeams[c.player.UUID] = snapshot.Team
 		byEntityID[c.player.EntityID] = &players[w][len(players[w])-1]
@@ -287,8 +240,6 @@ func (s *Server) readMobTickInputs(in *mobTickInputs) (known map[uuid.UUID]bool)
 		in.hurtEntities[c.player.UUID] = hurtEntityState{c.player.EntityID, snapshot.Dead}
 		inWorld[w] = append(inWorld[w], c)
 	}
-	// Knots are read before the mob lock; each is alive while the knot list
-	// holds it.
 	s.lockTick(&s.knotsMu)
 	for _, k := range s.knots {
 		in.holderSpans = append(in.holderSpans, holderSpan{holder: knotHolderSnapshot(k), w: k.w})
@@ -304,11 +255,6 @@ func (s *Server) readMobTickInputs(in *mobTickInputs) (known map[uuid.UUID]bool)
 		}
 	}
 
-	// The UUID set and the loaded sets are read only by a dimension that wakes
-	// or lets chunks leave, so only such a dimension pays for them. The kind
-	// locks that fill the set come before the mob lock, so the decision is
-	// made here; a dimension that turns out to need them anyway waits a tick
-	// (mobTickForce).
 	force := s.mobTickForce
 	s.mobTickForce = false
 	if in.prepared == nil {
@@ -355,7 +301,6 @@ func (s *Server) readMobTickInputs(in *mobTickInputs) (known map[uuid.UUID]bool)
 	return known
 }
 
-// mobRiderSnapshot reads the immediate mount and root vehicle without nesting entity locks.
 func (c *client) mobRiderSnapshot(p *entity.Player) {
 	s := c.srv
 	boat, cart := c.vehicle.Load(), c.minecart.Load()
@@ -406,13 +351,7 @@ func (c *client) mobRiderSnapshot(p *entity.Player) {
 	p.RideRoot.X, p.RideRoot.Y, p.RideRoot.Z, p.RideRoot.Top = x, y, z, y+height
 }
 
-// stepOffDepartingVehicles empties the mob seats of boats and carts leaving
-// with their chunk.
 func (s *Server) stepOffDepartingVehicles(departures []departure) {
-	// A vehicle leaving with its chunk drops its mob passengers before the
-	// herd pass reads them: the vehicle is already a save tag and the mob
-	// walks or saves where it sat. A player passenger keeps the chunk loaded,
-	// so only mobs ride out; a player pointer is still cleared, just in case.
 	vehicles := 0
 	for _, d := range departures {
 		if d.kind == departingBoat || d.kind == departingMinecart && len(d.minecart.mobs) > 0 {
@@ -450,40 +389,29 @@ func (s *Server) stepOffDepartingVehicles(departures []departure) {
 	}
 }
 
-// mobDimTick is one dimension's step of the mob tick, under the mob lock.
-// Effects and inputs are passed beside it, not held in it: escape analysis
-// does not tell fields apart, so the pointers stored here would drag the
-// tick's maps to the heap.
+// Keep input and effect pointers out of this struct so it can stay on the stack.
 type mobDimTick struct {
 	s   *Server
 	dim *dimension
 	h   *mobHerd
 	w   *world.World
-	// known is every live entity's UUID, so a wake refuses a duplicate: the
-	// four kinds' share is read before the mob lock, the mobs' filled in by the
-	// dimension passes.
+
 	known map[uuid.UUID]bool
-	// prepared is whether known and loadedBefore were read for this dimension,
-	// which they are only when a wake or a departure is expected.
+
 	prepared bool
-	// SulfurCube.tickFuse precedes Entity.handlePortal and its cooldown decrement.
+
 	sulfurPortalCooling map[*entity.Mob]bool
-	// hulls and foxItems are boat hulls and the foxes' item view, read under
-	// their own locks before the mob lock.
+
 	hulls    map[*world.World][]entity.AABB
 	foxItems map[*entity.Mob][]entity.FoxItem
-	// raidCenters snapshots active raids before the mob lock.
+
 	raidCenters []raid.Pos
-	// corpses are deaths after the body's own tickDeath (in its aiStep); they
-	// start counting next tick, so removal is a full twenty ticks after the
-	// death event. Others count from this tick via countCorpses' decrement.
+
 	corpses []dyingMob
-	// navChanges is the cells whose collision shape changed since the last
-	// tick, replanning the paths they lie near.
+
 	navChanges []entity.Waypoint
 }
 
-// step runs the dimension's phases in order.
 func (t *mobDimTick) step(fx *mobEffects, in *mobTickInputs, trackedBeforeStep bool) {
 	t.leaveUnloadedChunks(fx, in)
 	t.wakeLoadedChunks(fx, in)
@@ -498,7 +426,6 @@ func (t *mobDimTick) step(fx *mobEffects, in *mobTickInputs, trackedBeforeStep b
 	for _, ev := range events {
 		t.event(fx, in, ev)
 	}
-	// The buffer is kept for the next tick; cleared so it holds no mob alive.
 	clear(events)
 	t.h.events = events[:0]
 	t.noteMoves(fx)
@@ -506,8 +433,6 @@ func (t *mobDimTick) step(fx *mobEffects, in *mobTickInputs, trackedBeforeStep b
 	t.countCorpses(fx, dyingCount)
 }
 
-// deferDepartures leaves a dimension whose sets were not read alone, asking
-// the next tick to read them if something is in an unloaded chunk.
 func (t *mobDimTick) deferDepartures(fx *mobEffects) {
 	w := t.w
 	var last world.ChunkPos
@@ -531,18 +456,14 @@ func (t *mobDimTick) deferDepartures(fx *mobEffects) {
 	}
 }
 
-// leaveUnloadedChunks queues snapshots of mobs and other unloaded leavers.
 func (t *mobDimTick) leaveUnloadedChunks(fx *mobEffects, in *mobTickInputs) {
 	s, h, w := t.s, t.h, t.w
 	if !t.prepared {
 		t.deferDepartures(fx)
 		return
 	}
-	// Each chunk's answer is cached for the pass, so a chunk returning mid-pass
-	// cannot be gone for only some of its mobs.
 	unloadedSeen := make(map[world.ChunkPos]bool)
 	loadedBefore := in.loadedBefore[w]
-	// A herd is clustered, so the previous mob's chunk answers most asks.
 	var lastPos world.ChunkPos
 	var lastGone, haveLast bool
 	unloaded := func(pos world.ChunkPos) bool {
@@ -550,7 +471,6 @@ func (t *mobDimTick) leaveUnloadedChunks(fx *mobEffects, in *mobTickInputs) {
 			return lastGone
 		}
 		gone := false
-		// Loaded before the sweep means present for the entire pass.
 		if _, was := loadedBefore[pos]; !was {
 			var ok bool
 			if gone, ok = unloadedSeen[pos]; !ok {
@@ -562,9 +482,6 @@ func (t *mobDimTick) leaveUnloadedChunks(fx *mobEffects, in *mobTickInputs) {
 		return gone
 	}
 
-	// A mob whose chunk unloaded leaves with it; a rider leaves with its root
-	// vehicle's chunk, since vanilla never saves a passenger alone.
-	// vanilla: PersistentEntitySectionManager.getPassengersAndSelf
 	alive := h.herd[:0]
 	gone := make(map[world.ChunkPos][]*entity.Mob)
 	for _, m := range h.herd {
@@ -576,15 +493,12 @@ func (t *mobDimTick) leaveUnloadedChunks(fx *mobEffects, in *mobTickInputs) {
 		gone[pos] = append(gone[pos], m)
 	}
 	h.setHerd(alive)
-	// The four kinds' leavers join the same write, adding their chunks.
 	goneTags := make(map[world.ChunkPos][]nbt.Tag)
 	var steppedOff map[*mobEntity]uuid.UUID
 	for i, d := range fx.departures {
 		if d.w != w {
 			continue
 		}
-		// A leaver whose chunk the herd never woke, or that left after the
-		// snapshot, is not written; its tag waits out the tick.
 		if _, ok := h.woken[d.pos]; !ok || !unloaded(d.pos) {
 			continue
 		}
@@ -600,9 +514,6 @@ func (t *mobDimTick) leaveUnloadedChunks(fx *mobEffects, in *mobTickInputs) {
 			gone[d.pos] = nil
 		}
 	}
-	// A woken chunk left empty is written too, or the mobs that walked off it
-	// come back as duplicates. An unlisted one has nothing to write; forgetting
-	// it keeps the woken set to loaded chunks, and the next load wakes it from disk.
 	forgotten := 0
 	for pos := range h.woken {
 		if _, ok := gone[pos]; ok || !unloaded(pos) {
@@ -618,7 +529,6 @@ func (t *mobDimTick) leaveUnloadedChunks(fx *mobEffects, in *mobTickInputs) {
 		delete(h.carried, pos)
 		delete(h.listed, pos)
 	}
-	// A map keeps its buckets after deletes, and every tick ranges over woken.
 	if forgotten >= 256 && len(h.woken)*4 < forgotten {
 		woken := make(map[world.ChunkPos]struct{}, len(h.woken))
 		maps.Copy(woken, h.woken)
@@ -626,7 +536,6 @@ func (t *mobDimTick) leaveUnloadedChunks(fx *mobEffects, in *mobTickInputs) {
 		maps.Copy(listed, h.listed)
 		h.woken, h.listed = woken, listed
 	}
-	// An unwoken leaving chunk is read first so its saved mobs leave with it.
 	var live map[uuid.UUID]bool
 	for pos := range gone {
 		if _, ok := h.woken[pos]; ok {
@@ -643,21 +552,17 @@ func (t *mobDimTick) leaveUnloadedChunks(fx *mobEffects, in *mobTickInputs) {
 		h.boxMobs(pos, mobs, goneTags[pos], steppedOff)
 		delete(h.woken, pos)
 		delete(h.wokenForWrite, pos)
-		// The immutable pending snapshot is the source for the next load, even
-		// if disk I/O fails; the world retains it until a successful retry.
+		// Pending snapshots remain the source for reload until the write succeeds.
 		delete(h.carried, pos)
 		delete(h.listed, pos)
 		written[pos] = struct{}{}
-		// Drop records before a reload can wake the queued snapshot's UUIDs.
 		for _, m := range mobs {
 			h.forget(m)
 			fx.remove(w, m.ID)
 		}
 	}
 
-	// Leavers written this pass leave the refusal set: a chunk coming straight
-	// back, or a player rejoining within the tick, must wake them from the file
-	// just queued, or they are refused as duplicates and lost.
+	// Release the UUID reservation so a chunk that returns within this tick can wake its bodies.
 	for _, d := range fx.departures {
 		if _, ok := written[d.pos]; !ok || d.w != w || !d.boxed {
 			continue
@@ -668,13 +573,10 @@ func (t *mobDimTick) leaveUnloadedChunks(fx *mobEffects, in *mobTickInputs) {
 	}
 }
 
-// wakeLoadedChunks wakes entities of newly loaded chunks, registered after
-// the mob lock is released.
 func (t *mobDimTick) wakeLoadedChunks(fx *mobEffects, in *mobTickInputs) {
 	s, h, w := t.s, t.h, t.w
 	fx.loaded.teams = append(fx.loaded.teams, h.writeTeams...)
 	h.writeTeams = nil
-	// Nothing to wake while the loaded set and the write wakes are unchanged.
 	version := w.ChunkSetVersion()
 	if h.wakeSetOK && h.wakeSet == version && len(h.wokenForWrite) == 0 {
 		return
@@ -694,8 +596,6 @@ func (t *mobDimTick) wakeLoadedChunks(fx *mobEffects, in *mobTickInputs) {
 		s.mobTickForce = true
 		return
 	}
-	// Saved entities first; a chunk that never had a file generates a few
-	// animals.
 	for _, e := range h.book {
 		t.known[e.uuid] = true
 	}
@@ -716,16 +616,11 @@ func (t *mobDimTick) wakeLoadedChunks(fx *mobEffects, in *mobTickInputs) {
 	}
 }
 
-// crossPortals takes bodies whose portal crossing came due out of the herd,
-// with their mob riders, to arrive after the mob lock is released.
 func (t *mobDimTick) crossPortals(fx *mobEffects) {
 	h, w := t.h, t.w
-	// With no portal block loaded and every body's cooldown and count at
-	// rest, a step changes nothing.
 	if h.portalAtRest && !w.HasPortalBlocks() {
 		return
 	}
-	// The portal pass runs before the advance, as for items.
 	portalHerd := h.herd[:0]
 	var crossing map[*entity.Mob]bool
 	atRest := true
@@ -744,37 +639,22 @@ func (t *mobDimTick) crossPortals(fx *mobEffects) {
 			}
 			t.sulfurPortalCooling[m] = true
 		}
-		state := w.BlockAt(rules.BlockOf(m.X), rules.BlockOf(m.Y), rules.BlockOf(m.Z))
-		if m.Vehicle != nil && !m.Discarded() {
-			// A mob's rider is not a body that can use a portal; it crosses
-			// with its mount. vanilla: Entity.canUsePortal
-			ent.portal.StepRider(state, portalCooldownTicks)
-			if ent.portal.Cooldown > 0 || ent.portal.Inside > 0 {
-				atRest = false
-			}
-			portalHerd = append(portalHerd, m)
-			continue
+		var state uint16
+		if m.Vehicle == nil && !m.RidesVehicle && !m.Discarded() {
+			state = w.BlockAt(rules.BlockOf(m.X), rules.BlockOf(m.Y), rules.BlockOf(m.Z))
+			t.s.notePortalTouch(nil, ent.uuid, w, m.X, m.Y, m.Z, state)
 		}
-		if m.RidesVehicle || m.Discarded() {
-			// A boat's rider is no body to use a portal, its boat carrying
-			// it; nor is one already gone. Air (state 0) only runs the
-			// cooldown and decay. vanilla: Entity.canUsePortal
-			state = 0
-		}
-		t.s.notePortalTouch(nil, ent.uuid, w, m.X, m.Y, m.Z, state)
 		kind, due := ent.portal.Step(state, rules.PortalTransitionTime, portalCooldownTicks)
 		if ent.portal.Cooldown > 0 || ent.portal.Inside > 0 || state == rules.EndGatewayState {
 			atRest = false
 		}
 		if !due {
-			if !m.RidesVehicle && !m.Dead {
-				if state == rules.EndGatewayState {
-					srv := t.s
-					gatewayTouchAt(&fx.gateways, w, m.X, m.Y, m.Z, gatewayTouch{
-						mu: &srv.mobsMu, portal: &ent.portal, cooldown: portalCooldownTicks,
-						move: func(to player.Position) { srv.gatewayMoveMob(ent, to) },
-					})
-				}
+			if state == rules.EndGatewayState && !m.Dead {
+				srv := t.s
+				gatewayTouchAt(&fx.gateways, w, m.X, m.Y, m.Z, gatewayTouch{
+					mu: &srv.mobsMu, portal: &ent.portal, cooldown: portalCooldownTicks,
+					move: func(to player.Position) { srv.gatewayMoveMob(ent, to) },
+				})
 			}
 			portalHerd = append(portalHerd, m)
 			continue
@@ -789,10 +669,6 @@ func (t *mobDimTick) crossPortals(fx *mobEffects) {
 	h.portalAtRest = atRest && len(fx.travels) == 0
 }
 
-// takeRiders forgets m's mob riders, and theirs, marking each in crossing
-// for the caller to take out of the herd; the rides stay linked, so a
-// crossing with nowhere to arrive puts the stack back whole.
-// vanilla: Entity.teleportCrossDimension teleports each passenger
 func (h *mobHerd) takeRiders(m *entity.Mob, crossing *map[*entity.Mob]bool) []mobPortalTravel {
 	var riders []mobPortalTravel
 	for _, p := range m.Passengers {
@@ -810,8 +686,6 @@ func (h *mobHerd) takeRiders(m *entity.Mob, crossing *map[*entity.Mob]bool) []mo
 	return riders
 }
 
-// markDormant flags the mobs standing in chunks no player's simulation
-// distance, forced chunk or plugin ticket entity-ticks.
 func (t *mobDimTick) markDormant(in *mobTickInputs) {
 	var centres []world.ChunkPos
 	for _, c := range in.inWorld[t.w] {
@@ -830,8 +704,6 @@ type hurtEntityState struct {
 	dead bool
 }
 
-// resolveHurtEntity reads the attacker by its identity across dimensions.
-// The caller holds mobsMu.
 func (t *mobDimTick) resolveHurtEntity(in *mobTickInputs, id uuid.UUID) (int32, bool) {
 	if ent, _ := t.s.mobByUUIDLocked(id, t.dim); ent != nil {
 		return ent.mob.ID, !ent.mob.Alive()
@@ -842,17 +714,13 @@ func (t *mobDimTick) resolveHurtEntity(in *mobTickInputs, id uuid.UUID) (int32, 
 	return in.hurtOwners[id], false
 }
 
-// advance steps the herd one tick, reads door changes, ink and landings
-// off the bodies, and returns the tick's events.
 func (t *mobDimTick) advance(fx *mobEffects, in *mobTickInputs) (events []entity.MobEvent) {
 	s, h, w := t.s, t.h, t.w
-	// The tick returns deaths and laid eggs; movement is scheduleMovement's.
 	for _, m := range h.herd {
 		switch m.Type {
 		case entity.TypeSquid, entity.TypeGlowSquid:
 			m.ResolveSquidAttacker(func(id uuid.UUID) (int32, bool) { return t.resolveHurtEntity(in, id) })
 		case entity.TypeSulfurCube:
-			// vanilla: SulfurCube.primeWhenOnPoweredPosition
 			if m.SulfurCanExplode() {
 				m.SetSulfurPowered(in.sulfurPower[sulfurCell(w, m)])
 			}
@@ -912,7 +780,6 @@ func (t *mobDimTick) advance(fx *mobEffects, in *mobTickInputs) (events []entity
 			})
 			m.TeamCollision = in.teamRules[m.Team]
 		}
-		// vanilla: Vindicator.setCustomName
 		if m.Type == entity.TypeVindicator && !m.Johnny && nameIsJohnny(ent.name) {
 			m.MarkJohnny()
 		}
@@ -920,7 +787,7 @@ func (t *mobDimTick) advance(fx *mobEffects, in *mobTickInputs) (events []entity
 			m.CreakingOrphaned(creakingOrphaned(w, ent))
 		}
 	}
-	ew := t.dim.colliders[mobCollisions].reset(w, t.hulls[w], h.herd, true)
+	ew := t.dim.colliders[mobCollisions].reset(w, t.hulls[w], h.herd, true, nil)
 	h.herd.BlocksChanged(ew, t.navChanges, &h.paths)
 	var crowd *entity.PushCrowd
 	if len(t.dim.vehicles.Bodies) > 0 {
@@ -934,13 +801,7 @@ func (t *mobDimTick) advance(fx *mobEffects, in *mobTickInputs) (events []entity
 	if prevTargets != nil {
 		s.askTargetChanges(h, prevTargets)
 	}
-	// Read the body's pending effects once; application stays after the lock.
-	// Ink includes hurts not told elsewhere (blast, fall, fire), and landings
-	// feed the farmland trample (vanilla's fallOn).
 	for m, ent := range h.book {
-		// entity_damage for a mob hurt since the last tick, before any death
-		// event; a hurt landed outside the tick is told up to one tick late.
-		// vanilla: LivingEntity.actuallyHurt
 		if m.TakeDamagedEvent() {
 			fx.gameEvent(w, rules.GameEventEntityDamage, m.X, m.Y, m.Z, rules.GameEventContext{Mob: ent.uuid})
 		}
@@ -950,7 +811,6 @@ func (t *mobDimTick) advance(fx *mobEffects, in *mobTickInputs) (events []entity
 		for _, op := range m.TakeBedOps() {
 			fx.bedOps = append(fx.bedOps, mobBedOp{w: w, op: op})
 		}
-		// LodestoneTrackerOf only reads Raw components.
 		if len(m.MainHand.Raw) > 0 || len(m.OffHand.Raw) > 0 ||
 			len(m.Worn[0].Raw) > 0 || len(m.Worn[1].Raw) > 0 || len(m.Worn[2].Raw) > 0 || len(m.Worn[3].Raw) > 0 ||
 			len(m.Body.Raw) > 0 || len(m.Horse.Saddle.Raw) > 0 || len(m.Antenna.Raw) > 0 {
@@ -980,15 +840,12 @@ func (t *mobDimTick) advance(fx *mobEffects, in *mobTickInputs) (events []entity
 			}
 			m.LandedFall = 0
 		} else if m.OnGround && !m.SteppingCarefully() && world.IsTurtleEgg(w.BlockAt(rules.BlockOf(m.X), rules.BlockOf(m.Y-0.2), rules.BlockOf(m.Z))) {
-			// Standing on an egg rolls its stepOn every tick.
 			fx.tramples = append(fx.tramples, mobTrample{w: w, x: m.X, y: m.Y, z: m.Z, kind: m.Type})
 		}
 	}
 	return events
 }
 
-// scheduleMovement updates who sees each mob and queues its metadata,
-// attribute, equipment and movement packets.
 func (t *mobDimTick) scheduleMovement(fx *mobEffects, in *mobTickInputs, trackedBeforeStep bool) {
 	h, w := t.h, t.w
 	clients, players := in.inWorld[w], in.players[w]
@@ -998,8 +855,6 @@ func (t *mobDimTick) scheduleMovement(fx *mobEffects, in *mobTickInputs, tracked
 		return trackingWatcher{c: c, x: p.X, z: p.Z, chunkRadius: c.chunkRadius()}
 	}}
 	defer near.release()
-	// Visibility is settled against tracking range; the movement tick comes on
-	// the type's update interval or the tick after an impulse.
 	for _, m := range h.herd {
 		ent := h.record(m)
 		if ent == nil {
@@ -1016,13 +871,10 @@ func (t *mobDimTick) scheduleMovement(fx *mobEffects, in *mobTickInputs, tracked
 			motion.seated = ent.seated()
 			mt = ent.movementTick(motion.seated)
 		}
-		// Equipment is read once and shared by every viewer.
 		equippedOnce := false
-		// The metadata state is read once too, on the first viewer in range.
 		var now *mobMetadataState
 		nowOnce := false
 		deltas := mobMetadataDeltas{ent: ent}
-		// The attributes a command changed since the last tick.
 		var attrChanged []byte
 		if a := m.Attributes(); a != nil {
 			m.SyncSpeedModifiers(a)
@@ -1038,8 +890,6 @@ func (t *mobDimTick) scheduleMovement(fx *mobEffects, in *mobTickInputs, tracked
 			}
 			was, seen := mobSettle(&body, c, players[i].X, players[i].Z, c.chunkRadius(), &fx.sends)
 			if seen {
-				// Metadata changes (hunt flags, fire, health, effect particles) go out the
-				// tick they change.
 				if !nowOnce {
 					now = ent.metadataState()
 					nowOnce = true
@@ -1055,12 +905,8 @@ func (t *mobDimTick) scheduleMovement(fx *mobEffects, in *mobTickInputs, tracked
 				if attrChanged != nil {
 					fx.sends = append(fx.sends, mobSend{c: c, w: w, id: protocol.IDPlayUpdateAttributes, data: attrChanged})
 				}
-				// Send equipment slots that differ from what this client was told, wear
-				// included.
 				if !equippedOnce {
 					equippedOnce = true
-					// Only writers invalidate the shared snapshot; each watcher still
-					// compares against its own last send, including a fresh pairing.
 					if ent.equipGen == 0 || ent.equipRead != m.EquipmentRevision() {
 						ent.equipRead = m.EquipmentRevision()
 						if ent.equipGen == 0 || !mobEquipmentSame(&ent.equipSeen, m) {
@@ -1087,15 +933,10 @@ func (t *mobDimTick) scheduleMovement(fx *mobEffects, in *mobTickInputs, tracked
 	}
 }
 
-// countCorpses counts corpses down and removes expired ones, queueing the
-// splits and death effects they leave.
 func (t *mobDimTick) countCorpses(fx *mobEffects, dyingCount int) {
 	h, w := t.h, t.w
-	// An expired corpse is removed for its watchers with the death poof
-	// vanilla broadcasts as the animation ends.
 	stillDying := h.dying[:0]
 	for i, body := range h.dying {
-		// New corpses already spent their countdowns in Mob.tickInto.
 		if i < dyingCount {
 			body.ent.mob.TickTimers()
 		}
@@ -1106,22 +947,15 @@ func (t *mobDimTick) countCorpses(fx *mobEffects, dyingCount int) {
 			continue
 		}
 		body.ent.dying = false
-		// vanilla: LivingEntity.tickDeath
 		fx.entityEvent(w, body.id, protocol.EntityStatusDeathPoof)
 		fx.remove(w, body.id)
-		// A corpse keeps its scores and team until it is removed.
-		// vanilla: ServerLevel.EntityCallbacks.onDestroyed
 		fx.scoreDrops = append(fx.scoreDrops, goneMob{body.ent.uuid, plugin.RemoveDeath})
 		if body.ent.mob.CreakingTearingDown() {
-			// vanilla: Creaking.tearDown
 			fx.voiceID(w, body.ent.mob, registry.SoundEntityCreakingDeath, body.ent.mob.SoundVolume(), body.ent.mob.VoicePitch())
 		}
-		// vanilla: AbstractCubeMob.remove splits a dead cube
 		for _, split := range body.ent.mob.Splits() {
 			fx.splits = append(fx.splits, cubeSplit{w: w, from: body.ent, split: split})
 		}
-		// Read the dice, hull and place for death effects under the lock; they
-		// fire outside it. vanilla: LivingEntity.remove's triggerOnDeathMobEffects
 		m := body.ent.mob
 		minX, minY, minZ, maxX, maxY, maxZ := m.BlastBox()
 		fx.triggers = append(fx.triggers, mobEffectTrigger{
@@ -1135,9 +969,6 @@ func (t *mobDimTick) countCorpses(fx *mobEffects, dyingCount int) {
 	h.dying = append(stillDying, t.corpses...)
 }
 
-// addVehicleHolders offers the boats and minecarts some mob's lead is tied
-// to as leash holders. Read before the mob lock is taken for the tick; the
-// herds are walked only while a boat or cart exists.
 func (s *Server) addVehicleHolders(in *mobTickInputs) {
 	s.boatsMu.Lock()
 	nb := len(s.boats)
@@ -1171,8 +1002,6 @@ func (s *Server) addVehicleHolders(in *mobTickInputs) {
 	s.minecartsMu.Unlock()
 }
 
-// heldHolderIDs is the IDs of the bodies some mob's lead is tied to, nil if
-// none. Called under the mob lock.
 func (s *Server) heldHolderIDs() map[int32]bool {
 	var held map[int32]bool
 	for _, dim := range s.allDims() {
@@ -1188,12 +1017,7 @@ func (s *Server) heldHolderIDs() map[int32]bool {
 	return held
 }
 
-// addMobHolders offers every wandering trader and every mob that holds a
-// lead to every herd as a leash holder. Called under the mob lock.
 func (s *Server) addMobHolders(in *mobTickInputs) {
-	// held is the IDs of the bodies some mob's lead is tied to. The walk
-	// addVehicleHolders made is reused, but a player may tie a lead after it,
-	// so the loop below also collects the holders that walk missed.
 	held := in.heldIDs
 	fresh := !in.heldWalked
 	if fresh {
@@ -1202,15 +1026,13 @@ func (s *Server) addMobHolders(in *mobTickInputs) {
 	in.heldIDs, in.heldWalked = nil, false
 	var late map[int32]bool
 	offer := func(m *entity.Mob, src *dimension) {
-		trader := m.Type == entity.TypeWanderingTrader
-		h := entity.LeashHolder{
-			EntityID: m.ID, X: m.X, Y: m.Y, Z: m.Z,
-			Width: m.BbWidth(), Height: m.BbHeight(),
-			Present: m.Alive(),
+		var movement *player.Velocity
+		if m.Horse.RiderID != 0 {
+			if p := in.byEntityID[m.Horse.RiderID]; p != nil {
+				movement = &player.Velocity{X: p.KnownVX, Y: p.KnownVY, Z: p.KnownVZ}
+			}
 		}
-		if trader {
-			h.Trader, h.DespawnDelay = true, m.DespawnDelay
-		}
+		h := mobLeashHolder(m, movement)
 		for _, dst := range s.allDims() {
 			h.SameLevel = dst == src
 			in.holders[dst.w] = append(in.holders[dst.w], h)
@@ -1241,7 +1063,6 @@ func (s *Server) addMobHolders(in *mobTickInputs) {
 	}
 }
 
-// MobUUID resolves a mob identity under the herd lock.
 func (h *mobHerd) MobUUID(m *entity.Mob) uuid.UUID {
 	if ent := h.book[m]; ent != nil {
 		return ent.uuid
@@ -1249,9 +1070,6 @@ func (h *mobHerd) MobUUID(m *entity.Mob) uuid.UUID {
 	return uuid.Nil
 }
 
-// teamCollisionRules is each team's collision rule, nil while there are no
-// teams. The map is shared and read-only; it is converted again only when
-// the board hands out a new snapshot.
 func (s *Server) teamCollisionRules() map[string]entity.CollisionRule {
 	rules, version := s.scoreboard.TeamCollisions()
 	if rules == nil {
@@ -1269,7 +1087,6 @@ func (s *Server) teamCollisionRules() map[string]entity.CollisionRule {
 	return s.collisionCache.rules
 }
 
-// corpseMobs is the bodies of the dimension's dying mobs.
 func corpseMobs(dying []dyingMob) []*entity.Mob {
 	var out []*entity.Mob
 	for _, d := range dying {

@@ -732,6 +732,13 @@ func babyDropsLoot(t MobType) bool {
 // zombie horse, a plain AbstractHorse.
 func Enemy(t MobType) bool { return kindOf(t).enemy(t) }
 
+func FallKindOf(t MobType) rules.FallKind {
+	if MonsterClassKind(t) {
+		return rules.FallHostile
+	}
+	return rules.FallGeneric
+}
+
 // enemy is Enemy for t, whose kinds entry k is.
 func (k *kind) enemy(t MobType) bool {
 	return k.hostile && t != TypeZombieHorse && t != TypeZombieNautilus && t != TypeSulfurCube && t != TypeCamelHusk

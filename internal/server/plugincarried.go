@@ -73,7 +73,6 @@ func (b pluginSkull) Profile() (profile *plugin.Profile) {
 	return profile
 }
 
-// vanilla: SkullBlockEntity.loadAdditional, ResolvableProfile.CODEC
 func (b pluginSkull) SetProfile(profile *plugin.Profile) {
 	var tag nbt.CompoundTag
 	if profile != nil {

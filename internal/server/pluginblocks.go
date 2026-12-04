@@ -12,16 +12,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// pluginListening reports whether any plugin listens for hook id; every
-// event is built only behind it.
 func (c *client) pluginListening(id int) bool {
 	return c.srv.plugins != nil && c.srv.plugins.Has(id)
 }
 
-// pluginFire runs the event's listeners on the tick goroutine and returns
-// once they have finished, with no lock of c held. onTick says the caller
-// already is the tick goroutine. It reports false when the server is
-// stopping and the listeners did not run.
+// Call with the client locks released.
 func (c *client) pluginFire(e plugin.Event, onTick bool) bool {
 	if onTick {
 		c.srv.plugins.Fire(e)
@@ -39,10 +34,6 @@ func (c *client) pluginSelf() plugin.Player {
 	return pluginPlayer{host: c.srv.pluginAdapter, c: c}
 }
 
-// pluginBlockDamage fires BlockDamageEvent for a dig's START; cancelled
-// means the dig is refused (the caller resends the block). instant says
-// whether the block breaks at once.
-// vanilla: ServerPlayerGameMode.handleBlockBreakAction START_DESTROY_BLOCK
 func (c *client) pluginBlockDamage(x, y, z int32, instant bool) (cancelled, breakNow bool) {
 	if !c.pluginListening(pluginruntime.BlockDamage) {
 		return false, instant
@@ -55,28 +46,19 @@ func (c *client) pluginBlockDamage(x, y, z int32, instant bool) (cancelled, brea
 	return e.Cancelled(), e.InstaBreak
 }
 
-// pluginBlockDamageAbort fires BlockDamageAbortEvent for a dig's abort.
-// vanilla: ServerPlayerGameMode.handleBlockBreakAction ABORT_DESTROY_BLOCK
 func (c *client) pluginBlockDamageAbort(x, y, z int32) {
 	if c.pluginListening(pluginruntime.BlockDamageAbort) {
 		c.pluginFire(&plugin.BlockDamageAbortEvent{Player: c.pluginSelf(), Block: c.pluginBlockAt(x, y, z)}, false)
 	}
 }
 
-// brokenLoot is what BlockBreakEvent's and BlockDropItemEvent's listeners
-// decided about a break's drops; nil means vanilla's.
 type brokenLoot struct {
 	items      bool
 	experience int
-	// event runs BlockDropItemEvent over the stacks about to spawn, nil
-	// without a listener.
+
 	event func([]protocol.ItemStack) []protocol.ItemStack
 }
 
-// pluginBlockBreak fires BlockBreakEvent after the break's checks and
-// before it changes anything. A cancel leaves the block; the caller
-// resends it. Otherwise loot, when not nil, carries the listeners' choice.
-// vanilla: ServerPlayerGameMode.destroyBlock
 func (c *client) pluginBlockBreak(w *world.World, x, y, z int32, state uint16, held protocol.ItemStack, onTick bool) (cancelled bool, loot *brokenLoot) {
 	breaks, drops := c.pluginListening(pluginruntime.BlockBreak), c.pluginListening(pluginruntime.BlockDropItem)
 	if (!breaks && !drops) || state == airBlockState {
@@ -100,7 +82,6 @@ func (c *client) pluginBlockBreak(w *world.World, x, y, z int32, state uint16, h
 			return true, nil
 		}
 		loot.items = e.DropItems && harvests
-		// A break that does not harvest drops no experience either.
 		if harvests {
 			loot.experience = max(e.Experience, 0)
 		} else {
@@ -128,9 +109,6 @@ func (c *client) pluginBlockBreak(w *world.World, x, y, z int32, state uint16, h
 	return false, loot
 }
 
-// pluginBlockPlace fires BlockPlaceEvent for a placement about to be
-// written; cancelled means nothing is placed or spent.
-// vanilla: BlockItem.place
 func (c *client) pluginBlockPlace(hand int32, x, y, z int32, placed uint16, against [3]int32, stack protocol.ItemStack, upper uint16) (cancelled bool) {
 	if !c.pluginListening(pluginruntime.BlockPlace) {
 		return false
@@ -143,8 +121,6 @@ func (c *client) pluginBlockPlace(hand int32, x, y, z int32, placed uint16, agai
 	return c.pluginFire(e, false) && e.Cancelled()
 }
 
-// placedPositions lists every cell a placement of state sets: the block and
-// its door or double-plant upper half or bed head.
 func placedPositions(state uint16, upper uint16, x, y, z int32) []plugin.BlockPos {
 	out := []plugin.BlockPos{{X: int(x), Y: int(y), Z: int(z)}}
 	block := registry.BlockOf(state)
@@ -159,9 +135,6 @@ func placedPositions(state uint16, upper uint16, x, y, z int32) []plugin.BlockPo
 	return out
 }
 
-// pluginSignChange fires SignChangeEvent with the lines the player typed and
-// returns the lines to write.
-// vanilla: ServerGamePacketListenerImpl.updateSignText
 func (c *client) pluginSignChange(x, y, z int32, front bool, lines [4]string) ([4]string, bool) {
 	e := &plugin.SignChangeEvent{Player: c.pluginSelf(), Block: c.pluginBlockAt(x, y, z), Front: front}
 	for i, line := range lines {
@@ -176,22 +149,14 @@ func (c *client) pluginSignChange(x, y, z int32, front bool, lines [4]string) ([
 	return lines, e.Cancelled()
 }
 
-// pluginOn reports whether any plugin listens for hook id, for code that
-// runs on the tick goroutine.
 func (s *Server) pluginOn(id int) bool { return s.plugins != nil && s.plugins.Has(id) }
 
-// pluginBlock is the plugin handle of a cell of w.
 func (s *Server) pluginBlock(w *world.World, x, y, z int32) plugin.Block {
 	pw := pluginWorld{srv: s, dim: s.dimensionOfWorld(w), host: s.pluginAdapter}
 	return plugin.Block{World: pw, Pos: plugin.BlockPos{X: int(x), Y: int(y), Z: int(z)}}
 }
 
-// pluginDispense fires BlockDispenseEvent on the tick goroutine, without the
-// dispenser's lock, and applies the listeners' edits: another item
-// dispenses by its own behaviour, and Velocity aims projectile launches (an
-// item drop keeps its own motion). It reports whether the dispense was
-// cancelled.
-// vanilla: DispenserBlock.dispenseFrom
+// Call with the dispenser lock released.
 func (s *Server) pluginDispense(w *world.World, visit *dispenseVisit, d *world.Dispense, dropper bool) bool {
 	if !s.pluginOn(pluginruntime.BlockDispense) {
 		return false
@@ -225,9 +190,6 @@ func (s *Server) pluginDispense(w *world.World, visit *dispenseVisit, d *world.D
 	return false
 }
 
-// pluginIgnite fires BlockIgniteEvent for a player's flint and steel or fire
-// charge and reports whether a listener cancelled it.
-// vanilla: FlintAndSteelItem.useOn, FireChargeItem.useOn
 func (c *client) pluginIgnite(x, y, z int32, fireCharge bool) bool {
 	if !c.pluginListening(pluginruntime.BlockIgnite) {
 		return false
@@ -241,9 +203,6 @@ func (c *client) pluginIgnite(x, y, z int32, fireCharge bool) bool {
 	return c.pluginFire(e, false) && e.Cancelled()
 }
 
-// pluginIgniteByLightning fires BlockIgniteEvent for a bolt's fire and reports
-// whether a listener cancelled it. Runs on the tick goroutine.
-// vanilla: LightningBolt.spawnFire
 func (s *Server) pluginIgniteByLightning(w *world.World, x, y, z int32) bool {
 	if !s.pluginOn(pluginruntime.BlockIgnite) {
 		return false

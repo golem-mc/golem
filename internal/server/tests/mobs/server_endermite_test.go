@@ -1,6 +1,7 @@
 package mobs
 
 import (
+	"math"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server"
@@ -79,5 +80,46 @@ func TestAnEndermiteIsDiscardedAfterItsLifetime(t *testing.T) {
 	srv.TickMobs(1)
 	if got := len(endermitesOf(srv)); got != 0 {
 		t.Errorf("%d endermites after 2400 ticks, want none", got)
+	}
+}
+
+func TestAnEndermiteClimbsOutOfPowderSnow(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")
+	servertest.HoldTicks(t, srv)
+
+	for _, line := range []struct {
+		command string
+		reply   string
+	}{
+		{"forceload add 8 8", "commands.forceload.added.single"},
+		{"fill 6 -61 6 10 -56 10 minecraft:glass", "commands.fill.success"},
+		{"fill 7 -60 7 9 -56 9 minecraft:powder_snow", "commands.fill.success"},
+		{"fill 6 -55 6 10 -53 10 minecraft:air", "commands.fill.success"},
+		{`summon minecraft:endermite 8.5 -60 8.5 {PersistenceRequired:1b,attributes:[{id:"minecraft:movement_speed",base:0.0d}]}`, "commands.summon.success"},
+	} {
+		if out := srv.RunRconLine(line.command); len(out) != 1 || out[0].Translate != line.reply {
+			t.Fatalf("%s: %v, want %s", line.command, out, line.reply)
+		}
+	}
+
+	servertest.RunTicks(t, srv, 21)
+	at21 := endermitesOf(srv)
+	if len(at21) != 1 {
+		t.Fatalf("%d endermites after 21 ticks, want one", len(at21))
+	}
+	const vanillaY = -56.19
+	if y := at21[0].Y; math.Abs(y-vanillaY) > 0.25 {
+		t.Errorf("endermite Y after 21 ticks = %.3f, want within 0.25 of vanilla's -56.19", y)
+	}
+
+	servertest.RunTicks(t, srv, 19)
+	at40 := endermitesOf(srv)
+	if len(at40) != 1 {
+		t.Fatalf("%d endermites after 40 ticks, want one", len(at40))
+	}
+	t.Logf("endermite Y after 21 and 40 ticks: %.3f, %.3f", at21[0].Y, at40[0].Y)
+	if y := at40[0].Y; y < -59 {
+		t.Errorf("endermite Y after 40 ticks = %.3f, want above the bottom block at -60", y)
 	}
 }

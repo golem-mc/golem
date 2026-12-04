@@ -308,7 +308,11 @@ func MaxDamage(item int32) int32 {
 // vanilla: Item.components
 func ItemHasComponentDefault(item int32, name string) bool {
 	id, ok := ComponentID(name)
-	return ok && item >= 0 && int(item) < len(itemComponentDefaults) &&
+	return ok && itemHasComponentDefault(item, id)
+}
+
+func itemHasComponentDefault(item, id int32) bool {
+	return item >= 0 && int(item) < len(itemComponentDefaults) &&
 		itemComponentDefaults[item][id/64]&(uint64(1)<<(id%64)) != 0
 }
 

@@ -22,3 +22,16 @@ func BenchmarkMapUpdateSettled(b *testing.B) {
 		maps.Update(id, w, 0.5, 0.5, uint32(i))
 	}
 }
+
+func BenchmarkMapUpdateOutside(b *testing.B) {
+	w := newTestWorld(b, NewFlatGenerator())
+	maps := NewMaps(b.TempDir())
+	id, _ := maps.Create(DimensionName, 0, 0, 0)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := range b.N {
+		if patch, changed := maps.Update(id, w, 4096.5, 4096.5, uint32(i)); changed {
+			b.Fatalf("off-map update changed pixels: %+v", patch)
+		}
+	}
+}

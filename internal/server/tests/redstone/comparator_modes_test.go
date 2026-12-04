@@ -5,6 +5,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/nbt"
 )
 
 func TestComparatorModeTogglesKeepItsInputAndFacing(t *testing.T) {
@@ -12,7 +13,6 @@ func TestComparatorModeTogglesKeepItsInputAndFacing(t *testing.T) {
 	srv, c := servertest.AttachActor(t)
 	servertest.HoldTicks(t, srv)
 	servertest.LayComparatorScene(t, c, srv, 5, 64, 0)
-	// Equal front and side signals distinguish compare from subtract mode.
 	srv.SetBlock(5, 64, 1, servertest.MustState(t, "minecraft:redstone_block", nil))
 	servertest.Setblock(t, c, 4, 64, 0, "minecraft:respawn_anchor[charges=4]")
 	for i, tc := range []struct{ mode, power, powered string }{
@@ -27,6 +27,32 @@ func TestComparatorModeTogglesKeepItsInputAndFacing(t *testing.T) {
 			c.UseBlock(5, 64, 0)
 		}
 	}
+
+	c.UseBlock(5, 64, 0)
+	c.Settle()
+	servertest.Setblock(t, c, 6, 64, 0, "minecraft:redstone_lamp")
+	servertest.Setblock(t, c, 4, 64, 0, "minecraft:command_block{SuccessCount:20}")
+	servertest.RunTicks(t, srv, 4)
+
+	comparator, _ := srv.BlockEntityTagAt(5, 64, 0)
+	if got, _ := nbt.IntField(comparator, "OutputSignal"); got != 5 {
+		t.Fatalf("comparator OutputSignal = %d, want 5", got)
+	}
+	servertest.ExpectBlockNamed(t, srv, 5, 64, 0, "minecraft:comparator", map[string]string{
+		"mode": "subtract", "facing": "west", "powered": "true",
+	})
+	servertest.ExpectBlockNamed(t, srv, 6, 64, 0, "minecraft:redstone_lamp", map[string]string{"lit": "true"})
+
+	servertest.Setblock(t, c, 6, 64, 0, "minecraft:redstone_wire")
+	c.UseBlock(5, 64, 0)
+	c.Settle()
+	servertest.RunTicks(t, srv, 4)
+
+	comparator, _ = srv.BlockEntityTagAt(5, 64, 0)
+	if got, _ := nbt.IntField(comparator, "OutputSignal"); got != 20 {
+		t.Fatalf("comparator OutputSignal = %d, want 20", got)
+	}
+	servertest.ExpectWirePower(t, srv, 6, 64, 0, "15")
 }
 
 func TestComparatorClickDropsRepeaterAboveIt(t *testing.T) {

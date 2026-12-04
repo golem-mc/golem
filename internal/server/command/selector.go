@@ -386,8 +386,6 @@ func (sel *Selector) sortAndLimit(src Source, pos player.Position, entities []En
 				}
 				return 0
 			}
-			// Both operations keep the first pick on ties (entity ID order).
-			// vanilla: EntitySelectorParser.ORDER_NEAREST / ORDER_FURTHEST
 			if sel.MaxResults == 1 {
 				entities[0] = slices.MinFunc(picks, compare).e
 			} else {
@@ -462,6 +460,7 @@ func (sel *Selector) query(src Source, pos player.Position) EntityQuery {
 	}
 	if minX, minY, minZ, maxX, maxY, maxZ, ok := sel.volume(pos); ok {
 		q.Box = &[6]float64{minX, minY, minZ, maxX, maxY, maxZ}
+		q.SectionOrder = true
 	}
 	return q
 }

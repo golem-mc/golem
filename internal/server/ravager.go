@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// mobBlockBreak is a block a mob broke, applied outside the tick's locks.
 type mobBlockBreak struct {
 	w       *world.World
 	mob     *entity.Mob
@@ -19,10 +18,6 @@ type mobBlockBreak struct {
 	remove  bool
 }
 
-// mobBrokeBlock breaks the block with drops rolled for the breaking mob and
-// reports whether the cell changed. A block the mob may not break, gone or
-// turned into something else, is left alone.
-// vanilla: Level.destroyBlock, Ravager.aiStep
 func (s *Server) mobBrokeBlock(b mobBlockBreak) bool {
 	old := b.w.BlockAt(b.x, b.y, b.z)
 	if b.remove {
@@ -41,22 +36,16 @@ func (s *Server) mobBrokeBlock(b mobBlockBreak) bool {
 	return false
 }
 
-// mobAct is an entity_action game event a mob posts.
 type mobAct struct {
 	w       *world.World
 	x, y, z float64
 	mob     uuid.UUID
 }
 
-// mobActed posts the entity_action game event of a ravager's roar.
-// vanilla: Ravager.roar
 func (s *Server) mobActed(a mobAct) {
 	s.gameEvent(a.w, rules.GameEventEntityAction, a.x, a.y, a.z, rules.GameEventContext{Mob: a.mob})
 }
 
-// ravagerShielded tells a ravager its blow met a shield: it is stunned or
-// throws the defender.
-// vanilla: Ravager.blockedByItem
 func (s *Server) ravagerShielded(strike mobStrike, victim *client) {
 	if strike.mob.Type != entity.TypeRavager {
 		return

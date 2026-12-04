@@ -9,20 +9,13 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// spinSession is a riptide spin in flight: ticks left and the last
-// position, the old end of the box a tick sweeps.
 type spinSession struct {
 	ticks int
 	last  player.Position
-	// weapon is the spin's starting stack; the hit reads and wears it
-	// whatever the hotbar shows. vanilla: Player.startAutoSpinAttack
+
 	weapon protocol.ItemStack
 }
 
-// startSpinAttack starts a riptide spin with the worn trident in hand: the
-// push along the look, the flag and pose other clients draw from, and the
-// level's sound. The client moves the body after the grounded launch.
-// vanilla: TridentItem.releaseUsing, Player.startAutoSpinAttack
 func (c *client) startSpinAttack(hand int32, strength float64) {
 	pos := c.player.Position()
 	var weapon protocol.ItemStack
@@ -46,7 +39,6 @@ func (c *client) startSpinAttack(hand int32, strength float64) {
 		c.move(pos, false)
 	}
 	// The tick loop must not consume the first tick before the launch finishes.
-	// vanilla: TridentItem.releaseUsing, LivingEntity.aiStep (beforeTravelBox)
 	c.spinMu.Lock()
 	c.spin = spinSession{ticks: rules.SpinAttackTicks, last: c.player.Position(),
 		weapon: weapon}
@@ -56,8 +48,6 @@ func (c *client) startSpinAttack(hand int32, strength float64) {
 		pos.X, pos.Y, pos.Z, 1.0, 1.0)
 }
 
-// attackWeapon is a blow's stack: the spin's while it lasts, else the main
-// hand's. vanilla: Player.getWeaponItem
 func (c *client) attackWeapon() protocol.ItemStack {
 	if c.player.Appearance().SpinAttack {
 		c.spinMu.Lock()
@@ -67,7 +57,6 @@ func (c *client) attackWeapon() protocol.ItemStack {
 	return c.heldItem(protocol.HandMain)
 }
 
-// endSpinAttack clears the spin and its flag.
 func (c *client) endSpinAttack() {
 	c.spinMu.Lock()
 	c.spin = spinSession{}
@@ -75,10 +64,6 @@ func (c *client) endSpinAttack() {
 	c.updateAppearance(func(a *player.Appearance) { a.SpinAttack = false })
 }
 
-// tickSpinAttack counts the spin down and hits the first living body the
-// tick's swept box overlaps, ending the spin and bouncing back; a spin that
-// overlaps no entity but runs into a wall ends without the bounce.
-// vanilla: LivingEntity.aiStep, checkAutoSpinAttack
 func (c *client) tickSpinAttack() {
 	c.spinMu.Lock()
 	if c.spin.ticks <= 0 {
@@ -87,9 +72,6 @@ func (c *client) tickSpinAttack() {
 	}
 	pos := c.player.Position()
 	last := c.spin.last
-	// The first tick's before-travel box follows the release's upward move
-	// and the client's first step, not the pre-launch shoulder position.
-	// vanilla: LivingEntity.aiStep (beforeTravelBox)
 	if c.spin.ticks == rules.SpinAttackTicks {
 		last = pos
 	}
@@ -116,9 +98,6 @@ func (c *client) tickSpinAttack() {
 	}
 }
 
-// spinBoxEmpty excludes only the spinner and spectators: a non-living body
-// prevents the wall-collision branch too.
-// vanilla: LivingEntity.checkAutoSpinAttack, EntityGetter.getEntities
 func (c *client) spinBoxEmpty(box [6]float64) bool {
 	ws := worldScope{srv: c.srv}
 	for _, e := range ws.Entities(command.EntityQuery{Dimension: c.DimensionName(), Box: &box}) {
@@ -130,9 +109,6 @@ func (c *client) spinBoxEmpty(box [6]float64) bool {
 	return true
 }
 
-// attackSpinTarget hits the first living body overlapping box and reports
-// whether it found one.
-// vanilla: LivingEntity.checkAutoSpinAttack, Player.doAutoAttackOnTouch
 func (c *client) attackSpinTarget(box [6]float64) bool {
 	w := c.theWorld()
 	if id, ok := c.srv.mobInBox(w, box); ok {
@@ -154,7 +130,6 @@ func (c *client) attackSpinTarget(box [6]float64) bool {
 	return false
 }
 
-// mannequinInBox is the entity ID of a live mannequin of w whose box overlaps box.
 func (s *Server) mannequinInBox(w *world.World, box [6]float64) (int32, bool) {
 	s.mannequinsMu.Lock()
 	defer s.mannequinsMu.Unlock()
@@ -171,8 +146,6 @@ func (s *Server) mannequinInBox(w *world.World, box [6]float64) (int32, bool) {
 	return 0, false
 }
 
-// armorStandInBox is the entity ID of a live non-marker armor stand of w
-// whose box overlaps box.
 func (s *Server) armorStandInBox(w *world.World, box [6]float64) (int32, bool) {
 	s.armorStandsMu.Lock()
 	defer s.armorStandsMu.Unlock()
@@ -189,7 +162,6 @@ func (s *Server) armorStandInBox(w *world.World, box [6]float64) (int32, bool) {
 	return 0, false
 }
 
-// mobInBox is the entity ID of a live mob of the world whose box overlaps box.
 func (s *Server) mobInBox(w *world.World, box [6]float64) (int32, bool) {
 	s.mobsMu.Lock()
 	defer s.mobsMu.Unlock()
@@ -207,8 +179,6 @@ func (s *Server) mobInBox(w *world.World, box [6]float64) (int32, bool) {
 	return 0, false
 }
 
-// playerInBox is a living non-spectator player of w other than from whose
-// box overlaps box.
 func (s *Server) playerInBox(w *world.World, from *client, box [6]float64) *client {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

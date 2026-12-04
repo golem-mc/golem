@@ -3,6 +3,7 @@ package redstone
 import (
 	"testing"
 
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
@@ -94,6 +95,16 @@ func TestAnArmorStandLandingMakesItsFallSound(t *testing.T) {
 			},
 		},
 		{
+			name: "powder_snow",
+			setup: func(t *testing.T, srv *server.Server) {
+				srv.SetBlock(0, 63, 2, servertest.MustState(t, "minecraft:powder_snow", nil))
+				if srv.SpawnArmorStand(0.5, 70, 2.5) == 0 {
+					t.Fatal("spawn came to nothing")
+				}
+			},
+			wantSound: true,
+		},
+		{
 			name: "silent",
 			setup: func(t *testing.T, srv *server.Server) {
 				srv.RunRconLine("summon minecraft:armor_stand 0.5 70 2.5 {Silent:1b}")
@@ -103,25 +114,31 @@ func TestAnArmorStandLandingMakesItsFallSound(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			srv, c, _ := servertest.BoatPlayer(t, "creative", "Watcher", 0)
+			cfg := servertest.BlockTestConfig()
+			cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+			srv, c := servertest.Join(t, cfg, "Watcher")
+			c.MoveToGround(0.5, 64, 0.5, true)
+			c.Settle()
 			servertest.HoldTicks(t, srv)
 			tc.setup(t, srv)
 			var heard []string
-			c.ReadTicks(srv, 60, func(id int32, data []byte) bool {
-				if id == protocol.IDPlaySoundEffect {
+			var particles bool
+			got := c.ReadTicks(srv, 60, func(id int32, data []byte) bool {
+				switch id {
+				case protocol.IDPlayLevelParticles:
+					particles = true
+				case protocol.IDPlaySoundEffect:
 					name, _, _, _, _, _, _ := servertest.ReadAmbient(t, data)
 					heard = append(heard, name)
+					return name == "minecraft:entity.armor_stand.fall"
 				}
 				return false
 			})
-			got := false
-			for _, name := range heard {
-				if name == "minecraft:entity.armor_stand.fall" {
-					got = true
-				}
-			}
 			if got != tc.wantSound {
 				t.Fatalf("heard sounds %v; armor_stand.fall = %v, want %v", heard, got, tc.wantSound)
+			}
+			if got && !particles {
+				t.Error("armor_stand.fall came before the landing particles")
 			}
 		})
 	}

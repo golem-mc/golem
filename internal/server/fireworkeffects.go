@@ -9,8 +9,6 @@ import (
 	"slices"
 )
 
-// burstMobsLocked applies one burst while fireworksMu and mobsMu are held.
-// vanilla: FireworkRocketEntity.dealExplosionDamage
 func (s *Server) burstMobsLocked(mobHits []thrownMobHit, burst fireworkBurst, clients []*client) []thrownMobHit {
 	amount := rules.FireworkBurstDamage(burst.explosions)
 	if amount <= 0 {
@@ -87,12 +85,7 @@ func (s *Server) burstMobsLocked(mobHits []thrownMobHit, burst fireworkBurst, cl
 }
 
 func (s *Server) burstArmorStands(bursts []fireworkBurst) {
-	// A burst breaks any visible armor stand in reach outright, whatever the
-	// amount: the fireworks damage type is in is_explosion. An invulnerable
-	// stand is spared unless the burst is a creative player's. The stands
-	// lock is taken alone, and each burst's creative source read before it,
-	// the read taking the server lock.
-	// vanilla: ArmorStand.hurtServer
+	// Read the creative source before taking each body kind's lock alone.
 	burstCreative := make([]bool, len(bursts))
 	for i, burst := range bursts {
 		if owner := s.entityClient(burst.it.ownerID); owner != nil {
@@ -121,16 +114,12 @@ func (s *Server) burstArmorStands(bursts []fireworkBurst) {
 				burst.x, burst.y, burst.z, minX, minY, minZ, maxX, maxY, maxZ) {
 				continue
 			}
-			// The stand stays in the list until the walk is over, so a
-			// second burst in reach of it must not mark it twice.
 			if slices.Contains(goneStands, ent) {
 				continue
 			}
 			goneStands = append(goneStands, ent)
 		}
 	}
-	// Removed after the walk: DeleteFunc shifts the tail down under the
-	// ranged slice and would leave a vacated slot read as a nil stand.
 	for _, ent := range goneStands {
 		s.removeArmorStandLocked(ent)
 	}

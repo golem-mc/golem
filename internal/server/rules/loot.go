@@ -1529,24 +1529,18 @@ func (r *lootRoller) function(f registry.LootFunction, s lootStack) lootStack {
 			}
 		}
 	case registry.LootCopyState:
-		// A property the state has is written even at its default
-		// (honey_level=0). vanilla: CopyBlockState.run
 		if !r.ctx.HasBlock {
 			return s
 		}
-		props := map[string]string{}
+		stack := s.lift()
+		props := registry.StackBlockState(stack)
 		for _, name := range k.Properties {
 			if p, ok := registry.PropNamed(name); ok && registry.StateHas(r.ctx.BlockState, p) {
-				props[name] = registry.StateValue(r.ctx.BlockState, p)
+				props.Set(name, nbt.String(registry.StateValue(r.ctx.BlockState, p)))
 			}
 		}
-		// No listed property on the state leaves the item's default, no patch.
-		// vanilla: CopyBlockState.run, BlockItemStateProperties.EMPTY
-		if len(props) > 0 {
-			var scratch protocol.ItemStack
-			scratch.SetBlockStateProperties(props)
-			s.components = append(s.components, scratch.Raw...)
-		}
+		registry.SetStackBlockState(&stack, props)
+		s.fold(stack)
 	case registry.LootFiltered:
 		if s.count <= 0 {
 			return s

@@ -356,8 +356,6 @@ func datapackList(src Source, which string) (int32, error) {
 	return total, nil
 }
 
-// datapackCreate runs /datapack create <id> <description>.
-// vanilla: DataPackCommand.createPack
 func datapackCreate(src Source, input string, args []string) (int32, error) {
 	id, next, ok := stringAt(input, args, 1)
 	tokens := Tokenize(input)
@@ -367,9 +365,9 @@ func datapackCreate(src Source, input string, args []string) (int32, error) {
 		return 0, nil
 	}
 	text := input[tokens[next+1].Start:]
-	tag, ok, _ := parseComponentArgument(text)
-	if !ok {
-		return 0, componentInvalid(tag, text, tokens[next+1].Start)
+	entry := parseComponentArgument(text)
+	if !entry.ok {
+		return 0, entry.invalid(text, tokens[next+1].Start)
 	}
 	if !datapack.ValidName(id) {
 		return 0, refuse(src, datapackInvalidNameKey, protocol.Text{Text: id})
@@ -381,7 +379,7 @@ func datapackCreate(src Source, input string, args []string) (int32, error) {
 	if packs.Exists(id) {
 		return 0, refuse(src, datapackExistsKey, protocol.Text{Text: id})
 	}
-	data, err := json.Marshal(datapack.TagJSON(tag))
+	data, err := json.Marshal(datapack.TagJSON(entry.tag))
 	if err == nil {
 		err = packs.Create(id, data)
 	}

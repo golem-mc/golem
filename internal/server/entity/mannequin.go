@@ -267,9 +267,11 @@ const MannequinDeathTicks = 20
 
 // MannequinStep is the removal or hurt a mannequin's tick asks the server to apply.
 type MannequinStep struct {
-	Remove     bool
-	Damage     float64
-	DamageType registry.DamageType
+	Remove      bool
+	Damage      float64
+	DamageType  registry.DamageType
+	PowderSound registry.Sound
+	Powder      bool
 }
 
 // Step advances travel, the hurt window and the death animation.
@@ -326,9 +328,12 @@ func (m *Mannequin) step(w World, riding bool) (out MannequinStep) {
 		m.FallDistance, landed = 0, 0
 	}
 	if landed > 0 && out.Damage == 0 {
-		block := rules.FallOn(rules.OnPos(w, m.X, m.Y, m.Z, width/2))
+		block := rules.FallOn(rules.OnPosFall(w, m.X, m.Y, m.Z, width/2, landed))
 		out.Damage = rules.FallDamage(landed*block.Scale+block.Offset, m.Attributes.Value(registry.AttributeSafeFallDistance), block.Modifier)
 		out.DamageType = block.DamageType
+		if block.Powder {
+			out.PowderSound, out.Powder = rules.PowderFallSound(landed, rules.FallGeneric)
+		}
 	}
 	return out
 }

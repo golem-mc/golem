@@ -12,8 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// awardStat adds n to a statistic; before the join's restore there is no
-// counter and nothing counts. vanilla: ServerPlayer.awardStat
 func (c *client) awardStat(stat player.Stat, n int32) {
 	if stats := c.stats.Load(); stats != nil {
 		stats.Award(stat, n)
@@ -24,23 +22,18 @@ func (c *client) awardStat(stat player.Stat, n int32) {
 	}
 }
 
-// awardItemStat adds n to an item statistic (used, broken, picked_up,
-// dropped); an unnamed item counts nothing.
 func (c *client) awardItemStat(statType registry.StatType, itemID int32, n int32) {
 	if _, ok := registry.ItemName(itemID); ok {
 		c.awardStat(player.Stat{Type: statType, Key: itemID}, n)
 	}
 }
 
-// awardOpenStat counts opening the container block once its window was
-// requested; a locked one counts too.
 func (c *client) awardOpenStat(b registry.Block) {
 	if key := rules.OpenStat(b); key != registry.NoCustomStat {
 		c.awardStat(player.Custom(key), 1)
 	}
 }
 
-// statValue is a statistic's count, 0 before the join's restore.
 func (c *client) statValue(stat player.Stat) int32 {
 	if stats := c.stats.Load(); stats != nil {
 		return stats.Value(stat)
@@ -48,8 +41,6 @@ func (c *client) statValue(stat player.Stat) int32 {
 	return 0
 }
 
-// resetStat sets one of the player's statistics back to zero.
-// vanilla: ServerPlayer.resetStat
 func (c *client) resetStat(stat player.Stat) {
 	if stats := c.stats.Load(); stats != nil {
 		stats.Reset(stat)
@@ -60,8 +51,6 @@ func (c *client) resetStat(stat player.Stat) {
 	}
 }
 
-// tickStats counts a tick of play time (played, in world, alive, sneaking,
-// awake) and vehicle distance. vanilla: ServerPlayer.doTick, rideTick
 func (c *client) tickStats() {
 	c.awardStat(player.Custom(registry.CustomStatPlayTime), 1)
 	c.awardStat(player.Custom(registry.CustomStatTotalWorldTime), 1)
@@ -77,9 +66,6 @@ func (c *client) tickStats() {
 	c.countRiding()
 }
 
-// countRiding counts the vehicle's distance since last tick. The first tick
-// aboard only records the seat as the start, so boarding counts nothing.
-// vanilla: ServerPlayer.checkRidingStatistics
 func (c *client) countRiding() {
 	vehicle := c.vehicleKind()
 	if vehicle == "" {
@@ -97,9 +83,6 @@ func (c *client) countRiding() {
 	}
 }
 
-// countMovement counts a player's own step: any jump it started with and
-// the distance. vanilla: ServerGamePacketListenerImpl.handleMovePlayer's jumpFromGround,
-// ServerPlayer.checkMovementStatistics
 func (c *client) countMovement(was, now player.Position, look player.Appearance, water rules.Water) {
 	dy := now.Y - was.Y
 	if rules.JumpedFromGround(was.OnGround, now.OnGround, dy) {
@@ -119,7 +102,6 @@ func (c *client) countMovement(was, now player.Position, look player.Appearance,
 	}
 }
 
-// vehicleKind names the ridden vehicle for rules.RidingStat, "" on foot.
 func (c *client) vehicleKind() string {
 	switch {
 	case c.ridingMinecart():
@@ -133,21 +115,19 @@ func (c *client) vehicleKind() string {
 	return ""
 }
 
-// countFall counts a landing's fall_one_cm (the fall the landed block
-// passes on; a bed halves it) for a player who cannot fly.
-// vanilla: Player.causeFallDamage
 func (c *client) countFall(fall float64, ground uint16) {
 	if fall <= 0 || c.abilityFlags()&protocol.AbilityAllowFlying != 0 {
 		return
 	}
 	effect := rules.FallOn(ground)
+	if effect.Powder {
+		return
+	}
 	if cm := rules.FallStat(fall*effect.Scale + effect.Offset); cm > 0 {
 		c.awardStat(player.Custom(registry.CustomStatFallOneCm), cm)
 	}
 }
 
-// sendStats answers Request Stats with counters changed since the last
-// answer. vanilla: ServerStatsCounter.sendStats
 func (c *client) sendStats() {
 	stats := c.stats.Load()
 	if stats == nil {
@@ -156,15 +136,12 @@ func (c *client) sendStats() {
 	c.send(protocol.IDPlayAwardStats, awardStatsPayload(stats.TakeDirty()))
 }
 
-// awardStatsPayload builds Award Statistics: per counter its type ID, key
-// ID in that type's registry, and value.
 func awardStatsPayload(values map[player.Stat]int32) []byte {
 	type entry struct{ typeID, keyID, value int32 }
 	entries := make([]entry, 0, len(values))
 	for stat, n := range values {
 		entries = append(entries, entry{int32(stat.Type), stat.Key, n})
 	}
-	// The order is free on the wire; sorted, one state packs one way.
 	slices.SortFunc(entries, func(a, b entry) int {
 		return cmp.Or(cmp.Compare(a.typeID, b.typeID), cmp.Compare(a.keyID, b.keyID))
 	})
@@ -178,12 +155,11 @@ func awardStatsPayload(values map[player.Stat]int32) []byte {
 	return b.Bytes()
 }
 
-// climbingAt is whether the body at pos climbs, for the climb statistic.
 func (c *client) climbingAt(pos player.Position, look player.Appearance) bool {
 	w := c.theWorld()
 	x, z := int32(math.Floor(pos.X)), int32(math.Floor(pos.Z))
 	y := int32(math.Floor(pos.Y))
-	return rules.Climbing(w.BlockAt(x, y, z), w.BlockAt(x, y-1, z),
+	return rules.Climbing(w.BlockAt(x, y, z), func() uint16 { return w.BlockAt(x, y-1, z) },
 		c.player.GameMode() == protocol.GameModeSpectator, look.FallFlying)
 }
 

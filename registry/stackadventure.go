@@ -156,9 +156,11 @@ func (lookup *TagLookup) readAdventureOrEntityData(stack *protocol.ItemStack, na
 		}
 	case "minecraft:entity_data":
 		id, tag, ok := typedEntityDataOf(value, EntityTypeID)
-		if !ok || !stack.SetEntityData(id, tag) {
+		if !ok {
 			return false, true
 		}
+		return resetDefaultComponent(stack, protocol.DataComponentEntityData, typedEntityDataTag(EntityType(id).Name(), tag)) ||
+			stack.SetEntityData(id, tag), true
 	case "minecraft:block_entity_data":
 		id, tag, ok := typedEntityDataOf(value, protocol.BlockEntityTypeID)
 		if !ok || !stack.SetBlockEntityData(id, tag) {

@@ -930,7 +930,7 @@ func (c *Chunk) GeneratedTicks() [][3]int32 {
 func (c *Chunk) BlockEntitiesNBT() []nbt.Compound {
 	var out []nbt.Compound
 	all := append(encodeBlockEntities(c.blockEntities()), c.encodePistonRides()...)
-	all = append(all, c.carriedEntries()...)
+	all = append(all, c.savedCarriedEntries()...)
 	for _, tag := range all {
 		if compound, ok := nbt.CompoundView(tag); ok {
 			out = append(out, compound)

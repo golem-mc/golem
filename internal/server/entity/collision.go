@@ -100,18 +100,14 @@ func CapFallAccumulation(vy float64, fall *float64) {
 // noCtx is the context of a body powder snow never holds up.
 var noCtx collideCtx
 
-var (
-	powderSnowFull = []world.CollisionBox{{MaxX: 1, MaxY: 1, MaxZ: 1}}
-	// powderSnowFalling is FALLING_COLLISION_SHAPE, 0.9f high.
-	powderSnowFalling = []world.CollisionBox{{MaxX: 1, MaxY: float64(float32(0.9)), MaxZ: 1}}
-)
+var powderSnowFull = []world.CollisionBox{{MaxX: 1, MaxY: 1, MaxZ: 1}}
 
 // powderSnowBoxes is powder snow's collision for body c with its box floor
 // at bottom, in cell row cellY.
 // vanilla: PowderSnowBlock.getCollisionShape, EntityCollisionContext.isAbove
 func powderSnowBoxes(c collideCtx, cellY int32, bottom float64) []world.CollisionBox {
-	if c.fallDistance > 2.5 {
-		return powderSnowFalling
+	if boxes := world.PowderSnowFalling(c.fallDistance); boxes != nil {
+		return boxes
 	}
 	if c.fallingBlock || c.walker && world.BodyAbove(bottom, float64(cellY)+1) {
 		return powderSnowFull

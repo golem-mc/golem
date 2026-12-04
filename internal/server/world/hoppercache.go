@@ -58,7 +58,7 @@ type HopperTargetCache struct {
 	Entities          [2]*BlockEntity
 	// Pair is the immutable pair built by the refresh that set Entities; nil unless both halves exist.
 	Pair         *[2]*BlockEntity
-	Composter    bool
+	SpecialBlock registry.Block
 	MouthBlocked bool
 	Failed       bool
 	SelfVersion  uint64

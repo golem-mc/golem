@@ -19,7 +19,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// boltEntity is one lightning bolt standing in a world.
 type boltEntity struct {
 	bolt *entity.Bolt
 	w    *world.World
@@ -27,15 +26,11 @@ type boltEntity struct {
 	tags nbt.StringSet
 	effectData
 	bodyTrack[struct{}]
-	// cause is the player credited by a channeling trident, or uuid.Nil.
 	cause uuid.UUID
-	// fires counts the blocks the bolt lit; hit holds the entity IDs its
-	// box hurt, which are not bystanders.
 	fires int
 	hit   map[int32]bool
 }
 
-// boltSpawnPayload builds a bolt's Spawn Entity.
 func boltSpawnPayload(it *boltEntity) []byte {
 	typeID, _ := registry.EntityTypeID("minecraft:lightning_bolt")
 	return spawnEntityPayload(spawnEntity{
@@ -46,8 +41,6 @@ func boltSpawnPayload(it *boltEntity) []byte {
 	})
 }
 
-// rollThunder rolls each chunk's thunderstorm strike and strikes where it
-// hits and rain falls on the target. vanilla: ServerLevel.tickThunder
 func (s *Server) rollThunder(dim *dimension, chunks []world.ChunkPos) {
 	w := dim.w
 	if !w.IsRaining() || !w.IsThundering() {
@@ -58,8 +51,6 @@ func (s *Server) rollThunder(dim *dimension, chunks []world.ChunkPos) {
 	s.mu.RUnlock()
 	players := spawnPlayersOf(clients, w)
 	for _, pos := range chunks {
-		// vanilla: ServerChunkCache.tickChunks rolls thunder only in chunks a
-		// player is close to; forced chunks with nobody near skip it.
 		if !chunkIsSpawning(players, pos) || !rules.LightningStrikes(s.levelRng, s.lightningOdds) {
 			continue
 		}
@@ -74,9 +65,6 @@ func (s *Server) rollThunder(dim *dimension, chunks []world.ChunkPos) {
 	}
 }
 
-// lightningTargetAround is where a strike over the column lands: a
-// lightning rod in range, else a living body under open sky near the top,
-// else the top. vanilla: ServerLevel.findLightningTargetAround
 func (s *Server) lightningTargetAround(w *world.World, x, z int32) (int32, int32, int32) {
 	y := w.MotionBlockingHeight(x, z) + 1
 	if rx, ry, rz, ok := w.ClosestLightningRod(x, y, z); ok {
@@ -145,13 +133,10 @@ func (s *Server) lightningTargetAround(w *world.World, x, z int32) (int32, int32
 	return x, y, z
 }
 
-// boxOf gathers a six-number box into a rules.LightningBox.
 func boxOf(minX, minY, minZ, maxX, maxY, maxZ float64) rules.LightningBox {
 	return rules.LightningBox{MinX: minX, MinY: minY, MinZ: minZ, MaxX: maxX, MaxY: maxY, MaxZ: maxZ}
 }
 
-// spawnBolt spawns a bolt and shows it to players in tracking range; it
-// returns nil when a plugin vetoes the strike.
 func (s *Server) spawnBolt(w *world.World, x, y, z float64, visualOnly bool, cause plugin.LightningCause) *boltEntity {
 	id := s.nextEntity()
 	it := &boltEntity{
@@ -166,12 +151,10 @@ func (s *Server) spawnBolt(w *world.World, x, y, z float64, visualOnly bool, cau
 	return it
 }
 
-// registerBolt shows a built bolt to players in tracking range.
 func (s *Server) registerBolt(it *boltEntity) {
 	boltTracker.register(s, it)
 }
 
-// boltEffect snapshots one due pass without copying tracking or saved state.
 type boltEffect struct {
 	live        *boltEntity
 	step        entity.BoltStep
@@ -184,10 +167,8 @@ type boltEffect struct {
 	hit         map[int32]bool
 }
 
-// boltEffects are collected under boltMu and applied with no entity lock held.
 type boltEffects []boltEffect
 
-// tickBolts ticks every bolt: fire, hurt and end. vanilla: LightningBolt.tick
 func (s *Server) tickBolts() {
 	s.boltMu.Lock()
 	fx := s.boltTickEffects[:0]
@@ -250,18 +231,13 @@ func (fx boltEffects) apply(s *Server) {
 	}
 }
 
-// boltStrikeBlocks powers the struck rod and scrapes nearby copper.
-// vanilla: LightningBolt.powerLightningRod, LightningBolt.clearCopperOnLightningStrike
 func (s *Server) boltStrikeBlocks(it *boltEffect) {
-	// The strike cell is the one under the bolt.
 	x, y, z := rules.BlockOf(it.x), rules.BlockOf(it.y-1e-6), rules.BlockOf(it.z)
 	s.afterLecternWake(it.w, func(p *world.Physics) ([]world.BlockChange, []world.Effect, []world.TNTPrime) {
 		return p.LightningStruck(x, y, z)
 	})
 }
 
-// boltFire lights the strike cell and extra cells beside it where air and
-// fire can survive. vanilla: LightningBolt.spawnFire
 func (s *Server) boltFire(it *boltEffect, extra int) {
 	b, w := it, it.w
 	x, y, z := rules.BlockOf(b.x), rules.BlockOf(b.y), rules.BlockOf(b.z)
@@ -293,9 +269,6 @@ func (it *boltEffect) markHit(id int32) {
 	it.hit[id] = true
 }
 
-// boltAdvancements fires lightning_strike for every player within 256 blocks
-// of a spent bolt, with the living entities within 15 blocks it did not hurt
-// as bystanders. vanilla: LightningBolt.tick
 func (s *Server) boltAdvancements(it *boltEffect) {
 	b, w := it, it.w
 	view := boxOf(b.x-15, b.y-15, b.z-15, b.x+15, b.y+6+15, b.z+15)
@@ -338,8 +311,6 @@ func (s *Server) boltAdvancements(it *boltEffect) {
 	}
 }
 
-// boltHurt hits every body in the bolt's box for one tick.
-// vanilla: LightningBolt.tick, Entity.thunderHit
 func (s *Server) boltHurt(it *boltEffect) {
 	b, w := it, it.w
 	box := rules.LightningHurtBox(b.x, b.y, b.z)
@@ -352,8 +323,6 @@ func (s *Server) boltHurt(it *boltEffect) {
 		}
 	}
 	s.mu.RUnlock()
-	// struck is the type of every body this tick's box holds, for the cause's
-	// channeled_lightning; taken before a conversion replaces one.
 	var struck []string
 	for _, c := range clients {
 		if !c.Alive() || !box.Hits(boxOf(c.Box())) {
@@ -382,13 +351,10 @@ func (s *Server) boltHurt(it *boltEffect) {
 		}
 		it.markHit(m.ID)
 		struck = append(struck, m.Type.Name())
-		// vanilla: Pig.thunderHit, Villager.thunderHit, which skip
-		// Entity.thunderHit when they convert
 		if (m.Type == entity.TypePig || m.Type == entity.TypeVillager) && w.Difficulty() != 0 {
 			converts = append(converts, h.book[m])
 			continue
 		}
-		// vanilla: MushroomCow.thunderHit, which never burns or hurts
 		if m.Type == entity.TypeMooshroom {
 			if ent := h.book[m]; ent.lastBolt != it.uuid {
 				ent.lastBolt = it.uuid
@@ -409,10 +375,8 @@ func (s *Server) boltHurt(it *boltEffect) {
 			charges = append(charges, h.book[m])
 		}
 		if m.Type == entity.TypeCopperGolem {
-			// vanilla: CopperGolem.thunderHit, after Entity.thunderHit's burn and hurt
 			m.CopperStruck(it.uuid)
 		}
-		// A hit the damage window softened sends no damage event.
 		if hurt.BodyHurt && !hurt.Softened {
 			hits = append(hits, m)
 		}
@@ -447,7 +411,6 @@ func (s *Server) boltHurt(it *boltEffect) {
 		}
 	}
 	s.orbsMu.Unlock()
-	// Boats and minecarts alike, read as a projectile's targets.
 	vehicles, _, _ := s.boatSnapshots(nil)
 	var vehicleHits []int32
 	for _, t := range vehicles[w] {
@@ -457,8 +420,6 @@ func (s *Server) boltHurt(it *boltEffect) {
 			vehicleHits = append(vehicleHits, t.EntityID)
 		}
 	}
-	// Every crystal in the box is struck, an invulnerable one too: its
-	// hurtServer refusing the hit happens after the bolt listed it.
 	var crystalHits []int32
 	for _, t := range s.endCrystalSnapshots(nil)[w] {
 		if box.Hits(boxOf(t.MinX, t.MinY, t.MinZ, t.MaxX, t.MaxY, t.MaxZ)) {
@@ -479,13 +440,7 @@ func (s *Server) boltHurt(it *boltEffect) {
 		mannequinHits = append(mannequinHits, ent)
 	}
 	s.mannequinsMu.Unlock()
-	// Any damage destroys a shulker bullet.
-	// vanilla: ShulkerBullet.hurtServer
-	type bulletHit struct {
-		id      int32
-		x, y, z float64
-	}
-	var bulletHits []bulletHit
+	var bulletHits []bulletStrike
 	s.arrowsMu.Lock()
 	for _, ent := range s.thrown {
 		t := ent.throwable
@@ -494,8 +449,7 @@ func (s *Server) boltHurt(it *boltEffect) {
 		}
 		it.markHit(t.ID)
 		struck = append(struck, "minecraft:shulker_bullet")
-		t.Dead = true
-		bulletHits = append(bulletHits, bulletHit{t.ID, t.X, t.Y, t.Z})
+		bulletHits = append(bulletHits, ent.strikeBullet())
 	}
 	s.arrowsMu.Unlock()
 	cause := it.cause
@@ -530,7 +484,6 @@ func (s *Server) boltHurt(it *boltEffect) {
 	for _, ent := range mannequinHits {
 		s.hurtMannequin(ent, rules.LightningDamage, rules.DamageTypeLightningBolt, 0, 0, nil, false)
 	}
-	// vanilla: Cushion.thunderHit
 	for _, ent := range s.cushionsWhere(w, func(minX, minY, minZ, maxX, maxY, maxZ, _, _, _ float64) bool {
 		return box.Hits(boxOf(minX, minY, minZ, maxX, maxY, maxZ))
 	}) {
@@ -540,28 +493,15 @@ func (s *Server) boltHurt(it *boltEffect) {
 	if len(orbsGone) > 0 {
 		s.broadcastWorld(w, protocol.IDPlayRemoveEntities, removeEntitiesPayload(orbsGone))
 	}
-	// A struck vehicle's hurt is fifty, past the forty that breaks it: the
-	// boat or cart tick's next pass takes it out with its item.
-	// vanilla: VehicleEntity.hurtServer
 	for _, id := range vehicleHits {
 		s.boatProjectileHit(boatProjectileBlow{w: w, boatID: id, damage: rules.LightningDamage})
 	}
-	// A bolt has no source entity, so the crystal's blast has none either;
-	// lightning_bolt is not is_explosion, so the blast runs.
-	// vanilla: EndCrystal.hurtServer
 	for _, id := range crystalHits {
 		s.projectileHitEndCrystal(crystalProjectileHit{w: w, crystalID: id})
 	}
-	for _, h := range bulletHits {
-		s.bulletStruck(w, h.id, h.x, h.y, h.z)
-	}
+	applyEach(s, bulletHits, (*Server).bulletStruck)
 }
 
-// convertStruck replaces a struck pig with a zombified piglin, or a struck
-// villager with a witch.
-// The alive check under the mob lock stops a mob that died since the bolt
-// from converting.
-// vanilla: Pig.thunderHit, Villager.thunderHit
 func (s *Server) convertStruck(ent *mobEntity) {
 	into := entity.TypeWitch
 	if ent.mob.Type == entity.TypePig {
@@ -580,8 +520,7 @@ func (s *Server) convertStruck(ent *mobEntity) {
 	h.forget(ent.mob)
 	holder := ent.mob.LeashHolderID
 	s.mobsMu.Unlock()
-	// Read off the board before the removal takes the old body off its team:
-	// the tick's copy may be a tick old.
+	// Read the team before removing the old mob, which clears its membership.
 	team, _ := s.scoreboard.PlayerTeam(ent.uuid.String())
 	s.scoreboard.EntityRemoved(ent.uuid.String())
 
@@ -595,19 +534,16 @@ func (s *Server) convertStruck(ent *mobEntity) {
 	if pig {
 		m.EquipPiglinHand()
 	} else {
-		// A witch is never a baby (Mob.setBaby is a no-op).
 		m.SetMetadataBabyAge(0)
 		effective := s.effectiveDifficultyAt(ent.w, m.X, m.Z)
 		local := rules.NewLocalDifficulty(ent.w.Difficulty(), effective)
 		m.FinalizeSpawn(m.SpawnDice(), ent.w.Biome(rules.BlockOf(m.X), rules.BlockOf(m.Y), rules.BlockOf(m.Z)), nil, local)
-		// vanilla: Raider.finalizeSpawn, a witch not spawned NATURAL can join raids
 		converted.raider = &raiderRef{ent: converted, canJoin: true}
 	}
 	m.Persistence = true
 	s.addRiddenConversion(ent, converted)
 }
 
-// boltTag is LightningBolt.addAdditionalSaveData with the base entity fields.
 func boltTag(it *boltEntity) *nbt.OrderedCompound {
 	return boltTagAs(it, "minecraft:lightning_bolt")
 }
@@ -637,8 +573,6 @@ func (s *Server) boltSnapshot(it *boltEntity, q *entityQuery) *entitySnapshot {
 	return e
 }
 
-// killBolt removes a bolt immediately, including while the game is frozen.
-// vanilla: Entity.kill
 func (s *Server) killBolt(it *boltEntity) {
 	s.boltMu.Lock()
 	boltTracker.unfile(it)
@@ -648,9 +582,6 @@ func (s *Server) killBolt(it *boltEntity) {
 	s.broadcastWorld(it.w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{it.bolt.ID}))
 }
 
-// chargeCreepers asks CreeperPowerEvent for each creeper the bolt struck and
-// charges those not refused, with no lock held while the listeners run.
-// vanilla: Creeper.thunderHit
 func (s *Server) chargeCreepers(w *world.World, creepers []*mobEntity) {
 	if len(creepers) == 0 {
 		return

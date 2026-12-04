@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/world"
@@ -62,4 +63,36 @@ func BenchmarkIdleBlockEntities(b *testing.B) {
 			s.tickBlockEntities()
 		}
 	})
+}
+
+func BenchmarkSignTickChunkPacket(b *testing.B) {
+	for _, signs := range []int32{0, 16} {
+		b.Run(fmt.Sprintf("signs=%d", signs), func(b *testing.B) {
+			s, w := newBlockBenchServer(b, 0)
+			pos := world.ChunkPos{}
+			chunk, _ := w.Acquire(pos)
+			b.Cleanup(func() { w.Release(pos) })
+			holdBlockBenchChunks(b, s, w, 1)
+
+			state := registry.BlockOakSign.DefaultState()
+			for x := range signs {
+				w.SetBlock(x, 70, 8, state)
+				be := w.EnsureBlockEntity(x, 70, 8, world.KindSign)
+				be.Use(func(be *world.BlockEntity) {
+					be.SignFront.SetMessages([4]string{"Hello"})
+				})
+			}
+			w.FlushLighting()
+			s.tickBlockEntities()
+			packet := w.CachedChunkPacket(chunk)
+
+			b.ReportAllocs()
+			for b.Loop() {
+				s.tickBlockEntities()
+				if w.CachedChunkPacket(chunk) != packet {
+					b.Fatal("idle sign tick replaced the cached chunk packet")
+				}
+			}
+		})
+	}
 }

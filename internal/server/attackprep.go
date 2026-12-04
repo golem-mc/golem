@@ -14,9 +14,6 @@ type preparedAttack struct {
 	smash                              bool
 }
 
-// prepareAttack spends the cooldown only after the caller's target and reach checks.
-// Enchantment damage scales with recovery, independently of the critical bonus.
-// vanilla: Player.attack
 func (c *client) prepareAttack(held protocol.ItemStack, targetType int32, living bool, victim func() *rules.LootEntity) (preparedAttack, bool) {
 	b := preparedAttack{baseDamage: c.attackDamage()}
 	b.strength = rules.AttackStrengthScale(int(c.attackStrengthTicks.Load()), c.attackSpeed())
@@ -27,7 +24,6 @@ func (c *client) prepareAttack(held protocol.ItemStack, targetType int32, living
 	critical := c.canCriticalAttack(living)
 	b.damage = rules.AttackDamage(b.baseDamage, critical, b.strength)
 	magic := bonus * b.strength
-	// A zero-damage blow must not reach hurt or trigger its side effects.
 	if b.damage <= 0 && magic <= 0 {
 		return b, false
 	}
@@ -42,10 +38,7 @@ func (c *client) prepareAttack(held protocol.ItemStack, targetType int32, living
 	return b, true
 }
 
-// snapshotLoot is a non-mob victim's snapshot as a loot body, built when a
-// predicate asks and so after the caller has released the kind's lock, which
-// the snapshot's saved compound takes; nil for a victim with no snapshot, which
-// then reads by type.
+// Run the predicate after releasing the target kind's lock.
 func snapshotLoot(snap *entitySnapshot) func() *rules.LootEntity {
 	if snap == nil {
 		return nil
@@ -56,10 +49,6 @@ func snapshotLoot(snap *entitySnapshot) func() *rules.LootEntity {
 	}
 }
 
-// bindLootBodies lets a data-pack effect's loot conditions read the blow's
-// bodies: the victim, and the player as both attacker and direct attacker.
-// The origin is the victim's position, the player's when the victim has none.
-// vanilla: Enchantment.damageContext
 func (c *client) bindLootBodies(ctx *rules.EnchContext, victim func() *rules.LootEntity) {
 	ctx.BodyOf = victim
 	if victim == nil {

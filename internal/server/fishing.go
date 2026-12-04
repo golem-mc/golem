@@ -18,22 +18,10 @@ import (
 	"github.com/google/uuid"
 )
 
-// The fishing rod and its hook: Use Item casts, or retrieves a hook already
-// out. The hook's life is entity.Bobber. Hooks are session-bound: nothing
-// saves one, and one goes when its angler does.
-// vanilla: FishingRodItem.use, FishingHook
-
-// rodPitchSpread is the spread of the throw's and the retrieval's sound
-// pitch. vanilla: FishingRodItem.use
 const rodPitchSpread = 0.4
 
-// bobberOwnerRangeSquared is the squared 32 blocks a hook is held to its
-// angler by. vanilla: FishingHook.shouldStopFishing
 const bobberOwnerRangeSquared = 1024.0
 
-// The rod's wear for what a retrieve found; the grounded two overrides the
-// rest, and a reel of nothing wears none.
-// vanilla: FishingHook.retrieve
 const (
 	fishingWearBody  = 5
 	fishingWearItem  = 3
@@ -41,8 +29,6 @@ const (
 	fishingWearBeach = 2
 )
 
-// bobberEntity is one hook in a world: the entity.Bobber the simulation
-// runs, and the angler whose use decides its life.
 type bobberEntity struct {
 	hook        *entity.Bobber
 	w           *world.World
@@ -52,21 +38,17 @@ type bobberEntity struct {
 	bodyTrack[bobberTold]
 	shotMark
 
-	// tags are the scoreboard tags. Guarded by the bobber lock.
 	tags nbt.StringSet
-	// custom is the custom name, guarded like tags.
+
 	custom customName
 }
 
-// bobberTold is the catch and the bite one watcher was last told of.
 type bobberTold struct {
 	hooked int32
 	biting bool
 	name   customName
 }
 
-// bobberTracker tracks the hooks. A hook's Teleport Entity carries no
-// velocity: the motion packets do.
 var bobberTracker = trackedKind[*bobberEntity, bobberTold]{
 	admitsType:  func(typ string) bool { return typ == bobberEntityID },
 	rangeChunks: entity.BobberTracking,
@@ -88,18 +70,12 @@ var bobberTracker = trackedKind[*bobberEntity, bobberTold]{
 	own:     func(it *bobberEntity) bobberTold { return bobberTold{it.hook.HookedID, it.hook.Biting, it.custom} },
 }
 
-// newBobberEntity is a hook not yet in the world. Its schedule counts its
-// first tick as one, so its movement ticks fall on the fifth, the tenth, …
-// of its life rather than on the first.
 func newBobberEntity(hook *entity.Bobber, w *world.World, owner uuid.UUID) *bobberEntity {
 	it := &bobberEntity{hook: hook, w: w, uuid: uuid.New(), owner: owner}
 	it.tickCount = 1
 	return it
 }
 
-// handleUseFishingRod casts the rod in hand, or retrieves the angler's hook
-// already out. It reports whether the item was the rod.
-// vanilla: FishingRodItem.use
 func (c *client) handleUseFishingRod(hand int32) bool {
 	if c.player.Vitals().Dead {
 		return false
@@ -119,7 +95,6 @@ func (c *client) handleUseFishingRod(hand int32) bool {
 	return true
 }
 
-// hookOf is the angler's live hook, nil while their rod is at rest.
 func (c *client) hookOf() *bobberEntity {
 	c.srv.bobbersMu.Lock()
 	defer c.srv.bobbersMu.Unlock()
@@ -131,11 +106,7 @@ func (c *client) hookOf() *bobberEntity {
 	return nil
 }
 
-// takeBobber takes the hook out of the world's list and returns the
-// clients that were shown it, for the removal the taker sends. The
-// watchers are resolved once the lock is down: bobbersMu is a leaf lock,
-// and the player list is read outside it.
-// vanilla: Entity.discard
+// Resolve watchers after releasing bobbersMu, which is a leaf lock.
 func (s *Server) takeBobber(it *bobberEntity) []*client {
 	s.bobbersMu.Lock()
 	alive := s.bobbers[:0]
@@ -160,18 +131,12 @@ func (s *Server) takeBobber(it *bobberEntity) []*client {
 	return watchers
 }
 
-// killBobber takes a hook out of the world, its removal sent to the world
-// it stood in.
-// vanilla: Entity.kill
 func (s *Server) killBobber(it *bobberEntity) {
 	s.takeBobber(it)
 	s.broadcastWorld(it.w, protocol.IDPlayRemoveEntities,
 		removeEntitiesPayload([]int32{it.hook.ID}))
 }
 
-// teleportBobber moves a hook to the position given, its motion stopped;
-// its next movement tick tells the watchers.
-// vanilla: Entity.teleportTo
 func (s *Server) teleportBobber(it *bobberEntity, to player.Position, by string) {
 	bobberTracker.teleport(s, it, func() {
 		it.hook.SetPos(to.X, to.Y, to.Z)
@@ -180,11 +145,6 @@ func (s *Server) teleportBobber(it *bobberEntity, to player.Position, by string)
 	logTeleported("bobber", to, by)
 }
 
-// bobberTwinAt builds the hook that continues this one in another
-// dimension at pos: a copy with a new ID, let go of the body it was caught
-// in and watched by no one yet. The caller holds the bobbers' lock or has
-// taken the hook out of the list.
-// vanilla: Entity.teleportCrossDimension
 func (s *Server) bobberTwinAt(it *bobberEntity, to *dimension, pos player.Position) *bobberEntity {
 	body := *it.hook
 	body.ID = s.nextEntity()
@@ -197,10 +157,6 @@ func (s *Server) bobberTwinAt(it *bobberEntity, to *dimension, pos player.Positi
 	return &twin
 }
 
-// castBobber puts the angler's hook into their world, carrying the luck and
-// the lure of the rod's enchantments. The throw's sound plays before the
-// hook is shown; a cast costs the rod no wear.
-// vanilla: FishingRodItem.use, FishingHook(Player, Level, int, int)
 func (c *client) castBobber(hand int32) {
 	s := c.srv
 	pos := c.player.Position()
@@ -211,32 +167,21 @@ func (c *client) castBobber(hand int32) {
 		float64(pos.Yaw), float64(pos.Pitch), c.player.EntityID,
 		s.entitySeed(id), rules.FishingLuck(held, c.itemEnchContext()), rules.FishingLureTicks(held, c.itemEnchContext()))
 	it := newBobberEntity(hook, c.theWorld(), c.player.UUID)
-	// The throw's sound, at the angler's feet, half a block loud.
 	s.broadcastSoundID(c.theWorld(),
 		registry.SoundEntityFishingBobberThrow, protocol.SoundCategoryNeutral,
 		pos.X, pos.Y, pos.Z, 0.5, rodPitch(s.soundRng))
 
-	// A cancelled cast leaves the sound, the use stat and the vibration.
 	if c.pluginFish(plugin.FishCast, it, nil, nil) {
 		s.registerBobber(it)
 	}
-	// vanilla: FishingRodItem.use
 	c.awardItemStat(registry.StatTypeUsed, held.ItemID, 1)
 	c.useVibration(held, rules.GameEventItemInteractStart)
 }
 
-// rodPitch is the roll the throw's and the retrieval's sounds make their
-// pitch with.
-// vanilla: FishingRodItem.use
 func rodPitch(r *rand.Rand) float32 {
 	return float32(rodPitchSpread / (r.Float64()*rodPitchSpread + 0.8))
 }
 
-// retrieveBobber takes the angler's hook back and pays out what it holds.
-// The hook comes out of the world first, so the tick has stopped stepping
-// it before the retrieve reads it. Out of range or across a world, only the
-// hook comes back.
-// vanilla: FishingRodItem.use, FishingHook.retrieve
 func (c *client) retrieveBobber(hand int32, it *bobberEntity, rod protocol.ItemStack) {
 	s := c.srv
 	pos := c.player.Position()
@@ -245,8 +190,6 @@ func (c *client) retrieveBobber(hand int32, it *bobberEntity, rod protocol.ItemS
 	dx := pos.X - hook.X
 	dy := pos.Y - hook.Y
 	dz := pos.Z - hook.Z
-	// The shouldStopFishing of a retrieve: the rod is in hand or the use
-	// is not this one, so only the range and the world can refuse.
 	near := c.theWorld() == it.w && dx*dx+dy*dy+dz*dz <= bobberOwnerRangeSquared
 
 	var wear int32
@@ -257,23 +200,16 @@ func (c *client) retrieveBobber(hand int32, it *bobberEntity, rod protocol.ItemS
 			hooked = s.hookedPluginEntity(it)
 		}
 		if !c.pluginFish(plugin.FishCaughtEntity, it, hooked, nil) {
-			// A cancelled pull leaves the body alone and the rod unworn.
 			wear = 0
 		} else if pulled, wasItem := s.pullHookedBody(it, pos); pulled {
-			// vanilla: FishingHook.retrieve fires with no items for any hooked entity
 			c.fishingRodHookedAdvancements(nil)
 			if wasItem {
 				wear = fishingWearItem
 			}
 		} else {
-			// The body it held has gone from the world between ticks; the
-			// reel the plain hook takes is what is left.
 			wear = 0
 		}
 	} else if near && hook.Nibble > 0 {
-		// The catch: the loot roll, each stack tossed a tenth of the way
-		// toward the angler, lifted a quarter root of the distance, and an
-		// orb a stack.
 		wear = fishingWearCatch
 		lift := 0.08 * math.Sqrt(math.Sqrt(dx*dx+dy*dy+dz*dz))
 		luck := float64(hook.Luck) + c.luckAttribute()
@@ -318,7 +254,6 @@ func (c *client) retrieveBobber(hand int32, it *bobberEntity, rod protocol.ItemS
 	for _, watcher := range watchers {
 		watcher.send(protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{hook.ID}))
 	}
-	// The retrieval's sound, at the angler's feet, however the reel went.
 	s.broadcastSoundID(c.theWorld(),
 		registry.SoundEntityFishingBobberRetrieve, protocol.SoundCategoryNeutral,
 		pos.X, pos.Y, pos.Z, 1.0, rodPitch(s.soundRng))
@@ -326,15 +261,11 @@ func (c *client) retrieveBobber(hand int32, it *bobberEntity, rod protocol.ItemS
 	if near && wear > 0 {
 		c.wearHeld(hand, wear)
 	}
-	// A rod the reel's wear broke is an empty stack and posts none.
-	// vanilla: FishingRodItem.use
 	if held := c.heldItem(hand); registry.Item(held.ItemID) == registry.ItemFishingRod {
 		c.useVibration(held, rules.GameEventItemInteractFinish)
 	}
 }
 
-// hookedPluginEntity is the plugin handle of the body a hook holds, nil for a
-// kind plugins have no handle for.
 func (s *Server) hookedPluginEntity(it *bobberEntity) plugin.Entity {
 	id := it.hook.HookedID
 	if body := s.relatedByID(it.w, id); body != nil {
@@ -346,9 +277,6 @@ func (s *Server) hookedPluginEntity(it *bobberEntity) plugin.Entity {
 	return nil
 }
 
-// luckAttribute is the player's minecraft:luck attribute value, vanilla's
-// Player.getLuck, added as a float to the rod's Luck of the Sea in the
-// catch's roll.
 func (c *client) luckAttribute() float64 {
 	var luck float64
 	c.player.Attributes(func(a *player.Attributes) {
@@ -357,13 +285,6 @@ func (c *client) luckAttribute() float64 {
 	return luck
 }
 
-// pullHookedBody pulls the body the hook is caught in toward the angler,
-// vanilla's pullEntity, and tells the wire of it: the hooked player reads
-// their own pull off the entity event, and a mob's velocity goes out at
-// once because the pull lands outside its tick. Reports whether the body
-// was found in the world, and whether it was an item — the one kind the
-// reel wears three rather than five.
-// vanilla: FishingHook.retrieve, FishingHook.pullEntity, Level.broadcastEntityEvent
 func (s *Server) pullHookedBody(it *bobberEntity, angler player.Position) (pulled, wasItem bool) {
 	hook := it.hook
 	dx := (angler.X - hook.X) * 0.1
@@ -390,7 +311,6 @@ func (s *Server) pullHookedBody(it *bobberEntity, angler player.Position) (pulle
 		} else {
 			s.mobsMu.Unlock()
 			if other := s.clientByEntityID(id); other != nil && other.theWorld() == it.w {
-				// The hooked client's own entity event applies the pull.
 				pulled = true
 			}
 		}
@@ -402,12 +322,8 @@ func (s *Server) pullHookedBody(it *bobberEntity, angler player.Position) (pulle
 	return pulled, wasItem
 }
 
-// registerBobber puts a built hook into the world and shows it to every
-// player in range.
 func (s *Server) registerBobber(it *bobberEntity) { bobberTracker.register(s, it) }
 
-// bobberPairing is what shows a hook: the spawn alone while the wire's
-// defaults still describe it, with the metadata of a catch or a bite.
 func bobberPairing(it *bobberEntity) []outbound {
 	spawn := bobberSpawnPayload(it)
 	meta := bobberMetadataPayload(it)
@@ -417,8 +333,6 @@ func bobberPairing(it *bobberEntity) []outbound {
 	return spawnAndMetadata(spawn, meta)
 }
 
-// bobberSpawnPayload builds a hook's Spawn Entity; the data field names the
-// angler. vanilla: FishingHook.getAddEntityPacket
 func bobberSpawnPayload(it *bobberEntity) []byte {
 	h := it.hook
 	return spawnEntityPayload(spawnEntity{
@@ -431,22 +345,14 @@ func bobberSpawnPayload(it *bobberEntity) []byte {
 	})
 }
 
-// bobberMetadataPayload builds the Set Entity Metadata packet a hook is drawn
-// with: the fields that are not the client's defaults, or nil where none is.
 func bobberMetadataPayload(it *bobberEntity) []byte {
 	return bobberMetadataTable(it, bobberTold{})
 }
 
-// bobberMetadataDeltaPayload builds the metadata update of the fields that
-// turned since what one watcher was last told.
 func bobberMetadataDeltaPayload(it *bobberEntity, was bobberTold) []byte {
 	return bobberMetadataTable(it, was)
 }
 
-// bobberMetadataTable is the table of a hook's own two fields, each declared
-// once with its index, its serializer and its value, written where it
-// differs from was, or nil where none does.
-// vanilla: SynchedEntityData.getNonDefaultValues, packDirty
 func bobberMetadataTable(it *bobberEntity, was bobberTold) []byte {
 	h := it.hook
 	var b protocol.Buffer
@@ -456,8 +362,6 @@ func bobberMetadataTable(it *bobberEntity, was bobberTold) []byte {
 		b.PutMetadata(protocol.MetadataIndexHookedEntity, protocol.MetadataVarInt)
 		b.PutVarInt(bobberHookedWire(h.HookedID))
 	}
-	// "Is catchable" on the wire: the nibble window the client pops its
-	// bobber down in.
 	if h.Biting != was.biting {
 		b.PutMetadata(protocol.MetadataIndexBite, protocol.MetadataBoolean)
 		b.PutBool(h.Biting)
@@ -470,8 +374,6 @@ func bobberMetadataTable(it *bobberEntity, was bobberTold) []byte {
 	return b.Bytes()
 }
 
-// bobberHookedWire is the hooked-entity field's value: the body's entity ID
-// plus one, 0 for none. vanilla: FishingHook.setHookedEntity
 func bobberHookedWire(hookedID int32) int32 {
 	if hookedID == 0 {
 		return 0
@@ -479,19 +381,14 @@ func bobberHookedWire(hookedID int32) int32 {
 	return hookedID + 1
 }
 
-// bobberBiteSound is the splash of one hook's bite.
 type bobberBiteSound struct {
 	w       *world.World
 	x, y, z float64
 	pitch   float32
 }
 
-// tickBobbers runs one game tick of every hook. The anglers and the bodies
-// a hook may take are read before the bobber and mob locks; the sends run
-// after them.
 func (s *Server) tickBobbers() {
-	// The extra body locks precede the hook and mob locks. Capture the hook
-	// queries first so the other kinds can answer them under their own locks.
+	// Read other kinds' hit boxes before taking the bobber and mob locks.
 	var firstQuery [1]bobberTargetQuery
 	queries := firstQuery[:0]
 	queryIndex := make(map[*bobberEntity]int)
@@ -508,7 +405,6 @@ func (s *Server) tickBobbers() {
 	if !hasBobbers {
 		return
 	}
-	// The players of every world, read before any lock.
 	type angler struct {
 		c           *client
 		w           *world.World
@@ -551,7 +447,6 @@ func (s *Server) tickBobbers() {
 			}
 			targets := make([]entity.ArrowTarget, 0, len(list))
 			for _, a := range list {
-				// Dead and spectating players cannot keep a hook attached.
 				target := a.c.projectileTarget(a.pos, !a.canInteract)
 				target.RootVehicle = roots[a.id]
 				targets = append(targets, target)
@@ -562,8 +457,6 @@ func (s *Server) tickBobbers() {
 		q.readExtras(s)
 	}
 
-	// gone holds the removals, for a watcher the range has left or a hook
-	// that died, sent after everything else.
 	var (
 		out, gone      trackSends
 		metas          sendList
@@ -591,8 +484,6 @@ func (s *Server) tickBobbers() {
 		}
 
 		i, ok := queryIndex[it]
-		// A cast or teleport interleaved with the snapshots takes its first
-		// step with a matching query on the next tick.
 		if !ok || queries[i].box != bobberSearchBox(it.hook) || queries[i].hookedID != it.hook.HookedID {
 			alive = append(alive, it)
 			continue
@@ -605,7 +496,6 @@ func (s *Server) tickBobbers() {
 			targets = append(targets, extra.ArrowTarget)
 		}
 
-		// vanilla: FishingHook.shouldStopFishing
 		var owner *entity.BobberOwner
 		if a := byUUID[it.owner]; a != nil {
 			dx := a.pos.X - it.hook.X
@@ -669,8 +559,6 @@ func (s *Server) tickBobbers() {
 			}
 		}
 
-		// A hook that died this tick has no movement tick. The velocity goes
-		// out ahead of each watcher's move.
 		body := bobberTracker.body(it)
 		mt := body.schedule(false)
 		mt.gate = mt.gate && !it.hook.Dead
@@ -679,7 +567,6 @@ func (s *Server) tickBobbers() {
 			motion = entityVelocityPayload(it.hook.ID, it.hook.VX, it.hook.VY, it.hook.VZ)
 		}
 
-		// A watcher shown the hook this tick is told nothing more of it.
 		now := bobberTold{it.hook.HookedID, it.hook.Biting, it.custom}
 		for _, i := range body.watchers(near[it.w]) {
 			a := watchers[it.w][i]
@@ -692,7 +579,6 @@ func (s *Server) tickBobbers() {
 			if !seen || !told {
 				continue
 			}
-			// The catch and the bite go out the tick they turned in.
 			if was.own != now {
 				metas.add(a.c, outbound{id: protocol.IDPlayEntityMetadata, data: bobberMetadataDeltaPayload(it, was.own)})
 				was.own = now
@@ -751,18 +637,12 @@ func (s *Server) tickBobbers() {
 	}
 }
 
-// bobberFishing is a stage of fishing a hook's tick reached, for the
-// PlayerFishEvent fired after the locks are released.
 type bobberFishing struct {
 	it    *bobberEntity
 	state plugin.FishState
 	sound bobberBiteSound // the splash a bite makes unless a listener cancels it
 }
 
-// pluginFishing fires PlayerFishEvent for the stages a tick reached and
-// returns the bite sounds still to play. A cancelled bite is undone: the
-// nibble closes and the next tick draws the bite again.
-// vanilla: FishingHook.catchingFish
 func (s *Server) pluginFishing(stages []bobberFishing, owners map[uuid.UUID]*client) (sounds []bobberBiteSound) {
 	for _, st := range stages {
 		allowed := true
@@ -783,8 +663,6 @@ func (s *Server) pluginFishing(stages []bobberFishing, owners map[uuid.UUID]*cli
 	return sounds
 }
 
-// bobberParticle is one particle emission a hook's tick left, carried out
-// of the locks for the send after them.
 type bobberParticle struct {
 	w                 *world.World
 	particle          int32
@@ -793,14 +671,10 @@ type bobberParticle struct {
 	count             int32
 }
 
-// isFishingRod reports whether the stack is the rod.
 func isFishingRod(stack protocol.ItemStack) bool {
 	return registry.Item(stack.ItemID) == registry.ItemFishingRod
 }
 
-// enchPieces is every equipment slot of the player, for effects that walk the
-// killer's equipment.
-// vanilla: EnchantmentHelper.runIterationOnEquipment
 func (c *client) enchPieces() []rules.EnchPiece {
 	var pieces []rules.EnchPiece
 	c.player.Inventory(func(inv *player.Inventory) {

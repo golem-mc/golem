@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// honeySlide is one body's slide down a honey block's side this tick.
 type honeySlide struct {
 	w       *world.World
 	id      int32
@@ -44,7 +43,6 @@ func (s *Server) slideMannequinHoney(ent *mannequinEntity, h honeySlide, silent 
 	s.tellWatchers(h.w, watchers, []outbound{{id: protocol.IDPlayEntityEvent, data: entityEventPayload(h.id, protocol.EntityEventHoneySlideParticles)}})
 }
 
-// appendSlides adds n slides of one body.
 func appendSlides(list []honeySlide, h honeySlide, n int) []honeySlide {
 	for range n {
 		list = append(list, h)

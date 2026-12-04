@@ -10,9 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// FetchProfileByName is the profile of an online player, then of a user cache
-// entry, with that name in any case. This server has no Mojang lookup.
-// vanilla: ProfileResolver.fetchByName
+// Profile lookup stays local. Vanilla can query the session service.
 func (ws worldScope) FetchProfileByName(name string) (player.Profile, bool) {
 	ws.srv.mu.RLock()
 	for _, c := range ws.srv.clients {
@@ -31,8 +29,6 @@ func (ws worldScope) FetchProfileByName(name string) (player.Profile, bool) {
 	return player.Profile{}, false
 }
 
-// FetchProfileByID is FetchProfileByName for a UUID.
-// vanilla: ProfileResolver.fetchById
 func (ws worldScope) FetchProfileByID(id uuid.UUID) (player.Profile, bool) {
 	if c := ws.srv.clientByUUID(id); c != nil {
 		return c.player.Profile, true
@@ -45,8 +41,6 @@ func (ws worldScope) FetchProfileByID(id uuid.UUID) (player.Profile, bool) {
 	return player.Profile{}, false
 }
 
-// AvatarProfile is the profile of a player or a mannequin.
-// vanilla: Avatar.getProfile
 func (ws worldScope) AvatarProfile(e command.Entity) (nbt.Compound, bool) {
 	return avatarProfile(ws.srv, e)
 }

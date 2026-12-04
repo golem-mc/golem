@@ -1,6 +1,7 @@
 package blockchanges
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -52,13 +53,40 @@ func TestLightArrivesBeforeTheBlockPacketsOfItsFlush(t *testing.T) {
 	}
 }
 
-// lightMasks reads an Update Light payload's chunk position and four masks.
-func lightMasks(t *testing.T, data []byte) (x, z int32, sky, block, emptySky, emptyBlock uint64) {
-	t.Helper()
-	r := protocol.NewReader(data)
-	x, z = r.ReadVarInt(), r.ReadVarInt()
-	set := r.ReadBitSet
-	return x, z, set(), set(), set(), set()
+func TestFillSendsLightBeforeBlocksOnFirstFlush(t *testing.T) {
+	t.Parallel()
+	srv, builder, edge := edgeRig(t, servertest.OpsListing(t, "Builder"))
+	stone := servertest.BlockState(t, "minecraft:stone")
+	var ids []int32
+	collect := func(id int32, data []byte) {
+		switch id {
+		case protocol.IDPlayUpdateLight:
+			if u := servertest.ReadLightUpdate(t, data); u.X == 0 && u.Z == 0 {
+				ids = append(ids, id)
+			}
+		case protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks:
+			cells := servertest.BlockChangesIn(t, id, data)
+			if slices.ContainsFunc(cells, func(c servertest.BlockChange) bool {
+				return c.Y == 170 && c.X >= 4 && c.X <= 15 && c.Z >= 4 && c.Z <= 12 && c.State == stone
+			}) {
+				ids = append(ids, id)
+			}
+		}
+	}
+
+	builder.ChatCommand("fill 4 170 4 15 170 12 stone")
+	builder.Settle()
+	srv.WaitRelights()
+	edge.SettleAndCollect(collect)
+	beforeFlush := len(ids)
+	edge.ReadTicks(srv, 1, func(id int32, data []byte) bool {
+		collect(id, data)
+		return false
+	})
+	want := []int32{protocol.IDPlayUpdateLight, protocol.IDPlaySectionBlocks}
+	if beforeFlush != 0 || !slices.Equal(ids, want) {
+		t.Fatalf("got packets %v (%d before the flush), want Update Light then Update Section Blocks on the flush", ids, beforeFlush)
+	}
 }
 
 // A /setblock with a block entity tag arrives as the Block Update, then the
@@ -96,7 +124,7 @@ func TestUpdateLightGoesOnlyToBorderPlayers(t *testing.T) {
 	var edgeLight bool
 	edge.ReadTicks(srv, 1, func(id int32, data []byte) bool {
 		if id == protocol.IDPlayUpdateLight {
-			if x, z, _, _, _, _ := lightMasks(t, data); x == 0 && z == 0 {
+			if u := servertest.ReadLightUpdate(t, data); u.X == 0 && u.Z == 0 {
 				edgeLight = true
 			}
 		}

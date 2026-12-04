@@ -862,3 +862,25 @@ func carryIntoNether(t *testing.T, srv *server.Server, c *servertest.Client, nam
 		t.Fatalf("%s never arrived in the nether", name)
 	}
 }
+
+// TestMealClampsNegativeSaturation checks that a food component whose
+// saturation is negative drains the player's saturation only down to zero,
+// so the next meal is not spent repaying a deficit.
+// vanilla: FoodData.add
+func TestMealClampsNegativeSaturation(t *testing.T) {
+	t.Parallel()
+	srv, w := givenWindowed(t, servertest.SurvivalTestConfig(), `apple[food={nutrition:0,saturation:-25,can_always_eat:true}]`)
+	eat := func(want float32) {
+		t.Helper()
+		w.UseItemRightClicks(protocol.HandMain)
+		data := w.ExpectWithinTicks(srv, 32, protocol.IDPlaySetHealth)
+		if got := servertest.ExpectHealthReport(w.Client, data).Saturation; got != want {
+			t.Errorf("saturation after the meal = %v, want %v", got, want)
+		}
+	}
+	eat(0)
+
+	w.ChatCommand("give @s apple[food={nutrition:0,saturation:3,can_always_eat:true}]")
+	servertest.AwaitSlotUpdates(t, w.Client, 1)
+	eat(3)
+}

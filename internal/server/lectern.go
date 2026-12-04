@@ -17,14 +17,10 @@ const (
 	lecternBookPutSound = registry.SoundItemBookPut
 )
 
-// lecternBookHeld reports whether an item is one of the lectern_books.
 func lecternBookHeld(stack protocol.ItemStack) bool {
 	return !stack.Empty() && (stack.ItemID == int32(registry.ItemWrittenBook) || stack.ItemID == int32(registry.ItemWritableBook))
 }
 
-// useLectern puts the held book on an empty lectern, reporting whether the
-// click was spent; a lectern with a book leaves the click to its window.
-// vanilla: LecternBlock.useItemOn, LecternBlock.tryPlaceBook
 func (c *client) useLectern(hand, x, y, z int32) bool {
 	w := c.theWorld()
 	state := w.BlockAt(x, y, z)
@@ -41,7 +37,6 @@ func (c *client) useLectern(hand, x, y, z int32) bool {
 	}
 	one := held
 	one.Count = 1
-	// vanilla: LecternBlockEntity.setBook
 	one, _ = rules.ResolveBook(one, func(t protocol.Text) protocol.Text { return command.ResolveText(c, t) })
 	be.Use(func(b *world.BlockEntity) {
 		b.Put(0, one)
@@ -57,9 +52,6 @@ func (c *client) useLectern(hand, x, y, z int32) bool {
 	return true
 }
 
-// useLecternWithoutItem is the lectern's main-hand use after the item
-// declined: a booked lectern opens its window; a bookless one still
-// swallows a click made with an item. vanilla: LecternBlock.useWithoutItem
 func (c *client) useLecternWithoutItem(hand, x, y, z int32, state uint16) (bool, error) {
 	if hand != protocol.HandMain {
 		return false, nil
@@ -73,8 +65,6 @@ func (c *client) useLecternWithoutItem(hand, x, y, z int32, state uint16) (bool,
 	return true, err
 }
 
-// lecternBookChanged writes has_book and clears powered, telling everyone.
-// vanilla: LecternBlock.resetBookState
 func (s *Server) lecternBookChanged(w *world.World, x, y, z int32, hasBook bool, ctx rules.GameEventContext) {
 	s.afterLecternWake(w, func(p *world.Physics) ([]world.BlockChange, []world.Effect, []world.TNTPrime) {
 		return p.LecternBookChanged(x, y, z, hasBook)
@@ -83,8 +73,6 @@ func (s *Server) lecternBookChanged(w *world.World, x, y, z int32, hasBook bool,
 	s.gameEvent(w, rules.GameEventBlockChange, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, ctx)
 }
 
-// lecternPageChanged pulses powered and plays the page turn within
-// earshot. vanilla: LecternBlock.signalPageChange
 func (s *Server) lecternPageChanged(w *world.World, x, y, z int32) {
 	s.afterLecternWake(w, func(p *world.Physics) ([]world.BlockChange, []world.Effect, []world.TNTPrime) {
 		return p.LecternPageChanged(x, y, z)
@@ -105,8 +93,6 @@ func (s *Server) afterLecternWake(w *world.World, wake func(*world.Physics) ([]w
 	s.tellBlockChanges(w, changes)
 }
 
-// handleLecternButton runs a lectern window press: turn a page or take the
-// book; an impossible press changes nothing. vanilla: LecternMenu.clickMenuButton
 func (c *client) handleLecternButton(view windowView, button int32) error {
 	if view.w == nil || view.be == nil || c.player.GameMode() == protocol.GameModeSpectator {
 		return nil
@@ -138,8 +124,6 @@ func (c *client) handleLecternButton(view windowView, button int32) error {
 	return nil
 }
 
-// lecternPageSent tells every window on the lectern its page.
-// vanilla: AbstractContainerMenu.broadcastChanges
 func (s *Server) lecternPageSent(w *world.World, x, y, z, page int32) {
 	s.containerViewers(w, x, y, z, nil, func(v *client) {
 		if window := v.openContainerWindow(); window != nil && window.kind == windowLectern {
@@ -148,8 +132,6 @@ func (s *Server) lecternPageSent(w *world.World, x, y, z, page int32) {
 	})
 }
 
-// takeLecternBook gives the player the book, or drops it with no room.
-// vanilla: LecternMenu.clickMenuButton
 func (c *client) takeLecternBook(view windowView) error {
 	w, x, y, z := view.w.w, view.w.x, view.w.y, view.w.z
 	if c.pluginListening(pluginruntime.PlayerTakeLecternBook) {
@@ -181,14 +163,11 @@ func (c *client) takeLecternBook(view windowView) error {
 	return nil
 }
 
-// lecternHasBookAt reports whether the block is a lectern with has_book.
 func lecternHasBookAt(w *world.World, x, y, z int32) bool {
 	state := w.BlockAt(x, y, z)
 	return registry.BlockOf(state) == registry.BlockLectern && registry.StateBool(state, registry.PropHasBook)
 }
 
-// spawnLecternBook throws a broken lectern's book out on the side it faced.
-// vanilla: LecternBlockEntity.preRemoveSideEffects
 func (s *Server) spawnLecternBook(w *world.World, x, y, z int32, state uint16, book protocol.ItemStack) {
 	px, py, pz := entity.LecternBookDropSpot(registry.StateValue(state, registry.PropFacing), x, y, z)
 	vx, vy, vz := entity.PopVelocity(s.popRng)
