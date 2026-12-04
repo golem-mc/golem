@@ -63,10 +63,6 @@ func grindstoneStripped(copy protocol.ItemStack) protocol.ItemStack {
 	return copy
 }
 
-// grindstoneMerge merges two single same items: remaining durability summed
-// plus a twentieth of the larger max, which the result keeps. An item that
-// neither wears nor breaks pairs only with its twin, as a stack of two.
-// vanilla: GrindstoneMenu.mergeItems, ItemStack.isDamageableItem, ItemStack.matches
 func grindstoneMerge(input, additional protocol.ItemStack) protocol.ItemStack {
 	count := int32(1)
 	damageable := registry.StackDamageable(input)
@@ -78,14 +74,15 @@ func grindstoneMerge(input, additional protocol.ItemStack) protocol.ItemStack {
 	}
 	merged := input
 	merged.Count = count
-	// The curse merge writes into the stack it is handed, and its maps
-	// alias the caller's: the merge answers with copies of them.
+	// The curse merge must not mutate the input's enchantments.
 	merged.Enchantments = cloneEnchantments(input.Enchantments)
 	merged.StoredEnchantments = cloneEnchantments(input.StoredEnchantments)
 	if damageable {
 		inputMax, additionalMax := registry.StackMaxDamage(input), registry.StackMaxDamage(additional)
 		maxDamage := max(inputMax, additionalMax)
-		remaining := (inputMax - input.Damage) + (additionalMax - additional.Damage) + maxDamage*5/100
+		inputRemaining := inputMax - registry.ClampDamage(input.Damage, inputMax)
+		additionalRemaining := additionalMax - registry.ClampDamage(additional.Damage, additionalMax)
+		remaining := inputRemaining + additionalRemaining + maxDamage*5/100
 		registry.SetStackMaxDamage(&merged, maxDamage)
 		merged.SetDamage(max(maxDamage-remaining, 0))
 	}

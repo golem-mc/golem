@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: EnvironmentAttributeSystem.addDynamicLayers, Mob.isSunBurnTick,
-// DaylightDetectorBlock.updateSignalStrength
 func TestPackDimensionTypesEvaluateTimelines(t *testing.T) {
 	// Pack registries are process-wide; finish before the parallel tests start.
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil); registry.ApplyPackTags(nil) })
@@ -35,10 +33,9 @@ func TestPackDimensionTypesEvaluateTimelines(t *testing.T) {
 	srv, c := servertest.Join(t, cfg, "Voyager", servertest.OpsListing(t, "Voyager"))
 	servertest.HoldTicks(t, srv)
 	srv.SetPaused(true)
+	t.Cleanup(srv.HoldChunkSenders())
 	for _, name := range []string{"day", "still", "shift"} {
 		dim := "pk:" + name
-		// Holding the chunk loads it on this goroutine's terms, not the
-		// sender's backlog, which the dimension switch does not reset.
 		t.Cleanup(srv.HoldChunkInDimension(dim, 6, 6))
 		c.ChatCommand("execute in " + dim + " run tp @s 0 64 0")
 		c.ExpectWithinTicks(srv, 200, protocol.IDPlayRespawn)
@@ -63,8 +60,6 @@ func TestPackDimensionTypesEvaluateTimelines(t *testing.T) {
 				}
 				return false
 			}
-			// One detector period; the zombie's ignition roll is seeded, so
-			// a burn shows within it.
 			c.ReadTicks(srv, 20, sawFire)
 			power, burn := 15, false
 			if name == "day" {

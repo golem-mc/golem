@@ -111,7 +111,6 @@ func (m *Mob) InvalidateMetadata() {
 	m.metadataRevision++
 	m.metadataDirty[0] |= 0xffffffffffffffff
 	m.metadataDirty[1] |= 0xf
-	m.cacheBoxDimensions()
 }
 
 // SetMetadataHealth stores and invalidates; simulation side effects belong to its caller.
@@ -434,6 +433,7 @@ func (m *Mob) SetMetadataFrogCroaking(value bool) {
 func (m *Mob) SetMetadataCamelLastPose(value int64) {
 	before0 := m.CamelSitting()
 	before1 := m.camel.lastPose
+	beforeBox := m.CamelSitting()
 	m.camel.lastPose = value
 	changed := false
 	if before0 != (m.CamelSitting()) {
@@ -446,7 +446,9 @@ func (m *Mob) SetMetadataCamelLastPose(value int64) {
 	}
 	if changed {
 		m.metadataRevision++
-		m.cacheBoxDimensions()
+		if beforeBox != m.CamelSitting() {
+			m.cacheBoxDimensions()
+		}
 	}
 }
 

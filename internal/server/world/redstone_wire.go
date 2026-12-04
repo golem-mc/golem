@@ -147,19 +147,15 @@ func (p *Physics) wireTargetStrength(x, y, z int32) int {
 	return block
 }
 
-// wireBlockSignal is the strongest direct signal of the neighbours, with the
-// wire's should-signal gate off so wires answer nothing.
-// vanilla: getBlockSignal
 func (p *Physics) wireBlockSignal(x, y, z int32) int {
 	prev := p.wireShouldSignal
 	p.wireShouldSignal = false
 	defer func() { p.wireShouldSignal = prev }()
 	best := 0
 	for _, d := range updateNeighborOrder {
-		gx, gy, gz := x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2]
-		if s := p.signalThrough(gx, gy, gz, p.w.BlockAt(gx, gy, gz), blocklogic.Opposite(d)); s > best {
+		if s := p.signalAt(x, y, z, d); s > best {
 			if best = s; best >= 15 {
-				break
+				return 15
 			}
 		}
 	}

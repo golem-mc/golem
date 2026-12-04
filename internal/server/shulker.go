@@ -174,6 +174,7 @@ func (t *mobDimTick) shulkerTeleported(fx *mobEffects, ev entity.MobEvent) {
 type bulletStrike struct {
 	w        *world.World
 	id       int32
+	silent   bool
 	x, y, z  float64
 	watchers watcherSet[toldBody[struct{}]]
 }
@@ -182,7 +183,7 @@ type bulletStrike struct {
 func (it *thrownEntity) strikeBullet() bulletStrike {
 	t := it.throwable
 	t.Dead = true
-	hit := bulletStrike{w: it.w, id: t.ID, x: t.X, y: t.Y, z: t.Z, watchers: it.tracked}
+	hit := bulletStrike{w: it.w, id: t.ID, silent: t.Silent, x: t.X, y: t.Y, z: t.Z, watchers: it.tracked}
 	it.tracked = nil
 	return hit
 }
@@ -194,7 +195,9 @@ func (s *Server) bulletStruck(hit bulletStrike) {
 			c.sendIn(hit.w, protocol.IDPlayRemoveEntities, data)
 		}
 	}
-	s.broadcastSoundID(hit.w, registry.SoundEntityShulkerBulletHurt, protocol.SoundCategoryHostile, hit.x, hit.y, hit.z, 1, 1)
+	if !hit.silent {
+		s.broadcastSoundID(hit.w, registry.SoundEntityShulkerBulletHurt, protocol.SoundCategoryHostile, hit.x, hit.y, hit.z, 1, 1)
+	}
 	s.sendParticles(hit.w, protocol.ParticleCrit, hit.x, hit.y, hit.z, 0.2, 0.2, 0.2, 0, 15)
 	s.gameEvent(hit.w, rules.GameEventEntityDamage, hit.x, hit.y, hit.z, rules.GameEventContext{})
 }

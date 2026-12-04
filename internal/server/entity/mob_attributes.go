@@ -399,11 +399,28 @@ func (m *Mob) SetAttributes(a *player.Attributes) {
 	}
 	m.attrs = a
 	if a != nil {
-		a.SetScaleChangeHook(m.cacheBoxDimensions)
+		a.SetScaleChangeHook(m.cacheAttributeDimensions)
 	}
-	m.cacheBoxDimensions()
+	m.cacheAttributeDimensions()
 	m.attrWorn = [8]protocol.ItemStack{} // the next sync lays every slot's modifiers again
 	m.attrWornValid = false
+}
+
+func (m *Mob) cacheAttributeDimensions() {
+	// Until the first tick, only a pose or size change can replace the installed box.
+	if m.loadScaleRefresh != pendingLoadedScale {
+		m.cacheBoxDimensions()
+	}
+}
+
+func (m *Mob) applyLoadedScale(w World) {
+	if m.loadScaleRefresh != pendingLoadedScale {
+		return
+	}
+	oldWidth, oldHeight := m.width(), m.height()
+	m.loadScaleRefresh = noLoadedScaleRefresh
+	m.cacheBoxDimensions()
+	m.refreshScaleDimensions(w, oldWidth, oldHeight)
 }
 
 // Attributes is the installed attribute map, nil for none.
@@ -412,14 +429,26 @@ func (m *Mob) Attributes() *player.Attributes { return m.attrs }
 // vanilla: LivingEntity.readAdditionalSaveData, before health and the subclass setters
 func (m *Mob) loadAttributes(compound nbt.Compound) {
 	list, ok := nbt.Get[nbt.List](compound, "attributes")
+	checkScale := m.loadScaleRefresh == checkLoadedScale
 	if !ok {
+		if checkScale {
+			m.loadScaleRefresh = noLoadedScaleRefresh
+		}
 		return
+	}
+	var oldScale float64
+	if checkScale {
+		oldScale = m.attrScale()
+		m.loadScaleRefresh = pendingLoadedScale
 	}
 	if savedAttrEdits(list, m) {
 		m.SetAttributes(m.BuildAttributes(list))
 	} else if m.attrs != nil {
 		// A traits-only merge can still update a map already in use.
 		m.attrs.Load(list)
+	}
+	if checkScale && m.attrScale() == oldScale {
+		m.loadScaleRefresh = noLoadedScaleRefresh
 	}
 }
 
@@ -558,14 +587,21 @@ func (m *Mob) EditAttributes(w World, edit func(*player.Attributes)) bool {
 	if m.attrScale() == oldScale {
 		return false
 	}
-	// vanilla: Vex.tick holds noPhysics through the dimension refresh.
-	if m.Type != TypeVex {
-		m.refreshDimensions(w, oldWidth, oldHeight)
-		if m.IsShulker() && !m.RidesVehicle {
-			m.snapShulker()
-		}
+	if m.loadScaleRefresh != pendingLoadedScale {
+		m.refreshScaleDimensions(w, oldWidth, oldHeight)
 	}
 	return true
+}
+
+func (m *Mob) refreshScaleDimensions(w World, oldWidth, oldHeight float64) {
+	// vanilla: Vex.tick holds noPhysics through the dimension refresh.
+	if m.Type == TypeVex {
+		return
+	}
+	m.refreshDimensions(w, oldWidth, oldHeight)
+	if m.IsShulker() && !m.RidesVehicle {
+		m.snapShulker()
+	}
 }
 
 // savedAttrEdits reports whether the saved attributes list holds an

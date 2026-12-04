@@ -14,6 +14,52 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
+func TestComparatorReadsDropperStackLimit(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.AttachActor(t)
+	servertest.HoldTicks(t, srv)
+
+	for i, tc := range []struct {
+		name, item string
+		stacks     int
+		want       string
+	}{
+		{"limit_99", "stone[max_stack_size=99] 54", 1, "1"},
+		{"default_limit", "stone 54", 1, "2"},
+		{"limit_7", "stone[max_stack_size=7] 3", 3, "2"},
+	} {
+		c.Run(t, tc.name, func(t *testing.T) {
+			x := int32(4 + 3*i)
+			servertest.Setblock(t, c, x, 64, 0, "dropper")
+			servertest.Setblock(t, c, x, 64, 2, "redstone_wire")
+			servertest.Setblock(t, c, x, 64, 1, "comparator[facing=north]")
+			servertest.RunTicks(t, srv, 2)
+			for slot := range tc.stacks {
+				c.ChatCommand(fmt.Sprintf("item replace block %d 64 0 container.%d with %s", x, slot, tc.item))
+			}
+			c.Settle()
+			slots := srv.InventoryAt(x, 64, 0)
+			if len(slots) != 9 {
+				t.Fatalf("dropper has %d slots, want 9", len(slots))
+			}
+			for i, stack := range slots {
+				if stack.Empty() != (i >= tc.stacks) {
+					t.Fatalf("dropper slot %d contains %v", i, stack)
+				}
+			}
+
+			servertest.RunTicks(t, srv, 1)
+			if got := servertest.WirePowerAt(srv, x, 64, 2); got != "0" {
+				t.Fatalf("wire power after one tick = %s, want 0", got)
+			}
+			servertest.RunTicks(t, srv, 1)
+			if got := servertest.WirePowerAt(srv, x, 64, 2); got != tc.want {
+				t.Fatalf("wire power after two ticks = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
 // placeAComparatorNorthOfHalf places a comparator one block north of the
 // chest half at (x, y, z), clicking the half's north face while sneaking so
 // the click builds instead of opening the pair. The player looks north, so
