@@ -107,6 +107,7 @@ func TestVehicleQuerySurvivesIndexDropWhileWaitingForBoats(t *testing.T) {
 	func() {
 		s.boatsMu.Lock()
 		defer s.boatsMu.Unlock()
+		// The lookup must be parked on boatsMu, having released minecartsMu, when the index drops.
 		go func() { done <- s.entityContainerAt(w, 0, 64.5, 0.5, nil) }()
 		for i := 0; !parkedOnBoatsMu(); i++ {
 			if i > 5000 {

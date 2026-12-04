@@ -89,6 +89,7 @@ func startHungTick(t *testing.T, maxTickTime int64) (*Server, *fakeWatchClock, t
 		s.Shutdown()
 	})
 
+	// The tick loop is the only waiter on the clock, so the first wait is its own.
 	clock.set(<-clock.waits)
 	<-entered
 	return s, clock, time.Unix(0, s.nextTickNanos.Load())

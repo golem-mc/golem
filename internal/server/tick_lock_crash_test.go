@@ -29,9 +29,7 @@ func TestATickPanicUnderAKindLockReleasesIt(t *testing.T) {
 	}{
 		{"mob tick", func(s *Server, mu *sync.Mutex) bool { return mu == &s.mobsMu }, false},
 		{"item tick", func(s *Server, mu *sync.Mutex) bool { return mu == &s.itemsMu }, false},
-		// The second of two locks held at once.
 		{"nested locks", func(s *Server, mu *sync.Mutex) bool { return len(s.tickLocks) == 2 }, false},
-		// The phases around a tick's locked step.
 		{"input reader", func(s *Server, mu *sync.Mutex) bool { return lockTakenIn("readHerdInputs") }, false},
 		{"departure sweep", func(s *Server, mu *sync.Mutex) bool {
 			return mu == &s.orbsMu && lockTakenIn("sweepDepartingEntities")

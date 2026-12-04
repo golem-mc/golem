@@ -49,16 +49,12 @@ func (ws worldScope) logSummon(msg string, args ...any) {
 	slog.Debug(msg, append(args, "by", ws.by().Name)...)
 }
 
-// OnlinePlayers returns every player's profile in player-list order, /list's
-// order.
 func (ws worldScope) OnlinePlayers() []player.Profile { return ws.srv.onlineProfiles() }
 
 func (ws worldScope) MaxPlayers() int { return int(ws.srv.maxPlayers.Load()) }
 
 func (ws worldScope) OnlineMode() bool { return ws.srv.Config.OnlineMode }
 
-// OnlineTargets returns every player as a target in player-list order,
-// vanilla's selector resolution order.
 func (ws worldScope) OnlineTargets() []command.Target {
 	clients := ws.srv.playerClients()
 	targets := make([]command.Target, 0, len(clients))

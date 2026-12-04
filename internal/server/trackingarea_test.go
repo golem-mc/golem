@@ -37,7 +37,6 @@ func TestTrackingAreaScratchReuse(t *testing.T) {
 	}
 	area := n.area
 
-	// The same area, reused for a smaller population in a new order.
 	rev := slices.Clone(clients[:10])
 	slices.Reverse(rev)
 	n = nearbyTracking(view(rev))
