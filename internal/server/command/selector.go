@@ -386,8 +386,6 @@ func (sel *Selector) sortAndLimit(src Source, pos player.Position, entities []En
 				}
 				return 0
 			}
-			// Both operations keep the first pick on ties.
-			// vanilla: EntitySelectorParser.ORDER_NEAREST / ORDER_FURTHEST
 			if sel.MaxResults == 1 {
 				entities[0] = slices.MinFunc(picks, compare).e
 			} else {

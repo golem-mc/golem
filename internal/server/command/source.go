@@ -32,8 +32,6 @@ type EntityQuery struct {
 	Limit  int
 	Accept func(Entity) bool
 
-	// Order, with Limit, asks for the nearest or furthest to Anchor that pass
-	// Accept, nearest first.
 	Order  int
 	Anchor player.Position
 
