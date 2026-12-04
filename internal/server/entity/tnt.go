@@ -207,10 +207,6 @@ func (t *TNT) pushByFluids(w World) {
 	}
 }
 
-func (b *TNT) FallDistance() float64 { return b.fallDistance }
-
-func (b *TNT) SetFallDistance(d float64) { b.fallDistance = d }
-
 func (t *TNT) TakeBounce() bool {
 	n := t.bounced
 	t.bounced = false

@@ -5781,11 +5781,6 @@ func (m *Mob) TakeDamagedEvent() bool {
 	return d
 }
 
-// SetMemoryMapOrder selects the immutable native memory-map packing context.
-func (m *Mob) SetMemoryMapOrder(order *MemoryMapOrder) {
-	m.memoryMapOrder = order
-}
-
 // TargetWhy is which goal chose a mob's target, for the goals whose choice a
 // plugin tells from the closest-entity search.
 type TargetWhy struct {

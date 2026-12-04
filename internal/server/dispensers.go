@@ -25,7 +25,7 @@ type dispenseAct struct {
 	pushed containerTarget
 }
 
-// Release the dispenser lock before acting on the world, which may take the engine lock.
+// Never hold the dispenser lock into the engine: a comparator holds the engine lock while waiting for it.
 func (s *Server) runDispense(w *world.World, d world.Dispense) {
 	block := registry.BlockOf(w.BlockAt(d.X, d.Y, d.Z))
 	if block == registry.BlockCrafter {
@@ -39,9 +39,6 @@ func (s *Server) runDispense(w *world.World, d world.Dispense) {
 	be := w.BlockEntity(d.X, d.Y, d.Z)
 	if be == nil {
 		return
-	}
-	if decideHook := s.dispenseDecideHook; decideHook != nil {
-		decideHook()
 	}
 	dice := s.dispenseRng
 
@@ -60,9 +57,6 @@ func (s *Server) runDispense(w *world.World, d world.Dispense) {
 		return
 	}
 
-	if dispenseActHook := s.dispenseActHook; dispenseActHook != nil {
-		dispenseActHook()
-	}
 	var act dispenseAct
 	if cancelled := s.pluginDispense(w, &visit, &d, dropper); cancelled {
 		act.back = visit.taken

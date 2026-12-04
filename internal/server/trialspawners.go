@@ -181,7 +181,6 @@ func (h *trialHost) OminousItems(table string, x, y, z int32) []protocol.ItemSta
 		return stacks
 	}
 	stacks, _ := h.s.rollLootWith(&rules.LootContext{Level: h.s.lootLevelWithoutOrigin(h.dim.w)}, table, h.s.world.SeedValue()+cell)
-	h.s.ominousRolls++
 	if h.s.ominousLoot == nil {
 		h.s.ominousLoot = map[ominousLootKey][]protocol.ItemStack{}
 	}

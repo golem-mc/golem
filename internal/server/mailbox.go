@@ -29,8 +29,6 @@ type mailbox struct {
 	writing sync.Mutex
 	held    atomic.Bool
 
-	holdSeam atomic.Pointer[func()]
-
 	// mu guards queue, queued (bytes) and closing.
 	mu    sync.Mutex
 	queue []outbound
@@ -308,9 +306,6 @@ func (c *client) holdWriter() (release func(), err error) {
 	m := c.out
 	if m == nil {
 		return func() {}, nil
-	}
-	if before := m.holdSeam.Swap(nil); before != nil {
-		(*before)()
 	}
 	m.writing.Lock()
 	m.held.Store(true)

@@ -623,9 +623,6 @@ func (g *goatRamGoal) Stop(t *tickView) {
 // SetGoatRamCooldown sets the RAM_COOLDOWN_TICKS memory.
 func (m *Mob) SetGoatRamCooldown(ticks int) { m.Goat.ram.cooldown = ticks }
 
-// RamCooldown reports the RAM_COOLDOWN_TICKS memory, 0 when absent.
-func (m *Mob) RamCooldown() int { return m.Goat.ram.cooldown }
-
 // SetLoadedYaw is Entity.load's rotation: head yaw is set before body yaw,
 // and a goat's head stays within 15 degrees of the body it had before, 0 on
 // a fresh mob.
