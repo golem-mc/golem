@@ -340,6 +340,34 @@ func BenchmarkFluidSingleOutlet(b *testing.B) {
 	}
 }
 
+func BenchmarkLavaSourceOutlets(b *testing.B) {
+	w := newTestWorld(b, NewFlatGenerator())
+	b.Cleanup(func() { w.Close() })
+	w.Acquire(ChunkPos{})
+	const x, y, z = 8, 80, 8
+	w.SetBlock(x, y-1, z, stoneState)
+	source := lavaByLevel[0]
+	w.SetBlock(x, y, z, source)
+	for _, d := range horizontal4 {
+		for dy := int32(-1); dy <= 0; dy++ {
+			w.SetBlock(x+d[0], y+dy, z+d[1], airState)
+		}
+	}
+	w.FlushLighting()
+	fs := fluidHolding(source)
+	var flows [4]fluidState
+	var winners [4]bool
+	b.ReportAllocs()
+	for b.Loop() {
+		flows, winners = fluidSideFlows(w, x, y, z, source, fs, fluidBehaviours[fluidLava])
+	}
+	for i := range flows {
+		if !winners[i] || flows[i] != (fluidState{kind: fluidLava, amount: 6}) {
+			b.Fatalf("side %d = %+v winner %v, want nonfalling amount 6", i, flows[i], winners[i])
+		}
+	}
+}
+
 func BenchmarkLavaBesideSlabs(b *testing.B) {
 	w := newTestWorld(b, NewFlatGenerator())
 	b.Cleanup(func() { w.Close() })

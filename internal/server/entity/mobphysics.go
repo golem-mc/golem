@@ -71,22 +71,32 @@ func blockExtent(state uint16) float64 {
 	return world.CollisionTop(state)
 }
 
-// onClimbable is LivingEntity.onClimbable: a ladder, vine, scaffolding, or
-// an open trapdoor over a ladder at the feet. The spider uses its climbing
-// flag instead.
-// vanilla: LivingEntity.onClimbable, Spider.onClimbable
 func (m *Mob) onClimbable(w World) bool {
-	if m.is(TypeSpider) {
-		return m.Climbing
+	climbs, from := m.climbable(w, func() uint16 { return feetBlock(w, m.X, m.Y, m.Z) })
+	if from != "" {
+		m.climbedFrom = from
 	}
-	cell := m.cell()
-	state := w.BlockAt(cell.X, cell.Y, cell.Z)
-	if !rules.IsClimbable(state, w.BlockAt(cell.X, cell.Y-1, cell.Z)) {
-		return false
+	return climbs
+}
+
+func (m *Mob) climbable(w World, feet func() uint16) (bool, rules.FallLocation) {
+	if IsEquine(m.Type) {
+		return false, ""
 	}
-	// vanilla: LivingEntity.lastClimbablePos
-	m.climbedFrom = rules.BlockFallLocation(state)
-	return true
+	switch m.family() {
+	case TypeHappyGhast, TypeGhast, TypePhantom:
+		return false, ""
+	case TypeSpider:
+		return m.Climbing, ""
+	}
+	state := feet()
+	if !rules.IsClimbable(state, func() uint16 {
+		c := m.cell()
+		return w.BlockAt(c.X, c.Y-1, c.Z)
+	}) {
+		return false, ""
+	}
+	return true, rules.BlockFallLocation(state)
 }
 
 // gravity is LivingEntity.getGravity, including Entity.isNoGravity.
@@ -225,10 +235,8 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 		m.VZ += m.walk.dirZ * pull
 	}
 
+	var climbedTo rules.FallLocation
 	if !inFluid {
-		// handleOnClimbable: sideways speed and the fall clamped to ±0.15, and the
-		// banked fall cleared before the move, so a body caught by a ladder lands
-		// nothing.
 		climbing := m.onClimbable(w)
 		if climbing {
 			m.FallDistance = 0
@@ -239,14 +247,14 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 			}
 		}
 
-		m.moveBody(w, m.VX, m.VY, m.VZ)
+		feet := m.moveBody(w, m.VX, m.VY, m.VZ)
 
-		// The climb: against a wall or jumping while climbing (or a walker
-		// that was in powder snow), the vertical velocity becomes 0.2 before
-		// gravity.
-		// vanilla: LivingEntity.handleRelativeFrictionAndCalculateMovement
-		if (m.horizontalCollision || m.jump) && (climbing || m.wasInPowderSnow && m.collideCtx().walker) {
-			m.VY = climbUp
+		if m.horizontalCollision || m.jump {
+			var climbs bool
+			climbs, climbedTo = m.climbable(w, func() uint16 { return feet })
+			if climbs || m.wasInPowderSnow && m.collideCtx().walker {
+				m.VY = climbUp
+			}
 		}
 
 		// Gravity and drag come off after the move, so a jump's first tick rises
@@ -278,6 +286,9 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 	m.settleStuck(w, scan, oldX, oldY, oldZ)
 	events = m.honeySlide(w, events)
 	events = m.finishFall(w, events, wasOnGround)
+	if climbedTo != "" {
+		m.climbedFrom = climbedTo
+	}
 
 	// Chicken.aiStep's flap after travel: a falling chicken keeps 0.6 of its
 	// fall each tick.
@@ -363,7 +374,7 @@ func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) {
 	m.stuck = m.stuckInBlocks(w, scan, mv)
 }
 
-func (m *Mob) moveBody(w World, dx, dy, dz float64) {
+func (m *Mob) moveBody(w World, dx, dy, dz float64) (feet uint16) {
 	m.justLanded = false
 	m.bounced, m.bouncedOff = false, false
 	m.horizontalCollision = false
@@ -420,15 +431,16 @@ func (m *Mob) moveBody(w World, dx, dy, dz float64) {
 		m.OnGround = false
 	}
 
-	f := blockSpeedFactor(w, m.X, m.Y, m.Z)
+	feet = feetBlock(w, m.X, m.Y, m.Z)
+	f := blockSpeedFactorIn(w, feet, m.X, m.Y, m.Z)
 	if m.attrs != nil {
-		// Mth.lerp(float, float, float): efficiency 1 cancels the slowdown.
 		eff := float32(m.attrs.Value(registry.AttributeMovementEfficiency))
 		base := float32(f)
 		f = float64(base + eff*(1-base))
 	}
 	m.VX *= f
 	m.VZ *= f
+	return feet
 }
 
 func (m *Mob) settleStuck(w World, scan *contactScan, oldX, oldY, oldZ float64) {

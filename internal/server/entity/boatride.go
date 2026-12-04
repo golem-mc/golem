@@ -220,11 +220,6 @@ func WithBodies(w World, boxes []AABB) World {
 	return Bodies{World: w, Boxes: boxes}
 }
 
-// BlocksBoatSpot reports whether the mob blocks a boat placed over it
-// (BoatItem.use's noCollision, entity half): alive and not on a climbable.
-// A spider's onClimbable is only its Climbing flag, so one on a ladder it
-// is not climbing still blocks.
-// vanilla: LivingEntity.isPushable, Spider.isClimbing
 func (m *Mob) BlocksBoatSpot(w World) bool {
 	if m.Dead || m.Climbing {
 		return false
@@ -232,7 +227,7 @@ func (m *Mob) BlocksBoatSpot(w World) bool {
 	fx, fz := int32(math.Floor(m.X)), int32(math.Floor(m.Z))
 	fy := int32(math.Floor(m.Y))
 	return Family(m.Type) == TypeSpider ||
-		!rules.IsClimbable(w.BlockAt(fx, fy, fz), w.BlockAt(fx, fy-1, fz))
+		!rules.IsClimbable(w.BlockAt(fx, fy, fz), func() uint16 { return w.BlockAt(fx, fy-1, fz) })
 }
 
 // CollisionCellsIn forwards sparse block reads through the body wrapper.

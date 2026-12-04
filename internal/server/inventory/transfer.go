@@ -505,7 +505,11 @@ func tryMoveInItem[B Block](dest B, stack *protocol.ItemStack, slot int, plain b
 	}
 	item := dest.StackPtr(slot)
 	if item == nil || item.Count <= 0 {
-		dest.Put(slot, *stack)
+		put := *stack
+		if put.Count > 1 {
+			put.Count = min(put.Count, containerStackLimit(dest, put))
+		}
+		dest.Put(slot, put)
 		*stack = protocol.ItemStack{}
 		return true
 	}

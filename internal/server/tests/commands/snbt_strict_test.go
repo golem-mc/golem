@@ -34,13 +34,13 @@ func TestCommandStrictSNBTValues(t *testing.T) {
 			c.ExpectCommandFeedback("commands.data.storage.query", "t:a", tc.want)
 		})
 	}
-	c.ChatCommand(`summon marker ~ ~ ~ {data:{h:0x10s,u:"\u00e9",b:bool(1),i:1_0}}`)
+	c.ChatCommand(`summon marker ~ ~ ~ {data:{h:0x10s,u:"\u00e9",b:bool(1),i:1_0,l:[[BoundaryBare,Inside,Ladder],[Inside],[Ladder]]}}`)
 	feedback, ok := protocol.ReadText(protocol.NewReader(c.ExpectPlay(protocol.IDPlaySystemChat)))
 	if !ok || feedback.Translate != "commands.summon.success" || len(feedback.With) != 1 || feedback.With[0].Translate != "entity.minecraft.marker" {
 		t.Fatalf("summon feedback = %+v, want a summoned marker", feedback)
 	}
 	c.ChatCommand("data get entity @e[type=marker,limit=1] data")
-	c.ExpectCommandFeedbackText("commands.data.entity.query", feedback.With[0], servertest.NBTArg(`{b: 1b, u: "é", h: 16s, i: 10}`))
+	c.ExpectCommandFeedbackText("commands.data.entity.query", feedback.With[0], servertest.NBTArg(`{b: 1b, u: "é", h: 16s, i: 10, l: [["BoundaryBare", "Inside", "Ladder"], ["Inside"], ["Ladder"]]}`))
 	c.ChatCommand(`data merge storage t:a {merged:{h:0x10s,u:"\u00e9",b:bool(1),i:1_0}}`)
 	c.ExpectCommandFeedback("commands.data.storage.modified", "t:a")
 	c.ChatCommand("data get storage t:a merged")

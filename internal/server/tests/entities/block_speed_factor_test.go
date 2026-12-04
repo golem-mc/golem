@@ -53,21 +53,32 @@ func TestBodiesSlowOnSoulSandAndSlime(t *testing.T) {
 	pathOrbs := []struct {
 		name        string
 		x, z, speed float64
+		axis        int
 	}{
-		{"along the path", 13.5, 1.5, 0.125},
-		{"off the edge", 15.5, 1.75, 0.5},
+		{"along the path", 13.5, 1.5, 0.125, 2},
+		{"off the edge", 15.5, 1.75, 0.5, 2},
+		{"along X", 18.25, 1.5, 0.5, 0},
 	}
 	for _, orb := range pathOrbs {
 		srv.SetBlock(int32(orb.x), 98, 1, registry.BlockSoulSand.DefaultState())
 		srv.SetBlock(int32(orb.x), 99, 1, registry.BlockDirtPath.DefaultState())
-		c.ChatCommand(fmt.Sprintf("summon experience_orb %v 99.9375 %v {Motion:[0d,0d,%vd]}", orb.x, orb.z, orb.speed))
+		motion := [3]float64{}
+		motion[orb.axis] = orb.speed
+		c.ChatCommand(fmt.Sprintf("summon experience_orb %v 99.9375 %v {Motion:[%vd,0d,%vd]}", orb.x, orb.z, motion[0], motion[2]))
 	}
+	srv.SetBlock(11, 99, 1, registry.BlockStone.DefaultState())
+	c.ChatCommand("summon experience_orb 11.25 100 1.5 {Motion:[0.5d,0d,0d]}")
 	c.Settle()
 	servertest.RunTicks(t, srv, 1)
+	if got, want := motionAxis(srv, "experience_orb", 11.25, 0), 0.2940000295639038; got != want {
+		t.Errorf("experience orb on stone: Motion[0] = %v, want %v", got, want)
+	}
 	for _, orb := range pathOrbs {
-		want := orb.speed * float64(float32(0.4)) * float64(float32(0.98*0.6))
-		if got := motionZ(srv, "experience_orb", orb.x); math.IsNaN(got) || math.Abs(got-want) > 1e-8 {
-			t.Errorf("experience_orb sliding %s: Motion[2] = %v, want %v", orb.name, got, want)
+		drag := float32(0.98)
+		drag *= 0.6
+		want := orb.speed * float64(float32(0.4)) * float64(drag)
+		if got := motionAxis(srv, "experience_orb", orb.x, orb.axis); math.IsNaN(got) || math.Abs(got-want) > 1e-8 {
+			t.Errorf("experience_orb sliding %s: Motion[%d] = %v, want %v", orb.name, orb.axis, got, want)
 		}
 	}
 	for fi, f := range floors {
@@ -86,9 +97,36 @@ func TestBodiesSlowOnSoulSandAndSlime(t *testing.T) {
 	}
 }
 
+func TestAnOrbStopsOnADirtPathOverSoulSand(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.BlockTestConfig()
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	srv, c := servertest.Join(t, cfg, "Watcher", servertest.OpsListing(t, "Watcher"))
+	servertest.HoldTicks(t, srv)
+	srv.RunLine("tp Watcher 94.5 104 114.5")
+	t.Cleanup(srv.HoldChunk(103, 114))
+	for x := int32(103); x <= 105; x++ {
+		srv.SetBlock(x, 98, 114, registry.BlockSoulSand.DefaultState())
+		srv.SetBlock(x, 99, 114, registry.BlockDirtPath.DefaultState())
+	}
+	srv.RunLine("summon experience_orb 103.85 99.9375 114.5 {Motion:[0.5d,0d,0d]}")
+	c.Settle()
+	servertest.RunTicks(t, srv, 20)
+	pos := livingData(t, c, "@e[type=experience_orb,limit=1]", "Pos[0]")
+	x, err := strconv.ParseFloat(strings.TrimSuffix(pos, "d"), 64)
+	const want = 104.5036550394
+	if err != nil || math.IsNaN(x) || math.Abs(x-want) > 1e-7 {
+		t.Errorf("orb X after 20 ticks = %s, want %.10f within 1e-7 blocks", pos, want)
+	}
+}
+
 func motionZ(srv *server.Server, kind string, x float64) float64 {
+	return motionAxis(srv, kind, x, 2)
+}
+
+func motionAxis(srv *server.Server, kind string, x float64, axis int) float64 {
 	sel := fmt.Sprintf("@e[type=minecraft:%s,x=%v,y=100,z=1,distance=..2,limit=1]", kind, x)
-	for _, text := range srv.RunLine("data get entity " + sel + " Motion[2]") {
+	for _, text := range srv.RunLine("data get entity " + sel + fmt.Sprintf(" Motion[%d]", axis)) {
 		if text.Translate == "commands.data.entity.query" && len(text.With) == 2 {
 			z, _ := strconv.ParseFloat(strings.TrimSuffix(text.With[1].Plain(), "d"), 64)
 			return z
