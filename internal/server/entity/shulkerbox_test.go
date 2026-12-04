@@ -103,30 +103,30 @@ func TestAStepUpObstacleFollowsTheNearestHull(t *testing.T) {
 func TestAShulkerKeepsItsColourInItsFile(t *testing.T) {
 	m := NewMob(TypeShulker, 1, 0.5, 64, 0.5, 3)
 	saved := nbt.Compound{}
-	m.shulkerFields(saved, false)
+	m.shulkerFields(mobCodec{tag: saved.Entries(), out: saved})
 	if got, _ := nbt.ByteValue(saved["Color"]); got != 16 {
 		t.Errorf("an undyed shulker saved Color %d, want 16", got)
 	}
-	m.shulkerFields(nbt.Compound{"Color": nbt.Byte(3)}, true)
+	m.shulkerFields(mobCodec{tag: nbt.Compound{"Color": nbt.Byte(3)}, load: true})
 	if m.ShulkerColor() != 3 {
 		t.Errorf("Color 3 loaded as %d, want 3", m.ShulkerColor())
 	}
 	saved = nbt.Compound{}
-	m.shulkerFields(saved, false)
+	m.shulkerFields(mobCodec{tag: saved.Entries(), out: saved})
 	if got, _ := nbt.ByteValue(saved["Color"]); got != 3 {
 		t.Errorf("a dyed shulker saved Color %d, want 3", got)
 	}
-	m.shulkerFields(nbt.Compound{}, true)
+	m.shulkerFields(mobCodec{tag: nbt.Compound{}, load: true})
 	if m.ShulkerColor() != 16 {
 		t.Errorf("a missing Color loaded as %d, want 16", m.ShulkerColor())
 	}
-	m.shulkerFields(nbt.Compound{"Color": nbt.Byte(20)}, true)
+	m.shulkerFields(mobCodec{tag: nbt.Compound{"Color": nbt.Byte(20)}, load: true})
 	saved = nbt.Compound{}
-	m.shulkerFields(saved, false)
+	m.shulkerFields(mobCodec{tag: saved.Entries(), out: saved})
 	if got, _ := nbt.ByteValue(saved["Color"]); got != 20 || m.ShulkerColor() != 20 || m.dyeColor() != 16 {
 		t.Errorf("Color 20 kept as %d (wire %d, copy %d), want 20, 20, 16", got, m.ShulkerColor(), m.dyeColor())
 	}
-	m.shulkerFields(nbt.Compound{"Color": nbt.Byte(-3)}, true)
+	m.shulkerFields(mobCodec{tag: nbt.Compound{"Color": nbt.Byte(-3)}, load: true})
 	if m.ShulkerColor() != 253 || m.dyeColor() != 0 {
 		t.Errorf("Color -3 kept as wire %d, copy %d, want 253, 0", m.ShulkerColor(), m.dyeColor())
 	}

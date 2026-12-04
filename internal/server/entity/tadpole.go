@@ -16,16 +16,9 @@ type tadpoleState struct {
 	tempting, lookID            int32
 }
 
-func (m *Mob) tadpoleFields(out nbt.CompoundTag, read bool) {
-	tag := out.Entries()
-	if read {
-		age, _ := nbt.IntField(tag, "Age")
-		m.tadpole.age = int(age)
-		m.SetMetadataAgeLocked(nbt.BoolField(tag, "AgeLocked"))
-	} else {
-		out.Set("Age", nbt.Int(m.tadpole.age))
-		out.Set("AgeLocked", boolTag(m.AgeLocked))
-	}
+func (m *Mob) tadpoleFields(c mobCodec) {
+	mobInteger(&c, "Age", &m.tadpole.age, mobDefaultZero)
+	mobNumber(&c, "AgeLocked", boolTag(m.AgeLocked), orElse(nbt.ByteValue, 0), func(v int8) { m.SetMetadataAgeLocked(v != 0) })
 }
 
 func (m *Mob) CanLockAge() bool {

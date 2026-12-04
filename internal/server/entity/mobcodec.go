@@ -9,6 +9,8 @@ import (
 	"github.com/google/uuid"
 )
 
+const homePosKey = "home_pos"
+
 type mobFieldPolicy uint16
 
 const (
@@ -51,14 +53,12 @@ func (m *Mob) entityFields(c mobCodec) {
 	c.flag("Glowing", &m.Glowing, mobOmitZero)
 	mobInteger(&c, "TicksFrozen", &m.TicksFrozen, mobOmitNonPositive)
 	c.flag("HasVisualFire", &m.VisualFire, mobOmitZero)
-	if c.load {
+	c.field("data", c.built(func() nbt.Tag { return tagIf(len(m.CustomData) > 0, nbt.Copy(m.CustomData)) }), func(t nbt.Tag) {
 		m.CustomData = nil
-		if data, ok := nbt.CompoundView(c.tag["data"]); ok && len(data) > 0 {
+		if data, ok := nbt.CompoundView(t); ok && len(data) > 0 {
 			m.CustomData = nbt.Copy(data).(nbt.Compound)
 		}
-	} else if len(m.CustomData) > 0 {
-		c.set("data", nbt.Copy(m.CustomData))
-	}
+	})
 }
 
 func (m *Mob) healthField(c mobCodec) {
@@ -73,11 +73,7 @@ func (m *Mob) fields(c mobCodec, now func() int64) {
 	if !c.load {
 		m.absorptionField(c)
 	}
-	if c.load {
-		m.loadEquipment(c.tag["equipment"])
-	} else if tag := equipmentTag(m); len(tag.Entries()) > 0 {
-		c.set("equipment", tag)
-	}
+	c.field("equipment", c.built(func() nbt.Tag { return nonEmpty(equipmentTag(m)) }), m.loadEquipment)
 	m.mobFields(c)
 	m.ageFields(c)
 	if IsAnimal(m.Type) {
@@ -162,13 +158,11 @@ func (m *Mob) mobFields(c mobCodec) {
 	}
 	c.flag("CanPickUpLoot", pickup, pickupPolicy)
 	c.flag("PersistenceRequired", &m.Persistence, 0)
-	if c.load {
-		if saved, ok := nbt.CompoundView(c.tag["drop_chances"]); ok {
+	c.field("drop_chances", c.built(func() nbt.Tag { return nonEmpty(m.DropChancesTag()) }), func(t nbt.Tag) {
+		if saved, ok := nbt.CompoundView(t); ok {
 			m.DropChances, m.BodyDropChance, m.SaddleDropChance = ReadDropChances(saved)
 		}
-	} else if tag := m.DropChancesTag(); len(tag.Entries()) > 0 {
-		c.set("drop_chances", tag)
-	}
+	})
 	if !c.load && c.leash != nil {
 		c.leash()
 	}
@@ -195,7 +189,7 @@ func (m *Mob) homeFields(c mobCodec) {
 	switch {
 	case c.load:
 		var x, y, z int32
-		p, at := pos3(c.tag["home_pos"])
+		p, at := pos3(c.tag[homePosKey])
 		if at {
 			x, y, z = p[0], p[1], p[2]
 		}
@@ -209,11 +203,11 @@ func (m *Mob) homeFields(c mobCodec) {
 		}
 	case m.IsCreaking():
 		if x, y, z, bound := m.CreakingHome(); bound {
-			c.set("home_pos", nbt.IntArray{x, y, z})
+			c.set(homePosKey, nbt.IntArray{x, y, z})
 		}
 	case restricted:
 		c.set("home_radius", nbt.Int(radius))
-		c.set("home_pos", nbt.IntArray{x, y, z})
+		c.set(homePosKey, nbt.IntArray{x, y, z})
 	}
 }
 
@@ -317,9 +311,15 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 		c.flag("HasLeftHorn", &m.Goat.NoLeftHorn, mobInvert|mobKeepAbsent)
 		c.flag("HasRightHorn", &m.Goat.NoRightHorn, mobInvert|mobKeepAbsent)
 	case TypeFox:
-		if load {
+		c.field("Trusted", c.built(func() nbt.Tag {
+			list := nbt.List{Elem: nbt.TypeIntArray}
+			for _, id := range m.Fox.Trusted {
+				list.Items = append(list.Items, nbt.UUIDToIntArray(id))
+			}
+			return list
+		}), func(t nbt.Tag) {
 			m.Fox.Trusted = nil
-			list, _ := nbt.Get[nbt.List](c.tag, "Trusted")
+			list, _ := t.(nbt.List)
 			for _, item := range list.Items {
 				if words, ok := item.(nbt.IntArray); ok {
 					if id, ok := nbt.UUIDFromIntArray(words); ok {
@@ -327,13 +327,7 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 					}
 				}
 			}
-		} else {
-			list := nbt.List{Elem: nbt.TypeIntArray}
-			for _, id := range m.Fox.Trusted {
-				list.Items = append(list.Items, nbt.UUIDToIntArray(id))
-			}
-			c.set("Trusted", list)
-		}
+		})
 		c.flag("Sleeping", &m.Fox.Sleeping, 0)
 		typeName, setType = nbt.String(FoxVariantName(m.Fox.Variant)), func(name string) { m.Fox.Variant = FoxVariantByName(name) }
 		c.flag("Crouching", &m.Fox.Crouching, 0)
@@ -354,7 +348,7 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 		m.frogBrainFields(c.output(), c.load)
 	case TypeTurtle:
 		if !load {
-			c.set("home_pos", nbt.IntArray{m.Home.X, m.Home.Y, m.Home.Z})
+			c.set(homePosKey, nbt.IntArray{m.Home.X, m.Home.Y, m.Home.Z})
 		}
 		c.flag("has_egg", &m.HasEgg, 0)
 	case TypeBogged:
@@ -406,7 +400,7 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 	case TypeWarden:
 		m.wardenFields(c.output(), load)
 	case TypeShulker:
-		m.shulkerFields(c.output(), load)
+		m.shulkerFields(c)
 	case TypeMooshroom:
 		typeName, setType = nbt.String(m.Mushroom), func(kind string) {
 			if kind == "brown" {
@@ -488,12 +482,12 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 	if m.Type == TypeAxolotl {
 		m.axolotlBrain(c)
 	}
-	m.dragonFields(c.output(), load)
+	m.dragonFields(c)
 	if !load {
 		m.savePandaGenes(c.out)
 	}
 	if m.Type == TypeTadpole {
-		m.tadpoleFields(c.output(), load)
+		m.tadpoleFields(c)
 		m.tadpoleBrainFields(c.output(), load)
 	}
 	if IsNautilus(m.Type) {
@@ -629,6 +623,13 @@ func (c *mobCodec) uuidTag(ok bool, id uuid.UUID) nbt.Tag {
 	return nbt.UUIDToIntArray(id)
 }
 
+func nonEmpty(tag *nbt.OrderedCompound) nbt.Tag {
+	if len(tag.Entries()) == 0 {
+		return nil
+	}
+	return tag
+}
+
 func tagIf(ok bool, t nbt.Tag) nbt.Tag {
 	if ok {
 		return t
@@ -747,13 +748,17 @@ func (m *Mob) villagerFields(c mobCodec) {
 }
 
 func (m *Mob) villagerDataFields(c mobCodec) {
-	if !c.load {
+	c.field("VillagerData", c.built(func() nbt.Tag {
 		data := nbt.NewOrderedCompound(3)
 		data.Set("type", nbt.String(m.Villager.Type))
 		data.Set("profession", nbt.String(m.Villager.Profession))
 		data.Set("level", nbt.Int(m.Villager.Level))
-		c.set("VillagerData", data)
-	} else if data, ok := nbt.CompoundView(c.tag["VillagerData"]); ok {
+		return data
+	}), func(t nbt.Tag) {
+		data, ok := nbt.CompoundView(t)
+		if !ok {
+			return
+		}
 		v := m.Villager
 		if typ, ok := nbt.Get[nbt.String](data, "type"); ok {
 			v.Type = registry.Qualify(string(typ))
@@ -768,7 +773,7 @@ func (m *Mob) villagerDataFields(c mobCodec) {
 			m.Villager = v
 		}
 		m.Villager.Finalized = true
-	}
+	})
 	c.field("VillagerDataFinalized", boolTag(m.Villager.Finalized), func(t nbt.Tag) {
 		if n, ok := nbt.ByteValue(t); ok && n != 0 {
 			m.Villager.Finalized = true

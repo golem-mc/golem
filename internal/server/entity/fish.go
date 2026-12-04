@@ -501,7 +501,7 @@ func (m *Mob) BucketTag() *nbt.OrderedCompound {
 		tag.Set("age_locked", boolTag(m.AgeLocked))
 	}
 	if m.Type == TypeTadpole {
-		m.tadpoleFields(tag, false)
+		m.tadpoleFields(mobCodec{tag: tag.Entries(), out: tag})
 	}
 	if m.Type == TypeAxolotl {
 		m.saveAxolotlBucket(tag)
@@ -549,7 +549,7 @@ func (m *Mob) LoadBucketTag(data nbt.CompoundTag) {
 	}
 	m.SetMetadataFromBucket(true)
 	if m.Type == TypeTadpole {
-		m.tadpoleFields(tag, true)
+		m.tadpoleFields(mobCodec{tag: tag, load: true})
 	}
 	if m.Type == TypeAxolotl {
 		m.loadAxolotlBucket(tag)
