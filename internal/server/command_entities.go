@@ -290,14 +290,10 @@ func (e *entitySnapshot) SetDataTag(tag nbt.CompoundTag) bool {
 		s := e.srv
 		s.itemsMu.Lock()
 		before := itemFields(body)
-		oldX, oldY, oldZ := sectionSortKey(body)
+		ox, oy, oz := body.item.FeetPosition()
+		was := itemSectionAt(ox, oy, oz)
 		applyItemTag(body, data)
-		x, y, z := sectionSortKey(body)
-		// vanilla: PersistentEntitySectionManager.Callback.onMove
-		if x != oldX || y != oldY || z != oldZ {
-			s.itemOrder++
-			body.sectionOrder = s.itemOrder
-		}
+		s.reorderIfSectionChanged(body, was)
 		if s.itemCols != nil {
 			s.itemCols.add(body)
 		}

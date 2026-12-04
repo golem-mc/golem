@@ -605,7 +605,8 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 // compare as unsigned, so negative sections come after positive ones.
 func sectionSortKey(it *itemEntity) (x int32, y, z uint32) {
 	fx, fy, fz := it.item.FeetPosition()
-	return world.ChunkOf(fx), uint32(world.ChunkOf(fy)) & 0xFFFFF, uint32(world.ChunkOf(fz)) & 0x3FFFFF
+	sec := itemSectionAt(fx, fy, fz)
+	return sec.x, uint32(sec.y) & 0xFFFFF, uint32(sec.z) & 0x3FFFFF
 }
 
 // syncContainerViewers tells each viewer of the container at a position

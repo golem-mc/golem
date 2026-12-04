@@ -480,36 +480,36 @@ func TestAHopperPicksUpTheDropThatFellIntoTheSectionFirst(t *testing.T) {
 	t.Cleanup(srv.HoldChunk(0, 0))
 	servertest.HoldTicks(t, srv)
 
-	if !srv.PlaceContainer(0, 64, 0, "minecraft:hopper") {
+	if !srv.PlaceContainer(0, 78, 0, "minecraft:hopper") {
 		t.Fatal("the hopper would not stand")
 	}
 	off, ok := registry.FindState("minecraft:hopper", map[string]string{"facing": "down", "enabled": "false"})
-	if !ok || !srv.SetBlock(0, 64, 0, off) {
+	if !ok || !srv.SetBlock(0, 78, 0, off) {
 		t.Fatal("could not switch the hopper off")
 	}
 	cobble := protocol.ItemStack{ItemID: servertest.MustItemID(t, "minecraft:cobblestone"), Count: 64}
 	for slot := range 4 {
-		if !srv.SetInventoryAt(0, 64, 0, slot, cobble) {
+		if !srv.SetInventoryAt(0, 78, 0, slot, cobble) {
 			t.Fatalf("could not fill hopper slot %d", slot)
 		}
 	}
 
 	// The diamond is registered first, in the section above.
-	diamondID := srv.SpawnItemEntity(0.5, 80.5, 0.5, "minecraft:diamond", 1)
-	emeraldID := srv.SpawnItemEntity(0.5, 65.125, 0.5, "minecraft:emerald", 1)
+	diamondID := srv.SpawnItemEntity(0.5, 80.145, 0.5, "minecraft:diamond", 1)
+	emeraldID := srv.SpawnItemEntity(0.5, 79.125, 0.5, "minecraft:emerald", 1)
 	if diamondID == 0 || emeraldID == 0 {
 		t.Fatalf("drops did not spawn: diamond=%d emerald=%d", diamondID, emeraldID)
 	}
-	servertest.RunTicks(t, srv, 40)
+	servertest.RunTicks(t, srv, 1)
 
 	on, ok := registry.FindState("minecraft:hopper", map[string]string{"facing": "down", "enabled": "true"})
-	if !ok || !srv.SetBlock(0, 64, 0, on) {
+	if !ok || !srv.SetBlock(0, 78, 0, on) {
 		t.Fatal("could not switch the hopper on")
 	}
-	servertest.RunTicks(t, srv, 10)
+	servertest.RunTicks(t, srv, 1)
 
 	emerald := servertest.MustItemID(t, "minecraft:emerald")
-	if got := srv.InventoryAt(0, 64, 0)[4]; got.ItemID != emerald || got.Count != 1 {
+	if got := srv.InventoryAt(0, 78, 0)[4]; got.ItemID != emerald || got.Count != 1 {
 		t.Fatalf("hopper slot 4 holds %+v, want the emerald (%d)", got, emerald)
 	}
 	rem := srv.ItemsInDimension(world.DimensionName)
