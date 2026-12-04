@@ -485,14 +485,14 @@ func (s *Server) tickItems() {
 		}
 		n := neighbours[it.w]
 		asks.hearHurts(it)
-		section := itemSectionOf(it)
 		var events []entity.ItemEvent
 		if it.riding() {
 			events = it.item.RideTick(colliders[it.w])
 		} else {
+			x, y, z := it.item.FeetPosition()
 			events = it.item.Step(colliders[it.w], n.query)
 			if it.item.CrossedBlock {
-				s.reorderIfSectionChanged(it, section)
+				s.reorderIfSectionChanged(it, itemSectionAt(x, y, z))
 			}
 		}
 		it.item.HurtAsk = nil
@@ -1736,13 +1736,13 @@ func (s *Server) appendItemLocked(it *itemEntity) {
 // vanilla: SectionPos.asLong
 type itemSection int64
 
+func itemSectionAt(x, y, z float64) itemSection {
+	return itemSection(packSectionPos(world.ChunkOf(x), world.ChunkOf(y), world.ChunkOf(z)))
+}
+
 // itemSectionOf is the section key of an item's feet.
 func itemSectionOf(it *itemEntity) itemSection {
-	x, y, z := it.item.FeetPosition()
-	sx := uint64(uint32(world.ChunkOf(x)) & 0x3FFFFF)
-	sy := uint64(uint32(world.ChunkOf(y)) & 0xFFFFF)
-	sz := uint64(uint32(world.ChunkOf(z)) & 0x3FFFFF)
-	return itemSection(sx<<42 | sz<<20 | sy)
+	return itemSectionAt(it.item.FeetPosition())
 }
 
 // reorderIfSectionChanged gives an item that entered another entity section

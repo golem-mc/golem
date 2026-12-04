@@ -579,7 +579,7 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 			}
 			// Swap-removal and refiling can disorder even a single chunk's cell.
 			if !needsSort {
-				sec := itemSectionOf(it)
+				sec := itemSection(packSectionPos(pos.X, world.ChunkOf(it.item.Y-entity.ItemHalfSize), pos.Z))
 				needsSort = len(found) > 0 && (sec < prevSec || sec == prevSec && it.sectionOrder < prevOrder)
 				prevSec, prevOrder = sec, it.sectionOrder
 			}
