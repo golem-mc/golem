@@ -23,6 +23,13 @@ func BubbleSurfaceCells(w World, x, y, z, width, height float64, yield func(x, y
 	})
 }
 
+type honeyContact struct {
+	width    float64
+	onGround bool
+	vx, vz   *float64
+	slid     bool
+}
+
 func bubbleSurfaceAt(w World, x, y, z int32) bool {
 	above := w.BlockAt(x, y+1, z)
 	return blockExtent(above) == 0 && fluidCellOf(above).kind == fluidNone
@@ -86,11 +93,22 @@ func (m *Mob) bubbleColumnContact(w World, scan *contactScan, fx, fy, fz float64
 }
 
 func livingBubbleColumnContact(w World, scan *contactScan, rel AABB, move bodyMove, vy, fallDistance *float64, splash func(x, y, z int32)) {
+	livingInsideContacts(w, scan, rel, move, nil, vy, fallDistance, splash)
+}
+
+func livingInsideContacts(w World, scan *contactScan, rel AABB, move bodyMove, honey *honeyContact, vy, fallDistance *float64, splash func(x, y, z int32)) {
 	reach := rel.moved(move.tx, move.ty, move.tz).Union(rel.moved(move.fx, move.fy, move.fz))
-	if !scan.touches(w, reach, contactBubbleColumn) {
+	want := contactBubbleColumn
+	if honey != nil {
+		want |= contactHoney
+	}
+	if !scan.touches(w, reach, want) {
 		return
 	}
 	walkInside(w, []bodyMove{move}, rel, func(x, y, z int32, state uint16, _ int, from AABB, dx, dy, dz float64) bool {
+		if honey != nil && honeySlideCell(state, x, y, z, move.tx, move.ty, move.tz, honey.width, honey.onGround, honey.vx, vy, honey.vz, fallDistance) {
+			honey.slid = true
+		}
 		drag, ok := rules.BubbleColumnDrag(state)
 		if !ok || !preciseContact(x, y, z, from, dx, dy, dz) {
 			return true

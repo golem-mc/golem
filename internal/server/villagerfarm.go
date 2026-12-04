@@ -15,8 +15,6 @@ type mobFarm struct {
 	at     entity.Waypoint
 }
 
-// mobFarmed applies farm actions in collection order, so a later farmer
-// sees the earlier one's edit before spending inventory.
 func (s *Server) mobFarmed(f mobFarm) {
 	w, p := f.w, f.at
 	old := w.BlockAt(p.X, p.Y, p.Z)
@@ -25,7 +23,6 @@ func (s *Server) mobFarmed(f mobFarm) {
 	x, y, z := f.m.X, f.m.Y, f.m.Z
 	s.mobsMu.Unlock()
 	if !r.SurplusBread.Empty() {
-		// vanilla: WorkAtComposter.makeBread
 		s.spawnItemAtFeet(w, r.SurplusBread, x, y+0.5, z)
 	}
 	if r.Break && s.destroyBlockContentsBy(w, p.X, p.Y, p.Z, old, entity.TypeVillager.Name()) {

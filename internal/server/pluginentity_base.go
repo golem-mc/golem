@@ -15,18 +15,11 @@ import (
 	"github.com/google/uuid"
 )
 
-// Spawn makes the entity from a saved compound with a fresh UUID, the path a
-// structure template's entities take, then runs configure on the handle. The
-// call runs on the tick goroutine, so no tick, packet or other plugin sees
-// the entity between its creation and the end of configure; the creation
-// itself sends nothing the configured state does not replace.
-// vanilla: SummonCommand.createEntity
 func (w pluginWorld) Spawn(t registry.EntityType, loc plugin.Location, configure func(plugin.Entity)) (plugin.Entity, error) {
 	return w.spawnWith(t, loc, nil, configure)
 }
 
-// spawnWith is Spawn with saved fields the kind reads only when it is made,
-// such as a thrown body's Owner.
+// Configure on the tick goroutine before publishing the new body to watchers.
 func (w pluginWorld) spawnWith(t registry.EntityType, loc plugin.Location, extra nbt.Compound, configure func(plugin.Entity)) (plugin.Entity, error) {
 	target := w
 	if lw, ok := loc.World.(pluginWorld); ok && lw.srv == w.srv {
@@ -39,9 +32,7 @@ func (w pluginWorld) spawnWith(t registry.EntityType, loc plugin.Location, extra
 	}
 	maps.Copy(tag, extra)
 	if t == registry.EntityTypeFireworkRocket {
-		// A saved rocket without LifeTime bursts at once; CraftBukkit builds
-		// the rocket with its item constructor, which rolls a life.
-		// vanilla: FireworkRocketEntity.<init>(Level, double, double, double, ItemStack)
+		// Roll a rocket lifetime before loading it to avoid an immediate burst.
 		if _, ok := tag["LifeTime"]; !ok {
 			flight, _ := fireworkFlight(protocol.ItemStack{ItemID: int32(registry.ItemFireworkRocket), Count: 1})
 			tag["LifeTime"] = nbt.Int(int32(entity.FireworkLifetime(flight, rand.IntN)))
@@ -60,8 +51,6 @@ func (w pluginWorld) spawnWith(t registry.EntityType, loc plugin.Location, extra
 	return h, nil
 }
 
-// drop removes keys from the live body by loading the saved compound without
-// them; /data merge cannot unset a key.
 func (e pluginEntity) drop(key string) {
 	saved := e.saved()
 	if _, has := saved[key]; !has {
@@ -76,9 +65,6 @@ func (e pluginEntity) drop(key string) {
 	}
 }
 
-// Remove discards the entity without a death. A mob leaves its herd as the
-// dragon's kill does; the other kinds' /kill already only removes them.
-// vanilla: Entity.discard
 func (e pluginEntity) Remove() {
 	b, ok := e.live()
 	if !ok {
@@ -101,14 +87,10 @@ func (e pluginEntity) Remove() {
 
 func entityDataID(id uuid.UUID) string { return "plugin:entity/" + id.String() }
 
-// dropEntityData unstores a removed entity's plugin Data.
 func (s *Server) dropEntityData(id string) {
 	s.entityData.Set("plugin:entity/"+id, nbt.Compound{})
 }
 
-// Data is kept beside the level in its own storage keyed by UUID: the kinds'
-// save forms have no shared place for it. Entries of a removed entity are
-// dropped when the entity is removed from the world.
 func (e pluginEntity) Data() plugin.Data {
 	s, id := e.host.srv.entityData, entityDataID(e.id)
 	return pluginData{

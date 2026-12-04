@@ -10,13 +10,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// parrotPoisonTicks is the cookie's Poison duration.
 const parrotPoisonTicks = 900
 
-// useOnParrot handles a click on a parrot: its seeds tame a wild one, a
-// cookie kills it, and the owner's click toggles sitting while it stands on
-// the ground.
-// vanilla: Parrot.mobInteract
 func (c *client) useOnParrot(ent *mobEntity, hand int32, held protocol.ItemStack) (bool, error) {
 	s := c.srv
 	item := registry.Item(held.ItemID)

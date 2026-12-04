@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// useOnNautilus follows AbstractNautilus.mobInteract after leads and name tags.
 func (c *client) useOnNautilus(ent *mobEntity, hand int32, held protocol.ItemStack, sneaking bool) (bool, error) {
 	s := c.srv
 	s.mobsMu.Lock()
@@ -82,7 +81,6 @@ func (c *client) useOnNautilus(ent *mobEntity, hand int32, held protocol.ItemSta
 }
 
 func (c *client) consumeNautilusFood(hand int32, held protocol.ItemStack) error {
-	// vanilla: AbstractNautilus.usePlayerItem
 	if registry.Item(held.ItemID).InTag(registry.ItemTagIDNautilusBucketFood) {
 		c.filledResult(hand, protocol.ItemStack{ItemID: int32(registry.ItemWaterBucket), Count: 1}, true)
 		return nil
@@ -91,7 +89,6 @@ func (c *client) consumeNautilusFood(hand int32, held protocol.ItemStack) error 
 }
 
 func (c *client) nautilusRiderEffect() {
-	// vanilla: AbstractNautilus.applyEffects; called only after releasing mobsMu.
 	now, _ := c.theWorld().Time()
 	const id = registry.MobEffectBreathOfTheNautilus
 	for _, in := range c.player.Effects() {

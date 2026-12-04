@@ -9,9 +9,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// pluginGenerator adapts a plugin's Generator to world.Generator. It runs on
-// the generation workers, so it touches only the chunk it is given and never
-// the host's tick-bound API.
+// Generation workers may access only their own chunk and must avoid the tick-bound API.
 type pluginGenerator struct {
 	gen        plugin.Generator
 	seed       int64
@@ -21,14 +19,9 @@ type pluginGenerator struct {
 	dimensionN string
 }
 
-// SeaLevel is the sea level of the vanilla dimension type the shape is.
-// vanilla: NoiseGeneratorSettings.seaLevel
 func (g *pluginGenerator) SeaLevel() int32 { return g.seaLevel }
 
-// Generate fills the chunk with the plugin's Generate, then its Populate
-// clipped to the chunk: a write outside the chunk is dropped, because chunks
-// here have no generation status to order a neighbour's decoration against.
-// A panic in the plugin leaves the chunk as written so far.
+// Population is clipped to its own chunk because generation has no neighbour status.
 func (g *pluginGenerator) Generate(c *world.Chunk) {
 	pos := plugin.ChunkPos{X: int(c.X()), Z: int(c.Z())}
 	g.guard("Generate", pos, func() {
@@ -48,8 +41,6 @@ func (g *pluginGenerator) guard(stage string, pos plugin.ChunkPos, f func()) {
 	f()
 }
 
-// random is seeded from the world seed and the chunk position, the mixing
-// vanilla's WorldgenRandom.setLargeFeatureSeed does.
 func (g *pluginGenerator) random(c *world.Chunk) plugin.Random {
 	r := levelgen.NewXoroshiroRandom(g.seed)
 	a, b := r.NextLong(), r.NextLong()
@@ -90,7 +81,6 @@ func (w pluginChunkWriter) SetBiome(x, y, z int, b registry.Biome) {
 	w.c.SetCellBiome(int32(x), int32(y), int32(z), int32(b))
 }
 
-// pluginRegionWriter is the populated chunk in world coordinates.
 type pluginRegionWriter struct{ c *world.Chunk }
 
 func (w pluginRegionWriter) local(pos plugin.BlockPos) (x, z int32, ok bool) {

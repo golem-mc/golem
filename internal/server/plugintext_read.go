@@ -10,13 +10,10 @@ import (
 	"github.com/google/uuid"
 )
 
-// pluginText converts components representable by the API; false refuses
-// contents such as selectors rather than silently flattening their behavior.
 func pluginText(t protocol.Text) (plugin.Text, bool) {
 	return pluginTextOf(protocol.TextTag(t))
 }
 
-// vanilla: ComponentSerialization.CODEC, Style.Serializer.MAP_CODEC
 func pluginTextOf(tag nbt.Tag) (plugin.Text, bool) {
 	if s, ok := tag.(nbt.String); ok {
 		return plugin.Plain(string(s)), true

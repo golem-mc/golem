@@ -51,7 +51,7 @@ func TestMoveCellsCoverMovesAndStepRetry(t *testing.T) {
 			case "box":
 				x, y, z, vx, vy, vz := 0.5, 65.0, 0.5, 0.2, -0.3, -0.1
 				stuck := stuckFactor{}
-				moveBox(w, noCtx, &x, &y, &z, &vx, &vy, &vz, &stuck, 0.3, 0.6)
+				_, _ = moveBox(w, noCtx, &x, &y, &z, &vx, &vy, &vz, &stuck, 0.3, 0.6)
 			case "step":
 				w.set(1, 64, 0, defaultState(t, "minecraft:oak_slab"))
 				m := NewMob(TypeCow, 1, 0.5, 64, 0.5, 1)

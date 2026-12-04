@@ -8,13 +8,11 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// physicsHooks answers Physics' questions from the plugin listeners.
 type physicsHooks struct {
 	s   *Server
 	dim *dimension
 }
 
-// physicsHookIDs maps a decision kind to its listener bit.
 var physicsHookIDs = [...]int{
 	world.HookBurn:      pluginruntime.BlockBurn,
 	world.HookIgnite:    pluginruntime.BlockIgnite,
@@ -47,8 +45,6 @@ func (h physicsHooks) block(x, y, z int32) plugin.Block {
 
 func (h physicsHooks) blockAt(p [3]int32) plugin.Block { return h.block(p[0], p[1], p[2]) }
 
-// Decide fires the event on the tick goroutine, whichever goroutine physics
-// runs on, and copies the listeners' edits back.
 func (h physicsHooks) Decide(d *world.HookDecision) {
 	if h.s.plugins.OnTick() {
 		h.fire(d)
@@ -163,8 +159,6 @@ func (h physicsHooks) fire(d *world.HookDecision) {
 	}
 }
 
-// faceBetween is the face of from that looks at x, y, z; Down when they are
-// not neighbours.
 func faceBetween(from [3]int32, x, y, z int32) plugin.BlockFace {
 	dx, dy, dz := x-from[0], y-from[1], z-from[2]
 	for f := plugin.Down; f <= plugin.East; f++ {
@@ -191,7 +185,6 @@ func (h physicsHooks) cells(changes []plugin.BlockChange) []world.BlockChange {
 	return out
 }
 
-// setPlayer fills a listener's Player with the player behind id, nil for none.
 func (h physicsHooks) setPlayer(dst *plugin.Player, id uuid.UUID) {
 	if c := h.s.clientByUUID(id); c != nil {
 		*dst = pluginPlayer{host: h.s.pluginAdapter, c: c}

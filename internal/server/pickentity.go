@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// handlePickItemFromEntity handles middle-click on an entity, the picked
-// item going through the picked block's hotbar path. The include-data flag
-// prints a player's or mannequin's profile for a creative game master.
-// vanilla: ServerGamePacketListenerImpl.handlePickItemFromEntity
 func (c *client) handlePickItemFromEntity(r *protocol.Reader) error {
 	target := r.ReadVarInt()
 	includeData := r.ReadBool()
@@ -32,8 +28,6 @@ func (c *client) handlePickItemFromEntity(r *protocol.Reader) error {
 	return nil
 }
 
-// pickedAvatar is the name and profile of the player or mannequin with this
-// ID in reach. vanilla: FetchProfileCommand.printForAvatar
 func (c *client) pickedAvatar(target int32) (protocol.Text, nbt.Compound, bool) {
 	s := c.srv
 	inReach := c.pickReach()
@@ -65,7 +59,6 @@ func (c *client) pickedAvatar(target int32) (protocol.Text, nbt.Compound, bool) 
 	return snap.DisplayName(), mannequinProfileTag(s, found), true
 }
 
-// pickReach says whether a box is within the player's entity interaction range.
 func (c *client) pickReach() func(minX, minY, minZ, maxX, maxY, maxZ float64) bool {
 	pos := c.player.Position()
 	ex, ey, ez := pos.X, pos.Y+c.dims(c.player.Appearance().Pose).EyeHeight, pos.Z
@@ -75,9 +68,6 @@ func (c *client) pickReach() func(minX, minY, minZ, maxX, maxY, maxZ float64) bo
 	}
 }
 
-// entityPickResult is Entity.getPickResult for the entity with this ID in
-// the player's world; false for none in reach, no item, or an unsimulated
-// kind. vanilla: Entity.getPickResult
 func (c *client) entityPickResult(target int32) (protocol.ItemStack, bool) {
 	s := c.srv
 	w := c.theWorld()
@@ -107,8 +97,6 @@ func (c *client) entityPickResult(target int32) (protocol.ItemStack, bool) {
 			s.framesMu.Unlock()
 			return protocol.ItemStack{}, false
 		}
-		// A filled frame picks as a copy of what it holds.
-		// vanilla: ItemFrame.getPickResult
 		held = f.item
 		custom = customNameText(f.custom.tag())
 		item = "minecraft:item_frame"
@@ -130,12 +118,6 @@ func (c *client) entityPickResult(target int32) (protocol.ItemStack, bool) {
 	return protocol.ItemStack{ItemID: id, Count: 1, CustomName: custom}, true
 }
 
-// pickNameOfOther is the item a painting, end crystal, leash knot, cushion,
-// armor stand or mob picks as, "" for none in reach; a mob picks its spawn egg,
-// or nothing without one.
-// vanilla: Painting.getPickResult, EndCrystal.getPickResult,
-// LeashFenceKnotEntity.getPickResult, Cushion.getPickResult, ArmorStand.getPickResult,
-// Mob.getPickResult
 func (c *client) pickNameOfOther(target int32, inReach func(minX, minY, minZ, maxX, maxY, maxZ float64) bool) string {
 	s := c.srv
 	w := c.theWorld()

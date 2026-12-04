@@ -9,16 +9,12 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// mobHurtGate puts a mob's hurt to EntityDamageEvent listeners.
 type mobHurtGate struct{ s *Server }
 
 func (g mobHurtGate) Listening() bool {
 	return g.s.plugins != nil && g.s.plugins.Has(pluginruntime.EntityDamage)
 }
 
-// Ask fires EntityDamageEvent for a hurt the window let through, with the mob
-// lock and every tick lock released so a listener may read the mob.
-// vanilla: LivingEntity.hurtServer, actuallyHurt
 func (g mobHurtGate) Ask(p *entity.HurtProbe) {
 	s := g.s
 	ent := s.mobEntityOf(p.Mob)
@@ -32,7 +28,7 @@ func (g mobHurtGate) Ask(p *entity.HurtProbe) {
 		Amount: float32(p.Amount),
 		Final:  float32(p.Final),
 	}
-	// The source is resolved inside: relatedByID takes mobsMu.
+	// Resolve the source after releasing mobsMu because relatedByID takes it.
 	s.askUnlocked(func() {
 		e.Source = s.pluginSource(ent.w, p.Type, &damageCause{entityID: p.CauseID, directUUID: p.Direct, exploder: exploder})
 		s.plugins.Fire(e)
@@ -45,15 +41,7 @@ func (g mobHurtGate) Ask(p *entity.HurtProbe) {
 	p.Amount = float64(e.Amount)
 }
 
-// askUnlocked runs fn on the tick goroutine with the lock a mob hurt holds
-// released, and takes it again. On the tick goroutine every lock lockTick
-// recorded is released, innermost first; mobsMu is released even when a
-// plain Lock took it, as a hurt always holds it. Off the tick goroutine only
-// mobsMu is held, and fn is handed to the tick goroutine, which a listener
-// reading the mob needs free to run. State read before the call may be stale
-// after it: a caller up the stack holding a herd slice sees mobs added or
-// removed meanwhile (covered by TestPluginMobDamageHerdChangesDuringAsk, not
-// proven for every caller).
+// State read under any released lock may be stale when the listener returns.
 func (s *Server) askUnlocked(fn func()) {
 	mobsPlain := !s.mobsMu.TryLock()
 	if !mobsPlain {
@@ -85,16 +73,12 @@ func (s *Server) askUnlocked(fn func()) {
 	fn()
 }
 
-// mobBarterGate puts a piglin's barter to PiglinBarterEvent listeners.
 type mobBarterGate struct{ s *Server }
 
 func (g mobBarterGate) Listening() bool {
 	return g.s.plugins != nil && g.s.plugins.Has(pluginruntime.PiglinBarter)
 }
 
-// Ask fires PiglinBarterEvent with the mob lock and every tick lock released,
-// like a hurt's ask; a cancel throws nothing.
-// vanilla: PiglinAi.stopHoldingOffHandItem
 func (g mobBarterGate) Ask(m *entity.Mob, input protocol.ItemStack, outcome []protocol.ItemStack) []protocol.ItemStack {
 	s := g.s
 	ent := s.mobEntityOf(m)
@@ -118,7 +102,6 @@ func (g mobBarterGate) Ask(m *entity.Mob, input protocol.ItemStack, outcome []pr
 	return out
 }
 
-// mobEntityOf returns the mobEntity wrapping m in any dimension, or nil.
 func (s *Server) mobEntityOf(m *entity.Mob) *mobEntity {
 	for _, d := range s.allDims() {
 		if e := d.mobs.book[m]; e != nil {

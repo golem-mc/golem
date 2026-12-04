@@ -50,6 +50,7 @@ type FallingBlock struct {
 	Place
 	VX, VY, VZ  float64
 	OnGround    bool
+	Collided    bool
 	stuck       stuckFactor
 	TicksFrozen int
 
@@ -198,6 +199,7 @@ func (f *FallingBlock) Step(w World) []FallingEvent {
 				}
 				spots = spots[:0]
 			}
+			honeySlideCell(state, x, y, z, f.X, f.Y, f.Z, 2*FallingHalfWidth, f.OnGround, &f.VX, &f.VY, &f.VZ, &f.FallDistance)
 			return true
 		})
 	f.LandedFall = 0
@@ -331,7 +333,8 @@ func fallingFree(state uint16) bool {
 
 func (f *FallingBlock) move(w World) bool {
 	x, y, z := f.X, f.Y, f.Z
-	onGround := moveBox(w, f.collideCtx(), &x, &y, &z, &f.VX, &f.VY, &f.VZ, &f.stuck, FallingHalfWidth, FallingHeight)
+	onGround, collided := moveBox(w, f.collideCtx(), &x, &y, &z, &f.VX, &f.VY, &f.VZ, &f.stuck, FallingHalfWidth, FallingHeight)
+	f.Collided = collided
 	f.SetPos(x, y, z)
 	return onGround
 }

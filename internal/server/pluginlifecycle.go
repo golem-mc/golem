@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// pluginDeparture distinguishes a suppressed kick message from an ordinary quit.
 type pluginDeparture struct{ message *protocol.Text }
 
 func (c *client) pluginJoin(oldName string) bool {
@@ -21,8 +20,7 @@ func (c *client) pluginJoin(oldName string) bool {
 		if !(pluginPlayer{c: c}).IsValid() || c.srv.shuttingDown() {
 			return
 		}
-		// The API promises chunks before joining; retry on ticks without
-		// adding a hook to every chunk batch or blocking its sender.
+		// The join event must follow the first chunk batch.
 		if !c.chunkFillSent.Load() {
 			r.Enqueue(notify)
 			return
@@ -54,8 +52,7 @@ func (c *client) pluginQuit() (*protocol.Text, bool) {
 	if r == nil {
 		return nil, false
 	}
-	// The open window closes before the quit event, as Bukkit's
-	// CraftPlayer.disconnect does; savePlayer then closes it silently.
+	// Close the open window before the quit event.
 	c.pluginClose()
 	departure := c.pluginDeparture.Load()
 	if !r.Has(pluginruntime.PlayerQuit) {
@@ -75,8 +72,7 @@ func (c *client) pluginQuit() (*protocol.Text, bool) {
 		text = &converted
 	}
 	e := &plugin.PlayerQuitEvent{Player: pluginPlayer{c: c}, Message: text}
-	// Called before leaveMu, saveMu or leaving: listeners may still use the
-	// live handle and their edits must be included in the player's save.
+	// Fire before leaveMu and saveMu so listeners can edit the live player before saving.
 	if !r.Call(func() { r.Fire(e) }) {
 		return selected, true
 	}
@@ -111,8 +107,7 @@ func (c *client) enqueuePluginKick(message protocol.Text) {
 }
 
 func (c *client) finishPluginKick(message protocol.Text) {
-	// Configuration may finish while the request waits for its tick; order
-	// the packet choice against that transition, just like other common packets.
+	// Choose the kick packet under pluginConnectionMu to order it against leaving configuration.
 	c.pluginConnectionMu.Lock()
 	if protocol.State(c.pluginConnectionPhase.Load()) == protocol.StateConfiguration {
 		c.disconnectReason.Store(&message)
@@ -127,8 +122,7 @@ func (c *client) finishPluginKick(message protocol.Text) {
 	c.drainDisconnect(message)
 }
 
-// pluginKick runs on the tick goroutine and keeps accepted requests pending
-// until departure, so a listener's recursive Kick cannot send another packet.
+// Keep accepted kicks pending through departure so a recursive kick sends only one packet.
 func (c *client) pluginKick(message protocol.Text) (protocol.Text, bool) {
 	var p plugin.Player = pluginPlayer{c: c}
 	var text *plugin.Text
@@ -168,7 +162,6 @@ type replacementDecision struct {
 	allowed bool // Published by closing done.
 }
 
-// pluginDuplicateKick shares the decision before any newcomer waits for gone.
 func (c *client) pluginDuplicateKick(message protocol.Text) bool {
 	c.replacementMu.Lock()
 	decision := c.replacement
@@ -210,8 +203,7 @@ func (c *client) pluginDuplicateKickWithListener(message protocol.Text) bool {
 				return
 			}
 			if !c.pluginKickPending.CompareAndSwap(false, true) {
-				// A queued request can still be cancelled; do not wait for a
-				// departure until its tick has actually accepted that request.
+				// Wait for departure only after the tick accepts the kick.
 				pending = c.pluginDeparture.Load() == nil
 				allowed = !pending
 				return

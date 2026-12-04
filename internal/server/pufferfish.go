@@ -13,8 +13,6 @@ type pufferTouch struct {
 	strike mobStrike
 }
 
-// pufferTouchOf is the touch a puffed living pufferfish makes on players; its
-// killer is resolved on contact (touchPuffers).
 func pufferTouchOf(w *world.World, m *entity.Mob, ent *mobEntity) (pufferTouch, bool) {
 	if m.Type != entity.TypePufferfish {
 		return pufferTouch{}, false
@@ -32,8 +30,6 @@ func pufferTouchOf(w *world.World, m *entity.Mob, ent *mobEntity) (pufferTouch, 
 	}, true
 }
 
-// applyPufferTouches applies the touches to the players of the frozen pass.
-// vanilla: Player.aiStep, TickRateManager.isEntityFrozen
 func (s *Server) applyPufferTouches(watchers []trackingWatcher, touches []pufferTouch) {
 	if len(touches) == 0 {
 		return
@@ -43,9 +39,6 @@ func (s *Server) applyPufferTouches(watchers []trackingWatcher, touches []puffer
 	}
 }
 
-// applyLivePufferTouches applies the touches of the live mob pass to each
-// touched world's clients; scheduleMovement appends one world's touches as a
-// run, so each run goes to that world's clients alone.
 func (s *Server) applyLivePufferTouches(touches []pufferTouch, inWorld map[*world.World][]*client) {
 	for len(touches) > 0 {
 		w, n := touches[0].strike.w, 1
@@ -59,9 +52,6 @@ func (s *Server) applyLivePufferTouches(touches []pufferTouch, inWorld map[*worl
 	}
 }
 
-// touchPuffers stings c with every touch whose fish box it reaches in its
-// world and whose fish stands in a section the pickup query visits.
-// vanilla: Player.aiStep, EntitySectionStorage.forEachAccessibleNonEmptySection
 func (s *Server) touchPuffers(c *client, touches []pufferTouch) {
 	if !canPickUp(c) || c.player.GameMode() == protocol.GameModeCreative {
 		return
@@ -81,11 +71,6 @@ func (s *Server) touchPuffers(c *client, touches []pufferTouch) {
 	}
 }
 
-// pufferStingPlayer is Pufferfish.playerTouch for a hurt player: the damage
-// scales with difficulty (none on Peaceful, so no poison), a landed sting
-// tells that player alone (unless the fish is silent) and poisons for 60
-// ticks a puff state. The shove is sent after the sting and the poison, whole.
-// vanilla: Pufferfish.playerTouch, ServerEntity.sendChanges
 func (s *Server) pufferStingPlayer(strike mobStrike, victim *client) {
 	cause := &damageCause{entityID: strike.mob.ID, x: strike.x, y: strike.y, z: strike.z, killer: strike.killer, shove: true}
 	damage := rules.MobAttackAfterDifficulty(strike.damage, strike.w.Difficulty())

@@ -255,9 +255,13 @@ func (b AABB) Corners() (minX, minY, minZ, maxX, maxY, maxZ float64) {
 }
 
 func (b AABB) Crosses(o AABB) bool {
-	return b.minX < o.maxX && b.maxX > o.minX &&
-		b.minY < o.maxY && b.maxY > o.minY &&
-		b.minZ < o.maxZ && b.maxZ > o.minZ
+	return b.CrossesBounds(o.minX, o.minY, o.minZ, o.maxX, o.maxY, o.maxZ)
+}
+
+func (b AABB) CrossesBounds(minX, minY, minZ, maxX, maxY, maxZ float64) bool {
+	return b.minX < maxX && b.maxX > minX &&
+		b.minY < maxY && b.maxY > minY &&
+		b.minZ < maxZ && b.maxZ > minZ
 }
 
 func (b AABB) Inflate(d float64) AABB {

@@ -7,11 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// landingStab lands a mob's kinetic-weapon contact on a player or a mob: the
-// damage when the weapon's damage condition held, then the extra knockback and
-// the dismount. The mob swings nothing: the item is in use.
-// A mob victim takes the damage as a plain mob blow, not as the spear's damage type.
-// vanilla: LivingEntity.stabAttack
 func (s *Server) landingStab(strike mobStrike, victim *client) {
 	stab := strike.stab
 	if victim == nil {
@@ -44,9 +39,6 @@ func (s *Server) landingStab(strike mobStrike, victim *client) {
 	}
 }
 
-// stabEvent tells the clients the attacker's contact affected something, which
-// plays the spear's hit sound.
-// vanilla: KineticWeapon.damageEntities, LivingEntity.onKineticHit
 func (s *Server) stabEvent(strike mobStrike) {
 	s.broadcastWorld(strike.w, protocol.IDPlayEntityEvent, entityEventPayload(strike.mob.ID, protocol.EntityStatusKineticHit))
 }
@@ -88,8 +80,6 @@ func (s *Server) landingMobStab(strike mobStrike) {
 	}
 }
 
-// dismountSeat takes a mob off its vehicle, returning the vehicle's new
-// passenger list to send, nil when nothing changed. Caller holds mobsMu.
 func dismountSeat(ent *mobEntity) *seatNews {
 	if ent == nil || ent.mob.Vehicle == nil {
 		return nil
@@ -102,8 +92,6 @@ func dismountSeat(ent *mobEntity) *seatNews {
 	return &n
 }
 
-// dismountStabbed is a kinetic contact's dismount of a mob, reporting whether it
-// left a vehicle.
 func (s *Server) dismountStabbed(ent *mobEntity) bool {
 	s.mobsMu.Lock()
 	seat := dismountSeat(ent)

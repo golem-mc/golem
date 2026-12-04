@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// fireSpawnChange tells the plugins dim's spawn moved off prev.
 func (s *Server) fireSpawnChange(dim *dimension, prev world.SpawnPos) {
 	if r := s.plugins; r != nil && r.Has(pluginruntime.SpawnChange) {
 		w := pluginWorld{srv: s, dim: dim}
@@ -20,10 +19,6 @@ func (s *Server) fireSpawnChange(dim *dimension, prev world.SpawnPos) {
 	}
 }
 
-// skipClock runs a move of w's default clock (apply reports whether it moved
-// it) and lets the plugins veto or resize the jump: a vetoed or shortened
-// move is undone by setting the clock back to where it started. It reports
-// whether the clock was left moved.
 func (s *Server) skipClock(w *world.World, reason plugin.TimeSkipReason, apply func() bool) bool {
 	r := s.plugins
 	clock, ok := w.DefaultClock()
@@ -50,9 +45,6 @@ func (s *Server) skipClock(w *world.World, reason plugin.TimeSkipReason, apply f
 	return true
 }
 
-// weatherAllowed fires WeatherChangeEvent when the raining flag is about to
-// flip and ThunderChangeEvent when the thundering flag is, and answers the
-// flags that may be set: a cancelled flip keeps its current flag.
 func (s *Server) weatherAllowed(dim *dimension, raining, thundering bool) (rain, thunder bool) {
 	w := pluginWorld{srv: s, dim: dim}
 	rain, thunder = dim.w.Raining(), dim.w.Thundering()
@@ -83,8 +75,6 @@ func (s *Server) weatherAllowed(dim *dimension, raining, thundering bool) (rain,
 	return raining, thundering
 }
 
-// setWeatherAllowed sets the weather as far as the plugins allow; a change
-// they cancelled whole leaves the timers alone.
 func (s *Server) setWeatherAllowed(dim *dimension, raining, thundering bool, rainTime, thunderTime, clearTime int32) {
 	rain, thunder := dim.w.Raining(), dim.w.Thundering()
 	allowedRain, allowedThunder := s.weatherAllowed(dim, raining, thundering)
@@ -94,27 +84,21 @@ func (s *Server) setWeatherAllowed(dim *dimension, raining, thundering bool, rai
 	dim.w.SetWeather(allowedRain, allowedThunder, rainTime, thunderTime, clearTime)
 }
 
-// setThunderAllowed sets the thundering timer, and the flag as far as the
-// plugins allow; a cancelled flip keeps the flag but not the timer.
 func (s *Server) setThunderAllowed(dim *dimension, thundering bool, thunderTime int32) {
 	_, thunder := s.weatherAllowed(dim, dim.w.Raining(), thundering)
 	dim.w.SetThunder(thunder, thunderTime)
 }
 
-// setRainAllowed is setThunderAllowed for the raining flag and timer.
 func (s *Server) setRainAllowed(dim *dimension, raining bool, rainTime int32) {
 	rain, _ := s.weatherAllowed(dim, raining, dim.w.Thundering())
 	dim.w.SetRain(rain, rainTime)
 }
 
-// resetWeatherAllowed reports whether the plugins let the sky clear.
 func (s *Server) resetWeatherAllowed(d *dimension) bool {
 	rain, thunder := s.weatherAllowed(d, false, false)
 	return !rain && !thunder
 }
 
-// lightningAllowed fires LightningStrikeEvent for the bolt id and reports
-// whether it may strike.
 func (s *Server) lightningAllowed(w *world.World, id uuid.UUID, cause plugin.LightningCause) bool {
 	r := s.plugins
 	if r == nil || !r.Has(pluginruntime.LightningStrike) {
@@ -125,9 +109,6 @@ func (s *Server) lightningAllowed(w *world.World, id uuid.UUID, cause plugin.Lig
 	return !e.Cancelled()
 }
 
-// portalWritesAllowed fires PortalCreateEvent for the writes a portal or end
-// platform is about to make and returns the ones the plugins left: a
-// listener may drop writes or change a kept write's state, never add cells.
 func (s *Server) portalWritesAllowed(w *world.World, changes []world.BlockChange, reason plugin.PortalReason) []world.BlockChange {
 	r := s.plugins
 	if r == nil || !r.Has(pluginruntime.PortalCreate) || len(changes) == 0 {
@@ -156,8 +137,6 @@ func (s *Server) portalWritesAllowed(w *world.World, changes []world.BlockChange
 	return out
 }
 
-// chunkEvent is a chunk entering or leaving memory, recorded by a world hook
-// on whatever goroutine moved it and fired on the next tick.
 type chunkEvent struct {
 	dim    *dimension
 	pos    world.ChunkPos
@@ -179,7 +158,6 @@ func (q *chunkEventQueue) add(e chunkEvent) {
 	q.mu.Unlock()
 }
 
-// chunkHooksFor records d's chunk loads and unloads while a plugin listens.
 func (s *Server) chunkHooksFor(d *dimension) *world.ChunkHooks {
 	return &world.ChunkHooks{
 		Load: func(pos world.ChunkPos, c *world.Chunk, fresh bool) {
@@ -195,9 +173,6 @@ func (s *Server) chunkHooksFor(d *dimension) *world.ChunkHooks {
 	}
 }
 
-// fireChunkEvents fires the chunk events recorded since the last tick. A
-// generated chunk's features are placed inside its generation, so
-// ChunkPopulate follows its ChunkLoad.
 func (s *Server) fireChunkEvents() {
 	q := &s.chunkEvents
 	q.mu.Lock()
@@ -224,9 +199,7 @@ func (s *Server) fireChunkEvents() {
 	clear(events)
 }
 
-// lootReview fires LootGenerateEvent for a container's rolled stacks, nil
-// while no plugin listens. It runs under the container's lock, so a listener
-// must not read or write that container (the event carries no handle to it).
+// The loot listener runs under the container lock and must leave that container alone.
 func (s *Server) lootReview(w *world.World, table string, x, y, z int32) func([]protocol.ItemStack) []protocol.ItemStack {
 	r := s.plugins
 	if r == nil || !r.Has(pluginruntime.LootGenerate) {

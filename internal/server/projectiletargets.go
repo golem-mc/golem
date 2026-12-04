@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// projectileTargetSnapshots holds pickable bodies read before a flight takes its locks.
 type projectileTargetSnapshots struct {
 	paintings   paintingSnapshot
 	frames      map[*world.World][]entitySliver
@@ -18,8 +17,6 @@ type projectileTargetSnapshots struct {
 	knots       map[*world.World][]entitySliver
 }
 
-// readProjectileTargetSnapshots reads the bodies reach names, every one when
-// it is nil.
 func (s *Server) readProjectileTargetSnapshots(reach *thrownReach) projectileTargetSnapshots {
 	in := projectileTargetSnapshots{
 		crystals:   s.endCrystalSnapshots(reach),

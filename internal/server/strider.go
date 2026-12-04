@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// useOnStrider handles a pig or strider click no lead or name tag took:
-// food feeds it, a saddled one mounts, a held saddle is fitted.
-// vanilla: Pig.mobInteract, Strider.mobInteract, Equippable.equipOnTarget
 func (c *client) useOnStrider(ent *mobEntity, hand int32, held protocol.ItemStack, sneaking bool) (bool, error) {
 	if ent.mob.IsStrider() && entity.IsStriderFood(held) || ent.mob.Type == entity.TypePig && ent.mob.FedBy(held) {
 		return c.feedMob(ent, hand)
@@ -33,27 +30,20 @@ func (c *client) useOnStrider(ent *mobEntity, hand int32, held protocol.ItemStac
 	return false, nil
 }
 
-// holdsSteeringStick reports whether either hand holds this kind's stick. vanilla: LivingEntity.isHolding
 func (c *client) holdsSteeringStick(kind entity.MobType) bool {
 	return entity.IsSteeringStick(kind, c.heldItem(protocol.HandMain)) ||
 		entity.IsSteeringStick(kind, c.heldItem(protocol.HandOff))
 }
 
-// brokenStick is the fishing rod a worn-out stick becomes, keeping its
-// other components. vanilla: ItemStack.hurtAndConvertOnBreak
 func brokenStick(stick protocol.ItemStack) protocol.ItemStack {
 	stick.ItemID, stick.Count, stick.Damage = int32(registry.ItemFishingRod), 1, 0
 	return stick
 }
 
-// handleUseCarrotStick uses the pig's steering stick.
 func (c *client) handleUseCarrotStick(hand int32) bool {
 	return c.useSteeringStick(hand, entity.TypePig, 7)
 }
 
-// handleUseSteeringStick boosts the steered strider, wearing the stick by
-// one; a broken stick becomes a fishing rod. Only a use that boosts nothing
-// counts as used. vanilla: FoodOnAStickItem.use
 func (c *client) handleUseSteeringStick(hand int32) bool {
 	return c.useSteeringStick(hand, entity.TypeStrider, 1)
 }
@@ -72,8 +62,6 @@ func (c *client) useSteeringStick(hand int32, kind entity.MobType, wear int32) b
 	s := c.srv
 	s.mobsMu.Lock()
 	m := ent.mob
-	// Holding the stick makes the rider the controller.
-	// vanilla: Strider.getControllingPassenger
 	m.Horse.StickHeld = stick
 	boosted := ent.rider == c && m.Type == kind && m.Horse.Controlled() && m.ItemSteeringBoost()
 	s.mobsMu.Unlock()

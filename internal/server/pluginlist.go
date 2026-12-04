@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// pluginsRoots are the roots /plugins runs from: golem:plugins, and plugins
-// and pl unless a plugin took them. Every sender may list the plugins.
-// vanilla-bukkit: PluginsCommand (bukkit.command.plugins defaults to true)
 func (s *Server) pluginsRoots(taken map[string]bool) []*command.Node {
 	root := &command.Node{Type: command.NodeLiteral, Plugin: true, Name: "golem:plugins", Executable: true, Handler: s.runPlugins}
 	roots := []*command.Node{root}
@@ -23,9 +20,6 @@ func (s *Server) pluginsRoots(taken map[string]bool) []*command.Node {
 	return roots
 }
 
-// runPlugins is golem:plugins: "Plugins (n): " and the plugins by name,
-// ignoring case, an enabled one green and one that failed or was disabled
-// red. vanilla-bukkit: PluginsCommand.getPluginList
 func (s *Server) runPlugins(src command.Source, _ string, _ map[string]command.ArgumentValue) (int32, error) {
 	infos := s.plugins.Plugins()
 	slices.SortStableFunc(infos, func(a, b plugin.Info) int {

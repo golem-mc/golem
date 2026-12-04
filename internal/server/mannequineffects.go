@@ -13,7 +13,6 @@ type mannequinTargetSnapshot struct {
 	byID    map[int32]*mannequinEntity
 }
 
-// mannequinTargets reads living mannequins before the projectile locks are taken.
 func (s *Server) mannequinTargets(reach *thrownReach) mannequinTargetSnapshot {
 	s.lockTick(&s.mannequinsMu)
 	defer s.unlockTick(&s.mannequinsMu)
@@ -42,9 +41,6 @@ func (s *Server) mannequinTargets(reach *thrownReach) mannequinTargetSnapshot {
 	return snapshot
 }
 
-// syncMannequinEffects applies the effects' modifiers and health cap with the
-// lock held; the next tracking pass sends the dirty attributes and metadata
-// after the movement.
 func syncMannequinEffects(ent *mannequinEntity) {
 	m := ent.mannequin
 	rules.UpdateEffectAttributes(m.Attributes, m.AllEffects())
@@ -59,7 +55,6 @@ type mannequinEffectTell struct {
 	src     instantSource
 }
 
-// landMannequinEffects applies a splash or cloud after the projectile locks open.
 func (s *Server) landMannequinEffects(tell mannequinEffectTell) {
 	s.mannequinsMu.Lock()
 	ent := tell.ent

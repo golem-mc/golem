@@ -11,49 +11,36 @@ import (
 	"github.com/google/uuid"
 )
 
-// The sounds of a mace's smash.
 const (
 	soundMaceSmashAir         = registry.SoundItemMaceSmashAir
 	soundMaceSmashGround      = registry.SoundItemMaceSmashGround
 	soundMaceSmashGroundHeavy = registry.SoundItemMaceSmashGroundHeavy
 )
 
-// smashFall is the fall this player's blow with held smashes with, and
-// whether it smashes. vanilla: MaceItem.canSmashAttack
 func (c *client) smashFall(held protocol.ItemStack) (float64, bool) {
 	fall := c.player.Vitals().FallDistance
 	return fall, rules.CanSmashAttack(held, fall, c.fallFlying.Load())
 }
 
-// smashBonus is a smash's added damage after fall, density read against
-// ctx's victim. vanilla: MaceItem.getAttackDamageBonus
 func smashBonus(held protocol.ItemStack, ctx *rules.EnchContext, fall float64) float64 {
 	return rules.SmashDamageBonus(fall, rules.SmashDamagePerFallenBlock(held, ctx))
 }
 
-// smashVictim is the body a landed smash struck.
 type smashVictim struct {
 	id        int32
 	x, y, z   float64
 	onGround  bool
 	halfWidth float64
-	// damage is the blow's damage before armor; 0 for a stand.
+
 	damage float64
-	// player is a struck player's UUID, uuid.Nil for a mob or stand.
+
 	player uuid.UUID
-	// loot is a stand's body for a data-pack effect's loot conditions; nil for
-	// every other victim.
+
 	loot func() *rules.LootEntity
 }
 
-// landSmash is a landed smash's aftermath: attacker bounce, smash sound,
-// dust at the victim and push on nearby bodies.
-// vanilla: MaceItem.hurtEnemy
 func (c *client) landSmash(w *world.World, fall float64, v smashVictim) {
-	// The bounce resets the horizontal motion along with the lift.
 	c.setVelocity(w, 0, rules.SmashAttackerLift, 0)
-	// An impact height at or below the attacker's stays; else it is here.
-	// vanilla: MaceItem.calculateImpactPosition
 	at := c.player.Position()
 	c.player.UpdateVitals(func(vt *player.Vitals) {
 		impact := [3]float64{at.X, at.Y, at.Z}
@@ -83,8 +70,6 @@ func (c *client) landSmash(w *world.World, fall float64, v smashVictim) {
 	c.smashKnockback(w, fall, v)
 }
 
-// finishMeleeItemEffects runs post-attack explosions before a smash clears the fall.
-// vanilla: Player.itemAttackInteraction
 func (c *client) finishMeleeItemEffects(held protocol.ItemStack, ctx rules.EnchContext, fall float64, smash bool) {
 	ctx.DirectAttackerFallDistance = fall
 	ctx.DirectAttackerFlying = c.fallFlying.Load() || c.flying.Load()
@@ -104,10 +89,6 @@ func (c *client) resetSmashFall(smash bool) {
 	}
 }
 
-// smashKnockback pushes every living body near the victim away, except the
-// attacker, victim, the attacker's allies, the struck player's tamed pets,
-// spectators, creative flyers and marker armor stands.
-// vanilla: MaceItem.knockback, knockbackPredicate
 func (c *client) smashKnockback(w *world.World, fall float64, v smashVictim) {
 	c.srv.mu.RLock()
 	var inWorld []*client
