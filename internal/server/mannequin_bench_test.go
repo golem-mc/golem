@@ -2,11 +2,13 @@ package server
 
 import (
 	"fmt"
+	"math"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
+	"github.com/golem-mc/golem/registry"
 )
 
 // BenchmarkMannequinPairing builds the packets a new watcher receives.
@@ -156,5 +158,39 @@ func BenchmarkTickMannequinsInHerd(b *testing.B) {
 				s.tickMannequins()
 			}
 		})
+	}
+}
+
+// BenchmarkTickMannequinsHoney runs the mannequin pass over bodies that slide
+// down a honey wall every tick in sight of every player, so each tick rolls
+// the slide's effects and reads the trackers for the particle event.
+func BenchmarkTickMannequinsHoney(b *testing.B) {
+	s, w := newTrackerBenchServer(b)
+	honey, ok := registry.FindState("minecraft:honey_block", nil)
+	if !ok {
+		b.Fatal("no honey block")
+	}
+	var ents []*mannequinEntity
+	for i := range trackerBenchBodies {
+		x, z := trackerBenchSpot(i)
+		for y := range 40 {
+			w.SetBlock(int32(x)+1, int32(world.GroundLevel)+int32(y), int32(math.Floor(z)), honey)
+		}
+		ent := &mannequinEntity{
+			mannequin: entity.NewMannequin(s.nextEntity(), x, float64(world.GroundLevel)+20, z),
+			w:         w,
+		}
+		ents = append(ents, ent)
+		s.registerMannequin(ent)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		for _, ent := range ents {
+			m := ent.mannequin
+			m.SetPos(m.X, float64(world.GroundLevel)+20, m.Z)
+			m.VX, m.VY = 0.2, -0.3
+		}
+		s.tickMannequins()
 	}
 }
