@@ -371,7 +371,7 @@ func (o *Orb) stepTick(w World, players []OrbPlayer, near func(*Orb) []*Orb, rid
 	// on.
 	drag := orbAirDrag
 	if o.OnGround {
-		drag *= groundFrictionBelow(w, o.X, o.Y, o.Z, orbHalfSize)
+		drag *= groundFrictionBelow(w, o.X, o.Y, o.Z, orbHalfSize, 0.999999)
 	}
 	o.VX *= drag
 	o.VY *= drag

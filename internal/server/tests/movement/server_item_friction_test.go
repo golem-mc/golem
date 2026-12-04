@@ -93,3 +93,37 @@ func orbSlide(t *testing.T, srv *server.Server, id int32) float64 {
 	}
 	return x
 }
+
+// TestAnOrbOnADirtPathReadsTheFrictionOfTheBlockBelowIt launches an orb along
+// two dirt-path lanes, one over blue ice and one over stone. The path is 15/16
+// high, so the orb's 0.999999 on-pos depth reaches the block under it, and the
+// blue ice lane glides further.
+// vanilla: ExperienceOrb.getBlockPosBelowThatAffectsMyMovement
+func TestAnOrbOnADirtPathReadsTheFrictionOfTheBlockBelowIt(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Slider")
+	srv.StopTick()
+
+	path := servertest.BlockState(t, "minecraft:dirt_path")
+	blueIce := servertest.BlockState(t, "minecraft:blue_ice")
+	stone := servertest.BlockState(t, "minecraft:stone")
+	for x := int32(0); x <= 15; x++ {
+		srv.SetBlock(x, 62, 24, blueIce)
+		srv.SetBlock(x, 62, 28, stone)
+		srv.SetBlock(x, 63, 24, path)
+		srv.SetBlock(x, 63, 28, path)
+	}
+
+	const startX = 1.5
+	iceID := srv.SpawnOrbMotion(startX, 63.9375, 24.5, 1, 0.5, 0, 0)
+	stoneID := srv.SpawnOrbMotion(startX, 63.9375, 28.5, 1, 0.5, 0, 0)
+	if iceID == 0 || stoneID == 0 {
+		t.Fatal("the sliding orbs did not spawn")
+	}
+
+	srv.TickEntities(20)
+	iceX, stoneX := orbSlide(t, srv, iceID), orbSlide(t, srv, stoneID)
+	if iceX-startX < 2*(stoneX-startX) {
+		t.Errorf("the orb slid %v blocks over blue ice but %v over stone, want blue ice at least twice as far", iceX-startX, stoneX-startX)
+	}
+}
