@@ -87,7 +87,7 @@ func TestIndexedVehicleQueryMatchesLinearScan(t *testing.T) {
 		boatTarget{s: s, it: eastBoat})
 
 	takeOut(westCart)
-	s.readd(departure{kind: departingMinecart, minecart: westCart})
+	s.readd(departure{kind: minecartSaved, body: westCart})
 	check("unwritten departure", cartTarget{s: s, it: eastCart}, cartTarget{s: s, it: westCart},
 		boatTarget{s: s, it: eastBoat})
 }

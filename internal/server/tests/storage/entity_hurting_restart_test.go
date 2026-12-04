@@ -31,33 +31,42 @@ func thrownByKind(srv *server.Server) map[string]string {
 	return out
 }
 
-// TestHurtingProjectilesSurviveARestart saves a wind charge, both fireballs
-// and a charged wither skull, and finds them again with their blast power
-// and charge in the file the reloaded server writes.
-// vanilla: AbstractHurtingProjectile.addAdditionalSaveData, LargeFireball.addAdditionalSaveData, WitherSkull.addAdditionalSaveData
 func TestHurtingProjectilesSurviveARestart(t *testing.T) {
 	t.Parallel()
 	kinds := []string{"minecraft:wind_charge", "minecraft:breeze_wind_charge", "minecraft:small_fireball", "minecraft:fireball", "minecraft:wither_skull"}
-	var breezeCharge string
+	var breezeCharge, fireball string
 	again, level := restartAround(t, func(srv *server.Server) {
 		srv.ThrowThrown(entity.ThrownWindCharge, 3.5, 100, 3.5, 0, -90, 0, 1)
 		srv.ThrowThrown(entity.ThrownBreezeWindCharge, 7.5, 100, 3.5, 0, -90, 0, 1)
 		breezeCharge = thrownByKind(srv)["minecraft:breeze_wind_charge"]
 		srv.LaunchFireball(entity.ThrownSmallFireball, 4.5, 100, 3.5, 1, 0, 0, 0, 1)
 		srv.LaunchFireball(entity.ThrownLargeFireball, 5.5, 100, 3.5, 1, 0, 0, 0, 3)
-		srv.TuneFireballAcceleration(uuid.MustParse(thrownByKind(srv)["minecraft:fireball"]), 0.02)
+		fireball = thrownByKind(srv)["minecraft:fireball"]
+		srv.TuneFireballAcceleration(uuid.MustParse(fireball), 0.02)
 		srv.LaunchFireball(entity.ThrownWitherSkull, 6.5, 100, 3.5, 1, 0, 0, 0, 1)
 		skull := thrownByKind(srv)["minecraft:wither_skull"]
 		srv.MakeSkullDangerous(uuid.MustParse(skull))
 		if got := thrownByKind(srv); len(got) != len(kinds) {
 			t.Fatalf("the first server held %v, want %d kinds", got, len(kinds))
 		}
-	}, nil)
+	}, func(level string) {
+		pos := world.ChunkPos{}
+		saved := servertest.ReadChunkEntities(t, level, pos)
+		for _, c := range saved {
+			if c["id"] == nbt.String("minecraft:fireball") {
+				c["id"] = nbt.String("fireball")
+			}
+		}
+		servertest.PlantChunkEntitiesAt(t, level, pos, world.CurrentDataVersion, saved...)
+	})
 	servertest.UntilTicks(t, again, 40, "the projectiles woke", func() bool {
 		return len(thrownByKind(again)) == len(kinds)
 	})
 	if got := thrownByKind(again)["minecraft:breeze_wind_charge"]; got != breezeCharge {
 		t.Errorf("the reloaded breeze wind charge has UUID %q, want %q", got, breezeCharge)
+	}
+	if got := thrownByKind(again)["minecraft:fireball"]; got != fireball {
+		t.Errorf("the fireball saved as \"fireball\" reloaded with UUID %q, want %q", got, fireball)
 	}
 	again.FlushMobs()
 	again.Shutdown()
