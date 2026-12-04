@@ -231,8 +231,7 @@ type Server struct {
 	levelRng  *mrand.Rand // the rest of vanilla's level random: xp, anvils, shots
 	soundRng  *mrand.Rand // sound pitches and volumes
 
-	ominousLoot  map[ominousLootKey][]protocol.ItemStack
-	ominousRolls int
+	ominousLoot map[ominousLootKey][]protocol.ItemStack
 
 	dropMu      sync.Mutex
 	dropRng     *rules.JavaRandom // a broken container's spill

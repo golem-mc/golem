@@ -133,8 +133,6 @@ func (s *Server) relayCommandChat(kind string, sender protocol.Text, message *ch
 	}
 }
 
-// vanilla: ClientboundPlayerChatPacket, SignedMessageLink.unsigned,
-// PlayerChatMessage.withUnsignedContent
 func playerChatPayload(globalIndex int32, sender protocol.Text, senderID uuid.UUID, chatType string, body string, timestamp, salt int64, resolved protocol.Text, target *protocol.Text) []byte {
 	return chatMessagePayload(globalIndex, sender, senderID, chatType, 0, nil, chatsecurity.NewBody(body, timestamp, salt, nil), resolved, target)
 }
