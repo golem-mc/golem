@@ -683,8 +683,8 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 	if absorption, ok := nbt.FloatField(compound, "AbsorptionAmount"); ok {
 		m.Absorption = max(float64(absorption), 0)
 	}
-	// Pointer-based codecs and embedded living state share this bulk boundary.
 	m.InvalidateMetadata()
+	m.cacheAttributeDimensions()
 	m.equipmentRevision++
 }
 
