@@ -342,7 +342,7 @@ var passengerPoints = [registry.EntityTypeCount][3]float64{
 	TypeSheep:           {0, 1.2375, 0},
 	TypeChicken:         {0, 0.7, -0.1},
 	TypeTurtle:          {0, 0.55625, -0.25},
-	TypeHorse:           {0, 1.44375, 0},
+	TypeHorse:           {0, f32(1.44375), 0},
 	TypeDonkey:          {0, 1.1125, 0},
 	TypeMule:            {0, 1.2125, 0},
 	TypeLlama:           {0, 1.37, -0.3},
@@ -423,49 +423,48 @@ var riderVehiclePoints = [registry.EntityTypeCount]float64{
 var happyGhastSeats = [...][3]float64{{0, 4.0, 1.7}, {-1.7, 4.0, 0}, {0, 4.0, -1.7}, {1.7, 4.0, 0}}
 
 // vehiclePassengerPoint is the mount's seat for the passenger at index in
-// its own frame and at its current age; an index past the last seat takes it.
-// vanilla: Entity.getPassengerAttachmentPoint, EntityAttachments.getClamped
+// its own frame at its current age and scale; an index past the last seat takes it.
+// vanilla: LivingEntity.getPassengerRidingPosition, EntityAttachments.getClamped
 func vehiclePassengerPoint(m *Mob, index int) (x, y, z float64) {
-	baby := m.IsBaby()
-	if baby {
-		switch m.Type {
-		case TypeNautilus, TypePig:
-			return 0, 0.5, 0
-		case TypeStrider:
-			return 0, 0.65625, 0 // vanilla: Strider.BABY_DIMENSIONS
-		case TypeFox:
-			return 0, 0.375, 0 // vanilla: Fox.BABY_DIMENSIONS
-		case TypeWolf:
-			return 0, 0.4375, 0 // vanilla: Wolf.BABY_DIMENSIONS
-		case TypeTurtle:
-			return 0, 0.4 * 0.3, -0.25 * 0.3 // vanilla: Turtle.BABY_DIMENSIONS
-		case TypeLlama, TypeTraderLlama:
-			return 0, (1.87 - 0.25) * 0.5, -0.3 * 0.5 // vanilla: Llama.BABY_DIMENSIONS
-		}
-	}
 	if IsCamel(m.Type) {
 		return m.camelSeat(index)
 	}
 	var p [3]float64
-	if uint32(m.Type) < uint32(len(passengerPoints)) {
+	if m.Type == TypeHappyGhast {
+		p = happyGhastSeats[min(max(index, 0), len(happyGhastSeats)-1)]
+	} else if uint32(m.Type) < uint32(len(passengerPoints)) {
 		p = passengerPoints[m.Type]
 	}
-	// Explicit attachments all have positive height; zero uses the body top.
-	ok := p != [3]float64{}
-	if m.Type == TypeHappyGhast {
-		p, ok = happyGhastSeats[min(max(index, 0), len(happyGhastSeats)-1)], true
+	ageScale := 1.0
+	if m.IsBaby() {
+		switch m.Type {
+		case TypeNautilus, TypePig:
+			p = [3]float64{0, 0.5, 0}
+		case TypeStrider:
+			p = [3]float64{0, 0.65625, 0} // vanilla: Strider.BABY_DIMENSIONS
+		case TypeFox:
+			p = [3]float64{0, 0.375, 0} // vanilla: Fox.BABY_DIMENSIONS
+		case TypeWolf:
+			p = [3]float64{0, 0.4375, 0} // vanilla: Wolf.BABY_DIMENSIONS
+		case TypeTurtle:
+			p = [3]float64{0, 0.4 * 0.3, -0.25 * 0.3} // vanilla: Turtle.BABY_DIMENSIONS
+		case TypeLlama, TypeTraderLlama:
+			p = [3]float64{0, (1.87 - 0.25) * 0.5, -0.3 * 0.5} // vanilla: Llama.BABY_DIMENSIONS
+		default:
+			if k := m.kind(); k.babyHeight > 0 && k.height > 0 {
+				ageScale = k.babyHeight / k.height
+			}
+		}
 	}
-	if !ok {
+	// A zero attachment uses the body top, which is already scaled.
+	if p == [3]float64{} {
 		if m.isCube() {
 			// vanilla: AbstractCubeMob.getPassengerAttachmentPoint
 			return 0, m.height() - 0.015625*float64(m.Size)*m.attrScale(), 0
 		}
 		return 0, m.height(), 0
 	}
-	f := 1.0
-	if k := m.kind(); baby && k.babyHeight > 0 && k.height > 0 {
-		f = k.babyHeight / k.height
-	}
+	f := ageScale * m.attrScale()
 	return p[0] * f, p[1] * f, p[2] * f
 }
 
