@@ -2,6 +2,7 @@ package server
 
 import (
 	"log/slog"
+	"slices"
 
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/world"
@@ -252,12 +253,7 @@ func (b *savedBody[B, S]) summon(s *Server, w *world.World, name string, compoun
 
 func idIn(ids ...string) func(string) bool {
 	return func(id string) bool {
-		for _, want := range ids {
-			if id == want {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(ids, id)
 	}
 }
 
