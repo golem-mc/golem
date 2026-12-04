@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// TestMovePacketMemoKeyedOnTick checks that a watcher whose baseline equals a
-// memoized one but whose moveTick differs gets the packet it is owed.
 func TestMovePacketMemoKeyedOnTick(t *testing.T) {
 	k := &trackedKind[struct{}, struct{}]{}
 	pose := bodyPose{x: 1, y: 64, z: 1, yaw: 10}

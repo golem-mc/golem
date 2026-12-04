@@ -15,13 +15,13 @@ type pluginHost struct {
 	host *pluginruntime.Host
 
 	ticketOnce sync.Once
-	// ticketMu orders ticket changes against plugin shutdown.
+
 	ticketMu     sync.Mutex
 	held         map[pluginTicket]int
 	ticketClosed bool
 
 	attachOnce sync.Once
-	// Acquire attachMu before client.pluginMu.
+
 	attachMu     sync.Mutex
 	attachments  map[*pluginPermissionAttachment]struct{}
 	attachClosed bool

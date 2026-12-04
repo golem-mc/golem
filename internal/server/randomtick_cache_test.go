@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// TestRandomTickChunksCache checks the cached ticking list follows a forced
-// chunk and a loaded chunk, and is sorted.
 func TestRandomTickChunksCache(t *testing.T) {
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -51,9 +49,6 @@ func (s *Server) randomTickSelectionSorted(dim *dimension) []world.ChunkPos {
 	return cs
 }
 
-// TestRandomTickChunksCacheManyPlayers checks the cache survives map order
-// with several players and drops on a chunk crossing, a ticket and a reach
-// change.
 func TestRandomTickChunksCacheManyPlayers(t *testing.T) {
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -83,8 +78,6 @@ func TestRandomTickChunksCacheManyPlayers(t *testing.T) {
 		clear(s.clients)
 		s.mu.Unlock()
 	}()
-	// hit reports whether the next refresh kept the list (a sentinel
-	// survives) instead of regathering it.
 	sentinel := world.ChunkPos{X: 1 << 20}
 	hit := func() bool {
 		dim.randomTickPositions = append(dim.randomTickPositions, sentinel)

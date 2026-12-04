@@ -10,7 +10,7 @@ import (
 func BenchmarkZombieOpen16Chunks(b *testing.B) {
 	terrain := world.NewDimensionWorld(b.TempDir(), true, world.NewFlatGenerator())
 	defer terrain.Close()
-	for _, pos := range []world.ChunkPos{{-1, -1}, {-1, 0}, {0, -1}, {0, 0}, {1, -1}, {1, 0}} {
+	for _, pos := range []world.ChunkPos{{X: -1, Z: -1}, {X: -1}, {Z: -1}, {}, {X: 1, Z: -1}, {X: 1}} {
 		terrain.Acquire(pos)
 		defer terrain.Release(pos)
 	}

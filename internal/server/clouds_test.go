@@ -10,10 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// TestCloudOfTagUpgradesLegacyBlockParticle verifies that disk-loaded area
-// effect clouds upgrade pre-26.3 {Name, Properties} block_state tags in
-// custom_particle, while command-supplied clouds stay on the 26.3 codec.
-// vanilla: AreaEffectCloud.readAdditionalSaveData, BlockStateFieldNamesFix
 func TestCloudOfTagUpgradesLegacyBlockParticle(t *testing.T) {
 	t.Parallel()
 	s := &Server{}
@@ -49,7 +45,6 @@ func TestCloudOfTagUpgradesLegacyBlockParticle(t *testing.T) {
 		t.Errorf("upgraded particle = (%d, % X), want (%d, % X)", gotID, gotData, wantID, wantBuf.Bytes())
 	}
 
-	// Command inputs do not upgrade legacy block_state tags.
 	cmdCloud := s.buildCloudOfTag(nil, saved, false)
 	if cmdCloud == nil {
 		t.Fatal("buildCloudOfTag returned nil")

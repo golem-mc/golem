@@ -44,7 +44,7 @@ type copperGolemState struct {
 
 func init() {
 	kinds[TypeCopperGolem] = sized(TypeCopperGolem, &kind{
-		maxHealth: 12, speed: float64(float32(0.2)), stepHeight: 1, pathLength: 48, fireAverse: true,
+		pathLength: 48, fireAverse: true,
 		sounds: MobSounds{Hurt: registry.SoundEntityCopperGolemHurt, Death: registry.SoundEntityCopperGolemDeath,
 			Step: registry.SoundEntityCopperGolemStep, StepVolume: 1},
 	})

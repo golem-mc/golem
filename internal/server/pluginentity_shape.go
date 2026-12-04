@@ -29,7 +29,6 @@ const (
 	shapePlain
 )
 
-// Cache by entity type only for keys that are saved regardless of value.
 var handleShapes [registry.EntityTypeCount]atomic.Uint32
 
 func cachedHandleShape(e command.Entity, t registry.EntityType) handleShape {
@@ -61,7 +60,6 @@ func uncachedHandleShape(e command.Entity, t registry.EntityType) handleShape {
 
 func shapeOf(t registry.EntityType, saved nbt.Compound) handleShape {
 	has := func(k string) bool { _, ok := saved[k]; return ok }
-	// Mobs retain unmodelled NBT fields, including projectile keys a loader would ignore.
 	if !has("PersistenceRequired") {
 		if has("HasBeenShot") {
 			if has("inGround") {

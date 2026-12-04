@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkBlockWriteWake compares the shared writer with and without a physics wake.
 func BenchmarkBlockWriteWake(b *testing.B) {
 	for _, tc := range []struct {
 		name   string
@@ -30,8 +29,6 @@ func BenchmarkBlockWriteWake(b *testing.B) {
 	}
 }
 
-// BenchmarkBlockWriteFrames writes a cell that supported item frames hang on,
-// the case the per-write frame survival check used to cost.
 func BenchmarkBlockWriteFrames(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	states := [2]uint16{registry.BlockStone.DefaultState(), registry.BlockAndesite.DefaultState()}

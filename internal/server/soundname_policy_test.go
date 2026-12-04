@@ -17,8 +17,6 @@ import (
 
 var soundNameRe = regexp.MustCompile(`^minecraft:(block|entity|item|ambient|music|ui|event|weather|enchant|intentionally_empty)\..+`)
 
-// TestSoundNamesAreRegistered keeps a misspelled sound name from reaching the
-// client, which drops a sound event it does not know without a message.
 func TestSoundNamesAreRegistered(t *testing.T) {
 	t.Parallel()
 	root := moduleRoot(t)
@@ -83,9 +81,6 @@ func scanSoundNames(f *ast.File, fset *token.FileSet, root string) []soundNameVi
 	return out
 }
 
-// isSoundOrPrefix accepts a registered name and a literal that is the start of
-// registered names, which the code completes at run time (a "..." + suffix
-// elsewhere, or a Sprintf verb).
 func isSoundOrPrefix(name string) bool {
 	if i := strings.IndexByte(name, '%'); i >= 0 {
 		name = name[:i]

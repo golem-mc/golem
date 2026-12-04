@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// BenchmarkPistonPushItemsAway measures repeated sweeps in one physics step,
-// with resting items outside the piston's reach.
 func BenchmarkPistonPushItemsAway(b *testing.B) {
 	for _, n := range []int{0, 2000} {
 		name := "empty"
@@ -54,8 +52,6 @@ func BenchmarkPistonOrbCollection(b *testing.B) {
 	}
 }
 
-// BenchmarkPistonPushCartsAndCrystals measures a whole push with empty lists,
-// 256 of each kind outside the sweep, or those plus four of each inside it.
 func BenchmarkPistonPushCartsAndCrystals(b *testing.B) {
 	for _, bc := range []struct {
 		name  string
@@ -80,7 +76,6 @@ func BenchmarkPistonPushCartsAndCrystals(b *testing.B) {
 					s.endCrystals[i].crystal.X = 1.75
 				}
 			}
-			// Warm the destination chunks held by teleports before timing the push.
 			s.pushByPiston(w, pp)
 			reset()
 			b.ReportAllocs()
@@ -93,10 +88,6 @@ func BenchmarkPistonPushCartsAndCrystals(b *testing.B) {
 	}
 }
 
-// BenchmarkPistonPushFixtures runs a whole piston push in a world holding 256
-// displays and markers and a wide interaction, plus 4 cushions: in the sweep,
-// where the push breaks them and each is put back, away from it, where they
-// allow the grid to be reused, or none at all. The grid is active throughout.
 func BenchmarkPistonPushFixtures(b *testing.B) {
 	for _, bc := range []struct {
 		name     string
@@ -142,8 +133,6 @@ func BenchmarkPistonPushFixtures(b *testing.B) {
 	}
 }
 
-// BenchmarkPistonPushHerd runs a whole piston push in a world holding 2000
-// cows, none of them near the ride.
 func BenchmarkPistonPushHerd(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	dim := s.allDims()[0]
@@ -158,8 +147,6 @@ func BenchmarkPistonPushHerd(b *testing.B) {
 	}
 }
 
-// BenchmarkPistonPushHerdLevel is BenchmarkPistonPushHerd with the cows on the
-// piston's level, inside a physics step so the grid path runs.
 func BenchmarkPistonPushHerdLevel(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	dim := s.allDims()[0]

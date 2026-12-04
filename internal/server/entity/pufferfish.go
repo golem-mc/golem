@@ -8,7 +8,7 @@ const TypePufferfish = registry.EntityTypePufferfish
 
 func init() {
 	kinds[TypePufferfish] = sized(TypePufferfish, &kind{
-		maxHealth: 3, speed: 0.7, water: true,
+		water: true,
 		sounds: MobSounds{
 			Hurt:  registry.SoundEntityPufferFishHurt,
 			Death: registry.SoundEntityPufferFishDeath,

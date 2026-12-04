@@ -12,8 +12,8 @@ const TypeGhast = registry.EntityTypeGhast
 
 func init() {
 	kinds[TypeGhast] = sized(TypeGhast, &kind{
-		maxHealth: 10, speed: 0.06, hostile: true, followRange: 100,
-		flying: true, volume: 5.0,
+		hostile: true,
+		flying:  true, volume: 5.0,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityGhastAmbient,
 			Hurt:    registry.SoundEntityGhastHurt,

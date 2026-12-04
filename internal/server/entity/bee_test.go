@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/registry"
 )
 
 func TestAStungBeeDiesAtTheLatestOnTheTwelveHundredthTick(t *testing.T) {
@@ -60,7 +61,7 @@ func TestABeeSting(t *testing.T) {
 	if got := m.BeeFlags(); got != BeeFlagNectar {
 		t.Errorf("flags = %#x, want %#x", got, BeeFlagNectar)
 	}
-	if a := m.kind().attackDamage; a != 2 {
+	if a := m.defaultAttribute(registry.AttributeAttackDamage); a != 2 {
 		t.Errorf("attack damage = %v, want 2", a)
 	}
 }

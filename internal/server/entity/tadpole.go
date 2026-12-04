@@ -11,7 +11,7 @@ const tadpoleGrowTicks = 24000
 
 func init() {
 	kinds[TypeTadpole] = sized(TypeTadpole, &kind{
-		maxHealth: 6, speed: 1, water: true,
+		water:    true,
 		temptTag: &registry.ItemTagIDFrogFood, temptPace: 1.25, panicPace: 2,
 		sounds: MobSounds{Hurt: registry.SoundEntityTadpoleHurt, Death: registry.SoundEntityTadpoleDeath},
 	})

@@ -19,7 +19,7 @@ func init() {
 	kinds[TypePiglin] = sized(TypePiglin, &kind{
 		fireAverse: true,
 		babyWidth:  0.49, babyHeight: 0.98, babyEye: 0.78, babyable: true,
-		maxHealth: 16, speed: float64(float32(0.35)), hostile: true, livesInPeaceful: true, attackDamage: 5,
+		hostile: true, livesInPeaceful: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityPiglinAmbient,
 			Hurt:    registry.SoundEntityPiglinHurt,
@@ -29,7 +29,7 @@ func init() {
 	})
 	kinds[TypePiglinBrute] = sized(TypePiglinBrute, &kind{
 		fireAverse: true,
-		maxHealth:  50, speed: float64(float32(0.35)), hostile: true, attackDamage: 7, followRange: 12,
+		hostile:    true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityPiglinBruteAmbient,
 			Hurt:    registry.SoundEntityPiglinBruteHurt,

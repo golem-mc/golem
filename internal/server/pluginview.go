@@ -10,12 +10,8 @@ import (
 	"slices"
 )
 
-// rawOutside is the raw slot of a click outside the window.
 const rawOutside = -999
 
-// pluginView is a player's open window. A window the player has since
-// closed or replaced reads as empty. fixed is the window while it is being
-// opened, before the player has it.
 type pluginView struct {
 	p     pluginPlayer
 	id    int32
@@ -81,10 +77,6 @@ var windowInventoryTypes = map[windowKind]plugin.InventoryType{
 
 func pluginTopType(kind windowKind) plugin.InventoryType { return windowInventoryTypes[kind] }
 
-// topSlots are the window's own slots in the window's numbering, ahead of the
-// player's things: the container's, or a menu's (the player's own window
-// shows its result and 2x2 grid). Container slots can be written; a menu's
-// are read-only.
 type topSlots struct{ v pluginView }
 
 func (s topSlots) size() int {
@@ -129,7 +121,6 @@ func (s topSlots) set(i int, st protocol.ItemStack) {
 			var outcome inventory.Outcome
 			view.SetStack(inv, int32(i), st, &outcome)
 			if cv.w != nil {
-				// vanilla: AbstractContainerMenu.slotsChanged
 				if cv.w.SlotsChanged(cv.kind, inv, &outcome, false) {
 					c.recomputeEnchantOffers(cv)
 				}
@@ -164,9 +155,6 @@ func (p pluginPlayer) CloseInventory() {
 	_ = p.c.closeWindowForPlugins()
 }
 
-// pluginOpen fires InventoryOpenEvent for a window about to open and reports
-// whether a listener cancelled it. It runs on the connection goroutine and
-// waits for the tick goroutine.
 func (c *client) pluginOpen(cv windowView) (cancelled bool) {
 	r := c.srv.plugins
 	if r == nil || !r.Has(pluginruntime.InventoryOpen) {
@@ -187,8 +175,6 @@ func (c *client) pluginOpen(cv windowView) (cancelled bool) {
 	return cancelled
 }
 
-// pluginClose fires InventoryCloseEvent for the window the client closes,
-// while it is still open.
 func (c *client) pluginClose() {
 	r := c.srv.plugins
 	cv := c.currentView()
@@ -206,8 +192,6 @@ func (c *client) pluginClose() {
 	}
 }
 
-// clickTypes maps a Click Container packet's mode and button to the API.
-// vanilla: ClickType
 func pluginClickType(mode int32, button int8, slot int32) (plugin.ClickType, int) {
 	switch mode {
 	case protocol.ClickModePickup:
@@ -241,10 +225,6 @@ func pluginClickType(mode int32, button int8, slot int32) (plugin.ClickType, int
 	return plugin.ClickDouble, 0
 }
 
-// pluginClick fires InventoryClickEvent for a click before it runs. A
-// listener's change to the clicked stack or the cursor is written first, and
-// cancelled reports that the click must not run.
-// vanilla: ServerGamePacketListenerImpl.handleContainerClick
 func (c *client) pluginClick(cv windowView, slot int32, button int8, mode int32) (cancelled bool) {
 	r := c.srv.plugins
 	if r == nil {
@@ -302,11 +282,6 @@ func (c *client) pluginClick(cv windowView, slot int32, button int8, mode int32)
 	return cancelled
 }
 
-// pluginDrag fires InventoryDragEvent as a multi-slot drag ends, before it
-// writes anything, and reports whether a listener cancelled it. The event's
-// Slots map is the plan's result for each marked slot; a listener's change to
-// it is not applied.
-// vanilla: AbstractContainerMenu.doClick QUICK_CRAFT end step
 func (c *client) pluginDrag(cv windowView) (cancelled bool) {
 	var edit *inventory.DragPlan
 	r := c.srv.plugins
@@ -339,7 +314,6 @@ func (c *client) pluginDrag(cv windowView) (cancelled bool) {
 	return cancelled
 }
 
-// editedDrag is plan with the listener's changes, nil when it made none.
 func editedDrag(plan *inventory.DragPlan, e *plugin.InventoryDragEvent) *inventory.DragPlan {
 	out := &inventory.DragPlan{Slots: plan.Slots, Stacks: slices.Clone(plan.Stacks), Held: plan.Held, Right: plan.Right}
 	changed := false
@@ -364,10 +338,6 @@ func sameCount(a, b protocol.ItemStack) bool {
 	return a.Count == b.Count && a.Same(b)
 }
 
-// pluginBottomIndex is the player-inventory handle index (hotbar first) of a
-// window slot, -1 for a slot the handle lacks (off hand, crafting). The
-// player window's armour slots are 36 (feet) to 39 (head), Bukkit's
-// player-inventory slots for them.
 const pluginArmorBase = 36
 
 func pluginBottomIndex(cv windowView, slot int32) int {
@@ -392,8 +362,6 @@ func pluginBottomIndex(cv windowView, slot int32) int {
 	return int(n) - (player.MainInvSlots - player.HotbarSlots)
 }
 
-// pluginWriteWindowSlot writes a listener's replacement for the clicked
-// slot: a container slot or one of the player's.
 func (c *client) pluginWriteWindowSlot(cv windowView, slot int32, st protocol.ItemStack) {
 	view := c.pluginViewOf(cv)
 	if slot < int32(topSlots{view}.size()) && cv.kind != windowPlayer {

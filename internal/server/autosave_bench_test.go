@@ -12,12 +12,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// autoSaveBenchPlayers is how many players with statistics and advancements
-// BenchmarkAutoSaveSnapshotPlayers adds beside the tracker server's eight.
 const autoSaveBenchPlayers = 100
 
-// BenchmarkAutoSaveSnapshotPlayers times the tick's share of an auto-save
-// with 108 players online; the files written beside the tick are untimed.
 func BenchmarkAutoSaveSnapshotPlayers(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	dim := s.allDims()[0]
@@ -43,15 +39,8 @@ func BenchmarkAutoSaveSnapshotPlayers(b *testing.B) {
 	}
 }
 
-// saveAllDirtyRounds is how many dirty saves BenchmarkSaveAllDirty averages.
 const saveAllDirtyRounds = 10
 
-// BenchmarkSaveAllDirty times the tick's share of a plain /save-all over the
-// 441 chunks around the origin, each changed since the last save. The writes
-// beside the tick cost two hundred times the timed part, so b.N would run
-// minutes: it takes a fixed number of rounds, keeps the clock running through
-// all of them (one call then passes the benchmark time) and reports the
-// timed mean as ns/op.
 func BenchmarkSaveAllDirty(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	const radius int32 = 10

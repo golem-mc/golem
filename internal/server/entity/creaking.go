@@ -12,8 +12,8 @@ const TypeCreaking = registry.EntityTypeCreaking
 
 func init() {
 	kinds[TypeCreaking] = sized(TypeCreaking, &kind{
-		maxHealth: 1, speed: float64(float32(0.4)), hostile: true,
-		followRange: creakingFollowRange, attackDamage: 3, stepHeight: 1.0625,
+		hostile: true,
+
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityCreakingAmbient,
 			Death:   registry.SoundEntityCreakingDeath,

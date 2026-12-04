@@ -33,8 +33,8 @@ func IsLeaves(state uint16) bool { return registry.BlockOf(state).InTag(leaves) 
 func init() {
 	kinds[TypeRavager] = sized(TypeRavager, &kind{
 		maxHeadYRot: 45,
-		maxHealth:   100, speed: ravagerWalkPace, hostile: true, followRange: 32,
-		attackDamage: 12, attackKnockback: 1.5, knockbackResist: 0.75, stepHeight: 1,
+		hostile:     true,
+
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityRavagerAmbient,
 			Hurt:    registry.SoundEntityRavagerHurt,

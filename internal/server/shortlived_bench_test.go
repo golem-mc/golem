@@ -13,9 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkReadMobTickInputsShortLived measures the UUID scan with live fangs
-// and bolts, including map reuse across ticks. Only input gathering runs, so
-// neither kind expires during the measurement.
 func BenchmarkReadMobTickInputsShortLived(b *testing.B) {
 	for _, count := range []int{1, 200, 2000} {
 		b.Run(fmt.Sprintf("%d_each", count), func(b *testing.B) {
@@ -42,9 +39,6 @@ func BenchmarkReadMobTickInputsShortLived(b *testing.B) {
 	}
 }
 
-// BenchmarkWholeTickShortLivedFrozen measures command-movable effects in the
-// whole frozen tick, with eight real connections watching them. Freezing keeps
-// both populations alive; setup and the initial pairing are outside timing.
 func BenchmarkWholeTickShortLivedFrozen(b *testing.B) {
 	for _, count := range []int{0, 200} {
 		b.Run(fmt.Sprintf("%d_each", count), func(b *testing.B) {
@@ -71,9 +65,6 @@ func BenchmarkWholeTickShortLivedFrozen(b *testing.B) {
 	}
 }
 
-// BenchmarkTickBoltsVisualOnly keeps 200 live bolts in the running bolt pass,
-// replacing those that expire before each step. Their normal lifetime and
-// tracking registration run, but visual-only bolts do not damage the watchers.
 func BenchmarkTickBoltsVisualOnly(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	b.ReportAllocs()
@@ -87,11 +78,6 @@ func BenchmarkTickBoltsVisualOnly(b *testing.B) {
 	}
 }
 
-// BenchmarkTickFangsBite repeats 200 ownerless bites with eight watchers.
-// Resetting the attack models is timed identically on both sides, so every
-// pass reaches the bite without expiring or advancing a world clock. The
-// scaled case stands the watchers at scale 16 inside the bite grid, so each
-// overlapping bite checks the section its box reaches.
 func BenchmarkTickFangsBite(b *testing.B) {
 	for _, scaled := range []bool{false, true} {
 		name := "watchers_away"
@@ -123,7 +109,6 @@ func BenchmarkTickFangsBite(b *testing.B) {
 					f := it.fangs
 					it.fangs = entity.NewEvokerFangs(f.ID, f.X, f.Y, f.Z, 0, -7, 0)
 				}
-				// Timed identically on both sides: keep every bite landing.
 				s.mu.RLock()
 				for _, c := range s.clients {
 					c.player.UpdateVitals(func(v *player.Vitals) {
@@ -148,8 +133,6 @@ func BenchmarkTickFangsBite(b *testing.B) {
 	}
 }
 
-// BenchmarkTickOwnedFangsBite repeats an evoker's bites among allied illagers
-// and its vexes so each bite checks alliances without changing the herd.
 func BenchmarkTickOwnedFangsBite(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	owner := s.SpawnMob("minecraft:evoker", 17.5, -60, 0.5)
@@ -174,8 +157,6 @@ func BenchmarkTickOwnedFangsBite(b *testing.B) {
 	}
 }
 
-// BenchmarkTickPlayerOwnedFangsBite repeats a player's bites among mobs on
-// their team so each bite checks alliances without changing the herd.
 func BenchmarkTickPlayerOwnedFangsBite(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	var owner *client
@@ -208,10 +189,6 @@ func BenchmarkTickPlayerOwnedFangsBite(b *testing.B) {
 	}
 }
 
-// BenchmarkTickFangsBiteOwned repeats 100 bites by an evoker's fangs on a
-// pig each, with and without an EntityDamageEvent listener. Resetting the
-// attack models and the victims is timed identically on both sides, so every
-// pass reaches the bite and every bite lands.
 func BenchmarkTickFangsBiteOwned(b *testing.B) {
 	const count = 100
 	listener := plugin.Registration{Name: "bench", Plugin: benchDamagePlugin{}}
@@ -252,7 +229,6 @@ func BenchmarkTickFangsBiteOwned(b *testing.B) {
 	}
 }
 
-// benchDamagePlugin listens for EntityDamageEvent and does nothing with it.
 type benchDamagePlugin struct{}
 
 func (benchDamagePlugin) Enable(s plugin.Server) error {
@@ -262,9 +238,6 @@ func (benchDamagePlugin) Enable(s plugin.Server) error {
 
 func (benchDamagePlugin) Disable() {}
 
-// BenchmarkTickPlayerOwnedFangsBiteLanded repeats 100 bites by a player's
-// fangs on a pig each, none on the owner's team, so every bite lands. Resetting
-// the victims is timed identically on both sides.
 func BenchmarkTickPlayerOwnedFangsBiteLanded(b *testing.B) {
 	const count = 100
 	s, w := newTrackerBenchServer(b)

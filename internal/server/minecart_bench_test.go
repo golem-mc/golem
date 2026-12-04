@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// BenchmarkTickMinecartsInHerd times one empty cart, parked or rolling, far
-// from a herd of cows.
 func BenchmarkTickMinecartsInHerd(b *testing.B) {
 	for _, moving := range []bool{false, true} {
 		for _, cows := range []int{0, 2000} {

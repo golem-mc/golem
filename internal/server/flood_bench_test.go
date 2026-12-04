@@ -40,11 +40,6 @@ func addBlockBenchPlayers(b testing.TB, s *Server, w *world.World, n int, lo, hi
 	}
 }
 
-// BenchmarkWaterFloodServer is 200 server ticks of 36 water sources flooding
-// a flat world, with the block changes relit and sent to the joined players.
-// It reports how a tick divides between the engine, what follows a change
-// (relight booking, shape reconnects, portal and frame rechecks), the wait
-// for the light pool, and the flush that builds and queues the packets.
 func BenchmarkWaterFloodServer(b *testing.B) {
 	for _, players := range []int{0, 1, 20} {
 		b.Run(map[int]string{0: "players0", 1: "players1", 20: "players20"}[players], func(b *testing.B) {

@@ -11,7 +11,7 @@ const TypeBee = registry.EntityTypeBee
 
 func init() {
 	kinds[TypeBee] = sized(TypeBee, &kind{
-		maxHealth: 10, speed: float64(float32(0.3)), attackDamage: 2, volume: 0.4, flying: true, flyPath: &beeFlight,
+		volume: 0.4, flying: true, flyPath: &beeFlight,
 		babyWidth: 0.275, babyHeight: 0.25, babyEye: 0.15,
 		temptTag:   &registry.ItemTagIDBeeFood,
 		followPace: 1.25, temptPace: 1.25,
@@ -30,7 +30,6 @@ const (
 )
 
 const (
-	beeFlyingSpeed     = float64(float32(0.6))
 	beeAirAcceleration = float64(float32(0.02))
 	beePitchTurn       = 20
 	beeAttackPace      = 1.4

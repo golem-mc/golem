@@ -59,16 +59,14 @@ var screamingGoatSounds = MobSounds{
 
 func init() {
 	kinds[TypeGoat] = sized(TypeGoat, &kind{
-		maxHeadYRot:  15,
-		fireAverse:   true,
-		maxHealth:    10,
-		speed:        0.20000000298023224,
-		attackDamage: goatAdultDamage,
-		babyWidth:    0.45,
-		babyHeight:   0.65,
-		babyEye:      0.59375,
-		temptTag:     &registry.ItemTagIDGoatFood,
-		sounds:       goatSounds,
+		maxHeadYRot: 15,
+		fireAverse:  true,
+
+		babyWidth:  0.45,
+		babyHeight: 0.65,
+		babyEye:    0.59375,
+		temptTag:   &registry.ItemTagIDGoatFood,
+		sounds:     goatSounds,
 
 		followPace:      1.25,
 		panicPace:       2.0,

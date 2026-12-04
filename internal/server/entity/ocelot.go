@@ -5,20 +5,17 @@ import (
 )
 
 var ocelotKind = &kind{
-	fireAverse:   true,
-	maxHealth:    10,
-	speed:        float64(float32(0.3)),
-	attackDamage: 3,
-	babyWidth:    0.3,
-	babyHeight:   0.35,
-	babyEye:      0.34375,
-	temptTag:     &registry.ItemTagIDOcelotFood,
+	fireAverse: true,
+
+	babyWidth:  0.3,
+	babyHeight: 0.35,
+	babyEye:    0.34375,
+	temptTag:   &registry.ItemTagIDOcelotFood,
 	sounds: MobSounds{
 		Ambient: registry.SoundEntityOcelotAmbient,
 		Hurt:    registry.SoundEntityOcelotHurt,
 		Death:   registry.SoundEntityOcelotDeath,
 	},
-
 	temptPace:       0.6,
 	strollPace:      0.8,
 	ambientInterval: 900,

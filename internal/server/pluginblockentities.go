@@ -216,7 +216,6 @@ func (b pluginBeacon) SetEffects(primary, secondary plugin.Effect) {
 	if !b.write(func(e *world.BlockEntity) { e.BeaconPrimary, e.BeaconSecondary = int32(primary), int32(secondary) }) {
 		return
 	}
-	// Block entity update tags do not carry the menu's separate data slots.
 	s := b.world.srv
 	s.containerViewers(b.world.dim.w, b.entity.X, b.entity.Y, b.entity.Z, nil, func(c *client) {
 		window := c.openContainerWindow()

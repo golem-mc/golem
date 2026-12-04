@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkMannequinPairing builds the packets a new watcher receives.
 func BenchmarkMannequinPairing(b *testing.B) {
 	for _, dressed := range []bool{false, true} {
 		name := "bare"
@@ -32,8 +31,6 @@ func BenchmarkMannequinPairing(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMannequinsTracked runs the mannequin pass over bodies at rest,
-// every one watched by every player.
 func BenchmarkTickMannequinsTracked(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {
@@ -53,9 +50,6 @@ func BenchmarkTickMannequinsTracked(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMannequinsMoving is BenchmarkTickMannequinsTracked with every
-// mannequin moved a block and its lodged arrow count changed each tick, so
-// each tick opens a movement pass that sends a position and the data.
 func BenchmarkTickMannequinsMoving(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {
@@ -79,8 +73,6 @@ func BenchmarkTickMannequinsMoving(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMannequinsFalling runs the mannequin pass over bodies falling
-// in sight of every player, so each movement gate sends motion and a move.
 func BenchmarkTickMannequinsFalling(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	var ents []*mannequinEntity
@@ -108,8 +100,6 @@ func BenchmarkTickMannequinsFalling(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMannequinsNone runs the mannequin pass in a world with none,
-// the cost every server pays.
 func BenchmarkTickMannequinsNone(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	b.ReportAllocs()
@@ -119,7 +109,6 @@ func BenchmarkTickMannequinsNone(b *testing.B) {
 	}
 }
 
-// BenchmarkMannequinPushInputsMobs snapshots a mannequin's crowd among tracked mobs.
 func BenchmarkMannequinPushInputsMobs(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	spawnTrackerBenchMobs(b, s)
@@ -136,7 +125,6 @@ func BenchmarkMannequinPushInputsMobs(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMannequinsInHerd times one mannequin far from a herd of cows.
 func BenchmarkTickMannequinsInHerd(b *testing.B) {
 	for _, cows := range []int{0, 2000} {
 		b.Run(fmt.Sprint(cows), func(b *testing.B) {

@@ -40,7 +40,6 @@ func BenchmarkTickMapsDistantFrames(b *testing.B) {
 	}
 }
 
-// BenchmarkMapHolderPass rebuilds every viewer's holder list for one shared map.
 func BenchmarkMapHolderPass(b *testing.B) {
 	for _, viewers := range []int{10, 50, 100} {
 		b.Run(fmt.Sprint(viewers), func(b *testing.B) {
@@ -70,7 +69,6 @@ func BenchmarkMapHolderPass(b *testing.B) {
 			for range b.N {
 				s.mapHolders.built, s.mapHolders.clients = false, s.clientsLocked()
 				for _, c := range clients {
-					// Ordinary player ticks also access the inventory before reading maps.
 					c.player.Inventory(func(*player.Inventory) {})
 					c.otherHolders(ids)
 				}
@@ -79,8 +77,6 @@ func BenchmarkMapHolderPass(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMapsOwnMap runs five ticks (one marker tick) of every player's
-// tickMaps, each player holding its own locked map.
 func BenchmarkTickMapsOwnMap(b *testing.B) {
 	for _, players := range []int{10, 50, 100} {
 		b.Run(fmt.Sprint(players), func(b *testing.B) {
@@ -141,8 +137,6 @@ func BenchmarkTickMapsColourOnly(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMapsHeld sends marker updates for eight decorated, locked inventory maps
-// to each viewer, without terrain redraws or a network connection.
 func BenchmarkTickMapsHeld(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	for i := range 8 {
@@ -157,7 +151,6 @@ func BenchmarkTickMapsHeld(b *testing.B) {
 			c.player.Inventory(func(inv *player.Inventory) { inv.Slots[9+i] = stack })
 		}
 	}
-	// Import targets before measuring the steady-state holder path.
 	for _, c := range s.clients {
 		c.tickMaps()
 	}

@@ -7,21 +7,18 @@ import (
 )
 
 var catKind = &kind{
-	fireAverse:   true,
-	maxHealth:    10,
-	speed:        float64(float32(0.3)),
-	attackDamage: 3,
-	babyWidth:    0.3,
-	babyHeight:   0.35,
-	babyEye:      0.34375,
-	temptTag:     &registry.ItemTagIDCatFood,
+	fireAverse: true,
+
+	babyWidth:  0.3,
+	babyHeight: 0.35,
+	babyEye:    0.34375,
+	temptTag:   &registry.ItemTagIDCatFood,
 	sounds: MobSounds{
 		Ambient: registry.SoundEntityCatStrayAmbient,
 		Hurt:    registry.SoundEntityCatHurt,
 		Death:   registry.SoundEntityCatDeath,
 		Eat:     registry.SoundEntityCatEat,
 	},
-
 	panicPace:       1.5,
 	temptPace:       0.6,
 	strollPace:      0.8,

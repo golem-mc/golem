@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkGoatRamLanding measures damage, knockback and post-attack effects
-// when an armed goat rams another mob.
 func BenchmarkGoatRamLanding(b *testing.B) {
 	cfg := config.Default()
 	cfg.LevelName, cfg.LevelType = b.TempDir(), TestFlatLevelType

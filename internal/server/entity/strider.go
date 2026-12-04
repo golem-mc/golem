@@ -24,7 +24,7 @@ const (
 
 func init() {
 	kinds[TypeStrider] = sized(TypeStrider, &kind{
-		maxHealth: 20, speed: float64(float32(0.175)), walksOnLava: true, waterSensitive: true,
+		walksOnLava: true, waterSensitive: true,
 		babyWidth: 0.45, babyHeight: 0.85, babyEye: 0.4375,
 		// The derived-kind pass in mob.go has already run when this init starts.
 		babyable: true,
@@ -37,7 +37,6 @@ func init() {
 			Step:       registry.SoundEntityStriderStep,
 			StepVolume: 1,
 		},
-
 		followPace:      1.0,
 		panicPace:       1.65,
 		temptPace:       1.4,
@@ -124,7 +123,7 @@ func (g *lookAtStrider) Stop(*tickView) { g.target = nil }
 
 func (m *Mob) striderColdPace() float64 {
 	if m.strider.cold && m.attrs == nil {
-		return m.kind().speed * striderColdSpeed
+		return m.defaultAttribute(registry.AttributeMovementSpeed) * striderColdSpeed
 	}
 	return 0
 }

@@ -35,14 +35,10 @@ func trackingAreaFixture(players, bodies int, spread bool) (*Server, []*client) 
 	return s, clients
 }
 
-// BenchmarkTrackingAreaSpread measures the tracker tick with 2,000 bodies and
-// 50 players a thousand blocks apart, including the watcher snapshot read.
 func BenchmarkTrackingAreaSpread(b *testing.B) {
 	benchmarkTrackingArea(b, true)
 }
 
-// BenchmarkTrackingAreaDense keeps the same population together to measure
-// the index's overhead when every player must still be tested.
 func BenchmarkTrackingAreaDense(b *testing.B) {
 	benchmarkTrackingArea(b, false)
 }
@@ -57,8 +53,6 @@ func benchmarkTrackingArea(b *testing.B, spread bool) {
 	}
 }
 
-// BenchmarkTrackingAreaScratch measures one warmed frozen pass with one
-// painting, so the allocations are the pass's own scratch.
 func BenchmarkTrackingAreaScratch(b *testing.B) {
 	for _, tc := range []struct {
 		name    string

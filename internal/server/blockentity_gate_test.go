@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// vanilla: Level.tickBlockEntities, HopperBlockEntity.pushItemsTick
 func TestBlockEntityGateSeesTicketChanges(t *testing.T) {
 	cfg := config.Default()
 	cfg.OnlineMode = false

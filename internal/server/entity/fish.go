@@ -16,7 +16,7 @@ const (
 
 func init() {
 	kinds[TypeCod] = sized(TypeCod, &kind{
-		maxHealth: 3, speed: 0.7, water: true,
+		water: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityCodAmbient,
 			Hurt:    registry.SoundEntityCodHurt,
@@ -25,7 +25,7 @@ func init() {
 		ambientInterval: 120,
 	})
 	kinds[TypeSalmon] = sized(TypeSalmon, &kind{
-		maxHealth: 3, speed: 0.7, water: true,
+		water: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntitySalmonAmbient,
 			Hurt:    registry.SoundEntitySalmonHurt,
@@ -182,7 +182,7 @@ func (m *Mob) fishMoveStep(t *tickView) []MobEvent {
 	if len(n.path) == 0 {
 		m.fish.speed = 0
 	} else {
-		target := n.speedFactor * m.attrOr(registry.AttributeMovementSpeed, m.kind().speed)
+		target := n.speedFactor * m.attrOr(registry.AttributeMovementSpeed, m.defaultAttribute(registry.AttributeMovementSpeed))
 		m.fish.speed += (target - m.fish.speed) * 0.125
 		dx, dy, dz := n.flyX-m.X, n.flyY-m.Y, n.flyZ-m.Z
 		if dy != 0 {

@@ -36,7 +36,7 @@ var allayThrowPitches = [...]float32{0.5625, 0.625, 0.75, 0.9375, 1, 1, 1.125, 1
 
 func init() {
 	kinds[TypeAllay] = sized(TypeAllay, &kind{
-		maxHealth: 20, speed: float64(float32(0.1)), attackDamage: 2, volume: 0.4, flying: true, flyPath: &allayFlight,
+		volume: 0.4, flying: true, flyPath: &allayFlight,
 		sounds: MobSounds{Ambient: registry.SoundEntityAllayAmbientWithoutItem, Hurt: registry.SoundEntityAllayHurt, Death: registry.SoundEntityAllayDeath},
 	})
 }

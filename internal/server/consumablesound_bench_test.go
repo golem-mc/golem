@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkConsumableSound measures encoding each bite of an already selected meal.
 func BenchmarkConsumableSound(b *testing.B) {
 	for _, item := range []registry.Item{registry.ItemBread, registry.ItemHoneyBottle} {
 		b.Run(item.Name(), func(b *testing.B) {

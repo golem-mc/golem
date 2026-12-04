@@ -204,7 +204,6 @@ func (s *Server) pluginTNTPrime(w *world.World, t world.TNTPrime, igniter uuid.U
 		return false
 	}
 	if w.BlockAt(t.X, t.Y, t.Z) == airBlockState {
-		// Restoring the block must avoid waking the still-powered TNT.
 		s.writeBlock(w, t.X, t.Y, t.Z, registry.BlockTnt.DefaultState(), nil, writeLight|writeLightAfter)
 	}
 	return true

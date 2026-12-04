@@ -14,9 +14,9 @@ const TypeBreeze = registry.EntityTypeBreeze
 func init() {
 	kinds[TypeBreeze] = sized(TypeBreeze, &kind{
 		headRotSpeed: 25, maxHeadYRot: 30,
-		maxHealth: 30, speed: float64(float32(0.63)), followRange: 24,
-		attackDamage: 3, hostile: true,
-		sounds: MobSounds{Hurt: registry.SoundEntityBreezeHurt, Death: registry.SoundEntityBreezeDeath},
+
+		hostile: true,
+		sounds:  MobSounds{Hurt: registry.SoundEntityBreezeHurt, Death: registry.SoundEntityBreezeDeath},
 	})
 }
 

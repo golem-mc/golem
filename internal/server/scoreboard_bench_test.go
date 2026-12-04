@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkScoreboardBroadcast covers the main board's packet fanout without plugins.
 func BenchmarkScoreboardBroadcast(b *testing.B) {
 	s := &Server{clients: make(map[uuid.UUID]*client)}
 	s.scoreboard = s.newScoreboard(b.TempDir())
@@ -37,7 +36,6 @@ func BenchmarkScoreboardBroadcast(b *testing.B) {
 	}
 }
 
-// BenchmarkScoreCriteria measures an unchanged player's gameplay criteria without plugins.
 func BenchmarkScoreCriteria(b *testing.B) {
 	s := &Server{scoreboard: scoreboard.New(nil)}
 	c := &client{srv: s, player: &player.Player{UUID: uuid.New(), Name: "Bench"}}
@@ -50,7 +48,6 @@ func BenchmarkScoreCriteria(b *testing.B) {
 	}
 }
 
-// BenchmarkBossEventPayload measures the shared custom boss-bar packet encoder.
 func BenchmarkBossEventPayload(b *testing.B) {
 	bar := world.BossBar{Wire: uuid.New(), Name: nbt.String("Boss"), Value: 25, Max: 100}
 	b.ReportAllocs()

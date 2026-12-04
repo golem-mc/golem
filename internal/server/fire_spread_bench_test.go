@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// BenchmarkFireCanSpread measures the radius gate for lava 5000 blocks from
-// 11 players, so every player is tested.
 func BenchmarkFireCanSpread(b *testing.B) {
 	s, w := newBlockBenchServer(b, 0)
 	addBlockBenchPlayers(b, s, w, 11, -5, 5)

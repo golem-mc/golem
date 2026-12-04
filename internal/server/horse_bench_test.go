@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// BenchmarkHorseLandingSends builds the sounds and damage feedback for a landing.
 func BenchmarkHorseLandingSends(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	m := entity.NewMob(entity.TypeHorse, 1, 5.5, world.GroundLevel, 5.5, 1)

@@ -187,7 +187,6 @@ func pluginItemPatchField(p *plugin.ItemPatch, name string, value nbt.Tag) bool 
 		if !ok {
 			return false
 		}
-		// Keep the original component for skin patches and alternate profile property forms.
 		for key := range fields {
 			switch key {
 			case "id", "name", "properties":

@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkSparseChestPull measures a hopper pulling one item from a double
-// chest holding a single stack, in slot 0 or slot 53.
 func BenchmarkSparseChestPull(b *testing.B) {
 	id, _ := registry.ItemID("minecraft:stone")
 	for _, slot := range []int{0, 53} {

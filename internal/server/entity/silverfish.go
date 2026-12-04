@@ -9,11 +9,9 @@ import (
 )
 
 var silverfishKind = &kind{
-	maxHealth:    8,
-	speed:        0.25,
-	hostile:      true,
-	followRange:  16,
-	attackDamage: 1,
+
+	hostile: true,
+
 	sounds: MobSounds{
 		Ambient: registry.SoundEntitySilverfishAmbient,
 		Hurt:    registry.SoundEntitySilverfishHurt,

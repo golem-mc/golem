@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// Plugin-observed body hits replay a tick later.
 type arrowHitAsk struct {
 	id       uuid.UUID
 	passed   *[]int32

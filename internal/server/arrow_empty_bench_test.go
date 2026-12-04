@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// BenchmarkNoArrowsWithBoats measures the arrow pass with no arrow loaded
-// and many hulls present: it must not snapshot the other entities.
 func BenchmarkNoArrowsWithBoats(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	for i := range 200 {
@@ -21,8 +19,6 @@ func BenchmarkNoArrowsWithBoats(b *testing.B) {
 	}
 }
 
-// BenchmarkTickArrowsLodgedBeside ticks one arrow lodged in the ground beside
-// 2000 bodies of one kind: the tick must not read them.
 func BenchmarkTickArrowsLodgedBeside(b *testing.B) {
 	for _, kind := range []struct{ name, summon string }{
 		{"nothing", ""},
@@ -54,7 +50,6 @@ func BenchmarkTickArrowsLodgedBeside(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := range b.N {
-				// A lodged arrow despawns after 1200 ticks.
 				if i%600 == 0 {
 					b.StopTimer()
 					s.arrowsMu.Lock()

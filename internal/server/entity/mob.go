@@ -82,9 +82,8 @@ type kind struct {
 	typeIDOK                 bool
 	width, height, eyeHeight float64
 
-	maxHealth, speed float64
-	tempting         []registry.Item
-	temptTag         *registry.ItemTagID
+	tempting []registry.Item
+	temptTag *registry.ItemTagID
 
 	babyWidth, babyHeight, babyEye float64
 
@@ -92,14 +91,8 @@ type kind struct {
 
 	hostile                                bool
 	livesInPeaceful                        bool
-	followRange, attackDamage              float64
 	pathLength                             float64
-	armor                                  float64
-	stepHeight                             float64
 	headRotSpeed, maxHeadXRot, maxHeadYRot int
-	knockbackResist                        float64
-	attackKnockback                        float64
-	cameraDistance                         float64
 	sounds                                 MobSounds
 
 	water bool
@@ -145,8 +138,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 	TypeFox:         foxKind,
 	TypeCow: &kind{
 		fireAverse: true,
-		maxHealth:  10,
-		speed:      0.20000000298023224,
+
 		babyWidth:  0.45,
 		babyHeight: 0.7,
 		babyEye:    0.69,
@@ -161,8 +153,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 	},
 	TypeMooshroom: {
 		fireAverse: true,
-		maxHealth:  10,
-		speed:      0.20000000298023224,
+
 		babyWidth:  0.45,
 		babyHeight: 0.7,
 		babyEye:    0.69,
@@ -173,8 +164,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 			Death:   registry.SoundEntityCowDeath,
 			Step:    registry.SoundEntityCowStep,
 		},
-		volume: 0.4,
-
+		volume:          0.4,
 		followPace:      1.25,
 		panicPace:       2.0,
 		temptPace:       1.25,
@@ -182,8 +172,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 	},
 	TypePig: &kind{
 		fireAverse: true,
-		maxHealth:  10,
-		speed:      0.25,
+
 		babyWidth:  0.45,
 		babyHeight: 0.45,
 		babyEye:    0.40625,
@@ -197,8 +186,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 	},
 	TypeSheep: &kind{
 		fireAverse: true,
-		maxHealth:  8,
-		speed:      0.23000000417232513,
+
 		babyWidth:  0.45,
 		babyHeight: 0.65,
 		babyEye:    0.65625,
@@ -211,41 +199,34 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		ambientInterval: 120,
 	},
 	TypePolarBear: &kind{
-		fireAverse:   true,
-		maxHealth:    30,
-		speed:        0.25,
-		followRange:  20,
-		attackDamage: 6,
-		babyWidth:    0.7,
-		babyHeight:   0.7,
-		babyEye:      0.34375,
+		fireAverse: true,
+
+		babyWidth:  0.7,
+		babyHeight: 0.7,
+		babyEye:    0.34375,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityPolarBearAmbient,
 			Hurt:    registry.SoundEntityPolarBearHurt,
 			Death:   registry.SoundEntityPolarBearDeath,
 			Step:    registry.SoundEntityPolarBearStep,
 		},
-
 		followPace:      1.25,
 		panicPace:       2.0,
 		strollPace:      1.0,
 		ambientInterval: 120,
 	},
 	TypeRabbit: &kind{
-		fireAverse:   true,
-		maxHealth:    3,
-		speed:        float64(float32(0.3)),
-		attackDamage: 3,
-		babyWidth:    0.24,
-		babyHeight:   0.4,
-		babyEye:      0.39,
-		temptTag:     &registry.ItemTagIDRabbitFood,
+		fireAverse: true,
+
+		babyWidth:  0.24,
+		babyHeight: 0.4,
+		babyEye:    0.39,
+		temptTag:   &registry.ItemTagIDRabbitFood,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityRabbitAmbient,
 			Hurt:    registry.SoundEntityRabbitHurt,
 			Death:   registry.SoundEntityRabbitDeath,
 		},
-
 		followPace:      1.0,
 		panicPace:       2.2,
 		temptPace:       1.0,
@@ -254,8 +235,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 	},
 	TypeChicken: &kind{
 		fireAverse: true,
-		maxHealth:  4,
-		speed:      0.25,
+
 		babyWidth:  0.3,
 		babyHeight: 0.4,
 		babyEye:    0.28125,
@@ -269,9 +249,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 	},
 	TypeTurtle: &kind{
 		fireAverse: true,
-		maxHealth:  30,
-		speed:      0.25,
-		stepHeight: 1,
+
 		babyWidth:  0.36,
 		babyHeight: 0.12,
 		babyEye:    0.102,
@@ -281,8 +259,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		ambientInterval: 200,
 	},
 	TypeSquid: &kind{
-		maxHealth:  10,
-		speed:      0.7,
+
 		babyWidth:  0.5,
 		babyHeight: 0.5,
 		babyEye:    0.37,
@@ -297,9 +274,8 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		ambientInterval: 120,
 	},
 	TypeGlowSquid: &kind{
-		family:     TypeSquid,
-		maxHealth:  10,
-		speed:      0.7,
+		family: TypeSquid,
+
 		babyWidth:  0.5,
 		babyHeight: 0.5,
 		babyEye:    0.37,
@@ -314,10 +290,9 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		ambientInterval: 120,
 	},
 	TypeBat: &kind{
-		maxHealth: 6,
-		speed:     0.7,
-		ambient:   true,
-		volume:    0.1,
+
+		ambient: true,
+		volume:  0.1,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityBatAmbient,
 			Hurt:    registry.SoundEntityBatHurt,
@@ -326,8 +301,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 	},
 	TypeHappyGhast: &kind{
 		fireAverse: true,
-		maxHealth:  20,
-		speed:      0.05,
+
 		temptTag:   &registry.ItemTagIDHappyGhastTemptItems,
 		babyWidth:  0.95,
 		babyHeight: 0.95,
@@ -342,10 +316,9 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		flying:          true,
 	},
 	TypeHorse: &kind{
-		stepHeight: 1,
+
 		fireAverse: true,
-		maxHealth:  53,
-		speed:      float64(float32(0.225)),
+
 		babyWidth:  0.97753908,
 		babyHeight: 1.12,
 		babyEye:    1.064,
@@ -362,10 +335,9 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		temptPace:       1.25,
 	},
 	TypeDonkey: &kind{
-		stepHeight: 1,
+
 		fireAverse: true,
-		maxHealth:  53,
-		speed:      float64(float32(0.175)),
+
 		babyWidth:  0.6982422,
 		babyHeight: 0.75,
 		babyEye:    0.7125,
@@ -382,10 +354,9 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		temptPace:       1.25,
 	},
 	TypeMule: &kind{
-		stepHeight: 1,
+
 		fireAverse: true,
-		maxHealth:  53,
-		speed:      float64(float32(0.175)),
+
 		babyWidth:  0.6982422,
 		babyHeight: 0.8,
 		babyEye:    0.76,
@@ -402,10 +373,9 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		temptPace:       1.25,
 	},
 	TypeSkeletonHorse: &kind{
-		stepHeight: 1,
+
 		fireAverse: true,
-		maxHealth:  15,
-		speed:      float64(float32(0.2)),
+
 		babyWidth:  0.97753908,
 		babyHeight: 1.12,
 		babyEye:    1.064,
@@ -419,16 +389,15 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		ambientInterval: 400,
 	},
 	TypeZombieHorse: &kind{
-		stepHeight:      1,
+
 		hostile:         true,
 		livesInPeaceful: true,
 		burnsInDaylight: true,
 		fireAverse:      true,
-		maxHealth:       25,
-		speed:           float64(float32(0.225)),
-		babyWidth:       0.97753908,
-		babyHeight:      1.12,
-		babyEye:         1.064,
+
+		babyWidth:  0.97753908,
+		babyHeight: 1.12,
+		babyEye:    1.064,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityZombieHorseAmbient,
 			Hurt:    registry.SoundEntityZombieHorseHurt,
@@ -443,10 +412,8 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 	},
 	TypeLlama: &kind{
 		pathLength: 40,
-		stepHeight: 1,
 		fireAverse: true,
-		maxHealth:  53,
-		speed:      float64(float32(0.175)),
+
 		babyWidth:  0.45,
 		babyHeight: 0.935,
 		babyEye:    0.88825,
@@ -465,10 +432,8 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 	},
 	TypeTraderLlama: &kind{
 		pathLength: 40,
-		stepHeight: 1,
 		fireAverse: true,
-		maxHealth:  53,
-		speed:      float64(float32(0.175)),
+
 		babyWidth:  0.45,
 		babyHeight: 0.935,
 		babyEye:    0.88825,
@@ -486,11 +451,9 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		temptPace:       1.25,
 	},
 	TypePhantom: &kind{
-		maxHealth:    20,
-		speed:        0.7,
-		hostile:      true,
-		followRange:  16,
-		attackDamage: 2,
+
+		hostile: true,
+
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityPhantomAmbient,
 			Hurt:    registry.SoundEntityPhantomHurt,
@@ -499,15 +462,12 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		burnsInDaylight: true,
 	},
 	TypeZombie: &kind{
-		maxHealth:    20,
-		speed:        float64(float32(0.23)),
-		hostile:      true,
-		followRange:  35,
-		attackDamage: 3,
-		armor:        2,
-		babyWidth:    0.49,
-		babyHeight:   0.98,
-		babyEye:      0.775,
+
+		hostile: true,
+
+		babyWidth:  0.49,
+		babyHeight: 0.98,
+		babyEye:    0.775,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityZombieAmbient,
 			Hurt:    registry.SoundEntityZombieHurt,
@@ -517,12 +477,10 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		burnsInDaylight: true,
 	},
 	TypeSpider: &kind{
-		strollPace:   0.8,
-		maxHealth:    16,
-		speed:        0.30000001192092896,
-		hostile:      true,
-		followRange:  16,
-		attackDamage: 2,
+		strollPace: 0.8,
+
+		hostile: true,
+
 		sounds: MobSounds{
 			Ambient: registry.SoundEntitySpiderAmbient,
 			Hurt:    registry.SoundEntitySpiderHurt,
@@ -531,12 +489,10 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		},
 	},
 	TypeCreeper: &kind{
-		strollPace:   0.8,
-		maxHealth:    20,
-		speed:        0.25,
-		hostile:      true,
-		followRange:  16,
-		attackDamage: 2,
+		strollPace: 0.8,
+
+		hostile: true,
+
 		sounds: MobSounds{
 			Hurt:  registry.SoundEntityCreeperHurt,
 			Death: registry.SoundEntityCreeperDeath,
@@ -544,12 +500,8 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 	},
 	TypeEnderman: &kind{
 		waterSensitive: true,
-		maxHealth:      40,
-		speed:          float64(float32(0.3)),
-		hostile:        true,
-		followRange:    64,
-		attackDamage:   7,
-		stepHeight:     1,
+
+		hostile: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityEndermanAmbient,
 			Hurt:    registry.SoundEntityEndermanHurt,
@@ -557,11 +509,9 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		},
 	},
 	TypeWitch: &kind{
-		maxHealth:    26,
-		speed:        0.25,
-		hostile:      true,
-		followRange:  16,
-		attackDamage: 2,
+
+		hostile: true,
+
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityWitchAmbient,
 			Hurt:    registry.SoundEntityWitchHurt,
@@ -569,11 +519,9 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		},
 	},
 	TypeSkeleton: &kind{
-		maxHealth:    20,
-		speed:        0.25,
-		hostile:      true,
-		followRange:  16,
-		attackDamage: 2,
+
+		hostile: true,
+
 		sounds: MobSounds{
 			Ambient: registry.SoundEntitySkeletonAmbient,
 			Hurt:    registry.SoundEntitySkeletonHurt,
@@ -584,16 +532,13 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		bornWithBow:     true,
 	},
 	TypeHusk: &kind{
-		family:       TypeZombie,
-		maxHealth:    20,
-		speed:        float64(float32(0.23)),
-		hostile:      true,
-		followRange:  35,
-		attackDamage: 3,
-		armor:        2,
-		babyWidth:    0.49,
-		babyHeight:   0.98,
-		babyEye:      0.825,
+		family: TypeZombie,
+
+		hostile: true,
+
+		babyWidth:  0.49,
+		babyHeight: 0.98,
+		babyEye:    0.825,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityHuskAmbient,
 			Hurt:    registry.SoundEntityHuskHurt,
@@ -602,12 +547,10 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		},
 	},
 	TypeStray: &kind{
-		family:       TypeSkeleton,
-		maxHealth:    20,
-		speed:        0.25,
-		hostile:      true,
-		followRange:  16,
-		attackDamage: 2,
+		family: TypeSkeleton,
+
+		hostile: true,
+
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityStrayAmbient,
 			Hurt:    registry.SoundEntityStrayHurt,
@@ -619,12 +562,10 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		arrowEffect:     ArrowEffect{Name: "minecraft:slowness", Ticks: 600},
 	},
 	TypeBogged: &kind{
-		family:       TypeSkeleton,
-		maxHealth:    16,
-		speed:        0.25,
-		hostile:      true,
-		followRange:  16,
-		attackDamage: 2,
+		family: TypeSkeleton,
+
+		hostile: true,
+
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityBoggedAmbient,
 			Hurt:    registry.SoundEntityBoggedHurt,
@@ -638,12 +579,10 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		rangedIntervalHard: 50,
 	},
 	TypeParched: &kind{
-		family:       TypeSkeleton,
-		maxHealth:    16,
-		speed:        0.25,
-		hostile:      true,
-		followRange:  16,
-		attackDamage: 2,
+		family: TypeSkeleton,
+
+		hostile: true,
+
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityParchedAmbient,
 			Hurt:    registry.SoundEntityParchedHurt,
@@ -656,12 +595,10 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		rangedIntervalHard: 50,
 	},
 	TypeWitherSkeleton: &kind{
-		family:       TypeSkeleton,
-		maxHealth:    20,
-		speed:        0.25,
-		hostile:      true,
-		followRange:  16,
-		attackDamage: 2,
+		family: TypeSkeleton,
+
+		hostile: true,
+
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityWitherSkeletonAmbient,
 			Hurt:    registry.SoundEntityWitherSkeletonHurt,
@@ -670,13 +607,11 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		},
 	},
 	TypeCaveSpider: &kind{
-		family:       TypeSpider,
-		strollPace:   0.8,
-		maxHealth:    12,
-		speed:        0.30000001192092896,
-		hostile:      true,
-		followRange:  16,
-		attackDamage: 2,
+		family:     TypeSpider,
+		strollPace: 0.8,
+
+		hostile: true,
+
 		sounds: MobSounds{
 			Ambient: registry.SoundEntitySpiderAmbient,
 			Hurt:    registry.SoundEntitySpiderHurt,
@@ -685,11 +620,9 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		},
 	},
 	TypeEndermite: &kind{
-		maxHealth:    8,
-		speed:        0.25,
-		hostile:      true,
-		followRange:  16,
-		attackDamage: 2,
+
+		hostile: true,
+
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityEndermiteAmbient,
 			Hurt:    registry.SoundEntityEndermiteHurt,
@@ -698,17 +631,13 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		},
 	},
 	TypeDrowned: &kind{
-		family:       TypeZombie,
-		maxHealth:    20,
-		speed:        float64(float32(0.23)),
-		hostile:      true,
-		followRange:  35,
-		attackDamage: 3,
-		armor:        2,
-		stepHeight:   1,
-		babyWidth:    0.49,
-		babyHeight:   0.98,
-		babyEye:      0.775,
+		family: TypeZombie,
+
+		hostile: true,
+
+		babyWidth:  0.49,
+		babyHeight: 0.98,
+		babyEye:    0.775,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityDrownedAmbient,
 			Hurt:    registry.SoundEntityDrownedHurt,
@@ -720,8 +649,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 	TypeVillager: &kind{
 		pathLength: 48,
 		fireAverse: true,
-		maxHealth:  20,
-		speed:      0.5,
+
 		babyWidth:  0.49,
 		babyHeight: 0.98,
 		babyEye:    0.63,
@@ -733,8 +661,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 	},
 	TypeWanderingTrader: &kind{
 		fireAverse: true,
-		maxHealth:  20,
-		speed:      0.7,
+
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityWanderingTraderAmbient,
 			Hurt:    registry.SoundEntityWanderingTraderHurt,
@@ -742,16 +669,13 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		},
 	},
 	TypeZombieVillager: &kind{
-		family:       TypeZombie,
-		maxHealth:    20,
-		speed:        float64(float32(0.23)),
-		hostile:      true,
-		followRange:  35,
-		attackDamage: 3,
-		armor:        2,
-		babyWidth:    0.49,
-		babyHeight:   0.98,
-		babyEye:      0.67,
+		family: TypeZombie,
+
+		hostile: true,
+
+		babyWidth:  0.49,
+		babyHeight: 0.98,
+		babyEye:    0.67,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityZombieVillagerAmbient,
 			Hurt:    registry.SoundEntityZombieVillagerHurt,
@@ -761,16 +685,13 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		burnsInDaylight: true,
 	},
 	TypeZombifiedPiglin: &kind{
-		family:       TypeZombie,
-		maxHealth:    20,
-		speed:        float64(float32(0.23)),
-		hostile:      true,
-		followRange:  35,
-		attackDamage: 5,
-		armor:        2,
-		babyWidth:    0.49,
-		babyHeight:   0.98,
-		babyEye:      0.78,
+		family: TypeZombie,
+
+		hostile: true,
+
+		babyWidth:  0.49,
+		babyHeight: 0.98,
+		babyEye:    0.78,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityZombifiedPiglinAmbient,
 			Hurt:    registry.SoundEntityZombifiedPiglinHurt,
@@ -779,23 +700,22 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		},
 	},
 	TypeSlime: &kind{
-		maxHealth:   1,
-		hostile:     true,
-		followRange: 16,
-		cube:        true,
-		spawnScale:  4,
+
+		hostile: true,
+
+		cube:       true,
+		spawnScale: 4,
 	},
 	TypeMagmaCube: &kind{
-		maxHealth:   1,
-		hostile:     true,
-		followRange: 16,
-		cube:        true,
-		spawnScale:  4,
+
+		hostile: true,
+
+		cube:       true,
+		spawnScale: 4,
 	},
 	TypeSnowGolem: &kind{
 		waterSensitive: true,
-		maxHealth:      4,
-		speed:          float64(float32(0.2)),
+
 		sounds: MobSounds{
 			Ambient: registry.SoundEntitySnowGolemAmbient,
 			Hurt:    registry.SoundEntitySnowGolemHurt,
@@ -808,20 +728,13 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		babyWidth:  0.3,
 		babyHeight: 0.425,
 		babyEye:    0.34375,
-		maxHealth:  8,
-		speed:      float64(float32(0.3)),
 		volume:     0.4,
 		sounds: MobSounds{Ambient: registry.SoundEntityWolfAmbient,
 			Hurt: registry.SoundEntityWolfHurt, Death: registry.SoundEntityWolfDeath},
-		attackDamage:    4,
 		ambientInterval: 120,
 	},
 	TypeIronGolem: &kind{
-		maxHealth:       100,
-		speed:           0.25,
-		knockbackResist: 1,
-		attackDamage:    15,
-		stepHeight:      1,
+
 		sounds: MobSounds{
 			Hurt:       registry.SoundEntityIronGolemHurt,
 			Death:      registry.SoundEntityIronGolemDeath,
@@ -1369,12 +1282,14 @@ func NewMob(t MobType, id int32, x, y, z float64, seed int64) *Mob {
 		X:         x,
 		Y:         y,
 		Z:         z,
-		MaxHealth: k.maxHealth,
-		Health:    k.maxHealth,
+		MaxHealth: 0,
+		Health:    0,
 		AirSupply: rules.MaxAirSupply,
 		Rand:      rng,
 		lootSeed:  lootSeed(seed),
 	}
+	m.MaxHealth = m.defaultAttribute(registry.AttributeMaxHealth)
+	m.Health = m.MaxHealth
 	m.ResetDropChances()
 	m.anger.neverAngered = startsNeverAngered(t)
 	if t == TypeWarden {
@@ -1543,7 +1458,8 @@ func NewMob(t MobType, id int32, x, y, z float64, seed int64) *Mob {
 		m.Collar = WolfDefaultCollar
 	}
 	if IsEquine(t) {
-		m.Horse.Speed, m.Horse.Jump = k.speed, horseBaseJump
+		m.Horse.Speed = m.defaultAttribute(registry.AttributeMovementSpeed)
+		m.Horse.Jump = horseBaseJump
 		if IsCamel(t) {
 			m.Horse.Tame, m.Horse.Jump = true, camelJump
 		}
@@ -2533,10 +2449,7 @@ func (m *Mob) stepHeight() float64 {
 	if m.attrs != nil {
 		return float64(float32(m.attrs.Value(registry.AttributeStepHeight)))
 	}
-	if h := m.kind().stepHeight; h != 0 {
-		return h
-	}
-	return stepHeight
+	return m.defaultAttribute(registry.AttributeStepHeight)
 }
 
 func (m *Mob) Hostile() bool { return m.kind().hostile && m.Type != TypeCamelHusk }

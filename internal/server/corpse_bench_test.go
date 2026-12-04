@@ -7,8 +7,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkTickDeadBodies measures the scan over a hundred players, with and
-// without a corpse expiring.
 func BenchmarkTickDeadBodies(b *testing.B) {
 	for _, name := range []string{"idle", "expiry"} {
 		b.Run(name, func(b *testing.B) {
@@ -25,7 +23,6 @@ func BenchmarkTickDeadBodies(b *testing.B) {
 			c.player.SetVitals(player.Vitals{Dead: name == "expiry"})
 			b.ReportAllocs()
 			for b.Loop() {
-				// The reset is fixture, not the tick.
 				b.StopTimer()
 				c.player.UpdateVitals(func(v *player.Vitals) { v.DeathTime = corpseTicks - 1 })
 				c.bodyGone.Store(false)

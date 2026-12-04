@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// BenchmarkMobDeathName measures the killer snapshot taken for a mob's blow.
 func BenchmarkMobDeathName(b *testing.B) {
 	for _, team := range []bool{false, true} {
 		name := "unaffiliated"

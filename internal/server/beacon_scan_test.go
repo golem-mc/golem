@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestTickBeaconScansABeaconAtYZero: the scan of a fresh beacon starts from
-// the bottom of the world, so a beacon at Y=0 is checked and publishes a beam.
-// vanilla: BeaconBlockEntity.setLevel
 func TestTickBeaconScansABeaconAtYZero(t *testing.T) {
 	s, w := newBlockBenchServer(t, 0)
 	w.Acquire(world.ChunkPos{})

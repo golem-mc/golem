@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// The dimension list of Login (play) is the three names with no plugin world.
 func TestDimensionPayloadsVanillaThree(t *testing.T) {
 	s := withDims(&Server{}, []*dimension{{name: "minecraft:overworld"}, {name: "minecraft:the_nether"}, {name: "minecraft:the_end"}})
 	var got, want protocol.Buffer

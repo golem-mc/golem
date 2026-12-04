@@ -13,7 +13,6 @@ func TestChunkReachPreservesInsertionOrder(t *testing.T) {
 	boxes := []box{
 		{1, 1, 2, 2},
 		{4, 5, 6, 7}, // same padded rectangle
-		// Overlapping rectangles that change one bound at a time.
 		{1, 1, 16.5, 2},
 		{-0.5, 1, 16.5, 2},
 		{-0.5, -0.5, 16.5, 2},
@@ -23,7 +22,6 @@ func TestChunkReachPreservesInsertionOrder(t *testing.T) {
 		{-17.5, -1.5, -14.5, 1.5}, // same rectangle across both boundaries
 	}
 	var reach chunkReach
-	// The first box after reset repeats the previous pass's last rectangle.
 	for pass, batch := range [][]box{boxes, boxes[len(boxes)-1:]} {
 		reach.reset()
 		seen := make(map[world.ChunkPos]bool)
@@ -72,7 +70,6 @@ func TestCrammingMobReachSkipsWithoutVehicles(t *testing.T) {
 
 	s.boats = nil
 	s.readMobReach()
-	// A vehicle arriving between the reach and vehicle reads must use the next tick's reach.
 	s.minecarts = []*minecartEntity{{w: w, cart: entity.NewMinecart(3, 0.5, 64, 0.5)}}
 	if got := len(s.nearHullsByWorld()[w]); got != 0 {
 		t.Fatalf("after removing the last boat, got %d hulls", got)

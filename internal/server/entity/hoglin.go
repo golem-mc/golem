@@ -16,7 +16,7 @@ func init() {
 	kinds[TypeHoglin] = sized(TypeHoglin, &kind{
 		fireAverse: true,
 		babyWidth:  0.75, babyHeight: 0.85, babyEye: 0.625,
-		maxHealth: 40, speed: float64(float32(0.3)), hostile: true, attackDamage: hoglinAttack, attackKnockback: 1, knockbackResist: float64(float32(0.6)),
+		hostile:  true,
 		temptTag: &registry.ItemTagIDHoglinFood, followPace: 0.6,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityHoglinAmbient,
@@ -28,7 +28,7 @@ func init() {
 	})
 	kinds[TypeZoglin] = sized(TypeZoglin, &kind{
 		babyWidth: 0.75, babyHeight: 0.85, babyEye: 0.625,
-		maxHealth: 40, speed: float64(float32(0.3)), hostile: true, attackDamage: hoglinAttack, attackKnockback: 1, knockbackResist: float64(float32(0.6)),
+		hostile: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityZoglinAmbient,
 			Hurt:    registry.SoundEntityZoglinHurt,
@@ -460,7 +460,7 @@ func (m *Mob) hoglinBlow(ev *MobEvent) {
 		ev.Damage = rules.HoglinBlowDamage(ev.Damage, m.Rand.Intn(rolls))
 	}
 	b.Throw = true
-	b.Knockback = m.kind().attackKnockback
+	b.Knockback = m.defaultAttribute(registry.AttributeAttackKnockback)
 	if m.attrs != nil {
 		b.Knockback = m.attrs.Value(registry.AttributeAttackKnockback)
 	}

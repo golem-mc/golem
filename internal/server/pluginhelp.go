@@ -425,7 +425,6 @@ func (m pluginHelpMap) Add(t plugin.HelpTopic) {
 	h.added = append(h.added, t)
 }
 
-// The default /help uses Bukkit topics even with zero plugins loaded.
 func (s *Server) bukkitHelpRoots(taken map[string]bool) []*command.Node {
 	args := &command.Node{Type: command.NodeArgument, Name: "args", Executable: true, Parser: command.ParserString,
 		Properties: func(b *protocol.Buffer) { b.PutVarInt(2) }, Greedy: true, Handler: s.runBukkitHelp}

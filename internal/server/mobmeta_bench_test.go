@@ -9,14 +9,10 @@ import (
 	"github.com/google/uuid"
 )
 
-// benchMob is a mob of the type as NewMob stands it up.
 func benchMob(t entity.MobType) *mobEntity {
 	return &mobEntity{mob: entity.NewMob(t, 7, 0.5, 64, 0.5, 11)}
 }
 
-// BenchmarkMobMetadataDelta builds the metadata delta a tick sends for one
-// mob whose state turned since the watcher was told: a hurt zombie, the
-// commonest case, and a sheep and a wolf whose own fields turned.
 func BenchmarkMobMetadataDelta(b *testing.B) {
 	for _, c := range []struct {
 		name string
@@ -42,8 +38,6 @@ func BenchmarkMobMetadataDelta(b *testing.B) {
 	}
 }
 
-// BenchmarkMobMetadataSpawn builds spawn metadata for a fresh zombie, a dressed
-// wolf, and both default and non-default snow-golem pumpkin and dolphin moistness states.
 func BenchmarkMobMetadataSpawn(b *testing.B) {
 	wolf := benchMob(entity.TypeWolf)
 	wolf.name = protocol.TextTag(protocol.Text{Text: "Bob"})

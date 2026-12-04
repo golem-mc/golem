@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkCloudMetadataSpawn includes the default potion particle and saved particle options.
 func BenchmarkCloudMetadataSpawn(b *testing.B) {
 	for _, tc := range []struct {
 		name     string
@@ -31,7 +30,6 @@ func BenchmarkCloudMetadataSpawn(b *testing.B) {
 	}
 }
 
-// BenchmarkFireworkMetadataSpawn includes a plain rocket and a named boost rocket with a burst.
 func BenchmarkFireworkMetadataSpawn(b *testing.B) {
 	for _, dressed := range []bool{false, true} {
 		name := "plain"
@@ -56,7 +54,6 @@ func BenchmarkFireworkMetadataSpawn(b *testing.B) {
 	}
 }
 
-// BenchmarkPaintingMetadataSpawn includes unnamed and visibly named paintings.
 func BenchmarkPaintingMetadataSpawn(b *testing.B) {
 	for _, named := range []bool{false, true} {
 		name := "plain"
@@ -74,7 +71,6 @@ func BenchmarkPaintingMetadataSpawn(b *testing.B) {
 	}
 }
 
-// BenchmarkEndCrystalPairing builds spawn and metadata packets for a client entering tracking range.
 func BenchmarkEndCrystalPairing(b *testing.B) {
 	for _, tc := range []struct {
 		name               string

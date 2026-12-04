@@ -13,8 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkTickBoatsTracked runs the whole boat tick over unridden hulls at
-// rest on the ground, every one watched by every player.
 func BenchmarkTickBoatsTracked(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {
@@ -35,8 +33,6 @@ func BenchmarkTickBoatsTracked(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMinecartsTracked runs the whole minecart tick over empty carts
-// at rest on the ground, every one watched by every player.
 func BenchmarkTickMinecartsTracked(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {
@@ -59,9 +55,6 @@ func BenchmarkTickMinecartsTracked(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMinecartsCommandPowered runs the whole minecart tick over
-// command carts resting on powered activator rails, each running a cheap
-// command every fourth tick; game time advances with every tick.
 func BenchmarkTickMinecartsCommandPowered(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	rail := registry.MustState("minecraft:activator_rail", map[string]string{"shape": "east_west", "powered": "true"})
@@ -99,13 +92,8 @@ func BenchmarkTickMinecartsCommandPowered(b *testing.B) {
 	}
 }
 
-// BenchmarkTickSpawnerMinecartsTracked runs the whole minecart tick over
-// spawner carts with a player in range, counting down a delay that outlasts
-// the run, every one watched by every player.
 func BenchmarkTickSpawnerMinecartsTracked(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
-	// Two players among the carts, within the default 16-block range of
-	// most; the rest stay out at the edge.
 	near := []player.Position{
 		{X: -8, Y: float64(world.GroundLevel), Z: -6},
 		{X: 8, Y: float64(world.GroundLevel), Z: 6},
@@ -146,10 +134,6 @@ func BenchmarkTickSpawnerMinecartsTracked(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMinecartsRollingAmongMobs runs the whole minecart tick over
-// empty plain carts rolling fast enough to pick a body up, in a world whose
-// herd of mobs stands clear of them, so every cart looks for a mob each tick
-// and finds none.
 func BenchmarkTickMinecartsRollingAmongMobs(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	dim := s.allDims()[0]
@@ -189,8 +173,6 @@ func BenchmarkTickMinecartsRollingAmongMobs(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMinecartsRollingAmongHerd is the rolling-cart tick with a
-// large herd hovering out of every cart's reach.
 func BenchmarkTickMinecartsRollingAmongHerd(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	dim := s.allDims()[0]
@@ -232,8 +214,6 @@ func BenchmarkTickMinecartsRollingAmongHerd(b *testing.B) {
 	}
 }
 
-// BenchmarkTickBoatsAmongHerd is BenchmarkTickBoatsTracked with 2000 cows
-// hovering far above the hulls, so no body is ever in reach.
 func BenchmarkTickBoatsAmongHerd(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {
@@ -253,16 +233,10 @@ func BenchmarkTickBoatsAmongHerd(b *testing.B) {
 	}
 }
 
-// BenchmarkTickBodiesBouncing runs the boat, minecart and TNT ticks over
-// bodies dropped each iteration, so every body bounces and the deferred
-// sound and game event run. Boats and carts land on shelf mushrooms, which
-// play a bounce sound to the watchers within reach; TNT lands on slime and
-// stays silent.
 func BenchmarkTickBodiesBouncing(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	shelf := registry.MustState("minecraft:shelf_mushroom", map[string]string{"facing": "north", "age": "0"})
 	slime := registry.MustState("minecraft:slime_block", nil)
-	// The grid spans 30 blocks; a sound reaches soundRange(1).
 	const wx, wz = 0.0, -2.0
 	s.mu.Lock()
 	for _, c := range s.clients {

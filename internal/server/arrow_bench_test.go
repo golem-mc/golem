@@ -12,10 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkArrowFrameSweep ticks a hundred stuck arrows, their chunks entity-ticking, in a world holding
-// the frames given: the per-arrow sweep must not walk the world's whole
-// frame list, so the tick cost grows with the arrows, not the arrows times
-// the frames.
 func BenchmarkArrowFrameSweep(b *testing.B) {
 	for _, frames := range []int{0, 2000} {
 		b.Run(strconv.Itoa(frames), func(b *testing.B) {
@@ -40,8 +36,6 @@ func BenchmarkArrowFrameSweep(b *testing.B) {
 
 			var arrows []*arrowEntity
 			held := make(map[world.ChunkPos]bool)
-			// The arrows stand clear of every frame, so the fix's filter
-			// cuts each one's target list to nothing.
 			for i := range 100 {
 				it := newArrowEntity(s, w, 100.5+float64(i), world.GroundLevel+3, 100.5, 0, 0, 0, 0, 0,
 					false, entity.ArrowBaseDamage, entity.PickupDisallowed, 0, uuid.Nil,
@@ -54,8 +48,6 @@ func BenchmarkArrowFrameSweep(b *testing.B) {
 					defer w.HoldEntityTicking(cp)()
 				}
 				arrows = append(arrows, it)
-				// A stuck arrow counts its life to the discard; keep them
-				// out of reach so the arrows survive every iteration.
 				it.arrow.Life = -1 << 30
 				s.registerArrow(it)
 			}
@@ -75,15 +67,8 @@ func BenchmarkArrowFrameSweep(b *testing.B) {
 	}
 }
 
-// BenchmarkTickArrows runs the server's whole arrow tick, the step under the
-// locks and the phase after them, over three hundred arrows in the held
-// chunks of the flat world beside forty cows, no players in the world: a
-// hundred stuck, two hundred hanging in the air with no gravity, none in
-// reach of a body. Every arrow is kept from its discard, so each iteration
-// ticks the same set.
 func BenchmarkTickArrows(b *testing.B) { benchTickArrows(b, 300, 40, arrowsStill, 0) }
 
-// BenchmarkTickArrowsHerd is BenchmarkTickArrows beside two thousand cows.
 func BenchmarkTickArrowsHerd(b *testing.B) { benchTickArrows(b, 300, 2000, arrowsStill, 0) }
 
 func BenchmarkTickArrowsOneLodgedInHerd(b *testing.B) {
@@ -94,17 +79,10 @@ func BenchmarkTickArrowsOneLodgedInHerd(b *testing.B) {
 	}
 }
 
-// BenchmarkTickArrowsFlying is BenchmarkTickArrows with every arrow flying
-// sideways through air with no gravity, 2.5 blocks a tick, put back at its
-// start before each tick so it never leaves the held chunks.
 func BenchmarkTickArrowsFlying(b *testing.B) { benchTickArrows(b, 300, 40, arrowsFlying, 0) }
 
-// BenchmarkTickArrowsFlyingBurning is BenchmarkTickArrowsFlying with every
-// arrow on fire.
 func BenchmarkTickArrowsFlyingBurning(b *testing.B) { benchTickArrows(b, 300, 40, arrowsBurning, 0) }
 
-// BenchmarkTickArrowsMannequins runs flying arrows beside forty mannequins,
-// with the larger case adding 1,960 distant bodies to the target snapshot.
 func BenchmarkTickArrowsMannequins(b *testing.B) {
 	for _, count := range []int{40, 2000} {
 		b.Run(strconv.Itoa(count), func(b *testing.B) {
@@ -134,8 +112,6 @@ func benchTickArrows(b *testing.B, arrows, cows int, motion arrowsMotion, manneq
 	dim := s.allDims()[0]
 	w := dim.w
 	var releases []func()
-	// Entity-ticking holds: a bare Acquire leaves the entity gate closed with
-	// no player in the world, and the arrows would stay dormant.
 	for cx := int32(-2); cx < 2; cx++ {
 		for cz := int32(-2); cz < 2; cz++ {
 			releases = append(releases, w.HoldEntityTicking(world.ChunkPos{X: cx, Z: cz}))
@@ -158,7 +134,6 @@ func benchTickArrows(b *testing.B, arrows, cows int, motion arrowsMotion, manneq
 			x += 4096
 		}
 		s.registerMannequin(&mannequinEntity{
-			// Nearby bodies enter the broad sweep but stay below the actual hit line.
 			mannequin: entity.NewMannequin(s.nextEntity(), x, world.GroundLevel+7.5, z),
 			w:         w,
 		})
@@ -196,7 +171,6 @@ func benchTickArrows(b *testing.B, arrows, cows int, motion arrowsMotion, manneq
 		b.Fatalf("%d mobs in the herd, want %d", herd, cows)
 	}
 
-	// The flight crosses two cells along x and one or two along z.
 	const vx, vz = 2, 1.5
 	fire := 0
 	if motion == arrowsBurning {

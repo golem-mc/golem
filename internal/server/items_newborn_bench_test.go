@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkTickItemsNewbornPickup times a tick with 200 newborn zero-delay
-// items split among eight survival players, each in pickup range with room.
-// Birth and inventory resets are untimed; pickups/op exposes whether the
-// implementation attempts pickup before the item's first step.
 func BenchmarkTickItemsNewbornPickup(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	clients := s.clientsLocked()
@@ -49,9 +45,6 @@ func BenchmarkTickItemsNewbornPickup(b *testing.B) {
 	b.ReportMetric(float64(picked), "pickups/op")
 }
 
-// BenchmarkTickItemsNewbornPartialPickup is the Newborn benchmark with every
-// inventory full but for room for one of the two diamonds on the ground, so
-// each pickup is partial and takes the early exit.
 func BenchmarkTickItemsNewbornPartialPickup(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	clients := s.clientsLocked()

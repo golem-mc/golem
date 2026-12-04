@@ -30,7 +30,7 @@ func init() {
 		fireAverse:  true,
 		maxHeadYRot: 30,
 		babyWidth:   float64(float32(0.95)), babyHeight: float64(float32(1.4)), babyEye: float64(float32(1.38)),
-		babyable: true, maxHealth: 32, speed: float64(float32(0.09)), stepHeight: 1.5,
+		babyable: true,
 		temptTag: &registry.ItemTagIDCamelFood, temptPace: 2.5, followPace: 2.5, panicPace: 4, strollPace: 2,
 		volume: 0.8, ambientInterval: 400,
 		sounds: MobSounds{Ambient: registry.SoundEntityCamelAmbient, Hurt: registry.SoundEntityCamelHurt, Death: registry.SoundEntityCamelDeath, Eat: registry.SoundEntityCamelEat, Step: registry.SoundEntityCamelStep},

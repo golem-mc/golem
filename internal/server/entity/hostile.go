@@ -461,17 +461,14 @@ func (m *Mob) followRange() float64 {
 }
 
 func (m *Mob) BaseFollowRange() float64 {
-	if k := m.kind().followRange; k > 0 {
-		return k
-	}
-	return 16
+	return m.defaultAttribute(registry.AttributeFollowRange)
 }
 
 func (m *Mob) attackDamage() float64 {
 	if m.attrs != nil && m.attrs.Has(registry.AttributeAttackDamage) {
 		return m.attrs.Value(registry.AttributeAttackDamage)
 	}
-	base := m.kind().attackDamage
+	base := m.defaultAttribute(registry.AttributeAttackDamage)
 	if m.KillerBunny() {
 		base += rabbitEvilAttack
 	}
@@ -482,7 +479,7 @@ func (m *Mob) BlowEnchantments(victimType int32, damage float64, bind func(*rule
 	if m.Type == TypeIronGolem && len(m.MainHand.Enchantments) == 0 {
 		return damage, 0
 	}
-	base := m.kind().attackKnockback
+	base := m.defaultAttribute(registry.AttributeAttackKnockback)
 	if m.attrs != nil {
 		base = m.attrs.Value(registry.AttributeAttackKnockback)
 	}

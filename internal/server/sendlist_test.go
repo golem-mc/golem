@@ -93,7 +93,6 @@ func TestClientSetSwapRemoveAndSlotReuse(t *testing.T) {
 			len(set.list), set.has(a), set.has(b), set.has(c))
 	}
 
-	// Reuse a's slot for a new connection; old a must not evict or re-add over it.
 	s.freePlayerSlots = append(s.freePlayerSlots, a.slot)
 	a2 := sendListClient(s)
 	if a2.slot != a.slot {
@@ -109,7 +108,6 @@ func TestClientSetSwapRemoveAndSlotReuse(t *testing.T) {
 		t.Fatal("stale connection re-added over newer generation")
 	}
 
-	// Reused slot replacing a stale entry that was still in the set.
 	s.freePlayerSlots = append(s.freePlayerSlots, b.slot)
 	b2 := sendListClient(s)
 	if !set.add(b2) || !set.has(b2) || set.has(b) || len(set.list) != 3 {

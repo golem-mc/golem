@@ -43,7 +43,7 @@ const (
 
 func init() {
 	kinds[TypeEvoker] = sized(TypeEvoker, &kind{
-		maxHealth: 24, speed: 0.5, hostile: true, followRange: 12,
+		hostile: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityEvokerAmbient,
 			Hurt:    registry.SoundEntityEvokerHurt,

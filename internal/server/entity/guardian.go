@@ -16,7 +16,7 @@ const (
 func init() {
 	kinds[TypeGuardian] = sized(TypeGuardian, &kind{
 		maxHeadXRot: 180,
-		maxHealth:   30, speed: 0.5, hostile: true, attackDamage: 6,
+		hostile:     true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityGuardianAmbient,
 			Hurt:    registry.SoundEntityGuardianHurt,
@@ -25,8 +25,8 @@ func init() {
 		ambientInterval: 160,
 	})
 	kinds[TypeElderGuardian] = sized(TypeElderGuardian, &kind{
-		family:    TypeGuardian,
-		maxHealth: 80, speed: float64(float32(0.3)), hostile: true, attackDamage: 8,
+		family:  TypeGuardian,
+		hostile: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityElderGuardianAmbient,
 			Hurt:    registry.SoundEntityElderGuardianHurt,
@@ -424,7 +424,7 @@ func (m *Mob) guardianMoveStep(t *tickView) []MobEvent {
 				m.Yaw = turnToward(m.Yaw, float32(yawToward(dx, dz)), 90)
 				m.HeadYaw = turnToward(m.HeadYaw, m.Yaw, 10)
 			}
-			target := n.speedFactor * m.kind().speed
+			target := n.speedFactor * m.defaultAttribute(registry.AttributeMovementSpeed)
 			g.speed += (target - g.speed) * 0.125
 			clock := float64(m.Age + int(m.ID))
 			push := math.Sin(clock*0.5) * 0.05

@@ -7,7 +7,7 @@ import (
 
 func init() {
 	kinds[TypeTropicalFish] = sized(TypeTropicalFish, &kind{
-		maxHealth: 3, speed: 0.7, water: true,
+		water: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityTropicalFishAmbient,
 			Hurt:    registry.SoundEntityTropicalFishHurt,

@@ -42,6 +42,7 @@ type armorStandEntity struct {
 }
 
 var standTracker = trackedKind[*armorStandEntity, *armorStandMeta]{
+	trackWorldChunks: true,
 	admitsType:       func(typ string) bool { return typ == armorStandEntityID },
 	steppedPath:      true,
 	invalidatePiston: func(dim *dimension) { dim.pistons.armorStands.built = false },
@@ -1023,6 +1024,7 @@ func (s *Server) killArmorStand(ent *armorStandEntity) {
 	s.stopSeatRiding(ent)
 	s.armorStandsMu.Lock()
 	ent.stand.Dead = true
+	s.standHasDead = true
 	s.removeArmorStandLocked(ent)
 	s.armorStandsMu.Unlock()
 	s.broadcastWorld(ent.w, protocol.IDPlayRemoveEntities,

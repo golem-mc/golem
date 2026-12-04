@@ -12,7 +12,7 @@ const TypeCamelHusk = registry.EntityTypeCamelHusk
 func init() {
 	kinds[TypeCamelHusk] = sized(TypeCamelHusk, &kind{
 		fireAverse: true,
-		hostile:    true, livesInPeaceful: true, maxHealth: 32, speed: float64(float32(0.09)), stepHeight: 1.5,
+		hostile:    true, livesInPeaceful: true,
 		temptTag: &registry.ItemTagIDCamelHuskFood, temptPace: 2.5, followPace: 2.5, panicPace: 4, strollPace: 2,
 		volume: 0.8, ambientInterval: 400,
 		sounds: MobSounds{Ambient: registry.SoundEntityCamelHuskAmbient, Hurt: registry.SoundEntityCamelHuskHurt, Death: registry.SoundEntityCamelHuskDeath, Eat: registry.SoundEntityCamelHuskEat, Step: registry.SoundEntityCamelHuskStep},

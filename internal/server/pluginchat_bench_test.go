@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkTypedChatRelay includes decoding, hook gates, encoding and recipient queueing.
 func BenchmarkTypedChatRelay(b *testing.B) {
 	old := slog.Default()
 	slog.SetDefault(slog.New(slog.DiscardHandler))

@@ -67,8 +67,6 @@ func benchTickBurningVehiclesTracked(b *testing.B, state uint16) {
 					})
 				}
 			}
-			// Leave room below the break threshold for repeated block-effect hurts:
-			// every measured tick must still land hurt and collect its effects.
 			// No main loop runs in this fixture, so resets need no body locks.
 			tick := func() {
 				for _, reset := range resets {

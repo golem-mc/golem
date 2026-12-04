@@ -16,7 +16,6 @@ func forceSquare(w *world.World, side int32, forced bool) {
 	}
 }
 
-// BenchmarkBlockFilterForced measures building the block tick filter and querying one chunk.
 func BenchmarkBlockFilterForced(b *testing.B) {
 	for _, side := range []int32{0, 4, 16} {
 		b.Run(fmt.Sprintf("forced=%d", side*side), func(b *testing.B) {
@@ -42,7 +41,6 @@ func TestBlockFilterTracksForcedChunks(t *testing.T) {
 	gate := s.newEntityGate()
 	far := world.ChunkPos{X: 40, Z: 40}
 
-	// Pre-existing forced chunks are seen by the first filter.
 	w.SetChunkForced(far, true)
 	first := gate.blockFilter(dim)
 	if !first(far) {
@@ -53,7 +51,6 @@ func TestBlockFilterTracksForcedChunks(t *testing.T) {
 		t.Fatal("unchanged forced set lost a chunk")
 	}
 
-	// Unforce: the new filter drops it, the old closure keeps its own snapshot.
 	w.SetChunkForced(far, false)
 	if gate.blockFilter(dim)(far) {
 		t.Fatal("filter after unforce still ticks the chunk")
@@ -62,7 +59,6 @@ func TestBlockFilterTracksForcedChunks(t *testing.T) {
 		t.Fatal("an earlier filter's set was mutated")
 	}
 
-	// Force again: the new filter sees it, the unforced-era filter does not.
 	empty := gate.blockFilter(dim)
 	w.SetChunkForced(far, true)
 	if empty(far) {
@@ -89,10 +85,6 @@ func TestBlockFilterTakesCurrentPlayerCentres(t *testing.T) {
 	}
 }
 
-// TestParkedSandFallsAfterRacingForce parks a due sand visit in a loaded
-// chunk outside any ticking area, then forces the chunk just after the
-// physics pass captured the forced set. The sand starts falling on the next
-// tick with no player movement or other ticket change.
 func TestParkedSandFallsAfterRacingForce(t *testing.T) {
 	s, w := newBlockBenchServer(t, -1) // holds only chunk (-1, -1)
 	dim := s.dimensionOfWorld(w)
@@ -105,7 +97,6 @@ func TestParkedSandFallsAfterRacingForce(t *testing.T) {
 		s.world.TickTime()
 		s.tickPhysics(afterFilter)
 	}
-	// Run past the placement delay: the visit is due and parked.
 	for range 2 {
 		tick(nil)
 	}

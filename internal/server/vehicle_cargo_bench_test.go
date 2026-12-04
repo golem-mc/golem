@@ -10,8 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkVehicleCargoBroadcast measures notifying a second cargo viewer after
-// the clicker has already received its correction, through packet enqueueing.
 func BenchmarkVehicleCargoBroadcast(b *testing.B) {
 	for _, kind := range []string{"cart", "boat"} {
 		b.Run(kind, func(b *testing.B) {
@@ -41,7 +39,6 @@ func BenchmarkVehicleCargoBroadcast(b *testing.B) {
 				slots[7] = protocol.ItemStack{ItemID: int32(registry.ItemDiamond), Count: int32(i%64 + 1)}
 				clients[0].openContainerWindow().setSent(7, slots[7])
 				s.broadcastEntitySlot(view, 7, clients[0])
-				// There is no socket writer: drain the receiver's mailbox each time.
 				clients[1].out.queue = clients[1].out.queue[:0]
 				clients[1].out.queued = 0
 			}
@@ -49,8 +46,6 @@ func BenchmarkVehicleCargoBroadcast(b *testing.B) {
 	}
 }
 
-// BenchmarkVehicleCargoNoViewers measures syncCartViewers with 100 connected
-// clients, no open menus, and a 27-slot cart.
 func BenchmarkVehicleCargoNoViewers(b *testing.B) {
 	s := &Server{clients: make(map[uuid.UUID]*client, 100)}
 	cart := &minecartEntity{cargo: newVehicleCargo(27)}
@@ -67,8 +62,6 @@ func BenchmarkVehicleCargoNoViewers(b *testing.B) {
 	}
 }
 
-// BenchmarkVehicleCargoUnrelatedMenu measures syncing an unviewed cart
-// while one player has a block chest open.
 func BenchmarkVehicleCargoUnrelatedMenu(b *testing.B) {
 	for _, n := range []int{1, 100, 500} {
 		b.Run(strconv.Itoa(n)+"clients", func(b *testing.B) {
@@ -97,7 +90,6 @@ func TestSyncVehicleViewersSnapshotAndWindowIdentity(t *testing.T) {
 	cart := &minecartEntity{cargo: newVehicleCargo(27)}
 	diamond := protocol.ItemStack{ItemID: int32(registry.ItemDiamond), Count: 3}
 
-	// Ten viewers exercise the stack-buffer overflow past 8.
 	viewers := make([]*client, 10)
 	windows := make([]*openWindow, len(viewers))
 	for i := range viewers {
@@ -112,8 +104,6 @@ func TestSyncVehicleViewersSnapshotAndWindowIdentity(t *testing.T) {
 		windows[i] = w
 	}
 
-	// Simulate viewer 0 reopening the cart after matching. Even with the
-	// same menu ID, the new window must keep its own baseline.
 	reopened := &openWindow{id: windows[0].id, cart: cart}
 	reopened.Sent = make([]protocol.ItemStack, 27)
 	windows[1].setSent(4, diamond)

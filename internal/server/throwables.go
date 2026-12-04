@@ -58,6 +58,7 @@ type thrownEntity struct {
 }
 
 var thrownTracker = trackedKind[*thrownEntity, struct{}]{
+	trackWorldChunks: true,
 	invalidatePiston: func(dim *dimension) { dim.pistons.thrown.built = false },
 	pistonBit:        pistonThrown,
 	admitsType: func(typ string) bool {

@@ -13,8 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkTickPackLocated walks plain armour and armour with enchantments
-// that have no location_changed or tick entry.
 func BenchmarkTickPackLocated(b *testing.B) {
 	b.Run("unenchanted", func(b *testing.B) {
 		benchmarkTickPackLocated(b, nil)
@@ -68,8 +66,6 @@ func benchmarkTickPackLocated(b *testing.B, ench map[int32]int32) {
 	}
 }
 
-// BenchmarkTickMobsArmored ticks 200 NoAI zombified piglins (zombies burn in daylight) bare and in Protection II
-// iron armour.
 func BenchmarkTickMobsArmored(b *testing.B) {
 	for _, armored := range []bool{false, true} {
 		name := "bare"

@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// TestSpawningChunkListFollowsLoadedSet checks the cached sorted chunk list is
-// rebuilt after a chunk loads and another unloads.
 func TestSpawningChunkListFollowsLoadedSet(t *testing.T) {
 	s, w := newBlockBenchServer(t, 3)
 	addBlockBenchPlayers(t, s, w, 1, 0, 0)

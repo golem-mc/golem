@@ -13,8 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// spawnTrackerBenchMobs stands trackerBenchBodies cows on the tracker
-// benchmarks' grid, their AI off so the tick's cost is mostly the tracking.
 func spawnTrackerBenchMobs(b *testing.B, s *Server) {
 	dim := s.allDims()[0]
 	for i := range trackerBenchBodies {
@@ -36,8 +34,6 @@ func spawnTrackerBenchMobs(b *testing.B, s *Server) {
 	}
 }
 
-// BenchmarkTickMobsTracked runs the whole mob tick over cows at rest, every
-// one watched by every player.
 func BenchmarkTickMobsTracked(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	spawnTrackerBenchMobs(b, s)
@@ -48,14 +44,10 @@ func BenchmarkTickMobsTracked(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMagmaCubesTracked includes takeoff and landing updates for
-// 64 jumping cubes watched by the players around the grid.
 func BenchmarkTickMagmaCubesTracked(b *testing.B) {
 	benchmarkTickCubesTracked(b, entity.TypeMagmaCube)
 }
 
-// BenchmarkTickSlimeAndSulfurCubesTracked includes takeoff and landing updates
-// for 64 jumping slimes and sulfur cubes watched by the players around the grid.
 func BenchmarkTickSlimeAndSulfurCubesTracked(b *testing.B) {
 	benchmarkTickCubesTracked(b, entity.TypeSlime, entity.TypeSulfurCube)
 }
@@ -85,8 +77,6 @@ func benchmarkTickCubesTracked(b *testing.B, kinds ...entity.MobType) {
 	}
 }
 
-// BenchmarkTickMagmaCubesLava keeps 64 small cubes kicking in a lava pool,
-// every kick watched by the players around the grid.
 func BenchmarkTickMagmaCubesLava(b *testing.B) {
 	const cubes = 64
 	s, w := newTrackerBenchServer(b)
@@ -121,8 +111,6 @@ func BenchmarkTickMagmaCubesLava(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMobsSwimming runs the whole mob tick over a school of cod
-// pathing round stone pillars in a pond, every one watched by every player.
 func BenchmarkTickMobsSwimming(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	dim := s.allDims()[0]
@@ -161,8 +149,6 @@ func BenchmarkTickMobsSwimming(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMobsSeated runs the mob tick over cows riding a vehicle that
-// turn every tick, every one watched by every player.
 func BenchmarkTickMobsSeated(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	spawnTrackerBenchMobs(b, s)
@@ -205,8 +191,6 @@ func BenchmarkMixedMobPassengerPairing(b *testing.B) {
 	}
 }
 
-// BenchmarkFrozenMobTracking runs the frozen world's mob tracking pass over
-// every cow, with every player in range.
 func BenchmarkFrozenMobTracking(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	spawnTrackerBenchMobs(b, s)
@@ -217,8 +201,6 @@ func BenchmarkFrozenMobTracking(b *testing.B) {
 	}
 }
 
-// hopTrackerBenchMobs moves every cow 10 blocks up or back down, too far for
-// a relative move, so the next movement tick tells it absolute.
 func hopTrackerBenchMobs(s *Server, i int) {
 	dim := s.allDims()[0]
 	y := float64(world.GroundLevel + 10*(i%2))
@@ -230,8 +212,6 @@ func hopTrackerBenchMobs(s *Server, i int) {
 	s.mobsMu.Unlock()
 }
 
-// BenchmarkTickMobsTeleported runs the mob tick over cows teleported every
-// tick, so each movement tick sends every watcher an absolute sync.
 func BenchmarkTickMobsTeleported(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	spawnTrackerBenchMobs(b, s)
@@ -243,8 +223,6 @@ func BenchmarkTickMobsTeleported(b *testing.B) {
 	}
 }
 
-// BenchmarkFrozenMobTeleports runs the frozen world's mob tracking pass over
-// cows teleported every tick, each told absolute to every watcher.
 func BenchmarkFrozenMobTeleports(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	spawnTrackerBenchMobs(b, s)
@@ -256,8 +234,6 @@ func BenchmarkFrozenMobTeleports(b *testing.B) {
 	}
 }
 
-// BenchmarkTickCloudsTracked runs the whole cloud tick over clouds that
-// shrink every tick and never run out, every one watched by every player.
 func BenchmarkTickCloudsTracked(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {
@@ -285,9 +261,6 @@ func BenchmarkTickCloudsTracked(b *testing.B) {
 	}
 }
 
-// BenchmarkTickCloudsInstants runs the cloud tick over clouds with an
-// instant heal and a timed effect, each landing on the cow beside it every
-// tick.
 func BenchmarkTickCloudsInstants(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	spawnTrackerBenchMobs(b, s)
@@ -314,9 +287,6 @@ func BenchmarkTickCloudsInstants(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMobsPufferfishTouch runs the whole mob tick with a puffed NoAI
-// pufferfish standing in a player's box among the tracker cows, so every tick
-// collects a touch and walks the world's players for it.
 func BenchmarkTickMobsPufferfishTouch(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	spawnTrackerBenchMobs(b, s)
@@ -335,9 +305,6 @@ func BenchmarkTickMobsPufferfishTouch(b *testing.B) {
 	fish.NoAI, fish.Silent = true, true
 	fish.SetPuffState(entity.PuffFull)
 	s.mobsMu.Unlock()
-	// tickMobs runs no player vitals tick, so the hurt cooldown the last
-	// sting opened is reset with the health; the fish, out of water, gets its
-	// air back so it never drowns.
 	refill := func() {
 		s.mobsMu.Lock()
 		fish.AirSupply = rules.MaxAirSupply
