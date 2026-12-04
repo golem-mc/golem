@@ -557,7 +557,6 @@ func (s *Server) thrownOfTag(w *world.World, kind entity.ThrownKind, id string, 
 	if err != nil {
 		return nil
 	}
-	it.portal = rules.EntityPortal{Cooldown: portalCooldownOf(compound)}
 	return it
 }
 
@@ -588,6 +587,7 @@ func (s *Server) thrownOfFields(w *world.World, kind entity.ThrownKind, stackOf 
 		return nil, errNotSimulated
 	}
 	it.targetUUID = targetUUID
+	it.portal.Cooldown = portalCooldownOf(tagged)
 	it.shot = nbt.BoolField(tagged, "HasBeenShot")
 	it.invulnerable = nbt.BoolField(tagged, "Invulnerable")
 	it.uuid = identity

@@ -58,6 +58,7 @@ type cloudEntity struct {
 	// custom is the custom name, guarded like tags.
 	custom customName
 	look   entityLook
+	entityCounters
 }
 
 // cloudShown is a cloud as one client was last told it; the wire's
@@ -250,6 +251,7 @@ func applyCloudTag(it *cloudEntity, compound nbt.Compound) {
 }
 
 func applyCloudTagWith(it *cloudEntity, compound nbt.Compound, upgradeLegacy bool) {
+	it.entityCounters = entityCountersOf(compound)
 	it.look = entityLookOf(compound)
 	it.vx, it.vy, it.vz = entityMotionOfTag(compound)
 	if x, y, z, ok := entityPositionOfTag(compound); ok {
@@ -432,6 +434,10 @@ func (s *Server) tickClouds() {
 			it.fresh = false
 			alive = append(alive, it)
 			continue
+		}
+		it.tickCooldown()
+		if it.fire > restingFire {
+			it.fire = restingFire // vanilla: Entity.baseTick, EntityTypes.AREA_EFFECT_CLOUD
 		}
 		dim := s.dimensionOfWorld(it.w)
 		var (

@@ -48,6 +48,7 @@ func knotSliverOf(k *knotEntity) entitySliver {
 
 // knotEntity is one leash knot, at its fence's cell.
 type knotEntity struct {
+	entityCounters
 	entity.Filing
 	id      int32
 	uuid    uuid.UUID
@@ -308,11 +309,12 @@ func (s *Server) knotTwinAt(k *knotEntity, to *dimension, pos player.Position) *
 	return &knotEntity{
 		id: s.nextEntity(), uuid: k.uuid, w: to.w,
 		x: rules.BlockOf(pos.X), y: rules.BlockOf(pos.Y), z: rules.BlockOf(pos.Z),
-		invulnerable: k.invulnerable,
-		tags:         nbt.NewStringSet(k.tags.Values()),
-		custom:       k.custom,
-		silent:       k.silent,
-		noGravity:    k.noGravity,
+		invulnerable:   k.invulnerable,
+		entityCounters: k.entityCounters,
+		tags:           nbt.NewStringSet(k.tags.Values()),
+		custom:         k.custom,
+		silent:         k.silent,
+		noGravity:      k.noGravity,
 	}
 }
 

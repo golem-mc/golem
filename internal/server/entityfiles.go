@@ -13,7 +13,7 @@ import (
 
 // Chunk entity files for the non-mob kinds (items, arrows, orbs, primed TNT,
 // falling blocks, paintings, frames, boats, minecarts, thrown bodies,
-// clouds, rockets, eyes of ender), following the mobs: one wake per chunk
+// clouds, rockets, eyes of ender, fangs), following the mobs: one wake per chunk
 // per load under the mob lock, the file written whole from the live and
 // carried entities, a written entity leaving with its chunk. Each kind's
 // list is taken under its own lock alone, never above the mob lock.
@@ -39,6 +39,7 @@ const (
 	departingCloud
 	departingFirework
 	departingEye
+	departingFangs
 )
 
 // departure is a live entity its unloading chunk releases, with its save
@@ -72,6 +73,7 @@ type departure struct {
 	cloud      *cloudEntity
 	firework   *fireworkEntity
 	eye        *eyeEntity
+	fangs      *fangsEntity
 }
 
 // id is the entity ID for the removal packet.
@@ -109,6 +111,8 @@ func (d departure) id() int32 {
 		return d.firework.rocket.ID
 	case departingEye:
 		return d.eye.eye.ID
+	case departingFangs:
+		return d.fangs.fangs.ID
 	default:
 		return d.armorStand.stand.ID
 	}
@@ -222,6 +226,8 @@ func (s *Server) sweepDepartingEntities() []departure {
 		}, eyeTracker.unfile)
 	}
 	s.unlockTick(&s.eyesMu)
+
+	out = s.sweepDepartingFangs(out)
 
 	s.lockTick(&s.orbsMu)
 	if s.orbHasDead || s.orbChunks.AnyUnloaded() {
@@ -420,6 +426,25 @@ func (s *Server) sweepDepartingEntities() []departure {
 	return out
 }
 
+func (s *Server) sweepDepartingFangs(out []departure) []departure {
+	s.lockTick(&s.fangs.mu)
+	if anyInUnloaded(&s.fangs.chunks, func(it *fangsEntity) *world.World { return it.w }) {
+		s.fangs.list = sweepSaved(s.fangs.list, func(it *fangsEntity) bool {
+			pos := world.ChunkPos{X: world.ChunkOf(it.fangs.X), Z: world.ChunkOf(it.fangs.Z)}
+			if it.fangs.Dead || it.w.ChunkLoaded(pos) {
+				return true
+			}
+			out = append(out, departure{
+				kind: departingFangs, w: it.w, pos: pos,
+				tag: fangsTag(it), fangs: it,
+			})
+			return false
+		}, fangsTracker.unfile)
+	}
+	s.unlockTick(&s.fangs.mu)
+	return out
+}
+
 // liveEntityTags snapshots every live non-mob entity's save tag by world
 // and chunk for the auto-save, each list under its own lock alone. An
 // entity crossing a chunk border before the write is saved where seen and
@@ -479,6 +504,15 @@ func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag 
 		return it.w, it.eye.X, it.eye.Z, eyeTag(it)
 	})
 	s.eyesMu.Unlock()
+
+	s.fangs.mu.Lock()
+	collectSavedTags(tags, s.fangs.list, func(it *fangsEntity) (*world.World, float64, float64, nbt.CompoundTag) {
+		if it.fangs.Dead {
+			return nil, 0, 0, nil
+		}
+		return it.w, it.fangs.X, it.fangs.Z, fangsTag(it)
+	})
+	s.fangs.mu.Unlock()
 
 	s.orbsMu.Lock()
 	collectSavedTags(tags, s.orbs, func(it *orbEntity) (*world.World, float64, float64, nbt.CompoundTag) {
@@ -735,6 +769,8 @@ func (s *Server) readd(d departure) {
 		restoreSaved(s, &fireworkTracker, d.firework)
 	case departingEye:
 		restoreSaved(s, &eyeTracker, d.eye)
+	case departingFangs:
+		restoreSaved(s, &fangsTracker, d.fangs)
 	default:
 		restoreSaved(s, &tntTracker, d.tnt)
 	}
@@ -761,6 +797,7 @@ type wakeResult struct {
 	clouds      []*cloudEntity
 	fireworks   []*fireworkEntity
 	eyes        []*eyeEntity
+	fangs       []*fangsEntity
 	// teams are the bodies whose tag names a Team, joined once registered.
 	teams []tagTeam
 	// seats are the mobs a saved boat or cart nested, seated once both are
@@ -797,6 +834,7 @@ func (r *wakeResult) add(o wakeResult) {
 	r.clouds = append(r.clouds, o.clouds...)
 	r.fireworks = append(r.fireworks, o.fireworks...)
 	r.eyes = append(r.eyes, o.eyes...)
+	r.fangs = append(r.fangs, o.fangs...)
 	r.teams = append(r.teams, o.teams...)
 	r.seats = append(r.seats, o.seats...)
 	r.seatRiders = append(r.seatRiders, o.seatRiders...)
@@ -920,6 +958,9 @@ func (s *Server) registerWake(woken wakeResult) {
 	}
 	for _, ent := range woken.eyes {
 		s.registerEye(ent)
+	}
+	for _, ent := range woken.fangs {
+		s.registerFangs(ent)
 	}
 	for _, r := range woken.seatRiders {
 		s.attachSeat(r, r.vehicle)

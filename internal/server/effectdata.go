@@ -12,9 +12,9 @@ type effectData struct {
 	yaw, pitch        float32
 	onGround          bool
 	noGravity, silent bool
-	fire, cooldown    int
-	custom            customName
-	look              entityLook
+	entityCounters
+	custom customName
+	look   entityLook
 }
 
 // load reads the common state without changing identity or lifetime.
@@ -25,8 +25,7 @@ func (d *effectData) load(tag nbt.Compound) {
 	d.onGround = nbt.BoolField(tag, "OnGround")
 	d.noGravity = nbt.BoolField(tag, "NoGravity")
 	d.silent = nbt.BoolField(tag, "Silent")
-	d.fire = int(shortFieldOf(tag, "Fire"))
-	d.cooldown = portalCooldownOf(tag)
+	d.entityCounters = entityCountersOf(tag)
 	d.custom = customNameOfTag(tag)
 	d.look = entityLookOf(tag)
 }
@@ -34,6 +33,14 @@ func (d *effectData) load(tag nbt.Compound) {
 func (d effectData) put(tag nbt.CompoundTag) {
 	putEntityOptions(tag, d.custom, d.silent, d.noGravity, d.look, nbt.StringSet{})
 	tag.Set("Invulnerable", boolTag(d.look.invulnerable))
+}
+
+// vanilla: Entity.baseTick
+func (d *effectData) tickCounters() {
+	d.tickCooldown()
+	if d.fire > restingFire {
+		d.fire--
+	}
 }
 
 func (d effectData) pose(x, y, z float64) bodyPose {

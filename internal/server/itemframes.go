@@ -23,6 +23,7 @@ import (
 // comparator reads through the block behind it.
 
 type frameEntity struct {
+	entityCounters
 	entity.Filing
 	id   int32
 	uuid uuid.UUID
