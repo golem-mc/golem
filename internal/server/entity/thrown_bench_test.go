@@ -25,3 +25,24 @@ func BenchmarkThrownWaterStep(b *testing.B) {
 		b.Fatal("snowball hit something")
 	}
 }
+
+// BenchmarkThrownBulletStep measures a shulker bullet's flight tick, unlit
+// and burning.
+func BenchmarkThrownBulletStep(b *testing.B) {
+	for _, tc := range []struct {
+		name string
+		fire int
+	}{{"unlit", 0}, {"burning", 40}} {
+		b.Run(tc.name, func(b *testing.B) {
+			w := newTestWorld()
+			p := NewThrown(1, ThrownShulkerBullet, 0, 65, 0, .1, 0, 0, 0, 1)
+			b.ReportAllocs()
+			for b.Loop() {
+				p.X, p.Y, p.Z = 0, 65, 0
+				p.VX, p.VY, p.VZ = .1, 0, 0
+				p.Dead, p.FireTicks = false, tc.fire
+				p.Step(w, nil, nil)
+			}
+		})
+	}
+}

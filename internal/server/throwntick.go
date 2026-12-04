@@ -333,7 +333,7 @@ func (s *Server) stepThrown(fx *thrownEffects, in *thrownTickInputs, it *thrownE
 				fx.deflects = append(fx.deflects, d)
 			}
 		case entity.ThrownBurnedUp:
-			fx.fireballs.strikes = append(fx.fireballs.strikes, bulletStrike{w: it.w, id: t.ID, x: ev.X, y: ev.Y, z: ev.Z})
+			fx.fireballs.strikes = append(fx.fireballs.strikes, bulletStrike{w: it.w, id: t.ID, silent: t.Silent, x: ev.X, y: ev.Y, z: ev.Z})
 		case entity.ThrownExtinguished:
 			fx.fizzles = append(fx.fizzles, burnSpot{it.w, ev.X, ev.Y, ev.Z})
 		case entity.ThrownSplashed:
@@ -581,7 +581,7 @@ func (s *Server) thrownHitTarget(fx *thrownEffects, in *thrownTickInputs, tw *th
 		// vanilla: ShulkerBullet.hurtServer
 		if b := s.bulletByIDLocked(it.w, target.EntityID); b != nil && b != it {
 			b.throwable.Dead = true
-			fx.fireballs.strikes = append(fx.fireballs.strikes, bulletStrike{w: it.w, id: b.throwable.ID,
+			fx.fireballs.strikes = append(fx.fireballs.strikes, bulletStrike{w: it.w, id: b.throwable.ID, silent: b.throwable.Silent,
 				x: b.throwable.X, y: b.throwable.Y, z: b.throwable.Z})
 		}
 	case target.Type == protocol.EntityTypeEndCrystal:

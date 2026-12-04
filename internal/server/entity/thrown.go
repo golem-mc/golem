@@ -459,6 +459,12 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	var targets []ArrowTarget
 	bullet := t.Kind == ThrownShulkerBullet
 	if bullet {
+		// vanilla: Entity.baseTick's periodic onFire damage, outside lava,
+		// reaches ShulkerBullet.hurtServer at the start position.
+		if t.FireTicks > 0 && t.FireTicks%20 == 0 && !BoxInLava(w, t.X, t.Y, t.Z, 2*t.Kind.halfWidth(), 2*t.Kind.halfWidth()) {
+			t.Dead = true
+			return []ThrownEvent{{Kind: ThrownBurnedUp, X: t.X, Y: t.Y, Z: t.Z}}
+		}
 		owner, targets = gather(t)
 		splash = t.touchWater(w)
 		bulletTarget = t.steerBullet(targets)
@@ -527,7 +533,6 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	snow, inLava := false, false
 	var burn burnEffects
 	wasOnFire := t.FireTicks > 0
-	burnsNow := t.FireTicks > 0 && t.FireTicks%20 == 0 // before this tick's countdown
 	walkInside(w, moves[:], t.blockBox(0, 0, 0), func(x, y, z int32, state uint16, step int, from AABB, dx, dy, dz float64) bool {
 		t.VY, _ = projectileBubblePush(w, x, y, z, state, from, dx, dy, dz, t.VY, pearl, &bubbles)
 		isSnow, fire := rules.IsPowderSnow(state), rules.IsFire(state)
@@ -544,11 +549,6 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	events := splash
 	if inLava && bullet {
 		// vanilla: Entity.lavaHurt reaches ShulkerBullet.hurtServer
-		t.Dead = true
-		return append(events, ThrownEvent{Kind: ThrownBurnedUp, X: t.X, Y: t.Y, Z: t.Z})
-	}
-	if bullet && burnsNow {
-		// vanilla: Entity.baseTick's periodic onFire damage reaches ShulkerBullet.hurtServer
 		t.Dead = true
 		return append(events, ThrownEvent{Kind: ThrownBurnedUp, X: t.X, Y: t.Y, Z: t.Z})
 	}

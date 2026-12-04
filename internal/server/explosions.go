@@ -774,7 +774,7 @@ func (s *Server) blastPushed(b blast, in *blastInputs, fx *blastEffects) {
 			// vanilla: ShulkerBullet.hurtServer
 			if it.throwable.Kind == entity.ThrownShulkerBullet && !b.harmless && !in.spares(it.uuid) {
 				it.throwable.Dead = true
-				fx.bullets = append(fx.bullets, arrowBulletHit{w: b.w, id: it.throwable.ID,
+				fx.bullets = append(fx.bullets, arrowBulletHit{w: b.w, id: it.throwable.ID, silent: it.throwable.Silent,
 					x: it.throwable.X, y: it.throwable.Y, z: it.throwable.Z})
 				continue
 			}
@@ -1030,7 +1030,7 @@ func (s *Server) applyBlastEffects(w *world.World, fx *blastEffects, causeCreati
 	}
 	s.spillContents(fx.spills)
 	for _, hit := range fx.bullets {
-		s.bulletStruck(w, hit.id, hit.x, hit.y, hit.z)
+		s.bulletStruck(w, hit.id, hit.silent, hit.x, hit.y, hit.z)
 	}
 }
 
