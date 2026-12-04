@@ -245,7 +245,7 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 		// that was in powder snow), the vertical velocity becomes 0.2 before
 		// gravity.
 		// vanilla: LivingEntity.handleRelativeFrictionAndCalculateMovement
-		if (m.horizontalCollision || m.jump) && (climbing || m.wasInPowderSnow && m.collideCtx().walker) {
+		if (m.horizontalCollision || m.jump) && (m.onClimbable(w) || m.wasInPowderSnow && m.collideCtx().walker) {
 			m.VY = climbUp
 		}
 
