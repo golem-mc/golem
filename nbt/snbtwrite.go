@@ -175,57 +175,34 @@ func JavaFloatText(f float64, bits int) string {
 	case math.IsInf(f, -1):
 		return "-Infinity"
 	}
-	var raw, outBuf [40]byte
-	out := outBuf[:0]
+	var buf [40]byte
+	out := buf[:0]
 	if math.Signbit(f) {
 		out = append(out, '-')
 	}
 	f = math.Abs(f)
-	b := strconv.AppendFloat(raw[:0], f, 'e', -1, bits)
-	mantissa, exp, _ := bytes.Cut(b, []byte{'e'})
-	e, _ := strconv.Atoi(string(exp))
-	if scientific := e < -3 || e >= 7; scientific && len(mantissa) == 1 {
-		b = strconv.AppendFloat(raw[:0], f, 'e', 1, bits)
-		mantissa, exp, _ = bytes.Cut(b, []byte{'e'})
-		e, _ = strconv.Atoi(string(exp))
+	if f == 0 || (f >= 1e-3 && f < 1e7) {
+		out = strconv.AppendFloat(out, f, 'f', -1, bits)
+		if !slices.Contains(out, '.') {
+			out = append(out, '.', '0')
+		}
+		return string(out)
 	}
-	var digitBuf [24]byte
-	digits := digitBuf[:0]
-	for _, c := range mantissa {
-		if c != '.' {
-			digits = append(digits, c)
-		}
+	start := len(out)
+	out = strconv.AppendFloat(out, f, 'E', -1, bits)
+	if !slices.Contains(out[start:], '.') {
+		out = strconv.AppendFloat(out[:start], f, 'E', 1, bits)
 	}
-	switch {
-	case e >= 0 && e < 7:
-		for i := 0; i <= e; i++ {
-			if i < len(digits) {
-				out = append(out, digits[i])
-			} else {
-				out = append(out, '0')
-			}
-		}
-		out = append(out, '.')
-		if len(digits) > e+1 {
-			out = append(out, digits[e+1:]...)
-		} else {
-			out = append(out, '0')
-		}
-	case e >= -3 && e < 0:
-		out = append(out, '0', '.')
-		for i := 0; i < -e-1; i++ {
-			out = append(out, '0')
-		}
-		out = append(out, digits...)
-	default:
-		out = append(out, digits[0], '.')
-		if len(digits) > 1 {
-			out = append(out, digits[1:]...)
-		} else {
-			out = append(out, '0')
-		}
-		out = append(out, 'E')
-		out = strconv.AppendInt(out, int64(e), 10)
+	i := bytes.IndexByte(out[start:], 'E') + start + 1
+	exp := out[i:]
+	out = out[:i]
+	if exp[0] == '-' {
+		out = append(out, '-')
 	}
+	digits := bytes.TrimLeft(exp[1:], "0")
+	if len(digits) == 0 {
+		digits = exp[len(exp)-1:]
+	}
+	out = append(out, digits...)
 	return string(out)
 }
