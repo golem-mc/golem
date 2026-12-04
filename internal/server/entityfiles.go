@@ -158,11 +158,11 @@ func (s *Server) registerWake(woken wakeResult) {
 	if len(woken.mobs) > 0 {
 		s.relinkVexOwners()
 	}
-	for _, k := range wakeOrder {
-		if bodies := woken.bodies[k.slot()]; len(bodies) > 0 {
-			k.register(s, bodies)
+	for _, slot := range wakeOrder {
+		if bodies := woken.bodies[slot]; len(bodies) > 0 {
+			savedKinds[slot].register(s, bodies)
 		}
-		if k == minecartSaved {
+		if slot == minecartSlot {
 			for _, seat := range woken.seats {
 				if seat.cart != nil {
 					s.mountMobOnMinecart(seat.rider, seat.cart, true)

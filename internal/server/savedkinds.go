@@ -261,11 +261,13 @@ func (b *savedBody[B, S]) summon(s *Server, w *world.World, compound nbt.Compoun
 var savedKinds []savedKind
 
 // Registration order decides the packets of a wake.
-var wakeOrder []savedKind
+var wakeOrder []int
 
-var savedByType = map[string]savedKind{}
+var minecartSlot int
 
 var boatSaved, minecartSaved savedKind
+
+var savedByType = map[string]savedKind{}
 
 func init() {
 	items := savedOf(&itemTracker, savedSpec[*itemEntity]{
@@ -363,17 +365,20 @@ func init() {
 	fixtures := savedOf(&fixtureTracker, savedSpec[*fixtureEntity]{
 		ofTag: fixtureOfTag, gone: func(it *fixtureEntity) bool { return it.dead }, tag: fixtureTag, show: (*Server).registerFixture, seated: true,
 	})
-	boatSaved, minecartSaved = boats, minecarts
 	savedKinds = []savedKind{items, arrows, thrown, clouds, fireworks, eyes, fangs, bolts, orbs, tnts, fallings,
 		paintings, frames, boats, minecarts, stands, crystals, mannequins, fixtures}
-	wakeOrder = []savedKind{items, arrows, orbs, tnts, fallings, paintings, frames, boats, minecarts,
-		stands, crystals, mannequins, fixtures, thrown, clouds, fireworks, eyes, fangs}
 	if len(savedKinds) != savedKindCount {
 		panic("savedKindCount is out of step with savedKinds")
 	}
 	for i, k := range savedKinds {
 		k.setSlot(i)
 	}
+	for _, k := range []savedKind{items, arrows, orbs, tnts, fallings, paintings, frames, boats, minecarts,
+		stands, crystals, mannequins, fixtures, thrown, clouds, fireworks, eyes, fangs} {
+		wakeOrder = append(wakeOrder, k.slot())
+	}
+	boatSaved, minecartSaved = boats, minecarts
+	minecartSlot = minecarts.slot()
 	for _, name := range registry.EntityTypes {
 		for _, k := range savedKinds {
 			if k.loadable(name) {
