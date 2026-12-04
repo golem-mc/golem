@@ -31,10 +31,10 @@ const (
 	stepHeight           = 0.6
 	chickenFlap          = 0.6
 
-	// climbSpeed is handleOnClimbable's 0.15 clamp; climbUp is the 0.2 a climb
-	// gives the next move against a wall or when jumping.
 	climbSpeed = float64(float32(0.15))
 	climbUp    = 0.2
+
+	collisionTolerance = float64(float32(1e-5))
 
 	// physicsEpsilon shaves collision boxes so a box exactly on a face reads as
 	// touching, not inside.
@@ -75,17 +75,11 @@ func (m *Mob) onClimbable(w World) bool {
 	if m.is(TypeSpider) {
 		return m.Climbing
 	}
-	state, ok := climbableAt(w, m.X, m.Y, m.Z)
+	state, ok := rules.ClimbableAt(w, m.X, m.Y, m.Z)
 	if ok {
 		m.climbedFrom = rules.BlockFallLocation(state)
 	}
 	return ok
-}
-
-func climbableAt(w World, x, y, z float64) (uint16, bool) {
-	cx, cy, cz := int32(math.Floor(x)), int32(math.Floor(y)), int32(math.Floor(z))
-	state := w.BlockAt(cx, cy, cz)
-	return state, rules.IsClimbable(state, func() uint16 { return w.BlockAt(cx, cy-1, cz) })
 }
 
 func clampClimb(vx, vy, vz, fall *float64) {

@@ -134,14 +134,14 @@ func (s *StandBody) travel(w World, box AABB, halfWidth, baseGravity float64, sl
 	} else {
 		onGround := s.OnGround
 		if s.FallDistance != 0 || math.Abs(s.VX) > climbSpeed || math.Abs(s.VZ) > climbSpeed || s.VY < -climbSpeed {
-			if _, climbing := climbableAt(w, s.X, s.Y, s.Z); climbing {
+			if _, climbing := rules.ClimbableAt(w, s.X, s.Y, s.Z); climbing {
 				clampClimb(&s.VX, &s.VY, &s.VZ, &s.FallDistance)
 			}
 		}
 		var blockedXZ bool
 		s.OnGround, landed, blockedXZ = s.move(w, box, halfWidth, gravity)
 		if blockedXZ {
-			if _, climbing := climbableAt(w, s.X, s.Y, s.Z); climbing {
+			if _, climbing := rules.ClimbableAt(w, s.X, s.Y, s.Z); climbing {
 				s.VY = climbUp
 			}
 		}
@@ -185,9 +185,16 @@ func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64) (onGroun
 			continue
 		}
 		var blocked bool
+		before := box
 		box, _, blocked = clipMove(w, ctx, box, axis, d)
 		cx, cz := box.centerXZ()
 		s.SetPos(cx, box.minY, cz)
+		switch axis {
+		case axisX:
+			blocked = math.Abs(box.minX-before.minX-d) >= collisionTolerance
+		case axisZ:
+			blocked = math.Abs(box.minZ-before.minZ-d) >= collisionTolerance
+		}
 		if !blocked {
 			if axis == axisY {
 				onGround = false

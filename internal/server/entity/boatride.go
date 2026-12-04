@@ -226,7 +226,7 @@ func (m *Mob) BlocksBoatSpot(w World) bool {
 	if Family(m.Type) == TypeSpider {
 		return true
 	}
-	_, climbing := climbableAt(w, m.X, m.Y, m.Z)
+	_, climbing := rules.ClimbableAt(w, m.X, m.Y, m.Z)
 	return !climbing
 }
 

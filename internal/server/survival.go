@@ -1884,14 +1884,9 @@ func (c *client) waterAt(pos player.Position) rules.Water {
 	return rules.Dry
 }
 
-// climbableAt reports whether the feet block at pos is climbable (the block
-// below for the trapdoor rule). Callers pass the step's start, as vanilla's
-// LivingEntity.onClimbable reads the body before the move.
 func (c *client) climbableAt(pos player.Position) bool {
-	w := c.theWorld()
-	x, z := int32(math.Floor(pos.X)), int32(math.Floor(pos.Z))
-	y := int32(math.Floor(pos.Y))
-	return rules.IsClimbable(w.BlockAt(x, y, z), func() uint16 { return w.BlockAt(x, y-1, z) })
+	_, ok := rules.ClimbableAt(c.theWorld(), pos.X, pos.Y, pos.Z)
+	return ok
 }
 
 // attackDamage is the current attack_damage attribute: the fist's base with

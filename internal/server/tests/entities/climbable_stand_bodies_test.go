@@ -25,6 +25,8 @@ func TestStandBodiesSlideDownLadders(t *testing.T) {
 	srv.RunLine("setblock 12 110 2 ladder[facing=north]")
 	srv.RunLine("fill 10 100 3 10 112 3 stone")
 	srv.RunLine("setblock 10 110 2 ladder[facing=north]")
+	srv.RunLine("fill 15 100 3 15 112 3 stone")
+	srv.RunLine("setblock 15 110 2 ladder[facing=north]")
 
 	read := func(target, path string) float64 {
 		t.Helper()
@@ -45,7 +47,12 @@ func TestStandBodiesSlideDownLadders(t *testing.T) {
 	srv.RunLine("summon mannequin 13.5 110.05 2.5 {Tags:[mannequin_edge],Motion:[0.0d,-0.3d,0.1d]}")
 	srv.RunLine("summon mannequin 12.5 110.15 2.5 {Tags:[mannequin_boundary],Motion:[0.0d,-0.3d,0.1d]}")
 	srv.RunLine("summon mannequin 10.5 111.05 2.5 {Tags:[mannequin_entry],Motion:[0.0d,-0.3d,0.1d]}")
-	servertest.RunTicks(t, srv, 6)
+	srv.RunLine("summon mannequin 15.5 110.5 2.5 {Tags:[mannequin_graze],Motion:[0.0d,-0.1d,0.012505d]}")
+	servertest.RunTicks(t, srv, 2)
+	if y := read("@e[tag=mannequin_graze,limit=1]", "Pos[1]"); math.Abs(y-110.250) > 0.001 {
+		t.Errorf("mannequin grazing the rung: Y after 2 ticks = %v, want 110.250", y)
+	}
+	servertest.RunTicks(t, srv, 4)
 	if y := read("@e[tag=mannequin_entry,limit=1]", "Pos[1]"); math.Abs(y-110.592) > 0.001 {
 		t.Errorf("mannequin entering the rung: Y after 6 ticks = %v, want 110.592", y)
 	}
