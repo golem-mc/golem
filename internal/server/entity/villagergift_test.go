@@ -2,7 +2,6 @@ package entity
 
 import "testing"
 
-// vanilla: GiveGiftToHero
 func TestAVillagerThrowsAGiftToAHeroAfterTheHeadTurns(t *testing.T) {
 	w := flatWorld(t)
 	m := NewMob(TypeVillager, 1, 0, 64, 0, 1)
@@ -12,7 +11,7 @@ func TestAVillagerThrowsAGiftToAHeroAfterTheHeadTurns(t *testing.T) {
 	threw := -1
 	for tick := 0; tick < 1400 && threw < 0; tick++ {
 		m.GameTime = int64(1000 + tick)
-		m.X, m.Z = 0, 0 // a stroll must not take it out of sight
+		m.X, m.Z = 0, 0
 		for _, e := range m.tick(w, players, nil) {
 			if e.Kind == MobThrewItem && threw < 0 {
 				threw = tick

@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// armorStandWorld grants a stone floor at y=63 over the cells about the
-// origin, so a stand dropped above it lands rather than sinking.
 func armorStandWorld(t *testing.T) testWorld {
 	t.Helper()
 	w := newTestWorld()
@@ -22,10 +20,6 @@ func armorStandWorld(t *testing.T) testWorld {
 	return w
 }
 
-// TestAStandFallsToTheFloorUnderGravity drops one two blocks above the
-// stone and steps it: it lands flush on the floor's top and stands there,
-// the horizontal velocity it landed with burned off and the vertical left
-// at the gravity tail a resting living body carries.
 func TestAStandFallsToTheFloorUnderGravity(t *testing.T) {
 	w := armorStandWorld(t)
 	s := NewArmorStand(1, 0.5, 65, 0.5)
@@ -66,7 +60,6 @@ func TestArmorStandSlowFallingGravity(t *testing.T) {
 		{"settled in water", 64, registry.BlockWater, 64, 0.002, -0.003, true},
 		{"settled in shallow lava", 64, registry.BlockLava, 64.55, 0.002, -0.003 - cappedGravity/4, true},
 		{"ceiling hit", 66, registry.BlockStone, 64, 0.25, -cappedGravity * ArmorStandDrag, false},
-		// At contact, the slime returns the incoming speed without gravity compensation.
 		{"slime bounce", 63, registry.BlockSlimeBlock, 64, -0.05, (0.05 - ArmorStandGravity) * ArmorStandDrag, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -103,11 +96,6 @@ func TestArmorStandEffectsResetFallDistance(t *testing.T) {
 	}
 }
 
-// TestFireBreaksAStandWithinAFewTicks stands one in a fire cell and steps
-// it: the cell re-lights it every tick, so its fire count stays at the full
-// eight seconds and the burn's four-point bite lands every tick — the stand
-// breaks within a handful of ticks. The rain puts a burning stand out and
-// the damage with it.
 func TestFireBreaksAStandWithinAFewTicks(t *testing.T) {
 	w := armorStandWorld(t)
 	w.set(0, 64, 0, defaultState(t, "minecraft:fire"))
@@ -130,7 +118,6 @@ func TestFireBreaksAStandWithinAFewTicks(t *testing.T) {
 		t.Errorf("the broken stand's fire count = %d, want the cell's full %d", s.FireTicks, fireTicksFire)
 	}
 
-	// Out of the flame, the rain puts the burn and its bite out whole.
 	w.set(0, 64, 0, defaultState(t, "minecraft:air"))
 	s2 := NewArmorStand(2, 0.5, 64, 0.5)
 	s2.FireTicks = 10
@@ -142,9 +129,6 @@ func TestFireBreaksAStandWithinAFewTicks(t *testing.T) {
 	}
 }
 
-// TestTheWaterDragsAStandWithItsOwnFraction stands one in still water with
-// a sideways drift and steps it once: the water's own four-fifths drag
-// shrinks the drift, not the air's 0.91.
 func TestTheWaterDragsAStandWithItsOwnFraction(t *testing.T) {
 	w := newTestWorld()
 	w.set(0, 64, 0, defaultState(t, "minecraft:water"))
@@ -156,10 +140,6 @@ func TestTheWaterDragsAStandWithItsOwnFraction(t *testing.T) {
 	}
 }
 
-// TestWaterCarriesAStandWithItsCurrent stands one in a water source
-// pouring east into a thinner flow and steps it: the current's push
-// carries it east, an entity fluid's current moving a body with no push
-// of its own.
 func TestWaterCarriesAStandWithItsCurrent(t *testing.T) {
 	w := newTestWorld()
 	for x := int32(-2); x <= 2; x++ {
@@ -167,8 +147,6 @@ func TestWaterCarriesAStandWithItsCurrent(t *testing.T) {
 			w.set(x, 62, z, defaultState(t, "minecraft:stone"))
 		}
 	}
-	// A source pouring east into its level-1 edge: the source's own flow
-	// points at the thinner cell, which is the current that pushes.
 	flowing, ok := registry.FindState("minecraft:water", map[string]string{"level": "1"})
 	if !ok {
 		t.Fatal("the registry carries no level-1 water")
@@ -188,16 +166,10 @@ func TestWaterCarriesAStandWithItsCurrent(t *testing.T) {
 	}
 }
 
-// hasHeightZero reports whether the box holds no height at all, the empty
-// box a marker stands as.
 func (b AABB) hasHeightZero() bool {
 	return b.maxY == b.minY
 }
 
-// TestPunchesShakeThenBreakTheStand pins the punch window: a creative hand
-// breaks at once, a survival first punch shakes and writes the window, the
-// second within it breaks, and a punch after the window only shakes again.
-// vanilla: ArmorStand.hurtServer's 5-tick window
 func TestPunchesShakeThenBreakTheStand(t *testing.T) {
 	s := NewArmorStand(1, 0, 0, 0)
 	if out := s.Punch(100, true); out != PunchBroke {
@@ -228,10 +200,6 @@ func TestPunchesShakeThenBreakTheStand(t *testing.T) {
 	}
 }
 
-// TestAnInvulnerableStandTurnsAsideEveryHurtButAKill checks the stand's
-// invulnerability gate: a survival punch is refused and writes no window, a
-// creative one reaches through, and only a bypassing type gets past the flag.
-// vanilla: ArmorStand.hurtServer, LivingEntity.isInvulnerableTo
 func TestAnInvulnerableStandTurnsAsideEveryHurtButAKill(t *testing.T) {
 	s := NewArmorStand(1, 0, 0, 0)
 	s.Invulnerable = true
@@ -255,10 +223,6 @@ func TestAnInvulnerableStandTurnsAsideEveryHurtButAKill(t *testing.T) {
 	}
 }
 
-// TestTheClickedSlotMapsTheStand reads the whole body through the slot
-// picker: each band returns the part it reaches only where that slot holds
-// an item, a stand bare of that part falling through to a hand, and the
-// side of the body is not read at all.
 func TestTheClickedSlotMapsTheStand(t *testing.T) {
 	held := protocol.ItemStack{ItemID: 1, Count: 1}
 	cases := []struct {
@@ -286,9 +250,6 @@ func TestTheClickedSlotMapsTheStand(t *testing.T) {
 				tc.name, tc.ox, tc.oy, tc.oz, got, tc.want)
 		}
 	}
-	// A small stand's bands halve with it, read over the scale: its head
-	// above 0.8, its chest up from 0.6, its legs up from 0.2, its feet
-	// above 0.05.
 	small := []struct {
 		oy    float64
 		slots []int
@@ -311,10 +272,6 @@ func TestTheClickedSlotMapsTheStand(t *testing.T) {
 	}
 }
 
-// TestTheDisabledSlotsMaskLocksAPlayerOutOfASlot checks the mask the way a
-// player's swap reads it: the +0 bit, on the EquipmentSlot ids the wire
-// index does not match, refuses the interaction, the +16 bit refuses a
-// take out and the +8 bit a put in. 1<<21 is the off hand's put bit.
 func TestTheDisabledSlotsMaskLocksAPlayerOutOfASlot(t *testing.T) {
 	for slot, bit := range map[int]uint{
 		StandFeet: 1, StandLegs: 2, StandChest: 3, StandHead: 4,
@@ -340,9 +297,6 @@ func TestTheDisabledSlotsMaskLocksAPlayerOutOfASlot(t *testing.T) {
 	}
 }
 
-// TestASwapSplitsAStackAndCopiesForACreativeHand checks the two ways a
-// stack of more than one is placed: a survival hand puts down a single item
-// and keeps the rest, a creative hand copies one and keeps its whole stack.
 func TestASwapSplitsAStackAndCopiesForACreativeHand(t *testing.T) {
 	s := NewArmorStand(1, 0, 0, 0)
 	held := protocol.ItemStack{ItemID: 1, Count: 3}

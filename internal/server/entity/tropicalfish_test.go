@@ -20,7 +20,7 @@ func TestTropicalFishVariantSaveAndLoad(t *testing.T) {
 		value nbt.Tag
 		want  int32
 	}{
-		{nbt.Double(117506305.75), 117506305}, // Codec.INT truncates.
+		{nbt.Double(117506305.75), 117506305},
 		{nbt.Int(-1), 0},
 		{nbt.Int(117506305), 117506305},
 		{nbt.Int(0x100f0501), 0x000f0501},

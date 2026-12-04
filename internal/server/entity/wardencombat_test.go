@@ -169,7 +169,6 @@ func TestWardenSonicDamageAndPersistence(t *testing.T) {
 	target := NewMob(TypeZombie, 2, 2.5, 64, 0.5, 1)
 	item, _ := registry.ItemID("minecraft:netherite_chestplate")
 	target.Worn[2] = protocol.ItemStack{ItemID: item, Count: 1}
-	// Sonic bypasses both the zombie's base armour and worn armour.
 	before := target.Health
 	if !target.HurtByMobAs(10, registry.DamageTypeSonicBoom, m).Accepted || before-target.Health != 10 {
 		t.Fatalf("sonic damage = %v", before-target.Health)
@@ -179,7 +178,6 @@ func TestWardenSonicDamageAndPersistence(t *testing.T) {
 	}
 	target.InvulnTicks = 0
 	target.AddEffect(effect.New(registry.MustMobEffect("minecraft:resistance"), 100, 0, false, true, true))
-	// Resistance is deliberately not bypassed by sonic_boom.
 	before = target.Health
 	target.HurtByMobAs(10, registry.DamageTypeSonicBoom, m)
 	if math.Abs(before-target.Health-8) > 1e-9 {

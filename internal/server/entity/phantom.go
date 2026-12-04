@@ -9,12 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The phantom: a flier that circles an anchor above its target, then swoops
-// to bite. Its goals and move control run here instead of the walk physics
-// and goal selector, as the squid's do.
-// vanilla: Phantom
-
-// The phantom's numbers, vanilla Phantom's.
 const (
 	phantomStartSpeed  = 0.1
 	phantomMaxSpeed    = 1.8
@@ -38,11 +32,7 @@ const (
 	phantomSwoop
 )
 
-// phantomState is the phantom's mind: the move target, its anchor and its
-// goals' state. Goal delays count goal ticks (every other mob tick), the
-// halving adjustedTickDelay applies to goals that are not every-tick.
 type phantomState struct {
-	// size is ID_SIZE, 0..64: the box scales by 1 + 0.15*size.
 	size    int
 	started bool
 	phase   phantomPhase
@@ -53,34 +43,23 @@ type phantomState struct {
 	hasAnchor bool
 	anchor    Waypoint
 
-	// Which goals run, and the counters they keep.
 	scanning, strategy, sweeping, circling bool
 	nextScan                               int
 	nextSweep                              int
-	// catSearch is the Age after which the sweep looks for cats again;
-	// scaredOfCat is what the last look found.
-	catSearch                          int
-	scaredOfCat                        bool
-	angle, distance, height, clockwise float64
+	catSearch                              int
+	scaredOfCat                            bool
+	angle, distance, height, clockwise     float64
 }
 
-// goalDelay is Goal.adjustedTickDelay for a goal ticked every other tick.
 func goalDelay(ticks int) int { return (ticks + 1) / 2 }
 
-// AnchorPos is the block the phantom circles, and whether it has one.
-// vanilla: Phantom.anchorPoint
 func (m *Mob) AnchorPos() (x, y, z int32, ok bool) {
 	a := m.phantom.anchor
 	return a.X, a.Y, a.Z, m.phantom.hasAnchor
 }
 
-// PhantomSize is the phantom's ID_SIZE.
-// vanilla: Phantom.getPhantomSize
 func (m *Mob) PhantomSize() int { return m.phantom.size }
 
-// SetPhantomSize sets the size, clamped to 0..64; a change moves the
-// attack_damage base with it.
-// vanilla: Phantom.setPhantomSize, Phantom.onSyncedDataUpdated
 func (m *Mob) SetPhantomSize(n int) {
 	n = min(max(n, 0), 64)
 	if n == m.phantom.size {
@@ -90,38 +69,27 @@ func (m *Mob) SetPhantomSize(n int) {
 	m.SyncPhantomSize()
 }
 
-// SyncPhantomSize writes 6 + size as the attack_damage base.
-// vanilla: Phantom.updatePhantomSizeInfo
 func (m *Mob) SyncPhantomSize() {
-	// A resize creates a persistent attribute instance even before a command
-	// reads the map, so returning to size zero survives a save and reload.
 	if m.attrs == nil {
 		m.SetAttributes(m.BuildAttributes(nbt.List{}))
 	}
 	m.attrs.SetBase(registry.AttributeAttackDamage, 6+float64(m.phantom.size))
 }
 
-// phantomScale is the box factor of the size.
-// vanilla: Phantom.getDefaultDimensions
 func (m *Mob) phantomScale() float64 {
 	return float64(1.0 + float32(0.15)*float32(m.phantom.size))
 }
 
-// SetAnchorPos sets the block the phantom circles.
 func (m *Mob) SetAnchorPos(x, y, z int32) {
 	m.phantom.hasAnchor = true
 	m.phantom.anchor = Waypoint{X: x, Y: y, Z: z}
 }
 
-// finalizePhantom anchors a freshly spawned phantom five blocks above where
-// it stands.
-// vanilla: Phantom.finalizeSpawn
 func (m *Mob) finalizePhantom() {
 	c := m.cell()
 	m.SetAnchorPos(c.X, c.Y+phantomAnchorLift, c.Z)
 }
 
-// phantomTarget is the player the phantom hunts, if still known.
 func (m *Mob) phantomTarget(t *tickView) *Player {
 	if m.TargetID == 0 {
 		return nil
@@ -134,15 +102,10 @@ func (m *Mob) phantomTarget(t *tickView) *Player {
 	return nil
 }
 
-// phantomCanAttack is TargetingConditions.DEFAULT against a player: one a
-// monster may hunt, in sight.
 func (m *Mob) phantomCanAttack(t *tickView, p *Player) bool {
 	return p.Huntable && !m.alliedTo(p) && m.seesTarget(t.w, p)
 }
 
-// phantomMoveStep is the phantom's whole tick: goals on selector ticks, then
-// the move control, then flight travel.
-// vanilla: Mob.serverAiStep, Phantom.PhantomMoveControl, LivingEntity.travelFlying
 func (m *Mob) phantomMoveStep(t *tickView) []MobEvent {
 	ph := &m.phantom
 	if !ph.started {
@@ -161,13 +124,9 @@ func (m *Mob) phantomMoveStep(t *tickView) []MobEvent {
 	return events
 }
 
-// phantomGoals is one full tick of the target and goal selectors: stop goals
-// that cannot continue, start those that can, tick every running one.
-// vanilla: GoalSelector.tick
 func (m *Mob) phantomGoals(t *tickView, events []MobEvent) []MobEvent {
 	ph := &m.phantom
 
-	// PhantomAttackPlayerTargetGoal.
 	if ph.scanning {
 		p := m.phantomTarget(t)
 		if p == nil || !m.phantomCanAttack(t, p) {
@@ -189,7 +148,6 @@ func (m *Mob) phantomGoals(t *tickView, events []MobEvent) []MobEvent {
 	target := m.phantomTarget(t)
 	attackable := target != nil && m.phantomCanAttack(t, target)
 
-	// Stops.
 	if ph.strategy && !attackable {
 		ph.strategy = false
 		m.phantomStrategyStop(t.w)
@@ -204,7 +162,6 @@ func (m *Mob) phantomGoals(t *tickView, events []MobEvent) []MobEvent {
 		ph.circling = false
 	}
 
-	// Starts, by priority: strategy 1, sweep 2, circle 3.
 	if !ph.strategy && attackable {
 		ph.strategy = true
 		ph.nextSweep = goalDelay(phantomFirstSweep)
@@ -226,7 +183,6 @@ func (m *Mob) phantomGoals(t *tickView, events []MobEvent) []MobEvent {
 		m.phantomSelectNext()
 	}
 
-	// Ticks.
 	if ph.strategy && ph.phase == phantomCircle {
 		ph.nextSweep--
 		if ph.nextSweep <= 0 {
@@ -248,9 +204,6 @@ func (m *Mob) phantomGoals(t *tickView, events []MobEvent) []MobEvent {
 	return events
 }
 
-// phantomScan is the target search: huntable players in a box 16 out and 64
-// up and down within the visibility-adjusted 64-block range, highest first,
-// the first enemy in sight.
 func (m *Mob) phantomScan(t *tickView) *Player {
 	var found []*Player
 	for i := range t.players {
@@ -282,9 +235,6 @@ func (m *Mob) phantomScan(t *tickView) *Player {
 	return nil
 }
 
-// phantomSweepContinues is PhantomSweepAttackGoal.canContinueToUse: a live
-// non-creative, non-spectator target, mid-swoop, and no live cat within 16
-// blocks (looked for once every 20 ticks, each cat found hissing).
 func (m *Mob) phantomSweepContinues(t *tickView, target *Player) bool {
 	ph := &m.phantom
 	if target == nil || !target.Huntable || ph.phase != phantomSwoop {
@@ -296,7 +246,6 @@ func (m *Mob) phantomSweepContinues(t *tickView, target *Player) bool {
 		for _, o := range t.others {
 			if o.Type == TypeCat && o.Alive() && m.boxNear(o, 16) {
 				ph.scaredOfCat = true
-				// vanilla: Cat.hiss
 				t.events = append(t.events, MobEvent{Mob: o, Kind: MobSounded, SoundID: o.variantSounds().Hiss, Volume: o.SoundVolume(), Pitch: o.VoicePitch()})
 			}
 		}
@@ -304,17 +253,12 @@ func (m *Mob) phantomSweepContinues(t *tickView, target *Player) bool {
 	return !ph.scaredOfCat
 }
 
-// boxNear is whether o's box meets this body's box inflated by r on every
-// axis.
 func (m *Mob) boxNear(o *Mob, r float64) bool {
 	return boxesOverlap(
 		m.X, m.Y-r, m.Z, m.width()+2*r, m.height()+2*r,
 		o.X, o.Y, o.Z, o.width(), o.height())
 }
 
-// phantomStrategyStop moves the anchor to ten to twenty-nine blocks over the
-// first free cell above the column's MOTION_BLOCKING height.
-// vanilla: PhantomAttackStrategyGoal.stop
 func (m *Mob) phantomStrategyStop(w World) {
 	ph := &m.phantom
 	if !ph.hasAnchor {
@@ -323,9 +267,6 @@ func (m *Mob) phantomStrategyStop(w World) {
 	ph.anchor.Y = w.MotionBlockingHeight(ph.anchor.X, ph.anchor.Z) + 1 + int32(10+m.Rand.Intn(20))
 }
 
-// phantomAnchorAboveTarget puts the anchor 20 to 39 blocks over the target,
-// never under the sea.
-// vanilla: PhantomAttackStrategyGoal.setAnchorAboveTarget
 func (m *Mob) phantomAnchorAboveTarget(w World, p *Player) {
 	ph := &m.phantom
 	if !ph.hasAnchor {
@@ -341,8 +282,6 @@ func (m *Mob) phantomAnchorAboveTarget(w World, p *Player) {
 	}
 }
 
-// phantomSweepTick steers at the target's middle and bites it on contact.
-// vanilla: PhantomSweepAttackGoal.tick
 func (m *Mob) phantomSweepTick(t *tickView, events []MobEvent) []MobEvent {
 	ph := &m.phantom
 	p := m.phantomTarget(t)
@@ -368,9 +307,6 @@ func (m *Mob) phantomSweepTick(t *tickView, events []MobEvent) []MobEvent {
 	return events
 }
 
-// phantomSelectNext picks the next point of the circle, 15 degrees further
-// round.
-// vanilla: PhantomCircleAroundAnchorGoal.selectNext
 func (m *Mob) phantomSelectNext() {
 	ph := &m.phantom
 	if !ph.hasAnchor {
@@ -383,7 +319,6 @@ func (m *Mob) phantomSelectNext() {
 	ph.moveZ = float64(ph.anchor.Z) + ph.distance*math.Sin(ph.angle)
 }
 
-// phantomCircleTick is PhantomCircleAroundAnchorGoal.tick.
 func (m *Mob) phantomCircleTick(w World) {
 	ph := &m.phantom
 	if m.Rand.Intn(goalDelay(350)) == 0 {
@@ -414,13 +349,10 @@ func (m *Mob) phantomCircleTick(w World) {
 	}
 }
 
-// phantomAir is Level.isEmptyBlock: the cell holds air.
 func phantomAir(w World, x, y, z int32) bool {
 	return world.IsAirState(w.BlockAt(x, y, z))
 }
 
-// phantomControl is PhantomMoveControl.tick: turn up to four degrees a tick
-// toward the move target and ease velocity toward the speed.
 func (m *Mob) phantomControl() {
 	ph := &m.phantom
 	if m.horizontalCollision {
@@ -459,9 +391,6 @@ func (m *Mob) phantomControl() {
 	m.VZ += (tzd - m.VZ) * 0.2
 }
 
-// phantomTravel moves the body on its velocity and takes the air's, the
-// water's or the lava's drag off it; there is no gravity.
-// vanilla: LivingEntity.travelFlying
 func (m *Mob) phantomTravel(t *tickView) {
 	m.move(t.w, &t.contacts, m.VX, m.VY, m.VZ)
 	drag := phantomAirDrag
@@ -473,7 +402,6 @@ func (m *Mob) phantomTravel(t *tickView) {
 	m.VX, m.VY, m.VZ = m.VX*drag, m.VY*drag, m.VZ*drag
 }
 
-// wrapDegrees is Mth.wrapDegrees: an angle into [-180, 180).
 func wrapDegrees(d float64) float64 {
 	d = math.Mod(d, 360)
 	if d >= 180 {
@@ -485,7 +413,6 @@ func wrapDegrees(d float64) float64 {
 	return d
 }
 
-// approachFloat is Mth.approach: value moved toward target by at most inc.
 func approachFloat(value, target, inc float64) float64 {
 	if value < target {
 		return math.Min(value+inc, target)

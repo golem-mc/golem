@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkMobsTickFarm measures the farming sensors, work selection and
-// navigation. Like Village, it measures simulation without server effects.
 func BenchmarkMobsTickFarm(b *testing.B) {
 	w := carryWorld{testWorld: newTestWorld()}
 	floor(w.testWorld, -5, -5, 35, 20, 63, defaultState(b, "minecraft:stone"))

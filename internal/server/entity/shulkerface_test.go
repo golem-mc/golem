@@ -8,21 +8,14 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// oldFaceFull is the geometry faceFull used before the generated table.
 func oldFaceFull(state uint16, face uint8) bool {
 	return boxesFaceFull(blockBoxes(state), face)
 }
 
-// TestFaceFullMatchesGeometry compares the generated table with the box
-// geometry. The table is vanilla's Block.isFaceFull; the geometry differs on
-// a lily pad (a 14x14 shape) and scaffolding (whose collision shape depends on
-// the colliding body), where the table is right.
 func TestFaceFullMatchesGeometry(t *testing.T) {
 	for state := range registry.StateCount {
 		name := registry.BlockOf(uint16(state)).Name()
 		if name == "minecraft:lily_pad" || name == "minecraft:scaffolding" {
-			// The table is the empty-context answer: the empty context counts as
-			// above scaffolding, so only its top is full; a lily pad has none.
 			for face := range uint8(6) {
 				want := name == "minecraft:scaffolding" && face == faceUp
 				if got := faceFull(uint16(state), face); got != want {
@@ -39,10 +32,6 @@ func TestFaceFullMatchesGeometry(t *testing.T) {
 	}
 }
 
-// TestShulkerSupportUsesTheShulkersFeetForScaffolding: an unstable bottom
-// scaffolding holds a shulker whose feet are level with it, by its full
-// underside, and does not otherwise; a lily pad never does.
-// vanilla: Shulker.canStayAt, ScaffoldingBlock.getCollisionShape
 func TestShulkerSupportUsesTheShulkersFeetForScaffolding(t *testing.T) {
 	scaffold, ok := registry.FindState("minecraft:scaffolding", map[string]string{
 		"bottom": "true", "distance": "1", "waterlogged": "false"})
@@ -64,9 +53,6 @@ func TestShulkerSupportUsesTheShulkersFeetForScaffolding(t *testing.T) {
 	}
 }
 
-// boxesFaceFull reports whether the boxes cover the whole face toward the
-// direction id (down, up, north, south, west, east).
-// vanilla: Block.isFaceFull
 func boxesFaceFull(shape []world.CollisionBox, face uint8) bool {
 	axis, high := [6]int{1, 1, 2, 2, 0, 0}[face], face%2 == 1
 	u, v := (axis+1)%3, (axis+2)%3
@@ -85,7 +71,6 @@ func boxesFaceFull(shape []world.CollisionBox, face uint8) bool {
 	if len(boxes) == 0 {
 		return false
 	}
-	// Every cell the box edges cut the face into must lie inside a box.
 	for i := range cuts {
 		sort.Float64s(cuts[i])
 	}

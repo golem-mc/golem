@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// traderTestWorld is a spawn test world with one bell, or none.
 type traderTestWorld struct {
 	spawnTestWorld
 	bell *Waypoint
@@ -20,15 +19,12 @@ func (w traderTestWorld) MeetingPoint(x, y, z int32, r int) (Waypoint, bool) {
 	return *w.bell, true
 }
 
-// tickTrader is one tick of the spawner.
 func tickTrader(s *WanderingTraderSpawner, w TraderWorld, rng *rand.Rand, players []SpawnPlayer, st *world.TraderSpawnState, spawn func(TraderSpawn)) {
 	if s.Due() {
 		s.Check(w, rng, players, st, spawn)
 	}
 }
 
-// traderSpawns runs the spawner over rolls days of a ready countdown and
-// returns what it spawned and the state after the last.
 func traderSpawns(t *testing.T, w TraderWorld, players []SpawnPlayer, rolls int) ([]TraderSpawn, world.TraderSpawnState) {
 	t.Helper()
 	s := NewWanderingTraderSpawner()
@@ -54,14 +50,9 @@ func traderGround(t *testing.T) traderTestWorld {
 	return w
 }
 
-// TestTheWanderingTraderSpawnerCountsDownAndRaisesItsChance: the saved delay
-// drops 1200 a check, and a day that spawns nothing raises the chance by 25
-// up to 75.
-// vanilla: WanderingTraderSpawner.tick
 func TestTheWanderingTraderSpawnerCountsDownAndRaisesItsChance(t *testing.T) {
 	s := NewWanderingTraderSpawner()
 	rng := rand.New(rand.NewSource(1))
-	// Every roll finds nowhere to stand: the ground is all air.
 	w := traderTestWorld{spawnTestWorld: newSpawnTestWorld()}
 	players := []SpawnPlayer{{X: 0.5, Y: 64, Z: 0.5}}
 	st := world.TraderSpawnState{SpawnDelay: 24000, SpawnChance: 25}
@@ -85,10 +76,6 @@ func TestTheWanderingTraderSpawnerCountsDownAndRaisesItsChance(t *testing.T) {
 	}
 }
 
-// TestTheWanderingTraderSpawnerStandsATraderNearThePlayer: with no bell the
-// trader stands on the ground within 48 blocks of the player and wanders to
-// the player's block; a spawn resets the chance to 25.
-// vanilla: WanderingTraderSpawner.spawn
 func TestTheWanderingTraderSpawnerStandsATraderNearThePlayer(t *testing.T) {
 	w := traderGround(t)
 	players := []SpawnPlayer{{X: 0.5, Y: 64, Z: 0.5}}
@@ -129,12 +116,8 @@ func TestTheWanderingTraderSpawnerStandsATraderNearThePlayer(t *testing.T) {
 	}
 }
 
-// TestTheWanderingTraderSpawnerNeedsALivePlayerAndRoom: no live player
-// resets the chance without a spawn, and a 2x3x2 space with a block in it
-// refuses the spot.
 func TestTheWanderingTraderSpawnerNeedsALivePlayerAndRoom(t *testing.T) {
 	w := traderGround(t)
-	// A chance of 100 always passes its roll.
 	st := world.TraderSpawnState{SpawnDelay: 1, SpawnChance: 100}
 	s := NewWanderingTraderSpawner()
 	rng := rand.New(rand.NewSource(1))

@@ -35,7 +35,6 @@ func TestArmorStandDispenserEquip(t *testing.T) {
 		t.Error("a dead stand took boots")
 	}
 
-	// The off hand is disabled until the stand shows arms.
 	if stand().DispenserEquip(stack("minecraft:shield")) {
 		t.Error("an armless stand took a shield")
 	}
@@ -49,7 +48,6 @@ func TestArmorStandDispenserEquip(t *testing.T) {
 	}
 }
 
-// vanilla: Equippable.equipOnTarget, LivingEntity.isEquippableInSlot
 func TestEquipOnInteractSlotRules(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

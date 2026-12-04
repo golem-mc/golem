@@ -57,7 +57,6 @@ func TestMobOxygenBonusAirRoll(t *testing.T) {
 					t.Fatalf("Respiration III oxygen bonus = %v, want 3", got)
 				}
 			}
-			// Exact binary fractions put the roll below, at and above 1/4.
 			source := &airRollSource{value: tc.roll}
 			m.Rand = rand.New(source)
 			m.waterFluid.eyesIn = true
@@ -70,15 +69,10 @@ func TestMobOxygenBonusAirRoll(t *testing.T) {
 	}
 }
 
-// TestAMobUnderWaterSpendsItsBreathAndDrowns runs the countdown: a cow's air
-// falls a tick at a time with its eyes under water, nothing bites while a
-// tick of breath is left, and the breath twenty ticks below nothing resets
-// and drowns it for two half-hearts.
 func TestAMobUnderWaterSpendsItsBreathAndDrowns(t *testing.T) {
 	w, _ := pool(t)
 	cow := aimless(NewMob(TypeCow, 1, 0.5, 66, 0.5, 1))
-	// NoAI holds the body at the depth the pool's own water keeps it in, so
-	// the eyes are under the surface every tick the countdown runs.
+	// Freeze the body with NoAI so its eyes stay submerged throughout the countdown.
 	cow.NoAI = true
 	if cow.AirSupply != rules.MaxAirSupply {
 		t.Fatalf("a fresh cow's breath = %d, want %d", cow.AirSupply, rules.MaxAirSupply)
@@ -89,7 +83,6 @@ func TestAMobUnderWaterSpendsItsBreathAndDrowns(t *testing.T) {
 		t.Fatalf("after one tick under water the breath = %d, want %d", cow.AirSupply, rules.MaxAirSupply-1)
 	}
 
-	// Down to a tick short of the floor: no bite yet.
 	for range rules.MaxAirSupply - rules.AirDrownFloor - 2 {
 		cow.Tick(w, nil)
 	}
@@ -112,8 +105,6 @@ func TestAMobUnderWaterSpendsItsBreathAndDrowns(t *testing.T) {
 	}
 }
 
-// TestAMobOutOfWaterBreathesBackUp checks the recovery: away from the water
-// the air comes back four a tick and never past the full breath.
 func TestAMobOutOfWaterBreathesBackUp(t *testing.T) {
 	stone := defaultState(t, "minecraft:stone")
 	w := newTestWorld()
@@ -134,11 +125,6 @@ func TestAMobOutOfWaterBreathesBackUp(t *testing.T) {
 	}
 }
 
-// TestAMobWithWaterBreathingEffectsBreathesUnderWater checks the effect door
-// on the breath: water_breathing and conduit_power spare the drain and let
-// the air refill, while breath_of_the_nautilus alone spares the drain but
-// freezes the air there (vanilla: MobEffectUtil.hasWaterBreathing and
-// shouldEffectsRefillAirsupply).
 func TestAMobWithWaterBreathingEffectsBreathesUnderWater(t *testing.T) {
 	breath := func(name string) effect.Instance {
 		return effect.New(registry.MustMobEffect(name), 6000, 0, false, true, true)
@@ -164,8 +150,6 @@ func TestAMobWithWaterBreathingEffectsBreathesUnderWater(t *testing.T) {
 			cow.AddEffect(in)
 		}
 
-		// A part-spent breath under water refills four a tick, except the
-		// nautilus alone, which freezes it.
 		cow.AirSupply = 100
 		cow.Tick(w, nil)
 		want := 100

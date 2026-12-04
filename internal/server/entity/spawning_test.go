@@ -7,15 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The spawn's obstruction test, driven against the stub world: the dice are
-// out of it, only the bodies handed in decide. Below them the chunk's
-// original herd, rolled against the same stub over a pasture, its dice the
-// seed scans below hunt.
-
-// TestSpawnRefusesABodyInTheWay checks the entity half of the spawn's
-// obstruction test: a mob's box that overlaps an existing blocksBuilding
-// body is refused, and the same cell stands one up with no body in it.
-// vanilla: NaturalSpawner.isValidPositionForMob, Mob.checkSpawnObstruction
 func TestSpawnRefusesABodyInTheWay(t *testing.T) {
 	w := newSpawnTestWorld()
 	x, z := atChunk(0, 0)
@@ -33,8 +24,7 @@ func TestSpawnRefusesABodyInTheWay(t *testing.T) {
 	}
 }
 
-// overlapsBody is the test's own box test, independent of the production
-// one, so a check defeated in the code under test cannot hide an overlap.
+// Check overlap independently so an error in the production helper fails here.
 func overlapsBody(list []SpawnBody, r SpawnRequest) bool {
 	wid, hgt := KindDims(r.Type)
 	minX, maxX := r.X-wid/2, r.X+wid/2
@@ -51,8 +41,7 @@ func overlapsBody(list []SpawnBody, r SpawnRequest) bool {
 	return false
 }
 
-// spawnRequestBox is the test's own box of a spawned body, built from
-// KindDims so it stays independent of the production spawnBox.
+// Build the expected box independently of spawnBox.
 func spawnRequestBox(r SpawnRequest) SpawnBody {
 	wid, hgt := KindDims(r.Type)
 	return SpawnBody{
@@ -61,11 +50,6 @@ func spawnRequestBox(r SpawnRequest) SpawnBody {
 	}
 }
 
-// TestOriginalMobsGrowAHerdOfOneKind rolls a chunk's original animals over a
-// pasture stub: the biome's list picks the kind, the entry's size span the
-// count, and every member carries the one group whose dice the finalize
-// threads the herd's babies through — no cap, no player, only the ground.
-// vanilla: NaturalSpawner.spawnMobsForChunkGeneration
 func TestOriginalMobsGrowAHerdOfOneKind(t *testing.T) {
 	w := newSpawnTestWorld()
 	w.sky = 15
@@ -98,16 +82,11 @@ func TestOriginalMobsGrowAHerdOfOneKind(t *testing.T) {
 	}
 }
 
-// pastureStub is a spawnTestWorld whose columns say their own tops: some of
-// its pasture grew short grass on its grass blocks, and the heightmap answer
-// a column gives is its own top, the stub's one-surface answer aside.
 type pastureStub struct {
 	spawnTestWorld
 	grown map[[2]int32]bool
 }
 
-// SurfaceHeight is the top of the column: one over the grass block where
-// the short grass grew, the grass block's own y where it did not.
 func (w pastureStub) SurfaceHeight(x, z int32) int32 {
 	if w.grown[[2]int32{x, z}] {
 		return w.surface + 1
@@ -115,10 +94,6 @@ func (w pastureStub) SurfaceHeight(x, z int32) int32 {
 	return w.surface
 }
 
-// TestValidPositionRefusesADarkWalkTarget holds the walk-target check: in the
-// dark an animal's cell scores below 0 off grass and passes over it, and a
-// kind that is no PathfinderMob skips the check.
-// vanilla: PathfinderMob.checkSpawnRules, Animal.getWalkTargetValue
 func TestValidPositionRefusesADarkWalkTarget(t *testing.T) {
 	at := func(block string, kind MobType) bool {
 		w := newSpawnTestWorld()
@@ -149,8 +124,6 @@ func TestValidPositionRefusesADarkWalkTarget(t *testing.T) {
 	}
 }
 
-// seedOpeningAParrotHerd scans the level seeds in order for one whose spawn
-// dice at chunk 0,0 open the gate and pick the jungle's parrots.
 func seedOpeningAParrotHerd() int64 {
 	for seed := int64(1); ; seed++ {
 		f, _ := originalMobDice(seed, ChunkPos{}, false)
@@ -163,15 +136,11 @@ func seedOpeningAParrotHerd() int64 {
 	}
 }
 
-// spawnOriginalMobsAt runs SpawnOriginalMobs at chunk 0,0 on the dice
-// OriginalMobs builds for a level seed.
 func spawnOriginalMobsAt(w SpawnWorld, seed int64, sink func(SpawnRequest)) {
 	spawn, region := originalMobDice(seed, ChunkPos{}, false)
 	SpawnOriginalMobs(w, spawn, region, ChunkPos{}, sink)
 }
 
-// seedOpeningAHerd scans the level seeds in order for one whose spawn dice
-// at chunk 0,0 open the gate and pick a simulated plains kind of a fixed four.
 func seedOpeningAHerd() int64 {
 	for seed := int64(1); ; seed++ {
 		f, _ := originalMobDice(seed, ChunkPos{}, false)
@@ -185,9 +154,6 @@ func seedOpeningAHerd() int64 {
 	}
 }
 
-// seedOpeningTheGate scans the level seeds in order for one whose first
-// spawn float at chunk 0,0 alone rolls under the creature probability:
-// whatever the list then answers, the gate stood open.
 func seedOpeningTheGate() int64 {
 	for seed := int64(1); ; seed++ {
 		if f, _ := originalMobDice(seed, ChunkPos{}, false); f.NextFloat() < creatureSpawnProbability {
@@ -196,9 +162,6 @@ func seedOpeningTheGate() int64 {
 	}
 }
 
-// TestBiomeSpawnListsCoverTheVanillaBiomes pins that biomes beyond the ones
-// this server grows still carry their data files' lists.
-// vanilla: data/minecraft/worldgen/biome/*.json, "spawners"
 func TestBiomeSpawnListsCoverTheVanillaBiomes(t *testing.T) {
 	has := func(list []spawnData, mob MobType) bool {
 		for _, e := range list {
@@ -233,7 +196,6 @@ func TestBiomeSpawnListsCoverTheVanillaBiomes(t *testing.T) {
 	}
 }
 
-// recordingDice is Dice that logs every draw it hands out.
 type recordingDice struct {
 	Dice
 	draws []float64
@@ -251,8 +213,6 @@ func (d *recordingDice) NextIntN(n int32) int32 {
 	return v
 }
 
-// scriptedDice answers each roll from its queue, then 0.99 for a float and 0
-// for an int once the queue runs dry.
 type scriptedDice struct {
 	floats []float32
 	ints   []int32
@@ -280,7 +240,6 @@ func (d *scriptedDice) NextDouble() float64 { return float64(d.NextFloat()) }
 
 func (d *scriptedDice) NextBoolean() bool { return d.NextIntN(2) == 0 }
 
-// striderRuleWorld changes only the rule a generated strider's jockey reads.
 type striderRuleWorld struct {
 	spawnTestWorld
 	disabledRule world.GameRuleIndex

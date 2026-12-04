@@ -9,18 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The mob's fluid machinery as ordinary unit tests, the way the item
-// simulation's water is run: each case steps a mob against a world that is
-// nothing but the blocks it sets, and asserts on the numbers the vanilla
-// parts run on — the depth the float goal draws its kicks at, the hops the
-// jump block turns them into, the push a current gives. The black-box
-// tests in internal/server/*_test.go remain the proof of a mob the server actually
-// spawns and shows around.
-
-// pool builds the standing water a bobbing test swims in: a five-by-five
-// room of water six blocks deep on a stone floor, walled in so nobody
-// wanders out of it, and the height of the water's surface, the top
-// source cell's own eight ninths over its floor.
 func pool(t *testing.T) (w testWorld, surface float64) {
 	t.Helper()
 	stone := defaultState(t, "minecraft:stone")
@@ -45,10 +33,6 @@ func pool(t *testing.T) (w testWorld, surface float64) {
 	return w, 69 + fluidOwnHeight(fluidCellOf(water))
 }
 
-// fallingColumn builds a falling column of the given fluid at x=z=0 from
-// y=60 to 63, with a stone wall beside it on +x when wall is set.
-// vanilla: FlowingFluid.getFlow adds the downward share only beside a
-// solid face.
 func fallingColumn(t *testing.T, fluid string, wall bool) testWorld {
 	t.Helper()
 	falling, ok := registry.FindState(fluid, map[string]string{"level": "8"})
@@ -67,10 +51,6 @@ func fallingColumn(t *testing.T, fluid string, wall bool) testWorld {
 	return w
 }
 
-// TestAFallingWaterColumnCarriesAMobDown checks the push the fluid
-// interaction gives a body in a waterfall: against a wall the current
-// points down the fall and carries the body with it; in open air the
-// column has no current, and the body sinks only as still water lets it.
 func TestAFallingWaterColumnCarriesAMobDown(t *testing.T) {
 	walled := aimless(NewMob(TypeSheep, 1, 0.5, 63, 0.5, 1))
 	walled.Tick(fallingColumn(t, "minecraft:water", true), nil)
@@ -109,7 +89,7 @@ func TestMobWaterSlowDown(t *testing.T) {
 			}
 			m.VX, m.VY, m.VZ = 1, 0, -0.5
 			m.travelInWater(w, nil, mobGravity, true, m.Y)
-			want := float64(float32(tc.want)) // the drag is a float
+			want := float64(float32(tc.want))
 			if !closeEnough(m.VX, want) || !closeEnough(m.VZ, -0.5*want) {
 				t.Errorf("horizontal velocity = (%v, %v), want (%v, %v)", m.VX, m.VZ, want, -0.5*want)
 			}
@@ -123,11 +103,6 @@ func TestMobWaterSlowDown(t *testing.T) {
 	}
 }
 
-// TestWaterMovementEfficiencyAndDolphinsGraceSpeedAMobInWater: a zombie
-// walking the floor of a pool takes the water's 0.02 push and 0.8 drag at
-// water_movement_efficiency 0, its own pace and the 0.546 drag at 1, and
-// Dolphin's Grace's 0.96 drag over the water's own.
-// vanilla: LivingEntity.travelInWater
 func TestWaterMovementEfficiencyAndDolphinsGraceSpeedAMobInWater(t *testing.T) {
 	t.Parallel()
 	stone := defaultState(t, "minecraft:stone")
@@ -167,7 +142,6 @@ func TestWaterMovementEfficiencyAndDolphinsGraceSpeedAMobInWater(t *testing.T) {
 		{"efficiency 1", 1, false, 0.23 * 0.98 * 0.23 * 0.54600006},
 		{"dolphins grace", 0, true, 0.23 * 0.98 * 0.02 * 0.96},
 	} {
-		// float32 arithmetic, as vanilla's
 		if got := run(tc.efficiency, tc.grace); math.Abs(got-tc.want) > 1e-7 {
 			t.Errorf("%s: horizontal speed after a tick = %v, want %v", tc.name, got, tc.want)
 		}

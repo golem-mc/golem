@@ -129,6 +129,8 @@ type trackedKind[B any, S any] struct {
 	frozenSchedule bool
 
 	motion func(B) (vx, vy, vz float64)
+	// vanilla: Entity.getRequiresPrecisePosition
+	precise func(B) bool
 
 	lock  func(*Server) *sync.Mutex
 	list  func(*Server) *[]B
@@ -881,6 +883,10 @@ func (k *trackedKind[B, S]) settleBody(b B, watchers []trackingWatcher, near *ne
 	} else {
 		mt = v.teleportTick()
 	}
+	if mt.gate && k.precise != nil && k.precise(b) {
+		mt.resync = true
+		v.t.teleportDelay = 0
+	}
 	if mt.gate && k.dirtyAttributes != nil {
 		attributes = k.dirtyAttributes(b)
 	}
@@ -908,7 +914,7 @@ func (k *trackedKind[B, S]) settleBody(b B, watchers []trackingWatcher, near *ne
 			continue
 		}
 		if mt.gate || mt.teleported && !v.k.steppedPath {
-			if motionDue && len(out.showTos) == paired { // not paired by this settle
+			if motionDue && len(out.showTos) == paired {
 				if motion == nil {
 					motion = entityVelocityPayload(v.id, v.t.sentVX, v.t.sentVY, v.t.sentVZ)
 				}

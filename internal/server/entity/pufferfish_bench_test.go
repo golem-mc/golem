@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkPufferfishNoAIStings ticks full NoAI pufferfish in a water tank
-// each with a pig in reach and a herd of pigs around them. The player contact
-// is the server's (applyPufferTouches). The pigs breathe water, so the herd
-// stays whole and every measured tick stings.
 func BenchmarkPufferfishNoAIStings(b *testing.B) {
 	w := newTestWorld()
 	stone, water := defaultState(b, "minecraft:stone"), defaultState(b, "minecraft:water")
@@ -30,7 +26,7 @@ func BenchmarkPufferfishNoAIStings(b *testing.B) {
 		m.NoAI = true
 		m.SetPuffState(PuffFull)
 		mobs = append(mobs, m)
-		// A pig NoAI in each fish's reach, so every tick queues a sting.
+		// Keep a pig in each fish's reach so every tick queues a sting.
 		pig := breathe(NewMob(TypePig, int32(i+100), x, 4, z, int64(i+100)))
 		pig.NoAI = true
 		mobs = append(mobs, pig)
@@ -38,7 +34,6 @@ func BenchmarkPufferfishNoAIStings(b *testing.B) {
 	for i := range 48 {
 		mobs = append(mobs, breathe(NewMob(TypePig, int32(i+200), float64(i%8)*4-14, 1, float64(i/8)*4-14, int64(i+200))))
 	}
-	// The event buffer is reused as the server's live tick does.
 	var events []MobEvent
 	tick := func() {
 		events = mobs.TickInto(events, w, nil, nil, nil, nil, nil, nil)

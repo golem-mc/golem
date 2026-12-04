@@ -32,8 +32,6 @@ func TestCubeSizeUpdatesMovementSpeedBase(t *testing.T) {
 	}
 }
 
-// TestAttributeSupplierPerKind pins each kind's set and bases against the
-// vanilla AttributeSupplier of its createAttributes chain.
 func TestAttributeSupplierPerKind(t *testing.T) {
 	t.Parallel()
 	type want struct {
@@ -129,10 +127,6 @@ func registryDefault(name string) float64 {
 	return a.Default
 }
 
-// TestALoadedEditListWakesTheMap reads a compound whose attributes list a
-// command made: the list belongs to the map, so a load installs it and the
-// health clipped. A list the kind's own save writes — the zombie's traits,
-// the horse's rolls — stays the model's and wakes nothing.
 func TestALoadedEditListWakesTheMap(t *testing.T) {
 	t.Parallel()
 	now := func() int64 { return 0 }
@@ -188,8 +182,6 @@ func TestALoadedEditListWakesTheMap(t *testing.T) {
 	}
 }
 
-// TestMobReadsCombatAttributes checks that an edit to the map reaches the
-// follow range, the blow and the knockback resistance.
 func TestMobReadsCombatAttributes(t *testing.T) {
 	t.Parallel()
 	m := NewMob(TypeSpider, 1, 0, 0, 0, 1)

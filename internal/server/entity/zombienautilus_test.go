@@ -47,11 +47,6 @@ func TestZombieNautilusVariantsAndSavedControls(t *testing.T) {
 	}
 }
 
-// TestFinalizeStructureTagDrownedRidesNautilus: a structure drowned that rolls
-// its jockey is returned riding a persistent zombie nautilus, finalized on the
-// same dice right after it: the variant pick, the attack cooldown memory,
-// then Mob's follow_range bonus and left-handedness.
-// vanilla: Drowned.finalizeSpawn, ZombieNautilus.finalizeSpawn, AbstractNautilus.finalizeSpawn
 func TestFinalizeStructureTagDrownedRidesNautilus(t *testing.T) {
 	local := rules.NewLocalDifficulty(rules.DifficultyNormal, rules.EffectiveDifficulty(rules.DifficultyNormal, 0, 0, 1))
 	drowned := func() nbt.Compound {
@@ -70,7 +65,6 @@ func TestFinalizeStructureTagDrownedRidesNautilus(t *testing.T) {
 		dice := func() levelgen.RandomSource {
 			return levelgen.NewXoroshiroNamedRandom(0, "minecraft:worldgen_region_random").At(x, 0, 0)
 		}
-		// Replay the drowned's own draws to find a roll that mounts it.
 		want := dice()
 		m := NewMob(TypeDrowned, 0, 0.5, 59, 0.5, uuidSeed(u))
 		m.LoadFrom(drowned(), nil, func() int64 { return 0 })
@@ -78,7 +72,7 @@ func TestFinalizeStructureTagDrownedRidesNautilus(t *testing.T) {
 		if m.Jockey != JockeyStructureNautilus {
 			continue
 		}
-		want.NextIntN(1) // the variant pick
+		want.NextIntN(1)
 		wantCooldown := 2400 + int(want.NextIntN(1201))
 		wantBonus := followSpawnSpread * (want.NextDouble() - want.NextDouble())
 		wantLeft := want.NextFloat() < leftHandedOdds

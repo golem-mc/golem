@@ -8,10 +8,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// TestADispenserHarnessesAGrownHappyGhastOnly: a fired harness goes on a bare
-// grown happy ghast, whatever its loot flag, and not on a ghastling or a
-// harnessed body.
-// vanilla: HappyGhast.canDispenserEquipIntoSlot, HappyGhast.canUseSlot
 func TestADispenserHarnessesAGrownHappyGhastOnly(t *testing.T) {
 	harness := protocol.ItemStack{ItemID: itemID(t, "minecraft:red_harness"), Count: 3}
 	ghast := NewMob(TypeHappyGhast, 1, 0.5, 100, 0.5, 1)
@@ -28,11 +24,6 @@ func TestADispenserHarnessesAGrownHappyGhastOnly(t *testing.T) {
 	}
 }
 
-// TestAHarnessedHappyGhastSeatsFourAndHoldsStillAfterOneLeaves: a grown
-// harnessed body takes riders until four sit on it; one leaving holds it
-// still and out of the steerer's hands for ten ticks, counted only past the
-// sixty-tick grace.
-// vanilla: HappyGhast.canAddPassenger, removePassenger, tick, getControllingPassenger
 func TestAHarnessedHappyGhastSeatsFourAndHoldsStillAfterOneLeaves(t *testing.T) {
 	ghast := NewMob(TypeHappyGhast, 1, 0.5, 100, 0.5, 1)
 	if ghast.CanBeRidden() {

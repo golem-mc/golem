@@ -84,7 +84,6 @@ func TestNaturalSpawnPlayerQueries(t *testing.T) {
 	}
 }
 
-// initialPositionWorld stops the pass at its first all-stone collision query.
 type initialPositionWorld struct {
 	SpawnWorld
 	minY, surface int32
@@ -104,7 +103,6 @@ func (w *initialPositionWorld) BlockAt(x, y, z int32) uint16 {
 	return registry.BlockStone.DefaultState()
 }
 
-// vanilla: NaturalSpawner.getRandomPosWithin, ChunkAccess.getHeight
 func vanillaInitialPosition(w *initialPositionWorld, rng *rand.Rand, pos ChunkPos) {
 	bx := pos.X*16 + int32(rng.Intn(16))
 	bz := pos.Z*16 + int32(rng.Intn(16))

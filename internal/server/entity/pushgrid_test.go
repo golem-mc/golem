@@ -61,14 +61,12 @@ func TestPushGridDenseMatchesSparse(t *testing.T) {
 		}
 	}
 	check()
-	// Equal indices retain the old map traversal's tie-breaking order too.
 	for i := range a {
 		a[i].pushIdx, b[i].pushIdx = i%3, i%3
 	}
 	check()
 	for step := range 40 {
 		i := rng.Intn(herd)
-		// Exercise a full destination, empty interior cells, and the sparse overflow.
 		x, z := a[0].X, a[0].Z
 		if step%3 == 0 {
 			x, z = 100, -100
@@ -85,7 +83,6 @@ func TestPushGridDenseMatchesSparse(t *testing.T) {
 		sparse.refresh(b[i])
 		check()
 	}
-	// A mob added after the snapshot must not overwrite a filed entry.
 	extra := NewMob(TypeCow, 999, 0, 64, 0, 1)
 	before := slices.Clone(dense.cell(extra.pushCell))
 	dense.refresh(extra)

@@ -17,8 +17,6 @@ func effectBenchMob() *Mob {
 	return m
 }
 
-// BenchmarkMobTrackingTickWithEffects is the per-tick modifier sync of a mob
-// with an installed map and active effects.
 func BenchmarkMobTrackingTickWithEffects(b *testing.B) {
 	m := effectBenchMob()
 	b.ReportAllocs()
@@ -28,8 +26,6 @@ func BenchmarkMobTrackingTickWithEffects(b *testing.B) {
 	}
 }
 
-// BenchmarkMobEffectChange adds, upgrades, refreshes and removes Health Boost
-// on a mob that already carries effects.
 func BenchmarkMobEffectChange(b *testing.B) {
 	m := effectBenchMob()
 	b.ReportAllocs()

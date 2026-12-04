@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// dividedPond is a water box, x 0..10, z 0..6 and two cells deep at y 62..63,
-// that a stone wall at x=5 splits except for the gap at z=6.
 func dividedPond(t testing.TB) testWorld {
 	w := newTestWorld()
 	stone, water := defaultState(t, "minecraft:stone"), defaultState(t, "minecraft:water")
@@ -33,9 +31,6 @@ func dividedPond(t testing.TB) testWorld {
 	return w
 }
 
-// TestASwimPathGoesThroughTheGapOfAWall: the search finds the way round a wall
-// across the pond and ends within a block of the target.
-// vanilla: PathFinder.findPath, SwimNodeEvaluator.getNeighbors
 func TestASwimPathGoesThroughTheGapOfAWall(t *testing.T) {
 	w := dividedPond(t)
 	start, target := Waypoint{1, 62, 1}, Waypoint{9, 62, 1}
@@ -59,11 +54,6 @@ func TestASwimPathGoesThroughTheGapOfAWall(t *testing.T) {
 	}
 }
 
-// TestAFishSwimsRoundAWall: ordered to the far side of the wall, a cod follows
-// its path through the gap and arrives. The stuck watch drops a long swim
-// whose pace falls behind the move control's, so the order is renewed as the
-// swim goal would.
-// vanilla: WaterBoundPathNavigation, AbstractFish.FishMoveControl
 func TestAFishSwimsRoundAWall(t *testing.T) {
 	w := dividedPond(t)
 	m := NewMob(TypeCod, 1, 1.5, 62, 1.5, 3)
@@ -83,8 +73,6 @@ func TestAFishSwimsRoundAWall(t *testing.T) {
 	t.Errorf("the cod ended at (%.2f, %.2f, %.2f), want it across the pond", m.X, m.Y, m.Z)
 }
 
-// openPond is a water box, x 0..10, z 0..4 and two cells deep at y 62..63,
-// with a cod given the straight path (5,62,2), (6,62,2), (7,62,2) from x.
 func openPond(t *testing.T, x float64) (testWorld, *Mob) {
 	w := newTestWorld()
 	water := defaultState(t, "minecraft:water")
@@ -101,8 +89,6 @@ func openPond(t *testing.T, x float64) (testWorld, *Mob) {
 	return w, m
 }
 
-// BenchmarkSwimPath runs an open-water search across a 49x14x49 water box,
-// from (0, 55, 0) to (9, 58, 7), range 16, 256 visited.
 func BenchmarkSwimPath(b *testing.B) {
 	w := newTestWorld()
 	water := defaultState(b, "minecraft:water")
@@ -136,8 +122,6 @@ func (h *refSwimOpen) Pop() any {
 	return last
 }
 
-// findSwimPathBreachingRef is the reference map-and-container/heap search
-// that swimScratch must match node for node.
 func findSwimPathBreachingRef(w World, ew, eh int32, start, target Waypoint, reach int32, maxLength float64, maxVisited int, breach bool) []Waypoint {
 	nodes := map[Waypoint]*swimNode{}
 	nodeAt := func(c Waypoint) *swimNode {
@@ -249,7 +233,7 @@ func TestSwimPathScratchMatchesMapSearch(t *testing.T) {
 				case border || pillar:
 					w.set(x, y, z, stone)
 				case airPocket:
-					// Leave as air above water to exercise BREACH nodes.
+					// Leave air above the water to exercise breach nodes.
 				default:
 					w.set(x, y, z, water)
 				}

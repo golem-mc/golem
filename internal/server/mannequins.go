@@ -173,15 +173,15 @@ func (s *Server) tickMannequins() {
 			step = m.Step(ent.w)
 		}
 		var hurts []mannequinHurt
-		drowned, extinguished := m.EnvironmentStep(ent.w, from, func(amount float64, typ registry.DamageType) {
+		drowned, extinguished, slid := m.EnvironmentStep(ent.w, from, func(amount float64, typ registry.DamageType) {
 			if fx, landed := s.hurtMannequinLocked(ent, amount, typ, 0, 0, nil, false, nil); landed {
 				hurts = append(hurts, fx)
 			}
 		}, func(x, y, z int32) {
 			bubbles = append(bubbles, bubbleSurface{ent.w, x, y, z})
 		})
-		if len(hurts) > 0 || drowned || extinguished {
-			effects = append(effects, mannequinTickEffect{ent: ent, hurts: hurts, drowned: drowned, extinguished: extinguished, pos: player.Position{X: ent.mannequin.X, Y: ent.mannequin.Y, Z: ent.mannequin.Z}})
+		if len(hurts) > 0 || drowned || extinguished || slid {
+			effects = append(effects, mannequinTickEffect{ent: ent, hurts: hurts, drowned: drowned, extinguished: extinguished, slid: slid, silent: ent.look.silent, pos: player.Position{X: ent.mannequin.X, Y: ent.mannequin.Y, Z: ent.mannequin.Z}})
 		}
 		if !riding {
 			pushes.worlds[ent.w].push(ent, teams)
@@ -203,6 +203,9 @@ func (s *Server) tickMannequins() {
 	s.applyMannequinPushes(pushes)
 	applyEach(s, bubbles, (*Server).sendBubbleSurface)
 	for _, fx := range effects {
+		if fx.slid {
+			s.slideMannequinHoney(fx.ent, honeySlide{fx.ent.w, fx.ent.mannequin.ID, fx.pos.X, fx.pos.Y, fx.pos.Z}, fx.silent)
+		}
 		if fx.drowned {
 			s.broadcastWorld(fx.ent.w, protocol.IDPlayEntityEvent, entityEventPayload(fx.ent.mannequin.ID, protocol.EntityEventDrown))
 		}
@@ -252,6 +255,7 @@ func (s *Server) gatewayMoveMannequin(ent *mannequinEntity, to player.Position) 
 
 type mannequinTickEffect struct {
 	drowned, extinguished bool
+	slid, silent          bool
 	hurts                 []mannequinHurt
 	ent                   *mannequinEntity
 	step                  entity.MannequinStep

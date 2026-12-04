@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// BenchmarkPhantomScan measures the target scan over visible, invisible and allied players.
 func BenchmarkPhantomScan(b *testing.B) {
 	for _, scene := range []string{"visible", "invisible", "allied"} {
 		b.Run(scene, func(b *testing.B) {
@@ -30,7 +29,6 @@ func BenchmarkPhantomScan(b *testing.B) {
 	}
 }
 
-// BenchmarkPhantomAttackDamage measures the bite's attribute lookup.
 func BenchmarkPhantomAttackDamage(b *testing.B) {
 	for _, mapped := range []bool{false, true} {
 		name := "direct"
