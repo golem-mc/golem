@@ -2677,7 +2677,11 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 		}
 	}
 	// Finish planning every write before a spread or plugin hook changes the world.
-	originFeeds := fs.kind == fluidLava && w.BlockAt(x, y, z) == state && fluidHolding(state).amount == 8
+	originFeeds := false
+	if fs.kind == fluidLava {
+		held := fluidHolding(state)
+		originFeeds = held.kind == fluidLava && held.amount == 8 && w.BlockAt(x, y, z) == state
+	}
 	for i, d := range horizontal4 {
 		if !winners[i] {
 			continue

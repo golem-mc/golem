@@ -504,7 +504,6 @@ func TestPluginMoistureChangeCancel(t *testing.T) {
 	}
 }
 
-// vanilla: FlowingFluid.spreadToSides, FlowingFluid.getNewLiquid
 func TestPluginLavaSideFlowRereadsOriginAfterPour(t *testing.T) {
 	t.Parallel()
 	origin, below := pos(8, 64, 8), pos(8, 63, 8)
