@@ -149,7 +149,7 @@ func (q *entityQuery) filters() *command.EntityQuery {
 type entityCandidate struct {
 	id   int32
 	d    float64 // squared distance to the query's Anchor
-	sec  world.SectionKey
+	sec  int64
 	ref  any
 	kind *entityQueryKind // nil for a player, which is already a command.Entity
 }
@@ -174,7 +174,7 @@ func (q *entityQuery) compareCandidates(a, b entityCandidate) int {
 		return 1
 	}
 	if q.SectionOrder {
-		if c := a.sec.Compare(b.sec); c != 0 {
+		if c := cmp.Compare(a.sec, b.sec); c != 0 {
 			return c
 		}
 	}
@@ -182,11 +182,11 @@ func (q *entityQuery) compareCandidates(a, b entityCandidate) int {
 	return cmp.Compare(a.id, b.id)
 }
 
-func (q *entityQuery) sectionOf(x, y, z float64) world.SectionKey {
+func (q *entityQuery) sectionOf(x, y, z float64) int64 {
 	if !q.SectionOrder {
-		return world.SectionKey{}
+		return 0
 	}
-	return world.SectionKeyOf(x, y, z)
+	return world.SectionOf(x, y, z)
 }
 
 func (q *entityQuery) distance(x, y, z float64) float64 {

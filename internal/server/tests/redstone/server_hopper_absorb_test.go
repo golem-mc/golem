@@ -2,8 +2,11 @@ package redstone
 
 import (
 	"fmt"
+	"math"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/server"
+	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/servertest"
 
 	"github.com/golem-mc/golem/internal/config"
@@ -169,56 +172,104 @@ func TestAHopperPicksUpTheLowerXSectionFirst(t *testing.T) {
 
 func TestAHopperPickupOrderAfterItemPosWrite(t *testing.T) {
 	t.Parallel()
+	const x, y, z = 0, 78, 2
+	const dropY = y + 1.125
 	for _, tc := range []struct {
 		name   string
+		move   string
 		startX float64
-		startY int
+		startY float64
+		viaY   float64
 		picked string
-		left   string
 	}{
-		{"across vertical sections", 0.5, 236, "emerald", "diamond"},
-		{"across chunks", 16.5, 201, "emerald", "diamond"},
-		{"within the same section", 0.5, 204, "diamond", "emerald"},
+		{"data write across vertical sections", "data", 0.5, 112, 0, "emerald"},
+		{"data write across chunks", "data", 16.5, dropY, 0, "emerald"},
+		{"data write within the same section", "data", 0.5, 76, 0, "diamond"},
+		{"data round trip to the same packed key", "data", 0.5, dropY, dropY + 1<<24, "diamond"},
+		{"teleport across sections", "teleport", 0.5, 100, 0, "emerald"},
+		{"fall across sections", "fall", 0.5, 80.02, 0, "emerald"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := servertest.NewTestServer(t, servertest.BlockTestConfig())
 			servertest.HoldTicks(t, srv)
-			t.Cleanup(srv.HoldChunk(0, 2))
+			t.Cleanup(srv.HoldChunk(x, z))
 			if tc.startX >= 16 {
-				t.Cleanup(srv.HoldChunk(int32(tc.startX), 2))
+				t.Cleanup(srv.HoldChunk(int32(tc.startX), z))
 			}
-			if !srv.PlaceContainer(0, 200, 2, "minecraft:hopper") {
+			if !srv.PlaceContainer(x, y, z, "minecraft:hopper") {
 				t.Fatal("the hopper would not stand")
 			}
 			cobble := servertest.ItemStack(t, "minecraft:cobblestone", 64)
 			for slot := range 4 {
-				if !srv.SetInventoryAt(0, 200, 2, slot, cobble) {
+				if !srv.SetInventoryAt(x, y, z, slot, cobble) {
 					t.Fatalf("could not fill hopper slot %d", slot)
 				}
 			}
 
-			diamond := fmt.Sprintf(`summon item %g %d 2.5 {Item:{id:"minecraft:diamond",count:1},Tags:["diamond"],NoGravity:1b}`, tc.startX, tc.startY)
-			emerald := `summon item 0.5 201.125 2.5 {Item:{id:"minecraft:emerald",count:1},NoGravity:1b}`
+			noGravity := 1
+			if tc.move == "fall" {
+				noGravity = 0
+			}
+			diamond := fmt.Sprintf(`summon item %g %g 2.5 {Item:{id:"minecraft:diamond",count:1},Tags:["diamond"],NoGravity:%db}`, tc.startX, tc.startY, noGravity)
+			emerald := fmt.Sprintf(`summon item 0.5 %g 2.5 {Item:{id:"minecraft:emerald",count:1},NoGravity:1b}`, dropY)
 			for _, line := range []string{diamond, emerald} {
 				if got := srv.RunLine(line); len(got) != 1 || got[0].Translate != "commands.summon.success" {
 					t.Fatalf("%s returned %+v", line, got)
 				}
 			}
-			const merge = `data merge entity @e[type=item,tag=diamond,limit=1] {Pos:[0.5d,201.125d,2.5d]}`
-			if got := srv.RunLine(merge); len(got) != 1 || got[0].Translate != "commands.data.entity.modified" {
-				t.Fatalf("%s returned %+v", merge, got)
+
+			setHopperEnabled := func(enabled bool) {
+				t.Helper()
+				state := servertest.MustState(t, "minecraft:hopper", map[string]string{
+					"facing": "down", "enabled": fmt.Sprint(enabled),
+				})
+				if !srv.SetBlock(x, y, z, state) {
+					t.Fatalf("could not set hopper enabled to %t", enabled)
+				}
+			}
+			switch tc.move {
+			case "data":
+				heights := []float64{dropY}
+				if tc.viaY != 0 {
+					heights = []float64{tc.viaY, dropY}
+				}
+				for _, height := range heights {
+					merge := fmt.Sprintf(`data merge entity @e[type=item,tag=diamond,limit=1] {Pos:[0.5d,%.3fd,2.5d]}`, height)
+					if got := srv.RunLine(merge); len(got) != 1 || got[0].Translate != "commands.data.entity.modified" {
+						t.Fatalf("%s returned %+v", merge, got)
+					}
+				}
+			case "teleport":
+				srv.RunLine(fmt.Sprintf("tp @e[type=item,tag=diamond,limit=1] 0.5 %g 2.5", dropY))
+			case "fall":
+				setHopperEnabled(false)
+				servertest.RunTicks(t, srv, 1)
 			}
 
-			servertest.RunTicks(t, srv, 1)
+			assertDropAbove(t, srv, "minecraft:diamond", x, y, z)
+			if tc.move == "fall" {
+				setHopperEnabled(true)
+			}
+			if tc.move == "teleport" {
+				servertest.TickBlockEntitiesByHand(srv, 1)
+			} else {
+				servertest.RunTicks(t, srv, 1)
+			}
 
 			want := servertest.ItemStack(t, "minecraft:"+tc.picked, 1)
-			if got := srv.InventoryAt(0, 200, 2)[4]; !got.Equal(want) {
+			if got := srv.InventoryAt(x, y, z)[4]; !got.Equal(want) {
 				t.Errorf("hopper slot 4 holds %+v, want one %s", got, tc.picked)
 			}
+			leftItem := "minecraft:diamond"
+			if tc.picked == "diamond" {
+				leftItem = "minecraft:emerald"
+			}
 			left := srv.ItemsInDimension(world.DimensionName)
-			if len(left) != 1 || left[0].Item != "minecraft:"+tc.left ||
-				left[0].X != 0.5 || left[0].Y != 201.25 || left[0].Z != 2.5 {
-				t.Errorf("remaining items = %+v, want one %s above the hopper", left, tc.left)
+			if len(left) != 1 || left[0].Item != leftItem {
+				t.Fatalf("remaining items = %+v, want only %s", left, leftItem)
+			}
+			if tc.move != "fall" && (left[0].X != 0.5 || left[0].Y != dropY+entity.ItemHalfSize || left[0].Z != 2.5) {
+				t.Errorf("remaining drop at %+v, want %s above the hopper", left[0], leftItem)
 			}
 		})
 	}
@@ -428,4 +479,19 @@ func TestAHopperPicksUpAcrossVerticalEdges(t *testing.T) {
 			t.Errorf("%s: drop still in world = %t, want %t", tc.name, got, !tc.absorbed)
 		}
 	}
+}
+
+func assertDropAbove(t *testing.T, srv *server.Server, item string, x, y, z int) {
+	t.Helper()
+	for _, drop := range srv.ItemsInDimension(world.DimensionName) {
+		if drop.Item != item {
+			continue
+		}
+		feet := drop.Y - entity.ItemHalfSize
+		if int(math.Floor(drop.X)) != x || int(math.Floor(feet)) != y+1 || int(math.Floor(drop.Z)) != z {
+			t.Fatalf("%s has its feet at %.3f %.3f %.3f, want block (%d, %d, %d)", item, drop.X, feet, drop.Z, x, y+1, z)
+		}
+		return
+	}
+	t.Fatalf("%s is gone", item)
 }

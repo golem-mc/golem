@@ -298,13 +298,9 @@ func (e *entitySnapshot) SetDataTag(tag nbt.CompoundTag) bool {
 		s := e.srv
 		s.itemsMu.Lock()
 		before := itemFields(body)
-		oldSection := sectionSortKey(body)
+		was := itemSectionOf(body)
 		applyItemTag(body, data)
-		// vanilla: PersistentEntitySectionManager.Callback.onMove
-		if sectionSortKey(body) != oldSection {
-			s.itemOrder++
-			body.sectionOrder = s.itemOrder
-		}
+		s.reorderIfSectionChanged(body, itemSectionOf(body) != was)
 		if s.itemCols != nil {
 			s.itemCols.add(body)
 		}
@@ -1644,6 +1640,9 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 		sortBySection(entities)
 		return entities
 	}
+	// IDs are handed out in spawn order, the order vanilla's level lookup
+	// keeps; the herd's map and the per-kind lists above are not.
+	// vanilla: EntityLookup.byId
 	slices.SortStableFunc(entities, func(a, b command.Entity) int { return cmp.Compare(a.EntityID(), b.EntityID()) })
 	return entities
 }
@@ -2533,17 +2532,17 @@ func (s *Server) teleportBoatAcross(ref *boatEntity, to *dimension, at player.Po
 
 type sectionEntity struct {
 	e   command.Entity
-	sec world.SectionKey
+	sec int64
 }
 
 func sortBySection(entities []command.Entity) {
 	keyed := make([]sectionEntity, len(entities))
 	for i, e := range entities {
 		p := e.Position()
-		keyed[i] = sectionEntity{e, world.SectionKeyOf(p.X, p.Y, p.Z)}
+		keyed[i] = sectionEntity{e, world.SectionOf(p.X, p.Y, p.Z)}
 	}
 	slices.SortStableFunc(keyed, func(a, b sectionEntity) int {
-		return cmp.Or(a.sec.Compare(b.sec), cmp.Compare(a.e.EntityID(), b.e.EntityID()))
+		return cmp.Or(cmp.Compare(a.sec, b.sec), cmp.Compare(a.e.EntityID(), b.e.EntityID()))
 	})
 	for i := range keyed {
 		entities[i] = keyed[i].e

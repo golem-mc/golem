@@ -1,9 +1,6 @@
 package world
 
-import (
-	"cmp"
-	"math"
-)
+import "math"
 
 // InSendView reports whether a chunk is sent to a client with the given view
 // radius: the tracking view with its neighbor ring, so the client can light the
@@ -48,20 +45,8 @@ func ChunkOf(coordinate float64) int32 {
 	return int32(math.Floor(coordinate)) >> 4
 }
 
-// SectionKey is a position's chunk section in vanilla's section visiting order.
-type SectionKey struct {
-	X    int32
-	Z, Y uint32
-}
-
-// SectionKeyOf is the section holding a position; Z and Y compare as unsigned bit fields, as in SectionPos.asLong.
-func SectionKeyOf(x, y, z float64) SectionKey {
-	return SectionKey{ChunkOf(x), uint32(ChunkOf(z)) & 0x3FFFFF, uint32(ChunkOf(y)) & 0xFFFFF}
-}
-
-// Compare orders two sections X first, then Z, then Y.
-func (a SectionKey) Compare(b SectionKey) int {
-	return cmp.Or(cmp.Compare(a.X, b.X), cmp.Compare(a.Z, b.Z), cmp.Compare(a.Y, b.Y))
+func PackSectionPos(x, y, z int32) int64 {
+	return int64(uint64(x&0x3FFFFF)<<42 | uint64(z&0x3FFFFF)<<20 | uint64(y&0xFFFFF))
 }
 
 // Abs32 is the absolute value of an int32, for the ring walks and the view
@@ -71,4 +56,9 @@ func Abs32(v int32) int32 {
 		return -v
 	}
 	return v
+}
+
+// SectionOf packs the section holding a position, so keys compare in vanilla's section visiting order.
+func SectionOf(x, y, z float64) int64 {
+	return PackSectionPos(ChunkOf(x), ChunkOf(y), ChunkOf(z))
 }
