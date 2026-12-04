@@ -8,16 +8,14 @@ import (
 const TypePanda = registry.EntityTypePanda
 
 func init() {
-	kinds[TypePanda] = &kind{
+	kinds[TypePanda] = sized(TypePanda, &kind{
 		fireAverse: true,
-		name:       "Panda", width: float64(float32(1.3)), height: float64(float32(1.25)), eyeHeight: float64(float32(1.25) * 0.85),
-		babyWidth: float64(float32(1.3) * float32(0.5)), babyHeight: float64(float32(1.25) * float32(0.5)), babyEye: 0.28125,
+		babyWidth:  float64(float32(1.3) * float32(0.5)), babyHeight: float64(float32(1.25) * float32(0.5)), babyEye: 0.28125,
 		babyable: true,
 		temptTag: &registry.ItemTagIDPandaFood, temptPace: 1, followPace: 1.25, strollPace: 1,
 		sounds:          MobSounds{Ambient: registry.SoundEntityPandaAmbient, Hurt: registry.SoundEntityPandaHurt, Death: registry.SoundEntityPandaDeath, Eat: registry.SoundEntityPandaEat, Step: registry.SoundEntityPandaStep},
 		ambientInterval: 120,
-	}
-	mobTracking[TypePanda] = tracking{rangeChunks: 10, updateInterval: 3}
+	})
 }
 
 type PandaGene uint8

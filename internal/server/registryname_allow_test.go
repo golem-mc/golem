@@ -67,7 +67,6 @@ var registryNameAllowed = map[string]nameAllowance{
 	"internal/server/entity/ravager.go: string block lookup":                        {count: 1, issue: 6380},
 	"internal/server/entity/sniffer.go: string block lookup":                        {count: 1, issue: 6380},
 	"internal/server/entity/spawning.go: string block lookup":                       {count: 8, issue: 6380},
-	"internal/server/entity/tracking.go: comparison with an entity name":            {count: 1, issue: 6380},
 	"internal/server/entity/turtle.go: string block lookup":                         {count: 1, issue: 6380},
 	"internal/server/entity/villagerbrain.go: string block lookup":                  {count: 1, issue: 6380},
 	"internal/server/entity/villagergolemspawn.go: string test on Name()":           {count: 1, issue: 6380},

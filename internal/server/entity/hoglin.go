@@ -13,10 +13,9 @@ const (
 )
 
 func init() {
-	kinds[TypeHoglin] = &kind{
+	kinds[TypeHoglin] = sized(TypeHoglin, &kind{
 		fireAverse: true,
-		name:       "Hoglin", width: 1.3964844, height: 1.4, eyeHeight: 1.4 * 0.85,
-		babyWidth: 0.75, babyHeight: 0.85, babyEye: 0.625,
+		babyWidth:  0.75, babyHeight: 0.85, babyEye: 0.625,
 		hostile:  true,
 		temptTag: &registry.ItemTagIDHoglinFood, followPace: 0.6,
 		sounds: MobSounds{
@@ -26,21 +25,17 @@ func init() {
 			Step:    registry.SoundEntityHoglinStep,
 		},
 		ambientInterval: 120,
-	}
-	kinds[TypeZoglin] = &kind{
-		name: "Zoglin", width: 1.3964844, height: 1.4, eyeHeight: 1.4 * 0.85,
+	})
+	kinds[TypeZoglin] = sized(TypeZoglin, &kind{
 		babyWidth: 0.75, babyHeight: 0.85, babyEye: 0.625,
-		hostile:    true,
-		fireImmune: true,
+		hostile: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityZoglinAmbient,
 			Hurt:    registry.SoundEntityZoglinHurt,
 			Death:   registry.SoundEntityZoglinDeath,
 			Step:    registry.SoundEntityZoglinStep,
 		},
-	}
-	mobTracking[TypeHoglin] = tracking{rangeChunks: 8, updateInterval: 3}
-	mobTracking[TypeZoglin] = tracking{rangeChunks: 8, updateInterval: 3}
+	})
 }
 
 const (

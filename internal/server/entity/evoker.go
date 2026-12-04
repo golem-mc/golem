@@ -42,16 +42,14 @@ const (
 )
 
 func init() {
-	kinds[TypeEvoker] = &kind{
-		name: "Evoker", width: 0.6, height: 1.95, eyeHeight: 1.6575,
+	kinds[TypeEvoker] = sized(TypeEvoker, &kind{
 		hostile: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityEvokerAmbient,
 			Hurt:    registry.SoundEntityEvokerHurt,
 			Death:   registry.SoundEntityEvokerDeath,
 		},
-	}
-	mobTracking[TypeEvoker] = tracking{rangeChunks: 8, updateInterval: 3}
+	})
 }
 
 type spellState struct {

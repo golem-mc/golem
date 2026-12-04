@@ -8,13 +8,11 @@ import (
 const TypeZombieNautilus = registry.EntityTypeZombieNautilus
 
 func init() {
-	kinds[TypeZombieNautilus] = &kind{
-		name: "Zombie Nautilus", width: 0.875, height: float64(float32(0.95)), eyeHeight: float64(float32(0.2751)),
+	kinds[TypeZombieNautilus] = sized(TypeZombieNautilus, &kind{
 		hostile: true, livesInPeaceful: true, burnsInDaylight: true,
 		temptTag: &registry.ItemTagIDNautilusFood, temptPace: 0.9, strollPace: 1, ambientInterval: 120,
 		sounds: MobSounds{Ambient: registry.SoundEntityZombieNautilusAmbient},
-	}
-	mobTracking[TypeZombieNautilus] = tracking{rangeChunks: 10, updateInterval: 3}
+	})
 }
 
 func IsNautilus(t MobType) bool { return t == TypeNautilus || t == TypeZombieNautilus }

@@ -9,11 +9,9 @@ import (
 )
 
 var silverfishKind = &kind{
-	name:      "Silverfish",
-	width:     0.4,
-	height:    0.3,
-	eyeHeight: 0.13,
-	hostile:   true,
+
+	hostile: true,
+
 	sounds: MobSounds{
 		Ambient: registry.SoundEntitySilverfishAmbient,
 		Hurt:    registry.SoundEntitySilverfishHurt,

@@ -32,16 +32,14 @@ const (
 )
 
 func init() {
-	kinds[TypeParrot] = &kind{
-		name: "Parrot", width: 0.5, height: 0.9, eyeHeight: float64(float32(0.54)),
+	kinds[TypeParrot] = sized(TypeParrot, &kind{
 		flying: true, flyPath: &parrotFlight,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityParrotAmbient, Hurt: registry.SoundEntityParrotHurt,
 			Death: registry.SoundEntityParrotDeath, Step: registry.SoundEntityParrotStep,
 		},
 		ambientInterval: 120,
-	}
-	mobTracking[TypeParrot] = tracking{rangeChunks: 8, updateInterval: 3}
+	})
 }
 
 type parrotState struct {

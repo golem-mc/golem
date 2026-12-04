@@ -14,20 +14,18 @@ const (
 )
 
 func init() {
-	kinds[TypeGuardian] = &kind{
+	kinds[TypeGuardian] = sized(TypeGuardian, &kind{
 		maxHeadXRot: 180,
-		name:        "Guardian", width: 0.85, height: 0.85, eyeHeight: 0.425,
-		hostile: true,
+		hostile:     true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityGuardianAmbient,
 			Hurt:    registry.SoundEntityGuardianHurt,
 			Death:   registry.SoundEntityGuardianDeath,
 		},
 		ambientInterval: 160,
-	}
-	kinds[TypeElderGuardian] = &kind{
-		family: TypeGuardian,
-		name:   "Elder Guardian", width: 1.9975, height: 1.9975, eyeHeight: 0.99875,
+	})
+	kinds[TypeElderGuardian] = sized(TypeElderGuardian, &kind{
+		family:  TypeGuardian,
 		hostile: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityElderGuardianAmbient,
@@ -35,9 +33,7 @@ func init() {
 			Death:   registry.SoundEntityElderGuardianDeath,
 		},
 		ambientInterval: 160,
-	}
-	mobTracking[TypeGuardian] = tracking{rangeChunks: 8, updateInterval: 3}
-	mobTracking[TypeElderGuardian] = tracking{rangeChunks: 10, updateInterval: 3}
+	})
 }
 
 const (

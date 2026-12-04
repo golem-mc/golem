@@ -51,7 +51,7 @@ type paintingEntity struct {
 
 var paintingTracker = trackedKind[*paintingEntity, struct{}]{
 	admitsType:  func(typ string) bool { return typ == paintingEntityID },
-	rangeChunks: entity.PaintingTrackingRange,
+	rangeChunks: registry.EntityTypePainting.Size().TrackingRange,
 	lock:        func(s *Server) *sync.Mutex { return &s.paintingsMu },
 	list:        func(s *Server) *[]*paintingEntity { return &s.paintings },
 	chunks:      func(s *Server) *entity.ChunkIndex[*paintingEntity] { return &s.paintingChunks },

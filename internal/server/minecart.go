@@ -66,14 +66,14 @@ var minecartTracker = trackedKind[*minecartEntity, minecartMeta]{
 	invalidatePiston: func(dim *dimension) { dim.pistons.minecarts.built = false },
 	pistonBit:        pistonMinecarts,
 
-	rangeChunks: entity.MinecartTrackingRange,
+	rangeChunks: registry.EntityTypeMinecart.Size().TrackingRange,
 	passengerRange: func(it *minecartEntity) int {
 		if len(it.passengers) > 0 {
-			return entity.PlayerTrackingRange
+			return registry.EntityTypePlayer.Size().TrackingRange
 		}
 		return 0
 	},
-	interval: entity.MinecartUpdateInterval,
+	interval: registry.EntityTypeMinecart.Size().UpdateInterval,
 	lock:     func(s *Server) *sync.Mutex { return &s.minecartsMu },
 	listed:   func(s *Server, it *minecartEntity) { s.cartOrder++; it.order = s.cartOrder },
 	list:     func(s *Server) *[]*minecartEntity { return &s.minecarts },

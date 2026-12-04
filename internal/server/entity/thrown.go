@@ -23,8 +23,6 @@ const (
 const (
 	ThrownHalfSize   = 0.125
 	ThrownHeight     = 0.25
-	ThrownTracking   = 4
-	ThrownInterval   = 10
 	ThrownSpawnBelow = 0.1
 )
 
@@ -100,19 +98,14 @@ func (k ThrownKind) EntityType() int32 {
 	return protocol.EntityTypeEgg
 }
 
-func (k ThrownKind) TrackingRange() int {
-	if k == ThrownShulkerBullet {
-		return 8
+var thrownSizes = func() (sizes [ThrownLlamaSpit + 1]registry.EntityTypeSize) {
+	for k := range sizes {
+		sizes[k] = registry.EntityType(ThrownKind(k).EntityType()).Size()
 	}
-	return ThrownTracking
-}
+	return
+}()
 
-func (k ThrownKind) UpdateInterval() int {
-	if k == ThrownShulkerBullet {
-		return 3
-	}
-	return ThrownInterval
-}
+func (k ThrownKind) Size() registry.EntityTypeSize { return thrownSizes[k] }
 
 func (k ThrownKind) halfWidth() float64 {
 	switch k {

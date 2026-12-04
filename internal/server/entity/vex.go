@@ -26,16 +26,15 @@ const (
 )
 
 func init() {
-	kinds[TypeVex] = &kind{
-		name: "Vex", width: 0.4, height: 0.8, eyeHeight: 0.51875,
-		hostile: true, fireImmune: true,
+	kinds[TypeVex] = sized(TypeVex, &kind{
+		hostile: true,
+
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityVexAmbient,
 			Hurt:    registry.SoundEntityVexHurt,
 			Death:   registry.SoundEntityVexDeath,
 		},
-	}
-	mobTracking[TypeVex] = tracking{rangeChunks: 8, updateInterval: 3}
+	})
 }
 
 type vexState struct {

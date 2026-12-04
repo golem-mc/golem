@@ -13,7 +13,7 @@ import (
 
 const TypeEnderDragon = registry.EntityTypeEnderDragon
 
-var dragonKind = &kind{name: "Ender Dragon", width: 16, height: 8, fireImmune: true,
+var dragonKind = &kind{
 	volume: 5.0,
 	sounds: MobSounds{Ambient: registry.SoundEntityEnderDragonAmbient, Hurt: registry.SoundEntityEnderDragonHurt, Death: registry.SoundEntityGenericDeath}}
 

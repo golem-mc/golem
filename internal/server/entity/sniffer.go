@@ -66,16 +66,14 @@ type snifferBrain struct {
 }
 
 func init() {
-	kinds[TypeSniffer] = &kind{
+	kinds[TypeSniffer] = sized(TypeSniffer, &kind{
 		maxHeadYRot: 50,
-		name:        "Sniffer", width: float64(float32(1.9)), height: float64(float32(1.75)), eyeHeight: float64(float32(1.05)),
-		babyWidth: float64(float32(1.9) * float32(0.5)), babyHeight: float64(float32(1.75) * float32(0.5)), babyEye: float64(float32(1.05) * float32(0.5)),
+		babyWidth:   float64(float32(1.9) * float32(0.5)), babyHeight: float64(float32(1.75) * float32(0.5)), babyEye: float64(float32(1.05) * float32(0.5)),
 		babyable: true,
 		temptTag: &registry.ItemTagIDSnifferFood, temptPace: 1.25, strollPace: 1,
 		ambientInterval: 120, fireAverse: true,
 		sounds: MobSounds{Ambient: registry.SoundEntitySnifferIdle, Hurt: registry.SoundEntitySnifferHurt, Death: registry.SoundEntitySnifferDeath, Eat: registry.SoundEntitySnifferEat, Step: registry.SoundEntitySnifferStep},
-	}
-	mobTracking[TypeSniffer] = tracking{rangeChunks: 10, updateInterval: 3}
+	})
 }
 
 func (m *Mob) SnifferStateOf() SnifferState { return m.sniffer.state }

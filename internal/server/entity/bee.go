@@ -10,8 +10,7 @@ import (
 const TypeBee = registry.EntityTypeBee
 
 func init() {
-	kinds[TypeBee] = &kind{
-		name: "Bee", width: 0.55, height: 0.5, eyeHeight: 0.3,
+	kinds[TypeBee] = sized(TypeBee, &kind{
 		volume: 0.4, flying: true, flyPath: &beeFlight,
 		babyWidth: 0.275, babyHeight: 0.25, babyEye: 0.15,
 		temptTag:   &registry.ItemTagIDBeeFood,
@@ -21,8 +20,7 @@ func init() {
 			Death: registry.SoundEntityBeeDeath,
 		},
 		ambientInterval: 120,
-	}
-	mobTracking[TypeBee] = tracking{rangeChunks: 8, updateInterval: 3}
+	})
 }
 
 const (

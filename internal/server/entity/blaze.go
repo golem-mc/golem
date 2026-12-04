@@ -9,17 +9,15 @@ import (
 const TypeBlaze = registry.EntityTypeBlaze
 
 func init() {
-	kinds[TypeBlaze] = &kind{
-		name: "Blaze", width: 0.6, height: 1.8,
-		hostile:    true,
-		fireImmune: true, waterSensitive: true,
+	kinds[TypeBlaze] = sized(TypeBlaze, &kind{
+		hostile:        true,
+		waterSensitive: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityBlazeAmbient,
 			Hurt:    registry.SoundEntityBlazeHurt,
 			Death:   registry.SoundEntityBlazeDeath,
 		},
-	}
-	mobTracking[TypeBlaze] = tracking{rangeChunks: 8, updateInterval: 3}
+	})
 }
 
 const (

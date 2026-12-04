@@ -43,13 +43,11 @@ type copperGolemState struct {
 }
 
 func init() {
-	kinds[TypeCopperGolem] = &kind{
-		name: "Copper Golem", width: float64(float32(0.49)), height: float64(float32(0.98)), eyeHeight: float64(float32(0.8125)),
+	kinds[TypeCopperGolem] = sized(TypeCopperGolem, &kind{
 		pathLength: 48, fireAverse: true,
 		sounds: MobSounds{Hurt: registry.SoundEntityCopperGolemHurt, Death: registry.SoundEntityCopperGolemDeath,
 			Step: registry.SoundEntityCopperGolemStep, StepVolume: 1},
-	}
-	mobTracking[TypeCopperGolem] = tracking{rangeChunks: 10, updateInterval: 3}
+	})
 }
 
 func copperGolemGoals(m *Mob) []goalEntry {

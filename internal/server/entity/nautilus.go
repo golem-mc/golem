@@ -11,15 +11,13 @@ import (
 const TypeNautilus = registry.EntityTypeNautilus
 
 func init() {
-	kinds[TypeNautilus] = &kind{
-		name: "Nautilus", width: 0.875, height: float64(float32(0.95)), eyeHeight: float64(float32(0.2751)),
+	kinds[TypeNautilus] = sized(TypeNautilus, &kind{
 		babyWidth: 0.4375, babyHeight: float64(float32(0.475)), babyEye: float64(float32(0.13755)),
 		babyable: true,
 		temptTag: &registry.ItemTagIDNautilusFood, temptPace: 1.3, strollPace: 1,
 		ambientInterval: 120,
 		sounds:          MobSounds{Ambient: registry.SoundEntityNautilusAmbient},
-	}
-	mobTracking[TypeNautilus] = tracking{rangeChunks: 10, updateInterval: 3}
+	})
 }
 
 type nautilusState struct {

@@ -35,12 +35,10 @@ const (
 var allayThrowPitches = [...]float32{0.5625, 0.625, 0.75, 0.9375, 1, 1, 1.125, 1.25, 1.5, 1.875, 2, 2.25, 2.5, 3, 3.75, 4}
 
 func init() {
-	kinds[TypeAllay] = &kind{
-		name: "Allay", width: float64(float32(0.35)), height: float64(float32(0.6)), eyeHeight: float64(float32(0.36)),
+	kinds[TypeAllay] = sized(TypeAllay, &kind{
 		volume: 0.4, flying: true, flyPath: &allayFlight,
 		sounds: MobSounds{Ambient: registry.SoundEntityAllayAmbientWithoutItem, Hurt: registry.SoundEntityAllayHurt, Death: registry.SoundEntityAllayDeath},
-	}
-	mobTracking[TypeAllay] = tracking{rangeChunks: 8, updateInterval: 2}
+	})
 }
 
 type allayState struct {

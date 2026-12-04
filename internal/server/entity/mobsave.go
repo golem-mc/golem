@@ -680,7 +680,7 @@ func Ageable(t MobType) bool {
 }
 
 func savesAge(t MobType) bool {
-	return Ageable(t) && kinds[t].babyable
+	return Ageable(t) && kindOf(t).babyable
 }
 
 func DyeOfColour(colour string) uint8 {

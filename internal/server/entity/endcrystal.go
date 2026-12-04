@@ -8,9 +8,8 @@ import (
 )
 
 const (
-	EndCrystalSize          = 2.0
-	EndCrystalTrackingRange = 16
-	EndCrystalBlastPower    = 6.0
+	EndCrystalSize       = 2.0
+	EndCrystalBlastPower = 6.0
 )
 
 type EndCrystal struct {

@@ -11,18 +11,16 @@ import (
 const TypeShulker = registry.EntityTypeShulker
 
 func init() {
-	kinds[TypeShulker] = &kind{
+	kinds[TypeShulker] = sized(TypeShulker, &kind{
 		maxHeadXRot: 180, maxHeadYRot: 180,
-		name: "Shulker", width: 1, height: 1, eyeHeight: 0.5,
-		hostile: true, livesInPeaceful: true, fireImmune: true,
+		hostile: true, livesInPeaceful: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityShulkerAmbient,
 			Hurt:    registry.SoundEntityShulkerHurt,
 			Death:   registry.SoundEntityShulkerDeath,
 		},
 		ambientInterval: 120,
-	}
-	mobTracking[TypeShulker] = tracking{rangeChunks: 10, updateInterval: 3}
+	})
 }
 
 const (

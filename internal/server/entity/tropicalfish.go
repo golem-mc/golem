@@ -6,8 +6,7 @@ import (
 )
 
 func init() {
-	kinds[TypeTropicalFish] = &kind{
-		name: "Tropical Fish", width: 0.5, height: 0.4, eyeHeight: 0.26,
+	kinds[TypeTropicalFish] = sized(TypeTropicalFish, &kind{
 		water: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityTropicalFishAmbient,
@@ -15,8 +14,7 @@ func init() {
 			Death:   registry.SoundEntityTropicalFishDeath,
 		},
 		ambientInterval: 120,
-	}
-	mobTracking[TypeTropicalFish] = tracking{rangeChunks: 4, updateInterval: 3}
+	})
 }
 
 var tropicalCommonVariants = [...]int32{

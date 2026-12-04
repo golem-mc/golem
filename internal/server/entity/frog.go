@@ -14,15 +14,14 @@ import (
 const TypeFrog = registry.EntityTypeFrog
 
 func init() {
-	kinds[TypeFrog] = &kind{
+	kinds[TypeFrog] = sized(TypeFrog, &kind{
 		fireAverse:   true,
 		headRotSpeed: 35, maxHeadYRot: 5,
-		name: "Frog", width: 0.5, height: 0.5, eyeHeight: float64(float32(0.5) * float32(0.85)),
+
 		temptTag: &registry.ItemTagIDFrogFood, temptPace: 1.25, strollPace: 1,
 		sounds:          MobSounds{Ambient: registry.SoundEntityFrogAmbient, Hurt: registry.SoundEntityFrogHurt, Death: registry.SoundEntityFrogDeath, Step: registry.SoundEntityFrogStep, Eat: registry.SoundEntityFrogEat},
 		ambientInterval: 120,
-	}
-	mobTracking[TypeFrog] = tracking{rangeChunks: 10, updateInterval: 3}
+	})
 }
 
 func (m *Mob) finalizeFrog(dice Dice, ctx rules.SpawnContext) {

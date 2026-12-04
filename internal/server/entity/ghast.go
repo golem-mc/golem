@@ -11,17 +11,15 @@ import (
 const TypeGhast = registry.EntityTypeGhast
 
 func init() {
-	kinds[TypeGhast] = &kind{
-		name: "Ghast", width: 4, height: 4, eyeHeight: 2.6,
-		hostile:    true,
-		fireImmune: true, flying: true, volume: 5.0,
+	kinds[TypeGhast] = sized(TypeGhast, &kind{
+		hostile: true,
+		flying:  true, volume: 5.0,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityGhastAmbient,
 			Hurt:    registry.SoundEntityGhastHurt,
 			Death:   registry.SoundEntityGhastDeath,
 		},
-	}
-	mobTracking[TypeGhast] = tracking{rangeChunks: 10, updateInterval: 3}
+	})
 }
 
 const (

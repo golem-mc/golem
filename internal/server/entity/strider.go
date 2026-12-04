@@ -23,9 +23,8 @@ const (
 )
 
 func init() {
-	kinds[TypeStrider] = &kind{
-		name: "Strider", width: 0.9, height: 1.7,
-		fireImmune: true, walksOnLava: true, waterSensitive: true,
+	kinds[TypeStrider] = sized(TypeStrider, &kind{
+		walksOnLava: true, waterSensitive: true,
 		babyWidth: 0.45, babyHeight: 0.85, babyEye: 0.4375,
 		// The derived-kind pass in mob.go has already run when this init starts.
 		babyable: true,
@@ -43,8 +42,7 @@ func init() {
 		temptPace:       1.4,
 		strollPace:      1.0,
 		ambientInterval: 120,
-	}
-	mobTracking[TypeStrider] = tracking{rangeChunks: 10, updateInterval: 3}
+	})
 }
 
 type striderState struct {

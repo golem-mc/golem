@@ -16,10 +16,9 @@ const (
 )
 
 func init() {
-	kinds[TypePiglin] = &kind{
+	kinds[TypePiglin] = sized(TypePiglin, &kind{
 		fireAverse: true,
-		name:       "Piglin", width: 0.6, height: 1.95, eyeHeight: 1.79,
-		babyWidth: 0.49, babyHeight: 0.98, babyEye: 0.78, babyable: true,
+		babyWidth:  0.49, babyHeight: 0.98, babyEye: 0.78, babyable: true,
 		hostile: true, livesInPeaceful: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityPiglinAmbient,
@@ -27,20 +26,17 @@ func init() {
 			Death:   registry.SoundEntityPiglinDeath,
 			Step:    registry.SoundEntityPiglinStep,
 		},
-	}
-	kinds[TypePiglinBrute] = &kind{
+	})
+	kinds[TypePiglinBrute] = sized(TypePiglinBrute, &kind{
 		fireAverse: true,
-		name:       "Piglin Brute", width: 0.6, height: 1.95, eyeHeight: 1.79,
-		hostile: true,
+		hostile:    true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityPiglinBruteAmbient,
 			Hurt:    registry.SoundEntityPiglinBruteHurt,
 			Death:   registry.SoundEntityPiglinBruteDeath,
 			Step:    registry.SoundEntityPiglinBruteStep,
 		},
-	}
-	mobTracking[TypePiglin] = tracking{rangeChunks: 8, updateInterval: 3}
-	mobTracking[TypePiglinBrute] = tracking{rangeChunks: 8, updateInterval: 3}
+	})
 }
 
 const (

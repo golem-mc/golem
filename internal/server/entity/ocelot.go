@@ -5,10 +5,8 @@ import (
 )
 
 var ocelotKind = &kind{
-	name:       "Ocelot",
 	fireAverse: true,
-	width:      0.6,
-	height:     0.7,
+
 	babyWidth:  0.3,
 	babyHeight: 0.35,
 	babyEye:    0.34375,

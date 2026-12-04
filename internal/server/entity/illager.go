@@ -11,16 +11,14 @@ import (
 const TypeVindicator = registry.EntityTypeVindicator
 
 func init() {
-	kinds[TypeVindicator] = &kind{
-		name: "Vindicator", width: 0.6, height: 1.95, eyeHeight: 1.6575,
+	kinds[TypeVindicator] = sized(TypeVindicator, &kind{
 		hostile: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityVindicatorAmbient,
 			Hurt:    registry.SoundEntityVindicatorHurt,
 			Death:   registry.SoundEntityVindicatorDeath,
 		},
-	}
-	mobTracking[TypeVindicator] = tracking{rangeChunks: 8, updateInterval: 3}
+	})
 }
 
 var (

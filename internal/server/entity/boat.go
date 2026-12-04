@@ -36,11 +36,6 @@ const (
 	BoatHurtBreakTotal = 40.0
 )
 
-const (
-	BoatTrackingRange  = 10
-	BoatUpdateInterval = 3
-)
-
 type boatStatus uint8
 
 const (

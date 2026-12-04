@@ -7,16 +7,14 @@ import (
 const TypePufferfish = registry.EntityTypePufferfish
 
 func init() {
-	kinds[TypePufferfish] = &kind{
-		name: "Pufferfish", width: 0.7, height: 0.7, eyeHeight: 0.455,
+	kinds[TypePufferfish] = sized(TypePufferfish, &kind{
 		water: true,
 		sounds: MobSounds{
 			Hurt:  registry.SoundEntityPufferFishHurt,
 			Death: registry.SoundEntityPufferFishDeath,
 		},
 		ambientInterval: 120,
-	}
-	mobTracking[TypePufferfish] = tracking{rangeChunks: 4, updateInterval: 3}
+	})
 }
 
 const (

@@ -50,8 +50,6 @@ func (e ArrowEffect) IsPlain() bool {
 const (
 	ArrowHalfSize   = 0.25
 	ArrowHeight     = 0.5
-	ArrowTracking   = 4
-	ArrowInterval   = 20
 	ArrowSpawnBelow = 0.1
 )
 

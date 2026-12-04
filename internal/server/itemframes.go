@@ -53,7 +53,7 @@ type frameEntity struct {
 
 var frameTracker = trackedKind[*frameEntity, struct{}]{
 	admitsType:  func(typ string) bool { return typ == frameEntityID || typ == glowFrameEntityID },
-	rangeChunks: entity.ItemFrameTrackingRange,
+	rangeChunks: registry.EntityTypeItemFrame.Size().TrackingRange,
 	lock:        func(s *Server) *sync.Mutex { return &s.framesMu },
 	list:        func(s *Server) *[]*frameEntity { return &s.frames },
 	chunks:      func(s *Server) *entity.ChunkIndex[*frameEntity] { return &s.frameChunks },

@@ -8,14 +8,12 @@ import (
 )
 
 const (
-	FangsWidth          = 0.5
-	FangsHeight         = 0.8
-	FangsTracking       = 6
-	FangsUpdateInterval = 2
-	FangsDamage         = 6.0
-	fangsLife           = 22
-	fangsBiteAt         = -8
-	FangsReach          = 0.2
+	FangsWidth  = 0.5
+	FangsHeight = 0.8
+	FangsDamage = 6.0
+	fangsLife   = 22
+	fangsBiteAt = -8
+	FangsReach  = 0.2
 )
 
 type EvokerFangs struct {

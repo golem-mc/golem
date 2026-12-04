@@ -13,9 +13,6 @@ const (
 	MinecartHeight    = float64(float32(0.7))
 	MinecartSeatY     = 0.1875
 
-	MinecartTrackingRange  = 8
-	MinecartUpdateInterval = 3
-
 	MinecartMaxRailSpeed  = 0.4
 	MinecartMaxWaterSpeed = 0.2
 	MinecartRiderSlow     = 0.75

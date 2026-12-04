@@ -1128,7 +1128,7 @@ func (t *mobDimTick) creeperExploded(fx *mobEffects, ev entity.MobEvent) {
 	h, w := t.h, t.w
 	var explodedUUID uuid.UUID
 	portalCooldown := 0
-	causeName := mobDisplayName(ev.Mob.Type)
+	causeName := mobTypeName(ev.Mob).Plain()
 	causeKiller := &rules.Killer{Name: mobTypeName(ev.Mob)}
 	if ent, ok := h.book[ev.Mob]; ok {
 		explodedUUID = ent.uuid

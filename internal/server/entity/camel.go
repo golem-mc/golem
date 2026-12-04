@@ -26,17 +26,15 @@ const (
 )
 
 func init() {
-	kinds[TypeCamel] = &kind{
+	kinds[TypeCamel] = sized(TypeCamel, &kind{
 		fireAverse:  true,
 		maxHeadYRot: 30,
-		name:        "Camel", width: float64(float32(1.7)), height: 2.375, eyeHeight: float64(float32(2.275)),
-		babyWidth: float64(float32(0.95)), babyHeight: float64(float32(1.4)), babyEye: float64(float32(1.38)),
+		babyWidth:   float64(float32(0.95)), babyHeight: float64(float32(1.4)), babyEye: float64(float32(1.38)),
 		babyable: true,
 		temptTag: &registry.ItemTagIDCamelFood, temptPace: 2.5, followPace: 2.5, panicPace: 4, strollPace: 2,
 		volume: 0.8, ambientInterval: 400,
 		sounds: MobSounds{Ambient: registry.SoundEntityCamelAmbient, Hurt: registry.SoundEntityCamelHurt, Death: registry.SoundEntityCamelDeath, Eat: registry.SoundEntityCamelEat, Step: registry.SoundEntityCamelStep},
-	}
-	mobTracking[TypeCamel] = tracking{rangeChunks: 10, updateInterval: 3}
+	})
 }
 
 type camelState struct {

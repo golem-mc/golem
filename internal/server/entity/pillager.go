@@ -26,16 +26,14 @@ const (
 )
 
 func init() {
-	kinds[TypePillager] = &kind{
-		name: "Pillager", width: 0.6, height: 1.95, eyeHeight: 1.6575,
+	kinds[TypePillager] = sized(TypePillager, &kind{
 		hostile: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityPillagerAmbient,
 			Hurt:    registry.SoundEntityPillagerHurt,
 			Death:   registry.SoundEntityPillagerDeath,
 		},
-	}
-	mobTracking[TypePillager] = tracking{rangeChunks: 8, updateInterval: 3}
+	})
 }
 
 func (m *Mob) finalizePillager(local rules.LocalDifficulty) {

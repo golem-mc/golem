@@ -58,8 +58,8 @@ var arrowTracker = trackedKind[*arrowEntity, arrowMetadataState]{
 	invalidatePiston: func(dim *dimension) { dim.pistons.arrows.built = false },
 	pistonBit:        pistonArrows,
 
-	rangeChunks:    entity.ArrowTracking,
-	interval:       entity.ArrowInterval,
+	rangeChunks:    registry.EntityTypeArrow.Size().TrackingRange,
+	interval:       registry.EntityTypeArrow.Size().UpdateInterval,
 	alwaysPosition: true,
 	lock:           func(s *Server) *sync.Mutex { return &s.arrowsMu },
 	list:           func(s *Server) *[]*arrowEntity { return &s.arrows },

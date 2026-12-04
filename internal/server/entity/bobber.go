@@ -12,8 +12,6 @@ import (
 const (
 	BobberHalfSize = 0.125
 	BobberHeight   = 0.25
-	BobberTracking = 4
-	BobberInterval = 5
 )
 
 const (

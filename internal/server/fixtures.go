@@ -13,6 +13,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
+	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
 )
 
@@ -20,13 +21,15 @@ import (
 type fixtureEntity struct {
 	bodySeat
 	entity.Filing
-	id      int32
-	w       *world.World
-	uuid    uuid.UUID
-	kind    string
-	x, y, z float64
-	yaw     float32
-	pitch   float32
+	id          int32
+	w           *world.World
+	uuid        uuid.UUID
+	kind        string
+	typeID      int32
+	rangeChunks int
+	x, y, z     float64
+	yaw         float32
+	pitch       float32
 
 	tag  nbt.Compound
 	tags nbt.StringSet
@@ -47,17 +50,21 @@ var fixtureTracker = trackedKind[*fixtureEntity, struct{}]{
 	pistonBit:        pistonCushions,
 	invalidatePiston: func(dim *dimension) { dim.pistons.fixtures.built = false },
 
-	rangeOf: func(ent *fixtureEntity) int { return entity.FixtureTrackingRange(ent.kind) },
-	lock:    func(s *Server) *sync.Mutex { return &s.fixturesMu },
-	list:    func(s *Server) *[]*fixtureEntity { return &s.fixtures },
-	chunks:  func(s *Server) *entity.ChunkIndex[*fixtureEntity] { return &s.fixtureChunks },
-	filing:  func(it *fixtureEntity) *entity.Filing { return &it.Filing },
-	uuid:    func(it *fixtureEntity) uuid.UUID { return it.uuid },
-	track:   func(ent *fixtureEntity) *bodyTrack[struct{}] { return &ent.bodyTrack },
-	world:   func(ent *fixtureEntity) *world.World { return ent.w },
-	id:      func(ent *fixtureEntity) int32 { return ent.id },
+	rangeOf: func(ent *fixtureEntity) int {
+		return ent.rangeChunks
+	},
+	lock:   func(s *Server) *sync.Mutex { return &s.fixturesMu },
+	list:   func(s *Server) *[]*fixtureEntity { return &s.fixtures },
+	chunks: func(s *Server) *entity.ChunkIndex[*fixtureEntity] { return &s.fixtureChunks },
+	filing: func(it *fixtureEntity) *entity.Filing { return &it.Filing },
+	uuid:   func(it *fixtureEntity) uuid.UUID { return it.uuid },
+	track:  func(ent *fixtureEntity) *bodyTrack[struct{}] { return &ent.bodyTrack },
+	world:  func(ent *fixtureEntity) *world.World { return ent.w },
+	id:     func(ent *fixtureEntity) int32 { return ent.id },
 
-	dead: func(ent *fixtureEntity) bool { return ent.dead || entity.FixtureTrackingRange(ent.kind) == 0 },
+	dead: func(ent *fixtureEntity) bool {
+		return ent.dead || ent.rangeChunks == 0
+	},
 	pose: func(ent *fixtureEntity) bodyPose {
 		return bodyPose{x: ent.x, y: ent.y, z: ent.z, yaw: ent.yaw, pitch: ent.pitch}
 	},
@@ -79,9 +86,11 @@ func fixtureOfTag(s *Server, w *world.World, compound nbt.Compound) *fixtureEnti
 		identity = uuid.New()
 	}
 	yaw, pitch := entityRotationOfTag(compound)
+	typeID := entity.FixtureTypeID(string(id))
 	ent := &fixtureEntity{
-		id: s.nextEntity(), w: w, uuid: identity, kind: string(id),
-		x: x, y: y, z: z, yaw: yaw, pitch: pitch,
+		id: s.nextEntity(), w: w, uuid: identity, kind: string(id), typeID: typeID,
+		rangeChunks: registry.EntityType(typeID).Size().TrackingRange,
+		x:           x, y: y, z: z, yaw: yaw, pitch: pitch,
 		tag: maps.Clone(compound), tags: nbt.NewStringSet(tagsOfTag(compound)),
 	}
 	delete(ent.tag, savedVehicleKey)
@@ -183,7 +192,7 @@ func fixturePairing(ent *fixtureEntity) []outbound {
 	var b protocol.Buffer
 	b.PutVarInt(ent.id)
 	b.PutUUID(ent.uuid)
-	b.PutVarInt(entity.FixtureTypeID(ent.kind))
+	b.PutVarInt(ent.typeID)
 	b.PutF64(ent.x)
 	b.PutF64(ent.y)
 	b.PutF64(ent.z)

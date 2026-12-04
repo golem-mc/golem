@@ -18,8 +18,7 @@ const (
 const mobEffectBlindness = registry.MobEffectBlindness
 
 func init() {
-	kinds[TypeIllusioner] = &kind{
-		name: "Illusioner", width: 0.6, height: 1.95, eyeHeight: 1.6575,
+	kinds[TypeIllusioner] = sized(TypeIllusioner, &kind{
 		hostile:        true,
 		rangedInterval: illusionerBowInterval, rangedIntervalHard: illusionerBowInterval,
 		sounds: MobSounds{
@@ -27,8 +26,7 @@ func init() {
 			Hurt:    registry.SoundEntityIllusionerHurt,
 			Death:   registry.SoundEntityIllusionerDeath,
 		},
-	}
-	mobTracking[TypeIllusioner] = tracking{rangeChunks: 8, updateInterval: 3}
+	})
 }
 
 func illusionerGoals(m *Mob) []goalEntry {

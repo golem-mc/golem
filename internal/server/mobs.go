@@ -114,7 +114,7 @@ func mobShownOf(ent *mobEntity) mobShown {
 }
 
 func mobStackRange(m *entity.Mob) int {
-	r := entity.MobTrackingRange(m.Type)
+	r := m.Type.Size().TrackingRange
 	for _, p := range m.Passengers {
 		r = max(r, mobStackRange(p))
 	}
@@ -123,11 +123,11 @@ func mobStackRange(m *entity.Mob) int {
 
 var mobTracker = trackedKind[*mobEntity, mobShown]{
 	steppedPath: true,
-	rangeOf:     func(ent *mobEntity) int { return entity.MobTrackingRange(ent.mob.Type) },
+	rangeOf:     func(ent *mobEntity) int { return ent.mob.Type.Size().TrackingRange },
 	passengerRange: func(ent *mobEntity) int {
 		r := 0
 		if ent.rider != nil || len(ent.extra) > 0 {
-			r = entity.PlayerTrackingRange
+			r = registry.EntityTypePlayer.Size().TrackingRange
 		}
 		for _, p := range ent.mob.Passengers {
 			r = max(r, mobStackRange(p))
@@ -2699,18 +2699,11 @@ func blockFallSound(w *world.World, x, y, z float64) (registry.Sound, float32, f
 	return rules.BlockFallSound(registry.BlockOf(state))
 }
 
-func mobDisplayName(kind entity.MobType) string {
-	if name, ok := entity.MobName(kind); ok {
-		return name
-	}
-	return "Mob"
-}
-
 func mobName(ent *mobEntity) string {
 	if _, plain, ok := mobCustomName(ent); ok {
 		return plain
 	}
-	return mobTypeEnglishName(ent.mob)
+	return mobTypeName(ent.mob).Plain()
 }
 
 func (s *Server) mobKiller(ent *mobEntity) *rules.Killer {
@@ -2734,16 +2727,6 @@ func mobTypeName(m *entity.Mob) protocol.Text {
 		return protocol.Text{Translate: "entity.minecraft.villager." + strings.TrimPrefix(m.Villager.Profession, "minecraft:")}
 	}
 	return protocol.Text{Translate: "entity.minecraft." + strings.TrimPrefix(m.Type.Name(), "minecraft:")}
-}
-
-func mobTypeEnglishName(m *entity.Mob) string {
-	if m.Type == entity.TypeVillager {
-		return mobTypeName(m).Plain()
-	}
-	if name, ok := entity.MobName(m.Type); ok {
-		return name
-	}
-	return mobTypeName(m).Translate
 }
 
 func cubeSound(m *entity.Mob, jump bool) registry.Sound {

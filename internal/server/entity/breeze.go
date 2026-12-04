@@ -12,13 +12,12 @@ import (
 const TypeBreeze = registry.EntityTypeBreeze
 
 func init() {
-	kinds[TypeBreeze] = &kind{
+	kinds[TypeBreeze] = sized(TypeBreeze, &kind{
 		headRotSpeed: 25, maxHeadYRot: 30,
-		name: "Breeze", width: 0.6, height: 1.77, eyeHeight: 1.3452,
+
 		hostile: true,
 		sounds:  MobSounds{Hurt: registry.SoundEntityBreezeHurt, Death: registry.SoundEntityBreezeDeath},
-	}
-	mobTracking[TypeBreeze] = tracking{rangeChunks: 10, updateInterval: 3}
+	})
 }
 
 type breezeState struct {

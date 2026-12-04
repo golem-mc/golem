@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-const LightningTrackingRange = 16
-
 const boltStartLife = 2
 
 type Bolt struct {

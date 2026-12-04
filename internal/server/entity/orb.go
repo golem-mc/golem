@@ -21,9 +21,6 @@ const (
 	OrbHalfSize       = orbHalfSize
 	orbHeight         = 0.5
 	OrbMergeReach     = 2*orbHalfSize + orbMergeDistance
-
-	OrbTracking = 6
-	OrbInterval = 20
 )
 
 const standingEyeHeight = 1.62

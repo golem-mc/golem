@@ -7,11 +7,8 @@ import (
 )
 
 var catKind = &kind{
-	name:       "Cat",
 	fireAverse: true,
-	width:      0.6,
-	height:     0.7,
-	eyeHeight:  0.35,
+
 	babyWidth:  0.3,
 	babyHeight: 0.35,
 	babyEye:    0.34375,

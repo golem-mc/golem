@@ -83,16 +83,6 @@ func FixtureKind(name string) bool {
 	return false
 }
 
-func FixtureTrackingRange(kind string) int {
-	switch kind {
-	case FixtureMarker:
-		return 0
-	case FixtureOminousItemSpawner:
-		return 8
-	}
-	return 10
-}
-
 func FixtureTypeID(kind string) int32 {
 	id, _ := registry.EntityTypeID(kind)
 	return id

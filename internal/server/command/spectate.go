@@ -2,7 +2,7 @@ package command
 
 import (
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/internal/server/entity"
+	"github.com/golem-mc/golem/registry"
 )
 
 // Spectate is the /spectate command.
@@ -99,7 +99,7 @@ func runSpectate(src Source, input string, args []string) error {
 		spectator.SetCamera(spectator)
 		return feedbackToAdmins(src, spectateStoppedKey)
 	}
-	if !entity.SpectatableType(target.EntityType()) {
+	if id, ok := registry.EntityTypeByName(target.EntityType()); ok && id.Size().TrackingRange == 0 {
 		return src.ErrorWith(spectateCannotKey, target.DisplayName())
 	}
 	spectator.SetCamera(target)

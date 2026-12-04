@@ -17,14 +17,13 @@ const (
 )
 
 func init() {
-	kinds[TypeWarden] = &kind{
-		name: "Warden", width: float64(float32(0.9)), height: float64(float32(2.9)),
-		hostile:    true,
-		fireImmune: true, volume: 4,
+	kinds[TypeWarden] = sized(TypeWarden, &kind{
+		hostile: true,
+
+		volume: 4,
 		sounds: MobSounds{Ambient: registry.SoundEntityWardenAmbient, Hurt: registry.SoundEntityWardenHurt,
 			Death: registry.SoundEntityWardenDeath, Step: registry.SoundEntityWardenStep, StepVolume: 10},
-	}
-	mobTracking[TypeWarden] = tracking{rangeChunks: 16, updateInterval: 3}
+	})
 }
 
 type wardenState struct {

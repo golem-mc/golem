@@ -158,10 +158,14 @@ type witherBars struct {
 	bars map[int32]*witherBar
 }
 
+var witherTitle = sync.OnceValue(func() nbt.Tag {
+	return nbt.String(mobTypeName(&entity.Mob{Type: entity.TypeWither}).Plain())
+})
+
 func witherBarOf(w *world.World, ent *mobEntity) witherBarView {
 	name := ent.name
 	if !protocol.IsTextComponent(name) {
-		name = nbt.String(mobDisplayName(ent.mob.Type))
+		name = witherTitle()
 	}
 	return witherBarView{w: w, id: ent.mob.ID, wire: ent.uuid, name: name, fill: ent.mob.WitherBarFill(),
 		watchers: trackedWatchers(ent.tracked)}

@@ -72,12 +72,9 @@ func FoxVariantByName(name string) int32 {
 }
 
 var foxKind = &kind{
-	name:            "Fox",
-	pathLength:      32,
-	fireAverse:      true,
-	width:           0.6,
-	height:          0.7,
-	eyeHeight:       0.4,
+	pathLength: 32,
+	fireAverse: true,
+
 	panicPace:       foxPanicPace,
 	followPace:      1.25,
 	ambientInterval: 120,

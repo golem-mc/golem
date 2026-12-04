@@ -11,16 +11,15 @@ import (
 const TypeCreaking = registry.EntityTypeCreaking
 
 func init() {
-	kinds[TypeCreaking] = &kind{
-		name: "Creaking", width: 0.9, height: 2.7, eyeHeight: 2.3,
+	kinds[TypeCreaking] = sized(TypeCreaking, &kind{
 		hostile: true,
+
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityCreakingAmbient,
 			Death:   registry.SoundEntityCreakingDeath,
 			Step:    registry.SoundEntityCreakingStep,
 		},
-	}
-	mobTracking[TypeCreaking] = tracking{rangeChunks: 8, updateInterval: 3}
+	})
 }
 
 const (

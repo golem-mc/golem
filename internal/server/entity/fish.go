@@ -15,8 +15,7 @@ const (
 )
 
 func init() {
-	kinds[TypeCod] = &kind{
-		name: "Cod", width: 0.5, height: 0.3, eyeHeight: 0.195,
+	kinds[TypeCod] = sized(TypeCod, &kind{
 		water: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityCodAmbient,
@@ -24,9 +23,8 @@ func init() {
 			Death:   registry.SoundEntityCodDeath,
 		},
 		ambientInterval: 120,
-	}
-	kinds[TypeSalmon] = &kind{
-		name: "Salmon", width: 0.7, height: 0.4, eyeHeight: 0.26,
+	})
+	kinds[TypeSalmon] = sized(TypeSalmon, &kind{
 		water: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntitySalmonAmbient,
@@ -34,10 +32,8 @@ func init() {
 			Death:   registry.SoundEntitySalmonDeath,
 		},
 		ambientInterval: 120,
-	}
+	})
 
-	mobTracking[TypeCod] = tracking{rangeChunks: 4, updateInterval: 3}
-	mobTracking[TypeSalmon] = tracking{rangeChunks: 4, updateInterval: 3}
 }
 
 const (

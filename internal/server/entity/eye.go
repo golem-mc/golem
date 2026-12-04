@@ -6,8 +6,6 @@ import (
 )
 
 const (
-	EyeTrackingRange       = 4
-	EyeInterval            = 4
 	EyeHalfWidth           = 0.125
 	EyeHeight              = 0.25
 	EyeSpawnHeightFraction = 0.5

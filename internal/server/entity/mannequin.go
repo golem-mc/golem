@@ -11,12 +11,10 @@ import (
 )
 
 const (
-	MannequinWidth         = 0.6
-	MannequinHeight        = 1.8
-	MannequinTrackingRange = 32
-	MannequinInterval      = 2
-	MannequinHealth        = 20
-	MannequinAllLayers     = 0x7F
+	MannequinWidth     = 0.6
+	MannequinHeight    = 1.8
+	MannequinHealth    = 20
+	MannequinAllLayers = 0x7F
 )
 
 type Mannequin struct {

@@ -11,17 +11,15 @@ import (
 const TypeWither = registry.EntityTypeWither
 
 func init() {
-	kinds[TypeWither] = &kind{
-		name: "Wither", width: 0.9, height: 3.5,
-		hostile:    true,
-		fireImmune: true, flying: true,
+	kinds[TypeWither] = sized(TypeWither, &kind{
+		hostile: true,
+		flying:  true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityWitherAmbient,
 			Hurt:    registry.SoundEntityWitherHurt,
 			Death:   registry.SoundEntityWitherDeath,
 		},
-	}
-	mobTracking[TypeWither] = tracking{rangeChunks: 10, updateInterval: 3}
+	})
 }
 
 const (
