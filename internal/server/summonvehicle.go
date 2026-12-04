@@ -39,6 +39,9 @@ func (s *Server) registerSummonedVehicle(w *world.World, compound nbt.Compound, 
 		}
 		// The command's post-load processor applies to every nested body.
 		ent.mob.SetPos(x, y, z)
+		if ent.spawnReason == 0 {
+			ent.spawnReason = spawnReasonCode(reason)
+		}
 	}
 	if seat.boat != nil {
 		seat.boat.carriedPassengers = carried

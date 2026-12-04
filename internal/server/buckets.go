@@ -147,11 +147,8 @@ func (c *client) handleUseBucket(hand int32) bool {
 	return true
 }
 
-// pourBucket places the fluid source where the ray stops: in the hit cell
-// if rules.CanPlaceLiquid accepts it, else beyond the face the ray entered,
-// waterlogging that cell when it accepts the water.
-// The hand still empties if the target already holds that source or
-// evaporates the water.
+// pourBucket tries the clicked liquid container for water, falling back
+// to the cell beyond the struck face if the container refuses the pour.
 // vanilla: BucketItem.use, BucketItem.emptyContents
 func (c *client) pourBucket(w *world.World, pour fluidKind, fx, fy, fz, dx, dy, dz float64, hand int32, held protocol.ItemStack) bool {
 	hit, ok := w.ClipBlocks(fx, fy, fz, dx, dy, dz, nil)
@@ -164,31 +161,35 @@ func (c *client) pourBucket(w *world.World, pour fluidKind, fx, fy, fz, dx, dy, 
 	if !rules.MayUseItemAt(c.player.GameMode(), held, adventureTarget(w, hit.X, hit.Y, hit.Z, hit.State)) || !c.mayInteractAt(hit.X, hit.Z) {
 		return false
 	}
-	nx, ny, nz, state := hit.X, hit.Y, hit.Z, pour.source
-	hitBlock := false
-	if logged, ok := rules.CanPlaceLiquid(pour.block, hit.State, c.player.Appearance().Sneaking,
-		c.player.GameMode() == protocol.GameModeCreative); ok {
-		state, hitBlock = logged, true
-	} else {
-		offset := protocol.FaceOffset[hit.Face]
-		nx, ny, nz = hit.X+offset[0], hit.Y+offset[1], hit.Z+offset[2]
+	offset := protocol.FaceOffset[hit.Face]
+	nx, ny, nz := hit.X+offset[0], hit.Y+offset[1], hit.Z+offset[2]
+	useX, useY, useZ := nx, ny, nz
+	state := pour.source
+	creative := c.player.GameMode() == protocol.GameModeCreative
+	waterlogs := false
+	if pour.block == registry.BlockWater && blocklogic.IsLiquidBlockContainer(registry.BlockOf(hit.State)) {
+		// BucketItem.use keeps placePos even if emptyContents retries next door.
+		useX, useY, useZ = hit.X, hit.Y, hit.Z
+		if logged, ok := rules.CanPlaceLiquid(pour.block, hit.State, c.player.Appearance().Sneaking, creative); ok {
+			nx, ny, nz = useX, useY, useZ
+			state, waterlogs = logged, true
+		}
 	}
 	old := w.BlockAt(nx, ny, nz)
 	// The neighbour cell takes the water into itself too; the sneak no longer
 	// matters there. vanilla: BucketItem.emptyContents (hitResult null)
-	if !hitBlock {
-		if logged, ok := rules.CanPlaceLiquid(pour.block, old, false,
-			c.player.GameMode() == protocol.GameModeCreative); ok {
-			state, hitBlock = logged, true
+	if !waterlogs {
+		if logged, ok := rules.CanPlaceLiquid(pour.block, old, false, creative); ok {
+			state, waterlogs = logged, true
 		}
 	}
-	if !hitBlock && old != state && !rules.CanBeReplacedByFluid(old) {
+	if !waterlogs && old != state && !rules.CanBeReplacedByFluid(old) {
 		return false
 	}
 	// The creative hand keeps the filled bucket and gains another.
 	// vanilla: getEmptySuccessItem
 	result := protocol.ItemStack{ItemID: int32(registry.ItemBucket), Count: 1}
-	if c.player.GameMode() == protocol.GameModeCreative {
+	if creative {
 		result = held
 	}
 	result, ok = c.pluginBucket(hand, false, nx, ny, nz, hit.Face, held, result)
@@ -201,10 +202,10 @@ func (c *client) pourBucket(w *world.World, pour fluidKind, fx, fy, fz, dx, dy, 
 	if evaporates {
 		c.srv.evaporateWater(w, nx, ny, nz, c)
 	} else if old != state {
-		if !hitBlock {
+		if !waterlogs {
 			c.srv.dropWashedOutBlock(w, nx, ny, nz, old)
 		}
-		if hitBlock {
+		if waterlogs {
 			// vanilla: BucketItem.emptyContents: the block's placeLiquid sound plays
 			// before the bucket's.
 			c.srv.waterlogEffects(w, old, nx, ny, nz)
@@ -216,14 +217,14 @@ func (c *client) pourBucket(w *world.World, pour fluidKind, fx, fy, fz, dx, dy, 
 	// A fish bucket still releases its fish where water evaporates, and posts
 	// only entity_place: MobBucketItem.playEmptySound posts nothing.
 	// vanilla: BucketItem.use, MobBucketItem.checkExtraContent
-	if c.srv.releaseBucketMob(c.dimension(), held, nx, ny, nz) {
-		c.gameEventAtCell(rules.GameEventEntityPlace, nx, ny, nz)
+	if c.srv.releaseBucketMob(c.dimension(), held, useX, useY, useZ) {
+		c.gameEventAtCell(rules.GameEventEntityPlace, useX, useY, useZ)
 	} else if !evaporates {
 		// vanilla: BucketItem.playEmptySound; not reached where water evaporates
 		c.gameEventAtCell(rules.GameEventFluidPlace, nx, ny, nz)
 	}
 	// vanilla: BucketItem.use
-	c.placedBlockAdvancements(w, nx, ny, nz, held)
+	c.placedBlockAdvancements(w, useX, useY, useZ, held)
 	c.awardItemStat(registry.StatTypeUsed, held.ItemID, 1)
 	c.filledResult(hand, result, true)
 	return true

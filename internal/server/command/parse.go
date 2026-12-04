@@ -404,7 +404,7 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 			// with an empty value and pass the dispatcher separator check.
 			gap := input[start:token.Start]
 			switch child.Parser {
-			case ParserString, ParserResourceLoc, ParserResourceKey, ParserGamemode:
+			case ParserString, ParserResourceLoc, ParserResourceKey, ParserGamemode, ParserObjective:
 				if gap[0] == ' ' {
 					gap = ""
 				}
@@ -504,6 +504,17 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 				errs = append(errs, err)
 				continue
 			}
+		case ParserGamemode:
+			if err := parseGameModeArgument(args[0]); err != nil {
+				errs = append(errs, err)
+				continue
+			}
+		case ParserObjective:
+			// vanilla: ObjectiveArgument.parse
+			if err := parseWordArgument(args[0]); err != nil {
+				errs = append(errs, err)
+				continue
+			}
 		case ParserString:
 			// A quotable phrase or single word is read while the walk is
 			// reading it; nothing may stand behind the value.
@@ -561,19 +572,6 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 			// name stops the branch. vanilla: ResourceArgument.parse
 			if err := parseResourceArgument(child, args[0]); err != nil {
 				errs = append(errs, err)
-				continue
-			}
-		}
-		if child.Parser == ParserGamemode {
-			// A game mode is read while the walk is reading it: a word
-			// that names no mode is refused where the word ends.
-			// vanilla: GameModeArgument.parse
-			if _, ok := parseGameMode(args[0].Text); !ok {
-				errs = append(errs, &ParseError{
-					Key:    "argument.gamemode.invalid",
-					With:   []string{args[0].Text},
-					Cursor: args[0].Start + len(args[0].Text),
-				})
 				continue
 			}
 		}
@@ -640,12 +638,16 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 // players-only one that may answer anything else, both with the cursor at
 // the input's start, where vanilla rewinds.
 func parseEntityArgument(node *Node, tokens []Token, allowSelectors bool) *ParseError {
+	arg := node.EntityArg
+	// GameProfileArgument takes the whole name word before doing any lookup.
+	if arg.Profile && !strings.HasPrefix(tokens[0].Text, "@") {
+		return nil
+	}
 	span := joinSelector(tokens)
 	sel, end, err := parseSelectorWord(span.text, tokens[0].Start, allowSelectors)
 	if err != nil {
 		return err
 	}
-	arg := node.EntityArg
 	if arg.Single && sel.MaxResults > 1 {
 		key := keyTooManyEntities
 		if arg.PlayersOnly {
@@ -854,10 +856,8 @@ func readStringValue(word string) (value string, n int, err *ParseError) {
 		}
 		return "", n, &ParseError{Key: keyQuoteExpectedEnd, Cursor: n}
 	}
-	for n < len(word) && isAllowedInUnquotedString(word[n]) {
-		n++
-	}
-	return word[:n], n, nil
+	value = unquotedPrefix(word)
+	return value, len(value), nil
 }
 
 // boolArgValue joins a boolean's words back into vanilla's read text (a
@@ -891,12 +891,31 @@ func parseQuotablePhraseArgument(tokens []Token) *ParseError {
 // leftover tail (or a leading disallowed byte) is the separator check's.
 // vanilla: StringArgumentType.parse, StringReader.readUnquotedString
 func parseWordArgument(token Token) *ParseError {
-	n := 0
-	for n < len(token.Text) && isAllowedInUnquotedString(token.Text[n]) {
-		n++
-	}
+	n := len(unquotedPrefix(token.Text))
 	if n < len(token.Text) {
 		return &ParseError{Key: keyExpectedSeparator, Cursor: token.Start + n}
+	}
+	return nil
+}
+
+// unquotedPrefix reads the run of characters accepted by StringReader.readUnquotedString.
+func unquotedPrefix(s string) string {
+	n := 0
+	for n < len(s) && isAllowedInUnquotedString(s[n]) {
+		n++
+	}
+	return s[:n]
+}
+
+// vanilla: GameModeArgument.parse
+func parseGameModeArgument(token Token) *ParseError {
+	word := unquotedPrefix(token.Text)
+	cursor := token.Start + len(word)
+	if _, ok := parseGameMode(word); !ok {
+		return &ParseError{Key: "argument.gamemode.invalid", With: []string{word}, Cursor: cursor}
+	}
+	if len(word) < len(token.Text) {
+		return &ParseError{Key: keyExpectedSeparator, Cursor: cursor}
 	}
 	return nil
 }
@@ -912,11 +931,9 @@ func parseTimeArgument(token Token) *ParseError {
 		err.Cursor += token.Start
 		return err
 	}
-	n := r.cur
-	for n < len(token.Text) && isAllowedInUnquotedString(token.Text[n]) {
-		n++
-	}
-	if _, ok := timeUnits[token.Text[r.cur:n]]; !ok {
+	unit := unquotedPrefix(token.Text[r.cur:])
+	n := r.cur + len(unit)
+	if _, ok := timeUnits[unit]; !ok {
 		// The vanilla reader stands behind the unit it read when it
 		// refuses it, at the run's end rather than the word's.
 		return &ParseError{Key: keyTimeInvalidUnit, Cursor: token.Start + n}

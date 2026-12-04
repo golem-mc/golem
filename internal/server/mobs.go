@@ -1415,6 +1415,10 @@ func (m mobStrike) teamGated() bool {
 	return m.touch || m.puff > 0 || m.dragonContact
 }
 
+func (m mobStrike) isGoatRam() bool {
+	return m.ram && m.mob.Type == entity.TypeGoat
+}
+
 // landingBlow runs a monster's blow through the player damage pipeline,
 // difficulty-scaled (vanilla: Player.hurt), with the monster named in the
 // death message.
@@ -1469,20 +1473,31 @@ func (s *Server) landingBlow(strike mobStrike, clients []*client) {
 	if strike.beam > 0 {
 		s.guardianBeam(strike, victim)
 	}
-	dealt, extra := strike.mob.BlowEnchantments(protocol.EntityTypePlayer, strike.damage, func(ctx *rules.EnchContext) {
-		s.bindBlowLoot(strike.w, ctx, attackBody{mob: strike.mob}, attackBody{player: victim}, false)
-	})
+	goatRam := strike.isGoatRam()
+	dealt, extra := strike.damage, 0.0
+	// vanilla: RamTarget.tick uses the attack attribute directly and applies
+	// the weapon's post-attack effects only once the hurt lands.
+	if !goatRam {
+		dealt, extra = strike.mob.BlowEnchantments(protocol.EntityTypePlayer, dealt, func(ctx *rules.EnchContext) {
+			s.bindBlowLoot(strike.w, ctx, attackBody{mob: strike.mob}, attackBody{player: victim}, false)
+		})
+	}
 	if strike.roar {
 		extra = 0
 	}
 	scaled := rules.MobAttackAfterDifficulty(dealt, strike.w.Difficulty())
 	if scaled <= 0 {
-		return
+		// vanilla: RamTarget.tick shoves even when the goat deals zero damage.
+		if !goatRam {
+			return
+		}
+		scaled = 0
 	}
 	damageType := rules.DamageTypeMobAttack
-	if strike.ram && !entity.IsNautilus(strike.mob.Type) {
+	if goatRam {
 		damageType = rules.DamageTypeMobAttackNoAggro
 	}
+	postAttackType := damageType
 	if strike.mob.Type == entity.TypeBee {
 		damageType = rules.DamageTypeSting
 	}
@@ -1557,7 +1572,7 @@ func (s *Server) landingBlow(strike mobStrike, clients []*client) {
 			victim.igniteForTicksBy(secs*20, by)
 		}
 		s.postAttack(strike.w, attackBody{mob: strike.mob}, attackBody{player: victim}, strike.mob.MainHand, &rules.EnchContext{
-			DamageType: rules.DamageTypeMobAttack, Direct: true,
+			DamageType: postAttackType, Direct: true,
 			Victim: protocol.EntityTypePlayer, Attacker: strike.mob.TypeID(), DirectAttacker: strike.mob.TypeID(),
 		}, syncVelocityAfterTravel)
 	}
@@ -1640,14 +1655,18 @@ func (s *Server) landingMobBlow(strike mobStrike) {
 		s.mobsMu.Unlock()
 		return
 	}
-	dealt, extra := strike.mob.BlowEnchantments(victim.TypeID(), strike.damage, func(ctx *rules.EnchContext) {
-		s.bindBlowLoot(strike.w, ctx, attackBody{mob: strike.mob}, attackBody{mob: victim}, true)
-	})
+	goatRam := strike.isGoatRam()
+	dealt, extra := strike.damage, 0.0
+	if !goatRam {
+		dealt, extra = strike.mob.BlowEnchantments(victim.TypeID(), dealt, func(ctx *rules.EnchContext) {
+			s.bindBlowLoot(strike.w, ctx, attackBody{mob: strike.mob}, attackBody{mob: victim}, true)
+		})
+	}
 	// The spikes are read before the blow lands. vanilla: Guardian.hurtServer
 	thorns := strike.beam == 0 && victim.ThornsOut()
 	damageType := rules.DamageTypeMobAttack
 	var landed bool
-	if strike.ram && !entity.IsNautilus(strike.mob.Type) {
+	if goatRam {
 		damageType = rules.DamageTypeMobAttackNoAggro
 		landed = victim.HurtByRam(dealt, strike.mob).Accepted
 	} else {
@@ -3232,6 +3251,8 @@ type inkCloud struct {
 	sound         registry.Sound
 	particle      int32
 	x, y, z       float64
+	origin        [3]float64
+	directions    [30][3]float32
 	volume, pitch float32
 	silent        bool
 }
@@ -3255,7 +3276,7 @@ func takeInk(m *entity.Mob) *inkCloud {
 		sound:    m.Sounds().Squirt,
 		particle: protocol.ParticleSquidInk,
 		x:        m.X,
-		y:        m.Y + 0.5,
+		y:        m.Y,
 		z:        m.Z,
 		volume:   m.SoundVolume(),
 		pitch:    m.VoicePitch(),
@@ -3264,18 +3285,34 @@ func takeInk(m *entity.Mob) *inkCloud {
 	if m.Type == entity.TypeGlowSquid {
 		cloud.particle = protocol.ParticleGlowSquidInk
 	}
+	cloud.origin[0], cloud.origin[1], cloud.origin[2] = m.SquidInk(&cloud.directions)
 	return cloud
 }
 
-// sendInk plays the squirt sound and thirty ink particles. Vanilla sends
-// thirty packets, each around the body's tilt; one shared-form packet here
-// scatters them over the box the directions span, at their drawn speed.
+// sendInk plays the squirt sound and tells the directional ink burst.
 func (s *Server) sendInk(w *world.World, kind entity.MobType, cloud *inkCloud) {
 	if cloud == nil {
 		return
 	}
 	s.broadcastVoiceID(w, kind, cloud.silent, cloud.x, cloud.y, cloud.z, cloud.sound, cloud.volume, cloud.pitch)
-	s.sendParticles(w, cloud.particle, cloud.x, cloud.y, cloud.z, 0.3, 0.3, 0.3, 0.1, 30)
+	x, y, z := cloud.origin[0], cloud.origin[1], cloud.origin[2]
+	recipients := s.particleRecipients(w, x, y, z, particleRange)
+	if len(recipients) == 0 {
+		return
+	}
+	var packets [len(cloud.directions)]outbound
+	for i, dir := range cloud.directions {
+		// A count of zero sends one particle with velocity dir * speed.
+		// vanilla: ClientPacketListener.handleParticleEvent
+		packets[i] = outbound{id: protocol.IDPlayLevelParticles,
+			data: particlesPayload(cloud.particle, false, x, y, z, dir[0], dir[1], dir[2], 0.1, 0)}
+		shareOutbound(&packets[i], len(recipients))
+	}
+	var sends sendList
+	for _, c := range recipients {
+		sends.addAll(c, w, packets[:])
+	}
+	sends.send()
 }
 
 // sendMobInk tells the ink of a hurt the mob tick read and cleared.

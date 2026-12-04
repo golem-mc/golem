@@ -219,23 +219,12 @@ func (m *Mob) travelInWater(w World, scan *contactScan, gravity float64, isFalli
 		m.VY = 0.2
 	}
 	m.VX *= float64(slowDown)
-	m.VY *= float64(float32(0.8))
+	m.VY = fluidFallVelocity(m.VY*float64(float32(0.8)), gravity, isFalling)
 	m.VZ *= float64(slowDown)
-	if gravity != 0 {
-		// vanilla: LivingEntity.getFluidFallingAdjustedMovement
-		// The minimum survives the next tick's small-velocity gate.
-		adjustedY := m.VY - gravity/16
-		if isFalling && math.Abs(adjustedY) < 0.003 && math.Abs(m.VY-0.005) >= 0.003 {
-			adjustedY = -0.003
-		}
-		m.VY = adjustedY
-	}
 	m.jumpOutOfFluid(w, oldY)
 }
 
-// travelInLava is LivingEntity.travelInLava: the water's acceleration, then
-// depth-dependent drag (shallow: 0.8 on the vertical then a sixteenth of the
-// fall off; deep: everything halved), then a quarter of gravity down.
+// vanilla: LivingEntity.travelInLava
 func (m *Mob) travelInLava(w World, scan *contactScan, gravity float64, isFalling bool, oldY float64) {
 	if m.walk.speed > 0 {
 		input := math.Min(1, m.walk.speed*0.98)
@@ -245,9 +234,8 @@ func (m *Mob) travelInLava(w World, scan *contactScan, gravity float64, isFallin
 	m.move(w, scan, m.VX, m.VY, m.VZ)
 	if m.lavaFluid.height <= m.fluidJumpThreshold() {
 		m.VX *= 0.5
-		m.VY *= 0.8
+		m.VY = fluidFallVelocity(m.VY*float64(float32(0.8)), gravity, isFalling)
 		m.VZ *= 0.5
-		m.VY -= gravity / 16
 	} else {
 		m.VX *= 0.5
 		m.VY *= 0.5

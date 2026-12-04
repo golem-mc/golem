@@ -1323,7 +1323,9 @@ func armorStandTagAs(ent *armorStandEntity, id string) *nbt.OrderedCompound {
 	writeEntityBaseTag(tag, id, s.X, s.Y, s.Z, s.VX, s.VY, s.VZ, s.Yaw, ent.look.pitch,
 		ent.uuid, s.OnGround, ent.portal.Cooldown, s.FireTicks, 0, s.NoGravity)
 	tag.Set("Invulnerable", boolTag(s.Invulnerable))
-	putEntityOptions(tag, ent.custom, ent.look.silent, s.NoGravity, ent.look, ent.tags)
+	look := ent.look
+	look.fallDistance = s.FallDistance
+	putEntityOptions(tag, ent.custom, look.silent, s.NoGravity, look, ent.tags)
 	tag.Set("Health", nbt.Float(s.Health))
 	// vanilla: LivingEntity.addAdditionalSaveData
 	living := s.LivingState
@@ -1441,6 +1443,7 @@ func applyArmorStandFields(ent *armorStandEntity, compound nbt.Compound) {
 		stand.DisabledSlots = slots
 	}
 	ent.look = entityLookOf(compound)
+	stand.FallDistance = ent.look.fallDistance
 	if attrs, ok := nbt.Get[nbt.List](compound, "attributes"); ok {
 		stand.Attributes().Load(attrs)
 	}

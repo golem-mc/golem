@@ -99,3 +99,50 @@ func TestContainerViewerRegistry(t *testing.T) {
 		t.Fatalf("disconnected viewers = %v", got)
 	}
 }
+
+func TestVehicleViewerRegistry(t *testing.T) {
+	t.Parallel()
+	p := &player.Player{UUID: uuid.New()}
+	p.SetVitals(player.Vitals{GameMode: protocol.GameModeSpectator})
+	s := &Server{clients: make(map[uuid.UUID]*client)}
+	c := &client{srv: s, player: p}
+	s.clients[p.UUID] = c
+	cart, boat := &minecartEntity{}, &boatEntity{}
+	cartKey, boatKey := vehicleViewerKey{cart: cart}, vehicleViewerKey{boat: boat}
+	check := func(k vehicleViewerKey, window *openWindow) {
+		t.Helper()
+		got, found := s.viewers.byVehicle[k]
+		if window == nil {
+			if found {
+				t.Fatalf("vehicle still has a bucket with %d viewers", len(got))
+			}
+			return
+		}
+		if !slices.Equal(got, []containerViewer{{c, window}}) {
+			t.Fatalf("vehicle viewers = %v, want the current window", got)
+		}
+	}
+	cartWindow := &openWindow{cart: cart}
+	c.setOpenWindow(cartWindow)
+	check(cartKey, cartWindow)
+	boatWindow := &openWindow{boat: boat}
+	c.setOpenWindow(boatWindow)
+	check(cartKey, nil)
+	check(boatKey, boatWindow)
+	s.syncVehicleViewers(vehicleViewerKey{boat: &boatEntity{}}, func() []protocol.ItemStack {
+		t.Fatal("cloned cargo for a different boat")
+		return nil
+	})
+
+	// A stale entry for the old connection must be ignored even if its UUID
+	// has rejoined. The departure's close drops the old window's references.
+	s.clients[p.UUID] = &client{srv: s, player: p}
+	s.syncVehicleViewers(boatKey, func() []protocol.ItemStack {
+		t.Fatal("cloned cargo for an unregistered viewer")
+		return nil
+	})
+	if err := c.closeWindows(false, true, true); err != nil {
+		t.Fatal(err)
+	}
+	check(boatKey, nil)
+}

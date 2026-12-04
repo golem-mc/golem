@@ -359,12 +359,18 @@ func (s *Server) attachSeat(link *seatLink, vehicle uuid.UUID) bool {
 		return false
 	}
 	s.seatRiders = append(s.seatRiders, link)
+	var send mobSend
+	var playSound bool
 	if mount := s.happyGhastSeatVehicleLocked(link); mount != nil {
 		// A loaded rider counts before the first seat pass.
-		mount.SetSharedSeatOccupied(true)
+		sound := mount.SetSharedSeatOccupied(true)
+		send, playSound = mobVoiceIDSend(link.w, mount, sound, 1, 1)
 	}
 	s.fixturesMu.Unlock()
 	s.mobsMu.Unlock()
+	if playSound {
+		s.sendMobSends([]mobSend{send})
+	}
 	if ent, ok := link.ref.(*mannequinEntity); ok {
 		s.mannequinsMu.Lock()
 		ent.mannequin.Pose = protocol.PoseStanding
@@ -804,18 +810,26 @@ func (s *Server) ridersOfLocked(vehicle uuid.UUID) []*seatLink {
 
 func (s *Server) detachSeat(link *seatLink) bool {
 	s.mobsMu.Lock()
-	defer s.mobsMu.Unlock()
 	s.fixturesMu.Lock()
-	defer s.fixturesMu.Unlock()
 	if !seatOf(link.ref).link.CompareAndSwap(link, nil) {
+		s.fixturesMu.Unlock()
+		s.mobsMu.Unlock()
 		return false
 	}
 	s.seatRiders = slices.DeleteFunc(s.seatRiders, func(r *seatLink) bool { return r == link })
+	var send mobSend
+	var playSound bool
 	if mount := s.happyGhastSeatVehicleLocked(link); mount != nil {
 		occupied := slices.ContainsFunc(s.seatRiders, func(r *seatLink) bool {
 			return r.vehicle == link.vehicle && r.w == link.w
 		})
-		mount.SetSharedSeatOccupied(occupied)
+		sound := mount.SetSharedSeatOccupied(occupied)
+		send, playSound = mobVoiceIDSend(link.w, mount, sound, 1, 1)
+	}
+	s.fixturesMu.Unlock()
+	s.mobsMu.Unlock()
+	if playSound {
+		s.sendMobSends([]mobSend{send})
 	}
 	return true
 }

@@ -62,7 +62,7 @@ func (m *Mob) PlayerBoarded() registry.Sound {
 	// A player on top holds it still again on the next tick.
 	// vanilla: HappyGhast.addPassenger
 	m.SetMetadataStillTimeout(0)
-	if len(m.PassengerIDs()) == 1 {
+	if !m.sharedSeatOccupied && len(m.PassengerIDs()) == 1 {
 		return registry.SoundEntityHappyGhastHarnessGogglesDown
 	}
 	return registry.SoundNone
@@ -83,15 +83,20 @@ func (m *Mob) PlayerLeft() registry.Sound {
 	return registry.SoundNone
 }
 
-// SetSharedSeatOccupied updates the happy ghast's occupancy by fixtures, stands and mannequins.
-func (m *Mob) SetSharedSeatOccupied(occupied bool) {
+// SetSharedSeatOccupied updates shared seat occupancy and returns the sound for a first or last passenger.
+// vanilla: HappyGhast.addPassenger, HappyGhast.removePassenger
+func (m *Mob) SetSharedSeatOccupied(occupied bool) registry.Sound {
 	if m.Type != TypeHappyGhast || m.sharedSeatOccupied == occupied {
-		return
+		return registry.SoundNone
 	}
 	m.sharedSeatOccupied = occupied
-	if !occupied {
-		m.clearHappyGhastHomeAfterDismount()
+	if occupied && !m.isVehicle() {
+		return registry.SoundEntityHappyGhastHarnessGogglesDown
 	}
+	if !occupied && m.clearHappyGhastHomeAfterDismount() {
+		return registry.SoundEntityHappyGhastHarnessGogglesUp
+	}
+	return registry.SoundNone
 }
 
 func (m *Mob) happyGhastHasPassengers() bool { return m.sharedSeatOccupied || m.isVehicle() }

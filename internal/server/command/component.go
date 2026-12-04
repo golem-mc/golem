@@ -54,17 +54,18 @@ func componentFailure(tag nbt.Tag, text string) string {
 	return componentCodecMessage(tag)
 }
 
-// checkSNBTComponent reads a component argument's SNBT during the walk,
-// refusing malformed or trailing text in place; a non-component value is
-// left to componentAfter.
-// vanilla: ComponentArgument.parse
+// checkSNBTComponent checks the codec before looking for a separator.
+// vanilla: CommandArgumentParser.withCodec
 func checkSNBTComponent(text string) *ParseError {
-	_, end, perr := nbt.ParseValueTag(text)
+	tag, end, perr := nbt.ParseValueTag(text)
 	if perr != nil {
 		if perr.Key == "" {
 			return nil
 		}
 		return nbtParseError(perr, 0)
+	}
+	if message := registry.TextComponentMalformed(tag); message != "" {
+		return &ParseError{Key: componentInvalidKey, With: []string{message}}
 	}
 	if strings.TrimSpace(text[end:]) != "" {
 		return &ParseError{Key: keyExpectedSeparator, Cursor: end}
