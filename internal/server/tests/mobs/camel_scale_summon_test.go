@@ -1,7 +1,7 @@
 package mobs
 
 import (
-	"math"
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: Entity.refreshDimensions, Entity.fudgePositionAfterSizeChange keep
-// the old centre as a loaded scale attribute grows an adult's box, on the
-// mob's first tick: 120 + 2.375/2 - 3.5625/2 = 119.40625. A baby's box was
-// refreshed with the scale at load, and a vex holds noPhysics, so both stay.
 func TestASummonedScaledMobRefreshesOnItsFirstTick(t *testing.T) {
 	t.Parallel()
 	const name = "CamelScale"
@@ -34,22 +30,32 @@ func TestASummonedScaledMobRefreshesOnItsFirstTick(t *testing.T) {
 		}
 		return y
 	}
-	for i, tc := range []struct {
+	cases := []struct {
 		tag, kind, extra string
 		scale            string
-		before, after    float64
+		x, z             float64
+		after            float64
 	}{
-		{"adult", "camel", "Age:0,", "1.5", 120, 119.40625},
-		{"baby", "camel", "Age:-24000,", "1.5", 120, 120},
-		{"vex", "vex", "", "2", 120, 120},
-	} {
-		srv.RunLine("summon minecraft:" + tc.kind + " " + strconv.Itoa(4+i*8) + ".5 120 0.5 {" + tc.extra + "NoAI:1b,NoGravity:1b,Tags:[\"" + tc.tag +
-			"\"],attributes:[{id:\"minecraft:scale\",base:" + tc.scale + "d}]}")
-		if y := readY(tc.tag); y != tc.before {
-			t.Errorf("%s before its first tick: Y %v, want %v", tc.tag, y, tc.before)
+		{"adult", "camel", "Age:0,", "1.5", 3.5, 3.5, 119.40625},
+		{"baby", "camel", "Age:-24000,", "1.5", 11.5, 3.5, 120},
+		{"sitting", "camel", "Age:0,LastPoseTick:-1L,", "1.5", 3.5, 11.5, 120},
+		{"edited", "camel", "Age:0,LastPoseTick:1L,", "1.5", 11.5, 11.5, 119.2578125},
+		{"vex", "vex", "", "2", 7.5, 7.5, 120},
+	}
+	for _, tc := range cases {
+		srv.RunLine(fmt.Sprintf(`summon minecraft:%s %g 120 %g {%sNoAI:1b,NoGravity:1b,Tags:[%q],attributes:[{id:"minecraft:scale",base:%sd}]}`,
+			tc.kind, tc.x, tc.z, tc.extra, tc.tag, tc.scale))
+		if y := readY(tc.tag); y != 120 {
+			t.Errorf("%s before its first tick: Y %v, want 120", tc.tag, y)
 		}
-		servertest.RunTicks(t, srv, 1)
-		if y := readY(tc.tag); math.Abs(y-tc.after) > 1e-9 {
+	}
+	srv.RunLine("attribute @e[tag=edited,limit=1] minecraft:scale base set 1.625")
+	if y := readY("edited"); y != 120 {
+		t.Errorf("edited after setting scale while held: Y %v, want 120", y)
+	}
+	servertest.RunTicks(t, srv, 1)
+	for _, tc := range cases {
+		if y := readY(tc.tag); y != tc.after {
 			t.Errorf("%s after its first tick: Y %v, want %v", tc.tag, y, tc.after)
 		}
 	}

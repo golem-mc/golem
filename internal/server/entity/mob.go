@@ -1429,6 +1429,14 @@ const (
 	playerMemoryTicks = 100
 )
 
+type loadedScaleRefresh uint8
+
+const (
+	noLoadedScaleRefresh loadedScaleRefresh = iota
+	checkLoadedScale
+	pendingLoadedScale
+)
+
 // Mob is one simulated mob. X, Y, Z are its feet, with the box around them;
 // Yaw is the body's, Pitch and HeadYaw the head's. A mob at zero Health is
 // Dead until the tick that reports the death removes it. Rand drives every
@@ -1483,12 +1491,8 @@ type Mob struct {
 	// vanilla: Entity.baseTick
 	wasInPowderSnow, lastInPowderSnow bool
 
-	dimsValid bool
-	// loadRefresh is the box a summon held before its loaded scale applied.
-	loadRefresh struct {
-		width, height float64
-		pending       bool
-	}
+	dimsValid         bool
+	loadScaleRefresh  loadedScaleRefresh
 	bbWidth, bbHeight float64
 
 	// wolf is a wolf's wet-and-shake state.
@@ -2568,7 +2572,9 @@ func (m *Mob) SetAge(w World, age int) {
 	if wasBaby != m.IsBaby() {
 		m.ageBoundaryReached()
 	}
-	m.refreshDimensions(w, oldWidth, oldHeight)
+	if m.loadScaleRefresh != pendingLoadedScale {
+		m.refreshDimensions(w, oldWidth, oldHeight)
+	}
 	m.syncFlyingGoals()
 }
 
@@ -3539,27 +3545,16 @@ func (m *Mob) cacheBoxDimensions() {
 	m.dimsValid = true
 }
 
-// DeferLoadedScaleRefresh queues the box refresh a loaded scale attribute
-// causes, for the mob's first tick. An adult's box is unscaled until then; a
-// baby's was refreshed with the scale already present at load, and a vex holds
-// noPhysics through the refresh, so neither moves.
-// vanilla: LivingEntity.onAttributeUpdated, Entity.refreshDimensions, Vex.tick
+// DeferLoadedScaleRefresh is called before loading a tagged summon.
 func (m *Mob) DeferLoadedScaleRefresh() {
-	if m.Type == TypeVex || m.IsBaby() {
-		return
-	}
-	m.loadRefresh.width, m.loadRefresh.height = m.boxDimensionsAt(1)
-	m.loadRefresh.pending = true
+	m.loadScaleRefresh = checkLoadedScale
 }
 
 func (m *Mob) boxDimensions() (width, height float64) {
-	return m.boxDimensionsAt(m.attrScale())
-}
-
-func (m *Mob) boxDimensionsAt(scale float64) (width, height float64) {
 	if m.Sleeping && m.Type == TypeVillager {
 		return sleepingBox, sleepingBox
 	}
+	scale := m.attrScale()
 	return m.poseWidth() * scale, m.poseHeight() * scale
 }
 
@@ -5197,10 +5192,9 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 	if m.Health <= 0 && m.Type != TypeEnderDragon {
 		return m.deathStep(out, w, players, others)
 	}
-	m.ticked = true
-	if m.loadRefresh.pending {
-		m.loadRefresh.pending = false
-		m.refreshDimensions(w, m.loadRefresh.width, m.loadRefresh.height)
+	if !m.ticked {
+		m.ticked = true
+		m.applyLoadedScale(w)
 	}
 	if m.RidesVehicle {
 		// vanilla: Entity.rideTick
