@@ -180,6 +180,9 @@ func (s *Server) tickEndCrystals() {
 		}
 		if ent.riding() {
 			c.VX, c.VY, c.VZ = 0, 0, 0
+			if gate.ticks(ent.w, c.X, c.Z) {
+				ent.portal.Step(registry.BlockAir.DefaultState(), rules.PortalTransitionTime, portalCooldownTicks)
+			}
 		} else {
 			state, kind, due := gate.stepPortal(ent.w, c.X, c.Y, c.Z, &ent.portal, portalCooldownTicks)
 			s.notePortalTouch(nil, ent.uuid, ent.w, c.X, c.Y, c.Z, state)

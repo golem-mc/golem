@@ -371,17 +371,14 @@ func cachedFaceOccludes(srcState, dstState uint16, axis int, positive bool) bool
 	return occludes
 }
 
-// mergedFaceOccludes reports whether the face between two shapes is blocked:
-// either is the full cube, or the union of their edge slices (each reaching the
-// face from its own side) covers it.
-// vanilla: Shapes.mergedFaceOccludes
 func mergedFaceOccludes(src, dst []box, axis int, positive bool) bool {
 	first, second := src, dst
 	if !positive {
 		first, second = dst, src
 	}
 	eps := 1e-7
-	var face []faceRect
+	var faceBuf [8]faceRect
+	face := faceBuf[:0]
 	for _, b := range first {
 		if boxMax(b, axis) >= 1-eps {
 			face = append(face, projectFace(b, axis))
@@ -395,24 +392,19 @@ func mergedFaceOccludes(src, dst []box, axis int, positive bool) bool {
 	return faceCoversUnit(face)
 }
 
-// faceCoversUnit reports whether the rectangles cover the unit square, by
-// vanilla's coordinate compression: cut at every edge, each cell must lie under
-// some rectangle.
 func faceCoversUnit(rects []faceRect) bool {
 	if len(rects) == 0 {
 		return false
 	}
 	eps := 1e-7
-	for range 2 {
-		for _, r := range rects {
-			if r.a0 < -eps || r.a1 > 1+eps || r.b0 < -eps || r.b1 > 1+eps {
-				// Out of range: the vanilla shape never leaves the block.
-				return false
-			}
+	for _, r := range rects {
+		if r.a0 < -eps || r.a1 > 1+eps || r.b0 < -eps || r.b1 > 1+eps {
+			return false
 		}
 	}
-	us := faceEdges(rects, 0)
-	vs := faceEdges(rects, 1)
+	var uBuf, vBuf [18]float64
+	us := faceEdges(uBuf[:0], rects, 0)
+	vs := faceEdges(vBuf[:0], rects, 1)
 	for i := 0; i+1 < len(us); i++ {
 		for j := 0; j+1 < len(vs); j++ {
 			loU, hiU := us[i], us[i+1]
@@ -432,10 +424,8 @@ func faceCoversUnit(rects []faceRect) bool {
 	return true
 }
 
-// faceEdges collects the rectangle edges along one face axis, clamped, sorted,
-// with 0 and 1 included.
-func faceEdges(rects []faceRect, which int) []float64 {
-	vals := []float64{0, 1}
+func faceEdges(vals []float64, rects []faceRect, which int) []float64 {
+	vals = append(vals, 0, 1)
 	for _, r := range rects {
 		lo, hi := r.a0, r.a1
 		if which == 1 {

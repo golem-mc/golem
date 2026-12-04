@@ -39,10 +39,12 @@ func BenchmarkChunkPacket(b *testing.B) {
 	})
 
 	// A campfire's update tag carries its items, glint override included.
+	var campfire *BlockEntity
 	for i := range 4 {
 		x := int32(i)
 		w.SetBlock(x, GroundLevel+1, 5, registry.BlockStates["minecraft:campfire"])
-		w.EnsureBlockEntity(x, GroundLevel+1, 5, KindCampfire).Use(func(be *BlockEntity) {
+		campfire = w.EnsureBlockEntity(x, GroundLevel+1, 5, KindCampfire)
+		campfire.Use(func(be *BlockEntity) {
 			for slot := range be.Slots {
 				be.Slots[slot] = protocol.ItemStack{
 					ItemID: int32(registry.ItemPorkchop), Count: 1, GlintOverride: protocol.GlintHidden,
@@ -53,6 +55,16 @@ func BenchmarkChunkPacket(b *testing.B) {
 	b.Run("4campfiresglint", func(b *testing.B) {
 		b.ReportAllocs()
 		for range b.N {
+			w.ChunkPacket(loaded)
+		}
+	})
+
+	// A use of a campfire advances its update-tag generation, so every packet
+	// rebuilds the block entities' update tags.
+	b.Run("4campfiresglintrebuild", func(b *testing.B) {
+		b.ReportAllocs()
+		for range b.N {
+			campfire.Use(func(*BlockEntity) {})
 			w.ChunkPacket(loaded)
 		}
 	})

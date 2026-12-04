@@ -48,8 +48,8 @@ func (m *Mob) takeDidSpit() bool {
 // a body hit hurts and the spit flies on, a block ends it; then it drags,
 // falls, and is discarded when its box holds no air or it is in water.
 func (t *Thrown) stepSpit(w World, owner *ArrowTarget, targets []ArrowTarget) []ThrownEvent {
-	// vanilla: LlamaSpit.tick, super.tick ahead of the flight
-	events := t.touchWater(w)
+	// Fluid contact and fire ticking precede flight.
+	events, _ := t.touchWater(w)
 	if t.FireTicks > 0 {
 		t.FireTicks--
 	}

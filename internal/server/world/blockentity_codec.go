@@ -338,7 +338,7 @@ func (b *BlockEntity) codec(c *beCodec) {
 	if lockableKind(b.Kind) && b.Kind != KindBeacon {
 		field(c, "lock", &b.Lock, beCompound, nil)
 	}
-	if b.Kind != KindCopperGolemStatue && b.Kind != KindBeacon {
+	if nameableKind(b.Kind) && b.Kind != KindBeacon {
 		field(c, "CustomName", &b.CustomName, beText, nil)
 	}
 	// Furnaces, brewing stands, crafters and pots write their contents between
