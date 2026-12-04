@@ -100,12 +100,12 @@ func (ent *mobEntity) saveAttributes(tag nbt.CompoundTag) {
 	a := m.Attributes()
 	loaded, _ := nbt.Get[nbt.List](tag.Entries(), "attributes")
 	if a == nil {
-		if !m.NativeAttributeInstances() && !m.Ticked() && len(loaded.Items) == 0 {
+		if !m.NativeAttributeInstances() && !m.Ticked && len(loaded.Items) == 0 {
 			return
 		}
 		a = m.BuildAttributes(savedAttributes(ent.saved))
 	}
-	if out := a.SaveInstances(&loaded, m.Ticked()); out != nil {
+	if out := a.SaveInstances(&loaded, m.Ticked); out != nil {
 		tag.Set("attributes", *out)
 	}
 }

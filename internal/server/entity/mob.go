@@ -1525,7 +1525,7 @@ type Mob struct {
 	Discarded            bool
 	herdTicked, herdKept bool
 	Dormant              bool
-	ticked               bool
+	Ticked               bool
 
 	HurtByPlayer      bool
 	HurtByMelee       bool
@@ -3960,8 +3960,8 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 	if m.Health <= 0 && m.Type != TypeEnderDragon {
 		return m.deathStep(out, w, players, others)
 	}
-	if !m.ticked {
-		m.ticked = true
+	if !m.Ticked {
+		m.Ticked = true
 		m.applyLoadedScale(w)
 	}
 	if m.RidesVehicle {
