@@ -147,14 +147,20 @@ func BenchmarkTickOrbsTracked(b *testing.B) {
 	}
 }
 
-// BenchmarkTickOrbsInLava runs the orb tick over invulnerable orbs held in
-// lava, so every tick reaches the lava damage guard.
 func BenchmarkTickOrbsInLava(b *testing.B) {
+	benchmarkTickOrbsOnBlock(b, registry.BlockLava, 0.2)
+}
+
+func BenchmarkTickOrbsOnCactus(b *testing.B) {
+	benchmarkTickOrbsOnBlock(b, registry.BlockCactus, 1)
+}
+
+func benchmarkTickOrbsOnBlock(b *testing.B, block registry.Block, height float64) {
 	s, w := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {
 		x, z := trackerBenchSpot(i)
-		w.SetBlock(int32(math.Floor(x)), world.GroundLevel, int32(math.Floor(z)), registry.BlockLava.DefaultState())
-		it := s.spawnOrb(w, x, float64(world.GroundLevel)+0.2, z, 0, 0, 0, 1+i%7)
+		w.SetBlock(int32(math.Floor(x)), world.GroundLevel, int32(math.Floor(z)), block.DefaultState())
+		it := s.spawnOrb(w, x, float64(world.GroundLevel)+height, z, 0, 0, 0, 1+i%7)
 		it.orb.Age = -1 << 30
 		it.orb.Invulnerable = true
 	}
@@ -169,6 +175,14 @@ func BenchmarkTickOrbsInLava(b *testing.B) {
 	b.StopTimer()
 	if n := len(s.orbs); n != trackerBenchBodies {
 		b.Fatalf("%d orbs after the run, want %d", n, trackerBenchBodies)
+	}
+	if block == registry.BlockCactus {
+		for _, it := range s.orbs {
+			o := it.orb
+			if w.BlockAt(int32(math.Floor(o.X)), int32(math.Floor(o.Y)), int32(math.Floor(o.Z))) != block.DefaultState() {
+				b.Fatalf("orb at (%g, %g, %g) left the cactus", o.X, o.Y, o.Z)
+			}
+		}
 	}
 }
 
