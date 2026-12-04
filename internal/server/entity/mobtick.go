@@ -16,8 +16,11 @@ func (m *Mob) baseTick(w World, scan *contactScan, players []Player, events []Mo
 	// at the full fifteen seconds.
 	wasInWater := m.InWater()
 	m.updateMobFluids(w)
+	if m.InLava() {
+		m.FallDistance *= 0.5
+	}
 	if !wasInWater && m.InWater() && m.Age > 1 {
-		events = m.waterSplash(events)
+		events = m.waterSplash(events, m.VX, m.VY, m.VZ)
 	}
 	if m.Type == TypeStrider {
 		events = m.striderVoiceStep(events)

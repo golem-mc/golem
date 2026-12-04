@@ -1039,7 +1039,7 @@ func (m *Mob) RejectsMove(w MoveCollisionWorld, fromX, fromY, fromZ, x, y, z flo
 // vanilla: Entity.doCheckFallDamage, AbstractHorse.causeFallDamage, HappyGhast.checkFallDamage
 func (m *Mob) RideLanding(w World, fromX, fromY, fromZ float64, onGround bool) (landed, damage float64, hurt, soft bool, effect rules.FallEffect) {
 	if m.Type != TypeHappyGhast {
-		m.bankFall(w, fromX, fromY, fromZ)
+		m.bankFall(w, fromX, fromY, fromZ, m.waterAtFeet(w))
 	}
 	if !onGround || m.Type == TypeHappyGhast {
 		return 0, 0, false, false, rules.FallEffect{Scale: 1, Modifier: 1, DamageType: rules.DamageTypeFall}
