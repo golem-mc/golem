@@ -12,31 +12,20 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// RollExperience rolls a death's experience (LivingEntity.dropExperience
-// into ExperienceOrb.award): the kind's base (Animal.getBaseExperienceReward's
-// 1-3, or the Monster constructor's 5) plus, for a kind on
-// Mob.getBaseExperienceReward (a fixed positive reward; not Piglin or Hoglin,
-// which return xpReward, nor Animal's 1-3), 1-3 per held or worn stack with
-// drop chance at most 1, i.e. all but guaranteed drops. Rolls use the mob's own dice. An animal baby gives nothing
-// (shouldDropExperience reads !isBaby()), but Monster and Hoglin override it to true;
-// Zombie.getBaseExperienceReward scales a baby's reward by 2.5.
 func (m *Mob) RollExperience(killer rules.LootKiller) int {
 	xp := m.baseExperience()
 	if len(killer.CreditedPieces) == 0 {
 		return xp
 	}
-	// vanilla: LivingEntity.getExperienceReward
 	ctx := rules.EnchContext{DamageType: m.lastDamageSource(), Victim: m.typeID(), Attacker: int32(registry.EntityTypePlayer), DirectAttacker: -1}
 	return rules.MobExperience(killer.CreditedPieces, &ctx, m.Rand, xp)
 }
 
-// baseExperience is the reward before the killer's enchantments.
 func (m *Mob) baseExperience() int {
 	if m.Type == TypeTadpole || m.IsBaby() && (!MonsterKind(m.Type) || m.Type == TypeZombieHorse || m.Type == TypeZombieNautilus) {
 		return 0
 	}
 	if m.Type == TypeChicken && m.ChickenJockey {
-		// vanilla: Chicken.getBaseExperienceReward, the jockey hen's ten
 		return 10
 	}
 	min, max, ok := rules.MobExperienceReward(m.Type.Name())
@@ -47,7 +36,6 @@ func (m *Mob) baseExperience() int {
 		return 1 + m.Rand.Intn(2)
 	}
 	if m.isCube() {
-		// vanilla: Slime and MagmaCube.setSize's xpReward of the size
 		min, max, ok = m.Size, m.Size, true
 	}
 	if !ok {
@@ -59,12 +47,9 @@ func (m *Mob) baseExperience() int {
 		total += m.Rand.Intn(spare + 1)
 	}
 	if m.IsBaby() && m.is(TypeZombie) {
-		// vanilla: Zombie.getBaseExperienceReward, 2.5 rounded down: a zombie's
-		// 5 becomes 12 before equipment.
 		total = total * 5 / 2
 	}
 	if m.Type == TypeHoglin && m.IsBaby() {
-		// vanilla: Hoglin.ageBoundaryReached
 		total = 3
 	}
 	if !mobBase {
@@ -78,7 +63,6 @@ func (m *Mob) baseExperience() int {
 	return total
 }
 
-// LootEntity is the facts of the mob a loot table's conditions ask about.
 func (m *Mob) LootEntity() rules.LootEntity {
 	e := rules.LootEntity{
 		Type:        m.Type.Name(),
@@ -119,8 +103,6 @@ func (m *Mob) LootEntity() rules.LootEntity {
 	return e
 }
 
-// LootEffects is the active effects as an effects predicate reads them.
-// vanilla: MobEffectsPredicate.matches
 func LootEffects(active []effect.Instance) []rules.LootEffect {
 	out := make([]rules.LootEffect, len(active))
 	for i, inst := range active {
@@ -132,15 +114,6 @@ func LootEffects(active []effect.Instance) []rules.LootEffect {
 	return out
 }
 
-// RollDrops rolls the kind's loot table with the rules loot engine against
-// the death's context: killed_by_player (the 100-tick player memory), the
-// killer's looting and fire aspect, the body's burning (furnace_smelt) and a
-// sheep's colour and fleece. The dice are a stream of the mob's seed apart
-// from its AI, so a seed drops the same loot however long the mob lived. A
-// baby drops nothing (shouldDropLoot reads !isBaby()) unless the kind is a
-// Monster, which overrides it, so a baby monster rolls with its babyhood in
-// the context.
-// Level is the level the body died in; nil fails the conditions reading it.
 func (m *Mob) RollDrops(killer rules.LootKiller, level rules.LootLevel) []protocol.ItemStack {
 	if m.IsBaby() && !babyDropsLoot(m.Type) {
 		return nil
@@ -159,9 +132,6 @@ func (m *Mob) RollDrops(killer rules.LootKiller, level rules.LootLevel) []protoc
 	if m.PlayerKillCredit() {
 		ctx.AttackingPlayer, ctx.Luck = killer.CreditedPlayer, killer.Luck
 	}
-	// The direct attacker is the attacker for a melee swing, the arrow
-	// otherwise, so a bowman's fire aspect smelts nothing.
-	// vanilla: LivingEntity.dropFromLootTable
 	player := killer.Player || killer.Weapon.Item != ""
 	var attacker rules.LootEntity
 	attackerID := int32(-1)
@@ -191,8 +161,6 @@ func (m *Mob) RollDrops(killer rules.LootKiller, level rules.LootLevel) []protoc
 			ctx.DirectAttacker, ctx.Indirect = rules.LootEntity{Type: "minecraft:arrow"}, true
 		}
 	}
-	// Built here, not at spawn or load, so only a death pays for the second
-	// source.
 	if m.lootRand == nil {
 		m.lootRand = NewDice(m.lootSeed)
 	}
@@ -204,16 +172,12 @@ func (m *Mob) RollDrops(killer rules.LootKiller, level rules.LootLevel) []protoc
 	drops := rules.RollLoot(table, &ctx, m.lootRand)
 	m.DeathLootTable = ""
 	drops = append(drops, m.carriedDrops(level)...)
-	if m.Type != TypeAllay { // the allay drops its inventory in TakeDeathEquipment
+	if m.Type != TypeAllay {
 		drops = append(drops, m.inventoryDrops()...)
 	}
 	return append(drops, m.rollEquipment(killer, attackerID)...)
 }
 
-// TakeChest takes a donkey's or mule's chest off and returns what it held,
-// then the chest, except stacks with curse of vanishing. It is not part of the loot: a baby and a world with mob
-// drops off still drop it.
-// vanilla: AbstractHorse.dropEquipment, AbstractChestedHorse.dropEquipment
 func (m *Mob) TakeChest() []protocol.ItemStack {
 	if !m.Horse.Chest {
 		return nil
@@ -229,10 +193,6 @@ func (m *Mob) TakeChest() []protocol.ItemStack {
 	return append(drops, protocol.ItemStack{ItemID: int32(registry.ItemChest), Count: 1})
 }
 
-// TakeDeathEquipment empties what a dying mob drops whatever the mob_drops
-// rule says: an allay's inventory and main hand (not one with curse of
-// vanishing), a copper golem's preserved slots.
-// vanilla: Allay.dropEquipment, CopperGolem.dropEquipment
 func (m *Mob) TakeDeathEquipment() []protocol.ItemStack {
 	switch m.Type {
 	case TypeAllay:
@@ -250,9 +210,6 @@ func (m *Mob) TakeDeathEquipment() []protocol.ItemStack {
 	return nil
 }
 
-// RollChargedHead rolls the charged creeper table for the victim's skull,
-// nothing for an unlisted type.
-// vanilla: Creeper.killedEntity, BuiltInLootTables.CHARGED_CREEPER
 func (m *Mob) RollChargedHead(level rules.LootLevel) []protocol.ItemStack {
 	if m.lootRand == nil {
 		m.lootRand = NewDice(m.lootSeed)
@@ -261,22 +218,16 @@ func (m *Mob) RollChargedHead(level rules.LootLevel) []protocol.ItemStack {
 	return rules.RollLoot("minecraft:charged_creeper/root", &ctx, m.lootRand)
 }
 
-// giftContext is the context of a gift or barter roll: the mob and its level.
-// vanilla: LivingEntity.dropFromGiftLootTable, PiglinAi.getBarterResponseItems
 func (m *Mob) giftContext(w World) *rules.LootContext {
 	return &rules.LootContext{This: m.LootEntity(), Level: m.lootLevel(w)}
 }
 
-// heldStack is a slot's stack and whether its drop is guaranteed.
 type heldStack struct {
-	stack protocol.ItemStack
-	// chance is the slot's drop chance; sure is a chance above one.
+	stack  protocol.ItemStack
 	chance float32
 	sure   bool
 }
 
-// equipment lists the mob's slots in EquipmentSlot order: hands, feet, legs,
-// chest, head, saddle and body armor.
 func (m *Mob) equipment() [8]heldStack {
 	var slots [8]heldStack
 	slots[0].stack = m.MainHand
@@ -293,10 +244,8 @@ func (m *Mob) equipment() [8]heldStack {
 	return slots
 }
 
-// equipmentDropChance is DropChances.DEFAULT_EQUIPMENT_DROP_CHANCE.
 const equipmentDropChance = 0.085
 
-// DefaultDropChances is DropChances.DEFAULT, every slot at the plain chance.
 func DefaultDropChances() [6]float32 {
 	var chances [6]float32
 	for i := range chances {
@@ -305,20 +254,15 @@ func DefaultDropChances() [6]float32 {
 	return chances
 }
 
-// ResetDropChances sets every slot, body and saddle included, to DropChances.DEFAULT.
 func (m *Mob) ResetDropChances() {
 	m.DropChances = DefaultDropChances()
 	m.BodyDropChance, m.SaddleDropChance = equipmentDropChance, equipmentDropChance
 }
 
-// TakePreservedEquipment empties the slots whose drop is guaranteed and
-// returns what they held.
-// vanilla: Mob.dropPreservedEquipment, DropChances.isPreserved
 func (m *Mob) TakePreservedEquipment() []protocol.ItemStack {
 	return m.takePreservedEquipment(func(int, protocol.ItemStack) bool { return true })
 }
 
-// takePreservedEquipment lets conversion keep selected slots instead of dropping them.
 func (m *Mob) takePreservedEquipment(shouldDrop func(int, protocol.ItemStack) bool) []protocol.ItemStack {
 	var taken []protocol.ItemStack
 	for i, held := range m.equipment() {
@@ -342,9 +286,6 @@ func (m *Mob) takePreservedEquipment(shouldDrop func(int, protocol.ItemStack) bo
 	return taken
 }
 
-// rollEquipment is Mob.dropCustomDeathLoot: each slot drops by its chance
-// (without a player kill only guaranteed drops do); a plain drop of a
-// damageable item comes out badly worn.
 func (m *Mob) rollEquipment(killer rules.LootKiller, attacker int32) []protocol.ItemStack {
 	var drops []protocol.ItemStack
 	ctx := rules.EnchContext{DamageType: m.lastDamageSource(), Victim: m.typeID(), Attacker: attacker, DirectAttacker: -1}
@@ -353,7 +294,6 @@ func (m *Mob) rollEquipment(killer rules.LootKiller, attacker int32) []protocol.
 		if held.chance == 0 {
 			continue
 		}
-		// vanilla: EnchantmentHelper.processEquipmentDropChance
 		if held.stack.Empty() || rules.PreventsEquipmentDrop(held.stack) || (!m.PlayerKillCredit() && !held.sure) {
 			continue
 		}
@@ -371,10 +311,6 @@ func (m *Mob) rollEquipment(killer rules.LootKiller, attacker int32) []protocol.
 	return drops
 }
 
-// Shearable reports whether shears would shear the mob now: an unsheared
-// grown sheep or bogged, a live snow golem with its pumpkin, or a live grown unsheared mooshroom
-// (Shearable.readyForShearing returns !isBaby; Mob.interact refuses the
-// dead).
 func (m *Mob) Shearable() bool {
 	switch m.Type {
 	case TypeSulfurCube:
@@ -386,24 +322,18 @@ func (m *Mob) Shearable() bool {
 	case TypeMooshroom:
 		return !m.Sheared && !m.IsBaby() && !m.Dead
 	case TypeCopperGolem:
-		// vanilla: CopperGolem.readyForShearing
 		return m.Alive() && m.CopperShearable()
 	case TypeSnowGolem:
-		// Sheared is the pumpkin gone. vanilla: SnowGolem.readyForShearing
 		return !m.Sheared && m.Alive()
 	}
 	return false
 }
 
-// RollShear rolls the kind's shearing table with the shears as tool: a sheep
-// by colour, a mooshroom by variant. Rolls use the mob's dice, so the same
-// seed replays its shearing. The caller marks the mob sheared after the
-// roll, as Sheep.shear does, because the sheep table requires the fleece.
 func (m *Mob) RollShear(shears protocol.ItemStack, level rules.LootLevel) []protocol.ItemStack {
 	if m.Type == TypeSulfurCube {
 		stack := m.Body
 		m.SetEquipment(6, protocol.ItemStack{})
-		m.sulfur.pickupTimer = 100 // SulfurCube.shear
+		m.sulfur.pickupTimer = 100
 		return []protocol.ItemStack{stack}
 	}
 	ctx := rules.LootContext{
@@ -420,8 +350,6 @@ func (m *Mob) RollShear(shears protocol.ItemStack, level rules.LootLevel) []prot
 	return rules.RollLoot("minecraft:shearing/"+strings.TrimPrefix(m.Type.Name(), "minecraft:"), &ctx, m.Rand)
 }
 
-// lootSeed derives the loot stream's seed from the mob's seed with
-// splitmix64's finaliser, so the streams are unrelated.
 func lootSeed(seed int64) int64 {
 	z := uint64(seed) + 0x9E3779B97F4A7C15
 	z = (z ^ z>>30) * 0xBF58476D1CE4E5B9
@@ -429,16 +357,10 @@ func lootSeed(seed int64) int64 {
 	return int64(z ^ z>>31)
 }
 
-// lootLevel is w as the level of a roll at the mob's position.
 func (m *Mob) lootLevel(w World) rules.LootLevel {
 	return rules.LevelAt(w, w.LootReads(), m.X, m.Y, m.Z)
 }
 
-// projectileOf is the entity type of the projectile that carries a damage
-// type; "" where the type names none. A fireball is a small one from a blaze
-// and a large one from anyone else (small fireballs never have a player
-// owner).
-// vanilla: LargeFireball.onHitEntity, SmallFireball.onHitEntity
 func projectileOf(damage registry.DamageType, attacker registry.EntityType) string {
 	switch damage {
 	case rules.DamageTypeArrow:

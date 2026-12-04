@@ -7,16 +7,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The evoker: an illager that keeps its distance and casts in turn fang rows
-// or rings at its target, up to three vexes at a time, and wololo on blue
-// sheep. Not modelled: the vexes' scoreboard team and raid wave spawning.
-// vanilla: Evoker, SpellcasterIllager
-
-// TypeEvoker is the evoker.
 const TypeEvoker = registry.EntityTypeEvoker
 
-// The spells' ids in the spellcasting metadata byte.
-// vanilla: SpellcasterIllager.IllagerSpell
 const (
 	SpellNone      uint8 = 0
 	SpellSummonVex uint8 = 1
@@ -26,37 +18,27 @@ const (
 	SpellBlindness uint8 = 5
 )
 
-// The evoker's numbers.
-// vanilla: Evoker, Evoker.EvokerSummonSpellGoal, Evoker.EvokerAttackSpellGoal
 const (
-	evokerAvoidDist = 8.0
-	evokerAvoidWalk = 0.6
-	evokerAvoidRun  = 1.0
-	evokerMemory    = 300 // setUnseenMemoryTicks on the player and villager targets
-	// evokerVexRange is the reach of the box the summon spell counts vexes in.
-	evokerVexRange = 16.0
-	evokerVexMax   = 8 // the summon rolls nextInt(8) + 1 against the count
-	evokerVexCount = 3
-	// evokerVexSpread is the horizontal nextInt bound of a summoned vex's
-	// block around the evoker, centred on it.
-	evokerVexSpread = 5
-	// evokerVexLifeBase and evokerVexLifeSpread give a vex 30 to 119 seconds.
+	evokerAvoidDist     = 8.0
+	evokerAvoidWalk     = 0.6
+	evokerAvoidRun      = 1.0
+	evokerMemory        = 300
+	evokerVexRange      = 16.0
+	evokerVexMax        = 8
+	evokerVexCount      = 3
+	evokerVexSpread     = 5
 	evokerVexLifeBase   = 30
 	evokerVexLifeSpread = 90
-	// The fang rows: a line of 16 beyond three blocks, a ring of five at 1.5
-	// and eight at 2.5 inside.
-	evokerFangsLine    = 16
-	evokerFangsStep    = 1.25
-	evokerFangsNearSq  = 9.0
-	evokerFangsInner   = 5
-	evokerFangsOuter   = 8
-	evokerFangsInnerR  = 1.5
-	evokerFangsOuterR  = 2.5
-	evokerFangsOuterAt = 3 // the outer ring's warmup
-	// evokerWololoRange and evokerWololoRise are the sheep search's reach
-	// around the evoker, flat and vertical.
-	evokerWololoRange = 16.0
-	evokerWololoRise  = 4.0
+	evokerFangsLine     = 16
+	evokerFangsStep     = 1.25
+	evokerFangsNearSq   = 9.0
+	evokerFangsInner    = 5
+	evokerFangsOuter    = 8
+	evokerFangsInnerR   = 1.5
+	evokerFangsOuterR   = 2.5
+	evokerFangsOuterAt  = 3
+	evokerWololoRange   = 16.0
+	evokerWololoRise    = 4.0
 )
 
 func init() {
@@ -72,26 +54,18 @@ func init() {
 	mobTracking[TypeEvoker] = tracking{rangeChunks: 8, updateInterval: 3}
 }
 
-// spellState is what a spellcaster keeps beyond the common mob.
 type spellState struct {
-	// current is the spell on the metadata byte, SpellNone between casts.
-	current uint8
-	// castTicks is spellCastingTickCount, counted down once a tick.
+	current   uint8
 	castTicks int
-	// wololo is the entity ID of the sheep the wololo spell is aimed at.
-	wololo int32
+	wololo    int32
 }
 
-// Spell is the spellcasting metadata byte.
 func (m *Mob) Spell() uint8 { return m.spell.current }
 
-// SpellTicks is spellCastingTickCount, what a saved evoker keeps.
 func (m *Mob) SpellTicks() int { return m.spell.castTicks }
 
-// SetSpellTicks restores spellCastingTickCount.
 func (m *Mob) SetSpellTicks(ticks int) { m.spell.castTicks = ticks }
 
-// spellCastSound is getCastingSoundEvent.
 func spellCastSound(t MobType) registry.Sound {
 	if t == TypeIllusioner {
 		return registry.SoundEntityIllusionerCastSpell
@@ -99,16 +73,12 @@ func spellCastSound(t MobType) registry.Sound {
 	return registry.SoundEntityEvokerCastSpell
 }
 
-// evokerStep is Mob.customServerAiStep, behind the goals.
-// vanilla: SpellcasterIllager.customServerAiStep
 func (m *Mob) evokerStep() {
 	if m.spell.castTicks > 0 {
 		m.spell.castTicks--
 	}
 }
 
-// evokerGoals wires Evoker.registerGoals in priority order across both
-// selectors.
 func evokerGoals(m *Mob) []goalEntry {
 	return withRaidGoals(m, []goalEntry{
 		newFloatGoal(m),
@@ -130,8 +100,6 @@ func evokerGoals(m *Mob) []goalEntry {
 	})
 }
 
-// castingSpellGoal is Evoker.EvokerCastingSpellGoal: stand still and face the
-// target for as long as the spell lasts.
 type castingSpellGoal struct{ m *Mob }
 
 func (g *castingSpellGoal) CanStart(*tickView) bool       { return g.m.spell.castTicks > 0 }
@@ -151,7 +119,6 @@ func (g *castingSpellGoal) Tick(t *tickView) {
 	}
 }
 
-// spellKind is what one spell decides inside the shared use-spell goal.
 type spellKind interface {
 	id() uint8
 	warmup() int
@@ -164,18 +131,13 @@ type spellKind interface {
 	stop(g *spellGoal)
 }
 
-// spellGoal is SpellcasterIllager.SpellcasterUseSpellGoal.
 type spellGoal struct {
-	m     *Mob
-	spell spellKind
-	// warmupDelay counts the goal's ticks down to the cast; nextAttack is the
-	// age the next cast is allowed from.
+	m           *Mob
+	spell       spellKind
 	warmupDelay int
 	nextAttack  int
 }
 
-// baseCanUse is the use-spell goal's own canUse: a live target, no spell in
-// the air and the interval run out.
 func (g *spellGoal) baseCanUse(t *tickView) bool {
 	return g.m.targetIn(t) != nil && g.m.spell.castTicks <= 0 && g.m.Age >= g.nextAttack
 }
@@ -206,12 +168,10 @@ func (g *spellGoal) Tick(t *tickView) {
 
 func (g *spellGoal) Stop(*tickView) { g.spell.stop(g) }
 
-// keepsOnTarget is the use-spell goal's canContinueToUse.
 func (g *spellGoal) keepsOnTarget(t *tickView) bool {
 	return g.m.targetIn(t) != nil && g.warmupDelay > 0
 }
 
-// summonSpell is Evoker.EvokerSummonSpellGoal.
 type summonSpell struct{}
 
 func (summonSpell) id() uint8                            { return SpellSummonVex }
@@ -236,7 +196,6 @@ func (summonSpell) canUse(g *spellGoal, t *tickView) bool {
 	return m.Rand.Intn(evokerVexMax)+1 > vexes
 }
 
-// perform asks for three vexes, each around a block just above the evoker.
 func (summonSpell) perform(g *spellGoal, t *tickView) {
 	m := g.m
 	at := m.cell()
@@ -249,7 +208,6 @@ func (summonSpell) perform(g *spellGoal, t *tickView) {
 	}
 }
 
-// fangsSpell is Evoker.EvokerAttackSpellGoal.
 type fangsSpell struct{}
 
 func (fangsSpell) id() uint8                             { return SpellFangs }
@@ -261,7 +219,6 @@ func (fangsSpell) stop(*spellGoal)                       {}
 func (fangsSpell) canUse(g *spellGoal, t *tickView) bool { return g.baseCanUse(t) }
 func (fangsSpell) keeps(g *spellGoal, t *tickView) bool  { return g.keepsOnTarget(t) }
 
-// perform lays a ring around a target in reach and a line toward a far one.
 func (fangsSpell) perform(g *spellGoal, t *tickView) {
 	m := g.m
 	p := m.targetIn(t)
@@ -291,9 +248,6 @@ func (fangsSpell) perform(g *spellGoal, t *tickView) {
 func cosf(a float32) float64 { return float64(float32(math.Cos(float64(a)))) }
 func sinf(a float32) float64 { return float64(float32(math.Sin(float64(a)))) }
 
-// fangs is createSpellEntity: walk down from maxY to the first block with a
-// full top face and put a fang on it; none if no floor is found down to
-// minY.
 func (g *spellGoal) fangs(t *tickView, x, z, minY, maxY float64, angle float32, delay int) {
 	cx, cz := int32(math.Floor(x)), int32(math.Floor(z))
 	y := int32(math.Floor(maxY))
@@ -312,7 +266,6 @@ func (g *spellGoal) fangs(t *tickView, x, z, minY, maxY float64, angle float32, 
 	}
 }
 
-// wololoSpell is Evoker.EvokerWololoSpellGoal.
 type wololoSpell struct{}
 
 func (wololoSpell) id() uint8                    { return SpellWololo }
@@ -327,8 +280,6 @@ func (wololoSpell) keeps(g *spellGoal, _ *tickView) bool {
 	return g.m.spell.wololo != 0 && g.warmupDelay > 0
 }
 
-// canUse picks a random blue sheep near the evoker, only while it hunts
-// nothing and mob_griefing allows it.
 func (wololoSpell) canUse(g *spellGoal, t *tickView) bool {
 	m := g.m
 	if m.TargetID != 0 || m.spell.castTicks > 0 || m.Age < g.nextAttack || !t.w.MobGriefing() {
@@ -348,15 +299,12 @@ func (wololoSpell) canUse(g *spellGoal, t *tickView) bool {
 	return true
 }
 
-// perform turns the sheep red, whether or not it is sheared.
 func (wololoSpell) perform(g *spellGoal, t *tickView) {
 	if o := t.mobByID(g.m.spell.wololo); o != nil && o.Alive() {
 		o.SetMetadataColour("red")
 	}
 }
 
-// overlapsInflated reports whether o's box meets m's box grown by rx on each
-// horizontal side and ry above and below, the search box of getNearbyEntities.
 func overlapsInflated(m, o *Mob, rx, ry float64) bool {
 	reach := (m.width()+o.width())/2 + rx
 	return math.Abs(o.X-m.X) < reach && math.Abs(o.Z-m.Z) < reach &&

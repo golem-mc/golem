@@ -2,53 +2,31 @@ package entity
 
 import "math"
 
-// A flyer's flight path: PathFinder over FlyNodeEvaluator. A node is a cell
-// the body may hover in, a step goes to any of the 26 neighbours whose
-// component cells are accepted too, and the path is followed one waypoint a
-// tick by FlyingPathNavigation (flyFollowPath).
-// vanilla: FlyingPathNavigation, FlyNodeEvaluator, PathFinder.findPath
-
 const (
-	// flyPathWeight is the heuristic's factor, which makes the search greedy.
-	// vanilla: PathFinder.FUDGING
 	flyPathWeight = 1.5
-	// flyNodeAbove is PathNavigation.getMaxVerticalDistanceToWaypoint.
-	flyNodeAbove = 1.0
+	flyNodeAbove  = 1.0
 )
 
-// flyMaluses is a flyer's PathType prices as FlyNodeEvaluator meets them;
-// a negative price refuses the cell. pathLength is the path's walked length
-// bound, and with 16 nodes a block of it the search's budget.
-// vanilla: Mob.getPathfindingMalus, PathNavigation.getMaxPathLength
 type flyMaluses struct {
 	fire, fireNeighbour, water, waterBorder, cocoa, fence float64
 	damaging, damagingNeighbour                           float64
 	pathLength                                            int
 }
 
-// PathType's defaults: FIRE 16, FIRE_IN_NEIGHBOR 8, WATER 8, WATER_BORDER 8,
-// COCOA 0, FENCE -1, DAMAGING -1, DAMAGING_IN_NEIGHBOR 8.
 var (
-	// vanilla: Animal.<init>, Bee.<init>, Bee.createNavigation's setRequiredPathLength(48)
 	beeFlight = flyMaluses{fire: -1, fireNeighbour: 16, water: -1, waterBorder: 16, cocoa: -1, fence: -1,
 		damaging: -1, damagingNeighbour: 8, pathLength: 48}
-	// vanilla: Parrot.<init>; no required length, so its follow range 16
 	parrotFlight = flyMaluses{fire: -1, fireNeighbour: -1, water: 8, waterBorder: 8, cocoa: -1, fence: -1,
 		damaging: -1, damagingNeighbour: 8, pathLength: 16}
-	// vanilla: Allay.createNavigation's setRequiredPathLength(48)
 	allayFlight = flyMaluses{fire: 16, fireNeighbour: 8, water: 8, waterBorder: 8, cocoa: 0, fence: -1,
 		damaging: -1, damagingNeighbour: 8, pathLength: 48}
 )
 
-// flyStep is one neighbour of a node and the cells that must be accepted
-// before it is: every smaller move along its axes.
 type flyStep struct {
 	d    [3]int32
 	need [][3]int32
 }
 
-// flySteps are the neighbours in FlyNodeEvaluator.getNeighbors' order: the
-// four sides, up, down, then the diagonals by how many axes they cross.
 var flySteps = buildFlySteps()
 
 func buildFlySteps() []flyStep {
@@ -78,12 +56,6 @@ func buildFlySteps() []flyStep {
 	return steps
 }
 
-// flyCellMalus is FlyNodeEvaluator.findAcceptedNode: ok is false for a
-// cell that is no node, else the cell's extra cost. The cell's own type is
-// priced first; an open cell takes its type from the block under it (1 over
-// a block); then the first damaging, fire or lava, water or cautious block
-// among the 26 around it but the cells over and under sets the price instead.
-// vanilla: FlyNodeEvaluator.findAcceptedNode, getPathType, WalkNodeEvaluator.checkNeighbourBlocks
 func flyCellMalus(w World, f *flyMaluses, x, y, z int32) (malus float64, ok bool) {
 	state := w.BlockAt(x, y, z)
 	switch blockPathType(state) {
@@ -125,7 +97,6 @@ func flyCellMalus(w World, f *flyMaluses, x, y, z int32) (malus float64, ok bool
 				if dx == 0 && dz == 0 {
 					continue
 				}
-				// The neighbour's type replaces WALKABLE, so its 1 is dropped.
 				switch blockPathType(w.BlockAt(x+dx, y+dy, z+dz)) {
 				case pathDamaging:
 					return priced(f.damagingNeighbour)
@@ -142,12 +113,10 @@ func flyCellMalus(w World, f *flyMaluses, x, y, z int32) (malus float64, ok bool
 	return malus, true
 }
 
-// priced is a PathType price as a node's malus: a negative one refuses it.
 func priced(p float64) (float64, bool) {
 	return max(p, 0), p >= 0
 }
 
-// flyNode is one cell the search has met.
 type flyNode struct {
 	cell         Waypoint
 	g, h, walked float64
@@ -156,19 +125,16 @@ type flyNode struct {
 	evaluated    bool
 	accepted     bool
 	open, closed bool
-	// price is the heap key the node was last pushed with.
-	price float64
+	price        float64
 }
 
-// flySearch is one PathFinder.findPath run.
 type flySearch struct {
-	w     World
-	f     *flyMaluses
-	to    Waypoint
-	nodes map[Waypoint]*flyNode
-	open  frontier
-	count int
-	// best is the node nearest the target by straight distance.
+	w        World
+	f        *flyMaluses
+	to       Waypoint
+	nodes    map[Waypoint]*flyNode
+	open     frontier
+	count    int
 	best     *flyNode
 	bestAway float64
 }
@@ -186,7 +152,6 @@ func (s *flySearch) node(c Waypoint) *flyNode {
 	return n
 }
 
-// accepted is the node at an offset from a cell, or nil when it is none.
 func (s *flySearch) accepted(c Waypoint, d [3]int32) *flyNode {
 	n := s.node(Waypoint{c.X + d[0], c.Y + d[1], c.Z + d[2]})
 	if !n.accepted {
@@ -195,8 +160,6 @@ func (s *flySearch) accepted(c Waypoint, d [3]int32) *flyNode {
 	return n
 }
 
-// consider scores a node's distance to the target for the best-node record.
-// vanilla: Target.updateBest
 func (s *flySearch) consider(n *flyNode, away float64) {
 	if away < s.bestAway {
 		s.best, s.bestAway = n, away
@@ -210,7 +173,6 @@ func (s *flySearch) push(n *flyNode) {
 	s.open.push(openCell{cell: n.cell, price: n.price, order: s.count})
 }
 
-// pop is the open node of least price, nil when none is left.
 func (s *flySearch) pop() *flyNode {
 	for len(s.open) > 0 {
 		top := s.open.pop()
@@ -221,12 +183,6 @@ func (s *flySearch) pop() *flyNode {
 	return nil
 }
 
-// flyPathFind plans a flight from one cell toward another and returns the
-// waypoints after the start and whether a node within reach manhattan of the
-// target was met. The path ends at the node nearest the target, so an
-// unreachable place is still approached. The start is taken as it is; vanilla
-// tries cells around a start it rejects.
-// vanilla: PathFinder.findPath
 func flyPathFind(w World, f *flyMaluses, from, to Waypoint, reach int32, budget int) ([]Waypoint, bool) {
 	length := float64(f.pathLength)
 	s := &flySearch{w: w, f: f, to: to, nodes: map[Waypoint]*flyNode{}, bestAway: math.Inf(1)}
@@ -283,12 +239,6 @@ func flyPathFind(w World, f *flyMaluses, from, to Waypoint, reach int32, budget 
 	return path, reached
 }
 
-// seekToFlyPath is PathNavigation.moveTo for a flyer that plans paths: it
-// plans a flight to the block the point falls in and holds it, unless one to
-// that block already stands. nodeFactor scales the search's node budget. It
-// reports whether a flight is under way and whether it ends within reach of
-// the target.
-// vanilla: PathNavigation.createPath, PathNavigation.moveTo, Path.canReach
 func (m *Mob) seekToFlyPath(w World, x, y, z, speedFactor float64, reach int32, nodeFactor float64) (held, reached bool) {
 	o := m.navOf()
 	o.nav.speedFactor = speedFactor
@@ -296,7 +246,6 @@ func (m *Mob) seekToFlyPath(w World, x, y, z, speedFactor float64, reach int32, 
 	if len(o.nav.path) > 0 && o.nav.end == end {
 		return true, o.nav.flyReached
 	}
-	// vanilla: FlyNodeEvaluator.getStart rounds the height
 	feet := cellAt(o.X, o.Y+0.5, o.Z)
 	f := m.kind().flyPath
 	if o.nav.waterFree {
@@ -310,19 +259,11 @@ func (m *Mob) seekToFlyPath(w World, x, y, z, speedFactor float64, reach int32, 
 	return len(path) > 0, reached
 }
 
-// flightOn reports whether a flight is under way: a path to follow or an
-// order standing.
-// vanilla: PathNavigation.isInProgress
 func (m *Mob) flightOn() bool {
 	o := m.navOf()
 	return o.nav.flyActive || len(o.nav.path) > 0
 }
 
-// flyFollowPath is FlyingPathNavigation.tick: the next waypoint is passed
-// when the body is within its reach, and the move control is ordered to the
-// one after, at the waypoint's foot. A bee pollinating hovers by its own
-// order instead.
-// vanilla: FlyingPathNavigation.tick, PathNavigation.followThePath
 func (m *Mob) flyFollowPath() {
 	o := m.navOf()
 	if len(o.nav.path) == 0 || m.bee.mem.pollinating {

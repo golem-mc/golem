@@ -11,38 +11,34 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The fox's hunting numbers.
-// vanilla: Fox
 const (
-	foxStalkNearSq    = 36.0 // StalkPreyGoal: 6 blocks squared
-	foxStalkPace      = 1.5  // StalkPreyGoal's moveTo speed
-	foxMeleePace      = 1.2  // FoxMeleeAttackGoal(this, (double)1.2f, true)
-	foxCrouchStep     = 0.2  // Fox.tick's crouchAmount increment
-	foxCrouchFull     = 5.0  // Fox.MAX_CROUCH_AMOUNT
-	foxPounceReach    = 2.0  // FoxPounceGoal.tick's distanceTo
-	foxPounceForwd    = 0.8  // FoxPounceGoal.start's horizontal push
-	foxPounceUp       = 0.9  // FoxPounceGoal.start's upward push
-	foxPounceRest     = 0.05 // FoxPounceGoal.canContinueToUse's vertical speed squared
-	foxPounceLevel    = 15.0 // FoxPounceGoal.canContinueToUse: pitch below which the fox counts as level
-	foxPounceFlat     = 0.03 // FoxPounceGoal.tick: vertical speed squared under which the head levels out
-	foxPounceJumpBias = 6.5  // FoxPounceGoal.tick: weight of a rising jump in the pitch
-	foxFaceplantPitch = 60   // FoxPounceGoal.tick: head-down pitch of the faceplant
-	foxFaceplantDust  = 0.2  // Fox.tick: chance per tick of the snow bursting around a faceplanted fox
-	foxSniffChance    = 0.05 // FoxEatBerriesGoal.tick
-	foxFaceplantTicks = 40   // FaceplantGoal.start
-	foxAvoidPlayers   = 16.0 // AvoidEntityGoal<Player> distance
-	foxAvoidMobs      = 8.0  // AvoidEntityGoal<Wolf> and <PolarBear> distance
-	foxAvoidWalk      = 1.6  // the avoid goals' walk speed
-	foxAvoidSprint    = 1.4  // the avoid goals' sprint speed
-	foxLandScan       = 10   // the land and turtle target goals' randomInterval
-	foxFishScan       = 20   // the fish target goal's randomInterval
-	foxDefendScan     = 10   // DefendTrustedTargetGoal's randomInterval
-	foxPerchChance    = 0.02 // PerchAndSearchGoal.canUse
-	foxEatChewFrom    = 560  // Fox.aiStep: chewing sounds start past this
+	foxStalkNearSq    = 36.0
+	foxStalkPace      = 1.5
+	foxMeleePace      = 1.2
+	foxCrouchStep     = 0.2
+	foxCrouchFull     = 5.0
+	foxPounceReach    = 2.0
+	foxPounceForwd    = 0.8
+	foxPounceUp       = 0.9
+	foxPounceRest     = 0.05
+	foxPounceLevel    = 15.0
+	foxPounceFlat     = 0.03
+	foxPounceJumpBias = 6.5
+	foxFaceplantPitch = 60
+	foxFaceplantDust  = 0.2
+	foxSniffChance    = 0.05
+	foxFaceplantTicks = 40
+	foxAvoidPlayers   = 16.0
+	foxAvoidMobs      = 8.0
+	foxAvoidWalk      = 1.6
+	foxAvoidSprint    = 1.4
+	foxLandScan       = 10
+	foxFishScan       = 20
+	foxDefendScan     = 10
+	foxPerchChance    = 0.02
+	foxEatChewFrom    = 560
 )
 
-// The goal priorities of the fox's hunting side.
-// vanilla: Fox.registerGoals
 const (
 	foxPriorityFaceplant = 1
 	foxPriorityBreed     = 3
@@ -56,8 +52,6 @@ const (
 	foxPriorityDefend    = 3
 )
 
-// FoxFlags is the fox's flag byte as the client reads it.
-// vanilla: Fox.DATA_FLAGS_ID
 func (m *Mob) FoxFlags() uint8 {
 	var bits uint8
 	for _, f := range []struct {
@@ -79,7 +73,6 @@ func (m *Mob) FoxFlags() uint8 {
 	return bits
 }
 
-// clearFoxStates is Fox.clearStates.
 func (m *Mob) clearFoxStates() {
 	m.SetMetadataFoxInterested(false)
 	m.SetMetadataFoxCrouching(false)
@@ -89,9 +82,6 @@ func (m *Mob) clearFoxStates() {
 	m.SetMetadataFoxFaceplanted(false)
 }
 
-// FoxTrust adds a player the fox trusts. Two are kept; a third replaces the
-// second.
-// vanilla: Fox.addTrustedEntity
 func (m *Mob) FoxTrust(id uuid.UUID) {
 	if id == uuid.Nil {
 		return
@@ -103,7 +93,6 @@ func (m *Mob) FoxTrust(id uuid.UUID) {
 	m.Fox.Trusted[1] = id
 }
 
-// foxTrusts is Fox.trusts.
 func (m *Mob) foxTrusts(id uuid.UUID) bool {
 	for _, t := range m.Fox.Trusted {
 		if t == id && id != uuid.Nil {
@@ -113,15 +102,10 @@ func (m *Mob) foxTrusts(id uuid.UUID) bool {
 	return false
 }
 
-// foxFullyCrouched is Fox.isFullyCrouched.
 func (m *Mob) foxFullyCrouched() bool { return m.Fox.CrouchAmount == foxCrouchFull }
 
-// vanilla: Fox.STALKABLE_PREY
 var foxStalkableKinds = []MobType{TypeChicken, TypeRabbit}
 
-// foxPathClear is Fox.isPathClear: three cells above the line to the target
-// are replaceable at six points along it.
-// vanilla: Fox.isPathClear
 func foxPathClear(w World, m *Mob, tx, tz float64) bool {
 	zdiff, xdiff := tz-m.Z, tx-m.X
 	slope := zdiff / xdiff
@@ -147,7 +131,6 @@ func foxPathClear(w World, m *Mob, tx, tz float64) bool {
 	return true
 }
 
-// foxPrey is the mob the fox hunts, if it still lives.
 func (m *Mob) foxPrey(t *tickView) *Mob {
 	if m.TargetID == 0 {
 		return nil
@@ -158,18 +141,15 @@ func (m *Mob) foxPrey(t *tickView) *Mob {
 	return nil
 }
 
-// lookAtMob eases the head onto the mob's eyes.
 func (m *Mob) lookAtMob(o *Mob) {
 	dx, dz := o.X-m.X, o.Z-m.Z
 	m.HeadYaw = turnToward(m.HeadYaw, float32(yawToward(dx, dz)), headTurnSpeed)
 	m.Pitch = turnToward(m.Pitch, float32(pitchToward(dx, (o.Y+o.eyeHeight())-(m.Y+m.eyeHeight()), dz)), headTurnSpeed)
 }
 
-// foxGuard adds a fox's own conditions and start-up to a shared goal.
 type foxGuard struct {
 	Goal
-	allow func() bool
-	// keep applies allow to the running goal too.
+	allow   func() bool
 	keep    bool
 	onStart func()
 }
@@ -185,9 +165,6 @@ func (g *foxGuard) Start(t *tickView) {
 	g.Goal.Start(t)
 }
 
-// foxPreyGoals are the three NearestAttackableTargetGoals of Fox.registerGoals;
-// the variant decides which ranks first.
-// vanilla: Fox.setTargetGoals
 func foxPreyGoals(m *Mob) []goalEntry {
 	return []goalEntry{
 		{&foxPreyGoal{mobTargetGoal{m: m, unsighted: true, interval: foxLandScan, kinds: foxStalkableKinds}, 4, 6}, dynamicGoalPriority, GoalTarget, goalAlternateTicks},
@@ -197,8 +174,6 @@ func foxPreyGoals(m *Mob) []goalEntry {
 	}
 }
 
-// foxPreyGoal ranks a prey goal by the fox's variant: red foxes put the land
-// prey first, snow foxes the fish.
 type foxPreyGoal struct {
 	mobTargetGoal
 	red, snow int
@@ -211,9 +186,6 @@ func (g *foxPreyGoal) Priority() int {
 	return g.red
 }
 
-// foxAlertable is FoxBehaviorGoal.alertable: something within the alert
-// range that the fox would rather not sleep or sit beside.
-// vanilla: Fox.FoxAlertableEntitiesSelector
 func (m *Mob) foxAlertable(t *tickView) bool {
 	near := func(x, y, z float64) bool {
 		return math.Abs(x-m.X) <= foxAlertRange && math.Abs(z-m.Z) <= foxAlertRange &&
@@ -236,9 +208,6 @@ func (m *Mob) foxAlertable(t *tickView) bool {
 	return false
 }
 
-// foxStalkGoal is Fox.StalkPreyGoal: far from a chicken or rabbit target the
-// fox runs at it, and within six blocks it crouches.
-// vanilla: Fox.StalkPreyGoal
 type foxStalkGoal struct{ m *Mob }
 
 func (g *foxStalkGoal) CanStart(t *tickView) bool {
@@ -287,20 +256,11 @@ func (g *foxStalkGoal) Tick(t *tickView) {
 	m.seekTo(t.w, o.X, o.Y, o.Z, foxStalkPace, navReach)
 }
 
-// foxPounceGoal is Fox.FoxPounceGoal: a fully crouched fox with a clear line
-// leaps at its target, biting within two blocks and tilting its head with
-// the flight; landing nose-first in snow faceplants it. The leap cannot be
-// pre-empted. canUse's discarded path for a blocked target is not
-// simulated.
-// vanilla: Fox.FoxPounceGoal
 type foxPounceGoal struct {
-	m *Mob
-	// jumping is Mob.jumping on the tick the goal started: the jump control
-	// clears it after that tick's goals have run.
+	m       *Mob
 	jumping bool
 }
 
-// Uninterruptible is FoxPounceGoal.isInterruptable.
 func (g *foxPounceGoal) Uninterruptible() bool { return true }
 
 func (g *foxPounceGoal) CanStart(t *tickView) bool {
@@ -375,14 +335,11 @@ func (g *foxPounceGoal) Tick(t *tickView) {
 		m.SetMetadataTargetID(0)
 		m.SetMetadataFoxFaceplanted(true)
 	}
-	// The look control turns the head after the goals have run, toward the
-	// target the tick began with even when a faceplant just dropped it.
 	if o != nil {
 		m.lookAtMob(o)
 	}
 }
 
-// foxInSnow says whether the cell the fox stands in holds a snow layer.
 func foxInSnow(w World, m *Mob) bool {
 	return registry.BlockOf(w.BlockAt(int32(math.Floor(m.X)), int32(math.Floor(m.Y)), int32(math.Floor(m.Z)))) == registry.BlockSnow
 }
@@ -395,9 +352,6 @@ func (g *foxPounceGoal) Stop(*tickView) {
 	g.m.SetMetadataFoxPouncing(false)
 }
 
-// foxFaceplantGoal is Fox.FaceplantGoal: a fox that dived into snow stays put
-// for two seconds.
-// vanilla: Fox.FaceplantGoal
 type foxFaceplantGoal struct {
 	m         *Mob
 	countdown int
@@ -411,9 +365,6 @@ func (g *foxFaceplantGoal) Start(*tickView) { g.countdown = reducedTickDelay(fox
 func (g *foxFaceplantGoal) Tick(*tickView)  { g.countdown-- }
 func (g *foxFaceplantGoal) Stop(*tickView)  { g.m.SetMetadataFoxFaceplanted(false) }
 
-// foxDefendGoal is Fox.DefendTrustedTargetGoal: whoever struck a trusted
-// player last becomes the target, once per blow.
-// vanilla: Fox.DefendTrustedTargetGoal
 type foxDefendGoal struct {
 	m                 *Mob
 	attacker          int32
@@ -438,8 +389,6 @@ func (g *foxDefendGoal) CanStart(t *tickView) bool {
 	return false
 }
 
-// canAttack is the targeting conditions: alive, not trusted, in the follow
-// range and seen.
 func (g *foxDefendGoal) canAttack(t *tickView, id int32) bool {
 	m := g.m
 	target := m.targetByID(t, id)
@@ -472,16 +421,10 @@ func (g *foxDefendGoal) ShouldContinue(t *tickView) bool {
 func (g *foxDefendGoal) Tick(*tickView) {}
 func (g *foxDefendGoal) Stop(*tickView) { g.m.SetMetadataTargetID(0) }
 
-// foxHurtRecently is getLastHurtByMob() != null within foxHurtMemory ticks.
-// The stamp is any hurt's, so a later fall keeps the memory alive.
-// vanilla: LivingEntity.getLastHurtByMob
 func (m *Mob) foxHurtRecently() bool {
 	return m.retaliate != 0 && m.Age-m.lastDamageStamp <= foxHurtMemory
 }
 
-// foxPerchGoal is Fox.PerchAndSearchGoal: now and then an idle fox sits and
-// looks about.
-// vanilla: Fox.PerchAndSearchGoal
 type foxPerchGoal struct {
 	m               *Mob
 	relX, relZ      float64
@@ -520,15 +463,10 @@ func (g *foxPerchGoal) Tick(*tickView) {
 
 func (g *foxPerchGoal) Stop(*tickView) { g.m.SetMetadataFoxSitting(false) }
 
-// foxFinishMeal is the swallow of Fox.aiStep: the consume sounds, the
-// on-consume effects, one item gone and the use remainder in its place.
-// vanilla: Consumable.onConsume, ItemStack.finishUsingItem
 func (m *Mob) foxFinishMeal(events []MobEvent) []MobEvent {
 	cons, _ := registry.StackConsumable(m.MainHand)
 	volume, pitch := rules.ConsumableSound(m.Rand, cons.Drink)
 	events = append(events, m.consumeSoundEvent(cons.Sound, volume, pitch))
-	// foxConsumable requires food, whose listener also plays the consume sound.
-	// vanilla: FoodProperties.onConsume
 	foodSound := m.consumeSoundEvent(cons.Sound, 1, 1+0.4*(m.Rand.Float32()-m.Rand.Float32()))
 	foodSound.Unmuted = true
 	events = append(events, foodSound)
@@ -540,15 +478,11 @@ func (m *Mob) foxFinishMeal(events []MobEvent) []MobEvent {
 		if action.Type != registry.PlaySound {
 			continue
 		}
-		// vanilla: PlaySoundConsumeEffect.apply calls Level.playSound directly.
 		effectSound := m.consumeSoundEvent(action.Sound, 1, 1)
 		effectSound.Unmuted = true
-		// vanilla: PlaySoundConsumeEffect.apply passes user.blockPosition().
 		effectSound.Centred = true
 		events = append(events, effectSound)
 	}
-	// An extra remainder is discarded when food remains in the mouth:
-	// vanilla: LivingEntity.handleExtraItemsCreatedOnUse is empty.
 	before := m.MainHand.Count
 	stack := m.MainHand
 	stack.Count--
@@ -562,7 +496,6 @@ func (m *Mob) foxFinishMeal(events []MobEvent) []MobEvent {
 	return events
 }
 
-// consumeSoundEvent retains direct component holders across the tick phases.
 func (m *Mob) consumeSoundEvent(sound protocol.SoundHolder, volume, pitch float32) MobEvent {
 	event := MobEvent{Mob: m, Kind: MobSounded, Volume: volume, Pitch: pitch}
 	if sound.Name == "" && sound.ID >= 0 {

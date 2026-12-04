@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// FeedDolphin applies Dolphin.mobInteract after the caller checks #fishes.
 func (m *Mob) FeedDolphin() {
 	if m.IsBaby() && !m.AgeLocked {
 		m.forceAgeUp()
@@ -21,13 +20,11 @@ func (m *Mob) DolphinNeedsTreasure() bool {
 	return m.Type == TypeDolphin && m.Alive() && !m.NoAI && m.dolphin.gotFish && m.AirSupply >= 100 && !m.dolphin.treasureReady
 }
 
-// SetDolphinTreasure supplies the result of the tick's structure lookup.
 func (m *Mob) SetDolphinTreasure(x, z int32, found bool) {
 	m.dolphin.treasure = Waypoint{X: x, Z: z}
 	m.dolphin.treasureReady, m.dolphin.treasureFound = true, found
 }
 
-// vanilla: Dolphin.DolphinSwimToTreasureGoal
 type dolphinTreasureGoal struct {
 	m     *Mob
 	stuck bool
@@ -40,7 +37,6 @@ func (g *dolphinTreasureGoal) CanStart(*tickView) bool {
 func (g *dolphinTreasureGoal) arrived() bool {
 	m := g.m
 	dx, dz := float64(m.dolphin.treasure.X)+0.5-m.X, float64(m.dolphin.treasure.Z)+0.5-m.Z
-	// vanilla measures to the centre of a block at the dolphin's current Y.
 	dy := math.Floor(m.Y) + 0.5 - m.Y
 	return dx*dx+dy*dy+dz*dz < 16
 }
@@ -96,7 +92,6 @@ func (g *dolphinTreasureGoal) Tick(t *tickView) {
 	}
 }
 
-// vanilla: Dolphin.DolphinSwimWithPlayerGoal
 type dolphinSwimWithPlayerGoal struct {
 	m      *Mob
 	player int32

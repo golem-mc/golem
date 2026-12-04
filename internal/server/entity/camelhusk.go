@@ -7,7 +7,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// TypeCamelHusk is minecraft:camel_husk.
 const TypeCamelHusk = registry.EntityTypeCamelHusk
 
 func init() {
@@ -22,17 +21,12 @@ func init() {
 	mobTracking[TypeCamelHusk] = mobTracking[TypeCamel]
 }
 
-// IsCamel reports the camel and the camel husk.
 func IsCamel(t MobType) bool { return t == TypeCamel || t == TypeCamelHusk }
 
-// MobControlled reports a camel husk whose first passenger is a mob: a player
-// rider sits ahead of the mobs in the seating order.
-// vanilla: CamelHusk.isMobControlled
 func (m *Mob) MobControlled() bool {
 	return m.Type == TypeCamelHusk && m.Horse.Rider == uuid.Nil && len(m.Passengers) != 0
 }
 
-// CamelVoice identifies a camel action's sound.
 type CamelVoice uint8
 
 const (
@@ -48,7 +42,6 @@ var camelVoices = [2][5]registry.Sound{
 	{registry.SoundEntityCamelHuskDash, registry.SoundEntityCamelHuskDashReady, registry.SoundEntityCamelHuskSaddle, registry.SoundEntityCamelHuskSit, registry.SoundEntityCamelHuskStand},
 }
 
-// CamelSound selects the camel's or camel husk's action sound.
 func (m *Mob) CamelSound(event CamelVoice) registry.Sound {
 	kind := 0
 	if m.Type == TypeCamelHusk {
@@ -57,17 +50,8 @@ func (m *Mob) CamelSound(event CamelVoice) registry.Sound {
 	return camelVoices[kind][event]
 }
 
-// camelHuskJockeyOdds is the chance a natural husk rides a camel husk.
-// vanilla: Husk.finalizeSpawn
 const camelHuskJockeyOdds = 0.1
 
-// finalizeHusk is Husk.finalizeSpawn after Zombie's, on the same dice: a
-// second loot-pickup roll, then a natural husk's roll for an iron spear and a
-// camel husk with a parched behind it. A spot where the camel husk's box is
-// blocked (CamelHuskFits false) draws nothing. Every natural husk rolls, not
-// only a pack's first: vanilla wraps the group in a fresh HuskGroupData each
-// finalize, so triedToSpawnCamelHusk never carries to the next member.
-// vanilla: Husk.finalizeSpawn
 func (m *Mob) finalizeHusk(dice Dice, group *SpawnGroup, local rules.LocalDifficulty) {
 	m.CanPickUpLoot = dice.NextFloat() < lootPickupOdds*local.Special
 	if group == nil || !group.natural || !m.CamelHuskFits {
@@ -79,8 +63,6 @@ func (m *Mob) finalizeHusk(dice Dice, group *SpawnGroup, local rules.LocalDiffic
 	}
 }
 
-// CamelHuskSpawnBox is EntityType.getSpawnAABB for a camel husk (1.7 x 2.375)
-// at the husk's block, which finalizeSpawn tests for a free spot.
 func CamelHuskSpawnBox(x, y, z int32) (minX, minY, minZ, maxX, maxY, maxZ float64) {
 	const halfWidth, height = 1.7 / 2, 2.375
 	cx, cz := float64(x)+0.5, float64(z)+0.5

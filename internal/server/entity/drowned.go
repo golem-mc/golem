@@ -9,18 +9,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The drowned: a zombie at home in water. By day it hunts only players in
-// water, it swims at a target in water instead of walking the bottom, and it
-// keeps what it drowned holding.
-
-// drownedGoals is Drowned.addBehaviourGoals with Zombie.registerGoals' looks.
 func drownedGoals(m *Mob) []goalEntry {
 	return withZombieTargets(m, []goalEntry{
 		{&drownedGoToWaterGoal{m: m}, 1, GoalMove, goalAlternateTicks},
 		{newZombieBreakDoorGoal(m), 1, 0, goalEveryTick},
-		// vanilla: Drowned.registerGoals, HurtByTargetGoal(this,
-		// Drowned.class).setAlertOthers — ignores other drowned's blows but
-		// calls them to a stranger's.
 		{&hurtByGoal{m: m, alertOthers: true, ignore: func(k MobType) bool { return k == TypeDrowned }}, priorityHurtBy, GoalTarget, goalAlternateTicks},
 		{&nearestTargetGoal{m: m, accept: drownedOkTarget(m)}, priorityNearest, GoalTarget, goalAlternateTicks},
 		{&drownedTridentGoal{witchAttackGoal{m: m}}, 2, GoalMove | GoalLook, goalEveryTick},
@@ -32,26 +24,20 @@ func drownedGoals(m *Mob) []goalEntry {
 		{&lookAtPlayer{m: m}, hostileLookAt, GoalLook, goalBrainTicks},
 		{&randomLookAround{m: m}, hostileLookAround, GoalMove | GoalLook, goalEveryTick},
 	},
-		// vanilla: Drowned.addBehaviourGoals, Axolotl mustSee at 3
 		goalEntry{&mobTargetGoal{m: m, fromPrey: true, victim: TypeAxolotl, victimOnly: true}, 3, GoalTarget, goalAlternateTicks})
 }
 
-// drownedOkTarget is Drowned.okTarget: by day only a player in water.
 func drownedOkTarget(m *Mob) func(*tickView, *Player) bool {
 	return func(t *tickView, p *Player) bool {
 		return !t.w.BrightOutside() || playerInWater(t.w, p)
 	}
 }
 
-// drownedAttackGoal is Drowned$DrownedAttackGoal: the zombie's melee,
-// held only while the target is one okTarget allows.
 type drownedAttackGoal struct {
 	meleeAttackGoal
 }
 
 func (g *drownedAttackGoal) CanStart(t *tickView) bool {
-	// vanilla: Drowned$DrownedAttackGoal.canUse — the melee check runs first,
-	// so its 20-tick window is spent even when okTarget refuses.
 	p := g.m.targetIn(t)
 	if !g.canUse(t, p) {
 		return false
@@ -59,8 +45,6 @@ func (g *drownedAttackGoal) CanStart(t *tickView) bool {
 	return p != nil && drownedOkTarget(g.m)(t, p)
 }
 
-// ShouldContinue holds a swimming hunt past a spent path: the swim steers at
-// the target without one.
 func (g *drownedAttackGoal) ShouldContinue(t *tickView) bool {
 	p := g.m.targetIn(t)
 	if p == nil || !drownedOkTarget(g.m)(t, p) {
@@ -69,8 +53,6 @@ func (g *drownedAttackGoal) ShouldContinue(t *tickView) bool {
 	return g.m.InWater() && g.m.targetInWater(t) || g.meleeAttackGoal.ShouldContinue(t)
 }
 
-// playerInWater is Entity.isInWater for a player: water anywhere in the
-// standing 0.6 by 1.8 box.
 func playerInWater(w World, p *Player) bool {
 	pw, ph, _ := p.box()
 	for x := int32(math.Floor(p.X - pw/2)); x <= int32(math.Floor(p.X+pw/2)); x++ {
@@ -85,7 +67,6 @@ func playerInWater(w World, p *Player) bool {
 	return false
 }
 
-// wantsToSwim is Drowned.wantsToSwim.
 func (m *Mob) wantsToSwim(t *tickView) bool {
 	return m.searchingForLand || m.targetInWater(t)
 }
@@ -95,10 +76,6 @@ func (m *Mob) targetInWater(t *tickView) bool {
 	return p != nil && playerInWater(t.w, p)
 }
 
-// drownedMoveStep is Drowned$DrownedMoveControl.tick for a swimming drowned
-// in water: lift while the target is above and steer at the target (vanilla
-// steers at the next node), easing speed an eighth toward the pace each
-// tick. Not swimming, an airborne drowned sinks faster.
 func (m *Mob) drownedMoveStep(t *tickView) {
 	m.SetMetadataSwimming(m.waterFluid.eyesIn && m.wantsToSwim(t))
 	if !m.InWater() || !m.wantsToSwim(t) {
@@ -133,14 +110,10 @@ func (m *Mob) drownedMoveStep(t *tickView) {
 	m.VX += m.swimSpeed * dx * 0.005
 	m.VY += m.swimSpeed * dy * 0.1
 	m.VZ += m.swimSpeed * dz * 0.005
-	// The swim is the steering's alone; the walk stands down.
 	m.walk.speed = 0
 }
 
-// drownedSwimTravel is Drowned.travelInWater's swimming branch: the swim's
-// push, no gravity, drag 0.9.
 func (m *Mob) drownedSwimTravel(w World, scan *contactScan) {
-	// moveRelative(0.01, input), the input the move control's speed
 	yaw := float64(m.Yaw) * math.Pi / 180
 	m.VX += -math.Sin(yaw) * 0.01 * m.swimSpeed
 	m.VZ += math.Cos(yaw) * 0.01 * m.swimSpeed
@@ -150,15 +123,8 @@ func (m *Mob) drownedSwimTravel(w World, scan *contactScan) {
 	m.VZ *= 0.9
 }
 
-// drownedSeaLevel is the overworld's sea level, the only dimension whose
-// spawn lists include the drowned.
 const drownedSeaLevel = 63
 
-// drownedSpawnOk is the IN_WATER placement plus
-// Drowned.checkDrownedSpawnRules: water at and under the cell, no full block
-// above, dark enough, then 1 in 15 in a river
-// (minecraft:more_frequent_drowned_spawns) or 1 in 40 elsewhere more than
-// five blocks below sea level.
 func drownedSpawnOk(w SpawnWorld, rng Dice, x, y, z int32) bool {
 	if !rules.IsWater(w.BlockAt(x, y, z)) || blockExtent(w.BlockAt(x, y+1, z)) == 1 {
 		return false
@@ -175,21 +141,15 @@ func drownedSpawnOk(w SpawnWorld, rng Dice, x, y, z int32) bool {
 	return rng.NextIntN(40) == 0 && y < drownedSeaLevel-5
 }
 
-// The underwater conversion's numbers, Zombie.tick: 600 ticks with the
-// eyes in water before it starts, 300 more before it is done.
 const (
 	drownInWaterTicks   = 600
 	drownConversionTime = 300
 )
 
-// convertsInWater is Zombie.convertsInWater: the zombie and the husk.
 func (m *Mob) convertsInWater() bool {
 	return m.Type == TypeZombie || m.Type == TypeHusk
 }
 
-// waterConversionStep is Zombie.tick's ConversionTracker, run after baseTick's
-// fluid read so the eyes are this tick's. It returns the kind the body
-// becomes this tick (Zombie and Husk.doUnderWaterConversion), or empty.
 func (m *Mob) waterConversionStep() MobType {
 	if !m.convertsInWater() || m.NoAI || !m.Alive() {
 		return NoMobType
@@ -217,8 +177,6 @@ func (m *Mob) waterConversionStep() MobType {
 	return NoMobType
 }
 
-// ConvertedFrom copies the simulation state of a replaced mob.
-// vanilla: ConversionType.SINGLE, ConversionType.convertCommon
 func (m *Mob) ConvertedFrom(old *Mob, keepEquipment bool) {
 	m.SetPos(old.X, old.Y, old.Z)
 	m.VX, m.VY, m.VZ = old.VX, old.VY, old.VZ
@@ -233,7 +191,6 @@ func (m *Mob) ConvertedFrom(old *Mob, keepEquipment bool) {
 		m.forcedAge, m.forcedAgeTimer = old.forcedAge, old.forcedAgeTimer
 	}
 	if keepEquipment {
-		// vanilla: ConversionType.SINGLE copies a slot's chance only with its item
 		for slot := range m.DropChances {
 			if item := old.EquipmentSlot(slot); !item.Empty() {
 				m.SetEquipment(slot, item)
@@ -249,19 +206,14 @@ func (m *Mob) ConvertedFrom(old *Mob, keepEquipment bool) {
 			m.SaddleDropChance = old.SaddleDropChance
 		}
 	}
-	// vanilla: ConversionType.convertCommon
 	if old.is(TypeZombie) && m.is(TypeZombie) && old.CanBreakDoors {
 		m.CanBreakDoors = true
 	}
 	m.playerMemoryTicks = old.playerMemoryTicks
 	m.playerCreditID = old.playerCreditID
-	// The fluid state carries over: the first tick rereads it, but a save
-	// in between keeps InWaterTime by it.
 	m.waterFluid, m.lavaFluid = old.waterFluid, old.lavaFluid
 }
 
-// drownedGoToWaterGoal is DrownedGoToWaterGoal: by day, out of the water,
-// walk to a water block found within ten tries nearby.
 type drownedGoToWaterGoal struct {
 	m      *Mob
 	wanted Waypoint
@@ -290,9 +242,6 @@ func (g *drownedGoToWaterGoal) ShouldContinue(*tickView) bool { return !g.m.navD
 func (g *drownedGoToWaterGoal) Tick(*tickView)                {}
 func (g *drownedGoToWaterGoal) Stop(*tickView)                {}
 
-// drownedSwimUpGoal is DrownedSwimUpGoal: at night, in water deeper than two
-// blocks under the sea, swim to a cell towards one block under the surface;
-// it has no goal flags, so it runs beside the hunt.
 type drownedSwimUpGoal struct {
 	m     *Mob
 	stuck bool
@@ -313,8 +262,6 @@ func (g *drownedSwimUpGoal) Tick(t *tickView) {
 	if m.Y >= sea || !m.navDone() && !g.closeToNextPos() {
 		return
 	}
-	// vanilla: DefaultRandomPos.getPosTowards with the amphibious
-	// navigation's stable-destination and malus tests.
 	cell, ok := posTowardsWhere(t.w, m, 4, 8, [2]float64{m.X, m.Z}, math.Pi/2, func(c Waypoint) bool {
 		state := t.w.BlockAt(c.X, c.Y, c.Z)
 		return !registry.IsSolidRender(state) && !rules.IsLava(state) && !world.IsAirState(t.w.BlockAt(c.X, c.Y-1, c.Z))
@@ -326,7 +273,6 @@ func (g *drownedSwimUpGoal) Tick(t *tickView) {
 	m.swimTo(t.w, float64(cell.X)+0.5, float64(cell.Y), float64(cell.Z)+0.5, 1.0)
 }
 
-// closeToNextPos is Drowned.closeToNextPos: the path's end within two blocks.
 func (g *drownedSwimUpGoal) closeToNextPos() bool {
 	m := g.m
 	if len(m.nav.path) == 0 {
@@ -335,8 +281,6 @@ func (g *drownedSwimUpGoal) closeToNextPos() bool {
 	return Dist2(m.X, m.Y, m.Z, float64(m.nav.end.X), float64(m.nav.end.Y), float64(m.nav.end.Z)) < 4
 }
 
-// drownedTridentGoal is DrownedTridentAttackGoal, using RangedAttackGoal's
-// ten-block, five-seen-tick hunt rather than the skeleton's bow draw.
 type drownedTridentGoal struct{ witchAttackGoal }
 
 func (g *drownedTridentGoal) CanStart(t *tickView) bool {
@@ -361,7 +305,6 @@ func (g *drownedTridentGoal) Stop(t *tickView) {
 
 func (g *drownedTridentGoal) Tick(t *tickView) { g.tick(t, 40, g.m.throwTrident) }
 
-// vanilla: Drowned.performRangedAttack
 func (m *Mob) throwTrident(t *tickView, p *Player) {
 	ox, oy, oz, ax, ay, az := arrowAim(m, p, rangedArrowAimLift, ArrowSpawnBelow)
 	vx, vy, vz := ShootVelocity(ax, ay, az, rangedArrowPower,
@@ -371,7 +314,6 @@ func (m *Mob) throwTrident(t *tickView, p *Player) {
 		Pitch: 1 / (m.Rand.Float32()*0.4 + 0.8)})
 }
 
-// drownedBeachGoal is DrownedGoToBeachGoal's MoveToBlockGoal(1.0, 8, 2).
 type drownedBeachGoal struct{ *moveToBlock }
 
 func newDrownedBeachGoal(m *Mob) *drownedBeachGoal {
@@ -383,7 +325,6 @@ func newDrownedBeachGoal(m *Mob) *drownedBeachGoal {
 }
 
 func (g *drownedBeachGoal) CanStart(t *tickView) bool {
-	// The superclass spends its search cooldown even when the daylight or depth refuses.
 	return g.canUse(t) && !t.w.BrightOutside() && g.m.InWater() && g.m.Y >= float64(t.w.SeaLevel()-3)
 }
 func (g *drownedBeachGoal) Start(t *tickView) {

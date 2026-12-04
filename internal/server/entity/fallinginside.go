@@ -2,8 +2,6 @@ package entity
 
 import "github.com/golem-mc/golem/registry"
 
-// FrogspawnInside appends to buf[:0] the frogspawn cells touching the inset body box.
-// vanilla: Entity.checkInsideBlocks, FrogspawnBlock.entityInside
 func (f *FallingBlock) FrogspawnInside(w World, buf []Waypoint) []Waypoint {
 	buf = buf[:0]
 	minX, minY, minZ, maxX, maxY, maxZ := f.HurtBox()

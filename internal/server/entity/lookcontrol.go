@@ -2,32 +2,24 @@ package entity
 
 import "math"
 
-// lookControl is LookControl's target (the point looked at, the request's
-// turn limits, the ticks it still holds) and BodyRotationControl's state.
-// None of it is saved.
 type lookControl struct {
 	x, y, z  float64
 	yawSpeed float32
 	pitchMax float32
 	cooldown int
 
-	// bodyYaw is vanilla's yBodyRot; it is false in bodyYawSet until the
-	// first read seeds it from Yaw. headStable and lastStableHead are
-	// BodyRotationControl's counters.
 	bodyYaw        float32
 	bodyYawSet     bool
 	headStable     int
 	lastStableHead float32
 }
 
-// vanilla: Mob.getHeadRotSpeed, getMaxHeadXRot, getMaxHeadYRot defaults.
 const (
 	defaultHeadRotSpeed = 10
 	defaultMaxHeadXRot  = 40
 	defaultMaxHeadYRot  = 75
 )
 
-// headRotSpeed is Mob.getHeadRotSpeed in degrees a tick.
 func (m *Mob) headRotSpeed() float32 {
 	if v := m.kind().headRotSpeed; v != 0 {
 		return float32(v)
@@ -35,13 +27,12 @@ func (m *Mob) headRotSpeed() float32 {
 	return defaultHeadRotSpeed
 }
 
-// maxHeadXRot is Mob.getMaxHeadXRot: the most the head tilts.
 func (m *Mob) maxHeadXRot() float32 {
 	if m.isCube() {
-		return 0 // vanilla: AbstractCubeMob.getMaxHeadXRot
+		return 0
 	}
 	if m.Type == TypeWolf && m.Tamable.SittingPose {
-		return 20 // vanilla: Wolf.getMaxHeadXRot
+		return 20
 	}
 	if v := m.kind().maxHeadXRot; v != 0 {
 		return float32(v)
@@ -49,9 +40,8 @@ func (m *Mob) maxHeadXRot() float32 {
 	return defaultMaxHeadXRot
 }
 
-// maxHeadYRot is Mob.getMaxHeadYRot: the most the head turns from the body.
 func (m *Mob) maxHeadYRot() float32 {
-	if m.Type == TypeArmadillo { // vanilla: Armadillo.getMaxHeadYRot
+	if m.Type == TypeArmadillo {
 		if m.ArmadilloScared() {
 			return 0
 		}
@@ -63,21 +53,16 @@ func (m *Mob) maxHeadYRot() float32 {
 	return defaultMaxHeadYRot
 }
 
-// lookAt is LookControl.setLookAt.
 func (m *Mob) lookAt(x, y, z float64, yawSpeed, pitchMax float32) {
 	m.look.x, m.look.y, m.look.z = x, y, z
 	m.look.yawSpeed, m.look.pitchMax = yawSpeed, pitchMax
 	m.look.cooldown = 2
 }
 
-// lookAtDefault is LookControl.setLookAt(x, y, z) with the mob's own limits.
 func (m *Mob) lookAtDefault(x, y, z float64) {
 	m.lookAt(x, y, z, m.headRotSpeed(), m.maxHeadXRot())
 }
 
-// resetsXRot is LookControl.resetXRotOnTick: false for a fox in a
-// head-holding state and a frog with a tongue target.
-// vanilla: Fox.FoxLookControl, Frog.FrogLookControl
 func (m *Mob) resetsXRot() bool {
 	switch m.Type {
 	case TypeFox:
@@ -88,7 +73,6 @@ func (m *Mob) resetsXRot() bool {
 	return true
 }
 
-// rotateIfNecessary is Mth.rotateIfNecessary.
 func rotateIfNecessary(base, target, maxDiff float32) float32 {
 	diff := float32(wrapDegrees(float64(target - base)))
 	if diff > maxDiff {
@@ -105,9 +89,6 @@ func (m *Mob) seedBodyYaw() {
 	}
 }
 
-// lookControlTick is LookControl.tick; lookHeld is true while a running
-// goal holds the LOOK flag, which skips the idle return to the body.
-// vanilla: LookControl.tick, Mob.tickHeadTurn
 func (m *Mob) lookControlTick(lookHeld bool) {
 	if c := m.smoothSwimLookCenter(); c != 0 {
 		m.smoothSwimLookTick(lookHeld, c)
@@ -139,9 +120,6 @@ func (m *Mob) lookControlTick(lookHeld bool) {
 	}
 }
 
-// smoothSwimLookCenter is SmoothSwimmingLookControl's maxYRotFromCenter, or
-// 0 for a mob on the plain LookControl.
-// vanilla: Dolphin, Axolotl, Tadpole, AbstractNautilus constructors
 func (m *Mob) smoothSwimLookCenter() float32 {
 	switch {
 	case m.Type == TypeAxolotl:
@@ -152,11 +130,6 @@ func (m *Mob) smoothSwimLookCenter() float32 {
 	return 0
 }
 
-// smoothSwimLookTick is SmoothSwimmingLookControl.tick: the look target is
-// offset by 20 yaw and 10 pitch, the pitch is never reset but eased to 0 at
-// 5 a tick once the path is done, and a head more than center degrees off
-// the body drags the body 4 a tick.
-// vanilla: SmoothSwimmingLookControl.tick, Axolotl.AxolotlLookControl
 func (m *Mob) smoothSwimLookTick(lookHeld bool, center float32) {
 	if m.PlayingDead() {
 		return
@@ -187,8 +160,6 @@ func (m *Mob) smoothSwimLookTick(lookHeld bool, center float32) {
 	}
 }
 
-// bodyRotationStep is BodyRotationControl.clientTick, after a move from
-// (fromX, fromZ).
 func (m *Mob) bodyRotationStep(fromX, fromZ float64) {
 	m.seedBodyYaw()
 	l := &m.look

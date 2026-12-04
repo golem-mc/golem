@@ -22,14 +22,12 @@ var catKind = &kind{
 		Death:   registry.SoundEntityCatDeath,
 		Eat:     registry.SoundEntityCatEat,
 	},
-	panicPace:       1.5, // Cat.registerGoals' TamableAnimalPanicGoal(this, 1.5)
-	temptPace:       0.6, // Cat.TEMPT_SPEED_MOD
-	strollPace:      0.8, // Cat.WALK_SPEED_MOD
-	ambientInterval: 120, // Cat.getAmbientSoundInterval
+	panicPace:       1.5,
+	temptPace:       0.6,
+	strollPace:      0.8,
+	ambientInterval: 120,
 }
 
-// The cat's goal priorities.
-// vanilla: Cat.registerGoals
 const (
 	catPriorityTempt  = 4
 	catPriorityBreed  = 10
@@ -38,11 +36,6 @@ const (
 	catPriorityHunt   = 1
 )
 
-// catGoals wires float, panic, sit, settling by a sleeping owner, the fish
-// tempt, fleeing players while wild, beds, following the owner, seats, the
-// leap and bite, breeding, stroll and glance, and the hunts of rabbits and
-// baby turtles ashore while wild.
-// vanilla: Cat.registerGoals
 func catGoals(m *Mob) []goalEntry {
 	m.catTempt = &temptGoal{m: m, untamed: true, canScare: true}
 	return []goalEntry{
@@ -61,18 +54,14 @@ func catGoals(m *Mob) []goalEntry {
 		{&felineAttackGoal{m: m}, catPriorityAttack, GoalMove | GoalLook, goalEveryTick},
 		{&breedGoal{m: m}, catPriorityBreed, GoalMove | GoalLook, goalAlternateTicks},
 		{&randomStroll{m: m}, catPriorityStroll, GoalMove, goalAlternateTicks},
-		{&lookAtPlayer{m: m, reach: 10}, catPriorityLookAt, GoalLook, goalBrainTicks}, // vanilla: Cat.registerGoals
+		{&lookAtPlayer{m: m, reach: 10}, catPriorityLookAt, GoalLook, goalBrainTicks},
 	}
 }
 
-// isBabyTurtleAshore is Turtle.BABY_ON_LAND_SELECTOR.
 var babyTurtleKinds = []MobType{TypeTurtle}
 
 func isBabyTurtleAshore(o *Mob) bool { return o.Type == TypeTurtle && o.IsBaby() && !o.InWater() }
 
-// finalizeCat rolls the variant from the cat_variant spawn conditions, then
-// the sound variant.
-// vanilla: Cat.finalizeSpawn, VariantUtils.selectVariantToSpawn
 func (m *Mob) finalizeCat(dice Dice, ctx rules.SpawnContext) {
 	if v, ok := rules.SelectVariantToSpawn("minecraft:cat_variant", ctx, dice); ok {
 		m.Variant = v
@@ -80,9 +69,6 @@ func (m *Mob) finalizeCat(dice Dice, ctx rules.SpawnContext) {
 	m.SoundVariant = rules.RandomRegistryEntry("minecraft:cat_sound_variant", dice)
 }
 
-// BreedCat gives a bred kitten one parent's variant and, from a tame
-// mother, her owner.
-// vanilla: Cat.getBreedOffspring
 func (m *Mob) BreedCat(baby, partner *Mob) {
 	if m.Rand.Intn(2) == 0 {
 		baby.Variant = partner.Variant
@@ -96,8 +82,6 @@ func (m *Mob) BreedCat(baby, partner *Mob) {
 	}
 }
 
-// catSounds is the set the cat's sound variant speaks, with the stray
-// ambient while wild; AmbientVoice rolls the tame cat's idle sound.
 func (m *Mob) catSounds() MobSounds {
 	p := m.variantSounds()
 	s := MobSounds{Hurt: p.Hurt, Death: p.Death, Eat: p.Eat, Ambient: p.Ambient}
@@ -107,9 +91,6 @@ func (m *Mob) catSounds() MobSounds {
 	return s
 }
 
-// catAmbient is a tame cat's purr while in love, else a purreow one time in
-// four, else its ambient; a wild cat's stray ambient.
-// vanilla: Cat.getAmbientSound
 func (m *Mob) catAmbient() registry.Sound {
 	p := m.variantSounds()
 	switch {
@@ -123,9 +104,6 @@ func (m *Mob) catAmbient() registry.Sound {
 	return p.Ambient
 }
 
-// catTick begs every 100 ticks while a stray is tempted and purrs every 5
-// while curled up or settling.
-// vanilla: Cat.tick, Cat.handleLieDown
 func (m *Mob) catTick(t *tickView) {
 	if m.catTempt != nil && m.ai.isRunning(m.catTempt) && !m.Tamable.Tame && m.Age%100 == 0 {
 		t.events = append(t.events, MobEvent{Mob: m, Kind: MobSounded, SoundID: m.variantSounds().BegForFood, Volume: 1, Pitch: 1})
@@ -136,8 +114,6 @@ func (m *Mob) catTick(t *tickView) {
 	}
 }
 
-// FeedTamed heals a hurt cat by the stack's nutrition, or one health point without food.
-// vanilla: Cat.mobInteract, TamableAnimal.feed
 func (m *Mob) FeedTamed(stack protocol.ItemStack) bool {
 	if m.Health >= m.healthCap() {
 		return false
@@ -146,9 +122,6 @@ func (m *Mob) FeedTamed(stack protocol.ItemStack) bool {
 	return true
 }
 
-// felineDespawns is the cat's and ocelot's own removeWhenFarAway: a wild or
-// untrusting one older than two minutes.
-// vanilla: Cat.removeWhenFarAway, Ocelot.removeWhenFarAway
 func (m *Mob) felineDespawns() bool {
 	switch m.Type {
 	case TypeCat:
@@ -159,13 +132,8 @@ func (m *Mob) felineDespawns() bool {
 	return false
 }
 
-// felineTemptPace is the 0.6 the crouch is told by.
-// vanilla: Cat.customServerAiStep
 const felineTemptPace = 0.6
 
-// felineStance sets the crouch and the sprint of a cat or ocelot from the
-// pace of the walk it is on.
-// vanilla: Cat.customServerAiStep, Ocelot.customServerAiStep
 func (m *Mob) felineStance() {
 	if m.Type != TypeCat && m.Type != TypeOcelot {
 		return
