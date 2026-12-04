@@ -24,7 +24,6 @@ func TestTrackingAreaScratchReuse(t *testing.T) {
 	}
 	nearOwn := func(c *client) (float64, float64) { p := c.player.Position(); return p.X, p.Z }
 
-	// Full population: only the body's own region, in snapshot order.
 	x, z := nearOwn(clients[3])
 	n := nearbyTracking(view(clients))
 	got := slices.Clone(body(clients[3], x, z).watchers(n))

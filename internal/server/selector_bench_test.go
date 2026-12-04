@@ -42,8 +42,7 @@ func BenchmarkSelectorSort(b *testing.B) {
 				s.RunRconLine(c)
 			}
 			for i := range 2000 {
-				// Permute a grid within the held chunks so distance order differs
-				// from entity ID order, without depending on a random seed.
+				// Distance order must differ from entity ID order.
 				j := i * 977 % 2000
 				s.RunRconLine(fmt.Sprintf("summon marker %d -60 %d", j%50-25, j/50-20))
 			}

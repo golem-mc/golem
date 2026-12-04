@@ -1722,7 +1722,7 @@ func box6(minX, minY, minZ, maxX, maxY, maxZ float64) [6]float64 {
 	return [6]float64{minX, minY, minZ, maxX, maxY, maxZ}
 }
 
-// Per-kind snapshots, nil for a dead entity, taken under the kind's lock.
+// Per-kind snapshots, taken under the kind's lock.
 
 func (s *Server) mobSnapshot(ent *mobEntity, dim string, q *entityQuery) *entitySnapshot {
 	typ := ent.mob.Type.Name()

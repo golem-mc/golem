@@ -24,7 +24,7 @@ func TestATickPanicUnderAKindLockReleasesIt(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		fault func(s *Server, mu *sync.Mutex) bool
-		// player joins a survival player, whose tick takes the locks.
+
 		player bool
 	}{
 		{"mob tick", func(s *Server, mu *sync.Mutex) bool { return mu == &s.mobsMu }, false},
