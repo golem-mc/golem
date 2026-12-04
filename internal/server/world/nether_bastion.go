@@ -29,14 +29,6 @@ const (
 	netherBastionReach = 8
 )
 
-// referencedBy reports whether chunk (cx, cz), whose block box is box, holds a
-// reference to the start: it lies within netherBastionReach chunks of the start's
-// chunk and the start's box meets it.
-// vanilla: ChunkGenerator.createReferences
-func (s *jigsawStart) referencedBy(cx, cz int32, box jbox) bool {
-	return absInt32(s.chunkX-cx) <= netherBastionReach && absInt32(s.chunkZ-cz) <= netherBastionReach && s.box.intersects(box)
-}
-
 // placeBastions writes the parts of bastions in chunk (nx, nz), before the
 // features of the surface_structures step.
 // vanilla: ChunkGenerator.applyBiomeDecoration, StructureStart.placeInChunk
@@ -45,11 +37,11 @@ func (r *decorRegion) placeBastions(decorationSeed int64, nx, nz int32) {
 	// The writable area leaves out the lowest layer.
 	// vanilla: ChunkGenerator.getWritableArea
 	chunk := jbox{nx * 16, 1, nz * 16, nx*16 + 15, netherGenHeight - 1, nz*16 + 15}
-	r.g.bastion.each(r.g, nx, nz, netherBastionReach, func(s *jigsawStart) {
-		if s.referencedBy(nx, nz, chunk) {
-			r.placeJigsawStart(s, chunk)
+	for e := range r.g.bastion.near(r.g, nx, nz, netherBastionReach) {
+		if e.s.box.intersects(chunk) {
+			r.placeJigsawStart(e.s, chunk)
 		}
-	})
+	}
 }
 
 // placeJigsawStart writes each piece of the start that meets the chunk.
@@ -135,16 +127,16 @@ func (r *decorRegion) placeBlockEntity(x, y, z int32, state uint16, tag nbt.Comp
 	p.entities = append(p.entities, protoEntity{x: x & 15, y: y - r.minY, z: z & 15, tag: tag})
 }
 
-// saveStructures records the bastion or fortress that starts in the chunk, and
-// the ones that reach into it, in the chunk's structures tag.
+// saveStructures records the starts of the chunk and the references into it.
 // vanilla: ChunkStatus.STRUCTURE_STARTS, STRUCTURE_REFERENCES
 func (g *NetherGenerator) saveStructures(c *Chunk) {
 	chunk := jbox{c.x * 16, 0, c.z * 16, c.x*16 + 15, netherGenHeight - 1, c.z*16 + 15}
-	g.fortress.save(g, c, fortressID, netherBastionReach, fortressStartNBT, func(f *levelgen.FortressStart) bool { return f.Intersects(c.x, c.z) })
+	g.fortress.save(g, c, fortressID, netherBastionReach, fortressStartNBT, nil, func(f *levelgen.FortressStart) bool { return f.Intersects(c.x, c.z) })
 	g.bastion.save(g, c, bastionID, netherBastionReach, func(s *jigsawStart) nbt.Compound { return s.nbt(bastionID) },
-		func(s *jigsawStart) bool { return s.referencedBy(c.x, c.z, chunk) })
-	g.fossil.save(g, c, netherFossilID, netherFossilReach, (*fossilStart).nbt, func(s *fossilStart) bool { return s.reaches(c.x, c.z) && g.resolved(s) })
-	g.portals.save(g, c, ruinedPortalID, ruinedPortalReach, (*ruinedPortal).nbt, func(p *ruinedPortal) bool { return p.box.intersects(chunk) })
+		nil, func(s *jigsawStart) bool { return s.box.intersects(chunk) })
+	g.fossil.save(g, c, netherFossilID, netherFossilReach, (*fossilStart).nbt, g.resolved, func(s *fossilStart) bool { return s.reaches(c.x, c.z) })
+	meets := func(p *ruinedPortal) bool { return p.box.intersects(chunk) }
+	g.portals.save(g, c, ruinedPortalID, ruinedPortalReach, (*ruinedPortal).startNBT, meets, meets)
 }
 
 // SetStructureMobFinalizer makes GeneratedEntities finalize the bastions'
@@ -164,9 +156,10 @@ func (g *NetherGenerator) GeneratedEntities(pos ChunkPos) []nbt.Compound {
 	chunk := jbox{pos.X * 16, 1, pos.Z * 16, pos.X*16 + 15, netherGenHeight - 1, pos.Z*16 + 15}
 	var out []nbt.Compound
 	var rng levelgen.RandomSource
-	g.bastion.each(g, pos.X, pos.Z, reach, func(s *jigsawStart) {
-		if !s.referencedBy(pos.X, pos.Z, chunk) {
-			return
+	for e := range g.bastion.near(g, pos.X, pos.Z, reach) {
+		s := e.s
+		if !s.box.intersects(chunk) {
+			continue
 		}
 		for i, p := range s.pieces {
 			if !p.box.intersects(chunk) {
@@ -188,8 +181,6 @@ func (g *NetherGenerator) GeneratedEntities(pos ChunkPos) []nbt.Compound {
 					tag[StructureFinalizeKey] = nbt.Byte(1)
 				} else {
 					if rng == nil {
-						// vanilla: WorldGenRegion's random for the chunk's FEATURES;
-						// the nether's RandomState is legacy, so it is a LegacyRandomSource.
 						rng = g.state.RandomFactory("minecraft:worldgen_region_random").At(pos.X*16, 0, pos.Z*16)
 					}
 					tag = g.mobFinalizer(placed.Tag, g.biomeAt(placed.Pos), false, rng)
@@ -197,6 +188,6 @@ func (g *NetherGenerator) GeneratedEntities(pos ChunkPos) []nbt.Compound {
 				out = append(out, tag)
 			}
 		}
-	})
+	}
 	return out
 }

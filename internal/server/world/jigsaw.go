@@ -113,8 +113,6 @@ type jigsawStart struct {
 	chunkX, chunkZ int32
 }
 
-// boundingBox is the template's box at pos turned by rotation.
-// vanilla: StructureTemplate.getBoundingBox
 func (t *Template) boundingBox(pos [3]int32, r Rotation) jbox {
 	x0, _, z0 := TransformTemplatePos(0, 0, 0, MirrorNone, r)
 	x1, _, z1 := TransformTemplatePos(t.Size[0]-1, t.Size[1]-1, t.Size[2]-1, MirrorNone, r)

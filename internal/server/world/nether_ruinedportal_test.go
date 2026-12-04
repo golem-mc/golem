@@ -124,7 +124,7 @@ func testRuinedPortalStarts(t *testing.T) {
 			t.Errorf("seed %d: no start at (%d, %d)", seed, cx, cz)
 			continue
 		}
-		enc, err := nbt.Encode("", p.nbt())
+		enc, err := nbt.Encode("", p.startNBT())
 		if err != nil {
 			t.Fatal(err)
 		}

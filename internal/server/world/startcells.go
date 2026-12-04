@@ -1,14 +1,13 @@
 package world
 
 import (
+	"iter"
 	"sync"
 
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"github.com/golem-mc/golem/nbt"
 )
 
-// startCells memoises the structure start drawn in each placement cell; a draw
-// depends only on the seed and the cell, so the cache never changes a result.
 type startCells[S any] struct {
 	mu                        sync.Mutex
 	starts                    map[[2]int32]startCell[S]
@@ -26,8 +25,6 @@ func newStartCells[S any](spacing, separation, salt int32, draw func(cx, cz int3
 	return startCells[S]{starts: map[[2]int32]startCell[S]{}, spacing: spacing, separation: separation, salt: salt, draw: draw}
 }
 
-// at returns the start of cell (gx, gz), nil for none or when structures are off.
-// vanilla: ChunkGenerator.createStructures
 func (c *startCells[S]) at(g *NetherGenerator, gx, gz int32) *S {
 	if g.noStructures {
 		return nil
@@ -48,46 +45,41 @@ func (c *startCells[S]) cell(g *NetherGenerator, gx, gz int32) startCell[S] {
 	return e
 }
 
-// each calls fn, in cell order, for every start whose chunk lies within reach
-// chunks of (cx, cz).
-func (c *startCells[S]) each(g *NetherGenerator, cx, cz, reach int32, fn func(*S)) {
-	c.eachCell(g, cx, cz, reach, func(s *S, _, _ int32) { fn(s) })
-}
-
-func (c *startCells[S]) eachCell(g *NetherGenerator, cx, cz, reach int32, fn func(s *S, sx, sz int32)) {
-	if g.noStructures {
-		return
-	}
-	for gz := floorDiv(cz-reach, c.spacing); gz <= floorDiv(cz+reach, c.spacing); gz++ {
-		for gx := floorDiv(cx-reach, c.spacing); gx <= floorDiv(cx+reach, c.spacing); gx++ {
-			c.mu.Lock()
-			e := c.cell(g, gx, gz)
-			c.mu.Unlock()
-			if e.s != nil && absInt32(e.cx-cx) <= reach && absInt32(e.cz-cz) <= reach {
-				fn(e.s, e.cx, e.cz)
-			}
-		}
-	}
-}
-
-// save records the start that begins in the chunk, and the references to the
-// starts that reach into it, in the chunk's structures tag.
-// vanilla: ChunkStatus.STRUCTURE_STARTS, STRUCTURE_REFERENCES
-func (c *startCells[S]) save(g *NetherGenerator, ch *Chunk, id string, reach int32, tag func(*S) nbt.Compound, referenced func(*S) bool) {
-	var refs []int64
-	c.eachCell(g, ch.x, ch.z, reach, func(s *S, sx, sz int32) {
-		if !referenced(s) {
+func (c *startCells[S]) near(g *NetherGenerator, cx, cz, reach int32) iter.Seq[startCell[S]] {
+	return func(yield func(startCell[S]) bool) {
+		if g.noStructures {
 			return
 		}
-		if sx == ch.x && sz == ch.z {
-			if c.live {
-				ch.setLiveStructureStart(id, func() nbt.Compound { return tag(s) })
-			} else {
-				ch.setStructureStart(id, tag(s))
+		for gz := floorDiv(cz-reach, c.spacing); gz <= floorDiv(cz+reach, c.spacing); gz++ {
+			for gx := floorDiv(cx-reach, c.spacing); gx <= floorDiv(cx+reach, c.spacing); gx++ {
+				c.mu.Lock()
+				e := c.cell(g, gx, gz)
+				c.mu.Unlock()
+				if e.s != nil && absInt32(e.cx-cx) <= reach && absInt32(e.cz-cz) <= reach && !yield(e) {
+					return
+				}
 			}
 		}
-		refs = append(refs, packChunk(sx, sz))
-	})
+	}
+}
+
+func (c *startCells[S]) save(g *NetherGenerator, ch *Chunk, id string, reach int32, tag func(*S) nbt.Compound, valid, referenced func(*S) bool) {
+	var refs []int64
+	for e := range c.near(g, ch.x, ch.z, reach) {
+		if valid != nil && !valid(e.s) {
+			continue
+		}
+		if e.cx == ch.x && e.cz == ch.z {
+			if c.live {
+				ch.setLiveStructureStart(id, func() nbt.Compound { return tag(e.s) })
+			} else {
+				ch.setStructureStart(id, tag(e.s))
+			}
+		}
+		if referenced(e.s) {
+			refs = append(refs, packChunk(e.cx, e.cz))
+		}
+	}
 	if len(refs) > 0 {
 		ch.setStructureReferences(id, refs)
 	}

@@ -1,8 +1,6 @@
 package world
 
 import (
-	"sync"
-
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"github.com/golem-mc/golem/internal/server/world/terrain"
 	"github.com/golem-mc/golem/nbt"
@@ -20,10 +18,6 @@ const (
 
 var fenceDirNames = [4]string{"north", "east", "south", "west"}
 
-// initStartCells wires the placement cells of the nether's four structures.
-// The bastion and the fortress share the nether_complexes placement, and the
-// weighted pick gives each cell to one of them.
-// vanilla: ChunkGenerator.createStructures
 func (g *NetherGenerator) initStartCells() {
 	const spacing, separation, salt = levelgen.NetherComplexSpacing, levelgen.NetherComplexSeparation, levelgen.NetherComplexSalt
 	g.fortress = newStartCells(spacing, separation, salt, func(cx, cz int32) *levelgen.FortressStart {
@@ -33,13 +27,11 @@ func (g *NetherGenerator) initStartCells() {
 		return levelgen.NewFortressStart(g.seed, cx, cz)
 	})
 	g.fortress.live = true
-	// Read on the first bastion lookup: most servers never generate a nether chunk.
-	bastion := sync.OnceValue(func() *jigsawStructure { return jigsawStructureNamed(bastionID) })
 	g.bastion = newStartCells(spacing, separation, salt, func(cx, cz int32) *jigsawStart {
 		if g.complexIsFortress(cx, cz) {
 			return nil
 		}
-		return buildJigsawStart(bastion(), g.seed, cx, cz, 0, netherGenHeight-1, nil)
+		return buildJigsawStart(jigsawStructureNamed(bastionID), g.seed, cx, cz, 0, netherGenHeight-1, nil)
 	})
 	d := netherFossils()
 	g.fossil = newStartCells(d.spacing, d.separation, d.salt, func(cx, cz int32) *fossilStart { return drawFossil(g.seed, cx, cz) })
@@ -65,12 +57,14 @@ func (g *NetherGenerator) complexIsFortress(sx, sz int32) bool {
 // candidates.
 // vanilla: StructureManager.getStructureAt, StructureManager.structureHasPieceAt
 func (g *NetherGenerator) FortressAt(x, y, z int32) (inBounds, inPiece bool) {
-	g.fortress.each(g, x>>4, z>>4, netherFortressReach, func(s *levelgen.FortressStart) {
-		in, piece := s.Contains(int(x), int(y), int(z))
+	for e := range g.fortress.near(g, x>>4, z>>4, netherFortressReach) {
+		in, piece := e.s.Contains(int(x), int(y), int(z))
+		if piece {
+			return true, true
+		}
 		inBounds = inBounds || in
-		inPiece = inPiece || piece
-	})
-	return inBounds, inPiece
+	}
+	return inBounds, false
 }
 
 // placeFortress writes the parts of fortresses in chunk (nx, nz), before the
@@ -79,11 +73,11 @@ func (g *NetherGenerator) FortressAt(x, y, z int32) (inBounds, inPiece bool) {
 // vanilla: ChunkGenerator.applyBiomeDecoration
 func (r *decorRegion) placeFortress(decorationSeed int64, nx, nz int32) {
 	r.rng.SetFeatureSeed(decorationSeed, levelgen.NetherFortressIndex, levelgen.NetherComplexStep)
-	r.g.fortress.each(r.g, nx, nz, netherFortressReach, func(s *levelgen.FortressStart) {
-		if s.Intersects(nx, nz) {
-			r.placeFortressStart(s, nx, nz)
+	for e := range r.g.fortress.near(r.g, nx, nz, netherFortressReach) {
+		if e.s.Intersects(nx, nz) {
+			r.placeFortressStart(e.s, nx, nz)
 		}
-	})
+	}
 }
 
 // fortressStartNBT is the start as a chunk saves it under structures.starts.

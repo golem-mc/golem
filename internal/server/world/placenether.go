@@ -6,30 +6,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// fossilStartPiece, portalStartPiece and fortressStartPiece let a nether start
-// run through placeStart as pieces.
-type fossilStartPiece struct{ s *fossilStart }
-
-func (p fossilStartPiece) bounds() jbox      { return p.s.box }
-func (p fossilStartPiece) nbt() nbt.Compound { return p.s.nbt() }
-func (p fossilStartPiece) place(r *decorRegion, _ jbox, _ [3]int32) {
-	r.placeFossil(p.s)
-}
-
-type portalStartPiece struct{ p *ruinedPortal }
-
-func (p portalStartPiece) bounds() jbox      { return p.p.box }
-func (p portalStartPiece) nbt() nbt.Compound { return p.p.pieceNBT() }
-
-// place writes the whole portal from the chunk holding its box's centre.
-// vanilla: RuinedPortalPiece.postProcess
-func (p portalStartPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
-	b := p.p.box
-	if chunk.inside(b.minX+(b.maxX-b.minX+1)/2, b.minY+(b.maxY-b.minY+1)/2, b.minZ+(b.maxZ-b.minZ+1)/2) {
-		r.placeRuinedPortal(p.p)
-	}
-}
-
+// fortressStartPiece lets a nether fortress run through placeStart as a piece.
 type fortressStartPiece struct{ s *levelgen.FortressStart }
 
 func (p fortressStartPiece) bounds() jbox {
@@ -85,7 +62,7 @@ func (w *World) netherStart(g *NetherGenerator, id string, cx, cz int32) *struct
 		if !w.findFossilPoint(s) {
 			return nil
 		}
-		start.pieces, start.box = []structurePiece{fossilStartPiece{s}}, s.box
+		start.pieces, start.box = []structurePiece{s}, s.box
 	case ruinedPortalID:
 		p := newRuinedPortalAt(g.seed, cx, cz, func(rng *levelgen.LegacyRandomSource, airPocket bool, box jbox) int32 {
 			corners := [4][2]int32{{box.minX, box.minZ}, {box.maxX, box.minZ}, {box.minX, box.maxZ}, {box.maxX, box.maxZ}}
@@ -93,7 +70,7 @@ func (w *World) netherStart(g *NetherGenerator, id string, cx, cz int32) *struct
 				return w.BlockAt(corners[i][0], y, corners[i][1]) != airState
 			})
 		})
-		start.pieces, start.box = []structurePiece{portalStartPiece{p}}, p.box
+		start.pieces, start.box = []structurePiece{p}, p.box
 	default:
 		return nil
 	}

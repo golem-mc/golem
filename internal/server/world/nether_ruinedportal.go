@@ -174,17 +174,9 @@ func (r *decorRegion) placeRuinedPortals(decorationSeed int64, nx, nz int32) {
 	r.rng.SetFeatureSeed(decorationSeed, ruinedPortalNetherDef.Index, ruinedPortalNetherDef.Step)
 	// vanilla: ChunkGenerator.getWritableArea
 	writable := jbox{nx * 16, 1, nz * 16, nx*16 + 15, netherGenHeight - 1, nz*16 + 15}
-	r.g.portals.each(r.g, nx, nz, ruinedPortalReach, func(p *ruinedPortal) {
-		if !p.box.intersects(jbox{nx * 16, 0, nz * 16, nx*16 + 15, netherGenHeight - 1, nz*16 + 15}) {
-			return
-		}
-		// Only the chunk holding the box's centre writes the portal, all of it.
-		// vanilla: RuinedPortalPiece.postProcess
-		b := p.box
-		if cx, cy, cz := b.minX+(b.maxX-b.minX+1)/2, b.minY+(b.maxY-b.minY+1)/2, b.minZ+(b.maxZ-b.minZ+1)/2; b.intersects(writable) && writable.inside(cx, cy, cz) {
-			r.placeRuinedPortal(p)
-		}
-	})
+	for e := range r.g.portals.near(r.g, nx, nz, ruinedPortalReach) {
+		e.s.place(r, writable, [3]int32{})
+	}
 }
 
 // placeRuinedPortal runs the template's blocks through the processors against
@@ -490,9 +482,8 @@ func (r *decorRegion) addNetherrackDripColumnsBelowPortal(p *ruinedPortal) {
 
 var mirrorNames = [3]string{"NONE", "LEFT_RIGHT", "FRONT_BACK"}
 
-// pieceNBT is the saved ruined portal piece.
 // vanilla: RuinedPortalPiece.addAdditionalSaveData
-func (p *ruinedPortal) pieceNBT() nbt.Compound {
+func (p *ruinedPortal) nbt() nbt.Compound {
 	flag := func(v bool) nbt.Byte {
 		if v {
 			return 1
@@ -518,8 +509,8 @@ func (p *ruinedPortal) pieceNBT() nbt.Compound {
 	}
 }
 
-func (p *ruinedPortal) nbt() nbt.Compound {
-	return structureStartNBT(ruinedPortalID, p.chunkX, p.chunkZ, []nbt.Tag{p.pieceNBT()})
+func (p *ruinedPortal) startNBT() nbt.Compound {
+	return structureStartNBT(ruinedPortalID, p.chunkX, p.chunkZ, []nbt.Tag{p.nbt()})
 }
 
 // baseColumns returns the chunk of each column; a chunk shared by several

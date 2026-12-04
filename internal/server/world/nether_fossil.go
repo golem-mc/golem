@@ -161,8 +161,7 @@ func drawFossil(seed int64, cx, cz int32) *fossilStart {
 // vanilla: ChunkGenerator.createReferences, Structure.adjustBoundingBox
 func (s *fossilStart) reaches(cx, cz int32) bool {
 	const grow = 12
-	return absInt32(s.chunkX-cx) <= netherFossilReach && absInt32(s.chunkZ-cz) <= netherFossilReach &&
-		s.xz.minX-grow <= cx*sectionSize+15 && s.xz.maxX+grow >= cx*sectionSize &&
+	return s.xz.minX-grow <= cx*sectionSize+15 && s.xz.maxX+grow >= cx*sectionSize &&
 		s.xz.minZ-grow <= cz*sectionSize+15 && s.xz.maxZ+grow >= cz*sectionSize
 }
 
@@ -203,11 +202,11 @@ func (g *NetherGenerator) resolved(s *fossilStart) bool {
 // eachFossil calls fn for every valid fossil whose references reach chunk
 // (cx, cz), in cell order.
 func (g *NetherGenerator) eachFossil(cx, cz int32, fn func(*fossilStart)) {
-	g.fossil.each(g, cx, cz, netherFossilReach, func(s *fossilStart) {
-		if s.reaches(cx, cz) && g.resolved(s) {
-			fn(s)
+	for e := range g.fossil.near(g, cx, cz, netherFossilReach) {
+		if e.s.reaches(cx, cz) && g.resolved(e.s) {
+			fn(e.s)
 		}
-	})
+	}
 }
 
 // fossilBeardifier is the beard of the fossils that reach the chunk, nil for
@@ -240,6 +239,10 @@ func (r *decorRegion) placeFossils(nx, nz int32) {
 		r.placeFossil(s)
 	})
 }
+
+func (s *fossilStart) bounds() jbox { return s.box }
+
+func (s *fossilStart) place(r *decorRegion, _ jbox, _ [3]int32) { r.placeFossil(s) }
 
 // placeFossil writes the whole fossil, then its dried ghast.
 func (r *decorRegion) placeFossil(s *fossilStart) {
