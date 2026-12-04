@@ -9,7 +9,6 @@ type EntityTypeSize struct {
 	FireImmune                    bool
 }
 
-// entityTypeSizes is indexed by entity type ID.
 var entityTypeSizes = [...]EntityTypeSize{
 	{1.375, 0.5625, 0.5625, 10, 3, false},       // minecraft:acacia_boat
 	{1.375, 0.5625, 0.5625, 10, 3, false},       // minecraft:acacia_chest_boat

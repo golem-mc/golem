@@ -22,7 +22,7 @@ func init() {
 			Hurt:    registry.SoundEntityCodHurt,
 			Death:   registry.SoundEntityCodDeath,
 		},
-		ambientInterval: 120, // WaterAnimal.getAmbientSoundInterval
+		ambientInterval: 120,
 	})
 	kinds[TypeSalmon] = sized(TypeSalmon, &kind{
 		maxHealth: 3, speed: 0.7, water: true,

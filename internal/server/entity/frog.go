@@ -20,7 +20,7 @@ func init() {
 		maxHealth: 10, speed: 1, attackDamage: 10, stepHeight: 1,
 		temptTag: &registry.ItemTagIDFrogFood, temptPace: 1.25, strollPace: 1,
 		sounds:          MobSounds{Ambient: registry.SoundEntityFrogAmbient, Hurt: registry.SoundEntityFrogHurt, Death: registry.SoundEntityFrogDeath, Step: registry.SoundEntityFrogStep, Eat: registry.SoundEntityFrogEat},
-		ambientInterval: 120, // vanilla: Animal.getAmbientSoundInterval
+		ambientInterval: 120,
 	})
 }
 

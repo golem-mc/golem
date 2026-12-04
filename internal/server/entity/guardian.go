@@ -22,7 +22,7 @@ func init() {
 			Hurt:    registry.SoundEntityGuardianHurt,
 			Death:   registry.SoundEntityGuardianDeath,
 		},
-		ambientInterval: 160, // Guardian.getAmbientSoundInterval
+		ambientInterval: 160,
 	})
 	kinds[TypeElderGuardian] = sized(TypeElderGuardian, &kind{
 		family:    TypeGuardian,

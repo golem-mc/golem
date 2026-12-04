@@ -24,7 +24,7 @@ func init() {
 			Death:   registry.SoundEntityHoglinDeath,
 			Step:    registry.SoundEntityHoglinStep,
 		},
-		ambientInterval: 120, // vanilla: Animal.getAmbientSoundInterval
+		ambientInterval: 120,
 	})
 	kinds[TypeZoglin] = sized(TypeZoglin, &kind{
 		babyWidth: 0.75, babyHeight: 0.85, babyEye: 0.625,

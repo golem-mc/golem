@@ -33,7 +33,7 @@ func BenchmarkNonlivingEntitySave(b *testing.B) {
 
 func BenchmarkFixtureEntitySave(b *testing.B) {
 	mannequin := &mannequinEntity{mannequin: entity.NewMannequin(1, 4, 70, 4)}
-	fixture := &fixtureEntity{kind: entity.FixtureTextDisplay, typeID: entity.FixtureTypeID(entity.FixtureTextDisplay), x: 4, y: 70, z: 4, tag: nbt.Compound{"text": nbt.String("order")}}
+	fixture := &fixtureEntity{kind: entity.FixtureTextDisplay, typeID: entity.FixtureTypeID(entity.FixtureTextDisplay), rangeChunks: registry.EntityType(entity.FixtureTypeID(entity.FixtureTextDisplay)).Size().TrackingRange, x: 4, y: 70, z: 4, tag: nbt.Compound{"text": nbt.String("order")}}
 	for _, tc := range []struct {
 		name string
 		save func() nbt.CompoundTag

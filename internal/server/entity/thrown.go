@@ -98,7 +98,14 @@ func (k ThrownKind) EntityType() int32 {
 	return protocol.EntityTypeEgg
 }
 
-func (k ThrownKind) Size() registry.EntityTypeSize { return registry.EntityType(k.EntityType()).Size() }
+var thrownSizes = func() (sizes [ThrownLlamaSpit + 1]registry.EntityTypeSize) {
+	for k := range sizes {
+		sizes[k] = registry.EntityType(ThrownKind(k).EntityType()).Size()
+	}
+	return
+}()
+
+func (k ThrownKind) Size() registry.EntityTypeSize { return thrownSizes[k] }
 
 func (k ThrownKind) halfWidth() float64 {
 	switch k {

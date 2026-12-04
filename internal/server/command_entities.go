@@ -1888,10 +1888,11 @@ func (s *Server) mobSnapshot(ent *mobEntity, dim string, q *entityQuery) *entity
 	}
 	m := ent.mob
 	pos := player.Position{X: m.X, Y: m.Y, Z: m.Z, Yaw: m.Yaw, Pitch: m.Pitch}
-	e := s.snapshot(q, ent.tags, ent, m.ID, typ, mobTypeName(m).Plain(), ent.uuid, dim, pos, box6(m.BlastBox()))
+	e := s.snapshot(q, ent.tags, ent, m.ID, typ, "", ent.uuid, dim, pos, box6(m.BlastBox()))
 	if e == nil {
 		return nil
 	}
+	e.plain = mobTypeName(m).Plain()
 	e.eye = m.EyeHeight()
 	e.alive = m.Alive()
 	e.bind(&s.mobsMu, &ent.tags, &mobEntityOps)

@@ -27,7 +27,7 @@ const (
 
 func init() {
 	kinds[TypeVex] = sized(TypeVex, &kind{
-		maxHealth: 14, speed: 0.7, hostile: true, fireImmune: true,
+		maxHealth: 14, speed: 0.7, hostile: true,
 		attackDamage: 4,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityVexAmbient,

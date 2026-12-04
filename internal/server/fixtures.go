@@ -21,14 +21,15 @@ import (
 type fixtureEntity struct {
 	bodySeat
 	entity.Filing
-	id      int32
-	w       *world.World
-	uuid    uuid.UUID
-	kind    string
-	typeID  int32
-	x, y, z float64
-	yaw     float32
-	pitch   float32
+	id          int32
+	w           *world.World
+	uuid        uuid.UUID
+	kind        string
+	typeID      int32
+	rangeChunks int
+	x, y, z     float64
+	yaw         float32
+	pitch       float32
 
 	tag  nbt.Compound
 	tags nbt.StringSet
@@ -50,7 +51,7 @@ var fixtureTracker = trackedKind[*fixtureEntity, struct{}]{
 	invalidatePiston: func(dim *dimension) { dim.pistons.fixtures.built = false },
 
 	rangeOf: func(ent *fixtureEntity) int {
-		return registry.EntityType(ent.typeID).Size().TrackingRange
+		return ent.rangeChunks
 	},
 	lock:   func(s *Server) *sync.Mutex { return &s.fixturesMu },
 	list:   func(s *Server) *[]*fixtureEntity { return &s.fixtures },
@@ -62,7 +63,7 @@ var fixtureTracker = trackedKind[*fixtureEntity, struct{}]{
 	id:     func(ent *fixtureEntity) int32 { return ent.id },
 
 	dead: func(ent *fixtureEntity) bool {
-		return ent.dead || registry.EntityType(ent.typeID).Size().TrackingRange == 0
+		return ent.dead || ent.rangeChunks == 0
 	},
 	pose: func(ent *fixtureEntity) bodyPose {
 		return bodyPose{x: ent.x, y: ent.y, z: ent.z, yaw: ent.yaw, pitch: ent.pitch}
@@ -85,9 +86,11 @@ func fixtureOfTag(s *Server, w *world.World, compound nbt.Compound) *fixtureEnti
 		identity = uuid.New()
 	}
 	yaw, pitch := entityRotationOfTag(compound)
+	typeID := entity.FixtureTypeID(string(id))
 	ent := &fixtureEntity{
-		id: s.nextEntity(), w: w, uuid: identity, kind: string(id), typeID: entity.FixtureTypeID(string(id)),
-		x: x, y: y, z: z, yaw: yaw, pitch: pitch,
+		id: s.nextEntity(), w: w, uuid: identity, kind: string(id), typeID: typeID,
+		rangeChunks: registry.EntityType(typeID).Size().TrackingRange,
+		x:           x, y: y, z: z, yaw: yaw, pitch: pitch,
 		tag: maps.Clone(compound), tags: nbt.NewStringSet(tagsOfTag(compound)),
 	}
 	delete(ent.tag, savedVehicleKey)

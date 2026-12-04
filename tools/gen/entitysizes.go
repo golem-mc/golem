@@ -41,7 +41,7 @@ func runEntitySizes(e *env) error {
 		"\tWidth, Height, EyeHeight float64\n" +
 		"\tTrackingRange, UpdateInterval int\n" +
 		"\tFireImmune bool\n}\n\n" +
-		"// entityTypeSizes is indexed by entity type ID.\nvar entityTypeSizes = [...]EntityTypeSize{\n")
+		"var entityTypeSizes = [...]EntityTypeSize{\n")
 	for i, m := range lines {
 		if m[1] != names[i] {
 			return fmt.Errorf("entitysizes: entity type %d is %s in the dump and %s in the registry", i, m[1], names[i])

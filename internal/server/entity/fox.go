@@ -72,7 +72,7 @@ func FoxVariantByName(name string) int32 {
 }
 
 var foxKind = &kind{
-	pathLength:      32, // vanilla: Fox.<init> setRequiredPathLength(32)
+	pathLength:      32,
 	fireAverse:      true,
 	maxHealth:       10,
 	speed:           float64(float32(0.3)),

@@ -442,7 +442,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		temptPace:       1.25,
 	},
 	TypeLlama: &kind{
-		pathLength: 40, // vanilla: Llama.<init> setRequiredPathLength(40)
+		pathLength: 40,
 		stepHeight: 1,
 		fireAverse: true,
 		maxHealth:  53,
@@ -464,7 +464,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		temptPace:       1.25,
 	},
 	TypeTraderLlama: &kind{
-		pathLength: 40, // vanilla: Llama.<init> setRequiredPathLength(40)
+		pathLength: 40,
 		stepHeight: 1,
 		fireAverse: true,
 		maxHealth:  53,
@@ -517,7 +517,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		burnsInDaylight: true,
 	},
 	TypeSpider: &kind{
-		strollPace:   0.8, // WaterAvoidingRandomStrollGoal(this, 0.8)
+		strollPace:   0.8,
 		maxHealth:    16,
 		speed:        0.30000001192092896,
 		hostile:      true,
@@ -531,7 +531,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		},
 	},
 	TypeCreeper: &kind{
-		strollPace:   0.8, // WaterAvoidingRandomStrollGoal(this, 0.8)
+		strollPace:   0.8,
 		maxHealth:    20,
 		speed:        0.25,
 		hostile:      true,
@@ -671,7 +671,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 	},
 	TypeCaveSpider: &kind{
 		family:       TypeSpider,
-		strollPace:   0.8, // WaterAvoidingRandomStrollGoal(this, 0.8)
+		strollPace:   0.8,
 		maxHealth:    12,
 		speed:        0.30000001192092896,
 		hostile:      true,
@@ -718,7 +718,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		burnsInDaylight: true,
 	},
 	TypeVillager: &kind{
-		pathLength: 48, // vanilla: Villager.<init> setRequiredPathLength(48)
+		pathLength: 48,
 		fireAverse: true,
 		maxHealth:  20,
 		speed:      0.5,

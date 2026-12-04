@@ -19,7 +19,7 @@ func init() {
 			Hurt:  registry.SoundEntityBeeHurt,
 			Death: registry.SoundEntityBeeDeath,
 		},
-		ambientInterval: 120, // vanilla: Animal.getAmbientSoundInterval
+		ambientInterval: 120,
 	})
 }
 

@@ -70,11 +70,11 @@ func init() {
 		temptTag:     &registry.ItemTagIDGoatFood,
 		sounds:       goatSounds,
 
-		followPace:      1.25, // GoatAi.SPEED_MULTIPLIER_WHEN_FOLLOWING_ADULT
-		panicPace:       2.0,  // GoatAi.SPEED_MULTIPLIER_WHEN_PANICKING
-		temptPace:       1.25, // GoatAi.SPEED_MULTIPLIER_WHEN_TEMPTED
-		strollPace:      1.0,  // GoatAi.SPEED_MULTIPLIER_WHEN_IDLING
-		ambientInterval: 120,  // Animal.getAmbientSoundInterval's own
+		followPace:      1.25,
+		panicPace:       2.0,
+		temptPace:       1.25,
+		strollPace:      1.0,
+		ambientInterval: 120,
 	})
 }
 
