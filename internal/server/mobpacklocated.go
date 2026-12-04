@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// mobLocated is one mob's pack location_changed and tick check, queued under
-// the mob lock and run after it.
 type mobLocated struct {
 	w       *world.World
 	mob     *entity.Mob
@@ -22,9 +20,6 @@ type mobLocated struct {
 	changed int32 // the event's Level: entity.LocatedMoved, entity.LocatedLanded and a bit per changed piece
 }
 
-// locatedScratch is the per-walk state of mobLocated: the context, the
-// wearer snapshot it builds on first use and the closure that builds it, so a
-// walk allocates none of them.
 type locatedScratch struct {
 	ctx    rules.EnchContext
 	body   lootBody
@@ -44,8 +39,7 @@ func (sc *locatedScratch) fill() *rules.LootEntity {
 		rules.LootEntityFlags{OnGround: m.OnGround}, int64(m.Age), [3]float64{m.VX, m.VY, m.VZ})
 }
 
-// reset readies the scratch for the walk l and returns its context. The
-// scratch must be put back after the walk: nothing may keep the context.
+// Return the scratch after the walk and never retain its context.
 func (sc *locatedScratch) reset(l mobLocated) *rules.EnchContext {
 	sc.l = l
 	fillEntityItemEnchContext(&sc.ctx, l.w, l.x, l.y, l.z, int32(l.mob.Type))
@@ -61,14 +55,12 @@ func (sc *locatedScratch) release() {
 	locatedScratches.Put(sc)
 }
 
-// locatedSound is a play_sound entry resolved at its action's level.
 type locatedSound struct {
 	sound  protocol.SoundHolder
 	volume float32
 	pitch  float32
 }
 
-// resolveLocatedSound picks the sound for the level and samples its pitch.
 func resolveLocatedSound(ps *registry.EnchPlaySound, level int32, rng *rand.Rand) locatedSound {
 	sound := ps.Sound
 	if len(ps.Sounds) > 0 {
@@ -77,12 +69,6 @@ func resolveLocatedSound(ps *registry.EnchPlaySound, level int32, rng *rand.Rand
 	return locatedSound{sound: sound, volume: ps.Volume, pitch: ps.PitchWith(rng)}
 }
 
-// mobLocated runs the entries of a worn pack enchantment: the location_changed
-// entries of the pieces whose stack changed, and of all of them when the
-// mob's cell changed or it landed (an attribute entry puts its modifier on
-// the mob's map, made on first use), and each tick the tick entries. A
-// replace_disk entry is returned for the batch, which sees every body.
-// vanilla: EnchantmentHelper.runLocationChangedEffects, tickEffects
 func (s *Server) mobLocated(l mobLocated) []mobDisk {
 	m := l.mob
 	s.mobsMu.Lock()
@@ -95,16 +81,12 @@ func (s *Server) mobLocated(l mobLocated) []mobDisk {
 	if l.changed&^(entity.LocatedMoved|entity.LocatedLanded) == 0 && !slices.ContainsFunc(pieces, func(p rules.EnchPiece) bool {
 		return rules.HasLocated(p.Stack)
 	}) {
-		// No piece changed and none carries an enchantment: nothing to step,
-		// and an empty slot has nothing active to stop.
 		s.mobsMu.Unlock()
 		return nil
 	}
 	sc := locatedScratches.Get().(*locatedScratch)
 	defer sc.release()
 	ctx := sc.reset(l)
-	// Backing arrays for the usual one or two entries, so a walk with nothing
-	// to add makes no slice.
 	var applyBuf, removeBuf, actionBuf [2]rules.LocatedAction
 	apply, remove, actions := applyBuf[:0], removeBuf[:0], actionBuf[:0]
 	for i, p := range pieces {

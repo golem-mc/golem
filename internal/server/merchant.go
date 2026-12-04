@@ -11,41 +11,26 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// The merchant window: Open Screen, contents, Merchant Offers, and Select
-// Trade, which fills the payment slots. Slots, result and take are
-// inventory/merchant.go's.
-// vanilla: ServerPlayer.openMenu, ServerPlayer.sendMerchantOffers,
-// ServerGamePacketListenerImpl.handleSelectTrade
-
-// merchant is a merchant window's counterpart: offers a take updates in
-// place and what the window shows. One player trades with it at a time.
 type merchant struct {
 	title protocol.Text
-	// ent is the villager or trader; nil for a merchant with no body.
+
 	ent        *mobEntity
 	offers     []inventory.Offer
 	level, xp  int32
 	regular    bool
 	canRestock bool
 
-	// persist writes offer state to the owner and rewards it for the trades
-	// just made, in order; release frees it for the next player. Both are optional and take the owner's lock, so they
-	// run outside the player's inventory lock.
+	// Run persist and release outside the inventory lock. Both take the owner's lock.
 	persist func(offers, traded []inventory.Offer)
-	// tradeUpdated is told whether the result slot holds an offer after each
-	// recompute; it takes the owner's lock.
+	// tradeUpdated takes the owner's lock.
 	tradeUpdated func(valid bool)
 	release      func()
-	// refresh returns the owner's current offers (without special prices),
-	// level and experience; it takes the owner's lock.
+	// refresh takes the owner's lock.
 	refresh func() ([]inventory.Offer, int32, int32)
 
-	// stillValid reports whether a player with eyes at (x, y, z) in w may keep
-	// trading; nil keeps the window until closed.
 	stillValid func(w *world.World, rng, x, y, z float64) bool
 }
 
-// openMerchant puts the merchant's window in front of the player.
 func (c *client) openMerchant(m *merchant) error {
 	if err := c.closeCurrentWindow(false); err != nil {
 		return err
@@ -67,7 +52,6 @@ func (c *client) openMerchant(m *merchant) error {
 			return
 		}
 		if len(m.offers) == 0 {
-			// vanilla: Merchant.openTradingScreen
 			return
 		}
 		err = c.writePacket(protocol.IDPlayMerchantOffers, "merchant offers", merchantOffersPayload(window.id, m))
@@ -75,8 +59,6 @@ func (c *client) openMerchant(m *merchant) error {
 	return err
 }
 
-// merchantOffersPayload is the Merchant Offers packet; the result is a slot.
-// vanilla: ClientboundMerchantOffersPacket, MerchantOffer.writeToStream
 func merchantOffersPayload(windowID int32, m *merchant) []byte {
 	var b protocol.Buffer
 	b.PutVarInt(windowID)
@@ -109,9 +91,6 @@ func putItemCost(b *protocol.Buffer, cost inventory.Cost) {
 	cost.PutPredicate(b)
 }
 
-// handleSelectTrade fills the payment slots with the offer's costs from the
-// player's inventory and tells the player what moved.
-// vanilla: ServerGamePacketListenerImpl.handleSelectTrade
 func (c *client) handleSelectTrade(r *protocol.Reader) error {
 	index := r.ReadVarInt()
 	if err := r.Err(); err != nil {
@@ -160,9 +139,6 @@ func (c *client) handleSelectTrade(r *protocol.Reader) error {
 	return nil
 }
 
-// resendMerchantOffers sends a villager's trading player its offers again
-// after a restock; the window's offers keep their special prices.
-// vanilla: Villager.resendOffersToTradingPlayer
 func (s *Server) resendMerchantOffers(ent *mobEntity) {
 	s.mobsMu.Lock()
 	resend := ent.resendOffers
@@ -172,8 +148,6 @@ func (s *Server) resendMerchantOffers(ent *mobEntity) {
 	}
 }
 
-// resendOffers replaces the window's offers with the owner's current ones,
-// keeping the window's special prices.
 func (c *client) resendOffers(mm *merchant) {
 	c.replaceOffers(mm, false, func(fresh []inventory.Offer) {
 		for i := range fresh {
@@ -184,8 +158,6 @@ func (c *client) resendOffers(mm *merchant) {
 	})
 }
 
-// repriceOffers replaces the window's offers with the owner's current ones,
-// priced by priceOffers, and recomputes the result slot.
 func (c *client) repriceOffers(mm *merchant, reputation int) {
 	hero, heroed := c.player.Effect(heroOfTheVillage)
 	c.replaceOffers(mm, true, func(fresh []inventory.Offer) {
@@ -193,10 +165,6 @@ func (c *client) repriceOffers(mm *merchant, reputation int) {
 	})
 }
 
-// priceOffers sets each offer's special price to the discount for the
-// player's reputation and Hero of the Village (hero, when heroed), dropping
-// any it had before.
-// vanilla: Villager.updateSpecialPrices, Villager.resetSpecialPrices
 func priceOffers(offers []inventory.Offer, reputation int, hero effect.Instance, heroed bool) {
 	for i := range offers {
 		offers[i].SpecialPrice = 0
@@ -209,8 +177,6 @@ func priceOffers(offers []inventory.Offer, reputation int, hero effect.Instance,
 	}
 }
 
-// replaceOffers sends the window the owner's current offers, priced by price
-// under the player's inventory lock; updateSell recomputes the result slot.
 func (c *client) replaceOffers(mm *merchant, updateSell bool, price func([]inventory.Offer)) {
 	fresh, level, xp := mm.refresh()
 	if len(fresh) == 0 {
@@ -224,9 +190,7 @@ func (c *client) replaceOffers(mm *merchant, updateSell bool, price func([]inven
 		price(fresh)
 		mm.offers, mm.level, mm.xp = fresh, level, xp
 		view.w.Offers = fresh
-		// A failed write surfaces on the player's next packet.
 		_ = c.writePacket(protocol.IDPlayMerchantOffers, "merchant offers", merchantOffersPayload(view.id, mm))
-		// vanilla: MerchantMenu.updateSellItem
 		if click := view.clickView(inv); updateSell && inventory.RecomputeMerchant(click.Menu, click.Offers, click.Hint) {
 			_ = c.sendContainerSlot(inv, view, inventory.MerchantResultSlot, view.stack(inv, inventory.MerchantResultSlot))
 		}

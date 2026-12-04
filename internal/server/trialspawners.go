@@ -19,7 +19,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// trialHost is entity.TrialHost for one dimension during one block entity pass.
 type trialHost struct {
 	s       *Server
 	dim     *dimension
@@ -33,7 +32,6 @@ func (h *trialHost) GameTime() int64 { return h.now }
 
 func (h *trialHost) Rand() *rand.Rand { return h.s.levelRng }
 
-// vanilla: TrialSpawner.canSpawnInLevel
 func (h *trialHost) CanSpawn() bool {
 	w := h.s.world
 	return w.BoolRule(world.RuleSpawnerBlocks) && w.Difficulty() != rules.DifficultyPeaceful &&
@@ -71,9 +69,6 @@ func (h *trialHost) Players() []entity.TrialPlayer {
 	return out
 }
 
-// LineClear is the line of sight from a point to the spawner's centre,
-// outline shapes standing in for visual shapes.
-// vanilla: PlayerDetector.inLineOfSight
 func (h *trialHost) LineClear(x, y, z int32, px, py, pz float64) bool {
 	cx, cy, cz := float64(x)+0.5, float64(y)+0.5, float64(z)+0.5
 	hit, found := h.dim.w.ClipBlocks(px, py, pz, cx-px, cy-py, cz-pz, nil)
@@ -104,7 +99,6 @@ func (h *trialHost) StandUp(kind entity.MobType, x, y, z float64, yaw float32, t
 	face := func(ent *mobEntity) {
 		ent.spawnReason = spawnReasonCode(plugin.SpawnTrialSpawner)
 		ent.mob.Yaw, ent.mob.HeadYaw, ent.mob.Pitch = yaw, yaw, 0
-		// vanilla: TrialSpawner.spawnMob, Mob.setPersistenceRequired
 		ent.mob.Persistence = true
 		if equip != nil {
 			equip(ent.mob)
@@ -131,17 +125,12 @@ func (h *trialHost) LevelEvent(event, x, y, z, data int32) {
 	h.s.broadcastLevelEvent(h.dim.w, event, x, y, z, data)
 }
 
-// Loot rolls in the spawner's level with no origin.
-// vanilla: TrialSpawner.ejectReward (LootContextParamSets.EMPTY)
 func (h *trialHost) Loot(table string) []protocol.ItemStack {
 	stacks, _ := h.s.rollLootWith(&rules.LootContext{Level: h.s.lootLevelWithoutOrigin(h.dim.w)}, table, 0)
 	return stacks
 }
 
-// DropItem takes the item's bottom y, as ItemEntity does; the item
-// simulation uses the box middle.
 func (h *trialHost) DropItem(stack protocol.ItemStack, x, y, z, vx, vy, vz float64) {
-	// vanilla: DefaultDispenseItemBehavior.spawnItem (no pickup delay)
 	h.s.spawnItem(h.dim.w, stack, x, y, z, vx, vy, vz, 0)
 }
 
@@ -150,9 +139,6 @@ func (h *trialHost) Sound(sound registry.Sound, x, y, z int32) {
 		float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1, 1)
 }
 
-// BadOmenToTrialOmen swaps bad omen for trial omen on an ominous trigger,
-// 18000 ticks per bad omen level.
-// vanilla: TrialSpawnerStateData.transformBadOmenIntoTrialOmen
 func (h *trialHost) BadOmenToTrialOmen(id uuid.UUID) {
 	for _, c := range h.players() {
 		if c.player.UUID != id {
@@ -170,8 +156,6 @@ func (h *trialHost) BadOmenToTrialOmen(id uuid.UUID) {
 	}
 }
 
-// Discard drops the mob's preserved equipment and removes it.
-// vanilla: Mob.dropPreservedEquipment, Entity.remove(DISCARDED)
 func (h *trialHost) Discard(id uuid.UUID) (x, y, z float64, ok bool) {
 	h.s.mobsMu.Lock()
 	m := h.mobLocked(id)
@@ -189,10 +173,6 @@ func (h *trialHost) Discard(id uuid.UUID) (x, y, z float64, ok bool) {
 	return x, y, z, true
 }
 
-// OminousItems rolls the table seeded by the spawner's 30x20x30 cell, so
-// every spawner in a cell drops the same; the roll is cached since an
-// ominous spawner asks every tick.
-// vanilla: TrialSpawnerStateData.lowResolutionPosition
 func (h *trialHost) OminousItems(table string, x, y, z int32) []protocol.ItemStack {
 	cell := entity.PackBlockPos(int32(math.Floor(float64(float32(x)/30))),
 		int32(math.Floor(float64(float32(y)/20))), int32(math.Floor(float64(float32(z)/30))))
@@ -209,15 +189,11 @@ func (h *trialHost) OminousItems(table string, x, y, z int32) []protocol.ItemSta
 	return stacks
 }
 
-// ominousLootKey names an OminousItems roll: same table and cell seed,
-// same stacks.
 type ominousLootKey struct {
 	table string
 	cell  int64
 }
 
-// ClipUp is the cell the clip lands in.
-// vanilla: TrialSpawnerState.calculatePositionAbove
 func (h *trialHost) ClipUp(x, y, z, dy float64) (int32, int32, int32) {
 	if hit, found := h.dim.w.ClipBlocks(x, y, z, 0, dy, 0, nil); found {
 		return hit.X, hit.Y, hit.Z
@@ -235,7 +211,6 @@ func (h *trialHost) SoundAt(sound registry.Sound, x, y, z float64, volume, pitch
 	h.s.broadcastSoundID(h.dim.w, sound, protocol.SoundCategoryBlock, x, y, z, volume, pitch)
 }
 
-// tickTrialSpawners ticks the trial spawners of a dimension.
 func (s *Server) tickTrialSpawners(dim *dimension, spawn *spawnerHost, now int64, ticks func(world.ChunkPos) bool) {
 	spawners := dim.w.TrialSpawners()
 	if len(spawners) == 0 {
@@ -264,8 +239,6 @@ func (s *Server) tickTrialSpawners(dim *dimension, spawn *spawnerHost, now int64
 	}
 }
 
-// setTrialSpawnerState sets the block's state; the flush sends clients the
-// block and its update tag. vanilla: TrialSpawnerBlockEntity.setState
 func (s *Server) setTrialSpawnerState(w *world.World, at world.TrialSpawnerAt, next string, ominous bool) {
 	state := w.BlockAt(at.X, at.Y, at.Z)
 	if registry.BlockOf(state) != registry.BlockTrialSpawner {
@@ -280,7 +253,6 @@ func (s *Server) setTrialSpawnerState(w *world.World, at world.TrialSpawnerAt, n
 	s.setBlockAndTell(w, at.X, at.Y, at.Z, state)
 }
 
-// tellTrialSpawner sends a trial spawner's update tag.
 func (s *Server) tellTrialSpawner(w *world.World, x, y, z int32) {
 	tag, ok := w.BlockEntityTag(x, y, z)
 	if !ok {

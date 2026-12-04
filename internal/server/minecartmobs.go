@@ -9,11 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// A mob rides a minecart in the cart's seat: the cart's tick carries it, as
-// a boat's does its mobs.
-
-// minecartMobSeat is the seat the cart tick leaves its mob in, x, y, z being
-// the cart's place; a dismount sets the mob off beside it, toward dx, dz.
 type minecartMobSeat struct {
 	ent      *mobEntity
 	it       *minecartEntity
@@ -23,8 +18,7 @@ type minecartMobSeat struct {
 	dx, dz   int32
 }
 
-// seatMinecartMobs writes the cart tick's mob seats under the mob lock, after
-// the cart lock is down. A mob that left the seat since is skipped.
+// Release minecartsMu before taking mobsMu to write mob seats.
 func (s *Server) seatMinecartMobs(seats []minecartMobSeat) {
 	if len(seats) == 0 {
 		return
@@ -49,23 +43,16 @@ func (s *Server) seatMinecartMobs(seats []minecartMobSeat) {
 	}
 }
 
-// minecartMobDismountSpot is where a mob leaving a cart at (x, y, z) stands.
-// vanilla: AbstractMinecart.getDismountLocationForPassenger
 func minecartMobDismountSpot(m *entity.Mob, w *world.World, x, y, z float64, dx, dz int32) (float64, float64, float64) {
 	return rules.MinecartDismountSpot(w, x, y, z, dx, dz,
 		[]rules.DismountPose{{Dims: rules.PlayerDimensions{Width: m.BbWidth(), Height: m.BbHeight()}}})
 }
 
-// mountMobOnMinecart seats a mob in a cart, dropping its leash; force skips
-// the cart's one-passenger rule, as /ride mount does. The cart and mob locks
-// are never held together. It reports whether the mob was seated.
-// vanilla: Entity.startRiding, Mob.startRiding
+// Seat the mob without ever holding minecartsMu and mobsMu together.
 func (s *Server) mountMobOnMinecart(ent *mobEntity, it *minecartEntity, force bool) bool {
 	return s.seatMobOnMinecart(ent, it, force, true)
 }
 
-// seatMobOnMinecart suppresses the mount event when restoring a cross-dimension rider.
-// vanilla: Entity.teleportCrossDimension
 func (s *Server) seatMobOnMinecart(ent *mobEntity, it *minecartEntity, force, sendEvent bool) bool {
 	s.mobsMu.Lock()
 	ok := !ent.seated() && ent.mob.Alive() && (force || ent.mob.CanRide())
@@ -93,7 +80,6 @@ func (s *Server) seatMobOnMinecart(ent *mobEntity, it *minecartEntity, force, se
 	ent.cart = it
 	m.Carrier = it.uuid
 	m.StartRiding()
-	// A leashed mob mounts free of its lead, as Mob.startRiding drops it.
 	if holder := m.RemoveLeash(); holder != 0 {
 		drop = mobLeashDrop{w: ent.w, mobID: m.ID, holder: holder, x: m.X, y: m.Y, z: m.Z}
 		dropped = true
@@ -111,13 +97,10 @@ func (s *Server) seatMobOnMinecart(ent *mobEntity, it *minecartEntity, force, se
 	return true
 }
 
-// mobLeftItsMinecart sets a mob down beside the cart it sits in, if any.
-// vanilla: Entity.stopRiding
 func (s *Server) mobLeftItsMinecart(ent *mobEntity) {
 	s.removeMobFromMinecart(ent, true)
 }
 
-// removeMobFromMinecart can retain a teleport destination while ending the seat.
 func (s *Server) removeMobFromMinecart(ent *mobEntity, reposition bool) {
 	var (
 		w          *world.World
@@ -158,23 +141,17 @@ func (s *Server) removeMobFromMinecart(ent *mobEntity, reposition bool) {
 	}
 }
 
-// mobLeftItsVehicle takes a mob out of the boat or cart it sits in.
 func (s *Server) mobLeftItsVehicle(ent *mobEntity) {
 	s.mobLeftItsBoat(ent)
 	s.mobLeftItsMinecart(ent)
 }
 
-// leaveBoatOrCartSeat ends a boat or cart seat before a teleport, leaving the
-// mob where it is: the destination is where it goes. Called without mobsMu.
-// vanilla: Entity.teleport stops the riding
+// Call without mobsMu.
 func (s *Server) leaveBoatOrCartSeat(ent *mobEntity) {
 	s.removeMobFromBoat(ent, false)
 	s.removeMobFromMinecart(ent, false)
 }
 
-// mobTookOverMinecart moves a converted body's seat after the replacement's
-// spawn, so Set Passengers can name the new entity ID.
-// vanilla: ConversionType.SINGLE.convert
 func (s *Server) mobTookOverMinecart(old, next *mobEntity) {
 	s.mobsMu.Lock()
 	it := old.cart
@@ -191,13 +168,9 @@ func (s *Server) mobTookOverMinecart(old, next *mobEntity) {
 	w, x, y, z := it.w, it.cart.X, it.cart.Y, it.cart.Z
 	s.minecartsMu.Unlock()
 	s.gameEvent(w, rules.GameEventEntityDismount, x, y, z, rules.GameEventContext{Mob: old.uuid})
-	// SINGLE's startRiding(vehicle, false, false) suppresses the mount event.
 	s.seatMobOnMinecart(next, it, false, false)
 }
 
-// carryMinecartMobs seats on to, in to's world, twins of the mobs aboard from
-// (mobsAcross).
-// vanilla: Entity.teleportCrossDimension re-seating its newPassengers
 func (s *Server) carryMinecartMobs(from, to *minecartEntity, turn float32) {
 	s.minecartsMu.Lock()
 	mobs := from.mobs
@@ -206,7 +179,6 @@ func (s *Server) carryMinecartMobs(from, to *minecartEntity, turn float32) {
 	s.reseatMinecartMobs(mobs, from, to, turn)
 }
 
-// reseatMinecartMobs seats on to twins of mobs, taken off from (mobsAcross).
 func (s *Server) reseatMinecartMobs(mobs []*mobEntity, from, to *minecartEntity, turn float32) {
 	s.minecartsMu.Lock()
 	w, x, y, z := to.w, to.cart.X, to.cart.Y, to.cart.Z
@@ -217,37 +189,25 @@ func (s *Server) reseatMinecartMobs(mobs []*mobEntity, from, to *minecartEntity,
 	}
 }
 
-// boardingCooldown is the ticks a mob that left a vehicle waits before a cart
-// or boat takes it aboard again. vanilla: Entity.removePassenger
 const boardingCooldown = 60
 
-// minecartPickup is a moving, empty rideable cart and the box it takes a
-// body aboard from this tick.
 type minecartPickup struct {
 	it  *minecartEntity
 	box entity.AABB
 }
 
-// pickupCandidate is a boardable mob and its box, as one tick saw it.
 type pickupCandidate struct {
 	ent *mobEntity
 	id  int32
 	box entity.AABB
 }
 
-// pickupCands is one world's candidate list and the grid over it; both keep
-// their storage between ticks.
 type pickupCands struct {
 	list []pickupCandidate
 	grid entity.BoxGrid
 }
 
-// pickUpMobs seats in each cart the touching mob with the lowest entity ID
-// (vanilla takes the first its entity search returns). Players are never
-// taken aboard this way. Each world's herd is walked once, under one hold
-// of the mob lock, for all its carts; a mob one cart took is nobody the
-// next takes.
-// vanilla: OldMinecartBehavior.pushAndPickupEntities
+// Choose the lowest entity ID for cart pickup. Vanilla takes the first search result.
 func (s *Server) pickUpMobs(pickups []minecartPickup) {
 	if len(pickups) == 0 {
 		return

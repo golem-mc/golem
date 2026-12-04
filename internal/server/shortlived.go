@@ -56,7 +56,6 @@ var boltTracker = trackedKind[*boltEntity, struct{}]{
 	},
 }
 
-// vanilla: Entity.teleportTo, TeleportCommand.performTeleport
 func (s *Server) teleportFangs(it *fangsEntity, move command.Move) {
 	to := move.Pos
 	fangsTracker.teleport(s, it, func() {
@@ -100,8 +99,6 @@ func (d *effectData) teleport(move command.Move) {
 	d.onGround = true
 }
 
-// transition applies the destination twin's move before command finalization
-// acts on the original entity. vanilla: Entity.teleportCrossDimension
 func (d *effectData) transition(move command.Move) {
 	if !move.DeltaX {
 		d.vx = 0
@@ -115,8 +112,6 @@ func (d *effectData) transition(move command.Move) {
 	d.yaw, d.pitch = move.Pos.Yaw, move.Pos.Pitch
 }
 
-// applyFangsTag preserves the attack's life and spike state on a /data load.
-// vanilla: EvokerFangs.readAdditionalSaveData
 func applyFangsTag(it *fangsEntity, tag nbt.Compound, owner int32) {
 	if x, y, z, ok := entityPositionOfTag(tag); ok {
 		it.fangs.SetPos(x, y, z)
@@ -129,7 +124,6 @@ func applyFangsTag(it *fangsEntity, tag nbt.Compound, owner int32) {
 	it.tags.Reset(tagsOfTag(tag))
 }
 
-// vanilla: EyeOfEnder.readAdditionalSaveData, EyeOfEnder.setItem
 func applyEyeTag(it *eyeEntity, tag nbt.Compound) {
 	if x, y, z, ok := entityPositionOfTag(tag); ok {
 		it.eye.SetPos(x, y, z)
@@ -153,7 +147,6 @@ func applyBoltTag(it *boltEntity, tag nbt.Compound) {
 	it.tags.Reset(tagsOfTag(tag))
 }
 
-// eyeFields declares both the pairing's metadata and a /data write's delta.
 func eyeFields(it *eyeEntity) metaFields {
 	fields := it.fields()
 	fields.add(protocol.MetadataIndexItemSlot, protocol.MetadataSlot, func(b *protocol.Buffer) { b.PutSlot(it.stack) })
@@ -179,7 +172,6 @@ func (s *Server) tickEffectTracking() {
 	}
 }
 
-// vanilla: Entity.teleportCrossDimension, Entity.restoreFrom
 func (s *Server) teleportFangsAcross(ref *fangsEntity, to *dimension, move command.Move) (alive bool, from *world.World, oldID int32, register func()) {
 	at := move.Pos
 	s.fangs.mu.Lock()
@@ -202,7 +194,6 @@ func (s *Server) teleportFangsAcross(ref *fangsEntity, to *dimension, move comma
 	return
 }
 
-// vanilla: Entity.teleportCrossDimension, Entity.restoreFrom
 func (s *Server) teleportEyeAcross(ref *eyeEntity, to *dimension, move command.Move) (alive bool, from *world.World, oldID int32, register func()) {
 	at := move.Pos
 	s.eyesMu.Lock()
@@ -225,7 +216,6 @@ func (s *Server) teleportEyeAcross(ref *eyeEntity, to *dimension, move command.M
 	return
 }
 
-// vanilla: Entity.teleportCrossDimension, Entity.restoreFrom
 func (s *Server) teleportBoltAcross(ref *boltEntity, to *dimension, move command.Move) (alive bool, from *world.World, oldID int32, register func()) {
 	at := move.Pos
 	s.boltMu.Lock()

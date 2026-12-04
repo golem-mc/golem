@@ -8,19 +8,13 @@ import (
 	"time"
 )
 
-// listTimeLayout is vanilla's SimpleDateFormat "yyyy-MM-dd HH:mm:ss Z" for
-// list entries; listExpiresNever marks a ban that never lapses.
 const (
 	listTimeLayout   = "2006-01-02 15:04:05 -0700"
 	listExpiresNever = "forever"
 )
 
-// listTime is the created stamp an entry added now carries.
 func listTime() string { return time.Now().Format(listTimeLayout) }
 
-// jsonList is one of vanilla's working-directory JSON lists (ops.json,
-// banned-players.json, banned-ips.json, whitelist.json): one array read on
-// first use and rewritten whole on every change.
 type jsonList[T any] struct {
 	mu      sync.Mutex
 	path    string
@@ -29,10 +23,8 @@ type jsonList[T any] struct {
 	entries []T
 }
 
-// newJSONList keeps the list at path.
 func newJSONList[T any](path string) *jsonList[T] { return &jsonList[T]{path: path} }
 
-// load reads the list from disk if it has not been read yet.
 func (l *jsonList[T]) load() {
 	if l.loaded {
 		return
@@ -54,7 +46,6 @@ func (l *jsonList[T]) load() {
 	}
 }
 
-// snapshot returns a copy of the entries.
 func (l *jsonList[T]) snapshot() []T {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -62,7 +53,6 @@ func (l *jsonList[T]) snapshot() []T {
 	return append([]T(nil), l.entries...)
 }
 
-// setFile points the list at another path, for tests.
 func (l *jsonList[T]) setFile(path string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -72,15 +62,12 @@ func (l *jsonList[T]) setFile(path string) {
 	l.entries = nil
 }
 
-// file reports where the list is kept.
 func (l *jsonList[T]) file() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.path
 }
 
-// hasFile reports whether the list file exists, which lists created only on
-// first write count by.
 func (l *jsonList[T]) hasFile() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -88,15 +75,12 @@ func (l *jsonList[T]) hasFile() bool {
 	return l.exists
 }
 
-// reload drops the reading so that the next read comes from disk again.
 func (l *jsonList[T]) reload() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.loaded = false
 }
 
-// update rewrites the list with f's entries, saving only if f reports a
-// change.
 func (l *jsonList[T]) update(f func([]T) ([]T, bool)) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -108,7 +92,6 @@ func (l *jsonList[T]) update(f func([]T) ([]T, bool)) {
 	}
 }
 
-// write rewrites the whole array.
 func (l *jsonList[T]) write() {
 	entries := l.entries
 	if entries == nil {

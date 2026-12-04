@@ -12,17 +12,14 @@ import (
 	"github.com/google/uuid"
 )
 
-// attackBody identifies a living participant without holding its body lock.
-// An empty body represents a projectile with no living owner.
 type attackBody struct {
 	player    *client
 	mob       *entity.Mob
 	mannequin *mannequinEntity
-	// w is the world a mob body lives in when it is not the hit's; nil means the hit's.
+
 	w *world.World
 }
 
-// at is the world holding b's body, given the world of the hit.
 func (b attackBody) at(w *world.World) *world.World {
 	if b.w != nil {
 		return b.w
@@ -44,7 +41,6 @@ func (s *Server) attackBodyEntity(b attackBody) plugin.Entity {
 	return nil
 }
 
-// attackBodyEntityLocked is attackBodyEntity with mobsMu held.
 func (s *Server) attackBodyEntityLocked(w *world.World, b attackBody) plugin.Entity {
 	switch {
 	case b.player != nil:
@@ -75,9 +71,6 @@ func (b attackBody) cause(s *Server, w *world.World) *damageCause {
 	return &damageCause{entityID: m.ID, x: m.X, y: m.Y, z: m.Z, weapon: m.MainHand, killer: s.mobKiller(s.herdOf(b.at(w)).book[m]), shove: true}
 }
 
-// postAttack dispatches weapon and victim-equipment actions for a landed hit.
-// Body mutations take their own locks; summons and packets run after them.
-// vanilla: Enchantment.doPostAttack
 func (s *Server) postAttack(w *world.World, attacker, victim attackBody, weapon protocol.ItemStack, ctx *rules.EnchContext, when velocitySync) {
 	here := *ctx
 	ctx = &here
@@ -116,7 +109,6 @@ func (s *Server) postAttack(w *world.World, attacker, victim attackBody, weapon 
 		})
 		actions = rules.PostAttackEffects(weapon, pieces[:], ctx, c.ownDice())
 	} else if victim.mannequin != nil {
-		// The conditions read the mannequin's body, which takes its lock.
 		s.mannequinsMu.Lock()
 		pieces := victim.mannequin.mannequin.EnchEquipment()
 		s.mannequinsMu.Unlock()
@@ -132,7 +124,6 @@ func (s *Server) postAttack(w *world.World, attacker, victim attackBody, weapon 
 		case "attacker":
 			target = attacker
 		case "damaging_entity":
-			// A melee blow's direct entity is the attacker; a projectile is separate.
 			if !ctx.Direct {
 				continue
 			}
@@ -158,8 +149,6 @@ func (s *Server) postAttack(w *world.World, attacker, victim attackBody, weapon 
 
 func (s *Server) applyPostAttack(w *world.World, target, owner attackBody, a rules.PostAttackAction, cause *damageCause, when velocitySync) {
 	e := a.Effect
-	// The target's body and feedback live in its own world; effects that take
-	// the level run in the hit's. vanilla: Enchantment.applyEffects
 	tw := target.at(w)
 	var x, y, z float64
 	var silent bool
@@ -279,8 +268,6 @@ func (s *Server) applyPostAttack(w *world.World, target, owner attackBody, a rul
 		if hurt.BodyHurt || hurt.Accepted {
 			s.broadcastWorld(tw, protocol.IDPlayEntityMetadata, health)
 			if !hurt.Softened {
-				// The hit's level does not track a mob in another dimension, so no damage event.
-				// vanilla: ServerLevel.broadcastDamageEvent
 				if tw == w {
 					s.broadcastWorld(w, protocol.IDPlayDamageEvent, damageEventPayload(id, hit.DamageType, causeEntityID(cause), causeEntityID(cause)))
 				}
@@ -357,12 +344,7 @@ func (s *Server) wearPostAttack(w *world.World, owner attackBody, piece int, amo
 	}
 }
 
-// bindBlowLoot gives ctx the bodies of a blow for a data-pack effect's loot
-// conditions, with the victim's position as the origin. mobsHeld says the
-// caller holds mobsMu while the conditions run; a mob body is then read
-// without taking it. A mannequin body takes mannequinsMu, so the caller holds
-// none of its own while the conditions run.
-// vanilla: Enchantment.damageContext
+// When running these loot conditions, release mannequinsMu before the lazy snapshot takes it.
 func (s *Server) bindBlowLoot(w *world.World, ctx *rules.EnchContext, attacker, victim attackBody, mobsHeld bool) {
 	body := func(b attackBody) func() *rules.LootEntity {
 		switch {
@@ -401,8 +383,6 @@ func (s *Server) bindBlowLoot(w *world.World, ctx *rules.EnchContext, attacker, 
 	ctx.LootWorld = func(loot *rules.LootContext) { s.fillBlowWorld(w, loot, [3]float64{}) }
 }
 
-// fillBlowWorld sets the level and origin of a blow's loot context: the
-// victim's position, or at when the victim's snapshot has none.
 func (s *Server) fillBlowWorld(w *world.World, loot *rules.LootContext, at [3]float64) {
 	if p := loot.This.Place; p != nil {
 		at = [3]float64{p.X, p.Y, p.Z}
@@ -410,7 +390,6 @@ func (s *Server) fillBlowWorld(w *world.World, loot *rules.LootContext, at [3]fl
 	s.fillLootOrigin(w, loot, at)
 }
 
-// fillLootOrigin points loot's origin and its level, block and biome reads at at.
 func (s *Server) fillLootOrigin(w *world.World, loot *rules.LootContext, at [3]float64) {
 	x, y, z := rules.BlockOf(at[0]), rules.BlockOf(at[1]), rules.BlockOf(at[2])
 	loot.BlockAt = func(dx, dy, dz int32) uint16 { return w.BlockAt(x+dx, y+dy, z+dz) }

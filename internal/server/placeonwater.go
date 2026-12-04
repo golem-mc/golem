@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// handleUsePlaceOnWater is Use Item for a lily pad or frogspawn: the ray
-// stops at the first block outline or water source, and the block goes in
-// the cell above, or beside it if taken. vanilla: PlaceOnWaterBlockItem.use
 func (c *client) handleUsePlaceOnWater(hand int32) bool {
 	held := c.heldItem(hand)
 	item := registry.Item(held.ItemID)

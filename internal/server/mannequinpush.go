@@ -24,16 +24,12 @@ type mannequinPushes struct {
 type mannequinPushWorld struct {
 	entity.PushCrowd
 	bodies []mannequinPushBody
-	// reach holds each live mannequin's box inflated by mannequinPushReach:
-	// a body outside all of them cannot overlap one after its move.
+
 	reach     []entity.AABB
 	reachGrid entity.BoxGrid
 }
 
-// mannequinPushReach is how far past a mannequin's box a body may still push
-// it this tick; a deliberate bound, not vanilla's. Normal movement (walking,
-// boats, minecarts) is well under it; a body moving further in one tick (a
-// fall near terminal velocity, an elytra dash) can miss the push that tick.
+// Cap mannequin push reach at two blocks for this pass. Vanilla leaves it unbounded.
 const mannequinPushReach = 2.0
 
 func (p *mannequinPushWorld) inReach(box entity.AABB) bool {
@@ -51,8 +47,6 @@ func (p *mannequinPushWorld) add(box entity.AABB, team string, rule entity.Colli
 	p.bodies = append(p.bodies, body)
 }
 
-// mannequinPushInputs snapshots other stores before the mannequin lock is taken.
-// vanilla: LivingEntity.pushEntities, EntitySelector.pushableBy
 func (s *Server) mannequinPushInputs(teams pushTeams) *mannequinPushes {
 	pushes := s.mannequinPushScratch
 	if pushes == nil {
@@ -121,7 +115,6 @@ func (s *Server) mannequinPushInputs(teams pushTeams) *mannequinPushes {
 				return true
 			}
 			ent := h.record(m)
-			// Herd entries can outlive their tracking records, e.g. on hive entry.
 			if ent == nil {
 				return true
 			}
@@ -147,8 +140,6 @@ func (s *Server) mannequinPushInputs(teams pushTeams) *mannequinPushes {
 	return pushes
 }
 
-// push keeps both halves of the pair; another mannequin runs its own half in
-// this pass, while the other kinds' ticks do not visit mannequins.
 func (p *mannequinPushWorld) push(ent *mannequinEntity, teams pushTeams) {
 	if p == nil || ent.mannequin.Dead || ent.mannequin.Dying() {
 		return
@@ -175,7 +166,7 @@ func (p *mannequinPushWorld) push(ent *mannequinEntity, teams pushTeams) {
 	})
 }
 
-// apply delivers queued shares without nesting entity-store locks.
+// Apply push shares without nesting entity locks.
 func (s *Server) applyMannequinPushes(pushes *mannequinPushes) {
 	for w, p := range pushes.worlds {
 		for _, b := range p.bodies {

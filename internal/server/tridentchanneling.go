@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// tridentChannelHit snapshots a hit's position under the body locks. Hurts
-// settled after the locks mark it landed before the channeling phase.
 type tridentChannelHit struct {
 	arrow                    *arrowEntity
 	x, y, z                  float64
@@ -30,8 +28,6 @@ func (fx *arrowEffects) landChanneling(it *arrowEntity) {
 	}
 }
 
-// applyTridentChanneling runs after all hurts, before the tridents deflect.
-// vanilla: SummonEntityEffect.apply, PlaySoundEffect.apply
 func (s *Server) applyTridentChanneling(hit tridentChannelHit) {
 	if !hit.landed {
 		return
@@ -64,8 +60,6 @@ func (s *Server) applyTridentChanneling(hit tridentChannelHit) {
 	}
 }
 
-// channelBlockHit keeps a boundary hit inside the hit block for location predicates.
-// vanilla: BlockPos.clampLocationWithin
 func channelBlockHit(it *arrowEntity, hit entity.BlockHit) tridentChannelHit {
 	clamp := func(v float64, cell int32) float64 {
 		return max(float64(float32(cell)+float32(1e-5)), min(v, float64(cell)+1-float64(float32(1e-5))))

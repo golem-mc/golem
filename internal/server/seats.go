@@ -18,15 +18,12 @@ import (
 
 const (
 	passengersKey = "Passengers"
-	// savedVehicleKey marks a rider hoisted out of its vehicle's Passengers on
-	// a chunk load, and a rider's saved compound until it is nested
-	// back under its vehicle; it never reaches a command or a file.
+
 	savedVehicleKey = "golem_vehicle"
-	// seatDepthLimit bounds a walk up a ride chain.
+
 	seatDepthLimit = 32
 )
 
-// ridingBodyKind reports whether a passenger can be loaded by the seat pass.
 func ridingBodyKind(c nbt.CompoundTag, fromDisk bool) bool {
 	id, _ := nbt.Get[nbt.String](c.Entries(), "id")
 	switch registry.Qualify(string(id)) {
@@ -35,19 +32,12 @@ func ridingBodyKind(c nbt.CompoundTag, fromDisk bool) bool {
 		endCrystalEntityID:
 		return true
 	case itemEntityID, orbEntityID, tntEntityID, fallingEntityID, frameEntityID, glowFrameEntityID, cloudEntityID:
-		// Summons get an identity before loading. A disk tag these kinds
-		// cannot load stays with the vehicle as a carried passenger.
 		_, hasUUID := entityUUIDOfTag(c)
 		return !fromDisk || hasUUID
 	}
 	return false
 }
 
-// splitBodyRiders is compound without the shared riders of its
-// Passengers (a copy when it has any), and those riders. A marker seats no
-// one, so its Passengers are dropped.
-// vanilla: Marker.canAddPassenger
-// vanilla: EntityType.loadPassengersRecursive
 func splitBodyRiders(compound nbt.Compound) (nbt.Compound, []nbt.Compound) {
 	list, ok := nbt.Get[nbt.List](compound, passengersKey)
 	if !ok {
@@ -79,8 +69,6 @@ func splitBodyRiders(compound nbt.Compound) (nbt.Compound, []nbt.Compound) {
 	return out, riders
 }
 
-// hoistBodyRiders lifts the shared riders to the top level, each marked
-// with its vehicle, so they wake as bodies of their own.
 func hoistBodyRiders(tags []nbt.Tag) []nbt.Tag {
 	var out []nbt.Tag
 	for i, tag := range tags {
@@ -160,10 +148,6 @@ func hoistBodyChildren(c nbt.CompoundTag, out *[]nbt.Tag) (nbt.CompoundTag, bool
 	return c, true
 }
 
-// nestBodyRiders puts each marked rider back under its vehicle's
-// Passengers, as vanilla saves it, and drops the marker; one whose vehicle is
-// not in the list stays top-level.
-// vanilla: Entity.saveWithoutId
 func nestBodyRiders(entities []nbt.Tag) []nbt.Tag {
 	marked := false
 	for _, t := range entities {
@@ -256,9 +240,6 @@ func nestBodyRiders(entities []nbt.Tag) []nbt.Tag {
 	return top
 }
 
-// standBodyRiders loads shared passengers in a summon with fresh IDs
-// for any omitted UUIDs and the root vehicle's position throughout the tree.
-// vanilla: SummonCommand.createEntity, EntityType.loadEntityRecursive
 func (s *Server) standBodyRiders(w *world.World, vehicle uuid.UUID, x, y, z float64, riders []nbt.Compound) {
 	if len(riders) == 0 {
 		return
@@ -288,7 +269,6 @@ func (s *Server) standBodyRiders(w *world.World, vehicle uuid.UUID, x, y, z floa
 	s.registerWake(woken)
 }
 
-// seatVehicle is a vehicle and its point for the rider being placed.
 type seatVehicle struct {
 	id      int32
 	ref     any
@@ -321,8 +301,6 @@ func boatSeatPointsAt(ref *boatEntity, index, count int, riders []*bodyMount) se
 
 func (s *Server) seatPoints(w *world.World, identity uuid.UUID, index, count int, riders []*bodyMount) (seatVehicle, bool) {
 	dim := s.dimensionOfWorld(w)
-	// Keep riders seated until the mob tick sends the corpse's removal.
-	// vanilla: LivingEntity.tickDeath, Entity.setRemoved
 	s.mobsMu.Lock()
 	if ent, _ := s.mobOrCorpseByUUIDLocked(identity, dim); ent != nil && ent.w == w {
 		v := seatPointsAt(index, riders, func(i int) seatVehicle {
@@ -347,8 +325,6 @@ func (s *Server) seatPoints(w *world.World, identity uuid.UUID, index, count int
 		return seatPointsAt(index, riders, func(int) seatVehicle { return v }), true
 	}
 	s.minecartsMu.Unlock()
-	// Terrain may unload before the entity sweep, especially while frozen.
-	// Keep the seat linked until its vehicle leaves the live entity index.
 	queryID := identity
 	q := newEntityQuery(&command.EntityQuery{UUID: &queryID, Dimension: dim.name})
 	q.includeUnloaded = true
@@ -372,10 +348,6 @@ func (s *Server) seatPoints(w *world.World, identity uuid.UUID, index, count int
 	return seatVehicle{}, false
 }
 
-// bodySeatY is the height of a fixture's or other non-mob body's passenger
-// point: an interaction's feet while it has its default size, otherwise the
-// box top.
-// vanilla: Entity.getPassengerRidingPosition
 func (s *Server) bodySeatY(snap *entitySnapshot) float64 {
 	if ref, ok := snap.ref.(*fixtureEntity); ok {
 		s.fixturesMu.Lock()
@@ -385,8 +357,6 @@ func (s *Server) bodySeatY(snap *entitySnapshot) float64 {
 	return snap.box[4]
 }
 
-// appendSeatedBaseIDs adds the passengers a body's own seating holds before
-// the fixture riders in a Set Passengers list.
 func (s *Server) appendSeatedBaseIDs(ids []int32, identity uuid.UUID, ref any) []int32 {
 	switch ref := ref.(type) {
 	case *mobEntity:
@@ -413,7 +383,6 @@ func (s *Server) appendSeatedBaseIDs(ids []int32, identity uuid.UUID, ref any) [
 	return s.appendHostedMobIDs(ids, identity)
 }
 
-// appendHostedMobIDs adds the mobs seated on a body that has no seating of its own.
 func (s *Server) appendHostedMobIDs(ids []int32, identity uuid.UUID) []int32 {
 	s.fixturesMu.Lock()
 	host := s.seatHosts[identity]
@@ -430,7 +399,6 @@ func (s *Server) appendHostedMobIDs(ids []int32, identity uuid.UUID) []int32 {
 	return ids
 }
 
-// seatGroup is one vehicle with its shared riders in boarding order.
 type seatGroup struct {
 	vehicle uuid.UUID
 	id      int32
@@ -445,7 +413,6 @@ type seatRider struct {
 	depth int
 }
 
-// Each pass owns its scratch through the last send, including command-triggered passes.
 type seatScratch struct {
 	riders     []seatRider
 	carriers   []*fixtureEntity
@@ -468,7 +435,6 @@ func (b *seatScratch) addGroup(g seatGroup) int {
 	if i == cap(b.groups) {
 		b.groups = append(b.groups, g)
 	} else {
-		// A slot outside the current length can still hold a rider buffer.
 		b.groups = b.groups[:i+1]
 		g.riders = b.groups[i].riders
 		b.groups[i] = g
@@ -510,10 +476,6 @@ func (s *Server) snapshotItemSeats(groups [][]*bodyMount) {
 	}
 }
 
-// tickSeats places every shared rider and mob seated on a fixture, and
-// tells clients each vehicle's passenger list that changed. A rider whose
-// vehicle is gone is let go where it stands.
-// vanilla: Entity.rideTick, Entity.positionRider, Entity.remove (ejectPassengers)
 func (s *Server) tickSeats() {
 	var scratch *seatScratch
 	s.fixturesMu.Lock()
@@ -542,7 +504,6 @@ func (s *Server) tickSeats() {
 	defer scratch.release()
 	riders := scratch.riders
 
-	// A rider whose vehicle rides too waits for it to be placed.
 	for _, r := range riders {
 		scratch.parent[r.rider] = r.vehicle
 		i, grouped := scratch.byVehicle[r.vehicle]
@@ -589,8 +550,6 @@ func (s *Server) tickSeats() {
 	}
 }
 
-// placeMobRiders seats each mob on f at its top, letting go of one that has
-// died or left.
 func (s *Server) placeMobRiders(f *fixtureEntity) {
 	s.fixturesMu.Lock()
 	riders := slices.Clone(f.mobRiders)
@@ -613,10 +572,6 @@ func (s *Server) placeMobRiders(f *fixtureEntity) {
 	}
 }
 
-// hostPoint is the passenger point of the body a seat host stands for,
-// found false when the body is gone. A host without a kind stands for an
-// armor stand or a mannequin; the point is the top of its box.
-// vanilla: Entity.getPassengerRidingPosition
 func (s *Server) hostPoint(f *fixtureEntity) (x, y, z float64, found bool) {
 	if f.kind != "" {
 		s.fixturesMu.Lock()
@@ -633,8 +588,6 @@ func (s *Server) hostPoint(f *fixtureEntity) (x, y, z float64, found bool) {
 	return v.x, v.y, v.z, true
 }
 
-// seatHostOf is the host that carries the mobs seated on a body with no
-// seating of its own (armor stand, mannequin, item, TNT, crystal, ...), made when the body has none.
 func (s *Server) seatHostOf(vehicle *entitySnapshot, w *world.World) *fixtureEntity {
 	s.fixturesMu.Lock()
 	defer s.fixturesMu.Unlock()
@@ -649,7 +602,6 @@ func (s *Server) seatHostOf(vehicle *entitySnapshot, w *world.World) *fixtureEnt
 	return f
 }
 
-// dropEmptyHost forgets a host that carries no mob.
 func (s *Server) dropEmptyHost(f *fixtureEntity) {
 	s.fixturesMu.Lock()
 	if f.kind == "" && len(f.mobRiders) == 0 {
@@ -658,8 +610,6 @@ func (s *Server) dropEmptyHost(f *fixtureEntity) {
 	s.fixturesMu.Unlock()
 }
 
-// tellSeats sends the vehicle's Set Passengers when the list differs from
-// the one clients last had.
 func (s *Server) tellSeats(g *seatGroup, scratch []int32) []int32 {
 	ids := s.appendSeatedBaseIDs(scratch, g.vehicle, g.ref)
 	base := len(ids)
@@ -681,7 +631,6 @@ func (s *Server) tellSeats(g *seatGroup, scratch []int32) []int32 {
 		s.fixturesMu.Unlock()
 		return ids
 	}
-	// The published list and packet outlive this pass's scratch.
 	published := slices.Clone(ids)
 	packet := outbound{id: protocol.IDPlaySetPassengers, data: setPassengersPayload(g.id, published)}
 	for _, r := range g.riders {
@@ -707,7 +656,6 @@ func (s *Server) setMobRiderIDs(ent *mobEntity, ids []int32) {
 	s.mobsMu.Unlock()
 }
 
-// bodyRiderIDs are the shared riders of the body with the entity ID.
 func (s *Server) bodyRiderIDs(vehicleID int32) []int32 {
 	if s.ridingBodies.Load() == 0 {
 		return nil
@@ -723,8 +671,6 @@ func (s *Server) bodyRiderIDs(vehicleID int32) []int32 {
 	return ids
 }
 
-// releaseBodyRider leaves the passenger in place and updates its vehicle.
-// vanilla: Entity.stopRiding
 func (s *Server) releaseBodyRider(m *bodyMount) {
 	if !s.unlinkBodyRider(m) {
 		return
@@ -792,9 +738,6 @@ func (s *Server) seatParent(identity uuid.UUID) uuid.UUID {
 	return uuid.Nil
 }
 
-// seatChainHas reports whether the ride chain above start passes through
-// target, start itself counting.
-// vanilla: Entity.getSelfAndPassengers
 func (s *Server) seatChainHas(start, target uuid.UUID) bool {
 	for i := 0; i < seatDepthLimit && start != uuid.Nil; i++ {
 		if start == target {
@@ -805,8 +748,6 @@ func (s *Server) seatChainHas(start, target uuid.UUID) bool {
 	return false
 }
 
-// seatedOn is the body a fixture or a mob on a fixture rides, as a command
-// entity.
 func (s *Server) seatedOn(ref any) (command.Entity, bool) {
 	var w *world.World
 	var identity uuid.UUID
@@ -831,7 +772,6 @@ func (s *Server) seatedOn(ref any) (command.Entity, bool) {
 	return nil, false
 }
 
-// seatedPassengers are the shared riders and the mobs sitting on a fixture.
 func (s *Server) seatedPassengers(e *entitySnapshot) []command.Entity {
 	var out []command.Entity
 	if s.ridingBodies.Load() > 0 {
@@ -861,8 +801,6 @@ func (s *Server) seatedPassengers(e *entitySnapshot) []command.Entity {
 	return out
 }
 
-// putBodyRiders adds shared passengers and mobs hosted by the body to
-// its saved compound. vanilla: Entity.saveWithoutId
 func (s *Server) putBodyRiders(tag nbt.CompoundTag, identity uuid.UUID) {
 	var mobs []*mobEntity
 	s.fixturesMu.Lock()
@@ -893,8 +831,6 @@ func (s *Server) putBodyRiders(tag nbt.CompoundTag, identity uuid.UUID) {
 	tag.Set(passengersKey, nbt.List{Elem: nbt.TypeCompound, Items: slices.Concat(list.Items, nested)})
 }
 
-// startBodyRiding seats a shared rider without allowing ride cycles.
-// vanilla: Entity.startRiding
 func (s *Server) startBodyRiding(rider *entitySnapshot, body bodyRider, vehicle *entitySnapshot) bool {
 	if f, ok := body.(*fixtureEntity); ok && f.kind == entity.FixtureCushion {
 		return false
@@ -909,8 +845,6 @@ func (s *Server) startBodyRiding(rider *entitySnapshot, body bodyRider, vehicle 
 	return true
 }
 
-// dismountSeat finds the living rider's standing spot using the vehicle's dismount rules.
-// vanilla: LivingEntity.dismountVehicle
 func (e *entitySnapshot) dismountSeat() {
 	s := e.srv
 	switch e.ref.(type) {
@@ -951,9 +885,6 @@ func (e *entitySnapshot) dismountSeat() {
 	}
 }
 
-// mountMobOnFixture seats a mob on a fixture ignoring the mob's own rules, as
-// /ride mount does, dropping its leash first.
-// vanilla: Entity.startRiding, Mob.startRiding
 func (s *Server) mountMobOnFixture(ent *mobEntity, f *fixtureEntity) bool {
 	s.mobsMu.Lock()
 	if ent.seated() || !ent.mob.Alive() || len(ent.mob.Passengers) > 0 {
@@ -1002,8 +933,6 @@ func (s *Server) mountMobOnFixture(ent *mobEntity, f *fixtureEntity) bool {
 	return true
 }
 
-// mobLeftItsFixture lets a mob go of the fixture it sits on.
-// vanilla: Entity.stopRiding
 func (s *Server) mobLeftItsFixture(ent *mobEntity) {
 	s.mobsMu.Lock()
 	f := ent.fixtureSeat

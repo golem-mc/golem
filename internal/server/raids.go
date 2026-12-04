@@ -19,27 +19,18 @@ import (
 	"github.com/google/uuid"
 )
 
-// Raid omen and Hero of the Village timings.
-// vanilla: BadOmenMobEffect.applyEffectTick
 const raidOmenTicks = 600
 
-// Raiders that can join a raid look for one every second.
-// vanilla: Raider.aiStep
 const raiderJoinInterval = 20
 
-// barScale is the fixed-point maximum of a raid bar's fill, a power of two
-// so a float32 fill round-trips exactly.
 const barScale = 1 << 24
 
-// raiderDeath is a raider's death and the player who dealt it, if any.
 type raiderDeath struct {
 	ref    *raiderRef
 	killer uuid.UUID
 }
 
-// raiderRef is a mob's place in a raid, the raid.Raider the raid counts.
-// mobsMu guards its fields, raidsMu the raid's state; s is set by the
-// enrolling sweep.
+// mobsMu guards the raider and raidsMu guards raid state.
 type raiderRef struct {
 	s       *Server
 	ent     *mobEntity
@@ -47,12 +38,10 @@ type raiderRef struct {
 	wave    int
 	canJoin bool
 	outside int
-	// savedRaid is the RaidId read from NBT, restored before loot pickup.
+
 	savedRaid int
 }
 
-// enrollable is the part of Raids.canJoinRaid that reads no lock; the caller
-// holds mobsMu.
 func (r *raiderRef) enrollable(noAction int) bool {
 	return r.canJoin && noAction <= 2400
 }
@@ -115,18 +104,15 @@ func (r *raiderRef) Leave() {
 	r.s.mobsMu.Unlock()
 }
 
-// raidState is what the server keeps beside the raids themselves.
 type raidState struct {
 	mu sync.Mutex
-	// omenAt is where each player stood when bad omen became raid omen.
+
 	omenAt map[uuid.UUID]raid.Pos
 	tick   int64
-	// viewsLive is whether the last tickRaiderViews pass ran, so one more
-	// pass clears the views once the last raid is gone.
+
 	viewsLive bool
 }
 
-// raidLevel is a dimension as its raids see it.
 type raidLevel struct {
 	s   *Server
 	dim *dimension
@@ -136,9 +122,6 @@ func (l raidLevel) Difficulty() uint8 { return l.dim.w.Difficulty() }
 
 func (l raidLevel) ChunkLoaded(x, z int) bool { return l.dim.w.ChunkLoadedAt(int32(x), int32(z)) }
 
-// EntityTicking keeps a wave inside the simulation distance: the send
-// view's neighbor ring loads chunks where raiders would stand still.
-// vanilla: ServerLevel.isPositionEntityTicking
 func (l raidLevel) EntityTicking(x, z int) bool {
 	w := l.dim.w
 	pos := world.ChunkPos{X: int32(x >> 4), Z: int32(z >> 4)}
@@ -151,19 +134,12 @@ func (l raidLevel) EntityTicking(x, z int) bool {
 
 func (l raidLevel) IsVillage(x, y, z int) bool { return l.dim.isVillage(x, y, z) }
 
-// isVillage is true within one section of an occupied village POI.
-// vanilla: ServerLevel.isVillage
 func (d *dimension) isVillage(x, y, z int) bool {
 	return d.villages.SectionsToVillage(x, y, z, 1) <= 1
 }
 
-// SurfaceY is the height a mob stands at above the column's highest block.
-// vanilla: Heightmap.Types.WORLD_SURFACE
 func (l raidLevel) SurfaceY(x, z int) int { return int(l.dim.w.SurfaceHeight(int32(x), int32(z))) + 1 }
 
-// CanSpawnAt checks wave placement, every chunk within ten blocks and that
-// the block entity-ticks.
-// vanilla: Raid.findRandomSpawnPos, LevelReader.hasChunksAt
 func (l raidLevel) CanSpawnAt(x, y, z int) bool {
 	w := l.dim.w
 	if !l.EntityTicking(x, z) {
@@ -200,8 +176,6 @@ func (l raidLevel) Players() []raid.Player {
 	return out
 }
 
-// Spawn stands a raider up and counts it as a raider of the wave.
-// vanilla: Raid.joinRaid
 func (l raidLevel) Spawn(kind string, x, y, z, wave int, leader bool, enchantOdds float32) raid.Raider {
 	if !entity.KnownMobKind(entity.MobTypeOf(kind)) {
 		return nil
@@ -223,7 +197,6 @@ func (l raidLevel) Spawn(kind string, x, y, z, wave int, leader bool, enchantOdd
 	return ref
 }
 
-// Ride seats the rider on the ravager.
 func (l raidLevel) Ride(vehicle, rider raid.Raider) {
 	v, ok1 := vehicle.(*raiderRef)
 	r, ok2 := rider.(*raiderRef)
@@ -249,36 +222,27 @@ func (l raidLevel) Omen(id uuid.UUID) {
 	}
 }
 
-// Horn plays the raid horn to one player from 13 blocks toward the wave.
-// vanilla: Raid.playSound
 func (l raidLevel) Horn(id uuid.UUID, x, z float64, _ int64) {
 	if c := l.s.clientByUUID(id); c != nil {
 		c.send(protocol.IDPlaySoundEffect, soundEffectIDAt(registry.SoundEventRaidHorn, protocol.SoundCategoryNeutral, x, c.player.Position().Y, z, 64, 1))
 	}
 }
 
-// SendBar sends the players a Boss Event of the raid's bar.
 func (l raidLevel) SendBar(players []raid.Viewer, action raid.BarAction, bar raid.BarView) {
 	act := [...]int32{raid.BarAdd: protocol.BossEventAdd, raid.BarRemove: protocol.BossEventRemove,
 		raid.BarProgress: protocol.BossEventProgress, raid.BarName: protocol.BossEventName}[action]
 	view := world.BossBar{
 		Wire: bar.Wire, Name: raidBarName(bar.Title), Value: int32(bar.Progress * barScale), Max: barScale,
-		// Red, notched_10.
 		Color: 2, Overlay: 2,
 	}
 	data := bossEventPayload(view, act)
 	for _, p := range players {
-		// A stale viewer must never address its replacement connection.
-		// vanilla: ServerBossEvent.broadcast, addPlayer, removePlayer
 		if c := l.s.clientByUUID(p.UUID); c != nil && c.player.EntityID == p.EntityID {
 			c.send(protocol.IDPlayBossEvent, data)
 		}
 	}
 }
 
-// raidBarName is the bar title: the raid, its result, or the raid with the
-// raiders left once two or fewer remain.
-// vanilla: Raid.RAID_NAME_COMPONENT, RAID_BAR_VICTORY_COMPONENT, RAID_BAR_DEFEAT_COMPONENT
 func raidBarName(t raid.Title) nbt.Tag {
 	switch t.Kind {
 	case raid.TitleVictory:
@@ -296,7 +260,6 @@ func raidBarName(t raid.Title) nbt.Tag {
 	return protocol.TextTag(text)
 }
 
-// rarityUncommon is Rarity.UNCOMMON's ordinal.
 const rarityUncommon = 1
 
 var (
@@ -304,9 +267,6 @@ var (
 	bannerOnce sync.Once
 )
 
-// ominousBanner is the white banner with the raid captain's eight layers, its
-// item name, uncommon rarity and hidden pattern tooltip.
-// vanilla: Raid.getOminousBannerTemplate
 func ominousBanner() protocol.ItemStack {
 	bannerOnce.Do(func() {
 		layers := [][2]string{
@@ -328,14 +288,12 @@ func ominousBanner() protocol.ItemStack {
 	return banner
 }
 
-// raidTick is the tick count the village index ages its scans by.
 func (s *Server) raidTick() int64 {
 	s.raidState.mu.Lock()
 	defer s.raidState.mu.Unlock()
 	return s.raidState.tick
 }
 
-// villagePOIsAround lists claimed village POIs within radius blocks of at.
 func (s *Server) villagePOIsAround(dim *dimension, at raid.Pos, radius int) []raid.Pos {
 	var out []raid.Pos
 	for _, p := range dim.villages.OccupiedAround(at.X, at.Y, at.Z, radius) {
@@ -344,7 +302,6 @@ func (s *Server) villagePOIsAround(dim *dimension, at raid.Pos, radius int) []ra
 	return out
 }
 
-// loadDimensionRaids reads the dimension's raids.dat.
 func (s *Server) loadDimensionRaids(dim *dimension) {
 	dim.villages = rules.NewVillageIndex(dim.w)
 	dim.raids = raid.New(raidLevel{s: s, dim: dim})
@@ -353,7 +310,6 @@ func (s *Server) loadDimensionRaids(dim *dimension) {
 	}
 }
 
-// saveRaids writes the raids of each dimension that changed.
 func (s *Server) saveRaids() {
 	s.raidsMu.Lock()
 	defer s.raidsMu.Unlock()
@@ -365,15 +321,13 @@ func (s *Server) saveRaids() {
 	}
 }
 
-// raidGateSnapshot is the entity gate shared by the cached position check and
-// every wave candidate of one raid tick; guarded by raidsMu.
+// raidsMu guards the snapshot across the position check and wave candidates.
 type raidGateSnapshot struct {
 	clients []*client // nil outside a raid tick
 	gate    entityGate
 	built   bool
 }
 
-// raidTickGate returns the raid tick's entity gate, building it on first use.
 func (s *Server) raidTickGate() entityGate {
 	if s.raidGate.clients == nil {
 		return s.newEntityGate()
@@ -385,8 +339,6 @@ func (s *Server) raidTickGate() entityGate {
 	return s.raidGate.gate
 }
 
-// tickRaids advances the omens, the raids and the raiders looking for one.
-// vanilla: ServerLevel.tick (raids.tick), BadOmenMobEffect, RaidOmenMobEffect
 func (s *Server) tickRaids() {
 	s.raidsMu.Lock()
 	s.tickRaidsLocked()
@@ -408,8 +360,6 @@ func (s *Server) tickRaidsLocked() {
 	for _, c := range clients {
 		s.tickOmens(c)
 	}
-	// The gate snapshot is built on the first wave-position check of the
-	// tick; a tick that reaches none builds none.
 	s.raidGate = raidGateSnapshot{clients: clients}
 	defer func() { s.raidGate = raidGateSnapshot{} }()
 	for _, dim := range s.allDims() {
@@ -423,7 +373,6 @@ func (s *Server) tickRaidsLocked() {
 	}
 }
 
-// setRaidOmenPosition records where a player's bad omen became raid omen.
 func (s *Server) setRaidOmenPosition(id uuid.UUID, at raid.Pos) {
 	s.raidState.mu.Lock()
 	defer s.raidState.mu.Unlock()
@@ -433,7 +382,6 @@ func (s *Server) setRaidOmenPosition(id uuid.UUID, at raid.Pos) {
 	s.raidState.omenAt[id] = at
 }
 
-// raidOmenPosition returns the position saved for a player's raid omen.
 func (s *Server) raidOmenPosition(id uuid.UUID) (raid.Pos, bool) {
 	s.raidState.mu.Lock()
 	defer s.raidState.mu.Unlock()
@@ -441,8 +389,6 @@ func (s *Server) raidOmenPosition(id uuid.UUID) (raid.Pos, bool) {
 	return at, ok
 }
 
-// tickOmens turns bad omen in a village into raid omen, and expiring raid
-// omen into a raid.
 func (s *Server) tickOmens(c *client) {
 	dim := s.dimensionOfWorld(c.theWorld())
 	if dim.raids == nil || c.player.GameMode() == protocol.GameModeSpectator {
@@ -471,7 +417,6 @@ func (s *Server) tickOmens(c *client) {
 	if !has {
 		return
 	}
-	// vanilla: Raids.createOrExtendRaid (CAN_START_RAID)
 	if dim.w.BoolRule(world.RuleRaids) && dim.w.CanStartRaid(int32(at.X), int32(at.Y), int32(at.Z)) {
 		p := raid.Player{UUID: c.player.UUID, Alive: c.Alive(), X: pos.X, Y: pos.Y, Z: pos.Z}
 		dim.raids.CreateOrExtend(p, int(in.Amplifier), at, s.villagePOIsAround(dim, at, 64))
@@ -479,8 +424,6 @@ func (s *Server) tickOmens(c *client) {
 	c.RemoveEffect(raidOmen)
 }
 
-// joinRaiders enrols raiders in range of a raid and gives freshly spawned
-// raiders their raid state. vanilla: Raider.aiStep
 func (s *Server) joinRaiders() {
 	type candidate struct {
 		dim *dimension
@@ -499,7 +442,6 @@ func (s *Server) joinRaiders() {
 			}
 			ent.raider.s = s
 			if ent.raider.savedRaid > 0 && ent.raider.raid == nil {
-				// vanilla: Raider.readAdditionalSaveData
 				restored = append(restored, candidate{dim, ent.raider})
 			} else if ent.raider.raid == nil && ent.raider.enrollable(m.NoActionTicks) {
 				found = append(found, candidate{dim, ent.raider})
@@ -520,9 +462,7 @@ func (s *Server) joinRaiders() {
 	}
 }
 
-// restoreRaider resolves a loaded raider's membership with raidsMu held and
-// mobsMu released, since Restore calls back into the raider.
-// vanilla: Raider.readAdditionalSaveData
+// Hold raidsMu and release mobsMu before Restore calls back into the raider.
 func (s *Server) restoreRaider(dim *dimension, ref *raiderRef) *raid.Raid {
 	s.mobsMu.Lock()
 	id, wave := ref.savedRaid, ref.wave
@@ -535,8 +475,6 @@ func (s *Server) restoreRaider(dim *dimension, ref *raiderRef) *raid.Raid {
 	return r
 }
 
-// raiderDied removes a dead raider from its raid and credits its killer as
-// a hero of the village. vanilla: Raider.die
 func (s *Server) raiderDied(ref *raiderRef, killer uuid.UUID) {
 	s.raidsMu.Lock()
 	defer s.raidsMu.Unlock()
@@ -555,17 +493,12 @@ func (s *Server) raiderDied(ref *raiderRef, killer uuid.UUID) {
 	r.RemoveFromRaid(wave, ref, false)
 }
 
-// finishRaiderDeath takes a raider that died this tick out of its raid.
 func (s *Server) finishRaiderDeath(d raiderDeath) {
 	s.raiderDied(d.ref, d.killer)
 }
 
-// raiderHomeInterval is the ticks between a raider's looks for beds.
 const raiderHomeInterval = 20
 
-// tickRaiderViews snapshots raid state for raiders and villagers, and enrols
-// raiders around one whose walk to the raid asked for recruits.
-// vanilla: Raider.hasActiveRaid, PathfindToRaidGoal.recruitNearby
 func (s *Server) tickRaiderViews(tick int64) {
 	anyRaid := false
 	for _, dim := range s.allDims() {
@@ -664,11 +597,8 @@ func (s *Server) tickRaiderViews(tick int64) {
 	}
 }
 
-// raidRecruitRange is how far around itself a raider walking to the raid
-// recruits, in blocks. vanilla: PathfindToRaidGoal.recruitNearby
 const raidRecruitRange = 16
 
-// lootRaidCenters snapshots active raid areas without nesting the raid lock under the mob lock.
 func (s *Server) lootRaidCenters() map[*world.World][]raid.Pos {
 	s.raidsMu.Lock()
 	defer s.raidsMu.Unlock()
@@ -689,8 +619,6 @@ func (s *Server) lootRaidCenters() map[*world.World][]raid.Pos {
 	return centers
 }
 
-// mobHasLootRaid reads membership under mobsMu and proximity from a raid snapshot.
-// vanilla: Raider.hasRaid, ServerLevel.getRaidAt
 func mobHasLootRaid(ent *mobEntity, centers []raid.Pos) bool {
 	if !entity.IsRaiderType(ent.mob.Type) {
 		return false
@@ -709,7 +637,6 @@ func mobHasLootRaid(ent *mobEntity, centers []raid.Pos) bool {
 	return false
 }
 
-// raidNote is one raid stage waiting for its listeners.
 type raidNote struct {
 	dim    *dimension
 	raid   *raid.Raid
@@ -720,7 +647,6 @@ type raidNote struct {
 	heroes []uuid.UUID
 }
 
-// Observe queues a raid's stage for the listeners; the raid lock is held.
 func (l raidLevel) Observe(r *raid.Raid, stage raid.Stage, wave int, player uuid.UUID) {
 	if l.s.plugins == nil || !l.s.plugins.Has(pluginruntime.Raid) {
 		return
@@ -728,9 +654,7 @@ func (l raidLevel) Observe(r *raid.Raid, stage raid.Stage, wave int, player uuid
 	l.s.raidNotes = append(l.s.raidNotes, raidNote{dim: l.dim, raid: r, stage: stage, wave: wave, player: player, center: r.Center(), heroes: r.Heroes()})
 }
 
-// fireRaidNotes fires RaidEvent for each queued stage with no lock held. A
-// refused trigger discards the raid it created.
-// vanilla: Raids.createOrExtendRaid, Raid.tick, Raid.spawnGroup
+// Run raid listeners with no lock held.
 func (s *Server) fireRaidNotes(notes []raidNote) {
 	stages := [...]plugin.RaidStage{raid.Trigger: plugin.RaidTrigger, raid.Wave: plugin.RaidWave, raid.Won: plugin.RaidVictory, raid.Lost: plugin.RaidLoss, raid.Ended: plugin.RaidStopped}
 	for _, n := range notes {

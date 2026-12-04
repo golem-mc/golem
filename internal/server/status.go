@@ -17,14 +17,11 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// status answers a server list query: the server description, then the
-// latency ping.
 func (c *client) status() error {
 	requested := false
 	for {
 		packetID, data, err := c.conn.ReadPacket()
 		if err != nil {
-			// Clients that only refresh the server list hang up after the response.
 			if isDisconnect(err) {
 				return nil
 			}
@@ -32,7 +29,6 @@ func (c *client) status() error {
 		}
 		switch packetID {
 		case protocol.IDStatusRequest:
-			// vanilla: ServerStatusPacketListenerImpl.handleStatusRequest
 			if requested {
 				return nil
 			}
@@ -41,9 +37,6 @@ func (c *client) status() error {
 				return err
 			}
 		case protocol.IDStatusPing:
-			// vanilla: ServerStatusPacketListenerImpl.handlePingRequest answers without
-			// a prior Status Request, then disconnects. The body is exactly one long;
-			// a short or overlong one fails decoding and closes unanswered.
 			r := protocol.NewReader(data)
 			payload := r.ReadI64()
 			if r.Err() != nil || r.Remaining() != 0 {
@@ -58,8 +51,6 @@ func (c *client) status() error {
 	}
 }
 
-// legacyPing answers a pre-1.7 server list ping, leaving the connection to
-// be closed. Anything starting 0xFE that is no legacy ping is dropped.
 func (c *client) legacyPing() error {
 	buf, err := c.conn.PeekBuffered()
 	if err != nil {
@@ -82,8 +73,6 @@ func (c *client) legacyPing() error {
 	return c.conn.WriteRaw(protocol.LegacyPingReply(kind, motd, online, maxPlayers))
 }
 
-// serverListPing shares field edits and cancellation with the legacy fallback.
-// A nil event means no listener exists; callers retain the default response path.
 func (c *client) serverListPing(version int) (*plugin.ServerListPingEvent, error) {
 	if c.srv.plugins == nil || !c.srv.plugins.Has(pluginruntime.ServerListPing) {
 		return nil, nil
@@ -149,7 +138,6 @@ func (c *client) writeStatusResponse() error {
 	return c.writePacket(protocol.IDStatusResponse, "status response", payload)
 }
 
-// isDisconnect reports whether an error is just the peer having hung up.
 func isDisconnect(err error) bool {
 	return errors.Is(err, io.EOF) ||
 		errors.Is(err, io.ErrUnexpectedEOF) ||
@@ -158,10 +146,6 @@ func isDisconnect(err error) bool {
 		errors.Is(err, syscall.EPIPE)
 }
 
-// statusSample picks up to 12 online players in random order for the
-// server list; one disallowing listing shows as the nil-UUID "Anonymous
-// Player". Empty with hide-online-players.
-// vanilla: MinecraftServer.buildPlayerStatus
 func (s *Server) statusSample() []protocol.StatusPlayer {
 	if s.hideOnlinePlayers.Load() {
 		return nil
@@ -181,6 +165,4 @@ func (s *Server) statusSample() []protocol.StatusPlayer {
 	return sample
 }
 
-// statusSampleSize is the server list's player sample cap.
-// vanilla: MinecraftServer.buildPlayerStatus
 const statusSampleSize = 12

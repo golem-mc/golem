@@ -9,24 +9,17 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// The door level events a breaking zombie plays.
-// vanilla: LevelEvent.SOUND_ZOMBIE_WOODEN_DOOR (1019), SOUND_ZOMBIE_BREAKS_WOODEN_DOOR (1021),
-// PARTICLES_DESTROY_BLOCK (2001)
 const (
 	levelEventZombieAttackDoor = 1019
 	levelEventZombieBreakDoor  = 1021
 	levelEventDestroyBlock     = 2001
 )
 
-// mobDoorOp is a door change a goal queued, with the world it is in.
 type mobDoorOp struct {
 	w  *world.World
 	op entity.DoorOp
 }
 
-// mobDoorWork applies a door change outside the tick's locks, skipping a
-// door changed since the goal queued it.
-// vanilla: DoorInteractGoal.setOpen, BreakDoorGoal.tick
 func (s *Server) mobDoorWork(d mobDoorOp) {
 	w, op := d.w, d.op
 	switch op.Kind {
@@ -35,7 +28,6 @@ func (s *Server) mobDoorWork(d mobDoorOp) {
 		if !entity.DoorIsWooden(state) || entity.DoorIsOpen(state) == (op.Kind == entity.DoorOpOpen) {
 			return
 		}
-		// UseBlock toggles both halves and plays the sound and game event.
 		_, changes, effects, _ := s.physicsFor(w).UseBlock(op.X, op.Y, op.Z, "")
 		for _, e := range effects {
 			s.tellEffect(w, e)
@@ -64,26 +56,19 @@ func (s *Server) mobDoorWork(d mobDoorOp) {
 		}
 		s.setBlockAndTell(w, op.X, op.Y, op.Z, 0)
 		s.broadcastLevelEvent(w, levelEventZombieBreakDoor, op.X, op.Y, op.Z, 0)
-		// vanilla reads the state after the removal, so the event names air.
 		s.broadcastLevelEvent(w, levelEventDestroyBlock, op.X, op.Y, op.Z, 0)
 	}
 }
 
-// mobBedOp is a bed's occupancy a sleeping or waking villager changed.
 type mobBedOp struct {
 	w  *world.World
 	op entity.BedOp
 }
 
-// mobBedWork applies a bed change outside the tick's locks.
-// vanilla: LivingEntity.startSleeping, stopSleeping
 func (s *Server) mobBedWork(b mobBedOp) {
 	s.setBedOccupied(b.w, b.op.X, b.op.Y, b.op.Z, b.op.Occupied)
 }
 
-// mobMayBreakDoor puts a zombie's finished door break to EntityBreakDoorEvent
-// listeners and reports whether the door may go.
-// vanilla: BreakDoorGoal.tick
 func (s *Server) mobMayBreakDoor(w *world.World, op entity.DoorOp) bool {
 	if s.plugins == nil || !s.plugins.Has(pluginruntime.EntityBreakDoor) {
 		return true

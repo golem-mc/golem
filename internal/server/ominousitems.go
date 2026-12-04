@@ -13,9 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// spawnOminousItemSpawner spawns an ominous item spawner holding stack. It
-// counts one tick short, since an entity added during the block entity pass
-// ticks from the next tick. vanilla: OminousItemSpawner.create
 func (s *Server) spawnOminousItemSpawner(w *world.World, stack protocol.ItemStack, x, y, z float64, afterTicks int) {
 	tag := nbt.Compound{"spawn_item_after_ticks": nbt.Long(afterTicks)}
 	if !stack.Empty() {
@@ -29,8 +26,6 @@ func (s *Server) spawnOminousItemSpawner(w *world.World, stack protocol.ItemStac
 	s.registerFixture(ent)
 }
 
-// tickOminousItemSpawners ticks every spawner: the warning sound, then the
-// drop. vanilla: OminousItemSpawner.tickServer
 func (s *Server) tickOminousItemSpawners() {
 	s.lockTick(&s.fixturesMu)
 	var due []*fixtureEntity
@@ -55,9 +50,6 @@ func (s *Server) tickOminousItemSpawners() {
 	}
 }
 
-// dropOminousItem releases the item: a projectile item fires straight down,
-// anything else drops with no pickup delay.
-// vanilla: OminousItemSpawner.spawnItem, spawnProjectile
 func (s *Server) dropOminousItem(ent *fixtureEntity) {
 	item, _ := nbt.Get[nbt.Compound](ent.tag, "item")
 	stack, ok := registry.StoredStack(item)
@@ -82,15 +74,11 @@ func (s *Server) dropOminousItem(ent *fixtureEntity) {
 	s.broadcastLevelEvent(ent.w, entity.TrialEventSpawnItem, int32(math.Floor(ent.x)), int32(math.Floor(ent.y)), int32(math.Floor(ent.z)), 1)
 }
 
-// shootCharge plays the charge's dispense event, then fires it down.
-// vanilla: OminousItemSpawner.spawnProjectile, FireChargeItem.createDispenseConfig, WindChargeItem.createDispenseConfig
 func (s *Server) shootCharge(ent *fixtureEntity, kind entity.ThrownKind, stack protocol.ItemStack, dispenseEvent int32) {
 	s.broadcastLevelEvent(ent.w, dispenseEvent, int32(math.Floor(ent.x)), int32(math.Floor(ent.y)), int32(math.Floor(ent.z)), 0)
 	s.launchCharge(kind, ent.w, ent.x, ent.y, ent.z, 0, -1, 0, stack)
 }
 
-// launchCharge fires a charge along the aim at the power and uncertainty
-// both charge items configure. vanilla: Projectile.shoot
 func (s *Server) launchCharge(kind entity.ThrownKind, w *world.World, x, y, z, aimX, aimY, aimZ float64, stack protocol.ItemStack) {
 	seed := s.levelRng.Int63()
 	rolls := entity.NewRolls(seed)
@@ -99,13 +87,11 @@ func (s *Server) launchCharge(kind entity.ThrownKind, w *world.World, x, y, z, a
 	s.standThrown(kind, w, x, y, z, vx, vy, vz, yaw, pitch, 0, uuid.Nil, seed, rolls, stack)
 }
 
-// The dispense events the charge items override.
 const (
 	levelEventFireChargeDispense = 1018
 	levelEventWindChargeDispense = 1051
 )
 
-// The power and uncertainty both charge items configure.
 const (
 	ominousChargePower      = 1.0
 	ominousChargeInaccuracy = 6.6666665
