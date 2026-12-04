@@ -1,7 +1,6 @@
 package registry
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -294,7 +293,6 @@ func SetStackMaxDamage(stack *protocol.ItemStack, maxDamage int32) {
 	}
 	var data protocol.Buffer
 	data.PutVarInt(maxDamage)
-	stack.Raw = slices.Clone(stack.Raw)
 	stack.SetRaw(protocol.RawComponent{Type: protocol.DataComponentMaxDamage, Data: data.Bytes()})
 }
 

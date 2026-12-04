@@ -140,7 +140,6 @@ func (r *lootRoller) apply(fn registry.LootFunction, s protocol.ItemStack, patch
 			if !registry.MobEffectOf(id).Instant {
 				duration *= 20
 			}
-			s.Raw = slices.Clone(s.Raw)
 			s.SetSuspiciousStewEffects(append(s.SuspiciousStewEffectsOf(), protocol.StewEffect{Effect: id, Duration: duration}))
 		}
 	case registry.LootSetCount:
