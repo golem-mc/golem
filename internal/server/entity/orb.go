@@ -446,7 +446,8 @@ func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
 		lava   bool
 		damage float32
 	}
-	var effects []effect
+	var effBuf [4]effect
+	effects := effBuf[:0]
 	walkInside(w, []bodyMove{move}, rel, func(x, y, z int32, state uint16, _ int, from AABB, dx, dy, dz float64) bool {
 		inSnow = inSnow || rules.IsPowderSnow(state)
 		if vy, ok := projectileBubblePush(w, x, y, z, state, from, dx, dy, dz, o.VY, true, &spots); ok {
