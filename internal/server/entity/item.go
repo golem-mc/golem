@@ -401,16 +401,16 @@ func (it *Item) FallDistance() float64 { return it.fallDistance }
 // 2nd tick after crossing into another block, every 40th otherwise), and a
 // second fluid read that applies a current again.
 func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
-	return it.step(w, near, false)
+	return it.step(w, near)
 }
 
-// RideTick runs the item's counters where its vehicle left it.
-// vanilla: Entity.rideTick, ItemEntity.tick
+// RideTick runs the whole item tick from where its vehicle left it; the seat
+// pass then reseats it. vanilla: Entity.rideTick, ItemEntity.tick
 func (it *Item) RideTick(w World, near func(*Item) []*Item) []ItemEvent {
 	it.VX, it.VY, it.VZ = 0, 0, 0
 	it.OnGround = false
 	it.LandedFall = 0
-	return it.step(w, near, true)
+	return it.step(w, near)
 }
 
 // mergeScan runs the merge scan on its schedule (every 2nd tick after
@@ -422,7 +422,7 @@ func (it *Item) mergeScan(oldX, oldY, oldZ float64, near func(*Item) []*Item) {
 	}
 }
 
-func (it *Item) step(w World, near func(*Item) []*Item, riding bool) []ItemEvent {
+func (it *Item) step(w World, near func(*Item) []*Item) []ItemEvent {
 	if it.Dead {
 		return nil
 	}
@@ -439,7 +439,7 @@ func (it *Item) step(w World, near func(*Item) []*Item, riding bool) []ItemEvent
 	it.tickCount++
 
 	// The fluid pass vanilla's base tick opens with.
-	inWater, inLava, waterHeight, lavaHeight := it.updateFluids(w, !riding)
+	inWater, inLava, waterHeight, lavaHeight := it.updateFluids(w, true)
 	if inWater && !it.wasInWater && it.tickCount > 1 {
 		events = append(events, it.splash())
 	}
@@ -466,12 +466,6 @@ func (it *Item) step(w World, near func(*Item) []*Item, riding bool) []ItemEvent
 
 	if it.PickupDelay > 0 && it.PickupDelay != pickupDelayInfinite {
 		it.PickupDelay--
-	}
-
-	if riding {
-		it.mergeScan(oldX, oldY, oldZ, near)
-		it.ageOneTick()
-		return events
 	}
 
 	// Water drift, lava drift, or gravity: fluid heights are compared at 0.1

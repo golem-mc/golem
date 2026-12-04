@@ -291,6 +291,43 @@ func BenchmarkTickItemsMoving(b *testing.B) {
 	}
 }
 
+// BenchmarkTickItemsRiding runs the item tick over 2000 stacks seated on
+// vehicles, none close enough to merge, each put back 0.01 above a block edge
+// before every tick so the fall crosses one and its merge scan runs every
+// second tick.
+func BenchmarkTickItemsRiding(b *testing.B) {
+	const n, row = 2000, 45
+	s, w := newTrackerBenchServer(b)
+	spot := func(i int) (x, z float64) { return float64(i%row)*2 - row + 0.5, float64(i/row)*2 - row + 0.5 }
+	y := float64(world.GroundLevel) + 3.01 + entity.ItemHalfSize
+	for i := range n {
+		x, z := spot(i)
+		it := s.spawnItem(w, protocol.ItemStack{ItemID: int32(registry.ItemStone) + int32(i%50), Count: 1},
+			x, y, z, 0, 0, 0, -1)
+		it.item.Age = -1 << 30
+		it.mount.Store(&bodyMount{})
+	}
+	push := func() {
+		for _, it := range s.items {
+			it.item.Y = y
+		}
+	}
+	for range 4 {
+		push()
+		s.tickItems()
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		push()
+		s.tickItems()
+	}
+	b.StopTimer()
+	if got := len(s.items); got != n {
+		b.Fatalf("%d items after the run, want %d", got, n)
+	}
+}
+
 // BenchmarkTickMobsBesideItems times the mob tick of a few resting cows in a
 // world holding trackerBenchBodies item stacks, which it has no business with.
 func BenchmarkTickMobsBesideItems(b *testing.B) {
