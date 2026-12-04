@@ -109,6 +109,42 @@ func TestASavedMobKeepsItsKindsFields(t *testing.T) {
 		t.Errorf("zombie came back with traits %+v max %v, want %+v max %v",
 			back.Traits(), back.MaxHealth, zombie.Traits(), zombie.MaxHealth)
 	}
+	vex := NewMob(TypeVex, 1, 0.5, 64, 0.5, 1)
+	vex.SetVexBound(3, 70, -4)
+	tag = nbt.Compound{}
+	vex.SaveTo(tag, now)
+	if pos, _ := nbt.Get[nbt.IntArray](tag, "bound_pos"); !reflect.DeepEqual(pos, nbt.IntArray{3, 70, -4}) {
+		t.Errorf("vex saved bound_pos %v", pos)
+	}
+}
+
+func TestLenientNumbersLoadLikeVanilla(t *testing.T) {
+	t.Parallel()
+	now := func() int64 { return 500 }
+	load := func(kind MobType, tag nbt.Compound) *Mob {
+		m := NewMob(kind, 1, 0.5, 64, 0.5, 1)
+		m.LoadFrom(tag, nil, now)
+		return m
+	}
+	zombie := load(TypeZombie, nbt.Compound{"IsBaby": nbt.Int(1), "CanBreakDoors": nbt.Short(1),
+		"DrownedConversionTime": nbt.Short(42), "AbsorptionAmount": nbt.Double(6)})
+	if !zombie.IsBaby() || !zombie.CanBreakDoors || !zombie.DrownedConverting || zombie.DrownedConversionTime != 42 || zombie.Absorption != 6 {
+		t.Errorf("zombie loaded baby %v doors %v converting %v/%d absorption %v", zombie.IsBaby(), zombie.CanBreakDoors,
+			zombie.DrownedConverting, zombie.DrownedConversionTime, zombie.Absorption)
+	}
+	if cow := load(TypeCow, nbt.Compound{"Age": nbt.Double(-24000.5)}); cow.BabyAge != -24001 {
+		t.Errorf("cow loaded age %d, want -24001", cow.BabyAge)
+	}
+	bee := load(TypeBee, nbt.Compound{"CannotEnterHiveTicks": nbt.Short(7)})
+	if bee.BeeMemory().StayOut != 7 {
+		t.Errorf("bee loaded StayOut %d, want 7", bee.BeeMemory().StayOut)
+	}
+	pufferfish := NewMob(TypePufferfish, 1, 0.5, 64, 0.5, 1)
+	pufferfish.SetPuffState(2)
+	pufferfish.LoadFrom(nbt.Compound{}, nil, now)
+	if pufferfish.PuffState() != 0 {
+		t.Errorf("reloaded pufferfish keeps puff state %d, want 0", pufferfish.PuffState())
+	}
 }
 
 func TestGenericEquipmentSurvivesASave(t *testing.T) {

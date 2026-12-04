@@ -259,38 +259,41 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 }
 
 func (m *Mob) absorptionFields(c mobCodec) {
-	mobTag(&c, "AbsorptionAmount", func() nbt.Float { return nbt.Float(m.Absorption) },
-		func(v nbt.Float) { m.Absorption = max(float64(v), 0) })
+	if !c.load {
+		c.set("AbsorptionAmount", nbt.Float(m.Absorption))
+	} else if v, ok := nbt.FloatField(c.tag, "AbsorptionAmount"); ok {
+		m.Absorption = max(float64(v), 0)
+	}
 }
 
 func (m *Mob) ageFields(c mobCodec, w World) {
-	if Family(m.Type) == TypeZombie {
-		mobTag(&c, "InWaterTime", func() nbt.Int {
-			if m.waterFluid.eyesIn {
-				return nbt.Int(m.InWaterTime)
-			}
-			return nbt.Int(-1)
-		}, func(v nbt.Int) { m.InWaterTime = int(v) })
-		mobTag(&c, "DrownedConversionTime", func() nbt.Int {
-			if m.DrownedConverting {
-				return nbt.Int(m.DrownedConversionTime)
-			}
-			return nbt.Int(-1)
-		}, func(v nbt.Int) {
+	family := Family(m.Type)
+	if family == TypeZombie {
+		inWater := -1
+		if m.waterFluid.eyesIn {
+			inWater = m.InWaterTime
+		}
+		mobIntTag(&c, "InWaterTime", inWater, func(v int) { m.InWaterTime = v })
+		converting := -1
+		if m.DrownedConverting {
+			converting = m.DrownedConversionTime
+		}
+		mobIntTag(&c, "DrownedConversionTime", converting, func(v int) {
 			if v != -1 {
-				m.DrownedConverting, m.DrownedConversionTime = true, int(v)
+				m.DrownedConverting, m.DrownedConversionTime = true, v
 			}
 		})
-		mobTag(&c, "IsBaby", func() nbt.Byte { return boolTag(m.IsBaby()) },
-			func(v nbt.Byte) { m.SetBaby(v != 0) })
-		mobTag(&c, "CanBreakDoors", func() nbt.Byte { return boolTag(m.CanBreakDoors) },
-			func(v nbt.Byte) { m.CanBreakDoors = v != 0 })
-	} else if m.Type == TypeZoglin || m.Type == TypePiglin {
-		mobTag(&c, "IsBaby", func() nbt.Byte { return boolTag(m.IsBaby()) },
-			func(v nbt.Byte) { m.SetBaby(v != 0) })
-	} else if savesAge(m.Type) {
-		mobTag(&c, "Age", func() nbt.Int { return nbt.Int(m.BabyAge) },
-			func(v nbt.Int) { m.SetAge(w, int(v)) })
+		c.flag("CanBreakDoors", &m.CanBreakDoors, 0)
+	}
+	switch {
+	case family == TypeZombie || m.Type == TypeZoglin || m.Type == TypePiglin:
+		baby := m.IsBaby()
+		c.flag("IsBaby", &baby, 0)
+		if c.load {
+			m.SetBaby(baby)
+		}
+	case savesAge(m.Type):
+		mobIntTag(&c, "Age", m.BabyAge, func(v int) { m.SetAge(w, v) })
 		mobInteger(&c, "ForcedAge", &m.forcedAge, 0)
 		c.flag("AgeLocked", &m.AgeLocked, 0)
 	}
@@ -359,17 +362,21 @@ func (m *Mob) phantomFields(c mobCodec) {
 }
 
 func (m *Mob) spellFields(c mobCodec) {
-	mobIntValue(&c, "SpellTicks", &m.spell.castTicks)
+	mobInteger(&c, "SpellTicks", &m.spell.castTicks, mobDefaultZero)
 }
 
 func (m *Mob) ravagerFields(c mobCodec) {
-	mobIntValue(&c, "AttackTick", &m.ravager.attack)
-	mobIntValue(&c, "StunTick", &m.ravager.stun)
-	mobIntValue(&c, "RoarTick", &m.ravager.roar)
+	mobInteger(&c, "AttackTick", &m.ravager.attack, mobDefaultZero)
+	mobInteger(&c, "StunTick", &m.ravager.stun, mobDefaultZero)
+	mobInteger(&c, "RoarTick", &m.ravager.roar, mobDefaultZero)
 }
 
 func (m *Mob) vexFields(c mobCodec) {
-	if pos, ok := nbt.Get[nbt.IntArray](c.tag, "bound_pos"); c.load && ok && len(pos) == 3 {
+	if !c.load {
+		if x, y, z, ok := m.VexBound(); ok {
+			c.set("bound_pos", nbt.IntArray{x, y, z})
+		}
+	} else if pos, ok := nbt.Get[nbt.IntArray](c.tag, "bound_pos"); ok && len(pos) == 3 {
 		m.SetVexBound(pos[0], pos[1], pos[2])
 	}
 	if ticks, ok := nbt.IntField(c.tag, "life_ticks"); c.load && ok {
@@ -403,15 +410,22 @@ func (m *Mob) johnnyFields(c mobCodec) {
 func (m *Mob) fishFields(c mobCodec) {
 	fromBucketFields(&c, &m.FromBucket, m.Type == TypeTadpole)
 	if m.Type == TypeSalmon {
-		mobTag(&c, "type", func() nbt.String { return nbt.String(SalmonSizeName(m.SalmonSize)) },
-			func(v nbt.String) { m.SetSalmonVariant(SalmonSizeByName(string(v))) })
+		if !c.load {
+			c.set("type", nbt.String(SalmonSizeName(m.SalmonSize)))
+		} else if name, ok := nbt.Get[nbt.String](c.tag, "type"); ok {
+			m.SetSalmonVariant(SalmonSizeByName(string(name)))
+		}
 	}
 	if m.Type == TypeTropicalFish {
 		mobIntVariant(&c, func() nbt.Int { return nbt.Int(m.TropicalVariant) },
 			func(v int32) { m.SetMetadataTropicalVariant(NormalizeTropicalVariant(v)) })
 	}
 	if m.Type == TypePufferfish {
-		mobIntValue(&c, "PuffState", &m.puffer.state)
+		puff := m.puffer.state
+		mobInteger(&c, "PuffState", &puff, mobDefaultZero)
+		if c.load {
+			m.SetPuffState(puff)
+		}
 	}
 }
 
@@ -434,17 +448,6 @@ func mobIntVariant(c *mobCodec, save func() nbt.Int, load func(int32)) {
 
 func (m *Mob) beeFields(c mobCodec) {
 	mem := m.BeeMemory()
-	stung, nectar := m.HasStung(), m.HasNectar()
-	if c.load {
-		stung, nectar = nbt.BoolField(c.tag, "HasStung"), nbt.BoolField(c.tag, "HasNectar")
-	} else {
-		c.set("HasStung", boolTag(stung))
-		c.set("HasNectar", boolTag(nectar))
-	}
-	m.SetBeeState(stung, nectar)
-	mobTag(&c, "TicksSincePollination", func() nbt.Int { return nbt.Int(mem.NoNectar) }, func(v nbt.Int) { mem.NoNectar = int(v) })
-	mobTag(&c, "CannotEnterHiveTicks", func() nbt.Int { return nbt.Int(mem.StayOut) }, func(v nbt.Int) { mem.StayOut = int(v) })
-	mobTag(&c, "CropsGrownSincePollination", func() nbt.Int { return nbt.Int(mem.CropsGrown) }, func(v nbt.Int) { mem.CropsGrown = int(v) })
 	if !c.load {
 		if mem.Hive != nil {
 			c.set("hive_pos", nbt.IntArray{mem.Hive[0], mem.Hive[1], mem.Hive[2]})
@@ -452,10 +455,20 @@ func (m *Mob) beeFields(c mobCodec) {
 		if mem.Flower != nil {
 			c.set("flower_pos", nbt.IntArray{mem.Flower[0], mem.Flower[1], mem.Flower[2]})
 		}
-		return
+	} else {
+		mem = BeeMemory{}
+		mem.Hive, mem.Flower = blockPosTag(c.tag, "hive_pos"), blockPosTag(c.tag, "flower_pos")
 	}
-	mem.Hive, mem.Flower = blockPosTag(c.tag, "hive_pos"), blockPosTag(c.tag, "flower_pos")
-	m.SetBeeMemory(mem)
+	stung, nectar := m.HasStung(), m.HasNectar()
+	c.flag("HasNectar", &nectar, 0)
+	c.flag("HasStung", &stung, 0)
+	mobInteger(&c, "TicksSincePollination", &mem.NoNectar, mobDefaultZero)
+	mobInteger(&c, "CannotEnterHiveTicks", &mem.StayOut, mobDefaultZero)
+	mobInteger(&c, "CropsGrownSincePollination", &mem.CropsGrown, mobDefaultZero)
+	if c.load {
+		m.SetBeeState(stung, nectar)
+		m.SetBeeMemory(mem)
+	}
 }
 
 func (m *Mob) angerFields(c mobCodec, gameTime func() int64) {
@@ -587,19 +600,17 @@ func (m *Mob) skeletonFields(c mobCodec) {
 	if !c.load && m.StrayConverting {
 		stray = m.StrayConversionTime
 	}
-	mobTag(&c, "StrayConversionTime", func() nbt.Int { return nbt.Int(stray) }, func(v nbt.Int) {
+	mobIntTag(&c, "StrayConversionTime", stray, func(v int) {
 		if v != -1 {
 			m.SetMetadataStrayConverting(true)
-			m.StrayConversionTime = int(v)
+			m.StrayConversionTime = v
 		}
 	})
 	freeze := -1
 	if !c.load && m.lastInPowderSnow {
 		freeze = m.inPowderSnowTime
 	}
-	mobTag(&c, "FreezingTime", func() nbt.Int { return nbt.Int(freeze) }, func(v nbt.Int) {
-		m.inPowderSnowTime = int(v)
-	})
+	mobIntTag(&c, "FreezingTime", freeze, func(v int) { m.inPowderSnowTime = v })
 }
 
 func (m *Mob) axolotlScalarFields(c mobCodec) {
@@ -643,24 +654,12 @@ func (c *mobCodec) flag(key string, v *bool, policy mobFieldPolicy) {
 	}
 }
 
-func mobIntValue(c *mobCodec, key string, v *int) {
-	if n, ok := nbt.IntField(c.tag, key); c.load {
-		if ok {
-			*v = int(n)
-		}
-	} else {
-		c.set(key, nbt.Int(*v))
+func mobIntTag(c *mobCodec, key string, save int, load func(int)) {
+	if !c.load {
+		c.set(key, nbt.Int(int32(save)))
+	} else if v, ok := nbt.IntField(c.tag, key); ok {
+		load(int(v))
 	}
-}
-
-func mobTag[T nbt.Tag](c *mobCodec, key string, save func() T, load func(T)) {
-	if c.load {
-		if value, ok := nbt.Get[T](c.tag, key); ok {
-			load(value)
-		}
-		return
-	}
-	c.set(key, save())
 }
 
 func mobShortValue(c *mobCodec, key string, v *int) {
