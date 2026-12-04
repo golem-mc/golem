@@ -1,8 +1,6 @@
 package world
 
 import (
-	"math"
-
 	"github.com/golem-mc/golem/internal/server/blocklogic"
 	"github.com/golem-mc/golem/registry"
 )
@@ -322,7 +320,8 @@ func (p *Physics) analogOutputOf(state uint16, x, y, z int32, d int) (int, bool)
 			halves = [][3]int32{first, second}
 		}
 	}
-	total, slots := 0.0, 0
+	var total float32
+	slots := 0
 	for _, h := range halves {
 		be := p.w.BlockEntity(h[0], h[1], h[2])
 		if be == nil {
@@ -331,22 +330,18 @@ func (p *Physics) analogOutputOf(state uint16, x, y, z int32, d int) (int, bool)
 		be.Use(func(b *BlockEntity) {
 			p.w.UnpackLoot(b)
 			slots += len(b.Slots)
-			for _, stack := range b.Slots {
-				if stack.Empty() {
-					continue
+			for i := range b.Slots {
+				stack := &b.Slots[i]
+				if !stack.Empty() {
+					total += float32(stack.Count) / float32(registry.StackMaxStackSizePtr(stack))
 				}
-				size := registry.StackMaxStackSize(stack)
-				if size <= 0 || size > 64 {
-					size = 64
-				}
-				total += float64(stack.Count) / float64(size)
 			}
 		})
 	}
 	if slots == 0 || total <= 0 {
 		return 0, true
 	}
-	return int(math.Floor(total/float64(slots)*14.0)) + 1, true
+	return int(total/float32(slots)*14) + 1, true
 }
 
 // comparatorSide is the larger side input, each read like
