@@ -528,7 +528,11 @@ func (ctx *lightCtx) writable(c *Chunk, layer, si int) *[lightArrayLen]byte {
 // after a write to c.
 func (ctx *lightCtx) readLayer(c *Chunk, layer int) *[lightSections]*[lightArrayLen]byte {
 	if ctx.cow != nil {
+		if ctx.lastC == c {
+			return &ctx.lastO.layers[layer]
+		}
 		if o := ctx.cow[c]; o != nil {
+			ctx.lastC, ctx.lastO = c, o
 			return &o.layers[layer]
 		}
 	}

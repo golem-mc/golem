@@ -303,8 +303,9 @@ func BenchmarkFlatJoinBorderLight(b *testing.B) {
 	w.SetBlock(0, 70, 8, registry.BlockStates["minecraft:glowstone"])
 	w.Relight(0, 8)
 	pos := ChunkPos{X: -1, Z: 0}
+	// newLightJoin writes only to overlays, so the prepared chunk is reused.
+	c, _, _ := w.readyChunk(pos)
 	join := func() *lightJoin {
-		c, _, _ := w.readyChunk(pos)
 		w.mu.RLock()
 		defer w.mu.RUnlock()
 		return w.newLightJoin(pos, c)
