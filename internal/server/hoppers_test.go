@@ -93,13 +93,13 @@ func TestHopperColumnSeesItemRegisteredDuringPass(t *testing.T) {
 	s.spawnItem(w, stack, 15.95, y+1, 0.5, 0, 0, 0, 0)
 	s.indexItemColumns(w)
 	left, right, other := &world.BlockEntity{X: 15, Y: y}, &world.BlockEntity{X: 16, Y: y}, &world.BlockEntity{X: 31, Y: y}
-	if !over(left) {
+	if !over(right) {
 		t.Fatal("first query missed the drop straddling the chunk edge")
 	}
 	if got := s.itemCols.scanned[world.ChunkPos{}]; got != chunkQueried {
 		t.Fatalf("chunk state after one query = %d, want queried", got)
 	}
-	if !over(left) {
+	if !over(right) {
 		t.Fatal("second query missed the drop straddling the chunk edge")
 	}
 	if got := s.itemCols.scanned[world.ChunkPos{}]; got != chunkIndexed {
