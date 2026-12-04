@@ -26,22 +26,13 @@ func (lookup *TagLookup) textContentDiagnostic(fields nbt.Compound) (string, boo
 	return lookup.textTypedContentDiagnostic(string(raw.(nbt.String)), fields, false)
 }
 
-// textRequiredMalformed reads a content type's required key. A fuzzy probe
-// discards the message, so a missing key skips the stringifying one.
-func textRequiredMalformed(fields nbt.Compound, name string, fuzzy bool, check func(nbt.Tag) string) string {
-	if _, present := fields[name]; !present && fuzzy {
-		return "No key " + name
-	}
-	return textFieldMalformed(fields, name, check)
-}
-
 func (lookup *TagLookup) textTypedContentDiagnostic(name string, fields nbt.Compound, fuzzy bool) (string, bool) {
 	switch name {
 	case "text", "keybind":
-		msg := textRequiredMalformed(fields, name, fuzzy, textStringMalformed)
+		msg := textFieldFuzzy(fields, name, fuzzy, textStringMalformed)
 		return msg, msg == ""
 	case "translatable":
-		required := textRequiredMalformed(fields, "translate", fuzzy, textStringMalformed)
+		required := textFieldFuzzy(fields, "translate", fuzzy, textStringMalformed)
 		if fuzzy && required != "" {
 			return required, false
 		}
@@ -64,7 +55,7 @@ func (lookup *TagLookup) textTypedContentDiagnostic(name string, fields nbt.Comp
 		}
 		return JoinFieldErrors(args, required), required == ""
 	case "selector":
-		required := textRequiredMalformed(fields, "selector", fuzzy, textSelectorMalformed)
+		required := textFieldFuzzy(fields, "selector", fuzzy, textSelectorMalformed)
 		if fuzzy && required != "" {
 			return required, false
 		}
@@ -74,22 +65,20 @@ func (lookup *TagLookup) textTypedContentDiagnostic(name string, fields nbt.Comp
 		}
 		return JoinFieldErrors(sep, required), required == ""
 	case "score":
-		tag, present := fields["score"]
-		if !present {
-			return textRequiredMalformed(fields, "score", fuzzy, textStringMalformed), false
-		}
-		score, ok := nbt.CompoundView(tag)
-		if !ok {
-			return "Not a map: " + nbt.Stringify(tag), false
-		}
-		holder := textFieldMalformed(score, "name", textStringMalformed)
-		if holder == "Not a string" {
-			holder = profileEitherMalformed(holder, holder)
-		}
-		msg := JoinFieldErrors(textFieldMalformed(score, "objective", textStringMalformed), holder)
+		msg := textFieldFuzzy(fields, "score", fuzzy, func(tag nbt.Tag) string {
+			score, ok := nbt.CompoundView(tag)
+			if !ok {
+				return "Not a map: " + nbt.Stringify(tag)
+			}
+			holder := textFieldMalformed(score, "name", textStringMalformed)
+			if holder == "Not a string" {
+				holder = profileEitherMalformed(holder, holder)
+			}
+			return JoinFieldErrors(textFieldMalformed(score, "objective", textStringMalformed), holder)
+		})
 		return msg, msg == ""
 	case "nbt":
-		path := textRequiredMalformed(fields, "nbt", fuzzy, func(tag nbt.Tag) string {
+		path := textFieldFuzzy(fields, "nbt", fuzzy, func(tag nbt.Tag) string {
 			if msg := textStringMalformed(tag); msg != "" {
 				return msg
 			}
@@ -99,7 +88,7 @@ func (lookup *TagLookup) textTypedContentDiagnostic(name string, fields nbt.Comp
 			}
 			return ""
 		})
-		if _, present := fields["nbt"]; fuzzy && !present {
+		if fuzzy && path != "" {
 			return path, false
 		}
 		source := textDataSourceMalformed(fields)

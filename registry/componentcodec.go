@@ -503,8 +503,17 @@ func textNumberMalformed(tag nbt.Tag) string {
 
 // textFieldMalformed distinguishes missing required fields from bad values.
 func textFieldMalformed(fields nbt.Compound, name string, check func(nbt.Tag) string) string {
+	return textFieldFuzzy(fields, name, false, check)
+}
+
+// textFieldFuzzy is textFieldMalformed for a content probe: when fuzzy the
+// caller discards the message, so a missing key returns a constant.
+func textFieldFuzzy(fields nbt.Compound, name string, fuzzy bool, check func(nbt.Tag) string) string {
 	value, present := fields[name]
 	if !present {
+		if fuzzy {
+			return "missing key"
+		}
 		return "No key " + name + " in MapLike[" + nbt.Stringify(fields) + "]"
 	}
 	return check(value)
