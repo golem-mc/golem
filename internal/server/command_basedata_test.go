@@ -18,9 +18,9 @@ func TestBaseDataTagMatchesDataTag(t *testing.T) {
 		if name == "minecraft:player" {
 			continue
 		}
-		s.RunLine(fmt.Sprintf("summon %s %d.5 -60 3.25", name, i%8))
+		s.RunLine(fmt.Sprintf("summon %s %d.5 -60 3.25 {Rotation:[37.5f,-12.25f]}", name, i%8))
 	}
-	s.RunLine(`summon minecraft:item 1.5 -60 1.5 {Item:{id:"minecraft:stone",count:1}}`)
+	s.RunLine(`summon minecraft:item 1.5 -60 1.5 {Rotation:[37.5f,-12.25f],Item:{id:"minecraft:stone",count:1}}`)
 	shortcut := map[string]bool{}
 	for _, e := range (worldScope{srv: s}).Entities(command.EntityQuery{}) {
 		full, ok := e.(command.DataTarget).DataTag()
@@ -28,7 +28,7 @@ func TestBaseDataTagMatchesDataTag(t *testing.T) {
 		if !ok || !isBase {
 			continue
 		}
-		for _, key := range []string{"Pos", "UUID"} {
+		for _, key := range []string{"Pos", "Rotation", "UUID"} {
 			got, ok := base.BaseDataTag(key)
 			if !ok {
 				continue
@@ -39,7 +39,7 @@ func TestBaseDataTagMatchesDataTag(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"minecraft:marker Pos", "minecraft:zombie Pos", "minecraft:armor_stand Pos", "minecraft:item Pos", "minecraft:zombie UUID"} {
+	for _, want := range []string{"minecraft:marker Pos", "minecraft:zombie Pos", "minecraft:armor_stand Pos", "minecraft:item Pos", "minecraft:item Rotation", "minecraft:armor_stand Rotation", "minecraft:zombie Rotation", "minecraft:mannequin Rotation", "minecraft:end_crystal Rotation", "minecraft:zombie UUID"} {
 		if !shortcut[want] {
 			t.Errorf("no shortcut checked for %s", want)
 		}
