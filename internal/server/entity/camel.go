@@ -272,7 +272,7 @@ func (m *Mob) camelSeat(index int, animal bool) (x, y, z float64) {
 		scale *= 0.6 // vanilla: Camel.getAgeScale
 	}
 	offset := 0.5
-	if len(m.PassengerIDs()) > 1 {
+	if m.riderCount() > 1 {
 		if index > 0 {
 			offset = -0.7
 		}
@@ -286,7 +286,7 @@ func (m *Mob) camelSeat(index int, animal bool) (x, y, z float64) {
 // camelCanBeRidden is Camel.mobInteract's room test: a grown camel with a
 // free seat among two.
 func (m *Mob) camelCanBeRidden() bool {
-	return m.Alive() && !m.IsBaby() && len(m.Passengers) == 0 && len(m.PassengerIDs()) < 2
+	return m.Alive() && !m.IsBaby() && len(m.Passengers) == 0 && m.riderCount() < 2
 }
 
 // camelStepVoice is the sound of Camel.playStepSound and CamelHusk.playStepSound.

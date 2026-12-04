@@ -61,14 +61,21 @@ func BenchmarkCamelPassengerSeats(b *testing.B) {
 	for _, tc := range []struct {
 		name  string
 		scale float64
+		mobs  bool
 	}{
-		{"standing", 1},
-		{"scaled sitting down", 2},
+		{"standing", 1, false},
+		{"scaled sitting down", 2, false},
+		{"standing mobs", 1, true},
+		{"scaled sitting down mobs", 2, true},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			m := NewMob(TypeCamel, 1, 0.5, 64, 0.5, 1)
-			m.Board(uuid.New())
-			m.Horse.RiderID, m.Horse.ExtraRiderIDs = 2, []int32{3}
+			if tc.mobs {
+				m.Passengers = []*Mob{NewMob(TypeZombie, 2, 0.5, 64, 0.5, 2), NewMob(TypeCow, 3, 0.5, 64, 0.5, 3)}
+			} else {
+				m.Board(uuid.New())
+				m.Horse.RiderID, m.Horse.ExtraRiderIDs = 2, []int32{3}
+			}
 			m.SetMetadataGameTime(1000)
 			if tc.scale != 1 {
 				m.SetAttributes(m.BuildAttributes(nbt.List{}))
@@ -77,6 +84,12 @@ func BenchmarkCamelPassengerSeats(b *testing.B) {
 			}
 			b.ReportAllocs()
 			for b.Loop() {
+				if tc.mobs {
+					for _, p := range m.Passengers {
+						riderSeat(m, p)
+					}
+					continue
+				}
 				PlayerSeat(m, 0)
 				PlayerSeat(m, 1)
 			}
