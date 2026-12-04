@@ -170,27 +170,39 @@ func BenchmarkTickMannequinsHoney(b *testing.B) {
 	if !ok {
 		b.Fatal("no honey block")
 	}
+	const y = float64(world.GroundLevel) + 20
 	var ents []*mannequinEntity
 	for i := range trackerBenchBodies {
 		x, z := trackerBenchSpot(i)
-		for y := range 40 {
-			w.SetBlock(int32(x)+1, int32(world.GroundLevel)+int32(y), int32(math.Floor(z)), honey)
+		wallX := int32(math.Floor(x)) + 1
+		for dy := range 40 {
+			w.SetBlock(wallX, int32(world.GroundLevel)+int32(dy), int32(math.Floor(z)), honey)
 		}
 		ent := &mannequinEntity{
-			mannequin: entity.NewMannequin(s.nextEntity(), x, float64(world.GroundLevel)+20, z),
+			mannequin: entity.NewMannequin(s.nextEntity(), x+0.1, y, z),
 			w:         w,
 		}
 		ents = append(ents, ent)
 		s.registerMannequin(ent)
 	}
-	b.ReportAllocs()
-	b.ResetTimer()
-	for range b.N {
-		for _, ent := range ents {
+	tick := func() {
+		for i, ent := range ents {
+			x, z := trackerBenchSpot(i)
 			m := ent.mannequin
-			m.SetPos(m.X, float64(world.GroundLevel)+20, m.Z)
+			m.SetPos(x+0.1, y, z)
 			m.VX, m.VY = 0.2, -0.3
 		}
 		s.tickMannequins()
+	}
+	tick()
+	for _, ent := range ents {
+		if m := ent.mannequin; math.Abs(m.VY+0.1274) > 1e-6 {
+			b.Fatalf("mannequin at (%v, %v, %v) has vertical speed %v, want honey slide speed -0.1274", m.X, m.Y, m.Z, m.VY)
+		}
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		tick()
 	}
 }

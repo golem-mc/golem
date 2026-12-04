@@ -449,7 +449,10 @@ func (s *Server) summonFallingBlock(w *world.World, x, y, z float64, tag nbt.Com
 // the world but a chunk's own wake walks: a chunk's saved bodies take the
 // wake and arrive here, and the falls the physics engine hands over take
 // it through spawnFallingBlock.
-func (s *Server) registerFalling(it *fallingEntity) { fallingTracker.register(s, it) }
+func (s *Server) registerFalling(it *fallingEntity) {
+	it.sentVX, it.sentVY, it.sentVZ = it.fb.VX, it.fb.VY, it.fb.VZ
+	fallingTracker.register(s, it)
+}
 
 // fallingPairing is what shows a falling block: the spawn, then the cell
 // the fall began in where fall() set one.

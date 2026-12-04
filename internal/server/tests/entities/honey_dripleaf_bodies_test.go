@@ -1,6 +1,7 @@
 package entities
 
 import (
+	"math"
 	"strconv"
 	"strings"
 	"testing"
@@ -58,12 +59,8 @@ type honeyLane struct {
 	silent  bool
 	id      int32
 	motions int
-	// slideMotion: the last Set Entity Motion was a post-contact one (sideways
-	// speed gone, vertical speed the slide's); ordered: a position correction
-	// followed it directly (any movement packet).
-	slideMotion, ordered bool
-	events               int
-	sounds               int
+	events  int
+	sounds  int
 }
 
 // vanilla: HoneyBlock.entityInside, isSlidingDown, doSlideMovement,
@@ -88,7 +85,8 @@ func TestHoneyWallsSlideOrbsFallingBlocksAndMannequins(t *testing.T) {
 	}
 	slide := soundID(t, "minecraft:block.honey_block.slide")
 	byID := map[int32]*honeyLane{}
-	read := func(n int) {
+	var slideMotion, slideMove bool
+	read := func(n int, fallingGate bool) {
 		t.Helper()
 		c.ReadTicks(srv, n, func(id int32, data []byte) bool {
 			r := protocol.NewReader(data)
@@ -113,12 +111,20 @@ func TestHoneyWallsSlideOrbsFallingBlocksAndMannequins(t *testing.T) {
 			case protocol.IDPlaySetEntityMotion:
 				if l := byID[r.ReadVarInt()]; l != nil {
 					l.motions++
-					vx, vy, _ := r.ReadLpVec3()
-					l.slideMotion = vx == 0 && vy < 0 && vy > -0.2
+					if fallingGate && l.summon == "falling_block" {
+						vx, vy, vz := r.ReadLpVec3()
+						if vx != 0 || math.Abs(vy+0.125) > 0.001 || vz != 0 {
+							t.Errorf("falling block slide motion = (%v, %v, %v), want (0, about -0.125, 0)", vx, vy, vz)
+						}
+						slideMotion = true
+					}
 				}
 			case protocol.IDPlayTeleportEntity, protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot:
-				if l := byID[r.ReadVarInt()]; l != nil && l.slideMotion {
-					l.ordered = true
+				if l := byID[r.ReadVarInt()]; fallingGate && l != nil && l.summon == "falling_block" {
+					if !slideMotion {
+						t.Error("falling block position correction came before the slide motion")
+					}
+					slideMove = true
 				}
 			case protocol.IDPlayEntityEvent:
 				if l := byID[r.ReadI32()]; l != nil && r.ReadU8() == protocol.EntityEventHoneySlideParticles {
@@ -136,7 +142,7 @@ func TestHoneyWallsSlideOrbsFallingBlocksAndMannequins(t *testing.T) {
 			return false
 		})
 	}
-	read(10)
+	read(10, false)
 	for _, l := range lanes {
 		if l.id == 0 {
 			t.Fatalf("%s: no spawn packet for the watcher", l.name)
@@ -145,17 +151,19 @@ func TestHoneyWallsSlideOrbsFallingBlocksAndMannequins(t *testing.T) {
 		if y, want := rconData(t, srv, sel, "Pos[1]"), -30.0-l.drop; y-want > 0.05 || want-y > 0.05 {
 			t.Errorf("%s: y after 10 ticks = %v, want %v", l.name, y, want)
 		}
-		if l.motions == 0 {
+		if l.summon != "falling_block" && l.motions == 0 {
 			t.Errorf("%s: the watcher was sent no Set Entity Motion while it slid", l.name)
 		}
 	}
 	// The falling block's next update is its 21st tracking pass.
 	// vanilla: EntityTypes.FALLING_BLOCK updateInterval 20
-	read(12)
+	read(10, false)
+	read(1, true)
+	if !slideMotion || !slideMove {
+		t.Errorf("falling block tracking pass 21: motion sent = %v, position correction sent = %v, want both", slideMotion, slideMove)
+	}
+	read(1, false)
 	for _, l := range lanes {
-		if l.summon == "falling_block" && !l.ordered {
-			t.Errorf("%s: no post-contact Set Entity Motion directly before a position correction on the watching connection", l.name)
-		}
 		switch {
 		case !l.effects && (l.events != 0 || l.sounds != 0):
 			t.Errorf("%s: %d particle events and %d sounds, want none for a body vanilla gives no slide effects", l.name, l.events, l.sounds)
@@ -166,6 +174,50 @@ func TestHoneyWallsSlideOrbsFallingBlocksAndMannequins(t *testing.T) {
 		case l.silent && l.sounds != 0:
 			t.Errorf("%s: %d slide sounds from a Silent mannequin", l.name, l.sounds)
 		}
+	}
+}
+
+// vanilla: FallingBlockEntity.getRequiresPrecisePosition, ServerEntity.sendChanges
+func TestFallingBlockWallCollisionSendsAbsoluteSyncAfterMotion(t *testing.T) {
+	t.Parallel()
+	srv, c := joinMannequinOp(t, "WallWatcher")
+	srv.RunRconLine("fill 0 -33 0 6 -27 8 air")
+	srv.RunRconLine("gamemode spectator WallWatcher")
+	srv.RunRconLine("tp WallWatcher 0.5 -30 0.5")
+	srv.RunRconLine("setblock 3 -30 5 stone")
+	srv.RunRconLine(`summon falling_block 2.0 -30 5.5 {NoGravity:1b,Motion:[0.031d,0.0d,0.0d],BlockState:{Name:"minecraft:sand"},Time:1}`)
+	spawn := c.AwaitFallingSpawn()
+
+	c.ExpectNoneWithinTicks(srv, 20, func(packet int32, data []byte) bool {
+		return packet == protocol.IDPlaySetEntityMotion && protocol.NewReader(data).ReadVarInt() == spawn.EntityID
+	})
+	// Physics tick 20 hits the wall, so the next tracking pass sends the stop and an absolute sync.
+	var stopped, synced bool
+	c.ReadTicks(srv, 1, func(packet int32, data []byte) bool {
+		r := protocol.NewReader(data)
+		switch packet {
+		case protocol.IDPlaySetEntityMotion:
+			if r.ReadVarInt() == spawn.EntityID {
+				if vx, vy, vz := r.ReadLpVec3(); vx != 0 || vy != 0 || vz != 0 {
+					t.Errorf("motion at the wall = (%v, %v, %v), want zero", vx, vy, vz)
+				}
+				stopped = true
+			}
+		case protocol.IDPlayTeleportEntity:
+			if sync := servertest.ParseEntityPositionSync(data); sync.ID == spawn.EntityID {
+				if !stopped {
+					t.Error("absolute sync came before the stop motion")
+				}
+				if math.Abs(sync.X-2.51) > 0.001 || sync.Y != spawn.Y || sync.Z != spawn.Z || sync.OnGround {
+					t.Errorf("absolute sync at wall = %+v, want airborne at (2.51, %v, %v)", sync, spawn.Y, spawn.Z)
+				}
+				synced = true
+			}
+		}
+		return false
+	})
+	if !stopped || !synced {
+		t.Errorf("tracking pass 21: stop motion sent = %v, absolute sync sent = %v, want both", stopped, synced)
 	}
 }
 
