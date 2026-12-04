@@ -126,7 +126,9 @@ func TestAnvilClampsInputDamage(t *testing.T) {
 	// after the take, levels of the ten left.
 	run := func(t *testing.T, first, second, want protocol.ItemStack, levels int32) {
 		t.Parallel()
-		srv, w := servertest.OpenWindowed(t, servertest.SurvivalTestConfig())
+		cfg := servertest.SurvivalTestConfig()
+		cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+		srv, w := servertest.OpenWindowed(t, cfg)
 		w.OpenAnvil(srv)
 		srv.SetExperienceLevels("Testificate", 10)
 		for slot, stack := range []protocol.ItemStack{first, second} {

@@ -189,7 +189,7 @@ func AnvilCombine(base, extra protocol.ItemStack, name string, creative bool) An
 		if maxDamage > 0 && registry.StackRepairs(base, extra.ItemID) {
 			// vanilla: ItemStack.getDamageValue clamps the raw component
 			// to the maximum before every read.
-			damage := clampDamage(base.Damage, maxDamage)
+			damage := registry.ClampDamage(base.Damage, maxDamage)
 			k := min(damage, maxDamage/4)
 			if k <= 0 {
 				return AnvilAnswer{}
@@ -212,9 +212,9 @@ func AnvilCombine(base, extra protocol.ItemStack, name string, creative bool) An
 			}
 			if maxDamage > 0 && !usingBook {
 				// vanilla: AnvilMenu.createResult
-				baseDamage := clampDamage(base.Damage, maxDamage)
+				baseDamage := registry.ClampDamage(base.Damage, maxDamage)
 				extraMax := registry.StackMaxDamage(extra)
-				extraRemaining := extraMax - clampDamage(extra.Damage, extraMax)
+				extraRemaining := extraMax - registry.ClampDamage(extra.Damage, extraMax)
 				restored := maxDamage - baseDamage + extraRemaining + maxDamage*12/100
 				damage := max(maxDamage-restored, 0)
 				if damage < baseDamage {
@@ -420,8 +420,3 @@ const anvilDamageChance = 0.12
 // [0, 1).
 // vanilla: AnvilMenu.onTake
 func AnvilWears(roll float64) bool { return roll < anvilDamageChance }
-
-// clampDamage is ItemStack.getDamageValue: the raw damage within 0..maxDamage.
-func clampDamage(damage, maxDamage int32) int32 {
-	return min(max(damage, 0), maxDamage)
-}
