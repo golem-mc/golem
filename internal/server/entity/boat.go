@@ -525,7 +525,3 @@ func (b *Boat) TakeBounce() bool {
 	b.bounced = false
 	return n
 }
-
-func (b *Boat) FallDistance() float64 { return b.fallDistance }
-
-func (b *Boat) SetFallDistance(d float64) { b.fallDistance = d }

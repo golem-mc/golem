@@ -538,8 +538,6 @@ func (g *goatRamGoal) Stop(t *tickView) {
 
 func (m *Mob) SetGoatRamCooldown(ticks int) { m.Goat.ram.cooldown = ticks }
 
-func (m *Mob) RamCooldown() int { return m.Goat.ram.cooldown }
-
 func (m *Mob) SetLoadedYaw(yaw float32) {
 	m.Yaw, m.HeadYaw = yaw, yaw
 	if m.Type == TypeGoat {

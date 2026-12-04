@@ -236,10 +236,6 @@ func (it *Item) Push(vx, vy, vz float64) {
 
 func (it *Item) CapFall() { CapFallAccumulation(it.VY, &it.fallDistance) }
 
-func (it *Item) SetFallDistance(d float64) { it.fallDistance = d }
-
-func (it *Item) FallDistance() float64 { return it.fallDistance }
-
 func (it *Item) RideTick(w World, near func(*Item) []*Item) []ItemEvent {
 	it.VX, it.VY, it.VZ = 0, 0, 0
 	it.LandedFall = 0

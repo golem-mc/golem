@@ -723,10 +723,6 @@ func (m *Minecart) TakeBounce() bool {
 	return n
 }
 
-func (b *Minecart) FallDistance() float64 { return b.fallDistance }
-
-func (b *Minecart) SetFallDistance(d float64) { b.fallDistance = d }
-
 func (m *Minecart) TakeBounceEffect() bool {
 	n := m.bounceFx
 	m.bounceFx = false

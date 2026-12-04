@@ -4392,10 +4392,6 @@ func (m *Mob) TakeDamagedEvent() bool {
 	return d
 }
 
-func (m *Mob) SetMemoryMapOrder(order *MemoryMapOrder) {
-	m.memoryMapOrder = order
-}
-
 type TargetWhy struct {
 	ID  int32
 	Why TargetReasonKind
