@@ -12,12 +12,8 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// mannequinLabelKey is the label a mannequin shows unless told otherwise.
-// vanilla: Mannequin.DEFAULT_DESCRIPTION
 const mannequinLabelKey = "entity.minecraft.mannequin.label"
 
-// mannequinField is one synched field of a mannequin: its index and
-// serializer, how it is written, and whether it holds the client's default.
 type mannequinField struct {
 	index   uint8
 	typ     int32
@@ -26,9 +22,6 @@ type mannequinField struct {
 	tick    func(*mannequinEntity) uint64
 }
 
-// mannequinFields declares every field once; the spawn payload sends the
-// ones off their default and a /data write sends all of them.
-// vanilla: LivingEntity, Avatar and Mannequin.defineSynchedData
 var mannequinFields = []mannequinField{
 	{protocol.MetadataIndexSilent, protocol.MetadataBoolean,
 		func(b *protocol.Buffer, m *mannequinEntity) { b.PutBool(m.look.silent) },
@@ -98,8 +91,6 @@ var mannequinFields = []mannequinField{
 		func(m *mannequinEntity) bool { return !m.mannequin.HideLabel && m.mannequin.Label == nil }, nil},
 }
 
-// emptyProfileWire is the profile of a mannequin with none.
-// vanilla: Mannequin.DEFAULT_PROFILE
 var emptyProfileWire, _ = protocol.ProfileFromTag(nbt.Compound{})
 
 func mannequinProfileWire(m *entity.Mannequin) []byte {
@@ -109,7 +100,6 @@ func mannequinProfileWire(m *entity.Mannequin) []byte {
 	return m.Profile
 }
 
-// putMannequinLabel writes the optional label: absent when hidden.
 func putMannequinLabel(b *protocol.Buffer, m *entity.Mannequin) {
 	if m.HideLabel {
 		b.PutBool(false)
@@ -128,9 +118,6 @@ func putMannequinLabel(b *protocol.Buffer, m *entity.Mannequin) {
 	b.PutRaw(data)
 }
 
-// mannequinMetadataPayload builds the Set Entity Metadata packet: every
-// field with all, the ones off their default without; nil when none is.
-// vanilla: SynchedEntityData.getNonDefaultValues, packDirty
 func mannequinMetadataPayload(ent *mannequinEntity, all bool) []byte {
 	return mannequinFieldsPayload(ent, all, func(i int, f mannequinField) bool {
 		if all {
@@ -143,16 +130,12 @@ func mannequinMetadataPayload(ent *mannequinEntity, all bool) []byte {
 	})
 }
 
-// mannequinSynched is one ticking field as last seen and as last sent.
 type mannequinSynched struct {
 	known bool
 	key   uint64
-	// dirty is a change seen between passes, kept when the key moves back.
-	// vanilla: SynchedEntityData.DataItem.dirty
+
 	dirty bool
-	// initial and wire are the value the clients were last sent, which a
-	// watcher paired before the next pass is told; wire is reused.
-	// vanilla: ServerEntity.trackedDataValues
+
 	initial bool
 	wire    []byte
 }
@@ -164,9 +147,6 @@ func (m *mannequinEntity) synched() []mannequinSynched {
 	return m.sync
 }
 
-// observe reads ticking field i's key, marking it dirty when it moved; the
-// first read also records the value as sent. It reports that first read.
-// vanilla: SynchedEntityData.set
 func (m *mannequinEntity) observe(i int) bool {
 	f, st := mannequinFields[i], &m.synched()[i]
 	key := f.tick(m)
@@ -181,9 +161,6 @@ func (m *mannequinEntity) observe(i int) bool {
 	return true
 }
 
-// mannequinFieldsPayload builds the packet of the fields send picks; nil
-// when it picks none. advance records each ticking field as sent, so a
-// read-only snapshot (pairing) leaves pending changes for the tracking pass.
 func mannequinFieldsPayload(m *mannequinEntity, advance bool, send func(int, mannequinField) bool) []byte {
 	var b protocol.Buffer
 	for i, f := range mannequinFields {
@@ -229,18 +206,12 @@ func mannequinFlags(ent *mannequinEntity) byte {
 	return flags
 }
 
-// mannequinTickMetadata sends the ticking fields that changed since the
-// last pass, from the same table as spawn and /data. The mannequin lock is held.
-// vanilla: ServerEntity.sendDirtyEntityData
 func mannequinTickMetadata(ent *mannequinEntity) []byte {
 	return mannequinFieldsPayload(ent, true, func(i int, f mannequinField) bool {
 		return f.tick != nil && !ent.observe(i) && ent.sync[i].dirty
 	})
 }
 
-// refreshMannequinSynched reads every ticking field before a pairing, so a
-// change it sees stays dirty for the next pass even if it is undone first.
-// vanilla: ServerEntity.sendPairingData (Entity.updateDataBeforeSync)
 func refreshMannequinSynched(ent *mannequinEntity) {
 	for i, f := range mannequinFields {
 		if f.tick != nil {
@@ -249,12 +220,6 @@ func refreshMannequinSynched(ent *mannequinEntity) {
 	}
 }
 
-// mannequinShown is the effect particles and ambient flag the mannequin
-// shows, refreshed when its effects changed; the keys count the changes the
-// ticking fields compare. A refresh that shows particles counts as a change
-// even when they are equal, as vanilla builds a color option anew and
-// compares it by identity.
-// vanilla: LivingEntity.updateSynchronizedMobEffectParticles, ColorParticleOption
 type mannequinShown struct {
 	known        bool
 	revision     uint64
@@ -264,10 +229,6 @@ type mannequinShown struct {
 	ambientKey   uint64
 }
 
-// shownEffects refreshes the shown state when the effects changed. Only a
-// mannequin with effects sets the ambient flag; the last one leaving clears
-// the particles alone.
-// vanilla: LivingEntity.tickEffects
 func (m *mannequinEntity) shownEffects() *mannequinShown {
 	sh := &m.shown
 	rev := m.mannequin.EffectRevision()

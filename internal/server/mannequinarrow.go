@@ -13,8 +13,6 @@ type arrowMannequinHit struct {
 	creative bool
 }
 
-// arrowMannequinOutcome lands the shaft before adding its tip's effects.
-// vanilla: AbstractArrow.onHitEntity, Arrow.doPostHurtEffects
 func (s *Server) arrowMannequinOutcome(hit arrowMannequinHit) arrowOutcome {
 	it, ev := hit.arrow, hit.event
 	s.mannequinsMu.Lock()

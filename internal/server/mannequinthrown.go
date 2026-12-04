@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// thrownMannequinHit is a flight's blow at a mannequin, applied after the
-// tick's locks.
 type thrownMannequinHit struct {
 	it         *thrownEntity
 	ent        *mannequinEntity
@@ -18,9 +16,6 @@ type thrownMannequinHit struct {
 	heal       skullHeal
 }
 
-// thrownMannequinHitOf is the blow a body deals a mannequin: the damage and
-// type the body gives a mob.
-// vanilla: onHitEntity of each projectile
 func thrownMannequinHitOf(tw *thrownWorld, it *thrownEntity, ent *mannequinEntity, ev entity.ThrownEvent, ownerMob bool) thrownMannequinHit {
 	t := it.throwable
 	owner := tw.bodies.clients[t.OwnerID]
@@ -39,9 +34,6 @@ func thrownMannequinHitOf(tw *thrownWorld, it *thrownEntity, ent *mannequinEntit
 	return hit
 }
 
-// thrownHitMannequin lands a flight's hurt on a mannequin: the fire or effect
-// the body carries only if the hurt landed, then the shove against the flight.
-// vanilla: SmallFireball.onHitEntity, WitherSkull.onHitEntity, ShulkerBullet.onHitEntity
 func (s *Server) thrownHitMannequin(hit thrownMannequinHit) {
 	it, t := hit.it, hit.it.throwable
 	s.mannequinsMu.Lock()

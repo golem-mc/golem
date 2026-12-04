@@ -14,16 +14,10 @@ import (
 	"github.com/google/uuid"
 )
 
-// shoulderRespawnLift is where a dropped shoulder entity reappears above the
-// player's feet. vanilla: ServerPlayer.respawnEntityOnShoulder (0.7f)
 const shoulderRespawnLift = float64(float32(0.7))
 
-// shoulderSettle is the ticks a landed entity stays before a trigger drops it.
-// vanilla: ServerPlayer.removeEntitiesOnShoulder
 const shoulderSettle = 20
 
-// mobShoulder is a parrot saved onto a player's shoulder: its compound, taken
-// under the mob lock, and the client it perches on.
 type mobShoulder struct {
 	w   *world.World
 	c   *client
@@ -34,7 +28,6 @@ func hasShoulder(tag nbt.CompoundTag) bool {
 	return tag != nil && len(tag.Entries()) > 0
 }
 
-// shoulderSlots is how many of the player's shoulders are free.
 func shoulderSlots(sh player.Shoulders) int {
 	n := 0
 	if !hasShoulder(sh.Left) {
@@ -46,8 +39,6 @@ func shoulderSlots(sh player.Shoulders) int {
 	return n
 }
 
-// landedOnShoulder queues a parrot's landing, unless an earlier one this tick
-// took the last free side; the parrot leaves the world like a despawn.
 func (t *mobDimTick) landedOnShoulder(fx *mobEffects, in *mobTickInputs, ev entity.MobEvent) {
 	c := in.clientByEntityID[ev.Player.EntityID]
 	ent, ok := t.h.book[ev.Mob]
@@ -63,7 +54,6 @@ func (t *mobDimTick) landedOnShoulder(fx *mobEffects, in *mobTickInputs, ev enti
 	if taken >= ev.Player.ShoulderSlots {
 		return
 	}
-	// vanilla: ShoulderRidingEntity.setEntityOnShoulder appends id after saveWithoutId.
 	tag := mobDataTag(ent)
 	tag.Set("id", nbt.String(ent.mob.Type.Name()))
 	fx.shoulders = append(fx.shoulders, mobShoulder{w: t.w, c: c, tag: tag})
@@ -74,9 +64,6 @@ func (t *mobDimTick) landedOnShoulder(fx *mobEffects, in *mobTickInputs, ev enti
 	fx.remove(t.w, ev.Mob.ID)
 }
 
-// perch puts a landed parrot on a free shoulder; with none left it drops
-// back into the world.
-// vanilla: ServerPlayer.setEntityOnShoulder
 func (s *Server) perch(l mobShoulder) {
 	c := l.c
 	sh := c.player.Shoulders()
@@ -99,8 +86,6 @@ func (c *client) shoulderTime() int64 {
 	return age
 }
 
-// shoulderAmbient rolls each shoulder's voice before the drop check.
-// vanilla: ServerPlayer.playShoulderEntityAmbientSound
 func (c *client) shoulderAmbient(sh player.Shoulders) {
 	for _, shoulder := range [2]nbt.CompoundTag{sh.Left, sh.Right} {
 		if !hasShoulder(shoulder) {
@@ -122,7 +107,6 @@ func (c *client) shoulderAmbient(sh player.Shoulders) {
 			volume = 1
 		}
 		if sound != registry.SoundNone {
-			// vanilla: Parrot.getPitch
 			pitchDice := rng
 			if imitated {
 				pitchDice = c.srv.envRng
@@ -133,8 +117,6 @@ func (c *client) shoulderAmbient(sh player.Shoulders) {
 	}
 }
 
-// shoulderImitation picks a nearby imitable mob, even when that mob is silent.
-// vanilla: Parrot.imitateNearbyMobs
 func (c *client) shoulderImitation(pos player.Position) (registry.Sound, bool) {
 	rng := c.srv.envRng
 	if c.player.Vitals().Dead || rng.Intn(2) != 0 {
@@ -142,7 +124,6 @@ func (c *client) shoulderImitation(pos player.Position) (registry.Sound, bool) {
 	}
 	dims := c.dims(c.player.Appearance().Pose)
 	half := dims.Width / 2
-	// The herd scan waits until both random rolls pass.
 	near := c.srv.mobsIn(c.theWorld(), pos.X-half-20, pos.Y-20, pos.Z-half-20,
 		pos.X+half+20, pos.Y+dims.Height+20, pos.Z+half+20)
 	c.srv.mobsMu.Lock()
@@ -161,9 +142,6 @@ func (c *client) shoulderImitation(pos player.Position) (registry.Sound, bool) {
 	return entity.ParrotImitationSound(m.Type)
 }
 
-// removeEntitiesOnShoulder drops what sits on the shoulders back into the
-// world once it has sat a second.
-// vanilla: ServerPlayer.removeEntitiesOnShoulder
 func (c *client) removeEntitiesOnShoulder() {
 	sh := c.player.Shoulders()
 	if !hasShoulder(sh.Left) && !hasShoulder(sh.Right) || sh.SatAt+shoulderSettle >= c.shoulderTime() {
@@ -175,8 +153,6 @@ func (c *client) removeEntitiesOnShoulder() {
 	c.srv.broadcastWorld(c.theWorld(), protocol.IDPlayEntityMetadata, shoulderMetadata(c.player))
 }
 
-// respawnShoulder adds a saved shoulder entity back above its owner.
-// vanilla: ServerPlayer.respawnEntityOnShoulder
 func (s *Server) respawnShoulder(c *client, tag nbt.CompoundTag) {
 	if !hasShoulder(tag) {
 		return
@@ -193,8 +169,6 @@ func (s *Server) respawnShoulder(c *client, tag nbt.CompoundTag) {
 	s.addMobCore(true, ent)
 }
 
-// perchState reports whether the player is in water or powder snow, which
-// keep a parrot off the shoulders.
 func (c *client) perchState(pos player.Position) (inWater, inSnow bool) {
 	dims := c.dims(c.player.Appearance().Pose)
 	w := c.theWorld()
@@ -215,8 +189,6 @@ func (c *client) perchState(pos player.Position) (inWater, inSnow bool) {
 	return inWater, false
 }
 
-// tamedParrotOwners is the owners of the tamed parrots in the herds, nil when
-// there are none.
 func (s *Server) tamedParrotOwners() map[uuid.UUID]bool {
 	var owners map[uuid.UUID]bool
 	s.mobsMu.Lock()
@@ -234,10 +206,6 @@ func (s *Server) tamedParrotOwners() map[uuid.UUID]bool {
 	return owners
 }
 
-// shoulderSnapshot fills the facts a parrot lands by, for the owner of a
-// tamed parrot only: no other goal reads them. Water and snow are read last,
-// and only for a grounded, walking player with a free shoulder, since the goal
-// checks them after those facts.
 func (c *client) shoulderSnapshot(snap *entity.Player, pos player.Position, ownsParrot bool) {
 	if !ownsParrot {
 		return
@@ -249,8 +217,6 @@ func (c *client) shoulderSnapshot(snap *entity.Player, pos player.Position, owns
 	}
 }
 
-// shouldersFromTag reads the saved shoulder entities.
-// vanilla: ServerPlayer.readAdditionalSaveData
 func shouldersFromTag(root nbt.Compound) player.Shoulders {
 	left, _ := nbt.Get[nbt.CompoundTag](root, "ShoulderEntityLeft")
 	right, _ := nbt.Get[nbt.CompoundTag](root, "ShoulderEntityRight")

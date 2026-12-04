@@ -12,13 +12,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// shulkerMetadata is a shulker's attach face, peek and colour less its
-// default 16 (see Mob.ShulkerColor), as compared for metadata.
 type shulkerMetadata [3]uint8
 
-// putShulkerMetadata writes the fields of now that differ from was; a
-// spawn passes the defaults (down, shut, undyed).
-// vanilla: Shulker.DATA_ATTACH_FACE_ID, DATA_PEEK_ID, DATA_COLOR_ID
 func putShulkerMetadata(b *protocol.Buffer, now, was shulkerMetadata) {
 	if now[0] != was[0] {
 		b.PutMetadata(protocol.MetadataIndexShulkerFace, protocol.MetadataDirection)
@@ -34,7 +29,6 @@ func putShulkerMetadata(b *protocol.Buffer, now, was shulkerMetadata) {
 	}
 }
 
-// shulkerShot is a shulker's bullet, spawned after the mob lock.
 type shulkerShot struct {
 	w       *world.World
 	owner   int32
@@ -43,12 +37,10 @@ type shulkerShot struct {
 	target  entity.ArrowTarget
 	axis    int
 	seed    int64
-	// color is the copy's DyeColor id, 16 for none.
+
 	color uint8
 }
 
-// spawnShulkerBullet stands the bullet in the world, owned by the shulker.
-// vanilla: Shulker.ShulkerAttackGoal.tick
 func (s *Server) spawnShulkerBullet(shot shulkerShot) {
 	t := entity.NewShulkerBullet(s.nextEntity(), shot.w, shot.x, shot.y, shot.z, shot.owner, shot.target, shot.axis, shot.seed)
 	it := thrownShell(t, shot.w, shot.uuid, protocol.ItemStack{ItemID: int32(registry.ItemShulkerShell), Count: 1})
@@ -58,17 +50,11 @@ func (s *Server) spawnShulkerBullet(shot shulkerShot) {
 	}
 }
 
-// spawnShulkerCopy stands up the shulker a hit shulker's duplication made,
-// dyed as the original.
-// vanilla: Shulker.hitByShulkerBullet
 func (s *Server) spawnShulkerCopy(c shulkerShot) {
 	s.spawnMobArriving(s.dimensionOfWorld(c.w), entity.TypeShulker, c.x, c.y, c.z, 0, nil, false, "", false,
 		func(ent *mobEntity) { ent.mob.SetShulkerColor(c.color) })
 }
 
-// bulletHitMob deals a bullet's blow to a mob under the mob lock: 4 damage
-// and Levitation; a shulker hit with its shell open may teleport and
-// duplicate. vanilla: ShulkerBullet.onHitEntity
 func (s *Server) bulletHitMob(pass *fireballPass, dim *dimension, it *thrownEntity, m *entity.Mob,
 	shooter entity.HurtSource, from *entity.HitSource) entity.HurtResult {
 	t := it.throwable
@@ -85,8 +71,6 @@ func (s *Server) bulletHitMob(pass *fireballPass, dim *dimension, it *thrownEnti
 	return hurt
 }
 
-// bulletLand tells a bullet's end: on a block it bursts with a sound.
-// vanilla: ShulkerBullet.onHitBlock
 func (s *Server) bulletLand(land fireballLanding) {
 	if land.onBlock {
 		s.sendParticles(land.w, protocol.ParticleExplosion, land.x, land.y, land.z, 0.2, 0.2, 0.2, 0, 2)
@@ -95,7 +79,6 @@ func (s *Server) bulletLand(land fireballLanding) {
 	s.gameEvent(land.w, rules.GameEventEntityDamage, land.x, land.y, land.z, rules.GameEventContext{})
 }
 
-// bulletPlayerHit is a bullet striking a player.
 type bulletPlayerHit struct {
 	victim   *client
 	ownerID  int32
@@ -107,13 +90,10 @@ type bulletPlayerHit struct {
 	vx, vz   float64
 }
 
-// bulletHitPlayer hurts the player and, if the hurt landed, lifts them.
-// vanilla: ShulkerBullet.onHitEntity
 func (s *Server) bulletHitPlayer(hit bulletPlayerHit) {
 	w := hit.victim.theWorld()
 	damage := entity.ShulkerBulletDamage
 	if hit.ownerMob {
-		// vanilla: Player.hurtServer, DamageEffects scaling of mob_projectile
 		damage = rules.ScaledWithDifficulty(damage, w.Difficulty())
 	}
 	killer := s.entityKiller(w, hit.ownerID)
@@ -129,7 +109,6 @@ func (s *Server) bulletHitPlayer(hit bulletPlayerHit) {
 	s.thornsOnOwner(w, hit.victim, hit.ownerID, rules.DamageTypeMobProjectile, -1)
 }
 
-// shulkerFired queues the bullet a shulker fired at a player.
 func (t *mobDimTick) shulkerFired(fx *mobEffects, ev entity.MobEvent) {
 	h, w := t.h, t.w
 	shot := shulkerShot{w: w, owner: ev.Mob.ID, x: ev.X, y: ev.Y, z: ev.Z,
@@ -141,9 +120,6 @@ func (t *mobDimTick) shulkerFired(fx *mobEffects, ev entity.MobEvent) {
 	fx.bullets = append(fx.bullets, shot)
 }
 
-// shulkerShell tells the shell's opening or closing: its sound and the
-// container game event, which a silent shulker still posts.
-// vanilla: Shulker.setRawPeekAmount
 func (t *mobDimTick) shulkerShell(fx *mobEffects, ev entity.MobEvent) {
 	m := ev.Mob
 	sound, event := registry.SoundEntityShulkerOpen, rules.GameEventContainerOpen
@@ -154,8 +130,6 @@ func (t *mobDimTick) shulkerShell(fx *mobEffects, ev entity.MobEvent) {
 	fx.gameEvent(t.w, event, m.X, m.Y, m.Z, rules.GameEventContext{Mob: t.h.MobUUID(m)})
 }
 
-// shulkerTeleported tells a teleport from the cell the shulker left.
-// vanilla: Shulker.teleportSomewhere
 func (t *mobDimTick) shulkerTeleported(fx *mobEffects, ev entity.MobEvent) {
 	if ent := t.h.book[ev.Mob]; ent != nil && (ent.vehicle != nil || ent.cart != nil) {
 		fx.releases = append(fx.releases, mobSeatRelease{ent: ent, keepPosition: true})
@@ -163,7 +137,6 @@ func (t *mobDimTick) shulkerTeleported(fx *mobEffects, ev entity.MobEvent) {
 	if send, ok := mobVoiceSendAt(t.w, ev.Mob, ev.X, ev.Y, ev.Z, registeredSoundHolder(registry.SoundEntityShulkerTeleport), 1, 1); ok {
 		fx.sends = append(fx.sends, send)
 	}
-	// The event is posted at the centre of the old block.
 	fx.gameEvent(t.w, rules.GameEventTeleport, math.Floor(ev.X)+0.5, math.Floor(ev.Y)+0.5, math.Floor(ev.Z)+0.5,
 		rules.GameEventContext{Mob: t.h.MobUUID(ev.Mob)})
 	x, y, z := blockOf(ev.X, ev.Y, ev.Z)
@@ -202,8 +175,6 @@ func (s *Server) bulletStruck(hit bulletStrike) {
 	s.gameEvent(hit.w, rules.GameEventEntityDamage, hit.x, hit.y, hit.z, rules.GameEventContext{})
 }
 
-// bulletByIDLocked is the live bullet with the entity ID in w. The arrow lock
-// is held.
 func (s *Server) bulletByIDLocked(w *world.World, id int32) *thrownEntity {
 	for _, it := range s.thrown {
 		if it.throwable.ID == id && it.w == w && !it.throwable.Dead && it.throwable.Kind == entity.ThrownShulkerBullet {

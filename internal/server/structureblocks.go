@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// structureBlockPlaced creates a placed structure block's entity.
-// vanilla: StructureBlock.setPlacedBy
 func (c *client) structureBlockPlaced(w *world.World, b registry.Block, x, y, z int32) {
 	if b != registry.BlockStructureBlock {
 		return
@@ -23,15 +21,11 @@ func (c *client) structureBlockPlaced(w *world.World, b registry.Block, x, y, z 
 	}
 }
 
-// storeStructureBlock writes a structure block's data, keeping the
-// compound's other keys.
 func (s *Server) storeStructureBlock(w *world.World, x, y, z int32, sb world.StructureBlock) {
 	tag, _ := w.BlockEntityTag(x, y, z)
 	w.SetBlockEntityTag(x, y, z, world.KindStructureBlock, world.MergeStructureBlock(tag, sb))
 }
 
-// structureFlag bits of the Program Structure Block packet.
-// vanilla: ServerboundSetStructureBlockPacket
 const (
 	structureFlagIgnoreEntities = 0x01
 	structureFlagShowAir        = 0x02
@@ -39,8 +33,6 @@ const (
 	structureFlagStrict         = 0x08
 )
 
-// The packet's update types.
-// vanilla: StructureBlockEntity.UpdateType
 const (
 	structureUpdate = iota
 	structureSaveArea
@@ -48,9 +40,6 @@ const (
 	structureScanArea
 )
 
-// handleSetStructureBlock handles Program Structure Block: a creative
-// gamemaster sets the fields and runs the action.
-// vanilla: ServerGamePacketListenerImpl.handleSetStructureBlock
 func (c *client) handleSetStructureBlock(r *protocol.Reader) error {
 	x, y, z := r.ReadPosition()
 	action := r.ReadVarInt()
@@ -72,14 +61,11 @@ func (c *client) handleSetStructureBlock(r *protocol.Reader) error {
 	if err := r.Err(); err != nil {
 		return c.decodeFailure("set_structure_block", err)
 	}
-	// An ordinal outside a readEnum enum fails the decode; the rotation wraps.
-	// vanilla: FriendlyByteBuf.readEnum, Rotation.BY_ID
 	if action < 0 || action > structureScanArea || mode < 0 || mode > int32(world.StructureData) ||
 		mirror < 0 || mirror > int32(world.MirrorFrontBack) {
 		return c.decodeFailure("set_structure_block", errors.New("structure block packet carries an ordinal outside its enum"))
 	}
 	rotation = protocol.IDWrap(rotation, int32(world.RotateCounterclockwise90)+1)
-	// vanilla: Player.canUseGameMasterBlocks
 	if !c.canUseGameMasterBlocks() {
 		return nil
 	}
@@ -138,8 +124,6 @@ func (c *client) handleSetStructureBlock(r *protocol.Reader) error {
 	return nil
 }
 
-// setStructureMode switches the block's mode property.
-// vanilla: StructureBlockEntity.setMode
 func (c *client) setStructureMode(w *world.World, x, y, z int32, mode world.StructureMode) {
 	state, ok := registry.WithProp(registry.BlockStructureBlock.DefaultState(), registry.PropMode, mode.StateName())
 	if ok && state != w.BlockAt(x, y, z) && w.SetBlock(x, y, z, state) {
@@ -147,8 +131,6 @@ func (c *client) setStructureMode(w *world.World, x, y, z int32, mode world.Stru
 	}
 }
 
-// placeStructure loads the template's size and author onto the block and
-// places it at the block's offset. vanilla: StructureBlockEntity.placeStructure
 func (ws worldScope) placeStructure(w *world.World, sb *world.StructureBlock, t *world.Template, x, y, z int32) {
 	sb.LoadInfo(t)
 	p := world.TemplatePlacement{
@@ -166,9 +148,6 @@ func (ws worldScope) placeStructure(w *world.World, sb *world.StructureBlock, t 
 	}
 }
 
-// entitiesToSave reads w's entities for a template, excluding players, whom
-// the selector list holds as clients, not snapshots.
-// vanilla: StructureTemplate.fillEntityList
 func (s *Server) entitiesToSave(w *world.World) world.EntityReader {
 	return func(lo, hi [3]int32) []world.CapturedEntity {
 		dim := s.dimensionOfWorld(w).name
@@ -183,8 +162,6 @@ func (s *Server) entitiesToSave(w *world.World) world.EntityReader {
 				b[4] <= float64(lo[1]) || b[2] >= float64(hi[2]) || b[5] <= float64(lo[2]) {
 				continue
 			}
-			// Entity.save leaves a passenger's output empty, but
-			// StructureTemplate.fillEntityList still keeps its entry.
 			tag := nbt.Compound{}
 			if _, passenger := snap.Vehicle(); !passenger {
 				saved, got := snap.DataTag()
@@ -200,10 +177,6 @@ func (s *Server) entitiesToSave(w *world.World) world.EntityReader {
 	}
 }
 
-// runStructureTrigger runs a structure block's power-rise action after the
-// physics drain rather than inside the neighbour change: placing a template
-// writes cells and broadcasts, which the redstone batch cannot.
-// vanilla: StructureBlock.trigger
 func (s *Server) runStructureTrigger(w *world.World, t world.StructureTrigger) {
 	sb, _, ok := w.StructureBlockAt(t.X, t.Y, t.Z)
 	if !ok {

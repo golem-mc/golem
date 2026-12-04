@@ -20,8 +20,6 @@ import (
 
 const mannequinEntityID = "minecraft:mannequin"
 
-// mannequinEntity is one mannequin in a world. Guarded by the mannequins
-// lock, taken beneath no other lock.
 type mannequinEntity struct {
 	mannequin *entity.Mannequin
 	w         *world.World
@@ -31,14 +29,12 @@ type mannequinEntity struct {
 	tags   nbt.StringSet
 	custom customName
 	look   entityLook
-	// portal is the mannequin's portal state.
 	portal rules.EntityPortal
-	// sync is the state of each mannequinFields entry, by position.
+
 	sync  []mannequinSynched
 	shown mannequinShown
 }
 
-// mannequinTracker tracks mannequin travel and commanded teleports.
 var mannequinTracker = trackedKind[*mannequinEntity, struct{}]{
 	invalidatePiston: func(dim *dimension) { dim.pistons.mannequins.built = false },
 	pistonBit:        pistonMannequins,
@@ -61,7 +57,7 @@ var mannequinTracker = trackedKind[*mannequinEntity, struct{}]{
 		return bodyPose{x: m.X, y: m.Y, z: m.Z, yaw: m.Yaw, pitch: m.Pitch, onGround: m.OnGround}
 	},
 	pairing: mannequinPairing,
-	// vanilla: EntityType.MANNEQUIN sized 0.6 x 1.8
+
 	portalDimensions: func(*mannequinEntity) (float64, float64) { return 0.6, 1.8 },
 	seat:             (*mannequinEntity).riderSeat,
 	delta:            mannequinDelta,
@@ -71,9 +67,6 @@ var mannequinTracker = trackedKind[*mannequinEntity, struct{}]{
 	},
 }
 
-// mannequinDelta collects the changed ticking fields, and asks for a movement
-// tick off the period when one changed.
-// vanilla: ServerEntity.sendChanges
 func mannequinDelta(ent *mannequinEntity) []byte {
 	metadata := mannequinTickMetadata(ent)
 	if metadata != nil {
@@ -89,7 +82,6 @@ func mannequinDirtyAttributes(ent *mannequinEntity) []byte {
 	return nil
 }
 
-// mannequinPairing introduces a mannequin with its metadata and equipment.
 func mannequinPairing(ent *mannequinEntity) []outbound {
 	m := ent.mannequin
 	refreshMannequinSynched(ent)
@@ -115,14 +107,10 @@ func mannequinPairing(ent *mannequinEntity) []outbound {
 	return ent.seatPairing(packets)
 }
 
-// registerMannequin puts a built mannequin into the world and shows it to
-// every player in range.
 func (s *Server) registerMannequin(ent *mannequinEntity) {
 	ent.mannequin.Combust = func(ticks int, src entity.CombustSource) int {
 		return s.askMannequinCombust(ent, ticks, src)
 	}
-	// The tracker's baseline starts at the spawn velocity, so a later stop is a change.
-	// vanilla: ServerEntity.<init>
 	ent.sentVX, ent.sentVY, ent.sentVZ = ent.mannequin.VX, ent.mannequin.VY, ent.mannequin.VZ
 	mannequinTickMetadata(ent) // seeds the baseline the tracking pass compares against
 	mannequinTracker.register(s, ent)
@@ -137,8 +125,6 @@ func (s *Server) tickMannequins() {
 	}
 	teams := s.pushTeams()
 	pushes := s.mannequinPushInputs(teams)
-	// Tracking precedes physics, as in ServerChunkCache.tick before the entity tick.
-	// vanilla: ServerChunkCache.tick, ChunkMap.tick
 	mannequinTracker.pass(s, s.trackingWatchers(), true)
 	var effects []mannequinTickEffect
 	var travels []mannequinPortalTravel
@@ -247,14 +233,11 @@ func (s *Server) tickMannequins() {
 	}
 }
 
-// mannequinPortalTravel is one mannequin the portal pass is sending across.
 type mannequinPortalTravel struct {
 	ent  *mannequinEntity
 	kind rules.PortalKind
 }
 
-// finishMannequinTravel sends one mannequin the portal pass caught across its
-// portal.
 func (s *Server) finishMannequinTravel(ent *mannequinEntity, kind rules.PortalKind) {
 	mannequinTracker.crossPortal(s, ent, kind, s.registerMannequin, func(to *world.World, at player.Position) (*mannequinEntity, bool) {
 		at.Pitch = ent.mannequin.Pitch
@@ -263,7 +246,6 @@ func (s *Server) finishMannequinTravel(ent *mannequinEntity, kind rules.PortalKi
 	}, nil)
 }
 
-// gatewayMoveMannequin puts a mannequin at a gateway's landing.
 func (s *Server) gatewayMoveMannequin(ent *mannequinEntity, to player.Position) {
 	mannequinTracker.teleport(s, ent, func() { ent.mannequin.SetPos(to.X, to.Y, to.Z) })
 }
@@ -276,13 +258,6 @@ type mannequinTickEffect struct {
 	pos                   player.Position
 }
 
-// hurtMannequin lands amount of damageType on a mannequin and tells its
-// watchers: the health, and for a whole hit the damage event and the hurt
-// or death sound; a death also its entity event and dying pose. causeID and
-// directID are the damage event's entities as entity ID + 1, zero for none,
-// and at its source position, nil for none; creative is the cause being a
-// creative player. landed is false when nothing landed.
-// vanilla: LivingEntity.hurtServer, die
 func (s *Server) hurtMannequin(ent *mannequinEntity, amount float64, damageType registry.DamageType, causeID, directID int32, at *[3]float64, creative bool) (landed bool) {
 	return s.hurtMannequinBy(ent, amount, damageType, causeID, directID, at, creative, nil)
 }
@@ -296,7 +271,6 @@ func (s *Server) hurtMannequinBy(ent *mannequinEntity, amount float64, damageTyp
 	return landed
 }
 
-// hurtMannequinFx is hurtMannequinBy that also returns the hurt it told.
 func (s *Server) hurtMannequinFx(ent *mannequinEntity, amount float64, damageType registry.DamageType, causeID, directID int32, at *[3]float64, creative bool, shove *mannequinKnockback) (mannequinHurt, bool) {
 	s.mannequinsMu.Lock()
 	fx, landed := s.hurtMannequinLocked(ent, amount, damageType, causeID, directID, at, creative, shove)
@@ -307,7 +281,6 @@ func (s *Server) hurtMannequinFx(ent *mannequinEntity, amount float64, damageTyp
 	return fx, landed
 }
 
-// mannequinVictim is the mannequin as a player_hurt_entity victim.
 func (s *Server) mannequinVictim(ent *mannequinEntity, fx mannequinHurt, attacker, direct func() rules.LootEntity, indirect bool) advancement.Entity {
 	return advancement.Entity{Type: mannequinEntityID, Loot: func() rules.LootEntity {
 		return rules.LootEntity{Type: mannequinEntityID, ScoreHolder: ent.uuid.String()}
@@ -322,7 +295,7 @@ type mannequinHurt struct {
 	x, y, z           float64
 	softened, died    bool
 	protection        *mannequinProtection
-	// dealt is the blow before armour, taken the health it removed.
+
 	dealt, taken float64
 }
 
@@ -333,7 +306,6 @@ type mannequinProtection struct {
 	actions   []registry.ConsumeEffect
 }
 
-// hurtMannequinLocked changes the body; tellMannequinHurt sends after unlocking.
 func (s *Server) hurtMannequinLocked(ent *mannequinEntity, amount float64, damageType registry.DamageType, causeID, directID int32, at *[3]float64, creative bool, shove *mannequinKnockback) (mannequinHurt, bool) {
 	m := ent.mannequin
 	if m.InvulnerableTo(damageType, creative) {
@@ -360,13 +332,10 @@ func (s *Server) hurtMannequinLocked(ent *mannequinEntity, amount float64, damag
 		}
 		fx.protection = &mannequinProtection{ent: ent, watchers: watchers, equipment: equipment, actions: saved.WorldActions}
 	}
-	// The tracking pass sends the health and a dying pose after the damage
-	// and death events.
 	return fx, true
 }
 
 func (s *Server) tellMannequinHurt(fx mannequinHurt) {
-	// vanilla: LivingEntity.actuallyHurt, die
 	if fx.taken > 0 {
 		s.gameEvent(fx.w, rules.GameEventEntityDamage, fx.x, fx.y, fx.z, s.attackerEventContext(fx.cause))
 	}
@@ -379,8 +348,6 @@ func (s *Server) tellMannequinHurt(fx mannequinHurt) {
 		if fx.died {
 			sound = registry.SoundEntityGenericDeath
 		}
-		// vanilla: LivingEntity.getVoicePitch
-		// vanilla: LivingEntity.hurtServer; a save plays neither hurt nor death sound
 		if fx.protection == nil {
 			s.broadcastSoundID(fx.w, sound, protocol.SoundCategoryNeutral, fx.x, fx.y, fx.z, 1, (rand.Float32()-rand.Float32())*0.2+1)
 		}
@@ -404,8 +371,6 @@ func (s *Server) tellMannequinHurt(fx mannequinHurt) {
 	}
 }
 
-// teleportProtectedMannequin finds a landing after the hurt lock opens.
-// vanilla: TeleportRandomlyConsumeEffect.apply
 func (s *Server) teleportProtectedMannequin(w *world.World, p *mannequinProtection, from player.Position, diameter float32, directional bool) player.Position {
 	x, y, z, ok := rules.RandomTeleport(w, from.X, from.Y, from.Z, diameter, legacyrand.New(legacyrand.NewSource(rand.Int64())))
 	if !ok {
@@ -432,8 +397,6 @@ func (s *Server) teleportProtectedMannequin(w *world.World, p *mannequinProtecti
 	return to
 }
 
-// mannequinByIDLocked is the live mannequin with the entity ID in w. The
-// mannequin lock is held.
 func (s *Server) mannequinByIDLocked(w *world.World, id int32) *mannequinEntity {
 	for _, ent := range s.mannequins {
 		if ent.mannequin.ID == id && ent.w == w && !ent.mannequin.Dead {
@@ -443,10 +406,6 @@ func (s *Server) mannequinByIDLocked(w *world.World, id int32) *mannequinEntity 
 	return nil
 }
 
-// attackMannequin handles a player's blow at a mannequin: the hurt lands
-// through its window, and the blow's sweep, sounds, wear and exhaustion
-// follow as against a mob. handled is true when the target was a mannequin, in reach or not.
-// vanilla: Player.attack
 func (c *client) attackMannequin(target int32) bool {
 	s := c.srv
 	s.mannequinsMu.Lock()
@@ -458,7 +417,6 @@ func (c *client) attackMannequin(target int32) bool {
 	minX, minY, minZ, maxX, maxY, maxZ := ent.mannequin.BlastBox()
 	snap := s.mannequinSnapshot(ent, nil)
 	s.mannequinsMu.Unlock()
-	// Out of reach spends nothing.
 	if !c.withinAttackRange(minX, minY, minZ, maxX, maxY, maxZ) {
 		return true
 	}
@@ -489,8 +447,6 @@ func (c *client) attackMannequin(target int32) bool {
 	return true
 }
 
-// killMannequin discards a mannequin as Entity.kill does, with nothing laid
-// behind it.
 func (s *Server) killMannequin(ent *mannequinEntity) {
 	s.stopSeatRiding(ent)
 	s.mannequinsMu.Lock()
@@ -524,9 +480,6 @@ func (s *Server) mannequinSnapshot(ent *mannequinEntity, q *entityQuery) *entity
 	return e
 }
 
-// setMannequinData loads a merged compound onto a mannequin and tells its
-// watchers the whole metadata and, when it moved, where it now stands.
-// vanilla: Entity.load
 func (s *Server) setMannequinData(ent *mannequinEntity, data nbt.Compound) {
 	s.mannequinsMu.Lock()
 	m := ent.mannequin
@@ -552,8 +505,6 @@ func (s *Server) setMannequinData(ent *mannequinEntity, data nbt.Compound) {
 	s.tellWatchers(w, watchers, packets)
 }
 
-// mannequinTwinAt is a copy of ent, a new entity with the same UUID, at move.Pos
-// in another dimension; nil when the round trip fails.
 func (s *Server) mannequinTwinAt(ent *mannequinEntity, to *dimension, move command.Move) *mannequinEntity {
 	twin := mannequinOfTag(s, to.w, mannequinTag(ent).Entries())
 	if twin == nil {
@@ -571,12 +522,6 @@ func (s *Server) mannequinTwinAt(ent *mannequinEntity, to *dimension, move comma
 	return twin
 }
 
-// teleportMannequin puts a mannequin at move.Pos, facing its angles, and
-// leaves the move to the tracking pass. Motion along an axis without its Delta
-// flag stops. The head turns with the body, so a changed yaw also sends a
-// Rotate Head, without which the player model keeps looking the old way. A /tp
-// (move.Command) also lands it on the ground, gravity or not.
-// vanilla: Entity.teleportSetPosition, PositionMoveRotation.calculateAbsolute, Entity.forceSetRotation, TeleportCommand.performTeleport, ServerEntity.sendChanges
 func (s *Server) teleportMannequin(ent *mannequinEntity, move command.Move, by string) {
 	to := move.Pos
 	var watchers []uuid.UUID
@@ -604,7 +549,6 @@ func (s *Server) teleportMannequin(ent *mannequinEntity, move command.Move, by s
 	logTeleported("mannequin", to, by)
 }
 
-// vanilla: PositionMoveRotation.calculateDelta
 func mannequinTeleportMotion(m *entity.Mannequin, move command.Move) (vx, vz float64) {
 	if move.DeltaX {
 		vx = m.VX
@@ -615,7 +559,6 @@ func mannequinTeleportMotion(m *entity.Mannequin, move command.Move) (vx, vz flo
 	return vx, vz
 }
 
-// mannequinHeadPayload is a Rotate Head turning the mannequin's head to yaw.
 func mannequinHeadPayload(id int32, yaw float32) []byte {
 	var b protocol.Buffer
 	b.PutVarInt(id)
@@ -623,14 +566,10 @@ func mannequinHeadPayload(id int32, yaw float32) []byte {
 	return b.Bytes()
 }
 
-// mannequinEquipmentNow returns the equipment in wire-slot order.
 func mannequinEquipmentNow(m *entity.Mannequin) [protocol.EquipSaddle + 1]protocol.ItemStack {
 	return [protocol.EquipSaddle + 1]protocol.ItemStack{m.MainHand, m.OffHand, m.Worn[0], m.Worn[1], m.Worn[2], m.Worn[3], protocol.EquipBody: m.Body, protocol.EquipSaddle: m.Saddle}
 }
 
-// nameMannequin gives a mannequin in reach the name of a name tag, reporting
-// whether it did.
-// vanilla: NameTagItem.interactLivingEntity
 func (c *client) nameMannequin(target int32, held protocol.ItemStack) bool {
 	s := c.srv
 	s.mannequinsMu.Lock()

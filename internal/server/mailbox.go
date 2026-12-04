@@ -8,35 +8,24 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// mailboxLimit is the bytes that may wait for a client before it counts as
-// not reading. Vanilla queues without limit, leaving a stalled client to
-// the keep-alive timeout (a burst of mob deaths is thousands of packets);
-// this only stops a never-reading client holding memory until then.
 const mailboxLimit = 32 << 20
 
-// outbound is a packet waiting to be written to a client.
 type outbound struct {
 	id int32
-	// playerChat keeps converted System Chat subject to full-chat visibility.
+
 	playerChat bool
-	// raw skips compression: set for a body deflate cannot shrink.
+
 	raw bool
-	// lazy: queued without waking the writer; it goes with the next flush
-	// (the tick end or any other wake).
+
 	lazy   bool
 	data   []byte
 	shared *protocol.CachedPacket
 }
 
-// mailbox is a client's queue of packets from goroutines other than its
-// connection's (broadcasts, the tick loop). Each connection drains its own,
-// so a client that stopped reading cannot hold up others for a write
-// timeout. Direct replies flush the queue first, preserving packet order.
 type mailbox struct {
 	c *client
 
-	// writing is held by the writer around each batch and by a dimension change
-	// for its whole send-off; taken before mu.
+	// Take writing before mu.
 	writing sync.Mutex
 	held    atomic.Bool
 
@@ -44,17 +33,13 @@ type mailbox struct {
 	mu    sync.Mutex
 	queue []outbound
 	spare []outbound // the last batch's storage, emptied, for the next queue
-	// Consecutive flushes of each backing slice that used under a quarter of
-	// its oversized capacity; they move with the slices and reset when one is dropped.
+
 	queueSlack int
 	spareSlack int
 	queued     int
 	closing    bool
 	wake       chan struct{}
 
-	// ready is closed once the client is in the world. A player registers
-	// before the world is sent, so nothing is missed, and packets queue until
-	// the client knows where it is.
 	ready     chan struct{}
 	readyOnce sync.Once
 	released  atomic.Bool
@@ -63,8 +48,6 @@ type mailbox struct {
 	once sync.Once
 }
 
-// startMailbox starts the writer goroutine, writing nothing until release;
-// it ends on stop or a write error.
 func (c *client) startMailbox() *mailbox {
 	m := &mailbox{
 		c:     c,
@@ -88,9 +71,7 @@ func (c *client) startMailbox() *mailbox {
 			if !m.writeBatch() {
 				return
 			}
-			// A client marked for closing goes once the queue is empty: a server
-			// disconnect's reason must be written first, and a write stalling on a
-			// non-reading client holds up only this writer.
+			// Drain the queue before closing so the disconnect reason can reach the client.
 			m.mu.Lock()
 			closing, drained := m.closing, len(m.queue) == 0
 			m.mu.Unlock()
@@ -110,8 +91,6 @@ const (
 	spareSlackFlushes = 8
 )
 
-// writeBatch writes everything waiting, later arrivals going next round;
-// it returns false once the writer should stop.
 func (m *mailbox) writeBatch() bool {
 	m.writing.Lock()
 	defer m.writing.Unlock()
@@ -130,9 +109,6 @@ func (m *mailbox) writeBatch() bool {
 	err := m.c.conn.WritePacketsRaw(len(batch), func(i int) (int32, []byte, *protocol.CachedPacket, bool) {
 		return batch[i].id, batch[i].data, batch[i].shared, batch[i].raw
 	})
-	// A busy client refills the same capacity every tick, so keep it up to
-	// spareMax; a join's chunk burst is released after spareSlackFlushes
-	// flushes of this slice that need little of it.
 	if cap(batch) > spareMin {
 		if len(batch) <= cap(batch)/4 {
 			slack++
@@ -147,7 +123,6 @@ func (m *mailbox) writeBatch() bool {
 		m.mu.Unlock()
 	}
 	if err != nil {
-		// The read loop reports the connection ending.
 		m.c.log.Debug("stopped writing to client", "error", err)
 		m.c.conn.Close()
 		return false
@@ -155,11 +130,8 @@ func (m *mailbox) writeBatch() bool {
 	return true
 }
 
-// send reports whether the packet was accepted, including a chat-visibility drop.
 func (c *client) send(packetID int32, data []byte) bool { return c.sendIn(nil, packetID, data) }
 
-// sendImmediate queues a reply that must keep flowing even during a held tick.
-// Waking the writer also preserves the order of packets already queued.
 func (c *client) sendImmediate(packetID int32, data []byte) bool {
 	return c.sendImmediateOutbound(outbound{id: packetID, data: data})
 }
@@ -172,10 +144,6 @@ func (c *client) sendImmediateOutbound(p outbound) bool {
 	return true
 }
 
-// sendIn queues a packet about world w, dropping it if the client is no
-// longer in w: a body paired before a dimension change but queued after
-// would otherwise follow the Respawn into the new world. A nil w concerns
-// no world. A client with over mailboxLimit bytes waiting is dropped.
 func (c *client) sendIn(w *world.World, packetID int32, data []byte) bool {
 	return c.sendOutboundIn(w, outbound{id: packetID, data: data})
 }
@@ -188,8 +156,6 @@ func (c *client) sendOutboundIn(w *world.World, p outbound) bool {
 	return c.queueIn(w, p)
 }
 
-// filterOutbound applies the per-packet filters; ok is false for a packet
-// this client is not sent.
 func (c *client) filterOutbound(p outbound) (_ outbound, ok bool) {
 	if c.dropsPlayerChat(p) {
 		return p, false
@@ -208,13 +174,10 @@ func (c *client) dropsPlayerChat(p outbound) bool {
 	return p.playerChat && !c.acceptsChatMessages()
 }
 
-// vanilla: ServerPlayer.acceptsSystemMessages
 func (c *client) dropsHiddenSystemChat(p outbound) bool {
 	return p.id == protocol.IDPlaySystemChat && c.chatMode.Load() == protocol.ChatModeHidden && len(p.data) > 0 && p.data[len(p.data)-1] == 0
 }
 
-// sendOutboundsIn queues the entries, all bound for c, in order under one mailbox lock, with the filters, world check and limit of
-// sendOutboundIn.
 func (c *client) sendOutboundsIn(entries []sendEntry) {
 	m := c.out
 	if m == nil {
@@ -257,18 +220,15 @@ func (c *client) sendOutboundsIn(entries []sendEntry) {
 	}
 	m.queued = queued
 	m.mu.Unlock()
-	// Read after enqueue, as in queueIn.
 	if wake && !c.srv.deferWakes.Load() {
 		m.signal()
 	}
 }
 
-// sendUnfiltered bypasses chat visibility for the hidden-chat refusal itself.
 func (c *client) sendUnfiltered(packetID int32, data []byte) bool {
 	return c.queueIn(nil, outbound{id: packetID, data: data})
 }
 
-// queueIn applies world and capacity checks before enqueueing a packet.
 func (c *client) queueIn(w *world.World, p outbound) bool {
 	data := p.data
 	m := c.out
@@ -289,22 +249,16 @@ func (c *client) queueIn(w *world.World, p outbound) bool {
 	m.queue = append(m.queue, p)
 	m.queued += len(data)
 	m.mu.Unlock()
-	// Read after enqueue: a racing tick-end sweep either sees the packet or
-	// leaves wakes enabled for this send.
 	if !c.srv.deferWakes.Load() && (!p.lazy || !c.srv.tickFlushSoon()) {
 		m.signal()
 	}
 	return true
 }
 
-// tickFlushSoon reports whether a tick end will flush the queues within a
-// tick: the loop runs on the wall clock. A stopped loop or a test clock
-// may never tick.
 func (s *Server) tickFlushSoon() bool {
 	return s.loopRunning() && !s.hasTickClock()
 }
 
-// sendAllIn queues packets about world w together so other sends stay outside bundles.
 func (c *client) sendAllIn(w *world.World, packets []outbound) {
 	switch len(packets) {
 	case 0:
@@ -321,8 +275,6 @@ func (c *client) sendAllIn(w *world.World, packets []outbound) {
 	c.sendOutboundsIn(entries)
 }
 
-// shareOutbound avoids cache overhead below the default compression threshold
-// unless at least sixteen recipients can reuse the framing work.
 func shareOutbound(p *outbound, recipients int) {
 	if p.shared == nil && (len(p.data) >= 256 || recipients >= 16) {
 		p.shared = protocol.NewCachedPacket(p.id, p.data)
@@ -338,7 +290,6 @@ func sendToAll(w *world.World, recipients []*client, p outbound) {
 	}
 }
 
-// sendPacketsToAll prepares shared frames before any recipient can read them.
 func sendPacketsToAll(w *world.World, recipients []*client, packets []outbound) {
 	if len(recipients) > 1 {
 		for i := range packets {
@@ -350,10 +301,7 @@ func sendPacketsToAll(w *world.World, recipients []*client, packets []outbound) 
 	}
 }
 
-// holdWriter holds off the writer until the returned release and flushes
-// the queue, so the caller's direct writes come after everything queued
-// before the hold and before everything after. The release must run even
-// if the flush fails, or the writer waits on the lock forever.
+// Call release even if flushing fails, or the writer stays blocked.
 func (c *client) holdWriter() (release func(), err error) {
 	m := c.out
 	if m == nil {
@@ -369,12 +317,7 @@ func (c *client) holdWriter() (release func(), err error) {
 	return func() { m.held.Store(false); m.writing.Unlock() }, c.writeAll(before)
 }
 
-// switchDimension sets the client's dimension and holds the writer until
-// release, so the caller's direct writes (Respawn, arrival) fall between
-// what was queued before and after. The store takes mu separately, which
-// sendIn's check orders against: otherwise a packet queued during the
-// hold's flush could pass the check with the old dimension and reach the
-// client in the world it left.
+// Change the dimension with the writer held so queued packets bracket the Respawn sequence.
 func (c *client) switchDimension(dim *dimension) (release func(), err error) {
 	release, err = c.holdWriter()
 	if err != nil {
@@ -394,7 +337,6 @@ func (c *client) switchDimension(dim *dimension) (release func(), err error) {
 	return release, err
 }
 
-// release starts writing, once the client is in the world.
 func (m *mailbox) release() {
 	m.readyOnce.Do(func() {
 		close(m.ready)
@@ -403,17 +345,10 @@ func (m *mailbox) release() {
 	})
 }
 
-// joined reports whether the client is in the world: the mailbox is
-// released once the join sent the newcomer its view of others, so the tick
-// may pair for it only after, or both would send the same body.
 func (c *client) joined() bool {
 	return c.out != nil && c.out.released.Load()
 }
 
-// disconnectAfterDrain queues a Disconnect with message and closes the
-// connection once the mailbox drains, as every server-initiated disconnect
-// does, so the reason arrives before the close; queued so it follows
-// everything already owed.
 func (c *client) disconnectAfterDrain(message protocol.Text) {
 	if !c.queuePluginKick(message) {
 		c.drainDisconnect(message)
@@ -432,8 +367,6 @@ func (c *client) drainDisconnect(message protocol.Text) {
 	c.out.closeAfterDrain()
 }
 
-// closeAfterDrain marks the connection to close once every queued packet is
-// written, so a server disconnect's reason arrives first.
 func (m *mailbox) closeAfterDrain() {
 	m.mu.Lock()
 	m.closing = true
@@ -441,7 +374,6 @@ func (m *mailbox) closeAfterDrain() {
 	m.signal()
 }
 
-// signal wakes the writer unless a wake is already pending.
 func (m *mailbox) signal() {
 	select {
 	case m.wake <- struct{}{}:
@@ -449,10 +381,8 @@ func (m *mailbox) signal() {
 	}
 }
 
-// stop ends the writer goroutine; queued packets are discarded.
 func (m *mailbox) stop() { m.once.Do(func() { close(m.done) }) }
 
-// wakeMailboxes resumes immediate wakes and flushes packets queued during the tick.
 func (s *Server) wakeMailboxes() {
 	s.deferWakes.Store(false)
 	s.mu.RLock()

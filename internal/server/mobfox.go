@@ -8,16 +8,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// mobBerryPick is berries a fox reached, picked after the mob lock is
-// released.
 type mobBerryPick struct {
 	w       *world.World
 	mob     *entity.Mob
 	x, y, z int32
 }
 
-// foxViewMob is a fox, dolphin or panda and the chunk rectangle its item
-// search touches.
 type foxViewMob struct {
 	m                      *entity.Mob
 	w                      *world.World
@@ -25,10 +21,6 @@ type foxViewMob struct {
 	from, to               int
 }
 
-// foxItemView lists, per fox, dolphin and panda, the items in the chunks its
-// search box touches: non-empty, alive, past pickup delay. The goals filter by
-// distance. The lists are slices of one buffer reused next tick.
-// vanilla: Fox.ALLOWED_ITEMS, Fox.FoxSearchForItemsGoal
 func (s *Server) foxItemView() map[*entity.Mob][]entity.FoxItem {
 	mobs := s.foxViewMobs[:0]
 	s.lockTick(&s.mobsMu)
@@ -45,7 +37,6 @@ func (s *Server) foxItemView() map[*entity.Mob][]entity.FoxItem {
 			if !m.Alive() {
 				continue
 			}
-			// The mob's width and an item's half size fit in the extra block.
 			reach++
 			mobs = append(mobs, foxViewMob{m: m, w: dim.w,
 				minX: world.ChunkOf(m.X - reach), minZ: world.ChunkOf(m.Z - reach),
@@ -85,10 +76,6 @@ func (s *Server) foxItemView() map[*entity.Mob][]entity.FoxItem {
 	return s.foxView
 }
 
-// mobPickedBerries is the world half of a fox's berry meal: the plant loses
-// its berries, the fox takes one if its mouth is empty, the rest drop.
-// mob_griefing is reread as it may have changed since the goal.
-// vanilla: Fox.FoxEatBerriesGoal.onReachedTarget, pickSweetBerries, CaveVines.use
 func (s *Server) mobPickedBerries(p mobBerryPick) {
 	if !p.w.BoolRule(world.RuleMobGriefing) {
 		return
@@ -108,8 +95,6 @@ func (s *Server) mobPickedBerries(p mobBerryPick) {
 		}
 		s.mobsMu.Lock()
 		count = p.mob.FoxPocketBerries(count)
-		// The sound is the fox's own, not the bush's.
-		// vanilla: Fox.FoxEatBerriesGoal.pickSweetBerries
 		soundX, soundY, soundZ = p.mob.X, p.mob.Y, p.mob.Z
 		soundCategory, silent = mobSoundCategory(p.mob.Type), p.mob.Silent
 		s.mobsMu.Unlock()

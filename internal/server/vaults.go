@@ -12,9 +12,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vaultBook serialises the tick's and key uses' read-modify-write of vault
-// compounds, and holds the insert-fail sound times vanilla keeps only in
-// memory.
+// Hold mu across the tick's and key use's vault compound updates.
 type vaultBook struct {
 	mu   sync.Mutex
 	fail map[vaultKey]int64
@@ -25,12 +23,10 @@ type vaultKey struct {
 	x, y, z int32
 }
 
-// vaultHost is entity.VaultHost for one vault.
 type vaultHost struct {
 	base    *trialHost
 	x, y, z int32
-	// opener is the player using a key on the vault, read before the vault
-	// lock is taken; the zero value on its tick.
+
 	opener lootOpener
 }
 
@@ -40,7 +36,6 @@ func (h *vaultHost) Rand() *rand.Rand { return h.base.Rand() }
 
 func (h *vaultHost) Players() []entity.TrialPlayer { return h.base.Players() }
 
-// vanilla: VaultBlockEntity.Server.cycleDisplayItemFromLootTable
 func (h *vaultHost) Loot(table string) []protocol.ItemStack {
 	s := h.base.s
 	ctx := rules.LootContext{Level: s.lootLevelAtBlock(h.base.dim.w, h.x, h.y, h.z), Random: s.levelRng}
@@ -48,7 +43,6 @@ func (h *vaultHost) Loot(table string) []protocol.ItemStack {
 	return stacks
 }
 
-// vanilla: VaultBlockEntity.Server.resolveItemsToEject
 func (h *vaultHost) RewardLoot(table string, key protocol.ItemStack) []protocol.ItemStack {
 	stacks, _ := h.base.s.rollLoot(h.base.dim.w, h.x, h.y, h.z, table, 0, h.opener, key)
 	return stacks
@@ -65,8 +59,6 @@ func (h *vaultHost) Sound(sound registry.Sound, x, y, z int32, volume, pitch flo
 		float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, volume, pitch)
 }
 
-// SetState moves the block to the vault_state and tells the clients.
-// vanilla: VaultBlockEntity.Server.setVaultState
 func (h *vaultHost) SetState(next string) {
 	w := h.base.dim.w
 	state := w.BlockAt(h.x, h.y, h.z)
@@ -78,8 +70,6 @@ func (h *vaultHost) SetState(next string) {
 	}
 }
 
-// tickVaults ticks the vaults of a dimension.
-// vanilla: VaultBlockEntity.Server.tick
 func (s *Server) tickVaults(dim *dimension, host *trialHost, now int64, ticks func(world.ChunkPos) bool) {
 	vaults := dim.w.Vaults()
 	if len(vaults) == 0 {
@@ -102,8 +92,6 @@ func (s *Server) tickVaults(dim *dimension, host *trialHost, now int64, ticks fu
 	}
 }
 
-// saveVault writes a vault's changed data back, sending its update tag
-// when the shared data changed.
 func (s *Server) saveVault(w *world.World, key vaultKey, v *entity.Vault, tag nbt.Compound) {
 	if v.LastInsertFail != 0 {
 		if s.vaults.fail == nil {
@@ -125,15 +113,12 @@ func (s *Server) saveVault(w *world.World, key vaultKey, v *entity.Vault, tag nb
 	}
 }
 
-// useVault uses a held stack on an active vault: it takes the key or
-// refuses, and the click is spent either way. vanilla: VaultBlock.useItemOn
 func (c *client) useVault(hand, x, y, z int32) bool {
 	w := c.theWorld()
 	held := c.heldItem(hand)
 	if held.Empty() {
 		return false
 	}
-	// Cheap test first: building the opener snapshots the player.
 	if st := w.BlockAt(x, y, z); registry.BlockOf(st) != registry.BlockVault ||
 		registry.StateValue(st, registry.PropVaultState) != entity.VaultActive {
 		return false
@@ -143,8 +128,6 @@ func (c *client) useVault(hand, x, y, z int32) bool {
 	host := &trialHost{s: c.srv, dim: dim, now: age}
 	vh := &vaultHost{base: host, x: x, y: y, z: z, opener: c.lootOpener()}
 
-	// Read state and tag under the lock so two simultaneous key uses cannot
-	// both see ACTIVE and overwrite each other's data.
 	c.srv.vaults.mu.Lock()
 	state := w.BlockAt(x, y, z)
 	if registry.BlockOf(state) != registry.BlockVault {

@@ -8,14 +8,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// refuseStep runs the moved-too-quickly and moved-wrongly checks
-// (rules.MoveCheck) on a reported step, sending a refused one back with a
-// teleport; c.tp.mu is held. Not modelled: server-side velocity (so the
-// step budget has none), moved-wrongly's replay through the body's own
-// collision, and vanilla's removeLatestMovementRecording (no recording
-// here). A step refused for entering a block leaves its zero-delta fall
-// check in c.tp.fall for moveStep to run after the lock.
-// vanilla: ServerGamePacketListenerImpl.handleMovePlayer
+// Hold tp.mu. Vanilla also accounts for velocity and replays collisions.
 func (c *client) refuseStep(to player.Position) bool {
 	if c.srv.moveChecksOff {
 		return false
@@ -46,16 +39,12 @@ func (c *client) refuseStep(to player.Position) bool {
 		c.log.Warn("moved too quickly!", "dx", v.Delta[0], "dy", v.Delta[1], "dz", v.Delta[2])
 	} else {
 		c.log.Warn("moved wrongly!", "x", to.X, "y", to.Y, "z", to.Z)
-		// vanilla: doCheckFallDamage with zero deltas after the teleport back; only
-		// the packet's on-ground flag can land an earlier fall.
 		c.tp.fall = &[2]player.Position{was, {X: was.X, Y: was.Y, Z: was.Z, OnGround: to.OnGround}}
 	}
 	c.send(protocol.IDPlaySyncPosition, c.awaitTeleport(command.Move{Pos: v.Back}))
 	return true
 }
 
-// moveSpeedScale is the body's fly speed (flying) or walk speed over
-// vanilla's default, which only a plugin raises.
 func (c *client) moveSpeedScale() float64 {
 	a := c.abilityState()
 	if c.flying.Load() {
