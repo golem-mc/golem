@@ -6,12 +6,12 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
 // TestMinecartLandingHurtsItsRider: a cart that falls ten blocks hurts the
-// player aboard by the fall past three, cut to a fifth on a hay bale and to
-// nothing in powder snow.
+// player aboard by the fall past three, cut to a fifth on a hay bale.
 // vanilla: Entity.propagateFallToPassengers
 func TestMinecartLandingHurtsItsRider(t *testing.T) {
 	t.Parallel()
@@ -34,9 +34,13 @@ func TestMinecartLandingHurtsItsRider(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			srv, c := rideMobWorld(t)
-			c.ChatCommand("gamemode survival @s")
+			cfg := servertest.BlockTestConfig()
+			cfg.GameMode = "survival"
+			cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+			srv, c := servertest.Join(t, cfg, "Rider", servertest.OpsListing(t, "Rider"))
+			c.MoveToGround(0.5, 64, 0.5, true)
 			c.Settle()
+			servertest.HoldTicks(t, srv)
 			srv.SetBlock(6, 63, 6, servertest.BlockState(t, tc.block))
 			cart := srv.SpawnMinecart(6.5, 74, 6.5)
 			for _, attr := range []struct {

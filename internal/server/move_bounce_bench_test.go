@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkOwnMovement measures an accepted own step through move and
-// trackMovement: walking on the ground, a bounce landing cycle on slime, and
-// six-block falls landing on stone and in powder snow.
 func BenchmarkOwnMovement(b *testing.B) {
 	benchmarkOwnMovement(b, false)
 }

@@ -733,11 +733,7 @@ func babyDropsLoot(t MobType) bool {
 func Enemy(t MobType) bool { return kindOf(t).enemy(t) }
 
 func FallKindOf(t MobType) rules.FallKind {
-	switch t {
-	case TypeSlime, TypeMagmaCube, TypeGhast, TypePhantom, TypeShulker, TypeEnderDragon, TypeHoglin:
-		return rules.FallGeneric
-	}
-	if Enemy(t) {
+	if MonsterClassKind(t) {
 		return rules.FallHostile
 	}
 	return rules.FallGeneric

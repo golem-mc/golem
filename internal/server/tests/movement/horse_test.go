@@ -5,6 +5,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/server/servertest"
 
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/player"
@@ -21,7 +22,9 @@ import (
 // arrive.
 func horseSummon(t *testing.T, tag string) (rider *servertest.Client, horse horseBody, srv *server.Server) {
 	t.Helper()
-	s, connect := servertest.Start(t, servertest.MobTestConfig(), servertest.OpsListing(t, "Rider"))
+	cfg := servertest.MobTestConfig()
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	s, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Rider"))
 	rider = connect()
 	rider.Join("Rider")
 	rider.MoveToGround(2.5, 64, 5.5, true)
@@ -267,8 +270,7 @@ func TestSneakClickingATameHorseDoesNotMountIt(t *testing.T) {
 
 // TestRiddenHorseLandingUsesTheHorseNumbersAndHurtsTheRider: a 9-block
 // fall costs the horse floor((9-6)*0.5) and the rider the generic 6, with
-// the horse's land sound and no generic fall sound. In powder snow neither
-// is hurt and the horse plays only the generic big fall.
+// the horse's land sound and no generic fall sound.
 func TestRiddenHorseLandingUsesTheHorseNumbersAndHurtsTheRider(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
