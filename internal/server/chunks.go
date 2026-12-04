@@ -435,13 +435,6 @@ func (c *client) takeHolds() {
 	if len(c.pendingHolds) == 0 || c.skipGen || len(c.pendingGeneration) > 0 {
 		return
 	}
-	kept := c.pendingHolds[:0]
-	for _, pos := range c.pendingHolds {
-		if world.InViewOf(pos, c.center, c.load) {
-			kept = append(kept, pos)
-		}
-	}
-	c.pendingHolds = kept
 	take := min(len(c.pendingHolds), holdTake, maxGenerating-len(c.generating))
 	if take == 0 {
 		return
@@ -465,13 +458,10 @@ func (c *client) missingChunks() []world.ChunkPos {
 	if len(c.pendingHolds) > 0 {
 		queued = newChunkSet(center, load)
 		c.pendingHolds = slices.DeleteFunc(c.pendingHolds, func(pos world.ChunkPos) bool {
-			if world.InSendView(pos, center, c.radius) {
+			if !world.InViewOf(pos, center, load) || world.InSendView(pos, center, c.radius) {
 				return true
 			}
-			// Keep departing holds out of the lookup until takeHolds drops them.
-			if world.InViewOf(pos, center, load) {
-				queued.add(pos)
-			}
+			queued.add(pos)
 			return false
 		})
 	}

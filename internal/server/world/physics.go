@@ -2178,6 +2178,10 @@ type fluidSpreadReader interface {
 }
 
 func newLiquidAt(w fluidSpreadReader, x, y, z int32, state uint16, b fluidBehaviour) fluidState {
+	return liquidFromSides(w, x, y, z, state, b, true)
+}
+
+func liquidFromSides(w fluidSpreadReader, x, y, z int32, state uint16, b fluidBehaviour, checkFeeder bool) fluidState {
 	kind := b.kind
 	sources, highest := 0, 0
 	for _, d := range horizontal4 {
@@ -2205,7 +2209,7 @@ func newLiquidAt(w fluidSpreadReader, x, y, z int32, state uint16, b fluidBehavi
 	if sources >= 2 && w.BoolRule(b.conversionRule) && supportsFluidSource(w.BlockAt(x, y-1, z), kind) {
 		return fluidState{kind: kind, amount: 8}
 	}
-	if hasFeederAbove(w, x, y, z, state, kind) {
+	if checkFeeder && hasFeederAbove(w, x, y, z, state, kind) {
 		return fluidState{kind: kind, amount: 8, falling: true}
 	}
 	amount := highest - b.dropOff
@@ -2922,9 +2926,12 @@ func (p *Physics) shouldSpreadLiquid(x, y, z int32, fs fluidState, changes *[]Bl
 }
 
 func scheduledLiquidAt(w fluidSpreadReader, x, y, z int32, state uint16, falling bool, b fluidBehaviour) (fluidState, uint16, bool) {
-	if falling && hasFeederAbove(w, x, y, z, state, b.kind) {
-		below := w.BlockAt(x, y-1, z)
-		return liquidWithFeederAbove(w, x, y, z, state, below, b), below, true
+	if falling {
+		if hasFeederAbove(w, x, y, z, state, b.kind) {
+			below := w.BlockAt(x, y-1, z)
+			return liquidWithFeederAbove(w, x, y, z, state, below, b), below, true
+		}
+		return liquidFromSides(w, x, y, z, state, b, false), 0, false
 	}
 	return newLiquidAt(w, x, y, z, state, b), 0, false
 }
