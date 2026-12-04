@@ -155,7 +155,8 @@ func (e *entitySnapshot) HasIndirectPassenger(other command.Entity) bool {
 	return walk(ent.mob)
 }
 
-// StartRiding seats a command entity on its vehicle. vanilla: Entity.startRiding
+// StartRiding seats the entity on a supported vehicle.
+// vanilla: Entity.startRiding
 func (e *entitySnapshot) StartRiding(vehicle command.Entity) bool {
 	snap, ok := vehicle.(*entitySnapshot)
 	if !ok {
@@ -164,8 +165,8 @@ func (e *entitySnapshot) StartRiding(vehicle command.Entity) bool {
 	if typ, ok := registry.EntityTypeByName(registry.Qualify(snap.typ)); ok && !typ.CanSerialize() {
 		return false
 	}
-	if seatOf(e.ref) != nil {
-		return e.srv.startSeatRiding(e, snap)
+	if body, ok := e.ref.(bodyRider); ok {
+		return e.srv.startBodyRiding(e, body, snap)
 	}
 	ent, ok := e.ref.(*mobEntity)
 	if !ok {
@@ -189,7 +190,7 @@ func (e *entitySnapshot) StartRiding(vehicle command.Entity) bool {
 // StopRiding releases a command entity from its vehicle.
 // vanilla: Entity.stopRiding
 func (e *entitySnapshot) StopRiding() {
-	if seatOf(e.ref) != nil {
+	if _, ok := e.ref.(bodyRider); ok {
 		e.dismountSeat()
 		return
 	}
