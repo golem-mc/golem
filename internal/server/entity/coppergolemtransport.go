@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// CopperGolemState is the synched COPPER_GOLEM_STATE, in its enum order.
-// vanilla: CopperGolemState
 const (
 	copperStateIdle = iota
 	copperStateGettingItem
@@ -18,8 +16,6 @@ const (
 	copperStateDroppingNoItem
 )
 
-// The transport's numbers.
-// vanilla: CopperGolemAi, TransportItemsBetweenContainers
 const (
 	transportSearchXZ       = 32
 	transportSearchY        = 8
@@ -29,42 +25,21 @@ const (
 	transportVisitedMax     = 10
 	transportUnreachableMax = 50
 	transportCooldownTicks  = 140
-	// transportOpenTick, transportSoundTick: the interaction tick that opens
-	// the chest and sets the state, and the one that plays the sound.
-	transportOpenTick  = 1
-	transportSoundTick = 9
+	transportOpenTick       = 1
+	transportSoundTick      = 9
 )
 
-// priorityTransport ranks the transport above the stroll and glances and
-// below the panic.
 const priorityTransport = 2
 
-// ChestAccess is what the copper golem's transport reads and does at chests.
-// The server implements it over the world's block entities, and a mob only
-// ever holds one for the tick it runs in. A cell is a chest block's.
 type ChestAccess interface {
-	// ChestsIn appends to into the chest cells with a block entity in the
-	// inclusive box, chunk by chunk around its centre in ChunkPos.rangeClosed
-	// order, so the first of two equally near chests is the earlier chunk's.
 	ChestsIn(x0, y0, z0, x1, y1, z1 int32, into [][3]int32) [][3]int32
-	// ChestBlocked is ChestBlock.isChestBlockedAt.
 	ChestBlocked(x, y, z int32) bool
-	// ChestLocked is BaseContainerBlockEntity.isLocked on the cell's own block
-	// entity, not its other half's.
 	ChestLocked(x, y, z int32) bool
-	// ChestInUse reports whether a player or golem has the chest, or its other
-	// half, open.
 	ChestInUse(x, y, z int32) bool
-	// ChestPartner is the other half of a double chest.
 	ChestPartner(x, y, z int32) (cell [3]int32, ok bool)
-	// ChestEmpty reports whether the container, a double chest's both halves,
-	// holds nothing; ok is false where it has no block entity.
 	ChestEmpty(x, y, z int32) (empty, ok bool)
-	// ChestHolds reports whether a slot holds the same item as the stack.
 	ChestHolds(x, y, z int32, item protocol.ItemStack) bool
-	// ChestTake removes up to transportStackMax of the first non-empty slot.
 	ChestTake(x, y, z int32) protocol.ItemStack
-	// ChestPut adds the stack in slot order and returns what did not fit.
 	ChestPut(x, y, z int32, held protocol.ItemStack) protocol.ItemStack
 }
 
@@ -76,7 +51,6 @@ const (
 	transportInteracting
 )
 
-// transportAction is what the golem does at the chest it reached.
 type transportAction uint8
 
 const (
@@ -87,30 +61,19 @@ const (
 	transportPlaceNothing
 )
 
-// copperTransport is TransportItemsBetweenContainers as the golem runs it:
-// take a stack from a copper chest, carry it to a chest that holds the item
-// or is empty, and put it in.
-// vanilla: CopperGolemAi.initIdleActivity
 type copperTransport struct {
-	m      *Mob
-	phase  transportPhase
-	action transportAction
-	target Waypoint
-	has    bool
-	ticks  int
-	// pathed is whether the walk to the target has a path, which the
-	// interaction range reads: a finished path reaches further.
-	pathed bool
-	// pathEnd is the last node of the planned path, the body's own cell for an
-	// empty one; valid while pathed.
-	pathEnd Waypoint
-	// visited and unreachable are VISITED_BLOCK_POSITIONS and
-	// UNREACHABLE_TRANSPORT_BLOCK_POSITIONS, each expiring as a whole.
+	m                              *Mob
+	phase                          transportPhase
+	action                         transportAction
+	target                         Waypoint
+	has                            bool
+	ticks                          int
+	pathed                         bool
+	pathEnd                        Waypoint
 	visited, unreachable           map[Waypoint]struct{}
 	visitedUntil, unreachableUntil int64
 }
 
-// CanStart is the behaviour's start conditions.
 func (g *copperTransport) CanStart(*tickView) bool { return g.canRun() }
 
 func (g *copperTransport) ShouldContinue(*tickView) bool { return g.canRun() }
@@ -124,7 +87,6 @@ func (g *copperTransport) Start(*tickView) {}
 
 func (g *copperTransport) Stop(t *tickView) { g.onStartTravelling(t) }
 
-// Tick is Behavior.tick.
 func (g *copperTransport) Tick(t *tickView) {
 	updated := g.updateInvalidTarget(t)
 	if !g.has {
@@ -148,8 +110,6 @@ func (g *copperTransport) Tick(t *tickView) {
 
 func (g *copperTransport) picking() bool { return g.m.MainHand.Empty() }
 
-// wantedBlock is isWantedBlock: a copper chest to take from, a chest or
-// trapped chest to put into.
 func (g *copperTransport) wantedBlock(t *tickView, c Waypoint) bool {
 	b := registry.BlockOf(t.w.BlockAt(c.X, c.Y, c.Z))
 	if g.picking() {
@@ -158,8 +118,6 @@ func (g *copperTransport) wantedBlock(t *tickView, c Waypoint) bool {
 	return b == registry.BlockChest || b == registry.BlockTrappedChest
 }
 
-// updateInvalidTarget replaces a target that no longer holds and reports
-// whether it did anything.
 func (g *copperTransport) updateInvalidTarget(t *tickView) bool {
 	if g.hasValidTarget(t) {
 		return false
@@ -190,9 +148,6 @@ func (g *copperTransport) hasValidTarget(t *tickView) bool {
 	return false
 }
 
-// validTravellingPath is hasValidTravellingPath: a walk not yet planned is
-// fine, a planned one must end within reach of the chest and see one of its
-// sides.
 func (g *copperTransport) validTravellingPath(t *tickView) bool {
 	m := g.m
 	fx, fy, fz := m.X, m.Y, m.Z
@@ -205,9 +160,6 @@ func (g *copperTransport) validTravellingPath(t *tickView) bool {
 	return (!g.pathed && !canReach) || (canReach && g.seesTargetSide(t, fx, fy, fz))
 }
 
-// seesTargetSide is canSeeAnyTargetSide: a ray from the point to the middle
-// of any of the chest cell's six faces whose first block collision is the
-// chest cell.
 func (g *copperTransport) seesTargetSide(t *tickView, fx, fy, fz float64) bool {
 	c := g.target
 	for _, d := range [...][3]float64{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}} {
@@ -219,7 +171,6 @@ func (g *copperTransport) seesTargetSide(t *tickView, fx, fy, fz float64) bool {
 	return false
 }
 
-// interactionRange is getInteractionRange: further once the path is done.
 func (g *copperTransport) interactionRange() float64 {
 	if g.pathed && g.m.navDone() {
 		return 1.0
@@ -227,8 +178,6 @@ func (g *copperTransport) interactionRange() float64 {
 	return 0.5
 }
 
-// within is isWithinTargetDistance: the chest's collision bounds grown by
-// dist (0.5 vertically) meet the body's box centred on (cx, cy, cz).
 func (g *copperTransport) within(t *tickView, dist float64, c Waypoint, cx, cy, cz float64) bool {
 	boxes := world.CollisionBoxes(t.w.BlockAt(c.X, c.Y, c.Z))
 	if len(boxes) == 0 {
@@ -250,8 +199,6 @@ func (g *copperTransport) centre() (x, y, z float64) {
 	return g.m.X, g.m.Y + g.m.height()/2, g.m.Z
 }
 
-// findTarget is getTransportTarget: the nearest wanted, unlocked, unblocked
-// chest in the search box that was neither visited nor found unreachable.
 func (g *copperTransport) findTarget(t *tickView) (Waypoint, bool) {
 	m := g.m
 	c := m.cell()
@@ -271,9 +218,6 @@ func (g *copperTransport) findTarget(t *tickView) (Waypoint, bool) {
 	return best, bestDist != math.MaxFloat64
 }
 
-// blocked reports whether either half of the chest is blocked, which leaves
-// it no container to pick.
-// vanilla: TransportItemTarget.tryCreatePossibleTarget, ChestBlock.getContainer
 func (g *copperTransport) blocked(p Waypoint) bool {
 	if g.m.Chests.ChestBlocked(p.X, p.Y, p.Z) {
 		return true
@@ -282,7 +226,6 @@ func (g *copperTransport) blocked(p Waypoint) bool {
 	return ok && g.m.Chests.ChestBlocked(other[0], other[1], other[2])
 }
 
-// seen is isPositionAlreadyVisited over the chest and its other half.
 func (g *copperTransport) seen(p Waypoint) bool {
 	if g.listed(p) {
 		return true
@@ -302,7 +245,6 @@ func (g *copperTransport) listed(p Waypoint) bool {
 	return ok && now < g.unreachableUntil
 }
 
-// markVisited is setVisitedBlockPos.
 func (g *copperTransport) markVisited(p Waypoint) {
 	g.expire()
 	if len(g.visited) >= transportVisitedMax {
@@ -318,7 +260,6 @@ func (g *copperTransport) markVisited(p Waypoint) {
 	g.visitedUntil = g.m.GameTime + transportMemoryTicks
 }
 
-// markUnreachable is markVisitedBlockPosAsUnreachable.
 func (g *copperTransport) markUnreachable(p Waypoint) {
 	g.expire()
 	delete(g.visited, p)
@@ -336,7 +277,6 @@ func (g *copperTransport) markUnreachable(p Waypoint) {
 	g.unreachableUntil = g.visitedUntil
 }
 
-// expire drops a memory past its time, as a memory with expiry is.
 func (g *copperTransport) expire() {
 	if g.m.GameTime >= g.visitedUntil {
 		clear(g.visited)
@@ -351,7 +291,6 @@ func (g *copperTransport) clearMemories() {
 	clear(g.unreachable)
 }
 
-// stopTargeting is stopTargetingCurrentTarget.
 func (g *copperTransport) stopTargeting() {
 	g.ticks = 0
 	g.has = false
@@ -360,14 +299,12 @@ func (g *copperTransport) stopTargeting() {
 	g.m.stopSeeking()
 }
 
-// enterCooldown is enterCooldownAfterNoMatchingTargetFound.
 func (g *copperTransport) enterCooldown() {
 	g.stopTargeting()
 	g.m.copper.cooldown = transportCooldownTicks
 	g.clearMemories()
 }
 
-// onStartTravelling closes the chest and returns the golem to idle.
 func (g *copperTransport) onStartTravelling(t *tickView) {
 	g.m.copperCloseChest(t)
 	g.m.SetMetadataCopperState(copperStateIdle)
@@ -389,13 +326,11 @@ func (g *copperTransport) walkTowardsTarget(t *tickView) {
 	}
 }
 
-// otherInteracting is isAnotherMobInteractingWithTarget.
 func (g *copperTransport) otherInteracting(*tickView) bool {
 	c := g.target
 	return g.m.Chests.ChestInUse(c.X, c.Y, c.Z)
 }
 
-// travel is onTravelToTarget.
 func (g *copperTransport) travel(t *tickView) {
 	x, y, z := g.centre()
 	switch {
@@ -410,7 +345,6 @@ func (g *copperTransport) travel(t *tickView) {
 	}
 }
 
-// startInteraction is startOnReachedTargetInteraction.
 func (g *copperTransport) startInteraction(t *tickView) {
 	c := g.target
 	empty, _ := g.m.Chests.ChestEmpty(c.X, c.Y, c.Z)
@@ -427,7 +361,6 @@ func (g *copperTransport) startInteraction(t *tickView) {
 	g.phase = transportInteracting
 }
 
-// reached is onReachedTarget.
 func (g *copperTransport) reached(t *tickView) {
 	m := g.m
 	x, y, z := g.centre()
@@ -437,7 +370,6 @@ func (g *copperTransport) reached(t *tickView) {
 	}
 	g.ticks++
 	c := g.target
-	// vanilla: TransportItemsBetweenContainers.onTargetInteraction
 	m.stopSeeking()
 	m.walk.speed = 0
 	m.VX, m.VZ = 0, 0
@@ -450,9 +382,6 @@ func (g *copperTransport) reached(t *tickView) {
 	g.onStartTravelling(t)
 }
 
-// copperActions is CopperGolemAi.getTargetReachedInteractions: the state each
-// action shows and its sound. The ids are vanilla's: its COPPER_GOLEM_ITEM_GET
-// is registered as no_item_get and ITEM_NO_GET as no_item_no_get.
 var copperActions = [...]struct {
 	state int
 	sound registry.Sound
@@ -463,7 +392,6 @@ var copperActions = [...]struct {
 	transportPlaceNothing:  {copperStateDroppingNoItem, registry.SoundEntityCopperGolemItemNoDrop},
 }
 
-// interact is CopperGolemAi.onReachedTargetInteraction at the given tick.
 func (g *copperTransport) interact(t *tickView) {
 	if g.action == transportNone {
 		return
@@ -481,8 +409,6 @@ func (g *copperTransport) interact(t *tickView) {
 	}
 }
 
-// finish is doReachedTargetInteraction at the end of the interaction: the
-// move itself, judged again against the chest as it is now.
 func (g *copperTransport) finish(t *tickView) {
 	m := g.m
 	c := g.target
@@ -497,7 +423,7 @@ func (g *copperTransport) finish(t *tickView) {
 		if !m.MainHand.Empty() {
 			copperChestChanged(t, m, c)
 		}
-		m.DropChances[0] = 2 // vanilla: Mob.setGuaranteedDrop
+		m.DropChances[0] = 2
 		g.stopTargeting()
 		g.clearMemories()
 		return
@@ -517,19 +443,15 @@ func (g *copperTransport) finish(t *tickView) {
 	}
 }
 
-// copperOpenChest is Container.startOpen with setOpenedChestPos.
 func (m *Mob) copperOpenChest(t *tickView, c Waypoint) {
 	m.copper.opened, m.copper.openedAt = true, c
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobChestOpened, X: float64(c.X), Y: float64(c.Y), Z: float64(c.Z)})
 }
 
-// copperChestChanged is the container's setChanged, which its viewers'
-// broadcastChanges sees.
 func copperChestChanged(t *tickView, m *Mob, c Waypoint) {
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobChestChanged, X: float64(c.X), Y: float64(c.Y), Z: float64(c.Z)})
 }
 
-// copperCloseChest is clearOpenedChestPos, which also ends the opener count.
 func (m *Mob) copperCloseChest(t *tickView) {
 	if !m.copper.opened {
 		return
@@ -539,5 +461,4 @@ func (m *Mob) copperCloseChest(t *tickView) {
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobChestClosed, X: float64(c.X), Y: float64(c.Y), Z: float64(c.Z)})
 }
 
-// CopperState is the synched COPPER_GOLEM_STATE.
 func (m *Mob) CopperState() int { return m.copper.state }

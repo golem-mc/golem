@@ -7,27 +7,19 @@ import (
 	"github.com/google/uuid"
 )
 
-// hurtRef is an attacker kept by identity beside the entity ID the live state
-// uses. id is 0 while the UUID is read from a save and not yet matched to a
-// loaded entity.
-// vanilla: EntityReference
 type hurtRef struct {
 	id   int32
 	uuid uuid.UUID
 	ok   bool
 }
 
-// note remembers the attacker's identity when it is known.
 func (r *hurtRef) note(id int32, who uuid.UUID) {
 	if who != uuid.Nil {
 		*r = hurtRef{id: id, uuid: who, ok: true}
 	}
 }
 
-// rememberHurtAttacker records the living cause of a landed blow.
 func (m *Mob) rememberHurtAttacker(damageType registry.DamageType, id int32, identity uuid.UUID) bool {
-	// A breeze's brain answers HURT_BY even for a wind charge.
-	// vanilla: LivingEntity.resolveMobResponsibleForDamage
 	if id == 0 || damageType.InTag(registry.DamageTypeTagIDNoAnger) ||
 		damageType == rules.DamageTypeWindCharge && m.Type != TypeBreeze && m.inTag(registry.EntityTypeTagIDNoAngerFromWindCharge) {
 		return false
@@ -37,11 +29,8 @@ func (m *Mob) rememberHurtAttacker(damageType registry.DamageType, id int32, ide
 	return true
 }
 
-// HurtAttackerUUID is the identity retained for matching the saved attacker.
 func (m *Mob) HurtAttackerUUID() uuid.UUID { return m.grudge.uuid }
 
-// ResolveSquidAttacker refreshes a squid's saved or live grudge using the
-// world's living-entity indexes. The UUID survives a temporary unload.
 func (m *Mob) ResolveSquidAttacker(resolve func(uuid.UUID) (id int32, dead bool)) {
 	if !m.grudge.ok {
 		return
@@ -54,8 +43,6 @@ func (m *Mob) ResolveSquidAttacker(resolve func(uuid.UUID) (id int32, dead bool)
 	m.grudge.id, m.lastAttackerID, m.retaliate = id, id, id
 }
 
-// saveHurtBy writes the player credit and the last attacker.
-// vanilla: LivingEntity.addAdditionalSaveData
 func (m *Mob) saveHurtBy(tag nbt.CompoundTag) {
 	if m.playerMemoryTicks > 0 && m.credit.ok && (m.credit.id == m.playerCreditID || m.credit.id == 0) {
 		tag.Set("last_hurt_by_player", nbt.UUIDToIntArray(m.credit.uuid))
@@ -67,9 +54,6 @@ func (m *Mob) saveHurtBy(tag nbt.CompoundTag) {
 	}
 }
 
-// loadHurtBy reads what saveHurtBy wrote; the entity IDs follow in
-// learnHurtRefs once the attackers are loaded.
-// vanilla: LivingEntity.readAdditionalSaveData
 func (m *Mob) loadHurtBy(compound nbt.Compound) {
 	if who, ok := nbt.UUIDField(compound, "last_hurt_by_player"); ok {
 		ticks, _ := nbt.IntField(compound, "last_hurt_by_player_memory_time")
@@ -86,8 +70,6 @@ func (m *Mob) loadHurtBy(compound nbt.Compound) {
 	}
 }
 
-// learnHurtRefs pairs the attackers' entity IDs with their identities from the
-// bodies around: a saved one finds its ID, a live one gives its UUID.
 func (m *Mob) learnHurtRefs(players []Player, others []*Mob) {
 	if m.credit.ok && m.credit.id == 0 {
 		for i := range players {

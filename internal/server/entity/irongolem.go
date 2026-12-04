@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// ironGolemGoals wires defense, anger, melee, village movement and flower offers.
-// vanilla: IronGolem.registerGoals
 func ironGolemGoals(m *Mob) []goalEntry {
 	return []goalEntry{
 		{&defendVillageGoal{m: m}, 1, GoalTarget, goalAlternateTicks},
@@ -33,7 +31,6 @@ func ironGolemGoals(m *Mob) []goalEntry {
 	}
 }
 
-// golemCanAttack is IronGolem.canAttack, including LivingEntity's team check.
 func (m *Mob) golemCanAttack(t *tickView, p *Player) bool {
 	if m.alliedTo(p) {
 		return false
@@ -45,7 +42,6 @@ func (m *Mob) golemCanAttack(t *tickView, p *Player) bool {
 	return o != nil && o.Type != TypeCreeper
 }
 
-// golemBlow rolls IronGolem.doHurtTarget's half-base plus a bounded integer.
 func (m *Mob) golemBlow(ev *MobEvent) {
 	damage := float32(ev.Damage)
 	if int(damage) > 0 {
@@ -54,8 +50,6 @@ func (m *Mob) golemBlow(ev *MobEvent) {
 	ev.Damage = float64(damage)
 }
 
-// defendVillageGoal is DefendVillageTargetGoal: a visible villager's reputation
-// of -100 or worse names a visible player in the golem's inflated search box.
 type defendVillageGoal struct {
 	m      *Mob
 	target int32
@@ -66,8 +60,6 @@ func (g *defendVillageGoal) CanStart(t *tickView) bool {
 	if m.PlayerCreated {
 		return false
 	}
-	// potentialTarget survives stop and reputation changes.
-	// vanilla: DefendVillageTargetGoal.canUse, TargetGoal.stop
 	remembered := t.playerByID(g.target)
 	canStart := remembered != nil && t.canAttackPlayer(remembered)
 	players := make([]*Player, 0, len(t.players))
@@ -112,8 +104,6 @@ func (g *defendVillageGoal) inBox(x, y, z, width, height float64) bool {
 	return boxesOverlap(m.X, m.Y-8, m.Z, m.width()+20, m.height()+16, x, y, z, width, height)
 }
 
-// playerInBox tests the feet, rather than the body bounds.
-// vanilla: ServerEntityGetter.getNearbyPlayers
 func (g *defendVillageGoal) playerInBox(p *Player) bool {
 	m := g.m
 	half := m.width()/2 + 10
@@ -130,8 +120,6 @@ func (g *defendVillageGoal) ShouldContinue(t *tickView) bool {
 }
 func (g *defendVillageGoal) Stop(*tickView) { g.m.SetMetadataTargetID(0) }
 
-// golemApproachGoal is the fallback when melee cannot find a path to the target.
-// vanilla: MoveTowardsTargetGoal
 type golemApproachGoal struct {
 	randomStroll
 	targetID int32
@@ -167,11 +155,9 @@ func (m *Mob) villageDistanceAt(p Waypoint, limit int) int {
 }
 
 func (m *Mob) golemTowards(t *tickView, x, z float64, spread int, land bool) (Waypoint, bool) {
-	// The shared search points away from its argument.
 	return directedRandomPos(t.w, m, 2*m.X-x, 2*m.Z-z, spread, 7, land)
 }
 
-// vanilla: MoveBackToVillageGoal.getPosition, BehaviorUtils.findSectionClosestToVillage
 func (m *Mob) golemReturnPos(t *tickView) (Waypoint, bool) {
 	if m.Village == nil {
 		return Waypoint{}, false
@@ -194,7 +180,6 @@ func (m *Mob) golemReturnPos(t *tickView) (Waypoint, bool) {
 	return m.golemTowards(t, float64(target.X*16+8)+0.5, float64(target.Z*16+8)+0.5, 10, false)
 }
 
-// vanilla: GolemRandomStrollInVillageGoal.getPosition
 func (m *Mob) golemStrollPos(t *tickView) (Waypoint, bool) {
 	if m.Rand.Float32() < 0.3 {
 		return landRandomPos(t.w, m, 10, 7)
@@ -260,10 +245,8 @@ func (m *Mob) golemPOIPos(t *tickView) (Waypoint, bool) {
 	return m.golemTowards(t, float64(p.X)+0.5, float64(p.Z)+0.5, 10, true)
 }
 
-// ForceGolemFlowerOffer forces the next eligible flower roll for a test.
 func (m *Mob) ForceGolemFlowerOffer() { m.forceFlowerOffer = true }
 
-// offerFlowerGoal gives a candidate in sight a poppy. vanilla: OfferFlowerGoal
 type offerFlowerGoal struct {
 	m      *Mob
 	target *Mob
@@ -312,7 +295,6 @@ func (g *offerFlowerGoal) Stop(t *tickView) {
 	m, target := g.m, g.target
 	m.OfferFlowerTicks = 0
 	g.target = nil
-	// vanilla: OfferFlowerGoal.stop
 	if g.left == 0 && target != nil && target.Alive() && target.inTag(registry.EntityTypeTagIDAcceptsIronGolemGift) &&
 		target.Antenna.Empty() &&
 		boxesOverlap(m.X, m.Y-2, m.Z, m.width()+12, m.height()+4, target.X, target.Y, target.Z, target.width(), target.height()) {

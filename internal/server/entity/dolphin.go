@@ -8,17 +8,14 @@ import (
 	"github.com/google/uuid"
 )
 
-// TypeDolphin is minecraft:dolphin.
 const TypeDolphin = registry.EntityTypeDolphin
 
-// vanilla: Dolphin.TOTAL_AIR_SUPPLY, TOTAL_MOISTNESS_LEVEL
 const (
 	dolphinMaxAir       = 4800
 	dolphinMaxMoistness = 2400
 )
 
 func init() {
-	// vanilla: EntityTypes.DOLPHIN, Dolphin.createAttributes
 	kinds[TypeDolphin] = &kind{
 		maxHeadXRot: 1, maxHeadYRot: 1,
 		name: "Dolphin", width: float64(float32(0.9)), height: float64(float32(0.6)), eyeHeight: float64(float32(0.3)),
@@ -38,12 +35,10 @@ type dolphinState struct {
 	treasureReady, treasureFound bool
 }
 
-// DolphinData is Dolphin's synched fish and moistness state.
 func (m *Mob) DolphinData() (gotFish bool, moistness int) {
 	return m.dolphin.gotFish, m.dolphin.moistness
 }
 
-// vanilla: Dolphin.tick
 func (m *Mob) dolphinStep(w World, events []MobEvent) []MobEvent {
 	if m.Type != TypeDolphin {
 		return events
@@ -89,14 +84,12 @@ func dolphinGoals(m *Mob) []goalEntry {
 }
 
 func (m *Mob) dolphinMoveControl(w World) {
-	// vanilla: SmoothSwimmingMoveControl(85,10,0.02,0.1,true)
 	if m.InWater() {
 		m.VY += 0.005
 	}
 	m.dolphin.speed, m.dolphin.up = m.smoothSwimMoveControl(w, float64(float32(0.02)), float64(float32(0.1)))
 }
 
-// breathAirGoal is BreathAirGoal, which cannot be interrupted until refilled.
 type breathAirGoal struct{ m *Mob }
 
 func (g *breathAirGoal) Uninterruptible() bool           { return true }
@@ -107,7 +100,6 @@ func (g *breathAirGoal) Stop(*tickView)                  {}
 func (g *breathAirGoal) Tick(t *tickView) {
 	m := g.m
 	g.findAir(t.w)
-	// BreathAirGoal.tick moves once in addition to ordinary travel.
 	m.smoothSwimTravelInput(0.02, m.dolphin.up)
 	m.move(t.w, &t.contacts, m.VX, m.VY, m.VZ)
 }
@@ -115,7 +107,6 @@ func (g *breathAirGoal) findAir(w World) {
 	m := g.m
 	at := m.cell()
 	dest := Waypoint{X: at.X, Y: at.Y + 8, Z: at.Z}
-	// vanilla: BlockPos.neighborColumn, centre then N/E/S/W at each height.
 search:
 	for y := at.Y; y <= at.Y+8; y++ {
 		for _, d := range [5][2]int32{{0, 0}, {0, -1}, {1, 0}, {0, 1}, {-1, 0}} {
@@ -130,7 +121,6 @@ search:
 	m.swimTo(w, float64(dest.X), float64(dest.Y+1), float64(dest.Z), 1)
 }
 
-// tryFindWaterGoal is TryFindWaterGoal's direct move-control request on land.
 type tryFindWaterGoal struct{ m *Mob }
 
 func (g *tryFindWaterGoal) CanStart(t *tickView) bool {
@@ -156,7 +146,6 @@ func (g *tryFindWaterGoal) Tick(*tickView) {}
 func (g *tryFindWaterGoal) Stop(*tickView) {}
 
 func dolphinSpawnOk(w SpawnWorld, x, y, z int32) bool {
-	// vanilla: AgeableWaterCreature.checkSurfaceAgeableWaterCreatureSpawnRules
 	sea := w.SeaLevel()
 	return y >= sea-13 && y <= sea && rules.IsWater(w.BlockAt(x, y, z)) && rules.IsWater(w.BlockAt(x, y-1, z)) && registry.BlockOf(w.BlockAt(x, y+1, z)) == registry.BlockWater
 }
@@ -165,12 +154,9 @@ func (m *Mob) waterSplash(events []MobEvent, vx, vy, vz float64) []MobEvent {
 	scale := float32(0.2)
 	switch {
 	case m.Steered():
-		// A riding player's movement is zero on the server: rideTick clears
-		// it and the client moves the player.
 		vx, vy, vz, scale = 0, 0, 0, 0.9
 	case m.Horse.Rider == uuid.Nil && !m.NoAI && len(m.Passengers) > 0 &&
 		!m.Passengers[0].inTag(registry.EntityTypeTagIDNonControllingRider):
-		// vanilla: Mob.getControllingPassenger
 		p := m.Passengers[0]
 		vx, vy, vz, scale = p.VX, p.VY, p.VZ, 0.9
 	}

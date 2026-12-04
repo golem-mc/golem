@@ -7,48 +7,30 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// The llama's spit.
-// vanilla: LlamaSpit, Llama.spit, RangedAttackGoal
 const (
-	// LlamaSpitDamage is the hurt of a spit that lands.
-	LlamaSpitDamage  = 1.0
-	llamaSpitGravity = 0.06
-	// llamaSpitDrag is getAirDrag, a float field.
-	llamaSpitDrag = float64(float32(0.99))
-	// llamaSpitPower and llamaSpitInaccuracy are spawnProjectileUsingShoot's.
-	llamaSpitPower      = 1.5
-	llamaSpitInaccuracy = 10
-	// llamaSpitInterval is RangedAttackGoal's attack interval, min and max alike.
-	llamaSpitInterval = 40
-	// llamaSpitRadius is the goal's attack radius.
-	llamaSpitRadius = 20.0
-	llamaSpitSpeed  = 1.25
-	// llamaSpitAimHeight is the share of the target's height aimed at.
-	llamaSpitAimHeight = 0.3333333333333333
-	// llamaSpitLift is the arc's compensation per block of distance, 0.2f.
-	llamaSpitLift = float64(float32(0.2))
-	// llamaWolfFollow scales the follow range of the wolf hunt.
-	llamaWolfFollow = 0.25
-	// llamaSpitPitchSpread is the sound pitch's deviation.
+	LlamaSpitDamage      = 1.0
+	llamaSpitGravity     = 0.06
+	llamaSpitDrag        = float64(float32(0.99))
+	llamaSpitPower       = 1.5
+	llamaSpitInaccuracy  = 10
+	llamaSpitInterval    = 40
+	llamaSpitRadius      = 20.0
+	llamaSpitSpeed       = 1.25
+	llamaSpitAimHeight   = 0.3333333333333333
+	llamaSpitLift        = float64(float32(0.2))
+	llamaWolfFollow      = 0.25
 	llamaSpitPitchSpread = 0.2
 )
 
-// isWildWolf is LlamaAttackWolfGoal's selector: a wolf nobody has tamed.
 func isWildWolf(o *Mob) bool { return o.Type == TypeWolf && !o.Tamable.Tame }
 
-// takeDidSpit reads and clears didSpit.
-// vanilla: Llama.LlamaHurtByTargetGoal.canContinueToUse
 func (m *Mob) takeDidSpit() bool {
 	spat := m.Horse.didSpit
 	m.Horse.didSpit = false
 	return spat
 }
 
-// stepSpit is LlamaSpit.tick: the flight's hit is taken over the whole move,
-// a body hit hurts and the spit flies on, a block ends it; then it drags,
-// falls, and is discarded when its box holds no air or it is in water.
 func (t *Thrown) stepSpit(w World, owner *ArrowTarget, targets []ArrowTarget) []ThrownEvent {
-	// Fluid contact and fire ticking precede flight.
 	events, _ := t.touchWater(w)
 	if t.FireTicks > 0 {
 		t.FireTicks--
@@ -62,7 +44,6 @@ func (t *Thrown) stepSpit(w World, owner *ArrowTarget, targets []ArrowTarget) []
 	}
 	hit, hitX, hitY, hitZ := sweepThrownTargets(t, targets, thrownHitMargin(t.TickCount), ownerVehicle,
 		t.X, t.Y, t.Z, hitEndX, hitEndY, hitEndZ)
-	// A deflection turns the velocity, not this tick's move.
 	mx, my, mz := t.VX, t.VY, t.VZ
 	switch {
 	case hit != nil && deflectsProjectile(hit, false):
@@ -80,7 +61,6 @@ func (t *Thrown) stepSpit(w World, owner *ArrowTarget, targets []ArrowTarget) []
 				HitX: hitEndX, HitY: hitEndY, HitZ: hitEndZ, State: clip.state, Border: clip.border}})
 	}
 
-	// vanilla: Projectile.checkLeftOwner, settled at the box the flight started in
 	if !t.leftOwner {
 		if owner == nil {
 			t.leftOwner = true
@@ -99,7 +79,6 @@ func (t *Thrown) stepSpit(w World, owner *ArrowTarget, targets []ArrowTarget) []
 	t.SetPos(t.X+mx, t.Y+my, t.Z+mz)
 	t.VX *= llamaSpitDrag
 	t.VY *= llamaSpitDrag
-	// vanilla: LlamaSpit.tick applyGravity, Entity.isNoGravity
 	if !t.NoGravity {
 		t.VY -= llamaSpitGravity
 	}
@@ -107,8 +86,6 @@ func (t *Thrown) stepSpit(w World, owner *ArrowTarget, targets []ArrowTarget) []
 	return events
 }
 
-// spitBoxSolidOrWet reports a box with no air block in it, or a body in
-// water. vanilla: LlamaSpit.tick
 func spitBoxSolidOrWet(w World, t *Thrown) bool {
 	x0, x1 := int32(math.Floor(t.X-ThrownHalfSize)), int32(math.Floor(t.X+ThrownHalfSize))
 	y0, y1 := int32(math.Floor(t.Y)), int32(math.Floor(t.Y+ThrownHeight))
@@ -125,21 +102,16 @@ func spitBoxSolidOrWet(w World, t *Thrown) bool {
 	return true
 }
 
-// rangedGoal is RangedAttackGoal(speed, interval, radius): close in until the
-// target is within radius blocks and in sight for five ticks, then fire every
-// interval ticks.
 type rangedGoal struct {
-	m        *Mob
-	speed    float64
-	interval int
-	radius   float64
-	// fire is performRangedAttack, given the target and its height.
+	m          *Mob
+	speed      float64
+	interval   int
+	radius     float64
 	fire       func(t *tickView, p *Player, height float64)
 	seeTime    int
 	attackTime int
 }
 
-// newSpitGoal is the llama's RangedAttackGoal(1.25, 40, 20) at priority 3.
 func newSpitGoal(m *Mob) *rangedGoal {
 	return &rangedGoal{m: m, speed: llamaSpitSpeed, interval: llamaSpitInterval, radius: llamaSpitRadius, fire: m.spit}
 }
@@ -190,7 +162,6 @@ func (g *rangedGoal) Tick(t *tickView) {
 	}
 }
 
-// targetBody is the target's height and eye height above its feet.
 func (p *Player) targetBody(t *tickView) (height, eye float64) {
 	if o := t.mobByID(p.EntityID); o != nil {
 		return o.height(), o.eyeHeight()
@@ -199,9 +170,6 @@ func (p *Player) targetBody(t *tickView) (height, eye float64) {
 	return height, eye
 }
 
-// spit is Llama.spit: the spit starts beside the llama along its body and is
-// aimed a third up the target, lifted a fifth of the distance, with the
-// shoot's noise drawn from the llama's own source.
 func (m *Mob) spit(t *tickView, p *Player, targetHeight float64) {
 	rad := float64(m.Yaw) * math.Pi / 180
 	reach := (m.width() + 1) * 0.5

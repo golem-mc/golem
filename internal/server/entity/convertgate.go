@@ -1,8 +1,5 @@
 package entity
 
-// mayConvert asks the server whether the body may turn into into. A refused
-// conversion is abandoned, so it is not asked again every tick: the timer
-// that led to it starts over.
 func (m *Mob) mayConvert(into MobType) bool {
 	if m.Convert == nil || m.Convert(m, into) {
 		return true

@@ -8,9 +8,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// WaterSensitiveStep bites a water-sensitive body that stands in water or
-// rain, whether or not its AI runs.
-// vanilla: LivingEntity.aiStep
 func (m *Mob) WaterSensitiveStep(w World, events []MobEvent) []MobEvent {
 	if m.Dead || !m.kind().waterSensitive {
 		return events
@@ -21,29 +18,17 @@ func (m *Mob) WaterSensitiveStep(w World, events []MobEvent) []MobEvent {
 	return events
 }
 
-// HurtByWaterSplash is a water bottle's shatter reaching a water-sensitive
-// body: one point of indirect magic, then an enderman's 64 teleport tries.
-// The caller has checked the 4-block reach.
-// vanilla: AbstractThrownPotion.onHitAsWater, EnderMan.hurtWithCleanWater
 func (m *Mob) HurtByWaterSplash(fromX, fromZ float64, owner HurtSource) HurtResult {
 	if !m.kind().waterSensitive || m.Dead || m.InvulnerableTo(rules.DamageTypeIndirectMagic, owner.Creative) {
 		return HurtResult{}
 	}
 	hurt := m.hurtVia(waterSplashDamage, rules.DamageTypeIndirectMagic, owner, uuid.Nil, fromX-m.X, fromZ-m.Z, nil)
-	// The teleport tells of itself through the enderman's hurt events; only
-	// real damage is landed.
 	m.repeatedlyTryToTeleport()
 	return hurt
 }
 
-// waterSplashDamage is the blow of a water bottle on a water-sensitive body.
-// vanilla: AbstractThrownPotion.onHitAsWater
 const waterSplashDamage = 1.0
 
-// snowGolemStep is the snow golem's end of aiStep: melting where
-// snow_golem_melts holds, and a snow trail at the four corners of its feet,
-// requested here and placed by the server if mob_griefing allows.
-// vanilla: LivingEntity.aiStep, SnowGolem.aiStep
 func (m *Mob) snowGolemStep(w World, events []MobEvent) []MobEvent {
 	if m.Dead {
 		return events
@@ -67,7 +52,6 @@ func (m *Mob) snowGolemStep(w World, events []MobEvent) []MobEvent {
 	return events
 }
 
-// bite lands a point of damage with nobody behind it.
 func (m *Mob) bite(damageType registry.DamageType, events []MobEvent) []MobEvent {
 	if hurt := m.plainHurt(1, damageType, false); hurt.BodyHurt {
 		m.noteLastDamage(damageType)
@@ -78,24 +62,18 @@ func (m *Mob) bite(damageType registry.DamageType, events []MobEvent) []MobEvent
 	return events
 }
 
-// The snow golem's RangedAttackGoal(1.25, 20, 10) and Snowball shot.
-// vanilla: SnowGolem.registerGoals, SnowGolem.performRangedAttack
 const (
-	snowballSpeed    = 1.25
-	snowballInterval = 20
-	snowballRadius   = 10.0
-	// snowballScanInterval is NearestAttackableTargetGoal's randomInterval 10.
+	snowballSpeed        = 1.25
+	snowballInterval     = 20
+	snowballRadius       = 10.0
 	snowballScanInterval = 10
 	snowballPower        = 1.6
 	snowballInaccuracy   = 12
-	// snowballEyeDrop is the 1.1f below the target's eye the shot aims at.
-	snowballEyeDrop = float64(float32(1.1))
-	// snowballStartDrop is the 0.1f below the golem's eye the snowball starts at.
-	snowballStartDrop = float64(float32(0.1))
-	snowballLift      = float64(float32(0.2))
+	snowballEyeDrop      = float64(float32(1.1))
+	snowballStartDrop    = float64(float32(0.1))
+	snowballLift         = float64(float32(0.2))
 )
 
-// throwSnowball is SnowGolem.performRangedAttack.
 func (m *Mob) throwSnowball(t *tickView, p *Player, _ float64) {
 	_, eye := p.targetBody(t)
 	y := m.Y + m.eyeHeight() - snowballStartDrop
@@ -106,9 +84,6 @@ func (m *Mob) throwSnowball(t *tickView, p *Player, _ float64) {
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobThrewSnowball, X: m.X, Y: y, Z: m.Z, VX: vx, VY: vy, VZ: vz, Pitch: pitch})
 }
 
-// golemCrackLevel is Crackiness.GOLEM.byFraction for an iron golem: 0 none, 1
-// low, 2 medium, 3 high; other kinds have none.
-// vanilla: Crackiness.GOLEM
 func (m *Mob) golemCrackLevel() int {
 	if m.Type != TypeIronGolem {
 		return 0
@@ -124,15 +99,12 @@ func (m *Mob) golemCrackLevel() int {
 	return 0
 }
 
-// HealIronGolem is IronGolem.mobInteract's iron ingot: 25 health, reporting
-// whether the health changed.
 func (m *Mob) HealIronGolem() bool {
 	before := m.Health
 	m.heal(25)
 	return m.Health != before
 }
 
-// golemCrackStep turns the crack level a blow crossed into its event.
 func (m *Mob) golemCrackStep(events []MobEvent) []MobEvent {
 	if !m.golemCracked {
 		return events
