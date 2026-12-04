@@ -103,6 +103,8 @@ func (k ThrownKind) IsFireball() bool {
 	return k == ThrownSmallFireball || k == ThrownLargeFireball || k == ThrownWitherSkull || k == ThrownDragonFireball
 }
 
+func (k ThrownKind) NeverOnFire() bool { return k == ThrownShulkerBullet || k == ThrownWitherSkull }
+
 // Burns reports a projectile that sets itself on fire each tick, so its hit
 // primes TNT and lights campfires and candles.
 // vanilla: AbstractHurtingProjectile.shouldBurn
@@ -532,8 +534,9 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	moves := [1]bodyMove{{fx: fromX, fy: fromY, fz: fromZ, tx: t.X, ty: t.Y, tz: t.Z}}
 	snow, inLava := false, false
 	var burn burnEffects
-	wasOnFire := t.FireTicks > 0
 	previousFire := t.FireTicks
+	neverOnFire := t.Kind.NeverOnFire()
+	wasOnFire := previousFire > 0 && !neverOnFire
 	walkInside(w, moves[:], t.blockBox(0, 0, 0), func(x, y, z int32, state uint16, step int, from AABB, dx, dy, dz float64) bool {
 		t.VY, _ = projectileBubblePush(w, x, y, z, state, from, dx, dy, dz, t.VY, pearl, &bubbles)
 		isSnow, fire := rules.IsPowderSnow(state), rules.IsFire(state)
@@ -560,7 +563,7 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	if wasOnFire && t.FireTicks <= 0 {
 		events = append(events, ThrownEvent{Kind: ThrownExtinguished, X: t.X, Y: t.Y, Z: t.Z})
 	}
-	if (bullet || t.Kind == ThrownWitherSkull) && t.FireTicks <= previousFire {
+	if neverOnFire && t.FireTicks <= previousFire {
 		t.FireTicks = 0
 	}
 	// vanilla: Entity.baseTick, then AbstractHurtingProjectile.tick's ignite
