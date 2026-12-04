@@ -103,25 +103,19 @@ The vanilla source is the specification of behaviour, not a design to copy.
 
 ## Comments
 
-The code is the source of truth. Read the code, not the comments: where they disagree, the
-code wins, so fix or delete the comment. Comments go stale and cost every reader tokens and
-time, so write none by default. A comment earns its line only for what the code cannot
-show, in one short line:
+As few as possible. The code is the source of truth: read the code, never a comment about
+it, and where they disagree, delete the comment. Write a comment only when it is really
+necessary: when the next reader, who reads only the code, would otherwise very likely break
+it. In practice, that means:
 
-- the vanilla source, as a tag: `// vanilla: ServerExplosion.calculateExplodedPositions`;
-- a deliberate difference from vanilla;
-- an invariant, a lock order or a trap that the code alone does not reveal;
-- the unit of a number, or where a constant comes from.
+- an ordering, lock order or invariant that the code cannot enforce or show;
+- a deliberate difference from vanilla.
 
-Never:
-- restate or narrate the code;
-- explain vanilla's behaviour in prose;
-- describe history ("now", "no longer", "fixed");
-- name the issue, test or person behind a change.
-
-Doc comments are for the plugin API (`plugin`, `registry`, `nbt`, `app`): one sentence that
-starts with the name. Elsewhere, a good name replaces the doc comment. When you change code
-under a comment, update or delete the comment.
+That is the whole list. One short line, never prose. No comment restates, explains or
+narrates the code, retells vanilla, records history, or names an issue or person. Instead of
+a comment, use a better name, a smaller function or a test. Doc comments go only on the
+plugin API (`plugin`, `registry`, `nbt`, `app`), as one sentence. When you touch code that
+has a comment, delete the comment unless it still meets this bar.
 
 ## Tests
 
@@ -180,7 +174,7 @@ never in the title. Don't edit this file or CONTRIBUTING.md unless that is the t
 
 Review your own diff:
 
-1. Is there a comment that restates the code or describes the change? Remove it.
+1. Is there any comment that isn't really necessary? Remove it.
 2. Is there more than one new test for one behaviour? Merge them.
 3. Is there a helper that already exists, or a copy of a pattern above? Use the original.
 4. Is there dead code left behind? Delete it.
