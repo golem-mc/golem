@@ -24,6 +24,7 @@ import (
 
 type frameEntity struct {
 	bodySeat
+	entityCounters
 	entity.Filing
 	id   int32
 	uuid uuid.UUID
