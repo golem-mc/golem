@@ -6,16 +6,6 @@ import (
 	"testing"
 )
 
-// The selector's cadence as ordinary unit tests, the way the goals' own
-// behaviour is: each case steps a mob against a world that is nothing but
-// the blocks it sets, and counts the offers and the ticks a goal is given.
-// The black-box tests in internal/server/server_creeper_test.go remain the proof of
-// the spider's daylight drop over the wire.
-
-// cadenceGoal is a goal whose say is counted: it keeps the ages the
-// selector offered it a start on and the ages it was ticked on, and it
-// holds nothing — no controls — so nothing of the mob's own machinery
-// stands in its way.
 type cadenceGoal struct {
 	m        *Mob
 	priority int
@@ -44,8 +34,6 @@ func (g *cadenceGoal) Stop(*tickView) {}
 
 func (g *cadenceGoal) RequiresEveryTick() bool { return g.every }
 
-// controlGoal is a goal of a chosen control that records whether the
-// selector stopped it, for the ridden mount's control-flag test.
 type controlGoal struct {
 	m        *Mob
 	flags    GoalFlags
@@ -62,11 +50,6 @@ func (g *controlGoal) Tick(*tickView)                {}
 func (g *controlGoal) Stop(*tickView)                { g.stopped = true }
 func (g *controlGoal) RequiresEveryTick() bool       { return false }
 
-// TestAMountLosesItsControlledGoalsButKeepsItsTargetGoals holds Mob's
-// control flags over a ridden mount: a rider takes only the MOVE, JUMP and
-// LOOK controls, stopping the goals that hold them, and leaves the mount's
-// target goals — which hold none of those — running.
-// vanilla: Mob.updateControlFlags, GoalSelector.setControlFlag
 func TestAMountLosesItsControlledGoalsButKeepsItsTargetGoals(t *testing.T) {
 	m := NewMob(TypeZombie, 1, 0.5, 64, 0.5, 3)
 	m.ai.goals = nil
@@ -93,13 +76,6 @@ func TestAMountLosesItsControlledGoalsButKeepsItsTargetGoals(t *testing.T) {
 	}
 }
 
-// TestTheSelectorOffersAndTicksOnEveryOtherTick checks the cadence the
-// selector runs at: with the goals swapped for two of the test's own — one
-// that never starts, one that starts the first chance it gets — the
-// offers and the ticks land on the full selections alone. The mob's id is
-// the even four, so the selections are its first tick of life and the even
-// ages after it: the grace of the first tick, which the parity alone
-// would have made a light tick, is part of what the ages list pins.
 func TestTheSelectorOffersAndTicksOnEveryOtherTick(t *testing.T) {
 	w := newTestWorld()
 	floor64(w, t)
@@ -112,8 +88,6 @@ func TestTheSelectorOffersAndTicksOnEveryOtherTick(t *testing.T) {
 	for range 9 {
 		m.Tick(w, nil)
 	}
-	// The full selections of a nine-tick week: the first tick, and the
-	// even ages the id's parity reads even — one, two, four, six, eight.
 	wantSelections := []int{1, 2, 4, 6, 8}
 	if !slices.Equal(hold.offered, wantSelections) {
 		t.Errorf("the idle goal was offered starts on ages %v, want %v", hold.offered, wantSelections)
@@ -126,12 +100,6 @@ func TestTheSelectorOffersAndTicksOnEveryOtherTick(t *testing.T) {
 	}
 }
 
-// The grazing tests. Sheep.ate's half — the fleece back, the lamb grown —
-// is the goal's to say; the block the bite is taken against is the
-// server's, so what these check is which cell the goal names.
-
-// grazingGoal finds the grazing goal a sheep was wired with, the one kind
-// that carries it.
 func grazingGoal(t *testing.T, m *Mob) *eatBlockGoal {
 	t.Helper()
 	for _, g := range m.ai.goals {
@@ -143,16 +111,10 @@ func grazingGoal(t *testing.T, m *Mob) *eatBlockGoal {
 	return nil
 }
 
-// grazingView is the tick view the grazing tests drive the goal against.
 func grazingView(w testWorld) *tickView {
 	return &tickView{w: w}
 }
 
-// TestTheGrazingBiteGrowsTheWoolBackOffTheGrassBlock drives a shorn
-// sheep's grazing by hand: the head goes down with the eating-start
-// event, stays down the forty ticks the animation runs, and four ticks
-// before the raise the bite is taken against the grass block under the
-// feet — the event that names it, and the fleece back on the sheep.
 func TestTheGrazingBiteGrowsTheWoolBackOffTheGrassBlock(t *testing.T) {
 	w := newTestWorld()
 	w.set(0, 63, 0, defaultState(t, "minecraft:grass_block"))
@@ -183,7 +145,6 @@ func TestTheGrazingBiteGrowsTheWoolBackOffTheGrassBlock(t *testing.T) {
 		t.Errorf("the bite named the cell (%.0f,%.0f,%.0f), want the grass block under the feet (0,63,0)",
 			ate.X, ate.Y, ate.Z)
 	}
-	// The last four ticks of the head down, and then the goal lets go.
 	grazing.Tick(view)
 	grazing.Tick(view)
 	if grazing.ShouldContinue(view) {
@@ -195,9 +156,6 @@ func TestTheGrazingBiteGrowsTheWoolBackOffTheGrassBlock(t *testing.T) {
 	}
 }
 
-// TestABiteOfGrassAgesALambBySixtySeconds checks the lamb's half of
-// Sheep.ate: a baby that may still age — an age-locked one stays a lamb —
-// leaps the sixty seconds of growing a bite is worth.
 func TestABiteOfGrassAgesALambBySixtySeconds(t *testing.T) {
 	w := newTestWorld()
 	w.set(0, 63, 0, defaultState(t, "minecraft:grass_block"))
@@ -227,13 +185,6 @@ func TestABiteOfGrassAgesALambBySixtySeconds(t *testing.T) {
 	}
 }
 
-// TestAStrollThatCannotBeWalkedIsGivenUp drives the stroll itself, not a
-// path handed to a body: the goal orders its walk on the selection that
-// starts it and then leaves it alone, so a walk the body never makes a step
-// of is dropped when the stuck watch's hundred-tick window closes. A stroll
-// that re-ordered its walk every selection — vanilla's RandomStrollGoal
-// asks only in start — would re-arm the sampling before the window ever
-// closed and the body would press at its walls forever.
 func TestAStrollThatCannotBeWalkedIsGivenUp(t *testing.T) {
 	stone := defaultState(t, "minecraft:stone")
 	w := newTestWorld()
@@ -246,8 +197,7 @@ func TestAStrollThatCannotBeWalkedIsGivenUp(t *testing.T) {
 	cow.OnGround = true
 	view := &tickView{w: w}
 
-	// The stroll orders its walk; the body is then held where it stands, so
-	// the walk can never be taken a step of its way.
+	// Hold the body in place so the stroll cannot make path progress.
 	for range 2000 {
 		cow.ai.run(cow, view)
 		cow.navigate(w)
@@ -273,10 +223,6 @@ func TestAStrollThatCannotBeWalkedIsGivenUp(t *testing.T) {
 	}
 }
 
-// TestEachKindWalksAtItsOwnGoalSpeeds pins the speed modifiers the kinds'
-// panic, tempt and stroll goals are built with.
-// vanilla: AbstractCow, Pig, Sheep, Chicken, Creeper, Spider registerGoals,
-// AbstractHorse.addBehaviourGoals
 func TestEachKindWalksAtItsOwnGoalSpeeds(t *testing.T) {
 	stone := defaultState(t, "minecraft:stone")
 	w := newTestWorld()
@@ -320,9 +266,6 @@ func TestEachKindWalksAtItsOwnGoalSpeeds(t *testing.T) {
 	}
 }
 
-// TestAStrollPrefersGrass checks the best-of-ten pick: on a floor that is
-// half grass, half stone, a grazer's strolls end on grass more often than
-// the half a blind pick would give.
 func TestAStrollPrefersGrass(t *testing.T) {
 	stone := defaultState(t, "minecraft:stone")
 	grass := defaultState(t, "minecraft:grass_block")

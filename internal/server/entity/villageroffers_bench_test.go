@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// BenchmarkVillagerOfferState measures saving a restock or missed-day demand
-// update for a villager with a full set of offers.
 func BenchmarkVillagerOfferState(b *testing.B) {
 	for _, catchUp := range []bool{false, true} {
 		name := "restock"

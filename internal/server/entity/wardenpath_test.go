@@ -9,7 +9,6 @@ import (
 func wardenPathWorld() testWorld {
 	w := newTestWorld()
 	floor(w, -12, -12, 20, 12, 63, registry.BlockStone.DefaultState())
-	// A low ridge offers a short climbing route and a longer level detour.
 	floor(w, 3, -2, 5, 2, 64, registry.BlockStone.DefaultState())
 	return w
 }

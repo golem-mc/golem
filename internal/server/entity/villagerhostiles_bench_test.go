@@ -5,10 +5,6 @@ import (
 	"testing"
 )
 
-// BenchmarkMobsTickZombiesAndVillagers steps two thousand persistent mobs
-// over 200x200 blocks, zombies and villagers alternating, after a warm-up
-// that leaves about a thousand of them holding a mob target, which every
-// goal resolves by entity ID each tick.
 func BenchmarkMobsTickZombiesAndVillagers(b *testing.B) {
 	stone := defaultState(b, "minecraft:stone")
 	w := newTestWorld()

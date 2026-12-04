@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestAZombifiedPiglinIsBornWithAGoldenWeaponAndNoReinforcements checks
-// ZombifiedPiglin.populateDefaultEquipmentSlots and
-// randomizeReinforcementsChance over many seeds: a golden sword or, one time
-// in twenty, a golden spear; no armour; a reinforcement chance of nought.
 func TestAZombifiedPiglinIsBornWithAGoldenWeaponAndNoReinforcements(t *testing.T) {
 	spears := 0
 	const n = 2000

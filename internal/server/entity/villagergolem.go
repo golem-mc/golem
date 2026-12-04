@@ -2,22 +2,16 @@ package entity
 
 import "math"
 
-// The golem memory and the number of villagers that must agree.
-// vanilla: GolemSensor, Villager.spawnGolemIfNeeded, VillagerPanicTrigger
 const (
-	golemScanRate        = 200 // ticks between sensor scans
-	golemMemory          = 599 // ticks the memory lasts
-	golemVillagerBox     = 10  // blocks the villager search box grows by
+	golemScanRate        = 200
+	golemMemory          = 599
+	golemVillagerBox     = 10
 	golemSleepWindow     = 24000
 	golemGossipVillagers = 5
 	golemPanicVillagers  = 3
 	golemPanicEvery      = 100
 )
 
-// golemStep is the golem sensor and the panic trigger: an iron golem whose
-// box meets the villager's grown by its follow range sets the memory, and a hurt or threatened villager asks for one
-// every 100 ticks.
-// vanilla: GolemSensor.doTick, NearestLivingEntitySensor.doTick, VillagerPanicTrigger.tick
 func (m *Mob) golemStep(t *tickView) {
 	vb := &m.vb
 	if vb.golemScan--; vb.golemScan <= 0 {
@@ -34,21 +28,13 @@ func (m *Mob) golemStep(t *tickView) {
 	}
 }
 
-// GolemDetected sets the golem-seen memory at game time now.
-// vanilla: GolemSensor.golemDetected
 func (m *Mob) GolemDetected(now int64) { m.vb.golemUntil = now + golemMemory }
 
-// WantsGolem reports whether the villager slept within the day and has not
-// seen a golem lately.
-// vanilla: Villager.wantsToSpawnGolem, golemSpawnConditionsMet
 func (m *Mob) WantsGolem() bool {
 	slept := m.vb.lastSlept
 	return slept != 0 && m.GameTime-slept < golemSleepWindow && m.GameTime >= m.vb.golemUntil
 }
 
-// spawnGolemIfNeeded asks the server for a golem when this villager and
-// enough others (counting up to five) around it want one.
-// vanilla: Villager.spawnGolemIfNeeded
 func (m *Mob) spawnGolemIfNeeded(t *tickView, needed int) {
 	if !m.WantsGolem() {
 		return
@@ -64,7 +50,6 @@ func (m *Mob) spawnGolemIfNeeded(t *tickView, needed int) {
 	}
 }
 
-// NearBox reports whether the mob's box meets the other's grown by r.
 func (m *Mob) NearBox(o *Mob, r float64) bool {
 	mw, mh := KindDims(m.Type)
 	ow, oh := KindDims(o.Type)

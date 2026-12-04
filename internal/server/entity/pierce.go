@@ -2,10 +2,8 @@ package entity
 
 import "github.com/golem-mc/golem/registry"
 
-// PiercingMobPadding bounds the horizontal overhang of ordinary mob hitboxes.
 const PiercingMobPadding = 16
 
-// MayExceedPiercingPadding classifies kinds whose hitboxes need a separate search.
 func (m *Mob) MayExceedPiercingPadding() bool {
 	switch m.Type {
 	case TypePhantom, TypeSalmon, TypePufferfish, TypeShulker:
@@ -15,10 +13,6 @@ func (m *Mob) MayExceedPiercingPadding() bool {
 	return k.cube || max(k.width, k.babyWidth)*registry.AttributeScale.Attribute().Max/2 > PiercingMobPadding
 }
 
-// PiercingRay is a piercing jab's look ray: from the eyes along the unit
-// look vector between the reaches (blocks from the eyes), with the hitbox
-// margin, and the attacker's forward speed, which lengthens the far reach
-// (never shortens it).
 type PiercingRay struct {
 	EyeX, EyeY, EyeZ    float64
 	LookX, LookY, LookZ float64
@@ -27,17 +21,11 @@ type PiercingRay struct {
 	Forward             float64
 }
 
-// PiercingHits returns the indices of the boxes the jab hits. A block shape
-// nearer than the minimum reach stops the jab; one beyond it shortens the
-// ray. A box containing the start is hit; one reached only by the margin is
-// hit when nothing solid lies between the margin entry and its centre.
-// vanilla: ProjectileUtil.getHitEntitiesAlong, getManyEntityHitResult
 func PiercingHits(w World, r PiercingRay, boxes []AABB) []int {
 	far := r.MaxReach + max(0, r.Forward)
 	fromX, fromY, fromZ := r.EyeX+r.LookX*r.MinReach, r.EyeY+r.LookY*r.MinReach, r.EyeZ+r.LookZ*r.MinReach
 	toX, toY, toZ := r.EyeX+r.LookX*far, r.EyeY+r.LookY*far, r.EyeZ+r.LookZ*far
 	if c := clipArrowFlight(w, r.EyeX, r.EyeY, r.EyeZ, toX-r.EyeX, toY-r.EyeY, toZ-r.EyeZ); c.ok {
-		// Compared as distances from the eyes.
 		if c.t*far < r.MinReach {
 			return nil
 		}
@@ -61,8 +49,6 @@ func PiercingHits(w World, r PiercingRay, boxes []AABB) []int {
 		if !ok {
 			continue
 		}
-		// From the margin entry toward the box's centre, cut short by the first
-		// solid block.
 		ox, oy, oz := fromX+dx*t, fromY+dy*t, fromZ+dz*t
 		cx, cy, cz := (b.minX+b.maxX)/2, (b.minY+b.maxY)/2, (b.minZ+b.maxZ)/2
 		if c := clipArrowFlight(w, ox, oy, oz, cx-ox, cy-oy, cz-oz); c.ok {
@@ -75,14 +61,10 @@ func PiercingHits(w World, r PiercingRay, boxes []AABB) []int {
 	return hits
 }
 
-// contains is AABB.contains: min faces inclusive, max faces exclusive.
 func (b AABB) contains(x, y, z float64) bool {
 	return x >= b.minX && x < b.maxX && y >= b.minY && y < b.maxY && z >= b.minZ && z < b.maxZ
 }
 
-// clip is AABB.clip: the fraction in (0, 1) of the segment at which it
-// enters the box through a facing face. A segment starting inside enters
-// nothing.
 func (b AABB) clip(x, y, z, dx, dy, dz float64) (float64, bool) {
 	const eps = 1e-7
 	scale, hit := 1.0, false

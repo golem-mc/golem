@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: GoalUtils.hasMalus, WalkNodeEvaluator.getPathTypeStatic
 func TestRandomPositionPicksRejectNeighbourHazards(t *testing.T) {
 	for _, hazard := range []registry.Block{registry.BlockWater, registry.BlockFire, registry.BlockLava, registry.BlockCactus, registry.BlockSweetBerryBush} {
 		t.Run(hazard.Name(), func(t *testing.T) {

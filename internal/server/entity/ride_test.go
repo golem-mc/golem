@@ -9,14 +9,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// The jockey pair as ordinary unit tests: the rolls a finalize hands back and
-// the seat, the despawn and the tick the collection runs on a body riding
-// another. The black-box tests in internal/server/server_jockey_test.go remain the
-// proof of the whole pipeline over the wire.
-
-// TestOnlyTheSpiderItselfRollsItsJockey holds the roll to vanilla's own: the
-// cave spider's finalize overrides the spider's without calling it, so a cave
-// spider never takes a rider, where a spider lands about one in a hundred.
 func TestOnlyTheSpiderItselfRollsItsJockey(t *testing.T) {
 	cave := 0
 	for i := range 2400 {
@@ -46,7 +38,6 @@ func TestOnlyTheSpiderItselfRollsItsJockey(t *testing.T) {
 	}
 }
 
-// vanilla: Entity.push
 func TestOccupiedMobsIgnoreCollisionImpulses(t *testing.T) {
 	for _, passenger := range []string{"mob", "player", "extra-player"} {
 		for _, mountFirst := range []bool{false, true} {
@@ -82,9 +73,6 @@ func TestOccupiedMobsIgnoreCollisionImpulses(t *testing.T) {
 	}
 }
 
-// TestASpiderJockeyWalksToItsTarget is the rider steering a mount whose own
-// goals are off: a skeleton on a spider walks the spider at a player inside
-// its bow's range, closing the distance before the strafe takes over.
 func TestASpiderJockeyWalksToItsTarget(t *testing.T) {
 	w := newTestWorld()
 	stone := defaultState(t, "minecraft:stone")
@@ -113,10 +101,6 @@ func TestASpiderJockeyWalksToItsTarget(t *testing.T) {
 	}
 }
 
-// TestARideEndsWhenEitherBodyDies runs the tick that reports a death: a dead
-// mount puts its passenger down and a dead passenger leaves its mount's back,
-// the seat ending with the body.
-// vanilla: Entity.remove
 func TestARideEndsWhenEitherBodyDies(t *testing.T) {
 	w := newTestWorld()
 	floor64(w, t)

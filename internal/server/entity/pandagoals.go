@@ -9,16 +9,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The panda's flag byte and counters are synched as MetadataIndexPandaFlags,
-// MetadataIndexPandaSneezeCounter and MetadataIndexPandaEatCounter.
 func (m *Mob) PandaFlags() uint8       { return m.panda.flags }
 func (m *Mob) PandaSneezeCounter() int { return m.panda.sneeze }
 func (m *Mob) PandaEatCounter() int    { return m.panda.eat }
 
-// ForcePandaSneeze makes the sneeze goal's next check start.
 func (m *Mob) ForcePandaSneeze() { m.panda.forceSneeze = true }
 
-// SetPandaItems is the tick's view of the pickable items on the ground.
 func (m *Mob) SetPandaItems(items []FoxItem) { m.panda.ground = items }
 
 func (m *Mob) pandaFlag(f uint8) bool { return m.panda.flags&f != 0 }
@@ -33,7 +29,6 @@ func (m *Mob) pandaSetFlag(f uint8, on bool) {
 
 func (m *Mob) pandaEating() bool { return m.panda.eat > 0 }
 
-// pandaCanAct is Panda.canPerformAction.
 func (m *Mob) pandaCanAct() bool {
 	return !m.pandaFlag(pandaFlagOnBack|pandaFlagRoll|pandaFlagSit) && !m.panda.scared && !m.pandaEating()
 }
@@ -46,7 +41,6 @@ func (m *Mob) pandaNotSitting() bool {
 	return true
 }
 
-// pandaTrySit is Panda.tryToSit.
 func (m *Mob) pandaTrySit() {
 	if !m.InWater() {
 		m.walk.speed = 0
@@ -55,13 +49,10 @@ func (m *Mob) pandaTrySit() {
 	}
 }
 
-// pandaEatsFromGround is Panda.canPickUpAndEat's item test.
 func pandaEatsFromGround(item int32) bool {
 	return registry.Item(item).InTag(registry.ItemTagIDPandaEatsFromGround)
 }
 
-// takePanda is Panda.pickUpItem: a panda with an empty main hand takes the
-// whole stack of something it eats.
 func (s *stagedSlots) takePanda(stack protocol.ItemStack) (slot string, count int32, ok bool) {
 	if !s.main.Empty() || !pandaEatsFromGround(stack.ItemID) {
 		return "", 0, false
@@ -70,8 +61,6 @@ func (s *stagedSlots) takePanda(stack protocol.ItemStack) (slot string, count in
 	return "mainhand", stack.Count, true
 }
 
-// PandaSnack is the part of Panda.mobInteract that feeds a panda that cannot
-// breed: it sits and eats the one item, and drops what it held.
 func (m *Mob) PandaSnack(item int32) (held protocol.ItemStack, ok bool) {
 	if m.panda.scared || m.pandaFlag(pandaFlagSit) || m.InWater() {
 		return protocol.ItemStack{}, false
@@ -83,10 +72,8 @@ func (m *Mob) PandaSnack(item int32) (held protocol.ItemStack, ok bool) {
 	return held, true
 }
 
-// PandaScared is Panda.isScared: a worried panda in thunder.
 func (m *Mob) PandaScared() bool { return m.panda.scared }
 
-// PandaStandUp is Panda.mobInteract on a panda lying on its back.
 func (m *Mob) PandaStandUp() bool {
 	if m.panda.scared || !m.pandaFlag(pandaFlagOnBack) {
 		return false
@@ -95,8 +82,6 @@ func (m *Mob) PandaStandUp() bool {
 	return true
 }
 
-// pandaTick is Panda.tick after the goals: the worried panda's shelter, the
-// unhappy, sneeze and roll counters, and eating.
 func (m *Mob) pandaTick(t *tickView) {
 	p := &m.panda
 	thundering := t.w.IsThundering()
@@ -138,12 +123,10 @@ func (m *Mob) pandaTick(t *tickView) {
 	}
 	m.pandaEat(t)
 	if !m.pandaCanAct() {
-		// vanilla: PandaMoveControl.tick
 		m.walk.speed = 0
 	}
 }
 
-// pandaEat is Panda.handleEating and addEatingParticles' sound.
 func (m *Mob) pandaEat(t *tickView) {
 	p := &m.panda
 	held := !m.MainHand.Empty()
@@ -157,7 +140,6 @@ func (m *Mob) pandaEat(t *tickView) {
 		return
 	}
 	if p.eat%5 == 0 {
-		// vanilla: Panda.addEatingParticles evaluates volume before pitch.
 		volume := 0.5 + 0.5*float32(m.Rand.Intn(2))
 		pitch := (m.Rand.Float32()-m.Rand.Float32())*0.2 + 1
 		t.events = append(t.events, MobEvent{Mob: m, Kind: MobSounded, SoundID: registry.SoundEntityPandaEat,
@@ -175,7 +157,6 @@ func (m *Mob) pandaEat(t *tickView) {
 	m.SetMetadataPandaEat(p.eat + 1)
 }
 
-// pandaRoll is Panda.handleRoll: 32 steps, a hop at 7, 15 and 23.
 func (m *Mob) pandaRoll() {
 	p := &m.panda
 	p.rollCount++
@@ -204,8 +185,6 @@ func (m *Mob) pandaRoll() {
 	}
 }
 
-// pandaAfterSneeze is Panda.afterSneeze: the sneeze sound, a hop for the
-// grown pandas within ten blocks, and the gift when mob drops are on.
 func (m *Mob) pandaAfterSneeze(t *tickView) {
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobSounded, SoundID: registry.SoundEntityPandaSneeze, Volume: 1, Pitch: 1})
 	for _, o := range t.others {
@@ -224,8 +203,6 @@ func (m *Mob) pandaAfterSneeze(t *tickView) {
 	}
 }
 
-// pandaItemsWithin lists the item stacks the panda eats from the ground
-// within the box grown by r around it.
 func (m *Mob) pandaItemsWithin(r float64) []FoxItem {
 	var found []FoxItem
 	for _, it := range m.panda.ground {
@@ -237,7 +214,6 @@ func (m *Mob) pandaItemsWithin(r float64) []FoxItem {
 	return found
 }
 
-// pandaSitGoal is Panda.PandaSitGoal.
 type pandaSitGoal struct{ m *Mob }
 
 func (g *pandaSitGoal) Priority() int           { return pandaPrioritySit }
@@ -276,7 +252,6 @@ func (g *pandaSitGoal) Start(t *tickView) {
 	m.panda.sitAfter = 0
 }
 
-// Stop drops what the panda held and waits before the next sit.
 func (g *pandaSitGoal) Stop(t *tickView) {
 	m := g.m
 	if held := m.MainHand; !held.Empty() {
@@ -291,7 +266,6 @@ func (g *pandaSitGoal) Stop(t *tickView) {
 	m.pandaSetFlag(pandaFlagSit, false)
 }
 
-// pandaLieGoal is Panda.PandaLieOnBackGoal.
 type pandaLieGoal struct{ m *Mob }
 
 func (g *pandaLieGoal) Priority() int           { return pandaPriorityLie }
@@ -322,7 +296,6 @@ func (g *pandaLieGoal) Stop(*tickView) {
 	g.m.panda.backAfter = g.m.Age + 200
 }
 
-// pandaGoalBase is the shared half of the one-shot goals that never continue.
 type pandaGoalBase struct{ m *Mob }
 
 func (pandaGoalBase) Flags() GoalFlags              { return 0 }
@@ -331,7 +304,6 @@ func (pandaGoalBase) ShouldContinue(*tickView) bool { return false }
 func (pandaGoalBase) Tick(*tickView)                {}
 func (pandaGoalBase) Stop(*tickView)                {}
 
-// pandaSneezeGoal is Panda.PandaSneezeGoal: a baby's sneeze.
 type pandaSneezeGoal struct{ pandaGoalBase }
 
 func (g *pandaSneezeGoal) Priority() int { return pandaPrioritySneeze }
@@ -353,8 +325,6 @@ func (g *pandaSneezeGoal) CanStart(*tickView) bool {
 
 func (g *pandaSneezeGoal) Start(*tickView) { g.m.pandaSetFlag(pandaFlagSneeze, true) }
 
-// pandaRollGoal is Panda.PandaRollGoal: babies and playful pandas roll,
-// at a ledge or at random.
 type pandaRollGoal struct{ pandaGoalBase }
 
 func (g *pandaRollGoal) Priority() int         { return pandaPriorityRoll }

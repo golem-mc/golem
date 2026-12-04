@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestAngerEndTimeSaves: a kind whose end time is a plain long field saves 0
-// until anger starts or stops; wolves and bees start at -1.
 func TestAngerEndTimeSaves(t *testing.T) {
 	t.Parallel()
 	now := func() int64 { return 1000 }

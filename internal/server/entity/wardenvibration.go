@@ -11,11 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// The warden's dynamic VibrationSystem listener. The server offers each game
-// event; the listener keeps the nearest event offered in one tick, then flies
-// to its eye for one block per tick.
-// vanilla: Warden.VibrationUser, VibrationSystem.Ticker, VibrationSelector
-
 const (
 	wardenVibrationRadius         = 16
 	wardenVibrationCooldownTicks  = 40
@@ -27,32 +22,24 @@ type wardenVibration struct {
 	x, y, z         float64
 	distance        float32
 	event           registry.GameEvent
-	unknownEvent    string // Kept only for unregistered names loaded from NBT.
+	unknownEvent    string
 	tick            int64
 	source          uuid.UUID
 	projectileOwner uuid.UUID
 	hasVibration    bool
 }
 
-// WardenVibrationParticle is the client's vibration particle aimed at the
-// warden as an entity position source.
-// vanilla: VibrationParticleOption, EntityPositionSource
 type WardenVibrationParticle struct {
 	X, Y, Z      float64
 	ArrivalTicks int
 }
 
-// WardenSource is the living entity behind an offered event: a player or a
-// mob body snapshot, or only its UUID when it has left the world.
 type WardenSource struct {
 	ID     uuid.UUID
 	Player *Player
 	Mob    *Mob
 }
 
-// WardenOfferVibration offers a game event, true if this listener took it. A
-// nil source is an event without a living source; a resolved one is validated
-// as vanilla's canTargetEntity does.
 func (m *Mob) WardenOfferVibration(w World, event registry.GameEvent, x, y, z float64, source *WardenSource, projectileOwner uuid.UUID) bool {
 	s := &m.warden
 	if m.Type != TypeWarden || m.Dead || m.NoAI || m.wardenUnderground() ||
@@ -84,8 +71,6 @@ func (m *Mob) WardenOfferVibration(w World, event registry.GameEvent, x, y, z fl
 	offered := wardenVibration{x: x, y: y, z: z, distance: float32(distance), event: event, source: sourceID,
 		projectileOwner: projectileOwner, hasVibration: true}
 	tick := int64(m.GameTime)
-	// An older saved candidate is kept against any offer from a later tick.
-	// vanilla: VibrationSelector.shouldReplaceVibration
 	if !s.vibrationCandidate.hasVibration ||
 		s.vibrationOfferedAge == tick && wardenShouldReplaceVibration(offered, s.vibrationCandidate) {
 		offered.tick = tick
@@ -94,17 +79,11 @@ func (m *Mob) WardenOfferVibration(w World, event registry.GameEvent, x, y, z fl
 	return true
 }
 
-// WardenListensFor reads the warden_can_listen tag: every vibration except
-// flap, plus sculk clicks and a shriek.
-// vanilla: GameEventTags.WARDEN_CAN_LISTEN
 func WardenListensFor(event registry.GameEvent) bool {
 	return event == rules.GameEventSculkSensorTendrilsClicking || event == rules.GameEventShriek ||
 		event != registry.GameEventFlap && world.VibrationFrequency(event) != 0
 }
 
-// wardenShouldReplaceVibration keeps the nearest offer from one game tick,
-// breaking distance ties by frequency.
-// vanilla: VibrationSelector.shouldReplaceVibration
 func wardenShouldReplaceVibration(next, old wardenVibration) bool {
 	if next.distance < old.distance {
 		return true
@@ -156,9 +135,6 @@ func (m *Mob) queueWardenVibration(t *tickView, x, y, z float64, arrival int) {
 		Vibration: &WardenVibrationParticle{X: x, Y: y, Z: z, ArrivalTicks: arrival}})
 }
 
-// receiveWardenVibration animates the tendrils, raises anger and records where
-// to investigate.
-// vanilla: Warden.VibrationUser.onReceiveVibration
 func (m *Mob) receiveWardenVibration(t *tickView, v wardenVibration) {
 	s := &m.warden
 	s.vibrationCooldown = wardenVibrationCooldownTicks
@@ -227,7 +203,6 @@ func (m *Mob) wardenActiveSuspectID() int32 {
 	return 0
 }
 
-// vanilla: VibrationInfo.CODEC
 func (v wardenVibration) encode() *nbt.OrderedCompound {
 	out := nbt.NewOrderedCompound(5)
 	out.Set("game_event", nbt.String(v.event.Name()))
@@ -289,8 +264,6 @@ func decodeWardenVibration(c nbt.Compound) (wardenVibration, bool) {
 	return out, true
 }
 
-// decodeWardenListener reads the saved VibrationSystem.Data. Unlike decode a
-// refused vibration drops alone rather than rejecting the whole listener.
 func decodeWardenListener(c nbt.Compound) (candidate, current wardenVibration, travel int) {
 	selector, ok := nbt.Get[nbt.Compound](c, "selector")
 	if !ok {
@@ -320,7 +293,6 @@ func decodeWardenListener(c nbt.Compound) (candidate, current wardenVibration, t
 	return candidate, current, travel
 }
 
-// vanilla: VibrationSelector.CODEC, VibrationSystem.Data.CODEC
 func vibrationListenerTag(candidate, current wardenVibration, travel int) *nbt.OrderedCompound {
 	selector := nbt.NewOrderedCompound(2)
 	tick := int64(-1)

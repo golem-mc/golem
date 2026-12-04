@@ -124,7 +124,6 @@ func TestDragonWallsAndSlowdown(t *testing.T) {
 		m := NewMob(TypeEnderDragon, 1, 0, 70, 0, 1)
 		m.SetDragonPhase(DragonHolding, 0)
 		m.dragonParts()
-		// Disjoint head, neck and body boxes also check the inclusive maximum cell.
 		for i := range 3 {
 			m.dragon.parts[i] = world.Box{MinX: float64(i*10) + 0.2, MinY: 70.2, MinZ: 0.2, MaxX: float64(i*10 + 1), MaxY: 70.8, MaxZ: 0.8}
 		}
@@ -224,7 +223,6 @@ func TestDragonKillingBlowFliesToPodiumThenDies(t *testing.T) {
 	}
 }
 
-// vanilla: AbstractDragonSittingPhase.onHurt, EnderDragon.hurt
 func TestASittingDragonReflectsShotsAndTakesOffAfterFiftyDamage(t *testing.T) {
 	m := NewMob(TypeEnderDragon, 1, 0, 80, 0, 1)
 	m.SetDragonPhase(DragonHolding, 0)
@@ -254,7 +252,6 @@ func TestASittingDragonReflectsShotsAndTakesOffAfterFiftyDamage(t *testing.T) {
 	}
 }
 
-// vanilla: DragonSittingScanningPhase, DragonSittingAttackingPhase, DragonSittingFlamingPhase
 func TestADragonRunsFourSittingFlamesBeforeTakeoff(t *testing.T) {
 	w := newTestWorld()
 	m := NewMob(TypeEnderDragon, 1, 0, 80, 0, 1)

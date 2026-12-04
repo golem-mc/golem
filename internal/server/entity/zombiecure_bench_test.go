@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkMobsTickCuring steps 24 stationary cures among iron bars, including
-// the one-percent nearby-block scan. The long saved timer keeps every body
-// curing for the whole measurement.
 func BenchmarkMobsTickCuring(b *testing.B) {
 	w := newTestWorld()
 	bars := defaultState(b, "minecraft:iron_bars")

@@ -4,13 +4,6 @@ import (
 	"testing"
 )
 
-// The step sound as ordinary unit tests: the way walked that makes a step,
-// the sound a kind and a block give it, and the states that keep a body
-// from stepping. The black-box test in internal/server/tests/mobs is the proof on
-// the wire.
-
-// stepper is a mob of the kind standing at (0.5, 64, 0.5) on a floor of the
-// named block, with the whole floor beneath it.
 func stepper(t *testing.T, kind MobType, block string) (*Mob, testWorld) {
 	t.Helper()
 	w := newTestWorld()
@@ -20,8 +13,6 @@ func stepper(t *testing.T, kind MobType, block string) (*Mob, testWorld) {
 	return m, w
 }
 
-// walk moves the body n times by (dx, dy, dz) and returns the sounds it
-// made; the step and swim game events beside them are left out.
 func walk(m *Mob, w World, n int, dx, dy, dz float64) []MobEvent {
 	var events []MobEvent
 	for range n {
@@ -36,10 +27,6 @@ func walk(m *Mob, w World, n int, dx, dy, dz float64) []MobEvent {
 	return sounds
 }
 
-// TestAStepSoundPlaysOncePerWholeStepWalked walks in half blocks: the way
-// counts 0.6 of each, so the first sound is at the fourth move (1.2 passes
-// 1) and the next at the seventh (2.1 passes 2).
-// vanilla: Entity.applyMovementEmissionAndPlaySound
 func TestAStepSoundPlaysOncePerWholeStepWalked(t *testing.T) {
 	m, w := stepper(t, TypeCreeper, "minecraft:stone")
 	var at []int
@@ -53,11 +40,6 @@ func TestAStepSoundPlaysOncePerWholeStepWalked(t *testing.T) {
 	}
 }
 
-// TestABodyWalkingInWaterSwimsInsteadOfStepping moves a zombie and a
-// drowned through water over a floor: at the step the swim sound of the
-// kind plays, at the speed's volume, and no block's step.
-// vanilla: Entity.waterSwimSound, Monster.getSwimSound, Drowned.getSwimSound,
-// Hoglin.getSwimSound
 func TestABodyWalkingInWaterSwimsInsteadOfStepping(t *testing.T) {
 	for _, tc := range []struct {
 		kind  MobType

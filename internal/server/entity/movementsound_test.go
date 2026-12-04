@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: CopperGolemOxidationLevels, Camel.playStepSound, CamelHusk.playStepSound
 func TestMovementSoundOverrides(t *testing.T) {
 	copper := NewMob(TypeCopperGolem, 1, 0, 64, 0, 1)
 	for stage, want := range []registry.Sound{registry.SoundEntityCopperGolemStep, registry.SoundEntityCopperGolemStep, registry.SoundEntityCopperGolemWeatheredStep, registry.SoundEntityCopperGolemOxidizedStep} {

@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkMobsTickFlyersAndGatherers steps bees, parrots and villagers with
-// bread on the ground: the flight control, the parrot's air wander, the
-// wanted-item scan and the inventory room the allay shares with them.
 func BenchmarkMobsTickFlyersAndGatherers(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -65, -65, 64, 64, 63, defaultState(b, "minecraft:stone"))

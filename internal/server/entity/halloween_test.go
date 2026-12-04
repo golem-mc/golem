@@ -30,7 +30,6 @@ func halloweenHeads(t *testing.T, kind MobType, local rules.LocalDifficulty, n i
 	return
 }
 
-// rollEquipmentHead is what a killed mob returns from its head slot.
 func (m *Mob) rollEquipmentHead() []protocol.ItemStack {
 	var out []protocol.ItemStack
 	m.lootRand = rand.New(rand.NewSource(m.lootSeed))
@@ -50,9 +49,6 @@ func (m *Mob) rollEquipmentHead() []protocol.ItemStack {
 	return head
 }
 
-// TestHalloweenHeadsOnTheZombieAndSkeletonFamilies checks the quarter of
-// bare heads that get a pumpkin, the tenth of those a jack o'lantern, and
-// that the piece never drops.
 func TestHalloweenHeadsOnTheZombieAndSkeletonFamilies(t *testing.T) {
 	const n = 4000
 	for _, kind := range []MobType{TypeZombie, TypeHusk, TypeDrowned, TypeSkeleton, TypeStray} {

@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestZombieHorseEatsRedMushroomsButNeverFallsInLove: a red mushroom heals and
-// tempers, a golden carrot does neither love nor food.
 func TestZombieHorseEatsRedMushroomsButNeverFallsInLove(t *testing.T) {
 	m := NewMob(TypeZombieHorse, 1, 0, 64, 0, 1)
 	m.Health = 10

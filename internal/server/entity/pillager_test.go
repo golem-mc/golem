@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestACrossbowShotScattersByTheDifficultyInaccuracy: each axis of the shot
-// strays from the aim by at most 0.0172275 x (14 - 4 x difficulty), and
-// reaches into the upper half of that bound over many shots.
-// vanilla: CrossbowAttackMob.performCrossbowAttack, Projectile.getMovementToShoot
 func TestACrossbowShotScattersByTheDifficultyInaccuracy(t *testing.T) {
 	for _, tc := range []struct {
 		difficulty uint8
@@ -48,10 +44,6 @@ func TestACrossbowShotScattersByTheDifficultyInaccuracy(t *testing.T) {
 	}
 }
 
-// TestAPillagerLoadsItsCrossbowTwentyFiveTicksAfterTheDrawStarts: the goal
-// tick that starts the draw is tick 0, and the arrow is loaded on tick 25 with
-// no Quick Charge.
-// vanilla: RangedCrossbowAttackGoal.tick, CrossbowItem.getChargeDuration
 func TestAPillagerLoadsItsCrossbowTwentyFiveTicksAfterTheDrawStarts(t *testing.T) {
 	w := newTestWorld()
 	m := NewMob(TypePillager, 1, 0.5, 64, 0.5, 3)
@@ -71,10 +63,6 @@ func TestAPillagerLoadsItsCrossbowTwentyFiveTicksAfterTheDrawStarts(t *testing.T
 	}
 }
 
-// TestAPillagerWithATargetInRangeLoadsOnTheThirtiethGoalTick: the draw waits
-// for five ticks of sight, then takes 25, and the shot follows a 20 to 39
-// tick wait.
-// vanilla: RangedCrossbowAttackGoal.tick
 func TestAPillagerWithATargetInRangeLoadsOnTheThirtiethGoalTick(t *testing.T) {
 	w := newTestWorld()
 	w.diffUp, w.diff = true, rules.DifficultyHard

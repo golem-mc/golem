@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// griefingWorld is a test world whose mob_griefing rule is on.
 type griefingWorld struct{ testWorld }
 
 func (griefingWorld) MobGriefing() bool { return true }
@@ -18,9 +17,6 @@ func hopWorld(t *testing.T) testWorld {
 	return w
 }
 
-// hopRun walks a rabbit toward (x, 64, z) at the given pace and returns the
-// ticks it hopped on, the ticks it stood on the ground with the path still
-// ahead of it, and its highest point.
 func hopRun(t *testing.T, w World, pace, x, z float64, ticks int) (hops []int, idle int, top float64, m *Mob) {
 	m = NewMob(TypeRabbit, 1, 0.5, 64, 0.5, 5)
 	m.ai.goals, m.ai.running = nil, nil
@@ -44,9 +40,6 @@ func hopRun(t *testing.T, w World, pace, x, z float64, ticks int) (hops []int, i
 	return hops, idle, top, m
 }
 
-// TestARabbitHopsInsteadOfWalking checks RabbitMoveControl: on the ground
-// the rabbit stands still between hops although a path lies ahead, and
-// every hop that leaves the ground is told as entity event 1.
 func TestARabbitHopsInsteadOfWalking(t *testing.T) {
 	w := hopWorld(t)
 	hops, idle, _, m := hopRun(t, w, 1.0, 12.5, 0.5, 120)
@@ -61,9 +54,6 @@ func TestARabbitHopsInsteadOfWalking(t *testing.T) {
 	}
 }
 
-// TestARabbitFleesPlayersWolvesAndMonsters checks the three
-// RabbitAvoidEntityGoals and their distances: 8 blocks for a player, 10 for
-// a wolf and 4 for a monster.
 func TestARabbitFleesPlayersWolvesAndMonsters(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -108,8 +98,6 @@ func TestARabbitFleesPlayersWolvesAndMonsters(t *testing.T) {
 	}
 }
 
-// TestTheKillerBunnyDoesNotFleeAndBites checks Rabbit.setVariant for EVIL:
-// armour 8, attack 3+5, the player hunted and bitten, and no avoiding.
 func TestTheKillerBunnyDoesNotFleeAndBites(t *testing.T) {
 	w := hopWorld(t)
 	players := []Player{{X: 3.5, Y: 64, Z: 0.5, EntityID: 9, Huntable: true}}
@@ -159,9 +147,6 @@ func TestTheKillerBunnyDoesNotFleeAndBites(t *testing.T) {
 	}
 }
 
-// TestARabbitEatsARipeCarrot checks RaidGardenGoal: on the farmland under a
-// full-grown carrot the rabbit eats it, rests for MoreCarrotTicks and does
-// not raid under mob_griefing false.
 func TestARabbitEatsARipeCarrot(t *testing.T) {
 	carrots := func(age string) uint16 {
 		return registry.MustState("minecraft:carrots", map[string]string{"age": age})

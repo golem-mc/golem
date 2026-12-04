@@ -9,17 +9,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The villager's food: what it eats from its inventory, sharing it and the
-// seeds it does not need with other villagers, and breeding on it. The
-// inventory is the piglin's eight slots (piglininv.go).
-
 var (
 	breadItem = registry.MustItem("minecraft:bread")
 	wheatItem = registry.MustItem("minecraft:wheat")
 )
 
-// farmerRequests is the farmer's requestedItems; every other profession's is
-// empty. vanilla: VillagerProfession.FARMER
 var farmerRequests = []int32{
 	wheatItem, registry.MustItem("minecraft:wheat_seeds"),
 	registry.MustItem("minecraft:beetroot_seeds"), registry.MustItem("minecraft:bone_meal"),
@@ -32,20 +26,17 @@ func requestedItems(profession string) []int32 {
 	return nil
 }
 
-// Villager food and breeding numbers. vanilla: Villager.BREEDING_FOOD_THRESHOLD,
-// hasExcessFood, VillagerMakeLove, VillagerMakeLove.breed
 const (
 	villagerBreedFood   = 12
 	villagerExcessFood  = 24
-	villagerBirthMin    = 275 // ticks of courtship, plus 0-49
+	villagerBirthMin    = 275
 	villagerBirthSpread = 50
 	villagerParentAge   = 6000
 	villagerBedScan     = 48
-	villagerBreedScan   = 64 // squared; vanilla: InteractWith maxDist 8
-	villagerKeepCount   = 24 // vanilla: TradeWithVillager.throwHalfStack
+	villagerBreedScan   = 64
+	villagerKeepCount   = 24
 )
 
-// foodPoints is Villager.countFoodPointsInInventory.
 func (m *Mob) foodPoints() int32 {
 	var n int32
 	for _, s := range m.barter.Inventory {
@@ -55,13 +46,10 @@ func (m *Mob) foodPoints() int32 {
 	return n
 }
 
-// villagerCanBreed is Villager.canBreed.
 func (m *Mob) villagerCanBreed() bool {
 	return m.FoodLevel+m.foodPoints() >= villagerBreedFood && !m.Sleeping && m.BabyAge == 0
 }
 
-// eatAndDigest eats until the food level reaches 12, then spends 12.
-// vanilla: Villager.eatAndDigestFood, eatUntilFull
 func (m *Mob) eatAndDigest() {
 	inv := &m.barter.Inventory
 	for i := range inv {
@@ -80,8 +68,6 @@ func (m *Mob) eatAndDigest() {
 	m.FoodLevel -= villagerBreedFood
 }
 
-// takeVillager is Villager.wantsToPickUp and InventoryCarrier.pickUpItem: a
-// wanted item goes into the inventory, as much as fits.
 func (s *stagedSlots) takeVillager(m *Mob, stack protocol.ItemStack) (slot string, count int32, ok bool) {
 	if _, food := registry.StackVillagerFood(stack); !food && !registry.Item(stack.ItemID).InTag(registry.ItemTagIDVillagerPicksUp) &&
 		!slices.Contains(requestedItems(m.Villager.Profession), stack.ItemID) {
@@ -91,7 +77,6 @@ func (s *stagedSlots) takeVillager(m *Mob, stack protocol.ItemStack) (slot strin
 	return "inventory", n, n > 0
 }
 
-// inventoryRoom is how many of the stack the inventory takes.
 func (m *Mob) inventoryRoom(stack protocol.ItemStack) int32 {
 	var n int32
 	for _, held := range m.inventorySlots() {
@@ -104,9 +89,6 @@ func (m *Mob) inventoryRoom(stack protocol.ItemStack) int32 {
 	return min(n, stack.Count)
 }
 
-// throwHalfStack throws part of the first stack the match takes: half of a
-// stack over half full, else what is over 24.
-// vanilla: TradeWithVillager.throwHalfStack
 func (m *Mob) throwHalfStack(t *tickView, match func(protocol.ItemStack) bool, to *Mob) {
 	inv := &m.barter.Inventory
 	for i := range inv {
@@ -131,10 +113,6 @@ func (m *Mob) throwHalfStack(t *tickView, match func(protocol.ItemStack) bool, t
 	}
 }
 
-// shareWith throws food to a hungry villager (any villager, for a farmer),
-// a farmer's surplus wheat, and the items the other's profession asks for and
-// this one's does not.
-// vanilla: TradeWithVillager.tick, figureOutWhatIAmWillingToTrade
 func (m *Mob) shareWith(t *tickView, o *Mob) {
 	farmer := m.Villager.Profession == "minecraft:farmer"
 	if m.foodPoints() >= villagerExcessFood && (farmer || o.foodPoints() < villagerBreedFood) {
@@ -160,8 +138,6 @@ func (m *Mob) countItem(item int32) int32 {
 	return n
 }
 
-// villagerFetchGoal walks to the wanted item the sensor saw within four
-// blocks. vanilla: GoToWantedItem.create(0.5, false, 4)
 type villagerFetchGoal struct{ m *Mob }
 
 func (g *villagerFetchGoal) Priority() int           { return priorityPoiStrol }
@@ -181,16 +157,11 @@ func (g *villagerFetchGoal) Start(t *tickView) {
 func (g *villagerFetchGoal) ShouldContinue(*tickView) bool { return len(g.m.navOf().nav.path) > 0 }
 func (g *villagerFetchGoal) Tick(*tickView)                {}
 
-// Stop forgets the item until the next scan, so a stale one is not walked to
-// again.
 func (g *villagerFetchGoal) Stop(*tickView) {
 	g.m.barter.hasWanted = false
 	g.m.stopSeeking()
 }
 
-// villagerBreedGoal courts a villager in view that can breed too and, after
-// 275-324 ticks side by side, has a child if a bed is free for it.
-// vanilla: InteractWith (BREED_TARGET), VillagerMakeLove
 type villagerBreedGoal struct {
 	m      *Mob
 	target *Mob
@@ -202,8 +173,6 @@ func (g *villagerBreedGoal) Priority() int           { return priorityPoiStrol }
 func (g *villagerBreedGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
 func (g *villagerBreedGoal) RequiresEveryTick() bool { return true }
 
-// CanStart picks the courtship one time in eight, InteractWith's weight in
-// the idle RunOne.
 func (g *villagerBreedGoal) CanStart(t *tickView) bool {
 	m := g.m
 	if m.Village == nil || m.vb.activity != actIdle || m.Rand.Intn(8) != 0 || !m.villagerCanBreed() {
@@ -263,17 +232,12 @@ func (g *villagerBreedGoal) Stop(*tickView) {
 	g.m.stopSeeking()
 }
 
-// giveBirth claims a free bed the villager can walk to for the child and
-// asks for the child; with no bed both parents are angry.
-// vanilla: VillagerMakeLove.tryToGiveBirth, takeVacantBed
 func (m *Mob) giveBirth(t *tickView, partner *Mob) {
 	c := m.cell()
 	for _, p := range m.Village.POIs(isHome, c.X, c.Y, c.Z, villagerBedScan) {
 		if !isHome(rules.POIKindOf(t.w.BlockAt(p.X, p.Y, p.Z))) || m.poiTaken(t, p) > 0 || !m.pathReaches(t.w, p, 1) {
 			continue
 		}
-		// Held on the parent until the child spawns, so the bed counts as
-		// taken meanwhile.
 		m.vb.childHome = &GlobalPos{Dim: m.Village.Dimension(), X: p.X, Y: p.Y, Z: p.Z}
 		m.SetMetadataBabyAge(villagerParentAge)
 		partner.SetMetadataBabyAge(villagerParentAge)
@@ -285,9 +249,6 @@ func (m *Mob) giveBirth(t *tickView, partner *Mob) {
 		MobEvent{Mob: m, Kind: MobStatus, Status: protocol.EntityStatusVillagerAngry})
 }
 
-// BreedVillager makes the child a jobless villager of the biome's type (half
-// the time) or a parent's, and gives it the bed giveBirth claimed.
-// vanilla: Villager.getBreedOffspring, VillagerMakeLove.giveBedToChild
 func (m *Mob) BreedVillager(baby, partner *Mob, biome registry.Biome) {
 	typ := partner.Villager.Type
 	switch roll := m.Rand.Float64(); {
@@ -301,13 +262,10 @@ func (m *Mob) BreedVillager(baby, partner *Mob, biome registry.Biome) {
 	baby.vb.home, m.vb.childHome = m.vb.childHome, nil
 }
 
-// saveFood writes the villager food level.
-// vanilla: Villager.addAdditionalSaveData
 func (m *Mob) saveFood(out nbt.CompoundTag) {
 	out.Set("FoodLevel", nbt.Byte(int8(m.FoodLevel)))
 }
 
-// loadFood reads them back. vanilla: Villager.readAdditionalSaveData
 func (m *Mob) loadFood(c nbt.Compound) {
 	if v, ok := nbt.ByteField(c, "FoodLevel"); ok {
 		m.FoodLevel = int32(v)
