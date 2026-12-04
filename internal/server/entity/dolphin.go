@@ -18,12 +18,11 @@ const (
 )
 
 func init() {
-	// vanilla: EntityTypes.DOLPHIN, Dolphin.createAttributes
 	kinds[TypeDolphin] = &kind{
 		maxHeadXRot: 1, maxHeadYRot: 1,
 		name: "Dolphin", width: float64(float32(0.9)), height: float64(float32(0.6)), eyeHeight: float64(float32(0.3)),
 		babyWidth: float64(float32(0.9) * float32(0.65)), babyHeight: float64(float32(0.6) * float32(0.65)), babyEye: 0.09375,
-		babyable: true, water: true, maxHealth: 10, speed: float64(float32(1.2)), attackDamage: 3,
+		babyable: true, water: true,
 		ambientInterval: 120,
 		sounds:          MobSounds{Ambient: registry.SoundEntityDolphinAmbient, Hurt: registry.SoundEntityDolphinHurt, Death: registry.SoundEntityDolphinDeath},
 	}

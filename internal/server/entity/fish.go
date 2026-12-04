@@ -21,11 +21,9 @@ const (
 // The kinds are registered here, not in mob.go's table, so the fish stay in
 // one file.
 func init() {
-	// vanilla: EntityTypes.COD and AbstractFish.createAttributes; the 0.7
-	// speed is Mob.createMobAttributes'.
 	kinds[TypeCod] = &kind{
 		name: "Cod", width: 0.5, height: 0.3, eyeHeight: 0.195,
-		maxHealth: 3, speed: 0.7, water: true,
+		water: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityCodAmbient,
 			Hurt:    registry.SoundEntityCodHurt,
@@ -33,10 +31,9 @@ func init() {
 		},
 		ambientInterval: 120, // WaterAnimal.getAmbientSoundInterval
 	}
-	// vanilla: EntityTypes.SALMON
 	kinds[TypeSalmon] = &kind{
 		name: "Salmon", width: 0.7, height: 0.4, eyeHeight: 0.26,
-		maxHealth: 3, speed: 0.7, water: true,
+		water: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntitySalmonAmbient,
 			Hurt:    registry.SoundEntitySalmonHurt,
@@ -223,7 +220,7 @@ func (m *Mob) fishMoveStep(t *tickView) []MobEvent {
 	if len(n.path) == 0 {
 		m.fish.speed = 0
 	} else {
-		target := n.speedFactor * m.attrOr(registry.AttributeMovementSpeed, m.kind().speed)
+		target := n.speedFactor * m.attrOr(registry.AttributeMovementSpeed, m.defaultAttribute(registry.AttributeMovementSpeed))
 		m.fish.speed += (target - m.fish.speed) * 0.125
 		dx, dy, dz := n.flyX-m.X, n.flyY-m.Y, n.flyZ-m.Z
 		if dy != 0 {

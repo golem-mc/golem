@@ -17,11 +17,9 @@ import (
 const TypeGhast = registry.EntityTypeGhast
 
 func init() {
-	// vanilla: EntityTypes.GHAST and Ghast.createAttributes: a 4 by 4 box with
-	// eyes 2.6 up, ten health, a follow range of 100 and the 0.06 flying speed.
 	kinds[TypeGhast] = &kind{
 		name: "Ghast", width: 4, height: 4, eyeHeight: 2.6,
-		maxHealth: 10, speed: 0.06, hostile: true, followRange: 100,
+		hostile:    true,
 		fireImmune: true, flying: true, volume: 5.0,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityGhastAmbient,

@@ -35,10 +35,9 @@ const (
 )
 
 func init() {
-	// vanilla: EntityTypes.PILLAGER and Pillager.createAttributes
 	kinds[TypePillager] = &kind{
 		name: "Pillager", width: 0.6, height: 1.95, eyeHeight: 1.6575,
-		maxHealth: 24, speed: float64(float32(0.35)), hostile: true, followRange: 32, attackDamage: 5,
+		hostile: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityPillagerAmbient,
 			Hurt:    registry.SoundEntityPillagerHurt,

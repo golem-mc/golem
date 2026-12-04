@@ -9,10 +9,9 @@ import (
 const TypeZombieNautilus = registry.EntityTypeZombieNautilus
 
 func init() {
-	// vanilla: EntityTypes.ZOMBIE_NAUTILUS, ZombieNautilus.createAttributes
 	kinds[TypeZombieNautilus] = &kind{
 		name: "Zombie Nautilus", width: 0.875, height: float64(float32(0.95)), eyeHeight: float64(float32(0.2751)),
-		hostile: true, livesInPeaceful: true, burnsInDaylight: true, maxHealth: 15, speed: float64(float32(1.1)), attackDamage: 3, knockbackResist: float64(float32(0.3)),
+		hostile: true, livesInPeaceful: true, burnsInDaylight: true,
 		temptTag: &registry.ItemTagIDNautilusFood, temptPace: 0.9, strollPace: 1, ambientInterval: 120,
 		sounds: MobSounds{Ambient: registry.SoundEntityZombieNautilusAmbient}, // see TypeNautilus
 	}

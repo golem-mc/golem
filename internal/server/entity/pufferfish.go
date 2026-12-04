@@ -11,10 +11,9 @@ import (
 const TypePufferfish = registry.EntityTypePufferfish
 
 func init() {
-	// vanilla: EntityTypes.PUFFERFISH; the 0.7 speed is Mob.createMobAttributes'.
 	kinds[TypePufferfish] = &kind{
 		name: "Pufferfish", width: 0.7, height: 0.7, eyeHeight: 0.455,
-		maxHealth: 3, speed: 0.7, water: true,
+		water: true,
 		sounds: MobSounds{
 			Hurt:  registry.SoundEntityPufferFishHurt,
 			Death: registry.SoundEntityPufferFishDeath,

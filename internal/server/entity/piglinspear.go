@@ -283,7 +283,7 @@ func (m *Mob) stab(t *tickView, s *spearState, k *registry.KineticWeapon, used i
 		}
 		s.stabbed[b.id] = m.Age
 		// vanilla: KineticWeapon.damageEntities, the mob's base attack damage
-		stab, damage, ok := KineticContact(k, used, spearMobFactor, speed, (ax*b.vx+ay*b.vy+az*b.vz)*20, m.kind().attackDamage)
+		stab, damage, ok := KineticContact(k, used, spearMobFactor, speed, (ax*b.vx+ay*b.vy+az*b.vz)*20, m.defaultAttribute(registry.AttributeAttackDamage))
 		if !ok {
 			continue
 		}

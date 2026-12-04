@@ -16,12 +16,10 @@ import (
 const TypeShulker = registry.EntityTypeShulker
 
 func init() {
-	// vanilla: EntityTypes.SHULKER, Shulker.createAttributes. A sound of
-	// its own plays for a hurt while the shell is shut.
 	kinds[TypeShulker] = &kind{
 		maxHeadXRot: 180, maxHeadYRot: 180,
 		name: "Shulker", width: 1, height: 1, eyeHeight: 0.5,
-		maxHealth: 30, speed: 0.7, hostile: true, livesInPeaceful: true, fireImmune: true,
+		hostile: true, livesInPeaceful: true, fireImmune: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityShulkerAmbient,
 			Hurt:    registry.SoundEntityShulkerHurt,
@@ -140,7 +138,7 @@ func (m *Mob) setPeek(amount uint8, t *tickView) {
 // noteShulkerHurt rolls the teleport a hurt below half health may start.
 // vanilla: Shulker.hurtServer
 func (m *Mob) noteShulkerHurt() {
-	if m.IsShulker() && m.Health > 0 && m.Health < m.kind().maxHealth*0.5 && m.Rand.Intn(shulkerHurtTeleport) == 0 {
+	if m.IsShulker() && m.Health > 0 && m.Health < m.defaultAttribute(registry.AttributeMaxHealth)*0.5 && m.Rand.Intn(shulkerHurtTeleport) == 0 {
 		m.shulker.teleport = true
 	}
 }

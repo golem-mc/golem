@@ -6,30 +6,22 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// catKind is the cat: box 0.6 by 0.7, eyes 0.35, ten health, 0.3 pace,
-// attack damage 3; the baby is scalable 0.3 by 0.35. Sounds are the classic
-// variant's adult set; Sounds swaps in variant, tame and baby sets.
-// vanilla: EntityTypes.CAT's builder, Cat.createAttributes
 var catKind = &kind{
-	name:         "Cat",
-	fireAverse:   true,
-	width:        0.6,
-	height:       0.7,
-	eyeHeight:    0.35,
-	maxHealth:    10,
-	speed:        float64(float32(0.3)),
-	attackDamage: 3,
-	babyWidth:    0.3,
-	babyHeight:   0.35,
-	babyEye:      0.34375,
-	temptTag:     &registry.ItemTagIDCatFood,
+	name:       "Cat",
+	fireAverse: true,
+	width:      0.6,
+	height:     0.7,
+	eyeHeight:  0.35,
+	babyWidth:  0.3,
+	babyHeight: 0.35,
+	babyEye:    0.34375,
+	temptTag:   &registry.ItemTagIDCatFood,
 	sounds: MobSounds{
 		Ambient: registry.SoundEntityCatStrayAmbient,
 		Hurt:    registry.SoundEntityCatHurt,
 		Death:   registry.SoundEntityCatDeath,
 		Eat:     registry.SoundEntityCatEat,
 	},
-
 	panicPace:       1.5, // Cat.registerGoals' TamableAnimalPanicGoal(this, 1.5)
 	temptPace:       0.6, // Cat.TEMPT_SPEED_MOD
 	strollPace:      0.8, // Cat.WALK_SPEED_MOD

@@ -46,11 +46,9 @@ const (
 )
 
 func init() {
-	// vanilla: EntityTypes.VEX and Vex.createAttributes
 	kinds[TypeVex] = &kind{
 		name: "Vex", width: 0.4, height: 0.8, eyeHeight: 0.51875,
-		maxHealth: 14, speed: 0.7, hostile: true, fireImmune: true,
-		attackDamage: 4,
+		hostile: true, fireImmune: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityVexAmbient,
 			Hurt:    registry.SoundEntityVexHurt,

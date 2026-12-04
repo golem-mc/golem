@@ -51,10 +51,9 @@ const (
 )
 
 func init() {
-	// vanilla: EntityTypes.PARROT, Parrot.createAttributes; the eyes are 0.54
 	kinds[TypeParrot] = &kind{
 		name: "Parrot", width: 0.5, height: 0.9, eyeHeight: float64(float32(0.54)),
-		maxHealth: 6, speed: float64(float32(0.2)), attackDamage: 3, flying: true, flyPath: &parrotFlight,
+		flying: true, flyPath: &parrotFlight,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityParrotAmbient, Hurt: registry.SoundEntityParrotHurt,
 			Death: registry.SoundEntityParrotDeath, Step: registry.SoundEntityParrotStep,

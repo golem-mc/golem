@@ -41,11 +41,9 @@ const (
 )
 
 func init() {
-	// vanilla: EntityTypes.STRIDER (fireImmune, 0.9 by 1.7, tracking range
-	// 10), Strider.createAttributes' 0.175f and BABY_DIMENSIONS.
 	kinds[TypeStrider] = &kind{
 		name: "Strider", width: 0.9, height: 1.7,
-		maxHealth: 20, speed: float64(float32(0.175)), fireImmune: true, walksOnLava: true, waterSensitive: true,
+		fireImmune: true, walksOnLava: true, waterSensitive: true,
 		babyWidth: 0.45, babyHeight: 0.85, babyEye: 0.4375,
 		// Set here as mob.go's derived pass runs before this init.
 		babyable: true,
@@ -58,7 +56,6 @@ func init() {
 			Step:       registry.SoundEntityStriderStep,
 			StepVolume: 1,
 		},
-
 		followPace:      1.0,  // FollowParentGoal(this, 1.0)
 		panicPace:       1.65, // PanicGoal(this, 1.65)
 		temptPace:       1.4,  // TemptGoal(this, 1.4, ...)
@@ -165,7 +162,7 @@ func (g *lookAtStrider) RequiresEveryTick() bool { return false }
 // striderColdPace is the speed the shivering adds to the strider's pace.
 func (m *Mob) striderColdPace() float64 {
 	if m.strider.cold && m.attrs == nil {
-		return m.kind().speed * striderColdSpeed
+		return m.defaultAttribute(registry.AttributeMovementSpeed) * striderColdSpeed
 	}
 	return 0
 }

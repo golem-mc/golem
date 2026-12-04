@@ -52,12 +52,10 @@ var leaves = registry.BlockTagOf("minecraft:leaves")
 func IsLeaves(state uint16) bool { return registry.BlockOf(state).InTag(leaves) }
 
 func init() {
-	// vanilla: EntityTypes.RAVAGER and Ravager.createAttributes
 	kinds[TypeRavager] = &kind{
 		maxHeadYRot: 45,
 		name:        "Ravager", width: 1.95, height: 2.2,
-		maxHealth: 100, speed: ravagerWalkPace, hostile: true, followRange: 32,
-		attackDamage: 12, attackKnockback: 1.5, knockbackResist: 0.75, stepHeight: 1,
+		hostile: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityRavagerAmbient,
 			Hurt:    registry.SoundEntityRavagerHurt,

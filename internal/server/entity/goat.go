@@ -63,25 +63,19 @@ var screamingGoatSounds = MobSounds{
 }
 
 func init() {
-	// vanilla: EntityTypes.GOAT's builder and Goat.createAttributes. Box 0.9
-	// by 1.3, ten of health, movement speed 0.2f, attack damage 2.
 	kinds[TypeGoat] = &kind{
-		maxHeadYRot:  15,
-		name:         "Goat",
-		fireAverse:   true,
-		width:        0.9,
-		height:       1.3,
-		eyeHeight:    1.105,
-		maxHealth:    10,
-		speed:        0.20000000298023224,
-		attackDamage: goatAdultDamage,
+		maxHeadYRot: 15,
+		name:        "Goat",
+		fireAverse:  true,
+		width:       0.9,
+		height:      1.3,
+		eyeHeight:   1.105,
 		// Goat.BABY_DIMENSIONS: scalable(0.45, 0.65), eyes 0.59375.
-		babyWidth:  0.45,
-		babyHeight: 0.65,
-		babyEye:    0.59375,
-		temptTag:   &registry.ItemTagIDGoatFood,
-		sounds:     goatSounds,
-
+		babyWidth:       0.45,
+		babyHeight:      0.65,
+		babyEye:         0.59375,
+		temptTag:        &registry.ItemTagIDGoatFood,
+		sounds:          goatSounds,
 		followPace:      1.25, // GoatAi.SPEED_MULTIPLIER_WHEN_FOLLOWING_ADULT
 		panicPace:       2.0,  // GoatAi.SPEED_MULTIPLIER_WHEN_PANICKING
 		temptPace:       1.25, // GoatAi.SPEED_MULTIPLIER_WHEN_TEMPTED

@@ -27,10 +27,9 @@ const (
 const mobEffectBlindness = registry.MobEffectBlindness
 
 func init() {
-	// vanilla: EntityTypes.ILLUSIONER and Illusioner.createAttributes
 	kinds[TypeIllusioner] = &kind{
 		name: "Illusioner", width: 0.6, height: 1.95, eyeHeight: 1.6575,
-		maxHealth: 32, speed: 0.5, hostile: true, followRange: 18,
+		hostile:        true,
 		rangedInterval: illusionerBowInterval, rangedIntervalHard: illusionerBowInterval,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityIllusionerAmbient,

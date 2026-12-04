@@ -1,7 +1,6 @@
 package entity
 
 import (
-	"cmp"
 	"sync"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -10,17 +9,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
-
-// livingAttributes is LivingEntity.createLivingAttributes.
-var livingAttributes = []string{
-	"max_health", "knockback_resistance", "movement_speed", "armor", "armor_toughness",
-	"max_absorption", "step_height", "scale", "gravity", "safe_fall_distance",
-	"fall_damage_multiplier", "jump_strength", "entity_interaction_range", "oxygen_bonus",
-	"burning_time", "explosion_knockback_resistance", "water_movement_efficiency",
-	"movement_efficiency", "attack_knockback", "camera_distance", "waypoint_transmit_range",
-	"bounciness", "air_drag_modifier", "friction_modifier", "name_tag_distance",
-	"below_name_distance",
-}
 
 // supplierKey is the inputs of a mob's supplier; mobs that agree share one.
 type supplierKey struct {
@@ -50,75 +38,25 @@ func (m *Mob) AttributeSupplier() *player.Supplier {
 }
 
 func (m *Mob) buildSupplier() *player.Supplier {
-	s := &player.Supplier{Names: map[string]bool{"minecraft:follow_range": true}, Bases: map[string]float64{}}
-	for _, name := range livingAttributes {
-		s.Names["minecraft:"+name] = true
+	d := &mobAttributeSuppliers[m.Type]
+	s := &player.Supplier{Names: map[string]bool{}, Bases: map[string]float64{}}
+	for id, attribute := range registry.Attributes {
+		if d.has&(1<<id) != 0 {
+			s.Names[attribute.Name] = true
+			if d.changed&(1<<id) != 0 {
+				s.Bases[attribute.Name] = d.bases[id]
+			}
+		}
 	}
-	k := m.kind()
-	family := m.family()
-	speed := m.paceBase()
-	// vanilla: Mob.createMobAttributes; the zombie, happy ghast and every
-	// hostile kind override it through BaseFollowRange.
-	s.Bases["minecraft:follow_range"] = m.BaseFollowRange()
-	// vanilla: Mob.createMobAttributes has no attack_damage; the ghast and
-	// shulker build on it.
-	if m.Size > 0 && m.Type != TypeSulfurCube || Enemy(m.Type) && family != TypeGhast && !m.IsShulker() || k.attackDamage > 0 {
-		s.Names["minecraft:attack_damage"] = true
-		// vanilla: Monster.createMonsterAttributes
-		s.Bases["minecraft:attack_damage"] = cmp.Or(k.attackDamage, 2)
-	}
-	if m.Type == TypeSulfurCube {
-		s.Names["minecraft:tempt_range"] = true
-		s.Bases["minecraft:tempt_range"] = 8
-	}
-	if mobIsAnimal(family) || IsEquine(m.Type) || m.Type == TypeTadpole {
-		// vanilla: Animal.createAnimalAttributes: 10, the default; the
-		// equines and the tadpole build on it without being an Animal here.
-		s.Names["minecraft:tempt_range"] = true
-	}
-	if family == TypeHappyGhast {
-		s.Bases["minecraft:tempt_range"] = 16
-		s.Bases["minecraft:camera_distance"] = 8
-	}
-	if fs := flyingSpeedBase(family); fs != 0 {
-		s.Names["minecraft:flying_speed"] = true
-		s.Bases["minecraft:flying_speed"] = fs
-	}
-	if k.cameraDistance != 0 {
-		s.Bases["minecraft:camera_distance"] = k.cameraDistance
-	}
-	if family == TypeGhast {
-		s.Bases["minecraft:camera_distance"] = 8
-	}
-	if family == TypeZombie {
-		s.Names["minecraft:spawn_reinforcements"] = true
-	}
-	if k.stepHeight != 0 {
-		s.Bases["minecraft:step_height"] = k.stepHeight
-	}
-	if a := m.kindArmor(); a != 0 {
-		s.Bases["minecraft:armor"] = a
-	}
-	if k.attackKnockback != 0 {
-		s.Bases["minecraft:attack_knockback"] = k.attackKnockback
-	}
-	if kr := k.knockbackResist; kr != 0 {
-		s.Bases["minecraft:knockback_resistance"] = kr
-	}
-	s.Bases["minecraft:safe_fall_distance"], s.Bases["minecraft:fall_damage_multiplier"] = m.fallAttributeBases()
-	s.Bases["minecraft:movement_speed"] = speed
-	if family == TypeHappyGhast {
-		s.Bases["minecraft:movement_speed"] = 0.05
-	}
-	if family == TypeGhast {
-		s.Bases["minecraft:movement_speed"] = 0.7
-	}
+	s.Bases["minecraft:movement_speed"] = m.paceBase()
 	s.Bases["minecraft:max_health"] = m.MaxHealth
+	if m.KillerBunny() {
+		s.Bases["minecraft:armor"] = rabbitEvilArmor
+	}
 	if lh := m.zombie.LeaderHealth; lh != 0 {
 		s.Bases["minecraft:max_health"] = m.MaxHealth / (1 + lh)
 	}
 	if m.Size > 0 {
-		// vanilla: AbstractCubeMob.setSize, Slime.setSize, MagmaCube.setSize
 		if m.Type != TypeSulfurCube {
 			s.Bases["minecraft:attack_damage"] = float64(m.Size)
 		}
@@ -127,11 +65,25 @@ func (m *Mob) buildSupplier() *player.Supplier {
 		}
 	}
 	if IsEquine(m.Type) {
-		// vanilla: AbstractHorse.createBaseHorseAttributes, rolled stats
 		s.Bases["minecraft:movement_speed"] = m.Horse.Speed
 		s.Bases["minecraft:jump_strength"] = m.Horse.Jump
 	}
 	return s
+}
+
+func (m *Mob) hasDefaultAttribute(id registry.AttributeID) bool {
+	return mobAttributeSuppliers[m.Type].has&(1<<id) != 0
+}
+
+func (m *Mob) defaultAttribute(id registry.AttributeID) float64 {
+	d := &mobAttributeSuppliers[m.Type]
+	if !m.hasDefaultAttribute(id) {
+		return 0
+	}
+	if d.changed&(1<<id) == 0 {
+		return registry.Attributes[id].Default
+	}
+	return d.bases[id]
 }
 
 // fallAttributeBases are the kind's unmodified fall attributes.
@@ -147,39 +99,6 @@ func (m *Mob) fallAttributeBases() (safe, multiplier float64) {
 	}
 }
 
-// flyingSpeedBase is the kind's flying_speed base, 0 without the attribute.
-// vanilla: Ghast, HappyGhast, Bee, Parrot, Allay and WitherBoss.createAttributes
-func flyingSpeedBase(t MobType) float64 {
-	switch t {
-	case TypeGhast:
-		return 0.06
-	case TypeHappyGhast:
-		return 0.05
-	case TypeBee:
-		return beeFlyingSpeed
-	case TypeParrot:
-		return parrotFlyingSpeed
-	case TypeAllay:
-		return float64(float32(0.1))
-	case TypeWither:
-		return float64(float32(0.6))
-	}
-	return 0
-}
-
-// mobIsAnimal reports the Animal kinds whose attributes start from
-// Animal.createAnimalAttributes, less the equines, which dismount their own
-// way (AbstractHorse.getDismountLocationForPassenger).
-func mobIsAnimal(t MobType) bool {
-	switch t {
-	case TypeCow, TypeMooshroom, TypePig, TypeSheep, TypeChicken, TypeTurtle, TypeHappyGhast, TypeRabbit,
-		TypeArmadillo, TypeSniffer, TypeCat, TypeOcelot, TypePanda, TypePolarBear, TypeGoat, TypeFox, TypeStrider, TypeAxolotl, TypeNautilus, TypeZombieNautilus, TypeParrot,
-		TypeBee, TypeWolf, TypeFrog:
-		return true
-	}
-	return false
-}
-
 // kindArmor is the armor attribute's base: the kind's, 8 for the killer
 // bunny.
 // vanilla: Rabbit.setVariant
@@ -187,7 +106,7 @@ func (m *Mob) kindArmor() float64 {
 	if m.KillerBunny() {
 		return rabbitEvilArmor
 	}
-	return m.kind().armor
+	return m.defaultAttribute(registry.AttributeArmor)
 }
 
 // baseArmor is the armor without equipment: kindArmor plus a closed
@@ -282,12 +201,10 @@ func (m *Mob) paceBase() float64 {
 		return m.cubePace()
 	case IsEquine(m.Type) && m.Horse.Speed > 0:
 		return m.Horse.Speed
-	case m.Type == TypeRavager:
-		return ravagerWalkPace
 	case m.Type == TypePanda && m.pandaVariant() == GeneLazy:
 		return float64(float32(0.07)) // vanilla: Panda.setAttributes
 	}
-	return m.kind().speed
+	return m.defaultAttribute(registry.AttributeMovementSpeed)
 }
 
 // attrPaced reports whether pace uses movement_speed; the ghast's controller

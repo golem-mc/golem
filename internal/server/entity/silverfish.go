@@ -8,19 +8,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// silverfishKind is the silverfish: box 0.4 by 0.3, eyes 0.13, eight of
-// health, 0.25 pace, attack damage 1.
-// vanilla: EntityTypes.SILVERFISH's builder, Silverfish.createAttributes
 var silverfishKind = &kind{
-	name:         "Silverfish",
-	width:        0.4,
-	height:       0.3,
-	eyeHeight:    0.13,
-	maxHealth:    8,
-	speed:        0.25,
-	hostile:      true,
-	followRange:  16,
-	attackDamage: 1,
+	name:      "Silverfish",
+	width:     0.4,
+	height:    0.3,
+	eyeHeight: 0.13,
+	hostile:   true,
 	sounds: MobSounds{
 		Ambient: registry.SoundEntitySilverfishAmbient,
 		Hurt:    registry.SoundEntitySilverfishHurt,

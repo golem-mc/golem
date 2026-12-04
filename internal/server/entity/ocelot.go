@@ -4,28 +4,20 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// ocelotKind is the ocelot's table entry: the cat's box, health, pace and
-// baby, with eyes at the default 0.85 of the height and the ocelot's own
-// sounds.
-// vanilla: EntityTypes.OCELOT's builder, Ocelot.createAttributes
 var ocelotKind = &kind{
-	name:         "Ocelot",
-	fireAverse:   true,
-	width:        0.6,
-	height:       0.7,
-	maxHealth:    10,
-	speed:        float64(float32(0.3)),
-	attackDamage: 3,
-	babyWidth:    0.3,
-	babyHeight:   0.35,
-	babyEye:      0.34375,
-	temptTag:     &registry.ItemTagIDOcelotFood,
+	name:       "Ocelot",
+	fireAverse: true,
+	width:      0.6,
+	height:     0.7,
+	babyWidth:  0.3,
+	babyHeight: 0.35,
+	babyEye:    0.34375,
+	temptTag:   &registry.ItemTagIDOcelotFood,
 	sounds: MobSounds{
 		Ambient: registry.SoundEntityOcelotAmbient,
 		Hurt:    registry.SoundEntityOcelotHurt,
 		Death:   registry.SoundEntityOcelotDeath,
 	},
-
 	temptPace:       0.6, // Ocelot.CROUCH_SPEED_MOD
 	strollPace:      0.8, // Ocelot.WALK_SPEED_MOD
 	ambientInterval: 900, // Ocelot.getAmbientSoundInterval

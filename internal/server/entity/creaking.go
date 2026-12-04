@@ -17,11 +17,9 @@ import (
 const TypeCreaking = registry.EntityTypeCreaking
 
 func init() {
-	// vanilla: EntityTypes.CREAKING and Creaking.createAttributes
 	kinds[TypeCreaking] = &kind{
 		name: "Creaking", width: 0.9, height: 2.7, eyeHeight: 2.3,
-		maxHealth: 1, speed: float64(float32(0.4)), hostile: true,
-		followRange: creakingFollowRange, attackDamage: 3, stepHeight: 1.0625,
+		hostile: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityCreakingAmbient,
 			Death:   registry.SoundEntityCreakingDeath,
