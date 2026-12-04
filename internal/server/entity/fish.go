@@ -44,7 +44,7 @@ const (
 type fishState struct {
 	speed              float64
 	leader             *Mob
-	schoolSize         int
+	SchoolSize         int
 	nextFlock          int
 	moveDist, nextStep float32
 }
@@ -65,8 +65,8 @@ func (m *Mob) maxSchoolSize() int {
 }
 
 func (m *Mob) initFish() {
-	m.fish.schoolSize = 1
-	m.fish.nextFlock = reducedTickDelay(200 + m.Rand.Intn(200)%20)
+	m.Fish.SchoolSize = 1
+	m.Fish.nextFlock = reducedTickDelay(200 + m.Rand.Intn(200)%20)
 	if m.Type == TypeSalmon {
 		m.SalmonSize = SalmonMedium
 	}
@@ -96,24 +96,24 @@ func (m *Mob) finalizeFish(group *SpawnGroup) {
 }
 
 func (m *Mob) Following() bool {
-	return m.fish.leader != nil && m.fish.leader.Alive()
+	return m.Fish.leader != nil && m.Fish.leader.Alive()
 }
 
-func (m *Mob) hasFollowers() bool { return m.fish.schoolSize > 1 }
+func (m *Mob) hasFollowers() bool { return m.Fish.SchoolSize > 1 }
 
 func (m *Mob) canBeFollowed() bool {
-	return m.hasFollowers() && m.fish.schoolSize < m.maxSchoolSize()
+	return m.hasFollowers() && m.Fish.SchoolSize < m.maxSchoolSize()
 }
 
 func (m *Mob) startFollowing(leader *Mob) {
-	m.fish.leader = leader
-	leader.fish.schoolSize++
+	m.Fish.leader = leader
+	leader.Fish.SchoolSize++
 }
 
 func (m *Mob) stopFollowing() {
-	if m.fish.leader != nil {
-		m.fish.leader.fish.schoolSize--
-		m.fish.leader = nil
+	if m.Fish.leader != nil {
+		m.Fish.leader.Fish.SchoolSize--
+		m.Fish.leader = nil
 	}
 }
 
@@ -137,7 +137,7 @@ func (m *Mob) schoolmates(t *tickView) []*Mob {
 
 func (m *Mob) fishTick(t *tickView) {
 	if m.hasFollowers() && m.Rand.Intn(200) == 1 && len(m.schoolmates(t)) <= 1 {
-		m.fish.schoolSize = 1
+		m.Fish.SchoolSize = 1
 	}
 }
 
@@ -158,22 +158,22 @@ func (m *Mob) fishMoveStep(t *tickView) []MobEvent {
 		m.VY += 0.005
 	}
 	if len(n.path) == 0 {
-		m.fish.speed = 0
+		m.Fish.speed = 0
 	} else {
 		target := n.speedFactor * m.attrOr(registry.AttributeMovementSpeed, m.defaultAttribute(registry.AttributeMovementSpeed))
-		m.fish.speed += (target - m.fish.speed) * 0.125
+		m.Fish.speed += (target - m.Fish.speed) * 0.125
 		dx, dy, dz := n.flyX-m.X, n.flyY-m.Y, n.flyZ-m.Z
 		if dy != 0 {
 			dd := math.Sqrt(dx*dx + dy*dy + dz*dz)
-			m.VY += m.fish.speed * (dy / dd) * 0.1
+			m.VY += m.Fish.speed * (dy / dd) * 0.1
 		}
 		if dx != 0 || dz != 0 {
 			m.Yaw = turnToward(m.Yaw, float32(yawToward(dx, dz)), 90)
 		}
 	}
 
-	if sq := m.fish.speed * m.fish.speed; sq >= 1e-7 {
-		push := m.fish.speed * 0.01
+	if sq := m.Fish.speed * m.Fish.speed; sq >= 1e-7 {
+		push := m.Fish.speed * 0.01
 		if sq > 1 {
 			push = 0.01
 		}
@@ -189,16 +189,16 @@ func (m *Mob) fishMoveStep(t *tickView) []MobEvent {
 }
 
 func (m *Mob) swimSound(w World, moved float64, events []MobEvent) []MobEvent {
-	m.fish.moveDist += float32(moved * 0.6)
-	if m.fish.moveDist <= m.fish.nextStep {
+	m.Fish.moveDist += float32(moved * 0.6)
+	if m.Fish.moveDist <= m.Fish.nextStep {
 		return events
 	}
 	if m.OnGround {
-		m.fish.nextStep = float32(int32(m.fish.moveDist) + 1)
+		m.Fish.nextStep = float32(int32(m.Fish.moveDist) + 1)
 		return events
 	}
 	if rules.IsWater(w.BlockAt(int32(math.Floor(m.X)), int32(math.Floor(m.Y-0.2)), int32(math.Floor(m.Z)))) {
-		m.fish.nextStep = float32(int32(m.fish.moveDist) + 1)
+		m.Fish.nextStep = float32(int32(m.Fish.moveDist) + 1)
 		volume := float32(math.Min(1, math.Sqrt(m.VX*m.VX*0.2+m.VY*m.VY+m.VZ*m.VZ*0.2)*0.35))
 		pitch := 1 + (m.Rand.Float32()-m.Rand.Float32())*0.4
 		events = append(events, MobEvent{Mob: m, Kind: MobSwam, Volume: volume, Pitch: pitch})
@@ -258,7 +258,7 @@ func fishGoals(m *Mob) []goalEntry {
 		{&fishPanicGoal{m: m}, 0, GoalMove, goalAlternateTicks},
 		{&fishAvoidGoal{m: m}, 2, GoalMove, goalAlternateTicks},
 		{&fishSwimGoal{m: m}, 4, GoalMove, goalAlternateTicks},
-		{&flockGoal{m: m, next: m.fish.nextFlock}, 5, 0, goalAlternateTicks},
+		{&flockGoal{m: m, next: m.Fish.nextFlock}, 5, 0, goalAlternateTicks},
 	}
 }
 
@@ -396,7 +396,7 @@ func (g *flockGoal) CanStart(t *tickView) bool {
 			break
 		}
 	}
-	room := max(leader.maxSchoolSize()-leader.fish.schoolSize, 0)
+	room := max(leader.maxSchoolSize()-leader.Fish.SchoolSize, 0)
 	taken := 0
 	for _, f := range near {
 		if f.Following() {
@@ -414,7 +414,7 @@ func (g *flockGoal) CanStart(t *tickView) bool {
 }
 
 func (g *flockGoal) ShouldContinue(*tickView) bool {
-	l := g.m.fish.leader
+	l := g.m.Fish.leader
 	return g.m.Following() &&
 		Dist2(g.m.X, g.m.Y, g.m.Z, l.X, l.Y, l.Z) <= fishLeaderRange2
 }
@@ -427,7 +427,7 @@ func (g *flockGoal) Tick(t *tickView) {
 		return
 	}
 	g.recalc = reducedTickDelay(fishRecalc)
-	if l := g.m.fish.leader; g.m.Following() {
+	if l := g.m.Fish.leader; g.m.Following() {
 		g.m.seekWater(t.w, cellAt(l.X, l.Y, l.Z), 1.0)
 	}
 }
@@ -507,7 +507,7 @@ func (m *Mob) BucketTag() *nbt.OrderedCompound {
 		m.saveAxolotlBucket(tag)
 	}
 	if m.Type == TypePufferfish {
-		tag.Set("PuffState", nbt.Int(m.puffer.state))
+		tag.Set("PuffState", nbt.Int(m.Puffer.State))
 	}
 	return tag
 }
@@ -560,8 +560,6 @@ func (m *Mob) LoadBucketTag(data nbt.CompoundTag) {
 	}
 }
 
-func (m *Mob) Discarded() bool { return m.discarded }
-
 func FishFlopSound(t MobType) registry.Sound {
 	if int(t) >= len(fishFlopSounds) {
 		return registry.SoundNone
@@ -588,8 +586,6 @@ func SalmonSizeByName(name string) int {
 	}
 	return SalmonMedium
 }
-
-func (m *Mob) SchoolSize() int { return m.fish.schoolSize }
 
 func (m *Mob) fishFlop(events []MobEvent) []MobEvent {
 	if m.OnGround && m.justLanded {

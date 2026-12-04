@@ -31,7 +31,7 @@ func ApplyLocatedMods(a *player.Attributes, apply, remove []rules.LocatedAction)
 func (m *Mob) Located() *rules.LocatedState { return &m.loc }
 
 func (m *Mob) packLocatedStep(events []MobEvent) []MobEvent {
-	revisionMoved := !m.locChecked || m.locRevision != m.equipmentRevision
+	revisionMoved := !m.locChecked || m.locRevision != m.EquipmentRevision
 	var mask int32
 	if revisionMoved {
 		for i, p := range enchEquipment(m.Worn, m.MainHand, m.OffHand) {
@@ -40,7 +40,7 @@ func (m *Mob) packLocatedStep(events []MobEvent) []MobEvent {
 			}
 			m.locPieces[i] = p.Stack
 		}
-		m.locChecked, m.locRevision = true, m.equipmentRevision
+		m.locChecked, m.locRevision = true, m.EquipmentRevision
 	}
 	if gen := registry.EnchantmentGeneration(); revisionMoved || gen != m.locGen {
 		m.locGen = gen

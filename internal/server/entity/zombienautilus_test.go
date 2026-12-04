@@ -25,12 +25,12 @@ func TestZombieNautilusVariantsAndSavedControls(t *testing.T) {
 		m.Tamable.Tame, m.Tamable.Owner = true, uuid.New()
 		m.Body = protocol.ItemStack{ItemID: int32(registry.ItemIronNautilusArmor), Count: 1}
 		m.Horse.Saddle = protocol.ItemStack{ItemID: int32(registry.ItemSaddle), Count: 1}
-		m.nautilus.chargeCooldown = 50
+		m.Nautilus.chargeCooldown = 50
 		tag := nbt.Compound{}
 		m.SaveTo(tag, nil)
 		back := NewMob(TypeZombieNautilus, 2, 0, 64, 0, 2)
 		back.LoadFrom(tag, nil, nil)
-		if back.Variant != tc.variant || back.Tamable.Owner != m.Tamable.Owner || !back.Tamable.Tame || !back.CanBeRidden() || back.Body.Empty() || back.Horse.Saddle.Empty() || back.nautilus.chargeCooldown != 50 {
+		if back.Variant != tc.variant || back.Tamable.Owner != m.Tamable.Owner || !back.Tamable.Tame || !back.CanBeRidden() || back.Body.Empty() || back.Horse.Saddle.Empty() || back.Nautilus.chargeCooldown != 50 {
 			t.Fatalf("round trip = %v", tag)
 		}
 		for range 400 {
@@ -95,9 +95,9 @@ func TestFinalizeStructureTagDrownedRidesNautilus(t *testing.T) {
 		}
 		n := NewMob(TypeZombieNautilus, 1, 0.5, 59, 0.5, 1)
 		n.LoadFrom(got, nil, func() int64 { return 0 })
-		if n.Variant != "minecraft:temperate" || n.nautilus.attackCooldown != wantCooldown || n.followSpawnBonus != wantBonus || n.LeftHanded != wantLeft {
+		if n.Variant != "minecraft:temperate" || n.Nautilus.attackCooldown != wantCooldown || n.followSpawnBonus != wantBonus || n.LeftHanded != wantLeft {
 			t.Errorf("nautilus variant %q cooldown %d bonus %v left %v, want temperate %d %v %v",
-				n.Variant, n.nautilus.attackCooldown, n.followSpawnBonus, n.LeftHanded, wantCooldown, wantBonus, wantLeft)
+				n.Variant, n.Nautilus.attackCooldown, n.followSpawnBonus, n.LeftHanded, wantCooldown, wantBonus, wantLeft)
 		}
 		return
 	}

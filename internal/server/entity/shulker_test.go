@@ -27,11 +27,11 @@ func openedShulker(t *testing.T, w testWorld) *Mob {
 	m := NewMob(TypeShulker, 1, 0.2, 64, 0.9, 3)
 	for range 60 {
 		m.Tick(w, shulkerPlayer)
-		if m.ShulkerPeek() == shulkerOpenPeek {
+		if m.Shulker.Peek == shulkerOpenPeek {
 			return m
 		}
 	}
-	t.Fatalf("the shell never opened for a player five blocks away (peek %d)", m.ShulkerPeek())
+	t.Fatalf("the shell never opened for a player five blocks away (peek %d)", m.Shulker.Peek)
 	return nil
 }
 
@@ -70,7 +70,7 @@ func TestAStruckShulkerAlertsShulkersButIgnoresShulkerBlows(t *testing.T) {
 	shooter := NewMob(TypeSkeleton, 2, 9.5, 64, 0.5, 3)
 	neighbour := NewMob(TypeShulker, 3, 3.5, 64, 3.5, 4)
 	m := NewMob(TypeShulker, 1, 0.5, 64, 0.5, 5)
-	m.retaliate = shooter.ID
+	m.Retaliate = shooter.ID
 	for range 5 {
 		m.tick(w, nil, []*Mob{shooter, neighbour})
 	}
@@ -80,7 +80,7 @@ func TestAStruckShulkerAlertsShulkersButIgnoresShulkerBlows(t *testing.T) {
 
 	other := NewMob(TypeShulker, 4, 9.5, 64, 0.5, 6)
 	struck := NewMob(TypeShulker, 5, 0.5, 64, 0.5, 7)
-	struck.retaliate = other.ID
+	struck.Retaliate = other.ID
 	for range 5 {
 		struck.tick(w, nil, []*Mob{other})
 	}
@@ -97,8 +97,8 @@ func TestAShulkerWhoseFloorVanishesMovesToAnotherFace(t *testing.T) {
 	w.set(0, 63, 0, 0)
 	w.set(1, 64, 0, stone)
 	m.Tick(w, nil)
-	if m.ShulkerFace() != faceEast || m.X != 0.5 || m.Y != 64 {
-		t.Errorf("face %d at %v,%v, want east at 0.5,64", m.ShulkerFace(), m.X, m.Y)
+	if m.Shulker.Face != faceEast || m.X != 0.5 || m.Y != 64 {
+		t.Errorf("face %d at %v,%v, want east at 0.5,64", m.Shulker.Face, m.X, m.Y)
 	}
 	w.set(1, 64, 0, 0)
 	for range 60 {

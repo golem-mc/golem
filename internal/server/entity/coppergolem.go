@@ -34,7 +34,7 @@ const (
 )
 
 type copperGolemState struct {
-	weather         int
+	Weather         int
 	nextWeathering  int64
 	lastBolt        uuid.UUID
 	state, cooldown int
@@ -51,47 +51,45 @@ func copperGolemGoals(m *Mob) []goalEntry {
 		{&panicGoal{m: m, pace: 1.5, brain: true}, priorityPanic, GoalMove, goalBrainTicks},
 		{&copperTransport{m: m}, priorityTransport, GoalMove, goalEveryTick},
 		{newInteractWithDoor(m), 5, 0, goalEveryTick},
-		{&gatedGoal{Goal: idle, enabled: func() bool { return m.copper.cooldown > 0 }}, priorityStroll, dynamicGoalFlags, goalEveryTick},
+		{&gatedGoal{Goal: idle, enabled: func() bool { return m.Copper.cooldown > 0 }}, priorityStroll, dynamicGoalFlags, goalEveryTick},
 		{&lookAtPlayer{m: m, reach: 6}, priorityLookAt, GoalLook, goalBrainTicks},
 		{&randomLookAround{m: m}, priorityLookAround, GoalMove | GoalLook, goalEveryTick},
 	}
 }
-
-func (m *Mob) CopperWeather() int { return m.copper.weather }
 
 func (m *Mob) SetCopperWeather(stage int) {
 	m.SetMetadataCopperWeather(max(0, min(stage, CopperOxidized)))
 }
 
 func (m *Mob) CopperWax() bool {
-	if m.copper.nextWeathering == copperWaxed {
+	if m.Copper.nextWeathering == copperWaxed {
 		return false
 	}
-	m.copper.nextWeathering = copperWaxed
+	m.Copper.nextWeathering = copperWaxed
 	return true
 }
 
 func (m *Mob) CopperScrapeWith() CopperScrape {
 	switch {
-	case m.copper.nextWeathering == copperWaxed:
-		m.copper.nextWeathering = copperNextUnset
+	case m.Copper.nextWeathering == copperWaxed:
+		m.Copper.nextWeathering = copperNextUnset
 		return CopperScrapeWax
-	case m.copper.weather != CopperUnaffected:
-		m.copper.nextWeathering = copperNextUnset
-		m.SetMetadataCopperWeather(m.copper.weather - 1)
+	case m.Copper.Weather != CopperUnaffected:
+		m.Copper.nextWeathering = copperNextUnset
+		m.SetMetadataCopperWeather(m.Copper.Weather - 1)
 		return CopperScrapeStage
 	}
 	return CopperScrapeNone
 }
 
 func (m *Mob) CopperStruck(bolt uuid.UUID) {
-	if bolt == m.copper.lastBolt {
+	if bolt == m.Copper.lastBolt {
 		return
 	}
-	m.copper.lastBolt = bolt
-	if m.copper.weather != CopperUnaffected {
-		m.copper.nextWeathering = copperNextUnset
-		m.SetMetadataCopperWeather(m.copper.weather - 1)
+	m.Copper.lastBolt = bolt
+	if m.Copper.Weather != CopperUnaffected {
+		m.Copper.nextWeathering = copperNextUnset
+		m.SetMetadataCopperWeather(m.Copper.Weather - 1)
 	}
 }
 
@@ -106,7 +104,7 @@ func (m *Mob) CopperShear() protocol.ItemStack {
 }
 
 func (m *Mob) copperSounds(s MobSounds) MobSounds {
-	switch m.copper.weather {
+	switch m.Copper.Weather {
 	case CopperWeathered:
 		s.Hurt, s.Death, s.Step = registry.SoundEntityCopperGolemWeatheredHurt, registry.SoundEntityCopperGolemWeatheredDeath, registry.SoundEntityCopperGolemWeatheredStep
 	case CopperOxidized:
@@ -128,7 +126,7 @@ func (m *Mob) ownGolemStep(w World, events []MobEvent) []MobEvent {
 }
 
 func (m *Mob) copperGolemStep(w World, events []MobEvent) []MobEvent {
-	c := &m.copper
+	c := &m.Copper
 	if c.cooldown > 0 && !m.NoAI {
 		c.cooldown--
 	}
@@ -143,10 +141,10 @@ func (m *Mob) copperGolemStep(w World, events []MobEvent) []MobEvent {
 		c.nextWeathering = m.GameTime + copperWeatherDelay(m)
 		return events
 	}
-	oxidized := c.weather == CopperOxidized
+	oxidized := c.Weather == CopperOxidized
 	if m.GameTime >= c.nextWeathering && !oxidized {
-		m.SetMetadataCopperWeather(c.weather + 1)
-		if c.weather == CopperOxidized {
+		m.SetMetadataCopperWeather(c.Weather + 1)
+		if c.Weather == CopperOxidized {
 			c.nextWeathering = 0
 		} else {
 			c.nextWeathering += copperWeatherDelay(m)
@@ -188,18 +186,18 @@ func (m *Mob) copperGolemFields(c *mobCodec) {
 				m.SetMetadataCopperWeather(i)
 			}
 		}
-		m.copper.nextWeathering = copperNextUnset
+		m.Copper.nextWeathering = copperNextUnset
 		if age, ok := nbt.LongValue(c.tag["next_weather_age"]); ok {
-			m.copper.nextWeathering = age
+			m.Copper.nextWeathering = age
 		}
 		if _, ok := c.tag["Brain"]; ok {
-			m.copper.cooldown = 0
+			m.Copper.cooldown = 0
 		}
 		return
 	}
 	c.set("Brain", brainTag(nil))
-	c.set("next_weather_age", nbt.Long(m.copper.nextWeathering))
-	c.set("weather_state", nbt.String(copperStageNames[m.copper.weather]))
+	c.set("next_weather_age", nbt.Long(m.Copper.nextWeathering))
+	c.set("weather_state", nbt.String(copperStageNames[m.Copper.Weather]))
 }
 
 func (m *Mob) CopperAccepts(item registry.Item) bool {
@@ -207,9 +205,9 @@ func (m *Mob) CopperAccepts(item registry.Item) bool {
 	case registry.ItemShears:
 		return m.CopperShearable()
 	case registry.ItemHoneycomb:
-		return m.copper.nextWeathering != copperWaxed
+		return m.Copper.nextWeathering != copperWaxed
 	}
-	return item.InTag(registry.ItemTagIDAxes) && (m.copper.nextWeathering == copperWaxed || m.copper.weather != CopperUnaffected)
+	return item.InTag(registry.ItemTagIDAxes) && (m.Copper.nextWeathering == copperWaxed || m.Copper.Weather != CopperUnaffected)
 }
 
 func (m *Mob) CopperGolemThrowCarried(px, py, pz float64) (MobEvent, bool) {

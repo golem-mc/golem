@@ -115,7 +115,7 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 		tag.Set("Color", nbt.Byte(DyeOfColour(m.Colour)))
 	}
 	if m.Type == TypeParrot {
-		tag.Set("Variant", nbt.Int(int32(m.parrot.variant)))
+		tag.Set("Variant", nbt.Int(int32(m.Parrot.Variant)))
 	}
 	if m.Type == TypeSniffer {
 		m.snifferFields(tag, false)
@@ -144,7 +144,7 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 			tag.Set("Variant", nbt.Int(m.TropicalVariant))
 		}
 		if m.Type == TypePufferfish {
-			tag.Set("PuffState", nbt.Int(m.puffer.state))
+			tag.Set("PuffState", nbt.Int(m.Puffer.State))
 		}
 	}
 	if m.Type == TypeTadpole {
@@ -158,8 +158,8 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 		if mem.Flower != nil {
 			tag.Set("flower_pos", nbt.IntArray{mem.Flower[0], mem.Flower[1], mem.Flower[2]})
 		}
-		tag.Set("HasNectar", boolTag(m.HasNectar()))
-		tag.Set("HasStung", boolTag(m.HasStung()))
+		tag.Set("HasNectar", boolTag(m.Bee.Nectar))
+		tag.Set("HasStung", boolTag(m.Bee.Stung))
 		tag.Set("TicksSincePollination", nbt.Int(mem.NoNectar))
 		tag.Set("CannotEnterHiveTicks", nbt.Int(mem.StayOut))
 		tag.Set("CropsGrownSincePollination", nbt.Int(mem.CropsGrown))
@@ -187,7 +187,7 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 		tag.Set("ignited", boolTag(m.Ignited))
 	}
 	if m.IsGhast() {
-		tag.Set("ExplosionPower", nbt.Byte(clampToByte(m.GhastExplosionPower())))
+		tag.Set("ExplosionPower", nbt.Byte(clampToByte(m.Ghast.Power)))
 	}
 	if m.Type == TypeEnderman {
 		if state := m.CarriedBlock(); state != 0 {
@@ -213,7 +213,7 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 		if x, y, z, ok := m.AnchorPos(); ok {
 			tag.Set("anchor_pos", nbt.IntArray{x, y, z})
 		}
-		tag.Set("size", nbt.Int(int32(m.PhantomSize())))
+		tag.Set("size", nbt.Int(int32(m.Phantom.Size)))
 	}
 
 	if m.Type == TypeVillager {
@@ -247,7 +247,7 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 		if ticks, limited := m.VexLife(); limited {
 			tag.Set("life_ticks", nbt.Int(ticks))
 		}
-		if owner := m.VexOwnerUUID(); owner != uuid.Nil {
+		if owner := m.Vex.OwnerUUID; owner != uuid.Nil {
 			tag.Set("owner", nbt.UUIDToIntArray(owner))
 		}
 	}
@@ -402,7 +402,7 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 		if v, ok := nbt.ByteField(compound, "ExplosionPower"); ok {
 			power = v
 		}
-		m.SetGhastExplosionPower(int(power))
+		m.Ghast.Power = int(power)
 	}
 	if m.Type == TypeEnderman {
 		m.SetCarriedBlock(0)
@@ -445,7 +445,7 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 			m.SetVexLife(int(ticks))
 		}
 		if owner, ok := nbt.UUIDField(compound, "owner"); ok {
-			m.SetVexOwnerUUID(owner)
+			m.Vex.OwnerUUID = owner
 		}
 	}
 	if m.Type == TypeVindicator {
@@ -552,7 +552,7 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 	}
 	m.InvalidateMetadata()
 	m.cacheAttributeDimensions()
-	m.equipmentRevision++
+	m.EquipmentRevision++
 }
 
 func (m *Mob) loadEquipment(tag nbt.Tag) {

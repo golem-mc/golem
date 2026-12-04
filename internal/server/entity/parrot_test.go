@@ -14,7 +14,7 @@ func TestParrotVariantsAreRolledAndSaved(t *testing.T) {
 	for i := range 200 {
 		m := NewMob(TypeParrot, int32(i+1), 0, 64, 0, int64(i))
 		m.FinalizeSpawn(GoDice{m.Rand}, testBiome("minecraft:jungle"), nil, rules.LocalDifficulty{})
-		seen[m.ParrotVariant()] = true
+		seen[m.Parrot.Variant] = true
 	}
 	if len(seen) != parrotVariants {
 		t.Fatalf("rolled variants %v, want all %d", seen, parrotVariants)
@@ -25,8 +25,8 @@ func TestParrotVariantsAreRolledAndSaved(t *testing.T) {
 	m.SaveTo(saved, nil)
 	back := NewMob(TypeParrot, 2, 0, 64, 0, 2)
 	back.LoadFrom(saved, nil, nil)
-	if back.ParrotVariant() != 4 {
-		t.Fatalf("loaded variant %d, want 4", back.ParrotVariant())
+	if back.Parrot.Variant != 4 {
+		t.Fatalf("loaded variant %d, want 4", back.Parrot.Variant)
 	}
 }
 
@@ -73,7 +73,7 @@ func TestParrotImitationConsumesPitchDraws(t *testing.T) {
 			} else if ev := tick.events[0]; ev.Kind != MobSounded || ev.SoundID != tc.sound || ev.Volume != 0.7 || ev.Pitch != pitch {
 				t.Errorf("imitation = %+v, want sound %v at pitch %g", ev, tc.sound, pitch)
 			}
-			if got, next := m.parrot.rng.Int63(), want.Int63(); got != next {
+			if got, next := m.Parrot.rng.Int63(), want.Int63(); got != next {
 				t.Errorf("next level random draw = %d, want %d", got, next)
 			}
 			if got, next := m.Rand.Int63(), own.Int63(); got != next {
@@ -97,7 +97,7 @@ func TestParrotAmbientUsesLevelRandomAndEntityPitch(t *testing.T) {
 			for _, entitySeed := range []int64{1, 1744} {
 				m := NewMob(TypeParrot, 1, 0, 64, 0, 1)
 				m.SetParrotSoundRandom(rand.New(rand.NewSource(tc.seed)))
-				m.parrot.quiet = tc.peaceful
+				m.Parrot.quiet = tc.peaceful
 				m.Rand = rand.New(rand.NewSource(entitySeed))
 				level := rand.New(rand.NewSource(tc.seed))
 				own := rand.New(rand.NewSource(entitySeed))
@@ -117,7 +117,7 @@ func TestParrotAmbientUsesLevelRandomAndEntityPitch(t *testing.T) {
 				if sound != want || volume != 1 || pitch != wantPitch {
 					t.Errorf("ambient = %v/%g/%g, want %v/1/%g", sound, volume, pitch, want, wantPitch)
 				}
-				if got, next := m.parrot.rng.Int63(), level.Int63(); got != next {
+				if got, next := m.Parrot.rng.Int63(), level.Int63(); got != next {
 					t.Errorf("next level draw = %d, want %d", got, next)
 				}
 				if got, next := m.Rand.Int63(), own.Int63(); got != next {

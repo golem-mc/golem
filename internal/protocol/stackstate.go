@@ -9,15 +9,15 @@ import (
 )
 
 func (s ItemStack) BlockStatePropertiesTag() (*nbt.OrderedCompound, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type == DataComponentBlockState {
-			raw.decodeBlockStateProperties()
-			if raw.blockState != nil {
-				return nbt.ShallowCopyCompound(raw.blockState), true
-			}
-		}
+	raw, ok := s.rawComponent(DataComponentBlockState)
+	if !ok {
+		return nil, false
 	}
-	return nil, false
+	raw.decodeBlockStateProperties()
+	if raw.blockState == nil {
+		return nil, false
+	}
+	return nbt.ShallowCopyCompound(raw.blockState), true
 }
 
 func (s *ItemStack) SetBlockStatePropertiesTag(tag nbt.CompoundTag) bool {
@@ -31,8 +31,7 @@ func (s *ItemStack) SetBlockStatePropertiesTag(tag nbt.CompoundTag) bool {
 		value.PutString(key)
 		value.PutString(string(text))
 	}
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentBlockState, Data: value.Bytes(), blockState: nbt.ShallowCopyCompound(tag)})
+	s.SetRaw(RawComponent{Type: DataComponentBlockState, Data: value.Bytes(), blockState: nbt.ShallowCopyCompound(tag)})
 	return true
 }
 

@@ -35,7 +35,7 @@ const (
 var allayThrowPitches = [...]float32{0.5625, 0.625, 0.75, 0.9375, 1, 1, 1.125, 1.25, 1.5, 1.875, 2, 2.25, 2.5, 3, 3.75, 4}
 
 type allayState struct {
-	dancing       bool
+	Dancing       bool
 	jukebox       [3]int32
 	jukeboxSet    bool
 	cooldown      int64
@@ -49,18 +49,16 @@ type allayState struct {
 	listener      nbt.Tag
 }
 
-func (m *Mob) AllayDancing() bool { return m.allay.dancing }
-
-func (m *Mob) AllayCanDuplicate() bool { return m.allay.cooldown == 0 }
+func (m *Mob) AllayCanDuplicate() bool { return m.Allay.cooldown == 0 }
 
 func (m *Mob) AllayHolding() bool { return !m.MainHand.Empty() }
 
 func (m *Mob) AllayLikesPlayer(id uuid.UUID) bool {
-	return m.Type == TypeAllay && id != uuid.Nil && m.allay.liked == id
+	return m.Type == TypeAllay && id != uuid.Nil && m.Allay.liked == id
 }
 
 func (m *Mob) allayLikes(causeID int32) bool {
-	return m.allay.likedID != 0 && m.allay.likedID == causeID
+	return m.Allay.likedID != 0 && m.Allay.likedID == causeID
 }
 
 func allayGoals(m *Mob) []goalEntry {
@@ -91,7 +89,7 @@ func (g *allayErrand) CanStart(t *tickView) bool {
 }
 
 func (g *allayErrand) Start(t *tickView) {
-	g.m.allay.replan = 0
+	g.m.Allay.replan = 0
 	g.Tick(t)
 }
 
@@ -107,10 +105,10 @@ func (g *allayErrand) Tick(t *tickView) {
 	if p.give {
 		m.allayGive(t, p)
 	}
-	if m.allay.replan--; m.allay.replan > 0 {
+	if m.Allay.replan--; m.Allay.replan > 0 {
 		return
 	}
-	m.allay.replan = allayReplan
+	m.Allay.replan = allayReplan
 	m.seekTo(t.w, p.x, p.y, p.z, p.pace, p.reach)
 }
 
@@ -136,7 +134,7 @@ func (m *Mob) allayPlan(t *tickView) (allayTarget, bool) {
 }
 
 func (m *Mob) allayDeposit(t *tickView) (x, y, z float64, ok bool) {
-	a := &m.allay
+	a := &m.Allay
 	if n := a.note; n != nil {
 		if a.noteTicks > 0 && m.memHere(n) && m.allayNoteInRange(n) && registry.BlockOf(t.w.BlockAt(n.X, n.Y, n.Z)) == registry.BlockNoteBlock {
 			return float64(n.X) + 0.5, float64(n.Y + 1), float64(n.Z) + 0.5, true
@@ -156,14 +154,14 @@ func (m *Mob) allayNoteInRange(n *GlobalPos) bool {
 }
 
 func (m *Mob) allayLikedPlayer(t *tickView) *Player {
-	if m.allay.liked == uuid.Nil {
+	if m.Allay.liked == uuid.Nil {
 		return nil
 	}
 	for i := range t.players {
 		p := &t.players[i]
-		if p.UUID == m.allay.liked && !p.Spectator && !p.Dead &&
+		if p.UUID == m.Allay.liked && !p.Spectator && !p.Dead &&
 			Dist2(m.X, m.Y, m.Z, p.X, p.Y, p.Z) < allayLikedRange*allayLikedRange {
-			m.allay.likedID = p.EntityID
+			m.Allay.likedID = p.EntityID
 			return p
 		}
 	}
@@ -190,8 +188,8 @@ func (m *Mob) allayGive(t *tickView, p allayTarget) {
 		ev.DropOn = [3]int32{int32(math.Floor(p.x)), int32(math.Floor(p.y)) - 1, int32(math.Floor(p.z))}
 	}
 	t.events = append(t.events, ev)
-	m.allay.pickupWait = allayThrowCooldown
-	m.allay.pickupWaitSet = true
+	m.Allay.pickupWait = allayThrowCooldown
+	m.Allay.pickupWaitSet = true
 	if m.Age%7 == 0 && m.Rand.Float64() < 0.9 {
 		pitch := allayThrowPitches[m.Rand.Intn(len(allayThrowPitches))]
 		t.events = append(t.events, MobEvent{Mob: m, Kind: MobMoaned, SoundID: registry.SoundEntityAllayItemThrown, Volume: 1, Pitch: pitch})
@@ -199,8 +197,8 @@ func (m *Mob) allayGive(t *tickView, p allayTarget) {
 }
 
 func (m *Mob) allayCooldownStep() {
-	if m.allay.cooldown > 0 {
-		m.SetMetadataAllayCooldown(m.allay.cooldown - 1)
+	if m.Allay.cooldown > 0 {
+		m.SetMetadataAllayCooldown(m.Allay.cooldown - 1)
 	}
 }
 
@@ -208,7 +206,7 @@ func (m *Mob) allayStep(t *tickView) {
 	if !m.Alive() {
 		return
 	}
-	a := &m.allay
+	a := &m.Allay
 	if a.pickupWaitSet {
 		if a.pickupWait > 0 {
 			a.pickupWait--
@@ -222,17 +220,17 @@ func (m *Mob) allayStep(t *tickView) {
 	if m.Age%10 == 0 {
 		m.SetMetadataHealth(math.Min(m.Health+1, m.MaxHealth))
 	}
-	if a.dancing && m.Age%20 == 0 && m.allayDanceOver(t.w) {
+	if a.Dancing && m.Age%20 == 0 && m.allayDanceOver(t.w) {
 		m.SetMetadataAllayDancing(false)
 		a.jukeboxSet = false
 	}
-	if a.dancing && m.panicking() {
+	if a.Dancing && m.panicking() {
 		m.SetMetadataAllayDancing(false)
 	}
 }
 
 func (m *Mob) allayDanceOver(w World) bool {
-	a := &m.allay
+	a := &m.Allay
 	if !a.jukeboxSet {
 		return true
 	}
@@ -242,12 +240,12 @@ func (m *Mob) allayDanceOver(w World) bool {
 }
 
 func (m *Mob) SetJukeboxPlaying(x, y, z int32, playing bool) {
-	a := &m.allay
+	a := &m.Allay
 	if m.NoAI || !m.Alive() || m.Type != TypeAllay {
 		return
 	}
 	if playing {
-		if !a.dancing && !m.panicking() {
+		if !a.Dancing && !m.panicking() {
 			a.jukebox, a.jukeboxSet = [3]int32{x, y, z}, true
 			m.SetMetadataAllayDancing(true)
 		}
@@ -263,7 +261,7 @@ func (m *Mob) AllayHearsJukebox(x, y, z int32) bool {
 }
 
 func (m *Mob) AllayHearsNote(w World, dim string, x, y, z int32) {
-	a := &m.allay
+	a := &m.Allay
 	if m.NoAI || !m.Alive() {
 		return
 	}
@@ -288,9 +286,9 @@ type AllayUse struct {
 }
 
 func (m *Mob) UseAllay(held protocol.ItemStack, hand int32, player uuid.UUID, playerID int32) AllayUse {
-	a := &m.allay
+	a := &m.Allay
 	switch {
-	case a.dancing && a.cooldown == 0 && !held.Empty() && registry.Item(held.ItemID).InTag(registry.ItemTagIDDuplicatesAllays):
+	case a.Dancing && a.cooldown == 0 && !held.Empty() && registry.Item(held.ItemID).InTag(registry.ItemTagIDDuplicatesAllays):
 		m.SetMetadataAllayCooldown(allayDuplicationCooldown)
 		return AllayUse{Duplicate: true, Sound: registry.SoundBlockAmethystBlockChime, DuplicateCooldown: allayDuplicationCooldown}
 	case m.MainHand.Empty() && !held.Empty():
@@ -315,42 +313,42 @@ func (m *Mob) allayFields(c *mobCodec) {
 	if c.load {
 		n, _ := nbt.IntField(c.tag, "DuplicationCooldown")
 		m.SetMetadataAllayCooldown(int64(max(n, 0)))
-		m.allay.listener = nil
+		m.Allay.listener = nil
 		if listener, ok := nbt.Get[nbt.Compound](c.tag, "listener"); ok {
 			candidate, current, travel := decodeWardenListener(listener)
-			m.allay.listener = vibrationListenerTag(candidate, current, travel)
+			m.Allay.listener = vibrationListenerTag(candidate, current, travel)
 		}
 		m.loadInventory(c.tag)
 		memories := brainMemories(c.tag)
 		liked, _ := nbt.Get[nbt.Compound](memories, "minecraft:liked_player")
-		m.allay.liked, _ = nbt.UUIDField(liked, "value")
-		m.allay.likedID = 0
-		m.allay.note = brainGlobalPos(memories, allayNoteKey)
-		m.allay.noteTicks = brainTicks(memories, allayNoteTicksKey)
+		m.Allay.liked, _ = nbt.UUIDField(liked, "value")
+		m.Allay.likedID = 0
+		m.Allay.note = brainGlobalPos(memories, allayNoteKey)
+		m.Allay.noteTicks = brainTicks(memories, allayNoteTicksKey)
 		pickup, _ := nbt.Get[nbt.Compound](memories, allayPickupKey)
 		value, present := nbt.IntValue(pickup["value"])
-		m.allay.pickupWait, m.allay.pickupWaitSet = int(value), present
+		m.Allay.pickupWait, m.Allay.pickupWaitSet = int(value), present
 		return
 	}
 	memories := m.newMemoryMap()
-	if m.allay.liked != uuid.Nil {
-		memories.Set("minecraft:liked_player", memoryTag(nbt.UUIDToIntArray(m.allay.liked)))
+	if m.Allay.liked != uuid.Nil {
+		memories.Set("minecraft:liked_player", memoryTag(nbt.UUIDToIntArray(m.Allay.liked)))
 	}
-	putBrainGlobalPos(memories, allayNoteKey, m.allay.note)
-	if m.allay.noteTicks > 0 {
-		memories.Set(allayNoteTicksKey, memoryTag(nbt.Int(m.allay.noteTicks)))
+	putBrainGlobalPos(memories, allayNoteKey, m.Allay.note)
+	if m.Allay.noteTicks > 0 {
+		memories.Set(allayNoteTicksKey, memoryTag(nbt.Int(m.Allay.noteTicks)))
 	}
-	if m.allay.pickupWaitSet {
-		memories.Set(allayPickupKey, memoryTag(nbt.Int(m.allay.pickupWait)))
+	if m.Allay.pickupWaitSet {
+		memories.Set(allayPickupKey, memoryTag(nbt.Int(m.Allay.pickupWait)))
 	}
 	c.set("Brain", brainTag(memories))
 	m.putInventory(c.output())
-	if m.allay.listener != nil {
-		c.set("listener", m.allay.listener)
+	if m.Allay.listener != nil {
+		c.set("listener", m.Allay.listener)
 	} else {
 		c.set("listener", vibrationListenerTag(wardenVibration{}, wardenVibration{}, 0))
 	}
-	c.set("DuplicationCooldown", nbt.Long(m.allay.cooldown))
+	c.set("DuplicationCooldown", nbt.Long(m.Allay.cooldown))
 }
 
 const (

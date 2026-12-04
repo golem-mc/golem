@@ -580,7 +580,7 @@ func (s *Server) tickFireworks() {
 		var owner *entity.ArrowTarget
 		ownerID := it.rocket.OwnerID
 		var mountedOwner entity.ArrowTarget
-		if !it.rocket.LeftOwner() && ownerID != 0 && ownerID != it.rocket.AttachedTo {
+		if !it.rocket.LeftOwner && ownerID != 0 && ownerID != it.rocket.AttachedTo {
 			for i := range targets {
 				if targets[i].EntityID == ownerID {
 					owner = &targets[i]

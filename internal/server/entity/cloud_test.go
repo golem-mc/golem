@@ -42,7 +42,7 @@ func TestACloudWaitsThenPoisonsEveryFifthTick(t *testing.T) {
 		if reached := c.Step([]CloudTarget{body}); len(reached) != 0 {
 			t.Fatalf("tick %d reached %d bodies, want the wait's none", i, len(reached))
 		}
-		if !c.Waiting() {
+		if !c.Waiting {
 			t.Fatalf("tick %d was not waiting, want the wait still holding", i)
 		}
 	}

@@ -16,43 +16,31 @@ func readDeathProtection(r *Reader) ([]ConsumeEffectComponent, bool) {
 	return effects, r.Err() == nil
 }
 
-func (s ItemStack) rawOf(component int32) ([]byte, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type == component {
-			return raw.Data, true
-		}
-	}
-	return nil, false
-}
-
 func (s ItemStack) HasGlider() bool {
-	_, ok := s.rawOf(DataComponentGlider)
+	_, ok := s.rawComponent(DataComponentGlider)
 	return ok
 }
 
 func (s *ItemStack) SetGlider() {
-	s.Raw = append([]RawComponent(nil), s.Raw...)
-	s.putRaw(RawComponent{Type: DataComponentGlider})
+	s.SetRaw(RawComponent{Type: DataComponentGlider})
 }
 
 func (s ItemStack) DeathProtectionOf() ([]ConsumeEffectComponent, bool) {
-	data, ok := s.rawOf(DataComponentDeathProtection)
+	r, ok := s.rawReader(DataComponentDeathProtection)
 	if !ok {
 		return nil, false
 	}
-	r := NewReader(data)
 	effects, ok := readDeathProtection(r)
 	return effects, ok && r.Remaining() == 0
 }
 
 func (s *ItemStack) SetDeathProtection(effects []ConsumeEffectComponent) {
-	var value Buffer
-	value.PutVarInt(int32(len(effects)))
-	for _, e := range effects {
-		putConsumeEffect(&value, e)
-	}
-	s.Raw = append([]RawComponent(nil), s.Raw...)
-	s.putRaw(RawComponent{Type: DataComponentDeathProtection, Data: value.Bytes()})
+	s.setRaw(DataComponentDeathProtection, func(value *Buffer) {
+		value.PutVarInt(int32(len(effects)))
+		for _, e := range effects {
+			putConsumeEffect(value, e)
+		}
+	})
 }
 
 var DamageTypeTagIndex func(string) uint16
@@ -79,23 +67,20 @@ func (raw *RawComponent) decodeDamageComponents() {
 }
 
 func (s ItemStack) DamageResistantOf() (DamageSetComponent, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type == DataComponentDamageResistant && raw.damage != nil {
-			return raw.damage.resistant.clone(), raw.damage.valid
-		}
-	}
-	data, ok := s.rawOf(DataComponentDamageResistant)
+	raw, ok := s.rawComponent(DataComponentDamageResistant)
 	if !ok {
 		return DamageSetComponent{}, false
 	}
-	r := NewReader(data)
+	if raw.damage != nil {
+		return raw.damage.resistant.clone(), raw.damage.valid
+	}
+	r := NewReader(raw.Data)
 	set, ok := readDamageTypes(r)
 	return set, ok && r.Remaining() == 0
 }
 
 func (s *ItemStack) SetDamageResistant(set DamageSetComponent) {
-	var value Buffer
-	putDamageTypes(&value, set)
-	s.Raw = append([]RawComponent(nil), s.Raw...)
-	s.putRaw(RawComponent{Type: DataComponentDamageResistant, Data: value.Bytes()})
+	s.setRaw(DataComponentDamageResistant, func(value *Buffer) {
+		putDamageTypes(value, set)
+	})
 }

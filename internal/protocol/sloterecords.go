@@ -202,19 +202,16 @@ func (set EntityTypeSet) Put(b *Buffer) {
 }
 
 func (s ItemStack) RecordOf(component int32) ([]any, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type == component {
-			r := NewReader(raw.Data)
-			values, ok := ReadRecord(r, RecordComponents[component])
-			return values, ok && r.Remaining() == 0
-		}
+	r, ok := s.rawReader(component)
+	if !ok {
+		return nil, false
 	}
-	return nil, false
+	values, ok := ReadRecord(r, RecordComponents[component])
+	return values, ok && r.Remaining() == 0
 }
 
 func (s *ItemStack) SetRecord(component int32, values []any) {
-	var b Buffer
-	PutRecord(&b, RecordComponents[component], values)
-	s.Raw = append([]RawComponent(nil), s.Raw...)
-	s.putRaw(RawComponent{Type: component, Data: b.Bytes()})
+	s.setRaw(component, func(b *Buffer) {
+		PutRecord(b, RecordComponents[component], values)
+	})
 }

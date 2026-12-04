@@ -1,8 +1,6 @@
 package protocol
 
 import (
-	"slices"
-
 	"github.com/golem-mc/golem/nbt"
 )
 
@@ -19,8 +17,7 @@ func (s *ItemStack) SetCustomDataTag(tag nbt.CompoundTag) {
 	if err != nil {
 		return
 	}
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentCustomData, Data: data})
+	s.SetRaw(RawComponent{Type: DataComponentCustomData, Data: data})
 }
 
 func (s ItemStack) CustomData() nbt.Compound {
@@ -31,14 +28,13 @@ func (s ItemStack) CustomData() nbt.Compound {
 }
 
 func (s ItemStack) CustomDataTag() nbt.CompoundTag {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentCustomData {
-			continue
-		}
-		tag, _, err := nbt.DecodeNetworkOrdered(raw.Data)
-		if c, ok := tag.(nbt.CompoundTag); ok && err == nil {
-			return c
-		}
+	r, ok := s.rawReader(DataComponentCustomData)
+	if !ok {
+		return nil
+	}
+	tag, _, err := nbt.DecodeNetworkOrdered(r.data)
+	if c, ok := tag.(nbt.CompoundTag); ok && err == nil {
+		return c
 	}
 	return nil
 }

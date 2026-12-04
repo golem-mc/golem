@@ -8,21 +8,20 @@ func (s ItemStack) ChargedProjectiles() []ItemStack {
 }
 
 func (s ItemStack) ChargedProjectilesOf() ([]ItemStack, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type == DataComponentChargedProjectiles {
-			items, ok := bundleItemsOf(raw.Data)
-			if !ok {
-				return nil, false
-			}
-			if len(s.intangibleLoaded) == len(items) {
-				for i := range items {
-					items[i].Intangible = s.intangibleLoaded[i]
-				}
-			}
-			return items, true
+	r, ok := s.rawReader(DataComponentChargedProjectiles)
+	if !ok {
+		return nil, false
+	}
+	items, ok := readBundleContents(r, 0)
+	if !ok {
+		return nil, false
+	}
+	if len(s.intangibleLoaded) == len(items) {
+		for i := range items {
+			items[i].Intangible = s.intangibleLoaded[i]
 		}
 	}
-	return nil, false
+	return items, true
 }
 
 func (s *ItemStack) SetChargedProjectiles(items []ItemStack) {
@@ -34,10 +33,9 @@ func (s *ItemStack) SetChargedProjectilesPatch(items []ItemStack, keepEmpty bool
 		s.ResetComponent(DataComponentChargedProjectiles)
 		return
 	}
-	var value Buffer
-	value.PutBundleContents(items)
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentChargedProjectiles, Data: value.Bytes()})
+	s.setRaw(DataComponentChargedProjectiles, func(value *Buffer) {
+		value.PutBundleContents(items)
+	})
 	s.intangibleLoaded = nil
 	if slices.ContainsFunc(items, func(item ItemStack) bool { return item.Intangible }) {
 		s.intangibleLoaded = make([]bool, len(items))

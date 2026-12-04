@@ -8,7 +8,7 @@ import (
 )
 
 func (m *Mob) wardenSensesTick(t *tickView) {
-	s := &m.warden
+	s := &m.Warden
 	for _, hurt := range s.hurt {
 		m.wardenIncreaseAnger(t, hurt.id, 100, false)
 		if _, p, ok := m.wardenSuspect(t, hurt.id); ok && m.TargetID == 0 &&
@@ -41,7 +41,7 @@ func (m *Mob) wardenSensesTick(t *tickView) {
 		d := Dist2(m.X, m.Y, m.Z, p.X, p.Y, p.Z)
 		if (!player || s.player) && (s.player != player || d < best) {
 			best, player = d, s.player
-			m.warden.nearest = s.id
+			m.Warden.nearest = s.id
 		}
 	}
 	for _, p := range t.players {
@@ -67,7 +67,7 @@ func (m *Mob) wardenSensesTick(t *tickView) {
 }
 
 func (m *Mob) wardenTouch(t *tickView, touched Player, events *[]MobEvent) {
-	s := &m.warden
+	s := &m.Warden
 	if m.NoAI || m.wardenUnderground() || s.touchCooldown > 0 {
 		return
 	}
@@ -84,7 +84,7 @@ func (m *Mob) wardenDisturbance(t *tickView, p *Player) {
 }
 
 func (m *Mob) wardenDisturbanceAt(t *tickView, at Waypoint) {
-	s := &m.warden
+	s := &m.Warden
 	if m.TargetID != 0 || m.wardenActiveAnger() >= 80 {
 		return
 	}
@@ -99,7 +99,7 @@ func (m *Mob) wardenDisturbanceAt(t *tickView, at Waypoint) {
 }
 
 func (m *Mob) wardenSniffStep(t *tickView) bool {
-	s := &m.warden
+	s := &m.Warden
 	if m.TargetID != 0 {
 		return false
 	}
@@ -124,7 +124,7 @@ func (m *Mob) wardenSniffStep(t *tickView) bool {
 }
 
 func (m *Mob) wardenStopSniffing(t *tickView) {
-	s := &m.warden
+	s := &m.Warden
 	if !s.sniffing {
 		return
 	}
@@ -146,14 +146,14 @@ type wardenInvestigateGoal struct {
 }
 
 func (g *wardenInvestigateGoal) CanStart(*tickView) bool {
-	return g.m.warden.disturbanceTicks > 0 && g.m.TargetID == 0
+	return g.m.Warden.disturbanceTicks > 0 && g.m.TargetID == 0
 }
 func (g *wardenInvestigateGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 func (g *wardenInvestigateGoal) Start(*tickView)                 { g.m.stopSeeking() }
 func (g *wardenInvestigateGoal) Stop(*tickView)                  { g.m.stopSeeking() }
 
 func (g *wardenInvestigateGoal) Tick(t *tickView) {
-	m, at := g.m, g.m.warden.disturbance
+	m, at := g.m, g.m.Warden.disturbance
 	if m.navDone() {
 		cell := m.cell()
 		if Dist2(float64(cell.X), float64(cell.Y), float64(cell.Z), float64(at.X), float64(at.Y), float64(at.Z)) < 4 {

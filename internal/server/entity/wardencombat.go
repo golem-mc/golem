@@ -8,18 +8,18 @@ import (
 )
 
 func (m *Mob) wardenSetAttackTarget(id int32) {
-	s := &m.warden
+	s := &m.Warden
 	m.SetMetadataTargetID(id)
 	s.roarTarget = 0
 	s.sonicCooldown = 200
-	if s.pose == protocol.PoseRoaring || s.pose == protocol.PoseSniffing {
+	if s.Pose == protocol.PoseRoaring || s.Pose == protocol.PoseSniffing {
 		m.SetMetadataWardenPose(protocol.PoseStanding)
 	}
 	s.sniffing = false
 }
 
 func (m *Mob) wardenCombatStep(t *tickView) bool {
-	s := &m.warden
+	s := &m.Warden
 	if m.TargetID != 0 {
 		_, _, valid := m.wardenSuspect(t, m.TargetID)
 		if !valid || m.wardenActiveAnger() < 80 {
@@ -132,7 +132,7 @@ func (b SonicBoom) Push(resistance float64) (x, y, z float64) {
 }
 
 func (m *Mob) wardenCombatCooldowns() {
-	s := &m.warden
+	s := &m.Warden
 	for _, ticks := range []*int64{&s.sonicCooldown, &s.roarSoundDelay, &s.roarSoundCooldown, &s.sonicSoundDelay, &s.sonicSoundCooldown} {
 		if *ticks > 0 {
 			*ticks--

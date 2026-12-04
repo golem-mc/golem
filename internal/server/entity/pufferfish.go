@@ -23,11 +23,9 @@ const (
 var puffScale = [3]float64{0.5, 0.7, 1.0}
 
 type pufferState struct {
-	state                   int
+	State                   int
 	inflateCounter, deflate int
 }
-
-func (m *Mob) PuffState() int { return m.puffer.state }
 
 func (m *Mob) SetPuffState(s int) { m.SetMetadataPufferState(max(0, min(s, PuffFull))) }
 
@@ -93,18 +91,18 @@ func (m *Mob) setPuff(state int, sound registry.Sound, events []MobEvent) []MobE
 }
 
 func (m *Mob) pufferStep(t *tickView, events []MobEvent) []MobEvent {
-	p := &m.puffer
+	p := &m.Puffer
 	if p.inflateCounter > 0 {
-		if p.state == PuffSmall {
+		if p.State == PuffSmall {
 			events = m.setPuff(PuffMid, registry.SoundEntityPufferFishBlowUp, events)
-		} else if p.inflateCounter > puffFullAfter && p.state == PuffMid {
+		} else if p.inflateCounter > puffFullAfter && p.State == PuffMid {
 			events = m.setPuff(PuffFull, registry.SoundEntityPufferFishBlowUp, events)
 		}
 		p.inflateCounter++
-	} else if p.state != PuffSmall {
-		if p.deflate > puffDeflateFull && p.state == PuffFull {
+	} else if p.State != PuffSmall {
+		if p.deflate > puffDeflateFull && p.State == PuffFull {
 			events = m.setPuff(PuffMid, registry.SoundEntityPufferFishBlowOut, events)
-		} else if p.deflate > puffDeflateMid && p.state == PuffMid {
+		} else if p.deflate > puffDeflateMid && p.State == PuffMid {
 			events = m.setPuff(PuffSmall, registry.SoundEntityPufferFishBlowOut, events)
 		}
 		p.deflate++
@@ -113,11 +111,11 @@ func (m *Mob) pufferStep(t *tickView, events []MobEvent) []MobEvent {
 }
 
 func (m *Mob) pufferStings(t *tickView, events []MobEvent) []MobEvent {
-	p := &m.puffer
-	if p.state == PuffSmall {
+	p := &m.Puffer
+	if p.State == PuffSmall {
 		return events
 	}
-	damage := float64(1 + p.state)
+	damage := float64(1 + p.State)
 	reach := m.mobBox().Inflate(puffStingGrow)
 	window := NewSectionWindowOf(reach)
 	others := t.others
@@ -128,7 +126,7 @@ func (m *Mob) pufferStings(t *tickView, events []MobEvent) []MobEvent {
 	for _, o := range others {
 		if m.scaryIn(window, reach, o) {
 			events = append(events, MobEvent{Mob: m, Kind: MobAttackedPlayer, Damage: damage,
-				Player: o.asTarget(), Touch: true, Puff: p.state})
+				Player: o.asTarget(), Touch: true, Puff: p.State})
 		}
 	}
 	return events
@@ -141,12 +139,12 @@ func (g *pufferGoal) CanStart(t *tickView) bool {
 }
 
 func (g *pufferGoal) Start(*tickView) {
-	g.m.puffer.inflateCounter, g.m.puffer.deflate = 1, 0
+	g.m.Puffer.inflateCounter, g.m.Puffer.deflate = 1, 0
 }
 
 func (g *pufferGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 func (g *pufferGoal) Tick(*tickView)                  {}
-func (g *pufferGoal) Stop(*tickView)                  { g.m.puffer.inflateCounter = 0 }
+func (g *pufferGoal) Stop(*tickView)                  { g.m.Puffer.inflateCounter = 0 }
 
 func pufferfishGoals(m *Mob) []goalEntry {
 	return []goalEntry{

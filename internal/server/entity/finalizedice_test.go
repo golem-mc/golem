@@ -38,7 +38,7 @@ func TestRandomSpawnBonusSavesAndLoads(t *testing.T) {
 		if back.Attributes() != nil {
 			t.Errorf("%v: the saved bonus woke an attribute map", kind)
 		}
-		want := back.BaseFollowRange() * (1 + back.followSpawnBonus) * (1 + back.zombie.FollowBonus)
+		want := back.BaseFollowRange() * (1 + back.followSpawnBonus) * (1 + back.Zombie.FollowBonus)
 		if got := back.followRange(); math.Abs(got-want) > 1e-12 {
 			t.Errorf("%v: follow range %v, want %v", kind, got, want)
 		}

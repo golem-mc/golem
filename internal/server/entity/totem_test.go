@@ -50,7 +50,7 @@ func TestATotemLeavesAMobAtOneHealthExceptAgainstTheVoid(t *testing.T) {
 				if !m.MainHand.Empty() || !m.OffHand.Empty() {
 					t.Error("the totem was not spent")
 				}
-				if !m.TotemSaved() {
+				if !m.TotemSaved {
 					t.Error("the save is not waiting for the tick")
 				}
 			}

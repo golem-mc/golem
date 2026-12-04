@@ -42,19 +42,15 @@ const (
 )
 
 type guardianState struct {
-	moving  bool
-	target  int32
+	Moving  bool
+	Target  int32
 	speed   float64
 	trigger bool
 }
 
 func (m *Mob) IsGuardian() bool { return m.Type == TypeGuardian || m.Type == TypeElderGuardian }
 
-func (m *Mob) GuardianMoving() bool { return m.guardian.moving }
-
-func (m *Mob) GuardianTarget() int32 { return m.guardian.target }
-
-func (m *Mob) ThornsOut() bool { return m.IsGuardian() && !m.guardian.moving }
+func (m *Mob) ThornsOut() bool { return m.IsGuardian() && !m.Guardian.Moving }
 
 func GuardianThornsDamage() float64 { return guardianThornsDamage }
 
@@ -67,7 +63,7 @@ func (m *Mob) attackDuration() int {
 
 func (m *Mob) noteGuardianHurt() {
 	if m.IsGuardian() {
-		m.guardian.trigger = true
+		m.Guardian.trigger = true
 	}
 }
 
@@ -167,7 +163,7 @@ func (g *guardianAttackGoal) Start(t *tickView) {
 func (g *guardianAttackGoal) Stop(*tickView) {
 	g.m.SetMetadataGuardianTarget(0)
 	g.m.SetMetadataTargetID(0)
-	g.m.guardian.trigger = true
+	g.m.Guardian.trigger = true
 }
 
 func (g *guardianAttackGoal) Tick(t *tickView) {
@@ -219,7 +215,7 @@ type guardianStrollGoal struct {
 
 func (g *guardianStrollGoal) CanStart(t *tickView) bool {
 	m := g.m
-	if !m.guardian.trigger {
+	if !m.Guardian.trigger {
 		if m.NoActionTicks >= strollIdleLimit || m.Rand.Intn(reducedTickDelay(g.interval)) != 0 {
 			return false
 		}
@@ -230,7 +226,7 @@ func (g *guardianStrollGoal) CanStart(t *tickView) bool {
 		return false
 	}
 	g.ok = swimmable(t.w, g.target)
-	m.guardian.trigger = false
+	m.Guardian.trigger = false
 	return true
 }
 
@@ -368,7 +364,7 @@ func guardianWalkTargetValue(w World, c Waypoint) float64 {
 
 func (m *Mob) guardianMoveStep(t *tickView) []MobEvent {
 	var events []MobEvent
-	g := &m.guardian
+	g := &m.Guardian
 	if m.Type == TypeElderGuardian && (m.Age+int(m.ID))%elderCurseEvery == 0 {
 		events = append(events, MobEvent{Mob: m, Kind: MobElderCurse, X: m.X, Y: m.Y, Z: m.Z})
 	}
@@ -383,7 +379,7 @@ func (m *Mob) guardianMoveStep(t *tickView) []MobEvent {
 		m.Yaw = m.Rand.Float32() * 360
 		m.OnGround = false
 	}
-	if g.target != 0 {
+	if g.Target != 0 {
 		m.Yaw = m.HeadYaw
 	}
 
@@ -423,7 +419,7 @@ func (m *Mob) guardianMoveStep(t *tickView) []MobEvent {
 	m.VZ += forward * cos
 	m.move(t.w, &t.contacts, m.VX, m.VY, m.VZ)
 	m.VX, m.VY, m.VZ = m.VX*0.9, m.VY*0.9, m.VZ*0.9
-	if !g.moving && m.TargetID == 0 {
+	if !g.Moving && m.TargetID == 0 {
 		m.VY -= 0.005
 	}
 	return events

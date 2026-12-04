@@ -41,17 +41,13 @@ const (
 )
 
 type witherState struct {
-	invul              int
-	heads              [3]int32
+	Invul              int
+	Heads              [3]int32
 	nextHead, idleHead [2]int
 	destroyTicks       int
 }
 
 func (m *Mob) IsWither() bool { return m.Type == TypeWither }
-
-func (m *Mob) WitherInvul() int { return m.wither.invul }
-
-func (m *Mob) WitherHeads() [3]int32 { return m.wither.heads }
 
 func (m *Mob) MakeInvulnerable() {
 	m.SetMetadataWitherInvul(witherInvulTicks)
@@ -59,8 +55,8 @@ func (m *Mob) MakeInvulnerable() {
 }
 
 func (m *Mob) WitherBarFill() float32 {
-	if m.wither.invul > 0 {
-		return float32(1 - float64(m.wither.invul)/witherInvulTicks)
+	if m.Wither.Invul > 0 {
+		return float32(1 - float64(m.Wither.Invul)/witherInvulTicks)
 	}
 	return float32(m.Health / m.MaxHealth)
 }
@@ -71,18 +67,18 @@ func (m *Mob) witherRefuses(damageType registry.DamageType) bool {
 	if damageType.InTag(registry.DamageTypeTagIDWitherImmuneTo) {
 		return true
 	}
-	return m.wither.invul > 0 && !rules.InvulnerabilityBypassed(damageType)
+	return m.Wither.Invul > 0 && !rules.InvulnerabilityBypassed(damageType)
 }
 
 func (m *Mob) noteWitherHurt() {
 	if m.Type != TypeWither {
 		return
 	}
-	if m.wither.destroyTicks <= 0 {
-		m.wither.destroyTicks = witherDestroyDelay
+	if m.Wither.destroyTicks <= 0 {
+		m.Wither.destroyTicks = witherDestroyDelay
 	}
-	for i := range m.wither.idleHead {
-		m.wither.idleHead[i] += witherHurtIdle
+	for i := range m.Wither.idleHead {
+		m.Wither.idleHead[i] += witherHurtIdle
 	}
 }
 
@@ -107,8 +103,8 @@ func witherGoals(m *Mob) []goalEntry {
 
 type witherIdleGoal struct{ m *Mob }
 
-func (g *witherIdleGoal) CanStart(*tickView) bool       { return g.m.wither.invul > 0 }
-func (g *witherIdleGoal) ShouldContinue(*tickView) bool { return g.m.wither.invul > 0 }
+func (g *witherIdleGoal) CanStart(*tickView) bool       { return g.m.Wither.Invul > 0 }
+func (g *witherIdleGoal) ShouldContinue(*tickView) bool { return g.m.Wither.Invul > 0 }
 func (g *witherIdleGoal) Start(*tickView)               {}
 func (g *witherIdleGoal) Stop(*tickView)                {}
 func (g *witherIdleGoal) Tick(*tickView)                {}
@@ -187,7 +183,7 @@ func (m *Mob) witherStep(t *tickView) {
 		return
 	}
 	vy := m.VY * witherRiseEase
-	if id := m.wither.heads[0]; id > 0 {
+	if id := m.Wither.Heads[0]; id > 0 {
 		if p := m.targetByID(t, id); p != nil {
 			if m.Y < p.Y || !m.witherPowered() && m.Y < p.Y+witherLoseHeight {
 				vy = math.Max(0, vy)
@@ -208,10 +204,10 @@ func (m *Mob) witherStep(t *tickView) {
 	if m.NoAI {
 		return
 	}
-	w := &m.wither
-	if w.invul > 0 {
-		m.SetMetadataWitherInvul(w.invul - 1)
-		if w.invul <= 0 {
+	w := &m.Wither
+	if w.Invul > 0 {
+		m.SetMetadataWitherInvul(w.Invul - 1)
+		if w.Invul <= 0 {
 			t.events = append(t.events, MobEvent{Mob: m, Kind: MobWitherExploded, X: m.X, Y: m.Y + m.EyeHeight(), Z: m.Z,
 				Radius: witherBlastPower})
 		}
@@ -224,11 +220,11 @@ func (m *Mob) witherStep(t *tickView) {
 		m.witherSideHead(t, i)
 	}
 	if m.TargetID != 0 {
-		heads := w.heads
+		heads := w.Heads
 		heads[0] = m.TargetID
 		m.SetMetadataWitherHeads(heads)
 	} else {
-		heads := w.heads
+		heads := w.Heads
 		heads[0] = 0
 		m.SetMetadataWitherHeads(heads)
 	}
@@ -245,7 +241,7 @@ func (m *Mob) witherStep(t *tickView) {
 }
 
 func (m *Mob) witherSideHead(t *tickView, i int) {
-	w := &m.wither
+	w := &m.Wither
 	if m.Age < w.nextHead[i-1] {
 		return
 	}
@@ -260,17 +256,17 @@ func (m *Mob) witherSideHead(t *tickView, i int) {
 			w.idleHead[i-1] = 0
 		}
 	}
-	if id := w.heads[i]; id > 0 {
+	if id := w.Heads[i]; id > 0 {
 		p := m.targetByID(t, id)
 		if p == nil || !p.Huntable || Dist2(m.X, m.Y, m.Z, p.X, p.Y, p.Z) > witherSideDropSq {
-			heads := w.heads
+			heads := w.Heads
 			heads[i] = 0
 			m.SetMetadataWitherHeads(heads)
 			return
 		}
 		_, eye := p.targetBody(t)
 		if !m.seesPoint(t.w, p.X, p.Y+eye, p.Z) {
-			heads := w.heads
+			heads := w.Heads
 			heads[i] = 0
 			m.SetMetadataWitherHeads(heads)
 			return
@@ -310,7 +306,7 @@ func (m *Mob) witherSideHead(t *tickView, i int) {
 		}
 	}
 	if len(near) > 0 {
-		heads := w.heads
+		heads := w.Heads
 		heads[i] = near[m.Rand.Intn(len(near))].EntityID
 		m.SetMetadataWitherHeads(heads)
 	}

@@ -20,7 +20,7 @@ type supplierKey struct {
 var supplierCache sync.Map // supplierKey entries are read-only after publication.
 
 func (m *Mob) AttributeSupplier() *player.Supplier {
-	if m.zombie.LeaderHealth != 0 || IsEquine(m.Type) {
+	if m.Zombie.LeaderHealth != 0 || IsEquine(m.Type) {
 		return m.buildSupplier()
 	}
 	speed := m.paceBase()
@@ -48,7 +48,7 @@ func (m *Mob) buildSupplier() *player.Supplier {
 	if m.KillerBunny() {
 		s.Bases["minecraft:armor"] = rabbitEvilArmor
 	}
-	if lh := m.zombie.LeaderHealth; lh != 0 {
+	if lh := m.Zombie.LeaderHealth; lh != 0 {
 		s.Bases["minecraft:max_health"] = m.MaxHealth / (1 + lh)
 	}
 	if m.Size > 0 {
@@ -85,7 +85,7 @@ func (m *Mob) kindArmor() float64 {
 }
 
 func (m *Mob) baseArmor() float64 {
-	if m.IsShulker() && m.shulker.covered {
+	if m.IsShulker() && m.Shulker.covered {
 		return m.kindArmor() + shulkerCoveredArmor
 	}
 	return m.kindArmor()
@@ -114,9 +114,9 @@ func (m *Mob) equipmentSlots() [8]equipmentSlot {
 }
 
 func (m *Mob) SyncEquipmentModifiers(a *player.Attributes) {
-	if !m.attrWornValid || m.attrWornRead != m.EquipmentRevision() {
+	if !m.attrWornValid || m.attrWornRead != m.EquipmentRevision {
 		syncEquipmentModifiers(a, m.equipmentSlots(), &m.attrWorn)
-		m.attrWornRead, m.attrWornValid = m.EquipmentRevision(), true
+		m.attrWornRead, m.attrWornValid = m.EquipmentRevision, true
 	}
 	if m.IsShulker() {
 		m.syncShulkerArmor(a)
@@ -201,7 +201,7 @@ func (m *Mob) BuildAttributes(saved nbt.List) *player.Attributes {
 			a.Instance(registry.AttributeJumpStrength)
 		}
 	}
-	if lh := m.zombie.LeaderHealth; lh != 0 {
+	if lh := m.Zombie.LeaderHealth; lh != 0 {
 		a.AddModifier(registry.AttributeMaxHealth, player.Modifier{ID: modLeaderBonus, Amount: lh,
 			Operation: registry.AttributeAddMultipliedTotal, Persistent: true})
 	}
@@ -334,7 +334,7 @@ func (m *Mob) SyncSpeedModifiers(a *player.Attributes) {
 	}
 	switch {
 	case m.IsStrider():
-		if m.StriderCold() {
+		if m.Strider.Cold {
 			a.AddModifier(registry.AttributeMovementSpeed, player.Modifier{ID: modSuffocating, Amount: striderColdSpeed, Operation: registry.AttributeAddMultipliedBase})
 		} else {
 			a.RemoveModifier(registry.AttributeMovementSpeed, modSuffocating)
@@ -374,7 +374,7 @@ func (m *Mob) syncMaxHealth() {
 	if m.attrs == nil {
 		return
 	}
-	lh := m.zombie.LeaderHealth
+	lh := m.Zombie.LeaderHealth
 	m.attrs.SetBase(registry.AttributeMaxHealth, m.MaxHealth/(1+lh))
 	if lh != 0 {
 		m.attrs.AddModifier(registry.AttributeMaxHealth, player.Modifier{ID: modLeaderBonus, Amount: lh,
@@ -447,7 +447,7 @@ func savedAttrEdits(list nbt.List, m *Mob) bool {
 		}
 		if Family(t) == TypeZombie && name == attrMaxHealth {
 			base, ok := nbt.NumberValue(c["base"])
-			if ok && base != m.MaxHealth/(1+m.zombie.LeaderHealth) {
+			if ok && base != m.MaxHealth/(1+m.Zombie.LeaderHealth) {
 				return true
 			}
 			mods, _ := nbt.Get[nbt.List](c, "modifiers")

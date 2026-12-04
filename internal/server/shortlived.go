@@ -118,7 +118,7 @@ func applyFangsTag(it *fangsEntity, tag nbt.Compound, owner int32) {
 	}
 	it.load(tag)
 	it.fangs.Yaw = it.yaw
-	it.fangs.SetWarmup(intFieldOf(tag, "Warmup"))
+	it.fangs.Warmup = intFieldOf(tag, "Warmup")
 	it.ownerUUID = entityUUIDFieldOf(tag, "Owner")
 	it.fangs.OwnerID = owner
 	it.tags.Reset(tagsOfTag(tag))

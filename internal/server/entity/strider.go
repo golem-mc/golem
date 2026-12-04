@@ -23,7 +23,7 @@ const (
 )
 
 type striderState struct {
-	cold bool
+	Cold bool
 }
 
 type itemSteeringState struct {
@@ -32,8 +32,6 @@ type itemSteeringState struct {
 }
 
 func (m *Mob) IsStrider() bool { return m.Type == TypeStrider }
-
-func (m *Mob) StriderCold() bool { return m.strider.cold }
 
 func striderGoals(m *Mob) []goalEntry {
 	return []goalEntry{
@@ -99,7 +97,7 @@ func (g *lookAtStrider) Tick(*tickView) {
 func (g *lookAtStrider) Stop(*tickView) { g.target = nil }
 
 func (m *Mob) striderColdPace() float64 {
-	if m.strider.cold && m.attrs == nil {
+	if m.Strider.Cold && m.attrs == nil {
 		return m.defaultAttribute(registry.AttributeMovementSpeed) * striderColdSpeed
 	}
 	return 0
@@ -114,10 +112,10 @@ func (m *Mob) striderColdStep(w World) {
 	warm := IsStriderWarm(w.BlockAt(at.X, at.Y, at.Z)) ||
 		IsStriderWarm(w.BlockAt(at.X, int32(math.Floor(m.Y-0.2)), at.Z)) ||
 		m.lavaFluid.height > 0
-	if v := m.Vehicle; v != nil && v.IsStrider() && !v.strider.cold {
+	if v := m.Vehicle; v != nil && v.IsStrider() && !v.Strider.Cold {
 		warm = true
 	}
-	if m.strider.cold != !warm {
+	if m.Strider.Cold != !warm {
 		m.SetMetadataStriderCold(!warm)
 		if m.attrs != nil {
 			m.SyncSpeedModifiers(m.attrs)

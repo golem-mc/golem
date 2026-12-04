@@ -114,13 +114,10 @@ func readEntitySet(r *Reader) (EntityTypeSet, bool) {
 }
 
 func (s ItemStack) EquippableOf() (Equippable, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentEquippable {
-			continue
-		}
-		r := NewReader(raw.Data)
-		e, ok := readEquippable(r)
-		return e, ok && r.Remaining() == 0
+	r, ok := s.rawReader(DataComponentEquippable)
+	if !ok {
+		return Equippable{}, false
 	}
-	return Equippable{}, false
+	e, ok := readEquippable(r)
+	return e, ok && r.Remaining() == 0
 }

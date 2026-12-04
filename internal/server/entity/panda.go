@@ -60,8 +60,8 @@ func pandaRandomGene(roll int) PandaGene {
 }
 
 type pandaState struct {
-	main, hidden        PandaGene
-	unhappy, breedRetry int
+	Main, Hidden        PandaGene
+	Unhappy, breedRetry int
 	flags               uint8
 	sneeze              int
 	eat                 int
@@ -107,11 +107,11 @@ func pandaGoals(m *Mob) []goalEntry {
 		{&gatedGoal{Goal: &panicGoal{m: m, pace: 2, causes: panicEnvironmentalCauses}, enabled: m.pandaNotSitting}, priorityPanic, GoalMove | dynamicGoalFlags, goalBrainTicks},
 		{&hurtByGoal{m: m, alertOthers: true,
 			alertTo: func(o *Mob) bool { return o.Type == TypePanda && o.pandaVariant() == GeneAggressive },
-			drop:    func() bool { return m.panda.gotBamboo || m.panda.didBite }}, 1, GoalTarget, goalAlternateTicks},
+			drop:    func() bool { return m.Panda.gotBamboo || m.Panda.didBite }}, 1, GoalTarget, goalAlternateTicks},
 		{&breedGoal{m: m}, 2, GoalMove | GoalLook, goalAlternateTicks},
 		{&meleeAttackGoal{m: m, followUnseen: true, pace: float64(float32(1.2)),
 			swingSound: registry.SoundEntityPandaBite, refuse: func() bool { return !m.pandaCanAct() },
-			onSwing: func() { m.panda.didBite = m.pandaVariant() != GeneAggressive }}, pandaPriorityAttack, GoalMove | GoalLook, goalEveryTick},
+			onSwing: func() { m.Panda.didBite = m.pandaVariant() != GeneAggressive }}, pandaPriorityAttack, GoalMove | GoalLook, goalEveryTick},
 		{&temptGoal{m: m}, 4, dynamicGoalFlags, goalAlternateTicks},
 		avoid(false, 8), avoid(true, 4),
 		{&pandaSitGoal{m: m}, pandaPrioritySit, GoalMove, goalAlternateTicks},
@@ -124,11 +124,7 @@ func pandaGoals(m *Mob) []goalEntry {
 		{&randomStroll{m: m}, 14, GoalMove, goalAlternateTicks}}
 }
 
-func (m *Mob) PandaMainGene() PandaGene   { return m.panda.main }
-func (m *Mob) PandaHiddenGene() PandaGene { return m.panda.hidden }
-func (m *Mob) PandaUnhappy() int          { return m.panda.unhappy }
-
-func (m *Mob) pandaVariant() PandaGene { return pandaGeneVariant(m.panda.main, m.panda.hidden) }
+func (m *Mob) pandaVariant() PandaGene { return pandaGeneVariant(m.Panda.Main, m.Panda.Hidden) }
 
 func (m *Mob) setPandaAttributes() {
 	m.MaxHealth = m.defaultAttribute(registry.AttributeMaxHealth)
@@ -163,21 +159,21 @@ func (m *Mob) breedPanda(baby, partner *Mob) {
 
 func (m *Mob) pandaOneOfGenes() PandaGene {
 	if m.Rand.Intn(2) == 1 {
-		return m.panda.main
+		return m.Panda.Main
 	}
-	return m.panda.hidden
+	return m.Panda.Hidden
 }
 
 func (m *Mob) pandaMayBreed(t *tickView) bool {
-	if m.panda.unhappy != 0 {
+	if m.Panda.Unhappy != 0 {
 		return false
 	}
 	if m.pandaFindsBamboo(t.w) {
 		return true
 	}
-	if m.panda.breedRetry <= m.Age {
+	if m.Panda.breedRetry <= m.Age {
 		m.SetMetadataPandaUnhappy(pandaUnhappyTime)
-		m.panda.breedRetry = m.Age + pandaUnhappyRetry
+		m.Panda.breedRetry = m.Age + pandaUnhappyRetry
 	}
 	return false
 }
@@ -223,6 +219,6 @@ func (m *Mob) pandaFields(out nbt.CompoundTag, load bool) {
 		m.setPandaAttributes()
 		return
 	}
-	out.Set("MainGene", nbt.String(m.panda.main.Name()))
-	out.Set("HiddenGene", nbt.String(m.panda.hidden.Name()))
+	out.Set("MainGene", nbt.String(m.Panda.Main.Name()))
+	out.Set("HiddenGene", nbt.String(m.Panda.Hidden.Name()))
 }

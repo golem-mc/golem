@@ -351,10 +351,8 @@ func (b *Boat) tickOutOfControl(sunk bool) {
 	}
 }
 
-func (b *Boat) EyeInWater() bool { return b.water.eyesIn }
-
 func (b *Boat) CanTakePassenger(seated, capacity int) bool {
-	return seated < capacity && !b.EyeInWater() && b.outOfControl < boatOutOfControlTicks
+	return seated < capacity && !b.water.eyesIn && b.outOfControl < boatOutOfControlTicks
 }
 
 func (b *Boat) TakeDamage(amount float64, creative bool) bool {

@@ -1,7 +1,5 @@
 package protocol
 
-import "slices"
-
 type LodestoneTarget struct {
 	Dimension string
 	X, Y, Z   int32
@@ -13,25 +11,22 @@ type LodestoneTracker struct {
 }
 
 func (s ItemStack) LodestoneTrackerOf() (LodestoneTracker, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentLodestoneTracker {
-			continue
-		}
-		return lodestoneTrackerValue(NewReader(raw.Data))
+	r, ok := s.rawReader(DataComponentLodestoneTracker)
+	if !ok {
+		return LodestoneTracker{}, false
 	}
-	return LodestoneTracker{}, false
+	return lodestoneTrackerValue(r)
 }
 
 func (s *ItemStack) SetLodestoneTracker(tracker LodestoneTracker) {
-	var value Buffer
-	value.PutBool(tracker.Target != nil)
-	if tracker.Target != nil {
-		value.PutString(tracker.Target.Dimension)
-		value.PutPosition(tracker.Target.X, tracker.Target.Y, tracker.Target.Z)
-	}
-	value.PutBool(tracker.Tracked)
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentLodestoneTracker, Data: value.Bytes()})
+	s.setRaw(DataComponentLodestoneTracker, func(value *Buffer) {
+		value.PutBool(tracker.Target != nil)
+		if tracker.Target != nil {
+			value.PutString(tracker.Target.Dimension)
+			value.PutPosition(tracker.Target.X, tracker.Target.Y, tracker.Target.Z)
+		}
+		value.PutBool(tracker.Tracked)
+	})
 }
 
 func readLodestoneTracker(r *Reader) bool {

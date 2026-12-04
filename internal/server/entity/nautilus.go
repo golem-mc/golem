@@ -12,7 +12,7 @@ const TypeNautilus = registry.EntityTypeNautilus
 
 type nautilusState struct {
 	dashCooldown                   int
-	dashing                        bool
+	Dashing                        bool
 	attackCooldown, chargeCooldown int
 	angerUntil                     int
 	hurtStamp                      int
@@ -105,11 +105,9 @@ var nautilusSounds = [3][7][2]registry.Sound{
 	},
 }
 
-func (m *Mob) NautilusDashing() bool { return m.nautilus.dashing }
-
 func (m *Mob) nautilusStep(t *tickView) {
-	n := &m.nautilus
-	if n.dashing && n.dashCooldown < 35 {
+	n := &m.Nautilus
+	if n.Dashing && n.dashCooldown < 35 {
 		m.SetMetadataNautilusDashing(false)
 	}
 	if n.dashCooldown > 0 {
@@ -127,8 +125,8 @@ func (m *Mob) nautilusStep(t *tickView) {
 	if n.chargeCooldown > 0 {
 		n.chargeCooldown--
 	}
-	if m.blowAttacker != 0 && (m.lastDamageStamp != n.hurtStamp || n.angryAt != m.blowAttacker) {
-		n.hurtStamp, n.angryAt, n.angerUntil = m.lastDamageStamp, m.blowAttacker, m.Age+400
+	if m.BlowAttacker != 0 && (m.lastDamageStamp != n.hurtStamp || n.angryAt != m.BlowAttacker) {
+		n.hurtStamp, n.angryAt, n.angerUntil = m.lastDamageStamp, m.BlowAttacker, m.Age+400
 		n.angryUUID = uuid.Nil
 		if p := m.targetByID(t, n.angryAt); p != nil {
 			n.angryUUID = p.UUID
@@ -207,23 +205,23 @@ func (m *Mob) nautilusMoveControl(w World) {
 	if m.InWater() {
 		m.VY += 0.005
 	}
-	m.nautilus.speed, m.nautilus.up = m.smoothSwimMoveControl(w, float64(float32(0.011)), 0)
+	m.Nautilus.speed, m.Nautilus.up = m.smoothSwimMoveControl(w, float64(float32(0.011)), 0)
 }
 
 func (m *Mob) nautilusTravel(w World, scan *contactScan) {
-	speed := m.nautilus.speed
+	speed := m.Nautilus.speed
 	if m.NoAI {
 		speed = 0
 	}
-	m.smoothSwimTravel(w, scan, speed, m.nautilus.up)
+	m.smoothSwimTravel(w, scan, speed, m.Nautilus.up)
 }
 
 func (m *Mob) NautilusJump(power int32) bool {
-	if power <= 0 || !m.Steered() || m.nautilus.dashCooldown > 0 {
+	if power <= 0 || !m.Steered() || m.Nautilus.dashCooldown > 0 {
 		return false
 	}
 	m.SetMetadataNautilusDashing(true)
-	m.nautilus.dashCooldown = 40
+	m.Nautilus.dashCooldown = 40
 	return true
 }
 
@@ -234,7 +232,7 @@ func nautilusSpawnOk(w SpawnWorld, x, y, z int32) bool {
 
 func (m *Mob) nautilusFields(out nbt.CompoundTag, load bool) {
 	tag := out.Entries()
-	n := &m.nautilus
+	n := &m.Nautilus
 	memories := brainMemories(tag)
 	saved := m.newMemoryMap()
 	for _, key := range []struct {

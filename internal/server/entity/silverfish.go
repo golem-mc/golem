@@ -142,7 +142,7 @@ func (g *mergeWithStoneGoal) Start(t *tickView) {
 	}
 	t.events = append(t.events, MobEvent{Mob: g.m, Kind: MobMergedWithStone,
 		X: float64(g.cell.X), Y: float64(g.cell.Y), Z: float64(g.cell.Z)})
-	g.m.Discard()
+	g.m.Discarded = true
 }
 
 type climbOnPowderSnowGoal struct {

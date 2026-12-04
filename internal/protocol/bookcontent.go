@@ -1,7 +1,5 @@
 package protocol
 
-import "slices"
-
 type FilterablePage struct {
 	Raw      string
 	Filtered *string
@@ -45,26 +43,22 @@ func (s *ItemStack) SetWritableBook(book WritableBook) bool {
 			value.PutString(*page.Filtered)
 		}
 	}
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentWritableBookContent, Data: value.Bytes()})
+	s.SetRaw(RawComponent{Type: DataComponentWritableBookContent, Data: value.Bytes()})
 	return true
 }
 
 func (s *ItemStack) RemoveWritableBook() { s.dropRaw(DataComponentWritableBookContent) }
 
 func (s ItemStack) WritableBookOf() (WritableBook, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentWritableBookContent {
-			continue
-		}
-		r := NewReader(raw.Data)
-		book, ok := writableBookValue(r)
-		if !ok || r.Remaining() != 0 {
-			return WritableBook{}, false
-		}
-		return book, true
+	r, ok := s.rawReader(DataComponentWritableBookContent)
+	if !ok {
+		return WritableBook{}, false
 	}
-	return WritableBook{}, false
+	book, ok := writableBookValue(r)
+	if !ok || r.Remaining() != 0 {
+		return WritableBook{}, false
+	}
+	return book, true
 }
 
 func writableBookValue(r *Reader) (WritableBook, bool) {
@@ -94,41 +88,37 @@ func (s *ItemStack) SetWrittenBook(book WrittenBook) bool {
 		book.Generation < 0 || book.Generation > 3 {
 		return false
 	}
-	var value Buffer
-	value.PutString(book.Title)
-	value.PutBool(book.FilteredTitle != nil)
-	if book.FilteredTitle != nil {
-		value.PutString(*book.FilteredTitle)
-	}
-	value.PutString(book.Author)
-	value.PutVarInt(book.Generation)
-	value.PutVarInt(int32(len(book.Pages)))
-	for _, page := range book.Pages {
-		value.PutText(page.Raw)
-		value.PutBool(page.Filtered != nil)
-		if page.Filtered != nil {
-			value.PutText(*page.Filtered)
+	s.setRaw(DataComponentWrittenBookContent, func(value *Buffer) {
+		value.PutString(book.Title)
+		value.PutBool(book.FilteredTitle != nil)
+		if book.FilteredTitle != nil {
+			value.PutString(*book.FilteredTitle)
 		}
-	}
-	value.PutBool(book.Resolved)
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentWrittenBookContent, Data: value.Bytes()})
+		value.PutString(book.Author)
+		value.PutVarInt(book.Generation)
+		value.PutVarInt(int32(len(book.Pages)))
+		for _, page := range book.Pages {
+			value.PutText(page.Raw)
+			value.PutBool(page.Filtered != nil)
+			if page.Filtered != nil {
+				value.PutText(*page.Filtered)
+			}
+		}
+		value.PutBool(book.Resolved)
+	})
 	return true
 }
 
 func (s ItemStack) WrittenBookOf() (WrittenBook, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentWrittenBookContent {
-			continue
-		}
-		r := NewReader(raw.Data)
-		book, ok := writtenBookValue(r, ReadComponentText)
-		if !ok || r.Remaining() != 0 {
-			return WrittenBook{}, false
-		}
-		return book, true
+	r, ok := s.rawReader(DataComponentWrittenBookContent)
+	if !ok {
+		return WrittenBook{}, false
 	}
-	return WrittenBook{}, false
+	book, ok := writtenBookValue(r, ReadComponentText)
+	if !ok || r.Remaining() != 0 {
+		return WrittenBook{}, false
+	}
+	return book, true
 }
 
 func writtenBookValue(r *Reader, readPage func(*Reader) (Text, bool)) (WrittenBook, bool) {

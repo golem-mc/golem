@@ -33,7 +33,7 @@ type EyeOfEnder struct {
 	targetX, targetY, targetZ float64
 	hasTarget                 bool
 	life                      int
-	survive                   bool
+	Survive                   bool
 }
 
 func NewEyeOfEnder(id int32, x, y, z float64) *EyeOfEnder {
@@ -52,11 +52,9 @@ func (e *EyeOfEnder) SignalTo(tx, ty, tz float64, rng *rand.Rand) {
 	}
 	e.hasTarget = true
 	e.life = 0
-	e.survive = rng.Intn(eyeSurviveRolls) > 0
+	e.Survive = rng.Intn(eyeSurviveRolls) > 0
 	e.rng = rng
 }
-
-func (e *EyeOfEnder) Survives() bool { return e.survive }
 
 func (e *EyeOfEnder) Step(w World) (ended bool, splash *WaterSplash) {
 	if e.Dead {

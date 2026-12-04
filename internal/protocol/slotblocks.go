@@ -149,39 +149,36 @@ func readOptionalSound(r *Reader) (*SoundHolder, bool) {
 }
 
 func (s ItemStack) BlocksAttacksOf() (BlocksAttacksComponent, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentBlocksAttacks {
-			continue
-		}
-		if raw.damage != nil {
-			return raw.damage.blocks.clone(), raw.damage.valid
-		}
-		r := NewReader(raw.Data)
-		b, ok := readBlocksAttacks(r)
-		return b, ok && r.Remaining() == 0
+	raw, ok := s.rawComponent(DataComponentBlocksAttacks)
+	if !ok {
+		return BlocksAttacksComponent{}, false
 	}
-	return BlocksAttacksComponent{}, false
+	if raw.damage != nil {
+		return raw.damage.blocks.clone(), raw.damage.valid
+	}
+	r := NewReader(raw.Data)
+	b, ok := readBlocksAttacks(r)
+	return b, ok && r.Remaining() == 0
 }
 
 func (s *ItemStack) SetBlocksAttacks(b BlocksAttacksComponent) {
-	var value Buffer
-	value.PutF32(b.BlockDelaySeconds)
-	value.PutF32(b.DisableCooldownScale)
-	value.PutVarInt(int32(len(b.Reductions)))
-	for _, d := range b.Reductions {
-		value.PutF32(d.Angle)
-		putDamageSet(&value, d.Type)
-		value.PutF32(d.Base)
-		value.PutF32(d.Factor)
-	}
-	for _, f := range b.ItemDamage {
-		value.PutF32(f)
-	}
-	putDamageSet(&value, b.BypassedBy)
-	putOptionalSound(&value, b.BlockSound)
-	putOptionalSound(&value, b.DisableSound)
-	s.Raw = append([]RawComponent(nil), s.Raw...)
-	s.putRaw(RawComponent{Type: DataComponentBlocksAttacks, Data: value.Bytes()})
+	s.setRaw(DataComponentBlocksAttacks, func(value *Buffer) {
+		value.PutF32(b.BlockDelaySeconds)
+		value.PutF32(b.DisableCooldownScale)
+		value.PutVarInt(int32(len(b.Reductions)))
+		for _, d := range b.Reductions {
+			value.PutF32(d.Angle)
+			putDamageSet(value, d.Type)
+			value.PutF32(d.Base)
+			value.PutF32(d.Factor)
+		}
+		for _, f := range b.ItemDamage {
+			value.PutF32(f)
+		}
+		putDamageSet(value, b.BypassedBy)
+		putOptionalSound(value, b.BlockSound)
+		putOptionalSound(value, b.DisableSound)
+	})
 }
 
 func putDamageSet(b *Buffer, set DamageSetComponent) {
@@ -216,21 +213,17 @@ func readWeapon(r *Reader) (WeaponComponent, bool) {
 }
 
 func (s ItemStack) WeaponOf() (WeaponComponent, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentWeapon {
-			continue
-		}
-		r := NewReader(raw.Data)
-		w, ok := readWeapon(r)
-		return w, ok && r.Remaining() == 0
+	r, ok := s.rawReader(DataComponentWeapon)
+	if !ok {
+		return WeaponComponent{}, false
 	}
-	return WeaponComponent{}, false
+	w, ok := readWeapon(r)
+	return w, ok && r.Remaining() == 0
 }
 
 func (s *ItemStack) SetWeapon(w WeaponComponent) {
-	var value Buffer
-	value.PutVarInt(w.DamagePerAttack)
-	value.PutF32(w.DisableBlockingSeconds)
-	s.Raw = append([]RawComponent(nil), s.Raw...)
-	s.putRaw(RawComponent{Type: DataComponentWeapon, Data: value.Bytes()})
+	s.setRaw(DataComponentWeapon, func(value *Buffer) {
+		value.PutVarInt(w.DamagePerAttack)
+		value.PutF32(w.DisableBlockingSeconds)
+	})
 }

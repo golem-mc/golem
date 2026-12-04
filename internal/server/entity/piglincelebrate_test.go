@@ -46,7 +46,7 @@ func TestABlowEndsACelebrationUnlessItsFromAPiglin(t *testing.T) {
 		m := ps[0]
 		m.celebrateAt(0, 64, 0, false)
 		id, players := c.attacker(ps, hs)
-		m.retaliate = id
+		m.Retaliate = id
 		m.tick(w, players, all(ps, hs))
 		if ended := m.barter.celebrate == 0; ended != c.wantEnded {
 			t.Errorf("blow from a %s: celebration ended = %v, want %v", c.name, ended, c.wantEnded)

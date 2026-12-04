@@ -33,7 +33,7 @@ const (
 )
 
 type phantomState struct {
-	size    int
+	Size    int
 	started bool
 	phase   phantomPhase
 	speed   float64
@@ -54,15 +54,13 @@ type phantomState struct {
 func goalDelay(ticks int) int { return (ticks + 1) / 2 }
 
 func (m *Mob) AnchorPos() (x, y, z int32, ok bool) {
-	a := m.phantom.anchor
-	return a.X, a.Y, a.Z, m.phantom.hasAnchor
+	a := m.Phantom.anchor
+	return a.X, a.Y, a.Z, m.Phantom.hasAnchor
 }
-
-func (m *Mob) PhantomSize() int { return m.phantom.size }
 
 func (m *Mob) SetPhantomSize(n int) {
 	n = min(max(n, 0), 64)
-	if n == m.phantom.size {
+	if n == m.Phantom.Size {
 		return
 	}
 	m.SetMetadataPhantomSize(n)
@@ -73,16 +71,16 @@ func (m *Mob) SyncPhantomSize() {
 	if m.attrs == nil {
 		m.SetAttributes(m.BuildAttributes(nbt.List{}))
 	}
-	m.attrs.SetBase(registry.AttributeAttackDamage, 6+float64(m.phantom.size))
+	m.attrs.SetBase(registry.AttributeAttackDamage, 6+float64(m.Phantom.Size))
 }
 
 func (m *Mob) phantomScale() float64 {
-	return float64(1.0 + float32(0.15)*float32(m.phantom.size))
+	return float64(1.0 + float32(0.15)*float32(m.Phantom.Size))
 }
 
 func (m *Mob) SetAnchorPos(x, y, z int32) {
-	m.phantom.hasAnchor = true
-	m.phantom.anchor = Waypoint{X: x, Y: y, Z: z}
+	m.Phantom.hasAnchor = true
+	m.Phantom.anchor = Waypoint{X: x, Y: y, Z: z}
 }
 
 func (m *Mob) finalizePhantom() {
@@ -107,7 +105,7 @@ func (m *Mob) phantomCanAttack(t *tickView, p *Player) bool {
 }
 
 func (m *Mob) phantomMoveStep(t *tickView) []MobEvent {
-	ph := &m.phantom
+	ph := &m.Phantom
 	if !ph.started {
 		ph.started = true
 		ph.speed = phantomStartSpeed
@@ -125,7 +123,7 @@ func (m *Mob) phantomMoveStep(t *tickView) []MobEvent {
 }
 
 func (m *Mob) phantomGoals(t *tickView, events []MobEvent) []MobEvent {
-	ph := &m.phantom
+	ph := &m.Phantom
 
 	if ph.scanning {
 		p := m.phantomTarget(t)
@@ -236,7 +234,7 @@ func (m *Mob) phantomScan(t *tickView) *Player {
 }
 
 func (m *Mob) phantomSweepContinues(t *tickView, target *Player) bool {
-	ph := &m.phantom
+	ph := &m.Phantom
 	if target == nil || !target.Huntable || ph.phase != phantomSwoop {
 		return false
 	}
@@ -260,7 +258,7 @@ func (m *Mob) boxNear(o *Mob, r float64) bool {
 }
 
 func (m *Mob) phantomStrategyStop(w World) {
-	ph := &m.phantom
+	ph := &m.Phantom
 	if !ph.hasAnchor {
 		return
 	}
@@ -268,7 +266,7 @@ func (m *Mob) phantomStrategyStop(w World) {
 }
 
 func (m *Mob) phantomAnchorAboveTarget(w World, p *Player) {
-	ph := &m.phantom
+	ph := &m.Phantom
 	if !ph.hasAnchor {
 		return
 	}
@@ -283,7 +281,7 @@ func (m *Mob) phantomAnchorAboveTarget(w World, p *Player) {
 }
 
 func (m *Mob) phantomSweepTick(t *tickView, events []MobEvent) []MobEvent {
-	ph := &m.phantom
+	ph := &m.Phantom
 	p := m.phantomTarget(t)
 	if p == nil {
 		return events
@@ -308,7 +306,7 @@ func (m *Mob) phantomSweepTick(t *tickView, events []MobEvent) []MobEvent {
 }
 
 func (m *Mob) phantomSelectNext() {
-	ph := &m.phantom
+	ph := &m.Phantom
 	if !ph.hasAnchor {
 		c := m.cell()
 		ph.anchor, ph.hasAnchor = c, true
@@ -320,7 +318,7 @@ func (m *Mob) phantomSelectNext() {
 }
 
 func (m *Mob) phantomCircleTick(w World) {
-	ph := &m.phantom
+	ph := &m.Phantom
 	if m.Rand.Intn(goalDelay(350)) == 0 {
 		ph.height = -4 + m.Rand.Float64()*9
 	}
@@ -354,7 +352,7 @@ func phantomAir(w World, x, y, z int32) bool {
 }
 
 func (m *Mob) phantomControl() {
-	ph := &m.phantom
+	ph := &m.Phantom
 	if m.horizontalCollision {
 		m.Yaw += 180
 		ph.speed = phantomStartSpeed

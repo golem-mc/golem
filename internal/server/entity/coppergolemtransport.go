@@ -80,7 +80,7 @@ func (g *copperTransport) ShouldContinue(*tickView) bool { return g.canRun() }
 
 func (g *copperTransport) canRun() bool {
 	m := g.m
-	return m.copper.cooldown == 0 && m.Chests != nil && !m.panicking() && m.LeashHolderID == 0
+	return m.Copper.cooldown == 0 && m.Chests != nil && !m.panicking() && m.LeashHolderID == 0
 }
 
 func (g *copperTransport) Start(*tickView) {}
@@ -301,7 +301,7 @@ func (g *copperTransport) stopTargeting() {
 
 func (g *copperTransport) enterCooldown() {
 	g.stopTargeting()
-	g.m.copper.cooldown = transportCooldownTicks
+	g.m.Copper.cooldown = transportCooldownTicks
 	g.clearMemories()
 }
 
@@ -444,7 +444,7 @@ func (g *copperTransport) finish(t *tickView) {
 }
 
 func (m *Mob) copperOpenChest(t *tickView, c Waypoint) {
-	m.copper.opened, m.copper.openedAt = true, c
+	m.Copper.opened, m.Copper.openedAt = true, c
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobChestOpened, X: float64(c.X), Y: float64(c.Y), Z: float64(c.Z)})
 }
 
@@ -453,12 +453,12 @@ func copperChestChanged(t *tickView, m *Mob, c Waypoint) {
 }
 
 func (m *Mob) copperCloseChest(t *tickView) {
-	if !m.copper.opened {
+	if !m.Copper.opened {
 		return
 	}
-	m.copper.opened = false
-	c := m.copper.openedAt
+	m.Copper.opened = false
+	c := m.Copper.openedAt
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobChestClosed, X: float64(c.X), Y: float64(c.Y), Z: float64(c.Z)})
 }
 
-func (m *Mob) CopperState() int { return m.copper.state }
+func (m *Mob) CopperState() int { return m.Copper.state }

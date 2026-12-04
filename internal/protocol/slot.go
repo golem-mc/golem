@@ -63,8 +63,7 @@ type RawComponent struct {
 
 	Data []byte
 
-	damage *damageComponents
-	// Native save traversal differs from the wire codec's open hash map.
+	damage     *damageComponents
 	blockState *nbt.OrderedCompound
 }
 
@@ -569,6 +568,34 @@ func (s *ItemStack) clearRaw(component int32) {
 	s.Raw = kept
 }
 
+func (s ItemStack) rawReader(component int32) (*Reader, bool) {
+	raw, ok := s.rawComponent(component)
+	if !ok {
+		return nil, false
+	}
+	return NewReader(raw.Data), true
+}
+
+func (s ItemStack) rawComponent(component int32) (RawComponent, bool) {
+	for _, raw := range s.Raw {
+		if raw.Type == component {
+			return raw, true
+		}
+	}
+	return RawComponent{}, false
+}
+
+func (s *ItemStack) setRaw(component int32, write func(*Buffer)) {
+	var b Buffer
+	write(&b)
+	s.SetRaw(RawComponent{Type: component, Data: b.Bytes()})
+}
+
+func (s *ItemStack) SetRaw(raw RawComponent) {
+	s.Raw = slices.Clone(s.Raw)
+	s.putRaw(raw)
+}
+
 func (s *ItemStack) putRaw(raw RawComponent) {
 	raw.decodeDamageComponents()
 	raw.decodeBlockStateProperties()
@@ -754,7 +781,7 @@ func (r *Reader) ReadHashedSlot() (HashedSlot, bool) {
 		r.fail(fmt.Errorf("hashed slot adds %d components, at most %d", added, HashedPatchLimit))
 		return HashedSlot{}, false
 	}
-	for range added {
+	for range added { // the added components' checksums
 		component, hash := r.ReadVarInt(), r.ReadI32()
 		if r.Err() != nil {
 			return HashedSlot{}, false
@@ -780,7 +807,7 @@ func (r *Reader) ReadHashedSlot() (HashedSlot, bool) {
 		r.fail(fmt.Errorf("hashed slot removes %d components, at most %d", removed, HashedPatchLimit))
 		return HashedSlot{}, false
 	}
-	for range removed {
+	for range removed { // the removed components' types
 		component := r.ReadVarInt()
 		if r.Err() != nil {
 			return HashedSlot{}, false

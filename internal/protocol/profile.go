@@ -244,12 +244,11 @@ func HasDisallowedNameChar(name string) bool {
 }
 
 func (s ItemStack) ProfileTag() (*nbt.OrderedCompound, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type == DataComponentProfile {
-			return OrderedProfileToTag(raw.Data)
-		}
+	r, ok := s.rawReader(DataComponentProfile)
+	if !ok {
+		return nil, false
 	}
-	return nil, false
+	return OrderedProfileToTag(r.data)
 }
 
 func (s ItemStack) ProfileName() (string, bool) {

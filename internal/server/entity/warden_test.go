@@ -33,20 +33,20 @@ func TestWardenEmergenceAndDigging(t *testing.T) {
 				dig++
 			}
 		}
-		if tick == wardenEmergeTicks-1 && m.WardenPose() != protocol.PoseEmerging {
+		if tick == wardenEmergeTicks-1 && m.Warden.Pose != protocol.PoseEmerging {
 			t.Fatal("emergence ended early")
 		}
-		if tick == wardenEmergeTicks+1 && (m.WardenPose() != protocol.PoseStanding || m.BbHeight() < 2.8 || !m.Pushable()) {
+		if tick == wardenEmergeTicks+1 && (m.Warden.Pose != protocol.PoseStanding || m.BbHeight() < 2.8 || !m.Pushable()) {
 			t.Fatal("emergence did not restore the standing body")
 		}
 	}
-	if emerge != 1 || dig != 1 || m.WardenPose() != protocol.PoseDigging {
-		t.Fatalf("emerge=%d dig=%d pose=%d", emerge, dig, m.WardenPose())
+	if emerge != 1 || dig != 1 || m.Warden.Pose != protocol.PoseDigging {
+		t.Fatalf("emerge=%d dig=%d pose=%d", emerge, dig, m.Warden.Pose)
 	}
 	for range wardenDigTicks {
 		m.Tick(w, nil)
 	}
-	if m.discarded {
+	if m.Discarded {
 		t.Fatal("digging ended before its timeout")
 	}
 	m.Tick(w, nil)
@@ -76,7 +76,7 @@ func TestWardenLifecyclePersistenceAndNoAI(t *testing.T) {
 			for range wardenDigCooldown + wardenDigTicks + 10 {
 				m.Tick(w, players)
 			}
-			if !m.Alive() || m.WardenPose() != protocol.PoseStanding || m.discarded {
+			if !m.Alive() || m.Warden.Pose != protocol.PoseStanding || m.Discarded {
 				t.Fatal("a persistent, disabled or fighting warden dug away")
 			}
 		})
@@ -87,7 +87,7 @@ func TestWardenLifecyclePersistenceAndNoAI(t *testing.T) {
 	for range 200 {
 		m.Tick(w, nil)
 	}
-	if m.WardenPose() != protocol.PoseEmerging {
+	if m.Warden.Pose != protocol.PoseEmerging {
 		t.Fatal("NoAI advanced emergence")
 	}
 	if m.despawnStep(w, []Player{{X: 5000, Y: 64}}) {

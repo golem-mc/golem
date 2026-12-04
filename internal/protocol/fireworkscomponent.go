@@ -6,31 +6,26 @@ type Fireworks struct {
 }
 
 func (s ItemStack) FireworksOf() (Fireworks, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentFireworks {
-			continue
-		}
-		r := NewReader(raw.Data)
-		fireworks := Fireworks{
-			FlightDuration: r.ReadVarInt(),
-			Explosions:     r.ReadVarInt(),
-		}
-		if r.Err() != nil || fireworks.Explosions < 0 {
-			return Fireworks{}, false
-		}
-		return fireworks, true
+	r, ok := s.rawReader(DataComponentFireworks)
+	if !ok {
+		return Fireworks{}, false
 	}
-	return Fireworks{}, false
+	fireworks := Fireworks{
+		FlightDuration: r.ReadVarInt(),
+		Explosions:     r.ReadVarInt(),
+	}
+	if r.Err() != nil || fireworks.Explosions < 0 {
+		return Fireworks{}, false
+	}
+	return fireworks, true
 }
 
 func (s ItemStack) FireworksComponentOf() (flight int32, explosions []FireworkExplosion, ok bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentFireworks {
-			continue
-		}
-		return readFireworksValue(NewReader(raw.Data))
+	r, ok := s.rawReader(DataComponentFireworks)
+	if !ok {
+		return 0, nil, false
 	}
-	return 0, nil, false
+	return readFireworksValue(r)
 }
 
 type FireworkExplosion struct {
@@ -58,13 +53,11 @@ func (e FireworkExplosion) RawComponent() RawComponent {
 }
 
 func (s ItemStack) FireworkExplosionOf() (FireworkExplosion, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentFireworkExplosion {
-			continue
-		}
-		return readFireworkExplosion(NewReader(raw.Data))
+	r, ok := s.rawReader(DataComponentFireworkExplosion)
+	if !ok {
+		return FireworkExplosion{}, false
 	}
-	return FireworkExplosion{}, false
+	return readFireworkExplosion(r)
 }
 
 func FireworksRawComponent(flight int32, explosions []FireworkExplosion) RawComponent {
@@ -76,8 +69,6 @@ func FireworksRawComponent(flight int32, explosions []FireworkExplosion) RawComp
 	}
 	return RawComponent{Type: DataComponentFireworks, Data: b.Bytes()}
 }
-
-func (s *ItemStack) SetRaw(raw RawComponent) { s.putRaw(raw) }
 
 func readFireworkExplosion(r *Reader) (FireworkExplosion, bool) {
 	e := FireworkExplosion{Shape: r.ReadVarInt()}

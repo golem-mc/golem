@@ -373,8 +373,8 @@ func (s *Server) summonVex(call vexSummon) {
 	identity := s.entityIdentityOf(call.owner)
 	team, _ := s.scoreboard.PlayerTeam(identity.String())
 	s.spawnMobArriving(dim, entity.TypeVex, call.x+0.5, call.y, call.z+0.5, 0, nil, false, "", true, func(ent *mobEntity) {
-		ent.mob.SetVexOwner(call.owner)
-		ent.mob.SetVexOwnerUUID(identity)
+		ent.mob.Vex.OwnerID = call.owner
+		ent.mob.Vex.OwnerUUID = identity
 		ent.mob.SetVexBound(int32(call.x), int32(call.y), int32(call.z))
 		ent.mob.SetVexLife(call.life)
 		ent.convertTeam = team
@@ -394,7 +394,7 @@ func fangsTagAs(it *fangsEntity, id string) *nbt.OrderedCompound {
 	it.put(tag)
 	putTicksFrozen(tag, it.frozen)
 	putTags(tag, it.tags.Values())
-	tag.Set("Warmup", nbt.Int(f.Warmup()))
+	tag.Set("Warmup", nbt.Int(f.Warmup))
 	if it.ownerUUID != uuid.Nil {
 		tag.Set("Owner", nbt.UUIDToIntArray(it.ownerUUID))
 	}

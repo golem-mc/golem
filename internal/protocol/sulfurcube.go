@@ -1,26 +1,21 @@
 package protocol
 
-import "slices"
-
 func (s *ItemStack) SetSulfurCubeContent(item ItemStack) {
 	if item.Empty() {
 		return
 	}
-	var b Buffer
-	b.PutItemTemplate(item)
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentSulfurCubeContent, Data: b.Bytes()})
+	s.setRaw(DataComponentSulfurCubeContent, func(b *Buffer) {
+		b.PutItemTemplate(item)
+	})
 }
 
 func (s ItemStack) SulfurCubeContent() (ItemStack, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type == DataComponentSulfurCubeContent {
-			r := NewReader(raw.Data)
-			item, ok := readItemTemplate(r, 0)
-			return item, ok && r.Remaining() == 0
-		}
+	r, ok := s.rawReader(DataComponentSulfurCubeContent)
+	if !ok {
+		return ItemStack{}, false
 	}
-	return ItemStack{}, false
+	item, ok := readItemTemplate(r, 0)
+	return item, ok && r.Remaining() == 0
 }
 
 func (r *Reader) ReadItemTemplate() (ItemStack, bool) {

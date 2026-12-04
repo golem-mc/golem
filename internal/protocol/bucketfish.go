@@ -1,8 +1,6 @@
 package protocol
 
 import (
-	"slices"
-
 	"github.com/golem-mc/golem/nbt"
 )
 
@@ -14,8 +12,7 @@ func (s *ItemStack) SetBucketEntityData(tag nbt.CompoundTag) {
 	if err != nil {
 		return
 	}
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentBucketEntityData, Data: data})
+	s.SetRaw(RawComponent{Type: DataComponentBucketEntityData, Data: data})
 }
 
 func (s ItemStack) BucketEntityData() nbt.Compound {
@@ -24,34 +21,30 @@ func (s ItemStack) BucketEntityData() nbt.Compound {
 }
 
 func (s ItemStack) BucketEntityDataTag() nbt.CompoundTag {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentBucketEntityData {
-			continue
-		}
-		tag, _, err := nbt.DecodeNetworkOrdered(raw.Data)
-		if c, ok := tag.(nbt.CompoundTag); ok && err == nil {
-			return c
-		}
+	r, ok := s.rawReader(DataComponentBucketEntityData)
+	if !ok {
+		return nil
+	}
+	tag, _, err := nbt.DecodeNetworkOrdered(r.data)
+	if c, ok := tag.(nbt.CompoundTag); ok && err == nil {
+		return c
 	}
 	return nil
 }
 
 func (s ItemStack) EnumOf(component int32) (int32, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type == component {
-			r := NewReader(raw.Data)
-			id := r.ReadVarInt()
-			return id, r.Err() == nil
-		}
+	r, ok := s.rawReader(component)
+	if !ok {
+		return 0, false
 	}
-	return 0, false
+	id := r.ReadVarInt()
+	return id, r.Err() == nil
 }
 
 func (s *ItemStack) SetEnum(component, id int32) {
-	var value Buffer
-	value.PutVarInt(id)
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: component, Data: value.Bytes()})
+	s.setRaw(component, func(value *Buffer) {
+		value.PutVarInt(id)
+	})
 }
 
 func (s *ItemStack) SetSalmonSize(size int32) { s.SetEnum(DataComponentSalmonSize, size) }
@@ -63,32 +56,26 @@ func (s *ItemStack) SetAxolotlVariant(variant int32) { s.SetEnum(DataComponentAx
 func (s ItemStack) AxolotlVariant() (int32, bool) { return s.EnumOf(DataComponentAxolotlVariant) }
 
 func (s *ItemStack) SetTropicalFishVariant(variant int32) {
-	s.Raw = slices.Clone(s.Raw)
 	for _, part := range []struct{ typ, value int32 }{
 		{DataComponentTropicalFishPattern, variant & 0xffff},
 		{DataComponentTropicalFishBaseColor, variant >> 16 & 0xff},
 		{DataComponentTropicalFishPatternColor, variant >> 24 & 0xff},
 	} {
-		var value Buffer
-		value.PutVarInt(part.value)
-		s.putRaw(RawComponent{Type: part.typ, Data: value.Bytes()})
+		s.SetEnum(part.typ, part.value)
 	}
 }
 
 func (s ItemStack) TropicalFishVariant(fallback int32) int32 {
-	for _, raw := range s.Raw {
-		var mask, shift int32
-		switch raw.Type {
-		case DataComponentTropicalFishPattern:
-			mask = 0xffff
-		case DataComponentTropicalFishBaseColor:
-			mask, shift = 0xff, 16
-		case DataComponentTropicalFishPatternColor:
-			mask, shift = 0xff, 24
-		default:
+	for _, part := range [...]struct{ typ, mask, shift int32 }{
+		{DataComponentTropicalFishPattern, 0xffff, 0},
+		{DataComponentTropicalFishBaseColor, 0xff, 16},
+		{DataComponentTropicalFishPatternColor, 0xff, 24},
+	} {
+		mask, shift := part.mask, part.shift
+		r, ok := s.rawReader(part.typ)
+		if !ok {
 			continue
 		}
-		r := NewReader(raw.Data)
 		value := r.ReadVarInt()
 		if r.Err() == nil {
 			if (shift == 0 && (value < 0 || value&0xff > 1 || value>>8 > 5)) || (shift != 0 && (value < 0 || value > 15)) {

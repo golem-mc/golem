@@ -170,7 +170,7 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 			mobInteger(&c, "DespawnDelay", &m.DespawnDelay, 0)
 		}
 	case TypeWither:
-		mobInteger(&c, "Invul", &m.wither.invul, 0)
+		mobInteger(&c, "Invul", &m.Wither.Invul, 0)
 	case TypeHoglin:
 		c.flag("IsImmuneToZombification", &m.ZombificationImmune, 0)
 		mobInteger(&c, "TimeInOverworld", &m.hoglin.inOverworld, mobDefaultZero)

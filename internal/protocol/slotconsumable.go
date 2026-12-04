@@ -157,71 +157,60 @@ func readFood(r *Reader) (FoodComponent, bool) {
 }
 
 func (s ItemStack) ConsumableOf() (ConsumableComponent, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentConsumable {
-			continue
-		}
-		r := NewReader(raw.Data)
-		c, ok := readConsumable(r)
-		return c, ok && r.Remaining() == 0
+	r, ok := s.rawReader(DataComponentConsumable)
+	if !ok {
+		return ConsumableComponent{}, false
 	}
-	return ConsumableComponent{}, false
+	c, ok := readConsumable(r)
+	return c, ok && r.Remaining() == 0
 }
 
 func (s ItemStack) FoodOf() (FoodComponent, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentFood {
-			continue
-		}
-		r := NewReader(raw.Data)
-		f, ok := readFood(r)
-		return f, ok && r.Remaining() == 0
+	r, ok := s.rawReader(DataComponentFood)
+	if !ok {
+		return FoodComponent{}, false
 	}
-	return FoodComponent{}, false
+	f, ok := readFood(r)
+	return f, ok && r.Remaining() == 0
 }
 
 func (s *ItemStack) SetConsumable(c ConsumableComponent) {
-	var value Buffer
-	value.PutF32(c.Seconds)
-	value.PutVarInt(c.Animation)
-	PutSoundHolder(&value, c.Sound)
-	value.PutBool(c.HasParticles)
-	value.PutVarInt(int32(len(c.Effects)))
-	for _, e := range c.Effects {
-		putConsumeEffect(&value, e)
-	}
-	s.Raw = append([]RawComponent(nil), s.Raw...)
-	s.putRaw(RawComponent{Type: DataComponentConsumable, Data: value.Bytes()})
+	s.setRaw(DataComponentConsumable, func(value *Buffer) {
+		value.PutF32(c.Seconds)
+		value.PutVarInt(c.Animation)
+		PutSoundHolder(value, c.Sound)
+		value.PutBool(c.HasParticles)
+		value.PutVarInt(int32(len(c.Effects)))
+		for _, e := range c.Effects {
+			putConsumeEffect(value, e)
+		}
+	})
 }
 
 func (s *ItemStack) SetFood(f FoodComponent) {
-	var value Buffer
-	value.PutVarInt(f.Nutrition)
-	value.PutF32(f.Saturation)
-	value.PutBool(f.CanAlwaysEat)
-	s.Raw = append([]RawComponent(nil), s.Raw...)
-	s.putRaw(RawComponent{Type: DataComponentFood, Data: value.Bytes()})
+	s.setRaw(DataComponentFood, func(value *Buffer) {
+		value.PutVarInt(f.Nutrition)
+		value.PutF32(f.Saturation)
+		value.PutBool(f.CanAlwaysEat)
+	})
 }
 
 func (s ItemStack) UseRemainderOf() (ItemStack, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type == DataComponentUseRemainder {
-			r := NewReader(raw.Data)
-			item, ok := readItemTemplate(r, 0)
-			return item, ok && r.Remaining() == 0
-		}
+	r, ok := s.rawReader(DataComponentUseRemainder)
+	if !ok {
+		return ItemStack{}, false
 	}
-	return ItemStack{}, false
+	item, ok := readItemTemplate(r, 0)
+	return item, ok && r.Remaining() == 0
 }
 
 func (s *ItemStack) SetUseRemainder(item ItemStack) {
 	if item.Empty() {
 		return
 	}
-	var value Buffer
-	value.PutItemTemplate(item)
-	s.Raw = append([]RawComponent(nil), s.Raw...)
-	s.putRaw(RawComponent{Type: DataComponentUseRemainder, Data: value.Bytes()})
+	s.setRaw(DataComponentUseRemainder, func(value *Buffer) {
+		value.PutItemTemplate(item)
+	})
 }
 
 type UseCooldownComponent struct {
@@ -241,24 +230,20 @@ func readUseCooldown(r *Reader) (UseCooldownComponent, bool) {
 }
 
 func (s ItemStack) UseCooldownOf() (UseCooldownComponent, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentUseCooldown {
-			continue
-		}
-		r := NewReader(raw.Data)
-		c, ok := readUseCooldown(r)
-		return c, ok && r.Remaining() == 0
+	r, ok := s.rawReader(DataComponentUseCooldown)
+	if !ok {
+		return UseCooldownComponent{}, false
 	}
-	return UseCooldownComponent{}, false
+	c, ok := readUseCooldown(r)
+	return c, ok && r.Remaining() == 0
 }
 
 func (s *ItemStack) SetUseCooldown(c UseCooldownComponent) {
-	var value Buffer
-	value.PutF32(c.Seconds)
-	value.PutBool(c.Group != "")
-	if c.Group != "" {
-		value.PutString(c.Group)
-	}
-	s.Raw = append([]RawComponent(nil), s.Raw...)
-	s.putRaw(RawComponent{Type: DataComponentUseCooldown, Data: value.Bytes()})
+	s.setRaw(DataComponentUseCooldown, func(value *Buffer) {
+		value.PutF32(c.Seconds)
+		value.PutBool(c.Group != "")
+		if c.Group != "" {
+			value.PutString(c.Group)
+		}
+	})
 }

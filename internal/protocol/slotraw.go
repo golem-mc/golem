@@ -494,25 +494,21 @@ func readPaintingVariant(r *Reader) bool {
 }
 
 func (s ItemStack) PaintingVariantOf() (int32, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentPaintingVariant {
-			continue
-		}
-		r := NewReader(raw.Data)
-		v := r.ReadVarInt()
-		if r.Err() != nil || v < 1 || v > sizePaintingVariant() {
-			return 0, false
-		}
-		return v - 1, true
+	r, ok := s.rawReader(DataComponentPaintingVariant)
+	if !ok {
+		return 0, false
 	}
-	return 0, false
+	v := r.ReadVarInt()
+	if r.Err() != nil || v < 1 || v > sizePaintingVariant() {
+		return 0, false
+	}
+	return v - 1, true
 }
 
 func (s *ItemStack) SetPaintingVariant(id int32) {
-	var value Buffer
-	value.PutVarInt(id + 1)
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentPaintingVariant, Data: value.Bytes()})
+	s.setRaw(DataComponentPaintingVariant, func(value *Buffer) {
+		value.PutVarInt(id + 1)
+	})
 }
 
 func readInstrument(r *Reader) bool {
@@ -521,24 +517,21 @@ func readInstrument(r *Reader) bool {
 }
 
 func (s ItemStack) InstrumentOf() (int32, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentInstrument {
-			continue
-		}
-		r := NewReader(raw.Data)
-		id := r.ReadVarInt()
-		if r.Err() != nil || r.Remaining() != 0 || id < 1 || id > sizeInstrument() {
-			return 0, false
-		}
-		return id - 1, true
+	r, ok := s.rawReader(DataComponentInstrument)
+	if !ok {
+		return 0, false
 	}
-	return 0, false
+	id := r.ReadVarInt()
+	if r.Err() != nil || r.Remaining() != 0 || id < 1 || id > sizeInstrument() {
+		return 0, false
+	}
+	return id - 1, true
 }
 
 func (s *ItemStack) SetInstrument(id int32) {
-	var value Buffer
-	value.PutVarInt(id + 1)
-	s.putRaw(RawComponent{Type: DataComponentInstrument, Data: value.Bytes()})
+	s.setRaw(DataComponentInstrument, func(value *Buffer) {
+		value.PutVarInt(id + 1)
+	})
 }
 
 func readTrim(r *Reader) bool {
@@ -576,42 +569,36 @@ func readTrimMaterial(r *Reader) bool {
 }
 
 func (s *ItemStack) SetTrim(material, pattern int32) {
-	var value Buffer
-	value.PutVarInt(material + 1)
-	value.PutVarInt(pattern + 1)
-	s.putRaw(RawComponent{Type: DataComponentTrim, Data: value.Bytes()})
+	s.setRaw(DataComponentTrim, func(value *Buffer) {
+		value.PutVarInt(material + 1)
+		value.PutVarInt(pattern + 1)
+	})
 }
 
 func (s ItemStack) TrimOf() (material, pattern int32, ok bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentTrim {
-			continue
-		}
-		r := NewReader(raw.Data)
-		m, p := r.ReadVarInt(), r.ReadVarInt()
-		if r.Err() != nil || r.Remaining() != 0 ||
-			m < 1 || m > sizeTrimMaterial() ||
-			p < 1 || p > sizeTrimPattern() {
-			return 0, 0, false
-		}
-		return m - 1, p - 1, true
+	r, ok := s.rawReader(DataComponentTrim)
+	if !ok {
+		return 0, 0, false
 	}
-	return 0, 0, false
+	m, p := r.ReadVarInt(), r.ReadVarInt()
+	if r.Err() != nil || r.Remaining() != 0 ||
+		m < 1 || m > sizeTrimMaterial() ||
+		p < 1 || p > sizeTrimPattern() {
+		return 0, 0, false
+	}
+	return m - 1, p - 1, true
 }
 
 func (s ItemStack) BlockStatePropertiesOf() (map[string]string, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentBlockState {
-			continue
-		}
-		r := NewReader(raw.Data)
-		props, ok := readBlockStateMap(r)
-		if !ok || r.Remaining() != 0 {
-			return nil, false
-		}
-		return props, true
+	r, ok := s.rawReader(DataComponentBlockState)
+	if !ok {
+		return nil, false
 	}
-	return nil, false
+	props, ok := readBlockStateMap(r)
+	if !ok || r.Remaining() != 0 {
+		return nil, false
+	}
+	return props, true
 }
 
 var BlockTagKnown func(tag string) bool
@@ -644,12 +631,11 @@ func (s ItemStack) CanBreak() ([]BlockPredicate, bool) {
 }
 
 func (s ItemStack) blockPredicates(component int32) ([]BlockPredicate, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type == component {
-			return readBlockPredicates(NewReader(raw.Data))
-		}
+	r, ok := s.rawReader(component)
+	if !ok {
+		return nil, false
 	}
-	return nil, false
+	return readBlockPredicates(r)
 }
 
 func (s *ItemStack) SetBlockPredicates(component int32, predicates []BlockPredicate) bool {
@@ -689,8 +675,7 @@ func (s *ItemStack) SetBlockPredicates(component int32, predicates []BlockPredic
 		value.PutVarInt(0)
 		value.PutVarInt(0)
 	}
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: component, Data: value.Bytes()})
+	s.SetRaw(RawComponent{Type: component, Data: value.Bytes()})
 	return true
 }
 

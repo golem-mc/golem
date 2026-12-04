@@ -1,18 +1,15 @@
 package protocol
 
-import "slices"
-
 func (s ItemStack) BundleContentsOf() ([]ItemStack, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type == DataComponentBundleContents {
-			items, ok := bundleItemsOf(raw.Data)
-			if !ok {
-				return nil, false
-			}
-			return items, true
-		}
+	r, ok := s.rawReader(DataComponentBundleContents)
+	if !ok {
+		return nil, false
 	}
-	return nil, false
+	items, ok := readBundleContents(r, 0)
+	if !ok {
+		return nil, false
+	}
+	return items, true
 }
 
 func (s ItemStack) BundleContents() []ItemStack {
@@ -33,14 +30,9 @@ func (s *ItemStack) SetBundleContentsPatch(items []ItemStack, keepEmpty bool) {
 }
 
 func (s *ItemStack) SetExplicitBundleContents(items []ItemStack) {
-	var value Buffer
-	value.PutBundleContents(items)
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentBundleContents, Data: value.Bytes()})
-}
-
-func bundleItemsOf(data []byte) ([]ItemStack, bool) {
-	return readBundleContents(NewReader(data), 0)
+	s.setRaw(DataComponentBundleContents, func(value *Buffer) {
+		value.PutBundleContents(items)
+	})
 }
 
 func (b *Buffer) PutBundleContents(items []ItemStack) {

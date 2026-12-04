@@ -1,8 +1,6 @@
 package protocol
 
 import (
-	"slices"
-
 	"github.com/golem-mc/golem/nbt"
 	"github.com/google/uuid"
 )
@@ -31,36 +29,32 @@ func (s *ItemStack) SetBannerPatterns(layers []BannerPatternLayer) bool {
 			return false
 		}
 	}
-	var value Buffer
-	value.PutVarInt(int32(len(layers)))
-	for _, layer := range layers {
-		if layer.Pattern < 0 {
-			value.PutVarInt(0)
-			value.PutString(layer.AssetID)
-			value.PutString(layer.TranslationKey)
-		} else {
-			value.PutVarInt(layer.Pattern + 1)
+	s.setRaw(DataComponentBannerPatterns, func(value *Buffer) {
+		value.PutVarInt(int32(len(layers)))
+		for _, layer := range layers {
+			if layer.Pattern < 0 {
+				value.PutVarInt(0)
+				value.PutString(layer.AssetID)
+				value.PutString(layer.TranslationKey)
+			} else {
+				value.PutVarInt(layer.Pattern + 1)
+			}
+			value.PutVarInt(layer.Dye)
 		}
-		value.PutVarInt(layer.Dye)
-	}
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentBannerPatterns, Data: value.Bytes()})
+	})
 	return true
 }
 
 func (s ItemStack) BannerPatternsOf() ([]BannerPatternLayer, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentBannerPatterns {
-			continue
-		}
-		r := NewReader(raw.Data)
-		layers, ok := bannerPatternsValue(r)
-		if !ok || r.Remaining() != 0 {
-			return nil, false
-		}
-		return layers, true
+	r, ok := s.rawReader(DataComponentBannerPatterns)
+	if !ok {
+		return nil, false
 	}
-	return nil, false
+	layers, ok := bannerPatternsValue(r)
+	if !ok || r.Remaining() != 0 {
+		return nil, false
+	}
+	return layers, true
 }
 
 func bannerPatternsValue(r *Reader) ([]BannerPatternLayer, bool) {
@@ -158,24 +152,20 @@ func (s *ItemStack) SetProfile(p Profile) bool {
 	if r := NewReader(value.Bytes()); !readProfile(r) || r.Remaining() != 0 {
 		return false
 	}
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentProfile, Data: value.Bytes()})
+	s.SetRaw(RawComponent{Type: DataComponentProfile, Data: value.Bytes()})
 	return true
 }
 
 func (s ItemStack) ProfileOf() (Profile, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentProfile {
-			continue
-		}
-		r := NewReader(raw.Data)
-		p, ok := profileValue(r)
-		if !ok || r.Remaining() != 0 {
-			return Profile{}, false
-		}
-		return p, true
+	r, ok := s.rawReader(DataComponentProfile)
+	if !ok {
+		return Profile{}, false
 	}
-	return Profile{}, false
+	p, ok := profileValue(r)
+	if !ok || r.Remaining() != 0 {
+		return Profile{}, false
+	}
+	return p, true
 }
 
 func profileValue(r *Reader) (Profile, bool) {
@@ -244,48 +234,40 @@ func (s *ItemStack) SetNoteBlockSound(id string) bool {
 	if !ValidIdentifier(id) {
 		return false
 	}
-	var value Buffer
-	value.PutString(id)
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentNoteBlockSound, Data: value.Bytes()})
+	s.setRaw(DataComponentNoteBlockSound, func(value *Buffer) {
+		value.PutString(id)
+	})
 	return true
 }
 
 func (s ItemStack) NoteBlockSoundOf() (string, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentNoteBlockSound {
-			continue
-		}
-		r := NewReader(raw.Data)
-		id := r.ReadString(32767)
-		if r.Err() != nil || r.Remaining() != 0 || !ValidIdentifier(id) {
-			return "", false
-		}
-		return id, true
+	r, ok := s.rawReader(DataComponentNoteBlockSound)
+	if !ok {
+		return "", false
 	}
-	return "", false
+	id := r.ReadString(32767)
+	if r.Err() != nil || r.Remaining() != 0 || !ValidIdentifier(id) {
+		return "", false
+	}
+	return id, true
 }
 
 func (s ItemStack) JukeboxPlayableOf() (int32, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentJukeboxPlayable {
-			continue
-		}
-		r := NewReader(raw.Data)
-		id := r.ReadVarInt()
-		if r.Err() != nil || r.Remaining() != 0 || id < 1 || id > sizeJukeboxSong() {
-			return 0, false
-		}
-		return id - 1, true
+	r, ok := s.rawReader(DataComponentJukeboxPlayable)
+	if !ok {
+		return 0, false
 	}
-	return 0, false
+	id := r.ReadVarInt()
+	if r.Err() != nil || r.Remaining() != 0 || id < 1 || id > sizeJukeboxSong() {
+		return 0, false
+	}
+	return id - 1, true
 }
 
 func (s *ItemStack) SetJukeboxPlayable(id int32) {
-	var value Buffer
-	value.PutVarInt(id + 1)
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentJukeboxPlayable, Data: value.Bytes()})
+	s.setRaw(DataComponentJukeboxPlayable, func(value *Buffer) {
+		value.PutVarInt(id + 1)
+	})
 }
 
 func (s *ItemStack) SetPotDecorations(sides [4]ItemStack) bool {
@@ -301,24 +283,20 @@ func (s *ItemStack) SetPotDecorations(sides [4]ItemStack) bool {
 		value.PutBool(true)
 		value.PutItemTemplate(side)
 	}
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentPotDecorations, Data: value.Bytes()})
+	s.SetRaw(RawComponent{Type: DataComponentPotDecorations, Data: value.Bytes()})
 	return true
 }
 
 func (s ItemStack) PotDecorationsOf() ([4]ItemStack, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentPotDecorations {
-			continue
-		}
-		r := NewReader(raw.Data)
-		sides, ok := potDecorationsValue(r, 0)
-		if !ok || r.Remaining() != 0 {
-			return [4]ItemStack{}, false
-		}
-		return sides, true
+	r, ok := s.rawReader(DataComponentPotDecorations)
+	if !ok {
+		return [4]ItemStack{}, false
 	}
-	return [4]ItemStack{}, false
+	sides, ok := potDecorationsValue(r, 0)
+	if !ok || r.Remaining() != 0 {
+		return [4]ItemStack{}, false
+	}
+	return sides, true
 }
 
 func potDecorationsValue(r *Reader, depth int) ([4]ItemStack, bool) {
@@ -372,24 +350,20 @@ func (s *ItemStack) SetBees(bees []Bee) bool {
 		value.PutVarInt(bee.TicksInHive)
 		value.PutVarInt(bee.MinTicksInHive)
 	}
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentBees, Data: value.Bytes()})
+	s.SetRaw(RawComponent{Type: DataComponentBees, Data: value.Bytes()})
 	return true
 }
 
 func (s ItemStack) BeesOf() ([]Bee, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentBees {
-			continue
-		}
-		r := NewReader(raw.Data)
-		bees, ok := beesValue(r)
-		if !ok || r.Remaining() != 0 {
-			return nil, false
-		}
-		return bees, true
+	r, ok := s.rawReader(DataComponentBees)
+	if !ok {
+		return nil, false
 	}
-	return nil, false
+	bees, ok := beesValue(r)
+	if !ok || r.Remaining() != 0 {
+		return nil, false
+	}
+	return bees, true
 }
 
 func readBees(r *Reader) bool {
@@ -440,29 +414,25 @@ func (s *ItemStack) SetBaseColor(dye int32) bool {
 	if dye < 0 || dye >= dyeColorCount {
 		return false
 	}
-	var value Buffer
-	value.PutVarInt(dye)
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentBaseColor, Data: value.Bytes()})
+	s.setRaw(DataComponentBaseColor, func(value *Buffer) {
+		value.PutVarInt(dye)
+	})
 	return true
 }
 
 func (s ItemStack) BaseColorOf() (int32, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentBaseColor {
-			continue
-		}
-		r := NewReader(raw.Data)
-		dye := r.ReadVarInt()
-		if r.Err() != nil || r.Remaining() != 0 {
-			return 0, false
-		}
-		if dye < 0 || dye >= dyeColorCount {
-			dye = 0
-		}
-		return dye, true
+	r, ok := s.rawReader(DataComponentBaseColor)
+	if !ok {
+		return 0, false
 	}
-	return 0, false
+	dye := r.ReadVarInt()
+	if r.Err() != nil || r.Remaining() != 0 {
+		return 0, false
+	}
+	if dye < 0 || dye >= dyeColorCount {
+		dye = 0
+	}
+	return dye, true
 }
 
 func readBaseColor(r *Reader) bool {
@@ -485,33 +455,29 @@ func signTextComponent(front bool) int32 {
 }
 
 func (s *ItemStack) SetSignText(front bool, text SignText) {
-	var value Buffer
-	for _, line := range text.Messages {
-		value.PutText(Text{Raw: line})
-	}
-	value.PutBool(text.Filtered != nil)
-	if text.Filtered != nil {
-		for _, line := range text.Filtered {
+	s.setRaw(signTextComponent(front), func(value *Buffer) {
+		for _, line := range text.Messages {
 			value.PutText(Text{Raw: line})
 		}
-	}
-	value.PutVarInt(text.Dye)
-	value.PutBool(text.Glowing)
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: signTextComponent(front), Data: value.Bytes()})
+		value.PutBool(text.Filtered != nil)
+		if text.Filtered != nil {
+			for _, line := range text.Filtered {
+				value.PutText(Text{Raw: line})
+			}
+		}
+		value.PutVarInt(text.Dye)
+		value.PutBool(text.Glowing)
+	})
 }
 
 func (s ItemStack) SignTextOf(front bool) (SignText, bool) {
 	component := signTextComponent(front)
-	for _, raw := range s.Raw {
-		if raw.Type != component {
-			continue
-		}
-		r := NewReader(raw.Data)
-		text, ok := signTextValue(r)
-		return text, ok && r.Remaining() == 0
+	r, ok := s.rawReader(component)
+	if !ok {
+		return SignText{}, false
 	}
-	return SignText{}, false
+	text, ok := signTextValue(r)
+	return text, ok && r.Remaining() == 0
 }
 
 func readSignText(r *Reader) bool {
@@ -548,15 +514,10 @@ func readSignLines(r *Reader, lines *[4]nbt.Tag) bool {
 }
 
 func (s *ItemStack) SetWaxed() {
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentWaxed})
+	s.SetRaw(RawComponent{Type: DataComponentWaxed})
 }
 
 func (s ItemStack) Waxed() bool {
-	for _, raw := range s.Raw {
-		if raw.Type == DataComponentWaxed {
-			return true
-		}
-	}
-	return false
+	_, ok := s.rawReader(DataComponentWaxed)
+	return ok
 }
