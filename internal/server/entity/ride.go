@@ -425,14 +425,15 @@ var riderVehiclePoints = [registry.EntityTypeCount]float64{
 // vanilla: EntityTypes.HAPPY_GHAST passengerAttachments
 var happyGhastSeats = [...][3]float64{{0, 4.0, 1.7}, {-1.7, 4.0, 0}, {0, 4.0, -1.7}, {1.7, 4.0, 0}}
 
-// vehiclePassengerPoint applies the mount's rider positioning overrides.
-// vanilla: Entity.getPassengerAttachmentPoint, EntityAttachments.getClamped
+// vehiclePassengerPoint is the mount's local seat at its current age and scale.
+// vanilla: LivingEntity.getPassengerRidingPosition, EntityAttachments.getClamped
 func vehiclePassengerPoint(m *Mob, index int) (x, y, z float64) {
 	if IsCamel(m.Type) {
 		return m.camelSeat(index)
 	}
 	if p := m.passengerAttachment(index); p != ([3]float64{}) {
-		return p[0], p[1], p[2]
+		scale := m.attrScale()
+		return p[0] * scale, p[1] * scale, p[2] * scale
 	}
 	if m.isCube() {
 		// vanilla: AbstractCubeMob.getPassengerAttachmentPoint
