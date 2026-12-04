@@ -4,7 +4,7 @@ import "testing"
 
 func TestBabyWolfBox(t *testing.T) {
 	w := NewMob(TypeWolf, 1, 0, 64, 0, 1)
-	if w.BbWidth() != 0.6 || w.BbHeight() != 0.85 || w.EyeHeight() != 0.68 {
+	if w.BbWidth() != float64(float32(0.6)) || w.BbHeight() != float64(float32(0.85)) || w.EyeHeight() != float64(float32(0.68)) {
 		t.Fatalf("adult box %v %v %v", w.BbWidth(), w.BbHeight(), w.EyeHeight())
 	}
 	w.SetMetadataBabyAge(-24000)

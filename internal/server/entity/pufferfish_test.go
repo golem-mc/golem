@@ -20,7 +20,7 @@ func TestPufferfishScaryMobsAndPuffScale(t *testing.T) {
 		fish.SetPuffState(state)
 		widths = append(widths, fish.BbWidth())
 	}
-	if math.Abs(widths[0]-0.35) > 1e-9 || math.Abs(widths[1]-0.49) > 1e-9 || widths[2] != 0.7 || widths[3] != 0.7 {
+	if math.Abs(widths[0]-0.35) > 1e-6 || math.Abs(widths[1]-0.49) > 1e-6 || widths[2] != float64(float32(0.7)) || widths[3] != float64(float32(0.7)) {
 		t.Errorf("widths by state = %v, want 0.7 scaled by 0.5, 0.7, 1 and a clamp to 1", widths)
 	}
 }

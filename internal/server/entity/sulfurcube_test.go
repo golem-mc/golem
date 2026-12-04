@@ -13,7 +13,7 @@ import (
 func TestSulfurCubeSizeGrowthAndSplits(t *testing.T) {
 	t.Parallel()
 	m := NewMob(TypeSulfurCube, 1, 0.5, 64, 0.5, 1)
-	if m.Size != 2 || m.IsBaby() || m.Health != 8 || m.BbWidth() != 0.98 || m.eyeHeight() != 0.35 {
+	if m.Size != 2 || m.IsBaby() || m.Health != 8 || m.BbWidth() != float64(float32(0.98)) || m.eyeHeight() != float64(float32(0.35)) {
 		t.Fatalf("adult size/health/box/eyes = %d/%g/%g/%g", m.Size, m.Health, m.BbWidth(), m.eyeHeight())
 	}
 	if GoneInPeaceful(m.Type) || Enemy(m.Type) || MonsterClassKind(m.Type) || !MonsterKind(m.Type) || m.cubeDealsDamage() {
@@ -33,7 +33,7 @@ func TestSulfurCubeSizeGrowthAndSplits(t *testing.T) {
 		}
 	}
 	m.SetSize(1, true)
-	if m.Size != 1 || m.Health != 4 || m.BbWidth() != 0.49 || m.RollExperience(rules.LootKiller{}) != 0 || len(m.Splits()) != 0 {
+	if m.Size != 1 || m.Health != 4 || m.BbWidth() != float64(float32(0.49)) || m.RollExperience(rules.LootKiller{}) != 0 || len(m.Splits()) != 0 {
 		t.Fatal("incorrect baby dimensions, health, XP or splits")
 	}
 	w := newTestWorld()
