@@ -322,3 +322,30 @@ func TestPluginShearEntityCancelAndDrops(t *testing.T) {
 		t.Fatalf("shear drops %v, shears damage %d", drops, srv.InventorySlot("Miner", player.HotbarSlot).Damage)
 	}
 }
+
+// A listener that swaps the target for a piston head before the pour lands
+// still gets the head's removal hook: the base behind it goes with it.
+// vanilla: BucketItem.emptyContents, PistonHeadBlock.affectNeighborsAfterRemoval
+func TestPluginBucketListenerReplacedTargetRunsRemovalHook(t *testing.T) {
+	t.Parallel()
+	var events int
+	base := servertest.BlockStateWith(t, "minecraft:piston", "extended=true,facing=up")
+	head := servertest.BlockStateWith(t, "minecraft:piston_head", "facing=up,short=false,type=normal")
+	srv, _, c := blockScene(t, "minecraft:water_bucket", false, func(s plugin.Server) {
+		plugin.Listen(s, func(e *plugin.PlayerBucketEvent) {
+			events++
+			w := e.Block.World
+			w.SetBlockState(plugin.BlockPos{X: 0, Y: 63, Z: 0}, plugin.BlockState(base), 0)
+			w.SetBlockState(e.Block.Pos, plugin.BlockState(head), 0)
+		})
+	})
+	srv.SetBlock(0, 63, 0, servertest.BlockState(t, "minecraft:stone"))
+	useDown(c)
+	fired(t, srv, c, "pour", &events, 1)
+	if srv.BlockAt(0, 64, 0) != servertest.BlockState(t, "minecraft:water") {
+		t.Fatal("the pour placed no water")
+	}
+	if srv.BlockAt(0, 63, 0) == base {
+		t.Fatal("the extended base survived the head it replaced")
+	}
+}

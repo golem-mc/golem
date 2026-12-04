@@ -211,11 +211,18 @@ func (c *client) pourBucket(w *world.World, pour fluidKind, fx, fy, fz, dx, dy, 
 				// plays before the bucket's.
 				c.srv.waterlogEffects(w, old, nx, ny, nz)
 			}
-			if !w.SetBlock(nx, ny, nz, state) {
+			// The swap's old state, not the earlier read: a plugin listener may
+			// have replaced the target since.
+			prev, wrote := w.SwapBlock(nx, ny, nz, state)
+			if wrote {
+				old = prev
+				c.srv.markChanged(w, nx, ny, nz)
+				c.srv.relightAsync(w, nx, nz)
+			} else if w.BlockAt(nx, ny, nz) != state {
 				return false
+			} else {
+				changed = false
 			}
-			c.srv.markChanged(w, nx, ny, nz)
-			c.srv.relightAsync(w, nx, nz)
 		}
 		// The pourer's client predicted the sound. An existing source or
 		// waterlogged state plays it too. vanilla: BucketItem.emptyContents
