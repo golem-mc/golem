@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkPillagerCrossbowCharge measures a crossbow mob's whole cycle: charge,
-// load from a held stack of arrows, and the shot dispatch.
 func BenchmarkPillagerCrossbowCharge(b *testing.B) {
 	w := newTestWorld()
 	m := NewMob(TypePillager, 1, .5, 64, .5, 3)
@@ -24,7 +22,6 @@ func BenchmarkPillagerCrossbowCharge(b *testing.B) {
 		n++
 		view.events = view.events[:0]
 		if m.MainHand.Empty() {
-			// a worn-out crossbow is replaced so shots keep occurring
 			m.MainHand = crossbow
 		}
 		if m.OffHand.Empty() {

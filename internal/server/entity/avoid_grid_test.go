@@ -5,9 +5,6 @@ import (
 	"testing"
 )
 
-// TestAvoidThreatGridMatchesHerdScan checks that the grid query finds the
-// threat the whole-herd scan does, over random herds that put threats on the
-// edge of the reach.
 func TestAvoidThreatGridMatchesHerdScan(t *testing.T) {
 	w := patrolFloor(t)
 	rng := rand.New(rand.NewSource(7))

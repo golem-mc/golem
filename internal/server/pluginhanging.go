@@ -6,15 +6,11 @@ import (
 	"github.com/google/uuid"
 )
 
-// hangingRemover is what takes a frame or painting down: the zero value is
-// physics (the support is gone).
 type hangingRemover struct {
 	entity plugin.Entity
 	cause  plugin.HangingBreakCause
 }
 
-// removedByEntity is a break by the entity with this identity; the zero UUID
-// is an entity nobody can name (a shooter that left).
 func removedByEntity(id uuid.UUID) hangingRemover {
 	if id == uuid.Nil {
 		return hangingRemover{cause: plugin.HangingBreakEntity}
@@ -22,8 +18,6 @@ func removedByEntity(id uuid.UUID) hangingRemover {
 	return hangingRemover{entity: pluginEntity{id: id}, cause: plugin.HangingBreakEntity}
 }
 
-// removedByBlast is a break by a blast; its remover is the exploder when it
-// is also the cause, else the cause (the player who lit the TNT).
 func removedByBlast(b blast) hangingRemover {
 	r := hangingRemover{cause: plugin.HangingBreakExplosion}
 	if b.causeUUID != uuid.Nil && (b.causeID == 0 || b.causeID != b.directID) {
@@ -34,9 +28,6 @@ func removedByBlast(b blast) hangingRemover {
 	return r
 }
 
-// askHangingBreak puts a frame's or painting's break to HangingBreakEvent
-// listeners and reports whether it may break. The caller holds no lock.
-// vanilla: BlockAttachedEntity.hurtServer, BlockAttachedEntity.tick
 func (s *Server) askHangingBreak(id uuid.UUID, by hangingRemover) bool {
 	if s.plugins == nil || !s.plugins.Has(pluginruntime.HangingBreak) {
 		return true
@@ -46,17 +37,13 @@ func (s *Server) askHangingBreak(id uuid.UUID, by hangingRemover) bool {
 	return !e.Cancelled()
 }
 
-// hangingBreakListened reports whether a break asks anyone.
 func (s *Server) hangingBreakListened() bool {
 	return s.plugins != nil && s.plugins.Has(pluginruntime.HangingBreak)
 }
 
-// removeFrameAsked unlists a frame that breaks, asking the listeners with the
-// frame lock released, and reports whether it was removed. The caller holds
-// the frame lock; it is released on return.
+// The caller holds framesMu, which is released on return.
 func (s *Server) removeFrameAsked(f *frameEntity, by hangingRemover) bool {
 	if !s.hangingBreakListened() {
-		// Already gone when a poll took it out of the lock to ask.
 		listed := s.frameByIDLocked(f.w, f.id) == f
 		if listed {
 			s.removeFrameLocked(f)
@@ -75,7 +62,7 @@ func (s *Server) removeFrameAsked(f *frameEntity, by hangingRemover) bool {
 	return true
 }
 
-// removePaintingAsked is removeFrameAsked for a painting.
+// The caller holds paintingsMu, which is released on return.
 func (s *Server) removePaintingAsked(p *paintingEntity, by hangingRemover) bool {
 	if !s.hangingBreakListened() {
 		listed := s.paintingByIDLocked(p.w, p.id) == p

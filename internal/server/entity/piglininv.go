@@ -6,37 +6,25 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The piglin's and villager's eight-slot inventory, where a piglin keeps gold
-// nuggets and loved items it has no hand or armour slot for, and a villager
-// its food and seeds. A piglin's drops on death.
-// vanilla: Piglin.inventory, InventoryCarrier
-
 const (
 	piglinInventorySize = 8
-	// piglinEatCooldown is how long ATE_RECENTLY lasts, in ticks.
-	// vanilla: PiglinAi.EAT_COOLDOWN
-	piglinEatCooldown = 200
+	piglinEatCooldown   = 200
 )
 
-// isLoved is PiglinAi.isLovedItem.
 func isLoved(stack protocol.ItemStack) bool {
 	return !stack.Empty() && registry.Item(stack.ItemID).InTag(registry.ItemTagIDPiglinLoved)
 }
 
-// inventorySlots is the kind's SimpleContainer capacity.
 func (m *Mob) inventorySlots() []protocol.ItemStack {
 	switch m.Type {
 	case TypeAllay:
 		return m.barter.Inventory[:1]
 	case TypePillager:
-		return m.barter.Inventory[:5] // vanilla: Pillager.inventory
+		return m.barter.Inventory[:5]
 	}
 	return m.barter.Inventory[:]
 }
 
-// CarrierInventory is the live slots /item reaches as mob.inventory.N: those
-// of a villager, wandering trader, piglin or pillager, nil for any other kind.
-// vanilla: AbstractVillager.getSlot, Piglin.getSlot, Pillager.getSlot
 func (m *Mob) CarrierInventory() []protocol.ItemStack {
 	switch m.Type {
 	case TypeVillager, TypeWanderingTrader, TypePiglin, TypePillager:
@@ -45,8 +33,6 @@ func (m *Mob) CarrierInventory() []protocol.ItemStack {
 	return nil
 }
 
-// canAddToInventory is SimpleContainer.canAddItem: a free slot or an
-// unfilled stack of the same item.
 func (m *Mob) canAddToInventory(stack protocol.ItemStack) bool {
 	for _, held := range m.inventorySlots() {
 		if held.Empty() || held.Same(stack) && held.Count < registry.StackMaxStackSize(held) {
@@ -56,8 +42,6 @@ func (m *Mob) canAddToInventory(stack protocol.ItemStack) bool {
 	return false
 }
 
-// addToInventory is SimpleContainer.addItem: it fills same-item stacks, then
-// empty slots, and returns what did not fit.
 func (m *Mob) addToInventory(stack protocol.ItemStack) protocol.ItemStack {
 	inv := m.inventorySlots()
 	for i := range inv {
@@ -88,8 +72,6 @@ func (m *Mob) addToInventory(stack protocol.ItemStack) protocol.ItemStack {
 	return stack
 }
 
-// stow puts the stack in the inventory and throws what does not fit.
-// vanilla: PiglinAi.putInInventory
 func (m *Mob) stow(t *tickView, stack protocol.ItemStack) {
 	if rest := m.addToInventory(stack); !rest.Empty() {
 		tx, ty, tz := m.randomThrowTarget()
@@ -97,9 +79,6 @@ func (m *Mob) stow(t *tickView, stack protocol.ItemStack) {
 	}
 }
 
-// wearLoved equips a loved item that beats the slot's current piece, a
-// loved one always beating an unloved one. The piece it replaces drops.
-// vanilla: Mob.equipItemIfPossible, Piglin.canReplaceCurrentItem
 func (m *Mob) wearLoved(t *tickView, stack protocol.ItemStack) bool {
 	slot := lootSlotOf(stack)
 	if !equippableInMobSlot(stack, slot) {
@@ -129,9 +108,6 @@ func (m *Mob) wearLoved(t *tickView, stack protocol.ItemStack) bool {
 	return true
 }
 
-// inventoryDrops empties the inventory for the death loot or the
-// conversion; a villager's is lost with it.
-// vanilla: Piglin.dropCustomDeathLoot, Piglin.finishConversion
 func (m *Mob) inventoryDrops() []protocol.ItemStack {
 	if m.Type == TypeVillager {
 		return nil
@@ -146,8 +122,6 @@ func (m *Mob) inventoryDrops() []protocol.ItemStack {
 	return drops
 }
 
-// putInventory writes the filled slots as the plain "Inventory" list.
-// vanilla: InventoryCarrier.writeInventoryToTag
 func (m *Mob) putInventory(out nbt.CompoundTag) {
 	var items []nbt.Tag
 	for _, stack := range m.barter.Inventory {
@@ -155,13 +129,9 @@ func (m *Mob) putInventory(out nbt.CompoundTag) {
 			items = append(items, registry.StackTag(stack))
 		}
 	}
-	// Replace loaded items even after the last stack has left the inventory.
 	out.Set("Inventory", nbt.List{Elem: nbt.TypeCompound, Items: items})
 }
 
-// loadInventory refills the inventory from "Inventory"; entries past the
-// eight slots are lost.
-// vanilla: InventoryCarrier.readInventoryFromTag, SimpleContainer.fromItemList
 func (m *Mob) loadInventory(tag nbt.Compound) {
 	list, ok := nbt.Get[nbt.List](tag, "Inventory")
 	if !ok {
@@ -177,7 +147,6 @@ func (m *Mob) loadInventory(tag nbt.Compound) {
 	}
 }
 
-// CarriedInventory is the filled inventory slots, in slot order.
 func (m *Mob) CarriedInventory() []protocol.ItemStack {
 	var out []protocol.ItemStack
 	for _, stack := range m.barter.Inventory {

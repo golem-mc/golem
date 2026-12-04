@@ -4,8 +4,6 @@ import (
 	"testing"
 )
 
-// A copied body that is rewound to its mark draws the same rolls again, as a
-// held ProjectileHitEvent step needs.
 func TestReplayRandRewindRepeatsRolls(t *testing.T) {
 	a := NewArrow(1, 0, 0, 0, 0, 0, 0, true, 2, PickupAllowed, 0, 42)
 	th := NewThrown(2, ThrownEgg, 0, 0, 0, 0, 0, 0, 0, 42)

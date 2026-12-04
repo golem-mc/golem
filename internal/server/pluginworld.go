@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// pluginWorld is the plugin handle to one loaded dimension.
 type pluginWorld struct {
 	srv  *Server
 	dim  *dimension
@@ -32,7 +31,6 @@ func (h *pluginHost) World(key plugin.Key) (plugin.World, bool) {
 	return nil, false
 }
 
-// pluginWorldByName answers the handle of a dimension by its name.
 func (h *pluginHost) pluginWorldByName(name string) plugin.World {
 	return pluginWorld{srv: h.srv, dim: h.srv.dimensionByName(name), host: h}
 }
@@ -91,7 +89,6 @@ func (w pluginWorld) SetWeather(weather plugin.Weather, rain, thunder time.Durat
 	default:
 		return
 	}
-	// vanilla: WeatherCommand.getDuration, MinecraftServer.setWeatherParameters
 	ticks := func(d time.Duration) int32 { return int32(min(max(pluginDurationTicks(d), 1), math.MaxInt32)) }
 	var rainTime int32
 	if rain > 0 {
@@ -110,7 +107,6 @@ func (w pluginWorld) SetWeather(weather plugin.Weather, rain, thunder time.Durat
 	}
 }
 
-// vanilla: ServerLevelData.setThundering, setThunderTime; the roll is advanceWeatherTimers'.
 func (w pluginWorld) SetThundering(on bool, d time.Duration) {
 	var thunderTime int32
 	switch {
@@ -124,7 +120,6 @@ func (w pluginWorld) SetThundering(on bool, d time.Duration) {
 	w.srv.setThunderAllowed(w.dim, on, thunderTime)
 }
 
-// vanilla: ServerLevelData.setRaining, setRainTime; the roll is advanceWeatherTimers'.
 func (w pluginWorld) SetStorm(on bool, d time.Duration) {
 	var rainTime int32
 	switch {
@@ -149,8 +144,6 @@ func (w pluginWorld) Difficulty() plugin.Difficulty {
 	return plugin.Difficulty(w.dim.w.Difficulty())
 }
 
-// vanilla: MinecraftServer.setDifficulty. The vanilla dimensions share the
-// overworld's, which every player of them is told.
 func (w pluginWorld) SetDifficulty(d plugin.Difficulty) {
 	if d > plugin.DifficultyHard {
 		return
@@ -195,8 +188,6 @@ func (w pluginWorld) SetGameRule(id plugin.GameRule, v int) {
 	(worldScope{srv: w.srv, in: w.dim.here}).RuleChanged(r.ID)
 }
 func (w pluginWorld) SpawnPoint() plugin.Location {
-	// Return the stored spawn; the client receives the border-adjusted one.
-	// vanilla: Level.getRespawnData
 	if w.dim.plugin {
 		p, _ := w.dim.w.SpawnIn()
 		return plugin.Location{World: w, Pos: plugin.Vec3{X: float64(p.X) + .5, Y: float64(p.Y), Z: float64(p.Z) + .5}, Yaw: p.Yaw, Pitch: p.Pitch}

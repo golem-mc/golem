@@ -4,10 +4,6 @@ import (
 	"testing"
 )
 
-// TestAFloatTargetOverTerrainIsMirroredBelowTheBody: when every draw falls
-// outside the home, the fresh point above the terrain's height is mirrored to
-// the other side of the body's height, so it never lies above the body.
-// vanilla: Ghast.RandomFloatAroundGoal.getSuitableFlyToPosition
 func TestAFloatTargetOverTerrainIsMirroredBelowTheBody(t *testing.T) {
 	w := motionWorld{motion: 60}
 	for seed := range int64(200) {

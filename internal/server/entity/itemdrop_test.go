@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// TestSpillSplitsEachStackIntoTenToThirty spills a full stack and a small
-// one: every piece holds ten to thirty items (or the remainder), the counts
-// add back up, and the pieces of one stack share one spot inside the block.
 func TestSpillSplitsEachStackIntoTenToThirty(t *testing.T) {
 	stacks := []protocol.ItemStack{{ItemID: 1, Count: 64}, {}, {ItemID: 2, Count: 5}}
 	for seed := range int64(200) {

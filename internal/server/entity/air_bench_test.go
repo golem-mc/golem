@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkMobAirStep measures submerged breath with and without oxygen bonus.
 func BenchmarkMobAirStep(b *testing.B) {
 	for _, bonus := range []float64{0, 3, 1024} {
 		b.Run(fmt.Sprint(bonus), func(b *testing.B) {

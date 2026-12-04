@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: FireworkRocketEntity.tick, EyeOfEnder.tick call baseTick first.
 func TestRocketAndEyeSplashBeforeMovingEvenOnTheirLastTick(t *testing.T) {
 	w := newTestWorld()
 	w.set(0, 64, 0, registry.BlockWater.DefaultState())

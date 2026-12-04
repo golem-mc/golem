@@ -22,8 +22,6 @@ func (c *client) enqueuePluginNotification(event plugin.Event) {
 	}
 }
 
-// handleCustomClick leaves the payload as network NBT, matching plugin.Click.Payload.
-// vanilla: ServerboundCustomClickActionPacket.STREAM_CODEC
 func (c *client) handleCustomClick(r *protocol.Reader) error {
 	if c.srv.plugins == nil || !c.srv.plugins.Has(pluginruntime.PlayerCustomClick) {
 		r.Rest()

@@ -13,13 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Living-body physics numbers: gravity 0.08 with 0.02 air drag on the fall;
-// horizontal air drag near a tenth; on the ground the block's slipperiness
-// (0.6 for ordinary blocks) times the air's after the move. Water is
-// travelInWater's: drag 0.8 (getWaterSlowDown), acceleration 0.02, a
-// sixteenth off the fall after the move. A jump starts at 0.42
-// (JUMP_STRENGTH); the first three blocks of a fall are free; a 0.6 ledge is
-// stepped up without a jump. The flying speed is the attribute's 0.02.
 const (
 	mobGravity           = 0.08
 	verticalDrag         = 0.98
@@ -31,22 +24,14 @@ const (
 	stepHeight           = 0.6
 	chickenFlap          = 0.6
 
-	// climbSpeed is handleOnClimbable's 0.15 clamp; climbUp is the 0.2 a climb
-	// gives the next move against a wall or when jumping.
 	climbSpeed = 0.15
 	climbUp    = 0.2
 
-	// physicsEpsilon shaves collision boxes so a box exactly on a face reads as
-	// touching, not inside.
 	physicsEpsilon = 1e-7
 )
 
-// powderSnowState is the state whose collision depends on the body, see
-// powderSnowBoxes.
 var powderSnowState = registry.MustState("minecraft:powder_snow", nil)
 
-// cellExtent is blockExtent for the cell, reading a moving piston's ride
-// instead of its state.
 func cellExtent(w World, state uint16, x, y, z int32) float64 {
 	if world.IsShulkerBoxShape(state) {
 		top := 0.0
@@ -65,8 +50,6 @@ func cellExtent(w World, state uint16, x, y, z int32) float64 {
 	return top
 }
 
-// blockExtent is the top of a state's collision boxes above its cell floor.
-// vanilla: BlockState.getCollisionShape
 func blockExtent(state uint16) float64 {
 	return world.CollisionTop(state)
 }
@@ -99,7 +82,6 @@ func (m *Mob) climbable(w World, feet func() uint16) (bool, rules.FallLocation) 
 	return true, rules.BlockFallLocation(state)
 }
 
-// gravity is LivingEntity.getGravity, including Entity.isNoGravity.
 func (m *Mob) gravity() float64 {
 	if m.NoGravity {
 		return 0
@@ -107,16 +89,10 @@ func (m *Mob) gravity() float64 {
 	return m.attrOr(registry.AttributeGravity, mobGravity)
 }
 
-// effectiveGravity is gravity under Slow Falling's 0.01 cap while the body
-// is not rising; the air, water and lava travels use it.
-// vanilla: LivingEntity.getEffectiveGravity
 func (m *Mob) effectiveGravity() float64 {
 	return effectiveGravity(m.gravity(), m.VY <= 0 && m.HasEffect(registry.MobEffectSlowFalling))
 }
 
-// zeroSmallVelocity is aiStep's opening, run before the NoAI gate so a saved
-// Motion does not drift: components under 0.003 become zero.
-// vanilla: LivingEntity.aiStep
 func (m *Mob) zeroSmallVelocity() {
 	if math.Abs(m.VX) < 0.003 {
 		m.VX = 0
@@ -129,13 +105,7 @@ func (m *Mob) zeroSmallVelocity() {
 	}
 }
 
-// jumpStep is aiStep's jump handling before travel: a requested jump
-// becomes the fluid's kick in deep water or lava (lava unless shallow), or a
-// ground jump on land or in shallows, at most one per ten ticks. Not asking
-// clears the wait. It leaves m.jump set; the climber reads it after the
-// move.
 func (m *Mob) jumpStep(w World) {
-	// The ground jump's breath between hops, vanilla's noJumpDelay.
 	if m.noJumpDelay > 0 {
 		m.noJumpDelay--
 	}
@@ -159,18 +129,11 @@ func (m *Mob) jumpStep(w World) {
 	}
 }
 
-// walksByStep reports whether the body uses the shared walking travel.
 func (m *Mob) walksByStep() bool {
 	return !m.is(TypeSquid) && !m.IsFish() && !m.IsShulker() && !m.IsGuardian() &&
 		m.Type != TypeVex && m.Type != TypeParrot && !m.kind().flying && m.Type != TypeBat && m.Type != TypePhantom
 }
 
-// seatedTravel is the air travel of a seated rider with its AI, from the
-// zero velocity rideTick left: gravity and drag set its velocity, which the
-// mount's splash reads, and the body stays put, as the mount's tick seats it
-// again. A rider in fluid, or of a kind that moves by its own step, keeps
-// the zero.
-// vanilla: Entity.rideTick, LivingEntity.travelInAir
 func (m *Mob) seatedTravel() {
 	if m.InWater() || m.InLava() || !m.walksByStep() {
 		return
@@ -183,10 +146,6 @@ func (m *Mob) seatedTravel() {
 	m.VY = -m.effectiveGravity() * drag
 }
 
-// step moves the body one tick, as LivingEntity.aiStep ends: the jump, then
-// travel (the water branch for a body in fluid, the air's otherwise), with
-// friction after the move. Landing on a floor spends the fall; rising
-// forgets it.
 func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 	if m.Type == TypeTadpole && !m.InWater() {
 		events = m.fishFlop(events)
@@ -196,9 +155,6 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 
 	m.jumpStep(w)
 
-	// travelInAir reads block friction once, before the move, for both the
-	// acceleration and the drag.
-	// vanilla: LivingEntity.travelInAir
 	blockFriction := 1.0
 	if m.OnGround {
 		blockFriction = groundFrictionBelow(w, m.X, m.Y, m.Z, m.width()/2)
@@ -210,19 +166,13 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 	}
 	_, lift, levitating := m.travelEffects(&m.FallDistance)
 
-	// The fluid trackers pick the travel branch (canStandOnFluid excepted);
-	// the water and lava branches are in mobfluids.go.
 	inFluid := (m.InWater() || m.InLava()) && !m.standsOnFluid(w)
 	if inFluid {
 		m.travelInFluid(w, scan)
 	} else if m.walk.speed > 0 {
-		// moveRelative: the wanted direction at the move control's pace, through
-		// getFrictionInfluencedSpeed, which leaves it whole on 0.6 friction and
-		// divides it down on slipperier ground. Airborne, the flying speed is used.
 		speedArg := flyingSpeed
 		if m.OnGround {
 			speedArg = m.walk.speed
-			// vanilla: LivingEntity.getFrictionInfluencedSpeed
 			if blockFriction > slipperiness {
 				speedArg *= 0.21600002 / (blockFriction * blockFriction * blockFriction)
 			}
@@ -257,10 +207,6 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 			}
 		}
 
-		// Gravity and drag come off after the move, so a jump's first tick rises
-		// the whole 0.42 and its apex clears a block. A no-gravity body keeps the
-		// drag; a goat or breeze in a long jump keeps its velocity whole.
-		// vanilla: LivingEntity.travelInAir's shouldDiscardFriction
 		discard := m.Type == TypeGoat && m.Goat.jump.noFriction || m.Type == TypeFrog && m.frog.jump.noFriction ||
 			m.Type == TypeBreeze && m.breeze.noFriction
 		if levitating {
@@ -276,8 +222,6 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 			m.VZ *= friction
 		}
 	}
-	// stepOn follows the whole travel, in fluid too.
-	// vanilla: LivingEntity.aiStep's applyEffectsFromBlocks
 	if m.OnGround && !m.SteppingCarefully() {
 		slimeStep(w, m.X, m.Y, m.Z, m.width()/2, m.VY, &m.VX, &m.VZ)
 	}
@@ -289,14 +233,10 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 		m.climbedFrom = climbedTo
 	}
 
-	// Chicken.aiStep's flap after travel: a falling chicken keeps 0.6 of its
-	// fall each tick.
 	if m.Type == TypeChicken && !m.OnGround && m.VY < 0 {
 		m.VY *= chickenFlap
 	}
 
-	// JumpControl clears the request every tick; kept, it would make a
-	// swimmer kick every tick and rise to the surface instead of bobbing.
 	m.jump = false
 	return events
 }
@@ -308,7 +248,6 @@ func (m *Mob) finishFall(w World, events []MobEvent, wasOnGround bool) []MobEven
 	if m.OnGround {
 		m.climbedFrom = ""
 	}
-	// Stuck block effects clear the fall after the landing.
 	if m.stuck != (stuckFactor{}) {
 		m.FallDistance = 0
 	}
@@ -378,8 +317,6 @@ func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) (feet uint16)
 	m.bounced, m.bouncedOff = false, false
 	m.horizontalCollision = false
 
-	// vanilla: Entity.move spends the stuck multiplier the last move left,
-	// and the velocity with it.
 	var stuck bool
 	if dx, dy, dz, stuck = m.stuck.scale(dx, dy, dz); stuck {
 		m.VX, m.VY, m.VZ = 0, 0, 0
@@ -423,10 +360,7 @@ func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) (feet uint16)
 		m.moveHorizontal(w, ctx, dx, dz)
 	}
 	if dy == 0 && (!m.GroundGuess || m.Age > 1) {
-		// vanilla: Entity.move, setOnGroundWithMovement: only a downward move
-		// that collides leaves the flag set. Cleared after moveHorizontal,
-		// which steps up on the flag the move started with. A guessed flag
-		// survives the spawn's first tick, which callers rely on.
+		// Keep the old ground flag through the horizontal move so it can step up.
 		m.OnGround = false
 	}
 
@@ -445,13 +379,9 @@ func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) (feet uint16)
 
 const honeySlideSound = registry.SoundBlockHoneyBlockSlide
 
-// honeySlide slides the mob down the side of the first honey block in its
-// box it presses against, after the travel's gravity and drag; each tick
-// the slide may play its sound and send its particle event.
-// vanilla: HoneyBlock.entityInside, maybeDoSlideEffects
 func (m *Mob) honeySlide(w World, events []MobEvent) []MobEvent {
 	if !rules.HoneyFalling(m.VY, m.OnGround) {
-		return events // isSlidingDown's cell-free tests, ahead of the cell scan
+		return events
 	}
 	slid := false
 	m.mobBox().insideCells(func(x, y, z int32) {
@@ -472,17 +402,13 @@ func (m *Mob) honeySlide(w World, events []MobEvent) []MobEvent {
 	return events
 }
 
-// The kinds the berry bush ignores and the effect that loosens a cobweb.
 const typeFox = registry.EntityTypeFox
 
 const effectWeaving = registry.MobEffectWeaving
 
-// stuckInBlocks is the stuck multiplier of the cells in the box. A spider
-// ignores cobweb; a fox or bee ignores berry bushes; the wither ignores all.
-// vanilla: Spider.makeStuckInBlock, SweetBerryBushBlock.entityInside
 func (m *Mob) stuckInBlocks(w World, scan *contactScan) stuckFactor {
 	if m.Type == TypeWither {
-		return stuckFactor{} // vanilla: WitherBoss.makeStuckInBlock
+		return stuckFactor{}
 	}
 	if scan != nil && !m.touches(w, scan, contactStuck) {
 		return stuckFactor{}
@@ -493,9 +419,6 @@ func (m *Mob) stuckInBlocks(w World, scan *contactScan) stuckFactor {
 		fam == TypeSpider || fam == TypeCaveSpider, m.Type == typeFox || m.Type == TypeBee)
 }
 
-// moveHorizontal moves the box along both horizontal axes, larger first; if
-// blocked while on the ground it retries lifted onto the obstacle (the
-// step-up). A stopped axis is vanilla's horizontal collision.
 func (m *Mob) moveHorizontal(w World, ctx collideCtx, dx, dz float64) {
 	h, hw := m.height(), m.width()/2
 	startX, startZ := m.X, m.Z
@@ -508,7 +431,6 @@ func (m *Mob) moveHorizontal(w World, ctx collideCtx, dx, dz float64) {
 			lifted := AABB{startX - hw, obstacle, startZ - hw, startX + hw, obstacle + h, startZ + hw}
 			rbox, _, _, _ := collideHorizontal(w, ctx, lifted, dx, dz)
 			rx, rz := rbox.centerXZ()
-			// The lifted move wins if it got further along the asked-for way.
 			if math.Hypot(rx-startX, rz-startZ) > math.Hypot(nextX-startX, nextZ-startZ) {
 				m.SetPos(rx, obstacle, rz)
 				return
@@ -517,8 +439,6 @@ func (m *Mob) moveHorizontal(w World, ctx collideCtx, dx, dz float64) {
 	}
 	m.SetPos(nextX, m.Y, nextZ)
 	m.horizontalCollision = blockedX || blockedZ
-	// As in Entity.move, a clipped velocity axis is zeroed rather than
-	// carried into the next tick.
 	if blockedX {
 		m.VX = m.bounceOffWall(m.VX)
 		m.bouncedOff = m.bouncedOff || m.VX != 0
@@ -542,35 +462,24 @@ func clipFall(w World, c collideCtx, x, z, hw, feetY, dy float64) (landY float64
 	return out.minY, blocked
 }
 
-// clipRise clamps an upward move so the head stops flush under a ceiling.
 func clipRise(w World, c collideCtx, x, z, hw, headY, dy float64) (topY float64, blocked bool) {
 	out, _, blocked := clipMove(w, c, AABB{x - hw, headY, z - hw, x + hw, headY, z + hw}, axisY, dy)
 	return out.maxY, blocked
 }
 
-// boxFits reports whether the box at (x, z) with feet at y overlaps nothing
-// solid, the step-up's headroom check.
 func boxFits(w World, c collideCtx, x, z, y, h, hw float64) bool {
 	return !overlapsSolid(w, c, AABB{x - hw, y, z - hw, x + hw, y + h, z + hw})
 }
 
-// Entity.push's numbers: the deadband under which a pair is one place, and
-// each side's horizontal shove.
 const (
 	pushThreshold = 0.009999999776482582
 	pushStrength  = 0.05000000074505806
 )
 
-// Pushable is isPushable: a live body pushes and is pushed unless on a
-// wall. The server's boat pass also reads it.
 func (m *Mob) Pushable() bool {
 	return !m.Dead && !m.gone && !m.NoPush && !m.Climbing && m.Type != TypeBat && m.dragon == nil && !m.wardenUnderground()
 }
 
-// PushApart is Entity.push for one pair: the vector the body at the second
-// position takes from the first. The farther axis carries the full share at
-// a block or more, scaled by the root of the distance as they close, and
-// nothing under the deadband.
 func PushApart(fromX, fromZ, toX, toZ float64) (px, pz float64) {
 	dx, dz := toX-fromX, toZ-fromZ
 	farthest := math.Max(math.Abs(dx), math.Abs(dz))
@@ -587,21 +496,9 @@ func PushApart(fromX, fromZ, toX, toZ float64) (px, pz float64) {
 	return dx * share * pushStrength, dz * share * pushStrength
 }
 
-// pushStep is LivingEntity.pushEntities, after the move as in aiStep: each
-// pushable body overlapping this one is pushed apart and this one takes its
-// share. Each pair is visited from both sides; against a player (not
-// stepped by the server) this body takes both halves. Candidates come from
-// the tick's grid (standing in for Level.getPushableEntities), else the
-// plain list, in snapshot order either way.
 func (m *Mob) pushStep(w World, players []Player, others []*Mob, events []MobEvent) []MobEvent {
-	// Vehicles still make contact and count toward cramming, but take no
-	// collision impulse. vanilla: Entity.push
 	bw, h, pushable := m.width(), m.height(), m.Pushable() && !m.isVehicle()
-	// vanilla: Entity.push returns while either body is noPhysics (a vex);
-	// the cramming count still runs.
 	ghost := m.Type == TypeVex
-	// total counts the pushable bodies in the box, standing those of them
-	// that ride nothing.
 	total, standing := 0, 0
 	for i := range players {
 		p := &players[i]
@@ -626,12 +523,10 @@ func (m *Mob) pushStep(w World, players []Player, others []*Mob, events []MobEve
 		if m.Type == TypeSulfurCube {
 			events = m.sulfurBurnPlayer(events, *p)
 		}
-		// vanilla: Entity.push, Entity.isPassengerOfSameVehicle
 		if p.Passenger && m.RootVehicle().hasPlayerPassenger(p.EntityID) {
 			continue
 		}
 		px, pz := PushApart(m.X, m.Z, p.X, p.Z)
-		// The mob's own half, and the player's half besides.
 		if pushable {
 			m.VX -= px
 			m.VZ -= pz
@@ -675,8 +570,6 @@ func (m *Mob) pushStep(w World, players []Player, others []*Mob, events []MobEve
 		if other.Type == TypeIronGolem && !m.NoAI {
 			events = m.cubeHitsGolem(w, other, events)
 		}
-		// A body and its own vehicle or fellow passengers are not pushed apart.
-		// vanilla: Entity.push, Entity.isPassengerOfSameVehicle
 		if m.RootVehicle() == other.RootVehicle() {
 			continue
 		}
@@ -686,14 +579,12 @@ func (m *Mob) pushStep(w World, players []Player, others []*Mob, events []MobEve
 			m.VZ -= pz
 			m.Impulse = true
 		}
-		// The other body's own half is its own tick's to run.
 		if !other.isVehicle() {
 			other.VX += px
 			other.VZ += pz
 			other.Impulse = true
 		}
 	}
-	// Boats and carts are pushed by their own passes; here they only count.
 	if g := m.push; g != nil && g.crowd != nil {
 		n := g.crowd.count(NewAABB(m.X-bw/2, m.Y, m.Z-bw/2, m.X+bw/2, m.Y+h, m.Z+bw/2), m.Team, m.TeamCollision)
 		total += n
@@ -702,36 +593,28 @@ func (m *Mob) pushStep(w World, players []Player, others []*Mob, events []MobEve
 	return m.crammed(w, total, standing, events)
 }
 
-// PushBody is a pushable boat or minecart as a mob's cramming counts it.
-// vanilla: AbstractBoat.isPushable, AbstractMinecart.isPushable
 type PushBody struct {
 	Box  AABB
 	Team string
 	Rule CollisionRule
 }
 
-// PushCrowd is one tick's boats and minecarts in a world, filed in a grid.
 type PushCrowd struct {
 	Bodies []PushBody
 	Grid   BoxGrid
 }
 
-// Add files a body.
 func (c *PushCrowd) Add(b PushBody) {
 	c.Grid.Add(int32(len(c.Bodies)), b.Box)
 	c.Bodies = append(c.Bodies, b)
 }
 
-// Reset empties the crowd and keeps its storage.
 func (c *PushCrowd) Reset() {
 	clear(c.Bodies)
 	c.Bodies = c.Bodies[:0]
 	c.Grid.Reset()
 }
 
-// count is how many of the crowd's bodies cross box and are pushable by a
-// body on team with rule. None rides anything.
-// vanilla: Level.getPushableEntities, EntitySelector.pushableBy
 func (c *PushCrowd) count(box AABB, team string, rule CollisionRule) int {
 	n := 0
 	c.Grid.Query(box, func(i int32) {
@@ -742,10 +625,6 @@ func (c *PushCrowd) count(box AABB, team string, rule CollisionRule) int {
 	return n
 }
 
-// crammed hurts a body 6 points a quarter of the ticks when more than
-// max_entity_cramming-1 bodies share its box; the rule at 0 turns it off.
-// Passengers are not counted.
-// vanilla: LivingEntity.pushEntities
 func (m *Mob) crammed(w World, total, standing int, events []MobEvent) []MobEvent {
 	var limit int
 	if g := m.push; g != nil {
@@ -767,44 +646,24 @@ func (m *Mob) crammed(w World, total, standing int, events []MobEvent) []MobEven
 	return events
 }
 
-// Push candidate gathering: a bucketed stand-in for the entity sections
-// vanilla's AABB query walks, so pushing costs a neighbourhood, not the
-// herd.
-// vanilla: LivingEntity.pushEntities, Level.getPushableEntities,
-// EntitySectionStorage.forEachAccessibleNonEmptySection
-
-// pushCellSide is a grid cell's side in blocks, past the widest pair of
-// ordinary half-widths, so a body's cell and its neighbours hold every
-// overlap.
-// vanilla: EntitySectionStorage.MAX_NON_CHONKY_ENTITY_SIZE
 const pushCellSide = 4.0
 
-// pushCellKey is a grid cell by x and z packed into one word, which the map
-// hashes on its fast path. Height is left to boxesOverlap.
 type pushCellKey int64
 
-// cellKey packs cell coordinates. Cells 2^32 apart would share a key, far
-// past the world border; boxesOverlap filters whatever a shared key brings.
 func cellKey(x, z int) pushCellKey {
 	return pushCellKey(int64(x)<<32 | int64(uint32(z)))
 }
 
-// keyCoords is cellKey's inverse.
 func keyCoords(k pushCellKey) (x, z int) { return int(int32(int64(k) >> 32)), int(int32(k)) }
 
-// cellCoords is the cell's x and z.
 func cellCoords(x, z float64) (cx, cz int) {
 	return int(math.Floor(x / pushCellSide)), int(math.Floor(z / pushCellSide))
 }
 
-// cellOf is the cell the point (x, z) stands in.
 func cellOf(x, z float64) pushCellKey {
 	return cellKey(cellCoords(x, z))
 }
 
-// pushEntry is a grid slot holding the mob and its box's bounds, so the
-// filter reads cell memory instead of chasing pointers and does no sums. moved
-// and refresh keep the bounds current.
 type pushEntry struct {
 	m          *Mob
 	minX, maxX float64
@@ -828,55 +687,34 @@ func (g *pushGrid) entryOf(m *Mob) pushEntry {
 	}
 }
 
-// pushGrid buckets one tick's herd into cells.
 type pushGrid struct {
-	// cramming is the max_entity_cramming rule, read once per tick on first
-	// use (crammingSet); the rule cannot change inside a tick.
-	cramming    int32
-	crammingSet bool
-	// crowd is the tick's boats and minecarts, nil for none.
-	crowd *PushCrowd
-	cells map[pushCellKey][]pushEntry
-	// dense covers compact herds; cells then holds only moves outside its bounds.
-	dense   []pushBucket
-	entries []pushEntry
-	rect    denseRect
-	// present marks the types in the snapshot, set by build.
-	present [registry.EntityTypeCount]bool
-	// byID is the snapshot by entity ID, populated lazily on first lookup
-	// from mobs; the first mob filed wins a shared ID.
-	byID      map[int32]*Mob
-	mobs      []*Mob
-	byIDReady bool
-	// wide bounds the half-width of every box filed this tick, shellWide
-	// that of every shulker's.
+	cramming        int32
+	crammingSet     bool
+	crowd           *PushCrowd
+	cells           map[pushCellKey][]pushEntry
+	dense           []pushBucket
+	entries         []pushEntry
+	rect            denseRect
+	present         [registry.EntityTypeCount]bool
+	byID            map[int32]*Mob
+	mobs            []*Mob
+	byIDReady       bool
 	wide, shellWide float64
-	// caravan is the snapshot's llamas that are leashed or in a caravan, plus
-	// those that joined one this tick: the only ones a caravan goal can pick.
-	caravan []*Mob
-	// villagers is the snapshot's TypeVillager mobs in herd order, reused across ticks.
-	villagers []*Mob
-	// keys is the sparse query's scratch of occupied cells.
-	keys []pushCellKey
-	// near is the candidates' scratch, reused gathering to gathering.
-	near []*Mob
-	// shove is a shell's push candidates; o.move queries near meanwhile.
-	shove []*Mob
-	// gathered, when set, adds up the candidates handed out.
-	gathered *int
-	// spare holds emptied cell slices a new cell can take.
-	spare [][]pushEntry
+	caravan         []*Mob
+	villagers       []*Mob
+	keys            []pushCellKey
+	near            []*Mob
+	shove           []*Mob
+	gathered        *int
+	spare           [][]pushEntry
 }
 
-// pushBucket starts as a counting-sort segment. spare keeps any growth caused
-// by moves between cells, so subsequent ticks can reuse that allocation.
 type pushBucket struct {
 	entries []pushEntry
 	spare   []pushEntry
 	count   int
 }
 
-// build files the snapshot in order, using at most four cell heads per mob.
 func (g *pushGrid) build(mobs []*Mob) {
 	g.present = [registry.EntityTypeCount]bool{}
 	if g.byIDReady {
@@ -922,7 +760,6 @@ func (g *pushGrid) build(mobs []*Mob) {
 	}
 }
 
-// denseIndex returns -1 outside the tick's dense rectangle.
 func (g *pushGrid) denseIndex(cell pushCellKey) int {
 	return g.rect.index(int(int32(int64(cell)>>32)), int(int32(cell)))
 }
@@ -944,8 +781,6 @@ func (g *pushGrid) setCell(cell pushCellKey, entries []pushEntry) {
 
 var pushGrids sync.Pool
 
-// takePushGrid is an empty grid sized for n mobs, its map and cell slices
-// kept from an earlier tick.
 func takePushGrid(n int, gathered *int) *pushGrid {
 	g, _ := pushGrids.Get().(*pushGrid)
 	if g == nil {
@@ -955,14 +790,11 @@ func takePushGrid(n int, gathered *int) *pushGrid {
 	return g
 }
 
-// release empties the grid, dropping its mob pointers, and keeps the cell
-// slices for the next tick's cells.
 func (g *pushGrid) release() {
 	g.reset()
 	pushGrids.Put(g)
 }
 
-// reset drops mob pointers while keeping the tick's storage.
 func (g *pushGrid) reset() {
 	for _, c := range g.cells {
 		clear(c)
@@ -995,7 +827,6 @@ func (g *pushGrid) reset() {
 	g.wide, g.shellWide, g.gathered, g.crammingSet, g.crowd = 0, 0, nil, false, nil
 }
 
-// file appends e to cell and returns its slot.
 func (g *pushGrid) file(cell pushCellKey, e pushEntry) int {
 	if i := g.denseIndex(cell); i >= 0 {
 		c := &g.dense[i]
@@ -1018,13 +849,11 @@ func (g *pushGrid) file(cell pushCellKey, e pushEntry) int {
 	return len(c)
 }
 
-// add buckets a snapshot mob with its index.
 func (g *pushGrid) add(m *Mob, idx int) {
 	m.pushCell = cellOf(m.X, m.Z)
 	g.addFiled(m, idx)
 }
 
-// addFiled buckets a snapshot mob whose pushCell is already set.
 func (g *pushGrid) addFiled(m *Mob, idx int) {
 	m.pushIdx = idx
 	m.pushSlot = g.file(m.pushCell, g.entryOf(m))
@@ -1033,8 +862,6 @@ func (g *pushGrid) addFiled(m *Mob, idx int) {
 	}
 }
 
-// lookupByID resolves an entity ID in the tick's snapshot, indexing byID once
-// on the first lookup of the tick. The first mob filed wins a shared ID.
 func (g *pushGrid) lookupByID(id int32) *Mob {
 	if !g.byIDReady {
 		if g.byID == nil {
@@ -1050,8 +877,6 @@ func (g *pushGrid) lookupByID(id int32) *Mob {
 	return g.byID[id]
 }
 
-// moved re-files a mob that crossed a cell boundary this tick (a knockback
-// may cross many) and refreshes its box.
 func (g *pushGrid) moved(m *Mob) {
 	cell := cellOf(m.X, m.Z)
 	if cell == m.pushCell {
@@ -1068,39 +893,27 @@ func (g *pushGrid) moved(m *Mob) {
 	m.pushSlot = g.file(cell, g.entryOf(m))
 }
 
-// refresh rewrites a mob's box copy; a mob not in the grid (added after the
-// snapshot) is ignored.
 func (g *pushGrid) refresh(m *Mob) {
 	if c := g.cell(m.pushCell); m.pushSlot < len(c) && c[m.pushSlot].m == m {
 		c[m.pushSlot] = g.entryOf(m)
 	}
 }
 
-// candidates is gather sorted into snapshot order so pushes land as the
-// whole-herd scan would. Positions do not change during a push step, so
-// pushStep's own overlap test passes exactly these; sorting after the cut
-// keeps the sort small. The result is scratch valid until the next query.
+// Keep snapshot order because sequential pushes can change later velocities.
 func (g *pushGrid) candidates(m *Mob, inflate float64) []*Mob {
 	g.gather(m, inflate)
 	sortSnapshot(g.near)
 	return g.near
 }
 
-// gather collects the mobs in the cells m's inflated box can reach that
-// overlap the box, in no set order (pushIdx is each one's snapshot order).
-// The result is scratch valid until the next query.
+// The returned slice is valid until the next grid query.
 func (g *pushGrid) gather(m *Mob, inflate float64) []*Mob {
 	hw := m.width() / 2
-	// The same sums boxesOverlap does, once for the query.
 	qw, qh := hw+inflate, m.height()+inflate
 	box := AABB{m.X - qw, m.Y - inflate, m.Z - qw, m.X + qw, m.Y + qh, m.Z + qw}
 	return g.gatherBox(box)
 }
 
-// collectInto appends to dst the mobs in cells x0..x1 by z0..z1 whose box
-// crosses box, visiting cells in cell order (in key order when the rectangle
-// is much larger than the occupied cells), and counts the entries it looked
-// at.
 func (g *pushGrid) collectInto(dst []*Mob, x0, x1, z0, z1 int, box AABB) []*Mob {
 	seen := 0
 	if g.rect.active() && len(g.cells) == 0 {
@@ -1112,8 +925,6 @@ func (g *pushGrid) collectInto(dst []*Mob, x0, x1, z0, z1 int, box AABB) []*Mob 
 			}
 		}
 	} else if w, h := x1-x0+1, z1-z0+1; w*h > len(g.cells)+len(g.dense) {
-		// A wide body makes the square far larger than the occupied cells:
-		// visit those in cell order instead.
 		g.keys = g.keys[:0]
 		for k := range g.cells {
 			if x, z := keyCoords(k); x >= x0 && x <= x1 && z >= z0 && z <= z1 {
@@ -1138,8 +949,7 @@ func (g *pushGrid) collectInto(dst []*Mob, x0, x1, z0, z1 int, box AABB) []*Mob 
 			dst = overlapping(dst, g.cell(k), box, &seen)
 		}
 	} else {
-		// Mixed dense and overflow cells still traverse in cell order before
-		// sorting, including ties from bodies outside the snapshot.
+		// Visit dense and overflow cells in one cell order to preserve ties.
 		for x := x0; x <= x1; x++ {
 			for z := z0; z <= z1; z++ {
 				dst = overlapping(dst, g.cell(cellKey(x, z)), box, &seen)
@@ -1152,8 +962,6 @@ func (g *pushGrid) collectInto(dst []*Mob, x0, x1, z0, z1 int, box AABB) []*Mob 
 	return dst
 }
 
-// overlapping appends to dst the mobs in c whose box crosses box and adds
-// len(c) to seen.
 func overlapping(dst []*Mob, c []pushEntry, box AABB, seen *int) []*Mob {
 	*seen += len(c)
 	for i := range c {
@@ -1171,8 +979,6 @@ func (o *pushEntry) crosses(box AABB) bool {
 		box.maxZ > o.minZ && box.minZ < o.maxZ
 }
 
-// anyInBox stops at the first matching overlap without collecting candidates.
-// The section bounds cap the cell walk even when a far mob has widened g.wide.
 func (g *pushGrid) anyInBox(box AABB, window SectionWindow, matches func(*Mob) bool) bool {
 	const cellsPerSection = 16 / int(pushCellSide)
 	x0, z0 := cellCoords(box.minX-g.wide, box.minZ-g.wide)
@@ -1193,29 +999,22 @@ func (g *pushGrid) anyInBox(box AABB, window SectionWindow, matches func(*Mob) b
 	return false
 }
 
-// gatherBox collects the mobs whose box crosses box, in no set order (sort by
-// pushIdx where the order is observable). The result is scratch valid until
-// the next query.
+// The returned slice is valid until the next grid query.
 func (g *pushGrid) gatherBox(box AABB) []*Mob {
 	g.near = g.gatherBoxInto(g.near[:0], box, g.wide)
 	return g.near
 }
 
-// gatherBoxInto appends to dst the mobs whose box crosses box, searching the
-// cells whose centres lie within reach of it: g.wide finds every kind,
-// g.shellWide only shulkers.
 func (g *pushGrid) gatherBoxInto(dst []*Mob, box AABB, reach float64) []*Mob {
 	x0, z0 := cellCoords(box.minX-reach, box.minZ-reach)
 	x1, z1 := cellCoords(box.maxX+reach, box.maxZ+reach)
 	return g.collectInto(dst, x0, x1, z0, z1, box)
 }
 
-// sortSnapshot orders mobs as the whole-herd scan visits them.
 func sortSnapshot(mobs []*Mob) {
 	slices.SortFunc(mobs, func(a, b *Mob) int { return cmp.Compare(a.pushIdx, b.pushIdx) })
 }
 
-// boxesOverlap is the AABB intersection the pushable list is gathered by.
 func boxesOverlap(ax, ay, az, aw, ah, bx, by, bz, bw, bh float64) bool {
 	hwA, hwB := aw/2, bw/2
 	return ax+hwA > bx-hwB && ax-hwA < bx+hwB &&
@@ -1242,14 +1041,11 @@ func (m *Mob) bankFall(w World, oldX, oldY, oldZ float64, inWater bool) {
 	}
 }
 
-// fallParams are the safe distance and damage multiplier, including modifiers.
-// vanilla: LivingEntity.calculateFallPower, calculateFallDamage
 func (m *Mob) fallParams() (safe, multiplier float64) {
 	if m.attrs != nil {
 		return m.attrOr(registry.AttributeSafeFallDistance, 3), m.attrOr(registry.AttributeFallDamageMultiplier, 1)
 	}
 	safe, multiplier = m.fallAttributeBases()
-	// Unedited mobs have no map; only their effects can change these bases.
 	return safe + rules.SafeFallDistance(m.effects.All()) - 3, multiplier
 }
 
@@ -1260,7 +1056,6 @@ func (m *Mob) fallBlow(landed float64, block rules.FallEffect) (damage float64, 
 	return m.fallHurt(landed, block)
 }
 
-// fallHurt applies a landing of the given distance under a block's effect.
 func (m *Mob) fallHurt(landed float64, block rules.FallEffect) (damage float64, hurt, soft bool) {
 	safe, multiplier := m.fallParams()
 	d := 0.0
@@ -1269,9 +1064,8 @@ func (m *Mob) fallHurt(landed float64, block rules.FallEffect) (damage float64, 
 	}
 	if m.Type == TypeFrog {
 		d -= 5
-	} // vanilla: Frog.calculateFallDamage
+	}
 	if m.Type == TypeGoat && d > 0 {
-		// vanilla: Goat.calculateFallDamage
 		d -= goatFallReduction
 	}
 	if d <= 0 {
@@ -1284,15 +1078,10 @@ func (m *Mob) fallHurt(landed float64, block rules.FallEffect) (damage float64, 
 	return d, result.BodyHurt, result.Softened
 }
 
-// LandOnCart hurts a mob riding a cart by the fall the cart landed, and
-// reports the damage, whether it was hurt and whether the hurt was softened.
-// vanilla: Entity.propagateFallToPassengers
 func (m *Mob) LandOnCart(landed float64, block rules.FallEffect) (damage float64, hurt, soft bool) {
 	return m.fallBlow(landed, block)
 }
 
-// CollisionRule is a team's collision rule, numbered as scoreboard.CollisionRule.
-// vanilla: Team.CollisionRule
 type CollisionRule int32
 
 const (
@@ -1302,9 +1091,6 @@ const (
 	PushOwnTeam
 )
 
-// PushableBy says whether a body on theirTeam is pushed by (and counted for the
-// cramming of) a body on ownTeam; "" is no team.
-// vanilla: EntitySelector.pushableBy
 func PushableBy(ownTeam string, ownRule CollisionRule, theirTeam string, theirRule CollisionRule) bool {
 	if ownRule == CollideNever || theirRule == CollideNever {
 		return false
@@ -1316,15 +1102,10 @@ func PushableBy(ownTeam string, ownRule CollisionRule, theirTeam string, theirRu
 	return (ownRule != PushOtherTeams && theirRule != PushOtherTeams) || sameTeam
 }
 
-// computeModifiedFriction scales a friction toward 1 by the attribute.
-// vanilla: LivingEntity.computeModifiedFriction
 func computeModifiedFriction(friction, modifier float32) float32 {
 	return max(0, min(1, 1-(1-friction)*modifier))
 }
 
-// airDrags are travelInAir's horizontal and vertical air drag; a filled
-// sulfur cube uses the horizontal drag on every axis.
-// vanilla: LivingEntity.getAirDrag, omnidirectionalAirMover
 func (m *Mob) airDrags() (horizontal, vertical float64) {
 	modifier := 1.0
 	if m.Type == TypeSulfurCube {
@@ -1338,8 +1119,6 @@ func (m *Mob) airDrags() (horizontal, vertical float64) {
 	return horizontal, float64(computeModifiedFriction(0.98, mod))
 }
 
-// bounciness is the body's collision restitution.
-// vanilla: LivingEntity.getEntityBounciness
 func (m *Mob) bounciness() float64 {
 	base := 0.0
 	if m.Type == TypeSulfurCube {
@@ -1348,9 +1127,6 @@ func (m *Mob) bounciness() float64 {
 	return m.attrOr(registry.AttributeBounciness, base)
 }
 
-// bounceOnLanding is the vertical velocity after landing: the larger of the
-// body's and the block's restitution unless the block suppresses bounces.
-// vanilla: Entity.restituteMovementAfterCollisions
 func (m *Mob) bounceOnLanding(w World, moved float64) float64 {
 	gravity := m.effectiveGravity()
 	if -m.VY <= gravity {
@@ -1365,8 +1141,6 @@ func (m *Mob) bounceOnLanding(w World, moved float64) float64 {
 	return rules.BouncedFall(m.VY, moved, gravity, drag, rest)
 }
 
-// bounceOffCeiling is the velocity after the head hits a block: only the
-// body's own bounciness gives anything back.
 func (m *Mob) bounceOffCeiling(moved float64) float64 {
 	rest := m.bounciness()
 	if rest <= 0 || m.VY == 0 {
@@ -1376,7 +1150,6 @@ func (m *Mob) bounceOffCeiling(moved float64) float64 {
 	return rules.RestitutedMovement(m.VY, moved, m.effectiveGravity(), drag, rest)
 }
 
-// bounceOffWall is the horizontal velocity after a collision on that axis.
 func (m *Mob) bounceOffWall(v float64) float64 {
 	return -v * m.bounciness()
 }

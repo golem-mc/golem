@@ -154,8 +154,6 @@ func (b pluginPistonBlockEntity) Data() plugin.Data {
 	return pluginData{read: b.entity.ReadPluginData, keys: b.entity.PluginDataKeys, write: b.entity.SetPluginData}
 }
 
-// treeFeatures are the configured features World.GenerateTree places.
-// vanilla: TreeGrower, TreeFeatures
 var treeFeatures = [...]string{
 	plugin.TreeOak: "oak", plugin.TreeFancyOak: "fancy_oak", plugin.TreeSpruce: "spruce", plugin.TreePine: "pine",
 	plugin.TreeMegaSpruce: "mega_spruce", plugin.TreeMegaPine: "mega_pine", plugin.TreeBirch: "birch",

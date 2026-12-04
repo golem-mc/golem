@@ -2,7 +2,6 @@ package entity
 
 import "testing"
 
-// BenchmarkArmadilloHerd ticks armadillos and spiders beside a stationary undead threat.
 func BenchmarkArmadilloHerd(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -32, -32, 32, 32, 63, defaultState(b, "minecraft:stone"))

@@ -59,13 +59,6 @@ func TestBoxFluidContactReadsDryBoxOnce(t *testing.T) {
 	}
 }
 
-// TestDeepWaterDriftFollowsVanillasFormulas steps an item and an orb in
-// still water deep enough that neither reaches the floor or the surface,
-// below y=0, and holds every tick to the formulas written out from the
-// vanilla sources with their float constants: ItemEntity.setFluidMovement
-// (sideways times 0.99f, up 5.0E-4f while under 0.06f) then the move and the
-// 0.98f air drag; ExperienceOrb.setUnderwaterMovement (sideways times 0.99f,
-// up 5.0E-4f capped at 0.06f) then the move and 0.98f on every axis.
 func TestDeepWaterDriftFollowsVanillasFormulas(t *testing.T) {
 	water := defaultState(t, "minecraft:water")
 	w := newTestWorld()

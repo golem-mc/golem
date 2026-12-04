@@ -8,23 +8,13 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Water-bound navigation: the path search through water and the node walk
-// fish steer by.
-// vanilla: WaterBoundPathNavigation, SwimNodeEvaluator, PathFinder
-
 const (
-	// swimHeuristicWeight is PathFinder.FUDGING, the weight on the remaining
-	// distance.
 	swimHeuristicWeight = 1.5
-	// swimVerticalReach is WaterBoundPathNavigation.getMaxVerticalDistanceToWaypoint.
-	swimVerticalReach = 0.5
-	// swimVisitedPerRange is the nodes opened per block of follow range.
+	swimVerticalReach   = 0.5
 	swimVisitedPerRange = 16
-	// swimDenseMaxRange matches pathScratch.prepare's 33^3 dense box cap.
-	swimDenseMaxRange = 16
+	swimDenseMaxRange   = 16
 )
 
-// swimNode is one cell of a search, PathFinder's Node.
 type swimNode struct {
 	cell     Waypoint
 	epoch    uint32
@@ -33,12 +23,10 @@ type swimNode struct {
 	from     *swimNode
 	inOpen   bool
 	closed   bool
-	accepted bool // the cell's water test has run
-	valid    bool // the footprint from the cell is all water
+	accepted bool
+	valid    bool
 }
 
-// swimEntry is a node queued at its score then; a requeue at a better score
-// leaves the old entry to be skipped. Equal scores pop in queue order.
 type swimEntry struct {
 	node  *swimNode
 	f     float64
@@ -89,9 +77,6 @@ func (h *swimOpen) pop() swimEntry {
 	return top
 }
 
-// swimScratch is the working memory of one water-bound search, reset between
-// searches. Searches within swimDenseMaxRange use an epoch-stamped dense grid;
-// larger ranges fall back to a map.
 type swimScratch struct {
 	cells  []swimNode
 	nodes  map[Waypoint]*swimNode
@@ -103,8 +88,6 @@ type swimScratch struct {
 
 var swimScratchPool = sync.Pool{New: func() any { return new(swimScratch) }}
 
-// prepare sizes the dense grid for a box of radius maxRange around start, or
-// leaves side 0 to fall back to the map when maxRange exceeds swimDenseMaxRange.
 func (s *swimScratch) prepare(start Waypoint, maxRange int32) {
 	s.side = 0
 	s.open = s.open[:0]
@@ -150,14 +133,12 @@ func (s *swimScratch) nodeAt(c Waypoint) *swimNode {
 	return n
 }
 
-// accepted is SwimNodeEvaluator.findAcceptedNode: a node only for water.
 func (s *swimScratch) accepted(w World, ew, eh int32, c Waypoint, breach bool) *swimNode {
 	n := s.nodeAt(c)
 	if !n.accepted {
 		n.accepted = true
 		n.valid = swimCellOpen(w, ew, eh, c.X, c.Y, c.Z)
 		if breach && rules.IsAir(w.BlockAt(c.X, c.Y, c.Z)) && waterPathfindable(w.BlockAt(c.X, c.Y-1, c.Z)) {
-			// vanilla: SwimNodeEvaluator.getPathTypeOfMob, BREACH
 			n.valid = true
 		}
 	}
@@ -205,20 +186,10 @@ func (p *MobPathScratch) findSwimPath(w World, ew, eh int32, start, target Waypo
 	return path
 }
 
-// swimHorizontal is Direction.Plane.HORIZONTAL as (x, z), each followed
-// clockwise by the next.
 var swimHorizontal = [4][2]int32{{0, -1}, {1, 0}, {0, 1}, {-1, 0}}
 
-// swimOrthogonal are the six axis steps in the order of Direction.values().
 var swimOrthogonal = [6][3]int32{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}
 
-// waterUnpathfindableBlocks marks the waterloggable blocks whose class
-// overrides isPathfindable to refuse WATER. A trapdoor, slab, shelf and
-// copper golem statue keep "fluid is water".
-// vanilla: StairBlock, FenceBlock, CrossCollisionBlock, WallBlock, ChestBlock,
-// EnderChestBlock, LanternBlock, ChainBlock, RodBlock, SeaPickleBlock,
-// ConduitBlock, DecoratedPotBlock, CampfireBlock, HeavyCoreBlock,
-// SpeleothemBlock, SculkSensorBlock, DriedGhastBlock, WallHangingSignBlock
 var waterUnpathfindableBlocks = registry.BlocksOf(func(b registry.Block) bool {
 	switch b {
 	case registry.BlockEnderChest, registry.BlockEndRod, registry.BlockSeaPickle,
@@ -235,8 +206,6 @@ var waterUnpathfindableBlocks = registry.BlocksOf(func(b registry.Block) bool {
 			registry.GroupChain|registry.GroupLightningRod)
 })
 
-// waterPathfindable is BlockBehaviour.isPathfindable(WATER): the block holds
-// water and its class does not refuse it.
 func waterPathfindable(state uint16) bool {
 	if !rules.IsWater(state) {
 		return false
@@ -244,9 +213,6 @@ func waterPathfindable(state uint16) bool {
 	return int(state) >= registry.StateCount || !waterUnpathfindableBlocks[registry.BlockOf(state)]
 }
 
-// swimCellOpen is SwimNodeEvaluator.getPathTypeOfMob: every footprint cell
-// from the corner is water, and the far corner's block is pathfindable
-// through water.
 func swimCellOpen(w World, ew, eh, x, y, z int32) bool {
 	for dx := range ew {
 		for dy := range eh {
@@ -257,16 +223,9 @@ func swimCellOpen(w World, ew, eh, x, y, z int32) bool {
 			}
 		}
 	}
-	// vanilla checks only the last cell of the loop
 	return waterPathfindable(w.BlockAt(x+ew-1, y+eh-1, z+ew-1))
 }
 
-// findSwimPath is PathFinder.findPath over SwimNodeEvaluator: A* through
-// water, six ways plus the four horizontal diagonals, ending at the node
-// nearest the target when none in reach is found. The start is the path's
-// first node. maxLength bounds both distance walked and reach from the
-// start; maxVisited bounds nodes opened.
-// vanilla: PathFinder.findPath
 func findSwimPath(w World, ew, eh int32, start, target Waypoint, reach int32, maxLength float64, maxVisited int) []Waypoint {
 	return (*MobPathScratch)(nil).findSwimPath(w, ew, eh, start, target, reach, maxLength, maxVisited, false)
 }
@@ -308,7 +267,6 @@ func findSwimPathBreaching(s *swimScratch, w World, ew, eh int32, start, target 
 				n++
 			}
 		}
-		// A diagonal needs both of the cells it cuts between to be water.
 		for i, d := range swimHorizontal {
 			e := swimHorizontal[(i+1)%4]
 			if !swimSideOpen(around, d) || !swimSideOpen(around, e) {
@@ -325,7 +283,7 @@ func findSwimPathBreaching(s *swimScratch, w World, ew, eh int32, start, target 
 			walked := cur.walked + step
 			g := cur.g + step
 			if breach && rules.IsAir(w.BlockAt(node.cell.X, node.cell.Y, node.cell.Z)) {
-				g += 4 + 8 // vanilla: PathType.BREACH + SwimNodeEvaluator.findAcceptedNode
+				g += 4 + 8
 			}
 			if walked >= maxLength || node.inOpen && !(g < node.g) {
 				continue
@@ -354,7 +312,6 @@ func findSwimPathBreaching(s *swimScratch, w World, ew, eh int32, start, target 
 	return path
 }
 
-// swimSideOpen reports whether the accepted node on a horizontal side exists.
 func swimSideOpen(around [6]*swimNode, d [2]int32) bool {
 	for i, o := range swimOrthogonal {
 		if o[0] == d[0] && o[2] == d[1] && o[1] == 0 {
@@ -364,14 +321,10 @@ func swimSideOpen(around [6]*swimNode, d [2]int32) bool {
 	return false
 }
 
-// footprintCells is NodeEvaluator.prepare's entityWidth and entityHeight in
-// whole cells.
 func (m *Mob) footprintCells() (ew, eh int32) {
 	return int32(math.Floor(m.width() + 1)), int32(math.Floor(m.height() + 1))
 }
 
-// swimStart is SwimNodeEvaluator.getStart: the box's low corner cell, half a
-// block above the feet.
 func (m *Mob) swimStart() Waypoint {
 	return Waypoint{
 		int32(math.Floor(m.X - m.width()/2)),
@@ -380,10 +333,6 @@ func (m *Mob) swimStart() Waypoint {
 	}
 }
 
-// createSwimPath is PathNavigation.createPath for a water-bound body: nil
-// out of liquid or below the world, else a path (possibly to the nearest
-// node only). end is the target block later asks are matched against.
-// vanilla: PathNavigation.createPath, WaterBoundPathNavigation.canUpdatePath
 func (m *Mob) createSwimPath(w World, x, y, z float64, reach int32) (path []Waypoint, end Waypoint, ok bool) {
 	o := m.navOf()
 	if o.Type != TypeDolphin && !o.InWater() && !o.InLava() || o.Y < float64(w.MinY()) {
@@ -417,13 +366,8 @@ func (m *Mob) swimTo(w World, x, y, z, speedFactor float64) bool {
 	return len(path) > 0
 }
 
-// swimNavTick is PathNavigation.tick for a water-bound body: pass the
-// reached node, run the stuck watch, and aim the move control at the next.
-// vanilla: PathNavigation.tick, PathNavigation.followThePath
 func (m *Mob) swimNavTick(w World) { m.swimNavTickAt(w, m.fish.speed) }
 
-// swimNavTickAt is swimNavTick with the speed the stuck watch measures
-// progress against.
 func (m *Mob) swimNavTickAt(w World, speed float64) {
 	n := &m.nav
 	n.navTick++
@@ -452,16 +396,10 @@ func (m *Mob) swimNavTickAt(w World, speed float64) {
 	n.flyY = float64(n.path[0].Y)
 }
 
-// swimMovesDirectly is canMoveDirectly of the water-bound and amphibious
-// navigations: a collider clip, fluids ignored, from the body to the current
-// node lifted by half its height.
-// vanilla: WaterBoundPathNavigation.canMoveDirectly, AmphibiousPathNavigation.canMoveDirectly, PathNavigation.isClearForMovementBetween
 func (m *Mob) swimMovesDirectly(w World, py float64) bool {
 	tx, tz := waypointPoint(m.nav.path[0], m.width())
 	ty := float64(m.nav.path[0].Y) + m.height()*0.5
-	// Deliberately stricter than vanilla's single ray: the rays of the body's
-	// two sides must be clear too, or the box wedges on a wall corner the
-	// centre line grazes.
+	// Unlike vanilla's center ray, both edge rays must be clear to avoid wedging.
 	dx, dz := tx-m.X, tz-m.Z
 	l := math.Hypot(dx, dz)
 	var sx, sz float64
@@ -476,7 +414,6 @@ func (m *Mob) swimMovesDirectly(w World, py float64) bool {
 	return true
 }
 
-// swimStrollGoal is RandomSwimmingGoal with the kind's interval and pace 1.
 type swimStrollGoal struct {
 	m        *Mob
 	interval int

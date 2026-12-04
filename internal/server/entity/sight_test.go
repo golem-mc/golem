@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: LivingEntity.hasLineOfSight, ClipContext.Block.COLLIDER
 func TestMobSightClipsPartialShapes(t *testing.T) {
 	ladder := registry.MustState("minecraft:ladder", map[string]string{"facing": "south", "waterlogged": "true"})
 	slab := registry.MustState("minecraft:stone_slab", map[string]string{"type": "bottom"})

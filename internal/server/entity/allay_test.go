@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// The allay accelerates by the control's current speed, not its base speed.
 func TestAllayFlyInputAcceleratesByTheControlSpeed(t *testing.T) {
 	speed := kinds[TypeAllay].speed
 	for _, factor := range []float64{1, 2.25} {

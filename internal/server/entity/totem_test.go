@@ -9,10 +9,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// TestATotemLeavesAMobAtOneHealthExceptAgainstTheVoid checks that a lethal
-// blow with a totem in either hand leaves the mob at health 1 with the totem
-// spent and the save waiting for the tick, and that damage bypassing
-// invulnerability (the void, /kill) still kills.
 func TestATotemLeavesAMobAtOneHealthExceptAgainstTheVoid(t *testing.T) {
 	t.Parallel()
 	id, ok := registry.ItemID("minecraft:totem_of_undying")

@@ -20,7 +20,6 @@ type (
 	}
 )
 
-// pluginVillagerOf wraps a villager or wandering trader, nil for any other.
 func pluginVillagerOf(base pluginEntity, t registry.EntityType) plugin.Entity {
 	if t != registry.EntityTypeVillager && t != registry.EntityTypeWanderingTrader {
 		return nil
@@ -28,9 +27,6 @@ func pluginVillagerOf(base pluginEntity, t registry.EntityType) plugin.Entity {
 	return pluginVillagerEntity{pluginEntity: base, livingOps: livingOps{base}, mobOps: mobOps{base}, ageOps: ageOps{base}, villagerOps: villagerOps{base}}
 }
 
-// villagerData is the saved VillagerData of a villager; a wandering trader
-// has none.
-// vanilla: Villager.addAdditionalSaveData
 func (o villagerOps) villagerData() nbt.Compound {
 	data, _ := nbt.Get[nbt.Compound](o.e.saved(), "VillagerData")
 	return data
@@ -58,8 +54,6 @@ func (o villagerOps) Level() int {
 	return int(n)
 }
 
-// SetLevel keeps the level in vanilla's 1 to 5.
-// vanilla: VillagerData.CODEC
 func (o villagerOps) SetLevel(n int) {
 	if o.e.Type() == registry.EntityTypeVillager {
 		o.e.mergeInto("VillagerData", "level", nbt.Int(int32(min(max(n, 1), 5))))
@@ -73,8 +67,6 @@ func (o villagerOps) SetExperience(n int) {
 	}
 }
 
-// Trades reads the offers as saved.
-// vanilla: MerchantOffer.CODEC
 func (o villagerOps) Trades() []plugin.Trade {
 	offers, _ := nbt.Get[nbt.Compound](o.e.saved(), "Offers")
 	recipes, _ := nbt.Get[nbt.List](offers, "Recipes")
@@ -89,7 +81,6 @@ func (o villagerOps) Trades() []plugin.Trade {
 	return out
 }
 
-// tradeOfRecipe reads one saved offer.
 func tradeOfRecipe(r nbt.Compound) plugin.Trade {
 	t := plugin.Trade{
 		Uses:              tradeInt(r, "uses", 0),
@@ -122,8 +113,6 @@ func tradeInt(r nbt.Compound, key string, def int) int {
 	return def
 }
 
-// tradeCost reads an ItemCost: an id and a count of 1 unless saved.
-// vanilla: ItemCost.CODEC
 func tradeCost(r nbt.Compound, key string) plugin.ItemStack {
 	c, ok := nbt.Get[nbt.Compound](r, key)
 	if !ok {
@@ -137,8 +126,6 @@ func tradeCost(r nbt.Compound, key string) plugin.ItemStack {
 	return pluginStack(protocol.ItemStack{ItemID: id, Count: int32(tradeInt(c, "count", 1))})
 }
 
-// SetTrades replaces the offers; a trade whose items the registry does not
-// know is left out.
 func (o villagerOps) SetTrades(trades []plugin.Trade) {
 	items := make([]nbt.Tag, 0, len(trades))
 	for _, t := range trades {
@@ -151,8 +138,6 @@ func (o villagerOps) SetTrades(trades []plugin.Trade) {
 	o.e.merge(nbt.Compound{"Offers": nbt.Compound{"Recipes": nbt.NewList(items)}})
 }
 
-// recipeOfTrade is tradeOfRecipe's inverse; a trade whose items the registry
-// does not know has none.
 func recipeOfTrade(t plugin.Trade) (nbt.Compound, bool) {
 	cost, ok := pluginProtocolStack(t.Cost)
 	result, ok2 := pluginProtocolStack(t.Result)
@@ -181,8 +166,6 @@ func costTag(s protocol.ItemStack) nbt.Compound {
 	return nbt.Compound{"id": nbt.String(name), "count": nbt.Int(s.Count)}
 }
 
-// Trader is the player whose merchant window is open.
-// vanilla: AbstractVillager.getTradingPlayer
 func (o villagerOps) Trader() (plugin.Player, bool) {
 	b, ok := o.e.live()
 	if !ok {

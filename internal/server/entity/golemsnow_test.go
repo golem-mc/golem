@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestASnowGolemKeepsItsPumpkinFlagThroughASave: Pumpkin is saved as the
-// inverse of Sheared, and a tag without it means the pumpkin is on.
-// vanilla: SnowGolem.addAdditionalSaveData
 func TestASnowGolemKeepsItsPumpkinFlagThroughASave(t *testing.T) {
 	m := NewMob(TypeSnowGolem, 1, 0, 64, 0, 1)
 	if !m.Shearable() {

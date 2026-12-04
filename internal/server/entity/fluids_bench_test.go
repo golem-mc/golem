@@ -45,8 +45,6 @@ func BenchmarkPlayerBoxFluidContact(b *testing.B) {
 	}
 }
 
-// BenchmarkFallingColumnFlow reads the current of a falling water column
-// walled on its east side, the path that tests the neighbours' faces.
 func BenchmarkFallingColumnFlow(b *testing.B) {
 	w, cell := fallingColumnFlowFixture(b)
 	var sink float64

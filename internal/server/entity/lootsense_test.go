@@ -16,10 +16,10 @@ func TestIndexedWantedItemsMatchDirectSensing(t *testing.T) {
 		gold := stackOf(t, "minecraft:gold_ingot")
 		items := make([]LootItem, 32)
 		copy(items, []LootItem{
-			{X: 36.5, Y: 64, Z: 0.5, Stack: gold}, // first of two equally distant items across a cell boundary
+			{X: 36.5, Y: 64, Z: 0.5, Stack: gold},
 			{X: -3.5, Y: 64, Z: 0.5, Stack: gold},
-			{X: 16.5, Y: 82.25, Z: 0.5, Stack: gold}, // closer, but too high
-			{X: 16.5, Y: 64, Z: 4.5, Stack: gold},    // closer, but behind a wall
+			{X: 16.5, Y: 82.25, Z: 0.5, Stack: gold},
+			{X: 16.5, Y: 64, Z: 4.5, Stack: gold},
 		})
 		mobs := make(Mobs, 8)
 		for i := range mobs {
@@ -56,7 +56,7 @@ func TestIndexedWantedItemsMatchDirectSensing(t *testing.T) {
 		copy(items, []LootItem{
 			{X: 23.5, Y: 64, Z: 4.5, Stack: stone},
 			{X: 8.5, Y: 64, Z: 4.5, Stack: stone},
-			{X: 16, Y: 55.75, Z: 0.5, Stack: stone}, // closer, but below the search box
+			{X: 16, Y: 55.75, Z: 0.5, Stack: stone},
 			{X: 16, Y: 64, Z: 1.5, Stack: stackOf(t, "minecraft:stick")},
 		})
 		mobs := make(Mobs, 8)

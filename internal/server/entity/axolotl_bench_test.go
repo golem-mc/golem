@@ -2,7 +2,6 @@ package entity
 
 import "testing"
 
-// BenchmarkAxolotlBrains steps sixteen axolotls in an enclosed water tank.
 func BenchmarkAxolotlBrains(b *testing.B) {
 	w := newTestWorld()
 	stone, water := defaultState(b, "minecraft:stone"), defaultState(b, "minecraft:water")

@@ -27,7 +27,6 @@ type mobCodec struct {
 	out  nbt.CompoundTag
 }
 
-// scalarFields declares each symmetric field once; stateful codecs keep their load order.
 func (m *Mob) scalarFields(tag nbt.Compound, load bool) {
 	c := mobCodec{tag: tag, load: load}
 	m.entityFields(c)
@@ -35,7 +34,6 @@ func (m *Mob) scalarFields(tag nbt.Compound, load bool) {
 	m.kindFields(c, nil)
 }
 
-// SaveEntityFields writes the body's Entity fields after its server-owned custom name.
 func (m *Mob) SaveEntityFields(tag nbt.CompoundTag) {
 	tag.Set("Air", nbt.Short(clampToShort(m.AirSupply)))
 	tag.Set("fall_distance", nbt.Double(m.FallDistance))
@@ -49,7 +47,6 @@ func (m *Mob) entityFields(c mobCodec) {
 	c.flag("Glowing", &m.Glowing, mobOmitZero)
 	mobInteger(&c, "TicksFrozen", &m.TicksFrozen, mobOmitNonPositive)
 	c.flag("HasVisualFire", &m.VisualFire, mobOmitZero)
-	// vanilla: Entity.load, saveWithoutId: "data" is written when not empty
 	if c.load {
 		m.CustomData = nil
 		if data, ok := nbt.Get[nbt.Compound](c.tag, "data"); ok && len(data) > 0 {
@@ -60,16 +57,13 @@ func (m *Mob) entityFields(c mobCodec) {
 	}
 }
 
-// vanilla: Mob.addAdditionalSaveData, readAdditionalSaveData
 func (m *Mob) mobFields(c mobCodec, leash func()) {
 	var pickupPolicy mobFieldPolicy
 	if m.isPiglin() {
-		// vanilla: AbstractPiglin.readAdditionalSaveData
 		pickupPolicy = mobDefaultTrue
 	}
 	pickup := &m.CanPickUpLoot
 	if !c.load {
-		// vanilla: Mob.addAdditionalSaveData calls canPickUpLoot, not the raw flag.
 		enabled := m.LootPickupEnabled()
 		pickup = &enabled
 	}
@@ -88,7 +82,6 @@ func (m *Mob) mobFields(c mobCodec, leash func()) {
 		}
 	}
 	if c.load && m.Type == TypePillager {
-		// vanilla: Pillager.readAdditionalSaveData
 		m.CanPickUpLoot = true
 	}
 	c.flag("LeftHanded", &m.LeftHanded, 0)
@@ -106,7 +99,6 @@ func (m *Mob) mobFields(c mobCodec, leash func()) {
 func (m *Mob) kindFields(c mobCodec, raider func()) {
 	load := c.load
 	if m.Type == TypeWolf || m.Type == TypeCat || IsNautilus(m.Type) || m.Type == TypeParrot {
-		// vanilla: TamableAnimal.addAdditionalSaveData, readAdditionalSaveData
 		if !load && m.Tamable.Owner != uuid.Nil {
 			c.set("Owner", nbt.UUIDToIntArray(m.Tamable.Owner))
 		}
@@ -136,7 +128,7 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 		mobInteger(&c, "fuse", &fuse, 0)
 		m.sulfur.primed, m.sulfur.fuse = fuse >= 0, max(fuse, 0)
 		if c.load && fuse >= 0 {
-			m.sulfur.maxFuse = fuse // vanilla: readAdditionalSaveData sets MAX_FUSE
+			m.sulfur.maxFuse = fuse
 		}
 	case TypeDolphin:
 		if load {
@@ -150,7 +142,6 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 		c.flag("EatingHaystack", &m.Horse.Eating, 0)
 		c.flag("Bred", &m.Horse.Bred, 0)
 		mobInteger(&c, "Temper", &m.Horse.Temper, mobTemper)
-		// vanilla: Camel.isTamed always returns true, even after loading Tame:0b.
 		tame := m.Horse.Tame || IsCamel(m.Type)
 		c.flag("Tame", &tame, 0)
 		if load {
@@ -169,18 +160,15 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 		case IsCamel(m.Type):
 			m.camelFields(&c)
 		case IsLlama(m.Type):
-			// vanilla: Llama.addAdditionalSaveData; LoadFrom clamps both
 			mobInteger(&c, "Variant", &m.Horse.Variant, 0)
 			mobInteger(&c, "Strength", &m.Horse.Strength, 0)
 		case m.Type == TypeHorse:
 			mobInteger(&c, "Variant", &m.Horse.Variant, 0)
 		case m.Type == TypeSkeletonHorse:
-			// vanilla: SkeletonHorse.addAdditionalSaveData
 			c.flag("SkeletonTrap", &m.Horse.Trap, 0)
 			mobInteger(&c, "SkeletonTrapTime", &m.Horse.TrapTime, 0)
 		}
 		if m.Type == TypeTraderLlama {
-			// vanilla: TraderLlama.addAdditionalSaveData
 			mobInteger(&c, "DespawnDelay", &m.DespawnDelay, 0)
 		}
 	case TypeWither:
@@ -225,7 +213,6 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 	case TypeAllay:
 		m.allayFields(&c)
 	case TypeHappyGhast:
-		// vanilla: HappyGhast.addAdditionalSaveData, readAdditionalSaveData
 		mobInteger(&c, "still_timeout", &m.stillTimeout, mobDefaultZero)
 	case TypeCopperGolem:
 		m.copperGolemFields(&c)
@@ -253,8 +240,6 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 		}
 		mobInteger(&c, "MoreCarrotTicks", &m.MoreCarrotTicks, 0)
 	case TypeBat:
-		// The whole DATA_ID_FLAGS byte, resting in bit 0x01; absent loads 0.
-		// vanilla: Bat.readAdditionalSaveData
 		if c.load {
 			n, _ := nbt.ByteValue(c.tag["BatFlags"])
 			m.Resting = n&1 != 0
@@ -268,7 +253,6 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 	case TypeVillager:
 		mobInteger(&c, "Xp", &m.VillagerXp, mobStrictInt)
 	case TypeWanderingTrader:
-		// vanilla: WanderingTrader.addAdditionalSaveData
 		mobInteger(&c, "DespawnDelay", &m.DespawnDelay, mobDefaultZero)
 		c.optionalPos("wander_target", &m.WanderTarget)
 	case TypeWarden:
@@ -278,8 +262,6 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 	}
 }
 
-// optionalPos is a nullable BlockPos.CODEC field, an int array of three,
-// absent for nil.
 func (c *mobCodec) optionalPos(key string, v **Waypoint) {
 	if !c.load {
 		if *v != nil {
@@ -334,7 +316,6 @@ func mobInteger[T ~int | ~int32](c *mobCodec, key string, v *T, policy mobFieldP
 	}
 }
 
-// set lets the shared scalar codecs write either compound representation.
 func (c *mobCodec) set(key string, tag nbt.Tag) {
 	if c.out != nil {
 		c.out.Set(key, tag)

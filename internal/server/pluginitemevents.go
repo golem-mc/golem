@@ -9,10 +9,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// itemAsks are the despawns and merges ItemDespawnEvent and ItemMergeEvent
-// listeners decide, collected under the items lock and put to them once it is
-// down: releasing it mid-tick would lose the items added meanwhile.
-// A nil *itemAsks, when nothing listens, asks nothing.
+// Keep the items lock until the step ends so interleaved item additions survive.
 type itemAsks struct {
 	despawns  []*itemEntity
 	merges    []itemMergeAsk
@@ -20,26 +17,22 @@ type itemAsks struct {
 	onDespawn bool
 	onMerge   bool
 	onHurt    bool
-	// hurts are the hurts the step let land tentatively, per item, for
-	// EntityDamageEvent; a lethal one keeps its item alive until resolved.
+	// An item with a tentative lethal hit stays live until the listener answers.
 	hurts map[*itemEntity][]itemHurtAsk
 }
 
 type itemHurtAsk struct {
 	damage float32
 	dt     registry.DamageType
-	// health is the item's health before this hurt.
 	health int
 }
 
 type itemMergeAsk struct {
 	survivor, victim *itemEntity
-	// counts are the stacks as the ask saw them; a merge applies only if they
-	// still stand.
+
 	survivorCount, victimCount int32
 }
 
-// newItemAsks is nil when no listener wants an item's despawn or merge.
 func (s *Server) newItemAsks() *itemAsks {
 	if s.plugins == nil {
 		return nil
@@ -54,10 +47,8 @@ func (s *Server) newItemAsks() *itemAsks {
 	return a
 }
 
-// hasHurts reports whether the step's hurts of it await their event.
 func (a *itemAsks) hasHurts(it *itemEntity) bool { return a != nil && len(a.hurts[it]) > 0 }
 
-// hearHurts has the step report it's hurts; clear drops the hook again.
 func (a *itemAsks) hearHurts(it *itemEntity) {
 	if a == nil || !a.onHurt {
 		return
@@ -67,7 +58,6 @@ func (a *itemAsks) hearHurts(it *itemEntity) {
 	}
 }
 
-// watch hooks one live item's merges, or unhooks them.
 func (a *itemAsks) watch(it *itemEntity) {
 	if a == nil || !a.onMerge {
 		if it.item.MergeAsk != nil {
@@ -93,7 +83,6 @@ func (a *itemAsks) askMerge(survivor, victim *entity.Item) bool {
 	return true
 }
 
-// despawn records an expiring item to ask about and reports whether it did.
 func (a *itemAsks) despawn(it *itemEntity) bool {
 	if a == nil || !a.onDespawn {
 		return false
@@ -102,11 +91,7 @@ func (a *itemAsks) despawn(it *itemEntity) bool {
 	return true
 }
 
-// askItemHurts puts each tentative hurt of the step to EntityDamageEvent
-// listeners, with no lock held, and answers each hurt item's health as the
-// listeners leave it: a cancelled hurt spends nothing, an edited amount
-// spends that.
-// vanilla: ItemEntity.hurtServer
+// Call with the items lock released.
 func (s *Server) askItemHurts(a *itemAsks) map[*itemEntity]int {
 	if len(a.hurts) == 0 {
 		return nil
@@ -126,10 +111,7 @@ func (s *Server) askItemHurts(a *itemAsks) map[*itemEntity]int {
 	return out
 }
 
-// resolveItemAsks fires the collected events with no lock held and applies
-// the outcome: a cancelled despawn restarts the item's age, a refused or
-// stale merge is dropped.
-// vanilla: ItemEntity.tick, ItemEntity.tryToMerge
+// Call with the items lock released.
 func (s *Server) resolveItemAsks(a *itemAsks, despawns map[*world.World][]int32, merges *[]itemMetadataUpdate, spills *[]itemSpill) {
 	if a == nil {
 		return
@@ -196,10 +178,6 @@ func (s *Server) resolveItemAsks(a *itemAsks, despawns map[*world.World][]int32,
 	}
 }
 
-// askMobDrop fires EntityDropItemEvent for an item a living mob just dropped
-// by itself and removes the item when a listener cancels. A zero mob (a
-// death's drop) asks nothing. Runs with no lock held.
-// vanilla: Entity.spawnAtLocation
 func (s *Server) askMobDrop(mob uuid.UUID, it *itemEntity) {
 	r := s.plugins
 	if r == nil || mob == (uuid.UUID{}) || !r.Has(pluginruntime.EntityDropItem) {

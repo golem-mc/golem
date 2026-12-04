@@ -6,24 +6,19 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// villagerRaid holds unsaved bell and hiding memories. The raid itself is
-// snapshotted in raidWalk.view; no raid lock is taken during a mob step.
+// Read the raid snapshot here to keep the raid lock out of the mob step.
 type villagerRaid struct {
 	heardBell *int64
 	hiding    *Waypoint
 	hidden    int
 }
 
-// HearBell remembers a bell within hearing distance, including for NoAI mobs.
-// vanilla: BellBlockEntity.updateEntities
 func (m *Mob) HearBell(x, y, z int32, gameTime int64) {
 	if m.Type == TypeVillager && m.Alive() && !m.gone && m.nearCenter(Waypoint{x, y, z}, 32) {
 		m.vb.raid.heardBell = &gameTime
 	}
 }
 
-// setVillagerActivity drops the old activity's walk and interactions immediately,
-// including on ticks between goal selections.
 func (m *Mob) setVillagerActivity(t *tickView, act villagerActivity) {
 	if m.vb.activity == act {
 		return
@@ -42,8 +37,6 @@ func (m *Mob) setVillagerActivity(t *tickView, act villagerActivity) {
 	}
 }
 
-// villagerRaidStep overrides the schedule on bells and periodically on raids.
-// vanilla: ReactToBell, SetRaidStatus, ResetRaidStatus, SetHiddenState
 func (m *Mob) villagerRaidStep(t *tickView) {
 	r, v := &m.vb.raid, m.raidWalk.view
 	if r.heardBell != nil && !v.Has {
@@ -77,8 +70,6 @@ func (m *Mob) resumeVillagerSchedule(t *tickView) {
 	m.updateActivity()
 }
 
-// villagerRaidGoal holds the legs while gathering, hiding or celebrating.
-// vanilla: VillagerGoalPackages.getPreRaidPackage/getRaidPackage/getHidePackage
 type villagerRaidGoal struct {
 	m              *Mob
 	walk           poiWalkGoal
@@ -98,7 +89,6 @@ func (g *villagerRaidGoal) Tick(t *tickView) {
 	m, v := g.m, g.m.raidWalk.view
 	switch m.vb.activity {
 	case actPreRaid:
-		// vanilla: RingBell.BELL_RING_CHANCE
 		if m.Rand.Float32() > 0.95 && m.memHere(m.vb.meetingPoint) {
 			p := m.vb.meetingPoint.at()
 			if Dist2(float64(p.X), float64(p.Y), float64(p.Z), float64(m.cell().X), float64(m.cell().Y), float64(m.cell().Z)) < 9 &&
@@ -133,8 +123,6 @@ func (g *villagerRaidGoal) Tick(t *tickView) {
 	}
 }
 
-// hide uses any bed POI, regardless of its owner or occupancy; it does not
-// reserve a home or sleep in it. vanilla: LocateHidingPlace
 func (g *villagerRaidGoal) hide(t *tickView, radius int, pace, close float64) {
 	m := g.m
 	if m.Village == nil || len(m.navOf().nav.path) != 0 {
@@ -157,21 +145,15 @@ func (g *villagerRaidGoal) hide(t *tickView, radius int, pace, close float64) {
 	}
 	m.vb.raid.hiding = &p
 	m.vb.look = villagerLookTarget{}
-	// vanilla: MoveToTargetSink.reachedTarget checks the block Manhattan distance
-	// before planning; adjacent hiders must not rebuild an empty path each tick.
 	if !m.nearCenter(p, close) && manhattan3(p, c) > int32(close) {
 		m.seekTo(t.w, float64(p.X)+0.5, float64(p.Y), float64(p.Z)+0.5, pace, int32(close))
 	}
 }
 
-// raidSkySpot also requires the column's motion-blocking surface below the
-// villager's feet. vanilla: MoveToSkySeeingSpot.hasNoBlocksAbove
 func (m *Mob) raidSkySpot(w World, p Waypoint) bool {
 	return canSeeSkyAt(w, p.X, p.Y, p.Z) && float64(w.MotionBlockingHeight(p.X, p.Z)+1) <= m.Y
 }
 
-// celebrate runs for 600 ticks and launches a single-colour burst rocket.
-// vanilla: CelebrateVillagersSurvivedRaid, MoveToSkySeeingSpot
 func (g *villagerRaidGoal) celebrate(t *tickView) {
 	m := g.m
 	if g.celebrateUntil == 0 && m.raidSkySpot(t.w, m.cell()) {
@@ -215,7 +197,6 @@ func (g *villagerRaidGoal) celebrate(t *tickView) {
 	}
 }
 
-// VillagerActivity is the villager's current schedule or emergency activity.
 func (m *Mob) VillagerActivity() string {
 	return [...]string{"idle", "work", "meet", "rest", "panic", "play", "pre_raid", "raid", "hide"}[m.vb.activity]
 }

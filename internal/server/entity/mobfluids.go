@@ -8,12 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The mob's fluid machinery from Entity, Mob and LivingEntity: the base
-// tick's fluid interaction, the jump threshold, the liquid jump, and the
-// water and lava travel branches.
-
-// mobBox is getBoundingBox: width about the centre, height up from the
-// feet.
 func (m *Mob) mobBox() AABB {
 	if m.Type == TypeShulker {
 		return m.shulkerBox()
@@ -25,14 +19,10 @@ func (m *Mob) mobBox() AABB {
 	}
 }
 
-// InWater is Entity.isInWater (wasTouchingWater from the tick's start): any
-// water anywhere in the box, however shallow.
 func (m *Mob) InWater() bool { return m.waterFluid.height > 0 }
 
-// EyeInWater is Entity.isEyeInFluid(WATER) from the tick's start.
 func (m *Mob) EyeInWater() bool { return m.waterFluid.eyesIn }
 
-// InLava is Entity.isInLava, the same read for the lava.
 func (m *Mob) InLava() bool { return m.lavaFluid.height > 0 }
 
 func (m *Mob) updateMobFluids(w World) {
@@ -61,11 +51,9 @@ func (m *Mob) updateMobFluids(w World) {
 	}
 }
 
-// fluidJumpThreshold is LivingEntity.getFluidJumpThreshold: 0.4 when the
-// eyes are that high, else 0 (a chick finds any water deep).
 func (m *Mob) fluidJumpThreshold() float64 {
 	if m.Type == TypeSulfurCube {
-		return m.height() * 0.2 // vanilla: SulfurCube.getFluidJumpThreshold
+		return m.height() * 0.2
 	}
 	if m.eyeHeight() < 0.4 {
 		return 0
@@ -73,13 +61,8 @@ func (m *Mob) fluidJumpThreshold() float64 {
 	return 0.4
 }
 
-// jumpInLiquid is Mob.jumpInLiquid: a body that can float (the float goal
-// set it) gets LivingEntity.jumpInLiquid's 0.04 kick; one that cannot gets
-// three tenths of a full leap, which lifts a drowning zombie off a pond's
-// bottom. Vanilla reads only the navigation flag, not the fluid.
 func (m *Mob) jumpInLiquid(fluid fluidKind) {
 	if m.Type == TypeMagmaCube && fluid == fluidLava {
-		// vanilla: MagmaCube.jumpInLiquid
 		m.VY = float64(0.22 + float32(m.Size)*0.05)
 		m.Impulse = true
 		return
@@ -91,10 +74,6 @@ func (m *Mob) jumpInLiquid(fluid fluidKind) {
 	}
 }
 
-// jumpFromGround is LivingEntity.jumpFromGround: the JUMP_STRENGTH hop
-// (0.42), never less than the current rise. factor is the block's jump
-// factor, scaling the strength but not the Jump Boost added after.
-// vanilla: LivingEntity.getJumpPower
 func (m *Mob) jumpFromGround(factor float64) {
 	if m.Type == TypeRabbit {
 		m.rabbitJump(factor)
@@ -102,7 +81,6 @@ func (m *Mob) jumpFromGround(factor float64) {
 	}
 	jumpPower := float64(float32(m.attrOr(registry.AttributeJumpStrength, 0.42))*float32(factor) + float32(rules.JumpBoostPower(m.effects.All())))
 	if m.isCube() {
-		// vanilla: AbstractCubeMob.jumpFromGround, MagmaCube.jumpFromGround
 		m.VY = jumpPower + m.cubeJumpBonus()
 		m.Impulse = true
 		return
@@ -115,9 +93,6 @@ func (m *Mob) jumpFromGround(factor float64) {
 	}
 }
 
-// travelInFluid is LivingEntity.travelInFluid's dispatch: water branch or
-// lava branch by the trackers. canStandOnFluid is false for every kind
-// here, so the trackers alone decide.
 func (m *Mob) travelInFluid(w World, scan *contactScan) {
 	isFalling := m.VY <= 0
 	oldY := m.Y
@@ -133,30 +108,22 @@ func (m *Mob) travelInFluid(w World, scan *contactScan) {
 	}
 }
 
-// waterSlowDown is the kind's horizontal water drag.
 func (m *Mob) waterSlowDown() float64 {
 	switch m.Type {
 	case TypePolarBear:
-		return 0.98 // vanilla: PolarBear.getWaterSlowDown
+		return 0.98
 	case TypeSkeletonHorse:
-		return 0.96 // vanilla: SkeletonHorse.getWaterSlowDown
+		return 0.96
 	default:
 		return defaultWaterSlowDown
 	}
 }
 
-// travelInWater is LivingEntity.travelInWater without sprinting: kind-specific
-// drag and acceleration 0.02, both pulled toward land travel by
-// water_movement_efficiency (halved off the ground), and Dolphin's Grace's
-// 0.96 drag, in float32 arithmetic to match vanilla's rounding.
-// The wanted direction applies before the move (the pace times 0.8 of 98,
-// capped at 1); a body climbing against a wall gets the climb before the
-// drag.
 func (m *Mob) travelInWater(w World, scan *contactScan, gravity float64, isFalling bool, oldY float64) {
 	if m.Type == TypeDolphin {
 		m.smoothSwimTravel(w, scan, m.dolphin.speed, m.dolphin.up)
 		if m.TargetID == 0 {
-			m.VY -= 0.005 // vanilla: Dolphin.travelInWater
+			m.VY -= 0.005
 		}
 		return
 	}
@@ -165,7 +132,6 @@ func (m *Mob) travelInWater(w World, scan *contactScan, gravity float64, isFalli
 		return
 	}
 	if m.Type == TypeTadpole {
-		// vanilla: AbstractFish.travelInWater
 		m.smoothSwimTravel(w, scan, 0.01, m.tadpole.up)
 		m.VY -= 0.005
 		return
@@ -179,7 +145,6 @@ func (m *Mob) travelInWater(w World, scan *contactScan, gravity float64, isFalli
 		return
 	}
 	if m.Type == TypeFrog {
-		// vanilla: Frog.travelInWater, which has no gravity term
 		m.smoothSwimTravel(w, scan, m.frog.speed, m.frog.up)
 		return
 	}
@@ -214,7 +179,6 @@ func (m *Mob) travelInWater(w World, scan *contactScan, gravity float64, isFalli
 	m.jumpOutOfFluid(w, oldY)
 }
 
-// vanilla: LivingEntity.travelInLava
 func (m *Mob) travelInLava(w World, scan *contactScan, gravity float64, isFalling bool, oldY float64) {
 	if m.walk.speed > 0 {
 		input := math.Min(1, m.walk.speed*0.98)
@@ -237,10 +201,6 @@ func (m *Mob) travelInLava(w World, scan *contactScan, gravity float64, isFallin
 	m.jumpOutOfFluid(w, oldY)
 }
 
-// jumpOutOfFluid is LivingEntity.jumpOutOfFluid: against a wall with the
-// body's height free of blocks and fluid 0.6 above where the move began, the
-// velocity becomes a 0.3 rise, the hop out of a pool. Measuring from the
-// move's start is what lets the hop reach the ledge.
 func (m *Mob) jumpOutOfFluid(w World, oldY float64) {
 	if !m.horizontalCollision {
 		return
@@ -250,7 +210,6 @@ func (m *Mob) jumpOutOfFluid(w World, oldY float64) {
 	if !boxFits(w, m.collideCtx(), x, z, m.Y+rise, m.height(), hw) {
 		return
 	}
-	// vanilla: Entity.isFree, LevelReader.containsAnyLiquid
 	liquid := false
 	AABB{x - hw, m.Y + rise, z - hw, x + hw, m.Y + rise + m.height(), z + hw}.insideCells(func(cx, cy, cz int32) {
 		liquid = liquid || world.HoldsFluid(w.BlockAt(cx, cy, cz))

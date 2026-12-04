@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// GlobalPos is a block position in a dimension. vanilla: GlobalPos
 type GlobalPos struct {
 	Dim     string
 	X, Y, Z int32
@@ -19,29 +18,19 @@ type GlobalPos struct {
 
 func (g *GlobalPos) at() Waypoint { return Waypoint{g.X, g.Y, g.Z} }
 
-// VillageView is the village points of interest of the mob's dimension.
 type VillageView interface {
 	Dimension() string
-	// POIs lists village POIs of the kinds within radius blocks, closest first.
 	POIs(match func(rules.POIKind) bool, x, y, z int32, radius int) []Waypoint
-	// Claimed reports whether a villager holds the POI at the block.
 	Claimed(x, y, z int32) bool
-	// SectionsToVillage is the section distance to the nearest occupied village POI, or
-	// limit+1 when none is within limit sections.
 	SectionsToVillage(x, y, z int32, limit int) int
-	// IsBed reports whether the block is a bed half.
 	IsBed(x, y, z int32) bool
-	// BedStandUp is BedBlock.findStandUpPosition for a bed head.
 	BedStandUp(x, y, z int32, yaw float32) (sx, sy, sz float64)
 }
 
-// OfferUpdater copies saved recipes while updating their numeric state.
 type OfferUpdater interface {
 	UpdateOfferState(offers nbt.Compound, update func(uses, maxUses, demand int32) (int32, int32)) nbt.Compound
 }
 
-// villagerActivity is the schedule's activity or a danger override.
-// vanilla: Activity
 type villagerActivity uint8
 
 const (
@@ -56,87 +45,62 @@ const (
 	actHide
 )
 
-// BedOp is a bed's occupied property a villager changed, which the server
-// applies after the tick.
 type BedOp struct {
 	X, Y, Z  int32
 	Occupied bool
 }
 
-// villagerMemory is what a villager remembers: the Brain memories this code
-// models, the activity and the restock counters. A GlobalPos whose Dim is not
-// the view's dimension is kept and saved but never acted on or counted.
 type villagerMemory struct {
 	assignProfessionWhenSpawned                   bool
 	home, jobSite, potentialJobSite, meetingPoint *GlobalPos
-	lastSlept, lastWoken, lastWorkedAtPoi         int64 // 0 = absent
-	// golemUntil is the game time the golem-seen memory expires, 0 = absent;
-	// golemScan counts passes to the next sensor scan. Neither is saved.
-	golemUntil int64
-	golemScan  int
-	kids       villagerKids
-	look       villagerLookTarget
-	raid       villagerRaid
-	danger     villagerDanger
-	bedSensor  bedSearch
-	nearestBed *Waypoint
-	farmland   []Waypoint // SecondaryPoiSensor; unsaved, in the current dimension
-	farmScan   int
-	farmDim    string
-	// brainRest is the loaded Brain.memories this code does not model, written
-	// back as read.
-	brainRest *memoryMap
+	lastSlept, lastWoken, lastWorkedAtPoi         int64
+	golemUntil                                    int64
+	golemScan                                     int
+	kids                                          villagerKids
+	look                                          villagerLookTarget
+	raid                                          villagerRaid
+	danger                                        villagerDanger
+	bedSensor                                     bedSearch
+	nearestBed                                    *Waypoint
+	farmland                                      []Waypoint
+	farmScan                                      int
+	farmDim                                       string
+	brainRest                                     *memoryMap
 
 	activity     villagerActivity
 	lastSchedule int64
 
-	lastRestock   int64 // LastRestock
-	restocksToday int32 // RestocksToday
-	// offersChanged is set when a restock or demand catch-up rewrote the
-	// offers; unsaved.
-	offersChanged bool
-	// lastRestockCheckDay is not saved.
+	lastRestock         int64
+	restocksToday       int32
+	offersChanged       bool
 	lastRestockCheckDay int64
 
-	// sleepPos is the bed head the villager lies in while Sleeping.
-	sleepPos Waypoint
-	// restoredSleep marks a sleeper loaded from sleeping_pos until sleepInBedGoal adopts it.
+	sleepPos      Waypoint
 	restoredSleep bool
 	bedOps        []BedOp
-	// acquire is each AcquirePoi's state: potential job site, home, meeting point.
-	acquire [3]poiAcquire
-	// childHome is the bed giveBirth took for a child not yet spawned.
-	childHome *GlobalPos
-	// doors is the villager's InteractWithDoor goal, shared with sleepInBedGoal
-	// so lying down closes the doors it remembers; nil until the goals are wired.
-	doors *interactWithDoor
+	acquire       [3]poiAcquire
+	childHome     *GlobalPos
+	doors         *interactWithDoor
 }
 
-// SetJobSite sets the job site memory.
 func (m *Mob) SetJobSite(dim string, x, y, z int32) { m.vb.jobSite = &GlobalPos{dim, x, y, z} }
 
-// TakeBedOps returns and clears the bed changes the villager queued.
 func (m *Mob) TakeBedOps() []BedOp {
 	o := m.vb.bedOps
 	m.vb.bedOps = nil
 	return o
 }
 
-// SleepingPos is the bed head a sleeping villager lies in.
 func (m *Mob) SleepingPos() (x, y, z int32, ok bool) {
 	p := m.vb.sleepPos
 	return p.X, p.Y, p.Z, m.Sleeping && m.Type == TypeVillager
 }
 
-// BedHeadSleeper reports whether the villager lies in the bed head at x, y, z.
 func (m *Mob) BedHeadSleeper(x, y, z int32) bool {
 	sx, sy, sz, ok := m.SleepingPos()
 	return ok && sx == x && sy == y && sz == z
 }
 
-// The villager schedule: the activity from each time of day on.
-// vanilla: Timelines VILLAGER_SCHEDULE. It is not data-driven; a data pack's
-// timeline is not read.
 type scheduleKey struct {
 	at  int64
 	act villagerActivity
@@ -147,8 +111,6 @@ var (
 	babySchedule  = [...]scheduleKey{{10, actIdle}, {3000, actPlay}, {6000, actIdle}, {10000, actPlay}, {12000, actRest}}
 )
 
-// villagerSchedule is the activity the schedule gives at a time of day; the
-// last keyframe's value wraps around to before the first.
 func villagerSchedule(dayTime int64, baby bool) villagerActivity {
 	keys := adultSchedule[:]
 	if baby {
@@ -165,9 +127,6 @@ func villagerSchedule(dayTime int64, baby bool) villagerActivity {
 	return act
 }
 
-// updateActivity re-reads the schedule every 20 ticks; an activity whose
-// memory is missing is idling.
-// vanilla: Brain.updateActivityFromSchedule, Brain.setActiveActivityIfPossible
 func (m *Mob) updateActivity() {
 	vb := &m.vb
 	if vb.activity == actPanic || vb.activity >= actPreRaid || m.GameTime-vb.lastSchedule <= 20 {
@@ -181,12 +140,10 @@ func (m *Mob) updateActivity() {
 	vb.activity = act
 }
 
-// memHere reports whether the memory is a position in the mob's dimension.
 func (m *Mob) memHere(g *GlobalPos) bool {
 	return g != nil && m.Village != nil && g.Dim == m.Village.Dimension()
 }
 
-// nearCenter is BlockPos.closerToCenterThan on the mob's position.
 func (m *Mob) nearCenter(p Waypoint, dist float64) bool {
 	dx, dy, dz := float64(p.X)+0.5-m.X, float64(p.Y)+0.5-m.Y, float64(p.Z)+0.5-m.Z
 	return dx*dx+dy*dy+dz*dz < dist*dist
@@ -196,8 +153,6 @@ func manhattan3(a, b Waypoint) int32 {
 	return max(a.X-b.X, b.X-a.X) + max(a.Y-b.Y, b.Y-a.Y) + max(a.Z-b.Z, b.Z-a.Z)
 }
 
-// poiTickets is how many villagers a point of interest holds.
-// vanilla: PoiTypes.bootstrap
 func poiTickets(k rules.POIKind) int {
 	if k == rules.POIMeeting {
 		return 32
@@ -205,7 +160,6 @@ func poiTickets(k rules.POIKind) int {
 	return 1
 }
 
-// owns reports whether any of the villager's POI memories is at the position.
 func (v *villagerMemory) owns(dim string, p Waypoint) bool {
 	for owned := range v.claims(dim) {
 		if owned == p {
@@ -225,7 +179,6 @@ func (v *villagerMemory) claims(dim string) iter.Seq[Waypoint] {
 	}
 }
 
-// VillageClaims yields the live villager's POI ticket reservations in dim.
 func (m *Mob) VillageClaims(dim string) iter.Seq[Waypoint] {
 	return func(yield func(Waypoint) bool) {
 		if m.Type == TypeVillager && !m.Dead {
@@ -234,9 +187,6 @@ func (m *Mob) VillageClaims(dim string) iter.Seq[Waypoint] {
 	}
 }
 
-// poiTaken counts the villagers owning the position: the mob and the herd's.
-// A POI owned by a villager in an unloaded chunk counts as free;
-// competitorScan settles the clash when that villager loads again.
 func (m *Mob) poiTaken(t *tickView, p Waypoint) int {
 	dim := m.Village.Dimension()
 	n := 0
@@ -251,9 +201,6 @@ func (m *Mob) poiTaken(t *tickView, p Waypoint) int {
 	return n
 }
 
-// acquirableJobSite and heldJobSite are the job kinds a profession takes a
-// site of and keeps one of.
-// vanilla: VillagerProfession.acquirableJobSite, heldJobSite
 func acquirableJobSite(profession string, k rules.POIKind) bool {
 	switch profession {
 	case "minecraft:none":
@@ -275,8 +222,6 @@ func heldJobSite(profession string, k rules.POIKind) bool {
 func isHome(k rules.POIKind) bool    { return k == rules.POIHome }
 func isMeeting(k rules.POIKind) bool { return k == rules.POIMeeting }
 
-// poiRetry is AcquirePoi.JitteredLinearRetry: a candidate that had no path
-// is tried again after a delay growing by 40-80 ticks, up to 400.
 type poiRetry struct{ prev, next, delay int64 }
 
 func (r *poiRetry) mark(m *Mob, now int64) {
@@ -285,14 +230,11 @@ func (r *poiRetry) mark(m *Mob, now int64) {
 	r.next = now + r.delay
 }
 
-// poiAcquire is one AcquirePoi's schedule and retry markers.
 type poiAcquire struct {
 	next  int64
 	retry map[Waypoint]*poiRetry
 }
 
-// AcquirePoi's scan radius, candidates tried, base rate and the path reach
-// of a bell. vanilla: AcquirePoi, PoiTypes.bootstrap validRange
 const (
 	acquireScan  = 48
 	acquireBatch = 5
@@ -300,8 +242,6 @@ const (
 	bellReach    = 6
 )
 
-// acquirePoi stores the closest reachable POI of the kind in dst.
-// vanilla: AcquirePoi.create
 func (m *Mob) acquirePoi(t *tickView, a *poiAcquire, match func(rules.POIKind) bool, dst **GlobalPos,
 	adultOnly bool, valid func(Waypoint) bool, reach int32, happy bool) {
 	now := m.GameTime
@@ -365,36 +305,25 @@ func (m *Mob) acquirePoi(t *tickView, a *poiAcquire, match func(rules.POIKind) b
 	}
 }
 
-// pathReaches reports whether a path from the mob gets within reach of the
-// block.
 func (m *Mob) pathReaches(w World, p Waypoint, reach int32) bool {
 	foot := m.pathFootprint(w)
 	_, reached := m.tickPaths.findPath(w, foot, m.cell(), p, int32(m.maxPathLength()), reach)
 	return reached
 }
 
-// villagerBeds is the tag of beds a villager sleeps on.
 var villagerBeds = registry.BlockTagOf("minecraft:villagers_can_sleep_on_bed")
 
-// validBed is the home's AcquirePoi test: a bed nobody lies in.
-// vanilla: VillagerGoalPackages.validateBedPoi
 func validBed(w World, p Waypoint) bool {
 	s := w.BlockAt(p.X, p.Y, p.Z)
 	return registry.BlockOf(s).InTag(villagerBeds) && !registry.StateBool(s, registry.PropOccupied)
 }
 
-// villagerBrainStep is the core package of the villager's brain, which runs
-// in every activity: the schedule, waking, the validation and acquisition of
-// POIs, the competitor scan, and gaining and losing a profession.
-// vanilla: VillagerGoalPackages.getCorePackage
 func (m *Mob) villagerBrainStep(t *tickView) {
-	// vanilla: Villager.customServerAiStep clears this after the first brain tick.
 	defer func() { m.vb.assignProfessionWhenSpawned = false }()
 	m.villagerDangerStep(t)
 	m.villagerRaidStep(t)
 	m.villagerKidsStep(t)
 	m.farmlandStep(t)
-	// vanilla: Villager.customServerAiStep rolls before looking up the raid.
 	if m.Rand.Intn(100) == 0 && m.raidWalk.view.Has && m.raidWalk.view.Active && !m.raidWalk.view.Over {
 		t.events = append(t.events, MobEvent{Mob: m, Kind: MobStatus, Status: protocol.EntityStatusVillagerSplash})
 	}
@@ -435,9 +364,6 @@ func (m *Mob) villagerBrainStep(t *tickView) {
 	m.resetProfession()
 }
 
-// validatePoi erases a memory within 16 blocks whose block is no longer a POI
-// of a fitting kind, or a bed someone else lies in, judged on the live block.
-// vanilla: ValidateNearbyPoi
 func (m *Mob) validatePoi(t *tickView, slot **GlobalPos, fits func(rules.POIKind) bool) {
 	g := *slot
 	if !m.memHere(g) || !m.nearCenter(g.at(), 16) {
@@ -448,15 +374,11 @@ func (m *Mob) validatePoi(t *tickView, slot **GlobalPos, fits func(rules.POIKind
 		*slot = nil
 		return
 	}
-	// vanilla: ValidateNearbyPoi.bedIsOccupied
 	if registry.BlockOf(s).InTag(villagerBeds) && registry.StateBool(s, registry.PropOccupied) && !m.Sleeping {
 		*slot = nil
 	}
 }
 
-// competitorScan makes the villager with less experience among those holding
-// one job site let it go.
-// vanilla: PoiCompetitorScan
 func (m *Mob) competitorScan(t *tickView) {
 	g := m.vb.jobSite
 	if !m.memHere(g) {
@@ -485,9 +407,6 @@ func nearBox(a, b *Mob, r float64) bool {
 	return math.Abs(a.X-b.X) <= r && math.Abs(a.Y-b.Y) <= r && math.Abs(a.Z-b.Z) <= r
 }
 
-// assignProfession turns the potential job site into the job site once the
-// villager stands by it, and a jobless villager into the site's profession.
-// vanilla: AssignProfessionFromJobSite
 func (m *Mob) assignProfession(t *tickView) {
 	vb := &m.vb
 	g := vb.potentialJobSite
@@ -505,9 +424,6 @@ func (m *Mob) assignProfession(t *tickView) {
 	}
 }
 
-// resetProfession takes the profession from a villager with no job site that
-// never traded.
-// vanilla: ResetProfession
 func (m *Mob) resetProfession() {
 	p := m.Villager.Profession
 	if m.vb.jobSite == nil && p != "minecraft:none" && p != "minecraft:nitwit" && m.VillagerXp == 0 && m.Villager.Level <= 1 {
@@ -515,8 +431,6 @@ func (m *Mob) resetProfession() {
 	}
 }
 
-// setProfession changes the profession; the offers went with the old one.
-// vanilla: Villager.setVillagerData
 func (m *Mob) setProfession(p string) {
 	if m.Villager.Profession != p {
 		if m.Career != nil && !m.Career(m, p) {
@@ -527,9 +441,6 @@ func (m *Mob) setProfession(p string) {
 	m.SetMetadataVillagerProfession(p)
 }
 
-// startSleeping lies the villager in the bed head and queues the bed's
-// occupancy.
-// vanilla: LivingEntity.startSleeping
 func (m *Mob) startSleeping(bed Waypoint) {
 	m.SetMetadataSleeping(true)
 	m.vb.sleepPos = bed
@@ -541,9 +452,6 @@ func (m *Mob) startSleeping(bed Waypoint) {
 	m.vb.bedOps = append(m.vb.bedOps, BedOp{X: bed.X, Y: bed.Y, Z: bed.Z, Occupied: true})
 }
 
-// WakeSleeper gets the villager out of its bed: it frees the bed and, if the
-// bed still stands, steps to the side of it.
-// vanilla: LivingEntity.stopSleeping
 func (m *Mob) WakeSleeper() {
 	if !m.Sleeping || m.Type != TypeVillager {
 		return
@@ -560,8 +468,6 @@ func (m *Mob) WakeSleeper() {
 	m.Pitch = 0
 }
 
-// wakeStep wakes a villager out of REST or out of a bed that is gone.
-// vanilla: WakeUp, LivingEntity.tick
 func (m *Mob) wakeStep(w World) {
 	if !m.Sleeping {
 		return
@@ -572,7 +478,6 @@ func (m *Mob) wakeStep(w World) {
 	}
 }
 
-// memSlot picks one of the villager's position memories.
 type memSlot uint8
 
 const (
@@ -594,11 +499,8 @@ func (v *villagerMemory) slot(s memSlot) **GlobalPos {
 	return &v.meetingPoint
 }
 
-// sleepingBox is the width and height of a sleeping body's box.
-// vanilla: LivingEntity.SLEEPING_DIMENSIONS
 const sleepingBox = 0.2
 
-// The activity-gated goals' priorities, between the panic and the stroll.
 const (
 	priorityPoiWalk  = 2
 	prioritySleep    = 3
@@ -606,10 +508,6 @@ const (
 	priorityPoiStrol = 5
 )
 
-// poiWalkGoal walks to a position memory until within closeEnough blocks, in
-// legs when it is farther than far; a target unreachable for too long is
-// forgotten.
-// vanilla: SetWalkTargetFromBlockMemory
 type poiWalkGoal struct {
 	m          *Mob
 	slot       memSlot
@@ -617,12 +515,10 @@ type poiWalkGoal struct {
 	pace       float64
 	close, far int32
 	giveUp     int64
-	// cantReach is the game tick the walk stopped short of progress, 0 for none.
-	cantReach int64
-	// retryAt is the game tick a walk with no path may be tried again.
-	retryAt   int64
-	target    Waypoint
-	startDist int32
+	cantReach  int64
+	retryAt    int64
+	target     Waypoint
+	startDist  int32
 }
 
 func (g *poiWalkGoal) Priority() int           { return priorityPoiWalk }
@@ -647,7 +543,7 @@ func (g *poiWalkGoal) CanStart(t *tickView) bool {
 	}
 	switch {
 	case d > g.far:
-		for range 1000 { // vanilla: SetWalkTargetFromBlockMemory.MAX_TRIES
+		for range 1000 {
 			spot, ok := posTowardsWalkable(t.w, m, 15, 7, [2]float64{float64(p.X) + 0.5, float64(p.Z) + 0.5}, math.Pi/2)
 			if ok && manhattan3(spot, m.cell()) <= g.far {
 				g.target = spot
@@ -693,9 +589,6 @@ func (g *poiWalkGoal) Stop(*tickView) {
 	}
 }
 
-// potentialJobGoal walks to the potential job site for up to 1200 ticks and
-// forgets it after.
-// vanilla: GoToPotentialJobSite
 type potentialJobGoal struct {
 	m       *Mob
 	started int64
@@ -728,10 +621,6 @@ func (g *potentialJobGoal) Stop(*tickView) {
 	g.m.stopSeeking()
 }
 
-// workAtPoiGoal stands at the job site for 60 ticks, restocking at its start.
-// The restock waits while a window is open, since closing it would write its
-// offers back over the new ones.
-// vanilla: WorkAtPoi
 type workAtPoiGoal struct {
 	m         *Mob
 	lastCheck int64
@@ -764,8 +653,6 @@ func (g *workAtPoiGoal) Start(t *tickView) {
 	if m.Villager.Profession == "minecraft:farmer" {
 		m.farmEvent(t, FarmCompost, m.vb.jobSite.at())
 	}
-	// Restocks even with a window open, which is then sent the new offers.
-	// vanilla: WorkAtPoi.start
 	if m.shouldRestock() {
 		m.restock()
 	}
@@ -793,10 +680,6 @@ func cutPrefix(id string) (string, bool) {
 	return id, false
 }
 
-// poiStrollGoal is StrollAroundPoi (a land position near the mob, while
-// within maxDist of the POI) or, with toPoi, StrollToPoi (the POI itself).
-// reach is the walk target's close-enough distance in blocks.
-// vanilla: StrollAroundPoi, StrollToPoi
 type poiStrollGoal struct {
 	m        *Mob
 	poi      func(t *tickView) (Waypoint, bool)
@@ -809,7 +692,6 @@ type poiStrollGoal struct {
 	target   Waypoint
 }
 
-// villagerPoi is the villager's POI in slot while its activity is act.
 func villagerPoi(m *Mob, slot memSlot, act villagerActivity) func(*tickView) (Waypoint, bool) {
 	return func(*tickView) (Waypoint, bool) {
 		p := *m.vb.slot(slot)
@@ -847,8 +729,6 @@ func (g *poiStrollGoal) ShouldContinue(*tickView) bool { return len(g.m.navOf().
 func (g *poiStrollGoal) Tick(*tickView)                {}
 func (g *poiStrollGoal) Stop(*tickView)                { g.m.stopSeeking() }
 
-// sleepInBedGoal lies the villager in its home bed once it stands by it.
-// vanilla: SleepInBed
 type sleepInBedGoal struct {
 	m      *Mob
 	nextOk int64
@@ -878,7 +758,6 @@ func (g *sleepInBedGoal) Start(t *tickView) {
 		g.m.vb.restoredSleep = false
 		return
 	}
-	// vanilla: SleepInBed.start (InteractWithDoor.closeDoorsThatIHaveOpenedOrPassedThrough)
 	if d := g.m.vb.doors; d != nil {
 		d.closeBehind(t, nil, nil)
 	}
@@ -900,7 +779,6 @@ func (g *sleepInBedGoal) Stop(*tickView) {
 	}
 }
 
-// The restock timings. vanilla: Villager.shouldRestock, allowedToRestock
 const (
 	restockHalfDay   = 12000
 	restockGap       = 2400
@@ -909,8 +787,6 @@ const (
 	defaultOfferUses = 4
 )
 
-// needsRestock reports whether any recipe was used.
-// vanilla: MerchantOffer.needsRestock
 func (m *Mob) needsRestock() bool {
 	recipes, _ := nbt.Get[nbt.List](m.Offers, "Recipes")
 	for _, it := range recipes.Items {
@@ -923,8 +799,6 @@ func (m *Mob) needsRestock() bool {
 	return false
 }
 
-// restock moves each recipe's demand by its use and refills it.
-// vanilla: Villager.restock, MerchantOffer.updateDemand
 func (m *Mob) restock() {
 	if m.OfferUpdater != nil {
 		m.Offers = m.OfferUpdater.UpdateOfferState(m.Offers, func(uses, maxUses, demand int32) (int32, int32) {
@@ -936,9 +810,6 @@ func (m *Mob) restock() {
 	m.vb.offersChanged = true
 }
 
-// catchUpDemand applies the demand updates of the restocks a day missed,
-// resetting the uses first.
-// vanilla: Villager.catchUpDemand
 func (m *Mob) catchUpDemand() {
 	missed := restocksPerDay - m.vb.restocksToday
 	if missed <= 0 {
@@ -952,9 +823,6 @@ func (m *Mob) catchUpDemand() {
 	m.vb.offersChanged = true
 }
 
-// shouldRestock is Villager.shouldRestock: a new day (half a day since the
-// last restock, or the day counter turned) resets the day's restocks, and a
-// villager restocks at most twice a day, 2400 ticks apart.
 func (m *Mob) shouldRestock() bool {
 	vb := &m.vb
 	day := m.DayTime / ticksPerDay
@@ -969,8 +837,6 @@ func (m *Mob) shouldRestock() bool {
 	return allowed && m.needsRestock()
 }
 
-// The Brain keys of the memories modelled here.
-// vanilla: MemoryModuleType, Brain.Packed.CODEC
 const (
 	memHomeKey      = "minecraft:home"
 	memJobKey       = "minecraft:job_site"
@@ -981,8 +847,6 @@ const (
 	memWorkedKey    = "minecraft:last_worked_at_poi"
 )
 
-// saveBrain writes the villager's Brain: its memories, and those it kept
-// unread, as ExpirableValue {value}.
 func (m *Mob) saveBrain(out nbt.CompoundTag) {
 	vb := &m.vb
 	mems := m.cloneMemoryMap(vb.brainRest)
@@ -1008,7 +872,6 @@ func (m *Mob) saveBrain(out nbt.CompoundTag) {
 	out.Set("Brain", brainTag(mems))
 }
 
-// loadBrain reads the villager's Brain and restock counters.
 func (m *Mob) loadBrain(c nbt.Compound) {
 	vb := &m.vb
 	vb.lastRestock = 0
@@ -1065,9 +928,6 @@ func (m *Mob) loadBrain(c nbt.Compound) {
 	}
 }
 
-// loadSleepingPos restores a sleeper in its bed without moving it or queuing a
-// BedOp: the saved Pos is the bed and the block is already occupied.
-// vanilla: LivingEntity.readAdditionalSaveData
 func (m *Mob) loadSleepingPos(compound nbt.Compound) {
 	if pos, ok := nbt.Get[nbt.IntArray](compound, "sleeping_pos"); ok && len(pos) == 3 {
 		m.SetMetadataSleeping(true)
@@ -1077,7 +937,6 @@ func (m *Mob) loadSleepingPos(compound nbt.Compound) {
 	}
 }
 
-// Indexed by VillagerData.IDs profession, including the two professions without work.
 var villagerWorkSounds = [...]registry.Sound{
 	registry.SoundNone,
 	registry.SoundEntityVillagerWorkArmorer,

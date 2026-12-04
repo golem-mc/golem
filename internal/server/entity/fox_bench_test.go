@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkFoxFinishMeal measures resolving and applying a swallowed stack's consumable.
 func BenchmarkFoxFinishMeal(b *testing.B) {
 	for _, meal := range []string{"default", "empty effects", "custom", "play_sound"} {
 		b.Run(meal, func(b *testing.B) {
@@ -42,7 +41,6 @@ func BenchmarkFoxFinishMeal(b *testing.B) {
 	}
 }
 
-// BenchmarkFoxFoodTick measures the mouth's component check in Fox.aiStep.
 func BenchmarkFoxFoodTick(b *testing.B) {
 	for _, meal := range []string{"empty", "default", "patched", "removed"} {
 		b.Run(meal, func(b *testing.B) {
@@ -61,14 +59,13 @@ func BenchmarkFoxFoodTick(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for range b.N {
-				fox.Fox.TicksSinceEaten = 0 // Keep the meal before its chewing and swallowing delay.
+				fox.Fox.TicksSinceEaten = 0 // Keep the meal short of the swallowing delay.
 				fox.foxStep(w, nil)
 			}
 		})
 	}
 }
 
-// BenchmarkFoxFollowParent measures navigation replanning by a kit following an adult.
 func BenchmarkFoxFollowParent(b *testing.B) {
 	w := newTestWorld()
 	floor(w, -2, -2, 12, 2, 63, defaultState(b, "minecraft:stone"))
@@ -89,8 +86,6 @@ func BenchmarkFoxFollowParent(b *testing.B) {
 	}
 }
 
-// BenchmarkFoxFishGoal measures the snow fox's fish scan over a herd of
-// pufferfish alone and over one holding schooling fish.
 func BenchmarkFoxFishGoal(b *testing.B) {
 	for _, tc := range []struct {
 		name string

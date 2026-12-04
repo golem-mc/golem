@@ -10,16 +10,11 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// moveMark is where a body stood when its move event last fired or was
-// skipped; the next pass fires when the body stands elsewhere.
 type moveMark struct {
 	x, y, z    float64
 	yaw, pitch float32
 }
 
-// markState is a moveMark plus the pass that last saw the body, so a pass
-// prunes stale marks without a second map, and whether a plugin put the
-// body back.
 type markState struct {
 	moveMark
 	gen  uint32
@@ -33,8 +28,6 @@ func (m moveMark) location(s *Server, w *world.World) plugin.Location {
 	}
 }
 
-// mobMove is a mob that moved over the tick, noted under the mob lock and
-// fired by mobEffects.apply.
 type mobMove struct {
 	w        *world.World
 	h        *mobHerd
@@ -43,10 +36,6 @@ type mobMove struct {
 	from, to moveMark
 }
 
-// noteMoves records the mobs whose position or rotation changed since the
-// last pass. A mob with another teleport still to be told is not a move;
-// one a plugin put back is, so a cancel holds on every tick.
-// vanilla: ServerEntity.sendChanges
 func (t *mobDimTick) noteMoves(fx *mobEffects) {
 	h := t.h
 	if t.s.plugins == nil || !t.s.plugins.Has(pluginruntime.EntityMove) {
@@ -87,8 +76,6 @@ func (t *mobDimTick) noteMoves(fx *mobEffects) {
 	}
 }
 
-// fireMobMoves fires EntityMoveEvent for each noted move; a cancelled one
-// puts the mob back at its start.
 func (s *Server) fireMobMoves(moves []mobMove) {
 	for _, mv := range moves {
 		e := &plugin.EntityMoveEvent{
@@ -120,8 +107,7 @@ type vehicleMove struct {
 	from, to moveMark
 }
 
-// fireVehicleMoves fires VehicleMoveEvent for each boat and minecart that
-// stands elsewhere than at the last pass, outside the vehicle locks.
+// Call with the vehicle locks released.
 func (s *Server) fireVehicleMoves() {
 	if s.plugins == nil || !s.plugins.Has(pluginruntime.VehicleMove) {
 		s.vehicleMarks = nil

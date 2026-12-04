@@ -213,7 +213,7 @@ func TestAxolotlBrainActivitiesAndSensors(t *testing.T) {
 	w := tank(t, rules.DifficultyNormal)
 	m := NewMob(TypeAxolotl, 1, 0.5, 61, 0.5, 1)
 	m.SetMetadataBabyAge(-100)
-	m.Age = 4 // An alternate GoalSelector tick must still select brain behaviors.
+	m.Age = 4
 	m.updateMobFluids(w)
 	prey := NewMob(TypeCod, 2, 3.5, 61, 0.5, 2)
 	prey.updateMobFluids(w)
@@ -259,7 +259,6 @@ func TestAxolotlBrainActivitiesAndSensors(t *testing.T) {
 	if m.axolotl.attackable != nil {
 		t.Fatal("sensor failed to refresh during fight")
 	}
-	// Leaving water alone does not erase ATTACK_TARGET.
 	for _, g := range m.ai.running {
 		if hunt, ok := g.(*axolotlHuntGoal); ok {
 			if !hunt.ShouldContinue(view) {

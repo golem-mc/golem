@@ -112,7 +112,6 @@ func TestGuardianNaturalSpawnRules(t *testing.T) {
 	}
 }
 
-// structureDispatchWorld deliberately has no reference method.
 type structureDispatchWorld struct{ spawnTestWorld }
 
 func (w structureDispatchWorld) StructureContains(x, y, z int32, id string, piece bool) bool {
