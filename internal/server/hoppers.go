@@ -510,6 +510,9 @@ func (s *Server) hopperSuck(w *world.World, self blockEntitySlots, stamp world.C
 	if skipped || above != nil || cache.MouthBlocked {
 		return false, nil, false, nil, nil
 	}
+	if s.itemCount.Load() == 0 {
+		return false, nil, false, nil, nil
+	}
 	x0, y0, z0, x1, y1, z1 := b.HopperSuckBox()
 	if !s.itemsOverColumn(w, b, entity.NewAABB(x0, y0, z0, x1, y1, z1)) {
 		return false, nil, false, nil, nil
@@ -721,13 +724,7 @@ func (s *Server) dropItemColumns() {
 	s.itemsMu.Unlock()
 }
 
-// itemsOverColumn reports whether an item may reach the hopper h whose suction
-// box is box. A chunk is tested drop by drop on its first query of a pass and
-// indexed on its second.
 func (s *Server) itemsOverColumn(w *world.World, h *world.BlockEntity, box entity.AABB) bool {
-	if s.itemCount.Load() == 0 {
-		return false
-	}
 	s.itemsMu.Lock()
 	defer s.itemsMu.Unlock()
 	if len(s.items) == 0 {

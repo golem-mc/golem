@@ -644,8 +644,6 @@ func BenchmarkCartRejectedPickup(b *testing.B) {
 	}
 }
 
-// BenchmarkHopperItemColumns measures one hopper query per chunk across 32 chunks
-// containing 2,000 items at hopper height.
 func BenchmarkHopperItemColumns(b *testing.B) {
 	const (
 		numChunks = 32

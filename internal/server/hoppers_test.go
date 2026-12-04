@@ -116,6 +116,10 @@ func TestHopperColumnSeesItemRegisteredDuringPass(t *testing.T) {
 	if over(other) {
 		t.Fatal("empty hopper column reported an item")
 	}
+	over(other)
+	if got := s.itemCols.scanned[world.ChunkPos{X: 1}]; got != chunkIndexed {
+		t.Fatalf("chunk state after two empty queries = %d, want indexed", got)
+	}
 	s.spawnItem(w, stack, 31.5, y+1, 0.5, 0, 0, 0, 0)
 	if !over(other) {
 		t.Fatal("drop added after a negative query was missed")
