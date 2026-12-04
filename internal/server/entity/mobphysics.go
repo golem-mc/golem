@@ -79,14 +79,28 @@ func (m *Mob) onClimbable(w World) bool {
 	if m.is(TypeSpider) {
 		return m.Climbing
 	}
-	cell := m.cell()
-	state := w.BlockAt(cell.X, cell.Y, cell.Z)
-	if !rules.IsClimbable(state, w.BlockAt(cell.X, cell.Y-1, cell.Z)) {
-		return false
+	state, ok := climbableAt(w, m.X, m.Y, m.Z)
+	if ok {
+		// vanilla: LivingEntity.lastClimbablePos
+		m.climbedFrom = rules.BlockFallLocation(state)
 	}
-	// vanilla: LivingEntity.lastClimbablePos
-	m.climbedFrom = rules.BlockFallLocation(state)
-	return true
+	return ok
+}
+
+// climbableAt is LivingEntity.onClimbable for a body whose feet are at x, y, z.
+func climbableAt(w World, x, y, z float64) (uint16, bool) {
+	cx, cy, cz := int32(math.Floor(x)), int32(math.Floor(y)), int32(math.Floor(z))
+	state := w.BlockAt(cx, cy, cz)
+	return state, rules.IsClimbable(state, w.BlockAt(cx, cy-1, cz))
+}
+
+// clampClimb is LivingEntity.handleOnClimbable: the fall is forgotten and the
+// speed clamped to ±0.15 sideways and downward.
+func clampClimb(vx, vy, vz, fall *float64) {
+	*fall = 0
+	*vx = math.Max(-climbSpeed, math.Min(climbSpeed, *vx))
+	*vz = math.Max(-climbSpeed, math.Min(climbSpeed, *vz))
+	*vy = math.Max(*vy, -climbSpeed)
 }
 
 // gravity is LivingEntity.getGravity, including Entity.isNoGravity.
@@ -231,12 +245,7 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 		// nothing.
 		climbing := m.onClimbable(w)
 		if climbing {
-			m.FallDistance = 0
-			m.VX = math.Max(-climbSpeed, math.Min(climbSpeed, m.VX))
-			m.VZ = math.Max(-climbSpeed, math.Min(climbSpeed, m.VZ))
-			if m.VY < -climbSpeed {
-				m.VY = -climbSpeed
-			}
+			clampClimb(&m.VX, &m.VY, &m.VZ, &m.FallDistance)
 		}
 
 		m.move(w, scan, m.VX, m.VY, m.VZ)

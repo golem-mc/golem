@@ -17,6 +17,7 @@ type StandBody struct {
 	LandedFall  float64
 	water, lava fluidTracker
 	stuck       stuckFactor
+	blockedXZ   bool
 }
 
 // Push is Entity.push for an explosion's knockback; the body's tick sends
@@ -135,7 +136,14 @@ func (s *StandBody) travel(w World, box AABB, halfWidth, baseGravity float64, sl
 		}
 	} else {
 		onGround := s.OnGround
+		_, climbing := climbableAt(w, s.X, s.Y, s.Z)
+		if climbing {
+			clampClimb(&s.VX, &s.VY, &s.VZ, &s.FallDistance)
+		}
 		s.OnGround, landed = s.move(w, box, halfWidth, gravity)
+		if climbing && s.blockedXZ {
+			s.VY = climbUp
+		}
 		if levitating {
 			s.VY += (lift - s.VY) * 0.2
 		} else {
@@ -165,6 +173,7 @@ func (s *StandBody) travel(w World, box AABB, halfWidth, baseGravity float64, sl
 // vanilla: Entity.move, Entity.setOnGroundWithMovement
 func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64) (bool, float64) {
 	var onGround bool
+	s.blockedXZ = false
 	ctx, startY := fallCtx(s.FallDistance), s.Y
 	dx, dy, dz, stuck := s.stuck.scale(s.VX, s.VY, s.VZ)
 	if stuck {
@@ -200,9 +209,9 @@ func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64) (bool, f
 				s.VY = 0
 			}
 		case axisX:
-			s.VX = 0
+			s.VX, s.blockedXZ = 0, true
 		case axisZ:
-			s.VZ = 0
+			s.VZ, s.blockedXZ = 0, true
 		}
 	}
 	f := blockSpeedFactor(w, s.X, s.Y, s.Z)
