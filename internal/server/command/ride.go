@@ -1,7 +1,5 @@
 package command
 
-import "github.com/golem-mc/golem/internal/protocol"
-
 // Ride is the /ride command.
 var Ride = Command{
 	Name:  "ride",
@@ -58,20 +56,9 @@ type Related interface {
 
 // rideEntityNode is a single-entity argument of the /ride tree.
 func rideEntityNode(name string, executable bool, children ...*Node) *Node {
-	return &Node{
-		Type:       NodeArgument,
-		Name:       name,
-		Executable: executable,
-		Parser:     ParserEntity,
-		// 0x01: a single entity, of any kind.
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x01) },
-		EntityArg:  &EntityArg{Single: true},
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-		Children: children,
-	}
+	n := entityArg(name, &EntityArg{Single: true}, children...)
+	n.Executable = executable
+	return n
 }
 
 // rideNode builds the /ride tree, matching the vanilla report.

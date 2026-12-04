@@ -3,7 +3,6 @@ package command
 import (
 	"strings"
 
-	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
@@ -38,16 +37,10 @@ func ValueArgument(name string, parser int32) *Node {
 	return n
 }
 
-// PlayerArgument builds the single-player or multiple-player selector shape.
-func PlayerArgument(name string, single bool) *Node { return EntityArgument(name, single, true) }
-
 // EntityArgument builds a minecraft:entity argument over players or any entity.
 // vanilla: EntityArgument.player / players / entity / entities
 func EntityArgument(name string, single, playersOnly bool) *Node {
-	n := playersArg()
-	n.Name = name
-	n.EntityArg.Single = single
-	n.EntityArg.PlayersOnly = playersOnly
+	n := entityArg(name, &EntityArg{Single: single, PlayersOnly: playersOnly})
 	n.Completions = func(ctx any, partial string) (int, []string) {
 		src, ok := ctx.(Source)
 		if !ok {
@@ -58,14 +51,6 @@ func EntityArgument(name string, single, playersOnly bool) *Node {
 		}
 		return EntityCompletions(src, partial)
 	}
-	flags := byte(0)
-	if playersOnly {
-		flags = 2
-	}
-	if single {
-		flags |= 1
-	}
-	n.Properties = func(b *protocol.Buffer) { b.PutU8(flags) }
 	return n
 }
 

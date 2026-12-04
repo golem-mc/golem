@@ -39,11 +39,7 @@ func fetchProfileNode() *Node {
 			}}},
 			{Type: NodeLiteral, Name: "entity", Children: []*Node{{
 				Type: NodeArgument, Name: "entity", Executable: true, Parser: ParserEntity,
-				Properties: func(b *protocol.Buffer) { b.PutU8(0x01) }, // one entity
-				EntityArg:  &EntityArg{Single: true},
-				Completions: func(ctx any, partial string) (int, []string) {
-					return EntityCompletions(ctx, partial)
-				},
+				EntityArg: &EntityArg{Single: true},
 			}}},
 		},
 	}

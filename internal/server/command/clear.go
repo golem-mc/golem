@@ -22,18 +22,7 @@ var Clear = Command{
 // report: player targets, then an optional item to clear, then an optional
 // limit on how many of it to take.
 func clearNode() *Node {
-	targetsArg := &Node{
-		Type:       NodeArgument,
-		Name:       "targets",
-		Executable: true,
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x02) }, // players, several
-		EntityArg:  &EntityArg{PlayersOnly: true},
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-	}
+	targetsArg := runnable(entityArg("targets", &EntityArg{PlayersOnly: true}))
 	itemArg := &Node{
 		Type:       NodeArgument,
 		Name:       "item",

@@ -97,12 +97,11 @@ func itemTargetBranches(with func() []*Node) []*Node {
 // itemEntityArg is an entities argument, several of them.
 func itemEntityArg(name string, with []*Node) *Node {
 	return &Node{
-		Type:       NodeArgument,
-		Name:       name,
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x00) }, // entities, several
-		EntityArg:  &EntityArg{},
-		Children:   with,
+		Type:      NodeArgument,
+		Name:      name,
+		Parser:    ParserEntity,
+		EntityArg: &EntityArg{},
+		Children:  with,
 	}
 }
 

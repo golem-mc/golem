@@ -59,7 +59,6 @@ func summonNode() *Node {
 		Name:       "entity",
 		Executable: true,
 		Parser:     ParserResource,
-		Properties: func(b *protocol.Buffer) { b.PutString(entityTypeRegistry) },
 		// Checked against the registry while the command is read; whether
 		// the type is summonable is the run's own check.
 		Resource: &ResourceArg{Registry: entityTypeRegistry},

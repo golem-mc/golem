@@ -19,18 +19,7 @@ var Spawnpoint = Command{
 // vanilla report: optional player targets, then an optional position
 // for it, then an optional rotation to arrive facing.
 func spawnpointNode() *Node {
-	targetsArg := &Node{
-		Type:       NodeArgument,
-		Name:       "targets",
-		Executable: true,
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x02) }, // players, several
-		EntityArg:  &EntityArg{PlayersOnly: true},
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-	}
+	targetsArg := runnable(entityArg("targets", &EntityArg{PlayersOnly: true}))
 	posArg := &Node{
 		Type:       NodeArgument,
 		Name:       "pos",

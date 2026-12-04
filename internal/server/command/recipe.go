@@ -32,27 +32,16 @@ func recipeNode() *Node {
 		return &Node{
 			Type: NodeLiteral,
 			Name: name,
-			Children: []*Node{{
-				Type:       NodeArgument,
-				Name:       "targets",
-				Parser:     ParserEntity,
-				Properties: func(b *protocol.Buffer) { b.PutU8(0x02) }, // players, several
-				EntityArg:  &EntityArg{PlayersOnly: true},
-				Suggests:   AskServerSuggestion,
-				Completions: func(ctx any, partial string) (int, []string) {
-					return EntityCompletions(ctx, partial)
+			Children: []*Node{entityArg("targets", &EntityArg{PlayersOnly: true}, []*Node{
+				{Type: NodeLiteral, Name: "*", Executable: true},
+				{
+					Type:       NodeArgument,
+					Name:       "recipe",
+					Executable: true,
+					Parser:     ParserResourceKey,
+					Properties: func(b *protocol.Buffer) { b.PutString(recipeRegistry) },
 				},
-				Children: []*Node{
-					{Type: NodeLiteral, Name: "*", Executable: true},
-					{
-						Type:       NodeArgument,
-						Name:       "recipe",
-						Executable: true,
-						Parser:     ParserResourceKey,
-						Properties: func(b *protocol.Buffer) { b.PutString(recipeRegistry) },
-					},
-				},
-			}},
+			}...)},
 		}
 	}
 	return &Node{

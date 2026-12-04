@@ -32,11 +32,10 @@ const (
 // remove's name suggests, the tags its targets already hold.
 func tagNode() *Node {
 	targetsArg := &Node{
-		Type:       NodeArgument,
-		Name:       "targets",
-		Parser:     ParserEntity,
-		EntityArg:  entityTargets(),
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x00) }, // entities, several
+		Type:      NodeArgument,
+		Name:      "targets",
+		Parser:    ParserEntity,
+		EntityArg: entityTargets(),
 	}
 	wordArg := func(suggests bool) *Node {
 		node := &Node{

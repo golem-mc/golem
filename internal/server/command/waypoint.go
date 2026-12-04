@@ -142,21 +142,10 @@ func waypointNode() *Node {
 		Type: NodeArgument, Name: "style", Executable: true, Parser: ParserResourceLoc,
 		Check: checkIdentifierArg,
 	}
-	target := &Node{
-		Type:       NodeArgument,
-		Name:       "waypoint",
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x01) }, // one entity
-		EntityArg:  &EntityArg{Single: true},
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-		Children: []*Node{
-			lit("color", false, color, lit("hex", false, hex), lit("reset", true)),
-			lit("style", false, lit("reset", true), lit("set", false, style)),
-		},
-	}
+	target := entityArg("waypoint", &EntityArg{Single: true}, []*Node{
+		lit("color", false, color, lit("hex", false, hex), lit("reset", true)),
+		lit("style", false, lit("reset", true), lit("set", false, style)),
+	}...)
 	return &Node{
 		Type: NodeLiteral, Name: "waypoint", Required: PermLevelGamemasters,
 		Children: []*Node{lit("list", true), lit("modify", false, target)},

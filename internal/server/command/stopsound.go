@@ -18,19 +18,7 @@ var Stopsound = Command{
 // /playsound's.
 // vanilla: StopSoundCommand.register
 func stopsoundNode() *Node {
-	targets := &Node{
-		Type:       NodeArgument,
-		Name:       "targets",
-		Executable: true,
-		Parser:     ParserEntity,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x02) }, // players, several
-		EntityArg:  &EntityArg{PlayersOnly: true},
-		Suggests:   AskServerSuggestion,
-		Completions: func(ctx any, partial string) (int, []string) {
-			return EntityCompletions(ctx, partial)
-		},
-		Children: []*Node{{Type: NodeLiteral, Name: "*", Children: []*Node{soundArgNode()}}},
-	}
+	targets := runnable(entityArg("targets", &EntityArg{PlayersOnly: true}, []*Node{{Type: NodeLiteral, Name: "*", Children: []*Node{soundArgNode()}}}...))
 	for _, source := range playSoundSources {
 		targets.Children = append(targets.Children, &Node{
 			Type:       NodeLiteral,

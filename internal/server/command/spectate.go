@@ -34,34 +34,8 @@ func spectateNode() *Node {
 		Executable: true,
 		Required:   PermLevelGamemasters,
 		Children: []*Node{
-			{
-				Type:       NodeArgument,
-				Name:       "target",
-				Executable: true,
-				Parser:     ParserEntity,
-				// 0x01: a single entity, of any kind.
-				Properties: func(b *protocol.Buffer) { b.PutU8(0x01) },
-				EntityArg:  &EntityArg{Single: true},
-				Suggests:   AskServerSuggestion,
-				Completions: func(ctx any, partial string) (int, []string) {
-					return EntityCompletions(ctx, partial)
-				},
-				Children: []*Node{
-					{
-						Type:       NodeArgument,
-						Name:       "player",
-						Executable: true,
-						Parser:     ParserEntity,
-						// 0x03: a single player.
-						Properties: func(b *protocol.Buffer) { b.PutU8(0x03) },
-						EntityArg:  &EntityArg{Single: true, PlayersOnly: true},
-						Suggests:   AskServerSuggestion,
-						Completions: func(ctx any, partial string) (int, []string) {
-							return EntityCompletions(ctx, partial)
-						},
-					},
-				},
-			},
+			runnable(entityArg("target", &EntityArg{Single: true},
+				runnable(entityArg("player", &EntityArg{Single: true, PlayersOnly: true})))),
 		},
 	}
 }
