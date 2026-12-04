@@ -158,3 +158,11 @@ func TestFortressSaveMatchesVanilla(t *testing.T) {
 		})
 	}
 }
+
+func BenchmarkNetherFortressGenerate(b *testing.B) {
+	NewNetherGenerator(0).Generate(newChunk(19, 1))
+	b.ReportAllocs()
+	for b.Loop() {
+		NewNetherGenerator(0).Generate(newChunk(19, 1))
+	}
+}

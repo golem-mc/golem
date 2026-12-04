@@ -2,6 +2,8 @@ package world
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -253,5 +255,44 @@ func TestCachedChunkPacketZeroAllocsOnHit(t *testing.T) {
 	w.CachedChunkPacket(c)
 	if allocs := testing.AllocsPerRun(50, func() { w.CachedChunkPacket(c) }); allocs != 0 {
 		t.Fatalf("CachedChunkPacket cache hit allocated %.1f times/op, want 0", allocs)
+	}
+}
+
+func TestStructureChunkPacketsGolden(t *testing.T) {
+	cases := []struct {
+		name   string
+		seed   int64
+		pos    ChunkPos
+		nether bool
+		want   string
+	}{
+		{"stronghold", 0, ChunkPos{-13, -106}, false, "eeff00ed9665449d8727a5467eaee713ffa3305d714f822a6c5a232b4e1039ae"},
+		{"mineshaft", 3, ChunkPos{-19, 10}, false, "7c83feca7b583404aced84934c8bd4c4246d5fc8081e9c83dd3a04fa84f6f598"},
+		{"temple", 0, ChunkPos{8, 69}, false, "b69cd96b447d285dc6df85778658e2cd56bd30d70f9d79b2ce5874eea4aaba29"},
+		{"fortress chest", 0, ChunkPos{19, 1}, true, "0857a2f47dc315ed4b2ed49a09ae5b923842c02fedfd425551679beefbaf2400"},
+		{"fortress spawner", 0, ChunkPos{18, 1}, true, "55d94a6a45cbef1128f7eab6d36dd8ae16380c003e32c09557b2122b732095e8"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			var w *World
+			if tc.nether {
+				w = NewDimensionWorld(dir, true, NewNetherGenerator(tc.seed))
+			} else {
+				seedWorldDir(t, dir, tc.seed)
+				var err error
+				w, err = NewWorld(dir, NewOverworldGenerator(tc.seed))
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			defer w.Close()
+			c, _ := w.Acquire(tc.pos)
+			defer w.Release(tc.pos)
+			if got := fmt.Sprintf("%x", sha256.Sum256(w.ChunkPacket(c))); got != tc.want {
+				t.Errorf("packet digest %s, want %s", got, tc.want)
+			}
+		})
 	}
 }
