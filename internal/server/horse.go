@@ -341,7 +341,16 @@ func (s *Server) moveHorse(rider *client, ent *mobEntity, x, y, z float64, yaw, 
 	m.OnGround = onGround
 	m.Impulse = true
 	landed, damage, hurt, soft, effect := m.RideLanding(ent.w, fromX, fromY, fromZ, onGround)
-	sends := s.horseLandedSends(ent.w, m, landed, damage, hurt, soft, effect.DamageType)
+	var sends []mobSend
+	if effect.Powder {
+		if sound, ok := rules.PowderFallSound(landed, entity.FallKindOf(m.Type)); ok {
+			if send, ok := mobVoiceIDSend(ent.w, m, sound, 1, 1); ok {
+				sends = append(sends, send)
+			}
+		}
+	} else {
+		sends = s.horseLandedSends(ent.w, m, landed, damage, hurt, soft, effect.DamageType)
+	}
 	for _, ev := range m.RiddenStepSounds(ent.w, fromX, fromY, fromZ) {
 		if send, ok := mobVoiceIDSend(ent.w, m, ev.SoundID, ev.Volume, ev.Pitch); ok {
 			sends = append(sends, send)

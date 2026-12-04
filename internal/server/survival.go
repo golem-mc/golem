@@ -1474,8 +1474,12 @@ func (c *client) trackMovement(was, now player.Position) {
 	water := c.waterAt(now)
 	climbing := c.climbableAt(was)
 	netherPortalInstant := c.theWorld().IntRule(world.RulePlayersNetherPortalDefaultDelay) == 0
-	swept := rules.FallResetSweep(c.theWorld(), c.player.Vitals().FallDistance, was, now, true, netherPortalInstant)
-	landing := c.landingAt(now, was)
+	carried := c.player.Vitals().FallDistance
+	swept := rules.FallResetSweep(c.theWorld(), carried, was, now, true, netherPortalInstant)
+	if swept {
+		carried = 0
+	}
+	landing := c.landingAt(now, was, carried+max(0, was.Y-now.Y))
 	// vanilla: ServerGamePacketListenerImpl.handleMovePlayer (isFallFlying,
 	// isAutoSpinAttack, hasLandedInLava); TrackMovement covers the rest.
 	impulseReset := look.FallFlying || look.SpinAttack
@@ -1514,12 +1518,19 @@ func (c *client) trackMovement(was, now player.Position) {
 		c.hasLastClimbable = true
 		c.combatMu.Unlock()
 	}
+	powder := false
 	if now.OnGround && landedFall > 0 {
+		powder = rules.FallOn(landing.Ground).Powder
 		c.smashDust(landing.Ground, now, landedFall)
 		if count := rules.LandingParticleCount(landedFall, safeFall); count > 0 && registry.BlockOf(landing.Ground) != registry.BlockAir {
 			// vanilla: LivingEntity.checkFallDamage, before fallOn scales anything
 			x, z := rules.LandingParticleXZ(now.X, now.Z, landing.GroundX, landing.GroundZ)
 			c.srv.sendBlockParticles(c.theWorld(), protocol.ParticleBlock, landing.Ground, x, now.Y, z, 0, 0, 0, 0.15, count)
+		}
+	}
+	if powder {
+		if sound, ok := rules.PowderFallSound(landedFall, rules.FallPlayer); ok {
+			c.srv.broadcastSoundIDExcept(c.theWorld(), c, sound, protocol.SoundCategoryPlayer, now.X, now.Y, now.Z, 1, 1)
 		}
 	}
 	if fallDamage > 0 {
@@ -1884,14 +1895,11 @@ func (c *client) waterAt(pos player.Position) rules.Water {
 	return rules.Dry
 }
 
-// climbableAt reports whether the feet block at pos is climbable (the block
-// below for the trapdoor rule). Callers pass the step's start, as vanilla's
-// LivingEntity.onClimbable reads the body before the move.
 func (c *client) climbableAt(pos player.Position) bool {
 	w := c.theWorld()
 	x, z := int32(math.Floor(pos.X)), int32(math.Floor(pos.Z))
 	y := int32(math.Floor(pos.Y))
-	return rules.IsClimbable(w.BlockAt(x, y, z), w.BlockAt(x, y-1, z))
+	return rules.IsClimbable(w.BlockAt(x, y, z), func() uint16 { return w.BlockAt(x, y-1, z) })
 }
 
 // attackDamage is the current attack_damage attribute: the fist's base with
@@ -1936,7 +1944,7 @@ func (c *client) attackSpeed() float64 {
 // block (for powder snow), and the box's cells, where a web or berry bush
 // cancels the fall. A step that neither lands nor falls skips the scan.
 // vanilla: Entity.getOnPosLegacy, Entity.checkInsideBlocks
-func (c *client) landingAt(now, was player.Position) rules.Landing {
+func (c *client) landingAt(now, was player.Position, fall float64) rules.Landing {
 	if !now.OnGround {
 		c.onGroundNoBlocks = false
 		if now.Y >= was.Y {
@@ -1946,7 +1954,7 @@ func (c *client) landingAt(now, was player.Position) rules.Landing {
 	w := c.theWorld()
 	dims := c.dims(c.player.Appearance().Pose)
 	overlapped, _, _ := c.overlapCells(now, dims.Width/2, dims.Height)
-	gx, gy, gz, ground, noBlocks := rules.OnPosCellMoved(w, now.X, now.Y, now.Z, dims.Width/2, now.X-was.X, now.Z-was.Z, c.onGroundNoBlocks)
+	gx, gy, gz, ground, noBlocks := rules.OnPosCellMoved(w, now.X, now.Y, now.Z, dims.Width/2, now.X-was.X, now.Z-was.Z, fall, c.onGroundNoBlocks)
 	if now.OnGround {
 		c.onGroundNoBlocks = noBlocks
 	}

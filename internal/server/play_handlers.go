@@ -8,6 +8,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/pluginruntime"
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/plugin"
 	"github.com/golem-mc/golem/registry"
 )
@@ -535,7 +536,11 @@ func (c *client) handlePickItemFromBlock(r *protocol.Reader) error {
 	}
 	pick := protocol.ItemStack{ItemID: itemID, Count: 1}
 	if props, ok := registry.CloneItemStateProps(state, includeData); ok {
-		pick.SetBlockStateProperties(props)
+		tag := make(nbt.Compound, len(props))
+		for key, value := range props {
+			tag[key] = nbt.String(value)
+		}
+		registry.SetStackBlockState(&pick, tag)
 	}
 	if includeData {
 		if components, ok := c.theWorld().ItemComponentsAt(x, y, z); ok {

@@ -526,6 +526,7 @@ func (s *Server) tickItems() {
 			events = it.item.RideTick(w, n.query)
 		} else {
 			events = it.item.Step(w, n.query)
+			s.reorderIfSectionChanged(it, it.item.CrossedSection)
 		}
 		it.item.HurtAsk = nil
 		if fall := it.item.LandedFall; fall > 0 {
@@ -1269,7 +1270,7 @@ func (c *client) dropCreativeHive(x, y, z int32, state uint16) {
 	if components, ok := w.ItemComponentsAt(x, y, z); ok && components.Bees != nil {
 		stack.SetBees(components.Bees)
 	}
-	stack.SetBlockStateProperties(map[string]string{"honey_level": strconv.Itoa(level)})
+	registry.SetStackBlockState(&stack, nbt.Compound{"honey_level": nbt.String(strconv.Itoa(level))})
 	c.srv.spawnItemAtFeet(w, stack, float64(x), float64(y), float64(z))
 }
 
@@ -1688,7 +1689,9 @@ func (s *Server) killItem(it *itemEntity) {
 func (s *Server) teleportItem(it *itemEntity, to player.Position, by string) {
 	itemTracker.teleport(s, it, func() {
 		// The simulation runs the box's middle.
+		was := itemSectionOf(it)
 		it.item.SetPos(to.X, to.Y+entity.ItemHalfSize, to.Z)
+		s.reorderIfSectionChanged(it, itemSectionOf(it) != was)
 		it.item.VX, it.item.VY, it.item.VZ = 0, 0, 0
 		it.look.yaw, it.look.pitch = to.Yaw, to.Pitch
 		if s.itemCols != nil {
@@ -1761,6 +1764,19 @@ func (s *Server) appendItemLocked(it *itemEntity) {
 	itemTracker.file(s, it)
 	if s.itemCols != nil {
 		s.itemCols.add(it)
+	}
+}
+
+func itemSectionOf(it *itemEntity) int64 {
+	x, y, z := it.item.FeetPosition()
+	return world.PackSectionPos(world.ChunkOf(x), world.ChunkOf(y), world.ChunkOf(z))
+}
+
+// Caller holds itemsMu.
+func (s *Server) reorderIfSectionChanged(it *itemEntity, changed bool) {
+	if changed {
+		s.itemOrder++
+		it.sectionOrder = s.itemOrder
 	}
 }
 

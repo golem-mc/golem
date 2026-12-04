@@ -759,12 +759,11 @@ func blockRecord(value nbt.CompoundTag, fields ...string) nbt.CompoundTag {
 	return out
 }
 
-// saveLock writes ItemPredicate.CODEC and the custom-data predicate's SNBT codec.
 func saveLock(value nbt.CompoundTag) nbt.CompoundTag {
-	if value == nil {
-		return nil
+	if lock := registry.LockTag(value); lock != nil {
+		return lock
 	}
-	return registry.LockTag(value)
+	return nil
 }
 
 // blockCompoundValue normalizes record structure on load, retaining it between

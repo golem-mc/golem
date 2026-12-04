@@ -1944,11 +1944,9 @@ func collectImplicitComponents(kind BlockEntityKind, tag nbt.Compound) (ItemComp
 		components.CustomName = name
 		drop[key] = true
 	}
-	// The lock leaves the tag as the minecraft:lock component.
-	// vanilla: BaseContainerBlockEntity.collectImplicitComponents, BeaconBlockEntity.collectImplicitComponents
 	if lockableKind(kind) {
 		if lock, ok := nbt.Get[nbt.CompoundTag](tag, "lock"); ok {
-			components.Lock = registry.LockTag(lock)
+			components.Lock = saveLock(lock)
 			drop["lock"] = true
 		}
 	}
