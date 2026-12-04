@@ -458,12 +458,26 @@ func TestAnArmorStandSurvivesARestart(t *testing.T) {
 	srv, c := servertest.Join(t, cfg, "Dresser", servertest.OpsListing(t, "Dresser"))
 
 	chestplate := servertest.RegistryItemID("minecraft:diamond_chestplate")
-	c.ChatCommand(`summon minecraft:armor_stand 1.5 64 1.5 {Small:1b,ShowArms:1b,` +
+	c.ChatCommand(`summon minecraft:armor_stand 1.5 64 1.5 {Small:1b,ShowArms:1b,NoGravity:1b,fall_distance:1.25d,` +
 		`Pose:{Head:[90f,10f,20f]},equipment:{chest:{id:"minecraft:diamond_chestplate",count:1}}}`)
 	left := c.ExpectArmorStandSpawn()
 	if got := servertest.EquipEntry(left.Equipment, 4); got.ItemID != chestplate {
 		t.Fatalf("the summoned stand's chest holds item %d, want the chestplate %d", got.ItemID, chestplate)
 	}
+	stand := left.Identity.String()
+	checkFall := func(srv *server.Server, want string) {
+		t.Helper()
+		feedback := srv.RunLine("data get entity " + stand + " fall_distance")
+		if len(feedback) != 1 || feedback[0].Translate != "commands.data.entity.query" || len(feedback[0].With) != 2 {
+			t.Fatalf("querying fall_distance returned %v", feedback)
+		}
+		if got := feedback[0].With[1].Plain(); got != want {
+			t.Errorf("fall_distance = %s, want %s", got, want)
+		}
+	}
+	checkFall(srv, "1.25d")
+	standCommandText(t, c, "data merge entity "+stand+" {fall_distance:3.25d}", "commands.data.entity.modified")
+	checkFall(srv, "3.25d")
 
 	// The save runs while the chunk stands loaded — the player leaving
 	// would give it up to its entity file without a write.
@@ -493,6 +507,7 @@ func TestAnArmorStandSurvivesARestart(t *testing.T) {
 			"Invisible":     nbt.Byte(0),
 			"NoBasePlate":   nbt.Byte(0),
 			"DisabledSlots": nbt.Int(0),
+			"fall_distance": nbt.Double(3.25),
 		} {
 			if got := compound[key]; !reflect.DeepEqual(got, want) {
 				t.Errorf("the saved stand's %s = %v, want %v", key, got, want)
@@ -547,6 +562,7 @@ func TestAnArmorStandSurvivesARestart(t *testing.T) {
 	if againSrv.ArmorStandCount() != 1 {
 		t.Errorf("the restarted server holds %d armor stands, want the one that was saved", againSrv.ArmorStandCount())
 	}
+	checkFall(againSrv, "3.25d")
 }
 
 // witherSkullAtStand summons a stand at x=4.5 and an owned wither skull
