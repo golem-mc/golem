@@ -695,17 +695,10 @@ func (s *Server) markChanged(w *world.World, x, y, z int32) {
 	}
 }
 
-func (s *Server) flushBlockChanges(w *world.World) { s.flushWorldChanges(w, false) }
-
-func (s *Server) flushWorldChanges(w *world.World, step bool) {
+func (s *Server) flushBlockChanges(w *world.World) {
+	w.ReleaseHeld(func() bool { return !s.loopRunning() || !s.tickRate.Frozen() })
 	// Take blocks first so writes queued during the light broadcast wait for the next flush.
-	sections, relights := w.TakeChanged()
-	if step {
-		for _, done := range relights {
-			s.releaseRelightHold()
-			<-done
-		}
-	}
+	sections := w.TakeChanged()
 	s.broadcastLight(w, w.TakeLightChanged())
 	var changes []world.BlockChange
 	for _, sc := range sections {
@@ -717,16 +710,10 @@ func (s *Server) flushWorldChanges(w *world.World, step bool) {
 	s.tellSectionBlocks(w, changes)
 }
 
-// flushAllBlockChanges is flushWorldChanges over every dimension.
-func (s *Server) flushAllBlockChanges(step bool) {
+// flushAllBlockChanges is flushBlockChanges over every dimension.
+func (s *Server) flushAllBlockChanges() {
 	for _, dim := range s.allDims() {
-		s.flushWorldChanges(dim.w, step)
-	}
-}
-
-func (s *Server) releaseRelightHold() {
-	if hold := s.relightHold.Swap(nil); hold != nil {
-		close(*hold)
+		s.flushBlockChanges(dim.w)
 	}
 }
 

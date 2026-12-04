@@ -42,8 +42,7 @@ func TestDestroyBlockFlushesOnlyWhenSpawning(t *testing.T) {
 		clients[0].player.UpdateVitals(func(v *player.Vitals) { v.GameMode = protocol.GameModeCreative })
 		clients[0].destroyBlock(4, y, 4, false)
 
-		sections, _ := w.TakeChanged()
-		got := queuedCells(sections)
+		got := queuedCells(w.TakeChanged())
 		if len(got) != 2 || !got[[3]int32{4, y, 4}] || !got[[3]int32{4, otherY, 4}] {
 			t.Fatalf("queued cells = %v, want both (%d,%d,%d) and (%d,%d,%d)", got, 4, y, 4, 4, otherY, 4)
 		}
@@ -58,8 +57,7 @@ func TestDestroyBlockFlushesOnlyWhenSpawning(t *testing.T) {
 		clients[0].player.UpdateVitals(func(v *player.Vitals) { v.GameMode = protocol.GameModeSurvival })
 		clients[0].destroyBlock(4, y, 4, false)
 
-		sections, _ := w.TakeChanged()
-		got := queuedCells(sections)
+		got := queuedCells(w.TakeChanged())
 		if len(got) != 2 || !got[[3]int32{4, y, 4}] || !got[[3]int32{4, otherY, 4}] {
 			t.Fatalf("queued cells = %v, want both (%d,%d,%d) and (%d,%d,%d)", got, 4, y, 4, 4, otherY, 4)
 		}
@@ -74,7 +72,7 @@ func TestDestroyBlockFlushesOnlyWhenSpawning(t *testing.T) {
 		clients[0].player.UpdateVitals(func(v *player.Vitals) { v.GameMode = protocol.GameModeSurvival })
 		clients[0].destroyBlock(4, y, 4, false)
 
-		if got, _ := w.TakeChanged(); len(got) != 0 {
+		if got := w.TakeChanged(); len(got) != 0 {
 			t.Fatalf("queued sections = %v, want empty (flushed before drop spawn)", got)
 		}
 	})

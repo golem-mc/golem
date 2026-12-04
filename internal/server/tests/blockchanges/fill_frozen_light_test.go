@@ -15,11 +15,12 @@ func TestFillBeforeTickFreezeSendsLight(t *testing.T) {
 	edge.Settle()
 	age, _ := srv.Time()
 	stone := servertest.BlockState(t, "minecraft:stone")
-	released, release := srv.HoldRelightsForStep()
+	release := srv.HoldRelights()
 	defer release()
 	srv.RunRconLine("fill 1 100 1 3 100 3 minecraft:stone")
+	srv.RunRconLine("setblock 8 110 8 minecraft:sand")
 	srv.RunRconLine("tick freeze")
-	srv.RunRconLine("tick step 1")
+	srv.RunRconLine("tick step 3")
 
 	var frozen bool
 	var steps int32
@@ -50,29 +51,23 @@ func TestFillBeforeTickFreezeSendsLight(t *testing.T) {
 				cells[[3]int32{c.X, c.Y, c.Z}] = c.State
 			}
 		}
-		return false
+		return len(order) > 1
 	}
-	edge.ReadTicks(srv, 0, see)
-	if light {
-		t.Fatal("the fill's Update Light arrived before the stepped flush")
+	edge.ReadTicks(srv, 3, see)
+	if light || len(order) != 0 {
+		t.Fatalf("packets %v arrived before the fill's light was ready", order)
 	}
-	for c := range cells {
-		if c[1] == 100 && c[0] >= 1 && c[0] <= 3 && c[2] >= 1 && c[2] <= 3 {
-			t.Fatalf("the fill's cell %v arrived before the stepped flush", c)
-		}
+	release()
+	srv.WaitRelights()
+	edge.ReadTicks(srv, 20, see)
+	if !frozen || steps != 3 {
+		t.Fatalf("frozen = %v, steps = %d, want true and 3", frozen, steps)
 	}
-	edge.ReadTicks(srv, 1, see)
-	if !released() {
-		t.Fatal("the step did not wait for the fill's relight")
-	}
-	if !frozen || steps != 1 {
-		t.Fatalf("frozen = %v, steps = %d, want true and 1", frozen, steps)
-	}
-	if after, _ := srv.Time(); after != age+1 {
-		t.Fatalf("world age advanced %d, want 1", after-age)
+	if after, _ := srv.Time(); after != age+3 {
+		t.Fatalf("world age advanced %d, want 3", after-age)
 	}
 	if !light {
-		t.Fatal("no Update Light for the fill's section")
+		t.Fatalf("no Update Light for the fill's section; packets %v", order)
 	}
 	if len(order) == 0 || order[0] != "light" {
 		t.Fatalf("packets of the first flush = %v, want the light first", order)

@@ -57,15 +57,14 @@ func New() *Manager {
 // Tick settles whether the coming tick runs: unless frozen, or frozen with
 // steps left, one of which it spends.
 // vanilla: TickRateManager.tick
-func (m *Manager) Tick() (stepped bool) {
+func (m *Manager) Tick() {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	m.running = !m.frozen || m.steps > 0
 	if m.steps > 0 {
 		m.steps--
 		m.stepAt = time.Time{}
 	}
-	return m.frozen && m.running
+	m.mu.Unlock()
 }
 
 // StepRequestedAt is when a frozen game's waiting steps were asked for; false

@@ -27,7 +27,12 @@ type SectionChanges struct {
 	mu       sync.Mutex
 	at       map[[3]int32]int // section -> index into sections
 	sections []SectionChange
-	relights []<-chan struct{}
+	held     []heldChanges
+}
+
+type heldChanges struct {
+	changes []BlockChange
+	ready   <-chan struct{}
 }
 
 // Mark records that the cell at (x, y, z) changed. A cell marked twice is
@@ -60,39 +65,69 @@ func (c *SectionChanges) mark(x, y, z int32) {
 }
 
 // Take returns the recorded sections, lowest first within each chunk and the
-// chunks in X, then Z order, and the relights marked with them, and forgets
-// them.
-func (c *SectionChanges) Take() ([]SectionChange, []<-chan struct{}) {
+// chunks in X, then Z order, and forgets them.
+func (c *SectionChanges) Take() []SectionChange {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	out, relights := c.sections, c.relights
-	c.sections, c.relights = nil, nil
+	out := c.sections
+	c.sections = nil
 	clear(c.at)
 	slices.SortFunc(out, func(a, b SectionChange) int {
 		return cmp.Or(cmp.Compare(a.Section[0], b.Section[0]),
 			cmp.Compare(a.Section[1], b.Section[1]), cmp.Compare(a.Section[2], b.Section[2]))
 	})
-	return out, relights
+	return out
 }
 
 // MarkChanged records that the cell at (x, y, z) is to be told to the players
 // at the next flush.
 func (w *World) MarkChanged(x, y, z int32) { w.changed.Mark(x, y, z) }
 
-func (w *World) MarkBlocksChanged(changes []BlockChange, relit <-chan struct{}) {
+func (w *World) MarkBlocksChanged(changes []BlockChange) {
 	w.changed.mu.Lock()
 	defer w.changed.mu.Unlock()
 	for _, ch := range changes {
 		w.changed.mark(ch.X, ch.Y, ch.Z)
 	}
-	if relit != nil {
-		w.changed.relights = append(w.changed.relights, relit)
-	}
 }
 
-// TakeChanged returns the cells marked since the last call, per section, and
-// the relights marked with them.
-func (w *World) TakeChanged() ([]SectionChange, []<-chan struct{}) { return w.changed.Take() }
+// HoldBlocksChanged queues the cells for a flush once ready closes.
+func (w *World) HoldBlocksChanged(changes []BlockChange, ready <-chan struct{}) {
+	w.changed.mu.Lock()
+	w.changed.held = append(w.changed.held, heldChanges{changes, ready})
+	w.changed.mu.Unlock()
+}
+
+// ReleaseHeld queues the held cells whose light is ready, or all of them if
+// force says so.
+func (w *World) ReleaseHeld(force func() bool) {
+	c := &w.changed
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.held) == 0 {
+		return
+	}
+	all := force()
+	kept := c.held[:0]
+	for _, h := range c.held {
+		select {
+		case <-h.ready:
+		default:
+			if !all {
+				kept = append(kept, h)
+				continue
+			}
+		}
+		for _, ch := range h.changes {
+			c.mark(ch.X, ch.Y, ch.Z)
+		}
+	}
+	clear(c.held[len(kept):])
+	c.held = kept
+}
+
+// TakeChanged returns the cells marked since the last call, per section.
+func (w *World) TakeChanged() []SectionChange { return w.changed.Take() }
 
 // LightChange is the light sections of one chunk whose light changed: bit i of
 // Sky or Block is light section i, the index into Chunk.skyLight / blockLight.

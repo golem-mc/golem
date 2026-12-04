@@ -27,9 +27,7 @@ func BenchmarkWholeTickFrozenStep(b *testing.B) {
 			b.ResetTimer()
 			for i := range b.N {
 				if fill {
-					b.StopTimer()
 					s.RunRconLine(lines[i%2])
-					b.StartTimer()
 				}
 				s.tickRate.Step(1)
 				s.tick()

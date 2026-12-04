@@ -411,7 +411,7 @@ func (s *Server) tick() {
 	}
 	// vanilla: MinecraftServer.tickChildren (suspendFlushing/resumeFlushing)
 	s.deferWakes.Store(true)
-	stepped := s.tickRate.Tick()
+	s.tickRate.Tick()
 	runs := s.tickRate.Running()
 	if runs {
 		s.tickFunctions()
@@ -435,7 +435,7 @@ func (s *Server) tick() {
 	// Ahead of the players' tick, whose end acknowledges the blocks these
 	// updates tell.
 	// vanilla: ServerChunkCache.tick (broadcastChangedChunks)
-	s.flushAllBlockChanges(stepped)
+	s.flushAllBlockChanges()
 	s.tickPortals()
 	s.tickAutoSave()
 	s.tickPlayerLatency()

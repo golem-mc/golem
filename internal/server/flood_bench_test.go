@@ -90,7 +90,7 @@ func BenchmarkWaterFloodServer(b *testing.B) {
 					w.FlushLighting()
 					s.relightWG.Wait()
 					t3 := time.Now()
-					s.flushAllBlockChanges(false)
+					s.flushAllBlockChanges()
 					t4 := time.Now()
 					engine += t1.Sub(t0)
 					after += t2.Sub(t1)

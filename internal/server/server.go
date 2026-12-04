@@ -264,9 +264,7 @@ type Server struct {
 	// tickLockFault, test-only, is called by lockTick with the lock just
 	// taken.
 	tickLockFault atomic.Pointer[func(*sync.Mutex)]
-	// relightHold, test-only, holds relight results until a frozen step waits
-	// on one.
-	relightHold atomic.Pointer[chan struct{}]
+	relightHold   atomic.Pointer[chan struct{}]
 	// tickLocks is the entity-kind locks the tick goroutine holds through
 	// lockTick, innermost last; only that goroutine touches it.
 	tickLocks []*sync.Mutex

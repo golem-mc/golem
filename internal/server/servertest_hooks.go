@@ -6910,12 +6910,13 @@ func (s *Server) SetBlockAndTell(x, y, z int32, state uint16) {
 // light is queued for the next flush (or sent, with the loop stopped).
 func (s *Server) WaitRelights() { s.relightWG.Wait() }
 
-// HoldRelightsForStep holds relight results until a frozen step's flush waits
-// on one, which released then reports.
-func (s *Server) HoldRelightsForStep() (released func() bool, release func()) {
+func (s *Server) HoldRelights() (release func()) {
 	hold := make(chan struct{})
 	s.relightHold.Store(&hold)
-	return func() bool { return s.relightHold.Load() == nil }, s.releaseRelightHold
+	return sync.OnceFunc(func() {
+		s.relightHold.Store(nil)
+		close(hold)
+	})
 }
 
 // WaitGatewayMoves returns once every gateway move booked so far has finished.

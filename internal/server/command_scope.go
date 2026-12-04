@@ -1132,7 +1132,7 @@ func (ws worldScope) FillCells(changes []world.BlockChange, accept func(x, y, z 
 			wakes = append(wakes, fillWake{x: ch.X, y: ch.Y, z: ch.Z, old: old, handNew: handNew, placed: sequential})
 		}
 	}
-	s.finishCellWrites(w, sent, wakes, defined, strict)
+	s.finishCellWrites(w, sent, wakes, defined, strict, true)
 	if !strict {
 		for _, ch := range changes {
 			s.physicsFor(w).PlacementShapeUpdates(ch.X, ch.Y, ch.Z, ch.State)
@@ -1193,7 +1193,7 @@ func (ws worldScope) placeCellsInOrder(changes []world.BlockChange, accept func(
 	return applied, skipped, broke
 }
 
-func (s *Server) finishCellWrites(w *world.World, changes []world.BlockChange, wakes []fillWake, defined map[string]string, strict bool) {
+func (s *Server) finishCellWrites(w *world.World, changes []world.BlockChange, wakes []fillWake, defined map[string]string, strict, hold bool) {
 	if !strict {
 		for _, wake := range wakes {
 			if wake.placed {
@@ -1216,31 +1216,36 @@ func (s *Server) finishCellWrites(w *world.World, changes []world.BlockChange, w
 			}
 		}
 	}
-	relit := s.relightCellWrites(w, changes)
-	if len(changes) != 0 {
-		w.MarkBlocksChanged(changes, relit)
-		if !s.loopRunning() {
-			s.flushBlockChanges(w)
-		}
+	if len(changes) == 0 {
+		return
+	}
+	if hold {
+		ready := make(chan struct{})
+		s.bookRelight(w, changesBox(changes), ready)
+		w.HoldBlocksChanged(changes, ready)
+	} else {
+		s.relightCellWrites(w, changes)
+		w.MarkBlocksChanged(changes)
+	}
+	if !s.loopRunning() {
+		s.flushBlockChanges(w)
 	}
 }
 
-// relightCellWrites queues lighting for the columns touched by a block batch.
-func (s *Server) relightCellWrites(w *world.World, sent []world.BlockChange) <-chan struct{} {
-	if len(sent) == 0 {
-		return nil
+func (s *Server) relightCellWrites(w *world.World, sent []world.BlockChange) {
+	if len(sent) != 0 {
+		b := changesBox(sent)
+		s.relightAreaAsync(w, b.minX, b.minZ, b.maxX, b.maxZ)
 	}
-	minX, minZ, maxX, maxZ := sent[0].X, sent[0].Z, sent[0].X, sent[0].Z
+}
+
+func changesBox(sent []world.BlockChange) changeBox {
+	b := changeBox{sent[0].X, sent[0].Z, sent[0].X, sent[0].Z}
 	for _, ch := range sent[1:] {
-		minX, minZ = min(minX, ch.X), min(minZ, ch.Z)
-		maxX, maxZ = max(maxX, ch.X), max(maxZ, ch.Z)
+		b.minX, b.minZ = min(b.minX, ch.X), min(b.minZ, ch.Z)
+		b.maxX, b.maxZ = max(b.maxX, ch.X), max(b.maxZ, ch.Z)
 	}
-	if !w.LightMarkedIn(minX, minZ, maxX, maxZ) {
-		return nil
-	}
-	done := make(chan struct{})
-	s.bookRelight(w, changeBox{minX, minZ, maxX, maxZ}, done)
-	return done
+	return b
 }
 
 // BlockTicksIn is this dimension's pending block ticks inside the box.
@@ -1323,7 +1328,7 @@ func (ws worldScope) CloneCells(changes []world.BlockChange, tags []nbt.Compound
 			wakes = append(wakes, fillWake{x: ch.X, y: ch.Y, z: ch.Z, old: old})
 		}
 	}
-	s.finishCellWrites(w, sent, wakes, nil, strict)
+	s.finishCellWrites(w, sent, wakes, nil, strict, false)
 	for _, tell := range tells {
 		tell()
 	}
