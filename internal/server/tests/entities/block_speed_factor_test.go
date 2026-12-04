@@ -53,21 +53,25 @@ func TestBodiesSlowOnSoulSandAndSlime(t *testing.T) {
 	pathOrbs := []struct {
 		name        string
 		x, z, speed float64
+		axis        int
 	}{
-		{"along the path", 13.5, 1.5, 0.125},
-		{"off the edge", 15.5, 1.75, 0.5},
+		{"along the path", 13.5, 1.5, 0.125, 2},
+		{"off the edge", 15.5, 1.75, 0.5, 2},
+		{"along X", 18.25, 1.5, 0.5, 0},
 	}
 	for _, orb := range pathOrbs {
 		srv.SetBlock(int32(orb.x), 98, 1, registry.BlockSoulSand.DefaultState())
 		srv.SetBlock(int32(orb.x), 99, 1, registry.BlockDirtPath.DefaultState())
-		c.ChatCommand(fmt.Sprintf("summon experience_orb %v 99.9375 %v {Motion:[0d,0d,%vd]}", orb.x, orb.z, orb.speed))
+		motion := [3]float64{}
+		motion[orb.axis] = orb.speed
+		c.ChatCommand(fmt.Sprintf("summon experience_orb %v 99.9375 %v {Motion:[%vd,0d,%vd]}", orb.x, orb.z, motion[0], motion[2]))
 	}
 	c.Settle()
 	servertest.RunTicks(t, srv, 1)
 	for _, orb := range pathOrbs {
 		want := orb.speed * float64(float32(0.4)) * float64(float32(0.98*0.6))
-		if got := motionZ(srv, "experience_orb", orb.x); math.IsNaN(got) || math.Abs(got-want) > 1e-8 {
-			t.Errorf("experience_orb sliding %s: Motion[2] = %v, want %v", orb.name, got, want)
+		if got := motionAxis(srv, "experience_orb", orb.x, orb.axis); math.IsNaN(got) || math.Abs(got-want) > 1e-8 {
+			t.Errorf("experience_orb sliding %s: Motion[%d] = %v, want %v", orb.name, orb.axis, got, want)
 		}
 	}
 	for fi, f := range floors {
@@ -83,25 +87,6 @@ func TestBodiesSlowOnSoulSandAndSlime(t *testing.T) {
 	servertest.RunTicks(t, srv, 1)
 	if got := motionZ(srv, "armor_stand", floors[1].x+8); math.Abs(got-0.172) > 1e-3 {
 		t.Errorf("armor_stand on slime_block at tick 2: Motion[2] = %v, want 0.172", got)
-	}
-}
-
-// vanilla: Entity.move (getBlockSpeedFactor) scales X and Z alike
-func TestOrbSlowsAlongXOnDirtPathOverSoulSand(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.BlockTestConfig()
-	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
-	srv, c := servertest.Join(t, cfg, "Pusher", servertest.OpsListing(t, "Pusher"))
-	servertest.HoldTicks(t, srv)
-	srv.RunLine("tp Pusher 13.5 100 20")
-	srv.SetBlock(13, 98, 1, registry.BlockSoulSand.DefaultState())
-	srv.SetBlock(13, 99, 1, registry.BlockDirtPath.DefaultState())
-	c.ChatCommand("summon experience_orb 13.25 99.9375 1.5 {Motion:[0.5d,0d,0d]}")
-	c.Settle()
-	servertest.RunTicks(t, srv, 1)
-	want := 0.5 * float64(float32(0.4)) * float64(float32(0.98*0.6))
-	if got := motionAxis(srv, "experience_orb", 13.25, 0); math.IsNaN(got) || math.Abs(got-want) > 1e-8 {
-		t.Errorf("Motion[0] = %v, want %v", got, want)
 	}
 }
 
