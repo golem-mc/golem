@@ -34,7 +34,6 @@ func pluginProtocolStack(stack plugin.ItemStack) (protocol.ItemStack, bool) {
 	if err != nil {
 		return protocol.ItemStack{}, false
 	}
-	// Clamp oversized counts to avoid the saved stack codec falling back to 1.
 	return registry.StoredStack(nbt.Compound{
 		"id": nbt.String(stack.Item.Name()), "count": nbt.Int(min(stack.Count, 99)), "components": components,
 	})

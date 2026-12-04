@@ -146,7 +146,7 @@ func (m *Mob) KnockbackResistance() float64 {
 		return m.sulfurProf().knockbackResist
 	}
 	gear := rules.EquipmentAttributeValue(m.EnchEquipment(), registry.AttributeKnockbackResistance)
-	return math.Max(-2, math.Min(1, m.kind().knockbackResist+m.zombie.KnockbackResist+gear))
+	return math.Max(-2, math.Min(1, m.defaultAttribute(registry.AttributeKnockbackResistance)+m.zombie.KnockbackResist+gear))
 }
 
 func (m *Mob) noteReinforcement(attacker int32) {

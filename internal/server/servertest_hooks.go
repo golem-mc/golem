@@ -226,10 +226,6 @@ func (s *Server) OverworldNoiseBiomeAt(x, y, z int32) string {
 	return s.world.NoiseBiome(x, y, z).Name()
 }
 
-func (s *Server) OverworldWoodsAt(x, z int32) bool {
-	return s.world.OverworldWoodsAt(x, z)
-}
-
 func (s *Server) ScanOverworldSurfaces(x0, z0, x1, z1, top int32, visit func(x, y, z int32, state uint16) bool) {
 	for cx := world.ChunkOf(float64(x0)); cx <= world.ChunkOf(float64(x1)); cx++ {
 		for cz := world.ChunkOf(float64(z0)); cz <= world.ChunkOf(float64(z1)); cz++ {

@@ -18,8 +18,6 @@ func BenchmarkInactivePluginCommandTreePacket(b *testing.B) {
 	}
 }
 
-// BenchmarkRegisteredPluginCommands measures the active registry, including
-// permission filtering, parsing and plugin context conversion.
 func BenchmarkRegisteredPluginCommands(b *testing.B) {
 	s, _ := newCommandBenchServer(b, 0)
 	fixture := &registeredCommandBenchPlugin{}

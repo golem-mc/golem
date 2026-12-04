@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkEquipmentSound measures feedback selection and encoding after equipping.
 func BenchmarkEquipmentSound(b *testing.B) {
 	for _, kind := range []entity.MobType{entity.TypeZombie, entity.TypeNautilus} {
 		b.Run(kind.Name(), func(b *testing.B) {

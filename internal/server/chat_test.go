@@ -18,7 +18,6 @@ func TestCheckChat(t *testing.T) {
 		{"outside the basic plane", "hello \U0001F600", true},
 		{"at the limit", strings.Repeat("a", maxChatLength), true},
 		{"multi-byte at the limit", strings.Repeat("ä", maxChatLength), true},
-		// The characters a vanilla server disconnects a client over.
 		{"formatting code", "red §c text", false},
 		{"newline", "two\nlines", false},
 		{"escape", "\x1b[31mred", false},
@@ -36,9 +35,6 @@ func TestCheckChat(t *testing.T) {
 	}
 }
 
-// TestSpamThrottler checks the counter's accounting: spam threshold's worth
-// of messages in one moment is the kick, one short of it is not, and ten
-// seconds of quiet wear the counter right down.
 func TestSpamThrottler(t *testing.T) {
 	t.Parallel()
 	var th spamThrottler
@@ -56,8 +52,6 @@ func TestSpamThrottler(t *testing.T) {
 	for range spamThreshold(10) / spamStep {
 		th.hit(base, spamThreshold(10))
 	}
-	// Ten seconds wear the counter down to nothing, so the next message
-	// alone is far under the kick.
 	if th.hit(base+uint64(spamThreshold(10)), spamThreshold(10)) {
 		t.Fatal("a burst ten seconds worn off is still the kick")
 	}

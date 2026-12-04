@@ -7,33 +7,28 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TypeGoat is minecraft:goat.
 const TypeGoat = registry.EntityTypeGoat
 
-// The goat's numbers.
-// vanilla: Goat, GoatAi
 const (
-	goatScreamingOdds  = 0.02 // Goat.GOAT_SCREAMING_CHANCE
+	goatScreamingOdds  = 0.02
 	goatUnihornOdds    = float64(float32(0.1))
-	goatFallReduction  = 10                     // Goat.GOAT_FALL_DAMAGE_REDUCTION
-	goatRamMinDistance = 4                      // GoatAi.RAM_MIN_DISTANCE
-	goatRamMaxDistance = 7                      // GoatAi.RAM_MAX_DISTANCE
-	goatRamPrepare     = 20                     // GoatAi.RAM_PREPARE_TIME
-	goatRamPrepareTime = 160                    // PrepareRamNearestTarget.TIME_OUT_DURATION
-	goatRamTimeout     = 200                    // RamTarget.TIME_OUT_DURATION
-	goatSenseRange     = 16                     // follow_range, the nearest-entities sensor's box
-	goatSenseInterval  = 20                     // Sensor.DEFAULT_SCAN_RATE
-	goatPreparePace    = 1.25                   // GoatAi.SPEED_MULTIPLIER_WHEN_PREPARING_TO_RAM
-	goatRamPace        = 3.0                    // GoatAi.SPEED_MULTIPLIER_WHEN_RAMMING
-	goatRamSpeedFactor = float64(float32(1.65)) // RamTarget.RAM_SPEED_FORCE_FACTOR
-	goatAdultKnockback = 2.5                    // GoatAi.ADULT_RAM_KNOCKBACK_FORCE
-	goatBabyKnockback  = 1.0                    // GoatAi.BABY_RAM_KNOCKBACK_FORCE
+	goatFallReduction  = 10
+	goatRamMinDistance = 4
+	goatRamMaxDistance = 7
+	goatRamPrepare     = 20
+	goatRamPrepareTime = 160
+	goatRamTimeout     = 200
+	goatSenseRange     = 16
+	goatSenseInterval  = 20
+	goatPreparePace    = 1.25
+	goatRamPace        = 3.0
+	goatRamSpeedFactor = float64(float32(1.65))
+	goatAdultKnockback = 2.5
+	goatBabyKnockback  = 1.0
 	goatAdultDamage    = 2
 	goatBabyDamage     = 1
 )
 
-// The cooldown ranges between two rams, in ticks.
-// vanilla: GoatAi.TIME_BETWEEN_RAMS, TIME_BETWEEN_RAMS_SCREAMER
 const (
 	goatRamGapMin         = 600
 	goatRamGapMax         = 6000
@@ -63,39 +58,28 @@ var screamingGoatSounds = MobSounds{
 }
 
 func init() {
-	// vanilla: EntityTypes.GOAT's builder and Goat.createAttributes. Box 0.9
-	// by 1.3, ten of health, movement speed 0.2f, attack damage 2.
 	kinds[TypeGoat] = &kind{
-		maxHeadYRot:  15,
-		name:         "Goat",
-		fireAverse:   true,
-		width:        0.9,
-		height:       1.3,
-		eyeHeight:    1.105,
-		maxHealth:    10,
-		speed:        0.20000000298023224,
-		attackDamage: goatAdultDamage,
-		// Goat.BABY_DIMENSIONS: scalable(0.45, 0.65), eyes 0.59375.
-		babyWidth:  0.45,
-		babyHeight: 0.65,
-		babyEye:    0.59375,
-		temptTag:   &registry.ItemTagIDGoatFood,
-		sounds:     goatSounds,
-
-		followPace:      1.25, // GoatAi.SPEED_MULTIPLIER_WHEN_FOLLOWING_ADULT
-		panicPace:       2.0,  // GoatAi.SPEED_MULTIPLIER_WHEN_PANICKING
-		temptPace:       1.25, // GoatAi.SPEED_MULTIPLIER_WHEN_TEMPTED
-		strollPace:      1.0,  // GoatAi.SPEED_MULTIPLIER_WHEN_IDLING
-		ambientInterval: 120,  // Animal.getAmbientSoundInterval's own
+		maxHeadYRot:     15,
+		name:            "Goat",
+		fireAverse:      true,
+		width:           0.9,
+		height:          1.3,
+		eyeHeight:       1.105,
+		babyWidth:       0.45,
+		babyHeight:      0.65,
+		babyEye:         0.59375,
+		temptTag:        &registry.ItemTagIDGoatFood,
+		sounds:          goatSounds,
+		followPace:      1.25,
+		panicPace:       2.0,
+		temptPace:       1.25,
+		strollPace:      1.0,
+		ambientInterval: 120,
 	}
 }
 
-// GoatData is a goat's own state.
 type GoatData struct {
-	// Screaming is Goat.DATA_IS_SCREAMING_GOAT.
-	Screaming bool
-	// NoLeftHorn and NoRightHorn are DATA_HAS_LEFT_HORN and
-	// DATA_HAS_RIGHT_HORN gone false.
+	Screaming               bool
 	NoLeftHorn, NoRightHorn bool
 
 	ram   goatRam
@@ -104,11 +88,7 @@ type GoatData struct {
 	look  goatLook
 }
 
-// goatRam is the brain's ram cooldown and the two ramming behaviours'
-// shared state.
-// vanilla: GoatAi, PrepareRamNearestTarget, RamTarget
 type goatRam struct {
-	// cooldown is RAM_COOLDOWN_TICKS: no ram starts while it is above 0.
 	cooldown int
 
 	phase      goatPhase
@@ -131,7 +111,6 @@ const (
 	goatCharging
 )
 
-// rollGoatGap is UniformInt.sample of the gap between two rams.
 func rollGoatGap(rng Dice, screaming bool) int {
 	if screaming {
 		return goatScreamingRamGapMn + int(rng.NextIntN(goatScreamingRamGapMx-goatScreamingRamGapMn+1))
@@ -139,9 +118,6 @@ func rollGoatGap(rng Dice, screaming bool) int {
 	return goatRamGapMin + int(rng.NextIntN(goatRamGapMax-goatRamGapMin+1))
 }
 
-// goatFailGap is the cooldown a ram that found no place takes: the range's
-// lower bound.
-// vanilla: GoatAi.initRamActivity's PrepareRamNearestTarget getCooldownOnFail
 func goatFailGap(screaming bool) int {
 	if screaming {
 		return goatScreamingRamGapMn
@@ -149,9 +125,6 @@ func goatFailGap(screaming bool) int {
 	return goatRamGapMin
 }
 
-// finalizeGoat rolls the long jump and ram cooldowns, the screaming variant
-// and the missing horn.
-// vanilla: Goat.finalizeSpawn, GoatAi.initMemories
 func (m *Mob) finalizeGoat(dice Dice) {
 	m.longJump().cooldown = rollJumpGap(m, dice)
 	m.Goat.ram.cooldown = rollGoatGap(dice, false)
@@ -166,9 +139,6 @@ func (m *Mob) finalizeGoat(dice Dice) {
 	}
 }
 
-// breedGoat is Goat.getBreedOffspring: the calf is screaming if the parent
-// it takes after is, or one time in fifty regardless.
-// vanilla: Goat.getBreedOffspring
 func (m *Mob) breedGoat(baby, partner *Mob) {
 	parent := m
 	if m.Rand.Intn(2) == 1 {
@@ -177,12 +147,8 @@ func (m *Mob) breedGoat(baby, partner *Mob) {
 	baby.SetMetadataGoatScreaming((parent.Type == TypeGoat && parent.Goat.Screaming) || m.Rand.Float64() < goatScreamingOdds)
 }
 
-// HasHorns reports whether the goat can still lose a horn.
 func (m *Mob) HasHorns() bool { return !m.Goat.NoLeftHorn || !m.Goat.NoRightHorn }
 
-// dropHorn is Goat.dropHorn without the item: a grown goat with a horn left
-// loses one, and the horn velocity is rolled.
-// vanilla: Goat.dropHorn
 func (m *Mob) dropHorn() (vx, vy, vz float64, ok bool) {
 	if m.IsBaby() || !m.HasHorns() {
 		return 0, 0, 0, false
@@ -201,8 +167,6 @@ func (m *Mob) dropHorn() (vx, vy, vz float64, ok bool) {
 	return between(-0.2, 0.2), between(0.3, 0.7), between(-0.2, 0.2), true
 }
 
-// goatSound selects one of the goat's own events: the screaming
-// variant has its own set.
 func (m *Mob) goatSound(plain, screaming registry.Sound) registry.Sound {
 	if m.Goat.Screaming {
 		return screaming
@@ -210,15 +174,10 @@ func (m *Mob) goatSound(plain, screaming registry.Sound) registry.Sound {
 	return plain
 }
 
-// RamImpactSound is the sound of a ram landing.
-// vanilla: GoatAi.initRamActivity
 func (m *Mob) RamImpactSound() registry.Sound {
 	return m.goatSound(registry.SoundEntityGoatRamImpact, registry.SoundEntityGoatScreamingRamImpact)
 }
 
-// goatGoals wires the goat's mind: the passive animal's goals with the ram
-// ahead of the stroll.
-// vanilla: GoatAi
 func goatGoals(m *Mob) []goalEntry {
 	goals := passiveGoals(m)
 	out := make([]goalEntry, 0, len(goals)+2)
@@ -233,16 +192,12 @@ func goatGoals(m *Mob) []goalEntry {
 			)
 			g = goalEntry{newBrainIdle(m, 1, m.lookTarget), g.priority, dynamicGoalFlags, goalEveryTick}
 		case *lookAtPlayer:
-			// The brain looks through SetEntityLookTargetSometimes and has no
-			// random look-around.
 			out = append(out, goalEntry{&goatLookGoal{m: m}, priorityLookAt, GoalLook, goalEveryTick})
 			continue
 		case *randomLookAround:
 			continue
 		}
 		if f, follow := g.Goal.(*followParentGoal); follow {
-			// vanilla: GoatAi.ADULT_FOLLOW_RANGE UniformInt.of(5, 16).
-			// NEAREST_ADULT (AdultSensor) is not ported: a baby searches live.
 			f.ranged = &followRange{min: 5, max: 16, scan: 16}
 		}
 		out = append(out, g)
@@ -250,30 +205,22 @@ func goatGoals(m *Mob) []goalEntry {
 	return out
 }
 
-// goatRamGoal is PrepareRamNearestTarget then RamTarget: walk to a run-up
-// cell in line with the nearest target, lower the head 20 ticks, charge.
-// vanilla: PrepareRamNearestTarget, RamTarget
 type goatRamGoal struct {
 	m *Mob
 }
 
-// goatRamPriority puts the ram behind the tempt and the mating goats, which
-// the brain's ram activity yields to, and ahead of the stroll.
 const goatRamPriority = 4
 
-// ramVictim is something the ram can hit: a player or another mob.
 type ramVictim struct {
 	id      int32
 	x, y, z float64
 	w, h    float64
 	player  bool
 	eye     float64
-	vis     float64 // visibilityPercent of a player, 1 for a mob
+	vis     float64
 	stand   bool
 }
 
-// StandTarget is a visible armor stand as the mob tick sees it: a goat's ram
-// may target it. X, Y, Z is the feet; Eye the height of the eyes above them.
 type StandTarget struct {
 	ID      int32
 	X, Y, Z float64
@@ -295,7 +242,6 @@ func (g *goatRamGoal) victims(t *tickView) []ramVictim {
 			out = append(out, ramVictim{id: o.ID, x: o.X, y: o.Y, z: o.Z, w: o.width(), h: o.height(), eye: o.eyeHeight(), vis: 1})
 		}
 	}
-	// vanilla: GoatAi.RAM_TARGET_CONDITIONS (a stand only while mob_griefing is on)
 	if t.w.MobGriefing() {
 		for _, s := range t.stands {
 			out = append(out, ramVictim{id: s.ID, x: s.X, y: s.Y, z: s.Z, w: s.W, h: s.H, eye: s.Eye, vis: 1, stand: true})
@@ -310,9 +256,6 @@ func (g *goatRamGoal) walkable(w World, cell Waypoint) bool {
 	return isStableDestination(w, m, cell) && !hasMalus(w, m, cell) && walkableAt(w, foot, cell.X, cell.Y, cell.Z)
 }
 
-// startCell is PrepareRamNearestTarget.calculateRammingStartPosition: the
-// reachable cell furthest from the target along a walkable row, at least
-// four away, nearest the goat first.
 func (g *goatRamGoal) startCell(w World, target Waypoint) (Waypoint, bool) {
 	if !g.walkable(w, target) {
 		return Waypoint{}, false
@@ -358,11 +301,6 @@ func distSq(a, b Waypoint) int64 {
 	return dx*dx + dy*dy + dz*dz
 }
 
-// CanStart runs PrepareRamNearestTarget.start once the cooldown is over and
-// the sensor has scanned: one look for the nearest visible target, with the
-// fail cooldown when there is none or no run-up cell. A charge cut short by
-// its timeout resumes.
-// vanilla: PrepareRamNearestTarget.start, PrepareRamNearestTarget.stop
 func (g *goatRamGoal) CanStart(t *tickView) bool {
 	r := &g.m.Goat.ram
 	if r.phase == goatCharging {
@@ -400,9 +338,6 @@ func (g *goatRamGoal) CanStart(t *tickView) bool {
 	return true
 }
 
-// failRam is PrepareRamNearestTarget.stop without a ram target: the raise
-// head event goes out even though the head never lowered.
-// vanilla: PrepareRamNearestTarget.stop
 func (g *goatRamGoal) failRam(t *tickView) {
 	g.m.Goat.ram.cooldown = goatFailGap(g.m.Goat.Screaming)
 	t.events = append(t.events, MobEvent{Mob: g.m, Kind: MobGoatRaisedHead})
@@ -448,9 +383,6 @@ func (g *goatRamGoal) Tick(t *tickView) {
 	}
 }
 
-// prepareTick walks to the run-up cell, restarts the plan when the target
-// moves to another cell, and starts the charge after twenty ticks there.
-// vanilla: PrepareRamNearestTarget.tick
 func (g *goatRamGoal) prepareTick(t *tickView) {
 	r, m := &g.m.Goat.ram, g.m
 	v, ok := g.victimByID(t, r.targetID)
@@ -486,8 +418,6 @@ func (g *goatRamGoal) prepareTick(t *tickView) {
 	if r.atStart <= goatRamPrepare {
 		return
 	}
-	// The ram aims at the far edge of the target's cell.
-	// vanilla: PrepareRamNearestTarget.getEdgeOfBlock
 	r.edgeX = float64(r.targetCell.X) + 0.5 + 0.5*float64(sign32(r.targetCell.X-r.startCell.X))
 	r.edgeZ = float64(r.targetCell.Z) + 0.5 + 0.5*float64(sign32(r.targetCell.Z-r.startCell.Z))
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobGoatSounded, Pitch: m.VoicePitch(),
@@ -496,9 +426,6 @@ func (g *goatRamGoal) prepareTick(t *tickView) {
 	g.beginCharge(t)
 }
 
-// beginCharge is RamTarget.start: aim along the line from the edge to the
-// goat's cell and walk to the edge.
-// vanilla: RamTarget.start
 func (g *goatRamGoal) beginCharge(t *tickView) {
 	r, m := &g.m.Goat.ram, g.m
 	cell := m.cell()
@@ -521,9 +448,6 @@ func sign32(v int32) int32 {
 	return 0
 }
 
-// chargeTick is RamTarget.tick: hurt and shove the first thing in the goat's
-// box, or snap a horn on a block ahead, or give up once the walk is over.
-// vanilla: RamTarget.tick
 func (g *goatRamGoal) chargeTick(t *tickView) {
 	r, m := &g.m.Goat.ram, g.m
 	for _, v := range g.victims(t) {
@@ -535,21 +459,15 @@ func (g *goatRamGoal) chargeTick(t *tickView) {
 		if m.IsBaby() {
 			force = goatBabyKnockback
 		}
-		// vanilla: clamp(getSpeed() * 1.65, 0.2, 3.0), getSpeed being the
-		// ram's pace times the movement speed
 		speed := math.Min(math.Max(float64(float32(goatRamPace*m.pace()))*goatRamSpeedFactor, 0.2), 3.0)
-		// vanilla: RamTarget.tick speedBoostPower, 0.25 a level of speed less slowness
 		speed += 0.25 * float64(m.effectLevel(mobEffectSpeed)-m.effectLevel(mobEffectSlowness))
 		if v.stand {
-			// vanilla: ArmorStand.hurtServer refuses a mob_attack_no_aggro blow,
-			// then RamTarget.tick shoves it all the same.
 			t.events = append(t.events, MobEvent{Mob: m, Kind: MobGoatRammedStand, Player: Player{EntityID: v.id},
 				RamYaw: yawToward(-r.dirX, -r.dirZ), RamPush: speed * force})
 			g.impact(t)
 			g.finish(t)
 			return
 		}
-		// The player the strike names is the victim whichever kind it is.
 		damage := float64(float32(m.attackDamage()))
 		t.events = append(t.events, MobEvent{Mob: m, Kind: MobAttackedPlayer, Ram: true, Damage: damage,
 			Player: Player{EntityID: v.id}, RamYaw: yawToward(-r.dirX, -r.dirZ), RamPush: speed * force})
@@ -575,10 +493,6 @@ func (g *goatRamGoal) impact(t *tickView) {
 	t.events = append(t.events, MobEvent{Mob: g.m, Kind: MobGoatSounded, Pitch: 1, SoundID: g.m.RamImpactSound()})
 }
 
-// hornSnaps is RamTarget.hasRammedHornBreakingBlock: the block a unit step
-// along the horizontal motion reaches, or the one above, is in
-// snaps_goat_horn.
-// vanilla: RamTarget.hasRammedHornBreakingBlock
 func (g *goatRamGoal) hornSnaps(w World) bool {
 	m := g.m
 	x, z := m.X, m.Z
@@ -598,7 +512,6 @@ func (g *goatRamGoal) raiseHead(t *tickView) {
 	}
 }
 
-// finish is RamTarget.finishRam.
 func (g *goatRamGoal) finish(t *tickView) {
 	r := &g.m.Goat.ram
 	t.events = append(t.events, MobEvent{Mob: g.m, Kind: MobGoatRaisedHead})
@@ -615,18 +528,12 @@ func (g *goatRamGoal) Stop(t *tickView) {
 		r.cooldown = goatFailGap(g.m.Goat.Screaming)
 		r.phase, r.lowered = goatIdle, false
 	case goatCharging:
-		// RamTarget has no stop: the ram target stays and the charge restarts.
 	}
 	g.m.stopSeeking()
 }
 
-// SetGoatRamCooldown sets the RAM_COOLDOWN_TICKS memory.
 func (m *Mob) SetGoatRamCooldown(ticks int) { m.Goat.ram.cooldown = ticks }
 
-// SetLoadedYaw is Entity.load's rotation: head yaw is set before body yaw,
-// and a goat's head stays within 15 degrees of the body it had before, 0 on
-// a fresh mob.
-// vanilla: Entity.load, Goat.setYHeadRot
 func (m *Mob) SetLoadedYaw(yaw float32) {
 	m.Yaw, m.HeadYaw = yaw, yaw
 	if m.Type == TypeGoat {
@@ -641,7 +548,4 @@ func (m *Mob) SetLoadedYaw(yaw float32) {
 	m.look.bodyYaw, m.look.bodyYawSet = yaw, true
 }
 
-// SeedBodyYaw sets the body yaw a fresh mob spawns with, ahead of any
-// SetLoadedYaw.
-// vanilla: EntityType.create
 func (m *Mob) SeedBodyYaw(yaw float32) { m.look.bodyYaw, m.look.bodyYawSet = yaw, true }

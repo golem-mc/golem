@@ -7,12 +7,8 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// gatewaySweepCells caps the cells one tick's sweep visits.
-// vanilla: Entity.maxMovementIterations
 const gatewaySweepCells = 16
 
-// EndGatewayInside finds a gateway overlapping the body or its movement.
-// vanilla: Entity.checkInsideBlocks, applyEffectsFromBlocks
 func EndGatewayInside(w World, from, to AABB) (x, y, z int32, found bool) {
 	hit := func(box AABB) bool {
 		box.insideCells(func(bx, by, bz int32) {

@@ -1,25 +1,16 @@
 package world
 
 import (
-	"strconv"
 	"sync"
 
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"github.com/golem-mc/golem/internal/server/world/terrain"
 	"github.com/golem-mc/golem/nbt"
-	"github.com/golem-mc/golem/registry"
 )
 
-// netherFortress holds the fortress's block states and grown starts, the same
-// for every chunk reading them.
 type netherFortress struct {
-	states  levelgen.FortressStates
-	chest   [4]uint16
-	chests  map[uint16]bool
-	liquids map[uint16]bool
-	spawner uint16
-	mu      sync.Mutex
-	starts  map[[2]int32]*levelgen.FortressStart
+	mu     sync.Mutex
+	starts map[[2]int32]*levelgen.FortressStart
 }
 
 const (
@@ -39,42 +30,7 @@ var fenceDirNames = [4]string{"north", "east", "south", "west"}
 func (g *NetherGenerator) DisableStructures() { g.noStructures = true }
 
 func (g *NetherGenerator) initFortress() {
-	f := &g.fortress
-	mustState := func(name string, overrides map[string]string) uint16 {
-		state, ok := registry.FindState(name, overrides)
-		if !ok {
-			panic("the block registry has no " + name)
-		}
-		return state
-	}
-	f.states.Air = airState
-	f.states.NetherBricks = mustState("minecraft:nether_bricks", nil)
-	f.states.SoulSand = g.soulSandState
-	f.states.NetherWart = mustState("minecraft:nether_wart", nil)
-	f.states.Lava = g.lavaState
-	for mask := range f.states.Fence {
-		props := map[string]string{}
-		for d, name := range fenceDirNames {
-			props[name] = strconv.FormatBool(mask&(1<<d) != 0)
-		}
-		f.states.Fence[mask] = mustState("minecraft:nether_brick_fence", props)
-	}
-	for d, name := range fenceDirNames {
-		f.states.Stairs[d] = mustState("minecraft:nether_brick_stairs", map[string]string{"facing": name})
-		f.chest[d] = mustState("minecraft:chest", map[string]string{"facing": name})
-	}
-	f.spawner = mustState("minecraft:spawner", nil)
-	f.chests = map[uint16]bool{}
-	for _, st := range registry.AllStates["minecraft:chest"] {
-		f.chests[st.ID] = true
-	}
-	f.liquids = map[uint16]bool{}
-	for _, name := range []string{"minecraft:lava", "minecraft:water"} {
-		for _, st := range registry.AllStates[name] {
-			f.liquids[st.ID] = true
-		}
-	}
-	f.starts = map[[2]int32]*levelgen.FortressStart{}
+	g.fortress.starts = map[[2]int32]*levelgen.FortressStart{}
 }
 
 // fortressInCell returns the fortress starting in a nether_complexes cell, or
@@ -143,58 +99,13 @@ func (r *decorRegion) placeFortress(decorationSeed int64, nx, nz int32) {
 	g := r.g
 	const reach = netherFortressReach
 	r.rng.SetFeatureSeed(decorationSeed, levelgen.NetherFortressIndex, levelgen.NetherComplexStep)
-	lw := &fortressLevel{r: r}
 	for gz := floorDiv(nz-reach, levelgen.NetherComplexSpacing); gz <= floorDiv(nz+reach, levelgen.NetherComplexSpacing); gz++ {
 		for gx := floorDiv(nx-reach, levelgen.NetherComplexSpacing); gx <= floorDiv(nx+reach, levelgen.NetherComplexSpacing); gx++ {
 			if s := g.fortressInCell(gx, gz); s != nil && s.Intersects(nx, nz) {
-				s.PlaceInChunk(lw, &g.fortress.states, r.rng, nx, nz)
+				r.placeFortressStart(s, nx, nz)
 			}
 		}
 	}
-}
-
-// fortressLevel is the region as a fortress writes it.
-type fortressLevel struct{ r *decorRegion }
-
-// owner is the proto of the chunk a position is in, which keeps what the
-// fortress placed there.
-func (l *fortressLevel) owner(x, z int) *decorProto {
-	return l.r.protoAt(int32(x), int32(z))
-}
-
-func (l *fortressLevel) Block(x, y, z int) uint16 { return l.r.get(int32(x), int32(y), int32(z)) }
-
-func (l *fortressLevel) SetBlock(x, y, z int, state uint16) {
-	l.r.set(int32(x), int32(y), int32(z), state)
-}
-
-func (l *fortressLevel) ReplaceableByStructures(state uint16) bool {
-	return l.r.g.isAir(state) || l.r.g.fortress.liquids[state]
-}
-
-func (l *fortressLevel) SolidRender(state uint16) bool { return registry.IsSolidRender(state) }
-
-func (l *fortressLevel) IsChest(state uint16) bool { return l.r.g.fortress.chests[state] }
-
-func (l *fortressLevel) PlaceChest(x, y, z, facing int) {
-	l.SetBlock(x, y, z, l.r.g.fortress.chest[facing])
-	p := l.owner(x, z)
-	p.entities = append(p.entities, protoEntity{x: int32(x) & 15, y: int32(y), z: int32(z) & 15, lootSeed: l.r.rng.NextLong()})
-}
-
-func (l *fortressLevel) PlaceSpawner(x, y, z int) {
-	l.SetBlock(x, y, z, l.r.g.fortress.spawner)
-	p := l.owner(x, z)
-	p.entities = append(p.entities, protoEntity{spawner: true, x: int32(x) & 15, y: int32(y), z: int32(z) & 15})
-}
-
-func (l *fortressLevel) FenceAt(x, y, z int) {
-	l.r.markShape(int32(x), int32(y), int32(z))
-}
-
-func (l *fortressLevel) ScheduleFluid(x, y, z int) {
-	p := l.owner(x, z)
-	p.sources = append(p.sources, posKey{int32(x) & 15, int32(y), int32(z) & 15})
 }
 
 // fortressStartNBT is the start as a chunk saves it under structures.starts.

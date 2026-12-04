@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// loadPackTags reads the pack tags of every registry a pack can change.
-// vanilla: TagLoader.loadTagsForRegistry
 func loadPackTags(dirs []string, skip func(file string, err error)) (registry.PackTags, error) {
 	out := registry.PackTags{}
 	filters := datapack.LoadFilters(dirs)
@@ -19,7 +17,6 @@ func loadPackTags(dirs []string, skip func(file string, err error)) (registry.Pa
 		if err != nil {
 			return nil, err
 		}
-		// A built-in tag file a filter hides is gone: the tag starts empty.
 		if filters.Any() {
 			for _, name := range builtinTagNames(reg) {
 				ns, path, _ := strings.Cut(name, ":")
@@ -55,12 +52,8 @@ func loadPackTags(dirs []string, skip func(file string, err error)) (registry.Pa
 	return out, nil
 }
 
-// unappliedTagRegistries get built-in tags sent but pack tags ignored.
 var unappliedTagRegistries = []string{"minecraft:game_event", "minecraft:potion", "minecraft:point_of_interest_type"}
 
-// preparePackTags builds a replacement lookup for decoding and publication.
-// A server without pack tags reuses the process-wide tags unless it had tags
-// of its own to clear.
 func (s *Server) preparePackTags(tags registry.PackTags) *registry.TagLookup {
 	if len(tags) == 0 && !s.packTagsApplied {
 		return nil
@@ -72,7 +65,6 @@ func (s *Server) preparePackTags(tags registry.PackTags) *registry.TagLookup {
 	return lookup
 }
 
-// builtinTagNames lists the built-in tags of a registry.
 func builtinTagNames(reg string) []string {
 	var names []string
 	for _, r := range registry.Tags {

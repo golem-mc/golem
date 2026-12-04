@@ -15,7 +15,7 @@ func (m *Mob) dragonTick(w World, players []Player, others []*Mob, out []MobEven
 		d := m.dragon
 		d.deathTime++
 		out = append(out, MobEvent{Mob: m, Kind: MobDragonDeath, Status: int32(d.deathTime), X: m.X, Y: m.Y, Z: m.Z})
-		m.Y += float64(float32(0.1)) // vanilla: EnderDragon.tickDeath
+		m.Y += float64(float32(0.1))
 		m.dragonParts()
 		if d.deathTime >= 200 {
 			m.gone = true
@@ -50,7 +50,6 @@ func (m *Mob) dragonTick(w World, players []Player, others []*Mob, out []MobEven
 	return m.dragonWalls(w, out)
 }
 
-// vanilla: EnderDragon.aiStep, knockBack, hurt
 func (m *Mob) dragonContacts(players []Player, others []*Mob, out []MobEvent) []MobEvent {
 	if m.HurtTime != 0 {
 		return out
@@ -109,7 +108,6 @@ func (m *Mob) dragonContacts(players []Player, others []*Mob, out []MobEvent) []
 var dragonImmune = registry.BlockTagOf("minecraft:dragon_immune")
 var dragonTransparent = registry.BlockTagOf("minecraft:dragon_transparent")
 
-// vanilla: EnderDragon.checkWalls
 func (m *Mob) dragonWalls(w World, out []MobEvent) []MobEvent {
 	m.dragon.inWall = false
 	var removed map[[3]int32]bool
@@ -147,7 +145,6 @@ func (m *Mob) dragonWalls(w World, out []MobEvent) []MobEvent {
 			}
 		}
 		if destroyed {
-			// vanilla: LevelEvent.PARTICLES_DRAGON_BLOCK_BREAK
 			out = append(out, MobEvent{Mob: m, Kind: MobLevelEvent, Status: 2008, X: float64(x0 + int32(m.Rand.Intn(int(x1-x0+1)))), Y: float64(y0 + int32(m.Rand.Intn(int(y1-y0+1)))), Z: float64(z0 + int32(m.Rand.Intn(int(z1-z0+1))))})
 		}
 	}

@@ -10,13 +10,8 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// benchExecuteTp is the issue's command-block workload: every tagged armor
-// stand teleported onto itself.
 const benchExecuteTp = "execute as @e[type=armor_stand,tag=mcb] at @s run tp @s ~ ~ ~"
 
-// newCommandBenchServer starts a server on the flat test world holding the
-// spawn chunk, with stands tagged armor stands standing in it. The tick loop
-// is never started.
 func newCommandBenchServer(tb testing.TB, stands int) (*Server, *world.World) {
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -27,8 +22,6 @@ func newCommandBenchServer(tb testing.TB, stands int) (*Server, *world.World) {
 		tb.Fatalf("create server: %v", err)
 	}
 	s.SetSpawning(false)
-	// The command block's admin lines go to the log; keep them out of the
-	// measurement.
 	logger := slog.Default()
 	slog.SetDefault(slog.New(slog.DiscardHandler))
 	w := s.world
@@ -46,15 +39,10 @@ func newCommandBenchServer(tb testing.TB, stands int) (*Server, *world.World) {
 	return s, w
 }
 
-// BenchmarkCommandBlockExecute runs one command block's command, the step a
-// repeating command block takes every tick.
 func BenchmarkCommandBlockExecute(b *testing.B) {
 	benchCommandBlockExecute(b, 10, true)
 }
 
-// BenchmarkCommandBlockExecute100Silent is the same step over a hundred
-// entities, with the command block output and the admin log turned off, so
-// no receiver is left for the teleport's feedback.
 func BenchmarkCommandBlockExecute100Silent(b *testing.B) {
 	benchCommandBlockExecute(b, 100, false)
 }
@@ -85,8 +73,6 @@ func benchCommandBlockLine(b *testing.B, stands int, rules func(*Server), nbt, l
 	}
 }
 
-// BenchmarkCommandBlockExecuteAsScore runs a command block that keeps no
-// output over 40 stands, each adding to a score.
 func BenchmarkCommandBlockExecuteAsScore(b *testing.B) {
 	rule := func(s *Server) {
 		s.SetGameRule(world.RuleCommandBlockOutput.String(), false)
@@ -96,9 +82,6 @@ func BenchmarkCommandBlockExecuteAsScore(b *testing.B) {
 		"execute as @e[type=armor_stand,tag=mcb] run scoreboard players add @s k 1")
 }
 
-// BenchmarkRconLongExecuteChain matches and runs an execute of about 32k
-// characters, the most a chat command carries, chaining as @s over one
-// armor stand.
 func BenchmarkRconLongExecuteChain(b *testing.B) {
 	s, _ := newCommandBenchServer(b, 1)
 	line := "execute as @e[type=armor_stand,tag=mcb] " + strings.Repeat("as @s ", 32700/6) + "run tp @s ~ ~ ~"
@@ -112,7 +95,6 @@ func BenchmarkRconLongExecuteChain(b *testing.B) {
 	}
 }
 
-// BenchmarkRconExecute runs the same command over RCON.
 func BenchmarkRconExecute(b *testing.B) {
 	s, _ := newCommandBenchServer(b, 10)
 	if out := s.RunRconLine(benchExecuteTp); len(out) != 10 {
@@ -125,7 +107,6 @@ func BenchmarkRconExecute(b *testing.B) {
 	}
 }
 
-// BenchmarkTellEffectPlain sends an effect with nothing to send.
 func BenchmarkTellEffectPlain(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	b.ReportAllocs()
@@ -135,8 +116,6 @@ func BenchmarkTellEffectPlain(b *testing.B) {
 	}
 }
 
-// BenchmarkFillFences fills a box with fences and then air, the shape pass
-// running for every cell.
 func BenchmarkFillFences(b *testing.B) {
 	s, _ := newCommandBenchServer(b, 0)
 	s.backstopMu.Lock()

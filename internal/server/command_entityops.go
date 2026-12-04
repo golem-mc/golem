@@ -7,24 +7,20 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// entityOps is shared by every snapshot of a kind; no closures are allocated per snapshot.
 type entityOps struct {
 	tag  func(any) nbt.CompoundTag
 	kill func(*Server, any)
-	// pos is the Pos the kind's saved tag holds, nil when the kind has no
-	// plain body position (or has not been checked against its tag writer).
+
 	pos func(any) (x, y, z float64)
-	// rot is the Rotation the kind's saved tag holds, nil on the same terms as pos.
+
 	rot func(any) (yaw, pitch float32)
 }
 
-// withRot sets how a kind's saved Rotation is read without building the tag.
 func withRot[E any](ops entityOps, rot func(E) (yaw, pitch float32)) entityOps {
 	ops.rot = func(ref any) (float32, float32) { return rot(ref.(E)) }
 	return ops
 }
 
-// withPos sets how a kind's saved Pos is read without building the tag.
 func withPos[E any](ops entityOps, pos func(E) (x, y, z float64)) entityOps {
 	ops.pos = func(ref any) (float64, float64, float64) { return pos(ref.(E)) }
 	return ops
@@ -37,7 +33,6 @@ func entityOpsFor[E any, T nbt.CompoundTag](tag func(E) T, kill func(*Server, E)
 	}
 }
 
-// entityDataWriter calls saveWithoutId without first inserting id, which can grow the table.
 func entityDataWriter[E any](write func(E, string) *nbt.OrderedCompound) func(E) *nbt.OrderedCompound {
 	return func(ent E) *nbt.OrderedCompound { return write(ent, "") }
 }
@@ -73,8 +68,6 @@ var (
 )
 
 func init() {
-	// Dragon completion can destroy containers and resolve entity snapshots,
-	// which read this table; assigning here breaks that initialization cycle.
 	mobEntityOps = withPos(entityOpsFor(mobDataTag, (*Server).killMob), func(ent *mobEntity) (x, y, z float64) {
 		m := ent.mob
 		x, z = m.X, m.Z

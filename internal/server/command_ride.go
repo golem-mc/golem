@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Vehicle is the player's boat, cart, mob or cushion as a command entity.
 // The vehicles' locks are taken one after the other, never together.
 func (c *client) Vehicle() (command.Entity, bool) {
 	if it := c.vehicle.Load(); it != nil {
@@ -46,14 +45,10 @@ func (c *client) Vehicle() (command.Entity, bool) {
 	return nil, false
 }
 
-// HasIndirectPassenger reports whether the entity rides the player, however
-// many seats up. vanilla: Entity.getSelfAndPassengers
 func (c *client) HasIndirectPassenger(command.Entity) bool {
 	return false
 }
 
-// StartRiding seats the player on a boat, cart, mob or cushion; other
-// vehicles are refused. vanilla: Entity.startRiding
 func (c *client) StartRiding(vehicle command.Entity) bool {
 	snap, ok := vehicle.(*entitySnapshot)
 	if !ok {
@@ -74,8 +69,6 @@ func (c *client) StartRiding(vehicle command.Entity) bool {
 	return false
 }
 
-// StopRiding takes the player off whatever they ride, stepping them out.
-// vanilla: Entity.stopRiding
 func (c *client) StopRiding() {
 	c.dismountBoat(true)
 	c.dismountMinecart(true)
@@ -83,7 +76,6 @@ func (c *client) StopRiding() {
 	c.dismountCushion(true)
 }
 
-// Vehicle is the boat or mob a mob sits on, as a command entity.
 func (e *entitySnapshot) Vehicle() (command.Entity, bool) {
 	if v, ok := e.srv.seatedOn(e.ref); ok {
 		return v, true
@@ -126,8 +118,6 @@ func (e *entitySnapshot) Vehicle() (command.Entity, bool) {
 	return snap, true
 }
 
-// HasIndirectPassenger reports whether the entity rides this mob, directly
-// or via other mobs. vanilla: Entity.getSelfAndPassengers
 func (e *entitySnapshot) HasIndirectPassenger(other command.Entity) bool {
 	if o, ok := other.(*entitySnapshot); ok && o != e && e.srv.seatChainHas(e.srv.seatParent(o.uuid), e.uuid) {
 		return true
@@ -155,8 +145,6 @@ func (e *entitySnapshot) HasIndirectPassenger(other command.Entity) bool {
 	return walk(ent.mob)
 }
 
-// StartRiding seats the entity on a supported vehicle.
-// vanilla: Entity.startRiding
 func (e *entitySnapshot) StartRiding(vehicle command.Entity) bool {
 	snap, ok := vehicle.(*entitySnapshot)
 	if !ok {
@@ -187,8 +175,6 @@ func (e *entitySnapshot) StartRiding(vehicle command.Entity) bool {
 	return e.srv.mountMobOnFixture(ent, e.srv.seatHostOf(snap, ent.w))
 }
 
-// StopRiding releases a command entity from its vehicle.
-// vanilla: Entity.stopRiding
 func (e *entitySnapshot) StopRiding() {
 	if _, ok := e.ref.(bodyRider); ok {
 		e.dismountSeat()
@@ -201,17 +187,11 @@ func (e *entitySnapshot) StopRiding() {
 	}
 }
 
-// mountMobOnBoat seats a mob on a boat ignoring capacity and water, as
-// /ride mount does, dropping its leash and leaving any mob vehicle first,
-// as the boat tick's push does. The boat and mob locks are never held
-// together. It reports whether the mob was seated.
-// vanilla: Entity.startRiding, Mob.startRiding
+// The boat and mob locks are never held together.
 func (s *Server) mountMobOnBoat(ent *mobEntity, it *boatEntity) bool {
 	return s.seatMobOnBoat(ent, it, true)
 }
 
-// seatMobOnBoat suppresses the mount event when restoring a cross-dimension rider.
-// vanilla: Entity.teleportCrossDimension
 func (s *Server) seatMobOnBoat(ent *mobEntity, it *boatEntity, sendEvent bool) bool {
 	s.mobsMu.Lock()
 	if ent.vehicle != nil || !ent.mob.Alive() {
@@ -249,7 +229,6 @@ func (s *Server) seatMobOnBoat(ent *mobEntity, it *boatEntity, sendEvent bool) b
 	ent.vehicle = it
 	m.Carrier = it.uuid
 	m.StartRiding()
-	// A leashed mob mounts free of its lead, as Mob.startRiding drops it.
 	if holder := m.RemoveLeash(); holder != 0 {
 		drop = mobLeashDrop{w: ent.w, mobID: m.ID, holder: holder, x: m.X, y: m.Y, z: m.Z}
 		dropped = true
@@ -271,9 +250,6 @@ func (s *Server) seatMobOnBoat(ent *mobEntity, it *boatEntity, sendEvent bool) b
 	return true
 }
 
-// mountMobOnMob seats a mob on another ignoring both's rules, as /ride
-// mount does, dropping its leash first. It reports whether it was seated.
-// vanilla: Entity.startRiding, Mob.startRiding
 func (s *Server) mountMobOnMob(ent, mount *mobEntity) bool {
 	s.mobsMu.Lock()
 	m, veh := ent.mob, mount.mob
@@ -286,7 +262,6 @@ func (s *Server) mountMobOnMob(ent, mount *mobEntity) bool {
 		drop    mobLeashDrop
 		dropped bool
 	)
-	// A leashed mob mounts free of its lead, as Mob.startRiding drops it.
 	if holder := m.RemoveLeash(); holder != 0 {
 		drop = mobLeashDrop{w: ent.w, mobID: m.ID, holder: holder, x: m.X, y: m.Y, z: m.Z}
 		dropped = true
@@ -303,8 +278,6 @@ func (s *Server) mountMobOnMob(ent, mount *mobEntity) bool {
 	return true
 }
 
-// mobLeftItsMount sets a mob down beside the mob it rides, or on top of it.
-// vanilla: Entity.stopRiding
 func (s *Server) mobLeftItsMount(ent *mobEntity) {
 	s.mobsMu.Lock()
 	veh := ent.mob.Vehicle

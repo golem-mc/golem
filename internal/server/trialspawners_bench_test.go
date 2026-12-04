@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkTickTrialSpawnersPeaceful ticks 100 waiting trial spawners that
-// cannot spawn.
 func BenchmarkTickTrialSpawnersPeaceful(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	state, ok := registry.WithProps(registry.BlockTrialSpawner.DefaultState(),

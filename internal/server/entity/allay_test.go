@@ -3,10 +3,12 @@ package entity
 import (
 	"math"
 	"testing"
+
+	"github.com/golem-mc/golem/registry"
 )
 
 func TestAllayFlyInputAcceleratesByTheControlSpeed(t *testing.T) {
-	speed := kinds[TypeAllay].speed
+	speed := NewMob(TypeAllay, 1, 0, 64, 0, 1).defaultAttribute(registry.AttributeMovementSpeed)
 	for _, factor := range []float64{1, 2.25} {
 		m := NewMob(TypeAllay, 1, 0, 64, 0, 1)
 		m.Yaw = 0

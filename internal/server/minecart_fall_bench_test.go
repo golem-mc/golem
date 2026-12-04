@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// BenchmarkTickMinecartsOccupiedLandings measures 200 occupied carts landing
-// ten blocks in one tick, including rider damage and tracking for eight watchers.
 func BenchmarkTickMinecartsOccupiedLandings(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	type occupied struct {
@@ -28,8 +26,6 @@ func BenchmarkTickMinecartsOccupiedLandings(b *testing.B) {
 		carts = append(carts, occupied{cart, mob, x, z})
 	}
 	land := func() {
-		// A fast downward step lands the full ten blocks in this tick. Reset
-		// health and the hurt window so every iteration exercises a whole hurt.
 		for _, c := range carts {
 			c.cart.cart.X, c.cart.cart.Y, c.cart.cart.Z = c.x, float64(world.GroundLevel)+10, c.z
 			c.cart.cart.VX, c.cart.cart.VY, c.cart.cart.VZ = 0, -11, 0

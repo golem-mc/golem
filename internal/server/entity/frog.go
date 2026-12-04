@@ -11,43 +11,33 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TypeFrog is minecraft:frog.
 const TypeFrog = registry.EntityTypeFrog
 
 func init() {
-	// vanilla: EntityTypes.FROG, Frog.createAttributes
 	kinds[TypeFrog] = &kind{
 		fireAverse:   true,
 		headRotSpeed: 35, maxHeadYRot: 5,
 		name: "Frog", width: 0.5, height: 0.5, eyeHeight: float64(float32(0.5) * float32(0.85)),
-		maxHealth: 10, speed: 1, attackDamage: 10, stepHeight: 1,
 		temptTag: &registry.ItemTagIDFrogFood, temptPace: 1.25, strollPace: 1,
-		// vanilla: Frog.playStepSound
 		sounds:          MobSounds{Ambient: registry.SoundEntityFrogAmbient, Hurt: registry.SoundEntityFrogHurt, Death: registry.SoundEntityFrogDeath, Step: registry.SoundEntityFrogStep, Eat: registry.SoundEntityFrogEat},
-		ambientInterval: 120, // vanilla: Animal.getAmbientSoundInterval
+		ambientInterval: 120,
 	}
 	mobTracking[TypeFrog] = tracking{rangeChunks: 10, updateInterval: 3}
 }
 
-// finalizeFrog draws the variant from the frog_variant spawn conditions, then
-// the long jump cooldown.
-// vanilla: Frog.finalizeSpawn
 func (m *Mob) finalizeFrog(dice Dice, ctx rules.SpawnContext) {
 	if v, ok := rules.SelectVariantToSpawn("minecraft:frog_variant", ctx, dice); ok {
 		m.Variant = v
 	}
-	m.frog.jump.cooldown = rollJumpGap(m, dice) // vanilla: FrogAi.initMemories
+	m.frog.jump.cooldown = rollJumpGap(m, dice)
 }
 
-// FinishTadpoleGrowth finalizes a conversion and fits the larger body in the world.
-// vanilla: Tadpole.ageUp
 func (m *Mob) FinishTadpoleGrowth(w World, old *Mob, biome registry.Biome) {
 	m.FinalizeSpawn(m.SpawnDice(), biome, nil, rules.LocalDifficulty{})
 	m.Persistence = true
 	m.refreshDimensions(w, old.width(), old.height())
 }
 
-// vanilla: ShootTongue.State
 const (
 	frogTongueIdle = iota
 	frogTongueMoving
@@ -55,25 +45,19 @@ const (
 	frogTongueEating
 )
 
-// frogTongue holds the attack memory and ShootTongue's animation counters.
 type frogTongue struct {
 	target                              int32
 	phase, timer, elapsed, repath, scan int
-	// Entity IDs are unique during this unsaved, 100-tick memory.
-	unreachable []int32
-	expiry      int
+	unreachable                         []int32
+	expiry                              int
 
-	// jump is LONG_JUMP's state and croak the idle Croak behaviour's counter;
-	// croaking is the CROAKING pose.
 	jump     goatJump
 	croak    int
 	croaking bool
 
-	// speed and up are the smooth swimming move control's water input.
 	speed, up float64
 }
 
-// FrogTongueTarget returns the synched tongue target, or zero when absent.
 func (m *Mob) FrogTongueTarget() int32 {
 	if m.frog.phase == frogTongueIdle {
 		return 0
@@ -81,27 +65,20 @@ func (m *Mob) FrogTongueTarget() int32 {
 	return m.frog.target
 }
 
-// The frog's long jump and croak numbers.
-// vanilla: FrogAi.initJumpActivity, Croak
 const (
-	frogJumpGapMin   = 100 // FrogAi.TIME_BETWEEN_LONG_JUMPS
+	frogJumpGapMin   = 100
 	frogJumpGapMax   = 140
-	frogJumpHeight   = 2 // LongJumpToPreferredBlock's maxLongJumpHeight
-	frogJumpWidth    = 4 // maxLongJumpWidth
+	frogJumpHeight   = 2
+	frogJumpWidth    = 4
 	frogPreferChance = 0.5
-	frogCroakTicks   = 60 // Croak.CROAK_TICKS
+	frogCroakTicks   = 60
 	frogCroakTimeout = 100
 )
 
-// frogGround marks the frogs_spawnable_on tag.
 var frogGround = registry.BlockTagOf("minecraft:frogs_spawnable_on")
 
 var frogPreferJumpTag = registry.BlockTagOf("minecraft:frog_prefer_jump_to")
 
-// frogAcceptsLanding is FrogAi.isAcceptableLandingSpot up to
-// defaultAcceptableLandingSpot: decided is true when the answer is final. A
-// fluid in the cell, below or above refuses; a preferred block or a trapdoor
-// (path type TRAPDOOR) accepts.
 func frogAcceptsLanding(w World, cell Waypoint) (ok, decided bool) {
 	for dy := int32(-1); dy <= 1; dy++ {
 		if world.HoldsFluid(w.BlockAt(cell.X, cell.Y+dy, cell.Z)) {
@@ -115,28 +92,20 @@ func frogAcceptsLanding(w World, cell Waypoint) (ok, decided bool) {
 	return isTrapdoorPathType(state) || world.IsAirState(state) && isTrapdoorPathType(below), false
 }
 
-// frogJumpBlocked says a higher activity (tongue, lay spawn) or a lure, a
-// mate, or the water rules the LONG_JUMP activity out.
-// vanilla: FrogAi.initJumpActivity's memory requirements
 func (m *Mob) frogJumpBlocked(tempt *temptGoal, t *tickView) bool {
 	return m.frog.target != 0 || m.pregnant && !m.InWater() || m.InLove > 0 || tempt.player(t) != nil
 }
 
-// FrogCroaking reports the CROAKING pose.
 func (m *Mob) FrogCroaking() bool { return m.Type == TypeFrog && m.frog.croaking }
 
-// SetFrogLongJumpCooldown sets the frog's LONG_JUMP_COOLDOWN_TICKS memory.
 func (m *Mob) SetFrogLongJumpCooldown(ticks int) { m.frog.jump.cooldown = ticks }
 
-// FrogUsingTongue reports the USING_TONGUE pose.
 func (m *Mob) FrogUsingTongue() bool { return m.Type == TypeFrog && m.frog.phase >= frogTongueCatching }
 
-// vanilla: Frog.canEat
 func frogCanEat(o *Mob) bool {
 	return o.Alive() && !o.Invulnerable && (!o.isCube() || o.Size == 1) && registry.EntityType(o.TypeID()).InTag(registry.EntityTypeTagIDFrogFood)
 }
 
-// vanilla: FrogAttackablesSensor, Sensor.tick
 func (m *Mob) frogBrainStep(t *tickView) {
 	f := &m.frog
 	if f.jump.cooldown > 0 {
@@ -177,11 +146,8 @@ func (g *frogTongueGoal) prey(t *tickView) *Mob {
 	return t.mobByID(target)
 }
 
-// vanilla: ShootTongue.checkExtraStartConditions, canPathfindToTarget
 func (g *frogTongueGoal) CanStart(t *tickView) bool {
 	m, f := g.m, &g.m.frog
-	// A running croak or stroll (WALK_TARGET present) finishes first; the
-	// target is kept for afterwards.
 	if f.croaking || !m.navDone() {
 		return false
 	}
@@ -228,7 +194,6 @@ func (g *frogTongueGoal) Stop(*tickView) {
 	g.m.stopSeeking()
 }
 
-// vanilla: ShootTongue.tick
 func (g *frogTongueGoal) Tick(t *tickView) {
 	m, f := g.m, &g.m.frog
 	if !g.ShouldContinue(t) {
@@ -250,7 +215,6 @@ func (g *frogTongueGoal) Tick(t *tickView) {
 			sound(registry.SoundEntityFrogTongue)
 			g.m.SetMetadataFrogPhase(frogTongueCatching)
 			f.timer = 0
-			// vanilla: Vec3.normalize returns zero below 1.0E-4.
 			o.VX, o.VY, o.VZ = 0, 0, 0
 			if d >= 1e-4 {
 				o.VX, o.VY, o.VZ = (m.X-o.X)/d*0.75, (m.Y-o.Y)/d*0.75, (m.Z-o.Z)/d*0.75
@@ -278,8 +242,6 @@ func (g *frogTongueGoal) Tick(t *tickView) {
 	}
 }
 
-// frogLaySpawnGoal owns LAY_SPAWN's land search and its walk target.
-// vanilla: TryFindLandNearWater, TryLaySpawnOnFluidNearLand
 type frogLaySpawnGoal struct {
 	m        *Mob
 	cooldown int
@@ -294,7 +256,6 @@ func (g *frogLaySpawnGoal) Stop(*tickView)                  { g.m.stopSeeking() 
 
 var frogspawnSupportTag = registry.BlockTagOf("minecraft:supports_frogspawn")
 
-// frogSpawnCell returns the first supported air cell in horizontal direction order.
 func frogSpawnCell(w World, at Waypoint) (Waypoint, bool) {
 	for _, d := range [4][2]int32{{0, 1}, {-1, 0}, {0, -1}, {1, 0}} {
 		p := Waypoint{at.X + d[0], at.Y, at.Z + d[1]}
@@ -351,10 +312,6 @@ func (g *frogLaySpawnGoal) Tick(t *tickView) {
 	}
 }
 
-// frogManhattanFirst returns the cell ok accepts that comes first in the
-// box of r around at, ordered by Manhattan distance, outside at's column.
-// vanilla: BlockPos.withinBoxByManhattanDistance (ties x then y ascending,
-// +z before -z), BlockPos.differsHorizontally
 func frogManhattanFirst(at Waypoint, r int32, ok func(Waypoint) bool) (Waypoint, bool) {
 	nearest := 3*r + 1
 	var target Waypoint
@@ -375,14 +332,8 @@ func frogManhattanFirst(at Waypoint, r int32, ok func(Waypoint) bool) (Waypoint,
 	return target, found
 }
 
-// frogSwimGoal is TryFindLand, in water at range 8 and pace 1.5 and
-// otherwise at 6 and 1.0, then, while in water, the SWIM activity's stroll
-// gate. It writes a walk target and ends.
-// vanilla: FrogAi.initSwimActivity, FrogAi.initIdleActivity, TryFindLand
 type frogSwimGoal struct {
-	m *Mob
-	// landNext is each TryFindLand's nextOkStartTime in m.Age ticks, the
-	// idle one's then the swim one's.
+	m        *Mob
 	landNext [2]int
 }
 
@@ -409,7 +360,6 @@ func (g *frogSwimGoal) CanStart(t *tickView) bool {
 	if !swim {
 		return false
 	}
-	// vanilla: GateBehavior ORDERED / TRY_ALL over RandomStroll.swim(0.75f), RandomStroll.stroll(1.0f, true)
 	if p, ok := axolotlSwimPos(t.w, m); ok && m.seekTo(t.w, p[0], p[1], p[2], 0.75, 0) {
 		return true
 	}
@@ -422,22 +372,14 @@ func (g *frogSwimGoal) Start(*tickView)               {}
 func (g *frogSwimGoal) ShouldContinue(*tickView) bool { return false }
 func (g *frogSwimGoal) Tick(*tickView)                {}
 
-// A one-shot writes WALK_TARGET; ending it must not cancel MoveToTargetSink.
 func (g *frogSwimGoal) Stop(*tickView) {}
 
-// frogCanStandOn is TryFindLand's test: no fluid, an empty collision shape
-// and a sturdy top below.
-// vanilla: TryFindLand.canStandOn
 func frogCanStandOn(w World, p Waypoint) bool {
 	state := w.BlockAt(p.X, p.Y, p.Z)
 	return !world.HoldsFluid(state) && len(world.CollisionBoxes(state)) == 0 &&
 		registry.FaceSturdy(w.BlockAt(p.X, p.Y-1, p.Z), 1, registry.SupportFull)
 }
 
-// frogCroakGoal is Croak, which RunOne picks with weight 3 of the idle
-// activity's 7 (stroll 1, look-walk 1, on-ground no-op 2) on any tick without
-// a walk target.
-// vanilla: Croak, FrogAi.initIdleActivity
 type frogCroakGoal struct{ m *Mob }
 
 func (g *frogCroakGoal) CanStart(*tickView) bool {
@@ -456,9 +398,6 @@ func (g *frogCroakGoal) ShouldContinue(*tickView) bool {
 func (g *frogCroakGoal) Stop(*tickView) { g.m.SetMetadataFrogCroaking(false) }
 func (g *frogCroakGoal) Tick(*tickView) { g.m.frog.croak++ }
 
-// frogBrainFields saves the frog's Brain memories.
-// vanilla: Brain.serialize, MemoryModuleType.IS_PREGNANT (a Unit, saved as an
-// empty compound)
 func (m *Mob) frogBrainFields(out nbt.CompoundTag, load bool) {
 	tag := out.Entries()
 	if load {
@@ -475,8 +414,6 @@ func (m *Mob) frogBrainFields(out nbt.CompoundTag, load bool) {
 	out.Set("Brain", brainTag(memories))
 }
 
-// goatBrainFields saves the goat's Brain memories.
-// vanilla: Brain.serialize, MemoryModuleType.LONG_JUMP_COOLDOWN_TICKS and RAM_COOLDOWN_TICKS
 func (m *Mob) goatBrainFields(out nbt.CompoundTag, load bool) {
 	tag := out.Entries()
 	if load {
@@ -499,14 +436,12 @@ func brainMemories(tag nbt.Compound) nbt.Compound {
 	return memories
 }
 
-// brainTicks reads a timed memory's {value}; an absent or expired memory is 0.
 func brainTicks(memories nbt.Compound, key string) int {
 	mem, _ := nbt.Get[nbt.Compound](memories, key)
 	v, _ := nbt.IntValue(mem["value"])
 	return max(int(v), 0)
 }
 
-// brainGlobalPos reads a GlobalPos memory's {value}; nil when absent or malformed.
 func brainGlobalPos(memories nbt.Compound, key string) *GlobalPos {
 	mem, _ := nbt.Get[nbt.Compound](memories, key)
 	v, _ := nbt.Get[nbt.Compound](mem, "value")
@@ -518,7 +453,6 @@ func brainGlobalPos(memories nbt.Compound, key string) *GlobalPos {
 	return &GlobalPos{string(dim), p[0], p[1], p[2]}
 }
 
-// putBrainGlobalPos writes g as a GlobalPos memory; a nil g writes nothing.
 func putBrainGlobalPos(memories *memoryMap, key string, g *GlobalPos) {
 	if g != nil {
 		memories.Set(key, memoryTag(globalPosTag(*g)))

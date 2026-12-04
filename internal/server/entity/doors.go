@@ -7,24 +7,17 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// doorBlocks marks every door block: wooden, copper and iron.
 var doorBlocks = registry.BlocksInGroup(registry.GroupDoor)
 
-// doorKind is the door half of the pathfinder's PathType.
 type doorKind uint8
 
 const (
 	doorNone doorKind = iota
-	// doorOpen is PathType.DOOR_OPEN.
 	doorOpen
-	// doorWoodClosed is PathType.DOOR_WOOD_CLOSED: a closed door a hand opens.
 	doorWoodClosed
-	// doorIronClosed is PathType.DOOR_IRON_CLOSED.
 	doorIronClosed
 )
 
-// doorTable holds, per block state, its door kind and whether a hand opens
-// it, so a pathfinder cell costs one lookup rather than a property parse.
 var doorTable = func() (t struct {
 	kind   []doorKind
 	wooden []bool
@@ -49,9 +42,6 @@ var doorTable = func() (t struct {
 	return t
 }()
 
-// doorKindOf classifies a block state as a door the way the node evaluator
-// does; the iron door is the only one BlockSetType.canOpenByHand refuses.
-// vanilla: WalkNodeEvaluator.getPathTypeFromState
 func doorKindOf(state uint16) doorKind {
 	if int(state) >= len(doorTable.kind) {
 		return doorNone
@@ -59,15 +49,10 @@ func doorKindOf(state uint16) doorKind {
 	return doorTable.kind[state]
 }
 
-// isWoodenDoor reports whether the state is a door a hand opens, open or not.
-// vanilla: DoorBlock.isWoodenDoor
 func isWoodenDoor(state uint16) bool {
 	return int(state) < len(doorTable.wooden) && doorTable.wooden[state]
 }
 
-// blocksBody reports whether the block stops the path: doors and leaves
-// depend on the body's permissions and malus.
-// vanilla: WalkNodeEvaluator.getPathTypeWithinMobBB
 func (f footprint) blocksBody(state uint16) bool {
 	if blockExtent(state) == 0 || pathfindableOpen(state) {
 		return false
@@ -84,8 +69,6 @@ func (f footprint) blocksBody(state uint16) bool {
 	return true
 }
 
-// doorInFootprint reports whether a closed wooden door the body can open is
-// in its footprint at the cell.
 func doorInFootprint(w World, f footprint, x, y, z int32) bool {
 	for dx := int32(0); dx < f.fw; dx++ {
 		for dz := int32(0); dz < f.fw; dz++ {
@@ -99,10 +82,6 @@ func doorInFootprint(w World, f footprint, x, y, z int32) bool {
 	return false
 }
 
-// canOpenDoors is the navigation's canOpenDoors: a door-breaking zombie, a
-// vindicator in a raid, and every villager, piglin and copper golem.
-// vanilla: Zombie.setCanBreakDoors, Vindicator.customServerAiStep, Villager.<init>,
-// AbstractPiglin.applyOpenDoorsAbility, CopperGolem.<init>
 func (m *Mob) canOpenDoors() bool {
 	switch {
 	case m.CanBreakDoors:
@@ -113,34 +92,24 @@ func (m *Mob) canOpenDoors() bool {
 	return m.Type == TypeVillager || m.Type == TypeCopperGolem || m.isPiglin()
 }
 
-// DoorOpKind is one change a door goal asks of the world.
 type DoorOpKind uint8
 
 const (
-	// DoorOpOpen and DoorOpClose set a door's open state.
 	DoorOpOpen DoorOpKind = iota
 	DoorOpClose
-	// DoorOpCrack is a swing at the door: level event 1019 and the arm swing.
 	DoorOpCrack
-	// DoorOpProgress sets the door's crack stage, -1 clearing it.
 	DoorOpProgress
-	// DoorOpBreak removes the door and plays level events 1021 and 2001.
 	DoorOpBreak
 )
 
-// DoorOp is a door change the server applies after the tick.
 type DoorOp struct {
 	Mob     *Mob
 	Kind    DoorOpKind
 	X, Y, Z int32
-	// Stage is the crack stage of a DoorOpProgress, 0 to 10 or -1.
-	Stage int32
-	// Swing says a DoorOpCrack also swings the mob's arm; a mob already
-	// swinging does not start another.
-	Swing bool
+	Stage   int32
+	Swing   bool
 }
 
-// TakeDoorOps returns and clears the door changes the mob's goals queued.
 func (m *Mob) TakeDoorOps() []DoorOp {
 	o := m.nav.doorOps
 	m.nav.doorOps = nil
@@ -151,20 +120,14 @@ func (m *Mob) queueDoor(kind DoorOpKind, p Waypoint, stage int32) {
 	m.nav.doorOps = append(m.nav.doorOps, DoorOp{Mob: m, Kind: kind, X: p.X, Y: p.Y, Z: p.Z, Stage: stage})
 }
 
-// doorInteract is DoorInteractGoal: once the body bumps into something it
-// finds the wooden door on the path ahead, and notes when it has passed.
-// vanilla: DoorInteractGoal
 type doorInteract struct {
-	m       *Mob
-	pos     Waypoint
-	hasDoor bool
-	passed  bool
-	// dirX and dirZ are the float32 offset from the body to the door's
-	// centre at the start; a sign flip of their dot product is the pass.
+	m          *Mob
+	pos        Waypoint
+	hasDoor    bool
+	passed     bool
 	dirX, dirZ float32
 }
 
-// doorReach is the squared distance within which a path node's door counts.
 const doorReach = 2.25
 
 func (d *doorInteract) isOpen(w World) bool {
@@ -191,10 +154,6 @@ func (d *doorInteract) setOpen(w World, open bool) {
 	d.m.queueDoor(kind, d.pos, 0)
 }
 
-// canUse looks for a wooden door among the path nodes up to two past the
-// next, then at the head cell. Without a path, or at its end, it never
-// starts.
-// vanilla: DoorInteractGoal.canUse
 func (d *doorInteract) canUse(t *tickView) bool {
 	m := d.m
 	if !m.horizontalCollision {
@@ -204,8 +163,6 @@ func (d *doorInteract) canUse(t *tickView) bool {
 	if len(nav.path) == 0 {
 		return false
 	}
-	// The node list is the origin, the waypoints reached, then the two
-	// after the next.
 	reached := len(nav.passed)
 	for i := 0; i < 1+reached+min(2, len(nav.path)); i++ {
 		node := nav.origin
@@ -246,13 +203,9 @@ func (d *doorInteract) tick() {
 	}
 }
 
-// openDoorGoal is OpenDoorGoal: it opens the door in the way and, when
-// closeAfter is set, shuts it once the body is through or a second is up.
-// vanilla: OpenDoorGoal
 type openDoorGoal struct {
 	doorInteract
 	closeAfter bool
-	// gate is the extra condition of a subclass's canUse.
 	gate       func() bool
 	forgetTime int
 }
@@ -282,50 +235,31 @@ func (g *openDoorGoal) Tick(*tickView) {
 	g.tick()
 }
 
-// The door-breaking figures: the break takes 240 ticks, the crack sound
-// comes once in twenty ticks, and the progress has ten stages.
-// vanilla: BreakDoorGoal.getDoorBreakTime, tick
 const (
 	doorBreakTime  = 240
 	doorCrackOdds  = 20
 	doorBreakSteps = 10
-	// doorSwingTicks is LivingEntity.getCurrentSwingDuration without effects.
 	doorSwingTicks = 6
 )
 
-// breakDoorGoal is BreakDoorGoal: the body cracks the closed wooden door in
-// its way over doorBreakTime ticks, then removes it.
-// vanilla: BreakDoorGoal
 type breakDoorGoal struct {
 	doorInteract
-	// valid says whether the difficulty lets the door break.
-	valid func(difficulty uint8) bool
-	// gate is the extra condition of a subclass's canUse and canContinueToUse.
-	gate func() bool
-	// startRoll, if set, is the one-in-N roll a subclass's canUse makes first;
-	// noAction zeroes the no-action time at the start.
-	startRoll int
-	noAction  bool
-	breakTime int
-	// lastProgress is the last stage sent; the goal's restart keeps it.
+	valid        func(difficulty uint8) bool
+	gate         func() bool
+	startRoll    int
+	noAction     bool
+	breakTime    int
 	lastProgress int32
-	// swingEnd is the game tick the goal's own arm swing ends at.
-	swingEnd int64
+	swingEnd     int64
 }
 
-// zombieBreaksDoors is Zombie.DOOR_BREAKING_PREDICATE: hard only.
 func zombieBreaksDoors(difficulty uint8) bool { return difficulty == rules.DifficultyHard }
 
-// newZombieBreakDoorGoal is the goal Zombie.setCanBreakDoors adds at 1; it
-// only runs while the flag is up.
 func newZombieBreakDoorGoal(m *Mob) *breakDoorGoal {
 	return &breakDoorGoal{m: m, lastProgress: -1, valid: zombieBreaksDoors,
 		gate: func() bool { return m.CanBreakDoors }}
 }
 
-// newVindicatorBreakDoorGoal is Vindicator.VindicatorBreakDoorGoal: only
-// inside a raid, on normal and hard, one try in ten ticks.
-// vanilla: Vindicator.VindicatorBreakDoorGoal
 func newVindicatorBreakDoorGoal(m *Mob) *breakDoorGoal {
 	return &breakDoorGoal{m: m, lastProgress: -1,
 		valid: func(d uint8) bool { return d == rules.DifficultyNormal || d == rules.DifficultyHard },
@@ -386,27 +320,18 @@ func (g *breakDoorGoal) Tick(t *tickView) {
 	}
 }
 
-// DoorIsWooden reports whether the state is a door a hand opens.
 func DoorIsWooden(state uint16) bool { return isWoodenDoor(state) }
 
-// DoorIsOpen reports whether the state is an open door.
 func DoorIsOpen(state uint16) bool { return doorKindOf(state) == doorOpen }
 
-// interactWithDoor is InteractWithDoor: the villager opens the doors at the
-// path's previous and next nodes and closes those it opened once past,
-// unless another villager is about to use them.
-// vanilla: InteractWithDoor.create
 type interactWithDoor struct {
 	m        *Mob
 	last     Waypoint
 	hasLast  bool
 	cooldown int
-	// doors are the doors to close, DOORS_TO_CLOSE.
-	doors []Waypoint
+	doors    []Waypoint
 }
 
-// The behaviour's figures.
-// vanilla: InteractWithDoor
 const (
 	doorRerunCooldown = 20
 	doorCloseReach    = 3.0
@@ -415,7 +340,6 @@ const (
 
 func newInteractWithDoor(m *Mob) *interactWithDoor { return &interactWithDoor{m: m} }
 
-// CanStart runs the whole behaviour: it answers true on a tick it ran.
 func (g *interactWithDoor) CanStart(t *tickView) bool {
 	nav := &g.m.navOf().nav
 	if len(nav.path) == 0 {
@@ -451,7 +375,6 @@ func (g *interactWithDoor) Start(*tickView)               {}
 func (g *interactWithDoor) Tick(*tickView)                {}
 func (g *interactWithDoor) Stop(*tickView)                {}
 
-// interactable is the MOB_INTERACTABLE_DOORS door check.
 func (g *interactWithDoor) interactable(w World, p Waypoint) bool {
 	return isWoodenDoor(w.BlockAt(p.X, p.Y, p.Z))
 }
@@ -466,9 +389,6 @@ func (g *interactWithDoor) remember(p Waypoint) {
 	}
 }
 
-// closeBehind shuts the remembered doors the villager has left, forgetting
-// each it visits. A nil from or to matches no door.
-// vanilla: InteractWithDoor.closeDoorsThatIHaveOpenedOrPassedThrough
 func (g *interactWithDoor) closeBehind(t *tickView, from, to *Waypoint) {
 	kept := g.doors[:0]
 	for _, p := range g.doors {
@@ -485,8 +405,6 @@ func (g *interactWithDoor) closeBehind(t *tickView, from, to *Waypoint) {
 	g.doors = kept
 }
 
-// othersComing reports whether a villager near the door has it on its path.
-// vanilla: InteractWithDoor.areOtherMobsComingThroughDoor
 func (g *interactWithDoor) othersComing(t *tickView, door Waypoint) bool {
 	for _, o := range t.others {
 		if o == g.m || o.Type != g.m.Type || !closerToCenter(door, o.X, o.Y, o.Z, doorHoldReach) {
@@ -500,7 +418,6 @@ func (g *interactWithDoor) othersComing(t *tickView, door Waypoint) bool {
 	return false
 }
 
-// closerToCenter is BlockPos.closerToCenterThan.
 func closerToCenter(p Waypoint, x, y, z, dist float64) bool {
 	dx, dy, dz := float64(p.X)+0.5-x, float64(p.Y)+0.5-y, float64(p.Z)+0.5-z
 	return dx*dx+dy*dy+dz*dz < dist*dist

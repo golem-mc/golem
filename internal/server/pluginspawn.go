@@ -113,7 +113,6 @@ func (s *Server) discardSpawned(ent *mobEntity) {
 	s.dropEntityData(ent.uuid.String())
 }
 
-// Ask before drawing the trample roll so cancellation leaves the RNG untouched.
 func (s *Server) mobMayInteract(w *world.World, id uuid.UUID, x, y, z int32, fall float64) bool {
 	if s.plugins == nil || !s.plugins.Has(pluginruntime.EntityInteract) || fall <= 0.5 ||
 		registry.BlockOf(w.BlockAt(x, y, z)) != registry.BlockFarmland {
@@ -159,7 +158,6 @@ func (s *Server) bodySpawnAllowed(id uuid.UUID, reason plugin.SpawnReason) bool 
 	return !e.Cancelled()
 }
 
-// Assign in init to avoid a cycle from entity operations through spawn sites.
 var removeSpawned func(s *Server, id uuid.UUID)
 
 func init() {

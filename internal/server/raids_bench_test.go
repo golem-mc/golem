@@ -13,11 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkTickRaids runs the raid tick while a raid is live over a village
-// with a bell and beds. settled has forty raiders enrolled; countdown has
-// none and a wave position cached in forced (entity-ticking) chunks, so the
-// cached position is checked every tick; search has no entity-ticking chunk,
-// so every fifth tick tries eight candidates and finds none.
 func BenchmarkTickRaids(b *testing.B) {
 	b.Run("settled", func(b *testing.B) { benchTickRaids(b, true, false) })
 	b.Run("countdown", func(b *testing.B) { benchTickRaids(b, false, true) })
@@ -62,7 +57,6 @@ func benchTickRaids(b *testing.B, raiders, forced bool) {
 	for i := range int32(6) {
 		w.SetBlock(-10+4*i, y, 6, registry.MustState("minecraft:red_bed", map[string]string{"part": "head"}))
 	}
-	// A librarian claims a lectern beside the bell so the raid's village exists.
 	s.SetBlock(2, y, 0, registry.MustState("minecraft:lectern", nil))
 	s.SpawnVillagerAtJobSite("minecraft:librarian", nil, 2.5, float64(y), 1.5, 2, y, 0)
 	for range 400 {
@@ -86,7 +80,6 @@ func benchTickRaids(b *testing.B, raiders, forced bool) {
 		s.tickMobs()
 		s.tickRaids()
 	}
-	// A countdown lasts 300 ticks; a fresh raid every 250 keeps one running.
 	restart := func() {
 		s.raidsMu.Lock()
 		for _, r := range dim.raids.All() {

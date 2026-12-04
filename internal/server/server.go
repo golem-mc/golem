@@ -497,6 +497,7 @@ type Server struct {
 	armorStandsMu sync.Mutex
 	armorStands   []*armorStandEntity
 	standChunks   entity.ChunkIndex[*armorStandEntity]
+	standHasDead  bool // guarded by armorStandsMu
 
 	// endCrystalsMu guards endCrystals.
 	endCrystalsMu sync.Mutex

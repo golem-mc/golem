@@ -6,11 +6,12 @@ import "github.com/golem-mc/golem/registry"
 // scattered over nylium, the crimson forest's weeping vines and the warped
 // forest's twisting vines.
 
-// netherPlantSupport reports whether a plant of the forests (roots, fungus,
-// sprouts) can stand on a state. vanilla: BlockTags.SUPPORTS_CRIMSON_ROOTS,
-// SUPPORTS_WARPED_ROOTS, SUPPORTS_CRIMSON_FUNGUS, SUPPORTS_NETHER_SPROUTS
-func (g *NetherGenerator) netherPlantSupport(state uint16) bool {
-	return state == g.crimsonNyliumState || state == g.warpedNyliumState || state == g.soulSoilState
+func netherPlantSupport(state uint16) bool {
+	switch state {
+	case registry.BlockCrimsonNylium.DefaultState(), registry.BlockWarpedNylium.DefaultState(), registry.BlockSoulSoil.DefaultState():
+		return true
+	}
+	return false
 }
 
 // growVine writes body cells from (x, y, z) in direction dir until total
@@ -63,11 +64,10 @@ func (cfg *hugeFungus) canReplace(r *decorRegion, x, y, z int32, plants bool) bo
 	return plants && cfg.plants(r, [3]int32{x, y, z})
 }
 
-// fungusConfig is the world-generated (not planted) huge fungus of a forest.
 func (g *NetherGenerator) fungusConfig(base, stem, hat uint16, vines bool) *hugeFungus {
 	return &hugeFungus{
-		base: base, stem: stem, hat: hat, decor: g.shroomlightState, vines: vines,
-		top: netherTop, vineHeads: g.weepingVineHeads[6:], vinePlant: g.weepingVinesPlantState,
+		base: base, stem: stem, hat: hat, decor: registry.BlockShroomlight.DefaultState(), vines: vines,
+		top: netherTop, vineHeads: g.weepingVineHeads[6:], vinePlant: registry.BlockWeepingVinesPlant.DefaultState(),
 		plants: func(r *decorRegion, p [3]int32) bool {
 			return fungusReplaceable[registry.BlockOf(r.get(p[0], p[1], p[2]))]
 		},

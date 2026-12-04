@@ -9,8 +9,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkTickRandomTicks runs a random tick pass with one player at the
-// default simulation distance, every chunk of its square loaded.
 func BenchmarkTickRandomTicks(b *testing.B) {
 	benchTickRandomTicks(b, false)
 }
@@ -52,7 +50,6 @@ func benchTickRandomTicks(b *testing.B, disabled bool) {
 	s.assignPlayerSlot(c)
 	s.clients[id] = c
 	defer delete(s.clients, id)
-	// Warm the tick's scratch buffers before timing.
 	s.tickRandomTicks(s.allDims()[0], 0)
 	b.ReportAllocs()
 	b.ResetTimer()

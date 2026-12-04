@@ -9,22 +9,18 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TypeBreeze is the trial chamber's wind-shooting monster.
 const TypeBreeze = registry.EntityTypeBreeze
 
 func init() {
-	// vanilla: EntityTypes.BREEZE, Breeze.createAttributes
 	kinds[TypeBreeze] = &kind{
 		headRotSpeed: 25, maxHeadYRot: 30,
 		name: "Breeze", width: 0.6, height: 1.77, eyeHeight: 1.3452,
-		maxHealth: 30, speed: float64(float32(0.63)), followRange: 24,
-		attackDamage: 3, hostile: true,
-		sounds: MobSounds{Hurt: registry.SoundEntityBreezeHurt, Death: registry.SoundEntityBreezeDeath},
+		hostile: true,
+		sounds:  MobSounds{Hurt: registry.SoundEntityBreezeHurt, Death: registry.SoundEntityBreezeDeath},
 	}
 	mobTracking[TypeBreeze] = tracking{rangeChunks: 10, updateInterval: 3}
 }
 
-// breezeState stores Brain's expiring memories and the move sink's timeout.
 type breezeState struct {
 	shoot, charge, recover, cooldown int
 	slide, pause, unseen             int
@@ -40,11 +36,8 @@ type breezeState struct {
 	noFriction    bool
 }
 
-// BreezePose is the synchronized breeze pose.
 func (m *Mob) BreezePose() int32 { return m.breeze.pose }
 
-// breezeStep runs the FIGHT priorities, with the move sink and idle stroll.
-// vanilla: BreezeAi, Shoot, Slide
 func (m *Mob) breezeStep(t *tickView) {
 	if m.Dead || m.NoAI {
 		return
@@ -80,8 +73,6 @@ func (m *Mob) breezeStep(t *tickView) {
 		m.breezeLongJumpTick(t)
 		return
 	}
-	// Shoot.checkExtraStartConditions runs before LongJump in the same pass and
-	// forgets the shoot memory once the target is out of range.
 	if p != nil && b.shoot > 0 && b.cooldown == 0 && b.slide == 0 && b.pose == protocol.PoseStanding &&
 		len(m.nav.path) == 0 && Dist2(m.X, m.Y, m.Z, p.X, p.Y, p.Z) >= 256 {
 		b.shoot = 0
@@ -131,8 +122,6 @@ func (m *Mob) breezeStep(t *tickView) {
 	}
 }
 
-// breezeLongJumpTick is LongJump's inhale, launch and landing phases.
-// vanilla: LongJump.start, LongJump.tick
 func (m *Mob) breezeLongJumpTick(t *tickView) {
 	b := &m.breeze
 	if b.jumpTimeout > 0 {
@@ -173,7 +162,6 @@ func (m *Mob) breezeLongJumpTick(t *tickView) {
 		m.breezeSound(t, registry.SoundEntityBreezeLand, 1)
 		m.SetMetadataBreezePose(protocol.PoseStanding)
 		b.noFriction = false
-		// HURT_BY lives as long as getLastDamageSource, 40 ticks.
 		b.jumpCooldown = 10
 		if m.lastDamageSource() != 0 {
 			b.jumpCooldown = 2
@@ -190,9 +178,6 @@ func (m *Mob) breezeStopLongJump() {
 	b.hasJumpTarget, b.leavingWater = false, false
 }
 
-// breezeCanLongJump is LongJump.canRun. A jump already chosen overrides the
-// target-distance tests, because the behaviour keeps its target while inhaling.
-// vanilla: LongJump.canRun
 func (m *Mob) breezeCanLongJump(t *tickView, p *Player) bool {
 	if !m.OnGround && !m.InWater() {
 		return false
@@ -252,8 +237,6 @@ func (m *Mob) breezeStartLongJump(t *tickView) {
 	m.goatLookAt(float64(b.jumpTarget.X)+0.5, float64(b.jumpTarget.Y)+0.5, float64(b.jumpTarget.Z)+0.5)
 }
 
-// breezePointBehind is BreezeUtil.randomPointBehindTarget.
-// vanilla: BreezeUtil.randomPointBehindTarget
 func (m *Mob) breezePointBehind(t *tickView, p *Player) (float64, float64) {
 	angle := float32(p.Yaw) + 180 + float32(m.Rand.NormFloat64())*45
 	radius := float64(float32(4) + m.Rand.Float32()*4)
@@ -261,9 +244,6 @@ func (m *Mob) breezePointBehind(t *tickView, p *Player) (float64, float64) {
 	return p.X + x*radius, p.Z + z*radius
 }
 
-// breezeSnapToSurface clips first ten blocks down, then ten up, and lands on
-// the cell above the first collision.
-// vanilla: LongJump.snapToSurface
 func (m *Mob) breezeSnapToSurface(w World, x, y, z float64) (Waypoint, bool) {
 	if c := clipArrowFlight(w, x, y, z, 0, -10, 0); c.ok {
 		return Waypoint{X: c.bx, Y: c.by + 1, Z: c.bz}, true
@@ -274,9 +254,6 @@ func (m *Mob) breezeSnapToSurface(w World, x, y, z float64) (Waypoint, bool) {
 	return Waypoint{}, false
 }
 
-// breezeHasLineOfSight tests a cell's centre within the shared fifty-block
-// floor and follow range.
-// vanilla: BreezeUtil.hasLineOfSight
 func (m *Mob) breezeHasLineOfSight(w World, x, y, z int32) bool {
 	tx, ty, tz := float64(x)+0.5, float64(y)+0.5, float64(z)+0.5
 	dx, dy, dz := tx-m.X, ty-m.Y, tz-m.Z
@@ -286,9 +263,6 @@ func (m *Mob) breezeHasLineOfSight(w World, x, y, z int32) bool {
 	return !clipArrowFlight(w, m.X, m.Y, m.Z, dx, dy, dz).ok
 }
 
-// breezeJumpVector tries the allowed angles in a random order, with Jump
-// Boost's rise added to the launch's vertical component.
-// vanilla: LongJump.calculateOptimalJumpVector
 func (m *Mob) breezeJumpVector(w World, target [3]float64) ([3]float64, bool) {
 	angles := []int{40, 55, 60, 75, 80}
 	m.Rand.Shuffle(len(angles), func(a, b int) { angles[a], angles[b] = angles[b], angles[a] })
@@ -308,8 +282,6 @@ func (m *Mob) breezeJumpVector(w World, target [3]float64) ([3]float64, bool) {
 	return [3]float64{}, false
 }
 
-// breezeStuck is ShootWhenStuck's rider, water and levitation check.
-// vanilla: ShootWhenStuck.checkExtraStartConditions
 func (m *Mob) breezeStuck() bool {
 	_, levitating := rules.LevitationLift(m.effects.All())
 	return m.RidesVehicle || m.Vehicle != nil || m.InWater() || levitating
@@ -321,9 +293,6 @@ func (m *Mob) breezeStopShooting() {
 	b.shoot, b.charge, b.recover, b.cooldown = 0, 0, 0, 10
 }
 
-// breezeCandidate is the player or iron golem with the ID, nil when it is
-// not one the breeze may attack.
-// vanilla: Breeze.canAttack
 func (m *Mob) breezeCandidate(t *tickView, id int32) *Player {
 	if id == 0 {
 		return nil
@@ -341,9 +310,6 @@ func (m *Mob) breezeCandidate(t *tickView, id int32) *Player {
 	return nil
 }
 
-// breezeNotices is whether the breeze sees the candidate within its follow
-// range, a golem by its eyes.
-// vanilla: Sensor.isEntityAttackable
 func (m *Mob) breezeNotices(t *tickView, p *Player) bool {
 	if t.playerByID(p.EntityID) != nil {
 		return m.noticesPlayer(t, p, m.followRange(), true)
@@ -352,8 +318,6 @@ func (m *Mob) breezeNotices(t *tickView, p *Player) bool {
 	return o != nil && m.distanceToPlayer(p) <= m.followRange() && m.seesPoint(t.w, o.X, o.Y+o.eyeHeight(), o.Z)
 }
 
-// breezeTarget retains a seen target for 100 ticks before reacquiring.
-// vanilla: BreezeAttackEntitySensor, Sensor.wasEntityAttackableLastNTicks
 func (m *Mob) breezeTarget(t *tickView) *Player {
 	b := &m.breeze
 	if p := m.breezeCandidate(t, m.TargetID); p != nil {
@@ -403,7 +367,6 @@ func (m *Mob) breezeSound(t *tickView, sound registry.Sound, volume float32) {
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobSounded, SoundID: sound, Volume: volume, Pitch: 1})
 }
 
-// vanilla: Shoot.tick, Breeze.getFiringYPosition, Entity.getY
 func (m *Mob) breezeFire(t *tickView, p *Player) {
 	y := m.Y + m.height()/2 + 0.3
 	fraction := 0.3
@@ -432,7 +395,6 @@ func (m *Mob) breezeStartSlide(t *tickView, spot Waypoint) {
 	m.breezeSound(t, registry.SoundEntityBreezeSlide, 1)
 }
 
-// vanilla: Slide.start, BreezeUtil.randomPointBehindTarget
 func (m *Mob) breezeSlidePos(t *tickView, p *Player) Waypoint {
 	center := m.cell()
 	dx, dz := p.X-(float64(center.X)+0.5), p.Z-(float64(center.Z)+0.5)

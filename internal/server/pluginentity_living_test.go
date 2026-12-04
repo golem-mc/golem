@@ -72,7 +72,6 @@ func TestPluginMobGettersMatchSavedData(t *testing.T) {
 	run("data merge entity "+id+" {TicksFrozen:-9,NoGravity:0b,Invulnerable:0b,NoAI:0b,PersistenceRequired:0b}", "commands.data.entity.modified")
 	t.Run("cleared", checkSaved)
 
-	// A live counter can exceed the short range without going through a load.
 	s.mobsMu.Lock()
 	live := pw.dim.mobs.byUUID[h.id]
 	live.AirSupply, live.FireTicks = 40_000, 50_000

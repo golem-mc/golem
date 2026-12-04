@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The Pos and UUID shortcut must read exactly what the whole saved tag holds,
-// for every kind a summon accepts that offers it.
 func TestBaseDataTagMatchesDataTag(t *testing.T) {
 	s, _ := newPluginHandleTestWorld(t)
 	for i := range registry.EntityTypeCount {

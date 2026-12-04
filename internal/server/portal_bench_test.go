@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// BenchmarkHorsePortalCrossing repeats a horse's crossing to an existing exit.
 func BenchmarkHorsePortalCrossing(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	to := s.dimensionByName(world.NetherName)
@@ -32,7 +31,6 @@ func BenchmarkHorsePortalCrossing(b *testing.B) {
 	s.allDims()[0].mobs.forget(ent.mob)
 	s.allDims()[0].mobs.setHerd(nil)
 	tr := mobPortalTravel{ent: ent, kind: rules.PortalNether}
-	// Wake the destination once, outside the measured repeated crossings.
 	s.finishMobTravel(tr)
 	b.ReportAllocs()
 	b.ResetTimer()
@@ -45,7 +43,6 @@ func BenchmarkHorsePortalCrossing(b *testing.B) {
 	}
 }
 
-// BenchmarkBoatPortalCrossing repeats an off-center hull's trip to an existing exit.
 func BenchmarkBoatPortalCrossing(b *testing.B) {
 	s, _ := newCommandBenchServer(b, 0)
 	to := s.dimensionByName(world.NetherName)
@@ -73,8 +70,6 @@ func BenchmarkBoatPortalCrossing(b *testing.B) {
 	}
 }
 
-// BenchmarkCrossPortalsIdleHerd is the portal pass over 2000 cows in a
-// dimension with no portal block.
 func BenchmarkCrossPortalsIdleHerd(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	dim := s.allDims()[0]

@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// BenchmarkPlayerBlowOnTeammate measures a player's hurt with another
-// player's blow as its cause, through the pvp and team friendly-fire gate, the
-// two players on one team with friendly fire on so the hit lands.
 func BenchmarkPlayerBlowOnTeammate(b *testing.B) {
 	s, clients := newIdlePlayersBenchServer(b, 2)
 	attacker, victim := clients[0], clients[1]

@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// pluginChunkBench builds a server with 1024 loaded chunks and returns it with
-// its dimension, the chunks and the plugin's world handle.
 func pluginChunkBench(b *testing.B) (*Server, *dimension, []world.ChunkPos, pluginWorld) {
 	b.Helper()
 	cfg := config.Default()
@@ -91,7 +89,6 @@ func BenchmarkPluginSetBlockCube(b *testing.B) {
 	}
 }
 
-// benchChunkEntities times Chunk.Entities over the chunks.
 func benchChunkEntities(b *testing.B, w *world.World, pw pluginWorld, chunks []world.ChunkPos) {
 	b.ReportAllocs()
 	i := 0
@@ -102,8 +99,6 @@ func benchChunkEntities(b *testing.B, w *world.World, pw pluginWorld, chunks []w
 	}
 }
 
-// BenchmarkPluginChunkEntities times Chunk.Entities with 2000 mobs over 1024
-// loaded chunks.
 func BenchmarkPluginChunkEntities(b *testing.B) {
 	s, dim, chunks, pw := pluginChunkBench(b)
 	rng := rand.New(rand.NewSource(264))
@@ -123,7 +118,6 @@ func spawnPluginBenchCows(s *Server, dim *dimension, rng *rand.Rand) {
 	}
 }
 
-// BenchmarkPluginEntitiesIn times moving box queries over 2000 cows and 2000 items.
 func BenchmarkPluginEntitiesIn(b *testing.B) {
 	s, dim, _, pw := pluginChunkBench(b)
 	rng := rand.New(rand.NewSource(282))
@@ -146,7 +140,6 @@ func BenchmarkPluginEntitiesIn(b *testing.B) {
 	}
 }
 
-// BenchmarkPluginBindLiving times binding one event handle beside 2000 mobs.
 func BenchmarkPluginBindLiving(b *testing.B) {
 	s, dim, _, pw := pluginChunkBench(b)
 	rng := rand.New(rand.NewSource(264))
@@ -170,8 +163,6 @@ func BenchmarkPluginBindLiving(b *testing.B) {
 	}
 }
 
-// BenchmarkPluginChunkEntitiesBodies times Chunk.Entities with 1000 items and
-// 1000 armor stands over 1024 loaded chunks and no mobs.
 func BenchmarkPluginChunkEntitiesBodies(b *testing.B) {
 	s, dim, chunks, pw := pluginChunkBench(b)
 	w := dim.w
@@ -190,7 +181,6 @@ func BenchmarkPluginChunkEntitiesBodies(b *testing.B) {
 	benchChunkEntities(b, w, pw, chunks)
 }
 
-// BenchmarkPluginEntityHandle times IsValid beside 2000 cows and 2000 items.
 func BenchmarkPluginEntityHandle(b *testing.B) {
 	s, dim, _, pw := pluginChunkBench(b)
 	spawnPluginBenchCows(s, dim, rand.New(rand.NewSource(264)))

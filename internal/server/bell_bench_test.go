@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkRungBell measures the search and swing near a herd, with and without a raider.
 func BenchmarkRungBell(b *testing.B) {
 	for _, name := range []string{"Farm", "Raid"} {
 		b.Run(name, func(b *testing.B) {

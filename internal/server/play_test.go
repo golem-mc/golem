@@ -9,8 +9,6 @@ import (
 
 func TestChunkOfRoundsDown(t *testing.T) {
 	t.Parallel()
-	// A block coordinate belongs to the chunk it sits in, which for negative
-	// coordinates is not the one a truncating conversion would pick.
 	for _, tc := range []struct {
 		coordinate float64
 		want       int32
@@ -42,7 +40,6 @@ func TestInWorldRejectsUnusablePositions(t *testing.T) {
 		{"far but legal", maxPositionXZ, maxPositionY, -maxPositionXZ, true},
 		{"nan", math.NaN(), 0, 0, false},
 		{"infinity", 0, math.Inf(1), 0, false},
-		// Finite but far outside int32, which chunkOf could not convert.
 		{"astronomical", 1e300, 0, 0, false},
 		{"past the border", 0, 0, maxPositionXZ + 1, false},
 	} {

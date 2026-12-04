@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkPluginPlayerParticles covers the shared option conversion and packet enqueue.
 func BenchmarkPluginPlayerParticles(b *testing.B) {
 	for _, tc := range []struct {
 		name     string

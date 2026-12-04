@@ -11,7 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkSendParticlePayload covers recipient collection, filtering and mailbox enqueue.
 func BenchmarkSendParticlePayload(b *testing.B) {
 	for _, n := range []int{8, 64} {
 		b.Run(fmt.Sprintf("players=%d", n), func(b *testing.B) {
@@ -25,8 +24,6 @@ func BenchmarkSendParticlePayload(b *testing.B) {
 				p.SetPosition(player.Position{X: float64(i%16) - 8, Y: 64, Z: float64(i % 8)})
 				c := &client{srv: s, player: p, out: &mailbox{queue: make([]outbound, 0, 1)}}
 				c.dim.Store(dim)
-				// Half receive the burst, a quarter are exactly at the strict
-				// 32-block boundary, and a quarter are in another dimension.
 				if i >= n/2 && i < 3*n/4 {
 					p.SetPosition(player.Position{X: 32.9, Y: 64, Z: 0})
 				} else if i >= 3*n/4 {
@@ -55,7 +52,6 @@ func BenchmarkSendParticlePayload(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				s.sendParticlePayload(dim.w, data, .5, 64.5, .5)
-				// Reuse mailbox storage without writer goroutines or socket I/O.
 				for _, c := range clients[:n/2] {
 					clear(c.out.queue)
 					c.out.queue = c.out.queue[:0]

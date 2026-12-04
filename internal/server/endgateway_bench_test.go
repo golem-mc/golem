@@ -12,13 +12,10 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// BenchmarkTickEndGateways runs the gateway pass with one gateway per held chunk.
 func BenchmarkTickEndGateways(b *testing.B) {
 	benchmarkTickEndGateways(b, 1, 0)
 }
 
-// BenchmarkTickEndGatewaysPopulated mixes 32 gateways with 224 other carried
-// entities per chunk so repeated list searches cannot hide behind singleton lists.
 func BenchmarkTickEndGatewaysPopulated(b *testing.B) {
 	benchmarkTickEndGateways(b, 32, 224)
 }
@@ -54,10 +51,8 @@ func benchmarkTickEndGateways(b *testing.B, gateways, others int) {
 	}
 }
 
-// BenchmarkEndGatewayMove includes the off-tick exit search and move dispatch.
 func BenchmarkEndGatewayMove(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
-	// Keep the benchmark on the move dispatch rather than watcher queues.
 	s.mu.Lock()
 	clear(s.clients)
 	s.mu.Unlock()

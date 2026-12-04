@@ -13,14 +13,10 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// BenchmarkTickLocationAdvancements runs a player's per-tick advancement
-// checks on a tick that is not a location tick, for a player on foot.
 func BenchmarkTickLocationAdvancements(b *testing.B) {
 	benchTickLocationAdvancements(b, 1)
 }
 
-// BenchmarkTickLocationAdvancementsLocationTick includes the once-a-second
-// location predicates with the structure advancements still pending.
 func BenchmarkTickLocationAdvancementsLocationTick(b *testing.B) {
 	benchTickLocationAdvancements(b, 20)
 }
@@ -40,8 +36,6 @@ func benchTickLocationAdvancements(b *testing.B, age int) {
 	}
 }
 
-// BenchmarkAdvancementRewardFunction completes a pack advancement whose
-// reward function revokes it, once per iteration.
 func BenchmarkAdvancementRewardFunction(b *testing.B) {
 	s, _ := newCommandBenchServer(b, 0)
 	b.Cleanup(func() { advancement.ApplyPack(nil) })

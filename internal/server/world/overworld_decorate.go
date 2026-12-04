@@ -343,9 +343,9 @@ func (g *OverworldGenerator) initOverworldFeatures() {
 		return g.biomeClimates[r.src.biomeIndex(r, x, y, z)]
 	}
 	defs := map[string]def{
-		"minecraft:spring_water":       springDef(25, heightUniformMod(worldMinY, 192), spring(g.waterState, in(append(rock[:len(rock):len(rock)], frozen...)...))),
-		"minecraft:spring_lava":        springDef(20, lavaHeight, spring(g.lavaState, in(rock...))),
-		"minecraft:spring_lava_frozen": springDef(20, lavaHeight, spring(g.lavaState, in(frozen...))),
+		"minecraft:spring_water":       springDef(25, heightUniformMod(worldMinY, 192), spring(registry.BlockWater.DefaultState(), in(append(rock[:len(rock):len(rock)], frozen...)...))),
+		"minecraft:spring_lava":        springDef(20, lavaHeight, spring(registry.BlockLava.DefaultState(), in(rock...))),
+		"minecraft:spring_lava_frozen": springDef(20, lavaHeight, spring(registry.BlockLava.DefaultState(), in(frozen...))),
 		"minecraft:freeze_top_layer":   {nil, func(r *decorRegion, p [3]int32) { r.placeSnowAndFreeze(climateAt, p) }},
 	}
 	underground := g.undergroundFeatures()

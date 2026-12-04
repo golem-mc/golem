@@ -20,21 +20,16 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// TestATickPanicUnderAKindLockReleasesIt checks that a panic while the tick
-// holds an entity kind's lock leaves every kind's lock free, so a leaving
-// player's forget and the shutdown complete instead of blocking.
 func TestATickPanicUnderAKindLockReleasesIt(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		fault func(s *Server, mu *sync.Mutex) bool
-		// player joins a survival player, whose tick takes the locks.
+
 		player bool
 	}{
 		{"mob tick", func(s *Server, mu *sync.Mutex) bool { return mu == &s.mobsMu }, false},
 		{"item tick", func(s *Server, mu *sync.Mutex) bool { return mu == &s.itemsMu }, false},
-		// The second of two locks held at once.
 		{"nested locks", func(s *Server, mu *sync.Mutex) bool { return len(s.tickLocks) == 2 }, false},
-		// The phases around a tick's locked step.
 		{"input reader", func(s *Server, mu *sync.Mutex) bool { return lockTakenIn("readHerdInputs") }, false},
 		{"departure sweep", func(s *Server, mu *sync.Mutex) bool {
 			return mu == &s.orbsMu && lockTakenIn("sweepDepartingEntities")
@@ -61,7 +56,6 @@ func TestATickPanicUnderAKindLockReleasesIt(t *testing.T) {
 			if tc.player {
 				joinTickPanicPlayer(t, s)
 			}
-			// fired tells the fault's crash from any other panic.
 			var fired atomic.Bool
 			fault := func(mu *sync.Mutex) {
 				if tc.fault(s, mu) {
@@ -101,8 +95,6 @@ func TestATickPanicUnderAKindLockReleasesIt(t *testing.T) {
 	}
 }
 
-// joinTickPanicPlayer adds a live survival player on the spawn chunk, its
-// connection drained, so the player tick runs for it.
 func joinTickPanicPlayer(t *testing.T, s *Server) {
 	t.Helper()
 	pos := world.ChunkPos{X: 0, Z: 0}
@@ -114,8 +106,6 @@ func joinTickPanicPlayer(t *testing.T, s *Server) {
 	p := &player.Player{EntityID: s.nextEntity(), Name: "crammed", UUID: uuid.New()}
 	p.SetPosition(player.Position{X: 0.5, Y: float64(world.GroundLevel), Z: 0.5, OnGround: true})
 	p.UpdateVitals(func(v *player.Vitals) { v.Health = 20 })
-	// gone is closed already: no connection handler runs to close it on the
-	// shutdown's Disconnect, which would wait out shutdownDrainTimeout.
 	gone := make(chan struct{})
 	close(gone)
 	c := &client{srv: s, player: p, conn: protocol.NewConn(serverEnd), log: slog.New(slog.DiscardHandler), gone: gone}
@@ -131,8 +121,6 @@ func joinTickPanicPlayer(t *testing.T, s *Server) {
 	s.mu.Unlock()
 }
 
-// lockTakenIn reports whether the lockTick being faulted was called from the
-// Server method fn.
 func lockTakenIn(fn string) bool {
 	pc := make([]uintptr, 16)
 	frames := runtime.CallersFrames(pc[:runtime.Callers(1, pc)])

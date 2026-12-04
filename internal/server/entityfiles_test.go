@@ -69,7 +69,7 @@ func TestDepartingEntitiesDistinguishWorldsAtSameChunk(t *testing.T) {
 	away := newTNT(nether)
 	moved.tnt.SetPos(20, world.GroundLevel, 4)
 	got := s.sweepDepartingEntities()
-	if len(got) != 2 || got[0].tnt != moved || got[0].pos != (world.ChunkPos{X: 1}) || got[1].tnt != away || got[1].w != nether {
+	if len(got) != 2 || got[0].body != moved || got[0].pos != (world.ChunkPos{X: 1}) || got[1].body != away || got[1].w != nether {
 		t.Fatalf("sweep did not queue the two unloaded bodies in registration order: %+v", got)
 	}
 	if len(s.tnts) != 1 || s.tnts[0] != kept || s.tntChunks.Len() != 1 || s.tntChunks.AnyUnloaded() {

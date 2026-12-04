@@ -27,7 +27,6 @@ func TestContainerViewerRegistry(t *testing.T) {
 	}
 	a, b := join(), join()
 
-	// Both halves of a double chest.
 	double := &openWindow{kind: windowDouble, w: w1, x: 0, y: 64, z: 0, second: [3]int32{1, 64, 0}}
 	a.setOpenWindow(double)
 	for _, x := range []int32{0, 1} {
@@ -35,11 +34,9 @@ func TestContainerViewerRegistry(t *testing.T) {
 			t.Fatalf("half %d viewers = %v", x, got)
 		}
 	}
-	// Equal coordinates in another world.
 	if got := viewers(w2, 0, nil); len(got) != 0 {
 		t.Fatalf("other world viewers = %v", got)
 	}
-	// A spectator viewing the same double chest does not hold either lid open.
 	b.player.SetVitals(player.Vitals{GameMode: protocol.GameModeSpectator})
 	spectatorWindow := *double
 	b.setOpenWindow(&spectatorWindow)
@@ -57,12 +54,10 @@ func TestContainerViewerRegistry(t *testing.T) {
 	checkOpeners(w1, 0)
 	a.setOpenWindow(double)
 
-	// The except client.
 	b.setOpenWindow(&openWindow{kind: windowBarrel, w: w1, x: 1, y: 64, z: 0})
 	if got := viewers(w1, 1, a); !slices.Equal(got, []*client{b}) {
 		t.Fatalf("except viewers = %v", got)
 	}
-	// Replace: the old positions are released.
 	a.setOpenWindow(&openWindow{kind: windowBarrel, w: w2, x: 0, y: 64, z: 0})
 	if got := viewers(w1, 0, nil); len(got) != 0 {
 		t.Fatalf("after replace, old position viewers = %v", got)
@@ -70,14 +65,11 @@ func TestContainerViewerRegistry(t *testing.T) {
 	if got := viewers(w2, 0, nil); !slices.Equal(got, []*client{a}) {
 		t.Fatalf("after replace, new position viewers = %v", got)
 	}
-	// Close empties the buckets.
 	a.setOpenWindow(nil)
 	b.setOpenWindow(nil)
 	if n := len(s.viewers.byAt); n != 0 {
 		t.Fatalf("%d buckets left after close", n)
 	}
-	// Disconnect teardown of the last of two viewers releases its references in
-	// the bucket while the other stays.
 	a.setOpenWindow(&openWindow{kind: windowHopper, w: w1, x: 0, y: 64, z: 0})
 	b.setOpenWindow(&openWindow{kind: windowHopper, w: w1, x: 0, y: 64, z: 0})
 	k := viewerKey{w1, 0, 64, 0}
@@ -92,7 +84,6 @@ func TestContainerViewerRegistry(t *testing.T) {
 		t.Fatalf("bucket still holds the closed viewer: %+v", left)
 	}
 	a.setOpenWindow(nil)
-	// A disconnected client is not a viewer.
 	a.setOpenWindow(&openWindow{kind: windowBarrel, w: w1, x: 0, y: 64, z: 0})
 	delete(s.clients, a.player.UUID)
 	if got := viewers(w1, 0, nil); len(got) != 0 {
@@ -134,8 +125,6 @@ func TestVehicleViewerRegistry(t *testing.T) {
 		return nil
 	})
 
-	// A stale entry for the old connection must be ignored even if its UUID
-	// has rejoined. The departure's close drops the old window's references.
 	s.clients[p.UUID] = &client{srv: s, player: p}
 	s.syncVehicleViewers(boatKey, func() []protocol.ItemStack {
 		t.Fatal("cloned cargo for an unregistered viewer")

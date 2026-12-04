@@ -2,6 +2,8 @@ package entity
 
 import (
 	"testing"
+
+	"github.com/golem-mc/golem/registry"
 )
 
 func shulkerFloor(t *testing.T) testWorld {
@@ -42,7 +44,7 @@ func TestAClosedShulkerTurnsArrowsAndWearsArmor(t *testing.T) {
 	if hurt := m.HurtByArrow(2, 1, 0, 0, HurtSource{ID: 9, Living: true, Player: true}); !hurt.Accepted {
 		t.Error("an open shulker turned an arrow")
 	}
-	m.Health = m.kind().maxHealth
+	m.Health = m.defaultAttribute(registry.AttributeMaxHealth)
 	for range 200 {
 		m.Tick(w, nil)
 		if m.ShulkerClosed() {

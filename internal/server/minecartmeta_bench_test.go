@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/entity"
 )
 
-// benchMinecart is a furnace cart standing at rest.
 func benchMinecart() *minecartEntity {
 	it := &minecartEntity{cart: entity.NewMinecart(7, 0.5, 64, 0.5), kind: registry.EntityTypeFurnaceMinecart}
 	it.cart.Furnace = &entity.FurnaceCart{}
@@ -15,8 +14,6 @@ func benchMinecart() *minecartEntity {
 	return it
 }
 
-// BenchmarkMinecartMetadataDelta builds the metadata delta a tick sends for a
-// cart whose rocking wound down a tick, and for a furnace cart that lit.
 func BenchmarkMinecartMetadataDelta(b *testing.B) {
 	for _, c := range []struct {
 		name   string
@@ -42,8 +39,6 @@ func BenchmarkMinecartMetadataDelta(b *testing.B) {
 	}
 }
 
-// BenchmarkMinecartMetadataSpawn builds the spawn metadata of a fresh cart,
-// which carries none, and of a held-up, rocking, lit cart showing a block.
 func BenchmarkMinecartMetadataSpawn(b *testing.B) {
 	dressed := benchMinecart()
 	dressed.cart.NoGravity, dressed.cart.Furnace.Lit = true, true

@@ -53,7 +53,6 @@ func TestChunkSetWrapMoveResizeAndTeleport(t *testing.T) {
 				}
 			}
 		}
-		// Coordinates a whole wrap away must never alias an in-window bit.
 		for p := range want {
 			alias := world.ChunkPos{X: p.X + set.side, Z: p.Z}
 			if set.has(alias) {

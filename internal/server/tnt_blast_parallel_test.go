@@ -11,9 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// TestBlastTNTParallelMatchesSerial runs one blast among a crowd of primed TNT
-// twice, once with the parallel path forced and once with the serial path, and
-// asserts identical velocities for every TNT.
 func TestBlastTNTParallelMatchesSerial(t *testing.T) {
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -35,8 +32,6 @@ func TestBlastTNTParallelMatchesSerial(t *testing.T) {
 		s.Shutdown()
 	})
 
-	// Place stone pillars and slabs around the blast so exposure rays hit a mix
-	// of blocked, partially blocked, and clear sightlines.
 	stone := registry.BlockStone.DefaultState()
 	for y := int32(64); y <= 66; y++ {
 		w.SetBlock(6, y, 8, stone)
@@ -56,7 +51,6 @@ func TestBlastTNTParallelMatchesSerial(t *testing.T) {
 			y := 64 + float64(i/128)*1.5
 			z := float64((i%128)/16)*1.25 + 2.5
 			ent := s.newTNTEntity(w, x, y, z, 80, 0, uuid.Nil, false)
-			// Mark a few dead to verify filtering matches.
 			if i%37 == 0 {
 				ent.tnt.Dead = true
 			}

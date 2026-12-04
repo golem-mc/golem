@@ -14,7 +14,7 @@ func init() {
 	kinds[TypeNautilus] = &kind{
 		name: "Nautilus", width: 0.875, height: float64(float32(0.95)), eyeHeight: float64(float32(0.2751)),
 		babyWidth: 0.4375, babyHeight: float64(float32(0.475)), babyEye: float64(float32(0.13755)),
-		babyable: true, maxHealth: 15, speed: 1, attackDamage: 3, knockbackResist: float64(float32(0.3)),
+		babyable: true,
 		temptTag: &registry.ItemTagIDNautilusFood, temptPace: 1.3, strollPace: 1,
 		ambientInterval: 120,
 		sounds:          MobSounds{Ambient: registry.SoundEntityNautilusAmbient},

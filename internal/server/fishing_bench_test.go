@@ -14,7 +14,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkTickBobbersInHerd ticks one fresh cast beside a flat world's herd.
 func BenchmarkTickBobbersInHerd(b *testing.B) {
 	for _, count := range []int{0, 2000} {
 		b.Run(strconv.Itoa(count), func(b *testing.B) {
@@ -41,7 +40,6 @@ func BenchmarkTickBobbersInHerd(b *testing.B) {
 				s.spawnMobInDim(dim, entity.TypeCow, x, world.GroundLevel, z, int64(i+1), nil)
 				s.spawnItem(w, protocol.ItemStack{ItemID: int32(registry.ItemStick), Count: 1}, x, world.GroundLevel, z, 0, 0, 0, 0)
 			}
-			// Cast along the lane between rows so even the populated hook stays in flight.
 			p := &player.Player{EntityID: s.nextEntity()}
 			p.SetPosition(player.Position{X: 7.5, Y: world.GroundLevel, Z: 7.5})
 			p.Inventory(func(inv *player.Inventory) {
@@ -53,9 +51,6 @@ func BenchmarkTickBobbersInHerd(b *testing.B) {
 			s.clients[uuid.Nil] = c
 			b.Cleanup(func() { delete(s.clients, uuid.Nil) })
 
-			// Measure only the hook tick. Pausing the benchmark timer for
-			// each cast would force several heap statistics reads per tick.
-			// The allocation counters cover setup and teardown as well.
 			b.ReportAllocs()
 			var tickTime time.Duration
 			for b.Loop() {

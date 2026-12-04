@@ -7,9 +7,6 @@ import (
 
 const effectInfested = registry.MobEffectInfested
 
-// rollInfested is InfestedMobEffect.onMobHurt: on a roll within the effect's
-// chance, one or two silverfish come out of the body's middle.
-// vanilla: InfestedMobEffect.onMobHurt
 func (m *Mob) rollInfested() {
 	if _, ok := m.effects.Get(effectInfested); !ok {
 		return
@@ -29,5 +26,4 @@ func (m *Mob) rollInfested() {
 	}
 }
 
-// SeedInfested replaces the dice the infested effect rolls on.
 func (m *Mob) SeedInfested(seed int64) { m.infestRng = NewDice(seed) }

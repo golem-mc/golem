@@ -1,8 +1,5 @@
 package server_test
 
-// Migration allowances only shrink. Boundary allowances identify codecs or
-// generated-table loaders and plugin adapters that must continue reading names.
-
 var registryNameAllowed = map[string]nameAllowance{
 	"internal/server/packregistries.go: string registry lookup":                     {count: 1, boundary: "data pack biome file name"},
 	"registry/itempredicate.go: string registry lookup":                             {count: 1, boundary: "item tag name decoded from data pack predicate"},
@@ -142,14 +139,10 @@ var registryNameAllowed = map[string]nameAllowance{
 	"internal/server/world/maps.go: string block lookup":                            {count: 1, issue: 6380},
 	"internal/server/world/mineshaft.go: string block lookup":                       {count: 1, issue: 6380},
 	"internal/server/world/monsterroom.go: string block lookup":                     {count: 1, issue: 6380},
-	"internal/server/world/nether.go: string block lookup":                          {count: 1, issue: 6380},
 	"internal/server/world/nether.go: string registry lookup":                       {count: 1, issue: 6380},
 	"internal/server/world/nether_bastion.go: string block lookup":                  {count: 2, issue: 6380},
 	"internal/server/world/nether_ruinedportal.go: string block lookup":             {count: 3, issue: 6380},
-	"internal/server/world/nether_structures.go: name-keyed block states":           {count: 2, issue: 6380},
-	"internal/server/world/nether_structures.go: string block lookup":               {count: 1, issue: 6380},
 	"internal/server/world/orefeature.go: string block lookup":                      {count: 1, issue: 6380},
-	"internal/server/world/overworld.go: string block lookup":                       {count: 1, issue: 6380},
 	"internal/server/world/overworld_biomes.go: string registry lookup":             {count: 1, issue: 6380},
 	"internal/server/world/overworld_ores.go: string block lookup":                  {count: 1, issue: 6380},
 	"internal/server/world/overworld_structures.go: comparison with an entity name": {count: 1, issue: 6380},

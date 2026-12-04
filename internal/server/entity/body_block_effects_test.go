@@ -20,7 +20,7 @@ func blockEffectBodies() map[string]blockEffectBody {
 	moveTNT := func(w World) { tnt.move(w) }
 	moveFalling := func(w World) { falling.move(w) }
 	moveStand := func(w World) {
-		stand.StandBody.move(w, stand.Box(), stand.HalfWidth(), ArmorStandGravity)
+		stand.StandBody.move(w, stand.Box(), stand.HalfWidth(), ArmorStandGravity, true)
 	}
 	return map[string]blockEffectBody{
 		"TNT":           {moveTNT, moveTNT, &tnt.X, &tnt.VX, &tnt.VY, &tnt.VZ, false},

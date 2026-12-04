@@ -1,17 +1,10 @@
 package entity
 
-// holdGroundRadius2 is the squared radius inside which a held patrol turns
-// aggressive; holdGroundShout is the reach of its call to nearby raiders.
-// vanilla: Raider.HoldGroundAttackGoal
 const (
 	holdGroundRadius2 = 10.0 * 10.0
 	holdGroundShout   = 8.0
 )
 
-// holdGroundGoal keeps a patrolling illager still, facing a target beyond ten
-// blocks, until the target closes in or the goal ends; then it and the raiders
-// around it turn on the target.
-// vanilla: Raider.HoldGroundAttackGoal
 type holdGroundGoal struct {
 	m *Mob
 }
@@ -33,8 +26,6 @@ func (g *holdGroundGoal) CanStart(t *tickView) bool {
 
 func (g *holdGroundGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 
-// shout calls fn on every other raider within the shout reach.
-// vanilla: Raider.HoldGroundAttackGoal.shoutTargeting
 func (g *holdGroundGoal) shout(t *tickView, fn func(*Mob)) {
 	m := g.m
 	for _, o := range t.others {

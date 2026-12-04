@@ -69,3 +69,14 @@ func (p *scatteredPiece) lowestGround(r *decorRegion, offset int32) bool {
 	p.box.maxY += dy
 	return true
 }
+
+func scatteredGenerationPoint(ctx *structureContext, width, depth int32, piece func(x, z int32) structurePiece) ([3]int32, func() []structurePiece, bool) {
+	x, z := ctx.chunkX*16, ctx.chunkZ*16
+	height := ctx.g.firstFreeHeight
+	if min(height(x, z), height(x+width, z), height(x, z+depth), height(x+width, z+depth))-1 < ctx.g.SeaLevel() {
+		return [3]int32{}, nil, false
+	}
+	return [3]int32{x + 8, height(x+8, z+8) - 1, z + 8}, func() []structurePiece {
+		return []structurePiece{piece(x, z)}
+	}, true
+}

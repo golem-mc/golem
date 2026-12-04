@@ -8,7 +8,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkPlayerDisplayName covers the chat and command component boundary without plugins.
 func BenchmarkPlayerDisplayName(b *testing.B) {
 	c := &client{srv: &Server{scoreboard: scoreboard.New(nil)}, player: &player.Player{UUID: uuid.New(), Name: "Player"}}
 	b.ReportAllocs()
@@ -19,7 +18,6 @@ func BenchmarkPlayerDisplayName(b *testing.B) {
 	}
 }
 
-// BenchmarkPlayerSnapshot covers autosave serialization without timing file writes.
 func BenchmarkPlayerSnapshot(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	c := s.playerClients()[0]

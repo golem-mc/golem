@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// spawnBenchItems lays trackerBenchBodies stacks at rest on the ground, each
-// of its own item so none merge, that never despawn and are never picked up.
 func spawnBenchItems(b *testing.B, s *Server, w *world.World) {
 	stone, ok := registry.ItemID("minecraft:stone")
 	if !ok {
@@ -28,7 +26,6 @@ func spawnBenchItems(b *testing.B, s *Server, w *world.World) {
 	}
 }
 
-// spawnBenchStands stands trackerBenchBodies armor stands on the ground.
 func spawnBenchStands(s *Server, w *world.World) {
 	for i := range trackerBenchBodies {
 		x, z := trackerBenchSpot(i)
@@ -36,7 +33,6 @@ func spawnBenchStands(s *Server, w *world.World) {
 	}
 }
 
-// addBenchWatchers adds n more synthetic players spread over -28..28.
 func addBenchWatchers(s *Server, n int) {
 	dim := s.allDims()[0]
 	s.mu.Lock()
@@ -52,20 +48,14 @@ func addBenchWatchers(s *Server, n int) {
 	}
 }
 
-// BenchmarkTickItemsTracked runs the whole item tick over stacks at rest,
-// every one watched by every player.
 func BenchmarkTickItemsTracked(b *testing.B) {
 	benchTickItemsTracked(b, false, 0)
 }
 
-// BenchmarkTickItemsTrackedTicketed includes gate construction and eligibility
-// checks with eight viewers and two hundred active items.
 func BenchmarkTickItemsTrackedTicketed(b *testing.B) {
 	benchTickItemsTracked(b, true, 0)
 }
 
-// BenchmarkTickItemsTrackedCrowd is BenchmarkTickItemsTracked with fifty
-// watchers.
 func BenchmarkTickItemsTrackedCrowd(b *testing.B) {
 	benchTickItemsTracked(b, false, 42)
 }
@@ -92,9 +82,6 @@ func benchTickItemsTracked(b *testing.B, ticketed bool, extra int) {
 	}
 }
 
-// BenchmarkTickItemsDestroyed runs the item tick over trackerBenchBodies
-// shulker boxes of three stacks each, standing in lava with a last point of
-// health, so every one is destroyed and spills its contents.
 func BenchmarkTickItemsDestroyed(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	lava := registry.MustState("minecraft:lava", nil)
@@ -128,8 +115,6 @@ func BenchmarkTickItemsDestroyed(b *testing.B) {
 	}
 }
 
-// BenchmarkTickArmorStandsTracked runs the whole armor stand tick over
-// stands at rest, every one watched by every player.
 func BenchmarkTickArmorStandsTracked(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	spawnBenchStands(s, w)
@@ -147,8 +132,6 @@ func BenchmarkTickArmorStandsTracked(b *testing.B) {
 	}
 }
 
-// BenchmarkTickArmorStandsMarkerFire runs the armor stand tick over marker
-// stands whose fire timer stays positive through the measurement.
 func BenchmarkTickArmorStandsMarkerFire(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	spawnBenchStands(s, w)
@@ -172,8 +155,6 @@ func BenchmarkTickArmorStandsMarkerFire(b *testing.B) {
 	}
 }
 
-// BenchmarkTickArmorStandsMoving is BenchmarkTickArmorStandsTracked with every
-// stand moved a block each tick, so each movement tick sends a position.
 func BenchmarkTickArmorStandsMoving(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	spawnBenchStands(s, w)
@@ -190,8 +171,6 @@ func BenchmarkTickArmorStandsMoving(b *testing.B) {
 	}
 }
 
-// BenchmarkTickArmorStandsMovingDirty is BenchmarkTickArmorStandsMoving with
-// every stand's synched data changed each tick as well.
 func BenchmarkTickArmorStandsMovingDirty(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	spawnBenchStands(s, w)
@@ -209,8 +188,6 @@ func BenchmarkTickArmorStandsMovingDirty(b *testing.B) {
 	}
 }
 
-// BenchmarkFrozenTrackingItems runs the frozen world's item tracking pass,
-// with every player in range of every stack.
 func BenchmarkFrozenTrackingItems(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	spawnBenchItems(b, s, w)
@@ -222,8 +199,6 @@ func BenchmarkFrozenTrackingItems(b *testing.B) {
 	}
 }
 
-// BenchmarkFrozenTrackingArmorStands runs the frozen world's armor stand
-// tracking pass, with every player in range of every stand.
 func BenchmarkFrozenTrackingArmorStands(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	spawnBenchStands(s, w)
@@ -235,14 +210,10 @@ func BenchmarkFrozenTrackingArmorStands(b *testing.B) {
 	}
 }
 
-// frozenItemsPass and frozenStandsPass are what tick.go runs for each kind
-// on a frozen world.
 func frozenItemsPass(s *Server, watchers []trackingWatcher) { itemTracker.frozenPass(s, watchers) }
 
 func frozenStandsPass(s *Server, watchers []trackingWatcher) { s.tickArmorStandTracking(watchers) }
 
-// BenchmarkItemPairing builds what shows each of trackerBenchBodies stacks
-// at rest to a watcher entering view: the spawn and the metadata.
 func BenchmarkItemPairing(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	spawnBenchItems(b, s, w)
@@ -255,10 +226,6 @@ func BenchmarkItemPairing(b *testing.B) {
 	}
 }
 
-// BenchmarkTickItemsMoving runs the whole item tick over 2000 stacks of 50
-// item IDs two blocks apart on the ground, none close enough to merge, each put back 0.1
-// short of a block edge and pushed 0.3 along X before every tick, so each one
-// crosses a block every tick and its merge scan runs every second tick.
 func BenchmarkTickItemsMoving(b *testing.B) {
 	const n, row = 2000, 45
 	s, w := newTrackerBenchServer(b)
@@ -311,7 +278,6 @@ func benchTickItemsRiding(b *testing.B, n, herdSize int) {
 		x, z := float64(i%row)*2-row+0.5, float64(i/row)*2-row+0.5
 		s.spawnMobInDim(dim, kind, x, float64(world.GroundLevel), z, int64(i), nil)
 	}
-	// Each rider overlaps its own hull and starts 0.01 above a block edge.
 	feetY := float64(world.GroundLevel) + 3.01
 	for i := range n {
 		x, z := float64(i%row)*2-row+0.5, float64(i/row)*2-row+0.5
@@ -344,8 +310,6 @@ func benchTickItemsRiding(b *testing.B, n, herdSize int) {
 	}
 }
 
-// BenchmarkTickMobsBesideItems times the mob tick of a few resting cows in a
-// world holding trackerBenchBodies item stacks, which it has no business with.
 func BenchmarkTickMobsBesideItems(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	spawnBenchItems(b, s, w)

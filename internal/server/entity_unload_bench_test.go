@@ -31,8 +31,6 @@ func BenchmarkEntityChunkUnload(b *testing.B) {
 			h.boxMobs(world.ChunkPos{X: x}, nil, tags, nil)
 		}
 		tickTime += time.Since(start)
-		// Include draining in calibration so asynchronous submission cannot make
-		// a one-second benchmark queue minutes of unmeasured fsync work.
 		w.FlushSaves()
 	}
 	b.ReportMetric(float64(tickTime.Nanoseconds())/float64(b.N), "tick-ns/op")
@@ -71,7 +69,6 @@ func BenchmarkEntityChunkUnloadPassengers(b *testing.B) {
 			}
 			mobs := []*entity.Mob{villager.mob}
 			tags := []nbt.Tag{minecartTag(cart)}
-			// Unloading detaches the mob before saving; steppedOff retains its seat.
 			steppedOff := map[*mobEntity]uuid.UUID{villager: cart.uuid}
 			b.ReportAllocs()
 			var tickTime time.Duration
@@ -88,7 +85,6 @@ func BenchmarkEntityChunkUnloadPassengers(b *testing.B) {
 				}
 				tickTime += time.Since(start)
 				if name == "QueuedUnload" {
-					// Include disk draining in calibration, as in BenchmarkEntityChunkUnload.
 					w.FlushSaves()
 				}
 			}

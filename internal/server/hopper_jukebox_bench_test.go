@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkHopperJukeboxTransfer is one successful hopper transfer of a disc
-// into (push) or out of (pull) a jukebox with a sculk sensor in range.
 func BenchmarkHopperJukeboxTransfer(b *testing.B) {
 	disc := protocol.ItemStack{ItemID: int32(registry.ItemMusicDiscCat), Count: 1}
 	const y = world.GroundLevel + 3
@@ -33,7 +31,6 @@ func BenchmarkHopperJukeboxTransfer(b *testing.B) {
 		tick := int64(100)
 		b.ReportAllocs()
 		for b.Loop() {
-			// Reset to the state before the transfer, outside the hopper's work.
 			b.StopTimer()
 			jb := w.EnsureBlockEntity(4, jukeY, 4, world.KindJukebox)
 			if push {
@@ -45,7 +42,6 @@ func BenchmarkHopperJukeboxTransfer(b *testing.B) {
 				jb.Use(func(e *world.BlockEntity) { e.Put(0, disc); e.TicksSinceSongStarted = -1 })
 				w.SetBlock(4, jukeY, 4, withRecord)
 			}
-			// Run the sensor through any vibration the reset posted, then idle.
 			for range 40 {
 				tick++
 				physics.Tick(tick)

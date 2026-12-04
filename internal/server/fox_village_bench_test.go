@@ -12,9 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkTickMobsFoxVillage runs 3000 night ticks with sixteen foxes and a
-// claimed village. Each batch restarts the foxes' goals and expires POI scans,
-// including selection, scoring, navigation and cache refresh in the timing.
 func BenchmarkTickMobsFoxVillage(b *testing.B) {
 	for _, distant := range []int{0, 128} {
 		b.Run(fmt.Sprintf("distant_%d", distant), func(b *testing.B) {
@@ -52,8 +49,6 @@ func foxVillageBenchScene(b testing.TB, distant int) (*Server, func(), []*mobEnt
 	}
 	dim := s.allDims()[0]
 	w := dim.w
-	// 8x8 chunks around the origin, the mobs kept to the middle 96 blocks
-	// so a random walk does not carry one into an unheld chunk.
 	var holds []world.ChunkPos
 	for cx := int32(-4); cx < 4; cx++ {
 		for cz := int32(-4); cz < 4; cz++ {
@@ -63,7 +58,6 @@ func foxVillageBenchScene(b testing.TB, distant int) (*Server, func(), []*mobEnt
 	for i := range distant / 2 {
 		holds = append(holds, world.ChunkPos{X: int32(64 + i%8), Z: int32(64 + i/8)})
 	}
-	// Forced, so the foxes entity-tick with no player in the scene.
 	for _, pos := range holds {
 		w.SetChunkForced(pos, true)
 	}
@@ -98,7 +92,6 @@ func foxVillageBenchScene(b testing.TB, distant int) (*Server, func(), []*mobEnt
 		for i, ent := range foxes {
 			old := ent.mob
 			fresh := entity.NewMob(entity.TypeFox, old.ID, 0.5, 64, float64(i*2-16)+0.5, int64(i+1))
-			// Goals and guard closures point at fresh, so all owners must use it too.
 			for j, m := range h.herd {
 				if m == old {
 					h.herd[j] = fresh

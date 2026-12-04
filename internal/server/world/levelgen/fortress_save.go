@@ -18,20 +18,20 @@ type FortressPieceSave struct {
 }
 
 var fortressPieceIDs = [...]string{
-	pBridgeStraight:        "minecraft:nebs",
-	pBridgeCrossing:        "minecraft:nebcr",
-	pRoomCrossing:          "minecraft:nerc",
-	pStairsRoom:            "minecraft:nesr",
-	pMonsterThrone:         "minecraft:nemt",
-	pCastleEntrance:        "minecraft:nece",
-	pSmallCorridor:         "minecraft:nesc",
-	pSmallCorridorCrossing: "minecraft:nescsc",
-	pRightTurn:             "minecraft:nescrt",
-	pLeftTurn:              "minecraft:nesclt",
-	pCorridorStairs:        "minecraft:neccs",
-	pTBalcony:              "minecraft:nectb",
-	pStalkRoom:             "minecraft:necsr",
-	pEndFiller:             "minecraft:nebef",
+	FortressBridgeStraight:        "minecraft:nebs",
+	FortressBridgeCrossing:        "minecraft:nebcr",
+	FortressRoomCrossing:          "minecraft:nerc",
+	FortressStairsRoom:            "minecraft:nesr",
+	FortressMonsterThrone:         "minecraft:nemt",
+	FortressCastleEntrance:        "minecraft:nece",
+	FortressSmallCorridor:         "minecraft:nesc",
+	FortressSmallCorridorCrossing: "minecraft:nescsc",
+	FortressRightTurn:             "minecraft:nescrt",
+	FortressLeftTurn:              "minecraft:nesclt",
+	FortressCorridorStairs:        "minecraft:neccs",
+	FortressTBalcony:              "minecraft:nectb",
+	FortressStalkRoom:             "minecraft:necsr",
+	FortressEndFiller:             "minecraft:nebef",
 }
 
 // fortressOrientation maps fdir (N, E, S, W) to Direction.get2DDataValue.
@@ -42,14 +42,14 @@ var fortressOrientation = [4]int{2, 3, 0, 1}
 func (s *FortressStart) SavedPieces() []FortressPieceSave {
 	out := make([]FortressPieceSave, len(s.pieces))
 	for i, p := range s.pieces {
-		sp := FortressPieceSave{ID: fortressPieceIDs[p.kind], BB: p.bb, Orientation: fortressOrientation[p.dir], GenDepth: p.depth}
-		switch p.kind {
-		case pMonsterThrone:
+		sp := FortressPieceSave{ID: fortressPieceIDs[p.Kind], BB: p.bb, Orientation: fortressOrientation[p.dir], GenDepth: p.depth}
+		switch p.Kind {
+		case FortressMonsterThrone:
 			sp.Flag, sp.FlagValue = "Mob", p.placed.Load()
-		case pRightTurn, pLeftTurn:
-			sp.Flag, sp.FlagValue = "Chest", p.needsChest && !p.placed.Load()
-		case pEndFiller:
-			sp.Seed, sp.HasSeed = p.selfSeed, true
+		case FortressRightTurn, FortressLeftTurn:
+			sp.Flag, sp.FlagValue = "Chest", p.NeedsChest && !p.placed.Load()
+		case FortressEndFiller:
+			sp.Seed, sp.HasSeed = p.Seed, true
 		}
 		out[i] = sp
 	}

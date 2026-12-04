@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// BenchmarkMoveBoatWithPlayers includes the move check and both riders' seats.
 func BenchmarkMoveBoatWithPlayers(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	s.allowFlight.Store(true)

@@ -37,7 +37,6 @@ func (h *pluginHost) NewScoreboard() plugin.Scoreboard {
 	return pluginScoreboard{h.srv, board}
 }
 
-// privateScoreboards returns an immutable snapshot; writers must clone it.
 func (s *Server) privateScoreboards() []*scoreboard.Board {
 	if boards := s.pluginScoreboards.Load(); boards != nil {
 		return *boards
@@ -73,7 +72,6 @@ func (p pluginPlayer) Scoreboard() plugin.Scoreboard {
 	return pluginScoreboard{p.c.srv, p.c.viewedScoreboard()}
 }
 
-// Route through the detached board so live events cannot arrive between snapshots.
 var detachedScoreboard = scoreboard.New(nil)
 
 func (p pluginPlayer) SetScoreboard(value plugin.Scoreboard) {

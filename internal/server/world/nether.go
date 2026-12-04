@@ -3,7 +3,6 @@ package world
 import (
 	"math"
 	"runtime"
-	"strconv"
 
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"github.com/golem-mc/golem/internal/server/world/terrain"
@@ -35,9 +34,6 @@ const (
 	netherSeaLevel = 32
 )
 
-// netherVineAgeMin and netherVineHeads are the head ages 17..25, one state
-// each.
-// vanilla: WeepingVinesFeature.placeWeepingVinesColumn
 const (
 	netherVineAgeMin = 17
 	netherVineHeads  = 9
@@ -62,58 +58,10 @@ type NetherGenerator struct {
 	mobFinalizer StructureMobFinalizer
 	decorState
 
-	// The terrain's block states, resolved once so generation never touches the
-	// registry again.
-	bedrockState       uint16
-	netherrackState    uint16
-	lavaState          uint16
-	soulSandState      uint16
-	soulSoilState      uint16
-	gravelState        uint16
-	glowstoneState     uint16
-	quartzOreState     uint16
-	goldOreState       uint16
-	ancientDebrisState uint16
-	crimsonNyliumState uint16
-	warpedNyliumState  uint16
-	magmaState         uint16
-	blackstoneState    uint16
-	basaltState        uint16
-	fireState          uint16
-	soulFireState      uint16
-	caveAirState       uint16
-	brownMushroomState uint16
-	redMushroomState   uint16
-	netherWartState    uint16
-	warpedWartState    uint16
-
-	// The forests' cover: small plants, vine bodies, and one head state per age
-	// 17..25.
-	crimsonRootsState       uint16
-	warpedRootsState        uint16
-	crimsonFungusState      uint16
-	warpedFungusState       uint16
-	netherSproutsState      uint16
-	shroomlightState        uint16
-	crimsonStemState        uint16
-	warpedStemState         uint16
-	weepingVinesPlantState  uint16
-	twistingVinesPlantState uint16
-	weepingVineHeads        [netherVineHeads]uint16
-	twistingVineHeads       [netherVineHeads]uint16
-
-	// The assigned biomes' registry IDs, indexed by levelgen.NetherBiome.
-	biomes         [levelgen.BasaltDeltas + 1]int32
-	netherWastes   int32
-	soulSandValley int32
-	crimsonForest  int32
-	warpedForest   int32
+	weepingVineHeads [netherVineHeads]uint16
+	biomes           [levelgen.BasaltDeltas + 1]int32
 }
 
-// NewNetherGenerator returns a nether generator for seed, which decides every
-// block: the same coordinates and seed generate the same terrain anywhere,
-// anytime. It panics if a state or biome is missing from the generated registry
-// tables, a data problem worth failing at startup.
 func NewNetherGenerator(seed int64) *NetherGenerator {
 	g := &NetherGenerator{
 		seed:     seed,
@@ -122,49 +70,8 @@ func NewNetherGenerator(seed int64) *NetherGenerator {
 		shapers:  make(chan struct{}, max(1, runtime.GOMAXPROCS(0)-2)),
 	}
 
-	mustState := func(name string, overrides map[string]string) uint16 {
-		state, ok := registry.FindState(name, overrides)
-		if !ok {
-			panic("the block registry has no " + name)
-		}
-		return state
-	}
-	g.bedrockState = mustState("minecraft:bedrock", nil)
-	g.netherrackState = mustState("minecraft:netherrack", nil)
-	g.lavaState = mustState("minecraft:lava", map[string]string{"level": "0"})
-	g.soulSandState = mustState("minecraft:soul_sand", nil)
-	g.soulSoilState = mustState("minecraft:soul_soil", nil)
-	g.gravelState = mustState("minecraft:gravel", nil)
-	g.glowstoneState = mustState("minecraft:glowstone", nil)
-	g.quartzOreState = mustState("minecraft:nether_quartz_ore", nil)
-	g.goldOreState = mustState("minecraft:nether_gold_ore", nil)
-	g.ancientDebrisState = mustState("minecraft:ancient_debris", nil)
-	g.crimsonNyliumState = mustState("minecraft:crimson_nylium", nil)
-	g.warpedNyliumState = mustState("minecraft:warped_nylium", nil)
-	g.magmaState = mustState("minecraft:magma_block", nil)
-	g.blackstoneState = mustState("minecraft:blackstone", nil)
-	g.basaltState = mustState("minecraft:basalt", map[string]string{"axis": "y"})
-	g.fireState = mustState("minecraft:fire", nil)
-	g.soulFireState = mustState("minecraft:soul_fire", nil)
-	g.caveAirState = mustState("minecraft:cave_air", nil)
-	g.brownMushroomState = mustState("minecraft:brown_mushroom", nil)
-	g.redMushroomState = mustState("minecraft:red_mushroom", nil)
-	g.netherWartState = mustState("minecraft:nether_wart_block", nil)
-	g.warpedWartState = mustState("minecraft:warped_wart_block", nil)
-	g.crimsonRootsState = mustState("minecraft:crimson_roots", nil)
-	g.warpedRootsState = mustState("minecraft:warped_roots", nil)
-	g.crimsonFungusState = mustState("minecraft:crimson_fungus", nil)
-	g.warpedFungusState = mustState("minecraft:warped_fungus", nil)
-	g.netherSproutsState = mustState("minecraft:nether_sprouts", nil)
-	g.shroomlightState = mustState("minecraft:shroomlight", nil)
-	g.crimsonStemState = mustState("minecraft:crimson_stem", nil)
-	g.warpedStemState = mustState("minecraft:warped_stem", nil)
-	g.weepingVinesPlantState = mustState("minecraft:weeping_vines_plant", nil)
-	g.twistingVinesPlantState = mustState("minecraft:twisting_vines_plant", nil)
 	for i := range g.weepingVineHeads {
-		age := map[string]string{"age": strconv.Itoa(netherVineAgeMin + i)}
-		g.weepingVineHeads[i] = mustState("minecraft:weeping_vines", age)
-		g.twistingVineHeads[i] = mustState("minecraft:twisting_vines", age)
+		g.weepingVineHeads[i], _ = registry.WithInt(registry.BlockWeepingVines.DefaultState(), registry.PropAge, netherVineAgeMin+i)
 	}
 
 	mustBiome := func(name string) int32 {
@@ -177,10 +84,6 @@ func NewNetherGenerator(seed int64) *NetherGenerator {
 		levelgen.WarpedForest:   mustBiome("minecraft:warped_forest"),
 		levelgen.BasaltDeltas:   mustBiome("minecraft:basalt_deltas"),
 	}
-	g.netherWastes = g.biomes[levelgen.NetherWastes]
-	g.soulSandValley = g.biomes[levelgen.SoulSandValley]
-	g.crimsonForest = g.biomes[levelgen.CrimsonForest]
-	g.warpedForest = g.biomes[levelgen.WarpedForest]
 	g.initNetherFeatures()
 	g.initFortress()
 	g.initBastion()
@@ -209,10 +112,8 @@ func (g *NetherGenerator) shapeTerrain(c *Chunk) {
 	g.buildTerrain(c, false)
 }
 
-// isAir reports whether a state is air or the cave air the carver leaves.
-// vanilla: BlockBehaviour.BlockStateBase.isAir
-func (g *NetherGenerator) isAir(state uint16) bool {
-	return state == airState || state == g.caveAirState
+func (*NetherGenerator) isAir(state uint16) bool {
+	return state == airState || state == registry.BlockCaveAir.DefaultState()
 }
 
 // terrain fills the noise volume: netherrack where final density is above 0,
@@ -228,12 +129,13 @@ func (g *NetherGenerator) terrain(c *Chunk, beard bool) {
 	defer nc.Recycle()
 	density := nc.SampleDensity()
 	defer nc.ReleaseDensity(density)
+	netherrack, lava := registry.BlockNetherrack.DefaultState(), registry.BlockLava.DefaultState()
 	nc.DoFill(density, func(x, y, z int32, s terrain.Substance) {
 		switch s {
 		case terrain.SubstanceDefault:
-			c.SetBlock(x&15, y, z&15, g.netherrackState)
+			c.SetBlock(x&15, y, z&15, netherrack)
 		case terrain.SubstanceLava:
-			c.SetBlock(x&15, y, z&15, g.lavaState)
+			c.SetBlock(x&15, y, z&15, lava)
 		}
 	})
 }

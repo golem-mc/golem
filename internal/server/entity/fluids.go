@@ -8,55 +8,25 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Entity fluids, as vanilla runs them: heights, the eye test and currents are
-// EntityFluidInteraction's; water and lava movement are ItemEntity's and
-// ExperienceOrb's setFluidMovement; burns are LavaFluid.entityInside and
-// BaseFireBlock.entityInside. A fluid state's level property is the same
-// number the world's fluid engine writes, so heights and flow come from the
-// cells the engine fills. Vanilla keeps these numbers as Java floats widened
-// at each use, so the constants are written as float32 round-trips.
 const (
-	// floatHeight is ItemEntity.FLOAT_HEIGHT's 0.1f: the fluid depth over the
-	// feet at which ItemEntity.tick swaps gravity for drift.
 	floatHeight = float64(float32(0.1))
 
-	// fluidDrag and lavaDrag are setUnderwaterMovement's and
-	// setUnderLavaMovement's horizontal multipliers.
 	fluidDrag = float64(float32(0.99))
 	lavaDrag  = float64(float32(0.95))
 
-	// fluidRise is setFluidMovement's upward nudge per submerged tick, and
-	// fluidRiseCap the 0.06f it stops at, lifting a sunken item back up. The
-	// orb shares both, the item applying them under the cap test and the orb
-	// under a plain minimum.
 	fluidRise    = float64(float32(5e-4))
 	fluidRiseCap = float64(float32(0.06))
 
-	// airDragFloat is Entity.getAirDrag's 0.98f, applied by items and orbs after
-	// each move.
 	airDragFloat = float64(float32(0.98))
 
-	// restThreshold is the squared horizontal speed under which a grounded item
-	// moves only every fourth tick (ItemEntity.tick), so a settled stack does
-	// not grind against its block.
 	restThreshold = float64(float32(1e-5))
 
-	// itemEyeHeight and orbEyeHeight are the eye-in-fluid test heights:
-	// minecraft:item's 0.2125f, and the orb's EntityDimensions.defaultEyeHeight
-	// of 0.85 of its half-block box.
 	itemEyeHeight = float64(float32(0.2125))
 	orbEyeHeight  = float64(float32(0.5) * float32(0.85))
 
-	// boxShave is EntityFluidInteraction's box deflation before reading fluids,
-	// insideShave the inside-block check's 1.0E-5f: a box that only touches a
-	// fluid cell is not in it.
 	boxShave    = 0.001
 	insideShave = float64(float32(1e-5))
 
-	// waterCurrent is applyCurrentTo's water strength, whatever the flow's
-	// speed. Lava's is weaker (0.007 with the nether's fast_lava); both are
-	// topped up to 0.0045 for a body barely moving sideways, so a current can
-	// always start it drifting.
 	waterCurrent         = 0.014
 	lavaCurrent          = 0.0023333333333333335
 	fastLavaCurrent      = 0.007
@@ -64,37 +34,23 @@ const (
 	currentStartPush     = 0.0045000000000000005
 	currentMinimumLength = float64(float32(1e-5))
 
-	// sourceHeight is a full cell's fluid height (sources and falling
-	// columns), 8/9 in FlowingFluid.getOwnHeight's float division.
 	sourceHeight = float64(float32(8) / float32(9))
 
-	// fallFlow is getFlow's -6.0 downward share for a falling column, added
-	// before normalising.
 	fallFlow = 6.0
 
-	// fireTicksLava and fireTicksFire are the burns the two sources light:
-	// fifteen seconds of it for the lava, eight for a block of fire.
-	fireTicksLava = 300
-	fireTicksFire = 160
-	// fireTicksCampfire is ArmorStand.hurtServer's igniteForSeconds(5).
+	fireTicksLava     = 300
+	fireTicksFire     = 160
 	fireTicksCampfire = 100
 
-	// lavaDamage, onFireDamage, fireBlockDamage and soulFireDamage are the burn
-	// costs: Entity.lavaHurt's 4, the burning's every-20th-tick bite, and
-	// BaseFireBlock's 1 for fire and 2 for soul fire.
 	lavaDamage      = float32(4.0)
 	onFireDamage    = float32(1.0)
 	fireBlockDamage = float32(1.0)
 	soulFireDamage  = float32(2.0)
-	// cactusDamage is CactusBlock.entityInside's hurt.
-	cactusDamage = float32(1.0)
+	cactusDamage    = float32(1.0)
 
-	// pickupDelayInfinite is the pickup delay a never-to-be-taken item is
-	// given, which vanilla's tick counts down to never.
 	pickupDelayInfinite = 32767
 )
 
-// fluidKind is which of the world's two fluids a cell holds, or neither.
 type fluidKind = blocklogic.FluidKind
 
 const (
@@ -103,28 +59,20 @@ const (
 	fluidLava  = blocklogic.FluidLava
 )
 
-// fluidCell is a cell as FluidState sees it: which fluid, and the level
-// property (0 source, 1-7 flowing depths, 8+ falling).
 type fluidCell struct {
 	kind  fluidKind
 	level int
 }
 
-// fluidCellOf reads a state's fluid. Waterlogged blocks, kelp and seagrass
-// hold a water source (their getFluidState); everything else holds nothing.
 func fluidCellOf(state uint16) fluidCell {
 	f := blocklogic.FluidOf(state)
 	return fluidCell{kind: f.Kind, level: int(f.Level)}
 }
 
-// fluidOwnHeight is FlowingFluid.getOwnHeight: the fluid's amount over nine,
-// in the float arithmetic the bytecode divides it with.
 func fluidOwnHeight(cell fluidCell) float64 {
 	return float64(float32(blocklogic.FluidAmount(cell.level)) / 9)
 }
 
-// fluidHeightAt is FluidState.getHeight at a cell: one with the same fluid
-// standing above it is brim-full, and one without is only its own depth.
 func fluidHeightAt(w World, x, y, z int32, cell fluidCell) float64 {
 	above := fluidCellOf(w.BlockAt(x, y+1, z))
 	if above.kind == cell.kind {
@@ -133,16 +81,10 @@ func fluidHeightAt(w World, x, y, z int32, cell fluidCell) float64 {
 	return fluidOwnHeight(cell)
 }
 
-// blocksMotion is BlockState.blocksMotion via this server's collision
-// shapes: any shape at all blocks; fluids and vegetation do not.
 func blocksMotion(state uint16) bool {
 	return blockExtent(state) > 0
 }
 
-// isSolidFace is FlowingFluid.isSolidFace for a horizontal step dir (a
-// Direction ordinal): never for the same fluid flowing past, never for ice
-// or frosted ice (vanilla's IceBlock), else the state's face toward dir is
-// sturdy.
 func isSolidFace(state uint16, kind fluidKind, dir int) bool {
 	if neighbour := fluidCellOf(state); neighbour.kind == kind {
 		return false
@@ -153,14 +95,8 @@ func isSolidFace(state uint16, kind fluidKind, dir int) bool {
 	return registry.FaceSturdy(state, dir, registry.SupportFull)
 }
 
-// fluidFlowAt is FlowingFluid.getFlow: the flow direction from surrounding
-// heights. A lower or drier neighbour pulls in proportion to the difference;
-// a dry neighbour over the same fluid pulls harder (the drop is worth more).
-// A falling column beside a wall adds a strong downward pull.
-// The sum is normalised into the current's direction.
 func fluidFlowAt(w World, x, y, z int32, cell fluidCell) (fx, fy, fz float64) {
 	own := float32(fluidOwnHeight(cell))
-	// The steps east, west, south, north, with their Direction ordinals.
 	dirs := [4][3]int32{{1, 0, 5}, {-1, 0, 4}, {0, 1, 3}, {0, -1, 2}}
 	var neighbourStates [4]uint16
 	for i, d := range dirs {
@@ -169,7 +105,7 @@ func fluidFlowAt(w World, x, y, z int32, cell fluidCell) (fx, fy, fz float64) {
 		neighbourStates[i] = state
 		neighbour := fluidCellOf(state)
 		if neighbour.kind != fluidNone && neighbour.kind != cell.kind {
-			continue // a different fluid is none of this flow's business
+			continue
 		}
 		neighbourHeight := float32(0)
 		if neighbour.kind != fluidNone {
@@ -177,8 +113,6 @@ func fluidFlowAt(w World, x, y, z int32, cell fluidCell) (fx, fy, fz float64) {
 		}
 		distance := float32(0)
 		if neighbourHeight == 0 {
-			// The pour: a dry neighbour is worth a look downward, where
-			// this cell's fluid may be running off the edge.
 			if !registry.BlockOf(state).InTag(registry.TagIDBlocksFluidFlow) {
 				below := fluidCellOf(w.BlockAt(nx, y-1, nz))
 				if below.kind == cell.kind {
@@ -197,8 +131,6 @@ func fluidFlowAt(w World, x, y, z int32, cell fluidCell) (fx, fy, fz float64) {
 		fz += float64(float32(d[1]) * distance)
 	}
 	if cell.level >= 8 {
-		// The falling column: a solid face beside it, at its level or the
-		// one above, gives the flow its downward share.
 		for i, d := range dirs {
 			if isSolidFace(neighbourStates[i], cell.kind, int(d[2])) ||
 				isSolidFace(w.BlockAt(x+d[0], y+1, z+d[1]), cell.kind, int(d[2])) {
@@ -218,9 +150,6 @@ func fluidFlowAt(w World, x, y, z int32, cell fluidCell) (fx, fy, fz float64) {
 	return 0, 0, 0
 }
 
-// fluidTracker is EntityFluidInteraction.Tracker for one fluid: depth above
-// the feet, whether the eyes are in it (and whether the eye cell is a bubble
-// column, which breathing ignores), and the accumulated current.
 type fluidTracker struct {
 	height                       float64
 	eyesIn                       bool
@@ -229,7 +158,6 @@ type fluidTracker struct {
 	currentCount                 int
 }
 
-// reset is Tracker.reset, the wipe each fluid interaction pass opens with.
 func (t *fluidTracker) reset() {
 	t.height = 0
 	t.eyesIn = false
@@ -238,7 +166,6 @@ func (t *fluidTracker) reset() {
 	t.currentCount = 0
 }
 
-// accumulateCurrent is Tracker.accumulateCurrent.
 func (t *fluidTracker) accumulateCurrent(x, y, z float64) {
 	t.currentX += x
 	t.currentY += y
@@ -246,9 +173,6 @@ func (t *fluidTracker) accumulateCurrent(x, y, z float64) {
 	t.currentCount++
 }
 
-// currentImpulse is Tracker.applyCurrentTo's push: the accumulated flow
-// normalised and scaled to the fluid's strength, topped up to the starting
-// push for a body barely drifting sideways. false when there is no push.
 func (t *fluidTracker) currentImpulse(scale, velocityX, velocityZ float64) (dx, dy, dz float64, any bool) {
 	if t.currentCount == 0 {
 		return 0, 0, 0, false
@@ -268,11 +192,6 @@ func (t *fluidTracker) currentImpulse(scale, velocityX, velocityZ float64) (dx, 
 	return dx, dy, dz, true
 }
 
-// updateFluid is EntityFluidInteraction.update for one body: walk the cells
-// the box (deflated by 0.001) spans; each fluid cell adds its depth above
-// the feet (measured from the unshaved box) to its tracker, marks the eyes
-// if the eye's column is in it, and adds its flow when currents are wanted.
-// A cell whose fluid does not reach the feet is ignored.
 func updateFluid(w World, box AABB, eyeX, eyeY, eyeZ float64, withCurrent bool, water, lava *fluidTracker) {
 	water.reset()
 	lava.reset()
@@ -322,20 +241,15 @@ func updateFluid(w World, box AABB, eyeX, eyeY, eyeZ float64, withCurrent bool, 
 	}
 }
 
-// AABB is the span of a body's box, the two corners the fluid walk and the
-// inside-block check are measured between.
 type AABB struct {
 	minX, minY, minZ float64
 	maxX, maxY, maxZ float64
 }
 
-// NewAABB is a box from its corners, the shape a server-side hull snapshot
-// builds its boxes from.
 func NewAABB(minX, minY, minZ, maxX, maxY, maxZ float64) AABB {
 	return AABB{minX, minY, minZ, maxX, maxY, maxZ}
 }
 
-// Corners are the box's two corners.
 func (b AABB) Corners() (minX, minY, minZ, maxX, maxY, maxZ float64) {
 	return b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ
 }
@@ -350,14 +264,10 @@ func (b AABB) CrossesBounds(minX, minY, minZ, maxX, maxY, maxZ float64) bool {
 		b.minZ < maxZ && b.maxZ > minZ
 }
 
-// Inflate is the box grown the same distance every face out, the hull a
-// search around a body asks for. vanilla: AABB.inflate
 func (b AABB) Inflate(d float64) AABB {
 	return AABB{b.minX - d, b.minY - d, b.minZ - d, b.maxX + d, b.maxY + d, b.maxZ + d}
 }
 
-// PlayerTouchBox is the reach for entity touches. A zero vehicle box means the player is on foot.
-// vanilla: Player.aiStep
 func PlayerTouchBox(x, y, z, width, height float64, vehicle AABB) AABB {
 	hw := width / 2
 	if vehicle == (AABB{}) {
@@ -367,19 +277,14 @@ func PlayerTouchBox(x, y, z, width, height float64, vehicle AABB) AABB {
 		max(x+hw, vehicle.maxX)+1, max(y+height, vehicle.maxY), max(z+hw, vehicle.maxZ)+1)
 }
 
-// centerXZ is the centre of the box's horizontal span, where a clipped
-// horizontal move leaves a body's bottom-centre position.
 func (b AABB) centerXZ() (x, z float64) {
 	return (b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2
 }
 
-// moved is the box translated by the vector given, AABB.move.
 func (b AABB) moved(dx, dy, dz float64) AABB {
 	return AABB{b.minX + dx, b.minY + dy, b.minZ + dz, b.maxX + dx, b.maxY + dy, b.maxZ + dz}
 }
 
-// itemBox is an item's quarter-block box about its centre; vanilla's fluid
-// reads measure from its bottom.
 func (it *Item) itemBox() AABB {
 	return AABB{
 		minX: it.X - halfSize, minY: it.Y - halfSize, minZ: it.Z - halfSize,
@@ -387,8 +292,6 @@ func (it *Item) itemBox() AABB {
 	}
 }
 
-// orbBox is an orb's half-block box about its feet, the bottom-centre
-// position every vanilla entity keeps.
 func (o *Orb) orbBox() AABB {
 	return AABB{
 		minX: o.X - orbHalfSize, minY: o.Y, minZ: o.Z - orbHalfSize,
@@ -421,21 +324,16 @@ func (it *Item) updateFluids(w World) (inWater, inLava bool, waterHeight, lavaHe
 	return inWater, inLava, it.water.height, it.lava.height
 }
 
-// BoxInLava reports whether lava reaches above the feet inside the box.
 func BoxInLava(w World, x, y, z, width, height float64) bool {
 	_, inLava, _, _ := BoxFluidContact(w, x, y, z, width, height, y)
 	return inLava
 }
 
-// BoxInWater reports water contact with the box and whether the eyes are in water or a bubble column.
 func BoxInWater(w World, x, y, z, width, height, eyeY float64) (inWater, eyesIn, bubbleAtEyes bool) {
 	inWater, _, eyesIn, bubbleAtEyes = BoxFluidContact(w, x, y, z, width, height, eyeY)
 	return
 }
 
-// BoxFluidContact reads water and lava contact in one pass over the box
-// centred horizontally at (x, z) with its feet at y.
-// vanilla: EntityFluidInteraction.update, LivingEntity.baseTick
 func BoxFluidContact(w World, x, y, z, width, height, eyeY float64) (inWater, inLava, eyesInWater, bubbleAtEyes bool) {
 	hw := width / 2
 	var water, lava fluidTracker
@@ -443,7 +341,6 @@ func BoxFluidContact(w World, x, y, z, width, height, eyeY float64) (inWater, in
 	return water.height > 0, lava.height > 0, water.eyesIn, water.bubbleAtEyes
 }
 
-// deflate shrinks a box by the shave given, the way AABB.deflate does.
 func (b *AABB) deflate(amount float64) {
 	b.minX += amount
 	b.minY += amount
@@ -453,8 +350,6 @@ func (b *AABB) deflate(amount float64) {
 	b.maxZ -= amount
 }
 
-// insideCells yields the cells the box overlaps, shaved by insideShave so a
-// box resting on a face stays out of the next cell.
 func (b AABB) insideCells(yield func(x, y, z int32)) {
 	x0, x1 := int32(math.Floor(b.minX+insideShave)), int32(math.Floor(b.maxX-insideShave))
 	y0, y1 := int32(math.Floor(b.minY+insideShave)), int32(math.Floor(b.maxY-insideShave))
@@ -468,9 +363,6 @@ func (b AABB) insideCells(yield func(x, y, z int32)) {
 	}
 }
 
-// applyCurrents adds the water and lava currents a tracker pair accumulated
-// to a velocity.
-// vanilla: Entity.updateFluidInteraction
 func applyCurrents(w World, water, lava *fluidTracker, vx, vy, vz float64) (float64, float64, float64) {
 	if water.height > 0 {
 		if dx, dy, dz, any := water.currentImpulse(waterCurrent, vx, vz); any {
@@ -489,10 +381,6 @@ func applyCurrents(w World, water, lava *fluidTracker, vx, vy, vz float64) (floa
 	return vx, vy, vz
 }
 
-// fireBlockIgnite raises a burn counter the way a fire block does for a body
-// that is not a player: a negative counter counts up, else it lights eight
-// seconds.
-// vanilla: BaseFireBlock.fireIgnite, Entity.igniteForSeconds
 func fireBlockIgnite(ticks *int) {
 	if *ticks < 0 {
 		*ticks++
@@ -502,17 +390,12 @@ func fireBlockIgnite(ticks *int) {
 	}
 }
 
-// burnEffects collects the FIRE_IGNITE, LAVA_IGNITE and EXTINGUISH effects of
-// one pass over a body's cells and applies a step's together, in that order.
-// vanilla: InsideBlockEffectType, InsideBlockEffectApplier.StepBasedCollector
 type burnEffects struct {
 	fire, lava, water bool
 	step              int
 	started           bool
 }
 
-// note records the effects of a cell met in move step `step`; the previous
-// step's are applied to ticks first.
 func (e *burnEffects) note(step int, ticks *int, fire, lava, water bool) {
 	if e.started && step != e.step {
 		e.flush(ticks)
@@ -523,13 +406,12 @@ func (e *burnEffects) note(step int, ticks *int, fire, lava, water bool) {
 	e.water = e.water || water
 }
 
-// flush applies the collected effects to ticks.
 func (e *burnEffects) flush(ticks *int) {
 	if e.fire {
 		fireBlockIgnite(ticks)
 	}
 	if e.lava {
-		*ticks = max(*ticks, fireTicksLava) // vanilla: Entity.lavaIgnite
+		*ticks = max(*ticks, fireTicksLava)
 	}
 	if e.water {
 		*ticks = 0
