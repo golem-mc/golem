@@ -2,20 +2,13 @@ package blockchanges
 
 import (
 	"testing"
+	"time"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
 func TestFillBeforeTickFreezeSendsLight(t *testing.T) {
-	fillBeforeFreeze(t, true)
-}
-
-func TestFillBeforeTickFreezeSendsLightWhileRelighting(t *testing.T) {
-	fillBeforeFreeze(t, false)
-}
-
-func fillBeforeFreeze(t *testing.T, wait bool) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
 	edge := servertest.JoinAtViewEdge(t, srv, connect, "Edge")
@@ -23,17 +16,18 @@ func fillBeforeFreeze(t *testing.T, wait bool) {
 	edge.Settle()
 	age, _ := srv.Time()
 	stone := servertest.BlockState(t, "minecraft:stone")
+	release := srv.GateRelights()
+	defer release()
 	srv.RunRconLine("fill 1 100 1 3 100 3 minecraft:stone")
 	srv.RunRconLine("tick freeze")
 	srv.RunRconLine("tick step 1")
-	if wait {
-		srv.WaitRelights()
-	}
+	time.AfterFunc(20*time.Millisecond, release)
 
 	var frozen bool
 	var steps int32
 	var sky, below uint8
 	var light bool
+	var order []string
 	cells := map[[3]int32]uint16{}
 	see := func(id int32, data []byte) bool {
 		switch id {
@@ -46,10 +40,14 @@ func fillBeforeFreeze(t *testing.T, wait bool) {
 		case protocol.IDPlayUpdateLight:
 			if u := servertest.ReadLightUpdate(t, data); u.X == 0 && u.Z == 0 {
 				light = true
+				order = append(order, "light")
 				sky, _ = u.At(1, 101, 1)
 				below, _ = u.At(1, 99, 1)
 			}
 		case protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks:
+			if id == protocol.IDPlaySectionBlocks {
+				order = append(order, "blocks")
+			}
 			for _, c := range servertest.BlockChangesIn(t, id, data) {
 				cells[[3]int32{c.X, c.Y, c.Z}] = c.State
 			}
@@ -74,6 +72,9 @@ func fillBeforeFreeze(t *testing.T, wait bool) {
 	}
 	if !light {
 		t.Fatal("no Update Light for the fill's section")
+	}
+	if len(order) == 0 || order[0] != "light" {
+		t.Fatalf("packets of the first flush = %v, want the light first", order)
 	}
 	if sky != 15 {
 		t.Fatalf("skylight above the fill = %d, want 15", sky)

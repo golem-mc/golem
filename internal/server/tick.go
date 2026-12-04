@@ -411,7 +411,7 @@ func (s *Server) tick() {
 	}
 	// vanilla: MinecraftServer.tickChildren (suspendFlushing/resumeFlushing)
 	s.deferWakes.Store(true)
-	s.tickRate.Tick()
+	stepped := s.tickRate.Tick()
 	runs := s.tickRate.Running()
 	if runs {
 		s.tickFunctions()
@@ -435,9 +435,8 @@ func (s *Server) tick() {
 	// Ahead of the players' tick, whose end acknowledges the blocks these
 	// updates tell.
 	// vanilla: ServerChunkCache.tick (broadcastChangedChunks)
-	if s.tickRate.Frozen() {
-		// A frozen game has no later tick to carry the fill's light; a step must show it.
-		s.relightWG.Wait()
+	if stepped {
+		s.awaitPendingRelights()
 	}
 	s.flushAllBlockChanges()
 	s.tickPortals()

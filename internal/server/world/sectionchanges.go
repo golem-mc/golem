@@ -85,6 +85,13 @@ func (w *World) MarkBlocksChanged(changes []BlockChange) {
 	}
 }
 
+// HasChanged reports whether cells are marked for the next flush.
+func (w *World) HasChanged() bool {
+	w.changed.mu.Lock()
+	defer w.changed.mu.Unlock()
+	return len(w.changed.sections) != 0
+}
+
 // TakeChanged returns the cells marked since the last call, per section.
 func (w *World) TakeChanged() []SectionChange { return w.changed.Take() }
 

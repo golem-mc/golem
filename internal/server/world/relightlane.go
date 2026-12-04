@@ -70,6 +70,25 @@ type relightLane struct {
 	running bool
 	booked  uint64
 	collect bool
+	// taken and finished count the batches taken and answered, so a waiter
+	// for the requests queued so far waits for one batch number.
+	taken, finished uint64
+	done            sync.Cond
+}
+
+// AwaitRelights returns once the relights queued so far have been answered.
+func (w *World) AwaitRelights() {
+	l := &w.relights
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.done.L = &l.mu
+	target := l.taken
+	if len(l.queue) != 0 {
+		target++
+	}
+	for l.finished < target {
+		l.done.Wait()
+	}
 }
 
 // Give a burst of writes time to queue before taking a shadow that those
@@ -196,6 +215,10 @@ func (w *World) drainRelights() {
 			clear(l.queued)
 			l.running = false
 			l.collect = false
+			l.taken++
+			l.finished = l.taken
+			l.done.L = &l.mu
+			l.done.Broadcast()
 			l.mu.Unlock()
 			for _, requests := range [...][]relightReq{batch, queued} {
 				for i := range requests {
@@ -232,6 +255,7 @@ func (w *World) drainRelights() {
 		l.queue = nil
 		clear(l.queued)
 		l.collect = false
+		l.taken++
 		l.mu.Unlock()
 		for _, g := range mergeRelights(batch) {
 			var changed []LightChange
@@ -243,6 +267,11 @@ func (w *World) drainRelights() {
 				changed = nil
 			}
 		}
+		l.mu.Lock()
+		l.finished = l.taken
+		l.done.L = &l.mu
+		l.done.Broadcast()
+		l.mu.Unlock()
 	}
 }
 

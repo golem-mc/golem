@@ -709,6 +709,17 @@ func (s *Server) flushBlockChanges(w *world.World) {
 	s.tellSectionBlocks(w, changes)
 }
 
+// awaitPendingRelights waits for the relights of each world whose block
+// changes the coming flush tells, so the light goes out ahead of them.
+// vanilla: ChunkHolder.broadcastChanges
+func (s *Server) awaitPendingRelights() {
+	for _, dim := range s.allDims() {
+		if dim.w.HasChanged() {
+			dim.w.AwaitRelights()
+		}
+	}
+}
+
 // flushAllBlockChanges is flushBlockChanges over every dimension.
 func (s *Server) flushAllBlockChanges() {
 	for _, dim := range s.allDims() {
