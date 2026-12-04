@@ -22,7 +22,7 @@ func TestFillBeforeTickFreezeSendsLight(t *testing.T) {
 
 	var frozen bool
 	var steps int32
-	var sky uint8
+	var sky, below uint8
 	var light bool
 	cells := map[[3]int32]uint16{}
 	see := func(id int32, data []byte) bool {
@@ -37,6 +37,7 @@ func TestFillBeforeTickFreezeSendsLight(t *testing.T) {
 			if u := servertest.ReadLightUpdate(t, data); u.X == 0 && u.Z == 0 {
 				light = true
 				sky, _ = u.At(1, 101, 1)
+				below, _ = u.At(1, 99, 1)
 			}
 		case protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks:
 			for _, c := range servertest.BlockChangesIn(t, id, data) {
@@ -66,6 +67,9 @@ func TestFillBeforeTickFreezeSendsLight(t *testing.T) {
 	}
 	if sky != 15 {
 		t.Fatalf("skylight above the fill = %d, want 15", sky)
+	}
+	if below >= 15 {
+		t.Fatalf("skylight below the fill = %d, want under 15", below)
 	}
 	for x := int32(1); x <= 3; x++ {
 		for z := int32(1); z <= 3; z++ {
