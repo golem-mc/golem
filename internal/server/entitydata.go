@@ -201,7 +201,7 @@ func itemTagAs(ent *itemEntity, id string) *nbt.OrderedCompound {
 	tag := orderedEntityBaseTag(id,
 		it.X, it.Y-entity.ItemHalfSize, it.Z,
 		it.VX, it.VY, it.VZ,
-		ent.look.yaw, ent.look.pitch, ent.uuid, it.OnGround, ent.portal.Cooldown, restingFire, it.InvulnerableTime)
+		ent.look.yaw, ent.look.pitch, ent.uuid, it.OnGround, ent.portal.Cooldown, max(it.FireTicks(), restingFire), it.InvulnerableTime)
 	putEntityOptions(tag, ent.custom, ent.look.silent, it.NoGravity, ent.look, ent.tags)
 	putTicksFrozen(tag, it.TicksFrozen)
 	tag.Set("Invulnerable", boolTag(it.Invulnerable))
@@ -337,7 +337,7 @@ func tntTagAs(ent *tntEntity, id string) *nbt.OrderedCompound {
 	t := ent.tnt
 	tag := orderedEntityBaseTag(id,
 		t.X, t.Y, t.Z, t.VX, t.VY, t.VZ,
-		ent.look.yaw, ent.look.pitch, ent.uuid, t.OnGround, ent.portal.Cooldown, restingFire, 0)
+		ent.look.yaw, ent.look.pitch, ent.uuid, t.OnGround, ent.portal.Cooldown, max(t.FireTicks, restingFire), 0)
 	putEntityOptions(tag, ent.custom, t.Silent, t.NoGravity, ent.look, ent.tags)
 	putTicksFrozen(tag, t.TicksFrozen)
 	tag.Set("Invulnerable", boolTag(ent.look.invulnerable))
@@ -650,10 +650,8 @@ func itemOfTag(s *Server, w *world.World, compound nbt.Compound) *itemEntity {
 	return it
 }
 
-// applyItemTag reads an item entity's compound onto a live body — the
-// stack, the position, the motion, the counters, the flags and the owner.
-// A saved item's wake and a /data write share it; an absent Item — the
-// stack a write removed — leaves the item empty, which the write discards.
+// applyItemTag loads a dropped item's compound. An absent Item empties the
+// stack so a /data write that removes it can discard the entity.
 // vanilla: ItemEntity.readAdditionalSaveData
 func applyItemTag(it *itemEntity, compound nbt.Compound) {
 	if stack, ok := storedItemStackPartialOf(compound); ok {
@@ -673,6 +671,7 @@ func applyItemTag(it *itemEntity, compound nbt.Compound) {
 	}
 	it.item.NoGravity = nbt.BoolField(compound, "NoGravity")
 	it.item.TicksFrozen = ticksFrozenOfTag(compound)
+	it.item.SetFire(fireOfTag(compound))
 	it.portal.Cooldown = portalCooldownOf(compound)
 	it.tags.Reset(tagsOfTag(compound))
 	it.custom = customNameOfTag(compound)
@@ -990,6 +989,7 @@ func applyTNTTag(it *tntEntity, compound nbt.Compound) {
 	}
 	t.NoGravity = nbt.BoolField(compound, "NoGravity")
 	t.TicksFrozen = ticksFrozenOfTag(compound)
+	t.FireTicks = fireOfTag(compound)
 	it.ownerUUID = entityUUIDFieldOf(compound, "owner")
 	it.portal.Cooldown = portalCooldownOf(compound)
 	it.tags.Reset(tagsOfTag(compound))

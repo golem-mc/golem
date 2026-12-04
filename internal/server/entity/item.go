@@ -281,8 +281,7 @@ func (it *Item) fireImmune() bool {
 	return registry.StackResistsDamage(it.Stack, rules.DamageTypeInFire)
 }
 
-// SetFire sets the burn the item still has to run, for a test that lights
-// an item without a fire block.
+// SetFire sets the burn the item still has to run.
 func (it *Item) SetFire(ticks int) { it.fireTicks = ticks }
 
 // FireTicks is the burn the item still has to run.
