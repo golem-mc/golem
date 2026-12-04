@@ -279,25 +279,25 @@ func TestScheduledLiquidMatchesNewLiquid(t *testing.T) {
 		source := fluidStateAt(fluid.kind, 0)
 		falling := fluidStateAt(fluid.kind, 8)
 		type visit struct {
-			name               string
-			y                  int32
-			state, top, floor  uint16
-			convert, skipSides bool
+			name                            string
+			y                               int32
+			state, top, floor               uint16
+			convert, sampleFloor, skipSides bool
 		}
 		cases := []visit{
-			{"falling floor", y, falling, falling, falling, true, true},
-			{"falling floor without conversion", y, falling, falling, falling, false, true},
-			{"solid floor", y, falling, falling, stoneState, true, false},
-			{"solid floor without conversion", y, falling, falling, stoneState, false, true},
-			{"source floor", y, falling, falling, source, true, false},
-			{"absent feeder", y, falling, airState, airState, true, false},
-			{"different fluid above", y, falling, fluidStateAt(fluid.other, 0), airState, true, false},
-			{"legacy falling level 9", y, fluidStateAt(fluid.kind, 9), falling, airState, true, true},
-			{"nonfalling flow", y, fluidStateAt(fluid.kind, 1), falling, airState, true, false},
-			{"upper bound", worldMinY + worldHeight, falling, falling, airState, true, false},
+			{"falling floor", y, falling, falling, falling, true, true, true},
+			{"falling floor without conversion", y, falling, falling, falling, false, true, true},
+			{"solid floor", y, falling, falling, stoneState, true, true, false},
+			{"solid floor without conversion", y, falling, falling, stoneState, false, true, true},
+			{"source floor", y, falling, falling, source, true, true, false},
+			{"absent feeder", y, falling, airState, airState, true, false, false},
+			{"different fluid above", y, falling, fluidStateAt(fluid.other, 0), airState, true, false, false},
+			{"legacy falling level 9", y, fluidStateAt(fluid.kind, 9), falling, airState, true, true, true},
+			{"nonfalling flow", y, fluidStateAt(fluid.kind, 1), falling, airState, true, false, false},
+			{"upper bound", worldMinY + worldHeight, falling, falling, airState, true, false, false},
 		}
 		if fluid.kind == fluidWater {
-			cases = append(cases, visit{"blocked feeder", y, falling, waterloggedBottomSlab, airState, true, false})
+			cases = append(cases, visit{"blocked feeder", y, falling, waterloggedBottomSlab, airState, true, false, false})
 		}
 		for _, tc := range cases {
 			t.Run(fluid.name+"/"+tc.name, func(t *testing.T) {
@@ -309,9 +309,12 @@ func TestScheduledLiquidMatchesNewLiquid(t *testing.T) {
 				}}
 				want := newLiquidAt(r, x, tc.y, z, tc.state, b)
 				r.reads = nil
-				got := scheduledLiquidAt(r, x, tc.y, z, tc.state, fluidHolding(tc.state).falling, b)
+				got, floor, sampled := scheduledLiquidAt(r, x, tc.y, z, tc.state, fluidHolding(tc.state).falling, b)
 				if got != want {
 					t.Errorf("scheduled fluid = %+v, want %+v", got, want)
+				}
+				if sampled != tc.sampleFloor || sampled && floor != tc.floor {
+					t.Errorf("floor sample = %d, %t, want %d, %t", floor, sampled, tc.floor, tc.sampleFloor)
 				}
 				if tc.skipSides && !slices.Equal(r.reads, [][3]int32{above, below}) {
 					t.Errorf("read %v, want only the feeder and floor", r.reads)
