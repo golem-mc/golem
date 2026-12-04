@@ -133,6 +133,7 @@ func vehicleBurnPass(w World, move bodyMove, rel AABB, fire, frozen *int, dead *
 		return
 	}
 	wasOnFire := *fire > 0
+	wasFreezing := *frozen > 0
 	previousFire := *fire
 	var steps insideSteps
 	steps.start()
@@ -214,7 +215,7 @@ func vehicleBurnPass(w World, move bodyMove, rel AABB, fire, frozen *int, dead *
 	if *fire > 0 && rainLandsOn(w, move.tx, move.ty, move.tz, rel.maxY-rel.minY) {
 		*fire = 0
 	}
-	if wasOnFire && *fire <= 0 {
+	if wasOnFire && *fire <= 0 || wasFreezing && *frozen <= 0 {
 		fizzles++
 	}
 	if *fire <= 0 && *fire <= previousFire {

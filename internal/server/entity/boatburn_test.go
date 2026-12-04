@@ -52,3 +52,23 @@ func stepBurningBoat(b *Boat, w World, ridden bool) {
 	b.Step(w, ridden)
 	b.InsideBlocks(w, x, y, z, b.VX, b.VZ, nil, nil)
 }
+
+// TestLavaThawingABoatPlaysTheExtinguishSoundOnce: a frozen hull thaws on its
+// first lava tick, still burning, and the later ticks are silent.
+// vanilla: Entity.applyEffectsFromBlocks, LavaFluid.entityInside
+func TestLavaThawingABoatPlaysTheExtinguishSoundOnce(t *testing.T) {
+	t.Parallel()
+	w := newTestWorld()
+	w.set(0, 0, 0, registry.MustState("minecraft:lava", nil))
+	b := NewBoat(1, 0.5, 0, 0.5, 0)
+	b.Invulnerable = true
+	b.TicksFrozen = 40
+	stepBurningBoat(b, w, false)
+	if b.TicksFrozen != 0 || b.FireTicks <= 0 || b.Extinguishes != 1 {
+		t.Fatalf("first tick: frozen=%d fire=%d extinguishes=%d, want 0, burning, 1", b.TicksFrozen, b.FireTicks, b.Extinguishes)
+	}
+	stepBurningBoat(b, w, false)
+	if b.Extinguishes != 0 {
+		t.Fatalf("second tick: extinguishes=%d, want 0", b.Extinguishes)
+	}
+}
