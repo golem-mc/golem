@@ -16,7 +16,6 @@ const TypeParrot = registry.EntityTypeParrot
 const parrotVariants = 5
 
 const (
-	parrotFlyingSpeed         = float64(float32(0.4))
 	parrotPitchTurn           = 10
 	parrotFlap                = 0.6
 	parrotPriorityFollowMob   = 3

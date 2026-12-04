@@ -66,30 +66,15 @@ func (m *Mob) buildSupplier() *player.Supplier {
 	return s
 }
 
-func (m *Mob) hasDefaultAttribute(id registry.AttributeID) bool {
-	return mobAttributeSuppliers[m.Type].has&(1<<id) != 0
-}
-
 func (m *Mob) defaultAttribute(id registry.AttributeID) float64 {
 	d := &mobAttributeSuppliers[m.Type]
-	if !m.hasDefaultAttribute(id) {
+	if d.has&(1<<id) == 0 {
 		return 0
 	}
 	if d.changed&(1<<id) == 0 {
 		return registry.Attributes[id].Default
 	}
 	return d.bases[id]
-}
-
-func (m *Mob) fallAttributeBases() (safe, multiplier float64) {
-	switch {
-	case IsEquine(m.Type):
-		return 6, 0.5
-	case m.Type == TypeFox:
-		return 5, 1
-	default:
-		return 3, 1
-	}
 }
 
 func (m *Mob) kindArmor() float64 {

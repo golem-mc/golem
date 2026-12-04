@@ -3407,9 +3407,6 @@ func (m *Mob) pathSpeed() float64 {
 	return speed
 }
 
-// stepHeight is the ledge height a walk climbs without a jump: the
-// step_height attribute, read as a float.
-// vanilla: LivingEntity.maxUpStep, SulfurCube.maxUpStep
 func (m *Mob) stepHeight() float64 {
 	if m.SulfurCubeFilled() {
 		return 0
@@ -3417,10 +3414,7 @@ func (m *Mob) stepHeight() float64 {
 	if m.attrs != nil {
 		return float64(float32(m.attrs.Value(registry.AttributeStepHeight)))
 	}
-	if h := m.defaultAttribute(registry.AttributeStepHeight); h != 0 {
-		return h
-	}
-	return stepHeight
+	return m.defaultAttribute(registry.AttributeStepHeight)
 }
 
 // Hostile reports vanilla's Monster test, which a bed's sleep check asks of

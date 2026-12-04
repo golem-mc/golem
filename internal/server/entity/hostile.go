@@ -634,19 +634,11 @@ func (m *Mob) BaseFollowRange() float64 {
 	return m.defaultAttribute(registry.AttributeFollowRange)
 }
 
-// attackDamage is one blow's damage: the kind's base (3 for the zombie,
-// Zombie.createAttributes) plus the main-hand attack_damage modifier (an
-// iron sword's 5).
-// vanilla: Mob.doHurtTarget reading ATTACK_DAMAGE,
-// LivingEntity.collectEquipmentChanges adding the item's modifiers
 func (m *Mob) attackDamage() float64 {
 	if m.attrs != nil && m.attrs.Has(registry.AttributeAttackDamage) {
 		return m.attrs.Value(registry.AttributeAttackDamage)
 	}
 	base := m.defaultAttribute(registry.AttributeAttackDamage)
-	if !m.hasDefaultAttribute(registry.AttributeAttackDamage) {
-		base = 0
-	}
 	if m.KillerBunny() {
 		base += rabbitEvilAttack
 	}

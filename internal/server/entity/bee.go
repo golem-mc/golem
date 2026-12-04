@@ -45,11 +45,7 @@ const (
 	beePriorityFollowParent = 5
 )
 
-// The bee's numbers.
 const (
-	// beeFlyingSpeed is the FLYING_SPEED attribute, which the flying move
-	// control scales its input by.
-	beeFlyingSpeed = float64(float32(0.6))
 	// beeAirAcceleration is LivingEntity.getFlyingSpeed, the acceleration an
 	// airborne body applies to its input.
 	beeAirAcceleration = float64(float32(0.02))

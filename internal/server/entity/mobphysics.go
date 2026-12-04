@@ -21,7 +21,6 @@ const (
 	flyingSpeed          = 0.02
 	defaultWaterSlowDown = 0.8
 	waterSpeed           = 0.02
-	stepHeight           = 0.6
 	chickenFlap          = 0.6
 
 	climbSpeed = 0.15
@@ -1045,7 +1044,8 @@ func (m *Mob) fallParams() (safe, multiplier float64) {
 	if m.attrs != nil {
 		return m.attrOr(registry.AttributeSafeFallDistance, 3), m.attrOr(registry.AttributeFallDamageMultiplier, 1)
 	}
-	safe, multiplier = m.fallAttributeBases()
+	safe = m.defaultAttribute(registry.AttributeSafeFallDistance)
+	multiplier = m.defaultAttribute(registry.AttributeFallDamageMultiplier)
 	return safe + rules.SafeFallDistance(m.effects.All()) - 3, multiplier
 }
 
