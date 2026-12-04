@@ -2677,8 +2677,7 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 		}
 	}
 	// Finish planning every write before a spread or plugin hook changes the world.
-	origin := fluidHolding(state)
-	originFeeds := fs.kind == fluidLava && origin.kind == fs.kind && origin.amount == 8
+	originFeeds := fs.kind == fluidLava && w.BlockAt(x, y, z) == state && fluidHolding(state).amount == 8
 	for i, d := range horizontal4 {
 		if !winners[i] {
 			continue
@@ -2920,13 +2919,10 @@ func (p *Physics) shouldSpreadLiquid(x, y, z int32, fs fluidState, changes *[]Bl
 }
 
 func scheduledLiquidAt(w fluidSpreadReader, x, y, z int32, state uint16, falling bool, b fluidBehaviour) (fluidState, uint16, bool) {
-	if falling && y < worldMinY+worldHeight {
-		above := w.BlockAt(x, y+1, z)
-		if fluidHolding(above).kind == b.kind && passWall(state, 1, true, above) {
-			// With an open feeder above, only source conversion can beat falling level 8.
-			below := w.BlockAt(x, y-1, z)
-			return liquidWithFeederAbove(w, x, y, z, state, below, b), below, true
-		}
+	if falling && hasFeederAbove(w, x, y, z, state, b.kind) {
+		// With an open feeder above, only source conversion can beat falling level 8.
+		below := w.BlockAt(x, y-1, z)
+		return liquidWithFeederAbove(w, x, y, z, state, below, b), below, true
 	}
 	return newLiquidAt(w, x, y, z, state, b), 0, false
 }

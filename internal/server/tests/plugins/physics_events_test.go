@@ -503,3 +503,38 @@ func TestPluginMoistureChangeCancel(t *testing.T) {
 		})
 	}
 }
+
+// vanilla: FlowingFluid.spreadToSides, FlowingFluid.getNewLiquid
+func TestPluginLavaSideFlowRereadsOriginAfterPour(t *testing.T) {
+	t.Parallel()
+	origin, below := pos(8, 64, 8), pos(8, 63, 8)
+	lava := plugin.DefaultState(registry.BlockLava)
+	srv := servertest.NewTestServerWithPlugins(t, servertest.BlockTestConfig(), []plugin.Registration{{
+		Name: "fluid", Plugin: &testPlugin{enable: func(s plugin.Server) error {
+			plugin.Listen(s, func(e *plugin.BlockFromToEvent) {
+				if e.From.Pos == origin && e.To.Pos == below {
+					e.To.World.SetBlockState(origin, plugin.DefaultState(registry.BlockAir), plugin.UpdateAll)
+				}
+			})
+			return nil
+		}},
+	}})
+	c := servertest.DialServer(t, srv)
+	c.Join("Builder")
+	servertest.HoldTicks(t, srv)
+	air := registry.BlockAir.DefaultState()
+	stone := registry.BlockStone.DefaultState()
+	srv.SetBlockAndTell(8, 63, 8, air)
+	srv.SetBlockAndTell(8, 64, 8, uint16(lava))
+	for _, p := range [][2]int32{{7, 8}, {8, 7}, {8, 9}} {
+		srv.SetBlockAndTell(p[0], 64, p[1], uint16(lava))
+	}
+	srv.SetBlockAndTell(9, 64, 7, stone)
+	srv.SetBlockAndTell(9, 64, 9, stone)
+	srv.SetBlockAndTell(10, 64, 8, stateOf(t, "minecraft:lava", map[string]string{"level": "3"}))
+	servertest.RunTicks(t, srv, 31)
+	name, props := servertest.StateProps(srv.BlockAt(9, 64, 8))
+	if name != "minecraft:lava" || props["level"] != "5" {
+		t.Errorf("outlet = %s %v, want lava level 5 from the remaining feeder", name, props)
+	}
+}
