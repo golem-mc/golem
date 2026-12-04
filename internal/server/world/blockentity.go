@@ -667,13 +667,22 @@ func (b *BlockEntity) UseBeacon(fn func(*BlockEntity)) {
 // container a blast, break or command removed meanwhile. A caller that removed
 // the entity itself uses Use, since its read of the contents must still happen.
 func (b *BlockEntity) UseLive(fn func(*BlockEntity)) {
+	b.UseLiveSlots(func(b *BlockEntity) {
+		b.advanceUpdateTagGen()
+		b.Wake()
+		fn(b)
+	})
+}
+
+// UseLiveSlots is UseLive for a callback that changes the entity only through
+// the slot setters, which wake it and advance the update-tag generation on a
+// real change; a read finds nothing to invalidate.
+func (b *BlockEntity) UseLiveSlots(fn func(*BlockEntity)) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.removed.Load() {
 		return
 	}
-	b.advanceUpdateTagGen()
-	b.Wake()
 	fn(b)
 }
 

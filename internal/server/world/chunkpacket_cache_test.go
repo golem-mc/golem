@@ -56,6 +56,30 @@ func TestChunkPacketCacheTracksOnlyUpdateTagKinds(t *testing.T) {
 		t.Error("sign edit did not reach the next cached chunk packet")
 	}
 
+	w.SetBlock(3, GroundLevel, 1, registry.BlockDecoratedPot.DefaultState())
+	pot := w.EnsureBlockEntity(3, GroundLevel, 1, KindDecoratedPot)
+	withPot := w.CachedChunkPacket(c)
+	potGen := pot.useGen.Load()
+	pot.UseLiveSlots(func(b *BlockEntity) { _ = b.Slots[0] })
+	if got := pot.useGen.Load(); got != potGen {
+		t.Errorf("read-only UseLiveSlots advanced useGen from %d to %d", potGen, got)
+	}
+	if w.CachedChunkPacket(c) != withPot {
+		t.Error("read-only UseLiveSlots invalidated the cached chunk packet")
+	}
+	stack := protocol.ItemStack{ItemID: int32(registry.ItemDiamond), Count: 1}
+	pot.UseLiveSlots(func(b *BlockEntity) { b.Put(0, stack) })
+	if got := pot.useGen.Load(); got == potGen {
+		t.Error("slot write through UseLiveSlots did not advance useGen")
+	}
+	if w.CachedChunkPacket(c) == withPot {
+		t.Error("slot write through UseLiveSlots did not reach the next cached chunk packet")
+	}
+	pot.UseLiveSlots(func(b *BlockEntity) { b.Put(0, protocol.ItemStack{}) })
+	w.RemoveBlockEntity(3, GroundLevel, 1)
+	w.SetBlock(3, GroundLevel, 1, registry.BlockAir.DefaultState())
+	_ = w.CachedChunkPacket(c)
+
 	w.RemoveBlockEntity(2, GroundLevel, 1)
 	removed := w.CachedChunkPacket(c)
 	if removed == after || !bytes.Equal(removed.Data(), hopperOnly.Data()) {

@@ -132,15 +132,15 @@ func applyContainerMove[B inventory.Block](move containerMove, slots B, entity *
 }
 
 func (t singleTarget) use(w *world.World, move containerMove) (moved bool) {
-	t.be.UseLive(func(b *world.BlockEntity) {
+	t.be.UseLiveSlots(func(b *world.BlockEntity) {
 		moved = applyContainerMove(move, containerSlots(b, w), b)
 	})
 	return moved
 }
 
 func (t *pairTarget) use(w *world.World, move containerMove) (moved bool) {
-	t[0].UseLive(func(right *world.BlockEntity) {
-		t[1].UseLive(func(left *world.BlockEntity) {
+	t[0].UseLiveSlots(func(right *world.BlockEntity) {
+		t[1].UseLiveSlots(func(left *world.BlockEntity) {
 			moved = applyContainerMove(move, doubleChestSlots(right, left, w), right)
 		})
 	})
