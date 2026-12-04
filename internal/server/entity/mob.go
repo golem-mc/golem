@@ -3545,7 +3545,6 @@ func (m *Mob) cacheBoxDimensions() {
 	m.dimsValid = true
 }
 
-// DeferLoadedScaleRefresh is called before loading a tagged summon.
 func (m *Mob) DeferLoadedScaleRefresh() {
 	m.loadScaleRefresh = checkLoadedScale
 }
