@@ -367,15 +367,13 @@ func (o *Orb) stepTick(w World, players []OrbPlayer, near func(*Orb) []*Orb, rid
 	// The effects of the blocks the move carried the orb through.
 	o.insideEffects(w, bodyMove{fx, fy, fz, o.X, o.Y, o.Z, ax, az, true}, &events)
 
-	// The drag: the air's, times the friction of the ground the orb rests
-	// on.
-	drag := orbAirDrag
+	drag := float32(orbAirDrag)
 	if o.OnGround {
-		drag *= groundFrictionBelow(w, o.X, o.Y, o.Z, orbHalfSize)
+		drag *= float32(groundFrictionBelow(w, o.X, o.Y, o.Z, orbHalfSize))
 	}
-	o.VX *= drag
-	o.VY *= drag
-	o.VZ *= drag
+	o.VX *= float64(drag)
+	o.VY *= float64(drag)
+	o.VZ *= float64(drag)
 
 	// Bounce: a landing still falling returns with 0.4 of its speed. Under
 	// noPhysics the fall is measured against zero, so any downward speed
