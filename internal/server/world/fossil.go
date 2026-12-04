@@ -130,7 +130,7 @@ func fossilFeature(cfg jobj) featureFn {
 		case RotateCounterclockwise90:
 			pos[2] += t.Size[0] - 1
 		}
-		if r.countEmptyCorners(fossilBox(t, pos, rotation)) > maxEmpty {
+		if r.countEmptyCorners(t.boundingBox(pos, rotation)) > maxEmpty {
 			return false
 		}
 		// The bound follows the origin's chunk, including its sixteen-block margin.

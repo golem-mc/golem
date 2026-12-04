@@ -1,8 +1,6 @@
 package world
 
 import (
-	"sync"
-
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
@@ -51,36 +49,6 @@ type ruinedPortal struct {
 	airPocket bool
 	setup     ruinedPortalSetup
 	cold      bool
-}
-
-// netherRuinedPortals holds the portals started so far, by placement cell.
-type netherRuinedPortals struct {
-	mu     sync.Mutex
-	starts map[[2]int32]*ruinedPortal
-}
-
-// ruinedPortalInCell returns the portal starting in a placement cell, or nil
-// when structures are off.
-// vanilla: ChunkGenerator.createStructures
-func (g *NetherGenerator) ruinedPortalInCell(gx, gz int32) *ruinedPortal {
-	if g.noStructures {
-		return nil
-	}
-	rp := &g.portals
-	rp.mu.Lock()
-	defer rp.mu.Unlock()
-	key := [2]int32{gx, gz}
-	if p, ok := rp.starts[key]; ok {
-		return p
-	}
-	cx, cz := levelgen.RandomSpreadChunk(g.seed, gx*ruinedPortalSpacing, gz*ruinedPortalSpacing,
-		ruinedPortalSpacing, ruinedPortalSeparation, ruinedPortalSalt)
-	p := g.newRuinedPortal(cx, cz)
-	if rp.starts == nil {
-		rp.starts = map[[2]int32]*ruinedPortal{}
-	}
-	rp.starts[key] = p
-	return p
 }
 
 // newRuinedPortal draws the portal a chunk starts. The structure set holds
@@ -193,23 +161,6 @@ func lowerPortalY(y, bottom int32, corners [4][2]int32, filled func(corner int, 
 	return y
 }
 
-// eachRuinedPortal calls fn for each portal whose box reaches chunk (cx, cz).
-// vanilla: ChunkGenerator.createReferences
-func (g *NetherGenerator) eachRuinedPortal(cx, cz int32, fn func(*ruinedPortal)) {
-	const reach = ruinedPortalReach
-	for gz := floorDiv(cz-reach, ruinedPortalSpacing); gz <= floorDiv(cz+reach, ruinedPortalSpacing); gz++ {
-		for gx := floorDiv(cx-reach, ruinedPortalSpacing); gx <= floorDiv(cx+reach, ruinedPortalSpacing); gx++ {
-			p := g.ruinedPortalInCell(gx, gz)
-			if p == nil || absInt32(p.chunkX-cx) > reach || absInt32(p.chunkZ-cz) > reach {
-				continue
-			}
-			if p.box.intersects(jbox{cx * 16, 0, cz * 16, cx*16 + 15, netherGenHeight - 1, cz*16 + 15}) {
-				fn(p)
-			}
-		}
-	}
-}
-
 // placeSurfaceStructures writes the structures of the surface_structures step
 // that reach chunk (nx, nz), before the step's features.
 func (r *decorRegion) placeSurfaceStructures(decorationSeed int64, nx, nz int32) {
@@ -223,7 +174,10 @@ func (r *decorRegion) placeRuinedPortals(decorationSeed int64, nx, nz int32) {
 	r.rng.SetFeatureSeed(decorationSeed, ruinedPortalNetherDef.Index, ruinedPortalNetherDef.Step)
 	// vanilla: ChunkGenerator.getWritableArea
 	writable := jbox{nx * 16, 1, nz * 16, nx*16 + 15, netherGenHeight - 1, nz*16 + 15}
-	r.g.eachRuinedPortal(nx, nz, func(p *ruinedPortal) {
+	r.g.portals.each(r.g, nx, nz, ruinedPortalReach, func(p *ruinedPortal) {
+		if !p.box.intersects(jbox{nx * 16, 0, nz * 16, nx*16 + 15, netherGenHeight - 1, nz*16 + 15}) {
+			return
+		}
 		// Only the chunk holding the box's centre writes the portal, all of it.
 		// vanilla: RuinedPortalPiece.postProcess
 		b := p.box
@@ -531,22 +485,6 @@ func (r *decorRegion) addNetherrackDripColumnsBelowPortal(p *ruinedPortal) {
 				r.addNetherrackDripColumn(p, x, b.minY-1, z)
 			}
 		}
-	}
-}
-
-// saveRuinedPortals records the portal that starts in the chunk, and the ones
-// that reach into it, in the chunk's structures tag.
-// vanilla: ChunkStatus.STRUCTURE_STARTS, STRUCTURE_REFERENCES
-func (g *NetherGenerator) saveRuinedPortals(c *Chunk) {
-	var refs []int64
-	g.eachRuinedPortal(c.x, c.z, func(p *ruinedPortal) {
-		if p.chunkX == c.x && p.chunkZ == c.z {
-			c.setStructureStart(ruinedPortalID, p.nbt())
-		}
-		refs = append(refs, int64(uint32(p.chunkX))|int64(p.chunkZ)<<32)
-	})
-	if len(refs) > 0 {
-		c.setStructureReferences(ruinedPortalID, refs)
 	}
 }
 

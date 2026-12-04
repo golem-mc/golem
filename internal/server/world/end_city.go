@@ -40,7 +40,7 @@ type endCityPiece struct {
 
 func newEndCityPiece(name string, pos [3]int32, rotation Rotation, overwrite bool) *endCityPiece {
 	return &endCityPiece{name: name, pos: pos, rotation: rotation, overwrite: overwrite,
-		box: fossilBox(endCityTemplates()[name], pos, rotation)}
+		box: endCityTemplates()[name].boundingBox(pos, rotation)}
 }
 
 // endCityInCell caches rejected starts too; locating and neighbouring chunks

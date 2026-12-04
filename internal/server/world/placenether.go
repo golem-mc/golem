@@ -118,6 +118,6 @@ func (w *World) findFossilPoint(s *fossilStart) bool {
 		return false
 	}
 	s.pos = [3]int32{s.x, y, s.z}
-	s.box = fossilBox(netherFossils().templates[s.template], s.pos, s.rotation)
+	s.box = netherFossils().templates[s.template].boundingBox(s.pos, s.rotation)
 	return true
 }
