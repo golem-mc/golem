@@ -458,7 +458,7 @@ func BenchmarkHopperItemBox(b *testing.B) {
 }
 
 // BenchmarkHopperItemBoxMany measures a hopper item-box query that finds N
-// items straddling a chunk border, so the section ordering sorts them.
+// items in section order across a chunk border.
 func BenchmarkHopperItemBoxMany(b *testing.B) {
 	stone := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}
 	for _, n := range []int{2, 16, 64} {
