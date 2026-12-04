@@ -26,7 +26,9 @@ func BenchmarkMobWaypointSources(b *testing.B) {
 func BenchmarkMobWaypointsWithoutReceivers(b *testing.B) {
 	s := newWaypointBenchServer(b)
 	one := func(receive float64) []waypointPlayer {
-		return []waypointPlayer{{c: &client{}, w: s.allDims()[0].w, receive: receive}}
+		c := &client{srv: s, out: &mailbox{}}
+		c.out.released.Store(true)
+		return []waypointPlayer{{c: c, w: s.allDims()[0].w, receive: receive}}
 	}
 	for _, tc := range []struct {
 		name    string
