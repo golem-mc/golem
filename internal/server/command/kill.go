@@ -6,11 +6,10 @@ import (
 
 // Kill is the /kill command.
 var Kill = Command{
-	Name:   "kill",
-	Level:  PermLevelGamemasters,
-	Build:  killNode,
-	Run:    discardResult(runKill),
-	Result: runKill,
+	Name:  "kill",
+	Level: PermLevelGamemasters,
+	Build: killNode,
+	Run:   runKill,
 }
 
 // killNode builds the /kill command tree, matching the vanilla

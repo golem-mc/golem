@@ -10,11 +10,10 @@ import (
 
 // PlaySound is the /playsound command.
 var PlaySound = Command{
-	Name:   "playsound",
-	Level:  PermLevelGamemasters,
-	Build:  playsoundNode,
-	Run:    discardResult(runPlaySound),
-	Result: runPlaySound,
+	Name:  "playsound",
+	Level: PermLevelGamemasters,
+	Build: playsoundNode,
+	Run:   runPlaySound,
 }
 
 // availableSoundsSuggestion is the sound argument's suggestion provider:
@@ -116,7 +115,6 @@ func playsoundNode() *Node {
 func runPlaySound(src Source, input string, args []string) (int32, error) {
 	name, ok := parseIdentifier(args[0])
 	if !ok {
-		src.Debug("sound is not a resource location", "sound", args[0])
 		return 0, nil
 	}
 
@@ -149,7 +147,6 @@ func runPlaySound(src Source, input string, args []string) (int32, error) {
 		}
 		var ok bool
 		if x, y, z, ok = resolveVec3(src, rest[:3]); !ok {
-			src.Debug("playsound position did not parse", "args", rest[:3])
 			return 0, nil
 		}
 		rest = rest[3:]

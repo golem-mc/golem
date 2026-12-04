@@ -440,8 +440,6 @@ type Source interface {
 	PermLevel() int
 	OutgoingMessage(from protocol.Text, message *chatsecurity.Message, to protocol.Text, resolved protocol.Text)
 
-	// Debug logs from inside a command on the logger that names the player.
-	Debug(msg string, args ...any)
 	// Info logs a line an operator reading the log sees a command leave.
 	Info(msg string, args ...any)
 

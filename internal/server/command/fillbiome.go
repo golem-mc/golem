@@ -10,11 +10,10 @@ import (
 
 // FillBiome is the /fillbiome command.
 var FillBiome = Command{
-	Name:   "fillbiome",
-	Level:  PermLevelGamemasters,
-	Build:  fillBiomeNode,
-	Run:    discardResult(runFillBiome),
-	Result: runFillBiome,
+	Name:  "fillbiome",
+	Level: PermLevelGamemasters,
+	Build: fillBiomeNode,
+	Run:   runFillBiome,
 }
 
 const (
@@ -46,14 +45,12 @@ func fillBiomeNode() *Node {
 // of cells that held another biome. vanilla: FillBiomeCommand.fill
 func runFillBiome(src Source, _ string, args []string) (int32, error) {
 	if len(args) < 7 {
-		src.Debug("incomplete fillbiome command")
 		return 0, nil
 	}
 	var corners [2][3]int32
 	for i := range corners {
 		x, y, z, ok := resolveBlockPos(src, args[i*3:i*3+3])
 		if !ok {
-			src.Debug("fillbiome position did not parse", "args", args[i*3:i*3+3])
 			return 0, nil
 		}
 		if key := loadedBlockPosRefusal(src, x, y, z); key != "" {
@@ -78,7 +75,6 @@ func runFillBiome(src Source, _ string, args []string) (int32, error) {
 	var filter func(string) bool
 	if len(args) > 8 {
 		if args[7] != "replace" {
-			src.Debug("fillbiome expected replace", "word", args[7])
 			return 0, nil
 		}
 		if tag, isTag := strings.CutPrefix(args[8], "#"); isTag {

@@ -11,11 +11,10 @@ import (
 // Forceload is the /forceload command.
 // vanilla: ForceLoadCommand
 var Forceload = Command{
-	Name:   "forceload",
-	Level:  PermLevelGamemasters,
-	Build:  forceloadNode,
-	Run:    discardResult(runForceload),
-	Result: runForceload,
+	Name:  "forceload",
+	Level: PermLevelGamemasters,
+	Build: forceloadNode,
+	Run:   runForceload,
 }
 
 // The translation keys /forceload answers with; the add and remove lines

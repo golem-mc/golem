@@ -11,11 +11,10 @@ import (
 
 // Clear is the /clear command.
 var Clear = Command{
-	Name:   "clear",
-	Level:  PermLevelGamemasters,
-	Build:  clearNode,
-	Run:    discardResult(runClear),
-	Result: runClear,
+	Name:  "clear",
+	Level: PermLevelGamemasters,
+	Build: clearNode,
+	Run:   runClear,
 }
 
 // clearNode builds the /clear command tree, matching the vanilla
@@ -97,7 +96,6 @@ func runClear(src Source, input string, args []string) (int32, error) {
 		if len(rest) > 0 {
 			n, ok := parseInteger(rest[0])
 			if !ok || n < 0 {
-				src.Debug("invalid clear count", "count", rest[0])
 				return 0, nil
 			}
 			count, hasCount = n, true

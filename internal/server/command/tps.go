@@ -20,7 +20,7 @@ var Tps = Command{
 
 // runTps answers with Paper's line, the same components in the same colours.
 // Paper: org.spigotmc.TicksPerSecondCommand
-func runTps(src Source, input string, args []string) error {
+func runTps(src Source, input string, args []string) (int32, error) {
 	m := src.Metrics()
 	values := protocol.Text{}
 	for i, w := range []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute} {
@@ -29,10 +29,10 @@ func runTps(src Source, input string, args []string) error {
 		}
 		values.Extra = append(values.Extra, tpsText(m.TPS(w)))
 	}
-	return src.Message(protocol.Text{Extra: []protocol.Text{
+	return resultOf(1, src.Message(protocol.Text{Extra: []protocol.Text{
 		{Text: "TPS from last 1m, 5m, 15m: ", Color: "gold"},
 		values,
-	}})
+	}}))
 }
 
 // tpsText is one TPS figure: DecimalFormat("########0.0"), which rounds half

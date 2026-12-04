@@ -9,11 +9,10 @@ import (
 // Tag is the /tag command.
 // vanilla: TagCommand
 var Tag = Command{
-	Name:   "tag",
-	Level:  PermLevelGamemasters,
-	Build:  tagNode,
-	Run:    discardResult(runTag),
-	Result: runTag,
+	Name:  "tag",
+	Level: PermLevelGamemasters,
+	Build: tagNode,
+	Run:   runTag,
 }
 
 // The translation keys /tag answers with: the refusals of an add or remove

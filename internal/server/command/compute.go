@@ -13,11 +13,10 @@ import (
 
 // Compute is the /compute command.
 var Compute = Command{
-	Name:   "compute",
-	Level:  PermLevelGamemasters,
-	Build:  computeNode,
-	Run:    discardResult(runCompute),
-	Result: runCompute,
+	Name:  "compute",
+	Level: PermLevelGamemasters,
+	Build: computeNode,
+	Run:   runCompute,
 }
 
 // The keys the /compute command answers with.
@@ -160,7 +159,6 @@ func runCompute(src Source, input string, args []string) (int32, error) {
 		if len(tail) > 0 {
 			f, ok := parseFloatEnd(tail[0])
 			if !ok {
-				src.Debug("unreadable scale", "word", tail[0])
 				return 0, nil
 			}
 			scale = float32(f)
@@ -182,7 +180,6 @@ func computeContext(src Source, input string, args []string) (*rules.LootContext
 	}
 	fillLootWorld(lc, src, src.Position())
 	if len(args) == 0 {
-		src.Debug("compute without its source")
 		return nil, nil, nil
 	}
 	switch args[0] {
@@ -190,12 +187,10 @@ func computeContext(src Source, input string, args []string) (*rules.LootContext
 		return lc, args[1:], nil
 	case "block":
 		if len(args) < 4 {
-			src.Debug("incomplete compute position", "words", args)
 			return nil, nil, nil
 		}
 		x, y, z, ok := resolveBlockPos(src, args[1:4])
 		if !ok {
-			src.Debug("compute position did not parse", "words", args[1:4])
 			return nil, nil, nil
 		}
 		if key := loadedBlockPosRefusal(src, x, y, z); key != "" {
@@ -209,13 +204,11 @@ func computeContext(src Source, input string, args []string) (*rules.LootContext
 			return nil, nil, err
 		}
 		if len(targets) != 1 {
-			src.Debug("compute entity named several entities", "count", len(targets))
 			return nil, nil, nil
 		}
 		lc.Target = lootEntityOf(targets[0])
 		return lc, tail, nil
 	}
-	src.Debug("unknown compute source", "source", args[0])
 	return nil, nil, nil
 }
 
@@ -224,7 +217,6 @@ func computeContext(src Source, input string, args []string) (*rules.LootContext
 // read, and the words after the provider come back.
 func readComputeProvider(src Source, input string, rest []string) (p registry.LootNumber, kind string, tail []string) {
 	if len(rest) < 2 {
-		src.Debug("incomplete compute", "words", rest)
 		return p, "", nil
 	}
 	span := min(blockSpanCount(rest[1:]), len(rest)-1)
@@ -236,11 +228,9 @@ func readComputeProvider(src Source, input string, rest []string) (p registry.Lo
 	case "float":
 		p, err = parseFloatProviderArg(text)
 	default:
-		src.Debug("unknown compute type", "type", rest[0])
 		return p, "", nil
 	}
 	if err != nil {
-		src.Debug("unreadable provider", "type", rest[0], "word", text)
 		return p, "", nil
 	}
 	return p, rest[0], rest[1+span:]

@@ -53,40 +53,38 @@ func postEffectArg(id string) protocol.Text {
 // runPostEffect runs /posteffect add|remove <targets> <id>, clear <targets>
 // and list <target>.
 // vanilla: PostEffectCommand
-func runPostEffect(src Source, input string, args []string) error {
+func runPostEffect(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 {
-		src.Debug("incomplete posteffect command")
-		return nil
+		return 1, nil
 	}
 	word, rest := splitTargets(input, args[1:])
 	var id string
 	switch args[0] {
 	case "add", "remove":
 		if len(rest) != 1 {
-			src.Debug("incomplete posteffect command")
-			return nil
+			return 1, nil
 		}
 		name, n, ok := readIdentifier(rest[0])
 		if !ok || n != len(rest[0]) {
-			return nil
+			return 1, nil
 		}
 		id = name
 	case "clear", "list":
 	default:
-		return nil
+		return 1, nil
 	}
 	targets, err := resolvePlayers(src, word)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if args[0] == "list" {
 		ids := targets[0].PostEffects()
 		if len(ids) == 0 {
-			return src.Feedback("commands.posteffect.list.empty", targets[0].DisplayName())
+			return resultOf(1, src.Feedback("commands.posteffect.list.empty", targets[0].DisplayName()))
 		}
 		count := entityCount(len(ids))
-		return src.Feedback("commands.posteffect.list.success",
-			targets[0].DisplayName(), count, protocol.Text{Text: strings.Join(ids, ", ")})
+		return resultOf(1, src.Feedback("commands.posteffect.list.success",
+			targets[0].DisplayName(), count, protocol.Text{Text: strings.Join(ids, ", ")}))
 	}
 	// A target that already is in the wanted state counts for nothing; none
 	// that changed fails the command.
@@ -107,17 +105,17 @@ func runPostEffect(src Source, input string, args []string) error {
 	}
 	key := "commands.posteffect." + args[0]
 	if len(changed) == 0 {
-		return refuse(src, key+".failed")
+		return 0, refuse(src, key+".failed")
 	}
 	if !wantsFeedback(src) {
-		return nil
+		return 1, nil
 	}
 	var with []protocol.Text
 	if args[0] != "clear" {
 		with = append(with, postEffectArg(id))
 	}
 	if len(changed) == 1 {
-		return feedbackToAdmins(src, key+".success.single", append(with, changed[0].DisplayName())...)
+		return resultOf(1, feedbackToAdmins(src, key+".success.single", append(with, changed[0].DisplayName())...))
 	}
-	return feedbackToAdmins(src, key+".success.multiple", append(with, entityCount(len(changed)))...)
+	return resultOf(1, feedbackToAdmins(src, key+".success.multiple", append(with, entityCount(len(changed)))...))
 }

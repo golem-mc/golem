@@ -24,9 +24,9 @@ func returnNode() *Node {
 }
 
 // runReturn runs a /return outside any function, where it ends only itself.
-func runReturn(src Source, input string, args []string) error {
+func runReturn(src Source, input string, args []string) (int32, error) {
 	f := topFrame(src)
-	return f.finish(runReturnIn(src, input, args, f, sinkStore(src)))
+	return resultOf(1, f.finish(runReturnIn(src, input, args, f, sinkStore(src))))
 }
 
 // runReturnIn runs /return in frame f: the value or failure goes to cb and
@@ -36,13 +36,11 @@ func runReturn(src Source, input string, args []string) error {
 // ReturnFromCommandCustomModifier
 func runReturnIn(src Source, input string, args []string, f *frame, cb storeFn) error {
 	if len(args) == 0 {
-		src.Debug("return without a value")
 		return nil
 	}
 	switch args[0] {
 	case "run":
 		if len(args) < 2 {
-			src.Debug("return run without a command")
 			return nil
 		}
 		tokens := Tokenize(input)
@@ -57,7 +55,6 @@ func runReturnIn(src Source, input string, args []string, f *frame, cb storeFn) 
 	}
 	value, err := strconv.ParseInt(args[0], 10, 32)
 	if err != nil {
-		src.Debug("return value did not parse", "value", args[0])
 		return nil
 	}
 	return finishReturn(f, cb, true, int32(value))

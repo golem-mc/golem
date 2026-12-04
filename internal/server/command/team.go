@@ -11,11 +11,10 @@ import (
 // TeamCommand is the /team command.
 // vanilla: TeamCommand
 var TeamCommand = Command{
-	Name:   "team",
-	Level:  PermLevelGamemasters,
-	Build:  teamNode,
-	Run:    discardResult(runTeam),
-	Result: runTeam,
+	Name:  "team",
+	Level: PermLevelGamemasters,
+	Build: teamNode,
+	Run:   runTeam,
 }
 
 const (
@@ -101,7 +100,6 @@ type teamRun struct {
 // for every other modify option.
 func runTeam(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete team command")
 		return 0, nil
 	}
 	r := &teamRun{&scoreboardRun{src: src, board: src.Scoreboard(), input: input, tokens: Tokenize(input), args: args}}
@@ -121,7 +119,6 @@ func runTeam(src Source, input string, args []string) (int32, error) {
 	case "modify":
 		return r.modify()
 	}
-	src.Debug("unknown team subcommand", "args", args)
 	return 0, nil
 }
 
@@ -193,7 +190,6 @@ func (r *teamRun) list() (int32, error) {
 func (r *teamRun) add() (int32, error) {
 	name := r.arg(1)
 	if name == "" {
-		r.src.Debug("incomplete team add")
 		return 0, nil
 	}
 	var display nbt.Tag = nbt.String(name)
@@ -338,7 +334,6 @@ func (r *teamRun) modifyOption(t scoreboard.Team) error {
 		return r.say(true, "option.collisionRule.success", r.named(t.Name),
 			protocol.Text{Translate: "team.collision." + rule.String()})
 	}
-	r.src.Debug("unknown team modify option", "args", r.args)
 	return nil
 }
 
@@ -352,7 +347,6 @@ func (r *teamRun) setColor(t scoreboard.Team, value string) error {
 	}
 	color, ok := scoreboard.LookupTeamColor(value)
 	if !ok {
-		r.src.Debug("incomplete team modify color")
 		return nil
 	}
 	if t.Color == color {
@@ -366,7 +360,6 @@ func (r *teamRun) setColor(t scoreboard.Team, value string) error {
 // value; key is the option's name in the feedback keys.
 func (r *teamRun) setToggle(t scoreboard.Team, value, key string, current bool, set func(*scoreboard.Team, bool)) error {
 	if value != "true" && value != "false" {
-		r.src.Debug("incomplete team modify", "option", key)
 		return nil
 	}
 	allowed := value == "true"
@@ -384,7 +377,6 @@ func (r *teamRun) setToggle(t scoreboard.Team, value, key string, current bool, 
 func (r *teamRun) setVisibility(t scoreboard.Team, option, value string) error {
 	v, ok := scoreboard.ParseVisibility(value)
 	if !ok {
-		r.src.Debug("incomplete team modify", "option", option)
 		return nil
 	}
 	current := t.NameTag

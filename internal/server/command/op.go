@@ -7,11 +7,10 @@ import (
 
 // Op is the /op command.
 var Op = Command{
-	Name:   "op",
-	Level:  PermLevelAdmins,
-	Build:  opNode,
-	Run:    discardResult(runOp),
-	Result: runOp,
+	Name:  "op",
+	Level: PermLevelAdmins,
+	Build: opNode,
+	Run:   runOp,
 }
 
 // opNode builds the /op command tree: a game_profile target the command
@@ -43,7 +42,6 @@ func opNode() *Node {
 // tells the client to trust them with the client-gated ones.
 func runOp(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete op command")
 		return 0, nil
 	}
 	return changeOp(src, input, args, true)

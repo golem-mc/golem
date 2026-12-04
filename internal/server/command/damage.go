@@ -102,24 +102,24 @@ func damageNode() *Node {
 // runDamage runs /damage <target> <amount> [<damageType> [at <location> |
 // by <entity> [from <cause>]]]; the type is minecraft:generic when left out.
 // vanilla: DamageCommand.damage
-func runDamage(src Source, input string, args []string) error {
+func runDamage(src Source, input string, args []string) (int32, error) {
 	word, rest := splitTargets(input, args)
 	if word == "" || len(rest) < 1 {
-		return nil
+		return 1, nil
 	}
 	found, err := resolveEntities(src, word)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	amount, perr := readDoubleWord(rest[0])
 	if perr != nil {
-		return nil
+		return 1, nil
 	}
 	damageType := registry.DamageTypeGeneric
 	if len(rest) > 1 {
 		name, ok := parseResourceLocation(rest[1])
 		if !ok {
-			return nil
+			return 1, nil
 		}
 		damageType, _ = registry.DamageTypeByName(name)
 	}
@@ -128,18 +128,18 @@ func runDamage(src Source, input string, args []string) error {
 		var ok bool
 		var err error
 		if origin, ok, err = damageOrigin(src, input, rest[2:]); err != nil || !ok {
-			return err
+			return 0, err
 		}
 	}
 	target := found[0]
 	if t, ok := target.(DamageTarget); !ok || !t.Damage(float32(amount), damageType, origin) {
-		return refuse(src, "commands.damage.invulnerable")
+		return 0, refuse(src, "commands.damage.invulnerable")
 	}
 	if !wantsFeedback(src) {
-		return nil
+		return 1, nil
 	}
-	return feedbackToAdmins(src, "commands.damage.success",
-		protocol.Text{Text: formatJavaFloat(float32(amount))}, target.DisplayName())
+	return resultOf(1, feedbackToAdmins(src, "commands.damage.success",
+		protocol.Text{Text: formatJavaFloat(float32(amount))}, target.DisplayName()))
 }
 
 // damageOrigin reads the words after the damage type: `at <location>` or

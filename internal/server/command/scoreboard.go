@@ -56,11 +56,10 @@ type Scoreboard interface {
 // ScoreboardCommand is the /scoreboard command.
 // vanilla: ScoreboardCommand
 var ScoreboardCommand = Command{
-	Name:   "scoreboard",
-	Level:  PermLevelGamemasters,
-	Build:  scoreboardNode,
-	Run:    discardResult(runScoreboard),
-	Result: runScoreboard,
+	Name:  "scoreboard",
+	Level: PermLevelGamemasters,
+	Build: scoreboardNode,
+	Run:   runScoreboard,
 }
 
 const (
@@ -272,7 +271,6 @@ func (r *scoreboardRun) arg(i int) string {
 
 func runScoreboard(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 {
-		src.Debug("incomplete scoreboard command")
 		return 0, nil
 	}
 	r := &scoreboardRun{src: src, board: src.Scoreboard(), input: input, tokens: Tokenize(input), args: args}
@@ -302,7 +300,6 @@ func runScoreboard(src Source, input string, args []string) (int32, error) {
 	case "players operation":
 		return r.operation()
 	}
-	src.Debug("unknown scoreboard subcommand", "args", args)
 	return 0, nil
 }
 
@@ -432,7 +429,6 @@ func (r *scoreboardRun) addObjective() (int32, error) {
 	name := r.arg(2)
 	criteria, ok := scoreboard.LookupCriteria(r.arg(3))
 	if name == "" || !ok {
-		r.src.Debug("incomplete scoreboard objectives add")
 		return 0, nil
 	}
 	var display nbt.Tag = nbt.String(name)
@@ -497,7 +493,6 @@ func (r *scoreboardRun) modifyObjective() (int32, error) {
 		}
 		return 0, r.feedback(true, "objectives.modify.objectiveFormat.set", name)
 	}
-	r.src.Debug("unknown scoreboard objectives modify", "args", r.args)
 	return 0, nil
 }
 
@@ -514,7 +509,6 @@ func (r *scoreboardRun) setDisplay() (int32, error) {
 	slotName := r.arg(2)
 	slot, ok := scoreboard.LookupSlot(slotName)
 	if !ok {
-		r.src.Debug("unknown display slot", "slot", slotName)
 		return 0, nil
 	}
 	shown, isShown := r.board.Displayed(slot)
@@ -750,7 +744,6 @@ func (r *scoreboardRun) changeScores(verb string) (int32, error) {
 	}
 	value, err := strconv.ParseInt(r.arg(3+span), 10, 32)
 	if err != nil {
-		r.src.Debug("scoreboard score is no integer", "word", r.arg(3+span))
 		return 0, nil
 	}
 	v := int32(value)
@@ -892,7 +885,6 @@ func (r *scoreboardRun) display() (int32, error) {
 		}
 		return int32(len(hs)), r.feedback(true, "players.display.numberFormat.set.success."+form, who, formatted(o))
 	}
-	r.src.Debug("unknown scoreboard players display", "kind", kind)
 	return 0, nil
 }
 

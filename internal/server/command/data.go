@@ -24,11 +24,10 @@ import (
 // blocks through the placement tag, bodies through their saved compounds.
 // vanilla: DataCommands
 var Data = Command{
-	Name:   "data",
-	Level:  PermLevelGamemasters,
-	Run:    discardResult(runData),
-	Result: runData,
-	Build:  dataNode,
+	Name:  "data",
+	Level: PermLevelGamemasters,
+	Run:   runData,
+	Build: dataNode,
 }
 
 // The translation keys /data answers with beyond the path's own.
@@ -297,7 +296,6 @@ type DataWriter interface {
 // and the form's own words after.
 func runData(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 {
-		src.Debug("data command without a target")
 		return 0, nil
 	}
 	tokens := Tokenize(input)
@@ -317,7 +315,6 @@ func runData(src Source, input string, args []string) (int32, error) {
 	case "remove":
 		return runDataRemove(src, target, rest, tokens)
 	}
-	src.Debug("data form the walk did not know", "form", args[0])
 	return 0, nil
 }
 
@@ -391,7 +388,6 @@ func resolveDataTarget(src Source, args []string, at int, tokens []Token, tokenA
 		}
 		x, y, z, ok := resolveBlockPos(src, args[at+1:at+4])
 		if !ok {
-			src.Debug("data block position did not parse", "args", args[at+1:at+4])
 			return target, 0, ErrRefused
 		}
 		if key := loadedBlockPosRefusal(src, x, y, z); key != "" {
@@ -409,7 +405,6 @@ func resolveDataTarget(src Source, args []string, at int, tokens []Token, tokenA
 		target.kind, target.id = dataTargetStorage, name
 		return target, 1, nil
 	}
-	src.Debug("data target the walk did not know", "kind", args[at])
 	return target, 0, ErrRefused
 }
 
@@ -574,7 +569,6 @@ func runDataGet(src Source, target dataTarget, rest []string, tokens []Token) (i
 	span := pathSpanOf(rest)
 	path, err := parseNBTPath(wordsInTokens(tokens, rest, 0, span))
 	if err != nil {
-		src.Debug("data get path did not parse", "path", rest[:span])
 		return 0, nil
 	}
 	tag, refusal := target.getTag(path)
@@ -586,7 +580,6 @@ func runDataGet(src Source, target dataTarget, rest []string, tokens []Token) (i
 	}
 	scale, perr := readDoubleWord(rest[span])
 	if perr != nil {
-		src.Debug("data get scale did not parse", "scale", rest[span])
 		return 0, nil
 	}
 	value, numeric := numericDouble(tag)
@@ -665,7 +658,6 @@ func runDataMerge(src Source, target dataTarget, rest []string, tokens []Token) 
 	case nbtTrailing:
 		return 0, refuse(src, summonTrailingNBTKey)
 	case nbtMalformed:
-		src.Debug("data merge compound did not parse", "nbt", rest)
 		return 0, nil
 	}
 	data := target.getData()
@@ -688,7 +680,6 @@ func runDataMerge(src Source, target dataTarget, rest []string, tokens []Token) 
 func runDataRemove(src Source, target dataTarget, rest []string, tokens []Token) (int32, error) {
 	path, err := parseNBTPath(wordsInTokens(tokens, rest, 0, len(rest)))
 	if err != nil {
-		src.Debug("data remove path did not parse", "path", rest)
 		return 0, nil
 	}
 	removed := 0
@@ -714,18 +705,15 @@ func runDataModify(src Source, input string, args []string, tokens []Token) (int
 	rest := args[at+1+targetSpan:]
 	restTokenAt := at + targetSpan + 2
 	if len(rest) < 3 {
-		src.Debug("data modify without its operation")
 		return 0, nil
 	}
 	span := pathSpanOf(rest)
 	path, err := parseNBTPath(wordsInTokens(tokens, rest, 0, span))
 	if err != nil {
-		src.Debug("data modify path did not parse", "path", rest[:span])
 		return 0, nil
 	}
 	i := span
 	if i >= len(rest) {
-		src.Debug("data modify without its operation")
 		return 0, nil
 	}
 	op := rest[i]
@@ -733,18 +721,15 @@ func runDataModify(src Source, input string, args []string, tokens []Token) (int
 	index := 0
 	if op == "insert" {
 		if i >= len(rest) {
-			src.Debug("data modify insert without its index")
 			return 0, nil
 		}
 		parsed, perr := strconv.Atoi(rest[i])
 		if perr != nil {
-			src.Debug("data modify insert index did not parse", "index", rest[i])
 			return 0, nil
 		}
 		index, i = parsed, i+1
 	}
 	if i >= len(rest) {
-		src.Debug("data modify without its source")
 		return 0, nil
 	}
 	form := rest[i]
@@ -756,7 +741,6 @@ func runDataModify(src Source, input string, args []string, tokens []Token) (int
 		if verdict, tag := readOrderedNBTValue(wordsInTokens(tokens, sources, 0, len(sources))); verdict == nbtIsCompound {
 			values = []nbt.Tag{tag}
 		} else {
-			src.Debug("data modify value did not parse", "nbt", sources)
 			return 0, nil
 		}
 	case "from", "string":
@@ -771,7 +755,6 @@ func runDataModify(src Source, input string, args []string, tokens []Token) (int
 			sourceSpan := pathSpanOf(sourceRest)
 			sourcePath, err = parseNBTPath(wordsInTokens(tokens, sourceRest, 0, sourceSpan))
 			if err != nil {
-				src.Debug("data modify source path did not parse", "path", sourceRest[:sourceSpan])
 				return 0, nil
 			}
 			sourceRest = sourceRest[sourceSpan:]
@@ -809,11 +792,9 @@ func runDataModify(src Source, input string, args []string, tokens []Token) (int
 		}
 		values = []nbt.Tag{tag}
 	default:
-		src.Debug("data modify source the walk did not know", "form", form)
 		return 0, nil
 	}
 	if len(values) == 0 {
-		src.Debug("data modify without a value to write")
 		return 0, nil
 	}
 	target, _, targetErr := resolveDataTarget(src, args, at, tokens, tokenAt)
@@ -834,7 +815,6 @@ func runDataModify(src Source, input string, args []string, tokens []Token) (int
 		}
 	case "merge":
 	default:
-		src.Debug("data modify operation the walk did not know", "op", op)
 		return 0, nil
 	}
 	var changed int
@@ -984,7 +964,6 @@ func substringProcessor(src Source, words []string) (func(string) (string, *path
 	if len(words) > 0 {
 		parsed, err := strconv.Atoi(words[0])
 		if err != nil {
-			src.Debug("data modify string start did not parse", "start", words[0])
 			return nil, nil
 		}
 		start, hasStart = parsed, true
@@ -992,13 +971,11 @@ func substringProcessor(src Source, words []string) (func(string) (string, *path
 	if len(words) > 1 {
 		parsed, err := strconv.Atoi(words[1])
 		if err != nil {
-			src.Debug("data modify string end did not parse", "end", words[1])
 			return nil, nil
 		}
 		end, hasEnd = parsed, true
 	}
 	if len(words) > 2 {
-		src.Debug("data modify string with more than its range")
 		return nil, nil
 	}
 	if !hasStart {

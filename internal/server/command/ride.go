@@ -94,14 +94,14 @@ func rideNode() *Node {
 // runRide runs /ride <target> mount <vehicle> and /ride <target> dismount.
 // The refusals come in vanilla's order.
 // vanilla: RideCommand.mount, RideCommand.dismount
-func runRide(src Source, input string, args []string) error {
+func runRide(src Source, input string, args []string) (int32, error) {
 	word, rest := splitTargets(input, args)
 	if word == "" || len(rest) == 0 {
-		return nil
+		return 1, nil
 	}
 	found, err := resolveEntities(src, word)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	target := found[0]
 	rider, _ := target.(Rider)
@@ -112,41 +112,41 @@ func runRide(src Source, input string, args []string) error {
 			vehicle, _ = rider.Vehicle()
 		}
 		if vehicle == nil {
-			return refuse(src, rideNotRidingKey, target.DisplayName())
+			return 0, refuse(src, rideNotRidingKey, target.DisplayName())
 		}
 		rider.StopRiding()
 		if !wantsFeedback(src) {
-			return nil
+			return 1, nil
 		}
-		return feedbackToAdmins(src, rideDismountDoneKey, target.DisplayName(), vehicle.DisplayName())
+		return resultOf(1, feedbackToAdmins(src, rideDismountDoneKey, target.DisplayName(), vehicle.DisplayName()))
 	}
 
 	vehicleWord, _ := splitTargets(input, rest[1:])
 	if vehicleWord == "" {
-		return nil
+		return 1, nil
 	}
 	vehicles, err := resolveEntities(src, vehicleWord)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	vehicle := vehicles[0]
 	if rider != nil {
 		if current, ok := rider.Vehicle(); ok {
-			return refuse(src, rideAlreadyRidingKey, target.DisplayName(), current.DisplayName())
+			return 0, refuse(src, rideAlreadyRidingKey, target.DisplayName(), current.DisplayName())
 		}
 	}
 	switch {
 	case vehicle.EntityType() == "minecraft:player":
-		return refuse(src, rideCantRidePlayers)
+		return 0, refuse(src, rideCantRidePlayers)
 	case target.EntityID() == vehicle.EntityID() || rider != nil && rider.HasIndirectPassenger(vehicle):
-		return refuse(src, rideLoopKey)
+		return 0, refuse(src, rideLoopKey)
 	case target.DimensionName() != vehicle.DimensionName():
-		return refuse(src, rideWrongDimensionKey)
+		return 0, refuse(src, rideWrongDimensionKey)
 	case rider == nil || !rider.StartRiding(vehicle):
-		return refuse(src, rideMountFailedKey, target.DisplayName(), vehicle.DisplayName())
+		return 0, refuse(src, rideMountFailedKey, target.DisplayName(), vehicle.DisplayName())
 	}
 	if !wantsFeedback(src) {
-		return nil
+		return 1, nil
 	}
-	return feedbackToAdmins(src, rideMountSuccessKey, target.DisplayName(), vehicle.DisplayName())
+	return resultOf(1, feedbackToAdmins(src, rideMountSuccessKey, target.DisplayName(), vehicle.DisplayName()))
 }

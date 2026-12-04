@@ -14,11 +14,10 @@ import (
 
 // Advancement is the /advancement command.
 var Advancement = Command{
-	Name:   "advancement",
-	Level:  PermLevelGamemasters,
-	Build:  advancementNode,
-	Run:    discardResult(runAdvancement),
-	Result: runAdvancement,
+	Name:  "advancement",
+	Level: PermLevelGamemasters,
+	Build: advancementNode,
+	Run:   runAdvancement,
 }
 
 const (
@@ -263,7 +262,6 @@ var (
 // vanilla: AdvancementCommands.perform, performCriterion
 func runAdvancement(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 {
-		src.Debug("incomplete advancement command")
 		return 0, nil
 	}
 	action := advancementGrant
@@ -276,7 +274,6 @@ func runAdvancement(src Source, input string, args []string) (int32, error) {
 		return 0, err
 	}
 	if len(rest) == 0 {
-		src.Debug("incomplete advancement command")
 		return 0, nil
 	}
 	tree := advancement.Current()
@@ -286,7 +283,6 @@ func runAdvancement(src Source, input string, args []string) (int32, error) {
 	}
 	mode, ok := advancementModes[rest[0]]
 	if !ok || len(rest) < 2 {
-		src.Debug("advancement command does not parse", "mode", rest[0])
 		return 0, nil
 	}
 	id, _, _ := readIdentifier(rest[1])

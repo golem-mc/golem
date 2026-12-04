@@ -97,16 +97,15 @@ func rotateNode() *Node {
 // source; facing aims from the source's anchor on the target, and a
 // trailing anchor only picks the point looked at.
 // vanilla: RotateCommand.rotate
-func runRotate(src Source, input string, words []string) error {
+func runRotate(src Source, input string, words []string) (int32, error) {
 	if len(words) == 0 {
-		src.Debug("incomplete rotate command")
-		return nil
+		return 1, nil
 	}
 
 	word, rest := splitTargets(input, words)
 	targets, err := resolveEntities(src, word)
 	if err != nil {
-		return err
+		return 0, err
 	}
 
 	var facing bool
@@ -117,13 +116,12 @@ func runRotate(src Source, input string, words []string) error {
 		var ok bool
 		look, ok, err = parseFacingClause(src, input, rest[1:])
 		if err != nil || !ok {
-			return err
+			return 0, err
 		}
 	} else {
 		ryaw, rpitch, ok := parseRotation(rest)
 		if !ok {
-			src.Debug("rotate rotation did not parse", "args", rest)
-			return nil
+			return 1, nil
 		}
 		at := src.Position()
 		yaw = WrapDegrees(float32(ryaw.resolve(float64(at.Yaw))))
@@ -145,7 +143,7 @@ func runRotate(src Source, input string, words []string) error {
 		target.Rotate(yaw, pitch)
 	}
 	if !wantsFeedback(src) {
-		return nil
+		return 1, nil
 	}
-	return feedbackToAdmins(src, rotateSuccessKey, formatDisplayNames(targets))
+	return resultOf(1, feedbackToAdmins(src, rotateSuccessKey, formatDisplayNames(targets)))
 }

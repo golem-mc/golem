@@ -12,11 +12,10 @@ import (
 
 // Dialog is the /dialog command.
 var Dialog = Command{
-	Name:   "dialog",
-	Level:  PermLevelGamemasters,
-	Build:  dialogNode,
-	Run:    discardResult(runDialog),
-	Result: runDialog,
+	Name:  "dialog",
+	Level: PermLevelGamemasters,
+	Build: dialogNode,
+	Run:   runDialog,
 }
 
 // The translation keys /dialog answers with and the registry its argument
@@ -153,21 +152,18 @@ func checkDialogArgument(text string) *ParseError {
 // vanilla: DialogCommand
 func runDialog(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 || (args[0] != "show" && args[0] != "clear") {
-		src.Debug("incomplete dialog command")
 		return 0, nil
 	}
 	word, rest := splitTargets(input, args[1:])
 	var ref DialogRef
 	if args[0] == "show" {
 		if len(rest) == 0 {
-			src.Debug("incomplete dialog show command")
 			return 0, nil
 		}
 		tokens := Tokenize(input)
 		span, _ := selectorScan(args[1:])
 		var err *ParseError
 		if ref, err = parseDialog(input[tokens[2+span].Start:]); err != nil {
-			src.Debug("dialog did not parse", "dialog", rest)
 			return 0, nil
 		}
 	}

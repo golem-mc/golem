@@ -7,11 +7,10 @@ import (
 
 // Recipe is the /recipe command.
 var Recipe = Command{
-	Name:   "recipe",
-	Level:  PermLevelGamemasters,
-	Build:  recipeNode,
-	Run:    discardResult(runRecipe),
-	Result: runRecipe,
+	Name:  "recipe",
+	Level: PermLevelGamemasters,
+	Build: recipeNode,
+	Run:   runRecipe,
 }
 
 // RecipeTarget is a player whose recipe book /recipe changes. Each method

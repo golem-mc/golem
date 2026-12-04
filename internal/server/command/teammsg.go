@@ -10,11 +10,10 @@ import (
 // vanilla: TeamMsgCommand
 var (
 	TeamMsg = Command{
-		Name:   "teammsg",
-		Level:  0,
-		Build:  teamMsgNode,
-		Run:    discardResult(runTeamMsg),
-		Result: runTeamMsg,
+		Name:  "teammsg",
+		Level: 0,
+		Build: teamMsgNode,
+		Run:   runTeamMsg,
 	}
 	Tm = Command{
 		Name:  "tm",
@@ -37,7 +36,6 @@ func runTeamMsg(src Source, input string, _ []string) (int32, error) {
 	// word, which is teammsg or tm.
 	_, message, _ := strings.Cut(input, " ")
 	if message == "" {
-		src.Debug("incomplete teammsg command")
 		return 0, nil
 	}
 	self := src.SelfEntity()

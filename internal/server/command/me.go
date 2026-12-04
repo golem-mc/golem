@@ -28,12 +28,11 @@ func meNode() *Node {
 // runMe runs /me <action>, which tells the world what the player is doing
 // over the emote_command chat type, whose layout renders it the way an
 // action line is rendered.
-func runMe(src Source, input string, args []string) error {
+func runMe(src Source, input string, args []string) (int32, error) {
 	action, ok := greedyArgument(input, "me")
 	if !ok {
-		src.Debug("incomplete me command")
-		return nil
+		return 1, nil
 	}
 	src.BroadcastMe(src.ChatArgument("action"), resolveChatMessage(src, action))
-	return nil
+	return 1, nil
 }

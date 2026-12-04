@@ -13,11 +13,10 @@ import (
 
 // Particle is the /particle command.
 var Particle = Command{
-	Name:   "particle",
-	Level:  PermLevelGamemasters,
-	Build:  particleNode,
-	Run:    discardResult(runParticle),
-	Result: runParticle,
+	Name:  "particle",
+	Level: PermLevelGamemasters,
+	Build: particleNode,
+	Run:   runParticle,
 }
 
 // particleRange and particleForcedRange are how far from a player's block
@@ -183,7 +182,6 @@ func runParticle(src Source, input string, args []string) (int32, error) {
 	text := wordsIn(input, args, 0, span)
 	pa, ok := cachedParticle(text)
 	if !ok {
-		src.Debug("particle is not a resource location", "particle", text)
 		return 0, nil
 	}
 	name, id, data := pa.name, pa.id, pa.data
@@ -191,7 +189,6 @@ func runParticle(src Source, input string, args []string) (int32, error) {
 	case pa.unknown:
 		return 0, refuse(src, "particle.notFound", protocol.Text{Text: name})
 	case pa.unparsed:
-		src.Debug("particle options did not parse", "particle", text)
 		return 0, nil
 	case pa.invalid != "":
 		return 0, refuse(src, "particle.invalidOptions", protocol.Text{Text: pa.invalid})
@@ -211,7 +208,6 @@ func runParticle(src Source, input string, args []string) (int32, error) {
 			return 0, nil
 		}
 		if x, y, z, ok = resolveVec3(src, rest[:3]); !ok {
-			src.Debug("particle position did not parse", "args", rest[:3])
 			return 0, nil
 		}
 		rest = rest[3:]
@@ -221,7 +217,6 @@ func runParticle(src Source, input string, args []string) (int32, error) {
 			return 0, nil
 		}
 		if dx, dy, dz, ok = resolveVec3Exact(src, rest[:3]); !ok {
-			src.Debug("particle delta did not parse", "args", rest[:3])
 			return 0, nil
 		}
 		s, err := strconv.ParseFloat(rest[3], 32)

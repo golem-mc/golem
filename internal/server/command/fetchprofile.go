@@ -65,11 +65,10 @@ func checkUUIDArg(word string) *ParseError {
 // is looked up locally (online players, then the user cache) and answered
 // before the command returns, so the console's output holds the answer.
 // vanilla: FetchProfileCommand
-func runFetchProfile(src Source, input string, args []string) error {
+func runFetchProfile(src Source, input string, args []string) (int32, error) {
 	tokens := Tokenize(input)
 	if len(args) < 2 || len(tokens) < 3 {
-		src.Debug("incomplete fetchprofile command")
-		return nil
+		return 1, nil
 	}
 	switch args[0] {
 	case "name":
@@ -79,8 +78,7 @@ func runFetchProfile(src Source, input string, args []string) error {
 	case "id":
 		id, err := uuid.Parse(args[1])
 		if err != nil {
-			src.Debug("fetchprofile id the walk did not check", "id", args[1])
-			return nil
+			return 1, nil
 		}
 		profile, ok := src.FetchProfileByID(id)
 		fetchProfileAnswer(src, ok, profile, "commands.fetchprofile.id", protocol.Text{Text: id.String()})
@@ -88,18 +86,18 @@ func runFetchProfile(src Source, input string, args []string) error {
 		word, _ := splitTargets(input, args[1:])
 		targets, err := resolveEntities(src, word)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		profile, ok := src.AvatarProfile(targets[0])
 		if !ok {
 			if err := src.ErrorWith(fetchProfileNoProfileKey, targets[0].DisplayName()); err != nil {
-				return err
+				return 0, err
 			}
-			return ErrRefused
+			return resultOf(1, ErrRefused)
 		}
-		return PrintProfile(src, targets[0].DisplayName(), profile)
+		return resultOf(1, PrintProfile(src, targets[0].DisplayName(), profile))
 	}
-	return nil
+	return 1, nil
 }
 
 // fetchProfileAnswer reports a finished lookup: the profile with its links, or

@@ -8,11 +8,10 @@ import (
 
 // Spawnpoint is the /spawnpoint command.
 var Spawnpoint = Command{
-	Name:   "spawnpoint",
-	Level:  PermLevelGamemasters,
-	Build:  spawnpointNode,
-	Run:    discardResult(runSpawnpoint),
-	Result: runSpawnpoint,
+	Name:  "spawnpoint",
+	Level: PermLevelGamemasters,
+	Build: spawnpointNode,
+	Run:   runSpawnpoint,
 }
 
 // spawnpointNode builds the /spawnpoint command tree, matching the
@@ -79,13 +78,11 @@ func runSpawnpoint(src Source, input string, args []string) (int32, error) {
 	if len(rest) > 0 {
 		x, y, z, ok := resolveBlockPos(src, rest)
 		if !ok {
-			src.Debug("spawnpoint position did not parse", "args", rest)
 			return 0, nil
 		}
 		// The block_pos argument is a spawnable one, which the vanilla
 		// server reads through getSpawnablePos.
 		if !inSpawnableBounds(float64(x), float64(y), float64(z)) {
-			src.Debug("spawnpoint position is out of bounds", "x", x, "y", y, "z", z)
 			return 0, refuse(src, keyPosOutOfBounds)
 		}
 		at := src.Position()
@@ -93,7 +90,6 @@ func runSpawnpoint(src Source, input string, args []string) (int32, error) {
 		if r := rest[3:]; len(r) > 0 {
 			ry, rp, ok := parseRotation(r)
 			if !ok {
-				src.Debug("spawnpoint rotation did not parse", "args", r)
 				return 0, nil
 			}
 			yaw = WrapDegrees(float32(ry.resolve(float64(at.Yaw))))

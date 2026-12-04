@@ -12,11 +12,10 @@ import (
 
 // Waypoint is the /waypoint command.
 var Waypoint = Command{
-	Name:   "waypoint",
-	Level:  PermLevelGamemasters,
-	Build:  waypointNode,
-	Run:    discardResult(runWaypoint),
-	Result: runWaypoint,
+	Name:  "waypoint",
+	Level: PermLevelGamemasters,
+	Build: waypointNode,
+	Run:   runWaypoint,
 }
 
 // ParserTeamColor and ParserHexColor are minecraft:team_color and

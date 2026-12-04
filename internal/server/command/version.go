@@ -29,7 +29,7 @@ const (
 // runVersion prints the version info as plain system messages, not command
 // feedback, so no operator is told of it.
 // vanilla: VersionCommand
-func runVersion(src Source, input string, args []string) error {
+func runVersion(src Source, input string, args []string) (int32, error) {
 	line := func(key string, with ...string) error {
 		t := protocol.Text{Translate: key}
 		for _, w := range with {
@@ -54,8 +54,8 @@ func runVersion(src Source, input string, args []string) error {
 		{"commands.version.stable.yes", nil},
 	} {
 		if err := line(l.key, l.with...); err != nil {
-			return err
+			return 0, err
 		}
 	}
-	return nil
+	return 1, nil
 }

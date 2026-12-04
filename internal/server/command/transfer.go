@@ -6,11 +6,10 @@ import (
 
 // Transfer is the /transfer command.
 var Transfer = Command{
-	Name:   "transfer",
-	Level:  PermLevelAdmins,
-	Build:  transferNode,
-	Run:    discardResult(runTransfer),
-	Result: runTransfer,
+	Name:  "transfer",
+	Level: PermLevelAdmins,
+	Build: transferNode,
+	Run:   runTransfer,
 }
 
 // transferNode builds the /transfer tree: a hostname, then a port and the
@@ -60,7 +59,6 @@ func transferNode() *Node {
 // vanilla: TransferCommand.transfer
 func runTransfer(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete transfer command")
 		return 0, nil
 	}
 
