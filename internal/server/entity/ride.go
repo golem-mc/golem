@@ -235,6 +235,15 @@ func (m *Mob) PassengerIDs() []int32 {
 	return m.AppendPassengerIDs(ids)
 }
 
+// riderCount is len(PassengerIDs()) without building the slice.
+func (m *Mob) riderCount() int {
+	n := len(m.Passengers) + len(m.Horse.ExtraRiderIDs)
+	if m.Horse.Rider != uuid.Nil {
+		n++
+	}
+	return n
+}
+
 // AppendPassengerIDs appends the riders in Set Passengers order to ids.
 func (m *Mob) AppendPassengerIDs(ids []int32) []int32 {
 	if m.Horse.Rider != uuid.Nil {
@@ -254,7 +263,17 @@ func (m *Mob) AppendPassengerIDs(ids []int32) []int32 {
 // getVehicleAttachmentPoint
 func riderSeat(vehicle, passenger *Mob) (x, y, z float64) {
 	ax, ay, az := riderVehiclePoint(passenger, vehicle.width())
-	return seatAt(vehicle, 0, ax, ay, az)
+	// Only camels and happy ghasts have distinct seats; other mounts use seat 0.
+	index, animal := 0, false
+	if IsCamel(vehicle.Type) || vehicle.Type == TypeHappyGhast {
+		if index = slices.Index(vehicle.Passengers, passenger); index < 0 {
+			index = 0
+		} else if vehicle.Horse.Rider != uuid.Nil {
+			index++
+		}
+		animal = IsCamel(vehicle.Type) && IsAnimal(passenger.Type)
+	}
+	return seatAt(vehicle, index, animal, ax, ay, az)
 }
 
 // MinecartMobSeat is the feet of a mob riding a cart standing at (x, y, z):
@@ -281,11 +300,7 @@ func FixtureMobSeat(m *Mob, x, y, z float64) (float64, float64, float64) {
 // PassengerPoint is the world position of a shared rider's attachment,
 // following the mount's own passengers. vanilla: Entity.getPassengerRidingPosition
 func PassengerPoint(m *Mob, index int) (x, y, z float64) {
-	index += len(m.Passengers) + len(m.Horse.ExtraRiderIDs)
-	if m.Horse.Rider != uuid.Nil {
-		index++
-	}
-	return seatAt(m, index, 0, 0, 0)
+	return seatAt(m, index+m.riderCount(), false, 0, 0, 0)
 }
 
 // playerVehicleY is the height of a player's vehicle attachment.
@@ -319,13 +334,14 @@ func OffRemovedVehicle(w World, x, y, z, vehicleY, width, height float64) (float
 // PlayerSeat is where the feet of the mob's passenger at index stand.
 // vanilla: Entity.positionRider
 func PlayerSeat(m *Mob, index int) (x, y, z float64) {
-	return seatAt(m, index, 0, playerVehicleY, 0)
+	return seatAt(m, index, false, 0, playerVehicleY, 0)
 }
 
 // seatAt is the vehicle's passenger point at index less the rider's own
-// attachment (ax, ay, az), turned by the vehicle's yaw.
-func seatAt(vehicle *Mob, index int, ax, ay, az float64) (x, y, z float64) {
-	px, py, pz := vehiclePassengerPoint(vehicle, index)
+// attachment (ax, ay, az), turned by the vehicle's yaw. A camel seats an
+// animal 0.2 further along when it carries more than one rider.
+func seatAt(vehicle *Mob, index int, animal bool, ax, ay, az float64) (x, y, z float64) {
+	px, py, pz := vehiclePassengerPoint(vehicle, index, animal)
 	dx, dy, dz := px-ax, py-ay, pz-az
 	rad := float64(vehicle.Yaw) * math.Pi / 180
 	sin, cos := math.Sin(rad), math.Cos(rad)
@@ -427,9 +443,9 @@ var happyGhastSeats = [...][3]float64{{0, 4.0, 1.7}, {-1.7, 4.0, 0}, {0, 4.0, -1
 
 // vehiclePassengerPoint is the mount's local seat at its current age and scale.
 // vanilla: LivingEntity.getPassengerRidingPosition, EntityAttachments.getClamped
-func vehiclePassengerPoint(m *Mob, index int) (x, y, z float64) {
+func vehiclePassengerPoint(m *Mob, index int, animal bool) (x, y, z float64) {
 	if IsCamel(m.Type) {
-		return m.camelSeat(index)
+		return m.camelSeat(index, animal)
 	}
 	if p := m.passengerAttachment(index); p != ([3]float64{}) {
 		scale := m.attrScale()
