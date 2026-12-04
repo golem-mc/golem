@@ -36,14 +36,10 @@ func StackBlockTransformer(stack protocol.ItemStack) (BlockTransformer, bool) {
 	return transformer, transformer != ""
 }
 
-func withBlockTransformerTag(components nbt.Compound, stack protocol.ItemStack) nbt.Compound {
+func withBlockTransformerTag(components nbt.Compound, stack protocol.ItemStack) {
 	if id, ok := stack.BlockTransformerOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:block_transformer"] = nbt.String(Current()[blockTransformerRegistryIndex].Entries[id])
 	}
-	return components
 }
 
 func readBlockTransformer(stack *protocol.ItemStack, value nbt.Tag) bool {

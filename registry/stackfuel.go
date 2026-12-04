@@ -98,18 +98,11 @@ func fuelTag(c protocol.FuelComponent, countKey string) nbt.Tag {
 	return tag
 }
 
-func withFuelTags(components nbt.Compound, stack protocol.ItemStack) nbt.Compound {
+func withFuelTags(components nbt.Compound, stack protocol.ItemStack) {
 	if c, ok := stack.CookingFuelOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:cooking_fuel"] = fuelTag(c, "burn_time")
 	}
 	if c, ok := stack.BrewingFuelOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:brewing_fuel"] = fuelTag(c, "uses")
 	}
-	return components
 }

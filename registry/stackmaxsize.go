@@ -26,16 +26,12 @@ func StackMaxStackSizePtr(stack *protocol.ItemStack) int32 {
 	return MaxStackSize(stack.ItemID)
 }
 
-func withMaxStackSizeTag(components nbt.Compound, stack protocol.ItemStack) nbt.Compound {
+func withMaxStackSizeTag(components nbt.Compound, stack protocol.ItemStack) {
 	n, ok := stack.MaxStackSizeOf()
 	if !ok {
-		return components
-	}
-	if components == nil {
-		components = nbt.Compound{}
+		return
 	}
 	components["minecraft:max_stack_size"] = nbt.Int(n)
-	return components
 }
 
 // StackComponentsValid reports whether the stack is not both damageable and

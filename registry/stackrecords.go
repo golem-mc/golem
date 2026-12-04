@@ -154,7 +154,7 @@ func recordTag(fields []protocol.RecordField, values []any) (*nbt.OrderedCompoun
 }
 
 // withRecordTags adds the stack's own record components to components.
-func withRecordTags(components nbt.Compound, stack protocol.ItemStack) nbt.Compound {
+func withRecordTags(components nbt.Compound, stack protocol.ItemStack) {
 	for _, raw := range stack.Raw {
 		fields := protocol.RecordComponents[raw.Type]
 		if fields == nil {
@@ -165,13 +165,9 @@ func withRecordTags(components nbt.Compound, stack protocol.ItemStack) nbt.Compo
 			continue
 		}
 		if tag, ok := recordTag(fields, values); ok {
-			if components == nil {
-				components = nbt.Compound{}
-			}
 			components[componentNames[raw.Type]] = tag
 		}
 	}
-	return components
 }
 
 // recordMalformed words why a record's stored shape does not parse, field

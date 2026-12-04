@@ -41,7 +41,9 @@ func TestProtectionComponentsRoundTripThroughAStack(t *testing.T) {
 	}
 
 	again := protocol.ItemStack{ItemID: stick, Count: 1}
-	for name, value := range withProtectionTags(nil, stack) {
+	written := nbt.Compound{}
+	withProtectionTags(written, stack)
+	for name, value := range written {
 		if !ReadComponent(&again, name, value) {
 			t.Fatalf("the written %s was refused on reading back", name)
 		}

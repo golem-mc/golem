@@ -333,14 +333,11 @@ func consumeEffectTag(e protocol.ConsumeEffectComponent) *nbt.OrderedCompound {
 
 // withConsumableTags adds the stack's own consumption components to the
 // components written for it.
-func withConsumableTags(components nbt.Compound, stack protocol.ItemStack) nbt.Compound {
+func withConsumableTags(components nbt.Compound, stack protocol.ItemStack) {
 	food, hasFood := stack.FoodOf()
 	consumable, hasConsumable := stack.ConsumableOf()
 	cooldown, hasCooldown := stack.UseCooldownOf()
 	remainder, hasRemainder := stack.UseRemainderOf()
-	if (hasFood || hasConsumable || hasCooldown || hasRemainder) && components == nil {
-		components = nbt.Compound{}
-	}
 	if hasRemainder {
 		components["minecraft:use_remainder"] = templateTag(remainder)
 	}
@@ -353,7 +350,6 @@ func withConsumableTags(components nbt.Compound, stack protocol.ItemStack) nbt.C
 	if hasConsumable {
 		components["minecraft:consumable"] = consumableTag(consumable)
 	}
-	return components
 }
 
 // readConsumableComponent lays the named consumption component on the

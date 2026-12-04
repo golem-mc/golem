@@ -234,7 +234,7 @@ func readPropComponent(stack *protocol.ItemStack, name string, value nbt.Tag) (o
 	return false, false
 }
 
-func withPropTags(components nbt.Compound, stack protocol.ItemStack) nbt.Compound {
+func withPropTags(components nbt.Compound, stack protocol.ItemStack) {
 	for i := range propComponents {
 		c := &propComponents[i]
 		data, ok := propBytes(stack, c.typ)
@@ -242,13 +242,9 @@ func withPropTags(components nbt.Compound, stack protocol.ItemStack) nbt.Compoun
 			continue
 		}
 		if tag, ok := c.show(protocol.NewReader(data)); ok {
-			if components == nil {
-				components = nbt.Compound{}
-			}
 			components[c.name] = tag
 		}
 	}
-	return components
 }
 
 // stackVarInt is the VarInt a component's bytes hold; false when the stack has
