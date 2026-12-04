@@ -40,7 +40,7 @@ func TestABatHangsUnderACeiling(t *testing.T) {
 	if !m.Resting {
 		t.Fatal("a bat under a solid ceiling with nobody near woke")
 	}
-	if want := 31 - float64(float32(0.9)); m.Y < want-1e-9 || m.Y > want+1e-9 || m.VY != 0 {
+	if want := 31 - 0.9; m.Y < want-1e-9 || m.Y > want+1e-9 || m.VY != 0 {
 		t.Errorf("hanging at y=%v vy=%v, want y=%v at rest", m.Y, m.VY, want)
 	}
 }

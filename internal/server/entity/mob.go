@@ -92,16 +92,14 @@ type MobSounds struct {
 }
 
 // kind is what a mob is by its type alone. The box is vanilla's, width
-// centred on X/Z and height rising from the feet; eyeHeight (where look,
-// line of sight and the daylight burn start) defaults to four fifths of the
-// height. speed is the movement_speed attribute of the type's
+// centred on X/Z and height rising from the feet; eyeHeight is where look,
+// line of sight and the daylight burn start. speed is the movement_speed attribute of the type's
 // createAttributes. tempting lists the kind's food, or temptTag names an
 // item tag holding it. volume overrides getSoundVolume where the kind
 // departs from LivingEntity's 1.
 type kind struct {
 	// typeID and typeIDOK are resolved once by resolveKinds: the wire entity
-	// type ID, false when the registry has no such type. The box is the
-	// type's EntityType size, set when the kind is registered.
+	// type ID, false when the registry has no such type.
 	typeID                   int32
 	typeIDOK                 bool
 	width, height, eyeHeight float64
@@ -171,8 +169,7 @@ type kind struct {
 	arrowEffect ArrowEffect
 	// cube marks the AbstractCubeMob kinds, whose box, eyes, health, pace and
 	// blow scale with size; spawnScale is the builder's spawnDimensionsScale
-	// (the natural spawn's box check over the body's). fireImmune is the
-	// builder's fireImmune.
+	// (the natural spawn's box check over the body's).
 	cube       bool
 	spawnScale float64
 	fireImmune bool
@@ -229,7 +226,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 	TypeCat:         catKind,
 	TypeOcelot:      ocelotKind,
 	TypeFox:         foxKind,
-	// vanilla: Cow. Box 0.9 by 1.4, ten of health, movement speed
+	// vanilla: Cow. Ten of health, movement speed
 	// 0.20000000298023224, tempted by wheat.
 	TypeCow: &kind{
 		fireAverse: true,
@@ -315,9 +312,8 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		temptPace:       1.1,  // TemptGoal(this, 1.1)
 		ambientInterval: 120,  // Animal.getAmbientSoundInterval's own
 	},
-	// vanilla: EntityTypes.POLAR_BEAR's builder (sized 1.4 by 1.4, tracked at
-	// 10 chunks) and PolarBear.createAttributes. The cub is scalable(0.7,
-	// 0.7) with eyes at 0.34375. No food: a polar bear never breeds.
+	// vanilla: PolarBear.createAttributes. The cub is scalable(0.7, 0.7) with
+	// eyes at 0.34375. No food: a polar bear never breeds.
 	TypePolarBear: &kind{
 		fireAverse:   true,
 		maxHealth:    30,
@@ -385,7 +381,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		temptPace:       1.0, // TemptGoal(this, 1.0)
 		ambientInterval: 120, // Animal.getAmbientSoundInterval's own
 	},
-	// vanilla: Turtle, EntityTypes.TURTLE. Box 1.2 by 0.4, thirty of health,
+	// vanilla: Turtle. Thirty of health,
 	// movement speed 0.25, tempted by the turtle_food tag.
 	TypeTurtle: &kind{
 		fireAverse: true,
@@ -445,8 +441,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		volume:          0.4,
 		ambientInterval: 120,
 	},
-	// vanilla: EntityTypes.BAT's builder and Bat.createAttributes. Box 0.5 by
-	// 0.9, eyes 0.45, six of health, an unread 0.7 base speed, getSoundVolume
+	// vanilla: Bat.createAttributes. Six of health, an unread 0.7 base speed, getSoundVolume
 	// 0.1.
 	TypeBat: &kind{
 		maxHealth: 6,
@@ -528,8 +523,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		temptTag:        &registry.ItemTagIDHorseTemptItems,
 		temptPace:       1.25, // TemptGoal(this, 1.25, ...)
 	},
-	// vanilla: EntityTypes.MULE's builder; Donkey's numbers in a taller box
-	// of 1.6, eyes 1.52.
+	// vanilla: Donkey's numbers.
 	TypeMule: &kind{
 		stepHeight: 1,
 		fireAverse: true,
@@ -871,7 +865,6 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 			Death:   registry.SoundEntityWitherSkeletonDeath,
 			Step:    registry.SoundEntityWitherSkeletonStep,
 		},
-		fireImmune: true,
 	},
 	// vanilla: EntityTypes.CAVE_SPIDER's builder and
 	// CaveSpider.createCaveSpider's twelve of health over the spider's
@@ -929,8 +922,7 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		},
 		burnsInDaylight: true,
 	},
-	// vanilla: EntityTypes.VILLAGER, Villager.createAttributes: 0.6 by 1.95,
-	// twenty of health, speed 0.5; baby box Villager.BABY_DIMENSIONS.
+	// vanilla: Villager.createAttributes: twenty of health, speed 0.5; baby box Villager.BABY_DIMENSIONS.
 	TypeVillager: &kind{
 		pathLength: 48, // vanilla: Villager.<init> setRequiredPathLength(48)
 		fireAverse: true,
@@ -993,7 +985,6 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		babyWidth:    0.49,
 		babyHeight:   0.98,
 		babyEye:      0.78,
-		fireImmune:   true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityZombifiedPiglinAmbient,
 			Hurt:    registry.SoundEntityZombifiedPiglinHurt,
@@ -1019,7 +1010,6 @@ var kinds = sizedAll([registry.EntityTypeCount]*kind{
 		followRange: 16,
 		cube:        true,
 		spawnScale:  4,
-		fireImmune:  true,
 	},
 	// vanilla: EntityTypes.SNOW_GOLEM's builder and SnowGolem.createAttributes.
 	// Box 0.7 by 1.9, eyes 1.7, four of health, speed 0.2. On the

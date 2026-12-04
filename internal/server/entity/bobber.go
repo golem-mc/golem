@@ -14,8 +14,6 @@ import (
 // catch (loot, pull, rod wear) is the angler's retrieve; the bobber only
 // runs the water's countdowns and says when a fish bites.
 
-// EntityType FISHING_BOBBER: sized(0.25F, 0.25F); the position is the box's
-// bottom centre.
 const (
 	BobberHalfSize = 0.125
 	BobberHeight   = 0.25

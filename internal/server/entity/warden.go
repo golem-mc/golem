@@ -20,7 +20,7 @@ func init() {
 	kinds[TypeWarden] = sized(TypeWarden, &kind{
 		maxHealth: 500, speed: float64(float32(0.3)), hostile: true,
 		followRange: 24, attackDamage: 30, attackKnockback: 1.5,
-		knockbackResist: 1, fireImmune: true, volume: 4,
+		knockbackResist: 1, volume: 4,
 		sounds: MobSounds{Ambient: registry.SoundEntityWardenAmbient, Hurt: registry.SoundEntityWardenHurt,
 			Death: registry.SoundEntityWardenDeath, Step: registry.SoundEntityWardenStep, StepVolume: 10},
 	})

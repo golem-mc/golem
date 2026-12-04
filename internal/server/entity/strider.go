@@ -24,7 +24,7 @@ const (
 
 func init() {
 	kinds[TypeStrider] = sized(TypeStrider, &kind{
-		maxHealth: 20, speed: float64(float32(0.175)), fireImmune: true, walksOnLava: true, waterSensitive: true,
+		maxHealth: 20, speed: float64(float32(0.175)), walksOnLava: true, waterSensitive: true,
 		babyWidth: 0.45, babyHeight: 0.85, babyEye: 0.4375,
 		// The derived-kind pass in mob.go has already run when this init starts.
 		babyable: true,

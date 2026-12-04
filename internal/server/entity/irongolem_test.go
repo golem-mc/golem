@@ -25,7 +25,7 @@ func TestIronGolemVillageDefenseSelection(t *testing.T) {
 		{"player inside box", func(_, _ *Mob, p *Player, _ testWorld) { p.X = 10.69 }, true},
 		{"player outside box", func(_, _ *Mob, p *Player, _ testWorld) { p.X = 10.71 }, false},
 		{"player feet outside body inside", func(_, _ *Mob, p *Player, _ testWorld) { p.X = 10.9 }, false},
-		{"player lower boundary", func(_, _ *Mob, p *Player, _ testWorld) { p.X = -(10 + float64(float32(1.4))/2) }, true},
+		{"player lower boundary", func(_, _ *Mob, p *Player, _ testWorld) { p.X = -10.7 }, true},
 		{"player upper boundary", func(_, _ *Mob, p *Player, _ testWorld) { p.X = 10.7 }, false},
 		{"player below box", func(_, _ *Mob, p *Player, _ testWorld) { p.Y = 55.9 }, false},
 		{"player bottom boundary", func(_, _ *Mob, p *Player, _ testWorld) { p.Y = 56 }, true},

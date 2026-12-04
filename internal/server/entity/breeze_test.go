@@ -159,7 +159,7 @@ func TestBreezeDropsUnseenTargetsAndRejectsCreativeSpectatorAndAllies(t *testing
 
 func TestBreezeAttributesSoundsPathMalusesAndTrialSpawning(t *testing.T) {
 	m, view := breezeScene(t)
-	if m.Health != 30 || m.pace() != float64(float32(0.63)) || m.eyeHeight() != float64(float32(1.3452)) || m.RollExperience(rules.LootKiller{}) != 10 {
+	if m.Health != 30 || m.pace() != float64(float32(0.63)) || m.eyeHeight() != 1.3452 || m.RollExperience(rules.LootKiller{}) != 10 {
 		t.Fatal("incorrect breeze attributes")
 	}
 	if s := m.Sounds().Ambient.Name(); s != "minecraft:entity.breeze.idle_ground" {

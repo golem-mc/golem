@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// The end crystal's numbers, from the EntityTypes.END_CRYSTAL registration:
-// sized(2.0, 2.0).
 const (
 	EndCrystalSize = 2.0
 	// EndCrystalBlastPower is the power of the explosion a hurt sets off.

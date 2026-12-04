@@ -38,11 +38,10 @@ func init() {
 		},
 		ambientInterval: 120, // vanilla: Animal.getAmbientSoundInterval
 	})
-	// vanilla: EntityTypes.ZOGLIN (fireImmune) and Zoglin.createAttributes
+	// vanilla: EntityTypes.ZOGLIN and Zoglin.createAttributes
 	kinds[TypeZoglin] = sized(TypeZoglin, &kind{
 		babyWidth: 0.75, babyHeight: 0.85, babyEye: 0.625,
 		maxHealth: 40, speed: float64(float32(0.3)), hostile: true, attackDamage: hoglinAttack, attackKnockback: 1, knockbackResist: float64(float32(0.6)),
-		fireImmune: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityZoglinAmbient,
 			Hurt:    registry.SoundEntityZoglinHurt,

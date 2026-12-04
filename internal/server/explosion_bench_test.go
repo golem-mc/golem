@@ -254,7 +254,7 @@ func BenchmarkBlastInvulnerableHanging(b *testing.B) {
 	}
 	site.s.paintings = []*paintingEntity{{w: site.w, invulnerable: true, minX: 1, minY: 64, minZ: 4.9375, maxX: 2, maxY: 65, maxZ: 5}}
 	site.s.knots = []*knotEntity{{w: site.w, invulnerable: true, x: 5, y: 64, z: 4}}
-	site.s.fixtures = []*fixtureEntity{{w: site.w, kind: entity.FixtureCushion, x: 3.5, y: 64, z: 4.5, tag: nbt.Compound{"Invulnerable": nbt.Byte(1)}}}
+	site.s.fixtures = []*fixtureEntity{{w: site.w, kind: entity.FixtureCushion, typeID: entity.FixtureTypeID(entity.FixtureCushion), x: 3.5, y: 64, z: 4.5, tag: nbt.Compound{"Invulnerable": nbt.Byte(1)}}}
 	explosion := blast{w: site.w, x: 3.5, y: 65.5, z: 1.5, radius: 4, interaction: rules.TNTExplosionInteraction(site.w)}
 	in := blastInputs{blocks: site.w.SnapshotBlocks(), at: rules.Blast{X: explosion.x, Y: explosion.y, Z: explosion.z, Radius: explosion.radius}}
 	defer in.blocks.Release()

@@ -5,8 +5,6 @@ import (
 	"math/rand"
 )
 
-// The eye of ender's entity type: sized(0.25F, 0.25F).
-// vanilla: EntityTypes.EYE_OF_ENDER
 const (
 	EyeHalfWidth = 0.125
 	EyeHeight    = 0.25

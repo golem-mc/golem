@@ -13,7 +13,7 @@ const TypeShulker = registry.EntityTypeShulker
 func init() {
 	kinds[TypeShulker] = sized(TypeShulker, &kind{
 		maxHeadXRot: 180, maxHeadYRot: 180,
-		maxHealth: 30, speed: 0.7, hostile: true, livesInPeaceful: true, fireImmune: true,
+		maxHealth: 30, speed: 0.7, hostile: true, livesInPeaceful: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityShulkerAmbient,
 			Hurt:    registry.SoundEntityShulkerHurt,

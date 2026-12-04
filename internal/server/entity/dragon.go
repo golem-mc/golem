@@ -14,7 +14,7 @@ import (
 // TypeEnderDragon is the multipart End boss.
 const TypeEnderDragon = registry.EntityTypeEnderDragon
 
-var dragonKind = &kind{maxHealth: 200, speed: 0.7, cameraDistance: 16, fireImmune: true,
+var dragonKind = &kind{maxHealth: 200, speed: 0.7, cameraDistance: 16,
 	volume: 5.0, // vanilla: EnderDragon.getSoundVolume
 	sounds: MobSounds{Ambient: registry.SoundEntityEnderDragonAmbient, Hurt: registry.SoundEntityEnderDragonHurt, Death: registry.SoundEntityGenericDeath}}
 

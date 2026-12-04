@@ -36,10 +36,9 @@ func runEntitySizes(e *env) error {
 		return fmt.Errorf("entitysizes: the dump has %d entity types, the registry %d", len(lines), len(names))
 	}
 	f := e.file("registry", "from the entity types of the vanilla server of Minecraft {version}")
-	f.WriteString("// EntityTypeSize is an entity type's box, eye height, tracking range in chunks\n" +
-		"// and update interval in ticks.\n" +
+	f.WriteString("// EntityTypeSize is an entity type's box, tracking range in chunks, update interval in ticks and fire immunity.\n" +
 		"type EntityTypeSize struct {\n" +
-		"\tWidth, Height, EyeHeight float32\n" +
+		"\tWidth, Height, EyeHeight float64\n" +
 		"\tTrackingRange, UpdateInterval int\n" +
 		"\tFireImmune bool\n}\n\n" +
 		"// entityTypeSizes is indexed by entity type ID.\nvar entityTypeSizes = [...]EntityTypeSize{\n")
@@ -53,8 +52,6 @@ func runEntitySizes(e *env) error {
 	return e.emit("registry/entitysizes_gen.go", f)
 }
 
-// floatLit spells a Java float as the shortest literal that reads back as
-// the same float32.
 func floatLit(s string) string {
 	v, err := strconv.ParseFloat(s, 32)
 	if err != nil {

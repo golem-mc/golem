@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The mannequin's numbers.
-// vanilla: EntityTypes.MANNEQUIN sized(0.6F, 1.8F)
 const (
 	MannequinWidth  = 0.6
 	MannequinHeight = 1.8

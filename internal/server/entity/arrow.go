@@ -73,10 +73,8 @@ func (e ArrowEffect) IsPlain() bool {
 	return !e.Tipped && !e.HasColor && e.Color == 0 && e.Name == "" && e.Ticks == 0 && e.Amplifier == 0 && len(e.More) == 0
 }
 
-// EntityTypes.ARROW: sized(0.5F, 0.5F) with the position at the bottom
-// centre. ArrowSpawnBelow is the
-// 0.1 the AbstractArrow(LivingEntity) constructor takes off the shooter's
-// eye height.
+// ArrowSpawnBelow is the 0.1 the AbstractArrow(LivingEntity) constructor
+// takes off the shooter's eye height.
 const (
 	ArrowHalfSize   = 0.25
 	ArrowHeight     = 0.5

@@ -18,9 +18,8 @@ import (
 const TypeBee = registry.EntityTypeBee
 
 func init() {
-	// vanilla: EntityTypes.BEE and Bee.createAttributes: 0.55 by 0.5, eyes
-	// 0.3, ten health, speed 0.3, attack damage 2; getSoundVolume 0.4. No
-	// ambient sound: the buzz is a client-side loop.
+	// vanilla: Bee.createAttributes, getSoundVolume. No ambient sound: the buzz
+	// is a client-side loop.
 	kinds[TypeBee] = sized(TypeBee, &kind{
 		maxHealth: 10, speed: float64(float32(0.3)), attackDamage: 2, volume: 0.4, flying: true, flyPath: &beeFlight,
 		// The baby is Entity.getDimensions scaled by LivingEntity.DEFAULT_BABY_SCALE.
