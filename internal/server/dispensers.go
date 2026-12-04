@@ -12,15 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The dispense visit the redstone engine's rising edge hands the server:
-// decisions are package inventory's (dispense.go); this carries them out
-// and tells clients.
-
-// dispenseVisit is a visit's decision, made under the dispenser's lock: the
-// slot the dice picked and the one item taken from it, removed before the
-// act so act and commit see the slot without it. gone means the entity left
-// the world between lookup and lock; empty means nothing to dispense, which
-// still clicks (see runDispense).
 type dispenseVisit struct {
 	gone      bool
 	empty     bool
@@ -29,10 +20,6 @@ type dispenseVisit struct {
 	behaviour inventory.DispenseBehaviour
 }
 
-// dispenseAct is what the act, run without the dispenser's lock, leaves for
-// the commit: the stack the slot is owed (the kept item, a swapped bucket,
-// or nothing if spent) and a dropper's target container, synced by the
-// caller.
 type dispenseAct struct {
 	back   protocol.ItemStack
 	pushed containerTarget
@@ -59,16 +46,12 @@ func (s *Server) runDispense(w *world.World, d world.Dispense) {
 	be.Use(func(b *world.BlockEntity) {
 		visit = s.decideDispense(w, b, dice)
 	})
-	// A dispenser gone between lookup and lock dispenses nothing, silently:
-	// vanilla's dispenseFrom returns quietly when the block entity is missing,
-	// and 1001 is only an empty one's click.
 	if visit.gone {
 		return
 	}
 	if visit.empty {
 		s.broadcastLevelEvent(w,
 			protocol.WorldEventDispenseFail, d.X, d.Y, d.Z, 0)
-		// vanilla: DispenserBlock.dispenseFrom
 		s.gameEvent(w, world.GameEventBlockActivate, float64(d.X)+0.5, float64(d.Y)+0.5, float64(d.Z)+0.5,
 			rules.GameEventContext{Affected: w.BlockAt(d.X, d.Y, d.Z)})
 		return
@@ -76,16 +59,12 @@ func (s *Server) runDispense(w *world.World, d world.Dispense) {
 
 	var act dispenseAct
 	if cancelled := s.pluginDispense(w, &visit, &d, dropper); cancelled {
-		// The item goes back to its slot; nothing fires and nothing sounds.
 		act.back = visit.taken
 	} else {
 		act = s.dispenseWorld(w, be, dropper, visit, d, dice)
 	}
 	if act.pushed != nil {
 		act.pushed.sync(s, w)
-		// Container-side changes from the push (a composter's level, a disc's
-		// song, a pot's or shelf's items) apply after the dispenser's lock, as a
-		// hopper's settle does.
 		act.pushed.settle(s, w)
 	}
 	left := s.commitDispense(w, be, visit, act)
@@ -95,12 +74,7 @@ func (s *Server) runDispense(w *world.World, d world.Dispense) {
 	}
 }
 
-// decideDispense picks the slot by dice and removes its one item, under the
-// dispenser's lock. The act runs without the lock and a click may move the
-// stack meanwhile, so the commit returning only what the act gave back
-// leaves nothing to duplicate. TouchEntity confirms the entity is still the
-// world's (runDispense looked it up before locking, and the chunk may have
-// left) and marks the take for the chunk's next save.
+// Revalidate the inventory after the unlocked act before storing leftovers.
 func (s *Server) decideDispense(w *world.World, b *world.BlockEntity, dice *rules.JavaRandom) dispenseVisit {
 	if !w.TouchEntity(b) {
 		return dispenseVisit{gone: true}
@@ -119,9 +93,6 @@ func (s *Server) decideDispense(w *world.World, b *world.BlockEntity, dice *rule
 	return dispenseVisit{slot: slot, taken: taken, behaviour: inventory.DispenseBehaviourOf(stack)}
 }
 
-// dispenseWorld acts on the decision without the dispenser's lock: world
-// writes, spawns and sounds happen here, returning only what the slot is
-// owed.
 func (s *Server) dispenseWorld(w *world.World, be *world.BlockEntity, dropper bool, visit dispenseVisit, d world.Dispense, dice *rules.JavaRandom) dispenseAct {
 	if dropper {
 		return s.dispenseDropper(w, be, visit, d, dice)
@@ -185,13 +156,6 @@ func (s *Server) dispenseWorld(w *world.World, be *world.BlockEntity, dropper bo
 	return dispenseAct{}
 }
 
-// commitDispense returns what the act gave back, under the dispenser's
-// lock: to the slot the item left if it fits, else the other slots; what
-// none take is returned for the caller to drop. TouchEntity refuses an
-// entity no longer the world's at its position (a break or unload during
-// the lockless act would take a stack put into the orphan with it) and
-// marks the chunk in the same step, so a save that read the slots before
-// the return re-saves rather than dropping the change.
 func (s *Server) commitDispense(w *world.World, be *world.BlockEntity, visit dispenseVisit, act dispenseAct) (left protocol.ItemStack) {
 	be.Use(func(b *world.BlockEntity) {
 		if act.back.Empty() {
@@ -206,11 +170,6 @@ func (s *Server) commitDispense(w *world.World, be *world.BlockEntity, visit dis
 	return left
 }
 
-// dispenseDropper pushes one item into the container the face opens onto,
-// or drops it if none; a dropper's push is silent. It returns the target
-// container for the caller to sync; be is the push's source only for the
-// target hopper's bookkeeping, which reads nothing the dispenser lock
-// guards.
 func (s *Server) dispenseDropper(w *world.World, be *world.BlockEntity, visit dispenseVisit, d world.Dispense, dice *rules.JavaRandom) dispenseAct {
 	tx, ty, tz := faceOffset(d.X, d.Y, d.Z, int32(d.Dir))
 	target := s.containerAt(w, tx, ty, tz)
@@ -230,16 +189,12 @@ func (s *Server) dispenseDropper(w *world.World, be *world.BlockEntity, visit di
 	return dispenseAct{back: visit.taken, pushed: target}
 }
 
-// dispenseDefaultDrop is vanilla's DefaultDispenseItemBehavior: one item
-// dropped from the face, with sound and smoke.
 func (s *Server) dispenseDefaultDrop(w *world.World, visit dispenseVisit, d world.Dispense, dice *rules.JavaRandom) {
 	s.dispenseItem(w, visit.taken, d, dice)
 	s.dispenseDefaultSound(w, d)
 	s.dispenseAnimation(w, d)
 }
 
-// dispenseAim is the direction a launched projectile is aimed along: the
-// face's step, or the one a plugin's BlockDispenseEvent set.
 func dispenseAim(d world.Dispense) (x, y, z float64) {
 	if d.Aim != nil {
 		return d.Aim[0], d.Aim[1], d.Aim[2]
@@ -248,19 +203,13 @@ func dispenseAim(d world.Dispense) (x, y, z float64) {
 	return float64(dx), float64(dy), float64(dz)
 }
 
-// dispenseItem spawns one item of a stack out of the dispenser's face.
 func (s *Server) dispenseItem(w *world.World, stack protocol.ItemStack, d world.Dispense, dice *rules.JavaRandom) {
 	one := stack
 	one.Count = 1
 	px, py, pz, vx, vy, vz := inventory.DispenseDropMotion(dice, d.X, d.Y, d.Z, int32(d.Dir))
-	// vanilla: DefaultDispenseItemBehavior.spawnItem (no pickup delay)
 	s.spawnItem(w, one, px, py, pz, vx, vy, vz, 0)
 }
 
-// dispenseArrow shoots an arrow anyone may pick up, the launch sound
-// replacing the click. A tipped arrow carries its effects, a spectral one
-// its own wire type.
-// vanilla: ArrowItem.asProjectile, SpectralArrowItem.asProjectile
 func (s *Server) dispenseArrow(w *world.World, visit dispenseVisit, d world.Dispense) {
 	dx, dy, dz := dispenseAim(d)
 	px, py, pz := inventory.DispenseProjectileStart(d.X, d.Y, d.Z, int32(d.Dir))
@@ -271,8 +220,6 @@ func (s *Server) dispenseArrow(w *world.World, visit dispenseVisit, d world.Disp
 	s.dispenseAnimation(w, d)
 }
 
-// shootArrow fires a pickable arrow from the point along the direction at
-// the dispensers' power and spread.
 func (s *Server) shootArrow(w *world.World, ammo protocol.ItemStack, px, py, pz, dx, dy, dz float64) {
 	vx, vy, vz := entity.ShootVelocity(dx, dy, dz,
 		inventory.DispenseProjectilePower, inventory.DispenseProjectileInaccuracy, s.levelRng)
@@ -285,9 +232,6 @@ func (s *Server) shootArrow(w *world.World, ammo protocol.ItemStack, px, py, pz,
 	s.launchArrow(it)
 }
 
-// dispenseFireCharge fires a small fireball a block out of the face along
-// its step, with the fire charge dispense event.
-// vanilla: FireChargeItem.asProjectile, FireChargeItem.createDispenseConfig
 func (s *Server) dispenseFireCharge(w *world.World, d world.Dispense, stack protocol.ItemStack) {
 	dx, dy, dz := dispenseAim(d)
 	px, py, pz := inventory.DispenseFireChargeStart(d.X, d.Y, d.Z, int32(d.Dir))
@@ -297,8 +241,6 @@ func (s *Server) dispenseFireCharge(w *world.World, d world.Dispense, stack prot
 	s.dispenseAnimation(w, d)
 }
 
-// dispenseFirework launches an ownerless rocket with its shot velocity kept.
-// vanilla: FireworkRocketItem.asProjectile, createDispenseConfig
 func (s *Server) dispenseFirework(w *world.World, d world.Dispense, stack protocol.ItemStack) {
 	dx, dy, dz := dispenseAim(d)
 	px, py, pz := inventory.DispenseFireworkStart(d.X, d.Y, d.Z, int32(d.Dir))
@@ -312,8 +254,6 @@ func (s *Server) dispenseFirework(w *world.World, d world.Dispense, stack protoc
 	s.dispenseAnimation(w, d)
 }
 
-// dispenseWindCharge keeps WindChargeItem.asProjectile's unnormalised motion;
-// its shoot override deliberately does nothing.
 func (s *Server) dispenseWindCharge(w *world.World, d world.Dispense, stack protocol.ItemStack, dice *rules.JavaRandom) {
 	dx, dy, dz := dispenseAim(d)
 	px, py, pz := inventory.DispenseFireChargeStart(d.X, d.Y, d.Z, int32(d.Dir))
@@ -326,10 +266,6 @@ func (s *Server) dispenseWindCharge(w *world.World, d world.Dispense, stack prot
 	s.dispenseAnimation(w, d)
 }
 
-// dispenseThrown fires an egg, snowball, bottle o' enchanting or potion
-// with vanilla's ProjectileDispenseBehavior configs (default, plus the
-// potion's overrides), the launch sound replacing the click, and no owner.
-// The taken stack becomes the body's, so a potion keeps its contents.
 func (s *Server) dispenseThrown(w *world.World, visit dispenseVisit, d world.Dispense) {
 	dx, dy, dz := dispenseAim(d)
 	px, py, pz := inventory.DispenseProjectileStart(d.X, d.Y, d.Z, int32(d.Dir))
@@ -340,8 +276,6 @@ func (s *Server) dispenseThrown(w *world.World, visit dispenseVisit, d world.Dis
 	s.dispenseAnimation(w, d)
 }
 
-// shootThrown throws the stack's egg, snowball, bottle o' enchanting or
-// potion from the point along the direction at the item's power and spread.
 func (s *Server) shootThrown(w *world.World, stack protocol.ItemStack, px, py, pz, dx, dy, dz float64) {
 	seed := s.levelRng.Int63()
 	rolls := entity.NewRolls(seed)
@@ -368,9 +302,6 @@ func (s *Server) shootThrown(w *world.World, stack protocol.ItemStack, px, py, p
 	}
 }
 
-// dispenseFluidBucket pours where the face opens onto something
-// replaceable, leaving the empty bucket; a refused pour drops the bucket. A
-// fish bucket pours water and releases its fish there.
 func (s *Server) dispenseFluidBucket(w *world.World, visit dispenseVisit, d world.Dispense, dice *rules.JavaRandom) dispenseAct {
 	tx, ty, tz := faceOffset(d.X, d.Y, d.Z, int32(d.Dir))
 	var pour fluidKind
@@ -400,7 +331,6 @@ func (s *Server) dispenseFluidBucket(w *world.World, visit dispenseVisit, d worl
 	}
 	if pour.source != 0 && s.pourFluidAt(w, tx, ty, tz, pour, !mobBucket) {
 		if mobBucket {
-			// vanilla: DispenseItemBehavior.filledBucketBehavior, MobBucketItem.checkExtraContent
 			s.releaseBucketMob(s.dimensionOfWorld(w), visit.taken, tx, ty, tz)
 			s.cellEvent(w, rules.GameEventEntityPlace, tx, ty, tz)
 		}
@@ -410,8 +340,6 @@ func (s *Server) dispenseFluidBucket(w *world.World, visit dispenseVisit, d worl
 	return dispenseAct{}
 }
 
-// dispenseSolidBucket sets the bucket's block into an air cell, with the
-// bucket's sound. vanilla: SolidBucketItem.emptyContents
 func (s *Server) dispenseSolidBucket(w *world.World, x, y, z int32, item registry.Item, sound registry.Sound) bool {
 	b, ok := item.Block()
 	if !ok || w.BlockAt(x, y, z) != airBlockState || !w.SetBlock(x, y, z, b.DefaultState()) {
@@ -426,9 +354,6 @@ func (s *Server) dispenseSolidBucket(w *world.World, x, y, z int32, item registr
 	return true
 }
 
-// dispenseBucket picks up what the face opens onto, leaving the filled
-// bucket; with nothing to take, it drops the bucket. Only the dispenser's
-// click plays, no fill sound. vanilla: DispenseItemBehavior (Items.BUCKET)
 func (s *Server) dispenseBucket(w *world.World, visit dispenseVisit, d world.Dispense, dice *rules.JavaRandom) dispenseAct {
 	tx, ty, tz := faceOffset(d.X, d.Y, d.Z, int32(d.Dir))
 	if after, fluid, ok := rules.BucketScoopTarget(w.BlockAt(tx, ty, tz)); ok {
@@ -442,28 +367,20 @@ func (s *Server) dispenseBucket(w *world.World, visit dispenseVisit, d world.Dis
 	return dispenseAct{}
 }
 
-// cellEvent posts a dispenser's game event, which has no source entity, at
-// the centre of a block. vanilla: Level.gameEvent(null, event, BlockPos)
 func (s *Server) cellEvent(w *world.World, ev rules.GameEvent, x, y, z int32) {
 	s.gameEvent(w, ev, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, rules.GameEventContext{})
 }
 
-// dispenseSwap is a bucket behaviour's success: click and smoke, the new
-// bucket left for the commit.
 func (s *Server) dispenseSwap(w *world.World, d world.Dispense, became registry.Item) dispenseAct {
 	s.dispenseDefaultSound(w, d)
 	s.dispenseAnimation(w, d)
 	return dispenseAct{back: swapInto(became)}
 }
 
-// swapInto builds the one-item stack a bucket swap leaves in the slot.
 func swapInto(item registry.Item) protocol.ItemStack {
 	return protocol.ItemStack{ItemID: int32(item), Count: 1}
 }
 
-// dispenseTNT primes TNT half a block into the target with the primed
-// sound; with tnt_explodes off, the fail sound and the item is kept.
-// vanilla: DispenseItemBehavior (TNT)
 func (s *Server) dispenseTNT(w *world.World, visit dispenseVisit, d world.Dispense) dispenseAct {
 	if !w.TNTExplodes() {
 		s.broadcastLevelEvent(w,
@@ -487,8 +404,6 @@ func (s *Server) dispenseTNT(w *world.World, visit dispenseVisit, d world.Dispen
 	return dispenseAct{}
 }
 
-// dispenseBoneMeal grows what the face opens onto; nothing to grow is the
-// fail sound with the item kept.
 func (s *Server) dispenseBoneMeal(w *world.World, visit dispenseVisit, d world.Dispense) dispenseAct {
 	tx, ty, tz := faceOffset(d.X, d.Y, d.Z, int32(d.Dir))
 	changes, eventPos, drops, used := s.physicsFor(w).DispenseBoneMeal(tx, ty, tz)
@@ -507,9 +422,6 @@ func (s *Server) dispenseBoneMeal(w *world.World, visit dispenseVisit, d world.D
 	return dispenseAct{}
 }
 
-// dispenseShears is vanilla's ShearsDispenseItemBehavior: a full hive in the
-// target cell first, then a mob crossing it, then a leashed boat, knot or player; a shear wears the shears, and
-// nothing to shear keeps them with the fail click.
 func (s *Server) dispenseShears(w *world.World, visit dispenseVisit, d world.Dispense) dispenseAct {
 	tx, ty, tz := faceOffset(d.X, d.Y, d.Z, int32(d.Dir))
 	if !s.shearBeehive(w, visit.taken, tx, ty, tz) &&
@@ -524,14 +436,9 @@ func (s *Server) dispenseShears(w *world.World, visit dispenseVisit, d world.Dis
 	return s.dispenseWorn(w, visit, d)
 }
 
-// shearMobInCell cuts the leads of, else shears, the first mob crossing the
-// cell that has either, dropping its take in the blocks category as
-// vanilla's dispenser does; a mooshroom becomes its cow.
-// vanilla: ShearsDispenseItemBehavior.tryShearEntity
 func (s *Server) shearMobInCell(w *world.World, tool protocol.ItemStack, x, y, z int32) bool {
 	for _, ent := range s.mobsIn(w, float64(x), float64(y), float64(z),
 		float64(x)+1, float64(y)+1, float64(z)+1) {
-		// vanilla: Entity.shearOffAllLeashConnections
 		if drops, lx, ly, lz := s.cutLeashesOfMob(ent); s.finishLeashShear(w, drops, lx, ly, lz, rules.GameEventContext{}, protocol.SoundCategoryNeutral) {
 			return true
 		}
@@ -548,9 +455,6 @@ func (s *Server) shearMobInCell(w *world.World, tool protocol.ItemStack, x, y, z
 	return false
 }
 
-// cutLeashesInCell cuts the leads of the first boat or knot crossing the cell
-// that has any: a boat's own and those it holds, a knot's held ones.
-// vanilla: ShearsDispenseItemBehavior.tryShearEntity
 func (s *Server) cutLeashesInCell(w *world.World, x, y, z int32) bool {
 	minX, minY, minZ := float64(x), float64(y), float64(z)
 	maxX, maxY, maxZ := minX+1, minY+1, minZ+1
@@ -567,10 +471,6 @@ func (s *Server) cutLeashesInCell(w *world.World, x, y, z int32) bool {
 	return s.cutLeashesOfPlayersInCell(w, minX, minY, minZ, maxX, maxY, maxZ)
 }
 
-// cutLeashesOfPlayersInCell cuts the leads held by the first non-spectator
-// player whose box crosses the cell and who holds any; a player is not
-// leashable, but cuts what they hold.
-// vanilla: ShearsDispenseItemBehavior.tryShearEntity, Entity.shearOffAllLeashConnections
 func (s *Server) cutLeashesOfPlayersInCell(w *world.World, minX, minY, minZ, maxX, maxY, maxZ float64) bool {
 	var holders []entity.LeashHolder
 	s.mu.RLock()
@@ -598,10 +498,6 @@ func (s *Server) cutLeashesOfPlayersInCell(w *world.World, minX, minY, minZ, max
 	return false
 }
 
-// shearBeehive shears a full hive or nest in the cell: the shear sound, one
-// stack of three honeycomb (vanilla's harvest/beehive) at the block, and
-// honey back to 0 and the bees that can leave freed; false if not a full hive. vanilla:
-// ShearsDispenseItemBehavior.tryShearBeehive, BeehiveBlock.dropHoneycomb.
 func (s *Server) shearBeehive(w *world.World, tool protocol.ItemStack, x, y, z int32) bool {
 	state, ok := rules.FullHiveAt(w, x, y, z)
 	if !ok {
@@ -617,15 +513,10 @@ func (s *Server) shearBeehive(w *world.World, tool protocol.ItemStack, x, y, z i
 	return true
 }
 
-// emptyHive resets a hive's honey to 0.
 func (s *Server) emptyHive(w *world.World, x, y, z int32, state uint16) {
 	s.setBlockAndTell(w, x, y, z, rules.EmptiedHive(state))
 }
 
-// dispenseGlassBottle fills the bottle from a full hive, else from water in
-// the target cell, leaving the filled bottle for the commit; otherwise it
-// throws the bottle out with the fail click.
-// vanilla: DispenseItemBehavior, Items.GLASS_BOTTLE
 func (s *Server) dispenseGlassBottle(w *world.World, visit dispenseVisit, d world.Dispense, dice *rules.JavaRandom) dispenseAct {
 	tx, ty, tz := faceOffset(d.X, d.Y, d.Z, int32(d.Dir))
 	var filled protocol.ItemStack
@@ -650,12 +541,6 @@ func (s *Server) dispenseGlassBottle(w *world.World, visit dispenseVisit, d worl
 	return dispenseAct{back: filled}
 }
 
-// dispenseFlintAndSteel is vanilla's FlintAndSteelDispenseItemBehavior: fire
-// into air in the target cell (lighting a complete portal frame instead),
-// lighting an unlit campfire, candle or candle cake, or priming TNT and
-// leaving air. It succeeds and wears the flint and steel whatever it hit,
-// except TNT kept from priming by tnt_explodes, which fails.
-// vanilla: FlintAndSteelDispenseItemBehavior.execute
 func (s *Server) dispenseFlintAndSteel(w *world.World, visit dispenseVisit, d world.Dispense) dispenseAct {
 	tx, ty, tz := faceOffset(d.X, d.Y, d.Z, int32(d.Dir))
 	if s.igniteSulfurCubeAt(w, tx, ty, tz) {
@@ -663,9 +548,6 @@ func (s *Server) dispenseFlintAndSteel(w *world.World, visit dispenseVisit, d wo
 	}
 	state := w.BlockAt(tx, ty, tz)
 	if world.IsKnownAirState(state) {
-		// vanilla: BaseFireBlock.canBePlacedAt: fire only into air, where it
-		// survives or where a complete portal frame stands (which the fire's
-		// onPlace lights instead).
 		if s.ignitePortalAt(w, tx, ty, tz) {
 			return s.dispenseWorn(w, visit, d)
 		}
@@ -693,9 +575,6 @@ func (s *Server) dispenseFlintAndSteel(w *world.World, visit dispenseVisit, d wo
 	return s.dispenseWorn(w, visit, d)
 }
 
-// igniteSulfurCubeAt primes the first explosive cube in the cell and reports
-// whether there was one, even when tnt_explodes kept it from priming.
-// vanilla: FlintAndSteelDispenseItemBehavior.tryIgniteExplosiveEntities
 func (s *Server) igniteSulfurCubeAt(w *world.World, x, y, z int32) bool {
 	mobs := s.mobsIn(w, float64(x), float64(y), float64(z), float64(x+1), float64(y+1), float64(z+1))
 	s.mobsMu.Lock()
@@ -709,10 +588,6 @@ func (s *Server) igniteSulfurCubeAt(w *world.World, x, y, z int32) bool {
 	return false
 }
 
-// dispenseGlowstone charges a respawn anchor the face opens onto, spending
-// the glowstone; a full anchor fails and keeps it, other blocks get the
-// plain drop.
-// vanilla: DispenseItemBehavior (glowstone), RespawnAnchorBlock.charge
 func (s *Server) dispenseGlowstone(w *world.World, visit dispenseVisit, d world.Dispense, dice *rules.JavaRandom) dispenseAct {
 	tx, ty, tz := faceOffset(d.X, d.Y, d.Z, int32(d.Dir))
 	state, charges, ok := anchorState(w, tx, ty, tz)
@@ -733,10 +608,6 @@ func (s *Server) dispenseGlowstone(w *world.World, visit dispenseVisit, d world.
 	return dispenseAct{}
 }
 
-// dispenseSpawnEgg spawns the egg's mob in the face's cell, spending the
-// egg. An unsimulated kind or one canSpawn refuses (a monster in peaceful)
-// spawns nothing and keeps the egg; click and smoke still play.
-// vanilla: SpawnEggItemBehavior.execute, EntityType.create
 func (s *Server) dispenseSpawnEgg(w *world.World, visit dispenseVisit, d world.Dispense, _ *rules.JavaRandom) dispenseAct {
 	kind, simulated, _ := heldSpawnEgg(visit.taken)
 	s.dispenseDefaultSound(w, d)
@@ -751,8 +622,6 @@ func (s *Server) dispenseSpawnEgg(w *world.World, visit dispenseVisit, d world.D
 	return dispenseAct{}
 }
 
-// dispenseMinecart places a cart on the rail in front or below an air cell.
-// vanilla: MinecartDispenseItemBehavior.execute
 func (s *Server) dispenseMinecart(w *world.World, visit dispenseVisit, d world.Dispense, dice *rules.JavaRandom) {
 	tx, ty, tz := faceOffset(d.X, d.Y, d.Z, int32(d.Dir))
 	front := w.BlockAt(tx, ty, tz)
@@ -763,8 +632,6 @@ func (s *Server) dispenseMinecart(w *world.World, visit dispenseVisit, d world.D
 	}
 	kind, _ := entity.MinecartOfItem(registry.Item(visit.taken.ItemID))
 	stack := visit.taken
-	// Dispensers have no operator to authorize restricted entity data.
-	// vanilla: EntityType.updateCustomEntityTag
 	if kind == entity.MinecartCommand || kind == entity.MinecartSpawner {
 		stack.Raw = nil
 	}
@@ -773,9 +640,6 @@ func (s *Server) dispenseMinecart(w *world.World, visit dispenseVisit, d world.D
 	s.dispenseAnimation(w, d)
 }
 
-// dispenseBoat floats the boat on water the face opens onto, or on air
-// above water; any other target drops it as an item.
-// vanilla: BoatDispenseItemBehavior.execute
 func (s *Server) dispenseBoat(w *world.World, visit dispenseVisit, d world.Dispense, dice *rules.JavaRandom) {
 	tx, ty, tz := faceOffset(d.X, d.Y, d.Z, int32(d.Dir))
 	inWater := world.HoldsWater(w.BlockAt(tx, ty, tz))
@@ -793,15 +657,11 @@ func (s *Server) dispenseBoat(w *world.World, visit dispenseVisit, d world.Dispe
 	s.dispenseAnimation(w, d)
 }
 
-// dispenseShulkerBox places the box in the face's cell with the stack's
-// contents and name; a cell it cannot take keeps it with the fail click.
-// vanilla: ShulkerBoxDispenseBehavior.execute, BlockItem.place
 func (s *Server) dispenseShulkerBox(w *world.World, visit dispenseVisit, d world.Dispense) dispenseAct {
 	tx, ty, tz := faceOffset(d.X, d.Y, d.Z, int32(d.Dir))
 	box, _ := registry.Item(visit.taken.ItemID).Block()
 	face, facing := inventory.DispenseShulkerFacing(int32(d.Dir), world.IsKnownAirState(w.BlockAt(tx, ty-1, tz)))
 	state, ok := registry.WithProp(box.DefaultState(), registry.PropFacing, facing)
-	// DirectionalPlaceContext.canPlace asks canBeReplaced for the target cell.
 	if !ok || !rules.CanBeReplaced(w.BlockAt(tx, ty, tz), registry.BlockOf(state), rules.PlacementContext{Face: face, ReplacingClickedOn: true}) ||
 		s.obstructed(w, tx, ty, tz, state) {
 		s.broadcastLevelEvent(w,
@@ -833,8 +693,6 @@ func (s *Server) dispenseShulkerBox(w *world.World, visit dispenseVisit, d world
 	return dispenseAct{}
 }
 
-// dispenseWorn is a tool-wearing behaviour's outcome: click and smoke, and
-// the worn tool owed to the slot, or nothing if it broke.
 func (s *Server) dispenseWorn(w *world.World, visit dispenseVisit, d world.Dispense) dispenseAct {
 	s.dispenseDefaultSound(w, d)
 	s.dispenseAnimation(w, d)
@@ -842,8 +700,6 @@ func (s *Server) dispenseWorn(w *world.World, visit dispenseVisit, d world.Dispe
 	return dispenseAct{back: worn}
 }
 
-// dispenseDefaultSound is the dispense click; dispenseAnimation is the
-// smoke at the face.
 func (s *Server) dispenseDefaultSound(w *world.World, d world.Dispense) {
 	s.broadcastLevelEvent(w,
 		protocol.WorldEventDispense, d.X, d.Y, d.Z, 0)

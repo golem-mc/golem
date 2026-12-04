@@ -4,9 +4,7 @@ import "github.com/golem-mc/golem/internal/server/world"
 
 const pendingPacketsShrinkMin = 64
 
-// syncPendingPackets pins the entire pending view, including chunks still
-// waiting for a generation slot, before any batch can populate their caches.
-// The sender owns these holds under chunkMu, like pendingSend.
+// The sender owns these holds under chunkMu, alongside pendingSend.
 func (c *client) syncPendingPackets() {
 	mark := !c.pendingPacketsMark
 	c.pendingPacketsMark = mark

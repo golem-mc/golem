@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// brushArmadillo applies Armadillo.brushOffScute to an adult; only a
-// player's brush fires player_interacted_with_entity, a dispenser's does not.
-// vanilla: ServerGamePacketListenerImpl.handleInteract
 func (c *client) brushArmadillo(ent *mobEntity, hand int32, held protocol.ItemStack) error {
 	if !c.srv.brushArmadillo(ent, held, c.LootEntity()) {
 		return nil
@@ -22,7 +19,6 @@ func (c *client) brushArmadillo(ent *mobEntity, hand int32, held protocol.ItemSt
 	return nil
 }
 
-// brushArmadillo shares the brush loot, sound and game event between hands and dispensers.
 func (s *Server) brushArmadillo(ent *mobEntity, held protocol.ItemStack, interacting rules.LootEntity) bool {
 	s.mobsMu.Lock()
 	m := ent.mob

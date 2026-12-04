@@ -9,8 +9,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// ghastShot is a ghast's warning or large fireball, spawned outside the
-// mob lock.
 type ghastShot struct {
 	kind    entity.MobEventKind
 	w       *world.World
@@ -18,7 +16,7 @@ type ghastShot struct {
 	shooter int32
 	uuid    uuid.UUID
 	silent  bool
-	// bx, by, bz is the ghast's block, where the level events ring.
+
 	bx, by, bz int32
 	x, y, z    float64
 	dx, dy, dz float64
@@ -36,8 +34,6 @@ func ghastShotOf(w *world.World, ev entity.MobEvent, ent *mobEntity) ghastShot {
 	return shot
 }
 
-// ghastShoot plays the warning or launch sound and spawns the fireball.
-// vanilla: Ghast.GhastShootFireballGoal.tick
 func (s *Server) ghastShoot(shot ghastShot) {
 	if shot.warn {
 		if !shot.silent {

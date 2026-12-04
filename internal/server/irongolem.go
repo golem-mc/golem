@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// repairIronGolem heals an iron golem with the held ingot, passing at full health.
-// vanilla: IronGolem.mobInteract, Mob.interact
 func (c *client) repairIronGolem(ent *mobEntity, hand int32) (bool, error) {
 	s := c.srv
 	s.mobsMu.Lock()

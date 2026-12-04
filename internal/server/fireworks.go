@@ -16,15 +16,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// The firework rockets: the flight is entity.Firework and the burst's
-// numbers are rules'; this file spawns rockets, tracks them, and carries out
-// the burst's hurt. The tick takes the rocket lock, then the mob lock; the
-// players' hurt and the sends run after both are down.
-// vanilla: FireworkRocketEntity, FireworkRocketItem
+// Lock order: fireworks, mobs.
 
-// fireworkEntity is one rocket in a world. The body itself is
-// entity.Firework; the server holds the dimension, the UUID, the stack the
-// metadata says it is, and the tracking.
 type fireworkEntity struct {
 	rocket *entity.Firework
 	w      *world.World
@@ -35,31 +28,21 @@ type fireworkEntity struct {
 
 	portal rules.EntityPortal
 
-	// ownerID is the entity ID of the player whose use the rocket came
-	// from: the hurt's cause, the death message's shooter. ownerUUID is
-	// the player's own identity, outliving the session the ID belongs to.
 	ownerID   int32
 	ownerUUID uuid.UUID
 
-	// tags are the scoreboard tags. Guarded by the firework lock.
 	tags nbt.StringSet
-	// custom is the custom name, guarded like tags.
+
 	custom customName
 	look   entityLook
-	// fire is the on-fire flag told to the client. The rocket's tick sets it
-	// from the burn and HasVisualFire, so a rocket pairs unlit before it ticks.
-	// vanilla: Entity.baseTick's setSharedFlagOnFire
+
 	fire bool
-	// skipStep holds back the next step of a rocket a mob shot this tick.
+
 	skipStep bool
 
-	// spawning holds the rocket out of its tick while its spawn effects run.
-	// Guarded by the firework lock once registered.
 	spawning bool
 }
 
-// fireworkTracker tracks the rockets. A rocket's flight is never on the
-// ground, and its Teleport Entity carries no velocity: the motion packets do.
 var fireworkTracker = trackedKind[*fireworkEntity, struct{}]{
 	invalidatePiston: func(dim *dimension) { dim.pistons.fireworks.built = false },
 	pistonBit:        pistonFireworks,
@@ -81,14 +64,10 @@ var fireworkTracker = trackedKind[*fireworkEntity, struct{}]{
 		return bodyPose{x: r.X, y: r.Y, z: r.Z, yaw: r.Yaw, pitch: r.Pitch}
 	},
 	pairing: fireworkPairing,
-	// vanilla: EntityType.FIREWORK_ROCKET sized 0.25 x 0.25
+
 	portalDimensions: func(*fireworkEntity) (float64, float64) { return 0.25, 0.25 },
 }
 
-// handleUseFirework launches a gliding player's rocket attached to them for
-// its life. It reports whether the hand held a rocket a gliding player
-// used; a player on their feet passes and spends nothing.
-// vanilla: FireworkRocketItem.use
 func (c *client) handleUseFirework(hand int32) bool {
 	if !c.fallFlying.Load() {
 		return false
@@ -111,9 +90,7 @@ func (c *client) handleUseFirework(hand int32) bool {
 	}
 	c.srv.spawnFirework(c.theWorld(), held, pos.X, pos.Y, pos.Z,
 		c.player.EntityID, c.player.UUID, c.player.EntityID)
-	// vanilla: FireworkRocketItem.use
 	c.awardUsedHeld(hand)
-	// vanilla: ItemStack.consume, which creative's infinite materials skip
 	if mode != protocol.GameModeCreative {
 		if err := c.consumeHeld(hand); err != nil {
 			return false
@@ -122,10 +99,6 @@ func (c *client) handleUseFirework(hand int32) bool {
 	return true
 }
 
-// launchFireworkOnFace launches a free rocket from a block click the block
-// itself did not answer, 0.15 of a block off the clicked face. A gliding
-// player passes; only survival spends the rocket.
-// vanilla: FireworkRocketItem.useOn, ServerPlayerGameMode.useItemOn
 func (c *client) launchFireworkOnFace(hand, x, y, z, face int32, cursorX, cursorY, cursorZ float32) (handled bool, err error) {
 	if c.fallFlying.Load() {
 		return false, nil
@@ -137,8 +110,6 @@ func (c *client) launchFireworkOnFace(hand, x, y, z, face int32, cursorX, cursor
 	if face < 0 || int(face) >= len(protocol.FaceOffset) {
 		return false, nil
 	}
-	// vanilla: UseOnContext.getClickLocation,
-	// FireworkRocketItem.ROCKET_PLACEMENT_OFFSET
 	nx, ny, nz := protocol.FaceOffset[face][0], protocol.FaceOffset[face][1], protocol.FaceOffset[face][2]
 	it := c.srv.spawnFirework(c.theWorld(), held,
 		float64(x)+float64(cursorX)+float64(nx)*entity.FireworkPlaceOffset,
@@ -157,8 +128,6 @@ func (c *client) launchFireworkOnFace(hand, x, y, z, face int32, cursorX, cursor
 	return true, nil
 }
 
-// spawnFirework puts a rocket made from stack into the world. attached is
-// the entity ID of the gliding body it rides, zero for a free rocket.
 func (s *Server) spawnFirework(w *world.World, stack protocol.ItemStack, x, y, z float64,
 	ownerID int32, ownerUUID uuid.UUID, attached int32) *fireworkEntity {
 	it := s.newFirework(w, stack, x, y, z, ownerID, ownerUUID, attached)
@@ -166,14 +135,10 @@ func (s *Server) spawnFirework(w *world.World, stack protocol.ItemStack, x, y, z
 	return it
 }
 
-// fireworkFlight is a rocket stack's flight duration and star count.
-// vanilla: FireworkRocketEntity.<init>
 func fireworkFlight(stack protocol.ItemStack) (flight, explosions int32) {
 	if stack.Removes(protocol.DataComponentFireworks) {
 		return 0, 0
 	}
-	// No fireworks component is the item's default of one flight.
-	// vanilla: the item report's firework_rocket components
 	flight = 1
 	if fw, ok := stack.FireworksOf(); ok {
 		flight, explosions = fw.FlightDuration, fw.Explosions
@@ -181,16 +146,12 @@ func fireworkFlight(stack protocol.ItemStack) (flight, explosions int32) {
 	return flight, explosions
 }
 
-// newFirework builds the rocket spawnFirework lays, not yet in the world.
 func (s *Server) newFirework(w *world.World, stack protocol.ItemStack, x, y, z float64,
 	ownerID int32, ownerUUID uuid.UUID, attached int32) *fireworkEntity {
 	flight, explosions := fireworkFlight(stack)
 	id := s.nextEntity()
 	rocket := entity.NewFirework(id, x, y, z, ownerID, flight, explosions, attached,
 		s.entitySeed(id))
-	// The rocket keeps the launching stack's count; callers that launch one
-	// item of a stack pass a single-item stack.
-	// vanilla: FireworkRocketEntity.<init> copies the stack
 	it := &fireworkEntity{
 		rocket:    rocket,
 		w:         w,
@@ -202,10 +163,6 @@ func (s *Server) newFirework(w *world.World, stack protocol.ItemStack, x, y, z f
 	return it
 }
 
-// fireworkOfTag builds the rocket a saved compound describes, or nil for one
-// with no place or identity. A boost rocket's glider is not saved, so
-// the loaded rocket flies free.
-// vanilla: FireworkRocketEntity.readAdditionalSaveData
 func (s *Server) fireworkOfTag(w *world.World, compound nbt.Compound) *fireworkEntity {
 	x, y, z, ok := entityPositionOfTag(compound)
 	if !ok {
@@ -221,14 +178,10 @@ func (s *Server) fireworkOfTag(w *world.World, compound nbt.Compound) *fireworkE
 	return it
 }
 
-// applyFireworkTag preserves the live rocket's rider and collision state.
-// vanilla: FireworkRocketEntity.readAdditionalSaveData, Projectile.readAdditionalSaveData
 func applyFireworkTag(it *fireworkEntity, compound nbt.Compound) {
 	if x, y, z, ok := entityPositionOfTag(compound); ok {
 		it.rocket.SetPos(x, y, z)
 	}
-	// A missing or empty FireworksItem loads the default rocket.
-	// vanilla: FireworkRocketEntity.getDefaultItem
 	var carried protocol.ItemStack
 	if stack, ok := nbt.Get[nbt.Compound](compound, "FireworksItem"); ok {
 		carried, _ = registry.StoredStack(stack)
@@ -257,19 +210,12 @@ func applyFireworkTag(it *fireworkEntity, compound nbt.Compound) {
 	rocket.TicksFrozen = ticksFrozenOfTag(compound)
 }
 
-// registerFirework puts a built rocket into the world and shows it to every
-// player in range: the one door every arrival but a wake walks.
 func (s *Server) registerFirework(it *fireworkEntity) { fireworkTracker.register(s, it) }
 
-// fireworkPairing is what shows a rocket: the spawn, then the stack its
-// metadata says it is, with the body a boost rocket rides where there is
-// one.
 func fireworkPairing(it *fireworkEntity) []outbound {
 	return spawnAndMetadata(fireworkSpawnPayload(it), fireworkMetadataPayload(it))
 }
 
-// killFirework takes a rocket out of the world with no burst.
-// vanilla: Entity.kill
 func (s *Server) killFirework(it *fireworkEntity) {
 	s.fireworksMu.Lock()
 	fireworkTracker.unfile(it)
@@ -283,9 +229,6 @@ func (s *Server) killFirework(it *fireworkEntity) {
 	}
 }
 
-// teleportFirework moves a rocket to the position given, its flight
-// stopped; its next movement tick tells the watchers.
-// vanilla: Entity.teleportTo
 func (s *Server) teleportFirework(it *fireworkEntity, to player.Position, by string) {
 	fireworkTracker.teleport(s, it, func() {
 		it.rocket.SetPos(to.X, to.Y, to.Z)
@@ -294,24 +237,18 @@ func (s *Server) teleportFirework(it *fireworkEntity, to player.Position, by str
 	logTeleported("firework", to, by)
 }
 
-// fireworkPortalTravel is one rocket the portal pass is sending across.
 type fireworkPortalTravel struct {
 	it   *fireworkEntity
 	kind rules.PortalKind
 }
 
-// finishFireworkTravel sends one rocket the portal pass caught across its
-// portal, its flight intact.
 func (s *Server) finishFireworkTravel(it *fireworkEntity, kind rules.PortalKind) {
 	fireworkTracker.crossPortal(s, it, kind, s.registerFirework, func(to *world.World, at player.Position) (*fireworkEntity, bool) {
 		return s.fireworkTwinAt(it, s.dimensionOfWorld(to), at), true
 	}, nil)
 }
 
-// fireworkTwinAt builds the rocket that continues this one in another
-// dimension at pos: a copy with a new ID, watched by no one yet. The caller
-// holds the fireworks' lock or has taken the rocket out of the list.
-// vanilla: Entity.teleportCrossDimension
+// Hold the fireworks lock while copying a registered rocket.
 func (s *Server) fireworkTwinAt(it *fireworkEntity, to *dimension, pos player.Position) *fireworkEntity {
 	body := *it.rocket
 	body.ID = s.nextEntity()
@@ -323,9 +260,6 @@ func (s *Server) fireworkTwinAt(it *fireworkEntity, to *dimension, pos player.Po
 	return &twin
 }
 
-// fireworkSpawnPayload builds a rocket's Spawn Entity; the data field names
-// the owner, the launcher or the gliding body the rocket rides.
-// vanilla: Projectile.getAddEntityPacket
 func fireworkSpawnPayload(it *fireworkEntity) []byte {
 	r := it.rocket
 	return spawnEntityPayload(spawnEntity{
@@ -338,13 +272,10 @@ func fireworkSpawnPayload(it *fireworkEntity) []byte {
 	})
 }
 
-// fireworkMetadataPayload builds a rocket's metadata: the stack the client
-// draws the burst's stars from, and the body a boost rocket rides.
 func fireworkMetadataPayload(it *fireworkEntity) []byte {
 	return fireworkMetadataTable(it, nil)
 }
 
-// fireworkMetadataState is the typed baseline for a command's metadata delta.
 type fireworkMetadataState struct {
 	stack             protocol.ItemStack
 	name              customName
@@ -355,8 +286,6 @@ type fireworkMetadataState struct {
 	frozen            int32
 }
 
-// fireworkBurnDelta sets the told on-fire flag from the burn and returns the
-// metadata, encoded once for every watcher; nil if the flag has not turned.
 func fireworkBurnDelta(it *fireworkEntity) *outbound {
 	burning := it.rocket.FireTicks > 0 || it.look.visualFire
 	if burning == it.fire && it.rocket.TicksFrozen == it.sentFrozen {
@@ -379,8 +308,6 @@ func fireworkMetadataStateOf(it *fireworkEntity) fireworkMetadataState {
 		frozen: int32(it.rocket.TicksFrozen)}
 }
 
-// fireworkMetadataTable writes spawn fields (was == nil) or fields changed by a command.
-// vanilla: SynchedEntityData.getNonDefaultValues, packDirty
 func fireworkMetadataTable(it *fireworkEntity, was *fireworkMetadataState) []byte {
 	now := fireworkMetadataStateOf(it)
 	spawn := was == nil
@@ -400,7 +327,6 @@ func fireworkMetadataTable(it *fireworkEntity, was *fireworkMetadataState) []byt
 		b.PutMetadata(protocol.MetadataIndexTicksFrozen, protocol.MetadataVarInt)
 		b.PutVarInt(now.frozen)
 	}
-	// Pairing always includes the carried item, even an empty stack.
 	if spawn || !now.stack.Equal(was.stack) {
 		b.PutMetadata(protocol.MetadataIndexItemSlot, protocol.MetadataSlot)
 		b.PutSlot(now.stack)
@@ -425,22 +351,17 @@ func fireworkMetadataTable(it *fireworkEntity, was *fireworkMetadataState) []byt
 	return b.Bytes()
 }
 
-// fireworkBurst is one burst a rocket's tick ended in, carried out of the
-// locks; attached is the player a boost rocket rode.
 type fireworkBurst struct {
 	it         *fireworkEntity
 	x, y, z    float64
 	attached   *client
 	explosions int
-	// watchers are the players shown the rocket, who alone see the bang.
+
 	watchers []uuid.UUID
 }
 
-// fireworkLaunchVolume is the launch sound's volume, which sets its earshot.
-// vanilla: FireworkRocketEntity.tick
 const fireworkLaunchVolume = 3.0
 
-// fireworkWatcher is one player as the firework tick sees them.
 type fireworkWatcher struct {
 	c           *client
 	pos         player.Position
@@ -448,7 +369,6 @@ type fireworkWatcher struct {
 	chunkRadius int32
 }
 
-// fireworkWatchers groups the players by world, read before any lock.
 func fireworkWatchers(clients []*client) map[*world.World][]fireworkWatcher {
 	watchers := make(map[*world.World][]fireworkWatcher)
 	for _, c := range clients {
@@ -468,8 +388,6 @@ func fireworkWatchers(clients []*client) map[*world.World][]fireworkWatcher {
 	return watchers
 }
 
-// fireworkLaunchSound queues the launch sound for the watchers within its
-// volume's earshot.
 func fireworkLaunchSound(it *fireworkEntity, watchers []fireworkWatcher, sounds *sendList) {
 	r := it.rocket
 	earshot := soundRange(fireworkLaunchVolume)
@@ -496,8 +414,6 @@ type fireworkMobQuery struct {
 	count int
 }
 
-// collect reuses the mob prefix for consecutive rockets crossing the same area.
-// The sweep checks the precise X and Z bounds for each rocket.
 func (q *fireworkMobQuery) collect(targets []entity.ArrowTarget, h *mobHerd, box entity.AABB, attached int32, roots map[int32]int32) []entity.ArrowTarget {
 	minX, minY, minZ, maxX, maxY, maxZ := box.Corners()
 	bounds := [6]float64{minX, minY, minZ, maxX, maxY, maxZ}
@@ -525,8 +441,6 @@ func (q *fireworkMobQuery) collect(targets []entity.ArrowTarget, h *mobHerd, box
 		targets = entity.MobProjectileTargets(targets, m, mobEntityType(m.Type), roots[m.ID])
 		return true
 	})
-	// A dragon's parts can be outside the chunks queried around its feet.
-	// vanilla: Level.getEntities
 	for _, m := range h.dragonBodies {
 		if m.ID != attached {
 			targets = entity.MobProjectileTargets(targets, m, mobEntityType(m.Type), roots[m.ID])
@@ -537,9 +451,6 @@ func (q *fireworkMobQuery) collect(targets []entity.ArrowTarget, h *mobHerd, box
 	return targets
 }
 
-// fireworkReach reads the chunk columns the live rockets' move boxes can
-// reach. A rocket riding a carrier reads everything: its box follows the
-// carrier.
 func (s *Server) fireworkReach() *thrownReach {
 	var b reachBuilder
 	s.lockTick(&s.fireworksMu)
@@ -557,9 +468,6 @@ func (s *Server) fireworkReach() *thrownReach {
 	return b.reach()
 }
 
-// tickFireworks runs one game tick of every rocket. The players are read
-// with nothing held; the flight and the mobs' hurt run under the rocket and
-// mob locks; the players' hurt and the sends run after the locks are down.
 func (s *Server) tickFireworks() {
 	s.lockTick(&s.fireworksMu)
 	none := len(s.fireworks) == 0
@@ -606,10 +514,6 @@ func (s *Server) tickFireworks() {
 	s.lockTick(&s.mobsMu)
 	var mobQuery fireworkMobQuery
 	targets := s.fireworkTargets[:0]
-	// The portal pass runs ahead of the tick, as for items: a rocket the
-	// portal is sending across leaves the list here. A boost rocket rides
-	// its carrier and takes no portal.
-	// vanilla: Entity.baseTick, handlePortal
 	var travels []fireworkPortalTravel
 	portalAlive := s.fireworks[:0]
 	for _, it := range s.fireworks {
@@ -643,7 +547,6 @@ func (s *Server) tickFireworks() {
 			continue
 		}
 
-		// A boost rocket whose rider left stands still until its life ends.
 		var carrier *entity.FireworkCarrier
 		if it.rocket.AttachedTo != 0 {
 			for _, watch := range watchers[it.w] {
@@ -684,7 +587,6 @@ func (s *Server) tickFireworks() {
 					break
 				}
 			}
-			// The boat or another rider can still overlap the old flight box.
 			if owner == nil && boatRoots[ownerID] != 0 {
 				if source := s.mobByEntityIDLocked(it.w, ownerID); source != nil {
 					mountedOwner = entity.MobTarget(ownerID, mobEntityType(source.mob.Type), source.mob)
@@ -728,8 +630,6 @@ func (s *Server) tickFireworks() {
 			}
 		}
 
-		// The launch sound plays where the first tick's rise took the rocket.
-		// vanilla: FireworkRocketEntity.tick's life == 0, ServerLevel.playSeededSound
 		if first && !it.look.silent {
 			fireworkLaunchSound(it, watchers[it.w], &sounds)
 		}
@@ -749,8 +649,6 @@ func (s *Server) tickFireworks() {
 			continue
 		}
 
-		// Attached rockets only follow their carrier; they do not apply block effects.
-		// vanilla: FireworkRocketEntity.tick
 		if it.rocket.AttachedTo == 0 {
 			if gx, gy, gz, ok := entity.EndGatewayInside(it.w, from, it.rocket.Box()); ok {
 				gates = append(gates, gatewayTouch{
@@ -760,9 +658,6 @@ func (s *Server) tickFireworks() {
 				})
 			}
 		}
-		// The velocity goes out on a movement tick only, the newly paired
-		// included; a burn lit or put out is dirty data, one off the period.
-		// vanilla: ServerEntity.sendChanges, sendToTrackingPlayers, sendDirtyEntityData
 		body := fireworkTracker.body(it)
 		meta := fireworkBurnDelta(it)
 		mt := body.schedule(meta != nil)
@@ -785,7 +680,6 @@ func (s *Server) tickFireworks() {
 			if motion != nil {
 				motions.add(watch.c, *motion)
 			}
-			// A watcher paired by this settle has the flag already.
 			if meta != nil && len(out.shows) == shows {
 				motions.add(watch.c, *meta)
 			}
@@ -817,8 +711,6 @@ func (s *Server) tickFireworks() {
 
 	s.burstArmorStands(bursts)
 
-	// The rider of a boost rocket takes the whole amount, every other
-	// player in reach the falloff.
 	for _, burst := range bursts {
 		amount := rules.FireworkBurstDamage(burst.explosions)
 		if amount <= 0 {
@@ -854,26 +746,17 @@ func (s *Server) tickFireworks() {
 		}
 	}
 
-	// The sends, in the order the packets were gathered.
 	for w, ids := range removals {
 		s.broadcastWorld(w, protocol.IDPlayRemoveEntities, removeEntitiesPayload(ids))
 	}
 	out.send()
 	motions.send()
 	sounds.send()
-	// The mob hits' telling, the hurts having been taken under the mob lock.
-	// vanilla: LivingEntity.hurtServer
 	for _, hit := range mobHits {
 		s.tellThrownMobHit(hit)
 	}
 }
 
-// tryToStartFallFlying answers the fall-flying player command: the wings
-// open off the ground, out of water and lava, with a glider on the chest. A refused
-// client is put straight back down, which corrects one that predicted its
-// own glide.
-// vanilla: ServerGamePacketListenerImpl.handlePlayerCommand,
-// Player.tryToStartFallFlying
 func (c *client) tryToStartFallFlying() {
 	if c.fallFlying.Load() || !c.canGlide() {
 		c.stopFallFlying()
@@ -892,8 +775,6 @@ func (c *client) tryToStartFallFlying() {
 	c.updateAppearance(func(*player.Appearance) {})
 }
 
-// stopFallFlying takes the wings in, telling a body that was gliding.
-// vanilla: Player.stopFallFlying
 func (c *client) stopFallFlying() {
 	if !c.fallFlying.Load() || !c.glideAllowed(false) || !c.fallFlying.Swap(false) {
 		return
@@ -901,16 +782,11 @@ func (c *client) stopFallFlying() {
 	c.updateAppearance(func(*player.Appearance) {})
 }
 
-// updateFallFlying is the per-tick half of the glide: a body no longer able
-// to glide (landed, glider gone, levitating) is taken out of it, and a
-// gliding one wears its glider by 1 every 20 ticks.
-// vanilla: LivingEntity.updateFallFlying, canGlide
 func (c *client) updateFallFlying() {
 	if !c.fallFlying.Load() {
 		c.fallFlyTicks = 0
 		return
 	}
-	// vanilla: Entity.checkFallDistanceAccumulation
 	if c.player.Velocity().Y > -0.5 {
 		c.player.UpdateVitals(func(v *player.Vitals) {
 			if v.FallDistance > 1 {
@@ -922,9 +798,6 @@ func (c *client) updateFallFlying() {
 		c.stopFallFlying()
 		return
 	}
-	// The counter goes up at the end of the tick, so the event lands on glide
-	// ticks 10, 20, ... and the wear on every second one.
-	// vanilla: LivingEntity.updateFallFlying
 	if (c.fallFlyTicks+1)%10 == 0 {
 		if (c.fallFlyTicks+1)%20 == 0 && c.player.GameMode() != protocol.GameModeCreative {
 			c.wearGlider()
@@ -935,10 +808,6 @@ func (c *client) updateFallFlying() {
 	c.fallFlyTicks++
 }
 
-// wearGlider puts 1 wear on one usable glider, picked with the player's
-// dice among the worn ones; none when the gliders were taken off since the
-// glide check.
-// vanilla: LivingEntity.updateFallFlying, ItemStack.hurtAndBreak
 func (c *client) wearGlider() {
 	var w slotWear
 	slot, n := -1, int32(1)
@@ -966,10 +835,6 @@ func (c *client) wearGlider() {
 	c.tellWear(w)
 }
 
-// canGlide reports whether this body may glide: not riding, a usable glider
-// worn in any equipment slot, no Levitation, and not flying, which every
-// spectator is.
-// vanilla: Player.canGlide, LivingEntity.canGlide
 func (c *client) canGlide() bool {
 	if c.isPassenger() || c.flying.Load() || rules.Levitating(c.player.Effects()) {
 		return false
@@ -986,9 +851,6 @@ func (c *client) canGlide() bool {
 	return usable
 }
 
-// inLiquidForGlide reports whether the player stands in water or lava, which
-// the start of a glide refuses even while the glide itself continues into it.
-// vanilla: Player.tryToStartFallFlying, Entity.isInLiquid
 func (c *client) inLiquidForGlide() bool {
 	pos := c.player.Position()
 	dims := c.dims(c.player.Appearance().Pose)
@@ -997,9 +859,6 @@ func (c *client) inLiquidForGlide() bool {
 	return inWater || inLava
 }
 
-// announceBursts tells the watchers of each burst, then posts its explode
-// event. The entity event the client draws the bang from goes out ahead of
-// the hurt. vanilla: FireworkRocketEntity.explode
 func (s *Server) announceBursts(bursts []fireworkBurst) {
 	for _, burst := range bursts {
 		s.tellWatchers(burst.it.w, burst.watchers, []outbound{{id: protocol.IDPlayEntityEvent,

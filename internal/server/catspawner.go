@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// tickCatSpawner runs the overworld's stray cat spawner. Off with spawn_mobs.
-// vanilla: ServerChunkCache.tickChunks, CatSpawner.tick
 func (s *Server) tickCatSpawner(clients []*client) {
 	if s.spawnDisabled.Load() || !s.world.BoolRule(world.RuleSpawnMobs) {
 		return
@@ -39,8 +37,6 @@ func (s *Server) tickCatSpawner(clients []*client) {
 	}
 }
 
-// catLevel is a dimension as the cat spawner reads it; the caller holds
-// raidsMu.
 type catLevel struct {
 	*world.World
 	s   *Server

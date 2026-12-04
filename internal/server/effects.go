@@ -13,14 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// Status effects on the wire. A player's effect packets go to that player
-// only (vanilla: ServerPlayer.onEffectAdded and the rest). A mob's go to its
-// player passengers only, who drive it from their client (vanilla:
-// LivingEntity.sendEffectToPassengers); everyone else sees mob effects as
-// metadata particles, sent once a tick on change (vanilla:
-// ServerEntity.sendDirtyEntityData).
-
-// bodyShown is what a player's metadata last said about their effects.
 type bodyShown struct {
 	particles  []effect.Particle
 	ambient    bool
@@ -29,7 +21,6 @@ type bodyShown struct {
 	glowing    bool
 }
 
-// effectParticleTypes maps the particle types effects give off to their IDs.
 var effectParticleTypes = map[string]int32{
 	"minecraft:entity_effect": protocol.ParticleEntityEffect,
 	"minecraft:infested":      protocol.ParticleInfested,
@@ -40,8 +31,6 @@ var effectParticleTypes = map[string]int32{
 	"minecraft:trial_omen":    protocol.ParticleTrialOmen,
 }
 
-// updateMobEffectPayload builds Update Mob Effect; blend marks a new effect
-// (vanilla: ClientboundUpdateMobEffectPacket).
 func updateMobEffectPayload(entityID int32, in effect.Instance, blend bool) []byte {
 	var flags uint8
 	if in.Ambient {
@@ -65,7 +54,6 @@ func updateMobEffectPayload(entityID int32, in effect.Instance, blend bool) []by
 	return b.Bytes()
 }
 
-// removeMobEffectPayload builds Remove Mob Effect.
 func removeMobEffectPayload(entityID, effectID int32) []byte {
 	var b protocol.Buffer
 	b.PutVarInt(entityID)
@@ -73,9 +61,6 @@ func removeMobEffectPayload(entityID, effectID int32) []byte {
 	return b.Bytes()
 }
 
-// riderEffectPackets are the packets a mob's effect changes send its
-// riders; the blend flag is false for an added and an updated effect alike.
-// vanilla: LivingEntity.onEffectAdded, onEffectUpdated, onEffectsRemoved
 func riderEffectPackets(mobID int32, changes []effect.Change) []outbound {
 	out := make([]outbound, 0, len(changes))
 	for _, ch := range changes {
@@ -88,7 +73,6 @@ func riderEffectPackets(mobID int32, changes []effect.Change) []outbound {
 	return out
 }
 
-// tellSplashMob sends a mob's effect changes to its watchers and riders.
 func (s *Server) tellSplashMob(w *world.World, t splashMobTell) {
 	s.tellWatchers(w, t.watchers, t.effects)
 	for _, c := range t.riders {
@@ -98,8 +82,6 @@ func (s *Server) tellSplashMob(w *world.World, t splashMobTell) {
 	}
 }
 
-// tellEffects sends the player their effect changes in order and marks their
-// effect metadata dirty.
 func (c *client) tellEffects(changes []effect.Change) {
 	c.tellEffectsFrom(changes, "")
 }
@@ -129,8 +111,6 @@ func (c *client) tellEffectsFrom(changes []effect.Change, source string) {
 	}
 }
 
-// sendActiveEffects sends every active effect on join or dimension change
-// (vanilla: PlayerList.sendActivePlayerEffects).
 func (c *client) sendActiveEffects() error {
 	for _, in := range c.player.Effects() {
 		if err := c.writePacket(protocol.IDPlayUpdateMobEffect, "update mob effect",
@@ -141,10 +121,6 @@ func (c *client) sendActiveEffects() error {
 	return nil
 }
 
-// bodyNow is what the metadata should say about the player's effects. With
-// none left vanilla clears the particles but keeps the ambient flag
-// (LivingEntity.updateInvisibilityStatus); a spectator shows none
-// (ServerPlayer.updateInvisibilityStatus).
 func bodyNow(p *player.Player, was bodyShown) bodyShown {
 	active := p.Effects()
 	v := p.Vitals()
@@ -160,7 +136,6 @@ func bodyNow(p *player.Player, was bodyShown) bodyShown {
 	return now
 }
 
-// mobEffectShown is bodyNow for a mob, including its retained ambience.
 func mobEffectShown(m *entity.Mob) bodyShown {
 	shown := bodyShown{ambient: m.EffectAmbience()}
 	if active := m.AllEffects(); len(active) > 0 {
@@ -171,10 +146,6 @@ func mobEffectShown(m *entity.Mob) bodyShown {
 	return shown
 }
 
-// effectParticleRevision tracks effect updates when the particle list carries
-// a colored entity_effect option: vanilla allocates a fresh ColorParticleOption
-// on rebuild, so SynchedEntityData marks the list dirty even when colors match.
-// vanilla: MobEffect.createParticleOptions, SynchedEntityData.set
 func effectParticleRevision(m *entity.Mob, particles []effect.Particle) uint64 {
 	for _, p := range particles {
 		if p.Type == "minecraft:entity_effect" {
@@ -184,8 +155,6 @@ func effectParticleRevision(m *entity.Mob, particles []effect.Particle) uint64 {
 	return 0
 }
 
-// tellBody sends the world the effect particles and extra hearts when
-// changed, and the shared flags when invisibility or glowing changed.
 func (c *client) tellBody() {
 	c.trackMu.Lock()
 	// Take the flag before reading effects so a concurrent change stays dirty.
@@ -195,8 +164,6 @@ func (c *client) tellBody() {
 	c.shown = now
 	c.trackMu.Unlock()
 
-	// Fresh color options make the rebuilt list unequal by identity. The
-	// other options are shared. vanilla: MobEffect, SynchedEntityData.set
 	particles := !slices.Equal(now.particles, was.particles) || dirty && slices.ContainsFunc(now.particles, func(p effect.Particle) bool {
 		return p.Type == "minecraft:entity_effect"
 	})
@@ -218,7 +185,6 @@ func (c *client) tellBody() {
 	c.srv.broadcastWorld(c.theWorld(), protocol.IDPlayEntityMetadata, b.Bytes())
 }
 
-// putBodyMetadata writes the chosen effect and absorption entries.
 func putBodyMetadata(b *protocol.Buffer, s bodyShown, particles, ambient, absorption bool) {
 	if particles {
 		b.PutMetadata(protocol.MetadataIndexEffectParticles, protocol.MetadataParticles)
@@ -240,12 +206,6 @@ func putBodyMetadata(b *protocol.Buffer, s bodyShown, particles, ambient, absorp
 	}
 }
 
-// mobEffectTells is the metadata a mob's effect changes produce for its
-// viewers: the whole particle list (even when empty) and the shared flags
-// byte if invisible or glowing changed. Baselines advance so the metadata
-// pass does not repeat them. A new omen effect also plays its sound in the
-// mob's category. The mob lock is held; the caller sends.
-// vanilla: ServerEntity.sendDirtyEntityData, MobEffect.onEffectAdded
 func mobEffectTells(ent *mobEntity, changes []effect.Change) []outbound {
 	if len(changes) == 0 {
 		return nil
@@ -264,9 +224,6 @@ func mobEffectTells(ent *mobEntity, changes []effect.Change) []outbound {
 		}
 	}
 	if speedChanged && ent.mob.Attributes() == nil {
-		// The movement_speed modifiers of Speed and Slowness; a body with a
-		// map sends them from the dirty scan.
-		// vanilla: MobEffect.addAttributeModifiers, ServerEntity.sendDirtyEntityData
 		sounds = append(sounds, outbound{id: protocol.IDPlayUpdateAttributes, data: mobAttributesPayload(ent)})
 	}
 	state := mobMetadataStateOf(ent.mob)
@@ -294,13 +251,10 @@ func mobEffectTells(ent *mobEntity, changes []effect.Change) []outbound {
 	return append(sounds, outbound{id: protocol.IDPlayEntityMetadata, data: b.Bytes()})
 }
 
-// blowEffect is the effect instance a monster's blow or tipped arrow
-// applies, with particles and icon shown.
 func blowEffect(id, ticks, amplifier int32) effect.Instance {
 	return effect.New(id, ticks, amplifier, false, true, true)
 }
 
-// tellWatchers sends the packets to every watcher still in the world.
 func (s *Server) tellWatchers(w *world.World, watchers []uuid.UUID, packets []outbound) {
 	for _, id := range watchers {
 		s.mu.RLock()
@@ -315,9 +269,6 @@ func (s *Server) tellWatchers(w *world.World, watchers []uuid.UUID, packets []ou
 	}
 }
 
-// tellPickup sends Take Item Entity to the collected body's trackers and to
-// the collector (nil for a mob).
-// vanilla: LivingEntity.take, ChunkMap.sendToTrackingPlayers
 func (s *Server) tellPickup(w *world.World, watchers []uuid.UUID, collector *client, payload []byte) {
 	out := []outbound{{id: protocol.IDPlayPickupItem, data: payload}}
 	s.tellWatchers(w, watchers, out)
@@ -326,11 +277,8 @@ func (s *Server) tellPickup(w *world.World, watchers []uuid.UUID, collector *cli
 	}
 }
 
-// SetEffectCause names what the next effect change is, for
-// EntityPotionEffectEvent.
 func (c *client) SetEffectCause(cause effect.Cause) { c.effectCause = cause }
 
-// AddEffect gives the player an effect. vanilla: LivingEntity.addEffect
 func (c *client) AddEffect(in effect.Instance) bool {
 	in, ok := c.askPlayerEffect(in.ID, &in)
 	if !ok {
@@ -341,8 +289,6 @@ func (c *client) AddEffect(in effect.Instance) bool {
 	})
 }
 
-// extinguishFire puts out a burning player, updating metadata so the
-// flames stop, with the fizz. vanilla: Entity.extinguishFire
 func (c *client) extinguishFire() {
 	wasOnFire := false
 	c.player.UpdateVitals(func(v *player.Vitals) {
@@ -360,7 +306,6 @@ func (c *client) extinguishFire() {
 	c.srv.broadcastWorld(c.theWorld(), protocol.IDPlayEntityMetadata, playerMetadata(c.player, true))
 }
 
-// RemoveEffect takes one effect off the player, for /effect clear.
 func (c *client) RemoveEffect(id int32) bool {
 	if _, ok := c.askPlayerEffect(id, nil); !ok {
 		return false
@@ -370,7 +315,6 @@ func (c *client) RemoveEffect(id int32) bool {
 	})
 }
 
-// ClearEffects takes every effect off the player, for /effect clear.
 func (c *client) ClearEffects() bool {
 	if c.srv.effectListened() {
 		cause, changed := c.effectCause, false
@@ -385,8 +329,6 @@ func (c *client) ClearEffects() bool {
 	return c.changeEffects(rules.ClearEffects)
 }
 
-// changeEffects applies an effect change and sends the result, reporting
-// whether anything changed.
 func (c *client) changeEffects(change func(*player.Vitals, *effect.Set, *player.Attributes) []effect.Change) bool {
 	return c.changeEffectsFrom(change, "")
 }
@@ -397,22 +339,17 @@ func (c *client) changeEffectsFrom(change func(*player.Vitals, *effect.Set, *pla
 	after := c.player.UpdateBody(func(v *player.Vitals, s *effect.Set, a *player.Attributes) {
 		before = v.Health
 		changes = change(v, s, a)
-		// The modifiers follow at once, so a command later in the same tick
-		// reads them. vanilla: LivingEntity.onEffectAdded, onEffectsRemoved
 		if len(changes) > 0 {
 			rules.UpdateEffectAttributes(a, s.All())
 		}
 	})
 	c.tellEffectsFrom(changes, source)
-	// A weaker or ended max_health cap lowers health here, since a command's
-	// effect change between ticks escapes the tick's comparison.
 	if !after.Dead && after.Health != before {
 		c.sendHealth(after)
 	}
 	return len(changes) > 0
 }
 
-// changeEffect is changeEffects for a change that comes to at most one effect.
 func (c *client) changeEffect(change func(*player.Vitals, *effect.Set, *player.Attributes) (effect.Change, bool)) bool {
 	return c.changeEffects(func(v *player.Vitals, s *effect.Set, a *player.Attributes) []effect.Change {
 		ch, ok := change(v, s, a)
@@ -423,10 +360,8 @@ func (c *client) changeEffect(change func(*player.Vitals, *effect.Set, *player.A
 	})
 }
 
-// effectChanged tells everyone shown the mob of one of its effects turning.
 func (t *mobDimTick) effectChanged(fx *mobEffects, in *mobTickInputs, ev entity.MobEvent) {
 	h, w := t.h, t.w
-	// One of the mob's effects changed; its viewers get the particle metadata.
 	if ent, ok := h.book[ev.Mob]; ok {
 		tells := mobEffectTells(ent, []effect.Change{ev.EffectChange})
 		for _, c := range in.inWorld[w] {

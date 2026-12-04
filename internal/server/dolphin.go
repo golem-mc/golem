@@ -17,7 +17,7 @@ type dolphinTreasureInput struct {
 	found   bool
 }
 
-// resolveDolphinTreasure runs the structure searches with no entity lock held.
+// Run structure searches with no entity lock held.
 func (s *Server) resolveDolphinTreasure(requests []dolphinTreasureInput) {
 	if len(requests) == 0 {
 		return
@@ -46,7 +46,6 @@ func (c *client) feedDolphin(ent *mobEntity, hand int32) error {
 	return c.consumeHeldOutsideCreative(hand)
 }
 
-// vanilla: Dolphin.DolphinSwimWithPlayerGoal.start/tick
 func (c *client) applyDolphinGrace() {
 	c.changeEffectsFrom(func(v *player.Vitals, s *effect.Set, _ *player.Attributes) []effect.Change {
 		ch, changed := rules.AddEffect(v, s, effect.New(registry.MobEffectDolphinsGrace, 100, 0, false, true, true))
@@ -69,8 +68,6 @@ func (t *mobDimTick) dolphinEvent(fx *mobEffects, in *mobTickInputs, ev entity.M
 	}
 }
 
-// applyBlindness is the illusioner's blindness spell landing on a player.
-// vanilla: Illusioner.IllusionerBlindnessSpellGoal.performSpellCasting
 func (c *client) applyBlindness() {
 	c.changeEffectsFrom(func(v *player.Vitals, s *effect.Set, _ *player.Attributes) []effect.Change {
 		ch, changed := rules.AddEffect(v, s, effect.New(registry.MobEffectBlindness, 400, 0, false, true, true))

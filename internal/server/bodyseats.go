@@ -13,8 +13,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// bodySeat links a rider to the seat pass without taking the seat
-// lock in its physics, save or pairing code.
+// Read rider state without taking the seat lock.
 type bodySeat struct {
 	mount      atomic.Pointer[bodyMount]
 	passengers atomic.Pointer[outbound]
@@ -53,7 +52,6 @@ type bodyRider interface {
 }
 
 // bodyMount's vehicleID, vehicleRef and seatList belong to fixturesMu.
-// The paired packet is published for readers under their own kind locks.
 type bodyMount struct {
 	body    bodyRider
 	w       *world.World
@@ -79,14 +77,12 @@ type bodyMountGroup struct {
 	items  int
 }
 
-// mountBody uses the kind's filing and pose while its lock is held, so a
-// rider unloaded or replaced since the seat pass began cannot be moved.
+// The caller holds the body's kind lock.
 func mountBody[B bodyRider, S any](s *Server, k *trackedKind[B, S], b B, vehicle uuid.UUID, id int32,
 	set func(B, float64, float64, float64), tag func(B) *nbt.OrderedCompound,
 	prepare func(B, float64) float64,
 ) *bodyMount {
 	mu := k.lock(s)
-	// A marker is excluded from tracking but can still ride.
 	_, fixture := any(b).(*fixtureEntity)
 	present := func() bool {
 		return (fixture || !k.dead(b)) && k.chunks(s).Contains(k.filing(b))
@@ -177,7 +173,6 @@ func (s *Server) newBodyMount(r bodyRider, vehicle uuid.UUID, id int32) *bodyMou
 		}, frameTag, nil)
 		place := m.place
 		m.place = func(x, y, z float64) bool {
-			// vanilla: BlockAttachedEntity.setPos
 			return place(float64(rules.BlockOf(x)), float64(rules.BlockOf(y)), float64(rules.BlockOf(z)))
 		}
 		return m
@@ -224,7 +219,6 @@ func (s *Server) linkBodyRider(r bodyRider, vehicle uuid.UUID, id int32) *bodyMo
 	var send mobSend
 	var playSound bool
 	if mount := s.happyGhastSeatVehicleLocked(m); mount != nil {
-		// A loaded rider counts before the first seat pass.
 		sound := mount.SetSharedSeatOccupied(true)
 		send, playSound = mobVoiceIDSend(m.w, mount, sound, 1, 1)
 	}
@@ -288,7 +282,6 @@ func (s *Server) unlinkBodyRider(m *bodyMount) bool {
 		group.riders = slices.Concat(group.riders[:i], group.riders[i+1:])
 		s.bodyMountsByVehicle[m.vehicle] = group
 	}
-	// A rider can reload before the seat pass removes its old body.
 	if s.bodyMountsByRider[m.rider] == m {
 		delete(s.bodyMountsByRider, m.rider)
 	}

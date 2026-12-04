@@ -10,15 +10,6 @@ import (
 	"slices"
 )
 
-// Jockeys: finalizeSpawn's rolls land on the mob as an entity.JockeyKind and
-// are resolved here. The second body spawns like any arrival, the pair links
-// under the mob lock and Set Passengers goes to the dimension; later viewers
-// get the link in the pairing.
-
-// resolveJockey spawns what the finalize rolled for ent: a spider's
-// skeleton rider, a baby zombie's chicken or a husk's camel husk. The chicken gets
-// setChickenJockey's mark: no eggs, and monster despawn rules.
-// vanilla: Spider.finalizeSpawn, Zombie.finalizeSpawn
 func (s *Server) resolveJockey(dim *dimension, ent *mobEntity) {
 	m := ent.mob
 	jockey := m.Jockey
@@ -43,8 +34,6 @@ func (s *Server) resolveJockey(dim *dimension, ent *mobEntity) {
 			})
 		s.linkMobPassengers(vehicle, ent)
 	case entity.JockeyFreshChicken:
-		// The chicken is finalized as a lone arrival and marked after, since its
-		// rolls ignore the flag. vanilla: Zombie.finalizeSpawn's setChickenJockey
 		vehicle := s.standMobArriving(dim, entity.TypeChicken, m.X, m.Y, m.Z,
 			0, nil, false, "", true, nil)
 		vehicle.mob.ChickenJockey = true
@@ -63,7 +52,6 @@ func (s *Server) resolveJockey(dim *dimension, ent *mobEntity) {
 			s.mobsMu.Unlock()
 			return
 		}
-		// No eggs while ridden, and monster despawn rules.
 		vehicle.ChickenJockey = true
 		vehEnt := s.herdOf(dim.w).book[vehicle]
 		s.mobsMu.Unlock()
@@ -73,8 +61,6 @@ func (s *Server) resolveJockey(dim *dimension, ent *mobEntity) {
 	}
 }
 
-// linkMobPassengers seats passenger on the mob vehicle and tells the whole
-// dimension, like boat seats; later pairings carry it too.
 func (s *Server) linkMobPassengers(vehicle, passenger *mobEntity) {
 	s.mobsMu.Lock()
 	entity.Ride(vehicle.mob, passenger.mob)
@@ -83,8 +69,6 @@ func (s *Server) linkMobPassengers(vehicle, passenger *mobEntity) {
 	s.sendSeatNews([]seatNews{n})
 }
 
-// addRiddenConversion transfers seats before pairing the replacement, so its
-// spawn carries both its passengers and its mob vehicle's updated list.
 func (s *Server) addRiddenConversion(old, next *mobEntity) {
 	s.mobsMu.Lock()
 	n := seatNews{w: old.w}
@@ -120,9 +104,6 @@ func (s *Server) addRiddenConversion(old, next *mobEntity) {
 	}
 }
 
-// dismountMob takes a mob off its mob vehicle and tells the vehicle's
-// viewers. A player's lead on a rider ends the ride (vanilla's setLeashedTo),
-// and a boarded hull takes the rider. Boat seats are mobLeftItsBoat's.
 func (s *Server) dismountMob(ent *mobEntity) {
 	s.mobsMu.Lock()
 	vehicle := ent.mob.Vehicle
@@ -136,8 +117,6 @@ func (s *Server) dismountMob(ent *mobEntity) {
 	s.sendSeatNews([]seatNews{n})
 }
 
-// seatNews is a vehicle whose passenger list changed under the mob lock,
-// told after it.
 type seatNews struct {
 	w       *world.World
 	vehicle int32
@@ -145,7 +124,6 @@ type seatNews struct {
 	events  []mobGameEvent
 }
 
-// sendSeatNews sends each vehicle's Set Passengers to its dimension.
 func (s *Server) sendSeatNews(news []seatNews) {
 	for _, n := range news {
 		for _, ev := range n.events {
@@ -156,9 +134,6 @@ func (s *Server) sendSeatNews(news []seatNews) {
 	}
 }
 
-// jockeyPrep equips a finalize-spawned rider: a zombie horse's zombie holds
-// an iron spear and rolls no chicken.
-// vanilla: ZombieHorse.finalizeSpawn
 func (s *Server) jockeyPrep(kind entity.MobType) func(*mobEntity) {
 	if kind != entity.TypeZombie {
 		return nil
@@ -169,13 +144,10 @@ func (s *Server) jockeyPrep(kind entity.MobType) func(*mobEntity) {
 	}
 }
 
-// event records a passenger's event at the vehicle's position while its lock is held.
 func (n *seatNews) event(ev rules.GameEvent, x, y, z float64, ctx rules.GameEventContext) {
 	n.events = append(n.events, mobGameEvent{w: n.w, event: ev, x: x, y: y, z: z, context: ctx})
 }
 
-// mobSeatNews snapshots a mob vehicle's passengers and the rider's game event.
-// Caller holds mobsMu. vanilla: Entity.startRiding, Entity.removeVehicle
 func mobSeatNews(ent *mobEntity, veh *entity.Mob, ev rules.GameEvent) seatNews {
 	n := seatNews{w: ent.w, vehicle: veh.ID, ids: veh.PassengerIDs()}
 	n.event(ev, veh.X, veh.Y, veh.Z, rules.GameEventContext{Mob: ent.uuid})

@@ -35,7 +35,6 @@ func (s *Server) dragonEffect(shot ghastShot) {
 	}
 }
 
-// vanilla: DragonFireball.onHit, DragonSittingFlamingPhase.doServerTick
 func (s *Server) spawnDragonCloud(w *world.World, x, y, z float64, owner uuid.UUID, flame bool) {
 	s.mobsMu.Lock()
 	ownerMob := s.dimensionOfWorld(w).mobs.byUUID[owner]

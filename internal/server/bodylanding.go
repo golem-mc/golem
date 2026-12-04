@@ -7,21 +7,17 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// bodyLanding is a loose body (item, armor stand, primed TNT, minecart,
-// falling block, orb, bobber) that ended a fall on the ground, noted under
-// its lock and answered once the lock is down.
 type bodyLanding struct {
 	w         *world.World
 	x, y, z   float64
 	halfWidth float64
-	// dampens is set for an item whose stack dampens vibrations.
+
 	dampens bool
 	stand   bool
 	silent  bool
 	fall    float64
 }
 
-// standSafeFall is an armor stand's safe fall distance.
 const standSafeFall = 3
 
 func (s *Server) runBodyLandings(landings []bodyLanding) {
@@ -29,7 +25,6 @@ func (s *Server) runBodyLandings(landings []bodyLanding) {
 		sx, sy, sz := rules.StandingBlockFall(l.w, l.x, l.y, l.z, l.halfWidth, l.fall)
 		affected := l.w.BlockAt(sx, sy, sz)
 		if l.stand {
-			// Not gated by silence. vanilla: LivingEntity.checkFallDamage
 			if count := rules.LandingParticleCount(l.fall, standSafeFall); count > 0 {
 				ox, _, oz, state := rules.OnPosCellFall(l.w, l.x, l.y, l.z, l.halfWidth, l.fall)
 				if registry.BlockOf(state) != registry.BlockAir {

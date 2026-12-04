@@ -64,8 +64,6 @@ func (q *bobberTargetQuery) mobTargets(dst []entity.ArrowTarget, h *mobHerd, roo
 		}
 		return true
 	})
-	// Dragon parts can cross the sweep while their parent is in another chunk.
-	// vanilla: Level.getEntities
 	for _, m := range h.dragonBodies {
 		for part := range 8 {
 			target := entity.DragonPartTarget(m, protocol.EntityTypeEnderDragon, part)
@@ -116,8 +114,6 @@ func (q *bobberTargetQuery) extraRef(id int32) bobberExtraRef {
 	return bobberExtraRef{}
 }
 
-// bobberVehicleRoots reads only occupied vehicles that can be an angler's
-// root. The hull and passengers share its ID for owner exclusion.
 func (s *Server) bobberVehicleRoots(c *client, w *world.World, roots map[int32]int32) map[int32]int32 {
 	if boat := c.vehicle.Load(); boat != nil {
 		s.lockTick(&s.boatsMu)
@@ -150,8 +146,6 @@ func (s *Server) bobberVehicleRoots(c *client, w *world.World, roots map[int32]i
 	return roots
 }
 
-// bobberExtraRef keeps a hooked body's tracker identity for lookup after it
-// leaves the sweep. The network ID is checked in case the UUID was reloaded.
 type bobberExtraRef struct {
 	kind *bobberExtraKind
 	uuid uuid.UUID

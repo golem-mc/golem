@@ -1,6 +1,7 @@
 package nbt
 
 import (
+	"bytes"
 	"maps"
 	"math"
 	"slices"
@@ -166,6 +167,9 @@ func dropZeroSign(f float64) float64 {
 // decimal, plain from 1e-3 up to 1e7 and scientific outside, always with a
 // digit after the point.
 func JavaFloatText(f float64, bits int) string {
+	if bits == 32 {
+		f = float64(float32(f))
+	}
 	switch {
 	case math.IsNaN(f):
 		return "NaN"
@@ -174,31 +178,34 @@ func JavaFloatText(f float64, bits int) string {
 	case math.IsInf(f, -1):
 		return "-Infinity"
 	}
-	neg := math.Signbit(f)
+	var buf [40]byte
+	out := buf[:0]
+	if math.Signbit(f) {
+		out = append(out, '-')
+	}
 	f = math.Abs(f)
-	mantissa, exp, _ := strings.Cut(strconv.FormatFloat(f, 'e', -1, bits), "e")
-	digits := strings.Replace(mantissa, ".", "", 1)
-	e, _ := strconv.Atoi(exp)
-	var out string
-	switch {
-	case e >= -3 && e < 7:
-		switch {
-		case e >= 0 && e+1 >= len(digits):
-			out = digits + strings.Repeat("0", e+1-len(digits)) + ".0"
-		case e >= 0:
-			out = digits[:e+1] + "." + digits[e+1:]
-		default:
-			out = "0." + strings.Repeat("0", -e-1) + digits
+	if f == 0 || (f >= 1e-3 && f < 1e7) {
+		out = strconv.AppendFloat(out, f, 'f', -1, bits)
+		if !slices.Contains(out, '.') {
+			out = append(out, '.', '0')
 		}
-	default:
-		frac := digits[1:]
-		if frac == "" {
-			frac = "0"
-		}
-		out = digits[:1] + "." + frac + "E" + strconv.Itoa(e)
+		return string(out)
 	}
-	if neg {
-		return "-" + out
+	start := len(out)
+	out = strconv.AppendFloat(out, f, 'E', -1, bits)
+	if !slices.Contains(out[start:], '.') {
+		out = strconv.AppendFloat(out[:start], f, 'E', 1, bits)
 	}
-	return out
+	i := bytes.IndexByte(out[start:], 'E') + start + 1
+	exp := out[i:]
+	out = out[:i]
+	if exp[0] == '-' {
+		out = append(out, '-')
+	}
+	digits := bytes.TrimLeft(exp[1:], "0")
+	if len(digits) == 0 {
+		digits = exp[len(exp)-1:]
+	}
+	out = append(out, digits...)
+	return string(out)
 }

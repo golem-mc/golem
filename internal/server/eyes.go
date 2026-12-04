@@ -15,20 +15,15 @@ import (
 )
 
 const (
-	// eyeLocateRadius is the search radius in chunks.
-	// vanilla: EnderEyeItem.use
 	eyeLocateRadius = 100
-	// eyeLaunchPitchMin and eyeLaunchPitchMax bound the launch sound's
-	// pitch. vanilla: EnderEyeItem.use, Mth.lerp
+
 	eyeLaunchPitchMin = 0.33
 	eyeLaunchPitchMax = 0.5
-	// levelEventEyeShatter is the particle burst of a shattered eye.
-	// vanilla: LevelEvent.PARTICLES_EYE_OF_ENDER_DEATH
+
 	levelEventEyeShatter = 2003
 )
 
-// eyeEntity is one flying eye of ender in a world. Guarded by the eyes
-// lock, taken beneath no other lock.
+// Take the eyes lock without any other lock held.
 type eyeEntity struct {
 	eye   *entity.EyeOfEnder
 	w     *world.World
@@ -39,8 +34,6 @@ type eyeEntity struct {
 	bodyTrack[struct{}]
 }
 
-// eyeTracker tracks the eyes of ender. Their movement is tickEyes' own: an
-// absolute teleport with the velocity every EyeInterval ticks of the flight.
 var eyeTracker = trackedKind[*eyeEntity, struct{}]{
 	invalidatePiston: func(dim *dimension) { dim.pistons.eyes.built = false },
 	pistonBit:        pistonEyes,
@@ -61,10 +54,6 @@ var eyeTracker = trackedKind[*eyeEntity, struct{}]{
 	pairing: eyePairing,
 }
 
-// eyeTag writes an eye of ender's compound: the shared saved fields and the
-// stack it flies as. The target and the flight's age are not saved, so a
-// reloaded eye keeps its motion and nothing steers it.
-// vanilla: EyeOfEnder.addAdditionalSaveData
 func eyeTag(ent *eyeEntity) *nbt.OrderedCompound {
 	return eyeTagAs(ent, eyeEntityID)
 }
@@ -80,9 +69,6 @@ func eyeTagAs(ent *eyeEntity, id string) *nbt.OrderedCompound {
 	return tag
 }
 
-// eyeOfTag builds the eye a saved compound describes, or nil for one with no
-// place or identity.
-// vanilla: EyeOfEnder.readAdditionalSaveData
 func (s *Server) eyeOfTag(w *world.World, compound nbt.Compound) *eyeEntity {
 	x, y, z, ok := entityPositionOfTag(compound)
 	if !ok {
@@ -97,7 +83,6 @@ func (s *Server) eyeOfTag(w *world.World, compound nbt.Compound) *eyeEntity {
 	return it
 }
 
-// eyePairing is what shows an eye: the spawn, then the stack it is drawn as.
 func eyePairing(ent *eyeEntity) []outbound {
 	var spawn protocol.Buffer
 	e := ent.eye
@@ -115,7 +100,6 @@ func eyePairing(ent *eyeEntity) []outbound {
 	return spawnAndMetadata(spawn.Bytes(), metadataChanges(e.ID, effectData{}.fields(), eyeFields(ent)))
 }
 
-// eyeTeleportPayload puts an eye where its flight has carried it.
 func eyeTeleportPayload(it *eyeEntity) []byte {
 	e := it.eye
 	var b protocol.Buffer
@@ -124,20 +108,14 @@ func eyeTeleportPayload(it *eyeEntity) []byte {
 	return b.Bytes()
 }
 
-// worldEyeTargets locates eyes in the dimension the player is using them in.
 type worldEyeTargets struct{ w *world.World }
 
-// NearestEyeTarget returns the structure placement's lower corner.
-// vanilla: EnderEyeItem.use, StructurePlacement.getLocatePos
 func (t worldEyeTargets) NearestEyeTarget(x, y, z int32, radius int) (int32, int32, int32, bool) {
 	ids, _ := registry.StructureTagMembers("minecraft:eye_of_ender_located")
 	tx, tz, _, ok := t.w.NearestStructure(ids, x, y, z, radius)
 	return tx, 0, tz, ok
 }
 
-// handleUseEye launches the eye of ender in the hand toward the nearest
-// stronghold. Where none is found nothing flies and nothing is spent.
-// vanilla: EnderEyeItem.use
 func (c *client) handleUseEye(hand int32) bool {
 	s := c.srv
 	if c.player.Vitals().Dead {
@@ -155,7 +133,6 @@ func (c *client) handleUseEye(hand int32) bool {
 	pos := c.player.Position()
 	pose := c.player.Appearance().Pose
 
-	// An eye aimed at an end portal frame is left to the frame.
 	fx, fy, fz := pos.X, pos.Y+c.dims(pose).EyeHeight, pos.Z
 	dx, dy, dz := entity.LookVector(pos.Yaw, pos.Pitch)
 	reach := c.blockRange()
@@ -170,8 +147,6 @@ func (c *client) handleUseEye(hand int32) bool {
 	tx, ty, tz, found := targets.NearestEyeTarget(rules.BlockOf(pos.X), rules.BlockOf(pos.Y), rules.BlockOf(pos.Z), eyeLocateRadius)
 	if !found {
 		c.useSwing = swingNone
-		// The zero-duration use stays raised until release: decrementing it
-		// never reaches zero. vanilla: LivingEntity.updateUsingItem
 		c.bowMu.Lock()
 		if c.bow.ticks > 0 || c.player.Appearance().Eating {
 			c.bowMu.Unlock()
@@ -204,19 +179,12 @@ func (c *client) handleUseEye(hand int32) bool {
 			return false
 		}
 	}
-	// vanilla: InteractionResult.SUCCESS_SERVER — the use swings the arm.
 	c.useSwing = swingServer
 	return true
 }
 
-// registerEye puts a built eye into the world and shows it to every player
-// in range.
 func (s *Server) registerEye(ent *eyeEntity) { eyeTracker.register(s, ent) }
 
-// tickEyes flies every eye one tick and ends the ones whose flight is over;
-// the watchers are told of the move before the tracking pass settles who
-// sees which eye.
-// vanilla: EyeOfEnder.tick
 func (s *Server) tickEyes() {
 	watchers := s.trackingWatchers()
 	type landing struct {
@@ -273,9 +241,6 @@ func (s *Server) tickEyes() {
 	}
 }
 
-// finishEye ends an eye's flight: it is removed, its sound plays, and it
-// drops as an item or shatters.
-// vanilla: EyeOfEnder.tick
 func (s *Server) finishEye(ent *eyeEntity, x, y, z float64) {
 	s.broadcastWorld(ent.w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{ent.eye.ID}))
 	s.broadcastSoundID(ent.w, registry.SoundEntityEnderEyeDeath, protocol.SoundCategoryNeutral, x, y, z, 1, 1)
@@ -312,7 +277,6 @@ func (s *Server) eyeSnapshot(it *eyeEntity, q *entityQuery) *entitySnapshot {
 	return e
 }
 
-// killEye discards an eye without the end-of-flight sound or drop. vanilla: Entity.kill
 func (s *Server) killEye(it *eyeEntity) {
 	s.eyesMu.Lock()
 	it.eye.Dead = true
