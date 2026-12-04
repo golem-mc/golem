@@ -10,29 +10,29 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Entity.saveWithoutId, Entity.load, AbstractMinecart.tick
 func TestVehicleFireDataMatchesIgnition(t *testing.T) {
 	for _, kind := range []string{"oak_boat", "minecart"} {
-		for _, source := range []string{"lava", "fire"} {
+		for _, source := range []string{"lava", "fire", "soul_fire"} {
 			t.Run(kind+"/"+source, func(t *testing.T) {
 				t.Parallel()
 				srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Stoker", servertest.OpsListing(t, "Stoker"))
 				servertest.HoldTicks(t, srv)
 				srv.SetBlock(4, 64, 4, registry.MustState("minecraft:"+source, nil))
 				target := "@e[type=minecraft:" + kind + ",limit=1]"
-				c.ChatCommand("summon minecraft:" + kind + " 4.5 64.5 4.5 {Invulnerable:1b,NoGravity:1b}")
-				typ, _ := registry.EntityTypeID("minecraft:" + kind)
-				c.AwaitSpawn(typ)
-				c.Settle()
+				standCommandText(t, c, "summon minecraft:"+kind+" 4.5 64.5 4.5 {Invulnerable:1b,NoGravity:1b,TicksFrozen:30}", "commands.summon.success")
+				query := "data get entity " + target + " TicksFrozen"
+				if got := standCommandText(t, c, query, "commands.data.entity.query").With[1].Plain(); got != "30" {
+					t.Fatalf("TicksFrozen before the first tick = %q, want 30", got)
+				}
 				servertest.RunTicks(t, srv, 1)
+				standCommandText(t, c, query, "arguments.nbtpath.nothing_found")
 				want := "300s"
-				if source == "fire" {
+				if source != "lava" {
 					want = "160s"
 				}
 				if got := awaitEntityDataCompound(t, srv, c, target, "Fire"); got != want {
 					t.Fatalf("ignited Fire = %s, want %s", got, want)
 				}
-				// An unrelated /data write must carry the live burn through Entity.load.
 				c.ChatCommand("data merge entity " + target + " {Tags:[stoked]}")
 				c.Settle()
 				if got := awaitEntityDataCompound(t, srv, c, target, "Fire"); got != want {
