@@ -19,6 +19,7 @@ import (
 // vanilla: BlockEntity.loadWithComponents, BlockEntity.saveWithFullMetadata
 type carriedKind struct {
 	fields      []string
+	transient   []string
 	records     map[string][]string
 	read        func(nbt.Compound)
 	readInPlace func(entry, previous nbt.Compound)
@@ -102,18 +103,7 @@ var carriedKinds = map[string]carriedKind{
 		records: map[string][]string{"config": vaultConfigFields},
 		read:    readVaultConfig,
 	},
-	"minecraft:brushable_block": {fields: []string{"LootTable", "LootTableSeed", "item"}, read: func(e nbt.Compound) {
-		if item, ok := e["item"]; ok {
-			e["item"] = registry.CodecStackTag(item)
-		}
-		qualifyString(e, "LootTable")
-		// ItemStack.CODEC refuses an empty stack, which reads as no item.
-		if stack, ok := nbt.Get[nbt.CompoundTag](e, "item"); ok {
-			if item, ok := registry.StoredStack(stack); ok && item.Empty() {
-				delete(e, "item")
-			}
-		}
-	}},
+	"minecraft:brushable_block":     {fields: []string{"LootTable", "LootTableSeed", "item"}, transient: []string{"hit_direction"}, read: readBrushable},
 	"minecraft:test_instance_block": {fields: []string{"data", "errors"}, readInPlace: readTestInstanceBlock},
 	"minecraft:end_gateway": {fields: []string{"Age", "exit_portal", "ExactTeleport"}, read: func(e nbt.Compound) {
 		readBlockPos(e, "exit_portal", true)
@@ -122,6 +112,28 @@ var carriedKinds = map[string]carriedKind{
 		readBees(e)
 		readBlockPos(e, "flower_pos", false)
 	}},
+}
+
+func readBrushable(e nbt.Compound) {
+	if d, ok := beLegacyDirection.read(e, "hit_direction"); ok {
+		e["hit_direction"], _ = beLegacyDirection.write(d)
+	} else {
+		delete(e, "hit_direction")
+	}
+	qualifyString(e, "LootTable")
+	if table, ok := beLootTable.read(e, "LootTable"); ok && protocol.ValidIdentifier(table) {
+		delete(e, "item")
+		return
+	}
+	if item, ok := e["item"]; ok {
+		e["item"] = registry.CodecStackTag(item)
+	}
+	// ItemStack.CODEC refuses an empty stack, which reads as no item.
+	if stack, ok := nbt.Get[nbt.CompoundTag](e, "item"); ok {
+		if item, ok := registry.StoredStack(stack); ok && item.Empty() {
+			delete(e, "item")
+		}
+	}
 }
 
 // trialConfigInRange reports whether the numeric fields of a trial spawner
@@ -309,10 +321,52 @@ func readJigsaw(e nbt.Compound, state uint16) {
 	}
 }
 
+func dropUnreadKeys(entry nbt.Compound, kind carriedKind) {
+	for key := range entry {
+		switch key {
+		case "components", "id", "x", "y", "z", "plugins":
+		default:
+			if !slices.Contains(kind.fields, key) && !slices.Contains(kind.transient, key) {
+				delete(entry, key)
+			}
+		}
+	}
+}
+
+func filterSavedCarried(entry nbt.Compound) {
+	id, _ := nbt.Get[nbt.String](entry, "id")
+	if kind, modelled := carriedKinds[string(id)]; modelled || id == "minecraft:end_portal" {
+		dropUnreadKeys(entry, kind)
+		if id == "minecraft:brushable_block" {
+			readBrushable(entry)
+		}
+	}
+}
+
+func withoutTransient(entry nbt.Compound) nbt.Compound {
+	id, _ := nbt.Get[nbt.String](entry, "id")
+	var out nbt.Compound
+	for _, key := range carriedKinds[string(id)].transient {
+		if _, ok := entry[key]; ok {
+			if out == nil {
+				out = maps.Clone(entry)
+			}
+			delete(out, key)
+		}
+	}
+	if out == nil {
+		return entry
+	}
+	return out
+}
+
 // readCarried normalises a command's tag in place as the type's codecs read it.
 func readCarried(chunk *Chunk, entry nbt.Compound) {
 	id, _ := nbt.Get[nbt.String](entry, "id")
-	kind := carriedKinds[string(id)]
+	kind, modelled := carriedKinds[string(id)]
+	if modelled || id == "minecraft:end_portal" {
+		dropUnreadKeys(entry, kind)
+	}
 	if kind.read != nil {
 		kind.read(entry)
 	}
@@ -336,6 +390,7 @@ func readCarried(chunk *Chunk, entry nbt.Compound) {
 func orderedCarried(entry nbt.Compound) nbt.CompoundTag {
 	id, _ := nbt.Get[nbt.String](entry, "id")
 	kind := carriedKinds[string(id)]
+	entry = withoutTransient(entry)
 	if kind.readInPlace != nil {
 		// Old chunk files may still carry the original command input.
 		entry = maps.Clone(entry)
