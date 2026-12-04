@@ -72,6 +72,34 @@ func TestChunkPacketCarriesHeightmaps(t *testing.T) {
 	checkLightMasksConsistent(t, r)
 }
 
+// TestVoidChunkPacketHeightmaps joins a flat world with no layers and reads
+// three all-zero maps of 37 longs from the chunk packet.
+func TestVoidChunkPacketHeightmaps(t *testing.T) {
+	t.Parallel()
+	cfg := config.Default()
+	cfg.OnlineMode = false
+	cfg.LevelType = "minecraft:flat"
+	cfg.GeneratorSettings = `{"layers":[]}`
+
+	_, connect := servertest.Start(t, cfg)
+	c := connect()
+	c.Login("Testificate")
+	c.Configure()
+
+	maps, _ := parseHeightmaps(t, chunkAt(t, c, 0, 0))
+	for _, typ := range []int32{1, 4, 5} {
+		values, ok := maps[typ]
+		if !ok {
+			t.Fatalf("chunk packet carries no heightmap of type %d", typ)
+		}
+		for i, v := range values {
+			if v != 0 {
+				t.Fatalf("heightmap %d column %d = %d, want 0", typ, i, v)
+			}
+		}
+	}
+}
+
 // chunkAt reads through the join and returns the Chunk Data packet for the
 // chunk at (cx, cz).
 func chunkAt(t *testing.T, c *servertest.Client, cx, cz int32) []byte {

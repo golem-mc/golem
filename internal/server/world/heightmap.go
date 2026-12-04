@@ -150,9 +150,6 @@ func (w *World) highestOf(table *[65536]bool, x, z int32) int32 {
 	return empty
 }
 
-// encodeHeightmaps builds the chunk's three client heightmaps: values packed at
-// the dimension's bit width, each prefixed by type and long count.
-// vanilla: Heightmap.Types, ClientboundLevelChunkPacketData
 func (w *World) encodeHeightmaps(c *Chunk) []byte {
 	bits := heightmapBits(w.dim.height)
 	top := w.heightmapTop(c)
@@ -164,7 +161,7 @@ func (w *World) encodeHeightmaps(c *Chunk) []byte {
 		for lx := range int32(sectionSize) {
 			for lz := range int32(sectionSize) {
 				surface, motion, noLeaves := w.heightmapColumnBelow(c, lx, lz, top)
-				i := int(lz*sectionSize + lx) // the fastest-increasing coordinate is x
+				i := int(lz*sectionSize + lx)
 				values[0][i] = uint64(surface)
 				values[1][i] = uint64(motion)
 				values[2][i] = uint64(noLeaves)
@@ -185,7 +182,6 @@ func packHeightmaps(values *[3][sectionSize * sectionSize]uint64, bits int) []by
 	perLong := 64 / bits
 	longs := (sectionSize*sectionSize + perLong - 1) / perLong
 	var b protocol.Buffer
-	// The count, then per map its type and long count, each one varint byte.
 	b.Grow(1 + 3*(2+longs*8))
 	b.PutVarInt(3)
 	types := [3]int32{heightmapWorldSurface, heightmapMotionBlocking, heightmapMotionBlockingNoLeaves}
