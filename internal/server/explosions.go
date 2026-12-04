@@ -196,7 +196,7 @@ type blastEffects struct {
 	removed []int32
 	// spills are the stacks of the items the hurt killed.
 	spills  []itemSpill
-	bullets []arrowBulletHit
+	bullets []bulletStrike
 
 	players   []playerBlast
 	pushed    []pushedMotion
@@ -770,12 +770,8 @@ func (s *Server) blastPushed(b blast, in *blastInputs, fx *blastEffects) {
 				continue
 			}
 			hit := in.at.Hit(in.blocks, dist, it.throwable.BlastBox, it.throwable.EyePosition)
-			// Any hurt destroys a bullet.
-			// vanilla: ShulkerBullet.hurtServer
 			if it.throwable.Kind == entity.ThrownShulkerBullet && !b.harmless && !in.spares(it.uuid) {
-				it.throwable.Dead = true
-				fx.bullets = append(fx.bullets, arrowBulletHit{w: b.w, id: it.throwable.ID, silent: it.throwable.Silent,
-					x: it.throwable.X, y: it.throwable.Y, z: it.throwable.Z})
+				fx.bullets = append(fx.bullets, it.strikeBullet())
 				continue
 			}
 			it.throwable.Push(hit.KX, hit.KY, hit.KZ)
@@ -1029,9 +1025,7 @@ func (s *Server) applyBlastEffects(w *world.World, fx *blastEffects, causeCreati
 		s.broadcastWorld(w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{id}))
 	}
 	s.spillContents(fx.spills)
-	for _, hit := range fx.bullets {
-		s.bulletStruck(w, hit.id, hit.silent, hit.x, hit.y, hit.z)
-	}
+	applyEach(s, fx.bullets, (*Server).bulletStruck)
 }
 
 // blastBlocks applies the blast to its cells: the removal, what each

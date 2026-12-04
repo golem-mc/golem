@@ -147,11 +147,10 @@ func (e *entitySnapshot) damageNonliving(amount float32, damageType registry.Dam
 			s.arrowsMu.Unlock()
 			return false
 		}
-		ref.throwable.Dead = true
-		x, y, z, silent := ref.throwable.X, ref.throwable.Y, ref.throwable.Z, ref.throwable.Silent
+		hit := ref.strikeBullet()
 		s.entityDestroyed(ref.uuid)
 		s.arrowsMu.Unlock()
-		s.bulletStruck(ref.w, ref.throwable.ID, silent, x, y, z)
+		s.bulletStruck(hit)
 		return true
 	}
 	return false

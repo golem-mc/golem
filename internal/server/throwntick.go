@@ -577,12 +577,8 @@ func (s *Server) thrownHitTarget(fx *thrownEffects, in *thrownTickInputs, tw *th
 			id: t.ID, uuid: it.uuid, custom: it.custom, kind: t.Kind, x: ev.X, y: ev.Y, z: ev.Z, damage: ev.Damage, vx: t.VX, vz: t.VZ,
 		})
 	case target.Type == protocol.EntityTypeShulkerBullet:
-		// Any hurt destroys a bullet, a snowball's none included.
-		// vanilla: ShulkerBullet.hurtServer
 		if b := s.bulletByIDLocked(it.w, target.EntityID); b != nil && b != it {
-			b.throwable.Dead = true
-			fx.fireballs.strikes = append(fx.fireballs.strikes, bulletStrike{w: it.w, id: b.throwable.ID, silent: b.throwable.Silent,
-				x: b.throwable.X, y: b.throwable.Y, z: b.throwable.Z})
+			fx.fireballs.strikes = append(fx.fireballs.strikes, b.strikeBullet())
 		}
 	case target.Type == protocol.EntityTypeEndCrystal:
 		// vanilla: EndCrystal.hurtServer

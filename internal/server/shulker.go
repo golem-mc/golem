@@ -171,13 +171,27 @@ func (t *mobDimTick) shulkerTeleported(fx *mobEffects, ev entity.MobEvent) {
 	fx.levelEvent(t.w, protocol.WorldEventShulkerTeleport, x, y, z, protocol.PackPosDiff(x, y, z, tx, ty, tz, 8, 8, 8))
 }
 
-func (s *Server) bulletStruck(w *world.World, id int32, silent bool, x, y, z float64) {
-	s.broadcastWorld(w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{id}))
-	if !silent {
-		s.broadcastSoundID(w, registry.SoundEntityShulkerBulletHurt, protocol.SoundCategoryHostile, x, y, z, 1, 1)
+type bulletStrike struct {
+	w       *world.World
+	id      int32
+	silent  bool
+	x, y, z float64
+}
+
+// strikeBullet runs with arrowsMu held.
+func (it *thrownEntity) strikeBullet() bulletStrike {
+	t := it.throwable
+	t.Dead = true
+	return bulletStrike{w: it.w, id: t.ID, silent: t.Silent, x: t.X, y: t.Y, z: t.Z}
+}
+
+func (s *Server) bulletStruck(hit bulletStrike) {
+	if !hit.silent {
+		s.broadcastSoundID(hit.w, registry.SoundEntityShulkerBulletHurt, protocol.SoundCategoryHostile, hit.x, hit.y, hit.z, 1, 1)
 	}
-	s.sendParticles(w, protocol.ParticleCrit, x, y, z, 0.2, 0.2, 0.2, 0, 15)
-	s.gameEvent(w, rules.GameEventEntityDamage, x, y, z, rules.GameEventContext{})
+	s.sendParticles(hit.w, protocol.ParticleCrit, hit.x, hit.y, hit.z, 0.2, 0.2, 0.2, 0, 15)
+	s.broadcastWorld(hit.w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{hit.id}))
+	s.gameEvent(hit.w, rules.GameEventEntityDamage, hit.x, hit.y, hit.z, rules.GameEventContext{})
 }
 
 // bulletByIDLocked is the live bullet with the entity ID in w. The arrow lock
@@ -191,10 +205,6 @@ func (s *Server) bulletByIDLocked(w *world.World, id int32) *thrownEntity {
 	return nil
 }
 
-// attackBullet is a player's blow at a shulker bullet in reach: any blow
-// that deals damage destroys it. A non-living target takes no wear on the
-// held item.
-// vanilla: Player.attack, ShulkerBullet.hurtServer
 func (c *client) attackBullet(it *thrownEntity) {
 	s := c.srv
 	s.arrowsMu.Lock()
@@ -216,10 +226,9 @@ func (c *client) attackBullet(it *thrownEntity) {
 		s.arrowsMu.Unlock()
 		return
 	}
-	t.Dead = true
-	x, y, z, silent := t.X, t.Y, t.Z, t.Silent
+	hit := it.strikeBullet()
 	s.arrowsMu.Unlock()
-	s.bulletStruck(it.w, t.ID, silent, x, y, z)
+	s.bulletStruck(hit)
 	c.endSprintAfterKnockback(rules.AttackKnockback(rules.EnchantedKnockback(held, &blow.context, c.attackKnockbackBase()), blow.feedback.Knockback))
 	if blow.feedback.Sweep {
 		c.sweepHurt(it.w, held, blow.baseDamage, t.ID, minX, minY, minZ, maxX, maxY, maxZ, blow.strength)
@@ -229,12 +238,8 @@ func (c *client) attackBullet(it *thrownEntity) {
 	c.exhaust(rules.AttackExhaustion)
 }
 
-// arrowBulletHit is a shaft that broke a bullet at x, y, z.
 type arrowBulletHit struct {
+	bulletStrike
 	hitSound registry.Sound
-	w        *world.World
 	arrow    *arrowEntity
-	id       int32
-	silent   bool
-	x, y, z  float64
 }
