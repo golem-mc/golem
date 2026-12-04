@@ -439,6 +439,9 @@ func vehiclePassengerPoint(m *Mob, index int) (x, y, z float64) {
 			return 0, 0.4375, 0 // vanilla: Wolf.BABY_DIMENSIONS
 		case TypeTurtle:
 			return 0, 0.4 * 0.3, -0.25 * 0.3 // vanilla: Turtle.BABY_DIMENSIONS
+		case TypeHorse:
+			// vanilla: Horse.BABY_DIMENSIONS
+			return 0, float64(float32(1.6)-0.125) * 0.7, 0
 		case TypeLlama, TypeTraderLlama:
 			return 0, (1.87 - 0.25) * 0.5, -0.3 * 0.5 // vanilla: Llama.BABY_DIMENSIONS
 		}
