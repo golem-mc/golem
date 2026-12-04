@@ -1547,8 +1547,9 @@ func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known m
 			woken.collectTeams(compound, known)
 		}
 		if k := savedKindOf(string(id)); k != nil {
-			if body := k.load(h, s, compound, known, fromDisk); body != nil {
+			if body, identity := k.load(h, s, compound, fromDisk); body != nil {
 				woken.bodies[k.slot()] = append(woken.bodies[k.slot()], body)
+				known[identity] = true
 				switch it := body.(type) {
 				case bodyRider:
 					woken.addBodySeat(it, compound)

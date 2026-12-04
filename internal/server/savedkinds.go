@@ -23,7 +23,7 @@ type savedKind interface {
 	readd(s *Server, body any)
 	register(s *Server, bodies []any)
 	loadable(id string) bool
-	load(h *mobHerd, s *Server, compound nbt.Compound, known map[uuid.UUID]bool, fromDisk bool) any
+	load(h *mobHerd, s *Server, compound nbt.Compound, fromDisk bool) (any, uuid.UUID)
 	summon(s *Server, w *world.World, compound nbt.Compound) (int32, uuid.UUID, func(), bool)
 }
 
@@ -221,17 +221,16 @@ func (b *savedBody[B, S]) register(s *Server, bodies []any) {
 	}
 }
 
-func (b *savedBody[B, S]) load(h *mobHerd, s *Server, compound nbt.Compound, known map[uuid.UUID]bool, fromDisk bool) any {
+func (b *savedBody[B, S]) load(h *mobHerd, s *Server, compound nbt.Compound, fromDisk bool) (any, uuid.UUID) {
 	var zero B
 	body := b.ofTag(s, h.w, compound)
 	if body == zero {
-		return nil
+		return nil, uuid.Nil
 	}
-	known[b.k.uuid(body)] = true
 	if fromDisk && b.loadsOrigin {
 		b.k.track(body).markOriginLoaded()
 	}
-	return body
+	return body, b.k.uuid(body)
 }
 
 func (b *savedBody[B, S]) summon(s *Server, w *world.World, compound nbt.Compound) (int32, uuid.UUID, func(), bool) {
