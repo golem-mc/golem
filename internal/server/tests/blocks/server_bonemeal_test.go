@@ -1033,21 +1033,26 @@ func TestMushroomBoneMealCeiling(t *testing.T) {
 	}
 }
 
-type bonemealCeilingTarget struct {
-	block, substrate string
-	heightOffset     int32
+type bonemealBoundaryTarget struct {
+	block, substrate, grownBlock string
+	heightOffset                 int32
 }
 
 // checkBonemealCeiling clicks bone meal one block above and at each target's
 // highest valid Y and checks the stack and growth event for both clicks.
-func checkBonemealCeiling(t *testing.T, targets []bonemealCeilingTarget) {
+func checkBonemealCeiling(t *testing.T, targets []bonemealBoundaryTarget) {
 	t.Helper()
-	const ceiling, stackCount int32 = 255, 8
+	checkBonemealBoundary(t, 255, -1, targets)
+}
+
+func checkBonemealBoundary(t *testing.T, boundaryY, insideStep int32, targets []bonemealBoundaryTarget) {
+	t.Helper()
+	const stackCount int32 = 8
 	srv, c := servertest.Join(t, servertest.NetherTestConfig(t, servertest.SurvivalConfig()), "Farmer")
 	servertest.HoldTicks(t, srv)
 	servertest.SeedPhysics(t, srv, servertest.CropsSeed)
 
-	srv.MovePlayerToDimension("Farmer", world.NetherName, 4.5, 254, -2.5)
+	srv.MovePlayerToDimension("Farmer", world.NetherName, 4.5, float64(boundaryY+insideStep), -2.5)
 	if !c.Pump(servertest.JoinTimeout, nil, func(int32, []byte) bool {
 		return srv.PlayerDimension("Farmer") == world.NetherName &&
 			srv.ChunkLoadedInDimension(world.NetherName, 4, 0)
@@ -1062,17 +1067,17 @@ func checkBonemealCeiling(t *testing.T, targets []bonemealCeilingTarget) {
 
 	for _, spec := range targets {
 		target := servertest.BlockState(t, spec.block)
-		lastValidY := ceiling - spec.heightOffset
+		lastValidY := boundaryY + insideStep*spec.heightOffset
 		c.MoveToGround(4.5, float64(lastValidY), -2.5, true)
 		for _, tc := range []struct {
 			y         int32
 			wantCount int32
 			wantEvent bool
 		}{
-			{y: lastValidY + 1, wantCount: stackCount, wantEvent: false},
+			{y: lastValidY - insideStep, wantCount: stackCount, wantEvent: false},
 			{y: lastValidY, wantCount: stackCount - 1, wantEvent: true},
 		} {
-			for y := lastValidY - 1; y <= ceiling; y++ {
+			for y := min(lastValidY-1, boundaryY); y <= max(lastValidY, boundaryY); y++ {
 				srv.SetBlockInDimension(world.NetherName, 4, y, 0, air)
 			}
 			if spec.substrate != "" {
@@ -1104,6 +1109,13 @@ func checkBonemealCeiling(t *testing.T, targets []bonemealCeilingTarget) {
 			}
 			if got := srv.InventorySlot("Farmer", player.HotbarSlot); got.Count != tc.wantCount {
 				t.Errorf("%s at Y=%d: %d bone meal left, want %d", spec.block, tc.y, got.Count, tc.wantCount)
+			}
+			if tc.wantEvent && spec.grownBlock != "" {
+				growthY := tc.y - insideStep
+				name, _ := servertest.StateProps(srv.BlockInDimension(world.NetherName, 4, growthY, 0))
+				if name != spec.grownBlock {
+					t.Errorf("%s at Y=%d: growth at Y=%d is %s, want %s", spec.block, tc.y, growthY, name, spec.grownBlock)
+				}
 			}
 			if spec.block == "minecraft:short_grass" || spec.block == "minecraft:fern" {
 				checkTallPlantHalves(t, srv, spec.block, tc.y, tc.wantEvent)
@@ -1143,7 +1155,7 @@ func checkTallPlantHalves(t *testing.T, srv *server.Server, short string, y int3
 // vanilla: NyliumBlock.isValidBonemealTarget, BoneMealItem.growCrop
 func TestNyliumBonemealUsesDimensionCeiling(t *testing.T) {
 	t.Parallel()
-	checkBonemealCeiling(t, []bonemealCeilingTarget{
+	checkBonemealCeiling(t, []bonemealBoundaryTarget{
 		{block: "minecraft:crimson_nylium", heightOffset: 1},
 		{block: "minecraft:warped_nylium", heightOffset: 1},
 	})
@@ -1154,7 +1166,7 @@ func TestNyliumBonemealUsesDimensionCeiling(t *testing.T) {
 // vanilla: NetherFungusBlock.isValidBonemealTarget, BoneMealItem.growCrop
 func TestNetherFungusBonemealUsesDimensionCeiling(t *testing.T) {
 	t.Parallel()
-	checkBonemealCeiling(t, []bonemealCeilingTarget{
+	checkBonemealCeiling(t, []bonemealBoundaryTarget{
 		{block: "minecraft:crimson_fungus", substrate: "minecraft:crimson_nylium", heightOffset: 1},
 		{block: "minecraft:warped_fungus", substrate: "minecraft:warped_nylium", heightOffset: 1},
 	})
@@ -1165,7 +1177,7 @@ func TestNetherFungusBonemealUsesDimensionCeiling(t *testing.T) {
 // vanilla: TallGrassBlock.isValidBonemealTarget, BoneMealItem.growCrop
 func TestTallGrassBonemealUsesDimensionCeiling(t *testing.T) {
 	t.Parallel()
-	checkBonemealCeiling(t, []bonemealCeilingTarget{
+	checkBonemealCeiling(t, []bonemealBoundaryTarget{
 		{block: "minecraft:short_grass", substrate: "minecraft:dirt", heightOffset: 1},
 		{block: "minecraft:fern", substrate: "minecraft:dirt", heightOffset: 1},
 	})
@@ -1176,7 +1188,7 @@ func TestTallGrassBonemealUsesDimensionCeiling(t *testing.T) {
 // vanilla: GrassBlock.isValidBonemealTarget, BoneMealItem.growCrop
 func TestGrassBlockBonemealUsesDimensionCeiling(t *testing.T) {
 	t.Parallel()
-	checkBonemealCeiling(t, []bonemealCeilingTarget{
+	checkBonemealCeiling(t, []bonemealBoundaryTarget{
 		{block: "minecraft:grass_block", heightOffset: 1},
 	})
 }
@@ -1184,8 +1196,25 @@ func TestGrassBlockBonemealUsesDimensionCeiling(t *testing.T) {
 // vanilla: SaplingBlock.isValidBonemealTarget, AzaleaBlock.isValidBonemealTarget
 func TestTreeBonemealUsesDimensionCeiling(t *testing.T) {
 	t.Parallel()
-	checkBonemealCeiling(t, []bonemealCeilingTarget{
+	checkBonemealCeiling(t, []bonemealBoundaryTarget{
 		{block: "minecraft:oak_sapling", substrate: "minecraft:dirt", heightOffset: 4},
 		{block: "minecraft:azalea", substrate: "minecraft:dirt", heightOffset: 6},
+	})
+}
+
+// vanilla: BambooSaplingBlock, BambooStalkBlock, GrowingPlantHeadBlock, RootedDirtBlock
+func TestBoneMealUsesDimensionBoundsForBambooVinesAndRoots(t *testing.T) {
+	t.Parallel()
+	t.Run("ceiling", func(t *testing.T) {
+		checkBonemealCeiling(t, []bonemealBoundaryTarget{
+			{block: "minecraft:bamboo_sapling", substrate: "minecraft:dirt", grownBlock: "minecraft:bamboo", heightOffset: 1},
+			{block: "minecraft:bamboo", substrate: "minecraft:dirt", grownBlock: "minecraft:bamboo", heightOffset: 1},
+			{block: "minecraft:twisting_vines", substrate: "minecraft:netherrack", grownBlock: "minecraft:twisting_vines", heightOffset: 1},
+		})
+	})
+	t.Run("floor", func(t *testing.T) {
+		checkBonemealBoundary(t, 0, 1, []bonemealBoundaryTarget{
+			{block: "minecraft:rooted_dirt", grownBlock: "minecraft:hanging_roots", heightOffset: 1},
+		})
 	})
 }
