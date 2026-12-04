@@ -309,10 +309,29 @@ func readJigsaw(e nbt.Compound, state uint16) {
 	}
 }
 
+// dropUnreadKeys removes the top-level keys the type's loadAdditional never
+// reads, so a save does not write them back. Components, the position and the
+// plugin data stay.
+// vanilla: BlockEntity.loadWithComponents, BlockEntity.saveWithFullMetadata
+func dropUnreadKeys(entry nbt.Compound, kind carriedKind) {
+	for key := range entry {
+		switch key {
+		case "components", "id", "x", "y", "z", "keepPacked", "plugins":
+		default:
+			if !slices.Contains(kind.fields, key) {
+				delete(entry, key)
+			}
+		}
+	}
+}
+
 // readCarried normalises a command's tag in place as the type's codecs read it.
 func readCarried(chunk *Chunk, entry nbt.Compound) {
 	id, _ := nbt.Get[nbt.String](entry, "id")
-	kind := carriedKinds[string(id)]
+	kind, modelled := carriedKinds[string(id)]
+	if modelled || id == "minecraft:end_portal" {
+		dropUnreadKeys(entry, kind)
+	}
 	if kind.read != nil {
 		kind.read(entry)
 	}

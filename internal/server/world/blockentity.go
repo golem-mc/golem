@@ -2442,6 +2442,18 @@ func lockableKind(kind BlockEntityKind) bool {
 	return false
 }
 
+// nameableKind reports a kind whose class reads and saves CustomName: the
+// containers, beacon, enchanting table and command block. The banner's is a
+// carried key.
+// vanilla: BaseContainerBlockEntity, BeaconBlockEntity, EnchantingTableBlockEntity, CommandBlockEntity
+func nameableKind(kind BlockEntityKind) bool {
+	switch kind {
+	case KindEnchantingTable, KindCommandBlock:
+		return true
+	}
+	return lockableKind(kind)
+}
+
 // decodeSignText reads one side: four messages, colour, glow. A side whose
 // messages are fewer than four or are no components gives a fresh empty side;
 // a longer list keeps its first four, and a colour that is no dye or a glow
