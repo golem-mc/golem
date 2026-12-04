@@ -923,7 +923,7 @@ func (s *Server) registerWake(woken wakeResult) {
 		s.registerEye(ent)
 	}
 	for _, seat := range woken.bodySeats {
-		s.linkBodyRider(seat.body, seat.vehicle, 0)
+		s.restoreBodyRider(seat)
 	}
 	for _, t := range woken.teams {
 		s.joinTagTeam(t)

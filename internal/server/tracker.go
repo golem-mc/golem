@@ -240,7 +240,7 @@ type trackedKind[B any, S any] struct {
 	// and queried at, in place of pose: where its snapshot reports it.
 	anchor func(B) (x, z float64)
 	// listed, if not nil, runs under the kind's lock as a body joins the list.
-	listed func()
+	listed func(*Server, B)
 }
 
 // chunkOf is the chunk the index files b under.
@@ -849,6 +849,15 @@ func (k *trackedKind[B, S]) discard(s *Server, b B) {
 // shown nothing, when a listener removed the body meanwhile.
 func (k *trackedKind[B, S]) publish(s *Server, b B) bool { return k.enroll(s, b, true) }
 
+// appendLocked adds b to the list under the kind's lock.
+func (k *trackedKind[B, S]) appendLocked(s *Server, b B) {
+	list := k.list(s)
+	*list = append(*list, b)
+	if k.listed != nil {
+		k.listed(s, b)
+	}
+}
+
 func (k *trackedKind[B, S]) enroll(s *Server, b B, filed bool) bool {
 	w := k.world(b)
 	type spot struct {
@@ -874,11 +883,7 @@ func (k *trackedKind[B, S]) enroll(s *Server, b B, filed bool) bool {
 		s.mu.RUnlock()
 		return false
 	}
-	list := k.list(s)
-	*list = append(*list, b)
-	if k.listed != nil {
-		k.listed()
-	}
+	k.appendLocked(s, b)
 	if !filed {
 		k.file(s, b)
 	}

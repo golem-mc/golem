@@ -626,19 +626,22 @@ func (s *Server) tellSeats(g *seatGroup, scratch []int32) []int32 {
 	}
 	s.fixturesMu.Unlock()
 	if ent, ok := g.ref.(*mobEntity); ok {
-		s.mobsMu.Lock()
-		ent.setSeatedFixtures(published[base:])
-		s.mobsMu.Unlock()
+		s.tellMobFixtureSeats(ent, published[base:])
 	}
 	s.broadcastWorld(g.w, packet.id, packet.data)
 	return ids
 }
 
-// setSeatedFixtures updates the pairing list and mirrors its occupancy into the mob.
-// The caller holds mobsMu.
-func (ent *mobEntity) setSeatedFixtures(ids []int32) {
+// tellMobFixtureSeats updates the pairing list and plays any occupancy transition.
+func (s *Server) tellMobFixtureSeats(ent *mobEntity, ids []int32) {
+	s.mobsMu.Lock()
 	ent.seatedFixtures = ids
-	ent.mob.SetFixtureOccupied(len(ids) > 0)
+	sound := ent.mob.SetFixtureOccupied(len(ids) > 0)
+	send, ok := mobVoiceIDSend(ent.w, ent.mob, sound, 1, 1)
+	s.mobsMu.Unlock()
+	if ok {
+		s.sendMobSends([]mobSend{send})
+	}
 }
 
 // bodyRiderIDs are the nonliving riders of the body with the entity ID.
@@ -700,9 +703,7 @@ func (s *Server) tellBodyDeparture(g seatGroup) {
 		s.fixturesMu.Unlock()
 	}
 	if ent, ok := g.ref.(*mobEntity); ok {
-		s.mobsMu.Lock()
-		ent.setSeatedFixtures(nil)
-		s.mobsMu.Unlock()
+		s.tellMobFixtureSeats(ent, nil)
 	}
 	base := s.appendSeatedBaseIDs(nil, g.vehicle, g.ref)
 	packet := outbound{id: protocol.IDPlaySetPassengers, data: setPassengersPayload(g.id, base)}
@@ -853,7 +854,7 @@ func (s *Server) startBodyRiding(rider *entitySnapshot, body bodyRider, vehicle 
 	if f, ok := vehicle.ref.(*fixtureEntity); ok && f.kind == entity.FixtureMarker {
 		return false
 	}
-	if s.seatChainHas(vehicle.uuid, rider.uuid) || !s.linkBodyRider(body, vehicle.uuid, vehicle.id) {
+	if s.seatChainHas(vehicle.uuid, rider.uuid) || s.linkBodyRider(body, vehicle.uuid, vehicle.id) == nil {
 		return false
 	}
 	s.tickSeats()

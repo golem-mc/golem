@@ -32,16 +32,43 @@ func TestHopperItemBoxGrowsInSectionAndRegistrationOrder(t *testing.T) {
 	var buf [64]*itemEntity
 	buf[0] = wantBySection[0][0]
 	got := s.itemEntitiesIn(buf[:1], w, -0.5, -0.5, -0.5, 0.5, 0.5, 0.5)
-	if len(got) != drops {
-		t.Fatalf("itemEntitiesIn returned %d items, want %d", len(got), drops)
-	}
-	i := 0
+	var want []*itemEntity
 	for _, section := range wantBySection {
-		for _, want := range section {
-			if got[i] != want {
-				t.Fatalf("item at index %d has ID %d, want %d", i, got[i].item.ID, want.item.ID)
-			}
-			i++
+		want = append(want, section...)
+	}
+	assertHopperItemOrder(t, got, want...)
+
+	t.Run("swap removal", func(t *testing.T) {
+		s := &Server{}
+		removed := s.spawnItem(w, stack, 0.5, 16, 0.5, 0, 0, 0, 0)
+		first := s.spawnItem(w, stack, 0.5, 16, 0.5, 0, 0, 0, 0)
+		last := s.spawnItem(w, stack, 0.5, 16, 0.5, 0, 0, 0, 0)
+		// Removing the first slot moves the last registration ahead of first.
+		s.itemsMu.Lock()
+		itemTracker.unfile(removed)
+		s.itemsMu.Unlock()
+		got := s.itemEntitiesIn(buf[:0], w, 0, 15, 0, 1, 17, 1)
+		assertHopperItemOrder(t, got, first, last)
+	})
+
+	t.Run("feet below vertical boundary", func(t *testing.T) {
+		s := &Server{}
+		above := s.spawnItem(w, stack, 0.5, 16, 0.5, 0, 0, 0, 0)
+		// Both centres are above Y=16, but the second drop's feet are below it.
+		straddling := s.spawnItem(w, stack, 0.5, 16-1.0/16, 0.5, 0, 0, 0, 0)
+		got := s.itemEntitiesIn(buf[:0], w, 0, 15, 0, 1, 17, 1)
+		assertHopperItemOrder(t, got, straddling, above)
+	})
+}
+
+func assertHopperItemOrder(t *testing.T, got []*itemEntity, want ...*itemEntity) {
+	t.Helper()
+	if len(got) != len(want) {
+		t.Fatalf("itemEntitiesIn returned %d items, want %d", len(got), len(want))
+	}
+	for i, it := range got {
+		if it.item.ID != want[i].item.ID {
+			t.Fatalf("item at index %d has ID %d, want %d", i, it.item.ID, want[i].item.ID)
 		}
 	}
 }

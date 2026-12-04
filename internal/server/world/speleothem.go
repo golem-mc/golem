@@ -68,7 +68,7 @@ func speleothemFeature(o jobj) featureFn {
 	c := parseSpeleothemBlocks(o)
 	chance := func(key string, def float32) float32 {
 		if o.has(key) {
-			return float32(o.num(key))
+			return o.floatIn(key, 0, 1)
 		}
 		return def
 	}
@@ -122,14 +122,22 @@ type speleothemCluster struct {
 	edgeChance                                                                float32
 }
 
+// vanilla: SpeleothemClusterFeature.CODEC
 func speleothemClusterFeature(o jobj) featureFn {
 	jonly(o, "base_block", "pointed_block", "replaceable_blocks", "floor_to_ceiling_search_range", "height", "radius", "max_stalagmite_stalactite_height_diff", "height_deviation", "speleothem_block_layer_thickness", "density", "wetness", "chance_of_speleothem_at_max_distance_from_center", "max_distance_from_edge_affecting_chance_of_speleothem", "max_distance_from_center_affecting_height_bias")
 	c := speleothemCluster{
-		speleothemBlocks: parseSpeleothemBlocks(o), searchRange: o.integer("floor_to_ceiling_search_range"),
-		maxHeightDiff: o.integer("max_stalagmite_stalactite_height_diff"), heightDeviation: o.integer("height_deviation"),
-		edgeDistance: o.integer("max_distance_from_edge_affecting_chance_of_speleothem"), centerDistance: o.integer("max_distance_from_center_affecting_height_bias"),
-		height: compileInt(o["height"]), radius: compileInt(o["radius"]), layer: compileInt(o["speleothem_block_layer_thickness"]),
-		density: compileFloat(o["density"]), wetness: compileFloat(o["wetness"]), edgeChance: float32(o.num("chance_of_speleothem_at_max_distance_from_center")),
+		speleothemBlocks: parseSpeleothemBlocks(o),
+		searchRange:      o.intIn("floor_to_ceiling_search_range", 1, 512),
+		maxHeightDiff:    o.intIn("max_stalagmite_stalactite_height_diff", 0, 64),
+		heightDeviation:  o.intIn("height_deviation", 1, 64),
+		edgeDistance:     o.intIn("max_distance_from_edge_affecting_chance_of_speleothem", 1, 64),
+		centerDistance:   o.intIn("max_distance_from_center_affecting_height_bias", 1, 64),
+		height:           compileIntIn(o["height"], 1, 128),
+		radius:           compileIntIn(o["radius"], 1, 128),
+		layer:            compileIntIn(o["speleothem_block_layer_thickness"], 0, 128),
+		density:          compileFloatIn(o["density"], 0, 2),
+		wetness:          compileFloatIn(o["wetness"], 0, 2),
+		edgeChance:       o.floatIn("chance_of_speleothem_at_max_distance_from_center", 0, 1),
 	}
 	return c.place
 }

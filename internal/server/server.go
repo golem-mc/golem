@@ -68,7 +68,7 @@ type Server struct {
 	openContainerWindows atomic.Int32
 	// blockLines holds the command-block lines Match accepted (blockLineCache).
 	blockLines blockLineCache
-	// viewers finds the windows showing a block container by position.
+	// viewers finds windows by block position or vehicle identity.
 	viewers containerViewerIndex
 
 	// structures is the template cache /place and the structure blocks share.
@@ -673,6 +673,7 @@ type Server struct {
 	// the boat tick touches it.
 	boatScratch map[*world.World]*boatWorldBodies
 	boats       []*boatEntity
+	boatOrder   uint64 // appends to boats; guarded by boatsMu
 	boatChunks  entity.ChunkIndex[*boatEntity]
 	hullRoots   hullRoots
 	// hullMap is the reused result of hullsByWorld and nearHullsByWorld.
@@ -693,6 +694,7 @@ type Server struct {
 	// answer takes it alone outside the engine's own lock.
 	minecartsMu    sync.Mutex
 	minecarts      []*minecartEntity
+	cartOrder      uint64 // appends to minecarts; guarded by minecartsMu
 	minecartChunks entity.ChunkIndex[*minecartEntity]
 	// vehicleMarks is each hull's and cart's transform at the last VehicleMoveEvent pass; tick goroutine only.
 	vehicleMarks map[uuid.UUID]markState

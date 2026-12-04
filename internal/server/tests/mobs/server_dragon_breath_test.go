@@ -1,7 +1,6 @@
 package mobs
 
 import (
-	"github.com/google/uuid"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/config"
@@ -12,6 +11,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
+	"github.com/google/uuid"
 )
 
 func dragonBreathWorld(t *testing.T) (*server.Server, *servertest.Client, int32) {
@@ -140,5 +140,68 @@ func TestADragonStrafesWithABreathCloudThatFillsABottle(t *testing.T) {
 	_, after, _ := srv.CloudState(wire.cloudUUID)
 	if after != before-0.5 {
 		t.Fatalf("bottling radius %v -> %v, want a loss of 0.5", before, after)
+	}
+}
+
+// vanilla: BottleItem.use, AreaEffectCloud.serverTick
+func TestCloudRadiusBounds(t *testing.T) {
+	t.Parallel()
+	const name = "Breather"
+	cfg := servertest.HostileTestConfig()
+	cfg.AllowFlight = true
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	srv, c := servertest.Join(t, cfg, name, servertest.OpsListing(t, name))
+	servertest.HoldTicks(t, srv)
+	srv.SetSpawning(false)
+	c.MoveTo(8, 128, 5, 0, 0)
+	c.Settle()
+
+	c.ChatCommand(`summon minecraft:ender_dragon ~ ~ ~32 {UUID:[I;605,110,15,236],NoAI:1b}`)
+	c.Settle()
+	for _, tc := range []struct {
+		name, fields string
+		before, want float32
+		saved        string
+	}{
+		{"bottle", "Owner:[I;605,110,15,236],Radius:0.25f,RadiusPerTick:0f", 0.25, 0, "0.0f"},
+		{"growth", "Radius:31f,RadiusPerTick:2f,WaitTime:0", 31, 32, "32.0f"},
+		{"application", `Age:4,Radius:31f,RadiusOnUse:2f,WaitTime:0,potion_contents:{potion:"minecraft:slowness"}`, 31, 32, "32.0f"},
+	} {
+		c.Run(t, tc.name, func(t *testing.T) {
+			c.ChatCommand(`summon minecraft:area_effect_cloud ~ ~ ~ {Tags:["` + tc.name + `"],Duration:300,` + tc.fields + "}")
+			cloud := c.AwaitSpawn(protocol.EntityTypeAreaEffectCloud)
+			checkRadius := func(want float32) {
+				t.Helper()
+				meta := c.AwaitMetadataFor(cloud.EntityID)
+				if radius := servertest.MetaOf(meta, protocol.MetadataIndexCloudRadius); radius == nil {
+					t.Error("cloud metadata is missing its radius")
+				} else if radius.FloatVal != want {
+					t.Errorf("tracked radius = %g, want %g", radius.FloatVal, want)
+				}
+			}
+			checkRadius(tc.before)
+			c.Settle()
+
+			if tc.name == "bottle" {
+				srv.GiveSlot(name, player.HotbarSlot, protocol.ItemStack{ItemID: int32(registry.ItemGlassBottle), Count: 1})
+				c.Settle()
+				servertest.UseHeld(c, 0, -90)
+				c.Settle()
+				if stack := srv.InventorySlot(name, player.HotbarSlot); stack.ItemID != int32(registry.ItemDragonBreath) || stack.Count != 1 {
+					t.Fatalf("filled bottle = %+v, want one dragon's breath", stack)
+				}
+			}
+			servertest.RunTicks(t, srv, 1)
+			checkRadius(tc.want)
+			if tc.name == "application" {
+				if _, _, ok := srv.PlayerEffect(name, "minecraft:slowness"); !ok {
+					t.Error("cloud did not apply slowness")
+				}
+			}
+			c.Settle()
+			c.ChatCommand("data get entity @e[type=minecraft:area_effect_cloud,tag=" + tc.name + ",limit=1] Radius")
+			display := servertest.EntityDisplayComponent("minecraft:area_effect_cloud", "entity.minecraft.area_effect_cloud", cloud.Uuid)
+			c.ExpectCommandFeedbackText("commands.data.entity.query", display, servertest.NBTArg(tc.saved))
+		})
 	}
 }

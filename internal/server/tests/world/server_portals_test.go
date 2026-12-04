@@ -109,6 +109,7 @@ func TestStandingInAPortalTravelsToTheNether(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.NetherTestConfig(t, servertest.BlockTestConfig())
 	srv, c := servertest.Join(t, cfg, "Traveller")
+	servertest.HoldTicks(t, srv)
 
 	_, portalX, portalZ, bedrock := servertest.PortalStates(t)
 	servertest.BuildFrame(t, srv)
@@ -116,14 +117,13 @@ func TestStandingInAPortalTravelsToTheNether(t *testing.T) {
 	c.PlaceBlock(servertest.PortalInnerX0, servertest.PortalFloorY-1, servertest.PortalInnerZ, protocol.FaceTop)
 	c.Settle()
 
-	// Stand in it, the way the client falls into the block from the front.
-	// Creative crosses on the first tick of standing.
+	// The first creative portal tick starts the crossing. The destination
+	// search and chunk sender run off the tick loop.
 	c.MoveTo(float64(servertest.PortalInnerX0)+0.5, servertest.PortalFloorY, servertest.PortalInnerZ+0.5, 0, 0)
+	c.Settle()
+	servertest.RunTicks(t, srv, 1)
 
-	// The crossing arrives as a Respawn naming the nether, the data kept
-	// (0x03, the docs' "portals or teleports") and the cooldown armed
-	// against an immediate bounce.
-	data := c.ExpectWithinTicks(srv, 200, protocol.IDPlayRespawn)
+	data := c.AwaitPacket(protocol.IDPlayRespawn)
 	r := protocol.NewReader(data)
 	if got := r.ReadVarInt(); got != registry.MustID("minecraft:dimension_type", world.NetherType) {
 		t.Errorf("respawn dimension type = %d, want the nether's", got)
@@ -139,12 +139,9 @@ func TestStandingInAPortalTravelsToTheNether(t *testing.T) {
 	r.ReadBool()
 	r.ReadBool()
 	r.ReadBool() // debug, superflat, death location
-	// The cooldown was armed at the player's 10 ticks and has been ticking
-	// down since; the packet carries what is left when it is built, so a
-	// travel that took a moment sending (its destination search and build)
-	// shows a little less.
-	if cooldown := r.ReadVarInt(); cooldown <= 0 || cooldown > 10 {
-		t.Errorf("respawn portal cooldown = %d, want the player's 10-tick cooldown partly spent", cooldown)
+	// The crossing tick arms the cooldown, and the held loop keeps it there.
+	if cooldown := r.ReadVarInt(); cooldown != 10 {
+		t.Errorf("respawn portal cooldown = %d, want 10", cooldown)
 	}
 	r.ReadVarInt() // sea level
 	if kept := r.ReadU8(); kept != 0x03 {
@@ -157,7 +154,7 @@ func TestStandingInAPortalTravelsToTheNether(t *testing.T) {
 	// The nether's own stream arrives around the place the crossing put the
 	// player, and is read through the way a client does — the arrival is
 	// not standing anywhere until it has.
-	c.ExpectViewWithinTicks(srv, 200)
+	servertest.AwaitViewSent(t, c)
 
 	// The arrival: in the nether, standing in a portal the server built
 	// where the nether can stand on something, an eighth of the way in.
@@ -165,7 +162,8 @@ func TestStandingInAPortalTravelsToTheNether(t *testing.T) {
 		t.Fatalf("dimension = %q, want the nether", got)
 	}
 	pos := srv.PlayerPosition("Traveller")
-	feet := srv.BlockInDimension(world.NetherName, blockOfFloor(pos.X), int32(pos.Y), blockOfFloor(pos.Z))
+	x, z := blockOfFloor(pos.X), blockOfFloor(pos.Z)
+	feet := srv.BlockInDimension(world.NetherName, x, int32(pos.Y), z)
 	if feet != portalX && feet != portalZ {
 		t.Errorf("the nether arrival stands in block %d, want a nether portal's", feet)
 	}
@@ -177,9 +175,9 @@ func TestStandingInAPortalTravelsToTheNether(t *testing.T) {
 	}
 
 	// The chunk under the arrival is the nether's own: bedrock at y 0.
-	servertest.WaitFor(t, srv, 200, func() bool {
-		return srv.LoadBlockInDimension(world.NetherName, blockOfFloor(pos.X), 0, blockOfFloor(pos.Z)) == bedrock
-	})
+	if got := srv.LoadBlockInDimension(world.NetherName, x, 0, z); got != bedrock {
+		t.Errorf("block under the Nether arrival at y=0 = %d, want bedrock", got)
+	}
 }
 
 // TestNetherPortalPreservesPlayerOffsetAndLook checks both exit axes and the return trip.

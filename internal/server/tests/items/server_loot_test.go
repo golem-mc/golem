@@ -1,12 +1,12 @@
 package items
 
 import (
-	"github.com/golem-mc/golem/internal/server/servertest"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -124,59 +124,79 @@ func TestAFortunePickaxeWidensTheDiamonds(t *testing.T) {
 // samples for the bare-handed and enchanted breaks.
 func TestOakLeavesDropTheirChances(t *testing.T) {
 	t.Parallel()
-	srv, c := servertest.Dial(t, servertest.SurvivalConfig(), func(s *server.Server) { s.SetAllowFlight(true) })
-	c.Login("Arborist")
-	c.Configure()
-	c.EnterWorld("Arborist")
+	srv, connect := servertest.Start(t, servertest.SurvivalConfig(), func(s *server.Server) { s.SetAllowFlight(true) })
+
+	const (
+		x, y                                 int32 = 2, 70
+		shearsStart, handStart, fortuneStart       = 3, 30, 90
+		shearsCount, chanceCount                   = 20, 40
+	)
 
 	// Persistent leaves, so no decay rolls the shared loot dice between
-	// the breaks and the seed's chances land the same every run.
+	// the breaks. vanilla: LeavesBlock.isRandomlyTicking
 	leaves, ok := registry.FindState("minecraft:oak_leaves", map[string]string{"persistent": "true"})
 	if !ok {
 		t.Fatal("the block registry has no persistent oak leaves")
 	}
 	leafID, _ := registry.ItemID("minecraft:oak_leaves")
-	srv.LootSequenceSeed("minecraft:blocks/oak_leaves", 123)
-	servertest.HoldTicks(t, srv)
 
-	placeLeaf := func(x, y, z int32) {
+	// Hold the rows through the test so placement and drop counts cannot
+	// depend on when the moving player's chunk sender loads or unloads them.
+	for z := int32(0); z < fortuneStart+chanceCount; z += 16 {
+		t.Cleanup(srv.HoldChunk(x, z))
+	}
+	for _, row := range [...]struct{ start, count int32 }{
+		{shearsStart, shearsCount},
+		{handStart, chanceCount},
+		{fortuneStart, chanceCount},
+	} {
+		for z := row.start; z < row.start+row.count; z++ {
+			if !srv.SetBlock(x, y, z, leaves) {
+				t.Fatalf("could not place fixture leaf at (%d, %d, %d)", x, y, z)
+			}
+		}
+	}
+
+	c := connect().Join("Arborist")
+	servertest.HoldTicks(t, srv)
+	srv.LootSequenceSeed("minecraft:blocks/oak_leaves", 123)
+
+	breakLeaf := func(z int32, visit func(protocol.ItemStack) bool) {
 		t.Helper()
 		c.MoveStep(float64(x)+0.5, float64(y)+1, float64(z)+3.5, true)
-		servertest.WaitFor(t, srv, 200, func() bool {
-			return srv.SetBlock(x, y, z, leaves)
-		})
+		c.BreakBlock(x, y, z)
+		// Finish the delayed survival dig before starting the next one.
+		servertest.CollectDropsTicks(c, srv, leafTicks, visit)
+		if state := srv.BlockAt(x, y, z); state != registry.BlockStates["minecraft:air"] {
+			t.Fatalf("leaf at (%d, %d, %d) did not break within %d ticks (state %d)", x, y, z, leafTicks, state)
+		}
 	}
 
 	// The shears: every leaf comes out a leaf, and nothing beside it.
 	srv.GiveSlot("Arborist", player.HotbarSlot, plainStack(t, "minecraft:shears"))
-	for i := range 20 {
-		x, y, z := int32(2), int32(70), int32(3+i)
-		placeLeaf(x, y, z)
-		c.BreakBlock(x, y, z)
-		drop, ok := collectDrop(c, srv, "minecraft:oak_leaves")
-		if !ok || drop.Count != 1 || drop.ItemID != leafID {
-			t.Fatalf("shears broke oak leaves at (%d, %d, %d) into %+v, want the leaves themselves", x, y, z, drop)
+	for z := int32(shearsStart); z < shearsStart+shearsCount; z++ {
+		drops := 0
+		breakLeaf(z, func(drop protocol.ItemStack) bool {
+			if drop.ItemID != leafID || drop.Count != 1 {
+				t.Fatalf("shears broke oak leaves at (%d, %d, %d) into %+v, want one oak leaf", x, y, z, drop)
+			}
+			drops++
+			return false
+		})
+		if drops != 1 {
+			t.Fatalf("shears broke oak leaves at (%d, %d, %d) into %d drops, want one", x, y, z, drops)
 		}
 	}
 
 	// Bare hands: the saplings, sticks and apples of the chances, and
 	// nothing else, with the sapling's five per hundred having come up
 	// inside the run.
-	saplings := 0
-	for i := range 40 {
-		x, y, z := int32(2), int32(70), int32(30+i)
-		srv.GiveSlot("Arborist", player.HotbarSlot, protocol.ItemStack{})
-		placeLeaf(x, y, z)
-		c.BreakBlock(x, y, z)
-		// A hand takes five ticks to the leaf, so the break lands
-		// behind the click; waiting for it keeps the next click's dig off
-		// the one still waiting to be finished.
-		servertest.CollectDropsTicks(c, srv, leafTicks, func(got protocol.ItemStack) bool {
+	srv.GiveSlot("Arborist", player.HotbarSlot, protocol.ItemStack{})
+	for z := int32(handStart); z < handStart+chanceCount; z++ {
+		breakLeaf(z, func(got protocol.ItemStack) bool {
 			name, _ := registry.ItemName(got.ItemID)
 			switch name {
-			case "minecraft:oak_sapling":
-				saplings++
-			case "minecraft:stick", "minecraft:apple":
+			case "minecraft:oak_sapling", "minecraft:stick", "minecraft:apple":
 			default:
 				t.Errorf("a hand-broken oak leaf dropped %s, which its table does not name", name)
 			}
@@ -185,7 +205,7 @@ func TestOakLeavesDropTheirChances(t *testing.T) {
 	}
 	// The saplings are counted where they lie, not off the client's short
 	// windows, which a slow machine's late drops would slip past.
-	saplings = saplingsLying(t, srv, 30, 69)
+	saplings := saplingsLying(t, srv, handStart, handStart+chanceCount-1)
 	if saplings == 0 {
 		t.Errorf("forty hand-broken leaves never dropped a sapling at the table's chance")
 	}
@@ -193,17 +213,10 @@ func TestOakLeavesDropTheirChances(t *testing.T) {
 	// Fortune III: the sapling's chance is the table's top entry now, and
 	// the run is long enough to tell it from the plain one's five.
 	srv.GiveSlot("Arborist", player.HotbarSlot, enchantStack(t, "minecraft:iron_hoe", "minecraft:fortune", 3))
-	fortuned := 0
-	for i := range 40 {
-		x, y, z := int32(2), int32(70), int32(90+i)
-		placeLeaf(x, y, z)
-		c.BreakBlock(x, y, z)
-		// The hoe's share of a leaf takes a few ticks, so the break lands
-		// behind the click; waiting for it keeps the next click's dig off
-		// the one still waiting to be finished.
-		servertest.CollectDropsTicks(c, srv, leafTicks, func(protocol.ItemStack) bool { return false })
+	for z := int32(fortuneStart); z < fortuneStart+chanceCount; z++ {
+		breakLeaf(z, func(protocol.ItemStack) bool { return false })
 	}
-	fortuned = saplingsLying(t, srv, 90, 129)
+	fortuned := saplingsLying(t, srv, fortuneStart, fortuneStart+chanceCount-1)
 	if fortuned <= saplings {
 		t.Errorf("fortune III rolled %d saplings of forty leaves, want more than bare hands' %d", fortuned, saplings)
 	}

@@ -48,12 +48,12 @@ func TestStandAndMannequinGravityEffects(t *testing.T) {
 			tag := kind + "_" + tc.name
 			target := "@e[tag=" + tag + ",limit=1]"
 			data := "Tags:[" + tag + "]"
-			if kind == "mannequin" && tc.checkFall {
+			if tc.checkFall {
 				data += fmt.Sprintf(",fall_distance:%vd", bankedFall)
 			}
 			srv.RunLine(fmt.Sprintf("summon %s %.1f %d %.1f {%s}", kind, 2.5+3*float64(col), startY, 2.5+3*float64(row), data))
 			srv.RunLine(fmt.Sprintf(tc.setup, target))
-			if kind == "mannequin" && tc.checkFall {
+			if tc.checkFall {
 				if got := read(t, target, "fall_distance"); got != bankedFall {
 					t.Fatalf("%s started with fall distance %v, want %v", tag, got, bankedFall)
 				}
@@ -69,7 +69,7 @@ func TestStandAndMannequinGravityEffects(t *testing.T) {
 				if got := read(t, target, "Pos[1]") - startY; math.Abs(got-tc.rise) > tc.tolerance {
 					t.Errorf("vertical displacement in 20 ticks = %v, want %v ± %v", got, tc.rise, tc.tolerance)
 				}
-				if kind == "mannequin" && tc.checkFall {
+				if tc.checkFall {
 					// Travel can bank only the current tick's descent after the reset.
 					if got := read(t, target, "fall_distance"); got < 0 || got > tc.maxStepFall {
 						t.Errorf("fall distance = %v, want 0 through %v", got, tc.maxStepFall)

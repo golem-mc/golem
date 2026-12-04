@@ -412,6 +412,26 @@ func BenchmarkHopperCartDistantVehicles(b *testing.B) {
 	}
 }
 
+// BenchmarkHopperCartCompetingContainers is BenchmarkHopperCartDistantVehicles
+// with two empty chest carts sharing the hopper cart's pickup box.
+func BenchmarkHopperCartCompetingContainers(b *testing.B) {
+	for _, n := range []int{0, 256, 2048} {
+		b.Run(fmt.Sprintf("N=%d", n), func(b *testing.B) {
+			s, w := newBlockBenchServer(b, 0)
+			cart := s.spawnMinecart(w, "minecraft:hopper_minecart", 4.5, 64, 4.5)
+			s.spawnMinecart(w, "minecraft:chest_minecart", 4.5, 65, 4.5)
+			s.spawnMinecart(w, "minecraft:chest_minecart", 4.5, 65, 4.5)
+			for i := range n {
+				s.spawnMinecart(w, "minecraft:hopper_minecart", float64(64+i%16), 64, 80)
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				s.hopperCartSuck(cart)
+			}
+		})
+	}
+}
+
 // BenchmarkHopperItemBox measures hopper item-box queries with N unrelated
 // items in distant chunks.
 func BenchmarkHopperItemBox(b *testing.B) {
@@ -438,7 +458,7 @@ func BenchmarkHopperItemBox(b *testing.B) {
 }
 
 // BenchmarkHopperItemBoxMany measures a hopper item-box query that finds N
-// items straddling a chunk border, so the section ordering sorts them.
+// items in section order across a chunk border.
 func BenchmarkHopperItemBoxMany(b *testing.B) {
 	stone := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}
 	for _, n := range []int{2, 16, 64} {

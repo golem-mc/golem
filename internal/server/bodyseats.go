@@ -161,26 +161,33 @@ func (s *Server) newBodyMount(r bodyRider, vehicle uuid.UUID, id int32) *bodyMou
 	return nil
 }
 
-func (s *Server) linkBodyRider(r bodyRider, vehicle uuid.UUID, id int32) bool {
+func (s *Server) linkBodyRider(r bodyRider, vehicle uuid.UUID, id int32) *bodyMount {
 	m := s.newBodyMount(r, vehicle, id)
 	if m == nil || !m.live() {
-		return false
+		return nil
 	}
 	s.fixturesMu.Lock()
 	if !r.riderSeat().mount.CompareAndSwap(nil, m) {
 		s.fixturesMu.Unlock()
-		return false
+		return nil
 	}
 	s.bodyMounts = append(s.bodyMounts, m)
 	s.ridingBodies.Store(int32(len(s.bodyMounts)))
 	s.fixturesMu.Unlock()
+	return m
+}
+
+func (s *Server) restoreBodyRider(seat savedBodySeat) {
+	m := s.linkBodyRider(seat.body, seat.vehicle, 0)
+	if m == nil {
+		return
+	}
 	// A loaded rider is already aboard when the mob ticks before the seat pass.
 	s.mobsMu.Lock()
-	if mount, _ := s.mobByUUIDLocked(vehicle, s.dimensionOfWorld(m.w)); mount != nil && mount.w == m.w {
+	if mount, _ := s.mobByUUIDLocked(m.vehicle, s.dimensionOfWorld(m.w)); mount != nil && mount.w == m.w {
 		mount.mob.SetFixtureOccupied(true)
 	}
 	s.mobsMu.Unlock()
-	return true
 }
 
 func (s *Server) bodyMountsOn(identity uuid.UUID, dst []*bodyMount) []*bodyMount {

@@ -1,10 +1,12 @@
 package plugins_test
 
 import (
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/nbt"
@@ -421,4 +423,56 @@ func TestPluginEntitySpawnReasonsAndPersistence(t *testing.T) {
 			}
 		}
 	})
+}
+
+// vanilla: SummonCommand.createEntity, EntityType.loadPassengersRecursive
+func TestPluginSummonedVehicleRiderSpawnReasons(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.BlockTestConfig()
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	srv, host, _ := worldPlugin(t, cfg)
+
+	join := func() *servertest.Client {
+		servertest.FreezeUntilHeld(t, srv)
+		servertest.ReleaseTicks(t, srv)
+		c := servertest.DialServer(t, srv)
+		c.Join("RiderKeeper")
+		servertest.HoldTicks(t, srv)
+		return c
+	}
+	c := join()
+	vehicles := []string{"oak_boat", "minecart"}
+	for i, kind := range vehicles {
+		line := fmt.Sprintf(`summon %s %d.5 65 5.5 {NoGravity:1b,`+
+			`Passengers:[{id:"minecraft:pig",UUID:[I;4,3,3,%d],NoAI:1b,`+
+			`Passengers:[{id:"minecraft:zombie",UUID:[I;4,3,3,%d],NoAI:1b,Invulnerable:1b}]}]}`,
+			kind, 4+i*4, i*2+1, i*2+2)
+		if out := srv.RunLine(line); len(out) != 1 || out[0].Translate != "commands.summon.success" {
+			t.Fatalf("summon %s: %v", kind, out)
+		}
+	}
+
+	w := host.Overworld()
+	checkReasons := func(when string) {
+		t.Helper()
+		for i, kind := range vehicles {
+			for depth := range 2 {
+				id := servertest.FixtureUUID(4, 3, 3, int32(i*2+depth+1))
+				ent, ok := w.Entity(id)
+				if !ok {
+					t.Errorf("%s rider at depth %d missing %s", kind, depth+1, when)
+					continue
+				}
+				if got := ent.SpawnReason(); got != plugin.SpawnCommand {
+					t.Errorf("%s rider at depth %d %s: SpawnReason() = %v, want SpawnCommand", kind, depth+1, when, got)
+				}
+			}
+		}
+	}
+	checkReasons("before unload")
+	c.Disconnect()
+	servertest.UntilTicks(t, srv, 100, "riders unload", func() bool { return srv.MobCount() == 0 })
+	join()
+	servertest.UntilTicks(t, srv, 40, "riders reload", func() bool { return srv.MobCount() == 2*len(vehicles) })
+	checkReasons("after reload")
 }
