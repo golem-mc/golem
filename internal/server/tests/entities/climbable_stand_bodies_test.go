@@ -105,3 +105,33 @@ func TestStandBodiesSlideDownLadders(t *testing.T) {
 		t.Errorf("mannequin health = %v, want 20", h)
 	}
 }
+
+func TestStandBodiesLiftOnWaterloggedLadders(t *testing.T) {
+	t.Parallel()
+	srv, _ := joinMannequinOp(t, "WaterClimber")
+	srv.RunLine("forceload add 0 0")
+	srv.RunLine("fill 0 109 1 10 113 3 stone")
+	srv.RunLine("fill 1 110 2 9 112 2 water")
+	srv.RunLine("setblock 2 110 2 ladder[facing=north,waterlogged=true]")
+	srv.RunLine("setblock 5 110 2 ladder[facing=north,waterlogged=true]")
+	srv.RunLine("setblock 8 111 2 ladder[facing=north,waterlogged=true]")
+	srv.RunLine("summon mannequin 2.5 111.05 2.5 {Tags:[mannequin_entry],Motion:[0.0d,-0.2d,0.1d]}")
+	srv.RunLine("summon armor_stand 5.5 111.05 2.5 {Tags:[stand_entry],Motion:[0.0d,-0.2d,0.1d]}")
+	srv.RunLine("summon mannequin 8.5 111.05 2.5 {Tags:[mannequin_exit],Motion:[0.0d,-0.2d,0.1d]}")
+	servertest.RunTicks(t, srv, 1)
+	for _, c := range []struct {
+		tag string
+		vy  float64
+	}{{"mannequin_entry", 0.155}, {"stand_entry", 0.155}, {"mannequin_exit", -0.165}} {
+		target := "@e[tag=" + c.tag + ",limit=1]"
+		if y := rconData(t, srv, target, "Pos[1]"); math.Abs(y-110.85) > 0.001 {
+			t.Errorf("%s: Y after 1 tick = %v, want 110.85", c.tag, y)
+		}
+		if vz := rconData(t, srv, target, "Motion[2]"); vz != 0 {
+			t.Errorf("%s: Z velocity after collision = %v, want 0", c.tag, vz)
+		}
+		if vy := rconData(t, srv, target, "Motion[1]"); math.Abs(vy-c.vy) > 1e-6 {
+			t.Errorf("%s: vertical velocity after 1 tick = %v, want %v", c.tag, vy, c.vy)
+		}
+	}
+}
