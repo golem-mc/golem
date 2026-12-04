@@ -6,26 +6,23 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
 func TestStandBodiesSlideDownLadders(t *testing.T) {
 	t.Parallel()
-	cfg := servertest.BlockTestConfig()
-	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
-	srv, _ := servertest.Join(t, cfg, "Climber", servertest.OpsListing(t, "Climber"))
-	servertest.HoldTicks(t, srv)
+	srv, _ := joinMannequinOp(t, "Climber")
 	srv.RunLine("forceload add 0 0")
 	srv.RunLine("fill 0 99 0 15 120 6 air")
 	srv.RunLine("fill 0 99 0 15 99 6 stone")
-	for _, x := range []int{1, 4, 7, 10} {
+	for _, x := range []int{1, 4, 7} {
 		srv.RunLine("fill " + strconv.Itoa(x) + " 100 3 " + strconv.Itoa(x) + " 110 3 stone")
 		srv.RunLine("fill " + strconv.Itoa(x) + " 100 2 " + strconv.Itoa(x) + " 110 2 ladder[facing=north]")
 	}
-	// A single rung under a wall: a body falling into the wall leaves the rung's cell on its first step.
 	srv.RunLine("fill 13 100 3 13 112 3 stone")
 	srv.RunLine("setblock 13 110 2 ladder[facing=north]")
+	srv.RunLine("fill 10 100 3 10 112 3 stone")
+	srv.RunLine("setblock 10 110 2 ladder[facing=north]")
 
 	read := func(target, path string) float64 {
 		t.Helper()
@@ -44,7 +41,11 @@ func TestStandBodiesSlideDownLadders(t *testing.T) {
 	srv.RunLine("summon armor_stand 4.5 110 2.5 {Tags:[stand_top]}")
 	srv.RunLine("summon mannequin 7.5 105 2.5 {Tags:[mannequin_low]}")
 	srv.RunLine("summon mannequin 13.5 110.05 2.5 {Tags:[mannequin_edge],Motion:[0.0d,-0.3d,0.1d]}")
+	srv.RunLine("summon mannequin 10.5 111.05 2.5 {Tags:[mannequin_entry],Motion:[0.0d,-0.3d,0.1d]}")
 	servertest.RunTicks(t, srv, 6)
+	if y := read("@e[tag=mannequin_entry,limit=1]", "Pos[1]"); math.Abs(y-110.592) > 0.001 {
+		t.Errorf("mannequin entering the rung: Y after 6 ticks = %v, want 110.592", y)
+	}
 	if y := read("@e[tag=mannequin_edge,limit=1]", "Pos[1]"); math.Abs(y-108.049) > 0.001 {
 		t.Errorf("mannequin leaving the rung: Y after 6 ticks = %v, want 108.049", y)
 	}

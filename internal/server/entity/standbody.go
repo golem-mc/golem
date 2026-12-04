@@ -139,7 +139,7 @@ func (s *StandBody) travel(w World, box AABB, halfWidth, baseGravity float64, sl
 		}
 		var blockedXZ bool
 		s.OnGround, landed, blockedXZ = s.move(w, box, halfWidth, gravity)
-		if blockedXZ && climbing {
+		if blockedXZ {
 			if _, climbing = climbableAt(w, s.X, s.Y, s.Z); climbing {
 				s.VY = climbUp
 			}
