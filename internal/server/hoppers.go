@@ -629,9 +629,7 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 	}
 	if needsSort {
 		slices.SortFunc(found, func(a, b *itemEntity) int {
-			ax, ay, az := sectionSortKey(a)
-			bx, by, bz := sectionSortKey(b)
-			return cmp.Or(cmp.Compare(ax, bx), cmp.Compare(az, bz), cmp.Compare(ay, by), cmp.Compare(a.sectionOrder, b.sectionOrder))
+			return cmp.Or(sectionSortKey(a).Compare(sectionSortKey(b)), cmp.Compare(a.sectionOrder, b.sectionOrder))
 		})
 	}
 	return found
@@ -640,9 +638,9 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 // sectionSortKey is an item's section coordinates in vanilla's visiting
 // order: the section set is sorted by the packed long, whose Z and Y fields
 // compare as unsigned, so negative sections come after positive ones.
-func sectionSortKey(it *itemEntity) (x int32, y, z uint32) {
+func sectionSortKey(it *itemEntity) world.SectionKey {
 	fx, fy, fz := it.item.FeetPosition()
-	return world.ChunkOf(fx), uint32(world.ChunkOf(fy)) & 0xFFFFF, uint32(world.ChunkOf(fz)) & 0x3FFFFF
+	return world.SectionKeyOf(fx, fy, fz)
 }
 
 // syncContainerViewers tells each viewer of the container at a position

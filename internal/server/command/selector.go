@@ -462,6 +462,7 @@ func (sel *Selector) query(src Source, pos player.Position) EntityQuery {
 	}
 	if minX, minY, minZ, maxX, maxY, maxZ, ok := sel.volume(pos); ok {
 		q.Box = &[6]float64{minX, minY, minZ, maxX, maxY, maxZ}
+		q.SectionOrder = true
 	}
 	return q
 }

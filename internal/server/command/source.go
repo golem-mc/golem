@@ -24,8 +24,10 @@ type EntityQuery struct {
 	Type      string      // an entity type's name; "" for any
 	Dimension string      // a dimension's name; "" for every dimension
 	Box       *[6]float64 // min x, y, z then max x, y, z; nil for anywhere
-	UUID      *uuid.UUID  // the one entity asked for; nil for any
-	Tags      []TagFilter // every one must pass
+	// SectionOrder lists results in vanilla's section order instead of entity ID order.
+	SectionOrder bool
+	UUID         *uuid.UUID  // the one entity asked for; nil for any
+	Tags         []TagFilter // every one must pass
 
 	// Limit bounds results passing Accept (nil accepts all); 0 is unlimited.
 	// Results have the lowest entity IDs first.

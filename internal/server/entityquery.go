@@ -149,7 +149,7 @@ func (q *entityQuery) filters() *command.EntityQuery {
 type entityCandidate struct {
 	id   int32
 	d    float64 // squared distance to the query's Anchor
-	sec  sectionKey
+	sec  world.SectionKey
 	ref  any
 	kind *entityQueryKind // nil for a player, which is already a command.Entity
 }
@@ -166,7 +166,6 @@ func (q *entityQuery) byDistance() bool {
 	return q.Limit > 0 && (q.Order == commandsyntax.OrderNearest || q.Order == commandsyntax.OrderFurthest)
 }
 
-// compareCandidates orders by the query's sort, ties by entity ID.
 func (q *entityQuery) compareCandidates(a, b entityCandidate) int {
 	if q.byDistance() && a.d != b.d {
 		if (a.d < b.d) == (q.Order == commandsyntax.OrderNearest) {
@@ -174,32 +173,20 @@ func (q *entityQuery) compareCandidates(a, b entityCandidate) int {
 		}
 		return 1
 	}
-	if q.Box != nil {
-		if c := compareSections(a.sec, b.sec); c != 0 {
+	if q.SectionOrder {
+		if c := a.sec.Compare(b.sec); c != 0 {
 			return c
 		}
 	}
+	// Entity ID stands in for section entry order, right for bodies that never crossed a section border.
 	return cmp.Compare(a.id, b.id)
 }
 
-// sectionKey is a body's chunk section: X, Z, Y.
-type sectionKey [3]int32
-
-func sectionOf(x, y, z float64) sectionKey {
-	return sectionKey{int32(math.Floor(x)) >> 4, int32(math.Floor(z)) >> 4, int32(math.Floor(y)) >> 4}
-}
-
-// compareSections is vanilla's section visit order: X low to high, then Z and Y as unsigned bit fields.
-// Entity ID stands in for entering the section, right for bodies that have not crossed a border since spawning.
-// vanilla: EntitySectionStorage.forEachAccessibleNonEmptySection
-func compareSections(a, b sectionKey) int {
-	if c := cmp.Compare(a[0], b[0]); c != 0 {
-		return c
+func (q *entityQuery) sectionOf(x, y, z float64) world.SectionKey {
+	if !q.SectionOrder {
+		return world.SectionKey{}
 	}
-	if c := cmp.Compare(uint32(a[1])&0x3FFFFF, uint32(b[1])&0x3FFFFF); c != 0 {
-		return c
-	}
-	return cmp.Compare(uint32(a[2])&0xFFFFF, uint32(b[2])&0xFFFFF)
+	return world.SectionKeyOf(x, y, z)
 }
 
 func (q *entityQuery) distance(x, y, z float64) float64 {
