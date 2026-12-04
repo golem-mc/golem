@@ -230,35 +230,20 @@ func nautilusSpawnOk(w SpawnWorld, x, y, z int32) bool {
 	return y >= sea-25 && y <= sea-5 && rules.IsWater(w.BlockAt(x, y, z)) && rules.IsWater(w.BlockAt(x, y-1, z)) && registry.BlockOf(w.BlockAt(x, y+1, z)) == registry.BlockWater
 }
 
-func (m *Mob) nautilusFields(out nbt.CompoundTag, load bool) {
-	tag := out.Entries()
+func (m *Mob) nautilusFields(c mobCodec) {
 	n := &m.Nautilus
-	memories := brainMemories(tag)
-	saved := m.newMemoryMap()
-	for _, key := range []struct {
-		name  string
-		ticks *int
-	}{
-		{"minecraft:attack_target_cooldown", &n.attackCooldown},
-		{"minecraft:charge_cooldown_ticks", &n.chargeCooldown},
-	} {
-		if load {
-			c, _ := nbt.Get[nbt.Compound](memories, key.name)
-			value, _ := nbt.IntValue(c["value"])
-			*key.ticks = max(0, int(value))
-		} else if *key.ticks > 0 {
-			saved.Set(key.name, memoryTag(nbt.Int(*key.ticks)))
-		}
-	}
-	if load {
+	m.brainFields(c, func(memories nbt.Compound) {
+		n.attackCooldown = brainTicks(memories, "minecraft:attack_target_cooldown")
+		n.chargeCooldown = brainTicks(memories, "minecraft:charge_cooldown_ticks")
 		anger, _ := nbt.Get[nbt.Compound](memories, "minecraft:angry_at")
 		n.angryUUID, _ = nbt.UUIDField(anger, "value")
 		ttl, _ := nbt.LongValue(anger["ttl"])
 		n.angerUntil, n.angryAt = m.Age+int(max(0, ttl)), 0
-		return
-	}
-	if n.angerUntil > m.Age && n.angryUUID != uuid.Nil {
-		saved.Set("minecraft:angry_at", memoryTag(nbt.UUIDToIntArray(n.angryUUID), int64(n.angerUntil-m.Age)))
-	}
-	out.Set("Brain", brainTag(saved))
+	}, func(saved *memoryMap) {
+		saved.setPositive("minecraft:attack_target_cooldown", n.attackCooldown)
+		saved.setPositive("minecraft:charge_cooldown_ticks", n.chargeCooldown)
+		if n.angerUntil > m.Age && n.angryUUID != uuid.Nil {
+			saved.Set("minecraft:angry_at", memoryTag(nbt.UUIDToIntArray(n.angryUUID), int64(n.angerUntil-m.Age)))
+		}
+	})
 }

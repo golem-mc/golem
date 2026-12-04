@@ -303,11 +303,11 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 			c.flag("CannotHunt", &m.barter.CannotHunt, 0)
 			fallthrough
 		default:
-			m.piglinBrainFields(c.output(), load)
+			m.piglinBrainFields(c)
 		}
 	case TypeGoat:
 		c.flag("IsScreamingGoat", &m.Goat.Screaming, 0)
-		m.goatBrainFields(c.output(), c.load)
+		m.goatBrainFields(c)
 		c.flag("HasLeftHorn", &m.Goat.NoLeftHorn, mobInvert|mobKeepAbsent)
 		c.flag("HasRightHorn", &m.Goat.NoRightHorn, mobInvert|mobKeepAbsent)
 	case TypeFox:
@@ -345,7 +345,7 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 		c.flag("IsChickenJockey", &m.ChickenJockey, mobOnlyTrue)
 		mobInteger(&c, "EggLayTime", &m.EggTimer, mobPositive)
 	case TypeFrog:
-		m.frogBrainFields(c.output(), c.load)
+		m.frogBrainFields(c)
 	case TypeTurtle:
 		if !load {
 			c.set(homePosKey, nbt.IntArray{m.Home.X, m.Home.Y, m.Home.Z})
@@ -398,7 +398,7 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 	case TypeWanderingTrader:
 		c.optionalPos("wander_target", &m.WanderTarget)
 	case TypeWarden:
-		m.wardenFields(c.output(), load)
+		m.wardenFields(c)
 	case TypeShulker:
 		m.shulkerFields(c)
 	case TypeMooshroom:
@@ -484,17 +484,17 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 	}
 	m.dragonFields(c)
 	if !load {
-		m.savePandaGenes(c.out)
+		m.pandaGenes(c)
 	}
 	if m.Type == TypeTadpole {
 		m.tadpoleFields(c)
-		m.tadpoleBrainFields(c.output(), load)
+		m.tadpoleBrainFields(c)
 	}
 	if IsNautilus(m.Type) {
-		m.nautilusFields(c.output(), load)
+		m.nautilusFields(c)
 	}
 	if m.Type == TypeSniffer {
-		m.snifferFields(c.output(), load)
+		m.snifferFields(c)
 	}
 	if m.HasAnger() {
 		m.angerFields(c, now())

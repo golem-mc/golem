@@ -855,44 +855,22 @@ func (m *Mob) loadBrain(c nbt.Compound) {
 	brain, _ := nbt.Get[nbt.Compound](c, "Brain")
 	vb.brainRest = m.loadMemoryMap(brain["memories"])
 	for _, k := range slices.Clone(vb.brainRest.keys) {
-		tag := vb.brainRest.entries[k]
-		value := func() (nbt.Tag, bool) {
-			e, ok := nbt.CompoundView(tag)
-			if !ok {
-				return nil, false
-			}
-			v, ok := e["value"]
-			return v, ok
-		}
-		pos := func() *GlobalPos {
-			v, _ := value()
-			c, ok := nbt.CompoundView(v)
-			if !ok {
-				return nil
-			}
-			dim, ok := nbt.Get[nbt.String](c, "dimension")
-			p, ok2 := nbt.Get[nbt.IntArray](c, "pos")
-			if !ok || !ok2 || len(p) != 3 {
-				return nil
-			}
-			return &GlobalPos{Dim: string(dim), X: p[0], Y: p[1], Z: p[2]}
-		}
-		long := func() int64 { v, _ := value(); n, _ := nbt.LongValue(v); return n }
+		e, _ := nbt.CompoundView(vb.brainRest.entries[k])
 		switch k {
 		case memHomeKey:
-			vb.home = pos()
+			vb.home = memoryGlobalPos(e)
 		case memJobKey:
-			vb.jobSite = pos()
+			vb.jobSite = memoryGlobalPos(e)
 		case memPotentialKey:
-			vb.potentialJobSite = pos()
+			vb.potentialJobSite = memoryGlobalPos(e)
 		case memMeetingKey:
-			vb.meetingPoint = pos()
+			vb.meetingPoint = memoryGlobalPos(e)
 		case memSleptKey:
-			vb.lastSlept = long()
+			vb.lastSlept, _ = nbt.LongValue(e["value"])
 		case memWokenKey:
-			vb.lastWoken = long()
+			vb.lastWoken, _ = nbt.LongValue(e["value"])
 		case memWorkedKey:
-			vb.lastWorkedAtPoi = long()
+			vb.lastWorkedAtPoi, _ = nbt.LongValue(e["value"])
 		default:
 			continue
 		}

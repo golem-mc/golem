@@ -514,31 +514,20 @@ func (g *axolotlHuntGoal) Stop(t *tickView) {
 }
 
 func (m *Mob) axolotlBrain(c mobCodec) {
-	if !c.load {
-		memories := m.newMemoryMap()
-		if m.axolotl.huntingCooldown > 0 {
-			memories.Set("minecraft:has_hunting_cooldown", memoryTag(nbt.Byte(1), int64(m.axolotl.huntingCooldown)))
+	a := &m.axolotl
+	m.brainFields(c, func(memories nbt.Compound) {
+		cooldown, _ := nbt.Get[nbt.Compound](memories, "minecraft:has_hunting_cooldown")
+		a.huntingCooldown = 0
+		if nbt.BoolField(cooldown, "value") {
+			a.huntingCooldown, _ = nbt.LongValue(cooldown["ttl"])
 		}
-		if m.axolotl.playDead > 0 {
-			memories.Set("minecraft:play_dead_ticks", memoryTag(nbt.Int(m.axolotl.playDead)))
+		a.playDead = int(brainInt(memories, "minecraft:play_dead_ticks"))
+		a.temptationCooldown = int(brainInt(memories, "minecraft:temptation_cooldown_ticks"))
+	}, func(memories *memoryMap) {
+		if a.huntingCooldown > 0 {
+			memories.Set("minecraft:has_hunting_cooldown", memoryTag(nbt.Byte(1), int64(a.huntingCooldown)))
 		}
-		if m.axolotl.temptationCooldown > 0 {
-			memories.Set("minecraft:temptation_cooldown_ticks", memoryTag(nbt.Int(m.axolotl.temptationCooldown)))
-		}
-		c.set("Brain", brainTag(memories))
-		return
-	}
-	brain, _ := nbt.CompoundView(c.tag["Brain"])
-	stored, _ := nbt.Get[nbt.Compound](brain, "memories")
-	cooldown, _ := nbt.Get[nbt.Compound](stored, "minecraft:has_hunting_cooldown")
-	m.axolotl.huntingCooldown = 0
-	if nbt.BoolField(cooldown, "value") {
-		m.axolotl.huntingCooldown, _ = nbt.LongValue(cooldown["ttl"])
-	}
-	playDead, _ := nbt.Get[nbt.Compound](stored, "minecraft:play_dead_ticks")
-	playTicks, _ := nbt.IntValue(playDead["value"])
-	m.axolotl.playDead = int(playTicks)
-	temptation, _ := nbt.Get[nbt.Compound](stored, "minecraft:temptation_cooldown_ticks")
-	temptTicks, _ := nbt.IntValue(temptation["value"])
-	m.axolotl.temptationCooldown = int(temptTicks)
+		memories.setPositive("minecraft:play_dead_ticks", a.playDead)
+		memories.setPositive("minecraft:temptation_cooldown_ticks", a.temptationCooldown)
+	})
 }

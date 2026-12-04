@@ -363,11 +363,27 @@ func (m *Mob) snifferDigging() bool {
 	return m.Type == TypeSniffer && m.Sniffer.State == SnifferDigging
 }
 
-func (m *Mob) snifferFields(out nbt.CompoundTag, load bool) {
-	tag := out.Entries()
+func (m *Mob) snifferFields(c mobCodec) {
 	b := &m.Sniffer
-	if !load {
-		memories := m.newMemoryMap()
+	m.brainFields(c, func(memories nbt.Compound) {
+		b.sniffCooldown, b.explored = 0, nil
+		if cooldown, ok := nbt.Get[nbt.Compound](memories, "minecraft:sniff_cooldown"); ok {
+			if _, unit := nbt.CompoundView(cooldown["value"]); unit {
+				ttl, _ := nbt.LongValue(cooldown["ttl"])
+				b.sniffCooldown = int(max(ttl, 0))
+			}
+		}
+		explored, _ := nbt.Get[nbt.Compound](memories, "minecraft:sniffer_explored_positions")
+		list, _ := nbt.Get[nbt.List](explored, "value")
+		for _, item := range list.Items {
+			entry, _ := nbt.CompoundView(item)
+			dim, _ := nbt.Get[nbt.String](entry, "dimension")
+			pos, _ := nbt.Get[nbt.IntArray](entry, "pos")
+			if len(pos) == 3 {
+				b.explored = append(b.explored, snifferSpot{string(dim), Waypoint{pos[0], pos[1], pos[2]}})
+			}
+		}
+	}, func(memories *memoryMap) {
 		if b.sniffCooldown > 0 {
 			memories.Set("minecraft:sniff_cooldown", memoryTag(nbt.NewOrderedCompound(0), int64(b.sniffCooldown)))
 		}
@@ -378,26 +394,5 @@ func (m *Mob) snifferFields(out nbt.CompoundTag, load bool) {
 			}
 			memories.Set("minecraft:sniffer_explored_positions", memoryTag(nbt.NewList(items)))
 		}
-		out.Set("Brain", brainTag(memories))
-		return
-	}
-	b.sniffCooldown, b.explored = 0, nil
-	brain, _ := nbt.Get[nbt.Compound](tag, "Brain")
-	memories, _ := nbt.Get[nbt.Compound](brain, "memories")
-	if cooldown, ok := nbt.Get[nbt.Compound](memories, "minecraft:sniff_cooldown"); ok {
-		if _, unit := nbt.CompoundView(cooldown["value"]); unit {
-			ttl, _ := nbt.LongValue(cooldown["ttl"])
-			b.sniffCooldown = int(max(ttl, 0))
-		}
-	}
-	explored, _ := nbt.Get[nbt.Compound](memories, "minecraft:sniffer_explored_positions")
-	list, _ := nbt.Get[nbt.List](explored, "value")
-	for _, item := range list.Items {
-		entry, _ := nbt.CompoundView(item)
-		dim, _ := nbt.Get[nbt.String](entry, "dimension")
-		pos, _ := nbt.Get[nbt.IntArray](entry, "pos")
-		if len(pos) == 3 {
-			b.explored = append(b.explored, snifferSpot{string(dim), Waypoint{pos[0], pos[1], pos[2]}})
-		}
-	}
+	})
 }

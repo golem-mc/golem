@@ -83,7 +83,7 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 		}
 	}
 	m.readRolledAttributes(compound)
-	m.loadPandaGenes(compound)
+	m.pandaGenes(c)
 	m.restoreFirst(c)
 	m.loadAttributes(compound)
 	m.healthField(c)
