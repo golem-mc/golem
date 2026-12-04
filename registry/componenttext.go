@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: ComponentSerialization.StrictEither, FuzzyCodec
 func (lookup *TagLookup) textContentDiagnostic(fields nbt.Compound) (string, bool) {
 	raw, typed := fields["type"]
 	if !typed {
