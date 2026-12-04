@@ -34,8 +34,6 @@ func anvilTake(view View, inv *player.Inventory, answer rules.AnvilAnswer, outco
 	outcome.AnvilCost = answer.Cost
 }
 
-// anvilResultSlot is the result slot's click handling: the offer is what the
-// anvil makes now and the player can pay for, and one take ends a click.
 var anvilResultSlot = resultSlot{
 	slot: AnvilResultSlot,
 	offer: func(view View, inv *player.Inventory, outcome *Outcome) protocol.ItemStack {

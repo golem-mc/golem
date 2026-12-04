@@ -87,7 +87,6 @@ func (s *Session) bundleRemoveIndex(slot int32, items []protocol.ItemStack) int 
 // Outcome collects a click's changes made under the inventory and block
 // entity locks, so the packets go out after release.
 type Outcome struct {
-	// creative and xpLevel are the clicker's, for the anvil result.
 	creative bool
 	xpLevel  int32
 

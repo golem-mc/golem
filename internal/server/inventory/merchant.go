@@ -218,8 +218,6 @@ func nonEmpty(s protocol.ItemStack) protocol.ItemStack {
 	return s
 }
 
-// merchantResultSlot is the result slot's click handling; a remainder is lost
-// to the recompute.
 var merchantResultSlot = resultSlot{slot: MerchantResultSlot, output: identityStack, take: merchantTake, loseRest: true, sameItem: true}
 
 // SelectTrade handles Select Trade: sets the hint, empties the payments into

@@ -53,8 +53,7 @@ func smithingTake(view View, inv *player.Inventory, outcome *Outcome) {
 	outcome.SmithingTaken = true
 }
 
-// smithingResultSlot is the result slot's click handling.
-var smithingResultSlot = resultSlot{slot: SmithingResultSlot, output: identityStack, take: smithingTake}
+var smithingResultSlot = resultSlot{slot: SmithingResultSlot, output: identityStack, take: smithingTake, loseRest: true}
 
 // smithingAccepts reports whether an empty input takes the stack's kind:
 // template, base or addition by its property set.

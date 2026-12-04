@@ -498,7 +498,6 @@ func (v View) isResult(slot int32) bool {
 	return loc == slotResult
 }
 
-// resultSlotAt is the station result slot a window slot is, or nil.
 func (v View) resultSlotAt(slot int32) *resultSlot {
 	loc, _ := v.resolve(slot)
 	switch loc {

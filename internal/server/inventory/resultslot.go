@@ -5,23 +5,13 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// resultSlot is the click handling of a station's result slot, which takes
-// its inputs when the output leaves it.
 type resultSlot struct {
-	slot int32
-	// offer is what a take would hand over, empty when it cannot happen;
-	// nil is the stored result.
-	offer func(View, *player.Inventory, *Outcome) protocol.ItemStack
-	// output is what a take hands over, called only for a take that happens.
-	output func(*player.Inventory, protocol.ItemStack) protocol.ItemStack
-	// take spends the inputs and flags the outcome for the take's sound.
-	take func(View, *player.Inventory, *Outcome)
-	// once ends a shift click and a Ctrl+Q after one take.
-	once bool
-	// loseRest leaves a shift click's remainder to the recompute instead of
-	// dropping it.
+	slot     int32
+	offer    func(View, *player.Inventory, *Outcome) protocol.ItemStack
+	output   func(*player.Inventory, protocol.ItemStack) protocol.ItemStack
+	take     func(View, *player.Inventory, *Outcome)
+	once     bool
 	loseRest bool
-	// sameItem repeats only while the result is still the same item.
 	sameItem bool
 }
 

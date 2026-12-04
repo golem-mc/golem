@@ -35,8 +35,6 @@ func grindstoneTake(view View, inv *player.Inventory, outcome *Outcome) {
 	outcome.GrindstoneTaken = true
 }
 
-// grindstoneResultSlot is the result slot's click handling; one take ends a
-// click.
 var grindstoneResultSlot = resultSlot{slot: GrindstoneResultSlot, output: identityStack, take: grindstoneTake, once: true, loseRest: true}
 
 // grindstoneCollect is a double click gathering the result: with the same

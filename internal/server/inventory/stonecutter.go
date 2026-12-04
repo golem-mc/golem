@@ -75,5 +75,4 @@ func stonecutterTake(view View, inv *player.Inventory, outcome *Outcome) {
 	outcome.StonecutterTaken = true
 }
 
-// stonecutterResultSlot is the result slot's click handling.
 var stonecutterResultSlot = resultSlot{slot: StonecutterResultSlot, output: identityStack, take: stonecutterTake}
