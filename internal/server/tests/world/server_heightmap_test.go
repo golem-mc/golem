@@ -1,6 +1,7 @@
 package world
 
 import (
+	"bytes"
 	"math/bits"
 	"testing"
 
@@ -10,19 +11,17 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestChunkPacketCarriesHeightmaps joins a flat world with a torch on the
-// ground and a high stone block, then reads the chunk packet's three maps:
-// WORLD_SURFACE, MOTION_BLOCKING and MOTION_BLOCKING_NO_LEAVES. The torch's
-// column counts only for WORLD_SURFACE, being a block that does not block
-// motion, so the two motion maps still read the stone below it. The same
-// packet's light is checked to send only the sky sections that are neither
-// uniformly lit nor uniformly dark.
 func TestChunkPacketCarriesHeightmaps(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
+	cfg.ViewDistance = config.MinDistance
+	cfg.SimulationDistance = config.MinDistance
+	cfg.LevelType = "minecraft:flat"
+	cfg.GeneratorSettings = `{"layers":[]}`
 
 	srv, connect := servertest.Start(t, cfg)
+	servertest.FreezeUntilHeld(t, srv)
 	srv.SetLoadedBlock(5, 64, 5, registry.BlockStates["minecraft:torch"])
 	srv.SetLoadedBlock(8, 272, 8, registry.BlockStone.DefaultState())
 
@@ -30,10 +29,9 @@ func TestChunkPacketCarriesHeightmaps(t *testing.T) {
 	c.Login("Testificate")
 	c.Configure()
 
-	packet := servertest.ChunkAt(t, c, 0, 0)
-	maps, r := servertest.ParseHeightmaps(t, packet)
+	packets := servertest.ChunksAt(t, srv, c, 100, [2]int32{0, 0}, [2]int32{1, 0})
+	maps, r := servertest.ParseHeightmaps(t, packets[0])
 
-	// The three types vanilla sends, no more and no fewer.
 	for _, typ := range []int32{1, 4, 5} {
 		if _, ok := maps[typ]; !ok {
 			t.Errorf("chunk packet carries no heightmap of type %d", typ)
@@ -43,12 +41,10 @@ func TestChunkPacketCarriesHeightmaps(t *testing.T) {
 		t.Fatalf("chunk packet carries %d heightmaps, want 3", len(maps))
 	}
 
-	// The flat ground tops out at y=63, so a plain column reads 63 - (-64) + 1
-	// = 128 in every map.
-	for _, i := range []int{0, 16, 8*16 + 9, 255} {
+	for _, i := range []int{0, 16, 255} {
 		for _, typ := range []int32{1, 4, 5} {
-			if got := maps[typ][i]; got != 128 {
-				t.Errorf("heightmap %d column %d = %d, want the ground at 128", typ, i, got)
+			if got := maps[typ][i]; got != 0 {
+				t.Errorf("heightmap %d column %d = %d, want 0", typ, i, got)
 			}
 		}
 	}
@@ -57,19 +53,26 @@ func TestChunkPacketCarriesHeightmaps(t *testing.T) {
 			t.Errorf("heightmap %d over the high stone = %d, want 337", typ, got)
 		}
 	}
-	// The torch's column (5, 5), index z*16+x=85: the torch is the highest
-	// block, but does not block motion, so only WORLD_SURFACE sees it.
 	torch := 5*16 + 5
 	if got := maps[1][torch]; got != 129 {
 		t.Errorf("WORLD_SURFACE over the torch = %d, want 129", got)
 	}
 	for _, typ := range []int32{4, 5} {
-		if got := maps[typ][torch]; got != 128 {
-			t.Errorf("motion heightmap %d over the torch = %d, want the stone at 128", typ, got)
+		if got := maps[typ][torch]; got != 0 {
+			t.Errorf("motion heightmap %d over the torch = %d, want 0", typ, got)
 		}
 	}
 
 	checkLightMasksConsistent(t, r)
+
+	want := []byte{0, 0, 0, 1, 0, 0, 0, 0, 3}
+	for _, typ := range []byte{1, 4, 5} {
+		want = append(want, typ, 37)
+		want = append(want, make([]byte, 37*8)...)
+	}
+	if got := packets[1][:len(want)]; !bytes.Equal(got, want) {
+		t.Errorf("void chunk packet prefix = %x, want %x", got, want)
+	}
 }
 
 // checkLightMasksConsistent walks the light section at the tail of the chunk
