@@ -49,6 +49,11 @@ func TestFillBeforeTickFreezeSendsLight(t *testing.T) {
 	if light {
 		t.Fatal("the fill's Update Light arrived before the stepped flush")
 	}
+	for c := range cells {
+		if c[1] == 100 && c[0] >= 1 && c[0] <= 3 && c[2] >= 1 && c[2] <= 3 {
+			t.Fatalf("the fill's cell %v arrived before the stepped flush", c)
+		}
+	}
 	edge.ReadTicks(srv, 1, see)
 	if !frozen || steps != 1 {
 		t.Fatalf("frozen = %v, steps = %d, want true and 1", frozen, steps)
