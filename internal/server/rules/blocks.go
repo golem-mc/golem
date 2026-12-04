@@ -64,13 +64,14 @@ func IsClimbable(state uint16, below func() uint16) bool {
 		registry.StateValue(under, registry.PropFacing) == registry.StateValue(state, registry.PropFacing)
 }
 
-func ClimbableAt(w BlockReader, x, y, z int32) (uint16, bool) {
-	state := w.BlockAt(x, y, z)
-	return state, ClimbableFrom(w, state, x, y, z)
+func ClimbableAt(w BlockReader, x, y, z float64) bool {
+	return ClimbableFrom(w, w.BlockAt(int32(math.Floor(x)), int32(math.Floor(y)), int32(math.Floor(z))), x, y, z)
 }
 
-func ClimbableFrom(w BlockReader, state uint16, x, y, z int32) bool {
-	return IsClimbable(state, func() uint16 { return w.BlockAt(x, y-1, z) })
+func ClimbableFrom(w BlockReader, state uint16, x, y, z float64) bool {
+	return IsClimbable(state, func() uint16 {
+		return w.BlockAt(int32(math.Floor(x)), int32(math.Floor(y))-1, int32(math.Floor(z)))
+	})
 }
 
 var (

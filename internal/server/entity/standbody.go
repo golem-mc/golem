@@ -146,7 +146,7 @@ func (s *StandBody) travel(w World, box AABB, halfWidth, baseGravity float64, sl
 }
 
 func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64, dry bool) (onGround bool, fall float64) {
-	ctx, startY := fallCtx(s.FallDistance), s.Y
+	ctx := fallCtx(s.FallDistance)
 	dx, dy, dz, stuck := s.stuck.scale(s.VX, s.VY, s.VZ)
 	if stuck {
 		s.VX, s.VY, s.VZ = 0, 0, 0
@@ -165,7 +165,7 @@ func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64, dry bool
 	if ay != dy {
 		onGround = dy < 0
 		if onGround {
-			s.VY = s.bounce(w, halfWidth, ax, az, ay, gravity)
+			s.VY = bounceOffGround(w, s.X, s.Y, s.Z, halfWidth, ax, az, s.VY, ay, gravity, airDragFloat, true)
 		} else {
 			s.VY = 0
 		}
@@ -177,28 +177,18 @@ func (s *StandBody) move(w World, box AABB, halfWidth, gravity float64, dry bool
 	if math.Abs(az-dz) >= collisionTolerance {
 		s.VZ, blockedXZ = 0, true
 	}
-	fx, fy, fz := int32(math.Floor(s.X)), int32(math.Floor(s.Y)), int32(math.Floor(s.Z))
-	feet := w.BlockAt(fx, fy, fz)
-	if dry && blockedXZ && rules.ClimbableFrom(w, feet, fx, fy, fz) {
+	feet := feetBlock(w, s.X, s.Y, s.Z)
+	if dry && blockedXZ && rules.ClimbableFrom(w, feet, s.X, s.Y, s.Z) {
 		s.VY = climbUp
 	}
 	f := blockSpeedFactorIn(w, feet, s.X, s.Y, s.Z)
 	s.VX *= f
 	s.VZ *= f
-	return onGround, bankFall(&s.FallDistance, startY, s.Y, onGround)
-}
-
-func (s *StandBody) bounce(w World, halfWidth, ax, az, ay, gravity float64) float64 {
-	if -s.VY <= gravity {
-		return 0
-	}
-	_, _, _, state, _ := rules.OnPosCellMoved(w, s.X, s.Y, s.Z, halfWidth, ax, az, 0, false)
-	return rules.BouncedFall(s.VY, ay, gravity, airDragFloat, rules.BlockBounceRestitution(state, true))
+	return onGround, bankFall(&s.FallDistance, 0, ay, onGround)
 }
 
 func (s *StandBody) onClimbable(w World) bool {
-	_, climbs := rules.ClimbableAt(w, int32(math.Floor(s.X)), int32(math.Floor(s.Y)), int32(math.Floor(s.Z)))
-	return climbs
+	return rules.ClimbableAt(w, s.X, s.Y, s.Z)
 }
 
 func effectiveGravity(baseGravity float64, slowFalling bool) float64 {

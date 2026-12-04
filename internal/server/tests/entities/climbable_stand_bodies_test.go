@@ -39,6 +39,8 @@ func TestStandBodiesSlideDownLadders(t *testing.T) {
 	srv.RunLine("setblock 11 110 12 ladder[facing=north]")
 	srv.RunLine("setblock 11 111 12 skeleton_skull")
 	srv.RunLine("setblock 3 114 -2 slime_block")
+	srv.RunLine("fill 1 110 10 3 112 12 air")
+	srv.RunLine("fill 1 109 10 3 109 12 stone")
 
 	read := func(target, path string) float64 {
 		t.Helper()
@@ -64,15 +66,19 @@ func TestStandBodiesSlideDownLadders(t *testing.T) {
 	srv.RunLine("summon mannequin 7.999999999999999 110.5 6.5 {Tags:[mannequin_edge_x],Motion:[0.0d,-0.1d,0.1d]}")
 	srv.RunLine("summon mannequin 5.6 110.5 8.75 {Tags:[mannequin_corner],Motion:[0.12d,-0.1d,-0.15d]}")
 	srv.RunLine("summon mannequin 3.9 115.05 -1.5 {Tags:[mannequin_slime],Motion:[0.7d,-0.3d,0d]}")
+	srv.RunLine("summon mannequin 2.5 110.0001 11.5 {Tags:[mannequin_short_fall],fall_distance:3.99995d,Motion:[0.0d,-0.6d,0.0d]}")
 	srv.RunLine("summon armor_stand 10.9999 110.5 12.75 {Tags:[stand_short_step],Motion:[0.01d,0.0d,0.1d]}")
 	servertest.RunTicks(t, srv, 2)
 	for _, c := range []struct {
 		tag  string
 		want float64
-	}{{"mannequin_graze", 110.250}, {"mannequin_tolerance", 110.518}, {"mannequin_corner", 110.250}, {"mannequin_edge_x", 110.224}, {"stand_short_step", 110.422}, {"mannequin_slime", 115.228}} {
+	}{{"mannequin_graze", 110.250}, {"mannequin_tolerance", 110.518}, {"mannequin_corner", 110.250}, {"mannequin_edge_x", 110.224}, {"stand_short_step", 110.422}, {"mannequin_slime", 115.228}, {"mannequin_short_fall", 110.0001}} {
 		if y := read("@e[tag="+c.tag+",limit=1]", "Pos[1]"); math.Abs(y-c.want) > 0.001 {
 			t.Errorf("%s: Y after 2 ticks = %v, want %v", c.tag, y, c.want)
 		}
+	}
+	if h := read("@e[tag=mannequin_short_fall,limit=1]", "Health"); h != 19 {
+		t.Errorf("mannequin after a clipped short fall: health = %v, want 19", h)
 	}
 	servertest.RunTicks(t, srv, 4)
 	if y := read("@e[tag=mannequin_entry,limit=1]", "Pos[1]"); math.Abs(y-110.592) > 0.001 {

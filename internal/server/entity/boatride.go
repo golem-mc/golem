@@ -226,9 +226,7 @@ func (m *Mob) BlocksBoatSpot(w World) bool {
 	if Family(m.Type) == TypeSpider {
 		return true
 	}
-	c := m.cell()
-	_, climbs := rules.ClimbableAt(w, c.X, c.Y, c.Z)
-	return !climbs
+	return !rules.ClimbableAt(w, m.X, m.Y, m.Z)
 }
 
 // CollisionCellsIn forwards sparse block reads through the body wrapper.

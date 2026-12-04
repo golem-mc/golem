@@ -72,8 +72,8 @@ func (m *Mob) climbable(w World, feet func() uint16) (bool, rules.FallLocation) 
 	case TypeSpider:
 		return m.Climbing, ""
 	}
-	c, state := m.cell(), feet()
-	if !rules.ClimbableFrom(w, state, c.X, c.Y, c.Z) {
+	state := feet()
+	if !rules.ClimbableFrom(w, state, m.X, m.Y, m.Z) {
 		return false, ""
 	}
 	return true, rules.BlockFallLocation(state)

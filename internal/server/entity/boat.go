@@ -595,7 +595,7 @@ func (b *Boat) move(w World, ridden bool) bool {
 	// vanilla: Entity.move, Entity.canSimulateMovement
 	if onGround && !ridden {
 		// vanilla: AbstractBoat.getAirDrag is 1.0
-		b.VY = bounceOffGround(w, b.X, b.Y, b.Z, BoatHalfWidth, landingVY, b.Y-startY, b.gravity(), 1, false)
+		b.VY = bounceOffGround(w, b.X, b.Y, b.Z, BoatHalfWidth, 0, 0, landingVY, b.Y-startY, b.gravity(), 1, false)
 		if b.VY > 0 {
 			b.bounced = true
 		}
