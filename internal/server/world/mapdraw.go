@@ -81,13 +81,6 @@ func (m *Maps) Update(id int32, w *World, holderX, holderZ float64, step uint32)
 	return MapPatch{X: uint8(minX), Z: uint8(minY), Width: uint8(maxX - minX + 1), Height: uint8(maxY - minY + 1)}, true
 }
 
-// renderMapFace samples the face for both the first draw and the stripe sweep.
-// due picks the columns this pass reads; the column after a changed one is
-// always read, so a moved surface leaves no seam. put stores a pixel and
-// reports whether it changed. Each pixel is the dominant MapColor over its
-// scale x scale cell, shaded by its height against the cell above, water by
-// depth.
-// vanilla: MapItem.update
 func renderMapFace(w *World, data *MapData, holderX, holderZ float64, due func(imgX int) bool, put func(imgX, imgY int, color byte) bool) {
 	scale := 1 << uint(data.Scale)
 	centerX, centerZ := int(data.CenterX), int(data.CenterZ)
@@ -101,16 +94,13 @@ func renderMapFace(w *World, data *MapData, holderX, holderZ float64, due func(i
 	minY := w.MinY()
 
 	foundConsecutiveChanges := false
-	for imgX := playerImgX - radius + 1; imgX < playerImgX+radius; imgX++ {
+	for imgX := max(0, playerImgX-radius+1); imgX < min(MapSide, playerImgX+radius); imgX++ {
 		if !due(imgX) && !foundConsecutiveChanges {
 			continue
 		}
 		foundConsecutiveChanges = false
 		previousAverageAreaHeight := 0.0
-		for imgY := playerImgY - radius - 1; imgY < playerImgY+radius; imgY++ {
-			if imgX < 0 || imgY < -1 || imgX >= MapSide || imgY >= MapSide {
-				continue
-			}
+		for imgY := max(-1, playerImgY-radius-1); imgY < min(MapSide, playerImgY+radius); imgY++ {
 			distanceToPlayerSqr := (imgX-playerImgX)*(imgX-playerImgX) + (imgY-playerImgY)*(imgY-playerImgY)
 			ditherBlack := distanceToPlayerSqr > (radius-2)*(radius-2)
 			areaX := (centerX/scale + imgX - 64) * scale
