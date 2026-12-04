@@ -2237,15 +2237,18 @@ func supportsFluidSource(state uint16, kind fluidKind) bool {
 // horizontal sources) or falling level 8.
 // vanilla: FlowingFluid.getNewLiquid
 func downwardLiquidAt(w fluidSpreadReader, x, y, z int32, originState, destinationState uint16, b fluidBehaviour) fluidState {
-	kind := b.kind
-	if fluidHolding(originState).kind != kind {
+	if fluidHolding(originState).kind != b.kind {
 		return newLiquidAt(w, x, y, z, destinationState, b)
 	}
-	if supportsFluidSource(w.BlockAt(x, y-1, z), kind) && w.BoolRule(b.conversionRule) &&
-		hasTwoHorizontalSources(w, x, y, z, destinationState, kind) {
-		return fluidState{kind: kind, amount: 8}
+	return liquidWithFeederAbove(w, x, y, z, destinationState, w.BlockAt(x, y-1, z), b)
+}
+
+func liquidWithFeederAbove(w fluidSpreadReader, x, y, z int32, state, belowState uint16, b fluidBehaviour) fluidState {
+	if supportsFluidSource(belowState, b.kind) && w.BoolRule(b.conversionRule) &&
+		hasTwoHorizontalSources(w, x, y, z, state, b.kind) {
+		return fluidState{kind: b.kind, amount: 8}
 	}
-	return fluidState{kind: kind, amount: 8, falling: true}
+	return fluidState{kind: b.kind, amount: 8, falling: true}
 }
 
 func hasTwoHorizontalSources(w BlockReader, x, y, z int32, state uint16, kind fluidKind) bool {
@@ -2280,8 +2283,11 @@ func (p *Physics) spread(x, y, z int32, state uint16, fs fluidState, changes *[]
 	if fs.kind == fluidNone {
 		return
 	}
+	p.spreadWithBelow(x, y, z, state, p.w.BlockAt(x, y-1, z), fs, changes)
+}
+
+func (p *Physics) spreadWithBelow(x, y, z int32, state, belowState uint16, fs fluidState, changes *[]BlockChange) {
 	bx, by, bz := x, y-1, z
-	belowState := p.w.BlockAt(bx, by, bz) // air past the world's floor
 	belowFS := fluidHolding(belowState)
 	// With matching fluid still in the origin, downwardLiquidAt can only
 	// return fs.kind, which canReplaceWith rejects for water and lava alike.
@@ -2879,22 +2885,23 @@ func (p *Physics) shouldSpreadLiquid(x, y, z int32, fs fluidState, changes *[]Bl
 	return true
 }
 
-func scheduledLiquidAt(w fluidSpreadReader, x, y, z int32, state uint16, falling bool, b fluidBehaviour) fluidState {
+func scheduledLiquidAt(w fluidSpreadReader, x, y, z int32, state uint16, falling bool, b fluidBehaviour) (fluidState, uint16, bool) {
 	if falling && y < worldMinY+worldHeight {
 		above := w.BlockAt(x, y+1, z)
 		if fluidHolding(above).kind == b.kind && passWall(state, 1, true, above) {
 			// With an open feeder above, only source conversion can beat falling level 8.
-			return downwardLiquidAt(w, x, y, z, above, state, b)
+			below := w.BlockAt(x, y-1, z)
+			return liquidWithFeederAbove(w, x, y, z, state, below, b), below, true
 		}
 	}
-	return newLiquidAt(w, x, y, z, state, b)
+	return newLiquidAt(w, x, y, z, state, b), 0, false
 }
 
 // fluidTick updates a flow's level before spreading, and stops if it dries.
 // vanilla: FlowingFluid.tick, Level.setBlock
 func (p *Physics) fluidTick(x, y, z int32, state uint16, fs fluidState, changes *[]BlockChange) {
 	if !fs.isSource() {
-		newFS := scheduledLiquidAt(p.w, x, y, z, state, fs.falling, p.behaviourOf(fs.kind))
+		newFS, below, sampledBelow := scheduledLiquidAt(p.w, x, y, z, state, fs.falling, p.behaviourOf(fs.kind))
 		if newFS.kind == fluidNone {
 			p.setShaped(x, y, z, airState, changes)
 			return
@@ -2903,8 +2910,11 @@ func (p *Physics) fluidTick(x, y, z int32, state uint16, fs fluidState, changes 
 			// vanilla: LiquidBlock.onPlace books the base delay if the fluid stays.
 			// LevelChunkTicks.schedule keeps it over FlowingFluid.tick's later booking.
 			p.setShaped(x, y, z, newFS.createLegacy(), changes)
-			// Neighbour updates and plugin hooks can change the cell during the write.
+			// Neighbour updates and plugin hooks can change the cell or its floor.
 			state = p.w.BlockAt(x, y, z)
+		} else if sampledBelow {
+			p.spreadWithBelow(x, y, z, state, below, fs, changes)
+			return
 		}
 		fs = newFS
 	}
