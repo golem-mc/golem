@@ -537,6 +537,15 @@ func BenchmarkHopperItemBoxMany(b *testing.B) {
 	}
 }
 
+func BenchmarkEmptyHopperCartPickup(b *testing.B) {
+	s, w := newBlockBenchServer(b, 0)
+	cart := s.spawnMinecart(w, "minecraft:hopper_minecart", 4.5, 64, 4.5)
+	b.ReportAllocs()
+	for b.Loop() {
+		s.hopperCartSuck(cart)
+	}
+}
+
 // BenchmarkCartMouthPickup measures a hopper cart taking the item in its
 // mouth while N other items touch only its body.
 func BenchmarkCartMouthPickup(b *testing.B) {
