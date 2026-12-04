@@ -156,12 +156,6 @@ func (b *savedBody[B, S]) sweep(s *Server, out []departure) []departure {
 }
 
 func (b *savedBody[B, S]) collectTags(s *Server, tags map[*world.World]map[world.ChunkPos][]nbt.Tag) {
-	if b.tag == nil {
-		return
-	}
-	mu := b.k.lock(s)
-	mu.Lock()
-	defer mu.Unlock()
 	for _, body := range *b.k.list(s) {
 		if b.autosave != nil && !b.autosave(body) {
 			continue

@@ -31,10 +31,6 @@ func thrownByKind(srv *server.Server) map[string]string {
 	return out
 }
 
-// TestHurtingProjectilesSurviveARestart saves a wind charge, both fireballs
-// and a charged wither skull, and finds them again with their blast power
-// and charge in the file the reloaded server writes.
-// vanilla: AbstractHurtingProjectile.addAdditionalSaveData, LargeFireball.addAdditionalSaveData, WitherSkull.addAdditionalSaveData
 func TestHurtingProjectilesSurviveARestart(t *testing.T) {
 	t.Parallel()
 	kinds := []string{"minecraft:wind_charge", "minecraft:breeze_wind_charge", "minecraft:small_fireball", "minecraft:fireball", "minecraft:wither_skull"}

@@ -48,8 +48,23 @@ func (s *Server) sweepDepartingEntities() []departure {
 
 func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag {
 	tags := make(map[*world.World]map[world.ChunkPos][]nbt.Tag)
+	var held *sync.Mutex
 	for _, k := range savedKinds {
+		mu := k.saveLock(s)
+		if mu == nil {
+			continue
+		}
+		if mu != held {
+			if held != nil {
+				held.Unlock()
+			}
+			mu.Lock()
+			held = mu
+		}
 		k.collectTags(s, tags)
+	}
+	if held != nil {
+		held.Unlock()
 	}
 	return tags
 }
