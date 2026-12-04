@@ -93,3 +93,17 @@ func TestAFallingBlockInLavaIsSetAlight(t *testing.T) {
 		t.Fatalf("Fire = %d (gone %v), want about 300", fire, gone)
 	}
 }
+
+// vanilla: ShulkerBullet.isOnFire, WitherSkull.isOnFire, Entity.applyEffectsFromBlocks
+func TestAShulkerBulletAndWitherSkullDropFireInClearAir(t *testing.T) {
+	t.Parallel()
+	for _, id := range []string{"shulker_bullet", "wither_skull"} {
+		t.Run(id, func(t *testing.T) {
+			t.Parallel()
+			fire, _, gone := projectileFire(t, id, `{Fire:50s,NoGravity:1b}`, false)
+			if gone || fire != 0 {
+				t.Fatalf("Fire = %d (gone %v), want 0", fire, gone)
+			}
+		})
+	}
+}
