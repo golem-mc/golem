@@ -114,7 +114,28 @@ func TestArmorStandAndMannequinRide(t *testing.T) {
 			t.Errorf("%s = %s, want %s", want.path, got, want.id)
 		}
 	}
-	if got := seats[spawned[protocol.EntityTypePig]]; !slices.Equal(got, []int32{spawned[protocol.EntityTypeArmorStand]}) {
+	pigID, standID := spawned[protocol.EntityTypePig], spawned[protocol.EntityTypeArmorStand]
+	if got := seats[pigID]; pigID == 0 || standID == 0 || !slices.Equal(got, []int32{standID}) {
 		t.Errorf("summoned pig passengers = %v, spawned entities %v", got, spawned)
+	}
+
+	run("kill "+vehicle, "Killed Pig")
+	servertest.RunTicks(t, srv, 30)
+	var pigRemoved, movedAfterRemoval bool
+	c.SettleAndCollect(func(id int32, data []byte) {
+		switch id {
+		case protocol.IDPlayRemoveEntities:
+			pigRemoved = pigRemoved || slices.Contains(servertest.RemovedIDs(t, data), pigID)
+		case protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot, protocol.IDPlayTeleportEntity:
+			if protocol.NewReader(data).ReadVarInt() == standID {
+				if !pigRemoved {
+					t.Errorf("stand moved before the pig's removal (packet %#x)", id)
+				}
+				movedAfterRemoval = pigRemoved
+			}
+		}
+	})
+	if !movedAfterRemoval {
+		t.Errorf("stand never moved after the pig's removal (pig removed: %t)", pigRemoved)
 	}
 }

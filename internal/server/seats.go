@@ -385,9 +385,10 @@ type seatVehicle struct {
 // of its box; a boat and a cart have their seat. vanilla: Entity.getPassengerRidingPosition
 func (s *Server) seatPoint(w *world.World, identity uuid.UUID, index, count int) (seatVehicle, bool) {
 	dim := s.dimensionOfWorld(w)
-	// A mob is the common vehicle: find it by its index, not a world query.
+	// Keep riders seated until the mob tick sends the corpse's removal.
+	// vanilla: LivingEntity.tickDeath, Entity.setRemoved
 	s.mobsMu.Lock()
-	if ent, _ := s.mobByUUIDLocked(identity, dim); ent != nil && ent.w == w {
+	if ent, _ := s.mobOrCorpseByUUIDLocked(identity, dim); ent != nil && ent.w == w {
 		x, y, z := entity.PassengerPoint(ent.mob, index)
 		id := ent.mob.ID
 		s.mobsMu.Unlock()
