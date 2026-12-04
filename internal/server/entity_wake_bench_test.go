@@ -17,6 +17,13 @@ func BenchmarkEntityChunkWake(b *testing.B) {
 	h := &mobHerd{}
 	charge := &thrownEntity{uuid: uuid.New(), throwable: &entity.Thrown{ID: 2, X: 1, Y: 70, Z: 4, VY: 0.1, Kind: entity.ThrownWindCharge}}
 	thrownTags := []nbt.Tag{nbt.PlainCopy(thrownTag(charge))}
+	b.Run("empty", func(b *testing.B) {
+		known := make(map[uuid.UUID]bool)
+		b.ReportAllocs()
+		for range b.N {
+			h.standUp(world.ChunkPos{}, nil, s, known, false, true)
+		}
+	})
 	b.Run("arrow", func(b *testing.B) {
 		b.ReportAllocs()
 		b.ResetTimer()

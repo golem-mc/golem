@@ -1546,8 +1546,19 @@ func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known m
 		} else {
 			woken.collectTeams(compound, known)
 		}
-		if id != "" && h.standSaved(s, string(id), compound, known, &woken, fromDisk) {
-			continue
+		if k := savedKindOf(string(id)); k != nil {
+			if body := k.load(h, s, compound, known, fromDisk); body != nil {
+				woken.bodies[k.slot()] = append(woken.bodies[k.slot()], body)
+				switch it := body.(type) {
+				case bodyRider:
+					woken.addBodySeat(it, compound)
+				case *boatEntity:
+					it.carriedPassengers = h.standVehicleRiders(s, compound, known, vehicleSeat{boat: it}, &woken)
+				case *minecartEntity:
+					it.carriedPassengers = h.standVehicleRiders(s, compound, known, vehicleSeat{cart: it}, &woken)
+				}
+				continue
+			}
 		}
 		if ent := mobOfTag(s, h.w, compound); ent != nil {
 			if mobsOnly {
@@ -1571,9 +1582,14 @@ func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known m
 	return woken
 }
 
-func (h *mobHerd) standSaved(s *Server, id string, compound nbt.Compound, known map[uuid.UUID]bool, woken *wakeResult, fromDisk bool) bool {
-	k := savedByType[registry.Qualify(id)]
-	return k != nil && k.load(h, s, compound, known, woken, fromDisk)
+func savedKindOf(id string) savedKind {
+	if k, ok := savedByType[id]; ok || id == "" {
+		return k
+	}
+	if k := savedByType[registry.Qualify(id)]; k == thrownSaved || k == boatSaved {
+		return k
+	}
+	return nil
 }
 
 func passengersOfTag(compound nbt.Compound) []uuid.UUID {

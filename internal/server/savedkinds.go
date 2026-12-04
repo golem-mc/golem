@@ -23,7 +23,7 @@ type savedKind interface {
 	readd(s *Server, body any)
 	register(s *Server, bodies []any)
 	loadable(id string) bool
-	load(h *mobHerd, s *Server, compound nbt.Compound, known map[uuid.UUID]bool, woken *wakeResult, fromDisk bool) bool
+	load(h *mobHerd, s *Server, compound nbt.Compound, known map[uuid.UUID]bool, fromDisk bool) any
 	summon(s *Server, w *world.World, compound nbt.Compound) (int32, uuid.UUID, func(), bool)
 }
 
@@ -33,7 +33,6 @@ type savedSpec[B any] struct {
 	summonable  bool
 	show        func(*Server, B)
 	afterLoad   func(*Server, B)
-	carry       func(*mobHerd, *Server, nbt.Compound, map[uuid.UUID]bool, B, *wakeResult)
 	tag         func(B) *nbt.OrderedCompound
 	skip        func(B) bool
 	autosave    func(B) bool
@@ -222,24 +221,17 @@ func (b *savedBody[B, S]) register(s *Server, bodies []any) {
 	}
 }
 
-func (b *savedBody[B, S]) load(h *mobHerd, s *Server, compound nbt.Compound, known map[uuid.UUID]bool, woken *wakeResult, fromDisk bool) bool {
+func (b *savedBody[B, S]) load(h *mobHerd, s *Server, compound nbt.Compound, known map[uuid.UUID]bool, fromDisk bool) any {
 	var zero B
 	body := b.ofTag(s, h.w, compound)
 	if body == zero {
-		return false
-	}
-	woken.bodies[b.index] = append(woken.bodies[b.index], body)
-	if b.rides {
-		woken.addBodySeat(any(body).(bodyRider), compound)
+		return nil
 	}
 	known[b.k.uuid(body)] = true
 	if fromDisk && b.loadsOrigin {
 		b.k.track(body).markOriginLoaded()
 	}
-	if b.carry != nil {
-		b.carry(h, s, compound, known, body, woken)
-	}
-	return true
+	return body
 }
 
 func (b *savedBody[B, S]) summon(s *Server, w *world.World, compound nbt.Compound) (int32, uuid.UUID, func(), bool) {
@@ -268,7 +260,7 @@ var wakeOrder []int
 
 var minecartSlot int
 
-var boatSaved, minecartSaved savedKind
+var boatSaved, minecartSaved, thrownSaved savedKind
 
 var savedByType = map[string]savedKind{}
 
@@ -344,16 +336,10 @@ func init() {
 	})
 	boats := savedOf(&boatTracker, savedSpec[*boatEntity]{
 		ofTag: boatOfTag, tag: boatTag, show: (*Server).registerBoat, keepDead: true, loadsOrigin: true,
-		carry: func(h *mobHerd, s *Server, c nbt.Compound, known map[uuid.UUID]bool, it *boatEntity, woken *wakeResult) {
-			it.carriedPassengers = h.standVehicleRiders(s, c, known, vehicleSeat{boat: it}, woken)
-		},
 	})
 	minecarts := savedOf(&minecartTracker, savedSpec[*minecartEntity]{
 		ofTag: minecartOfTag, tag: minecartTag, show: (*Server).registerMinecart, keepDead: true, loadsOrigin: true,
 		keep: func(it *minecartEntity) bool { return len(it.passengers) > 0 || it.boarding },
-		carry: func(h *mobHerd, s *Server, c nbt.Compound, known map[uuid.UUID]bool, it *minecartEntity, woken *wakeResult) {
-			it.carriedPassengers = h.standVehicleRiders(s, c, known, vehicleSeat{cart: it}, woken)
-		},
 	})
 	stands := savedOf(&standTracker, savedSpec[*armorStandEntity]{
 		ofTag: armorStandOfTag, tag: armorStandTag, show: (*Server).registerArmorStand, loadsOrigin: true,
@@ -380,7 +366,7 @@ func init() {
 		stands, crystals, mannequins, fixtures, thrown, clouds, fireworks, eyes, fangs} {
 		wakeOrder = append(wakeOrder, k.slot())
 	}
-	boatSaved, minecartSaved = boats, minecarts
+	boatSaved, minecartSaved, thrownSaved = boats, minecarts, thrown
 	minecartSlot = minecarts.slot()
 	for _, name := range registry.EntityTypes {
 		for _, k := range savedKinds {

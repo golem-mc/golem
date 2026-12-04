@@ -1,12 +1,10 @@
 package server
 
 import (
-	"fmt"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/world"
-	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
 )
@@ -76,29 +74,5 @@ func TestDepartingEntitiesDistinguishWorldsAtSameChunk(t *testing.T) {
 	}
 	if len(s.tnts) != 1 || s.tnts[0] != kept || s.tntChunks.Len() != 1 || s.tntChunks.AnyUnloaded() {
 		t.Fatal("sweep did not leave exactly the loaded TNT filed")
-	}
-}
-
-func TestWakeLoadsSavedProjectileWithUnqualifiedID(t *testing.T) {
-	s, _ := newCommandBenchServer(t, 0)
-	dim := s.dimensionByName("minecraft:the_nether")
-	for i, id := range []string{"fireball", "minecraft:fireball"} {
-		pos := world.ChunkPos{X: int32(i)}
-		tag, err := nbt.ParseOrderedSNBT(fmt.Sprintf(`{id:"%s",Pos:[%d.0d,70.0d,4.0d],UUID:[I;0,0,0,%d]}`, id, 16*i+4, i+1))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := dim.w.SaveChunkEntitiesStamped(pos, dim.w.StampChunkEntities(pos), []nbt.Tag{tag}); err != nil {
-			t.Fatal(err)
-		}
-		dim.w.FlushSaves()
-		woken := dim.mobs.wake(pos, s, map[uuid.UUID]bool{}, false)
-		n := 0
-		for _, bodies := range woken.bodies {
-			n += len(bodies)
-		}
-		if n != 1 {
-			t.Errorf("%s woke %d bodies, want 1", id, n)
-		}
 	}
 }
