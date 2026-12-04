@@ -112,6 +112,12 @@ func (s *Server) sendParticlePayload(w *world.World, data []byte, x, y, z float6
 // strictly within radius of their block centre.
 // vanilla: ServerLevel.sendParticles, Vec3i.closerToCenterThan
 func (s *Server) sendParticlePayloadRange(w *world.World, data []byte, x, y, z, radius float64) {
+	for _, c := range s.particleRecipients(w, x, y, z, radius) {
+		c.sendIn(w, protocol.IDPlayLevelParticles, data)
+	}
+}
+
+func (s *Server) particleRecipients(w *world.World, x, y, z, radius float64) []*client {
 	s.mu.RLock()
 	recipients := make([]*client, 0, len(s.clients))
 	for _, c := range s.clients {
@@ -127,9 +133,7 @@ func (s *Server) sendParticlePayloadRange(w *world.World, data []byte, x, y, z, 
 		}
 	}
 	s.mu.RUnlock()
-	for _, c := range recipients {
-		c.sendIn(w, protocol.IDPlayLevelParticles, data)
-	}
+	return recipients
 }
 
 // bubbleSurface is a bubble column cell a body was pushed at the surface of.
