@@ -149,6 +149,7 @@ func (q *entityQuery) filters() *command.EntityQuery {
 type entityCandidate struct {
 	id   int32
 	d    float64 // squared distance to the query's Anchor
+	sec  int64
 	ref  any
 	kind *entityQueryKind // nil for a player, which is already a command.Entity
 }
@@ -165,7 +166,6 @@ func (q *entityQuery) byDistance() bool {
 	return q.Limit > 0 && (q.Order == commandsyntax.OrderNearest || q.Order == commandsyntax.OrderFurthest)
 }
 
-// compareCandidates orders by the query's sort, ties by entity ID.
 func (q *entityQuery) compareCandidates(a, b entityCandidate) int {
 	if q.byDistance() && a.d != b.d {
 		if (a.d < b.d) == (q.Order == commandsyntax.OrderNearest) {
@@ -173,7 +173,20 @@ func (q *entityQuery) compareCandidates(a, b entityCandidate) int {
 		}
 		return 1
 	}
+	if q.SectionOrder {
+		if c := cmp.Compare(a.sec, b.sec); c != 0 {
+			return c
+		}
+	}
+	// Entity ID stands in for section entry order, right for bodies that never crossed a section border.
 	return cmp.Compare(a.id, b.id)
+}
+
+func (q *entityQuery) sectionOf(x, y, z float64) int64 {
+	if !q.SectionOrder {
+		return 0
+	}
+	return world.SectionOf(x, y, z)
 }
 
 func (q *entityQuery) distance(x, y, z float64) float64 {
