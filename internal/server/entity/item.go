@@ -530,14 +530,18 @@ func (it *Item) ageOneTick() {
 	}
 }
 
-// groundFrictionBelow is Block.getFriction for the block under feet at
-// feetY. The column is the supporting block's (StandingBlock), so a body on
-// an edge reads what it rests on; the row is just under half a block below
-// the feet, so a body on a cell's floor reads that cell. The Java float is
-// widened as elsewhere here.
-// vanilla: Entity.getBlockPosBelowThatAffectsMyMovement, Block.getFriction
-func groundFrictionBelow(w World, x, feetY, z, halfWidth float64) float64 {
-	bx, _, bz := rules.StandingBlock(w, x, feetY, z, halfWidth)
+func groundFrictionBelow(w rules.BlockAt, x, feetY, z, halfWidth float64) float64 {
+	bx, maxX := rules.CellRange(x-halfWidth, x+halfWidth)
+	var bz int32
+	oneColumn := bx == maxX
+	if oneColumn {
+		var maxZ int32
+		bz, maxZ = rules.CellRange(z-halfWidth, z+halfWidth)
+		oneColumn = bz == maxZ
+	}
+	if !oneColumn {
+		bx, _, bz = rules.StandingBlock(w, x, feetY, z, halfWidth)
+	}
 	state := w.BlockAt(bx, int32(math.Floor(feetY-0.500001)), bz)
 	return float64(float32(rules.BlockFriction(state)))
 }
