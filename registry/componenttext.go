@@ -175,12 +175,17 @@ func textDataSourceFieldMalformed(source string, fields nbt.Compound) string {
 	}
 }
 
-// vanilla: ObjectInfos.CODEC
 func textObjectDiagnostic(fields nbt.Compound) (string, bool) {
 	raw, typed := fields["object"]
 	if !typed {
-		for _, kind := range []string{"atlas", "player"} {
-			if msg, _ := textObjectFieldsDiagnostic(kind, fields); msg == "" {
+		for _, candidate := range []struct{ kind, required string }{
+			{"atlas", "sprite"},
+			{"player", "player"},
+		} {
+			if _, present := fields[candidate.required]; !present {
+				continue
+			}
+			if msg, _ := textObjectFieldsDiagnostic(candidate.kind, fields); msg == "" {
 				return "", true
 			}
 		}

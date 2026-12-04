@@ -13,6 +13,7 @@ func BenchmarkMinecartFallStep(b *testing.B) {
 		{name: "minecraft:air", block: "minecraft:air", y: 70.5, vy: -1, fall: 10},
 		{name: "minecraft:water", block: "minecraft:water", y: 70.5, vy: -1, fall: 10},
 		{name: "minecraft:lava", block: "minecraft:lava", y: 70.5, vy: -1, fall: 10},
+		{name: "minecraft:cactus", block: "minecraft:cactus", y: 70.5, vy: -1, fall: 10},
 		{name: "grounded-dry", block: "minecraft:air", y: 70, grounded: true},
 	} {
 		b.Run(tc.name, func(b *testing.B) {

@@ -464,8 +464,6 @@ func TestGiveRefusesMalformedComponents(t *testing.T) {
 		})
 	}
 
-	// Components whose codec refuses with a size, range, enum or registry
-	// message of its own.
 	many := func(n int, elem string) string {
 		return "[" + strings.TrimSuffix(strings.Repeat(elem+",", n), ",") + "]"
 	}
@@ -476,6 +474,10 @@ func TestGiveRefusesMalformedComponents(t *testing.T) {
 		{"fireworks explosions too long", "firework_rocket", "fireworks", "{explosions:" + many(300, `{shape:"star"}`) + "}", "List is too long: 300, expected range [0-256]"},
 		{"container too long", "chest", "container", many(300, "{slot:0,item:{id:stone}}"), "List is too long: 300, expected range [0-256]"},
 		{"max damage zero", "stone", "max_damage", "0", "Value must be positive: 0"},
+		{"missing explicit storage source", "stone", "custom_name", `{nbt:"x",source:"storage",type:"nbt"}`,
+			`Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {nbt:"x",source:"storage",type:"nbt"}; Second: No key storage in MapLike[{nbt:"x",source:"storage",type:"nbt"}]`},
+		{"missing explicit player object", "stone", "custom_name", `{object:"player",type:"object"}`,
+			`Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {object:"player",type:"object"}; Second: No key player in MapLike[{object:"player",type:"object"}]`},
 		{"rarity unknown", "stone", "rarity", `"legend"`, "Unknown element name:legend"},
 		{"food nutrition negative", "stone", "food", "{nutrition:-1,saturation:0}", "Value must be non-negative: -1"},
 		{"consume seconds negative", "stone", "consumable", "{consume_seconds:-1}", "Value must be non-negative: -1.0"},

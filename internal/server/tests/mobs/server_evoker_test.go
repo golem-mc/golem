@@ -42,14 +42,14 @@ func countOfKind(srv *server.Server, kind string) int {
 	return n
 }
 
-// TestAnEvokerSummonsThreeVexesBoundToIt: the first spell against a target
-// is the summon; three vexes arrive with an owner, a bound block and a
-// limited life of 30 to 119 seconds, and the spell byte shows on the wire.
-// vanilla: Evoker.EvokerSummonSpellGoal
 func TestAnEvokerSummonsThreeVexesBoundToIt(t *testing.T) {
 	t.Parallel()
 	srv, c := evokerWorld(t)
 	evoker := srv.SpawnMob(evokerKind, 10.5, 64, 0.5)
+	srv.RunLine("team add Casters")
+	if got := srv.RunLine("team join Casters @e[type=evoker,limit=1]"); len(got) != 1 || got[0].Translate != "commands.team.join.success.single" {
+		t.Fatalf("join evoker to Casters = %+v", got)
+	}
 	var spellSeen bool
 	pumpTicks(c, srv, 240, servertest.HostileSkip, func(pid int32, data []byte) bool {
 		if pid == protocol.IDPlayEntityMetadata {
@@ -84,6 +84,14 @@ func TestAnEvokerSummonsThreeVexesBoundToIt(t *testing.T) {
 		if v.LifeTicks < 20*29 || v.LifeTicks > 20*120 {
 			t.Errorf("vex life = %d ticks, want 30 to 119 seconds", v.LifeTicks)
 		}
+	}
+	if got := srv.RunLine("execute if entity @e[type=vex,team=Casters]"); len(got) != 1 ||
+		got[0].Translate != "commands.execute.conditional.pass_count" || len(got[0].With) != 1 || got[0].With[0].Plain() != "3" {
+		t.Errorf("execute if entity @e[type=vex,team=Casters] = %+v, want 3 matches", got)
+	}
+	if got := srv.RunLine("team list Casters"); len(got) != 1 ||
+		got[0].Translate != "commands.team.list.members.success" || len(got[0].With) != 3 || got[0].With[1].Plain() != "4" {
+		t.Errorf("team list Casters = %+v, want 4 members", got)
 	}
 }
 
