@@ -34,7 +34,7 @@ func (m *Mob) SaveTo(tag nbt.Compound, gameTime func() int64) {
 }
 
 func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttributes nbt.Tag, attributes, leash, raider func()) {
-	c := mobCodec{tag: tag.Entries(), out: tag, now: gameTime, leash: leash, raider: raider}
+	c := mobCodec{tag: tag.Entries(), out: tag, leash: leash, raider: raider}
 	m.healthField(c)
 	m.saveHurtBy(tag)
 	var sleepingPos nbt.IntArray
@@ -67,11 +67,11 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 		}
 		m.effectFields(c)
 	}, sleepingPos)
-	m.fields(c)
+	m.fields(c, gameTime)
 }
 
 func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
-	c := mobCodec{tag: compound, load: true, w: w, now: gameTime}
+	c := mobCodec{tag: compound, load: true, w: w}
 	m.LivingState.LoadFrom(compound)
 	m.loadHurtBy(compound)
 	// Restore the leader bonus before loading the health it caps.
@@ -86,7 +86,7 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 	m.loadAttributes(compound)
 	m.healthField(c)
 	m.entityFields(c)
-	m.fields(c)
+	m.fields(c, gameTime)
 	if IsLlama(m.Type) {
 		m.Horse.Strength = max(1, min(m.Horse.Strength, llamaMaxStrength))
 		m.Horse.Variant = max(0, min(m.Horse.Variant, llamaVariants-1))

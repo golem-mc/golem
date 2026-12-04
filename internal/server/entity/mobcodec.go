@@ -29,7 +29,6 @@ type mobCodec struct {
 	load          bool
 	out           nbt.CompoundTag
 	w             World
-	now           func() int64
 	leash, raider func()
 }
 
@@ -72,7 +71,7 @@ func (m *Mob) absorptionField(c mobCodec) {
 	mobNumber(&c, "AbsorptionAmount", c.built(func() nbt.Tag { return nbt.Float(m.Absorption) }), nbt.FloatValue, func(v float32) { m.Absorption = max(float64(v), 0) })
 }
 
-func (m *Mob) fields(c mobCodec) {
+func (m *Mob) fields(c mobCodec, now func() int64) {
 	if !c.load {
 		m.absorptionField(c)
 	}
@@ -101,7 +100,7 @@ func (m *Mob) fields(c mobCodec) {
 	if m.homeAfterAge() {
 		m.homeFields(c)
 	}
-	m.kindFields(c)
+	m.kindFields(c, now)
 	m.variantFields(c)
 }
 
@@ -246,7 +245,7 @@ func (m *Mob) homeFields(c mobCodec) {
 	})
 }
 
-func (m *Mob) kindFields(c mobCodec) {
+func (m *Mob) kindFields(c mobCodec, now func() int64) {
 	load := c.load
 	var typeName nbt.Tag
 	var setType func(string)
@@ -532,7 +531,7 @@ func (m *Mob) kindFields(c mobCodec) {
 		m.snifferFields(c.output(), load)
 	}
 	if m.HasAnger() {
-		m.angerFields(c)
+		m.angerFields(c, now())
 	}
 	if !c.load || m.Type == TypeVindicator {
 		c.flag("Johnny", &m.Johnny, mobOnlyTrue|mobOmitZero)
@@ -839,18 +838,18 @@ func (c *mobCodec) arrayPos(key string, p **[3]int32) {
 	}, func(x, y, z int32) { *p = &[3]int32{x, y, z} })
 }
 
-func (m *Mob) angerFields(c mobCodec) {
+func (m *Mob) angerFields(c mobCodec, now int64) {
 	ticks, target, hasTarget := m.Anger()
 	endTime := int64(-1)
 	if ticks > 0 {
-		endTime = c.now() + int64(ticks)
+		endTime = now + int64(ticks)
 	} else if m.anger.neverAngered {
 		endTime = 0
 	}
 	ticks, never := 0, false
 	c.field("anger_end_time", nbt.Long(endTime), func(t nbt.Tag) {
 		if end, ok := t.(nbt.Long); ok {
-			ticks, never = int(max(int64(end)-c.now(), 0)), end == 0
+			ticks, never = int(max(int64(end)-now, 0)), end == 0
 		} else if legacy, ok := nbt.IntField(c.tag, "AngerTime"); ok {
 			ticks = int(legacy)
 		}
