@@ -50,8 +50,26 @@ func TestBodiesSlowOnSoulSandAndSlime(t *testing.T) {
 			c.ChatCommand(fmt.Sprintf("summon %s %v 100 1 {%sMotion:[0d,0d,0.5d]}", b.kind, f.x+float64(2*i), b.nbt))
 		}
 	}
+	pathOrbs := []struct {
+		name        string
+		x, z, speed float64
+	}{
+		{"along the path", 13.5, 1.5, 0.125},
+		{"off the edge", 15.5, 1.75, 0.5},
+	}
+	for _, orb := range pathOrbs {
+		srv.SetBlock(int32(orb.x), 98, 1, registry.BlockSoulSand.DefaultState())
+		srv.SetBlock(int32(orb.x), 99, 1, registry.BlockDirtPath.DefaultState())
+		c.ChatCommand(fmt.Sprintf("summon experience_orb %v 99.9375 %v {Motion:[0d,0d,%vd]}", orb.x, orb.z, orb.speed))
+	}
 	c.Settle()
 	servertest.RunTicks(t, srv, 1)
+	for _, orb := range pathOrbs {
+		want := orb.speed * float64(float32(0.4)) * float64(float32(0.98*0.6))
+		if got := motionZ(srv, "experience_orb", orb.x); math.IsNaN(got) || math.Abs(got-want) > 1e-8 {
+			t.Errorf("experience_orb sliding %s: Motion[2] = %v, want %v", orb.name, got, want)
+		}
+	}
 	for fi, f := range floors {
 		for i, b := range bodies {
 			if want := b.want[fi]; !math.IsNaN(want) {

@@ -33,7 +33,7 @@ func (m *Mob) SetSize(size int, full bool) {
 	old := m.Size
 	m.SetMetadataSize(min(max(size, 1), 127))
 	if m.Size != old && m.InWater() && m.Rand.Intn(20) == 0 {
-		m.queued = m.waterSplash(m.queued)
+		m.queued = m.waterSplash(m.queued, m.VX, m.VY, m.VZ)
 	}
 	m.MaxHealth = float64(m.Size * m.Size)
 	if m.Type == TypeSulfurCube {

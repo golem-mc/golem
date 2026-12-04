@@ -658,6 +658,7 @@ func (o *Orb) updateFluids(w World) (inWater, inLava bool) {
 // reports whether a stopped fall left it on the ground.
 func (o *Orb) move(w World) bool {
 	o.OnGround = false
+	startX, startZ := o.X, o.Z
 	ctx, startY := fallCtx(o.fallDistance), o.Y
 	// vanilla: Entity.move spends the stuck multiplier and the velocity.
 	dx, dy, dz, held := o.stuck.scale(o.VX, o.VY, o.VZ)
@@ -689,8 +690,7 @@ func (o *Orb) move(w World) bool {
 			o.VZ = 0
 		}
 	}
-	// vanilla: Entity.move ends with the block speed factor
-	f := blockSpeedFactor(w, o.X, o.Y, o.Z)
+	f := blockSpeedFactorFromSupport(w, o.X, o.Y, o.Z, orbHalfSize, o.X-startX, o.Z-startZ, o.OnGround)
 	o.VX *= f
 	o.VZ *= f
 	o.LandedFall = bankFall(&o.fallDistance, startY, o.Y, o.OnGround)

@@ -83,44 +83,37 @@ func (m *Mob) glowSquidStep() {
 	}
 }
 
-// squidTravel moves on the current velocity and records beached landings.
-// vanilla: Squid.travel, Squid.aiStep, Entity.move, checkFallDamage
 func (m *Mob) squidTravel(t *tickView) []MobEvent {
-	wasOnGround, oldY := m.OnGround, m.Y
-	m.move(t.w, &t.contacts, m.VX, m.VY, m.VZ)
+	wasOnGround := m.OnGround
+	oldX, oldY, oldZ := m.X, m.Y, m.Z
+	_, lift, levitating := m.travelEffects(&m.FallDistance)
+	vx, vy, vz := m.VX, m.VY, m.VZ
+	wasStuck := m.stuck != (stuckFactor{})
+	m.move(t.w, &t.contacts, vx, vy, vz)
+	events := t.events
+	if !m.InWater() {
+		m.updateMobFluids(t.w)
+		if m.InWater() {
+			if wasStuck {
+				vx, vy, vz = 0, 0, 0
+			}
+			events = m.waterSplash(events, vx, vy, vz)
+		}
+	}
+	m.bankFall(t.w, oldX, oldY, oldZ, m.InWater())
+	events = m.finishFall(t.w, events, wasOnGround)
 	if m.InWater() {
-		return nil
+		return events
 	}
 
-	// Squid.aiStep sets the next tick's motion from the velocity travel left.
 	m.VX, m.VZ = 0, 0
 	_, drag := m.airDrags()
-	if lift, ok := rules.LevitationLift(m.effects.All()); ok {
+	if levitating {
 		m.VY = lift * drag
 	} else {
 		m.VY = (m.VY - m.gravity()) * drag
 	}
-	if dy := m.Y - oldY; dy > physicsEpsilon {
-		m.FallDistance = 0
-	} else if dy < -physicsEpsilon {
-		m.FallDistance += -dy
-	}
-	if !m.justLanded {
-		return nil
-	}
-	landed := m.FallDistance
-	m.LandedFall = landed
-	m.FallDistance = 0
-	if wasOnGround || landed <= 0 {
-		return nil
-	}
-	if damage, hurt, soft, effect := m.fallBlow(t.w, landed); hurt {
-		return []MobEvent{{
-			Mob: m, Kind: MobLanded, Softened: soft,
-			Damage: damage, DamageType: effect.DamageType,
-		}}
-	}
-	return nil
+	return events
 }
 
 // easeYaw is Squid.aiStep's body rotation: a tenth of the remaining gap to

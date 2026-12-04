@@ -665,3 +665,22 @@ func BenchmarkHopperItemColumns(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkCartBelowPotChunk(b *testing.B) {
+	s, w := newBlockBenchServer(b, 0)
+	pos := world.ChunkPos{}
+	c, _ := w.Acquire(pos)
+	b.Cleanup(func() { w.Release(pos) })
+	cart := s.spawnMinecart(w, "minecraft:hopper_minecart", 4.5, 64, 4.5)
+	w.SetBlock(4, 65, 4, registry.BlockDecoratedPot.DefaultState())
+	w.EnsureBlockEntity(4, 65, 4, world.KindDecoratedPot)
+	w.FlushLighting()
+	warm := w.CachedChunkPacket(c)
+	b.ReportAllocs()
+	for b.Loop() {
+		s.hopperCartSuck(cart)
+		if w.CachedChunkPacket(c) != warm {
+			b.Fatal("a failed pull rebuilt the chunk packet")
+		}
+	}
+}
