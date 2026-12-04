@@ -31,10 +31,7 @@ func (s *Server) slideHoney(h honeySlide) {
 	}
 }
 
-// slideMannequinHoney is slideHoney for a mannequin: its sound honours
-// Silent and its particle event goes to its trackers alone, read only when the
-// roll sends one. Called without the mannequin lock.
-// vanilla: HoneyBlock.maybeDoSlideEffects, Entity.playSound, Level.broadcastEntityEvent
+// Call without the mannequin lock.
 func (s *Server) slideMannequinHoney(ent *mannequinEntity, h honeySlide, silent bool) {
 	sound, particle := s.rollHoneySlide()
 	if sound && !silent {

@@ -30,8 +30,6 @@ func BubbleSurfaceCells(w World, x, y, z, width, height float64, yield func(x, y
 	})
 }
 
-// honeyContact is a living body's honey state for livingInsideContacts: its
-// width, ground flag and horizontal speeds, and whether it slid.
 type honeyContact struct {
 	width    float64
 	onGround bool
@@ -127,10 +125,6 @@ func livingBubbleColumnContact(w World, scan *contactScan, rel AABB, move bodyMo
 	livingInsideContacts(w, scan, rel, move, nil, vy, fallDistance, splash)
 }
 
-// livingInsideContacts walks the cells a living body swept and applies its
-// bubble columns and, when honey is not nil, its honey blocks in traversal
-// order. honey.slid is set when the body slid down a honey side.
-// vanilla: Entity.checkInsideBlocks
 func livingInsideContacts(w World, scan *contactScan, rel AABB, move bodyMove, honey *honeyContact, vy, fallDistance *float64, splash func(x, y, z int32)) {
 	reach := rel.moved(move.tx, move.ty, move.tz).Union(rel.moved(move.fx, move.fy, move.fz))
 	want := contactBubbleColumn

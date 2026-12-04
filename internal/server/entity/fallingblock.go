@@ -85,11 +85,8 @@ type FallingBlock struct {
 	Place
 	VX, VY, VZ float64
 	OnGround   bool
-	// Collided is whether the last move was stopped on any axis, which
-	// sends the body's position absolute.
-	// vanilla: Entity.setRequiresPrecisePosition
-	Collided bool
-	stuck    stuckFactor
+	Collided   bool
+	stuck      stuckFactor
 	// TicksFrozen is the powder snow count, up to rules.FullyFrozenTicks; only
 	// lava takes it down.
 	// vanilla: Entity.setTicksFrozen

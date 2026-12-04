@@ -656,8 +656,7 @@ func dedupeCoords(v []float64) []float64 {
 
 // moveBox moves a box-shaped body along its velocity as far as block shapes
 // allow, vertical first, zeroing stopped axes. It reports whether the body
-// ended on the ground, and whether any axis was stopped.
-// vanilla: Entity.move horizontalCollision, verticalCollision
+// ended on the ground.
 func moveBox(w World, c collideCtx, x, y, z, vx, vy, vz *float64, stuck *stuckFactor, halfWidth, height float64) (onGround, collided bool) {
 	dx, dy, dz, slowed := stuck.scale(*vx, *vy, *vz)
 	if slowed {

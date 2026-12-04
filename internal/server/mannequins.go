@@ -262,7 +262,7 @@ func (s *Server) gatewayMoveMannequin(ent *mannequinEntity, to player.Position) 
 
 type mannequinTickEffect struct {
 	drowned, extinguished bool
-	slid, silent          bool // a honey slide this tick, and the body's Silent flag
+	slid, silent          bool
 	hurts                 []mannequinHurt
 	ent                   *mannequinEntity
 	step                  entity.MannequinStep

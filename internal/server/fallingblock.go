@@ -23,8 +23,7 @@ import (
 // the same block-changed path every placed block does, and a block that
 // cannot place goes out as an item. The falling lock sits beneath the
 // player list's and alone of the entity ones, and sends run after the locks
-// are down. A falling block's motion goes out on the movement schedule,
-// ahead of each watcher's move.
+// are down.
 // vanilla: Entity.spawnAtLocation
 
 // fallingEntity is one falling block in a world. The fall itself is
@@ -172,7 +171,6 @@ func (s *Server) tickFallingBlocks() {
 		return
 	}
 	// Tracking precedes physics, as in ServerChunkCache.tick before the entity tick.
-	// vanilla: ServerChunkCache.tick, ChunkMap.tick
 	fallingTracker.pass(s, s.trackingWatchers(), true)
 	removals := make(map[*world.World][]int32)
 
