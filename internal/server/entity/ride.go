@@ -254,7 +254,8 @@ func (m *Mob) AppendPassengerIDs(ids []int32) []int32 {
 // getVehicleAttachmentPoint
 func riderSeat(vehicle, passenger *Mob) (x, y, z float64) {
 	ax, ay, az := riderVehiclePoint(passenger, vehicle.width())
-	return seatAt(vehicle, 0, ax, ay, az)
+	index := slices.Index(vehicle.PassengerIDs(), passenger.ID)
+	return seatFor(vehicle, max(index, 0), IsAnimal(passenger.Type), ax, ay, az)
 }
 
 // MinecartMobSeat is the feet of a mob riding a cart standing at (x, y, z):
@@ -322,7 +323,13 @@ func PlayerSeat(m *Mob, index int) (x, y, z float64) {
 // seatAt is the vehicle's passenger point at index less the rider's own
 // attachment (ax, ay, az), turned by the vehicle's yaw.
 func seatAt(vehicle *Mob, index int, ax, ay, az float64) (x, y, z float64) {
-	px, py, pz := vehiclePassengerPoint(vehicle, index)
+	return seatFor(vehicle, index, false, ax, ay, az)
+}
+
+// seatFor is seatAt for a passenger that is or is not an Animal, which a
+// camel seats 0.2 further along when it carries more than one.
+func seatFor(vehicle *Mob, index int, animal bool, ax, ay, az float64) (x, y, z float64) {
+	px, py, pz := vehiclePassengerPoint(vehicle, index, animal)
 	dx, dy, dz := px-ax, py-ay, pz-az
 	rad := float64(vehicle.Yaw) * math.Pi / 180
 	sin, cos := math.Sin(rad), math.Cos(rad)
@@ -424,9 +431,9 @@ var happyGhastSeats = [...][3]float64{{0, 4.0, 1.7}, {-1.7, 4.0, 0}, {0, 4.0, -1
 
 // vehiclePassengerPoint applies the mount's rider positioning overrides.
 // vanilla: Entity.getPassengerAttachmentPoint, EntityAttachments.getClamped
-func vehiclePassengerPoint(m *Mob, index int) (x, y, z float64) {
+func vehiclePassengerPoint(m *Mob, index int, animal bool) (x, y, z float64) {
 	if IsCamel(m.Type) {
-		return m.camelSeat(index)
+		return m.camelSeat(index, animal)
 	}
 	if p := m.passengerAttachment(index); p != ([3]float64{}) {
 		return p[0], p[1], p[2]

@@ -266,12 +266,17 @@ func (m *Mob) camelAnchor(front bool) float64 {
 // camelSeat is the passenger attachment of the seat at index in the camel's
 // own frame.
 // vanilla: Camel.getPassengerAttachmentPoint
-func (m *Mob) camelSeat(index int) (x, y, z float64) {
+func (m *Mob) camelSeat(index int, animal bool) (x, y, z float64) {
 	offset := 0.5
-	if len(m.PassengerIDs()) > 1 && index > 0 {
-		offset = -0.7
+	if len(m.PassengerIDs()) > 1 {
+		if index > 0 {
+			offset = -0.7
+		}
+		if animal {
+			offset += 0.2
+		}
 	}
-	return 0, m.camelAnchor(index <= 0), offset
+	return 0, m.camelAnchor(index <= 0), offset * m.attrScale()
 }
 
 // camelCanBeRidden is Camel.mobInteract's room test: a grown camel with a
