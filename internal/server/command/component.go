@@ -215,8 +215,7 @@ func (r resolver) resolve(tag nbt.Tag, depth int) nbt.Tag {
 	return tag
 }
 
-// dynamicFields are the compound fields that only a dynamic content reads.
-var dynamicFields = []string{"type", "score", "selector", "nbt", "separator", "block", "entity", "storage", "interpret", "plain"}
+var dynamicFields = []string{"type", "score", "selector", "nbt", "separator", "source", "block", "entity", "storage", "interpret", "plain"}
 
 func (r resolver) resolveCompound(c nbt.Compound, depth int) nbt.Tag {
 	kind := protocol.ComponentContent(c)
@@ -311,17 +310,17 @@ func (r resolver) selectorChildren(c nbt.Compound, depth int) []nbt.Tag {
 	return joined(names, separator)
 }
 
-// nbtChildren is the values the nbt path finds in the data source, as the
-// text of each tag or, when interpreting, as the components they hold.
-// vanilla: NbtContents.resolve
 func (r resolver) nbtChildren(c nbt.Compound, depth int) []nbt.Tag {
+	source, _ := registry.TextComponentNBTSource(c)
+	if source == "" {
+		return nil
+	}
 	path, err := parseNBTPath(stringField(c, "nbt"))
 	if err != nil {
 		return nil
 	}
 	var tagLists [][]nbt.Tag
-	// add records what the path finds in data; a live storage's tags are
-	// copied because they are read after its lock is released.
+	// Copy live storage tags before releasing the storage lock.
 	add := func(data nbt.CompoundTag, live bool) {
 		tags, perr := path.get(data)
 		if perr != nil {
@@ -335,8 +334,8 @@ func (r resolver) nbtChildren(c nbt.Compound, depth int) []nbt.Tag {
 		}
 		tagLists = append(tagLists, tags)
 	}
-	switch {
-	case c["block"] != nil:
+	switch source {
+	case "block":
 		words := strings.Fields(stringField(c, "block"))
 		if len(words) != 3 {
 			return nil
@@ -348,7 +347,7 @@ func (r resolver) nbtChildren(c nbt.Compound, depth int) []nbt.Tag {
 		if data, has := r.view.BlockEntityTagAt(x, y, z); has {
 			add(data, false)
 		}
-	case c["entity"] != nil:
+	case "entity":
 		sel, _, err := parseSelectorWord(stringField(c, "entity"), 0, true)
 		if err != nil {
 			return nil
@@ -360,7 +359,7 @@ func (r resolver) nbtChildren(c nbt.Compound, depth int) []nbt.Tag {
 				}
 			}
 		}
-	default:
+	case "storage":
 		name, _, _ := readIdentifier(stringField(c, "storage"))
 		r.view.ReadCommandStorage(name, func(storage nbt.CompoundTag) { add(storage, true) })
 	}
