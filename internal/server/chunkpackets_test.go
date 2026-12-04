@@ -52,7 +52,6 @@ func TestSyncPendingPacketsLifecycle(t *testing.T) {
 		}
 	}
 
-	// Sync 1 (mark=true): duplicate queue membership and an out-of-view generating key.
 	c.pendingSend = []world.ChunkPos{retained, dup, dup, departed}
 	c.pendingGeneration = []world.ChunkPos{dup}
 	c.generating = map[world.ChunkPos]*world.ChunkRequest{
@@ -66,7 +65,6 @@ func TestSyncPendingPacketsLifecycle(t *testing.T) {
 	assertPending("sync 1", retained, dup, departed, genInView)
 	assertZeroHolds("sync 1", genOutView, added)
 
-	// Releasing a duplicate key once drops its single hold; repeating is a no-op.
 	c.releasePendingPacket(dup)
 	assertPending("release dup", retained, departed, genInView)
 	assertZeroHolds("release dup", dup)
@@ -74,7 +72,6 @@ func TestSyncPendingPacketsLifecycle(t *testing.T) {
 	c.releasePendingPacket(genOutView)
 	assertPending("repeat release dup", retained, departed, genInView)
 
-	// Sync 2 (mark=false): departed drops out, added joins, retained survives mark=false.
 	c.pendingSend = []world.ChunkPos{retained}
 	c.pendingGeneration = []world.ChunkPos{added}
 	c.generating = map[world.ChunkPos]*world.ChunkRequest{
@@ -88,12 +85,10 @@ func TestSyncPendingPacketsLifecycle(t *testing.T) {
 	assertPending("sync 2", retained, added, genInView)
 	assertZeroHolds("sync 2", departed, dup, genOutView)
 
-	// Releasing while mark=false verifies comma-ok membership checks.
 	c.releasePendingPacket(added)
 	assertPending("release added while mark=false", retained, genInView)
 	assertZeroHolds("release added while mark=false", added)
 
-	// Sync 3 (mark=true): retained survives a second mark flip, genInView departs.
 	c.pendingSend = []world.ChunkPos{retained}
 	c.pendingGeneration = nil
 	c.generating = nil
@@ -104,7 +99,6 @@ func TestSyncPendingPacketsLifecycle(t *testing.T) {
 	assertPending("sync 3", retained)
 	assertZeroHolds("sync 3", genInView, departed, dup, added)
 
-	// Bulk release clears all remaining holds and discards the map allocation.
 	c.releasePendingPackets()
 	if c.pendingPackets != nil {
 		t.Fatalf("after bulk release: pendingPackets = %v, want nil", c.pendingPackets)
@@ -114,7 +108,6 @@ func TestSyncPendingPacketsLifecycle(t *testing.T) {
 	}
 	assertZeroHolds("after bulk release", retained)
 
-	// Syncing after bulk release reallocates and balances cleanly.
 	c.pendingSend = []world.ChunkPos{added}
 	c.syncPendingPackets()
 	assertPending("sync after bulk release", added)
@@ -148,7 +141,6 @@ func TestSyncPendingPacketsReclaimsAfterDrain(t *testing.T) {
 	c := &client{loadedWorld: w, radius: radius}
 	defer c.releasePendingPackets()
 
-	// Fill a full radius-32 view, then drain every hold via sends.
 	c.pendingGeneration = fullView
 	c.syncPendingPackets()
 	if got := w.RetainedChunkPackets(); got != len(fullView) {
@@ -164,7 +156,6 @@ func TestSyncPendingPacketsReclaimsAfterDrain(t *testing.T) {
 		t.Fatalf("after drain retained = %d, want 0", got)
 	}
 
-	// Next settled move inserts a narrow strip and reclaims the oversized map.
 	strip := fullView[:67]
 	c.pendingGeneration = nil
 	c.pendingSend = strip
@@ -181,7 +172,6 @@ func TestSyncPendingPacketsReclaimsAfterDrain(t *testing.T) {
 		}
 	}
 
-	// Refill and shrink in a single sweep (hadHolds == true) down to a small strip.
 	c.pendingSend = nil
 	c.pendingGeneration = fullView
 	c.syncPendingPackets()
@@ -206,7 +196,6 @@ func TestSyncPendingPacketsReclaimsAfterDrain(t *testing.T) {
 		t.Fatalf("departed hold count = %d, want 0", got)
 	}
 
-	// Refill and sweep down to empty: map and peak are reclaimed.
 	c.pendingGeneration = fullView
 	c.syncPendingPackets()
 	c.pendingGeneration = nil

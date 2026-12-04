@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkAdventureProjectileTNTRefusal measures the projectile hit's adventure
-// gate; an NBT guard must refuse TNT because it has no block entity.
 func BenchmarkAdventureProjectileTNTRefusal(b *testing.B) {
 	for _, name := range []string{"plain", "state", "nbt"} {
 		b.Run(name, func(b *testing.B) {

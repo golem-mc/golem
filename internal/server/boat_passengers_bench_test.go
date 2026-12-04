@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// BenchmarkTickBoatsMobPassengers runs the whole boat tick with two pigs
-// aboard each hull, including the per-tick carry effects for every seat.
 func BenchmarkTickBoatsMobPassengers(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {

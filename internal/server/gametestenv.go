@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// testEnvironments resolves test environment holders against the
-// synchronized test_environment registry and the game rule table.
 func testEnvironments() datapack.TestEnvironments {
 	return datapack.TestEnvironments{Entry: testEnvironmentEntry, Rule: func(id string) (bool, int32, int32, bool) {
 		kind, lo, hi, ok := world.RuleBounds(id)
@@ -20,9 +18,6 @@ func testEnvironments() datapack.TestEnvironments {
 	}}
 }
 
-// testEnvironmentEntry returns the registered environment id: a data pack's
-// entry, or the built-in default, which is an empty all_of.
-// vanilla: GameTestEnvironments.bootstrap
 func testEnvironmentEntry(id string) (nbt.Tag, bool) {
 	for _, reg := range registry.Current() {
 		if reg.Name != "minecraft:test_environment" {
@@ -38,23 +33,16 @@ func testEnvironmentEntry(id string) (nbt.Tag, bool) {
 	return nil, false
 }
 
-// testWeatherParams are each weather's clear time, rain time, raining and
-// thundering. vanilla: TestEnvironmentDefinition.Weather.Type
 var testWeatherParams = [...]struct {
 	clear, rain         int32
 	raining, thundering bool
 }{{100000, 0, false, false}, {0, 100000, true, false}, {0, 100000, true, true}}
 
-// setTestWeather applies one of testWeatherParams; the thunder timer takes
-// the rain time. vanilla: MinecraftServer.setWeatherParameters
 func (s *Server) setTestWeather(weather int) {
 	p := testWeatherParams[weather]
 	s.world.SetWeather(p.raining, p.thundering, p.rain, p.rain, p.clear)
 }
 
-// setUpTestEnvironment applies env to the test world w and returns what
-// restores the state it replaced.
-// vanilla: TestEnvironmentDefinition.setup, TestEnvironmentDefinition.Activation.teardown
 func (s *Server) setUpTestEnvironment(w *world.World, env datapack.TestEnvironment) (teardown func()) {
 	ws := s.gameTestScope(w)
 	switch env.Type {
@@ -73,7 +61,6 @@ func (s *Server) setUpTestEnvironment(w *world.World, env datapack.TestEnvironme
 		ws.SetClockTime(env.Clock, env.Time)
 		return func() { ws.SetClockTime(env.Clock, previous) }
 	case "minecraft:difficulty":
-		// vanilla: MinecraftServer.setDifficulty (ignoring the lock)
 		previous := s.world.Difficulty()
 		s.world.SetDifficulty(env.Difficulty)
 		s.broadcastDifficulty()
@@ -110,7 +97,6 @@ func (s *Server) setUpTestEnvironment(w *world.World, env datapack.TestEnvironme
 	return func() {}
 }
 
-// gameRuleValue reads a rule as a TestRule holds it.
 func (s *Server) gameRuleValue(id string) int32 {
 	if kind, _, _, _ := world.RuleBounds(id); kind == world.RuleInt {
 		return s.world.IntRule(world.RuleIndex(id))
@@ -121,8 +107,6 @@ func (s *Server) gameRuleValue(id string) int32 {
 	return 0
 }
 
-// setTestRules sets each rule and sends the packets its change owes.
-// vanilla: GameRules.setAll, GameRules.set
 func (s *Server) setTestRules(ws worldScope, rules []datapack.TestRule) {
 	for _, r := range rules {
 		if kind, _, _, _ := world.RuleBounds(r.ID); kind == world.RuleInt {
@@ -134,9 +118,6 @@ func (s *Server) setTestRules(ws worldScope, rules []datapack.TestRule) {
 	}
 }
 
-// runTestEnvironmentFunction runs a function environment's function id, if
-// any, as the server at gamemaster level in the test's world.
-// vanilla: TestEnvironmentDefinition.Functions.run
 func (s *Server) runTestEnvironmentFunction(w *world.World, id string) {
 	if id == "" {
 		return

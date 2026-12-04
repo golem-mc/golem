@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkSpinTargetScan scans a spin's swept box with no target in it,
-// including worlds with mannequins outside the box.
 func BenchmarkSpinTargetScan(b *testing.B) {
 	for _, count := range []int{0, 200} {
 		b.Run(strconv.Itoa(count), func(b *testing.B) {
@@ -37,8 +35,6 @@ func BenchmarkSpinTargetScan(b *testing.B) {
 	}
 }
 
-// BenchmarkTickSpinAttack sweeps a doubled player's spin beside a herd,
-// without hitting it so each iteration keeps the spin in flight.
 func BenchmarkTickSpinAttack(b *testing.B) {
 	for _, mobs := range []int{0, 100} {
 		b.Run(strconv.Itoa(mobs), func(b *testing.B) {
@@ -63,8 +59,6 @@ func BenchmarkTickSpinAttack(b *testing.B) {
 	}
 }
 
-// BenchmarkTickSpinAttackWallCollision measures an airborne spin and a wall collision,
-// with and without an item overlapping the player's swept box.
 func BenchmarkTickSpinAttackWallCollision(b *testing.B) {
 	for _, collision := range []bool{false, true} {
 		for _, item := range []bool{false, true} {

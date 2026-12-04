@@ -10,21 +10,13 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// resultSlots is each window's result slot, the one a take fires
-// CraftItemEvent for.
 var resultSlots = map[windowKind]int32{
 	windowPlayer: 0, windowCrafting: 0, windowAnvil: inventory.AnvilResultSlot,
 	windowSmithing: inventory.SmithingResultSlot, windowGrindstone: inventory.GrindstoneResultSlot,
 	windowStonecutter: inventory.StonecutterResultSlot, windowLoom: inventory.LoomResultSlot,
 }
 
-// pluginPrepare fires PrepareItemCraftEvent once a click or drag has changed
-// a crafting grid's or an anvil's inputs, after the click ran and with no
-// lock held. A listener's result replaces the shown one and the changed
-// result slot is returned for the caller to announce. A grid's result
-// holds for that grid's contents only, so a shift-click crafting more than
-// once shows the listener's result for the first craft.
-// vanilla: CraftingMenu.slotChangedCraftingGrid, AnvilMenu.createResult
+// No lock may be held.
 func (c *client) pluginPrepare(cv windowView, announced []int32) (changed []int32) {
 	r := c.srv.plugins
 	if r == nil || !r.Has(pluginruntime.PrepareCraft) {
@@ -86,9 +78,6 @@ func (c *client) prepareGrid(r *pluginruntime.Runtime, cv windowView) []int32 {
 	return []int32{0}
 }
 
-// prepareResult fires the event for an anvil, smithing table or grindstone
-// whose inputs (any slot up to resultSlot) were announced; only the anvil has
-// a cost.
 func (c *client) prepareResult(r *pluginruntime.Runtime, cv windowView, announced []int32, resultSlot int32) []int32 {
 	if !slices.ContainsFunc(announced, func(slot int32) bool { return slot <= resultSlot }) {
 		return nil
@@ -125,9 +114,6 @@ func (c *client) prepareResult(r *pluginruntime.Runtime, cv windowView, announce
 	return []int32{resultSlot}
 }
 
-// pluginCraft fires CraftItemEvent for a take of a window's result slot and
-// reports whether a listener cancelled it.
-// vanilla: ResultSlot.onTake
 func (c *client) pluginCraft(cv windowView, result protocol.ItemStack, id string, shift bool) (cancelled bool) {
 	r := c.srv.plugins
 	if r == nil || !r.Has(pluginruntime.CraftItem) {
@@ -145,10 +131,6 @@ func (c *client) pluginCraft(cv windowView, result protocol.ItemStack, id string
 	return cancelled
 }
 
-// pluginFurnaceExtract answers the hook that fires FurnaceExtractEvent for a
-// furnace result take, nil when nobody listens so the payout keeps its
-// per-recipe orbs. The hook returns the experience to pay.
-// vanilla: AbstractFurnaceBlockEntity.awardUsedRecipesAndPopExperience
 func (c *client) pluginFurnaceExtract(cv windowView) func(protocol.ItemStack, int) int {
 	if !c.pluginListening(pluginruntime.FurnaceExtract) || cv.be == nil {
 		return nil

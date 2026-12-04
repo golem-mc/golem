@@ -354,8 +354,13 @@ func (c *client) mobRiderSnapshot(p *entity.Player) {
 func (s *Server) stepOffDepartingVehicles(departures []departure) {
 	vehicles := 0
 	for _, d := range departures {
-		if d.kind == departingBoat || d.kind == departingMinecart && len(d.minecart.mobs) > 0 {
+		switch v := d.body.(type) {
+		case *boatEntity:
 			vehicles++
+		case *minecartEntity:
+			if len(v.mobs) > 0 {
+				vehicles++
+			}
 		}
 	}
 	if vehicles == 0 {
@@ -365,16 +370,16 @@ func (s *Server) stepOffDepartingVehicles(departures []departure) {
 	defer s.mobsMu.Unlock()
 	for i := range departures {
 		d := &departures[i]
-		switch d.kind {
-		case departingMinecart:
-			for _, ent := range d.minecart.mobs {
+		switch v := d.body.(type) {
+		case *minecartEntity:
+			for _, ent := range v.mobs {
 				ent.cart = nil
 				ent.mob.RidesVehicle = false
 			}
-			d.riders = d.minecart.mobs
-			d.minecart.mobs = nil
-		case departingBoat:
-			for _, p := range d.boat.passengers {
+			d.riders = v.mobs
+			v.mobs = nil
+		case *boatEntity:
+			for _, p := range v.passengers {
 				if p.c != nil {
 					p.c.vehicle.Store(nil)
 					continue
@@ -383,7 +388,7 @@ func (s *Server) stepOffDepartingVehicles(departures []departure) {
 				p.ent.mob.RidesVehicle = false
 				d.riders = append(d.riders, p.ent)
 			}
-			d.boat.passengers = nil
+			v.passengers = nil
 			hullRidersChanged()
 		}
 	}

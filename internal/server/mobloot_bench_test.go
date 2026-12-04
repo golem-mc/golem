@@ -35,7 +35,6 @@ func newMobLootFixture(tb testing.TB) *Server {
 func addDistantMobLoot(s *Server) {
 	helmet := protocol.ItemStack{ItemID: int32(registry.ItemIronHelmet), Count: 1}
 	for _, dim := range s.allDims()[:2] {
-		// Spread the items across enough cells to exercise the loot grid.
 		for i := range 64 {
 			x, z := float64(128+i%8*8), float64(i/8*8)
 			s.spawnItem(dim.w, helmet, x, 64, z, 0, 0, 0, 0)
@@ -85,10 +84,6 @@ func BenchmarkTickMobLoot(b *testing.B) {
 	}
 }
 
-// BenchmarkMobEquipmentPickup runs the complete loot pass with 64 actual
-// equipment takes per iteration, including deferred sound/game-event dispatch.
-// Movement and network clients are excluded; resetting equipment and ground
-// stacks is timed equally on both revisions.
 func BenchmarkMobEquipmentPickup(b *testing.B) {
 	logger := slog.Default()
 	slog.SetDefault(slog.New(slog.DiscardHandler))

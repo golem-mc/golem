@@ -39,7 +39,7 @@ func (p fortressStartPiece) bounds() jbox {
 func (p fortressStartPiece) nbt() nbt.Compound { return fortressStartNBT(p.s) }
 func (p fortressStartPiece) place(r *decorRegion, _ jbox, _ [3]int32) {
 	if p.s.Intersects(r.nx, r.nz) {
-		p.s.PlaceInChunk(&fortressLevel{r: r}, &r.g.fortress.states, r.rng, r.nx, r.nz)
+		r.placeFortressStart(p.s, r.nx, r.nz)
 	}
 }
 

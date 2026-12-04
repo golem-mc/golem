@@ -51,7 +51,7 @@ func (p *swampHutPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	if !p.averageGround(r, chunk) {
 		return
 	}
-	pl := &strongholdPlacer{r: r, st: shStatesOnce(), frame: levelgen.PieceFrame{BB: toBoundingBox(p.box), Dir: p.dir}, dir: p.dir, chunk: chunk, rng: r.rng}
+	pl := newPiecePlacer(r, chunk, levelgen.PieceFrame{BB: toBoundingBox(p.box), Dir: p.dir})
 	box := func(state uint16, x0, y0, z0, x1, y1, z1 int32) {
 		pl.solid(x0, y0, z0, x1, y1, z1, state)
 	}

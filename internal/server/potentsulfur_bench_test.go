@@ -11,9 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkPotentSulfurGeysers ticks the block entities and deferred launches of 64 continuous
-// geysers over lava with mobs, items, boats, carts, TNT, orbs, snowballs, crystals, bobbers, rockets, eyes, mannequins (the
-// bobbers and mannequins with fall banked) and players spread among them.
 func BenchmarkPotentSulfurGeysers(b *testing.B) {
 	s, w := newBlockBenchServer(b, 4)
 	dim := s.allDims()[0]

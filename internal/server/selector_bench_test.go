@@ -15,8 +15,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkSelectorSort runs 1000 closest-entity or random-entity picks beside
-// 2000 markers, as a data pack's tick function might.
 func BenchmarkSelectorSort(b *testing.B) {
 	for _, order := range []string{"random", "nearest"} {
 		b.Run(order, func(b *testing.B) {
@@ -44,8 +42,7 @@ func BenchmarkSelectorSort(b *testing.B) {
 				s.RunRconLine(c)
 			}
 			for i := range 2000 {
-				// Permute a grid within the held chunks so distance order differs
-				// from entity ID order, without depending on a random seed.
+				// Distance order must differ from entity ID order.
 				j := i * 977 % 2000
 				s.RunRconLine(fmt.Sprintf("summon marker %d -60 %d", j%50-25, j/50-20))
 			}
@@ -60,11 +57,8 @@ func BenchmarkSelectorSort(b *testing.B) {
 	}
 }
 
-// BenchmarkSelectorSweep resolves @e selectors beside 1000 cows and 1000 item
-// entities, with no players: what a data pack's per-tick checks cost.
 func BenchmarkSelectorSweep(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
-	// The bench players have no connection for a selector to read.
 	s.mu.Lock()
 	clear(s.clients)
 	s.mu.Unlock()
@@ -89,7 +83,6 @@ func BenchmarkSelectorSweep(b *testing.B) {
 	}
 }
 
-// BenchmarkSelectorLimit runs 1000 arbitrary-order picks beside 1 or 2000 markers.
 func BenchmarkSelectorLimit(b *testing.B) {
 	for _, filter := range []string{"type=marker", "tag=t"} {
 		for _, n := range []int{1, 2000} {

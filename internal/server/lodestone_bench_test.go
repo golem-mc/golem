@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// lodestoneBenchClient is a player holding 36 tracked compasses pointing into
-// saved, unloaded chunks, one record each in the world's region files: all at a
-// lodestone, or half at stone. stacks are the starting inventory.
 func lodestoneBenchClient(b *testing.B, allKept bool) (*client, []protocol.ItemStack) {
 	s, _ := newCommandBenchServer(b, 0)
 	lodestone := registry.BlockLodestone.DefaultState()
@@ -44,10 +41,6 @@ func setLodestoneBenchStacks(c *client, stacks []protocol.ItemStack) {
 	})
 }
 
-// BenchmarkTickLodestoneCompasses is a player's compass tick with 36 tracked
-// compasses pointing into saved chunks. Warm keeps every target, after the
-// first tick has learned the answers; cold starts each tick from the original
-// stacks with no answer kept, half of them lost.
 func BenchmarkTickLodestoneCompasses(b *testing.B) {
 	b.Run("warm", func(b *testing.B) {
 		c, stacks := lodestoneBenchClient(b, true)
@@ -73,9 +66,6 @@ func BenchmarkTickLodestoneCompasses(b *testing.B) {
 	})
 }
 
-// BenchmarkTickMobsEquippedTracker is BenchmarkTickMobs over 200 zombies each
-// holding a stick that carries a lodestone tracker: every mob takes the
-// equipped-compass pass, none holds a compass.
 func BenchmarkTickMobsEquippedTracker(b *testing.B) {
 	stick := protocol.ItemStack{ItemID: int32(registry.ItemStick), Count: 1}
 	stick.SetLodestoneTracker(protocol.LodestoneTracker{

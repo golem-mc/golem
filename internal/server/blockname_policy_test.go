@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// blockNames are the registry names of every block.
 var blockNames = func() []string {
 	names := make([]string, 0, registry.BlockCount)
 	for b := range registry.Block(registry.BlockCount) {
@@ -20,15 +19,11 @@ var blockNames = func() []string {
 	return names
 }()
 
-// isBlockName reports whether s is a registry block name.
 func isBlockName(s string) bool {
 	_, ok := registry.BlockByName(s)
 	return ok
 }
 
-// isBlockNamePart reports whether a literal passed to a strings function
-// tests part of a block name. Only literals that match a real block name
-// count, so item, entity and text prefixes are not flagged.
 func isBlockNamePart(fn, s string) bool {
 	if s == "" || s == "minecraft:" {
 		return false
@@ -52,13 +47,8 @@ func isBlockNamePart(fn, s string) bool {
 	return false
 }
 
-// nameKeyedMaps are the generated registry maps keyed by block name, whose
-// typed forms are Block.Type, Block.NoCollision, Block.Concrete and
-// Block.Scraped, Block.Stripped, Block.Unwaxed, Block.Waxed and Block.Flattened.
 var nameKeyedMaps = map[string]bool{"BlockTypes": true, "NoCollision": true, "ConcreteOf": true, "CopperScraped": true, "AxeStrippables": true, "CopperWaxOff": true, "ShovelFlattenables": true}
 
-// blockNamePolicyExempt skips command and data-pack parsers and test helpers
-// whose inputs are registry names.
 func blockNamePolicyExempt(rel string) bool {
 	for _, dir := range []string{"internal/server/command/", "internal/server/datapack/", "internal/server/tests/", "internal/server/servertest/", "tools/"} {
 		if strings.HasPrefix(rel, dir) {
@@ -68,17 +58,11 @@ func blockNamePolicyExempt(rel string) bool {
 	return false
 }
 
-// TestNoBlockLogicOnNames holds the rule that block logic runs on
-// registry.Block, a tag or a per-block table: a name suffix or prefix test, a
-// map[string]bool of block names and a case on a block name are string
-// patterns that the typed tables replaced.
 func TestNoBlockLogicOnNames(t *testing.T) {
 	t.Parallel()
 	checkNameAllowances(t, blockNameViolations(t, moduleRoot(t)), registryBlockNameAllowed)
 }
 
-// TestBlockNamePolicyCatchesProbe checks that the scan fails on each shape it
-// forbids.
 func TestBlockNamePolicyCatchesProbe(t *testing.T) {
 	t.Parallel()
 	src := `package p
@@ -136,7 +120,6 @@ func blockNameViolations(t *testing.T, root string) []blockNameViolation {
 	return out
 }
 
-// scanBlockNames lists the block-name pattern uses in f.
 func scanBlockNames(f *ast.File, fset *token.FileSet, rel string) []blockNameViolation {
 	var out []blockNameViolation
 	add := func(p token.Pos, kind string) {
@@ -195,14 +178,10 @@ func scanBlockNames(f *ast.File, fset *token.FileSet, rel string) []blockNameVio
 	return out
 }
 
-// scanBlockNameFunction reports comparisons of a literal block name with the
-// result of registry.BlockStateName, registryStateName or
-// registry.BlockOf(...).Name(). Case clauses are reported by scanBlockNames.
 func scanBlockNameFunction(f *ast.File, body *ast.BlockStmt, add func(token.Pos, string)) {
 	scanNameFunction(body, func(c *ast.CallExpr) bool { return isBlockNameSource(f, c) }, "comparison on a block name", "", add)
 }
 
-// isBlockNameSource reports whether c yields a block name: its first result.
 func isBlockNameSource(f *ast.File, c *ast.CallExpr) bool {
 	if registryName(f, c.Fun, "BlockStateName") {
 		return true

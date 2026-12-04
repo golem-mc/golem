@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// BenchmarkTickMobsIdleStands runs the mob tick over armor stands with no mob
-// anywhere.
 func BenchmarkTickMobsIdleStands(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	for i := range 2000 {

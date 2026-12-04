@@ -173,7 +173,7 @@ func (t *TNT) move(w World) bool {
 		if !t.NoGravity {
 			g = tntGravity
 		}
-		t.VY = bounceOffGround(w, t.X, t.Y, t.Z, TNTHalfWidth, landingVY, t.Y-oldY, g, airDragFloat, false)
+		t.VY = bounceOffGround(w, t.X, t.Y, t.Z, TNTHalfWidth, 0, 0, landingVY, t.Y-oldY, g, airDragFloat, false)
 		if t.VY > 0 {
 			t.bounced = true
 		}

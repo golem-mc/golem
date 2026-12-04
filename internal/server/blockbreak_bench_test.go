@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// newBlockBreakClients attaches n synthetic clients to s viewing chunk (0, 0).
 func newBlockBreakClients(tb testing.TB, s *Server, w *world.World, n int) []*client {
 	tb.Helper()
 	var clients []*client
@@ -25,7 +24,6 @@ func newBlockBreakClients(tb testing.TB, s *Server, w *world.World, n int) []*cl
 		s.clients[p.UUID] = c
 		clients = append(clients, c)
 	}
-	// Synthetic clients have no sockets to close during server shutdown.
 	tb.Cleanup(func() {
 		s.relightWG.Wait()
 		s.mu.Lock()
@@ -35,8 +33,6 @@ func newBlockBreakClients(tb testing.TB, s *Server, w *world.World, n int) []*cl
 	return clients
 }
 
-// BenchmarkSurvivalBlockBreak breaks dirt by hand in survival with seven
-// observers, so the block's loot roll builds its context each iteration.
 func BenchmarkSurvivalBlockBreak(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	clients := newBlockBreakClients(b, s, w, 8)
@@ -59,7 +55,6 @@ func BenchmarkSurvivalBlockBreak(b *testing.B) {
 	}
 }
 
-// BenchmarkMiningProgress measures one survival dig's progress calculation.
 func BenchmarkMiningProgress(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	c := newBlockBreakClients(b, s, w, 1)[0]
@@ -73,8 +68,6 @@ func BenchmarkMiningProgress(b *testing.B) {
 	}
 }
 
-// BenchmarkCreativeBlockBreak breaks stone in creative with seven observers
-// while the tick loop is running, so block changes queue for the tick's flush.
 func BenchmarkCreativeBlockBreak(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	clients := newBlockBreakClients(b, s, w, 8)

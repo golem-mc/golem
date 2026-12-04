@@ -535,7 +535,7 @@ func (m *Minecart) comeOffTrack(w World, inWater bool) {
 	bankFall(&m.fallDistance, startY, m.Y, m.OnGround)
 	if yBlocked {
 		if dy < 0 {
-			m.VY = bounceOffGround(w, m.X, m.Y, m.Z, MinecartHalfWidth, m.VY, m.Y-startY, m.gravity(inWater), minecartAirDragFloat, false)
+			m.VY = bounceOffGround(w, m.X, m.Y, m.Z, MinecartHalfWidth, 0, 0, m.VY, m.Y-startY, m.gravity(inWater), minecartAirDragFloat, false)
 			if m.VY > 0 {
 				m.bounced, m.bounceFx = true, true
 			}

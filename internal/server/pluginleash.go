@@ -49,7 +49,6 @@ type mobKnockback struct {
 	dx, dy, dz          float64
 }
 
-// The caller holds mobsMu.
 func (s *Server) holdMobKnockback(ent *mobEntity, pusher uuid.UUID, oldVX, oldVY, oldVZ float64, oldImpulse bool) *mobKnockback {
 	var by plugin.Entity
 	if pusher != uuid.Nil {

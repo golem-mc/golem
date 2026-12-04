@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// BenchmarkTickMobsTeam times tickMobs over a herd of cows, with and without
-// the whole herd on one team.
 func BenchmarkTickMobsTeam(b *testing.B) {
 	const herd = 2000
 	for _, team := range []bool{false, true} {

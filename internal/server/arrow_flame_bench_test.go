@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkFlameArrowFirstTick fires fifty Flame arrows at a watching player
-// and runs their first tracking update; the previous batch is cleared
-// between iterations, off the clock.
 func BenchmarkFlameArrowFirstTick(b *testing.B) {
 	s, clients := newIdlePlayersBenchServer(b, 1)
 	c := clients[0]

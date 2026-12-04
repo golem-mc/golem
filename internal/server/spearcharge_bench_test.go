@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// BenchmarkPiercingTargets runs the per-tick candidate scan of a charging
-// spear holder over a herd of cows spread across the held chunks, with a few
-// of them on the look ray.
 func BenchmarkPiercingTargets(b *testing.B) {
 	for _, mobs := range []int{0, 2000} {
 		b.Run(strconv.Itoa(mobs), func(b *testing.B) {

@@ -19,7 +19,6 @@ func BenchmarkTickTNTQueued(b *testing.B) {
 		}
 	}
 	for i := range count {
-		// Interleave chunks so the first hundred TNT also span the whole area.
 		chunk, cell := i%(chunks*chunks), i/(chunks*chunks)
 		x, z := chunk%chunks*16+cell%16, chunk/chunks*16+cell/16
 		s.spawnTNT(w, float64(x)+0.5, world.GroundLevel, float64(z)+0.5, fuse, 0, "", uuid.Nil, false)
@@ -33,8 +32,6 @@ func BenchmarkTickTNTQueued(b *testing.B) {
 	}
 }
 
-// BenchmarkTickTNTInHerd ticks one primed TNT beside a herd with no shulker
-// or happy ghast, so the collider snapshot has nothing to walk.
 func BenchmarkTickTNTInHerd(b *testing.B) {
 	for _, cows := range []int{0, 2000} {
 		b.Run(strconv.Itoa(cows), func(b *testing.B) {

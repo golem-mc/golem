@@ -3,15 +3,15 @@ package world
 // The postProcess of each stronghold piece, in piece-local coordinates.
 // vanilla: StrongholdPieces
 
-func (p *strongholdPlacer) straight(door string, left, right int) {
+func (p *strongholdPlacement) straight(door string, left, right int) {
 	s := p.st
 	p.stoneBox(0, 0, 0, 4, 4, 6, true)
 	p.smallDoor(door, 1, 1, 0)
 	p.smallDoor("OPENING", 1, 1, 6)
-	p.maybe(0.1, 1, 2, 1, s.wallTorch[p.mapDir(shE)])
-	p.maybe(0.1, 3, 2, 1, s.wallTorch[p.mapDir(shW)])
-	p.maybe(0.1, 1, 2, 5, s.wallTorch[p.mapDir(shE)])
-	p.maybe(0.1, 3, 2, 5, s.wallTorch[p.mapDir(shW)])
+	p.maybe(0.1, 1, 2, 1, s.wallTorch[p.frame.MapDir(shE)])
+	p.maybe(0.1, 3, 2, 1, s.wallTorch[p.frame.MapDir(shW)])
+	p.maybe(0.1, 1, 2, 5, s.wallTorch[p.frame.MapDir(shE)])
+	p.maybe(0.1, 3, 2, 5, s.wallTorch[p.frame.MapDir(shW)])
 	if left != 0 {
 		p.air(0, 1, 2, 0, 3, 4)
 	}
@@ -20,7 +20,7 @@ func (p *strongholdPlacer) straight(door string, left, right int) {
 	}
 }
 
-func (p *strongholdPlacer) prisonHall(door string) {
+func (p *strongholdPlacement) prisonHall(door string) {
 	s := p.st
 	p.stoneBox(0, 0, 0, 8, 4, 10, true)
 	p.smallDoor(door, 1, 1, 0)
@@ -44,7 +44,7 @@ func (p *strongholdPlacer) prisonHall(door string) {
 
 // turn places a left or right turn; its corridor leaves by the wall at
 // piece-local x 0 when nearWall, else by the one at x 4.
-func (p *strongholdPlacer) turn(door string, nearWall bool) {
+func (p *strongholdPlacement) turn(door string, nearWall bool) {
 	p.stoneBox(0, 0, 0, 4, 4, 4, true)
 	p.smallDoor(door, 1, 1, 0)
 	if nearWall {
@@ -54,7 +54,7 @@ func (p *strongholdPlacer) turn(door string, nearWall bool) {
 	}
 }
 
-func (p *strongholdPlacer) roomCrossing(door string, kind int) {
+func (p *strongholdPlacement) roomCrossing(door string, kind int) {
 	s := p.st
 	p.stoneBox(0, 0, 0, 10, 6, 10, true)
 	p.smallDoor(door, 4, 1, 0)
@@ -113,11 +113,11 @@ func (p *strongholdPlacer) roomCrossing(door string, kind int) {
 		for y := int32(1); y <= 3; y++ {
 			p.facing(9, y, 3, &s.ladder, shW)
 		}
-		p.chestAt(3, 4, 8, shCrossingLoot)
+		p.chest(3, 4, 8, shCrossingLoot)
 	}
 }
 
-func (p *strongholdPlacer) straightStairsDown(door string) {
+func (p *strongholdPlacement) straightStairsDown(door string) {
 	s := p.st
 	p.stoneBox(0, 0, 0, 4, 10, 7, true)
 	p.smallDoor(door, 1, 7, 0)
@@ -135,7 +135,7 @@ func (p *strongholdPlacer) straightStairsDown(door string) {
 	}
 }
 
-func (p *strongholdPlacer) stairsDown(door string) {
+func (p *strongholdPlacement) stairsDown(door string) {
 	s := p.st
 	p.stoneBox(0, 0, 0, 4, 10, 4, true)
 	p.smallDoor(door, 1, 7, 0)
@@ -150,7 +150,7 @@ func (p *strongholdPlacer) stairsDown(door string) {
 	}
 }
 
-func (p *strongholdPlacer) fiveCrossing(door string, leftLow, leftHigh, rightLow, rightHigh bool) {
+func (p *strongholdPlacement) fiveCrossing(door string, leftLow, leftHigh, rightLow, rightHigh bool) {
 	s := p.st
 	p.stoneBox(0, 0, 0, 9, 8, 10, true)
 	p.smallDoor(door, 4, 3, 0)
@@ -183,7 +183,7 @@ func (p *strongholdPlacer) fiveCrossing(door string, leftLow, leftHigh, rightLow
 	p.facing(6, 5, 6, &s.wallTorch, shS)
 }
 
-func (p *strongholdPlacer) chestCorridor(door string) {
+func (p *strongholdPlacement) chestCorridor(door string) {
 	s := p.st
 	p.stoneBox(0, 0, 0, 4, 4, 6, true)
 	p.smallDoor(door, 1, 1, 0)
@@ -197,11 +197,11 @@ func (p *strongholdPlacer) chestCorridor(door string) {
 		p.put(2, 1, z, s.brickSlab)
 	}
 	if wx, wy, wz := p.worldPos(3, 2, 3); p.chunk.inside(wx, wy, wz) {
-		p.chestAt(3, 2, 3, shCorridorLoot)
+		p.chest(3, 2, 3, shCorridorLoot)
 	}
 }
 
-func (p *strongholdPlacer) library(door string, tall bool) {
+func (p *strongholdPlacement) library(door string, tall bool) {
 	s := p.st
 	height := int32(6)
 	if tall {
@@ -291,14 +291,14 @@ func (p *strongholdPlacer) library(door string, tall bool) {
 			p.put(o[0], o[1], o[2], s.torch)
 		}
 	}
-	p.chestAt(3, 3, 5, shLibraryLoot)
+	p.chest(3, 3, 5, shLibraryLoot)
 	if tall {
 		p.put(12, 9, 1, s.caveAir)
-		p.chestAt(12, 8, 1, shLibraryLoot)
+		p.chest(12, 8, 1, shLibraryLoot)
 	}
 }
 
-func (p *strongholdPlacer) portalRoom() {
+func (p *strongholdPlacement) portalRoom() {
 	s := p.st
 	p.stoneBox(0, 0, 0, 10, 7, 15, false)
 	p.smallDoor("GRATES", 4, 1, 0)
@@ -359,13 +359,10 @@ func (p *strongholdPlacer) portalRoom() {
 			}
 		}
 	}
-	if wx, wy, wz := p.worldPos(5, 3, 6); p.chunk.inside(wx, wy, wz) {
-		p.r.set(wx, wy, wz, s.spawner)
-		p.r.placeBlockEntity(wx, wy, wz, s.spawner, freshSpawnerTag("minecraft:silverfish"))
-	}
+	p.spawner(5, 3, 6, "minecraft:silverfish", nil)
 }
 
-func (p *strongholdPlacer) filler(steps int) {
+func (p *strongholdPlacement) filler(steps int) {
 	s := p.st
 	for i := int32(0); i < int32(steps); i++ {
 		for x := int32(0); x <= 4; x++ {

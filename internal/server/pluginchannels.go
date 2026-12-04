@@ -27,7 +27,6 @@ func (m pluginMessenger) Send(p plugin.Player, key plugin.Key, data []byte) {
 }
 
 func (s *Server) pluginChannelsChanged(key plugin.Key, registered bool) {
-	// Later joins receive the current snapshot, never queued advertisements from Enable.
 	clients := s.playerClients()
 	if len(clients) == 0 {
 		return

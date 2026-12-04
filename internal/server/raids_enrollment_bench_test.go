@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/raid"
 )
 
-// BenchmarkRaiderEnrollmentRestoration measures membership changes in a populated
-// wave, including cleanup so neither revision accumulates raiders or health.
 func BenchmarkRaiderEnrollmentRestoration(b *testing.B) {
 	for _, restore := range []bool{false, true} {
 		name := "Enrollment"
@@ -49,8 +47,6 @@ func BenchmarkRaiderEnrollmentRestoration(b *testing.B) {
 				if restore {
 					next.savedRaid, next.wave = r.ID(), 1
 					s.restoreRaider(dim, next)
-					// Cleanup also bounds implementations that append the replacement.
-					// With UUID replacement this is a no-op; the wave stays at 40.
 					r.RemoveFromRaid(1, previous, true)
 					previous, next = next, previous
 				} else {

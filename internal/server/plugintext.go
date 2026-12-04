@@ -106,7 +106,6 @@ func pluginProtocolText(t plugin.Text) protocol.Text {
 		return protocol.Text{Text: t.PlainString()}
 	}
 
-	// Keep Raw when a zero-valued field looks like an absent event.
 	if !protocol.RawTextFits(tag) {
 		return protocol.Text{Text: t.PlainString()}
 	}

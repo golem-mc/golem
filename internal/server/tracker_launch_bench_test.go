@@ -19,10 +19,6 @@ func (p *launchBenchPlugin) Enable(s plugin.Server) error {
 
 func (*launchBenchPlugin) Disable() {}
 
-// BenchmarkLaunchFireworkWatched times a rocket's launch, through the spawn
-// packets queued to the players in range of it, with no listener and with a
-// launch listener that accepts it. The rockets are cleared and the watchers'
-// queues emptied every 256 launches, outside the timed section.
 func BenchmarkLaunchFireworkWatched(b *testing.B) {
 	run := func(b *testing.B, listen bool) {
 		s, w := newTrackerBenchServer(b)

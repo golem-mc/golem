@@ -11,14 +11,10 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkUseItemOnLever includes decoding, block use and the resulting packets
-// for an actor and seven observers; mailboxes are drained without socket writes.
 func BenchmarkUseItemOnLever(b *testing.B) {
 	benchUseItemOnLever(b, false)
 }
 
-// BenchmarkPunchThenUseLever uses a lever four ticks into a wooden spear punch,
-// including the packets for seven observers.
 func BenchmarkPunchThenUseLever(b *testing.B) {
 	benchUseItemOnLever(b, true)
 }
@@ -37,7 +33,6 @@ func benchUseItemOnLever(b *testing.B, punch bool) {
 		s.clients[p.UUID] = c
 		clients = append(clients, c)
 	}
-	// Synthetic clients have no sockets to close during server shutdown.
 	b.Cleanup(func() {
 		s.relightWG.Wait()
 		s.mu.Lock()
@@ -89,8 +84,6 @@ func benchUseItemOnLever(b *testing.B, punch bool) {
 	}
 }
 
-// BenchmarkUseItemOnPlainBlock runs the block-use chain for a held block on a
-// block no entry of the chain handles.
 func BenchmarkUseItemOnPlainBlock(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	p := &player.Player{UUID: uuid.New(), EntityID: s.nextEntity()}

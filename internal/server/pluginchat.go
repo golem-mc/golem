@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// Finish the previous chat relay before sending a newer signed link or command failure.
 func (c *client) enqueueChatRelay(fn func()) {
 	done := make(chan struct{})
 	c.chatRelayDone = done
@@ -52,7 +51,6 @@ func (s *Server) pluginChat(sender *client, content string, signed *chatsecurity
 		} else {
 			s.logChatMessage(chatType, name, protocol.Text{Text: event.Message}, !changed && signed.Signature() != nil)
 		}
-		// Render all recipients before acquiring chatOrderMu: a renderer may call back into the server.
 		type delivery struct {
 			c    *client
 			text protocol.Text
@@ -88,7 +86,6 @@ func (s *Server) pluginChat(sender *client, content string, signed *chatsecurity
 	}
 }
 
-// pluginBroadcast is called on the tick goroutine by the plugin API and /say continuation.
 func (s *Server) pluginBroadcast(text *protocol.Text) bool {
 	if s.plugins == nil || !s.plugins.Has(pluginruntime.BroadcastMessage) {
 		return true
@@ -150,7 +147,6 @@ func bindPluginEvent(event plugin.Event, api plugin.Server) func() {
 		}
 		return func() {
 			if format := event.Format; format != nil {
-				// Wrapping after each listener retains the renderer's owner even if a later listener only observes it.
 				event.Format = func(sender plugin.Player, message plugin.Text, viewer plugin.Player) plugin.Text {
 					return format(bindPluginPlayer(sender, host), message, bindPluginPlayer(viewer, host))
 				}

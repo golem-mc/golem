@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkIdleFurnaces2000 measures the complete block-entity pass over a
-// base's idle furnaces, including dispatch and the unchanged tick-list copy.
 func BenchmarkIdleFurnaces2000(b *testing.B) {
 	s, w := newBlockBenchServer(b, 1)
 	for i := range int32(2000) {
@@ -28,8 +26,6 @@ func BenchmarkIdleFurnaces2000(b *testing.B) {
 	b.StopTimer()
 }
 
-// BenchmarkIdleCatalysts2000 includes the physics pass that adopts saved
-// spreader cursors, which is independent of the server's block-entity pass.
 func BenchmarkIdleCatalysts2000(b *testing.B) {
 	s, w := newBlockBenchServer(b, 1)
 	for i := range int32(2000) {

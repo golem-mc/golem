@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkTickBoatsPaddling includes eight occupied hulls with both paddles
-// active, sound collection and delivery through all eight riders' mailboxes.
 func BenchmarkTickBoatsPaddling(b *testing.B) {
 	for _, surface := range []string{"water", "land"} {
 		b.Run(surface, func(b *testing.B) {
@@ -49,8 +47,6 @@ func BenchmarkTickBoatsPaddling(b *testing.B) {
 				riders = append(riders, c)
 				sentinels = append(sentinels, conn.sentinel)
 			}
-			// Wait for every mailbox to write the tick's effects before the
-			// next iteration, so queue growth cannot hide delivery costs.
 			tick := func() {
 				s.tickBoats()
 				for _, c := range riders {

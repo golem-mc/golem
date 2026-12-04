@@ -11,9 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// lootPlayer is the player as a player predicate reads it; the reads of
-// stats, recipes and advancements wait until the predicate asks.
-// vanilla: PlayerPredicate.matches
 func (c *client) lootPlayer() *rules.LootPlayer {
 	v := c.player.Vitals()
 	return &rules.LootPlayer{
@@ -44,9 +41,6 @@ func (c *client) lootPlayer() *rules.LootPlayer {
 	}
 }
 
-// LookedAtEntity is the live mob on the player's view ray within 100 blocks
-// that the player has a line of sight to, as a command entity.
-// vanilla: PlayerPredicate.matches (looking_at)
 func (c *client) LookedAtEntity() (command.Entity, bool) {
 	s := c.srv
 	s.mobsMu.Lock()
@@ -64,10 +58,6 @@ func (c *client) LookedAtEntity() (command.Entity, bool) {
 	return e, e != nil
 }
 
-// lookedAtMobLocked is the nearest live mob on the player's view ray within
-// lookingAtRange with a clear line of sight, nil for none; players on the ray
-// are not considered. The caller holds mobsMu.
-// vanilla: ProjectileUtil.getEntityHitResult, LivingEntity.hasLineOfSight
 func (c *client) lookedAtMobLocked() *entity.Mob {
 	pos := c.player.Position()
 	ex, ey, ez := pos.X, pos.Y+c.dims(c.player.Appearance().Pose).EyeHeight, pos.Z

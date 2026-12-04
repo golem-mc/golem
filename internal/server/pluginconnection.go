@@ -168,7 +168,6 @@ func (c *client) sendPluginCommon(configID, playID int32, data []byte) {
 	c.sendPluginCommonLocked(configID, playID, data)
 }
 
-// sendPluginCommonLocked requires pluginConnectionMu.
 func (c *client) sendPluginCommonLocked(configID, playID int32, data []byte) {
 	switch protocol.State(c.pluginConnectionPhase.Load()) {
 	case protocol.StateConfiguration:

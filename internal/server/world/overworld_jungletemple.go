@@ -12,13 +12,9 @@ type jungleTempleStructure struct{}
 
 // vanilla: SinglePieceStructure.findGenerationPoint, Structure.getLowestY
 func (jungleTempleStructure) generationPoint(ctx *structureContext) ([3]int32, func() []structurePiece, bool) {
-	x, z := ctx.chunkX*16, ctx.chunkZ*16
-	if min(ctx.g.firstFreeHeight(x, z), ctx.g.firstFreeHeight(x+12, z), ctx.g.firstFreeHeight(x, z+15), ctx.g.firstFreeHeight(x+12, z+15))-1 < ctx.g.SeaLevel() {
-		return [3]int32{}, nil, false
-	}
-	return [3]int32{x + 8, ctx.g.firstFreeHeight(x+8, z+8) - 1, z + 8}, func() []structurePiece {
-		return []structurePiece{newJungleTemple(ctx.rng, x, z)}
-	}, true
+	return scatteredGenerationPoint(ctx, 12, 15, func(x, z int32) structurePiece {
+		return newJungleTemple(ctx.rng, x, z)
+	})
 }
 
 // vanilla: ScatteredFeaturePiece
@@ -57,18 +53,18 @@ func (p *jungleTemplePiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	if !p.averageGround(r, chunk) {
 		return
 	}
-	pl := &strongholdPlacer{r: r, st: shStatesOnce(), frame: levelgen.PieceFrame{BB: toBoundingBox(p.box), Dir: p.dir}, dir: p.dir, chunk: chunk, rng: r.rng}
+	pl := newPiecePlacer(r, chunk, levelgen.PieceFrame{BB: toBoundingBox(p.box), Dir: p.dir})
 	put := func(x, y, z int32, state uint16) {
 		pl.put(x, y, z, pl.localState(state))
 	}
 	stone := func(x0, y0, z0, x1, y1, z1 int32) {
 		// Draw even outside chunkBB: the selector runs before placeBlock clips.
-		levelgen.GenerateBox(int(x0), int(y0), int(z0), int(x1), int(y1), int(z1), func(x, y, z int, _ bool) {
+		visitBox(x0, y0, z0, x1, y1, z1, func(x, y, z int32, _ bool) {
 			state := registry.BlockMossyCobblestone.DefaultState()
 			if r.rng.NextFloat() < 0.4 {
 				state = registry.BlockCobblestone.DefaultState()
 			}
-			put(int32(x), int32(y), int32(z), state)
+			put(x, y, z, state)
 		})
 	}
 	air := func(x0, y0, z0, x1, y1, z1 int32) { pl.solid(x0, y0, z0, x1, y1, z1, airState) }
@@ -78,7 +74,7 @@ func (p *jungleTemplePiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	}
 	faceProp, _ := registry.PropNamed("face")
 	chest := func(x, y, z int32) bool {
-		return pl.frame.CreateChest(&strongholdChests{r: r, st: pl.st, loot: "minecraft:chests/jungle_temple"}, toBoundingBox(chunk), int(x), int(y), int(z))
+		return pl.chest(x, y, z, "minecraft:chests/jungle_temple")
 	}
 	dispenser := func(x, y, z int32, dir int) bool {
 		wx, wy, wz := pl.worldPos(x, y, z)

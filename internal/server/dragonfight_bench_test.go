@@ -10,8 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkDestroyHealingCrystal includes the dragon's damage and its feedback
-// packet construction, without arena generation or the crystal's block blast.
 func BenchmarkDestroyHealingCrystal(b *testing.B) {
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -37,11 +35,6 @@ func BenchmarkDestroyHealingCrystal(b *testing.B) {
 	}
 }
 
-// BenchmarkTickDragonFight runs the two dragon passes of a tick, the crystal
-// choice and the fight. idle is a world nobody took to the End, with
-// crystals in the overworld only; dragon has a dragon and ten crystals in an
-// unwatched End; watched adds a player in the arena, so the fight reconciles
-// its dragon and boss bar every tick.
 func BenchmarkTickDragonFight(b *testing.B) {
 	for _, bc := range []struct {
 		name            string
@@ -58,7 +51,6 @@ func BenchmarkTickDragonFight(b *testing.B) {
 			}
 			end := s.dimensionByName(world.EndName)
 			b.Cleanup(func() {
-				// The watcher has no connection for the shutdown to close.
 				s.mu.Lock()
 				clear(s.clients)
 				s.mu.Unlock()
@@ -83,8 +75,6 @@ func BenchmarkTickDragonFight(b *testing.B) {
 				s.assignPlayerSlot(c)
 				s.clients[p.UUID] = c
 				s.mu.Unlock()
-				// The player scan runs every 20 ticks, then the arena loads
-				// on the generation pool.
 				for range 20 {
 					s.tickDragonFight()
 				}
@@ -102,7 +92,6 @@ func BenchmarkTickDragonFight(b *testing.B) {
 	}
 }
 
-// BenchmarkDragonRitual includes the adapter's scan of ritual and spike crystals.
 func BenchmarkDragonRitual(b *testing.B) {
 	cfg := config.Default()
 	cfg.OnlineMode = false

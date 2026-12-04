@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// BenchmarkInteractionSound selects and encodes fixed interaction sounds.
 func BenchmarkInteractionSound(b *testing.B) {
 	b.Run("CopperChest", func(b *testing.B) {
 		b.ReportAllocs()

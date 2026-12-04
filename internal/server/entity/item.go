@@ -403,11 +403,11 @@ func gravityOf(noGravity bool) float64 {
 	return gravity
 }
 
-func bounceOffGround(w World, x, feetY, z, halfWidth, vy, moved, g, airDrag float64, living bool) float64 {
+func bounceOffGround(w World, x, feetY, z, halfWidth, dx, dz, vy, moved, g, airDrag float64, living bool) float64 {
 	if -vy <= g {
 		return 0
 	}
-	state := rules.OnPos(w, x, feetY, z, halfWidth)
+	_, _, _, state, _ := rules.OnPosCellMoved(w, x, feetY, z, halfWidth, dx, dz, 0, false)
 	return rules.BouncedFall(vy, moved, g, airDrag, rules.BlockBounceRestitution(state, living))
 }
 
@@ -434,7 +434,7 @@ func (it *Item) move(w World) {
 		landY, blocked := clipFall(w, ctx, it.X, it.Z, halfSize, it.Y-halfSize, dy)
 		it.Y = landY + halfSize
 		if blocked {
-			it.VY = bounceOffGround(w, it.X, it.Y-halfSize, it.Z, halfSize, it.VY, it.Y-oldY, gravityOf(it.NoGravity), airDragFloat, false)
+			it.VY = bounceOffGround(w, it.X, it.Y-halfSize, it.Z, halfSize, 0, 0, it.VY, it.Y-oldY, gravityOf(it.NoGravity), airDragFloat, false)
 			if it.VY > 0 {
 				it.syncNeeded = true
 				it.bouncedOff = true

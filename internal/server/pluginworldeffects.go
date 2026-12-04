@@ -30,7 +30,6 @@ func (w pluginWorld) LevelEvent(event int32, pos plugin.BlockPos, data int32) {
 	if !pluginPositionFits(pos) {
 		return
 	}
-	// Send only the level event here so jukebox feedback cannot trigger an allay.
 	w.srv.broadcastNear(w.dim.w, float64(pos.X), float64(pos.Y), float64(pos.Z), levelEventRange,
 		protocol.IDPlayWorldEvent, worldEvent(event, int32(pos.X), int32(pos.Y), int32(pos.Z), data))
 }

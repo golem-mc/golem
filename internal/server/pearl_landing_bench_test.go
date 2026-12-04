@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// BenchmarkPearlLanding measures the landing effect, including the owner's
-// teleport, movement telling and sound, with eight players watching.
 func BenchmarkPearlLanding(b *testing.B) {
 	for _, riding := range []bool{false, true} {
 		name := "walking"
@@ -40,7 +38,6 @@ func BenchmarkPearlLanding(b *testing.B) {
 			b.ResetTimer()
 			for range b.N {
 				if riding {
-					// Restore the seat directly so mounting is outside the measured path.
 					seat[0] = passenger
 					boat.passengers = seat
 					owner.vehicle.Store(boat)

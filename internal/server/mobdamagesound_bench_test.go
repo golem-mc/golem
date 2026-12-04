@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// BenchmarkMobDamageSound selects and encodes a mob's hurt voice.
 func BenchmarkMobDamageSound(b *testing.B) {
 	for _, kind := range []entity.MobType{entity.TypeCow, entity.TypeWolf, entity.TypeGuardian, entity.TypeMooshroom} {
 		b.Run(kind.Name(), func(b *testing.B) {

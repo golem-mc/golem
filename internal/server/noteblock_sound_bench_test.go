@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// BenchmarkCustomHeadSoundEffect includes holder encoding and recipient selection.
 func BenchmarkCustomHeadSoundEffect(b *testing.B) {
 	for _, name := range []string{"minecraft:entity.pig.ambient", "example:custom_note"} {
 		b.Run(name, func(b *testing.B) {

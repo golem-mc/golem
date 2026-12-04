@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// loadPackAdvancements reads the enabled packs' advancements; a file that
-// vanilla's codec refuses is added to bad.
-// vanilla: ServerAdvancementManager.apply
 func loadPackAdvancements(layers *registry.PackLayers, dirs []string, skip func(file string, err error), bad *packErrors) (packed []registry.Advancement, hidden map[string]bool, err error) {
 	raw, err := datapack.LoadResources(dirs, "advancement", skip)
 	if err != nil {
@@ -39,9 +36,6 @@ func loadPackAdvancements(layers *registry.PackLayers, dirs []string, skip func(
 	return out, hidden, nil
 }
 
-// applyPackAdvancements layers the packs' advancements over the vanilla
-// tree and puts every online player's progress over the result.
-// vanilla: PlayerList.reloadResources, PlayerAdvancements.reload
 func (s *Server) applyPackAdvancements(pack []registry.Advancement, hidden map[string]bool) {
 	tree := advancement.ApplyPackHiding(pack, hidden)
 	s.mu.RLock()

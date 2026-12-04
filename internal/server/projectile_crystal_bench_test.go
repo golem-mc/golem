@@ -11,9 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkTickProjectilesCrystals runs the arrow tick and the thrown tick
-// over hanging projectiles beside live end crystals; the zero-projectile
-// cases are the cost of the crystal snapshot alone.
 func BenchmarkTickProjectilesCrystals(b *testing.B) {
 	for _, crystals := range []int{0, 20} {
 		for _, bodies := range []int{0, 100} {

@@ -67,9 +67,8 @@ func (p *buriedTreasurePiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 			r.set(nx, ny, nz, s)
 		}
 		p.y = y
-		// A north-oriented, one-block frame maps its origin to this world block.
-		frame := levelgen.PieceFrame{BB: levelgen.BoundingBox{MinX: int(x), MinY: int(y), MinZ: int(z), MaxX: int(x), MaxY: int(y), MaxZ: int(z)}}
-		frame.CreateChest(&strongholdChests{r: r, st: shStatesOnce(), loot: "minecraft:chests/buried_treasure"}, toBoundingBox(chunk), 0, 0, 0)
+		pl := newPiecePlacer(r, chunk, levelgen.PieceFrame{Dir: levelgen.PieceUnoriented})
+		pl.chest(x, y, z, "minecraft:chests/buried_treasure")
 		return
 	}
 }

@@ -9,8 +9,6 @@ import (
 
 var movementSoundPacket []byte
 
-// BenchmarkMovementSound includes selection and encoding for an ordinary step,
-// a carpet's two ordered sounds, and a landing's body and block sounds.
 func BenchmarkMovementSound(b *testing.B) {
 	stone := registry.BlockStone.DefaultState()
 	carpet := registry.BlockWhiteCarpet.DefaultState()

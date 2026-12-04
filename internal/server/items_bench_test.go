@@ -23,8 +23,6 @@ func BenchmarkItemFireDeltaUnchanged(b *testing.B) {
 	}
 }
 
-// BenchmarkTickItemsBesideBoats times one item tick of a single item far
-// from a crowd of boats.
 func BenchmarkTickItemsBesideBoats(b *testing.B) {
 	for _, boats := range []int{0, 2000} {
 		b.Run(fmt.Sprint(boats), func(b *testing.B) {

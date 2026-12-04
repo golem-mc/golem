@@ -20,7 +20,6 @@ func (c *client) pluginJoin(oldName string) bool {
 		if !(pluginPlayer{c: c}).IsValid() || c.srv.shuttingDown() {
 			return
 		}
-		// The join event must follow the first chunk batch.
 		if !c.chunkFillSent.Load() {
 			r.Enqueue(notify)
 			return
@@ -52,7 +51,6 @@ func (c *client) pluginQuit() (*protocol.Text, bool) {
 	if r == nil {
 		return nil, false
 	}
-	// Close the open window before the quit event.
 	c.pluginClose()
 	departure := c.pluginDeparture.Load()
 	if !r.Has(pluginruntime.PlayerQuit) {
@@ -72,7 +70,6 @@ func (c *client) pluginQuit() (*protocol.Text, bool) {
 		text = &converted
 	}
 	e := &plugin.PlayerQuitEvent{Player: pluginPlayer{c: c}, Message: text}
-	// Fire before leaveMu and saveMu so listeners can edit the live player before saving.
 	if !r.Call(func() { r.Fire(e) }) {
 		return selected, true
 	}
@@ -122,7 +119,6 @@ func (c *client) finishPluginKick(message protocol.Text) {
 	c.drainDisconnect(message)
 }
 
-// Keep accepted kicks pending through departure so a recursive kick sends only one packet.
 func (c *client) pluginKick(message protocol.Text) (protocol.Text, bool) {
 	var p plugin.Player = pluginPlayer{c: c}
 	var text *plugin.Text
@@ -203,7 +199,6 @@ func (c *client) pluginDuplicateKickWithListener(message protocol.Text) bool {
 				return
 			}
 			if !c.pluginKickPending.CompareAndSwap(false, true) {
-				// Wait for departure only after the tick accepts the kick.
 				pending = c.pluginDeparture.Load() == nil
 				allowed = !pending
 				return

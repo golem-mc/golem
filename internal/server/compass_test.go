@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestLodestoneTickKeepsReplacementAfterDimensionChange checks answers read for
-// the world the player left do not clear a stack that replaced the old one.
 func TestLodestoneTickKeepsReplacementAfterDimensionChange(t *testing.T) {
 	cfg := config.Default()
 	cfg.OnlineMode = false

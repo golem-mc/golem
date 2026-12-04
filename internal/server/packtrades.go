@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// loadPackTrades reads the packs' villager_trade files and tags and trade_set
-// files and installs the resolved trade sets over the built-in ones. Vanilla
-// loads these world registries once per start, so /reload leaves them.
-// vanilla: RegistryDataLoader.WORLD_REGISTRIES
 func loadPackTrades(dirs []string, skip func(file string, err error)) error {
 	files, err := datapack.LoadResources(dirs, "villager_trade", skip)
 	if err != nil {

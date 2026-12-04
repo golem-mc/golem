@@ -6,14 +6,9 @@ import (
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"github.com/golem-mc/golem/internal/server/world/terrain"
 	"github.com/golem-mc/golem/nbt"
-	"github.com/golem-mc/golem/registry"
 )
 
-// netherFortress holds the fortress's block states and grown starts, the same
-// for every chunk reading them.
 type netherFortress struct {
-	states levelgen.FortressStates
-	chest  [4]uint16
 	mu     sync.Mutex
 	starts map[[2]int32]*levelgen.FortressStart
 }
@@ -35,26 +30,7 @@ var fenceDirNames = [4]string{"north", "east", "south", "west"}
 func (g *NetherGenerator) DisableStructures() { g.noStructures = true }
 
 func (g *NetherGenerator) initFortress() {
-	f := &g.fortress
-	f.states = levelgen.FortressStates{
-		Air:          airState,
-		NetherBricks: registry.BlockNetherBricks.DefaultState(),
-		SoulSand:     registry.BlockSoulSand.DefaultState(),
-		NetherWart:   registry.BlockNetherWart.DefaultState(),
-		Lava:         registry.BlockLava.DefaultState(),
-	}
-	for mask := range f.states.Fence {
-		state := registry.BlockNetherBrickFence.DefaultState()
-		for d, prop := range fenceSideProps {
-			state, _ = registry.WithBool(state, prop, mask&(1<<d) != 0)
-		}
-		f.states.Fence[mask] = state
-	}
-	for d, name := range fenceDirNames {
-		f.states.Stairs[d], _ = registry.WithProp(registry.BlockNetherBrickStairs.DefaultState(), registry.PropFacing, name)
-		f.chest[d], _ = registry.WithProp(registry.BlockChest.DefaultState(), registry.PropFacing, name)
-	}
-	f.starts = map[[2]int32]*levelgen.FortressStart{}
+	g.fortress.starts = map[[2]int32]*levelgen.FortressStart{}
 }
 
 // fortressInCell returns the fortress starting in a nether_complexes cell, or
@@ -123,61 +99,13 @@ func (r *decorRegion) placeFortress(decorationSeed int64, nx, nz int32) {
 	g := r.g
 	const reach = netherFortressReach
 	r.rng.SetFeatureSeed(decorationSeed, levelgen.NetherFortressIndex, levelgen.NetherComplexStep)
-	lw := &fortressLevel{r: r}
 	for gz := floorDiv(nz-reach, levelgen.NetherComplexSpacing); gz <= floorDiv(nz+reach, levelgen.NetherComplexSpacing); gz++ {
 		for gx := floorDiv(nx-reach, levelgen.NetherComplexSpacing); gx <= floorDiv(nx+reach, levelgen.NetherComplexSpacing); gx++ {
 			if s := g.fortressInCell(gx, gz); s != nil && s.Intersects(nx, nz) {
-				s.PlaceInChunk(lw, &g.fortress.states, r.rng, nx, nz)
+				r.placeFortressStart(s, nx, nz)
 			}
 		}
 	}
-}
-
-// fortressLevel is the region as a fortress writes it.
-type fortressLevel struct{ r *decorRegion }
-
-// owner is the proto of the chunk a position is in, which keeps what the
-// fortress placed there.
-func (l *fortressLevel) owner(x, z int) *decorProto {
-	return l.r.protoAt(int32(x), int32(z))
-}
-
-func (l *fortressLevel) Block(x, y, z int) uint16 { return l.r.get(int32(x), int32(y), int32(z)) }
-
-func (l *fortressLevel) SetBlock(x, y, z int, state uint16) {
-	l.r.set(int32(x), int32(y), int32(z), state)
-}
-
-func (l *fortressLevel) ReplaceableByStructures(state uint16) bool {
-	block := registry.BlockOf(state)
-	return l.r.g.isAir(state) || block == registry.BlockLava || block == registry.BlockWater
-}
-
-func (l *fortressLevel) SolidRender(state uint16) bool { return registry.IsSolidRender(state) }
-
-func (*fortressLevel) IsChest(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockChest
-}
-
-func (l *fortressLevel) PlaceChest(x, y, z, facing int) {
-	l.SetBlock(x, y, z, l.r.g.fortress.chest[facing])
-	p := l.owner(x, z)
-	p.entities = append(p.entities, protoEntity{x: int32(x) & 15, y: int32(y), z: int32(z) & 15, lootSeed: l.r.rng.NextLong()})
-}
-
-func (l *fortressLevel) PlaceSpawner(x, y, z int) {
-	l.SetBlock(x, y, z, registry.BlockSpawner.DefaultState())
-	p := l.owner(x, z)
-	p.entities = append(p.entities, protoEntity{spawner: true, x: int32(x) & 15, y: int32(y), z: int32(z) & 15})
-}
-
-func (l *fortressLevel) FenceAt(x, y, z int) {
-	l.r.markShape(int32(x), int32(y), int32(z))
-}
-
-func (l *fortressLevel) ScheduleFluid(x, y, z int) {
-	p := l.owner(x, z)
-	p.sources = append(p.sources, posKey{int32(x) & 15, int32(y), int32(z) & 15})
 }
 
 // fortressStartNBT is the start as a chunk saves it under structures.starts.
