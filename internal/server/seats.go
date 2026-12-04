@@ -295,7 +295,6 @@ type seatVehicle struct {
 	x, y, z float64
 }
 
-// seatPoint mirrors vanilla's Entity.getPassengerRidingPosition.
 func (s *Server) seatPoint(w *world.World, identity uuid.UUID, index, count int) (seatVehicle, bool) {
 	return s.seatPoints(w, identity, index, count, nil)
 }
