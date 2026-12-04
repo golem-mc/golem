@@ -26,6 +26,7 @@ type mannequinEntity struct {
 	mannequin *entity.Mannequin
 	w         *world.World
 	uuid      uuid.UUID
+	bodySeat
 	bodyTrack[struct{}]
 	tags   nbt.StringSet
 	custom customName
@@ -62,6 +63,7 @@ var mannequinTracker = trackedKind[*mannequinEntity, struct{}]{
 	pairing: mannequinPairing,
 	// vanilla: EntityType.MANNEQUIN sized 0.6 x 1.8
 	portalDimensions: func(*mannequinEntity) (float64, float64) { return 0.6, 1.8 },
+	seat:             (*mannequinEntity).riderSeat,
 	delta:            mannequinDelta,
 	dirtyAttributes:  mannequinDirtyAttributes,
 	motion: func(ent *mannequinEntity) (float64, float64, float64) {
@@ -110,7 +112,7 @@ func mannequinPairing(ent *mannequinEntity) []outbound {
 	if n > 0 {
 		packets = append(packets, outbound{id: protocol.IDPlayEntityEquipment, data: equipmentEntriesPayload(m.ID, slots[:], used[:n])})
 	}
-	return packets
+	return ent.seatPairing(packets)
 }
 
 // registerMannequin puts a built mannequin into the world and shows it to
@@ -150,7 +152,7 @@ func (s *Server) tickMannequins() {
 	// vanilla: Entity.baseTick, handlePortal
 	alive := s.mannequins[:0]
 	for _, ent := range s.mannequins {
-		if ent.mannequin.Dead {
+		if ent.mannequin.Dead || ent.riding() {
 			alive = append(alive, ent)
 			continue
 		}
@@ -174,7 +176,13 @@ func (s *Server) tickMannequins() {
 	for _, ent := range s.mannequins {
 		m := ent.mannequin
 		from := player.Position{X: m.X, Y: m.Y, Z: m.Z}
-		step := m.Step(ent.w)
+		riding := ent.riding()
+		var step entity.MannequinStep
+		if riding {
+			step = m.RideStep(ent.w)
+		} else {
+			step = m.Step(ent.w)
+		}
 		var hurts []mannequinHurt
 		drowned, extinguished := m.EnvironmentStep(ent.w, from, func(amount float64, typ registry.DamageType) {
 			if fx, landed := s.hurtMannequinLocked(ent, amount, typ, 0, 0, nil, false, nil); landed {
@@ -186,7 +194,9 @@ func (s *Server) tickMannequins() {
 		if len(hurts) > 0 || drowned || extinguished {
 			effects = append(effects, mannequinTickEffect{ent: ent, hurts: hurts, drowned: drowned, extinguished: extinguished, pos: player.Position{X: ent.mannequin.X, Y: ent.mannequin.Y, Z: ent.mannequin.Z}})
 		}
-		pushes.worlds[ent.w].push(ent, teams)
+		if !riding {
+			pushes.worlds[ent.w].push(ent, teams)
+		}
 		if step.Remove || step.Damage > 0 {
 			effects = append(effects, mannequinTickEffect{ent: ent, step: step, pos: player.Position{X: ent.mannequin.X, Y: ent.mannequin.Y, Z: ent.mannequin.Z}})
 		}
@@ -471,6 +481,7 @@ func (c *client) attackMannequin(target int32) bool {
 // killMannequin discards a mannequin as Entity.kill does, with nothing laid
 // behind it.
 func (s *Server) killMannequin(ent *mannequinEntity) {
+	s.stopSeatRiding(ent)
 	s.mannequinsMu.Lock()
 	ent.mannequin.Dead = true
 	mannequinTracker.unfile(ent)

@@ -1083,7 +1083,7 @@ func (k *trackedKind[B, S]) settleBody(b B, watchers []trackingWatcher, near *ne
 	// vanilla: ServerEntity.sendChanges, ChunkMap.TrackedEntity.updatePlayer
 	var motion []byte
 	motionDue := false
-	if k.motion != nil && mt.gate {
+	if k.motion != nil && mt.gate && !mt.rotationOnly {
 		vx, vy, vz := k.motion(b)
 		motionDue = v.t.motionDue(vx, vy, vz, true)
 	}

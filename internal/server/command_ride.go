@@ -187,13 +187,12 @@ func (e *entitySnapshot) StartRiding(vehicle command.Entity) bool {
 	return e.srv.mountMobOnFixture(ent, e.srv.seatHostOf(snap, ent.w))
 }
 
-// StopRiding sets a mob down beside the boat or cart it sits in.
+// StopRiding releases a command entity from its vehicle.
 // vanilla: Entity.stopRiding
 func (e *entitySnapshot) StopRiding() {
-	if body, ok := e.ref.(bodyRider); ok {
-		if m := body.riderSeat().mount.Load(); m != nil {
-			e.srv.releaseBodyRider(m)
-		}
+	if _, ok := e.ref.(bodyRider); ok {
+		e.dismountSeat()
+		return
 	}
 	if ent, ok := e.ref.(*mobEntity); ok {
 		e.srv.mobLeftItsVehicle(ent)

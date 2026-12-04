@@ -1476,12 +1476,6 @@ func (c *client) trackMovement(was, now player.Position) {
 	netherPortalInstant := c.theWorld().IntRule(world.RulePlayersNetherPortalDefaultDelay) == 0
 	swept := rules.FallResetSweep(c.theWorld(), c.player.Vitals().FallDistance, was, now, true, netherPortalInstant)
 	landing := c.landingAt(now, was)
-	var safeFall, fallMultiplier float64
-	c.player.Attributes(func(a *player.Attributes) {
-		safeFall = a.Value(registry.AttributeSafeFallDistance)
-		fallMultiplier = a.Value(registry.AttributeFallDamageMultiplier)
-	})
-	effects := c.player.Effects()
 	// vanilla: ServerGamePacketListenerImpl.handleMovePlayer (isFallFlying,
 	// isAutoSpinAttack, hasLandedInLava); TrackMovement covers the rest.
 	impulseReset := look.FallFlying || look.SpinAttack
@@ -1491,12 +1485,18 @@ func (c *client) trackMovement(was, now player.Position) {
 	}
 	var fallDamage float64
 	var landedFall float64
+	var safeFall float64
 	var fellFrom *[3]float64
 	var blastAt [3]float64
 	var blastCause string
 	var blasted bool
-	c.player.UpdateVitals(func(v *player.Vitals) {
-		fallDamage, landedFall = rules.TrackMovement(v, effects, was, now, c.flying.Load(), look.Sprinting, water, look.Swimming, climbing, swept, safeFall, fallMultiplier, landing)
+	c.player.UpdateBody(func(v *player.Vitals, effects *effect.Set, a *player.Attributes) {
+		safeFall = a.Value(registry.AttributeSafeFallDistance)
+		fallMultiplier := a.Value(registry.AttributeFallDamageMultiplier)
+		// vanilla: LivingEntity.aiStep
+		_, slowFalling := effects.Amplifier(registry.MobEffectSlowFalling)
+		_, levitation := effects.Amplifier(registry.MobEffectLevitation)
+		fallDamage, landedFall = rules.TrackMovement(v, slowFalling || levitation, was, now, c.flying.Load(), look.Sprinting, water, look.Swimming, climbing, swept, safeFall, fallMultiplier, landing)
 		if impulseReset {
 			rules.TryResetImpulse(v)
 		}

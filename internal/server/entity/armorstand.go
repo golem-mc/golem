@@ -215,6 +215,16 @@ func (s *ArmorStand) EyePosition() (x, y, z float64) {
 // (isAffectedByBlocks is false), though an existing burn still bites.
 // vanilla: ArmorStand.tick, LivingEntity.aiStep
 func (s *ArmorStand) Step(w World) []ArmorStandEvent {
+	return s.step(w, false)
+}
+
+// RideStep ticks the body in its seat without independent travel.
+func (s *ArmorStand) RideStep(w World) []ArmorStandEvent {
+	s.ResetRidingMotion()
+	return s.step(w, true)
+}
+
+func (s *ArmorStand) step(w World, riding bool) []ArmorStandEvent {
 	if s.Dead {
 		return nil
 	}
@@ -261,13 +271,12 @@ func (s *ArmorStand) Step(w World) []ArmorStandEvent {
 	}
 	s.Burning = s.FireTicks > 0
 
-	var fx, fy, fz, ax, az float64
-	if s.NoGravity {
+	fx, fy, fz, ax, az := s.X, s.Y, s.Z, s.VX, s.VZ
+	if riding || s.NoGravity {
 		s.settleVelocity()
 	} else {
 		slowFalling, lift, levitating := s.travelEffects(&s.FallDistance)
 		wasOnGround, fell := s.OnGround, s.FallDistance
-		fx, fy, fz, ax, az = s.X, s.Y, s.Z, s.VX, s.VZ
 		gravity := s.attrs.Value(registry.AttributeGravity)
 		s.LandedFall = s.travel(w, box, ArmorStandWidth/2*scale, gravity, slowFalling, lift, levitating)
 		s.stuck = stuckIn(w, s.boxAtScale(scale), s.X, s.Y, s.Z, true, false, false, false)

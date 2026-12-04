@@ -19,10 +19,10 @@ func TestDataGetOmitsPassengerPluginData(t *testing.T) {
 	const zombie = `id:"minecraft:zombie",NoAI:1b,NoGravity:1b`
 	const metadata = `,"Paper.SpawnReason":"COMMAND","Paper.Origin":[4.5d,64d,4.5d]`
 	for i, tc := range []struct{ vehicle, riders string }{
-		{"pig", `{` + zombie + `}`},
 		{"oak_boat", `{` + zombie + metadata + `},{id:"minecraft:text_display"` + metadata + `}`},
 		{"minecart", `{` + zombie + metadata + `}`},
 		{"armor_stand", `{` + zombie + metadata + `}`},
+		{"pig", `{` + zombie + `},{id:"minecraft:armor_stand"` + metadata + `}`},
 	} {
 		t.Run(tc.vehicle, func(t *testing.T) {
 			line := fmt.Sprintf(`summon %s %d.5 64 4.5 {NoAI:1b,NoGravity:1b,Passengers:[%s]}`, tc.vehicle, 2+3*i, tc.riders)
@@ -30,6 +30,9 @@ func TestDataGetOmitsPassengerPluginData(t *testing.T) {
 				t.Fatalf("summon %s: %+v", tc.vehicle, out)
 			}
 			assertPassengerQuery(t, srv, tc.vehicle, "Passengers[0]", "minecraft:zombie")
+			if tc.vehicle == "pig" {
+				assertPassengerQuery(t, srv, tc.vehicle, "Passengers[1]", "minecraft:armor_stand")
+			}
 			if tc.vehicle == "oak_boat" {
 				servertest.RunTicks(t, srv, 1)
 				assertPassengerQuery(t, srv, tc.vehicle, "Passengers[1]", "minecraft:text_display")
@@ -48,7 +51,7 @@ func TestDataGetOmitsCarriedPassengerPluginData(t *testing.T) {
 	for i, kind := range kinds {
 		// These kinds are carried as saved compounds when nested in a mob or vehicle.
 		tag, err := nbt.ParseSNBT(fmt.Sprintf(`{id:%q,Pos:[%d.5d,64d,4.5d],NoAI:1b,NoGravity:1b,
-			Passengers:[{id:"minecraft:armor_stand","Paper.SpawnReason":"CUSTOM","Paper.Origin":[1d,2d,3d],
+			Passengers:[{id:"minecraft:falling_block","Paper.SpawnReason":"CUSTOM","Paper.Origin":[1d,2d,3d],
 			Passengers:[{id:"minecraft:item","Paper.SpawnReason":"COMMAND","Paper.Origin":[4d,5d,6d]}]}]}`,
 			kind, 2+3*i))
 		if err != nil {
@@ -69,7 +72,7 @@ func TestDataGetOmitsCarriedPassengerPluginData(t *testing.T) {
 		return true
 	})
 	for _, kind := range kinds {
-		assertPassengerQuery(t, srv, kind, "Passengers[0]", "minecraft:armor_stand")
+		assertPassengerQuery(t, srv, kind, "Passengers[0]", "minecraft:falling_block")
 		assertPassengerQuery(t, srv, kind, "Passengers[0].Passengers[0]", "minecraft:item")
 	}
 	srv.FlushMobs()

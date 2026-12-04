@@ -185,6 +185,25 @@ func (f *frameEntity) reshape() {
 	hangingChanged()
 }
 
+// frameBoxTaken reports whether a registered frame overlaps the placement box.
+func (s *Server) frameBoxTaken(w *world.World, box entity.AABB) bool {
+	s.framesMu.Lock()
+	defer s.framesMu.Unlock()
+	minX, _, minZ, maxX, _, maxZ := box.Corners()
+	// Frames are filed by centre and can extend half a block into a neighbour.
+	for pos := range s.frameChunks.ChunksIn(entity.ChunkAt(minX-0.5, minZ-0.5), entity.ChunkAt(maxX+0.5, maxZ+0.5)) {
+		for f := range s.frameChunks.In(pos) {
+			if f.w != w || f.held || frameTracker.dead(f) {
+				continue
+			}
+			if box.Crosses(entity.NewAABB(f.minX, f.minY, f.minZ, f.maxX, f.maxY, f.maxZ)) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // frameSurvives reports whether a frame survives in the cell given: nothing
 // solid in its sliver, a solid block behind it (a diode only behind a wall
 // frame), and no painting or other frame across it. A fixed frame always

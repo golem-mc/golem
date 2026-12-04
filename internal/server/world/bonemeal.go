@@ -204,7 +204,7 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		// vanilla: GrowingPlantHeadBlock
 		g := growingPlantOf(block)
 		fx, fy, fz := x+g.dir[0], y+g.dir[1], z+g.dir[2]
-		if !g.canGrowInto(p, fx, fy, fz) || !contains(fy) {
+		if !g.canGrowInto(p, fx, fy, fz) || !p.w.inBuildHeight(fy) {
 			return nil, false
 		}
 		p.growPlantHead(g, x, y, z, state, changes)
@@ -217,7 +217,7 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		}
 		g := growingPlantOf(block)
 		fx, fy, fz := headX+g.dir[0], headY+g.dir[1], headZ+g.dir[2]
-		if !g.canGrowInto(p, fx, fy, fz) || !contains(fy) {
+		if !g.canGrowInto(p, fx, fy, fz) || !p.w.inBuildHeight(fy) {
 			return nil, false
 		}
 		p.growPlantHead(g, headX, headY, headZ, p.w.BlockAt(headX, headY, headZ), changes)
@@ -263,7 +263,7 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		return nil, p.boneMealBigDripleafStem(x, y, z, state, changes)
 	case registry.BlockRootedDirt:
 		// vanilla: RootedDirtBlock
-		if !p.airAt(x, y-1, z) || !contains(y-1) {
+		if !p.airAt(x, y-1, z) || !p.w.inBuildHeight(y-1) {
 			return nil, false
 		}
 		p.setShaped(x, y-1, z, registry.BlockHangingRoots.DefaultState(), changes)
@@ -362,7 +362,7 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		return nil, true
 	case registry.BlockBambooSapling:
 		// vanilla: BambooSaplingBlock
-		if !p.airAt(x, y+1, z) || !contains(y+1) {
+		if !p.airAt(x, y+1, z) || !p.w.inBuildHeight(y+1) {
 			return nil, false
 		}
 		p.growBambooSapling(x, y, z, changes)
@@ -825,7 +825,7 @@ func (p *Physics) growPlantHead(g growingPlant, x, y, z int32, state uint16, cha
 	}
 	nextAge := min(age+1, 25)
 	fx, fy, fz := x+g.dir[0], y+g.dir[1], z+g.dir[2]
-	for n := g.blocksToGrow(p); n > 0 && g.canGrowInto(p, fx, fy, fz) && contains(fy); n-- {
+	for n := g.blocksToGrow(p); n > 0 && g.canGrowInto(p, fx, fy, fz) && p.w.inBuildHeight(fy); n-- {
 		if next, ok := registry.WithInt(g.head.DefaultState(), registry.PropAge, nextAge); ok {
 			p.setShaped(fx, fy, fz, next, changes)
 		}
@@ -1016,7 +1016,7 @@ func (p *Physics) boneMealBamboo(x, y, z int32, changes *[]BlockChange) bool {
 	topState := p.w.BlockAt(x, y+heightAbove, z)
 	growthY := y + heightAbove + 1
 	if registry.BlockOf(topState) != registry.BlockBamboo || registry.StateValue(topState, registry.PropStage) == "1" ||
-		heightAbove+heightBelow+1 >= 16 || !contains(growthY) || !p.airAt(x, growthY, z) {
+		heightAbove+heightBelow+1 >= 16 || !p.w.inBuildHeight(growthY) || !p.airAt(x, growthY, z) {
 		return false
 	}
 	total := heightAbove + heightBelow + 1
@@ -1026,7 +1026,7 @@ func (p *Physics) boneMealBamboo(x, y, z int32, changes *[]BlockChange) bool {
 		if !p.blockIs(x, topY, z, registry.BlockBamboo) {
 			return true
 		}
-		if total >= 16 || registry.StateValue(top, registry.PropStage) == "1" || !p.airAt(x, topY+1, z) || !contains(topY+1) {
+		if total >= 16 || registry.StateValue(top, registry.PropStage) == "1" || !p.airAt(x, topY+1, z) || !p.w.inBuildHeight(topY+1) {
 			return true
 		}
 		p.growBambooCell(x, topY, z, top, total, changes)

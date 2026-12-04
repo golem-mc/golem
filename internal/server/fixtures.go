@@ -230,7 +230,7 @@ func fixturePairing(ent *fixtureEntity) []outbound {
 	} else if len(ent.seatedIDs) > 0 {
 		packets = append(packets, outbound{id: protocol.IDPlaySetPassengers, data: setPassengersPayload(ent.id, ent.seatedIDs)})
 	}
-	return ent.seatPairing(packets)
+	return bundle(ent.seatPairing(packets))
 }
 
 // registerFixture puts a built fixture into the world and shows it to every
@@ -239,11 +239,11 @@ func (s *Server) registerFixture(ent *fixtureEntity) { fixtureTracker.register(s
 
 // killFixture discards a fixture and tells its watchers.
 func (s *Server) killFixture(ent *fixtureEntity) {
+	s.stopSeatRiding(ent)
 	s.fixturesMu.Lock()
 	s.removeFixtureLocked(ent)
 	riders := slices.Clone(ent.riders)
 	s.fixturesMu.Unlock()
-	s.releaseRemovedFixtureRider(ent)
 	ejectCushionRiders(riders)
 	s.broadcastWorld(ent.w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{ent.id}))
 }

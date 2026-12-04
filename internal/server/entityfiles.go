@@ -360,7 +360,7 @@ func (s *Server) sweepDepartingEntities() []departure {
 		}
 		out = append(out, departure{
 			kind: departingArmorStand, w: ent.w, pos: pos,
-			tag: armorStandTag(ent), armorStand: ent,
+			tag: ent.saveMounted(armorStandTag(ent)), armorStand: ent,
 		})
 		return false
 	}, standTracker.unfile)
@@ -394,7 +394,7 @@ func (s *Server) sweepDepartingEntities() []departure {
 		}
 		out = append(out, departure{
 			kind: departingMannequin, w: ent.w, pos: pos,
-			tag: mannequinTag(ent), mannequin: ent,
+			tag: ent.saveMounted(mannequinTag(ent)), mannequin: ent,
 		})
 		return false
 	}, mannequinTracker.unfile)
@@ -542,7 +542,7 @@ func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag 
 		if ent.stand.Dead {
 			return nil, 0, 0, nil
 		}
-		return ent.w, ent.stand.X, ent.stand.Z, armorStandTag(ent)
+		return ent.w, ent.stand.X, ent.stand.Z, ent.saveMounted(armorStandTag(ent))
 	})
 	s.armorStandsMu.Unlock()
 
@@ -560,7 +560,7 @@ func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag 
 		if ent.mannequin.Dead {
 			return nil, 0, 0, nil
 		}
-		return ent.w, ent.mannequin.X, ent.mannequin.Z, mannequinTag(ent)
+		return ent.w, ent.mannequin.X, ent.mannequin.Z, ent.saveMounted(mannequinTag(ent))
 	})
 	s.mannequinsMu.Unlock()
 
@@ -821,6 +821,14 @@ func wasWritten(d departure, written map[*world.World]map[world.ChunkPos]struct{
 
 // removeDeparture removes a written departure from every view.
 func (s *Server) removeDeparture(d departure) {
+	switch d.kind {
+	case departingArmorStand:
+		s.stopSeatRiding(d.armorStand)
+	case departingMannequin:
+		s.stopSeatRiding(d.mannequin)
+	case departingFixture:
+		s.stopSeatRiding(d.fixture)
+	}
 	s.broadcastWorld(d.w, protocol.IDPlayRemoveEntities,
 		removeEntitiesPayload([]int32{d.id()}))
 }
@@ -832,9 +840,6 @@ func (s *Server) removeDeparture(d departure) {
 func (s *Server) settleDepartures(departures []departure, written map[*world.World]map[world.ChunkPos]struct{}) {
 	for _, d := range departures {
 		if d.boxed && wasWritten(d, written) {
-			if d.kind == departingFixture {
-				s.releaseRemovedFixtureRider(d.fixture)
-			}
 			s.removeDeparture(d)
 			continue
 		}
@@ -923,7 +928,7 @@ func (s *Server) registerWake(woken wakeResult) {
 		s.registerEye(ent)
 	}
 	for _, seat := range woken.bodySeats {
-		s.restoreBodyRider(seat)
+		s.linkBodyRider(seat.body, seat.vehicle, 0)
 	}
 	for _, t := range woken.teams {
 		s.joinTagTeam(t)

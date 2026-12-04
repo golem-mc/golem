@@ -135,7 +135,7 @@ func TestNonlivingBodyRidersSurviveRestart(t *testing.T) {
 	servertest.HoldTicks(t, srv)
 	c.Settle()
 
-	const summon = `summon pig 3.5 68 3.5 {NoAI:1b,NoGravity:1b,Tags:["seat"],Passengers:[{id:"item",Item:{id:"minecraft:stone",count:1},PickupDelay:32767s,Passengers:[{id:"area_effect_cloud",Duration:100,Tags:["cloud"]}]}]}`
+	const summon = `summon pig 3.5 68 3.5 {NoAI:1b,NoGravity:1b,Tags:["seat"],Passengers:[{id:"item",Item:{id:"minecraft:stone",count:1},PickupDelay:32767s,Passengers:[{id:"armor_stand",Passengers:[{id:"area_effect_cloud",Duration:100,Tags:["cloud"]}]}]}]}`
 	if got := srv.RunRconLine(summon); len(got) != 1 || got[0].Translate != "commands.summon.success" {
 		t.Fatalf("summon = %v", plainFeedback(got))
 	}
@@ -155,8 +155,9 @@ func TestNonlivingBodyRidersSurviveRestart(t *testing.T) {
 		}
 	})
 	for vehicle, passenger := range map[int32]int32{
-		protocol.EntityTypePig:  protocol.EntityTypeItem,
-		protocol.EntityTypeItem: protocol.EntityTypeAreaEffectCloud,
+		protocol.EntityTypePig:        protocol.EntityTypeItem,
+		protocol.EntityTypeItem:       protocol.EntityTypeArmorStand,
+		protocol.EntityTypeArmorStand: protocol.EntityTypeAreaEffectCloud,
 	} {
 		if spawned[vehicle] == 0 || spawned[passenger] == 0 || !slices.Equal(seats[spawned[vehicle]], []int32{spawned[passenger]}) {
 			t.Fatalf("vehicle type %d did not seat type %d; spawned %v, seats %v", vehicle, passenger, spawned, seats)
@@ -166,7 +167,7 @@ func TestNonlivingBodyRidersSurviveRestart(t *testing.T) {
 	srv.FlushMobs()
 	srv.Shutdown()
 	servertest.EntityFileIs(t, cfg.LevelName, world.ChunkPos{}, "minecraft:pig", func(tag nbt.Compound) {
-		for _, kind := range []string{"minecraft:item", "minecraft:area_effect_cloud"} {
+		for _, kind := range []string{"minecraft:item", "minecraft:armor_stand", "minecraft:area_effect_cloud"} {
 			list, ok := nbt.Get[nbt.List](tag, "Passengers")
 			if !ok || len(list.Items) != 1 {
 				t.Fatalf("saved passenger list = %v, want one %s", list, kind)

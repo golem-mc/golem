@@ -783,7 +783,7 @@ type Server struct {
 	// seatHosts carry the mobs seated on an armor stand or a mannequin, by the
 	// body's UUID; guarded by fixturesMu.
 	seatHosts map[uuid.UUID]*fixtureEntity
-	// bodyMounts holds nonliving riders in boarding order under fixturesMu.
+	// bodyMounts holds shared riders in boarding order under fixturesMu.
 	bodyMounts    []*bodyMount
 	ridingBodies  atomic.Int32
 	fixtureChunks entity.ChunkIndex[*fixtureEntity]

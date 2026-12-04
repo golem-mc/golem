@@ -1433,7 +1433,6 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		}
 		s.fixturesMu.Unlock()
 		if twin != nil {
-			s.releaseRemovedFixtureRider(ref)
 			from, oldID = ref.w, ref.id
 			register = func() { s.registerFixture(twin) }
 		}
@@ -1444,6 +1443,7 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		}
 		return
 	}
+	s.stopSeatRiding(e.ref)
 	s.wakeArrivalChunk(to, world.SpawnPos{X: rules.BlockOf(at.X), Y: rules.BlockOf(at.Y), Z: rules.BlockOf(at.Z)})
 	register()
 	s.teleportSpectatorsOf(from, oldID, to, at)
