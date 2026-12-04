@@ -148,7 +148,7 @@ func firstFossil(t *testing.T, g *NetherGenerator, ok func(*fossilStart) bool) *
 	t.Helper()
 	for gz := int32(-44); gz <= -36; gz++ {
 		for gx := int32(0); gx <= 12; gx++ {
-			if s := g.fossilInCell(gx, gz); s != nil && g.resolved(s) && ok(s) {
+			if s := g.fossil.at(g, gx, gz); s != nil && g.resolved(s) && ok(s) {
 				return s
 			}
 		}

@@ -277,7 +277,7 @@ func (g *NetherGenerator) NearestStructure(ids []string, x, _, z int32, radius i
 	if containsID(ids, netherFossilID) {
 		d := netherFossils()
 		placements = append(placements, placement{d.spacing, d.separation, d.salt, func(cx, cz int32) string {
-			if s := g.fossilInCell(floorDiv(cx, d.spacing), floorDiv(cz, d.spacing)); s != nil && g.resolved(s) {
+			if s := g.fossil.at(g, floorDiv(cx, d.spacing), floorDiv(cz, d.spacing)); s != nil && g.resolved(s) {
 				return netherFossilID
 			}
 			return ""
@@ -285,7 +285,7 @@ func (g *NetherGenerator) NearestStructure(ids []string, x, _, z int32, radius i
 	}
 	if containsID(ids, ruinedPortalID) {
 		placements = append(placements, placement{ruinedPortalSpacing, ruinedPortalSeparation, ruinedPortalSalt, func(cx, cz int32) string {
-			if g.ruinedPortalInCell(floorDiv(cx, ruinedPortalSpacing), floorDiv(cz, ruinedPortalSpacing)) != nil {
+			if g.portals.at(g, floorDiv(cx, ruinedPortalSpacing), floorDiv(cz, ruinedPortalSpacing)) != nil {
 				return ruinedPortalID
 			}
 			return ""

@@ -119,12 +119,12 @@ func testRuinedPortalStarts(t *testing.T) {
 			g = NewNetherGenerator(seed)
 			gens[seed] = g
 		}
-		p := g.ruinedPortalInCell(floorDiv(cx, ruinedPortalSpacing), floorDiv(cz, ruinedPortalSpacing))
+		p := g.portals.at(g, floorDiv(cx, ruinedPortalSpacing), floorDiv(cz, ruinedPortalSpacing))
 		if p == nil || p.chunkX != cx || p.chunkZ != cz {
 			t.Errorf("seed %d: no start at (%d, %d)", seed, cx, cz)
 			continue
 		}
-		enc, err := nbt.Encode("", p.nbt())
+		enc, err := nbt.Encode("", p.startNBT())
 		if err != nil {
 			t.Fatal(err)
 		}

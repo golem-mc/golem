@@ -47,7 +47,8 @@ func cachedNetherFixture(seed int64, x0, z0, x1, z1 int32) netherRangeFixture {
 			}
 			f.chunks[pos] = data
 		}
-		for _, s := range g.fortress.starts {
+		for _, e := range g.fortress.starts {
+			s := e.s
 			if s == nil {
 				continue
 			}

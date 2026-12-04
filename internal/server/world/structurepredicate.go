@@ -194,5 +194,4 @@ func (g *OverworldGenerator) saveStructureStarts(c *Chunk) { g.saveStructures(c)
 
 func (g *NetherGenerator) saveStructureStarts(c *Chunk) {
 	g.saveStructures(c)
-	g.saveFossils(c)
 }

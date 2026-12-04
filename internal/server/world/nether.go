@@ -49,10 +49,10 @@ type NetherGenerator struct {
 	// shapers bounds the goroutines shaping neighbour terrain at once.
 	shapers  chan struct{}
 	placed   []netherPlaced
-	fortress netherFortress
-	bastion  netherBastion
-	fossil   netherFossil
-	portals  netherRuinedPortals
+	fortress startCells[levelgen.FortressStart]
+	bastion  startCells[jigsawStart]
+	fossil   startCells[fossilStart]
+	portals  startCells[ruinedPortal]
 	// noStructures is generate-structures=false.
 	noStructures bool
 	mobFinalizer StructureMobFinalizer
@@ -85,9 +85,7 @@ func NewNetherGenerator(seed int64) *NetherGenerator {
 		levelgen.BasaltDeltas:   mustBiome("minecraft:basalt_deltas"),
 	}
 	g.initNetherFeatures()
-	g.initFortress()
-	g.initBastion()
-	g.initFossil()
+	g.initStartCells()
 	return g
 }
 
@@ -101,7 +99,6 @@ func (g *NetherGenerator) SeaLevel() int32 {
 func (g *NetherGenerator) Generate(c *Chunk) {
 	g.buildTerrain(c, true)
 	g.saveStructures(c)
-	g.saveFossils(c)
 	g.decorateNether(c)
 }
 
