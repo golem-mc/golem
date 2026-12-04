@@ -1768,8 +1768,7 @@ func (s *Server) appendItemLocked(it *itemEntity) {
 }
 
 func itemSectionOf(it *itemEntity) int64 {
-	x, y, z := it.item.FeetPosition()
-	return world.PackSectionPos(world.ChunkOf(x), world.ChunkOf(y), world.ChunkOf(z))
+	return world.SectionOf(it.item.FeetPosition())
 }
 
 // Caller holds itemsMu.
