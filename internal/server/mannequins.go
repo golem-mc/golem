@@ -197,7 +197,10 @@ func (s *Server) tickMannequins() {
 		if !riding {
 			pushes.worlds[ent.w].push(ent, teams)
 		}
-		if step.Remove || step.Damage > 0 {
+		if ent.look.silent {
+			step.Powder = false
+		}
+		if step.Remove || step.Damage > 0 || step.Powder {
 			effects = append(effects, mannequinTickEffect{ent: ent, step: step, pos: player.Position{X: ent.mannequin.X, Y: ent.mannequin.Y, Z: ent.mannequin.Z}})
 		}
 	}
@@ -223,6 +226,9 @@ func (s *Server) tickMannequins() {
 			s.broadcastWorld(fx.ent.w, protocol.IDPlayEntityEvent,
 				entityEventPayload(fx.ent.mannequin.ID, protocol.EntityStatusDeathPoof))
 			s.killMannequin(fx.ent)
+		} else if fx.step.Powder {
+			p := fx.pos
+			s.broadcastSoundID(fx.ent.w, fx.step.PowderSound, protocol.SoundCategoryNeutral, p.X, p.Y, p.Z, 1, 1)
 		} else if fx.step.Damage > 0 {
 			if fx.step.DamageType == rules.DamageTypeFall {
 				p := fx.pos

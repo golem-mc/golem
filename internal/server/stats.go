@@ -141,6 +141,9 @@ func (c *client) countFall(fall float64, ground uint16) {
 		return
 	}
 	effect := rules.FallOn(ground)
+	if effect.Powder {
+		return
+	}
 	if cm := rules.FallStat(fall*effect.Scale + effect.Offset); cm > 0 {
 		c.awardStat(player.Custom(registry.CustomStatFallOneCm), cm)
 	}

@@ -358,7 +358,7 @@ func TestOnPosCellReadsEachCellOnce(t *testing.T) {
 	for _, tc := range standingFixtures(t) {
 		w := &countingBlocks{stubBlocks: tc.w}
 		bx, by, bz := StandingBlock(tc.w, tc.x, tc.y, tc.z, 0.125)
-		ox, oy, oz, state := onPosCell(w, tc.x, tc.y, tc.z, 0.125)
+		ox, oy, oz, state := onPosCell(w, tc.x, tc.y, tc.z, 0.125, 0)
 		if ox != bx || oy != by || oz != bz || state != tc.w[[3]int32{bx, by, bz}] {
 			t.Errorf("%s: got (%d,%d,%d) state %d, want (%d,%d,%d)", tc.name, ox, oy, oz, state, bx, by, bz)
 		}
@@ -373,7 +373,7 @@ func BenchmarkOnPosCell(b *testing.B) {
 		b.Run(tc.name, func(b *testing.B) {
 			b.ReportAllocs()
 			for range b.N {
-				onPosCell(tc.w, tc.x, tc.y, tc.z, 0.125)
+				onPosCell(tc.w, tc.x, tc.y, tc.z, 0.125, 0)
 			}
 		})
 	}
@@ -401,7 +401,7 @@ func TestSupportCellPrefersTheNearestThenTheGreater(t *testing.T) {
 		{"centre column wins an exact boundary", stubBlocks{{0, 63, 0}: stone, {1, 63, 0}: stone}, 1, 64, 0.5, 1, 0},
 		{"the lower row's nearer fence beats the upper row's slab", stubBlocks{{0, 63, 0}: fence, {1, 64, 1}: slab}, 0.71, 64.5, 0.71, 0, 0},
 	} {
-		bx, _, bz, _, found := supportCell(tc.w, tc.x, tc.y, tc.z, 0.3)
+		bx, _, bz, _, found := supportCell(tc.w, tc.x, tc.y, tc.z, 0.3, nil)
 		if !found || bx != tc.wantX || bz != tc.wantZ {
 			t.Errorf("%s: got (%d,%d) found %v, want (%d,%d)", tc.name, bx, bz, found, tc.wantX, tc.wantZ)
 		}
@@ -415,7 +415,7 @@ func TestOnPosCellMovedRetriesAtTheBoxBeforeTheStep(t *testing.T) {
 	if _, _, _, s := OnPosCell(w, 1.4, 64, 0.5, 0.3); s == stone {
 		t.Fatal("without a movement nothing supports the body")
 	}
-	x, y, z, s, unsup := OnPosCellMoved(w, 1.4, 64, 0.5, 0.3, 0.5, 0, false)
+	x, y, z, s, unsup := OnPosCellMoved(w, 1.4, 64, 0.5, 0.3, 0.5, 0, 0, false)
 	if unsup || x != 0 || y != 63 || z != 0 || s != stone {
 		t.Errorf("got (%d,%d,%d) state %d, want the stone at (0,63,0)", x, y, z, s)
 	}
@@ -423,7 +423,7 @@ func TestOnPosCellMovedRetriesAtTheBoxBeforeTheStep(t *testing.T) {
 
 func TestOnPosCellMovedSkipsTheRetryAfterAnEmptyCheck(t *testing.T) {
 	w := stubBlocks{{0, 63, 0}: stateOf(t, "minecraft:stone")}
-	_, _, _, s, unsup := OnPosCellMoved(w, 1.4, 64, 0.5, 0.3, 0.5, 0, true)
+	_, _, _, s, unsup := OnPosCellMoved(w, 1.4, 64, 0.5, 0.3, 0.5, 0, 0, true)
 	if !unsup || s == stateOf(t, "minecraft:stone") {
 		t.Errorf("the retry ran after an empty check: unsupported %v state %d", unsup, s)
 	}
