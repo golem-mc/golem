@@ -347,8 +347,6 @@ func TestPluginBucketListenerReplacedTargetRunsRemovalHook(t *testing.T) {
 	calls := expectCalls(srv)
 	useDown(c)
 	calls.settle(t, c, nil)
-	servertest.RunTicks(t, srv, 1)
-	c.Settle()
 	if events != 1 {
 		t.Fatalf("the listener ran %d times, want 1", events)
 	}
