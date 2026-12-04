@@ -270,18 +270,39 @@ func TestBeachedSquidMovesBeforeUpdatingVelocity(t *testing.T) {
 	}
 }
 
-func TestSquidHayLanding(t *testing.T) {
+func TestSquidFallLanding(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []registry.EntityType{registry.EntityTypeSquid, registry.EntityTypeGlowSquid} {
 		t.Run(kind.Name(), func(t *testing.T) {
 			srv, c := squidTests(t)
 			servertest.HoldTicks(t, srv)
-			c.ChatCommand("setblock 8 63 0 hay_block")
-			servertest.AwaitCommandFeedback(t, c, "commands.setblock.success", "8", "63", "0")
-			c.ChatCommand("summon " + kind.Name() + " 8.5 75 0.5 {PersistenceRequired:1b}")
-			squid := c.ExpectMobSpawn(int32(kind))
-			servertest.RunTicks(t, srv, 32)
-			expectSquidData(t, c, squid, "Health", "9.0f")
+			cases := []struct {
+				block  string
+				health float64
+				id     int32
+			}{
+				{block: "water", health: 10},
+				{block: "cobweb", health: 10},
+				{block: "sweet_berry_bush[age=3]", health: 10},
+				{block: "stone", health: 2},
+				{block: "hay_block", health: 9},
+			}
+			for i := range cases {
+				tc := &cases[i]
+				x := 2 + i*3
+				if tc.block != "stone" {
+					c.ChatCommand(fmt.Sprintf("setblock %d 63 0 %s", x, tc.block))
+					servertest.AwaitCommandFeedback(t, c, "commands.setblock.success", strconv.Itoa(x), "63", "0")
+				}
+				c.ChatCommand(fmt.Sprintf(`summon %s %d.5 75 0.5 {PersistenceRequired:1b,attributes:[{id:"minecraft:movement_speed",base:0d}]}`, kind.Name(), x))
+				tc.id = c.ExpectMobSpawn(int32(kind)).EntityID
+			}
+			servertest.RunTicks(t, srv, 80)
+			for _, tc := range cases {
+				if health, ok := srv.MobHealth(tc.id); !ok || health != tc.health {
+					t.Errorf("health after falling onto %s = %v (present %v), want %v", tc.block, health, ok, tc.health)
+				}
+			}
 		})
 	}
 }

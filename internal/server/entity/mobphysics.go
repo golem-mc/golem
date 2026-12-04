@@ -72,7 +72,13 @@ func blockExtent(state uint16) float64 {
 }
 
 func (m *Mob) onClimbable(w World) bool {
-	if m.is(TypeSpider) {
+	if IsEquine(m.Type) {
+		return false
+	}
+	switch m.family() {
+	case TypeHappyGhast, TypeGhast, TypePhantom:
+		return false
+	case TypeSpider:
 		return m.Climbing
 	}
 	return m.climbsIn(w, feetBlock(w, m.X, m.Y, m.Z))
@@ -271,10 +277,37 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 		slimeStep(w, m.X, m.Y, m.Z, m.width()/2, m.VY, &m.VX, &m.VZ)
 	}
 
-	// Water is read where the move left the feet, as checkFallDamage runs
-	// after the move.
-	m.bankFall(w, oldX, oldY, oldZ)
+	m.bankFall(w, oldX, oldY, oldZ, m.waterAtFeet(w))
 	events = m.honeySlide(w, events)
+	events = m.finishFall(w, events, wasOnGround)
+
+	// Chicken.aiStep's flap after travel: a falling chicken keeps 0.6 of its
+	// fall each tick.
+	if m.Type == TypeChicken && !m.OnGround && m.VY < 0 {
+		m.VY *= chickenFlap
+	}
+
+	// JumpControl clears the request every tick; kept, it would make a
+	// swimmer kick every tick and rise to the surface instead of bobbing.
+	m.jump = false
+	return events
+}
+
+func (m *Mob) finishFall(w World, events []MobEvent, wasOnGround bool) []MobEvent {
+	if m.justLanded || m.bouncedOff {
+		events = m.resolveLanding(w, events, wasOnGround)
+	}
+	if m.OnGround {
+		m.climbedFrom = ""
+	}
+	// Stuck block effects clear the fall after the landing.
+	if m.stuck != (stuckFactor{}) {
+		m.FallDistance = 0
+	}
+	return events
+}
+
+func (m *Mob) resolveLanding(w World, events []MobEvent, wasOnGround bool) []MobEvent {
 	if m.bouncedOff {
 		events = append(events, MobEvent{Mob: m, Kind: MobBouncedOff})
 	}
@@ -285,13 +318,11 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 		}
 	}
 	if m.justLanded {
-		// Every landing banks its distance for the server's farmland trample,
-		// read after the tick; only a fall from the air hurts.
 		landed := m.FallDistance
 		events = m.locatedLanding(events, landed)
 		m.LandedFall = landed
 		m.FallDistance = 0
-		// vanilla: HoneyBlock.fallOn, before the fall's blow
+		// Honey plays the slide before the fall's blow.
 		if landed > 0 && rules.IsHoneyBlock(rules.OnPos(w, m.X, m.Y, m.Z, m.BbWidth()/2)) {
 			events = append(events,
 				MobEvent{Mob: m, Kind: MobSounded, SoundID: honeySlideSound, Volume: 1, Pitch: 1},
@@ -311,7 +342,6 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 				}
 			}
 			d, hurt, soft, effect := m.fallBlow(w, landed)
-			// vanilla: Creeper.causeFallDamage
 			if m.Type == TypeCreeper && landed > 0 {
 				m.swell = min(m.swell+int(landed*1.5), m.MaxSwell-5)
 			}
@@ -326,27 +356,6 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 		}
 	}
 
-	// vanilla: LivingEntity.checkFallDamage forgets the climb on the ground
-	if m.OnGround {
-		m.climbedFrom = ""
-	}
-
-	// A cobweb, berry bush or powder snow clears the fall after the landing
-	// was hurt.
-	// vanilla: Entity.makeStuckInBlock
-	if m.stuck != (stuckFactor{}) {
-		m.FallDistance = 0
-	}
-
-	// Chicken.aiStep's flap after travel: a falling chicken keeps 0.6 of its
-	// fall each tick.
-	if m.Type == TypeChicken && !m.OnGround && m.VY < 0 {
-		m.VY *= chickenFlap
-	}
-
-	// JumpControl clears the request every tick; kept, it would make a
-	// swimmer kick every tick and rise to the surface instead of bobbing.
-	m.jump = false
 	return events
 }
 
@@ -1203,19 +1212,21 @@ func boxesOverlap(ax, ay, az, aw, ah, bx, by, bz, bw, bh float64) bool {
 		az+hwA > bz-hwB && az-hwA < bz+hwB
 }
 
-// bankFall adds the drop from (oldX, oldY, oldZ) to the fall, clearing it in
-// water; rises never subtract. A step of a block or more through a web or
-// water clears it on the way (FallResetSweep), so a fast fall through a
-// one-thick layer is forgiven.
-func (m *Mob) bankFall(w World, oldX, oldY, oldZ float64) {
+func (m *Mob) waterAtFeet(w World) bool {
 	feet := m.cell()
+	return rules.IsWater(w.BlockAt(feet.X, feet.Y, feet.Z))
+}
+
+func (m *Mob) bankFall(w World, oldX, oldY, oldZ float64, inWater bool) {
+	if inWater {
+		m.FallDistance = 0
+		return
+	}
 	if rules.FallResetSweep(w, m.FallDistance, player.Position{X: oldX, Y: oldY, Z: oldZ},
 		player.Position{X: m.X, Y: m.Y, Z: m.Z}, false, false) {
 		m.FallDistance = 0
 	}
-	if rules.IsWater(w.BlockAt(feet.X, feet.Y, feet.Z)) {
-		m.FallDistance = 0
-	} else if dy := m.Y - oldY; dy < -physicsEpsilon {
+	if dy := m.Y - oldY; dy < -physicsEpsilon {
 		m.FallDistance += -dy
 	}
 }

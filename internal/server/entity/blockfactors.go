@@ -39,6 +39,13 @@ func feetBlock(w World, x, feetY, z float64) uint16 {
 	return w.BlockAt(int32(math.Floor(x)), int32(math.Floor(feetY)), int32(math.Floor(z)))
 }
 
+func blockSpeedFactorFromSupport(w World, x, feetY, z, halfWidth, dx, dz float64, onGround bool) float64 {
+	if here, useHere := speedFactorHere(feetBlock(w, x, feetY, z)); useHere {
+		return here
+	}
+	return rules.BlockSpeedFactor(rules.MovementBlockBelow(w, x, feetY, z, halfWidth, dx, dz, onGround))
+}
+
 func speedFactorHere(state uint16) (factor float64, useHere bool) {
 	here := rules.BlockSpeedFactor(state)
 	return here, here != 1 || rules.IsWaterBlock(state) || rules.IsBubbleColumn(state)

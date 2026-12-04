@@ -105,24 +105,22 @@ func knotHolderSnapshot(k *knotEntity) entity.LeashHolder {
 	}
 }
 
-// playerLeashHolder is the holder snapshot of player c: their own place and
-// box shape, Present while they may still hold a lead — alive, and no
-// spectator's. The SameLevel flag is the caller's to set.
-// vanilla: Entity.canInteractWithLevel
 func playerLeashHolder(c *client) entity.LeashHolder {
 	pos := c.player.Position()
 	dims := c.dims(c.player.Appearance().Pose)
 	vitals := c.player.Vitals()
-	return c.leashHolderAt(pos, dims, !vitals.Dead && vitals.GameMode != protocol.GameModeSpectator)
+	return c.leashHolderAt(pos, dims, c.player.KnownMovement(), !vitals.Dead && vitals.GameMode != protocol.GameModeSpectator)
 }
 
-func (c *client) leashHolderAt(pos player.Position, dims rules.PlayerDimensions, present bool) entity.LeashHolder {
+func (c *client) leashHolderAt(pos player.Position, dims rules.PlayerDimensions, movement player.Velocity, present bool) entity.LeashHolder {
 	return entity.LeashHolder{
 		EntityID: c.player.EntityID,
 		X:        pos.X, Y: pos.Y, Z: pos.Z,
-		Width:   dims.Width,
-		Height:  dims.Height,
-		Present: present,
+		Width:    dims.Width,
+		Height:   dims.Height,
+		Yaw:      pos.Yaw,
+		Movement: movement,
+		Present:  present,
 	}
 }
 

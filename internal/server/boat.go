@@ -99,11 +99,10 @@ func (it *boatEntity) tie(id int32, ref leashRef) {
 	it.holder, it.leash, it.leashWait = id, ref, 0
 }
 
-// untie takes the hull's lead off, a waiting one too, and returns the holder
-// it had, 0 for none.
 func (it *boatEntity) untie() int32 {
 	holder := it.holder
 	it.holder, it.leash, it.leashWait = 0, leashRef{}, 0
+	it.boat.LeashMomentum = 0
 	return holder
 }
 
@@ -444,11 +443,16 @@ func (s *Server) tickBoats() {
 			sx, sy, sz = it.firstX, it.firstY, it.firstZ
 		}
 		from := entity.NewAABB(entity.BoatBoxAt(sx, sy, sz))
-		it.boat.Step(bw, driver != nil)
-		fx.movements.add(it.w, it.uuid, it.boat.Movement)
-		known := player.Velocity{X: it.boat.VX, Z: it.boat.VZ}
+		var known player.Velocity
 		if driver != nil {
 			known = driver.player.KnownMovement()
+		}
+		if drop := stepBoat(it, bw, driver != nil, known, leashHolders); drop != nil {
+			fx.leashDrops = append(fx.leashDrops, *drop)
+		}
+		fx.movements.add(it.w, it.uuid, it.boat.Movement)
+		if driver == nil {
+			known = player.Velocity{X: it.boat.VX, Z: it.boat.VZ}
 		}
 		if it.boat.OnGround && !it.boat.Dead {
 			if st, ok := groundStepOf(it.w, it.boat.X, it.boat.Y, it.boat.Z, entity.BoatHalfWidth, true); ok {
@@ -497,15 +501,6 @@ func (s *Server) tickBoats() {
 				portal: &it.portal, cooldown: vehiclePortalCooldownTicks,
 				move: func(to player.Position) { s.gatewayMoveBoat(it, to) },
 			})
-		}
-		// The hull's own lead, one tick: a holder gone or run out of reach
-		// drops it, a stretch within the band pulls the hull. The drop and
-		// its break are told after the locks.
-		if it.holder != 0 {
-			holder, found := leashHolders[it.w][it.holder]
-			if drop := boatLeashStep(it, holder, found); drop != nil {
-				fx.leashDrops = append(fx.leashDrops, *drop)
-			}
 		}
 		// The tick's own start, the base the driver's reports this tick are
 		// checked against (see firstX).
@@ -679,12 +674,13 @@ func (s *Server) boatLeashHolders(clients []*client, w *world.World) map[int32]e
 		s.mobsMu.Lock()
 		for _, id := range wanted {
 			if ent := s.mobByEntityIDLocked(w, id); ent != nil {
-				m := ent.mob
-				holders[id] = entity.LeashHolder{
-					EntityID: id, X: m.X, Y: m.Y, Z: m.Z,
-					Width: m.BbWidth(), Height: m.BbHeight(),
-					Present: m.Alive(), SameLevel: true,
+				var movement *player.Velocity
+				if rider, ok := holders[ent.mob.Horse.RiderID]; ok {
+					movement = &rider.Movement
 				}
+				h := mobLeashHolder(ent.mob, movement)
+				h.SameLevel = true
+				holders[id] = h
 			}
 		}
 		s.mobsMu.Unlock()
@@ -692,23 +688,33 @@ func (s *Server) boatLeashHolders(clients []*client, w *world.World) map[int32]e
 	return holders
 }
 
-// boatLeashHolder is the holder a body leashed to hull it is ticked against.
 // The caller holds the boat lock.
 func boatLeashHolder(it *boatEntity) entity.LeashHolder {
 	b := it.boat
+	movement := player.Velocity{X: b.VX, Y: b.VY, Z: b.VZ}
+	if driver := it.driver(); driver != nil {
+		movement = driver.player.KnownMovement()
+	}
 	return entity.LeashHolder{
 		EntityID: b.ID, X: b.X, Y: b.Y, Z: b.Z,
 		Width: 2 * entity.BoatHalfWidth, Height: entity.BoatHeight,
+		Yaw: b.Yaw, Movement: movement,
 		Present: !b.Dead, SameLevel: true,
 	}
 }
 
-// minecartLeashHolder is boatLeashHolder for a cart, under the cart lock.
+// The caller holds the minecart lock.
 func minecartLeashHolder(it *minecartEntity) entity.LeashHolder {
+	m := it.cart
+	var movement player.Velocity
+	if !math.IsNaN(m.VX) && !math.IsNaN(m.VY) && !math.IsNaN(m.VZ) {
+		movement = player.Velocity{X: max(-0.4, min(m.VX, 0.4)), Y: m.VY, Z: max(-0.4, min(m.VZ, 0.4))}
+	}
 	return entity.LeashHolder{
-		EntityID: it.cart.ID, X: it.cart.X, Y: it.cart.Y, Z: it.cart.Z,
+		EntityID: m.ID, X: m.X, Y: m.Y, Z: m.Z,
 		Width: 2 * entity.MinecartHalfWidth, Height: entity.MinecartHeight,
-		Present: !it.cart.Dead, SameLevel: true,
+		Yaw: m.Yaw, Movement: movement,
+		Present: !m.Dead, SameLevel: true,
 	}
 }
 
@@ -755,22 +761,20 @@ func (s *Server) restoreBoatLeashes(hulls []*boatEntity, waits []leashWait) {
 	s.tellLeashRestores(knots, tied, dropped)
 }
 
-// boatLeashStep works one tick of a tied hull's lead, vanilla's tickLeash
-// for a Leashable boat: a holder gone drops the lead, one run out of reach
-// snaps it — its break heard at the holder, its item laid at the hull — and
-// a stretch within the elastic band pulls the hull. The caller holds the
-// boat lock; the drop and the sound are the tick's, told after the locks.
-// vanilla: Leashable.tickLeash
-func boatLeashStep(it *boatEntity, holder entity.LeashHolder, found bool) *mobLeashDrop {
-	drop, broke, _ := entity.LeashTickBody(it.boat.X, it.boat.Y, it.boat.Z,
-		2*entity.BoatHalfWidth, entity.BoatHeight, it.boat.Yaw, entity.LeashElasticDistance, entity.LeashSnapDistance,
-		&it.boat.VX, &it.boat.VY, &it.boat.VZ, holder, found)
+func stepBoat(it *boatEntity, w entity.World, ridden bool, movement player.Velocity, holders map[*world.World]map[int32]entity.LeashHolder) *mobLeashDrop {
+	if it.holder == 0 {
+		it.boat.Step(w, ridden)
+		return nil
+	}
+	holder := holders[it.w][it.holder]
+	x, y, z := it.boat.X, it.boat.Y, it.boat.Z
+	drop, broke := it.boat.StepLeashed(w, ridden, &holder, movement)
 	if !drop {
 		return nil
 	}
 	id := it.untie()
 	md := &mobLeashDrop{w: it.w, mobID: it.boat.ID, holder: id,
-		x: it.boat.X, y: it.boat.Y, z: it.boat.Z}
+		x: x, y: y, z: z}
 	if broke {
 		md.broke = true
 		md.hx, md.hy, md.hz = holder.X, holder.Y, holder.Z

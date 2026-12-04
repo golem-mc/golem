@@ -58,7 +58,7 @@ func TestALeashedMobWalksAfterItsHolder(t *testing.T) {
 	w := newTestWorld()
 	floor64(w, t)
 	cow, _ := aLeashedCowAt(4.5)
-	cow.leashStep(w, nil)
+	cow.leashStep(w, nil, nil)
 	if cow.navDone() {
 		t.Error("the leashed cow has no path to its holder")
 	}

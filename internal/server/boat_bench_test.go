@@ -8,6 +8,27 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
+func BenchmarkTickBoatOnStretchedLeash(b *testing.B) {
+	s, w := newTrackerBenchServer(b)
+	y := float64(world.GroundLevel)
+	knot, _, _ := s.tieKnot(w, 0, world.GroundLevel, 0)
+	it := s.spawnBoat(w, "minecraft:oak_boat", 7.5, y, 0.5, 0, customName{})
+	it.tie(knot.id, leashRef{})
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		it.boat.SetPos(7.5, y, 0.5)
+		it.boat.Yaw, it.boat.VX, it.boat.VY, it.boat.VZ = 0, 0, 0, 0
+		for range 8 {
+			s.tickBoats()
+		}
+	}
+	b.StopTimer()
+	if it.holder != knot.id || it.boat.X >= 7.5 {
+		b.Fatal("the leash did not pull the boat")
+	}
+}
+
 // BenchmarkTickBoatsInHerd times one empty boat far from a herd of cows.
 func BenchmarkTickBoatsInHerd(b *testing.B) {
 	for _, cows := range []int{0, 2000} {
