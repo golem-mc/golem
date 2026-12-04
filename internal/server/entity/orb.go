@@ -464,6 +464,7 @@ func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
 			o.VY = vy
 			spots = spots[:0] // the orb splashes no surface
 		}
+		honeySlideCell(state, x, y, z, o.X, o.Y, o.Z, 2*orbHalfSize, o.OnGround, &o.VX, &o.VY, &o.VZ, &o.fallDistance)
 		if insideNonLiving(state, sideways, &o.stuck) {
 			*events = append(*events, OrbEvent{Kind: OrbSnowflake, Y: y})
 		}

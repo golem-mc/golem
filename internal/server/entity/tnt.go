@@ -228,7 +228,7 @@ func (t *TNT) move(w World) bool {
 		landingVY = 0
 	}
 	x, y, z := t.X, t.Y, t.Z
-	onGround := moveBox(w, fallCtx(t.fallDistance), &x, &y, &z, &t.VX, &t.VY, &t.VZ, &t.stuck, TNTHalfWidth, TNTHeight)
+	onGround, _ := moveBox(w, fallCtx(t.fallDistance), &x, &y, &z, &t.VX, &t.VY, &t.VZ, &t.stuck, TNTHalfWidth, TNTHeight)
 	t.SetPos(x, y, z)
 	t.LandedFall = bankFall(&t.fallDistance, oldY, t.Y, onGround)
 	if onGround && landingVY < 0 {

@@ -13,7 +13,7 @@ import (
 
 // EnvironmentStep advances the environment even when travel is disabled.
 // vanilla: Entity.baseTick, LivingEntity.baseTick, tickEffects, aiStep
-func (m *Mannequin) EnvironmentStep(w World, from player.Position, hurt func(float64, registry.DamageType), splash func(x, y, z int32)) (drowned, extinguished bool) {
+func (m *Mannequin) EnvironmentStep(w World, from player.Position, hurt func(float64, registry.DamageType), splash func(x, y, z int32)) (drowned, extinguished, slid bool) {
 	m.Age++
 	if m.Dead || m.Dying() {
 		return
@@ -85,9 +85,11 @@ func (m *Mannequin) EnvironmentStep(w World, from player.Position, hurt func(flo
 	}
 	dx, dz := m.X-from.X, m.Z-from.Z
 	livingBerryBushContact(w, box, &scan, dx, dz, hurt)
-	livingBubbleColumnContact(w, &scan, rel, bodyMove{
+	honey := honeyContact{width: width, onGround: m.OnGround, vx: &m.VX, vz: &m.VZ}
+	livingInsideContacts(w, &scan, rel, bodyMove{
 		fx: from.X, fy: from.Y, fz: from.Z, tx: m.X, ty: m.Y, tz: m.Z, ax: dx, az: dz, axisSplit: true,
-	}, &m.VY, &m.FallDistance, splash)
+	}, &honey, &m.VY, &m.FallDistance, splash)
+	slid = honey.slid
 	return
 }
 
