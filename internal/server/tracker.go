@@ -778,15 +778,6 @@ func moveDiff(id int32, was, now trackedPosition, abs bodyPose, mt moveTick, del
 // vanilla: ChunkMap.TrackedEntity.updatePlayer
 func (k *trackedKind[B, S]) register(s *Server, b B) { k.enroll(s, b, false) }
 
-// appendLocked lists a body while its kind's lock is held.
-func (k *trackedKind[B, S]) appendLocked(s *Server, b B) {
-	list := k.list(s)
-	*list = append(*list, b)
-	if k.listed != nil {
-		k.listed(s, b)
-	}
-}
-
 // hold files a body in the chunk index only, so plugin handles resolve it
 // while it is neither listed, simulated nor shown; publish lists and shows it.
 // The origin is stamped here so listeners read the launch position.
