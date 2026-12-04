@@ -21,12 +21,10 @@ type zombieState struct {
 	callFor int32
 }
 
-func (m *Mob) Traits() ZombieTraits { return m.zombie.ZombieTraits }
-
 func (m *Mob) SetTraits(t ZombieTraits) {
-	m.MaxHealth = m.MaxHealth / (1 + m.zombie.LeaderHealth) * (1 + t.LeaderHealth)
+	m.MaxHealth = m.MaxHealth / (1 + m.Zombie.LeaderHealth) * (1 + t.LeaderHealth)
 	m.SetMetadataHealth(math.Min(m.Health, m.MaxHealth))
-	m.zombie.ZombieTraits = t
+	m.Zombie.ZombieTraits = t
 	m.syncMaxHealth()
 	m.syncZombieTraits(m.attrs)
 }
@@ -35,7 +33,7 @@ func (m *Mob) syncCharge(a *player.Attributes) {
 	if a == nil || !m.is(TypeZombie) {
 		return
 	}
-	if c := m.zombie.Charge; c != 0 {
+	if c := m.Zombie.Charge; c != 0 {
 		a.AddModifier(registry.AttributeSpawnReinforcements, player.Modifier{ID: modCallerCharge, Amount: c,
 			Operation: registry.AttributeAddValue, Persistent: true})
 	} else {
@@ -47,7 +45,7 @@ func (m *Mob) syncZombieTraits(a *player.Attributes) {
 	if a == nil || !m.is(TypeZombie) {
 		return
 	}
-	z := &m.zombie
+	z := &m.Zombie
 	mod := func(attr registry.AttributeID, id string, amount float64, op registry.AttributeOperation) {
 		if amount != 0 {
 			a.AddModifier(attr, player.Modifier{ID: id, Amount: amount, Operation: op, Persistent: true})
@@ -95,18 +93,18 @@ func (m *Mob) RollConversionAttributes(special float32) { m.handleAttributes(spe
 
 func (m *Mob) handleAttributes(special float32, conversion bool) {
 	r := NewDice(m.lootSeed ^ attributesSalt)
-	m.zombie.ReinforceBase = r.Float64() * reinforceBaseMax
+	m.Zombie.ReinforceBase = r.Float64() * reinforceBaseMax
 	if m.Type == TypeZombifiedPiglin {
-		m.zombie.ReinforceBase = 0
+		m.Zombie.ReinforceBase = 0
 	}
-	m.zombie.KnockbackResist = r.Float64() * knockbackBonusMax
+	m.Zombie.KnockbackResist = r.Float64() * knockbackBonusMax
 	if follow := r.Float64() * followBonusScale * float64(special); follow > 1 {
-		m.zombie.FollowBonus = follow
+		m.Zombie.FollowBonus = follow
 	}
 	if r.Float32() < special*leaderOdds {
-		m.zombie.LeaderBonus = r.Float64()*leaderChanceSpread + leaderChanceBase
-		m.zombie.LeaderHealth = r.Float64()*leaderHealthSpread + leaderHealthBase
-		m.MaxHealth *= 1 + m.zombie.LeaderHealth
+		m.Zombie.LeaderBonus = r.Float64()*leaderChanceSpread + leaderChanceBase
+		m.Zombie.LeaderHealth = r.Float64()*leaderHealthSpread + leaderHealthBase
+		m.MaxHealth *= 1 + m.Zombie.LeaderHealth
 		if !conversion {
 			m.SetMetadataHealth(m.MaxHealth)
 		}
@@ -122,19 +120,19 @@ func (m *Mob) ReinforcementChance() float64 {
 	if m.attrs != nil && m.attrs.Has(registry.AttributeSpawnReinforcements) {
 		return math.Min(1, math.Max(0, m.attrs.Value(registry.AttributeSpawnReinforcements)))
 	}
-	z := &m.zombie
+	z := &m.Zombie
 	return math.Min(1, math.Max(0, z.ReinforceBase+z.LeaderBonus+z.Charge))
 }
 
 func (m *Mob) SetReinforcementBase(v float64) {
-	m.zombie.ReinforceBase = v
+	m.Zombie.ReinforceBase = v
 	if m.attrs != nil && m.is(TypeZombie) {
 		m.attrs.SetBase(registry.AttributeSpawnReinforcements, v)
 	}
 }
 
 func (m *Mob) SetKnockbackResistance(v float64) {
-	m.zombie.KnockbackResist = v
+	m.Zombie.KnockbackResist = v
 	m.syncZombieTraits(m.attrs)
 }
 
@@ -146,26 +144,26 @@ func (m *Mob) KnockbackResistance() float64 {
 		return m.sulfurProf().knockbackResist
 	}
 	gear := rules.EquipmentAttributeValue(m.EnchEquipment(), registry.AttributeKnockbackResistance)
-	return math.Max(-2, math.Min(1, m.defaultAttribute(registry.AttributeKnockbackResistance)+m.zombie.KnockbackResist+gear))
+	return math.Max(-2, math.Min(1, m.defaultAttribute(registry.AttributeKnockbackResistance)+m.Zombie.KnockbackResist+gear))
 }
 
 func (m *Mob) noteReinforcement(attacker int32) {
-	if m.zombie.callFor != 0 || !m.is(TypeZombie) {
+	if m.Zombie.callFor != 0 || !m.is(TypeZombie) {
 		return
 	}
 	target := m.TargetID
 	if target == 0 {
 		target = attacker
 	}
-	m.zombie.callFor = target
+	m.Zombie.callFor = target
 }
 
 func (m *Mob) reinforcementStep(w World, events []MobEvent) []MobEvent {
-	target := m.zombie.callFor
+	target := m.Zombie.callFor
 	if target == 0 {
 		return events
 	}
-	m.zombie.callFor = 0
+	m.Zombie.callFor = 0
 	if w.Difficulty() != rules.DifficultyHard || float64(m.Rand.Float32()) >= m.ReinforcementChance() {
 		return events
 	}
@@ -173,13 +171,13 @@ func (m *Mob) reinforcementStep(w World, events []MobEvent) []MobEvent {
 }
 
 func (m *Mob) ChargeReinforcement() {
-	m.zombie.Charge -= reinforceCallerCharge
+	m.Zombie.Charge -= reinforceCallerCharge
 	m.syncCharge(m.attrs)
 }
 
 func (m *Mob) AsReinforcement(target int32) {
 	m.SetMetadataTargetID(target)
-	m.zombie.Charge -= calleeCharge
+	m.Zombie.Charge -= calleeCharge
 	m.syncCharge(m.attrs)
 }
 

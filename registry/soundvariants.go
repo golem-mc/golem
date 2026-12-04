@@ -41,7 +41,7 @@ var soundVariantFields = map[string]func(*SoundVariantSet) *Sound{
 	"stray_ambient_sound": func(s *SoundVariantSet) *Sound { return &s.StrayAmbient },
 }
 
-type soundVariantKey struct{ registry, entry string }
+type soundVariantKey [2]string
 
 // soundVariantsNow holds the adult and baby sets by registry then entry name:
 // the built-in ones with the data packs' entries over them.

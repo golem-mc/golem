@@ -198,7 +198,6 @@ func fireworkStarFade(cells []protocol.ItemStack) (protocol.ItemStack, bool) {
 	explosion.FadeColors = colours
 	result := target
 	result.Count = 1
-	result.Raw = append([]protocol.RawComponent(nil), target.Raw...)
 	result.SetRaw(explosion.RawComponent())
 	return result, true
 }

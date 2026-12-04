@@ -1294,7 +1294,7 @@ type Mob struct {
 	sharedSeatOccupied       bool
 
 	CanBreakDoors bool
-	zombie        zombieState
+	Zombie        zombieState
 	enderman      endermanState
 	queued        []MobEvent
 	infestRng     *rand.Rand
@@ -1303,7 +1303,7 @@ type Mob struct {
 	polar         polarState
 	Standing      bool
 	piglin        piglinState
-	bee           beeState
+	Bee           beeState
 	barter        barterState
 
 	ChickenJockey bool
@@ -1328,11 +1328,11 @@ type Mob struct {
 	armadilloState                                                int
 	armadilloTicks, armadilloDanger, armadilloPeek, armadilloScan int
 	armadilloDangerAround, armadilloPendingRoll                   bool
-	copper                                                        copperGolemState
+	Copper                                                        copperGolemState
 	Antenna                                                       protocol.ItemStack
 
-	sniffer snifferBrain
-	panda   pandaState
+	Sniffer snifferBrain
+	Panda   pandaState
 
 	Home          Waypoint
 	HasEgg        bool
@@ -1354,7 +1354,7 @@ type Mob struct {
 		oldYaw              float32
 	}
 
-	phantom phantomState
+	Phantom phantomState
 
 	Resting bool
 	bat     batState
@@ -1371,26 +1371,26 @@ type Mob struct {
 	SalmonSize      int
 	TropicalVariant int32
 	axolotl         axolotlState
-	parrot          parrotState
-	allay           allayState
+	Parrot          parrotState
+	Allay           allayState
 	tadpole         tadpoleState
-	nautilus        nautilusState
-	camel           camelState
+	Nautilus        nautilusState
+	Camel           camelState
 	dolphin         dolphinState
-	fish            fishState
-	puffer          pufferState
-	guardian        guardianState
-	shulker         shulkerState
+	Fish            fishState
+	Puffer          pufferState
+	Guardian        guardianState
+	Shulker         shulkerState
 	hoglin          hoglinState
-	blaze           blazeState
-	breeze          breezeState
+	Blaze           blazeState
+	Breeze          breezeState
 	spell           spellState
 	ravager         ravagerState
-	vex             vexState
-	ghast           ghastState
-	wither          witherState
+	Vex             vexState
+	Ghast           ghastState
+	Wither          witherState
 	reflected       bool
-	strider         striderState
+	Strider         striderState
 	itemSteering    itemSteeringState
 	home            homeState
 	// WardenIdentities resolves mob identities while the caller holds the herd lock.
@@ -1399,8 +1399,8 @@ type Mob struct {
 	NautilusIdentities MobIdentities
 	DolphinItems       []FoxItem
 
-	warden   wardenState
-	creaking creakingState
+	Warden   wardenState
+	Creaking creakingState
 	dragon   *dragonState
 
 	CustomData               nbt.Compound
@@ -1451,8 +1451,8 @@ type Mob struct {
 	Climbing bool
 
 	MainHand, OffHand                protocol.ItemStack
-	equipmentRevision                uint64
-	totemSaved                       bool
+	EquipmentRevision                uint64
+	TotemSaved                       bool
 	totemChanges                     []effect.Change
 	Worn                             [4]protocol.ItemStack
 	DropChances                      [6]float32
@@ -1468,7 +1468,7 @@ type Mob struct {
 	WanderTarget  *Waypoint
 	useLeft       int32
 	VillagerXp    int32
-	cure          zombieCure
+	Cure          zombieCure
 	Trading       bool
 	TradingPlayer uuid.UUID
 	vb            villagerMemory
@@ -1519,29 +1519,29 @@ type Mob struct {
 
 	Dead          bool
 	deathTold     bool
-	deathSoftened bool
+	DeathSoftened bool
 
 	gone                 bool
-	discarded            bool
+	Discarded            bool
 	herdTicked, herdKept bool
 	Dormant              bool
 	ticked               bool
 
-	hurtByPlayer      bool
-	hurtByMelee       bool
+	HurtByPlayer      bool
+	HurtByMelee       bool
 	lastAttackerID    int32
 	lastAttackerAge   int
-	retaliate         int32
+	Retaliate         int32
 	TargetWhy         TargetWhy
 	retaliateStamp    int
 	playerMemoryTicks int
-	playerCreditID    int32
+	PlayerCreditID    int32
 	UUID              uuid.UUID
-	credit, grudge    hurtRef
+	credit, Grudge    hurtRef
 	lastDamageType    registry.DamageType
 	lastDamageStamp   int
-	blowAttacker      int32
-	blowDirect        string
+	BlowAttacker      int32
+	BlowDirect        string
 	combat            rules.CombatTracker
 	hurt              rules.CombatEntry
 	climbedFrom       rules.FallLocation
@@ -1644,7 +1644,7 @@ func NewMob(t MobType, id int32, x, y, z float64, seed int64) *Mob {
 	m.ResetDropChances()
 	m.anger.neverAngered = startsNeverAngered(t)
 	if t == TypeWarden {
-		m.warden.digCooldown, m.warden.vibrationOfferedAge = wardenDigCooldown, -1
+		m.Warden.digCooldown, m.Warden.vibrationOfferedAge = wardenDigCooldown, -1
 		m.ai.wire(wardenGoals(m)...)
 	} else if golemKind(t) {
 		m.ai.wire(golemGoals(m)...)
@@ -1724,8 +1724,8 @@ func NewMob(t MobType, id int32, x, y, z float64, seed int64) *Mob {
 		m.ai.wire(armadilloGoals(m)...)
 	} else if t == TypeCopperGolem {
 		m.Persistence = true
-		m.copper.nextWeathering = copperNextUnset
-		m.copper.cooldown = 60 + m.Rand.Intn(40)
+		m.Copper.nextWeathering = copperNextUnset
+		m.Copper.cooldown = 60 + m.Rand.Intn(40)
 		m.ai.wire(copperGolemGoals(m)...)
 	} else if t == TypePanda {
 		m.CanPickUpLoot = true
@@ -1741,7 +1741,7 @@ func NewMob(t MobType, id int32, x, y, z float64, seed int64) *Mob {
 		m.dolphin.moistness = dolphinMaxMoistness
 		m.ai.wire(dolphinGoals(m)...)
 	} else if IsNautilus(t) {
-		m.nautilus.attackCooldown = 2400 + m.Rand.Intn(1201)
+		m.Nautilus.attackCooldown = 2400 + m.Rand.Intn(1201)
 		m.ai.wire(nautilusGoals(m)...)
 	} else if t == TypeFrog {
 		m.ai.everyTick = true
@@ -1992,10 +1992,10 @@ func (m *Mob) feed() (loved, grew bool) {
 		return false, false
 	}
 	if m.Type == TypePanda {
-		if m.panda.scared {
+		if m.Panda.scared {
 			return false, false
 		}
-		m.panda.gotBamboo = m.panda.gotBamboo || m.TargetID != 0
+		m.Panda.gotBamboo = m.Panda.gotBamboo || m.TargetID != 0
 	}
 	if m.Type == TypeTadpole {
 		if m.AgeLocked {
@@ -2235,7 +2235,7 @@ func (m *Mob) finalizeSpawn(dice Dice, ctx rules.SpawnContext, group *SpawnGroup
 				m.Variant = v
 			}
 		}
-		m.nautilus.attackCooldown = 2400 + int(dice.NextIntN(1201))
+		m.Nautilus.attackCooldown = 2400 + int(dice.NextIntN(1201))
 	} else if variants, sounds, ok := VariantRegistries(m.Type); ok && m.Type != TypeCat {
 		if m.Type == TypeWolf {
 			m.finalizeWolfVariant(dice, ctx, group)
@@ -2481,7 +2481,7 @@ func (m *Mob) Sounds() MobSounds {
 	if m.Type == TypeAxolotl && m.InWater() {
 		s.Ambient = registry.SoundEntityAxolotlIdleWater
 	}
-	if m.Type == TypeSniffer && (m.sniffer.state == SnifferDigging || m.sniffer.state == SnifferSearching) {
+	if m.Type == TypeSniffer && (m.Sniffer.State == SnifferDigging || m.Sniffer.State == SnifferSearching) {
 		s.Ambient = registry.SoundNone
 	}
 	if m.Type == TypePanda {
@@ -2494,7 +2494,7 @@ func (m *Mob) Sounds() MobSounds {
 	}
 	if m.Type == TypeWarden {
 		s.Ambient = m.wardenAngerSound()
-		if m.wardenUnderground() || m.WardenPose() == protocol.PoseRoaring {
+		if m.wardenUnderground() || m.Warden.Pose == protocol.PoseRoaring {
 			s.Ambient = registry.SoundNone
 		}
 	}
@@ -2719,7 +2719,7 @@ func (m *Mob) scale() float64 {
 		return salmonScale[m.SalmonSize]
 	}
 	if m.Type == TypePufferfish {
-		return puffScale[m.puffer.state]
+		return puffScale[m.Puffer.State]
 	}
 	return 1
 }
@@ -2934,7 +2934,7 @@ func (m *Mob) PushByBlast(kx, ky, kz float64) {
 }
 
 func (m *Mob) Push(x, y, z float64) {
-	if m.creaking.frozen {
+	if m.Creaking.frozen {
 		return
 	}
 	m.VX += x
@@ -2979,12 +2979,12 @@ func (m *Mob) HurtByPlayerThorns(amount float64, damageType registry.DamageType,
 		m.knockback(knockbackStrength, fromX-m.X, fromZ-m.Z)
 	}
 	if hurt.BodyHurt {
-		m.hurtByPlayer = true
+		m.HurtByPlayer = true
 		m.notePlayerHit()
 		m.playerMemoryTicks = playerMemoryTicks
-		m.playerCreditID = cause.ID
+		m.PlayerCreditID = cause.ID
 		m.noteLastDamage(damageType)
-		m.blowAttacker = cause.ID
+		m.BlowAttacker = cause.ID
 	}
 	return hurt
 }
@@ -2993,7 +2993,7 @@ func (m *Mob) knockback(power, xd, zd float64) {
 	if m.Type == TypeEnderDragon {
 		return
 	}
-	if m.creaking.frozen {
+	if m.Creaking.frozen {
 		return
 	}
 	power *= 1 - m.KnockbackResistance()
@@ -3096,18 +3096,18 @@ func (m *Mob) hurtVia(amount float64, damageType registry.DamageType, cause Hurt
 	m.NoActionTicks = 0
 	m.resetAmbientSoundTime()
 	if cause.Player {
-		m.hurtByPlayer = true
+		m.HurtByPlayer = true
 		m.notePlayerHit()
 		m.playerMemoryTicks = playerMemoryTicks
-		m.playerCreditID = cause.ID
+		m.PlayerCreditID = cause.ID
 	} else {
-		m.hurtByPlayer = false
+		m.HurtByPlayer = false
 	}
-	m.hurtByMelee = false
+	m.HurtByMelee = false
 	m.rememberHurtAttacker(damageType, cause.livingID(), cause.UUID)
 	m.noteReinforcement(cause.ID)
 	m.noteLastDamage(damageType)
-	m.blowAttacker = cause.ID
+	m.BlowAttacker = cause.ID
 	hurt = m.hurtBodyResult(soft)
 	if m.Health == 0 {
 		m.dies(damageType, soft)
@@ -3222,7 +3222,7 @@ func (m *Mob) InvulnerableTo(damageType registry.DamageType, creative bool) bool
 	if damageType.InTag(registry.DamageTypeTagIDIsFall) && m.fallDamageImmune() {
 		return true
 	}
-	if m.creaking.bound && !rules.InvulnerabilityBypassed(damageType) {
+	if m.Creaking.bound && !rules.InvulnerabilityBypassed(damageType) {
 		return true
 	}
 	if m.Type == TypeWither && m.witherRefuses(damageType) {
@@ -3346,18 +3346,18 @@ func (m *Mob) takeAttack(amount float64, damageType registry.DamageType, source 
 		m.BlowAbsorbed = reduced - left
 		m.loseHealth(left)
 	}
-	m.hurtByPlayer = true
+	m.HurtByPlayer = true
 	m.notePlayerHit()
-	m.hurtByMelee = true
+	m.HurtByMelee = true
 	m.playerMemoryTicks = playerMemoryTicks
-	m.playerCreditID = source.EntityID
+	m.PlayerCreditID = source.EntityID
 	m.credit.note(source.EntityID, source.UUID)
 	m.resetAmbientSoundTime()
 	m.rememberHurtAttacker(damageType, source.EntityID, source.UUID)
 	m.noteReinforcement(source.EntityID)
 	m.NoActionTicks = 0
 	m.noteLastDamage(damageType)
-	m.blowAttacker = source.EntityID
+	m.BlowAttacker = source.EntityID
 	hurt = m.hurtBodyResult(softened)
 	if m.Health == 0 {
 		m.dies(damageType, softened)
@@ -3390,7 +3390,7 @@ const killDamage = 3.4e38
 
 func (m *Mob) Kill() {
 	if m.Type == TypeEnderDragon {
-		m.gone, m.discarded = true, true
+		m.gone, m.Discarded = true, true
 		return
 	}
 	if m.Dead {
@@ -3414,14 +3414,6 @@ func (m *Mob) KillAndReport(w World) []MobEvent {
 
 func (m *Mob) Alive() bool { return !m.Dead && !m.gone && m.Health > 0 }
 
-func (m *Mob) Discard() { m.discarded = true }
-
-func (m *Mob) HurtByPlayer() bool { return m.hurtByPlayer }
-
-func (m *Mob) HurtByMelee() bool { return m.hurtByMelee }
-
-func (m *Mob) AttackerID() int32 { return m.retaliate }
-
 func (m *Mob) LastAttackerID() int32 {
 	if m.Age-m.lastAttackerAge > 100 {
 		return 0
@@ -3429,19 +3421,11 @@ func (m *Mob) LastAttackerID() int32 {
 	return m.lastAttackerID
 }
 
-func (m *Mob) BlowAttackerID() int32 { return m.blowAttacker }
-
-func (m *Mob) NoteBlowDirect(entityType string) { m.blowDirect = entityType }
-
-func (m *Mob) BlowDirectType() string { return m.blowDirect }
-
 func (m *Mob) PlayerKillCredit() bool { return m.playerMemoryTicks > 0 }
 
 func (m *Mob) LastHurtByPlayer() bool {
-	return m.playerMemoryTicks > 0 && m.retaliate != 0 && m.retaliate == m.playerCreditID
+	return m.playerMemoryTicks > 0 && m.Retaliate != 0 && m.Retaliate == m.PlayerCreditID
 }
-
-func (m *Mob) PlayerCreditID() int32 { return m.playerCreditID }
 
 func (m *Mob) plainHurt(amount float64, damageType registry.DamageType, creative bool) HurtResult {
 	return m.plainHurtBy(amount, damageType, HurtSource{Creative: creative})
@@ -3480,8 +3464,8 @@ func (m *Mob) plainHurtBy(amount float64, damageType registry.DamageType, cause 
 		m.loseHealth(m.absorb(mayLand))
 	}
 	m.golemCracked = m.golemCracked || m.golemCrackLevel() != crack
-	m.hurtByPlayer = false
-	m.hurtByMelee = false
+	m.HurtByPlayer = false
+	m.HurtByMelee = false
 	m.NoActionTicks = 0
 	m.resetAmbientSoundTime()
 	m.rememberHurtAttacker(damageType, cause.livingID(), cause.UUID)
@@ -3496,9 +3480,9 @@ func (m *Mob) noteLastDamage(damageType registry.DamageType) {
 	m.WakeSleeper()
 	m.noteHurtType(damageType)
 	m.lastDamageType = damageType
-	m.blowDirect = ""
+	m.BlowDirect = ""
 	m.lastDamageStamp = m.Age
-	m.blowAttacker = 0
+	m.BlowAttacker = 0
 	m.noteReinforcement(0)
 	m.rollInfested()
 }
@@ -3560,12 +3544,12 @@ func (m *Mob) hurtByMob(amount float64, damageType registry.DamageType, source *
 		}
 		m.loseHealth(m.absorb(m.afterResistance(mayLand, damageType)))
 	}
-	m.hurtByPlayer = false
-	m.hurtByMelee = false
+	m.HurtByPlayer = false
+	m.HurtByMelee = false
 	if source.Type == TypeWolf && source.Tamable.Tame {
-		m.playerMemoryTicks, m.playerCreditID = 0, 0
+		m.playerMemoryTicks, m.PlayerCreditID = 0, 0
 		if source.Tamable.Owner != uuid.Nil {
-			m.playerMemoryTicks, m.playerCreditID = playerMemoryTicks, ownerID
+			m.playerMemoryTicks, m.PlayerCreditID = playerMemoryTicks, ownerID
 		}
 	}
 	if m.rememberHurtAttacker(damageType, source.ID, source.UUID) {
@@ -3573,7 +3557,7 @@ func (m *Mob) hurtByMob(amount float64, damageType registry.DamageType, source *
 	}
 	m.NoActionTicks = 0
 	m.noteLastDamage(damageType)
-	m.blowAttacker = source.ID
+	m.BlowAttacker = source.ID
 	hurt = m.hurtBodyResult(soft)
 	if m.Health == 0 {
 		m.dies(damageType, soft)
@@ -3640,18 +3624,18 @@ func (m *Mob) hurtByShot(amount, flightVX, flightVZ, punch float64, shooter Hurt
 	m.NoActionTicks = 0
 	m.resetAmbientSoundTime()
 	if shooter.Player {
-		m.hurtByPlayer = true
+		m.HurtByPlayer = true
 		m.notePlayerHit()
 		m.playerMemoryTicks = playerMemoryTicks
-		m.playerCreditID = shooter.ID
+		m.PlayerCreditID = shooter.ID
 	} else {
-		m.hurtByPlayer = false
+		m.HurtByPlayer = false
 	}
-	m.hurtByMelee = false
+	m.HurtByMelee = false
 	m.rememberHurtAttacker(damageType, shooter.livingID(), shooter.UUID)
 	m.noteReinforcement(shooter.ID)
 	m.noteLastDamage(damageType)
-	m.blowAttacker = shooter.ID
+	m.BlowAttacker = shooter.ID
 	hurt = m.hurtBodyResult(soft)
 	if m.Health == 0 {
 		m.dies(damageType, soft)
@@ -3966,7 +3950,7 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 		return m.deathStep(out, w, players, others)
 	}
 	m.learnHurtRefs(players, others)
-	if m.discarded {
+	if m.Discarded {
 		m.gone = true
 		return append(out, MobEvent{Mob: m, Kind: MobVanished})
 	}
@@ -4392,7 +4376,7 @@ func (m *Mob) AmbientVoice() (event registry.Sound, volume, pitch float32) {
 	if m.Type == TypeAllay && m.AllayHolding() {
 		return registry.SoundEntityAllayAmbientWithItem, m.SoundVolume(), m.VoicePitch()
 	}
-	if m.Type == TypeSkeletonHorse && m.EyeInWater() {
+	if m.Type == TypeSkeletonHorse && m.waterFluid.eyesIn {
 		return registry.SoundEntitySkeletonHorseAmbientWater, m.SoundVolume(), m.VoicePitch()
 	}
 	return m.Sounds().Ambient, m.SoundVolume(), m.VoicePitch()

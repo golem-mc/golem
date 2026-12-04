@@ -206,7 +206,7 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 		}
 
 		discard := m.Type == TypeGoat && m.Goat.jump.noFriction || m.Type == TypeFrog && m.frog.jump.noFriction ||
-			m.Type == TypeBreeze && m.breeze.noFriction
+			m.Type == TypeBreeze && m.Breeze.noFriction
 		if levitating {
 			m.VY += (lift - m.VY) * 0.2
 		} else {

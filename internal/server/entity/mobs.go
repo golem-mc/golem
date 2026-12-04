@@ -364,7 +364,7 @@ func (t *herdTick) converting(m *Mob, events []MobEvent) bool {
 			continue
 		}
 		for _, killer := range t.others {
-			if killer.ID == m.BlowAttackerID() && killer.Infects(m, t.w.Difficulty()) {
+			if killer.ID == m.BlowAttacker && killer.Infects(m, t.w.Difficulty()) {
 				ev.Infection = killer
 				return true
 			}

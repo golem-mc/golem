@@ -33,7 +33,7 @@ func beamFrom(t *testing.T, w testWorld, kind MobType) (told, landed int, beam M
 				landed, beam = tick, ev
 			}
 		}
-		if told < 0 && g.GuardianTarget() == 7 {
+		if told < 0 && g.Guardian.Target == 7 {
 			told = tick
 		}
 		if landed >= 0 {

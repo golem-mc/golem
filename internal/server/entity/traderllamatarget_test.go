@@ -15,7 +15,7 @@ func TestTraderLlamaDefendsItsTraderOncePerHurt(t *testing.T) {
 	if g.CanStart(view) {
 		t.Fatal("started with an unhurt trader")
 	}
-	trader.retaliate, trader.lastDamageStamp, trader.Age = zombie.ID, 5, 6
+	trader.Retaliate, trader.lastDamageStamp, trader.Age = zombie.ID, 5, 6
 	if !g.CanStart(view) {
 		t.Fatal("did not start on the trader's attacker")
 	}

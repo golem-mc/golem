@@ -2,7 +2,6 @@ package protocol
 
 import (
 	"github.com/golem-mc/golem/nbt"
-	"slices"
 )
 
 // blockEntityTypeIDs maps every type a chunk entry or command tag may name,
@@ -107,11 +106,10 @@ func (s *ItemStack) setTypedEntityData(component, registrySize, entityType int32
 	if err != nil {
 		return false
 	}
-	var value Buffer
-	value.PutVarInt(entityType)
-	value.PutRaw(encoded)
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: component, Data: value.Bytes()})
+	s.setRaw(component, func(value *Buffer) {
+		value.PutVarInt(entityType)
+		value.PutRaw(encoded)
+	})
 	return true
 }
 
@@ -119,14 +117,6 @@ func (s *ItemStack) setTypedEntityData(component, registrySize, entityType int32
 // minecraft:block_entity_data component carries.
 func (s ItemStack) BlockEntityDataOf() (int32, nbt.Compound, bool) {
 	id, tag, ok := s.BlockEntityDataTag()
-	view, _ := nbt.CompoundView(tag)
-	return id, view, ok
-}
-
-// EntityDataOf returns the entity type and compound the stack's
-// minecraft:entity_data component carries.
-func (s ItemStack) EntityDataOf() (int32, nbt.Compound, bool) {
-	id, tag, ok := s.EntityDataTag()
 	view, _ := nbt.CompoundView(tag)
 	return id, view, ok
 }
@@ -142,26 +132,23 @@ func (s ItemStack) EntityDataTag() (int32, nbt.CompoundTag, bool) {
 }
 
 func (s ItemStack) typedEntityDataOf(component int32) (int32, nbt.CompoundTag, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != component {
-			continue
-		}
-		r := NewReader(raw.Data)
-		entityType := r.ReadVarInt()
-		if r.Err() != nil {
-			return 0, nil, false
-		}
-		tag, _, err := nbt.DecodeNetworkOrdered(r.Rest())
-		if err != nil {
-			return 0, nil, false
-		}
-		compound, ok := tag.(nbt.CompoundTag)
-		if !ok {
-			return 0, nil, false
-		}
-		return entityType, withoutEntityID(compound), true
+	r, ok := s.rawReader(component)
+	if !ok {
+		return 0, nil, false
 	}
-	return 0, nil, false
+	entityType := r.ReadVarInt()
+	if r.Err() != nil {
+		return 0, nil, false
+	}
+	tag, _, err := nbt.DecodeNetworkOrdered(r.Rest())
+	if err != nil {
+		return 0, nil, false
+	}
+	compound, ok := tag.(nbt.CompoundTag)
+	if !ok {
+		return 0, nil, false
+	}
+	return entityType, withoutEntityID(compound), true
 }
 
 // vanilla: TypedEntityData.stripId

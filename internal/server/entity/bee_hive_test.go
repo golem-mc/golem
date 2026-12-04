@@ -19,7 +19,7 @@ func hiveBee(n int) (*Mob, *tickView) {
 	w := newTestWorld()
 	w.hives = map[[3]int32]int{{0, 64, 0}: n}
 	m := NewMob(TypeBee, 1, 0.5, 64.5, 0.5, 1)
-	m.bee.mem.hive, m.bee.mem.hasHive = [3]int32{0, 64, 0}, true
+	m.Bee.mem.hive, m.Bee.mem.hasHive = [3]int32{0, 64, 0}, true
 	return m, &tickView{w: w}
 }
 
@@ -33,11 +33,11 @@ func TestABeeEntersAHiveOnlyWhenItWantsTo(t *testing.T) {
 	if !g.CanStart(tv) {
 		t.Fatal("a bee with nectar stays out")
 	}
-	m.bee.mem.stayOut = 10
+	m.Bee.mem.stayOut = 10
 	if g.CanStart(tv) {
 		t.Fatal("a bee kept out goes in")
 	}
-	m.bee.mem.stayOut = 0
+	m.Bee.mem.stayOut = 0
 	m.Sting()
 	if g.CanStart(tv) {
 		t.Fatal("a bee that stung goes in")
@@ -58,7 +58,7 @@ func TestABeeGoesHomeAtNightAndAfterAWhileWithoutNectar(t *testing.T) {
 		t.Fatal("a bee stays out at night")
 	}
 	tv.w = tv.w.(testWorld).withStays(false)
-	m.bee.mem.noNectar = beeTiredAfter + 1
+	m.Bee.mem.noNectar = beeTiredAfter + 1
 	if !g.CanStart(tv) {
 		t.Fatal("a bee tired of looking for nectar stays out")
 	}
@@ -80,7 +80,7 @@ func TestAPollinatingBeeEarnsNectarAfterFourHundredTicks(t *testing.T) {
 		g.Tick(tv)
 	}
 	g.Stop(tv)
-	if m.HasNectar() {
+	if m.Bee.Nectar {
 		t.Fatal("nectar after 400 ticks")
 	}
 	g.Start(tv)
@@ -88,7 +88,7 @@ func TestAPollinatingBeeEarnsNectarAfterFourHundredTicks(t *testing.T) {
 		g.Tick(tv)
 	}
 	g.Stop(tv)
-	if !m.HasNectar() {
+	if !m.Bee.Nectar {
 		t.Fatal("no nectar after 402 ticks of pollination")
 	}
 }
@@ -122,7 +122,7 @@ func TestABeeWithNectarGrowsTheCropBelowAndStopsAtTen(t *testing.T) {
 	if grown != 1 {
 		t.Fatalf("grew %d crops", grown)
 	}
-	m.bee.mem.crops = beeMaxCrops
+	m.Bee.mem.crops = beeMaxCrops
 	if g.CanStart(tv) {
 		t.Fatal("a bee past ten crops grows another")
 	}

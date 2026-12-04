@@ -137,38 +137,6 @@ type fossilStart struct {
 	box jbox
 }
 
-// netherFossil holds the fossils drawn so far, the same for every chunk
-// reading them.
-type netherFossil struct {
-	mu     sync.Mutex
-	starts map[[2]int32]*fossilStart
-}
-
-func (g *NetherGenerator) initFossil() {
-	g.fossil.starts = map[[2]int32]*fossilStart{}
-}
-
-// fossilInCell returns the fossil drawn in a nether_fossils cell, or nil when
-// structures are off.
-// vanilla: ChunkGenerator.createStructures, NetherFossilStructure.findGenerationPoint
-func (g *NetherGenerator) fossilInCell(gx, gz int32) *fossilStart {
-	if g.noStructures {
-		return nil
-	}
-	f := &g.fossil
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	key := [2]int32{gx, gz}
-	if s, ok := f.starts[key]; ok {
-		return s
-	}
-	d := netherFossils()
-	cx, cz := levelgen.RandomSpreadChunk(g.seed, gx*d.spacing, gz*d.spacing, d.spacing, d.separation, d.salt)
-	s := drawFossil(g.seed, cx, cz)
-	f.starts[key] = s
-	return s
-}
-
 // drawFossil draws the fossil the chunk starts, before its height is found.
 // vanilla: NetherFossilStructure.findGenerationPoint
 func drawFossil(seed int64, cx, cz int32) *fossilStart {
@@ -182,20 +150,9 @@ func drawFossil(seed int64, cx, cz int32) *fossilStart {
 	s.y0 = d.minY + rng.NextIntN(top-d.minY+1)
 	s.rotation = Rotation(rng.NextIntN(4))
 	s.template = int(rng.NextIntN(fossilTemplates))
-	b := fossilBox(d.templates[s.template], [3]int32{s.x, 0, s.z}, s.rotation)
+	b := d.templates[s.template].boundingBox([3]int32{s.x, 0, s.z}, s.rotation)
 	s.xz = jbox{b.minX, 0, b.minZ, b.maxX, 0, b.maxZ}
 	return s
-}
-
-// fossilBox is the template's box at pos turned by rotation.
-// vanilla: StructureTemplate.getBoundingBox
-func fossilBox(t *Template, pos [3]int32, r Rotation) jbox {
-	x0, _, z0 := TransformTemplatePos(0, 0, 0, MirrorNone, r)
-	x1, _, z1 := TransformTemplatePos(t.Size[0]-1, t.Size[1]-1, t.Size[2]-1, MirrorNone, r)
-	return jbox{
-		min(x0, x1) + pos[0], pos[1], min(z0, z1) + pos[2],
-		max(x0, x1) + pos[0], pos[1] + t.Size[1] - 1, max(z0, z1) + pos[2],
-	}
 }
 
 // reaches reports whether the start's box, grown by the terrain adaptation's
@@ -204,8 +161,7 @@ func fossilBox(t *Template, pos [3]int32, r Rotation) jbox {
 // vanilla: ChunkGenerator.createReferences, Structure.adjustBoundingBox
 func (s *fossilStart) reaches(cx, cz int32) bool {
 	const grow = 12
-	return absInt32(s.chunkX-cx) <= netherFossilReach && absInt32(s.chunkZ-cz) <= netherFossilReach &&
-		s.xz.minX-grow <= cx*sectionSize+15 && s.xz.maxX+grow >= cx*sectionSize &&
+	return s.xz.minX-grow <= cx*sectionSize+15 && s.xz.maxX+grow >= cx*sectionSize &&
 		s.xz.minZ-grow <= cz*sectionSize+15 && s.xz.maxZ+grow >= cz*sectionSize
 }
 
@@ -238,7 +194,7 @@ func (g *NetherGenerator) resolved(s *fossilStart) bool {
 		}
 		s.valid = true
 		s.pos = [3]int32{s.x, y, s.z}
-		s.box = fossilBox(netherFossils().templates[s.template], s.pos, s.rotation)
+		s.box = netherFossils().templates[s.template].boundingBox(s.pos, s.rotation)
 	})
 	return s.valid
 }
@@ -246,13 +202,9 @@ func (g *NetherGenerator) resolved(s *fossilStart) bool {
 // eachFossil calls fn for every valid fossil whose references reach chunk
 // (cx, cz), in cell order.
 func (g *NetherGenerator) eachFossil(cx, cz int32, fn func(*fossilStart)) {
-	const reach = netherFossilReach
-	spacing := netherFossils().spacing
-	for gz := floorDiv(cz-reach, spacing); gz <= floorDiv(cz+reach, spacing); gz++ {
-		for gx := floorDiv(cx-reach, spacing); gx <= floorDiv(cx+reach, spacing); gx++ {
-			if s := g.fossilInCell(gx, gz); s != nil && s.reaches(cx, cz) && g.resolved(s) {
-				fn(s)
-			}
+	for e := range g.fossil.near(g, cx, cz, netherFossilReach) {
+		if e.s.reaches(cx, cz) && g.resolved(e.s) {
+			fn(e.s)
 		}
 	}
 }
@@ -287,6 +239,10 @@ func (r *decorRegion) placeFossils(nx, nz int32) {
 		r.placeFossil(s)
 	})
 }
+
+func (s *fossilStart) bounds() jbox { return s.box }
+
+func (s *fossilStart) place(r *decorRegion, _ jbox, _ [3]int32) { r.placeFossil(s) }
 
 // placeFossil writes the whole fossil, then its dried ghast.
 func (r *decorRegion) placeFossil(s *fossilStart) {
@@ -341,21 +297,5 @@ func (s *fossilStart) nbt() nbt.Compound {
 		"ChunkZ":     nbt.Int(s.chunkZ),
 		"references": nbt.Int(0),
 		"Children":   nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{piece}},
-	}
-}
-
-// saveFossils records the fossil that starts in the chunk, and the ones that
-// reach into it, in the chunk's structures tag.
-// vanilla: ChunkStatus.STRUCTURE_STARTS, STRUCTURE_REFERENCES
-func (g *NetherGenerator) saveFossils(c *Chunk) {
-	var refs []int64
-	g.eachFossil(c.x, c.z, func(s *fossilStart) {
-		if s.chunkX == c.x && s.chunkZ == c.z {
-			c.setStructureStart(netherFossilID, s.nbt())
-		}
-		refs = append(refs, int64(uint32(s.chunkX))|int64(s.chunkZ)<<32)
-	})
-	if len(refs) > 0 {
-		c.setStructureReferences(netherFossilID, refs)
 	}
 }

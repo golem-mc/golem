@@ -21,7 +21,7 @@ func BenchmarkMobsTickShulkers(b *testing.B) {
 		for i, m := range mobs[:16] {
 			if i%2 == 0 {
 				m.RidesVehicle = true
-				m.shulker.teleport = true
+				m.Shulker.teleport = true
 			}
 		}
 		events = mobs.TickInto(events, w, nil, nil, nil, nil, nil, &paths)

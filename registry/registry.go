@@ -151,30 +151,17 @@ func EntityTypeTagMembers(tag string) ([]string, bool) {
 }
 
 func (lookup *TagLookup) EntityTypeTagMembers(tag string) ([]string, bool) {
-	for _, r := range lookup.builtin {
-		if r.Registry != "minecraft:entity_type" {
-			continue
-		}
-		for _, t := range r.Tags {
-			if t.Name != tag {
-				continue
-			}
-			names := make([]string, 0, len(t.IDs))
-			for _, id := range t.IDs {
-				if id >= 0 && int(id) < len(EntityTypes) {
-					names = append(names, EntityTypes[id])
-				}
-			}
-			return names, true
-		}
-	}
-	return nil, false
+	return lookup.builtinTagMembers("minecraft:entity_type", tag, func(id int32) (string, bool) {
+		name := EntityType(id).Name()
+		return name, name != ""
+	})
 }
 
 // ItemHasTag reports whether an item ID is in a built-in item tag
 // (ItemTags.BREWING_FUEL and the like).
 func ItemHasTag(item int32, tag string) bool {
-	return tagsNow.Load().item[tag][item]
+	t := &tagsNow.Load().itemTable
+	return t.InTag(Item(item), t.id(tag))
 }
 
 // soundEventIDs indexes SoundEvents by name once.

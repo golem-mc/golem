@@ -24,7 +24,7 @@ func TestEquippableTagRoundTrip(t *testing.T) {
 		{"slot": nbt.String("legs"), "equip_sound": nbt.Compound{"sound_id": nbt.String("minecraft:item.armor.equip_generic")}},
 		{"slot": nbt.String("legs"), "equip_sound": nbt.Compound{"sound_id": nbt.String("minecraft:custom.sound"), "range": nbt.Float(8)}},
 	} {
-		raw, ok := equippableOf(value)
+		raw, ok := CurrentTagLookup().equippableOf(value)
 		if !ok {
 			t.Errorf("%v did not read", value)
 			continue

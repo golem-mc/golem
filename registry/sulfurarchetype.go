@@ -100,14 +100,6 @@ func ApplySulfurArchetypes(packs map[string]SulfurArchetype) {
 	sulfurArchetypesNow.Store(&list)
 }
 
-func mustItem(name string) Item {
-	item, ok := ItemByName(name)
-	if !ok {
-		panic("registry: no item " + name)
-	}
-	return item
-}
-
 func mustAttributeID(name string) AttributeID {
 	id, ok := AttributeIDByName(name)
 	if !ok {

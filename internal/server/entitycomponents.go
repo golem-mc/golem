@@ -59,7 +59,7 @@ func mobComponent(m *entity.Mob, name string) (string, bool) {
 		}
 	case "minecraft:parrot/variant":
 		if m.Type == entity.TypeParrot {
-			return enum(int32(m.ParrotVariant()))
+			return enum(int32(m.Parrot.Variant))
 		}
 	case "minecraft:axolotl/variant":
 		if m.Type == entity.TypeAxolotl {

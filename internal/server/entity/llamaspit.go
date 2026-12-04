@@ -61,12 +61,12 @@ func (t *Thrown) stepSpit(w World, owner *ArrowTarget, targets []ArrowTarget) []
 				HitX: hitEndX, HitY: hitEndY, HitZ: hitEndZ, State: clip.state, Border: clip.border}})
 	}
 
-	if !t.leftOwner {
+	if !t.LeftOwner {
 		if owner == nil {
-			t.leftOwner = true
+			t.LeftOwner = true
 		} else {
 			box := t.thrownBox()
-			t.leftOwner = !ownerGroupTouching(&box, owner, ownerVehicle, targets)
+			t.LeftOwner = !ownerGroupTouching(&box, owner, ownerVehicle, targets)
 		}
 	}
 

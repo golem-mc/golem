@@ -107,10 +107,10 @@ type hoglinHurtGoal struct{ grudgeGoal }
 
 func (g *hoglinHurtGoal) CanStart(t *tickView) bool {
 	m := g.m
-	if m.retaliate != 0 && m.IsBaby() && g.canHunt(t, m.retaliate) {
+	if m.Retaliate != 0 && m.IsBaby() && g.canHunt(t, m.Retaliate) {
 		m.hoglin.pacified = 0
-		m.hoglinRetreat(t, m.retaliate)
-		m.retaliate = 0
+		m.hoglinRetreat(t, m.Retaliate)
+		m.Retaliate = 0
 		return false
 	}
 	return g.grudgeGoal.CanStart(t)
@@ -118,14 +118,14 @@ func (g *hoglinHurtGoal) CanStart(t *tickView) bool {
 
 func (g *hoglinHurtGoal) Start(t *tickView) {
 	g.m.hoglin.pacified = 0
-	if g.m.retaliate != 0 {
-		g.m.hoglinBroadcast(t, g.m.retaliate)
+	if g.m.Retaliate != 0 {
+		g.m.hoglinBroadcast(t, g.m.Retaliate)
 	}
 	g.grudgeGoal.Start(t)
 }
 
 func (g *hoglinHurtGoal) Tick(t *tickView) {
-	if id := g.m.retaliate; id != 0 && g.canHunt(t, id) {
+	if id := g.m.Retaliate; id != 0 && g.canHunt(t, id) {
 		g.m.hoglin.pacified = 0
 		g.m.hoglinBroadcast(t, id)
 	}
@@ -261,7 +261,7 @@ func (g *grudgeGoal) Start(t *tickView) {
 }
 
 func (g *grudgeGoal) Tick(t *tickView) {
-	if g.m.retaliate != 0 && g.canHunt(t, g.m.retaliate) {
+	if g.m.Retaliate != 0 && g.canHunt(t, g.m.Retaliate) {
 		g.Start(t)
 	}
 }

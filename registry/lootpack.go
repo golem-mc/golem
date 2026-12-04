@@ -160,8 +160,12 @@ func ItemTagMembers(tag string) ([]string, bool) {
 }
 
 func (lookup *TagLookup) ItemTagMembers(tag string) ([]string, bool) {
+	return lookup.builtinTagMembers("minecraft:item", tag, ItemName)
+}
+
+func (lookup *TagLookup) builtinTagMembers(registry, tag string, nameOf func(int32) (string, bool)) ([]string, bool) {
 	for _, r := range lookup.builtin {
-		if r.Registry != "minecraft:item" {
+		if r.Registry != registry {
 			continue
 		}
 		for _, t := range r.Tags {
@@ -170,7 +174,7 @@ func (lookup *TagLookup) ItemTagMembers(tag string) ([]string, bool) {
 			}
 			names := make([]string, 0, len(t.IDs))
 			for _, id := range t.IDs {
-				if name, ok := ItemName(id); ok {
+				if name, ok := nameOf(id); ok {
 					names = append(names, name)
 				}
 			}

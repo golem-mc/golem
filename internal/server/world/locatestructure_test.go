@@ -148,7 +148,7 @@ func TestNetherLocatesRuinedPortalsAndFossils(t *testing.T) {
 		t.Fatalf("ruined portal found=%v id %q", ok, got)
 	}
 	check(ruinedPortalID, x, z)
-	home := g.ruinedPortalInCell(0, 0)
+	home := g.portals.at(g, 0, 0)
 	if px, pz, _, ok := g.NearestStructure([]string{ruinedPortalID}, 0, 64, 0, 0); !ok || px != home.chunkX*16 || pz != home.chunkZ*16 {
 		t.Errorf("radius 0 portal (%d, %d) found=%v", px, pz, ok)
 	}

@@ -10,7 +10,7 @@ import (
 
 func TestWardenVibrationOffersNearestEventThatCanArrive(t *testing.T) {
 	w, m := creakingFloor(t), newTestWarden()
-	m.warden.vibrationOfferedAge = -1
+	m.Warden.vibrationOfferedAge = -1
 	m.GameTime = 100
 	if !m.WardenOfferVibration(w, registry.GameEventBlockPlace, 8.5, 64.5, 0.5, nil, uuid.Nil) {
 		t.Fatal("a listenable block place was refused")
@@ -18,14 +18,14 @@ func TestWardenVibrationOffersNearestEventThatCanArrive(t *testing.T) {
 	if !m.WardenOfferVibration(w, registry.GameEventStep, 4.5, 64.5, 0.5, nil, uuid.Nil) {
 		t.Fatal("the nearer offer was refused")
 	}
-	got := m.warden.vibrationCandidate
+	got := m.Warden.vibrationCandidate
 	if got.event != registry.GameEventStep || got.tick != 100 {
 		t.Fatalf("candidate=%+v, want the nearer step offered on tick 100", got)
 	}
 	if !m.WardenOfferVibration(w, registry.GameEventBlockPlace, 8.5, 64.5, 0.5, nil, uuid.Nil) {
 		t.Fatal("a farther offer was refused outright")
 	}
-	if got := m.warden.vibrationCandidate.event; got != registry.GameEventStep {
+	if got := m.Warden.vibrationCandidate.event; got != registry.GameEventStep {
 		t.Fatalf("a farther offer replaced %q", got)
 	}
 	if m.WardenOfferVibration(w, registry.GameEventStep, 20.5, 64.5, 0.5, nil, uuid.Nil) {
@@ -42,7 +42,7 @@ func TestWardenVibrationOffersNearestEventThatCanArrive(t *testing.T) {
 			w.set(3, y, z, wool)
 		}
 	}
-	m.warden.vibrationCandidate, m.warden.vibrationOfferedAge = wardenVibration{}, -1
+	m.Warden.vibrationCandidate, m.Warden.vibrationOfferedAge = wardenVibration{}, -1
 	if m.WardenOfferVibration(w, registry.GameEventStep, 5.5, 64.5, 0.5, nil, uuid.Nil) {
 		t.Fatal("wool did not stop the vibration")
 	}
@@ -50,7 +50,7 @@ func TestWardenVibrationOffersNearestEventThatCanArrive(t *testing.T) {
 
 func TestWardenVibrationTravelsAndOpensCooldown(t *testing.T) {
 	w, m := creakingFloor(t), newTestWarden()
-	m.warden.vibrationOfferedAge = -1
+	m.Warden.vibrationOfferedAge = -1
 	m.GameTime = 100
 	if !m.WardenOfferVibration(w, registry.GameEventStep, 3.5, 64.5, 0.5, nil, uuid.Nil) {
 		t.Fatal("the offer was refused")
@@ -60,7 +60,7 @@ func TestWardenVibrationTravelsAndOpensCooldown(t *testing.T) {
 	if len(events) != 1 || events[0].Kind != MobWardenVibration || events[0].Vibration.ArrivalTicks != 3 ||
 		events[0].Vibration.X != 3.5 || events[0].Vibration.Y != 64.5 {
 		t.Fatalf("scheduled vibration %v distance=%v travel=%d, want a three-tick particle from (3.5 64.5 0.5)",
-			events, m.warden.vibration.distance, m.warden.vibrateTicks)
+			events, m.Warden.vibration.distance, m.Warden.vibrateTicks)
 	}
 	if m.WardenOfferVibration(w, registry.GameEventStep, 3.5, 64.5, 0.5, nil, uuid.Nil) {
 		t.Fatal("an in-flight vibration accepted another offer")
@@ -77,8 +77,8 @@ func TestWardenVibrationTravelsAndOpensCooldown(t *testing.T) {
 		events[1].Kind != MobSounded || events[1].SoundID.Name() != "minecraft:entity.warden.tendril_clicks" {
 		t.Fatalf("received vibration as %+v", events)
 	}
-	if m.warden.vibrationCooldown != wardenVibrationCooldownTicks || m.warden.vibrating {
-		t.Fatalf("post-vibration state=%+v", m.warden)
+	if m.Warden.vibrationCooldown != wardenVibrationCooldownTicks || m.Warden.vibrating {
+		t.Fatalf("post-vibration state=%+v", m.Warden)
 	}
 	m.GameTime++
 	if m.WardenOfferVibration(w, registry.GameEventStep, 3.5, 64.5, 0.5, nil, uuid.Nil) {
@@ -103,16 +103,16 @@ func TestWardenProjectileVibrationAngerAndDisturbance(t *testing.T) {
 	if got := m.wardenActiveAnger(); got != 10 {
 		t.Fatalf("first projectile anger=%d, want 10", got)
 	}
-	if m.warden.disturbance != (Waypoint{8, 64, 0}) {
-		t.Fatalf("first projectile disturbance=%+v, want the event cell", m.warden.disturbance)
+	if m.Warden.disturbance != (Waypoint{8, 64, 0}) {
+		t.Fatalf("first projectile disturbance=%+v, want the event cell", m.Warden.disturbance)
 	}
 	v.x, v.distance = 4.5, 4
 	m.receiveWardenVibration(&view, v)
 	if got := m.wardenActiveAnger(); got != 45 {
 		t.Fatalf("second projectile anger=%d, want 45", got)
 	}
-	if m.warden.disturbance != (Waypoint{4, 64, 0}) {
-		t.Fatalf("second projectile disturbance=%+v, want the owner's cell", m.warden.disturbance)
+	if m.Warden.disturbance != (Waypoint{4, 64, 0}) {
+		t.Fatalf("second projectile disturbance=%+v, want the owner's cell", m.Warden.disturbance)
 	}
 
 	m = newTestWarden()
@@ -120,8 +120,8 @@ func TestWardenProjectileVibrationAngerAndDisturbance(t *testing.T) {
 	p.X = 50
 	view = tickView{w: w, players: []Player{p}}
 	m.receiveWardenVibration(&view, v)
-	if m.wardenActiveAnger() != 0 || m.warden.disturbance != (Waypoint{4, 64, 0}) {
-		t.Fatalf("a distant owner produced anger=%d disturbance=%+v", m.wardenActiveAnger(), m.warden.disturbance)
+	if m.wardenActiveAnger() != 0 || m.Warden.disturbance != (Waypoint{4, 64, 0}) {
+		t.Fatalf("a distant owner produced anger=%d disturbance=%+v", m.wardenActiveAnger(), m.Warden.disturbance)
 	}
 
 	m = newTestWarden()

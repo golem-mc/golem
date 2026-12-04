@@ -4,7 +4,6 @@ package world
 
 import (
 	"github.com/golem-mc/golem/internal/server/world/terrain"
-	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -85,7 +84,7 @@ func (t ruinedPortalStructure) generationPoint(ctx *structureContext) ([3]int32,
 			biome := ctx.g.biomeSource.At(p.pos[0]>>2, y>>2, p.pos[2]>>2)
 			p.cold = ctx.g.temperatureAt(biome, p.pos[0], y, p.pos[2]) < rainTemperatureFloor
 		}
-		return []structurePiece{overworldPortalPiece{p}}
+		return []structurePiece{p}
 	}, true
 }
 
@@ -120,15 +119,11 @@ func (g *OverworldGenerator) portalColumns(points [5][2]int32) [5][worldHeight]t
 	return columns
 }
 
-type overworldPortalPiece struct{ *ruinedPortal }
+func (p *ruinedPortal) bounds() jbox { return p.box }
 
-func (p overworldPortalPiece) bounds() jbox      { return p.box }
-func (p overworldPortalPiece) nbt() nbt.Compound { return p.pieceNBT() }
-
-// vanilla: RuinedPortalPiece.postProcess
-func (p overworldPortalPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
+func (p *ruinedPortal) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	b := p.box
 	if chunk.inside(b.minX+(b.maxX-b.minX+1)/2, b.minY+(b.maxY-b.minY+1)/2, b.minZ+(b.maxZ-b.minZ+1)/2) {
-		r.placeRuinedPortal(p.ruinedPortal)
+		r.placeRuinedPortal(p)
 	}
 }

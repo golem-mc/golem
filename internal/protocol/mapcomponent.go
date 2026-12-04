@@ -23,13 +23,9 @@ const (
 // the stack, storing lock or scale as the value its codec carries: one
 // VarInt.
 func (s *ItemStack) SetMapPostProcessing(op int32) {
-	var value Buffer
-	value.PutVarInt(op)
-	// A copied stack — the cartography result's copy of its input map —
-	// shares the Raw backing array; the write below must not reach the
-	// stack it came from.
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentMapPostProcessing, Data: value.Bytes()})
+	s.setRaw(DataComponentMapPostProcessing, func(value *Buffer) {
+		value.PutVarInt(op)
+	})
 }
 
 // RemoveMapPostProcessing takes the minecraft:map_post_processing component
@@ -42,15 +38,12 @@ func (s *ItemStack) RemoveMapPostProcessing() {
 // MapPostProcessingOf returns the stack's minecraft:map_post_processing
 // value and whether it carries one.
 func (s ItemStack) MapPostProcessingOf() (int32, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentMapPostProcessing {
-			continue
-		}
-		r := NewReader(raw.Data)
-		op := r.ReadVarInt()
-		return op, r.Err() == nil && r.Remaining() == 0
+	r, ok := s.rawReader(DataComponentMapPostProcessing)
+	if !ok {
+		return 0, false
 	}
-	return 0, false
+	op := r.ReadVarInt()
+	return op, r.Err() == nil && r.Remaining() == 0
 }
 
 // readMapPostProcessing checks a map_post_processing value: any VarInt, out
@@ -71,29 +64,23 @@ func readMapID(r *Reader) bool {
 // SetMapID sets minecraft:map_id, the id the map's saved data is read by.
 // vanilla: MapId.STREAM_CODEC
 func (s *ItemStack) SetMapID(id int32) {
-	var value Buffer
-	value.PutVarInt(id)
-	// A copied stack — a take's copy of its input map — shares the Raw
-	// backing array; the write below must not reach the stack it came from.
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentMapID, Data: value.Bytes()})
+	s.setRaw(DataComponentMapID, func(value *Buffer) {
+		value.PutVarInt(id)
+	})
 }
 
 // MapIDOf returns the id of the saved map the stack's minecraft:map_id names
 // and whether it carries one.
 func (s ItemStack) MapIDOf() (int32, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentMapID {
-			continue
-		}
-		r := NewReader(raw.Data)
-		id := r.ReadVarInt()
-		if r.Err() != nil || r.Remaining() != 0 {
-			return 0, false
-		}
-		return id, true
+	r, ok := s.rawReader(DataComponentMapID)
+	if !ok {
+		return 0, false
 	}
-	return 0, false
+	id := r.ReadVarInt()
+	if r.Err() != nil || r.Remaining() != 0 {
+		return 0, false
+	}
+	return id, true
 }
 
 // MapDecoration is a target marker in minecraft:map_decorations.

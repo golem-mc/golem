@@ -18,8 +18,8 @@ func TestWardenRoarSelectsAngrySuspect(t *testing.T) {
 		t.Fatal("roared below angry threshold")
 	}
 	m.wardenIncreaseAnger(&view, p.EntityID, 1, false)
-	if !combatWardenStep(m, &view) || m.WardenPose() != protocol.PoseRoaring || m.TargetID != 0 || m.wardenActiveAnger() != 100 {
-		t.Fatalf("roar did not start: %+v", m.warden)
+	if !combatWardenStep(m, &view) || m.Warden.Pose != protocol.PoseRoaring || m.TargetID != 0 || m.wardenActiveAnger() != 100 {
+		t.Fatalf("roar did not start: %+v", m.Warden)
 	}
 	for tick := 1; tick <= 85; tick++ {
 		view.events = nil
@@ -43,7 +43,7 @@ func TestWardenRoarSelectsAngrySuspect(t *testing.T) {
 			t.Fatal("roar ended early")
 		}
 	}
-	if m.TargetID != p.EntityID || m.WardenPose() != protocol.PoseStanding || m.warden.sonicCooldown != 200 {
+	if m.TargetID != p.EntityID || m.Warden.Pose != protocol.PoseStanding || m.Warden.sonicCooldown != 200 {
 		t.Fatal("roar did not install attack target and cooldown")
 	}
 	view.players[0].Creative = true
@@ -82,7 +82,7 @@ func TestWardenRetaliationAndPlayerSwitch(t *testing.T) {
 	m.wardenIncreaseAnger(&v, cow.ID, 100, false)
 	m.wardenSetAttackTarget(cow.ID)
 	m.wardenIncreaseAnger(&v, p.EntityID, 80, false)
-	if m.TargetID != 0 || !combatWardenStep(m, &v) || m.warden.roarTarget != p.EntityID {
+	if m.TargetID != 0 || !combatWardenStep(m, &v) || m.Warden.roarTarget != p.EntityID {
 		t.Fatal("angry player did not displace mob")
 	}
 	m.wardenSetAttackTarget(p.EntityID)
@@ -108,9 +108,9 @@ func TestWardenSonicTimingRangeAndCancellation(t *testing.T) {
 			v := tickView{w: w, players: []Player{p}}
 			m.wardenIncreaseAnger(&v, p.EntityID, 100, false)
 			m.wardenSetAttackTarget(p.EntityID)
-			m.warden.sonicCooldown = 0
+			m.Warden.sonicCooldown = 0
 			combatWardenStep(m, &v)
-			if (m.warden.sonicTicks != 0) != tc.fires {
+			if (m.Warden.sonicTicks != 0) != tc.fires {
 				t.Fatal("sonic range mismatch")
 			}
 			if !tc.fires {
@@ -135,10 +135,10 @@ func TestWardenSonicTimingRangeAndCancellation(t *testing.T) {
 					t.Fatalf("sonic did not fire at tick 34: %+v", v.events)
 				}
 			}
-			if m.warden.sonicTicks != 0 || m.warden.sonicCooldown != 40 {
+			if m.Warden.sonicTicks != 0 || m.Warden.sonicCooldown != 40 {
 				t.Fatal("sonic did not finish with cooldown")
 			}
-			m.warden.sonicCooldown = 0
+			m.Warden.sonicCooldown = 0
 			combatWardenStep(m, &v)
 			v.players[0].X = m.X + 20
 			for range 34 {
@@ -156,14 +156,14 @@ func TestWardenSonicTimingRangeAndCancellation(t *testing.T) {
 
 func TestWardenSonicDamageAndPersistence(t *testing.T) {
 	m := newTestWarden()
-	m.warden.sonicCooldown = 73
-	m.warden.sonicSoundDelay = 12
-	m.warden.roarSoundCooldown = 45
+	m.Warden.sonicCooldown = 73
+	m.Warden.sonicSoundDelay = 12
+	m.Warden.roarSoundCooldown = 45
 	tag := nbt.Compound{}
 	m.wardenFields(tag, false)
 	back := newTestWarden()
 	back.wardenFields(tag, true)
-	if back.warden.sonicCooldown != 73 || back.warden.sonicSoundDelay != 12 || back.warden.roarSoundCooldown != 45 {
+	if back.Warden.sonicCooldown != 73 || back.Warden.sonicSoundDelay != 12 || back.Warden.roarSoundCooldown != 45 {
 		t.Fatal("lost sonic cooldown")
 	}
 	target := NewMob(TypeZombie, 2, 2.5, 64, 0.5, 1)

@@ -201,7 +201,7 @@ func (s *Server) tickDragonFightDim(dim *dimension) {
 		}
 		s.lockTick(&s.mobsMu)
 		var dragon *mobEntity
-		live := func(m *entity.Mob) bool { return m.Type == entity.TypeEnderDragon && !m.Dead && !m.Discarded() }
+		live := func(m *entity.Mob) bool { return m.Type == entity.TypeEnderDragon && !m.Dead && !m.Discarded }
 		if m := dim.mobs.byUUID[f.dragon]; m != nil && live(m) {
 			dragon = dim.mobs.book[m]
 		} else if dim.mobs.dragons.Load() != 0 {
@@ -215,7 +215,7 @@ func (s *Server) tickDragonFightDim(dim *dimension) {
 		if scanning && dragon != nil {
 			f.killed = false
 			if !nbt.BoolField(f.data, "previously_killed") {
-				dragon.mob.Discard()
+				dragon.mob.Discarded = true
 				dragon = nil
 				f.dragon = uuid.Nil
 			}

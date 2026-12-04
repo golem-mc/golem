@@ -63,7 +63,7 @@ func TestTheHuntCallsTheAdultPiglinsAround(t *testing.T) {
 func TestAPiglinRetreatsFromHoglinsThatOutnumberIt(t *testing.T) {
 	w, ps, hs := huntWorld(t, 1, 3)
 	ps[0].barter.huntRest = 5000
-	ps[0].retaliate = hs[0].ID
+	ps[0].Retaliate = hs[0].ID
 	events := runHunt(w, all(ps, hs), 4)
 	if ps[0].barter.retreat == 0 || ps[0].barter.from != hs[0].ID {
 		t.Fatalf("retreat %d from %d, want a retreat from the hoglin", ps[0].barter.retreat, ps[0].barter.from)
@@ -86,7 +86,7 @@ func TestAPiglinRetreatsFromHoglinsThatOutnumberIt(t *testing.T) {
 func TestAStruckPiglinCallsTheOthersAfterItsAttacker(t *testing.T) {
 	w, ps, _ := huntWorld(t, 2, 0)
 	attacker := Player{X: -3.5, Y: 64, Z: 0.5, EntityID: 77, Huntable: true}
-	ps[0].retaliate = attacker.EntityID
+	ps[0].Retaliate = attacker.EntityID
 	for range 4 {
 		for _, m := range ps {
 			m.tick(w, []Player{attacker}, ps)
@@ -112,7 +112,7 @@ func TestAStruckBruteCallsPiglinsAndAStruckPiglinCallsBrutes(t *testing.T) {
 		}
 		a := NewMob(striker, 1, -3.5, 64, -2.5, 1)
 		b := NewMob(other, 2, -2.5, 64, -2.5, 2)
-		a.retaliate = attacker.EntityID
+		a.Retaliate = attacker.EntityID
 		mobs := []*Mob{a, b}
 		for range 4 {
 			for _, m := range mobs {

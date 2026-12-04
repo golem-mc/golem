@@ -316,19 +316,15 @@ func weaponTag(w protocol.WeaponComponent) *nbt.OrderedCompound {
 
 // withBlocksAndWeaponTags adds the stack's own blocks_attacks and weapon to
 // components as stored components.
-func withBlocksAndWeaponTags(components nbt.Compound, stack protocol.ItemStack) nbt.Compound {
+func withBlocksAndWeaponTags(components nbt.Compound, stack protocol.ItemStack) {
 	b, hasBlocks := stack.BlocksAttacksOf()
 	w, hasWeapon := stack.WeaponOf()
-	if (hasBlocks || hasWeapon) && components == nil {
-		components = nbt.Compound{}
-	}
 	if hasBlocks {
 		components["minecraft:blocks_attacks"] = blocksAttacksTag(b)
 	}
 	if hasWeapon {
 		components["minecraft:weapon"] = weaponTag(w)
 	}
-	return components
 }
 
 // readCombatComponent reads one stored tool, weapon, blocks_attacks or attack_range into

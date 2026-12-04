@@ -179,7 +179,7 @@ func (s *Server) hurtMobTypedTaken(w *world.World, m *entity.Mob, amount float64
 	var sends []mobSend
 	if hurt.BodyHurt {
 		if directType != "" {
-			m.NoteBlowDirect(directType)
+			m.BlowDirect = directType
 		}
 		health = ent.syncHealth()
 		if !hurt.Softened {

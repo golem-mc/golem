@@ -73,7 +73,7 @@ type Firework struct {
 
 	stuck stuckFactor
 
-	leftOwner bool
+	LeftOwner bool
 
 	lastDeflectedBy int32
 }
@@ -98,13 +98,11 @@ func FireworkLifetime(flight int32, intn func(int) int) int {
 	return fireworkLifeBase*(int(flight)+1) + intn(fireworkLifeRollOne) + intn(fireworkLifeRollTwo)
 }
 
-func (f *Firework) LeftOwner() bool { return f.leftOwner }
-
 func (f *Firework) Restore(life, lifetime int, shotAtAngle, leftOwner bool) {
 	f.Life = life
 	f.Lifetime = lifetime
 	f.ShotAtAngle = shotAtAngle
-	f.leftOwner = leftOwner
+	f.LeftOwner = leftOwner
 }
 
 func (f *Firework) Step(w World, owner *ArrowTarget, carrier *FireworkCarrier, targets []ArrowTarget) []FireworkEvent {
@@ -133,12 +131,12 @@ func (f *Firework) step(w World, owner *ArrowTarget, carrier *FireworkCarrier, t
 		return nil
 	}
 
-	if !f.leftOwner {
+	if !f.LeftOwner {
 		if owner == nil {
-			f.leftOwner = true
+			f.LeftOwner = true
 		} else {
 			box := f.ownerBox()
-			f.leftOwner = !ownerGroupTouching(&box, owner, owner.RootVehicle, targets)
+			f.LeftOwner = !ownerGroupTouching(&box, owner, owner.RootVehicle, targets)
 		}
 	}
 
@@ -247,7 +245,7 @@ func sweepFireworkTargets(f *Firework, targets []ArrowTarget, owner *ArrowTarget
 		if target.Unhittable {
 			continue
 		}
-		if ownerExcluded(f.OwnerID, ownerVehicle, f.leftOwner, target) {
+		if ownerExcluded(f.OwnerID, ownerVehicle, f.LeftOwner, target) {
 			continue
 		}
 		minX, minY, minZ := target.MinX-margin, target.MinY-margin, target.MinZ-margin
@@ -284,7 +282,7 @@ func (f *Firework) flight(carrier *FireworkCarrier) (x, y, z, vx, vy, vz float64
 
 func (f *Firework) MoveBox(carrier *FireworkCarrier) AABB {
 	box := fireworkMoveBox(f.flight(carrier))
-	if !f.leftOwner && f.OwnerID != 0 && f.OwnerID != f.AttachedTo {
+	if !f.LeftOwner && f.OwnerID != 0 && f.OwnerID != f.AttachedTo {
 		old := fireworkMoveBox(f.X, f.Y, f.Z, f.VX, f.VY, f.VZ)
 		box = AABB{
 			min(box.minX, old.minX), min(box.minY, old.minY), min(box.minZ, old.minZ),

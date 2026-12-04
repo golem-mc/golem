@@ -82,7 +82,7 @@ func (m *Mob) PreventsRest(w World, p *Player) bool {
 
 func (m *Mob) stopBeingAngry() {
 	a := &m.anger
-	m.retaliate = 0
+	m.Retaliate = 0
 	m.alerted = 0
 	m.SetMetadataTargetID(0)
 	a.target = 0
@@ -93,7 +93,7 @@ func (m *Mob) stopBeingAngry() {
 
 func (m *Mob) angerStep(t *tickView) {
 	a := &m.anger
-	m.bee.angerStartedNow = false
+	m.Bee.angerStartedNow = false
 	if a.ticks > 0 {
 		m.SetMetadataAngerTicks(a.ticks - 1)
 	}
@@ -124,7 +124,7 @@ func (m *Mob) angerStep(t *tickView) {
 		}
 		if held != m.TargetID || m.Type != TypeBee {
 			m.startAngerTimer()
-			m.bee.angerStartedNow = true
+			m.Bee.angerStartedNow = true
 		}
 	}
 	targetsValidPlayer := m.Type != TypeBee && targetPlayer != nil && validAngerPlayer(t.w, targetPlayer)

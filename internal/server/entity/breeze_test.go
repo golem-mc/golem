@@ -20,9 +20,9 @@ func breezeScene(t testing.TB) (*Mob, *tickView) {
 
 func TestBreezeChargesFifteenTicksThenRecoversAndCoolsDown(t *testing.T) {
 	m, view := breezeScene(t)
-	m.breeze.shoot = 60
+	m.Breeze.shoot = 60
 	m.breezeStep(view)
-	if m.BreezePose() != protocol.PoseShooting || m.breeze.charge != 15 {
+	if m.Breeze.Pose != protocol.PoseShooting || m.Breeze.charge != 15 {
 		t.Fatal("did not begin charging")
 	}
 	for tick := 1; tick <= 29; tick++ {
@@ -47,14 +47,14 @@ func TestBreezeChargesFifteenTicksThenRecoversAndCoolsDown(t *testing.T) {
 		if tick == 15 && shots != 1 {
 			t.Fatalf("shot count=%d, want one", shots)
 		}
-		if tick < 19 && m.BreezePose() != protocol.PoseShooting {
+		if tick < 19 && m.Breeze.Pose != protocol.PoseShooting {
 			t.Fatalf("pose reset early at tick %d", tick)
 		}
-		if tick == 19 && (m.BreezePose() != protocol.PoseStanding || m.breeze.cooldown != 10 || m.breeze.shoot != 0) {
+		if tick == 19 && (m.Breeze.Pose != protocol.PoseStanding || m.Breeze.cooldown != 10 || m.Breeze.shoot != 0) {
 			t.Fatal("recovery did not set the ten-tick cooldown and clear shoot")
 		}
-		if tick > 19 && tick < 29 && m.breeze.cooldown != 29-tick {
-			t.Fatalf("cooldown tick %d: %d", tick, m.breeze.cooldown)
+		if tick > 19 && tick < 29 && m.Breeze.cooldown != 29-tick {
+			t.Fatalf("cooldown tick %d: %d", tick, m.Breeze.cooldown)
 		}
 	}
 }
@@ -63,10 +63,10 @@ func TestBreezeSlidesAwayFromAnInnerCirclePlayerThenArmsAShot(t *testing.T) {
 	m, view := breezeScene(t)
 	view.players[0].X = 3.5
 	m.breezeStep(view)
-	if m.BreezePose() != protocol.PoseSliding {
+	if m.Breeze.Pose != protocol.PoseSliding {
 		t.Fatal("did not slide")
 	}
-	end := m.breeze.destination
+	end := m.Breeze.destination
 	if d := Dist2(3.5, 64, 0.5, float64(end.X)+0.5, float64(end.Y), float64(end.Z)+0.5); d <= 9 {
 		t.Fatalf("destination %+v is not farther from the player", end)
 	}
@@ -75,7 +75,7 @@ func TestBreezeSlidesAwayFromAnInnerCirclePlayerThenArmsAShot(t *testing.T) {
 	}
 	m.X, m.Y, m.Z = float64(end.X)+0.5, float64(end.Y), float64(end.Z)+0.5
 	m.breezeStep(view)
-	if m.BreezePose() != protocol.PoseStanding || m.breeze.shoot != 60 {
+	if m.Breeze.Pose != protocol.PoseStanding || m.Breeze.shoot != 60 {
 		t.Fatal("arrival did not arm shoot for sixty ticks")
 	}
 }
@@ -84,32 +84,32 @@ func TestBreezeLongJumpsBehindADistantPlayer(t *testing.T) {
 	m, view := breezeScene(t)
 	view.players[0].X = 12.5
 	m.breezeStep(view)
-	if m.BreezePose() != protocol.PoseInhaling || m.breeze.jumpInhaling != 10 || !m.breeze.hasJumpTarget {
-		t.Fatalf("pose=%d inhaling=%d target=%v", m.BreezePose(), m.breeze.jumpInhaling, m.breeze.jumpTarget)
+	if m.Breeze.Pose != protocol.PoseInhaling || m.Breeze.jumpInhaling != 10 || !m.Breeze.hasJumpTarget {
+		t.Fatalf("pose=%d inhaling=%d target=%v", m.Breeze.Pose, m.Breeze.jumpInhaling, m.Breeze.jumpTarget)
 	}
-	target := m.breeze.jumpTarget
+	target := m.Breeze.jumpTarget
 	start := Dist2(m.X, m.Y, m.Z, float64(target.X)+0.5, float64(target.Y), float64(target.Z)+0.5)
 	landed := false
 	for tick := 1; tick <= 60; tick++ {
 		m.Tick(view.w, view.players)
-		if m.BreezePose() == protocol.PoseLongJumping {
+		if m.Breeze.Pose == protocol.PoseLongJumping {
 			if tick < 10 {
 				t.Fatalf("jumped before ten inhale ticks, at %d", tick)
 			}
 		}
-		if m.BreezePose() == protocol.PoseStanding && tick > 10 {
+		if m.Breeze.Pose == protocol.PoseStanding && tick > 10 {
 			landed = true
-			if !m.OnGround || m.breeze.noFriction || m.breeze.hasJumpTarget {
-				t.Fatalf("landing at tick %d: ground=%v noFriction=%v target=%v", tick, m.OnGround, m.breeze.noFriction, m.breeze.hasJumpTarget)
+			if !m.OnGround || m.Breeze.noFriction || m.Breeze.hasJumpTarget {
+				t.Fatalf("landing at tick %d: ground=%v noFriction=%v target=%v", tick, m.OnGround, m.Breeze.noFriction, m.Breeze.hasJumpTarget)
 			}
-			if m.breeze.jumpCooldown < 2 || m.breeze.jumpCooldown > 10 || m.breeze.shoot != 100 {
-				t.Fatalf("landing memories: cooldown=%d shoot=%d", m.breeze.jumpCooldown, m.breeze.shoot)
+			if m.Breeze.jumpCooldown < 2 || m.Breeze.jumpCooldown > 10 || m.Breeze.shoot != 100 {
+				t.Fatalf("landing memories: cooldown=%d shoot=%d", m.Breeze.jumpCooldown, m.Breeze.shoot)
 			}
 			break
 		}
 	}
 	if !landed {
-		t.Fatalf("did not land in 60 ticks: pose=%d x=%v y=%v z=%v", m.BreezePose(), m.X, m.Y, m.Z)
+		t.Fatalf("did not land in 60 ticks: pose=%d x=%v y=%v z=%v", m.Breeze.Pose, m.X, m.Y, m.Z)
 	}
 	end := Dist2(m.X, m.Y, m.Z, float64(target.X)+0.5, float64(target.Y), float64(target.Z)+0.5)
 	if end >= start {
@@ -150,7 +150,7 @@ func TestBreezeDropsUnseenTargetsAndRejectsCreativeSpectatorAndAllies(t *testing
 		}
 		m.Team = ""
 	}
-	m.retaliate = 9
+	m.Retaliate = 9
 	view.players = []Player{survivor(9, 40)}
 	if m.breezeTarget(view) == nil {
 		t.Fatal("did not retaliate against the last player")

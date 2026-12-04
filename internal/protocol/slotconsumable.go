@@ -181,68 +181,58 @@ func readFood(r *Reader) (FoodComponent, bool) {
 // ConsumableOf returns the stack's own minecraft:consumable, false for a
 // stack without one, which is consumed by its item's default.
 func (s ItemStack) ConsumableOf() (ConsumableComponent, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentConsumable {
-			continue
-		}
-		r := NewReader(raw.Data)
-		c, ok := readConsumable(r)
-		return c, ok && r.Remaining() == 0
+	r, ok := s.rawReader(DataComponentConsumable)
+	if !ok {
+		return ConsumableComponent{}, false
 	}
-	return ConsumableComponent{}, false
+	c, ok := readConsumable(r)
+	return c, ok && r.Remaining() == 0
 }
 
 // FoodOf returns the stack's own minecraft:food, false for a stack without
 // one.
 func (s ItemStack) FoodOf() (FoodComponent, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentFood {
-			continue
-		}
-		r := NewReader(raw.Data)
-		f, ok := readFood(r)
-		return f, ok && r.Remaining() == 0
+	r, ok := s.rawReader(DataComponentFood)
+	if !ok {
+		return FoodComponent{}, false
 	}
-	return FoodComponent{}, false
+	f, ok := readFood(r)
+	return f, ok && r.Remaining() == 0
 }
 
 // SetConsumable lays a minecraft:consumable on the stack in its wire shape,
 // replacing any the stack had.
 func (s *ItemStack) SetConsumable(c ConsumableComponent) {
-	var value Buffer
-	value.PutF32(c.Seconds)
-	value.PutVarInt(c.Animation)
-	PutSoundHolder(&value, c.Sound)
-	value.PutBool(c.HasParticles)
-	value.PutVarInt(int32(len(c.Effects)))
-	for _, e := range c.Effects {
-		putConsumeEffect(&value, e)
-	}
-	s.Raw = append([]RawComponent(nil), s.Raw...)
-	s.putRaw(RawComponent{Type: DataComponentConsumable, Data: value.Bytes()})
+	s.setRaw(DataComponentConsumable, func(value *Buffer) {
+		value.PutF32(c.Seconds)
+		value.PutVarInt(c.Animation)
+		PutSoundHolder(value, c.Sound)
+		value.PutBool(c.HasParticles)
+		value.PutVarInt(int32(len(c.Effects)))
+		for _, e := range c.Effects {
+			putConsumeEffect(value, e)
+		}
+	})
 }
 
 // SetFood lays a minecraft:food on the stack in its wire shape, replacing
 // any the stack had.
 func (s *ItemStack) SetFood(f FoodComponent) {
-	var value Buffer
-	value.PutVarInt(f.Nutrition)
-	value.PutF32(f.Saturation)
-	value.PutBool(f.CanAlwaysEat)
-	s.Raw = append([]RawComponent(nil), s.Raw...)
-	s.putRaw(RawComponent{Type: DataComponentFood, Data: value.Bytes()})
+	s.setRaw(DataComponentFood, func(value *Buffer) {
+		value.PutVarInt(f.Nutrition)
+		value.PutF32(f.Saturation)
+		value.PutBool(f.CanAlwaysEat)
+	})
 }
 
 // UseRemainderOf returns the stack's own minecraft:use_remainder.
 func (s ItemStack) UseRemainderOf() (ItemStack, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type == DataComponentUseRemainder {
-			r := NewReader(raw.Data)
-			item, ok := readItemTemplate(r, 0)
-			return item, ok && r.Remaining() == 0
-		}
+	r, ok := s.rawReader(DataComponentUseRemainder)
+	if !ok {
+		return ItemStack{}, false
 	}
-	return ItemStack{}, false
+	item, ok := readItemTemplate(r, 0)
+	return item, ok && r.Remaining() == 0
 }
 
 // SetUseRemainder replaces the stack's own minecraft:use_remainder.
@@ -251,10 +241,9 @@ func (s *ItemStack) SetUseRemainder(item ItemStack) {
 	if item.Empty() {
 		return
 	}
-	var value Buffer
-	value.PutItemTemplate(item)
-	s.Raw = append([]RawComponent(nil), s.Raw...)
-	s.putRaw(RawComponent{Type: DataComponentUseRemainder, Data: value.Bytes()})
+	s.setRaw(DataComponentUseRemainder, func(value *Buffer) {
+		value.PutItemTemplate(item)
+	})
 }
 
 // UseCooldownComponent is a stack's own minecraft:use_cooldown; an empty
@@ -281,26 +270,22 @@ func readUseCooldown(r *Reader) (UseCooldownComponent, bool) {
 // UseCooldownOf returns the stack's own minecraft:use_cooldown, false for a
 // stack without one.
 func (s ItemStack) UseCooldownOf() (UseCooldownComponent, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentUseCooldown {
-			continue
-		}
-		r := NewReader(raw.Data)
-		c, ok := readUseCooldown(r)
-		return c, ok && r.Remaining() == 0
+	r, ok := s.rawReader(DataComponentUseCooldown)
+	if !ok {
+		return UseCooldownComponent{}, false
 	}
-	return UseCooldownComponent{}, false
+	c, ok := readUseCooldown(r)
+	return c, ok && r.Remaining() == 0
 }
 
 // SetUseCooldown lays a minecraft:use_cooldown on the stack in its wire
 // shape, replacing any the stack had.
 func (s *ItemStack) SetUseCooldown(c UseCooldownComponent) {
-	var value Buffer
-	value.PutF32(c.Seconds)
-	value.PutBool(c.Group != "")
-	if c.Group != "" {
-		value.PutString(c.Group)
-	}
-	s.Raw = append([]RawComponent(nil), s.Raw...)
-	s.putRaw(RawComponent{Type: DataComponentUseCooldown, Data: value.Bytes()})
+	s.setRaw(DataComponentUseCooldown, func(value *Buffer) {
+		value.PutF32(c.Seconds)
+		value.PutBool(c.Group != "")
+		if c.Group != "" {
+			value.PutString(c.Group)
+		}
+	})
 }

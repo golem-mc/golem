@@ -250,7 +250,7 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 	var typeName nbt.Tag
 	var setType func(string)
 	if m.IsGhast() {
-		mobNumber(&c, "ExplosionPower", nbt.Byte(clampToByte(m.GhastExplosionPower())), orElse(nbt.ByteValue, 1), func(v int8) { m.SetGhastExplosionPower(int(v)) })
+		mobNumber(&c, "ExplosionPower", nbt.Byte(clampToByte(m.Ghast.Power)), orElse(nbt.ByteValue, 1), func(v int8) { m.Ghast.Power = int(v) })
 	}
 	sitting := &m.Tamable.OrderedToSit
 	if m.Type == TypeFox {
@@ -322,7 +322,7 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 			mobInteger(&c, "SkeletonTrapTime", &m.Horse.TrapTime, 0)
 		}
 	case TypeWither:
-		mobInteger(&c, "Invul", &m.wither.invul, 0)
+		mobInteger(&c, "Invul", &m.Wither.Invul, 0)
 	case TypeHoglin, TypePiglin, TypePiglinBrute:
 		immune, inOverworld := &m.barter.Immune, &m.barter.inOverworld
 		if m.Type == TypeHoglin {
@@ -457,7 +457,7 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 		m.beeFields(c)
 	case TypePhantom:
 		c.pos("anchor_pos", m.AnchorPos, m.SetAnchorPos)
-		mobNumber(&c, "size", nbt.Int(m.PhantomSize()), orElse(nbt.IntElement, 0), func(v int32) { m.SetPhantomSize(int(v)) })
+		mobNumber(&c, "size", nbt.Int(m.Phantom.Size), orElse(nbt.IntElement, 0), func(v int32) { m.SetPhantomSize(int(v)) })
 	case TypeEvoker, TypeIllusioner:
 		mobInteger(&c, "SpellTicks", &m.spell.castTicks, mobDefaultZero)
 	case TypeRavager:
@@ -468,7 +468,7 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 		c.pos("bound_pos", m.VexBound, m.SetVexBound)
 		ticks, limited := m.VexLife()
 		mobNumber(&c, "life_ticks", tagIf(limited, nbt.Int(ticks)), nbt.IntElement, func(v int32) { m.SetVexLife(int(v)) })
-		mobNumber(&c, "owner", c.uuidTag(m.VexOwnerUUID() != uuid.Nil, m.VexOwnerUUID()), nbt.UUIDElement, m.SetVexOwnerUUID)
+		mobNumber(&c, "owner", c.uuidTag(m.Vex.OwnerUUID != uuid.Nil, m.Vex.OwnerUUID), nbt.UUIDElement, func(v uuid.UUID) { m.Vex.OwnerUUID = v })
 	case TypeSkeleton:
 		mobIntTag(&c, "StrayConversionTime", m.StrayConverting, m.StrayConversionTime, func(v int) {
 			if v != -1 {
@@ -511,7 +511,7 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 		})
 	}
 	if m.Type == TypePufferfish {
-		mobNumber(&c, "PuffState", nbt.Int(m.puffer.state), orElse(nbt.IntElement, 0), func(v int32) { m.SetPuffState(int(v)) })
+		mobNumber(&c, "PuffState", nbt.Int(m.Puffer.State), orElse(nbt.IntElement, 0), func(v int32) { m.SetPuffState(int(v)) })
 	}
 	if m.Type == TypeAxolotl {
 		m.axolotlBrain(c)
@@ -553,7 +553,7 @@ func (m *Mob) variantFields(c mobCodec) {
 	case m.Type == TypeHorse || IsLlama(m.Type):
 		save, set = nbt.Int(m.Horse.Variant), func(v int32) { m.Horse.Variant = v }
 	case m.Type == TypeParrot:
-		save, read, set = nbt.Int(m.parrot.variant), orElse(nbt.IntValue, 0), func(v int32) { m.SetParrotVariant(int(v)) }
+		save, read, set = nbt.Int(m.Parrot.Variant), orElse(nbt.IntValue, 0), func(v int32) { m.SetParrotVariant(int(v)) }
 	case m.Type == TypeAxolotl:
 		save, read, set = nbt.Int(m.AxolotlVariant()), orElse(nbt.IntValue, 0), func(v int32) { m.SetAxolotlVariant(int(v)) }
 	case m.Type == TypeTropicalFish:
@@ -815,7 +815,7 @@ func (m *Mob) beeFields(c mobCodec) {
 	if c.load {
 		mem = BeeMemory{}
 	}
-	stung, nectar := m.HasStung(), m.HasNectar()
+	stung, nectar := m.Bee.Stung, m.Bee.Nectar
 	c.arrayPos("hive_pos", &mem.Hive)
 	c.arrayPos("flower_pos", &mem.Flower)
 	c.flag("HasNectar", &nectar, 0)

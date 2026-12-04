@@ -106,7 +106,7 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 	m.absorptionField(c)
 	m.InvalidateMetadata()
 	m.cacheAttributeDimensions()
-	m.equipmentRevision++
+	m.EquipmentRevision++
 }
 
 func (m *Mob) effectFields(c mobCodec) {

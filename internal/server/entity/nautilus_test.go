@@ -93,14 +93,14 @@ func TestNautilusDryOutAndDash(t *testing.T) {
 	if m.NautilusJump(0) || m.NautilusJump(-1) {
 		t.Fatal("nonpositive jump power started dash")
 	}
-	if !m.NautilusJump(100) || !m.NautilusDashing() || m.NautilusJump(100) {
+	if !m.NautilusJump(100) || !m.Nautilus.Dashing || m.NautilusJump(100) {
 		t.Fatal("dash start/cooldown")
 	}
 	tick := &tickView{w: newTestWorld()}
 	for range 7 {
 		m.nautilusStep(tick)
 	}
-	if m.NautilusDashing() {
+	if m.Nautilus.Dashing {
 		t.Fatal("dash pose outlasted minimum duration")
 	}
 	for range 33 {
@@ -137,7 +137,7 @@ func TestNautilusSwimsAndChargesOnlyWildInWater(t *testing.T) {
 	target := NewMob(TypeCod, 2, 3.5, 62, 0.5, 2)
 	target.waterFluid.height = 1
 	tick := &tickView{w: w, others: []*Mob{m, target}}
-	m.nautilus.angryAt, m.nautilus.angerUntil = target.ID, 400
+	m.Nautilus.angryAt, m.Nautilus.angerUntil = target.ID, 400
 	g := &nautilusChargeGoal{m: m}
 	if !g.CanStart(tick) {
 		t.Fatal("wild nautilus did not retaliate")
@@ -149,11 +149,11 @@ func TestNautilusSwimsAndChargesOnlyWildInWater(t *testing.T) {
 	}
 	target.X, target.Z = m.X, m.Z+0.1
 	g.Tick(tick)
-	if m.nautilus.chargeCooldown != 80 || len(tick.events) != 2 || tick.events[1].Damage != 3 || !tick.events[1].Ram || m.Yaw != 0 || m.HeadYaw != m.Yaw || tick.events[1].RamYaw != float64(m.Yaw) || math.Abs(m.VX-0.36) > 1e-9 {
+	if m.Nautilus.chargeCooldown != 80 || len(tick.events) != 2 || tick.events[1].Damage != 3 || !tick.events[1].Ram || m.Yaw != 0 || m.HeadYaw != m.Yaw || tick.events[1].RamYaw != float64(m.Yaw) || math.Abs(m.VX-0.36) > 1e-9 {
 		t.Fatalf("charge impact: %+v", tick.events)
 	}
 	g.Stop(tick)
-	m.nautilus.chargeCooldown = 0
+	m.Nautilus.chargeCooldown = 0
 	m.Tamable.Tame = true
 	if g.CanStart(tick) {
 		t.Fatal("tamed nautilus attacks")

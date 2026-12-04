@@ -191,3 +191,19 @@ func TestFortressMirrorAndRotation(t *testing.T) {
 		t.Errorf("stairs on a west piece face %s, want west", got)
 	}
 }
+
+func TestBastionStartIsSavedWithoutReachingItsOwnChunk(t *testing.T) {
+	t.Cleanup(func() { ApplyPackWorldgen(PackWorldgen{}) })
+	ApplyPackWorldgen(PackWorldgen{Structures: map[string][]byte{bastionID: []byte(`{
+		"type":"minecraft:jigsaw","biomes":"#minecraft:has_structure/bastion_remnant","step":"surface_structures",
+		"spawn_overrides":{},"start_pool":"minecraft:bastion/starts","size":0,
+		"start_height":{"absolute":300},"max_distance_from_center":80,"use_expansion_hack":false}`)}})
+	g := NewNetherGenerator(0)
+	c := newChunk(-27, -10)
+	g.saveStructures(c)
+	structures, _ := nbt.Get[nbt.Compound](c.carriedRoot, "structures")
+	starts, _ := nbt.Get[nbt.Compound](structures, "starts")
+	if _, ok := starts[bastionID]; !ok {
+		t.Fatalf("no bastion start saved in chunk (-27, -10): %v", starts)
+	}
+}

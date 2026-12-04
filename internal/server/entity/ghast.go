@@ -34,20 +34,14 @@ func (m *Mob) HurtByReflectedFireball(flightVX, flightVZ float64, shooter HurtSo
 }
 
 type ghastState struct {
-	power    int
-	charging bool
+	Power    int
+	Charging bool
 }
 
 func (m *Mob) IsGhast() bool { return m.Type == TypeGhast }
 
-func (m *Mob) GhastCharging() bool { return m.ghast.charging }
-
-func (m *Mob) GhastExplosionPower() int { return m.ghast.power }
-
-func (m *Mob) SetGhastExplosionPower(power int) { m.ghast.power = power }
-
 func ghastGoals(m *Mob) []goalEntry {
-	m.ghast.power = ghastDefaultPower
+	m.Ghast.Power = ghastDefaultPower
 	return []goalEntry{
 		{&nearestTargetGoal{m: m, accept: func(_ *tickView, p *Player) bool {
 			return math.Abs(p.Y-m.Y) <= ghastTargetBand
@@ -119,5 +113,5 @@ func (g *ghastShootGoal) shoot(t *tickView, p *Player) {
 	t.events = append(t.events, MobEvent{Mob: m, Kind: MobShotLargeFireball,
 		X: x, Y: half + 0.5, Z: z,
 		VX: p.X - x, VY: p.Y + p.height()*0.5 - (half + 0.5), VZ: p.Z - z,
-		Radius: float64(m.ghast.power)})
+		Radius: float64(m.Ghast.Power)})
 }

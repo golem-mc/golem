@@ -571,13 +571,9 @@ func (d *EnchantmentDef) MatchesSlot(slot string) bool {
 	return false
 }
 
-// enchantmentIndex is the enchantment definitions by registry name and by
-// minecraft:enchantment ID, with the data packs' definitions layered over the
-// generated table, since the evaluator asks per stack.
 type enchantmentIndex struct {
-	gen    uint64
-	byName map[string]*EnchantmentDef
-	byID   []*EnchantmentDef
+	gen  uint64
+	byID []*EnchantmentDef
 }
 
 var (
@@ -599,7 +595,7 @@ func indexEnchantments(packs map[string]EnchantmentDef) *enchantmentIndex {
 		def.Name = name
 		m[name] = &def
 	}
-	idx := &enchantmentIndex{byName: m, gen: enchantmentGen.Add(1)}
+	idx := &enchantmentIndex{gen: enchantmentGen.Add(1)}
 	if r, ok := Get("minecraft:enchantment"); ok {
 		idx.byID = make([]*EnchantmentDef, len(r.Entries))
 		for i, name := range r.Entries {

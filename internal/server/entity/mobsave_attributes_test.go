@@ -74,7 +74,7 @@ func TestMobLoadsUnqualifiedModelAttributes(t *testing.T) {
 			}
 			back := NewMob(tc.kind, 2, 0, 64, 0, 2)
 			back.LoadFrom(saved.Entries(), nil, func() int64 { return 0 })
-			if back.Health != m.Health || back.MaxHealth != m.MaxHealth || back.Traits() != m.Traits() || back.Horse.Speed != m.Horse.Speed || back.Horse.Jump != m.Horse.Jump {
+			if back.Health != m.Health || back.MaxHealth != m.MaxHealth || back.Zombie.ZombieTraits != m.Zombie.ZombieTraits || back.Horse.Speed != m.Horse.Speed || back.Horse.Jump != m.Horse.Jump {
 				t.Errorf("native attribute reload changed health, traits or horse rolls")
 			}
 			attrs := m.BuildAttributes(nbt.List{})

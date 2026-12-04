@@ -56,7 +56,7 @@ func (m *Mob) OnReputationEvent(ev ReputationEvent, source uuid.UUID) {
 }
 
 func (m *Mob) setRetaliate(id int32) {
-	m.retaliate = id
+	m.Retaliate = id
 	m.retaliateStamp = m.Age
 	if id != 0 {
 		m.lastAttackerID, m.lastAttackerAge = id, m.Age
@@ -99,7 +99,7 @@ func (m *Mob) villagerGossipStep(t *tickView) {
 func (m *Mob) tellWitnesses(w World, players []Player, others []*Mob) {
 	var killer *Player
 	for i := range players {
-		if players[i].EntityID == m.blowAttacker {
+		if players[i].EntityID == m.BlowAttacker {
 			killer = &players[i]
 			break
 		}

@@ -23,7 +23,7 @@ func (g *nautilusChargeGoal) speed() float64 {
 }
 
 func (g *nautilusChargeGoal) CanStart(t *tickView) bool {
-	m, n := g.m, &g.m.nautilus
+	m, n := g.m, &g.m.Nautilus
 	if m.Tamable.Tame || m.IsBaby() || !m.InWater() || m.IsInLove() || n.chargeCooldown > 0 {
 		return false
 	}
@@ -79,7 +79,7 @@ func (g *nautilusChargeGoal) Start(t *tickView) {
 func (g *nautilusChargeGoal) ShouldContinue(t *tickView) bool {
 	m := g.m
 	p := m.targetByID(t, g.target)
-	return !m.Tamable.Tame && !m.IsInLove() && m.nautilus.chargeCooldown == 0 && g.ticks < 60 && g.valid(t, p) && Dist2(m.X, m.Y, m.Z, g.x, g.y, g.z) < 144 && Dist2(m.X, m.Y, m.Z, p.X, p.Y, p.Z) < 121 && m.seesTarget(t.w, p)
+	return !m.Tamable.Tame && !m.IsInLove() && m.Nautilus.chargeCooldown == 0 && g.ticks < 60 && g.valid(t, p) && Dist2(m.X, m.Y, m.Z, g.x, g.y, g.z) < 144 && Dist2(m.X, m.Y, m.Z, p.X, p.Y, p.Z) < 121 && m.seesTarget(t.w, p)
 }
 func (g *nautilusChargeGoal) Tick(t *tickView) {
 	m := g.m
@@ -97,7 +97,7 @@ func (g *nautilusChargeGoal) Tick(t *tickView) {
 		force := (math.Max(0.2, math.Min(2, g.speed()*m.Pace())) + 0.25*float64(m.effectLevel(mobEffectSpeed)-m.effectLevel(mobEffectSlowness))) * 2
 		t.events = append(t.events, MobEvent{Mob: m, Kind: MobAttackedPlayer, Player: p, Damage: m.attackDamage(), Ram: true, RamYaw: float64(m.Yaw), RamPush: force})
 		m.VX, m.VZ = m.VX*0.6, m.VZ*0.6
-		m.nautilus.chargeCooldown = 80
+		m.Nautilus.chargeCooldown = 80
 		return true
 	}
 	for _, p := range t.players {
@@ -113,6 +113,6 @@ func (g *nautilusChargeGoal) Tick(t *tickView) {
 	}
 }
 func (g *nautilusChargeGoal) Stop(*tickView) {
-	g.m.nautilus.chargeCooldown = 80
+	g.m.Nautilus.chargeCooldown = 80
 	g.m.SetMetadataTargetID(0)
 }

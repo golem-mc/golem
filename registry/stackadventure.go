@@ -178,36 +178,24 @@ func (lookup *TagLookup) readAdventureOrEntityData(stack *protocol.ItemStack, na
 	return true, true
 }
 
-// putAdventureAndEntityData is StackComponents for the components
-// readAdventureOrEntityData reads; it returns components, made when nil.
-func putAdventureAndEntityData(stack protocol.ItemStack, components nbt.Compound) nbt.Compound {
+func putAdventureAndEntityData(stack protocol.ItemStack, components nbt.Compound) {
 	for _, adventure := range [...]struct {
 		name       string
 		predicates func() ([]protocol.BlockPredicate, bool)
 	}{{"minecraft:can_place_on", stack.CanPlaceOn}, {"minecraft:can_break", stack.CanBreak}} {
 		// An empty list, which a client may send, has no NBT shape.
 		if predicates, ok := adventure.predicates(); ok && len(predicates) > 0 {
-			if components == nil {
-				components = nbt.Compound{}
-			}
 			components[adventure.name] = adventurePredicatesTag(predicates)
 		}
 	}
 	if id, tag, ok := stack.EntityDataTag(); ok {
 		if name := EntityType(id).Name(); name != "" {
-			if components == nil {
-				components = nbt.Compound{}
-			}
 			components["minecraft:entity_data"] = typedEntityDataTag(name, tag)
 		}
 	}
 	if id, tag, ok := stack.BlockEntityDataTag(); ok {
 		if name, ok := protocol.BlockEntityTypeName(id); ok {
-			if components == nil {
-				components = nbt.Compound{}
-			}
 			components["minecraft:block_entity_data"] = typedEntityDataTag(name, tag)
 		}
 	}
-	return components
 }

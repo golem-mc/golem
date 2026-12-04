@@ -23,8 +23,8 @@ func TestMobSavesEffectiveLootPickup(t *testing.T) {
 					ticks   int
 					present bool
 				}{{0, false}, {0, true}, {20, true}} {
-					m.allay.pickupWait = cooldown.ticks
-					m.allay.pickupWaitSet = cooldown.present
+					m.Allay.pickupWait = cooldown.ticks
+					m.Allay.pickupWaitSet = cooldown.present
 					want := !occupied
 					if kind == TypeAllay {
 						want = occupied && !cooldown.present

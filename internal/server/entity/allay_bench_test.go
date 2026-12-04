@@ -45,13 +45,13 @@ func BenchmarkAllayDeposit(b *testing.B) {
 			w.set(0, 64, 0, registry.BlockStates["minecraft:note_block"])
 			m := NewMob(TypeAllay, 1, x, 65, 0.5, 1)
 			m.Village = fakeVillage{w: w}
-			m.allay.liked = uuid.New()
-			m.allay.noteTicks = allayNoteMemory
+			m.Allay.liked = uuid.New()
+			m.Allay.noteTicks = allayNoteMemory
 			note := GlobalPos{"minecraft:overworld", 0, 64, 0}
-			tick := &tickView{w: w, players: []Player{{UUID: m.allay.liked, X: x - 2, Y: 64, Z: 0.5}}}
+			tick := &tickView{w: w, players: []Player{{UUID: m.Allay.liked, X: x - 2, Y: 64, Z: 0.5}}}
 			b.ReportAllocs()
 			for b.Loop() {
-				m.allay.note = &note
+				m.Allay.note = &note
 				m.allayDeposit(tick)
 			}
 		})

@@ -29,7 +29,7 @@ func (s *Server) zombieVillagerCured(cv mobConversion, m *entity.Mob) {
 	ent := convertedEntity(cv.old, m, cv.w, conversionParams{})
 	drops := m.CuredFrom(old)
 	m.FinalizeSpawn(m.SpawnDice(), cv.w.Biome(rules.BlockOf(old.X), rules.BlockOf(old.Y), rules.BlockOf(old.Z)), nil, rules.NewLocalDifficulty(cv.w.Difficulty(), s.effectiveDifficultyAt(cv.w, old.X, old.Z)))
-	curer := s.clientByUUID(old.CurePlayer())
+	curer := s.clientByUUID(old.Cure.Player)
 	if curer != nil && curer.theWorld() == cv.w {
 		m.OnReputationEvent(entity.ReputationZombieVillagerCured, curer.player.UUID)
 	} else {

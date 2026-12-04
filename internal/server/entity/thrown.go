@@ -213,7 +213,7 @@ type Thrown struct {
 
 	lastDeflectedBy int32
 
-	leftOwner        bool
+	LeftOwner        bool
 	Passed           []int32
 	HitAllowed       int32
 	leftOwnerChecked bool
@@ -410,12 +410,12 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 		events = append(events, ThrownEvent{Kind: ThrownBubbleSurface, X: float64(p.x), Y: float64(p.y), Z: float64(p.z)})
 	}
 
-	if !t.leftOwner && !t.leftOwnerChecked {
+	if !t.LeftOwner && !t.leftOwnerChecked {
 		if owner == nil {
-			t.leftOwner = true
+			t.LeftOwner = true
 		} else {
 			box := t.thrownBox()
-			t.leftOwner = !ownerGroupTouching(&box, owner, ownerVehicle, targets)
+			t.LeftOwner = !ownerGroupTouching(&box, owner, ownerVehicle, targets)
 		}
 		t.leftOwnerChecked = true
 	}
@@ -544,10 +544,6 @@ func (t *Thrown) chickRoll() int {
 	return n
 }
 
-func (t *Thrown) LeftOwner() bool { return t.leftOwner }
-
-func (t *Thrown) RestoreLeftOwner(left bool) { t.leftOwner = left }
-
 func (t *Thrown) thrownBox() ArrowTarget {
 	return t.thrownBoxFor(t.VX, t.VY, t.VZ)
 }
@@ -583,7 +579,7 @@ func sweepThrownTargets(t *Thrown, targets []ArrowTarget, margin float64, ownerV
 		if target.Unhittable || t.Kind == ThrownDragonFireball && (target.EntityID == t.OwnerID || MobType(target.Type) == TypeEnderDragon && target.EntityID > t.OwnerID && target.EntityID <= t.OwnerID+8) {
 			continue
 		}
-		if ownerExcluded(t.OwnerID, ownerVehicle, t.leftOwner, target) || slices.Contains(t.Passed, target.EntityID) {
+		if ownerExcluded(t.OwnerID, ownerVehicle, t.LeftOwner, target) || slices.Contains(t.Passed, target.EntityID) {
 			continue
 		}
 		enter, _, okT := world.SegmentAABB(fromX, fromY, fromZ, dx, dy, dz,

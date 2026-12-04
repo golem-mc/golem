@@ -43,11 +43,8 @@ func readCompostableComponent(stack *protocol.ItemStack, value nbt.Tag) bool {
 	return true
 }
 
-func withCompostableTag(components nbt.Compound, stack protocol.ItemStack) nbt.Compound {
+func withCompostableTag(components nbt.Compound, stack protocol.ItemStack) {
 	if c, ok := stack.CompostableOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		var layers nbt.Tag = nbt.Int(c.Layers)
 		if c.Provider != "" {
 			layers = nbt.String(c.Provider)
@@ -56,5 +53,4 @@ func withCompostableTag(components nbt.Compound, stack protocol.ItemStack) nbt.C
 		tag.Set("layers", layers)
 		components["minecraft:compostable"] = tag
 	}
-	return components
 }

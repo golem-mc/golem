@@ -38,18 +38,17 @@ var componentNames = func() map[int32]string {
 
 // addDisplayComponents writes the item_model, tooltip_style, rarity,
 // tooltip_display and break_sound components of a stack.
-func addDisplayComponents(stack protocol.ItemStack, components nbt.Compound) nbt.Compound {
-	display := nbt.Compound{}
+func addDisplayComponents(stack protocol.ItemStack, components nbt.Compound) {
 	if model, ok := stack.ItemModelOf(); ok {
-		display["minecraft:item_model"] = nbt.String(model)
+		components["minecraft:item_model"] = nbt.String(model)
 	}
 	if style, ok := stack.TooltipStyleOf(); ok {
-		display["minecraft:tooltip_style"] = nbt.String(style)
+		components["minecraft:tooltip_style"] = nbt.String(style)
 	}
 	// vanilla: PatchedDataComponentMap.set stores no patch for the prototype's value
 	if rarity, ok := stack.RarityOf(); ok && rarity != int32(RarityOf(stack.ItemID)) {
 		if name, ok := rarityName(Rarity(rarity)); ok {
-			display["minecraft:rarity"] = nbt.String(name)
+			components["minecraft:rarity"] = nbt.String(name)
 		}
 	}
 	if hide, hidden := stack.HiddenTooltipOf(); hide || len(hidden) > 0 {
@@ -66,20 +65,13 @@ func addDisplayComponents(stack protocol.ItemStack, components nbt.Compound) nbt
 		if len(names) > 0 {
 			tooltip.Set("hidden_components", nbt.List{Elem: nbt.TypeString, Items: names})
 		}
-		display["minecraft:tooltip_display"] = tooltip
+		components["minecraft:tooltip_display"] = tooltip
 	}
 	if sound, ok := stack.BreakSoundOf(); ok {
 		if tag, ok := soundHolderTag(sound); ok {
-			display["minecraft:break_sound"] = tag
+			components["minecraft:break_sound"] = tag
 		}
 	}
-	for k, v := range display {
-		if components == nil {
-			components = nbt.Compound{}
-		}
-		components[k] = v
-	}
-	return components
 }
 
 var rarityNames = [...]string{"common", "uncommon", "rare", "epic"}

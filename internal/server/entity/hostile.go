@@ -273,11 +273,11 @@ type hurtByGoal struct {
 }
 
 func (g *hurtByGoal) CanStart(t *tickView) bool {
-	if !g.brain && g.m.retaliate != 0 && t.playerByID(g.m.retaliate) != nil && t.w.BoolRule(world.RuleUniversalAnger) {
-		g.m.retaliate = 0
+	if !g.brain && g.m.Retaliate != 0 && t.playerByID(g.m.Retaliate) != nil && t.w.BoolRule(world.RuleUniversalAnger) {
+		g.m.Retaliate = 0
 	}
-	if g.m.retaliate != 0 {
-		return g.canHunt(t, g.m.retaliate)
+	if g.m.Retaliate != 0 {
+		return g.canHunt(t, g.m.Retaliate)
 	}
 	if g.m.alerted != 0 {
 		if !g.canHunt(t, g.m.alerted) {
@@ -307,7 +307,7 @@ func (g *hurtByGoal) canHunt(t *tickView, id int32) bool {
 }
 
 func (g *hurtByGoal) Start(t *tickView) {
-	attacker := g.m.retaliate
+	attacker := g.m.Retaliate
 	if attacker == 0 {
 		attacker = g.m.alerted
 	} else if g.alertOthers || g.cub && g.m.IsBaby() {
@@ -315,12 +315,12 @@ func (g *hurtByGoal) Start(t *tickView) {
 	}
 	if g.cub && g.m.IsBaby() {
 		g.m.SetMetadataTargetID(0)
-		g.m.retaliate = 0
+		g.m.Retaliate = 0
 		g.m.alerted = 0
 		return
 	}
 	g.m.setTargetBy(attacker, TargetByHurt)
-	g.m.retaliate = 0
+	g.m.Retaliate = 0
 	g.m.alerted = 0
 }
 
@@ -457,7 +457,7 @@ func (m *Mob) followRange() float64 {
 	if m.attrs != nil {
 		return m.attrs.Value(registry.AttributeFollowRange)
 	}
-	return m.BaseFollowRange() * (1 + m.followSpawnBonus) * (1 + m.zombie.FollowBonus)
+	return m.BaseFollowRange() * (1 + m.followSpawnBonus) * (1 + m.Zombie.FollowBonus)
 }
 
 func (m *Mob) BaseFollowRange() float64 {

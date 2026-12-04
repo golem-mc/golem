@@ -35,7 +35,7 @@ func TestPandaGenesSaveAndSetAttributes(t *testing.T) {
 		t.Fatalf("saved genes %v %v", saved["MainGene"], saved["HiddenGene"])
 	}
 	m.LoadFrom(nbt.Compound{"MainGene": nbt.String("lazy"), "HiddenGene": nbt.String("bogus")}, nil, nil)
-	if m.PandaHiddenGene() != GeneNormal || m.paceBase() != float64(float32(0.07)) {
-		t.Fatalf("lazy panda hidden %v pace %v", m.PandaHiddenGene(), m.paceBase())
+	if m.Panda.Hidden != GeneNormal || m.paceBase() != float64(float32(0.07)) {
+		t.Fatalf("lazy panda hidden %v pace %v", m.Panda.Hidden, m.paceBase())
 	}
 }
