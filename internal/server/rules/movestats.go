@@ -122,7 +122,7 @@ func positive(stat registry.CustomStat, cm int32) (registry.CustomStat, int32) {
 // the one below it climbable (IsClimbable), except for a spectator and for a
 // glider inside a block it may glide through.
 // vanilla: LivingEntity.onClimbable
-func Climbing(feet, below uint16, spectator, fallFlying bool) bool {
+func Climbing(feet uint16, below func() uint16, spectator, fallFlying bool) bool {
 	if spectator {
 		return false
 	}

@@ -21,16 +21,16 @@ func TestAMobCollidingOnEnteringOrLeavingALadderCellIsLiftedOnlyOnEntering(t *te
 		"setblock 9 -60 8 minecraft:ladder[facing=west]",
 		"fill 10 -60 11 10 -59 11 minecraft:stone",
 		"setblock 9 -60 11 minecraft:ladder[facing=west]",
-		"fill 7 -60 11 7 -59 11 minecraft:stone",
+		"fill 8 -60 12 9 -59 12 minecraft:stone",
 	} {
 		if out := srv.RunRconLine(line); len(out) != 1 {
 			t.Fatalf("%s: %v", line, out)
 		}
 	}
 	for _, c := range []struct {
-		x, z, vx float64
-	}{{8.95, 8.5, 1}, {9.1, 11.5, -1}} {
-		cmd := fmt.Sprintf(`summon minecraft:chicken %.2f -60 %.1f {PersistenceRequired:1b,Motion:[%.1fd,0d,0d]}`, c.x, c.z, c.vx)
+		x, z, vx, vz float64
+	}{{8.95, 8.5, 1, 0}, {9.1, 11.75, -1, 1}} {
+		cmd := fmt.Sprintf(`summon minecraft:chicken %.2f -60 %.2f {PersistenceRequired:1b,Motion:[%.1fd,0d,%.1fd]}`, c.x, c.z, c.vx, c.vz)
 		if out := srv.RunRconLine(cmd); len(out) != 1 || out[0].Translate != "commands.summon.success" {
 			t.Fatalf("%s: %v", cmd, out)
 		}
@@ -38,18 +38,29 @@ func TestAMobCollidingOnEnteringOrLeavingALadderCellIsLiftedOnlyOnEntering(t *te
 	ids := map[string]int32{}
 	for _, m := range srv.Mobs() {
 		if m.Kind == "minecraft:chicken" {
-			ids[fmt.Sprint(m.Z)] = m.ID
+			ids[fmt.Sprintf("%.2f", m.Z)] = m.ID
 		}
 	}
-	enter, ok := ids["8.5"]
+	enter, ok := ids["8.50"]
 	if !ok {
 		t.Fatal("the chicken entering the ladder was not summoned")
 	}
-	leave, ok := ids["11.5"]
+	leave, ok := ids["11.75"]
 	if !ok {
 		t.Fatal("the chicken leaving the ladder was not summoned")
 	}
 	servertest.RunTicks(t, srv, 1)
+
+	for _, m := range srv.Mobs() {
+		if m.ID == leave {
+			if math.Floor(m.X) != 8 {
+				t.Errorf("the chicken leaving the ladder is at X %.3f, want cell 8", m.X)
+			}
+			if _, _, vz, _ := srv.MobVelocity(leave); math.Abs(vz) > 0.2 {
+				t.Errorf("the chicken leaving the ladder has Z velocity %.5f, want it clipped by the wall", vz)
+			}
+		}
+	}
 
 	for _, c := range []struct {
 		name string

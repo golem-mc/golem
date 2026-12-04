@@ -53,24 +53,20 @@ func IsBubbleColumn(state uint16) bool {
 
 // IsClimbable reports whether feet in state can climb: state's block is in
 // minecraft:climbable, or it is an open trapdoor (any *_trapdoor) over a
-// ladder (below) of the same facing.
+// ladder of the same facing; below reads the block under the feet, and only
+// for an open trapdoor.
 // vanilla: LivingEntity.onClimbable
-func IsClimbable(state, below uint16) bool {
+func IsClimbable(state uint16, below func() uint16) bool {
 	b := registry.BlockOf(state)
 	if b.InTag(climbableBlocks) {
 		return true
 	}
-	if !ClimbReadsBelow(state) {
+	if !trapdoorBlocks[b] || !registry.StateBool(state, registry.PropOpen) {
 		return false
 	}
-	return registry.BlockOf(below) == registry.BlockLadder &&
-		registry.StateValue(below, registry.PropFacing) == registry.StateValue(state, registry.PropFacing)
-}
-
-// ClimbReadsBelow reports whether IsClimbable needs the block below the feet:
-// only an open trapdoor does.
-func ClimbReadsBelow(state uint16) bool {
-	return trapdoorBlocks[registry.BlockOf(state)] && registry.StateBool(state, registry.PropOpen)
+	under := below()
+	return registry.BlockOf(under) == registry.BlockLadder &&
+		registry.StateValue(under, registry.PropFacing) == registry.StateValue(state, registry.PropFacing)
 }
 
 var (

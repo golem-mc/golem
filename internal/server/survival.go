@@ -1891,7 +1891,7 @@ func (c *client) climbableAt(pos player.Position) bool {
 	w := c.theWorld()
 	x, z := int32(math.Floor(pos.X)), int32(math.Floor(pos.Z))
 	y := int32(math.Floor(pos.Y))
-	return rules.IsClimbable(w.BlockAt(x, y, z), w.BlockAt(x, y-1, z))
+	return rules.IsClimbable(w.BlockAt(x, y, z), func() uint16 { return w.BlockAt(x, y-1, z) })
 }
 
 // attackDamage is the current attack_damage attribute: the fist's base with

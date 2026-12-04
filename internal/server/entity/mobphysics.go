@@ -77,11 +77,7 @@ func (m *Mob) onClimbable(w World) bool {
 	}
 	cell := m.cell()
 	state := w.BlockAt(cell.X, cell.Y, cell.Z)
-	var below uint16
-	if rules.ClimbReadsBelow(state) {
-		below = w.BlockAt(cell.X, cell.Y-1, cell.Z)
-	}
-	if !rules.IsClimbable(state, below) {
+	if !rules.IsClimbable(state, func() uint16 { return w.BlockAt(cell.X, cell.Y-1, cell.Z) }) {
 		return false
 	}
 	m.climbedFrom = rules.BlockFallLocation(state)
