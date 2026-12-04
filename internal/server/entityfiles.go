@@ -11,14 +11,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// Chunk entity files for the non-mob kinds (items, arrows, orbs, primed TNT,
-// falling blocks, paintings, frames, boats, minecarts, thrown bodies,
-// clouds, rockets, eyes of ender, fangs), following the mobs: one wake per chunk
-// per load under the mob lock, the file written whole from the live and
-// carried entities, a written entity leaving with its chunk. Each kind's
-// list is taken under its own lock alone, never above the mob lock.
+// Read each entity list under its own lock, outside the mob lock.
 
-// departingKind is which of the kinds a departure holds.
 type departingKind uint8
 
 const (
@@ -42,18 +36,14 @@ const (
 	departingFangs
 )
 
-// departure is a live entity its unloading chunk releases, with its save
-// tag; exactly one kind field is set.
 type departure struct {
 	kind departingKind
 	w    *world.World
 	pos  world.ChunkPos
 	tag  nbt.CompoundTag
-	// boxed means the tag went into the unload write; only a boxed departure
-	// whose chunk was written has left the world.
+
 	boxed bool
-	// riders are the mobs a departing boat or cart stepped off, nested under
-	// its tag when they share its chunk's write.
+
 	riders []*mobEntity
 
 	item       *itemEntity
@@ -76,7 +66,6 @@ type departure struct {
 	fangs      *fangsEntity
 }
 
-// id is the entity ID for the removal packet.
 func (d departure) id() int32 {
 	switch d.kind {
 	case departingItem:
@@ -118,12 +107,7 @@ func (d departure) id() int32 {
 	}
 }
 
-// sweepDepartingEntities removes every live non-mob entity in an unloaded
-// chunk from its list and returns it with its save tag. The caller writes
-// the tags beside the departing mobs and drops each entity only once its
-// write lands; a failed save readds it for the next tick, as for mobs.
-// Each list lock is taken alone, in the tick phase where nothing else is
-// held.
+// Take each list lock alone.
 func (s *Server) sweepDepartingEntities() []departure {
 	var out []departure
 
@@ -322,8 +306,6 @@ func (s *Server) sweepDepartingEntities() []departure {
 	if anyInUnloaded(&s.boatChunks, func(it *boatEntity) *world.World { return it.w }) {
 		s.boats = sweepSaved(s.boats, func(it *boatEntity) bool {
 			pos := world.ChunkPos{X: world.ChunkOf(it.boat.X), Z: world.ChunkOf(it.boat.Z)}
-			// A dead boat stays until its own pass serves it, or its break and drop
-			// would be lost.
 			if it.boat.Dead || it.w.ChunkLoaded(pos) {
 				return true
 			}
@@ -340,8 +322,6 @@ func (s *Server) sweepDepartingEntities() []departure {
 	if anyInUnloaded(&s.minecartChunks, func(it *minecartEntity) *world.World { return it.w }) {
 		s.minecarts = sweepSaved(s.minecarts, func(it *minecartEntity) bool {
 			pos := world.ChunkPos{X: world.ChunkOf(it.cart.X), Z: world.ChunkOf(it.cart.Z)}
-			// A dead cart stays until the tick serves it, like a boat; a ridden one
-			// stays with its rider, and a crossing's twin with the riders it seats.
 			if it.cart.Dead || len(it.passengers) > 0 || it.boarding || it.w.ChunkLoaded(pos) {
 				return true
 			}
@@ -357,7 +337,6 @@ func (s *Server) sweepDepartingEntities() []departure {
 	s.lockTick(&s.armorStandsMu)
 	s.armorStands = sweepSaved(s.armorStands, func(ent *armorStandEntity) bool {
 		if ent.stand.Dead {
-			// A break already removed it and ran its tail; nothing is left to serve.
 			return false
 		}
 		pos := world.ChunkPos{X: world.ChunkOf(ent.stand.X), Z: world.ChunkOf(ent.stand.Z)}
@@ -445,10 +424,6 @@ func (s *Server) sweepDepartingFangs(out []departure) []departure {
 	return out
 }
 
-// liveEntityTags snapshots every live non-mob entity's save tag by world
-// and chunk for the auto-save, each list under its own lock alone. An
-// entity crossing a chunk border before the write is saved where seen and
-// fixed by the next save.
 func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag {
 	tags := make(map[*world.World]map[world.ChunkPos][]nbt.Tag)
 
@@ -458,7 +433,6 @@ func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag 
 			return nil, 0, 0, nil
 		}
 		if _, ok := registry.ItemName(it.item.Stack.ItemID); !ok {
-			// Never save an unnamed item as something else; it stays unsaved.
 			slog.Error("could not name an item entity's stack for its save", "item", it.item.Stack.ItemID)
 			return nil, 0, 0, nil
 		}
@@ -610,22 +584,17 @@ func (s *Server) liveEntityTags() map[*world.World]map[world.ChunkPos][]nbt.Tag 
 	return tags
 }
 
-// liveEntityUUIDs collects every live non-mob entity's UUID. A wake skips
-// saved entities in this set, so a failed save then reload never
-// duplicates.
+// Keep these UUIDs until save succeeds to avoid duplicate entities on reload.
 func (s *Server) liveEntityUUIDs() map[uuid.UUID]bool {
 	known := make(map[uuid.UUID]bool)
 	s.liveEntityUUIDsInto(known)
 	return known
 }
 
-// liveEntityUUIDsInto adds every live non-mob UUID to known.
 func (s *Server) liveEntityUUIDsInto(known map[uuid.UUID]bool) {
 	s.scanLiveEntityUUIDs(&uuidScan{into: known})
 }
 
-// liveEntityUUID reports whether a live non-mob body has the UUID, asked of
-// each kind's UUID index under its lock.
 func (s *Server) liveEntityUUID(want uuid.UUID) bool {
 	return hasLiveUUID(s, &itemTracker, want, func(it *itemEntity) bool { return !it.item.Dead }) ||
 		hasLiveUUID(s, &arrowTracker, want, func(it *arrowEntity) bool { return !it.arrow.Dead }) ||
@@ -648,8 +617,6 @@ func (s *Server) liveEntityUUID(want uuid.UUID) bool {
 		hasLiveUUID(s, &fixtureTracker, want, func(it *fixtureEntity) bool { return !it.dead })
 }
 
-// hasLiveUUID reports whether the kind's UUID index holds a body with the
-// UUID that is live.
 func hasLiveUUID[B any, S any](s *Server, k *trackedKind[B, S], want uuid.UUID, live func(B) bool) bool {
 	mu := k.lock(s)
 	mu.Lock()
@@ -658,8 +625,6 @@ func hasLiveUUID[B any, S any](s *Server, k *trackedKind[B, S], want uuid.UUID, 
 	return ok && live(b)
 }
 
-// scanLiveEntityUUIDs feeds every live non-mob UUID to sc, each kind under
-// its own lock, until sc finds its UUID.
 func (s *Server) scanLiveEntityUUIDs(sc *uuidScan) bool {
 	return locked(&s.itemsMu, func() bool {
 		return scanSavedUUIDs(s.items, func(it *itemEntity) (uuid.UUID, bool) { return it.uuid, !it.item.Dead }, sc)
@@ -720,15 +685,10 @@ func (s *Server) scanLiveEntityUUIDs(sc *uuidScan) bool {
 		})
 }
 
-// summonDuplicate reports whether a live body already has the UUID, which
-// vanilla's tryAddFreshEntityWithPassengers refuses the summon for.
-// vanilla: SummonCommand.createEntity
 func (s *Server) summonDuplicate(identity uuid.UUID) bool {
 	return s.liveEntityUUID(identity)
 }
 
-// readd returns an unwritten departure to its list, after a failed save or
-// for a chunk whose herd never woke.
 func (s *Server) readd(d departure) {
 	switch d.kind {
 	case departingItem:
@@ -776,8 +736,6 @@ func (s *Server) readd(d departure) {
 	}
 }
 
-// wakeResult is what one chunk's wake loaded, each kind registered after
-// the mob lock.
 type wakeResult struct {
 	mobs        []*mobEntity
 	items       []*itemEntity
@@ -798,10 +756,9 @@ type wakeResult struct {
 	fireworks   []*fireworkEntity
 	eyes        []*eyeEntity
 	fangs       []*fangsEntity
-	// teams are the bodies whose tag names a Team, joined once registered.
+
 	teams []tagTeam
-	// seats are the mobs a saved boat or cart nested, seated once both are
-	// registered.
+
 	seats     []vehicleSeat
 	bodySeats []savedBodySeat
 }
@@ -812,15 +769,12 @@ func (r *wakeResult) addBodySeat(body bodyRider, tag nbt.Compound) {
 	}
 }
 
-// vehicleSeat is a woken mob and the boat or cart it was saved riding; one
-// of cart and boat is set.
 type vehicleSeat struct {
 	rider *mobEntity
 	cart  *minecartEntity
 	boat  *boatEntity
 }
 
-// add appends what another chunk's wake loaded, kind by kind.
 func (r *wakeResult) add(o wakeResult) {
 	r.mobs = append(r.mobs, o.mobs...)
 	r.items = append(r.items, o.items...)
@@ -846,8 +800,6 @@ func (r *wakeResult) add(o wakeResult) {
 	r.bodySeats = append(r.bodySeats, o.bodySeats...)
 }
 
-// wasWritten reports whether d's chunk was in the landed unload write,
-// meaning d has left rather than waiting for a retry.
 func wasWritten(d departure, written map[*world.World]map[world.ChunkPos]struct{}) bool {
 	chunks, ok := written[d.w]
 	if !ok {
@@ -857,7 +809,6 @@ func wasWritten(d departure, written map[*world.World]map[world.ChunkPos]struct{
 	return ok
 }
 
-// removeDeparture removes a written departure from every view.
 func (s *Server) removeDeparture(d departure) {
 	switch d.kind {
 	case departingArmorStand:
@@ -871,10 +822,6 @@ func (s *Server) removeDeparture(d departure) {
 		removeEntitiesPayload([]int32{d.id()}))
 }
 
-// settleDepartures ends the tick's leavers: written ones are gone; the rest
-// (failed save, unwoken chunk, mobs left out) return to their lists, since
-// writing over an unwoken chunk would lose entities the herd cannot
-// simulate.
 func (s *Server) settleDepartures(departures []departure, written map[*world.World]map[world.ChunkPos]struct{}) {
 	for _, d := range departures {
 		if d.boxed && wasWritten(d, written) {
@@ -885,11 +832,6 @@ func (s *Server) settleDepartures(departures []departure, written map[*world.Wor
 	}
 }
 
-// registerWake registers and shows a wake's entities. Arrow and TNT owners
-// and the vexes' summoners are resolved after the mobs are added, so a
-// skeleton and its saved arrow, or an evoker and its vex, find each other
-// in whatever order they load; the sweep reaches a vex that woke first and
-// is still waiting for its evoker.
 func (s *Server) registerWake(woken wakeResult) {
 	for _, ent := range woken.mobs {
 		s.addMob(ent)
@@ -976,10 +918,7 @@ func (s *Server) registerWake(woken wakeResult) {
 	}
 }
 
-// wakeArrivalChunk wakes a crossing's arrival chunk and registers its
-// contents: never walked, it may hold saved entities the arrival must not
-// overwrite, and waking lists it for its file so the arrival saves with it.
-// An already woken chunk is left alone.
+// Load the old chunk contents before an arrival can replace its file.
 func (s *Server) wakeArrivalChunk(dim *dimension, spot world.SpawnPos) {
 	pos := world.ChunkPos{X: world.ChunkOf(float64(spot.X)), Z: world.ChunkOf(float64(spot.Z))}
 	if woken, fresh := s.wakeChunkOnce(dim, pos); fresh {
@@ -987,9 +926,7 @@ func (s *Server) wakeArrivalChunk(dim *dimension, spot world.SpawnPos) {
 	}
 }
 
-// wakeChunkOnce wakes a chunk the first time asked, false after. Non-mob
-// UUIDs are read before the mob lock, as their locks are never taken above
-// it; the herd's UUIDs and woken records under it.
+// Read UUIDs of other kinds before taking the mob lock.
 func (s *Server) wakeChunkOnce(dim *dimension, pos world.ChunkPos) (wakeResult, bool) {
 	h := dim.mobs
 	s.mobsMu.Lock()
@@ -1000,7 +937,6 @@ func (s *Server) wakeChunkOnce(dim *dimension, pos world.ChunkPos) (wakeResult, 
 	}
 	known := s.liveEntityUUIDs()
 	s.mobsMu.Lock()
-	// RCON runs commands on its own goroutine, so another may have woken it.
 	if _, ok := h.woken[pos]; ok {
 		s.mobsMu.Unlock()
 		return wakeResult{}, false
@@ -1014,8 +950,6 @@ func (s *Server) wakeChunkOnce(dim *dimension, pos world.ChunkPos) (wakeResult, 
 	return woken, true
 }
 
-// resolveOwner returns a saved owner UUID's entity ID, players then mobs; 0
-// for a nil UUID or an owner not in the world (e.g. its chunk not woken).
 func (s *Server) resolveOwner(identity uuid.UUID) int32 {
 	if owner := s.relatedByUUID(identity); owner != nil {
 		return owner.EntityID()

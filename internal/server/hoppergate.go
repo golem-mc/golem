@@ -10,16 +10,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// moveGate carries one hopper direction's plugin decision into the locked
-// move: a probing pass only records the first item the move would transfer
-// (writing nothing), the real pass applies the decision.
 type moveGate struct {
 	probing, seen, decided, cancelled bool
 	stack, repl                       protocol.ItemStack
 	target                            containerTarget
 }
 
-// Check implements inventory.Gate.
 func (g *moveGate) Check(one protocol.ItemStack) (protocol.ItemStack, bool) {
 	switch {
 	case g.probing:
@@ -35,9 +31,7 @@ func (g *moveGate) Check(one protocol.ItemStack) (protocol.ItemStack, bool) {
 	return one, true
 }
 
-// hopperGate holds the plugin decisions for one hopper turn. They are asked
-// before the turn's locks are taken, because the listeners get inventory
-// handles that lock the same containers.
+// Call listeners before taking inventory locks their handles also acquire.
 type hopperGate struct {
 	push, pull moveGate
 	probing    bool
@@ -52,21 +46,15 @@ func (g *hopperGate) release() {
 	hopperGates.Put(g)
 }
 
-// vetoed reports whether a listener cancelled a move, which still costs the
-// hopper its cooldown.
 func (g *hopperGate) vetoed() bool {
 	return g.push.cancelled || g.pull.cancelled
 }
 
-// hopperListening reports whether a plugin listens to a hopper's moves.
 func (s *Server) hopperListening() bool {
 	return s.plugins != nil && (s.plugins.Has(pluginruntime.InventoryMoveItem) || s.plugins.Has(pluginruntime.InventoryPickupItem))
 }
 
-// askHopper probes one hopper's turn and fires the move and pickup events for
-// what it would do, outside the hopper's lock. A cancelled pickup is probed
-// again, since the hopper then tries the next item entity. The caller owns
-// the gate through commit and must release it.
+// The caller must release the pickup gate after attempting the commit.
 func (s *Server) askHopper(w *world.World, be *world.BlockEntity) *hopperGate {
 	g := hopperGates.Get().(*hopperGate)
 	for {
@@ -94,8 +82,6 @@ func (s *Server) askHopper(w *world.World, be *world.BlockEntity) *hopperGate {
 	}
 }
 
-// fireHopperEvents asks the listeners about the candidates a probe found and
-// reports whether a cancelled pickup calls for another probe.
 func (s *Server) fireHopperEvents(w *world.World, be *world.BlockEntity, g *hopperGate) (again bool) {
 	fire := func() {
 		pw := pluginWorld{srv: s, dim: s.dimensionOfWorld(w), host: s.pluginAdapter}
@@ -150,8 +136,6 @@ func (s *Server) fireHopperEvents(w *world.World, be *world.BlockEntity, g *hopp
 	return again
 }
 
-// containerInventory is a block container's plugin inventory, nil for a
-// block entity that is not one.
 func containerInventory(pw pluginWorld, be *world.BlockEntity) plugin.Inventory {
 	if c, ok := pluginBlockEntityHandle(pw, be).(plugin.Container); ok {
 		return c.Inventory()

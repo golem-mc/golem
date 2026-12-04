@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// dispenseArmorStand deliberately skips the player's placement collision check.
-// vanilla: DispenseItemBehavior.bootStrap (ARMOR_STAND), Direction.toYRot
 func (s *Server) dispenseArmorStand(w *world.World, stack protocol.ItemStack, d world.Dispense) {
 	x, y, z := faceOffset(d.X, d.Y, d.Z, int32(d.Dir))
 	ent := s.newArmorStandEntity(w, float64(x)+0.5, float64(y), float64(z)+0.5)
@@ -24,8 +22,6 @@ func (s *Server) dispenseArmorStand(w *world.World, stack protocol.ItemStack, d 
 	s.dispenseAnimation(w, d)
 }
 
-// dispenseChest uses the mount's chest slot without the hand-use equip sound.
-// vanilla: DispenseItemBehavior.bootStrap (CHEST), AbstractChestedHorse.getSlot(499)
 func (s *Server) dispenseChest(w *world.World, d world.Dispense) bool {
 	x, y, z := faceOffset(d.X, d.Y, d.Z, int32(d.Dir))
 	box := entity.NewAABB(float64(x), float64(y), float64(z), float64(x+1), float64(y+1), float64(z+1))
@@ -45,14 +41,11 @@ func (s *Server) dispenseChest(w *world.World, d world.Dispense) bool {
 	return equipped
 }
 
-// dispenseWaterBottle emits its effects at the dispenser, rather than the mud.
-// vanilla: DispenseItemBehavior.bootStrap (POTION)
 func (s *Server) dispenseWaterBottle(w *world.World, visit dispenseVisit, d world.Dispense, dice *rules.JavaRandom) dispenseAct {
 	x, y, z := faceOffset(d.X, d.Y, d.Z, int32(d.Dir))
 	contents, ok := visit.taken.PotionContentsOf()
 	if !ok || !rules.PotionIsWater(contents) || !registry.BlockOf(w.BlockAt(x, y, z)).InTag(registry.TagIDConvertibleToMud) {
 		s.dispenseDefaultDrop(w, visit, d, dice)
-		// The nested default behaviour and the outer potion behaviour each play feedback.
 		s.dispenseDefaultSound(w, d)
 		s.dispenseAnimation(w, d)
 		return dispenseAct{}
@@ -66,7 +59,6 @@ func (s *Server) dispenseWaterBottle(w *world.World, visit dispenseVisit, d worl
 	return s.dispenseSwap(w, d, registry.ItemGlassBottle)
 }
 
-// vanilla: DispenseItemBehavior.bootStrap (BRUSH)
 func (s *Server) dispenseBrush(w *world.World, visit dispenseVisit, d world.Dispense) dispenseAct {
 	x, y, z := faceOffset(d.X, d.Y, d.Z, int32(d.Dir))
 	for _, ent := range s.mobsIn(w, float64(x), float64(y), float64(z), float64(x+1), float64(y+1), float64(z+1)) {

@@ -18,26 +18,18 @@ import (
 	"github.com/google/uuid"
 )
 
-// enchantTarget is the body a pack enchantment's entity effect acts on, read
-// under its lock before the effect runs.
 type enchantTarget struct {
 	uuid          uuid.UUID
 	player        bool
 	x, y, z       float64
 	width, height float64
 	vx, vy, vz    float64
-	// entityID is the body's entity ID and causeID the one an attributed
-	// explosion is blamed on (a projectile's owner); zero when unknown.
+
 	entityID, causeID int32
-	// name is a player's name, its scoreboard entry; other bodies use the UUID.
+
 	name string
 }
 
-// applyPackEffects runs the data-pack-only entity effects of one action at the
-// target: block writes, particles, summons and a function. The movement
-// particles scale by is zero for a player, whose velocity the server does not
-// keep.
-// vanilla: ReplaceBlock.apply, ReplaceDisk.apply, SetBlockProperties.apply, SpawnParticlesEffect.apply, SummonEntityEffect.apply, RunFunction.apply
 func (s *Server) applyPackEffects(w *world.World, e registry.EnchEntityEffect, level int32, t enchantTarget) {
 	if r := e.Replace; r != nil {
 		s.replaceBlocks(w, r, level, t)
@@ -58,7 +50,6 @@ func (s *Server) applyPackEffects(w *world.World, e registry.EnchEntityEffect, l
 		if !sm.JoinTeam || team == "" {
 			s.runEnchantLine(w, fmt.Sprintf("summon %s %s %s %s", kind, fnum(t.x), fnum(t.y), fnum(t.z)))
 		} else {
-			// vanilla: SummonEntityEffect.apply adds the new entity to the body's team
 			id := uuid.New()
 			var w4 [4]int32
 			for i := range w4 {
@@ -78,8 +69,6 @@ func (s *Server) applyPackEffects(w *world.World, e registry.EnchEntityEffect, l
 	}
 }
 
-// runEnchantExplode runs an explode effect at the target.
-// vanilla: ExplodeEffect.apply, SimpleExplosionDamageCalculator
 func (s *Server) runEnchantExplode(w *world.World, x *registry.EnchExplode, level int32, t enchantTarget) {
 	b := blast{w: w, x: t.x + x.Offset[0], y: t.y + x.Offset[1], z: t.z + x.Offset[2],
 		radius: max(0, float64(rules.EnchLevelValueAt(x.Radius, level))), rng: s.levelRng,
@@ -114,9 +103,6 @@ func (s *Server) runEnchantExplode(w *world.World, x *registry.EnchExplode, leve
 	s.runExplosion(b)
 }
 
-// immuneResistanceOf is the blast's resistance of the blocks of an immune
-// set: 3600000 for a member, none for the rest.
-// vanilla: SimpleExplosionDamageCalculator.getBlockExplosionResistance
 func immuneResistanceOf(w *world.World, x *registry.EnchExplode) func(bx, by, bz int32) (float64, bool) {
 	var tag registry.BlockTagID
 	if x.ImmuneBlocks != "" {
@@ -133,8 +119,6 @@ func immuneResistanceOf(w *world.World, x *registry.EnchExplode) func(bx, by, bz
 
 func fnum(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
 
-// runEnchantLine runs a command at gamemaster level with its output suppressed.
-// vanilla: RunFunction.apply (withPermission(GAMEMASTER).withSuppressedOutput)
 func (s *Server) runEnchantLine(w *world.World, line string) {
 	src := s.gameLoopSource()
 	src.in = func() *dimension { return s.dimensionOfWorld(w) }
@@ -145,11 +129,7 @@ func (s *Server) runEnchantLine(w *world.World, line string) {
 	_, _ = runSourceCommand(quiet, line, command.Tokenize(line), func(protocol.Text) {})
 }
 
-// runEnchantFunction runs a function as the target, at its position and
-// rotation but in w, the level of the hit, which may not be the target's.
-// vanilla: RunFunction.apply, ServerFunctionManager.execute
 func (s *Server) runEnchantFunction(w *world.World, fn *command.Function, t enchantTarget) {
-	// Through the interface: a static call to Entities closes an initialization cycle.
 	var src command.Source = s.gameLoopSource()
 	id := t.uuid
 	found := src.Entities(command.EntityQuery{UUID: &id})
@@ -164,20 +144,14 @@ func (s *Server) runEnchantFunction(w *world.World, fn *command.Function, t ench
 	command.RunFunction(at, fn)
 }
 
-// blockPredicateTest runs a block predicate at a cell; a nil one passes.
-// vanilla: BlockPredicate.test
 func (s *Server) blockPredicateTest(p *registry.EnchBlockPredicate, w *world.World, x, y, z int32) bool {
 	return s.blockPredicateTestIn(p, w, x, y, z, s.fullBlockObstructed(w))
 }
 
-// fullBlockObstructed answers the unobstructed term from every body in the world.
 func (s *Server) fullBlockObstructed(w *world.World) func(x, y, z int32) bool {
 	return func(x, y, z int32) bool { return s.obstructed(w, x, y, z, registry.BlockStone.DefaultState()) }
 }
 
-// blockPredicateTestIn is blockPredicateTest with the unobstructed term's
-// whole-block body test supplied, so a batch can answer it from one gather of
-// bodies.
 func (s *Server) blockPredicateTestIn(p *registry.EnchBlockPredicate, w *world.World, x, y, z int32, obstructed func(x, y, z int32) bool) bool {
 	if p == nil {
 		return true
@@ -186,10 +160,8 @@ func (s *Server) blockPredicateTestIn(p *registry.EnchBlockPredicate, w *world.W
 	return compiledCellTest(p)(&r, x, y, z)
 }
 
-// cellTests caches the compiled form of each block predicate.
 var cellTests sync.Map // *registry.EnchBlockPredicate -> cellTest
 
-// compiledCellTest is the compiled form of a non-nil predicate, built once.
 func compiledCellTest(p *registry.EnchBlockPredicate) cellTest {
 	if t, ok := cellTests.Load(p); ok {
 		return t.(cellTest)
@@ -198,12 +170,8 @@ func compiledCellTest(p *registry.EnchBlockPredicate) cellTest {
 	return t.(cellTest)
 }
 
-// cellTest runs a compiled block predicate at a cell.
 type cellTest func(r *cellReads, x, y, z int32) bool
 
-// cellReads is the world and the one block read a test keeps, so the terms of
-// an all_of that read the same cell cost one BlockAt. It is valid only until
-// the world is written.
 type cellReads struct {
 	w          *world.World
 	obstructed func(x, y, z int32) bool
@@ -225,9 +193,6 @@ func (r *cellReads) block(x, y, z int32) uint16 {
 	return r.state
 }
 
-// compileCellTest builds the test of a predicate; a nil one passes and an
-// unknown kind passes. Only the cases that read the block fetch it.
-// vanilla: BlockPredicate.test
 func compileCellTest(p *registry.EnchBlockPredicate) cellTest {
 	if p == nil {
 		return func(*cellReads, int32, int32, int32) bool { return true }
@@ -273,7 +238,6 @@ func compileCellTest(p *registry.EnchBlockPredicate) cellTest {
 			return py >= r.w.MinY() && py < r.w.MinY()+r.w.Height()
 		}
 	case "height_range":
-		// The un-offset y, as vanilla's HeightRange tests the position.
 		return func(r *cellReads, x, y, z int32) bool {
 			return y >= anchorY(p.Bottom, r.w) && y <= anchorY(p.Top, r.w)
 		}
@@ -331,8 +295,6 @@ func compileTerms(ps []*registry.EnchBlockPredicate) []cellTest {
 	return out
 }
 
-// anchorY resolves a vertical anchor in the world's dimension.
-// vanilla: VerticalAnchor.resolveY
 func anchorY(a registry.EnchAnchor, w *world.World) int32 {
 	switch a.Kind {
 	case "above_bottom":
@@ -343,7 +305,6 @@ func anchorY(a registry.EnchAnchor, w *world.World) int32 {
 	return a.Value
 }
 
-// writeEnchantBlock sets a block and, when it changed, fires the effect's game event.
 func (s *Server) writeEnchantBlock(w *world.World, x, y, z int32, state uint16, event registry.GameEvent, t enchantTarget) {
 	if w.BlockAt(x, y, z) == state {
 		return
@@ -360,10 +321,8 @@ func (s *Server) writeEnchantBlock(w *world.World, x, y, z int32, state uint16, 
 	}
 }
 
-// replaceProviders caches the compiled state provider of each replace effect.
 var replaceProviders sync.Map // *registry.EnchReplace -> world.StateProviderPicker
 
-// replaceState is the state a replace effect writes at a cell.
 func (s *Server) replaceState(w *world.World, r *registry.EnchReplace, x, y, z int32) uint16 {
 	if r.Provider == nil {
 		return r.State
@@ -380,8 +339,6 @@ func (s *Server) replaceState(w *world.World, r *registry.EnchReplace, x, y, z i
 	return pick.(world.StateProviderPicker)(w, x, y, z)
 }
 
-// replaceBlocks runs replace_block, or replace_disk when it has a radius.
-// vanilla: ReplaceBlock.apply, ReplaceDisk.apply
 func (s *Server) replaceBlocks(w *world.World, r *registry.EnchReplace, level int32, t enchantTarget) {
 	cx, cy, cz := rules.BlockOf(t.x)+r.Offset[0], rules.BlockOf(t.y)+r.Offset[1], rules.BlockOf(t.z)+r.Offset[2]
 	if r.Radius == nil {
@@ -395,10 +352,6 @@ func (s *Server) replaceBlocks(w *world.World, r *registry.EnchReplace, level in
 	}
 }
 
-// diskCells is the cells a replace_disk writes: those whose centre is
-// strictly within the radius of the target's x and z and whose predicate
-// holds, with obstructed answering the unobstructed term.
-// vanilla: ReplaceDisk.apply
 func (s *Server) diskCells(w *world.World, r *registry.EnchReplace, level int32, t enchantTarget, obstructed func(x, y, z int32) bool) [][3]int32 {
 	cx, cy, cz := rules.BlockOf(t.x)+r.Offset[0], rules.BlockOf(t.y)+r.Offset[1], rules.BlockOf(t.z)+r.Offset[2]
 	dist := int32(rules.EnchLevelValueAt(r.Radius, level))
@@ -409,14 +362,11 @@ func (s *Server) diskCells(w *world.World, r *registry.EnchReplace, level int32,
 	if r.Predicate != nil {
 		test = compiledCellTest(r.Predicate)
 	}
-	// One reads value for the walk (an indirect call makes it escape), its
-	// cached read dropped per cell.
 	reads := &cellReads{w: w, obstructed: obstructed}
 	for x := cx - dist; x <= cx+dist; x++ {
 		for y := cy + top; y <= cy; y++ {
 			for z := cz - dist; z <= cz+dist; z++ {
 				dx, dz := float64(x)+.5-t.x, float64(z)+.5-t.z
-				// vanilla: BlockPos.distToCenterSqr, the y term being zero
 				if dx*dx+dz*dz < float64(dist)*float64(dist) && test(reads.reset(), x, y, z) {
 					cells = append(cells, [3]int32{x, y, z})
 				}
@@ -426,8 +376,6 @@ func (s *Server) diskCells(w *world.World, r *registry.EnchReplace, level int32,
 	return cells
 }
 
-// setBlockProperties sets the properties the block has, leaving the others.
-// vanilla: SetBlockProperties.apply, BlockItemStateProperties.apply
 func (s *Server) setBlockProperties(w *world.World, p *registry.EnchSetProperties, t enchantTarget) {
 	x, y, z := rules.BlockOf(t.x)+p.Offset[0], rules.BlockOf(t.y)+p.Offset[1], rules.BlockOf(t.z)+p.Offset[2]
 	state := w.BlockAt(x, y, z)
@@ -444,9 +392,6 @@ func sampleRange(f registry.EnchFloatRange, rng *rand.Rand) float64 {
 	return float64(f.Min) + rng.Float64()*float64(f.Max-f.Min)
 }
 
-// spawnEnchantParticles sends one particle whose count is zero, so the
-// velocity fields carry its motion.
-// vanilla: SpawnParticlesEffect.apply
 func (s *Server) spawnEnchantParticles(w *world.World, p *registry.EnchParticles, t enchantTarget) {
 	rng := s.levelRng
 	coord := func(a registry.EnchParticleAxis, pos, center, span float64) float64 {

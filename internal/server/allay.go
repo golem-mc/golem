@@ -7,12 +7,8 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// allayInteractVolume is the volume of the allay's give, take and chime
-// sounds. vanilla: Allay.mobInteract
 const allayInteractVolume = 2
 
-// useOnAllay applies Allay.mobInteract: the entity decides, this locks,
-// moves the items and sends.
 func (c *client) useOnAllay(ent *mobEntity, hand int32, held protocol.ItemStack) (bool, error) {
 	s := c.srv
 	s.mobsMu.Lock()
@@ -32,8 +28,6 @@ func (c *client) useOnAllay(ent *mobEntity, hand int32, held protocol.ItemStack)
 		tag := nbt.Compound{"PersistenceRequired": nbt.Byte(1), "DuplicationCooldown": nbt.Long(use.DuplicateCooldown)}
 		_, _ = s.spawnSummonedMobFacing(s.dimensionOfWorld(ent.w), entity.TypeAllay, x, y, z, tag, nil)
 	}
-	// vanilla: Level.playSound(player, ...) leaves out the player, whose own
-	// client plays it.
 	s.broadcastSoundIDExcept(ent.w, c, use.Sound, protocol.SoundCategoryNeutral, x, y, z, allayInteractVolume, 1)
 	if use.Take {
 		s.broadcastWorld(ent.w, protocol.IDPlaySwingAnimation, mobSwingArm(m.ID))
@@ -49,9 +43,6 @@ func (c *client) useOnAllay(ent *mobEntity, hand int32, held protocol.ItemStack)
 	return true, nil
 }
 
-// allaysHearJukebox tells the allays in earshot of a jukebox that its song
-// started or stopped.
-// vanilla: GameEvent.JUKEBOX_PLAY, JUKEBOX_STOP_PLAY
 func (s *Server) allaysHearJukebox(w *world.World, x, y, z int32, playing bool) {
 	s.mobsMu.Lock()
 	defer s.mobsMu.Unlock()
@@ -62,8 +53,6 @@ func (s *Server) allaysHearJukebox(w *world.World, x, y, z int32, playing bool) 
 	}
 }
 
-// allaysHearNote tells the allays near a played note block.
-// vanilla: GameEvent.NOTE_BLOCK_PLAY
 func (s *Server) allaysHearNote(w *world.World, x, y, z int32) {
 	s.mobsMu.Lock()
 	defer s.mobsMu.Unlock()

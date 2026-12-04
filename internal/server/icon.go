@@ -8,14 +8,10 @@ import (
 	"os"
 )
 
-// IconFile is the server icon path, relative to the working directory.
 const IconFile = "server-icon.png"
 
-// iconSize is the icon dimension the Minecraft client expects.
 const iconSize = 64
 
-// loadFavicon reads a 64x64 PNG as the status response's data URI. A
-// missing file is no error and gives an empty favicon.
 func loadFavicon(path string) (string, error) {
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {

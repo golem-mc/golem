@@ -16,19 +16,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// Server-side state for the falling blocks a gravity block leaves its
-// place as, kept and shown like the primed TNT. The fall and landing
-// themselves are entity.FallingBlock; the server holds the UUID, entity ID,
-// dimension and per-observer tracking. A landing places its block through
-// the same block-changed path every placed block does, and a block that
-// cannot place goes out as an item. The falling lock sits beneath the
-// player list's and alone of the entity ones, and sends run after the locks
-// are down. There are no motion packets for a falling block — the vanilla
-// type does not track its delta, the velocity riding the position packets.
-// vanilla: Entity.spawnAtLocation
+// Take the falling-block lock below the player list lock and separately from entity locks.
 
-// fallingEntity is one falling block in a world. The fall itself is
-// entity.FallingBlock; the server holds the dimension, UUID and tracking.
 type fallingEntity struct {
 	bodySeat
 	fb   *entity.FallingBlock
@@ -37,21 +26,14 @@ type fallingEntity struct {
 
 	bodyTrack[struct{}]
 
-	// portal is the body's portal state, shared with every other body of
-	// vanilla's Entity.
 	portal rules.EntityPortal
 
-	// tags are the scoreboard tags, what the tag selector option matches
-	// and /tag edits. Guarded by the falling-block lock, like the rest of
-	// a block's own fields.
 	tags nbt.StringSet
-	// custom is the custom name, guarded like tags.
+
 	custom customName
 	look   entityLook
 }
 
-// fallingTracker tracks the falling blocks. The velocity rides the
-// Teleport Entity: the type does not track its delta.
 var fallingTracker = trackedKind[*fallingEntity, struct{}]{
 	trackWorldChunks: true,
 
@@ -78,10 +60,6 @@ var fallingTracker = trackedKind[*fallingEntity, struct{}]{
 	seat:    (*fallingEntity).riderSeat,
 }
 
-// fallingHurt is one landing's harm waiting for the bodies it covers: the
-// damage and its type, the body that dealt it and where it stood, its name
-// for the death message — the block's English name under vanilla's "Falling"
-// prefix — and the hurt box the victims are gathered from.
 type fallingHurt struct {
 	w                *world.World
 	id               int32
@@ -93,12 +71,6 @@ type fallingHurt struct {
 	maxX, maxY, maxZ float64
 }
 
-// hurtFallingVictims lands one fall's hurt on the living bodies its box
-// covers, the no-creative-or-spectator still-alive rule. A player goes
-// through the hurt pipeline, which refuses the modes that cannot be hurt and
-// keeps the death message; a mob takes it as its own hurt, told about as
-// vanilla's hurtServer tells one.
-// vanilla: FallingBlockEntity.causeFallDamage
 func (s *Server) hurtFallingVictims(h fallingHurt) {
 	cause := &damageCause{entityID: h.id, x: h.x, y: h.y, z: h.z,
 		killer: &rules.Killer{Name: protocol.Text{Text: h.name}}}
@@ -133,7 +105,6 @@ func (s *Server) hurtFallingVictims(h fallingHurt) {
 			mobMinX, mobMinY, mobMinZ, mobMaxX, mobMaxY, mobMaxZ) {
 			continue
 		}
-		// vanilla: EntityTypes.FALLING_BLOCK, EntityDimensions.defaultEyeHeight
 		from := entity.HitSource{X: h.x, Y: h.y, Z: h.z, Eye: h.y + float64(float32(0.98)*float32(0.85))}
 		if m.HurtByFallFrom(h.damage, h.damageType, h.x, h.z, &from) {
 			hits = append(hits, m)
@@ -141,8 +112,6 @@ func (s *Server) hurtFallingVictims(h fallingHurt) {
 	}
 	s.unlockTick(&s.mobsMu)
 
-	// The telling of a mob's hurt, the event and the flinch a watching
-	// client flashes; the health itself rides the tick's metadata.
 	for _, m := range hits {
 		s.broadcastWorld(h.w, protocol.IDPlayDamageEvent,
 			damageEventPayload(m.ID, h.damageType, causeEntityID(cause), causeEntityID(cause)))
@@ -151,17 +120,12 @@ func (s *Server) hurtFallingVictims(h fallingHurt) {
 	}
 }
 
-// boxHits reports whether two boxes overlap, AABB.intersects' strict test.
 func boxHits(aMinX, aMinY, aMinZ, aMaxX, aMaxY, aMaxZ, bMinX, bMinY, bMinZ, bMaxX, bMaxY, bMaxZ float64) bool {
 	return aMinX < bMaxX && aMaxX > bMinX &&
 		aMinY < bMaxY && aMaxY > bMinY &&
 		aMinZ < bMaxZ && aMaxZ > bMinZ
 }
 
-// tickFallingBlocks runs one game tick of every falling block: where
-// everyone stands is read first with nothing held; physics and movements
-// run under the falling lock alone; the block the landing set, the sends
-// and the dropped item all run after.
 func (s *Server) tickFallingBlocks() {
 	s.lockTick(&s.fallingMu)
 	none := len(s.fallings) == 0
@@ -187,11 +151,6 @@ func (s *Server) tickFallingBlocks() {
 	var out trackSends
 	removals := make(map[*world.World][]int32)
 
-	// landing is a body whose tick ended it in a placed block; drop is
-	// one ended in an item laid down; hurt is a landing's harm waiting for
-	// the bodies it covers to be found. All three are collected under the
-	// lock and run after it — the world's writes and the victim queries are
-	// not made inside the tick's.
 	type landing struct {
 		w       *world.World
 		x, y, z int32
@@ -218,8 +177,6 @@ func (s *Server) tickFallingBlocks() {
 	var held []*fallingEntity
 	defer func() { fallingTracker.dormantPass(s, held) }()
 	s.lockTick(&s.fallingMu)
-	// The portal pass runs ahead of the tick, as for items: a body the
-	// portal is sending across leaves the list here.
 	type fallingPortalTravel struct {
 		it   *fallingEntity
 		kind rules.PortalKind
@@ -280,8 +237,6 @@ func (s *Server) tickFallingBlocks() {
 		}
 
 		if it.fb.Dead {
-			// The tick ended the body: it is out of the world before
-			// anything is told about it.
 			for _, ev := range events {
 				switch ev.Kind {
 				case entity.FallingLanded:
@@ -339,31 +294,19 @@ func (s *Server) tickFallingBlocks() {
 			s.setBlockAndTell(p.w, p.x, p.y, p.z, registry.BlockAir.DefaultState())
 		}
 	}
-	// The ore is lit before the hurts and landings.
 	for _, o := range ores {
 		s.lightRedstoneOre(o.w, o.x, o.y, o.z)
 	}
-	// The hurts land before the landings, vanilla's causeFallDamage running
-	// inside the move that came to rest and before the tick sets its block.
 	for _, h := range hurts {
 		s.hurtFallingVictims(h)
 	}
 
-	// Landings next — vanilla's tick sets the block and tells its update
-	// inside itself — the block set into the world, the neighbours of the
-	// change asked (a torch above the new block breaks, water flows into
-	// the air the fall left), every change told out with the column
-	// relit. The landing's own level event goes out after the block
-	// update, the order the vanilla tick's setBlock, onLand and discard
-	// leave them in.
 	for _, l := range landings {
 		old := l.w.BlockAt(l.x, l.y, l.z)
 		if !l.w.SetBlock(l.x, l.y, l.z, l.state) {
 			slog.Warn("a falling block could not place itself in its own world", "x", l.x, "y", l.y, "z", l.z)
 			continue
 		}
-		// A stair, fence or wall beside where the block landed reshapes, the
-		// shape update the vanilla tick's setBlock runs.
 		s.updateNeighborShapes(l.w, l.x, l.y, l.z)
 		wake, effects, primes := s.physicsFor(l.w).NotifyChanged(l.x, l.y, l.z, old)
 		changes := append([]world.BlockChange{{X: l.x, Y: l.y, Z: l.z, State: l.state}}, wake...)
@@ -374,27 +317,17 @@ func (s *Server) tickFallingBlocks() {
 			s.primeTNT(l.w, t)
 		}
 		s.tellBlockChanges(l.w, changes)
-		// vanilla: FallingBlockEntity.tick; the client draws the landed state
-		// until it re-meshes the section, so the block does not blink out
-		// between the body's removal and the rebuild.
 		s.broadcastBlockChunkExcept(l.w, nil, l.x, l.z, protocol.IDPlayAddTransientBlock,
 			blockUpdate(l.x, l.y, l.z, l.w.BlockAt(l.x, l.y, l.z)))
-		// vanilla: AnvilBlock.onLand checks !entity.isSilent()
 		if event, ok := registry.BlockOf(l.state).FallingLandEvent(); ok && !l.silent {
 			s.broadcastLevelEvent(l.w, event, l.x, l.y, l.z, 0)
 		}
 	}
 
-	// The bodies whose tick ended them go out of every view next: vanilla
-	// discards the body from tracking the moment its tick is done with
-	// it, before the item a refused landing drops.
 	for w, ids := range removals {
 		s.broadcastWorld(w, protocol.IDPlayRemoveEntities, removeEntitiesPayload(ids))
 	}
 
-	// The breaks and drops: the block that could not be placed as an item
-	// where the body stood, as vanilla's spawnAtLocation lays one, after
-	// the level event its break plays.
 	for _, d := range drops {
 		if d.ev.Kind == entity.FallingBroken {
 			if !d.silent {
@@ -407,20 +340,12 @@ func (s *Server) tickFallingBlocks() {
 
 	out.send()
 
-	// Each body the portal pass caught arrives as a new falling block in
-	// the dimension its portal goes to; a crossing with nowhere to
-	// arrive puts the body back in the list, the cooldown spent.
 	s.touchGateways(gates)
 	for _, tr := range travels {
 		s.finishFallingTravel(tr.it, tr.kind)
 	}
 }
 
-// spawnFallingBlock stands a falling block in the world where the physics
-// handed it over — the centre of the block's cell at its bottom — carrying
-// the state it had. A body whose spawn carries the hurt numbers stands up
-// hurting what it lands on; the anvil's own fall hurts entities.
-// vanilla: FallingBlockEntity.fall
 func (s *Server) spawnFallingBlock(w *world.World, f world.FallingSpawn) *fallingEntity {
 	id := s.nextEntity()
 	it := &fallingEntity{
@@ -430,15 +355,10 @@ func (s *Server) spawnFallingBlock(w *world.World, f world.FallingSpawn) *fallin
 		w:    w,
 	}
 	it.fb.StartX, it.fb.StartY, it.fb.StartZ = f.X, f.Y, f.Z
-	// vanilla: BrushableBlock.tick calls disableDrop on the falling body.
 	switch registry.BlockOf(f.State) {
 	case registry.BlockSuspiciousSand, registry.BlockSuspiciousGravel:
 		it.fb.CancelDrop = true
 	}
-	// vanilla: the block's own falling hook, fall()'s call on the body it
-	// stands up. The speleothem tip carries its hurt numbers with it; an
-	// anvil hurts for two a block up to forty, and its fall
-	// is the one whose wear the landing rolls against.
 	if f.HurtEntities {
 		it.fb.SetHurtsEntities(f.FallHurtAmount, f.FallHurtMax)
 	} else {
@@ -451,21 +371,12 @@ func (s *Server) spawnFallingBlock(w *world.World, f world.FallingSpawn) *fallin
 	return it
 }
 
-// summonFallingBlock stands a /summon's falling block up at the position
-// given: read through the same loader a saved fall's wake reads — the
-// BlockState its tag named, sand where the tag named none — with the
-// command's position the one it falls from and the tag's own motion riding
-// along. A load that comes to nothing and a tag whose UUID is already a
-// live body's are the two refusals, the notifier the caller's.
-// vanilla: SummonCommand.createEntity
 func (s *Server) summonFallingBlock(w *world.World, x, y, z float64, tag nbt.Compound) (*fallingEntity, error) {
 	compound := summonTag(tag, fallingEntityID, x, y, z)
 	if woken, fresh := s.wakeChunkOnce(s.dimensionOfWorld(w),
 		world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}); fresh {
 		s.registerWake(woken)
 	}
-	// The chunk the body falls in is loaded for it, the way every
-	// summon's is.
 	pos := world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}
 	w.Acquire(pos)
 	it := fallingOfTag(s, w, compound)
@@ -481,22 +392,12 @@ func (s *Server) summonFallingBlock(w *world.World, x, y, z float64, tag nbt.Com
 	return it, nil
 }
 
-// registerFalling puts a built falling block into the world and shows it to
-// every player within the type's tracking range — the same both-locks
-// moment registerItem explains. It is the one door every arrival into
-// the world but a chunk's own wake walks: a chunk's saved bodies take the
-// wake and arrive here, and the falls the physics engine hands over take
-// it through spawnFallingBlock.
 func (s *Server) registerFalling(it *fallingEntity) { fallingTracker.register(s, it) }
 
-// fallingPairing is what shows a falling block: the spawn, then the cell
-// the fall began in where fall() set one.
 func fallingPairing(it *fallingEntity) []outbound {
 	return it.seatPairing(spawnAndMetadata(fallingSpawnPayload(it), fallingMetadataPayload(it)))
 }
 
-// fallingMetadataPayload builds the metadata carrying the glowing bit, the no-gravity flag
-// and the fall's start, or nil at both defaults, which pairing leaves out.
 func fallingMetadataPayload(it *fallingEntity) []byte {
 	fb := it.fb
 	flags := it.look.glowFlags()
@@ -527,7 +428,6 @@ func fallingMetadataPayload(it *fallingEntity) []byte {
 	return b.Bytes()
 }
 
-// fallingFields is every synched value of a falling block.
 func fallingFields(it *fallingEntity) metaFields {
 	fb := it.fb
 	var m metaFields
@@ -542,10 +442,6 @@ func fallingFields(it *fallingEntity) metaFields {
 	return m
 }
 
-// fallingSpawnPayload builds the Spawn Entity packet that puts a falling
-// block in the world for a client: entity ID and UUID, the
-// minecraft:falling_block type, position — the block state ID riding the
-// packet's data field, which is how the client knows what it watches fall.
 func fallingSpawnPayload(it *fallingEntity) []byte {
 	return spawnEntityPayload(spawnEntity{
 		id: it.fb.ID, uuid: it.uuid, typ: protocol.EntityTypeFallingBlock,
@@ -555,34 +451,23 @@ func fallingSpawnPayload(it *fallingEntity) []byte {
 	})
 }
 
-// spawnFallingDrop lays the block a landing could not place down as an item
-// where the body stood: the block's own item, one of it, pushed the little
-// hop vanilla's ItemEntity constructor gives every drop.
 func (s *Server) spawnFallingDrop(w *world.World, ev entity.FallingEvent) {
 	if int(ev.State) >= registry.StateCount {
 		return
 	}
 	item, ok := registry.BlockOf(ev.State).Item()
 	if !ok {
-		// A block without an item form of its own has nothing to drop;
-		// the body is already gone, which is the whole of vanilla's
-		// discard for one.
 		return
 	}
 	it := s.newItemEntity(w, protocol.ItemStack{ItemID: int32(item), Count: 1},
 		ev.FeetX, ev.FeetY, ev.FeetZ,
 		s.popRng.Float64()*0.2-0.1, 0.2, s.popRng.Float64()*0.2-0.1,
 		entity.BreakPickupDelay)
-	// The falling blocks tick ahead of the items, but vanilla iterates one
-	// entity list.
+	// Separate falling-block and item passes need skipStep to match vanilla's single entity pass.
 	it.skipStep = true
 	s.registerFreshItem(it)
 }
 
-// playFallingBroken plays the level event the block's kind plays where its
-// fall broke it: at the landing cell (anvil, speleothem), or with the state
-// at the centre of the body for a block-break event (brushable).
-// vanilla: Fallable.onBrokenAfterFall
 func (s *Server) playFallingBroken(w *world.World, ev entity.FallingEvent) {
 	if int(ev.State) >= registry.StateCount {
 		return
@@ -592,7 +477,6 @@ func (s *Server) playFallingBroken(w *world.World, ev entity.FallingEvent) {
 		return
 	}
 	if event == protocol.WorldEventBlockBreak {
-		// vanilla: BrushableBlock.onBrokenAfterFall
 		centerY := ev.FeetY + entity.FallingHeight/2
 		s.broadcastLevelEvent(w, event,
 			int32(math.Floor(ev.FeetX)), int32(math.Floor(centerY)),
@@ -603,9 +487,6 @@ func (s *Server) playFallingBroken(w *world.World, ev entity.FallingEvent) {
 	s.broadcastLevelEvent(w, event, ev.X, ev.Y, ev.Z, 0)
 }
 
-// killFallingBlock discards a falling block the way the /kill command and
-// vanilla's Entity.kill do: out of the world with nothing placed and
-// nothing dropped.
 func (s *Server) killFallingBlock(it *fallingEntity) {
 	s.fallingMu.Lock()
 	it.fb.Dead = true
@@ -616,9 +497,6 @@ func (s *Server) killFallingBlock(it *fallingEntity) {
 		removeEntitiesPayload([]int32{it.fb.ID}))
 }
 
-// teleportFallingBlock moves a falling block to the position given and stops
-// its fall; the tick tells the watchers.
-// vanilla: Entity.teleportTo
 func (s *Server) teleportFallingBlock(it *fallingEntity, to player.Position, by string) {
 	fallingTracker.teleport(s, it, func() {
 		it.fb.SetPos(to.X, to.Y, to.Z)
@@ -628,12 +506,7 @@ func (s *Server) teleportFallingBlock(it *fallingEntity, to player.Position, by 
 	logTeleported("falling block", to, by)
 }
 
-// fallingTwinAt builds the falling block that continues this one's fall in
-// another dimension, standing at pos: a new body, new ID but the same UUID,
-// raised from the old one's entity tag, which keeps the block it carries,
-// the times it keeps, the drop it gives up. The caller holds the falling
-// blocks' lock or has taken the block out of the list.
-// vanilla: Entity.teleportCrossDimension
+// Hold the falling-block lock while saving a registered body.
 func (s *Server) fallingTwinAt(it *fallingEntity, to *dimension, pos player.Position) *fallingEntity {
 	twin := fallingOfTag(s, to.w, fallingTag(it).Entries())
 	if twin == nil {
@@ -643,8 +516,6 @@ func (s *Server) fallingTwinAt(it *fallingEntity, to *dimension, pos player.Posi
 	return twin
 }
 
-// finishFallingTravel sends one falling block the portal pass caught across
-// its portal (crossPortal).
 func (s *Server) finishFallingTravel(it *fallingEntity, kind rules.PortalKind) {
 	pos := player.Position{X: it.fb.X, Y: it.fb.Y, Z: it.fb.Z}
 	s.crossPortal(it.w, it.fb.ID, pos, kind, func(to *dimension, spot world.SpawnPos, _ [2]int32) func() {

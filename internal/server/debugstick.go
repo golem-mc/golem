@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// holdsDebugStick reports whether the hand holds the debug stick.
 func (c *client) holdsDebugStick(hand int32) bool {
 	held := c.heldItem(hand)
 	if held.Empty() {
@@ -16,11 +15,6 @@ func (c *client) holdsDebugStick(hand int32) bool {
 	return registry.Item(held.ItemID) == registry.ItemDebugStick
 }
 
-// debugStick handles a debug stick click: attack (cycle false) selects the
-// next property, use (cycle true) steps its value, sneaking goes backwards.
-// Nothing shows for a player who cannot use gamemaster blocks, and the block
-// is written without neighbour updates. It reports whether anything changed
-// or was selected. vanilla: DebugStickItem.handleInteraction, setBlock flags 18
 func (c *client) debugStick(hand, x, y, z int32, cycle bool) bool {
 	if !c.canUseGameMasterBlocks() {
 		return false
@@ -63,7 +57,6 @@ func (c *client) debugStick(hand, x, y, z int32, cycle bool) bool {
 	return true
 }
 
-// sendDebugStickLine shows a debug stick line over the hotbar.
 func (c *client) sendDebugStickLine(key string, args ...string) {
 	with := make([]protocol.Text, len(args))
 	for i, a := range args {
