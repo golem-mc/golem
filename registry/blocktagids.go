@@ -1,6 +1,15 @@
 package registry
 
-// Typed IDs of the block tags the server tests by name, resolved once. A tag a data pack does not define has no members.
+const (
+	TagFences       = "minecraft:fences"
+	TagWoodenFences = "minecraft:wooden_fences"
+	TagWalls        = "minecraft:walls"
+	TagShulkerBoxes = "minecraft:shulker_boxes"
+	TagFenceGates   = "minecraft:fence_gates"
+	TagLeaves       = "minecraft:leaves"
+	TagReplaceable  = "minecraft:replaceable"
+)
+
 var (
 	TagIDAir                              = mustBlockTag("minecraft:air")
 	TagIDAllHangingSigns                  = mustBlockTag("minecraft:all_hanging_signs")
@@ -41,34 +50,44 @@ var (
 	TagIDEdibleForSheep                   = mustBlockTag("minecraft:edible_for_sheep")
 	TagIDEnablesBubbleColumnDragDown      = mustBlockTag("minecraft:enables_bubble_column_drag_down")
 	TagIDEnablesBubbleColumnPushUp        = mustBlockTag("minecraft:enables_bubble_column_push_up")
+	TagIDEnchantmentPowerProvider         = mustBlockTag("minecraft:enchantment_power_provider")
+	TagIDEnchantmentPowerTransmitter      = mustBlockTag("minecraft:enchantment_power_transmitter")
 	TagIDEndermanDoesNotTeleportTo        = mustBlockTag("minecraft:enderman_does_not_teleport_to")
 	TagIDEndermanHoldable                 = mustBlockTag("minecraft:enderman_holdable")
 	TagIDEntitiesCanTeleportTo            = mustBlockTag("minecraft:entities_can_teleport_to")
+	TagIDFallDamageResetting              = mustBlockTag("minecraft:fall_damage_resetting")
 	TagIDFeaturesCannotReplace            = mustBlockTag("minecraft:features_cannot_replace")
 	TagIDGeodeInvalidBlocks               = mustBlockTag("minecraft:geode_invalid_blocks")
 	TagIDForestRockCanPlaceOn             = mustBlockTag("minecraft:forest_rock_can_place_on")
-	TagIDFenceGates                       = mustBlockTag("minecraft:fence_gates")
-	TagIDFences                           = mustBlockTag("minecraft:fences")
+	TagIDFenceGates                       = mustBlockTag(TagFenceGates)
+	TagIDFences                           = mustBlockTag(TagFences)
 	TagIDFire                             = mustBlockTag("minecraft:fire")
 	TagIDFlowers                          = mustBlockTag("minecraft:flowers")
 	TagIDGrowsCrops                       = mustBlockTag("minecraft:grows_crops")
 	TagIDGuardedByPiglins                 = mustBlockTag("minecraft:guarded_by_piglins")
 	TagIDIce                              = mustBlockTag("minecraft:ice")
 	TagIDIceMeltsWhenDestroyedAbove       = mustBlockTag("minecraft:ice_melts_when_destroyed_above")
+	TagIDInfiniburnEnd                    = mustBlockTag("minecraft:infiniburn_end")
+	TagIDInfiniburnNether                 = mustBlockTag("minecraft:infiniburn_nether")
+	TagIDInfiniburnOverworld              = mustBlockTag("minecraft:infiniburn_overworld")
 	TagIDInvalidSpawnInside               = mustBlockTag("minecraft:invalid_spawn_inside")
 	TagIDLavaPoolStoneCannotReplace       = mustBlockTag("minecraft:lava_pool_stone_cannot_replace")
-	TagIDLeaves                           = mustBlockTag("minecraft:leaves")
+	TagIDLeaves                           = mustBlockTag(TagLeaves)
 	TagIDLogs                             = mustBlockTag("minecraft:logs")
 	TagIDMaintainsFarmland                = mustBlockTag("minecraft:maintains_farmland")
 	TagIDOccludesVibrationSignals         = mustBlockTag("minecraft:occludes_vibration_signals")
 	TagIDPaleOakLogs                      = mustBlockTag("minecraft:pale_oak_logs")
+	TagIDPreventMobSpawningInside         = mustBlockTag("minecraft:prevent_mob_spawning_inside")
+	TagIDPreventsNearbyLeafDecay          = mustBlockTag("minecraft:prevents_nearby_leaf_decay")
 	TagIDRails                            = mustBlockTag("minecraft:rails")
-	TagIDReplaceable                      = mustBlockTag("minecraft:replaceable")
+	TagIDReplaceable                      = mustBlockTag(TagReplaceable)
 	TagIDReplaceableByMushrooms           = mustBlockTag("minecraft:replaceable_by_mushrooms")
 	TagIDReplaceableByTrees               = mustBlockTag("minecraft:replaceable_by_trees")
 	TagIDSculkReplaceable                 = mustBlockTag("minecraft:sculk_replaceable")
 	TagIDSculkReplaceableWorldGen         = mustBlockTag("minecraft:sculk_replaceable_world_gen")
+	TagIDShulkerBoxes                     = mustBlockTag(TagShulkerBoxes)
 	TagIDSnow                             = mustBlockTag("minecraft:snow")
+	TagIDSoulFireBase                     = mustBlockTag("minecraft:soul_fire_base_blocks")
 	TagIDSoulSpeedBlocks                  = mustBlockTag("minecraft:soul_speed_blocks")
 	TagIDShulkerDoesNotTeleportTo         = mustBlockTag("minecraft:shulker_does_not_teleport_to")
 	TagIDSpeleothems                      = mustBlockTag("minecraft:speleothems")
@@ -93,8 +112,10 @@ var (
 	TagIDVibrationResonators              = mustBlockTag("minecraft:vibration_resonators")
 	TagIDWallCorals                       = mustBlockTag("minecraft:wall_corals")
 	TagIDWallHangingSigns                 = mustBlockTag("minecraft:wall_hanging_signs")
-	TagIDWalls                            = mustBlockTag("minecraft:walls")
+	TagIDWallPostOverride                 = mustBlockTag("minecraft:wall_post_override")
+	TagIDWalls                            = mustBlockTag(TagWalls)
 	TagIDWitherImmune                     = mustBlockTag("minecraft:wither_immune")
+	TagIDWoodenFences                     = mustBlockTag(TagWoodenFences)
 	TagIDWoolCarpets                      = mustBlockTag("minecraft:wool_carpets")
 )
 

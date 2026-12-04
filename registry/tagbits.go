@@ -1,48 +1,72 @@
 package registry
 
-import "sort"
+import "slices"
 
-// newTagBits numbers the tags and sets one bit per (member, tag) pair, words
-// uint64s per member. Built-in names come first in the given order, then the
-// pack-only names sorted; members outside [0, count) are dropped.
-func newTagBits(builtinNames []string, tags map[string][]int32, count int) (ids map[string]uint16, words int, bits []uint64) {
-	names := append([]string(nil), builtinNames...)
-	builtin := make(map[string]bool, len(names))
-	for _, name := range names {
-		builtin[name] = true
+const unknownTag = 0xffff
+
+type tagTable[ID ~uint16, Member ~uint16 | ~int32] struct {
+	ids          map[string]ID
+	words, count int
+	bits         []uint64
+	members      [][]Member
+	defined      []bool
+}
+
+func newTagTable[ID ~uint16, Member ~uint16 | ~int32](builtinNames []string, tags map[string][]int32, count int, keepMembers bool) tagTable[ID, Member] {
+	names := make([]string, 0, len(builtinNames)+len(tags))
+	names = append(names, builtinNames...)
+	ids := make(map[string]ID, cap(names))
+	for i, name := range names {
+		ids[name] = ID(i)
 	}
-	var extra []string
 	for name := range tags {
-		if !builtin[name] {
-			extra = append(extra, name)
+		if _, ok := ids[name]; !ok {
+			names = append(names, name)
 		}
 	}
-	sort.Strings(extra)
-	names = append(names, extra...)
-	ids = make(map[string]uint16, len(names))
-	words = (len(names) + 63) / 64
-	bits = make([]uint64, words*count)
+	slices.Sort(names[len(builtinNames):])
+	words := len(names)
+	words = (words + 63) / 64
+	t := tagTable[ID, Member]{ids: ids, words: words, count: count, bits: make([]uint64, words*count), defined: make([]bool, len(names))}
+	if keepMembers {
+		t.members = make([][]Member, len(names))
+	}
 	for i, name := range names {
-		id := uint16(i)
+		id := ID(i)
 		ids[name] = id
-		for _, member := range tags[name] {
-			if member >= 0 && int(member) < count {
-				bits[int(member)*words+int(id)/64] |= 1 << (id % 64)
+		members, defined := tags[name]
+		t.defined[i] = defined
+		for _, member := range members {
+			if member < 0 || int(member) >= count {
+				continue
+			}
+			t.bits[int(member)*words+int(id)/64] |= 1 << (id % 64)
+			if keepMembers {
+				t.members[i] = append(t.members[i], Member(member))
 			}
 		}
 	}
-	return ids, words, bits
+	return t
 }
 
-// tagBitSet reads a bit newTagBits set; a tag past the table holds nothing.
-func tagBitSet(bits []uint64, words, member int, tag uint16) bool {
-	if int(tag)/64 >= words {
-		return false
+func (t *tagTable[ID, Member]) id(name string) ID {
+	if id, ok := t.ids[name]; ok {
+		return id
 	}
-	return bits[member*words+int(tag)/64]&(1<<(tag%64)) != 0
+	return unknownTag
 }
 
-// builtinTagNames returns the names of a built-in registry's tags, sorted.
+func (t *tagTable[ID, Member]) hasTag(name string) bool {
+	id, ok := t.ids[name]
+	return ok && t.defined[id]
+}
+
+func (t *tagTable[ID, Member]) InTag(member Member, tag ID) bool {
+	word := int(tag) / 64
+	return tag != unknownTag && uint(member) < uint(t.count) && word < t.words &&
+		t.bits[int(member)*t.words+word]&(1<<(tag%64)) != 0
+}
+
 func builtinTagNames(registry string) []string {
 	var names []string
 	for _, r := range BuiltinTags {
@@ -52,11 +76,10 @@ func builtinTagNames(registry string) []string {
 			}
 		}
 	}
-	sort.Strings(names)
+	slices.Sort(names)
 	return names
 }
 
-// builtinTagIDs collects the numeric members of a built-in registry's tags.
 func builtinTagIDs(builtin []BuiltinTaggedRegistry, registry string) map[string][]int32 {
 	tags := make(map[string][]int32)
 	for _, r := range builtin {
@@ -67,4 +90,18 @@ func builtinTagIDs(builtin []BuiltinTaggedRegistry, registry string) map[string]
 		}
 	}
 	return tags
+}
+
+func namedTagIDs[Member ~uint16 | ~int32](tags map[string][]string, idOf func(string) (Member, bool)) map[string][]int32 {
+	ids := make(map[string][]int32, len(tags))
+	for tag, entries := range tags {
+		members := make([]int32, 0, len(entries))
+		for _, name := range entries {
+			if id, ok := idOf(name); ok {
+				members = append(members, int32(id))
+			}
+		}
+		ids[tag] = members
+	}
+	return ids
 }
