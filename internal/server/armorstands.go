@@ -1013,13 +1013,14 @@ func (s *Server) tickArmorStandTracking(watchers []trackingWatcher) {
 	out.send()
 }
 
-// tickArmorStands runs one game tick of every stand: the body steps — the
-// water's push, the fire's bite, the fall — under the lock, and the sends
-// run after it: the break of a stand whose health ran out, the removal of
-// one that fell out of the world, the pairing of a watcher that walked into
-// range, the removal of one that walked out, and the teleport of a stand a
-// push moved. No send holds a store's lock.
 func (s *Server) tickArmorStands() {
+	s.lockTick(&s.armorStandsMu)
+	none := len(s.armorStands) == 0
+	s.unlockTick(&s.armorStandsMu)
+	if none {
+		return
+	}
+	gate := s.newEntityGate()
 	watchers := s.trackingWatchers()
 	near := nearbyTracking(watchers)
 	defer near.release()
@@ -1048,13 +1049,12 @@ func (s *Server) tickArmorStands() {
 			standTracker.unfile(ent)
 			continue // a punch or a blast took it out; its tail ran there
 		}
-		// Tracking runs before the step, so a gate tells the pose the last
-		// tick left, a /tp's included.
-		// vanilla: ServerChunkCache.tick, ServerLevel.tick
 		trackStand(ent, watchers, near, s.trackingTick(), &out)
-		// The portal pass runs ahead of the step, as for items; only a stand
-		// with physics is inside a block. vanilla: ArmorStand.hasPhysics
 		riding := ent.riding()
+		if !riding && !gate.ticksLoaded(ent.w, ent.stand.X, ent.stand.Z) {
+			alive = append(alive, ent)
+			continue
+		}
 		state := airBlockState
 		if !riding && !ent.stand.Marker && !ent.stand.NoGravity {
 			state = ent.w.BlockAt(rules.BlockOf(ent.stand.X), rules.BlockOf(ent.stand.Y), rules.BlockOf(ent.stand.Z))
