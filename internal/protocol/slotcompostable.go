@@ -2,9 +2,6 @@ package protocol
 
 import "strings"
 
-// CompostableComponent is a stack's compostable layers: a constant or a
-// context_int_provider key. An empty Provider selects Layers.
-// vanilla: Compostable, ResolvableInt
 type CompostableComponent struct {
 	Layers   int32
 	Provider string
@@ -26,7 +23,6 @@ func readCompostable(r *Reader) (CompostableComponent, bool) {
 	return c, r.Err() == nil
 }
 
-// CompostableOf returns the stack's own compostable component.
 func (s ItemStack) CompostableOf() (CompostableComponent, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type == DataComponentCompostable {
@@ -38,7 +34,6 @@ func (s ItemStack) CompostableOf() (CompostableComponent, bool) {
 	return CompostableComponent{}, false
 }
 
-// SetCompostable replaces the stack's compostable component.
 func (s *ItemStack) SetCompostable(c CompostableComponent) {
 	var b Buffer
 	b.PutBool(c.Provider == "")

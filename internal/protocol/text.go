@@ -14,8 +14,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// colorNames are the colour names the game's own component codec reads.
-// vanilla: TextColor.NAMED_COLORS
 var colorNames = map[string]bool{
 	"black": true, "dark_blue": true, "dark_green": true, "dark_aqua": true,
 	"dark_red": true, "dark_purple": true, "gold": true, "gray": true,
@@ -23,10 +21,6 @@ var colorNames = map[string]bool{
 	"red": true, "light_purple": true, "yellow": true, "white": true,
 }
 
-// validColor accepts the sixteen names and #rrggbb. The client's
-// Integer.parseInt reads wider forms ("#+12345"), but anything else is
-// refused here rather than relayed.
-// vanilla: TextColor.parseColor
 func validColor(color string) bool {
 	if strings.HasPrefix(color, "#") {
 		if len(color) != 7 {
@@ -43,8 +37,6 @@ func validColor(color string) bool {
 	return colorNames[color]
 }
 
-// Colours a text component can be given; the client picks the shade from
-// its own palette.
 const (
 	ColorRed    = "red"
 	ColorYellow = "yellow"
@@ -54,102 +46,59 @@ const (
 	ColorGold   = "gold"
 )
 
-// Text is a text component: literal text, or a translation key the client
-// fills in from its own language files.
 type Text struct {
-	// Text is the literal content, ignored when Translate is set.
 	Text string
 
-	// Translate is a translation key, such as "multiplayer.player.joined";
-	// the client substitutes With into its placeholders.
 	Translate string
 	With      []Text
 
-	// Extra is the sibling components, rendered after this one; the vanilla
-	// server assembles a ", "-separated list of names this way.
 	Extra []Text
 
-	// Color names the colour the message is drawn in, empty for the default.
 	Color string
 
-	// Bold, Italic and Underline are text decorations, set as byte tags the
-	// way the vanilla server writes them when it styles a command error.
 	Bold      bool
 	Italic    bool
 	Underline bool
 
-	// Insertion is what a shift-click puts in the chat box; entity names
-	// carry their UUID so it pastes as a selector.
 	Insertion string
 
-	// ClickCommand is the command a click suggests typing, what the vanilla
-	// server's command error context carries; empty for no click at all.
 	ClickCommand string
 
-	// ClickCopy is the text a click puts on the clipboard (vanilla:
-	// ClickEvent.CopyToClipboard); empty for none. Ignored when ClickCommand is set.
 	ClickCopy string
 
-	// ClickURL is the URL a click opens (open_url); empty for none. Only
-	// written when ClickCommand is empty.
 	ClickURL string
 
-	// ClickRun is the command a click runs (run_command); empty for none.
-	// Only written when no click above is set.
 	ClickRun string
 
-	// ClickPage is the book page a click turns to (change_page), from 1; 0
-	// for none. Only written when no click above is set.
 	ClickPage int32
 
-	// HoverEntity is the show-entity hover the vanilla server hangs on an
-	// entity's name; nil for no hover at all.
 	HoverEntity *HoverEntity
 
-	// HoverItem is the show-item hover the vanilla server hangs on an item's
-	// name in command feedback; nil for no hover at all.
 	HoverItem *HoverItem
 
-	// HoverText is the show-text hover: a tooltip of the text given; nil for
-	// no hover at all. Only one of the three hovers is written, entity first.
 	HoverText *Text
 
-	// Float is a translation argument shown as a fraction (an angle in a
-	// feedback). A Text with a Float is only that float; nil otherwise.
 	Float *float32
 
-	// Number is a translation argument shown as a whole number (a count). A
-	// Text with a Number is only that number.
 	Number *int64
 
-	// Long is a whole-number argument too wide for an int32 (the block
-	// count a /fill was too big by). A Text with a Long is only that long.
 	Long *int64
 
-	// Raw keeps a component or primitive translation argument as its tag,
-	// preserving styles and numeric widths the model has no field for.
-	// A Text with a Raw is only that tag; see RawTextOf.
 	Raw nbt.Tag
 }
 
-// HoverEntity is a show-entity hover event: the tooltip name, the entity
-// type and the UUID.
 type HoverEntity struct {
 	Name Text
 	ID   string
 	UUID [4]uint32
 }
 
-// HoverItem is a show-item hover event: item, count and the components
-// compound, whole, since what the tooltip shows is the caller's business.
 type HoverItem struct {
 	ID         string
 	Count      int32
 	Components nbt.Compound
 }
 
-// NBT tag types, named here so the tag numbers have one home: a text
-// component is either a bare string tag or a compound holding its fields.
 const (
 	tagEnd      = uint8(nbt.TypeEnd)
 	tagByte     = uint8(nbt.TypeByte)
@@ -162,16 +111,12 @@ const (
 	tagIntArray = uint8(nbt.TypeIntArray)
 )
 
-// PutText writes a text component. Network NBT leaves the root tag unnamed,
-// so the tag type is followed straight away by its payload.
 func (b *Buffer) PutText(t Text) {
 	if t.Raw != nil {
 		b.PutU8(uint8(t.Raw.Type()))
 		b.putNBTValue(t.Raw)
 		return
 	}
-	// A component that is nothing but text is written as a string, both
-	// what the vanilla server does and the shortest thing on the wire.
 	if t.Translate == "" && t.Color == "" && !t.Bold && !t.Italic && !t.Underline &&
 		t.Insertion == "" && !t.hasClick() && t.HoverEntity == nil &&
 		t.HoverItem == nil && t.HoverText == nil && len(t.Extra) == 0 {
@@ -181,15 +126,11 @@ func (b *Buffer) PutText(t Text) {
 			return
 		}
 		if t.Number != nil {
-			// A number on its own is a number tag, as vanilla hands a
-			// count to a translation.
 			b.PutU8(tagInt)
 			b.PutI32(int32(*t.Number))
 			return
 		}
 		if t.Long != nil {
-			// The same idea at its wider width, as vanilla hands the
-			// block count a /fill was too big by.
 			b.PutU8(tagLong)
 			b.PutI64(*t.Long)
 			return
@@ -202,15 +143,11 @@ func (b *Buffer) PutText(t Text) {
 	b.putTextBody(t)
 }
 
-// putTextBody writes the fields of a component and the tag that ends them,
-// which is the payload of a compound tag.
 func (b *Buffer) putTextBody(t Text) {
 	if t.Raw != nil {
 		if fields, ok := nbt.CompoundView(t.Raw); ok {
 			b.putNBTCompoundBody(fields)
 		} else {
-			// Compound lists unwrap an element's single anonymous tag.
-			// vanilla: ListTag.tryUnwrap
 			b.PutU8(uint8(t.Raw.Type()))
 			b.putModifiedUTF8("")
 			b.putNBTValue(t.Raw)
@@ -221,10 +158,6 @@ func (b *Buffer) putTextBody(t Text) {
 	if t.Translate != "" {
 		b.putNBTString("translate", t.Translate)
 		if len(t.With) > 0 {
-			// A list has one element type: counts
-			// alone as numbers, plain text alone as strings, anything else
-			// as compounds, where a count or plain text is wrapped as the
-			// one anonymous tag and a richer component is written whole.
 			b.PutU8(tagList)
 			b.putModifiedUTF8("with")
 			plain := true
@@ -282,8 +215,6 @@ func (b *Buffer) putTextBody(t Text) {
 		b.putNBTString("text", t.Text)
 	}
 	if t.ClickCommand != "" {
-		// The click event is a compound of its own, as vanilla writes the
-		// suggest-command one.
 		b.PutU8(tagCompound)
 		b.putModifiedUTF8("click_event")
 		b.putNBTString("action", "suggest_command")
@@ -330,12 +261,9 @@ func (b *Buffer) putTextBody(t Text) {
 		b.putNBTString("insertion", t.Insertion)
 	}
 	if t.HoverEntity != nil {
-		// Name, action, entity type, and the UUID as four ints.
 		b.PutU8(tagCompound)
 		b.putModifiedUTF8("hover_event")
 		if name := t.HoverEntity.Name; isPlainText(name) {
-			// A plain name travels as the bare string vanilla writes a
-			// player's name as.
 			b.putNBTString("name", name.Text)
 		} else {
 			b.PutU8(tagCompound)
@@ -353,8 +281,6 @@ func (b *Buffer) putTextBody(t Text) {
 		b.PutU8(tagEnd)
 	}
 	if t.HoverItem != nil {
-		// The show-item hover is the same kind of compound, with the item's
-		// name and — where they are not one — its count and components.
 		b.PutU8(tagCompound)
 		b.putModifiedUTF8("hover_event")
 		if t.HoverItem.Count != 1 {
@@ -387,8 +313,6 @@ func (b *Buffer) putTextBody(t Text) {
 		b.PutU8(tagEnd)
 	}
 	if len(t.Extra) > 0 {
-		// A list is homogeneous, so every sibling goes in as a compound
-		// even where a bare string would have done.
 		b.PutU8(tagList)
 		b.putModifiedUTF8("extra")
 		b.PutU8(tagCompound)
@@ -404,22 +328,16 @@ func (b *Buffer) putTextBody(t Text) {
 	b.PutU8(tagEnd)
 }
 
-// hasClick reports whether t carries any click event; a new click field must
-// be added here.
 func (t Text) hasClick() bool {
 	return t.ClickCommand != "" || t.ClickCopy != "" || t.ClickURL != "" || t.ClickRun != "" || t.ClickPage != 0
 }
 
-// isPlainText says whether a component renders as its own text and nothing
-// else, deciding whether it can travel as a bare string.
 func isPlainText(t Text) bool {
 	return t.Raw == nil && t.Translate == "" && t.Number == nil && t.Long == nil && t.Float == nil && t.Color == "" && !t.Bold && !t.Italic && !t.Underline &&
 		t.Insertion == "" && !t.hasClick() && t.HoverEntity == nil && t.HoverItem == nil &&
 		t.HoverText == nil && len(t.Extra) == 0 && len(t.With) == 0
 }
 
-// putTextListElement writes a translation argument or raw sibling in a
-// compound list, wrapping non-compound tags under the empty key.
 func (b *Buffer) putTextListElement(t Text) {
 	switch {
 	case t.Number != nil:
@@ -456,31 +374,24 @@ func (b *Buffer) putTextListElement(t Text) {
 	}
 }
 
-// putNBTString writes a named string tag.
 func (b *Buffer) putNBTString(name, value string) {
 	b.PutU8(tagString)
 	b.putModifiedUTF8(name)
 	b.putModifiedUTF8(value)
 }
 
-// putNBTByte writes a named byte tag, used for the boolean-valued
-// decorations on a text component.
 func (b *Buffer) putNBTByte(name string, value byte) {
 	b.PutU8(tagByte)
 	b.putModifiedUTF8(name)
 	b.PutU8(value)
 }
 
-// putNBTInt writes a named integer tag, used for the count an item hover
-// previews.
 func (b *Buffer) putNBTInt(name string, value int32) {
 	b.PutU8(tagInt)
 	b.putModifiedUTF8(name)
 	b.PutI32(value)
 }
 
-// putNBTCompoundBody writes a compound's fields and its end tag: the payload
-// of a compound, how an item hover's components travel.
 func (b *Buffer) putNBTCompoundBody(fields nbt.Compound) {
 	for _, name := range slices.Sorted(maps.Keys(fields)) {
 		value := fields[name]
@@ -491,7 +402,6 @@ func (b *Buffer) putNBTCompoundBody(fields nbt.Compound) {
 	b.PutU8(tagEnd)
 }
 
-// putNBTValue writes one tag's payload, including arbitrary click and hover data.
 func (b *Buffer) putNBTValue(value nbt.Tag) {
 	switch v := value.(type) {
 	case *nbt.OrderedCompound:
@@ -514,8 +424,6 @@ func (b *Buffer) putNBTValue(value nbt.Tag) {
 		compoundFields := v.Entries()
 		b.putNBTCompoundBody(compoundFields)
 	case nbt.List:
-		// Decode unwraps mixed entries; rebuild their shared wire type and wrappers.
-		// vanilla: ListTag.write, ListTag.identifyRawElementType
 		v = nbt.NewList(v.Items)
 		b.PutU8(uint8(v.Elem))
 		b.PutI32(int32(len(v.Items)))
@@ -538,38 +446,27 @@ func (b *Buffer) putNBTValue(value nbt.Tag) {
 	}
 }
 
-// PutTextComponent writes a text component holding nothing but text.
 func (b *Buffer) PutTextComponent(text string) { b.PutText(Text{Text: text}) }
 
-// putModifiedUTF8 writes a string the way NBT stores one, the same on the
-// wire as in a file: see nbt.AppendString for the encoding.
 func (b *Buffer) putModifiedUTF8(s string) {
 	data, ok := nbt.AppendString(b.data, s)
 	if !ok {
-		// Put cannot fail and no length fits, so it goes out empty: a
-		// wrapped length would misalign the rest of the packet.
 		b.PutI16(0)
 		return
 	}
 	b.data = data
 }
 
-// PutJSONTextComponent writes a plain text component in the JSON form still
-// used by the login Disconnect packet.
 func (b *Buffer) PutJSONTextComponent(text string) {
 	data, err := json.Marshal(struct {
 		Text string `json:"text"`
 	}{text})
 	if err != nil {
-		// A string always marshals.
 		data = []byte(`{"text":""}`)
 	}
 	b.PutString(string(data))
 }
 
-// JSONText serializes a component for the login Disconnect packet, which the
-// client reads as JSON, not NBT. Plain text is a bare JSON string. Only text,
-// translate, with and extra are written, all the login messages need.
 func JSONText(t Text) string {
 	data, err := json.Marshal(textJSON(t))
 	if err != nil {
@@ -578,8 +475,6 @@ func JSONText(t Text) string {
 	return string(data)
 }
 
-// textJSON is the value JSONText marshals: a bare string, number or float for
-// a component of nothing else, an object otherwise.
 func textJSON(t Text) any {
 	if t.Translate == "" && t.Color == "" && !t.Bold && !t.Italic && !t.Underline &&
 		t.Insertion == "" && !t.hasClick() && len(t.Extra) == 0 && len(t.With) == 0 {
@@ -643,13 +538,10 @@ func textJSON(t Text) any {
 	return m
 }
 
-// TextTag writes a text component as a file stores it, PutText's file-side
-// twin.
 func TextTag(t Text) nbt.Tag {
 	if t.Raw != nil {
 		return nativeTextTag(t.Raw)
 	}
-	// vanilla: TranslatableContents.ARG_CODEC
 	switch {
 	case t.Float != nil:
 		return nbt.Float(*t.Float)
@@ -742,7 +634,6 @@ func TextTag(t Text) nbt.Tag {
 	return fields
 }
 
-// vanilla: ClickEvent.CODEC, HoverEvent.CODEC
 func textEventTag(action, key string, value nbt.Tag) *nbt.OrderedCompound {
 	tag := nbt.NewOrderedCompound(2)
 	tag.Set("action", nbt.String(action))
@@ -750,7 +641,6 @@ func textEventTag(action, key string, value nbt.Tag) *nbt.OrderedCompound {
 	return tag
 }
 
-// vanilla: ComponentSerialization.createCodec, Style.Serializer.MAP_CODEC
 func nativeTextTag(tag nbt.Tag) nbt.Tag {
 	switch v := tag.(type) {
 	case nbt.List:
@@ -766,7 +656,6 @@ func nativeTextTag(tag nbt.Tag) nbt.Tag {
 	}
 }
 
-// textRecord orders codec fields while leaving opaque event payloads untouched.
 func textRecord(tag nbt.CompoundTag, keys ...string) *nbt.OrderedCompound {
 	fields := tag.Entries()
 	out := nbt.NewOrderedCompound(len(fields))
@@ -792,7 +681,6 @@ func textRecord(tag nbt.CompoundTag, keys ...string) *nbt.OrderedCompound {
 	if len(out.Entries()) == len(fields) {
 		return out
 	}
-	// Unknown fields belong to the retained raw value, not to the codec schema.
 	for _, key := range nbt.HashOrderedKeys(tag) {
 		if _, known := out.Entries()[key]; !known {
 			out.Set(key, fields[key])
@@ -801,8 +689,6 @@ func textRecord(tag nbt.CompoundTag, keys ...string) *nbt.OrderedCompound {
 	return out
 }
 
-// componentFields are the fields a text component compound may name, the
-// set the game's component codec reads.
 var componentFields = map[string]bool{
 	"text": true, "translate": true, "fallback": true, "keybind": true,
 	"score": true, "selector": true, "nbt": true, "with": true, "extra": true,
@@ -813,11 +699,6 @@ var componentFields = map[string]bool{
 	"object": true, "player": true, "sprite": true, "atlas": true,
 }
 
-// IsTextComponent reports whether a tag is shaped like a text component the
-// codec reads: a string, a non-empty list of components, or a compound with
-// at least one component field.
-// Unlike TextOf it accepts styling the model cannot represent (bold), for a
-// tag relayed whole.
 func IsTextComponent(tag nbt.Tag) bool {
 	switch v := tag.(type) {
 	case *nbt.OrderedCompound:
@@ -845,13 +726,8 @@ func IsTextComponent(tag nbt.Tag) bool {
 	return false
 }
 
-// maxTextNesting bounds the recursion a hand-written tag can ask for.
 const maxTextNesting = 64
 
-// TextOf reads a text component from its file or network NBT form. It is at
-// least as strict as the game's codec, refusing too what this model cannot
-// represent, so false (over budget among them) is the caller's cue to refuse
-// the stack: what a client cannot decode takes it down when relayed.
 func TextOf(tag nbt.Tag) (Text, bool) {
 	if textCharge(tag) > textQuota {
 		return Text{}, false
@@ -859,8 +735,6 @@ func TextOf(tag nbt.Tag) (Text, bool) {
 	return textOf(tag)
 }
 
-// textOf is TextOf without the charge, which TextOf makes once for the whole
-// tree rather than at every nesting level.
 func textOf(tag nbt.Tag) (Text, bool) {
 	switch v := tag.(type) {
 	case *nbt.OrderedCompound:
@@ -874,9 +748,6 @@ func textOf(tag nbt.Tag) (Text, bool) {
 		if len(v.Items) == 0 {
 			return Text{}, false
 		}
-		// The first component is the parent, so its style is inherited by
-		// later entries and its existing siblings precede them.
-		// vanilla: ComponentSerialization.createFromList
 		text, ok := textOf(listElementOf(v.Items[0]))
 		if !ok {
 			return Text{}, false
@@ -894,14 +765,8 @@ func textOf(tag nbt.Tag) (Text, bool) {
 	}
 }
 
-// textQuota is the codec's NBT accounter quota, 2 MiB in Java's estimated
-// memory cost (a string is 36 + 2 per UTF-16 unit), which is why 60,000
-// one-letter extras are over budget at only 180 KB on the wire.
-// vanilla: NbtAccounter.DEFAULT_NBT_QUOTA (ComponentSerialization.STREAM_CODEC)
 const textQuota = 0x200000
 
-// textCharge is the accounter's charge for one tag.
-// vanilla: NbtAccounter (NbtIo, the TagType loads)
 func textCharge(tag nbt.Tag) int64 {
 	switch v := tag.(type) {
 	case *nbt.OrderedCompound:
@@ -944,12 +809,9 @@ func textCharge(tag nbt.Tag) int64 {
 	}
 }
 
-// textArgumentOf reads one with-list argument, which may be a bare number
-// tag (a count) where a full component could not.
 func textArgumentOf(tag nbt.Tag) (Text, bool) {
 	switch v := tag.(type) {
 	case nbt.Byte, nbt.Short, nbt.Double:
-		// vanilla: TranslatableContents.PRIMITIVE_ARG_CODEC
 		return Text{Raw: tag}, true
 	case nbt.Int:
 		n := int64(v)
@@ -965,9 +827,6 @@ func textArgumentOf(tag nbt.Tag) (Text, bool) {
 	}
 }
 
-// listElementOf unwraps a component list element from the compound a
-// non-homogeneous value is wrapped in; only list elements are unwrapped.
-// vanilla: ListTag.tryUnwrap
 func listElementOf(tag nbt.Tag) nbt.Tag {
 	fields, ok := nbt.CompoundView(tag)
 	if !ok || len(fields) != 1 {
@@ -979,10 +838,6 @@ func listElementOf(tag nbt.Tag) nbt.Tag {
 	return tag
 }
 
-// ValidChatString reports whether every character is one the chat box
-// accepts (not the section sign, controls or DEL); a click command with one
-// takes the reading client down with the component.
-// vanilla: ExtraCodecs.CHAT_STRING, StringUtil.isAllowedChatCharacter
 func ValidChatString(s string) bool {
 	for _, r := range s {
 		if r != 0xA7 && r >= ' ' && r != 0x7F {
@@ -993,9 +848,6 @@ func ValidChatString(s string) bool {
 	return true
 }
 
-// WithoutClick is t with the click event dropped from it and every sibling,
-// how an entity's custom name is shown as its name.
-// vanilla: Entity.removeAction
 func (t Text) WithoutClick() Text {
 	if t.Raw != nil {
 		t.Raw = withoutClickTag(t.Raw)
@@ -1012,8 +864,6 @@ func (t Text) WithoutClick() Text {
 	return t
 }
 
-// withoutClickTag is a component tag with click_event dropped from it and its
-// siblings; the tag is copied where it changes.
 func withoutClickTag(tag nbt.Tag) nbt.Tag {
 	switch v := tag.(type) {
 	case *nbt.OrderedCompound:
@@ -1044,9 +894,6 @@ func withoutClickTag(tag nbt.Tag) nbt.Tag {
 	return tag
 }
 
-// textOfCompound reads a component's compound form; a field the model or
-// codec cannot handle makes it unfaithful, the caller's cue to keep the raw
-// tag.
 func textOfCompound(fields nbt.Compound) (Text, bool) {
 	var t Text
 	content := false
@@ -1080,7 +927,6 @@ func textOfCompound(fields nbt.Compound) (Text, bool) {
 			}
 		case "extra":
 			list, ok := value.(nbt.List)
-			// An empty sibling list is one the codec refuses.
 			if !ok || len(list.Items) == 0 {
 				return Text{}, false
 			}
@@ -1123,17 +969,12 @@ func textOfCompound(fields nbt.Compound) (Text, bool) {
 			return Text{}, false
 		}
 	}
-	// A compound with no content field — `{}` among them — is one the
-	// codec dispatches nothing for, and refuses.
 	if !content {
 		return Text{}, false
 	}
 	return t, true
 }
 
-// parseClickEvent reads a click_event compound into t, returning false when
-// the action or its fields are unreadable or not represented on Text.
-// vanilla: ClickEvent.CODEC
 func parseClickEvent(value nbt.Tag, t *Text) bool {
 	event, ok := nbt.CompoundView(value)
 	if !ok {
@@ -1172,17 +1013,11 @@ func parseClickEvent(value nbt.Tag, t *Text) bool {
 		}
 		t.ClickPage = page
 	default:
-		// custom and show_dialog the model has no field for;
-		// open_file is refused from a server.
 		return false
 	}
 	return true
 }
 
-// validClickEvent reports whether value is a click_event compound the client
-// decodes: parseClickEvent's actions plus the unmodelled show_dialog and
-// custom, which parseClickEvent refuses.
-// vanilla: ClickEvent.CODEC
 func validClickEvent(value nbt.Tag, validDialog func(nbt.Tag) bool) bool {
 	var scratch Text
 	if parseClickEvent(value, &scratch) {
@@ -1194,19 +1029,14 @@ func validClickEvent(value nbt.Tag, validDialog func(nbt.Tag) bool) bool {
 	}
 	switch action, _ := nbt.Get[nbt.String](event, "action"); string(action) {
 	case "show_dialog":
-		// vanilla: ClickEvent.ShowDialog.CODEC
 		return RawTextFits(event) && validDialog != nil && validDialog(event["dialog"])
 	case "custom":
-		// vanilla: ClickEvent.Custom.CODEC
 		id, ok := nbt.Get[nbt.String](event, "id")
 		return ok && ValidIdentifier(string(id))
 	}
 	return false
 }
 
-// parseHoverEvent reads a hover_event compound into t, returning false when
-// the action or its fields are unreadable.
-// vanilla: HoverEvent.CODEC
 func parseHoverEvent(value nbt.Tag, t *Text) bool {
 	event, ok := nbt.CompoundView(value)
 	if !ok {
@@ -1223,9 +1053,6 @@ func parseHoverEvent(value nbt.Tag, t *Text) bool {
 		if !ok {
 			return false
 		}
-		// The client resolves the id against its entity type
-		// registry while decoding, so it must be a real type.
-		// vanilla: HoverEvent.EntityTooltipInfo.CODEC
 		id, ok := nbt.Get[nbt.String](event, "id")
 		if !ok || !entityTypeNames[string(id)] {
 			return false
@@ -1255,9 +1082,6 @@ func parseHoverEvent(value nbt.Tag, t *Text) bool {
 	return true
 }
 
-// booleanTag reads a numeric component flag; false, leaving into unchanged,
-// for anything else.
-// vanilla: NbtOps.getBooleanValue
 func booleanTag(value nbt.Tag, into *bool) bool {
 	b, ok := nbt.NumberValue(value)
 	if !ok {
@@ -1267,9 +1091,6 @@ func booleanTag(value nbt.Tag, into *bool) bool {
 	return true
 }
 
-// hoverEntityUUID reads a show_entity uuid as four ints, from an int array or
-// the string form.
-// vanilla: UUIDUtil.LENIENT_CODEC
 func hoverEntityUUID(tag nbt.Tag) (nbt.IntArray, bool) {
 	if str, ok := tag.(nbt.String); ok {
 		id, reason := parseJavaUUID(string(str))
@@ -1285,10 +1106,6 @@ func hoverEntityUUID(tag nbt.Tag) (nbt.IntArray, bool) {
 	return words, true
 }
 
-// parseJavaUUID reads five dash-separated hex fields the way UUID.fromString
-// does, including its acceptance of short fields. A refusal returns the
-// exception message it throws, which is never empty.
-// vanilla: UUID.fromString
 func parseJavaUUID(s string) (uuid.UUID, string) {
 	if len(s) > 36 {
 		return uuid.Nil, "UUID string too large"
@@ -1329,8 +1146,6 @@ func parseJavaUUID(s string) (uuid.UUID, string) {
 	return id, ""
 }
 
-// javaParseHexLong is Long.parseLong(s, 0, len, 16): signed, a leading '+'
-// accepted, with the NumberFormatException message as the refusal.
 func javaParseHexLong(s string) (int64, string) {
 	if s == "" {
 		return 0, `For input string: "" under radix 16`

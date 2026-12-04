@@ -7,40 +7,22 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// A filled map's components. map_post_processing is held raw but written
-// here for the cartography table's results; map_id is raw too, since what
-// it names lives in the world's files, so only its VarInt is read and set.
-
-// The minecraft:map_post_processing values (MapPostProcessing ordinals):
-// zoom out or lock on the map data's next update.
-// vanilla: MapPostProcessing
 const (
 	MapPostProcessingLock  = 0
 	MapPostProcessingScale = 1
 )
 
-// SetMapPostProcessing lays the minecraft:map_post_processing component on
-// the stack, storing lock or scale as the value its codec carries: one
-// VarInt.
 func (s *ItemStack) SetMapPostProcessing(op int32) {
 	var value Buffer
 	value.PutVarInt(op)
-	// A copied stack — the cartography result's copy of its input map —
-	// shares the Raw backing array; the write below must not reach the
-	// stack it came from.
 	s.Raw = slices.Clone(s.Raw)
 	s.putRaw(RawComponent{Type: DataComponentMapPostProcessing, Data: value.Bytes()})
 }
 
-// RemoveMapPostProcessing takes the minecraft:map_post_processing component
-// back off the stack: the mark vanilla strips from a map through
-// MapItem.onCraftedBy once it leaves the cartography table's result slot.
 func (s *ItemStack) RemoveMapPostProcessing() {
 	s.dropRaw(DataComponentMapPostProcessing)
 }
 
-// MapPostProcessingOf returns the stack's minecraft:map_post_processing
-// value and whether it carries one.
 func (s ItemStack) MapPostProcessingOf() (int32, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type != DataComponentMapPostProcessing {
@@ -53,34 +35,23 @@ func (s ItemStack) MapPostProcessingOf() (int32, bool) {
 	return 0, false
 }
 
-// readMapPostProcessing checks a map_post_processing value: any VarInt, out
-// of bounds read as lock.
-// vanilla: MapPostProcessing.STREAM_CODEC, ByIdMap.OutOfBoundsStrategy.ZERO
 func readMapPostProcessing(r *Reader) bool {
 	r.ReadVarInt()
 	return r.Err() == nil
 }
 
-// readMapID checks a map_id value: any VarInt.
-// vanilla: MapId.STREAM_CODEC
 func readMapID(r *Reader) bool {
 	r.ReadVarInt()
 	return r.Err() == nil
 }
 
-// SetMapID sets minecraft:map_id, the id the map's saved data is read by.
-// vanilla: MapId.STREAM_CODEC
 func (s *ItemStack) SetMapID(id int32) {
 	var value Buffer
 	value.PutVarInt(id)
-	// A copied stack — a take's copy of its input map — shares the Raw
-	// backing array; the write below must not reach the stack it came from.
 	s.Raw = slices.Clone(s.Raw)
 	s.putRaw(RawComponent{Type: DataComponentMapID, Data: value.Bytes()})
 }
 
-// MapIDOf returns the id of the saved map the stack's minecraft:map_id names
-// and whether it carries one.
 func (s ItemStack) MapIDOf() (int32, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type != DataComponentMapID {
@@ -96,15 +67,12 @@ func (s ItemStack) MapIDOf() (int32, bool) {
 	return 0, false
 }
 
-// MapDecoration is a target marker in minecraft:map_decorations.
-// vanilla: MapDecorations.Entry
 type MapDecoration struct {
 	Type     string
 	X, Z     float64
 	Rotation float32
 }
 
-// ResolveMapDecorationType qualifies and validates marker registry names; registry installs it.
 var ResolveMapDecorationType func(string) (string, bool)
 
 func mapDecorationsTag(entries map[string]MapDecoration, keys []string) *nbt.OrderedCompound {
@@ -121,7 +89,6 @@ func mapDecorationsTag(entries map[string]MapDecoration, keys []string) *nbt.Ord
 	return out
 }
 
-// MapDecorationsOf reads MapDecorations.CODEC's map of named entries.
 func MapDecorationsOf(value nbt.Tag) (map[string]MapDecoration, bool) {
 	entries, ok := nbt.CompoundView(value)
 	if !ok {
@@ -152,7 +119,6 @@ func MapDecorationsOf(value nbt.Tag) (map[string]MapDecoration, bool) {
 	return decorations, true
 }
 
-// SetMapDecorations reads the native map codec retaining its entry traversal.
 func (s *ItemStack) SetMapDecorations(value nbt.Tag) bool {
 	entries, ok := MapDecorationsOf(value)
 	if !ok {
@@ -166,7 +132,6 @@ func (s *ItemStack) SetMapDecorations(value nbt.Tag) bool {
 	return true
 }
 
-// MapDecorationsTag writes the stack's decoration entries in their retained traversal.
 func (s ItemStack) MapDecorationsTag() *nbt.OrderedCompound {
 	return mapDecorationsTag(s.MapDecorations, s.mapDecorationKeys())
 }
@@ -181,7 +146,6 @@ func (s ItemStack) mapDecorationKeys() []string {
 	if len(keys) == len(s.MapDecorations) {
 		return keys
 	}
-	// Map literals have no native traversal to retain.
 	for _, key := range slices.Sorted(maps.Keys(s.MapDecorations)) {
 		if !slices.Contains(keys, key) {
 			keys = append(keys, key)
@@ -190,8 +154,6 @@ func (s ItemStack) mapDecorationKeys() []string {
 	return keys
 }
 
-// SetMapDecoration replaces a marker without mutating a copied stack's map.
-// vanilla: MapDecorations.withDecoration, Util.copyAndPut
 func (s *ItemStack) SetMapDecoration(key string, value MapDecoration) {
 	keys := s.mapDecorationKeys()
 	if _, present := s.MapDecorations[key]; !present {

@@ -5,22 +5,16 @@ import (
 	"slices"
 )
 
-// BlocksAttacksComponent is a stack's own minecraft:blocks_attacks, with the
-// damage type sets and sounds as the wire carries them (registry IDs); the
-// registry package resolves the names.
-// vanilla: BlocksAttacks.STREAM_CODEC
 type BlocksAttacksComponent struct {
 	BlockDelaySeconds    float32
 	DisableCooldownScale float32
 	Reductions           []DamageReductionComponent
-	ItemDamage           [3]float32 // threshold, base, factor
+	ItemDamage           [3]float32
 	BypassedBy           DamageSetComponent
-	BlockSound           *SoundHolder // nil for none
-	DisableSound         *SoundHolder // nil for none
+	BlockSound           *SoundHolder
+	DisableSound         *SoundHolder
 }
 
-// DamageReductionComponent is one damage_reductions entry.
-// vanilla: BlocksAttacks.DamageReduction.STREAM_CODEC
 type DamageReductionComponent struct {
 	Angle  float32
 	Type   DamageSetComponent
@@ -28,23 +22,18 @@ type DamageReductionComponent struct {
 	Factor float32
 }
 
-// DamageSetComponent is an optional damage type holder set: a tag, or else
-// damage type registry IDs.
 type DamageSetComponent struct {
 	Present bool
 	Tag     string
-	// TagID is bound by DamageTypeTagIndex when the component is decoded.
-	TagID uint16
-	IDs   []int32
+	TagID   uint16
+	IDs     []int32
 }
 
-// clone detaches editable holder contents from the shared stack snapshot.
 func (set DamageSetComponent) clone() DamageSetComponent {
 	set.IDs = slices.Clone(set.IDs)
 	return set
 }
 
-// clone detaches editable reductions and sounds from the shared stack snapshot.
 func (b BlocksAttacksComponent) clone() BlocksAttacksComponent {
 	b.Reductions = slices.Clone(b.Reductions)
 	for i := range b.Reductions {
@@ -62,22 +51,17 @@ func (b BlocksAttacksComponent) clone() BlocksAttacksComponent {
 	return b
 }
 
-// WeaponComponent is a stack's own minecraft:weapon.
-// vanilla: Weapon.STREAM_CODEC
 type WeaponComponent struct {
 	DamagePerAttack        int32
 	DisableBlockingSeconds float32
 }
 
-// readBlocksAttacks reads a minecraft:blocks_attacks value.
-// vanilla: BlocksAttacks.STREAM_CODEC
 func readBlocksAttacks(r *Reader) (BlocksAttacksComponent, bool) {
 	b := BlocksAttacksComponent{BlockDelaySeconds: r.ReadF32(), DisableCooldownScale: r.ReadF32()}
 	count := r.ReadVarInt()
 	if r.Err() != nil || count < 0 {
 		return BlocksAttacksComponent{}, false
 	}
-	// A reduction is at least an angle, an absent flag, a base and a factor.
 	b.Reductions = make([]DamageReductionComponent, 0, min(count, int32(r.Remaining()/13)))
 	for range count {
 		d := DamageReductionComponent{Angle: r.ReadF32()}
@@ -119,8 +103,6 @@ func finite(values ...float32) bool {
 	return true
 }
 
-// readDamageSet reads an optional holder set of damage types.
-// vanilla: ByteBufCodecs.holderSet
 func readDamageSet(r *Reader) (DamageSetComponent, bool) {
 	if !r.ReadBool() {
 		return DamageSetComponent{}, r.Err() == nil
@@ -128,8 +110,6 @@ func readDamageSet(r *Reader) (DamageSetComponent, bool) {
 	return readDamageTypes(r)
 }
 
-// readDamageTypes reads a holder set of damage types: 0 and a tag, or the
-// ID count plus one and the IDs. vanilla: ByteBufCodecs.holderSet
 func readDamageTypes(r *Reader) (DamageSetComponent, bool) {
 	set := DamageSetComponent{Present: true}
 	n := r.ReadVarInt()
@@ -157,8 +137,6 @@ func readDamageTypes(r *Reader) (DamageSetComponent, bool) {
 	return set, true
 }
 
-// readOptionalSound reads an optional sound holder, nil when absent.
-// vanilla: ByteBufCodecs.optional, SoundEvent.STREAM_CODEC
 func readOptionalSound(r *Reader) (*SoundHolder, bool) {
 	if !r.ReadBool() {
 		return nil, r.Err() == nil
@@ -170,8 +148,6 @@ func readOptionalSound(r *Reader) (*SoundHolder, bool) {
 	return &s, true
 }
 
-// BlocksAttacksOf returns an editable copy of the stack's own
-// minecraft:blocks_attacks, false for a stack without one.
 func (s ItemStack) BlocksAttacksOf() (BlocksAttacksComponent, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type != DataComponentBlocksAttacks {
@@ -187,8 +163,6 @@ func (s ItemStack) BlocksAttacksOf() (BlocksAttacksComponent, bool) {
 	return BlocksAttacksComponent{}, false
 }
 
-// SetBlocksAttacks lays a minecraft:blocks_attacks on the stack in its wire
-// shape, replacing any the stack had.
 func (s *ItemStack) SetBlocksAttacks(b BlocksAttacksComponent) {
 	var value Buffer
 	value.PutF32(b.BlockDelaySeconds)
@@ -217,7 +191,6 @@ func putDamageSet(b *Buffer, set DamageSetComponent) {
 	}
 }
 
-// putDamageTypes writes a holder set as readDamageTypes reads it.
 func putDamageTypes(b *Buffer, set DamageSetComponent) {
 	if set.Tag != "" {
 		b.PutVarInt(0)
@@ -237,15 +210,11 @@ func putOptionalSound(b *Buffer, s *SoundHolder) {
 	}
 }
 
-// readWeapon reads a minecraft:weapon value.
-// vanilla: Weapon.STREAM_CODEC
 func readWeapon(r *Reader) (WeaponComponent, bool) {
 	w := WeaponComponent{DamagePerAttack: r.ReadVarInt(), DisableBlockingSeconds: r.ReadF32()}
 	return w, r.Err() == nil && w.DamagePerAttack >= 0 && w.DisableBlockingSeconds >= 0
 }
 
-// WeaponOf returns the stack's own minecraft:weapon, false for a stack
-// without one.
 func (s ItemStack) WeaponOf() (WeaponComponent, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type != DataComponentWeapon {
@@ -258,7 +227,6 @@ func (s ItemStack) WeaponOf() (WeaponComponent, bool) {
 	return WeaponComponent{}, false
 }
 
-// SetWeapon lays a minecraft:weapon on the stack, replacing any the stack had.
 func (s *ItemStack) SetWeapon(w WeaponComponent) {
 	var value Buffer
 	value.PutVarInt(w.DamagePerAttack)

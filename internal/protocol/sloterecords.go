@@ -2,7 +2,6 @@ package protocol
 
 import "math"
 
-// RecordKind is the wire type of one record component field.
 type RecordKind uint8
 
 const (
@@ -17,39 +16,25 @@ const (
 	RecordNested
 )
 
-// FieldMode says how a field is absent in the stored shape.
 type FieldMode uint8
 
 const (
-	// FieldRequired has no default: the codec refuses a missing key.
 	FieldRequired FieldMode = iota
-	// FieldDefault falls back to Def, which the stored shape leaves out.
 	FieldDefault
-	// FieldOptional is an Optional<T>: a presence flag on the wire.
 	FieldOptional
 )
 
-// RecordField is one field of a record component's CODEC and STREAM_CODEC,
-// which share the field order.
 type RecordField struct {
-	Key  string
-	Kind RecordKind
-	Mode FieldMode
-	// Def is the FieldDefault value: bool, int32 (an enum's index
-	// included) or float32.
-	Def any
-	// Ranged bounds a VarInt or Float to [Min, Max].
+	Key      string
+	Kind     RecordKind
+	Mode     FieldMode
+	Def      any
 	Ranged   bool
 	Min, Max float64
-	// Names is an enum's constants by wire ID.
-	Names []string
-	// Fields is a RecordNested field's own record.
-	Fields []RecordField
+	Names    []string
+	Fields   []RecordField
 }
 
-// Resolvable is a ResolvableInt or ResolvableFloat: a constant, or the key
-// of a context provider when Provider is set.
-// vanilla: ResolvableInt.STREAM_CODEC, ResolvableFloat.STREAM_CODEC
 type Resolvable struct {
 	Provider string
 	Int      int32
@@ -79,10 +64,6 @@ func kineticCondition(key string) RecordField {
 	}}
 }
 
-// RecordComponents is the record components held as raw bytes whose only
-// reading is the codec round trip.
-// vanilla: UseEffects, SwingAnimation, KineticWeapon, PiercingWeapon,
-// CookingFuel, BrewingFuel, VillagerFood, MobVisibility
 var RecordComponents = map[int32][]RecordField{
 	DataComponentUseEffects: {
 		{Key: "can_sprint", Kind: RecordBool, Mode: FieldDefault, Def: false},
@@ -125,9 +106,6 @@ var RecordComponents = map[int32][]RecordField{
 	},
 }
 
-// ReadRecord reads one record's STREAM_CODEC as a value per field: bool,
-// int32, float32, Resolvable, SoundHolder, EntityTypeSet or []any for a
-// nested record, and nil for an absent optional.
 func ReadRecord(r *Reader, fields []RecordField) ([]any, bool) {
 	values := make([]any, len(fields))
 	for i, f := range fields {
@@ -176,7 +154,6 @@ func readRecordValue(r *Reader, f RecordField) (any, bool) {
 	}
 }
 
-// PutRecord writes values as ReadRecord reads them.
 func PutRecord(b *Buffer, fields []RecordField, values []any) {
 	for i, f := range fields {
 		if f.Mode == FieldOptional {
@@ -212,7 +189,6 @@ func PutRecord(b *Buffer, fields []RecordField, values []any) {
 	}
 }
 
-// Put writes the set as readEntitySet reads it.
 func (set EntityTypeSet) Put(b *Buffer) {
 	if set.Tag != "" {
 		b.PutVarInt(0)
@@ -225,8 +201,6 @@ func (set EntityTypeSet) Put(b *Buffer) {
 	}
 }
 
-// RecordOf returns the stack's own record component, false when it has
-// none or holds bytes that do not read.
 func (s ItemStack) RecordOf(component int32) ([]any, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type == component {
@@ -238,7 +212,6 @@ func (s ItemStack) RecordOf(component int32) ([]any, bool) {
 	return nil, false
 }
 
-// SetRecord lays a record component on the stack in its wire shape.
 func (s *ItemStack) SetRecord(component int32, values []any) {
 	var b Buffer
 	PutRecord(&b, RecordComponents[component], values)

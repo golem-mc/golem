@@ -1,9 +1,5 @@
 package protocol
 
-// BookPages returns how many pages the stack's written or writable book
-// content holds, and false for a stack carrying neither component. The
-// components are raw-held, so the count is read off their wire bytes.
-// vanilla: WrittenBookContent.STREAM_CODEC, WritableBookContent.STREAM_CODEC
 func (s ItemStack) BookPages() (int, bool) {
 	for _, raw := range s.Raw {
 		r := NewReader(raw.Data)
@@ -14,7 +10,7 @@ func (s ItemStack) BookPages() (int, bool) {
 				r.ReadString(32)
 			}
 			r.ReadString(32767)
-			r.ReadVarInt() // generation
+			r.ReadVarInt()
 		case DataComponentWritableBookContent:
 		default:
 			continue

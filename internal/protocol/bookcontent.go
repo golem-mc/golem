@@ -2,30 +2,20 @@ package protocol
 
 import "slices"
 
-// FilterablePage is one page of a writable book: its text and the filtered
-// twin the chat filter would substitute, nil when there is none.
-// vanilla: Filterable
 type FilterablePage struct {
 	Raw      string
 	Filtered *string
 }
 
-// WritableBook is minecraft:writable_book_content.
-// vanilla: WritableBookContent
 type WritableBook struct {
 	Pages []FilterablePage
 }
 
-// WrittenPage is one page of a signed book, a text component with its
-// filtered twin.
 type WrittenPage struct {
 	Raw      Text
 	Filtered *Text
 }
 
-// WrittenBook is minecraft:written_book_content. Generation counts the
-// copies made, 0 to 3.
-// vanilla: WrittenBookContent
 type WrittenBook struct {
 	Title         string
 	FilteredTitle *string
@@ -35,15 +25,10 @@ type WrittenBook struct {
 	Resolved      bool
 }
 
-// stringFits reports whether s, as the reader decodes it, is at most max
-// UTF-16 code units, the unit Java's String.length() and ReadString count.
 func stringFits(s string, maxUnits int) bool {
 	return utf16Len(utf8Replaced(s)) <= maxUnits
 }
 
-// SetWritableBook sets minecraft:writable_book_content; false for more pages
-// or longer text than the codec allows.
-// vanilla: WritableBookContent.STREAM_CODEC
 func (s *ItemStack) SetWritableBook(book WritableBook) bool {
 	if len(book.Pages) > 100 {
 		return false
@@ -60,19 +45,13 @@ func (s *ItemStack) SetWritableBook(book WritableBook) bool {
 			value.PutString(*page.Filtered)
 		}
 	}
-	// A copied stack shares the Raw backing array; the write must not reach
-	// the stack it came from.
 	s.Raw = slices.Clone(s.Raw)
 	s.putRaw(RawComponent{Type: DataComponentWritableBookContent, Data: value.Bytes()})
 	return true
 }
 
-// RemoveWritableBook drops the stack's minecraft:writable_book_content from
-// its patch.
 func (s *ItemStack) RemoveWritableBook() { s.dropRaw(DataComponentWritableBookContent) }
 
-// WritableBookOf returns the stack's writable book content and whether it
-// carries a whole one.
 func (s ItemStack) WritableBookOf() (WritableBook, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type != DataComponentWritableBookContent {
@@ -88,9 +67,6 @@ func (s ItemStack) WritableBookOf() (WritableBook, bool) {
 	return WritableBook{}, false
 }
 
-// writableBookValue decodes a writable book: the pages, each a string and
-// its optional filtered twin, a hundred of them at most.
-// vanilla: WritableBookContent.STREAM_CODEC
 func writableBookValue(r *Reader) (WritableBook, bool) {
 	pages := r.ReadVarInt()
 	if r.Err() != nil || pages < 0 || pages > 100 {
@@ -111,9 +87,6 @@ func writableBookValue(r *Reader) (WritableBook, bool) {
 	return book, true
 }
 
-// SetWrittenBook sets minecraft:written_book_content; false for a title,
-// author or generation outside the codec's bounds.
-// vanilla: WrittenBookContent.STREAM_CODEC
 func (s *ItemStack) SetWrittenBook(book WrittenBook) bool {
 	if !stringFits(book.Title, 32) ||
 		(book.FilteredTitle != nil && !stringFits(*book.FilteredTitle, 32)) ||
@@ -143,8 +116,6 @@ func (s *ItemStack) SetWrittenBook(book WrittenBook) bool {
 	return true
 }
 
-// WrittenBookOf returns the stack's written book content and whether it
-// carries a whole one.
 func (s ItemStack) WrittenBookOf() (WrittenBook, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type != DataComponentWrittenBookContent {
@@ -160,14 +131,6 @@ func (s ItemStack) WrittenBookOf() (WrittenBook, bool) {
 	return WrittenBook{}, false
 }
 
-// writtenBookValue decodes title (and its optional filtered twin), author,
-// copy count (at most 3, as WrittenBookContent's constructor insists),
-// pages and the resolved flag, pages as strictly as the codec. The page list
-// has no count limit, so each page's budget bounds it and the count does
-// not preallocate. readPage is ReadText for a stack a client sent, which
-// keeps only what the model holds, and ReadComponentText for one the server
-// stored.
-// vanilla: WrittenBookContent.STREAM_CODEC
 func writtenBookValue(r *Reader, readPage func(*Reader) (Text, bool)) (WrittenBook, bool) {
 	var book WrittenBook
 	book.Title = r.ReadString(32)

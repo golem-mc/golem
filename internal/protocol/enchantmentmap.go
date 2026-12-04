@@ -5,8 +5,6 @@ import (
 	"slices"
 )
 
-// EnchantmentIDs returns the retained traversal, with deterministic construction for map literals.
-// Vanilla's holder hash-map ties depend on JVM identities; retain each decoded map's traversal.
 func (s ItemStack) EnchantmentIDs(stored bool) []int32 {
 	levels, order := s.Enchantments, s.enchantmentOrder
 	if stored {
@@ -30,9 +28,6 @@ func (s ItemStack) EnchantmentIDs(stored bool) []int32 {
 	return ids
 }
 
-// SetEnchantments replaces a component without sharing writable maps or traversal with copies.
-// An explicit order belongs to a codec read; mutations retain surviving entries.
-// vanilla: ItemEnchantments.CODEC/STREAM_CODEC, ItemEnchantments.Mutable.toImmutable
 func (s *ItemStack) SetEnchantments(stored bool, levels map[int32]int32, order ...int32) {
 	if len(order) == 0 {
 		order = s.EnchantmentIDs(stored)
@@ -56,8 +51,6 @@ func (s *ItemStack) SetEnchantments(stored bool, levels map[int32]int32, order .
 	}
 }
 
-// SetEnchantment sets or removes one level while isolating copied stacks.
-// vanilla: ItemEnchantments.Mutable.set
 func (s *ItemStack) SetEnchantment(stored bool, id, level int32) {
 	levels := s.Enchantments
 	if stored {

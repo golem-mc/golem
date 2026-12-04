@@ -7,20 +7,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// Components a block entity's item carries (banner patterns, a head's
-// profile and note block sound, bees, pot sherds). Reading them is
-// readRawValue's check; they are written here too because a ctrl-pick turns
-// a block entity's tag into them, in the shape the reader checks.
-
-// dyeColorCount is the size of DyeColor, which a banner layer's dye ID
-// indexes; the registry is client-built-in and never sent.
 const dyeColorCount = 16
 
-// BannerPatternLayer is one banner layer: a banner_pattern registry ID and a
-// DyeColor ID. The wire carries the pattern as ID plus one, zero for an
-// inline pattern, whose asset and translation key the layer holds with
-// Pattern at -1.
-// vanilla: BannerPatternLayers.Layer
 type BannerPatternLayer struct {
 	Pattern        int32
 	Dye            int32
@@ -28,10 +16,6 @@ type BannerPatternLayer struct {
 	TranslationKey string
 }
 
-// SetBannerPatterns sets minecraft:banner_patterns, false for a pattern or
-// dye out of range, which the reading client would refuse. A layer without
-// a registry pattern writes its inline asset and key.
-// vanilla: BannerPatternLayers.STREAM_CODEC
 func (s *ItemStack) SetBannerPatterns(layers []BannerPatternLayer) bool {
 	for _, layer := range layers {
 		if layer.Dye < 0 || layer.Dye >= dyeColorCount {
@@ -59,15 +43,11 @@ func (s *ItemStack) SetBannerPatterns(layers []BannerPatternLayer) bool {
 		}
 		value.PutVarInt(layer.Dye)
 	}
-	// A copy (a creative middle-click clone) shares Raw's backing array, so
-	// the write below must not reach the original.
 	s.Raw = slices.Clone(s.Raw)
 	s.putRaw(RawComponent{Type: DataComponentBannerPatterns, Data: value.Bytes()})
 	return true
 }
 
-// BannerPatternsOf returns the stack's banner layers; false when it has
-// none or the value does not read.
 func (s ItemStack) BannerPatternsOf() ([]BannerPatternLayer, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type != DataComponentBannerPatterns {
@@ -83,15 +63,11 @@ func (s ItemStack) BannerPatternsOf() ([]BannerPatternLayer, bool) {
 	return nil, false
 }
 
-// bannerPatternsValue decodes banner layers, reporting whether whole. A
-// pattern is 0 and an inline asset and key (Pattern -1), or registry ID plus
-// one. Any VarInt dye is accepted; out of range reads as the first colour.
 func bannerPatternsValue(r *Reader) ([]BannerPatternLayer, bool) {
 	count := r.ReadVarInt()
 	if r.Err() != nil || count < 0 {
 		return nil, false
 	}
-	// A layer is at least two bytes on the wire, the pattern and the dye.
 	layers := make([]BannerPatternLayer, 0, min(count, int32(r.Remaining()/2)))
 	for range count {
 		layer := BannerPatternLayer{Pattern: -1}
@@ -120,8 +96,6 @@ func bannerPatternsValue(r *Reader) ([]BannerPatternLayer, bool) {
 	return layers, true
 }
 
-// ProfileProperty is one property of a game profile: its name and value and,
-// when the game's own service signed it, the signature.
 type ProfileProperty struct {
 	Name      string
 	Value     string
@@ -129,9 +103,6 @@ type ProfileProperty struct {
 	Signed    bool
 }
 
-// SkinPatch is a profile's optional skin: body, cape and elytra texture
-// locations and the arm model ("slim" or "wide"); empty is absent.
-// vanilla: PlayerSkin.Patch
 type SkinPatch struct {
 	Body   string
 	Cape   string
@@ -139,9 +110,6 @@ type SkinPatch struct {
 	Model  string
 }
 
-// Profile is minecraft:profile: name, UUID, properties and skin patch. The
-// full shape has both name and UUID; the partial one may omit either.
-// vanilla: ResolvableProfile
 type Profile struct {
 	UUID       uuid.UUID
 	Name       string
@@ -151,11 +119,6 @@ type Profile struct {
 	Skin       SkinPatch
 }
 
-// SetProfile sets minecraft:profile, full when both name and UUID are set,
-// partial otherwise; false for what the reading client would refuse: an
-// over-long name, property or signature, more than sixteen properties, or a
-// texture or model the parser would refuse.
-// vanilla: ResolvableProfile.STREAM_CODEC
 func (s *ItemStack) SetProfile(p Profile) bool {
 	var value Buffer
 	if p.HasName && p.HasUUID {
@@ -182,7 +145,6 @@ func (s *ItemStack) SetProfile(p Profile) bool {
 			value.PutString(prop.Signature)
 		}
 	}
-	// The skin patch: each texture and the model, present or absent.
 	for _, tex := range []string{p.Skin.Body, p.Skin.Cape, p.Skin.Elytra} {
 		value.PutBool(tex != "")
 		if tex != "" {
@@ -193,8 +155,6 @@ func (s *ItemStack) SetProfile(p Profile) bool {
 	if p.Skin.Model != "" {
 		value.PutBool(p.Skin.Model == "slim")
 	}
-	// Reading the value back is what enforces the codec's string limits, in
-	// the code units the client counts.
 	if r := NewReader(value.Bytes()); !readProfile(r) || r.Remaining() != 0 {
 		return false
 	}
@@ -203,8 +163,6 @@ func (s *ItemStack) SetProfile(p Profile) bool {
 	return true
 }
 
-// ProfileOf returns the profile a stack's minecraft:profile component holds,
-// reporting false for a stack without one or whose value does not read.
 func (s ItemStack) ProfileOf() (Profile, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type != DataComponentProfile {
@@ -220,8 +178,6 @@ func (s ItemStack) ProfileOf() (Profile, bool) {
 	return Profile{}, false
 }
 
-// profileValue decodes a profile value: the name and UUID, the properties and
-// the skin patch, and reports whether it is whole.
 func profileValue(r *Reader) (Profile, bool) {
 	var p Profile
 	if r.ReadBool() {
@@ -261,9 +217,6 @@ func profileValue(r *Reader) (Profile, bool) {
 	return p, true
 }
 
-// skinPatchValue decodes three optional texture identifiers and an optional
-// model flag ("slim" set, "wide" clear).
-// vanilla: PlayerSkin.Patch.STREAM_CODEC
 func skinPatchValue(r *Reader) (SkinPatch, bool) {
 	var p SkinPatch
 	for _, dst := range []*string{&p.Body, &p.Cape, &p.Elytra} {
@@ -287,9 +240,6 @@ func skinPatchValue(r *Reader) (SkinPatch, bool) {
 	return p, true
 }
 
-// SetNoteBlockSound sets minecraft:note_block_sound (what a note block or
-// head plays); false for an identifier the parser would refuse.
-// vanilla: DataComponents.NOTE_BLOCK_SOUND, Identifier.STREAM_CODEC
 func (s *ItemStack) SetNoteBlockSound(id string) bool {
 	if !ValidIdentifier(id) {
 		return false
@@ -301,8 +251,6 @@ func (s *ItemStack) SetNoteBlockSound(id string) bool {
 	return true
 }
 
-// NoteBlockSoundOf returns the resource location the stack's
-// minecraft:note_block_sound names, reporting false for a stack without one.
 func (s ItemStack) NoteBlockSoundOf() (string, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type != DataComponentNoteBlockSound {
@@ -318,8 +266,6 @@ func (s ItemStack) NoteBlockSoundOf() (string, bool) {
 	return "", false
 }
 
-// JukeboxPlayableOf returns the jukebox_song registry ID, false without a
-// component or for an inline song, whose wire value is only relayed.
 func (s ItemStack) JukeboxPlayableOf() (int32, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type != DataComponentJukeboxPlayable {
@@ -335,8 +281,6 @@ func (s ItemStack) JukeboxPlayableOf() (int32, bool) {
 	return 0, false
 }
 
-// SetJukeboxPlayable sets minecraft:jukebox_playable to a jukebox_song ID.
-// vanilla: JukeboxPlayable.STREAM_CODEC
 func (s *ItemStack) SetJukeboxPlayable(id int32) {
 	var value Buffer
 	value.PutVarInt(id + 1)
@@ -344,10 +288,6 @@ func (s *ItemStack) SetJukeboxPlayable(id int32) {
 	s.putRaw(RawComponent{Type: DataComponentJukeboxPlayable, Data: value.Bytes()})
 }
 
-// SetPotDecorations sets minecraft:pot_decorations: back, left, right,
-// front, each an item template or an empty stack for an absent side; false
-// for a template that would not encode.
-// vanilla: PotDecorations.STREAM_CODEC
 func (s *ItemStack) SetPotDecorations(sides [4]ItemStack) bool {
 	var value Buffer
 	for _, side := range sides {
@@ -366,8 +306,6 @@ func (s *ItemStack) SetPotDecorations(sides [4]ItemStack) bool {
 	return true
 }
 
-// PotDecorationsOf returns the templates back, left, right, front, an empty
-// stack for an absent side; false when the component is absent or unreadable.
 func (s ItemStack) PotDecorationsOf() ([4]ItemStack, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type != DataComponentPotDecorations {
@@ -383,8 +321,6 @@ func (s ItemStack) PotDecorationsOf() ([4]ItemStack, bool) {
 	return [4]ItemStack{}, false
 }
 
-// potDecorationsValue decodes the four optional item templates, an empty
-// stack for an absent side.
 func potDecorationsValue(r *Reader, depth int) ([4]ItemStack, bool) {
 	var sides [4]ItemStack
 	for i := range sides {
@@ -404,23 +340,15 @@ func potDecorationsValue(r *Reader, depth int) ([4]ItemStack, bool) {
 	return sides, true
 }
 
-// readNoteBlockSound reads minecraft:note_block_sound, a bare resource
-// location.
-// vanilla: Identifier.STREAM_CODEC
 func readNoteBlockSound(r *Reader) bool {
 	return readIdentifier(r)
 }
 
-// readPotDecorations reads minecraft:pot_decorations.
-// vanilla: PotDecorations.STREAM_CODEC
 func readPotDecorations(r *Reader, depth int) bool {
 	_, ok := potDecorationsValue(r, depth)
 	return ok
 }
 
-// Bee is one beehive occupant: entity type ID, network NBT (without its
-// "id"), and ticks spent and required in the hive.
-// vanilla: BeehiveBlockEntity.Occupant
 type Bee struct {
 	EntityType     int32
 	Data           nbt.CompoundTag
@@ -428,9 +356,6 @@ type Bee struct {
 	MinTicksInHive int32
 }
 
-// SetBees sets minecraft:bees; false for an entity type out of range or
-// entity data that would not encode.
-// vanilla: BeehiveBlockEntity.Occupant.STREAM_CODEC
 func (s *ItemStack) SetBees(bees []Bee) bool {
 	var value Buffer
 	value.PutVarInt(int32(len(bees)))
@@ -452,8 +377,6 @@ func (s *ItemStack) SetBees(bees []Bee) bool {
 	return true
 }
 
-// BeesOf returns the occupants the stack's minecraft:bees component holds,
-// reporting false for a stack without one or whose bees do not read.
 func (s ItemStack) BeesOf() ([]Bee, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type != DataComponentBees {
@@ -469,21 +392,16 @@ func (s ItemStack) BeesOf() ([]Bee, bool) {
 	return nil, false
 }
 
-// readBees reads minecraft:bees off a stack's arrival.
-// vanilla: BeehiveBlockEntity.Occupant.STREAM_CODEC
 func readBees(r *Reader) bool {
 	_, ok := beesValue(r)
 	return ok
 }
 
-// beesValue decodes a count, then each bee's type, NBT and two tick counts.
 func beesValue(r *Reader) ([]Bee, bool) {
 	count := r.ReadVarInt()
 	if r.Err() != nil || count < 0 {
 		return nil, false
 	}
-	// A bee is at least five bytes on the wire: the type, an empty compound's
-	// two and the two tick counts.
 	bees := make([]Bee, 0, min(count, int32(r.Remaining()/5)))
 	for range count {
 		entityType := r.ReadVarInt()
@@ -518,9 +436,6 @@ func beesValue(r *Reader) ([]Bee, bool) {
 	return bees, true
 }
 
-// SetBaseColor sets minecraft:base_color, a shield's base dye; false out of
-// range.
-// vanilla: DyeColor.STREAM_CODEC
 func (s *ItemStack) SetBaseColor(dye int32) bool {
 	if dye < 0 || dye >= dyeColorCount {
 		return false
@@ -532,9 +447,6 @@ func (s *ItemStack) SetBaseColor(dye int32) bool {
 	return true
 }
 
-// BaseColorOf returns minecraft:base_color's dye, out of range as white;
-// false when absent or unreadable.
-// vanilla: DyeColor.BY_ID (OutOfBoundsStrategy.ZERO)
 func (s ItemStack) BaseColorOf() (int32, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type != DataComponentBaseColor {
@@ -553,17 +465,11 @@ func (s ItemStack) BaseColorOf() (int32, bool) {
 	return 0, false
 }
 
-// readBaseColor reads any VarInt; out of range is the first colour.
-// vanilla: DyeColor.STREAM_CODEC
 func readBaseColor(r *Reader) bool {
 	r.ReadVarInt()
 	return r.Err() == nil
 }
 
-// SignText is minecraft:sign_text_front or sign_text_back: four line
-// components, the filtered lines when they differ (nil for none), a DyeColor
-// ID and glow.
-// vanilla: SignText.STREAM_CODEC
 type SignText struct {
 	Messages [4]nbt.Tag
 	Filtered *[4]nbt.Tag
@@ -571,7 +477,6 @@ type SignText struct {
 	Glowing  bool
 }
 
-// signTextComponent is the component type for a side.
 func signTextComponent(front bool) int32 {
 	if front {
 		return DataComponentSignTextFront
@@ -579,7 +484,6 @@ func signTextComponent(front bool) int32 {
 	return DataComponentSignTextBack
 }
 
-// SetSignText sets one side's sign text component.
 func (s *ItemStack) SetSignText(front bool, text SignText) {
 	var value Buffer
 	for _, line := range text.Messages {
@@ -597,8 +501,6 @@ func (s *ItemStack) SetSignText(front bool, text SignText) {
 	s.putRaw(RawComponent{Type: signTextComponent(front), Data: value.Bytes()})
 }
 
-// SignTextOf returns one side's sign text component, false for a stack
-// without it.
 func (s ItemStack) SignTextOf(front bool) (SignText, bool) {
 	component := signTextComponent(front)
 	for _, raw := range s.Raw {
@@ -612,16 +514,11 @@ func (s ItemStack) SignTextOf(front bool) (SignText, bool) {
 	return SignText{}, false
 }
 
-// readSignText checks a sign text component off a stack's arrival.
 func readSignText(r *Reader) bool {
 	_, ok := signTextValue(r)
 	return ok
 }
 
-// signTextValue decodes four components, an optional four filtered ones, a
-// dye and glow. Any VarInt dye is accepted; the client reads one out of range
-// as white.
-// vanilla: SignText.STREAM_CODEC, DyeColor.STREAM_CODEC
 func signTextValue(r *Reader) (SignText, bool) {
 	var text SignText
 	if !readSignLines(r, &text.Messages) {
@@ -639,8 +536,6 @@ func signTextValue(r *Reader) (SignText, bool) {
 	return text, r.Err() == nil
 }
 
-// readSignLines reads four network NBT text components.
-// vanilla: ComponentSerialization.STREAM_CODEC
 func readSignLines(r *Reader, lines *[4]nbt.Tag) bool {
 	for i := range lines {
 		line, ok := ReadComponentText(r)
@@ -652,14 +547,11 @@ func readSignLines(r *Reader, lines *[4]nbt.Tag) bool {
 	return true
 }
 
-// SetWaxed sets minecraft:waxed, a unit: its presence is the value.
-// vanilla: DataComponents.WAXED
 func (s *ItemStack) SetWaxed() {
 	s.Raw = slices.Clone(s.Raw)
 	s.putRaw(RawComponent{Type: DataComponentWaxed})
 }
 
-// Waxed reports whether the stack carries minecraft:waxed.
 func (s ItemStack) Waxed() bool {
 	for _, raw := range s.Raw {
 		if raw.Type == DataComponentWaxed {

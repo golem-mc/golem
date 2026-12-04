@@ -2,18 +2,13 @@ package protocol
 
 import "slices"
 
-// CustomModelData is minecraft:custom_model_data, the values a resource
-// pack's item model selects on.
-// vanilla: CustomModelData
 type CustomModelData struct {
 	Floats  []float32
 	Flags   []bool
 	Strings []string
-	Colors  []int32 // RGB
+	Colors  []int32
 }
 
-// SetCustomModelData lays minecraft:custom_model_data on the stack.
-// vanilla: CustomModelData.STREAM_CODEC
 func (s *ItemStack) SetCustomModelData(d CustomModelData) {
 	var b Buffer
 	b.PutVarInt(int32(len(d.Floats)))
@@ -36,8 +31,6 @@ func (s *ItemStack) SetCustomModelData(d CustomModelData) {
 	s.putRaw(RawComponent{Type: DataComponentCustomModelData, Data: b.Bytes()})
 }
 
-// CustomModelDataOf returns the stack's minecraft:custom_model_data, false
-// when it carries none or its value does not read.
 func (s ItemStack) CustomModelDataOf() (CustomModelData, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type == DataComponentCustomModelData {
@@ -47,9 +40,6 @@ func (s ItemStack) CustomModelDataOf() (CustomModelData, bool) {
 	return CustomModelData{}, false
 }
 
-// readCustomModelData reads the four counted lists: floats, flags, strings
-// of at most 32767 code units and int colours.
-// vanilla: CustomModelData.STREAM_CODEC
 func readCustomModelData(r *Reader) (CustomModelData, bool) {
 	var d CustomModelData
 	count := func() int {
@@ -90,10 +80,6 @@ func readCustomModelData(r *Reader) (CustomModelData, bool) {
 	return d, true
 }
 
-// ContainerLoot is minecraft:container_loot, the table a placed container
-// rolls into its slots on first open; the zero value is absence. It has no
-// network codec, so it lives only in the server's slots and saved files.
-// vanilla: DataComponents.CONTAINER_LOOT, SeededContainerLoot
 type ContainerLoot struct {
 	Table string
 	Seed  int64

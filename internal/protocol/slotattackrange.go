@@ -2,8 +2,6 @@ package protocol
 
 import "slices"
 
-// AttackRangeComponent is a stack's own minecraft:attack_range, in blocks.
-// vanilla: AttackRange.STREAM_CODEC
 type AttackRangeComponent struct {
 	MinReach, MaxReach                 float32
 	MinCreativeReach, MaxCreativeReach float32
@@ -11,7 +9,6 @@ type AttackRangeComponent struct {
 	MobFactor                          float32
 }
 
-// readAttackRange reads the six floats of AttackRange.STREAM_CODEC.
 func readAttackRange(r *Reader) (AttackRangeComponent, bool) {
 	a := AttackRangeComponent{
 		MinReach: r.ReadF32(), MaxReach: r.ReadF32(),
@@ -21,7 +18,6 @@ func readAttackRange(r *Reader) (AttackRangeComponent, bool) {
 	return a, r.Err() == nil && finite(a.MinReach, a.MaxReach, a.MinCreativeReach, a.MaxCreativeReach, a.HitboxMargin, a.MobFactor)
 }
 
-// AttackRangeOf returns the stack's own minecraft:attack_range, if present.
 func (s ItemStack) AttackRangeOf() (AttackRangeComponent, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type == DataComponentAttackRange {
@@ -33,7 +29,6 @@ func (s ItemStack) AttackRangeOf() (AttackRangeComponent, bool) {
 	return AttackRangeComponent{}, false
 }
 
-// SetAttackRange replaces the stack's own minecraft:attack_range.
 func (s *ItemStack) SetAttackRange(a AttackRangeComponent) {
 	var value Buffer
 	value.PutF32(a.MinReach)

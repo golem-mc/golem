@@ -1,9 +1,5 @@
 package protocol
 
-// ToolComponent is a stack's own minecraft:tool, which replaces the item's
-// default one for every digging rule. Its rules' block sets stay as the wire
-// carries them; the rules package matches them against a block.
-// vanilla: Tool.STREAM_CODEC
 type ToolComponent struct {
 	Rules                      []ToolRule
 	DefaultMiningSpeed         float32
@@ -11,8 +7,6 @@ type ToolComponent struct {
 	CanDestroyBlocksInCreative bool
 }
 
-// ToolRule is one rule of a ToolComponent. HasSpeed and HasCorrect say
-// whether the rule carries the optional Speed and Correct.
 type ToolRule struct {
 	Blocks     BlockPredicateSet
 	Speed      float32
@@ -21,15 +15,11 @@ type ToolRule struct {
 	HasCorrect bool
 }
 
-// readTool reads a minecraft:tool value: the rules, the default mining
-// speed, the damage per block and the creative flag.
-// vanilla: Tool.STREAM_CODEC, Tool.Rule.STREAM_CODEC
 func readTool(r *Reader) (ToolComponent, bool) {
 	count := r.ReadVarInt()
 	if r.Err() != nil || count < 0 {
 		return ToolComponent{}, false
 	}
-	// A rule is at least a set count and two absent flags.
 	t := ToolComponent{Rules: make([]ToolRule, 0, min(count, int32(r.Remaining()/3)))}
 	for range count {
 		set, ok := readBlockSet(r)
@@ -57,8 +47,6 @@ func readTool(r *Reader) (ToolComponent, bool) {
 	return t, true
 }
 
-// ToolOf returns the stack's own minecraft:tool, false for a stack without
-// one, which digs by its item's default.
 func (s ItemStack) ToolOf() (ToolComponent, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type != DataComponentTool {
@@ -71,8 +59,6 @@ func (s ItemStack) ToolOf() (ToolComponent, bool) {
 	return ToolComponent{}, false
 }
 
-// SetTool lays a minecraft:tool on the stack in its wire shape, replacing any
-// the stack had.
 func (s *ItemStack) SetTool(t ToolComponent) {
 	var value Buffer
 	value.PutVarInt(int32(len(t.Rules)))
@@ -94,7 +80,6 @@ func (s *ItemStack) SetTool(t ToolComponent) {
 	s.putRaw(RawComponent{Type: DataComponentTool, Data: value.Bytes()})
 }
 
-// putBlockSet writes a holder set in the shape readBlockSet reads.
 func putBlockSet(b *Buffer, set BlockPredicateSet) {
 	if set.Tag != "" {
 		b.PutVarInt(0)

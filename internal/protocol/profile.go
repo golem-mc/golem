@@ -8,11 +8,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// ProfileToTag converts minecraft:profile wire bytes into a skull block
-// entity's compound: "id" as an int array, "name", "properties", and the
-// skin's "texture", "cape", "elytra" and "model". false for bytes the codec
-// does not read.
-// vanilla: ResolvableProfile.STREAM_CODEC, ExtraCodecs.STORED_GAME_PROFILE
 func ProfileToTag(raw []byte) (nbt.Compound, bool) {
 	tag := nbt.Compound{}
 	if !writeProfileTag(raw, tag) {
@@ -21,7 +16,6 @@ func ProfileToTag(raw []byte) (nbt.Compound, bool) {
 	return tag, true
 }
 
-// OrderedProfileToTag retains the ResolvableProfile codec's compound insertion history.
 func OrderedProfileToTag(raw []byte) (*nbt.OrderedCompound, bool) {
 	tag := &nbt.OrderedCompound{}
 	if !writeProfileTag(raw, tag) {
@@ -30,7 +24,6 @@ func OrderedProfileToTag(raw []byte) (*nbt.OrderedCompound, bool) {
 	return tag, true
 }
 
-// vanilla: ResolvableProfile.CODEC, ExtraCodecs.STORED_GAME_PROFILE, PlayerSkin.Patch.MAP_CODEC
 func writeProfileTag(raw []byte, tag nbt.CompoundTag) bool {
 	r := NewReader(raw)
 	var id uuid.UUID
@@ -75,7 +68,6 @@ func writeProfileTag(raw []byte, tag nbt.CompoundTag) bool {
 	if !ok {
 		return false
 	}
-	// Stored GameProfile writes id before name; Partial writes name before id.
 	if !complete && hasName {
 		tag.Set("name", nbt.String(name))
 	}
@@ -103,11 +95,6 @@ func writeProfileTag(raw []byte, tag nbt.CompoundTag) bool {
 	return true
 }
 
-// ProfileFromTag is ProfileToTag's inverse: complete shape with both id and
-// name, partial otherwise. A property without name or value is dropped;
-// anything past the wire codec's limits refuses the whole, since the client
-// would drop the packet carrying it.
-// vanilla: ResolvableProfile.STREAM_CODEC
 func ProfileFromTag(tag nbt.Compound) ([]byte, bool) {
 	var id uuid.UUID
 	hasID := false
@@ -153,7 +140,6 @@ func ProfileFromTag(tag nbt.Compound) ([]byte, bool) {
 			properties = append(properties, property)
 		}
 	case nbt.CompoundTag:
-		// The map shape groups a property's values under its name.
 		if len(props.Entries()) > 16 {
 			return nil, false
 		}
@@ -244,14 +230,10 @@ func ProfileFromTag(tag nbt.Compound) ([]byte, bool) {
 	return b.Bytes(), true
 }
 
-// UUIDWords is nbt.UUIDWords.
 func UUIDWords(tag nbt.Tag) ([]int32, bool) {
 	return nbt.UUIDWords(tag)
 }
 
-// HasDisallowedNameChar reports whether a player name holds a character the
-// name codec allows none of: everything outside printable ASCII.
-// vanilla: StringUtil.isValidPlayerName
 func HasDisallowedNameChar(name string) bool {
 	for _, c := range name {
 		if c <= 32 || c >= 127 {
@@ -261,9 +243,6 @@ func HasDisallowedNameChar(name string) bool {
 	return false
 }
 
-// ProfileTag is the stack's minecraft:profile component as the compound
-// OrderedProfileToTag writes, reporting false for a stack without one or whose
-// value does not read.
 func (s ItemStack) ProfileTag() (*nbt.OrderedCompound, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type == DataComponentProfile {
@@ -273,9 +252,6 @@ func (s ItemStack) ProfileTag() (*nbt.OrderedCompound, bool) {
 	return nil, false
 }
 
-// ProfileName is the player name the stack's minecraft:profile component
-// carries, which a named player head's display name is built from. ok is
-// false when the stack carries no profile or the profile names no player.
 func (s ItemStack) ProfileName() (string, bool) {
 	tag, ok := s.ProfileTag()
 	if !ok {
@@ -285,8 +261,6 @@ func (s ItemStack) ProfileName() (string, bool) {
 	return string(name), ok
 }
 
-// SkipProfile reads one minecraft:profile value off r and reports whether it
-// was whole.
 func SkipProfile(r *Reader) bool {
 	_, ok := profileValue(r)
 	return ok

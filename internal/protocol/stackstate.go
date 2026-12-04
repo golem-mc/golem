@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// BlockStatePropertiesTag returns the native block-state property traversal.
 func (s ItemStack) BlockStatePropertiesTag() (*nbt.OrderedCompound, bool) {
 	for _, raw := range s.Raw {
 		if raw.Type == DataComponentBlockState {
@@ -21,8 +20,6 @@ func (s ItemStack) BlockStatePropertiesTag() (*nbt.OrderedCompound, bool) {
 	return nil, false
 }
 
-// SetBlockStatePropertiesTag retains CODEC traversal separately from STREAM_CODEC's hash map.
-// vanilla: BlockItemStateProperties.CODEC, BlockItemStateProperties.STREAM_CODEC
 func (s *ItemStack) SetBlockStatePropertiesTag(tag nbt.CompoundTag) bool {
 	var value Buffer
 	value.PutVarInt(int32(len(tag.Entries())))
@@ -48,7 +45,6 @@ func sameBlockStateProperties(a, b RawComponent) bool {
 	return a.blockState != nil && b.blockState != nil && nbt.Equal(a.blockState, b.blockState)
 }
 
-// vanilla: ByteBufCodecs.map, Object2ObjectOpenHashMap iteration
 func (raw *RawComponent) decodeBlockStateProperties() {
 	if raw.Type != DataComponentBlockState || raw.blockState != nil {
 		return
@@ -103,7 +99,6 @@ func (raw *RawComponent) decodeBlockStateProperties() {
 	raw.blockState = tag
 }
 
-// vanilla: String.hashCode, HashCommon.mix
 func fastutilStringHash(key string) uint32 {
 	var hash uint32
 	for _, unit := range utf16.Encode([]rune(key)) {
@@ -113,15 +108,12 @@ func fastutilStringHash(key string) uint32 {
 	return hash ^ (hash >> 16)
 }
 
-// SetDebugStickState replaces the codec's selections, retaining their traversal.
 func (s *ItemStack) SetDebugStickState(entries map[string]string, keys []string) {
 	s.DebugStick, s.debugStickOrder = maps.Clone(entries), slices.Clone(keys)
 	s.clearRemoval(DataComponentDebugStickState)
 	s.NotePatch(DataComponentDebugStickState)
 }
 
-// DebugStickTag writes selections in their native traversal.
-// vanilla: DebugStickState.CODEC
 func (s ItemStack) DebugStickTag() *nbt.OrderedCompound {
 	tag := nbt.NewOrderedCompound(len(s.DebugStick))
 	for _, key := range s.debugStickOrder {
@@ -140,8 +132,6 @@ func (s ItemStack) DebugStickTag() *nbt.OrderedCompound {
 	return tag
 }
 
-// SetDebugStickProperty isolates a selection change from copied stacks.
-// vanilla: DebugStickState.withProperty, Util.copyAndPut
 func (s *ItemStack) SetDebugStickProperty(block, property string) {
 	tag := s.DebugStickTag()
 	tag.Set(block, nbt.String(property))

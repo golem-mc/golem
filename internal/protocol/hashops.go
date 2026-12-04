@@ -10,21 +10,8 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// crc32cTable is CRC32C — the Castagnoli polynomial the game's hash ops run
-// on, not the plain CRC32 of most checksums in the wild.
 var crc32cTable = crc32.MakeTable(crc32.Castagnoli)
 
-// The hashed slot checksums. The wiki leaves them undocumented, and they are
-// not CRC32C of the wire bytes: vanilla hashes each component through its
-// serialization codec with HashOps over CRC32C (ServerPlayer's slot
-// synchronizer), read here off the bytecode.
-//
-// A number hashes as its tag and little-endian bytes, a string as its tag
-// and UTF-16 units, a compound as map start, entries in hashed-key order,
-// map end. The claim carries the four digest bytes as a little-endian int.
-
-// The tags a hashed value opens and closes with, one byte ahead of its
-// contents.
 const (
 	hashTagEmpty      = 0x01
 	hashTagMapStart   = 0x02
@@ -39,21 +26,13 @@ const (
 	hashTagDouble     = 0x0B
 	hashTagString     = 0x0C
 	hashTagBoolean    = 0x0D
-	hashByteArrayTags = 0x0E // through to the long array's end tag, in steps of two
+	hashByteArrayTags = 0x0E
 )
 
-// EnchantmentName resolves an enchantment ID to its component name; the
-// registry package installs it. Nil makes an enchantment's checksum
-// uncomputable, so the slot is corrected rather than confirmed.
 var EnchantmentName func(id int32) (string, bool)
 
-// ItemName resolves an item ID to its registry name, which container
-// components hash by; the registry package installs it. Nil makes a
-// container's checksum uncomputable, so the slot is corrected.
 var ItemName func(id int32) (string, bool)
 
-// componentNames are the registry keys component types hash under,
-// constants of this version like their IDs.
 var componentNames = map[int32]string{
 	DataComponentDamage:                   "minecraft:damage",
 	DataComponentUnbreakable:              "minecraft:unbreakable",
@@ -65,8 +44,6 @@ var componentNames = map[int32]string{
 	DataComponentContainer:                "minecraft:container",
 }
 
-// hashBuilder feeds the bytes a hashed value is made of; its sum is the
-// CRC32C digest the checksums are taken from.
 type hashBuilder struct {
 	buf []byte
 }
@@ -74,8 +51,6 @@ type hashBuilder struct {
 func (h *hashBuilder) putByte(b byte)    { h.buf = append(h.buf, b) }
 func (h *hashBuilder) putRaw(raw []byte) { h.buf = append(h.buf, raw...) }
 
-// putIntLE writes the four bytes a little-endian integer is hashed as, the
-// order Guava's hasher feeds every primitive in.
 func (h *hashBuilder) putIntLE(v int32) {
 	h.buf = binary.LittleEndian.AppendUint32(h.buf, uint32(v))
 }
@@ -84,7 +59,6 @@ func (h *hashBuilder) putLongLE(v int64) {
 	h.buf = binary.LittleEndian.AppendUint64(h.buf, uint64(v))
 }
 
-// putF32LE writes the four bytes a float is hashed as, its own bit pattern.
 func (h *hashBuilder) putF32LE(v float32) {
 	h.buf = binary.LittleEndian.AppendUint32(h.buf, math.Float32bits(v))
 }
@@ -93,8 +67,6 @@ func (h *hashBuilder) putF64LE(v float64) {
 	h.buf = binary.LittleEndian.AppendUint64(h.buf, math.Float64bits(v))
 }
 
-// putString writes a string the way createString hashes one: the number of
-// UTF-16 code units it is, then the units themselves, two bytes each.
 func (h *hashBuilder) putString(s string) {
 	units := utf16.Encode([]rune(s))
 	h.putIntLE(int32(len(units)))
@@ -103,8 +75,6 @@ func (h *hashBuilder) putString(s string) {
 	}
 }
 
-// sum is the digest of everything fed so far, as the four bytes the checks
-// compare.
 func (h *hashBuilder) sum() [4]byte {
 	var d [4]byte
 	binary.LittleEndian.PutUint32(d[:], crc32Checksum(h.buf))
@@ -115,8 +85,6 @@ func crc32Checksum(data []byte) uint32 {
 	return crc32.Checksum(data, crc32cTable)
 }
 
-// hashEmptyMap is the hash of an empty compound, what the unit codecs — the
-// unbreakable flag's — encode to.
 func hashEmptyMap() [4]byte {
 	var h hashBuilder
 	h.putByte(hashTagMapStart)
@@ -124,8 +92,6 @@ func hashEmptyMap() [4]byte {
 	return h.sum()
 }
 
-// hashBool is the hash of the two booleans, which the game keeps whole
-// rather than hashing anything for.
 func hashBool(v bool) [4]byte {
 	var h hashBuilder
 	h.putByte(hashTagBoolean)
@@ -151,16 +117,11 @@ func hashString(s string) [4]byte {
 	return h.sum()
 }
 
-// hashTag is one hashed field of a compound: its key and the digest of its
-// value.
 type hashTag struct {
 	key   string
 	value [4]byte
 }
 
-// hashCompound is the hash of a compound: a map start, its entries ordered by
-// key digest then value digest, and a map end.
-// vanilla: HashOps.MAP_ENTRY_ORDER
 func hashCompound(fields []hashTag) [4]byte {
 	keys := make([][4]byte, len(fields))
 	order := make([]int, len(fields))
@@ -185,17 +146,11 @@ func hashCompound(fields []hashTag) [4]byte {
 	return h.sum()
 }
 
-// int32Le reads the little-endian integer a digest's bytes make; read as
-// unsigned it is what the game's comparator orders hashed entries by
-// (HashCode.padToLong).
 func int32Le(d [4]byte) int32 {
 	return int32(binary.LittleEndian.Uint32(d[:]))
 }
 
-// hashNBT hashes a tag tree as the codecs hash values: numbers, strings,
-// booleans, compounds and lists.
 func hashNBT(tag nbt.Tag) [4]byte {
-	// A compound's digest is its hash, not an input to another one.
 	if v, ok := nbt.CompoundView(tag); ok {
 		fields := make([]hashTag, 0, len(v))
 		for name, value := range v {
@@ -211,8 +166,6 @@ func hashNBT(tag nbt.Tag) [4]byte {
 func hashNBTInto(h *hashBuilder, tag nbt.Tag) {
 	switch v := tag.(type) {
 	case nbt.Byte:
-		// A byte is a boolean where the codec says so; the codecs here only
-		// write 0 and 1, so those hash as booleans, wider ones as bytes.
 		if v <= 1 {
 			h.putByte(hashTagBoolean)
 			h.putByte(byte(v))
@@ -239,21 +192,21 @@ func hashNBTInto(h *hashBuilder, tag nbt.Tag) {
 		h.putByte(hashTagString)
 		h.putString(string(v))
 	case nbt.ByteArray:
-		h.putByte(hashByteArrayTags) // the byte array's start
+		h.putByte(hashByteArrayTags)
 		h.putRaw(v)
-		h.putByte(hashByteArrayTags + 1) // and its end
+		h.putByte(hashByteArrayTags + 1)
 	case nbt.IntArray:
-		h.putByte(hashByteArrayTags + 2) // the int array's start
+		h.putByte(hashByteArrayTags + 2)
 		for _, value := range v {
 			h.putIntLE(value)
 		}
-		h.putByte(hashByteArrayTags + 3) // and its end
+		h.putByte(hashByteArrayTags + 3)
 	case nbt.LongArray:
-		h.putByte(hashByteArrayTags + 4) // the long array's start
+		h.putByte(hashByteArrayTags + 4)
 		for _, value := range v {
 			h.putLongLE(value)
 		}
-		h.putByte(hashByteArrayTags + 5) // and its end
+		h.putByte(hashByteArrayTags + 5)
 	case nbt.List:
 		h.putByte(hashTagListStart)
 		for _, item := range v.Items {
@@ -264,15 +217,11 @@ func hashNBTInto(h *hashBuilder, tag nbt.Tag) {
 	}
 }
 
-// componentChecksumOf hashes one component's codec-encoded value; false when
-// it cannot be computed, the cue to correct the slot.
 func componentChecksumOf(s ItemStack, component int32) ([4]byte, bool) {
 	switch component {
 	case DataComponentDamage:
 		return hashInt(s.Damage), true
 	case DataComponentUnbreakable:
-		// The flag's value is the unit, which the codec encodes as the
-		// empty compound.
 		return hashEmptyMap(), true
 	case DataComponentCustomName:
 		return hashNBT(TextTag(*s.CustomName)), true
@@ -304,8 +253,6 @@ func componentChecksumOf(s ItemStack, component int32) ([4]byte, bool) {
 	}
 }
 
-// hashContainer hashes a list of one record per filled slot, in slot order:
-// the slot and the stack as its template.
 func hashContainer(contents []ItemStack) ([4]byte, bool) {
 	var h hashBuilder
 	h.putByte(hashTagListStart)
@@ -327,8 +274,6 @@ func hashContainer(contents []ItemStack) ([4]byte, bool) {
 	return h.sum(), true
 }
 
-// hashItemTemplate hashes the item name, the count when not one, and the
-// non-default components; anything unhashable makes it uncomputable.
 func hashItemTemplate(entry ItemStack) ([4]byte, bool) {
 	if ItemName == nil {
 		return [4]byte{}, false
@@ -360,8 +305,6 @@ func hashItemTemplate(entry ItemStack) ([4]byte, bool) {
 	return hashCompound(fields), true
 }
 
-// enchantmentNameOf is the name lookup through the hook the registry
-// installs, nil-safe for a protocol package used without one.
 func enchantmentNameOf(id int32) (string, bool) {
 	if EnchantmentName == nil {
 		return "", false
