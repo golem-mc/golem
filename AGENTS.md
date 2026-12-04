@@ -103,17 +103,25 @@ The vanilla source is the specification of behaviour, not a design to copy.
 
 ## Comments
 
-Default to no comment. Write one only for what the code cannot show:
+The code is the source of truth. Read the code, not the comments: where they disagree, the
+code wins, so fix or delete the comment. Comments go stale and cost every reader tokens and
+time, so write none by default. A comment earns its line only for what the code cannot
+show, in one short line:
 
-- an invariant, a lock order, a wire-format quirk or the reason for an ordering;
-- a deliberate difference from vanilla, a fallback, or a trap a reader would fall into;
-- the unit or range of a number, and where a constant comes from;
-- the vanilla source, as a short tag: `// vanilla: ServerExplosion.calculateExplodedPositions`.
+- the vanilla source, as a tag: `// vanilla: ServerExplosion.calculateExplodedPositions`;
+- a deliberate difference from vanilla;
+- an invariant, a lock order or a trap that the code alone does not reveal;
+- the unit of a number, or where a constant comes from.
 
-Never restate the code, retell vanilla's behaviour at length, or describe history ("now",
-"no longer", "fixed"). Never name the issue, test or person behind a change; that belongs in
-the commit. Doc comments go on exported identifiers: one sentence that starts with the name.
-When you change code under a comment, update or delete the comment.
+Never:
+- restate or narrate the code;
+- explain vanilla's behaviour in prose;
+- describe history ("now", "no longer", "fixed");
+- name the issue, test or person behind a change.
+
+Doc comments are for the plugin API (`plugin`, `registry`, `nbt`, `app`): one sentence that
+starts with the name. Elsewhere, a good name replaces the doc comment. When you change code
+under a comment, update or delete the comment.
 
 ## Tests
 
