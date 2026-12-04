@@ -100,6 +100,37 @@ func BenchmarkTickMannequinsFalling(b *testing.B) {
 	}
 }
 
+func BenchmarkTickMannequinsPushingWall(b *testing.B) {
+	s, w := newTrackerBenchServer(b)
+	ground := float64(world.GroundLevel)
+	for i := range trackerBenchBodies {
+		x, z := trackerBenchSpot(i)
+		for dz := range int32(3) {
+			w.SetBlock(int32(math.Floor(x))+1, int32(ground), int32(math.Floor(z))+dz, registry.BlockStone.DefaultState())
+		}
+		s.registerMannequin(&mannequinEntity{
+			mannequin: entity.NewMannequin(s.nextEntity(), x, ground, z),
+			w:         w,
+		})
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := range b.N {
+		if i%20 == 0 {
+			b.StopTimer()
+			for j, ent := range s.mannequins {
+				x, z := trackerBenchSpot(j)
+				ent.mannequin.SetPos(x, ground, z)
+			}
+			b.StartTimer()
+		}
+		for _, ent := range s.mannequins {
+			ent.mannequin.VX, ent.mannequin.VZ = 0.3, 0.1
+		}
+		s.tickMannequins()
+	}
+}
+
 func BenchmarkTickMannequinsNone(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	b.ReportAllocs()

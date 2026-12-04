@@ -23,7 +23,7 @@ const (
 	waterSpeed           = 0.02
 	chickenFlap          = 0.6
 
-	climbSpeed = 0.15
+	climbSpeed = float64(float32(0.15))
 	climbUp    = 0.2
 
 	physicsEpsilon = 1e-7
@@ -72,13 +72,17 @@ func (m *Mob) climbable(w World, feet func() uint16) (bool, rules.FallLocation) 
 		return m.Climbing, ""
 	}
 	state := feet()
-	if !rules.IsClimbable(state, func() uint16 {
-		c := m.cell()
-		return w.BlockAt(c.X, c.Y-1, c.Z)
-	}) {
+	if !rules.ClimbableFrom(w, state, m.X, m.Y, m.Z) {
 		return false, ""
 	}
 	return true, rules.BlockFallLocation(state)
+}
+
+func clampClimb(vx, vy, vz, fall *float64) {
+	*fall = 0
+	*vx = math.Max(-climbSpeed, math.Min(climbSpeed, *vx))
+	*vz = math.Max(-climbSpeed, math.Min(climbSpeed, *vz))
+	*vy = math.Max(*vy, -climbSpeed)
 }
 
 func (m *Mob) gravity() float64 {
@@ -188,12 +192,7 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 	if !inFluid {
 		climbing := m.onClimbable(w)
 		if climbing {
-			m.FallDistance = 0
-			m.VX = math.Max(-climbSpeed, math.Min(climbSpeed, m.VX))
-			m.VZ = math.Max(-climbSpeed, math.Min(climbSpeed, m.VZ))
-			if m.VY < -climbSpeed {
-				m.VY = -climbSpeed
-			}
+			clampClimb(&m.VX, &m.VY, &m.VZ, &m.FallDistance)
 		}
 
 		feet := m.move(w, scan, m.VX, m.VY, m.VZ)

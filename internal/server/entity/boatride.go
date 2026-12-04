@@ -1,7 +1,6 @@
 package entity
 
 import (
-	"math"
 	"slices"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -171,10 +170,10 @@ func (m *Mob) BlocksBoatSpot(w World) bool {
 	if m.Dead || m.Climbing {
 		return false
 	}
-	fx, fz := int32(math.Floor(m.X)), int32(math.Floor(m.Z))
-	fy := int32(math.Floor(m.Y))
-	return Family(m.Type) == TypeSpider ||
-		!rules.IsClimbable(w.BlockAt(fx, fy, fz), func() uint16 { return w.BlockAt(fx, fy-1, fz) })
+	if Family(m.Type) == TypeSpider {
+		return true
+	}
+	return !rules.ClimbableAt(w, m.X, m.Y, m.Z)
 }
 
 func (b Bodies) CollisionCellsIn(x0, y0, z0, x1, y1, z1 int32, buf []world.CollisionCell) []world.CollisionCell {
