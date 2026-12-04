@@ -12,14 +12,14 @@ const TypePufferfish = registry.EntityTypePufferfish
 
 func init() {
 	// vanilla: EntityTypes.PUFFERFISH; the 0.7 speed is Mob.createMobAttributes'.
-	kinds[TypePufferfish] = &kind{
+	kinds[TypePufferfish] = sized(TypePufferfish, &kind{
 		maxHealth: 3, speed: 0.7, water: true,
 		sounds: MobSounds{
 			Hurt:  registry.SoundEntityPufferFishHurt,
 			Death: registry.SoundEntityPufferFishDeath,
 		},
 		ambientInterval: 120,
-	}
+	})
 }
 
 // Puff states, Pufferfish.STATE_SMALL, STATE_MID and STATE_FULL.

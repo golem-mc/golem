@@ -65,7 +65,7 @@ var screamingGoatSounds = MobSounds{
 func init() {
 	// vanilla: EntityTypes.GOAT's builder and Goat.createAttributes. Box 0.9
 	// by 1.3, ten of health, movement speed 0.2f, attack damage 2.
-	kinds[TypeGoat] = &kind{
+	kinds[TypeGoat] = sized(TypeGoat, &kind{
 		maxHeadYRot:  15,
 		fireAverse:   true,
 		maxHealth:    10,
@@ -83,7 +83,7 @@ func init() {
 		temptPace:       1.25, // GoatAi.SPEED_MULTIPLIER_WHEN_TEMPTED
 		strollPace:      1.0,  // GoatAi.SPEED_MULTIPLIER_WHEN_IDLING
 		ambientInterval: 120,  // Animal.getAmbientSoundInterval's own
-	}
+	})
 }
 
 // GoatData is a goat's own state.

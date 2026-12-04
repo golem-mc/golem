@@ -19,7 +19,7 @@ const TypeGhast = registry.EntityTypeGhast
 func init() {
 	// vanilla: EntityTypes.GHAST and Ghast.createAttributes: a 4 by 4 box with
 	// eyes 2.6 up, ten health, a follow range of 100 and the 0.06 flying speed.
-	kinds[TypeGhast] = &kind{
+	kinds[TypeGhast] = sized(TypeGhast, &kind{
 		maxHealth: 10, speed: 0.06, hostile: true, followRange: 100,
 		fireImmune: true, flying: true, volume: 5.0,
 		sounds: MobSounds{
@@ -27,7 +27,7 @@ func init() {
 			Hurt:    registry.SoundEntityGhastHurt,
 			Death:   registry.SoundEntityGhastDeath,
 		},
-	}
+	})
 }
 
 // The ghast's numbers.

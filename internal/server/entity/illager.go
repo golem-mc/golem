@@ -17,14 +17,14 @@ const TypeVindicator = registry.EntityTypeVindicator
 
 func init() {
 	// vanilla: EntityTypes.VINDICATOR and Vindicator.createAttributes
-	kinds[TypeVindicator] = &kind{
+	kinds[TypeVindicator] = sized(TypeVindicator, &kind{
 		maxHealth: 24, speed: float64(float32(0.35)), hostile: true, followRange: 12, attackDamage: 5,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityVindicatorAmbient,
 			Hurt:    registry.SoundEntityVindicatorHurt,
 			Death:   registry.SoundEntityVindicatorDeath,
 		},
-	}
+	})
 }
 
 var (

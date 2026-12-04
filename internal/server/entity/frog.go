@@ -16,7 +16,7 @@ const TypeFrog = registry.EntityTypeFrog
 
 func init() {
 	// vanilla: EntityTypes.FROG, Frog.createAttributes
-	kinds[TypeFrog] = &kind{
+	kinds[TypeFrog] = sized(TypeFrog, &kind{
 		fireAverse:   true,
 		headRotSpeed: 35, maxHeadYRot: 5,
 		maxHealth: 10, speed: 1, attackDamage: 10, stepHeight: 1,
@@ -24,7 +24,7 @@ func init() {
 		// vanilla: Frog.playStepSound
 		sounds:          MobSounds{Ambient: registry.SoundEntityFrogAmbient, Hurt: registry.SoundEntityFrogHurt, Death: registry.SoundEntityFrogDeath, Step: registry.SoundEntityFrogStep, Eat: registry.SoundEntityFrogEat},
 		ambientInterval: 120, // vanilla: Animal.getAmbientSoundInterval
-	}
+	})
 }
 
 // finalizeFrog draws the variant from the frog_variant spawn conditions, then

@@ -30,7 +30,7 @@ const (
 
 func init() {
 	// vanilla: EntityTypes.CAMEL, Camel.createAttributes, Camel.BABY_*_DIMENSIONS
-	kinds[TypeCamel] = &kind{
+	kinds[TypeCamel] = sized(TypeCamel, &kind{
 		fireAverse:  true,
 		maxHeadYRot: 30,
 		babyWidth:   float64(float32(0.95)), babyHeight: float64(float32(1.4)), babyEye: float64(float32(1.38)),
@@ -38,7 +38,7 @@ func init() {
 		temptTag: &registry.ItemTagIDCamelFood, temptPace: 2.5, followPace: 2.5, panicPace: 4, strollPace: 2,
 		volume: 0.8, ambientInterval: 400,
 		sounds: MobSounds{Ambient: registry.SoundEntityCamelAmbient, Hurt: registry.SoundEntityCamelHurt, Death: registry.SoundEntityCamelDeath, Eat: registry.SoundEntityCamelEat, Step: registry.SoundEntityCamelStep},
-	}
+	})
 }
 
 // camelState is Camel's own synched and counted fields.

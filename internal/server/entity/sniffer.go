@@ -85,14 +85,14 @@ type snifferBrain struct {
 
 func init() {
 	// vanilla: EntityTypes.SNIFFER, Sniffer.createAttributes
-	kinds[TypeSniffer] = &kind{
+	kinds[TypeSniffer] = sized(TypeSniffer, &kind{
 		maxHeadYRot: 50,
 		babyWidth:   float64(float32(1.9) * float32(0.5)), babyHeight: float64(float32(1.75) * float32(0.5)), babyEye: float64(float32(1.05) * float32(0.5)),
 		babyable: true, maxHealth: 14, speed: float64(float32(0.1)),
 		temptTag: &registry.ItemTagIDSnifferFood, temptPace: 1.25, strollPace: 1,
 		ambientInterval: 120, fireAverse: true,
 		sounds: MobSounds{Ambient: registry.SoundEntitySnifferIdle, Hurt: registry.SoundEntitySnifferHurt, Death: registry.SoundEntitySnifferDeath, Eat: registry.SoundEntitySnifferEat, Step: registry.SoundEntitySnifferStep},
-	}
+	})
 }
 
 // SnifferStateOf is the synched Sniffer.DATA_STATE.

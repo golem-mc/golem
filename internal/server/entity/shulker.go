@@ -18,7 +18,7 @@ const TypeShulker = registry.EntityTypeShulker
 func init() {
 	// vanilla: EntityTypes.SHULKER, Shulker.createAttributes. A sound of
 	// its own plays for a hurt while the shell is shut.
-	kinds[TypeShulker] = &kind{
+	kinds[TypeShulker] = sized(TypeShulker, &kind{
 		maxHeadXRot: 180, maxHeadYRot: 180,
 		maxHealth: 30, speed: 0.7, hostile: true, livesInPeaceful: true, fireImmune: true,
 		sounds: MobSounds{
@@ -27,7 +27,7 @@ func init() {
 			Death:   registry.SoundEntityShulkerDeath,
 		},
 		ambientInterval: 120, // vanilla: AbstractGolem.getAmbientSoundInterval
-	}
+	})
 }
 
 // The shulker's numbers.

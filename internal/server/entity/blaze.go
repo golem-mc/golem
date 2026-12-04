@@ -16,7 +16,7 @@ const TypeBlaze = registry.EntityTypeBlaze
 func init() {
 	// vanilla: EntityTypes.BLAZE and Blaze.createAttributes. The box is 0.6
 	// by 1.8 with the default eye height of 0.85 of it.
-	kinds[TypeBlaze] = &kind{
+	kinds[TypeBlaze] = sized(TypeBlaze, &kind{
 		maxHealth: 20, speed: float64(float32(0.23)), hostile: true,
 		followRange: 48, attackDamage: 6, fireImmune: true, waterSensitive: true,
 		sounds: MobSounds{
@@ -24,7 +24,7 @@ func init() {
 			Hurt:    registry.SoundEntityBlazeHurt,
 			Death:   registry.SoundEntityBlazeDeath,
 		},
-	}
+	})
 }
 
 // The blaze's numbers.

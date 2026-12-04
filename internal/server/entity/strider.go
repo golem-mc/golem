@@ -43,7 +43,7 @@ const (
 func init() {
 	// vanilla: EntityTypes.STRIDER (fireImmune, 0.9 by 1.7, tracking range
 	// 10), Strider.createAttributes' 0.175f and BABY_DIMENSIONS.
-	kinds[TypeStrider] = &kind{
+	kinds[TypeStrider] = sized(TypeStrider, &kind{
 		maxHealth: 20, speed: float64(float32(0.175)), fireImmune: true, walksOnLava: true, waterSensitive: true,
 		babyWidth: 0.45, babyHeight: 0.85, babyEye: 0.4375,
 		// Set here as mob.go's derived pass runs before this init.
@@ -63,7 +63,7 @@ func init() {
 		temptPace:       1.4,  // TemptGoal(this, 1.4, ...)
 		strollPace:      1.0,  // RandomStrollGoal(this, 1.0, 60)
 		ambientInterval: 120,  // Animal.getAmbientSoundInterval's own
-	}
+	})
 }
 
 // striderState is what a strider keeps beyond the common mob.

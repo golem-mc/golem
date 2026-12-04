@@ -53,7 +53,7 @@ func IsLeaves(state uint16) bool { return registry.BlockOf(state).InTag(leaves) 
 
 func init() {
 	// vanilla: EntityTypes.RAVAGER and Ravager.createAttributes
-	kinds[TypeRavager] = &kind{
+	kinds[TypeRavager] = sized(TypeRavager, &kind{
 		maxHeadYRot: 45,
 		maxHealth:   100, speed: ravagerWalkPace, hostile: true, followRange: 32,
 		attackDamage: 12, attackKnockback: 1.5, knockbackResist: 0.75, stepHeight: 1,
@@ -63,7 +63,7 @@ func init() {
 			Death:   registry.SoundEntityRavagerDeath,
 			Step:    registry.SoundEntityRavagerStep,
 		},
-	}
+	})
 }
 
 // ravagerState is what a ravager keeps beyond the common mob.

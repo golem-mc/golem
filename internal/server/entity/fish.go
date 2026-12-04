@@ -23,7 +23,7 @@ const (
 func init() {
 	// vanilla: EntityTypes.COD and AbstractFish.createAttributes; the 0.7
 	// speed is Mob.createMobAttributes'.
-	kinds[TypeCod] = &kind{
+	kinds[TypeCod] = sized(TypeCod, &kind{
 		maxHealth: 3, speed: 0.7, water: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityCodAmbient,
@@ -31,9 +31,9 @@ func init() {
 			Death:   registry.SoundEntityCodDeath,
 		},
 		ambientInterval: 120, // WaterAnimal.getAmbientSoundInterval
-	}
+	})
 	// vanilla: EntityTypes.SALMON
-	kinds[TypeSalmon] = &kind{
+	kinds[TypeSalmon] = sized(TypeSalmon, &kind{
 		maxHealth: 3, speed: 0.7, water: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntitySalmonAmbient,
@@ -41,7 +41,7 @@ func init() {
 			Death:   registry.SoundEntitySalmonDeath,
 		},
 		ambientInterval: 120,
-	}
+	})
 
 }
 

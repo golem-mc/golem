@@ -28,7 +28,7 @@ const mobEffectBlindness = registry.MobEffectBlindness
 
 func init() {
 	// vanilla: EntityTypes.ILLUSIONER and Illusioner.createAttributes
-	kinds[TypeIllusioner] = &kind{
+	kinds[TypeIllusioner] = sized(TypeIllusioner, &kind{
 		maxHealth: 32, speed: 0.5, hostile: true, followRange: 18,
 		rangedInterval: illusionerBowInterval, rangedIntervalHard: illusionerBowInterval,
 		sounds: MobSounds{
@@ -36,7 +36,7 @@ func init() {
 			Hurt:    registry.SoundEntityIllusionerHurt,
 			Death:   registry.SoundEntityIllusionerDeath,
 		},
-	}
+	})
 }
 
 // illusionerGoals wires Illusioner.registerGoals in priority order across both

@@ -99,12 +99,11 @@ type MobSounds struct {
 // item tag holding it. volume overrides getSoundVolume where the kind
 // departs from LivingEntity's 1.
 type kind struct {
-	// typeID, typeIDOK, updateInterval and the box are resolved once by
-	// resolveKinds: the wire entity type ID (false when the registry has no
-	// such type), the tracker's updateInterval and the type's EntityType size.
+	// typeID and typeIDOK are resolved once by resolveKinds: the wire entity
+	// type ID, false when the registry has no such type. The box is the
+	// type's EntityType size, set when the kind is registered.
 	typeID                   int32
 	typeIDOK                 bool
-	updateInterval           int
 	width, height, eyeHeight float64
 
 	maxHealth, speed float64
@@ -224,7 +223,7 @@ type kind struct {
 // kinds holds every type this package can simulate. A type with no entry is
 // an upstream bug, and NewMob panics rather than inventing an animal. Entries
 // are shared by pointer so a tick reads them without a map lookup.
-var kinds = [registry.EntityTypeCount]*kind{
+var kinds = sizedAll([registry.EntityTypeCount]*kind{
 	TypeEnderDragon: dragonKind,
 	TypeSilverfish:  silverfishKind,
 	TypeCat:         catKind,
@@ -1071,7 +1070,7 @@ var kinds = [registry.EntityTypeCount]*kind{
 			StepVolume: 1,
 		},
 	},
-}
+})
 
 // init derives each kind's babyable from its family and type; Frog and
 // ZombieNautilus override canBeABaby to false.
@@ -2081,6 +2080,7 @@ func KindDims(t MobType) (width, height float64) {
 // FinalizeSpawn colours it. Hostile kinds get the hostile goals; water kinds
 // get none, since Squid's only goals run as the squid step.
 func NewMob(t MobType, id int32, x, y, z float64, seed int64) *Mob {
+	resolveKinds()
 	k := lookupKind(t)
 	if k == nil {
 		panic("entity: unknown mob type " + t.Name())
@@ -2316,7 +2316,6 @@ var zeroKind kind
 
 // lookupKind returns nil for an unmodelled or out-of-range type.
 func lookupKind(t MobType) *kind {
-	resolveKinds()
 	if uint32(t) < uint32(len(kinds)) {
 		return kinds[t]
 	}

@@ -36,14 +36,14 @@ const (
 
 func init() {
 	// vanilla: EntityTypes.PILLAGER and Pillager.createAttributes
-	kinds[TypePillager] = &kind{
+	kinds[TypePillager] = sized(TypePillager, &kind{
 		maxHealth: 24, speed: float64(float32(0.35)), hostile: true, followRange: 32, attackDamage: 5,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityPillagerAmbient,
 			Hurt:    registry.SoundEntityPillagerHurt,
 			Death:   registry.SoundEntityPillagerDeath,
 		},
-	}
+	})
 }
 
 // finalizePillager is Pillager.finalizeSpawn without a raid: a crossbow in

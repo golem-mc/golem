@@ -6,19 +6,32 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// resolveKinds fills the registry-derived fields of every kinds entry. It
-// runs from lookupKind, after every init() has filled kinds.
+// resolveKinds fills the wire type ID of every kinds entry. It runs from
+// NewMob, after every init() has filled kinds.
 var resolveKinds = sync.OnceFunc(func() {
 	for t, k := range kinds {
 		if k == nil {
 			continue
 		}
 		k.typeID, k.typeIDOK = int32(t), true
-		s := MobType(t).Size()
-		k.updateInterval = s.UpdateInterval
-		k.width, k.height, k.eyeHeight = float64(s.Width), float64(s.Height), float64(s.EyeHeight)
 	}
 })
+
+// sized gives the kind registered for t the box of its EntityType.
+func sized(t MobType, k *kind) *kind {
+	s := t.Size()
+	k.width, k.height, k.eyeHeight = float64(s.Width), float64(s.Height), float64(s.EyeHeight)
+	return k
+}
+
+func sizedAll(table [registry.EntityTypeCount]*kind) [registry.EntityTypeCount]*kind {
+	for t, k := range table {
+		if k != nil {
+			sized(MobType(t), k)
+		}
+	}
+	return table
+}
 
 // inTag reports whether the body's type is in the tag; an unknown type is in
 // none.
@@ -38,7 +51,7 @@ func (m *Mob) typeIDOK() (int32, bool) {
 
 // UpdateInterval is the tracker updateInterval of the body's type.
 func (m *Mob) UpdateInterval() int {
-	return m.kind().updateInterval
+	return m.Type.Size().UpdateInterval
 }
 
 // goneInPeaceful is GoneInPeaceful for the body's own kind.

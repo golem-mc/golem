@@ -22,7 +22,7 @@ const (
 
 func init() {
 	// vanilla: EntityTypes.PIGLIN and Piglin.createAttributes
-	kinds[TypePiglin] = &kind{
+	kinds[TypePiglin] = sized(TypePiglin, &kind{
 		fireAverse: true,
 		babyWidth:  0.49, babyHeight: 0.98, babyEye: 0.78, babyable: true,
 		maxHealth: 16, speed: float64(float32(0.35)), hostile: true, livesInPeaceful: true, attackDamage: 5,
@@ -32,9 +32,9 @@ func init() {
 			Death:   registry.SoundEntityPiglinDeath,
 			Step:    registry.SoundEntityPiglinStep,
 		},
-	}
+	})
 	// vanilla: EntityTypes.PIGLIN_BRUTE and PiglinBrute.createAttributes
-	kinds[TypePiglinBrute] = &kind{
+	kinds[TypePiglinBrute] = sized(TypePiglinBrute, &kind{
 		fireAverse: true,
 		maxHealth:  50, speed: float64(float32(0.35)), hostile: true, attackDamage: 7, followRange: 12,
 		sounds: MobSounds{
@@ -43,7 +43,7 @@ func init() {
 			Death:   registry.SoundEntityPiglinBruteDeath,
 			Step:    registry.SoundEntityPiglinBruteStep,
 		},
-	}
+	})
 }
 
 const (

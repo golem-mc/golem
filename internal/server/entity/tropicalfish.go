@@ -7,7 +7,7 @@ import (
 
 // vanilla: EntityTypes.TROPICAL_FISH, AbstractFish.createAttributes
 func init() {
-	kinds[TypeTropicalFish] = &kind{
+	kinds[TypeTropicalFish] = sized(TypeTropicalFish, &kind{
 		maxHealth: 3, speed: 0.7, water: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityTropicalFishAmbient,
@@ -15,7 +15,7 @@ func init() {
 			Death:   registry.SoundEntityTropicalFishDeath,
 		},
 		ambientInterval: 120,
-	}
+	})
 }
 
 // vanilla: TropicalFish.COMMON_VARIANTS, in selection order; low 16 bits are

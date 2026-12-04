@@ -13,7 +13,7 @@ const TypeNautilus = registry.EntityTypeNautilus
 
 func init() {
 	// vanilla: EntityTypes.NAUTILUS, AbstractNautilus.createAttributes
-	kinds[TypeNautilus] = &kind{
+	kinds[TypeNautilus] = sized(TypeNautilus, &kind{
 		babyWidth: 0.4375, babyHeight: float64(float32(0.475)), babyEye: float64(float32(0.13755)),
 		babyable: true, maxHealth: 15, speed: 1, attackDamage: 3, knockbackResist: float64(float32(0.3)),
 		temptTag: &registry.ItemTagIDNautilusFood, temptPace: 1.3, strollPace: 1,
@@ -21,7 +21,7 @@ func init() {
 		// Sounds picks the variant event; a non-empty Ambient lets the idle
 		// roll in Mob.baseTick run.
 		sounds: MobSounds{Ambient: registry.SoundEntityNautilusAmbient},
-	}
+	})
 }
 
 type nautilusState struct {

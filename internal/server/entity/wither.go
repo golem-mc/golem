@@ -20,7 +20,7 @@ func init() {
 	// vanilla: EntityTypes.WITHER and WitherBoss.createAttributes: a 0.9 by
 	// 3.5 box (eyes at the default 0.85 of it), 300 health, 0.6 movement and
 	// flying speed, a follow range of 40 and 4 armor.
-	kinds[TypeWither] = &kind{
+	kinds[TypeWither] = sized(TypeWither, &kind{
 		maxHealth: 300, speed: float64(float32(0.6)), hostile: true, followRange: 40, armor: 4,
 		fireImmune: true, flying: true,
 		sounds: MobSounds{
@@ -28,7 +28,7 @@ func init() {
 			Hurt:    registry.SoundEntityWitherHurt,
 			Death:   registry.SoundEntityWitherDeath,
 		},
-	}
+	})
 }
 
 // The wither's numbers.

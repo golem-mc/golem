@@ -25,7 +25,7 @@ const (
 func init() {
 	// vanilla: EntityTypes.HOGLIN and Hoglin.createAttributes. The follow
 	// range stays Mob.createMobAttributes' 16.
-	kinds[TypeHoglin] = &kind{
+	kinds[TypeHoglin] = sized(TypeHoglin, &kind{
 		fireAverse: true,
 		babyWidth:  0.75, babyHeight: 0.85, babyEye: 0.625,
 		maxHealth: 40, speed: float64(float32(0.3)), hostile: true, attackDamage: hoglinAttack, attackKnockback: 1, knockbackResist: float64(float32(0.6)),
@@ -37,9 +37,9 @@ func init() {
 			Step:    registry.SoundEntityHoglinStep,
 		},
 		ambientInterval: 120, // vanilla: Animal.getAmbientSoundInterval
-	}
+	})
 	// vanilla: EntityTypes.ZOGLIN (fireImmune) and Zoglin.createAttributes
-	kinds[TypeZoglin] = &kind{
+	kinds[TypeZoglin] = sized(TypeZoglin, &kind{
 		babyWidth: 0.75, babyHeight: 0.85, babyEye: 0.625,
 		maxHealth: 40, speed: float64(float32(0.3)), hostile: true, attackDamage: hoglinAttack, attackKnockback: 1, knockbackResist: float64(float32(0.6)),
 		fireImmune: true,
@@ -49,7 +49,7 @@ func init() {
 			Death:   registry.SoundEntityZoglinDeath,
 			Step:    registry.SoundEntityZoglinStep,
 		},
-	}
+	})
 }
 
 // The hoglin's numbers.

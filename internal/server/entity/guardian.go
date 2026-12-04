@@ -23,7 +23,7 @@ const (
 func init() {
 	// vanilla: EntityTypes.GUARDIAN and Guardian.createAttributes. The
 	// follow range stays Mob.createMobAttributes' 16.
-	kinds[TypeGuardian] = &kind{
+	kinds[TypeGuardian] = sized(TypeGuardian, &kind{
 		maxHeadXRot: 180,
 		maxHealth:   30, speed: 0.5, hostile: true, attackDamage: 6,
 		sounds: MobSounds{
@@ -32,9 +32,9 @@ func init() {
 			Death:   registry.SoundEntityGuardianDeath,
 		},
 		ambientInterval: 160, // Guardian.getAmbientSoundInterval
-	}
+	})
 	// vanilla: EntityTypes.ELDER_GUARDIAN and ElderGuardian.createAttributes
-	kinds[TypeElderGuardian] = &kind{
+	kinds[TypeElderGuardian] = sized(TypeElderGuardian, &kind{
 		family:    TypeGuardian,
 		maxHealth: 80, speed: float64(float32(0.3)), hostile: true, attackDamage: 8,
 		sounds: MobSounds{
@@ -43,7 +43,7 @@ func init() {
 			Death:   registry.SoundEntityElderGuardianDeath,
 		},
 		ambientInterval: 160,
-	}
+	})
 }
 
 // The guardian's numbers.

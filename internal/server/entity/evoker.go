@@ -61,14 +61,14 @@ const (
 
 func init() {
 	// vanilla: EntityTypes.EVOKER and Evoker.createAttributes
-	kinds[TypeEvoker] = &kind{
+	kinds[TypeEvoker] = sized(TypeEvoker, &kind{
 		maxHealth: 24, speed: 0.5, hostile: true, followRange: 12,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityEvokerAmbient,
 			Hurt:    registry.SoundEntityEvokerHurt,
 			Death:   registry.SoundEntityEvokerDeath,
 		},
-	}
+	})
 }
 
 // spellState is what a spellcaster keeps beyond the common mob.
