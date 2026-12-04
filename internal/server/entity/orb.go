@@ -503,9 +503,10 @@ func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
 	}
 	applyFreeze(&o.TicksFrozen, inSnow, inLava)
 	// Both run before the extinguish, so a burning orb in each lowers the
-	// cauldron and breaks the snow.
+	// cauldron and breaks the snow; a dead orb skips both, like the other
+	// deferred effects.
 	// vanilla: LayeredCauldronBlock.entityInside, PowderSnowBlock.entityInside
-	if o.fireTicks > 0 {
+	if o.fireTicks > 0 && !o.Dead {
 		for _, c := range cauldrons {
 			*events = append(*events, OrbEvent{Kind: OrbDousedCauldron, X: c[0], Y: c[1], Z: c[2]})
 		}
