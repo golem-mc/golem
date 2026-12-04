@@ -60,7 +60,7 @@ func (lookup *TagLookup) textTypedContentDiagnostic(name string, fields nbt.Comp
 		}
 		sep := ""
 		if value, present := fields["separator"]; present {
-			sep = lookup.textComponentMalformed(value)
+			sep = lookup.TextComponentMalformed(value)
 		}
 		return JoinFieldErrors(sep, required), required == ""
 	case "score":
@@ -100,7 +100,7 @@ func (lookup *TagLookup) textTypedContentDiagnostic(name string, fields nbt.Comp
 		msg, partial := textObjectDiagnostic(fields)
 		fallback := ""
 		if tag, present := fields["fallback"]; present {
-			fallback = lookup.textComponentMalformed(tag)
+			fallback = lookup.TextComponentMalformed(tag)
 		}
 		return JoinFieldErrors(fallback, msg), partial
 	}
@@ -212,7 +212,7 @@ func textObjectFieldsDiagnostic(kind string, fields nbt.Compound) (string, bool)
 
 // vanilla: TranslatableContents.ARG_CODEC
 func (lookup *TagLookup) textContentArgDecodes(tag nbt.Tag) bool {
-	return textNumberMalformed(tag) == "" || textStringMalformed(tag) == "" || lookup.textComponentMalformed(tag) == ""
+	return textNumberMalformed(tag) == "" || textStringMalformed(tag) == "" || lookup.TextComponentMalformed(tag) == ""
 }
 
 // vanilla: ExtraCodecs.UNTRUSTED_URI, Util.parseAndValidateUntrustedUri

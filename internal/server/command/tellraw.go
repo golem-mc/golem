@@ -51,16 +51,12 @@ func tellrawNode() *Node {
 	}
 }
 
-// runTellraw runs /tellraw <targets> <message>, a System Chat line with the
-// component to every target. It gives the runner no feedback.
-// vanilla: TellRawCommand
 func runTellraw(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 {
 		src.Debug("incomplete tellraw command")
 		return 0, nil
 	}
-	word, _ := splitTargets(input, args)
-	span, _ := selectorScan(args)
+	word, span := selectorWordIn(input, args, 0)
 	component, err := componentAfter(src, input, 1+span)
 	if err != nil {
 		return 0, err
