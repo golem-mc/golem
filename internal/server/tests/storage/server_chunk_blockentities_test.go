@@ -338,10 +338,11 @@ func TestChunkDataCarriesBlockEntities(t *testing.T) {
 		t.Errorf("shelf entry align_items_to_bottom = %v, want the file's 1", shelf.tag["align_items_to_bottom"])
 	}
 
-	// A brushable block sends the direction it was brushed from and the item
-	// it hides, not the loot table that item came from.
+	// A brushable block sends the direction it was brushed from; a loot table
+	// that loads leaves its item unread, so neither the table nor the item is
+	// sent.
 	brushable := blockEntityAt(t, entries, 12, 64, 3)
-	assertOnlyKeys(t, "brushable", brushable.tag, "hit_direction", "item")
+	assertOnlyKeys(t, "brushable", brushable.tag, "hit_direction")
 	if _, ok := brushable.tag["LootTable"]; ok {
 		t.Errorf("brushable entry carries the loot table: %v", brushable.tag)
 	}
@@ -573,8 +574,8 @@ func bareShelfEntity(x, z int32) nbt.Compound {
 	}
 }
 
-// brushableEntity is a carried suspicious sand that hides an item and the
-// direction it was brushed from, with a loot table its update tag drops.
+// brushableEntity is a carried suspicious sand with a loot table, which
+// outranks its stored item, and the direction it was brushed from.
 func brushableEntity(x int32) nbt.Compound {
 	return nbt.Compound{
 		"id": nbt.String("minecraft:brushable_block"), "x": nbt.Int(x), "y": nbt.Int(64), "z": nbt.Int(3),
