@@ -152,7 +152,7 @@ func (s *Server) sendSeatNews(news []seatNews) {
 			s.gameEvent(ev.w, ev.event, ev.x, ev.y, ev.z, ev.context)
 		}
 		s.broadcastWorld(n.w, protocol.IDPlaySetPassengers,
-			setPassengersPayload(n.vehicle, slices.Concat(n.ids, s.extraRiderIDs(n.vehicle))))
+			setPassengersPayload(n.vehicle, slices.Concat(n.ids, s.bodyRiderIDs(n.vehicle))))
 	}
 }
 

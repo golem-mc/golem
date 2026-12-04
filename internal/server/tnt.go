@@ -33,6 +33,7 @@ import (
 // owner's entity ID from, the ID itself being of the session and not of the
 // world.
 type tntEntity struct {
+	bodySeat
 	tnt  *entity.TNT
 	w    *world.World
 	uuid uuid.UUID
@@ -84,6 +85,7 @@ var tntTracker = trackedKind[*tntEntity, int]{
 		return bodyPose{x: it.tnt.X, y: it.tnt.Y, z: it.tnt.Z, onGround: it.tnt.OnGround}
 	},
 	pairing: tntPairing,
+	seat:    (*tntEntity).riderSeat,
 	own:     func(it *tntEntity) int { return it.tnt.Fuse },
 }
 
@@ -156,6 +158,10 @@ func (s *Server) tickTNT() {
 			}
 			portalTicked[it.w]++
 		}
+		if it.riding() {
+			portalAlive = append(portalAlive, it)
+			continue
+		}
 		state, kind, due := gate.stepPortal(it.w, it.tnt.X, it.tnt.Y, it.tnt.Z, &it.portal, portalCooldownTicks)
 		s.notePortalTouch(nil, it.uuid, it.w, it.tnt.X, it.tnt.Y, it.tnt.Z, state)
 		if !due {
@@ -198,7 +204,12 @@ func (s *Server) tickTNT() {
 		if limit > 0 {
 			ticked[it.w]++
 		}
-		events := it.tnt.Step(colliders[it.w])
+		var events []entity.TNTEvent
+		if it.riding() {
+			events = it.tnt.RideTick()
+		} else {
+			events = it.tnt.Step(colliders[it.w])
+		}
 		if it.tnt.LandedFall > 0 {
 			it.tnt.LandedFall = 0
 			bodyLandings = append(bodyLandings, bodyLanding{w: it.w, x: it.tnt.X, y: it.tnt.Y, z: it.tnt.Z, halfWidth: entity.TNTHalfWidth})
@@ -451,7 +462,7 @@ func (s *Server) registerTNT(it *tntEntity) { tntTracker.register(s, it) }
 // tntPairing is what shows a primed TNT: the spawn, then the fuse where it
 // is not the default.
 func tntPairing(it *tntEntity) []outbound {
-	return spawnAndMetadata(tntSpawnPayload(it), tntMetadataPayload(it))
+	return it.seatPairing(spawnAndMetadata(tntSpawnPayload(it), tntMetadataPayload(it)))
 }
 
 // tntMetadataState holds the values shared by spawn, tick and /data metadata.

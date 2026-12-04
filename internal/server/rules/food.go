@@ -19,7 +19,9 @@ const ticksPerSecond = 20
 // Eat applies a meal: nutrition onto the food bar, then the saturation,
 // capped at the new food level, so saturation never exceeds food.
 func Eat(v *player.Vitals, food registry.Food) {
-	v.Food = int32(math.Min(float64(MaxFood), float64(v.Food)+float64(food.Nutrition)))
+	// The sum wraps as a Java int before the clamp.
+	// vanilla: FoodData.add
+	v.Food = min(max(v.Food+food.Nutrition, 0), MaxFood)
 	v.Saturation = math.Min(float64(v.Food), v.Saturation+float64(food.Saturation))
 }
 

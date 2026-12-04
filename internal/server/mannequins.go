@@ -26,7 +26,7 @@ type mannequinEntity struct {
 	mannequin *entity.Mannequin
 	w         *world.World
 	uuid      uuid.UUID
-	riderSeat
+	bodySeat
 	bodyTrack[struct{}]
 	tags   nbt.StringSet
 	custom customName
@@ -63,7 +63,7 @@ var mannequinTracker = trackedKind[*mannequinEntity, struct{}]{
 	pairing: mannequinPairing,
 	// vanilla: EntityType.MANNEQUIN sized 0.6 x 1.8
 	portalDimensions: func(*mannequinEntity) (float64, float64) { return 0.6, 1.8 },
-	seated:           func(ent *mannequinEntity) bool { return ent.link.Load() != nil },
+	seat:             (*mannequinEntity).riderSeat,
 	delta:            mannequinDelta,
 	dirtyAttributes:  mannequinDirtyAttributes,
 	motion: func(ent *mannequinEntity) (float64, float64, float64) {
@@ -152,7 +152,7 @@ func (s *Server) tickMannequins() {
 	// vanilla: Entity.baseTick, handlePortal
 	alive := s.mannequins[:0]
 	for _, ent := range s.mannequins {
-		if ent.mannequin.Dead || ent.link.Load() != nil {
+		if ent.mannequin.Dead || ent.riding() {
 			alive = append(alive, ent)
 			continue
 		}
@@ -176,7 +176,7 @@ func (s *Server) tickMannequins() {
 	for _, ent := range s.mannequins {
 		m := ent.mannequin
 		from := player.Position{X: m.X, Y: m.Y, Z: m.Z}
-		riding := ent.link.Load() != nil
+		riding := ent.riding()
 		var step entity.MannequinStep
 		if riding {
 			step = m.RideStep(ent.w)

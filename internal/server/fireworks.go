@@ -45,8 +45,9 @@ type fireworkEntity struct {
 	tags nbt.StringSet
 	// custom is the custom name, guarded like tags.
 	custom customName
+	look   entityLook
 	// fire is the on-fire flag told to the client. The rocket's tick sets it
-	// from the burn, so a rocket launched burning pairs unlit.
+	// from the burn and HasVisualFire, so a rocket pairs unlit before it ticks.
 	// vanilla: Entity.baseTick's setSharedFlagOnFire
 	fire bool
 	// skipStep holds back the next step of a rocket a mob shot this tick.
@@ -251,6 +252,7 @@ func applyFireworkTag(it *fireworkEntity, compound nbt.Compound) {
 	it.portal.Cooldown = portalCooldownOf(compound)
 	it.tags.Reset(tagsOfTag(compound))
 	it.custom = customNameOfTag(compound)
+	it.look = entityLookOf(compound)
 	rocket.FireTicks = int(shortFieldOf(compound, "Fire"))
 	rocket.TicksFrozen = ticksFrozenOfTag(compound)
 }
@@ -344,18 +346,19 @@ func fireworkMetadataPayload(it *fireworkEntity) []byte {
 
 // fireworkMetadataState is the typed baseline for a command's metadata delta.
 type fireworkMetadataState struct {
-	stack       protocol.ItemStack
-	name        customName
-	attached    int32
-	shotAtAngle bool
-	fire        bool
-	frozen      int32
+	stack             protocol.ItemStack
+	name              customName
+	attached          int32
+	shotAtAngle       bool
+	flags             uint8
+	silent, noGravity bool
+	frozen            int32
 }
 
 // fireworkBurnDelta sets the told on-fire flag from the burn and returns the
 // metadata, encoded once for every watcher; nil if the flag has not turned.
 func fireworkBurnDelta(it *fireworkEntity) *outbound {
-	burning := it.rocket.FireTicks > 0
+	burning := it.rocket.FireTicks > 0 || it.look.visualFire
 	if burning == it.fire && it.rocket.TicksFrozen == it.sentFrozen {
 		return nil
 	}
@@ -371,7 +374,8 @@ func fireworkBurnDelta(it *fireworkEntity) *outbound {
 
 func fireworkMetadataStateOf(it *fireworkEntity) fireworkMetadataState {
 	return fireworkMetadataState{stack: it.stack, name: it.custom,
-		attached: it.rocket.AttachedTo, shotAtAngle: it.rocket.ShotAtAngle, fire: it.fire,
+		attached: it.rocket.AttachedTo, shotAtAngle: it.rocket.ShotAtAngle,
+		flags: it.look.flagsWithFire(it.fire), silent: it.look.silent, noGravity: it.look.noGravity,
 		frozen: int32(it.rocket.TicksFrozen)}
 }
 
@@ -386,14 +390,12 @@ func fireworkMetadataTable(it *fireworkEntity, was *fireworkMetadataState) []byt
 	var b protocol.Buffer
 	b.PutVarInt(it.rocket.ID)
 	head := b.Len()
-	if now.fire != was.fire {
+	if now.flags != was.flags {
 		b.PutMetadata(protocol.MetadataIndexEntityFlags, protocol.MetadataByte)
-		var flags uint8
-		if now.fire {
-			flags = protocol.EntityFlagOnFire
-		}
-		b.PutU8(flags)
+		b.PutU8(now.flags)
 	}
+	it.look.putSilent(&b, was.silent)
+	it.look.putNoGravity(&b, was.noGravity)
 	if now.frozen != was.frozen {
 		b.PutMetadata(protocol.MetadataIndexTicksFrozen, protocol.MetadataVarInt)
 		b.PutVarInt(now.frozen)
@@ -728,7 +730,7 @@ func (s *Server) tickFireworks() {
 
 		// The launch sound plays where the first tick's rise took the rocket.
 		// vanilla: FireworkRocketEntity.tick's life == 0, ServerLevel.playSeededSound
-		if first {
+		if first && !it.look.silent {
 			fireworkLaunchSound(it, watchers[it.w], &sounds)
 		}
 

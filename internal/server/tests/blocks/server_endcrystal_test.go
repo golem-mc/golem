@@ -127,6 +127,41 @@ func TestAnEndCrystalStandsOnObsidian(t *testing.T) {
 	}
 }
 
+// TestEndCrystalPlacementInAirVariants places from survival over each air
+// block and over glass: air, cave air and void air all count as empty.
+// vanilla: EndCrystalItem.useOn, LevelReader.isEmptyBlock
+func TestEndCrystalPlacementInAirVariants(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Placer")
+	c.MoveToGrounded(6.5, 64, 5.5, 180, 20, true)
+	c.Settle()
+	for i, tc := range []struct {
+		above string
+		want  int
+	}{
+		{"minecraft:air", 1},
+		{"minecraft:cave_air", 1},
+		{"minecraft:void_air", 1},
+		{"minecraft:glass", 0},
+	} {
+		x := int32(3 + 2*i)
+		c.Run(t, tc.above, func(t *testing.T) {
+			srv.GiveSlot("Placer", player.HotbarSlot, protocol.ItemStack{ItemID: endCrystalItemID, Count: 2})
+			srv.SetBlock(x, 63, 3, registry.MustState("minecraft:obsidian", nil))
+			srv.SetBlock(x, 64, 3, registry.MustState(tc.above, nil))
+			before := srv.EndCrystalCount()
+			c.PlaceBlock(x, 63, 3, protocol.FaceTop)
+			c.Settle()
+			if got := srv.EndCrystalCount() - before; got != tc.want {
+				t.Errorf("%d end crystals placed, want %d", got, tc.want)
+			}
+			if got, want := srv.InventorySlot("Placer", player.HotbarSlot).Count, int32(2-tc.want); got != want {
+				t.Errorf("%d crystals left, want %d", got, want)
+			}
+		})
+	}
+}
+
 // TestAnEndCrystalNeedsObsidianAndRoom refuses stone, an occupied cell above
 // and a body in the way.
 func TestAnEndCrystalNeedsObsidianAndRoom(t *testing.T) {

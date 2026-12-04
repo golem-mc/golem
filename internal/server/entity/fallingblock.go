@@ -361,11 +361,7 @@ func (f *FallingBlock) Step(w World) []FallingEvent {
 		return append(events, f.dropEvent(w, true, blockX, blockY, blockZ)...)
 	}
 
-	// Fall time limits: below the bottom it drops after 100 ticks, in the air
-	// after 600 wherever it is. (Vanilla also drops one above the dimension's
-	// top, which this server cannot place a block in to begin with.)
-	if (f.Time > fallingOutOfWorldTicks && blockY <= w.MinY()) || f.Time > fallingLifetimeTicks {
-		f.Dead = true
+	if f.expired(w, blockY) {
 		return append(events, f.dropEvent(w, false, blockX, blockY, blockZ)...)
 	}
 
@@ -375,6 +371,32 @@ func (f *FallingBlock) Step(w World) []FallingEvent {
 	f.VY *= airDragFloat
 	f.VZ *= airDragFloat
 	return events
+}
+
+// RideTick advances the fall timer while the vehicle carries the block.
+func (f *FallingBlock) RideTick(w World) []FallingEvent {
+	f.VX, f.VY, f.VZ = 0, 0, 0
+	f.OnGround = false
+	f.LandedFall = 0
+	if world.IsAirState(f.BlockState) || f.Y < float64(w.MinY())-64 {
+		f.Dead = true
+		return nil
+	}
+	f.Time++
+	x, y, z := f.blockPosition()
+	if f.expired(w, y) {
+		return f.dropEvent(w, false, x, y, z)
+	}
+	return nil
+}
+
+// expired ends a fall outside the build floor or past its lifetime.
+func (f *FallingBlock) expired(w World, y int32) bool {
+	if (f.Time > fallingOutOfWorldTicks && y <= w.MinY()) || f.Time > fallingLifetimeTicks {
+		f.Dead = true
+		return true
+	}
+	return false
 }
 
 // dropEvent is the drop of a body giving up its block: the item at its feet

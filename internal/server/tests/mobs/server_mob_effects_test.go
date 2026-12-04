@@ -264,11 +264,11 @@ func TestAMobsEffectIsSavedIntoItsFile(t *testing.T) {
 	})
 	srv.Shutdown()
 
-	// The cow stands back up with the poison still on it: whoever joins
-	// is told of the effect beside the cow's own packets, and the cow's
-	// swarm of poison particles rides its metadata in.
-	_, connect = servertest.Start(t, cfg)
-	c = connect()
+	// Let the join finish before the cow wakes, so the wait drives the reload.
+	restarted, reconnect := servertest.Start(t, cfg, func(s *server.Server) {
+		servertest.FreezeUntilHeld(t, s)
+	})
+	c = reconnect()
 	c.Login("Loader")
 	c.Configure()
 	var woken int32
@@ -277,12 +277,9 @@ func TestAMobsEffectIsSavedIntoItsFile(t *testing.T) {
 		w.NoteCow(c, packetID, data, &woken)
 	})
 	c.MarkLoaded()
-	servertest.UntilTicks(t, srv, 200, "condition", func() bool {
-		if woken == 0 {
-			// The cow's pairing is still on its way; the settle
-			// reads on until it arrives.
-			c.SettleAndCollect(func(id int32, data []byte) { w.NoteCow(c, id, data, &woken) })
-		}
+	servertest.HoldTicks(t, restarted)
+	servertest.UntilTicks(t, restarted, 200, "the reloaded cow spawned", func() bool {
+		c.SettleAndCollect(func(id int32, data []byte) { w.NoteCow(c, id, data, &woken) })
 		return woken != 0
 	})
 	if len(w.Effects) != 0 {

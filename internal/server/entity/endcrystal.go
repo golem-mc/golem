@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/internal/server/world"
 )
 
 // The end crystal's numbers, from the EntityTypes.END_CRYSTAL registration:
@@ -86,5 +87,5 @@ func (c *EndCrystal) ReachedByBlast(x, y, z, radius float64, harmless bool) bool
 // block with the block above it.
 // vanilla: EndCrystalItem.useOn
 func EndCrystalCanStandOn(base, above uint16) bool {
-	return rules.EndCrystalBase(base) && rules.IsAir(above)
+	return rules.EndCrystalBase(base) && world.IsKnownAirState(above)
 }

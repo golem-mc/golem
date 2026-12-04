@@ -84,6 +84,10 @@ type TNT struct {
 	// vanilla: Entity.setTicksFrozen
 	TicksFrozen int
 
+	// FireTicks holds the saved burn value across ticks in open air.
+	// vanilla: PrimedTnt.tick
+	FireTicks int
+
 	Fuse int
 	// Power is the blast radius. vanilla: PrimedTnt.explosionPower
 	Power      float32
@@ -156,10 +160,23 @@ func (t *TNT) Step(w World) []TNTEvent {
 		t.VZ *= tntGroundDrag
 	}
 
-	t.Fuse--
-	if t.Fuse > 0 {
+	events = t.burnFuse(events)
+	if !t.Dead {
 		t.pushByFluids(w)
 	}
+	return events
+}
+
+// RideTick burns the fuse at the seat. vanilla: Entity.rideTick, PrimedTnt.tick
+func (t *TNT) RideTick() []TNTEvent {
+	t.VX, t.VY, t.VZ = 0, 0, 0
+	t.OnGround = false
+	t.LandedFall = 0
+	return t.burnFuse(nil)
+}
+
+func (t *TNT) burnFuse(events []TNTEvent) []TNTEvent {
+	t.Fuse--
 	if t.Fuse <= 0 {
 		t.Dead = true
 		return append(events, TNTEvent{

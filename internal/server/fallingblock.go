@@ -30,6 +30,7 @@ import (
 // fallingEntity is one falling block in a world. The fall itself is
 // entity.FallingBlock; the server holds the dimension, UUID and tracking.
 type fallingEntity struct {
+	bodySeat
 	fb   *entity.FallingBlock
 	w    *world.World
 	uuid uuid.UUID
@@ -77,6 +78,7 @@ var fallingTracker = trackedKind[*fallingEntity, struct{}]{
 	precise:        func(it *fallingEntity) bool { return it.fb.Collided },
 	motion:         func(it *fallingEntity) (float64, float64, float64) { return it.fb.VX, it.fb.VY, it.fb.VZ },
 	delta:          func(it *fallingEntity) []byte { return it.frozenDelta(it.fb.ID, it.fb.TicksFrozen) },
+	seat:           (*fallingEntity).riderSeat,
 }
 
 // fallingHurt is one landing's harm waiting for the bodies it covers: the
@@ -217,6 +219,10 @@ func (s *Server) tickFallingBlocks() {
 			fallingTracker.unfile(it)
 			continue
 		}
+		if it.riding() {
+			portalAlive = append(portalAlive, it)
+			continue
+		}
 		state, kind, due := gate.stepPortal(it.w, it.fb.X, it.fb.Y, it.fb.Z, &it.portal, portalCooldownTicks)
 		s.notePortalTouch(nil, it.uuid, it.w, it.fb.X, it.fb.Y, it.fb.Z, state)
 		if !due {
@@ -244,7 +250,12 @@ func (s *Server) tickFallingBlocks() {
 			alive = append(alive, it)
 			continue
 		}
-		events := it.fb.Step(colliders[it.w])
+		var events []entity.FallingEvent
+		if it.riding() {
+			events = it.fb.RideTick(colliders[it.w])
+		} else {
+			events = it.fb.Step(colliders[it.w])
+		}
 		if it.fb.LandedFall > 0 {
 			it.fb.LandedFall = 0
 			bodyLandings = append(bodyLandings, bodyLanding{w: it.w, x: it.fb.X, y: it.fb.Y, z: it.fb.Z, halfWidth: entity.FallingHalfWidth})
@@ -443,7 +454,7 @@ func (s *Server) registerFalling(it *fallingEntity) { fallingTracker.register(s,
 // fallingPairing is what shows a falling block: the spawn, then the cell
 // the fall began in where fall() set one.
 func fallingPairing(it *fallingEntity) []outbound {
-	return spawnAndMetadata(fallingSpawnPayload(it), fallingMetadataPayload(it))
+	return it.seatPairing(spawnAndMetadata(fallingSpawnPayload(it), fallingMetadataPayload(it)))
 }
 
 // fallingMetadataPayload builds the metadata carrying the glowing bit, the no-gravity flag
