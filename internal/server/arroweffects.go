@@ -338,16 +338,7 @@ func (s *Server) arrowPlayerOutcome(hit arrowPlayerHit) arrowOutcome {
 	return arrowRefused
 }
 
-// Recheck the arrow after a deferred hurt before applying its outcome.
 func (fx *arrowEffects) bounceRefused(s *Server) {
-	if len(fx.refused) > 0 {
-		s.arrowsMu.Lock()
-		seam := s.arrowRefusalSeam
-		s.arrowsMu.Unlock()
-		if seam != nil {
-			seam()
-		}
-	}
 	s.arrowsMu.Lock()
 	for _, it := range fx.refused {
 		it.arrow.Bounce(it.w)

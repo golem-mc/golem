@@ -115,7 +115,3 @@ func (g *rideGoal) Tick(t *tickView) {
 	}
 	m.seekTo(t.w, veh.X, veh.Y, veh.Z, piglinMountSpeed, 0)
 }
-
-func (m *Mob) SetRideTarget(id int32) {
-	m.barter.ride, m.barter.rideLeft = id, piglinRideMax
-}

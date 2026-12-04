@@ -344,10 +344,6 @@ func (m *Mob) createSwimPath(w World, x, y, z float64, reach int32) (path []Wayp
 	return m.tickPaths.findSwimPath(w, ew, eh, o.swimStart(), end, reach, rng, int(math.Floor(rng*swimVisitedPerRange)), o.Type == TypeDolphin), end, true
 }
 
-func (m *Mob) SwimTo(w World, x, y, z, speedFactor float64) bool {
-	return m.swimTo(w, x, y, z, speedFactor)
-}
-
 func (m *Mob) swimTo(w World, x, y, z, speedFactor float64) bool {
 	o := m.navOf()
 	if len(o.nav.path) > 0 && o.nav.end == cellAt(x, y, z) {

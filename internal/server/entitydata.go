@@ -79,13 +79,6 @@ const (
 	defaultFallingFallHurtMax = 40
 )
 
-func entityBaseTag(id string, x, y, z, vx, vy, vz float64, yaw, pitch float32,
-	identity uuid.UUID, onGround bool, portalCooldown, fire int, noGravity bool) nbt.Compound {
-	tag := nbt.Compound{}
-	writeEntityBaseTag(tag, id, x, y, z, vx, vy, vz, yaw, pitch, identity, onGround, portalCooldown, fire, 0, noGravity)
-	return tag
-}
-
 func writeEntityBaseTag(tag nbt.CompoundTag, id string, x, y, z, vx, vy, vz float64, yaw, pitch float32,
 	identity uuid.UUID, onGround bool, portalCooldown, fire, invulnerableTime int, noGravity bool) {
 	if id != "" {
@@ -473,10 +466,6 @@ func fireworkTagAs(ent *fireworkEntity, id string) *nbt.OrderedCompound {
 	return tag
 }
 
-func bobberTag(ent *bobberEntity) *nbt.OrderedCompound {
-	return bobberTagAs(ent, bobberEntityID)
-}
-
 func bobberTagAs(ent *bobberEntity, id string) *nbt.OrderedCompound {
 	h := ent.hook
 	tag := orderedEntityBaseTag(id,
@@ -485,10 +474,6 @@ func bobberTagAs(ent *bobberEntity, id string) *nbt.OrderedCompound {
 	putEntityOptions(tag, ent.custom, false, false, entityLook{}, ent.tags)
 	tag.Set("fall_distance", nbt.Double(h.FallDistance()))
 	return tag
-}
-
-func knotTag(ent *knotEntity) *nbt.OrderedCompound {
-	return knotTagAs(ent, knotEntityID)
 }
 
 func knotTagAs(ent *knotEntity, id string) *nbt.OrderedCompound {
@@ -1177,12 +1162,6 @@ func armorStandPoseTag(s *entity.ArmorStand) *nbt.OrderedCompound {
 		}
 	}
 	return pose
-}
-
-func heldEquipmentTag(mainHand, offHand protocol.ItemStack, worn [4]protocol.ItemStack) nbt.Compound {
-	equipment := nbt.Compound{}
-	writeHeldEquipment(equipment, mainHand, offHand, worn)
-	return equipment
 }
 
 func writeHeldEquipment(equipment nbt.CompoundTag, mainHand, offHand protocol.ItemStack, worn [4]protocol.ItemStack) {

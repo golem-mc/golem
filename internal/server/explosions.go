@@ -984,9 +984,6 @@ func (s *Server) explodeBlockEntity(b blast, old world.BlockChange, block regist
 	}
 	container, customName := s.breakBlockEntity(w, old.X, old.Y, old.Z, old.State, true,
 		func(be *world.BlockEntity, spills []protocol.ItemStack) {
-			if s.blastSpillSeam != nil {
-				s.blastSpillSeam(be)
-			}
 			for _, stack := range spills {
 				s.spawnBlockDrop(w, old.X, old.Y, old.Z, stack)
 			}

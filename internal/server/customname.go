@@ -73,13 +73,3 @@ func (n customName) addFields(m *metaFields) {
 	m.add(protocol.MetadataIndexCustomName, protocol.MetadataOptionalText, n.putName)
 	m.add(protocol.MetadataIndexCustomNameVisible, protocol.MetadataBoolean, func(b *protocol.Buffer) { b.PutBool(n.visible) })
 }
-
-func (n customName) metadataPayload(id int32) []byte {
-	var b protocol.Buffer
-	b.PutVarInt(id)
-	if !n.putMetadata(&b, customName{}) {
-		return nil
-	}
-	b.EndMetadata()
-	return b.Bytes()
-}

@@ -558,10 +558,6 @@ func orbBoxesTouch(a, b *Orb) bool {
 		a.Z+h+g > b.Z-h && a.Z-h-g < b.Z+h
 }
 
-func (b *Orb) FallDistance() float64 { return b.fallDistance }
-
-func (b *Orb) SetFallDistance(d float64) { b.fallDistance = d }
-
 func (o *Orb) HurtDead(damage float64) bool {
 	_, dead := o.Hurt(damage, false)
 	return dead
