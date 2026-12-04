@@ -213,6 +213,11 @@ func (c *client) pourBucket(w *world.World, pour fluidKind, fx, fy, fz, dx, dy, 
 		if !c.bucketChange(nx, ny, nz, state, pour.emptySound, pour.emptyCategory()) {
 			return false
 		}
+	} else {
+		// An existing source or waterlogged state still plays the sound.
+		// vanilla: BucketItem.emptyContents
+		c.srv.broadcastSoundIDExcept(w, c, pour.emptySound, pour.emptyCategory(),
+			float64(nx)+0.5, float64(ny)+0.5, float64(nz)+0.5, 1.0, 1.0)
 	}
 	// A fish bucket still releases its fish where water evaporates, and posts
 	// only entity_place: MobBucketItem.playEmptySound posts nothing.
