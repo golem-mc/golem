@@ -161,7 +161,6 @@ func BenchmarkEntityInside(b *testing.B) {
 	}
 }
 
-// BenchmarkComparatorInput reads an analog source directly and through a conductor.
 func BenchmarkComparatorInput(b *testing.B) {
 	w, err := NewWorld(b.TempDir(), NewFlatGenerator())
 	if err != nil {
@@ -184,6 +183,15 @@ func BenchmarkComparatorInput(b *testing.B) {
 			}
 		})
 	}
+	b.Run("command_block", func(b *testing.B) {
+		w.SetBlock(2, GroundLevel, 1, registry.BlockCommandBlock.DefaultState())
+		be := w.EnsureBlockEntity(2, GroundLevel, 1, KindCommandBlock)
+		be.Use(func(b *BlockEntity) { b.SuccessCount = 20 })
+		b.ReportAllocs()
+		for b.Loop() {
+			p.comparatorInput(1, GroundLevel, 1, dirEast)
+		}
+	})
 }
 
 // BenchmarkNeighborPower measures the boolean and numeric queries with a source below the receiver.

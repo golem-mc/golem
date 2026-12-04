@@ -298,16 +298,13 @@ func (p *Physics) analogOutputOf(state uint16, x, y, z int32, d int) (int, bool)
 		be.Use(func(b *BlockEntity) { out = b.LastInteractedSlot + 1 })
 		return out, true
 	case isCommandBlock[block]:
-		// The last run's success count, clamped to 15; a missing entity is a
-		// fresh one's zero.
-		// vanilla: CommandBlock.getAnalogOutputSignal
 		be := p.w.BlockEntity(x, y, z)
 		if be == nil || be.Kind != KindCommandBlock {
 			return 0, true
 		}
 		out := 0
 		be.Use(func(b *BlockEntity) { out = b.SuccessCount })
-		return min(out, 15), true
+		return out, true
 	case isFullnessContainer(block):
 	default:
 		return 0, false
