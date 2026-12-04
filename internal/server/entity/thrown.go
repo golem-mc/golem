@@ -461,7 +461,6 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	if bullet {
 		owner, targets = gather(t)
 		splash = t.touchWater(w)
-		// vanilla: Entity.baseTick, ahead of the block effects that reset the counter
 		if t.FireTicks > 0 {
 			t.FireTicks--
 		}
@@ -559,9 +558,6 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	if wasOnFire && t.FireTicks <= 0 {
 		events = append(events, ThrownEvent{Kind: ThrownExtinguished, X: t.X, Y: t.Y, Z: t.Z})
 	}
-	// These kinds never report isOnFire, so a counter that no block raised
-	// this tick is reset.
-	// vanilla: Entity.applyEffectsFromBlocks, ShulkerBullet.isOnFire, WitherSkull.isOnFire
 	if (bullet || t.Kind == ThrownWitherSkull) && t.FireTicks <= previousFire {
 		t.FireTicks = 0
 	}

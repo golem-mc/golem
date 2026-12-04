@@ -93,8 +93,6 @@ func BenchmarkShulkerShellShoves(b *testing.B) {
 // restoration is included identically in the main and branch measurements.
 func BenchmarkShulkerBulletCollisions(b *testing.B) { benchShulkerBulletCollisions(b, 0) }
 
-// BenchmarkShulkerBulletBurningCollisions is the same with every bullet
-// starting its step with a positive FireTicks, so the clear-air reset runs.
 func BenchmarkShulkerBulletBurningCollisions(b *testing.B) { benchShulkerBulletCollisions(b, 1000) }
 
 func benchShulkerBulletCollisions(b *testing.B, fire int) {

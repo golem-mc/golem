@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
@@ -94,10 +95,12 @@ func TestAFallingBlockInLavaIsSetAlight(t *testing.T) {
 	}
 }
 
-// vanilla: ShulkerBullet.isOnFire, WitherSkull.isOnFire, Entity.applyEffectsFromBlocks, Entity.baseTick
 func TestAShulkerBulletAndWitherSkullDropFireInClearAir(t *testing.T) {
 	t.Parallel()
-	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
+	cfg := servertest.MobTestConfig()
+	cfg.ViewDistance = config.MinDistance
+	cfg.SimulationDistance = config.MinDistance
+	srv, c := servertest.Join(t, cfg, "Watcher", servertest.OpsListing(t, "Watcher"))
 	servertest.HoldTicks(t, srv)
 	c.ChatCommand(`summon minecraft:shulker_bullet 5.5 64.2 5.5 {Fire:50s,NoGravity:1b}`)
 	bulletID := c.AwaitSpawn(protocol.EntityTypeShulkerBullet).EntityID
