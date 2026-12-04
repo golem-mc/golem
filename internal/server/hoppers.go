@@ -247,11 +247,14 @@ var containerBlocks = registry.BlocksOf(func(b registry.Block) bool {
 	return ok && world.ContainerSize(kind) > 0
 })
 
-// blockContainerAt is the block's container target, nil for none. The
-// composter comes first, as vanilla reads WorldlyContainerHolder before any
-// block entity. vanilla: HopperBlockEntity.getBlockContainer
+// blockContainerAt is the block's container target, nil for none.
 func blockContainerAt(w *world.World, x, y, z int32) containerTarget {
-	block := registry.BlockOf(w.BlockAt(x, y, z))
+	return blockContainerForState(w, x, y, z, w.BlockAt(x, y, z))
+}
+
+// vanilla: HopperBlockEntity.getBlockContainer checks WorldlyContainerHolder before the block entity.
+func blockContainerForState(w *world.World, x, y, z int32, state uint16) containerTarget {
+	block := registry.BlockOf(state)
 	if block == registry.BlockComposter {
 		return &composterTarget{x: x, y: y, z: z}
 	}
@@ -265,7 +268,7 @@ func blockContainerAt(w *world.World, x, y, z int32) containerTarget {
 	if !world.IsChestBlock(block) {
 		return singleTarget{be}
 	}
-	if first, second, ok := w.ChestPair(x, y, z); ok {
+	if first, second, ok := w.ChestPairForState(x, y, z, state); ok {
 		right := containerBlockEntity(w, first[0], first[1], first[2])
 		left := containerBlockEntity(w, second[0], second[1], second[2])
 		if right != nil && left != nil {
