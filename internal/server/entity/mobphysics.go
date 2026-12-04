@@ -363,6 +363,7 @@ func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) {
 	m.justLanded = false
 	m.bounced, m.bouncedOff = false, false
 	m.horizontalCollision = false
+	startY := m.Y
 
 	// vanilla: Entity.move spends the stuck multiplier the last move left,
 	// and the velocity with it.
@@ -428,7 +429,13 @@ func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) {
 	}
 	m.VX *= f
 	m.VZ *= f
-	m.stuck = m.stuckInBlocks(w, scan)
+	fall := m.FallDistance
+	if m.justLanded {
+		fall = 0
+	} else if m.Y < startY {
+		fall += startY - m.Y
+	}
+	m.stuck = m.stuckInBlocks(w, scan, fall)
 }
 
 const honeySlideSound = registry.SoundBlockHoneyBlockSlide
@@ -468,7 +475,7 @@ const effectWeaving = registry.MobEffectWeaving
 // stuckInBlocks is the stuck multiplier of the cells in the box. A spider
 // ignores cobweb; a fox or bee ignores berry bushes; the wither ignores all.
 // vanilla: Spider.makeStuckInBlock, SweetBerryBushBlock.entityInside
-func (m *Mob) stuckInBlocks(w World, scan *contactScan) stuckFactor {
+func (m *Mob) stuckInBlocks(w World, scan *contactScan, fall float64) stuckFactor {
 	if m.Type == TypeWither {
 		return stuckFactor{} // vanilla: WitherBoss.makeStuckInBlock
 	}
@@ -477,7 +484,7 @@ func (m *Mob) stuckInBlocks(w World, scan *contactScan) stuckFactor {
 	}
 	_, weaving := m.effects.Get(effectWeaving)
 	fam := m.family()
-	return stuckIn(w, m.mobBox(), m.X, m.Y, m.Z, m.FallDistance, true, weaving,
+	return stuckIn(w, m.mobBox(), m.X, m.Y, m.Z, fall, true, weaving,
 		fam == TypeSpider || fam == TypeCaveSpider, m.Type == typeFox || m.Type == TypeBee)
 }
 

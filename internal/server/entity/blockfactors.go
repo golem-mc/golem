@@ -61,12 +61,6 @@ func blockBelowFeet(w World, x, feetY, z float64) uint16 {
 	return w.BlockAt(int32(math.Floor(x)), int32(math.Floor(feetY-0.500001)), int32(math.Floor(z)))
 }
 
-// stuckIn is the multiplier left by the last of the box's cells to call
-// makeStuckInBlock. Powder snow counts for a living body only at the feet;
-// fall is the fall in progress, which shrinks the snow to its falling shape;
-// skipWeb and skipBerry are for kinds that ignore cobwebs and berry bushes.
-// vanilla: WebBlock.entityInside, SweetBerryBushBlock.entityInside,
-// PowderSnowBlock.entityInside
 func stuckIn(w World, box AABB, x, feetY, z, fall float64, living, weaving, skipWeb, skipBerry bool) stuckFactor {
 	var out stuckFactor
 	fx, fy, fz := int32(math.Floor(x)), int32(math.Floor(feetY)), int32(math.Floor(z))
@@ -76,8 +70,7 @@ func stuckIn(w World, box AABB, x, feetY, z, fall float64, living, weaving, skip
 			if cx != fx || cy != fy || cz != fz {
 				return
 			}
-			// vanilla: PowderSnowBlock.getEntityInsideCollisionShape, FALLING_COLLISION_SHAPE
-			if fall > 2.5 && !box.Crosses(AABB{float64(cx), float64(cy), float64(cz), float64(cx) + 1, float64(cy) + float64(float32(0.9)), float64(cz) + 1}) {
+			if boxes := powderSnowBoxes(fallCtx(fall), cy, feetY); len(boxes) > 0 && feetY >= float64(cy)+boxes[0].MaxY {
 				return
 			}
 		}

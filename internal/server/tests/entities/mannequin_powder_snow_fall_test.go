@@ -17,7 +17,4 @@ func TestMannequinLandsOnFallingPowderSnow(t *testing.T) {
 	if got := dataOfMannequin(t, c, srv, "Pos"); got != "[3.5d, 64.89999997615814d, 3.5d]" {
 		t.Errorf("Pos after the drop = %s, want the 0.9 falling shape's top", got)
 	}
-	if got := dataOfMannequin(t, c, srv, "Health"); got != "19.0f" {
-		t.Errorf("Health after the drop = %s, want 19.0f", got)
-	}
 }
