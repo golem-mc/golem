@@ -1,11 +1,14 @@
 package server
 
 import (
+	"log/slog"
 	"math"
 	"strings"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/entity"
+	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 )
@@ -23,6 +26,21 @@ func benchTickBurningVehiclesTracked(b *testing.B, state uint16) {
 		kind, frozen := strings.CutSuffix(name, "-frozen")
 		b.Run(name, func(b *testing.B) {
 			s, w := newTrackerBenchServer(b)
+			var listener *client
+			for _, c := range s.clients {
+				listener = c
+				break
+			}
+			listener.player.SetPosition(player.Position{X: 0, Y: float64(world.GroundLevel), Z: 0})
+			conn := &playerTrackingBenchConn{sentinel: make(chan struct{}, 1), done: make(chan struct{})}
+			listener.conn = protocol.NewConn(conn)
+			listener.log = slog.New(slog.DiscardHandler)
+			listener.out = listener.startMailbox()
+			listener.out.release()
+			b.Cleanup(func() {
+				conn.Close()
+				listener.out.stop()
+			})
 			resets := make([]func(), 0, trackerBenchBodies)
 			for i := range trackerBenchBodies {
 				x, z := trackerBenchSpot(i)
@@ -62,6 +80,10 @@ func benchTickBurningVehiclesTracked(b *testing.B, state uint16) {
 					s.tickMinecartTracking()
 					s.tickMinecarts()
 				}
+				var marker protocol.Buffer
+				marker.PutI64(0x3321332133213321)
+				listener.send(protocol.IDPlayPong, marker.Bytes())
+				<-conn.sentinel
 			}
 			for range 40 {
 				tick()

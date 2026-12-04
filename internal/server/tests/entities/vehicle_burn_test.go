@@ -2,6 +2,7 @@ package entities
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -69,7 +70,6 @@ func TestABoatInFireTellsWatchersItIsOnFire(t *testing.T) {
 	}
 }
 
-// vanilla: Entity.applyEffectsFromBlocks, LavaFluid.entityInside
 func TestLavaThawingAVehiclePlaysTheExtinguishSoundOnce(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"oak_boat", "minecart"} {
@@ -84,26 +84,19 @@ func TestLavaThawingAVehiclePlaysTheExtinguishSoundOnce(t *testing.T) {
 			c.Settle()
 			srv.SetBlock(4, 64, 4, registry.MustState("minecraft:lava", nil))
 			for tick, want := range []int{1, 0} {
+				heard, _, _ := servertest.CollectSoundsTicks(c, srv, 1)
 				extinguishes := 0
-				servertest.RunTicks(t, srv, 1)
-				c.SettleAndCollect(func(packetID int32, data []byte) {
-					if packetID != protocol.IDPlaySoundEffect {
-						return
-					}
-					r := protocol.NewReader(data)
-					name, _ := servertest.SoundEventName(r.ReadVarInt() - 1)
-					if name == "minecraft:entity.generic.extinguish_fire" {
+				for _, sound := range heard {
+					if sound.Name == "minecraft:entity.generic.extinguish_fire" {
 						extinguishes++
 					}
-				})
+				}
 				if extinguishes != want {
 					t.Fatalf("lava tick %d: extinguish sounds=%d, want %d", tick+1, extinguishes, want)
 				}
 			}
-			c.ChatCommand("data get entity @e[tag=v,limit=1] Fire")
-			line := servertest.FeedbackComponent(t, c)
-			if line.Translate != "commands.data.entity.query" || len(line.With) != 2 || line.With[1].Plain() == "0s" || line.With[1].Plain() == "0" {
-				t.Fatalf("Fire after the lava ticks: %+v, want still burning", line)
+			if got := awaitEntityDataCompound(t, srv, c, "@e[tag=v,limit=1]", "Fire"); got == "0s" || strings.HasPrefix(got, "-") {
+				t.Fatalf("Fire after the lava ticks = %s, want still burning", got)
 			}
 		})
 	}
