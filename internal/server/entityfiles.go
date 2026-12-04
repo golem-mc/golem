@@ -36,6 +36,7 @@ func (s *Server) sweepDepartingEntities() []departure {
 		if mu != held {
 			if held != nil {
 				s.unlockTick(held)
+				held = nil
 			}
 			s.lockTick(mu)
 			held = mu
