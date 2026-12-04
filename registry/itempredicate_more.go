@@ -8,13 +8,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// The partial predicates below test a stack's component in the NBT shape it is
-// saved in (StackComponents), so they read the components the stack
-// holds only as raw bytes.
-
-// decodeNameSet reads a holder set of names: one name, a #tag or a list of
-// names. A tag is accepted only where the registry has tags.
-// vanilla: RegistryCodecs.homogeneousList
 func decodeNameSet(tag nbt.Tag, exists func(string) bool, tagMembers func(string) ([]string, bool)) ([]string, bool) {
 	one := func(s string) ([]string, bool) {
 		if name, isTag := strings.CutPrefix(s, "#"); isTag {
@@ -51,7 +44,6 @@ func syncedEntry(name string) func(string) bool {
 	}
 }
 
-// optionalSet reads fields[key] as a holder set; absent is nil with ok.
 func optionalSet(fields nbt.Compound, key string, exists func(string) bool, tags func(string) ([]string, bool)) (set []string, present, ok bool) {
 	raw, present := fields[key]
 	if !present {
@@ -61,8 +53,6 @@ func optionalSet(fields nbt.Compound, key string, exists func(string) bool, tags
 	return set, true, ok
 }
 
-// predicateBool reads an optional codec boolean; a present nonnumeric tag fails.
-// vanilla: NbtOps.getBooleanValue
 func predicateBool(fields nbt.Compound, key string) (value *bool, ok bool) {
 	raw, present := fields[key]
 	if !present {
@@ -103,13 +93,11 @@ func listOf(tag nbt.Tag) []nbt.Tag {
 	return nil
 }
 
-// componentTag is the saved form of a component the stack holds.
 func componentTag(hand protocol.ItemStack, name string) (nbt.Tag, bool) {
 	tag, ok := StackComponents(hand)[name]
 	return tag, ok
 }
 
-// compoundTest wraps a test of a component's compound form.
 func compoundTest(name string, test func(nbt.Compound) bool) stackTest {
 	return func(hand protocol.ItemStack) bool {
 		tag, ok := componentTag(hand, name)
@@ -118,8 +106,6 @@ func compoundTest(name string, test func(nbt.Compound) bool) stackTest {
 	}
 }
 
-// defaultedCompoundTest is compoundTest for a component some items hold by
-// default: a stack without it, and without a removal, tests an empty compound.
 func defaultedCompoundTest(name string, test func(nbt.Compound) bool) stackTest {
 	return func(hand protocol.ItemStack) bool {
 		tag, ok := componentTag(hand, name)
@@ -132,8 +118,6 @@ func defaultedCompoundTest(name string, test func(nbt.Compound) bool) stackTest 
 	}
 }
 
-// decodeFireworkTest reads FireworkPredicate.
-// vanilla: FireworkExplosionPredicate.FireworkPredicate
 func decodeFireworkTest(tag nbt.Tag) (func(nbt.Compound) bool, bool) {
 	fields, ok := nbt.CompoundView(tag)
 	if !ok {
@@ -159,9 +143,6 @@ func decodeFireworkTest(tag nbt.Tag) (func(nbt.Compound) bool, bool) {
 	}, true
 }
 
-// decodeMorePredicate reads the partial predicates that run over a component's
-// saved form.
-// vanilla: DataComponentPredicates
 func (lookup *TagLookup) decodeMorePredicate(name string, value nbt.Tag) (stackTest, bool) {
 	fields, isCompound := nbt.CompoundView(value)
 	switch name {
@@ -237,7 +218,6 @@ func (lookup *TagLookup) decodeMorePredicate(name string, value nbt.Tag) (stackT
 	return nil, false
 }
 
-// rawPage is a Filterable page's unfiltered value.
 func rawPage(tag nbt.Tag) nbt.Tag {
 	if fields, ok := nbt.CompoundView(tag); ok {
 		if raw, ok := fields["raw"]; ok {
@@ -247,9 +227,6 @@ func rawPage(tag nbt.Tag) nbt.Tag {
 	return tag
 }
 
-// decodeBookTest reads WritableBookPredicate (isWritten false) or
-// WrittenBookPredicate; a page predicate equals the page's raw value.
-// vanilla: WritableBookPredicate, WrittenBookPredicate
 func decodeBookTest(name string, fields nbt.Compound, isCompound, isWritten bool) (stackTest, bool) {
 	if !isCompound {
 		return nil, false
@@ -316,8 +293,6 @@ func decodeBookTest(name string, fields nbt.Compound, isCompound, isWritten bool
 	}), true
 }
 
-// decodeAttributeTest reads AttributeModifiersPredicate.
-// vanilla: AttributeModifiersPredicate.EntryPredicate
 func decodeAttributeTest(fields nbt.Compound, isCompound bool) (stackTest, bool) {
 	if !isCompound {
 		return nil, false
@@ -400,7 +375,6 @@ func decodeAttributeTest(fields nbt.Compound, isCompound bool) (stackTest, bool)
 	}, true
 }
 
-// optionalDoubleBounds reads MinMaxBounds.Doubles: a number or {min,max}.
 func optionalDoubleBounds(fields nbt.Compound, key string) (lo, hi float64, ok bool) {
 	lo, hi = -1e308, 1e308
 	raw, present := fields[key]
@@ -424,16 +398,12 @@ func optionalDoubleBounds(fields nbt.Compound, key string) (lo, hi float64, ok b
 	return lo, hi, lo <= hi
 }
 
-// potionEffect is one effect of a potion_contents' getAllEffects.
 type potionEffect struct {
 	name              string
 	amplifier, length int64
 	ambient, visible  bool
 }
 
-// decodePotionTest reads PotionsPredicate: a potion set and a collection of
-// MobEffectsPredicate over the potion's own effects and the custom ones.
-// vanilla: PotionsPredicate.Matches, PotionContents.getAllEffects
 func (lookup *TagLookup) decodePotionTest(fields nbt.Compound, isCompound bool) (stackTest, bool) {
 	if !isCompound {
 		return nil, false
@@ -488,7 +458,6 @@ func (lookup *TagLookup) decodePotionTest(fields nbt.Compound, isCompound bool) 
 		tag, present := componentTag(hand, "minecraft:potion_contents")
 		c, _ := nbt.CompoundView(tag)
 		if !present {
-			// The potions carry an empty potion_contents by default.
 			_, removed := StackComponents(hand)["!minecraft:potion_contents"]
 			if removed || !ItemHasComponentDefault(hand.ItemID, "minecraft:potion_contents") {
 				return false

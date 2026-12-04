@@ -1,7 +1,6 @@
 package registry
 
-// EntityType is an entity type's protocol ID in the minecraft:entity_type
-// registry.
+// EntityType is an entity type's protocol ID in the minecraft:entity_type registry.
 type EntityType int32
 
 // Name returns the type's registry name, or "" out of range.
@@ -16,7 +15,6 @@ func (t EntityType) Name() string {
 func (t EntityType) String() string { return t.Name() }
 
 // CanSerialize reports whether the entity type can be saved.
-// vanilla: EntityType.canSerialize, EntityTypes
 func (t EntityType) CanSerialize() bool {
 	switch t {
 	case EntityTypeLeashKnot, EntityTypeLightningBolt, EntityTypePlayer, EntityTypeFishingBobber:

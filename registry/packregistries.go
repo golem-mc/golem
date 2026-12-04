@@ -8,27 +8,16 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// synchronizedNow is Synchronized with the data packs' entries applied. It is
-// built by variable initialization, not init(), so the package-level IDs
-// resolved through Get at init can read it.
 var synchronizedNow = func() *atomic.Pointer[[]Registry] {
 	p := new(atomic.Pointer[[]Registry])
 	p.Store(&Synchronized)
 	return p
 }()
 
-// Current returns the synchronized registries as Registry Data sends them:
-// the built-in entries in their order, then the data packs' new ones.
+// Current returns the synchronized registries as Registry Data sends them: the built-in entries in their order, then the data packs' new ones.
 func Current() []Registry { return *synchronizedNow.Load() }
 
-// ApplyPackRegistries makes the data packs' entries of the synchronized
-// registries, by registry name then entry name, what Get and Registry Data
-// see. An entry overriding a built-in keeps its ID and gains its data; a new
-// one is appended after the built-ins, the new names sorted. Vanilla sorts all
-// names together, so its IDs differ; the client takes the order from the
-// packet, and every ID resolved from the built-in list stays valid. Entries
-// the server cannot model are left out and described in the returned
-// messages. vanilla: RegistryDataLoader.load
+// ApplyPackRegistries makes the data packs' entries of the synchronized registries, by registry name then entry name, what Get and Registry Data see.
 func ApplyPackRegistries(packs map[string]map[string]nbt.Tag) []string {
 	var problems []string
 	out := make([]Registry, len(Synchronized))
@@ -43,8 +32,6 @@ func ApplyPackRegistries(packs map[string]map[string]nbt.Tag) []string {
 		for _, name := range slices.Sorted(maps.Keys(entries)) {
 			builtin := r.ID(name) >= 0
 			switch {
-			// World generation cannot place a new biome, and the biome
-			// container's bit width follows the built-in count.
 			case !builtin && r.Name == "minecraft:worldgen/biome":
 				problems = append(problems, "new biome "+name+" is not loaded: world generation cannot place it")
 				continue

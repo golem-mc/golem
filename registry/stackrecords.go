@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// recordFieldsOf returns the fields of a record component by its qualified
-// name, nil for any other component.
 func recordFieldsOf(name string) (int32, []protocol.RecordField) {
 	id, ok := ComponentID(name)
 	if !ok {
@@ -18,11 +16,6 @@ func recordFieldsOf(name string) (int32, []protocol.RecordField) {
 	return id, protocol.RecordComponents[id]
 }
 
-// readRecordComponent lays a record component on the stack; modeled false
-// for any other name.
-// vanilla: UseEffects.CODEC, SwingAnimation.CODEC, KineticWeapon.CODEC,
-// PiercingWeapon.CODEC, CookingFuel.CODEC, BrewingFuel.CODEC,
-// VillagerFood.CODEC, MobVisibility.CODEC
 func (lookup *TagLookup) readRecordComponent(stack *protocol.ItemStack, name string, value nbt.Tag) (ok, modeled bool) {
 	id, fields := recordFieldsOf(name)
 	if fields == nil {
@@ -108,8 +101,6 @@ func resolvableProviderOf(tag nbt.Tag) (any, bool) {
 	return protocol.Resolvable{Provider: Qualify(string(name))}, true
 }
 
-// recordTag writes a record in its CODEC's stored shape, leaving out the
-// fields that hold their defaults and the absent optionals.
 func recordTag(fields []protocol.RecordField, values []any) (*nbt.OrderedCompound, bool) {
 	out := nbt.NewOrderedCompound(len(fields))
 	for i, f := range fields {
@@ -153,7 +144,6 @@ func recordTag(fields []protocol.RecordField, values []any) (*nbt.OrderedCompoun
 	return out, true
 }
 
-// withRecordTags adds the stack's own record components to components.
 func withRecordTags(components nbt.Compound, stack protocol.ItemStack) {
 	for _, raw := range stack.Raw {
 		fields := protocol.RecordComponents[raw.Type]
@@ -170,10 +160,6 @@ func withRecordTags(components nbt.Compound, stack protocol.ItemStack) {
 	}
 }
 
-// recordMalformed words why a record's stored shape does not parse, field
-// errors last field first, or "" when it parses or the failure is a sound
-// or entity set the codec names with a registry's own text.
-// vanilla: RecordCodecBuilder, MapCodec.decode
 func (lookup *TagLookup) recordMalformed(fields []protocol.RecordField, tag nbt.Tag) string {
 	entry, ok := nbt.CompoundView(tag)
 	if !ok {
@@ -230,8 +216,6 @@ func (lookup *TagLookup) recordFieldMalformed(f protocol.RecordField, tag nbt.Ta
 	return ""
 }
 
-// rangeMessage is the codec's refusal of a bounded number: its own word
-// for the two common bounds, else the range.
 func rangeMessage(f protocol.RecordField, shown string) string {
 	switch {
 	case f.Kind == protocol.RecordVarInt && f.Min == 0:
@@ -242,7 +226,6 @@ func rangeMessage(f protocol.RecordField, shown string) string {
 	return "Value must be within range [" + javaFloat(float32(f.Min)) + ";" + javaFloat(float32(f.Max)) + "]: " + shown
 }
 
-// javaFloat prints a float the way Float.toString does for ordinary values.
 func javaFloat(v float32) string {
 	s := strconv.FormatFloat(float64(v), 'f', -1, 32)
 	if !strings.Contains(s, ".") {

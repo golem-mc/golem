@@ -44,8 +44,6 @@ func newTagLookup(sync []TaggedRegistry, builtin []BuiltinTaggedRegistry, blocks
 	}
 }
 
-// tagsNow is built by variable initialization, not init(), so the package
-// level tag IDs can resolve against it.
 var tagsNow = func() *atomic.Pointer[TagLookup] {
 	p := new(atomic.Pointer[TagLookup])
 	p.Store(newTagLookup(Tags, BuiltinTags, BlockTags))
@@ -55,26 +53,22 @@ var tagsNow = func() *atomic.Pointer[TagLookup] {
 // CurrentTagLookup returns the published tag snapshot.
 func CurrentTagLookup() *TagLookup { return tagsNow.Load() }
 
-// CurrentTags returns the tags of the synchronized registries and of the built-in
-// registries as Update Tags sends them: the built-in tables with the data
-// packs' tags layered over them.
+// CurrentTags returns the tags of the synchronized registries and of the built-in registries as Update Tags sends them: the built-in tables with the data packs' tags layered over them.
 func CurrentTags() ([]TaggedRegistry, []BuiltinTaggedRegistry) {
 	st := tagsNow.Load()
 	return st.sync, st.builtin
 }
 
 // PackTagEntry is one value of a data pack's tag file.
-// vanilla: TagEntry
 type PackTagEntry struct {
-	ID       string // registry name, or tag name with Tag set
+	ID       string
 	Tag      bool
-	Required bool // a missing required entry drops the whole tag
+	Required bool
 }
 
 // PackTag is a tag as the packs define it, layered in pack order.
 type PackTag struct {
-	// Replace discards the built-in entries too: the vanilla tags are the
-	// first pack in the stack.
+	// Replace discards the built-in entries too: the vanilla tags are the first pack in the stack.
 	Replace bool
 	Entries []PackTagEntry
 }
@@ -82,9 +76,7 @@ type PackTag struct {
 // PackTags holds the data packs' tags by registry name, then tag name.
 type PackTags map[string]map[string]PackTag
 
-// PackTagRegistries lists the registries whose tags a data pack can change:
-// the block, item, entity type and fluid registries and every synchronized
-// registry the server sends tags for.
+// PackTagRegistries lists the registries whose tags a data pack can change: the block, item, entity type and fluid registries and every synchronized registry the server sends tags for.
 func PackTagRegistries() []string {
 	out := []string{"minecraft:block", "minecraft:item", "minecraft:entity_type", "minecraft:fluid"}
 	for _, r := range Tags {
@@ -98,21 +90,16 @@ func PackTagRegistries() []string {
 	return out
 }
 
-// ApplyPackTags layers the data packs' tags over the built-in tags and makes
-// the result live, returning any load problems.
+// ApplyPackTags layers the data packs' tags over the built-in tags and makes the result live, returning any load problems.
 func ApplyPackTags(packs PackTags) []string {
 	lookup, problems := BuildPackTags(packs)
 	lookup.Publish()
 	return problems
 }
 
-// BuildPackTags resolves the data packs' tags against the built-ins for resource
-// validation. Tags that fail to load are omitted and reported in problems.
-// vanilla: TagLoader.build
+// BuildPackTags resolves the data packs' tags against the built-ins for resource validation.
 func BuildPackTags(packs PackTags) (*TagLookup, []string) {
 	var problems []string
-	// Registries without vanilla tags start empty; vanilla loads tags for
-	// every registry.
 	var extra []string
 	for name := range packs {
 		if _, ok := Get(name); !ok || len(packs[name]) == 0 {
@@ -211,14 +198,11 @@ func (lookup *TagLookup) Publish() {
 	tagsGeneration.Add(1)
 }
 
-// tagsGeneration counts the published tag snapshots.
 var tagsGeneration atomic.Uint64
 
-// TagsGeneration changes whenever the tags do, so a caller may cache a tag
-// lookup for as long as it reads the same value.
+// TagsGeneration changes whenever the tags do, so a caller may cache a tag lookup for as long as it reads the same value.
 func TagsGeneration() uint64 { return tagsGeneration.Load() }
 
-// builtinName names an entry of a built-in registry by its numeric ID.
 func builtinName(registry string, id int32) string {
 	if id < 0 {
 		return ""
@@ -244,9 +228,6 @@ func builtinName(registry string, id int32) string {
 	return ""
 }
 
-// baseEntries returns the built-in tags of a registry with their references
-// to other tags kept, so a pack's change to one tag reaches the tags that
-// include it. A registry without definitions falls back to the flattened tags.
 func baseEntries(registry string, flat map[string][]string) map[string][]PackTagEntry {
 	defs, ok := tagDefs[registry]
 	out := make(map[string][]PackTagEntry, len(flat))
@@ -274,13 +255,9 @@ func baseEntries(registry string, flat map[string][]string) map[string][]PackTag
 
 type resolvedTags struct {
 	tags  map[string][]string
-	order []string // base tags in their own order, then the others sorted
+	order []string
 }
 
-// resolveTags builds every tag of one registry from the built-in entries and
-// the packs'. A tag with a missing required entry or required tag reference is
-// left out, as are tags caught in a reference cycle.
-// vanilla: TagLoader.build, TagEntry.build
 func resolveTags(base map[string][]PackTagEntry, baseOrder []string, pack map[string]PackTag, exists func(string) bool) (resolvedTags, []string) {
 	var problems []string
 	done := make(map[string][]string, len(base)+len(pack))
@@ -365,7 +342,6 @@ func resolveTags(base map[string][]PackTagEntry, baseOrder []string, pack map[st
 	return res, problems
 }
 
-// nonNil keeps an empty tag distinct from a tag that failed to load.
 func nonNil(s []string) []string {
 	if s == nil {
 		return []string{}

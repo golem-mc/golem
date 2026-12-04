@@ -2,14 +2,8 @@ package registry
 
 import "github.com/golem-mc/golem/internal/protocol"
 
-// repairBonusPercent is the share of the maximum durability a repair craft
-// adds. vanilla: RepairItemRecipe.assemble
 const repairBonusPercent = 5
 
-// repairItem matches two single, wearable stacks of one item: the result has
-// both remainders plus the bonus as durability, and carries only the curses
-// of the two. Other components, a custom name included, are dropped.
-// vanilla: RepairItemRecipe
 func repairItem(cells []protocol.ItemStack) (protocol.ItemStack, bool) {
 	i, j, ok := gridPair(cells)
 	if !ok {

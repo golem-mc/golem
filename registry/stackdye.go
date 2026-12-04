@@ -2,10 +2,7 @@ package registry
 
 import "github.com/golem-mc/golem/internal/protocol"
 
-// StackDyeColour returns the DyeNames index of the stack's dye component: its
-// own value, none when the patch removes it, else the item's default. The
-// dye tags still decide which items qualify; this decides the colour.
-// vanilla: DataComponents.DYE
+// StackDyeColour returns the DyeNames index of the stack's dye component: its own value, none when the patch removes it, else the item's default.
 func StackDyeColour(stack protocol.ItemStack) (int32, bool) {
 	if stack.Empty() || stack.Removes(protocol.DataComponentDye) {
 		return 0, false

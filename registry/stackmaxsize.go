@@ -5,15 +5,12 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// StackMaxStackSize returns how many of the stack's item one slot holds: its
-// own max_stack_size, 1 when the patch removes it, else the item's.
-// vanilla: ItemStack.getMaxStackSize
+// StackMaxStackSize returns how many of the stack's item one slot holds: its own max_stack_size, 1 when the patch removes it, else the item's.
 func StackMaxStackSize(stack protocol.ItemStack) int32 {
 	return StackMaxStackSizePtr(&stack)
 }
 
 // StackMaxStackSizePtr is StackMaxStackSize without copying stack by value.
-// vanilla: ItemStack.getMaxStackSize
 func StackMaxStackSizePtr(stack *protocol.ItemStack) int32 {
 	if len(stack.Raw) != 0 {
 		if n, ok := stack.MaxStackSizeOf(); ok {
@@ -34,14 +31,11 @@ func withMaxStackSizeTag(components nbt.Compound, stack protocol.ItemStack) {
 	components["minecraft:max_stack_size"] = nbt.Int(n)
 }
 
-// StackComponentsValid reports whether the stack is not both damageable and
-// stackable.
-// vanilla: ItemStack.validateComponents
+// StackComponentsValid reports whether the stack is not both damageable and stackable.
 func StackComponentsValid(stack protocol.ItemStack) bool {
 	return StackMaxDamage(stack) <= 0 || StackMaxStackSize(stack) <= 1
 }
 
-// vanilla: DataComponents.MAX_STACK_SIZE
 func readMaxStackSizeComponent(stack *protocol.ItemStack, value nbt.Tag) bool {
 	size, ok := nbt.IntValue(value)
 	if !ok || size < protocol.MinMaxStackSize || size > protocol.MaxMaxStackSize {

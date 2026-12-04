@@ -10,33 +10,23 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// ItemPredicate is a decoded item predicate: item set, count range, exact components and
-// partial component predicates. A rejected field or entry is dropped alone
-// (TagValueInput.read's partial decode), not the whole lock.
-// vanilla: ItemPredicate
+// ItemPredicate is a decoded item predicate: item set, count range, exact components and partial component predicates.
 type ItemPredicate struct {
-	hasItems bool
-	items    []int32
-	tag      string
-	min, max int64
-	name     *protocol.Text
-	// damage is the exact minecraft:damage; customData the exact
-	// minecraft:custom_data; durability and wear the partial damage
-	// predicate's bounds; dataPartial the partial custom_data predicate.
+	hasItems    bool
+	items       []int32
+	tag         string
+	min, max    int64
+	name        *protocol.Text
 	damage      *int32
 	customData  nbt.CompoundTag
 	durability  *[2]int64
 	wear        *[2]int64
 	dataPartial nbt.CompoundTag
-	// exact holds the other exact components by name, tests the other partial
-	// predicates this model reads.
-	exact map[string]nbt.Tag
-	tests []stackTest
+	exact       map[string]nbt.Tag
+	tests       []stackTest
 }
 
-// DecodeItemPredicate reads a stored predicate (a lock) as ItemPredicate.CODEC does; every
-// field is optional, so a rejected one leaves the rest.
-// vanilla: ItemPredicate.CODEC
+// DecodeItemPredicate reads a stored predicate (a lock) as ItemPredicate.CODEC does; every field is optional, so a rejected one leaves the rest.
 func DecodeItemPredicate(lock nbt.Compound) ItemPredicate {
 	return CurrentTagLookup().DecodeItemPredicate(lock)
 }
@@ -78,9 +68,6 @@ func (lookup *TagLookup) DecodeItemPredicate(lock nbt.Compound) ItemPredicate {
 			}
 		}
 	}
-	// DataComponentMatchers' partial predicates hold only types this model
-	// cannot run, so each known one refuses every stack; an unknown type drops
-	// its entry.
 	if partial, ok := nbt.Get[nbt.Compound](lock, "predicates"); ok {
 		for key, value := range partial {
 			switch Qualify(key) {
@@ -89,7 +76,6 @@ func (lookup *TagLookup) DecodeItemPredicate(lock nbt.Compound) ItemPredicate {
 					pred.durability = decodePredicateBounds(c.Entries()["durability"])
 					pred.wear = decodePredicateBounds(c.Entries()["damage"])
 					if pred.durability == nil && pred.wear == nil {
-						// An empty predicate still demands a damageable item.
 						pred.durability = &[2]int64{math.MinInt32, math.MaxInt32}
 					}
 				}
@@ -99,7 +85,6 @@ func (lookup *TagLookup) DecodeItemPredicate(lock nbt.Compound) ItemPredicate {
 				}
 			default:
 				name := Qualify(key)
-				// A type or value that does not read drops its entry.
 				if test, _, ok := lookup.decodeComponentPredicate(name, value); ok {
 					pred.tests = append(pred.tests, test)
 				}
@@ -109,11 +94,6 @@ func (lookup *TagLookup) DecodeItemPredicate(lock nbt.Compound) ItemPredicate {
 	return pred
 }
 
-// decodePredicateItems reads the item holder set: a string is one item or an
-// item tag, a list is items only, keeping entries that decode. An undefined
-// tag, unknown bare item or other shape drops the field; an emptied list
-// matches nothing.
-// vanilla: RegistryCodecs.homogeneousList, HolderSetCodec
 func (lookup *TagLookup) decodePredicateItems(pred *ItemPredicate, items nbt.Tag) {
 	if name, ok := items.(nbt.String); ok {
 		if strings.HasPrefix(string(name), "#") {
@@ -147,9 +127,6 @@ func (lookup *TagLookup) decodePredicateItems(pred *ItemPredicate, items nbt.Tag
 	}
 }
 
-// decodePredicateBounds reads MinMaxBounds.Ints as a number or {min,max}; nil
-// for an absent or rejected value, which bounds nothing.
-// vanilla: MinMaxBounds.Ints.CODEC
 func decodePredicateBounds(tag nbt.Tag) *[2]int64 {
 	if tag == nil {
 		return nil
@@ -161,9 +138,6 @@ func decodePredicateBounds(tag nbt.Tag) *[2]int64 {
 	return &[2]int64{lo, hi}
 }
 
-// decodePredicateCount reads the count bounds as a number or {min,max},
-// dropping the count when shape or bounds are rejected.
-// vanilla: MinMaxBounds.Ints.CODEC
 func decodePredicateCount(pred *ItemPredicate, count nbt.Tag) {
 	boundsTag, ok := count.(nbt.CompoundTag)
 	if !ok {
@@ -192,7 +166,6 @@ func decodePredicateCount(pred *ItemPredicate, count nbt.Tag) {
 }
 
 // Matches reports whether the hand satisfies the predicate.
-// vanilla: ItemPredicate.test
 func (pred ItemPredicate) Matches(hand protocol.ItemStack) bool {
 	if pred.hasItems {
 		if pred.tag != "" {
@@ -228,7 +201,6 @@ func (pred ItemPredicate) Matches(hand protocol.ItemStack) bool {
 		return false
 	}
 	if pred.dataPartial != nil {
-		// vanilla: CustomDataPredicate.Matches, getOrDefault(CUSTOM_DATA, EMPTY)
 		if data == nil {
 			data = nbt.NewOrderedCompound(0)
 		}

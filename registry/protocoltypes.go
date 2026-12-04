@@ -2,8 +2,7 @@ package registry
 
 import "github.com/golem-mc/golem/internal/protocol"
 
-// Aliases let importers outside the module's internal tree name the protocol
-// types registry's API exposes.
+// Aliases let importers outside the module's internal tree name the protocol types registry's API exposes.
 type (
 	ItemStack          = protocol.ItemStack
 	SoundHolder        = protocol.SoundHolder

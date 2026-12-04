@@ -9,7 +9,6 @@ import (
 )
 
 // SpawnConditionKind is the condition type of a variant spawn selector.
-// vanilla: SpawnConditions
 type SpawnConditionKind uint8
 
 const (
@@ -20,7 +19,6 @@ const (
 )
 
 // VariantSpawnSelector is one entry of a variant's spawn_conditions list.
-// vanilla: PriorityProvider.Selector, SpawnCondition
 type VariantSpawnSelector struct {
 	Priority               int
 	Kind                   SpawnConditionKind
@@ -53,8 +51,7 @@ var variantSpawnsNow = func() *atomic.Pointer[map[string][]VariantSpawnEntry] {
 	return p
 }()
 
-// VariantSpawns returns the spawn entries of a variant registry in registry
-// order, with data pack entries and overrides decoded.
+// VariantSpawns returns the spawn entries of a variant registry in registry order, with data pack entries and overrides decoded.
 func VariantSpawns(registryName string) []VariantSpawnEntry {
 	return (*variantSpawnsNow.Load())[registryName]
 }

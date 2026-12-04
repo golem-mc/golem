@@ -13,7 +13,6 @@ const (
 )
 
 // BookSlot describes an ingredient, result, or nested slot display.
-// vanilla: SlotDisplay
 type BookSlot struct {
 	Kind          BookSlotKind
 	Ingredient    BookIngredient

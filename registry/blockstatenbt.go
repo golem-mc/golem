@@ -6,10 +6,7 @@ import (
 	"slices"
 )
 
-// BlockStateTag writes a full block state: id,
-// plus a properties compound of string values when props (the sorted
-// key=value form of BlockStateName) is non-empty.
-// vanilla: NbtUtils.writeBlockState
+// BlockStateTag writes a full block state: id, plus a properties compound of string values when props (the sorted key=value form of BlockStateName) is non-empty.
 func BlockStateTag(name, props string) nbt.Compound {
 	tag := nbt.Compound{"id": nbt.String(name)}
 	if props != "" {
@@ -23,8 +20,6 @@ func BlockStateTag(name, props string) nbt.Compound {
 }
 
 // BlockStateCodecTag writes default states as names and other states in full.
-// An unknown state is written as air.
-// vanilla: BlockState.CODEC
 func BlockStateCodecTag(state uint16) nbt.Tag {
 	block := BlockOf(state)
 	if state == block.DefaultState() || int(state) >= StateCount {
@@ -34,8 +29,6 @@ func BlockStateCodecTag(state uint16) nbt.Tag {
 	tag := BlockStateTag(name, props)
 	values, ok := nbt.Get[nbt.Compound](tag, "properties")
 	if ok {
-		// StateDefinition.appendPropertyCodec nests PairMapCodec, which encodes
-		// the second member first, reversing the sorted property declarations.
 		ordered := nbt.NewOrderedCompound(len(values))
 		keys := slices.Sorted(maps.Keys(values))
 		for _, key := range slices.Backward(keys) {
@@ -46,23 +39,13 @@ func BlockStateCodecTag(state uint16) nbt.Tag {
 	return tag
 }
 
-// BlockStateOf reads a block state tag's name and its string-valued
-// properties, the shape FindState takes. It accepts id/properties, the legacy
-// Name/Properties, and a bare string (a default state, as BlockState.CODEC
-// writes it). A missing name reads as "", and absent property overrides read
-// as nil.
-// vanilla: BlockState.CODEC
+// BlockStateOf reads a block state tag's name and its string-valued properties, the shape FindState takes.
 func BlockStateOf(tag nbt.Tag) (string, map[string]string) {
 	name, props, _ := blockStateOf(tag, true)
 	return name, props
 }
 
-// BlockStateOfCodec reads a 26.3 BlockState.CODEC tag: a bare block name
-// string, or a compound carrying a string id and an optional properties
-// compound. It rejects the legacy Name/Properties form; a malformed
-// properties field or non-string property value is ignored so FindState
-// leaves those properties at the block's default.
-// vanilla: BlockState.CODEC
+// BlockStateOfCodec reads a 26.3 BlockState.CODEC tag: a bare block name string, or a compound carrying a string id and an optional properties compound.
 func BlockStateOfCodec(tag nbt.Tag) (string, map[string]string, bool) {
 	return blockStateOf(tag, false)
 }
@@ -101,9 +84,7 @@ func blockStateOf(tag nbt.Tag, legacy bool) (string, map[string]string, bool) {
 	return string(name), props, true
 }
 
-// StateOfTag decodes a block state tag (see BlockStateOf) to a state ID;
-// false for an unknown block. A property the block lacks, or a value it does
-// not take, leaves that property at the block's default.
+// StateOfTag decodes a block state tag (see BlockStateOf) to a state ID; false for an unknown block.
 func StateOfTag(tag nbt.Tag) (uint16, bool) {
 	name, props := BlockStateOf(tag)
 	return FindState(Qualify(name), props)

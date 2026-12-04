@@ -1,9 +1,5 @@
 package registry
 
-// The generated name-keyed maps BlockTypes, NoCollision, ConcreteOf,
-// CopperScraped, AxeStrippables, CopperWaxOff and ShovelFlattenables are read
-// once here; game logic reads these typed forms.
-
 var (
 	blockTypes        [BlockCount]BlockType
 	noCollisionBlocks = BlocksWhere(func(name string) bool { return NoCollision[name] })
@@ -43,7 +39,6 @@ func (t BlockType) Name() string {
 	return blockTypeNames[t]
 }
 
-// blockPairs resolves a name-to-name map into a table indexed by Block.
 func blockPairs(m map[string]string) *[BlockCount]Block {
 	t := new([BlockCount]Block)
 	for from, to := range m {
@@ -56,8 +51,7 @@ func blockPairs(m map[string]string) *[BlockCount]Block {
 	return t
 }
 
-// Type is the block's definition class, such as BlockTypeShelf
-// (vanilla: the Block subclass).
+// Type is the block's definition class, such as BlockTypeShelf (vanilla: the Block subclass).
 func (b Block) Type() BlockType {
 	if b >= BlockCount {
 		return BlockTypeNone
@@ -86,8 +80,6 @@ func (b Block) Waxed() (Block, bool) { return pairOf(copperWaxed, b) }
 // Flattened is the shovel's path block (vanilla: ShovelItem.FLATTENABLES).
 func (b Block) Flattened() (Block, bool) { return pairOf(shovelFlattenables, b) }
 
-// pairOf reads a blockPairs table, which stores the target plus one so that
-// the zero value means no entry.
 func pairOf(t *[BlockCount]Block, b Block) (Block, bool) {
 	if b >= BlockCount || t[b] == 0 {
 		return 0, false

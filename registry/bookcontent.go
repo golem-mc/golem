@@ -7,12 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// The NBT forms of the two book components. A page is a Filterable: the
-// codec writes it as {raw, filtered?} and reads a bare value as a page
-// without a filtered twin.
-// vanilla: Filterable.codec, WritableBookContent.CODEC, WrittenBookContent.CODEC
-
-// filterableTag writes one page or title as the full Filterable form.
 func filterableTag(raw nbt.Tag, filtered nbt.Tag) *nbt.OrderedCompound {
 	tag := nbt.NewOrderedCompound(1)
 	tag.Set("raw", raw)
@@ -22,15 +16,11 @@ func filterableTag(raw nbt.Tag, filtered nbt.Tag) *nbt.OrderedCompound {
 	return tag
 }
 
-// filterableOf splits a Filterable value into its raw and filtered tags,
-// accepting the bare form.
 func filterableOf(value nbt.Tag) (raw, filtered nbt.Tag) {
 	entry, isCompound := nbt.CompoundView(value)
 	if !isCompound {
 		return value, nil
 	}
-	// The full form is tried first and ignores keys it does not name, so
-	// any compound with raw is one; a text component without raw is bare.
 	raw, hasRaw := entry["raw"]
 	if !hasRaw {
 		return value, nil
@@ -38,8 +28,6 @@ func filterableOf(value nbt.Tag) (raw, filtered nbt.Tag) {
 	return raw, entry["filtered"]
 }
 
-// boolValue reads a boolean field: any number, true when it is not zero.
-// vanilla: NbtOps.getBooleanValue
 func boolValue(tag nbt.Tag) (value, ok bool) {
 	switch v := tag.(type) {
 	case nbt.Byte:
@@ -139,8 +127,6 @@ func (lookup *TagLookup) writtenBookOf(value nbt.Tag) (protocol.WrittenBook, boo
 	return lookup.readWrittenBook(value, false)
 }
 
-// readWrittenBook optionally keeps the page codecs' safe partial values.
-// vanilla: WrittenBookContent.CODEC, Filterable.codec
 func (lookup *TagLookup) readWrittenBook(value nbt.Tag, partial bool) (protocol.WrittenBook, bool) {
 	tag, ok := nbt.CompoundView(value)
 	if !ok {
@@ -196,7 +182,6 @@ func (lookup *TagLookup) readWrittenBook(value nbt.Tag, partial bool) (protocol.
 			text, ok := readText(raw)
 			if !ok {
 				if partial {
-					// ListCodec's partial list contains only readable pages.
 					continue
 				}
 				return protocol.WrittenBook{}, false
@@ -225,9 +210,6 @@ func (lookup *TagLookup) readWrittenBook(value nbt.Tag, partial bool) (protocol.
 	return book, true
 }
 
-// partialBookTextOf reads a stored component's partial value, dropping
-// invalid optional style fields while still requiring valid content.
-// vanilla: Style.Serializer.MAP_CODEC, OptionalFieldCodec.decode
 func (lookup *TagLookup) partialBookTextOf(tag nbt.Tag) (protocol.Text, bool) {
 	if !protocol.RawTextFits(tag) {
 		return protocol.Text{}, false
@@ -239,7 +221,6 @@ func (lookup *TagLookup) partialBookTextOf(tag nbt.Tag) (protocol.Text, bool) {
 	return protocol.ComponentTextOf(tag)
 }
 
-// partialBookTextTag copies readable children and optional fields.
 func (lookup *TagLookup) partialBookTextTag(tag nbt.Tag) nbt.Tag {
 	switch v := tag.(type) {
 	case nbt.List:
@@ -249,9 +230,6 @@ func (lookup *TagLookup) partialBookTextTag(tag nbt.Tag) nbt.Tag {
 		for key, value := range v.Entries() {
 			switch key {
 			case "extra":
-				// OptionalFieldCodec retains the empty default when the
-				// non-empty sibling list has no readable partial value.
-				// vanilla: ComponentSerialization.createCodec
 				delete(out, key)
 				if list, ok := value.(nbt.List); ok {
 					if siblings := lookup.partialBookTextList(list, lookup.componentDecodes); len(siblings.Items) > 0 {
@@ -281,8 +259,6 @@ func (lookup *TagLookup) partialBookTextTag(tag nbt.Tag) nbt.Tag {
 			"strikethrough", "obfuscated", "click_event", "hover_event", "insertion", "font",
 		} {
 			if value, present := out[key]; present {
-				// Validate through the strict reader so partial recovery never
-				// relays a style field that the normal decoder would reject.
 				if !lookup.componentDecodes(nbt.Compound{"text": nbt.String(""), key: value}) {
 					delete(out, key)
 				}
@@ -293,8 +269,6 @@ func (lookup *TagLookup) partialBookTextTag(tag nbt.Tag) nbt.Tag {
 	return tag
 }
 
-// partialBookTextList keeps the recursive list codec's readable partial values.
-// vanilla: ComponentSerialization.createCodec, TranslatableContents.ARG_CODEC
 func (lookup *TagLookup) partialBookTextList(list nbt.List, decodes func(nbt.Tag) bool) nbt.List {
 	items := make([]nbt.Tag, 0, len(list.Items))
 	for _, item := range list.Items {

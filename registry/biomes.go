@@ -2,10 +2,7 @@ package registry
 
 import "sync/atomic"
 
-// BiomeClimate is the part of a biome's climate the rain reads: whether the
-// biome precipitates at all, its base temperature before the height adjustment
-// Biome.getHeightAdjustedTemperature applies, and whether the frozen
-// temperature_modifier replaces that base in its cold patches.
+// BiomeClimate is the part of a biome's climate the rain reads: whether the biome precipitates at all, its base temperature before the height adjustment Biome.getHeightAdjustedTemperature applies, and whether the frozen temperature_modifier replaces that base in its cold patches.
 type BiomeClimate struct {
 	Precipitation bool
 	Temperature   float32
@@ -43,12 +40,9 @@ var biomeByName = func() map[string]Biome {
 	return m
 }()
 
-// packBiomeClimates holds biomeClimates with data pack overrides applied; nil
-// means no pack overrides any biome's climate.
 var packBiomeClimates atomic.Pointer[[BiomeCount]BiomeClimate]
 
-// ApplyPackBiomeClimates layers the data packs' biome climates over the
-// built-in table; nil or empty restores the built-in climates.
+// ApplyPackBiomeClimates layers the data packs' biome climates over the built-in table; nil or empty restores the built-in climates.
 func ApplyPackBiomeClimates(overrides map[Biome]BiomeClimate) {
 	if len(overrides) == 0 {
 		packBiomeClimates.Store(nil)
@@ -63,8 +57,7 @@ func ApplyPackBiomeClimates(overrides map[Biome]BiomeClimate) {
 	packBiomeClimates.Store(&table)
 }
 
-// Climate returns the biome's climate. Outside the registry it answers the
-// vanilla biome defaults: precipitation at a temperate 0.5.
+// Climate returns the biome's climate.
 func (b Biome) Climate() BiomeClimate {
 	if b < 0 || b >= BiomeCount {
 		return BiomeClimate{Precipitation: true, Temperature: 0.5}

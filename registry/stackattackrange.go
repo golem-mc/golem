@@ -5,10 +5,8 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: AttackRange.CODEC
 var attackRangeDefaults = protocol.AttackRangeComponent{MaxReach: 3, MaxCreativeReach: 5, HitboxMargin: 0.3, MobFactor: 1}
 
-// attackRangeOf reads the optional fields and bounds of AttackRange.CODEC.
 func attackRangeOf(value nbt.Tag) (protocol.AttackRangeComponent, bool) {
 	entry, ok := nbt.CompoundView(value)
 	if !ok {
@@ -38,7 +36,6 @@ func attackRangeOf(value nbt.Tag) (protocol.AttackRangeComponent, bool) {
 	return a, true
 }
 
-// attackRangeTag writes the fields that differ from the codec defaults.
 func attackRangeTag(a protocol.AttackRangeComponent) *nbt.OrderedCompound {
 	d := attackRangeDefaults
 	out := nbt.NewOrderedCompound(6)
@@ -60,7 +57,6 @@ func attackRangeTag(a protocol.AttackRangeComponent) *nbt.OrderedCompound {
 	return out
 }
 
-// withAttackRangeTag adds the stack's own stored attack_range to components.
 func withAttackRangeTag(components nbt.Compound, stack protocol.ItemStack) {
 	if a, ok := stack.AttackRangeOf(); ok {
 		components["minecraft:attack_range"] = attackRangeTag(a)

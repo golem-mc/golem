@@ -12,7 +12,6 @@ import (
 )
 
 // ProfileComponentMalformed validates bounded profile fields with the codec's error wording.
-// vanilla: ResolvableProfile.CODEC, ExtraCodecs.STORED_GAME_PROFILE
 func ProfileComponentMalformed(tag nbt.Tag) string {
 	if name, isString := tag.(nbt.String); isString {
 		if err := playerNameMalformed(string(name)); err != "" {
@@ -41,10 +40,6 @@ func ProfileComponentMalformed(tag nbt.Tag) string {
 		missingName = "No key name in MapLike[" + nbt.Stringify(tag) + "]"
 	}
 	skinErr := profileSkinMalformed(fields)
-	// The id's refusal replaces the name and property errors: vanilla's map
-	// codec reports only it, before and after the missing name, while a bad
-	// name or property repeats its own. The skin patch's refusal, read
-	// first, precedes all of them.
 	if idErr != "" {
 		inner := idErr
 		if missingName != "" {
@@ -53,7 +48,7 @@ func ProfileComponentMalformed(tag nbt.Tag) string {
 		return profileEitherMalformed(skinPrefix(skinErr)+inner+"; "+idErr, "Not a string")
 	}
 	if fieldErr == "" {
-		return skinErr // game profile part decodes; only a skin refusal is left
+		return skinErr
 	}
 	inner := skinPrefix(skinErr) + fieldErr + "; " + fieldErr
 	if missingName != "" {
@@ -65,7 +60,6 @@ func ProfileComponentMalformed(tag nbt.Tag) string {
 	return profileEitherMalformed(inner, "Not a string")
 }
 
-// skinPrefix places skin errors before the game-profile errors.
 func skinPrefix(skinErr string) string {
 	if skinErr == "" {
 		return ""
@@ -77,7 +71,6 @@ func profileEitherMalformed(inner, nameErr string) string {
 	return "Failed to parse either. First: " + inner + "; Second: " + nameErr
 }
 
-// vanilla: ExtraCodecs.PLAYER_NAME
 func profileNameMalformed(name nbt.Tag) string {
 	s, isString := name.(nbt.String)
 	if !isString {
@@ -86,8 +79,6 @@ func profileNameMalformed(name nbt.Tag) string {
 	return playerNameMalformed(string(s))
 }
 
-// playerNameMalformed bounds UTF-16 length and printable ASCII characters.
-// vanilla: ExtraCodecs.PLAYER_NAME, StringUtil.isValidPlayerName
 func playerNameMalformed(name string) string {
 	if err := tooLongStringMalformed(name, 16); err != "" {
 		return err
@@ -98,7 +89,6 @@ func playerNameMalformed(name string) string {
 	return ""
 }
 
-// vanilla: UUIDUtil.CODEC
 func profileUUIDMalformed(id nbt.Tag) string {
 	words, ok := protocol.UUIDWords(id)
 	if !ok {
@@ -110,8 +100,6 @@ func profileUUIDMalformed(id nbt.Tag) string {
 	return ""
 }
 
-// profileSkinMalformed checks fields back to front, matching the map codec's error order.
-// vanilla: PlayerSkin$Patch.MAP_CODEC
 func profileSkinMalformed(fields nbt.Compound) string {
 	modelErr := ""
 	if model, present := fields["model"]; present {
@@ -132,7 +120,6 @@ func profileSkinLocationMalformed(tag nbt.Tag) string {
 	return resourceLocationMalformed(tag)
 }
 
-// vanilla: PlayerModelType.CODEC
 func profileModelMalformed(tag nbt.Tag) string {
 	s, isString := tag.(nbt.String)
 	if !isString {
@@ -145,8 +132,6 @@ func profileModelMalformed(tag nbt.Tag) string {
 	return "Unknown element name:" + string(s)
 }
 
-// profilePropertiesMalformed checks both property shapes and the wire codec's bounds.
-// vanilla: ExtraCodecs.PROPERTY_MAP
 func profilePropertiesMalformed(value nbt.Tag) string {
 	if value == nil {
 		return ""
@@ -179,14 +164,11 @@ func profilePropertiesMalformed(value nbt.Tag) string {
 		}
 		return ""
 	default:
-		// The codec reads either one property map or a list of them, so a
-		// value that is neither names both shapes.
 		text := nbt.Stringify(value)
 		return profileEitherMalformed("Not a map: "+text, "Not a list: "+text)
 	}
 }
 
-// vanilla: ExtraCodecs.PROPERTY_MAP
 func profilePropertyMapMalformed(fields nbt.Compound) string {
 	if len(fields) > 16 {
 		return "Cannot have more than 16 properties, but was " + strconv.Itoa(len(fields))
@@ -220,7 +202,6 @@ func profilePropertyField(property nbt.Compound, key string, limit int) string {
 	return tooLongStringMalformed(string(s), limit)
 }
 
-// tooLongStringMalformed bounds the UTF-16 length used by string codecs.
 func tooLongStringMalformed(s string, limit int) string {
 	n := len(utf16.Encode([]rune(s)))
 	if n <= limit {

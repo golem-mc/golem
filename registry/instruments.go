@@ -7,7 +7,6 @@ import (
 )
 
 // Instrument is a minecraft:instrument entry's gameplay data.
-// vanilla: Instrument; data/minecraft/instrument
 type Instrument struct {
 	Sound       Sound
 	UseSeconds  float32
@@ -15,11 +14,9 @@ type Instrument struct {
 }
 
 // DefaultInstrument is the entry a goat horn without the component plays.
-// vanilla: Items.GOAT_HORN
 const DefaultInstrument = "minecraft:ponder_goat_horn"
 
-// InstrumentByID returns the entry the minecraft:instrument registry ID
-// names, false for an ID past the registry.
+// InstrumentByID returns the entry the minecraft:instrument registry ID names, false for an ID past the registry.
 func InstrumentByID(id int32) (Instrument, bool) {
 	r, ok := Get("minecraft:instrument")
 	if !ok || id < 0 || int(id) >= len(r.Entries) {
@@ -28,10 +25,6 @@ func InstrumentByID(id int32) (Instrument, bool) {
 	return instrumentOf(r, r.Entries[id])
 }
 
-// instrumentOf reads a data pack's entry when there is one, else the built-in
-// table. A pack entry without a sound or with a bad duration or range is not
-// an instrument, as vanilla's codec rejects it.
-// vanilla: Instrument.DIRECT_CODEC
 func instrumentOf(r Registry, name string) (Instrument, bool) {
 	data, packed := nbt.CompoundView(r.Data[name])
 	if !packed {
@@ -47,8 +40,7 @@ func instrumentOf(r Registry, name string) (Instrument, bool) {
 	return Instrument{Sound: SoundByName(sound), UseSeconds: use, RangeBlocks: rng}, true
 }
 
-// InstrumentID returns the minecraft:instrument registry ID of a name, false
-// for an entry the registry does not have.
+// InstrumentID returns the minecraft:instrument registry ID of a name, false for an entry the registry does not have.
 func InstrumentID(name string) (int32, bool) {
 	r, ok := Get("minecraft:instrument")
 	if !ok {

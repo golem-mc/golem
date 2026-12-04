@@ -1,7 +1,6 @@
 package registry
 
-// PackLayers holds the registry lookups used to decode candidate pack resources
-// and compile functions. A nil *PackLayers reads the layers in force.
+// PackLayers holds the registry lookups used to decode candidate pack resources and compile functions.
 type PackLayers struct {
 	tags        *TagLookup
 	publishTags bool
@@ -10,8 +9,7 @@ type PackLayers struct {
 	predicates  map[string]LootCondition
 }
 
-// StagePackLayers starts a pack load's layers: no pack context providers
-// or slot sources yet, and the tags now in force.
+// StagePackLayers starts a pack load's layers: no pack context providers or slot sources yet, and the tags now in force.
 func StagePackLayers() *PackLayers {
 	return &PackLayers{tags: CurrentTagLookup(), providers: &contextProviderLayer{}}
 }
@@ -35,8 +33,7 @@ func (l *PackLayers) SetContextProviders(ints, floats map[string][]byte) {
 	l.providers = &contextProviderLayer{ints: ints, floats: floats}
 }
 
-// SetSlotSources stages the packs' slot sources; the caller may add to the
-// map until Publish.
+// SetSlotSources stages the packs' slot sources; the caller may add to the map until Publish.
 func (l *PackLayers) SetSlotSources(sources map[string]SlotSource) { l.slotSources = sources }
 
 // SetPredicates stages the decoded pack predicates for function compilation.
@@ -62,8 +59,7 @@ func (l *PackLayers) Publish() {
 	ApplyPackSlotSources(l.slotSources)
 }
 
-// HasContextProvider reports whether a context provider entry has the
-// qualified name, in the staged layer or a built-in one.
+// HasContextProvider reports whether a context provider entry has the qualified name, in the staged layer or a built-in one.
 func (l *PackLayers) HasContextProvider(name string, float bool) bool {
 	layer := contextProvidersNow()
 	if l != nil {

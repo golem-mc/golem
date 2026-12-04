@@ -8,34 +8,13 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// The stack codec: one item stack in a file's NBT (player slots, container
-// Items, an item entity's Item) as a compound of the item's name, its count
-// and, under "components", the components that differ from the item's
-// defaults, each in its codec's shape.
-//
-// Components held only as raw wire bytes (protocol.ItemStack's Raw) are not
-// saved: their registry IDs would tie the file to this version. The
-// exceptions are written in their own NBT shape because a file can name
-// everything in them (bundle and container contents, potions, lodestone
-// trackers, block_state, lore, attribute modifiers, custom data, map ids, books, banner and shield layers, profiles,
-// dyed colours, stew effects, armour trims, instruments, painting and mob
-// variants, potion duration scales, item models, tooltip styles, rarity,
-// tooltip display, break sounds, can_place_on and can_break, entity_data,
-// block_entity_data and equippables).
-//
-// This lives in registry because the chunk and player-file packages both
-// keep stacks and must not depend on each other. The shapes were read off
-// files a vanilla server wrote.
-
-// StackTag writes one stack as a file stores it. The caller has checked the
-// item is one this version names.
+// StackTag writes one stack as a file stores it.
 func StackTag(stack protocol.ItemStack) *nbt.OrderedCompound {
 	entry := nbt.NewOrderedCompound(3)
 	putStackTag(entry, stack)
 	return entry
 }
 
-// templateTag writes ItemStackTemplate.MAP_CODEC: a count of 1 is left out.
 func templateTag(stack protocol.ItemStack) *nbt.OrderedCompound {
 	entry := nbt.NewOrderedCompound(3)
 	name, _ := ItemName(stack.ItemID)
@@ -57,7 +36,6 @@ func SlottedStackTag(slot int, stack protocol.ItemStack) *nbt.OrderedCompound {
 	return entry
 }
 
-// vanilla: ItemStack.MAP_CODEC
 func putStackTag(entry nbt.CompoundTag, stack protocol.ItemStack) {
 	name, _ := ItemName(stack.ItemID)
 	entry.Set("id", nbt.String(name))
@@ -67,10 +45,7 @@ func putStackTag(entry nbt.CompoundTag, stack protocol.ItemStack) {
 	}
 }
 
-// PutSlottedItems writes a container's filled slots under tag's "Items",
-// each stack with its Slot. With alsoWhenEmpty an all-empty container keeps
-// an empty list, else it writes none.
-// vanilla: ItemStackWithSlot.CODEC, ContainerHelper.saveAllItems
+// PutSlottedItems writes a container's filled slots under tag's "Items", each stack with its Slot.
 func PutSlottedItems(tag nbt.CompoundTag, slots []protocol.ItemStack, alsoWhenEmpty bool) {
 	items := make([]nbt.Tag, 0, len(slots))
 	for slot, stack := range slots {
@@ -84,9 +59,7 @@ func PutSlottedItems(tag nbt.CompoundTag, slots []protocol.ItemStack, alsoWhenEm
 	}
 }
 
-// LoadSlottedItems fills slots from tag's "Items", skipping an entry whose
-// Slot is past the slots or whose stack does not read; a missing Slot is 0.
-// The Slot is an unsigned byte, so -1 is 255. vanilla: ItemStackWithSlot.CODEC
+// LoadSlottedItems fills slots from tag's "Items", skipping an entry whose Slot is past the slots or whose stack does not read; a missing Slot is 0.
 func LoadSlottedItems(tag nbt.Compound, slots []protocol.ItemStack) {
 	items, _ := nbt.Get[nbt.List](tag, "Items")
 	for _, entry := range items.Items {
@@ -104,8 +77,7 @@ func LoadSlottedItems(tag nbt.Compound, slots []protocol.ItemStack) {
 	}
 }
 
-// StackComponents is stackComponentsTag's entries, for callers that index
-// them by name; nil when there are none, the key then left out.
+// StackComponents is stackComponentsTag's entries, for callers that index them by name; nil when there are none, the key then left out.
 func StackComponents(stack protocol.ItemStack) nbt.Compound {
 	if tag := stackComponentsTag(stack); tag != nil {
 		return tag.Entries()
@@ -113,10 +85,6 @@ func StackComponents(stack protocol.ItemStack) nbt.Compound {
 	return nil
 }
 
-// stackComponentsTag writes the components a stack carries away from its
-// item's defaults in the stack's patch order, which for a stack with no
-// history is the hash order of the keys; nil when there are none.
-// vanilla: DataComponentPatch.CODEC
 func stackComponentsTag(stack protocol.ItemStack) *nbt.OrderedCompound {
 	if !stack.HasPatch() {
 		return nil
@@ -147,7 +115,6 @@ func stackComponentsTag(stack protocol.ItemStack) *nbt.OrderedCompound {
 	return tag
 }
 
-// stackComponentsMap collects the component entries of a stack by name.
 func stackComponentsMap(stack protocol.ItemStack) nbt.Compound {
 	components := nbt.Compound{}
 	if stack.Damage > 0 {
@@ -169,8 +136,6 @@ func stackComponentsMap(stack protocol.ItemStack) nbt.Compound {
 	}
 	switch stack.GlintOverride {
 	case protocol.GlintShown, protocol.GlintHidden:
-		// Written either way (1b shown, 0b hidden): its absence would leave a
-		// default glint standing.
 		components["minecraft:enchantment_glint_override"] = protocol.BoolTag(stack.GlintOverride == protocol.GlintShown)
 	}
 	if lock := LockTag(stack.Lock); lock != nil {
@@ -213,7 +178,6 @@ func stackComponentsMap(stack protocol.ItemStack) nbt.Compound {
 		components["minecraft:bundle_contents"] = bundleContentsTag(contents)
 	}
 	if loaded, ok := stack.ChargedProjectilesOf(); ok {
-		// The bundle's codec: a list of item templates.
 		components["minecraft:charged_projectiles"] = bundleContentsTag(loaded)
 	}
 	if tag, ok := potionContentsTag(stack); ok {
@@ -310,8 +274,6 @@ func stackComponentsMap(stack protocol.ItemStack) nbt.Compound {
 	withAttackRangeTag(components, stack)
 	withProtectionTags(components, stack)
 	for _, name := range stack.RemovedNames() {
-		// A removal is '!' plus the key, with an empty map as the value.
-		// vanilla: DataComponentPatch.PatchKey.CODEC
 		components["!"+name] = nbt.Compound{}
 	}
 	if tag, ok := fireworksTag(stack); ok {
@@ -329,8 +291,6 @@ func stackComponentsMap(stack protocol.ItemStack) nbt.Compound {
 	return components
 }
 
-// putUnit sets a unit-valued component when set: an empty compound, whose
-// presence is the whole value.
 func putUnit(components nbt.Compound, name string, set bool) {
 	if !set {
 		return
@@ -338,8 +298,6 @@ func putUnit(components nbt.Compound, name string, set bool) {
 	components[name] = nbt.Compound{}
 }
 
-// bundleContentsTag writes a bundle_contents list, one stack per entry in
-// the bundle's order.
 func bundleContentsTag(contents []protocol.ItemStack) nbt.List {
 	items := make([]nbt.Tag, 0, len(contents))
 	for _, entry := range contents {
@@ -348,9 +306,6 @@ func bundleContentsTag(contents []protocol.ItemStack) nbt.List {
 	return nbt.List{Elem: tagElem(items), Items: items}
 }
 
-// potionContentsTag writes a stack's potion_contents; false when it carries
-// none or names a potion or effect this version's registry lacks.
-// vanilla: PotionContents.CODEC
 func potionContentsTag(stack protocol.ItemStack) (*nbt.OrderedCompound, bool) {
 	contents, ok := stack.PotionContentsOf()
 	if !ok {
@@ -359,9 +314,7 @@ func potionContentsTag(stack protocol.ItemStack) (*nbt.OrderedCompound, bool) {
 	return PotionContentsTag(contents)
 }
 
-// PotionContentsTag writes potion contents in their NBT codec shape; false
-// when they name a potion or effect this version's registry lacks.
-// vanilla: PotionContents.CODEC
+// PotionContentsTag writes potion contents in their NBT codec shape; false when they name a potion or effect this version's registry lacks.
 func PotionContentsTag(contents protocol.PotionContents) (*nbt.OrderedCompound, bool) {
 	tag := &nbt.OrderedCompound{}
 	if contents.Potion != protocol.NoPotion {
@@ -375,8 +328,6 @@ func PotionContentsTag(contents protocol.PotionContents) (*nbt.OrderedCompound, 
 		tag.Set("custom_color", nbt.Int(*contents.CustomColor))
 	}
 	if len(contents.CustomEffects) > 0 {
-		// The codec reads the copying accessor, which drops hidden effects.
-		// vanilla: PotionContents.customEffects
 		visible := make([]protocol.PotionEffectSpec, len(contents.CustomEffects))
 		copy(visible, contents.CustomEffects)
 		for i := range visible {
@@ -394,7 +345,6 @@ func PotionContentsTag(contents protocol.PotionContents) (*nbt.OrderedCompound, 
 	return tag, true
 }
 
-// potionEffectsTag writes a custom_effects list.
 func potionEffectsTag(specs []protocol.PotionEffectSpec) (nbt.List, bool) {
 	items := make([]nbt.Tag, 0, len(specs))
 	for i := range specs {
@@ -407,9 +357,6 @@ func potionEffectsTag(specs []protocol.PotionEffectSpec) (nbt.List, bool) {
 	return nbt.List{Elem: nbt.TypeCompound, Items: items}, true
 }
 
-// lodestoneTrackerTag writes the target only when there is one (dimension
-// name, block as three ints), and tracked only away from its default.
-// vanilla: LodestoneTracker.CODEC, GlobalPos.MAP_CODEC, BlockPos.CODEC
 func lodestoneTrackerTag(tracker protocol.LodestoneTracker) *nbt.OrderedCompound {
 	tag := &nbt.OrderedCompound{}
 	if tracker.Target != nil {
@@ -424,9 +371,6 @@ func lodestoneTrackerTag(tracker protocol.LodestoneTracker) *nbt.OrderedCompound
 	return tag
 }
 
-// potionEffectTag writes one custom effect: its registry name beside the
-// details, which the codec also nests nameless as a hidden effect.
-// vanilla: MobEffectInstance.CODEC
 func potionEffectTag(spec *protocol.PotionEffectSpec) (*nbt.OrderedCompound, bool) {
 	name := MobEffectName(spec.ID)
 	if name == "" {
@@ -440,7 +384,6 @@ func potionEffectTag(spec *protocol.PotionEffectSpec) (*nbt.OrderedCompound, boo
 	return tag, true
 }
 
-// vanilla: MobEffectInstance.Details.MAP_CODEC
 func putPotionEffectDetails(tag nbt.CompoundTag, spec *protocol.PotionEffectSpec) bool {
 	if spec.Amplifier != 0 {
 		if spec.Amplifier < 0 || spec.Amplifier > 255 {
@@ -461,7 +404,6 @@ func putPotionEffectDetails(tag nbt.CompoundTag, spec *protocol.PotionEffectSpec
 	if spec.ShowIcon {
 		icon = 1
 	}
-	// A missing show_icon reads as show_particles, so always encode it.
 	tag.Set("show_icon", icon)
 	if spec.Hidden != nil {
 		hidden := &nbt.OrderedCompound{}
@@ -473,8 +415,6 @@ func putPotionEffectDetails(tag nbt.CompoundTag, spec *protocol.PotionEffectSpec
 	return true
 }
 
-// containerTag writes a container component: one entry per filled slot,
-// naming the slot and the stack.
 func containerTag(contents []protocol.ItemStack) nbt.List {
 	var slots []nbt.Tag
 	for i, entry := range contents {
@@ -492,8 +432,6 @@ func containerTag(contents []protocol.ItemStack) nbt.List {
 	return nbt.List{Elem: nbt.TypeCompound, Items: slots}
 }
 
-// recipeKeysOf reads a list of recipe keys, each namespaced as the
-// identifier codec reads it. vanilla: Recipe.KEY_CODEC
 func recipeKeysOf(value nbt.Tag) ([]string, bool) {
 	list, ok := value.(nbt.List)
 	if !ok {
@@ -516,9 +454,6 @@ func recipeKeysOf(value nbt.Tag) ([]string, bool) {
 	return keys, true
 }
 
-// enchantmentsTag writes an enchantments component, registry name to level.
-// An unresolvable ID, which no stack this server holds can carry, is left
-// out rather than written wrong.
 func enchantmentsTag(stack protocol.ItemStack, stored bool) *nbt.OrderedCompound {
 	levels := stack.Enchantments
 	if stored {
@@ -533,37 +468,25 @@ func enchantmentsTag(stack protocol.ItemStack, stored bool) *nbt.OrderedCompound
 	return tag
 }
 
-// StoredStack reads one stack out of a file's compound. It reports false for
-// a stack naming an unknown item or carrying a component this server neither
-// models nor holds raw; the caller then keeps the compound whole, so what
-// vanilla wrote is saved back untouched.
+// StoredStack reads one stack out of a file's compound.
 func StoredStack(entry nbt.CompoundTag) (protocol.ItemStack, bool) {
 	return CurrentTagLookup().storedStack(entry, false)
 }
 
-// StoredContainerStack reads a container's stack, accepting safe partial
-// written book pages while leaving unsupported components to the caller.
-// vanilla: ContainerHelper.loadAllItems, TagValueInput.TypedListWrapper.iterator
+// StoredContainerStack reads a container's stack, accepting safe partial written book pages while leaving unsupported components to the caller.
 func StoredContainerStack(entry nbt.CompoundTag) (protocol.ItemStack, bool) {
 	return CurrentTagLookup().readStoredStack(entry, true, false, false)
 }
 
-// StoredStackPartial reads one stack as TagValueInput.read(..., ItemStack.CODEC)
-// does: it keeps the stack and every valid component, dropping any component
-// whose codec refuses its value.
-// vanilla: ItemStack.MAP_CODEC, DataComponentPatch.CODEC, TagValueInput.read
+// StoredStackPartial reads one stack as TagValueInput.read(..., ItemStack.CODEC) does: it keeps the stack and every valid component, dropping any component whose codec refuses its value.
 func StoredStackPartial(entry nbt.CompoundTag) (protocol.ItemStack, bool) {
 	return CurrentTagLookup().readStoredStack(entry, false, false, true)
 }
 
-// storedStack permits book page partial values only for container loading.
-// vanilla: TagValueInput.TypedListWrapper.iterator
 func (lookup *TagLookup) storedStack(tag nbt.CompoundTag, partial bool) (protocol.ItemStack, bool) {
 	return lookup.readStoredStack(tag, partial, false, false)
 }
 
-// storedStackStrict reads a nested required stack (ItemStackTemplate.CODEC /
-// ItemStack.CODEC): air and counts outside 1..99 are refused.
 func (lookup *TagLookup) storedStackStrict(tag nbt.CompoundTag) (protocol.ItemStack, bool) {
 	return lookup.readStoredStack(tag, false, true, false)
 }
@@ -584,7 +507,6 @@ func (lookup *TagLookup) readStoredStack(tag nbt.CompoundTag, partialBook, stric
 		return protocol.ItemStack{}, false
 	}
 	if hasComponents {
-		// Keys are read in the compound's native order, which the patch keeps.
 		for _, name := range nbt.HashOrderedKeys(components) {
 			value := components.Entries()[name]
 			candidate := stack
@@ -610,16 +532,13 @@ func (lookup *TagLookup) readStoredStack(tag nbt.CompoundTag, partialBook, stric
 	return stack, true
 }
 
-// ReadComponent reads one component in its codec's NBT shape onto the
-// stack; false when it is not modelled or the value is refused.
+// ReadComponent reads one component in its codec's NBT shape onto the stack; false when it is not modelled or the value is refused.
 func ReadComponent(stack *protocol.ItemStack, name string, value nbt.Tag) bool {
 	return CurrentTagLookup().ReadComponent(stack, name, value)
 }
 
 // ReadComponent decodes a component against this tag snapshot.
 func (lookup *TagLookup) ReadComponent(stack *protocol.ItemStack, name string, value nbt.Tag) bool {
-	// Noted first so a reader that leaves the component at its default can
-	// take it back out with ResetComponent.
 	if id, named := ComponentID(Qualify(strings.TrimPrefix(name, "!"))); named {
 		stack.NotePatch(id)
 	}
@@ -627,9 +546,6 @@ func (lookup *TagLookup) ReadComponent(stack *protocol.ItemStack, name string, v
 	return ok
 }
 
-// storedTextComponentReaders overrides the text-carrying item components on
-// the stored-stack path so unreadable style fields are dropped leniently.
-// vanilla: TagValueInput.read, ComponentSerialization.CODEC
 var storedTextComponentReaders = map[string]func(*protocol.ItemStack, nbt.Tag, func(nbt.Tag) (protocol.Text, bool)) bool{
 	"minecraft:item_name":   readItemName,
 	"minecraft:custom_name": readCustomName,
@@ -694,9 +610,7 @@ func loreTag(lines []protocol.Text) nbt.List {
 	return nbt.List{Elem: tagElem(tags), Items: tags}
 }
 
-// ComponentRefused reports whether the stored-stack reader models the named
-// component and refuses the value, so /give and a saved stack agree; an
-// unmodelled component is never refused.
+// ComponentRefused reports whether the stored-stack reader models the named component and refuses the value, so /give and a saved stack agree; an unmodelled component is never refused.
 func ComponentRefused(name string, value nbt.Tag) bool {
 	return CurrentTagLookup().componentRefused(name, value)
 }
@@ -717,7 +631,7 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 			return true, true
 		}
 	}
-	name = Qualify(name) // an Identifier: namespace defaults to minecraft
+	name = Qualify(name)
 	switch name {
 	case "minecraft:damage":
 		wear, ok := value.(nbt.Int)
@@ -726,7 +640,6 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 		}
 		stack.SetDamage(int32(wear))
 	case "minecraft:unbreakable", "minecraft:intangible_projectile":
-		// A unit: an empty compound, whose presence is the whole value.
 		if unit, ok := nbt.CompoundView(value); !ok || len(unit) != 0 {
 			return false, true
 		}
@@ -780,12 +693,10 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 		}
 		stack.SetRepairCost(int32(cost))
 	case "minecraft:enchantment_glint_override":
-		// vanilla: NbtOps.getBooleanValue tests doubleValue() != 0.0
 		glint, ok := nbt.NumberValue(value)
 		if !ok {
 			return false, true
 		}
-		// A byte 2 is golem's earlier encoding of hidden; keep such saved items hidden.
 		if b, isByte := value.(nbt.Byte); glint != 0 && (!isByte || b != 2) {
 			stack.SetGlintOverride(protocol.GlintShown)
 		} else {
@@ -891,7 +802,6 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 		case nbt.CompoundTag:
 			profile = v.Entries()
 		case nbt.String:
-			// The string form names the player only.
 			profile = nbt.Compound{"name": v}
 		default:
 			return false, true
@@ -925,7 +835,6 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 		bees, ok := BeesOf(list)
 		return ok && (resetDefaultComponent(stack, protocol.DataComponentBees, BeesTag(bees)) || stack.SetBees(bees)), true
 	case "minecraft:sign_text_front", "minecraft:sign_text_back":
-		// A non-compound reads as one with no messages, refused.
 		tag, _ := nbt.CompoundView(value)
 		text, ok := SignTextOf(tag)
 		if !ok {
@@ -933,7 +842,6 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 		}
 		stack.SetSignText(name == "minecraft:sign_text_front", text)
 	case "minecraft:waxed":
-		// vanilla: Unit.CODEC, an empty compound
 		if _, ok := nbt.CompoundView(value); !ok {
 			return false, true
 		}
@@ -990,16 +898,12 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 	return true, true
 }
 
-// containerOf reads a container component's per-slot entries into contents
-// up to the last filled slot. An empty entry, a slot past the codec's bound
-// or a refused stack makes the whole component unholdable.
 func (lookup *TagLookup) containerOf(value nbt.Tag) ([]protocol.ItemStack, bool) {
 	list, ok := value.(nbt.List)
 	if !ok || list.Elem != nbt.TypeCompound {
 		return nil, false
 	}
 	if len(list.Items) == 0 {
-		// An empty component is its own default, and reads as absent.
 		return nil, true
 	}
 	if len(list.Items) > 256 {
@@ -1048,9 +952,6 @@ func (lookup *TagLookup) readBundleContentsComponent(stack *protocol.ItemStack, 
 	return true
 }
 
-// bundleContentsOf reads a bundle_contents list in the bundle's order, each
-// stack one the stored reading must accept.
-// vanilla: BundleContents.CODEC
 func (lookup *TagLookup) bundleContentsOf(value nbt.Tag) ([]protocol.ItemStack, bool) {
 	list, ok := value.(nbt.List)
 	if !ok {
@@ -1077,11 +978,7 @@ func (lookup *TagLookup) bundleContentsOf(value nbt.Tag) ([]protocol.ItemStack, 
 	return contents, true
 }
 
-// PotionContentsOf reads a potion_contents component: the full compound or,
-// as the codec's alternative, a potion name alone. An unknown registry name
-// or a field of the wrong type refuses the component; an unknown key is
-// skipped.
-// vanilla: PotionContents.CODEC
+// PotionContentsOf reads a potion_contents component: the full compound or, as the codec's alternative, a potion name alone.
 func PotionContentsOf(value nbt.Tag) (protocol.PotionContents, bool) {
 	if text, ok := value.(nbt.String); ok {
 		id, ok := PotionID(string(text))
@@ -1127,17 +1024,11 @@ func PotionContentsOf(value nbt.Tag) (protocol.PotionContents, bool) {
 			custom := string(text)
 			contents.CustomName = &custom
 		default:
-			// The codec skips keys it does not know.
 		}
 	}
 	return contents, true
 }
 
-// lodestoneTrackerOf reads an optional "target" (dimension identifier,
-// block as three ints) and an optional "tracked" (default true, any number
-// reading as the codec's boolean). An unknown field, a wrong shape or a
-// half target refuses the component.
-// vanilla: LodestoneTracker.CODEC, Codec.BOOL
 func lodestoneTrackerOf(value nbt.Tag) (protocol.LodestoneTracker, bool) {
 	entry, ok := nbt.CompoundView(value)
 	if !ok {
@@ -1165,9 +1056,6 @@ func lodestoneTrackerOf(value nbt.Tag) (protocol.LodestoneTracker, bool) {
 	return tracker, true
 }
 
-// lodestoneTargetOf reads one target; GlobalPos insists on both the
-// dimension identifier and the three-int block.
-// vanilla: GlobalPos.MAP_CODEC, BlockPos.CODEC
 func lodestoneTargetOf(value nbt.Tag) (*protocol.LodestoneTarget, bool) {
 	entry, ok := nbt.CompoundView(value)
 	if !ok {
@@ -1199,9 +1087,6 @@ func lodestoneTargetOf(value nbt.Tag) (*protocol.LodestoneTarget, bool) {
 	return &protocol.LodestoneTarget{Dimension: dimension, X: ints[0], Y: ints[1], Z: ints[2]}, true
 }
 
-// intArrayOf3 reads a BlockPos as an int array or, as NbtOps also offers,
-// a list of three numbers.
-// vanilla: BlockPos.CODEC, NbtOps.getIntStream
 func intArrayOf3(value nbt.Tag) ([]int32, bool) {
 	switch v := value.(type) {
 	case nbt.IntArray:
@@ -1227,10 +1112,6 @@ func intArrayOf3(value nbt.Tag) ([]int32, bool) {
 	}
 }
 
-// potionEffectsOf reads a custom_effects list; the show flags default to
-// true, as the codec reads their absence. An empty list of any element
-// type is accepted (NbtOps.getStream).
-// vanilla: MobEffectInstance.CODEC
 func potionEffectsOf(value nbt.Tag) ([]protocol.PotionEffectSpec, bool) {
 	list, ok := value.(nbt.List)
 	if !ok || (list.Elem != nbt.TypeCompound && len(list.Items) > 0) {
@@ -1251,9 +1132,6 @@ func potionEffectsOf(value nbt.Tag) ([]protocol.PotionEffectSpec, bool) {
 	return specs, true
 }
 
-// potionEffectOf reads one custom effect; false for a missing name, an
-// effect this version lacks or a field this codec does not write.
-// vanilla: MobEffectInstance.CODEC
 func potionEffectOf(entry nbt.Compound) (protocol.PotionEffectSpec, bool) {
 	name, ok := nbt.Get[nbt.String](entry, "id")
 	if !ok {
@@ -1266,18 +1144,12 @@ func potionEffectOf(entry nbt.Compound) (protocol.PotionEffectSpec, bool) {
 	return potionEffectDetails(entry, id)
 }
 
-// potionEffectDetails reads an effect's details, which a hidden effect
-// repeats without a name, wearing its parent's id. show_particles defaults
-// to true and show_icon to show_particles.
-// vanilla: MobEffectInstance.Details.MAP_CODEC
 func potionEffectDetails(entry nbt.Compound, id int32) (protocol.PotionEffectSpec, bool) {
 	spec := protocol.PotionEffectSpec{ID: id, ShowParticles: true}
 	icon := false
 	for name, field := range entry {
 		switch name {
 		case "id":
-			// A name inside a hidden effect is not part of the details
-			// codec; the caller's id counts.
 		case "amplifier":
 			n, ok := unsignedByteOf(field)
 			if !ok {
@@ -1329,23 +1201,17 @@ func potionEffectDetails(entry nbt.Compound, id int32) (protocol.PotionEffectSpe
 	return spec, true
 }
 
-// unsignedByteOf narrows a number to a byte and reads it unsigned, so 300
-// reads as 44 and -1 as 255.
-// vanilla: ExtraCodecs.UNSIGNED_BYTE, Codec.BYTE
 func unsignedByteOf(field nbt.Tag) (uint8, bool) {
 	n, ok := nbt.IntValue(field)
 	return uint8(n), ok
 }
 
-// enchantmentsOf reads an enchantments component, registry name to level;
-// an unknown name or a level the codec refuses refuses the component.
 func enchantmentsOf(value nbt.Tag) (map[int32]int32, bool) {
 	entries, ok := nbt.CompoundView(value)
 	if !ok {
 		return nil, false
 	}
 	if len(entries) == 0 {
-		// An empty component is the default and reads as absent.
 		return nil, true
 	}
 	levels := make(map[int32]int32, len(entries))
@@ -1363,10 +1229,7 @@ func enchantmentsOf(value nbt.Tag) (map[int32]int32, bool) {
 	return levels, true
 }
 
-// BlockStatePropertiesTag reads a block_state component, property name to
-// string value. Names are not checked (the block's placement decides), but a
-// non-string value refuses the component.
-// vanilla: BlockItemStateProperties.CODEC
+// BlockStatePropertiesTag reads a block_state component, property name to string value.
 func BlockStatePropertiesTag(value nbt.Tag) (map[string]string, bool) {
 	entries, ok := nbt.CompoundView(value)
 	if !ok {
@@ -1386,21 +1249,11 @@ func BlockStatePropertiesTag(value nbt.Tag) (map[string]string, bool) {
 	return props, true
 }
 
-// StoredStackBase reads a stored stack's item and count alone, so a caller
-// keeping the whole compound (a jukebox's disc, ejected even with an
-// unshowable component) still knows the item. False for no stack this
-// version has.
+// StoredStackBase reads a stored stack's item and count alone, so a caller keeping the whole compound (a jukebox's disc, ejected even with an unshowable component) still knows the item.
 func StoredStackBase(entry nbt.Compound) (protocol.ItemStack, bool) {
 	return storedStackSans(entry, false)
 }
 
-// storedStackSans reads a stored item's id (namespace defaulted) and count
-// (default 1), ignoring components. When strict is false (optional slots),
-// air reads as the empty stack and counts outside 1..99 recover to 1; when
-// strict is true (ItemStack.CODEC / ItemStackTemplate.CODEC), both are
-// refused. Numeric counts are narrowed: `count:5b` is five; non-numeric
-// counts are rejected.
-// vanilla: ItemStack.MAP_CODEC, ItemStackTemplate.MAP_CODEC, TagValueInput.read
 func storedStackSans(entry nbt.Compound, strict bool) (protocol.ItemStack, bool) {
 	name, ok := nbt.Get[nbt.String](entry, "id")
 	if !ok {
@@ -1413,7 +1266,6 @@ func storedStackSans(entry nbt.Compound, strict bool) (protocol.ItemStack, bool)
 	count := int32(1)
 	tag, present := entry["count"]
 	if _, legacy := entry["Count"]; legacy && !present {
-		// A pre-1.20.5 stack is not this version's; rejecting it keeps its bytes.
 		return protocol.ItemStack{}, false
 	}
 	if present {
@@ -1431,14 +1283,12 @@ func storedStackSans(entry nbt.Compound, strict bool) (protocol.ItemStack, bool)
 		if strict {
 			return protocol.ItemStack{}, false
 		}
-		// Air is empty whatever its count.
 		return protocol.ItemStack{}, true
 	}
 	return protocol.ItemStack{ItemID: id, Count: count}, true
 }
 
-// EnchantmentID returns an enchantment's ID in minecraft:enchantment, which
-// the wire names it by; a name this version lacks reads as absent.
+// EnchantmentID returns an enchantment's ID in minecraft:enchantment, which the wire names it by; a name this version lacks reads as absent.
 func EnchantmentID(name string) (int32, bool) {
 	r, ok := Get("minecraft:enchantment")
 	if !ok {
@@ -1450,8 +1300,7 @@ func EnchantmentID(name string) (int32, bool) {
 	return -1, false
 }
 
-// EnchantmentName returns the name an enchantment ID travels under in a
-// file, or false for an ID the registry lacks.
+// EnchantmentName returns the name an enchantment ID travels under in a file, or false for an ID the registry lacks.
 func EnchantmentName(id int32) (string, bool) {
 	r, ok := Get("minecraft:enchantment")
 	if !ok || id < 0 || int(id) >= len(r.Entries) {
@@ -1460,9 +1309,6 @@ func EnchantmentName(id int32) (string, bool) {
 	return r.Entries[id], true
 }
 
-// The hooks let protocol's hashed slot checksums and block predicates
-// resolve enchantment, item and block-tag names: protocol has the hashing
-// and codec, this package the names, and neither imports the other further.
 func init() {
 	protocol.EnchantmentName = EnchantmentName
 	protocol.ItemName = ItemName
@@ -1477,8 +1323,6 @@ func init() {
 	}
 }
 
-// dyeColorIDs numbers the sixteen DyeColor names in enum order, which a
-// banner layer's dye ID indexes.
 var dyeColorIDs = func() map[string]int32 {
 	ids := make(map[string]int32, len(DyeNames))
 	for id, name := range DyeNames {
@@ -1487,10 +1331,7 @@ var dyeColorIDs = func() map[string]int32 {
 	return ids
 }()
 
-// BannerPatternsTag writes a banner_patterns list in application order: a
-// registry pattern as its name, an inline one as its asset and translation
-// key, each with a dye name. An out-of-range pattern or dye is left out.
-// vanilla: BannerPatternLayers.CODEC, BannerPattern.CODEC
+// BannerPatternsTag writes a banner_patterns list in application order: a registry pattern as its name, an inline one as its asset and translation key, each with a dye name.
 func BannerPatternsTag(layers []protocol.BannerPatternLayer) nbt.List {
 	reg, _ := Get("minecraft:banner_pattern")
 	items := make([]nbt.Tag, 0, len(layers))
@@ -1518,9 +1359,7 @@ func BannerPatternsTag(layers []protocol.BannerPatternLayer) nbt.List {
 	return nbt.List{Elem: nbt.TypeCompound, Items: items}
 }
 
-// BannerPatternsOf reads a banner_patterns list as the layers it holds,
-// reporting false for an entry naming a pattern or dye this version lacks.
-// vanilla: BannerPatternLayers.CODEC, BannerPattern.CODEC
+// BannerPatternsOf reads a banner_patterns list as the layers it holds, reporting false for an entry naming a pattern or dye this version lacks.
 func BannerPatternsOf(patterns nbt.List) ([]protocol.BannerPatternLayer, bool) {
 	reg, ok := Get("minecraft:banner_pattern")
 	if !ok {
@@ -1543,8 +1382,6 @@ func BannerPatternsOf(patterns nbt.List) ([]protocol.BannerPatternLayer, bool) {
 		layer := protocol.BannerPatternLayer{Dye: dye}
 		switch pattern := entry["pattern"].(type) {
 		case nbt.String:
-			// vanilla: Identifier.CODEC reads a bare path in the minecraft
-			// namespace.
 			layer.Pattern = reg.ID(Qualify(string(pattern)))
 			if layer.Pattern < 0 {
 				return nil, false
@@ -1569,13 +1406,9 @@ func BannerPatternsOf(patterns nbt.List) ([]protocol.BannerPatternLayer, bool) {
 	return layers, true
 }
 
-// potSides are the keys of a pot's four sides, in the order the component
-// lists them.
 var potSides = [4]string{"back", "left", "right", "front"}
 
-// PotAllBrick is the decorated pot item's default minecraft:pot_decorations,
-// a brick on every side.
-// vanilla: PotDecorations.allBrick, Items.DECORATED_POT
+// PotAllBrick is the decorated pot item's default minecraft:pot_decorations, a brick on every side.
 func PotAllBrick() [4]protocol.ItemStack {
 	brick := protocol.ItemStack{ItemID: int32(ItemBrick), Count: 1}
 	return [4]protocol.ItemStack{brick, brick, brick, brick}
@@ -1592,9 +1425,7 @@ func IsPotAllBrick(sides [4]protocol.ItemStack) bool {
 	return true
 }
 
-// PotDecorationsTag writes the sides' item templates under their names; an
-// absent (empty) side is left out.
-// vanilla: PotDecorations.CODEC
+// PotDecorationsTag writes the sides' item templates under their names; an absent (empty) side is left out.
 func PotDecorationsTag(sides [4]protocol.ItemStack) *nbt.OrderedCompound {
 	tag := &nbt.OrderedCompound{}
 	for i, side := range sides {
@@ -1605,9 +1436,7 @@ func PotDecorationsTag(sides [4]protocol.ItemStack) *nbt.OrderedCompound {
 	return tag
 }
 
-// PotDecorationsOf reads the four optional item templates of a pot, an empty
-// stack for an absent side; false for a side that is not a stored stack.
-// vanilla: PotDecorations.CODEC
+// PotDecorationsOf reads the four optional item templates of a pot, an empty stack for an absent side; false for a side that is not a stored stack.
 func PotDecorationsOf(tag nbt.Compound) ([4]protocol.ItemStack, bool) {
 	return CurrentTagLookup().potDecorationsOf(tag)
 }
@@ -1632,10 +1461,7 @@ func (lookup *TagLookup) potDecorationsOf(tag nbt.Compound) ([4]protocol.ItemSta
 	return sides, true
 }
 
-// BeesTag writes a bees list: each occupant's network NBT with its entity
-// type restored as "id", and the two tick counts. An unknown entity type
-// is left out.
-// vanilla: BeehiveBlockEntity.Occupant.CODEC, TypedEntityData.of
+// BeesTag writes a bees list: each occupant's network NBT with its entity type restored as "id", and the two tick counts.
 func BeesTag(bees []protocol.Bee) nbt.List {
 	items := make([]nbt.Tag, 0, len(bees))
 	for _, bee := range bees {
@@ -1652,9 +1478,7 @@ func BeesTag(bees []protocol.Bee) nbt.List {
 	return nbt.List{Elem: nbt.TypeCompound, Items: items}
 }
 
-// BeesOf reads a bees list as the occupants a bees component holds, dropping
-// each occupant's "id". A missing tick count reads as zero.
-// vanilla: BeehiveBlockEntity.Occupant.CODEC, TypedEntityData.of
+// BeesOf reads a bees list as the occupants a bees component holds, dropping each occupant's "id".
 func BeesOf(list nbt.List) ([]protocol.Bee, bool) {
 	out := make([]protocol.Bee, 0, len(list.Items))
 	for _, item := range list.Items {
@@ -1678,7 +1502,6 @@ func BeesOf(list nbt.List) ([]protocol.Bee, bool) {
 	return out, true
 }
 
-// stewEffectsOf reads SuspiciousStewEffects.CODEC; durations default to 160 ticks.
 func stewEffectsOf(value nbt.Tag) ([]protocol.StewEffect, bool) {
 	list, ok := value.(nbt.List)
 	if !ok {
@@ -1707,7 +1530,6 @@ func stewEffectsOf(value nbt.Tag) ([]protocol.StewEffect, bool) {
 	return effects, true
 }
 
-// dyedColorOf reads DyedItemColor.CODEC's integer or three float channels.
 func dyedColorOf(value nbt.Tag) (int32, bool) {
 	if rgb, ok := nbt.IntValue(value); ok {
 		return rgb, true
@@ -1722,15 +1544,12 @@ func dyedColorOf(value nbt.Tag) (int32, bool) {
 		if !ok {
 			return 0, false
 		}
-		// vanilla: ARGB.as8BitChannel
 		channel, _ := nbt.IntElement(nbt.Float(f * 255))
 		rgb = rgb<<8 | channel
 	}
 	return rgb | -16777216, true
 }
 
-// tagElem is the element type a list of tags is written with: a list of
-// mixed types (text lines can be strings or compounds) is a list of compounds.
 func tagElem(tags []nbt.Tag) nbt.Type {
 	if len(tags) == 0 {
 		return nbt.TypeEnd
@@ -1744,10 +1563,6 @@ func tagElem(tags []nbt.Tag) nbt.Type {
 	return elem
 }
 
-// attributeModifiersTag writes the entries as a list of entry compounds, the
-// slot and display only away from their defaults; false when an entry names
-// an attribute, operation or slot group this version lacks.
-// vanilla: ItemAttributeModifiers.CODEC
 func attributeModifiersTag(entries []protocol.AttributeModifierEntry) (nbt.List, bool) {
 	items := make([]nbt.Tag, 0, len(entries))
 	for _, e := range entries {
@@ -1783,8 +1598,6 @@ func attributeModifiersTag(entries []protocol.AttributeModifierEntry) (nbt.List,
 	return nbt.List{Elem: nbt.TypeCompound, Items: items}, true
 }
 
-// attributeModifiersOf reads attributeModifiersTag's shape; override text
-// is not held, so a display of that type refuses the component.
 func attributeModifiersOf(value nbt.Tag) ([]protocol.AttributeModifierEntry, bool) {
 	list, ok := value.(nbt.List)
 	if !ok {
@@ -1805,7 +1618,6 @@ func attributeModifiersOf(value nbt.Tag) ([]protocol.AttributeModifierEntry, boo
 		if !ok {
 			return nil, false
 		}
-		// vanilla: AttributeModifier.MAP_CODEC (Codec.DOUBLE accepts every numeric tag).
 		amount, ok := nbt.NumberValue(tag["amount"])
 		if !ok {
 			return nil, false
@@ -1839,11 +1651,7 @@ func attributeModifiersOf(value nbt.Tag) ([]protocol.AttributeModifierEntry, boo
 	return entries, true
 }
 
-// CodecStackTag returns a stack compound as ItemStack.CODEC writes it: a stack
-// this server models is read and written back whole (count always, components
-// in codec form); any other with a string id keeps its fields with the id
-// namespaced; anything else comes back as is.
-// vanilla: ItemStack.CODEC, Item.CODEC
+// CodecStackTag returns a stack compound as ItemStack.CODEC writes it: a stack this server models is read and written back whole (count always, components in codec form); any other with a string id keeps its fields with the id namespaced; anything else comes back as is.
 func CodecStackTag(tag nbt.Tag) nbt.Tag {
 	stack, ok := tag.(nbt.CompoundTag)
 	if !ok {
@@ -1856,7 +1664,6 @@ func CodecStackTag(tag nbt.Tag) nbt.Tag {
 	if !ok {
 		return tag
 	}
-	// A plain compound stays plain, an ordered one keeps its order.
 	var out nbt.CompoundTag
 	if _, plain := tag.(nbt.Compound); plain {
 		out = nbt.Copy(stack).(nbt.CompoundTag)
@@ -1867,10 +1674,7 @@ func CodecStackTag(tag nbt.Tag) nbt.Tag {
 	return out
 }
 
-// ItemCostTag returns an item cost with its id namespaced and its count
-// written, as ItemCost.CODEC does even for the default of 1; a cost that has
-// both is returned as is.
-// vanilla: ItemCost.CODEC
+// ItemCostTag returns an item cost with its id namespaced and its count written, as ItemCost.CODEC does even for the default of 1; a cost that has both is returned as is.
 func ItemCostTag(tag nbt.Tag) nbt.Tag {
 	cost, ok := tag.(nbt.CompoundTag)
 	if !ok {

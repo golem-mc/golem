@@ -6,18 +6,10 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// The crafting_transmute, crafting_dye and crafting_imbue recipes. Their
-// results carry the components of a grid stack, so they are matched here
-// instead of from a fixed result.
-
-// ingredientFits reports whether a non-empty stack is one of the ingredient's items.
 func ingredientFits(ingredient Ingredient, cell protocol.ItemStack) bool {
 	return !cell.Empty() && slices.Contains(ingredient, cell.ItemID)
 }
 
-// resultFrom is the stack a recipe makes of an input: the input's components
-// on the result item, the count, and the pack's result patch over them.
-// vanilla: TransmuteRecipe.createWithOriginalComponents, ItemStackTemplate.apply
 func resultFrom(id string, input protocol.ItemStack, item, count int32) protocol.ItemStack {
 	result := input
 	if item != 0 {
@@ -29,10 +21,6 @@ func resultFrom(id string, input protocol.ItemStack, item, count int32) protocol
 	return RecipeResult(id, result)
 }
 
-// dropMeaninglessRemovals forgets the removals of components the stack's item
-// has no default of: they changed nothing on the input's item and a patch
-// applied to the result's defaults does not keep them.
-// vanilla: PatchedDataComponentMap.applyPatch, PatchedDataComponentMap.set
 func dropMeaninglessRemovals(stack *protocol.ItemStack) {
 	if stack.Removed == (protocol.Removals{}) {
 		return
@@ -44,9 +32,6 @@ func dropMeaninglessRemovals(stack *protocol.ItemStack) {
 	}
 }
 
-// result matches a crafting_transmute recipe: one input stack and
-// MinMaterial to MaxMaterial material stacks.
-// vanilla: TransmuteRecipe.matches, TransmuteRecipe.assemble
 func (r *TransmuteRecipe) result(cells []protocol.ItemStack, filled int) (protocol.ItemStack, bool) {
 	if filled < int(r.MinMaterial)+1 || filled > int(r.MaxMaterial)+1 {
 		return protocol.ItemStack{}, false
@@ -77,16 +62,12 @@ func (r *TransmuteRecipe) result(cells []protocol.ItemStack, filled int) (protoc
 		count += materials
 	}
 	result := resultFrom(r.ID, input, r.ResultID, count)
-	// A single result that equals its input changes nothing, so it is no recipe.
 	if count == 1 && (result.Empty() || input.Same(result)) {
 		return protocol.ItemStack{}, false
 	}
 	return result, true
 }
 
-// result matches a crafting_dye recipe: one target and at least one dye, the
-// result the target recoloured.
-// vanilla: DyeRecipe.matches, DyeRecipe.assemble
 func (r *DyeRecipe) result(cells []protocol.ItemStack, filled int) (protocol.ItemStack, bool) {
 	if filled < 2 {
 		return protocol.ItemStack{}, false
@@ -119,9 +100,6 @@ func (r *DyeRecipe) result(cells []protocol.ItemStack, filled int) (protocol.Ite
 	return result, true
 }
 
-// result matches a crafting_imbue recipe: a 3x3 grid of the material around
-// the source, the result taking the source's potion_contents.
-// vanilla: ImbueRecipe.matches, ImbueRecipe.assemble
 func (r *ImbueRecipe) result(cells []protocol.ItemStack, filled int) (protocol.ItemStack, bool) {
 	if len(cells) != 9 || filled != 9 || !ingredientFits(r.Source, cells[4]) {
 		return protocol.ItemStack{}, false

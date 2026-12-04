@@ -24,7 +24,6 @@ var (
 	BiomeTagIDWithoutZombieSieges                 = mustBiomeTag("minecraft:without_zombie_sieges")
 )
 
-// mustBiomeTag rejects a misspelled built-in tag at initialization.
 func mustBiomeTag(tag string) BiomeTagID {
 	id := BiomeTagOf(tag)
 	if id == noBiomeTag {

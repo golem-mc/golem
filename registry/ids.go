@@ -1,6 +1,5 @@
 package registry
 
-// blockOfState is BlockOf's table, filled from blockInfo's runs.
 var blockOfState = func() *[StateCount]Block {
 	t := new([StateCount]Block)
 	b := Block(0)
@@ -13,7 +12,6 @@ var blockOfState = func() *[StateCount]Block {
 	return t
 }()
 
-// blockByName is BlockByName's index.
 var blockByName = func() map[string]Block {
 	m := make(map[string]Block, BlockCount)
 	for b := range Block(BlockCount) {
@@ -22,8 +20,7 @@ var blockByName = func() map[string]Block {
 	return m
 }()
 
-// BlockOf returns the block a state belongs to. An ID past the last state
-// reads as BlockAir, the same fallback BlockStateName's callers take.
+// BlockOf returns the block a state belongs to.
 func BlockOf(state uint16) Block {
 	if int(state) >= StateCount {
 		return BlockAir
@@ -31,8 +28,7 @@ func BlockOf(state uint16) Block {
 	return blockOfState[state]
 }
 
-// BlockByName returns the block a registry name such as "minecraft:stone"
-// names, and false for a name that is no block.
+// BlockByName returns the block a registry name such as "minecraft:stone" names, and false for a name that is no block.
 func BlockByName(name string) (Block, bool) {
 	b, ok := blockByName[name]
 	return b, ok
@@ -44,8 +40,7 @@ func (b Block) Name() string { return blockInfo[b].name }
 // DefaultState returns the state ID a placed block starts in.
 func (b Block) DefaultState() uint16 { return blockInfo[b].deflt }
 
-// ItemByName returns the item a registry name such as "minecraft:stone"
-// names, and false for a name that is no item.
+// ItemByName returns the item a registry name such as "minecraft:stone" names, and false for a name that is no item.
 func ItemByName(name string) (Item, bool) {
 	id, ok := itemIDs[name]
 	return Item(id), ok
@@ -63,9 +58,7 @@ func BlocksOf(match func(Block) bool) *[BlockCount]bool {
 	return t
 }
 
-// BlocksWhere returns a table indexed by Block marking the blocks whose
-// registry name match accepts, for a name rule read once at init rather than
-// per lookup.
+// BlocksWhere returns a table indexed by Block marking the blocks whose registry name match accepts, for a name rule read once at init rather than per lookup.
 func BlocksWhere(match func(name string) bool) *[BlockCount]bool {
 	t := new([BlockCount]bool)
 	for b := range Block(BlockCount) {
