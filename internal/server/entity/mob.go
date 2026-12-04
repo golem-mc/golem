@@ -3534,11 +3534,39 @@ func (m *Mob) cacheBoxDimensions() {
 	m.dimsValid = true
 }
 
+// FudgeAfterLoadedScale is where a mob loaded with a scale attribute, whose
+// box was unscaled until the load, stands once it is placed at (x, y, z): the
+// old centre is kept as the box grows, moved to the nearest spot that clears.
+// vanilla: Entity.refreshDimensions, Entity.fudgePositionAfterSizeChange
+func (m *Mob) FudgeAfterLoadedScale(w World, x, y, z float64) (float64, float64, float64) {
+	ow, oh := m.boxDimensionsAt(1)
+	nw, nh := m.boxDimensions()
+	if nw > 4 || nh > 4 || (nw <= ow && nh <= oh) {
+		return x, y, z
+	}
+	old := [3]float64{x, y + oh/2, z}
+	dw, dh := max(0, nw-ow)+1e-6, max(0, nh-oh)+1e-6
+	allowed := NewAABB(old[0]-dw/2, old[1]-dh/2, old[2]-dw/2, old[0]+dw/2, old[1]+dh/2, old[2]+dw/2)
+	if c, ok := findFreePosition(w, allowed, old, nw, nh, nw); ok {
+		return c[0], c[1] - nh/2, c[2]
+	}
+	if nw > ow && nh > oh {
+		allowed = NewAABB(old[0]-dw/2, old[1]-5e-7, old[2]-dw/2, old[0]+dw/2, old[1]+5e-7, old[2]+dw/2)
+		if c, ok := findFreePosition(w, allowed, old, nw, oh, nw); ok {
+			return c[0], c[1] - oh/2 + 1e-6, c[2]
+		}
+	}
+	return x, y, z
+}
+
 func (m *Mob) boxDimensions() (width, height float64) {
+	return m.boxDimensionsAt(m.attrScale())
+}
+
+func (m *Mob) boxDimensionsAt(scale float64) (width, height float64) {
 	if m.Sleeping && m.Type == TypeVillager {
 		return sleepingBox, sleepingBox
 	}
-	scale := m.attrScale()
 	return m.poseWidth() * scale, m.poseHeight() * scale
 }
 
