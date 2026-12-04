@@ -565,12 +565,10 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 	area := itemChunkArea(minX, minZ, maxX, maxZ)
 	s.itemsMu.Lock()
 	defer s.itemsMu.Unlock()
-	var prevX int32
-	var prevZY, prevOrder uint64
+	var prevSec itemSection
+	var prevOrder uint64
 	needsSort := false
 	for pos := range area.each {
-		// vanilla: SectionPos.asLong packs unsigned Z above unsigned Y.
-		z := uint64(uint32(pos.Z)&0x3FFFFF) << 20
 		for it := range s.itemChunks.In(pos) {
 			if it.w != w || it.item.Dead {
 				continue
@@ -581,32 +579,19 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 			}
 			// Swap-removal and refiling can disorder even a single chunk's cell.
 			if !needsSort {
-				_, feetY, _ := it.item.FeetPosition()
-				zy := z | uint64(uint32(world.ChunkOf(feetY))&0xFFFFF)
-				needsSort = len(found) > 0 && (pos.X < prevX || pos.X == prevX &&
-					(zy < prevZY || zy == prevZY && it.sectionOrder < prevOrder))
-				prevX, prevZY, prevOrder = pos.X, zy, it.sectionOrder
+				sec := itemSectionOf(it)
+				needsSort = len(found) > 0 && (sec < prevSec || sec == prevSec && it.sectionOrder < prevOrder)
+				prevSec, prevOrder = sec, it.sectionOrder
 			}
 			found = append(found, it)
 		}
 	}
 	if needsSort {
 		slices.SortFunc(found, func(a, b *itemEntity) int {
-			ax, ay, az := sectionSortKey(a)
-			bx, by, bz := sectionSortKey(b)
-			return cmp.Or(cmp.Compare(ax, bx), cmp.Compare(az, bz), cmp.Compare(ay, by), cmp.Compare(a.sectionOrder, b.sectionOrder))
+			return cmp.Or(cmp.Compare(itemSectionOf(a), itemSectionOf(b)), cmp.Compare(a.sectionOrder, b.sectionOrder))
 		})
 	}
 	return found
-}
-
-// sectionSortKey is an item's section coordinates in vanilla's visiting
-// order: the section set is sorted by the packed long, whose Z and Y fields
-// compare as unsigned, so negative sections come after positive ones.
-func sectionSortKey(it *itemEntity) (x int32, y, z uint32) {
-	fx, fy, fz := it.item.FeetPosition()
-	sec := itemSectionAt(fx, fy, fz)
-	return sec.x, uint32(sec.y) & 0xFFFFF, uint32(sec.z) & 0x3FFFFF
 }
 
 // syncContainerViewers tells each viewer of the container at a position

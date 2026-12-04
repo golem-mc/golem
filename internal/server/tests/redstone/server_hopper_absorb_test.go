@@ -2,8 +2,11 @@ package redstone
 
 import (
 	"fmt"
+	"math"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/server"
+	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/servertest"
 
 	"github.com/golem-mc/golem/internal/config"
@@ -174,12 +177,17 @@ func TestAHopperPickupOrderAfterItemPosWrite(t *testing.T) {
 		name   string
 		startX float64
 		startY int
+		// viaY, when set, is a height the diamond visits on its way.
+		viaY   float64
 		picked string
 		left   string
 	}{
-		{"across vertical sections", 0.5, 236, "emerald", "diamond"},
-		{"across chunks", 16.5, 201, "emerald", "diamond"},
-		{"within the same section", 0.5, 204, "diamond", "emerald"},
+		{"across vertical sections", 0.5, 236, 0, "emerald", "diamond"},
+		{"across chunks", 16.5, 201, 0, "emerald", "diamond"},
+		{"within the same section", 0.5, 204, 0, "diamond", "emerald"},
+		// 2^24 blocks up is 2^20 sections, the same packed section key.
+		// vanilla: SectionPos.asLong
+		{"to a section with the same packed key", 0.5, 201, 201.125 + 1<<24, "diamond", "emerald"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := servertest.NewTestServer(t, servertest.BlockTestConfig())
@@ -205,9 +213,15 @@ func TestAHopperPickupOrderAfterItemPosWrite(t *testing.T) {
 					t.Fatalf("%s returned %+v", line, got)
 				}
 			}
-			const merge = `data merge entity @e[type=item,tag=diamond,limit=1] {Pos:[0.5d,201.125d,2.5d]}`
-			if got := srv.RunLine(merge); len(got) != 1 || got[0].Translate != "commands.data.entity.modified" {
-				t.Fatalf("%s returned %+v", merge, got)
+			ys := []float64{201.125}
+			if tc.viaY != 0 {
+				ys = []float64{tc.viaY, 201.125}
+			}
+			for _, y := range ys {
+				merge := fmt.Sprintf(`data merge entity @e[type=item,tag=diamond,limit=1] {Pos:[0.5d,%.3fd,2.5d]}`, y)
+				if got := srv.RunLine(merge); len(got) != 1 || got[0].Translate != "commands.data.entity.modified" {
+					t.Fatalf("%s returned %+v", merge, got)
+				}
 			}
 
 			servertest.RunTicks(t, srv, 1)
@@ -457,6 +471,7 @@ func TestAHopperPicksUpTheDropThatEnteredTheSectionFirst(t *testing.T) {
 		t.Fatalf("drops did not spawn: diamond=%d emerald=%d", diamondID, emeraldID)
 	}
 	srv.RunLine("tp @e[type=item,y=99,dy=2] 0.5 65.125 0.5")
+	assertDropAbove(t, srv, diamondID, 0, 64, 0)
 
 	servertest.TickBlockEntitiesByHand(srv, 1)
 
@@ -501,6 +516,7 @@ func TestAHopperPicksUpTheDropThatFellIntoTheSectionFirst(t *testing.T) {
 		t.Fatalf("drops did not spawn: diamond=%d emerald=%d", diamondID, emeraldID)
 	}
 	servertest.RunTicks(t, srv, 1)
+	assertDropAbove(t, srv, diamondID, 0, 78, 0)
 
 	on, ok := registry.FindState("minecraft:hopper", map[string]string{"facing": "down", "enabled": "true"})
 	if !ok || !srv.SetBlock(0, 78, 0, on) {
@@ -516,4 +532,23 @@ func TestAHopperPicksUpTheDropThatFellIntoTheSectionFirst(t *testing.T) {
 	if len(rem) != 1 || rem[0].ID != diamondID {
 		t.Fatalf("remaining items = %+v, want only diamond %d", rem, diamondID)
 	}
+}
+
+// assertDropAbove fails unless the drop id has its feet in the block above
+// the hopper at x, y, z, within its pickup reach, and in that block's entity
+// section.
+func assertDropAbove(t *testing.T, srv *server.Server, id int32, x, y, z int) {
+	t.Helper()
+	for _, it := range srv.ItemsInDimension(world.DimensionName) {
+		if it.ID != id {
+			continue
+		}
+		feet := it.Y - entity.ItemHalfSize
+		if int(math.Floor(it.X)) != x || int(math.Floor(it.Z)) != z || int(math.Floor(feet)) != y+1 ||
+			world.ChunkOf(feet) != world.ChunkOf(float64(y+1)) {
+			t.Fatalf("drop %d has its feet at %.3f %.3f %.3f, not in the block over the hopper", id, it.X, feet, it.Z)
+		}
+		return
+	}
+	t.Fatalf("drop %d is gone", id)
 }

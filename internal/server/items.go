@@ -485,14 +485,14 @@ func (s *Server) tickItems() {
 		}
 		n := neighbours[it.w]
 		asks.hearHurts(it)
-		fx, fy, fz := it.item.FeetPosition()
+		section := itemSectionOf(it)
 		var events []entity.ItemEvent
 		if it.riding() {
 			events = it.item.RideTick(colliders[it.w])
 		} else {
 			events = it.item.Step(colliders[it.w], n.query)
 			if it.item.CrossedBlock {
-				s.reorderIfSectionChanged(it, itemSectionAt(fx, fy, fz))
+				s.reorderIfSectionChanged(it, section)
 			}
 		}
 		it.item.HurtAsk = nil
@@ -1652,9 +1652,9 @@ func (s *Server) killItem(it *itemEntity) {
 func (s *Server) teleportItem(it *itemEntity, to player.Position, by string) {
 	itemTracker.teleport(s, it, func() {
 		// The simulation runs the box's middle.
-		fx, fy, fz := it.item.FeetPosition()
+		was := itemSectionOf(it)
 		it.item.SetPos(to.X, to.Y+entity.ItemHalfSize, to.Z)
-		s.reorderIfSectionChanged(it, itemSectionAt(fx, fy, fz))
+		s.reorderIfSectionChanged(it, was)
 		it.item.VX, it.item.VY, it.item.VZ = 0, 0, 0
 		it.look.yaw, it.look.pitch = to.Yaw, to.Pitch
 		if s.itemCols != nil {
@@ -1730,17 +1730,26 @@ func (s *Server) appendItemLocked(it *itemEntity) {
 	}
 }
 
-type itemSection struct{ x, y, z int32 }
+// itemSection is an entity section's packed key: X and Z masked to 22 bits
+// and Y to 20, so sections that far apart share a key, and ordering keys as
+// int64 is vanilla's section visiting order (Z and Y compare unsigned).
+// vanilla: SectionPos.asLong
+type itemSection int64
 
-func itemSectionAt(x, y, z float64) itemSection {
-	return itemSection{world.ChunkOf(x), world.ChunkOf(y), world.ChunkOf(z)}
+// itemSectionOf is the section key of an item's feet.
+func itemSectionOf(it *itemEntity) itemSection {
+	x, y, z := it.item.FeetPosition()
+	sx := uint64(uint32(world.ChunkOf(x)) & 0x3FFFFF)
+	sy := uint64(uint32(world.ChunkOf(y)) & 0xFFFFF)
+	sz := uint64(uint32(world.ChunkOf(z)) & 0x3FFFFF)
+	return itemSection(sx<<42 | sz<<20 | sy)
 }
 
 // reorderIfSectionChanged gives an item that entered another entity section
 // the next section-entry order, as it is appended to that section's list.
 // Caller holds itemsMu. vanilla: PersistentEntitySectionManager.Callback.onMove
 func (s *Server) reorderIfSectionChanged(it *itemEntity, was itemSection) {
-	if x, y, z := it.item.FeetPosition(); itemSectionAt(x, y, z) != was {
+	if itemSectionOf(it) != was {
 		s.itemOrder++
 		it.sectionOrder = s.itemOrder
 	}

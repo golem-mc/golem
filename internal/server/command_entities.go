@@ -290,8 +290,7 @@ func (e *entitySnapshot) SetDataTag(tag nbt.CompoundTag) bool {
 		s := e.srv
 		s.itemsMu.Lock()
 		before := itemFields(body)
-		ox, oy, oz := body.item.FeetPosition()
-		was := itemSectionAt(ox, oy, oz)
+		was := itemSectionOf(body)
 		applyItemTag(body, data)
 		s.reorderIfSectionChanged(body, was)
 		if s.itemCols != nil {
