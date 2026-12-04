@@ -10,9 +10,10 @@ import (
 )
 
 type fluidPourTestReader struct {
-	cells   map[[3]int32]uint16
-	reads   [][3]int32
-	convert bool
+	cells     map[[3]int32]uint16
+	reads     [][3]int32
+	convert   bool
+	ruleReads int
 }
 
 func (r *fluidPourTestReader) BlockAt(x, y, z int32) uint16 {
@@ -24,7 +25,10 @@ func (r *fluidPourTestReader) BlockAt(x, y, z int32) uint16 {
 	return airState
 }
 
-func (r *fluidPourTestReader) BoolRule(GameRuleIndex) bool { return r.convert }
+func (r *fluidPourTestReader) BoolRule(GameRuleIndex) bool {
+	r.ruleReads++
+	return r.convert
+}
 
 // vanilla: FlowingFluid.getNewLiquid
 func TestNewLiquidStopsAtSecondReachableSource(t *testing.T) {
