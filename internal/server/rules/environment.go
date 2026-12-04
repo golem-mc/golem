@@ -704,7 +704,7 @@ func supportCellMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bo
 	return cx, cy, cz, state, found
 }
 
-func ItemMovementBlockBelow(w BlockAt, x, y, z, halfWidth, dx, dz float64, onGround bool) uint16 {
+func MovementBlockBelow(w BlockAt, x, y, z, halfWidth, dx, dz float64, onGround bool) uint16 {
 	by := int32(math.Floor(y - float64(float32(0.999999))))
 	if onGround {
 		bx, sy, bz, state, found := supportCellMoved(w, x, y, z, halfWidth, dx, dz, false)
