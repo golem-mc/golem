@@ -69,7 +69,9 @@ func TestBodiesSlowOnSoulSandAndSlime(t *testing.T) {
 	c.Settle()
 	servertest.RunTicks(t, srv, 1)
 	for _, orb := range pathOrbs {
-		want := orb.speed * float64(float32(0.4)) * float64(float32(0.98*0.6))
+		drag := float32(0.98)
+		drag *= 0.6
+		want := orb.speed * float64(float32(0.4)) * float64(drag)
 		if got := motionAxis(srv, "experience_orb", orb.x, orb.axis); math.IsNaN(got) || math.Abs(got-want) > 1e-8 {
 			t.Errorf("experience_orb sliding %s: Motion[%d] = %v, want %v", orb.name, orb.axis, got, want)
 		}
