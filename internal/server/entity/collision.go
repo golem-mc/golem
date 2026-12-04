@@ -11,21 +11,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// Box collision: the per-axis clip against blocks' real collision shapes,
-// and the overlap test for item burial and step-up headroom.
-
-// canStandOn checks the top face for a body that cannot sneak.
-// vanilla: BlockStateBase.entityCanStandOn
 func canStandOn(state uint16, cellY int32, feetY float64) bool {
 	return faceFullFor(state, cellY, feetY, faceUp)
 }
 
-// faceFullFor is faceFull for the block at row cellY as a body with its feet
-// at feetY collides with it: scaffolding's shape depends on the feet.
-// vanilla: BlockBehaviour.isFaceFull, ScaffoldingBlock.getCollisionShape
 func faceFullFor(state uint16, cellY int32, feetY float64, face uint8) bool {
 	if boxes, ok := world.ScaffoldingBoxes(state, cellY, feetY); ok {
-		// Only a plate spanning the whole cell can fill a scaffold's top or bottom face.
 		for _, b := range boxes {
 			if b.MinX == 0 && b.MaxX == 1 && b.MinZ == 0 && b.MaxZ == 1 &&
 				(face == faceUp && b.MaxY == 1 || face == faceDown && b.MinY == 0) {
@@ -37,48 +28,29 @@ func faceFullFor(state uint16, cellY int32, feetY float64, face uint8) bool {
 	return faceFull(state, face)
 }
 
-// The axes a clip moves along, the order the box's coordinates index by.
 const (
 	axisX = 0
 	axisY = 1
 	axisZ = 2
 )
 
-// collideCtx is what powder snow's per-entity collision reads of the moving
-// body: its banked fall, whether it is a falling block, and whether it can
-// stand on powder snow. The zero value falls through. Sneaking is not
-// modelled; no mob sneaks.
-// vanilla: PowderSnowBlock.getCollisionShape
 type collideCtx struct {
 	fallDistance float64
 	fallingBlock bool
 	walker       bool
-	// lavaWalker is a body that stands on a lava surface.
-	lavaWalker bool
-	// noBorder is a move without a body, which the world border does not stop.
-	noBorder bool
-	// feetY, when feet is set, is the body's Y for context-dependent shapes
-	// (scaffolding) instead of the queried box's lower edge.
-	// vanilla: EntityCollisionContext.isAbove
-	feetY float64
-	feet  bool
-	// borders is set once the world border's walls for this move are in
-	// walls; clipMove computes them itself otherwise.
-	borders   bool
-	walls     []AABB
-	moveCells *moveCells
+	lavaWalker   bool
+	noBorder     bool
+	feetY        float64
+	feet         bool
+	borders      bool
+	walls        []AABB
+	moveCells    *moveCells
 }
 
-// fallCtx is a body that powder snow does not hold up but whose banked fall
-// can sink through it.
 func fallCtx(fallDistance float64) collideCtx {
 	return collideCtx{fallDistance: fallDistance}
 }
 
-// bankFall banks the drop from oldY to newY into *fall, or clears it when
-// the move ended on the ground. It returns the fall a landing ended (the
-// banked fall and this move's drop), 0 when the body did not land.
-// vanilla: Entity.checkFallDamage
 func bankFall(fall *float64, oldY, newY float64, onGround bool) (landed float64) {
 	if onGround {
 		landed = *fall + max(0, oldY-newY)
@@ -89,22 +61,16 @@ func bankFall(fall *float64, oldY, newY float64, onGround bool) (landed float64)
 	return landed
 }
 
-// CapFallAccumulation caps *fall at 1 for a body that is not falling fast.
-// vanilla: Entity.checkFallDistanceAccumulation
 func CapFallAccumulation(vy float64, fall *float64) {
 	if vy > -0.5 && *fall > 1 {
 		*fall = 1
 	}
 }
 
-// noCtx is the context of a body powder snow never holds up.
 var noCtx collideCtx
 
 var powderSnowFull = []world.CollisionBox{{MaxX: 1, MaxY: 1, MaxZ: 1}}
 
-// powderSnowBoxes is powder snow's collision for body c with its box floor
-// at bottom, in cell row cellY.
-// vanilla: PowderSnowBlock.getCollisionShape, EntityCollisionContext.isAbove
 func powderSnowBoxes(c collideCtx, cellY int32, bottom float64) []world.CollisionBox {
 	if boxes := world.PowderSnowFalling(c.fallDistance); boxes != nil {
 		return boxes
@@ -115,18 +81,14 @@ func powderSnowBoxes(c collideCtx, cellY int32, bottom float64) []world.Collisio
 	return nil
 }
 
-// cellScratch pools the sweeps' cell buffers so a warm sweep allocates
-// nothing.
 var cellScratch = sync.Pool{New: func() any { return new([]uint16) }}
 
 var moveCellScratch = sync.Pool{New: func() any { return new([]world.CollisionCell) }}
 
-// collisionCellWorld supplies sparse reads when the world has section storage.
 type collisionCellWorld interface {
 	CollisionCellsIn(x0, y0, z0, x1, y1, z1 int32, buf []world.CollisionCell) []world.CollisionCell
 }
 
-// collisionCellsIn reads possible collisions in x/y/z order.
 func collisionCellsIn(w World, x0, y0, z0, x1, y1, z1 int32, buf []world.CollisionCell) []world.CollisionCell {
 	if cw, ok := w.(collisionCellWorld); ok {
 		return cw.CollisionCellsIn(x0, y0, z0, x1, y1, z1, buf)
@@ -161,19 +123,13 @@ func smallBlocksIn(w World, x0, y0, z0, x1, y1, z1 int32) (world.SmallBlockBuffe
 	return world.SmallBlockBuffer{}, false
 }
 
-// moveCells holds block states for one move; shapes still read the current
-// body context and moving block entities on each clip.
 type moveCells struct {
 	x0, y0, z0, x1, y1, z1 int32
 	cells                  []world.CollisionCell
 	scratch                *[]world.CollisionCell
 }
 
-// gatherMoveCells includes the padded swept box and the mob's step-up retry.
-// vanilla: Entity.collideBoundingBox, Entity.collide
 func gatherMoveCells(w World, b AABB, dx, dy, dz, step float64) moveCells {
-	// A vertical-only move has one leading-face query already; gathering the
-	// full body's height would read extra cells without sharing them.
 	if dx == 0 && dz == 0 {
 		return moveCells{}
 	}
@@ -202,15 +158,10 @@ func (c *moveCells) contains(x0, y0, z0, x1, y1, z1 int32) bool {
 		x1 <= c.x1 && y1 <= c.y1 && z1 <= c.z1
 }
 
-// blockBoxes is a state's contextless collision, where powder snow's is
-// empty.
 func blockBoxes(state uint16) []world.CollisionBox {
 	return world.CollisionBoxes(state)
 }
 
-// cellBoxes is the cell's collision for body c with box floor at bottom:
-// powder snow's per-body shape, a moving piston's ride, scaffolding's
-// body-relative shape, else the state's.
 func cellBoxes(w World, c collideCtx, state uint16, x, y, z int32, bottom float64) []world.CollisionBox {
 	if state == powderSnowState {
 		return powderSnowBoxes(c, y, bottom)
@@ -230,17 +181,8 @@ func cellBoxes(w World, c collideCtx, state uint16, x, y, z int32, bottom float6
 	return blockBoxes(state)
 }
 
-// coreMargin widens the core cell range past the stop test's physicsEpsilon
-// and the rounding of the coordinates it compares.
 const coreMargin = 1e-6
 
-// clipMove is Shapes.collide on one axis: how far box b's leading face may
-// travel by d before entering a shape. It returns the box moved (flush
-// against the stopper, or the full distance), obstacleTop (the highest top
-// it stopped on, for the step-up) and blocked. A shape that only touches
-// the box shares nothing with it, so a resting body slides freely. The
-// world's collidable bodies stop the move too.
-// vanilla: Shapes.collide / VoxelShape.collide, Entity.collide
 func clipMove(w World, c collideCtx, b AABB, axis int, d float64) (AABB, float64, bool) {
 	if d == 0 {
 		return b, math.Inf(-1), false
@@ -253,12 +195,9 @@ func clipMove(w World, c collideCtx, b AABB, axis int, d float64) (AABB, float64
 	} else {
 		sweptLo[axis] += d
 	}
-	// A shape must cross the box on both other axes to be in the way.
 	p, q := (axis+1)%3, (axis+2)%3
 	allowed := d
 	obstacleTop := math.Inf(-1)
-	// stop clamps the leading face to an obstacle crossing both other axes;
-	// the tightest clamp's top is the step-up obstacle.
 	stop := func(oLo, oHi [3]float64) {
 		if hi[p] <= oLo[p] || lo[p] >= oHi[p] || hi[q] <= oLo[q] || lo[q] >= oHi[q] {
 			return
@@ -287,8 +226,6 @@ func clipMove(w World, c collideCtx, b AABB, axis int, d float64) (AABB, float64
 			}
 		}
 	}
-	// One cell past the swept span on every axis, since a shape can reach
-	// out of its cell (a fence's 24/16).
 	x0, x1 := int32(math.Floor(sweptLo[0]))-1, int32(math.Floor(sweptHi[0]))+1
 	y0, y1 := int32(math.Floor(sweptLo[1]))-1, int32(math.Floor(sweptHi[1]))+1
 	z0, z1 := int32(math.Floor(sweptLo[2]))-1, int32(math.Floor(sweptHi[2]))+1
@@ -300,9 +237,6 @@ func clipMove(w World, c collideCtx, b AABB, axis int, d float64) (AABB, float64
 		*scratch = states
 		cells = &moveCells{x0: x0, y0: y0, z0: z0, x1: x1, y1: y1, z1: z1, cells: states}
 	}
-	// A shape inside its own cell can only matter in the cells the box or
-	// its sweep touches; the ring beyond is read for the shapes that reach
-	// out of theirs.
 	var coreLo, coreHi [3]int32
 	for k := range 3 {
 		switch {
@@ -314,8 +248,6 @@ func clipMove(w World, c collideCtx, b AABB, axis int, d float64) (AABB, float64
 			coreLo[k], coreHi[k] = int32(math.Floor(lo[k])), int32(math.Floor(hi[k]))
 		}
 	}
-	// A plain shape is checked against the core only, so the core is cut to
-	// the cells read.
 	coreLo[0], coreHi[0] = max(coreLo[0], x0), min(coreHi[0], x1)
 	coreLo[1], coreHi[1] = max(coreLo[1], y0), min(coreHi[1], y1)
 	coreLo[2], coreHi[2] = max(coreLo[2], z0), min(coreHi[2], z1)
@@ -365,13 +297,6 @@ func clipMove(w World, c collideCtx, b AABB, axis int, d float64) (AABB, float64
 	return AABB{lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]}, obstacleTop, allowed != d
 }
 
-// borderWalls is the outside of the world border as four slabs, when the box
-// moving by (dx, dz) is close to the border: the distance from its centre to
-// the nearest edge is under twice the larger horizontal size of the box
-// expanded by the move (at least 1), and the centre is within the border
-// grown by that size. Whether it is close is read from the raw edges; the
-// slabs are cut at the edges rounded outwards to whole blocks.
-// vanilla: WorldBorder.isInsideCloseToBorder, StaticBorderExtent.updateBox
 func borderWalls(w World, b AABB, dx, dz float64) []AABB {
 	minX, minZ, maxX, maxZ, ok := w.BorderEdges()
 	if !ok {
@@ -393,9 +318,6 @@ func borderWalls(w World, b AABB, dx, dz float64) []AABB {
 	}
 }
 
-// collideHorizontal moves the box horizontally, larger axis first as
-// vanilla's collide does. It reports which axes were stopped and the higher
-// obstacle top, for the step-up.
 func collideHorizontal(w World, c collideCtx, b AABB, dx, dz float64) (AABB, float64, bool, bool) {
 	if !c.noBorder && !c.borders {
 		c.walls, c.borders = borderWalls(w, b, dx, dz), true
@@ -410,28 +332,19 @@ func collideHorizontal(w World, c collideCtx, b AABB, dx, dz float64) (AABB, flo
 	return b, math.Max(ox, oz), bx, bz
 }
 
-// collisionIsFull reports whether a block's collision is a full cube, which
-// the escape walk checks each side against.
 func collisionIsFull(state uint16) bool {
 	return world.CollisionFull(state)
 }
 
-// moveTowardsClosestSpace is Entity.moveTowardsClosestSpace for a trapped
-// item or orb: of north, south, west, east and up (never down), the nearest
-// side whose neighbour is not a full cube is chosen; the other two axes keep
-// three quarters of the velocity and the chosen one gets a random 0.1-0.3
-// push. If every side is full it pushes up, so a buried body rises out of
-// the ground.
 func moveTowardsClosestSpace(w World, x, y, z, vx, vy, vz float64, rng *rand.Rand) (float64, float64, float64) {
 	bx, by, bz := int32(math.Floor(x)), int32(math.Floor(y)), int32(math.Floor(z))
 	fx, fy, fz := x-float64(bx), y-float64(by), z-float64(bz)
 
-	// Default to up.
 	axis, sign := 1, 1.0
 	best := math.MaxFloat64
 	ask := func(a int, s, frac float64, cx, cy, cz int32) {
 		if collisionIsFull(w.BlockAt(cx, cy, cz)) {
-			return // a full block's shape; no air beyond this side
+			return
 		}
 		dist := frac
 		if s > 0 {
@@ -441,11 +354,11 @@ func moveTowardsClosestSpace(w World, x, y, z, vx, vy, vz float64, rng *rand.Ran
 			best, axis, sign = dist, a, s
 		}
 	}
-	ask(2, -1, fz, bx, by, bz-1) // north
-	ask(2, 1, fz, bx, by, bz+1)  // south
-	ask(0, -1, fx, bx-1, by, bz) // west
-	ask(0, 1, fx, bx+1, by, bz)  // east
-	ask(1, 1, fy, bx, by+1, bz)  // up
+	ask(2, -1, fz, bx, by, bz-1)
+	ask(2, 1, fz, bx, by, bz+1)
+	ask(0, -1, fx, bx-1, by, bz)
+	ask(0, 1, fx, bx+1, by, bz)
+	ask(1, 1, fy, bx, by+1, bz)
 
 	speed := float64(rng.Float32()*0.2 + 0.1)
 	vx, vy, vz = vx*0.75, vy*0.75, vz*0.75
@@ -460,11 +373,6 @@ func moveTowardsClosestSpace(w World, x, y, z, vx, vy, vz float64, rng *rand.Ran
 	return vx, vy, vz
 }
 
-// overlapsSolid is CollisionGetter.noCollision (inverted): whether any block
-// shape or collidable body strictly crosses the box. A face exactly touching
-// shares nothing. Cells are read from one below the box, since a shape can
-// rise past its cell.
-// vanilla: CollisionGetter.noCollision
 func overlapsSolid(w World, c collideCtx, b AABB) bool {
 	x0, x1 := int32(math.Floor(b.minX)), int32(math.Floor(b.maxX))
 	y0, y1 := int32(math.Floor(b.minY))-1, int32(math.Floor(b.maxY))
@@ -474,7 +382,6 @@ func overlapsSolid(w World, c collideCtx, b AABB) bool {
 	if !ok {
 		scratch := cellScratch.Get().(*[]uint16)
 		defer cellScratch.Put(scratch)
-		// Storing cells in the pool would make buf escape to the heap.
 		*scratch = w.BlocksIn(x0, y0, z0, x1, y1, z1, *scratch)
 		cells = *scratch
 	}
@@ -491,7 +398,6 @@ func overlapsSolid(w World, c collideCtx, b AABB) bool {
 					continue
 				}
 				if y == y0 {
-					// Only shapes reaching above their cell can cross the box here.
 					if _, plain := world.PlainCollision(state); plain {
 						continue
 					}
@@ -517,31 +423,20 @@ func overlapsSolid(w World, c collideCtx, b AABB) bool {
 	return false
 }
 
-// BoxBlocked reports whether the body's current box crosses a block shape,
-// for a body whose size just changed. The box is shaved by the 1e-7 the
-// engine treats as flush, since the fudge's feet = centre - height/2 can
-// leave a body a hair below the surface it stands on.
 func (m *Mob) BoxBlocked(w World) bool {
 	const eps = 1e-7
 	return overlapsSolid(w, m.collideCtx(), m.mobBox().inflate(-eps, -eps, -eps))
 }
 
-// inflate grows the box by the amount on every side, AABB.inflate.
 func (b AABB) inflate(dx, dy, dz float64) AABB {
 	return AABB{b.minX - dx, b.minY - dy, b.minZ - dz, b.maxX + dx, b.maxY + dy, b.maxZ + dz}
 }
 
-// boxOfSize is AABB.ofSize: the box of the size given centred on a point.
 func boxOfSize(center [3]float64, sizeX, sizeY, sizeZ float64) AABB {
 	hx, hy, hz := sizeX/2, sizeY/2, sizeZ/2
 	return AABB{center[0] - hx, center[1] - hy, center[2] - hz, center[0] + hx, center[1] + hy, center[2] + hz}
 }
 
-// blockCollisions is the block shapes whose insides meet the box, in world
-// coordinates; cells are read one past the box on every axis since a shape
-// can rise past its cell. Collidable bodies are not included
-// (getBlockCollisions is blocks only).
-// vanilla: BlockCollisions, CollisionGetter.getBlockCollisions
 func blockCollisions(w World, c collideCtx, box AABB) []AABB {
 	x0 := int32(math.Floor(box.minX-1e-7)) - 1
 	x1 := int32(math.Floor(box.maxX+1e-7)) + 1
@@ -588,12 +483,6 @@ func blockCollisions(w World, c collideCtx, box AABB) []AABB {
 	return out
 }
 
-// findFreePosition is CollisionGetter.findFreePosition: the point in allowed
-// nearest preferred whose box of size clears every block. Shapes are
-// inflated by half the box, so a centre clears when its box does; the
-// region is cut into cells by them and the nearest uncovered cell answers
-// (closestPointTo). free is false when nothing clears.
-// vanilla: CollisionGetter.findFreePosition, VoxelShape.closestPointTo
 func findFreePosition(w World, allowed AABB, preferred [3]float64, sizeX, sizeY, sizeZ float64) (center [3]float64, free bool) {
 	blocks := blockCollisions(w, noCtx, allowed.inflate(sizeX, sizeY, sizeZ))
 	xs := []float64{allowed.minX, allowed.maxX}
@@ -602,7 +491,6 @@ func findFreePosition(w World, allowed AABB, preferred [3]float64, sizeX, sizeY,
 	inflated := make([]AABB, len(blocks))
 	for i, b := range blocks {
 		inflated[i] = b.inflate(sizeX/2, sizeY/2, sizeZ/2)
-		// Clamp to the region so the cell grid stays inside it.
 		xs = append(xs, clamp(inflated[i].minX, allowed.minX, allowed.maxX), clamp(inflated[i].maxX, allowed.minX, allowed.maxX))
 		ys = append(ys, clamp(inflated[i].minY, allowed.minY, allowed.maxY), clamp(inflated[i].maxY, allowed.minY, allowed.maxY))
 		zs = append(zs, clamp(inflated[i].minZ, allowed.minZ, allowed.maxZ), clamp(inflated[i].maxZ, allowed.minZ, allowed.maxZ))
@@ -635,11 +523,8 @@ func findFreePosition(w World, allowed AABB, preferred [3]float64, sizeX, sizeY,
 	return center, free
 }
 
-// clamp keeps v within [lo, hi].
 func clamp(v, lo, hi float64) float64 { return min(max(v, lo), hi) }
 
-// dedupeCoords drops repeated neighbours in a sorted list (shared edges of
-// touching boxes).
 func dedupeCoords(v []float64) []float64 {
 	out := v[:1]
 	for _, c := range v[1:] {
@@ -650,9 +535,6 @@ func dedupeCoords(v []float64) []float64 {
 	return out
 }
 
-// moveBox moves a box-shaped body along its velocity as far as block shapes
-// allow, vertical first, zeroing stopped axes. It reports whether the body
-// ended on the ground.
 func moveBox(w World, c collideCtx, x, y, z, vx, vy, vz *float64, stuck *stuckFactor, halfWidth, height float64) (onGround, collided bool) {
 	dx, dy, dz, slowed := stuck.scale(*vx, *vy, *vz)
 	if slowed {
@@ -698,9 +580,6 @@ func moveBox(w World, c collideCtx, x, y, z, vx, vy, vz *float64, stuck *stuckFa
 	return onGround, collided
 }
 
-// ClipDisplacement resolves an external shove against collision shapes without
-// changing the body's velocity. The box is in world coordinates.
-// vanilla: Entity.collide
 func ClipDisplacement(w World, bounds [6]float64, dx, dy, dz float64) (float64, float64, float64) {
 	b := AABB{bounds[0], bounds[1], bounds[2], bounds[3], bounds[4], bounds[5]}
 	ctx := collideCtx{noBorder: true}

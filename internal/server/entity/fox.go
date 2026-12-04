@@ -9,34 +9,30 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Fox.Variant ids.
-// vanilla: Fox.Variant
 const (
 	foxRed  int32 = 0
 	foxSnow int32 = 1
 )
 
-// The fox's numbers.
-// vanilla: Fox
 const (
-	foxScreechChance   = 0.1  // Fox.getAmbientSound
-	foxScreechReach    = 16.0 // Fox.getAmbientSound: the inflate around the box
-	foxEatDelay        = 600  // Fox.aiStep: ticksSinceEaten past this finishes the meal
-	foxSleepDelay      = 140  // SleepGoal.WAIT_TIME_BEFORE_SLEEP before reducedTickDelay
-	foxBerryWait       = 40   // FoxEatBerriesGoal.WAIT_TICKS
-	foxBerryPace       = 1.2  // FoxEatBerriesGoal's speed modifier, (double)1.2f
-	foxItemPace        = 1.2  // FoxSearchForItemsGoal's moveTo speed, (double)1.2f
-	foxItemRange       = 8    // FoxSearchForItemsGoal's box inflate
-	foxBerrySearch     = 12   // FoxEatBerriesGoal's searchRange
-	foxHurtMemory      = 100  // LivingEntity.getLastHurtByMob's 100-tick memory
-	foxAlertRange      = 12   // FoxBehaviorGoal.alertableTargeting range
-	foxAlertHeight     = 6    // FoxBehaviorGoal.alertable's box inflate on y
-	foxLookRange       = 24   // FoxLookAtPlayerGoal's lookDistance
-	foxPanicPace       = 2.2  // FoxPanicGoal(this, 2.2)
-	foxBerryAcceptSq   = 4.0  // FoxEatBerriesGoal.acceptedDistance(), 2.0 squared
-	foxBerryRecalc     = 100  // FoxEatBerriesGoal.shouldRecalculatePath
+	foxScreechChance   = 0.1
+	foxScreechReach    = 16.0
+	foxEatDelay        = 600
+	foxSleepDelay      = 140
+	foxBerryWait       = 40
+	foxBerryPace       = 1.2
+	foxItemPace        = 1.2
+	foxItemRange       = 8
+	foxBerrySearch     = 12
+	foxHurtMemory      = 100
+	foxAlertRange      = 12
+	foxAlertHeight     = 6
+	foxLookRange       = 24
+	foxPanicPace       = 2.2
+	foxBerryAcceptSq   = 4.0
+	foxBerryRecalc     = 100
 	foxPriorityShelter = 6
-	foxPrioritySleep   = 7 // Fox.registerGoals priorities, in the order they are wired
+	foxPrioritySleep   = 7
 	foxPriorityBerry   = 10
 	foxPriorityVillage = 9
 	foxPriorityStroll  = 11
@@ -44,41 +40,23 @@ const (
 	foxPriorityLook    = 12
 )
 
-// foxGround marks the foxes_spawnable_on tag.
 var foxGround = registry.BlockTagOf("minecraft:foxes_spawnable_on")
 
-// FoxItem is where a pickable item entity lies, and what it holds, as the
-// server lists them.
 type FoxItem struct {
 	X, Y, Z float64
 	ItemID  int32
 }
 
-// FoxState is what the fox keeps beyond the common mob.
 type FoxState struct {
-	// Variant is Fox.Variant's id: 0 red, 1 snow.
-	Variant int32
-	// Sleeping is Fox.FLAG_SLEEPING.
-	Sleeping bool
-	// Crouching, Interested, Pouncing, Defending, Sitting and Faceplanted are
-	// the rest of the flag byte. Crouching needs 25 ticks to be full.
-	// vanilla: Fox.DATA_FLAGS_ID
+	Variant                                                          int32
+	Sleeping                                                         bool
 	Crouching, Interested, Pouncing, Defending, Sitting, Faceplanted bool
-	// CrouchAmount is Fox.crouchAmount, 0 to 5.
-	CrouchAmount float32
-	// Trusted are the players the fox does not flee and defends.
-	// vanilla: Fox.DATA_TRUSTED_ID_0, DATA_TRUSTED_ID_1
-	Trusted []uuid.UUID
-	// TicksSinceEaten counts up from the last pickup or meal.
-	// vanilla: Fox.ticksSinceEaten
-	TicksSinceEaten int
-	// Items are the pickable items of the world, handed in each tick by the
-	// server for the search goal.
-	Items []FoxItem
+	CrouchAmount                                                     float32
+	Trusted                                                          []uuid.UUID
+	TicksSinceEaten                                                  int
+	Items                                                            []FoxItem
 }
 
-// FoxVariantName is the save name of a variant id.
-// vanilla: Fox.Variant.getSerializedName
 func FoxVariantName(id int32) string {
 	if id == foxSnow {
 		return "snow"
@@ -86,7 +64,6 @@ func FoxVariantName(id int32) string {
 	return "red"
 }
 
-// FoxVariantByName is Fox.Variant.CODEC read back: an unknown name is red.
 func FoxVariantByName(name string) int32 {
 	if name == "snow" {
 		return foxSnow
@@ -94,8 +71,6 @@ func FoxVariantByName(name string) int32 {
 	return foxRed
 }
 
-// foxKind is Fox's builder and createAttributes: box 0.6 by 0.7, ten of
-// health, speed 0.3, bite 2, tempted by nothing.
 var foxKind = &kind{
 	pathLength:      32, // vanilla: Fox.<init> setRequiredPathLength(32)
 	fireAverse:      true,
@@ -104,9 +79,9 @@ var foxKind = &kind{
 	attackDamage:    2,
 	followRange:     32,
 	panicPace:       foxPanicPace,
-	followPace:      1.25, // FoxFollowParentGoal(this, 1.25)
-	ambientInterval: 120,  // Animal.getAmbientSoundInterval's own
-	babyWidth:       0.36, // Fox.BABY_DIMENSIONS: the box scaled by 0.6
+	followPace:      1.25,
+	ambientInterval: 120,
+	babyWidth:       0.36,
 	babyHeight:      0.42,
 	babyEye:         0.34375,
 	temptTag:        &registry.ItemTagIDFoxFood,
@@ -117,15 +92,12 @@ var foxKind = &kind{
 	},
 }
 
-// finalizeFox gives the fox its biome's variant, a pack sharing the first
-// member's, and rolls the item it is born holding.
-// vanilla: Fox.finalizeSpawn, Fox.populateDefaultEquipmentSlots
 func (m *Mob) finalizeFox(dice Dice, biome registry.Biome, group *SpawnGroup) {
 	if group != nil && group.foxSet {
 		m.SetMetadataFoxVariant(group.foxVariant)
 	} else {
 		m.SetMetadataFoxVariant(foxRed)
-		if biome.InTag(registry.BiomeTagIDSpawnsSnowFoxes) { // vanilla: Fox.Variant.byBiome
+		if biome.InTag(registry.BiomeTagIDSpawnsSnowFoxes) {
 			m.SetMetadataFoxVariant(foxSnow)
 		}
 		if group != nil {
@@ -157,15 +129,10 @@ func (m *Mob) finalizeFox(dice Dice, biome registry.Biome, group *SpawnGroup) {
 	m.DropChances[0] = guaranteedDropChance
 }
 
-// foxCanHold is Fox.canHoldItem: an empty mouth takes anything, a full one
-// swaps its non-food for a meal once the fox has not just eaten.
-// vanilla: Fox.canHoldItem
 func foxCanHold(held, stack protocol.ItemStack, sinceEaten int) bool {
 	return held.Empty() || sinceEaten > 0 && foxConsumable(stack) && !foxConsumable(held)
 }
 
-// foxConsumable is Fox.isConsumableFood: an item with both a food and a
-// consumable component.
 func foxConsumable(stack protocol.ItemStack) bool {
 	if stack.Empty() {
 		return false
@@ -175,8 +142,6 @@ func foxConsumable(stack protocol.ItemStack) bool {
 	return food && consumable
 }
 
-// takeFox is Fox.pickUpItem asking its question of one found stack: one
-// item goes in the mouth, the rest stays where it lies.
 func (s *stagedSlots) takeFox(m *Mob, stack protocol.ItemStack) (slot string, count int32, ok bool) {
 	if !foxCanHold(s.main, stack, m.Fox.TicksSinceEaten) {
 		return "", 0, false
@@ -187,9 +152,6 @@ func (s *stagedSlots) takeFox(m *Mob, stack protocol.ItemStack) (slot string, co
 	return "mainhand", 1, true
 }
 
-// FoxPocketBerries puts one berry of a picked bush in the mouth when it is
-// empty, and returns how many of the count remain to be dropped.
-// vanilla: Fox.FoxEatBerriesGoal.pickSweetBerries
 func (m *Mob) FoxPocketBerries(count int32) int32 {
 	if m.Type == TypeFox && m.MainHand.Empty() && count > 0 {
 		m.SetEquipment(protocol.EquipMainHand, protocol.ItemStack{ItemID: int32(registry.ItemSweetBerries), Count: 1})
@@ -199,9 +161,6 @@ func (m *Mob) FoxPocketBerries(count int32) int32 {
 	return count
 }
 
-// foxStep is the part of Fox.aiStep and Fox.tick the goals do not own: the
-// meal in the mouth, the waking and the crouch.
-// vanilla: Fox.aiStep, Fox.tick
 func (m *Mob) foxStep(w World, events []MobEvent) []MobEvent {
 	f := &m.Fox
 	if m.NoAI {
@@ -246,8 +205,6 @@ func (m *Mob) foxStep(w World, events []MobEvent) []MobEvent {
 	return events
 }
 
-// foxGoals wires the fox's mind.
-// vanilla: Fox.registerGoals
 func foxGoals(m *Mob) []goalEntry {
 	f := &m.Fox
 	avoidMobs := func(typ MobType, ok func(*Mob) bool) goalEntry {
@@ -296,7 +253,6 @@ func foxGoals(m *Mob) []goalEntry {
 	}
 }
 
-// foxPartner is the fox the breed goal is courting.
 func foxPartner(m *Mob) *Mob {
 	for _, g := range m.ai.goals {
 		if gg, ok := g.Goal.(*foxGuard); ok {
@@ -308,10 +264,6 @@ func foxPartner(m *Mob) *Mob {
 	return nil
 }
 
-// foxShelterGoal is Fox.SeekShelterGoal: by day a fox under open sky walks
-// to a roofed cell, checking every five seconds (at once in a
-// thunderstorm), and not inside a village.
-// vanilla: Fox.SeekShelterGoal, FleeSunGoal
 type foxShelterGoal struct {
 	m                         *Mob
 	interval                  int
@@ -319,8 +271,8 @@ type foxShelterGoal struct {
 }
 
 const (
-	foxShelterInterval = 100  // SeekShelterGoal's interval in ticks
-	foxShelterPace     = 1.25 // SeekShelterGoal(this, 1.25)
+	foxShelterInterval = 100
+	foxShelterPace     = 1.25
 )
 
 func (g *foxShelterGoal) CanStart(t *tickView) bool {
@@ -339,8 +291,6 @@ func (g *foxShelterGoal) CanStart(t *tickView) bool {
 	return t.w.BrightOutside() && m.seesSkyAbove(t.w) && !m.inVillage() && g.findHidePos(t.w)
 }
 
-// findHidePos is FleeSunGoal.getHidePos: ten throws of the dice around the
-// feet, kept when the cell has no sky over it and the fox does not mind it.
 func (g *foxShelterGoal) findHidePos(w World) bool {
 	feet := g.m.cell()
 	for range 10 {
@@ -367,9 +317,6 @@ func (g *foxShelterGoal) ShouldContinue(*tickView) bool { return len(g.m.navOf()
 func (g *foxShelterGoal) Tick(*tickView)                {}
 func (g *foxShelterGoal) Stop(*tickView)                {}
 
-// foxSleepGoal is Fox.SleepGoal: by day, under a roof and with nobody about
-// to startle it, the fox lies down.
-// vanilla: Fox.SleepGoal
 type foxSleepGoal struct {
 	m         *Mob
 	countdown int
@@ -396,8 +343,6 @@ func (g *foxSleepGoal) canSleep(t *tickView) bool {
 	return t.w.BrightOutside() && g.hasShelter(t.w) && !g.m.foxAlertable(t) && !g.m.inPowderSnow(t.w)
 }
 
-// hasShelter is FoxBehaviorGoal.hasShelter: no sky above the top of the box
-// and a cell the fox does not mind standing in.
 func (g *foxSleepGoal) hasShelter(w World) bool {
 	m := g.m
 	cell := Waypoint{int32(math.Floor(m.X)), int32(math.Floor(m.Y + m.height())), int32(math.Floor(m.Z))}
@@ -421,9 +366,6 @@ func (g *foxSleepGoal) Stop(*tickView) {
 	g.m.clearFoxStates()
 }
 
-// foxBerriesGoal is Fox.FoxEatBerriesGoal: walk to a ripe sweet berry bush or
-// a berried cave vine and pick it.
-// vanilla: Fox.FoxEatBerriesGoal
 type foxBerriesGoal struct {
 	*moveToBlock
 	waited int
@@ -437,7 +379,6 @@ func newFoxBerriesGoal(m *Mob) *foxBerriesGoal {
 	return g
 }
 
-// foxBerryValid is FoxEatBerriesGoal.isValidTarget.
 func foxBerryValid(w World, x, y, z int32) bool {
 	state := w.BlockAt(x, y, z)
 	block := registry.BlockOf(state)
@@ -480,13 +421,8 @@ func (g *foxBerriesGoal) Tick(t *tickView) {
 	g.tick(t)
 }
 
-// foxItemsGoal is Fox.FoxSearchForItemsGoal: with an empty mouth and nothing
-// to fear, walk to a pickable item nearby.
-// vanilla: Fox.FoxSearchForItemsGoal
 type foxItemsGoal struct{ m *Mob }
 
-// nearest is the item the fox walks to: the closest within the box grown by
-// foxItemRange.
 func (g *foxItemsGoal) nearest() (FoxItem, bool) {
 	m := g.m
 	best, found := FoxItem{}, false
@@ -527,9 +463,6 @@ func (g *foxItemsGoal) Tick(t *tickView) { g.walk(t) }
 
 func (g *foxItemsGoal) Stop(*tickView) {}
 
-// foxScreech makes the idle sound the night screech at double volume when no
-// player is within sixteen blocks of the box.
-// vanilla: Fox.getAmbientSound, Fox.playAmbientSound
 func (m *Mob) foxScreech(w World, players []Player, moan *MobEvent) {
 	if m.Fox.Sleeping || w.BrightOutside() || m.Rand.Float32() >= foxScreechChance {
 		return

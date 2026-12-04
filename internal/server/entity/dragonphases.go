@@ -2,7 +2,6 @@ package entity
 
 import "math"
 
-// vanilla: DragonHoldingPatternPhase, DragonStrafePlayerPhase
 func (m *Mob) dragonPhaseTick(w World, players []Player, out []MobEvent) []MobEvent {
 	d := m.dragon
 	d.phaseTicks++

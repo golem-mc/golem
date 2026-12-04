@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Dolphin.PlayWithItemsGoal
 type dolphinPlayGoal struct {
 	m        *Mob
 	cooldown int

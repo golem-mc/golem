@@ -7,21 +7,17 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// flapState is Entity.flyDist and the nextFlap and flapSpeed of a chicken or
-// parrot.
 type flapState struct {
 	flyDist, nextFlap, flapSpeed float32
 	started                      bool
 }
 
-// Ticks between flaps. vanilla: Bee and Phantom TICKS_PER_FLAP, Bat.isFlapping
 const (
 	beeTicksPerFlap     = 2
 	phantomTicksPerFlap = 25
 	batTicksPerFlap     = 10
 )
 
-// flapsInAir reports whether the kind overrides Entity.isFlapping.
 func (m *Mob) flapsInAir() bool {
 	switch m.Type {
 	case TypeChicken, TypeParrot, TypeBee, TypeAllay, TypeBat, TypePhantom:
@@ -30,9 +26,6 @@ func (m *Mob) flapsInAir() bool {
 	return false
 }
 
-// flapStep adds the tick's move to the flown distance and, while nothing
-// supports the body, flaps when its kind says so.
-// vanilla: Entity.applyMovementEmissionAndPlaySound, Entity.processFlappingMovement
 func (m *Mob) flapStep(w World, seated bool, fromX, fromY, fromZ float64, events []MobEvent) []MobEvent {
 	if seated || !m.flapsInAir() {
 		return events
@@ -55,7 +48,6 @@ func (m *Mob) flapStep(w World, seated bool, fromX, fromY, fromZ float64, events
 		}
 	}
 	if m.Type == TypeChicken || m.Type == TypeParrot {
-		// vanilla: Chicken.calculateFlapping, Parrot.calculateFlapping
 		change := float32(4)
 		if m.OnGround || m.RidesVehicle && m.Type == TypeParrot {
 			change = -1
@@ -65,7 +57,6 @@ func (m *Mob) flapStep(w World, seated bool, fromX, fromY, fromZ float64, events
 	return events
 }
 
-// isFlapping is the kind's Entity.isFlapping.
 func (m *Mob) isFlapping() bool {
 	switch m.Type {
 	case TypeChicken, TypeParrot:

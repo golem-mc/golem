@@ -6,10 +6,8 @@ import (
 )
 
 const (
-	EyeHalfWidth = 0.125
-	EyeHeight    = 0.25
-	// EyeSpawnHeightFraction is how far up its body a player releases the
-	// eye. vanilla: EnderEyeItem.use, Entity.getY(0.5)
+	EyeHalfWidth           = 0.125
+	EyeHeight              = 0.25
 	EyeSpawnHeightFraction = 0.5
 
 	eyeLifeTicks    = 80
@@ -20,16 +18,10 @@ const (
 	eyeSurviveRolls = 5
 )
 
-// EyeTargets finds the structure an eye of ender points to.
 type EyeTargets interface {
-	// NearestEyeTarget returns the lower corner of the nearest structure
-	// the eye locates within the given radius in chunks of the block
-	// position, and false when there is none.
-	// vanilla: ServerLevel.findNearestMapStructure(EYE_OF_ENDER_LOCATED, 100)
 	NearestEyeTarget(x, y, z int32, radius int) (tx, ty, tz int32, ok bool)
 }
 
-// EyeOfEnder is a thrown eye of ender in flight.
 type EyeOfEnder struct {
 	waterEntry
 
@@ -44,15 +36,10 @@ type EyeOfEnder struct {
 	survive                   bool
 }
 
-// NewEyeOfEnder puts an eye at rest at the position given.
 func NewEyeOfEnder(id int32, x, y, z float64) *EyeOfEnder {
 	return &EyeOfEnder{ID: id, X: x, Y: y, Z: z}
 }
 
-// SignalTo aims the eye: a target over 12 blocks away horizontally is
-// replaced by the point 12 blocks toward it and 8 above the eye. A 1-in-5
-// roll decides whether the eye survives.
-// vanilla: EyeOfEnder.signalTo
 func (e *EyeOfEnder) SignalTo(tx, ty, tz float64, rng *rand.Rand) {
 	dx, dz := tx-e.X, tz-e.Z
 	horizontal := math.Hypot(dx, dz)
@@ -69,14 +56,8 @@ func (e *EyeOfEnder) SignalTo(tx, ty, tz float64, rng *rand.Rand) {
 	e.rng = rng
 }
 
-// Survives reports whether the eye drops as an item when its flight ends
-// rather than shattering.
 func (e *EyeOfEnder) Survives() bool { return e.survive }
 
-// Step advances the eye one tick and reports whether its flight has ended;
-// the eye is then Dead and the caller drops or shatters it. A splash is
-// recorded before movement, where baseTick checks the fluid edge.
-// vanilla: EyeOfEnder.tick
 func (e *EyeOfEnder) Step(w World) (ended bool, splash *WaterSplash) {
 	if e.Dead {
 		return false, nil
@@ -95,10 +76,6 @@ func (e *EyeOfEnder) Step(w World) (ended bool, splash *WaterSplash) {
 	return false, splash
 }
 
-// steer is the velocity for an eye about to stand at the position: the
-// horizontal speed eased toward the remaining distance, the vertical toward
-// a climb or sink around the target height.
-// vanilla: EyeOfEnder.updateDeltaMovement
 func (e *EyeOfEnder) steer(px, py, pz float64) (vx, vy, vz float64) {
 	hx, hz := e.targetX-px, e.targetZ-pz
 	hLen := math.Hypot(hx, hz)
@@ -114,32 +91,26 @@ func (e *EyeOfEnder) steer(px, py, pz float64) (vx, vy, vz float64) {
 		want = 1.0
 	}
 	vy += (want - vy) * eyeVerticalEase
-	// An eye standing exactly over its target has no heading left; vanilla
-	// divides by zero here and loses the eye's position to NaN.
 	if hLen == 0 {
 		return 0, vy, 0
 	}
 	return hx * speed / hLen, vy, hz * speed / hLen
 }
 
-// Box is the eye's quarter-block body about its feet.
 func (e *EyeOfEnder) Box() AABB {
 	return AABB{e.X - EyeHalfWidth, e.Y, e.Z - EyeHalfWidth,
 		e.X + EyeHalfWidth, e.Y + EyeHeight, e.Z + EyeHalfWidth}
 }
 
-// BlastBox is the eye's box for ServerExplosion.getSeenPercent.
 func (e *EyeOfEnder) BlastBox() (minX, minY, minZ, maxX, maxY, maxZ float64) {
 	b := e.Box()
 	return b.Corners()
 }
 
-// EyePosition is getEyePosition at the default eye height, 0.85 of the box.
 func (e *EyeOfEnder) EyePosition() (x, y, z float64) {
 	return e.X, e.Y + float64(float32(EyeHeight)*0.85), e.Z
 }
 
-// Push is Entity.push for an explosion's knockback.
 func (e *EyeOfEnder) Push(vx, vy, vz float64) {
 	e.VX += vx
 	e.VY += vy

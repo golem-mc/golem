@@ -6,11 +6,6 @@ import (
 	"math"
 )
 
-// The blaze: a fire-immune monster that rises on its own thrust, burns off a
-// player with three small fireballs in a row, and is hurt by water.
-// vanilla: Blaze, Blaze.BlazeAttackGoal
-
-// TypeBlaze is the blaze.
 const TypeBlaze = registry.EntityTypeBlaze
 
 func init() {
@@ -25,50 +20,38 @@ func init() {
 	})
 }
 
-// The blaze's numbers.
-// vanilla: Blaze, Blaze.BlazeAttackGoal
 const (
-	blazeDefaultOffset  = 0.5   // Blaze.allowedHeightOffset's start
-	blazeOffsetMode     = 0.5   // random.triangle(0.5, 6.891)
-	blazeOffsetSpread   = 6.891 // the triangle's deviation
-	blazeOffsetEvery    = 100   // nextHeightOffsetChangeTick
-	blazeRise           = 0.3   // the climb's target speed, (double) 0.3f
+	blazeDefaultOffset  = 0.5
+	blazeOffsetMode     = 0.5
+	blazeOffsetSpread   = 6.891
+	blazeOffsetEvery    = 100
+	blazeRise           = 0.3
 	blazeRiseEase       = 0.3
 	blazeFallDamping    = 0.6
 	blazeMeleeDistSq    = 4.0
 	blazeMeleeCooldown  = 20
-	blazeChargeTicks    = 60  // attackStep 1
-	blazeBurstGap       = 6   // attackStep 2 to 4
-	blazeBurstPause     = 100 // attackStep 5
+	blazeChargeTicks    = 60
+	blazeBurstGap       = 6
+	blazeBurstPause     = 100
 	blazeBurstSteps     = 4
-	blazeSpread         = 2.297 // the fireball's triangle deviation, times sqd
-	blazeUnseenChase    = 5     // lastSeen below this keeps chasing
+	blazeSpread         = 2.297
+	blazeUnseenChase    = 5
 	blazeWaterDamage    = 1.0
 	blazeStrollPriority = 7
 	blazeHomePriority   = 5
 	blazeAttackPriority = 4
 )
 
-// blazeState is what a blaze keeps beyond the common mob.
 type blazeState struct {
-	// offset is allowedHeightOffset: how far above the blaze's eyes the
-	// target's may be before it climbs.
-	offset float64
-	// nextOffset counts down to the next roll of offset.
+	offset     float64
 	nextOffset int
-	// charged is DATA_FLAGS_ID bit 0, set during the three-shot burst's
-	// wind-up.
-	charged bool
+	charged    bool
 }
 
-// IsBlaze reports whether the mob is a blaze.
 func (m *Mob) IsBlaze() bool { return m.Type == TypeBlaze }
 
-// BlazeCharged is the blaze's DATA_FLAGS_ID charged bit.
 func (m *Mob) BlazeCharged() bool { return m.blaze.charged }
 
-// blazeGoals is Blaze.registerGoals: the attack at 4, the return home at 5,
-// the stroll at 7, the looks at 8; the grudge at 1 and the nearest player at 2.
 func blazeGoals(m *Mob) []goalEntry {
 	m.blaze.offset = blazeDefaultOffset
 	return []goalEntry{
@@ -82,10 +65,6 @@ func blazeGoals(m *Mob) []goalEntry {
 	}
 }
 
-// blazeStep is Blaze.aiStep and customServerAiStep before the goals: a
-// falling blaze keeps 60% of its fall each tick, the allowed height offset
-// is rerolled every 100 ticks, and a target above it lifts the blaze.
-// vanilla: Blaze.aiStep, Blaze.customServerAiStep
 func (m *Mob) blazeStep(t *tickView) {
 	if m.Dead {
 		return
@@ -107,7 +86,6 @@ func (m *Mob) blazeStep(t *tickView) {
 	}
 }
 
-// blazeAttackGoal is Blaze.BlazeAttackGoal.
 type blazeAttackGoal struct {
 	m          *Mob
 	attackStep int
@@ -159,9 +137,6 @@ func (g *blazeAttackGoal) Tick(t *tickView) {
 	}
 }
 
-// burst advances the fireball cycle: a 60-tick charge, three fireballs six
-// ticks apart, then a 100-tick pause.
-// vanilla: Blaze.BlazeAttackGoal.tick
 func (g *blazeAttackGoal) burst(t *tickView, p *Player, distSq float64) {
 	m := g.m
 	if g.attackTime > 0 {
@@ -182,7 +157,6 @@ func (g *blazeAttackGoal) burst(t *tickView, p *Player, distSq float64) {
 	if g.attackStep <= 1 {
 		return
 	}
-	// The origin and the aim are both taken at half the body's height.
 	half := m.height() * 0.5
 	sqd := math.Sqrt(math.Sqrt(distSq)) * 0.5
 	dev := blazeSpread * sqd

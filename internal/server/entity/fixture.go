@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The fixtures never move: the three displays, the interaction, the marker,
-// the cushion, and the ominous item spawner. Their state is the saved
-// compound, and what clients see is read from it.
 const (
 	FixtureOminousItemSpawner = "minecraft:ominous_item_spawner"
 	FixtureCushion            = "minecraft:cushion"
@@ -23,8 +20,6 @@ const (
 	FixtureMarker       = "minecraft:marker"
 )
 
-// Entity NBT keys decoded through BlockState.CODEC.
-// vanilla: BlockDisplay, EnderMan, AbstractArrow, FallingBlockEntity, PrimedTnt, AbstractMinecart
 const (
 	BlockStateKeyDisplay  = "block_state"
 	BlockStateKeyCarried  = "carriedBlockState"
@@ -33,7 +28,6 @@ const (
 	BlockStateKeyMinecart = "DisplayState"
 )
 
-// BlockStateNBTKeys lists every entity NBT key decoded with BlockState.CODEC.
 var BlockStateNBTKeys = []string{
 	BlockStateKeyDisplay,
 	BlockStateKeyCarried,
@@ -42,8 +36,6 @@ var BlockStateNBTKeys = []string{
 	BlockStateKeyMinecart,
 }
 
-// The metadata indexes of Display and its subtypes.
-// vanilla: Display.defineSynchedData and the subtypes' own
 const (
 	displayIndexStartDelay    = 8
 	displayIndexInterpolation = 9
@@ -75,7 +67,6 @@ const (
 	cushionIndexColor         = 8
 )
 
-// The entity metadata field types the fixtures use beyond protocol's.
 const (
 	metadataText       = 5
 	metadataVector3    = 39
@@ -83,7 +74,6 @@ const (
 	metadataDyeColor   = 43
 )
 
-// FixtureKind reports whether the entity type name is a fixture.
 func FixtureKind(name string) bool {
 	switch name {
 	case FixtureBlockDisplay, FixtureItemDisplay, FixtureTextDisplay, FixtureInteraction, FixtureMarker,
@@ -93,22 +83,16 @@ func FixtureKind(name string) bool {
 	return false
 }
 
-// FixtureTypeID is the protocol entity type ID of the fixture kind.
 func FixtureTypeID(kind string) int32 {
 	id, _ := registry.EntityTypeID(kind)
 	return id
 }
 
-// The cushion's box in blocks. vanilla: EntityTypes.CUSHION
 const (
 	CushionWidth  = 1.0
 	CushionHeight = 0.25
 )
 
-// FixtureBox is the hit box of a fixture at (x, y, z): the interaction's
-// width and height from its tag, the cushion's fixed size, nothing for the
-// rest.
-// vanilla: Interaction.getDimensions
 func FixtureBox(kind string, tag nbt.Compound, x, y, z float64) (minX, minY, minZ, maxX, maxY, maxZ float64) {
 	if kind == FixtureCushion {
 		return x - CushionWidth/2, y, z - CushionWidth/2, x + CushionWidth/2, y + CushionHeight, z + CushionWidth/2
@@ -122,11 +106,6 @@ func FixtureBox(kind string, tag nbt.Compound, x, y, z float64) (minX, minY, min
 	return x - half, y, z - half, x + half, y + float64(h), z + half
 }
 
-// FixturePassengerY is the height a rider's anchor sits at on a fixture
-// standing at y: the box top of an interaction whose size was set, its feet
-// for a default 1 by 1 one, whose dimensions stay 0 by 0 until the size
-// changes.
-// vanilla: Entity.getPassengerRidingPosition, Interaction.onSyncedDataUpdated
 func FixturePassengerY(kind string, tag nbt.Compound, y float64) float64 {
 	if kind == FixtureInteraction && (floatField(tag, "width", 1) != 1 || floatField(tag, "height", 1) != 1) {
 		_, _, _, _, maxY, _ := FixtureBox(kind, tag, 0, y, 0)
@@ -135,17 +114,12 @@ func FixturePassengerY(kind string, tag nbt.Compound, y float64) float64 {
 	return y
 }
 
-// MetaField is one synched value of a fixture: index, serializer, and the
-// encoded value.
 type MetaField struct {
 	Index uint8
 	Type  int32
 	Value []byte
 }
 
-// fieldSet collects the fields of one pass over the tag. All names every
-// field, defaults included; without it the ones at their default are left out,
-// which is what a client that has just been spawned one already holds.
 type fieldSet struct {
 	all bool
 	out []MetaField
@@ -157,11 +131,6 @@ func (f *fieldSet) add(index uint8, typ int32, put func(b *protocol.Buffer)) {
 	f.out = append(f.out, MetaField{Index: index, Type: typ, Value: b.Bytes()})
 }
 
-// FixtureFields is the synched values of the fixture read off its saved
-// compound, in index order; all includes the ones at their default, so a write
-// that puts a value back is told as a change.
-// vanilla: Entity.defineSynchedData, Display.defineSynchedData and the
-// subtypes', Interaction.defineSynchedData
 func FixtureFields(kind string, tag nbt.Compound, all bool) []MetaField {
 	f := &fieldSet{all: all}
 	f.putEntity(tag)
@@ -198,9 +167,6 @@ func FixtureFields(kind string, tag nbt.Compound, all bool) []MetaField {
 	return f.out
 }
 
-// FixtureMetadata is the Set Entity Data payload for the fixture: every
-// field whose value differs from its default, nil when none does.
-// vanilla: ServerEntity.sendPairingData
 func FixtureMetadata(id int32, kind string, tag nbt.Compound) []byte {
 	fields := FixtureFields(kind, tag, false)
 	if len(fields) == 0 {
@@ -216,8 +182,6 @@ func FixtureMetadata(id int32, kind string, tag nbt.Compound) []byte {
 	return b.Bytes()
 }
 
-// putEntity is the fields every entity has, as its save form sets them.
-// vanilla: Entity.load
 func (f *fieldSet) putEntity(tag nbt.Compound) {
 	var flags int32
 	if nbt.BoolField(tag, "Glowing") {
@@ -243,19 +207,15 @@ func (f *fieldSet) putEntity(tag nbt.Compound) {
 	f.boolean(protocol.MetadataIndexNoGravity, nbt.BoolField(tag, "NoGravity"))
 }
 
-// IsDisplayFixture reports whether kind is a display entity.
 func IsDisplayFixture(kind string) bool {
 	return kind == FixtureBlockDisplay || kind == FixtureItemDisplay || kind == FixtureTextDisplay
 }
 
-// DisplayStartDelayIndex is the metadata index of a display's interpolation
-// start delay, which vanilla marks dirty on every write.
 const DisplayStartDelayIndex = displayIndexStartDelay
 
 func (f *fieldSet) putDisplay(tag nbt.Compound) {
 	f.varInt(displayIndexStartDelay, intField(tag, "start_interpolation", 0), 0)
 	f.varInt(displayIndexInterpolation, intField(tag, "interpolation_duration", 0), 0)
-	// vanilla: Display.readAdditionalSaveData clamps the teleport duration
 	f.varInt(displayIndexTeleport, min(max(intField(tag, "teleport_duration", 0), 0), 59), 0)
 	t := TransformationOf(tag["transformation"])
 	f.vector(displayIndexTranslation, t.Translation, [3]float32{})
@@ -263,7 +223,6 @@ func (f *fieldSet) putDisplay(tag nbt.Compound) {
 	f.quaternion(displayIndexLeftRotation, t.LeftRotation)
 	f.quaternion(displayIndexRightRotation, t.RightRotation)
 	f.byteV(displayIndexBillboard, enumField(tag, "billboard", "fixed", "vertical", "horizontal", "center"), 0)
-	// vanilla: Brightness.CODEC requires both block and sky, each 0 to 15
 	brightness := int32(-1)
 	if b, ok := nbt.Get[nbt.Compound](tag, "brightness"); ok {
 		block, hasBlock := nbt.IntValue(b["block"])
@@ -281,7 +240,6 @@ func (f *fieldSet) putDisplay(tag nbt.Compound) {
 	f.varInt(displayIndexGlow, intField(tag, "glow_color_override", -1), -1)
 }
 
-// putBlockState sends the displayed block when the tag names a state.
 func (f *fieldSet) putBlockState(tag nbt.Compound) {
 	var state int32
 	if block, ok := tag[BlockStateKeyDisplay]; ok {
@@ -306,7 +264,6 @@ func (f *fieldSet) putItem(tag nbt.Compound) {
 	if !stack.Empty() || f.all {
 		f.add(displayIndexItem, protocol.MetadataSlot, func(b *protocol.Buffer) { b.PutSlot(stack) })
 	}
-	// vanilla: ItemDisplayContext
 	contexts := []string{"none", "thirdperson_lefthand", "thirdperson_righthand",
 		"firstperson_lefthand", "firstperson_righthand", "head", "gui", "ground", "fixed", "on_shelf"}
 	f.byteV(displayIndexItemContext, enumField(tag, "item_display", contexts...), 0)
@@ -379,9 +336,6 @@ func (f *fieldSet) vector(index uint8, v [3]float32, def [3]float32) {
 	}
 }
 
-// quaternion sends a rotation normalized, as the game stores it, and omits
-// the identity.
-// vanilla: ExtraCodecs.QUATERNIONF_COMPONENTS
 func (f *fieldSet) quaternion(index uint8, v [4]float32) {
 	v = normalizedQuaternion(v)
 	if v != [4]float32{0, 0, 0, 1} || f.all {
@@ -393,8 +347,6 @@ func (f *fieldSet) quaternion(index uint8, v [4]float32) {
 	}
 }
 
-// normalizedQuaternion is v scaled to unit length, the identity for a
-// rotation that has no length.
 func normalizedQuaternion(v [4]float32) [4]float32 {
 	length := math.Sqrt(float64(v[0])*float64(v[0]) + float64(v[1])*float64(v[1]) +
 		float64(v[2])*float64(v[2]) + float64(v[3])*float64(v[3]))
@@ -405,7 +357,6 @@ func normalizedQuaternion(v [4]float32) [4]float32 {
 		float32(float64(v[2]) / length), float32(float64(v[3]) / length)}
 }
 
-// floatsOf reads a list of exactly n numbers, nil for anything else.
 func floatsOf(tag nbt.Tag, n int) []float32 {
 	list, ok := tag.(nbt.List)
 	if !ok || len(list.Items) != n {
@@ -449,8 +400,6 @@ func intField(tag nbt.Compound, key string, def int32) int32 {
 	return def
 }
 
-// enumField is the index of the string tag's value among names, 0 when the
-// tag names none of them.
 func enumField(tag nbt.Compound, key string, names ...string) int32 {
 	s, _ := nbt.Get[nbt.String](tag, key)
 	for i, name := range names {
@@ -461,8 +410,6 @@ func enumField(tag nbt.Compound, key string, names ...string) int32 {
 	return 0
 }
 
-// FixtureSaved writes the kind's fields in addAdditionalSaveData order.
-// vanilla: Display and its subtypes, Interaction, Marker, Cushion, OminousItemSpawner
 func FixtureSaved(kind string, source nbt.Compound, tag nbt.CompoundTag) {
 	set := func(key string, fallback nbt.Tag) {
 		if value, has := source[key]; has {
@@ -471,8 +418,6 @@ func FixtureSaved(kind string, source nbt.Compound, tag nbt.CompoundTag) {
 			tag.Set(key, fallback)
 		}
 	}
-	// Native stack fields are encoded from their value, rather than replaying
-	// the field order of the compound that supplied them.
 	setItem := func() {
 		if item, ok := nbt.CompoundView(source["item"]); ok {
 			if stack, ok := registry.StoredStack(item); ok && !stack.Empty() {
@@ -495,7 +440,6 @@ func FixtureSaved(kind string, source nbt.Compound, tag nbt.CompoundTag) {
 		set("spawn_item_after_ticks", nbt.Long(0))
 		return
 	case FixtureCushion:
-		// BlockAttachedEntity derives its block position from the saved position.
 		if pos, ok := nbt.Get[nbt.List](tag.Entries(), "Pos"); ok && len(pos.Items) == 3 {
 			var cell nbt.IntArray
 			for _, v := range pos.Items {
@@ -518,7 +462,6 @@ func FixtureSaved(kind string, source nbt.Compound, tag nbt.CompoundTag) {
 		return
 	}
 	t := TransformationOf(source["transformation"])
-	// vanilla: Transformation.CODEC
 	transform := &nbt.OrderedCompound{}
 	transform.Set("translation", vec(t.Translation[:]...))
 	transform.Set("left_rotation", vec(t.LeftRotation[:]...))
@@ -555,9 +498,6 @@ func FixtureSaved(kind string, source nbt.Compound, tag nbt.CompoundTag) {
 	}
 }
 
-// CushionColor is the cushion's DyeColor ID read off its color key, white
-// for one missing or unknown.
-// vanilla: Cushion.readAdditionalSaveData
 func CushionColor(tag nbt.Compound) int32 {
 	name, _ := nbt.Get[nbt.String](tag, "color")
 	return int32(DyeOfColour(string(name)))
