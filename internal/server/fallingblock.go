@@ -23,8 +23,8 @@ import (
 // the same block-changed path every placed block does, and a block that
 // cannot place goes out as an item. The falling lock sits beneath the
 // player list's and alone of the entity ones, and sends run after the locks
-// are down. There are no motion packets for a falling block — the vanilla
-// type does not track its delta, the velocity riding the position packets.
+// are down. A falling block's motion goes out on the movement schedule,
+// ahead of each watcher's move.
 // vanilla: Entity.spawnAtLocation
 
 // fallingEntity is one falling block in a world. The fall itself is
@@ -49,8 +49,7 @@ type fallingEntity struct {
 	look   entityLook
 }
 
-// fallingTracker tracks the falling blocks. The velocity rides the
-// Teleport Entity: the type does not track its delta.
+// fallingTracker tracks the falling blocks.
 var fallingTracker = trackedKind[*fallingEntity, struct{}]{
 	trackWorldChunks: true,
 
@@ -208,7 +207,6 @@ func (s *Server) tickFallingBlocks() {
 		hurts        []fallingHurt
 		spawnBreaks  []landing
 		ores         []cellSpot
-		slides       []honeySlide
 		spawnCells   []entity.Waypoint
 	)
 
@@ -269,11 +267,6 @@ func (s *Server) tickFallingBlocks() {
 			spawnBreaks = append(spawnBreaks, landing{w: it.w, x: p.X, y: p.Y, z: p.Z})
 		}
 
-		for _, ev := range events {
-			if ev.Kind == entity.FallingSlid {
-				slides = append(slides, honeySlide{it.w, it.fb.ID, it.fb.X, it.fb.Y, it.fb.Z})
-			}
-		}
 		if it.fb.Dead {
 			// The tick ended the body: it is out of the world before
 			// anything is told about it.
@@ -304,6 +297,10 @@ func (s *Server) tickFallingBlocks() {
 		body := fallingTracker.body(it)
 		mt := body.schedule(false)
 		still, prevTick := body.stillSince(tick)
+		var motion []byte
+		if mt.gate && !mt.rotationOnly && body.t.motionDue(it.fb.VX, it.fb.VY, it.fb.VZ, true) {
+			motion = entityVelocityPayload(it.fb.ID, body.t.sentVX, body.t.sentVY, body.t.sentVZ)
+		}
 		frozen := it.frozenDelta(it.fb.ID, it.fb.TicksFrozen)
 		for _, i := range body.watchers(near[it.w]) {
 			wh := watchers[it.w][i]
@@ -311,11 +308,15 @@ func (s *Server) tickFallingBlocks() {
 			if c.theWorld() != it.w {
 				continue // crossed to another dimension since the snapshot
 			}
+			paired := len(out.showTos)
 			was, seen := body.settleOrTold(wh, still, prevTick, &out)
 			if seen && frozen != nil {
 				out.moves.add(c, outbound{id: protocol.IDPlayEntityMetadata, data: frozen})
 			}
 			if seen && mt.gate {
+				if motion != nil && len(out.showTos) == paired { // not paired by this settle
+					out.moves.add(c, outbound{id: protocol.IDPlaySetEntityMotion, data: motion})
+				}
 				body.moveTold(was, c, mt, &out)
 			}
 		}
@@ -335,7 +336,6 @@ func (s *Server) tickFallingBlocks() {
 		}
 	}
 	// The ore is lit before the hurts and landings.
-	applyEach(s, slides, (*Server).slideHoney)
 	for _, o := range ores {
 		s.lightRedstoneOre(o.w, o.x, o.y, o.z)
 	}

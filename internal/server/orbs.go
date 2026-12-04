@@ -160,7 +160,6 @@ func (s *Server) tickOrbs() {
 		sounds    []orbSound
 		flakes    []snowflakeSpot
 		ores      []cellSpot
-		slides    []honeySlide
 		cauldrons []cellSpot
 		snows     []cellSpot
 		// removals is the orbs the tick itself ended, per world.
@@ -265,7 +264,7 @@ func (s *Server) tickOrbs() {
 		body := orbTracker.body(it)
 		mt := body.schedule(it.orb.TakeSync())
 		var motion []byte
-		if mt.gate && it.motionDue(it.orb.VX, it.orb.VY, it.orb.VZ, true) {
+		if mt.gate && !mt.rotationOnly && it.motionDue(it.orb.VX, it.orb.VY, it.orb.VZ, true) {
 			motion = entityVelocityPayload(it.orb.ID, it.orb.VX, it.orb.VY, it.orb.VZ)
 		}
 		frozen := it.frozenDelta(it.orb.ID, it.orb.TicksFrozen)
@@ -274,6 +273,7 @@ func (s *Server) tickOrbs() {
 			if w.c.theWorld() != it.w {
 				continue // crossed to another dimension since the snapshot
 			}
+			paired := len(out.showTos)
 			was, seen := body.settle(w.c, w.view.X, w.view.Z, w.c.chunkRadius(), &out)
 			if seen && frozen != nil {
 				out.moves.add(w.c, outbound{id: protocol.IDPlayEntityMetadata, data: frozen})
@@ -281,7 +281,7 @@ func (s *Server) tickOrbs() {
 			if !seen || !mt.gate {
 				continue
 			}
-			if motion != nil {
+			if motion != nil && len(out.showTos) == paired { // not paired by this settle
 				out.moves.add(w.c, outbound{id: protocol.IDPlaySetEntityMotion, data: motion})
 			}
 			body.moveTold(was, w.c, mt, &out)
@@ -319,8 +319,6 @@ func (s *Server) tickOrbs() {
 				snows = append(snows, cellSpot{it.w, ev.X, ev.Y, ev.Z})
 			case entity.OrbSteppedOnRedstoneOre:
 				ores = append(ores, cellSpot{it.w, ev.X, ev.Y, ev.Z})
-			case entity.OrbSlid:
-				slides = append(slides, honeySlide{it.w, it.orb.ID, it.orb.X, it.orb.Y, it.orb.Z})
 			case entity.OrbSnowflake:
 				flakes = append(flakes, snowflakeSpot{it.w, it.orb.X, float64(ev.Y + 1), it.orb.Z})
 			}
@@ -356,7 +354,6 @@ func (s *Server) tickOrbs() {
 	}
 	applyEach(s, cauldrons, (*Server).douseCellCauldron)
 	applyEach(s, snows, (*Server).meltCellSnow)
-	applyEach(s, slides, (*Server).slideHoney)
 	for _, o := range ores {
 		s.lightRedstoneOre(o.w, o.x, o.y, o.z)
 	}

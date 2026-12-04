@@ -146,7 +146,7 @@ func (s *Server) tickMannequins() {
 	var travels []mannequinPortalTravel
 	var gates []gatewayTouch
 	var bubbles []bubbleSurface
-	var slides []honeySlide
+	var slides []mannequinSlide
 	gate := s.newEntityGate()
 	s.lockTick(&s.mannequinsMu)
 	// The portal pass runs ahead of the step, as for items.
@@ -185,15 +185,15 @@ func (s *Server) tickMannequins() {
 			step = m.Step(ent.w)
 		}
 		var hurts []mannequinHurt
-		drowned, extinguished := m.EnvironmentStep(ent.w, from, func(amount float64, typ registry.DamageType) {
+		drowned, extinguished, slid := m.EnvironmentStep(ent.w, from, func(amount float64, typ registry.DamageType) {
 			if fx, landed := s.hurtMannequinLocked(ent, amount, typ, 0, 0, nil, false, nil); landed {
 				hurts = append(hurts, fx)
 			}
 		}, func(x, y, z int32) {
 			bubbles = append(bubbles, bubbleSurface{ent.w, x, y, z})
 		})
-		if m.Slid {
-			slides = append(slides, honeySlide{ent.w, m.ID, m.X, m.Y, m.Z})
+		if slid {
+			slides = append(slides, mannequinSlide{honeySlide{ent.w, m.ID, m.X, m.Y, m.Z}, ent.look.silent, append([]uuid.UUID{}, trackedWatchers(ent.tracked)...)})
 		}
 		if len(hurts) > 0 || drowned || extinguished {
 			effects = append(effects, mannequinTickEffect{ent: ent, hurts: hurts, drowned: drowned, extinguished: extinguished, pos: player.Position{X: ent.mannequin.X, Y: ent.mannequin.Y, Z: ent.mannequin.Z}})
@@ -212,7 +212,7 @@ func (s *Server) tickMannequins() {
 	s.touchGateways(gates)
 	s.applyMannequinPushes(pushes)
 	applyEach(s, bubbles, (*Server).sendBubbleSurface)
-	applyEach(s, slides, (*Server).slideHoney)
+	applyEach(s, slides, (*Server).slideMannequinHoney)
 	for _, fx := range effects {
 		if fx.drowned {
 			s.broadcastWorld(fx.ent.w, protocol.IDPlayEntityEvent, entityEventPayload(fx.ent.mannequin.ID, protocol.EntityEventDrown))

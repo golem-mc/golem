@@ -65,9 +65,7 @@ type Mannequin struct {
 	// Layers is the shown PlayerModelPart mask.
 	Layers byte
 	// Profile is the minecraft:profile wire form; empty bytes for none.
-	Profile []byte
-	// Slid is set when the last EnvironmentStep slid the body down honey.
-	Slid      bool
+	Profile   []byte
 	Immovable bool
 	NoGravity bool
 	// Invulnerable is the Invulnerable tag; see InvulnerableTo.

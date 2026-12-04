@@ -63,9 +63,6 @@ const (
 	// FallingSteppedOnRedstoneOre: the body rests on the unlit redstone ore at
 	// X, Y, Z.
 	FallingSteppedOnRedstoneOre
-	// FallingSlid: the body slid down a honey block's side, owed the slide's
-	// sound and particles.
-	FallingSlid
 )
 
 // FallingEvent is one event from a falling block's tick. X, Y, Z and State
@@ -288,9 +285,7 @@ func (f *FallingBlock) Step(w World) []FallingEvent {
 				}
 				spots = spots[:0]
 			}
-			if honeySlideCell(state, x, y, z, f.X, f.Y, f.Z, 2*FallingHalfWidth, f.OnGround, &f.VX, &f.VY, &f.VZ, &f.FallDistance) {
-				events = append(events, FallingEvent{Kind: FallingSlid})
-			}
+			honeySlideCell(state, x, y, z, f.X, f.Y, f.Z, 2*FallingHalfWidth, f.OnGround, &f.VX, &f.VY, &f.VZ, &f.FallDistance)
 			return true
 		})
 	// The landing's hurt of the bodies under it, kept to ride out with
