@@ -176,9 +176,6 @@ func (c *client) leave() {
 	c.dismountMinecart(false)
 	c.dismountCushion(false)
 	c.clearDigStage()
-	if c.srv.leaveSeam != nil {
-		c.srv.leaveSeam()
-	}
 	c.srv.removePlayer(c)
 	c.srv.updateSleepingPlayerList()
 	c.srv.forgetObserver(c)

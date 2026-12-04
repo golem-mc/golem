@@ -5,6 +5,7 @@ import (
 	"math/rand"
 
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/registry"
 )
 
 const (
@@ -69,6 +70,8 @@ type Orb struct {
 	Count        int
 	Age          int
 	OnGround     bool
+	support      rules.Support
+	noBlocks     bool
 	fallDistance float64
 	LandedFall   float64
 	stuck        stuckFactor
@@ -246,13 +249,13 @@ func (o *Orb) stepTick(w World, players []OrbPlayer, near func(*Orb) []*Orb, rid
 
 	beforeY := o.VY
 	fx, fy, fz, ax, az := o.X, o.Y, o.Z, o.VX, o.VZ
-	o.OnGround = o.move(w)
-
-	o.insideEffects(w, bodyMove{fx, fy, fz, o.X, o.Y, o.Z, ax, az, true}, &events)
+	var supState uint16
+	o.OnGround, supState = o.move(w)
+	o.insideEffects(w, bodyMove{fx, fy, fz, o.X, o.Y, o.Z, ax, az, true}, supState, &events)
 
 	drag := float32(orbAirDrag)
 	if o.OnGround {
-		drag *= float32(groundFrictionBelow(w, o.X, o.Y, o.Z, orbHalfSize))
+		drag *= float32(itemFrictionBelow(w, o.X, o.Y, o.Z, o.support))
 	}
 	o.VX *= float64(drag)
 	o.VY *= float64(drag)
@@ -307,10 +310,11 @@ func (o *Orb) colliding(w World) bool {
 	return overlapsSolid(w, noCtx, o.orbBox())
 }
 
-func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
+func (o *Orb) insideEffects(w World, move bodyMove, supState uint16, events *[]OrbEvent) {
 	if o.OnGround {
-		slimeStep(w, o.X, o.Y, o.Z, orbHalfSize, o.VY, &o.VX, &o.VZ)
-		if x, y, z, ok := unlitOreUnder(w, o.X, o.Y, o.Z, orbHalfSize); ok {
+		x, y, z, state := rules.OnPosState(w, o.X, o.Y, o.Z, o.support, supState)
+		slimeStepOn(state, o.VY, &o.VX, &o.VZ)
+		if rules.IsRedstoneOre(state) && !registry.StateLit(state) {
 			*events = append(*events, OrbEvent{Kind: OrbSteppedOnRedstoneOre, X: x, Y: y, Z: z})
 		}
 	}
@@ -489,7 +493,7 @@ func (o *Orb) updateFluids(w World) (inWater, inLava bool) {
 	return inWater, inLava
 }
 
-func (o *Orb) move(w World) bool {
+func (o *Orb) move(w World) (bool, uint16) {
 	o.OnGround = false
 	x, y, z := o.X, o.Y, o.Z
 	ctx := fallCtx(o.fallDistance)
@@ -534,11 +538,18 @@ func (o *Orb) move(w World) bool {
 			o.Y = y
 		}
 	}
-	f := blockSpeedFactorFromSupport(w, o.X, o.Y, o.Z, orbHalfSize, movedX, movedZ, o.OnGround)
+	var supState uint16
+	if o.OnGround {
+		o.support, supState = rules.SupportMoved(w, o.X, o.Y, o.Z, orbHalfSize, movedX, movedZ, o.noBlocks)
+		o.noBlocks = !o.support.Found
+	} else {
+		o.support, o.noBlocks = rules.Support{}, false
+	}
+	f := blockSpeedFactorSupported(w, o.X, o.Y, o.Z, o.support, supState)
 	o.VX *= f
 	o.VZ *= f
 	o.LandedFall = bankFall(&o.fallDistance, startY, y, o.OnGround)
-	return o.OnGround
+	return o.OnGround, supState
 }
 
 func (o *Orb) WithinPickupRangeOf(p OrbPlayer) bool {
@@ -557,10 +568,6 @@ func orbBoxesTouch(a, b *Orb) bool {
 		a.Y+orbHeight+g > b.Y && a.Y-g < b.Y+orbHeight &&
 		a.Z+h+g > b.Z-h && a.Z-h-g < b.Z+h
 }
-
-func (b *Orb) FallDistance() float64 { return b.fallDistance }
-
-func (b *Orb) SetFallDistance(d float64) { b.fallDistance = d }
 
 func (o *Orb) HurtDead(damage float64) bool {
 	_, dead := o.Hurt(damage, false)

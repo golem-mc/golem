@@ -390,12 +390,6 @@ func (it *Item) Push(vx, vy, vz float64) {
 // CapFall is Entity.checkFallDistanceAccumulation.
 func (it *Item) CapFall() { CapFallAccumulation(it.VY, &it.fallDistance) }
 
-// SetFallDistance and FallDistance give tests the banked fall.
-func (it *Item) SetFallDistance(d float64) { it.fallDistance = d }
-
-// FallDistance is the fall banked since the item last stood on the ground.
-func (it *Item) FallDistance() float64 { return it.fallDistance }
-
 func (it *Item) RideTick(w World, near func(*Item) []*Item) []ItemEvent {
 	it.VX, it.VY, it.VZ = 0, 0, 0
 	it.LandedFall = 0
@@ -660,10 +654,7 @@ func (it *Item) move(w World) {
 	} else {
 		it.support, it.noBlocks = rules.Support{}, false
 	}
-	f, useHere := speedFactorHere(feetBlock(w, it.X, feetY, it.Z))
-	if !useHere {
-		f = rules.BlockSpeedFactor(rules.BelowState(w, feetY, it.X, it.Z, it.support, supState))
-	}
+	f := blockSpeedFactorSupported(w, it.X, feetY, it.Z, it.support, supState)
 	it.VX *= f
 	it.VZ *= f
 	it.LandedFall = bankFall(&it.fallDistance, startY, it.Y, it.OnGround)

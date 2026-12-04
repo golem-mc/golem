@@ -17,9 +17,6 @@ const trapHorseOdds = 0.01
 func (s *Server) rollTrapHorse(dim *dimension, x, y, z int32) bool {
 	w := dim.w
 	odds := float64(s.effectiveDifficultyAt(w, float64(x), float64(z))) * trapHorseOdds
-	if s.trapOdds > 0 {
-		odds = s.trapOdds
-	}
 	trap := w.BoolRule(world.RuleSpawnMobs) && s.levelRng.Float64() < odds && !w.LightningRodAt(x, y-1, z)
 	if trap {
 		s.spawnMobArriving(dim, entity.TypeSkeletonHorse, float64(x), float64(y), float64(z), 0, nil, false, "", false,

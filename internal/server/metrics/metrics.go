@@ -85,13 +85,6 @@ func (r *Recorder) Tick(start, end time.Time) {
 	r.mu.Unlock()
 }
 
-// Count is how many ticks have been recorded.
-func (r *Recorder) Count() int64 {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.count
-}
-
 // StartProfile begins the time profiler /debug start runs, false when it is
 // already running.
 // vanilla: MinecraftServer.startTimeProfiler

@@ -1359,13 +1359,6 @@ func (s *Server) teleportItem(it *itemEntity, to player.Position, by string) {
 	logTeleported("item", to, by)
 }
 
-func entityTeleportPayload(id int32, to player.Position, onGround bool) []byte {
-	var b protocol.Buffer
-	b.Grow(teleportEntityLen)
-	protocol.PutEntityPositionSync(&b, id, to.X, to.Y, to.Z, to.Yaw, to.Pitch, onGround)
-	return b.Bytes()
-}
-
 // Hold the item lock while saving a registered item.
 func (s *Server) itemTwinAt(it *itemEntity, to *dimension, pos player.Position) *itemEntity {
 	twin := itemOfTag(s, to.w, itemTag(it).Entries())

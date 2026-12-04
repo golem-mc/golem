@@ -967,12 +967,6 @@ func (m *Minecart) TakeBounce() bool {
 	return n
 }
 
-// FallDistance is the fall banked since the body last stood on the ground.
-func (b *Minecart) FallDistance() float64 { return b.fallDistance }
-
-// SetFallDistance replaces the banked fall.
-func (b *Minecart) SetFallDistance(d float64) { b.fallDistance = d }
-
 // TakeBounceEffect reports and clears a bounce since the last call, apart
 // from TakeBounce's tracker signal.
 // vanilla: Entity.restituteMovementAfterCollisions

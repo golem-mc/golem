@@ -771,10 +771,6 @@ func (c *client) handleClickContainer(r *protocol.Reader) error {
 		}
 	})
 
-	if seam := c.srv.clickSeam; seam != nil {
-		seam(view.be)
-	}
-
 	if mode != protocol.ClickModeDrag && (c.pluginClick(view, int32(slot), button, mode) || c.pluginTrade(view, int32(slot), mode)) {
 		return c.resyncWindow(view)
 	}
