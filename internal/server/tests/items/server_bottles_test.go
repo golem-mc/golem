@@ -1,13 +1,13 @@
 package items
 
 import (
-	"github.com/golem-mc/golem/internal/server/servertest"
 	"testing"
 	"time"
 
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -44,6 +44,52 @@ func TestBottleFillsFromAWaterSource(t *testing.T) {
 	}
 	if got := srv.BlockAt(4, 63, 4); got != water {
 		t.Errorf("the source after the fill = %d, want it still there", got)
+	}
+}
+
+// vanilla: BottleItem.use, SeaPickleBlock.getShape
+func TestBottleRayAtSeaPickleCluster(t *testing.T) {
+	t.Parallel()
+	cfg := config.Default()
+	cfg.OnlineMode = false
+	cfg.ViewDistance, cfg.SimulationDistance = 2, 2
+	const name = "Filler"
+	srv, c := servertest.Join(t, cfg, name)
+	servertest.HoldTicks(t, srv)
+	t.Cleanup(srv.HoldChunk(150, 155))
+
+	stone := registry.BlockStone.DefaultState()
+	for z := int32(152); z <= 156; z++ {
+		if !srv.SetBlock(150, 139, z, stone) {
+			t.Fatalf("could not set the platform at z=%d", z)
+		}
+	}
+	if !srv.SetBlock(150, 140, 156, registry.BlockWater.DefaultState()) {
+		t.Fatal("could not set the water source")
+	}
+	srv.RunLine("tp Filler 150.22 140 152.5 0 23")
+	if pos := servertest.ExpectTeleport(t, c); pos.X != 150.22 || pos.Y != 140 || pos.Z != 152.5 {
+		t.Fatalf("the player teleported to %+v, want (150.22, 140, 152.5)", pos)
+	}
+
+	bottle := servertest.ItemStack(t, "minecraft:glass_bottle", 1)
+	for _, trial := range []struct {
+		props string
+		want  protocol.ItemStack
+	}{
+		{"pickles=4,waterlogged=false", bottle},
+		{"pickles=1,waterlogged=false", servertest.WaterBottle(t)},
+	} {
+		pickles := servertest.BlockStateWith(t, "minecraft:sea_pickle", trial.props)
+		if !srv.SetBlock(150, 140, 155, pickles) {
+			t.Fatalf("could not set sea_pickle[%s]", trial.props)
+		}
+		srv.GiveSlot(name, player.HotbarSlot, bottle)
+		servertest.UseHeld(c, 0, 23)
+		c.Settle()
+		if got := srv.InventorySlot(name, player.HotbarSlot); !got.Equal(trial.want) {
+			t.Errorf("the bottle aimed past sea_pickle[%s] = %+v, want %+v", trial.props, got, trial.want)
+		}
 	}
 }
 

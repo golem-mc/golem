@@ -1,12 +1,15 @@
 package mobs
 
 import (
+	"fmt"
+	"math"
 	"slices"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -71,6 +74,82 @@ func TestTwoPlayersRideOneCamelInOneSetPassengersPacket(t *testing.T) {
 	want := []int32{first.PlayerEntityID, second.PlayerEntityID}
 	if !slices.Equal(last, want) {
 		t.Errorf("passengers %v, want %v", last, want)
+	}
+}
+
+// vanilla: Camel.getPassengerAttachmentPoint, Camel.getBodyAnchorAnimationYOffset, Entity.positionRider
+func TestCamelPassengerSeatsFollowScale(t *testing.T) {
+	t.Parallel()
+	const camel = "@e[type=minecraft:camel,tag=seat_test,limit=1]"
+	const front, rear = "Front", "Rear"
+	srv, _ := servertest.Join(t, servertest.HostileTestConfig(), front)
+	servertest.DialServer(t, srv).Join(rear)
+	servertest.HoldTicks(t, srv)
+
+	run := func(t *testing.T, line, key string) protocol.Text {
+		t.Helper()
+		out := srv.RunLine(line)
+		if len(out) != 1 || out[0].Translate != key {
+			t.Fatalf("%s: got %v, want %s", line, out, key)
+		}
+		return out[0]
+	}
+	position := func(t *testing.T, selector string) [3]float64 {
+		t.Helper()
+		out := run(t, "data get entity "+selector+" Pos", "commands.data.entity.query")
+		tag, err := nbt.ParseSNBT("{Pos:" + out.With[1].Plain() + "}")
+		if err != nil {
+			t.Fatal(err)
+		}
+		pos, ok := nbt.Get[nbt.List](tag, "Pos")
+		if !ok || len(pos.Items) != 3 || pos.Elem != nbt.TypeDouble {
+			t.Fatalf("%s position: %v", selector, tag)
+		}
+		return [3]float64{float64(pos.Items[0].(nbt.Double)), float64(pos.Items[1].(nbt.Double)), float64(pos.Items[2].(nbt.Double))}
+	}
+	run(t, `summon minecraft:camel 5.5 -59 5.5 {Age:0,NoAI:1b,NoGravity:1b,Rotation:[0f,0f],Tags:["seat_test"]}`, "commands.summon.success")
+	for _, rider := range []string{front, rear} {
+		run(t, "ride "+rider+" mount "+camel, "commands.ride.mount.success")
+	}
+
+	const standingHeight = 2.375
+	const sittingHeight = standingHeight - 1.43
+	const anchorAndRider = 0.375 + 0.6
+	const drop = 1.43 - 0.2
+	for _, tc := range []struct {
+		name      string
+		last      int64
+		unscaledY [2]float64
+	}{
+		{"standing", 0, [2]float64{standingHeight, standingHeight}},
+		{"sitting", -900, [2]float64{sittingHeight + 0.2, sittingHeight + 0.2}},
+		// At age 1001 the sit is 28 ticks in and both seats are at their flex point.
+		{"sitting down", -973, [2]float64{sittingHeight + 1.43 - 0.5*drop, sittingHeight + 1.43 - 0.1*drop}},
+		// At 24 ticks the front seat reaches its flex point and the rear is 3/4 of the way there.
+		{"standing up", 977, [2]float64{standingHeight - 0.4*drop, standingHeight - (1-0.75*0.35)*drop}},
+	} {
+		if tc.last != 0 {
+			run(t, fmt.Sprintf("data merge entity %s {LastPoseTick:%dL}", camel, tc.last), "commands.data.entity.modified")
+		}
+		for _, scale := range []float64{1, 2} {
+			t.Run(fmt.Sprintf("%s/scale %g", tc.name, scale), func(t *testing.T) {
+				srv.SetWorldAge(1000)
+				run(t, fmt.Sprintf("attribute %s minecraft:scale base set %g", camel, scale), "commands.attribute.base_value.set.success")
+				servertest.RunTicks(t, srv, 1)
+				mount := position(t, camel)
+				for i, rider := range []string{front, rear} {
+					feet := position(t, rider)
+					want := [3]float64{0, scale*tc.unscaledY[i] - anchorAndRider, scale * [2]float64{0.5, -0.7}[i]}
+					got := [3]float64{feet[0] - mount[0], feet[1] - mount[1], feet[2] - mount[2]}
+					for axis := range got {
+						if math.Abs(got[axis]-want[axis]) > 1e-5 {
+							t.Errorf("%s seat offset = %v, want %v", rider, got, want)
+							break
+						}
+					}
+				}
+			})
+		}
 	}
 }
 
