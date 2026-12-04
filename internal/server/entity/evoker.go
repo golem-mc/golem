@@ -60,10 +60,6 @@ type spellState struct {
 
 func (m *Mob) Spell() uint8 { return m.spell.current }
 
-func (m *Mob) SpellTicks() int { return m.spell.castTicks }
-
-func (m *Mob) SetSpellTicks(ticks int) { m.spell.castTicks = ticks }
-
 func spellCastSound(t MobType) registry.Sound {
 	if t == TypeIllusioner {
 		return registry.SoundEntityIllusionerCastSpell

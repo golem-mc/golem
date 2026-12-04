@@ -118,9 +118,7 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 	switch m.Type {
 	case TypeSulfurCube:
 		mobInteger(&c, "pickup_timer", &m.sulfur.pickupTimer, 0)
-		if !load {
-			c.set("from_bucket", boolTag(m.FromBucket))
-		}
+		c.flag("from_bucket", &m.FromBucket, 0)
 		fuse := -1
 		if m.sulfur.primed {
 			fuse = m.sulfur.fuse
@@ -181,9 +179,6 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 		c.flag("IsImmuneToZombification", &m.barter.Immune, 0)
 		mobInteger(&c, "TimeInOverworld", &m.barter.inOverworld, mobDefaultZero)
 		if m.Type == TypePiglin {
-			if !load {
-				c.set("IsBaby", boolTag(m.IsBaby()))
-			}
 			c.flag("CannotHunt", &m.barter.CannotHunt, 0)
 		}
 		m.piglinBrainFields(c.output(), load)
@@ -262,6 +257,49 @@ func (m *Mob) kindFields(c mobCodec, raider func()) {
 	}
 }
 
+func (m *Mob) ageFields(c mobCodec, w World) {
+	family := Family(m.Type)
+	if family == TypeZombie {
+		inWater := -1
+		if m.waterFluid.eyesIn {
+			inWater = m.InWaterTime
+		}
+		mobIntTag(&c, "InWaterTime", inWater, func(v int) { m.InWaterTime = v })
+		converting := -1
+		if m.DrownedConverting {
+			converting = m.DrownedConversionTime
+		}
+		mobIntTag(&c, "DrownedConversionTime", converting, func(v int) {
+			if v != -1 {
+				m.DrownedConverting, m.DrownedConversionTime = true, v
+			}
+		})
+		c.flag("CanBreakDoors", &m.CanBreakDoors, 0)
+	}
+	switch {
+	case family == TypeZombie || m.Type == TypeZoglin || m.Type == TypePiglin:
+		baby := m.IsBaby()
+		c.flag("IsBaby", &baby, 0)
+		if c.load {
+			m.SetBaby(baby)
+		}
+	case savesAge(m.Type):
+		mobIntTag(&c, "Age", m.BabyAge, func(v int) { m.SetAge(w, v) })
+		mobInteger(&c, "ForcedAge", &m.forcedAge, 0)
+		c.flag("AgeLocked", &m.AgeLocked, 0)
+	}
+}
+
+func (m *Mob) spellFields(c mobCodec) {
+	mobInteger(&c, "SpellTicks", &m.spell.castTicks, mobDefaultZero)
+}
+
+func (m *Mob) ravagerFields(c mobCodec) {
+	mobInteger(&c, "AttackTick", &m.ravager.attack, mobDefaultZero)
+	mobInteger(&c, "StunTick", &m.ravager.stun, mobDefaultZero)
+	mobInteger(&c, "RoarTick", &m.ravager.roar, mobDefaultZero)
+}
+
 func (c *mobCodec) optionalPos(key string, v **Waypoint) {
 	if !c.load {
 		if *v != nil {
@@ -294,6 +332,14 @@ func (c *mobCodec) flag(key string, v *bool, policy mobFieldPolicy) {
 		if b || policy&mobOmitZero == 0 {
 			c.set(key, boolTag(b))
 		}
+	}
+}
+
+func mobIntTag(c *mobCodec, key string, save int, load func(int)) {
+	if !c.load {
+		c.set(key, nbt.Int(int32(save)))
+	} else if v, ok := nbt.IntField(c.tag, key); ok {
+		load(int(v))
 	}
 }
 

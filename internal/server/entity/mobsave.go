@@ -69,16 +69,13 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 			tag.Set("active_effects", *effects)
 		}
 	}, sleepingPos)
+	c := mobCodec{tag: tag.Entries(), out: tag}
 	tag.Set("AbsorptionAmount", nbt.Float(m.Absorption))
 	if equipment := equipmentTag(m); len(equipment.Entries()) > 0 {
 		tag.Set("equipment", equipment)
 	}
-	m.mobFields(mobCodec{tag: tag.Entries(), out: tag}, leash)
-	if savesAge(m.Type) {
-		tag.Set("Age", nbt.Int(m.BabyAge))
-		tag.Set("ForcedAge", nbt.Int(m.forcedAge))
-		tag.Set("AgeLocked", boolTag(m.AgeLocked))
-	}
+	m.mobFields(c, leash)
+	m.ageFields(c, nil)
 	if IsAnimal(m.Type) {
 		tag.Set("InLove", nbt.Int(m.InLove))
 		if m.HasLoveCause {
@@ -89,25 +86,11 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 		tag.Set("Size", nbt.Int(m.Size-1))
 		tag.Set("wasOnGround", boolTag(m.OnGround))
 	}
-	if Family(m.Type) == TypeZombie {
-		tag.Set("IsBaby", boolTag(m.IsBaby()))
-		tag.Set("CanBreakDoors", boolTag(m.CanBreakDoors))
-		tag.Set("DrownedConversionTime", nbt.Int(-1))
-		if m.DrownedConverting {
-			tag.Set("DrownedConversionTime", nbt.Int(m.DrownedConversionTime))
-		}
-		tag.Set("InWaterTime", nbt.Int(-1))
-		if m.waterFluid.eyesIn {
-			tag.Set("InWaterTime", nbt.Int(m.InWaterTime))
-		}
-	} else if m.Type == TypeZoglin {
-		tag.Set("IsBaby", boolTag(m.IsBaby()))
-	}
 
 	if m.Type == TypeWanderingTrader && m.Offers != nil {
 		tag.Set("Offers", m.Offers)
 	}
-	m.kindFields(mobCodec{tag: tag.Entries(), out: tag}, raider)
+	m.kindFields(c, raider)
 	m.dragonFields(tag, false)
 	m.pandaFields(tag, false)
 	if m.Type == TypeTadpole {
@@ -224,7 +207,7 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 		}
 	}
 	if m.Type == TypeWolf && m.SoundVariant != "" {
-		tag.Set("sound_variant", nbt.String(m.SoundVariant))
+		c.set("sound_variant", nbt.String(m.SoundVariant))
 	}
 	if m.Type == TypePhantom {
 		if x, y, z, ok := m.AnchorPos(); ok {
@@ -252,13 +235,10 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 	}
 
 	if m.Type == TypeEvoker || m.Type == TypeIllusioner {
-		tag.Set("SpellTicks", nbt.Int(m.SpellTicks()))
+		m.spellFields(c)
 	}
 	if m.Type == TypeRavager {
-		attack, stun, roar := m.RavagerTicks()
-		tag.Set("AttackTick", nbt.Int(attack))
-		tag.Set("StunTick", nbt.Int(stun))
-		tag.Set("RoarTick", nbt.Int(roar))
+		m.ravagerFields(c)
 	}
 	if m.Type == TypeVex {
 		if x, y, z, ok := m.VexBound(); ok {
@@ -271,9 +251,7 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 			tag.Set("owner", nbt.UUIDToIntArray(owner))
 		}
 	}
-	if m.Johnny {
-		tag.Set("Johnny", boolTag(true))
-	}
+	c.flag("Johnny", &m.Johnny, mobOnlyTrue|mobOmitZero)
 	if m.Type == TypeZombieVillager {
 		tag.Set("VillagerData", villagerDataTag(m.Villager))
 		tag.Set("VillagerDataFinalized", boolTag(m.Villager.Finalized))
@@ -298,6 +276,7 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 }
 
 func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
+	c := mobCodec{tag: compound, load: true}
 	m.LivingState.LoadFrom(compound)
 	m.loadHurtBy(compound)
 	m.dragonFields(compound, true)
@@ -350,9 +329,6 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 			m.Colour = colourOfDye(uint8(colour))
 		}
 	}
-	if m.Type == TypeSulfurCube {
-		m.FromBucket = nbt.BoolField(compound, "from_bucket")
-	}
 	if m.Type == TypeParrot {
 		variant, _ := nbt.IntValue(compound["Variant"])
 		m.SetParrotVariant(int(variant))
@@ -363,6 +339,7 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 	if m.Type == TypeAxolotl {
 		variant, _ := nbt.IntValue(compound["Variant"])
 		m.SetAxolotlVariant(int(variant))
+		m.FromBucket = nbt.BoolField(compound, "FromBucket")
 		brain, _ := nbt.Get[nbt.Compound](compound, "Brain")
 		memories, _ := nbt.Get[nbt.Compound](brain, "memories")
 		cooldown, _ := nbt.Get[nbt.Compound](memories, "minecraft:has_hunting_cooldown")
@@ -376,7 +353,6 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 		temptation, _ := nbt.Get[nbt.Compound](memories, "minecraft:temptation_cooldown_ticks")
 		temptTicks, _ := nbt.IntValue(temptation["value"])
 		m.axolotl.temptationCooldown = int(temptTicks)
-		m.FromBucket = nbt.BoolField(compound, "FromBucket")
 	}
 	if m.IsFish() || m.Type == TypeTadpole {
 		m.loadFish(compound)
@@ -456,14 +432,10 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 		}
 	}
 	if m.Type == TypeEvoker || m.Type == TypeIllusioner {
-		v, _ := nbt.IntField(compound, "SpellTicks")
-		m.SetSpellTicks(int(v))
+		m.spellFields(c)
 	}
 	if m.Type == TypeRavager {
-		attack, _ := nbt.IntField(compound, "AttackTick")
-		stun, _ := nbt.IntField(compound, "StunTick")
-		roar, _ := nbt.IntField(compound, "RoarTick")
-		m.SetRavagerTicks(int(attack), int(stun), int(roar))
+		m.ravagerFields(c)
 	}
 	if m.Type == TypeVex {
 		if pos, ok := nbt.Get[nbt.IntArray](compound, "bound_pos"); ok && len(pos) == 3 {
@@ -476,8 +448,8 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 			m.SetVexOwnerUUID(owner)
 		}
 	}
-	if m.Type == TypeVindicator && nbt.BoolField(compound, "Johnny") {
-		m.MarkJohnny()
+	if m.Type == TypeVindicator {
+		c.flag("Johnny", &m.Johnny, mobOnlyTrue|mobOmitZero)
 	}
 	if m.Type == TypeZombieVillager || m.Type == TypeVillager {
 		if data, ok := nbt.Get[nbt.Compound](compound, "VillagerData"); ok {
@@ -527,26 +499,7 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 		}
 	}
 	m.loadFreezeConversion(compound)
-	if Family(m.Type) == TypeZombie {
-		if t, ok := nbt.IntField(compound, "InWaterTime"); ok {
-			m.InWaterTime = int(t)
-		}
-		if t, ok := nbt.IntField(compound, "DrownedConversionTime"); ok && t != -1 {
-			m.DrownedConverting, m.DrownedConversionTime = true, int(t)
-		}
-		m.SetBaby(nbt.BoolField(compound, "IsBaby"))
-		m.CanBreakDoors = nbt.BoolField(compound, "CanBreakDoors")
-	} else if m.Type == TypeZoglin || m.Type == TypePiglin {
-		m.SetBaby(nbt.BoolField(compound, "IsBaby"))
-	} else if savesAge(m.Type) {
-		if age, ok := nbt.IntField(compound, "Age"); ok {
-			m.SetAge(w, int(age))
-		}
-		if forced, ok := nbt.IntField(compound, "ForcedAge"); ok {
-			m.forcedAge = int(forced)
-		}
-		m.AgeLocked = nbt.BoolField(compound, "AgeLocked")
-	}
+	m.ageFields(c, w)
 	if IsAnimal(m.Type) {
 		if love, ok := nbt.IntField(compound, "InLove"); ok {
 			m.InLove = int(love)
@@ -644,7 +597,6 @@ func (m *Mob) loadDeathLootTable(compound nbt.Compound) {
 	}
 }
 
-// Leave attributes to their own codec when discarding stale saved fields.
 var MobSavedKeys = []string{
 	"HasVisualFire", "Invul", "BatFlags", "DarkTicksRemaining", "Inventory", "Items", "stew_effects",
 	"ChestedHorse", "Strength", "DespawnDelay", "LastPoseTick", "IsImmuneToZombification",

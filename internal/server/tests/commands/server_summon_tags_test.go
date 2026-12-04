@@ -6,27 +6,23 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"reflect"
 	"testing"
-	"time"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestASummonReadsTheMobTagsASavedMobDoes summons a pig whose compound names
-// every field a save keeps — the custom name and its visibility, the
-// persistence, the variant and sound variant, the age and its lock, and
-// NoAI — and reads each back off the spawn metadata and the compound the
-// world later saves: the summon's tag goes through the same reader a chunk's
-// saved mobs do.
 func TestASummonReadsTheMobTagsASavedMobDoes(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
 	srv, c := servertest.Join(t, cfg, "Summoner", servertest.OpsListing(t, "Summoner"))
+	servertest.HoldTicks(t, srv)
 
 	c.ChatCommand(`summon minecraft:pig 3.5 64 3.5 {CustomName:"Bob",CustomNameVisible:1b,` +
 		`PersistenceRequired:1b,variant:"minecraft:cold",sound_variant:"minecraft:big",` +
-		`Age:-100,AgeLocked:1b,NoAI:1b}`)
+		`Age:-100.5d,AgeLocked:1b,NoAI:1b}`)
+	c.ChatCommand(`summon minecraft:husk 5.5 64 3.5 {NoAI:1b,IsBaby:1,CanBreakDoors:1s,` +
+		`DrownedConversionTime:30000s,AbsorptionAmount:6d}`)
 	pig := c.ExpectMobSpawn(protocol.EntityTypePig)
 
 	if !reflect.DeepEqual(pig.Name, nbt.String("Bob")) {
@@ -51,22 +47,32 @@ func TestASummonReadsTheMobTagsASavedMobDoes(t *testing.T) {
 		t.Errorf("the summoned pig's sound variant = %d, want the big %d", pig.SoundVariant, want)
 	}
 
-	c.Disconnect()
-	servertest.PollUntil(t, 10*time.Second, func() bool { return srv.MobCount() == 0 })
+	c.Settle()
 	srv.FlushMobs()
 
 	saved := servertest.SavedMobsByUUID(t, cfg.LevelName)
-	if len(saved) != 1 {
-		t.Fatalf("the world saved %d mobs, want the pig", len(saved))
+	if len(saved) != 2 {
+		t.Fatalf("the world saved %d mobs, want the pig and the husk", len(saved))
 	}
 	for _, compound := range saved {
+		if compound["id"] == nbt.String("minecraft:husk") {
+			if compound["IsBaby"] != nbt.Byte(1) || compound["CanBreakDoors"] != nbt.Byte(1) ||
+				compound["AbsorptionAmount"] != nbt.Float(6) {
+				t.Errorf("the summoned husk saved IsBaby %v CanBreakDoors %v AbsorptionAmount %v",
+					compound["IsBaby"], compound["CanBreakDoors"], compound["AbsorptionAmount"])
+			}
+			if got := compound["DrownedConversionTime"]; got != nbt.Int(30000) {
+				t.Errorf("the summoned husk saved DrownedConversionTime %v, want 30000", got)
+			}
+			continue
+		}
 		for key, want := range map[string]nbt.Tag{
 			"CustomName":          nbt.String("Bob"),
 			"CustomNameVisible":   nbt.Byte(1),
 			"PersistenceRequired": nbt.Byte(1),
 			"variant":             nbt.String("minecraft:cold"),
 			"sound_variant":       nbt.String("minecraft:big"),
-			"Age":                 nbt.Int(-100),
+			"Age":                 nbt.Int(-101),
 			"AgeLocked":           nbt.Byte(1),
 			"NoAI":                nbt.Byte(1),
 		} {
