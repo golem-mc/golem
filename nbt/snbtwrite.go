@@ -1,6 +1,7 @@
 package nbt
 
 import (
+	"bytes"
 	"maps"
 	"math"
 	"slices"
@@ -174,31 +175,57 @@ func JavaFloatText(f float64, bits int) string {
 	case math.IsInf(f, -1):
 		return "-Infinity"
 	}
-	neg := math.Signbit(f)
+	var raw, outBuf [40]byte
+	out := outBuf[:0]
+	if math.Signbit(f) {
+		out = append(out, '-')
+	}
 	f = math.Abs(f)
-	mantissa, exp, _ := strings.Cut(strconv.FormatFloat(f, 'e', -1, bits), "e")
-	digits := strings.Replace(mantissa, ".", "", 1)
-	e, _ := strconv.Atoi(exp)
-	var out string
+	b := strconv.AppendFloat(raw[:0], f, 'e', -1, bits)
+	mantissa, exp, _ := bytes.Cut(b, []byte{'e'})
+	e, _ := strconv.Atoi(string(exp))
+	if scientific := e < -3 || e >= 7; scientific && len(mantissa) == 1 {
+		b = strconv.AppendFloat(raw[:0], f, 'e', 1, bits)
+		mantissa, exp, _ = bytes.Cut(b, []byte{'e'})
+		e, _ = strconv.Atoi(string(exp))
+	}
+	var digitBuf [24]byte
+	digits := digitBuf[:0]
+	for _, c := range mantissa {
+		if c != '.' {
+			digits = append(digits, c)
+		}
+	}
 	switch {
-	case e >= -3 && e < 7:
-		switch {
-		case e >= 0 && e+1 >= len(digits):
-			out = digits + strings.Repeat("0", e+1-len(digits)) + ".0"
-		case e >= 0:
-			out = digits[:e+1] + "." + digits[e+1:]
-		default:
-			out = "0." + strings.Repeat("0", -e-1) + digits
+	case e >= 0 && e < 7:
+		for i := 0; i <= e; i++ {
+			if i < len(digits) {
+				out = append(out, digits[i])
+			} else {
+				out = append(out, '0')
+			}
 		}
+		out = append(out, '.')
+		if len(digits) > e+1 {
+			out = append(out, digits[e+1:]...)
+		} else {
+			out = append(out, '0')
+		}
+	case e >= -3 && e < 0:
+		out = append(out, '0', '.')
+		for i := 0; i < -e-1; i++ {
+			out = append(out, '0')
+		}
+		out = append(out, digits...)
 	default:
-		frac := digits[1:]
-		if frac == "" {
-			frac = "0"
+		out = append(out, digits[0], '.')
+		if len(digits) > 1 {
+			out = append(out, digits[1:]...)
+		} else {
+			out = append(out, '0')
 		}
-		out = digits[:1] + "." + frac + "E" + strconv.Itoa(e)
+		out = append(out, 'E')
+		out = strconv.AppendInt(out, int64(e), 10)
 	}
-	if neg {
-		return "-" + out
-	}
-	return out
+	return string(out)
 }

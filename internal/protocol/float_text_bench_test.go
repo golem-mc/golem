@@ -11,7 +11,7 @@ func BenchmarkPlainTextOfFloatName(b *testing.B) {
 		b.Run(name, func(b *testing.B) {
 			tag := nbt.NewOrderedCompound(2)
 			tag.Set("translate", nbt.String("advMode.setCommand.success"))
-			tag.Set("with", &nbt.List{Elem: nbt.TypeFloat, Items: []nbt.Tag{nbt.Float(v)}})
+			tag.Set("with", nbt.List{Elem: nbt.TypeFloat, Items: []nbt.Tag{nbt.Float(v)}})
 			b.ReportAllocs()
 			for b.Loop() {
 				_ = PlainTextOf(tag)

@@ -1,9 +1,10 @@
 package protocol
 
 import (
-	"math"
 	"strconv"
 	"strings"
+
+	"github.com/golem-mc/golem/nbt"
 )
 
 // Plain flattens the component to the plain text the vanilla console logs:
@@ -208,32 +209,6 @@ func (w *textWriter) template(template string, args []Text, st style) {
 	w.drawn = out.drawn
 }
 
-func javaFloat(f float32) string { return javaDecimal(float64(f), 32) }
+func javaFloat(f float32) string { return nbt.JavaFloatText(float64(f), 32) }
 
-func javaDouble(f float64) string { return javaDecimal(f, 64) }
-
-func javaDecimal(f float64, bits int) string {
-	if math.IsInf(f, 1) {
-		return "Infinity"
-	}
-	if math.IsInf(f, -1) {
-		return "-Infinity"
-	}
-	format := byte('f')
-	if a := math.Abs(f); a != 0 && (a < 1e-3 || a >= 1e7) {
-		format = 'E'
-	}
-	s := strconv.FormatFloat(f, format, -1, bits)
-	mantissa, exponent, scientific := strings.Cut(s, "E")
-	if scientific && !strings.Contains(mantissa, ".") {
-		mantissa, exponent, _ = strings.Cut(strconv.FormatFloat(f, 'E', 1, bits), "E")
-	}
-	if !strings.Contains(mantissa, ".") && !math.IsNaN(f) {
-		mantissa += ".0"
-	}
-	if scientific {
-		n, _ := strconv.Atoi(exponent)
-		return mantissa + "E" + strconv.Itoa(n)
-	}
-	return mantissa
-}
+func javaDouble(f float64) string { return nbt.JavaFloatText(f, 64) }
