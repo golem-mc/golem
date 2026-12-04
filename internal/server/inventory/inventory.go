@@ -498,6 +498,28 @@ func (v View) isResult(slot int32) bool {
 	return loc == slotResult
 }
 
+// resultSlotAt is the station result slot a window slot is, or nil.
+func (v View) resultSlotAt(slot int32) *resultSlot {
+	loc, _ := v.resolve(slot)
+	switch loc {
+	case slotAnvilResult:
+		return &anvilResultSlot
+	case slotStonecutterResult:
+		return &stonecutterResultSlot
+	case slotSmithingResult:
+		return &smithingResultSlot
+	case slotGrindstoneResult:
+		return &grindstoneResultSlot
+	case slotCartographyResult:
+		return &cartographyResultSlot
+	case slotLoomResult:
+		return &loomResultSlot
+	case slotMerchantResult:
+		return &merchantResultSlot
+	}
+	return nil
+}
+
 // isAnvilResult reports whether a window slot is the anvil's result.
 func (v View) isAnvilResult(slot int32) bool {
 	loc, _ := v.resolve(slot)

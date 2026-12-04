@@ -53,81 +53,8 @@ func smithingTake(view View, inv *player.Inventory, outcome *Outcome) {
 	outcome.SmithingTaken = true
 }
 
-// smithingFromResult is mode 0: the whole result onto an empty cursor or
-// onto the same item with room for all, either button; otherwise refused.
-// One of each input is spent regardless.
-// vanilla: AbstractContainerMenu.doClick PICKUP, Slot.tryRemove
-func smithingFromResult(s *Session, view View, inv *player.Inventory, outcome *Outcome) {
-	stored := view.Menu[SmithingResultSlot]
-	if !takeResult(s, stored, stored) {
-		return
-	}
-	smithingTake(view, inv, outcome)
-}
-
-// shiftSmithingFromResult is mode 1: the result moves into the player's
-// things, hotbar end first, repeating while it lands and the inputs last.
-// A result with no room stays put.
-// vanilla: ItemCombinerMenu.quickMoveStack, the QUICK_MOVE that repeats
-// while the clicked slot still holds what it moved
-func shiftSmithingFromResult(view View, inv *player.Inventory, outcome *Outcome) {
-	base := view.InvBase()
-	targets := playerSectionSlots(base, base+player.MainInvSlots)
-	for {
-		result := view.Menu[SmithingResultSlot]
-		if result.Empty() {
-			return
-		}
-		left := moveIntoStacks(view, inv, result, targets, true, outcome)
-		if left.Count == result.Count {
-			// Nothing went in anywhere, so the quick-move answers
-			// nothing and spends no inputs.
-			return
-		}
-		smithingTake(view, inv, outcome)
-	}
-}
-
-// smithingSwap is mode 2: the whole result into an empty hotbar slot,
-// spending one of each input.
-// vanilla: AbstractContainerMenu.doClick SWAP
-func smithingSwap(view View, inv *player.Inventory, button int32, outcome *Outcome) {
-	invSlot, ok := swapButtonSlot(button)
-	if !ok {
-		return
-	}
-	stored := view.Menu[SmithingResultSlot]
-	if stored.Empty() {
-		return
-	}
-	if !inv.Slots[invSlot].Empty() {
-		return
-	}
-	inv.Set(invSlot, stored)
-	outcome.touchedInv(view, invSlot)
-	if player.VisibleSlot(inv, invSlot) {
-		outcome.Visible = true
-	}
-	smithingTake(view, inv, outcome)
-}
-
-// smithingThrow is mode 4: the result (one item, removeItem ignoring the
-// amount anyway) drops, spending one of each input; Ctrl+Q repeats until
-// the inputs run out.
-// vanilla: ResultContainer.removeItem, AbstractContainerMenu.doClick THROW
-func smithingThrow(view View, inv *player.Inventory, button int32, outcome *Outcome) {
-	for {
-		stored := view.Menu[SmithingResultSlot]
-		if stored.Empty() {
-			return
-		}
-		smithingTake(view, inv, outcome)
-		outcome.throw(stored)
-		if button == 0 {
-			return
-		}
-	}
-}
+// smithingResultSlot is the result slot's click handling.
+var smithingResultSlot = resultSlot{slot: SmithingResultSlot, output: identityStack, take: smithingTake}
 
 // smithingAccepts reports whether an empty input takes the stack's kind:
 // template, base or addition by its property set.
