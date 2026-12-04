@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
@@ -164,5 +165,29 @@ func BenchmarkNetherFortressGenerate(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		NewNetherGenerator(0).Generate(newChunk(19, 1))
+	}
+}
+
+func TestFortressMirrorAndRotation(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		dir, in, want int
+	}{
+		{shN, fE, fE},
+		{shS, fN, fS},
+		{shS, fE, fE},
+		{shW, fN, fW},
+		{shW, fE, fS},
+		{shE, fN, fE},
+		{shE, fE, fS},
+	} {
+		p := fortressPlacer{piecePlacer: piecePlacer{frame: levelgen.PieceFrame{Dir: c.dir}}}
+		if got := p.fence(c.in); got != fortressFences[c.want] {
+			t.Errorf("piece direction %d, fence mask %04b: state %d, want mask %04b", c.dir, c.in, got, c.want)
+		}
+	}
+	p := fortressPlacer{piecePlacer: piecePlacer{frame: levelgen.PieceFrame{Dir: shW}}}
+	if got := registry.StateValue(p.stairs(shN), registry.PropFacing); got != "west" {
+		t.Errorf("stairs on a west piece face %s, want west", got)
 	}
 }

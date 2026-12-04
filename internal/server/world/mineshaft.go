@@ -53,10 +53,10 @@ var msPieceIDs = [...]string{msRoom: "minecraft:msroom", msCorridor: "minecraft:
 // mineshaftStates are the block states a mineshaft places, per wood type
 // (normal, mesa).
 type mineshaftStates struct {
-	air, cobweb, chain, rail, spawner uint16
-	planks, wood, fence               [2]uint16
-	planksBlock, woodBlock            [2]registry.Block
-	fenceBlock                        [2]registry.Block
+	air, cobweb, chain, rail uint16
+	planks, wood, fence      [2]uint16
+	planksBlock, woodBlock   [2]registry.Block
+	fenceBlock               [2]registry.Block
 	// fenceWest and fenceEast are the fence with its west or east side
 	// connected, once mirrored and rotated for a piece's direction.
 	fenceWest, fenceEast [2][4]uint16
@@ -75,11 +75,10 @@ var mineshaftBlocks = sync.OnceValue(func() *mineshaftStates {
 		return state
 	}
 	s := &mineshaftStates{
-		air:     find("minecraft:cave_air", nil),
-		cobweb:  find("minecraft:cobweb", nil),
-		chain:   find("minecraft:iron_chain", nil),
-		rail:    find("minecraft:rail", map[string]string{"shape": "north_south"}),
-		spawner: find("minecraft:spawner", nil),
+		air:    find("minecraft:cave_air", nil),
+		cobweb: find("minecraft:cobweb", nil),
+		chain:  find("minecraft:iron_chain", nil),
+		rail:   find("minecraft:rail", map[string]string{"shape": "north_south"}),
 	}
 	for t, wood := range [2]string{"oak", "dark_oak"} {
 		s.planks[t] = find("minecraft:"+wood+"_planks", nil)
@@ -201,8 +200,12 @@ func nbtBool(b bool) nbt.Byte {
 
 // place writes the piece's blocks inside the chunk.
 func (p *mineshaftPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
-	w := &mineshaftWriter{r: r, chunk: chunk, p: p, st: mineshaftBlocks(), rng: r.rng}
-	w.g = r.src.(*OverworldGenerator)
+	dir := levelgen.PieceUnoriented
+	if p.hasDir {
+		dir = p.dir
+	}
+	w := mineshaftWriter{piecePlacer: newPiecePlacer(r, chunk, levelgen.PieceFrame{BB: toBoundingBox(p.box), Dir: dir}), p: p, st: mineshaftBlocks()}
+	w.canReplace = w.canBeReplaced
 	if w.invalidLocation() {
 		return
 	}
@@ -537,110 +540,16 @@ func (g *mineshaftGen) corridorChildren(start, p *mineshaftPiece) {
 // mineshaftWriter places one piece into the chunk being decorated.
 // vanilla: StructurePiece's block helpers
 type mineshaftWriter struct {
-	r     *decorRegion
-	g     *OverworldGenerator
-	chunk jbox
-	p     *mineshaftPiece
-	st    *mineshaftStates
-	rng   levelgen.RandomSource
+	piecePlacer
+	p  *mineshaftPiece
+	st *mineshaftStates
 }
 
-// pos is StructurePiece.getWorldPos.
-func (w *mineshaftWriter) pos(x, y, z int32) (int32, int32, int32) {
-	p := w.p
-	if !p.hasDir {
-		return x, y, z
-	}
-	b := p.box
-	var wx, wz int32
-	switch p.dir {
-	case msNorth:
-		wx, wz = b.minX+x, b.maxZ-z
-	case msSouth:
-		wx, wz = b.minX+x, b.minZ+z
-	case msWest:
-		wx, wz = b.maxX-z, b.minZ+x
-	default:
-		wx, wz = b.minX+z, b.minZ+x
-	}
-	return wx, y + b.minY, wz
-}
+func (w *mineshaftWriter) isAir(state uint16) bool { return w.r.src.isAir(state) }
 
-// block is StructurePiece.getBlock: air outside the chunk.
-func (w *mineshaftWriter) block(x, y, z int32) uint16 {
-	wx, wy, wz := w.pos(x, y, z)
-	if !w.chunk.inside(wx, wy, wz) {
-		return airState
-	}
-	return w.r.get(wx, wy, wz)
-}
-
-func (w *mineshaftWriter) isAir(state uint16) bool { return w.g.isAir(state) }
-
-// interior is StructurePiece.isInterior: the block above lies under the
-// OCEAN_FLOOR_WG surface.
-func (w *mineshaftWriter) interior(x, y, z int32) bool {
-	wx, wy, wz := w.pos(x, y+1, z)
-	if !w.chunk.inside(wx, wy, wz) {
-		return false
-	}
-	return w.r.oceanFloorReaches(wx, wz, wy+1)
-}
-
-func (w *mineshaftWriter) canBeReplaced(x, y, z int32) bool {
-	b := registry.BlockOf(w.block(x, y, z))
+func (w *mineshaftWriter) canBeReplaced(b registry.Block) bool {
 	t := w.p.typeIndex()
 	return b != w.st.planksBlock[t] && b != w.st.woodBlock[t] && b != w.st.fenceBlock[t] && b != registry.BlockIronChain
-}
-
-// place is StructurePiece.placeBlock; the state is already mirrored and
-// rotated for the piece.
-func (w *mineshaftWriter) place(state uint16, x, y, z int32) {
-	wx, wy, wz := w.pos(x, y, z)
-	if !w.chunk.inside(wx, wy, wz) || !w.canBeReplaced(x, y, z) {
-		return
-	}
-	w.r.set(wx, wy, wz, state)
-	w.r.markShape(wx, wy, wz)
-}
-
-// box is StructurePiece.generateBox.
-func (w *mineshaftWriter) box(x0, y0, z0, x1, y1, z1 int32, edge, fill uint16) {
-	for y := y0; y <= y1; y++ {
-		for x := x0; x <= x1; x++ {
-			for z := z0; z <= z1; z++ {
-				if y == y0 || y == y1 || x == x0 || x == x1 || z == z0 || z == z1 {
-					w.place(edge, x, y, z)
-				} else {
-					w.place(fill, x, y, z)
-				}
-			}
-		}
-	}
-}
-
-// maybeBox is StructurePiece.generateMaybeBox; every cell draws.
-func (w *mineshaftWriter) maybeBox(prob float32, x0, y0, z0, x1, y1, z1 int32, edge, fill uint16, insideOnly bool) {
-	for y := y0; y <= y1; y++ {
-		for x := x0; x <= x1; x++ {
-			for z := z0; z <= z1; z++ {
-				if w.rng.NextFloat() > prob || insideOnly && !w.interior(x, y, z) {
-					continue
-				}
-				if y == y0 || y == y1 || x == x0 || x == x1 || z == z0 || z == z1 {
-					w.place(edge, x, y, z)
-				} else {
-					w.place(fill, x, y, z)
-				}
-			}
-		}
-	}
-}
-
-func (w *mineshaftWriter) maybeBlock(prob float32, x, y, z int32, state uint16) {
-	if w.rng.NextFloat() < prob {
-		w.place(state, x, y, z)
-	}
 }
 
 // setPlanks is MineShaftPiece.setPlanksBlock.
@@ -648,7 +557,7 @@ func (w *mineshaftWriter) setPlanks(x, y, z int32) {
 	if !w.interior(x, y, z) {
 		return
 	}
-	wx, wy, wz := w.pos(x, y, z)
+	wx, wy, wz := w.worldPos(x, y, z)
 	if !registry.FaceSturdy(w.r.get(wx, wy, wz), dirUp, registry.SupportFull) {
 		w.r.set(wx, wy, wz, w.st.planks[w.p.typeIndex()])
 	}
@@ -665,7 +574,8 @@ func (w *mineshaftWriter) invalidLocation() bool {
 	x0, y0, z0 := max(b.minX-1, c.minX), max(b.minY-1, c.minY), max(b.minZ-1, c.minZ)
 	x1, y1, z1 := min(b.maxX+1, c.maxX), min(b.maxY+1, c.maxY), min(b.maxZ+1, c.maxZ)
 	cx, cy, cz := (x0+x1)/2, (y0+y1)/2, (z0+z1)/2
-	if registry.Biome(w.g.biomeIDs[w.g.biomeIndex(w.r, cx, cy, cz)]).InTag(registry.BiomeTagIDMineshaftBlocking) {
+	g := w.r.src.(*OverworldGenerator)
+	if registry.Biome(g.biomeIDs[g.biomeIndex(w.r, cx, cy, cz)]).InTag(registry.BiomeTagIDMineshaftBlocking) {
 		return true
 	}
 	for x := x0; x <= x1; x++ {
@@ -704,7 +614,7 @@ func (w *mineshaftWriter) upperHalfSphere(x0, y0, z0, x1, y1, z1 int32, fill uin
 				nz := (float32(z) - cz) / (diagZ * 0.5)
 				// float32 conversions keep the products unfused, as Java's are.
 				if float32(float32(nx*nx)+float32(ny*ny))+float32(nz*nz) <= 1.05 {
-					w.place(fill, x, y, z)
+					w.put(x, y, z, fill)
 				}
 			}
 		}
@@ -799,13 +709,12 @@ func (w *mineshaftWriter) postCorridor() {
 			continue
 		}
 		newZ := z - 1 + w.rng.NextIntN(3)
-		wx, wy, wz := w.pos(1, 0, newZ)
+		wx, wy, wz := w.worldPos(1, 0, newZ)
 		if !w.chunk.inside(wx, wy, wz) || !w.interior(1, 0, newZ) {
 			continue
 		}
 		p.placedSpider.Store(true)
-		w.r.set(wx, wy, wz, st.spawner)
-		w.r.placeBlockEntity(wx, wy, wz, st.spawner, freshSpawnerTag("minecraft:cave_spider"))
+		w.spawner(1, 0, newZ, "minecraft:cave_spider")
 	}
 	for x := int32(0); x <= 2; x++ {
 		for z := int32(0); z <= length; z++ {
@@ -826,7 +735,7 @@ func (w *mineshaftWriter) postCorridor() {
 			if w.interior(1, 0, z) {
 				prob = 0.7
 			}
-			w.maybeBlock(prob, 1, 0, z, st.railNS[p.dir])
+			w.maybe(prob, 1, 0, z, st.railNS[p.dir])
 		}
 	}
 }
@@ -834,7 +743,7 @@ func (w *mineshaftWriter) postCorridor() {
 // chestMinecart is MineShaftCorridor.createChest: the rail, then a chest
 // minecart on it, kept in the chunk's proto until the chunk is finished.
 func (w *mineshaftWriter) chestMinecart(x, y, z int32) {
-	wx, wy, wz := w.pos(x, y, z)
+	wx, wy, wz := w.worldPos(x, y, z)
 	if !w.chunk.inside(wx, wy, wz) || !w.isAir(w.r.get(wx, wy, wz)) || w.isAir(w.r.get(wx, wy-1, wz)) {
 		return
 	}
@@ -842,7 +751,7 @@ func (w *mineshaftWriter) chestMinecart(x, y, z int32) {
 	if w.rng.NextBoolean() {
 		state = w.st.railNS[w.p.dir]
 	}
-	w.place(state, x, y, z)
+	w.put(x, y, z, state)
 	seed := w.rng.NextLong()
 	proto := w.r.protoAt(wx, wz)
 	proto.entities = append(proto.entities, protoEntity{
@@ -872,7 +781,7 @@ func (w *mineshaftWriter) doubleSupport(x, y, z int32) {
 // column down to solid ground, or a fence and chain up to a ceiling.
 func (w *mineshaftWriter) pillarDownOrChainUp(x, y, z int32) {
 	st, t, r := w.st, w.p.typeIndex(), w.r
-	wx, worldY, wz := w.pos(x, y, z)
+	wx, worldY, wz := w.worldPos(x, y, z)
 	if !w.chunk.inside(wx, worldY, wz) {
 		return
 	}
@@ -920,20 +829,20 @@ func (w *mineshaftWriter) support(x0, y0, z, y1, x1 int32) {
 		return
 	}
 	w.box(x0, y1, z, x1, y1, z, st.planks[t], st.air)
-	w.maybeBlock(0.05, x0+1, y1, z-1, st.torchSouth[dir])
-	w.maybeBlock(0.05, x0+1, y1, z+1, st.torchNorth[dir])
+	w.maybe(0.05, x0+1, y1, z-1, st.torchSouth[dir])
+	w.maybe(0.05, x0+1, y1, z+1, st.torchNorth[dir])
 }
 
 // maybeCobweb is MineShaftCorridor.maybePlaceCobWeb.
 func (w *mineshaftWriter) maybeCobweb(prob float32, x, y, z int32) {
 	if w.interior(x, y, z) && w.rng.NextFloat() < prob && w.sturdyNeighbours(x, y, z, 2) {
-		w.place(w.st.cobweb, x, y, z)
+		w.put(x, y, z, w.st.cobweb)
 	}
 }
 
 // sturdyNeighbours is MineShaftCorridor.hasSturdyNeighbours.
 func (w *mineshaftWriter) sturdyNeighbours(x, y, z int32, count int) bool {
-	wx, wy, wz := w.pos(x, y, z)
+	wx, wy, wz := w.worldPos(x, y, z)
 	n := 0
 	for d := range 6 {
 		nx, ny, nz := wx+dirDelta[d][0], wy+dirDelta[d][1], wz+dirDelta[d][2]
