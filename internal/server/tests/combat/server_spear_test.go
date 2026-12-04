@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/servertest"
-	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -137,14 +136,10 @@ func TestASpearJabHitsBodiesAcrossChunkBorders(t *testing.T) {
 	spear := servertest.MustItemID(t, "minecraft:wooden_spear")
 	srv.GiveSlot("Piercer", player.HotbarSlot, protocol.ItemStack{ItemID: spear, Count: 1})
 	srv.TickSurvival()
+	// The cow's feet are in the next X chunk, beyond the ordinary two-block query padding.
+	cow := spawnScaledCow(t, srv, 16.25, 64, -14.5)
 	zombie := srv.SpawnMob("minecraft:zombie", 10.5, 64, -15.2)
 	srv.SetMobBaby(zombie, false)
-	// The cow's feet are in the next X chunk, beyond the ordinary two-block query padding.
-	cow := srv.SpawnMobTagged("minecraft:cow", 16.25, 64, -14.5, nbt.Compound{
-		"attributes": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
-			nbt.Compound{"id": nbt.String("minecraft:scale"), "base": nbt.Double(16)},
-		}},
-	})
 	zombieFull, cowFull := mobHealthNow(t, srv, zombie), mobHealthNow(t, srv, cow)
 
 	chargeByHand(t, srv, "Piercer", 13)

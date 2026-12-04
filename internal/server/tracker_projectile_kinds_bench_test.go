@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
@@ -23,6 +24,27 @@ func BenchmarkTickEndCrystalsTracked(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for range b.N {
+		s.tickEndCrystals()
+	}
+}
+
+func BenchmarkTickEndCrystalsMounted(b *testing.B) {
+	s, w := newTrackerBenchServer(b)
+	dim := s.allDims()[0]
+	y := float64(world.GroundLevel)
+	for i := range trackerBenchBodies {
+		x, z := trackerBenchSpot(i)
+		pig := s.standMobArriving(dim, entity.TypePig, x, y, z, 0, nil, false, "", false, nil)
+		crystal := s.newEndCrystalEntity(w, x, y, z)
+		crystal.portal.Cooldown = 1 << 30
+		s.registerEndCrystal(crystal)
+		if s.linkBodyRider(crystal, pig.uuid, pig.mob.ID) == nil {
+			b.Fatal("mount crystal on pig")
+		}
+	}
+	s.tickSeats()
+	b.ReportAllocs()
+	for b.Loop() {
 		s.tickEndCrystals()
 	}
 }

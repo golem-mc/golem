@@ -30,6 +30,7 @@ type fireballPass struct {
 type bulletStrike struct {
 	w       *world.World
 	id      int32
+	silent  bool
 	x, y, z float64
 }
 
@@ -164,7 +165,7 @@ func (s *Server) finishFireballs(pass *fireballPass) {
 		}
 	}
 	for _, hit := range pass.strikes {
-		s.bulletStruck(hit.w, hit.id, hit.x, hit.y, hit.z)
+		s.bulletStruck(hit.w, hit.id, hit.silent, hit.x, hit.y, hit.z)
 	}
 	for _, hit := range pass.bulletHits {
 		s.bulletHitPlayer(hit)

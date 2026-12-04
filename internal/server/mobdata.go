@@ -134,6 +134,10 @@ func (ent *mobEntity) saveAttributes(tag nbt.CompoundTag) {
 // server does not simulate, which the caller carries through untouched.
 // Missing or unreadable fields keep a fresh spawn's values.
 func mobOfTag(s *Server, w *world.World, compound nbt.Compound) *mobEntity {
+	return loadMobOfTag(s, w, compound, false)
+}
+
+func loadMobOfTag(s *Server, w *world.World, compound nbt.Compound, deferScale bool) *mobEntity {
 	id, _ := nbt.Get[nbt.String](compound, "id")
 	kind := entity.MobTypeOf(string(id))
 	if !entity.KnownMobKind(kind) {
@@ -170,6 +174,9 @@ func mobOfTag(s *Server, w *world.World, compound nbt.Compound) *mobEntity {
 		m.Jockey = entity.JockeyStructureNautilus
 	}
 	delete(compound, entity.StructureNautilusKey)
+	if deferScale {
+		m.DeferLoadedScaleRefresh()
+	}
 	applyMobTag(m, ent, compound)
 	if structure || kind == entity.TypeVillager && !m.Villager.Finalized && nbt.BoolField(compound, "AssignProfessionWhenSpawned") && w != nil {
 		s.finalizeMobSpawn(w, ent, nil, true)

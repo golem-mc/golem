@@ -483,6 +483,7 @@ func (s *Server) boltHurt(it *boltEffect) {
 	// vanilla: ShulkerBullet.hurtServer
 	type bulletHit struct {
 		id      int32
+		silent  bool
 		x, y, z float64
 	}
 	var bulletHits []bulletHit
@@ -495,7 +496,7 @@ func (s *Server) boltHurt(it *boltEffect) {
 		it.markHit(t.ID)
 		struck = append(struck, "minecraft:shulker_bullet")
 		t.Dead = true
-		bulletHits = append(bulletHits, bulletHit{t.ID, t.X, t.Y, t.Z})
+		bulletHits = append(bulletHits, bulletHit{t.ID, t.Silent, t.X, t.Y, t.Z})
 	}
 	s.arrowsMu.Unlock()
 	cause := it.cause
@@ -553,7 +554,7 @@ func (s *Server) boltHurt(it *boltEffect) {
 		s.projectileHitEndCrystal(crystalProjectileHit{w: w, crystalID: id})
 	}
 	for _, h := range bulletHits {
-		s.bulletStruck(w, h.id, h.x, h.y, h.z)
+		s.bulletStruck(w, h.id, h.silent, h.x, h.y, h.z)
 	}
 }
 

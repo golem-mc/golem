@@ -32,8 +32,15 @@ func BenchmarkFireballWaterStep(b *testing.B) {
 	}
 }
 
-// BenchmarkThrownWaterStep measures a snowball's submerged flight tick.
 func BenchmarkThrownWaterStep(b *testing.B) {
+	benchmarkThrownWaterStep(b, ThrownSnowball, 0)
+}
+
+func BenchmarkThrownWaterStepBurningWitherSkull(b *testing.B) {
+	benchmarkThrownWaterStep(b, ThrownWitherSkull, 50)
+}
+
+func benchmarkThrownWaterStep(b *testing.B, kind ThrownKind, fireTicks int) {
 	w := newTestWorld()
 	water := defaultState(b, "minecraft:water")
 	for x := int32(-1); x <= 1; x++ {
@@ -43,15 +50,38 @@ func BenchmarkThrownWaterStep(b *testing.B) {
 			}
 		}
 	}
-	p := NewThrown(1, ThrownSnowball, 0, 65, 0, .25, .3, .15, 0, 1)
+	p := NewThrown(1, kind, 0, 65, 0, .25, .3, .15, 0, 1)
 	p.Step(w, nil, nil)
 	b.ReportAllocs()
 	for b.Loop() {
 		p.X, p.Y, p.Z = 0, 65, 0
 		p.VX, p.VY, p.VZ = .25, .3, .15
+		p.FireTicks = fireTicks
 		p.Step(w, nil, nil)
 	}
 	if p.Dead {
-		b.Fatal("snowball hit something")
+		b.Fatal("projectile hit something")
+	}
+	if p.FireTicks != 0 {
+		b.Fatalf("submerged projectile still has %d fire ticks", p.FireTicks)
+	}
+}
+
+func BenchmarkThrownBulletStep(b *testing.B) {
+	for _, tc := range []struct {
+		name string
+		fire int
+	}{{"unlit", 0}, {"burning", 40}} {
+		b.Run(tc.name, func(b *testing.B) {
+			w := newTestWorld()
+			p := NewThrown(1, ThrownShulkerBullet, 0, 65, 0, .1, 0, 0, 0, 1)
+			b.ReportAllocs()
+			for b.Loop() {
+				p.X, p.Y, p.Z = 0, 65, 0
+				p.VX, p.VY, p.VZ = .1, 0, 0
+				p.Dead, p.FireTicks = false, tc.fire
+				p.Step(w, nil, nil)
+			}
+		})
 	}
 }

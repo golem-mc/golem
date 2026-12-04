@@ -161,9 +161,22 @@ func fireballChunks(t *testing.T, columns ...[2]int32) *server.Server {
 	return srv
 }
 
-// scale16 is the tag of a mob sixteen times its size.
-var scale16 = nbt.Compound{"attributes": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
-	nbt.Compound{"id": nbt.String("minecraft:scale"), "base": nbt.Double(16)}}}}
+func spawnScaledCow(t *testing.T, srv *server.Server, x, y, z float64) int32 {
+	t.Helper()
+	cow := srv.SpawnMobTagged("minecraft:cow", x, y, z, nbt.Compound{
+		"NoAI":      nbt.Byte(1),
+		"NoGravity": nbt.Byte(1),
+		"attributes": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
+			nbt.Compound{"id": nbt.String("minecraft:scale"), "base": nbt.Double(16)},
+		}},
+	})
+	if cow == 0 {
+		t.Fatal("the cow was refused")
+	}
+	// A tagged summon installs its scaled hitbox on its first mob tick.
+	srv.TickMobs(1)
+	return cow
+}
 
 // scaledCowFlight launches a small fireball along +x at z=fz, one tick short
 // of a scale-16 cow centred at (24.5, 64, cz), and returns its health before
@@ -171,10 +184,7 @@ var scale16 = nbt.Compound{"attributes": nbt.List{Elem: nbt.TypeCompound, Items:
 func scaledCowFlight(t *testing.T, fz, cz float64) (before, after float64) {
 	t.Helper()
 	srv := fireballChunks(t, [2]int32{17, int32(fz)}, [2]int32{24, int32(cz)})
-	cow := srv.SpawnMobTagged("minecraft:cow", 24.5, 64, cz, scale16)
-	if cow == 0 {
-		t.Fatal("the cow was refused")
-	}
+	cow := spawnScaledCow(t, srv, 24.5, 64, cz)
 	before, _ = srv.MobHealth(cow)
 	if srv.LaunchFireball(entity.ThrownSmallFireball, 17.25, 65.0, fz, 1, 0, 0, 0, 1) == 0 {
 		t.Fatal("could not launch")
@@ -224,10 +234,7 @@ func TestAFireballReachesAScaledMobFiledInTheChunkItsOwnBoxPadsInto(t *testing.T
 func TestAFireballSkipsAScaledMobFiledInASectionBelowThePadding(t *testing.T) {
 	t.Parallel()
 	srv := fireballChunks(t, [2]int32{17, 0}, [2]int32{24, 0})
-	cow := srv.SpawnMobTagged("minecraft:cow", 24.5, 64, 0.5, scale16)
-	if cow == 0 {
-		t.Fatal("the cow was refused")
-	}
+	cow := spawnScaledCow(t, srv, 24.5, 64, 0.5)
 	before, _ := srv.MobHealth(cow)
 	// Cow box reaches y 64..86; the flight at y 85 pads down to 80.8, section 5.
 	if srv.LaunchFireball(entity.ThrownSmallFireball, 17.25, 85.0, 0.5, 1, 0, 0, 0, 1) == 0 {
@@ -246,10 +253,7 @@ func TestAFireballSkipsAScaledMobFiledInASectionBelowThePadding(t *testing.T) {
 func TestAFireballSkipsAScaledMobFiledInTheSectionAboveTheFlight(t *testing.T) {
 	t.Parallel()
 	srv := fireballChunks(t, [2]int32{17, 0}, [2]int32{24, 0})
-	cow := srv.SpawnMobTagged("minecraft:cow", 24.5, 80, 0.5, scale16)
-	if cow == 0 {
-		t.Fatal("the cow was refused")
-	}
+	cow := spawnScaledCow(t, srv, 24.5, 80, 0.5)
 	before, _ := srv.MobHealth(cow)
 	// Flight top at y 79.2 is section 4, the cow's feet are in section 5.
 	if srv.LaunchFireball(entity.ThrownSmallFireball, 17.25, 79.0, 0.5, 1, 0, 0, 0, 1) == 0 {
@@ -268,10 +272,7 @@ func TestAFireballSkipsAScaledMobFiledInTheSectionAboveTheFlight(t *testing.T) {
 func TestAFireballReachesAScaledMobFiledInTheSectionFourBlocksBelow(t *testing.T) {
 	t.Parallel()
 	srv := fireballChunks(t, [2]int32{17, 0}, [2]int32{24, 0})
-	cow := srv.SpawnMobTagged("minecraft:cow", 24.5, 64, 0.5, scale16)
-	if cow == 0 {
-		t.Fatal("the cow was refused")
-	}
+	cow := spawnScaledCow(t, srv, 24.5, 64, 0.5)
 	before, _ := srv.MobHealth(cow)
 	// Flight at y 83 pads down to 79, section 4 with the cow's feet.
 	if srv.LaunchFireball(entity.ThrownSmallFireball, 17.25, 83.0, 0.5, 1, 0, 0, 0, 1) == 0 {
@@ -308,10 +309,10 @@ func TestAFireballWithSavedAccelerationReachesAMobInOneTick(t *testing.T) {
 func TestAFireballSparesItsOwnersFellowPassengerFiledOutOfReach(t *testing.T) {
 	t.Parallel()
 	srv := fireballChunks(t, [2]int32{16, 12}, [2]int32{24, 16})
+	cow := spawnScaledCow(t, srv, 24.5, 64, 16.5)
 	boat := srv.SpawnBoat(24.5, 64, 16.5, "minecraft:oak_boat")
 	owner := srv.SpawnMob("minecraft:cow", 24.5, 64, 16.5)
-	cow := srv.SpawnMobTagged("minecraft:cow", 24.5, 64, 16.5, scale16)
-	if boat == 0 || owner == 0 || cow == 0 || !srv.MountMobOnBoat(owner, boat) || !srv.MountMobOnBoat(cow, boat) {
+	if boat == 0 || owner == 0 || !srv.MountMobOnBoat(owner, boat) || !srv.MountMobOnBoat(cow, boat) {
 		t.Fatal("could not seat the thrower and the cow")
 	}
 	before, _ := srv.MobHealth(cow)

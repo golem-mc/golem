@@ -57,3 +57,32 @@ func BenchmarkBoatLandingSupport(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkBoatEffectSweep(b *testing.B) {
+	for _, tc := range []struct {
+		name   string
+		blocks []string
+	}{
+		{"air", []string{"minecraft:air", "minecraft:air", "minecraft:air", "minecraft:air"}},
+		{"water_lava_fire", []string{"minecraft:water", "minecraft:lava", "minecraft:fire", "minecraft:air"}},
+		{"cactus", []string{"minecraft:water", "minecraft:fire", "minecraft:cactus", "minecraft:air"}},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			w := newTestWorld()
+			for i, name := range tc.blocks {
+				w.set(0, int32(72-i), 0, defaultState(b, name))
+			}
+			boat := NewBoat(1, .5, 73.5, .5, 0)
+			boat.Invulnerable = true
+			var pads []LilyPadCell
+			var flakes []int32
+			b.ReportAllocs()
+			for b.Loop() {
+				boat.X, boat.Y, boat.Z = .5, 73.5, .5
+				boat.VX, boat.VY, boat.VZ = 0, -4, 0
+				boat.Step(w, false)
+				pads, flakes = boat.InsideBlocks(w, .5, 73.5, .5, 0, 0, pads, flakes)
+			}
+		})
+	}
+}

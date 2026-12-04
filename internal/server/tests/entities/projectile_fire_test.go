@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
@@ -169,4 +170,63 @@ func TestAFallingBlockInLavaIsSetAlight(t *testing.T) {
 	if gone || fire < 290 {
 		t.Fatalf("Fire = %d (gone %v), want about 300", fire, gone)
 	}
+}
+
+func TestAShulkerBulletAndWitherSkullDropFireInClearAir(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.MobTestConfig()
+	cfg.ViewDistance = config.MinDistance
+	cfg.SimulationDistance = config.MinDistance
+	srv, c := servertest.Join(t, cfg, "Watcher", servertest.OpsListing(t, "Watcher"))
+	servertest.HoldTicks(t, srv)
+	c.ChatCommand(`summon minecraft:shulker_bullet 5.5 64.2 5.5 {Fire:50s,NoGravity:1b}`)
+	bulletID := c.AwaitSpawn(protocol.EntityTypeShulkerBullet).EntityID
+	c.ChatCommand(`summon minecraft:wither_skull 5.5 64.2 5.5 {Fire:50s,NoGravity:1b}`)
+	skullID := c.AwaitSpawn(protocol.EntityTypeWitherSkull).EntityID
+	checkFire := func(step int, want string) {
+		t.Helper()
+		for _, kind := range []string{"shulker_bullet", "wither_skull"} {
+			cmd := `data get entity @e[type=minecraft:` + kind + `,limit=1] Fire`
+			if got := standCommandText(t, c, cmd, "commands.data.entity.query").With[1].Plain(); got != want {
+				t.Errorf("%s Fire after %d ticks = %q, want %q", kind, step, got, want)
+			}
+		}
+	}
+	checkFlags := func(step int, wantBulletOnFire bool) {
+		t.Helper()
+		bulletFlagsSeen := false
+		c.SettleAndCollect(func(pid int32, data []byte) {
+			if pid != protocol.IDPlayEntityMetadata {
+				return
+			}
+			r := protocol.NewReader(data)
+			id := r.ReadVarInt()
+			flags, ok := servertest.ReadEntityFlags(r)
+			if !ok {
+				return
+			}
+			onFire := flags&protocol.EntityFlagOnFire != 0
+			switch id {
+			case bulletID:
+				bulletFlagsSeen = true
+				if onFire != wantBulletOnFire {
+					t.Errorf("shulker bullet on-fire bit on tick %d = %t, want %t", step, onFire, wantBulletOnFire)
+				}
+			case skullID:
+				if onFire {
+					t.Errorf("wither skull set the on-fire bit on tick %d", step)
+				}
+			}
+		})
+		if !bulletFlagsSeen {
+			t.Errorf("shulker bullet sent no entity flags on tick %d", step)
+		}
+	}
+
+	checkFire(0, "50s")
+	servertest.RunTicks(t, srv, 1)
+	checkFlags(1, true)
+	checkFire(1, "0s")
+	servertest.RunTicks(t, srv, 1)
+	checkFlags(2, false)
 }

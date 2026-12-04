@@ -1366,6 +1366,24 @@ func (c *Chunk) carriedEntries() []nbt.Tag {
 	return out
 }
 
+func (c *Chunk) savedCarriedEntries() []nbt.Tag {
+	out := c.carriedEntries()
+	cloned := false
+	for i, item := range out {
+		entry, ok := nbt.CompoundView(item)
+		if !ok {
+			continue
+		}
+		if next := withoutTransient(entry); len(next) != len(entry) {
+			if !cloned {
+				out, cloned = slices.Clone(out), true
+			}
+			out[i] = next
+		}
+	}
+	return out
+}
+
 // removeBlockEntity removes and returns the chunk's entity at the position, nil
 // if none.
 func (c *Chunk) removeBlockEntity(x, y, z int32) *BlockEntity {
@@ -1861,6 +1879,7 @@ func (w *World) ItemComponentsAt(x, y, z int32) (ItemComponents, bool) {
 	if !ok {
 		return ItemComponents{}, false
 	}
+	tag = withoutTransient(tag)
 	kind, _ := nbt.Get[nbt.String](tag, "id")
 	typeID := BlockEntityTypeID(registry.Qualify(string(kind)))
 	if typeID < 0 {
@@ -2440,6 +2459,14 @@ func lockableKind(kind BlockEntityKind) bool {
 		return true
 	}
 	return false
+}
+
+func nameableKind(kind BlockEntityKind) bool {
+	switch kind {
+	case KindEnchantingTable, KindCommandBlock:
+		return true
+	}
+	return lockableKind(kind)
 }
 
 // decodeSignText reads one side: four messages, colour, glow. A side whose

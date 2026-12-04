@@ -1015,7 +1015,7 @@ func (s *Server) arrowHitTarget(fx *arrowEffects, in *arrowTickInputs, hv *arrow
 		// vanilla: ShulkerBullet.hurtServer
 		if b := s.bulletByIDLocked(it.w, target.EntityID); b != nil {
 			b.throwable.Dead = true
-			fx.bulletHits = append(fx.bulletHits, arrowBulletHit{hitSound: ev.HitSound, w: it.w, arrow: it, id: b.throwable.ID,
+			fx.bulletHits = append(fx.bulletHits, arrowBulletHit{hitSound: ev.HitSound, w: it.w, arrow: it, id: b.throwable.ID, silent: b.throwable.Silent,
 				x: b.throwable.X, y: b.throwable.Y, z: b.throwable.Z})
 		}
 	case target.Type == protocol.EntityTypeEndCrystal:
