@@ -7,17 +7,13 @@ import (
 	"github.com/google/uuid"
 )
 
-// wolfShearDropHeight is the wolf's passenger attachment height above the
-// feet.
-const wolfShearDropHeight = 0.8
-
 // ShearedEquipment is a piece shears took off a mob.
 type ShearedEquipment struct {
 	Stack protocol.ItemStack
 	// Sound is the equippable's shearing_sound.
 	Sound protocol.SoundHolder
-	// DropHeight is where the piece drops, above the feet.
-	DropHeight float64
+	// DropOffset is the offset from the mob's feet in world axes.
+	DropOffset [3]float64
 }
 
 // ShearEquipment removes the first eligible stack in equipment slot order.
@@ -45,21 +41,9 @@ func (m *Mob) ShearEquipment(clicker uuid.UUID, creative bool) (ShearedEquipment
 		if !creative && player.HasBindingCurse(stack) {
 			continue
 		}
+		offset := m.averagePassengerAttachment()
 		m.SetEquipment(slot, protocol.ItemStack{})
-		return ShearedEquipment{Stack: stack, Sound: eq.ShearingSound, DropHeight: m.shearDropHeight()}, true
+		return ShearedEquipment{Stack: stack, Sound: eq.ShearingSound, DropOffset: offset}, true
 	}
 	return ShearedEquipment{}, false
-}
-
-// shearDropHeight approximates vanilla's PASSENGER attachment average.
-// vanilla: Mob.shearItem
-func (m *Mob) shearDropHeight() float64 {
-	switch m.Type {
-	case TypeHappyGhast:
-		return HarnessDropHeight
-	case TypeWolf:
-		return wolfShearDropHeight
-	}
-	_, height := KindDims(m.Type)
-	return height
 }
