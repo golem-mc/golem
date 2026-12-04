@@ -10,6 +10,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/registry"
 )
 
 func TestAnItemSlidesFurtherOnIceAndShorterOnSlimeThanOnStone(t *testing.T) {
@@ -36,6 +37,8 @@ func TestAnItemSlidesFurtherOnIceAndShorterOnSlimeThanOnStone(t *testing.T) {
 	srv.SetBlock(1, 62, 40, blueIce)
 	srv.SetBlock(1, 63, 40, path)
 	srv.SetBlock(2, 63, 40, path)
+	srv.SetBlock(1, 63, 44, registry.BlockRedstoneOre.DefaultState())
+	srv.SetBlock(2, 63, 44, servertest.BlockState(t, "minecraft:air"))
 
 	const startX = 1.5
 	stoneID := srv.SpawnItemEntityMotion(startX, 64+entity.ItemHalfSize, 20.5, "minecraft:stone", 1, 0.5, 0, 0)
@@ -44,7 +47,8 @@ func TestAnItemSlidesFurtherOnIceAndShorterOnSlimeThanOnStone(t *testing.T) {
 	pathID := srv.SpawnItemEntityMotion(1.9, 63.9375+entity.ItemHalfSize, 32.5, "minecraft:stone", 1, 0.5, 0, 0)
 	pathStayID := srv.SpawnItemEntityMotion(1.4, 63.9375+entity.ItemHalfSize, 36.5, "minecraft:stone", 1, 0.1, 0, 0)
 	gateID := srv.SpawnItemEntityMotion(1.95, 63.9375+entity.ItemHalfSize, 40.5, "minecraft:stone", 1, 0.01, 0, 0)
-	if stoneID == 0 || iceID == 0 || slimeID == 0 || pathID == 0 || pathStayID == 0 || gateID == 0 {
+	oreID := srv.SpawnItemEntityMotion(1.9, 64+entity.ItemHalfSize, 44.5, "minecraft:stone", 1, 0.5, 0, 0)
+	if stoneID == 0 || iceID == 0 || slimeID == 0 || pathID == 0 || pathStayID == 0 || gateID == 0 || oreID == 0 {
 		t.Fatal("the sliding items did not spawn")
 	}
 
@@ -56,6 +60,12 @@ func TestAnItemSlidesFurtherOnIceAndShorterOnSlimeThanOnStone(t *testing.T) {
 	}
 	if _, got := itemSlide(t, srv, pathStayID); math.Abs(got-0.1*blueIceDecay) > 1e-9 {
 		t.Errorf("the item over the path drifts %v, want the blue ice under the path's %v", got, 0.1*blueIceDecay)
+	}
+	if x, _ := itemSlide(t, srv, oreID); x < 2+entity.ItemHalfSize {
+		t.Errorf("the item over the redstone ore is at x=%v, want it past the ore's edge", x)
+	}
+	if got, want := srv.BlockAt(1, 63, 44), servertest.BlockStateWith(t, "minecraft:redstone_ore", "lit=true"); got != want {
+		t.Errorf("the redstone ore the item left = %d, want lit (%d)", got, want)
 	}
 	gateX, _ := itemSlide(t, srv, gateID)
 	srv.SetBlock(1, 64, 40, servertest.BlockState(t, "minecraft:oak_fence_gate"))
