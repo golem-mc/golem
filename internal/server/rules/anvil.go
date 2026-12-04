@@ -187,17 +187,21 @@ func AnvilCombine(base, extra protocol.ItemStack, name string, creative bool) An
 		// until the wear or the material runs out; a material that mends
 		// nothing makes nothing to take.
 		if maxDamage > 0 && registry.StackRepairs(base, extra.ItemID) {
-			k := min(base.Damage, maxDamage/4)
+			// vanilla: ItemStack.getDamageValue clamps the raw component
+			// to the maximum before every read.
+			damage := clampDamage(base.Damage, maxDamage)
+			k := min(damage, maxDamage/4)
 			if k <= 0 {
 				return AnvilAnswer{}
 			}
 			m := int32(0)
 			for k > 0 && m < extra.Count {
-				copyOf.Damage -= k
+				damage -= k
 				work++
-				k = min(copyOf.Damage, maxDamage/4)
+				k = min(damage, maxDamage/4)
 				m++
 			}
+			copyOf.SetDamage(damage)
 			repairItemCountCost = m
 		} else {
 			if !usingBook && (!sameItem(base, extra) || maxDamage <= 0) {
@@ -208,12 +212,13 @@ func AnvilCombine(base, extra protocol.ItemStack, name string, creative bool) An
 			}
 			if maxDamage > 0 && !usingBook {
 				// vanilla: AnvilMenu.createResult
-				baseRemaining := maxDamage - base.Damage
-				extraRemaining := registry.StackMaxDamage(extra) - extra.Damage
-				restored := baseRemaining + extraRemaining + maxDamage*12/100
+				baseDamage := clampDamage(base.Damage, maxDamage)
+				extraMax := registry.StackMaxDamage(extra)
+				extraRemaining := extraMax - clampDamage(extra.Damage, extraMax)
+				restored := maxDamage - baseDamage + extraRemaining + maxDamage*12/100
 				damage := max(maxDamage-restored, 0)
-				if damage < copyOf.Damage {
-					copyOf.Damage = damage
+				if damage < baseDamage {
+					copyOf.SetDamage(damage)
 					work += 2
 				}
 			}
@@ -415,3 +420,8 @@ const anvilDamageChance = 0.12
 // [0, 1).
 // vanilla: AnvilMenu.onTake
 func AnvilWears(roll float64) bool { return roll < anvilDamageChance }
+
+// clampDamage is ItemStack.getDamageValue: the raw damage within 0..maxDamage.
+func clampDamage(damage, maxDamage int32) int32 {
+	return min(max(damage, 0), maxDamage)
+}

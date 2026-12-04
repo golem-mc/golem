@@ -108,3 +108,54 @@ func TestAnvilUnchangedHoverName(t *testing.T) {
 	renamedBrew.CustomName = &protocol.Text{Text: "Uncraftable Potion"}
 	w.RenameInAnvil("Uncraftable Potion", renamedBrew, 1)
 }
+
+// TestAnvilClampsInputDamage reads each input's damage clamped to its own
+// durability, as ItemStack.getDamageValue does, for a repair material and for
+// two tools.
+// vanilla: AnvilMenu.createResult
+func TestAnvilClampsInputDamage(t *testing.T) {
+	t.Parallel()
+	pickaxe := func(damage int32) protocol.ItemStack {
+		s := servertest.ItemStack(t, "minecraft:iron_pickaxe", 1)
+		s.SetDamage(damage)
+		return s
+	}
+	ingot := servertest.ItemStack(t, "minecraft:iron_ingot", 1)
+
+	// run puts first and second in the anvil, expects the result want and,
+	// after the take, levels of the ten left.
+	run := func(t *testing.T, first, second, want protocol.ItemStack, levels int32) {
+		t.Parallel()
+		srv, w := servertest.OpenWindowed(t, servertest.SurvivalTestConfig())
+		w.OpenAnvil(srv)
+		srv.SetExperienceLevels("Testificate", 10)
+		for slot, stack := range []protocol.ItemStack{first, second} {
+			srv.GiveSlot("Testificate", player.HotbarSlot, stack)
+			w.Drain()
+			w.Click(30, 0, protocol.ClickModePickup)
+			w.ExpectClickResult(map[int16]protocol.ItemStack{30: {}}, stack)
+			w.Click(int16(slot), 0, protocol.ClickModePickup)
+			corrected := map[int16]protocol.ItemStack{int16(slot): stack}
+			if slot == 1 {
+				corrected[2] = want
+			}
+			w.ExpectClickResult(corrected, protocol.ItemStack{})
+		}
+		w.Click(2, 0, protocol.ClickModePickup)
+		w.ExpectClickResult(map[int16]protocol.ItemStack{0: {}, 1: {}, 2: {}}, want)
+		if got := srv.ExperienceLevels("Testificate"); got != levels {
+			t.Errorf("levels after the take = %d, want %d", got, levels)
+		}
+	}
+
+	// An ingot mends a quarter of the 250 maximum (62) off the clamped 250.
+	mended := pickaxe(188)
+	mended.RepairCost = 1
+	t.Run("ingot", func(t *testing.T) { run(t, pickaxe(400), ingot, mended, 9) })
+
+	// Two pickaxes read as 250 each: 12% of 250 remains (damage 220).
+	combined := pickaxe(220)
+	combined.RepairCost = 1
+	t.Run("raw400+250", func(t *testing.T) { run(t, pickaxe(400), pickaxe(250), combined, 8) })
+	t.Run("raw250+400", func(t *testing.T) { run(t, pickaxe(250), pickaxe(400), combined, 8) })
+}
