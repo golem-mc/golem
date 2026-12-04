@@ -614,14 +614,7 @@ var fenceGateBlocks = registry.BlocksInGroup(registry.GroupFenceGate)
 
 func BlockBelowForMovement(w BlockAt, x, y, z, halfWidth float64) uint16 {
 	sx, sy, sz, state, found := supportCell(w, x, y, z, halfWidth)
-	belowY := int32(math.Floor(y - float64(float32(0.500001))))
-	if found {
-		block := registry.BlockOf(state)
-		if sy == belowY || block.InTag(registry.TagIDWalls) || fenceGateBlocks[block] {
-			return state
-		}
-	}
-	return w.BlockAt(sx, belowY, sz)
+	return Support{sx, sy, sz, state, found}.StateBelow(w, x, y, z, 0.500001)
 }
 
 // StandingBlock is the cell a body stands on: the supporting block, else
@@ -693,13 +686,6 @@ func searchSupport(w BlockAt, x, y, z, boxX, boxZ, halfWidth float64, skipCentre
 	return bx, by, bz, state, found
 }
 
-// OnPosCellMoved is OnPosCell for a body on the ground that has just moved
-// by (dx, dz). When nothing supports it where it is and the previous check
-// did not already come up empty (noBlocks), the support is searched again
-// with the feet box moved back by the movement, so a box that has just
-// cleared an edge still rests on that block. unsupported is the new noBlocks:
-// whether no support was found at all.
-// vanilla: Entity.checkSupportingBlock
 func OnPosCellMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool) (sx, sy, sz int32, state uint16, unsupported bool) {
 	sup := SupportMoved(w, x, y, z, halfWidth, dx, dz, noBlocks)
 	sx, sy, sz, state = sup.OnPos(w, x, y, z)
@@ -734,8 +720,7 @@ func (s Support) StateBelow(w BlockAt, x, y, z, offset float64) uint16 {
 	if s.Y == cy {
 		return s.State
 	}
-	b := registry.BlockOf(s.State)
-	if offset <= 0.5 && b.InTag(registry.TagIDFences) || b.InTag(registry.TagIDWalls) || fenceGateBlocks[b] {
+	if b := registry.BlockOf(s.State); b.InTag(registry.TagIDWalls) || fenceGateBlocks[b] {
 		return s.State
 	}
 	return w.BlockAt(s.X, cy, s.Z)

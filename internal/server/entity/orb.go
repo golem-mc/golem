@@ -364,21 +364,10 @@ func (o *Orb) stepTick(w World, players []OrbPlayer, near func(*Orb) []*Orb, rid
 	// The move records OnGround, which the drag below and the save read.
 	beforeY := o.VY
 	fx, fy, fz, ax, az := o.X, o.Y, o.Z, o.VX, o.VZ
-	o.OnGround = o.move(w)
+	sup := o.move(w)
 
-	var sup rules.Support
-	if o.OnGround {
-		sup = rules.SupportMoved(w, o.X, o.Y, o.Z, orbHalfSize, o.X-fx, o.Z-fz, o.noSupport)
-		o.noSupport = !sup.Found
-	} else {
-		o.noSupport = false
-	}
-
-	// The effects of the blocks the move carried the orb through.
 	o.insideEffects(w, bodyMove{fx, fy, fz, o.X, o.Y, o.Z, ax, az, true}, sup, &events)
 
-	// The drag: the air's, times the friction of the ground the orb rests
-	// on.
 	drag := orbAirDrag
 	if o.OnGround {
 		drag *= float64(float32(rules.BlockFriction(sup.StateBelow(w, o.X, o.Y, o.Z, 0.999999))))
@@ -451,11 +440,7 @@ func (o *Orb) colliding(w World) bool {
 	return overlapsSolid(w, noCtx, o.orbBox())
 }
 
-// insideEffects is the orb's applyEffectsFromBlocks over the cells the move
-// swept: water extinguishes, lava and fire ignite and hurt; each cell asked
-// once; sounds as events.
 func (o *Orb) insideEffects(w World, move bodyMove, sup rules.Support, events *[]OrbEvent) {
-	// vanilla: Entity.applyEffectsFromBlocks's stepOn
 	if o.OnGround {
 		x, y, z, state := sup.OnPos(w, o.X, o.Y, o.Z)
 		slimeStepOn(state, o.VY, &o.VX, &o.VZ)
@@ -653,10 +638,7 @@ func (o *Orb) updateFluids(w World) (inWater, inLava bool) {
 	return inWater, inLava
 }
 
-// move moves the orb along its velocity as far as blocks allow, vertical
-// first then horizontal larger first, as vanilla's move and collide do. It
-// reports whether a stopped fall left it on the ground.
-func (o *Orb) move(w World) bool {
+func (o *Orb) move(w World) rules.Support {
 	o.OnGround = false
 	startX, startZ := o.X, o.Z
 	ctx, startY := fallCtx(o.fallDistance), o.Y
@@ -690,11 +672,19 @@ func (o *Orb) move(w World) bool {
 			o.VZ = 0
 		}
 	}
-	f := blockSpeedFactorFromSupport(w, o.X, o.Y, o.Z, orbHalfSize, o.X-startX, o.Z-startZ, o.OnGround)
+	var sup rules.Support
+	if o.OnGround {
+		sup = rules.SupportMoved(w, o.X, o.Y, o.Z, orbHalfSize, o.X-startX, o.Z-startZ, o.noSupport)
+	}
+	o.noSupport = o.OnGround && !sup.Found
+	f, here := blockSpeedFactorAtFeet(w, o.X, o.Y, o.Z)
+	if !here {
+		f = rules.BlockSpeedFactor(sup.StateBelow(w, o.X, o.Y, o.Z, 0.999999))
+	}
 	o.VX *= f
 	o.VZ *= f
 	o.LandedFall = bankFall(&o.fallDistance, startY, o.Y, o.OnGround)
-	return o.OnGround
+	return sup
 }
 
 // WithinPickupRangeOf is the per-tick pickup check: the player's reach box
