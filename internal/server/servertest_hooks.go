@@ -1770,6 +1770,11 @@ func (s *Server) SpawnOrb(x, y, z float64, value int) int32 {
 	return it.orb.ID
 }
 
+func (s *Server) SpawnOrbMotion(x, y, z float64, value int, vx, vy, vz float64) int32 {
+	it := s.spawnOrb(s.world, x, y, z, vx, vy, vz, value)
+	return it.orb.ID
+}
+
 func (s *Server) SpawnTNT(x, y, z float64, fuse int) int32 {
 	it := s.spawnTNT(s.world, x, y, z, fuse, 0, "", uuid.Nil, false)
 	if it == nil {

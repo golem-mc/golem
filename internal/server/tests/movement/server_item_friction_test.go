@@ -117,6 +117,63 @@ func orbSlide(t *testing.T, srv *server.Server, id int32) float64 {
 	return x
 }
 
+func TestAnOrbClearingADirtPathEdgeKeepsTheFrictionOfTheBlockBelowIt(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Slider")
+	servertest.HoldTicks(t, srv)
+
+	const edgeZ, stayZ, slimeZ, oreZ = 24, 26, 28, 30
+	for x := int32(0); x <= 3; x++ {
+		srv.SetBlock(x, 62, stayZ, servertest.BlockState(t, "minecraft:blue_ice"))
+		srv.SetBlock(x, 63, stayZ, servertest.BlockState(t, "minecraft:dirt_path"))
+		srv.SetBlock(x, 64, stayZ, 0)
+		stone := servertest.BlockState(t, "minecraft:stone")
+		if x == 0 {
+			srv.SetBlock(x, 62, edgeZ, servertest.BlockState(t, "minecraft:blue_ice"))
+			srv.SetBlock(x, 63, edgeZ, servertest.BlockState(t, "minecraft:dirt_path"))
+		} else {
+			srv.SetBlock(x, 62, edgeZ, stone)
+			srv.SetBlock(x, 63, edgeZ, 0)
+		}
+		srv.SetBlock(x, 64, edgeZ, 0)
+	}
+
+	for x := int32(0); x <= 3; x++ {
+		srv.SetBlock(x, 63, slimeZ, 0)
+		srv.SetBlock(x, 64, slimeZ, 0)
+		srv.SetBlock(x, 63, oreZ, 0)
+		srv.SetBlock(x, 64, oreZ, 0)
+	}
+	srv.SetBlock(0, 63, slimeZ, servertest.BlockState(t, "minecraft:slime_block"))
+	srv.SetBlock(0, 63, oreZ, registry.BlockRedstoneOre.DefaultState())
+
+	edge := srv.SpawnOrbMotion(0.8, 63.9375, edgeZ+0.5, 1, 0.5, 0, 0)
+	stay := srv.SpawnOrbMotion(0.8, 63.9375, stayZ+0.5, 1, 0.5, 0, 0)
+	slime := srv.SpawnOrbMotion(0.8, 64, slimeZ+0.5, 1, 0.5, 0, 0)
+	ore := srv.SpawnOrbMotion(0.8, 64, oreZ+0.5, 1, 0.5, 0, 0)
+	if edge == 0 || stay == 0 || slime == 0 || ore == 0 {
+		t.Fatal("an orb did not spawn")
+	}
+	servertest.RunTicks(t, srv, 1)
+	if x := orbSlide(t, srv, ore); x < 1.25 {
+		t.Fatalf("the orb over the redstone ore is at x %v, want it clear of the block", x)
+	}
+	if got, want := srv.BlockAt(0, 63, oreZ), servertest.BlockStateWith(t, "minecraft:redstone_ore", "lit=true"); got != want {
+		t.Errorf("the redstone ore the orb cleared is %s, want it lit", srv.BlockNameAt(0, 63, oreZ))
+	}
+	edgeX, stayX, slimeX := orbSlide(t, srv, edge), orbSlide(t, srv, stay), orbSlide(t, srv, slime)
+	servertest.RunTicks(t, srv, 1)
+	for name, tc := range map[string]struct{ step, want float64 }{
+		"clearing the edge": {orbSlide(t, srv, edge) - edgeX, 0.48461},
+		"on the path":       {orbSlide(t, srv, stay) - stayX, 0.48461},
+		"off slime":         {orbSlide(t, srv, slime) - slimeX, 0.1568},
+	} {
+		if math.Abs(tc.step-tc.want) > 0.002 {
+			t.Errorf("the orb %s moved %v on the second tick, want %v", name, tc.step, tc.want)
+		}
+	}
+}
+
 func TestAnItemSlowsOnADirtPathOverSoulSand(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Slider")
