@@ -149,62 +149,37 @@ func stackComponentsTag(stack protocol.ItemStack) *nbt.OrderedCompound {
 
 // stackComponentsMap collects the component entries of a stack by name.
 func stackComponentsMap(stack protocol.ItemStack) nbt.Compound {
-	var components nbt.Compound
+	components := nbt.Compound{}
 	if stack.Damage > 0 {
-		components = nbt.Compound{}
 		components["minecraft:damage"] = nbt.Int(stack.Damage)
 	}
-	components = putUnit(components, "minecraft:unbreakable", stack.Unbreakable)
-	components = putUnit(components, "minecraft:intangible_projectile", stack.Intangible)
+	putUnit(components, "minecraft:unbreakable", stack.Unbreakable)
+	putUnit(components, "minecraft:intangible_projectile", stack.Intangible)
 	if name, ok := stack.ItemNameOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:item_name"] = protocol.TextTag(name)
 	}
 	if stack.CustomName != nil {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:custom_name"] = protocol.TextTag(*stack.CustomName)
 	}
 	if len(stack.Enchantments) > 0 {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:enchantments"] = enchantmentsTag(stack, false)
 	}
 	if stack.RepairCost > 0 {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:repair_cost"] = nbt.Int(stack.RepairCost)
 	}
 	switch stack.GlintOverride {
 	case protocol.GlintShown, protocol.GlintHidden:
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		// Written either way (1b shown, 0b hidden): its absence would leave a
 		// default glint standing.
 		components["minecraft:enchantment_glint_override"] = protocol.BoolTag(stack.GlintOverride == protocol.GlintShown)
 	}
 	if lock := LockTag(stack.Lock); lock != nil {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:lock"] = lock
 	}
 	if len(stack.DebugStick) > 0 {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:debug_stick_state"] = stack.DebugStickTag()
 	}
 	if len(stack.Recipes) > 0 {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		names := make([]nbt.Tag, len(stack.Recipes))
 		for i, name := range stack.Recipes {
 			names[i] = nbt.String(name)
@@ -212,78 +187,42 @@ func stackComponentsMap(stack protocol.ItemStack) nbt.Compound {
 		components["minecraft:recipes"] = nbt.List{Elem: nbt.TypeString, Items: names}
 	}
 	if len(stack.StoredEnchantments) > 0 {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:stored_enchantments"] = enchantmentsTag(stack, true)
 	}
 	if stack.Container != nil {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:container"] = containerTag(stack.Container)
 	}
 	if lines := stack.LoreOf(); lines != nil {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:lore"] = loreTag(lines)
 	}
 	if entries, ok := stack.AttributeModifiersOf(); ok {
 		if tag, ok := attributeModifiersTag(entries); ok {
-			if components == nil {
-				components = nbt.Compound{}
-			}
 			components["minecraft:attribute_modifiers"] = tag
 		}
 	}
 	if tag := stack.CustomDataTag(); tag != nil {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:custom_data"] = tag
 	}
 	if tag := stack.BucketEntityDataTag(); tag != nil {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:bucket_entity_data"] = tag
 	}
 	if content, ok := stack.SulfurCubeContent(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:sulfur_cube_content"] = templateTag(content)
 	}
 	if contents, ok := stack.BundleContentsOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:bundle_contents"] = bundleContentsTag(contents)
 	}
 	if loaded, ok := stack.ChargedProjectilesOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		// The bundle's codec: a list of item templates.
 		components["minecraft:charged_projectiles"] = bundleContentsTag(loaded)
 	}
 	if tag, ok := potionContentsTag(stack); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:potion_contents"] = tag
 	}
 	if rgb, ok := stack.DyedColorOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:dyed_color"] = nbt.Int(rgb)
 	}
 	if effects := stack.SuspiciousStewEffectsOf(); len(effects) > 0 {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		entries := make([]nbt.Tag, 0, len(effects))
 		for _, effect := range effects {
 			name := MobEffectName(effect.Effect)
@@ -298,53 +237,29 @@ func stackComponentsMap(stack protocol.ItemStack) nbt.Compound {
 		components["minecraft:suspicious_stew_effects"] = nbt.List{Elem: nbt.TypeCompound, Items: entries}
 	}
 	if tracker, ok := stack.LodestoneTrackerOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:lodestone_tracker"] = lodestoneTrackerTag(tracker)
 	}
 	if props, ok := stack.BlockStatePropertiesTag(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:block_state"] = props
 	}
 	if layers, ok := stack.BannerPatternsOf(); ok && len(layers) > 0 {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:banner_patterns"] = BannerPatternsTag(layers)
 	}
 	if dye, ok := stack.BaseColorOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:base_color"] = nbt.String(DyeNames[dye])
 	}
 	if profile, ok := stack.ProfileTag(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:profile"] = profile
 	}
-	components = withJukeboxPlayableTag(components, stack)
-	components = withBlockTransformerTag(components, stack)
+	withJukeboxPlayableTag(components, stack)
+	withBlockTransformerTag(components, stack)
 	if sound, ok := stack.NoteBlockSoundOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:note_block_sound"] = nbt.String(sound)
 	}
 	if sides, ok := stack.PotDecorationsOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:pot_decorations"] = PotDecorationsTag(sides)
 	}
 	if bees, ok := stack.BeesOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:bees"] = BeesTag(bees)
 	}
 	for _, side := range [...]struct {
@@ -352,112 +267,75 @@ func stackComponentsMap(stack protocol.ItemStack) nbt.Compound {
 		name  string
 	}{{true, "minecraft:sign_text_front"}, {false, "minecraft:sign_text_back"}} {
 		if text, ok := stack.SignTextOf(side.front); ok {
-			if components == nil {
-				components = nbt.Compound{}
-			}
 			components[side.name] = SignTextTag(text)
 		}
 	}
-	components = putUnit(components, "minecraft:waxed", stack.Waxed())
+	putUnit(components, "minecraft:waxed", stack.Waxed())
 	if len(stack.MapDecorations) > 0 {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:map_decorations"] = stack.MapDecorationsTag()
 	}
 	if id, ok := stack.MapIDOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:map_id"] = nbt.Int(id)
 	}
 	if amplifier, ok := stack.OminousBottleAmplifier(); ok && slices.ContainsFunc(stack.Raw, func(raw protocol.RawComponent) bool {
 		return raw.Type == protocol.DataComponentOminousBottleAmplifier
 	}) {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:ominous_bottle_amplifier"] = nbt.Int(amplifier)
 	}
 	if d, ok := stack.CustomModelDataOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:custom_model_data"] = customModelDataTag(d)
 	}
 	if stack.ContainerLoot.Table != "" {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:container_loot"] = containerLootTag(stack.ContainerLoot)
 	}
 	if book, ok := stack.WritableBookOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:writable_book_content"] = writableBookTag(book)
 	}
 	if book, ok := stack.WrittenBookOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:written_book_content"] = writtenBookTag(book)
 	}
 	if e, ok := stack.EquippableOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:equippable"] = equippableTag(e)
 	}
 	if tool, ok := stack.ToolOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:tool"] = toolTag(tool)
 	}
-	components = withConsumableTags(components, stack)
-	components = withCompostableTag(components, stack)
-	components = withFuelTags(components, stack)
-	components = withRecordTags(components, stack)
-	components = withMaxStackSizeTag(components, stack)
-	components = withPropTags(components, stack)
-	components = withBlocksAndWeaponTags(components, stack)
-	components = withAttackRangeTag(components, stack)
-	components = withProtectionTags(components, stack)
+	withConsumableTags(components, stack)
+	withCompostableTag(components, stack)
+	withFuelTags(components, stack)
+	withRecordTags(components, stack)
+	withMaxStackSizeTag(components, stack)
+	withPropTags(components, stack)
+	withBlocksAndWeaponTags(components, stack)
+	withAttackRangeTag(components, stack)
+	withProtectionTags(components, stack)
 	for _, name := range stack.RemovedNames() {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		// A removal is '!' plus the key, with an empty map as the value.
 		// vanilla: DataComponentPatch.PatchKey.CODEC
 		components["!"+name] = nbt.Compound{}
 	}
 	if tag, ok := fireworksTag(stack); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:fireworks"] = tag
 	}
 	if e, ok := stack.FireworkExplosionOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:firework_explosion"] = fireworkExplosionTag(e)
 	}
-	return addDisplayComponents(stack, putAdventureAndEntityData(stack, putVariantComponents(stack, components)))
+	putVariantComponents(stack, components)
+	putAdventureAndEntityData(stack, components)
+	addDisplayComponents(stack, components)
+	if len(components) == 0 {
+		return nil
+	}
+	return components
 }
 
 // putUnit sets a unit-valued component when set: an empty compound, whose
-// presence is the whole value. It returns the map, made if it was nil.
-func putUnit(components nbt.Compound, name string, set bool) nbt.Compound {
+// presence is the whole value.
+func putUnit(components nbt.Compound, name string, set bool) {
 	if !set {
-		return components
-	}
-	if components == nil {
-		components = nbt.Compound{}
+		return
 	}
 	components[name] = nbt.Compound{}
-	return components
 }
 
 // bundleContentsTag writes a bundle_contents list, one stack per entry in

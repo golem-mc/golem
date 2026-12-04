@@ -38,7 +38,7 @@ var componentNames = func() map[int32]string {
 
 // addDisplayComponents writes the item_model, tooltip_style, rarity,
 // tooltip_display and break_sound components of a stack.
-func addDisplayComponents(stack protocol.ItemStack, components nbt.Compound) nbt.Compound {
+func addDisplayComponents(stack protocol.ItemStack, components nbt.Compound) {
 	display := nbt.Compound{}
 	if model, ok := stack.ItemModelOf(); ok {
 		display["minecraft:item_model"] = nbt.String(model)
@@ -74,12 +74,8 @@ func addDisplayComponents(stack protocol.ItemStack, components nbt.Compound) nbt
 		}
 	}
 	for k, v := range display {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components[k] = v
 	}
-	return components
 }
 
 var rarityNames = [...]string{"common", "uncommon", "rare", "epic"}

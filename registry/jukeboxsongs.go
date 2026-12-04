@@ -78,15 +78,11 @@ func JukeboxSongForStack(stack protocol.ItemStack) (string, bool) {
 	return JukeboxSongForItem(stack.ItemID)
 }
 
-func withJukeboxPlayableTag(components nbt.Compound, stack protocol.ItemStack) nbt.Compound {
+func withJukeboxPlayableTag(components nbt.Compound, stack protocol.ItemStack) {
 	if id, ok := stack.JukeboxPlayableOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		r := Current()[jukeboxSongRegistryIndex]
 		components["minecraft:jukebox_playable"] = nbt.String(r.Entries[id])
 	}
-	return components
 }
 
 func readJukeboxPlayable(stack *protocol.ItemStack, value nbt.Tag) bool {

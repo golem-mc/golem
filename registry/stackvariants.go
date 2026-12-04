@@ -149,13 +149,9 @@ var rawHolderComponents = [...]struct {
 }
 
 // putVariantComponents adds the stack's trim, holder, enum and
-// potion_duration_scale components to components, allocating it when nil,
-// and returns it.
-func putVariantComponents(stack protocol.ItemStack, components nbt.Compound) nbt.Compound {
+// potion_duration_scale components to components.
+func putVariantComponents(stack protocol.ItemStack, components nbt.Compound) {
 	put := func(name string, tag nbt.Tag) {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components[name] = tag
 	}
 	if material, pattern, ok := stack.TrimOf(); ok {
@@ -192,7 +188,6 @@ func putVariantComponents(stack protocol.ItemStack, components nbt.Compound) nbt
 	if scale, ok := stack.PotionDurationScale(); ok {
 		put("minecraft:potion_duration_scale", nbt.Float(scale))
 	}
-	return components
 }
 
 // readVariantComponent is readComponentKnown for the components

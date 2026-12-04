@@ -72,13 +72,10 @@ func StackSparedHurtWear(stack protocol.ItemStack, damageType DamageType) bool {
 
 // withProtectionTags adds the stack's own glider, death_protection and
 // damage_resistant to components as stored components.
-func withProtectionTags(components nbt.Compound, stack protocol.ItemStack) nbt.Compound {
+func withProtectionTags(components nbt.Compound, stack protocol.ItemStack) {
 	death, hasDeath := stack.DeathProtectionOf()
 	resistant, hasResistant := stack.DamageResistantOf()
 	glider := stack.HasGlider()
-	if (glider || hasDeath || hasResistant) && components == nil {
-		components = nbt.Compound{}
-	}
 	if glider {
 		components["minecraft:glider"] = &nbt.OrderedCompound{}
 	}
@@ -96,7 +93,6 @@ func withProtectionTags(components nbt.Compound, stack protocol.ItemStack) nbt.C
 		tag.Set("types", damageSetTag(resistant))
 		components["minecraft:damage_resistant"] = tag
 	}
-	return components
 }
 
 // readProtectionComponent lays the named glider, death_protection or

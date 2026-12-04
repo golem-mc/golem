@@ -61,12 +61,8 @@ func attackRangeTag(a protocol.AttackRangeComponent) *nbt.OrderedCompound {
 }
 
 // withAttackRangeTag adds the stack's own stored attack_range to components.
-func withAttackRangeTag(components nbt.Compound, stack protocol.ItemStack) nbt.Compound {
+func withAttackRangeTag(components nbt.Compound, stack protocol.ItemStack) {
 	if a, ok := stack.AttackRangeOf(); ok {
-		if components == nil {
-			components = nbt.Compound{}
-		}
 		components["minecraft:attack_range"] = attackRangeTag(a)
 	}
-	return components
 }
