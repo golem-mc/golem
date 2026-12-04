@@ -714,7 +714,7 @@ func (w *mineshaftWriter) postCorridor() {
 			continue
 		}
 		p.placedSpider.Store(true)
-		w.spawner(1, 0, newZ, "minecraft:cave_spider")
+		w.spawner(1, 0, newZ, "minecraft:cave_spider", nil)
 	}
 	for x := int32(0); x <= 2; x++ {
 		for z := int32(0); z <= length; z++ {

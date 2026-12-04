@@ -359,7 +359,7 @@ func (p *strongholdPlacement) portalRoom() {
 			}
 		}
 	}
-	p.spawner(5, 3, 6, "minecraft:silverfish")
+	p.spawner(5, 3, 6, "minecraft:silverfish", nil)
 }
 
 func (p *strongholdPlacement) filler(steps int) {

@@ -92,7 +92,8 @@ func (p *piecePlacer) putWorld(x, y, z int32, state uint16) {
 	r.set(x, y, z, state)
 	if state == pieceWater || state == pieceLava {
 		if p.fortress {
-			r.scheduleTick(x, y, z)
+			proto := r.protoAt(x, z)
+			proto.sources = append(proto.sources, posKey{x & 15, y, z & 15})
 		} else {
 			r.scheduleFluidTick(x, y, z)
 		}
@@ -211,10 +212,13 @@ func (p *piecePlacer) chestFacing(x, y, z int32) int {
 	return shE
 }
 
-func (p *piecePlacer) spawner(x, y, z int32, mob string) bool {
+func (p *piecePlacer) spawner(x, y, z int32, mob string, markPlaced func()) {
 	x, y, z = p.worldPos(x, y, z)
 	if !p.chunk.inside(x, y, z) {
-		return false
+		return
+	}
+	if markPlaced != nil {
+		markPlaced()
 	}
 	state := registry.BlockSpawner.DefaultState()
 	p.r.set(x, y, z, state)
@@ -224,7 +228,6 @@ func (p *piecePlacer) spawner(x, y, z int32, mob string) bool {
 	} else {
 		p.r.placeBlockEntity(x, y, z, state, freshSpawnerTag(mob))
 	}
-	return true
 }
 
 func toBoundingBox(b jbox) levelgen.BoundingBox {

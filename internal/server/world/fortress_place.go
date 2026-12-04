@@ -226,9 +226,7 @@ func (p *fortressPlacer) monsterThrone() {
 	p.put(2, 8, 8, p.fence(fE))
 	p.put(3, 8, 8, weFence)
 	p.put(4, 8, 8, p.fence(fW))
-	if p.spawner(3, 5, 5, "minecraft:blaze") {
-		p.piece.MarkPlaced()
-	}
+	p.spawner(3, 5, 5, "minecraft:blaze", p.piece.MarkPlaced)
 	p.foundation(6)
 }
 
