@@ -49,7 +49,7 @@ func (m *Mob) takeDidSpit() bool {
 // falls, and is discarded when its box holds no air or it is in water.
 func (t *Thrown) stepSpit(w World, owner *ArrowTarget, targets []ArrowTarget) []ThrownEvent {
 	// vanilla: LlamaSpit.tick, super.tick ahead of the flight
-	events := t.touchWater(w)
+	events, _ := t.touchWater(w)
 	clip := clipProjectileFlight(w, t.X, t.Y, t.Z, t.VX, t.VY, t.VZ)
 	hitEndX, hitEndY, hitEndZ := clip.end(t.X, t.Y, t.Z, t.VX, t.VY, t.VZ)
 	ownerVehicle := int32(0)

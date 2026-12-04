@@ -26,8 +26,6 @@ func BenchmarkThrownWaterStep(b *testing.B) {
 	}
 }
 
-// BenchmarkThrownBulletStep measures a shulker bullet's flight tick, unlit
-// and burning.
 func BenchmarkThrownBulletStep(b *testing.B) {
 	for _, tc := range []struct {
 		name string

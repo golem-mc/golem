@@ -171,9 +171,6 @@ func (t *mobDimTick) shulkerTeleported(fx *mobEffects, ev entity.MobEvent) {
 	fx.levelEvent(t.w, protocol.WorldEventShulkerTeleport, x, y, z, protocol.PackPosDiff(x, y, z, tx, ty, tz, 8, 8, 8))
 }
 
-// bulletStruck tells a bullet's end by a hit: it is gone, with a crit burst
-// and its own sound unless the bullet is silent, and the damage is a vibration.
-// vanilla: ShulkerBullet.hurtServer, destroy, Entity.playSound
 func (s *Server) bulletStruck(w *world.World, id int32, silent bool, x, y, z float64) {
 	s.broadcastWorld(w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{id}))
 	if !silent {
