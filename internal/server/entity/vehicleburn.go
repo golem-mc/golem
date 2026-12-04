@@ -1,6 +1,8 @@
 package entity
 
 import (
+	"slices"
+
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/registry"
 )
@@ -24,7 +26,26 @@ func vehicleBurnPass(w World, move bodyMove, rel AABB, fire, frozen *int, dead *
 	extinguish := false
 	var cauldrons, snows [][3]int32
 	lastStep := -1
+	// Each step's effects apply after the whole walk, and only to a live
+	// vehicle; a cactus hurts during the walk.
+	// vanilla: InsideBlockEffectApplier.applyAndClear, CactusBlock.entityInside
+	type stepEffects struct {
+		fires            []float32
+		lava             int
+		extinguish       bool
+		cauldrons, snows [][3]int32
+	}
+	var steps []stepEffects
 	flush := func() {
+		if len(fires)+lava+len(cauldrons)+len(snows) > 0 || extinguish {
+			steps = append(steps, stepEffects{slices.Clone(fires), lava, extinguish, slices.Clone(cauldrons), slices.Clone(snows)})
+		}
+		cauldrons, snows = cauldrons[:0], snows[:0]
+		fires = fires[:0]
+		lava = 0
+		extinguish = false
+	}
+	apply := func(fires []float32, lava int, extinguish bool, cauldrons, snows [][3]int32) {
 		if *dead {
 			return
 		}
@@ -67,10 +88,6 @@ func vehicleBurnPass(w World, move bodyMove, rel AABB, fire, frozen *int, dead *
 			}
 			*fire = 0
 		}
-		cauldrons, snows = cauldrons[:0], snows[:0]
-		fires = fires[:0]
-		lava = 0
-		extinguish = false
 	}
 	walkInside(w, []bodyMove{move}, rel, func(x, y, z int32, state uint16, step int, from AABB, dx, dy, dz float64) bool {
 		if step != lastStep {
@@ -113,6 +130,9 @@ func vehicleBurnPass(w World, move bodyMove, rel AABB, fire, frozen *int, dead *
 		return !*dead
 	})
 	flush()
+	for _, st := range steps {
+		apply(st.fires, st.lava, st.extinguish, st.cauldrons, st.snows)
+	}
 	if *fire > 0 && rainLandsOn(w, move.tx, move.ty, move.tz, rel.maxY-rel.minY) {
 		*fire = 0
 	}

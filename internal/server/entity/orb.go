@@ -438,6 +438,15 @@ func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
 	rel := AABB{-orbHalfSize, 0, -orbHalfSize, orbHalfSize, orbHeight, orbHalfSize}
 	inSnow, inLava := false, false
 	var cauldrons, snows [][3]int32
+	// Water, lava and fire apply in walk order after the whole walk, and only
+	// to a live orb; a cactus hurts during the walk.
+	// vanilla: InsideBlockEffectApplier.applyAndClear, CactusBlock.entityInside
+	type effect struct {
+		water  bool
+		lava   bool
+		damage float32
+	}
+	var effects []effect
 	walkInside(w, []bodyMove{move}, rel, func(x, y, z int32, state uint16, _ int, from AABB, dx, dy, dz float64) bool {
 		inSnow = inSnow || rules.IsPowderSnow(state)
 		if vy, ok := projectileBubblePush(w, x, y, z, state, from, dx, dy, dz, o.VY, true, &spots); ok {
@@ -454,8 +463,28 @@ func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
 		case rules.IsPowderSnow(state):
 			snows = append(snows, [3]int32{x, y, z})
 		case fluid == fluidWater:
-			o.fireTicks = 0
+			effects = append(effects, effect{water: true})
 		case fluid == fluidLava || sweptLavaCauldron(x, y, z, state, from, dx, dy, dz):
+			effects = append(effects, effect{lava: true})
+		case rules.IsCactus(state):
+			o.hurt(cactusDamage, events)
+		case rules.IsFire(state):
+			damage := fireBlockDamage
+			if rules.IsSoulFire(state) {
+				damage = soulFireDamage
+			}
+			effects = append(effects, effect{damage: damage})
+		}
+		return !o.Dead // vanilla: the walk stops for a body no longer alive
+	})
+	for _, e := range effects {
+		if o.Dead {
+			break
+		}
+		switch {
+		case e.water:
+			o.fireTicks = 0
+		case e.lava:
 			inLava = true
 			if o.fireTicks < fireTicksLava {
 				o.fireTicks = fireTicksLava
@@ -464,21 +493,13 @@ func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
 			if !o.Invulnerable {
 				*events = append(*events, OrbEvent{Kind: OrbBurned})
 			}
-		case rules.IsCactus(state):
-			// vanilla: CactusBlock.entityInside
-			o.hurt(cactusDamage, events)
-		case rules.IsFire(state):
-			damage := fireBlockDamage
-			if rules.IsSoulFire(state) {
-				damage = soulFireDamage
-			}
+		default:
 			if o.fireTicks < fireTicksFire {
 				o.fireTicks = fireTicksFire
 			}
-			o.hurt(damage, events)
+			o.hurt(e.damage, events)
 		}
-		return !o.Dead // vanilla: the walk stops for a body no longer alive
-	})
+	}
 	applyFreeze(&o.TicksFrozen, inSnow, inLava)
 	// Both run before the extinguish, so a burning orb in each lowers the
 	// cauldron and breaks the snow.
