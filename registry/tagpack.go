@@ -18,13 +18,10 @@ type TagLookup struct {
 
 	bannerPatternIDs   map[string][]int32
 	paintingVariantIDs map[string][]int32
-	biome              map[string]map[string]bool
 	biomeTable         BiomeTagLookup
-	damageTable        damageTypeTagLookup
-	enchantment        map[string]map[string]bool
+	damageTable        tagTable[DamageTypeTagID, DamageType]
+	enchantment        map[string][]string
 	enchantmentIDs     map[string][]int32
-	entityType         map[string]map[int32]bool
-	item               map[string]map[int32]bool
 	itemTable          ItemTagLookup
 	entityTable        EntityTypeTagLookup
 	itemTagsPacked     bool
@@ -35,18 +32,15 @@ func newTagLookup(sync []TaggedRegistry, builtin []BuiltinTaggedRegistry, blocks
 		sync:               sync,
 		builtin:            builtin,
 		blockTags:          blocks,
-		blockTable:         newBlockTagTable(blocks),
+		blockTable:         newTagTable[BlockTagID, Block](baseBlockTagNames, namedTagIDs(blocks, BlockByName), BlockCount, true),
 		bannerPatternIDs:   syncTagIDs(sync, "minecraft:banner_pattern"),
 		paintingVariantIDs: syncTagIDs(sync, "minecraft:painting_variant"),
-		biome:              syncTagIndex(sync, "minecraft:worldgen/biome"),
-		biomeTable:         newBiomeTagTable(syncTagIndex(sync, "minecraft:worldgen/biome")),
-		damageTable:        newDamageTypeTagTable(syncTagIndex(sync, "minecraft:damage_type")),
-		enchantment:        syncTagIndex(sync, "minecraft:enchantment"),
-		enchantmentIDs:     enchantmentTagIDs(sync),
-		entityType:         builtinTagIndex(builtin, "minecraft:entity_type"),
-		item:               builtinTagIndex(builtin, "minecraft:item"),
-		itemTable:          newItemTagTable(itemTagIDs(builtin)),
-		entityTable:        newEntityTypeTagTable(entityTypeTagIDs(builtin)),
+		biomeTable:         newTagTable[BiomeTagID, Biome](baseBiomeTagNames, namedTagIDs(syncTagsByName(sync, "minecraft:worldgen/biome"), BiomeByName), BiomeCount, false),
+		damageTable:        newDamageTypeTagTable(syncTagsByName(sync, "minecraft:damage_type")),
+		enchantment:        syncTagsByName(sync, "minecraft:enchantment"),
+		enchantmentIDs:     syncTagIDs(sync, "minecraft:enchantment"),
+		itemTable:          newTagTable[ItemTagID, Item](baseItemTagNames, itemTagIDs(builtin), ItemCount, false),
+		entityTable:        newTagTable[EntityTypeTagID, EntityType](baseEntityTypeTagNames, builtinTagIDs(builtin, "minecraft:entity_type"), EntityTypeCount, false),
 	}
 }
 
