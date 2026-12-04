@@ -3,6 +3,7 @@ package plugins_test
 import (
 	"testing"
 
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
@@ -329,9 +330,12 @@ func TestPluginShearEntityCancelAndDrops(t *testing.T) {
 func TestPluginBucketListenerReplacedTargetRunsRemovalHook(t *testing.T) {
 	t.Parallel()
 	var events int
+	cfg := servertest.SurvivalTestConfig()
+	cfg.ViewDistance = config.MinDistance
+	cfg.SimulationDistance = config.MinDistance
 	base := servertest.BlockStateWith(t, "minecraft:piston", "extended=true,facing=up")
 	head := servertest.BlockStateWith(t, "minecraft:piston_head", "facing=up,short=false,type=normal")
-	srv, _, c := blockScene(t, "minecraft:water_bucket", false, func(s plugin.Server) {
+	srv, _, c := blockSceneWith(t, cfg, "minecraft:water_bucket", false, func(s plugin.Server) {
 		plugin.Listen(s, func(e *plugin.PlayerBucketEvent) {
 			events++
 			w := e.Block.World
@@ -340,8 +344,14 @@ func TestPluginBucketListenerReplacedTargetRunsRemovalHook(t *testing.T) {
 		})
 	})
 	srv.SetBlock(0, 63, 0, servertest.BlockState(t, "minecraft:stone"))
+	calls := expectCalls(srv)
 	useDown(c)
-	fired(t, srv, c, "pour", &events, 1)
+	calls.settle(t, c, nil)
+	servertest.RunTicks(t, srv, 1)
+	c.Settle()
+	if events != 1 {
+		t.Fatalf("the listener ran %d times, want 1", events)
+	}
 	if srv.BlockAt(0, 64, 0) != servertest.BlockState(t, "minecraft:water") {
 		t.Fatal("the pour placed no water")
 	}
