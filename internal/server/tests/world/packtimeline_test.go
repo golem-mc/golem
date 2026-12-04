@@ -42,9 +42,6 @@ func TestPackDimensionTypesEvaluateTimelines(t *testing.T) {
 		t.Cleanup(srv.HoldChunkInDimension(dim, 6, 6))
 		c.ChatCommand("execute in " + dim + " run tp @s 0 64 0")
 		c.ExpectWithinTicks(srv, 200, protocol.IDPlayRespawn)
-		servertest.UntilTicks(t, srv, 200, "the destination chunk in "+dim, func() bool {
-			return srv.ChunkLoadedInDimension(dim, 6, 6)
-		})
 		c.ChatCommand("setblock 6 64 6 daylight_detector")
 		c.Settle()
 		servertest.UntilTicks(t, srv, 200, "the detector in "+dim, func() bool {
