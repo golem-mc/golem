@@ -87,7 +87,7 @@ func (m *Mob) fields(c mobCodec) {
 	m.ageFields(c)
 	if IsAnimal(m.Type) {
 		mobInteger(&c, "InLove", &m.InLove, 0)
-		c.field("LoveCause", tagIf(m.HasLoveCause, nbt.UUIDToIntArray(m.LoveCause)), func(t nbt.Tag) { m.LoveCause, m.HasLoveCause = nbt.UUIDElement(t) })
+		c.field("LoveCause", c.uuidTag(m.HasLoveCause, m.LoveCause), func(t nbt.Tag) { m.LoveCause, m.HasLoveCause = nbt.UUIDElement(t) })
 	}
 	if !c.load {
 		m.restoreFirst(c)
@@ -139,7 +139,7 @@ func (m *Mob) ownerField(c mobCodec) {
 	if equine {
 		owner = &m.Horse.Owner
 	}
-	c.field("Owner", tagIf(*owner != uuid.Nil, nbt.UUIDToIntArray(*owner)), func(t nbt.Tag) {
+	c.field("Owner", c.uuidTag(*owner != uuid.Nil, *owner), func(t nbt.Tag) {
 		id, ok := animalOwner(t)
 		switch {
 		case equine:
@@ -212,13 +212,17 @@ func (m *Mob) homeAfterAge() bool {
 func (m *Mob) homeFields(c mobCodec) {
 	creaking := m.IsCreaking()
 	x, y, z, r, restricted := m.HomeRestriction()
-	home := tagIf(restricted, nbt.IntArray{x, y, z})
+	var home nbt.Tag
 	switch {
+	case c.load:
 	case creaking:
-		x, y, z, bound := m.CreakingHome()
-		home = tagIf(bound, nbt.IntArray{x, y, z})
+		if x, y, z, bound := m.CreakingHome(); bound {
+			home = nbt.IntArray{x, y, z}
+		}
 	case m.Type == TypeTurtle:
 		home = nbt.IntArray{m.Home.X, m.Home.Y, m.Home.Z}
+	case restricted:
+		home = nbt.IntArray{x, y, z}
 	}
 	var at nbt.IntArray
 	c.field("home_pos", home, func(t nbt.Tag) {
@@ -342,9 +346,13 @@ func (m *Mob) kindFields(c mobCodec) {
 		c.flag("HasLeftHorn", &m.Goat.NoLeftHorn, mobInvert|mobKeepAbsent)
 		c.flag("HasRightHorn", &m.Goat.NoRightHorn, mobInvert|mobKeepAbsent)
 	case TypeFox:
-		trusted := nbt.List{Elem: nbt.TypeIntArray}
-		for _, id := range m.Fox.Trusted {
-			trusted.Items = append(trusted.Items, nbt.UUIDToIntArray(id))
+		var trusted nbt.Tag
+		if !load {
+			list := nbt.List{Elem: nbt.TypeIntArray}
+			for _, id := range m.Fox.Trusted {
+				list.Items = append(list.Items, nbt.UUIDToIntArray(id))
+			}
+			trusted = list
 		}
 		c.field("Trusted", trusted, func(t nbt.Tag) {
 			m.Fox.Trusted = nil
@@ -403,7 +411,7 @@ func (m *Mob) kindFields(c mobCodec) {
 		mobInteger(&c, "Lifetime", &m.Life, mobDefaultZero)
 	case TypeEnderman:
 		var carried nbt.Tag
-		if state := m.CarriedBlock(); state != 0 {
+		if state := m.CarriedBlock(); state != 0 && !load {
 			carried = registry.BlockStateCodecTag(state)
 		}
 		c.field(BlockStateKeyCarried, carried, func(t nbt.Tag) {
@@ -435,7 +443,7 @@ func (m *Mob) kindFields(c mobCodec) {
 			}
 		}
 		var stew nbt.Tag
-		if m.StewEffects != nil {
+		if m.StewEffects != nil && !load {
 			list := nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{}}
 			for _, e := range m.StewEffects {
 				entry := nbt.NewOrderedCompound(2)
@@ -461,22 +469,15 @@ func (m *Mob) kindFields(c mobCodec) {
 		c.pos("bound_pos", m.VexBound, m.SetVexBound)
 		ticks, limited := m.VexLife()
 		mobNumber(&c, "life_ticks", tagIf(limited, nbt.Int(ticks)), nbt.IntElement, func(v int32) { m.SetVexLife(int(v)) })
-		mobNumber(&c, "owner", tagIf(m.VexOwnerUUID() != uuid.Nil, nbt.UUIDToIntArray(m.VexOwnerUUID())), nbt.UUIDElement, m.SetVexOwnerUUID)
+		mobNumber(&c, "owner", c.uuidTag(m.VexOwnerUUID() != uuid.Nil, m.VexOwnerUUID()), nbt.UUIDElement, m.SetVexOwnerUUID)
 	case TypeSkeleton:
-		stray, freezing := -1, -1
-		if m.StrayConverting {
-			stray = m.StrayConversionTime
-		}
-		if m.lastInPowderSnow {
-			freezing = m.inPowderSnowTime
-		}
-		mobIntTag(&c, "StrayConversionTime", stray, func(v int) {
+		mobIntTag(&c, "StrayConversionTime", m.StrayConverting, m.StrayConversionTime, func(v int) {
 			if v != -1 {
 				m.SetMetadataStrayConverting(true)
 				m.StrayConversionTime = v
 			}
 		})
-		mobIntTag(&c, "FreezingTime", freezing, func(v int) { m.inPowderSnowTime = v })
+		mobIntTag(&c, "FreezingTime", m.lastInPowderSnow, m.inPowderSnowTime, func(v int) { m.inPowderSnowTime = v })
 	}
 	if setType != nil {
 		c.field("Type", typeName, func(t nbt.Tag) {
@@ -578,16 +579,8 @@ func (m *Mob) variantFields(c mobCodec) {
 func (m *Mob) ageFields(c mobCodec) {
 	family := Family(m.Type)
 	if family == TypeZombie {
-		inWater := -1
-		if m.waterFluid.eyesIn {
-			inWater = m.InWaterTime
-		}
-		mobIntTag(&c, "InWaterTime", inWater, func(v int) { m.InWaterTime = v })
-		converting := -1
-		if m.DrownedConverting {
-			converting = m.DrownedConversionTime
-		}
-		mobIntTag(&c, "DrownedConversionTime", converting, func(v int) {
+		mobIntTag(&c, "InWaterTime", m.waterFluid.eyesIn, m.InWaterTime, func(v int) { m.InWaterTime = v })
+		mobIntTag(&c, "DrownedConversionTime", m.DrownedConverting, m.DrownedConversionTime, func(v int) {
 			if v != -1 {
 				m.DrownedConverting, m.DrownedConversionTime = true, v
 			}
@@ -602,7 +595,7 @@ func (m *Mob) ageFields(c mobCodec) {
 			m.SetBaby(baby)
 		}
 	case savesAge(m.Type):
-		mobIntTag(&c, "Age", m.BabyAge, func(v int) { m.SetAge(c.w, v) })
+		mobIntTag(&c, "Age", true, m.BabyAge, func(v int) { m.SetAge(c.w, v) })
 		mobInteger(&c, "ForcedAge", &m.forcedAge, 0)
 		c.flag("AgeLocked", &m.AgeLocked, 0)
 	}
@@ -619,8 +612,11 @@ func (c *mobCodec) field(key string, save nbt.Tag, load func(nbt.Tag)) {
 }
 
 func (c *mobCodec) pos(key string, get func() (x, y, z int32, ok bool), set func(x, y, z int32)) {
-	x, y, z, ok := get()
-	c.field(key, tagIf(ok, nbt.IntArray{x, y, z}), func(t nbt.Tag) {
+	var save nbt.Tag
+	if x, y, z, ok := get(); ok && !c.load {
+		save = nbt.IntArray{x, y, z}
+	}
+	c.field(key, save, func(t nbt.Tag) {
 		if p, ok := pos3(t); ok {
 			set(p[0], p[1], p[2])
 		}
@@ -628,11 +624,11 @@ func (c *mobCodec) pos(key string, get func() (x, y, z int32, ok bool), set func
 }
 
 func (c *mobCodec) optionalPos(key string, v **Waypoint) {
-	var at Waypoint
-	if *v != nil {
-		at = **v
+	var save nbt.Tag
+	if *v != nil && !c.load {
+		save = nbt.IntArray{(*v).X, (*v).Y, (*v).Z}
 	}
-	c.field(key, tagIf(*v != nil, nbt.IntArray{at.X, at.Y, at.Z}), func(t nbt.Tag) {
+	c.field(key, save, func(t nbt.Tag) {
 		*v = nil
 		if p, ok := pos3(t); ok {
 			*v = &Waypoint{p[0], p[1], p[2]}
@@ -646,6 +642,13 @@ func pos3(t nbt.Tag) (nbt.IntArray, bool) {
 		return nil, false
 	}
 	return p, true
+}
+
+func (c *mobCodec) uuidTag(ok bool, id uuid.UUID) nbt.Tag {
+	if c.load || !ok {
+		return nil
+	}
+	return nbt.UUIDToIntArray(id)
 }
 
 func tagIf(ok bool, t nbt.Tag) nbt.Tag {
@@ -701,9 +704,12 @@ func orElse[T any](read func(nbt.Tag) (T, bool), fallback T) func(nbt.Tag) (T, b
 	}
 }
 
-func mobIntTag(c *mobCodec, key string, save int, load func(int)) {
+func mobIntTag(c *mobCodec, key string, active bool, v int, load func(int)) {
 	if !c.load {
-		c.set(key, nbt.Int(int32(save)))
+		if !active {
+			v = -1
+		}
+		c.set(key, nbt.Int(int32(v)))
 	} else if v, ok := nbt.IntField(c.tag, key); ok {
 		load(int(v))
 	}
@@ -763,10 +769,14 @@ func (m *Mob) villagerFields(c mobCodec) {
 }
 
 func (m *Mob) villagerDataFields(c mobCodec) {
-	saved := nbt.NewOrderedCompound(3)
-	saved.Set("type", nbt.String(m.Villager.Type))
-	saved.Set("profession", nbt.String(m.Villager.Profession))
-	saved.Set("level", nbt.Int(m.Villager.Level))
+	var saved nbt.Tag
+	if !c.load {
+		data := nbt.NewOrderedCompound(3)
+		data.Set("type", nbt.String(m.Villager.Type))
+		data.Set("profession", nbt.String(m.Villager.Profession))
+		data.Set("level", nbt.Int(m.Villager.Level))
+		saved = data
+	}
 	c.field("VillagerData", saved, func(t nbt.Tag) {
 		data, ok := nbt.CompoundView(t)
 		if !ok {
@@ -838,7 +848,7 @@ func (m *Mob) angerFields(c mobCodec) {
 			ticks = int(legacy)
 		}
 	})
-	c.field("angry_at", tagIf(hasTarget, nbt.UUIDToIntArray(target)), func(t nbt.Tag) { target, hasTarget = nbt.UUIDElement(t) })
+	c.field("angry_at", c.uuidTag(hasTarget, target), func(t nbt.Tag) { target, hasTarget = nbt.UUIDElement(t) })
 	if c.load {
 		m.SetAnger(ticks, target, hasTarget)
 		m.anger.neverAngered = never
