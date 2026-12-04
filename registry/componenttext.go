@@ -136,11 +136,13 @@ func textSyntaxMessage(s string, err *commandsyntax.Error) string {
 	return msg + " at position " + strconv.Itoa(cursor) + ": " + context + "<--[HERE]"
 }
 
-// vanilla: DataSources.CODEC
 func textDataSourceMalformed(fields nbt.Compound) string {
 	raw, typed := fields["source"]
 	if !typed {
 		for _, source := range []string{"entity", "block", "storage"} {
+			if _, present := fields[source]; !present {
+				continue
+			}
 			if textDataSourceFieldMalformed(source, fields) == "" {
 				return ""
 			}
@@ -166,12 +168,17 @@ func textDataSourceFieldMalformed(source string, fields nbt.Compound) string {
 	}
 }
 
-// vanilla: ObjectInfos.CODEC
 func textObjectDiagnostic(fields nbt.Compound) (string, bool) {
 	raw, typed := fields["object"]
 	if !typed {
-		for _, kind := range []string{"atlas", "player"} {
-			if msg, _ := textObjectFieldsDiagnostic(kind, fields); msg == "" {
+		for _, candidate := range []struct{ kind, required string }{
+			{"atlas", "sprite"},
+			{"player", "player"},
+		} {
+			if _, present := fields[candidate.required]; !present {
+				continue
+			}
+			if msg, _ := textObjectFieldsDiagnostic(candidate.kind, fields); msg == "" {
 				return "", true
 			}
 		}
