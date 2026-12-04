@@ -86,12 +86,6 @@ type spellState struct {
 // Spell is the spellcasting metadata byte.
 func (m *Mob) Spell() uint8 { return m.spell.current }
 
-// SpellTicks is spellCastingTickCount, what a saved evoker keeps.
-func (m *Mob) SpellTicks() int { return m.spell.castTicks }
-
-// SetSpellTicks restores spellCastingTickCount.
-func (m *Mob) SetSpellTicks(ticks int) { m.spell.castTicks = ticks }
-
 // spellCastSound is getCastingSoundEvent.
 func spellCastSound(t MobType) registry.Sound {
 	if t == TypeIllusioner {
