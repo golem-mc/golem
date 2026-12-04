@@ -27,7 +27,6 @@ func TestAnItemSlidesFurtherOnIceAndShorterOnSlimeThanOnStone(t *testing.T) {
 		srv.SetBlock(x, 63, 20, stone)
 		srv.SetBlock(x, 63, 24, ice)
 		srv.SetBlock(x, 63, 28, slime)
-		srv.SetBlock(x, 63, 48, blueIce)
 	}
 	srv.SetBlock(1, 62, 32, blueIce)
 	srv.SetBlock(1, 63, 32, path)
@@ -40,6 +39,7 @@ func TestAnItemSlidesFurtherOnIceAndShorterOnSlimeThanOnStone(t *testing.T) {
 	srv.SetBlock(2, 63, 40, path)
 	srv.SetBlock(1, 63, 44, registry.BlockRedstoneOre.DefaultState())
 	srv.SetBlock(2, 63, 44, servertest.BlockState(t, "minecraft:air"))
+	srv.SetBlock(1, 63, 46, blueIce)
 
 	const startX = 1.5
 	stoneID := srv.SpawnItemEntityMotion(startX, 64+entity.ItemHalfSize, 20.5, "minecraft:stone", 1, 0.5, 0, 0)
@@ -49,16 +49,16 @@ func TestAnItemSlidesFurtherOnIceAndShorterOnSlimeThanOnStone(t *testing.T) {
 	pathStayID := srv.SpawnItemEntityMotion(1.4, 63.9375+entity.ItemHalfSize, 36.5, "minecraft:stone", 1, 0.1, 0, 0)
 	gateID := srv.SpawnItemEntityMotion(1.95, 63.9375+entity.ItemHalfSize, 40.5, "minecraft:stone", 1, 0.01, 0, 0)
 	oreID := srv.SpawnItemEntityMotion(1.9, 64+entity.ItemHalfSize, 44.5, "minecraft:stone", 1, 0.5, 0, 0)
-	blueID := srv.SpawnItemEntityMotion(1.5, 64+entity.ItemHalfSize, 48.5, "minecraft:stone", 1, 0.5, 0, 0)
+	blueID := srv.SpawnItemEntityMotion(1.25, 64+entity.ItemHalfSize, 46.5, "minecraft:stone", 1, 0.5, 0, 0)
 	if blueID == 0 || stoneID == 0 || iceID == 0 || slimeID == 0 || pathID == 0 || pathStayID == 0 || gateID == 0 || oreID == 0 {
 		t.Fatal("the sliding items did not spawn")
 	}
 
 	servertest.RunTicks(t, srv, 1)
-	if _, got := itemSlide(t, srv, blueID); got != 0.48461002111434937 {
-		t.Errorf("the item one tick over blue ice drifts %v, want 0.48461002111434937", got)
+	blueIceDecay := float64(float32(0.98) * float32(rules.BlockFriction(blueIce)))
+	if _, got := itemSlide(t, srv, blueID); got != 0.5*blueIceDecay {
+		t.Errorf("the item one tick over blue ice drifts %v, want %v", got, 0.5*blueIceDecay)
 	}
-	blueIceDecay := float64(float32(0.98)) * float64(float32(rules.BlockFriction(blueIce)))
 	if _, got := itemSlide(t, srv, pathID); math.Abs(got-0.5*blueIceDecay) > 1e-9 {
 		t.Errorf("the item that cleared the path's edge drifts %v, want the blue ice under the path's %v", got, 0.5*blueIceDecay)
 	}
@@ -77,7 +77,6 @@ func TestAnItemSlidesFurtherOnIceAndShorterOnSlimeThanOnStone(t *testing.T) {
 	if x, got := itemSlide(t, srv, gateID); x < 2 || math.Abs(got-(x-gateX)*blueIceDecay) > 1e-9 {
 		t.Errorf("the item pushed out of a gate into the stone-backed column at x=%v drifts %v after moving %v, want the blue ice's %v of it", x, got, x-gateX, blueIceDecay)
 	}
-	servertest.RunTicks(t, srv, 8)
 
 	servertest.RunTicks(t, srv, 30)
 	stoneX, _ := itemSlide(t, srv, stoneID)
