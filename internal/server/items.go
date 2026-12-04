@@ -485,7 +485,7 @@ func (s *Server) tickItems() {
 		asks.hearHurts(it)
 		var events []entity.ItemEvent
 		if it.riding() {
-			events = it.item.RideTick(colliders[it.w])
+			events = it.item.RideTick(colliders[it.w], n.query)
 		} else {
 			events = it.item.Step(colliders[it.w], n.query)
 		}

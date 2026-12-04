@@ -406,11 +406,20 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 
 // RideTick runs the item's counters where its vehicle left it.
 // vanilla: Entity.rideTick, ItemEntity.tick
-func (it *Item) RideTick(w World) []ItemEvent {
+func (it *Item) RideTick(w World, near func(*Item) []*Item) []ItemEvent {
 	it.VX, it.VY, it.VZ = 0, 0, 0
 	it.OnGround = false
 	it.LandedFall = 0
-	return it.step(w, nil, true)
+	return it.step(w, near, true)
+}
+
+// mergeScan runs the merge scan on its schedule (every 2nd tick after
+// crossing into another block, every 40th otherwise).
+// vanilla: ItemEntity.tick
+func (it *Item) mergeScan(oldX, oldY, oldZ float64, near func(*Item) []*Item) {
+	if it.tickCount%mergeScanPeriod(it.crossedABlockThisTick(oldX, oldY, oldZ)) == 0 {
+		it.mergeWithNeighbours(near)
+	}
 }
 
 func (it *Item) step(w World, near func(*Item) []*Item, riding bool) []ItemEvent {
@@ -460,6 +469,7 @@ func (it *Item) step(w World, near func(*Item) []*Item, riding bool) []ItemEvent
 	}
 
 	if riding {
+		it.mergeScan(oldX, oldY, oldZ, near)
 		it.ageOneTick()
 		return events
 	}
@@ -526,9 +536,7 @@ func (it *Item) step(w World, near func(*Item) []*Item, riding bool) []ItemEvent
 	// The merge scan on its schedule (every 2nd tick moving, 40th settled),
 	// only for an item that can take more; from there it is
 	// mergeWithNeighbours.
-	if it.tickCount%mergeScanPeriod(it.crossedABlockThisTick(oldX, oldY, oldZ)) == 0 {
-		it.mergeWithNeighbours(near)
-	}
+	it.mergeScan(oldX, oldY, oldZ, near)
 
 	it.ageOneTick()
 
