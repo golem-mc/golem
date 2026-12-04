@@ -32,7 +32,7 @@ func (c *client) useOnCat(ent *mobEntity, hand int32, held protocol.ItemStack) (
 			}
 		}
 		m.Persistence = true
-		eat, silent, x, y, z, variant := m.Sounds().Eat, m.Silent, m.X, m.Y, m.Z, m.Variant
+		eat, silent, x, y, z := m.Sounds().Eat, m.Silent, m.X, m.Y, m.Z
 		s.mobsMu.Unlock()
 		c.spendHeld(hand)
 		if !silent {
@@ -41,7 +41,7 @@ func (c *client) useOnCat(ent *mobEntity, hand int32, held protocol.ItemStack) (
 		status := uint8(protocol.EntityEventTameFailed)
 		if tamed {
 			status = protocol.EntityEventTamed
-			c.tameAnimalAdvancements(m.Type.Name(), variant, s.mobLoot(ent))
+			c.tameAnimalAdvancements(s.mobLoot(ent))
 		}
 		s.broadcastWorld(ent.w, protocol.IDPlayEntityEvent, entityEventPayload(m.ID, status))
 		return true, nil

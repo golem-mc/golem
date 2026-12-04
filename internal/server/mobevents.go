@@ -13,7 +13,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
-	"math"
 )
 
 func (t *mobDimTick) despawn(fx *mobEffects, m *entity.Mob) *mobEntity {
@@ -513,17 +512,9 @@ func (t *mobDimTick) killCredit(fx *mobEffects, in *mobTickInputs, ev entity.Mob
 			k.scoreKill(scoreboard.Holder{Name: ent.uuidText, Display: func() nbt.Tag {
 				return protocol.TextTag(entityDisplayName(s.scoreboard, typeName, id, custom))
 			}}, false)
-			victim := s.advancementEntity(ev.Mob.Type.Name(), w)
-			if ev.Mob.HurtByPlayer {
-				victim.Direct = ev.Mob.BlowDirect
-			}
-			victim.Captain = ev.Mob.Captain()
-			at := k.Position()
-			victim.Distance = math.Hypot(at.X-ev.Mob.X, at.Z-ev.Mob.Z)
 			loot := frozenMobLoot(ev.Mob)
-			victim.Loot = func() rules.LootEntity { return *loot }
-			victim.Blow = killingBlow(k, ev.Mob)
-			k.killedEntityAdvancements(victim)
+			loot.Place = mobPlace(ev.Mob)
+			k.killedEntityAdvancements(advancement.Entity{Loot: func() rules.LootEntity { return *loot }, Blow: killingBlow(k, ev.Mob)})
 		}
 	}
 	if ev.Mob.HurtByPlayer {

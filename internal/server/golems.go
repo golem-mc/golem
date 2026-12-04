@@ -55,7 +55,7 @@ func (s *Server) summonedBuildAdvancements(w *world.World, built *mobEntity, x, 
 		d := c.dims(c.player.Appearance().Pose)
 		if math.Abs(p.X-x) < (width+d.Width)/2+reach && math.Abs(p.Z-z) < (width+d.Width)/2+reach &&
 			p.Y < y+height+reach && p.Y+d.Height > y-reach {
-			c.summonedEntityAdvancements(kind.Name(), loot)
+			c.summonedEntityAdvancements(loot)
 		}
 	}
 }

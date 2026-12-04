@@ -286,7 +286,7 @@ func (s *Server) hurtMannequinFx(ent *mannequinEntity, amount float64, damageTyp
 }
 
 func (s *Server) mannequinVictim(ent *mannequinEntity, fx mannequinHurt, attacker, direct func() rules.LootEntity, indirect bool) advancement.Entity {
-	return advancement.Entity{Type: mannequinEntityID, Loot: func() rules.LootEntity {
+	return advancement.Entity{Loot: func() rules.LootEntity {
 		return rules.LootEntity{Type: mannequinEntityID, ScoreHolder: ent.uuid.String()}
 	}, Blow: &advancement.Blow{Dealt: fx.dealt, Taken: fx.taken, Type: fx.typ, Attacker: attacker, Direct: direct, Indirect: indirect}}
 }

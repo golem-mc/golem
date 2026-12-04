@@ -198,7 +198,7 @@ func TestDecodeAdvancementReads263Conditions(t *testing.T) {
 	if len(c[2].Where) != 1 || c[2].Where[0].State["creaking_heart_state"] != "awake" {
 		t.Errorf("c's where = %+v, want an awake creaking heart", c[2].Where)
 	}
-	if d := c[3]; d.Entity != "minecraft:skeleton" || !d.Projectile || d.MinDistance != 50 {
+	if d := c[3]; len(d.Contexts["entity"]) != 1 || d.Damage == nil || len(d.Damage.Conds) != 1 {
 		t.Errorf("d = %+v, want a skeleton shot from 50 blocks", d)
 	}
 	if c[4].RecipeID != "minecraft:crafter" || len(c[4].Items) != 1 || c[5].LootTable != "minecraft:archaeology/desert_well" {

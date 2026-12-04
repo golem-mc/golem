@@ -332,7 +332,7 @@ func (s *Server) blastMobs(b blast, in *blastInputs, fx *blastEffects) {
 				if cause.directID != 0 {
 					blow.Direct = func() rules.LootEntity { return direct }
 				}
-				k.hurtEntityAdvancements(advancement.Entity{Type: h.kind.Name(), Loot: s.mobLoot(h.ent), Blow: &blow})
+				k.hurtEntityAdvancements(advancement.Entity{Loot: s.mobLoot(h.ent), Blow: &blow})
 			}
 		}
 	}

@@ -209,7 +209,10 @@ func (r *lootReader) itemPredicate(p obj, where string) string {
 	if !keysWithin(predicates, "minecraft:enchantments", "minecraft:stored_enchantments", "minecraft:dyed_color", "minecraft:map_id") {
 		fail("%s: unsupported item component predicate", where)
 	}
-	if !keysWithin(p, "items", "predicates") {
+	if p.has("components") {
+		parts = append(parts, "Full: itemPredicateSNBT("+gogen.Quote(snbt(map[string]any(p)))+")")
+	}
+	if !keysWithin(p, "items", "predicates", "components") {
 		// A count or a component matcher the tables do not use would be read
 		// as absence, which would read the wrong drops.
 		fail("%s: item predicate fields %v are ones the reading does not know", where, sortedKeys(p))
@@ -249,9 +252,29 @@ func (r *lootReader) entityPredicate(p obj, where string) string {
 		}
 		fields = append(fields, "Vehicle: "+gogen.Quote(lootQualified(value)))
 	}
+	if p.has("minecraft:location") {
+		location := asObj(p["minecraft:location"], "a location predicate")
+		if !keysAre(location, "dimension") {
+			fail("%s: location predicate %v is one the reading does not know", where, map[string]any(location))
+		}
+		fields = append(fields, "Location: &LootLocationCheck{Dimension: "+gogen.Quote(lootQualified(location.str("dimension")))+"}")
+	}
+	if p.has("minecraft:distance") {
+		fields = append(fields, "Distance: &"+goDistance(distanceOf(where, p["minecraft:distance"])))
+	}
 	components, _ := p.obj("minecraft:components")
-	if !keysWithin(components, "minecraft:sheep/color", "minecraft:mooshroom/variant", "minecraft:chicken/variant") {
-		fail("%s: entity components %v are ones the reading does not know", where, sortedKeys(components))
+	var variants []string
+	for _, key := range sortedKeys(components) {
+		switch key {
+		case "minecraft:sheep/color", "minecraft:mooshroom/variant", "minecraft:chicken/variant":
+		case "minecraft:cat/variant", "minecraft:wolf/variant", "minecraft:frog/variant":
+			variants = append(variants, gogen.Quote(key)+": "+gogen.Quote(lootQualified(components.str(key))))
+		default:
+			fail("%s: entity components %v are ones the reading does not know", where, sortedKeys(components))
+		}
+	}
+	if len(variants) > 0 {
+		fields = append(fields, "Components: map[string]string{"+strings.Join(variants, ", ")+"}")
 	}
 	if components.has("minecraft:sheep/color") {
 		fields = append(fields, "SheepColour: "+gogen.Quote(components.str("minecraft:sheep/color")))
@@ -328,18 +351,23 @@ func (r *lootReader) entityPredicate(p obj, where string) string {
 		}
 	}
 	equipment, _ := p.obj("minecraft:equipment")
-	if !keysWithin(equipment, "mainhand") {
-		fail("%s: equipment slots %v are ones the reading does not know", where, sortedKeys(equipment))
+	for _, slot := range sortedKeys(equipment) {
+		field, known := equipmentFields[slot]
+		if !known {
+			fail("%s: equipment slots %v are ones the reading does not know", where, sortedKeys(equipment))
+		}
+		fields = append(fields, fmt.Sprintf("%s: lootItem(%s)", field, r.itemPredicate(asObj(equipment[slot], "an equipment predicate"), where)))
 	}
-	if equipment.has("mainhand") {
-		fields = append(fields, fmt.Sprintf("Mainhand: lootItem(%s)", r.itemPredicate(asObj(equipment["mainhand"], "a mainhand predicate"), where)))
-	}
-	if !keysWithin(p, "minecraft:flags", "minecraft:vehicle", "minecraft:components", "minecraft:type_specific/sheep",
+	if !keysWithin(p, "minecraft:flags", "minecraft:vehicle", "minecraft:components", "minecraft:type_specific/sheep", "minecraft:location", "minecraft:distance",
 		"minecraft:type_specific/cube_mob", "minecraft:type_specific/raider", "minecraft:entity_type", "minecraft:equipment",
 		"minecraft:periodic_tick", "minecraft:movement", "minecraft:movement_affected_by", "minecraft:type_specific/fishing_hook") {
 		fail("%s: entity predicate keys %v are ones the reading does not know", where, sortedKeys(p))
 	}
 	return "LootEntityPredicate{" + strings.Join(fields, ", ") + "}"
+}
+
+var equipmentFields = map[string]string{
+	"head": "Head", "chest": "Chest", "legs": "Legs", "feet": "Feet", "body": "Body", "mainhand": "Mainhand", "offhand": "Offhand",
 }
 
 func stateProperties(props obj) string {

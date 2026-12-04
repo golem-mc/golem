@@ -66,14 +66,6 @@ func qualifiedID(s, what string) string {
 // advancementFrames are AdvancementType's ordinals.
 var advancementFrames = map[string]int32{"task": 0, "challenge": 1, "goal": 2}
 
-// variantComponents are the variant components an entity predicate may test,
-// with the entity type that carries each.
-var variantComponents = map[string]string{
-	"minecraft:cat/variant":  "minecraft:cat",
-	"minecraft:frog/variant": "minecraft:frog",
-	"minecraft:wolf/variant": "minecraft:wolf",
-}
-
 // DecodeAdvancement reads one advancement file; id is the file's resource
 // id. A file without criteria, or with requirements that do not name exactly
 // its criteria, is refused as vanilla refuses it.
@@ -325,12 +317,11 @@ func (decoder ResourceDecoder) advSetTestedItem(c *registry.AdvancementCriterion
 	}
 }
 
-type advEntity struct{ typ, dimension, variant string }
+type advEntity struct{ typ, dimension string }
 
-// advEntityPredicate reads an entity's type and dimension (and its variant
-// when variants is set) out of a trigger's entity contexts, or false for a
-// predicate beyond them.
-func advEntityPredicate(contexts any, variants bool) (advEntity, bool) {
+// advEntityPredicate reads an entity's type and dimension out of a trigger's
+// entity contexts, or false for a predicate beyond them.
+func advEntityPredicate(contexts any) (advEntity, bool) {
 	var out advEntity
 	if contexts == nil {
 		return out, true
@@ -343,47 +334,19 @@ func advEntityPredicate(contexts any, variants bool) (advEntity, bool) {
 	if len(l) != 1 || !advThisProperties(first) {
 		return advEntity{}, false
 	}
-	predicate := asObjOr(first["predicate"])
-	var typ string
-	for _, key := range sortedKeys(predicate) {
-		value := predicate[key]
+	for key, value := range asObjOr(first["predicate"]) {
 		switch {
 		case key == "minecraft:entity_type":
-			typ, _ = value.(string)
-			typ = qualifyRef(typ)
+			typ, _ := value.(string)
+			out.typ = qualifyRef(typ)
 		case key == "minecraft:location" && keysAre(asObjOr(value), "dimension"):
 			dimension, _ := asObjOr(value)["dimension"].(string)
 			out.dimension = qualifyRef(dimension)
-		case variants && key == "minecraft:components" && len(asObjOr(value)) == 1 && variantComponent(asObjOr(value)) != "":
-			comp := variantComponent(asObjOr(value))
-			out.variant = qualifyRef(asObjOr(value)[comp].(string))
-			out.typ = variantComponents[comp]
 		default:
 			return advEntity{}, false
 		}
 	}
-	if typ != "" {
-		if out.typ != "" && out.typ != typ {
-			fail("an entity_type of %s beside a variant of %s", typ, out.typ)
-		}
-		out.typ = typ
-	}
 	return out, true
-}
-
-// variantComponent is the one key of a components object when it names a
-// variantComponents entry held as a string.
-func variantComponent(components obj) string {
-	for k, v := range components {
-		if _, known := variantComponents[k]; !known {
-			return ""
-		}
-		if _, isString := v.(string); !isString {
-			return ""
-		}
-		return k
-	}
-	return ""
 }
 
 func advBlockCheck(blocks any, state obj, offset [3]int32) (registry.AdvancementCondition, bool) {
@@ -545,11 +508,14 @@ func (decoder ResourceDecoder) advCriterion(id, name string, value obj) registry
 		fail("unknown trigger %s", trigger)
 	}
 	conditions := advContexts(asObjOr(value["conditions"]))
+	if keys := advLootKeys(trigger); keys != nil {
+		return decoder.advLootContexts(name, trigger, conditions, keys)
+	}
 	c := decoder.advTrigger(name, trigger, conditions)
 	if !c.Unmodelled {
 		return c
 	}
-	if read := decoder.advLootContexts(name, trigger, conditions, c); !read.Unmodelled {
+	if read := decoder.advLootContexts(name, trigger, conditions, []string{"player"}); !read.Unmodelled {
 		return read
 	}
 	if combat, ok := decoder.advCombat(name, trigger, conditions); ok {
@@ -559,11 +525,10 @@ func (decoder ResourceDecoder) advCriterion(id, name string, value obj) registry
 }
 
 // advCombat reads a player_hurt_entity, entity_hurt_player,
-// player_killed_entity or entity_killed_player criterion in full, for the
-// shapes the bespoke readers leave unmodelled: the player and entity
-// conditions as loot conditions, and the damage or killing blow as an
-// AdvancementDamage. ok is false for another trigger or a condition outside
-// these or one the loot codec refuses.
+// player_killed_entity or entity_killed_player criterion with conditions in
+// full: the player and entity conditions as loot conditions, and the damage
+// or killing blow as an AdvancementDamage. ok is false for another trigger or
+// a condition outside these or one the loot codec refuses.
 // vanilla: PlayerHurtEntityTrigger, EntityHurtPlayerTrigger, KilledTrigger
 func (decoder ResourceDecoder) advCombat(name, trigger string, conditions obj) (c registry.AdvancementCriterion, ok bool) {
 	var blowKey string
@@ -581,7 +546,7 @@ func (decoder ResourceDecoder) advCombat(name, trigger string, conditions obj) (
 	if !keysWithin(conditions, "player", "entity", blowKey) || !entity && conditions["entity"] != nil {
 		return c, false
 	}
-	c = registry.AdvancementCriterion{Name: name, Trigger: trigger, Damage: &registry.AdvancementDamage{}}
+	c = registry.AdvancementCriterion{Name: name, Trigger: trigger}
 	if v, has := conditions["player"]; has {
 		if c.Player, ok = decoder.advLootConditions(v); !ok {
 			return c, false
@@ -594,6 +559,10 @@ func (decoder ResourceDecoder) advCombat(name, trigger string, conditions obj) (
 		}
 		c.Contexts = map[string][]registry.LootCondition{"entity": conds}
 	}
+	if _, has := conditions[blowKey]; !has && blowKey == "killing_blow" {
+		return c, true
+	}
+	c.Damage = &registry.AdvancementDamage{}
 	blow := asObjOr(conditions[blowKey])
 	if blowKey == "damage" {
 		if !keysWithin(blow, "dealt", "taken", "blocked", "type", "source_entity") {
@@ -634,26 +603,22 @@ func (decoder ResourceDecoder) advCombat(name, trigger string, conditions obj) (
 	return c, ok
 }
 
-// advLootContexts re-reads a criterion the bespoke readers left unmodelled
-// without its entity conditions, which it keeps as the loot codec's decoding,
-// or returns unmodelled when it still is without them or the codec refuses one.
-func (decoder ResourceDecoder) advLootContexts(name, trigger string, conditions obj, unmodelled registry.AdvancementCriterion) registry.AdvancementCriterion {
+// advLootContexts reads a criterion with its conditions under keys as the
+// loot codec's decoding, unmodelled when the rest is or the codec refuses one.
+func (decoder ResourceDecoder) advLootContexts(name, trigger string, conditions obj, keys []string) registry.AdvancementCriterion {
 	rest := maps.Clone(conditions)
-	var keys []string
-	for _, key := range advLootKeys(trigger) {
-		if _, ok := conditions[key]; ok {
-			delete(rest, key)
-			keys = append(keys, key)
-		}
-	}
-	if len(keys) == 0 {
-		return unmodelled
+	for _, key := range keys {
+		delete(rest, key)
 	}
 	c := decoder.advTrigger(name, trigger, rest)
+	unmodelled := registry.AdvancementCriterion{Name: name, Trigger: trigger, Unmodelled: true}
 	if c.Unmodelled {
 		return unmodelled
 	}
 	for _, key := range keys {
+		if _, ok := conditions[key]; !ok {
+			continue
+		}
 		switch key {
 		case "victims":
 			victims, isList := conditions[key].([]any)
@@ -726,8 +691,8 @@ func advTyped(v any) any {
 	return c
 }
 
-// advLootKeys are the context conditions of a trigger that can be tested
-// as loot conditions with the trigger's entities.
+// advLootKeys are the context conditions of a trigger read only as loot
+// conditions, nil for one whose player condition the bespoke readers try first.
 // vanilla: the ContextAwarePredicate fields of each *Trigger.TriggerInstance
 func advLootKeys(trigger string) []string {
 	switch trigger {
@@ -738,12 +703,10 @@ func advLootKeys(trigger string) []string {
 		return []string{"player", "parent", "partner", "child"}
 	case "minecraft:cured_zombie_villager":
 		return []string{"player", "zombie", "villager"}
-	case "minecraft:effects_changed":
-		return []string{"player"}
 	case "minecraft:killed_by_arrow", "minecraft:channeled_lightning":
 		return []string{"player", "victims"}
 	}
-	return []string{"player"}
+	return nil
 }
 
 // advTrigger reads the conditions the server tests of one trigger.
@@ -778,7 +741,7 @@ func (decoder ResourceDecoder) advTrigger(name, trigger string, conditions obj) 
 		advBrewedPotion(&c, conditions["potion"])
 	case "minecraft:slept_in_bed":
 		only()
-	case "minecraft:entity_killed_player", "minecraft:cured_zombie_villager", "minecraft:tick":
+	case "minecraft:player_killed_entity", "minecraft:entity_killed_player", "minecraft:cured_zombie_villager", "minecraft:tick":
 		c.Unmodelled = len(conditions) > 0
 	case "minecraft:changed_dimension":
 		only("from", "to")
@@ -875,62 +838,12 @@ func advCondition(v any) any {
 func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCriterion, conditions obj) {
 	only := func(keys ...string) { advOnly(c, conditions, keys...) }
 	switch c.Trigger {
-	case "minecraft:player_killed_entity":
-		only("entity", "killing_blow")
-		contexts, minDistance, distOK := advHorizontalDistance(conditions["entity"])
-		e, captain, ok := advCaptainPredicate(contexts)
-		direct, projectile, blowOK := advKillingBlowDirect(conditions["killing_blow"])
-		if !ok || !blowOK || !distOK {
-			c.Unmodelled = true
-		} else {
-			c.Entity, c.Dimension, c.Direct, c.Captain = e.typ, e.dimension, direct, captain
-			c.Projectile, c.MinDistance = projectile, minDistance
-		}
-	case "minecraft:player_interacted_with_entity", "minecraft:player_sheared_equipment":
-		only("item", "entity", "player")
+	case "minecraft:player_interacted_with_entity", "minecraft:player_sheared_equipment",
+		"minecraft:thrown_item_picked_up_by_entity", "minecraft:thrown_item_picked_up_by_player":
+		only("item")
 		decoder.advSetTestedItem(c, conditions, "item")
-		e, baby, adult, body, undamaged, ok := decoder.advBodyPredicate(conditions["entity"])
-		c.Entity, c.Variant, c.Baby, c.Adult, c.Body, c.BodyUndamaged = e.typ, e.variant, baby, adult, body, undamaged
-		c.Unmodelled = c.Unmodelled || !ok
-		if player, has := conditions["player"]; has {
-			worn, ok := decoder.advNotWearing(player)
-			c.NotWearing, c.Unmodelled = worn, c.Unmodelled || !ok
-		}
-	case "minecraft:thrown_item_picked_up_by_entity", "minecraft:thrown_item_picked_up_by_player":
-		only("item", "entity", "player")
-		decoder.advSetTestedItem(c, conditions, "item")
-		e, adult, ok := advAdultPredicate(conditions["entity"])
-		c.Entity, c.Adult = e.typ, adult
-		c.Unmodelled = c.Unmodelled || !ok || e.dimension != ""
-		if player, has := conditions["player"]; has {
-			worn, ok := decoder.advNotWearing(player)
-			c.NotWearing, c.Unmodelled = worn, c.Unmodelled || !ok
-		}
-	case "minecraft:bred_animals":
-		only("child", "parent", "partner")
-		for _, key := range []string{"child", "parent", "partner"} {
-			e, ok := advEntityPredicate(conditions[key], false)
-			if !ok || e.dimension != "" {
-				c.Unmodelled = true
-				continue
-			}
-			switch key {
-			case "child":
-				c.Child = e.typ
-			case "parent":
-				c.Parent = e.typ
-			case "partner":
-				c.Partner = e.typ
-			}
-		}
-	case "minecraft:tame_animal", "minecraft:summoned_entity":
-		only("entity")
-		e, ok := advEntityPredicate(conditions["entity"], true)
-		if !ok || e.dimension != "" {
-			c.Unmodelled = true
-		} else {
-			c.Entity, c.Variant = e.typ, e.variant
-		}
+	case "minecraft:bred_animals", "minecraft:tame_animal", "minecraft:summoned_entity", "minecraft:channeled_lightning":
+		only()
 	case "minecraft:location":
 		decoder.advLocationTrigger(c, conditions)
 	case "minecraft:placed_block", "minecraft:item_used_on_block", "minecraft:allay_drop_item_on_block",
@@ -960,22 +873,18 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 				c.EffectStates = states
 			}
 		}
-		source, ok := advEntityPredicate(conditions["source"], true)
+		source, ok := advEntityPredicate(conditions["source"])
 		c.Entity = source.typ
 		_, hasSource := conditions["source"]
-		c.Unmodelled = c.Unmodelled || !ok || source.dimension != "" || source.variant != "" || hasSource && source.typ == ""
+		c.Unmodelled = c.Unmodelled || !ok || source.dimension != "" || hasSource && source.typ == ""
 	case "minecraft:player_hurt_entity":
 		decoder.advHurtEntity(c, conditions)
 	case "minecraft:killed_by_arrow":
-		only("fired_from_weapon", "victims", "unique_entity_types")
+		only("fired_from_weapon", "unique_entity_types")
 		decoder.advSetTestedItem(c, conditions, "fired_from_weapon")
-		advVictims(c, conditions)
 		if v, ok := conditions["unique_entity_types"]; ok {
 			c.UniqueMin, c.UniqueMax = advRange("unique entity types", v)
 		}
-	case "minecraft:channeled_lightning":
-		only("victims")
-		advVictims(c, conditions)
 	case "minecraft:spear_mobs":
 		only("count")
 		if v, ok := conditions["count"]; ok {
@@ -1043,18 +952,6 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 		advBeeNest(c, conditions)
 	}
 	// Any other trigger is never fired, whatever its conditions.
-}
-
-// advVictims reads a victims list of entity type predicates.
-func advVictims(c *registry.AdvancementCriterion, conditions obj) {
-	for _, victim := range list(conditions["victims"], "victims") {
-		e, ok := advEntityPredicate(victim, false)
-		if !ok || e.dimension != "" {
-			c.Unmodelled = true
-		} else {
-			c.Victims = append(c.Victims, e.typ)
-		}
-	}
 }
 
 // advLocationTrigger reads the player's biome, structure, feet slot and
@@ -1194,7 +1091,7 @@ func advFallAfterExplosion(c *registry.AdvancementCriterion, conditions obj) {
 		y, ok := advPositionY(asObjOr(start))
 		c.StartY, c.Unmodelled = y, c.Unmodelled || !ok
 	}
-	cause, ok := advEntityPredicate(conditions["cause"], false)
+	cause, ok := advEntityPredicate(conditions["cause"])
 	if !ok || cause.dimension != "" {
 		c.Unmodelled = true
 	}
@@ -1213,23 +1110,6 @@ func advDistance(c *registry.AdvancementCriterion, distance obj) {
 			*r = advDoubleRange("distance "+k, v)
 		}
 	}
-}
-
-// advKillingBlowDirect reads a killing_blow predicate: none, any projectile
-// damage, or projectile damage by one entity type. ok is false for any other
-// shape.
-func advKillingBlowDirect(blow any) (direct string, projectile, ok bool) {
-	if blow == nil {
-		return "", false, true
-	}
-	predicate := asObjOr(blow)
-	if keysAre(predicate, "tags") && advTagIs(predicate["tags"], "minecraft:is_projectile") {
-		return "", true, true
-	}
-	direct, _ = asObjOr(predicate["direct_entity"])["minecraft:entity_type"].(string)
-	ok = keysAre(predicate, "direct_entity", "tags") && keysAre(asObjOr(predicate["direct_entity"]), "minecraft:entity_type") &&
-		advTagIs(predicate["tags"], "minecraft:is_projectile") && direct != ""
-	return qualifyRef(direct), false, ok
 }
 
 // advTagIs reports whether tags is the one tag predicate expecting tag. 26.3
@@ -1271,100 +1151,6 @@ func advStrip(contexts any, key string) (rest, value any, has bool) {
 	stripped := maps.Clone(first)
 	stripped["predicate"] = p
 	return []any{stripped}, value, true
-}
-
-// advHorizontalDistance takes a minimum horizontal distance out of an entity
-// predicate, returning the contexts without it; ok is false for any other
-// distance.
-// vanilla: DistancePredicate.matches
-func advHorizontalDistance(contexts any) (rest any, minimum float64, ok bool) {
-	rest, dist, has := advStrip(contexts, "minecraft:distance")
-	if !has {
-		return contexts, 0, true
-	}
-	d := asObjOr(dist)
-	h := asObjOr(d["horizontal"])
-	minimum, isNum := num(h["min"])
-	if !keysAre(d, "horizontal") || !keysAre(h, "min") || !isNum {
-		return contexts, 0, false
-	}
-	return rest, minimum, true
-}
-
-// advCaptainPredicate is advEntityPredicate that may also want a raid
-// captain: the ominous banner on the head, judged by the item alone as
-// Raider.isCaptain does.
-func advCaptainPredicate(contexts any) (e advEntity, captain, ok bool) {
-	rest, equipment, has := advStrip(contexts, "minecraft:equipment")
-	e, ok = advEntityPredicate(rest, false)
-	if !has {
-		return e, false, ok
-	}
-	head := asObjOr(asObjOr(equipment)["head"])
-	item, _ := head["items"].(string)
-	if !keysAre(asObjOr(equipment), "head") || qualifyRef(item) != "minecraft:white_banner" {
-		return advEntity{}, false, false
-	}
-	return e, ok, ok
-}
-
-// advAdultPredicate is advEntityPredicate that may also want the entity not
-// to be a baby (flags of is_baby false alone).
-func advAdultPredicate(contexts any) (e advEntity, adult, ok bool) {
-	rest, baby, adult, ok := advBabyFlag(contexts)
-	if !ok || baby {
-		return advEntity{}, false, false
-	}
-	e, ok = advEntityPredicate(rest, false)
-	return e, adult, ok
-}
-
-// advBabyFlag strips flags of is_baby alone off an entity predicate: baby
-// when they want true, adult when false; ok is false for any other flags.
-func advBabyFlag(contexts any) (rest any, baby, adult, ok bool) {
-	rest, flags, has := advStrip(contexts, "minecraft:flags")
-	baby = reflect.DeepEqual(flags, map[string]any{"is_baby": true})
-	adult = reflect.DeepEqual(flags, map[string]any{"is_baby": false})
-	return rest, baby, adult, !has || baby || adult
-}
-
-// advNotWearing reads a player condition that the player wear an item of one
-// set in none of its armor slots: an inverted any_of of one equipment slot
-// each, covering the four with the same items. ok is false for any other
-// shape.
-func (decoder ResourceDecoder) advNotWearing(contexts any) (items []int32, ok bool) {
-	l, _ := contexts.([]any)
-	if len(l) != 1 {
-		return nil, false
-	}
-	inverted := asObjOr(l[0])
-	anyOf := asObjOr(inverted["term"])
-	if !keysAre(inverted, "condition", "term") || inverted["condition"] != "minecraft:inverted" ||
-		!keysAre(anyOf, "condition", "terms") || anyOf["condition"] != "minecraft:any_of" {
-		return nil, false
-	}
-	var slots []string
-	for i, t := range holderList(anyOf["terms"]) {
-		cond := asObjOr(t)
-		predicate := asObjOr(cond["predicate"])
-		equipment := asObjOr(predicate["minecraft:equipment"])
-		if !advThisProperties(cond) || !keysAre(predicate, "minecraft:equipment") || len(equipment) != 1 {
-			return nil, false
-		}
-		for slot, v := range equipment {
-			p := asObjOr(v)
-			if !keysAre(p, "items") {
-				return nil, false
-			}
-			got := decoder.advItems(p["items"])
-			if i > 0 && !slices.Equal(got, items) {
-				return nil, false
-			}
-			slots, items = append(slots, slot), got
-		}
-	}
-	slices.Sort(slots)
-	return items, slices.Equal(slots, []string{"chest", "feet", "head", "legs"})
 }
 
 // advLookingAt reads a player condition that only names the entity type the
@@ -1474,38 +1260,12 @@ func advLightningStrike(c *registry.AdvancementCriterion, conditions obj) {
 			}
 		}
 	}
-	e, ok := advEntityPredicate(conditions["bystander"], false)
+	e, ok := advEntityPredicate(conditions["bystander"])
 	if !ok || e.dimension != "" {
 		c.Unmodelled = true
 	} else {
 		c.Entity = e.typ
 	}
-}
-
-// advBodyPredicate reads an entity predicate of a type, variant and baby flag
-// with, optionally, an equipment.body item (and a damage of 0), or false for
-// one beyond them.
-func (decoder ResourceDecoder) advBodyPredicate(contexts any) (e advEntity, baby, adult bool, body []int32, undamaged, ok bool) {
-	rest, baby, adult, flagsOK := advBabyFlag(contexts)
-	rest, equipment, has := advStrip(rest, "minecraft:equipment")
-	e, ok = advEntityPredicate(rest, true)
-	ok = ok && flagsOK
-	if !has {
-		return e, baby, adult, nil, false, ok && e.dimension == ""
-	}
-	slot := asObjOr(asObjOr(equipment)["body"])
-	components := asObjOr(slot["components"])
-	if _, hasItems := slot["items"]; !ok || e.dimension != "" || !keysAre(asObjOr(equipment), "body") ||
-		!keysWithin(slot, "items", "components") || !hasItems || !keysWithin(components, "minecraft:damage") {
-		return advEntity{}, false, false, nil, false, false
-	}
-	if damage, has := components["minecraft:damage"]; has {
-		if n, isNum := num(damage); !isNum || n != 0 {
-			return advEntity{}, false, false, nil, false, false
-		}
-		undamaged = true
-	}
-	return e, baby, adult, decoder.advItems(slot["items"]), undamaged, true
 }
 
 // advHurtEntity reads a player_hurt_entity's modelled shapes: projectile
@@ -1629,7 +1389,7 @@ func (decoder ResourceDecoder) advRiding(c *registry.AdvancementCriterion, condi
 		return
 	}
 	rest, ride, riding := advStrip(v, "minecraft:vehicle")
-	e, ok := advEntityPredicate(rest, false)
+	e, ok := advEntityPredicate(rest)
 	c.Dimension = e.dimension
 	if v == nil || !ok || e.typ != "" {
 		c.Unmodelled = true

@@ -82,7 +82,6 @@ func (c *client) useOnWolf(ent *mobEntity, hand int32, held protocol.ItemStack, 
 			m.TameTo(c.player.UUID)
 		}
 	}
-	variant := m.Variant
 	if tamed {
 		m.Attributes().SetBase(registry.AttributeMaxHealth, m.MaxHealth)
 	}
@@ -91,20 +90,15 @@ func (c *client) useOnWolf(ent *mobEntity, hand int32, held protocol.ItemStack, 
 	status := uint8(protocol.EntityEventTameFailed)
 	if tamed {
 		status = protocol.EntityEventTamed
-		c.tameAnimalAdvancements(m.Type.Name(), variant, s.mobLoot(ent))
+		c.tameAnimalAdvancements(s.mobLoot(ent))
 	}
 	s.broadcastWorld(ent.w, protocol.IDPlayEntityEvent, entityEventPayload(m.ID, status))
 	c.useSwing = swingServer
 	return true, nil
 }
 
-func (s *Server) bodyInteraction(ent *mobEntity) advancement.EntityInteraction {
-	m := ent.mob
-	e := advancement.EntityInteraction{Type: m.Type.Name(), Baby: m.IsBaby(), Variant: m.Variant, Loot: s.mobLoot(ent)}
-	if !m.Body.Empty() {
-		e.Body, e.BodyDamage = m.Body.ItemID, m.Body.Damage
-	}
-	return e
+func (s *Server) bodyInteraction(ent *mobEntity) advancement.Entity {
+	return advancement.Entity{Loot: s.mobLoot(ent)}
 }
 
 func wolfScuteParticles(m *entity.Mob) []byte {

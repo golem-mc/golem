@@ -869,7 +869,7 @@ func (s *Server) arrowHitAdvancements(shooter *client, direct string, killed []s
 			progress.PlayerHurtEntity(*victim, now)
 		}
 		if killed != nil {
-			progress.KilledByArrow(killed, weapon, &advancement.Subjects{Victims: advancement.TypeOnly(killed), Distinct: true}, now)
+			progress.KilledByArrow(killed, weapon, now)
 		}
 	}
 }
