@@ -95,8 +95,6 @@ func BenchmarkCrossPortalsIdleHerd(b *testing.B) {
 	}
 }
 
-// BenchmarkCrossPortalsMountedMobs measures the portal pass with only mob
-// passengers standing in the portal's cells.
 func BenchmarkCrossPortalsMountedMobs(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	dim := s.allDims()[0]

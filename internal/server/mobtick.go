@@ -744,8 +744,6 @@ func (t *mobDimTick) crossPortals(fx *mobEffects) {
 			}
 			t.sulfurPortalCooling[m] = true
 		}
-		// Passengers skip portal contact and still step their cooldown.
-		// vanilla: Entity.canUsePortal, NetherPortalBlock.entityInside, EndPortalBlock.entityInside
 		var state uint16
 		if m.Vehicle == nil && !m.RidesVehicle && !m.Discarded() {
 			state = w.BlockAt(rules.BlockOf(m.X), rules.BlockOf(m.Y), rules.BlockOf(m.Z))
