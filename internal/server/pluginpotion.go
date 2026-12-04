@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// pendingSplash is a body a splash potion reached whose instances wait for
-// PotionSplashEvent: a mob by entity ID and UUID, or a player's client.
 type pendingSplash struct {
 	mob   int32
 	id    uuid.UUID
@@ -20,8 +18,6 @@ type pendingSplash struct {
 	src   instantSource
 }
 
-// pluginHandle is the plugin's handle on the mob or player, nil when the
-// body is gone.
 func (p pendingSplash) pluginHandle(s *Server) plugin.LivingEntity {
 	if p.c != nil {
 		return pluginPlayer{host: s.pluginAdapter, c: p.c}
@@ -33,10 +29,7 @@ func (p pendingSplash) pluginHandle(s *Server) plugin.LivingEntity {
 	return nil
 }
 
-// resolveSplash fires PotionSplashEvent for an effect splash and lands the
-// instances on the bodies it left in, at the intensity it set. No lock may
-// be held.
-// vanilla: ThrownSplashPotion.onHitAsPotion
+// Call with all server locks released.
 func (s *Server) resolveSplash(br thrownBreak) {
 	shl := br.potion
 	if !shl.splash || s.plugins == nil || !s.plugins.Has(pluginruntime.PotionSplash) {
@@ -84,8 +77,6 @@ func (s *Server) resolveSplash(br thrownBreak) {
 	}
 }
 
-// lingeringAllowed fires LingeringPotionSplashEvent and reports whether the
-// cloud may be left.
 func (s *Server) lingeringAllowed(br thrownBreak) bool {
 	if s.plugins == nil || !s.plugins.Has(pluginruntime.LingeringPotionSplash) {
 		return true
@@ -95,9 +86,6 @@ func (s *Server) lingeringAllowed(br thrownBreak) bool {
 	return !e.Cancelled()
 }
 
-// pluginPotion is the handle of a broken potion: the body is gone by the
-// time its event fires, so it answers its type, and its Shooter is the
-// thrower if one still stands in a world.
 type pluginPotion struct {
 	pluginRemoved
 	owner uuid.UUID
@@ -124,9 +112,6 @@ func (p pluginPotion) Shooter() (plugin.Entity, bool) {
 
 func (p pluginPotion) SetShooter(plugin.Entity) {}
 
-// heldCloudApply is a cloud's reach, its landing held back for
-// AreaEffectCloudApplyEvent: ids holds each reached mob's UUID (uuid.Nil for
-// a player or mannequin).
 type heldCloudApply struct {
 	it      *cloudEntity
 	dim     *dimension
@@ -135,7 +120,7 @@ type heldCloudApply struct {
 	ids     []uuid.UUID
 }
 
-// holdCloudApply files a cloud's reach for the event. The mob lock is held.
+// The caller holds the mob lock.
 func (s *Server) holdCloudApply(it *cloudEntity, dim *dimension, wt *cloudWorldTargets, reached []entity.CloudTarget) heldCloudApply {
 	h := heldCloudApply{it: it, dim: dim, wt: wt, reached: reached, ids: make([]uuid.UUID, len(reached))}
 	for i, t := range reached {
@@ -148,10 +133,7 @@ func (s *Server) holdCloudApply(it *cloudEntity, dim *dimension, wt *cloudWorldT
 	return h
 }
 
-// applyHeldClouds asks AreaEffectCloudApplyEvent for each held reach and
-// lands it on the mobs and players the listeners left in, then on the
-// mannequins, which the event does not name. No lock may be held.
-// vanilla: AreaEffectCloud.serverTick
+// Call with all server locks released.
 func (s *Server) applyHeldClouds(held []heldCloudApply, lnd *cloudLanding) {
 	for _, h := range held {
 		var affected []plugin.LivingEntity

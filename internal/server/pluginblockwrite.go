@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Level.setBlock, LevelChunk.setBlockState
 func (w pluginWorld) SetBlockState(p plugin.BlockPos, state plugin.BlockState, flags plugin.UpdateFlags) bool {
 	if !pluginPositionFits(p) || int(state) >= registry.StateCount ||
 		p.Y < w.MinY() || p.Y >= w.MinY()+w.Height() || !rules.InWorldBoundsHorizontal(int32(p.X), int32(p.Z)) {
@@ -20,13 +19,9 @@ func (w pluginWorld) SetBlockState(p plugin.BlockPos, state plugin.BlockState, f
 		EntityEffects: flags&plugin.UpdateSkipBlockEntitySideEffects == 0,
 		MovedByPiston: flags&plugin.UpdateMoveByPiston != 0, SkipWireShape: flags&plugin.UpdateSkipShapeUpdateOnWire != 0,
 	}
-	// Flags 4 and 8 affect client rendering only. Flag 32 is cleared before
-	// neighbour shapes; it does not suppress preRemoveSideEffects.
 	return w.srv.writeBlockWithUpdates(w.dim.w, int32(p.X), int32(p.Y), int32(p.Z), uint16(state), nil, writeLight, &updates)
 }
 
-// BreakBlock breaks the block as if mined without a tool.
-// vanilla: Level.destroyBlock
 func (w pluginWorld) BreakBlock(p plugin.BlockPos, drops bool) bool {
 	if !pluginPositionFits(p) || p.Y < w.MinY() || p.Y >= w.MinY()+w.Height() ||
 		!rules.InWorldBoundsHorizontal(int32(p.X), int32(p.Z)) {

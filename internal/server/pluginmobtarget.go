@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// targetChange is a target a mob's step set or dropped.
 type targetChange struct {
 	m        *entity.Mob
 	old, now int32
@@ -16,8 +15,6 @@ func (s *Server) targetListened() bool {
 	return s.plugins != nil && s.plugins.Has(pluginruntime.EntityTarget)
 }
 
-// targetsOf is each mob's target before a step, read only while a listener
-// wants EntityTargetEvent.
 func (h *mobHerd) targetsOf() map[*entity.Mob]int32 {
 	prev := make(map[*entity.Mob]int32, len(h.herd))
 	for _, m := range h.herd {
@@ -26,12 +23,7 @@ func (h *mobHerd) targetsOf() map[*entity.Mob]int32 {
 	return prev
 }
 
-// askTargetChanges puts the targets the herd's step changed to
-// EntityTargetEvent listeners, with every lock released, and puts back a
-// refused one. The reason is the goal that chose the target when it is a
-// retaliation or an owner goal, else read off the change (a player, another
-// body or none).
-// vanilla: Mob.setTarget
+// Call with all server locks released.
 func (s *Server) askTargetChanges(h *mobHerd, prev map[*entity.Mob]int32) {
 	var changes []targetChange
 	for _, m := range h.herd {

@@ -16,7 +16,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// pluginProtocolStack decodes a plugin value through the shared component codec.
 func pluginProtocolStack(stack plugin.ItemStack) (protocol.ItemStack, bool) {
 	if stack.Empty() {
 		return protocol.ItemStack{}, true
@@ -35,14 +34,12 @@ func pluginProtocolStack(stack plugin.ItemStack) (protocol.ItemStack, bool) {
 	if err != nil {
 		return protocol.ItemStack{}, false
 	}
-	// An oversized count clamps to the codec's 99 instead of reading as 1.
-	// vanilla: ItemStack.MAX_STACK_SIZE
+	// Clamp oversized counts to avoid the saved stack codec falling back to 1.
 	return registry.StoredStack(nbt.Compound{
 		"id": nbt.String(stack.Item.Name()), "count": nbt.Int(min(stack.Count, 99)), "components": components,
 	})
 }
 
-// pluginStack copies a stack through the component codec, retaining unmodelled patch fields as SNBT.
 func pluginStack(stack protocol.ItemStack) plugin.ItemStack {
 	if stack.Empty() {
 		return plugin.ItemStack{}
@@ -51,7 +48,6 @@ func pluginStack(stack protocol.ItemStack) plugin.ItemStack {
 	return plugin.ItemStack{Item: registry.Item(stack.ItemID), Count: int(stack.Count), Patch: patch}
 }
 
-// pluginItems answers plugin.Items with the server's item rules.
 type pluginItems struct {
 	mu   sync.Mutex
 	rand *rules.JavaRandom

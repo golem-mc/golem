@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// pluginItemPatchOf reads item patches; unmodelled components retain
-// their typed SNBT rather than being discarded at the API boundary.
-// vanilla: ItemStackTemplate.MAP_CODEC
 func pluginItemPatchOf(c nbt.Compound) (plugin.ItemPatch, bool) {
 	var p plugin.ItemPatch
 	for name, value := range c {
@@ -190,8 +187,7 @@ func pluginItemPatchField(p *plugin.ItemPatch, name string, value nbt.Tag) bool 
 		if !ok {
 			return false
 		}
-		// Skin patches and alternate property forms need the original component.
-		// vanilla: ResolvableProfile.CODEC, ExtraCodecs.PROPERTY_MAP
+		// Keep the original component for skin patches and alternate profile property forms.
 		for key := range fields {
 			switch key {
 			case "id", "name", "properties":

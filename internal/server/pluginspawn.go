@@ -11,10 +11,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// spawnReasonNBTKey is Paper's saved spawn reason, omitted for SpawnDefault.
 const spawnReasonNBTKey = "Paper.SpawnReason"
 
-// originNBTKey is Paper's saved spawn origin.
 const originNBTKey = "Paper.Origin"
 
 func putEntityPluginData(tag nbt.CompoundTag, include bool, reason uint8, origin entityOrigin) {
@@ -96,10 +94,6 @@ var spawnReasonByName = func() map[string]plugin.SpawnReason {
 	return m
 }()
 
-// spawnAllowed puts a mob just added to EntitySpawnEvent listeners and
-// discards it on a cancel, which the watchers in range see as an appearance
-// and a removal in the same tick.
-// vanilla: ServerLevel.addFreshEntity
 func (s *Server) spawnAllowed(ent *mobEntity) bool {
 	if s.plugins == nil || !s.plugins.Has(pluginruntime.EntitySpawn) {
 		return true
@@ -113,19 +107,13 @@ func (s *Server) spawnAllowed(ent *mobEntity) bool {
 	return false
 }
 
-// discardSpawned removes a refused spawn.
 func (s *Server) discardSpawned(ent *mobEntity) {
 	s.discardMob(ent)
 	s.flushDestroyed()
 	s.dropEntityData(ent.uuid.String())
 }
 
-// mobMayInteract puts a mob's landing on farmland to EntityInteractEvent
-// listeners, outside any lock, and reports whether the trample may go on. It
-// is asked only where the roll can turn the farmland to dirt (a fall over half
-// a block), before the roll, so a cancel leaves the roll unspent; pressure
-// plates and tripwires are not asked.
-// vanilla: FarmlandBlock.fallOn
+// Ask before drawing the trample roll so cancellation leaves the RNG untouched.
 func (s *Server) mobMayInteract(w *world.World, id uuid.UUID, x, y, z int32, fall float64) bool {
 	if s.plugins == nil || !s.plugins.Has(pluginruntime.EntityInteract) || fall <= 0.5 ||
 		registry.BlockOf(w.BlockAt(x, y, z)) != registry.BlockFarmland {
@@ -139,14 +127,11 @@ func (s *Server) mobMayInteract(w *world.World, id uuid.UUID, x, y, z int32, fal
 	return !e.Cancelled()
 }
 
-// registerFreshItem puts a new item entity in the world and asks the spawn
-// listeners about it.
 func (s *Server) registerFreshItem(it *itemEntity) {
 	s.registerItem(it)
 	s.itemsSpawned(plugin.SpawnDefault, it)
 }
 
-// itemsSpawned asks EntitySpawnEvent about items just registered.
 func (s *Server) itemsSpawned(reason plugin.SpawnReason, its ...*itemEntity) {
 	if s.plugins == nil || !s.plugins.Has(pluginruntime.EntitySpawn) {
 		return
@@ -156,10 +141,7 @@ func (s *Server) itemsSpawned(reason plugin.SpawnReason, its ...*itemEntity) {
 	}
 }
 
-// bodySpawned fires EntitySpawnEvent for a non-mob body (item, projectile,
-// vehicle) just put in the world and discards it on a cancel, reporting
-// whether it stays. Call it with no lock of the body's kind held.
-// vanilla: ServerLevel.addFreshEntity
+// Call with the body kind's lock released.
 func (s *Server) bodySpawned(id uuid.UUID, reason plugin.SpawnReason) bool {
 	if s.bodySpawnAllowed(id, reason) {
 		return true
@@ -168,8 +150,6 @@ func (s *Server) bodySpawned(id uuid.UUID, reason plugin.SpawnReason) bool {
 	return false
 }
 
-// bodySpawnAllowed puts the spawn of a body to EntitySpawnEvent listeners and
-// leaves a refused one to the caller.
 func (s *Server) bodySpawnAllowed(id uuid.UUID, reason plugin.SpawnReason) bool {
 	if s.plugins == nil || !s.plugins.Has(pluginruntime.EntitySpawn) {
 		return true
@@ -179,9 +159,7 @@ func (s *Server) bodySpawnAllowed(id uuid.UUID, reason plugin.SpawnReason) bool 
 	return !e.Cancelled()
 }
 
-// removeSpawned discards a refused body. It is set in init: the entity
-// operations reach every spawn site, so naming it in a declaration would be an
-// initialization cycle.
+// Assign in init to avoid a cycle from entity operations through spawn sites.
 var removeSpawned func(s *Server, id uuid.UUID)
 
 func init() {
@@ -190,10 +168,7 @@ func init() {
 	}
 }
 
-// askBody runs fn on the tick goroutine with no tick lock held. Unlike
-// askUnlocked it never touches mobsMu: a spawn or a hurt of a non-mob body is
-// not asked from a mob's hurt, and a client or command goroutine must not
-// release a lock the tick holds.
+// Only release tick locks from the tick goroutine, which owns them.
 func (s *Server) askBody(fn func()) {
 	if !s.plugins.OnTick() {
 		s.plugins.Call(fn)
