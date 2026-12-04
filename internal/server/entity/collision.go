@@ -697,7 +697,7 @@ func moveBox(w World, c collideCtx, x, y, z, vx, vy, vz *float64, stuck *stuckFa
 	*vx *= f
 	*vz *= f
 	*stuck = stuckIn(w, AABB{*x - halfWidth, *y, *z - halfWidth,
-		*x + halfWidth, *y + height, *z + halfWidth}, *x, *y, *z, false, false, false, false)
+		*x + halfWidth, *y + height, *z + halfWidth}, *x, *y, *z, 0, false, false, false, false)
 	return onGround
 }
 

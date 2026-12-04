@@ -477,7 +477,7 @@ func (m *Mob) stuckInBlocks(w World, scan *contactScan) stuckFactor {
 	}
 	_, weaving := m.effects.Get(effectWeaving)
 	fam := m.family()
-	return stuckIn(w, m.mobBox(), m.X, m.Y, m.Z, true, weaving,
+	return stuckIn(w, m.mobBox(), m.X, m.Y, m.Z, m.FallDistance, true, weaving,
 		fam == TypeSpider || fam == TypeCaveSpider, m.Type == typeFox || m.Type == TypeBee)
 }
 
