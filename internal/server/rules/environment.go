@@ -669,6 +669,10 @@ func OnPosSupport(w BlockAt, x, y, z float64, sup Support) (int32, int32, int32,
 	if sup.Found {
 		state = w.BlockAt(sup.X, sup.Y, sup.Z)
 	}
+	return OnPosState(w, x, y, z, sup, state)
+}
+
+func OnPosState(w BlockAt, x, y, z float64, sup Support, state uint16) (int32, int32, int32, uint16) {
 	return onPosFrom(w, x, y, z, sup.X, sup.Y, sup.Z, state, sup.Found)
 }
 

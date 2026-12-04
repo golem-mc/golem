@@ -362,13 +362,11 @@ func (o *Orb) stepTick(w World, players []OrbPlayer, near func(*Orb) []*Orb, rid
 		o.syncNeeded = true
 	}
 
-	// The move records OnGround, which the drag below and the save read.
 	beforeY := o.VY
 	fx, fy, fz, ax, az := o.X, o.Y, o.Z, o.VX, o.VZ
-	o.OnGround = o.move(w)
-
-	// The effects of the blocks the move carried the orb through.
-	o.insideEffects(w, bodyMove{fx, fy, fz, o.X, o.Y, o.Z, ax, az, true}, &events)
+	var supState uint16
+	o.OnGround, supState = o.move(w)
+	o.insideEffects(w, bodyMove{fx, fy, fz, o.X, o.Y, o.Z, ax, az, true}, supState, &events)
 
 	drag := float32(orbAirDrag)
 	if o.OnGround {
@@ -442,13 +440,9 @@ func (o *Orb) colliding(w World) bool {
 	return overlapsSolid(w, noCtx, o.orbBox())
 }
 
-// insideEffects is the orb's applyEffectsFromBlocks over the cells the move
-// swept: water extinguishes, lava and fire ignite and hurt; each cell asked
-// once; sounds as events.
-func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
-	// vanilla: Entity.applyEffectsFromBlocks's stepOn
+func (o *Orb) insideEffects(w World, move bodyMove, supState uint16, events *[]OrbEvent) {
 	if o.OnGround {
-		x, y, z, state := rules.OnPosSupport(w, o.X, o.Y, o.Z, o.support)
+		x, y, z, state := rules.OnPosState(w, o.X, o.Y, o.Z, o.support, supState)
 		slimeStepOn(state, o.VY, &o.VX, &o.VZ)
 		if rules.IsRedstoneOre(state) && !registry.StateLit(state) {
 			*events = append(*events, OrbEvent{Kind: OrbSteppedOnRedstoneOre, X: x, Y: y, Z: z})
@@ -644,7 +638,7 @@ func (o *Orb) updateFluids(w World) (inWater, inLava bool) {
 	return inWater, inLava
 }
 
-func (o *Orb) move(w World) bool {
+func (o *Orb) move(w World) (bool, uint16) {
 	o.OnGround = false
 	x, y, z := o.X, o.Y, o.Z
 	ctx := fallCtx(o.fallDistance)
@@ -700,7 +694,7 @@ func (o *Orb) move(w World) bool {
 	o.VX *= f
 	o.VZ *= f
 	o.LandedFall = bankFall(&o.fallDistance, startY, y, o.OnGround)
-	return o.OnGround
+	return o.OnGround, supState
 }
 
 // WithinPickupRangeOf is the per-tick pickup check: the player's reach box
