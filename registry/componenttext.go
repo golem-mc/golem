@@ -14,6 +14,12 @@ func (lookup *TagLookup) textContentDiagnostic(fields nbt.Compound) (string, boo
 	raw, typed := fields["type"]
 	if !typed {
 		for _, name := range []string{"text", "translatable", "keybind", "score", "selector", "nbt", "object"} {
+			// A type without its required key cannot match; skip its (stringifying) message.
+			if key := textContentKey(name); key != "" {
+				if _, present := fields[key]; !present {
+					continue
+				}
+			}
 			if msg, _ := lookup.textTypedContentDiagnostic(name, fields); msg == "" {
 				return "", true
 			}
@@ -24,6 +30,18 @@ func (lookup *TagLookup) textContentDiagnostic(fields nbt.Compound) (string, boo
 		return msg, false
 	}
 	return lookup.textTypedContentDiagnostic(string(raw.(nbt.String)), fields)
+}
+
+// textContentKey is the key a content type's map codec requires, or "" when
+// it has no single required key.
+func textContentKey(name string) string {
+	switch name {
+	case "text", "keybind", "score", "selector", "nbt":
+		return name
+	case "translatable":
+		return "translate"
+	}
+	return ""
 }
 
 func (lookup *TagLookup) textTypedContentDiagnostic(name string, fields nbt.Compound) (string, bool) {

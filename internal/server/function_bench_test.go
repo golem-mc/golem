@@ -19,6 +19,7 @@ func BenchmarkFunctionLines(b *testing.B) {
 		"score":                       "scoreboard players add #c x 1",
 		"execute_if_score":            "execute if score #c x matches 1.. run scoreboard players add #c x 1",
 		"execute_as_tp":               "execute as @e[type=marker,tag=t] at @s run tp @s ~ ~ ~",
+		"execute_as_tellraw_score":    `execute as @e[type=marker,tag=t] run tellraw @a {"score":{"name":"@s","objective":"x"}}`,
 		"execute_as_score":            "execute as @e[type=marker,tag=t] at @s run scoreboard players add @s x 1",
 		"execute_if_block_tag":        "execute as @e[type=marker,tag=t] at @s if block ~ ~-1 ~ #minecraft:dirt run scoreboard players add @s x 1",
 		"execute_as_positioned_local": "execute as @e[type=marker,tag=t] at @s positioned ^ ^ ^0.25 if block ~ ~ ~ air run scoreboard players add @s x 1",
@@ -30,7 +31,7 @@ func BenchmarkFunctionLines(b *testing.B) {
 		"execute_as_if_items":         "execute as @e[type=armor_stand,tag=t] if items entity @s armor.head minecraft:diamond_helmet run scoreboard players add @s x 1",
 		"summon_kill":                 "summon marker ~ ~ ~ {Tags:[\"z\"]}\nkill @e[type=marker,tag=z]",
 	}
-	for _, name := range []string{"score", "execute_if_score", "execute_as_tp", "execute_as_score", "execute_as_positioned_local", "execute_as_particle", "execute_as_store_data", "execute_as_merge_display", "execute_if_block_tag", "execute_as_if_items", "execute_as_setblock_toggle", "summon_kill", "macro_call"} {
+	for _, name := range []string{"score", "execute_if_score", "execute_as_tp", "execute_as_score", "execute_as_tellraw_score", "execute_as_positioned_local", "execute_as_particle", "execute_as_store_data", "execute_as_merge_display", "execute_if_block_tag", "execute_as_if_items", "execute_as_setblock_toggle", "summon_kill", "macro_call"} {
 		b.Run(name, func(b *testing.B) {
 			s, _ := newTrackerBenchServer(b)
 			s.mu.Lock()
