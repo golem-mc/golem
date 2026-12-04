@@ -309,7 +309,7 @@ func (s *Server) playerResponsible(w *world.World, causeID int32) (id uuid.UUID,
 	return uuid.Nil, false
 }
 
-// A player's own death can count toward their kills in vanilla.
+// Exclude the victim from kill credit lookup. Vanilla can return the victim.
 func (s *Server) rememberedPlayer(victim *client) (k *client, killer *rules.Killer, remembered bool) {
 	v := victim.player.Vitals()
 	if v.LastHurtByPlayer == uuid.Nil || v.AgeTicks-v.LastHurtByPlayerAge > 100 {
@@ -1240,7 +1240,7 @@ func (c *client) bounceLanded(now player.Position) {
 	}
 }
 
-// Vanilla rolls for farmland trampling even when the landing is gated.
+// Skip the trample roll for protected farmland or small player poses. Vanilla rolls first.
 func (c *client) trampleUnderfoot(fallDistance float64, landing rules.Landing) {
 	w := c.theWorld()
 	dims := c.dims(c.player.Appearance().Pose)

@@ -30,7 +30,7 @@ func newManagement(s *Server, cfg *config.Config) (*management.Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Vanilla serves management TLS from a keystore.
+	// Refuse management TLS. Vanilla serves it from a keystore.
 	if cfg.ManagementServerTLSEnabled {
 		return nil, errors.New("management-server-tls-enabled needs a PKCS12 keystore, which this server " +
 			"does not read; set management-server-tls-enabled=false")

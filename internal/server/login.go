@@ -147,7 +147,7 @@ func (c *client) loginAndPlay(handshake protocol.Handshake) error {
 	return c.play()
 }
 
-// Vanilla's name check accepts an empty name.
+// Refuse an empty name. Vanilla's name check accepts it.
 func validUsername(name string) bool {
 	if len(name) < 1 || len(name) > 16 {
 		return false

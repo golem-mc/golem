@@ -10,7 +10,7 @@ import (
 
 const tickSprintReportKey = "commands.tick.sprint.report"
 
-// Vanilla re-paces autosaves after a tick rate change or sprint finish.
+// Keep autosaves on their tick count. Vanilla recalculates after rate changes and sprint finishes.
 type tickRateView struct {
 	s *Server
 }

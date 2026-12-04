@@ -12,7 +12,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// Vanilla has no fixed cap for the area a cart can reach in one tick.
+// Cap the cart's reach per tick. Vanilla bases its reach on actual movement.
 const cartReachHalf = entity.MinecartHalfWidth + 0.2 + 1.0
 
 const cartPushCell = 4
