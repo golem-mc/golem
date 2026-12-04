@@ -66,17 +66,19 @@ func (c *startCells[S]) near(g *NetherGenerator, cx, cz, reach int32) iter.Seq[s
 func (c *startCells[S]) save(g *NetherGenerator, ch *Chunk, id string, reach int32, tag func(*S) nbt.Compound, valid, referenced func(*S) bool) {
 	var refs []int64
 	for e := range c.near(g, ch.x, ch.z, reach) {
-		if valid != nil && !valid(e.s) {
+		owns := e.cx == ch.x && e.cz == ch.z
+		ref := referenced(e.s)
+		if !owns && !ref || valid != nil && !valid(e.s) {
 			continue
 		}
-		if e.cx == ch.x && e.cz == ch.z {
+		if owns {
 			if c.live {
 				ch.setLiveStructureStart(id, func() nbt.Compound { return tag(e.s) })
 			} else {
 				ch.setStructureStart(id, tag(e.s))
 			}
 		}
-		if referenced(e.s) {
+		if ref {
 			refs = append(refs, packChunk(e.cx, e.cz))
 		}
 	}

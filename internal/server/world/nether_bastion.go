@@ -127,8 +127,6 @@ func (r *decorRegion) placeBlockEntity(x, y, z int32, state uint16, tag nbt.Comp
 	p.entities = append(p.entities, protoEntity{x: x & 15, y: y - r.minY, z: z & 15, tag: tag})
 }
 
-// saveStructures records the starts of the chunk and the references into it.
-// vanilla: ChunkStatus.STRUCTURE_STARTS, STRUCTURE_REFERENCES
 func (g *NetherGenerator) saveStructures(c *Chunk) {
 	chunk := jbox{c.x * 16, 0, c.z * 16, c.x*16 + 15, netherGenHeight - 1, c.z*16 + 15}
 	g.fortress.save(g, c, fortressID, netherBastionReach, fortressStartNBT, nil, func(f *levelgen.FortressStart) bool { return f.Intersects(c.x, c.z) })

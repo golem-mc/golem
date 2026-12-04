@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// fortressStartPiece lets a nether fortress run through placeStart as a piece.
 type fortressStartPiece struct{ s *levelgen.FortressStart }
 
 func (p fortressStartPiece) bounds() jbox {

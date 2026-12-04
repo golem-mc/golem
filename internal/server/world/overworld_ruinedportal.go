@@ -121,7 +121,6 @@ func (g *OverworldGenerator) portalColumns(points [5][2]int32) [5][worldHeight]t
 
 func (p *ruinedPortal) bounds() jbox { return p.box }
 
-// vanilla: RuinedPortalPiece.postProcess
 func (p *ruinedPortal) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	b := p.box
 	if chunk.inside(b.minX+(b.maxX-b.minX+1)/2, b.minY+(b.maxY-b.minY+1)/2, b.minZ+(b.maxZ-b.minZ+1)/2) {

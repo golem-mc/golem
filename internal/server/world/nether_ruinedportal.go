@@ -482,7 +482,6 @@ func (r *decorRegion) addNetherrackDripColumnsBelowPortal(p *ruinedPortal) {
 
 var mirrorNames = [3]string{"NONE", "LEFT_RIGHT", "FRONT_BACK"}
 
-// vanilla: RuinedPortalPiece.addAdditionalSaveData
 func (p *ruinedPortal) nbt() nbt.Compound {
 	flag := func(v bool) nbt.Byte {
 		if v {
