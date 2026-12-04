@@ -401,7 +401,7 @@ func TestSupportCellPrefersTheNearestThenTheGreater(t *testing.T) {
 		{"centre column wins an exact boundary", stubBlocks{{0, 63, 0}: stone, {1, 63, 0}: stone}, 1, 64, 0.5, 1, 0},
 		{"the lower row's nearer fence beats the upper row's slab", stubBlocks{{0, 63, 0}: fence, {1, 64, 1}: slab}, 0.71, 64.5, 0.71, 0, 0},
 	} {
-		bx, _, bz, _, found := supportCell(tc.w, tc.x, tc.y, tc.z, 0.3, 0)
+		bx, _, bz, _, found := supportCell(tc.w, tc.x, tc.y, tc.z, 0.3, nil)
 		if !found || bx != tc.wantX || bz != tc.wantZ {
 			t.Errorf("%s: got (%d,%d) found %v, want (%d,%d)", tc.name, bx, bz, found, tc.wantX, tc.wantZ)
 		}
