@@ -323,7 +323,6 @@ func prefixedResourceSuggestions(prefix, partial string, candidates ...string) [
 	return matches
 }
 
-// entityArg is an entity argument the client asks the server to complete.
 func entityArg(name string, arg *EntityArg, children ...*Node) *Node {
 	return &Node{
 		Type:        NodeArgument,
