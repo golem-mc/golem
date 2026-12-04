@@ -11,6 +11,7 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/nbt"
 )
 
 // The leash tests: a lead ties a cow to the player that used it, the tie
@@ -143,6 +144,35 @@ func TestALeashedCowComesAfterItsHolder(t *testing.T) {
 	hx, hy, hz, r, set, _ := srv.MobHome(cowID)
 	if hx != 1 || hy != 64 || hz != 5 || r != 5 || !set {
 		t.Errorf("home = (%d, %d, %d) radius %d set %v, want (1, 64, 5) radius 5 set", hx, hy, hz, r, set)
+	}
+}
+
+func TestLlamasUseSinglePointLeashes(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder")
+	c.MoveToGround(8.5, 64, 10.5, true)
+	c.Settle()
+	servertest.HoldTicks(t, srv)
+
+	still := nbt.Compound{
+		"NoAI": nbt.Byte(1), "NoGravity": nbt.Byte(1),
+		"Rotation": nbt.List{Elem: nbt.TypeFloat, Items: []nbt.Tag{nbt.Float(0), nbt.Float(0)}},
+	}
+	ghast := srv.SpawnMobTagged("minecraft:happy_ghast", 8.5, 64, 5.5, still)
+	// At this spacing the single leash point is slack while the outer pair of a quad leash pulls.
+	llama := srv.SpawnMobTagged("minecraft:llama", 2.75, 64, 5.5, still)
+	traderLlama := srv.SpawnMobTagged("minecraft:trader_llama", 14.25, 64, 5.5, still)
+	srv.SetMobLeashHolder(llama, ghast)
+	srv.SetMobLeashHolder(traderLlama, ghast)
+
+	servertest.RunTicks(t, srv, 1)
+	for _, id := range []int32{llama, traderLlama} {
+		if holder, ok := srv.MobLeashHolder(id); !ok || ghast == 0 || holder != ghast {
+			t.Fatalf("llama %d holder = %d (found %v), want happy ghast %d", id, holder, ok, ghast)
+		}
+		if vx, _, _, ok := srv.MobVelocity(id); !ok || vx != 0 {
+			t.Errorf("llama %d x velocity = %g (found %v), want zero with a slack single leash point", id, vx, ok)
+		}
 	}
 }
 

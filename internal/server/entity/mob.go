@@ -2178,6 +2178,7 @@ type Mob struct {
 	// vanilla: Leashable.restoreLeashFromSave
 	leashDelayed      bool
 	leashDelayedTicks int
+	leashMomentum     float64
 
 	// LandedFall is the fall distance of the tick's landing, for the server's
 	// farmland trample, which clears it after reading. 0 when nothing landed.

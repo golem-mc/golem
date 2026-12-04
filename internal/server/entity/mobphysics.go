@@ -71,12 +71,14 @@ func blockExtent(state uint16) float64 {
 	return world.CollisionTop(state)
 }
 
-// onClimbable is LivingEntity.onClimbable: a ladder, vine, scaffolding, or
-// an open trapdoor over a ladder at the feet. The spider uses its climbing
-// flag instead.
-// vanilla: LivingEntity.onClimbable, Spider.onClimbable
 func (m *Mob) onClimbable(w World) bool {
-	if m.is(TypeSpider) {
+	if IsEquine(m.Type) {
+		return false
+	}
+	switch m.family() {
+	case TypeHappyGhast, TypeGhast, TypePhantom:
+		return false
+	case TypeSpider:
 		return m.Climbing
 	}
 	cell := m.cell()
