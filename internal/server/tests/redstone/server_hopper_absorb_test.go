@@ -1,6 +1,7 @@
 package redstone
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/servertest"
@@ -164,6 +165,63 @@ func TestAHopperPicksUpTheLowerXSectionFirst(t *testing.T) {
 	rem := srv.ItemsInDimension(world.DimensionName)
 	if len(rem) != 1 || rem[0].ID != firstID {
 		t.Fatalf("remaining items = %+v, want only diamond %d", rem, firstID)
+	}
+}
+
+func TestAHopperPickupOrderAfterItemPosWrite(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		startX float64
+		startY int
+		picked string
+		left   string
+	}{
+		{"across vertical sections", 0.5, 236, "emerald", "diamond"},
+		{"across chunks", 16.5, 201, "emerald", "diamond"},
+		{"within the same section", 0.5, 204, "diamond", "emerald"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := servertest.NewTestServer(t, servertest.BlockTestConfig())
+			servertest.HoldTicks(t, srv)
+			t.Cleanup(srv.HoldChunk(0, 2))
+			if tc.startX >= 16 {
+				t.Cleanup(srv.HoldChunk(int32(tc.startX), 2))
+			}
+			if !srv.PlaceContainer(0, 200, 2, "minecraft:hopper") {
+				t.Fatal("the hopper would not stand")
+			}
+			cobble := servertest.ItemStack(t, "minecraft:cobblestone", 64)
+			for slot := range 4 {
+				if !srv.SetInventoryAt(0, 200, 2, slot, cobble) {
+					t.Fatalf("could not fill hopper slot %d", slot)
+				}
+			}
+
+			diamond := fmt.Sprintf(`summon item %g %d 2.5 {Item:{id:"minecraft:diamond",count:1},Tags:["diamond"],NoGravity:1b}`, tc.startX, tc.startY)
+			emerald := `summon item 0.5 201.125 2.5 {Item:{id:"minecraft:emerald",count:1},NoGravity:1b}`
+			for _, line := range []string{diamond, emerald} {
+				if got := srv.RunLine(line); len(got) != 1 || got[0].Translate != "commands.summon.success" {
+					t.Fatalf("%s returned %+v", line, got)
+				}
+			}
+			const merge = `data merge entity @e[type=item,tag=diamond,limit=1] {Pos:[0.5d,201.125d,2.5d]}`
+			if got := srv.RunLine(merge); len(got) != 1 || got[0].Translate != "commands.data.entity.modified" {
+				t.Fatalf("%s returned %+v", merge, got)
+			}
+
+			servertest.RunTicks(t, srv, 1)
+
+			want := servertest.ItemStack(t, "minecraft:"+tc.picked, 1)
+			if got := srv.InventoryAt(0, 200, 2)[4]; !got.Equal(want) {
+				t.Errorf("hopper slot 4 holds %+v, want one %s", got, tc.picked)
+			}
+			left := srv.ItemsInDimension(world.DimensionName)
+			if len(left) != 1 || left[0].Item != "minecraft:"+tc.left ||
+				left[0].X != 0.5 || left[0].Y != 201.25 || left[0].Z != 2.5 {
+				t.Errorf("remaining items = %+v, want one %s above the hopper", left, tc.left)
+			}
+		})
 	}
 }
 

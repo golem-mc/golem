@@ -555,7 +555,7 @@ func itemChunkArea(minX, minZ, maxX, maxZ float64) chunkArea {
 }
 
 // itemEntitiesIn appends w's live item entities that intersect the box to
-// dst[:0], in section order (X, Z, Y) and by registration within each section.
+// dst[:0], in section order (X, Z, Y) and by arrival within each section.
 // vanilla: EntitySectionStorage.forEachAccessibleNonEmptySection
 func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, minZ, maxX, maxY, maxZ float64) []*itemEntity {
 	found := dst[:0]

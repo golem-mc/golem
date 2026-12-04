@@ -69,8 +69,7 @@ type itemEntity struct {
 	sentFrozen int
 	// order is the monotonic registration sequence, guarded by itemsMu.
 	order uint64
-	// sectionOrder is the order it entered its current entity section, for
-	// hopper queries; guarded by itemsMu.
+	// sectionOrder orders hopper pickup within a section, guarded by itemsMu.
 	sectionOrder uint64
 }
 
