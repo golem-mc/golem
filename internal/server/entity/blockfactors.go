@@ -51,9 +51,6 @@ func speedFactorHere(state uint16) (factor float64, useHere bool) {
 	return here, here != 1 || rules.IsWaterBlock(state) || rules.IsBubbleColumn(state)
 }
 
-// blockJumpFactor is Entity.getBlockJumpFactor, choosing the block as
-// blockSpeedFactor does.
-// vanilla: Entity.getBlockJumpFactor
 func blockJumpFactor(w World, x, feetY, z float64) float64 {
 	here := rules.BlockJumpFactor(feetBlock(w, x, feetY, z))
 	if here != 1 {
