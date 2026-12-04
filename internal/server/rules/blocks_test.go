@@ -91,7 +91,7 @@ func TestClimbableByState(t *testing.T) {
 		"open trapdoor over a ladder of its own facing": {openEast, eastLadder},
 	}
 	for what, cells := range yes {
-		if !IsClimbable(cells[0], cells[1]) {
+		if !IsClimbable(cells[0], func() uint16 { return cells[1] }) {
 			t.Errorf("IsClimbable said no to %s", what)
 		}
 	}
@@ -105,7 +105,7 @@ func TestClimbableByState(t *testing.T) {
 		"air":                   {airState, airState},
 	}
 	for what, cells := range no {
-		if IsClimbable(cells[0], cells[1]) {
+		if IsClimbable(cells[0], func() uint16 { return cells[1] }) {
 			t.Errorf("IsClimbable said yes to %s", what)
 		}
 	}

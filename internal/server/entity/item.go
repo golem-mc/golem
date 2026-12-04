@@ -660,7 +660,7 @@ func (it *Item) move(w World) {
 	} else {
 		it.support, it.noBlocks = rules.Support{}, false
 	}
-	f, useHere := blockSpeedFactorAtFeet(w, it.X, feetY, it.Z)
+	f, useHere := speedFactorHere(feetBlock(w, it.X, feetY, it.Z))
 	if !useHere {
 		f = rules.BlockSpeedFactor(rules.BelowState(w, feetY, it.X, it.Z, it.support, supState))
 	}
