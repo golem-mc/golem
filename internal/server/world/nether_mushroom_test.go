@@ -38,7 +38,7 @@ func TestNetherMushroomFullSurvival(t *testing.T) {
 			r := mushroomRegion()
 			r.set(5, 99, 5, tc.support.DefaultState())
 			r.set(5+tc.distance, 100, 5, tc.source.DefaultState())
-			r.set(5, 100, 5, r.g.redMushroomState)
+			r.set(5, 100, 5, registry.BlockRedMushroom.DefaultState())
 			r.markPost(5, 100, 5)
 			r.reconnectShapes(r.protoAt(5, 5))
 			if got := r.get(5, 100, 5) != airState; got != tc.keep {

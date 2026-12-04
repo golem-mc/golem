@@ -66,34 +66,34 @@ func TestNetherIsDeterministic(t *testing.T) {
 // nether builds in — the chunk's own range keeps the rest as air.
 func TestNetherBedrockFloorAndCeiling(t *testing.T) {
 	t.Parallel()
-	g := NewNetherGenerator(5)
+	bedrock := registry.BlockBedrock.DefaultState()
 	c := netherChunk(5, 0, 0)
 
 	thickLow, thickHigh := false, false
 	for x := range int32(16) {
 		for z := range int32(16) {
-			if got := c.BlockAt(x, 0, z); got != g.bedrockState {
+			if got := c.BlockAt(x, 0, z); got != bedrock {
 				t.Errorf("block at (%d, 0, %d) = %d, want bedrock", x, z, got)
 			}
-			if got := c.BlockAt(x, 127, z); got != g.bedrockState {
+			if got := c.BlockAt(x, 127, z); got != bedrock {
 				t.Errorf("block at (%d, 127, %d) = %d, want bedrock", x, z, got)
 			}
 			// The layers inside the bands are bedrock only where the
 			// surface rule's vertical gradient draws it.
 			for _, y := range []int32{1, 2, 3, 4} {
-				if c.BlockAt(x, y, z) == g.bedrockState {
+				if c.BlockAt(x, y, z) == bedrock {
 					thickLow = true
 				}
 			}
 			for _, y := range []int32{123, 124, 125, 126} {
-				if c.BlockAt(x, y, z) == g.bedrockState {
+				if c.BlockAt(x, y, z) == bedrock {
 					thickHigh = true
 				}
 			}
 			// Between the bands no bedrock at all: the floor is at
 			// most five layers and the ceiling at most five.
 			for y := int32(5); y <= 122; y++ {
-				if got := c.BlockAt(x, y, z); got == g.bedrockState {
+				if got := c.BlockAt(x, y, z); got == bedrock {
 					t.Errorf("bedrock at y=%d, between the floor and ceiling bands", y)
 				}
 			}
@@ -118,13 +118,12 @@ func TestNetherBedrockFloorAndCeiling(t *testing.T) {
 // at or below the lava line stayed air — every one of them is lava or rock.
 func TestNetherLavaSea(t *testing.T) {
 	t.Parallel()
-	g := NewNetherGenerator(5)
 	c := netherChunk(5, 0, 0)
 
 	surface := false
 	for x := range int32(16) {
 		for z := range int32(16) {
-			if c.BlockAt(x, netherLavaLevel, z) == g.lavaState {
+			if c.BlockAt(x, netherLavaLevel, z) == registry.BlockLava.DefaultState() {
 				surface = true
 			}
 			for y := int32(netherBottom); y <= netherLavaLevel; y++ {
@@ -146,7 +145,6 @@ func TestNetherLavaSea(t *testing.T) {
 // vanilla: ore_quartz_nether, ore_gold_nether, ore_magma
 func TestNetherGlowstoneAndOres(t *testing.T) {
 	t.Parallel()
-	g := NewNetherGenerator(5)
 
 	var glow, quartz, gold, magma int
 	for cx := int32(0); cx <= 3; cx++ {
@@ -156,13 +154,13 @@ func TestNetherGlowstoneAndOres(t *testing.T) {
 				for z := range int32(16) {
 					for y := range int32(netherTop) {
 						switch c.BlockAt(x, y, z) {
-						case g.glowstoneState:
+						case registry.BlockGlowstone.DefaultState():
 							glow++
-						case g.quartzOreState:
+						case registry.BlockNetherQuartzOre.DefaultState():
 							quartz++
-						case g.goldOreState:
+						case registry.BlockNetherGoldOre.DefaultState():
 							gold++
-						case g.magmaState:
+						case registry.BlockMagmaBlock.DefaultState():
 							magma++
 						}
 					}

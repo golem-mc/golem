@@ -58,16 +58,15 @@ func countOnEveryLayerMod(count int32) placementMod {
 	}
 }
 
-// layerFloor is the y of the air above the layer-th floor found scanning down
-// from startY, or -1. vanilla: CountOnEveryLayerPlacement.findOnGroundYPosition
 func (r *decorRegion) layerFloor(x, startY, z int32, layer int) int32 {
 	g := r.g
-	empty := func(s uint16) bool { return g.isAir(s) || s == g.lavaState }
+	lava, bedrock := registry.BlockLava.DefaultState(), registry.BlockBedrock.DefaultState()
+	empty := func(s uint16) bool { return g.isAir(s) || s == lava }
 	cur := r.get(x, startY, z)
 	n := 0
 	for y := startY; y >= 1; y-- {
 		below := r.get(x, y-1, z)
-		if !empty(below) && empty(cur) && below != g.bedrockState {
+		if !empty(below) && empty(cur) && below != bedrock {
 			if n == layer {
 				return y
 			}
@@ -216,9 +215,8 @@ func sampleInt(rng *levelgen.WorldgenRandom, lo, hi int32) int32 {
 	return rng.NextIntN(hi-lo+1) + lo
 }
 
-// placeBasaltColumn raises a column at every cell of the square of the given
-// reach around (ox, oy, oz). vanilla: BasaltColumnsFeature.placeColumn
 func (g *NetherGenerator) placeBasaltColumn(r *decorRegion, ox, oy, oz, height, reach int32) {
+	basalt := registry.BlockBasalt.DefaultState()
 	for z := oz - reach; z <= oz+reach; z++ {
 	next:
 		for x := ox - reach; x <= ox+reach; x++ {
@@ -234,8 +232,8 @@ func (g *NetherGenerator) placeBasaltColumn(r *decorRegion, ox, oy, oz, height, 
 			}
 			for n := height - step/2; n >= 0; n-- {
 				if g.airOrLavaSea(r, x, cy, z) {
-					r.set(x, cy, z, g.basaltState)
-				} else if r.get(x, cy, z) != g.basaltState {
+					r.set(x, cy, z, basalt)
+				} else if r.get(x, cy, z) != basalt {
 					continue next
 				}
 				cy++
