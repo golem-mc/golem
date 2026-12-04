@@ -38,8 +38,7 @@ func (w pluginWorld) LoadChunk(pos plugin.ChunkPos, generate bool, done func(plu
 				done(pluginChunk{world: w, chunk: chunk})
 			}
 		})
-		// Keep the hold through the callback, including panic unwinding. A
-		// disabled plugin's cancelled tick task will never close finished.
+		// A disabled plugin's cancelled tick task leaves finished open.
 		select {
 		case <-finished:
 		case <-w.host.host.Done():
@@ -52,16 +51,12 @@ func ticketPos(pos plugin.ChunkPos) (world.ChunkPos, bool) {
 	return p, int(p.X) == pos.X && int(p.Z) == pos.Z
 }
 
-// pluginTicket identifies a ticket one plugin holds.
 type pluginTicket struct {
 	dim    *dimension
 	pos    world.ChunkPos
 	radius int
 }
 
-// AddTicket holds the ticket for the plugin and wakes the saved entities of
-// the chunks it loads.
-// vanilla: ServerChunkCache.addTicketWithRadius, PersistentEntitySectionManager.addEntityWithoutEvent
 func (w pluginWorld) AddTicket(pos plugin.ChunkPos, radius int) {
 	p, ok := ticketPos(pos)
 	if !ok || radius < 0 || radius > world.MaxTicketRadius {
@@ -87,8 +82,6 @@ func (w pluginWorld) AddTicket(pos plugin.ChunkPos, radius int) {
 	}
 }
 
-// RemoveTicket releases a ticket this plugin holds; another plugin's
-// identical ticket is not touched.
 func (w pluginWorld) RemoveTicket(pos plugin.ChunkPos, radius int) {
 	p, ok := ticketPos(pos)
 	if !ok {
@@ -107,7 +100,6 @@ func (w pluginWorld) RemoveTicket(pos plugin.ChunkPos, radius int) {
 	w.dim.w.RemoveTicket(p, radius)
 }
 
-// releaseTickets drops every ticket the plugin still holds.
 func (h *pluginHost) releaseTickets() {
 	h.ticketMu.Lock()
 	defer h.ticketMu.Unlock()
@@ -120,11 +112,6 @@ func (h *pluginHost) releaseTickets() {
 	h.held = nil
 }
 
-// Explode runs a blast as a block explosion does: the caller's interaction
-// applies as given, with no game rule. A live source entity is the blast's
-// direct source and its indirect source credits the kill; a stale one counts
-// as nil.
-// vanilla: Level.explode, ServerExplosion
 func (w pluginWorld) Explode(pos plugin.Vec3, power float32, fire bool, blocks plugin.ExplosionBlocks, source plugin.Entity) {
 	if power < 0 || math.IsNaN(float64(power)) || math.IsInf(float64(power), 0) || blocks > plugin.ExplosionTriggerBlocks {
 		return
@@ -148,10 +135,6 @@ func (w pluginWorld) Explode(pos plugin.Vec3, power float32, fire bool, blocks p
 	w.srv.runExplosion(b)
 }
 
-// attributeBlast makes src the blast's direct source and the entity behind it
-// the indirect one: a primed TNT's or projectile's owner, a living source
-// itself, otherwise nobody.
-// vanilla: Explosion.getIndirectSourceEntity, DamageSources.explosion
 func (w pluginWorld) attributeBlast(b *blast, src command.Entity) {
 	b.directID = src.EntityID()
 	b.directType = src.EntityType()
@@ -179,8 +162,6 @@ func (w pluginWorld) attributeBlast(b *blast, src command.Entity) {
 	b.damageType = rules.DamageTypePlayerExplosion
 }
 
-// StrikeLightning spawns a bolt and returns its handle, nil when a plugin
-// cancelled the strike. vanilla: LightningBolt.setVisualOnly
 func (w pluginWorld) StrikeLightning(pos plugin.Vec3, effectOnly bool) plugin.Entity {
 	it := w.srv.spawnBolt(w.dim.w, pos.X, pos.Y, pos.Z, effectOnly, plugin.LightningPlugin)
 	if it == nil {
@@ -192,9 +173,6 @@ func (w pluginWorld) StrikeLightning(pos plugin.Vec3, effectOnly bool) plugin.En
 	return nil
 }
 
-// SetBiome writes b into the 4x4x4 biome cell holding p and resends the
-// chunk's biomes to the players tracking it.
-// vanilla: ChunkAccess.fillBiomesFromNoise, ChunkMap.resendBiomesForChunks
 func (w pluginWorld) SetBiome(p plugin.BlockPos, b registry.Biome) bool {
 	if !pluginPositionFits(p) || b < 0 || b >= registry.BiomeCount ||
 		p.Y < w.MinY() || p.Y >= w.MinY()+w.Height() || !rules.InWorldBoundsHorizontal(int32(p.X), int32(p.Z)) {
@@ -209,9 +187,6 @@ func (w pluginWorld) SetBiome(p plugin.BlockPos, b registry.Biome) bool {
 	return ok
 }
 
-// Regenerate replaces the loaded chunk's blocks and biomes with what the
-// world's generator makes of it, and sends the difference to its viewers.
-// Block entities and entities of the old terrain are not regenerated.
 func (w pluginWorld) Regenerate(pos plugin.ChunkPos) bool {
 	p, ok := ticketPos(pos)
 	if !ok {

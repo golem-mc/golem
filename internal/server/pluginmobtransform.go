@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// transformReason is why a body of kind from turns into kind into.
 func transformReason(from, into entity.MobType) plugin.TransformReason {
 	switch {
 	case into == entity.TypeDrowned || (from == entity.TypeHusk && into == entity.TypeZombie):
@@ -28,22 +27,15 @@ func transformReason(from, into entity.MobType) plugin.TransformReason {
 	return plugin.TransformOther
 }
 
-// transformListened reports whether a conversion asks anyone.
 func (s *Server) transformListened() bool {
 	return s.plugins != nil && s.plugins.Has(pluginruntime.EntityTransform)
 }
 
-// transformEvent builds EntityTransformEvent for a body about to turn into
-// another kind. Into is empty: the new body does not exist until the event
-// is done.
 func transformEvent(ent *mobEntity, reason plugin.TransformReason) *plugin.EntityTransformEvent {
 	return &plugin.EntityTransformEvent{Entity: pendingMob{id: ent.uuid}, Reason: reason}
 }
 
-// mobMayChange puts a mob's change of the block at x, y, z to
-// EntityChangeBlockEvent listeners, outside any lock, and reports whether it
-// may happen. to is the state it would leave there.
-// vanilla: EnderMan.EndermanTakeBlockGoal, EatBlockGoal, SnowGolem.aiStep, Level.destroyBlock
+// Call with all server locks released.
 func (s *Server) mobMayChange(w *world.World, m *entity.Mob, x, y, z int32, to uint16) bool {
 	if m == nil || s.plugins == nil || !s.plugins.Has(pluginruntime.EntityChangeBlock) {
 		return true
@@ -61,9 +53,6 @@ func (s *Server) mobMayChange(w *world.World, m *entity.Mob, x, y, z int32, to u
 	return !e.Cancelled()
 }
 
-// askTransform puts a conversion from inside a mob's step to listeners, with
-// every lock released like a hurt's ask, and reports whether it may happen.
-// vanilla: Mob.convertTo
 func (s *Server) askTransform(m *entity.Mob, into entity.MobType) bool {
 	if !s.transformListened() {
 		return true
@@ -77,7 +66,6 @@ func (s *Server) askTransform(m *entity.Mob, into entity.MobType) bool {
 	return !e.Cancelled() && !m.Dead
 }
 
-// askTransformEnt is askTransform for a body already out of the herd's book.
 func (s *Server) askTransformEnt(ent *mobEntity, into entity.MobType) bool {
 	if !s.transformListened() {
 		return true
@@ -87,9 +75,6 @@ func (s *Server) askTransformEnt(ent *mobEntity, into entity.MobType) bool {
 	return !e.Cancelled()
 }
 
-// transformAllowed puts a conversion a block or a bolt causes, outside any
-// mob step, to listeners and reports whether it may happen.
-// vanilla: Pig.thunderHit, Villager.thunderHit, MushroomCow.shear
 func (s *Server) transformAllowed(ent *mobEntity, into entity.MobType, reason plugin.TransformReason) bool {
 	if !s.transformListened() {
 		return true
@@ -99,9 +84,6 @@ func (s *Server) transformAllowed(ent *mobEntity, into entity.MobType, reason pl
 	return !e.Cancelled()
 }
 
-// combustTicks puts a body catching fire to EntityCombustEvent listeners and
-// returns the ticks it burns, 0 when cancelled.
-// vanilla: Entity.igniteForTicks
 func (s *Server) combustTicks(who plugin.Entity, ticks int, byEntity plugin.Entity, byBlock *plugin.Block) int {
 	if s.plugins == nil || !s.plugins.Has(pluginruntime.EntityCombust) {
 		return ticks
@@ -129,7 +111,6 @@ func (s *Server) combustEvent(who plugin.Entity, w *world.World, ticks int, src 
 	return e
 }
 
-// askCombust is combustTicks for a mob, with every lock released.
 func (s *Server) askCombust(m *entity.Mob, ticks int, src entity.CombustSource) int {
 	if s.plugins == nil || !s.plugins.Has(pluginruntime.EntityCombust) {
 		return ticks
@@ -146,7 +127,6 @@ func (s *Server) askCombust(m *entity.Mob, ticks int, src entity.CombustSource) 
 	return max(e.Duration, 0)
 }
 
-// askMannequinCombust is combustTicks for a mannequin, with mannequinsMu released.
 func (s *Server) askMannequinCombust(ent *mannequinEntity, ticks int, src entity.CombustSource) int {
 	if s.plugins == nil || !s.plugins.Has(pluginruntime.EntityCombust) {
 		return ticks

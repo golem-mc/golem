@@ -35,8 +35,7 @@ func (b pluginTrialSpawner) SetEntityType(kind registry.EntityType) {
 	}) {
 		return
 	}
-	// Release the carried edit lock before touching the world. The shared flush
-	// sends the inactive block before its (empty) update tag.
+	// Release the carried edit lock before touching the world.
 	p := b.entity.Pos()
 	w := b.world.dim.w
 	if next, ok := registry.WithProp(w.BlockAt(p[0], p[1], p[2]), registry.PropTrialSpawnerState, "inactive"); ok {

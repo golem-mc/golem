@@ -13,9 +13,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// eyePositionOf adds the eye height the command layer leaves out for bodies
-// that are not players: a mob's own, 85% of the box height for the rest.
-// vanilla: Entity.getEyeHeight, EntityDimensions.eyeHeight
+// Use 85% of the box height when the entity lacks a modelled eye height.
 func eyePositionOf(b command.Entity) player.Position {
 	p := b.EyePosition()
 	if s, ok := b.(*entitySnapshot); ok {
@@ -31,7 +29,6 @@ func eyePositionOf(b command.Entity) player.Position {
 	return p
 }
 
-// eyeRay is the segment of length max from the eyes along the look direction.
 func (e pluginEntity) eyeRay(max float64) (from, to plugin.Vec3, ok bool) {
 	b, live := e.live()
 	if !live {
@@ -43,9 +40,6 @@ func (e pluginEntity) eyeRay(max float64) (from, to plugin.Vec3, ok bool) {
 	return from, plugin.Vec3{X: from.X + d.X*max, Y: from.Y + d.Y*max, Z: from.Z + d.Z*max}, true
 }
 
-// RayTrace answers the nearer of the first block outline (and fluid, when
-// asked) and the first entity box the eye ray enters; spectators are not hit.
-// vanilla: ProjectileUtil.getHitResultOnViewVector, Level.clip
 func (e pluginEntity) RayTrace(max float64, fluids bool) (plugin.RayHit, bool) {
 	from, to, ok := e.eyeRay(max)
 	b, _ := e.live()
@@ -84,9 +78,6 @@ func (e pluginEntity) RayTrace(max float64, fluids bool) (plugin.RayHit, bool) {
 	return out, found
 }
 
-// HasLineOfSight clears when no block outline lies between the two pairs of
-// eyes.
-// vanilla: LivingEntity.hasLineOfSight
 func (e pluginEntity) HasLineOfSight(other plugin.Entity) bool {
 	b, ok := e.live()
 	ob, found := e.host.entityOfHandle(other)
@@ -98,16 +89,10 @@ func (e pluginEntity) HasLineOfSight(other plugin.Entity) bool {
 	return !blocked
 }
 
-// LaunchProjectile spawns the projectile at the eyes, owned by the entity and
-// moving along its look direction at the kind's launch speed, or v when set.
-// vanilla: Projectile.shootFromRotation, ThrowableProjectile
 func (e pluginEntity) LaunchProjectile(t registry.EntityType, v plugin.Vec3) (plugin.Projectile, error) {
 	return e.launch(t, v, nil)
 }
 
-// LaunchTippedArrow launches an arrow whose item is set before the launch
-// event fires.
-// vanilla: Projectile.spawnProjectile (the item is set in the factory callback)
 func (e pluginEntity) LaunchTippedArrow(potion plugin.Key, v plugin.Vec3) (plugin.Arrow, error) {
 	item, ok := tippedArrowItem(potion)
 	if !ok {
@@ -159,7 +144,6 @@ func (e pluginEntity) Gliding() bool     { return e.flag("FallFlying") }
 func (e pluginEntity) SetGliding(v bool) { e.setFlag("FallFlying", v) }
 func (e pluginEntity) Sleeping() bool    { _, ok := e.saved()["sleeping_pos"]; return ok }
 
-// mobBody is the live mob a handle stands for.
 func (e pluginEntity) mobBody() (*mobEntity, bool) {
 	b, ok := e.live()
 	if !ok {
@@ -173,8 +157,6 @@ func (e pluginEntity) mobBody() (*mobEntity, bool) {
 	return m, ok
 }
 
-// ArrowsInBody counts the arrows stuck in a mob; other bodies show none.
-// vanilla: LivingEntity.getArrowCount
 func (e livingOps) ArrowsInBody() int {
 	m, ok := e.e.mobBody()
 	if !ok {
@@ -185,8 +167,6 @@ func (e livingOps) ArrowsInBody() int {
 	return m.mob.ArrowCount
 }
 
-// SetArrowsInBody sets the count; the mob tracker tells the change.
-// vanilla: LivingEntity.setArrowCount
 func (e livingOps) SetArrowsInBody(n int) {
 	if m, ok := e.e.mobBody(); ok {
 		e.e.host.srv.mobsMu.Lock()
@@ -195,8 +175,6 @@ func (e livingOps) SetArrowsInBody(n int) {
 	}
 }
 
-// NoDamageTicks is the remaining invulnerability window of a mob's last hit.
-// vanilla: Entity.invulnerableTime
 func (e livingOps) NoDamageTicks() int {
 	m, ok := e.e.mobBody()
 	if !ok {
@@ -215,9 +193,7 @@ func (e livingOps) SetNoDamageTicks(n int) {
 	}
 }
 
-// Collidable is whether a mob pushes and is pushed; bodies other than mobs
-// are not tracked as pushable here.
-// vanilla: Entity.isPushable
+// Only mobs expose pushability through this adapter.
 func (e livingOps) Collidable() bool {
 	m, ok := e.e.mobBody()
 	if !ok {
@@ -236,14 +212,11 @@ func (e livingOps) SetCollidable(v bool) {
 	}
 }
 
-// ActiveItem is false for a body that is not a player: a mob's draw is not
-// part of its saved form.
+// Only players expose their active item through the plugin API.
 func (e livingOps) ActiveItem() (plugin.ItemStack, plugin.Hand, bool) {
 	return plugin.ItemStack{}, plugin.MainHand, false
 }
 
-// Killer is the player in the last_hurt_by_player reference, when it is online.
-// vanilla: LivingEntity.getLastHurtByPlayer
 func (e pluginEntity) Killer() (plugin.Player, bool) {
 	id, ok := e.uuidField("last_hurt_by_player")
 	if !ok {
@@ -257,9 +230,6 @@ func (e pluginEntity) Killer() (plugin.Player, bool) {
 	return p, isPlayer
 }
 
-// A slot's drop chance is in the drop_chances compound by slot name, 0.085
-// when unset.
-// vanilla: DropChances
 var dropChanceKeys = [...]string{plugin.SlotMainHand: "mainhand", plugin.SlotOffHand: "offhand", plugin.SlotFeet: "feet",
 	plugin.SlotLegs: "legs", plugin.SlotChest: "chest", plugin.SlotHead: "head", plugin.SlotBody: "body", plugin.SlotSaddle: "saddle"}
 
@@ -279,12 +249,8 @@ func (q pluginEquipment) SetDropChance(s plugin.EquipmentSlot, chance float32) {
 	}
 }
 
-// maxLineOfSight caps LineOfSight's distance. vanilla: none; Bukkit's
-// CraftLivingEntity.getLineOfSight
 const maxLineOfSight = 120
 
-// LineOfSight walks the cells the eye ray enters, nearest first, and stops
-// after the first one passes rejects.
 func (e pluginEntity) LineOfSight(max int, passes func(plugin.BlockState) bool) []plugin.Block {
 	if passes == nil {
 		passes = func(s plugin.BlockState) bool { return world.IsAirState(uint16(s)) }

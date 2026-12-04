@@ -27,8 +27,6 @@ type pluginCommandRegistry struct {
 	trees      map[treeKey]*command.Node
 }
 
-// treeKey identifies a cached tree: the plugin permissions the sender holds
-// are one byte each in perms, in sorted node order.
 type treeKey struct {
 	level   int
 	plugins bool
@@ -48,15 +46,12 @@ func (p pluginCommands) Register(c plugin.Command) error {
 	names := []string{c.Name}
 	unique := map[string]bool{c.Name: true}
 	for _, a := range c.Aliases {
-		// Bukkit plugin.yml files repeat the name among the aliases.
 		if !unique[a] {
 			unique[a] = true
 			names = append(names, a)
 		}
 	}
 	for _, name := range names {
-		// A single leading slash is allowed so a plugin can register "/set"
-		// and have the client type "//set".
 		if body := strings.TrimPrefix(name, "/"); body == "" || strings.ContainsAny(body, " :/\\\t\n\r") {
 			return fmt.Errorf("plugin: invalid command name %q", name)
 		}
@@ -149,15 +144,12 @@ func (p pluginCommands) Unregister(name string) {
 	r.invalidate()
 }
 
-// invalidate drops the cached trees. mu is held.
+// The caller holds mu.
 func (r *pluginCommandRegistry) invalidate() {
 	r.epoch++
 	r.trees = nil
 }
 
-// All lists vanilla's commands with their aliases, then the plugins'. A
-// vanilla name a plugin overrides is listed as minecraft:name, as the tree
-// the client gets names it.
 func (p pluginCommands) All() []plugin.CommandInfo {
 	r := &p.host.srv.pluginCommands
 	r.mu.Lock()
@@ -205,10 +197,6 @@ func (p pluginCommands) All() []plugin.CommandInfo {
 	return out
 }
 
-// pluginCommandTree returns the command graph src may use at level. Extending
-// the vanilla graph copies it, and a function looks a command up per line, so
-// trees are cached per level and per set of plugin permissions the sender
-// holds, until a plugin command is registered or unregistered.
 func (s *Server) pluginCommandTree(src command.Source, level int) *command.Node {
 	r := &s.pluginCommands
 	key := treeKey{level: level, plugins: s.plugins.Any()}
@@ -286,7 +274,6 @@ func (s *Server) pluginCommandTree(src command.Source, level int) *command.Node 
 	return tree
 }
 
-// distinctPermissions lists the permission nodes the graphs under roots gate on, sorted.
 func distinctPermissions(roots []*command.Node) []string {
 	set := make(map[string]bool)
 	var walk func(*command.Node)
@@ -309,8 +296,6 @@ func distinctPermissions(roots []*command.Node) []string {
 	return out
 }
 
-// minecraftAliases names every vanilla root minecraft:<name>, as Bukkit does,
-// except the ones an overriding root already moved there.
 func minecraftAliases(base *command.Node, roots []*command.Node) []*command.Node {
 	overridden := make(map[string]bool)
 	for _, n := range roots {
@@ -484,9 +469,6 @@ func checkPluginRedirects(node *command.Node, targets map[string]*command.Node) 
 	return nil
 }
 
-// runCommand runs a plugin command, turning a panic into an error logged
-// under the plugin's name with its stack, which the caller answers with
-// command.failed.
 func (h *pluginHost) runCommand(run func(*plugin.CommandContext) (int, error), ctx *plugin.CommandContext, input string) (value int, err error) {
 	defer func() {
 		if p := recover(); p != nil {

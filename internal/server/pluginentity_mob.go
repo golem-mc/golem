@@ -9,13 +9,9 @@ import (
 	"github.com/google/uuid"
 )
 
-// The mob-family handle types sit on pluginEntity like the living ones; the
-// stub one level deeper answers the methods not adapted yet.
 type (
 
-	// The per-interface method sets are separate types so a handle has
-	// exactly the methods of its kind's interfaces: a method promoted from
-	// pluginEntity would make every handle satisfy every interface.
+	// Keep method sets separate so handles satisfy only their own kind's interfaces.
 	mobOps  struct{ e pluginEntity }
 	ageOps  struct{ e pluginEntity }
 	loveOps struct{ e pluginEntity }
@@ -59,7 +55,6 @@ func (e pluginEntity) uuidField(key string) (plugin.UUID, bool) {
 	return plugin.UUID(id), ok && id != uuid.Nil
 }
 
-// setUUID writes the identity at key, or drops the key for the zero one.
 func (e pluginEntity) setUUID(key string, id plugin.UUID) {
 	if id == (plugin.UUID{}) {
 		e.drop(key)
@@ -104,14 +99,11 @@ func (e mobOps) SetLoot(table plugin.Key, seed int64) {
 	e.e.merge(nbt.Compound{"DeathLootTable": nbt.String(table.String()), "DeathLootTableSeed": nbt.Long(seed)})
 }
 
-// Age is the ticks to grow up while negative; a zombie has none of its own.
 func (e ageOps) Age() int { n, _ := nbt.IntField(e.e.saved(), "Age"); return int(n) }
 func (e ageOps) SetAge(n int) {
 	e.e.merge(nbt.Compound{"Age": nbt.Int(int32(n))})
 }
 
-// Baby is the form a young animal or a baby zombie is in.
-// vanilla: AgeableMob.isBaby, Zombie.isBaby
 func (e ageOps) Baby() bool {
 	saved := e.e.saved()
 	if _, ok := saved["IsBaby"]; ok {
@@ -121,8 +113,6 @@ func (e ageOps) Baby() bool {
 	return n < 0
 }
 
-// SetBaby ages an animal to -24000 ticks or to adult, as AgeableMob.setBaby does.
-// vanilla: AgeableMob.setBaby
 func (e ageOps) SetBaby(v bool) {
 	if _, ok := e.e.saved()["IsBaby"]; ok {
 		e.e.setFlag("IsBaby", v)
@@ -140,9 +130,6 @@ func (e loveOps) SetLoveTicks(n int) {
 	e.e.merge(nbt.Compound{"InLove": nbt.Int(int32(max(n, 0)))})
 }
 
-// Tamed is a horse's Tame flag, else a TamableAnimal's live flag, which an
-// owner implies but does not need.
-// vanilla: AbstractHorse.isTamed, TamableAnimal.isTame
 func (e tameOps) Tamed() bool {
 	if _, horse := e.e.saved()["Tame"]; horse {
 		return e.e.flag("Tame")
@@ -164,8 +151,6 @@ func (e tameOps) SetOwner(id plugin.UUID) {
 	e.e.setUUID("Owner", id)
 }
 
-// SetTamed flips the live flag; it is not saved without an owner.
-// vanilla: TamableAnimal.setTame
 func (e tameOps) SetTamed(v bool) {
 	if _, horse := e.e.saved()["Tame"]; horse {
 		e.e.setFlag("Tame", v)
@@ -182,7 +167,6 @@ func (e tameOps) SetTamed(v bool) {
 }
 func (e tameOps) Sitting() bool { return e.e.flag("Sitting") }
 
-// SetSitting is ignored by a horse, which cannot sit.
 func (e tameOps) SetSitting(v bool) {
 	if _, horse := e.e.saved()["Tame"]; !horse {
 		e.e.setFlag("Sitting", v)
@@ -197,9 +181,7 @@ func (e orbOps) SetValue(n int) {
 	e.e.merge(nbt.Compound{"Value": nbt.Short(clampInt16(max(n, 0)))})
 }
 
-// Target is the player the mob hunts; other kinds of target are held by the
-// goals themselves.
-// vanilla: Mob.getTarget
+// The plugin API exposes only player targets even when a mob hunts another entity.
 func (e mobOps) Target() (plugin.LivingEntity, bool) {
 	m, ok := e.e.mobBody()
 	if !ok {
@@ -217,9 +199,6 @@ func (e mobOps) Target() (plugin.LivingEntity, bool) {
 	return t, ok
 }
 
-// SetTarget points a mob at a player, or drops its target for nil; a
-// target of another kind is refused, as the goals hunt players only.
-// vanilla: Mob.setTarget
 func (e mobOps) SetTarget(t plugin.LivingEntity) {
 	m, ok := e.e.mobBody()
 	if !ok {
@@ -251,8 +230,6 @@ func (e mobOps) SetTarget(t plugin.LivingEntity) {
 	e.e.host.srv.mobsMu.Unlock()
 }
 
-// MoveTo plans the path now, so the result says whether one exists.
-// vanilla: PathNavigation.moveTo
 func (e mobOps) MoveTo(pos plugin.Vec3, speed float64) bool {
 	m, ok := e.e.mobBody()
 	if !ok {
@@ -279,8 +256,6 @@ func (e mobOps) LookAt(pos plugin.Vec3) {
 	}
 }
 
-// Leash is the entity holding the lead; a knot has no handle.
-// vanilla: Leashable.getLeashHolder
 func (e mobOps) Leash() (plugin.Entity, bool) {
 	c, _ := nbt.CompoundView(e.e.saved()["leash"])
 	id, ok := nbt.UUIDField(c, "UUID")
@@ -294,8 +269,6 @@ func (e mobOps) Leash() (plugin.Entity, bool) {
 	return e.e.host.pluginEntityOf(b), true
 }
 
-// SetLeash ties the lead to holder, or cuts it for nil.
-// vanilla: Leashable.setLeashedTo, dropLeash
 func (e mobOps) SetLeash(holder plugin.Entity) {
 	if holder == nil {
 		e.e.drop("leash")
@@ -306,8 +279,6 @@ func (e mobOps) SetLeash(holder plugin.Entity) {
 	}
 }
 
-// IsBreedingItem is whether feeding the stack sends the animal into love.
-// vanilla: Animal.isFood
 func (e loveOps) IsBreedingItem(s plugin.ItemStack) bool {
 	m, ok := e.e.mobBody()
 	if !ok {

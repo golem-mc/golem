@@ -11,16 +11,11 @@ import (
 	"github.com/google/uuid"
 )
 
-// pluginEntity binds a handle to an entity's UUID, never to the body it
-// found once: every call resolves the live body again, so a handle goes
-// inert when the entity is removed or its chunk unloads.
 type pluginEntity struct {
 	host *pluginHost
 	id   uuid.UUID
 }
 
-// pluginEntityOf wraps a body the command layer listed: a player keeps its
-// connection-bound handle, anything else gets a UUID-bound one.
 func (h *pluginHost) pluginEntityOf(e command.Entity) plugin.Entity {
 	if c, ok := e.(*client); ok {
 		return pluginPlayer{host: h, c: c}
@@ -52,8 +47,6 @@ func fixedPluginHandle(base pluginEntity, e command.Entity, t registry.EntityTyp
 	return nil
 }
 
-// livingOps are the LivingEntity methods that a body with no health lacks: a
-// separate type, so only the living handles have them.
 type livingOps struct{ e pluginEntity }
 
 type (
@@ -65,7 +58,6 @@ type (
 	}
 )
 
-// entityOfHandle is the live body a plugin handle stands for.
 func (h *pluginHost) entityOfHandle(e plugin.Entity) (command.Entity, bool) {
 	if p, ok := e.(pluginPlayer); ok {
 		return p.c, p.IsValid()
@@ -86,7 +78,6 @@ func (h *pluginHost) pluginEntities(list []command.Entity, keep func(command.Ent
 	return out
 }
 
-// entityByUUID finds the live body with the identity, in any dimension.
 func (h *pluginHost) entityByUUID(id uuid.UUID, dim string) (command.Entity, bool) {
 	list := (worldScope{srv: h.srv}).Entities(command.EntityQuery{UUID: &id, Dimension: dim})
 	if len(list) == 0 {
@@ -95,8 +86,6 @@ func (h *pluginHost) entityByUUID(id uuid.UUID, dim string) (command.Entity, boo
 	return list[0], true
 }
 
-// live is the body the handle stands for; a corpse still in its death
-// animation answers reads too, so a death event's entity can be inspected.
 func (e pluginEntity) live() (command.Entity, bool) {
 	if b, ok := e.host.entityByUUID(e.id, ""); ok {
 		return b, true
@@ -188,9 +177,6 @@ func entityBox(b command.Entity) plugin.Box {
 	return plugin.Box{Min: plugin.Vec3{X: x0, Y: y0, Z: z0}, Max: plugin.Vec3{X: x1, Y: y1, Z: z1}}
 }
 
-// teleportEntity moves the body to the location's world and position; false
-// for a location with no world of this server or a cancelled
-// EntityTeleportEvent.
 func (h *pluginHost) teleportEntity(b command.Entity, to plugin.Location, cause plugin.TeleportCause) bool {
 	w, ok := to.World.(pluginWorld)
 	if !ok || w.srv != h.srv {
@@ -244,7 +230,6 @@ func (c pluginChunk) Entities() []plugin.Entity {
 	w := c.world
 	lo, hi := float64(pos.X*16), float64(pos.X*16+16)
 	zlo, zhi := float64(pos.Z*16), float64(pos.Z*16+16)
-	// The box query matches by overlap; a body belongs to the chunk its position is in.
 	q := [6]float64{lo - 4, float64(w.MinY()) - 4, zlo - 4, hi + 4, float64(w.MinY()+w.Height()) + 4, zhi + 4}
 	filters := command.EntityQuery{Dimension: w.dim.name, Box: &q}
 	eq := newEntityQuery(&filters)
@@ -256,8 +241,6 @@ func (c pluginChunk) Entities() []plugin.Entity {
 	})
 }
 
-// A player is also an Entity; its handle forwards to the same adapter the
-// other kinds use, through the connection's own body.
 func (p pluginPlayer) ID() int32 {
 	if !p.IsValid() {
 		return 0

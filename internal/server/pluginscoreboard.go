@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// pluginScoreboard shares the board used by commands, without exposing server types.
 type pluginScoreboard struct {
 	srv   *Server
 	board *scoreboard.Board
@@ -74,8 +73,7 @@ func (p pluginPlayer) Scoreboard() plugin.Scoreboard {
 	return pluginScoreboard{p.c.srv, p.c.viewedScoreboard()}
 }
 
-// detachedScoreboard receives no live events between removing the old view
-// and installing the new one. Each snapshot is sent under its board's lock.
+// Route through the detached board so live events cannot arrive between snapshots.
 var detachedScoreboard = scoreboard.New(nil)
 
 func (p pluginPlayer) SetScoreboard(value plugin.Scoreboard) {
@@ -108,7 +106,6 @@ func (p pluginPlayer) SetScoreboard(value plugin.Scoreboard) {
 			c.send(id, payload)
 		}
 	})
-	// vanilla: PlayerList.updateEntireScoreboard
 	next.board.WithView(func(events []scoreboard.Event) {
 		c.scoreboardView.Store(next.board)
 		for _, e := range events {

@@ -17,9 +17,6 @@ var pluginClickFields = [...]struct{ action, key string }{
 	{"change_page", "page"}, {"copy_to_clipboard", "value"}, {"show_dialog", "dialog"}, {"custom", "id"},
 }
 
-// pluginTextJSON converts API components at the protocol boundary, retaining
-// explicit false decorations rather than turning them into inherited values.
-// vanilla: ComponentSerialization.CODEC, Style.Serializer.MAP_CODEC
 func pluginTextJSON(t plugin.Text) map[string]any {
 	return pluginJSONValue(pluginTextValue(t)).(map[string]any)
 }
@@ -109,15 +106,13 @@ func pluginProtocolText(t plugin.Text) protocol.Text {
 		return protocol.Text{Text: t.PlainString()}
 	}
 
-	// Raw is the protocol model's lossless form for optional style fields and
-	// content codecs. Keep it even when a zero-valued field looks like no event.
+	// Keep Raw when a zero-valued field looks like an absent event.
 	if !protocol.RawTextFits(tag) {
 		return protocol.Text{Text: t.PlainString()}
 	}
 	return protocol.Text{Raw: tag}
 }
 
-// pluginItemComponents converts the API's item patch to codec fields.
 func pluginItemComponents(p plugin.ItemPatch) map[string]any {
 	c := make(map[string]any)
 	for key, text := range map[string]*plugin.Text{"custom_name": p.CustomName, "item_name": p.ItemName} {
@@ -224,7 +219,6 @@ func pluginItemComponents(p plugin.ItemPatch) map[string]any {
 	return c
 }
 
-// pluginJSONValue adapts typed NBT leaves only for the JSON status response.
 func pluginJSONValue(value any) any {
 	switch v := value.(type) {
 	case map[string]any:
@@ -266,8 +260,7 @@ func pluginJSONValue(value any) any {
 	}
 }
 
-// pluginValueTag retains numeric widths and arrays in arbitrary click payloads
-// and item patches; a JSON round trip would turn them into ints and lists.
+// Keep NBT numeric widths and arrays across the plugin boundary.
 func pluginValueTag(value any) (nbt.Tag, error) {
 	switch v := value.(type) {
 	case nbt.Tag:

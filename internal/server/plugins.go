@@ -10,21 +10,18 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// pluginHost is the plugin.Server the plugins see.
 type pluginHost struct {
 	srv  *Server
 	host *pluginruntime.Host
 
 	ticketOnce sync.Once
-	// ticketMu orders ticket changes against the release when the plugin
-	// closes; held is the tickets this plugin has outstanding.
+	// ticketMu orders ticket changes against plugin shutdown.
 	ticketMu     sync.Mutex
 	held         map[pluginTicket]int
 	ticketClosed bool
 
 	attachOnce sync.Once
-	// attachMu orders attachment changes against the release when the plugin
-	// closes. Lock order: attachMu before client.pluginMu.
+	// Acquire attachMu before client.pluginMu.
 	attachMu     sync.Mutex
 	attachments  map[*pluginPermissionAttachment]struct{}
 	attachClosed bool

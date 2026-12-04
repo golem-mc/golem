@@ -10,12 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// arrowHitAsk is a flight's first body hit of a step, held back until the
-// locks are released: the step is undone and replayed the next tick with the
-// listeners' answer, so a hit is delayed one tick while a listener is
-// registered. The undo restores the struct but not its Rand stream, so rolls
-// the held step drew (crit, deflection, egg chicks, splash sound) are redrawn
-// by the replay.
+// Plugin-observed body hits replay a tick later.
 type arrowHitAsk struct {
 	id       uuid.UUID
 	passed   *[]int32
@@ -25,8 +20,6 @@ type arrowHitAsk struct {
 	x, y, z  float64
 }
 
-// arrowBlockHit is a block a flight stuck in, announced to listeners once the
-// locks are released; cancelling it is not honoured.
 type arrowBlockHit struct {
 	id      uuid.UUID
 	w       *world.World
@@ -38,10 +31,7 @@ func (s *Server) hitListening() bool {
 	return s.plugins != nil && s.plugins.Has(pluginruntime.ProjectileHit)
 }
 
-// arrowHitAskOf returns the body hit the step's events hold that no listener
-// has answered yet, with the arrow and mob locks held. Only mobs and players
-// are asked.
-// vanilla: Projectile.onHit
+// The caller holds the arrow and mob locks.
 func (s *Server) arrowHitAskOf(it *arrowEntity, bodies *arrowBodies, allowed int32, events []entity.ArrowEvent) (arrowHitAsk, bool) {
 	for _, ev := range events {
 		if ev.Kind != entity.ArrowHitTarget {
@@ -54,8 +44,7 @@ func (s *Server) arrowHitAskOf(it *arrowEntity, bodies *arrowBodies, allowed int
 	return arrowHitAsk{}, false
 }
 
-// thrownHitAskOf is arrowHitAskOf for a thrown body, whose body hit is a hit
-// event or a break on a body.
+// The caller holds the arrow and mob locks.
 func (s *Server) thrownHitAskOf(it *thrownEntity, bodies *arrowBodies, allowed int32, events []entity.ThrownEvent) (arrowHitAsk, bool) {
 	for _, ev := range events {
 		if ev.Kind != entity.ThrownHitTarget && (ev.Kind != entity.ThrownBreak || ev.Target.EntityID == 0) {
@@ -68,8 +57,6 @@ func (s *Server) thrownHitAskOf(it *thrownEntity, bodies *arrowBodies, allowed i
 	return arrowHitAsk{}, false
 }
 
-// hitAskOf is the ask for body targetID, none when a listener already let it
-// land or the body is neither a mob nor a player.
 func (s *Server) hitAskOf(id uuid.UUID, passed *[]int32, allowedOut *int32, bodies *arrowBodies, allowed, targetID int32, x, y, z float64) (arrowHitAsk, bool) {
 	if targetID == allowed {
 		return arrowHitAsk{}, false
@@ -85,9 +72,7 @@ func (s *Server) hitAskOf(id uuid.UUID, passed *[]int32, allowedOut *int32, bodi
 	return ask, ask.target != nil
 }
 
-// resolveHitAsks puts each held hit to listeners with every tick lock
-// released. A cancel lets the flight pass the body from the next tick on;
-// otherwise the next step lets the hit land.
+// Call with all tick locks released.
 func (s *Server) resolveHitAsks(asks []arrowHitAsk) {
 	for _, a := range asks {
 		e := &plugin.ProjectileHitEvent{
@@ -107,7 +92,6 @@ func (s *Server) resolveHitAsks(asks []arrowHitAsk) {
 	}
 }
 
-// fireBlockHits announces the blocks flights stuck in.
 func (s *Server) fireBlockHits(hits []arrowBlockHit) {
 	for _, h := range hits {
 		b := s.pluginBlock(h.w, h.hit.X, h.hit.Y, h.hit.Z)
