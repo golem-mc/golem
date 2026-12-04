@@ -15,21 +15,20 @@ func (s ItemStack) ChargedProjectiles() []ItemStack {
 // ChargedProjectilesOf returns the patched minecraft:charged_projectiles items
 // and whether the component is explicitly patched on the stack.
 func (s ItemStack) ChargedProjectilesOf() ([]ItemStack, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type == DataComponentChargedProjectiles {
-			items, ok := bundleItemsOf(raw.Data)
-			if !ok {
-				return nil, false
-			}
-			if len(s.intangibleLoaded) == len(items) {
-				for i := range items {
-					items[i].Intangible = s.intangibleLoaded[i]
-				}
-			}
-			return items, true
+	r, ok := s.rawReader(DataComponentChargedProjectiles)
+	if !ok {
+		return nil, false
+	}
+	items, ok := readBundleContents(r, 0)
+	if !ok {
+		return nil, false
+	}
+	if len(s.intangibleLoaded) == len(items) {
+		for i := range items {
+			items[i].Intangible = s.intangibleLoaded[i]
 		}
 	}
-	return nil, false
+	return items, true
 }
 
 // SetChargedProjectiles loads the stack with the projectiles given; an empty
@@ -46,12 +45,9 @@ func (s *ItemStack) SetChargedProjectilesPatch(items []ItemStack, keepEmpty bool
 		s.ResetComponent(DataComponentChargedProjectiles)
 		return
 	}
-	var value Buffer
-	value.PutBundleContents(items)
-	// A copied stack shares the Raw backing array; the write must not reach
-	// the stack it came from.
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentChargedProjectiles, Data: value.Bytes()})
+	s.setRaw(DataComponentChargedProjectiles, func(value *Buffer) {
+		value.PutBundleContents(items)
+	})
 	s.intangibleLoaded = nil
 	if slices.ContainsFunc(items, func(item ItemStack) bool { return item.Intangible }) {
 		s.intangibleLoaded = make([]bool, len(items))

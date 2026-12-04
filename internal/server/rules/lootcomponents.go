@@ -219,7 +219,6 @@ func setFireworkExplosion(k registry.LootSetFireworkExplosion, s protocol.ItemSt
 	if k.Twinkle != nil {
 		e.Twinkle = *k.Twinkle
 	}
-	s.Raw = slices.Clone(s.Raw)
 	s.SetRaw(e.RawComponent())
 	return s
 }
@@ -238,7 +237,6 @@ func setFireworks(k registry.LootSetFireworks, s protocol.ItemStack) protocol.It
 	if k.Explosions != nil {
 		explosions = applyListOperation(k.Explosions.Operation, explosions, k.Explosions.Values, 256)
 	}
-	s.Raw = slices.Clone(s.Raw)
 	s.SetRaw(protocol.FireworksRawComponent(flight, explosions))
 	return s
 }

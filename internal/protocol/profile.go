@@ -265,12 +265,11 @@ func HasDisallowedNameChar(name string) bool {
 // OrderedProfileToTag writes, reporting false for a stack without one or whose
 // value does not read.
 func (s ItemStack) ProfileTag() (*nbt.OrderedCompound, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type == DataComponentProfile {
-			return OrderedProfileToTag(raw.Data)
-		}
+	r, ok := s.rawReader(DataComponentProfile)
+	if !ok {
+		return nil, false
 	}
-	return nil, false
+	return OrderedProfileToTag(r.data)
 }
 
 // ProfileName is the player name the stack's minecraft:profile component

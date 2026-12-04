@@ -1,7 +1,5 @@
 package protocol
 
-import "slices"
-
 // The minecraft:lodestone_tracker component is one of the unmodelled ones
 // this server keeps as the bytes it arrived in, but a compass used on a
 // lodestone becomes one, so its value is decoded and written here.
@@ -25,30 +23,24 @@ type LodestoneTracker struct {
 // reporting false for a stack that carries none — absent, the component is
 // the item's own default, the compass that points at the world spawn.
 func (s ItemStack) LodestoneTrackerOf() (LodestoneTracker, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentLodestoneTracker {
-			continue
-		}
-		return lodestoneTrackerValue(NewReader(raw.Data))
+	r, ok := s.rawReader(DataComponentLodestoneTracker)
+	if !ok {
+		return LodestoneTracker{}, false
 	}
-	return LodestoneTracker{}, false
+	return lodestoneTrackerValue(r)
 }
 
 // SetLodestoneTracker lays the minecraft:lodestone_tracker component on the
 // stack, storing what it says as the value its codec carries.
 func (s *ItemStack) SetLodestoneTracker(tracker LodestoneTracker) {
-	var value Buffer
-	value.PutBool(tracker.Target != nil)
-	if tracker.Target != nil {
-		value.PutString(tracker.Target.Dimension)
-		value.PutPosition(tracker.Target.X, tracker.Target.Y, tracker.Target.Z)
-	}
-	value.PutBool(tracker.Tracked)
-	// A copied stack - the clone a creative middle-click makes - shares the
-	// Raw backing array; the write below must not reach the stack it came
-	// from.
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentLodestoneTracker, Data: value.Bytes()})
+	s.setRaw(DataComponentLodestoneTracker, func(value *Buffer) {
+		value.PutBool(tracker.Target != nil)
+		if tracker.Target != nil {
+			value.PutString(tracker.Target.Dimension)
+			value.PutPosition(tracker.Target.X, tracker.Target.Y, tracker.Target.Z)
+		}
+		value.PutBool(tracker.Tracked)
+	})
 }
 
 // readLodestoneTracker reads one minecraft:lodestone_tracker value, the

@@ -1,7 +1,5 @@
 package protocol
 
-import "slices"
-
 // The minecraft:bundle_contents component is one of the unmodelled ones this
 // server keeps as the bytes it arrived in, but the click path has to fill and
 // empty a bundle, so its value is decoded and written here.
@@ -9,16 +7,15 @@ import "slices"
 // BundleContentsOf returns the items a stack's minecraft:bundle_contents patch
 // holds; false when the component is absent from the patch.
 func (s ItemStack) BundleContentsOf() ([]ItemStack, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type == DataComponentBundleContents {
-			items, ok := bundleItemsOf(raw.Data)
-			if !ok {
-				return nil, false
-			}
-			return items, true
-		}
+	r, ok := s.rawReader(DataComponentBundleContents)
+	if !ok {
+		return nil, false
 	}
-	return nil, false
+	items, ok := readBundleContents(r, 0)
+	if !ok {
+		return nil, false
+	}
+	return items, true
 }
 
 // BundleContents returns the items a bundle stack holds, decoding the
@@ -51,19 +48,9 @@ func (s *ItemStack) SetBundleContentsPatch(items []ItemStack, keepEmpty bool) {
 // SetExplicitBundleContents writes minecraft:bundle_contents onto the stack,
 // retaining an empty list as an explicit component patch.
 func (s *ItemStack) SetExplicitBundleContents(items []ItemStack) {
-	var value Buffer
-	value.PutBundleContents(items)
-	// A copied stack - the clone a creative middle-click makes - shares the
-	// Raw backing array; the write below must not reach the stack it came
-	// from.
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentBundleContents, Data: value.Bytes()})
-}
-
-// bundleItemsOf decodes a minecraft:bundle_contents value: the items a bundle
-// holds.
-func bundleItemsOf(data []byte) ([]ItemStack, bool) {
-	return readBundleContents(NewReader(data), 0)
+	s.setRaw(DataComponentBundleContents, func(value *Buffer) {
+		value.PutBundleContents(items)
+	})
 }
 
 // PutBundleContents writes a minecraft:bundle_contents value: the items a

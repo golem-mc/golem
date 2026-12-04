@@ -60,38 +60,34 @@ func readTool(r *Reader) (ToolComponent, bool) {
 // ToolOf returns the stack's own minecraft:tool, false for a stack without
 // one, which digs by its item's default.
 func (s ItemStack) ToolOf() (ToolComponent, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentTool {
-			continue
-		}
-		r := NewReader(raw.Data)
-		t, ok := readTool(r)
-		return t, ok && r.Remaining() == 0
+	r, ok := s.rawReader(DataComponentTool)
+	if !ok {
+		return ToolComponent{}, false
 	}
-	return ToolComponent{}, false
+	t, ok := readTool(r)
+	return t, ok && r.Remaining() == 0
 }
 
 // SetTool lays a minecraft:tool on the stack in its wire shape, replacing any
 // the stack had.
 func (s *ItemStack) SetTool(t ToolComponent) {
-	var value Buffer
-	value.PutVarInt(int32(len(t.Rules)))
-	for _, rule := range t.Rules {
-		putBlockSet(&value, rule.Blocks)
-		value.PutBool(rule.HasSpeed)
-		if rule.HasSpeed {
-			value.PutF32(rule.Speed)
+	s.setRaw(DataComponentTool, func(value *Buffer) {
+		value.PutVarInt(int32(len(t.Rules)))
+		for _, rule := range t.Rules {
+			putBlockSet(value, rule.Blocks)
+			value.PutBool(rule.HasSpeed)
+			if rule.HasSpeed {
+				value.PutF32(rule.Speed)
+			}
+			value.PutBool(rule.HasCorrect)
+			if rule.HasCorrect {
+				value.PutBool(rule.Correct)
+			}
 		}
-		value.PutBool(rule.HasCorrect)
-		if rule.HasCorrect {
-			value.PutBool(rule.Correct)
-		}
-	}
-	value.PutF32(t.DefaultMiningSpeed)
-	value.PutVarInt(t.DamagePerBlock)
-	value.PutBool(t.CanDestroyBlocksInCreative)
-	s.Raw = append([]RawComponent(nil), s.Raw...)
-	s.putRaw(RawComponent{Type: DataComponentTool, Data: value.Bytes()})
+		value.PutF32(t.DefaultMiningSpeed)
+		value.PutVarInt(t.DamagePerBlock)
+		value.PutBool(t.CanDestroyBlocksInCreative)
+	})
 }
 
 // putBlockSet writes a holder set in the shape readBlockSet reads.
