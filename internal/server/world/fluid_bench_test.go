@@ -751,3 +751,22 @@ func BenchmarkFallingFluidVisit(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkMissingFallingFeeder(b *testing.B) {
+	w := newTestWorld(b, NewFlatGenerator())
+	b.Cleanup(func() { w.Close() })
+	w.Acquire(ChunkPos{})
+	const x, y, z = 8, 80, 8
+	if !w.SetBlock(x, y, z, waterByLevel[8]) || !w.SetBlock(x-1, y, z, waterByLevel[0]) {
+		b.Fatal("could not place the fixture")
+	}
+	w.FlushLighting()
+	behaviour := fluidBehaviours[fluidWater]
+	want := fluidState{kind: fluidWater, amount: 7}
+	b.ReportAllocs()
+	for b.Loop() {
+		if got, _, _ := scheduledLiquidAt(w, x, y, z, waterByLevel[8], true, behaviour); got != want {
+			b.Fatalf("fluid = %+v, want %+v", got, want)
+		}
+	}
+}
