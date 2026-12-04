@@ -88,7 +88,7 @@ func (c *client) fillDragonBreath(hand int32) bool {
 		if cloud.X+r <= pos.X-reach || cloud.X-r >= pos.X+reach || cloud.Y+0.5 <= pos.Y-2 || cloud.Y >= pos.Y+dims.Height+2 || cloud.Z+r <= pos.Z-reach || cloud.Z-r >= pos.Z+reach {
 			continue
 		}
-		cloud.Restore(cloud.TickCount, cloud.Radius()-0.5, cloud.RadiusPerTick())
+		cloud.SetRadius(cloud.Radius() - 0.5)
 		found = true
 		break
 	}

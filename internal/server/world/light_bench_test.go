@@ -20,6 +20,33 @@ func BenchmarkFarmRawLight(b *testing.B) {
 	}
 }
 
+func BenchmarkUpdateLightSections(b *testing.B) {
+	for _, sections := range []int{1, 8, 24} {
+		b.Run(strconv.Itoa(sections)+"Sections", func(b *testing.B) {
+			w := newTestWorld(b, NewFlatGenerator())
+			pos := ChunkPos{X: -1, Z: 2}
+			c, _ := w.Acquire(pos)
+			defer w.Release(pos)
+			w.FlushLighting()
+
+			w.mu.Lock()
+			for i := range sections {
+				c.blockLight[i] = &fullSection
+			}
+			w.mu.Unlock()
+			mask := uint32(1)<<sections - 1
+			if len(w.UpdateLightPacket(pos, 0, mask)) == 0 {
+				b.Fatal("no light packet")
+			}
+
+			b.ReportAllocs()
+			for b.Loop() {
+				_ = w.UpdateLightPacket(pos, 0, mask)
+			}
+		})
+	}
+}
+
 func BenchmarkRepeatRelight(b *testing.B) {
 	for _, writes := range []int{4, 520} {
 		b.Run(strconv.Itoa(writes)+"Writes", func(b *testing.B) {

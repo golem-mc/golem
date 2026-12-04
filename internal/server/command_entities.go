@@ -158,7 +158,7 @@ func (e *entitySnapshot) changeEntityTags(change func(*nbt.StringSet) bool) bool
 func (e *entitySnapshot) DataTag() (nbt.CompoundTag, bool) {
 	tag, w, riders := e.tagAndRiders()
 	e.srv.putVehicleRiders(tag, w, riders)
-	e.srv.putFixtureRiders(tag, e.uuid)
+	e.srv.putSeatRiders(tag, e.uuid)
 	return tag, true
 }
 
@@ -305,9 +305,11 @@ func (e *entitySnapshot) SetDataTag(tag nbt.CompoundTag) bool {
 		e.srv.sendEntityMetadata(w, watchers, payload)
 		return true
 	case *tntEntity:
+		owner := e.srv.resolveOwner(entityUUIDFieldOf(data, "owner"))
 		e.srv.tntMu.Lock()
 		before := tntMetadataStateOf(body)
 		applyTNTTag(body, data)
+		body.tnt.OwnerID = owner
 		tntTracker.invalidatePistonGrid(e.srv, body)
 		now := tntMetadataStateOf(body)
 		payload := tntMetadataTable(body.tnt.ID, &now, &before, false)
@@ -1431,7 +1433,6 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		}
 		s.fixturesMu.Unlock()
 		if twin != nil {
-			s.releaseRemovedFixtureRider(ref)
 			from, oldID = ref.w, ref.id
 			register = func() { s.registerFixture(twin) }
 		}
@@ -1442,6 +1443,7 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		}
 		return
 	}
+	s.stopSeatRiding(e.ref)
 	s.wakeArrivalChunk(to, world.SpawnPos{X: rules.BlockOf(at.X), Y: rules.BlockOf(at.Y), Z: rules.BlockOf(at.Z)})
 	register()
 	s.teleportSpectatorsOf(from, oldID, to, at)

@@ -43,9 +43,13 @@ func ChestPartnerStep(state uint16) (dx, dz int32) {
 
 // ChestPair returns the halves of a double chest with matching block variants,
 // right half first.
-// vanilla: DoubleBlockCombiner.combineWithNeigbour, ChestBlock.getBlockType
 func (w *World) ChestPair(x, y, z int32) (first, second [3]int32, ok bool) {
-	state := w.BlockAt(x, y, z)
+	return w.ChestPairForState(x, y, z, w.BlockAt(x, y, z))
+}
+
+// ChestPairForState uses the supplied state at (x, y, z) and reads the partner's current state.
+// vanilla: DoubleBlockCombiner.combineWithNeigbour, ChestBlock.getBlockType
+func (w *World) ChestPairForState(x, y, z int32, state uint16) (first, second [3]int32, ok bool) {
 	block := registry.BlockOf(state)
 	if !IsChestBlock(block) {
 		return first, second, false

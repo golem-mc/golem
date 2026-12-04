@@ -116,10 +116,10 @@ type mobEntity struct {
 	carriedPassengers []nbt.Tag
 
 	// fixtureSeat is the display, interaction or marker the mob sits on; guarded
-	// by mobsMu. seatedFixtures are the fixtures riding it, as the last seat
+	// by mobsMu. extraRiderIDs are the shared riders, as the last seat
 	// pass told clients.
-	fixtureSeat    *fixtureEntity
-	seatedFixtures []int32
+	fixtureSeat   *fixtureEntity
+	extraRiderIDs []int32
 
 	// saved holds the tags of the loaded compound this server does not
 	// model (Brain, attributes, LoveCause, ...), written back unchanged.
@@ -1415,6 +1415,10 @@ func (m mobStrike) teamGated() bool {
 	return m.touch || m.puff > 0 || m.dragonContact
 }
 
+func (m mobStrike) isGoatRam() bool {
+	return m.ram && m.mob.Type == entity.TypeGoat
+}
+
 // landingBlow runs a monster's blow through the player damage pipeline,
 // difficulty-scaled (vanilla: Player.hurt), with the monster named in the
 // death message.
@@ -1469,24 +1473,31 @@ func (s *Server) landingBlow(strike mobStrike, clients []*client) {
 	if strike.beam > 0 {
 		s.guardianBeam(strike, victim)
 	}
-	dealt, extra := strike.mob.BlowEnchantments(protocol.EntityTypePlayer, strike.damage, func(ctx *rules.EnchContext) {
-		s.bindBlowLoot(strike.w, ctx, attackBody{mob: strike.mob}, attackBody{player: victim}, false)
-	})
+	goatRam := strike.isGoatRam()
+	dealt, extra := strike.damage, 0.0
+	// vanilla: RamTarget.tick uses the attack attribute directly and applies
+	// the weapon's post-attack effects only once the hurt lands.
+	if !goatRam {
+		dealt, extra = strike.mob.BlowEnchantments(protocol.EntityTypePlayer, dealt, func(ctx *rules.EnchContext) {
+			s.bindBlowLoot(strike.w, ctx, attackBody{mob: strike.mob}, attackBody{player: victim}, false)
+		})
+	}
 	if strike.roar {
 		extra = 0
 	}
 	scaled := rules.MobAttackAfterDifficulty(dealt, strike.w.Difficulty())
 	if scaled <= 0 {
 		// vanilla: RamTarget.tick shoves even when the goat deals zero damage.
-		if !strike.ram || strike.mob.Type != entity.TypeGoat {
+		if !goatRam {
 			return
 		}
 		scaled = 0
 	}
 	damageType := rules.DamageTypeMobAttack
-	if strike.ram && !entity.IsNautilus(strike.mob.Type) {
+	if goatRam {
 		damageType = rules.DamageTypeMobAttackNoAggro
 	}
+	postAttackType := damageType
 	if strike.mob.Type == entity.TypeBee {
 		damageType = rules.DamageTypeSting
 	}
@@ -1561,7 +1572,7 @@ func (s *Server) landingBlow(strike mobStrike, clients []*client) {
 			victim.igniteForTicksBy(secs*20, by)
 		}
 		s.postAttack(strike.w, attackBody{mob: strike.mob}, attackBody{player: victim}, strike.mob.MainHand, &rules.EnchContext{
-			DamageType: rules.DamageTypeMobAttack, Direct: true,
+			DamageType: postAttackType, Direct: true,
 			Victim: protocol.EntityTypePlayer, Attacker: strike.mob.TypeID(), DirectAttacker: strike.mob.TypeID(),
 		}, syncVelocityAfterTravel)
 	}
@@ -1644,14 +1655,18 @@ func (s *Server) landingMobBlow(strike mobStrike) {
 		s.mobsMu.Unlock()
 		return
 	}
-	dealt, extra := strike.mob.BlowEnchantments(victim.TypeID(), strike.damage, func(ctx *rules.EnchContext) {
-		s.bindBlowLoot(strike.w, ctx, attackBody{mob: strike.mob}, attackBody{mob: victim}, true)
-	})
+	goatRam := strike.isGoatRam()
+	dealt, extra := strike.damage, 0.0
+	if !goatRam {
+		dealt, extra = strike.mob.BlowEnchantments(victim.TypeID(), dealt, func(ctx *rules.EnchContext) {
+			s.bindBlowLoot(strike.w, ctx, attackBody{mob: strike.mob}, attackBody{mob: victim}, true)
+		})
+	}
 	// The spikes are read before the blow lands. vanilla: Guardian.hurtServer
 	thorns := strike.beam == 0 && victim.ThornsOut()
 	damageType := rules.DamageTypeMobAttack
 	var landed bool
-	if strike.ram && !entity.IsNautilus(strike.mob.Type) {
+	if goatRam {
 		damageType = rules.DamageTypeMobAttackNoAggro
 		landed = victim.HurtByRam(dealt, strike.mob).Accepted
 	} else {
@@ -1797,7 +1812,7 @@ func (h *mobHerd) wake(pos world.ChunkPos, s *Server, known map[uuid.UUID]bool, 
 func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known map[uuid.UUID]bool, mobsOnly, fromDisk bool) wakeResult {
 	var woken wakeResult
 	if !mobsOnly {
-		tags = hoistFixtureRiders(tags)
+		tags = hoistSeatRiders(tags)
 	}
 	for _, tag := range tags {
 		compoundTag, ok := tag.(nbt.CompoundTag)
@@ -1873,12 +1888,14 @@ func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known m
 		case armorStandEntityID:
 			if ent := armorStandOfTag(s, h.w, compound); ent != nil {
 				woken.armorStands = append(woken.armorStands, ent)
+				woken.savedSeat(&seatLink{ref: ent, w: h.w, uuid: ent.uuid, id: ent.stand.ID}, compound)
 				known[ent.uuid] = true
 				continue
 			}
 		case mannequinEntityID:
 			if ent := mannequinOfTag(s, h.w, compound); ent != nil {
 				woken.mannequins = append(woken.mannequins, ent)
+				woken.savedSeat(&seatLink{ref: ent, w: h.w, uuid: ent.uuid, id: ent.mannequin.ID}, compound)
 				known[ent.uuid] = true
 				continue
 			}
@@ -1892,6 +1909,7 @@ func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known m
 			entity.FixtureInteraction, entity.FixtureMarker, entity.FixtureOminousItemSpawner, entity.FixtureCushion:
 			if ent := fixtureOfTag(s, h.w, compound); ent != nil {
 				woken.fixtures = append(woken.fixtures, ent)
+				woken.savedSeat(&seatLink{ref: ent, w: h.w, uuid: ent.uuid, id: ent.id}, compound)
 				known[ent.uuid] = true
 				continue
 			}
@@ -2128,7 +2146,7 @@ func (h *mobHerd) chunkEntities(pos world.ChunkPos, mobs []*entity.Mob, extra []
 		}
 		entities = append(entities, t)
 	}
-	return nestFixtureRiders(entities)
+	return nestSeatRiders(entities)
 }
 
 // seatedVehicle is the UUID of the boat or cart the mob sits in, or that
@@ -2406,7 +2424,7 @@ func mobPairingPackets(ent *mobEntity) []outbound {
 }
 
 func (ent *mobEntity) passengerIDs() []int32 {
-	return append(ent.mob.PassengerIDs(), ent.seatedFixtures...)
+	return append(ent.mob.PassengerIDs(), ent.extraRiderIDs...)
 }
 
 // spawnGhastling spawns a dried ghast's baby happy ghast at the cell's
@@ -4662,7 +4680,8 @@ func (c *client) shearEquipment(ent *mobEntity, hand int32, shears protocol.Item
 		return false
 	}
 	c.wearHeld(hand, 1)
-	s.spawnItemAtFeet(ent.w, taken.Stack, x, y+taken.DropHeight, z)
+	offset := taken.DropOffset
+	s.spawnItemAtFeet(ent.w, taken.Stack, x+offset[0], y+offset[1], z+offset[2])
 	if !silent {
 		s.broadcastSoundHolder(ent.w, taken.Sound, protocol.SoundCategoryNeutral, x, y, z, 1, 1)
 	}

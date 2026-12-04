@@ -153,9 +153,14 @@ func (s *Server) tickWaypoints() {
 			p.receive = a.Value(registry.AttributeWaypointReceiveRange)
 		})
 		p.spectator = p.c.player.GameMode() == protocol.GameModeSpectator
-		stamp := waypointStamp{w: p.w, x: p.x, y: p.y, z: p.z, radius: p.radius,
-			transmit: p.transmit, receive: p.receive, spectator: p.spectator,
-			joined: p.c.joined(), rule: rule}
+		stamp := waypointStamp{w: p.w, joined: p.c.joined(), rule: rule}
+		// With the bar off, movement and range cannot change a pairing.
+		if rule {
+			stamp.x, stamp.y, stamp.z = p.x, p.y, p.z
+			stamp.radius = p.radius
+			stamp.transmit, stamp.receive = p.transmit, p.receive
+			stamp.spectator = p.spectator
+		}
 		forgot := p.c.waypointsForgot.Swap(false)
 		p.changed = forgot || stamp != p.c.waypointSeen
 		p.c.waypointSeen = stamp
