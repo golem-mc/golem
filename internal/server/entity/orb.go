@@ -436,15 +436,10 @@ func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
 	// held the orb from the tick before.
 	sideways := o.VX != 0 || o.VZ != 0
 	rel := AABB{-orbHalfSize, 0, -orbHalfSize, orbHalfSize, orbHeight, orbHalfSize}
-	inSnow, inLava := false, false
-	// Water, lava, fire, snow and cauldrons replay by step after the whole
-	// walk, and only for a live orb; a cactus hurts during the walk.
-	// vanilla: InsideBlockEffectApplier.applyAndClear, CactusBlock.entityInside
 	var steps insideSteps
 	steps.start()
 	walkInside(w, []bodyMove{move}, rel, func(x, y, z int32, state uint16, step int, from AABB, dx, dy, dz float64) bool {
 		steps.begin(step)
-		inSnow = inSnow || rules.IsPowderSnow(state)
 		if vy, ok := projectileBubblePush(w, x, y, z, state, from, dx, dy, dz, o.VY, true, &spots); ok {
 			o.VY = vy
 			spots = spots[:0] // the orb splashes no surface
@@ -478,6 +473,7 @@ func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
 			break
 		}
 		st := steps.step(i)
+		applyFreeze(&o.TicksFrozen, st.snow, len(st.fires) > 0 || st.lava > 0)
 		if len(st.fires) > 0 {
 			if o.fireTicks < fireTicksFire {
 				o.fireTicks = fireTicksFire
@@ -493,7 +489,6 @@ func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
 			break
 		}
 		if st.lava > 0 {
-			inLava = true
 			if o.fireTicks < fireTicksLava {
 				o.fireTicks = fireTicksLava
 			}
@@ -508,7 +503,6 @@ func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
 			}
 		}
 		if !o.Dead && st.extinguish {
-			// vanilla: LayeredCauldronBlock.entityInside, PowderSnowBlock.entityInside
 			if o.fireTicks > 0 {
 				for _, c := range st.cauldrons {
 					*events = append(*events, OrbEvent{Kind: OrbDousedCauldron, X: c[0], Y: c[1], Z: c[2]})
@@ -520,7 +514,6 @@ func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
 			o.fireTicks = 0
 		}
 	}
-	applyFreeze(&o.TicksFrozen, inSnow, inLava)
 	if rainLandsOn(w, o.X, o.Y, o.Z, orbHeight) {
 		o.fireTicks = 0
 	}

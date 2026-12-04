@@ -423,7 +423,7 @@ func (s *Server) tickMinecarts() {
 		if it.kind == registry.EntityTypeTntMinecart {
 			it.cart.StepWithHurt(pushes.bodyWorld(it), ridden || len(it.mobs) > 0, func(amount float64, damageType registry.DamageType, creative bool) bool {
 				return s.tntCartHurt(it, amount, creative, entity.TNTCartHit{DamageType: damageType,
-					Ignites: damageType.InTag(registry.DamageTypeTagIDIsFire) || damageType.InTag(registry.DamageTypeTagIDIsExplosion)}, &tntFx)
+					Ignites: damageIgnitesTNTCart(damageType)}, &tntFx)
 			})
 		} else {
 			it.cart.Step(pushes.bodyWorld(it), ridden || len(it.mobs) > 0)

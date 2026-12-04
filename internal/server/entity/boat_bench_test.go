@@ -58,9 +58,6 @@ func BenchmarkBoatLandingSupport(b *testing.B) {
 	}
 }
 
-// BenchmarkBoatEffectSweep measures a boat falling fast through a column of
-// water, lava, fire and cactus: several effect steps in one tick. Each
-// iteration is Step plus the block-effects pass the server runs after it.
 func BenchmarkBoatEffectSweep(b *testing.B) {
 	for _, tc := range []struct {
 		name   string
@@ -76,7 +73,7 @@ func BenchmarkBoatEffectSweep(b *testing.B) {
 				w.set(0, int32(72-i), 0, defaultState(b, name))
 			}
 			boat := NewBoat(1, .5, 73.5, .5, 0)
-			boat.Invulnerable = true // keep every iteration a full tick
+			boat.Invulnerable = true
 			var pads []LilyPadCell
 			var flakes []int32
 			b.ReportAllocs()

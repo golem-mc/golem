@@ -5,14 +5,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// insideSteps collects the fire, lava, extinguish, cauldron and powder-snow
-// contacts of a walk by effect step, to replay after the walk.
-// vanilla: InsideBlockEffectApplier.StepBasedCollector
 type insideSteps struct {
-	// Fires, cauldrons and snows hold every step's cells; a step owns the
-	// range since the previous step's end. Fires and steps live in the arrays
-	// until they outgrow them, then in the more slices: a slice pointing at
-	// its own struct's array would put the struct on the heap.
+	// A slice pointing into its own collector would force the buffers onto the heap.
 	fireBuf   [16]float32
 	fireMore  []float32
 	nFires    int
@@ -28,7 +22,7 @@ type insideSteps struct {
 }
 
 type stepEffects struct {
-	fires, cauldrons, snows int // end of this step's range
+	fires, cauldrons, snows int
 	lava                    int
 	extinguish              bool
 }
@@ -102,9 +96,6 @@ func (c *insideSteps) flush() {
 	c.extinguish = false
 }
 
-// stepView is one step's effects, in the order they apply: snow, fires,
-// lava, then extinguish.
-// vanilla: InsideBlockEffectType.values
 type stepView struct {
 	snow       bool
 	fires      []float32
@@ -114,15 +105,11 @@ type stepView struct {
 	snows      [][3]int32
 }
 
-// view ends the walk and returns the number of steps; call it after the walk. Callers apply
-// each step only while the body is alive.
-// vanilla: InsideBlockEffectApplier.applyAndClear
 func (c *insideSteps) view() int {
 	c.flush()
 	return c.nSteps
 }
 
-// step is the effects of step i.
 func (c *insideSteps) step(i int) stepView {
 	steps := c.steps()
 	var prev stepEffects
@@ -140,15 +127,7 @@ func (c *insideSteps) step(i int) stepView {
 	}
 }
 
-// vehicleBurnPass applies per-cell hurts in effect-step order, stopping when
-// a hurt removes the vehicle. Ignition is deduplicated per step; hurts are not.
-// Powder snow adds one frozen tick per step (once however many cells it meets),
-// lava clears the count. No non-living entity type is in freeze_immune_entity_types.
-// A layered cauldron met while on fire is appended to doused, and powder snow
-// to melted, as the step's extinguish runs. A cactus hurts during the walk;
-// every other effect replays after it, only for a live vehicle.
-// vanilla: InsideBlockEffectApplier.StepBasedCollector, Entity.applyEffectsFromBlocks,
-// CactusBlock.entityInside
+// Cactus hurts during the walk, before deferred effects replay for surviving vehicles.
 func vehicleBurnPass(w World, move bodyMove, rel AABB, fire, frozen *int, dead *bool, hurt func(float64, registry.DamageType, bool) bool, visit insideVisitor, doused, melted *[][3]int32) (burns, fizzles int) {
 	if *dead {
 		return
@@ -199,7 +178,6 @@ func vehicleBurnPass(w World, move bodyMove, rel AABB, fire, frozen *int, dead *
 			*frozen = min(rules.FullyFrozenTicks, *frozen+1)
 		}
 		if len(st.fires) > 0 {
-			// vanilla: BaseFireBlock.fireIgnite (a vehicle is not a player)
 			if fireContactIgnites(fire) {
 				*fire = max(*fire, fireTicksFire)
 			}
@@ -214,7 +192,7 @@ func vehicleBurnPass(w World, move bodyMove, rel AABB, fire, frozen *int, dead *
 			break
 		}
 		if st.lava > 0 {
-			*frozen = 0 // vanilla: InsideBlockEffectType.CLEAR_FREEZE
+			*frozen = 0
 			*fire = max(*fire, fireTicksLava)
 			for range st.lava {
 				if *dead {
@@ -226,8 +204,6 @@ func vehicleBurnPass(w World, move bodyMove, rel AABB, fire, frozen *int, dead *
 			}
 		}
 		if !*dead && st.extinguish {
-			// vanilla: LayeredCauldronBlock.entityInside and
-			// PowderSnowBlock.entityInside act only for a body still on fire.
 			if *fire > 0 {
 				*doused = append(*doused, st.cauldrons...)
 				*melted = append(*melted, st.snows...)
@@ -241,7 +217,6 @@ func vehicleBurnPass(w World, move bodyMove, rel AABB, fire, frozen *int, dead *
 	if wasOnFire && *fire <= 0 {
 		fizzles++
 	}
-	// vanilla: Entity.getFireImmuneTicks (vehicles return zero)
 	if *fire <= 0 && *fire <= previousFire {
 		*fire = 0
 	}
