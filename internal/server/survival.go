@@ -1462,7 +1462,8 @@ func (c *client) climbableAt(pos player.Position) bool {
 	w := c.theWorld()
 	x, z := int32(math.Floor(pos.X)), int32(math.Floor(pos.Z))
 	y := int32(math.Floor(pos.Y))
-	return rules.IsClimbable(w.BlockAt(x, y, z), func() uint16 { return w.BlockAt(x, y-1, z) })
+	_, climbs := rules.ClimbableAt(w, x, y, z)
+	return climbs
 }
 
 func (c *client) attackDamage() float64 {

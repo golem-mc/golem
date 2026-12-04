@@ -64,6 +64,15 @@ func IsClimbable(state uint16, below func() uint16) bool {
 		registry.StateValue(under, registry.PropFacing) == registry.StateValue(state, registry.PropFacing)
 }
 
+func ClimbableAt(w BlockReader, x, y, z int32) (uint16, bool) {
+	state := w.BlockAt(x, y, z)
+	return state, ClimbableFrom(w, state, x, y, z)
+}
+
+func ClimbableFrom(w BlockReader, state uint16, x, y, z int32) bool {
+	return IsClimbable(state, func() uint16 { return w.BlockAt(x, y-1, z) })
+}
+
 var (
 	climbableBlocks = registry.BlockTagOf("minecraft:climbable")
 	trapdoorBlocks  = registry.BlocksInGroup(registry.GroupTrapdoor)
