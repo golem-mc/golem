@@ -869,48 +869,14 @@ func carryIntoNether(t *testing.T, srv *server.Server, c *servertest.Client, nam
 // vanilla: FoodData.add
 func TestMealClampsNegativeSaturation(t *testing.T) {
 	t.Parallel()
-	cfg := servertest.SurvivalTestConfig()
-	cfg.LevelName = t.TempDir()
-	root := nbt.Compound{
-		"playerGameType":      nbt.Int(0),
-		"Health":              nbt.Float(20),
-		"foodLevel":           nbt.Int(20),
-		"foodSaturationLevel": nbt.Float(5),
-		"foodExhaustionLevel": nbt.Float(0),
-	}
-	data, err := nbt.Encode("", root)
-	if err != nil {
-		t.Fatalf("encode player file: %v", err)
-	}
-	path := servertest.PlayerFile(cfg.LevelName, "Testificate")
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatalf("create player directory: %v", err)
-	}
-	if err := servertest.WriteGzip(path, data); err != nil {
-		t.Fatalf("write player file: %v", err)
-	}
-
-	srv, w := givenWindowed(t, cfg, `apple[food={nutrition:0,saturation:-25,can_always_eat:true}]`)
+	srv, w := givenWindowed(t, servertest.SurvivalTestConfig(), `apple[food={nutrition:0,saturation:-25,can_always_eat:true}]`)
 	eat := func(want float32) {
 		t.Helper()
 		w.UseItemRightClicks(protocol.HandMain)
-		// The use is handled on the connection, not on a tick; settle it so
-		// the held ticks below cannot run ahead of it.
-		w.Settle()
-		// A meal is thirty-two ticks; the thirty-fifth is safely past it.
-		servertest.RunTicks(t, srv, 35)
-		for id, data := range w.Packets(servertest.ExpectTimeout) {
-			if id != protocol.IDPlaySetHealth {
-				continue
-			}
-			r := protocol.NewReader(data)
-			r.ReadF32()
-			r.ReadVarInt()
-			if r.ReadF32() == want {
-				return
-			}
+		data := w.ExpectWithinTicks(srv, 32, protocol.IDPlaySetHealth)
+		if got := servertest.ExpectHealthReport(w.Client, data).Saturation; got != want {
+			t.Errorf("saturation after the meal = %v, want %v", got, want)
 		}
-		t.Errorf("no Set Health with saturation %v after the meal", want)
 	}
 	eat(0)
 
