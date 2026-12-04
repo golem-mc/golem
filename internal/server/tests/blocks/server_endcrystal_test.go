@@ -133,7 +133,7 @@ func TestAnEndCrystalStandsOnObsidian(t *testing.T) {
 func TestEndCrystalPlacementInAirVariants(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Placer")
-	c.MoveToGrounded(3.5, 64, 5.5, 180, 20, true)
+	c.MoveToGrounded(6.5, 64, 5.5, 180, 20, true)
 	c.Settle()
 	for i, tc := range []struct {
 		above string
