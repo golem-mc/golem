@@ -84,6 +84,10 @@ type TNT struct {
 	// vanilla: Entity.setTicksFrozen
 	TicksFrozen int
 
+	// FireTicks holds the saved burn value across ticks in open air.
+	// vanilla: PrimedTnt.tick
+	FireTicks int
+
 	Fuse int
 	// Power is the blast radius. vanilla: PrimedTnt.explosionPower
 	Power      float32
