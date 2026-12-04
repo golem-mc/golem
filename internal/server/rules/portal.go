@@ -574,17 +574,6 @@ func NetherPortalAxis(state uint16) [2]int32 {
 // vanilla: Entity.handlePortal, setAsInsidePortal,
 // Projectile.getDimensionChangingDelay
 func (p *EntityPortal) Step(state uint16, transitionTime, cooldown int) (PortalKind, bool) {
-	return p.step(state, transitionTime, cooldown, true)
-}
-
-// StepRider is Step for a passenger, which may not use a portal: its count
-// holds in one rather than grows, and it is never due.
-// vanilla: Entity.canUsePortal, PortalProcessor.processPortalTeleportation
-func (p *EntityPortal) StepRider(state uint16, cooldown int) {
-	p.step(state, 0, cooldown, false)
-}
-
-func (p *EntityPortal) step(state uint16, transitionTime, cooldown int, allowed bool) (PortalKind, bool) {
 	if p.Cooldown > 0 {
 		p.Cooldown--
 	}
@@ -604,9 +593,6 @@ func (p *EntityPortal) step(state uint16, transitionTime, cooldown int, allowed 
 	}
 	if kind != p.Kind {
 		p.Kind, p.Inside = kind, 0
-	}
-	if !allowed {
-		return PortalNone, false
 	}
 	p.Inside++
 	if p.Inside >= transitionTime {

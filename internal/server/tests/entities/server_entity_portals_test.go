@@ -359,6 +359,44 @@ func TestAMobsPortalCooldownRunsDownWithNoPortalBlockLoaded(t *testing.T) {
 	})
 }
 
+// vanilla: NetherPortalBlock.entityInside, EndPortalBlock.entityInside, Entity.processPortalCooldown
+func TestAMobPassengerPortalCooldownRunsDownDuringContact(t *testing.T) {
+	t.Parallel()
+	for _, portal := range []registry.Block{registry.BlockNetherPortal, registry.BlockEndPortal} {
+		t.Run(portal.Name(), func(t *testing.T) {
+			t.Parallel()
+			srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")
+			servertest.HoldTicks(t, srv)
+			// The husk fits below the portal and seats its passenger above its head.
+			srv.RunLine(`summon husk 2.5 64 2.5 {NoAI:1b,NoGravity:1b,Passengers:[{id:"minecraft:pig",NoAI:1b,PortalCooldown:101}]}`)
+			servertest.RunTicks(t, srv, 1)
+			srv.RunLine("setblock 2 66 2 " + portal.Name())
+			husks, pigs := srv.MobIDsOfKind("minecraft:husk"), srv.MobIDsOfKind("minecraft:pig")
+			if len(husks) != 1 || len(pigs) != 1 {
+				t.Fatalf("husks = %v, pigs = %v, want one of each", husks, pigs)
+			}
+			mount, rider := husks[0], pigs[0]
+			x, y, z, _ := srv.MobPos(rider)
+			state := srv.BlockAt(int32(math.Floor(x)), int32(math.Floor(y)), int32(math.Floor(z)))
+			if got := registry.BlockOf(state); got != portal {
+				t.Fatalf("rider at (%v, %v, %v) is in %s, want %s", x, y, z, got.Name(), portal.Name())
+			}
+			if got := srv.MobPortalCooldown(rider); got != 100 {
+				t.Fatalf("initial passenger cooldown = %d, want 100", got)
+			}
+
+			servertest.RunTicks(t, srv, 1)
+
+			if got := srv.MobVehicleID(rider); got != mount {
+				t.Fatalf("passenger rides %d after the tick, want %d", got, mount)
+			}
+			if got := srv.MobPortalCooldown(rider); got != 99 {
+				t.Errorf("passenger cooldown after one tick = %d, want 99", got)
+			}
+		})
+	}
+}
+
 // portalCensusFound reports whether the command line finds a body: a
 // conditional pass in its output.
 func portalCensusFound(srv *server.Server, line string) bool {

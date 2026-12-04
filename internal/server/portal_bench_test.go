@@ -94,3 +94,25 @@ func BenchmarkCrossPortalsIdleHerd(b *testing.B) {
 		t.crossPortals(fx)
 	}
 }
+
+// BenchmarkCrossPortalsMountedMobs measures the portal pass with only mob
+// passengers standing in the portal's cells.
+func BenchmarkCrossPortalsMountedMobs(b *testing.B) {
+	s, w := newCommandBenchServer(b, 0)
+	dim := s.allDims()[0]
+	h := dim.mobs
+	w.SetBlock(2, 66, 2, rules.NetherPortalX)
+	for i := range 1000 {
+		mount := s.standMobArriving(dim, entity.TypeHusk, 2.5, 64, 2.5, int64(i), nil, false, "", false, nil)
+		rider := s.standMobArriving(dim, entity.TypePig, 2.5, 66, 2.5, int64(i), nil, false, "", false, nil)
+		entity.Ride(mount.mob, rider.mob)
+		rider.portal.Cooldown = b.N + 100
+	}
+	t := &mobDimTick{s: s, dim: dim, h: h, w: w}
+	fx := &mobEffects{}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		t.crossPortals(fx)
+	}
+}
