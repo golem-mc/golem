@@ -91,7 +91,13 @@ func BenchmarkShulkerShellShoves(b *testing.B) {
 // BenchmarkShulkerBulletCollisions ticks twenty snowballs into twenty bullets.
 // Restoring the input bodies each tick keeps collisions in every sample;
 // restoration is included identically in the main and branch measurements.
-func BenchmarkShulkerBulletCollisions(b *testing.B) {
+func BenchmarkShulkerBulletCollisions(b *testing.B) { benchShulkerBulletCollisions(b, 0) }
+
+// BenchmarkShulkerBulletBurningCollisions is the same with every bullet
+// starting its step with a positive FireTicks, so the clear-air reset runs.
+func BenchmarkShulkerBulletBurningCollisions(b *testing.B) { benchShulkerBulletCollisions(b, 1000) }
+
+func benchShulkerBulletCollisions(b *testing.B, fire int) {
 	s, w := newCommandBenchServer(b, 0)
 	for i := range 20 {
 		x, z := float64(i%5)*3+1.5, float64(i/5)*3+1.5
@@ -107,6 +113,7 @@ func BenchmarkShulkerBulletCollisions(b *testing.B) {
 	initial := make([]entity.Thrown, len(all))
 	for i, it := range all {
 		initial[i] = *it.throwable
+		initial[i].FireTicks = fire
 	}
 	b.ReportAllocs()
 	b.ResetTimer()

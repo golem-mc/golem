@@ -94,16 +94,61 @@ func TestAFallingBlockInLavaIsSetAlight(t *testing.T) {
 	}
 }
 
-// vanilla: ShulkerBullet.isOnFire, WitherSkull.isOnFire, Entity.applyEffectsFromBlocks
+// fireReply runs `data get ... Fire` for the kind and returns the number text
+// of the reply, "" when nothing was found.
+func fireReply(c *servertest.Client, id string) string {
+	c.ChatCommand(`data get entity @e[type=minecraft:` + id + `,limit=1] Fire`)
+	reply := ""
+	c.SettleAndCollect(func(pid int32, data []byte) {
+		if pid != protocol.IDPlaySystemChat {
+			return
+		}
+		text, _ := protocol.ReadText(protocol.NewReader(data))
+		if namesTranslation(text, "commands.data.entity.query") {
+			reply = text.With[1].Plain()
+		}
+	})
+	return reply
+}
+
+// vanilla: ShulkerBullet.isOnFire, WitherSkull.isOnFire, Entity.applyEffectsFromBlocks, Entity.baseTick
 func TestAShulkerBulletAndWitherSkullDropFireInClearAir(t *testing.T) {
 	t.Parallel()
-	for _, id := range []string{"shulker_bullet", "wither_skull"} {
-		t.Run(id, func(t *testing.T) {
-			t.Parallel()
-			fire, _, gone := projectileFire(t, id, `{Fire:50s,NoGravity:1b}`, false)
-			if gone || fire != 0 {
-				t.Fatalf("Fire = %d (gone %v), want 0", fire, gone)
+	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
+	servertest.HoldTicks(t, srv)
+	ids := []string{"shulker_bullet", "wither_skull"}
+	for _, id := range ids {
+		c.ChatCommand(`summon minecraft:` + id + ` 5.5 64.2 5.5 {Fire:50s,NoGravity:1b}`)
+		c.SettleAndCollect(func(int32, []byte) {})
+	}
+	for _, id := range ids {
+		if got := fireReply(c, id); got != "50s" {
+			t.Fatalf("%s Fire after summon = %q, want 50s", id, got)
+		}
+	}
+	servertest.RunTicks(t, srv, 1)
+	// The bullet's base tick sets the on-fire bit from the decremented
+	// counter before the block effects clear it.
+	bulletFlagged := false
+	c.SettleAndCollect(func(pid int32, data []byte) {
+		if pid != protocol.IDPlayEntityMetadata {
+			return
+		}
+		r := protocol.NewReader(data)
+		r.ReadVarInt()
+		entries, _ := servertest.ReadMetadata(r)
+		for _, e := range entries {
+			if e.Index == protocol.MetadataIndexEntityFlags && e.ByteVal&protocol.EntityFlagOnFire != 0 {
+				bulletFlagged = true
 			}
-		})
+		}
+	})
+	if !bulletFlagged {
+		t.Error("no metadata set the on-fire bit on the first tick")
+	}
+	for _, id := range ids {
+		if got := fireReply(c, id); got != "0s" {
+			t.Errorf("%s Fire after one tick = %q, want 0s", id, got)
+		}
 	}
 }

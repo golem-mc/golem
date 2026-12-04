@@ -461,6 +461,11 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	if bullet {
 		owner, targets = gather(t)
 		splash = t.touchWater(w)
+		// vanilla: Entity.baseTick, ahead of the block effects that reset the counter
+		if t.FireTicks > 0 {
+			t.FireTicks--
+		}
+		t.FireFlag = t.FireTicks > 0
 		bulletTarget = t.steerBullet(targets)
 	} else if !t.NoGravity {
 		// vanilla: applyGravity
@@ -561,10 +566,12 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 		t.FireTicks = 0
 	}
 	// vanilla: Entity.baseTick, then AbstractHurtingProjectile.tick's ignite
-	if t.FireTicks > 0 {
-		t.FireTicks--
+	if !bullet {
+		if t.FireTicks > 0 {
+			t.FireTicks--
+		}
+		t.FireFlag = t.FireTicks > 0
 	}
-	t.FireFlag = t.FireTicks > 0
 	if t.Kind.Burns() {
 		t.FireTicks = max(t.FireTicks, thrownBurnFireTicks)
 	}
