@@ -440,11 +440,7 @@ func ChunkAt(t *testing.T, c *Client, cx, cz int32) []byte {
 	t.Helper()
 	var found []byte
 	c.ReadJoin(func(id int32, data []byte) {
-		if id != protocol.IDPlayChunkData || found != nil {
-			return
-		}
-		r := protocol.NewReader(data)
-		if r.ReadI32() == cx && r.ReadI32() == cz {
+		if xz, ok := chunkPos(id, data); ok && found == nil && xz == [2]int32{cx, cz} {
 			found = data
 		}
 	})
@@ -454,20 +450,17 @@ func ChunkAt(t *testing.T, c *Client, cx, cz int32) []byte {
 	return found
 }
 
-// ChunksAt returns the Chunk Data packets for the given chunks, reading until
-// all have arrived and failing after n ticks.
 func ChunksAt(t *testing.T, srv *server.Server, c *Client, n int, coords ...[2]int32) [][]byte {
 	t.Helper()
 	found := make([][]byte, len(coords))
 	left := len(coords)
 	c.ReadTicks(srv, n, func(id int32, data []byte) bool {
-		if id != protocol.IDPlayChunkData {
+		xz, ok := chunkPos(id, data)
+		if !ok {
 			return false
 		}
-		r := protocol.NewReader(data)
-		cx, cz := r.ReadI32(), r.ReadI32()
-		for i, xz := range coords {
-			if found[i] == nil && xz == [2]int32{cx, cz} {
+		for i, want := range coords {
+			if found[i] == nil && xz == want {
 				found[i] = data
 				left--
 			}
@@ -480,6 +473,14 @@ func ChunksAt(t *testing.T, srv *server.Server, c *Client, n int, coords ...[2]i
 		}
 	}
 	return found
+}
+
+func chunkPos(id int32, data []byte) ([2]int32, bool) {
+	if id != protocol.IDPlayChunkData {
+		return [2]int32{}, false
+	}
+	r := protocol.NewReader(data)
+	return [2]int32{r.ReadI32(), r.ReadI32()}, true
 }
 
 // ParseHeightmaps reads the prefixed heightmap array at the head of a chunk

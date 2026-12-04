@@ -21,6 +21,7 @@ func TestChunkPacketCarriesHeightmaps(t *testing.T) {
 	cfg.GeneratorSettings = `{"layers":[]}`
 
 	srv, connect := servertest.Start(t, cfg)
+	servertest.FreezeUntilHeld(t, srv)
 	srv.SetLoadedBlock(5, 64, 5, registry.BlockStates["minecraft:torch"])
 	srv.SetLoadedBlock(8, 272, 8, registry.BlockStone.DefaultState())
 
