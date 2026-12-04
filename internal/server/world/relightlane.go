@@ -18,15 +18,11 @@ type relightAnswer struct {
 	then       func([]LightChange)
 	completion *RelightCompletion
 	bookings   int
-	done       chan<- struct{}
 }
 
 func (a relightAnswer) answer(w *World, changed []LightChange) {
 	if a.completion != nil {
 		defer a.completion.Add(-a.bookings)
-		if a.done != nil {
-			defer close(a.done)
-		}
 		if len(changed) != 0 {
 			a.completion.Handle(w, changed)
 		}
@@ -47,7 +43,7 @@ func (r *relightReq) append(answer relightAnswer) {
 	if len(r.more) != 0 {
 		last = &r.more[len(r.more)-1]
 	}
-	if answer.completion != nil && answer.completion == last.completion && answer.done == nil && last.done == nil {
+	if answer.completion != nil && answer.completion == last.completion {
 		last.bookings += answer.bookings
 		return
 	}
@@ -156,9 +152,11 @@ func (w *World) RelightAreaThen(minX, minZ, maxX, maxZ int32, then func([]LightC
 	w.queueRelight(relightBox{minX, minZ, maxX, maxZ}, relightAnswer{then: then})
 }
 
-func (w *World) RelightAreaTracked(minX, minZ, maxX, maxZ int32, completion *RelightCompletion, done chan<- struct{}) {
+// RelightAreaTracked queues a recompute and tracks its completion, combining
+// adjacent bookings for the same box and handler into one count.
+func (w *World) RelightAreaTracked(minX, minZ, maxX, maxZ int32, completion *RelightCompletion) {
 	completion.Add(1)
-	w.queueRelight(relightBox{minX, minZ, maxX, maxZ}, relightAnswer{completion: completion, bookings: 1, done: done})
+	w.queueRelight(relightBox{minX, minZ, maxX, maxZ}, relightAnswer{completion: completion, bookings: 1})
 }
 
 func (w *World) queueRelight(box relightBox, answer relightAnswer) {

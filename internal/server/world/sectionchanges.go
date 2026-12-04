@@ -27,12 +27,6 @@ type SectionChanges struct {
 	mu       sync.Mutex
 	at       map[[3]int32]int // section -> index into sections
 	sections []SectionChange
-	held     []heldChanges
-}
-
-type heldChanges struct {
-	changes []BlockChange
-	ready   <-chan struct{}
 }
 
 // Mark records that the cell at (x, y, z) changed. A cell marked twice is
@@ -89,41 +83,6 @@ func (w *World) MarkBlocksChanged(changes []BlockChange) {
 	for _, ch := range changes {
 		w.changed.mark(ch.X, ch.Y, ch.Z)
 	}
-}
-
-// HoldBlocksChanged queues the cells for a flush once ready closes.
-func (w *World) HoldBlocksChanged(changes []BlockChange, ready <-chan struct{}) {
-	w.changed.mu.Lock()
-	w.changed.held = append(w.changed.held, heldChanges{changes, ready})
-	w.changed.mu.Unlock()
-}
-
-// ReleaseHeld queues the held cells whose light is ready, or all of them if
-// force says so.
-func (w *World) ReleaseHeld(force func() bool) {
-	c := &w.changed
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if len(c.held) == 0 {
-		return
-	}
-	all := force()
-	kept := c.held[:0]
-	for _, h := range c.held {
-		select {
-		case <-h.ready:
-		default:
-			if !all {
-				kept = append(kept, h)
-				continue
-			}
-		}
-		for _, ch := range h.changes {
-			c.mark(ch.X, ch.Y, ch.Z)
-		}
-	}
-	clear(c.held[len(kept):])
-	c.held = kept
 }
 
 // TakeChanged returns the cells marked since the last call, per section.

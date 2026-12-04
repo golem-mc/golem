@@ -2728,13 +2728,13 @@ func (s *Server) relightBoxesAsync(w *world.World, boxes []changeBox) {
 		if !w.LightMarkedIn(b.minX, b.minZ, b.maxX, b.maxZ) {
 			continue
 		}
-		s.bookRelight(w, b, nil)
+		s.bookRelight(w, b)
 	}
 }
 
-func (s *Server) bookRelight(w *world.World, b changeBox, done chan<- struct{}) {
+func (s *Server) bookRelight(w *world.World, b changeBox) {
 	s.relightsRun.Add(1)
-	w.RelightAreaTracked(b.minX, b.minZ, b.maxX, b.maxZ, &s.relightWG, done)
+	w.RelightAreaTracked(b.minX, b.minZ, b.maxX, b.maxZ, &s.relightWG)
 }
 
 func (s *Server) publishRelight(w *world.World, changed []world.LightChange) {

@@ -696,7 +696,6 @@ func (s *Server) markChanged(w *world.World, x, y, z int32) {
 }
 
 func (s *Server) flushBlockChanges(w *world.World) {
-	w.ReleaseHeld(func() bool { return !s.loopRunning() || !s.tickRate.Frozen() })
 	// Take blocks first so writes queued during the light broadcast wait for the next flush.
 	sections := w.TakeChanged()
 	s.broadcastLight(w, w.TakeLightChanged())
@@ -1552,7 +1551,7 @@ func (s *Server) writeBlockWithUpdates(w *world.World, x, y, z int32, state uint
 		if !registry.SameLight(old, state) {
 			// SwapBlock already marked this column. Book the whole chunk so
 			// the lane can coalesce a burst of writes without rescanning light marks.
-			s.bookRelight(w, changeBox{x &^ 15, z &^ 15, x | 15, z | 15}, nil)
+			s.bookRelight(w, changeBox{x &^ 15, z &^ 15, x | 15, z | 15})
 		}
 	}
 	if policy&writeNow != 0 {

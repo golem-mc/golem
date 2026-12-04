@@ -10,15 +10,17 @@ import (
 func BenchmarkWholeTickFrozenStep(b *testing.B) {
 	for _, fill := range []bool{false, true} {
 		b.Run(fmt.Sprintf("fill_%v", fill), func(b *testing.B) {
-			s, _ := newIdlePlayersBenchServer(b, trackerBenchWatchers)
+			s, clients := newIdlePlayersBenchServer(b, trackerBenchWatchers)
 			s.backstopMu.Lock()
 			s.tickRunning = true
 			s.backstopMu.Unlock()
 			s.tickRate.SetFrozen(true)
-			g := world.GroundLevel
+			spawn := clients[0].player.Position()
+			x := (int32(spawn.X)>>4+s.viewDistance.Load())<<4 + 1
+			z, y := int32(spawn.Z), int32(world.GroundLevel+20)
 			lines := [2]string{
-				fmt.Sprintf("fill 1 %d 1 3 %d 3 stone", g+20, g+20),
-				fmt.Sprintf("fill 1 %d 1 3 %d 3 air", g+20, g+20),
+				fmt.Sprintf("fill %d %d %d %d %d %d stone", x, y, z, x+2, y, z+2),
+				fmt.Sprintf("fill %d %d %d %d %d %d air", x, y, z, x+2, y, z+2),
 			}
 			for range 20 {
 				s.tick()
@@ -26,17 +28,24 @@ func BenchmarkWholeTickFrozenStep(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := range b.N {
-				if fill {
-					s.RunRconLine(lines[i%2])
+				if !fill {
+					s.tickRate.Step(1)
+					s.tick()
+					continue
 				}
+				b.StopTimer()
+				hold := make(chan struct{})
+				s.relightHold.Store(&hold)
+				s.RunRconLine(lines[i%2])
+				b.StartTimer()
 				s.tickRate.Step(1)
 				s.tick()
-				if fill {
-					b.StopTimer()
-					s.relightWG.Wait()
-					s.tick()
-					b.StartTimer()
-				}
+				b.StopTimer()
+				s.relightHold.Store(nil)
+				close(hold)
+				s.relightWG.Wait()
+				b.StartTimer()
+				s.tick()
 			}
 		})
 	}
