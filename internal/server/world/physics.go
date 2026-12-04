@@ -2207,17 +2207,22 @@ func newLiquidAt(w fluidSpreadReader, x, y, z int32, state uint16, b fluidBehavi
 	if sources >= 2 && w.BoolRule(b.conversionRule) && supportsFluidSource(w.BlockAt(x, y-1, z), kind) {
 		return fluidState{kind: kind, amount: 8}
 	}
-	if y < worldMinY+worldHeight {
-		aboveState := w.BlockAt(x, y+1, z)
-		if afs := fluidHolding(aboveState); afs.kind == kind && passWall(state, 1, true, aboveState) {
-			return fluidState{kind: kind, amount: 8, falling: true}
-		}
+	if hasFeederAbove(w, x, y, z, state, kind) {
+		return fluidState{kind: kind, amount: 8, falling: true}
 	}
 	amount := highest - b.dropOff
 	if amount <= 0 {
 		return fluidState{}
 	}
 	return fluidState{kind: kind, amount: amount}
+}
+
+func hasFeederAbove(w BlockReader, x, y, z int32, state uint16, kind fluidKind) bool {
+	if y >= worldMinY+worldHeight {
+		return false
+	}
+	aboveState := w.BlockAt(x, y+1, z)
+	return fluidHolding(aboveState).kind == kind && passWall(state, 1, true, aboveState)
 }
 
 func supportsFluidSource(state uint16, kind fluidKind) bool {
@@ -2672,6 +2677,11 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 		}
 	}
 	// Finish planning every write before a spread or plugin hook changes the world.
+	origin := fluidHolding(state)
+	originFeeds := origin.kind == fs.kind && origin.amount == 8
+	if originFeeds && !conversionRead {
+		converts = w.BoolRule(b.conversionRule)
+	}
 	for i, d := range horizontal4 {
 		if !winners[i] {
 			continue
@@ -2683,7 +2693,14 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 		}
 		tx, tz := x+d[0], z+d[1]
 		if side.into.kind == fluidNone {
-			side.into = newLiquidAt(w, tx, y, tz, side.state, b)
+			if originFeeds && !converts {
+				side.into = fluidState{kind: fs.kind, amount: 8 - b.dropOff}
+				if hasFeederAbove(w, tx, y, tz, side.state, fs.kind) {
+					side.into = fluidState{kind: fs.kind, amount: 8, falling: true}
+				}
+			} else {
+				side.into = newLiquidAt(w, tx, y, tz, side.state, b)
+			}
 		}
 		winners[i] = canReplaceWith(w, side.held, tx, y, tz, side.into.kind, false)
 		flows[i] = side.into

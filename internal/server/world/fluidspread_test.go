@@ -56,6 +56,45 @@ func TestLavaSpreadReachByDimension(t *testing.T) {
 	}
 }
 
+// TestLavaOutletFeeders checks the level an outlet gets from a source origin: an
+// overhead feeder makes it falling 8, and two sources over a floor turn it into
+// a source only when conversion is on.
+// vanilla: FlowingFluid.getNewLiquid
+func TestLavaOutletFeeders(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		above   bool
+		convert bool
+		want    fluidState
+	}{
+		{"plain", false, false, fluidState{kind: fluidLava, amount: 6}},
+		{"overhead", true, false, fluidState{kind: fluidLava, amount: 8, falling: true}},
+		{"two sources, conversion off", false, false, fluidState{kind: fluidLava, amount: 6}},
+		{"two sources, conversion on", false, true, fluidState{kind: fluidLava, amount: 8}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, _ := newPhysicsWorld(t)
+			const x, y, z = 8, GroundLevel + 3, 8
+			w.SetBoolRule(RuleLavaSourceConversion, tc.convert)
+			w.SetBlock(x, y-1, z, stoneState)
+			for _, d := range horizontal4 {
+				w.SetBlock(x+d[0], y-1, z+d[1], stoneState)
+			}
+			w.SetBlock(x, y, z, lavaByLevel[0])
+			if tc.name[0] == 't' {
+				w.SetBlock(x+2, y, z, lavaByLevel[0])
+			}
+			if tc.above {
+				w.SetBlock(x+1, y+1, z, lavaByLevel[0])
+			}
+			flows, winners := fluidSideFlows(w, x, y, z, lavaByLevel[0], fluidHolding(lavaByLevel[0]), fluidBehaviours[fluidLava])
+			if !winners[1] || flows[1] != tc.want {
+				t.Errorf("east outlet = %+v winner %v, want %+v", flows[1], winners[1], tc.want)
+			}
+		})
+	}
+}
+
 // newFluidBookingWorld is a flat world with the one chunk holding (0, 0).
 func newFluidBookingWorld(t *testing.T) (*World, *Physics) {
 	t.Helper()
