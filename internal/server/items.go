@@ -68,6 +68,8 @@ type itemEntity struct {
 	sentFrozen int
 	// order is the monotonic registration sequence, guarded by itemsMu.
 	order uint64
+	// sectionOrder orders hopper pickup within a section, guarded by itemsMu.
+	sectionOrder uint64
 }
 
 // itemTracker tracks the items. An item is told by the bottom of its box,
@@ -1702,6 +1704,7 @@ func (s *Server) setItemsLocked(items []*itemEntity) {
 func (s *Server) appendItemLocked(it *itemEntity) {
 	s.itemOrder++
 	it.order = s.itemOrder
+	it.sectionOrder = s.itemOrder
 	s.items = append(s.items, it)
 	s.itemCount.Store(int32(len(s.items)))
 	itemTracker.file(s, it)

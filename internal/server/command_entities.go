@@ -287,11 +287,22 @@ func (e *entitySnapshot) SetDataTag(tag nbt.CompoundTag) bool {
 		}
 		return true
 	case *itemEntity:
-		e.srv.itemsMu.Lock()
+		s := e.srv
+		s.itemsMu.Lock()
 		before := itemFields(body)
+		oldX, oldY, oldZ := sectionSortKey(body)
 		applyItemTag(body, data)
-		itemTracker.invalidatePistonGrid(e.srv, body)
-		e.srv.tellItemWriteLocked(body, before)
+		x, y, z := sectionSortKey(body)
+		// vanilla: PersistentEntitySectionManager.Callback.onMove
+		if x != oldX || y != oldY || z != oldZ {
+			s.itemOrder++
+			body.sectionOrder = s.itemOrder
+		}
+		if s.itemCols != nil {
+			s.itemCols.add(body)
+		}
+		itemTracker.invalidatePistonGrid(s, body)
+		s.tellItemWriteLocked(body, before)
 		return true
 	case *orbEntity:
 		e.srv.orbsMu.Lock()
