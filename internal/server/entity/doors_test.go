@@ -89,7 +89,7 @@ func TestAnOpenDoorGoalOpensTheDoorAndShutsItBehind(t *testing.T) {
 	tv := &tickView{w: w}
 	m := NewMob(TypeVindicator, 1, 0, 64, 0, 1)
 	doorMob(m, Waypoint{5, 64, 0})
-	g := newOpenDoorGoal(m, 6, true, nil)
+	g := newOpenDoorGoal(m, true, nil)
 
 	m.horizontalCollision = false
 	if g.CanStart(tv) {

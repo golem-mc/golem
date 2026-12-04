@@ -112,9 +112,6 @@ type begGoal struct {
 
 const begRange = 8.0
 
-func (g *begGoal) Priority() int    { return 9 }
-func (g *begGoal) Flags() GoalFlags { return GoalLook }
-
 func begInteresting(p *Player) bool {
 	for _, s := range [2]protocol.ItemStack{p.HeldItem, p.OffHandItem} {
 		if !s.Empty() && (registry.Item(s.ItemID) == registry.ItemBone || IsWolfFood(s.ItemID)) {
@@ -153,5 +150,3 @@ func (g *begGoal) Tick(t *tickView) {
 		g.m.Pitch = float32(pitchToward(dx, p.Y+p.eyeHeight()-(g.m.Y+g.m.height()*0.85), dz))
 	}
 }
-
-func (g *begGoal) RequiresEveryTick() bool { return false }

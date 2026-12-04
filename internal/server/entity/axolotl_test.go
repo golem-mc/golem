@@ -225,7 +225,7 @@ func TestAxolotlBrainActivitiesAndSensors(t *testing.T) {
 		t.Fatalf("sensor memories: %+v", m.axolotl)
 	}
 	for _, g := range m.ai.goals {
-		if gate, ok := g.(*gatedGoal); ok {
+		if gate, ok := g.Goal.(*gatedGoal); ok {
 			if choice, ok := gate.Goal.(*runOneGoal); ok {
 				seen := map[Goal]bool{}
 				for range 20 {
@@ -244,7 +244,7 @@ func TestAxolotlBrainActivitiesAndSensors(t *testing.T) {
 		t.Fatal("temptation or parent following prevented the fight activity")
 	}
 	for _, g := range m.ai.running {
-		if _, ok := g.(*gatedGoal); ok {
+		if _, ok := g.Goal.(*gatedGoal); ok {
 			t.Fatal("idle behavior ran during fight")
 		}
 	}
@@ -260,7 +260,7 @@ func TestAxolotlBrainActivitiesAndSensors(t *testing.T) {
 		t.Fatal("sensor failed to refresh during fight")
 	}
 	for _, g := range m.ai.running {
-		if hunt, ok := g.(*axolotlHuntGoal); ok {
+		if hunt, ok := g.Goal.(*axolotlHuntGoal); ok {
 			if !hunt.ShouldContinue(view) {
 				t.Fatal("pursuit stopped when prey left water")
 			}

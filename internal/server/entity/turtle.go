@@ -32,19 +32,19 @@ const (
 	turtleWideAngle    = 1.5707963705062866
 )
 
-func turtleGoals(m *Mob) []Goal {
-	return []Goal{
-		&panicGoal{m: m, turtle: true},
-		&breedGoal{m: m, priority: 1, turtle: true},
-		newTurtleLayEggGoal(m),
-		&temptGoal{m: m, priority: 2},
-		newTurtleGoToWaterGoal(m),
-		&turtleGoHomeGoal{m: m},
-		&turtleTravelGoal{m: m},
-		&lookAtPlayer{m: m, priority: 8},
-		&randomStroll{m: m, priority: 9, interval: turtleStrollEvery, blocked: func() bool {
+func turtleGoals(m *Mob) []goalEntry {
+	return []goalEntry{
+		{&panicGoal{m: m, turtle: true}, 0, GoalMove, goalBrainTicks},
+		{&breedGoal{m: m, turtle: true}, 1, GoalMove | GoalLook, goalAlternateTicks},
+		{newTurtleLayEggGoal(m), 1, GoalMove | GoalJump, goalEveryTick},
+		{&temptGoal{m: m}, 2, dynamicGoalFlags, goalAlternateTicks},
+		{newTurtleGoToWaterGoal(m), 3, GoalMove | GoalJump, goalEveryTick},
+		{&turtleGoHomeGoal{m: m}, 4, 0, goalAlternateTicks},
+		{&turtleTravelGoal{m: m}, 7, 0, goalAlternateTicks},
+		{&lookAtPlayer{m: m}, 8, GoalLook, goalBrainTicks},
+		{&randomStroll{m: m, interval: turtleStrollEvery, blocked: func() bool {
 			return m.InWater() || m.goingHome || m.HasEgg
-		}},
+		}}, 9, GoalMove, goalAlternateTicks},
 	}
 }
 
@@ -187,9 +187,7 @@ func (g *moveToBlock) tick(t *tickView) {
 	g.tryTicks--
 }
 
-func (g *moveToBlock) Flags() GoalFlags        { return GoalMove | GoalJump }
-func (g *moveToBlock) RequiresEveryTick() bool { return true }
-func (g *moveToBlock) Stop(*tickView)          {}
+func (g *moveToBlock) Stop(*tickView) {}
 
 type turtleLayEggGoal struct{ *moveToBlock }
 
@@ -198,8 +196,6 @@ func newTurtleLayEggGoal(m *Mob) *turtleLayEggGoal {
 		return rules.IsAir(w.BlockAt(x, y+1, z)) && isSandAt(w, x, y, z)
 	})}
 }
-
-func (g *turtleLayEggGoal) Priority() int { return 1 }
 
 func (g *turtleLayEggGoal) CanStart(t *tickView) bool {
 	return g.m.HasEgg && g.m.homeCloserThan(turtleLayRange) && g.canUse(t)
@@ -252,8 +248,6 @@ func newZombieAttackTurtleEggGoal(m *Mob) *zombieAttackTurtleEggGoal {
 	mb.acceptedSq = 1.14 * 1.14
 	return &zombieAttackTurtleEggGoal{moveToBlock: mb}
 }
-
-func (g *zombieAttackTurtleEggGoal) Priority() int { return 4 }
 
 func (g *zombieAttackTurtleEggGoal) CanStart(t *tickView) bool {
 	if !t.w.MobGriefing() {
@@ -333,8 +327,6 @@ func newTurtleGoToWaterGoal(m *Mob) *turtleGoToWaterGoal {
 	return g
 }
 
-func (g *turtleGoToWaterGoal) Priority() int { return 3 }
-
 func (g *turtleGoToWaterGoal) CanStart(t *tickView) bool {
 	m := g.m
 	if m.IsBaby() && !m.InWater() {
@@ -360,9 +352,6 @@ type turtleGoHomeGoal struct {
 	stuck     bool
 	closeTick int
 }
-
-func (g *turtleGoHomeGoal) Priority() int    { return 4 }
-func (g *turtleGoHomeGoal) Flags() GoalFlags { return 0 }
 
 func (g *turtleGoHomeGoal) CanStart(*tickView) bool {
 	m := g.m
@@ -414,16 +403,11 @@ func (g *turtleGoHomeGoal) Tick(t *tickView) {
 	m.seekTo(t.w, float64(cell.X)+0.5, float64(cell.Y), float64(cell.Z)+0.5, 1.0, navReach)
 }
 
-func (g *turtleGoHomeGoal) RequiresEveryTick() bool { return false }
-
 type turtleTravelGoal struct {
 	m      *Mob
 	stuck  bool
 	target [2]float64
 }
-
-func (g *turtleTravelGoal) Priority() int    { return 7 }
-func (g *turtleTravelGoal) Flags() GoalFlags { return 0 }
 
 func (g *turtleTravelGoal) CanStart(*tickView) bool {
 	return !g.m.goingHome && !g.m.HasEgg && g.m.InWater()
@@ -462,8 +446,7 @@ func (g *turtleTravelGoal) ShouldContinue(*tickView) bool {
 	return !m.navDone() && !g.stuck && !m.goingHome && !m.IsInLove() && !m.HasEgg
 }
 
-func (g *turtleTravelGoal) Stop(*tickView)          {}
-func (g *turtleTravelGoal) RequiresEveryTick() bool { return false }
+func (g *turtleTravelGoal) Stop(*tickView) {}
 
 func chunksLoadedAround(w World, x, z, r int32) bool {
 	for cx := (x - r) >> 4; cx <= (x+r)>>4; cx++ {

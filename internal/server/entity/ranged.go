@@ -34,7 +34,6 @@ const (
 
 type rangedAttackGoal struct {
 	m          *Mob
-	priority   int
 	walk       float64
 	attackTime int
 	seeTime    int
@@ -44,9 +43,6 @@ type rangedAttackGoal struct {
 	strafingBackwards bool
 	strafingTime      int
 }
-
-func (g *rangedAttackGoal) Priority() int    { return g.priority }
-func (g *rangedAttackGoal) Flags() GoalFlags { return GoalMove | GoalLook }
 
 func (g *rangedAttackGoal) CanStart(*tickView) bool {
 	return g.m.TargetID != 0 && g.m.holdsBow()
@@ -253,5 +249,3 @@ func (m *Mob) rangedIntervalFor(difficulty uint8) int {
 	}
 	return rangedInterval
 }
-
-func (g *rangedAttackGoal) RequiresEveryTick() bool { return true }

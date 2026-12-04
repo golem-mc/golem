@@ -251,20 +251,15 @@ func (d *doorInteract) tick() {
 // vanilla: OpenDoorGoal
 type openDoorGoal struct {
 	doorInteract
-	priority   int
 	closeAfter bool
 	// gate is the extra condition of a subclass's canUse.
 	gate       func() bool
 	forgetTime int
 }
 
-func newOpenDoorGoal(m *Mob, priority int, closeAfter bool, gate func() bool) *openDoorGoal {
-	return &openDoorGoal{m: m, priority: priority, closeAfter: closeAfter, gate: gate}
+func newOpenDoorGoal(m *Mob, closeAfter bool, gate func() bool) *openDoorGoal {
+	return &openDoorGoal{m: m, closeAfter: closeAfter, gate: gate}
 }
-
-func (g *openDoorGoal) Priority() int           { return g.priority }
-func (g *openDoorGoal) Flags() GoalFlags        { return 0 }
-func (g *openDoorGoal) RequiresEveryTick() bool { return true }
 
 func (g *openDoorGoal) CanStart(t *tickView) bool {
 	return g.canUse(t) && (g.gate == nil || g.gate())
@@ -303,8 +298,6 @@ const (
 // vanilla: BreakDoorGoal
 type breakDoorGoal struct {
 	doorInteract
-	priority int
-	flags    GoalFlags
 	// valid says whether the difficulty lets the door break.
 	valid func(difficulty uint8) bool
 	// gate is the extra condition of a subclass's canUse and canContinueToUse.
@@ -326,7 +319,7 @@ func zombieBreaksDoors(difficulty uint8) bool { return difficulty == rules.Diffi
 // newZombieBreakDoorGoal is the goal Zombie.setCanBreakDoors adds at 1; it
 // only runs while the flag is up.
 func newZombieBreakDoorGoal(m *Mob) *breakDoorGoal {
-	return &breakDoorGoal{m: m, priority: 1, lastProgress: -1, valid: zombieBreaksDoors,
+	return &breakDoorGoal{m: m, lastProgress: -1, valid: zombieBreaksDoors,
 		gate: func() bool { return m.CanBreakDoors }}
 }
 
@@ -334,14 +327,10 @@ func newZombieBreakDoorGoal(m *Mob) *breakDoorGoal {
 // inside a raid, on normal and hard, one try in ten ticks.
 // vanilla: Vindicator.VindicatorBreakDoorGoal
 func newVindicatorBreakDoorGoal(m *Mob) *breakDoorGoal {
-	return &breakDoorGoal{m: m, priority: 2, flags: GoalMove, lastProgress: -1,
+	return &breakDoorGoal{m: m, lastProgress: -1,
 		valid: func(d uint8) bool { return d == rules.DifficultyNormal || d == rules.DifficultyHard },
 		gate:  func() bool { return m.InRaid }, startRoll: 10, noAction: true}
 }
-
-func (g *breakDoorGoal) Priority() int           { return g.priority }
-func (g *breakDoorGoal) Flags() GoalFlags        { return g.flags }
-func (g *breakDoorGoal) RequiresEveryTick() bool { return true }
 
 func (g *breakDoorGoal) CanStart(t *tickView) bool {
 	if g.gate != nil && !g.gate() {
@@ -425,10 +414,6 @@ const (
 )
 
 func newInteractWithDoor(m *Mob) *interactWithDoor { return &interactWithDoor{m: m} }
-
-func (g *interactWithDoor) Priority() int           { return 5 }
-func (g *interactWithDoor) Flags() GoalFlags        { return 0 }
-func (g *interactWithDoor) RequiresEveryTick() bool { return true }
 
 // CanStart runs the whole behaviour: it answers true on a tick it ran.
 func (g *interactWithDoor) CanStart(t *tickView) bool {

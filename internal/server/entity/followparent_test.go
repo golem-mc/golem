@@ -138,7 +138,7 @@ func TestFollowParentFindsRiderSeatedAcrossCell(t *testing.T) {
 	calf.SetMetadataBabyAge(-24000)
 	calf.ai.goals, calf.ai.running = nil, nil
 	follow := &followParentGoal{m: calf}
-	calf.ai.wire(follow)
+	calf.ai.wire(goalEntry{follow, priorityFollowParent, 0, goalAlternateTicks})
 	herd = append(herd, calf)
 
 	herd.Tick(w, nil, nil)
