@@ -166,8 +166,8 @@ func TestScanEmittersClippedBox(t *testing.T) {
 	ctx.scanEmitters(6, 7, 8, 9, &q)
 	// The higher emitter comes first because its column comes first.
 	want := []lightEntry{
-		{x: 6, y: 82, z: 7, v: 15, layer: blockLayer},
-		{x: 8, y: 64, z: 9, v: 14, layer: blockLayer},
+		{x: 6, y: 82, z: 7, v: 15, layer: blockLayer | allDirs, statePlusOne: glowstone + 1},
+		{x: 8, y: 64, z: 9, v: 14, layer: blockLayer | allDirs, statePlusOne: torchState + 1},
 	}
 	if !slices.Equal(q.entries, want) {
 		t.Errorf("queued emitters = %v, want %v", q.entries, want)
