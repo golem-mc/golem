@@ -94,6 +94,34 @@ type containerTarget interface {
 // singleTarget is pointer-shaped so a single container needs no interface box.
 type singleTarget struct{ be *world.BlockEntity }
 
+type bookshelfTarget struct {
+	singleTarget
+	slot int
+}
+
+type bookshelfTransferSlots struct {
+	blockEntitySlots
+	slot *int
+}
+
+func (b bookshelfTransferSlots) Put(slot int, stack protocol.ItemStack) {
+	b.blockEntitySlots.Put(slot, stack)
+	*b.slot = slot
+}
+
+func (b bookshelfTransferSlots) AdjustCount(slot int, delta int32) {
+	b.blockEntitySlots.AdjustCount(slot, delta)
+	*b.slot = slot
+}
+
+func blockEntityTarget(be *world.BlockEntity) containerTarget {
+	target := singleTarget{be}
+	if be.Kind == world.KindChiseledBookshelf {
+		return &bookshelfTarget{singleTarget: target, slot: -1}
+	}
+	return target
+}
+
 // pairTarget keeps the double chest's right half first.
 // vanilla: ChestBlock.getContainer
 type pairTarget [2]*world.BlockEntity
@@ -138,6 +166,13 @@ func (t singleTarget) use(w *world.World, move containerMove) (moved bool) {
 	return moved
 }
 
+func (t *bookshelfTarget) use(w *world.World, move containerMove) (moved bool) {
+	t.be.UseLive(func(b *world.BlockEntity) {
+		moved = applyContainerMove(move, bookshelfTransferSlots{containerSlots(b, w), &t.slot}, b)
+	})
+	return moved
+}
+
 func (t *pairTarget) use(w *world.World, move containerMove) (moved bool) {
 	t[0].UseLive(func(right *world.BlockEntity) {
 		t[1].UseLive(func(left *world.BlockEntity) {
@@ -159,7 +194,6 @@ func (t *pairTarget) sync(s *Server, w *world.World) {
 	}
 }
 
-// settle applies rendered container changes after the mover's lock is released.
 func (t singleTarget) settle(s *Server, w *world.World) {
 	be := t.be
 	switch be.Kind {
@@ -167,10 +201,14 @@ func (t singleTarget) settle(s *Server, w *world.World) {
 		s.syncJukeboxRecord(w, be)
 	case world.KindDecoratedPot, world.KindShelf:
 		s.broadcastBlockEntity(w, be.X, be.Y, be.Z, be)
-	case world.KindChiseledBookshelf:
-		s.syncBookshelfState(w, be)
 	}
 }
+func (t *bookshelfTarget) settle(s *Server, w *world.World) {
+	if t.slot >= 0 {
+		s.setBookshelfState(w, t.be, t.slot)
+	}
+}
+
 func (t *pairTarget) settle(s *Server, w *world.World) {
 	for _, be := range t {
 		singleTarget{be}.settle(s, w)
@@ -266,7 +304,7 @@ func blockContainerForState(w *world.World, x, y, z int32, state uint16) contain
 		return nil
 	}
 	if !world.IsChestBlock(block) {
-		return singleTarget{be}
+		return blockEntityTarget(be)
 	}
 	if first, second, ok := w.ChestPairForState(x, y, z, state); ok {
 		right := containerBlockEntity(w, first[0], first[1], first[2])
