@@ -54,21 +54,30 @@ func TestPackDimensionTypesEvaluateTimelines(t *testing.T) {
 			srv.SetDayTime(tc.time)
 			mob := srv.SpawnMobInDimension("minecraft:zombie", dim, 3.5, 64, 3.5)
 			burnt := false
-			// Hold the clock while sunlight's random ignition and the detector's
-			// twenty-tick cadence run. Read the fire flag sent to the watcher.
-			c.ReadTicks(srv, 120, func(id int32, data []byte) bool {
+			sawFire := func(id int32, data []byte) bool {
 				if id == protocol.IDPlayEntityMetadata && protocol.NewReader(data).ReadVarInt() == mob {
 					m := servertest.ReadZombieMetadata(c, data)
 					burnt = burnt || m.EntityID == mob && m.HasFire && m.OnFire
 				}
 				return false
-			})
+			}
+			// Hold the clock while the detector's twenty-tick cadence runs.
+			// Read the fire flag sent to the watcher.
+			c.ReadTicks(srv, 120, sawFire)
 			power, burn := 15, false
 			if name == "day" {
 				power, burn = tc.dayPower, tc.dayBurn
 			}
 			if name == "shift" {
 				power, burn = tc.shiftPower, tc.shiftBurn
+			}
+			if burn && !burnt {
+				// Sunlight ignites by chance (about 4% a tick), so a fixed window
+				// misses now and then; keep reading until it does.
+				c.ReadTicks(srv, 1000, func(id int32, data []byte) bool {
+					sawFire(id, data)
+					return burnt
+				})
 			}
 			if got := registry.StatePower(srv.BlockInDimension(dim, 6, 64, 6)); got != power {
 				t.Errorf("%s time %d: power = %d, want %d", dim, tc.time, got, power)
