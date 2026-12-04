@@ -486,12 +486,9 @@ func (r *snbtReader) list() (Tag, error) {
 		if r.pos >= len(r.src) || r.src[r.pos] != ';' {
 			r.lookAt(r.pos, literalIncorrect, ";")
 			r.suggestAt(r.pos, ";")
-			if r.completion != nil {
-				r.pos = prefixStart
-				items, elem, err := r.elements()
-				return List{Elem: elem, Items: items}, err
-			}
-			return nil, r.fail("", "expected a semicolon after the array's type")
+			r.pos = prefixStart
+			items, elem, err := r.elements()
+			return List{Elem: elem, Items: items}, err
 		}
 		r.pos++
 		return r.array(kind)
