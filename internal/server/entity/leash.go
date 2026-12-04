@@ -16,11 +16,10 @@ type LeashHolder struct {
 	Movement      player.Velocity
 	Quad          bool
 	Present       bool
-	// A present holder in another dimension keeps the lead without pulling.
-	SameLevel    bool
-	Knot         bool
-	Trader       bool
-	DespawnDelay int32
+	SameLevel     bool
+	Knot          bool
+	Trader        bool
+	DespawnDelay  int32
 }
 
 // LeashSnapDistance is the box-centre distance at which a lead snaps;
@@ -188,7 +187,7 @@ func (m *Mob) leashStep(w World, players []Player, events []MobEvent) []MobEvent
 	}
 	body := leashBody{x: m.X, y: m.Y, z: m.Z, width: m.BbWidth(), height: m.BbHeight(),
 		yaw: &m.Yaw, vx: &m.VX, vy: &m.VY, vz: &m.VZ, momentum: &m.leashMomentum,
-		movement: movement, quad: IsEquine(m.Type) || m.Type == TypeSniffer, noAI: m.NoAI,
+		movement: movement, quad: (IsEquine(m.Type) && !IsLlama(m.Type)) || m.Type == TypeSniffer, noAI: m.NoAI,
 		onGround: m.OnGround, inLiquid: m.InWater() || m.InLava()}
 	drop, broke, pulled := body.step(w, elastic, snap, holder)
 	if drop {
