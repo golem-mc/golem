@@ -426,10 +426,13 @@ func (s *Server) hopperSuck(w *world.World, self blockEntitySlots, stamp world.C
 	if skipped || above != nil || cache.MouthBlocked {
 		return false, nil, false, nil, nil
 	}
-	if !s.itemsOverColumn(w, b.X, b.Y, b.Z) {
+	if s.itemCount.Load() == 0 {
 		return false, nil, false, nil, nil
 	}
 	x0, y0, z0, x1, y1, z1 := b.HopperSuckBox()
+	if !s.itemsOverColumn(w, b, entity.NewAABB(x0, y0, z0, x1, y1, z1)) {
+		return false, nil, false, nil, nil
+	}
 	var buf [64]*itemEntity
 	for _, it := range s.itemEntitiesIn(buf[:0], w, x0, y0, z0, x1, y1, z1) {
 		if it.item.Stack.Empty() {
@@ -510,6 +513,7 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 		return found
 	}
 	area := itemChunkArea(minX, minZ, maxX, maxZ)
+	box := entity.NewAABB(minX, minY, minZ, maxX, maxY, maxZ)
 	s.itemsMu.Lock()
 	defer s.itemsMu.Unlock()
 	var prevSec int64
@@ -517,11 +521,7 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 	needsSort := false
 	for pos := range area.each {
 		for it := range s.itemChunks.In(pos) {
-			if it.w != w || it.item.Dead {
-				continue
-			}
-			x0, y0, z0, x1, y1, z1 := it.item.BlastBox()
-			if x1 <= minX || x0 >= maxX || y1 <= minY || y0 >= maxY || z1 <= minZ || z0 >= maxZ {
+			if !it.liveIn(w) || !box.CrossesBounds(it.item.BlastBox()) {
 				continue
 			}
 			if !needsSort {
@@ -538,6 +538,10 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 		})
 	}
 	return found
+}
+
+func (it *itemEntity) liveIn(w *world.World) bool {
+	return it.w == w && !it.item.Dead
 }
 
 func (s *Server) syncContainerViewers(w *world.World, x, y, z int32) {
@@ -566,8 +570,13 @@ func (s *Server) syncContainerViewers(w *world.World, x, y, z int32) {
 type itemColumns struct {
 	w       *world.World
 	cols    map[int64]struct{}
-	scanned map[world.ChunkPos]struct{}
+	scanned map[world.ChunkPos]uint8
 }
+
+const (
+	chunkQueried uint8 = iota + 1
+	chunkIndexed
+)
 
 func (c *itemColumns) add(it *itemEntity) {
 	if it.w != c.w || it.item.Dead {
@@ -595,7 +604,7 @@ func (s *Server) indexItemColumns(w *world.World) {
 	idx.w = w
 	if idx.cols == nil {
 		idx.cols = make(map[int64]struct{})
-		idx.scanned = make(map[world.ChunkPos]struct{})
+		idx.scanned = make(map[world.ChunkPos]uint8)
 	} else {
 		clear(idx.cols)
 		clear(idx.scanned)
@@ -610,10 +619,7 @@ func (s *Server) dropItemColumns() {
 	s.itemsMu.Unlock()
 }
 
-func (s *Server) itemsOverColumn(w *world.World, x, y, z int32) bool {
-	if s.itemCount.Load() == 0 {
-		return false
-	}
+func (s *Server) itemsOverColumn(w *world.World, h *world.BlockEntity, box entity.AABB) bool {
 	s.itemsMu.Lock()
 	defer s.itemsMu.Unlock()
 	if len(s.items) == 0 {
@@ -623,17 +629,28 @@ func (s *Server) itemsOverColumn(w *world.World, x, y, z int32) bool {
 	if idx == nil || idx.w != w {
 		return true
 	}
-	minX, minZ := float64(x), float64(z)
-	area := itemChunkArea(minX, minZ, minX+1, minZ+1)
-	for pos := range area.each {
-		if _, ok := idx.scanned[pos]; ok {
-			continue
-		}
-		idx.scanned[pos] = struct{}{}
-		for it := range s.itemChunks.In(pos) {
-			idx.add(it)
+	bx0, _, bz0, bx1, _, bz1 := box.Corners()
+	hit := false
+	for pos := range itemChunkArea(bx0, bz0, bx1, bz1).each {
+		switch idx.scanned[pos] {
+		case 0:
+			idx.scanned[pos] = chunkQueried
+			if hit {
+				continue
+			}
+			for it := range s.itemChunks.In(pos) {
+				if it.liveIn(w) && box.CrossesBounds(it.item.BlastBox()) {
+					hit = true
+					break
+				}
+			}
+		case chunkQueried:
+			idx.scanned[pos] = chunkIndexed
+			for it := range s.itemChunks.In(pos) {
+				idx.add(it)
+			}
 		}
 	}
-	_, ok := idx.cols[entity.PackBlockPos(x, y, z)]
-	return ok
+	_, ok := idx.cols[entity.PackBlockPos(h.X, h.Y, h.Z)]
+	return hit || ok
 }

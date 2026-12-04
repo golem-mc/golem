@@ -85,22 +85,44 @@ func TestHopperColumnSeesItemRegisteredDuringPass(t *testing.T) {
 		}
 	})
 	const y = -16
-	s.indexItemColumns(w)
-	if s.itemsOverColumn(w, 0, y, 0) {
-		t.Fatal("empty hopper column reported an item")
+	over := func(h *world.BlockEntity) bool {
+		return s.itemsOverColumn(w, h, hopperBox(h))
 	}
-	if scanned := len(s.itemCols.scanned); scanned != 0 {
-		t.Errorf("empty query scanned %d chunks, want 0", scanned)
+	h := &world.BlockEntity{Y: y}
+	stack := protocol.ItemStack{ItemID: int32(registry.ItemDirt), Count: 1}
+	s.spawnItem(w, stack, 15.95, y+1, 0.5, 0, 0, 0, 0)
+	s.indexItemColumns(w)
+	left, right, other := &world.BlockEntity{X: 15, Y: y}, &world.BlockEntity{X: 16, Y: y}, &world.BlockEntity{X: 31, Y: y}
+	if !over(right) {
+		t.Fatal("first query missed the drop straddling the chunk edge")
+	}
+	if got := s.itemCols.scanned[world.ChunkPos{}]; got != chunkQueried {
+		t.Fatalf("chunk state after one query = %d, want queried", got)
+	}
+	if !over(right) {
+		t.Fatal("second query missed the drop straddling the chunk edge")
+	}
+	if got := s.itemCols.scanned[world.ChunkPos{}]; got != chunkIndexed {
+		t.Fatalf("chunk state after two queries = %d, want indexed", got)
+	}
+	if !over(left) || !over(right) {
+		t.Fatal("indexed query missed the drop straddling the chunk edge")
+	}
+	if over(h) || over(other) {
+		t.Fatal("distant hopper matched")
 	}
 
-	stack := protocol.ItemStack{ItemID: int32(registry.ItemDirt), Count: 1}
-	s.spawnItem(w, stack, 0.5, 192, 0.5, 0, 0, 0, 0)
-	if s.itemsOverColumn(w, 0, y, 0) {
-		t.Fatal("drop far above the hopper matched its pickup area")
+	s.indexItemColumns(w)
+	if over(other) {
+		t.Fatal("empty hopper column reported an item")
 	}
-	s.spawnItem(w, stack, 0.5, y+1, 0.5, 0, 0, 0, 0)
-	if !s.itemsOverColumn(w, 0, y, 0) {
-		t.Fatal("hopper column missed the drop registered during the pass")
+	over(other)
+	if got := s.itemCols.scanned[world.ChunkPos{X: 1}]; got != chunkIndexed {
+		t.Fatalf("chunk state after two empty queries = %d, want indexed", got)
+	}
+	s.spawnItem(w, stack, 31.5, y+1, 0.5, 0, 0, 0, 0)
+	if !over(other) {
+		t.Fatal("drop added after a negative query was missed")
 	}
 }
 
@@ -161,7 +183,8 @@ func TestHopperSeesMidTickVehiclesAndItems(t *testing.T) {
 				if got := s.itemCount.Load(); got != 0 {
 					t.Fatalf("itemCount = %d, want 0", got)
 				}
-				if s.itemsOverColumn(w, 0, 64, 0) {
+				h := &world.BlockEntity{Y: 64}
+				if s.itemsOverColumn(w, h, hopperBox(h)) {
 					t.Fatal("itemsOverColumn before spawn = true, want false")
 				}
 				s.spawnItem(w, dirt, 0.5, 65, 0.5, 0, 0, 0, 0)
@@ -226,4 +249,9 @@ func TestColumnKeyDistinct(t *testing.T) {
 			}
 		}
 	}
+}
+
+func hopperBox(h *world.BlockEntity) entity.AABB {
+	x0, y0, z0, x1, y1, z1 := h.HopperSuckBox()
+	return entity.NewAABB(x0, y0, z0, x1, y1, z1)
 }

@@ -340,12 +340,14 @@ func (b AABB) Corners() (minX, minY, minZ, maxX, maxY, maxZ float64) {
 	return b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ
 }
 
-// Crosses reports whether the boxes share an inside (AABB.intersects'
-// strict test; touching faces do not count).
 func (b AABB) Crosses(o AABB) bool {
-	return b.minX < o.maxX && b.maxX > o.minX &&
-		b.minY < o.maxY && b.maxY > o.minY &&
-		b.minZ < o.maxZ && b.maxZ > o.minZ
+	return b.CrossesBounds(o.minX, o.minY, o.minZ, o.maxX, o.maxY, o.maxZ)
+}
+
+func (b AABB) CrossesBounds(minX, minY, minZ, maxX, maxY, maxZ float64) bool {
+	return b.minX < maxX && b.maxX > minX &&
+		b.minY < maxY && b.maxY > minY &&
+		b.minZ < maxZ && b.maxZ > minZ
 }
 
 // Inflate is the box grown the same distance every face out, the hull a
