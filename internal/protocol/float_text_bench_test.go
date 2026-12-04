@@ -1,14 +1,20 @@
 package protocol
 
-import "testing"
+import (
+	"testing"
 
-func BenchmarkTextPlainFloatArgument(b *testing.B) {
+	"github.com/golem-mc/golem/nbt"
+)
+
+func BenchmarkPlainTextOfFloatName(b *testing.B) {
 	for name, v := range map[string]float32{"small": 1e-4, "plain": 400.5, "large": 3e7} {
 		b.Run(name, func(b *testing.B) {
-			text := Text{Translate: "commands.spreadplayers.success.entities", With: []Text{{Text: "1"}, {Float: &v}, {Float: &v}, {Float: &v}}}
+			tag := nbt.NewOrderedCompound(2)
+			tag.Set("translate", nbt.String("advMode.setCommand.success"))
+			tag.Set("with", &nbt.List{Elem: nbt.TypeFloat, Items: []nbt.Tag{nbt.Float(v)}})
 			b.ReportAllocs()
 			for b.Loop() {
-				_ = text.Plain()
+				_ = PlainTextOf(tag)
 			}
 		})
 	}
