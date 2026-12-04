@@ -464,6 +464,9 @@ func (o *Orb) insideEffects(w World, move bodyMove, events *[]OrbEvent) {
 			if !o.Invulnerable {
 				*events = append(*events, OrbEvent{Kind: OrbBurned})
 			}
+		case rules.IsCactus(state):
+			// vanilla: CactusBlock.entityInside
+			o.hurt(cactusDamage, events)
 		case rules.IsFire(state):
 			damage := fireBlockDamage
 			if rules.IsSoulFire(state) {

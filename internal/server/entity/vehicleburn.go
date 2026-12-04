@@ -96,6 +96,10 @@ func vehicleBurnPass(w World, move bodyMove, rel AABB, fire, frozen *int, dead *
 		case rules.IsLayeredCauldron(state):
 			cauldrons = append(cauldrons, [3]int32{x, y, z})
 			extinguish = true
+		case rules.IsCactus(state):
+			// Direct, not through the step's collector.
+			// vanilla: CactusBlock.entityInside
+			hurt(float64(cactusDamage), rules.DamageTypeCactus, false)
 		case sweptLavaCauldron(x, y, z, state, from, dx, dy, dz):
 			lava++
 		default:
@@ -106,7 +110,7 @@ func vehicleBurnPass(w World, move bodyMove, rel AABB, fire, frozen *int, dead *
 				extinguish = true
 			}
 		}
-		return true
+		return !*dead
 	})
 	flush()
 	if *fire > 0 && rainLandsOn(w, move.tx, move.ty, move.tz, rel.maxY-rel.minY) {
