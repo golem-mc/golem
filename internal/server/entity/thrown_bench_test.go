@@ -18,6 +18,20 @@ func BenchmarkFireballStep(b *testing.B) {
 	}
 }
 
+func BenchmarkFireballWaterStep(b *testing.B) {
+	w := newTestWorld()
+	w.set(0, 65, 0, defaultState(b, "minecraft:water"))
+	p := NewThrown(1, ThrownLargeFireball, .5, 65.2, .5, 0, 0, 0, 0, 1)
+	b.ReportAllocs()
+	for b.Loop() {
+		p.FireTicks = 50
+		p.Step(w, nil, nil)
+	}
+	if p.Dead || p.FireTicks != 20 {
+		b.Fatal("fireball did not douse and reignite")
+	}
+}
+
 // BenchmarkThrownWaterStep measures a snowball's submerged flight tick.
 func BenchmarkThrownWaterStep(b *testing.B) {
 	w := newTestWorld()
