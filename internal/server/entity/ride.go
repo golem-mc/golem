@@ -334,28 +334,28 @@ func seatAt(vehicle *Mob, index int, ax, ay, az float64) (x, y, z float64) {
 // body.
 // vanilla: EntityTypes passengerAttachments
 var passengerPoints = [registry.EntityTypeCount][3]float64{
-	TypeZombieNautilus:  {0, float64(float32(1.1375)), 0},
-	TypeNautilus:        {0, float64(float32(1.1375)), 0},
-	TypeCow:             {0, 1.36875, 0},
-	TypeMooshroom:       {0, 1.36875, 0},
-	TypePig:             {0, 0.86875, 0},
+	TypeZombieNautilus:  {0, f32(1.1375), 0},
+	TypeNautilus:        {0, f32(1.1375), 0},
+	TypeCow:             {0, f32(1.36875), 0},
+	TypeMooshroom:       {0, f32(1.36875), 0},
+	TypePig:             {0, f32(0.86875), 0},
 	TypeSheep:           {0, 1.2375, 0},
 	TypeChicken:         {0, 0.7, -0.1},
 	TypeTurtle:          {0, 0.55625, -0.25},
-	TypeHorse:           {0, 1.44375, 0},
-	TypeDonkey:          {0, 1.1125, 0},
-	TypeMule:            {0, 1.2125, 0},
+	TypeHorse:           {0, f32(1.44375), 0},
+	TypeDonkey:          {0, f32(1.1125), 0},
+	TypeMule:            {0, f32(1.2125), 0},
 	TypeLlama:           {0, 1.37, -0.3},
 	TypeTraderLlama:     {0, 1.37, -0.3},
-	TypeSkeletonHorse:   {0, 1.31875, 0},
-	TypeZombieHorse:     {0, 1.31875, 0},
-	TypeZombie:          {0, 2.0125, 0},
-	TypeSpider:          {0, 0.765, 0},
-	TypeEnderman:        {0, 2.80625, 0},
-	TypeHusk:            {0, 2.075, 0},
-	TypeDrowned:         {0, 2.0125, 0},
+	TypeSkeletonHorse:   {0, f32(1.31875), 0},
+	TypeZombieHorse:     {0, f32(1.31875), 0},
+	TypeZombie:          {0, f32(2.0125), 0},
+	TypeSpider:          {0, f32(0.765), 0},
+	TypeEnderman:        {0, f32(2.80625), 0},
+	TypeHusk:            {0, f32(2.075), 0},
+	TypeDrowned:         {0, f32(2.0125), 0},
 	TypeZombieVillager:  {0, 2.125, 0},
-	TypePhantom:         {0, 0.3375, 0},
+	TypePhantom:         {0, f32(0.3375), 0},
 	TypeWolf:            {0, 0.81875, -0.0625},
 	TypeFox:             {0, 0.6375, -0.25},
 	TypeEndermite:       {0, 0.2375, 0},
@@ -422,54 +422,93 @@ var riderVehiclePoints = [registry.EntityTypeCount]float64{
 // vanilla: EntityTypes.HAPPY_GHAST passengerAttachments
 var happyGhastSeats = [...][3]float64{{0, 4.0, 1.7}, {-1.7, 4.0, 0}, {0, 4.0, -1.7}, {1.7, 4.0, 0}}
 
-// vehiclePassengerPoint is the mount's seat for the passenger at index in
-// its own frame and at its current age; an index past the last seat takes it.
+// vehiclePassengerPoint applies the mount's rider positioning overrides.
 // vanilla: Entity.getPassengerAttachmentPoint, EntityAttachments.getClamped
 func vehiclePassengerPoint(m *Mob, index int) (x, y, z float64) {
+	if IsCamel(m.Type) {
+		return m.camelSeat(index)
+	}
+	if p := m.passengerAttachment(index); p != ([3]float64{}) {
+		return p[0], p[1], p[2]
+	}
+	if m.isCube() {
+		// vanilla: AbstractCubeMob.getPassengerAttachmentPoint
+		return 0, m.height() - 0.015625*float64(m.Size)*m.attrScale(), 0
+	}
+	return 0, m.height(), 0
+}
+
+// passengerAttachment returns an explicit local point before attribute scaling.
+// An index past the last point takes it. A zero vector uses the body top.
+func (m *Mob) passengerAttachment(index int) [3]float64 {
 	baby := m.IsBaby()
 	if baby {
 		switch m.Type {
 		case TypeNautilus, TypePig:
-			return 0, 0.5, 0
+			return [3]float64{0, 0.5, 0}
 		case TypeStrider:
-			return 0, 0.65625, 0 // vanilla: Strider.BABY_DIMENSIONS
+			return [3]float64{0, 0.65625, 0} // vanilla: Strider.BABY_DIMENSIONS
 		case TypeFox:
-			return 0, 0.375, 0 // vanilla: Fox.BABY_DIMENSIONS
+			return [3]float64{0, 0.375, 0} // vanilla: Fox.BABY_DIMENSIONS
 		case TypeWolf:
-			return 0, 0.4375, 0 // vanilla: Wolf.BABY_DIMENSIONS
+			return [3]float64{0, 0.4375, 0} // vanilla: Wolf.BABY_DIMENSIONS
 		case TypeTurtle:
-			return 0, 0.4 * 0.3, -0.25 * 0.3 // vanilla: Turtle.BABY_DIMENSIONS
-		case TypeHorse:
-			// vanilla: Horse.BABY_DIMENSIONS
-			return 0, float64(float32(1.6)-0.125) * 0.7, 0
+			return [3]float64{0, f32(0.4) * f32(0.3), -0.25 * f32(0.3)} // vanilla: Turtle.BABY_DIMENSIONS
 		case TypeLlama, TypeTraderLlama:
-			return 0, (1.87 - 0.25) * 0.5, -0.3 * 0.5 // vanilla: Llama.BABY_DIMENSIONS
+			return [3]float64{0, f32(float32(1.87)-0.25) * 0.5, f32(-0.3) * 0.5} // vanilla: Llama.BABY_DIMENSIONS
+		case TypeHorse:
+			return [3]float64{0, f32(float32(1.6)-0.125) * f32(0.7), 0} // vanilla: Horse.BABY_DIMENSIONS
+		case TypeSkeletonHorse, TypeZombieHorse:
+			return [3]float64{0, f32(float32(1.6)-0.25) * f32(0.7), 0} // vanilla: SkeletonHorse.BABY_DIMENSIONS
+		case TypeGoat:
+			return [3]float64{0, 0.53125, 0} // vanilla: Goat.BABY_DIMENSIONS
+		case TypeZombie, TypeHusk, TypeDrowned, TypeZombieVillager, TypeZombifiedPiglin, TypePiglin:
+			return [3]float64{} // Their baby dimensions declare only a vehicle attachment.
 		}
-	}
-	if IsCamel(m.Type) {
-		return m.camelSeat(index)
 	}
 	var p [3]float64
-	if uint32(m.Type) < uint32(len(passengerPoints)) {
+	if m.Type == TypeHappyGhast {
+		p = happyGhastSeats[min(max(index, 0), len(happyGhastSeats)-1)]
+	} else if uint32(m.Type) < uint32(len(passengerPoints)) {
 		p = passengerPoints[m.Type]
 	}
-	// Explicit attachments all have positive height; zero uses the body top.
-	ok := p != [3]float64{}
-	if m.Type == TypeHappyGhast {
-		p, ok = happyGhastSeats[min(max(index, 0), len(happyGhastSeats)-1)], true
-	}
-	if !ok {
-		if m.isCube() {
-			// vanilla: AbstractCubeMob.getPassengerAttachmentPoint
-			return 0, m.height() - 0.015625*float64(m.Size)*m.attrScale(), 0
-		}
-		return 0, m.height(), 0
+	if !baby || p == ([3]float64{}) {
+		return p
 	}
 	f := 1.0
-	if k := m.kind(); baby && k.babyHeight > 0 && k.height > 0 {
+	if m.Type == TypeHappyGhast {
+		f = f32(0.2375) // vanilla: HappyGhast.BABY_DIMENSIONS
+	} else if k := m.kind(); k.babyHeight > 0 && k.height > 0 {
 		f = k.babyHeight / k.height
 	}
-	return p[0] * f, p[1] * f, p[2] * f
+	return [3]float64{p[0] * f, p[1] * f, p[2] * f}
+}
+
+// averagePassengerAttachment is the offset of a sheared drop in world axes.
+// vanilla: Mob.shearItem, EntityAttachments.getAverage
+func (m *Mob) averagePassengerAttachment() (offset [3]float64) {
+	if m.Sleeping && m.Type == TypeVillager {
+		return [3]float64{0, f32(sleepingBox), 0} // vanilla: LivingEntity.SLEEPING_DIMENSIONS
+	}
+	scale := m.attrScale()
+	count := 1
+	if m.Type == TypeHappyGhast {
+		count = len(happyGhastSeats)
+	}
+	for i := range count {
+		p := m.passengerAttachment(i)
+		if p == ([3]float64{}) {
+			// vanilla: EntityAttachment.Fallback.AT_HEIGHT
+			return [3]float64{0, f32(float32(m.poseHeight())) * scale, 0}
+		}
+		for axis, value := range p {
+			offset[axis] += value * scale
+		}
+	}
+	for axis := range offset {
+		offset[axis] /= float64(count)
+	}
+	return offset
 }
 
 // riderVehiclePoint is the rider's vehicle attachment in its own frame when
