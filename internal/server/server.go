@@ -154,8 +154,6 @@ type Server struct {
 
 	sessionServer string
 
-	profileLookupServer string
-
 	loginTimeout time.Duration
 
 	spinStacks atomic.Uint64
@@ -322,7 +320,7 @@ type Server struct {
 	// itemsMu guards deferItemSteps.
 	deferItemSteps bool
 
-	pickupSeam func(itemID int32)
+	pickupSeam  func(itemID int32)
 	relightsRun atomic.Int64
 
 	relightWG world.RelightCompletion
@@ -423,8 +421,6 @@ type Server struct {
 	boltTickEffects boltEffects
 
 	lightningOdds int
-
-	trapOdds float64
 
 	// fireworksMu guards fireworks and follows mu when both are needed.
 	fireworksMu     sync.Mutex

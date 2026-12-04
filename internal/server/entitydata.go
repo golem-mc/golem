@@ -79,7 +79,6 @@ const (
 	defaultFallingFallHurtMax = 40
 )
 
-// writeEntityBaseTag writes Entity.saveAsPassenger and saveWithoutId in insertion order.
 func writeEntityBaseTag(tag nbt.CompoundTag, id string, x, y, z, vx, vy, vz float64, yaw, pitch float32,
 	identity uuid.UUID, onGround bool, portalCooldown, fire, invulnerableTime int, noGravity bool) {
 	if id != "" {

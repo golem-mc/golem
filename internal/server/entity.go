@@ -971,7 +971,6 @@ func (s *Server) tickPlayerTracking() {
 		pair   bool
 	}
 	var settles []settle
-	// An unchanged pass over unchanged inputs has nothing to settle.
 	if !incremental || len(changed) > 0 {
 		for i := range present {
 			present[i].c.trackIdx = i

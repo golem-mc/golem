@@ -133,13 +133,6 @@ func (s *Server) relayCommandChat(kind string, sender protocol.Text, message *ch
 	}
 }
 
-// playerChatPayload builds an unsigned Player Chat Message: per-recipient
-// global index, sender UUID, the unsigned link's zero chain index, the body
-// with its timestamp and salt, and nothing signed (no signature,
-// previous-message list or filter). The unsigned content is included where
-// the resolved form differs from the body's plain text, and the chat type
-// binding closes with the sender's name and, for a direct message, the
-// target's.
 // vanilla: ClientboundPlayerChatPacket, SignedMessageLink.unsigned,
 // PlayerChatMessage.withUnsignedContent
 func playerChatPayload(globalIndex int32, sender protocol.Text, senderID uuid.UUID, chatType string, body string, timestamp, salt int64, resolved protocol.Text, target *protocol.Text) []byte {

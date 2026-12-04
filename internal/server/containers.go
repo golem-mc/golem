@@ -771,9 +771,6 @@ func (c *client) handleClickContainer(r *protocol.Reader) error {
 		}
 	})
 
-	// A plugin sees the click before it runs; a cancelled one is answered with
-	// the whole window and the cursor, as a refused one is.
-	// vanilla: AbstractContainerMenu.sendAllDataToRemote
 	if mode != protocol.ClickModeDrag && (c.pluginClick(view, int32(slot), button, mode) || c.pluginTrade(view, int32(slot), mode)) {
 		return c.resyncWindow(view)
 	}

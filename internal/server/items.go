@@ -1359,12 +1359,7 @@ func (s *Server) teleportItem(it *itemEntity, to player.Position, by string) {
 	logTeleported("item", to, by)
 }
 
-// itemTwinAt builds the item entity that continues this one's stack in
-// another dimension, its feet at pos: a new entity — new ID, the same UUID
-// — raised from the old one's entity tag, the same save and load a chunk's
-// entity file gives an item. Nil is an unreadable stack. The caller holds
-// the item lock or has taken the item out of the list.
-// vanilla: Entity.teleportCrossDimension
+// Hold the item lock while saving a registered item.
 func (s *Server) itemTwinAt(it *itemEntity, to *dimension, pos player.Position) *itemEntity {
 	twin := itemOfTag(s, to.w, itemTag(it).Entries())
 	if twin == nil {
