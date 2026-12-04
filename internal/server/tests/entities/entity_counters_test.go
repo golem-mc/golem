@@ -5,6 +5,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/internal/server/world"
 )
 
 const entityCounterTag = `{Fire:50s,TicksFrozen:30,PortalCooldown:40,NoGravity:1b,Tags:["counter_test"]}`
@@ -90,6 +91,26 @@ func TestNonLivingEntityCountersOnSummonAndTick(t *testing.T) {
 			checkEntityCounters(t, srv, selector, "after stepping", tc.afterTick)
 		})
 	}
+}
+
+func TestCloudCountersSurviveDimensionChange(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.CrossingTestConfig(t)
+	cfg.BroadcastRconToOps = false
+	srv, _ := servertest.Join(t, cfg, "Watcher")
+	servertest.HoldTicks(t, srv)
+	t.Cleanup(srv.HoldChunkInDimension(world.NetherName, 8, 8))
+
+	selector := summonEntityWithCounters(t, srv, "area_effect_cloud")
+	out := srv.RunRconLine("execute in minecraft:the_nether run tp " + selector + " 8.5 70 8.5")
+	if len(out) != 1 || out[0].Translate != "commands.teleport.success.location.single" {
+		t.Fatalf("teleport cloud: %v", out)
+	}
+	clouds := srv.ServerOnlyBodiesInDimension("cloud", world.NetherName)
+	if len(clouds) != 1 {
+		t.Fatalf("got %d clouds in the Nether, want 1", len(clouds))
+	}
+	checkEntityCounters(t, srv, clouds[0].UUID.String(), "after changing dimension", entityCountersAtSummon)
 }
 
 // vanilla: Entity.saveAsPassenger, EntityTypes.LEASH_KNOT

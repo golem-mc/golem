@@ -19,10 +19,10 @@ func TestDataGetOmitsPassengerPluginData(t *testing.T) {
 	const zombie = `id:"minecraft:zombie",NoAI:1b,NoGravity:1b`
 	const metadata = `,"Paper.SpawnReason":"COMMAND","Paper.Origin":[4.5d,64d,4.5d]`
 	for i, tc := range []struct{ vehicle, riders string }{
-		{"pig", `{` + zombie + `}`},
 		{"oak_boat", `{` + zombie + metadata + `},{id:"minecraft:text_display"` + metadata + `}`},
 		{"minecart", `{` + zombie + metadata + `}`},
 		{"armor_stand", `{` + zombie + metadata + `}`},
+		{"pig", `{` + zombie + `},{id:"minecraft:armor_stand"` + metadata + `}`},
 	} {
 		t.Run(tc.vehicle, func(t *testing.T) {
 			line := fmt.Sprintf(`summon %s %d.5 64 4.5 {NoAI:1b,NoGravity:1b,Passengers:[%s]}`, tc.vehicle, 2+3*i, tc.riders)
@@ -30,6 +30,9 @@ func TestDataGetOmitsPassengerPluginData(t *testing.T) {
 				t.Fatalf("summon %s: %+v", tc.vehicle, out)
 			}
 			assertPassengerQuery(t, srv, tc.vehicle, "Passengers[0]", "minecraft:zombie")
+			if tc.vehicle == "pig" {
+				assertPassengerQuery(t, srv, tc.vehicle, "Passengers[1]", "minecraft:armor_stand")
+			}
 			if tc.vehicle == "oak_boat" {
 				const query = "data get entity @e[type=oak_boat,limit=1] Passengers[1].id"
 				out := srv.RunRconLine(query)

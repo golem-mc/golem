@@ -26,6 +26,7 @@ import (
 // cloudEntity is one cloud: entity.Cloud plus dimension, UUID and
 // tracking.
 type cloudEntity struct {
+	bodySeat
 	// vx, vy, vz is the saved Motion; a cloud never moves on it.
 	vx, vy, vz float64
 	flame      bool
@@ -91,13 +92,14 @@ var cloudTracker = trackedKind[*cloudEntity, cloudShown]{
 	dead:        func(it *cloudEntity) bool { return it.cloud.Dead },
 	pose:        func(it *cloudEntity) bodyPose { return bodyPose{x: it.cloud.X, y: it.cloud.Y, z: it.cloud.Z} },
 	pairing:     cloudPairing,
+	seat:        (*cloudEntity).riderSeat,
 	own:         (*cloudEntity).cloudState,
 }
 
 // cloudPairing is what shows a cloud: spawn, then non-default metadata
 // (always the particle, and radius and waiting once they changed).
 func cloudPairing(it *cloudEntity) []outbound {
-	return spawnAndMetadata(cloudSpawnPayload(it), cloudSpill(it, cloudUnshown, true))
+	return it.seatPairing(spawnAndMetadata(cloudSpawnPayload(it), cloudSpill(it, cloudUnshown, true)))
 }
 
 // cloudSpawnPayload builds a cloud's Spawn Entity; it never moves and has
@@ -367,11 +369,14 @@ func (s *Server) cloudTwinAt(it *cloudEntity, to *dimension, pos player.Position
 	body := *it.cloud
 	body.ID = s.nextEntity()
 	body.SetPos(pos.X, pos.Y, pos.Z)
-	twin := *it
-	twin.cloud, twin.w = &body, to.w
-	twin.bodyTrack = bodyTrack[cloudShown]{}
-	twin.tags = nbt.NewStringSet(it.tags.Values())
-	return &twin
+	return &cloudEntity{
+		cloud: &body, w: to.w, uuid: it.uuid,
+		vx: it.vx, vy: it.vy, vz: it.vz, flame: it.flame, ownerDragon: it.ownerDragon,
+		colour: it.colour, contents: it.contents, durationScale: it.durationScale,
+		customParticle: it.customParticle, ownerUUID: it.ownerUUID, fresh: it.fresh,
+		tags: nbt.NewStringSet(it.tags.Values()), custom: it.custom, look: it.look,
+		entityCounters: it.entityCounters,
+	}
 }
 
 // tickClouds ticks every cloud against its dimension's bodies, applying
@@ -444,6 +449,9 @@ func (s *Server) tickClouds() {
 			wt      *cloudWorldTargets
 			reached []entity.CloudTarget
 		)
+		if it.riding() {
+			it.vx, it.vy, it.vz = 0, 0, 0
+		}
 		if radius, apply := it.cloud.Advance(); apply {
 			if scratch == nil {
 				scratch = &cloudWorldTargets{

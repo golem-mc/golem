@@ -188,8 +188,6 @@ type trackedKind[B any, S any] struct {
 	// that goes ahead of each watcher's move on a movement tick.
 	// vanilla: ServerEntity.sendChanges
 	motion func(B) (vx, vy, vz float64)
-	// seated limits a rider's movement updates to rotation.
-	seated func(B) bool
 
 	lock  func(*Server) *sync.Mutex
 	list  func(*Server) *[]B
@@ -216,6 +214,7 @@ type trackedKind[B any, S any] struct {
 	// than the one the client places it at.
 	tellPose func(B) bodyPose
 	pairing  func(B) []outbound
+	seat     func(B) *bodySeat
 	// delta, if not nil, is read under the lock before the movement gate and
 	// gives the dirty data the watchers already told get after the movement.
 	// It asks for an off-period movement tick by setting needsSync when a
@@ -428,13 +427,29 @@ func (v *trackedBody[B, S]) schedule(synced bool) moveTick {
 	if v.k.intervalOf != nil {
 		interval = v.k.intervalOf(v.b)
 	}
-	return v.t.stepDue(interval, synced)
+	mt := v.t.stepDue(interval, synced)
+	if mt.gate && v.k.seat != nil {
+		return v.t.ride(mt, v.k.seat(v.b).riding())
+	}
+	return mt
 }
 
-// teleportTick is the movement tick of a kind with no schedule of its own: it
-// carries a pending teleport and nothing else, and takes the mark.
+// teleportTick keeps the idle path small enough to inline in the tracking pass.
 func (v *trackedBody[B, S]) teleportTick() moveTick {
-	return v.t.takeTeleport()
+	if v.t.teleported || v.t.wasRiding {
+		return v.teleportOrDismount()
+	}
+	return moveTick{}
+}
+
+func (v *trackedBody[B, S]) teleportOrDismount() moveTick {
+	mt := v.t.takeTeleport()
+	if v.k.seat == nil {
+		return mt
+	}
+	riding := v.k.seat(v.b).riding()
+	mt.gate = riding || v.t.wasRiding
+	return v.t.ride(mt, riding)
 }
 
 // stepDue advances one movement tick and reports what it owes. synced opens
@@ -1058,9 +1073,6 @@ func (k *trackedKind[B, S]) settleBody(b B, watchers []trackingWatcher, near *ne
 		mt = v.schedule(v.t.takeSync())
 	} else {
 		mt = v.teleportTick()
-	}
-	if k.seated != nil {
-		mt = v.t.ride(mt, k.seated(b))
 	}
 	if mt.gate && k.dirtyAttributes != nil {
 		attributes = k.dirtyAttributes(b)

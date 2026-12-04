@@ -262,6 +262,19 @@ func (o *Orb) TakeSync() bool {
 // scan on its period, follow, move, block effects, drag, bounce, age and
 // despawn, then pickup.
 func (o *Orb) Step(w World, players []OrbPlayer, near func(*Orb) []*Orb) []OrbEvent {
+	return o.stepTick(w, players, near, false)
+}
+
+// RideTick ages the orb and lets players pick it up at its seat.
+// vanilla: Entity.rideTick, ExperienceOrb.tick
+func (o *Orb) RideTick(w World, players []OrbPlayer) []OrbEvent {
+	o.VX, o.VY, o.VZ = 0, 0, 0
+	o.OnGround = false
+	o.LandedFall = 0
+	return o.stepTick(w, players, nil, true)
+}
+
+func (o *Orb) stepTick(w World, players []OrbPlayer, near func(*Orb) []*Orb, riding bool) []OrbEvent {
 	o.Splash = nil
 	if o.Dead {
 		return nil
@@ -285,6 +298,11 @@ func (o *Orb) Step(w World, players []OrbPlayer, near func(*Orb) []*Orb) []OrbEv
 			o.hurt(onFireDamage, &events)
 		}
 		o.fireTicks--
+	}
+
+	if riding {
+		o.VX, o.VY, o.VZ = 0, 0, 0 // The fluid pass may have applied a current.
+		return o.ageAndTouch(players, events)
 	}
 
 	// Water drift (by the eye-in-water test) or gravity; lava is looked for
@@ -366,6 +384,10 @@ func (o *Orb) Step(w World, players []OrbPlayer, near func(*Orb) []*Orb) []OrbEv
 		o.VY = -beforeY * orbBounceFactor
 	}
 
+	return o.ageAndTouch(players, events)
+}
+
+func (o *Orb) ageAndTouch(players []OrbPlayer, events []OrbEvent) []OrbEvent {
 	o.Age++
 	if o.Age >= orbLifeLimit {
 		o.Dead = true

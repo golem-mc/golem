@@ -1,0 +1,283 @@
+package server
+
+import (
+	"slices"
+	"sync/atomic"
+
+	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/command"
+	"github.com/golem-mc/golem/internal/server/entity"
+	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/nbt"
+	"github.com/google/uuid"
+)
+
+// bodySeat links a rider to the seat pass without taking the seat
+// lock in its physics, save or pairing code.
+type bodySeat struct {
+	mount      atomic.Pointer[bodyMount]
+	passengers atomic.Pointer[outbound]
+}
+
+func (b *bodySeat) riderSeat() *bodySeat { return b }
+
+func (b *bodySeat) riding() bool { return b.mount.Load() != nil }
+
+func (b *bodySeat) seatPairing(packets []outbound) []outbound {
+	if packet := b.passengers.Load(); packet != nil {
+		packets = append(packets, *packet)
+	}
+	if m := b.mount.Load(); m != nil {
+		if packet := m.packet.Load(); packet != nil {
+			return append(packets, *packet)
+		}
+	}
+	return packets
+}
+
+func (b *bodySeat) saveMounted(tag *nbt.OrderedCompound) *nbt.OrderedCompound {
+	if m := b.mount.Load(); m != nil {
+		tag.Set(savedVehicleKey, nbt.UUIDToIntArray(m.vehicle))
+	}
+	return tag
+}
+
+type savedBodySeat struct {
+	body    bodyRider
+	vehicle uuid.UUID
+}
+
+type bodyRider interface {
+	riderSeat() *bodySeat
+}
+
+// bodyMount's vehicleID, vehicleRef and seatList belong to fixturesMu.
+// The paired packet is published for readers under their own kind locks.
+type bodyMount struct {
+	body    bodyRider
+	w       *world.World
+	rider   uuid.UUID
+	id      int32
+	vehicle uuid.UUID
+
+	vehicleID  int32
+	vehicleRef any
+	seatList   []int32
+	packet     atomic.Pointer[outbound]
+
+	live  func() bool
+	place func(float64, float64, float64) bool
+	save  func() nbt.CompoundTag
+}
+
+// mountBody uses the kind's filing and pose while its lock is held, so a
+// rider unloaded or replaced since the seat pass began cannot be moved.
+func mountBody[B bodyRider, S any](s *Server, k *trackedKind[B, S], b B, vehicle uuid.UUID, id int32,
+	set func(B, float64, float64, float64), tag func(B) *nbt.OrderedCompound,
+	prepare func(B, float64) float64,
+) *bodyMount {
+	mu := k.lock(s)
+	// A marker is excluded from tracking but can still ride.
+	_, fixture := any(b).(*fixtureEntity)
+	present := func() bool {
+		return (fixture || !k.dead(b)) && k.chunks(s).Contains(k.filing(b))
+	}
+	m := &bodyMount{body: b, w: k.world(b), rider: k.uuid(b), id: k.id(b), vehicle: vehicle, vehicleID: id}
+	m.live = func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return present()
+	}
+	m.place = func(x, y, z float64) bool {
+		mu.Lock()
+		defer mu.Unlock()
+		if b.riderSeat().mount.Load() != m || !present() {
+			return false
+		}
+		if prepare != nil {
+			y = prepare(b, y)
+		}
+		if p := k.pose(b); p.x != x || p.y != y || p.z != z {
+			set(b, x, y, z)
+			k.markTeleportedLocked(s, b)
+		}
+		return true
+	}
+	m.save = func() nbt.CompoundTag {
+		mu.Lock()
+		defer mu.Unlock()
+		if b.riderSeat().mount.Load() != m || !present() {
+			return nil
+		}
+		saved := tag(b)
+		stripPassengerPluginData([]nbt.Tag{saved})
+		return saved
+	}
+	return m
+}
+
+func (s *Server) newBodyMount(r bodyRider, vehicle uuid.UUID, id int32) *bodyMount {
+	switch b := r.(type) {
+	case *fixtureEntity:
+		return mountBody(s, &fixtureTracker, b, vehicle, id, func(b *fixtureEntity, x, y, z float64) {
+			b.x, b.y, b.z = x, y, z
+			b.Refile(entity.ChunkAt(x, z))
+		}, func(b *fixtureEntity) *nbt.OrderedCompound {
+			return fixtureTagWithMode(b, b.kind, commandEntityTag)
+		}, nil)
+	case *armorStandEntity:
+		return mountBody(s, &standTracker, b, vehicle, id, func(b *armorStandEntity, x, y, z float64) {
+			b.stand.SetPos(x, y, z)
+		}, func(b *armorStandEntity) *nbt.OrderedCompound {
+			tag := armorStandDataTag(b)
+			tag.Set("id", nbt.String(armorStandEntityID))
+			return tag
+		}, func(b *armorStandEntity, y float64) float64 {
+			b.stand.ResetRidingMotion()
+			return y
+		})
+	case *mannequinEntity:
+		return mountBody(s, &mannequinTracker, b, vehicle, id, func(b *mannequinEntity, x, y, z float64) {
+			b.mannequin.SetPos(x, y, z)
+		}, func(b *mannequinEntity) *nbt.OrderedCompound {
+			tag := mannequinTagAs(b, "")
+			tag.Set("id", nbt.String(mannequinEntityID))
+			return tag
+		}, func(b *mannequinEntity, y float64) float64 {
+			b.mannequin.ResetRidingMotion()
+			return y - b.mannequin.VehicleAttachmentY()
+		})
+	case *itemEntity:
+		return mountBody(s, &itemTracker, b, vehicle, id, func(b *itemEntity, x, y, z float64) {
+			b.item.SetPos(x, y+entity.ItemHalfSize, z)
+			if s.itemCols != nil {
+				s.itemCols.add(b)
+			}
+		}, itemTag, nil)
+	case *orbEntity:
+		return mountBody(s, &orbTracker, b, vehicle, id, func(b *orbEntity, x, y, z float64) {
+			b.orb.SetPos(x, y, z)
+		}, orbTag, nil)
+	case *tntEntity:
+		return mountBody(s, &tntTracker, b, vehicle, id, func(b *tntEntity, x, y, z float64) {
+			b.tnt.SetPos(x, y, z)
+		}, tntTag, nil)
+	case *fallingEntity:
+		return mountBody(s, &fallingTracker, b, vehicle, id, func(b *fallingEntity, x, y, z float64) {
+			b.fb.SetPos(x, y, z)
+		}, fallingTag, nil)
+	case *frameEntity:
+		m := mountBody(s, &frameTracker, b, vehicle, id, func(b *frameEntity, x, y, z float64) {
+			s.rehangFrameLocked(b, int32(x), int32(y), int32(z), b.dir)
+			b.Refile(frameTracker.chunkOf(b))
+		}, frameTag, nil)
+		place := m.place
+		m.place = func(x, y, z float64) bool {
+			// vanilla: BlockAttachedEntity.setPos
+			return place(float64(rules.BlockOf(x)), float64(rules.BlockOf(y)), float64(rules.BlockOf(z)))
+		}
+		return m
+	case *endCrystalEntity:
+		return mountBody(s, &endCrystalTracker, b, vehicle, id, func(b *endCrystalEntity, x, y, z float64) {
+			b.crystal.SetPos(x, y, z)
+		}, endCrystalTag, nil)
+	case *cloudEntity:
+		return mountBody(s, &cloudTracker, b, vehicle, id, func(b *cloudEntity, x, y, z float64) {
+			b.cloud.SetPos(x, y, z)
+		}, cloudTag, nil)
+	}
+	return nil
+}
+
+func (s *Server) linkBodyRider(r bodyRider, vehicle uuid.UUID, id int32) *bodyMount {
+	m := s.newBodyMount(r, vehicle, id)
+	if m == nil || !m.live() {
+		return nil
+	}
+	s.mobsMu.Lock()
+	s.fixturesMu.Lock()
+	if !r.riderSeat().mount.CompareAndSwap(nil, m) {
+		s.fixturesMu.Unlock()
+		s.mobsMu.Unlock()
+		return nil
+	}
+	s.bodyMounts = append(s.bodyMounts, m)
+	s.ridingBodies.Store(int32(len(s.bodyMounts)))
+	var send mobSend
+	var playSound bool
+	if mount := s.happyGhastSeatVehicleLocked(m); mount != nil {
+		// A loaded rider counts before the first seat pass.
+		sound := mount.SetSharedSeatOccupied(true)
+		send, playSound = mobVoiceIDSend(m.w, mount, sound, 1, 1)
+	}
+	s.fixturesMu.Unlock()
+	s.mobsMu.Unlock()
+	if playSound {
+		s.sendMobSends([]mobSend{send})
+	}
+	if ent, ok := r.(*mannequinEntity); ok {
+		s.mannequinsMu.Lock()
+		ent.mannequin.Pose = protocol.PoseStanding
+		s.mannequinsMu.Unlock()
+	}
+	return m
+}
+
+// The caller holds mobsMu.
+func (s *Server) happyGhastSeatVehicleLocked(m *bodyMount) *entity.Mob {
+	mount, _ := s.mobByUUIDLocked(m.vehicle, s.dimensionOfWorld(m.w))
+	if mount != nil && mount.w == m.w && mount.mob.Type == entity.TypeHappyGhast {
+		return mount.mob
+	}
+	return nil
+}
+
+func (s *Server) bodyMountsOn(identity uuid.UUID, dst []*bodyMount) []*bodyMount {
+	s.fixturesMu.Lock()
+	defer s.fixturesMu.Unlock()
+	for _, m := range s.bodyMounts {
+		if m.vehicle == identity {
+			dst = append(dst, m)
+		}
+	}
+	return dst
+}
+
+func (s *Server) bodyMountSnapshot(w *world.World, identity uuid.UUID) *entitySnapshot {
+	for _, e := range (worldScope{srv: s}).Entities(command.EntityQuery{UUID: &identity, Dimension: s.dimensionOfWorld(w).name}) {
+		if snap, ok := e.(*entitySnapshot); ok {
+			return snap
+		}
+	}
+	return nil
+}
+
+func (s *Server) unlinkBodyRider(m *bodyMount) bool {
+	s.mobsMu.Lock()
+	s.fixturesMu.Lock()
+	if !m.body.riderSeat().mount.CompareAndSwap(m, nil) {
+		s.fixturesMu.Unlock()
+		s.mobsMu.Unlock()
+		return false
+	}
+	if i := slices.Index(s.bodyMounts, m); i >= 0 {
+		s.bodyMounts = slices.Delete(s.bodyMounts, i, i+1)
+	}
+	s.ridingBodies.Store(int32(len(s.bodyMounts)))
+	var send mobSend
+	var playSound bool
+	if mount := s.happyGhastSeatVehicleLocked(m); mount != nil {
+		occupied := slices.ContainsFunc(s.bodyMounts, func(other *bodyMount) bool {
+			return other.vehicle == m.vehicle && other.w == m.w
+		})
+		sound := mount.SetSharedSeatOccupied(occupied)
+		send, playSound = mobVoiceIDSend(m.w, mount, sound, 1, 1)
+	}
+	s.fixturesMu.Unlock()
+	s.mobsMu.Unlock()
+	if playSound {
+		s.sendMobSends([]mobSend{send})
+	}
+	return true
+}

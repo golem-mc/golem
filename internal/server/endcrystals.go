@@ -20,6 +20,7 @@ const endCrystalEntityID = "minecraft:end_crystal"
 // endCrystalEntity is one end crystal in a world. Guarded by the end
 // crystals lock, taken beneath no other lock.
 type endCrystalEntity struct {
+	bodySeat
 	crystal *entity.EndCrystal
 	w       *world.World
 	fight   *dragonFight
@@ -56,6 +57,7 @@ var endCrystalTracker = trackedKind[*endCrystalEntity, struct{}]{
 		return bodyPose{x: c.X, y: c.Y, z: c.Z, vx: c.VX, vy: c.VY, vz: c.VZ}
 	},
 	pairing: endCrystalPairing,
+	seat:    (*endCrystalEntity).riderSeat,
 	// vanilla: EntityType.END_CRYSTAL sized 2.0 x 2.0
 	portalDimensions: func(*endCrystalEntity) (float64, float64) { return 2, 2 },
 }
@@ -70,7 +72,7 @@ func (s *Server) newEndCrystalEntity(w *world.World, x, y, z float64) *endCrysta
 
 // endCrystalPairing is what shows a crystal: the spawn, then its metadata.
 func endCrystalPairing(ent *endCrystalEntity) []outbound {
-	return spawnAndMetadata(spawnEndCrystalPayload(ent), endCrystalMetadataPayload(ent))
+	return ent.seatPairing(spawnAndMetadata(spawnEndCrystalPayload(ent), endCrystalMetadataPayload(ent)))
 }
 
 func spawnEndCrystalPayload(ent *endCrystalEntity) []byte {
@@ -172,18 +174,22 @@ func (s *Server) tickEndCrystals() {
 		if ent.fire > restingFire && gate.ticks(ent.w, c.X, c.Z) {
 			ent.fire = restingFire // vanilla: EndCrystal.tick, Entity.applyEffectsFromBlocks
 		}
-		state, kind, due := gate.stepPortal(ent.w, c.X, c.Y, c.Z, &ent.portal, portalCooldownTicks)
-		s.notePortalTouch(nil, ent.uuid, ent.w, c.X, c.Y, c.Z, state)
-		if due {
-			endCrystalTracker.unfile(ent)
-			travels = append(travels, endCrystalTravel{ent: ent, kind: kind})
-			continue
-		}
-		if state == rules.EndGatewayState {
-			gatewayTouchAt(&gates, ent.w, c.X, c.Y, c.Z, gatewayTouch{
-				mu: &s.endCrystalsMu, portal: &ent.portal, cooldown: portalCooldownTicks,
-				move: func(to player.Position) { s.gatewayMoveEndCrystal(ent, to) },
-			})
+		if ent.riding() {
+			c.VX, c.VY, c.VZ = 0, 0, 0
+		} else {
+			state, kind, due := gate.stepPortal(ent.w, c.X, c.Y, c.Z, &ent.portal, portalCooldownTicks)
+			s.notePortalTouch(nil, ent.uuid, ent.w, c.X, c.Y, c.Z, state)
+			if due {
+				endCrystalTracker.unfile(ent)
+				travels = append(travels, endCrystalTravel{ent: ent, kind: kind})
+				continue
+			}
+			if state == rules.EndGatewayState {
+				gatewayTouchAt(&gates, ent.w, c.X, c.Y, c.Z, gatewayTouch{
+					mu: &s.endCrystalsMu, portal: &ent.portal, cooldown: portalCooldownTicks,
+					move: func(to player.Position) { s.gatewayMoveEndCrystal(ent, to) },
+				})
+			}
 		}
 		alive = append(alive, ent)
 		if ent.fight == nil {
