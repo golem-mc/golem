@@ -454,6 +454,34 @@ func ChunkAt(t *testing.T, c *Client, cx, cz int32) []byte {
 	return found
 }
 
+// ChunksAt returns the Chunk Data packets for the given chunks, reading until
+// all have arrived and failing after n ticks.
+func ChunksAt(t *testing.T, srv *server.Server, c *Client, n int, coords ...[2]int32) [][]byte {
+	t.Helper()
+	found := make([][]byte, len(coords))
+	left := len(coords)
+	c.ReadTicks(srv, n, func(id int32, data []byte) bool {
+		if id != protocol.IDPlayChunkData {
+			return false
+		}
+		r := protocol.NewReader(data)
+		cx, cz := r.ReadI32(), r.ReadI32()
+		for i, xz := range coords {
+			if found[i] == nil && xz == [2]int32{cx, cz} {
+				found[i] = data
+				left--
+			}
+		}
+		return left == 0
+	})
+	for i, f := range found {
+		if f == nil {
+			t.Fatalf("no chunk data for (%d, %d) within %d ticks", coords[i][0], coords[i][1], n)
+		}
+	}
+	return found
+}
+
 // ParseHeightmaps reads the prefixed heightmap array at the head of a chunk
 // packet and returns each type's 256 column values, leaving r after them.
 func ParseHeightmaps(t *testing.T, packet []byte) (map[int32][]int32, *protocol.Reader) {

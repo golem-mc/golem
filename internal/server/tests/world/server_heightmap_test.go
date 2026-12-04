@@ -11,18 +11,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestChunkPacketCarriesHeightmaps joins an empty flat world with a torch and
-// a high stone block in one chunk, then reads the chunk packet's three maps:
-// WORLD_SURFACE, MOTION_BLOCKING and MOTION_BLOCKING_NO_LEAVES. The torch's
-// column counts only for WORLD_SURFACE, being a block that does not block
-// motion. The adjacent empty chunk sends three maps of zero longs. The same
-// packet's light is checked to send only the sky sections that are neither
-// uniformly lit nor uniformly dark.
 func TestChunkPacketCarriesHeightmaps(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	cfg.ViewDistance = config.MinDistance
+	cfg.SimulationDistance = config.MinDistance
 	cfg.LevelType = "minecraft:flat"
 	cfg.GeneratorSettings = `{"layers":[]}`
 
@@ -34,7 +28,7 @@ func TestChunkPacketCarriesHeightmaps(t *testing.T) {
 	c.Login("Testificate")
 	c.Configure()
 
-	packets := chunksAt(t, c, [2]int32{0, 0}, [2]int32{1, 0})
+	packets := servertest.ChunksAt(t, srv, c, 100, [2]int32{0, 0}, [2]int32{1, 0})
 	maps, r := parseHeightmaps(t, packets[0])
 
 	for _, typ := range []int32{1, 4, 5} {
@@ -78,37 +72,6 @@ func TestChunkPacketCarriesHeightmaps(t *testing.T) {
 	if got := packets[1][:len(want)]; !bytes.Equal(got, want) {
 		t.Errorf("void chunk packet prefix = %x, want %x", got, want)
 	}
-}
-
-// chunkAt reads through the join and returns the Chunk Data packet for the
-// chunk at (cx, cz).
-func chunkAt(t *testing.T, c *servertest.Client, cx, cz int32) []byte {
-	t.Helper()
-	return chunksAt(t, c, [2]int32{cx, cz})[0]
-}
-
-// chunksAt returns the Chunk Data packets for the given chunks from one join.
-func chunksAt(t *testing.T, c *servertest.Client, coords ...[2]int32) [][]byte {
-	t.Helper()
-	found := make([][]byte, len(coords))
-	c.ReadJoin(func(id int32, data []byte) {
-		if id != protocol.IDPlayChunkData {
-			return
-		}
-		r := protocol.NewReader(data)
-		cx, cz := r.ReadI32(), r.ReadI32()
-		for i, xz := range coords {
-			if found[i] == nil && xz == [2]int32{cx, cz} {
-				found[i] = data
-			}
-		}
-	})
-	for i, f := range found {
-		if f == nil {
-			t.Fatalf("no chunk data for (%d, %d) in the join", coords[i][0], coords[i][1])
-		}
-	}
-	return found
 }
 
 // parseHeightmaps reads the prefixed heightmap array at the head of a chunk
