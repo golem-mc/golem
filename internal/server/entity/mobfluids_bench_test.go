@@ -28,3 +28,19 @@ func BenchmarkMobTravelInWater(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkMobTravelInShallowLava(b *testing.B) {
+	w := newTestWorld()
+	floor(w, -1, -1, 1, 1, 65, defaultState(b, "minecraft:lava"))
+	m := NewMob(TypeIronGolem, 1, 0.5, 65.65, 0.5, 1)
+	m.updateMobFluids(w)
+	if !m.InLava() || m.lavaFluid.height > m.fluidJumpThreshold() {
+		b.Fatal("iron golem is outside shallow lava")
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		m.X, m.Y, m.Z = 0.5, 65.65, 0.5
+		m.VX, m.VY, m.VZ = 0.05, 0, 0
+		m.travelInLava(w, nil, 0.01, true, m.Y)
+	}
+}
