@@ -738,10 +738,6 @@ func ReadComponent(stack *protocol.ItemStack, name string, value nbt.Tag) bool {
 	return CurrentTagLookup().ReadComponent(stack, name, value)
 }
 
-func readComponent(stack *protocol.ItemStack, name string, value nbt.Tag) bool {
-	return ReadComponent(stack, name, value)
-}
-
 // ReadComponent decodes a component against this tag snapshot.
 func (lookup *TagLookup) ReadComponent(stack *protocol.ItemStack, name string, value nbt.Tag) bool {
 	// Noted first so a reader that leaves the component at its default can
@@ -831,13 +827,6 @@ func (lookup *TagLookup) componentRefused(name string, value nbt.Tag) bool {
 	var scratch protocol.ItemStack
 	ok, modeled := lookup.readComponentKnown(&scratch, name, value)
 	return modeled && !ok
-}
-
-// readComponentKnown is ReadComponent that also reports whether the
-// component has a reader at all (modeled). A shape with no reading refuses
-// the whole stack, so a half-read stack is never saved back half-written.
-func readComponentKnown(stack *protocol.ItemStack, name string, value nbt.Tag) (ok, modeled bool) {
-	return CurrentTagLookup().readComponentKnown(stack, name, value)
 }
 
 func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name string, value nbt.Tag) (ok, modeled bool) {

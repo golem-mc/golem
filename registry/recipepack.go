@@ -104,8 +104,7 @@ func (p PackRecipes) Empty() bool {
 	return true
 }
 
-// laterMatch is a cooking recipe that takes an item without being its first match.
-type laterMatch struct{ item, recipe int32 }
+type laterMatch [2]int32
 
 // recipeSet is the recipes in force: the built-in tables, or those with the
 // data packs' laid over them. It is replaced whole so a craft never sees half

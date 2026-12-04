@@ -119,7 +119,7 @@ func TestCookingMatchAgreesWithLinearWalk(t *testing.T) {
 	kinds := []string{"minecraft:furnace", "minecraft:blast_furnace", "minecraft:smoker", "minecraft:campfire"}
 	check := func(label string) {
 		for _, kind := range kinds {
-			table := cookingTable(kind)
+			table := recipes().cooking[cookingKindOf(kind)]
 			for item := range int32(ItemCount) {
 				var want *CookingRecipe
 				for i := range table {

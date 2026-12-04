@@ -22,7 +22,7 @@ func TestEveryPersistentComponentIsModelled(t *testing.T) {
 		// A reader may be modelled for one shape only, so try each.
 		modeled := false
 		for _, probe := range []nbt.Tag{nbt.Compound{}, nbt.Int(0), nbt.String(""), nbt.List{Elem: nbt.TypeCompound}} {
-			_, known := readComponentKnown(new(protocol.ItemStack), name, probe)
+			_, known := CurrentTagLookup().readComponentKnown(new(protocol.ItemStack), name, probe)
 			modeled = modeled || known
 		}
 		issue, awaiting := componentsAwaitingReaders[name]

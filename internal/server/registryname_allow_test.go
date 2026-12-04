@@ -194,7 +194,6 @@ var registryItemNameAllowed = map[string]nameAllowance{
 	"registry/craftingremainders.go: string item lookup":                              {count: 1, issue: 6380},
 	"registry/itemnametables.go: string item lookup":                                  {count: 4, boundary: "registry table loading: damage resistance, mob visibility and equippable defaults"},
 	"registry/stackvillager.go: string item lookup":                                   {count: 1, boundary: "registry table loading"},
-	"registry/sulfurarchetype.go: string item lookup":                                 {count: 1, boundary: "data pack item names"},
 	"registry/jukeboxsongs.go: string item lookup":                                    {count: 1, boundary: "registry table loading"},
 	"registry/potions.go: comparison with an item name literal":                       {count: 1, issue: 6380},
 	"registry/recipes_banner.go: literal item ID lookup":                              {count: 1, issue: 6380},

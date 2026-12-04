@@ -355,12 +355,6 @@ func CookingRecipeByID(kind, id string) (*CookingRecipe, bool) {
 	return nil, false
 }
 
-// cookingTable is the recipe table a block entity kind cooks from; anything
-// not a blast furnace, smoker or campfire uses smelting.
-func cookingTable(kind string) []CookingRecipe {
-	return recipes().cooking[cookingKindOf(kind)]
-}
-
 // cookingKindOf maps a block entity kind to its cooking kind.
 func cookingKindOf(kind string) int {
 	switch kind {
