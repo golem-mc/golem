@@ -344,10 +344,6 @@ func (m *Mob) createSwimPath(w World, x, y, z float64, reach int32) (path []Wayp
 	return m.tickPaths.findSwimPath(w, ew, eh, o.swimStart(), end, reach, rng, int(math.Floor(rng*swimVisitedPerRange)), o.Type == TypeDolphin), end, true
 }
 
-// swimTo is PathNavigation.moveTo(x, y, z, speed) with reach 1: a path to
-// the same block stands, otherwise a new one replaces it. It reports whether
-// a path remains.
-// vanilla: PathNavigation.moveTo, PathNavigation.createPath
 func (m *Mob) swimTo(w World, x, y, z, speedFactor float64) bool {
 	o := m.navOf()
 	if len(o.nav.path) > 0 && o.nav.end == cellAt(x, y, z) {
