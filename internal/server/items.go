@@ -487,7 +487,7 @@ func (s *Server) tickItems() {
 		w := colliders[it.w]
 		if mount := it.mount.Load(); mount != nil {
 			if indexed, ok := w.(*mobCollisionWorld); ok {
-				w = indexed.forItem(mount.vehicle)
+				w = indexed.forItem(mount.itemCollisionRoot)
 			}
 			events = it.item.RideTick(w, n.query)
 		} else {

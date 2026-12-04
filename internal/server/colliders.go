@@ -55,12 +55,8 @@ func (s *Server) collidersByWorld(pass collisionPass, movers func(add func(w *wo
 	itemRides := pass == itemCollisions && s.ridingBodies.Load() != 0
 	for _, dim := range dims {
 		dim.passHulls = dim.passHulls[:0]
-		if pass == itemCollisions {
-			w := &dim.colliders[pass]
-			w.hullIDs = w.hullIDs[:0]
-			clear(w.mountRoots)
-			clear(w.rideHeads)
-		}
+		w := &dim.colliders[pass]
+		w.RideRoots = w.RideRoots[:0]
 	}
 	s.boatsMu.Lock()
 	hasBoats := len(s.boats) != 0
@@ -86,7 +82,7 @@ func (s *Server) collidersByWorld(pass collisionPass, movers func(add func(w *wo
 				dim.passHulls = append(dim.passHulls, entity.NewAABB(it.boat.Box()))
 				if itemRides {
 					w := &dim.colliders[pass]
-					w.hullIDs = append(w.hullIDs, it.uuid)
+					w.RideRoots = append(w.RideRoots, it.uuid)
 				}
 			})
 		}
@@ -100,18 +96,32 @@ func (s *Server) collidersByWorld(pass collisionPass, movers func(add func(w *wo
 		s.colliderMaps[pass] = out
 	}
 	clear(out)
-	hasItemRideCollisions := false
+	hasRideRoots := false
 	for _, dim := range dims {
 		herd := dim.mobs.herd
 		if dim.mobs.colliders == 0 {
 			herd = nil
 		}
 		w := &dim.colliders[pass]
-		out[dim.w] = w.reset(dim.w, dim.passHulls, herd, false)
-		hasItemRideCollisions = hasItemRideCollisions || itemRides && len(w.Boxes) != 0
+		var rideRoot func(*entity.Mob) uuid.UUID
+		if itemRides && len(herd) != 0 {
+			rideRoot = func(m *entity.Mob) uuid.UUID {
+				return s.collisionRideRoot(dim.mobs.book[m].uuid, dim.mobs)
+			}
+		}
+		out[dim.w] = w.reset(dim.w, dim.passHulls, herd, false, rideRoot)
+		hasRideRoots = hasRideRoots || len(w.RideRoots) != 0
 	}
-	if hasItemRideCollisions {
-		s.indexItemRideCollisions(dims)
+	if hasRideRoots {
+		// Snapshot mover roots under mobsMu before the item pass takes itemsMu.
+		for _, mount := range s.bodyMountsByRider {
+			if _, ok := mount.body.(*itemEntity); ok {
+				dim := s.dimensionOfWorld(mount.w)
+				if len(dim.colliders[pass].RideRoots) != 0 {
+					mount.itemCollisionRoot = s.collisionRideRoot(mount.vehicle, dim.mobs)
+				}
+			}
+		}
 	}
 	return out
 }
@@ -126,17 +136,12 @@ type mobCollisionWorld struct {
 	riders   []*entity.Mob
 	// Reuse the view until the current mover's synchronous tick returns.
 	view entity.Bodies
-
-	hullIDs    []uuid.UUID
-	mountRoots map[uuid.UUID]uuid.UUID
-	rideHeads  map[uuid.UUID]int32
-	rideNext   []int32 // links are box indices plus one, with zero ending the list
 }
 
 // reset requires mobsMu; the hulls were read before taking it. markShulkers
 // builds the mask ForMob drops for a shulker; only the mob pass reads it. The
 // returned view is valid until this dimension's same pass rebuilds it next tick.
-func (w *mobCollisionWorld) reset(level *world.World, hulls []entity.AABB, herd entity.Mobs, markShulkers bool) entity.World {
+func (w *mobCollisionWorld) reset(level *world.World, hulls []entity.AABB, herd entity.Mobs, markShulkers bool, rideRoot func(*entity.Mob) uuid.UUID) entity.World {
 	w.World = level
 	w.Boxes = append(w.Boxes[:0], hulls...)
 	w.grid.Cell = 4
@@ -155,6 +160,9 @@ func (w *mobCollisionWorld) reset(level *world.World, hulls []entity.AABB, herd 
 			w.mobs[m] = int32(len(w.Boxes))
 			if markShulkers {
 				w.shulkers = append(w.shulkers, m.IsShulker())
+			}
+			if rideRoot != nil {
+				w.RideRoots = append(w.RideRoots, rideRoot(m))
 			}
 			w.Boxes = append(w.Boxes, entity.NewAABB(m.BlastBox()))
 		}
@@ -196,69 +204,11 @@ func (w *mobCollisionWorld) ForMob(m *entity.Mob) entity.World {
 	return b
 }
 
-// Snapshot the ride trees under mobsMu before taking itemsMu.
-func (s *Server) indexItemRideCollisions(dims []*dimension) {
-	parents := s.itemRideParents
-	clear(parents)
-	s.fixturesMu.Lock()
-	for _, mount := range s.bodyMounts {
-		if _, ok := mount.body.(*itemEntity); !ok {
-			continue
-		}
-		dim := s.dimensionOfWorld(mount.w)
-		w := &dim.colliders[itemCollisions]
-		if len(w.Boxes) == 0 {
-			continue
-		}
-		if len(parents) == 0 {
-			if parents == nil {
-				parents = make(map[uuid.UUID]uuid.UUID, len(s.bodyMounts))
-				s.itemRideParents = parents
-			}
-			for _, rider := range s.bodyMounts {
-				parents[rider.rider] = rider.vehicle
-			}
-		}
-		if w.mountRoots == nil {
-			w.mountRoots = make(map[uuid.UUID]uuid.UUID)
-		}
-		if _, ok := w.mountRoots[mount.vehicle]; !ok {
-			w.mountRoots[mount.vehicle] = collisionRideRoot(mount.vehicle, dim.mobs, parents)
-		}
-	}
-	s.fixturesMu.Unlock()
-	for _, dim := range dims {
-		w := &dim.colliders[itemCollisions]
-		if len(w.mountRoots) == 0 {
-			continue
-		}
-		if w.rideHeads == nil {
-			w.rideHeads = make(map[uuid.UUID]int32)
-		}
-		w.rideNext = slices.Grow(w.rideNext[:0], len(w.Boxes))[:len(w.Boxes)]
-		for _, root := range w.mountRoots {
-			w.rideHeads[root] = 0
-		}
-		for i, id := range w.hullIDs {
-			w.linkRideCollider(id, int32(i))
-		}
-		for mob, i := range w.mobs {
-			root := collisionRideRoot(dim.mobs.book[mob].uuid, dim.mobs, parents)
-			w.linkRideCollider(root, i)
-		}
-	}
-}
-
-func (w *mobCollisionWorld) linkRideCollider(root uuid.UUID, i int32) {
-	if head, ok := w.rideHeads[root]; ok {
-		w.rideNext[i], w.rideHeads[root] = head, i+1
-	}
-}
-
-func collisionRideRoot(id uuid.UUID, herd *mobHerd, parents map[uuid.UUID]uuid.UUID) uuid.UUID {
+// The caller holds mobsMu.
+func (s *Server) collisionRideRoot(id uuid.UUID, herd *mobHerd) uuid.UUID {
 	for range seatDepthLimit {
-		if parent, ok := parents[id]; ok {
-			id = parent
+		if mount := s.bodyMountsByRider[id]; mount != nil {
+			id = mount.vehicle
 			continue
 		}
 		mob := herd.byUUID[id]
@@ -278,18 +228,12 @@ func collisionRideRoot(id uuid.UUID, herd *mobHerd, parents map[uuid.UUID]uuid.U
 	return id
 }
 
-func (w *mobCollisionWorld) forItem(vehicle uuid.UUID) entity.World {
-	root, mounted := w.mountRoots[vehicle]
-	head := w.rideHeads[root]
-	if !mounted || head == 0 {
+func (w *mobCollisionWorld) forItem(root uuid.UUID) entity.World {
+	if root == uuid.Nil || len(w.RideRoots) == 0 {
 		return w
 	}
-	w.skip = w.skip[:0]
-	for link := head; link != 0; link = w.rideNext[link-1] {
-		w.skip = append(w.skip, link-1)
-	}
 	w.view = w.Bodies
-	w.view.Skip = w.skip
+	w.view.MoverRideRoot = root
 	return &w.view
 }
 

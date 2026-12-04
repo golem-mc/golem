@@ -719,18 +719,12 @@ func (s *Server) tellBodyDeparture(g seatGroup) {
 	s.broadcastWorld(g.w, packet.id, packet.data)
 }
 
-// seatParent reports which body a shared rider or a mob on a fixture rides.
 func (s *Server) seatParent(identity uuid.UUID) uuid.UUID {
-	s.fixturesMu.Lock()
-	for _, m := range s.bodyMounts {
-		if m.rider == identity {
-			s.fixturesMu.Unlock()
-			return m.vehicle
-		}
-	}
-	s.fixturesMu.Unlock()
 	s.mobsMu.Lock()
 	defer s.mobsMu.Unlock()
+	if mount := s.bodyMountsByRider[identity]; mount != nil {
+		return mount.vehicle
+	}
 	if m, _ := s.mobByUUIDLocked(identity, nil); m != nil {
 		if m.fixtureSeat != nil {
 			return m.fixtureSeat.uuid

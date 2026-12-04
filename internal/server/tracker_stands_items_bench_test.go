@@ -291,36 +291,36 @@ func BenchmarkTickItemsMoving(b *testing.B) {
 	}
 }
 
-// BenchmarkTickItemsRiding runs the item tick over 2000 stacks seated on
-// vehicles, none close enough to merge, each put back 0.01 above a block edge
-// before every tick so the fall crosses one and its merge scan runs every
-// second tick.
 func BenchmarkTickItemsRiding(b *testing.B) {
 	const n, row = 2000, 45
 	s, w := newTrackerBenchServer(b)
-	spot := func(i int) (x, z float64) { return float64(i%row)*2 - row + 0.5, float64(i/row)*2 - row + 0.5 }
-	y := float64(world.GroundLevel) + 3.01 + entity.ItemHalfSize
+	// Each rider overlaps its own hull and starts 0.01 above a block edge.
+	feetY := float64(world.GroundLevel) + 3.01
 	for i := range n {
-		x, z := spot(i)
+		x, z := float64(i%row)*2-row+0.5, float64(i/row)*2-row+0.5
+		raft := s.newBoat(w, "minecraft:bamboo_raft", x, feetY-0.5, z, 0)
+		s.registerBoat(raft)
 		it := s.spawnItem(w, protocol.ItemStack{ItemID: int32(registry.ItemStone) + int32(i%50), Count: 1},
-			x, y, z, 0, 0, 0, -1)
+			x, feetY, z, 0, 0, 0, -1)
 		it.item.Age = -1 << 30
-		it.mount.Store(&bodyMount{})
-	}
-	push := func() {
-		for _, it := range s.items {
-			it.item.Y = y
+		if s.linkBodyRider(it, raft.uuid, raft.boat.ID) == nil {
+			b.Fatal("could not mount item on raft")
 		}
 	}
-	for range 4 {
-		push()
+	step := func() {
+		// Restore seat height so the merge scan comes due on every second tick.
+		for _, it := range s.items {
+			it.item.Y = feetY + entity.ItemHalfSize
+		}
 		s.tickItems()
+	}
+	for range 4 {
+		step()
 	}
 	b.ReportAllocs()
 	b.ResetTimer()
 	for range b.N {
-		push()
-		s.tickItems()
+		step()
 	}
 	b.StopTimer()
 	if got := len(s.items); got != n {

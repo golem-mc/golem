@@ -393,36 +393,13 @@ func (it *Item) SetFallDistance(d float64) { it.fallDistance = d }
 // FallDistance is the fall banked since the item last stood on the ground.
 func (it *Item) FallDistance() float64 { return it.fallDistance }
 
-// Step advances the item one tick (ItemEntity.tick); near stands in for
-// vanilla's box query, returning the world's items that may meet the item's
-// merge box, in tick order (nil: none). In water it floats, in lava it
-// burns, netherite does neither. Order: fluid interaction, fire ticks,
-// pickup delay, movement, move, block effects, drag, the merge scan (every
-// 2nd tick after crossing into another block, every 40th otherwise), and a
-// second fluid read that applies a current again.
-func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
-	return it.step(w, near)
-}
-
-// RideTick runs the whole item tick from where its vehicle left it; the seat
-// pass then reseats it. vanilla: Entity.rideTick, ItemEntity.tick
 func (it *Item) RideTick(w World, near func(*Item) []*Item) []ItemEvent {
 	it.VX, it.VY, it.VZ = 0, 0, 0
-	it.OnGround = false
 	it.LandedFall = 0
-	return it.step(w, near)
+	return it.Step(w, near)
 }
 
-// mergeScan runs the merge scan on its schedule (every 2nd tick after
-// crossing into another block, every 40th otherwise).
-// vanilla: ItemEntity.tick
-func (it *Item) mergeScan(oldX, oldY, oldZ float64, near func(*Item) []*Item) {
-	if it.tickCount%mergeScanPeriod(it.crossedABlockThisTick(oldX, oldY, oldZ)) == 0 {
-		it.mergeWithNeighbours(near)
-	}
-}
-
-func (it *Item) step(w World, near func(*Item) []*Item) []ItemEvent {
+func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 	if it.Dead {
 		return nil
 	}
@@ -439,7 +416,7 @@ func (it *Item) step(w World, near func(*Item) []*Item) []ItemEvent {
 	it.tickCount++
 
 	// The fluid pass vanilla's base tick opens with.
-	inWater, inLava, waterHeight, lavaHeight := it.updateFluids(w, true)
+	inWater, inLava, waterHeight, lavaHeight := it.updateFluids(w)
 	if inWater && !it.wasInWater && it.tickCount > 1 {
 		events = append(events, it.splash())
 	}
@@ -527,16 +504,15 @@ func (it *Item) step(w World, near func(*Item) []*Item) []ItemEvent {
 		it.insideEffects(w, &events)
 	}
 
-	// The merge scan on its schedule (every 2nd tick moving, 40th settled),
-	// only for an item that can take more; from there it is
-	// mergeWithNeighbours.
-	it.mergeScan(oldX, oldY, oldZ, near)
+	if it.tickCount%mergeScanPeriod(it.crossedABlockThisTick(oldX, oldY, oldZ)) == 0 {
+		it.mergeWithNeighbours(near)
+	}
 
 	it.ageOneTick()
 
 	// The closing fluid pass: the same read at the new position, applying
 	// the current again, and setting the sync flag.
-	it.updateFluids(w, true)
+	it.updateFluids(w)
 	if dx, dy, dz := it.VX-oldVX, it.VY-oldVY, it.VZ-oldVZ; dx*dx+dy*dy+dz*dz > 0.01 {
 		it.syncNeeded = true
 	}

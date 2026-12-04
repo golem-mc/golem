@@ -572,8 +572,6 @@ type Server struct {
 	mobsMu sync.Mutex
 	// colliderMaps holds each pass's collidersByWorld result, refilled per call on the tick goroutine.
 	colliderMaps [collisionPassCount]map[*world.World]entity.World
-	// itemRideParents is shared-seat scratch for the item collision pass.
-	itemRideParents map[uuid.UUID]uuid.UUID
 	// waypointPass counts the locator bar passes; tick loop only.
 	waypointPass uint64
 	// The locator bar pass reuses its player list and changed receiver indices.
@@ -786,9 +784,11 @@ type Server struct {
 	// body's UUID; guarded by fixturesMu.
 	seatHosts map[uuid.UUID]*fixtureEntity
 	// bodyMounts holds shared riders in boarding order under fixturesMu.
-	bodyMounts    []*bodyMount
-	ridingBodies  atomic.Int32
-	fixtureChunks entity.ChunkIndex[*fixtureEntity]
+	bodyMounts []*bodyMount
+	// bodyMountsByRider is guarded by mobsMu, which link and unlink already take.
+	bodyMountsByRider map[uuid.UUID]*bodyMount
+	ridingBodies      atomic.Int32
+	fixtureChunks     entity.ChunkIndex[*fixtureEntity]
 	// pistonPopulated has a kind's bit set while the kind may hold a body:
 	// set on registration, refreshed under the kind's lock by setPistonGrid.
 	// pushByPiston skips a kind whose bit is clear.
