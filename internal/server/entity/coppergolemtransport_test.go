@@ -4,8 +4,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// fakeChests is a ChestAccess over a fixed set of chest cells, each blocked
-// or locked as listed.
 type fakeChests struct {
 	cells           [][3]int32
 	blocked, locked map[[3]int32]bool

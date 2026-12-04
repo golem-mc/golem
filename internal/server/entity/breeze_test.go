@@ -18,7 +18,6 @@ func breezeScene(t testing.TB) (*Mob, *tickView) {
 	return m, &tickView{w: w, players: []Player{survivor(9, 10.5)}}
 }
 
-// vanilla: Shoot.start, tick, stop
 func TestBreezeChargesFifteenTicksThenRecoversAndCoolsDown(t *testing.T) {
 	m, view := breezeScene(t)
 	m.breeze.shoot = 60

@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkProjectileWaterTick measures the three flight paths that check water entry.
 func BenchmarkProjectileWaterTick(b *testing.B) {
 	for _, wet := range []bool{false, true} {
 		name := "air"

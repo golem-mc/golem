@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// BenchmarkMobsTickHorses steps a herd of three hundred tame horses,
-// donkeys and mules, none in love and no players about, through a tick: the
-// breed and tempt goals every one of them asks each tick.
 func BenchmarkMobsTickHorses(b *testing.B) {
 	stone := defaultState(b, "minecraft:stone")
 	w := newTestWorld()
@@ -30,7 +27,6 @@ func BenchmarkMobsTickHorses(b *testing.B) {
 	}
 }
 
-// BenchmarkRiddenHorseMoveCollision measures the collision query for a driver's report.
 func BenchmarkRiddenHorseMoveCollision(b *testing.B) {
 	for _, tc := range []struct {
 		name string

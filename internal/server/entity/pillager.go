@@ -8,26 +8,17 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The pillager: an illager whose crossbow charges, waits a beat and shoots
-// from up to eight blocks. Loads the arrow or rocket held in a hand, else an
-// ordinary arrow. Not modelled: the five-slot inventory.
-// vanilla: Pillager, RangedCrossbowAttackGoal, CrossbowAttackMob
-
 const TypePillager = registry.EntityTypePillager
 
 const (
-	crossbowAttackRadius = 8.0 // Pillager.registerGoals
-	crossbowWalkFactor   = 1.0
-	// crossbowMobPower is CrossbowItem.MOB_ARROW_POWER.
-	crossbowMobPower = 1.6
-	// rocketSpawnBelow is how far under the eyes a loaded rocket spawns.
-	// vanilla: CrossbowItem.createProjectile
-	rocketSpawnBelow = 0.15
-	// crossbowInaccuracy is performCrossbowAttack's 14 less 4 per difficulty.
+	crossbowAttackRadius         = 8.0
+	crossbowWalkFactor           = 1.0
+	crossbowMobPower             = 1.6
+	rocketSpawnBelow             = 0.15
 	crossbowInaccuracy           = 14.0
 	crossbowInaccuracyPerLevel   = 4.0
 	crossbowAimLift              = 0.20000000298023224
-	crossbowPathDelayMinTicks    = 20 // RangedCrossbowAttackGoal.PATHFINDING_DELAY_RANGE, 1 to 2 s
+	crossbowPathDelayMinTicks    = 20
 	crossbowPathDelaySpread      = 21
 	crossbowAttackDelayMinTicks  = 20
 	crossbowAttackDelaySpread    = 20
@@ -35,7 +26,6 @@ const (
 )
 
 func init() {
-	// vanilla: EntityTypes.PILLAGER and Pillager.createAttributes
 	kinds[TypePillager] = sized(TypePillager, &kind{
 		maxHealth: 24, speed: float64(float32(0.35)), hostile: true, followRange: 32, attackDamage: 5,
 		sounds: MobSounds{
@@ -46,13 +36,10 @@ func init() {
 	})
 }
 
-// finalizePillager is Pillager.finalizeSpawn without a raid: a crossbow in
-// the main hand and the weapon enchantment roll.
 func (m *Mob) finalizePillager(local rules.LocalDifficulty) {
 	m.SetEquipment(protocol.EquipMainHand, protocol.ItemStack{ItemID: int32(registry.ItemCrossbow), Count: 1})
 	dice := m.equipmentRand()
 	m.rollSpawnEnchantments(GoDice{dice}, local)
-	// vanilla: Pillager.enchantSpawnedWeapon, PILLAGER_SPAWN_CROSSBOW
 	if dice.Intn(300) == 0 && m.MainHand.ItemID == int32(registry.ItemCrossbow) {
 		stack := m.MainHand
 		enchantByKey("minecraft:pillager_spawn_crossbow", diceEnchantRandom{GoDice{dice}}, &stack, local.Special)
@@ -60,9 +47,6 @@ func (m *Mob) finalizePillager(local rules.LocalDifficulty) {
 	}
 }
 
-// pillagerGoals wires Pillager.registerGoals: FloatGoal 0, creaking avoidance
-// 1, hold ground 2, the crossbow 3, the illager targets, stroll 8 at 0.6, looks 9 (every
-// tick, 15 blocks) and 10.
 func pillagerGoals(m *Mob) []Goal {
 	goals := append([]Goal{newFloatGoal(m), newCreakingAvoidGoal(m, 1, illagerCreakingWalk, illagerCreakingSprint),
 		newObtainBannerGoal(m)}, illagerTargets(m, true)...)
@@ -84,8 +68,6 @@ const (
 	crossbowReady
 )
 
-// crossbowAttackGoal is RangedCrossbowAttackGoal: walk to within the attack
-// radius with a line of sight, charge, wait a random 20 to 39 ticks, shoot.
 type crossbowAttackGoal struct {
 	m          *Mob
 	priority   int
@@ -94,8 +76,7 @@ type crossbowAttackGoal struct {
 	attackWait int
 	pathDelay  int
 	chargeSlot int
-	// drawn is LivingEntity.getTicksUsingItem.
-	drawn int
+	drawn      int
 }
 
 func (g *crossbowAttackGoal) Priority() int    { return g.priority }
@@ -117,9 +98,6 @@ func (g *crossbowAttackGoal) ShouldContinue(t *tickView) bool {
 	return g.validTarget(t) && (g.CanStart(t) || len(g.m.navOf().nav.path) > 0) && g.holdsCrossbow()
 }
 
-// Stop clears the target, and mid-charge the use and loaded arrow. The
-// state and wait keep running, so a target regained mid-wait still gets
-// shot.
 func (g *crossbowAttackGoal) Stop(*tickView) {
 	m := g.m
 	m.SetMetadataAggressive(false)
@@ -185,9 +163,6 @@ func (g *crossbowAttackGoal) Tick(t *tickView) {
 	g.stepCrossbow(t, p, sees, !needsToMove)
 }
 
-// stepCrossbow advances the charge, wait and shoot cycle one tick; a draw
-// begins only when mayDraw.
-// vanilla: CrossbowAttack.crossbowAttack
 func (g *crossbowAttackGoal) stepCrossbow(t *tickView, p *Player, sees, mayDraw bool) {
 	m := g.m
 	switch g.state {
@@ -229,9 +204,6 @@ func (g *crossbowAttackGoal) stepCrossbow(t *tickView, p *Player, sees, mayDraw 
 	}
 }
 
-// chargeSounds is CrossbowItem.onUseTick: the start sound at a fifth of the
-// charge, the middle at half, then the load (an arrow only if none is in).
-// Vanilla plays the first two on the players' channel.
 func (g *crossbowAttackGoal) chargeSounds(t *tickView, stack *protocol.ItemStack) {
 	m := g.m
 	start, mid, load := rules.CrossbowChargeStep(int32(g.drawn), rules.CrossbowChargeTicks(*stack, &rules.EnchContext{Rand: m.Rand}))
@@ -253,10 +225,6 @@ func (g *crossbowAttackGoal) chargeSounds(t *tickView, stack *protocol.ItemStack
 	}
 }
 
-// shoot is CrossbowAttackMob.performCrossbowAttack: an empty crossbow fires
-// nothing; a loaded one fires its arrows or rockets (three for multishot) at a third
-// of the target's height, lifted by a fifth of the horizontal distance.
-// vanilla: CrossbowItem.performShooting, shootProjectile
 func (g *crossbowAttackGoal) shoot(t *tickView, p *Player) {
 	m := g.m
 	m.NoActionTicks = 0
@@ -296,7 +264,6 @@ func (g *crossbowAttackGoal) shoot(t *tickView, p *Player) {
 			pitch = 1/(m.Rand.Float32()*0.5+1.8) + rangeDecider
 		}
 		t.events = append(t.events, MobEvent{Mob: m, Kind: MobSounded, SoundID: registry.SoundItemCrossbowShoot, Volume: 1, Pitch: pitch})
-		// vanilla: ProjectileWeaponItem.shoot hurts the weapon per projectile and stops once it is gone
 		stack = g.wearCrossbow(t, slot, stack, firework)
 		if stack.Empty() {
 			break
@@ -304,9 +271,6 @@ func (g *crossbowAttackGoal) shoot(t *tickView, p *Player) {
 	}
 }
 
-// heldCrossbowAmmo is the arrow or rocket in a hand, off hand first, and the
-// slot it is in; the slot is -1 when none is held.
-// vanilla: ProjectileWeaponItem.getHeldProjectile, CrossbowItem.getSupportedHeldProjectiles
 func (m *Mob) heldCrossbowAmmo() (protocol.ItemStack, int) {
 	for _, slot := range []int{protocol.EquipOffHand, protocol.EquipMainHand} {
 		stack := m.EquipmentSlot(slot)
@@ -318,9 +282,6 @@ func (m *Mob) heldCrossbowAmmo() (protocol.ItemStack, int) {
 	return protocol.ItemStack{}, -1
 }
 
-// loadCrossbow draws the volley from the ammunition in a hand, else ordinary
-// arrows, and reports whether the crossbow was loaded.
-// vanilla: CrossbowItem.tryLoadProjectiles, ProjectileWeaponItem.draw, Monster.getProjectile
 func (g *crossbowAttackGoal) loadCrossbow(t *tickView, stack protocol.ItemStack) bool {
 	m := g.m
 	ammo, slot := m.heldCrossbowAmmo()
@@ -343,8 +304,6 @@ func (g *crossbowAttackGoal) loadCrossbow(t *tickView, stack protocol.ItemStack)
 	return true
 }
 
-// CrossbowLoaded reports whether the selected crossbow holds charged projectiles.
-// vanilla: CrossbowItem.isCharged
 func (m *Mob) CrossbowLoaded() bool {
 	stack := m.EquipmentSlot(m.weaponHoldingSlot(registry.ItemCrossbow))
 	return isHeldWeapon(stack, registry.ItemCrossbow) && len(stack.ChargedProjectiles()) > 0
@@ -355,7 +314,6 @@ func (g *crossbowAttackGoal) wearCrossbow(t *tickView, slot int, stack protocol.
 	worn, broke := rules.Wear(stack, rules.ProcessDurabilityChange(stack, rules.CrossbowWearPerShot(firework), m.Rand))
 	m.SetEquipment(slot, worn)
 	if broke {
-		// vanilla: LivingEntity.onEquippedItemBroken
 		status := int32(protocol.EntityStatusBreakMainHand)
 		if slot == protocol.EquipOffHand {
 			status = protocol.EntityStatusBreakOffHand
@@ -365,28 +323,20 @@ func (g *crossbowAttackGoal) wearCrossbow(t *tickView, slot int, stack protocol.
 	return worn
 }
 
-// spreadAim turns the aim angle degrees sideways about the axis the aim and
-// its quarter-turn-up make.
-// vanilla: CrossbowItem.getProjectileShotVector
 func spreadAim(x, y, z float64, angle float32) (float64, float64, float64) {
 	if angle == 0 {
 		return x, y, z
 	}
 	n := math.Sqrt(x*x + y*y + z*z)
 	vx, vy, vz := x/n, y/n, z/n
-	// right = view x up
 	rx, ry, rz := -vz, 0.0, vx
 	if rx*rx+ry*ry+rz*rz <= 1e-7 {
-		// Straight up or down: the cross with the body's up vector.
 		rx, ry, rz = 1, 0, 0
 	}
-	// The view turned a quarter about right is the spread's axis.
 	ax, ay, az := rotateAxis(vx, vy, vz, math.Pi/2, rx, ry, rz)
 	return rotateAxis(vx, vy, vz, float64(angle)*math.Pi/180, ax, ay, az)
 }
 
-// rotateAxis is Rodrigues' rotation of v by theta about the axis a, which
-// need not be a unit vector.
 func rotateAxis(vx, vy, vz, theta, ax, ay, az float64) (float64, float64, float64) {
 	n := math.Sqrt(ax*ax + ay*ay + az*az)
 	if n == 0 {
@@ -401,7 +351,6 @@ func rotateAxis(vx, vy, vz, theta, ax, ay, az float64) (float64, float64, float6
 		vz*cos + cz*sin + az*dot*(1-cos)
 }
 
-// crossbowEnchContext is the shooter's ENCHANTED_ENTITY loot context.
 func (m *Mob) crossbowEnchContext(w World) *rules.EnchContext {
 	return &rules.EnchContext{Victim: m.typeID(), Attacker: -1, DirectAttacker: -1, Rand: m.Rand,
 		User:       rules.EnchUser{Riding: m.RidesVehicle, InWater: m.InWater()},

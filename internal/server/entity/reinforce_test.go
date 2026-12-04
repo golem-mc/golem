@@ -7,15 +7,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// hardWorld is a test world playing on Hard.
 func hardWorld() testWorld {
 	w := newTestWorld()
 	w.diffUp, w.diff = true, rules.DifficultyHard
 	return w
 }
 
-// hurtAndTick lands a player's blow on the zombie and ticks it once,
-// returning the reinforcement calls that tick made.
 func hurtAndTick(m *Mob, w World) []MobEvent {
 	m.TakeDamage(1, Player{EntityID: 7, X: 2, Y: 64, Z: 0.5})
 	var calls []MobEvent
@@ -27,9 +24,6 @@ func hurtAndTick(m *Mob, w World) []MobEvent {
 	return calls
 }
 
-// TestAHurtZombieOnHardRollsItsReinforcementChance checks Zombie.hurtServer:
-// the call is rolled against the attribute, names the attacker as the
-// target, and never comes on Easy or Normal or without a hurt.
 func TestAHurtZombieOnHardRollsItsReinforcementChance(t *testing.T) {
 	z := NewMob(TypeZombie, 1, 0.5, 64, 0.5, 3)
 	z.SetReinforcementBase(1)
@@ -62,8 +56,6 @@ func TestAHurtZombieOnHardRollsItsReinforcementChance(t *testing.T) {
 	}
 }
 
-// reinforcementGround is a spawn world floored with stone and dark enough
-// for a monster, the called zombie's stage.
 func reinforcementGround(t *testing.T) spawnTestWorld {
 	w := newSpawnTestWorld()
 	w.diffUp, w.diff = true, rules.DifficultyHard
@@ -75,9 +67,6 @@ func reinforcementGround(t *testing.T) spawnTestWorld {
 	return w
 }
 
-// TestAReinforcementSiteIsSevenToFortyBlocksOff checks the site search: each
-// axis offset is nought or 7 to 40 blocks, no player stands within 7 blocks
-// of the site, and a spectator is no obstacle.
 func TestAReinforcementSiteIsSevenToFortyBlocksOff(t *testing.T) {
 	w := reinforcementGround(t)
 	players := []SpawnPlayer{{X: 12, Y: 64, Z: 0}, {X: 0, Y: 64, Z: 20, Spectator: true}}

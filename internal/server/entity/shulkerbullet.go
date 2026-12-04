@@ -6,42 +6,24 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// The shulker bullet's numbers.
-// vanilla: ShulkerBullet
 const (
-	shulkerBulletSpeed   = 0.15
-	shulkerBulletGravity = 0.04
-	// ShulkerBulletDamage is the hurt of a bullet that lands.
-	ShulkerBulletDamage = 4.0
-	// shulkerBulletHalf is half the 0.3125 of EntityTypes.SHULKER_BULLET's
-	// sized, also the side of the other 0.3125 kinds' boxes; the flight
-	// keeps the quarter block of the thrown bodies.
-	shulkerBulletHalf = 0.15625
-	// ShulkerBulletLevitation is the Levitation a bullet's hit gives, in ticks.
+	shulkerBulletSpeed      = 0.15
+	shulkerBulletGravity    = 0.04
+	ShulkerBulletDamage     = 4.0
+	shulkerBulletHalf       = 0.15625
 	ShulkerBulletLevitation = 200
-	// shulkerBulletNear is the distance to the target's cell, squared, below
-	// which the bullet stops creeping and flies straight.
-	shulkerBulletNear = 2.0
+	shulkerBulletNear       = 2.0
 )
 
-// bulletAxis is the axis each face id runs along: 0 x, 1 y, 2 z.
 var bulletAxis = [6]int{1, 1, 2, 2, 0, 0}
 
-// bulletFlight is a shulker bullet's extra state: it creeps toward the
-// target one axis at a time, changing direction every few steps.
-// vanilla: ShulkerBullet
 type bulletFlight struct {
-	targetID int32
-	// dir is currentMoveDirection as a face id, -1 for none.
+	targetID   int32
 	dir        int8
 	steps      int
 	dx, dy, dz float64
 }
 
-// NewShulkerBullet is the bullet an owner at (x, y, z) (the centre of its
-// box) fires at target; avoidAxis is the axis of the shulker's attach face
-// (0 x, 1 y, 2 z), which the first leg must not run along.
-// vanilla: ShulkerBullet.<init>(Level, LivingEntity, Entity, Direction.Axis)
 func NewShulkerBullet(id int32, w World, x, y, z float64, ownerID int32, target ArrowTarget, avoidAxis int, seed int64) *Thrown {
 	t := NewThrown(id, ThrownShulkerBullet, x, y, z, 0, 0, 0, ownerID, seed)
 	t.Bullet = &bulletFlight{targetID: target.EntityID, dir: int8(faceUp)}
@@ -49,7 +31,6 @@ func NewShulkerBullet(id int32, w World, x, y, z float64, ownerID int32, target 
 	return t
 }
 
-// BulletTargetID is the entity the bullet homes on.
 func (t *Thrown) BulletTargetID() int32 {
 	if t.Bullet == nil {
 		return 0
@@ -57,17 +38,11 @@ func (t *Thrown) BulletTargetID() int32 {
 	return t.Bullet.targetID
 }
 
-// BulletSave is the creep state a save keeps: the steps left in the leg, the
-// direction as a face id (-1 for none) and the delta to the target.
-// vanilla: ShulkerBullet.addAdditionalSaveData
 func (t *Thrown) BulletSave() (steps int, dir int8, dx, dy, dz float64) {
 	b := t.Bullet
 	return b.steps, b.dir, b.dx, b.dy, b.dz
 }
 
-// RestoreBullet gives a bullet built from a save its creep state and the
-// entity it homes on (0 for none yet).
-// vanilla: ShulkerBullet.readAdditionalSaveData
 func (t *Thrown) RestoreBullet(targetID int32, steps int, dir int8, dx, dy, dz float64) {
 	if dir < -1 || dir > 5 {
 		dir = -1
@@ -75,17 +50,12 @@ func (t *Thrown) RestoreBullet(targetID int32, steps int, dir int8, dx, dy, dz f
 	t.Bullet = &bulletFlight{targetID: targetID, dir: dir, steps: steps, dx: dx, dy: dy, dz: dz}
 }
 
-// SetBulletTarget points the bullet at the entity ID given.
 func (t *Thrown) SetBulletTarget(id int32) {
 	if t.Bullet != nil {
 		t.Bullet.targetID = id
 	}
 }
 
-// steerBullet pulls the velocity toward the creep direction while the target
-// is a live body, and lets the bullet fall otherwise. It returns the target
-// body if it is in the world.
-// vanilla: ShulkerBullet.tick
 func (t *Thrown) steerBullet(targets []ArrowTarget) *ArrowTarget {
 	b := t.Bullet
 	if b == nil {
@@ -111,10 +81,6 @@ func (t *Thrown) steerBullet(targets []ArrowTarget) *ArrowTarget {
 	return found
 }
 
-// bulletMoved is the part of the tick after the move: count the leg down and
-// pick the next direction when it ends, the creep reaches a block, or the
-// bullet is level with the target on the axis it runs along.
-// vanilla: ShulkerBullet.tick
 func (t *Thrown) bulletMoved(w World, target *ArrowTarget) {
 	b := t.Bullet
 	if b == nil || target == nil {
@@ -148,10 +114,6 @@ func (t *Thrown) bulletMoved(w World, target *ArrowTarget) {
 	}
 }
 
-// selectBulletDirection picks the face to creep along next, at random among
-// those that close on the target and are free, and aims the velocity at the
-// cell beyond.
-// vanilla: ShulkerBullet.selectNextMoveDirection
 func (t *Thrown) selectBulletDirection(w World, avoidAxis int, target *ArrowTarget) {
 	b := t.Bullet
 	cur := [3]int32{int32(math.Floor(t.X)), int32(math.Floor(t.Y)), int32(math.Floor(t.Z))}
@@ -166,7 +128,6 @@ func (t *Thrown) selectBulletDirection(w World, avoidAxis int, target *ArrowTarg
 	}
 	goal := [3]float64{float64(tp[0]) + 0.5, float64(tp[1]) + yOff, float64(tp[2]) + 0.5}
 	sel := int8(-1)
-	// closerToCenterThan: the squared distance to the centre of the cell.
 	dx, dy, dz := t.X-(float64(tp[0])+0.5), t.Y-(float64(tp[1])+0.5), t.Z-(float64(tp[2])+0.5)
 	if dx*dx+dy*dy+dz*dz >= shulkerBulletNear*shulkerBulletNear {
 		empty := func(face uint8) bool {
@@ -174,7 +135,6 @@ func (t *Thrown) selectBulletDirection(w World, avoidAxis int, target *ArrowTarg
 			return world.IsAirState(w.BlockAt(cur[0]+s[0], cur[1]+s[1], cur[2]+s[2]))
 		}
 		var options []uint8
-		// Per axis: toward the target if the cell is free.
 		for axis, faces := range [3][2]uint8{{faceWest, faceEast}, {faceDown, faceUp}, {faceNorth, faceSouth}} {
 			if avoidAxis == axis {
 				continue
@@ -207,8 +167,6 @@ func (t *Thrown) selectBulletDirection(w World, avoidAxis int, target *ArrowTarg
 	b.steps = 10 + t.Rand.Intn(5)*10
 }
 
-// chunkLoaded reports whether the chunk at the block column is loaded, true
-// for a world that cannot say.
 func chunkLoaded(w World, x, z int32) bool {
 	l, ok := w.(interface{ ChunkLoadedAt(x, z int32) bool })
 	return !ok || l.ChunkLoadedAt(x, z)

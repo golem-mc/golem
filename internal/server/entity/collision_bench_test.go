@@ -37,8 +37,6 @@ func BenchmarkClipFall(b *testing.B) {
 	}
 }
 
-// BenchmarkClipMoveFlatGround includes the cell gather shared by a walking
-// mob's vertical and horizontal clips, including its step-up window.
 func BenchmarkClipMoveFlatGround(b *testing.B) {
 	w := world.NewDimensionWorld(b.TempDir(), true, world.NewFlatGenerator())
 	defer w.Close()
@@ -68,8 +66,6 @@ func BenchmarkClipMoveFlatGround(b *testing.B) {
 	}
 }
 
-// BenchmarkClipMoveMixedHulls clips a walking box against a tall far hull and
-// a low near one, in both orders, so the obstacle top resets on each.
 func BenchmarkClipMoveMixedHulls(b *testing.B) {
 	pig := AABB{0, 63.6, 0, 0.6, 64.4, 0.6}
 	near := AABB{0.7, 63, 0, 1.7, 64, 1}

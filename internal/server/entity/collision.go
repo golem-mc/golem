@@ -653,7 +653,7 @@ func dedupeCoords(v []float64) []float64 {
 // moveBox moves a box-shaped body along its velocity as far as block shapes
 // allow, vertical first, zeroing stopped axes. It reports whether the body
 // ended on the ground.
-func moveBox(w World, c collideCtx, x, y, z, vx, vy, vz *float64, stuck *stuckFactor, halfWidth, height float64) bool {
+func moveBox(w World, c collideCtx, x, y, z, vx, vy, vz *float64, stuck *stuckFactor, halfWidth, height float64) (onGround, collided bool) {
 	dx, dy, dz, slowed := stuck.scale(*vx, *vy, *vz)
 	if slowed {
 		*vx, *vy, *vz = 0, 0, 0
@@ -661,19 +661,19 @@ func moveBox(w World, c collideCtx, x, y, z, vx, vy, vz *float64, stuck *stuckFa
 	cells := gatherMoveCells(w, AABB{*x - halfWidth, *y, *z - halfWidth, *x + halfWidth, *y + height, *z + halfWidth}, dx, dy, dz, 0)
 	defer cells.release()
 	c.moveCells = &cells
-	onGround := false
 	if dy < 0 {
 		landY, blocked := clipFall(w, c, *x, *z, halfWidth, *y, dy)
 		*y = landY
 		if blocked {
 			*vy = 0
-			onGround = true
+			onGround, collided = true, true
 		}
 	} else if dy > 0 {
 		topY, blocked := clipRise(w, c, *x, *z, halfWidth, *y+height, dy)
 		*y = topY - height
 		if blocked {
 			*vy = 0
+			collided = true
 		}
 	}
 	if dx != 0 || dz != 0 {
@@ -688,13 +688,14 @@ func moveBox(w World, c collideCtx, x, y, z, vx, vy, vz *float64, stuck *stuckFa
 		if blockedZ {
 			*vz = 0
 		}
+		collided = collided || blockedX || blockedZ
 	}
 	f := blockSpeedFactor(w, *x, *y, *z)
 	*vx *= f
 	*vz *= f
 	*stuck = stuckIn(w, AABB{*x - halfWidth, *y, *z - halfWidth,
 		*x + halfWidth, *y + height, *z + halfWidth}, *x, *y, *z, false, false, false, false)
-	return onGround
+	return onGround, collided
 }
 
 // ClipDisplacement resolves an external shove against collision shapes without

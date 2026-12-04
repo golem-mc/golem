@@ -2,8 +2,6 @@ package entity
 
 import "testing"
 
-// strollClock records when the stroll it wraps sets off on a path and when
-// that walk ends.
 type strollClock struct {
 	Goal
 	m              *Mob
@@ -26,7 +24,6 @@ func (c *strollClock) Start(t *tickView) {
 	c.walking = true
 }
 
-// watch notes the tick a walk under way runs out of path.
 func (c *strollClock) watch() {
 	if c.walking && len(c.m.navOf().nav.path) == 0 {
 		c.walking = false
@@ -34,20 +31,14 @@ func (c *strollClock) watch() {
 	}
 }
 
-// An idle hoglin's walk is followed by the rest of the DoNothing span the
-// RunOne chained while it walked, then by a weighted pick that pauses again
-// one time in three: about 24 + 22.5 ticks from a walk's end to the next.
-// vanilla: HoglinAi.createIdleMovementBehaviors, OneShot.tickOrStop, DoNothing
 func TestAnIdleHoglinStrollsAgainWithinAPause(t *testing.T) {
 	t.Parallel()
 	w := newTestWorld()
-	// Seven layers, so a stroll pick below the surface climbs out of solid
-	// ground rather than failing over a void.
+	// Fill seven layers so below-surface stroll picks climb out of solid ground.
 	stone := defaultState(t, "minecraft:stone")
 	for y := int32(57); y <= 63; y++ {
 		floor(w, -40, -40, 40, 40, y, stone)
 	}
-	// Six hoglins in turn, one per seed, pool enough gaps for a mean.
 	gaps, gapTicks := 0, 0
 	for seed := range int64(6) {
 		m := NewMob(TypeHoglin, 1, 0.5, 64, 0.5, seed+1)
@@ -78,8 +69,6 @@ func TestAnIdleHoglinStrollsAgainWithinAPause(t *testing.T) {
 	if gaps < 60 {
 		t.Fatalf("six hoglins strolled again %d times in 4000 ticks each", gaps)
 	}
-	// A pick on the walk's last tick, with no pause after it, averages about
-	// 22.5 ticks; vanilla's pause after the walk averages about 47.
 	if mean := float64(gapTicks) / float64(gaps); mean < 35 || mean > 60 {
 		t.Errorf("mean gap from a walk's end to the next stroll = %.1f ticks over %d gaps, want 35 to 60", mean, gaps)
 	}

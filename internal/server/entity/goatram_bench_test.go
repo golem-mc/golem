@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkGoatRamImpact measures the charge tick that hits a player.
 func BenchmarkGoatRamImpact(b *testing.B) {
 	m := NewMob(TypeGoat, 1, 0.5, 64, 0.5, 1)
 	m.SetAttributes(m.BuildAttributes(nbt.List{}))

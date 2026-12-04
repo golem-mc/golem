@@ -22,8 +22,6 @@ func protectionBoots(t *testing.T, enchantment string, level int32) protocol.Ite
 	return protocol.ItemStack{ItemID: item, Count: 1, Enchantments: map[int32]int32{ench: level}}
 }
 
-// healthLost is what one plainHurt of the damage type takes off a zombie
-// wearing the given boots.
 func healthLost(t *testing.T, boots protocol.ItemStack, damageType registry.DamageType) float64 {
 	t.Helper()
 	zombie := aimless(NewMob(TypeZombie, 1, 0.5, 64, 0.5, 1))
@@ -34,10 +32,6 @@ func healthLost(t *testing.T, boots protocol.ItemStack, damageType registry.Dama
 	return before - zombie.Health
 }
 
-// TestWornProtectionCutsAMobsDamage checks that enchantment protection on a
-// mob's armour scales a blow after armour, and that Fire, Blast and
-// Projectile Protection answer only their own damage types.
-// vanilla: LivingEntity.getDamageAfterMagicAbsorb
 func TestWornProtectionCutsAMobsDamage(t *testing.T) {
 	plain := protectionBoots(t, "minecraft:unbreaking", 1)
 	cases := []struct {
@@ -63,7 +57,6 @@ func TestWornProtectionCutsAMobsDamage(t *testing.T) {
 			t.Errorf("%s: lost %v, want the unprotected %v", tc.name, got, base)
 		}
 	}
-	// Protection IV is four points, four twenty-fifths off.
 	base := healthLost(t, plain, rules.DamageTypeMobAttack)
 	got := healthLost(t, protectionBoots(t, "minecraft:protection", 4), rules.DamageTypeMobAttack)
 	if want := base * (1 - 4.0/25); math.Abs(got-want) > 1e-6 {

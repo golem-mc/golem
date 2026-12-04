@@ -12,21 +12,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The collection's own tick: the push pass run against the grid the tick
-// buckets the herd into, held to the pairs the whole-herd walk asks after.
-
-// TestOverlappingCowsStillPushApartAndAFarCowIsLeftAlone walks a herd of
-// three through the collection's tick, two of them standing in each other's
-// boxes across a cell boundary and one far away over the horizon of every
-// grid cell the pair reaches: the overlapping pair shoves itself apart tick
-// by tick, and the far body takes no shove at all.
 func TestOverlappingCowsStillPushApartAndAFarCowIsLeftAlone(t *testing.T) {
 	stone := defaultState(t, "minecraft:stone")
 	w := newTestWorld()
 	floor(w, -10, -2, 310, 2, 63, stone)
 
-	// The pair spans a cell boundary — one at 3.5, the other at 4.2 of
-	// the 4-block cells — their boxes overlapping by a fifth.
 	pairA := aimless(NewMob(TypeCow, 1, 3.5, 64, 0.5, 1))
 	pairB := aimless(NewMob(TypeCow, 2, 4.2, 64, 0.5, 2))
 	far := aimless(NewMob(TypeCow, 3, 300.5, 64, 0.5, 3))
@@ -52,7 +42,6 @@ func TestOverlappingCowsStillPushApartAndAFarCowIsLeftAlone(t *testing.T) {
 	}
 }
 
-// herdBlockWorld keeps the herd's environment fixed while reading real chunks.
 type herdBlockWorld struct {
 	testWorld
 	terrain *world.World
@@ -66,10 +55,6 @@ func (w herdBlockWorld) BlocksIn(x0, y0, z0, x1, y1, z1 int32, buf []uint16) []u
 	return w.terrain.BlocksIn(x0, y0, z0, x1, y1, z1, buf)
 }
 
-// BenchmarkMobsTickHerd steps the collection of a large herd through a tick:
-// about eight hundred animals of the natural generation's mix, clustered two
-// to five to a spawn point over a 512x512 area of flat stone, no players in
-// the world.
 func BenchmarkMobsTickHerd(b *testing.B) {
 	terrain := world.NewDimensionWorld(b.TempDir(), true, world.NewFlatGenerator())
 	defer terrain.Close()
@@ -82,9 +67,6 @@ func BenchmarkMobsTickHerd(b *testing.B) {
 	}
 	w := herdBlockWorld{testWorld: newTestWorld(), terrain: terrain}
 
-	// The counts scaled to the eight hundred: mostly cows, pigs, sheep and
-	// chickens in spawn-time herds, a few monsters whose persistence spares
-	// them the despawn the absence of players would otherwise have.
 	mix := []struct {
 		kind MobType
 		n    int
@@ -97,8 +79,6 @@ func BenchmarkMobsTickHerd(b *testing.B) {
 	mobs := make(Mobs, 0, 800)
 	for _, kind := range mix {
 		for spawned := 0; spawned < kind.n; {
-			// One spawn point a cluster of bodies hangs around at, the
-			// way the chunk generation plants a group of 2-4.
 			x := (rng.Float64() - 0.5) * 512
 			z := (rng.Float64() - 0.5) * 512
 			for range 2 + rng.Intn(3) {
@@ -123,7 +103,6 @@ func BenchmarkMobsTickHerd(b *testing.B) {
 	b.StopTimer()
 }
 
-// crowdOfCows stands n cows in one block, the mobs ticked as a herd.
 func crowdOfCows(n int) Mobs {
 	var herd Mobs
 	for i := range n {
@@ -132,7 +111,6 @@ func crowdOfCows(n int) Mobs {
 	return herd
 }
 
-// crammingBites ticks the herd for ticks and counts the cramming hurts.
 func crammingBites(w testWorld, herd Mobs, ticks int) int {
 	bites := 0
 	for range ticks {
@@ -162,8 +140,6 @@ func TestACrowdOverTheCrammingRuleTakesDamage(t *testing.T) {
 	}
 }
 
-// BenchmarkPushStepArena runs the push step of 2000 zombies packed into a
-// 49x49 arena, each against the grid bucketing the herd.
 func BenchmarkPushStepArena(b *testing.B) {
 	const herd = 2000
 	rng := rand.New(rand.NewSource(2294))
@@ -188,8 +164,6 @@ func BenchmarkPushStepArena(b *testing.B) {
 	}
 }
 
-// BenchmarkPushCandidates4000 runs the grid's candidate pass for 4000 zombies
-// packed into a 70x70 arena.
 func BenchmarkPushCandidates4000(b *testing.B) {
 	const herd = 4000
 	rng := rand.New(rand.NewSource(2429))
@@ -209,16 +183,12 @@ func BenchmarkPushCandidates4000(b *testing.B) {
 	}
 }
 
-// BenchmarkMobsTickVillage steps a village of beds, job sites and a bell
-// with homeless and jobless villagers, employed ones and other mobs around.
 func BenchmarkMobsTickVillage(b *testing.B) { benchmarkMobsTickVillage(b, nil, 100, 40) }
 
 func BenchmarkMobsTickVillageWithPlayer(b *testing.B) {
 	benchmarkMobsTickVillage(b, []Player{{EntityID: 1000, X: 0.5, Y: 64, Z: 0.5}}, 100, 40)
 }
 
-// BenchmarkMobsTickVillageBesideHerd steps the village beside 2000 cows on a
-// 240x240 floor.
 func BenchmarkMobsTickVillageBesideHerd(b *testing.B) {
 	benchmarkMobsTickVillage(b, []Player{{EntityID: 1000, X: 0.5, Y: 64, Z: 0.5}}, 2000, 120)
 }
@@ -273,13 +243,11 @@ func benchmarkMobsTickVillage(b *testing.B, players []Player, cows int, halfFloo
 	}
 }
 
-// benchChunks is a test world as the loaded terrain of a VillageIndex.
 type benchChunks struct{ testWorld }
 
 func (benchChunks) ChunkLoaded(world.ChunkPos) bool { return true }
 func (benchChunks) SurfaceHeight(x, z int32) int32  { return 70 }
 
-// indexedVillage reads POIs through a real VillageIndex, aged by *tick.
 type indexedVillage struct {
 	fakeVillage
 	idx  *rules.VillageIndex

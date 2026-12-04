@@ -56,8 +56,12 @@ var fallingTracker = trackedKind[*fallingEntity, struct{}]{
 		fb := it.fb
 		return bodyPose{x: fb.X, y: fb.Y, z: fb.Z, vx: fb.VX, vy: fb.VY, vz: fb.VZ, onGround: fb.OnGround}
 	},
-	pairing: fallingPairing,
-	seat:    (*fallingEntity).riderSeat,
+	pairing:        fallingPairing,
+	frozenSchedule: true,
+	precise:        func(it *fallingEntity) bool { return it.fb.Collided },
+	motion:         func(it *fallingEntity) (float64, float64, float64) { return it.fb.VX, it.fb.VY, it.fb.VZ },
+	delta:          func(it *fallingEntity) []byte { return it.frozenDelta(it.fb.ID, it.fb.TicksFrozen) },
+	seat:           (*fallingEntity).riderSeat,
 }
 
 type fallingHurt struct {
@@ -133,22 +137,8 @@ func (s *Server) tickFallingBlocks() {
 	if none {
 		return
 	}
-	s.mu.RLock()
-	clients := s.clientsLocked()
-	s.mu.RUnlock()
-
-	tick, pct := s.trackingTick(), s.entityBroadcastRange.Load()
-	watchers := make(map[*world.World][]trackingWatcher)
-	for _, c := range clients {
-		if c.player == nil {
-			continue
-		}
-		watchers[c.theWorld()] = append(watchers[c.theWorld()], newTrackingWatcher(c, tick, pct))
-	}
-	near := nearbyWorlds(watchers, func(w trackingWatcher) trackingWatcher { return w })
-	defer releaseNearbyWorlds(near)
-
-	var out trackSends
+	// Tracking precedes physics, as in ServerChunkCache.tick before the entity tick.
+	fallingTracker.pass(s, s.trackingWatchers(), true)
 	removals := make(map[*world.World][]int32)
 
 	type landing struct {
@@ -174,8 +164,6 @@ func (s *Server) tickFallingBlocks() {
 
 	colliders := s.collidersByWorld(fallingCollisions, moversOf(s, &s.fallingMu, &s.fallings, func(it *fallingEntity) (*world.World, float64, float64) { return it.w, it.fb.X, it.fb.Z }))
 	gate := s.newEntityGate()
-	var held []*fallingEntity
-	defer func() { fallingTracker.dormantPass(s, held) }()
 	s.lockTick(&s.fallingMu)
 	type fallingPortalTravel struct {
 		it   *fallingEntity
@@ -217,7 +205,6 @@ func (s *Server) tickFallingBlocks() {
 			continue // the landing happened before this tick
 		}
 		if !gate.ticks(it.w, it.fb.X, it.fb.Z) {
-			held = append(held, it)
 			alive = append(alive, it)
 			continue
 		}
@@ -261,29 +248,7 @@ func (s *Server) tickFallingBlocks() {
 			continue
 		}
 
-		body := fallingTracker.body(it)
-		mt := body.schedule(false)
-		still, prevTick := body.stillSince(tick)
-		frozen := it.frozenDelta(it.fb.ID, it.fb.TicksFrozen)
-		for _, i := range body.watchers(near[it.w]) {
-			wh := watchers[it.w][i]
-			c := wh.c
-			if c.theWorld() != it.w {
-				continue // crossed to another dimension since the snapshot
-			}
-			was, seen := body.settleOrTold(wh, still, prevTick, &out)
-			if seen && frozen != nil {
-				out.moves.add(c, outbound{id: protocol.IDPlayEntityMetadata, data: frozen})
-			}
-			if seen && mt.gate {
-				body.moveTold(was, c, mt, &out)
-			}
-		}
-		if it.fb.Dead {
-			fallingTracker.unfile(it)
-		} else {
-			alive = append(alive, it)
-		}
+		alive = append(alive, it)
 	}
 	s.fallings = alive
 	s.unlockTick(&s.fallingMu)
@@ -338,8 +303,6 @@ func (s *Server) tickFallingBlocks() {
 		}
 	}
 
-	out.send()
-
 	s.touchGateways(gates)
 	for _, tr := range travels {
 		s.finishFallingTravel(tr.it, tr.kind)
@@ -392,7 +355,10 @@ func (s *Server) summonFallingBlock(w *world.World, x, y, z float64, tag nbt.Com
 	return it, nil
 }
 
-func (s *Server) registerFalling(it *fallingEntity) { fallingTracker.register(s, it) }
+func (s *Server) registerFalling(it *fallingEntity) {
+	it.sentVX, it.sentVY, it.sentVZ = it.fb.VX, it.fb.VY, it.fb.VZ
+	fallingTracker.register(s, it)
+}
 
 func fallingPairing(it *fallingEntity) []outbound {
 	return it.seatPairing(spawnAndMetadata(fallingSpawnPayload(it), fallingMetadataPayload(it)))

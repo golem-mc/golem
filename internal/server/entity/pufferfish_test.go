@@ -55,16 +55,12 @@ func TestPufferfishGoalFindsAScaryMobWithoutAllocating(t *testing.T) {
 	}
 }
 
-// TestAPufferfishStingsAnOpenShulkerShellAmongAWholeHerd: the grid query
-// still hands over a shulker whose open shell, not its cell, is in reach.
-// vanilla: Pufferfish.aiStep, Shulker.getProgressAabb
 func TestAPufferfishStingsAnOpenShulkerShellAmongAWholeHerd(t *testing.T) {
 	w := shulkerFloor(t)
 	var mobs Mobs
 	shulker := NewMob(TypeShulker, 1, 0.5, 64, 0.5, 1)
 	shulker.NoAI = true
 	shulker.shulker.face, shulker.shulker.peekNow = faceDown, 1
-	// The shell reaches y 66; the fish's box starts above the cell (y 65).
 	fish := NewMob(TypePufferfish, 2, 0.5, 66.1, 0.5, 2)
 	fish.NoAI = true
 	fish.SetPuffState(PuffFull)
@@ -83,11 +79,6 @@ func TestAPufferfishStingsAnOpenShulkerShellAmongAWholeHerd(t *testing.T) {
 	}
 }
 
-// TestAPufferfishStingsAScaledMobAmongAWholeHerd: the grid query reaches a mob
-// whose scale attribute puts its box in reach from beyond its cell, unless the
-// mob is filed in a section past the ones vanilla's walk visits.
-// vanilla: Pufferfish.aiStep, LivingEntity.getScale,
-// EntitySectionStorage.forEachAccessibleNonEmptySection
 func TestAPufferfishStingsAScaledMobAmongAWholeHerd(t *testing.T) {
 	for _, tc := range []struct {
 		name        string

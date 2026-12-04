@@ -31,7 +31,6 @@ func TestIronGolemVillageDefenseSelection(t *testing.T) {
 		{"player bottom boundary", func(_, _ *Mob, p *Player, _ testWorld) { p.Y = 56 }, true},
 		{"villager inside box", func(_, v *Mob, _ *Player, _ testWorld) { v.X = 10.99 }, true},
 		{"villager outside box", func(_, v *Mob, _ *Player, _ testWorld) { v.X = 11.01 }, false},
-		// The corner is farther than the golem's 16-block follow range; selection uses 64.
 		{"box corner", func(_, v *Mob, _ *Player, _ testWorld) { v.X, v.Y, v.Z = 10.9, 72, 10.9 }, true},
 		{"player invisible", func(_, _ *Mob, p *Player, _ testWorld) { p.X, p.Invisible = 5, true }, false},
 		{"player invisible nearby", func(_, _ *Mob, p *Player, _ testWorld) { p.X, p.Invisible = 4, true }, true},

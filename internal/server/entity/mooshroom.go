@@ -8,13 +8,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// FeedMooshroomFlower reports whether the flower interaction was handled and consumed.
-// vanilla: MushroomCow.mobInteract, getEffectsFromItemStack
 func (m *Mob) FeedMooshroomFlower(item registry.Item) (handled, consumed bool) {
 	if m.Type != TypeMooshroom || m.Mushroom != "brown" || m.IsBaby() || !m.Alive() {
 		return false, false
 	}
-	// Bowl and the mushrooms are common to every stew recipe; the shelf mushroom only shares the recipe's mushroom ingredient.
 	if item == registry.ItemBowl || item == registry.ItemRedMushroom || item == registry.ItemBrownMushroom || item == registry.ItemShelfMushroom {
 		return false, false
 	}
@@ -33,7 +30,6 @@ func (m *Mob) FeedMooshroomFlower(item registry.Item) (handled, consumed bool) {
 	return false, false
 }
 
-// vanilla: SuspiciousStewEffects.CODEC, Entry.CODEC
 func readMooshroomStewEffects(compound nbt.Compound) []protocol.StewEffect {
 	if list, ok := nbt.Get[nbt.List](compound, "stew_effects"); ok {
 		effects := make([]protocol.StewEffect, 0, len(list.Items))
@@ -49,7 +45,7 @@ func readMooshroomStewEffects(compound nbt.Compound) []protocol.StewEffect {
 			}
 			duration, ok := nbt.IntValue(tag["duration"])
 			if !ok {
-				duration = 160 // vanilla: SuspiciousStewEffects.DEFAULT_DURATION
+				duration = 160
 			}
 			effects = append(effects, protocol.StewEffect{Effect: id, Duration: duration})
 		}

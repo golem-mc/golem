@@ -83,6 +83,7 @@ type FallingBlock struct {
 	Place
 	VX, VY, VZ float64
 	OnGround   bool
+	Collided   bool
 	stuck      stuckFactor
 	// TicksFrozen is the powder snow count, up to rules.FullyFrozenTicks; only
 	// lava takes it down.
@@ -283,6 +284,7 @@ func (f *FallingBlock) Step(w World) []FallingEvent {
 				}
 				spots = spots[:0]
 			}
+			honeySlideCell(state, x, y, z, f.X, f.Y, f.Z, 2*FallingHalfWidth, f.OnGround, &f.VX, &f.VY, &f.VZ, &f.FallDistance)
 			return true
 		})
 	// The landing's hurt of the bodies under it, kept to ride out with
@@ -455,7 +457,8 @@ func fallingFree(state uint16) bool {
 // reports whether it ended on the ground.
 func (f *FallingBlock) move(w World) bool {
 	x, y, z := f.X, f.Y, f.Z
-	onGround := moveBox(w, f.collideCtx(), &x, &y, &z, &f.VX, &f.VY, &f.VZ, &f.stuck, FallingHalfWidth, FallingHeight)
+	onGround, collided := moveBox(w, f.collideCtx(), &x, &y, &z, &f.VX, &f.VY, &f.VZ, &f.stuck, FallingHalfWidth, FallingHeight)
+	f.Collided = collided
 	f.SetPos(x, y, z)
 	return onGround
 }

@@ -9,7 +9,6 @@ type pathOutcome struct {
 	Reached bool
 }
 
-// Exercise both scratch layouts, unreachable cells and mutation between pooled searches.
 func pathNodeCases(t *testing.T, visit func(int, *pathScratch, World, footprint, Waypoint, Waypoint, int32)) {
 	t.Helper()
 	n := 0

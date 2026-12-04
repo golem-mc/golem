@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// BenchmarkTickWaterHerd exercises swimming control and, for nautiluses,
-// charge targeting among two hundred water mobs.
 func BenchmarkTickWaterHerd(b *testing.B) {
 	for _, kind := range []MobType{TypeAxolotl, registry.EntityTypeNautilus, registry.EntityTypeZombieNautilus} {
 		b.Run(kind.Name(), func(b *testing.B) {

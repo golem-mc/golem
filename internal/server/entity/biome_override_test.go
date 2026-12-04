@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestDecodeVanillaPlainsMatchesGeneratedTables checks that decoding vanilla's
-// own plains.json produces the exact entries generated into spawning_gen.go.
 func TestDecodeVanillaPlainsMatchesGeneratedTables(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile("../datapack/testdata/biome/plains.json")
@@ -46,10 +44,6 @@ func TestDecodeVanillaPlainsMatchesGeneratedTables(t *testing.T) {
 	}
 }
 
-// TestApplyPackBiomeSpawnsOverridesListsCostsAndProbability verifies that
-// ApplyPackBiomeSpawns overrides spawn lists, spawn costs, HasSpawnCost and
-// chunk-generation creature probability (including 0.0), and restores defaults
-// when cleared.
 func TestApplyPackBiomeSpawnsOverridesListsCostsAndProbability(t *testing.T) {
 	t.Cleanup(func() { ApplyPackBiomeSpawns(nil) })
 
@@ -78,8 +72,6 @@ func TestApplyPackBiomeSpawnsOverridesListsCostsAndProbability(t *testing.T) {
 	if charge, ok := SpawnChargeOf(registry.BiomePlains, registry.EntityTypeCow); !ok || charge != 0.8 {
 		t.Errorf("SpawnChargeOf(plains, cow) = (%v, %v), want (0.8, true)", charge, ok)
 	}
-	// Explicit 0.0 creature probability must suppress chunk-generation spawns,
-	// not fall back to the 0.1 default.
 	w := newSpawnTestWorld()
 	var spawned int
 	SpawnOriginalMobs(w, &scriptedDice{floats: []float32{0.0}}, &scriptedDice{}, ChunkPos{}, func(SpawnRequest) {
@@ -89,7 +81,6 @@ func TestApplyPackBiomeSpawnsOverridesListsCostsAndProbability(t *testing.T) {
 		t.Errorf("SpawnOriginalMobs with probability 0 spawned %d mobs, want 0", spawned)
 	}
 
-	// Clearing restores the built-in tables.
 	ApplyPackBiomeSpawns(nil)
 	if len(spawnListFor(CategoryMonster, registry.BiomePlains)) == 0 {
 		t.Error("plains monster list still empty after clear")

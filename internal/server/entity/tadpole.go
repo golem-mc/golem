@@ -5,13 +5,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TypeTadpole is minecraft:tadpole.
 const TypeTadpole = registry.EntityTypeTadpole
 
-const tadpoleGrowTicks = 24000 // vanilla: Tadpole.ticksToBeFrog
+const tadpoleGrowTicks = 24000
 
 func init() {
-	// vanilla: EntityTypes.TADPOLE, Tadpole.createAttributes
 	kinds[TypeTadpole] = sized(TypeTadpole, &kind{
 		maxHealth: 6, speed: 1, water: true,
 		temptTag: &registry.ItemTagIDFrogFood, temptPace: 1.25, panicPace: 2,
@@ -38,9 +36,6 @@ func (m *Mob) tadpoleFields(out nbt.CompoundTag, read bool) {
 	}
 }
 
-// CanLockAge reports whether a golden dandelion can toggle the age lock: a
-// live baby of an ageable kind outside #cannot_be_age_locked, off cooldown.
-// vanilla: AgeableMob.canUseGoldenDandelion
 func (m *Mob) CanLockAge() bool {
 	if !m.Alive() || m.ageLockCooldown > 0 || (m.Type != TypeTadpole && (!Ageable(m.Type) || !m.IsBaby())) {
 		return false
@@ -48,9 +43,6 @@ func (m *Mob) CanLockAge() bool {
 	return !m.Type.InTag(registry.EntityTypeTagIDCannotBeAgeLocked)
 }
 
-// ToggleAgeLock flips the age lock, restarts babyhood and starts the
-// cooldown; it reports whether the lock could be used.
-// vanilla: AgeableMob.setAgeLockedData
 func (m *Mob) ToggleAgeLock() bool {
 	if !m.CanLockAge() {
 		return false
@@ -68,7 +60,6 @@ func (m *Mob) ToggleAgeLock() bool {
 	return true
 }
 
-// vanilla: TadpoleAi.initCoreActivity, initIdleActivity
 func tadpoleGoals(m *Mob) []Goal {
 	return []Goal{
 		&panicGoal{m: m, pace: 2, brain: true},
@@ -87,13 +78,12 @@ func (m *Mob) tadpoleBrainStep(t *tickView) {
 	if a.senseIn > 0 {
 		return
 	}
-	a.senseIn, a.tempting = 20, 0 // vanilla: Sensor.SCAN_RATE
+	a.senseIn, a.tempting = 20, 0
 	if p := m.nearestTemptingPlayerWithin(t, m.temptRangeOr(temptRange)); p != nil {
 		a.tempting = p.EntityID
 	}
 }
 
-// vanilla: Brain.serialize, MemoryModuleType.TEMPTATION_COOLDOWN_TICKS
 func (m *Mob) tadpoleBrainFields(out nbt.CompoundTag, read bool) {
 	tag := out.Entries()
 	if read {
@@ -111,7 +101,6 @@ func (m *Mob) tadpoleBrainFields(out nbt.CompoundTag, read bool) {
 	}
 }
 
-// vanilla: Tadpole.aiStep
 func (m *Mob) tadpoleAgeStep() bool {
 	if !m.Alive() {
 		return false

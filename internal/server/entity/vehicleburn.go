@@ -6,7 +6,6 @@ import (
 )
 
 type insideSteps struct {
-	// A slice pointing into its own collector would force the buffers onto the heap.
 	fireBuf   [16]float32
 	fireMore  []float32
 	nFires    int
@@ -127,7 +126,7 @@ func (c *insideSteps) step(i int) stepView {
 	}
 }
 
-// Cactus hurts during the walk, before deferred effects replay for surviving vehicles.
+// Apply cactus damage during movement so only survivors replay deferred effects.
 func vehicleBurnPass(w World, move bodyMove, rel AABB, fire, frozen *int, dead *bool, hurt func(float64, registry.DamageType, bool) bool, visit insideVisitor, doused, melted *[][3]int32) (burns, fizzles int) {
 	if *dead {
 		return

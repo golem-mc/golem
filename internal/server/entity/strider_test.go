@@ -80,7 +80,6 @@ func TestAStriderPathsOverALavaLake(t *testing.T) {
 	if last := path[len(path)-1]; last.X < 7 || last.Y != 63 {
 		t.Errorf("the path ends at %v, want a lava cell from x=7 at y=63", last)
 	}
-	// A grown mob that cannot stand on lava finds no way across.
 	h := NewMob(TypeHoglin, 2, 0.5, 64, 0.5, 1)
 	if h.seekTo(w, 8.5, 63, 0.5, 1, navReach) && len(h.nav.path) > 0 && h.nav.path[len(h.nav.path)-1].X >= 8 {
 		t.Error("a hoglin found a way onto the lava")

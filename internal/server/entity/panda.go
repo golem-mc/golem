@@ -5,25 +5,21 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TypePanda is minecraft:panda.
 const TypePanda = registry.EntityTypePanda
 
 func init() {
-	// vanilla: EntityTypes.PANDA, Panda.createAttributes, BABY_DIMENSIONS
 	kinds[TypePanda] = sized(TypePanda, &kind{
 		fireAverse: true,
 		babyWidth:  float64(float32(1.3) * float32(0.5)), babyHeight: float64(float32(1.25) * float32(0.5)), babyEye: 0.28125,
 		babyable: true, maxHealth: 20, speed: float64(float32(0.15)), attackDamage: 6,
 		temptTag: &registry.ItemTagIDPandaFood, temptPace: 1, followPace: 1.25, strollPace: 1,
 		sounds:          MobSounds{Ambient: registry.SoundEntityPandaAmbient, Hurt: registry.SoundEntityPandaHurt, Death: registry.SoundEntityPandaDeath, Eat: registry.SoundEntityPandaEat, Step: registry.SoundEntityPandaStep},
-		ambientInterval: 120, // vanilla: Animal.getAmbientSoundInterval
+		ambientInterval: 120,
 	})
 }
 
-// PandaGene is Panda.Gene; the value is its id.
 type PandaGene uint8
 
-// vanilla: Panda.Gene
 const (
 	GeneNormal PandaGene = iota
 	GeneLazy
@@ -36,12 +32,10 @@ const (
 
 var pandaGeneNames = [...]string{"normal", "lazy", "worried", "playful", "brown", "weak", "aggressive"}
 
-// Name is the gene's serialized name.
 func (g PandaGene) Name() string { return pandaGeneNames[g] }
 
 func (g PandaGene) recessive() bool { return g == GeneBrown || g == GeneWeak }
 
-// pandaGeneNamed is Gene.CODEC; an unknown name reads as normal.
 func pandaGeneNamed(name string) PandaGene {
 	for i, n := range pandaGeneNames {
 		if n == name {
@@ -51,8 +45,6 @@ func pandaGeneNamed(name string) PandaGene {
 	return GeneNormal
 }
 
-// pandaGeneVariant is Gene.getVariantFromGenes: a recessive main gene shows
-// only when the hidden gene matches.
 func pandaGeneVariant(main, hidden PandaGene) PandaGene {
 	if main.recessive() && main != hidden {
 		return GeneNormal
@@ -60,7 +52,6 @@ func pandaGeneVariant(main, hidden PandaGene) PandaGene {
 	return main
 }
 
-// pandaRandomGene is Gene.getRandom.
 func pandaRandomGene(roll int) PandaGene {
 	switch {
 	case roll == 0:
@@ -79,42 +70,29 @@ func pandaRandomGene(roll int) PandaGene {
 	return GeneNormal
 }
 
-// pandaState is the panda's own state.
 type pandaState struct {
-	main, hidden PandaGene
-	// unhappy is UNHAPPY_COUNTER; breedRetry is the Age at which the breed goal
-	// may set it again.
+	main, hidden        PandaGene
 	unhappy, breedRetry int
-	// flags is DATA_ID_FLAGS; sneeze and eat are SNEEZE_COUNTER and EAT_COUNTER.
-	flags     uint8
-	sneeze    int
-	eat       int
-	rollCount int
-	rollX     float64
-	rollZ     float64
-	gotBamboo bool
-	didBite   bool
-	// scared is isScared as of this tick, for the interaction between ticks.
-	scared bool
-	// sitAfter and backAfter are the Age before which the sit and lie-on-back
-	// goals do not start again.
-	sitAfter  int
-	backAfter int
-	// forceSneeze makes the sneeze goal start at its next check, for tests.
-	forceSneeze bool
-	// ground is the tick's view of the items lying about.
-	ground []FoxItem
+	flags               uint8
+	sneeze              int
+	eat                 int
+	rollCount           int
+	rollX               float64
+	rollZ               float64
+	gotBamboo           bool
+	didBite             bool
+	scared              bool
+	sitAfter            int
+	backAfter           int
+	forceSneeze         bool
+	ground              []FoxItem
 }
 
-// The panda's numbers.
-// vanilla: Panda.TOTAL_UNHAPPY_TIME, PandaBreedGoal.canUse
 const (
 	pandaUnhappyTime  = 32
 	pandaUnhappyRetry = 600
 )
 
-// The panda's flag bits.
-// vanilla: Panda.FLAG_SNEEZE, FLAG_ROLL, FLAG_SIT, FLAG_ON_BACK
 const (
 	pandaFlagSneeze uint8 = 2
 	pandaFlagRoll   uint8 = 4
@@ -122,8 +100,6 @@ const (
 	pandaFlagOnBack uint8 = 16
 )
 
-// vanilla: Panda.registerGoals; the breed, tempt, look, follow and stroll
-// goals keep the shared priorities.
 const (
 	pandaPriorityAttack = 3
 	pandaPriorityAvoid  = 6
@@ -134,7 +110,6 @@ const (
 )
 
 func pandaGoals(m *Mob) []Goal {
-	// vanilla: Panda.registerGoals, PandaPanicGoal, PandaAvoidGoal, PandaLookAtPlayerGoal
 	avoid := func(monsters bool, dist float64) Goal {
 		return &avoidGoal{m: m, priority: pandaPriorityAvoid, maxDist: dist, walk: 2, sprint: 2, monsters: monsters,
 			active: func() bool { return m.pandaVariant() == GeneWorried && m.pandaCanAct() }}
@@ -160,16 +135,12 @@ func pandaGoals(m *Mob) []Goal {
 		&randomStroll{m: m, priority: 14}}
 }
 
-// PandaMainGene, PandaHiddenGene and PandaUnhappy are the synched MAIN_GENE_ID,
-// HIDDEN_GENE_ID and UNHAPPY_COUNTER.
 func (m *Mob) PandaMainGene() PandaGene   { return m.panda.main }
 func (m *Mob) PandaHiddenGene() PandaGene { return m.panda.hidden }
 func (m *Mob) PandaUnhappy() int          { return m.panda.unhappy }
 
 func (m *Mob) pandaVariant() PandaGene { return pandaGeneVariant(m.panda.main, m.panda.hidden) }
 
-// setPandaAttributes is Panda.setAttributes on the base values the kind starts
-// from: a weak variant has 10 health, a lazy one walks at 0.07.
 func (m *Mob) setPandaAttributes() {
 	m.MaxHealth = m.kind().maxHealth
 	if m.pandaVariant() == GeneWeak {
@@ -178,15 +149,12 @@ func (m *Mob) setPandaAttributes() {
 	m.SetMetadataHealth(min(m.Health, m.healthCap()))
 }
 
-// finalizePanda is Panda.finalizeSpawn: main gene, then hidden gene.
 func (m *Mob) finalizePanda(dice Dice) {
 	m.SetMetadataPandaMain(pandaRandomGene(int(dice.NextIntN(16))))
 	m.SetMetadataPandaHidden(pandaRandomGene(int(dice.NextIntN(16))))
 	m.setPandaAttributes()
 }
 
-// breedPanda is Panda.getBreedOffspring: Panda.setGeneFromParents with this
-// panda and the partner as the parents.
 func (m *Mob) breedPanda(baby, partner *Mob) {
 	if baby.Rand.Intn(2) == 1 {
 		baby.SetMetadataPandaMain(m.pandaOneOfGenes())
@@ -204,7 +172,6 @@ func (m *Mob) breedPanda(baby, partner *Mob) {
 	baby.setPandaAttributes()
 }
 
-// pandaOneOfGenes is Panda.getOneOfGenesRandomly.
 func (m *Mob) pandaOneOfGenes() PandaGene {
 	if m.Rand.Intn(2) == 1 {
 		return m.panda.main
@@ -212,8 +179,6 @@ func (m *Mob) pandaOneOfGenes() PandaGene {
 	return m.panda.hidden
 }
 
-// pandaMayBreed is the rest of PandaBreedGoal.canUse once a partner is found:
-// with no bamboo near, the panda turns unhappy instead of courting.
 func (m *Mob) pandaMayBreed(t *tickView) bool {
 	if m.panda.unhappy != 0 {
 		return false
@@ -228,8 +193,6 @@ func (m *Mob) pandaMayBreed(t *tickView) bool {
 	return false
 }
 
-// pandaFindsBamboo is PandaBreedGoal.canFindBamboo: a spiral of rings out to
-// radius 7 on each of the three layers from the feet up.
 func (m *Mob) pandaFindsBamboo(w World) bool {
 	bx, by, bz := floorI(m.X), floorI(m.Y), floorI(m.Z)
 	for y := range int32(3) {
@@ -250,7 +213,6 @@ func (m *Mob) pandaFindsBamboo(w World) bool {
 	return false
 }
 
-// next is the spiral's step 0, 1, -1, 2, -2 (vanilla's `x > 0 ? -x : 1 - x`).
 func next(v int32) int32 {
 	if v > 0 {
 		return -v
@@ -258,8 +220,7 @@ func next(v int32) int32 {
 	return 1 - v
 }
 
-// pandaFields reads the genes before the saved attributes and Health, so
-// those load onto the genes' bases.
+// Read the genes before saved attributes and health so their bases are set.
 func (m *Mob) pandaFields(out nbt.CompoundTag, load bool) {
 	tag := out.Entries()
 	if m.Type != TypePanda {

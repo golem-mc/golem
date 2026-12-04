@@ -5,14 +5,10 @@ import (
 	"testing"
 )
 
-// batWorld is a spawnTestWorld whose air is the empty state, as the bat's
-// flight target reads it.
 type batWorld struct{ spawnTestWorld }
 
 func (w batWorld) IsAirAt(x, y, z int32) bool { return w.BlockAt(x, y, z) == 0 }
 
-// caveWorld is a dark cave: stone floor at y=29, stone roof at y=33 over a
-// wide area, the surface far above.
 func caveWorld(t *testing.T) batWorld {
 	w := batWorld{newSpawnTestWorld()}
 	w.sky, w.surface = 0, 60
@@ -33,9 +29,6 @@ func hangingBat(t *testing.T) (*Mob, batWorld) {
 	return m, w
 }
 
-// TestABatHangsUnderACeiling checks that a fresh bat rests with its box's
-// top against the block above, and stays put and still.
-// vanilla: Bat.tick, Bat.customServerAiStep
 func TestABatHangsUnderACeiling(t *testing.T) {
 	m, w := hangingBat(t)
 	if !m.Resting {
@@ -52,9 +45,6 @@ func TestABatHangsUnderACeiling(t *testing.T) {
 	}
 }
 
-// TestABatWakesWhenAPlayerIsWithinFourBlocks checks the wake range and the
-// takeoff event, and that a spectator or a player farther off leaves it be.
-// vanilla: Bat.BAT_RESTING_TARGETING
 func TestABatWakesWhenAPlayerIsWithinFourBlocks(t *testing.T) {
 	m, w := hangingBat(t)
 	m.Tick(w, []Player{{X: 0.5, Y: 30, Z: 4.5, EntityID: 2}})
@@ -78,8 +68,6 @@ func TestABatWakesWhenAPlayerIsWithinFourBlocks(t *testing.T) {
 	}
 }
 
-// batsFromPasses runs the position pass over many seeds in the world and
-// counts the requests made, with the types seen.
 func batsFromPasses(w batWorld, counts func() *SpawnCounts) (n int, types map[MobType]bool) {
 	types = map[MobType]bool{}
 	bx, bz := atChunk(0, 0)
@@ -92,10 +80,6 @@ func batsFromPasses(w batWorld, counts func() *SpawnCounts) (n int, types map[Mo
 	return n, types
 }
 
-// TestBatsSpawnInDarkCavesBelowTheSurface checks Bat.checkBatSpawnRules: a
-// dark cave under the surface fills with bats and nothing else, while a lit
-// one, one open to the sky and one floored by a non-spawnable block do not.
-// vanilla: Bat.checkBatSpawnRules
 func TestBatsSpawnInDarkCavesBelowTheSurface(t *testing.T) {
 	fresh := func() *SpawnCounts { return &SpawnCounts{PerPlayer: map[int32]int{}} }
 	w := caveWorld(t)

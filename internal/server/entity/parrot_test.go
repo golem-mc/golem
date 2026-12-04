@@ -30,7 +30,6 @@ func TestParrotVariantsAreRolledAndSaved(t *testing.T) {
 	}
 }
 
-// vanilla: Parrot.imitateNearbyMobs, Parrot.getPitch
 func TestParrotImitationConsumesPitchDraws(t *testing.T) {
 	w := flatWorld(t)
 	for _, tc := range []struct {
@@ -84,7 +83,6 @@ func TestParrotImitationConsumesPitchDraws(t *testing.T) {
 	}
 }
 
-// vanilla: Parrot.getAmbientSound, Parrot.getVoicePitch
 func TestParrotAmbientUsesLevelRandomAndEntityPitch(t *testing.T) {
 	for _, tc := range []struct {
 		name              string
@@ -113,7 +111,6 @@ func TestParrotAmbientUsesLevelRandomAndEntityPitch(t *testing.T) {
 				if tc.imitate {
 					want = parrotImitationSounds[level.Intn(len(parrotImitationSounds))]
 				}
-				// Reading hurt, death or step sounds must not roll an idle voice.
 				m.Sounds()
 				sound, volume, pitch := m.AmbientVoice()
 				wantPitch := (own.Float32()-own.Float32())*0.2 + 1

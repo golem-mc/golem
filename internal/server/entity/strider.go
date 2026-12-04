@@ -11,42 +11,22 @@ import (
 	"github.com/google/uuid"
 )
 
-// The strider: a lava walker that shivers anywhere cold and takes a saddle,
-// steered by a rider holding a warped fungus on a stick, which also boosts it.
-// Left out: step sounds.
-// vanilla: Strider
-
-// TypeStrider is minecraft:strider.
 const TypeStrider = registry.EntityTypeStrider
 
 const (
-	// striderColdSpeed is SUFFOCATING_MODIFIER, ADD_MULTIPLIED_BASE.
-	striderColdSpeed = float64(float32(-0.34))
-	// striderStrollEvery is RandomStrollGoal(this, 1.0, 60).
-	striderStrollEvery = 60
-	// striderLiquidTop is the top of the column LiquidBlock stands a strider
-	// on, 8 sixteenths.
-	// vanilla: Strider.getLiquidCollisionShape
-	striderLiquidTop = 0.5
-	// striderLavaSearch and striderLavaRise are StriderGoToLavaGoal's
-	// horizontal and vertical search ranges.
-	striderLavaSearch, striderLavaRise = 8, 2
-	// striderJockeyOdds and striderBabyJockeyOdds are the one-in-n rolls of a
-	// grown strider's finalize.
+	striderColdSpeed                         = float64(float32(-0.34))
+	striderStrollEvery                       = 60
+	striderLiquidTop                         = 0.5
+	striderLavaSearch, striderLavaRise       = 8, 2
 	striderJockeyOdds, striderBabyJockeyOdds = 30, 10
-	// itemBoostMin and itemBoostSpread make the boost last
-	// nextInt(841) + 140 ticks.
-	// vanilla: ItemBasedSteering.boost
-	itemBoostMin, itemBoostSpread = 140, 841
+	itemBoostMin, itemBoostSpread            = 140, 841
 )
 
 func init() {
-	// vanilla: EntityTypes.STRIDER (fireImmune, 0.9 by 1.7, tracking range
-	// 10), Strider.createAttributes' 0.175f and BABY_DIMENSIONS.
 	kinds[TypeStrider] = sized(TypeStrider, &kind{
 		maxHealth: 20, speed: float64(float32(0.175)), fireImmune: true, walksOnLava: true, waterSensitive: true,
 		babyWidth: 0.45, babyHeight: 0.85, babyEye: 0.4375,
-		// Set here as mob.go's derived pass runs before this init.
+		// The derived-kind pass in mob.go has already run when this init starts.
 		babyable: true,
 		temptTag: &registry.ItemTagIDStriderTemptItems,
 		sounds: MobSounds{
@@ -58,37 +38,27 @@ func init() {
 			StepVolume: 1,
 		},
 
-		followPace:      1.0,  // FollowParentGoal(this, 1.0)
-		panicPace:       1.65, // PanicGoal(this, 1.65)
-		temptPace:       1.4,  // TemptGoal(this, 1.4, ...)
-		strollPace:      1.0,  // RandomStrollGoal(this, 1.0, 60)
-		ambientInterval: 120,  // Animal.getAmbientSoundInterval's own
+		followPace:      1.0,
+		panicPace:       1.65,
+		temptPace:       1.4,
+		strollPace:      1.0,
+		ambientInterval: 120,
 	})
 }
 
-// striderState is what a strider keeps beyond the common mob.
 type striderState struct {
-	// cold is DATA_SUFFOCATING: the strider is out of the warm blocks and
-	// shivers.
 	cold bool
 }
 
-// itemSteeringState is shared by pigs and striders.
 type itemSteeringState struct {
-	// boosting, boostTime and boostTotal are ItemBasedSteering's state; the
-	// total is DATA_BOOST_TIME and stays after the boost ends.
 	boosting              bool
 	boostTime, boostTotal int
 }
 
-// IsStrider reports whether the mob is a strider.
 func (m *Mob) IsStrider() bool { return m.Type == TypeStrider }
 
-// StriderCold is the strider's DATA_SUFFOCATING.
 func (m *Mob) StriderCold() bool { return m.strider.cold }
 
-// striderGoals is Strider.registerGoals.
-// vanilla: Strider.registerGoals
 func striderGoals(m *Mob) []Goal {
 	return []Goal{
 		&panicGoal{m: m},
@@ -103,9 +73,6 @@ func striderGoals(m *Mob) []Goal {
 	}
 }
 
-// lookAtStrider is LookAtPlayerGoal(this, Strider.class, 8): a glance at the
-// nearest other strider.
-// vanilla: Strider.registerGoals
 type lookAtStrider struct {
 	m       *Mob
 	remains int
@@ -160,7 +127,6 @@ func (g *lookAtStrider) Stop(*tickView) { g.target = nil }
 
 func (g *lookAtStrider) RequiresEveryTick() bool { return false }
 
-// striderColdPace is the speed the shivering adds to the strider's pace.
 func (m *Mob) striderColdPace() float64 {
 	if m.strider.cold && m.attrs == nil {
 		return m.kind().speed * striderColdSpeed
@@ -168,14 +134,10 @@ func (m *Mob) striderColdPace() float64 {
 	return 0
 }
 
-// IsStriderWarm reports whether a block is one of the strider_warm_blocks.
 func IsStriderWarm(state uint16) bool {
 	return int(state) < registry.StateCount && registry.BlockOf(state).InTag(registry.TagIDStriderWarmBlocks)
 }
 
-// striderColdStep sets the shiver: on unless the strider stands in or on a
-// warm block, has lava in its box, or rides a warm strider.
-// vanilla: Strider.tick, Strider.setSuffocating
 func (m *Mob) striderColdStep(w World) {
 	at := m.cell()
 	warm := IsStriderWarm(w.BlockAt(at.X, at.Y, at.Z)) ||
@@ -192,8 +154,6 @@ func (m *Mob) striderColdStep(w World) {
 	}
 }
 
-// standsOnFluid reports whether the fluid at the feet carries the body.
-// vanilla: LivingEntity.canStandOnFluid, isInFluidTravel
 func (m *Mob) standsOnFluid(w World) bool {
 	if !m.kind().walksOnLava {
 		return false
@@ -202,10 +162,6 @@ func (m *Mob) standsOnFluid(w World) bool {
 	return rules.IsLava(w.BlockAt(at.X, at.Y, at.Z))
 }
 
-// lavaStandBoxes is the lava cell's collision for a body that stands on it:
-// the half-block column of a source, but only for a body above it and under
-// no lava.
-// vanilla: LiquidBlock.getCollisionShape, EntityCollisionContext.isAbove
 func lavaStandBoxes(w World, state uint16, x, y, z int32, bottom float64) []world.CollisionBox {
 	if !rules.IsLavaSource(state) || !world.BodyAbove(bottom, float64(y)+striderLiquidTop) || rules.IsLava(w.BlockAt(x, y+1, z)) {
 		return nil
@@ -215,9 +171,6 @@ func lavaStandBoxes(w World, state uint16, x, y, z int32, bottom float64) []worl
 
 var lavaStandColumn = []world.CollisionBox{{MaxX: 1, MaxY: striderLiquidTop, MaxZ: 1}}
 
-// floatStrider keeps a strider that sank into lava up, and stands one that
-// rests on the surface.
-// vanilla: Strider.floatStrider
 func (m *Mob) floatStrider(w World) {
 	if !m.InLava() {
 		return
@@ -232,29 +185,18 @@ func (m *Mob) floatStrider(w World) {
 	m.OnGround = true
 }
 
-// StriderCanTakeSaddle reports whether a saddle fits: a living, grown
-// pig or strider with the slot free.
-// vanilla: Strider.canUseSlot, Equippable.equipOnTarget
 func (m *Mob) StriderCanTakeSaddle() bool {
 	return (m.IsStrider() || m.Type == TypePig) && m.Alive() && !m.IsBaby() && m.Horse.Saddle.Empty()
 }
 
-// StriderClick is what a click on a pig or strider does.
 type StriderClick int
 
 const (
-	// StriderClickNone: nothing for the strider to do.
 	StriderClickNone StriderClick = iota
-	// StriderClickMount: the click seats the player.
 	StriderClickMount
-	// StriderClickSaddle: the saddle is fitted.
 	StriderClickSaddle
 )
 
-// StriderUseItem decides a click that took no lead, name tag or food: a
-// saddled pig or strider with nobody on it seats a player who is not sneaking;
-// otherwise a saddle in hand is fitted.
-// vanilla: Strider.mobInteract
 func (m *Mob) StriderUseItem(held protocol.ItemStack, sneaking bool) StriderClick {
 	if !m.Horse.Saddle.Empty() && m.Horse.Rider == uuid.Nil && !sneaking {
 		return StriderClickMount
@@ -268,14 +210,10 @@ func (m *Mob) StriderUseItem(held protocol.ItemStack, sneaking bool) StriderClic
 	return StriderClickNone
 }
 
-// IsStriderFood reports whether a stack is the strider's breeding food.
-// vanilla: ItemTags.STRIDER_FOOD
 func IsStriderFood(stack protocol.ItemStack) bool {
 	return !stack.Empty() && registry.Item(stack.ItemID).InTag(registry.ItemTagIDStriderFood)
 }
 
-// IsSteeringStick reports whether a stack controls the given kind.
-// vanilla: Strider.getControllingPassenger
 func IsSteeringStick(kind MobType, stack protocol.ItemStack) bool {
 	if stack.Empty() {
 		return false
@@ -284,9 +222,6 @@ func IsSteeringStick(kind MobType, stack protocol.ItemStack) bool {
 		kind == TypePig && registry.Item(stack.ItemID) == registry.ItemCarrotOnAStick
 }
 
-// striderGoToLavaGoal is StriderGoToLavaGoal: a strider out of lava walks to
-// lava with air over it.
-// vanilla: Strider.StriderGoToLavaGoal
 type striderGoToLavaGoal struct{ *moveToBlock }
 
 func newStriderGoToLavaGoal(m *Mob) *striderGoToLavaGoal {
@@ -297,14 +232,10 @@ func newStriderGoToLavaGoal(m *Mob) *striderGoToLavaGoal {
 	return g
 }
 
-// striderLavaTarget is StriderGoToLavaGoal.isValidTarget: a lava block with a
-// land-pathfindable cell over it.
 func striderLavaTarget(w World, x, y, z int32) bool {
 	return rules.IsLava(w.BlockAt(x, y, z)) && landPathfindable(w.BlockAt(x, y+1, z))
 }
 
-// landPathfindable is BlockBehaviour.isPathfindable(LAND) over the overrides
-// that differ from the default of "not a full-block collision shape".
 func landPathfindable(state uint16) bool {
 	if state == 0 {
 		return true
@@ -361,8 +292,6 @@ func (g *striderGoToLavaGoal) ShouldContinue(t *tickView) bool {
 
 func (g *striderGoToLavaGoal) Tick(t *tickView) { g.tick(t) }
 
-// striderWalkTargetValue is Strider.getWalkTargetValue: lava is worth ten, and
-// a strider in lava wants nowhere else.
 func (m *Mob) striderWalkTargetValue(w World, cell Waypoint) float64 {
 	if rules.IsLava(w.BlockAt(cell.X, cell.Y, cell.Z)) {
 		return 10
@@ -373,7 +302,6 @@ func (m *Mob) striderWalkTargetValue(w World, cell Waypoint) float64 {
 	return 0
 }
 
-// striderTempted reports whether the tempt goal holds the legs.
 func (m *Mob) striderTempted() bool {
 	for _, g := range m.ai.running {
 		if _, ok := g.(*temptGoal); ok {
@@ -383,10 +311,6 @@ func (m *Mob) striderTempted() bool {
 	return false
 }
 
-// striderVoiceStep is the strider's tick sounds: a happy chirp one tick in a
-// hundred and forty while tempted, else a retreat call one in sixty while
-// panicking.
-// vanilla: Strider.tick
 func (m *Mob) striderVoiceStep(events []MobEvent) []MobEvent {
 	var sound registry.Sound
 	switch {
@@ -403,9 +327,6 @@ func (m *Mob) striderVoiceStep(events []MobEvent) []MobEvent {
 	return append(events, MobEvent{Mob: m, Kind: MobSounded, SoundID: sound, Volume: m.SoundVolume(), Pitch: m.VoicePitch()})
 }
 
-// ItemSteeringBoost starts the steering stick's boost and reports whether it took: not
-// while one is already running.
-// vanilla: ItemBasedSteering.boost
 func (m *Mob) ItemSteeringBoost() bool {
 	s := &m.itemSteering
 	if s.boosting {
@@ -416,10 +337,8 @@ func (m *Mob) ItemSteeringBoost() bool {
 	return true
 }
 
-// ItemSteeringBoostTime is DATA_BOOST_TIME, the length the last boost was rolled.
 func (m *Mob) ItemSteeringBoostTime() int32 { return int32(m.itemSteering.boostTotal) }
 
-// itemSteeringBoostStep is ItemBasedSteering.tickBoost, run while a player steers.
 func (m *Mob) itemSteeringBoostStep() {
 	s := &m.itemSteering
 	if s.boosting {
@@ -430,11 +349,6 @@ func (m *Mob) itemSteeringBoostStep() {
 	}
 }
 
-// finalizeStrider rolls a grown strider's jockey on dice: a zombified piglin
-// with a fungus on a stick on a saddled strider, else a baby strider. The
-// rider is finalized there and then, on the same dice, before the strider's
-// own Mob step.
-// vanilla: Strider.finalizeSpawn, Strider.spawnJockey
 func (m *Mob) finalizeStrider(dice Dice, ctx rules.SpawnContext, local rules.LocalDifficulty) {
 	if m.IsBaby() {
 		return
@@ -443,7 +357,7 @@ func (m *Mob) finalizeStrider(dice Dice, ctx rules.SpawnContext, local rules.Loc
 	if dice.NextIntN(striderJockeyOdds) == 0 && !m.MonsterJockeysDisabled {
 		rider = m.striderRider(TypeZombifiedPiglin)
 		group := &SpawnGroup{rng: dice, claimed: true, zombie: true, noChicken: true}
-		group.baby = dice.NextFloat() < babyOdds // vanilla: Zombie.getSpawnAsBabyOdds
+		group.baby = dice.NextFloat() < babyOdds
 		rider.finalizeSpawn(dice, ctx, group, local, false)
 		rider.SetEquipment(protocol.EquipMainHand, protocol.ItemStack{ItemID: int32(registry.ItemWarpedFungusOnAStick), Count: 1})
 		m.SetEquipment(protocol.EquipSaddle, protocol.ItemStack{ItemID: int32(registry.ItemSaddle), Count: 1})
@@ -458,22 +372,14 @@ func (m *Mob) finalizeStrider(dice Dice, ctx rules.SpawnContext, local rules.Loc
 	m.Jockey, m.Rider = JockeyBuiltRider, rider
 }
 
-// striderRider is a strider's unfinalized jockey at its spot, ID 0 until the
-// server stands it. Its seed is salted off the strider's loot seed.
-// vanilla: Strider.spawnJockey's snapTo
 func (m *Mob) striderRider(t MobType) *Mob {
 	rider := NewMob(t, 0, m.X, m.Y, m.Z, m.lootSeed^striderRiderSalt)
 	rider.Yaw = m.Yaw
 	return rider
 }
 
-// striderRiderSalt gives a strider's rider its own seed.
 const striderRiderSalt = 0x5DEECE66D2B7E151
 
-// StriderDismountSpot is a dismounted player's spot: the first dry floored
-// cell among the five escape directions (turned from the rider's yaw) that
-// fits the player, else on top.
-// vanilla: Strider.getDismountLocationForPassenger
 func StriderDismountSpot(w rules.BoatWorld, m *Mob, riderYaw float32) player.Position {
 	width, height := m.width(), m.height()
 	poses := rules.PlayerDismountPoses
@@ -514,9 +420,6 @@ func StriderDismountSpot(w rules.BoatWorld, m *Mob, riderYaw float32) player.Pos
 	return player.Position{X: m.X, Y: m.Y + m.height(), Z: m.Z}
 }
 
-// striderSpawnOk is the strider's spawn rule: the cell holds lava, and the
-// first cell above the lava column is air.
-// vanilla: SpawnPlacementTypes.IN_LAVA, Strider.checkStriderSpawnRules
 func striderSpawnOk(w SpawnWorld, x, y, z int32) bool {
 	if !rules.IsLava(w.BlockAt(x, y, z)) {
 		return false

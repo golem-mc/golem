@@ -51,7 +51,6 @@ func TestAxolotlNaturalSpawnPlacementAndCategory(t *testing.T) {
 	if pickSpawnData(w, rng, x, y, z, CategoryAxolotls) != nil {
 		t.Fatal("axolotl spawned outside lush caves")
 	}
-	// A full cap stops the pass before it reads chunks or attempts placement.
 	SpawnNaturally(w, rng, []ChunkPos{{}}, []SpawnPlayer{{EntityID: 1}}, nil, nil,
 		[]SpawnPass{NewSpawnPass(CategoryAxolotls, &SpawnCounts{Global: 5}, -1)}, spawnMagicNumber, nil, func(SpawnRequest) { t.Fatal("spawned past the category cap") })
 }

@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestAWanderingTraderLeavesWhenItsDespawnDelayRunsOut: the delay counts
-// down only while no one trades, and the tick it reaches zero removes the
-// trader without a death.
 func TestAWanderingTraderLeavesWhenItsDespawnDelayRunsOut(t *testing.T) {
 	stone := defaultState(t, "minecraft:stone")
 	w := newTestWorld()
@@ -41,8 +38,6 @@ func TestAWanderingTraderLeavesWhenItsDespawnDelayRunsOut(t *testing.T) {
 	}
 }
 
-// TestAWanderingTraderSavesItsDelayAndOffers round-trips DespawnDelay, the
-// wander target and the Offers compound.
 func TestAWanderingTraderSavesItsDelayAndOffers(t *testing.T) {
 	now := func() int64 { return 0 }
 	m := NewMob(TypeWanderingTrader, 1, 0.5, 64, 0.5, 1)
@@ -70,10 +65,6 @@ func TestAWanderingTraderSavesItsDelayAndOffers(t *testing.T) {
 	}
 }
 
-// TestAWanderingTraderDrinksInvisibilityAtNightAndMilkAtDawn: in the dark it
-// drinks the potion and turns invisible, in the light the milk clears it;
-// each drink ends with an empty hand and its sound.
-// vanilla: WanderingTrader.registerGoals, UseItemGoal
 func TestAWanderingTraderDrinksInvisibilityAtNightAndMilkAtDawn(t *testing.T) {
 	stone := defaultState(t, "minecraft:stone")
 	w := newTestWorld()
