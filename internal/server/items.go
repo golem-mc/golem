@@ -1269,7 +1269,7 @@ func (c *client) dropCreativeHive(x, y, z int32, state uint16) {
 	if components, ok := w.ItemComponentsAt(x, y, z); ok && components.Bees != nil {
 		stack.SetBees(components.Bees)
 	}
-	stack.SetBlockStateProperties(map[string]string{"honey_level": strconv.Itoa(level)})
+	registry.SetStackBlockState(&stack, nbt.Compound{"honey_level": nbt.String(strconv.Itoa(level))})
 	c.srv.spawnItemAtFeet(w, stack, float64(x), float64(y), float64(z))
 }
 

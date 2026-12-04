@@ -307,6 +307,10 @@ func consumeEffectTag(e protocol.ConsumeEffectComponent) *nbt.OrderedCompound {
 			out.Set("probability", nbt.Float(e.Probability))
 		}
 	case protocol.ConsumeEffectRemoveEffects:
+		if len(e.Remove) == 1 {
+			out.Set("effects", nbt.String(MobEffectName(e.Remove[0])))
+			break
+		}
 		names := nbt.List{Elem: nbt.TypeString, Items: make([]nbt.Tag, 0, len(e.Remove))}
 		for _, id := range e.Remove {
 			names.Items = append(names.Items, nbt.String(MobEffectName(id)))
@@ -383,7 +387,7 @@ func (lookup *TagLookup) readConsumableComponent(stack *protocol.ItemStack, name
 		return ok, true
 	case "minecraft:consumable":
 		consumable, ok := consumableOf(value)
-		if ok {
+		if ok && !resetDefaultComponent(stack, protocol.DataComponentConsumable, consumableTag(consumable)) {
 			stack.SetConsumable(consumable)
 		}
 		return ok, true
