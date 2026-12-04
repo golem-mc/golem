@@ -2679,9 +2679,6 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 	// Finish planning every write before a spread or plugin hook changes the world.
 	origin := fluidHolding(state)
 	originFeeds := origin.kind == fs.kind && origin.amount == 8
-	if originFeeds && !conversionRead {
-		converts = w.BoolRule(b.conversionRule)
-	}
 	for i, d := range horizontal4 {
 		if !winners[i] {
 			continue
@@ -2693,6 +2690,10 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 		}
 		tx, tz := x+d[0], z+d[1]
 		if side.into.kind == fluidNone {
+			if originFeeds && !conversionRead {
+				converts = w.BoolRule(b.conversionRule)
+				conversionRead = true
+			}
 			if originFeeds && !converts {
 				side.into = fluidState{kind: fs.kind, amount: 8 - b.dropOff}
 				if hasFeederAbove(w, tx, y, tz, side.state, fs.kind) {
