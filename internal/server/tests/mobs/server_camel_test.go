@@ -266,3 +266,37 @@ func TestForwardInputStandsARiddenSittingCamelUp(t *testing.T) {
 		t.Error("the camel did not stand up on forward input")
 	}
 }
+
+// TestPlayerBoardsACamelCarryingOneMob: a click seats the player ahead of the
+// mob already aboard.
+// vanilla: Camel.mobInteract, Entity.addPassenger
+func TestPlayerBoardsACamelCarryingOneMob(t *testing.T) {
+	t.Parallel()
+	s, connect := servertest.Start(t, servertest.MobTestConfig(), servertest.OpsListing(t, "Rider"))
+	c := connect()
+	c.Join("Rider")
+	c.MoveToGround(2.5, 64, 5.5, true)
+	c.Settle()
+	s.StopTick()
+	s.SetWorldAge(1000)
+	c.ChatCommand(`summon minecraft:camel 5.5 64 5.5 {LastPoseTick:0L,Passengers:[{id:"minecraft:cow",NoAI:1b}]}`)
+	camel := c.AwaitSpawn(camelType(t))
+	s.SetMobBaby(camel.EntityID, false)
+	cows := s.MobIDsOfKind("minecraft:cow")
+	if len(cows) != 1 {
+		t.Fatalf("cows = %v", cows)
+	}
+	c.Settle()
+	c.UseOn(camel.EntityID)
+	var last []int32
+	c.SettleAndCollect(func(packet int32, data []byte) {
+		if packet == protocol.IDPlaySetPassengers {
+			if vehicle, riders := servertest.ReadPassengers(c, data); vehicle == camel.EntityID {
+				last = riders
+			}
+		}
+	})
+	if want := []int32{c.PlayerEntityID, cows[0]}; !slices.Equal(last, want) {
+		t.Errorf("passengers %v, want %v", last, want)
+	}
+}
