@@ -858,16 +858,3 @@ func (w testWorld) PrecipitatesAt(x, y, z int32) bool { return w.RainingAt(x, y,
 
 // InClouds is false: the test world has no cloud layer.
 func (w testWorld) InClouds(x, y, z, height float64) bool { return false }
-
-func TestAnItemSlidingOverBlueIceRoundsDragLikeVanilla(t *testing.T) {
-	w := newTestWorld()
-	floor := defaultState(t, "minecraft:blue_ice")
-	for x := int32(8); x <= 14; x++ {
-		w.set(x, 40, 10, floor)
-	}
-	it := &Item{X: 10.5, Y: 41 + halfSize, Z: 10.5, VX: 0.5, OnGround: true}
-	it.Step(w, nil)
-	if want := 0.48461002111434937; it.VX != want {
-		t.Errorf("vx = %v, want %v", it.VX, want)
-	}
-}

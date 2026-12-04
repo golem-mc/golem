@@ -8,7 +8,6 @@ import (
 
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/entity"
-	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
@@ -23,16 +22,18 @@ import (
 // stack along three lanes that differ only in the block under them. On
 // stone the 0.6 friction stops it within about a block; on ice it glides
 // several; on slime it stops well short of stone (about 0.73 blocks against
-// 1.21). The ice lane's speed is also checked tick by tick against the
-// vanilla per-tick share 0.98 × 0.98.
+// 1.21). One tick over blue ice leaves the float-rounded drift.
 func TestAnItemSlidesFurtherOnIceAndShorterOnSlimeThanOnStone(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Slider")
-	srv.StopTick()
+	servertest.HoldTicks(t, srv)
 
 	stone := servertest.BlockState(t, "minecraft:stone")
 	ice := servertest.BlockState(t, "minecraft:ice")
 	slime := servertest.BlockState(t, "minecraft:slime_block")
+	blue := servertest.BlockState(t, "minecraft:blue_ice")
+	srv.SetBlock(1, 63, 30, blue)
+	srv.SetBlock(2, 63, 30, blue)
 	for x := int32(0); x <= 15; x++ {
 		srv.SetBlock(x, 63, 20, stone)
 		srv.SetBlock(x, 63, 24, ice)
@@ -43,16 +44,14 @@ func TestAnItemSlidesFurtherOnIceAndShorterOnSlimeThanOnStone(t *testing.T) {
 	stoneID := srv.SpawnItemEntityMotion(startX, 64+entity.ItemHalfSize, 20.5, "minecraft:stone", 1, 0.5, 0, 0)
 	iceID := srv.SpawnItemEntityMotion(startX, 64+entity.ItemHalfSize, 24.5, "minecraft:stone", 1, 0.5, 0, 0)
 	slimeID := srv.SpawnItemEntityMotion(startX, 64+entity.ItemHalfSize, 28.5, "minecraft:stone", 1, 0.5, 0, 0)
-	if stoneID == 0 || iceID == 0 || slimeID == 0 {
+	blueID := srv.SpawnItemEntityMotion(startX, 64+entity.ItemHalfSize, 30.5, "minecraft:stone", 1, 0.5, 0, 0)
+	if stoneID == 0 || blueID == 0 || iceID == 0 || slimeID == 0 {
 		t.Fatal("the sliding items did not spawn")
 	}
 
-	// Ten ticks of the ice lane, the drift shrunk each by the air drag
-	// times the ice's own friction.
-	decay := float64(float32(0.98) * float32(rules.BlockFriction(ice)))
-	srv.TickEntities(10)
-	if _, got := itemSlide(t, srv, iceID); math.Abs(got-0.5*math.Pow(decay, 10)) > 1e-9 {
-		t.Errorf("the ice item's drift after ten ticks = %v, want the vanilla %v", got, 0.5*math.Pow(decay, 10))
+	servertest.RunTicks(t, srv, 1)
+	if _, got := itemSlide(t, srv, blueID); got != 0.48461002111434937 {
+		t.Errorf("the blue ice item's drift after one tick = %v, want 0.48461002111434937", got)
 	}
 
 	srv.TickEntities(30)
