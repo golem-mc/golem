@@ -2124,21 +2124,23 @@ func faceOf(dx, dz int32) (int, bool) {
 	}
 }
 
-// passWall reports whether the face between two states (first to second) lets
-// fluid through: a full cube either side is a wall, two empty shapes are open,
-// otherwise Shapes.mergedFaceOccludes decides.
-// vanilla: FlowingFluid.canPassThroughWall
 func passWall(srcState uint16, axis int, positive bool, dstState uint16) bool {
 	dst := collisionOf(dstState)
 	if dst.fullCube {
 		return false
 	}
-	src := collisionOf(srcState)
+	src := dst
+	if srcState != dstState {
+		src = collisionOf(srcState)
+	}
 	if src.fullCube {
 		return false
 	}
-	if len(src.boxes) == 0 && len(dst.boxes) == 0 {
-		return true
+	if len(src.boxes) == 0 {
+		return len(dst.boxes) == 0 || !dst.faceOccludes(axis, !positive)
+	}
+	if len(dst.boxes) == 0 {
+		return !src.faceOccludes(axis, positive)
 	}
 	return !cachedFaceOccludes(srcState, dstState, axis, positive)
 }
@@ -2743,7 +2745,16 @@ func (c *spreadContext) slopeWinners(eligibleMask uint8, reach int) (uint8, int)
 				}
 				if flags&nf&cellEmptyShape == 0 {
 					axis, positive := faceOf(horizontal4[d][0], horizontal4[d][1])
-					if cachedFaceOccludes(c.states[u], c.states[n], axis, positive) {
+					var occludes bool
+					switch {
+					case flags&cellEmptyShape != 0:
+						occludes = collisionOf(c.states[n]).faceOccludes(axis, !positive)
+					case nf&cellEmptyShape != 0:
+						occludes = collisionOf(c.states[u]).faceOccludes(axis, positive)
+					default:
+						occludes = cachedFaceOccludes(c.states[u], c.states[n], axis, positive)
+					}
+					if occludes {
 						continue
 					}
 				}

@@ -36,12 +36,10 @@ func boxF(minX, minY, minZ, maxX, maxY, maxZ float64) box {
 // layers, the blocky sensors).
 func slabBox(from, to float64) box { return boxF(0, from, 0, 16, to, 16) }
 
-// fluidCollision is a state's collision as the fluid engine reads it: the
-// boxes, and whether they are the single full cube the face test short-circuits
-// on.
 type fluidCollision struct {
 	boxes    []box
 	fullCube bool
+	faces    atomic.Uint32
 }
 
 // fluidCollisions caches each state's collision by ID; entries fill lazily and
@@ -59,8 +57,6 @@ const (
 
 var emptyFluidCollision fluidCollision
 
-// collisionOf returns an immutable cached shape; states outside the registry
-// (the air of the world's edges) have none.
 func collisionOf(state uint16) *fluidCollision {
 	if int(state) >= len(fluidCollisions) {
 		return &emptyFluidCollision
@@ -73,8 +69,10 @@ func collisionOf(state uint16) *fluidCollision {
 		c.boxes = collisionGeometry(state, registry.BlockOf(state), props)
 		c.fullCube = len(c.boxes) == 1 && c.boxes[0] == unitBox()
 	}
-	fluidCollisions[state].Store(&c)
-	return &c
+	if fluidCollisions[state].CompareAndSwap(nil, &c) {
+		return &c
+	}
+	return fluidCollisions[state].Load()
 }
 
 // collisionSolid is BlockBehaviour.isSolid, read by the farm blocks' survival.
@@ -349,9 +347,24 @@ func templateTakesWater(state uint16) bool {
 // unions.
 type faceRect struct{ a0, b0, a1, b1 float64 }
 
-// cachedFaceOccludes memoizes the nontrivial face test after the caller's full
-// cube and both-empty shortcuts.
-// vanilla: FlowingFluid.canPassThroughWall
+func (c *fluidCollision) faceOccludes(axis int, positive bool) bool {
+	face := axis * 2
+	if positive {
+		face++
+	}
+	known := uint32(1) << face
+	closed := known << 6
+	if faces := c.faces.Load(); faces&known != 0 {
+		return faces&closed != 0
+	}
+	occludes := mergedFaceOccludes(c.boxes, nil, axis, positive)
+	if occludes {
+		known |= closed
+	}
+	c.faces.Or(known)
+	return occludes
+}
+
 func cachedFaceOccludes(srcState, dstState uint16, axis int, positive bool) bool {
 	direction := uint64(axis * 2)
 	if positive {
