@@ -2394,7 +2394,7 @@ func (c *client) savedVehicle(take bool) nbt.Compound {
 	}
 
 	s.mobsMu.Lock()
-	if root != nil && root.mob.Discarded() {
+	if root != nil && root.mob.Discarded {
 		s.mobsMu.Unlock()
 		return nil
 	}
@@ -2425,7 +2425,7 @@ func (c *client) savedVehicle(take bool) nbt.Compound {
 			m.vehicle = nil
 			m.cart = nil
 			m.mob.RidesVehicle = false
-			m.mob.Discard()
+			m.mob.Discarded = true
 		}
 	}
 	s.mobsMu.Unlock()

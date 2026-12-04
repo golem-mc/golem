@@ -2211,7 +2211,7 @@ func (s *Server) mobByUUIDLocked(id uuid.UUID, first *dimension) (*mobEntity, *d
 		return nil, nil
 	}
 	find := func(dim *dimension) *mobEntity {
-		if m := dim.mobs.byUUID[id]; m != nil && !m.Discarded() {
+		if m := dim.mobs.byUUID[id]; m != nil && !m.Discarded {
 			return dim.mobs.book[m]
 		}
 		return nil
@@ -2238,7 +2238,7 @@ func (s *Server) mobOrCorpseByUUIDLocked(id uuid.UUID, first *dimension) (*mobEn
 	}
 	for _, dim := range s.allDims() {
 		for _, body := range dim.mobs.dying {
-			if body.ent.uuid == id && !body.ent.mob.Discarded() {
+			if body.ent.uuid == id && !body.ent.mob.Discarded {
 				return body.ent, dim
 			}
 		}
@@ -2529,7 +2529,7 @@ func mobEntityType(kind entity.MobType) int32 {
 }
 
 func mobSound(m *entity.Mob, hurt bool) protocol.SoundHolder {
-	if hurt && (m.TotemSaved() || m.DragonDying() || m.Health <= 0) {
+	if hurt && (m.TotemSaved || m.DragonDying() || m.Health <= 0) {
 		return protocol.SoundHolder{ID: -1}
 	}
 	sounds := m.Sounds()
@@ -2755,7 +2755,7 @@ var cubeMovementSounds = [registry.EntityTypeCount]struct{ jump, smallJump, squi
 func spawnMobPayload(ent *mobEntity) []byte {
 	m := ent.mob
 	var data int32
-	if m.Type == entity.TypeWarden && m.WardenPose() == protocol.PoseEmerging {
+	if m.Type == entity.TypeWarden && m.Warden.Pose == protocol.PoseEmerging {
 		data = 1
 	}
 	return spawnEntityPayload(spawnEntity{

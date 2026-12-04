@@ -13,7 +13,7 @@ func (c *client) bucketMob(ent *mobEntity, hand int32) error {
 	s := c.srv
 	s.mobsMu.Lock()
 	m := ent.mob
-	if !m.Alive() || m.Discarded() {
+	if !m.Alive() || m.Discarded {
 		s.mobsMu.Unlock()
 		return nil
 	}
@@ -25,7 +25,7 @@ func (c *client) bucketMob(ent *mobEntity, hand int32) error {
 	tropicalVariant := m.TropicalVariant
 	x, y, z := m.X, m.Y, m.Z
 	name, _, named := mobCustomName(ent)
-	m.Discard()
+	m.Discarded = true
 	s.mobsMu.Unlock()
 
 	id, ok := registry.ItemID(bucketName)

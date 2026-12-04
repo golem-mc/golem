@@ -266,7 +266,7 @@ func (m *Mob) flightOn() bool {
 
 func (m *Mob) flyFollowPath() {
 	o := m.navOf()
-	if len(o.nav.path) == 0 || m.bee.mem.pollinating {
+	if len(o.nav.path) == 0 || m.Bee.mem.pollinating {
 		return
 	}
 	o.nav.navTick++

@@ -9,13 +9,13 @@ import (
 
 type hurtRef struct {
 	id   int32
-	uuid uuid.UUID
+	Uuid uuid.UUID
 	ok   bool
 }
 
 func (r *hurtRef) note(id int32, who uuid.UUID) {
 	if who != uuid.Nil {
-		*r = hurtRef{id: id, uuid: who, ok: true}
+		*r = hurtRef{id: id, Uuid: who, ok: true}
 	}
 }
 
@@ -25,31 +25,29 @@ func (m *Mob) rememberHurtAttacker(damageType registry.DamageType, id int32, ide
 		return false
 	}
 	m.setRetaliate(id)
-	m.grudge = hurtRef{id: id, uuid: identity, ok: identity != uuid.Nil}
+	m.Grudge = hurtRef{id: id, Uuid: identity, ok: identity != uuid.Nil}
 	return true
 }
 
-func (m *Mob) HurtAttackerUUID() uuid.UUID { return m.grudge.uuid }
-
 func (m *Mob) ResolveSquidAttacker(resolve func(uuid.UUID) (id int32, dead bool)) {
-	if !m.grudge.ok {
+	if !m.Grudge.ok {
 		return
 	}
-	id, dead := resolve(m.grudge.uuid)
+	id, dead := resolve(m.Grudge.Uuid)
 	if dead || m.Age-m.lastAttackerAge > 100 {
-		m.grudge = hurtRef{}
+		m.Grudge = hurtRef{}
 		id = 0
 	}
-	m.grudge.id, m.lastAttackerID, m.retaliate = id, id, id
+	m.Grudge.id, m.lastAttackerID, m.Retaliate = id, id, id
 }
 
 func (m *Mob) saveHurtBy(tag nbt.CompoundTag) {
-	if m.playerMemoryTicks > 0 && m.credit.ok && (m.credit.id == m.playerCreditID || m.credit.id == 0) {
-		tag.Set("last_hurt_by_player", nbt.UUIDToIntArray(m.credit.uuid))
+	if m.playerMemoryTicks > 0 && m.credit.ok && (m.credit.id == m.PlayerCreditID || m.credit.id == 0) {
+		tag.Set("last_hurt_by_player", nbt.UUIDToIntArray(m.credit.Uuid))
 		tag.Set("last_hurt_by_player_memory_time", nbt.Int(int32(m.playerMemoryTicks)))
 	}
-	if m.grudge.ok && m.Age-m.lastAttackerAge <= 100 && (m.grudge.id == m.lastAttackerID || m.grudge.id == 0) {
-		tag.Set("last_hurt_by_mob", nbt.UUIDToIntArray(m.grudge.uuid))
+	if m.Grudge.ok && m.Age-m.lastAttackerAge <= 100 && (m.Grudge.id == m.lastAttackerID || m.Grudge.id == 0) {
+		tag.Set("last_hurt_by_mob", nbt.UUIDToIntArray(m.Grudge.Uuid))
 		tag.Set("ticks_since_last_hurt_by_mob", nbt.Int(int32(m.Age-m.lastAttackerAge)))
 	}
 }
@@ -57,14 +55,14 @@ func (m *Mob) saveHurtBy(tag nbt.CompoundTag) {
 func (m *Mob) loadHurtBy(compound nbt.Compound) {
 	if who, ok := nbt.UUIDField(compound, "last_hurt_by_player"); ok {
 		ticks, _ := nbt.IntField(compound, "last_hurt_by_player_memory_time")
-		m.credit = hurtRef{uuid: who, ok: true}
-		m.playerCreditID, m.playerMemoryTicks = 0, int(ticks)
-		m.hurtByPlayer = ticks > 0
+		m.credit = hurtRef{Uuid: who, ok: true}
+		m.PlayerCreditID, m.playerMemoryTicks = 0, int(ticks)
+		m.HurtByPlayer = ticks > 0
 	}
 	if who, ok := nbt.UUIDField(compound, "last_hurt_by_mob"); ok {
 		ticks, _ := nbt.IntField(compound, "ticks_since_last_hurt_by_mob")
-		m.grudge = hurtRef{uuid: who, ok: true}
-		m.lastAttackerID, m.retaliate = 0, 0
+		m.Grudge = hurtRef{Uuid: who, ok: true}
+		m.lastAttackerID, m.Retaliate = 0, 0
 		m.lastAttackerAge = m.Age - int(ticks)
 		m.retaliateStamp = m.lastAttackerAge
 	}
@@ -73,15 +71,15 @@ func (m *Mob) loadHurtBy(compound nbt.Compound) {
 func (m *Mob) learnHurtRefs(players []Player, others []*Mob) {
 	if m.credit.ok && m.credit.id == 0 {
 		for i := range players {
-			if players[i].UUID == m.credit.uuid {
-				m.credit.id, m.playerCreditID = players[i].EntityID, players[i].EntityID
+			if players[i].UUID == m.credit.Uuid {
+				m.credit.id, m.PlayerCreditID = players[i].EntityID, players[i].EntityID
 				break
 			}
 		}
-	} else if m.playerMemoryTicks > 0 && m.playerCreditID != 0 && m.credit.id != m.playerCreditID {
+	} else if m.playerMemoryTicks > 0 && m.PlayerCreditID != 0 && m.credit.id != m.PlayerCreditID {
 		for i := range players {
-			if players[i].EntityID == m.playerCreditID {
-				m.credit.note(m.playerCreditID, players[i].UUID)
+			if players[i].EntityID == m.PlayerCreditID {
+				m.credit.note(m.PlayerCreditID, players[i].UUID)
 				break
 			}
 		}
@@ -89,29 +87,29 @@ func (m *Mob) learnHurtRefs(players []Player, others []*Mob) {
 	if m.is(TypeSquid) {
 		return
 	}
-	if m.grudge.ok && m.grudge.id == 0 {
+	if m.Grudge.ok && m.Grudge.id == 0 {
 		for i := range players {
-			if players[i].UUID == m.grudge.uuid {
-				m.grudge.id, m.lastAttackerID, m.retaliate = players[i].EntityID, players[i].EntityID, players[i].EntityID
+			if players[i].UUID == m.Grudge.Uuid {
+				m.Grudge.id, m.lastAttackerID, m.Retaliate = players[i].EntityID, players[i].EntityID, players[i].EntityID
 				return
 			}
 		}
 		for _, o := range others {
-			if o.UUID == m.grudge.uuid {
-				m.grudge.id, m.lastAttackerID, m.retaliate = o.ID, o.ID, o.ID
+			if o.UUID == m.Grudge.Uuid {
+				m.Grudge.id, m.lastAttackerID, m.Retaliate = o.ID, o.ID, o.ID
 				return
 			}
 		}
-	} else if id := m.lastAttackerID; id != 0 && m.grudge.id != id && m.Age-m.lastAttackerAge <= 100 {
+	} else if id := m.lastAttackerID; id != 0 && m.Grudge.id != id && m.Age-m.lastAttackerAge <= 100 {
 		for i := range players {
 			if players[i].EntityID == id {
-				m.grudge.note(id, players[i].UUID)
+				m.Grudge.note(id, players[i].UUID)
 				return
 			}
 		}
 		for _, o := range others {
 			if o.ID == id {
-				m.grudge.note(id, o.UUID)
+				m.Grudge.note(id, o.UUID)
 				return
 			}
 		}

@@ -9,11 +9,11 @@ import (
 func TestFangsAlliedSparesIllagersAndOwnVexes(t *testing.T) {
 	evoker := NewMob(TypeEvoker, 1, 0, 64, 0, 1)
 	own := NewMob(TypeVex, 2, 0, 64, 0, 2)
-	own.SetVexOwnerUUID(uuid.UUID{1})
+	own.Vex.OwnerUUID = uuid.UUID{1}
 	stray := NewMob(TypeVex, 3, 0, 64, 0, 3)
 	other := NewMob(TypeEvoker, 6, 0, 64, 0, 6)
 	theirs := NewMob(TypeVex, 7, 0, 64, 0, 7)
-	theirs.SetVexOwnerUUID(uuid.UUID{2})
+	theirs.Vex.OwnerUUID = uuid.UUID{2}
 	owners := map[uuid.UUID]*Mob{{1}: evoker, {2}: other}
 	lookup := func(id uuid.UUID) AllianceMember { return AllianceMember{Mob: owners[id]} }
 	for _, tc := range []struct {

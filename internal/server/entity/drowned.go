@@ -210,7 +210,7 @@ func (m *Mob) ConvertedFrom(old *Mob, keepEquipment bool) {
 		m.CanBreakDoors = true
 	}
 	m.playerMemoryTicks = old.playerMemoryTicks
-	m.playerCreditID = old.playerCreditID
+	m.PlayerCreditID = old.PlayerCreditID
 	m.waterFluid, m.lavaFluid = old.waterFluid, old.lavaFluid
 }
 

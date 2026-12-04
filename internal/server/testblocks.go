@@ -292,7 +292,7 @@ func (ws worldScope) discardEntitiesIn(box [6]float64) {
 		}
 		if ent, ok := snap.ref.(*mobEntity); ok {
 			s.mobsMu.Lock()
-			ent.mob.Discard()
+			ent.mob.Discarded = true
 			s.mobsMu.Unlock()
 			continue
 		}

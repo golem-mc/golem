@@ -108,9 +108,9 @@ func cloudMetadataTable(it *cloudEntity, told cloudShown, particle bool, name cu
 		b.PutF32(c.Radius())
 		wrote = true
 	}
-	if c.Waiting() != told.waiting {
+	if c.Waiting != told.waiting {
 		b.PutMetadata(protocol.MetadataIndexCloudWaiting, protocol.MetadataBoolean)
-		b.PutBool(c.Waiting())
+		b.PutBool(c.Waiting)
 		wrote = true
 	}
 	if particle {
@@ -133,7 +133,7 @@ func cloudMetadataTable(it *cloudEntity, told cloudShown, particle bool, name cu
 }
 
 func (it *cloudEntity) cloudState() cloudShown {
-	return cloudShown{radius: it.cloud.Radius(), waiting: it.cloud.Waiting(), silent: it.look.silent, flags: it.look.flags(false), noGravity: it.look.noGravity}
+	return cloudShown{radius: it.cloud.Radius(), waiting: it.cloud.Waiting, silent: it.look.silent, flags: it.look.flags(false), noGravity: it.look.noGravity}
 }
 
 func (s *Server) spawnCloud(w *world.World, x, y, z float64, effects []effect.Instance, colour int32, contents protocol.PotionContents, durationScale float32, ownerUUID uuid.UUID) {
@@ -195,7 +195,7 @@ func (s *Server) buildCloudOfTag(w *world.World, compound nbt.Compound, upgradeL
 	}
 	it := &cloudEntity{cloud: entity.NewCloud(s.nextEntity(), x, y, z, nil), w: w, uuid: identity}
 	applyCloudTagWith(it, compound, upgradeLegacy)
-	it.cloud.Restore(it.cloud.TickCount, it.cloud.Radius(), it.cloud.RadiusPerTick())
+	it.cloud.Restore(it.cloud.TickCount, it.cloud.Radius(), it.cloud.RadiusPerTick)
 	return it
 }
 

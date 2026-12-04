@@ -26,23 +26,19 @@ const (
 )
 
 type camelState struct {
-	lastPose     int64
+	LastPose     int64
 	pending      []MobEvent
-	dashing      bool
+	Dashing      bool
 	dashCooldown int
 	forward      bool
 }
 
-func (m *Mob) SetCamelForward(v bool) { m.camel.forward = v }
+func (m *Mob) SetCamelForward(v bool) { m.Camel.forward = v }
 
-func (m *Mob) CamelSitting() bool { return m.camel.lastPose < 0 }
-
-func (m *Mob) CamelDashing() bool { return m.camel.dashing }
-
-func (m *Mob) CamelPoseTick() int64 { return m.camel.lastPose }
+func (m *Mob) CamelSitting() bool { return m.Camel.LastPose < 0 }
 
 func (m *Mob) camelPoseTime() int64 {
-	t := m.camel.lastPose
+	t := m.Camel.LastPose
 	if t < 0 {
 		t = -t
 	}
@@ -101,7 +97,7 @@ func (m *Mob) camelStandUp(t *tickView) {
 
 func (m *Mob) CamelStandUpInstantly() {
 	m.camelResetFullStand()
-	m.camel.pending = append(m.camel.pending, MobEvent{Mob: m, Kind: MobEntityAction})
+	m.Camel.pending = append(m.Camel.pending, MobEvent{Mob: m, Kind: MobEntityAction})
 }
 
 func (m *Mob) camelResetFullStand() {
@@ -117,29 +113,29 @@ func (m *Mob) CamelJump(power int32) bool {
 }
 
 func (m *Mob) camelSetDashing(v bool) {
-	if m.camel.dashing == v {
+	if m.Camel.Dashing == v {
 		return
 	}
 	m.SetMetadataCamelDashing(v)
-	if m.camel.dashCooldown == 0 {
-		m.camel.dashCooldown = camelDashCooldown
+	if m.Camel.dashCooldown == 0 {
+		m.Camel.dashCooldown = camelDashCooldown
 	}
 }
 
 func (m *Mob) camelStep(t *tickView) {
-	t.events = append(t.events, m.camel.pending...)
-	m.camel.pending = m.camel.pending[:0]
-	if m.camel.dashing && m.camel.dashCooldown < camelDashCooldown-5 && (m.OnGround || m.InWater() || m.Vehicle != nil) {
+	t.events = append(t.events, m.Camel.pending...)
+	m.Camel.pending = m.Camel.pending[:0]
+	if m.Camel.Dashing && m.Camel.dashCooldown < camelDashCooldown-5 && (m.OnGround || m.InWater() || m.Vehicle != nil) {
 		m.camelSetDashing(false)
 	}
-	if m.camel.dashCooldown > 0 {
-		m.camel.dashCooldown--
-		if m.camel.dashCooldown == 0 {
+	if m.Camel.dashCooldown > 0 {
+		m.Camel.dashCooldown--
+		if m.Camel.dashCooldown == 0 {
 			t.events = append(t.events, MobEvent{Mob: m, Kind: MobSounded, SoundID: m.CamelSound(CamelDashReady), Volume: 1, Pitch: 1})
 		}
 	}
 	if m.Horse.Rider == uuid.Nil {
-		m.camel.forward = false
+		m.Camel.forward = false
 	}
 	if m.camelRefusesToMove() && m.OnGround {
 		m.VX, m.VZ = 0, 0
@@ -151,7 +147,7 @@ func (m *Mob) camelStep(t *tickView) {
 	if !m.CamelSitting() || !m.Alive() || m.NoAI {
 		return
 	}
-	if m.camel.forward && !m.camelInTransition() {
+	if m.Camel.forward && !m.camelInTransition() {
 		m.camelStandUp(t)
 		return
 	}
@@ -290,7 +286,7 @@ func (g *camelSitGoal) Stop(*tickView)                {}
 
 func (m *Mob) camelFields(c *mobCodec) {
 	if !c.load {
-		c.set("LastPoseTick", nbt.Long(m.camel.lastPose))
+		c.set("LastPoseTick", nbt.Long(m.Camel.LastPose))
 		return
 	}
 	var tick int64

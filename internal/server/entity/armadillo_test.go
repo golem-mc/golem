@@ -25,7 +25,7 @@ func TestArmadilloSaveKeepsStateAndScuteTimer(t *testing.T) {
 		}
 		back := NewMob(TypeArmadillo, 2, 0, 64, 0, 2)
 		back.LoadFrom(saved, nil, nil)
-		if back.ArmadilloState() != m.ArmadilloState() || back.ScuteTimer != -3 {
+		if back.armadilloState != m.armadilloState || back.ScuteTimer != -3 {
 			t.Fatal("state/timer lost on reload")
 		}
 	}
@@ -40,15 +40,15 @@ func TestArmadilloRollsAndUnrolls(t *testing.T) {
 	zombie.NoAI = true
 	herd := Mobs{m, zombie}
 	herd.Tick(w, nil, nil)
-	if m.ArmadilloState() != 1 {
-		t.Fatalf("state = %d, want rolling", m.ArmadilloState())
+	if m.armadilloState != 1 {
+		t.Fatalf("state = %d, want rolling", m.armadilloState)
 	}
 	x, z := m.X, m.Z
 	for range 12 {
 		herd.Tick(w, nil, nil)
 	}
-	if m.ArmadilloState() != 2 {
-		t.Fatalf("state = %d, want scared", m.ArmadilloState())
+	if m.armadilloState != 2 {
+		t.Fatalf("state = %d, want scared", m.armadilloState)
 	}
 	if m.X != x || m.Z != z {
 		t.Fatal("rolled armadillo walked")
@@ -60,10 +60,10 @@ func TestArmadilloRollsAndUnrolls(t *testing.T) {
 	unrolling := false
 	for range 81 {
 		herd.Tick(w, nil, nil)
-		unrolling = unrolling || m.ArmadilloState() == 3
+		unrolling = unrolling || m.armadilloState == 3
 	}
-	if !unrolling || m.ArmadilloState() != 0 {
-		t.Fatalf("unrolling=%v, final state=%d", unrolling, m.ArmadilloState())
+	if !unrolling || m.armadilloState != 0 {
+		t.Fatalf("unrolling=%v, final state=%d", unrolling, m.armadilloState)
 	}
 }
 

@@ -524,7 +524,7 @@ func (s *Server) raiseSavedMob(w *world.World, tag nbt.Compound) *mobEntity {
 	h := s.herdOf(w)
 	s.mobsMu.Lock()
 	for _, live := range h.book {
-		if live.uuid == identity && !live.mob.Discarded() {
+		if live.uuid == identity && !live.mob.Discarded {
 			s.mobsMu.Unlock()
 			return live
 		}
@@ -554,7 +554,7 @@ func (s *Server) standWithRiders(h *mobHerd, root *mobEntity, tag nbt.Compound, 
 	known := map[uuid.UUID]bool{root.uuid: true}
 	s.mobsMu.Lock()
 	for _, live := range h.book {
-		if !live.mob.Discarded() {
+		if !live.mob.Discarded {
 			known[live.uuid] = true
 		}
 	}
@@ -575,7 +575,7 @@ func (s *Server) seatOnSavedMob(c *client, w *world.World, identity uuid.UUID) {
 	var seat *mobEntity
 	s.mobsMu.Lock()
 	for _, live := range s.herdOf(w).book {
-		if live.uuid == identity && !live.mob.Discarded() {
+		if live.uuid == identity && !live.mob.Discarded {
 			seat = live
 			break
 		}

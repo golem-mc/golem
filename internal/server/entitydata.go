@@ -342,7 +342,7 @@ func thrownTagAs(ent *thrownEntity, id string) *nbt.OrderedCompound {
 	putEntityOptions(tag, ent.custom, t.Silent, t.NoGravity, ent.look, ent.tags)
 	putTicksFrozen(tag, t.TicksFrozen)
 	tag.Set("Invulnerable", boolTag(ent.invulnerable))
-	putProjectileFields(tag, ent.ownerUUID, t.LeftOwner(), ent.shot)
+	putProjectileFields(tag, ent.ownerUUID, t.LeftOwner, ent.shot)
 	if t.Kind.IsFireball() || t.Kind.IsWindCharge() {
 		tag.Set("acceleration_power", nbt.Double(t.AccelerationPower))
 	}
@@ -429,7 +429,7 @@ func cloudTagAs(ent *cloudEntity, id string) *nbt.OrderedCompound {
 	tag.Set("ReapplicationDelay", nbt.Int(c.Reapplication))
 	tag.Set("DurationOnUse", nbt.Int(c.DurationOnUse))
 	tag.Set("RadiusOnUse", nbt.Float(c.RadiusOnUse))
-	tag.Set("RadiusPerTick", nbt.Float(c.RadiusPerTick()))
+	tag.Set("RadiusPerTick", nbt.Float(c.RadiusPerTick))
 	tag.Set("Radius", nbt.Float(c.Radius()))
 	if ent.customParticle != nil {
 		tag.Set("custom_particle", ent.customParticle)
@@ -458,7 +458,7 @@ func fireworkTagAs(ent *fireworkEntity, id string) *nbt.OrderedCompound {
 	putEntityOptions(tag, ent.custom, ent.look.silent, ent.look.noGravity, ent.look, ent.tags)
 	putTicksFrozen(tag, f.TicksFrozen)
 	tag.Set("Invulnerable", boolTag(ent.look.invulnerable))
-	putProjectileFields(tag, ent.ownerUUID, f.LeftOwner(), ent.shot)
+	putProjectileFields(tag, ent.ownerUUID, f.LeftOwner, ent.shot)
 	tag.Set("Life", nbt.Int(f.Life))
 	tag.Set("LifeTime", nbt.Int(f.Lifetime))
 	tag.Set("FireworksItem", registry.StackTag(ent.stack))

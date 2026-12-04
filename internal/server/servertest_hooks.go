@@ -1055,7 +1055,7 @@ func (s *Server) ShulkerState(id int32) (face, peek uint8, ok bool) {
 	s.mobsMu.Lock()
 	defer s.mobsMu.Unlock()
 	if ent := s.mobByEntityIDLocked(s.world, id); ent != nil && ent.mob.IsShulker() {
-		return ent.mob.ShulkerFace(), ent.mob.ShulkerPeek(), true
+		return ent.mob.Shulker.Face, ent.mob.Shulker.Peek, true
 	}
 	return 0, 0, false
 }
@@ -1956,7 +1956,7 @@ func (s *Server) liveMobKinds(w *world.World, aboard [][]*mobEntity) [][]string 
 	for i, mobs := range aboard {
 		out[i] = []string{}
 		for _, ent := range mobs {
-			if ent.w == w && ent.mob.Alive() && !ent.mob.Discarded() {
+			if ent.w == w && ent.mob.Alive() && !ent.mob.Discarded {
 				out[i] = append(out[i], ent.mob.Type.Name())
 			}
 		}
@@ -2835,7 +2835,7 @@ func (s *Server) MobFishState(id int32) (TestFish, bool) {
 	defer s.mobsMu.Unlock()
 	for mob := range s.herdOf(s.world).book {
 		if mob.ID == id {
-			return TestFish{mob.FromBucket, mob.SalmonSize, mob.TropicalVariant, mob.PuffState(), mob.Following(), mob.SchoolSize()}, true
+			return TestFish{mob.FromBucket, mob.SalmonSize, mob.TropicalVariant, mob.Puffer.State, mob.Following(), mob.Fish.SchoolSize}, true
 		}
 	}
 	return TestFish{}, false
@@ -3594,7 +3594,7 @@ func (s *Server) MakeMobLeader(id int32) {
 	defer s.mobsMu.Unlock()
 	for m := range s.herdOf(s.world).book {
 		if m.ID == id {
-			t := m.Traits()
+			t := m.Zombie.ZombieTraits
 			t.LeaderBonus, t.LeaderHealth = 0.6, 3
 			m.SetTraits(t)
 			m.SetMetadataHealth(m.MaxHealth)
@@ -4828,7 +4828,7 @@ func (s *Server) MobVexState(id int32) (TestVex, bool) {
 		if m.ID != id || m.Type != entity.TypeVex {
 			continue
 		}
-		v := TestVex{Charging: m.VexCharging(), OwnerID: m.VexOwnerID()}
+		v := TestVex{Charging: m.Vex.Charging, OwnerID: m.Vex.OwnerID}
 		v.LifeTicks, v.Limited = m.VexLife()
 		v.BoundX, v.BoundY, v.BoundZ, v.BoundSet = m.VexBound()
 		return v, true
@@ -4914,8 +4914,8 @@ func (s *Server) SetMobVexOwner(id, ownerID int32) {
 	}
 	for m := range book {
 		if m.ID == id && m.Type == entity.TypeVex {
-			m.SetVexOwner(ownerID)
-			m.SetVexOwnerUUID(owner)
+			m.Vex.OwnerID = ownerID
+			m.Vex.OwnerUUID = owner
 		}
 	}
 }
@@ -4929,7 +4929,7 @@ func (s *Server) SpawnExpiringFangs(x, y, z float64, ownerID int32) {
 	s.fangs.mu.Lock()
 	defer s.fangs.mu.Unlock()
 	f := s.fangs.list[len(s.fangs.list)-1].fangs
-	f.SetWarmup(-7)
+	f.Warmup = -7
 	f.SetLife(0)
 }
 
@@ -4951,7 +4951,7 @@ func (s *Server) RiddenMobIDs() []int32 {
 	var ids []int32
 	for _, dim := range s.allDims() {
 		for _, m := range dim.mobs.herd {
-			if !m.Discarded() && len(m.PassengerIDs()) > 0 {
+			if !m.Discarded && len(m.PassengerIDs()) > 0 {
 				ids = append(ids, m.ID)
 			}
 		}

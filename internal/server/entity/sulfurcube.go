@@ -147,7 +147,7 @@ func (m *Mob) LootPickupEnabled() bool {
 		return m.Body.Empty()
 	}
 	if m.Type == TypeAllay {
-		return !m.allay.pickupWaitSet && m.AllayHolding()
+		return !m.Allay.pickupWaitSet && m.AllayHolding()
 	}
 	return m.CanPickUpLoot
 }

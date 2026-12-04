@@ -348,8 +348,6 @@ func (m *Mob) LootSlotStack(slot string) (stack protocol.ItemStack, ok bool) {
 	return m.slotStack(i), true
 }
 
-func (m *Mob) EquipmentRevision() uint64 { return m.equipmentRevision }
-
 func (m *Mob) EquipmentSlot(slot int) protocol.ItemStack {
 	switch slot {
 	case protocol.EquipBody:
@@ -378,7 +376,7 @@ func (m *Mob) SetEquipment(slot int, stack protocol.ItemStack) {
 	default:
 		m.Worn[slot-protocol.EquipFeet] = stack
 	}
-	m.equipmentRevision++
+	m.EquipmentRevision++
 }
 
 func (m *Mob) setSlotStack(i int, stack protocol.ItemStack) { m.SetEquipment(i, stack) }

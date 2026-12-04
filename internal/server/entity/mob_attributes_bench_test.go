@@ -100,7 +100,7 @@ func BenchmarkMobSyncEquipmentChange(b *testing.B) {
 			b.ReportAllocs()
 			for i := 0; b.Loop(); i++ {
 				m.MainHand = stacks[i&1]
-				m.equipmentRevision++
+				m.EquipmentRevision++
 				m.SyncEquipmentModifiers(a)
 			}
 		})

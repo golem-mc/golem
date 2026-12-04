@@ -15,7 +15,7 @@ import (
 type zombieCure struct {
 	active bool
 	left   int32
-	player uuid.UUID
+	Player uuid.UUID
 }
 
 const (
@@ -25,9 +25,7 @@ const (
 
 var cureSpeedUp = registry.BlockTagOf("minecraft:speeds_up_zombie_villager_curing")
 
-func (m *Mob) Curing() bool { return m.Type == TypeZombieVillager && m.cure.active }
-
-func (m *Mob) CurePlayer() uuid.UUID { return m.cure.player }
+func (m *Mob) Curing() bool { return m.Type == TypeZombieVillager && m.Cure.active }
 
 func (m *Mob) CureZombie(player uuid.UUID, difficulty uint8) ([]effect.Change, bool) {
 	if m.Type != TypeZombieVillager || !m.Alive() {
@@ -40,12 +38,12 @@ func (m *Mob) CureZombie(player uuid.UUID, difficulty uint8) ([]effect.Change, b
 }
 
 func (m *Mob) resetCure() {
-	m.cure = zombieCure{}
+	m.Cure = zombieCure{}
 	m.InvalidateMetadataCure()
 }
 
 func (m *Mob) startCuring(player uuid.UUID, ticks int32, difficulty uint8) []effect.Change {
-	m.cure = zombieCure{active: true, left: ticks, player: player}
+	m.Cure = zombieCure{active: true, left: ticks, Player: player}
 	m.InvalidateMetadataCure()
 	var changes []effect.Change
 	if ch, ok := m.RemoveEffect(cureWeakness); ok {
@@ -80,8 +78,8 @@ func (m *Mob) cureStep(w World) bool {
 			}
 		}
 	}
-	m.cure.left -= amount
-	return m.cure.left <= 0
+	m.Cure.left -= amount
+	return m.Cure.left <= 0
 }
 
 func (m *Mob) CuredFrom(old *Mob) []protocol.ItemStack {
@@ -100,8 +98,8 @@ func (m *Mob) CuredFrom(old *Mob) []protocol.ItemStack {
 
 func (m *Mob) saveCure(out nbt.CompoundTag) {
 	ticks := int32(-1)
-	if m.cure.active {
-		ticks = m.cure.left
+	if m.Cure.active {
+		ticks = m.Cure.left
 	}
 	if m.vg.gossips != nil {
 		m.saveGossip(out)
@@ -110,8 +108,8 @@ func (m *Mob) saveCure(out nbt.CompoundTag) {
 	}
 	out.Set("ConversionTime", nbt.Int(ticks))
 	out.Delete("ConversionPlayer")
-	if m.cure.player != uuid.Nil {
-		out.Set("ConversionPlayer", nbt.UUIDToIntArray(m.cure.player))
+	if m.Cure.Player != uuid.Nil {
+		out.Set("ConversionPlayer", nbt.UUIDToIntArray(m.Cure.Player))
 	}
 	out.Set("Xp", nbt.Int(m.VillagerXp))
 }

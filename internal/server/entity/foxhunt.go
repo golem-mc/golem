@@ -422,7 +422,7 @@ func (g *foxDefendGoal) Tick(*tickView) {}
 func (g *foxDefendGoal) Stop(*tickView) { g.m.SetMetadataTargetID(0) }
 
 func (m *Mob) foxHurtRecently() bool {
-	return m.retaliate != 0 && m.Age-m.lastDamageStamp <= foxHurtMemory
+	return m.Retaliate != 0 && m.Age-m.lastDamageStamp <= foxHurtMemory
 }
 
 type foxPerchGoal struct {

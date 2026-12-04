@@ -33,18 +33,16 @@ const (
 
 type parrotState struct {
 	rng          *rand.Rand
-	variant      int
+	Variant      int
 	quiet        bool
 	rideCooldown int
 }
 
 func (m *Mob) SetParrotSoundRandom(rng *rand.Rand) {
 	if m.Type == TypeParrot {
-		m.parrot.rng = rng
+		m.Parrot.rng = rng
 	}
 }
-
-func (m *Mob) ParrotVariant() int { return m.parrot.variant }
 
 func (m *Mob) SetParrotVariant(v int) {
 	m.SetMetadataParrotVariant(max(0, min(v, parrotVariants-1)))
@@ -109,13 +107,13 @@ func ParrotAmbientSound(rng *rand.Rand, peaceful bool) registry.Sound {
 }
 
 func (m *Mob) parrotAmbient() registry.Sound {
-	return ParrotAmbientSound(m.parrot.rng, m.parrot.quiet)
+	return ParrotAmbientSound(m.Parrot.rng, m.Parrot.quiet)
 }
 
 func (m *Mob) parrotStep(t *tickView) {
-	m.parrot.rideCooldown++
-	m.parrot.quiet = t.w.Difficulty() == rules.DifficultyPeaceful
-	rng := m.parrot.rng
+	m.Parrot.rideCooldown++
+	m.Parrot.quiet = t.w.Difficulty() == rules.DifficultyPeaceful
+	rng := m.Parrot.rng
 	if rng.Intn(400) != 0 || !m.Alive() || m.Silent || rng.Intn(2) != 0 {
 		return
 	}
@@ -280,7 +278,7 @@ func (g *landOnShoulderGoal) ShouldContinue(t *tickView) bool { return g.CanStar
 func (g *landOnShoulderGoal) CanStart(t *tickView) bool {
 	owner := g.m.ownerIn(t)
 	return owner != nil && !g.m.Tamable.OrderedToSit && !owner.Spectator && !owner.Flying &&
-		!owner.InWater && !owner.InPowderSnow && g.m.parrot.rideCooldown > parrotRideCooldown
+		!owner.InWater && !owner.InPowderSnow && g.m.Parrot.rideCooldown > parrotRideCooldown
 }
 
 func (g *landOnShoulderGoal) Tick(t *tickView) {

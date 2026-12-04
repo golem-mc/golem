@@ -181,7 +181,7 @@ func applyMobTag(m *entity.Mob, ent *mobEntity, compound nbt.Compound) {
 	if ent.w != nil {
 		w = ent.w
 	}
-	size := m.PhantomSize()
+	size := m.Phantom.Size
 	m.LoadFrom(compound, w, func() int64 { return mobGameTime(ent) })
 	m.SetMetadataNoGravity(nbt.BoolField(compound, "NoGravity"))
 	m.SetMetadataFireTicks(fireOfTag(compound))
@@ -217,7 +217,7 @@ func applyMobTag(m *entity.Mob, ent *mobEntity, compound nbt.Compound) {
 			}
 		}
 	}
-	if m.PhantomSize() != size {
+	if m.Phantom.Size != size {
 		m.SyncPhantomSize()
 	}
 }
@@ -251,12 +251,12 @@ func (s *Server) resolveVexOwners(mobs []*mobEntity) {
 	// resolveOwner takes the player and mob locks, so it runs before the write.
 	ids := make([]int32, len(vexes))
 	for i, ent := range vexes {
-		ids[i] = s.resolveOwner(ent.mob.VexOwnerUUID())
+		ids[i] = s.resolveOwner(ent.mob.Vex.OwnerUUID)
 	}
 	s.mobsMu.Lock()
 	defer s.mobsMu.Unlock()
 	for i, ent := range vexes {
-		ent.mob.SetVexOwner(ids[i])
+		ent.mob.Vex.OwnerID = ids[i]
 	}
 }
 

@@ -331,7 +331,7 @@ func (m *Mob) horseStep(w World) {
 	}
 	if !m.Persistence && m.Horse.Trap {
 		if m.Horse.TrapTime >= skeletonTrapLife {
-			m.Discard()
+			m.Discarded = true
 		}
 		m.Horse.TrapTime++
 	}

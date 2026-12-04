@@ -33,15 +33,13 @@ const (
 type blazeState struct {
 	offset     float64
 	nextOffset int
-	charged    bool
+	Charged    bool
 }
 
 func (m *Mob) IsBlaze() bool { return m.Type == TypeBlaze }
 
-func (m *Mob) BlazeCharged() bool { return m.blaze.charged }
-
 func blazeGoals(m *Mob) []goalEntry {
-	m.blaze.offset = blazeDefaultOffset
+	m.Blaze.offset = blazeDefaultOffset
 	return []goalEntry{
 		{&hurtByGoal{m: m, alertOthers: true}, 1, GoalTarget, goalAlternateTicks},
 		{&nearestTargetGoal{m: m}, 2, GoalTarget, goalAlternateTicks},
@@ -63,7 +61,7 @@ func (m *Mob) blazeStep(t *tickView) {
 	if m.NoAI {
 		return
 	}
-	b := &m.blaze
+	b := &m.Blaze
 	b.nextOffset--
 	if b.nextOffset <= 0 {
 		b.nextOffset = blazeOffsetEvery

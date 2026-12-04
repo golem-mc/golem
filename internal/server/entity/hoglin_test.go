@@ -69,7 +69,7 @@ func TestTheHuntHasNoExpiryButAGrudgeHas(t *testing.T) {
 		if m.Type == TypeZoglin {
 			g = goalOf[*grudgeGoal](zoglinGoals(m))
 		}
-		m.retaliate, m.Age = 7, 1000
+		m.Retaliate, m.Age = 7, 1000
 		g.Start(view)
 		m.Age += 200
 		if !g.ShouldContinue(view) {

@@ -34,7 +34,7 @@ func TestOneInFiveEyesShatter(t *testing.T) {
 	for range n {
 		e := NewEyeOfEnder(1, 0, 70, 0)
 		e.SignalTo(5, 70, 5, rng)
-		if e.Survives() {
+		if e.Survive {
 			survived++
 		}
 	}

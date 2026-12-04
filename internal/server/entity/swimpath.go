@@ -358,7 +358,7 @@ func (m *Mob) swimTo(w World, x, y, z, speedFactor float64) bool {
 	return len(path) > 0
 }
 
-func (m *Mob) swimNavTick(w World) { m.swimNavTickAt(w, m.fish.speed) }
+func (m *Mob) swimNavTick(w World) { m.swimNavTickAt(w, m.Fish.speed) }
 
 func (m *Mob) swimNavTickAt(w World, speed float64) {
 	n := &m.nav

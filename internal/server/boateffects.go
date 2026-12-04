@@ -242,7 +242,7 @@ func (s *Server) mobsAcross(mobs []*mobEntity, aboard func(*mobEntity) bool, w *
 	tags := make([]nbt.Compound, 0, len(mobs))
 	s.mobsMu.Lock()
 	for _, ent := range mobs {
-		if !aboard(ent) || !ent.mob.Alive() || ent.mob.Discarded() {
+		if !aboard(ent) || !ent.mob.Alive() || ent.mob.Discarded {
 			continue
 		}
 		book := s.herdOf(ent.w).book
@@ -251,7 +251,7 @@ func (s *Server) mobsAcross(mobs []*mobEntity, aboard func(*mobEntity) bool, w *
 		for _, m := range appendRideTree(nil, ent, book) {
 			m.vehicle, m.cart = nil, nil
 			m.mob.RidesVehicle = false
-			m.mob.Discard()
+			m.mob.Discarded = true
 		}
 		tags = append(tags, tag)
 	}

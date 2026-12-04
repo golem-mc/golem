@@ -23,28 +23,24 @@ type EvokerFangs struct {
 	OwnerID int32
 	Dead    bool
 
-	warmup    int
+	Warmup    int
 	life      int
 	sentSpike bool
 }
 
 func NewEvokerFangs(id int32, x, y, z, radians float64, warmup int, ownerID int32) *EvokerFangs {
 	return &EvokerFangs{ID: id, X: x, Y: y, Z: z, Yaw: float32(radians * 57.295776), OwnerID: ownerID,
-		warmup: warmup, life: fangsLife}
+		Warmup: warmup, life: fangsLife}
 }
-
-func (f *EvokerFangs) Warmup() int { return f.warmup }
 
 func (f *EvokerFangs) SetLife(ticks int) { f.life = ticks }
 
-func (f *EvokerFangs) SetWarmup(ticks int) { f.warmup = ticks }
-
 func (f *EvokerFangs) Tick() (spike, bite bool) {
-	f.warmup--
-	if f.warmup >= 0 {
+	f.Warmup--
+	if f.Warmup >= 0 {
 		return false, false
 	}
-	bite = f.warmup == fangsBiteAt
+	bite = f.Warmup == fangsBiteAt
 	if !f.sentSpike {
 		f.sentSpike = true
 		spike = true
@@ -69,7 +65,7 @@ type AllianceMember struct {
 
 func (m *Mob) EvokerFangsDirectAlly(victim *Mob, ownerID uuid.UUID) bool {
 	return m.Type == TypeEvoker && (teamOrIllagerAlly(m.Team, victim.Team, true, victim.Type) ||
-		victim.Type == TypeVex && ownerID != uuid.Nil && victim.VexOwnerUUID() == ownerID)
+		victim.Type == TypeVex && ownerID != uuid.Nil && victim.Vex.OwnerUUID == ownerID)
 }
 
 func FangsAllied(owner, victim AllianceMember, lookup func(uuid.UUID) AllianceMember) bool {
@@ -136,7 +132,7 @@ func (a AllianceMember) rootOwner(lookup func(uuid.UUID) AllianceMember) Allianc
 func (m *Mob) ownerReference() (uuid.UUID, bool) {
 	switch {
 	case m.Type == TypeVex:
-		return m.VexOwnerUUID(), true
+		return m.Vex.OwnerUUID, true
 	case m.Type == TypeWolf || m.Type == TypeCat || m.Type == TypeParrot || IsNautilus(m.Type):
 		return m.Tamable.Owner, true
 	case IsEquine(m.Type):

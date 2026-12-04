@@ -24,15 +24,15 @@ func TestWardenAngerRankingAndDecay(t *testing.T) {
 	view := tickView{w: w, players: []Player{p}, others: []*Mob{cow}}
 	m.wardenIncreaseAnger(&view, cow.ID, 70, false)
 	m.wardenIncreaseAnger(&view, p.EntityID, 35, true)
-	if m.warden.anger[0].id != p.EntityID || m.wardenActiveAnger() != 70 || m.Sounds().Ambient.Name() != "minecraft:entity.warden.agitated" {
-		t.Fatalf("player should rank first below angry threshold: %+v", m.warden.anger)
+	if m.Warden.anger[0].id != p.EntityID || m.wardenActiveAnger() != 70 || m.Sounds().Ambient.Name() != "minecraft:entity.warden.agitated" {
+		t.Fatalf("player should rank first below angry threshold: %+v", m.Warden.anger)
 	}
 	m.wardenIncreaseAnger(&view, cow.ID, 15, false)
-	if m.warden.anger[0].id != cow.ID {
+	if m.Warden.anger[0].id != cow.ID {
 		t.Fatal("angry mob must outrank calm player")
 	}
 	m.wardenIncreaseAnger(&view, p.EntityID, 1000, false)
-	if m.warden.anger[0].id != p.EntityID || m.wardenActiveAnger() != 150 {
+	if m.Warden.anger[0].id != p.EntityID || m.wardenActiveAnger() != 150 {
 		t.Fatal("anger cap or angry player preference")
 	}
 	m.TargetID = cow.ID
@@ -40,7 +40,7 @@ func TestWardenAngerRankingAndDecay(t *testing.T) {
 		t.Fatal("active target's anger must override highest anger")
 	}
 	m.TargetID = 0
-	m.warden.sniffCooldown = 1000
+	m.Warden.sniffCooldown = 1000
 	for range 19 {
 		m.tickInto(nil, &tickView{}, w, view.players, view.others)
 	}
@@ -62,13 +62,13 @@ func TestWardenAngerRankingAndDecay(t *testing.T) {
 	view.players[0].Huntable = false
 	m.Age = 80
 	m.wardenAngerTick(&view)
-	if len(m.warden.anger) != 1 || m.warden.anger[0].id != cow.ID {
+	if len(m.Warden.anger) != 1 || m.Warden.anger[0].id != cow.ID {
 		t.Fatal("creative suspect was not forgotten")
 	}
 	cow.Kill()
 	m.Age += 20
 	m.wardenAngerTick(&view)
-	if len(m.warden.anger) != 0 {
+	if len(m.Warden.anger) != 0 {
 		t.Fatal("killed suspect retained anger")
 	}
 }
@@ -82,28 +82,28 @@ func TestWardenAngerPersistenceAndUUIDResolution(t *testing.T) {
 	view := tickView{w: w, players: []Player{p}, others: []*Mob{cow}}
 	m.wardenIncreaseAnger(&view, p.EntityID, 80, false)
 	m.wardenIncreaseAnger(&view, cow.ID, 50, false)
-	m.warden.touchCooldown, m.warden.sniffCooldown = 13, 78
-	m.warden.sniffing = true
+	m.Warden.touchCooldown, m.Warden.sniffCooldown = 13, 78
+	m.Warden.sniffing = true
 	tag := nbt.Compound{}
 	m.SaveTo(tag, nil)
 	loaded := newTestWarden()
 	loaded.LoadFrom(tag, w, nil)
-	if loaded.WardenClientAnger() != 0 || len(loaded.warden.anger) != 2 || !loaded.warden.sniffing || loaded.warden.touchCooldown != 13 || loaded.warden.sniffCooldown != 78 {
-		t.Fatalf("saved senses lost: %+v", loaded.warden)
+	if loaded.WardenClientAnger() != 0 || len(loaded.Warden.anger) != 2 || !loaded.Warden.sniffing || loaded.Warden.touchCooldown != 13 || loaded.Warden.sniffCooldown != 78 {
+		t.Fatalf("saved senses lost: %+v", loaded.Warden)
 	}
 	p.EntityID, cow.ID = 42, 43
 	loaded.WardenIdentities = wardenIdentities{cow: cowUUID}
 	view.players = []Player{p}
-	loaded.warden.conversionDelay = 0
+	loaded.Warden.conversionDelay = 0
 	loaded.Age = 20
 	loaded.wardenAngerTick(&view)
-	if loaded.WardenClientAnger() != 79 || loaded.warden.anger[0].id != 42 || loaded.warden.anger[1].id != 43 {
-		t.Fatalf("UUID conversion: %+v", loaded.warden.anger)
+	if loaded.WardenClientAnger() != 79 || loaded.Warden.anger[0].id != 42 || loaded.Warden.anger[1].id != 43 {
+		t.Fatalf("UUID conversion: %+v", loaded.Warden.anger)
 	}
 	view.players, view.others = nil, nil
 	loaded.Age = 40
 	loaded.wardenAngerTick(&view)
-	if len(loaded.warden.anger) != 2 || loaded.WardenClientAnger() != 0 || loaded.warden.anger[0].id != 0 {
+	if len(loaded.Warden.anger) != 2 || loaded.WardenClientAnger() != 0 || loaded.Warden.anger[0].id != 0 {
 		t.Fatal("unloaded suspects should retain serialized anger without active anger")
 	}
 	again := nbt.Compound{}
@@ -112,7 +112,7 @@ func TestWardenAngerPersistenceAndUUIDResolution(t *testing.T) {
 		t.Fatal("unloaded suspects were not saved")
 	}
 	loaded.LoadFrom(nbt.Compound{}, w, nil)
-	if len(loaded.warden.anger) != 0 || loaded.warden.sniffing {
+	if len(loaded.Warden.anger) != 0 || loaded.Warden.sniffing {
 		t.Fatal("missing data did not reset senses")
 	}
 }
@@ -126,10 +126,10 @@ func TestWardenSniffsThroughWallsAndPrefersPlayers(t *testing.T) {
 	cow := NewMob(TypeCow, 2, 1.5, 64, 0.5, 2)
 	view := tickView{w: w, players: []Player{p}, others: []*Mob{cow}}
 	m.wardenSensesTick(&view)
-	if m.warden.nearest != p.EntityID {
+	if m.Warden.nearest != p.EntityID {
 		t.Fatal("sensor did not prefer player behind wall to closer cow")
 	}
-	if !m.wardenSniffStep(&view) || m.WardenPose() != protocol.PoseSniffing {
+	if !m.wardenSniffStep(&view) || m.Warden.Pose != protocol.PoseSniffing {
 		t.Fatal("sniff did not start")
 	}
 	for range 84 {
@@ -137,8 +137,8 @@ func TestWardenSniffsThroughWallsAndPrefersPlayers(t *testing.T) {
 			t.Fatal("sniff stopped early")
 		}
 	}
-	if m.wardenSniffStep(&view) || m.WardenPose() != protocol.PoseStanding || m.wardenActiveAnger() != 35 || m.warden.disturbanceTicks != 100 {
-		t.Fatalf("sniff result: %+v", m.warden)
+	if m.wardenSniffStep(&view) || m.Warden.Pose != protocol.PoseStanding || m.wardenActiveAnger() != 35 || m.Warden.disturbanceTicks != 100 {
+		t.Fatalf("sniff result: %+v", m.Warden)
 	}
 	g := wardenInvestigateGoal{m: m}
 	if !g.CanStart(&view) {
@@ -149,9 +149,9 @@ func TestWardenSniffsThroughWallsAndPrefersPlayers(t *testing.T) {
 		t.Fatal("investigation did not request a route")
 	}
 	view.players[0].Huntable = false
-	m.warden.sensorDelay = 0
+	m.Warden.sensorDelay = 0
 	m.wardenSensesTick(&view)
-	if m.warden.nearest != cow.ID {
+	if m.Warden.nearest != cow.ID {
 		t.Fatal("creative player prevented sniffing a mob")
 	}
 }

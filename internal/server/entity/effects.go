@@ -14,7 +14,7 @@ type LivingEffects struct {
 	effects    effect.Set
 	revision   uint64
 	Absorption float64
-	ambience   bool
+	Ambience   bool
 }
 
 const (
@@ -226,7 +226,7 @@ func (m *LivingEffects) RestoreEffects(e effect.Set) {
 }
 
 func (m *LivingEffects) effectsChanged() {
-	m.ambience = m.effects.ParticleAmbience(m.ambience)
+	m.Ambience = m.effects.ParticleAmbience(m.Ambience)
 	m.revision++
 }
 
@@ -257,8 +257,6 @@ func (m *Mob) HurtByInstantMagic(amount, fromX, fromZ float64, owner HurtSource,
 }
 
 func (m *LivingEffects) EffectRevision() uint64 { return m.revision }
-
-func (m *LivingEffects) EffectAmbience() bool { return m.ambience }
 
 func (m *LivingEffects) HasEffect(id int32) bool { _, ok := m.effects.Amplifier(id); return ok }
 

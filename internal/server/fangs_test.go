@@ -37,8 +37,8 @@ func TestFangsBiteReachesAcrossChunksAndFindsDistantOwners(t *testing.T) {
 	far := add(entity.TypePig, 4, 40.5, 0.5)
 	distant := add(entity.TypeEvoker, 5, 300.5, 300.5)
 	allyVex := add(entity.TypeVex, 6, 16.0, 0.5)
-	allyVex.SetVexOwner(distant.ID)
-	allyVex.SetVexOwnerUUID(ids[distant.ID])
+	allyVex.Vex.OwnerID = distant.ID
+	allyVex.Vex.OwnerUUID = ids[distant.ID]
 	strayVex := add(entity.TypeVex, 7, 16.0, 0.5)
 	for _, m := range []*entity.Mob{owner, west, east, far, distant, allyVex, strayVex} {
 		m.Health = 100

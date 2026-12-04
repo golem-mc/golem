@@ -19,7 +19,7 @@ const (
 type wardenState struct {
 	digCooldown, emerging               int64
 	digging                             int
-	pose                                int
+	Pose                                int
 	started                             bool
 	anger                               []wardenSuspect
 	hurt                                []wardenHurt
@@ -49,19 +49,17 @@ type wardenState struct {
 	memories *memoryMap
 }
 
-func (m *Mob) WardenPose() int { return m.warden.pose }
-
 func (m *Mob) WardenEmerging() {
-	m.warden.emerging = wardenEmergeTicks
+	m.Warden.emerging = wardenEmergeTicks
 	m.SetMetadataWardenPose(protocol.PoseEmerging)
 }
 
 func (m *Mob) wardenUnderground() bool {
-	return m.Type == TypeWarden && (m.warden.pose == protocol.PoseEmerging || m.warden.pose == protocol.PoseDigging)
+	return m.Type == TypeWarden && (m.Warden.Pose == protocol.PoseEmerging || m.Warden.Pose == protocol.PoseDigging)
 }
 
 func (m *Mob) wardenStep(t *tickView) bool {
-	s := &m.warden
+	s := &m.Warden
 	m.wardenVibrationTick(t)
 	if (m.Persistence || m.requiresCustomPersistence()) && s.digCooldown > 0 {
 		s.digCooldown = wardenDigCooldown
@@ -81,7 +79,7 @@ func (m *Mob) wardenStep(t *tickView) bool {
 	sound := func(sound registry.Sound) {
 		t.events = append(t.events, MobEvent{Mob: m, Kind: MobSounded, SoundID: sound, Volume: 5, Pitch: 1})
 	}
-	if s.pose == protocol.PoseEmerging {
+	if s.Pose == protocol.PoseEmerging {
 		if !s.started {
 			s.started = true
 			sound(registry.SoundEntityWardenEmerge)
@@ -94,10 +92,10 @@ func (m *Mob) wardenStep(t *tickView) bool {
 		m.SetMetadataWardenPose(protocol.PoseStanding)
 		s.started = false
 	}
-	if s.pose == protocol.PoseDigging {
+	if s.Pose == protocol.PoseDigging {
 		s.digging++
 		if s.digging > wardenDigTicks {
-			m.Discard()
+			m.Discarded = true
 		}
 		return true
 	}
@@ -112,7 +110,7 @@ func (m *Mob) wardenStep(t *tickView) bool {
 			sound(registry.SoundEntityWardenDig)
 		} else if m.InWater() || m.InLava() {
 			sound(registry.SoundEntityWardenAgitated)
-			m.Discard()
+			m.Discarded = true
 		}
 		return true
 	}
@@ -124,7 +122,7 @@ func (m *Mob) wardenStep(t *tickView) bool {
 
 func (m *Mob) wardenFields(out nbt.CompoundTag, load bool) {
 	tag := out.Entries()
-	s := &m.warden
+	s := &m.Warden
 	m.wardenAngerFields(out, load)
 	keys := []struct {
 		name  string
@@ -195,10 +193,10 @@ func wardenGoals(m *Mob) []goalEntry {
 	return []goalEntry{newFloatGoal(m), {&meleeAttackGoal{m: m, brain: true, followUnseen: true,
 		pace: 1.2, interval: 18, swingStatus: 4, swingSound: registry.SoundEntityWardenAttackImpact,
 		swingVolume: 10, swingPitch: m.VoicePitch,
-		holdSwing: func() bool { return m.warden.attackCooldown > 0 },
-		onSwing:   func() { m.warden.sonicCooldown = 40 },
+		holdSwing: func() bool { return m.Warden.attackCooldown > 0 },
+		onSwing:   func() { m.Warden.sonicCooldown = 40 },
 	}, 1, GoalMove | GoalLook, goalEveryTick}, {&wardenInvestigateGoal{m: m}, 2, GoalMove | GoalLook, goalEveryTick},
-		{&gatedGoal{Goal: newBrainIdle(m, 0.5, nil), enabled: func() bool { return !m.warden.sniffing }}, 10, dynamicGoalFlags, goalEveryTick}}
+		{&gatedGoal{Goal: newBrainIdle(m, 0.5, nil), enabled: func() bool { return !m.Warden.sniffing }}, 10, dynamicGoalFlags, goalEveryTick}}
 }
 
 func (m *Mob) wardenImmune(damageType registry.DamageType) bool {

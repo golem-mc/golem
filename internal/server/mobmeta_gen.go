@@ -628,10 +628,10 @@ func mobMetadataStateOf(m *entity.Mob) mobMetadataState {
 			s.pose = protocol.PoseSneaking
 		}
 		if m.Type == entity.TypeWarden {
-			s.pose = int32(m.WardenPose())
+			s.pose = int32(m.Warden.Pose)
 		}
 		if m.Type == entity.TypeBreeze {
-			s.pose = m.BreezePose()
+			s.pose = m.Breeze.Pose
 		}
 		if m.FrogUsingTongue() {
 			s.pose = protocol.PoseUsingTongue
@@ -662,7 +662,7 @@ func mobMetadataStateOf(m *entity.Mob) mobMetadataState {
 	}
 	{
 		if entity.IsCamel(m.Type) {
-			s.camelDash, s.camelPoseTick = m.CamelDashing(), m.CamelPoseTick()
+			s.camelDash, s.camelPoseTick = m.Camel.Dashing, m.Camel.LastPose
 		}
 	}
 	{
@@ -700,7 +700,7 @@ func mobMetadataStateOf(m *entity.Mob) mobMetadataState {
 	}
 	{
 		if family == entity.TypeVex {
-			s.vexCharging = m.VexCharging()
+			s.vexCharging = m.Vex.Charging
 		}
 	}
 	{
@@ -738,17 +738,17 @@ func mobMetadataStateOf(m *entity.Mob) mobMetadataState {
 		s.armadilloState = m.ArmadilloState()
 	}
 	{
-		s.allayDancing, s.allayCooling = m.AllayDancing(), !m.AllayCanDuplicate()
+		s.allayDancing, s.allayCooling = m.Allay.Dancing, !m.AllayCanDuplicate()
 	}
 	{
-		s.copperWeather, s.copperState = m.CopperWeather(), m.CopperState()
+		s.copperWeather, s.copperState = m.Copper.Weather, m.CopperState()
 	}
 	{
-		s.snifferState, s.snifferDropSeedAt = int(m.SnifferStateOf()), m.SnifferDropSeedAt()
+		s.snifferState, s.snifferDropSeedAt = int(m.Sniffer.State), m.Sniffer.DropSeedAt
 	}
 	{
 		if m.Type == entity.TypePanda {
-			s.pandaUnhappy, s.pandaMain, s.pandaHidden = m.PandaUnhappy(), uint8(m.PandaMainGene()), uint8(m.PandaHiddenGene())
+			s.pandaUnhappy, s.pandaMain, s.pandaHidden = m.Panda.Unhappy, uint8(m.Panda.Main), uint8(m.Panda.Hidden)
 			s.pandaSneeze, s.pandaEat, s.pandaFlags = m.PandaSneezeCounter(), m.PandaEatCounter(), m.PandaFlags()
 		}
 	}
@@ -795,8 +795,8 @@ func mobMetadataStateOf(m *entity.Mob) mobMetadataState {
 			if m.Tamable.SittingPose {
 				s.tamableFlags |= protocol.TamableSitting
 			}
-			s.nautilusDash = m.NautilusDashing()
-			s.parrotVariant = m.ParrotVariant()
+			s.nautilusDash = m.Nautilus.Dashing
+			s.parrotVariant = m.Parrot.Variant
 			s.owner = m.Tamable.Owner
 			s.collar = dyeOfColour(m.Collar)
 			s.lying, s.relaxing = m.Lying, m.RelaxStateOne
@@ -823,7 +823,7 @@ func mobMetadataStateOf(m *entity.Mob) mobMetadataState {
 		s.size = m.Size
 	}
 	{
-		s.phantomSize = m.PhantomSize()
+		s.phantomSize = m.Phantom.Size
 	}
 	{
 		s.fromBucket = m.FromBucket
@@ -848,27 +848,27 @@ func mobMetadataStateOf(m *entity.Mob) mobMetadataState {
 		s.dolphinGotFish, s.dolphinMoistness = m.DolphinData()
 	}
 	{
-		s.puffState = m.PuffState()
+		s.puffState = m.Puffer.State
 	}
 	{
-		s.guardianMoving, s.guardianTarget = m.GuardianMoving(), m.GuardianTarget()
+		s.guardianMoving, s.guardianTarget = m.Guardian.Moving, m.Guardian.Target
 	}
 	{
 		if m.IsShulker() {
-			s.shulker = shulkerMetadata{m.ShulkerFace(), m.ShulkerPeek(), m.ShulkerColor() - 16}
+			s.shulker = shulkerMetadata{m.Shulker.Face, m.Shulker.Peek, m.ShulkerColor() - 16}
 		}
 	}
 	{
-		s.blazeCharged = m.BlazeCharged()
+		s.blazeCharged = m.Blaze.Charged
 	}
 	{
 		s.dragonPhase = m.DragonPhase()
 	}
 	{
-		s.ghastCharging = m.GhastCharging()
+		s.ghastCharging = m.Ghast.Charging
 	}
 	{
-		s.witherHeads, s.witherInvul = m.WitherHeads(), m.WitherInvul()
+		s.witherHeads, s.witherInvul = m.Wither.Heads, m.Wither.Invul
 	}
 	{
 		s.staysStill = m.StaysStill()
@@ -879,7 +879,7 @@ func mobMetadataStateOf(m *entity.Mob) mobMetadataState {
 		}
 	}
 	{
-		s.striderCold = m.StriderCold()
+		s.striderCold = m.Strider.Cold
 	}
 	{
 		s.itemBoost = m.ItemSteeringBoostTime()
@@ -984,10 +984,10 @@ func captureMobMetadata(m *entity.Mob, s *mobMetadataState, mask mobMetadataMask
 			s.pose = protocol.PoseSneaking
 		}
 		if m.Type == entity.TypeWarden {
-			s.pose = int32(m.WardenPose())
+			s.pose = int32(m.Warden.Pose)
 		}
 		if m.Type == entity.TypeBreeze {
-			s.pose = m.BreezePose()
+			s.pose = m.Breeze.Pose
 		}
 		if m.FrogUsingTongue() {
 			s.pose = protocol.PoseUsingTongue
@@ -1022,7 +1022,7 @@ func captureMobMetadata(m *entity.Mob, s *mobMetadataState, mask mobMetadataMask
 		s.camelDash = zero.camelDash
 		s.camelPoseTick = zero.camelPoseTick
 		if entity.IsCamel(m.Type) {
-			s.camelDash, s.camelPoseTick = m.CamelDashing(), m.CamelPoseTick()
+			s.camelDash, s.camelPoseTick = m.Camel.Dashing, m.Camel.LastPose
 		}
 	}
 	if mask[0]&(1<<13) != 0 {
@@ -1068,7 +1068,7 @@ func captureMobMetadata(m *entity.Mob, s *mobMetadataState, mask mobMetadataMask
 	if mask[0]&(1<<18) != 0 {
 		s.vexCharging = zero.vexCharging
 		if family == entity.TypeVex {
-			s.vexCharging = m.VexCharging()
+			s.vexCharging = m.Vex.Charging
 		}
 	}
 	if mask[0]&(1<<19) != 0 {
@@ -1115,17 +1115,17 @@ func captureMobMetadata(m *entity.Mob, s *mobMetadataState, mask mobMetadataMask
 	if mask[0]&(1<<26) != 0 {
 		s.allayDancing = zero.allayDancing
 		s.allayCooling = zero.allayCooling
-		s.allayDancing, s.allayCooling = m.AllayDancing(), !m.AllayCanDuplicate()
+		s.allayDancing, s.allayCooling = m.Allay.Dancing, !m.AllayCanDuplicate()
 	}
 	if mask[0]&(1<<27) != 0 {
 		s.copperWeather = zero.copperWeather
 		s.copperState = zero.copperState
-		s.copperWeather, s.copperState = m.CopperWeather(), m.CopperState()
+		s.copperWeather, s.copperState = m.Copper.Weather, m.CopperState()
 	}
 	if mask[0]&(1<<28) != 0 {
 		s.snifferState = zero.snifferState
 		s.snifferDropSeedAt = zero.snifferDropSeedAt
-		s.snifferState, s.snifferDropSeedAt = int(m.SnifferStateOf()), m.SnifferDropSeedAt()
+		s.snifferState, s.snifferDropSeedAt = int(m.Sniffer.State), m.Sniffer.DropSeedAt
 	}
 	if mask[0]&(1<<29) != 0 {
 		s.pandaUnhappy = zero.pandaUnhappy
@@ -1135,7 +1135,7 @@ func captureMobMetadata(m *entity.Mob, s *mobMetadataState, mask mobMetadataMask
 		s.pandaEat = zero.pandaEat
 		s.pandaFlags = zero.pandaFlags
 		if m.Type == entity.TypePanda {
-			s.pandaUnhappy, s.pandaMain, s.pandaHidden = m.PandaUnhappy(), uint8(m.PandaMainGene()), uint8(m.PandaHiddenGene())
+			s.pandaUnhappy, s.pandaMain, s.pandaHidden = m.Panda.Unhappy, uint8(m.Panda.Main), uint8(m.Panda.Hidden)
 			s.pandaSneeze, s.pandaEat, s.pandaFlags = m.PandaSneezeCounter(), m.PandaEatCounter(), m.PandaFlags()
 		}
 	}
@@ -1203,8 +1203,8 @@ func captureMobMetadata(m *entity.Mob, s *mobMetadataState, mask mobMetadataMask
 			if m.Tamable.SittingPose {
 				s.tamableFlags |= protocol.TamableSitting
 			}
-			s.nautilusDash = m.NautilusDashing()
-			s.parrotVariant = m.ParrotVariant()
+			s.nautilusDash = m.Nautilus.Dashing
+			s.parrotVariant = m.Parrot.Variant
 			s.owner = m.Tamable.Owner
 			s.collar = dyeOfColour(m.Collar)
 			s.lying, s.relaxing = m.Lying, m.RelaxStateOne
@@ -1238,7 +1238,7 @@ func captureMobMetadata(m *entity.Mob, s *mobMetadataState, mask mobMetadataMask
 	}
 	if mask[0]&(1<<45) != 0 {
 		s.phantomSize = zero.phantomSize
-		s.phantomSize = m.PhantomSize()
+		s.phantomSize = m.Phantom.Size
 	}
 	if mask[0]&(1<<46) != 0 {
 		s.fromBucket = zero.fromBucket
@@ -1274,22 +1274,22 @@ func captureMobMetadata(m *entity.Mob, s *mobMetadataState, mask mobMetadataMask
 	}
 	if mask[0]&(1<<52) != 0 {
 		s.puffState = zero.puffState
-		s.puffState = m.PuffState()
+		s.puffState = m.Puffer.State
 	}
 	if mask[0]&(1<<53) != 0 {
 		s.guardianMoving = zero.guardianMoving
 		s.guardianTarget = zero.guardianTarget
-		s.guardianMoving, s.guardianTarget = m.GuardianMoving(), m.GuardianTarget()
+		s.guardianMoving, s.guardianTarget = m.Guardian.Moving, m.Guardian.Target
 	}
 	if mask[0]&(1<<54) != 0 {
 		s.shulker = zero.shulker
 		if m.IsShulker() {
-			s.shulker = shulkerMetadata{m.ShulkerFace(), m.ShulkerPeek(), m.ShulkerColor() - 16}
+			s.shulker = shulkerMetadata{m.Shulker.Face, m.Shulker.Peek, m.ShulkerColor() - 16}
 		}
 	}
 	if mask[0]&(1<<55) != 0 {
 		s.blazeCharged = zero.blazeCharged
-		s.blazeCharged = m.BlazeCharged()
+		s.blazeCharged = m.Blaze.Charged
 	}
 	if mask[0]&(1<<56) != 0 {
 		s.dragonPhase = zero.dragonPhase
@@ -1297,12 +1297,12 @@ func captureMobMetadata(m *entity.Mob, s *mobMetadataState, mask mobMetadataMask
 	}
 	if mask[0]&(1<<57) != 0 {
 		s.ghastCharging = zero.ghastCharging
-		s.ghastCharging = m.GhastCharging()
+		s.ghastCharging = m.Ghast.Charging
 	}
 	if mask[0]&(1<<58) != 0 {
 		s.witherHeads = zero.witherHeads
 		s.witherInvul = zero.witherInvul
-		s.witherHeads, s.witherInvul = m.WitherHeads(), m.WitherInvul()
+		s.witherHeads, s.witherInvul = m.Wither.Heads, m.Wither.Invul
 	}
 	if mask[0]&(1<<59) != 0 {
 		s.staysStill = zero.staysStill
@@ -1316,7 +1316,7 @@ func captureMobMetadata(m *entity.Mob, s *mobMetadataState, mask mobMetadataMask
 	}
 	if mask[0]&(1<<61) != 0 {
 		s.striderCold = zero.striderCold
-		s.striderCold = m.StriderCold()
+		s.striderCold = m.Strider.Cold
 	}
 	if mask[0]&(1<<62) != 0 {
 		s.itemBoost = zero.itemBoost

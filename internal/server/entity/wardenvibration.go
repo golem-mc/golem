@@ -41,7 +41,7 @@ type WardenSource struct {
 }
 
 func (m *Mob) WardenOfferVibration(w World, event registry.GameEvent, x, y, z float64, source *WardenSource, projectileOwner uuid.UUID) bool {
-	s := &m.warden
+	s := &m.Warden
 	if m.Type != TypeWarden || m.Dead || m.NoAI || m.wardenUnderground() ||
 		s.vibrating || s.vibrationCooldown > 0 || !WardenListensFor(event) || !w.InBorder(int32(math.Floor(x)), int32(math.Floor(z))) {
 		return false
@@ -93,7 +93,7 @@ func wardenShouldReplaceVibration(next, old wardenVibration) bool {
 }
 
 func (m *Mob) wardenVibrationTick(t *tickView) {
-	s := &m.warden
+	s := &m.Warden
 	if s.vibrationCooldown > 0 {
 		s.vibrationCooldown--
 	}
@@ -136,7 +136,7 @@ func (m *Mob) queueWardenVibration(t *tickView, x, y, z float64, arrival int) {
 }
 
 func (m *Mob) receiveWardenVibration(t *tickView, v wardenVibration) {
-	s := &m.warden
+	s := &m.Warden
 	s.vibrationCooldown = wardenVibrationCooldownTicks
 	t.events = append(t.events,
 		MobEvent{Mob: m, Kind: MobStatus, Status: int32(protocol.EntityStatusWardenTendril)},
@@ -195,7 +195,7 @@ func (m *Mob) wardenSuspectByUUID(t *tickView, id uuid.UUID) (wardenSuspect, Pla
 }
 
 func (m *Mob) wardenActiveSuspectID() int32 {
-	for _, suspect := range m.warden.anger {
+	for _, suspect := range m.Warden.anger {
 		if suspect.id != 0 {
 			return suspect.id
 		}
