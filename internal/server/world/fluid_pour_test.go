@@ -272,6 +272,26 @@ func TestScheduledLiquidMatchesNewLiquid(t *testing.T) {
 		passWall(waterByLevel[8], 1, true, waterloggedBottomSlab) {
 		t.Fatal("fixture must hold water behind a closed bottom face")
 	}
+	t.Run("missing feeder reads above once", func(t *testing.T) {
+		above := [3]int32{x, y + 1, z}
+		r := &fluidPourTestReader{convert: true, cells: map[[3]int32]uint16{
+			{x - 1, y, z}: fluidStateAt(fluidWater, 0),
+			{x, y - 1, z}: stoneState,
+		}}
+		got, _, sampled := scheduledLiquidAt(r, x, y, z, waterByLevel[8], true, fluidBehaviours[fluidWater])
+		if want := (fluidState{kind: fluidWater, amount: 7}); got != want || sampled {
+			t.Errorf("scheduled fluid = %+v, sampled %t, want %+v", got, sampled, want)
+		}
+		n := 0
+		for _, pos := range r.reads {
+			if pos == above {
+				n++
+			}
+		}
+		if n != 1 {
+			t.Errorf("read the upper position %d times, want 1", n)
+		}
+	})
 	for _, fluid := range []struct {
 		name        string
 		kind, other fluidKind
