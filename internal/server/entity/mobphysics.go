@@ -81,7 +81,11 @@ func (m *Mob) onClimbable(w World) bool {
 	}
 	cell := m.cell()
 	state := w.BlockAt(cell.X, cell.Y, cell.Z)
-	if !rules.IsClimbable(state, w.BlockAt(cell.X, cell.Y-1, cell.Z)) {
+	var below uint16
+	if registry.BlockOf(state).InGroup(registry.GroupTrapdoor) {
+		below = w.BlockAt(cell.X, cell.Y-1, cell.Z)
+	}
+	if !rules.IsClimbable(state, below) {
 		return false
 	}
 	// vanilla: LivingEntity.lastClimbablePos
@@ -241,9 +245,6 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 
 		m.move(w, scan, m.VX, m.VY, m.VZ)
 
-		// The climb: against a wall or jumping while climbing (or a walker
-		// that was in powder snow), the vertical velocity becomes 0.2 before
-		// gravity.
 		// vanilla: LivingEntity.handleRelativeFrictionAndCalculateMovement
 		if (m.horizontalCollision || m.jump) && (m.onClimbable(w) || m.wasInPowderSnow && m.collideCtx().walker) {
 			m.VY = climbUp
