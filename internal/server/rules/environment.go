@@ -612,6 +612,18 @@ func isPostBlock(state uint16) bool {
 
 var fenceGateBlocks = registry.BlocksInGroup(registry.GroupFenceGate)
 
+func BlockBelowForMovement(w BlockAt, x, y, z, halfWidth float64) uint16 {
+	sx, sy, sz, state, found := supportCell(w, x, y, z, halfWidth)
+	belowY := int32(math.Floor(y - float64(float32(0.500001))))
+	if found {
+		block := registry.BlockOf(state)
+		if sy == belowY || block.InTag(registry.TagIDWalls) || fenceGateBlocks[block] {
+			return state
+		}
+	}
+	return w.BlockAt(sx, belowY, sz)
+}
+
 // StandingBlock is the cell a body stands on: the supporting block, else
 // the cell under the centre.
 // vanilla: Entity.getOnPos, mainSupportingBlockPos
@@ -704,7 +716,7 @@ func supportCellMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bo
 	return cx, cy, cz, state, found
 }
 
-func ItemMovementBlockBelow(w BlockAt, x, y, z, halfWidth, dx, dz float64, onGround bool) uint16 {
+func MovementBlockBelow(w BlockAt, x, y, z, halfWidth, dx, dz float64, onGround bool) uint16 {
 	by := int32(math.Floor(y - float64(float32(0.999999))))
 	if onGround {
 		bx, sy, bz, state, found := supportCellMoved(w, x, y, z, halfWidth, dx, dz, false)

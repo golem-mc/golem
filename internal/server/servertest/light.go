@@ -7,14 +7,12 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// LightUpdate is a decoded Update Light payload.
 type LightUpdate struct {
 	X, Z                             int32
 	Sky, Block, EmptySky, EmptyBlock uint64
 	skies, blocks                    [][]byte
 }
 
-// ReadLightUpdate decodes an Update Light payload.
 func ReadLightUpdate(t *testing.T, data []byte) LightUpdate {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -35,8 +33,6 @@ func ReadLightUpdate(t *testing.T, data []byte) LightUpdate {
 	return u
 }
 
-// At returns the sky and block light the payload carries for a block, 0 for a
-// section named in no mask.
 func (u LightUpdate) At(x, y, z int32) (sky, block uint8) {
 	// A light section is 16 tall, one extra below the world (minimum Y -64).
 	section := int((y+64)/16) + 1

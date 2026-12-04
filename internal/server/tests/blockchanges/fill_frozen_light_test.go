@@ -25,7 +25,7 @@ func TestFillBeforeTickFreezeSendsLight(t *testing.T) {
 	var sky uint8
 	var light bool
 	cells := map[[3]int32]uint16{}
-	edge.ReadTicks(srv, 1, func(id int32, data []byte) bool {
+	see := func(id int32, data []byte) bool {
 		switch id {
 		case protocol.IDPlayTickingState:
 			r := protocol.NewReader(data)
@@ -34,7 +34,7 @@ func TestFillBeforeTickFreezeSendsLight(t *testing.T) {
 		case protocol.IDPlayTickingStep:
 			steps = protocol.NewReader(data).ReadVarInt()
 		case protocol.IDPlayUpdateLight:
-			if u := servertest.ReadLightUpdate(t, data); u.X == 0 && u.Z == 0 && u.Sky>>11&1 != 0 {
+			if u := servertest.ReadLightUpdate(t, data); u.X == 0 && u.Z == 0 {
 				light = true
 				sky, _ = u.At(1, 101, 1)
 			}
@@ -44,7 +44,12 @@ func TestFillBeforeTickFreezeSendsLight(t *testing.T) {
 			}
 		}
 		return false
-	})
+	}
+	edge.ReadTicks(srv, 0, see)
+	if light {
+		t.Fatal("the fill's Update Light arrived before the stepped flush")
+	}
+	edge.ReadTicks(srv, 1, see)
 	if !frozen || steps != 1 {
 		t.Fatalf("frozen = %v, steps = %d, want true and 1", frozen, steps)
 	}
