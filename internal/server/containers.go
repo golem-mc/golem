@@ -983,10 +983,6 @@ func (c *client) handleClickContainer(r *protocol.Reader) error {
 		}
 	})
 
-	if seam := c.srv.clickSeam; seam != nil {
-		seam(view.be)
-	}
-
 	// A plugin sees the click before it runs; a cancelled one is answered with
 	// the whole window and the cursor, as a refused one is.
 	// vanilla: AbstractContainerMenu.sendAllDataToRemote

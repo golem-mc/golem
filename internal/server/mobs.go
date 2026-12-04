@@ -3594,15 +3594,6 @@ func equipmentEntriesPayload(id int32, slots []protocol.ItemStack, used []int) [
 	return b.Bytes()
 }
 
-// setMobSlot sets the mob's stack in a mobEquipmentNow slot and sends Set
-// Equipment to watchers, updating their records. An emptied slot is still
-// sent, since the spawn payload omits empty slots.
-func (s *Server) setMobSlot(ent *mobEntity, wire int, stack protocol.ItemStack) {
-	s.updateMobSlot(ent, wire, func(protocol.ItemStack) (protocol.ItemStack, bool) {
-		return stack, true
-	})
-}
-
 // updateMobSlot runs update on a mobEquipmentNow slot's stack under one
 // hold of the mob lock and, if asked, stores the result and tells watchers.
 func (s *Server) updateMobSlot(ent *mobEntity, wire int, update func(protocol.ItemStack) (protocol.ItemStack, bool)) {

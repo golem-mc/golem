@@ -437,14 +437,6 @@ func customNameTag(tag nbt.Tag) (protocol.Text, string, bool) {
 	return protocol.Text{Text: plain}, plain, true
 }
 
-// mobDropChancesTag adapts the native drop_chances compound for map-facing readers.
-func mobDropChancesTag(m *entity.Mob) nbt.Compound { return m.DropChancesTag().Entries() }
-
-// readDropChances reads a drop_chances compound (entity.ReadDropChances).
-func readDropChances(compound nbt.Compound) (chances [6]float32, body, saddle float32) {
-	return entity.ReadDropChances(compound)
-}
-
 // dyeOfColour is entity.DyeOfColour, the dye ID a colour word is.
 func dyeOfColour(colour string) uint8 { return entity.DyeOfColour(colour) }
 

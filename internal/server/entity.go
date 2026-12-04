@@ -1351,13 +1351,6 @@ func (s *Server) tickPlayerTracking() {
 		}
 	}
 
-	s.mu.RLock()
-	trackSeam := s.playerTrackSeam
-	s.mu.RUnlock()
-	if trackSeam != nil {
-		trackSeam()
-	}
-
 	type settle struct {
 		viewer *client
 		body   *client
@@ -1365,7 +1358,6 @@ func (s *Server) tickPlayerTracking() {
 		pair   bool
 	}
 	var settles []settle
-	pairing := false
 	// An unchanged pass over unchanged inputs has nothing to settle.
 	if !incremental || len(changed) > 0 {
 		for i := range present {
@@ -1397,7 +1389,6 @@ func (s *Server) tickPlayerTracking() {
 					case seen && !held:
 						body.c.seenBy.add(viewer.c)
 						settles = append(settles, settle{viewer: viewer.c, body: body.c, w: viewer.w, pair: true})
-						pairing = true
 					case !seen && held:
 						body.c.seenBy.delete(viewer.c)
 						settles = append(settles, settle{viewer: viewer.c, body: body.c, w: viewer.w})
@@ -1426,7 +1417,6 @@ func (s *Server) tickPlayerTracking() {
 				case seen && !told[i]:
 					body.c.seenBy.add(viewer.c)
 					settles = append(settles, settle{viewer: viewer.c, body: body.c, w: viewer.w, pair: true})
-					pairing = true
 				case !seen && told[i]:
 					body.c.seenBy.delete(viewer.c)
 					settles = append(settles, settle{viewer: viewer.c, body: body.c, w: viewer.w})
@@ -1434,13 +1424,6 @@ func (s *Server) tickPlayerTracking() {
 			}
 			body.c.trackMu.Unlock()
 		}
-	}
-
-	s.mu.RLock()
-	sendSeam := s.playerSendSeam
-	s.mu.RUnlock()
-	if sendSeam != nil && pairing {
-		sendSeam()
 	}
 
 	for _, st := range settles {
@@ -1614,9 +1597,6 @@ func (c *client) moveHeldChecked(pos player.Position, own, checked bool) (was pl
 func (c *client) sendMovement(pos player.Position) {
 	c.player.SetPosition(pos)
 	c.bouncedAt.Store(0)
-	if c.moveSeam != nil {
-		c.moveSeam()
-	}
 	c.tellObserversTeleported()
 }
 
@@ -1641,9 +1621,6 @@ func (c *client) tellObserversTeleportedLocked() {
 // recordMovement is sendMovement for a step a client reported.
 func (c *client) recordMovement(pos player.Position) {
 	c.player.SetPosition(pos)
-	if c.moveSeam != nil {
-		c.moveSeam()
-	}
 	c.trackMu.Lock()
 	now := track(pos)
 	if c.tracked.known && !inOneStep(now.x-c.tracked.x, now.y-c.tracked.y, now.z-c.tracked.z) {
@@ -1734,7 +1711,6 @@ func (c *client) sendPlayerInfo(others []*client) error {
 	// consequences — and a player in another dimension is only a name on a
 	// list, not something to stand next to.
 	c.srv.mu.RLock()
-	joinSeam := c.srv.playerJoinSeam
 	bodiesSeam := c.srv.playerJoinBodiesSeam
 	c.srv.mu.RUnlock()
 	if bodiesSeam != nil {
@@ -1765,9 +1741,6 @@ func (c *client) sendPlayerInfo(others []*client) error {
 		other.trackMu.Unlock()
 		if held {
 			continue
-		}
-		if joinSeam != nil {
-			joinSeam()
 		}
 		if err := c.writeAll(playerPairing(p, spawn)); err != nil {
 			return err

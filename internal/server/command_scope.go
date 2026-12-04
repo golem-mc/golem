@@ -274,10 +274,6 @@ func (ws worldScope) changedClock(clock string, changed bool) bool {
 	return changed
 }
 
-// broadcastTime sends the overworld's players the named clocks; naming none
-// sends all of them, as the join and an advance_time change do.
-func (s *Server) broadcastTime(clocks ...string) { s.broadcastTimeOf(s.world, clocks...) }
-
 // broadcastTimeOf is broadcastTime for the players of w's level.
 func (s *Server) broadcastTimeOf(w *world.World, clocks ...string) {
 	if len(clocks) == 0 {

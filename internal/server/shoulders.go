@@ -256,14 +256,3 @@ func shouldersFromTag(root nbt.Compound) player.Shoulders {
 	right, _ := nbt.Get[nbt.CompoundTag](root, "ShoulderEntityRight")
 	return player.Shoulders{Left: left, Right: right}
 }
-
-// storeShoulders writes the shoulder entities, none when free.
-func storeShoulders(state nbt.Compound, sh player.Shoulders) {
-	for key, tag := range map[string]nbt.CompoundTag{"ShoulderEntityLeft": sh.Left, "ShoulderEntityRight": sh.Right} {
-		if !hasShoulder(tag) {
-			delete(state, key)
-		} else {
-			state[key] = tag
-		}
-	}
-}

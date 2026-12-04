@@ -493,9 +493,6 @@ func (c *client) shelfSwapSingle(x, y, z int32, slot int, state uint16) bool {
 	var payload []byte
 	swapped, present := false, false
 	creative := c.player.GameMode() == protocol.GameModeCreative
-	if hook := c.srv.shelfSwapHook; hook != nil {
-		hook()
-	}
 	c.player.Inventory(func(inv *player.Inventory) {
 		handSlot := player.HotbarSlot + int(inv.Selected)
 		held = inv.Slots[handSlot]
@@ -574,9 +571,6 @@ func (c *client) shelfSwapHotbar(x, y, z int32) bool {
 			continue
 		}
 		touched = append(touched, shelfBE{i, pos[0], pos[1], pos[2], be})
-	}
-	if hook := c.srv.shelfSwapHook; hook != nil {
-		hook()
 	}
 	var payloads [][]byte
 	var anySwapped bool

@@ -166,33 +166,6 @@ func (s *Server) relayCommandChat(kind string, sender protocol.Text, message *ch
 	}
 }
 
-// sendPlayerChat writes one Player Chat Message (layout in
-// playerChatPayload): chat type, sender name and profile, body with
-// timestamp and salt, and a direct message's target. resolved is the
-// selector-resolved component form, sent beside the typed body.
-// vanilla: ServerGamePacketListenerImpl.sendPlayerChatMessage
-func (c *client) sendPlayerChat(chatType string, sender protocol.Text, senderID uuid.UUID, body string, timestamp, salt int64, resolved protocol.Text, target *protocol.Text) {
-	// The global index is this connection's counter, counting only messages
-	// past the full-chat gate, so it is taken here. The lock covers index and
-	// queueing: two senders must not queue index 6 before 5, which the client
-	// treats as multiplayer.disconnect.bad_chat_index.
-	// vanilla: ServerGamePacketListenerImpl.nextChatIndex
-	c.srv.chatOrderMu.Lock()
-	defer c.srv.chatOrderMu.Unlock()
-	if !c.chatReady || c.kicked.Load() {
-		return
-	}
-	c.chatMu.Lock()
-	defer c.chatMu.Unlock()
-	globalIndex := c.nextChatIndex
-	c.nextChatIndex++
-	c.sendImmediateOutbound(outbound{
-		id:   protocol.IDPlayPlayerChat,
-		data: playerChatPayload(globalIndex, sender, senderID, chatType, body, timestamp, salt, resolved, target),
-		raw:  true,
-	})
-}
-
 // playerChatPayload builds an unsigned Player Chat Message: per-recipient
 // global index, sender UUID, the unsigned link's zero chain index, the body
 // with its timestamp and salt, and nothing signed (no signature,

@@ -431,20 +431,8 @@ func (s *Server) arrowPlayerOutcome(hit arrowPlayerHit) arrowOutcome {
 	return arrowRefused
 }
 
-// bounceRefused is the refusal pass: the refused shafts bounce under the
-// arrow lock, as the hurts ran without it and a /kill, a teleport or an
-// explosion's push that landed while they did must not write the same shaft
-// as the bounce. The seam is taken out under the lock, for the tests arm it
-// whenever they will; it runs outside it, so its window stays lock-free.
+// bounceRefused bounces the refused shafts under the arrow lock: the hurts ran without it.
 func (fx *arrowEffects) bounceRefused(s *Server) {
-	if len(fx.refused) > 0 {
-		s.arrowsMu.Lock()
-		seam := s.arrowRefusalSeam
-		s.arrowsMu.Unlock()
-		if seam != nil {
-			seam()
-		}
-	}
 	s.arrowsMu.Lock()
 	for _, it := range fx.refused {
 		it.arrow.Bounce(it.w)

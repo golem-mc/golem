@@ -369,17 +369,6 @@ type Server struct {
 	// forceGameMode is the force-gamemode setting.
 	forceGameMode atomic.Bool
 
-	// Test hooks, nil otherwise. dispenseActHook runs between a dispense
-	// visit's decision and act, where a container click lands;
-	// dispenseDecideHook runs between the entity's lookup and its lock, where a
-	// break or unload removes it.
-	dispenseActHook    func()
-	dispenseDecideHook func()
-
-	// shelfSwapHook, test-only, runs between a shelf swap readying its block
-	// entities and locking them, where a break or unload removes one.
-	shelfSwapHook func()
-
 	// beforeAckHook, test-only, runs just before a block interaction's
 	// acknowledgement, where a handler's late change lands.
 	beforeAckHook func()
@@ -460,16 +449,6 @@ type Server struct {
 	// pickupSeam, test-only, opens the window between a pickup's claim on an
 	// item and giving its stack, which a command's goroutine can win.
 	pickupSeam func(itemID int32)
-
-	// vitalsSeam, test-only, opens the window between a vitals tick reading a
-	// body's bars and comparing them, which a death from another connection can
-	// win.
-	vitalsSeam func(name string)
-
-	// relightSeam, test-only, reports each block-change batch's relight
-	// bookings and changes, so a test can check them without the light pool's
-	// timing.
-	relightSeam func(booked int, changes []world.BlockChange)
 	// relightsRun counts the relights relightAreaAsync submitted, skips
 	// excluded; test-only, read through RelightsRun.
 	relightsRun atomic.Int64
@@ -500,62 +479,24 @@ type Server struct {
 	// packet and its first chunk.
 	chunkBatchSeam func()
 
-	// leaveSeam, test-only, opens the window between a departure's save and
-	// its removal from the player list, where a save still seeing the player
-	// must not overwrite the departure's file.
-	leaveSeam func()
-
 	// leaveWaitSeam, test-only, opens the window between a departure's
 	// announcement and its wait for the released chunks' saves, where a player
 	// arriving meanwhile must not be told of the departure.
 	leaveWaitSeam func()
 
-	// arrowRefusalSeam, test-only, opens the window between a refused hurt and
-	// the tick's deflection, which a command's goroutine can win.
-	arrowRefusalSeam func()
-
-	// blastSpillSeam, test-only, runs after a blast reads a destroyed
-	// container's slots and before giving them up, where a hopper's or
-	// dispenser's turn must find the container gone.
-	blastSpillSeam func(*world.BlockEntity)
-
-	// playerTrackSeam, test-only, opens the window in the players' tracking
-	// pass between its snapshot and settling, which a dimension change on
-	// another goroutine can win. s.mu guards it, as the tick reads it each pass.
-	playerTrackSeam func()
-
 	// corpseExpirySeam runs after the tick finds a corpse due for removal.
 	// s.mu guards it.
 	corpseExpirySeam func()
-
-	// playerSendSeam, test-only, opens the window in the tracking pass between
-	// deciding a pairing and sending it, which a step on another goroutine can
-	// win. s.mu guards it, as the tick reads it each pass.
-	playerSendSeam func()
-
-	// playerJoinSeam, test-only, opens the window in a join between spawning a
-	// body and finishing the newcomer's view, which the body's own connection
-	// can win. s.mu guards it; the join reads it once per body.
-	playerJoinSeam func()
 
 	// playerJoinBodiesSeam, test-only, opens the window in a join after the tab
 	// list and before spawning others' bodies, which a dimension arrival can
 	// win. s.mu guards it; the join reads it once.
 	playerJoinBodiesSeam func()
 
-	// clickSeam, test-only, opens the window between a container click's block
-	// entity lookup and its lock, which a blast removing the container can win.
-	clickSeam func(*world.BlockEntity)
-
 	// blockEntityTickSeam, test-only, runs before each entity's turn in the
 	// block-entity pass, where a break may have removed it since the list was
 	// read.
 	blockEntityTickSeam func(*world.BlockEntity)
-
-	// minecartCrossSeam, test-only, opens the window in a cart's crossing
-	// after copying its riders and before carrying each, which a rider's own
-	// crossing on another goroutine can win.
-	minecartCrossSeam func()
 	// minecartBoardSeam, test-only, opens the window between a crossing
 	// twin's registration and the seating of its riders.
 	minecartBoardSeam func()
@@ -1705,11 +1646,6 @@ type client struct {
 
 	// tp is the teleport waiting on the client's accept.
 	tp teleportWait
-
-	// moveSeam, test-only, opens the window in a step between setting the
-	// position and telling holders, where the pairing pass reads a stale
-	// baseline. Guarded by tp.mu, which move holds over the whole step.
-	moveSeam func()
 
 	// trackMu guards tracked, seenBy and the sentFire, sentAir and shown
 	// baselines below: the read loop sets them on a step and a respawn,

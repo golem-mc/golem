@@ -62,9 +62,6 @@ func (s *Server) runDispense(w *world.World, d world.Dispense) {
 	if be == nil {
 		return
 	}
-	if decideHook := s.dispenseDecideHook; decideHook != nil {
-		decideHook()
-	}
 	dice := s.dispenseRng
 
 	var visit dispenseVisit
@@ -86,9 +83,6 @@ func (s *Server) runDispense(w *world.World, d world.Dispense) {
 		return
 	}
 
-	if dispenseActHook := s.dispenseActHook; dispenseActHook != nil {
-		dispenseActHook()
-	}
 	var act dispenseAct
 	if cancelled := s.pluginDispense(w, &visit, &d, dropper); cancelled {
 		// The item goes back to its slot; nothing fires and nothing sounds.

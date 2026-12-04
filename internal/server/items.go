@@ -1701,15 +1701,6 @@ func (s *Server) teleportItem(it *itemEntity, to player.Position, by string) {
 	logTeleported("item", to, by)
 }
 
-// entityTeleportPayload builds the entity_position_sync packet that tells a
-// client where an entity it was shown has ended up.
-func entityTeleportPayload(id int32, to player.Position, onGround bool) []byte {
-	var b protocol.Buffer
-	b.Grow(teleportEntityLen)
-	protocol.PutEntityPositionSync(&b, id, to.X, to.Y, to.Z, to.Yaw, to.Pitch, onGround)
-	return b.Bytes()
-}
-
 // itemTwinAt builds the item entity that continues this one's stack in
 // another dimension, its feet at pos: a new entity — new ID, the same UUID
 // — raised from the old one's entity tag, the same save and load a chunk's

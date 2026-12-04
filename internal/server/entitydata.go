@@ -97,17 +97,6 @@ const (
 	defaultFallingFallHurtMax = 40
 )
 
-// entityBaseTag writes the common Entity.saveWithoutId fields this server
-// has values for. fall_distance is a double and always 0 here
-// (fallingTag overrides it). NoGravity is written only when set, the shape
-// the entity files of a plain body carry.
-func entityBaseTag(id string, x, y, z, vx, vy, vz float64, yaw, pitch float32,
-	identity uuid.UUID, onGround bool, portalCooldown, fire int, noGravity bool) nbt.Compound {
-	tag := nbt.Compound{}
-	writeEntityBaseTag(tag, id, x, y, z, vx, vy, vz, yaw, pitch, identity, onGround, portalCooldown, fire, 0, noGravity)
-	return tag
-}
-
 // writeEntityBaseTag writes Entity.saveAsPassenger and saveWithoutId in insertion order.
 func writeEntityBaseTag(tag nbt.CompoundTag, id string, x, y, z, vx, vy, vz float64, yaw, pitch float32,
 	identity uuid.UUID, onGround bool, portalCooldown, fire, invulnerableTime int, noGravity bool) {
@@ -563,14 +552,6 @@ func fireworkTagAs(ent *fireworkEntity, id string) *nbt.OrderedCompound {
 	return tag
 }
 
-// bobberTag writes a fishing bobber's compound: the shared saved fields,
-// then the fall distance the hook's own physics accumulated. The body it is
-// caught in and its water countdowns are left out: they have no key names in
-// this server's references.
-func bobberTag(ent *bobberEntity) *nbt.OrderedCompound {
-	return bobberTagAs(ent, bobberEntityID)
-}
-
 func bobberTagAs(ent *bobberEntity, id string) *nbt.OrderedCompound {
 	h := ent.hook
 	tag := orderedEntityBaseTag(id,
@@ -579,14 +560,6 @@ func bobberTagAs(ent *bobberEntity, id string) *nbt.OrderedCompound {
 	putEntityOptions(tag, ent.custom, false, false, entityLook{}, ent.tags)
 	tag.Set("fall_distance", nbt.Double(h.FallDistance()))
 	return tag
-}
-
-// knotTag writes a leash knot's compound: the shared saved fields alone. The
-// knot's own held position is the base position already written, not a key
-// of its own.
-// vanilla: LeashFenceKnotEntity.addAdditionalSaveData
-func knotTag(ent *knotEntity) *nbt.OrderedCompound {
-	return knotTagAs(ent, knotEntityID)
 }
 
 func knotTagAs(ent *knotEntity, id string) *nbt.OrderedCompound {
@@ -1393,14 +1366,6 @@ func armorStandPoseTag(s *entity.ArmorStand) *nbt.OrderedCompound {
 		}
 	}
 	return pose
-}
-
-// heldEquipmentTag writes the six held and worn slots of a living body.
-// vanilla: EntityEquipment.CODEC
-func heldEquipmentTag(mainHand, offHand protocol.ItemStack, worn [4]protocol.ItemStack) nbt.Compound {
-	equipment := nbt.Compound{}
-	writeHeldEquipment(equipment, mainHand, offHand, worn)
-	return equipment
 }
 
 func writeHeldEquipment(equipment nbt.CompoundTag, mainHand, offHand protocol.ItemStack, worn [4]protocol.ItemStack) {
