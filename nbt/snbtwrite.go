@@ -167,6 +167,9 @@ func dropZeroSign(f float64) float64 {
 // decimal, plain from 1e-3 up to 1e7 and scientific outside, always with a
 // digit after the point.
 func JavaFloatText(f float64, bits int) string {
+	if bits == 32 {
+		f = float64(float32(f))
+	}
 	switch {
 	case math.IsNaN(f):
 		return "NaN"
