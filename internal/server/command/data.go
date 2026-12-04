@@ -459,25 +459,27 @@ func (t dataTarget) getData() nbt.CompoundTag {
 	}
 }
 
-// readData keeps storage reads under their lock; fn must not retain tags or
-// call Source methods.
+// readData visits the saved block tag or locked storage without copying it;
+// fn must not retain those tags or call Source methods.
 func (t dataTarget) readData(fn func(nbt.CompoundTag)) {
-	if t.kind == dataTargetStorage {
+	switch t.kind {
+	case dataTargetBlock:
+		tag, _ := t.src.BlockEntityTagAt(t.x, t.y, t.z)
+		fn(tag)
+	case dataTargetStorage:
 		t.src.ReadCommandStorage(t.id, fn)
-	} else {
+	default:
 		fn(t.getData())
 	}
 }
 
-// getTag snapshots only the tag at path before releasing the storage lock.
+// getTag snapshots only the selected block or storage tag.
 func (t dataTarget) getTag(path nbtPath) (nbt.Tag, *pathError) {
-	if t.kind != dataTargetStorage {
-		if t.kind == dataTargetEntity {
-			if base, ok := t.entity.(BaseDataTarget); ok {
-				if key, scoped := path.rootKey(); scoped && !path.hasRootMatch() {
-					if entry, ok := base.BaseDataTag(key); ok {
-						return getEntryTag(path, key, entry)
-					}
+	if t.kind == dataTargetEntity {
+		if base, ok := t.entity.(BaseDataTarget); ok {
+			if key, scoped := path.rootKey(); scoped && !path.hasRootMatch() {
+				if entry, ok := base.BaseDataTag(key); ok {
+					return getEntryTag(path, key, entry)
 				}
 			}
 		}
@@ -787,7 +789,7 @@ func runDataModify(src Source, input string, args []string, tokens []Token) (int
 			var sourceRefusal *pathError
 			source.readData(func(data nbt.CompoundTag) {
 				values, sourceRefusal = fromSourcesOf(data, sourcePath)
-				if source.kind == dataTargetStorage {
+				if source.kind == dataTargetStorage || source.kind == dataTargetBlock {
 					for i, value := range values {
 						values[i] = nbt.Snapshot(value)
 					}
