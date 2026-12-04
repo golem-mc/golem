@@ -133,7 +133,7 @@ func TestOakLeavesDropTheirChances(t *testing.T) {
 	)
 
 	// Persistent leaves, so no decay rolls the shared loot dice between
-	// the breaks and the seed's chances land the same every run.
+	// the breaks. vanilla: LeavesBlock.isRandomlyTicking
 	leaves, ok := registry.FindState("minecraft:oak_leaves", map[string]string{"persistent": "true"})
 	if !ok {
 		t.Fatal("the block registry has no persistent oak leaves")
@@ -158,8 +158,8 @@ func TestOakLeavesDropTheirChances(t *testing.T) {
 	}
 
 	c := connect().Join("Arborist")
-	srv.LootSequenceSeed("minecraft:blocks/oak_leaves", 123)
 	servertest.HoldTicks(t, srv)
+	srv.LootSequenceSeed("minecraft:blocks/oak_leaves", 123)
 
 	breakLeaf := func(z int32, visit func(protocol.ItemStack) bool) {
 		t.Helper()
@@ -167,7 +167,7 @@ func TestOakLeavesDropTheirChances(t *testing.T) {
 		c.BreakBlock(x, y, z)
 		// Finish the delayed survival dig before starting the next one.
 		servertest.CollectDropsTicks(c, srv, leafTicks, visit)
-		if state := srv.BlockAt(x, y, z); state != 0 {
+		if state := srv.BlockAt(x, y, z); state != registry.BlockStates["minecraft:air"] {
 			t.Fatalf("leaf at (%d, %d, %d) did not break within %d ticks (state %d)", x, y, z, leafTicks, state)
 		}
 	}

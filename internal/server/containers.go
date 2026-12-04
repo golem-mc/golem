@@ -2252,19 +2252,7 @@ func (s *Server) containerViewers(w *world.World, x, y, z int32, except *client,
 
 	var buf [8]containerViewer
 	candidates := s.viewers.at(buf[:0], w, x, y, z)
-	if len(candidates) == 0 {
-		return
-	}
-	// Compact the validated viewers in place: the copy is already ours.
-	recipients := candidates[:0]
-	s.mu.RLock()
-	for _, v := range candidates {
-		if v.c != except && s.clients[v.c.player.UUID] == v.c && v.c.openContainerWindow() == v.window {
-			recipients = append(recipients, v)
-		}
-	}
-	s.mu.RUnlock()
-	for _, v := range recipients {
+	for _, v := range s.validContainerViewers(candidates, except) {
 		fn(v.c)
 	}
 }

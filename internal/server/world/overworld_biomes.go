@@ -1,6 +1,8 @@
 package world
 
 import (
+	"slices"
+
 	"github.com/golem-mc/golem/internal/server/world/terrain"
 	"github.com/golem-mc/golem/registry"
 )
@@ -73,17 +75,29 @@ func (g *OverworldGenerator) computeBiomes(cx, cz int32, grid *biomeGrid) (mask 
 }
 
 // assignBiomes stores a computed grid in every cell of the chunk.
-// vanilla: ChunkAccess.fillBiomesFromNoise
+// vanilla: LevelChunkSection.fillBiomesFromNoise
 func (g *OverworldGenerator) assignBiomes(c *Chunk, grid *biomeGrid) {
-	for x := range grid {
-		for y := range grid[x] {
-			for z, b := range grid[x][y] {
-				c.SetCellBiome(int32(x)*4, worldMinY+int32(y)*4, int32(z)*4, g.biomeIDs[b])
+	const quartsPerSection = sectionSize / 4
+	var cells [biomesPerSection]int32
+	for i := range c.sections {
+		y0 := i * quartsPerSection
+		cell := 0
+		// Match biomeCell order, with x varying fastest.
+		for y := y0; y < y0+quartsPerSection; y++ {
+			for z := range quartsPerSection {
+				for x := range quartsPerSection {
+					cells[cell] = g.biomeIDs[grid[x][y][z]]
+					cell++
+				}
 			}
 		}
-	}
-	for i := range c.sections {
-		c.sections[i].settleBiomes()
+		s := &c.sections[i]
+		if uniform(cells[:], cells[0]) {
+			s.biome, s.biomes = cells[0], nil
+		} else {
+			s.biomes = slices.Clone(cells[:])
+		}
+		s.biomeGrid.Store(nil)
 	}
 }
 

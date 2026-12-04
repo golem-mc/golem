@@ -785,22 +785,6 @@ func (s *section) setCell(cell int, biome int32) {
 	s.biomeGrid.Store(nil)
 }
 
-// settleBiomes drops a cell array holding one biome, so a generator writing
-// whole bands leaves a uniform section and wire and disk carry the single
-// value.
-func (s *section) settleBiomes() {
-	if s.biomes == nil {
-		return
-	}
-	for _, biome := range s.biomes {
-		if biome != s.biomes[0] {
-			return
-		}
-	}
-	s.biome, s.biomes = s.biomes[0], nil
-	s.biomeGrid.Store(nil)
-}
-
 // putBiomes writes the 64-cell biome grid: uniform as its one biome, mixed as a
 // palette and packed indices, or raw IDs once more biomes appear than the 3-bit
 // palette holds.

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"math"
 	"slices"
 
@@ -156,7 +157,7 @@ func (s *Server) hopperCartSuck(it *minecartEntity) {
 
 // syncCartViewers tells every player viewing a cart which slots changed.
 func (s *Server) syncCartViewers(it *minecartEntity) {
-	s.syncVehicleViewers(func(w *openWindow) bool { return w.cart == it }, func() []protocol.ItemStack {
+	s.syncVehicleViewers(vehicleViewerKey{cart: it}, func() []protocol.ItemStack {
 		s.minecartsMu.Lock()
 		defer s.minecartsMu.Unlock()
 		return slices.Clone(it.cargo.slots)
@@ -165,24 +166,13 @@ func (s *Server) syncCartViewers(it *minecartEntity) {
 
 // syncVehicleViewers sends cargo changes after the vehicle lock is released.
 // vanilla: AbstractContainerMenu.broadcastChanges
-func (s *Server) syncVehicleViewers(matches func(*openWindow) bool, slots func() []protocol.ItemStack) {
+func (s *Server) syncVehicleViewers(k vehicleViewerKey, slots func() []protocol.ItemStack) {
 	if s.openContainerWindows.Load() == 0 {
 		return
 	}
-	type viewer struct {
-		c      *client
-		window *openWindow
-	}
-	var buf [8]viewer
-	recipients := buf[:0]
-	s.mu.RLock()
-	for _, c := range s.clients {
-		window := c.openContainerWindow()
-		if window != nil && matches(window) {
-			recipients = append(recipients, viewer{c: c, window: window})
-		}
-	}
-	s.mu.RUnlock()
+	var buf [8]containerViewer
+	candidates := s.viewers.vehicle(buf[:0], k)
+	recipients := s.validContainerViewers(candidates, nil)
 	if len(recipients) == 0 {
 		return
 	}
@@ -384,46 +374,69 @@ func (s *Server) entityContainerAt(w *world.World, cx, cy, cz float64, except *m
 		}
 		var nearby [2]containerTarget
 		found := nearby[:0]
-		collectCart := func(it *minecartEntity) bool {
+		matchesCart := func(it *minecartEntity) bool {
 			if it == except || it.w != w || it.cart.Dead || it.cargo.slots == nil {
-				return true
+				return false
 			}
 			minX, minY, minZ, maxX, maxY, maxZ := it.cart.Box()
-			if boxMeets(minX, minY, minZ, maxX, maxY, maxZ, cx, cy, cz) {
-				found = append(found, cartTarget{s: s, it: it})
-			}
-			return len(found) < 2
+			return boxMeets(minX, minY, minZ, maxX, maxY, maxZ, cx, cy, cz)
 		}
-		collectBoat := func(it *boatEntity) bool {
+		matchesBoat := func(it *boatEntity) bool {
 			if it.w != w || it.boat.Dead || it.cargo == nil {
-				return true
+				return false
 			}
 			minX, minY, minZ, maxX, maxY, maxZ := it.boat.Box()
-			if boxMeets(minX, minY, minZ, maxX, maxY, maxZ, cx, cy, cz) {
+			return boxMeets(minX, minY, minZ, maxX, maxY, maxZ, cx, cy, cz)
+		}
+		appendCart := func(it *minecartEntity) {
+			if matchesCart(it) {
+				found = append(found, cartTarget{s: s, it: it})
+			}
+		}
+		appendBoat := func(it *boatEntity) {
+			if matchesBoat(it) {
 				found = append(found, boatTarget{s: s, it: it})
 			}
-			return len(found) < 2
 		}
-		ordered := true
-		if !indexed {
-			box := [6]float64{cx - 0.5, cy - 0.5, cz - 0.5, cx + 0.5, cy + 0.5, cz + 0.5}
-			if area, ok := smallChunkArea(&box); ok {
-				bodiesInChunks(&s.minecartChunks, nil, &area, collectCart)
-				if len(found) < 2 {
-					bodiesInChunks(&s.boatChunks, nil, &area, collectBoat)
+		if indexed {
+			carts.each(appendCart)
+			boats.each(appendBoat)
+		} else if area, ok := smallChunkArea(&[6]float64{cx - 0.5, cy - 0.5, cz - 0.5, cx + 0.5, cy + 0.5, cz + 0.5}); ok {
+			var cartHits [2]*minecartEntity
+			var boatHits [2]*boatEntity
+			foundCarts, foundBoats := cartHits[:0], boatHits[:0]
+			bodiesInChunks(&s.minecartChunks, nil, &area, func(it *minecartEntity) bool {
+				if matchesCart(it) {
+					foundCarts = append(foundCarts, it)
 				}
-				ordered = len(found) >= 2
+				return true
+			})
+			bodiesInChunks(&s.boatChunks, nil, &area, func(it *boatEntity) bool {
+				if matchesBoat(it) {
+					foundBoats = append(foundBoats, it)
+				}
+				return true
+			})
+			// Chunk traversal order differs from list order, which the random draw indexes.
+			if len(foundCarts) > 1 {
+				slices.SortFunc(foundCarts, func(a, b *minecartEntity) int { return cmp.Compare(a.order, b.order) })
 			}
-			if ordered {
-				// The same random draw must still select the same vehicle.
-				found = found[:0]
-				carts.more = s.minecarts
-				boats.more = s.boats
+			if len(foundBoats) > 1 {
+				slices.SortFunc(foundBoats, func(a, b *boatEntity) int { return cmp.Compare(a.order, b.order) })
 			}
-		}
-		if ordered {
-			carts.each(func(it *minecartEntity) { collectCart(it) })
-			boats.each(func(it *boatEntity) { collectBoat(it) })
+			for _, it := range foundCarts {
+				found = append(found, cartTarget{s: s, it: it})
+			}
+			for _, it := range foundBoats {
+				found = append(found, boatTarget{s: s, it: it})
+			}
+		} else {
+			for _, it := range s.minecarts {
+				appendCart(it)
+			}
+			for _, it := range s.boats {
+				appendBoat(it)
+			}
 		}
 		s.minecartsMu.Unlock()
 		if locked {
