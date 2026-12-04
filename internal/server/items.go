@@ -465,7 +465,7 @@ func (s *Server) tickItems() {
 		body := itemTracker.body(it)
 		mt := body.schedule(it.item.TakeSync())
 		var motion []byte
-		if mt.gate && it.motionDue(it.item.VX, it.item.VY, it.item.VZ, true) {
+		if mt.gate && !mt.rotationOnly && it.motionDue(it.item.VX, it.item.VY, it.item.VZ, true) {
 			motion = entityVelocityPayload(it.item.ID, it.item.VX, it.item.VY, it.item.VZ)
 		}
 		for _, i := range body.watchers(near) {
@@ -486,10 +486,14 @@ func (s *Server) tickItems() {
 		n := neighbours[it.w]
 		asks.hearHurts(it)
 		var events []entity.ItemEvent
-		if it.riding() {
-			events = it.item.RideTick(colliders[it.w])
+		w := colliders[it.w]
+		if mount := it.mount.Load(); mount != nil {
+			if indexed, ok := w.(*mobCollisionWorld); ok {
+				w = indexed.forItem(mount.itemCollisionRoot)
+			}
+			events = it.item.RideTick(w, n.query)
 		} else {
-			events = it.item.Step(colliders[it.w], n.query)
+			events = it.item.Step(w, n.query)
 		}
 		it.item.HurtAsk = nil
 		if fall := it.item.LandedFall; fall > 0 {

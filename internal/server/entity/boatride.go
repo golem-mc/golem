@@ -8,6 +8,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
+	"github.com/google/uuid"
 )
 
 // BoatCargoSlots is a chest boat's 27 slots (MenuProvider.Generic9x3).
@@ -162,7 +163,9 @@ type Bodies struct {
 	Skip  []int32  // indices of Boxes left out (the mover and its ride chain)
 	// Drop, when set, marks by index more Boxes left out; built once per
 	// snapshot, so a long list costs no scan per hit.
-	Drop []bool
+	Drop          []bool
+	RideRoots     map[int32]uuid.UUID
+	MoverRideRoot uuid.UUID
 }
 
 // BodyBoxes returns the snapshot's boxes whose insides meet box (touching
@@ -187,7 +190,8 @@ func (b Bodies) BodyBoxes(box AABB) []AABB {
 }
 
 func (b Bodies) dropped(i int32) bool {
-	return b.Drop != nil && b.Drop[i] || slices.Contains(b.Skip, i)
+	return b.MoverRideRoot != uuid.Nil && b.RideRoots[i] == b.MoverRideRoot ||
+		b.Drop != nil && b.Drop[i] || slices.Contains(b.Skip, i)
 }
 
 // ClampToBorder forwards to the world's, so a random teleport is still held
