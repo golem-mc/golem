@@ -2143,10 +2143,6 @@ func passWall(srcState uint16, axis int, positive bool, dstState uint16) bool {
 	return !cachedFaceOccludes(srcState, dstState, axis, positive)
 }
 
-// canMaybePassThrough is the coarse gate every fluid path runs: the cell ahead
-// is not a source of this fluid, can hold fluid, and shows a face both
-// collision shapes leave open.
-// vanilla: FlowingFluid.canMaybePassThrough
 func canMaybePassThrough(kind fluidKind, srcState uint16, axis int, positive bool, dstState uint16, dstFS fluidState) bool {
 	if dstFS.kind == kind && dstFS.isSource() {
 		return false
@@ -2371,7 +2367,7 @@ var spreadOffsets = func() (t [spreadSide * spreadSide][2]int8) {
 	return
 }()
 
-func (c *spreadContext) init(w fluidSpreadReader, x, y, z int32, kind fluidKind) {
+func (c *spreadContext) init(w fluidSpreadReader, x, y, z int32, kind fluidKind, holdFlags *[registry.StateCount]uint8) {
 	c.w = w
 	c.world, _ = w.(*World)
 	c.y = y
@@ -2383,12 +2379,12 @@ func (c *spreadContext) init(w fluidSpreadReader, x, y, z int32, kind fluidKind)
 	c.belowYOff = int(uint32(y-1-worldMinY)&15) << 8
 	c.kind = kind
 	c.flowingType = fluidState{kind: kind, amount: 8, falling: true}
-	c.holdFlags = currentFluidHoldFlags()
+	c.holdFlags = holdFlags
 }
 
 func newSpreadContext(w fluidSpreadReader, x, y, z int32, kind fluidKind) spreadContext {
 	var c spreadContext
-	c.init(w, x, y, z, kind)
+	c.init(w, x, y, z, kind, currentFluidHoldFlags())
 	return c
 }
 
@@ -2581,10 +2577,6 @@ func (p *Physics) spreadToSides(x, y, z int32, state uint16, fs fluidState, chan
 	}
 }
 
-// fluidSideFlows plans a flood if the fluid has strength left (a full cell less
-// its drop-off; a falling column 7): to every direction tied for the nearest
-// hole, or all where none is in reach.
-// vanilla: FlowingFluid.spreadToSides, getSpread
 func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidState, b fluidBehaviour) (flows [4]fluidState, winners [4]bool) {
 	gate := fs.amount - b.dropOff
 	if fs.falling {
@@ -2593,6 +2585,7 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 	if gate <= 0 {
 		return flows, winners
 	}
+	holdFlags := currentFluidHoldFlags()
 	var sides [4]struct {
 		into, held     fluidState
 		state          uint16
@@ -2601,24 +2594,41 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 	anyDiffers := false
 	eligible := 0
 	var eligibleMask uint8
+	var conversionRead, converts bool
 	for i, d := range horizontal4 {
 		tx, tz := x+d[0], z+d[1]
 		tState := w.BlockAt(tx, y, tz)
+		if int(tState) >= len(holdFlags) {
+			continue
+		}
+		flags := holdFlags[tState]
+		if flags&holdsAny == 0 {
+			continue
+		}
+		container := flags&holdsContainer != 0
+		if container && (fs.kind != fluidWater || flags&holdsNoWater != 0) {
+			continue
+		}
 		tFS := fluidHolding(tState)
+		if tFS.kind == fs.kind && tFS.isSource() {
+			continue
+		}
 		axis, positive := faceOf(d[0], d[1])
-		if !canMaybePassThrough(fs.kind, state, axis, positive, tState, tFS) {
+		if !passWall(state, axis, positive, tState) {
 			continue
 		}
 		side := &sides[i]
-		if fluidContainer(tState) {
-			// vanilla: SimpleWaterloggedBlock.canPlaceLiquid accepts only source water.
-			source := fluidState{kind: fluidWater, amount: 8}
-			if fs.kind != fluidWater || !canHoldSpecific(tState, source) || !w.BoolRule(b.conversionRule) ||
+		if container {
+			if !conversionRead {
+				converts = w.BoolRule(b.conversionRule)
+				conversionRead = true
+			}
+			if !converts ||
 				!supportsFluidSource(w.BlockAt(tx, y-1, tz), fluidWater) ||
 				!hasTwoHorizontalSources(w, tx, y, tz, tState, fluidWater) {
 				continue
 			}
-			side.into = source
+			side.into = fluidState{kind: fluidWater, amount: 8}
 		}
 		side.state = tState
 		side.held = tFS
@@ -2627,7 +2637,6 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 		eligibleMask |= 1 << i
 		anyDiffers = anyDiffers || tFS.kind != fs.kind
 	}
-	// Every eligible side already holds this fluid, which no write replaces.
 	if !anyDiffers {
 		return flows, winners
 	}
@@ -2636,10 +2645,8 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 	if eligible > 1 {
 		var ctx spreadContext
 		c = &ctx
-		// Only ranking competing sides needs the slope-search cache.
-		c.init(w, x, y, z, fs.kind)
-		// A hole check reads only its own cell and the one below, so seed and
-		// test each side in turn; all are seeded before the slope search.
+		c.init(w, x, y, z, fs.kind, holdFlags)
+		// Seed every eligible side before the slope search.
 		for i := range horizontal4 {
 			side := &sides[i]
 			if !side.eligible {
@@ -2659,7 +2666,6 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 	} else {
 		for i := range horizontal4 {
 			side := &sides[i]
-			// A lone outlet wins at any distance; an immediate hole beats all others.
 			winners[i] = side.eligible && (!hasHole || side.hole)
 		}
 	}
@@ -2674,7 +2680,7 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 			continue
 		}
 		tx, tz := x+d[0], z+d[1]
-		if !fluidContainer(side.state) {
+		if side.into.kind == fluidNone {
 			side.into = newLiquidAt(w, tx, y, tz, side.state, b)
 		}
 		winners[i] = canReplaceWith(w, side.held, tx, y, tz, side.into.kind, false)
