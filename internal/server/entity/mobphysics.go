@@ -71,10 +71,6 @@ func blockExtent(state uint16) float64 {
 	return world.CollisionTop(state)
 }
 
-// onClimbable is LivingEntity.onClimbable: a ladder, vine, scaffolding, or
-// an open trapdoor over a ladder at the feet. The spider uses its climbing
-// flag instead.
-// vanilla: LivingEntity.onClimbable, Spider.onClimbable
 func (m *Mob) onClimbable(w World) bool {
 	if m.is(TypeSpider) {
 		return m.Climbing
@@ -82,13 +78,12 @@ func (m *Mob) onClimbable(w World) bool {
 	cell := m.cell()
 	state := w.BlockAt(cell.X, cell.Y, cell.Z)
 	var below uint16
-	if registry.BlockOf(state).InGroup(registry.GroupTrapdoor) {
+	if rules.ClimbReadsBelow(state) {
 		below = w.BlockAt(cell.X, cell.Y-1, cell.Z)
 	}
 	if !rules.IsClimbable(state, below) {
 		return false
 	}
-	// vanilla: LivingEntity.lastClimbablePos
 	m.climbedFrom = rules.BlockFallLocation(state)
 	return true
 }
@@ -245,7 +240,6 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 
 		m.move(w, scan, m.VX, m.VY, m.VZ)
 
-		// vanilla: LivingEntity.handleRelativeFrictionAndCalculateMovement
 		if (m.horizontalCollision || m.jump) && (m.onClimbable(w) || m.wasInPowderSnow && m.collideCtx().walker) {
 			m.VY = climbUp
 		}

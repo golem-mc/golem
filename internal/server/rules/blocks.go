@@ -60,14 +60,17 @@ func IsClimbable(state, below uint16) bool {
 	if b.InTag(climbableBlocks) {
 		return true
 	}
-	if !trapdoorBlocks[b] {
-		return false
-	}
-	if !registry.StateBool(state, registry.PropOpen) {
+	if !ClimbReadsBelow(state) {
 		return false
 	}
 	return registry.BlockOf(below) == registry.BlockLadder &&
 		registry.StateValue(below, registry.PropFacing) == registry.StateValue(state, registry.PropFacing)
+}
+
+// ClimbReadsBelow reports whether IsClimbable needs the block below the feet:
+// only an open trapdoor does.
+func ClimbReadsBelow(state uint16) bool {
+	return trapdoorBlocks[registry.BlockOf(state)] && registry.StateBool(state, registry.PropOpen)
 }
 
 var (

@@ -2,16 +2,13 @@ package mobs
 
 import (
 	"fmt"
+	"math"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAMobCollidingOnEnteringALadderCellIsLifted checks the climb lift reads
-// the cell the move ended in: a chicken pushed into a ladder cell against a
-// wall rises, one whose ladder is elsewhere stays on the floor.
-// vanilla: LivingEntity.handleRelativeFrictionAndCalculateMovement
-func TestAMobCollidingOnEnteringALadderCellIsLifted(t *testing.T) {
+func TestAMobCollidingOnEnteringOrLeavingALadderCellIsLiftedOnlyOnEntering(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")
 	servertest.HoldTicks(t, srv)
@@ -22,35 +19,49 @@ func TestAMobCollidingOnEnteringALadderCellIsLifted(t *testing.T) {
 		"fill 6 -60 6 12 -55 12 minecraft:air",
 		"fill 10 -60 8 10 -59 8 minecraft:stone",
 		"setblock 9 -60 8 minecraft:ladder[facing=west]",
-		"fill 10 -60 10 10 -59 10 minecraft:stone",
+		"fill 10 -60 11 10 -59 11 minecraft:stone",
+		"setblock 9 -60 11 minecraft:ladder[facing=west]",
+		"fill 7 -60 11 7 -59 11 minecraft:stone",
 	} {
 		if out := srv.RunRconLine(line); len(out) != 1 {
 			t.Fatalf("%s: %v", line, out)
 		}
 	}
-	for _, z := range []float64{8.5, 10.5} {
-		cmd := fmt.Sprintf(`summon minecraft:chicken 8.95 -60 %.1f {PersistenceRequired:1b,Motion:[1.0d,0d,0d]}`, z)
+	for _, c := range []struct {
+		x, z, vx float64
+	}{{8.95, 8.5, 1}, {9.1, 11.5, -1}} {
+		cmd := fmt.Sprintf(`summon minecraft:chicken %.2f -60 %.1f {PersistenceRequired:1b,Motion:[%.1fd,0d,0d]}`, c.x, c.z, c.vx)
 		if out := srv.RunRconLine(cmd); len(out) != 1 || out[0].Translate != "commands.summon.success" {
 			t.Fatalf("%s: %v", cmd, out)
 		}
 	}
-	servertest.RunTicks(t, srv, 3)
-
-	var enter, other float64
+	ids := map[string]int32{}
 	for _, m := range srv.Mobs() {
-		if m.Kind != "minecraft:chicken" {
-			continue
-		}
-		if m.Z < 9.5 {
-			enter = m.Y
-		} else {
-			other = m.Y
+		if m.Kind == "minecraft:chicken" {
+			ids[fmt.Sprint(m.Z)] = m.ID
 		}
 	}
-	if enter < -59.9 {
-		t.Errorf("the chicken entering the ladder is at Y %.3f, want lifted above -60", enter)
+	enter, ok := ids["8.5"]
+	if !ok {
+		t.Fatal("the chicken entering the ladder was not summoned")
 	}
-	if other > -59.99 {
-		t.Errorf("the chicken beside no ladder is at Y %.3f, want on the floor", other)
+	leave, ok := ids["11.5"]
+	if !ok {
+		t.Fatal("the chicken leaving the ladder was not summoned")
+	}
+	servertest.RunTicks(t, srv, 1)
+
+	for _, c := range []struct {
+		name string
+		id   int32
+		want float64
+	}{{"entering", enter, 0.1176}, {"leaving", leave, -0.04704}} {
+		_, vy, _, ok := srv.MobVelocity(c.id)
+		if !ok {
+			t.Fatalf("the chicken %s the ladder is gone", c.name)
+		}
+		if math.Abs(vy-c.want) > 1e-4 {
+			t.Errorf("the chicken %s the ladder has vertical velocity %.5f, want %.5f", c.name, vy, c.want)
+		}
 	}
 }
