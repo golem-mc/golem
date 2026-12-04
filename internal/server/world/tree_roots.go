@@ -121,7 +121,7 @@ func (m *mangroveRoots) placeRoot(t *treeBuild, p treePos) {
 }
 
 func parseRoots(o jobj) rootPlacer {
-	if o.str("type") != "minecraft:mangrove_root_placer" {
+	if jtype(o) != "mangrove_root_placer" {
 		panic("world: tree data: root placer " + o.str("type"))
 	}
 	mp := o.obj("mangrove_root_placement")
@@ -131,14 +131,14 @@ func parseRoots(o jobj) rootPlacer {
 		growThrough:  blockSetOf(mp["can_grow_through"]),
 		muddyIn:      blockSetOf(mp["muddy_roots_in"]),
 		muddy:        compileState(mp["muddy_roots_provider"]),
-		maxWidth:     mp.integer("max_root_width"),
-		maxLength:    mp.integer("max_root_length"),
-		skewChance:   float32(mp.num("random_skew_chance")),
+		maxWidth:     mp.intIn("max_root_width", 1, 12),
+		maxLength:    mp.intIn("max_root_length", 1, 64),
+		skewChance:   mp.floatIn("random_skew_chance", 0, 1),
 	}
 	if o.has("above_root_placement") {
 		a := o.obj("above_root_placement")
 		sp := compileState(a["above_root_provider"])
-		m.above, m.aboveChance = sp, float32(a.num("above_root_placement_chance"))
+		m.above, m.aboveChance = sp, a.floatIn("above_root_placement_chance", 0, 1)
 	}
 	return m
 }

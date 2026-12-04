@@ -11,15 +11,17 @@ import (
 func largeDripstoneFeature(o jobj) featureFn {
 	jonly(o, "replaceable_blocks", "floor_to_ceiling_search_range", "column_radius", "height_scale", "max_column_radius_to_cave_height_ratio", "stalactite_bluntness", "stalagmite_bluntness", "wind_speed", "min_radius_for_wind", "min_bluntness_for_wind")
 	blocks := speleothemBlocks{base: registry.BlockDripstoneBlock, replaceable: blockSetOf(o["replaceable_blocks"])}
-	search := int32(30)
-	if o.has("floor_to_ceiling_search_range") {
-		search = o.integer("floor_to_ceiling_search_range")
-	}
-	lo, hi := largeDripstoneRadiusBounds(o["column_radius"])
-	scale, downBlunt, upBlunt := compileFloat(o["height_scale"]), compileFloat(o["stalactite_bluntness"]), compileFloat(o["stalagmite_bluntness"])
-	speed := compileFloat(o["wind_speed"])
-	ratio := float32(o.num("max_column_radius_to_cave_height_ratio"))
-	minRadius, minBlunt := o.integer("min_radius_for_wind"), float64(float32(o.num("min_bluntness_for_wind")))
+	// vanilla: LargeDripstoneFeature.CODEC
+	search := o.intInOr("floor_to_ceiling_search_range", 1, 512, 30)
+	_ = compileIntIn(o["column_radius"], 1, 16)
+	// Placement draws a uniform radius bounded by the provider and cave height.
+	lo, hi := intProviderRange(o["column_radius"])
+	scale := compileFloatIn(o["height_scale"], 0, 20)
+	downBlunt := compileFloatIn(o["stalactite_bluntness"], .1, 10)
+	upBlunt := compileFloatIn(o["stalagmite_bluntness"], .1, 10)
+	speed := compileFloatIn(o["wind_speed"], 0, 2)
+	ratio := o.floatIn("max_column_radius_to_cave_height_ratio", .1, 1)
+	minRadius, minBlunt := o.intIn("min_radius_for_wind", 0, 100), float64(o.floatIn("min_bluntness_for_wind", 0, 5))
 	return func(r *decorRegion, p treePos) bool {
 		if !speleothemEmpty(r.get(p[0], p[1], p[2])) {
 			return false
@@ -52,30 +54,6 @@ func largeDripstoneFeature(o jobj) featureFn {
 		}
 		return true
 	}
-}
-
-// largeDripstoneRadiusBounds reads bounds without sampling the provider.
-func largeDripstoneRadiusBounds(v any) (int32, int32) {
-	if _, ok := v.(float64); ok {
-		n := jint(v)
-		return n, n
-	}
-	o := jobjOf(v)
-	switch jtype(o) {
-	case "constant":
-		jonly(o, "value")
-		n := o.integer("value")
-		return n, n
-	case "clamped":
-		jonly(o, "source", "min_inclusive", "max_inclusive")
-		lo, hi := largeDripstoneRadiusBounds(o["source"])
-		return max(lo, o.integer("min_inclusive")), min(hi, o.integer("max_inclusive"))
-	case "uniform":
-		jonly(o, "min_inclusive", "max_inclusive")
-		return o.integer("min_inclusive"), o.integer("max_inclusive")
-	}
-	modelFail("unhandled large dripstone radius provider %q", jtype(o))
-	return 0, 0
 }
 
 type dripstoneWind struct {

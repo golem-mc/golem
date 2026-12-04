@@ -496,32 +496,37 @@ func (u upwardsBranchingTrunk) placeBranch(t *treeBuild, treeHeight int32, out [
 }
 
 func parseTrunk(o jobj) trunkPlacer {
-	tb := trunkBase{base: o.integer("base_height"), randA: o.integer("height_rand_a"), randB: o.integer("height_rand_b")}
-	switch o.str("type") {
-	case "minecraft:poplar_trunk_placer":
-		return poplarTrunk{tb, compileInt(o["trunk_height_above_branches"]), compileInt(o["branch_amount"])}
-	case "minecraft:straight_trunk_placer":
+	// vanilla: TrunkPlacer.trunkPlacerParts
+	tb := trunkBase{base: o.intIn("base_height", 0, 32), randA: o.intIn("height_rand_a", 0, 24), randB: o.intIn("height_rand_b", 0, 24)}
+	switch jtype(o) {
+	case "poplar_trunk_placer":
+		return poplarTrunk{tb, compileIntIn(o["trunk_height_above_branches"], 0, 8), compileIntIn(o["branch_amount"], 1, 4)}
+	case "straight_trunk_placer":
 		return straightTrunk{tb}
-	case "minecraft:forking_trunk_placer":
+	case "forking_trunk_placer":
 		return forkingTrunk{tb}
-	case "minecraft:giant_trunk_placer":
+	case "giant_trunk_placer":
 		return giantTrunk{tb, false}
-	case "minecraft:mega_jungle_trunk_placer":
+	case "mega_jungle_trunk_placer":
 		return giantTrunk{tb, true}
-	case "minecraft:dark_oak_trunk_placer":
+	case "dark_oak_trunk_placer":
 		return darkOakTrunk{tb}
-	case "minecraft:fancy_trunk_placer":
+	case "fancy_trunk_placer":
 		return fancyTrunk{tb}
-	case "minecraft:cherry_trunk_placer":
+	case "cherry_trunk_placer":
 		start := parseUniformBounds(o["branch_start_offset_from_top"])
-		return cherryTrunk{tb, compileInt(o["branch_count"]), compileInt(o["branch_horizontal_length"]),
-			compileInt(o["branch_end_offset_from_top"]), start, uniformBounds{start.lo, start.hi - 1}}
-	case "minecraft:bending_trunk_placer":
-		return bendingTrunk{tb, int32(o.integerOr("min_height_for_leaves", 1)), compileInt(o["bend_length"])}
-	case "minecraft:upwards_branching_trunk_placer":
+		// vanilla: CherryTrunkPlacer.BRANCH_START_CODEC
+		if start.lo < -16 || start.hi > 0 || start.lo == start.hi {
+			modelFail("branch_start_offset_from_top must have two or more values within [-16, 0]")
+		}
+		return cherryTrunk{tb, compileIntIn(o["branch_count"], 1, 3), compileIntIn(o["branch_horizontal_length"], 2, 16),
+			compileIntIn(o["branch_end_offset_from_top"], -16, 16), start, uniformBounds{start.lo, start.hi - 1}}
+	case "bending_trunk_placer":
+		return bendingTrunk{tb, o.intInOr("min_height_for_leaves", 1, math.MaxInt32, 1), compileIntIn(o["bend_length"], 1, 64)}
+	case "upwards_branching_trunk_placer":
 		tb.growThrough = blockSetOf(o["can_grow_through"])
-		return upwardsBranchingTrunk{tb, compileInt(o["extra_branch_steps"]), compileInt(o["extra_branch_length"]),
-			float32(o.num("place_branch_per_log_probability"))}
+		return upwardsBranchingTrunk{tb, compileIntIn(o["extra_branch_steps"], 1, math.MaxInt32), compileIntIn(o["extra_branch_length"], 0, math.MaxInt32),
+			o.floatIn("place_branch_per_log_probability", 0, 1)}
 	}
 	panic("world: tree data: trunk placer " + o.str("type"))
 }

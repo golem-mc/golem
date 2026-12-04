@@ -3,6 +3,7 @@ package world
 import (
 	"maps"
 	"math/rand"
+	"slices"
 	"testing"
 
 	"github.com/golem-mc/golem/registry"
@@ -353,5 +354,89 @@ func TestLavaSpreadSkipsContainerReads(t *testing.T) {
 	}
 	if want := fluidHolding(lavaByLevel[2]); flows[1] != want {
 		t.Errorf("flow into east outlet = %+v, want %+v", flows[1], want)
+	}
+}
+
+func TestWaterSpreadIntoDrySlab(t *testing.T) {
+	source, falling := waterByLevel[0], waterByLevel[8]
+	slab := registry.BlockOakSlab.DefaultState()
+	walledSource := registry.MustState("minecraft:oak_stairs", map[string]string{
+		"facing": "west", "waterlogged": "true",
+	})
+	if !fluidHolding(walledSource).isSource() || passWall(slab, 0, true, walledSource) {
+		t.Fatal("east neighbor must hold a source behind its west face")
+	}
+	if !passWall(slab, 1, true, falling) {
+		t.Fatal("slab must have an open top face")
+	}
+	north, east, south, west := [3]int32{0, 64, -1}, [3]int32{1, 64, 0}, [3]int32{0, 64, 1}, [3]int32{-1, 64, 0}
+	origin, feeder := [3]int32{0, 64, 0}, [3]int32{1, 64, 1}
+	floor, above := [3]int32{0, 63, 1}, [3]int32{0, 65, 1}
+	feeders := [][3]int32{origin, feeder, {0, 64, 2}, {-1, 64, 1}}
+	for _, tc := range []struct {
+		name                string
+		floor, origin, east uint16
+		above               uint16
+		convert             bool
+		feederReads         int
+		waterlogs           bool
+	}{
+		{name: "unsupported", floor: airState, origin: source, east: source, convert: true},
+		{name: "conversion disabled", floor: stoneState, origin: source, east: source},
+		{name: "one source", floor: stoneState, origin: source, east: airState, convert: true, feederReads: 4},
+		{name: "blocked source", floor: stoneState, origin: source, east: walledSource, convert: true, feederReads: 4},
+		{name: "two sources", floor: stoneState, origin: source, east: source, convert: true, feederReads: 2, waterlogs: true},
+		{name: "two sources over water", floor: source, origin: source, east: source, convert: true, feederReads: 2, waterlogs: true},
+		{name: "falling feeder overhead", floor: stoneState, origin: source, east: airState, above: falling, convert: true, feederReads: 4},
+		{name: "three misses", floor: stoneState, origin: waterByLevel[1], east: airState, above: falling, convert: true, feederReads: 3},
+		{name: "two sources with falling feeder overhead", floor: stoneState, origin: source, east: source, above: falling, convert: true, feederReads: 2, waterlogs: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := &fluidPourTestReader{convert: tc.convert, cells: map[[3]int32]uint16{
+				origin: tc.origin, north: stoneState, east: stoneState, south: slab, west: stoneState,
+				floor: tc.floor, above: tc.above, feeder: tc.east,
+				feeders[2]: stoneState, feeders[3]: stoneState,
+			}}
+			fs := fluidHolding(tc.origin)
+			check := func(t *testing.T, want [4]bool) {
+				t.Helper()
+				flows, winners := fluidSideFlows(r, 0, 64, 0, tc.origin, fs, fluidBehaviours[fluidWater])
+				if winners != want {
+					t.Errorf("winning directions = %v, want %v", winners, want)
+				}
+				if want[2] && flows[2] != fluidHolding(source) {
+					t.Errorf("flow into slab = %+v, want source water", flows[2])
+				}
+				expected := fluidState{kind: fluidWater, amount: fs.amount - 1}
+				if want[0] && flows[0] != expected {
+					t.Errorf("flow into ordinary outlet = %+v, want %+v", flows[0], expected)
+				}
+			}
+			check(t, [4]bool{2: tc.waterlogs})
+			wantReads := [][3]int32{north, east, south}
+			if tc.convert {
+				wantReads = append(wantReads, floor)
+				wantReads = append(wantReads, feeders[:tc.feederReads]...)
+			}
+			wantReads = append(wantReads, west)
+			if !slices.Equal(r.reads, wantReads) {
+				t.Errorf("block reads = %v, want %v", r.reads, wantReads)
+			}
+
+			// A boxed ordinary outlet ties with the slab until it has a drop.
+			northFloor := [3]int32{0, 63, -1}
+			r.cells[north] = airState
+			r.cells[northFloor] = stoneState
+			r.cells[[3]int32{0, 64, -2}] = stoneState
+			r.cells[[3]int32{1, 64, -1}] = stoneState
+			r.cells[[3]int32{-1, 64, -1}] = stoneState
+			t.Run("tied ordinary outlet", func(t *testing.T) {
+				check(t, [4]bool{0: true, 2: tc.waterlogs})
+			})
+			delete(r.cells, northFloor)
+			t.Run("ordinary outlet with drop", func(t *testing.T) {
+				check(t, [4]bool{0: true})
+			})
+		})
 	}
 }

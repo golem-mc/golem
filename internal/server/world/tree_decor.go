@@ -1,6 +1,7 @@
 package world
 
 import (
+	"math"
 	"slices"
 
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
@@ -311,38 +312,47 @@ func (d cocoaDeco) place(c *decoratorCtx) {
 }
 
 func parseDecorator(o jobj) treeDecorator {
-	dirs := func(k string) []treePos {
-		var out []treePos
-		for _, n := range o.arr(k) {
-			out = append(out, treeDirStep[n.(string)])
+	dirs := func() []treePos {
+		values := o.arr("directions")
+		if len(values) == 0 {
+			modelFail("directions must not be empty")
+		}
+		out := make([]treePos, 0, len(values))
+		for _, v := range values {
+			name, _ := v.(string)
+			dir, ok := treeDirStep[name]
+			if !ok {
+				modelFail("unknown direction %q", v)
+			}
+			out = append(out, dir)
 		}
 		return out
 	}
-	switch o.str("type") {
-	case "minecraft:beehive":
-		return beehiveDeco{float32(o.num("probability"))}
-	case "minecraft:leave_vine":
-		return leaveVineDeco{float32(o.num("probability"))}
-	case "minecraft:trunk_vine":
+	switch jtype(o) {
+	case "beehive":
+		return beehiveDeco{o.floatIn("probability", 0, 1)}
+	case "leave_vine":
+		return leaveVineDeco{o.floatIn("probability", 0, 1)}
+	case "trunk_vine":
 		return trunkVineDeco{}
-	case "minecraft:alter_ground":
+	case "alter_ground":
 		return alterGroundDeco{compileOptState(o["provider"])}
-	case "minecraft:place_on_ground":
-		return placeOnGroundDeco{o.integerOr("tries", 128), o.integerOr("radius", 2), o.integerOr("height", 1), compileState(o["block_state_provider"])}
-	case "minecraft:attached_to_leaves":
-		return attachedToLeavesDeco{float32(o.num("probability")), o.integer("exclusion_radius_xz"), o.integer("exclusion_radius_y"),
-			compileState(o["block_provider"]), o.integer("required_empty_blocks"), dirs("directions")}
-	case "minecraft:attached_to_logs":
-		return attachedToLogsDeco{float32(o.num("probability")), compileState(o["block_provider"]), dirs("directions")}
-	case "minecraft:cocoa":
-		return cocoaDeco{float32(o.num("probability"))}
-	case "minecraft:pale_moss":
-		return paleMossDeco{float32(o.num("leaves_probability")), float32(o.num("trunk_probability")),
-			float32(o.num("ground_probability")), compileConfigured("minecraft:pale_moss_patch")}
-	case "minecraft:creaking_heart":
-		return creakingHeartDeco{float32(o.num("probability"))}
-	case "minecraft:shelf_mushroom":
-		return shelfMushroomDeco{float32(o.num("probability"))}
+	case "place_on_ground":
+		return placeOnGroundDeco{o.intInOr("tries", 1, math.MaxInt32, 128), o.intInOr("radius", 0, math.MaxInt32, 2), o.intInOr("height", 0, math.MaxInt32, 1), compileState(o["block_state_provider"])}
+	case "attached_to_leaves":
+		return attachedToLeavesDeco{o.floatIn("probability", 0, 1), o.intIn("exclusion_radius_xz", 0, 16), o.intIn("exclusion_radius_y", 0, 16),
+			compileState(o["block_provider"]), o.intIn("required_empty_blocks", 1, 16), dirs()}
+	case "attached_to_logs":
+		return attachedToLogsDeco{o.floatIn("probability", 0, 1), compileState(o["block_provider"]), dirs()}
+	case "cocoa":
+		return cocoaDeco{o.floatIn("probability", 0, 1)}
+	case "pale_moss":
+		return paleMossDeco{o.floatIn("leaves_probability", 0, 1), o.floatIn("trunk_probability", 0, 1),
+			o.floatIn("ground_probability", 0, 1), compileConfigured("minecraft:pale_moss_patch")}
+	case "creaking_heart":
+		return creakingHeartDeco{o.floatIn("probability", 0, 1)}
+	case "shelf_mushroom":
+		return shelfMushroomDeco{o.floatIn("probability", 0, 1)}
 	}
 	return nil
 }

@@ -66,12 +66,12 @@ func TestLightFormsMatchReference(t *testing.T) {
 		c.skyLight[i], c.blockLight[i] = sky, block
 	}
 	for _, omitFull := range []bool{false, true} {
-		if got, want := c.encodeLightForm(omitFull, allLight), lightFormReference(c, 0, lightSections, true, omitFull, false); !bytes.Equal(got, want) {
+		if got, want := c.encodeLightForm(omitFull, allLight, nil), lightFormReference(c, 0, lightSections, true, omitFull, false); !bytes.Equal(got, want) {
 			t.Errorf("encodeLightForm(%v) differs from the reference", omitFull)
 		}
 	}
 	for _, sky := range []bool{false, true} {
-		if got, want := c.encodeLightSpan(3, 18, sky, allLight), lightFormReference(c, 3, 18, sky, false, true); !bytes.Equal(got, want) {
+		if got, want := c.encodeLightSpan(3, 18, sky, allLight, nil), lightFormReference(c, 3, 18, sky, false, true); !bytes.Equal(got, want) {
 			t.Errorf("encodeLightSpan(sky %v) differs from the reference", sky)
 		}
 	}
