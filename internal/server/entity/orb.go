@@ -361,7 +361,6 @@ func (o *Orb) stepTick(w World, players []OrbPlayer, near func(*Orb) []*Orb, rid
 		o.syncNeeded = true
 	}
 
-	// The move records OnGround, which the drag below and the save read.
 	beforeY := o.VY
 	fx, fy, fz, ax, az := o.X, o.Y, o.Z, o.VX, o.VZ
 	sup, supState := o.move(w)
