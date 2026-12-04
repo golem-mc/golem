@@ -118,15 +118,15 @@ func (m *Mob) jumpFromGround(factor float64) {
 // travelInFluid is LivingEntity.travelInFluid's dispatch: water branch or
 // lava branch by the trackers. canStandOnFluid is false for every kind
 // here, so the trackers alone decide.
-func (m *Mob) travelInFluid(w World, scan *contactScan) {
+func (m *Mob) travelInFluid(w World) {
 	isFalling := m.VY <= 0
 	oldY := m.Y
 	if m.InWater() && m.Swimming {
-		m.drownedSwimTravel(w, scan)
+		m.drownedSwimTravel(w)
 	} else if m.InWater() {
-		m.travelInWater(w, scan, m.effectiveGravity(), isFalling, oldY)
+		m.travelInWater(w, m.effectiveGravity(), isFalling, oldY)
 	} else {
-		m.travelInLava(w, scan, m.effectiveGravity(), isFalling, oldY)
+		m.travelInLava(w, m.effectiveGravity(), isFalling, oldY)
 	}
 	if m.Type == TypeSulfurCube {
 		m.sulfurFloat()
@@ -152,35 +152,35 @@ func (m *Mob) waterSlowDown() float64 {
 // The wanted direction applies before the move (the pace times 0.8 of 98,
 // capped at 1); a body climbing against a wall gets the climb before the
 // drag.
-func (m *Mob) travelInWater(w World, scan *contactScan, gravity float64, isFalling bool, oldY float64) {
+func (m *Mob) travelInWater(w World, gravity float64, isFalling bool, oldY float64) {
 	if m.Type == TypeDolphin {
-		m.smoothSwimTravel(w, scan, m.dolphin.speed, m.dolphin.up)
+		m.smoothSwimTravel(w, m.dolphin.speed, m.dolphin.up)
 		if m.TargetID == 0 {
 			m.VY -= 0.005 // vanilla: Dolphin.travelInWater
 		}
 		return
 	}
 	if IsNautilus(m.Type) {
-		m.nautilusTravel(w, scan)
+		m.nautilusTravel(w)
 		return
 	}
 	if m.Type == TypeTadpole {
 		// vanilla: AbstractFish.travelInWater
-		m.smoothSwimTravel(w, scan, 0.01, m.tadpole.up)
+		m.smoothSwimTravel(w, 0.01, m.tadpole.up)
 		m.VY -= 0.005
 		return
 	}
 	if m.Type == TypeAxolotl {
-		m.axolotlTravelInWater(w, scan)
+		m.axolotlTravelInWater(w)
 		return
 	}
 	if m.Type == TypeTurtle {
-		m.turtleTravelInWater(w, scan)
+		m.turtleTravelInWater(w)
 		return
 	}
 	if m.Type == TypeFrog {
 		// vanilla: Frog.travelInWater, which has no gravity term
-		m.smoothSwimTravel(w, scan, m.frog.speed, m.frog.up)
+		m.smoothSwimTravel(w, m.frog.speed, m.frog.up)
 		return
 	}
 	slowDown := float32(m.waterSlowDown())
@@ -204,7 +204,7 @@ func (m *Mob) travelInWater(w World, scan *contactScan, gravity float64, isFalli
 		m.VX += m.walk.dirX * float64(speed) * input
 		m.VZ += m.walk.dirZ * float64(speed) * input
 	}
-	m.move(w, scan, m.VX, m.VY, m.VZ)
+	m.moveBody(w, m.VX, m.VY, m.VZ)
 	if m.horizontalCollision && m.onClimbable(w) {
 		m.VY = 0.2
 	}
@@ -215,13 +215,13 @@ func (m *Mob) travelInWater(w World, scan *contactScan, gravity float64, isFalli
 }
 
 // vanilla: LivingEntity.travelInLava
-func (m *Mob) travelInLava(w World, scan *contactScan, gravity float64, isFalling bool, oldY float64) {
+func (m *Mob) travelInLava(w World, gravity float64, isFalling bool, oldY float64) {
 	if m.walk.speed > 0 {
 		input := math.Min(1, m.walk.speed*0.98)
 		m.VX += m.walk.dirX * waterSpeed * input
 		m.VZ += m.walk.dirZ * waterSpeed * input
 	}
-	m.move(w, scan, m.VX, m.VY, m.VZ)
+	m.moveBody(w, m.VX, m.VY, m.VZ)
 	if m.lavaFluid.height <= m.fluidJumpThreshold() {
 		m.VX *= 0.5
 		m.VY = fluidFallVelocity(m.VY*float64(float32(0.8)), gravity, isFalling)

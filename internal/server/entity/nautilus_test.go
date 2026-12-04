@@ -128,7 +128,7 @@ func TestNautilusSwimsAndChargesOnlyWildInWater(t *testing.T) {
 	}
 	for range 80 {
 		m.nautilusMoveControl(w)
-		m.nautilusTravel(w, nil)
+		m.nautilusTravel(w)
 	}
 	if m.X < 2 || m.Y < 62.25 {
 		t.Fatalf("did not swim in three dimensions: %.2f %.2f", m.X, m.Y)

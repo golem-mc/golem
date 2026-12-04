@@ -23,7 +23,7 @@ func BenchmarkMobTravelInWater(b *testing.B) {
 			for b.Loop() {
 				m.X, m.Y, m.Z = 0.5, 65, 0.5
 				m.VX, m.VY, m.VZ = 1, 0, 1
-				m.travelInWater(w, nil, mobGravity, true, m.Y)
+				m.travelInWater(w, mobGravity, true, m.Y)
 			}
 		})
 	}
@@ -41,6 +41,6 @@ func BenchmarkMobTravelInShallowLava(b *testing.B) {
 	for b.Loop() {
 		m.X, m.Y, m.Z = 0.5, 65.65, 0.5
 		m.VX, m.VY, m.VZ = 0.05, 0, 0
-		m.travelInLava(w, nil, 0.01, true, m.Y)
+		m.travelInLava(w, 0.01, true, m.Y)
 	}
 }

@@ -608,14 +608,14 @@ func (m *Mob) turtleSwimDrive(x, z float64) {
 // 0.9, and a sink of 0.005 unless it is going home within 20 blocks. The
 // move control lifts it 0.005 every tick.
 // vanilla: Turtle.travelInWater, TurtleMoveControl.updateSpeed
-func (m *Mob) turtleTravelInWater(w World, scan *contactScan) {
+func (m *Mob) turtleTravelInWater(w World) {
 	m.VY += 0.005
 	if m.walk.speed > 0 {
 		input := math.Min(1, m.walk.speed*0.98)
 		m.VX += m.walk.dirX * 0.1 * input
 		m.VZ += m.walk.dirZ * 0.1 * input
 	}
-	m.move(w, scan, m.VX, m.VY, m.VZ)
+	m.moveBody(w, m.VX, m.VY, m.VZ)
 	m.VX *= 0.9
 	m.VY *= 0.9
 	m.VZ *= 0.9

@@ -62,8 +62,9 @@ func blockBelowFeet(w World, x, feetY, z float64) uint16 {
 }
 
 type contactMove struct {
-	fall float64
-	move bodyMove
+	fall                float64
+	landed              bool
+	fromX, fromY, fromZ float64
 }
 
 func stuckIn(w World, box AABB, x, feetY, z float64, mv contactMove, living, weaving, skipWeb, skipBerry bool) stuckFactor {
@@ -75,7 +76,8 @@ func stuckIn(w World, box AABB, x, feetY, z float64, mv contactMove, living, wea
 			if cx != fx || cy != fy || cz != fz {
 				return
 			}
-			if boxes := powderSnowBoxes(fallCtx(mv.fall), cy, feetY); len(boxes) > 0 && !mv.meets(box, cx, cy, cz, boxes[0].MaxY) {
+			if boxes := powderSnowBoxes(fallCtx(mv.fall), cy, feetY); !mv.landed && len(boxes) > 0 &&
+				!mv.meets(box, x, feetY, z, cx, cy, cz, boxes[0].MaxY) {
 				return
 			}
 		}
@@ -101,29 +103,12 @@ func insideNonLiving(state uint16, sideways bool, stuck *stuckFactor) (flake boo
 	return sideways && rules.IsPowderSnow(state)
 }
 
-func (mv contactMove) meets(box AABB, x, y, z int32, top float64) bool {
-	fx, fy, fz := float64(x), float64(y), float64(z)
+func (mv contactMove) meets(box AABB, x, feetY, z float64, cx, cy, cz int32, top float64) bool {
+	fx, fy, fz := float64(cx), float64(cy), float64(cz)
 	part := AABB{fx, fy, fz, fx + 1, fy + top, fz + 1}
-	m := mv.move
-	path, n := m.axisPath()
-	if n == 1 {
-		return box.collidedAlongVector(0, 0, 0, part)
+	if box.collidedAlongVector(0, 0, 0, part) {
+		return true
 	}
-	rel := box.moved(-m.tx, -m.ty, -m.tz)
-	for i := 1; i < n; i++ {
-		a, b := path[i-1], path[i]
-		from, to := rel.moved(a[0], a[1], a[2]), rel.moved(b[0], b[1], b[2])
-		swept := AABB{min(from.minX, to.minX), min(from.minY, to.minY), min(from.minZ, to.minZ),
-			max(from.maxX, to.maxX), max(from.maxY, to.maxY), max(from.maxZ, to.maxZ)}
-		swept.deflate(insideShave)
-		if floorI(swept.minX) <= x && x <= floorI(swept.maxX) && floorI(swept.minY) <= y && y <= floorI(swept.maxY) &&
-			floorI(swept.minZ) <= z && z <= floorI(swept.maxZ) {
-			return from.collidedAlongVector(b[0]-a[0], b[1]-a[1], b[2]-a[2], part)
-		}
-	}
-	return false
-}
-
-func movedFrom(fall, fx, fy, fz, tx, ty, tz, ax, az float64) contactMove {
-	return contactMove{fall: fall, move: bodyMove{fx, fy, fz, tx, ty, tz, ax, az, true}}
+	dy := feetY - mv.fromY
+	return dy != 0 && box.moved(mv.fromX-x, -dy, mv.fromZ-z).collidedAlongVector(0, dy, 0, part)
 }
