@@ -875,11 +875,15 @@ func (s *Server) readMobReach() {
 type chunkReach struct {
 	set  map[world.ChunkPos]struct{}
 	list []world.ChunkPos
+
+	lastBounds [4]int32
+	lastValid  bool
 }
 
 func (r *chunkReach) reset() {
 	clear(r.set)
 	r.list = r.list[:0]
+	r.lastValid = false
 	if r.set == nil {
 		r.set = make(map[world.ChunkPos]struct{})
 	}
@@ -890,6 +894,11 @@ func (r *chunkReach) reset() {
 func (r *chunkReach) addBox(minX, _, minZ, maxX, _, maxZ float64) {
 	x0, x1 := world.ChunkOf(minX)-1, world.ChunkOf(maxX)+1
 	z0, z1 := world.ChunkOf(minZ)-1, world.ChunkOf(maxZ)+1
+	bounds := [4]int32{x0, x1, z0, z1}
+	if r.lastValid && r.lastBounds == bounds {
+		return
+	}
+	r.lastBounds, r.lastValid = bounds, true
 	for cx := x0; cx <= x1; cx++ {
 		for cz := z0; cz <= z1; cz++ {
 			pos := world.ChunkPos{X: cx, Z: cz}
