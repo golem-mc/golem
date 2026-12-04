@@ -483,6 +483,31 @@ func BenchmarkHopperCartCompetingContainers(b *testing.B) {
 	}
 }
 
+// BenchmarkHopperVehicleChoice measures entityContainerAt with N chest carts
+// overlapping the query box, with and without the cart column index.
+func BenchmarkHopperVehicleChoice(b *testing.B) {
+	for _, n := range []int{1, 2, 16, 64} {
+		for _, indexed := range []bool{false, true} {
+			b.Run(fmt.Sprintf("N=%d/indexed=%t", n, indexed), func(b *testing.B) {
+				s, w := newBlockBenchServer(b, 0)
+				for range n {
+					s.spawnMinecart(w, "minecraft:chest_minecart", 4.5, 65, 4.5)
+				}
+				if indexed {
+					s.indexCartColumns(w)
+					defer s.dropCartColumns()
+				}
+				b.ReportAllocs()
+				for b.Loop() {
+					if s.entityContainerAt(w, 4.5, 65.5, 4.5, nil) == nil {
+						b.Fatal("no container chosen")
+					}
+				}
+			})
+		}
+	}
+}
+
 // BenchmarkHopperItemBox measures hopper item-box queries with N unrelated
 // items in distant chunks.
 func BenchmarkHopperItemBox(b *testing.B) {

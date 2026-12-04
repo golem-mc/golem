@@ -372,8 +372,9 @@ func (s *Server) entityContainerAt(w *world.World, cx, cy, cz float64, except *m
 			locked = true
 			continue // the index may have changed while unlocked
 		}
-		var nearby [2]containerTarget
-		found := nearby[:0]
+		var cartHits [16]*minecartEntity
+		var boatHits [16]*boatEntity
+		foundCarts, foundBoats := cartHits[:0], boatHits[:0]
 		matchesCart := func(it *minecartEntity) bool {
 			if it == except || it.w != w || it.cart.Dead || it.cargo.slots == nil {
 				return false
@@ -390,21 +391,18 @@ func (s *Server) entityContainerAt(w *world.World, cx, cy, cz float64, except *m
 		}
 		appendCart := func(it *minecartEntity) {
 			if matchesCart(it) {
-				found = append(found, cartTarget{s: s, it: it})
+				foundCarts = append(foundCarts, it)
 			}
 		}
 		appendBoat := func(it *boatEntity) {
 			if matchesBoat(it) {
-				found = append(found, boatTarget{s: s, it: it})
+				foundBoats = append(foundBoats, it)
 			}
 		}
 		if indexed {
 			carts.each(appendCart)
 			boats.each(appendBoat)
 		} else if area, ok := smallChunkArea(&[6]float64{cx - 0.5, cy - 0.5, cz - 0.5, cx + 0.5, cy + 0.5, cz + 0.5}); ok {
-			var cartHits [2]*minecartEntity
-			var boatHits [2]*boatEntity
-			foundCarts, foundBoats := cartHits[:0], boatHits[:0]
 			bodiesInChunks(&s.minecartChunks, nil, &area, func(it *minecartEntity) bool {
 				if matchesCart(it) {
 					foundCarts = append(foundCarts, it)
@@ -424,12 +422,6 @@ func (s *Server) entityContainerAt(w *world.World, cx, cy, cz float64, except *m
 			if len(foundBoats) > 1 {
 				slices.SortFunc(foundBoats, func(a, b *boatEntity) int { return cmp.Compare(a.order, b.order) })
 			}
-			for _, it := range foundCarts {
-				found = append(found, cartTarget{s: s, it: it})
-			}
-			for _, it := range foundBoats {
-				found = append(found, boatTarget{s: s, it: it})
-			}
 		} else {
 			for _, it := range s.minecarts {
 				appendCart(it)
@@ -442,10 +434,15 @@ func (s *Server) entityContainerAt(w *world.World, cx, cy, cz float64, except *m
 		if locked {
 			s.boatsMu.Unlock()
 		}
-		if len(found) == 0 {
+		n := len(foundCarts) + len(foundBoats)
+		if n == 0 {
 			return nil
 		}
-		return found[s.levelRng.Intn(len(found))]
+		i := s.levelRng.Intn(n)
+		if i < len(foundCarts) {
+			return cartTarget{s: s, it: foundCarts[i]}
+		}
+		return boatTarget{s: s, it: foundBoats[i-len(foundCarts)]}
 	}
 }
 
