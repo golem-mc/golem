@@ -611,7 +611,7 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 	needsSort := false
 	for pos := range area.each {
 		for it := range s.itemChunks.In(pos) {
-			if !it.liveIn(w, box) {
+			if !it.liveIn(w) || !box.CrossesBounds(it.item.BlastBox()) {
 				continue
 			}
 			// Swap-removal and refiling can disorder even a single chunk's cell.
@@ -631,8 +631,8 @@ func (s *Server) itemEntitiesIn(dst []*itemEntity, w *world.World, minX, minY, m
 	return found
 }
 
-func (it *itemEntity) liveIn(w *world.World, box entity.AABB) bool {
-	return it.w == w && !it.item.Dead && box.CrossesBounds(it.item.BlastBox())
+func (it *itemEntity) liveIn(w *world.World) bool {
+	return it.w == w && !it.item.Dead
 }
 
 // syncContainerViewers tells each viewer of the container at a position
@@ -738,7 +738,7 @@ func (s *Server) itemsOverColumn(w *world.World, h *world.BlockEntity, box entit
 				continue
 			}
 			for it := range s.itemChunks.In(pos) {
-				if it.liveIn(w, box) {
+				if it.liveIn(w) && box.CrossesBounds(it.item.BlastBox()) {
 					hit = true
 					break
 				}

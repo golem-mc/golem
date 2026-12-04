@@ -340,13 +340,10 @@ func (b AABB) Corners() (minX, minY, minZ, maxX, maxY, maxZ float64) {
 	return b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ
 }
 
-// Crosses reports whether the boxes share an inside (AABB.intersects'
-// strict test; touching faces do not count).
 func (b AABB) Crosses(o AABB) bool {
 	return b.CrossesBounds(o.minX, o.minY, o.minZ, o.maxX, o.maxY, o.maxZ)
 }
 
-// CrossesBounds is Crosses against a box given by its corners.
 func (b AABB) CrossesBounds(minX, minY, minZ, maxX, maxY, maxZ float64) bool {
 	return b.minX < maxX && b.maxX > minX &&
 		b.minY < maxY && b.maxY > minY &&
