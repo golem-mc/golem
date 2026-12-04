@@ -34,8 +34,11 @@ func ReadLightUpdate(t *testing.T, data []byte) LightUpdate {
 }
 
 func (u LightUpdate) At(x, y, z int32) (sky, block uint8) {
-	// A light section is 16 tall, one extra below the world (minimum Y -64).
-	section := int((y+64)/16) + 1
+	// Bit 0 is the light section below the overworld's bottom (Y -80 to -65).
+	section := int(y>>4) + 5
+	if section < 0 || section >= 64 {
+		return 0, 0
+	}
 	return nibbleIn(u.skies, u.Sky, section, x, y, z), nibbleIn(u.blocks, u.Block, section, x, y, z)
 }
 
@@ -44,6 +47,6 @@ func nibbleIn(arrays [][]byte, mask uint64, section int, x, y, z int32) uint8 {
 		return 0
 	}
 	arr := arrays[bits.OnesCount64(mask&(1<<section-1))]
-	i := (y+64)&15<<8 | z&15<<4 | x&15
+	i := y&15<<8 | z&15<<4 | x&15
 	return arr[i/2] >> (i & 1 * 4) & 15
 }
