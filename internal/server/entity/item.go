@@ -491,7 +491,7 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 		}
 		g := airDragFloat
 		if it.OnGround {
-			g *= frictionBelow(w, it.X, it.Y-halfSize, it.Z, halfSize, 0.999999)
+			g *= itemFrictionBelow(w, it.X, it.Y-halfSize, it.Z, it.X-fx, it.Z-fz)
 		}
 		it.VX *= g
 		it.VY *= airDragFloat
@@ -530,20 +530,7 @@ func (it *Item) ageOneTick() {
 	}
 }
 
-// groundFrictionBelow is Block.getFriction for the block under feet at
-// feetY. The column is the supporting block's (StandingBlock), so a body on
-// an edge reads what it rests on; the row is just under half a block below
-// the feet, so a body on a cell's floor reads that cell. The Java float is
-// widened as elsewhere here.
-// vanilla: Entity.getBlockPosBelowThatAffectsMyMovement, Block.getFriction
 func groundFrictionBelow(w rules.BlockAt, x, feetY, z, halfWidth float64) float64 {
-	return frictionBelow(w, x, feetY, z, halfWidth, 0.500001)
-}
-
-// frictionBelow is groundFrictionBelow with the lookup depth below the feet;
-// a dropped item reads 0.999999.
-// vanilla: ItemEntity.getBlockPosBelowThatAffectsMyMovement
-func frictionBelow(w rules.BlockAt, x, feetY, z, halfWidth, offset float64) float64 {
 	bx, maxX := rules.CellRange(x-halfWidth, x+halfWidth)
 	var bz int32
 	oneColumn := bx == maxX
@@ -552,12 +539,16 @@ func frictionBelow(w rules.BlockAt, x, feetY, z, halfWidth, offset float64) floa
 		bz, maxZ = rules.CellRange(z-halfWidth, z+halfWidth)
 		oneColumn = bz == maxZ
 	}
-	by := int32(math.Floor(feetY - offset))
 	if !oneColumn {
-		bx, by, bz = rules.BelowCell(w, x, feetY, z, halfWidth, offset)
+		bx, _, bz = rules.StandingBlock(w, x, feetY, z, halfWidth)
 	}
-	state := w.BlockAt(bx, by, bz)
+	state := w.BlockAt(bx, int32(math.Floor(feetY-0.500001)), bz)
 	return float64(float32(rules.BlockFriction(state)))
+}
+
+func itemFrictionBelow(w rules.BlockAt, x, feetY, z, dx, dz float64) float64 {
+	bx, by, bz := rules.BelowCellMoved(w, x, feetY, z, halfSize, dx, dz, 0.999999)
+	return float64(float32(rules.BlockFriction(w.BlockAt(bx, by, bz))))
 }
 
 // slimeStep scales a grounded body's horizontal velocity by SlimeStepScale

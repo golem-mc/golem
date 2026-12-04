@@ -28,34 +28,46 @@ import (
 func TestAnItemSlidesFurtherOnIceAndShorterOnSlimeThanOnStone(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Slider")
-	srv.StopTick()
+	servertest.HoldTicks(t, srv)
 
 	stone := servertest.BlockState(t, "minecraft:stone")
 	ice := servertest.BlockState(t, "minecraft:ice")
 	slime := servertest.BlockState(t, "minecraft:slime_block")
+	blueIce := servertest.BlockState(t, "minecraft:blue_ice")
+	path := servertest.BlockState(t, "minecraft:dirt_path")
 	for x := int32(0); x <= 15; x++ {
 		srv.SetBlock(x, 63, 20, stone)
 		srv.SetBlock(x, 63, 24, ice)
 		srv.SetBlock(x, 63, 28, slime)
 	}
+	srv.SetBlock(1, 62, 32, stone)
+	srv.SetBlock(1, 63, 32, path)
+	srv.SetBlock(2, 62, 32, blueIce)
+	srv.SetBlock(2, 63, 32, servertest.BlockState(t, "minecraft:air"))
 
 	const startX = 1.5
 	stoneID := srv.SpawnItemEntityMotion(startX, 64+entity.ItemHalfSize, 20.5, "minecraft:stone", 1, 0.5, 0, 0)
 	iceID := srv.SpawnItemEntityMotion(startX, 64+entity.ItemHalfSize, 24.5, "minecraft:stone", 1, 0.5, 0, 0)
 	slimeID := srv.SpawnItemEntityMotion(startX, 64+entity.ItemHalfSize, 28.5, "minecraft:stone", 1, 0.5, 0, 0)
-	if stoneID == 0 || iceID == 0 || slimeID == 0 {
+	pathID := srv.SpawnItemEntityMotion(1.9, 63.9375+entity.ItemHalfSize, 32.5, "minecraft:stone", 1, 0.5, 0, 0)
+	if stoneID == 0 || iceID == 0 || slimeID == 0 || pathID == 0 {
 		t.Fatal("the sliding items did not spawn")
 	}
 
 	// Ten ticks of the ice lane, the drift shrunk each by the air drag
 	// times the ice's own friction.
 	decay := float64(float32(0.98)) * float64(float32(rules.BlockFriction(ice)))
-	srv.TickEntities(10)
+	servertest.RunTicks(t, srv, 1)
+	stoneDecay := float64(float32(0.98)) * float64(float32(rules.BlockFriction(stone)))
+	if _, got := itemSlide(t, srv, pathID); math.Abs(got-0.5*stoneDecay) > 1e-9 {
+		t.Errorf("the item that cleared the path's edge drifts %v, want the path's support's %v", got, 0.5*stoneDecay)
+	}
+	servertest.RunTicks(t, srv, 9)
 	if _, got := itemSlide(t, srv, iceID); math.Abs(got-0.5*math.Pow(decay, 10)) > 1e-9 {
 		t.Errorf("the ice item's drift after ten ticks = %v, want the vanilla %v", got, 0.5*math.Pow(decay, 10))
 	}
 
-	srv.TickEntities(30)
+	servertest.RunTicks(t, srv, 30)
 	stoneX, _ := itemSlide(t, srv, stoneID)
 	iceX, _ := itemSlide(t, srv, iceID)
 	slimeX, _ := itemSlide(t, srv, slimeID)
@@ -92,30 +104,4 @@ func orbSlide(t *testing.T, srv *server.Server, id int32) float64 {
 		t.Fatalf("orb %d is gone", id)
 	}
 	return x
-}
-
-// TestAnItemOnADirtPathReadsTheFrictionBelowIt: the item's friction row is
-// 0.999999 under its feet, so on a 15/16-high path it is the block under the
-// path, here blue ice.
-// vanilla: ItemEntity.getBlockPosBelowThatAffectsMyMovement
-func TestAnItemOnADirtPathReadsTheFrictionBelowIt(t *testing.T) {
-	t.Parallel()
-	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "PathSlider")
-	srv.StopTick()
-
-	ice := servertest.BlockState(t, "minecraft:blue_ice")
-	path := servertest.BlockState(t, "minecraft:dirt_path")
-	for x := int32(0); x <= 15; x++ {
-		srv.SetBlock(x, 62, 20, ice)
-		srv.SetBlock(x, 63, 20, path)
-	}
-	id := srv.SpawnItemEntityMotion(1.5, 63.9375+entity.ItemHalfSize, 20.5, "minecraft:stone", 1, 0.5, 0, 0)
-	if id == 0 {
-		t.Fatal("the item did not spawn")
-	}
-	srv.TickEntities(10)
-	decay := float64(float32(0.98)) * float64(float32(rules.BlockFriction(ice)))
-	if _, got := itemSlide(t, srv, id); math.Abs(got-0.5*math.Pow(decay, 10)) > 1e-9 {
-		t.Errorf("the item's drift after ten ticks = %v, want the blue ice's %v", got, 0.5*math.Pow(decay, 10))
-	}
 }

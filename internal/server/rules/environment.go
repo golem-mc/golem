@@ -620,13 +620,14 @@ func StandingBlock(w BlockAt, x, y, z, halfWidth float64) (bx, by, bz int32) {
 	return bx, by, bz
 }
 
-// BelowCell is the cell whose friction a body reads: the supporting block's
-// column dropped to the row offset below the feet, or the supporting wall or
-// gate whole.
-// vanilla: Entity.getOnPos(float)
-func BelowCell(w BlockAt, x, y, z, halfWidth, offset float64) (bx, by, bz int32) {
-	bx, by, bz, state := standingBlock(w, x, y, z, halfWidth)
-	if registry.BlockOf(state).InTag(registry.TagIDWalls) || fenceGateBlocks[registry.BlockOf(state)] {
+func BelowCellMoved(w BlockAt, x, y, z, halfWidth, dx, dz, offset float64) (bx, by, bz int32) {
+	bx, by, bz, state, found := supportCell(w, x, y, z, halfWidth)
+	if !found && (dx != 0 || dz != 0) {
+		if mx, my, mz, ms, ok := searchSupport(w, x, y, z, x-dx, z-dz, halfWidth, false); ok {
+			bx, by, bz, state, found = mx, my, mz, ms, true
+		}
+	}
+	if found && (registry.BlockOf(state).InTag(registry.TagIDWalls) || fenceGateBlocks[registry.BlockOf(state)]) {
 		return bx, by, bz
 	}
 	return bx, int32(math.Floor(y - offset)), bz
