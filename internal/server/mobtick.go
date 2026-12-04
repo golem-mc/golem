@@ -279,7 +279,7 @@ func (s *Server) readMobTickInputs(in *mobTickInputs) (known map[uuid.UUID]bool)
 		players[w] = append(players[w], snapshot)
 		// A dead or spectating player cannot hold a leash, which drops its mobs.
 		// vanilla: Entity.canInteractWithLevel
-		holder := c.leashHolderAt(pos, dims, !snapshot.Dead && !snapshot.Spectator)
+		holder := c.leashHolderAt(pos, dims, movement, !snapshot.Dead && !snapshot.Spectator)
 		in.holderSpans = append(in.holderSpans, holderSpan{w: w, holder: holder})
 		in.playerTeams[c.player.UUID] = snapshot.Team
 		byEntityID[c.player.EntityID] = &players[w][len(players[w])-1]
@@ -1187,15 +1187,13 @@ func (s *Server) addMobHolders(in *mobTickInputs) {
 	in.heldIDs, in.heldWalked = nil, false
 	var late map[int32]bool
 	offer := func(m *entity.Mob, src *dimension) {
-		trader := m.Type == entity.TypeWanderingTrader
-		h := entity.LeashHolder{
-			EntityID: m.ID, X: m.X, Y: m.Y, Z: m.Z,
-			Width: m.BbWidth(), Height: m.BbHeight(),
-			Present: m.Alive(),
+		var movement *player.Velocity
+		if m.Horse.RiderID != 0 {
+			if p := in.byEntityID[m.Horse.RiderID]; p != nil {
+				movement = &player.Velocity{X: p.KnownVX, Y: p.KnownVY, Z: p.KnownVZ}
+			}
 		}
-		if trader {
-			h.Trader, h.DespawnDelay = true, m.DespawnDelay
-		}
+		h := mobLeashHolder(m, movement)
 		for _, dst := range s.allDims() {
 			h.SameLevel = dst == src
 			in.holders[dst.w] = append(in.holders[dst.w], h)
