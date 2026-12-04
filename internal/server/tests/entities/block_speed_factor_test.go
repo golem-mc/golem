@@ -97,6 +97,29 @@ func TestBodiesSlowOnSoulSandAndSlime(t *testing.T) {
 	}
 }
 
+func TestAnOrbStopsOnADirtPathOverSoulSand(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.BlockTestConfig()
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	srv, c := servertest.Join(t, cfg, "Watcher", servertest.OpsListing(t, "Watcher"))
+	servertest.HoldTicks(t, srv)
+	srv.RunLine("tp Watcher 94.5 104 114.5")
+	t.Cleanup(srv.HoldChunk(103, 114))
+	for x := int32(103); x <= 105; x++ {
+		srv.SetBlock(x, 98, 114, registry.BlockSoulSand.DefaultState())
+		srv.SetBlock(x, 99, 114, registry.BlockDirtPath.DefaultState())
+	}
+	srv.RunLine("summon experience_orb 103.85 99.9375 114.5 {Motion:[0.5d,0d,0d]}")
+	c.Settle()
+	servertest.RunTicks(t, srv, 20)
+	pos := livingData(t, c, "@e[type=experience_orb,limit=1]", "Pos[0]")
+	x, err := strconv.ParseFloat(strings.TrimSuffix(pos, "d"), 64)
+	const want = 104.5036550394
+	if err != nil || math.IsNaN(x) || math.Abs(x-want) > 1e-7 {
+		t.Errorf("orb X after 20 ticks = %s, want %.10f within 1e-7 blocks", pos, want)
+	}
+}
+
 func motionZ(srv *server.Server, kind string, x float64) float64 {
 	return motionAxis(srv, kind, x, 2)
 }
