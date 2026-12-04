@@ -148,16 +148,7 @@ type resetAngerGoal struct {
 	m         *Mob
 	seen      int
 	alertSame bool
-	priority  int
 }
-
-func (g *resetAngerGoal) Priority() int {
-	if g.priority != 0 {
-		return g.priority
-	}
-	return 4
-}
-func (g *resetAngerGoal) Flags() GoalFlags { return 0 }
 
 func (g *resetAngerGoal) CanStart(t *tickView) bool {
 	return t.w.BoolRule(world.RuleUniversalAnger) && g.m.anger.playerHits > g.seen
@@ -181,4 +172,3 @@ func (g *resetAngerGoal) Start(t *tickView) {
 func (g *resetAngerGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 func (g *resetAngerGoal) Tick(*tickView)                  {}
 func (g *resetAngerGoal) Stop(*tickView)                  {}
-func (g *resetAngerGoal) RequiresEveryTick() bool         { return false }

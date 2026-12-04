@@ -64,17 +64,17 @@ func (m *Mob) ravagerImmobile() bool {
 	return m.Type == TypeRavager && (r.attack > 0 || r.stun > 0 || r.roar > 0)
 }
 
-func ravagerGoals(m *Mob) []Goal {
+func ravagerGoals(m *Mob) []goalEntry {
 	// The ravager uses generic melee reach without vanilla's 0.05 horizontal inset.
 	m.ravager.pace = ravagerWalkPace
-	goals := append([]Goal{newFloatGoal(m)}, illagerTargets(m, false)...)
+	goals := append([]goalEntry{newFloatGoal(m)}, illagerTargets(m, false)...)
 	return withRaidGoals(m, append(goals,
-		&meleeAttackGoal{m: m, priority: 4, followUnseen: true, pace: 1,
+		goalEntry{&meleeAttackGoal{m: m, followUnseen: true, pace: 1,
 			swingStatus: protocol.EntityStatusRavagerAttack, swingSound: registry.SoundEntityRavagerAttack,
-			onSwing: func() { m.ravager.attack = ravagerAttackTicks }},
-		&randomStroll{m: m, priority: 5, pace: 0.4},
-		&lookAtPlayer{m: m, priority: 6, reach: 6},
-		&lookAtMob{m: m, priority: 10},
+			onSwing: func() { m.ravager.attack = ravagerAttackTicks }}, 4, GoalMove | GoalLook, goalEveryTick},
+		goalEntry{&randomStroll{m: m, pace: 0.4}, 5, GoalMove, goalAlternateTicks},
+		goalEntry{&lookAtPlayer{m: m, reach: 6}, 6, GoalLook, goalBrainTicks},
+		goalEntry{&lookAtMob{m: m}, 10, GoalLook, goalAlternateTicks},
 	))
 }
 

@@ -72,11 +72,8 @@ func (m *Mob) getOffMount(t *tickView) {
 
 type rideGoal struct{ m *Mob }
 
-func (g *rideGoal) Priority() int           { return priorityCelebrate }
-func (g *rideGoal) Flags() GoalFlags        { return GoalMove }
-func (g *rideGoal) Start(*tickView)         {}
-func (g *rideGoal) RequiresEveryTick() bool { return true }
-func (g *rideGoal) Stop(*tickView)          { g.m.stopSeeking() }
+func (g *rideGoal) Start(*tickView) {}
+func (g *rideGoal) Stop(*tickView)  { g.m.stopSeeking() }
 
 func (g *rideGoal) CanStart(*tickView) bool {
 	m := g.m
@@ -117,8 +114,4 @@ func (g *rideGoal) Tick(t *tickView) {
 		return
 	}
 	m.seekTo(t.w, veh.X, veh.Y, veh.Z, piglinMountSpeed, 0)
-}
-
-func (m *Mob) SetRideTarget(id int32) {
-	m.barter.ride, m.barter.rideLeft = id, piglinRideMax
 }

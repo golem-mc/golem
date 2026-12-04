@@ -30,10 +30,6 @@ type strollThroughVillage struct {
 	has      bool
 }
 
-func (g *strollThroughVillage) Priority() int           { return foxPriorityVillage }
-func (g *strollThroughVillage) Flags() GoalFlags        { return GoalMove }
-func (g *strollThroughVillage) RequiresEveryTick() bool { return false }
-
 func (g *strollThroughVillage) CanStart(t *tickView) bool {
 	m := g.m
 	if m.Village == nil || t.w.BrightOutside() || m.Rand.Intn(g.interval) != 0 {

@@ -74,9 +74,6 @@ type swellGoal struct {
 	targetID int32
 }
 
-func (g *swellGoal) Priority() int    { return 2 }
-func (g *swellGoal) Flags() GoalFlags { return GoalMove }
-
 func (g *swellGoal) CanStart(t *tickView) bool {
 	if g.m.SwellDir > 0 {
 		return true
@@ -95,8 +92,6 @@ func (g *swellGoal) ShouldContinue(t *tickView) bool {
 }
 
 func (g *swellGoal) Stop(*tickView) { g.targetID = 0 }
-
-func (g *swellGoal) RequiresEveryTick() bool { return true }
 
 func (g *swellGoal) Tick(t *tickView) {
 	if g.m.Ignited {
@@ -179,14 +174,10 @@ const (
 )
 
 type leapAtTargetGoal struct {
-	m        *Mob
-	priority int
-	yd       float64
-	tx, tz   float64
+	m      *Mob
+	yd     float64
+	tx, tz float64
 }
-
-func (g *leapAtTargetGoal) Priority() int    { return g.priority }
-func (g *leapAtTargetGoal) Flags() GoalFlags { return GoalJump | GoalMove }
 
 func (g *leapAtTargetGoal) CanStart(t *tickView) bool {
 	p := g.m.targetIn(t)
@@ -217,6 +208,5 @@ func (g *leapAtTargetGoal) Start(*tickView) {
 	g.m.OnGround = false
 }
 
-func (g *leapAtTargetGoal) Tick(*tickView)          {}
-func (g *leapAtTargetGoal) Stop(*tickView)          {}
-func (g *leapAtTargetGoal) RequiresEveryTick() bool { return false }
+func (g *leapAtTargetGoal) Tick(*tickView) {}
+func (g *leapAtTargetGoal) Stop(*tickView) {}

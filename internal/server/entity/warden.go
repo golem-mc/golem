@@ -203,14 +203,14 @@ func (m *Mob) wardenFields(out nbt.CompoundTag, load bool) {
 	out.Set("listener", vibrationListenerTag(s.vibrationCandidate, current, s.vibrateTicks))
 }
 
-func wardenGoals(m *Mob) []Goal {
-	return []Goal{newFloatGoal(m), &meleeAttackGoal{m: m, priority: 1, brain: true, followUnseen: true,
+func wardenGoals(m *Mob) []goalEntry {
+	return []goalEntry{newFloatGoal(m), {&meleeAttackGoal{m: m, brain: true, followUnseen: true,
 		pace: 1.2, interval: 18, swingStatus: 4, swingSound: registry.SoundEntityWardenAttackImpact,
 		swingVolume: 10, swingPitch: m.VoicePitch,
 		holdSwing: func() bool { return m.warden.attackCooldown > 0 },
 		onSwing:   func() { m.warden.sonicCooldown = 40 },
-	}, &wardenInvestigateGoal{m: m},
-		&gatedGoal{Goal: newBrainIdle(m, 10, 0.5, nil), enabled: func() bool { return !m.warden.sniffing }}}
+	}, 1, GoalMove | GoalLook, goalEveryTick}, {&wardenInvestigateGoal{m: m}, 2, GoalMove | GoalLook, goalEveryTick},
+		{&gatedGoal{Goal: newBrainIdle(m, 0.5, nil), enabled: func() bool { return !m.warden.sniffing }}, 10, dynamicGoalFlags, goalEveryTick}}
 }
 
 func (m *Mob) wardenImmune(damageType registry.DamageType) bool {

@@ -14,9 +14,6 @@ type dolphinPlayGoal struct {
 	cooldown int
 }
 
-func (g *dolphinPlayGoal) Priority() int           { return 8 }
-func (g *dolphinPlayGoal) Flags() GoalFlags        { return GoalMove }
-func (g *dolphinPlayGoal) RequiresEveryTick() bool { return false }
 func (g *dolphinPlayGoal) item(t *tickView) (FoxItem, bool) {
 	m := g.m
 	box := m.mobBox()

@@ -216,10 +216,6 @@ func (m *Mob) pandaItemsWithin(r float64) []FoxItem {
 
 type pandaSitGoal struct{ m *Mob }
 
-func (g *pandaSitGoal) Priority() int           { return pandaPrioritySit }
-func (g *pandaSitGoal) Flags() GoalFlags        { return GoalMove }
-func (g *pandaSitGoal) RequiresEveryTick() bool { return false }
-
 func (g *pandaSitGoal) CanStart(*tickView) bool {
 	m := g.m
 	if m.panda.sitAfter > m.Age || m.IsBaby() || m.InWater() || !m.pandaCanAct() || m.panda.unhappy > 0 {
@@ -268,10 +264,6 @@ func (g *pandaSitGoal) Stop(t *tickView) {
 
 type pandaLieGoal struct{ m *Mob }
 
-func (g *pandaLieGoal) Priority() int           { return pandaPriorityLie }
-func (g *pandaLieGoal) Flags() GoalFlags        { return 0 }
-func (g *pandaLieGoal) RequiresEveryTick() bool { return false }
-
 func (g *pandaLieGoal) CanStart(*tickView) bool {
 	m := g.m
 	return m.panda.backAfter < m.Age && m.pandaVariant() == GeneLazy && m.pandaCanAct() &&
@@ -298,15 +290,11 @@ func (g *pandaLieGoal) Stop(*tickView) {
 
 type pandaGoalBase struct{ m *Mob }
 
-func (pandaGoalBase) Flags() GoalFlags              { return 0 }
-func (pandaGoalBase) RequiresEveryTick() bool       { return false }
 func (pandaGoalBase) ShouldContinue(*tickView) bool { return false }
 func (pandaGoalBase) Tick(*tickView)                {}
 func (pandaGoalBase) Stop(*tickView)                {}
 
 type pandaSneezeGoal struct{ pandaGoalBase }
-
-func (g *pandaSneezeGoal) Priority() int { return pandaPrioritySneeze }
 
 func (g *pandaSneezeGoal) CanStart(*tickView) bool {
 	m := g.m
@@ -327,8 +315,6 @@ func (g *pandaSneezeGoal) Start(*tickView) { g.m.pandaSetFlag(pandaFlagSneeze, t
 
 type pandaRollGoal struct{ pandaGoalBase }
 
-func (g *pandaRollGoal) Priority() int         { return pandaPriorityRoll }
-func (g *pandaRollGoal) Flags() GoalFlags      { return GoalMove | GoalLook | GoalJump }
 func (g *pandaRollGoal) Uninterruptible() bool { return true }
 
 func (g *pandaRollGoal) CanStart(t *tickView) bool {

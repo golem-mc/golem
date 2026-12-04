@@ -103,7 +103,7 @@ func BenchmarkFoxFishGoal(b *testing.B) {
 			grid.build(others)
 			fox.push = grid
 			view := &tickView{w: w, others: others}
-			goal := &foxPreyGoals(fox)[2].(*foxPreyGoal).mobTargetGoal
+			goal := &foxPreyGoals(fox)[2].Goal.(*foxPreyGoal).mobTargetGoal
 			goal.eager = true
 			b.ReportAllocs()
 			b.ResetTimer()

@@ -149,9 +149,6 @@ func (m *Mob) pufferStings(t *tickView, events []MobEvent) []MobEvent {
 
 type pufferGoal struct{ m *Mob }
 
-func (g *pufferGoal) Priority() int    { return 1 }
-func (g *pufferGoal) Flags() GoalFlags { return 0 }
-
 func (g *pufferGoal) CanStart(t *tickView) bool {
 	return g.m.scaryPlayerNear(t, puffScanGrow) || g.m.anyScaryMob(t, puffScanGrow)
 }
@@ -163,13 +160,12 @@ func (g *pufferGoal) Start(*tickView) {
 func (g *pufferGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 func (g *pufferGoal) Tick(*tickView)                  {}
 func (g *pufferGoal) Stop(*tickView)                  { g.m.puffer.inflateCounter = 0 }
-func (g *pufferGoal) RequiresEveryTick() bool         { return false }
 
-func pufferfishGoals(m *Mob) []Goal {
-	return []Goal{
-		&fishPanicGoal{m: m},
-		&pufferGoal{m: m},
-		&fishAvoidGoal{m: m},
-		&fishSwimGoal{m: m},
+func pufferfishGoals(m *Mob) []goalEntry {
+	return []goalEntry{
+		{&fishPanicGoal{m: m}, 0, GoalMove, goalAlternateTicks},
+		{&pufferGoal{m: m}, 1, 0, goalAlternateTicks},
+		{&fishAvoidGoal{m: m}, 2, GoalMove, goalAlternateTicks},
+		{&fishSwimGoal{m: m}, 4, GoalMove, goalAlternateTicks},
 	}
 }
