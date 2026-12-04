@@ -9,20 +9,6 @@ import (
 
 const TypeBee = registry.EntityTypeBee
 
-func init() {
-	kinds[TypeBee] = sized(TypeBee, &kind{
-		volume: 0.4, flying: true, flyPath: &beeFlight,
-		babyWidth: 0.275, babyHeight: 0.25, babyEye: 0.15,
-		temptTag:   &registry.ItemTagIDBeeFood,
-		followPace: 1.25, temptPace: 1.25,
-		sounds: MobSounds{
-			Hurt:  registry.SoundEntityBeeHurt,
-			Death: registry.SoundEntityBeeDeath,
-		},
-		ambientInterval: 120,
-	})
-}
-
 const (
 	beePriorityBreed        = 2
 	beePriorityTempt        = 3

@@ -31,17 +31,6 @@ const (
 	parrotPriorityShoulder    = 3
 )
 
-func init() {
-	kinds[TypeParrot] = sized(TypeParrot, &kind{
-		flying: true, flyPath: &parrotFlight,
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityParrotAmbient, Hurt: registry.SoundEntityParrotHurt,
-			Death: registry.SoundEntityParrotDeath, Step: registry.SoundEntityParrotStep,
-		},
-		ambientInterval: 120,
-	})
-}
-
 type parrotState struct {
 	rng          *rand.Rand
 	variant      int

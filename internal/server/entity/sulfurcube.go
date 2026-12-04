@@ -10,14 +10,6 @@ import (
 
 const TypeSulfurCube = registry.EntityTypeSulfurCube
 
-func init() {
-	kinds[TypeSulfurCube] = sized(TypeSulfurCube, &kind{
-		hostile: true, livesInPeaceful: true, cube: true, spawnScale: 2,
-		sounds:   MobSounds{Eat: registry.SoundEntitySmallSulfurCubeEat},
-		babyable: true, temptTag: &registry.ItemTagIDSulfurCubeSwallowable,
-	})
-}
-
 func (m *Mob) syncSulfurSize() {
 	if m.Type != TypeSulfurCube || m.IsBaby() {
 		return

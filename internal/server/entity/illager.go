@@ -10,17 +10,6 @@ import (
 
 const TypeVindicator = registry.EntityTypeVindicator
 
-func init() {
-	kinds[TypeVindicator] = sized(TypeVindicator, &kind{
-		hostile: true,
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityVindicatorAmbient,
-			Hurt:    registry.SoundEntityVindicatorHurt,
-			Death:   registry.SoundEntityVindicatorDeath,
-		},
-	})
-}
-
 var (
 	illagerKinds = mobKindsMatching(IsIllagerType)
 	raiderKinds  = mobKindsMatching(isRaiderType)

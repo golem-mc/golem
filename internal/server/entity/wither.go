@@ -10,18 +10,6 @@ import (
 
 const TypeWither = registry.EntityTypeWither
 
-func init() {
-	kinds[TypeWither] = sized(TypeWither, &kind{
-		hostile: true,
-		flying:  true,
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityWitherAmbient,
-			Hurt:    registry.SoundEntityWitherHurt,
-			Death:   registry.SoundEntityWitherDeath,
-		},
-	})
-}
-
 const (
 	witherInvulTicks     = 220
 	witherHealEvery      = 10

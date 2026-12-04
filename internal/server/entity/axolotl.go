@@ -20,17 +20,6 @@ const (
 	AxolotlBlue
 )
 
-func init() {
-	kinds[TypeAxolotl] = sized(TypeAxolotl, &kind{
-		fireAverse:  true,
-		maxHeadXRot: 1, maxHeadYRot: 1,
-		babyWidth: 0.375, babyHeight: float64(float32(0.21)), babyEye: 0.09375,
-		temptTag: &registry.ItemTagIDAxolotlFood, temptPace: 0.5, followPace: 0.6, strollPace: 0.5,
-		ambientInterval: 120,
-		sounds:          MobSounds{Ambient: registry.SoundEntityAxolotlIdleAir, Hurt: registry.SoundEntityAxolotlHurt, Death: registry.SoundEntityAxolotlDeath},
-	})
-}
-
 type axolotlState struct {
 	variant            int
 	playDead           int

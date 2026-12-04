@@ -57,25 +57,6 @@ var screamingGoatSounds = MobSounds{
 	Eat:     registry.SoundEntityGoatScreamingEat,
 }
 
-func init() {
-	kinds[TypeGoat] = sized(TypeGoat, &kind{
-		maxHeadYRot: 15,
-		fireAverse:  true,
-
-		babyWidth:  0.45,
-		babyHeight: 0.65,
-		babyEye:    0.59375,
-		temptTag:   &registry.ItemTagIDGoatFood,
-		sounds:     goatSounds,
-
-		followPace:      1.25,
-		panicPace:       2.0,
-		temptPace:       1.25,
-		strollPace:      1.0,
-		ambientInterval: 120,
-	})
-}
-
 type GoatData struct {
 	Screaming               bool
 	NoLeftHorn, NoRightHorn bool

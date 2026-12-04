@@ -8,18 +8,6 @@ import (
 
 const TypeBlaze = registry.EntityTypeBlaze
 
-func init() {
-	kinds[TypeBlaze] = sized(TypeBlaze, &kind{
-		hostile:        true,
-		waterSensitive: true,
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityBlazeAmbient,
-			Hurt:    registry.SoundEntityBlazeHurt,
-			Death:   registry.SoundEntityBlazeDeath,
-		},
-	})
-}
-
 const (
 	blazeDefaultOffset  = 0.5
 	blazeOffsetMode     = 0.5

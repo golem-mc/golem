@@ -30,20 +30,6 @@ var leaves = registry.BlockTagOf("minecraft:leaves")
 
 func IsLeaves(state uint16) bool { return registry.BlockOf(state).InTag(leaves) }
 
-func init() {
-	kinds[TypeRavager] = sized(TypeRavager, &kind{
-		maxHeadYRot: 45,
-		hostile:     true,
-
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityRavagerAmbient,
-			Hurt:    registry.SoundEntityRavagerHurt,
-			Death:   registry.SoundEntityRavagerDeath,
-			Step:    registry.SoundEntityRavagerStep,
-		},
-	})
-}
-
 type ravagerState struct {
 	attack, stun, roar int
 	pace               float64

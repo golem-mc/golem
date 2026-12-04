@@ -5,18 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-func init() {
-	kinds[TypeTropicalFish] = sized(TypeTropicalFish, &kind{
-		water: true,
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityTropicalFishAmbient,
-			Hurt:    registry.SoundEntityTropicalFishHurt,
-			Death:   registry.SoundEntityTropicalFishDeath,
-		},
-		ambientInterval: 120,
-	})
-}
-
 var tropicalCommonVariants = [...]int32{
 	0x07010101, 0x07070001, 0x0b070001, 0x07000501,
 	0x070b0100, 0x00010000, 0x03060500, 0x040a0301,

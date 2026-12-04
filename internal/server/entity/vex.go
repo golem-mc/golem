@@ -25,18 +25,6 @@ const (
 	vexSwordChance  = 0
 )
 
-func init() {
-	kinds[TypeVex] = sized(TypeVex, &kind{
-		hostile: true,
-
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityVexAmbient,
-			Hurt:    registry.SoundEntityVexHurt,
-			Death:   registry.SoundEntityVexDeath,
-		},
-	})
-}
-
 type vexState struct {
 	charging   bool
 	limited    bool

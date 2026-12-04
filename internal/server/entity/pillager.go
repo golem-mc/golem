@@ -25,17 +25,6 @@ const (
 	crossbowSeeTicksBeforeAttack = 5
 )
 
-func init() {
-	kinds[TypePillager] = sized(TypePillager, &kind{
-		hostile: true,
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityPillagerAmbient,
-			Hurt:    registry.SoundEntityPillagerHurt,
-			Death:   registry.SoundEntityPillagerDeath,
-		},
-	})
-}
-
 func (m *Mob) finalizePillager(local rules.LocalDifficulty) {
 	m.SetEquipment(protocol.EquipMainHand, protocol.ItemStack{ItemID: int32(registry.ItemCrossbow), Count: 1})
 	dice := m.equipmentRand()

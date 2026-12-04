@@ -14,28 +14,6 @@ const (
 	TypeTropicalFish = registry.EntityTypeTropicalFish
 )
 
-func init() {
-	kinds[TypeCod] = sized(TypeCod, &kind{
-		water: true,
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityCodAmbient,
-			Hurt:    registry.SoundEntityCodHurt,
-			Death:   registry.SoundEntityCodDeath,
-		},
-		ambientInterval: 120,
-	})
-	kinds[TypeSalmon] = sized(TypeSalmon, &kind{
-		water: true,
-		sounds: MobSounds{
-			Ambient: registry.SoundEntitySalmonAmbient,
-			Hurt:    registry.SoundEntitySalmonHurt,
-			Death:   registry.SoundEntitySalmonDeath,
-		},
-		ambientInterval: 120,
-	})
-
-}
-
 const (
 	SalmonSmall  = 0
 	SalmonMedium = 1

@@ -7,14 +7,6 @@ import (
 
 const TypeZombieNautilus = registry.EntityTypeZombieNautilus
 
-func init() {
-	kinds[TypeZombieNautilus] = sized(TypeZombieNautilus, &kind{
-		hostile: true, livesInPeaceful: true, burnsInDaylight: true,
-		temptTag: &registry.ItemTagIDNautilusFood, temptPace: 0.9, strollPace: 1, ambientInterval: 120,
-		sounds: MobSounds{Ambient: registry.SoundEntityZombieNautilusAmbient},
-	})
-}
-
 func IsNautilus(t MobType) bool { return t == TypeNautilus || t == TypeZombieNautilus }
 
 func (m *Mob) finalizeDrowned(dice Dice, biome registry.Biome, group *SpawnGroup, structure bool) {

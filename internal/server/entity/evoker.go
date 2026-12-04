@@ -41,17 +41,6 @@ const (
 	evokerWololoRise    = 4.0
 )
 
-func init() {
-	kinds[TypeEvoker] = sized(TypeEvoker, &kind{
-		hostile: true,
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityEvokerAmbient,
-			Hurt:    registry.SoundEntityEvokerHurt,
-			Death:   registry.SoundEntityEvokerDeath,
-		},
-	})
-}
-
 type spellState struct {
 	current   uint8
 	castTicks int

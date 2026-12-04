@@ -10,19 +10,6 @@ import (
 
 const TypeShulker = registry.EntityTypeShulker
 
-func init() {
-	kinds[TypeShulker] = sized(TypeShulker, &kind{
-		maxHeadXRot: 180, maxHeadYRot: 180,
-		hostile: true, livesInPeaceful: true,
-		sounds: MobSounds{
-			Ambient: registry.SoundEntityShulkerAmbient,
-			Hurt:    registry.SoundEntityShulkerHurt,
-			Death:   registry.SoundEntityShulkerDeath,
-		},
-		ambientInterval: 120,
-	})
-}
-
 const (
 	shulkerOpenPeek      = 100
 	shulkerIdlePeek      = 30
