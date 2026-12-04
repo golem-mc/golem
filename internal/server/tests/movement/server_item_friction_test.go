@@ -93,3 +93,32 @@ func orbSlide(t *testing.T, srv *server.Server, id int32) float64 {
 	}
 	return x
 }
+
+func TestAnItemSlowsOnADirtPathOverSoulSand(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Slider")
+	servertest.HoldTicks(t, srv)
+	soulSand := servertest.BlockState(t, "minecraft:soul_sand")
+	path := servertest.BlockState(t, "minecraft:dirt_path")
+	for _, tc := range []struct {
+		name string
+		x    float64
+		z    int32
+	}{
+		{"along path", 1.25, 2},
+		{"off edge", 1.75, 4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv.SetBlock(1, 63, tc.z, soulSand)
+			srv.SetBlock(1, 64, tc.z, path)
+			id := srv.SpawnItemEntityMotion(tc.x, 64+15.0/16+entity.ItemHalfSize, float64(tc.z)+0.5, "minecraft:stone", 1, 0.5, 0, 0)
+
+			servertest.RunTicks(t, srv, 1)
+
+			const want = 0.5 * 0.4 * 0.98 * 0.6
+			if _, got := itemSlide(t, srv, id); math.Abs(got-want) > 1e-6 {
+				t.Errorf("item X velocity after one tick = %.6f, want %.6f", got, want)
+			}
+		})
+	}
+}
