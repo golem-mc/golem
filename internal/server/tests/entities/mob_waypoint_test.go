@@ -47,6 +47,17 @@ func TestAMobWithATransmitRangeIsOnTheLocatorBar(t *testing.T) {
 	}
 	waypoint(protocol.WaypointTrack)
 
+	// The pig keeps transmitting while the bar is switched off or the
+	// receiver's range is zeroed: one untrack, then one track on restoring.
+	srv.SetGameRule("locator_bar", false)
+	waypoint(protocol.WaypointUntrack)
+	srv.SetGameRule("locator_bar", true)
+	waypoint(protocol.WaypointTrack)
+	c.ChatCommand("attribute Keeper minecraft:waypoint_receive_range base set 0")
+	waypoint(protocol.WaypointUntrack)
+	c.ChatCommand("attribute Keeper minecraft:waypoint_receive_range base set 60000000")
+	waypoint(protocol.WaypointTrack)
+
 	// A new icon arrives as an untrack and a track.
 	c.ChatCommand("waypoint modify @e[type=minecraft:pig,limit=1] color hex FF0000")
 	waypoint(protocol.WaypointUntrack)
