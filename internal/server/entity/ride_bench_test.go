@@ -12,7 +12,7 @@ func BenchmarkHorsePassengerPoint(b *testing.B) {
 	b.Run("default", func(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
-			PassengerPoint(m)
+			PassengerPoint(m, 0)
 		}
 	})
 	b.Run("scaled", func(b *testing.B) {
@@ -21,7 +21,7 @@ func BenchmarkHorsePassengerPoint(b *testing.B) {
 		m.SetAttributes(attrs)
 		b.ReportAllocs()
 		for b.Loop() {
-			PassengerPoint(m)
+			PassengerPoint(m, 0)
 		}
 	})
 }
