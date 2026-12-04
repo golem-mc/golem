@@ -90,15 +90,15 @@ func (m *Mob) SetGhastExplosionPower(power int) { m.ghast.power = power }
 
 // ghastGoals is Ghast.registerGoals: the float at 5, the look and the
 // shooting at 7, and the nearest player within four blocks of height at 1.
-func ghastGoals(m *Mob) []Goal {
+func ghastGoals(m *Mob) []goalEntry {
 	m.ghast.power = ghastDefaultPower
-	return []Goal{
-		&nearestTargetGoal{m: m, priority: ghastTargetPriority, accept: func(_ *tickView, p *Player) bool {
+	return []goalEntry{
+		{&nearestTargetGoal{m: m, accept: func(_ *tickView, p *Player) bool {
 			return math.Abs(p.Y-m.Y) <= ghastTargetBand
-		}},
-		&flyingWander{m: m, priority: ghastFloatPrio, anywhere: true},
-		&ghastLookGoal{m: m},
-		&ghastShootGoal{m: m},
+		}}, ghastTargetPriority, GoalTarget, goalAlternateTicks},
+		{&flyingWander{m: m, anywhere: true}, ghastFloatPrio, GoalMove, goalAlternateTicks},
+		{&ghastLookGoal{m: m}, ghastLookPrio, GoalLook, goalEveryTick},
+		{&ghastShootGoal{m: m}, ghastLookPrio, 0, goalEveryTick},
 	}
 }
 
@@ -110,13 +110,10 @@ const ghastHeadTurnSpeed = 10
 // vanilla: Ghast.faceMovementDirection
 type ghastLookGoal struct{ m *Mob }
 
-func (g *ghastLookGoal) Priority() int                 { return ghastLookPrio }
-func (g *ghastLookGoal) Flags() GoalFlags              { return GoalLook }
 func (g *ghastLookGoal) CanStart(*tickView) bool       { return true }
 func (g *ghastLookGoal) ShouldContinue(*tickView) bool { return true }
 func (g *ghastLookGoal) Start(*tickView)               {}
 func (g *ghastLookGoal) Stop(*tickView)                {}
-func (g *ghastLookGoal) RequiresEveryTick() bool       { return true }
 
 func (g *ghastLookGoal) Tick(t *tickView) {
 	m := g.m
@@ -141,13 +138,10 @@ type ghastShootGoal struct {
 	chargeTime int
 }
 
-func (g *ghastShootGoal) Priority() int                   { return ghastLookPrio }
-func (g *ghastShootGoal) Flags() GoalFlags                { return 0 }
 func (g *ghastShootGoal) CanStart(t *tickView) bool       { return g.m.targetIn(t) != nil }
 func (g *ghastShootGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 func (g *ghastShootGoal) Start(*tickView)                 { g.chargeTime = 0 }
 func (g *ghastShootGoal) Stop(*tickView)                  { g.m.SetMetadataGhastCharging(false) }
-func (g *ghastShootGoal) RequiresEveryTick() bool         { return true }
 
 func (g *ghastShootGoal) Tick(t *tickView) {
 	m := g.m

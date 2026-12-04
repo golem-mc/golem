@@ -96,9 +96,6 @@ func (m *Mob) unableToMoveToOwner(owner *Player) bool {
 
 type sitGoal struct{ m *Mob }
 
-func (g *sitGoal) Priority() int    { return wolfPrioritySit }
-func (g *sitGoal) Flags() GoalFlags { return GoalMove | GoalJump }
-
 func (g *sitGoal) CanStart(t *tickView) bool {
 	m := g.m
 	ordered := m.Tamable.OrderedToSit
@@ -128,14 +125,12 @@ func (g *sitGoal) Start(*tickView) {
 func (g *sitGoal) ShouldContinue(*tickView) bool { return g.m.Tamable.OrderedToSit }
 func (g *sitGoal) Tick(*tickView)                {}
 func (g *sitGoal) Stop(*tickView)                { g.m.SetMetadataTamableSittingPose(false) }
-func (g *sitGoal) RequiresEveryTick() bool       { return false }
 
 type followOwnerGoal struct {
-	m        *Mob
-	recalc   int
-	stop     float64
-	start    float64
-	priority int
+	m      *Mob
+	recalc int
+	stop   float64
+	start  float64
 }
 
 func (g *followOwnerGoal) stopDistance() float64 {
@@ -144,14 +139,6 @@ func (g *followOwnerGoal) stopDistance() float64 {
 	}
 	return followStopDistance
 }
-
-func (g *followOwnerGoal) Priority() int {
-	if g.priority != 0 {
-		return g.priority
-	}
-	return wolfPriorityFollowOwner
-}
-func (g *followOwnerGoal) Flags() GoalFlags { return GoalMove | GoalLook }
 
 func (g *followOwnerGoal) CanStart(t *tickView) bool {
 	owner := g.m.ownerIn(t)
@@ -201,7 +188,6 @@ func (g *followOwnerGoal) Stop(*tickView) {
 	g.m.nav.waterFree = false
 	g.m.stopSeeking()
 }
-func (g *followOwnerGoal) RequiresEveryTick() bool { return false }
 
 func (m *Mob) teleportAround(w World, owner *Player) {
 	ox, oy, oz := int32(math.Floor(owner.X)), int32(math.Floor(owner.Y)), int32(math.Floor(owner.Z))
@@ -225,14 +211,10 @@ func (m *Mob) teleportAround(w World, owner *Player) {
 
 type ownerTargetGoal struct {
 	m          *Mob
-	priority   int
 	byAttacker bool
 	stamp      int
 	target     int32
 }
-
-func (g *ownerTargetGoal) Priority() int    { return g.priority }
-func (g *ownerTargetGoal) Flags() GoalFlags { return GoalTarget }
 
 func (g *ownerTargetGoal) blow(owner *Player) (int32, int) {
 	if g.byAttacker {
@@ -308,9 +290,8 @@ func (g *ownerTargetGoal) ShouldContinue(t *tickView) bool {
 	return p != nil && g.m.inFollowRange(p) && !g.m.IsOwnedBy(p.UUID)
 }
 
-func (g *ownerTargetGoal) Tick(*tickView)          {}
-func (g *ownerTargetGoal) Stop(*tickView)          { g.m.SetMetadataTargetID(0) }
-func (g *ownerTargetGoal) RequiresEveryTick() bool { return false }
+func (g *ownerTargetGoal) Tick(*tickView) {}
+func (g *ownerTargetGoal) Stop(*tickView) { g.m.SetMetadataTargetID(0) }
 
 func safeToTeleportTo(w World, x, y, z int32) bool {
 	if leavesAt(w, x, y-1, z) || positionPathType(w, x, y, z) != pathClear {

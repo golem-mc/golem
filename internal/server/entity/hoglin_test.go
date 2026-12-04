@@ -82,9 +82,9 @@ func TestTheHuntHasNoExpiryButAGrudgeHas(t *testing.T) {
 	}
 }
 
-func goalOf[G Goal](goals []Goal) G {
+func goalOf[G Goal](goals []goalEntry) G {
 	for _, g := range goals {
-		if g, ok := g.(G); ok {
+		if g, ok := g.Goal.(G); ok {
 			return g
 		}
 	}

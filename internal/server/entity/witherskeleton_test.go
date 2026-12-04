@@ -30,7 +30,7 @@ func TestAWitherSkeletonFightsInMelee(t *testing.T) {
 	var melee *meleeAttackGoal
 	var ranged *rangedAttackGoal
 	for _, g := range hostileGoals(m) {
-		switch g := g.(type) {
+		switch g := g.Goal.(type) {
 		case *meleeAttackGoal:
 			melee = g
 		case *rangedAttackGoal:

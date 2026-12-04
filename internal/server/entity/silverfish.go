@@ -33,16 +33,16 @@ const (
 	silverfishMergePriority   = 5
 )
 
-func silverfishGoals(m *Mob) []Goal {
+func silverfishGoals(m *Mob) []goalEntry {
 	m.friends = &wakeFriendsGoal{m: m}
-	return []Goal{
+	return []goalEntry{
 		newFloatGoal(m),
-		&climbOnPowderSnowGoal{m: m, priority: silverfishPowderPriority},
-		&hurtByGoal{m: m, priority: 1, alertOthers: true},
-		&nearestTargetGoal{m: m, priority: 2},
-		m.friends,
-		&meleeAttackGoal{m: m, priority: silverfishMeleePriority},
-		&mergeWithStoneGoal{m: m, priority: silverfishMergePriority, interval: 10},
+		{&climbOnPowderSnowGoal{m: m}, silverfishPowderPriority, GoalJump, goalEveryTick},
+		{&hurtByGoal{m: m, alertOthers: true}, 1, GoalTarget, goalAlternateTicks},
+		{&nearestTargetGoal{m: m}, 2, GoalTarget, goalAlternateTicks},
+		{m.friends, silverfishFriendsPriority, 0, goalAlternateTicks},
+		{&meleeAttackGoal{m: m}, silverfishMeleePriority, GoalMove | GoalLook, goalEveryTick},
+		{&mergeWithStoneGoal{m: m, interval: 10}, silverfishMergePriority, GoalMove, goalAlternateTicks},
 	}
 }
 
@@ -65,9 +65,6 @@ type wakeFriendsGoal struct {
 	lookForFriends int
 }
 
-func (g *wakeFriendsGoal) Priority() int    { return silverfishFriendsPriority }
-func (g *wakeFriendsGoal) Flags() GoalFlags { return 0 }
-
 func (g *wakeFriendsGoal) notifyHurt() {
 	if g.lookForFriends == 0 {
 		g.lookForFriends = reducedTickDelay(20)
@@ -78,7 +75,6 @@ func (g *wakeFriendsGoal) CanStart(*tickView) bool       { return g.lookForFrien
 func (g *wakeFriendsGoal) Start(*tickView)               {}
 func (g *wakeFriendsGoal) ShouldContinue(*tickView) bool { return g.lookForFriends > 0 }
 func (g *wakeFriendsGoal) Stop(*tickView)                {}
-func (g *wakeFriendsGoal) RequiresEveryTick() bool       { return false }
 
 func (g *wakeFriendsGoal) Tick(t *tickView) {
 	g.lookForFriends--
@@ -156,12 +152,8 @@ func (g *mergeWithStoneGoal) Start(t *tickView) {
 }
 
 type climbOnPowderSnowGoal struct {
-	m        *Mob
-	priority int
+	m *Mob
 }
-
-func (g *climbOnPowderSnowGoal) Priority() int    { return g.priority }
-func (g *climbOnPowderSnowGoal) Flags() GoalFlags { return GoalJump }
 
 func (g *climbOnPowderSnowGoal) CanStart(t *tickView) bool {
 	if !g.m.lastInPowderSnow {
@@ -178,6 +170,5 @@ func (g *climbOnPowderSnowGoal) CanStart(t *tickView) bool {
 func (g *climbOnPowderSnowGoal) Start(*tickView)                 {}
 func (g *climbOnPowderSnowGoal) ShouldContinue(t *tickView) bool { return g.CanStart(t) }
 func (g *climbOnPowderSnowGoal) Stop(*tickView)                  {}
-func (g *climbOnPowderSnowGoal) RequiresEveryTick() bool         { return true }
 
 func (g *climbOnPowderSnowGoal) Tick(*tickView) { g.m.jump = true }

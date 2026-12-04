@@ -13,7 +13,6 @@ import (
 // vanilla: AvoidEntityGoal
 type avoidGoal struct {
 	m            *Mob
-	priority     int
 	active       func() bool
 	maxDist      float64
 	walk, sprint float64
@@ -46,15 +45,15 @@ const (
 )
 
 // newFelineAvoidGoal flees players while active.
-func newFelineAvoidGoal(m *Mob, priority int, active func() bool) *avoidGoal {
-	return &avoidGoal{m: m, priority: priority, active: active, maxDist: felineAvoidDist,
+func newFelineAvoidGoal(m *Mob, active func() bool) *avoidGoal {
+	return &avoidGoal{m: m, active: active, maxDist: felineAvoidDist,
 		walk: felineWalkPace, sprint: felineSprintPace}
 }
 
 // newCreeperAvoidGoal flees cats and ocelots within six blocks.
 // vanilla: Creeper.registerGoals
-func newCreeperAvoidGoal(m *Mob, priority int) *avoidGoal {
-	return &avoidGoal{m: m, priority: priority, active: func() bool { return true }, maxDist: 6,
+func newCreeperAvoidGoal(m *Mob) *avoidGoal {
+	return &avoidGoal{m: m, active: func() bool { return true }, maxDist: 6,
 		walk: 1.0, sprint: 1.2, mobs: []MobType{TypeCat, TypeOcelot}}
 }
 
@@ -64,13 +63,10 @@ func newCreeperAvoidGoal(m *Mob, priority int) *avoidGoal {
 const creakingAvoidDist = 8.0
 
 // newCreakingAvoidGoal flees creakings within eight blocks at the pace given.
-func newCreakingAvoidGoal(m *Mob, priority int, walk, sprint float64) *avoidGoal {
-	return &avoidGoal{m: m, priority: priority, active: func() bool { return true }, maxDist: creakingAvoidDist,
+func newCreakingAvoidGoal(m *Mob, walk, sprint float64) *avoidGoal {
+	return &avoidGoal{m: m, active: func() bool { return true }, maxDist: creakingAvoidDist,
 		walk: walk, sprint: sprint, mobs: []MobType{TypeCreaking}}
 }
-
-func (g *avoidGoal) Priority() int    { return g.priority }
-func (g *avoidGoal) Flags() GoalFlags { return GoalMove }
 
 // playersThreaten reports whether an avoid goal may flee players: in Peaceful
 // no mob can attack one, so forCombat targeting never finds one.
@@ -205,8 +201,7 @@ func (g *avoidGoal) threatPos(t *tickView) (x, y, z float64) {
 	return g.m.X, g.m.Y, g.m.Z
 }
 
-func (g *avoidGoal) Stop(*tickView)          { g.player, g.threat = 0, nil }
-func (g *avoidGoal) RequiresEveryTick() bool { return false }
+func (g *avoidGoal) Stop(*tickView) { g.player, g.threat = 0, nil }
 
 // awayRandomPos is the best-scoring stable, harmless cell of ten tries in
 // the half-plane away from (ax, az).

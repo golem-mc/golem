@@ -851,9 +851,6 @@ func (s *Server) relightChanges(w *world.World, changes []world.BlockChange) {
 		boxes = append(boxes, changeBox{minX: ch.X, minZ: ch.Z, maxX: ch.X, maxZ: ch.Z})
 	}
 	s.relightBoxesAsync(w, boxes)
-	if s.relightSeam != nil {
-		s.relightSeam(len(boxes), slices.Clone(changes))
-	}
 }
 
 func (s *Server) tickRedstoneTouch() {

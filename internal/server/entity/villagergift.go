@@ -43,10 +43,6 @@ type giveGiftGoal struct {
 	recalc   int
 }
 
-func (g *giveGiftGoal) Priority() int           { return prioritySleep }
-func (g *giveGiftGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *giveGiftGoal) RequiresEveryTick() bool { return true }
-
 func (g *giveGiftGoal) hero(t *tickView) *Player {
 	hasHero := false
 	for _, p := range t.players {

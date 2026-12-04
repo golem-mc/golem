@@ -51,7 +51,7 @@ func TestVillagerPanicWakesStopsInteractionsAndFlees(t *testing.T) {
 	m.TakeBedOps()
 	m.vb.activity = actRest
 	show := &showTradesGoal{m: m}
-	m.ai.running = append(m.ai.running, show)
+	m.ai.running = append(m.ai.running, &goalEntry{show, priorityPoiStrol, GoalLook, goalEveryTick})
 	h := NewMob(TypePillager, 2, m.X+3, 64, m.Z, 2)
 	tick := &tickView{w: w, others: []*Mob{h}}
 	m.villagerDangerStep(tick)

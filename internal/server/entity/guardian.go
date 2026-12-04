@@ -127,19 +127,19 @@ func (m *Mob) noteGuardianHurt() {
 }
 
 // guardianGoals is Guardian.registerGoals.
-func guardianGoals(m *Mob) []Goal {
+func guardianGoals(m *Mob) []goalEntry {
 	interval := guardianStrollEvery
 	if m.Type == TypeElderGuardian {
 		interval = elderStrollEvery
 	}
-	return []Goal{
-		&guardianTargetGoal{nearestTargetGoal{m: m, priority: 1, accept: guardianOkTarget(m)}},
-		&guardianAttackGoal{m: m},
-		&guardianHomeGoal{m: m},
-		&guardianStrollGoal{m: m, interval: interval},
-		&lookAtPlayer{m: m, priority: 8},
-		&lookAtGuardian{m: m},
-		&randomLookAround{m: m, priority: 9},
+	return []goalEntry{
+		{&guardianTargetGoal{nearestTargetGoal{m: m, accept: guardianOkTarget(m)}}, 1, GoalTarget, goalAlternateTicks},
+		{&guardianAttackGoal{m: m}, 4, GoalMove | GoalLook, goalEveryTick},
+		{&guardianHomeGoal{m: m}, 5, GoalMove | GoalLook, goalAlternateTicks},
+		{&guardianStrollGoal{m: m, interval: interval}, 7, GoalMove, goalAlternateTicks},
+		{&lookAtPlayer{m: m}, 8, GoalLook, goalBrainTicks},
+		{&lookAtGuardian{m: m}, 8, GoalLook, goalAlternateTicks},
+		{&randomLookAround{m: m}, 9, GoalMove | GoalLook, goalEveryTick},
 	}
 }
 
@@ -208,9 +208,6 @@ type guardianAttackGoal struct {
 	attackTime int
 }
 
-func (g *guardianAttackGoal) Priority() int    { return 4 }
-func (g *guardianAttackGoal) Flags() GoalFlags { return GoalMove | GoalLook }
-
 func (g *guardianAttackGoal) CanStart(t *tickView) bool { return g.m.targetIn(t) != nil }
 
 // ShouldContinue holds an elder's charge at any range and a guardian's until
@@ -236,9 +233,6 @@ func (g *guardianAttackGoal) Stop(*tickView) {
 	g.m.SetMetadataTargetID(0)
 	g.m.guardian.trigger = true
 }
-
-// RequiresEveryTick is the goal's own override: the charge counts every tick.
-func (g *guardianAttackGoal) RequiresEveryTick() bool { return true }
 
 func (g *guardianAttackGoal) Tick(t *tickView) {
 	m := g.m
@@ -292,9 +286,6 @@ type guardianStrollGoal struct {
 	ok       bool
 }
 
-func (g *guardianStrollGoal) Priority() int    { return 7 }
-func (g *guardianStrollGoal) Flags() GoalFlags { return GoalMove }
-
 func (g *guardianStrollGoal) CanStart(t *tickView) bool {
 	m := g.m
 	if !m.guardian.trigger {
@@ -321,7 +312,6 @@ func (g *guardianStrollGoal) Start(t *tickView) {
 func (g *guardianStrollGoal) ShouldContinue(*tickView) bool { return g.m.fishOrdered() }
 func (g *guardianStrollGoal) Tick(*tickView)                {}
 func (g *guardianStrollGoal) Stop(*tickView)                { g.m.stopSeeking() }
-func (g *guardianStrollGoal) RequiresEveryTick() bool       { return false }
 
 // guardianStrollPos is DefaultRandomPos.getPos(mob, 10, 7): of ten offsets
 // that are not solid, fire, lava or cactus (and inside the home, if set),
@@ -353,9 +343,6 @@ type guardianHomeGoal struct {
 	target Waypoint
 	ok     bool
 }
-
-func (g *guardianHomeGoal) Priority() int    { return 5 }
-func (g *guardianHomeGoal) Flags() GoalFlags { return GoalMove | GoalLook }
 
 func (g *guardianHomeGoal) CanStart(t *tickView) bool {
 	m := g.m
@@ -392,7 +379,6 @@ func (g *guardianHomeGoal) Start(t *tickView) {
 func (g *guardianHomeGoal) ShouldContinue(*tickView) bool { return g.m.fishOrdered() }
 func (g *guardianHomeGoal) Tick(*tickView)                {}
 func (g *guardianHomeGoal) Stop(*tickView)                { g.m.stopSeeking() }
-func (g *guardianHomeGoal) RequiresEveryTick() bool       { return false }
 
 // lookAtGuardian is LookAtPlayerGoal(this, Guardian.class, 12.0f, 0.01f): a
 // glance at the nearest other guardian within twelve blocks.
@@ -401,9 +387,6 @@ type lookAtGuardian struct {
 	remains int
 	target  int32
 }
-
-func (g *lookAtGuardian) Priority() int    { return 8 }
-func (g *lookAtGuardian) Flags() GoalFlags { return GoalLook }
 
 func (g *lookAtGuardian) CanStart(t *tickView) bool {
 	m := g.m
@@ -453,8 +436,7 @@ func (g *lookAtGuardian) Tick(t *tickView) {
 	}
 }
 
-func (g *lookAtGuardian) Stop(*tickView)          {}
-func (g *lookAtGuardian) RequiresEveryTick() bool { return false }
+func (g *lookAtGuardian) Stop(*tickView) {}
 
 // guardianWalkTargetValue is Guardian.getWalkTargetValue: water is worth ten
 // and the light's cost, any other cell Monster's.

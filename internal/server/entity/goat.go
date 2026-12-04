@@ -219,25 +219,28 @@ func (m *Mob) RamImpactSound() registry.Sound {
 // goatGoals wires the goat's mind: the passive animal's goals with the ram
 // ahead of the stroll.
 // vanilla: GoatAi
-func goatGoals(m *Mob) []Goal {
+func goatGoals(m *Mob) []goalEntry {
 	goals := passiveGoals(m)
-	out := make([]Goal, 0, len(goals)+2)
+	out := make([]goalEntry, 0, len(goals)+2)
 	for _, g := range goals {
-		switch g.(type) {
+		switch g.Goal.(type) {
 		case *panicGoal:
-			g = &panicGoal{m: m, pace: 2, brain: true} // vanilla: GoatAi.initCoreActivity AnimalPanic(2.0f)
+			g.Goal = &panicGoal{m: m, pace: 2, brain: true}
 		case *randomStroll:
-			out = append(out, &goatRamGoal{m: m}, &goatJumpGoal{m: m})
-			g = newBrainIdle(m, g.Priority(), 1, m.lookTarget) // vanilla: GoatAi.initIdleActivity
+			out = append(out,
+				goalEntry{&goatRamGoal{m: m}, goatRamPriority, GoalMove | GoalLook, goalEveryTick},
+				goalEntry{&goatJumpGoal{m: m}, goatJumpPriority, GoalMove | GoalLook, goalEveryTick},
+			)
+			g = goalEntry{newBrainIdle(m, 1, m.lookTarget), g.priority, dynamicGoalFlags, goalEveryTick}
 		case *lookAtPlayer:
 			// The brain looks through SetEntityLookTargetSometimes and has no
 			// random look-around.
-			out = append(out, &goatLookGoal{m: m})
+			out = append(out, goalEntry{&goatLookGoal{m: m}, priorityLookAt, GoalLook, goalEveryTick})
 			continue
 		case *randomLookAround:
 			continue
 		}
-		if f, follow := g.(*followParentGoal); follow {
+		if f, follow := g.Goal.(*followParentGoal); follow {
 			// vanilla: GoatAi.ADULT_FOLLOW_RANGE UniformInt.of(5, 16).
 			// NEAREST_ADULT (AdultSensor) is not ported: a baby searches live.
 			f.ranged = &followRange{min: 5, max: 16, scan: 16}
@@ -257,10 +260,6 @@ type goatRamGoal struct {
 // goatRamPriority puts the ram behind the tempt and the mating goats, which
 // the brain's ram activity yields to, and ahead of the stroll.
 const goatRamPriority = 4
-
-func (g *goatRamGoal) Priority() int           { return goatRamPriority }
-func (g *goatRamGoal) Flags() GoalFlags        { return GoalMove | GoalLook }
-func (g *goatRamGoal) RequiresEveryTick() bool { return true }
 
 // ramVictim is something the ram can hit: a player or another mob.
 type ramVictim struct {
@@ -623,9 +622,6 @@ func (g *goatRamGoal) Stop(t *tickView) {
 
 // SetGoatRamCooldown sets the RAM_COOLDOWN_TICKS memory.
 func (m *Mob) SetGoatRamCooldown(ticks int) { m.Goat.ram.cooldown = ticks }
-
-// RamCooldown reports the RAM_COOLDOWN_TICKS memory, 0 when absent.
-func (m *Mob) RamCooldown() int { return m.Goat.ram.cooldown }
 
 // SetLoadedYaw is Entity.load's rotation: head yaw is set before body yaw,
 // and a goat's head stays within 15 degrees of the body it had before, 0 on

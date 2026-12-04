@@ -154,8 +154,6 @@ type Server struct {
 
 	sessionServer string
 
-	profileLookupServer string
-
 	loginTimeout time.Duration
 
 	spinStacks atomic.Uint64
@@ -233,8 +231,7 @@ type Server struct {
 	levelRng  *mrand.Rand // the rest of vanilla's level random: xp, anvils, shots
 	soundRng  *mrand.Rand // sound pitches and volumes
 
-	ominousLoot  map[ominousLootKey][]protocol.ItemStack
-	ominousRolls int
+	ominousLoot map[ominousLootKey][]protocol.ItemStack
 
 	dropMu      sync.Mutex
 	dropRng     *rules.JavaRandom // a broken container's spill
@@ -270,11 +267,6 @@ type Server struct {
 	defaultGameMode atomic.Int32
 
 	forceGameMode atomic.Bool
-
-	dispenseActHook    func()
-	dispenseDecideHook func()
-
-	shelfSwapHook func()
 
 	beforeAckHook func()
 
@@ -327,11 +319,7 @@ type Server struct {
 	// itemsMu guards deferItemSteps.
 	deferItemSteps bool
 
-	pickupSeam func(itemID int32)
-
-	vitalsSeam func(name string)
-
-	relightSeam func(booked int, changes []world.BlockChange)
+	pickupSeam  func(itemID int32)
 	relightsRun atomic.Int64
 
 	relightWG world.RelightCompletion
@@ -350,34 +338,16 @@ type Server struct {
 
 	chunkBatchSeam func()
 
-	leaveSeam func()
-
 	leaveWaitSeam func()
-
-	arrowRefusalSeam func()
-
-	blastSpillSeam func(*world.BlockEntity)
-
-	// mu guards playerTrackSeam.
-	playerTrackSeam func()
 
 	// mu guards corpseExpirySeam.
 	corpseExpirySeam func()
 
-	// mu guards playerSendSeam.
-	playerSendSeam func()
-
-	// mu guards playerJoinSeam.
-	playerJoinSeam func()
-
 	// mu guards playerJoinBodiesSeam.
 	playerJoinBodiesSeam func()
 
-	clickSeam func(*world.BlockEntity)
-
 	blockEntityTickSeam func(*world.BlockEntity)
 
-	minecartCrossSeam func()
 	minecartBoardSeam func()
 
 	tntCartBlastSeam func(radius float64)
@@ -450,8 +420,6 @@ type Server struct {
 	boltTickEffects boltEffects
 
 	lightningOdds int
-
-	trapOdds float64
 
 	// fireworksMu guards fireworks and follows mu when both are needed.
 	fireworksMu     sync.Mutex
@@ -1184,9 +1152,6 @@ type client struct {
 	traveling atomic.Bool
 
 	tp teleportWait
-
-	// tp.mu guards moveSeam.
-	moveSeam func()
 
 	// Take trackMu after s.mu and before the player's own lock.
 	trackMu sync.Mutex

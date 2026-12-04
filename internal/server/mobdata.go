@@ -369,12 +369,6 @@ func customNameTag(tag nbt.Tag) (protocol.Text, string, bool) {
 	return protocol.Text{Text: plain}, plain, true
 }
 
-func mobDropChancesTag(m *entity.Mob) nbt.Compound { return m.DropChancesTag().Entries() }
-
-func readDropChances(compound nbt.Compound) (chances [6]float32, body, saddle float32) {
-	return entity.ReadDropChances(compound)
-}
-
 func dyeOfColour(colour string) uint8 { return entity.DyeOfColour(colour) }
 
 func generateNaturalMobs(s *Server, w *world.World, pos world.ChunkPos) []*mobEntity {

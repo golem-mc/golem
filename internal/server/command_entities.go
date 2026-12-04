@@ -2405,9 +2405,6 @@ func (s *Server) teleportCartAcross(ref *minecartEntity, to *dimension, at playe
 		twin.cart.VX, twin.cart.VY, twin.cart.VZ = 0, 0, 0
 		twin.cart.Yaw = yaw
 		from, oldID = ref.w, ref.cart.ID
-		if seam := s.minecartCrossSeam; seam != nil {
-			seam()
-		}
 		// Riders cross first, stepping off the husk, so seating below finds them
 		// in the new world with the seat free.
 		// vanilla: Entity.teleportCrossDimension's passengers
