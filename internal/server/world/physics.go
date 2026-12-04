@@ -2678,7 +2678,7 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 	}
 	// Finish planning every write before a spread or plugin hook changes the world.
 	origin := fluidHolding(state)
-	originFeeds := origin.kind == fs.kind && origin.amount == 8
+	originFeeds := fs.kind == fluidLava && origin.kind == fs.kind && origin.amount == 8
 	for i, d := range horizontal4 {
 		if !winners[i] {
 			continue
