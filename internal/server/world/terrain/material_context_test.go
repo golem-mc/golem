@@ -52,6 +52,8 @@ func (*extensionMaterialNoise) Get3D(_, _, _ float64) float32 { return 1 }
 func TestBuildSurfaceTopBiomePruningMatchesUnpruned(t *testing.T) {
 	names := []string{"plains", "eroded_badlands", "frozen_ocean", "deep_frozen_ocean"}
 	sets := [][]int{{0}, {0, 1}, {0, 2}, {0, 3}, {1}}
+	// level puts the eroded fixture above sea level and the frozen ones under it
+	levels := []int32{125, 125, 40, 40}
 	for biome := range names {
 		for _, set := range sets {
 			if !slices.Contains(set, biome) {
@@ -59,29 +61,44 @@ func TestBuildSurfaceTopBiomePruningMatchesUnpruned(t *testing.T) {
 			}
 			run := func(possible []int) (*ProtoChunk, int) {
 				rs := NewRandomState(Overworld, 12345)
-				rs.Materials.badlandsSurface = new(NoiseStackBuilder).Add(&extensionMaterialNoise{}, 1, 1).Build()
-				rs.Materials.badlandsPillar = new(NoiseStackBuilder).Add(&extensionMaterialNoise{}, 1, 1).Build()
-				rs.Materials.badlandsPillarRoof = new(NoiseStackBuilder).Add(&extensionMaterialNoise{}, 1, 1).Build()
-				chunk, _ := buildGoldenChunk("overworld", 0, 0, 125, 3)
+				m := rs.Materials
+				for _, st := range []**NoiseStack{&m.badlandsSurface, &m.badlandsPillar, &m.badlandsPillarRoof, &m.icebergSurface, &m.icebergPillar, &m.icebergPillarRoof} {
+					*st = new(NoiseStackBuilder).Add(&extensionMaterialNoise{}, 1, 1).Build()
+				}
+				chunk, _ := buildGoldenChunk("overworld", 0, 0, levels[biome], 3)
 				biomes := &countedMaterialBiomes{names: names, zoom: levelgen.BiomeZoomSeed(rs.Seed), melt: strings.Repeat("0", 256), biome: biome}
 				nc := NewNoiseChunk(rs, nil, rs.ChunkVolume(0, 0))
 				defer nc.Recycle()
-				rs.Materials.BuildSurface(chunk, 0, 0, nc, biomes, possible)
+				m.BuildSurface(chunk, 0, 0, nc, biomes, possible)
 				return chunk, biomes.calls
 			}
 			want, _ := run(nil)
 			got, calls := run(set)
+			ice := 0
 			for x := range int32(16) {
 				for z := range int32(16) {
 					if got.Height(x, z) != want.Height(x, z) {
 						t.Fatalf("biome %d set %v: height at %d,%d differs", biome, set, x, z)
 					}
-					for y := got.MinY(); y <= got.MaxY(); y++ {
-						if got.Block(x, y, z) != want.Block(x, y, z) {
-							t.Fatalf("biome %d set %v: block at %d,%d,%d differs", biome, set, x, y, z)
+					if !slices.Equal(got.Column(x, z), want.Column(x, z)) {
+						t.Fatalf("biome %d set %v: column %d,%d differs", biome, set, x, z)
+					}
+					for _, mat := range got.Column(x, z) {
+						if mat == PackedIce {
+							ice++
+						}
+					}
+					if biome == 1 {
+						// the pillar rises above the fixture and its top gets the rule's material
+						h := got.Height(x, z)
+						if h <= levels[biome]+10 || got.Get(x, h, z) == Air || got.Get(x, h, z) == got.defaultMat {
+							t.Fatalf("set %v: eroded pillar at %d,%d tops at %d with %v", set, x, z, h, got.Get(x, h, z))
 						}
 					}
 				}
+			}
+			if (biome == 2 || biome == 3) && ice == 0 {
+				t.Errorf("biome %d set %v: no packed ice", biome, set)
 			}
 			if set[len(set)-1] == 0 && len(set) == 1 && calls > 0 {
 				t.Errorf("plains-only set read the top biome %d times via At", calls)
