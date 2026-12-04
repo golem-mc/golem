@@ -296,59 +296,60 @@ func TestTheGrindstoneDisenchantsASwordAndPaysTheRemovedLevels(t *testing.T) {
 	}
 }
 
-// TestTheGrindstoneMergesTwoWornPickaxesIntoARepairedOne lays two
-// half-broken pickaxes of one kind on the grindstone, one to an input
-// each, and checks the result the pair makes: the repaired one, its life
-// the sum of the pair's remaining plus a twentieth of the whole,
-// nothing of the magic the pair carried, and no orbs for a take that
-// removed none.
 func TestTheGrindstoneMergesTwoWornPickaxesIntoARepairedOne(t *testing.T) {
 	t.Parallel()
-	srv, w := servertest.OpenWindowed(t, servertest.SurvivalTestConfig())
+	for _, tc := range []struct {
+		name, item             string
+		damage0, damage1, want int32
+	}{
+		{"worn", "minecraft:diamond_pickaxe", 1300, 1300, 961},
+		{"overdamaged_first", "minecraft:iron_pickaxe", 400, 150, 138},
+		{"overdamaged_second", "minecraft:iron_pickaxe", 150, 400, 138},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, w := servertest.OpenWindowed(t, servertest.SurvivalTestConfig())
+			if slots := openGrindstoneSurvival(t, srv, w); len(slots) != 3+36 {
+				t.Fatalf("the grindstone window has %d slots, want its 3 and the player's 36", len(slots))
+			}
 
-	if slots := openGrindstoneSurvival(t, srv, w); len(slots) != 3+36 {
-		t.Fatalf("the grindstone window has %d slots, want its 3 and the player's 36", len(slots))
-	}
+			pick0 := servertest.ItemStack(t, tc.item, 1)
+			pick0.Damage = tc.damage0
+			pick1 := pick0
+			pick1.Damage = tc.damage1
+			repaired := pick0
+			repaired.Damage = tc.want
+			srv.GiveSlot("Testificate", player.HotbarSlot, pick0)
+			srv.GiveSlot("Testificate", player.HotbarSlot+1, pick1)
+			w.Drain()
+			w.Click(grindHotbar0, 0, protocol.ClickModePickup)
+			w.ExpectClickResult(map[int16]protocol.ItemStack{grindHotbar0: {}}, pick0)
+			w.Click(grindInput0, 0, protocol.ClickModePickup)
+			w.ExpectClickResult(map[int16]protocol.ItemStack{grindInput0: pick0}, protocol.ItemStack{})
+			w.Click(grindHotbar0+1, 0, protocol.ClickModePickup)
+			w.ExpectClickResult(map[int16]protocol.ItemStack{grindHotbar0 + 1: {}}, pick1)
+			w.Click(grindInput1, 0, protocol.ClickModePickup)
+			w.ExpectClickResult(map[int16]protocol.ItemStack{
+				grindInput1: pick1,
+				grindResult: repaired,
+			}, protocol.ItemStack{})
 
-	// Two pickaxes worn past their first thousand picks each: the merge
-	// gives them back 261 + 261 + 78 of life, 961 short of the whole.
-	pick0 := servertest.ItemStack(t, "minecraft:diamond_pickaxe", 1)
-	pick0.Damage = 1300
-	pick1 := pick0
-	srv.GiveSlot("Testificate", player.HotbarSlot, pick0)
-	srv.GiveSlot("Testificate", player.HotbarSlot+1, pick1)
-	w.Drain()
-	w.Click(grindHotbar0, 0, protocol.ClickModePickup)
-	w.ExpectClickResult(map[int16]protocol.ItemStack{grindHotbar0: {}}, pick0)
-	w.Click(grindInput0, 0, protocol.ClickModePickup)
-	w.ExpectClickResult(map[int16]protocol.ItemStack{grindInput0: pick0}, protocol.ItemStack{})
-	w.Click(grindHotbar0+1, 0, protocol.ClickModePickup)
-	w.ExpectClickResult(map[int16]protocol.ItemStack{grindHotbar0 + 1: {}}, pick1)
-	repaired := servertest.ItemStack(t, "minecraft:diamond_pickaxe", 1)
-	repaired.Damage = 961
-	w.Click(grindInput1, 0, protocol.ClickModePickup)
-	w.ExpectClickResult(map[int16]protocol.ItemStack{
-		grindInput1: pick1,
-		grindResult: repaired,
-	}, protocol.ItemStack{})
+			w.Click(grindResult, 0, protocol.ClickModePickup)
+			answer := readGrindstoneTake(w)
+			answer.expectSlots(map[int16]protocol.ItemStack{
+				grindInput0: {},
+				grindInput1: {},
+				grindResult: {},
+			})
+			answer.expectCarried(repaired)
+			answer.expectTakeEvent(4, 64, 0)
+			answer.expectOrbs(0, 0, 4.5, 64.5, 0.5)
 
-	// The take: the repaired pickaxe onto the cursor, both inputs emptied,
-	// and no orbs, a merge of nothing enchanted having removed nothing.
-	w.Click(grindResult, 0, protocol.ClickModePickup)
-	answer := readGrindstoneTake(w)
-	answer.expectSlots(map[int16]protocol.ItemStack{
-		grindInput0: protocol.ItemStack{},
-		grindInput1: protocol.ItemStack{},
-		grindResult: protocol.ItemStack{},
-	})
-	answer.expectCarried(repaired)
-	answer.expectTakeEvent(4, 64, 0)
-	answer.expectOrbs(0, 0, 4.5, 64.5, 0.5)
-
-	w.CloseWindow()
-	w.ExpectWindowZero()
-	if got := srv.InventorySlot("Testificate", player.HotbarSlot); !got.Equal(repaired) {
-		t.Errorf("after close, the hotbar holds %+v, want the %v the cursor handed back", got, repaired)
+			w.CloseWindow()
+			w.ExpectWindowZero()
+			if got := srv.InventorySlot("Testificate", player.HotbarSlot); !got.Equal(repaired) {
+				t.Errorf("after close, the hotbar holds %+v, want the %v the cursor handed back", got, repaired)
+			}
+		})
 	}
 }
 
