@@ -155,8 +155,7 @@ func (e *entitySnapshot) HasIndirectPassenger(other command.Entity) bool {
 	return walk(ent.mob)
 }
 
-// StartRiding seats a mob on a boat, a minecart or another mob; other
-// vehicles are refused. vanilla: Entity.startRiding
+// StartRiding seats a command entity on its vehicle. vanilla: Entity.startRiding
 func (e *entitySnapshot) StartRiding(vehicle command.Entity) bool {
 	snap, ok := vehicle.(*entitySnapshot)
 	if !ok {
@@ -165,8 +164,8 @@ func (e *entitySnapshot) StartRiding(vehicle command.Entity) bool {
 	if typ, ok := registry.EntityTypeByName(registry.Qualify(snap.typ)); ok && !typ.CanSerialize() {
 		return false
 	}
-	if f, ok := e.ref.(*fixtureEntity); ok {
-		return e.srv.startFixtureRiding(f, snap)
+	if seatOf(e.ref) != nil {
+		return e.srv.startSeatRiding(e, snap)
 	}
 	ent, ok := e.ref.(*mobEntity)
 	if !ok {
@@ -187,11 +186,12 @@ func (e *entitySnapshot) StartRiding(vehicle command.Entity) bool {
 	return e.srv.mountMobOnFixture(ent, e.srv.seatHostOf(snap, ent.w))
 }
 
-// StopRiding sets a mob down beside the boat or cart it sits in.
+// StopRiding releases a command entity from its vehicle.
 // vanilla: Entity.stopRiding
 func (e *entitySnapshot) StopRiding() {
-	if f, ok := e.ref.(*fixtureEntity); ok {
-		e.srv.stopFixtureRiding(f)
+	if seatOf(e.ref) != nil {
+		e.dismountSeat()
+		return
 	}
 	if ent, ok := e.ref.(*mobEntity); ok {
 		e.srv.mobLeftItsVehicle(ent)

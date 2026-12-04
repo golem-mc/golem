@@ -188,6 +188,8 @@ type trackedKind[B any, S any] struct {
 	// that goes ahead of each watcher's move on a movement tick.
 	// vanilla: ServerEntity.sendChanges
 	motion func(B) (vx, vy, vz float64)
+	// seated limits a rider's movement updates to rotation.
+	seated func(B) bool
 
 	lock  func(*Server) *sync.Mutex
 	list  func(*Server) *[]B
@@ -1057,6 +1059,9 @@ func (k *trackedKind[B, S]) settleBody(b B, watchers []trackingWatcher, near *ne
 	} else {
 		mt = v.teleportTick()
 	}
+	if k.seated != nil {
+		mt = v.t.ride(mt, k.seated(b))
+	}
 	if mt.gate && k.dirtyAttributes != nil {
 		attributes = k.dirtyAttributes(b)
 	}
@@ -1066,7 +1071,7 @@ func (k *trackedKind[B, S]) settleBody(b B, watchers []trackingWatcher, near *ne
 	// vanilla: ServerEntity.sendChanges, ChunkMap.TrackedEntity.updatePlayer
 	var motion []byte
 	motionDue := false
-	if k.motion != nil && mt.gate {
+	if k.motion != nil && mt.gate && !mt.rotationOnly {
 		vx, vy, vz := k.motion(b)
 		motionDue = v.t.motionDue(vx, vy, vz, true)
 	}
