@@ -63,7 +63,7 @@ func TestBuildSurfaceTopBiomePruningMatchesUnpruned(t *testing.T) {
 				rs.Materials.badlandsPillar = new(NoiseStackBuilder).Add(&extensionMaterialNoise{}, 1, 1).Build()
 				rs.Materials.badlandsPillarRoof = new(NoiseStackBuilder).Add(&extensionMaterialNoise{}, 1, 1).Build()
 				chunk, _ := buildGoldenChunk("overworld", 0, 0, 125, 3)
-				biomes := &countedMaterialBiomes{goldenBiomeSource: goldenBiomeSource{names: names, zoom: levelgen.BiomeZoomSeed(rs.Seed), melt: strings.Repeat("0", 256)}, biome: biome}
+				biomes := &countedMaterialBiomes{names: names, zoom: levelgen.BiomeZoomSeed(rs.Seed), melt: strings.Repeat("0", 256), biome: biome}
 				nc := NewNoiseChunk(rs, nil, rs.ChunkVolume(0, 0))
 				defer nc.Recycle()
 				rs.Materials.BuildSurface(chunk, 0, 0, nc, biomes, possible)
