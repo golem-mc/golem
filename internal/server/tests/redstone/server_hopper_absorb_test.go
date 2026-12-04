@@ -371,3 +371,42 @@ func TestAHopperPicksUpAcrossVerticalEdges(t *testing.T) {
 		}
 	}
 }
+
+// TestAHopperPicksUpTheDropThatEnteredTheSectionFirst teleports an older drop
+// from another section into the emerald's: it is appended behind the emerald,
+// which wins the one free slot.
+// vanilla: PersistentEntitySectionManager.Callback.onMove, ClassInstanceMultiMap.add
+func TestAHopperPicksUpTheDropThatEnteredTheSectionFirst(t *testing.T) {
+	t.Parallel()
+	srv := servertest.NewTestServer(t, servertest.BlockTestConfig())
+	srv.StopTick()
+	t.Cleanup(srv.HoldChunk(0, 0))
+
+	if !srv.PlaceContainer(0, 64, 0, "minecraft:hopper") {
+		t.Fatal("the hopper would not stand")
+	}
+	cobble := protocol.ItemStack{ItemID: servertest.MustItemID(t, "minecraft:cobblestone"), Count: 64}
+	for slot := range 4 {
+		if !srv.SetInventoryAt(0, 64, 0, slot, cobble) {
+			t.Fatalf("could not fill hopper slot %d", slot)
+		}
+	}
+
+	diamondID := srv.SpawnItemEntity(0.5, 100, 0.5, "minecraft:diamond", 1)
+	emeraldID := srv.SpawnItemEntity(0.5, 65.125, 0.5, "minecraft:emerald", 1)
+	if diamondID == 0 || emeraldID == 0 {
+		t.Fatalf("drops did not spawn: diamond=%d emerald=%d", diamondID, emeraldID)
+	}
+	srv.RunLine("tp @e[type=item,y=99,dy=2] 0.5 65.125 0.5")
+
+	servertest.TickBlockEntitiesByHand(srv, 1)
+
+	emerald := servertest.MustItemID(t, "minecraft:emerald")
+	if got := srv.InventoryAt(0, 64, 0)[4]; got.ItemID != emerald || got.Count != 1 {
+		t.Fatalf("hopper slot 4 holds %+v, want the emerald (%d)", got, emerald)
+	}
+	rem := srv.ItemsInDimension(world.DimensionName)
+	if len(rem) != 1 || rem[0].ID != diamondID {
+		t.Fatalf("remaining items = %+v, want only diamond %d", rem, diamondID)
+	}
+}

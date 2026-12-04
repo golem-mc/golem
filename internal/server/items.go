@@ -477,7 +477,9 @@ func (s *Server) tickItems() {
 		}
 		n := neighbours[it.w]
 		asks.hearHurts(it)
+		was := itemSectionOf(it)
 		events := it.item.Step(colliders[it.w], n.query)
+		s.reorderIfSectionChanged(it, was)
 		it.item.HurtAsk = nil
 		if fall := it.item.LandedFall; fall > 0 {
 			it.item.LandedFall = 0
@@ -1635,7 +1637,9 @@ func (s *Server) killItem(it *itemEntity) {
 func (s *Server) teleportItem(it *itemEntity, to player.Position, by string) {
 	itemTracker.teleport(s, it, func() {
 		// The simulation runs the box's middle.
+		was := itemSectionOf(it)
 		it.item.SetPos(to.X, to.Y+entity.ItemHalfSize, to.Z)
+		s.reorderIfSectionChanged(it, was)
 		it.item.VX, it.item.VY, it.item.VZ = 0, 0, 0
 		it.look.yaw, it.look.pitch = to.Yaw, to.Pitch
 		if s.itemCols != nil {
@@ -1707,6 +1711,23 @@ func (s *Server) appendItemLocked(it *itemEntity) {
 	itemTracker.file(s, it)
 	if s.itemCols != nil {
 		s.itemCols.add(it)
+	}
+}
+
+type itemSection struct{ x, y, z int32 }
+
+func itemSectionOf(it *itemEntity) itemSection {
+	x, y, z := it.item.FeetPosition()
+	return itemSection{world.ChunkOf(x), world.ChunkOf(y), world.ChunkOf(z)}
+}
+
+// reorderIfSectionChanged gives an item that entered another entity section
+// the next registration order, as it is appended to that section's list.
+// Caller holds itemsMu. vanilla: PersistentEntitySectionManager.Callback.onMove
+func (s *Server) reorderIfSectionChanged(it *itemEntity, was itemSection) {
+	if itemSectionOf(it) != was {
+		s.itemOrder++
+		it.order = s.itemOrder
 	}
 }
 
