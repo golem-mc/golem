@@ -536,15 +536,26 @@ func (it *Item) ageOneTick() {
 // the feet, so a body on a cell's floor reads that cell. The Java float is
 // widened as elsewhere here.
 // vanilla: Entity.getBlockPosBelowThatAffectsMyMovement, Block.getFriction
-func groundFrictionBelow(w World, x, feetY, z, halfWidth float64) float64 {
+func groundFrictionBelow(w rules.BlockAt, x, feetY, z, halfWidth float64) float64 {
 	return frictionBelow(w, x, feetY, z, halfWidth, 0.500001)
 }
 
 // frictionBelow is groundFrictionBelow with the lookup depth below the feet;
 // a dropped item reads 0.999999.
 // vanilla: ItemEntity.getBlockPosBelowThatAffectsMyMovement
-func frictionBelow(w World, x, feetY, z, halfWidth, offset float64) float64 {
-	bx, by, bz := rules.BelowCell(w, x, feetY, z, halfWidth, offset)
+func frictionBelow(w rules.BlockAt, x, feetY, z, halfWidth, offset float64) float64 {
+	bx, maxX := rules.CellRange(x-halfWidth, x+halfWidth)
+	var bz int32
+	oneColumn := bx == maxX
+	if oneColumn {
+		var maxZ int32
+		bz, maxZ = rules.CellRange(z-halfWidth, z+halfWidth)
+		oneColumn = bz == maxZ
+	}
+	by := int32(math.Floor(feetY - offset))
+	if !oneColumn {
+		bx, by, bz = rules.BelowCell(w, x, feetY, z, halfWidth, offset)
+	}
 	state := w.BlockAt(bx, by, bz)
 	return float64(float32(rules.BlockFriction(state)))
 }
