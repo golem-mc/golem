@@ -263,13 +263,17 @@ func (m *Mob) AppendPassengerIDs(ids []int32) []int32 {
 // getVehicleAttachmentPoint
 func riderSeat(vehicle, passenger *Mob) (x, y, z float64) {
 	ax, ay, az := riderVehiclePoint(passenger, vehicle.width())
-	index := slices.Index(vehicle.Passengers, passenger)
-	if index < 0 {
-		index = 0
-	} else if vehicle.Horse.Rider != uuid.Nil {
-		index++
+	// Only camels and happy ghasts have distinct seats; other mounts use seat 0.
+	index, animal := 0, false
+	if IsCamel(vehicle.Type) || vehicle.Type == TypeHappyGhast {
+		if index = slices.Index(vehicle.Passengers, passenger); index < 0 {
+			index = 0
+		} else if vehicle.Horse.Rider != uuid.Nil {
+			index++
+		}
+		animal = IsCamel(vehicle.Type) && IsAnimal(passenger.Type)
 	}
-	return seatAt(vehicle, index, IsAnimal(passenger.Type), ax, ay, az)
+	return seatAt(vehicle, index, animal, ax, ay, az)
 }
 
 // MinecartMobSeat is the feet of a mob riding a cart standing at (x, y, z):
