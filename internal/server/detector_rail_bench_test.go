@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkDetectorRailRefresh measures 20 physics ticks over 16 powered
-// detectors and their comparators among 128 carts. Contents alternate each
-// cycle so scheduled rechecks must read containers and refresh comparator output.
 func BenchmarkDetectorRailRefresh(b *testing.B) {
 	s, w := newBlockBenchServer(b, 0)
 	p := world.NewPhysics(w)
@@ -41,7 +38,6 @@ func BenchmarkDetectorRailRefresh(b *testing.B) {
 		}
 	}
 	var clock int64
-	// End each measured cycle after the comparator delay, before changing cargo.
 	for range 42 {
 		clock++
 		p.Tick(clock)

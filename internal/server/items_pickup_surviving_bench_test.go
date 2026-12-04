@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkSurvivingClusteredPickup times a pickup pass over one drop that n
-// players with full inventories all touch: the drop survives every touch, so
-// the pass hands it from each player to the next.
 func BenchmarkSurvivingClusteredPickup(b *testing.B) {
 	for _, n := range []int{20, 100} {
 		b.Run(strconv.Itoa(n), func(b *testing.B) {

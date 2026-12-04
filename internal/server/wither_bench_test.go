@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkWitherSmashing resets a stone box, arms a wither with an accepted
-// hurt and ticks its full countdown, including the resulting destruction pass.
 func BenchmarkWitherSmashing(b *testing.B) {
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -29,7 +27,6 @@ func BenchmarkWitherSmashing(b *testing.B) {
 		w.Release(pos)
 		s.Shutdown()
 	})
-	// Keep the timed workload bounded without accumulating item entities.
 	w.SetBoolRule(world.RuleBlockDrops, false)
 	w.SetBoolRule(world.RuleMobGriefing, true)
 	id := s.spawnMobInDim(s.allDims()[0], entity.TypeWither, 8.5, 64, 8.5, 1, nil)

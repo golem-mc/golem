@@ -13,18 +13,10 @@ import (
 	"testing"
 )
 
-// trackMapAllowed are the per-kind tracking records that predate the generic
-// tracker, as "file Type.field". The list only shrinks: a kind moved onto
-// internal/server/tracker.go deletes its entry, and a new entry is never added.
 var trackMapAllowed = []string{}
 
-// trackRecordName matches a field name or value type that records what a
-// watcher was told of a body.
 var trackRecordName = regexp.MustCompile(`(?i)tracked|told|shown`)
 
-// TestNoPerKindTrackingMap holds the rule that a kind's bodies are tracked
-// through bodyTrack in internal/server/tracker.go: a struct field keyed by a watcher's
-// UUID that records what that watcher was told is a copy of the tracker.
 func TestNoPerKindTrackingMap(t *testing.T) {
 	t.Parallel()
 	root := moduleRoot(t)
@@ -40,7 +32,6 @@ func TestNoPerKindTrackingMap(t *testing.T) {
 		}
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
-			// The black-box tests and their harness hold no bodies.
 			if rel == "internal/server/tests" || rel == "internal/server/servertest" {
 				return filepath.SkipDir
 			}
@@ -53,8 +44,6 @@ func TestNoPerKindTrackingMap(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		// Only files that name uuid can hold such a field; skipping the rest
-		// keeps the parse to a fraction of the tree.
 		if !strings.Contains(string(src), "uuid.UUID") {
 			return nil
 		}
@@ -105,7 +94,6 @@ func TestNoPerKindTrackingMap(t *testing.T) {
 	}
 }
 
-// isUUIDType reports whether e spells uuid.UUID.
 func isUUIDType(e ast.Expr) bool {
 	sel, ok := e.(*ast.SelectorExpr)
 	if !ok {
@@ -115,8 +103,6 @@ func isUUIDType(e ast.Expr) bool {
 	return ok && pkg.Name == "uuid" && sel.Sel.Name == "UUID"
 }
 
-// typeName is the name of a type expression's outermost named type, "" for
-// a literal type such as struct{}.
 func typeName(e ast.Expr) string {
 	switch e := e.(type) {
 	case *ast.Ident:

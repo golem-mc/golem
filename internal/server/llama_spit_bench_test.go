@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkTickLlamaSpitHit ticks a spit onto a cow from just above its hitbox.
 func BenchmarkTickLlamaSpitHit(b *testing.B) {
 	for _, name := range []string{"mannequin-owner", "ownerless"} {
 		b.Run(name, func(b *testing.B) {

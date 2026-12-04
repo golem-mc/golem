@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// BenchmarkTickSeatsIdle runs the seat pass over many fixtures none of which
-// rides.
 func BenchmarkTickSeatsIdle(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	for i := range 2000 {
@@ -21,8 +19,6 @@ func BenchmarkTickSeatsIdle(b *testing.B) {
 	}
 }
 
-// BenchmarkTickSeatsRiders runs the seat pass over 500 text displays riding
-// cows among 2000 cows.
 func BenchmarkTickSeatsRiders(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	for i := range 2000 {

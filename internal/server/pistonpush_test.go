@@ -17,7 +17,6 @@ func TestPistonPopulatedMobsAndCushions(t *testing.T) {
 		t.Fatalf("expected mobs/cushions bits clear on empty server, got %#x", bits)
 	}
 
-	// Spawning a mob mid-step must set pistonMobs so pushByPiston visits it.
 	s.spawnMobInDim(dim, entity.TypeCow, 1.5, 64, 0.5, 1, nil)
 	if s.pistonPopulated.Load()&pistonMobs == 0 {
 		t.Fatal("expected pistonMobs set after spawning mob")
@@ -40,7 +39,6 @@ func TestPistonPopulatedMobsAndCushions(t *testing.T) {
 		t.Fatal("expected pistonMobs cleared when herd is empty")
 	}
 
-	// Creating a cushion mid-step must set pistonCushions so pushByPiston breaks it.
 	ent := fixtureOfTag(s, w, summonTag(nil, entity.FixtureCushion, 1.75, 64, 0.5))
 	s.registerFixture(ent)
 	if s.pistonPopulated.Load()&pistonCushions == 0 {
@@ -54,7 +52,6 @@ func TestPistonPopulatedMobsAndCushions(t *testing.T) {
 		t.Fatal("expected cushion to be broken by piston push")
 	}
 
-	// A push that finds no live cushion clears the bit.
 	s.pushByPiston(w, pp)
 	if s.pistonPopulated.Load()&pistonCushions != 0 {
 		t.Fatal("expected pistonCushions cleared once no live cushions remain")
@@ -72,14 +69,12 @@ func TestBodyPistonGridBounds(t *testing.T) {
 	g.build(list, func(int) bool { return true }, func(id int) [6]float64 { return boxes[id] })
 
 	pushAt := func(x, y, z int32) *world.PistonPush {
-		// Dir 5 (+X), Progress 0.5, Extending: origin at x-0.5, box [0,1]^3 -> swept slab [x+0.5, x+1.0].
 		return &world.PistonPush{
 			X: x, Y: y, Z: z, Dir: 5, Progress: 0.5, Extending: true,
 			Boxes: []world.CollisionBox{{MaxX: 1, MaxY: 1, MaxZ: 1}},
 		}
 	}
 
-	// Disjoint in X, Y, Z, and touching-only at X=10 (slab [9.5, 10.0]).
 	for _, tc := range []struct {
 		name    string
 		x, y, z int32
@@ -95,12 +90,10 @@ func TestBodyPistonGridBounds(t *testing.T) {
 		}
 	}
 
-	// Overlapping slab [10.5, 11.0] x [64, 65] x [10, 11] hits box 1.
 	if got := g.candidates(list, pushAt(10, 64, 10)); len(got) == 0 {
 		t.Fatal("expected candidates for overlapping push")
 	}
 
-	// Empty eligible set leaves bounds empty, so any push returns nil.
 	g.build(list, func(int) bool { return false }, func(id int) [6]float64 { return boxes[id] })
 	if got := g.candidates(list, pushAt(10, 64, 10)); got != nil {
 		t.Fatalf("expected nil for empty eligible grid, got %v", got)

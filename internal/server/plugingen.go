@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Generation workers may access only their own chunk and must avoid the tick-bound API.
 type pluginGenerator struct {
 	gen        plugin.Generator
 	seed       int64
@@ -21,7 +20,6 @@ type pluginGenerator struct {
 
 func (g *pluginGenerator) SeaLevel() int32 { return g.seaLevel }
 
-// Population is clipped to its own chunk because generation has no neighbour status.
 func (g *pluginGenerator) Generate(c *world.Chunk) {
 	pos := plugin.ChunkPos{X: int(c.X()), Z: int(c.Z())}
 	g.guard("Generate", pos, func() {

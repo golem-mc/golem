@@ -9,11 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkTickMobFrostWalks runs the whole mob tick with thirty-two
-// Frost Walker cows alternating feet cells while a bare herd
-// provides distant, nearby and interspersed bodies. Every benchmark iteration
-// reaches the server's batched frost-walk application, not only the entity
-// tick that queues its disks.
 func BenchmarkTickMobFrostWalks(b *testing.B) {
 	const walkers, herd = 32, 200
 	s, w := newTrackerBenchServer(b)
@@ -47,8 +42,6 @@ func BenchmarkTickMobFrostWalks(b *testing.B) {
 		}
 		s.mobsMu.Unlock()
 	}
-	// The settling tick runs the first equipment change and records every
-	// body's starting feet cell for the benchmark's later changes.
 	for range 2 {
 		s.tickMobs()
 	}

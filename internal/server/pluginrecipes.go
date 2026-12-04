@@ -83,7 +83,6 @@ func (l pluginRecipeList) All() []plugin.Recipe {
 	return s.allPluginRecipes()
 }
 
-// The caller holds pluginRecipeMu.
 func (s *Server) pluginRecipeOf(key plugin.Key) (plugin.Recipe, bool) {
 	if i := slices.IndexFunc(s.pluginRecipes.added, func(r plugin.Recipe) bool { return r.RecipeKey() == key }); i >= 0 {
 		return s.pluginRecipes.added[i], true

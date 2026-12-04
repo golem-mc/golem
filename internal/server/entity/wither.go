@@ -13,7 +13,7 @@ const TypeWither = registry.EntityTypeWither
 func init() {
 	kinds[TypeWither] = &kind{
 		name: "Wither", width: 0.9, height: 3.5,
-		maxHealth: 300, speed: float64(float32(0.6)), hostile: true, followRange: 40, armor: 4,
+		hostile:    true,
 		fireImmune: true, flying: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityWitherAmbient,

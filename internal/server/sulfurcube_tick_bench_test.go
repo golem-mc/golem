@@ -13,9 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkSulfurCubeTick steps 64 filled cubes and eight touching players.
-// Every iteration resets motion, contact damage windows and player movement so
-// movement, hot contact and unpowered TNT polling stay active throughout.
 func BenchmarkSulfurCubeTick(b *testing.B) {
 	logger := slog.Default()
 	slog.SetDefault(slog.New(slog.DiscardHandler))

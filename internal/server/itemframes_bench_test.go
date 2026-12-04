@@ -8,8 +8,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkPollFramesDue runs the survives poll over frames that all come due
-// on the same tick, laid flat on the ground without overlapping.
 func BenchmarkPollFramesDue(b *testing.B) {
 	for _, n := range []int{500, 2000, 8000} {
 		b.Run(fmt.Sprint(n), func(b *testing.B) {

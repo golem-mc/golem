@@ -11,8 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkShulkerTeamDefence ticks ten guards beside ten stationary enemies.
-// Shots are removed between ticks so the herd and projectile counts stay fixed.
 func BenchmarkShulkerTeamDefence(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	s.scoreboard.AddTeam("guards", nbt.String("guards"))
@@ -39,9 +37,6 @@ func BenchmarkShulkerTeamDefence(b *testing.B) {
 	}
 }
 
-// BenchmarkShulkerShellShoves ticks ten shells opening east through the ravager
-// each one rides, repeating opening and closing cycles. An unrelated pig and
-// twenty items are reset into each swept slab every tick.
 func BenchmarkShulkerShellShoves(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	var shells, others []*entity.Mob
@@ -147,8 +142,6 @@ func benchShulkerBulletCollisions(b *testing.B, fire int) {
 	b.ReportMetric(float64(broken), "bullets-broken/op")
 }
 
-// BenchmarkShulkerShellCartAndThrowShoves ticks ten shells through repeated opening and
-// closing cycles, with carts and snowballs reset over their swept slabs each tick.
 func BenchmarkShulkerShellCartAndThrowShoves(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	var shells []*entity.Mob
@@ -186,8 +179,6 @@ func BenchmarkShulkerShellCartAndThrowShoves(b *testing.B) {
 	}
 }
 
-// BenchmarkTickMobsShulkerField ticks 300 shulkers four blocks apart, after
-// their first teleports have settled.
 func BenchmarkTickMobsShulkerField(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	for i := range 300 {

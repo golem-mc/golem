@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkArrowPlayerOutcome measures a landed player-owned arrow against
-// unenchanted armour, including the victim's post-attack equipment scan.
 func BenchmarkArrowPlayerOutcome(b *testing.B) {
 	s, clients := newIdlePlayersBenchServer(b, 2)
 	shooter, victim := clients[0], clients[1]

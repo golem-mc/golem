@@ -18,7 +18,6 @@ func BenchmarkRefreshPose(b *testing.B) {
 			c := &client{srv: s, player: p}
 			c.dim.Store(s.allDims()[0])
 			if mode != "standing" {
-				// Swimming fits beneath the ceiling, but standing and crouching do not.
 				p.SetPosition(player.Position{X: 5.5, Y: float64(world.GroundLevel) + 0.84375, Z: 5.5})
 				w.SetBlock(5, world.GroundLevel+2, 5, registry.MustState("minecraft:stone", nil))
 			}

@@ -51,7 +51,6 @@ func (s *Server) pluginSource(w *world.World, damageType registry.DamageType, ca
 		default:
 			src.Direct = src.Causing
 		}
-		// A creeper or a primed TNT is gone before its blast hurts.
 		if x != nil {
 			if src.Direct == nil {
 				src.Direct = x.handle()
@@ -209,7 +208,6 @@ func bindPluginSource(src *plugin.DamageSource, host *pluginHost) {
 	src.Direct = bindPluginEntity(src.Direct, host)
 }
 
-// The drop and XP indexes refer to fx.deaths and fx.xpDrops, with -1 for no entry.
 type mobDeathNote struct {
 	uuid       uuid.UUID
 	w          *world.World

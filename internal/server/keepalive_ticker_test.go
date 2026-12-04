@@ -13,9 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// TestAnUnwrittenKeepAliveStillTimesOut holds a ping in a client that never
-// takes it off the queue - a reader too slow to reach it - and checks that
-// the timeout runs from the queueing all the same.
 func TestAnUnwrittenKeepAliveStillTimesOut(t *testing.T) {
 	t.Parallel()
 	k := &keepAliveTicker{}
@@ -37,11 +34,6 @@ func TestAnUnwrittenKeepAliveStillTimesOut(t *testing.T) {
 	}
 }
 
-// TestADroppedClientIsToldOnce drops a client that has stopped reading - the
-// peer of a net.Pipe takes nothing - and checks the drop queues one
-// Disconnect: a client still reading takes the connection down before the
-// next tick could queue another, so the repeat only shows while the writer
-// is stalled.
 func TestADroppedClientIsToldOnce(t *testing.T) {
 	t.Parallel()
 	s := &Server{Config: config.Default(), clients: make(map[uuid.UUID]*client)}
@@ -64,16 +56,12 @@ func TestADroppedClientIsToldOnce(t *testing.T) {
 	s.mu.Unlock()
 	t.Cleanup(c.out.stop)
 
-	// One tick a simulated millisecond apart: the ping goes out on the
-	// first, and the timeout runs out well inside the stall.
 	t0 := time.Now()
 	c.keepAlive.start(t0)
 	for i := 1; i <= 40; i++ {
 		s.tickKeepAlives(t0.Add(time.Duration(i) * time.Millisecond))
 	}
 
-	// The peer now reads everything queued for it, to the end the drain's
-	// close puts on the stream.
 	peerConn := protocol.NewConn(peer)
 	if err := peerConn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
 		t.Fatal(err)
@@ -100,11 +88,6 @@ func TestADroppedClientIsToldOnce(t *testing.T) {
 	}
 }
 
-// TestNoConfigurationPingOutlivesThePhase hands a configuration ping to its
-// writer and ends the phase at once, with the peer reading nothing until the
-// end has returned or is blocked on the ping's write: a ping written before
-// the end is read while it waits, and none may arrive once it has returned,
-// where play would read the configuration KeepAlive as a different packet.
 func TestNoConfigurationPingOutlivesThePhase(t *testing.T) {
 	t.Parallel()
 	s := &Server{Config: config.Default()}
@@ -130,7 +113,7 @@ func TestNoConfigurationPingOutlivesThePhase(t *testing.T) {
 	select {
 	case <-stopped:
 	case <-time.After(200 * time.Millisecond):
-		// The end waits on a ping being written; taking it lets both finish.
+		// The configuration writer can block on the pipe until the ping is read.
 		if err := peerConn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
 			t.Fatal(err)
 		}

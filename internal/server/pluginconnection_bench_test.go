@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/pluginruntime"
 )
 
-// BenchmarkConnectionPacketHooks measures decoding and the no-listener hook gates.
 func BenchmarkConnectionPacketHooks(b *testing.B) {
 	for _, enabled := range []bool{false, true} {
 		name := "no-plugins"

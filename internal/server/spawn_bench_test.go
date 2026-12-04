@@ -67,7 +67,6 @@ func spawnPacketCases(vx, vy, vz float64) []spawnPacketCase {
 	}
 }
 
-// spawnPacketSink keeps the encoded payload alive across benchmark iterations.
 var spawnPacketSink []byte
 
 func BenchmarkSpawnPackets(b *testing.B) {

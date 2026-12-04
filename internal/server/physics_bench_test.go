@@ -12,13 +12,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkRandomTickGather is the server's random-tick pass over 1156 loaded
-// flat chunks (no section holds a ticking block) with 20 players: the cost of
-// gathering, filtering and sorting the chunk list each tick.
 func BenchmarkRandomTickGather(b *testing.B) { benchRandomTickGather(b, false) }
 
-// BenchmarkRandomTickGatherTicketed is the same pass with a plugin ticket held
-// in the loaded area, so the chunks no player covers each check the tickets.
 func BenchmarkRandomTickGatherTicketed(b *testing.B) { benchRandomTickGather(b, true) }
 
 func benchRandomTickGather(b *testing.B, ticketed bool) {
@@ -45,9 +40,6 @@ func benchRandomTickGather(b *testing.B, ticketed bool) {
 	}
 }
 
-// BenchmarkPlateChecksBesideHerd is 50 pressure plate checks on distinct
-// cells beside 2000 zombies, with the dimension's touch window open (one
-// snapshot per op) and closed (one snapshot per check).
 func BenchmarkPlateChecksBesideHerd(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	dim := s.allDims()[0]
@@ -76,8 +68,6 @@ func BenchmarkPlateChecksBesideHerd(b *testing.B) {
 	})
 }
 
-// BenchmarkRollBreakDropShulkerBox measures the drops of a filled shulker box
-// a piston destroyed, whose slots come from the effect's captured compound.
 func BenchmarkRollBreakDropShulkerBox(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	var items []nbt.Tag
@@ -100,8 +90,6 @@ func BenchmarkRollBreakDropShulkerBox(b *testing.B) {
 	}
 }
 
-// BenchmarkSittingCatInHerd asks for a sitting cat in one block of a flat
-// world's herd, as a comparator reading a chest does.
 func BenchmarkSittingCatInHerd(b *testing.B) {
 	for _, cows := range []int{0, 2000} {
 		b.Run(strconv.Itoa(cows), func(b *testing.B) {

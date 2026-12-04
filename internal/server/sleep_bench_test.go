@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkTickSleeping exercises both straw bed halves for each sleeper.
 func BenchmarkTickSleeping(b *testing.B) {
 	s, clients := newIdlePlayersBenchServer(b, 8)
 	s.world.SetClockTime(world.OverworldClock, 13000)

@@ -64,7 +64,6 @@ func holdBlockBenchChunks(b *testing.B, s *Server, w *world.World, chunks int32)
 	}
 }
 
-// BenchmarkEmptyHopperField measures a block entity pass over 1,024 enabled hoppers with air above.
 func BenchmarkEmptyHopperField(b *testing.B) {
 	s, w := newBlockBenchServer(b, 2)
 	for x := range int32(2) {
@@ -91,8 +90,6 @@ func BenchmarkEmptyHopperField(b *testing.B) {
 	}
 }
 
-// BenchmarkIdleHoppers is one block entity tick over 16384 hoppers with
-// nothing to move.
 func BenchmarkIdleHoppers(b *testing.B) {
 	const (
 		side        = 128
@@ -127,7 +124,6 @@ func BenchmarkIdleHoppers(b *testing.B) {
 	run := func(b *testing.B, s *Server, afterWarmup func()) {
 		w := s.world
 		holdBlockBenchChunks(b, s, w, chunks)
-		// Settle cooldowns left by the first moves.
 		for range warmupTicks {
 			w.TickTime()
 			s.tickBlockEntities()
@@ -236,14 +232,11 @@ func BenchmarkIdleHoppers(b *testing.B) {
 		run(b, s, nil)
 	})
 	b.Run("full_into_full_hopper", func(b *testing.B) {
-		// Rows facing east; the last column faces a wall of nothing.
 		s, _, _ := build(b, "east", full, 0, world.KindNone)
 		run(b, s, nil)
 	})
 }
 
-// BenchmarkVehicleColumnDispatch measures a block entity tick with varying
-// numbers of chest boats and an enabled, powered, or absent hopper.
 func BenchmarkVehicleColumnDispatch(b *testing.B) {
 	for _, bc := range []struct {
 		name          string
@@ -265,7 +258,6 @@ func BenchmarkVehicleColumnDispatch(b *testing.B) {
 			for i := range bc.spaced {
 				s.spawnBoat(w, "minecraft:oak_chest_boat", float64((i%20)*4), 64, float64(10+(i/20)*4), 0, customName{})
 			}
-			// The hopper at (0, 64, 0) pulls from the unit box centred on (0.5, 65.5, 0.5).
 			for range bc.above {
 				s.spawnBoat(w, "minecraft:oak_chest_boat", 0.5, 65, 0.5, 0, customName{})
 			}
@@ -273,7 +265,6 @@ func BenchmarkVehicleColumnDispatch(b *testing.B) {
 			if bc.hopper {
 				w.SetBlock(0, 64, 0, registry.MustState("minecraft:hopper", map[string]string{"facing": "down", "enabled": strconv.FormatBool(!bc.powered)}))
 				hopper = w.EnsureBlockEntity(0, 64, 0, world.KindHopper)
-				// Without the hold the block entity pass skips the hopper.
 				b.Cleanup(w.HoldEntityTicking(world.ChunkPos{}))
 			}
 			var chest *world.BlockEntity

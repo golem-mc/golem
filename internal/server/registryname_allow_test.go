@@ -1,8 +1,5 @@
 package server_test
 
-// Migration allowances only shrink. Boundary allowances identify codecs or
-// generated-table loaders and plugin adapters that must continue reading names.
-
 var registryNameAllowed = map[string]nameAllowance{
 	"internal/server/packregistries.go: string registry lookup":                     {count: 1, boundary: "data pack biome file name"},
 	"registry/itempredicate.go: string registry lookup":                             {count: 1, boundary: "item tag name decoded from data pack predicate"},

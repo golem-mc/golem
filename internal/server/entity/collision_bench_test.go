@@ -40,7 +40,7 @@ func BenchmarkClipFall(b *testing.B) {
 func BenchmarkClipMoveFlatGround(b *testing.B) {
 	w := world.NewDimensionWorld(b.TempDir(), true, world.NewFlatGenerator())
 	defer w.Close()
-	for _, pos := range []world.ChunkPos{{}, {-1, 0}, {0, -1}, {-1, -1}} {
+	for _, pos := range []world.ChunkPos{{}, {X: -1}, {Z: -1}, {X: -1, Z: -1}} {
 		w.Acquire(pos)
 		defer w.Release(pos)
 	}

@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkSquidInk covers a squirt from the pending hurt through packet framing.
 func BenchmarkSquidInk(b *testing.B) {
 	const watchers = 4
 	s := &Server{clients: make(map[uuid.UUID]*client, watchers)}

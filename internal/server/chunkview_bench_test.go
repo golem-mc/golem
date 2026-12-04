@@ -12,18 +12,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// BenchmarkChunkViewMoves shifts a ten-chunk view back and forth across a
-// chunk border over cached terrain, including holds, visibility and send queues.
-// It runs for a client asking for a distance of 1 and for one asking for the
-// server's ten.
 func BenchmarkChunkViewMoves(b *testing.B) {
 	for _, asked := range []int32{1, 10} {
 		b.Run(fmt.Sprintf("ask%d", asked), func(b *testing.B) { benchChunkViewMoves(b, asked, true) })
 	}
 }
 
-// BenchmarkChunkViewMovesWithPendingHolds moves a player who asks for render
-// distance one while the simulation-distance holds are still queued.
 func BenchmarkChunkViewMovesWithPendingHolds(b *testing.B) {
 	benchChunkViewMoves(b, 1, false)
 }
@@ -62,9 +56,6 @@ func BenchmarkSaturatedHolds(b *testing.B) {
 	}
 }
 
-// BenchmarkSyncPendingPackets measures re-synchronizing a warmed, unchanged
-// pending-packet hold set at radius 10 and radius 32, plus settled movement
-// strips after draining a full radius-32 view.
 func BenchmarkSyncPendingPackets(b *testing.B) {
 	for _, radius := range []int32{10, 32} {
 		b.Run(fmt.Sprintf("radius%d", radius), func(b *testing.B) {
@@ -153,7 +144,6 @@ func benchChunkViewMoves(b *testing.B, asked int32, settle bool) {
 		cacheRadius = radius
 	}
 	var holds []world.ChunkPos
-	// Both centers' send views, which reach one chunk past the radius.
 	for x := -cacheRadius - 1; x <= cacheRadius+2; x++ {
 		for z := -cacheRadius - 1; z <= cacheRadius+1; z++ {
 			p := world.ChunkPos{X: x, Z: z}
@@ -184,7 +174,6 @@ func benchChunkViewMoves(b *testing.B, asked int32, settle bool) {
 	}
 	c.pendingSend = nil
 	if settle {
-		// Take the load-radius holds before measuring movement from a settled view.
 		for range 10000 {
 			if len(c.pendingHolds) == 0 && len(c.generating) == 0 {
 				break

@@ -13,8 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkTickAttributes steps one walking player's attribute tick, with and
-// without Soul Speed boots or a Speed effect on soul sand, moving a block each tick.
 func BenchmarkTickAttributes(b *testing.B) {
 	for _, tc := range []struct {
 		name      string

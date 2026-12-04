@@ -11,8 +11,8 @@ const TypeBlaze = registry.EntityTypeBlaze
 func init() {
 	kinds[TypeBlaze] = &kind{
 		name: "Blaze", width: 0.6, height: 1.8,
-		maxHealth: 20, speed: float64(float32(0.23)), hostile: true,
-		followRange: 48, attackDamage: 6, fireImmune: true, waterSensitive: true,
+		hostile:    true,
+		fireImmune: true, waterSensitive: true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityBlazeAmbient,
 			Hurt:    registry.SoundEntityBlazeHurt,

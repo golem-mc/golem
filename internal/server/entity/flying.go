@@ -160,20 +160,20 @@ func (m *Mob) seekToFly(x, y, z, speedFactor float64) {
 }
 
 func (m *Mob) flyInput(speedFactor, dy float64) {
-	speed := m.kind().speed
+	speed := m.defaultAttribute(registry.AttributeMovementSpeed)
 	air := speed * flySpeedRatio
 	switch m.Type {
 	case TypeHappyGhast:
-		speed = m.attrOr(registry.AttributeFlyingSpeed, flyingSpeedBase(m.Type))
+		speed = m.attrOr(registry.AttributeFlyingSpeed, m.defaultAttribute(registry.AttributeFlyingSpeed))
 		air = speed * flySpeedRatio
 		if m.OnGround {
-			speed = m.attrOr(registry.AttributeMovementSpeed, m.kind().speed)
+			speed = m.attrOr(registry.AttributeMovementSpeed, m.defaultAttribute(registry.AttributeMovementSpeed))
 		}
 	case TypeBee, TypeParrot:
-		speed = m.attrOr(registry.AttributeFlyingSpeed, flyingSpeedBase(m.Type))
+		speed = m.attrOr(registry.AttributeFlyingSpeed, m.defaultAttribute(registry.AttributeFlyingSpeed))
 		air = beeAirAcceleration
 	case TypeAllay:
-		speed = m.attrOr(registry.AttributeFlyingSpeed, flyingSpeedBase(m.Type))
+		speed = m.attrOr(registry.AttributeFlyingSpeed, m.defaultAttribute(registry.AttributeFlyingSpeed))
 		air = speedFactor * speed
 	}
 	pace := speedFactor * speed
@@ -264,7 +264,7 @@ func (m *Mob) flyGhastControl(o *mobNav, w World) {
 			return
 		}
 		if length := math.Sqrt(dx*dx + dy*dy + dz*dz); length > 1e-7 {
-			impulse := m.attrOr(registry.AttributeFlyingSpeed, flyingSpeedBase(m.Type)) * flySpeedRatio
+			impulse := m.attrOr(registry.AttributeFlyingSpeed, m.defaultAttribute(registry.AttributeFlyingSpeed)) * flySpeedRatio
 			m.VX += dx / length * impulse
 			m.VY += dy / length * impulse
 			m.VZ += dz / length * impulse

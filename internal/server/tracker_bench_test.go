@@ -22,8 +22,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// trackerBenchBodies is how many bodies of a kind each tracker benchmark
-// ticks, and trackerBenchWatchers how many players watch every one of them.
 const (
 	trackerBenchBodies   = 200
 	trackerBenchWatchers = 8
@@ -63,10 +61,6 @@ func (c *playerTrackingBenchConn) SetDeadline(time.Time) error      { return nil
 func (c *playerTrackingBenchConn) SetReadDeadline(time.Time) error  { return nil }
 func (c *playerTrackingBenchConn) SetWriteDeadline(time.Time) error { return nil }
 
-// newTrackerBenchServer builds a flat world with its middle chunks held and
-// trackerBenchWatchers players standing thirty-odd blocks around the middle:
-// in every kind's tracking range, out of an orb's follow. The players have
-// no connection, so what the tick sends is built and dropped.
 func newTrackerBenchServer(b testing.TB, plugins ...plugin.Registration) (*Server, *world.World) {
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -91,7 +85,6 @@ func newTrackerBenchServer(b testing.TB, plugins ...plugin.Registration) (*Serve
 		for _, pos := range holds {
 			w.Release(pos)
 		}
-		// The players have no connection for the shutdown to close.
 		s.mu.Lock()
 		clear(s.clients)
 		s.mu.Unlock()
@@ -118,14 +111,10 @@ func newTrackerBenchServer(b testing.TB, plugins ...plugin.Registration) (*Serve
 	return s, w
 }
 
-// trackerBenchSpot is body i's place on a grid two blocks apart, far enough
-// that no two orbs merge.
 func trackerBenchSpot(i int) (x, z float64) {
 	return float64(i%15)*2 - 15 + 0.5, float64(i/15)*2 - 15 + 0.5
 }
 
-// BenchmarkTickOrbsTracked runs the whole orb tick over orbs at rest, every
-// one watched by every player.
 func BenchmarkTickOrbsTracked(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {
@@ -186,10 +175,6 @@ func benchmarkTickOrbsOnBlock(b *testing.B, block registry.Block, height float64
 	}
 }
 
-// BenchmarkPlayerTrackingMoves runs a small step for every player and the
-// tracking tick that follows it, with every player watching every body. A
-// marked Pong at the end of each iteration waits for the mailbox to write the
-// tracking packets that came before it.
 func BenchmarkPlayerTrackingMoves(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	s.mu.Lock()
@@ -265,8 +250,6 @@ func BenchmarkPlayerTrackingMoves(b *testing.B) {
 	b.StopTimer()
 }
 
-// BenchmarkTickTNTTracked runs the whole primed TNT tick over bodies at rest
-// on a fuse that does not run out, every one watched by every player.
 func BenchmarkTickTNTTracked(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {
@@ -287,9 +270,6 @@ func BenchmarkTickTNTTracked(b *testing.B) {
 	}
 }
 
-// BenchmarkTickFallingBlocksTracked runs the whole falling block tick over
-// blocks hanging in the air with no gravity, every one watched by every
-// player.
 func BenchmarkTickFallingBlocksTracked(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	sand, ok := registry.FindState("minecraft:sand", nil)
@@ -316,9 +296,6 @@ func BenchmarkTickFallingBlocksTracked(b *testing.B) {
 	}
 }
 
-// BenchmarkTickFallingBlocksLanding runs the falling block tick over sand
-// that lands on snow of four layers every round, which the landing test
-// refuses and turns into an item.
 func BenchmarkTickFallingBlocksLanding(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	sand, ok := registry.FindState("minecraft:sand", nil)
@@ -348,8 +325,6 @@ func BenchmarkTickFallingBlocksLanding(b *testing.B) {
 	}
 }
 
-// BenchmarkFrozenTracking runs the frozen world's tracking passes of the
-// three kinds over every body of each, with every player in range.
 func BenchmarkFrozenTracking(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	sand, _ := registry.FindState("minecraft:sand", nil)
@@ -369,8 +344,6 @@ func BenchmarkFrozenTracking(b *testing.B) {
 	}
 }
 
-// BenchmarkStaticTracking is one fixture tracking pass over 2000 displays at
-// rest, each watched by the players around it.
 func BenchmarkStaticTracking(b *testing.B) {
 	for _, n := range []int{8, 32, 64} {
 		b.Run(strconv.Itoa(n), func(b *testing.B) {
@@ -398,7 +371,6 @@ func BenchmarkStaticTracking(b *testing.B) {
 	}
 }
 
-// addFloorWatchers raises the players to n, spread over the floor.
 func addFloorWatchers(s *Server, dim *dimension, n int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -413,8 +385,6 @@ func addFloorWatchers(s *Server, dim *dimension, n int) {
 	}
 }
 
-// BenchmarkObstructedCrowded places a block on an empty cell while 58 players
-// and 1000 armor stands stand elsewhere in the world.
 func BenchmarkObstructedCrowded(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	dim := s.allDims()[0]
@@ -442,8 +412,6 @@ func BenchmarkObstructedCrowded(b *testing.B) {
 	}
 }
 
-// BenchmarkWalkingTracking is a tick of 2000 bodies on a floor with 64
-// players walking 0.2 blocks a tick back and forth over 8 blocks.
 func BenchmarkWalkingTracking(b *testing.B) {
 	kinds := []struct {
 		name, summon string
@@ -475,7 +443,6 @@ func BenchmarkWalkingTracking(b *testing.B) {
 			step := 0
 			walk := func() {
 				s.ticksRun.Add(1)
-				// Triangle wave: 40 steps of 0.2 out, 40 back.
 				d := 0.2 * float64(min(step%80, 80-step%80))
 				step++
 				for i, p := range players {

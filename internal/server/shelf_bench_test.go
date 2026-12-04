@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkShelfPowerEdges measures the wake and effects from each redstone
-// transition with no vibration listeners nearby.
 func BenchmarkShelfPowerEdges(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	const y = world.GroundLevel
@@ -25,8 +23,6 @@ func BenchmarkShelfPowerEdges(b *testing.B) {
 	}
 }
 
-// BenchmarkShelfTagComparatorWake measures a strict shelf tag load and its
-// comparator updating through stone two ticks later.
 func BenchmarkShelfTagComparatorWake(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
 	ws := worldScope{srv: s, in: func() *dimension { return s.allDims()[0] }}

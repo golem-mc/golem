@@ -17,8 +17,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// walkNamePolicy includes registry's codecs and helpers, but skips generated
-// data and packages whose job is to interpret names supplied by the user.
 func walkNamePolicy(t *testing.T, root string, scan func(*ast.File, *token.FileSet, string)) {
 	t.Helper()
 	fset := token.NewFileSet()
@@ -53,7 +51,6 @@ func walkNamePolicy(t *testing.T, root string, scan func(*ast.File, *token.FileS
 	}
 }
 
-// registryName also recognizes calls within registry itself and import aliases.
 func registryName(f *ast.File, e ast.Expr, names ...string) bool {
 	if id, ok := e.(*ast.Ident); ok {
 		return f.Name.Name == "registry" && slices.Contains(names, id.Name)
@@ -76,12 +73,9 @@ func registryName(f *ast.File, e ast.Expr, names ...string) bool {
 			return pkg.Name == name
 		}
 	}
-	// Probe snippets omit imports unrelated to their AST shape.
 	return pkg.Name == "registry"
 }
 
-// reflectedNames identifies reflect.Type.Name even when other imports in this
-// single-file check cannot be resolved. Unresolved receivers remain policy checks.
 func reflectedNames(f *ast.File, fset *token.FileSet) map[*ast.SelectorExpr]bool {
 	if !slices.ContainsFunc(f.Imports, func(imp *ast.ImportSpec) bool {
 		path, _ := stringLit(imp.Path)
@@ -121,8 +115,6 @@ func hasString(e ast.Expr) bool {
 	return false
 }
 
-// registryKeyUses binds a codec's validator parameter to its explicit registry.
-// Resolve objects so shadowed variables and unrelated comparisons stay checked.
 func registryKeyUses(f *ast.File, fset *token.FileSet) map[ast.Expr]string {
 	params := make(map[*ast.Ident]string)
 	ast.Inspect(f, func(n ast.Node) bool {
@@ -144,8 +136,6 @@ func registryKeyUses(f *ast.File, fset *token.FileSet) map[ast.Expr]string {
 		return nil
 	}
 	info := &types.Info{Defs: make(map[*ast.Ident]types.Object), Uses: make(map[*ast.Ident]types.Object)}
-	// Single-file checks may have unresolved imports; local parameter bindings
-	// still resolve without importing the rest of the project.
 	conf := types.Config{Error: func(error) {}}
 	_, _ = conf.Check(f.Name.Name, fset, []*ast.File{f}, info)
 	objects := make(map[types.Object]string)
@@ -175,8 +165,6 @@ func entityName(e ast.Expr, keyRegistry string) bool {
 	return exists
 }
 
-// scanRegistryNames checks lookup APIs wherever they appear: a wrapper's name
-// parameter, an initializer and a concatenation are still string lookups.
 func scanRegistryNames(f *ast.File, fset *token.FileSet, rel string) []blockNameViolation {
 	var out []blockNameViolation
 	reflected := reflectedNames(f, fset)
@@ -206,7 +194,6 @@ func scanRegistryNames(f *ast.File, fset *token.FileSet, rel string) []blockName
 			if registryName(f, n.Fun, "GameEventByName", "SoundEventID", "SoundHolderByName", "EnvAttributeByName", "BiomeByName", "ParticleID", "EntityTypeTagMembers", "EntityTypeInTag", "ItemTagOf", "EntityTypeTagOf", "BiomeTagOf", "BiomeInTag") {
 				add(n, "string registry lookup")
 			}
-			// Compatibility APIs must not bring string lookups back onto hurt paths.
 			if registryName(f, n.Fun, "LookupDamageType", "DamageTypeInTag", "DamageTypeByName", "DamageTypeTagOf") {
 				add(n, "string damage lookup")
 			}
@@ -265,9 +252,6 @@ func scanRegistryNames(f *ast.File, fset *token.FileSet, rel string) []blockName
 	return out
 }
 
-// nameAllowance is a fixed number of sites in one file, so adding a second
-// lookup to an allowed file fails too. issue tracks migration work; boundary
-// explains sites that must decode names from external data or generated tables.
 type nameAllowance struct {
 	count    int
 	issue    int
@@ -415,7 +399,6 @@ func TestRegistryNamePolicyRegistryCollisions(t *testing.T) {
 	}
 }
 
-// namePolicyErrors captures expected policy failures without failing the outer test.
 type namePolicyErrors struct{ errors []string }
 
 func (*namePolicyErrors) Helper() {}

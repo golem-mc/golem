@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkTickIdleBlockEntities measures a tick's block-entity and physics
-// passes over 16384 chests, block entities that have no ticker.
 func BenchmarkTickIdleBlockEntities(b *testing.B) {
 	s := newBlockEntityBenchServer(b)
 	w := s.world
@@ -32,8 +30,6 @@ func BenchmarkTickIdleBlockEntities(b *testing.B) {
 	}
 }
 
-// BenchmarkTickBlockEntitiesAmongItems measures a block entity tick with 2000
-// item entities at rest and no block entity anywhere.
 func BenchmarkTickBlockEntitiesAmongItems(b *testing.B) {
 	s := newBlockEntityBenchServer(b)
 	for i := range 2000 {
@@ -48,8 +44,6 @@ func BenchmarkTickBlockEntitiesAmongItems(b *testing.B) {
 	}
 }
 
-// newBlockEntityBenchServer is a flat world server holding the 8x8 chunks
-// from 0,0.
 func newBlockEntityBenchServer(b *testing.B) *Server {
 	logger := slog.Default()
 	slog.SetDefault(slog.New(slog.DiscardHandler))

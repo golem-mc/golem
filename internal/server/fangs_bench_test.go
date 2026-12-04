@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/entity"
 )
 
-// BenchmarkFangsBiteDistantMobs measures an ownerless bite with registered mobs far from its jaws.
 func BenchmarkFangsBiteDistantMobs(b *testing.B) {
 	for _, n := range []int{0, 128, 2048} {
 		b.Run(fmt.Sprint(n), func(b *testing.B) {

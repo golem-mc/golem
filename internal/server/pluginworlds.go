@@ -222,7 +222,6 @@ func (h *pluginHost) UnloadWorld(w plugin.World, save bool) error {
 		return errors.New("players could not be moved out of the world")
 	}
 
-	// Keep chunks held until saveMobs has written the loaded entities.
 	for _, pos := range d.w.LoadedChunkPositions() {
 		d.w.HoldIfLoaded(pos)
 	}

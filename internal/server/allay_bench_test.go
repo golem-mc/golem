@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkAllaysHearNote offers a note to sixteen allays behind a wall.
 func BenchmarkAllaysHearNote(b *testing.B) {
 	for _, tc := range []struct {
 		name  string

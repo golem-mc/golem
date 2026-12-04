@@ -32,7 +32,6 @@ func TestRemovedPickupCandidateIsSkipped(t *testing.T) {
 
 		replace := func() {
 			s.itemsMu.Lock()
-			// An item crossing dimensions is unfiled while still alive.
 			itemTracker.unfile(original)
 			s.items = s.items[:0]
 			s.appendItemLocked(replacement)

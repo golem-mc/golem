@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkBrewingFuelLoad measures the tick that consumes a fuel item.
 func BenchmarkBrewingFuelLoad(b *testing.B) {
 	powder := protocol.ItemStack{ItemID: int32(registry.ItemBlazePowder), Count: 2}
 	honey := protocol.ItemStack{ItemID: int32(registry.ItemHoneyBottle), Count: 2}

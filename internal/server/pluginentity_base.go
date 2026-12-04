@@ -19,7 +19,6 @@ func (w pluginWorld) Spawn(t registry.EntityType, loc plugin.Location, configure
 	return w.spawnWith(t, loc, nil, configure)
 }
 
-// Configure on the tick goroutine before publishing the new body to watchers.
 func (w pluginWorld) spawnWith(t registry.EntityType, loc plugin.Location, extra nbt.Compound, configure func(plugin.Entity)) (plugin.Entity, error) {
 	target := w
 	if lw, ok := loc.World.(pluginWorld); ok && lw.srv == w.srv {
@@ -32,7 +31,6 @@ func (w pluginWorld) spawnWith(t registry.EntityType, loc plugin.Location, extra
 	}
 	maps.Copy(tag, extra)
 	if t == registry.EntityTypeFireworkRocket {
-		// Roll a rocket lifetime before loading it to avoid an immediate burst.
 		if _, ok := tag["LifeTime"]; !ok {
 			flight, _ := fireworkFlight(protocol.ItemStack{ItemID: int32(registry.ItemFireworkRocket), Count: 1})
 			tag["LifeTime"] = nbt.Int(int32(entity.FireworkLifetime(flight, rand.IntN)))

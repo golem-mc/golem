@@ -9,8 +9,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// BenchmarkEntityQueryPlayers runs one entity query over 20 markers with 20
-// players online; the queries rule players out by type or UUID.
 func BenchmarkEntityQueryPlayers(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	dim := s.allDims()[0]

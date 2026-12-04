@@ -12,7 +12,7 @@ func init() {
 		fireAverse: true,
 		name:       "Panda", width: float64(float32(1.3)), height: float64(float32(1.25)), eyeHeight: float64(float32(1.25) * 0.85),
 		babyWidth: float64(float32(1.3) * float32(0.5)), babyHeight: float64(float32(1.25) * float32(0.5)), babyEye: 0.28125,
-		babyable: true, maxHealth: 20, speed: float64(float32(0.15)), attackDamage: 6,
+		babyable: true,
 		temptTag: &registry.ItemTagIDPandaFood, temptPace: 1, followPace: 1.25, strollPace: 1,
 		sounds:          MobSounds{Ambient: registry.SoundEntityPandaAmbient, Hurt: registry.SoundEntityPandaHurt, Death: registry.SoundEntityPandaDeath, Eat: registry.SoundEntityPandaEat, Step: registry.SoundEntityPandaStep},
 		ambientInterval: 120,
@@ -144,7 +144,7 @@ func (m *Mob) PandaUnhappy() int          { return m.panda.unhappy }
 func (m *Mob) pandaVariant() PandaGene { return pandaGeneVariant(m.panda.main, m.panda.hidden) }
 
 func (m *Mob) setPandaAttributes() {
-	m.MaxHealth = m.kind().maxHealth
+	m.MaxHealth = m.defaultAttribute(registry.AttributeMaxHealth)
 	if m.pandaVariant() == GeneWeak {
 		m.MaxHealth = 10
 	}
