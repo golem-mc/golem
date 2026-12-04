@@ -28,6 +28,40 @@ func BenchmarkChunkViewMovesWithPendingHolds(b *testing.B) {
 	benchChunkViewMoves(b, 1, false)
 }
 
+func BenchmarkSaturatedHolds(b *testing.B) {
+	for _, load := range []int32{10, 32} {
+		b.Run(fmt.Sprintf("radius%d", load), func(b *testing.B) {
+			c := client{
+				radius:     2,
+				load:       load,
+				generating: make(map[world.ChunkPos]*world.ChunkRequest, maxGenerating),
+			}
+			for x := -load; x <= load; x++ {
+				for z := -load; z <= load; z++ {
+					pos := world.ChunkPos{X: x, Z: z}
+					if world.InSendView(pos, c.center, c.radius) {
+						continue
+					}
+					if len(c.generating) < maxGenerating {
+						c.generating[pos] = nil
+					} else {
+						c.pendingHolds = append(c.pendingHolds, pos)
+					}
+				}
+			}
+
+			want := len(c.pendingHolds)
+			b.ReportAllocs()
+			for b.Loop() {
+				c.takeHolds()
+			}
+			if got := len(c.pendingHolds); got != want {
+				b.Fatalf("queued holds = %d, want %d", got, want)
+			}
+		})
+	}
+}
+
 // BenchmarkSyncPendingPackets measures re-synchronizing a warmed, unchanged
 // pending-packet hold set at radius 10 and radius 32, plus settled movement
 // strips after draining a full radius-32 view.

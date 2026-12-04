@@ -540,19 +540,10 @@ func (c *client) handleChunkBatchReceived(r *protocol.Reader) error {
 // small takes keep the tick loop on time.
 const holdTake = 4
 
-// takeHolds acquires one beat's holdTake queued load-radius holds on the
-// chunk sender, dropping holds the load radius no longer covers.
 func (c *client) takeHolds() {
 	if len(c.pendingHolds) == 0 || c.skipGen || len(c.pendingGeneration) > 0 {
 		return
 	}
-	kept := c.pendingHolds[:0]
-	for _, pos := range c.pendingHolds {
-		if world.InViewOf(pos, c.center, c.load) {
-			kept = append(kept, pos)
-		}
-	}
-	c.pendingHolds = kept
 	take := min(len(c.pendingHolds), holdTake, maxGenerating-len(c.generating))
 	if take == 0 {
 		return
@@ -570,23 +561,16 @@ func (c *client) takeHolds() {
 	}
 }
 
-// missingChunks lists load-radius chunks to acquire, including holds promoted
-// to the send view, closest first.
 func (c *client) missingChunks() []world.ChunkPos {
 	center, load := c.center, c.load
 	var queued *chunkSet
 	if len(c.pendingHolds) > 0 {
 		queued = newChunkSet(center, load)
 		c.pendingHolds = slices.DeleteFunc(c.pendingHolds, func(pos world.ChunkPos) bool {
-			// A plain hold would bypass sending this chunk.
-			if world.InSendView(pos, center, c.radius) {
+			if !world.InViewOf(pos, center, load) || world.InSendView(pos, center, c.radius) {
 				return true
 			}
-			// takeHolds drops departures. Until then they must stay out of the
-			// wrapping window, where they could alias positions in the new view.
-			if world.InViewOf(pos, center, load) {
-				queued.add(pos)
-			}
+			queued.add(pos)
 			return false
 		})
 	}
