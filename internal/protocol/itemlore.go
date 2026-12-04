@@ -1,8 +1,6 @@
 package protocol
 
-import (
-	"slices"
-)
+import ()
 
 // maxLoreLines bounds a lore list.
 // vanilla: ItemLore.STREAM_CODEC
@@ -25,37 +23,33 @@ type AttributeModifierEntry struct {
 
 // SetLore lays minecraft:lore on the stack.
 func (s *ItemStack) SetLore(lines []Text) {
-	var value Buffer
-	value.PutVarInt(int32(len(lines)))
-	for _, l := range lines {
-		value.PutText(l)
-	}
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentLore, Data: value.Bytes()})
+	s.setRaw(DataComponentLore, func(value *Buffer) {
+		value.PutVarInt(int32(len(lines)))
+		for _, l := range lines {
+			value.PutText(l)
+		}
+	})
 }
 
 // LoreOf returns the stack's minecraft:lore lines; nil when it carries none.
 func (s ItemStack) LoreOf() []Text {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentLore {
-			continue
-		}
-		r := NewReader(raw.Data)
-		n := r.ReadVarInt()
-		if r.Err() != nil || n < 0 || n > maxLoreLines {
+	r, ok := s.rawReader(DataComponentLore)
+	if !ok {
+		return nil
+	}
+	n := r.ReadVarInt()
+	if r.Err() != nil || n < 0 || n > maxLoreLines {
+		return nil
+	}
+	lines := make([]Text, 0, n)
+	for range n {
+		t, ok := ReadText(r)
+		if !ok {
 			return nil
 		}
-		lines := make([]Text, 0, n)
-		for range n {
-			t, ok := ReadText(r)
-			if !ok {
-				return nil
-			}
-			lines = append(lines, t)
-		}
-		return lines
+		lines = append(lines, t)
 	}
-	return nil
+	return lines
 }
 
 func readLore(r *Reader) bool {
@@ -73,42 +67,38 @@ func readLore(r *Reader) bool {
 
 // SetAttributeModifiers lays minecraft:attribute_modifiers on the stack.
 func (s *ItemStack) SetAttributeModifiers(entries []AttributeModifierEntry) {
-	var value Buffer
-	value.PutVarInt(int32(len(entries)))
-	for _, e := range entries {
-		value.PutVarInt(e.Attribute)
-		value.PutString(e.ID)
-		value.PutF64(e.Amount)
-		value.PutVarInt(e.Operation)
-		value.PutVarInt(e.Slot)
-		value.PutVarInt(e.Display)
-	}
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentAttributeModifiers, Data: value.Bytes()})
+	s.setRaw(DataComponentAttributeModifiers, func(value *Buffer) {
+		value.PutVarInt(int32(len(entries)))
+		for _, e := range entries {
+			value.PutVarInt(e.Attribute)
+			value.PutString(e.ID)
+			value.PutF64(e.Amount)
+			value.PutVarInt(e.Operation)
+			value.PutVarInt(e.Slot)
+			value.PutVarInt(e.Display)
+		}
+	})
 }
 
 // AttributeModifiersOf returns the stack's minecraft:attribute_modifiers
 // entries, and false when it carries none or ones with override text.
 func (s ItemStack) AttributeModifiersOf() ([]AttributeModifierEntry, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentAttributeModifiers {
-			continue
-		}
-		return readAttributeModifierEntries(NewReader(raw.Data), false)
+	r, ok := s.rawReader(DataComponentAttributeModifiers)
+	if !ok {
+		return nil, false
 	}
-	return nil, false
+	return readAttributeModifierEntries(r, false)
 }
 
 // AttributeModifiersEffective is AttributeModifiersOf with entries that
 // carry override text kept: what the stack applies when worn, not what it
 // can round-trip.
 func (s ItemStack) AttributeModifiersEffective() ([]AttributeModifierEntry, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type == DataComponentAttributeModifiers {
-			return readAttributeModifierEntries(NewReader(raw.Data), true)
-		}
+	r, ok := s.rawReader(DataComponentAttributeModifiers)
+	if !ok {
+		return nil, false
 	}
-	return nil, false
+	return readAttributeModifierEntries(r, true)
 }
 
 // readAttributeModifierEntries reads the entries; override text (display 2)
@@ -152,32 +142,28 @@ func readAttributeModifiers(r *Reader) bool {
 // HiddenTooltipOf returns the stack's minecraft:tooltip_display: the hide
 // flag and the component type IDs it hides, in order.
 func (s ItemStack) HiddenTooltipOf() (hide bool, components []int32) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentTooltipDisplay {
-			continue
-		}
-		r := NewReader(raw.Data)
-		hide = r.ReadBool()
-		n := r.ReadVarInt()
-		if r.Err() != nil || n < 0 || n > maxHiddenComponents {
-			return false, nil
-		}
-		for range n {
-			components = append(components, r.ReadVarInt())
-		}
-		return hide, components
+	r, ok := s.rawReader(DataComponentTooltipDisplay)
+	if !ok {
+		return false, nil
 	}
-	return false, nil
+	hide = r.ReadBool()
+	n := r.ReadVarInt()
+	if r.Err() != nil || n < 0 || n > maxHiddenComponents {
+		return false, nil
+	}
+	for range n {
+		components = append(components, r.ReadVarInt())
+	}
+	return hide, components
 }
 
 // SetTooltipDisplay lays minecraft:tooltip_display on the stack.
 func (s *ItemStack) SetTooltipDisplay(hide bool, components []int32) {
-	var value Buffer
-	value.PutBool(hide)
-	value.PutVarInt(int32(len(components)))
-	for _, id := range components {
-		value.PutVarInt(id)
-	}
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentTooltipDisplay, Data: value.Bytes()})
+	s.setRaw(DataComponentTooltipDisplay, func(value *Buffer) {
+		value.PutBool(hide)
+		value.PutVarInt(int32(len(components)))
+		for _, id := range components {
+			value.PutVarInt(id)
+		}
+	})
 }

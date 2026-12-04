@@ -137,13 +137,10 @@ func readEntitySet(r *Reader) (EntityTypeSet, bool) {
 // EquippableOf returns the stack's own minecraft:equippable, false for a
 // stack without one, which goes by its item's default.
 func (s ItemStack) EquippableOf() (Equippable, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentEquippable {
-			continue
-		}
-		r := NewReader(raw.Data)
-		e, ok := readEquippable(r)
-		return e, ok && r.Remaining() == 0
+	r, ok := s.rawReader(DataComponentEquippable)
+	if !ok {
+		return Equippable{}, false
 	}
-	return Equippable{}, false
+	e, ok := readEquippable(r)
+	return e, ok && r.Remaining() == 0
 }

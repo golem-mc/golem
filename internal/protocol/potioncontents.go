@@ -1,7 +1,5 @@
 package protocol
 
-import "slices"
-
 // The minecraft:potion_contents component is one of the unmodelled ones
 // this server keeps as the bytes it arrived in, but a finished drink reads
 // what the potion was brewed as, so its value is decoded here.
@@ -42,39 +40,37 @@ type PotionEffectSpec struct {
 // carries, reporting false for a stack that carries none — absent, the
 // component is the item's own default: a brewing of no potion at all.
 func (s ItemStack) PotionContentsOf() (PotionContents, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentPotionContents {
-			continue
-		}
-		contents, ok := readPotionContents(NewReader(raw.Data))
-		if !ok {
-			return PotionContents{}, false
-		}
-		return contents, true
+	r, ok := s.rawReader(DataComponentPotionContents)
+	if !ok {
+		return PotionContents{}, false
 	}
-	return PotionContents{}, false
+	contents, ok := readPotionContents(r)
+	if !ok {
+		return PotionContents{}, false
+	}
+	return contents, true
 }
 
 // SetPotionContents lays the minecraft:potion_contents component on the
 // stack, its value encoded in the wire shape the component travels in: how a
 // stack read out of a file's NBT carries the contents the file names.
 func (s *ItemStack) SetPotionContents(contents PotionContents) {
-	var value Buffer
-	value.PutPotionContents(contents)
-	s.putRaw(RawComponent{Type: DataComponentPotionContents, Data: value.Bytes()})
+	s.setRaw(DataComponentPotionContents, func(value *Buffer) {
+		value.PutPotionContents(contents)
+	})
 }
 
 // SetPotion sets potion_contents to the potion alone, as a brew's result
 // carries it, replacing any the stack had.
 // vanilla: PotionContents.createItemStack
 func (s *ItemStack) SetPotion(potion int32) {
-	var value Buffer
-	value.PutBool(true)
-	value.PutVarInt(potion)
-	value.PutBool(false) // the custom colour
-	value.PutVarInt(0)   // the custom effects
-	value.PutBool(false) // the custom name
-	s.putRaw(RawComponent{Type: DataComponentPotionContents, Data: value.Bytes()})
+	s.setRaw(DataComponentPotionContents, func(value *Buffer) {
+		value.PutBool(true)
+		value.PutVarInt(potion)
+		value.PutBool(false) // the custom colour
+		value.PutVarInt(0)   // the custom effects
+		value.PutBool(false) // the custom name
+	})
 }
 
 // PotionDurationScaleOf is the stack's minecraft:potion_duration_scale, 1 for
@@ -89,23 +85,19 @@ func (s ItemStack) PotionDurationScaleOf() float32 {
 // PotionDurationScale is the stack's minecraft:potion_duration_scale and
 // whether it carries a readable one.
 func (s ItemStack) PotionDurationScale() (float32, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentPotionDurationScale {
-			continue
-		}
-		r := NewReader(raw.Data)
-		scale := r.ReadF32()
-		return scale, r.Err() == nil
+	r, ok := s.rawReader(DataComponentPotionDurationScale)
+	if !ok {
+		return 0, false
 	}
-	return 0, false
+	scale := r.ReadF32()
+	return scale, r.Err() == nil
 }
 
 // SetPotionDurationScale lays minecraft:potion_duration_scale on the stack.
 func (s *ItemStack) SetPotionDurationScale(scale float32) {
-	var value Buffer
-	value.PutF32(scale)
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentPotionDurationScale, Data: value.Bytes()})
+	s.setRaw(DataComponentPotionDurationScale, func(value *Buffer) {
+		value.PutF32(scale)
+	})
 }
 
 // StewEffect is one suspicious_stew_effects entry: a mob effect by registry
@@ -117,36 +109,32 @@ type StewEffect struct {
 // SuspiciousStewEffectsOf returns the effects the stack's
 // suspicious_stew_effects component stores, nil when it carries none.
 func (s ItemStack) SuspiciousStewEffectsOf() []StewEffect {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentSuspiciousStew {
-			continue
-		}
-		r := NewReader(raw.Data)
-		n := r.ReadVarInt()
-		var out []StewEffect
-		for range n {
-			e := StewEffect{Effect: r.ReadVarInt(), Duration: r.ReadVarInt()}
-			if r.Err() != nil {
-				return nil
-			}
-			out = append(out, e)
-		}
-		return out
+	r, ok := s.rawReader(DataComponentSuspiciousStew)
+	if !ok {
+		return nil
 	}
-	return nil
+	n := r.ReadVarInt()
+	var out []StewEffect
+	for range n {
+		e := StewEffect{Effect: r.ReadVarInt(), Duration: r.ReadVarInt()}
+		if r.Err() != nil {
+			return nil
+		}
+		out = append(out, e)
+	}
+	return out
 }
 
 // SetSuspiciousStewEffects lays minecraft:suspicious_stew_effects on the
 // stack.
 func (s *ItemStack) SetSuspiciousStewEffects(effects []StewEffect) {
-	var value Buffer
-	value.PutVarInt(int32(len(effects)))
-	for _, e := range effects {
-		value.PutVarInt(e.Effect)
-		value.PutVarInt(e.Duration)
-	}
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentSuspiciousStew, Data: value.Bytes()})
+	s.setRaw(DataComponentSuspiciousStew, func(value *Buffer) {
+		value.PutVarInt(int32(len(effects)))
+		for _, e := range effects {
+			value.PutVarInt(e.Effect)
+			value.PutVarInt(e.Duration)
+		}
+	})
 }
 
 // ItemOminousBottleAmplifier resolves an item's default component through registry.
@@ -158,11 +146,7 @@ func (s ItemStack) OminousBottleAmplifier() (int32, bool) {
 	if s.Removes(DataComponentOminousBottleAmplifier) {
 		return 0, false
 	}
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentOminousBottleAmplifier {
-			continue
-		}
-		r := NewReader(raw.Data)
+	if r, ok := s.rawReader(DataComponentOminousBottleAmplifier); ok {
 		v := r.ReadVarInt()
 		return v, r.Err() == nil
 	}
@@ -175,8 +159,7 @@ func (s ItemStack) OminousBottleAmplifier() (int32, bool) {
 // SetOminousBottleAmplifier lays minecraft:ominous_bottle_amplifier on the
 // stack.
 func (s *ItemStack) SetOminousBottleAmplifier(amplifier int32) {
-	var value Buffer
-	value.PutVarInt(amplifier)
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentOminousBottleAmplifier, Data: value.Bytes()})
+	s.setRaw(DataComponentOminousBottleAmplifier, func(value *Buffer) {
+		value.PutVarInt(amplifier)
+	})
 }

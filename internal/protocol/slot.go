@@ -730,8 +730,35 @@ func (s *ItemStack) clearRaw(component int32) {
 	s.Raw = kept
 }
 
-// putRaw sets an unmodelled component, replacing one of its type: the
-// wire's patch is a map, where the last value of a type wins.
+func (s ItemStack) rawReader(component int32) (*Reader, bool) {
+	raw, ok := s.rawComponent(component)
+	if !ok {
+		return nil, false
+	}
+	return NewReader(raw.Data), true
+}
+
+func (s ItemStack) rawComponent(component int32) (RawComponent, bool) {
+	for _, raw := range s.Raw {
+		if raw.Type == component {
+			return raw, true
+		}
+	}
+	return RawComponent{}, false
+}
+
+func (s *ItemStack) setRaw(component int32, write func(*Buffer)) {
+	var b Buffer
+	write(&b)
+	s.SetRaw(RawComponent{Type: component, Data: b.Bytes()})
+}
+
+// SetRaw clones Raw first: stack values share its backing array.
+func (s *ItemStack) SetRaw(raw RawComponent) {
+	s.Raw = slices.Clone(s.Raw)
+	s.putRaw(raw)
+}
+
 func (s *ItemStack) putRaw(raw RawComponent) {
 	raw.decodeDamageComponents()
 	raw.decodeBlockStateProperties()

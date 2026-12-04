@@ -21,34 +21,29 @@ type Fireworks struct {
 // reporting false for a stack that carries none — absent, the component is
 // the item's own default, the one flight of a plain rocket.
 func (s ItemStack) FireworksOf() (Fireworks, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentFireworks {
-			continue
-		}
-		r := NewReader(raw.Data)
-		fireworks := Fireworks{
-			FlightDuration: r.ReadVarInt(),
-			Explosions:     r.ReadVarInt(),
-		}
-		if r.Err() != nil || fireworks.Explosions < 0 {
-			return Fireworks{}, false
-		}
-		return fireworks, true
+	r, ok := s.rawReader(DataComponentFireworks)
+	if !ok {
+		return Fireworks{}, false
 	}
-	return Fireworks{}, false
+	fireworks := Fireworks{
+		FlightDuration: r.ReadVarInt(),
+		Explosions:     r.ReadVarInt(),
+	}
+	if r.Err() != nil || fireworks.Explosions < 0 {
+		return Fireworks{}, false
+	}
+	return fireworks, true
 }
 
 // FireworksComponentOf returns the whole of the fireworks component a stack
 // carries, the explosions themselves rather than their count, false when it
 // carries none or its value does not read.
 func (s ItemStack) FireworksComponentOf() (flight int32, explosions []FireworkExplosion, ok bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentFireworks {
-			continue
-		}
-		return readFireworksValue(NewReader(raw.Data))
+	r, ok := s.rawReader(DataComponentFireworks)
+	if !ok {
+		return 0, nil, false
 	}
-	return 0, nil, false
+	return readFireworksValue(r)
 }
 
 // FireworkExplosion is one burst a firework star carries and a rocket lists:
@@ -92,13 +87,11 @@ func (e FireworkExplosion) RawComponent() RawComponent {
 // FireworkExplosionOf returns the firework_explosion component a stack
 // carries, false when it carries none.
 func (s ItemStack) FireworkExplosionOf() (FireworkExplosion, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentFireworkExplosion {
-			continue
-		}
-		return readFireworkExplosion(NewReader(raw.Data))
+	r, ok := s.rawReader(DataComponentFireworkExplosion)
+	if !ok {
+		return FireworkExplosion{}, false
 	}
-	return FireworkExplosion{}, false
+	return readFireworkExplosion(r)
 }
 
 // FireworksRawComponent is a fireworks component of the given flight
@@ -113,9 +106,6 @@ func FireworksRawComponent(flight int32, explosions []FireworkExplosion) RawComp
 	}
 	return RawComponent{Type: DataComponentFireworks, Data: b.Bytes()}
 }
-
-// SetRaw puts a raw component on the stack, replacing one of its type.
-func (s *ItemStack) SetRaw(raw RawComponent) { s.putRaw(raw) }
 
 // readFireworkExplosion reads the shape, the colour and fade colour lists of
 // counted ints, then the trail and twinkle flags.

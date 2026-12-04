@@ -140,7 +140,6 @@ func (r *lootRoller) apply(fn registry.LootFunction, s protocol.ItemStack, patch
 			if !registry.MobEffectOf(id).Instant {
 				duration *= 20
 			}
-			s.Raw = slices.Clone(s.Raw)
 			s.SetSuspiciousStewEffects(append(s.SuspiciousStewEffectsOf(), protocol.StewEffect{Effect: id, Duration: duration}))
 		}
 	case registry.LootSetCount:
@@ -467,7 +466,5 @@ func upgradeEnchantment(s *protocol.ItemStack, id, level int32) {
 func setLootPotion(s *protocol.ItemStack, id int32) {
 	contents, _ := s.PotionContentsOf()
 	contents.Potion = id
-	// A value copy can share Raw with the caller's stack.
-	s.Raw = slices.Clone(s.Raw)
 	s.SetPotionContents(contents)
 }

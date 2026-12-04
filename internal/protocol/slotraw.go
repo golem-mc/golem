@@ -588,27 +588,23 @@ func readPaintingVariant(r *Reader) bool {
 // which is only relayed.
 // vanilla: PaintingVariant.STREAM_CODEC
 func (s ItemStack) PaintingVariantOf() (int32, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentPaintingVariant {
-			continue
-		}
-		r := NewReader(raw.Data)
-		v := r.ReadVarInt()
-		if r.Err() != nil || v < 1 || v > sizePaintingVariant() {
-			return 0, false
-		}
-		return v - 1, true
+	r, ok := s.rawReader(DataComponentPaintingVariant)
+	if !ok {
+		return 0, false
 	}
-	return 0, false
+	v := r.ReadVarInt()
+	if r.Err() != nil || v < 1 || v > sizePaintingVariant() {
+		return 0, false
+	}
+	return v - 1, true
 }
 
 // SetPaintingVariant gives the stack minecraft:painting/variant naming the
 // registry ID, written as the ID plus one.
 func (s *ItemStack) SetPaintingVariant(id int32) {
-	var value Buffer
-	value.PutVarInt(id + 1)
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentPaintingVariant, Data: value.Bytes()})
+	s.setRaw(DataComponentPaintingVariant, func(value *Buffer) {
+		value.PutVarInt(id + 1)
+	})
 }
 
 // readInstrument reads a registry ID plus one; the inline form, which no
@@ -622,27 +618,24 @@ func readInstrument(r *Reader) bool {
 // InstrumentOf returns the instrument ID the stack names; false when it
 // carries none and a goat horn plays its default.
 func (s ItemStack) InstrumentOf() (int32, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentInstrument {
-			continue
-		}
-		r := NewReader(raw.Data)
-		id := r.ReadVarInt()
-		if r.Err() != nil || r.Remaining() != 0 || id < 1 || id > sizeInstrument() {
-			return 0, false
-		}
-		return id - 1, true
+	r, ok := s.rawReader(DataComponentInstrument)
+	if !ok {
+		return 0, false
 	}
-	return 0, false
+	id := r.ReadVarInt()
+	if r.Err() != nil || r.Remaining() != 0 || id < 1 || id > sizeInstrument() {
+		return 0, false
+	}
+	return id - 1, true
 }
 
 // SetInstrument gives the stack the minecraft:instrument component naming
 // the registry ID.
 // vanilla: InstrumentComponent.STREAM_CODEC
 func (s *ItemStack) SetInstrument(id int32) {
-	var value Buffer
-	value.PutVarInt(id + 1)
-	s.putRaw(RawComponent{Type: DataComponentInstrument, Data: value.Bytes()})
+	s.setRaw(DataComponentInstrument, func(value *Buffer) {
+		value.PutVarInt(id + 1)
+	})
 }
 
 // readTrim reads minecraft:trim's material and pattern, each a registry
@@ -690,48 +683,42 @@ func readTrimMaterial(r *Reader) bool {
 // as ID plus one (zero would be inline, which is neither written nor read).
 // vanilla: ArmorTrim.STREAM_CODEC
 func (s *ItemStack) SetTrim(material, pattern int32) {
-	var value Buffer
-	value.PutVarInt(material + 1)
-	value.PutVarInt(pattern + 1)
-	s.putRaw(RawComponent{Type: DataComponentTrim, Data: value.Bytes()})
+	s.setRaw(DataComponentTrim, func(value *Buffer) {
+		value.PutVarInt(material + 1)
+		value.PutVarInt(pattern + 1)
+	})
 }
 
 // TrimOf returns the stack's trim material and pattern IDs; false for none
 // or an inline shape, which is only relayed: the smithing table compares
 // references, and trims made here are always references.
 func (s ItemStack) TrimOf() (material, pattern int32, ok bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentTrim {
-			continue
-		}
-		r := NewReader(raw.Data)
-		m, p := r.ReadVarInt(), r.ReadVarInt()
-		if r.Err() != nil || r.Remaining() != 0 ||
-			m < 1 || m > sizeTrimMaterial() ||
-			p < 1 || p > sizeTrimPattern() {
-			return 0, 0, false
-		}
-		return m - 1, p - 1, true
+	r, ok := s.rawReader(DataComponentTrim)
+	if !ok {
+		return 0, 0, false
 	}
-	return 0, 0, false
+	m, p := r.ReadVarInt(), r.ReadVarInt()
+	if r.Err() != nil || r.Remaining() != 0 ||
+		m < 1 || m > sizeTrimMaterial() ||
+		p < 1 || p > sizeTrimPattern() {
+		return 0, 0, false
+	}
+	return m - 1, p - 1, true
 }
 
 // BlockStatePropertiesOf returns the stack's minecraft:block_state
 // properties; false for none, since absent is the item default and an empty
 // map carries nothing.
 func (s ItemStack) BlockStatePropertiesOf() (map[string]string, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type != DataComponentBlockState {
-			continue
-		}
-		r := NewReader(raw.Data)
-		props, ok := readBlockStateMap(r)
-		if !ok || r.Remaining() != 0 {
-			return nil, false
-		}
-		return props, true
+	r, ok := s.rawReader(DataComponentBlockState)
+	if !ok {
+		return nil, false
 	}
-	return nil, false
+	props, ok := readBlockStateMap(r)
+	if !ok || r.Remaining() != 0 {
+		return nil, false
+	}
+	return props, true
 }
 
 // BlockTagKnown reports whether the server sends a block tag in Update Tags;
@@ -791,12 +778,11 @@ func (s ItemStack) CanBreak() ([]BlockPredicate, bool) {
 // blockPredicates decodes an adventure component off the stack's raw bytes;
 // none when it is absent or unreadable.
 func (s ItemStack) blockPredicates(component int32) ([]BlockPredicate, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type == component {
-			return readBlockPredicates(NewReader(raw.Data))
-		}
+	r, ok := s.rawReader(component)
+	if !ok {
+		return nil, false
 	}
-	return nil, false
+	return readBlockPredicates(r)
 }
 
 // SetBlockPredicates lays can_place_on or can_break (component) on the stack
@@ -841,8 +827,7 @@ func (s *ItemStack) SetBlockPredicates(component int32, predicates []BlockPredic
 		value.PutVarInt(0)
 		value.PutVarInt(0)
 	}
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: component, Data: value.Bytes()})
+	s.SetRaw(RawComponent{Type: component, Data: value.Bytes()})
 	return true
 }
 

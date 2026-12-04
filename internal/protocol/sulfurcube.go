@@ -1,29 +1,24 @@
 package protocol
 
-import "slices"
-
 // SetSulfurCubeContent saves the absorbed block as an item template.
 // vanilla: SulfurCubeContent.STREAM_CODEC
 func (s *ItemStack) SetSulfurCubeContent(item ItemStack) {
 	if item.Empty() {
 		return
 	}
-	var b Buffer
-	b.PutItemTemplate(item)
-	s.Raw = slices.Clone(s.Raw)
-	s.putRaw(RawComponent{Type: DataComponentSulfurCubeContent, Data: b.Bytes()})
+	s.setRaw(DataComponentSulfurCubeContent, func(b *Buffer) {
+		b.PutItemTemplate(item)
+	})
 }
 
 // SulfurCubeContent reads the absorbed block carried by this bucket.
 func (s ItemStack) SulfurCubeContent() (ItemStack, bool) {
-	for _, raw := range s.Raw {
-		if raw.Type == DataComponentSulfurCubeContent {
-			r := NewReader(raw.Data)
-			item, ok := readItemTemplate(r, 0)
-			return item, ok && r.Remaining() == 0
-		}
+	r, ok := s.rawReader(DataComponentSulfurCubeContent)
+	if !ok {
+		return ItemStack{}, false
 	}
-	return ItemStack{}, false
+	item, ok := readItemTemplate(r, 0)
+	return item, ok && r.Remaining() == 0
 }
 
 // ReadItemTemplate reads an item's ID, count and component patch.
