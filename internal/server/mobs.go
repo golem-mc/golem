@@ -2659,7 +2659,8 @@ func (s *Server) spawnTaggedMob(dim *dimension, kind entity.MobType, x, y, z flo
 	if ent == nil {
 		return 0, false, errNotSimulated
 	}
-	ent.mob.SetPos(ent.mob.FudgeAfterLoadedScale(dim.w, x, y, z))
+	ent.mob.SetPos(x, y, z)
+	ent.mob.DeferLoadedScaleRefresh()
 	if prep != nil {
 		prep(ent)
 	}
