@@ -683,6 +683,7 @@ type Server struct {
 	cartPushScratch *cartPushes
 	// mannequinPushScratch is used only by the mannequin tick.
 	mannequinPushScratch *mannequinPushes
+	mannequinStepScratch []*mannequinEntity
 	// crammers is the survival tick's pushable bodies, rebuilt on first need.
 	crammers crammingCrowd
 	// mapHolders is the tick's map carriers, rebuilt on first need.

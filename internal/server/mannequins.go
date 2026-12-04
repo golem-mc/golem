@@ -145,25 +145,21 @@ func (s *Server) tickMannequins() {
 	var gates []gatewayTouch
 	var bubbles []bubbleSurface
 	gate := s.newEntityGate()
-	var held map[*mannequinEntity]struct{}
 	s.lockTick(&s.mannequinsMu)
 	alive := s.mannequins[:0]
+	stepping := s.mannequinStepScratch[:0]
 	for _, ent := range s.mannequins {
 		if ent.mannequin.Dead || ent.riding() {
 			alive = append(alive, ent)
+			stepping = append(stepping, ent)
 			continue
 		}
 		m := ent.mannequin
 		if !gate.ticksLoaded(ent.w, m.X, m.Z) {
-			if held == nil {
-				held = make(map[*mannequinEntity]struct{})
-			}
-			held[ent] = struct{}{}
 			alive = append(alive, ent)
 			continue
 		}
-		state := ent.w.BlockAt(rules.BlockOf(m.X), rules.BlockOf(m.Y), rules.BlockOf(m.Z))
-		kind, due := ent.portal.Step(state, rules.PortalTransitionTime, portalCooldownTicks)
+		state, kind, due := gate.stepPortal(ent.w, m.X, m.Y, m.Z, &ent.portal, portalCooldownTicks)
 		s.notePortalTouch(nil, ent.uuid, ent.w, m.X, m.Y, m.Z, state)
 		if due {
 			mannequinTracker.unfile(ent)
@@ -177,12 +173,10 @@ func (s *Server) tickMannequins() {
 			})
 		}
 		alive = append(alive, ent)
+		stepping = append(stepping, ent)
 	}
 	s.mannequins = alive
-	for _, ent := range s.mannequins {
-		if _, ok := held[ent]; ok {
-			continue
-		}
+	for _, ent := range stepping {
 		m := ent.mannequin
 		from := player.Position{X: m.X, Y: m.Y, Z: m.Z}
 		riding := ent.riding()
@@ -210,6 +204,8 @@ func (s *Server) tickMannequins() {
 			effects = append(effects, mannequinTickEffect{ent: ent, step: step, pos: player.Position{X: ent.mannequin.X, Y: ent.mannequin.Y, Z: ent.mannequin.Z}})
 		}
 	}
+	clear(stepping)
+	s.mannequinStepScratch = stepping[:0]
 	s.unlockTick(&s.mannequinsMu)
 	for _, tr := range travels {
 		s.finishMannequinTravel(tr.ent, tr.kind)

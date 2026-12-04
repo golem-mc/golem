@@ -104,16 +104,20 @@ func TestStandsAndMannequinsWaitForEntityTicking(t *testing.T) {
 		pos := world.ChunkPos{X: 10, Z: 0}
 		w.Acquire(pos)
 		t.Cleanup(func() { w.Release(pos) })
-		command(t, `summon armor_stand 168.5 -55 8.5 {Tags:["far"],Motion:[0.125d,-0.125d,0.0d]}`, "commands.summon.success")
-		const query = "data get entity @e[tag=far,limit=1] "
-		const data = "commands.data.entity.query"
-		beforePos, beforeMotion := command(t, query+"Pos", data), command(t, query+"Motion", data)
-		servertest.RunTicks(t, srv, 20)
-		if got := command(t, query+"Pos", data); got != beforePos {
-			t.Errorf("Pos = %s after 20 ticks, want %s", got, beforePos)
-		}
-		if got := command(t, query+"Motion", data); got != beforeMotion {
-			t.Errorf("Motion = %s after 20 ticks, want %s", got, beforeMotion)
+		for i, kind := range []string{"armor_stand", "mannequin"} {
+			t.Run(kind, func(t *testing.T) {
+				command(t, fmt.Sprintf(`summon %s %.1f -55 8.5 {Tags:["far"],Motion:[0.125d,-0.125d,0.0d]}`, kind, 168.5+3*float64(i)), "commands.summon.success")
+				query := "data get entity @e[type=" + kind + ",tag=far,limit=1] "
+				const data = "commands.data.entity.query"
+				beforePos, beforeMotion := command(t, query+"Pos", data), command(t, query+"Motion", data)
+				servertest.RunTicks(t, srv, 20)
+				if got := command(t, query+"Pos", data); got != beforePos {
+					t.Errorf("Pos = %s after 20 ticks, want %s", got, beforePos)
+				}
+				if got := command(t, query+"Motion", data); got != beforeMotion {
+					t.Errorf("Motion = %s after 20 ticks, want %s", got, beforeMotion)
+				}
+			})
 		}
 	})
 }
