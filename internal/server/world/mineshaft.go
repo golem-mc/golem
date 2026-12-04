@@ -55,8 +55,8 @@ var msPieceIDs = [...]string{msRoom: "minecraft:msroom", msCorridor: "minecraft:
 type mineshaftStates struct {
 	air, cobweb, chain, rail uint16
 	planks, wood, fence      [2]uint16
-	planksBlock, woodBlock   [2]registry.Block
-	fenceBlock               [2]registry.Block
+	planksBlock              [2]registry.Block
+	protected                [2]*[registry.BlockCount]bool
 	// fenceWest and fenceEast are the fence with its west or east side
 	// connected, once mirrored and rotated for a piece's direction.
 	fenceWest, fenceEast [2][4]uint16
@@ -85,8 +85,7 @@ var mineshaftBlocks = sync.OnceValue(func() *mineshaftStates {
 		s.wood[t] = find("minecraft:"+wood+"_log", nil)
 		s.fence[t] = find("minecraft:"+wood+"_fence", nil)
 		s.planksBlock[t] = registry.BlockOf(s.planks[t])
-		s.woodBlock[t] = registry.BlockOf(s.wood[t])
-		s.fenceBlock[t] = registry.BlockOf(s.fence[t])
+		s.protected[t] = blockSet(s.planksBlock[t], registry.BlockOf(s.wood[t]), registry.BlockOf(s.fence[t]), registry.BlockIronChain)
 		// Mirror.LEFT_RIGHT swaps north and south; Rotation.CLOCKWISE_90 turns
 		// west into north and east into south.
 		for d := range 4 {
@@ -205,7 +204,7 @@ func (p *mineshaftPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 		dir = p.dir
 	}
 	w := mineshaftWriter{piecePlacer: newPiecePlacer(r, chunk, levelgen.PieceFrame{BB: toBoundingBox(p.box), Dir: dir}), p: p, st: mineshaftBlocks()}
-	w.canReplace = w.canBeReplaced
+	w.protected = w.st.protected[p.typeIndex()]
 	if w.invalidLocation() {
 		return
 	}
@@ -546,11 +545,6 @@ type mineshaftWriter struct {
 }
 
 func (w *mineshaftWriter) isAir(state uint16) bool { return w.r.src.isAir(state) }
-
-func (w *mineshaftWriter) canBeReplaced(b registry.Block) bool {
-	t := w.p.typeIndex()
-	return b != w.st.planksBlock[t] && b != w.st.woodBlock[t] && b != w.st.fenceBlock[t] && b != registry.BlockIronChain
-}
 
 // setPlanks is MineShaftPiece.setPlanksBlock.
 func (w *mineshaftWriter) setPlanks(x, y, z int32) {

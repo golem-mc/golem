@@ -63,9 +63,8 @@ func (p *monumentPlacer) exterior() {
 
 // vanilla: OceanMonumentPiece.generateWaterBox
 func (p *monumentPlacer) waterBox(x0, y0, z0, x1, y1, z1 int32) {
-	visitBox(x0, y0, z0, x1, y1, z1, func(x, y, z int32, _ bool) {
-		wx, wy, wz := p.worldPos(x, y, z)
-		if p.chunk.inside(wx, wy, wz) && !monumentFillKeep[registry.BlockOf(p.r.get(wx, wy, wz))] {
+	p.visitClippedBox(x0, y0, z0, x1, y1, z1, func(wx, wy, wz int32) {
+		if !monumentFillKeep[registry.BlockOf(p.r.get(wx, wy, wz))] {
 			fill := pieceWater
 			if wy >= p.seaLevel {
 				fill = airState
@@ -102,9 +101,8 @@ func (p *monumentPlacer) roomFloor(x, z int32, downOpening bool) {
 // boxOnWater replaces source water only. Flowing water and ice survive roofs.
 // vanilla: OceanMonumentPiece.generateBoxOnFillOnly
 func (p *monumentPlacer) boxOnWater(x0, y0, z0, x1, y1, z1 int32, state uint16) {
-	visitBox(x0, y0, z0, x1, y1, z1, func(x, y, z int32, _ bool) {
-		wx, wy, wz := p.worldPos(x, y, z)
-		if p.chunk.inside(wx, wy, wz) && p.r.get(wx, wy, wz) == pieceWater {
+	p.visitClippedBox(x0, y0, z0, x1, y1, z1, func(wx, wy, wz int32) {
+		if p.r.get(wx, wy, wz) == pieceWater {
 			p.putWorld(wx, wy, wz, state)
 		}
 	})

@@ -14,12 +14,12 @@ var (
 )
 
 type piecePlacer struct {
-	r          *decorRegion
-	frame      levelgen.PieceFrame
-	chunk      jbox
-	rng        levelgen.RandomSource
-	canReplace func(registry.Block) bool
-	fortress   bool
+	r         *decorRegion
+	frame     levelgen.PieceFrame
+	chunk     jbox
+	rng       levelgen.RandomSource
+	protected *[registry.BlockCount]bool
+	fortress  bool
 }
 
 func newPiecePlacer(r *decorRegion, chunk jbox, frame levelgen.PieceFrame) piecePlacer {
@@ -86,7 +86,7 @@ func (p *piecePlacer) put(x, y, z int32, state uint16) {
 
 func (p *piecePlacer) putWorld(x, y, z int32, state uint16) {
 	r := p.r
-	if p.canReplace != nil && !p.canReplace(registry.BlockOf(r.get(x, y, z))) {
+	if p.protected != nil && p.protected[registry.BlockOf(r.get(x, y, z))] {
 		return
 	}
 	r.set(x, y, z, state)
@@ -111,6 +111,17 @@ func visitBox(x0, y0, z0, x1, y1, z1 int32, visit func(x, y, z int32, shell bool
 			}
 		}
 	}
+}
+
+func (p *piecePlacer) visitClippedBox(x0, y0, z0, x1, y1, z1 int32, visit func(x, y, z int32)) {
+	c := p.chunk
+	ax, ay, az := p.frame.LocalPos(int(c.minX), int(c.minY), int(c.minZ))
+	bx, by, bz := p.frame.LocalPos(int(c.maxX), int(c.maxY), int(c.maxZ))
+	visitBox(max(x0, int32(min(ax, bx))), max(y0, int32(ay)), max(z0, int32(min(az, bz))),
+		min(x1, int32(max(ax, bx))), min(y1, int32(by)), min(z1, int32(max(az, bz))),
+		func(x, y, z int32, _ bool) {
+			visit(p.worldPos(x, y, z))
+		})
 }
 
 func (p *piecePlacer) placeBox(x0, y0, z0, x1, y1, z1 int32, edge, fill uint16, accept func(x, y, z int32) bool) {
