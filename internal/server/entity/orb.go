@@ -364,13 +364,13 @@ func (o *Orb) stepTick(w World, players []OrbPlayer, near func(*Orb) []*Orb, rid
 	// The move records OnGround, which the drag below and the save read.
 	beforeY := o.VY
 	fx, fy, fz, ax, az := o.X, o.Y, o.Z, o.VX, o.VZ
-	sup := o.move(w)
+	sup, supState := o.move(w)
 
 	o.insideEffects(w, bodyMove{fx, fy, fz, o.X, o.Y, o.Z, ax, az, true}, sup, &events)
 
 	drag := orbAirDrag
 	if o.OnGround {
-		drag *= float64(float32(rules.BlockFriction(sup.StateBelow(w, o.X, o.Y, o.Z, 0.999999))))
+		drag *= float64(float32(rules.BlockFriction(rules.BelowState(w, o.Y, o.X, o.Z, sup, supState))))
 	}
 	o.VX *= drag
 	o.VY *= drag
@@ -442,7 +442,7 @@ func (o *Orb) colliding(w World) bool {
 
 func (o *Orb) insideEffects(w World, move bodyMove, sup rules.Support, events *[]OrbEvent) {
 	if o.OnGround {
-		x, y, z, state := sup.OnPos(w, o.X, o.Y, o.Z)
+		x, y, z, state := rules.OnPosSupport(w, o.X, o.Y, o.Z, sup)
 		slimeStepOn(state, o.VY, &o.VX, &o.VZ)
 		if rules.IsRedstoneOre(state) && !registry.StateLit(state) {
 			*events = append(*events, OrbEvent{Kind: OrbSteppedOnRedstoneOre, X: x, Y: y, Z: z})
@@ -638,7 +638,7 @@ func (o *Orb) updateFluids(w World) (inWater, inLava bool) {
 	return inWater, inLava
 }
 
-func (o *Orb) move(w World) rules.Support {
+func (o *Orb) move(w World) (rules.Support, uint16) {
 	o.OnGround = false
 	startX, startZ := o.X, o.Z
 	ctx, startY := fallCtx(o.fallDistance), o.Y
@@ -673,18 +673,19 @@ func (o *Orb) move(w World) rules.Support {
 		}
 	}
 	var sup rules.Support
+	var supState uint16
 	if o.OnGround {
-		sup = rules.SupportMoved(w, o.X, o.Y, o.Z, orbHalfSize, o.X-startX, o.Z-startZ, o.noSupport)
+		sup, supState = rules.SupportMoved(w, o.X, o.Y, o.Z, orbHalfSize, o.X-startX, o.Z-startZ, o.noSupport)
 	}
 	o.noSupport = o.OnGround && !sup.Found
 	f, here := blockSpeedFactorAtFeet(w, o.X, o.Y, o.Z)
 	if !here {
-		f = rules.BlockSpeedFactor(sup.StateBelow(w, o.X, o.Y, o.Z, 0.999999))
+		f = rules.BlockSpeedFactor(rules.BelowState(w, o.Y, o.X, o.Z, sup, supState))
 	}
 	o.VX *= f
 	o.VZ *= f
 	o.LandedFall = bankFall(&o.fallDistance, startY, o.Y, o.OnGround)
-	return sup
+	return sup, supState
 }
 
 // WithinPickupRangeOf is the per-tick pickup check: the player's reach box

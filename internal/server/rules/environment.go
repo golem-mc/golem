@@ -614,7 +614,7 @@ var fenceGateBlocks = registry.BlocksInGroup(registry.GroupFenceGate)
 
 func BlockBelowForMovement(w BlockAt, x, y, z, halfWidth float64) uint16 {
 	sx, sy, sz, state, found := supportCell(w, x, y, z, halfWidth)
-	return Support{sx, sy, sz, state, found}.StateBelow(w, x, y, z, 0.500001)
+	return stateBelow(w, y, x, z, 0.500001, Support{sx, sy, sz, found}, state)
 }
 
 // StandingBlock is the cell a body stands on: the supporting block, else
@@ -623,6 +623,37 @@ func BlockBelowForMovement(w BlockAt, x, y, z, halfWidth float64) uint16 {
 func StandingBlock(w BlockAt, x, y, z, halfWidth float64) (bx, by, bz int32) {
 	bx, by, bz, _ = standingBlock(w, x, y, z, halfWidth)
 	return bx, by, bz
+}
+
+type Support struct {
+	X, Y, Z int32
+	Found   bool
+}
+
+func BelowState(w BlockAt, feetY, x, z float64, sup Support, supState uint16) uint16 {
+	return stateBelow(w, feetY, x, z, 0.999999, sup, supState)
+}
+
+func stateBelow(w BlockAt, feetY, x, z, offset float64, sup Support, supState uint16) uint16 {
+	by := int32(math.Floor(feetY - float64(float32(offset))))
+	if !sup.Found {
+		return w.BlockAt(int32(math.Floor(x)), by, int32(math.Floor(z)))
+	}
+	if by == sup.Y {
+		return supState
+	}
+	if b := registry.BlockOf(supState); b.InTag(registry.TagIDWalls) || fenceGateBlocks[b] {
+		return supState
+	}
+	return w.BlockAt(sup.X, by, sup.Z)
+}
+
+func OnPosSupport(w BlockAt, x, y, z float64, sup Support) (int32, int32, int32, uint16) {
+	var state uint16
+	if sup.Found {
+		state = w.BlockAt(sup.X, sup.Y, sup.Z)
+	}
+	return onPosFrom(w, x, y, z, sup.X, sup.Y, sup.Z, state, sup.Found)
 }
 
 // standingBlock is StandingBlock with the state it read at the answer.
@@ -687,50 +718,28 @@ func searchSupport(w BlockAt, x, y, z, boxX, boxZ, halfWidth float64, skipCentre
 }
 
 func OnPosCellMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool) (sx, sy, sz int32, state uint16, unsupported bool) {
-	sup := SupportMoved(w, x, y, z, halfWidth, dx, dz, noBlocks)
-	sx, sy, sz, state = sup.OnPos(w, x, y, z)
+	sup, supState := SupportMoved(w, x, y, z, halfWidth, dx, dz, noBlocks)
+	sx, sy, sz, state = onPosFrom(w, x, y, z, sup.X, sup.Y, sup.Z, supState, sup.Found)
 	return sx, sy, sz, state, !sup.Found
 }
 
-type Support struct {
-	X, Y, Z int32
-	State   uint16
-	Found   bool
-}
-
-func SupportMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool) Support {
-	cx, cy, cz, cstate, found := supportCell(w, x, y, z, halfWidth)
+func SupportMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool) (Support, uint16) {
+	cx, cy, cz, state, found := supportCell(w, x, y, z, halfWidth)
 	if !found && !noBlocks && (dx != 0 || dz != 0) {
 		if bx, by, bz, st, ok := searchSupport(w, x, y, z, x-dx, z-dz, halfWidth, false); ok {
-			return Support{bx, by, bz, st, true}
+			return Support{bx, by, bz, true}, st
 		}
 	}
-	return Support{cx, cy, cz, cstate, found}
-}
-
-func (s Support) OnPos(w BlockAt, x, y, z float64) (int32, int32, int32, uint16) {
-	return onPosFrom(w, x, y, z, s.X, s.Y, s.Z, s.State, s.Found)
-}
-
-func (s Support) StateBelow(w BlockAt, x, y, z, offset float64) uint16 {
-	cy := int32(math.Floor(y - float64(float32(offset))))
-	if !s.Found {
-		return w.BlockAt(int32(math.Floor(x)), cy, int32(math.Floor(z)))
-	}
-	if s.Y == cy {
-		return s.State
-	}
-	if b := registry.BlockOf(s.State); b.InTag(registry.TagIDWalls) || fenceGateBlocks[b] {
-		return s.State
-	}
-	return w.BlockAt(s.X, cy, s.Z)
+	return Support{cx, cy, cz, found}, state
 }
 
 func MovementBlockBelow(w BlockAt, x, y, z, halfWidth, dx, dz float64, onGround bool) uint16 {
+	var sup Support
+	var state uint16
 	if onGround {
-		return SupportMoved(w, x, y, z, halfWidth, dx, dz, false).StateBelow(w, x, y, z, 0.999999)
+		sup, state = SupportMoved(w, x, y, z, halfWidth, dx, dz, false)
 	}
-	return w.BlockAt(int32(math.Floor(x)), int32(math.Floor(y-float64(float32(0.999999)))), int32(math.Floor(z)))
+	return BelowState(w, y, x, z, sup, state)
 }
 
 // FrostSlowAir reports whether the block the frost slow reads under a body
