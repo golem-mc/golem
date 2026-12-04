@@ -93,3 +93,29 @@ func orbSlide(t *testing.T, srv *server.Server, id int32) float64 {
 	}
 	return x
 }
+
+// TestAnItemOnADirtPathReadsTheFrictionBelowIt: the item's friction row is
+// 0.999999 under its feet, so on a 15/16-high path it is the block under the
+// path, here blue ice.
+// vanilla: ItemEntity.getBlockPosBelowThatAffectsMyMovement
+func TestAnItemOnADirtPathReadsTheFrictionBelowIt(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "PathSlider")
+	srv.StopTick()
+
+	ice := servertest.BlockState(t, "minecraft:blue_ice")
+	path := servertest.BlockState(t, "minecraft:dirt_path")
+	for x := int32(0); x <= 15; x++ {
+		srv.SetBlock(x, 62, 20, ice)
+		srv.SetBlock(x, 63, 20, path)
+	}
+	id := srv.SpawnItemEntityMotion(1.5, 63.9375+entity.ItemHalfSize, 20.5, "minecraft:stone", 1, 0.5, 0, 0)
+	if id == 0 {
+		t.Fatal("the item did not spawn")
+	}
+	srv.TickEntities(10)
+	decay := float64(float32(0.98)) * float64(float32(rules.BlockFriction(ice)))
+	if _, got := itemSlide(t, srv, id); math.Abs(got-0.5*math.Pow(decay, 10)) > 1e-9 {
+		t.Errorf("the item's drift after ten ticks = %v, want the blue ice's %v", got, 0.5*math.Pow(decay, 10))
+	}
+}

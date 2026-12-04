@@ -491,7 +491,7 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 		}
 		g := airDragFloat
 		if it.OnGround {
-			g *= groundFrictionBelow(w, it.X, it.Y-halfSize, it.Z, halfSize)
+			g *= frictionBelow(w, it.X, it.Y-halfSize, it.Z, halfSize, 0.999999)
 		}
 		it.VX *= g
 		it.VY *= airDragFloat
@@ -537,8 +537,15 @@ func (it *Item) ageOneTick() {
 // widened as elsewhere here.
 // vanilla: Entity.getBlockPosBelowThatAffectsMyMovement, Block.getFriction
 func groundFrictionBelow(w World, x, feetY, z, halfWidth float64) float64 {
-	bx, _, bz := rules.StandingBlock(w, x, feetY, z, halfWidth)
-	state := w.BlockAt(bx, int32(math.Floor(feetY-0.500001)), bz)
+	return frictionBelow(w, x, feetY, z, halfWidth, 0.500001)
+}
+
+// frictionBelow is groundFrictionBelow with the lookup depth below the feet;
+// a dropped item reads 0.999999.
+// vanilla: ItemEntity.getBlockPosBelowThatAffectsMyMovement
+func frictionBelow(w World, x, feetY, z, halfWidth, offset float64) float64 {
+	bx, by, bz := rules.BelowCell(w, x, feetY, z, halfWidth, offset)
+	state := w.BlockAt(bx, by, bz)
 	return float64(float32(rules.BlockFriction(state)))
 }
 
