@@ -367,7 +367,6 @@ func TestAMobPassengerPortalCooldownRunsDownDuringContact(t *testing.T) {
 			t.Parallel()
 			srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")
 			servertest.HoldTicks(t, srv)
-			// The husk fits below the portal and seats its passenger above its head.
 			srv.RunLine(`summon husk 2.5 64 2.5 {NoAI:1b,NoGravity:1b,Passengers:[{id:"minecraft:pig",NoAI:1b,PortalCooldown:101}]}`)
 			servertest.RunTicks(t, srv, 1)
 			srv.RunLine("setblock 2 66 2 " + portal.Name())
