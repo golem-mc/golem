@@ -470,10 +470,6 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 		it.moveTowardsClosestSpace(w)
 	}
 
-	// Move and drag: a grounded item with its drift spent moves only every
-	// fourth tick (by entity id), the rest costing only age. Air drag takes
-	// its share of every axis when it moves, ground friction of the
-	// horizontals.
 	if !it.OnGround || it.VX*it.VX+it.VZ*it.VZ > restThreshold || (it.tickCount+int(it.ID))%4 == 0 {
 		fx, fy, fz, ax, az := it.X, it.Y, it.Z, it.VX, it.VZ
 		if stuck {
@@ -493,7 +489,7 @@ func (it *Item) Step(w World, near func(*Item) []*Item) []ItemEvent {
 		}
 		g := airDragFloat
 		if it.OnGround {
-			g *= itemFrictionBelow(w, it.X, it.Y-halfSize, it.Z, it.support)
+			g = float64(float32(airDragFloat) * float32(itemFrictionBelow(w, it.X, it.Y-halfSize, it.Z, it.support)))
 		}
 		it.VX *= g
 		it.VY *= airDragFloat
