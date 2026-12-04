@@ -62,7 +62,6 @@ type spellState struct {
 
 func (m *Mob) Spell() uint8 { return m.spell.current }
 
-// spellCastSound is getCastingSoundEvent.
 func spellCastSound(t MobType) registry.Sound {
 	if t == TypeIllusioner {
 		return registry.SoundEntityIllusionerCastSpell
