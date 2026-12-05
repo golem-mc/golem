@@ -1807,6 +1807,10 @@ func locationAtBlock(k registry.LootLocationCheck, ctx *LootContext, x, y, z flo
 }
 
 func (r *lootRoller) damageSource(k registry.LootDamageSource) bool {
+	level, _ := r.ctx.Level.(*lootLevelAt)
+	if r.ctx.DamageType == 0 || !r.ctx.HasOrigin && (level == nil || !level.origin) {
+		return false
+	}
 	if k.DamageTypes != nil {
 		if !k.DamageTypes.Contains(r.ctx.DamageType) || k.DirectType != "" && r.ctx.DirectAttacker.Type != k.DirectType {
 			return false

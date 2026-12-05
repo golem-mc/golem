@@ -23,7 +23,7 @@ func TestAGhastDropsTearsAndGunpowderAndTheDiscOnlyForAFireballKill(t *testing.T
 	if n := disc(noPlayer, 713); n != 0 {
 		t.Errorf("a kill by a fireball nobody's player owned dropped %d discs", n)
 	}
-	fireball := LootContext{KilledByPlayer: true, DamageType: registry.DamageTypeFireball,
+	fireball := LootContext{HasOrigin: true, KilledByPlayer: true, DamageType: registry.DamageTypeFireball,
 		Attacker: LootEntity{Type: "minecraft:player"}, DirectAttacker: LootEntity{Type: "minecraft:fireball"}}
 	if n := disc(fireball, 714); n != 50 {
 		t.Errorf("a player's fireball kill dropped %d discs in 50 deaths, want one each", n)
