@@ -399,7 +399,7 @@ func TestTeamPrefixResolvesScore(t *testing.T) {
 	expectScoreboardFeedback(t, c, "commands.team.add.success")
 
 	c.ChatCommand(`team modify red prefix {score:{name:"fake",objective:"o"}}`)
-	if p := expectTeamPacket(t, c, "red", 2); len(p.prefix.Extra) != 1 || p.prefix.Extra[0].Text != "7" {
+	if p := expectTeamPacket(t, c, "red", 2); p.prefix.Text != "7" || len(p.prefix.Extra) != 0 {
 		t.Errorf("prefix %+v, want the resolved score 7", p.prefix)
 	}
 	expectScoreboardFeedback(t, c, "commands.team.option.prefix.success")

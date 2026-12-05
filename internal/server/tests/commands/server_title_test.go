@@ -179,7 +179,7 @@ func TestTellrawResolvesSelectorsAgainstTheSender(t *testing.T) {
 
 	r.ChatCommand(`tellraw @a {"text":"Hi ","extra":[{"selector":"@s"}]}`)
 	want := rawChat(nbt.Compound{
-		"text": nbt.String("Hi "),
+		"text":  nbt.String("Hi "),
 		"extra": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{protocol.TextTag(playerNameText("DJ"))}},
 	})
 	for _, who := range []struct {
