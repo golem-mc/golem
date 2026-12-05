@@ -20,7 +20,7 @@ func compileFeature(o jobj) featureFn {
 	case "simple_block":
 		jonly(cfg, "to_place", "schedule_tick")
 		tick := cfg.flagOr("schedule_tick", false)
-		return simpleBlock(compileState(cfg["to_place"]), tick)
+		return simpleBlock(compileOptState(cfg["to_place"]), tick)
 	case "block_column":
 		return blockColumn(cfg)
 	case "block_pile":
@@ -257,10 +257,10 @@ func stateSurvives(r BlockReader, s uint16, p [3]int32) bool {
 
 func isWater(s uint16) bool { return registry.BlockOf(s) == registry.BlockWater }
 
-func simpleBlock(provider stateProvider, scheduleTick bool) featureFn {
+func simpleBlock(provider optState, scheduleTick bool) featureFn {
 	return func(r *decorRegion, p [3]int32) bool {
-		s := provider(r, p)
-		if !stateSurvives(r, s, p) {
+		s, ok := provider(r, p)
+		if !ok || !stateSurvives(r, s, p) {
 			return false
 		}
 		if registry.BlockOf(s).IsDoublePlant() {

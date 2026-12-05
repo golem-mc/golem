@@ -22,6 +22,7 @@ type decorRegion struct {
 	minY, height   int32
 	live           BlockReader
 	placementWorld *World
+	obstructed     func(x, y, z int32) bool
 	center         *Chunk
 	chunks         map[ChunkPos]*shapedTerrain
 	near           [decorRegionSpan * decorRegionSpan]*shapedTerrain
@@ -601,4 +602,17 @@ func decorTopSection(p *decorProto, t *shapedTerrain, minY, height int32) (int32
 		}
 	}
 	return 0, false
+}
+
+func (r *decorRegion) biomeOf(x, y, z int32) registry.Biome {
+	switch g := r.src.(type) {
+	case *OverworldGenerator:
+		return registry.Biome(g.biomeIDs[g.biomeIndex(r, x, y, z)])
+	case *NetherGenerator:
+		return registry.Biome(g.biomes[r.biomeAt(x, y, z)])
+	}
+	if r.placementWorld != nil {
+		return r.placementWorld.Biome(x, y, z)
+	}
+	return registry.NoBiome
 }

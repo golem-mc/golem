@@ -678,11 +678,38 @@ func compilePred(v any) blockPred {
 		return at(func(s uint16) bool { return set[registry.BlockOf(s)] })
 	case "matching_fluids":
 		jonly(o, "fluids", "offset")
-		names := jstrings(o["fluids"])
-		for i, name := range names {
-			names[i] = registry.Qualify(name)
+		var names []string
+		for _, name := range jstrings(o["fluids"]) {
+			names = append(names, fluidEntry(registry.Qualify(strings.TrimPrefix(name, "#")), strings.HasPrefix(name, "#"))...)
 		}
 		return at(func(s uint16) bool { return slices.Contains(names, fluidName(s)) })
+	case "matching_biomes":
+		jonly(o, "biomes", "offset")
+		off := jvec(o)
+		var names []string
+		for _, name := range jstrings(o["biomes"]) {
+			if tag, ok := strings.CutPrefix(name, "#"); ok {
+				members, _ := registry.BiomeTagMembers(registry.Qualify(tag))
+				names = append(names, members...)
+			} else {
+				names = append(names, registry.Qualify(name))
+			}
+		}
+		return func(r *decorRegion, p [3]int32) bool {
+			return slices.Contains(names, r.biomeOf(p[0]+off[0], p[1]+off[1], p[2]+off[2]).Name())
+		}
+	case "height_range":
+		jonly(o, "min_inclusive", "max_inclusive")
+		low, high := compileAnchor(o["min_inclusive"]), compileAnchor(o["max_inclusive"])
+		return func(r *decorRegion, p [3]int32) bool {
+			return p[1] >= low(r.minY, r.height) && p[1] <= high(r.minY, r.height)
+		}
+	case "unobstructed":
+		jonly(o, "offset")
+		off := jvec(o)
+		return func(r *decorRegion, p [3]int32) bool {
+			return r.obstructed == nil || !r.obstructed(p[0]+off[0], p[1]+off[1], p[2]+off[2])
+		}
 	case "solid":
 		jonly(o, "offset")
 		return at(registry.IsSolid)
@@ -743,6 +770,19 @@ func compilePred(v any) blockPred {
 		}
 	}
 	modelFail("unhandled block predicate %q", jtype(o))
+	return nil
+}
+
+func fluidEntry(name string, tag bool) []string {
+	if !tag {
+		return []string{name}
+	}
+	switch name {
+	case "minecraft:water":
+		return []string{"minecraft:water", "minecraft:flowing_water"}
+	case "minecraft:lava":
+		return []string{"minecraft:lava", "minecraft:flowing_lava"}
+	}
 	return nil
 }
 
