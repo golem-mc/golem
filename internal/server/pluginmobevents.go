@@ -29,7 +29,7 @@ func (s *Server) hangingPlaced(c *client, w *world.World, id uuid.UUID, entityID
 		return true
 	}
 	e := &plugin.HangingPlaceEvent{
-		Entity: pendingHanging{id: id},
+		Entity: pluginHangingHandle(id),
 		Player: pluginPlayer{c: c},
 		Block:  plugin.Block{World: pluginWorld{srv: s, dim: s.dimensionOfWorld(w), host: s.pluginAdapter}, Pos: plugin.BlockPos{X: int(x), Y: int(y), Z: int(z)}},
 		Face:   plugin.BlockFace(face),
@@ -65,7 +65,7 @@ func (s *Server) askCareer(m *entity.Mob, profession string) bool {
 		return true
 	}
 	key, _ := plugin.ParseKey(profession)
-	e := &plugin.VillagerCareerChangeEvent{Villager: pendingVillager{id: ent.uuid}, Profession: key}
+	e := &plugin.VillagerCareerChangeEvent{Villager: pluginVillagerHandle(ent.uuid), Profession: key}
 	s.askUnlocked(func() { s.plugins.Fire(e) })
 	return !e.Cancelled() && !m.Dead
 }
@@ -83,7 +83,7 @@ func (s *Server) askAcquiredTrades(draw mobTradeDraw, tag nbt.Compound) nbt.Comp
 			kept = append(kept, item)
 			continue
 		}
-		e := &plugin.VillagerAcquireTradeEvent{Villager: pendingVillager{id: draw.id}, Trade: tradeOfRecipe(r)}
+		e := &plugin.VillagerAcquireTradeEvent{Villager: pluginVillagerHandle(draw.id), Trade: tradeOfRecipe(r)}
 		s.firePluginEvent(e)
 		if e.Cancelled() {
 			continue

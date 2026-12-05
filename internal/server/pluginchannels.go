@@ -65,7 +65,7 @@ func (c *client) pluginChannelMessage(channel string, data []byte) {
 			return
 		}
 		c.srv.plugins.DeliverChannel(key, payload, func(api plugin.Server) plugin.Player {
-			return bindPluginPlayer(c.connectionPlayer(), api.(*pluginHost))
+			return bindHandle(c.connectionPlayer(), api.(*pluginHost))
 		})
 	}
 	if c.pluginConnecting.Load() {

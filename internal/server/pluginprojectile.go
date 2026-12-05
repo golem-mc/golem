@@ -46,7 +46,7 @@ func (s *Server) projectileLaunched(id uuid.UUID) bool {
 	if r == nil || !r.Has(pluginruntime.ProjectileLaunch) {
 		return true
 	}
-	e := &plugin.ProjectileLaunchEvent{Projectile: pendingProjectile{id: id}}
+	e := &plugin.ProjectileLaunchEvent{Projectile: pluginProjectileHandle(id)}
 	s.firePluginEvent(e)
 	return !e.Cancelled()
 }

@@ -7,8 +7,10 @@ import (
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/chatsecurity"
+	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/pluginruntime"
 	"github.com/golem-mc/golem/plugin"
+	"github.com/google/uuid"
 )
 
 func (c *client) enqueueChatRelay(fn func()) {
@@ -129,213 +131,243 @@ func (s *Server) pluginSay(kind string, sender, resolved protocol.Text, message 
 
 func bindPluginEvent(event plugin.Event, api plugin.Server) func() {
 	host := api.(*pluginHost)
-	switch event := event.(type) {
+	bind := func(w *plugin.World) { *w = bindHandle(*w, host) }
+	switch e := event.(type) {
 	case *plugin.PlayerCommandEvent:
-		event.Player = bindPluginPlayer(event.Player, host)
+		e.Player = bindHandle(e.Player, host)
 	case *plugin.PlayerCommandSendEvent:
-		event.Player = bindPluginPlayer(event.Player, host)
+		e.Player = bindHandle(e.Player, host)
 	case *plugin.PlayerChatEvent:
-		if p, ok := event.Player.(pluginPlayer); ok {
-			p.host = host
-			event.Player = p
-		}
-		for i, recipient := range event.Recipients {
-			if p, ok := recipient.(pluginPlayer); ok {
-				p.host = host
-				event.Recipients[i] = p
-			}
+		e.Player = bindHandle(e.Player, host)
+		for i, recipient := range e.Recipients {
+			e.Recipients[i] = bindHandle(recipient, host)
 		}
 		return func() {
-			if format := event.Format; format != nil {
-				event.Format = func(sender plugin.Player, message plugin.Text, viewer plugin.Player) plugin.Text {
-					return format(bindPluginPlayer(sender, host), message, bindPluginPlayer(viewer, host))
+			if format := e.Format; format != nil {
+				e.Format = func(sender plugin.Player, message plugin.Text, viewer plugin.Player) plugin.Text {
+					return format(bindHandle(sender, host), message, bindHandle(viewer, host))
 				}
 			}
 		}
-	}
-	switch e := event.(type) {
 	case *plugin.WorldLoadEvent:
-		e.World = bindPluginWorld(e.World, host)
+		bind(&e.World)
 	case *plugin.WorldUnloadEvent:
-		e.World = bindPluginWorld(e.World, host)
+		bind(&e.World)
 	case *plugin.WorldSaveEvent:
-		e.World = bindPluginWorld(e.World, host)
+		bind(&e.World)
 	case *plugin.SpawnChangeEvent:
-		e.World = bindPluginWorld(e.World, host)
-		e.Previous.World = bindPluginWorld(e.Previous.World, host)
+		bind(&e.World)
+		bind(&e.Previous.World)
 	case *plugin.TimeSkipEvent:
-		e.World = bindPluginWorld(e.World, host)
+		bind(&e.World)
 	case *plugin.ChunkLoadEvent:
-		e.Chunk = bindPluginChunk(e.Chunk, host)
+		e.Chunk = bindHandle(e.Chunk, host)
 	case *plugin.ChunkUnloadEvent:
-		e.Chunk = bindPluginChunk(e.Chunk, host)
+		e.Chunk = bindHandle(e.Chunk, host)
 	case *plugin.ChunkPopulateEvent:
-		e.Chunk = bindPluginChunk(e.Chunk, host)
+		e.Chunk = bindHandle(e.Chunk, host)
 	case *plugin.LootGenerateEvent:
-		e.World = bindPluginWorld(e.World, host)
+		bind(&e.World)
 	case *plugin.PortalCreateEvent:
-		e.World = bindPluginWorld(e.World, host)
+		bind(&e.World)
 	case *plugin.WeatherChangeEvent:
-		e.World = bindPluginWorld(e.World, host)
+		bind(&e.World)
 	case *plugin.LightningStrikeEvent:
-		e.World = bindPluginWorld(e.World, host)
-		if b, ok := e.Lightning.(pluginEntity); ok {
-			b.host = host
-			e.Lightning = b
-		}
+		bind(&e.World)
+		e.Lightning = bindHandle(e.Lightning, host)
 	case *plugin.EntityDamageEvent:
-		if l, ok := e.Entity.(plugin.LivingEntity); ok {
-			e.Entity = bindPluginLiving(l, host)
-		} else {
-			e.Entity = bindPluginEntity(e.Entity, host)
-		}
+		e.Entity = bindHandle(e.Entity, host)
 		bindPluginSource(&e.Source, host)
 	case *plugin.ItemDespawnEvent:
-		e.Item = bindPluginItem(e.Item, host)
+		e.Item = bindHandle(e.Item, host)
 	case *plugin.EntityDropItemEvent:
-		if p, ok := e.Entity.(pendingMob); ok {
-			e.Entity = bindPending(e.Entity, p.id, host)
-		}
-		e.Item = bindPluginItem(e.Item, host)
+		e.Entity, e.Item = bindHandle(e.Entity, host), bindHandle(e.Item, host)
 	case *plugin.EntityRemoveEvent:
-		if h, ok := e.Entity.(pluginEntity); ok {
-			h.host = host
-			e.Entity = h
-		}
+		e.Entity = bindHandle(e.Entity, host)
 	case *plugin.ExplosionPrimeEvent:
-		e.Entity = bindPluginEntity(e.Entity, host)
+		e.Entity = bindHandle(e.Entity, host)
 	case *plugin.EntityExplodeEvent:
-		e.Entity = bindPluginEntity(e.Entity, host)
+		e.Entity = bindHandle(e.Entity, host)
 		for i := range e.Blocks {
-			e.Blocks[i].World = bindPluginWorld(e.Blocks[i].World, host)
+			bind(&e.Blocks[i].World)
 		}
 	case *plugin.EntityBreedEvent:
-		e.Mother, e.Father = bindPluginLiving(e.Mother, host), bindPluginLiving(e.Father, host)
-		if e.Breeder != nil {
-			e.Breeder = bindPluginPlayer(e.Breeder, host)
-		}
+		e.Mother, e.Father, e.Breeder = bindHandle(e.Mother, host), bindHandle(e.Father, host), bindHandle(e.Breeder, host)
 	case *plugin.PiglinBarterEvent:
-		if p, ok := e.Piglin.(pendingMob); ok {
-			e.Piglin = bindPending(e.Piglin, p.id, host)
-		}
+		e.Piglin = bindHandle(e.Piglin, host)
 	case *plugin.HangingPlaceEvent:
-		if p, ok := e.Entity.(pendingHanging); ok {
-			e.Entity = bindPending[plugin.Hanging](e.Entity, p.id, host)
-		}
-		e.Player = bindPluginPlayer(e.Player, host)
-		e.Block.World = bindPluginWorld(e.Block.World, host)
+		e.Entity, e.Player = bindHandle(e.Entity, host), bindHandle(e.Player, host)
+		bind(&e.Block.World)
 	case *plugin.EntityTransformEvent:
-		if p, ok := e.Entity.(pendingMob); ok {
-			e.Entity = bindPending(e.Entity, p.id, host)
-		}
+		e.Entity = bindHandle(e.Entity, host)
 	case *plugin.EntityChangeBlockEvent:
-		if p, ok := e.Entity.(pendingMob); ok {
-			e.Entity = bindPending(e.Entity, p.id, host)
-		}
-		e.Block.World = bindPluginWorld(e.Block.World, host)
+		e.Entity = bindHandle(e.Entity, host)
+		bind(&e.Block.World)
 	case *plugin.EntityBreakDoorEvent:
-		if p, ok := e.Entity.(pendingMob); ok {
-			e.Entity = bindPending(e.Entity, p.id, host)
-		}
-		e.Block.World = bindPluginWorld(e.Block.World, host)
+		e.Entity = bindHandle(e.Entity, host)
+		bind(&e.Block.World)
 	case *plugin.PlayerPickupArrowEvent:
-		e.Player = bindPluginPlayer(e.Player, host)
-		e.Arrow = bindPluginEntity(e.Arrow, host)
+		e.Player, e.Arrow = bindHandle(e.Player, host), bindHandle(e.Arrow, host)
 	case *plugin.EntityCombustEvent:
-		if p, ok := e.Entity.(pendingMob); ok {
-			e.Entity = bindPending(e.Entity, p.id, host)
-		}
-		e.Entity = bindPluginEntity(e.Entity, host)
-		if p, ok := e.ByEntity.(pendingMob); ok {
-			e.ByEntity = bindPending(e.ByEntity, p.id, host)
-		}
-		if e.ByEntity != nil {
-			e.ByEntity = bindPluginEntity(e.ByEntity, host)
-		}
+		e.Entity, e.ByEntity = bindHandle(e.Entity, host), bindHandle(e.ByEntity, host)
 		if e.ByBlock != nil {
-			e.ByBlock.World = bindPluginWorld(e.ByBlock.World, host)
+			bind(&e.ByBlock.World)
 		}
 	case *plugin.HangingBreakEvent:
-		if p, ok := e.Entity.(pendingHanging); ok {
-			e.Entity = bindPending[plugin.Hanging](e.Entity, p.id, host)
-		}
-		if e.Remover != nil {
-			e.Remover = bindPluginEntity(e.Remover, host)
-		}
+		e.Entity, e.Remover = bindHandle(e.Entity, host), bindHandle(e.Remover, host)
 	case *plugin.VillagerCareerChangeEvent:
-		if p, ok := e.Villager.(pendingVillager); ok {
-			e.Villager = bindPending[plugin.Villager](e.Villager, p.id, host)
-		}
+		e.Villager = bindHandle(e.Villager, host)
 	case *plugin.VillagerAcquireTradeEvent:
-		if p, ok := e.Villager.(pendingVillager); ok {
-			e.Villager = bindPending[plugin.Villager](e.Villager, p.id, host)
-		}
+		e.Villager = bindHandle(e.Villager, host)
 	case *plugin.PlayerTradeEvent:
-		e.Player = bindPluginPlayer(e.Player, host)
-		if m, ok := e.Merchant.(pluginLivingEntity); ok {
-			e.Merchant = bindPluginLiving(m, host)
-		}
+		e.Player, e.Merchant = bindHandle(e.Player, host), bindHandle(e.Merchant, host)
 	case *plugin.RaidEvent:
-		e.World = bindPluginWorld(e.World, host)
-		if e.Player != nil {
-			e.Player = bindPluginPlayer(e.Player, host)
-		}
+		bind(&e.World)
+		e.Player = bindHandle(e.Player, host)
 		for i := range e.Winners {
-			e.Winners[i] = bindPluginPlayer(e.Winners[i], host)
+			e.Winners[i] = bindHandle(e.Winners[i], host)
 		}
 	case *plugin.ItemMergeEvent:
-		e.Item, e.Target = bindPluginItem(e.Item, host), bindPluginItem(e.Target, host)
+		e.Item, e.Target = bindHandle(e.Item, host), bindHandle(e.Target, host)
 	case *plugin.FoodLevelChangeEvent:
-		e.Player = bindPluginPlayer(e.Player, host)
+		e.Player = bindHandle(e.Player, host)
 	case *plugin.EntityRegainHealthEvent:
-		e.Entity = bindPluginLiving(e.Entity, host)
+		e.Entity = bindHandle(e.Entity, host)
 	case *plugin.EntityResurrectEvent:
-		e.Entity = bindPluginLiving(e.Entity, host)
+		e.Entity = bindHandle(e.Entity, host)
 	case *plugin.EntityDeathEvent:
-		e.Entity = bindPluginLiving(e.Entity, host)
+		e.Entity = bindHandle(e.Entity, host)
 		bindPluginSource(&e.Source, host)
 	case *plugin.PlayerDeathEvent:
-		e.Player = bindPluginPlayer(e.Player, host)
+		e.Player = bindHandle(e.Player, host)
 		e.Entity = e.Player
 		bindPluginSource(&e.Source, host)
-	case *plugin.ProjectileLaunchEvent, *plugin.ProjectileHitEvent, *plugin.EntityTargetEvent, *plugin.EntitySpawnEvent, *plugin.EntityInteractEvent, *plugin.EntityPotionEffectEvent, *plugin.PlayerLeashEntityEvent, *plugin.EntityKnockbackEvent, *plugin.PotionSplashEvent, *plugin.LingeringPotionSplashEvent, *plugin.EntityToggleGlideEvent, *plugin.EntityMountEvent, *plugin.EntityDismountEvent, *plugin.VehicleEvent, *plugin.VehicleMoveEvent, *plugin.EntityMoveEvent, *plugin.SheepDyeWoolEvent, *plugin.ExpBottleEvent, *plugin.EntityEnterLoveModeEvent, *plugin.EntityAirChangeEvent, *plugin.EntityShootBowEvent, *plugin.EntityTameEvent, *plugin.SlimeSplitEvent, *plugin.CreeperPowerEvent:
-		bindPluginVehicleEvents(event, host)
+	case *plugin.SheepDyeWoolEvent:
+		e.Sheep, e.Player = bindHandle(e.Sheep, host), bindHandle(e.Player, host)
+	case *plugin.ProjectileLaunchEvent:
+		e.Projectile = bindHandle(e.Projectile, host)
+	case *plugin.EntityPotionEffectEvent:
+		e.Entity = bindHandle(e.Entity, host)
+	case *plugin.PotionSplashEvent:
+		e.Potion = bindHandle(e.Potion, host)
+	case *plugin.LingeringPotionSplashEvent:
+		e.Potion = bindHandle(e.Potion, host)
+	case *plugin.EntityKnockbackEvent:
+		e.Entity, e.Pusher = bindHandle(e.Entity, host), bindHandle(e.Pusher, host)
+	case *plugin.PlayerLeashEntityEvent:
+		e.Player, e.Entity, e.Holder = bindHandle(e.Player, host), bindHandle(e.Entity, host), bindHandle(e.Holder, host)
+	case *plugin.EntityInteractEvent:
+		e.Entity = bindHandle(e.Entity, host)
+	case *plugin.EntitySpawnEvent:
+		e.Entity = bindHandle(e.Entity, host)
+	case *plugin.EntityTargetEvent:
+		e.Entity, e.Target = bindHandle(e.Entity, host), bindHandle(e.Target, host)
+	case *plugin.ProjectileHitEvent:
+		e.Projectile, e.Hit.Entity = bindHandle(e.Projectile, host), bindHandle(e.Hit.Entity, host)
+	case *plugin.PlayerEggThrowEvent:
+		e.Player, e.Egg = bindHandle(e.Player, host), bindHandle(e.Egg, host)
+	case *plugin.ExpBottleEvent:
+		e.Bottle = bindHandle(e.Bottle, host)
+	case *plugin.VehicleEvent:
+		e.Vehicle, e.Entity = bindHandle(e.Vehicle, host), bindHandle(e.Entity, host)
+	case *plugin.VehicleMoveEvent:
+		e.Vehicle = bindHandle(e.Vehicle, host)
+	case *plugin.EntityMoveEvent:
+		e.Entity = bindHandle(e.Entity, host)
+	case *plugin.EntityMountEvent:
+		e.Entity, e.Vehicle = bindHandle(e.Entity, host), bindHandle(e.Vehicle, host)
+	case *plugin.EntityDismountEvent:
+		e.Entity, e.Vehicle = bindHandle(e.Entity, host), bindHandle(e.Vehicle, host)
+	case *plugin.CreeperPowerEvent:
+		e.Creeper = bindHandle(e.Creeper, host)
+	case *plugin.SlimeSplitEvent:
+		if m, ok := e.Slime.(pluginMobEntity); ok {
+			base := pluginEntity{host: host, id: m.id}
+			e.Slime = pluginMobEntity{pluginEntity: base, livingOps: livingOps{base}, mobOps: mobOps{base}}
+		}
+	case *plugin.EntityTameEvent:
+		e.Entity, e.Owner = bindHandle(e.Entity, host), bindHandle(e.Owner, host)
+	case *plugin.EntityToggleGlideEvent:
+		e.Entity = bindHandle(e.Entity, host)
+	case *plugin.EntityEnterLoveModeEvent:
+		e.Entity, e.Player = bindHandle(e.Entity, host), bindHandle(e.Player, host)
+	case *plugin.EntityAirChangeEvent:
+		e.Entity = bindHandle(e.Entity, host)
+	case *plugin.EntityShootBowEvent:
+		e.Entity = bindHandle(e.Entity, host)
 	case *plugin.PlayerJoinEvent:
-		e.Player = bindPluginPlayer(e.Player, host)
+		e.Player = bindHandle(e.Player, host)
 	case *plugin.PlayerQuitEvent:
-		e.Player = bindPluginPlayer(e.Player, host)
+		e.Player = bindHandle(e.Player, host)
 	case *plugin.PlayerKickEvent:
-		e.Player = bindPluginPlayer(e.Player, host)
+		e.Player = bindHandle(e.Player, host)
 	case *plugin.PlayerLoginEvent:
-		e.Player = bindPluginPlayer(e.Player, host)
+		e.Player = bindHandle(e.Player, host)
 	case *plugin.PlayerConfigureEvent:
-		e.Player = bindPluginPlayer(e.Player, host)
+		e.Player = bindHandle(e.Player, host)
 	case *plugin.PlayerClientSettingsEvent:
-		e.Player = bindPluginPlayer(e.Player, host)
+		e.Player = bindHandle(e.Player, host)
 	case *plugin.PlayerResourcePackStatusEvent:
-		e.Player = bindPluginPlayer(e.Player, host)
+		e.Player = bindHandle(e.Player, host)
 	case *plugin.PlayerCustomClickEvent:
-		e.Player = bindPluginPlayer(e.Player, host)
+		e.Player = bindHandle(e.Player, host)
 	case *plugin.InventoryOpenEvent:
-		e.Player = bindPluginPlayer(e.Player, host)
+		e.Player = bindHandle(e.Player, host)
 	case *plugin.InventoryCloseEvent:
-		e.Player = bindPluginPlayer(e.Player, host)
+		e.Player = bindHandle(e.Player, host)
 	case *plugin.InventoryClickEvent:
-		e.Player = bindPluginPlayer(e.Player, host)
+		e.Player = bindHandle(e.Player, host)
 	}
 	return nil
 }
 
-func bindPluginPlayer(player plugin.Player, host *pluginHost) plugin.Player {
-	if p, ok := player.(pluginConnectionPlayer); ok {
-		p.host = host
-		return p
+func bindHandle[T any](v T, host *pluginHost) T {
+	var bound any
+	liveOr := func(id uuid.UUID, rebound any) any {
+		if body, ok := host.entityByUUID(id, ""); ok {
+			return host.pluginEntityOf(body)
+		}
+		return rebound
 	}
-	if p, ok := player.(pluginPlayer); ok {
-		p.host = host
-		return p
+	switch h := any(v).(type) {
+	case pluginConnectionPlayer:
+		h.host = host
+		bound = h
+	case pluginPlayer:
+		h.host = host
+		bound = h
+	case pluginWorld:
+		h.host = host
+		bound = h
+	case pluginChunk:
+		h.world.host = host
+		bound = h
+	case pluginPotion:
+		h.host = host
+		bound = h
+	case pluginItemEntity:
+		h.host = host
+		bound = h
+	case pluginLivingEntity:
+		id := h.id
+		h.host, h.e.host = host, host
+		bound = h
+		if list := (worldScope{srv: host.srv}).Entities(command.EntityQuery{UUID: &id, IncludeDead: true}); len(list) > 0 {
+			bound = host.pluginEntityOf(list[0])
+		}
+	case pluginRemoved:
+		h.host = host
+		bound = liveOr(h.id, h)
+	case pluginEntity:
+		h.host = host
+		bound = liveOr(h.id, h)
+	case interface{ hostless() pluginEntity }:
+		bound = liveOr(h.hostless().id, nil)
 	}
-	return player
+	if t, ok := bound.(T); ok {
+		return t
+	}
+	return v
 }
 
 func renderPluginChat(format func(plugin.Player, plugin.Text, plugin.Player) plugin.Text, sender plugin.Player, message plugin.Text, viewer plugin.Player, fallback protocol.Text) (text protocol.Text) {
@@ -355,20 +387,4 @@ func (h *pluginHost) enqueueBroadcast(msg plugin.Text) {
 			h.srv.broadcastSystemMessage(text)
 		}
 	})
-}
-
-func bindPluginWorld(w plugin.World, host *pluginHost) plugin.World {
-	if pw, ok := w.(pluginWorld); ok {
-		pw.host = host
-		return pw
-	}
-	return w
-}
-
-func bindPluginChunk(c plugin.Chunk, host *pluginHost) plugin.Chunk {
-	if pc, ok := c.(pluginChunk); ok {
-		pc.world.host = host
-		return pc
-	}
-	return c
 }

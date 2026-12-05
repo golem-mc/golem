@@ -32,7 +32,7 @@ func (s *Server) transformListened() bool {
 }
 
 func transformEvent(ent *mobEntity, reason plugin.TransformReason) *plugin.EntityTransformEvent {
-	return &plugin.EntityTransformEvent{Entity: pendingMob{id: ent.uuid}, Reason: reason}
+	return &plugin.EntityTransformEvent{Entity: pluginMobHandle(ent.uuid), Reason: reason}
 }
 
 // Call with all server locks released.
@@ -45,7 +45,7 @@ func (s *Server) mobMayChange(w *world.World, m *entity.Mob, x, y, z int32, to u
 		return true
 	}
 	e := &plugin.EntityChangeBlockEvent{
-		Entity:   pendingMob{id: ent.uuid},
+		Entity:   pluginMobHandle(ent.uuid),
 		Block:    plugin.Block{World: pluginWorld{srv: s, dim: s.dimensionOfWorld(w), host: s.pluginAdapter}, Pos: plugin.BlockPos{X: int(x), Y: int(y), Z: int(z)}},
 		NewState: plugin.BlockState(to),
 	}
@@ -119,7 +119,7 @@ func (s *Server) askCombust(m *entity.Mob, ticks int, src entity.CombustSource) 
 	if ent == nil {
 		return ticks
 	}
-	e := s.combustEvent(pendingMob{id: ent.uuid}, ent.w, ticks, src)
+	e := s.combustEvent(pluginMobHandle(ent.uuid), ent.w, ticks, src)
 	s.askUnlocked(func() { s.plugins.Fire(e) })
 	if e.Cancelled() || m.Dead {
 		return 0
