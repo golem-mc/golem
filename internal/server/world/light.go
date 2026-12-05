@@ -247,18 +247,18 @@ func lightArrayFull(a *[lightArrayLen]byte) bool {
 
 // encodeLightForm writes the wire light data: four BitSets (sky, block, empty
 // sky, empty block) then the 2048-byte sky and block arrays. Uniformly dark
-// sections go in the empty masks; omitFullSky also omits uniformly lit sky
-// sections from both sky masks, which only a whole-chunk send may do since the
-// client starts every section full.
+// sections go in the empty masks; sky sections from omitFullFrom up that are
+// uniformly lit are in neither sky mask, which only a whole-chunk send may do
+// since the client starts every section full.
 // vanilla: ClientboundLightUpdatePacketData
-func (c *Chunk) encodeLightForm(omitFullSky bool, f lightFilter, pos *ChunkPos) []byte {
+func (c *Chunk) encodeLightForm(omitFullFrom int, f lightFilter, pos *ChunkPos) []byte {
 	var m lightMasks
 	for i := range lightSections {
 		sky := c.skyLight[i]
 		switch {
 		case lightArrayEmpty(sky):
 			m.emptySky |= 1 << i
-		case omitFullSky && lightArrayFull(sky):
+		case i >= omitFullFrom && lightArrayFull(sky):
 			// In neither sky mask: the client's default is full.
 		default:
 			m.sky |= 1 << i
@@ -323,11 +323,18 @@ func putLightArrays(b *protocol.Buffer, mask uint64, arrays []*[lightArrayLen]by
 // encodeLight is the light as Update Light and the disk cache carry it: every
 // non-empty section, uniformly lit ones included, so an update corrects a
 // section that became full instead of leaving it stale.
-func (c *Chunk) encodeLight() []byte { return c.encodeLightForm(false, allLight, nil) }
+func (c *Chunk) encodeLight() []byte { return c.encodeLightForm(lightSections, allLight, nil) }
 
 // encodeChunkLight is a Chunk Data packet's light: uniformly lit sky sections
-// are omitted, safe because of the client's full default.
-func (c *Chunk) encodeChunkLight() []byte { return c.encodeLightForm(true, allLight, nil) }
+// above the one over the highest non-air block section are omitted, safe
+// because of the client's full default; vanilla sends the ones up to there.
+func (c *Chunk) encodeChunkLight() []byte {
+	top := len(c.sections) - 1
+	for top >= 0 && c.sections[top].isUniform(airState) {
+		top--
+	}
+	return c.encodeLightForm(top+3, allLight, nil)
+}
 
 // decodeLight parses encodeLight's format back into the chunk's arrays, so
 // cached light loads from disk without a recompute.
