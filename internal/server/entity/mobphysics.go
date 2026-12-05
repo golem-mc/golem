@@ -54,28 +54,32 @@ func blockExtent(state uint16) float64 {
 }
 
 func (m *Mob) onClimbable(w World) bool {
-	climbs, from := m.climbable(w, func() uint16 { return feetBlock(w, m.X, m.Y, m.Z) })
-	if from != "" {
-		m.climbedFrom = from
+	climbs, recorded := m.climbable(w, func() uint16 { return feetBlock(w, m.X, m.Y, m.Z) })
+	if recorded {
+		m.noteClimb(w)
 	}
 	return climbs
 }
 
-func (m *Mob) climbable(w World, feet func() uint16) (bool, rules.FallLocation) {
+func (m *Mob) noteClimb(w World) {
+	m.climbedAt = [3]int32{int32(math.Floor(m.X)), int32(math.Floor(m.Y)), int32(math.Floor(m.Z))}
+	m.climbedIn, m.climbed = w, true
+}
+
+func (m *Mob) climbable(w World, feet func() uint16) (climbs, recorded bool) {
 	if IsEquine(m.Type) {
-		return false, ""
+		return false, false
 	}
 	switch m.family() {
 	case TypeHappyGhast, TypeGhast, TypePhantom:
-		return false, ""
+		return false, false
 	case TypeSpider:
-		return m.Climbing, ""
+		return m.Climbing, false
 	}
-	state := feet()
-	if !rules.ClimbableFrom(w, state, m.X, m.Y, m.Z) {
-		return false, ""
+	if !rules.ClimbableFrom(w, feet(), m.X, m.Y, m.Z) {
+		return false, false
 	}
-	return true, rules.BlockFallLocation(state)
+	return true, true
 }
 
 func clampClimb(vx, vy, vz, fall *float64) {
@@ -188,7 +192,7 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 		m.VZ += m.walk.dirZ * pull
 	}
 
-	var climbedTo rules.FallLocation
+	var climbedTo bool
 	if !inFluid {
 		climbing := m.onClimbable(w)
 		if climbing {
@@ -227,8 +231,8 @@ func (m *Mob) step(w World, scan *contactScan, events []MobEvent) []MobEvent {
 	m.bankFall(w, oldX, oldY, oldZ, m.waterAtFeet(w))
 	events = m.honeySlide(w, events)
 	events = m.finishFall(w, events, wasOnGround)
-	if climbedTo != "" {
-		m.climbedFrom = climbedTo
+	if climbedTo {
+		m.noteClimb(w)
 	}
 
 	if m.Type == TypeChicken && !m.OnGround && m.VY < 0 {
@@ -244,7 +248,7 @@ func (m *Mob) finishFall(w World, events []MobEvent, wasOnGround bool) []MobEven
 		events = m.resolveLanding(w, events, wasOnGround)
 	}
 	if m.OnGround {
-		m.climbedFrom = ""
+		m.climbed = false
 	}
 	if m.stuck != (stuckFactor{}) {
 		m.FallDistance = 0

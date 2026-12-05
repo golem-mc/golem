@@ -1544,7 +1544,9 @@ type Mob struct {
 	BlowDirect        string
 	combat            rules.CombatTracker
 	hurt              rules.CombatEntry
-	climbedFrom       rules.FallLocation
+	climbedAt         [3]int32
+	climbedIn         World
+	climbed           bool
 
 	ai     goalSelector
 	nav    mobNav

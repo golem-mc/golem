@@ -46,8 +46,8 @@ func (m *Mob) recordHurt() {
 }
 
 func (m *Mob) fallLocation() rules.FallLocation {
-	if m.climbedFrom != "" {
-		return m.climbedFrom
+	if m.climbed {
+		return rules.BlockFallLocation(m.climbedIn.BlockAt(m.climbedAt[0], m.climbedAt[1], m.climbedAt[2]))
 	}
 	if m.InWater() {
 		return rules.FallLocationWater
