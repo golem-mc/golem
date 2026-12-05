@@ -4,6 +4,7 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/entity"
+	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/plugin"
@@ -32,12 +33,30 @@ var summoners = map[command.SummonKind]summoner{
 	command.SummonFallingBlock: {(*Server).summonFallingBlock, ridersAll},
 	command.SummonArrow:        {(*Server).summonArrow, ridersAll},
 	command.SummonThrown:       {(*Server).summonThrown, ridersAll},
-	command.SummonPainting:     {(*Server).summonPainting, ridersAll},
-	command.SummonFrame:        {(*Server).summonFrame, ridersAll},
-	command.SummonFixture:      {(*Server).summonFixture, ridersBodies},
+	command.SummonPainting:     {summonLoadedKind(paintingOfTag, &paintingTracker, paintingEntityID, true), ridersAll},
+	command.SummonFrame:        {summonLoadedKind(frameOfTag, &frameTracker, "", true), ridersAll},
+	command.SummonFixture:      {summonLoadedKind(fixtureOfTag, &fixtureTracker, "", false), ridersBodies},
 	command.SummonSaved:        {(*Server).summonSaved, ridersAll},
 	command.SummonBoat:         {(*Server).summonBoat, ridersNone},
 	command.SummonMinecart:     {(*Server).summonMinecart, ridersNone},
+}
+
+func summonLoadedKind[B comparable, S any](ofTag func(*Server, *world.World, nbt.Compound) B, k *trackedKind[B, S], typeID string, hung bool) func(*Server, *world.World, plugin.SpawnReason, string, float64, float64, float64, nbt.Compound) (int32, uuid.UUID, error) {
+	return func(s *Server, w *world.World, _ plugin.SpawnReason, name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
+		if typeID != "" {
+			name = typeID
+		}
+		compound := summonTag(tag, name, x, y, z)
+		if hung {
+			compound["block_pos"] = nbt.IntArray{rules.BlockOf(x), rules.BlockOf(y), rules.BlockOf(z)}
+		}
+		b, err := summonLoaded(s, w, x, z, compound, ofTag, k.uuid)
+		if err != nil {
+			return 0, uuid.Nil, err
+		}
+		k.register(s, b)
+		return k.id(b), k.uuid(b), nil
+	}
 }
 
 func (ws worldScope) Summon(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {

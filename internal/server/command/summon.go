@@ -120,8 +120,8 @@ func runSummon(src Source, input string, args []string) (int32, error) {
 	}
 
 	identity, baseName, ok, err := summonBody(src, name, kind, x, y, z, compound, scalars, values, tagged)
-	if refused := summonErr(src, err, name); refused != nil {
-		return resultOf(1, refused)
+	if errors.Is(err, ErrDuplicateUUID) {
+		return resultOf(1, refuse(src, summonFailedUUIDKey))
 	}
 	if !ok {
 		return 0, refuse(src, summonFailedKey)
@@ -169,13 +169,6 @@ func summonBody(src Source, name string, kind SummonKind, x, y, z float64, compo
 	}
 	_, identity, err = src.Summon(name, x, y, z, compound)
 	return identity, display, err == nil, err
-}
-
-func summonErr(src Source, err error, name string) error {
-	if errors.Is(err, ErrDuplicateUUID) {
-		return refuse(src, summonFailedUUIDKey)
-	}
-	return nil
 }
 
 func dropInvalidBlockStates(tag nbt.CompoundTag, keys []string, passengers bool) {
