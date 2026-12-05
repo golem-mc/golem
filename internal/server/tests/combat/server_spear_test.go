@@ -515,10 +515,10 @@ func TestAChargingSpearHitsAnArmorStandTheHolderRunsInto(t *testing.T) {
 func TestAChargingSpearContactsOnlyWithinItsKineticWindow(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		tick int // the use tick, counted from the one the use packet arrives in
-		hurt bool
+		useTick int
+		hurt    bool
 	}{{2, false}, {3, true}, {6, true}, {7, false}} {
-		t.Run(fmt.Sprint(tc.tick), func(t *testing.T) {
+		t.Run(fmt.Sprint(tc.useTick), func(t *testing.T) {
 			t.Parallel()
 			srv, c, _ := servertest.JoinAs(t, servertest.CombatTestConfig(), "Charger")
 			c.FacePlayer(5.5, 64, 5.5, 0, 0)
@@ -528,7 +528,7 @@ func TestAChargingSpearContactsOnlyWithinItsKineticWindow(t *testing.T) {
 			srv.TickSurvival()
 			c.UseItemRightClicks(protocol.HandMain)
 			c.Settle()
-			for range tc.tick - 1 {
+			for range tc.useTick - 1 {
 				srv.TickSurvival()
 			}
 			zombie := srv.SpawnMob("minecraft:zombie", 5.5, 64, 7.5)
@@ -536,7 +536,7 @@ func TestAChargingSpearContactsOnlyWithinItsKineticWindow(t *testing.T) {
 			before := mobHealthNow(t, srv, zombie)
 			srv.TickSurvival()
 			if got := mobHealthNow(t, srv, zombie) < before; got != tc.hurt {
-				t.Errorf("use tick %d: zombie hurt = %v, want %v", tc.tick, got, tc.hurt)
+				t.Errorf("use tick %d: zombie hurt = %v, want %v", tc.useTick, got, tc.hurt)
 			}
 		})
 	}
