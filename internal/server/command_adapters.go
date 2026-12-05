@@ -94,6 +94,23 @@ func (c *client) DataTag() (nbt.CompoundTag, bool) {
 	return state, true
 }
 
+func (c *client) BaseDataTag(key string) (nbt.Tag, bool) {
+	if c.player == nil {
+		return nil, false
+	}
+	switch key {
+	case "UUID":
+		return nbt.UUIDToIntArray(c.player.UUID), true
+	case "Pos":
+		pos := c.player.Position()
+		return vec3Tag(pos.X, pos.Y, pos.Z), true
+	case "Rotation":
+		pos := c.player.Position()
+		return nbt.List{Elem: nbt.TypeFloat, Items: []nbt.Tag{nbt.Float(pos.Yaw), nbt.Float(pos.Pitch)}}, true
+	}
+	return nil, false
+}
+
 func (c *client) addSelectedItem(state *nbt.OrderedCompound) {
 	if held := c.heldItem(protocol.HandMain); !held.Empty() {
 		state.Set("SelectedItem", registry.StackTag(held))
