@@ -1139,7 +1139,8 @@ func (s *Server) newBoat(w *world.World, name string, x, y, z float64, yaw float
 	return it
 }
 
-func (s *Server) summonBoat(w *world.World, kind string, x, y, z float64, tag nbt.Compound, reason plugin.SpawnReason) (*boatEntity, error) {
+func (s *Server) summonBoat(w *world.World, reason plugin.SpawnReason, name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
+	kind := entity.BoatKind(name)
 	compound := summonTag(tag, kind, x, y, z)
 	if woken, fresh := s.wakeChunkOnce(s.dimensionOfWorld(w),
 		world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}); fresh {
@@ -1150,17 +1151,17 @@ func (s *Server) summonBoat(w *world.World, kind string, x, y, z float64, tag nb
 	it := boatOfTag(s, w, compound)
 	w.Release(pos)
 	if it == nil {
-		return nil, errNotSimulated
+		return 0, uuid.Nil, errNotSimulated
 	}
 	if s.summonDuplicate(it.uuid) {
-		return nil, command.ErrDuplicateUUID
+		return 0, uuid.Nil, command.ErrDuplicateUUID
 	}
 	it.boat.SetPos(x, y, z)
 	it.spawnReason = spawnReasonCode(reason)
 	if err := s.registerSummonedVehicle(w, compound, vehicleSeat{boat: it}, reason); err != nil {
-		return nil, err
+		return 0, uuid.Nil, err
 	}
-	return it, nil
+	return it.boat.ID, it.uuid, nil
 }
 
 func (s *Server) registerBoat(it *boatEntity) {

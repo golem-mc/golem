@@ -6,7 +6,6 @@ import (
 	"strconv"
 
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
@@ -260,21 +259,7 @@ func runPlaceStructure(src Source, args []string) error {
 }
 
 type TemplateEntityHost interface {
-	SummonOrb(x, y, z float64, value int, noGravity bool, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonTNT(x, y, z float64, fuse int, noGravity bool, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonItem(x, y, z float64, stack protocol.ItemStack, pickupDelay int, noGravity bool, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonLightning(x, y, z float64) (int32, uuid.UUID, bool)
-	SummonArmorStand(x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonFallingBlock(x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonArrow(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonThrown(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonSaved(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonPainting(x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonFrame(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonFixture(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonMinecart(kind string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonBoat(kind string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonMobTagged(kind string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
+	Summon(id string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
 }
 
 func PlaceTemplateEntities(src TemplateEntityHost, entities []world.PlacedEntity, debug func(msg string, args ...any)) {
@@ -283,56 +268,15 @@ func PlaceTemplateEntities(src TemplateEntityHost, entities []world.PlacedEntity
 			e.Tag = maps.Clone(e.Tag)
 			delete(e.Tag, "Passengers")
 		}
-		x, y, z := e.Pos[0], e.Pos[1], e.Pos[2]
-		var err error
-		switch summonKindOf(e.ID) {
-		case summonOrb:
-			value, _ := nbt.IntField(e.Tag, "Value")
-			_, _, err = src.SummonOrb(x, y, z, int(value), nbt.BoolField(e.Tag, "NoGravity"), e.Tag)
-		case summonItem:
-			item, ok := nbt.Get[nbt.Compound](e.Tag, "Item")
-			stack, stacked := registry.StoredStack(item)
-			if !ok || !stacked {
-				continue
-			}
-			delay, _ := nbt.LongValue(e.Tag["PickupDelay"])
-			noGravity, _ := nbt.LongValue(e.Tag["NoGravity"])
-			_, _, err = src.SummonItem(x, y, z, stack, int(delay), noGravity != 0, e.Tag)
-		case summonLightning:
-			src.SummonLightning(x, y, z)
-		case summonTNT:
-			fuse := entity.TNTDefaultFuse
-			if v, ok := nbt.ShortField(e.Tag, "fuse"); ok {
-				fuse = int(v)
-			}
-			_, _, err = src.SummonTNT(x, y, z, fuse, nbt.BoolField(e.Tag, "NoGravity"), e.Tag)
-		case summonArmorStand:
-			_, _, err = src.SummonArmorStand(x, y, z, e.Tag)
-		case summonFallingBlock:
-			_, _, err = src.SummonFallingBlock(x, y, z, e.Tag)
-		case summonArrow:
-			_, _, err = src.SummonArrow(e.ID, x, y, z, e.Tag)
-		case summonThrown:
-			_, _, err = src.SummonThrown(e.ID, x, y, z, e.Tag)
-		case summonSaved:
-			_, _, err = src.SummonSaved(e.ID, x, y, z, e.Tag)
-		case summonPainting:
-			_, _, err = src.SummonPainting(x, y, z, e.Tag)
-		case summonFrame:
-			_, _, err = src.SummonFrame(e.ID, x, y, z, e.Tag)
-		case summonFixture:
-			_, _, err = src.SummonFixture(e.ID, x, y, z, e.Tag)
-		case summonMinecart:
-			_, _, err = src.SummonMinecart(e.ID, x, y, z, e.Tag)
-		case summonBoat:
-			_, _, err = src.SummonBoat(entity.BoatKind(e.ID), x, y, z, e.Tag)
-		case summonMob:
-			_, _, err = src.SummonMobTagged(e.ID, x, y, z, e.Tag)
-		default:
+		kind := SummonKindOf(e.ID)
+		if kind == SummonNone {
 			debug("place template entity is not one this server places", "id", e.ID)
 			continue
 		}
-		if err != nil {
+		if _, ok := e.Tag["Item"]; !ok && kind == SummonItem {
+			continue
+		}
+		if _, _, err := src.Summon(e.ID, e.Pos[0], e.Pos[1], e.Pos[2], e.Tag); err != nil {
 			debug("place template entity failed", "id", e.ID, "error", err)
 		}
 	}

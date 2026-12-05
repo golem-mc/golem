@@ -185,7 +185,7 @@ func (s *Server) hangPaintingWhere(w *world.World, x, y, z, dir int32, stack pro
 	return tell, true
 }
 
-func (s *Server) summonPainting(w *world.World, x, y, z float64, tag nbt.Compound) (*paintingEntity, error) {
+func (s *Server) summonPainting(w *world.World, _ plugin.SpawnReason, _ string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
 	compound := summonTag(tag, paintingEntityID, x, y, z)
 	compound["block_pos"] = nbt.IntArray{rules.BlockOf(x), rules.BlockOf(y), rules.BlockOf(z)}
 	if woken, fresh := s.wakeChunkOnce(s.dimensionOfWorld(w),
@@ -197,13 +197,13 @@ func (s *Server) summonPainting(w *world.World, x, y, z float64, tag nbt.Compoun
 	p := paintingOfTag(s, w, compound)
 	w.Release(pos)
 	if p == nil {
-		return nil, errNotSimulated
+		return 0, uuid.Nil, errNotSimulated
 	}
 	if s.summonDuplicate(p.uuid) {
-		return nil, command.ErrDuplicateUUID
+		return 0, uuid.Nil, command.ErrDuplicateUUID
 	}
 	s.registerPainting(p)
-	return p, nil
+	return p.id, p.uuid, nil
 }
 
 func (s *Server) registerPainting(p *paintingEntity) {

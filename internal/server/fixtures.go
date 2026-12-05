@@ -13,6 +13,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
+	"github.com/golem-mc/golem/plugin"
 	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
 )
@@ -171,7 +172,7 @@ func fixtureTagWithMode(ent *fixtureEntity, id string, mode entityTagMode) *nbt.
 	return tag
 }
 
-func (s *Server) summonFixture(w *world.World, name string, x, y, z float64, tag nbt.Compound) (*fixtureEntity, error) {
+func (s *Server) summonFixture(w *world.World, _ plugin.SpawnReason, name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
 	compound := summonTag(tag, name, x, y, z)
 	if woken, fresh := s.wakeChunkOnce(s.dimensionOfWorld(w),
 		world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}); fresh {
@@ -179,13 +180,13 @@ func (s *Server) summonFixture(w *world.World, name string, x, y, z float64, tag
 	}
 	ent := fixtureOfTag(s, w, compound)
 	if ent == nil {
-		return nil, errNotSimulated
+		return 0, uuid.Nil, errNotSimulated
 	}
 	if s.summonDuplicate(ent.uuid) {
-		return nil, command.ErrDuplicateUUID
+		return 0, uuid.Nil, command.ErrDuplicateUUID
 	}
 	s.registerFixture(ent)
-	return ent, nil
+	return ent.id, ent.uuid, nil
 }
 
 func fixturePairing(ent *fixtureEntity) []outbound {

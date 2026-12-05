@@ -628,7 +628,7 @@ func newArrowEntity(s *Server, w *world.World, x, y, z, vx, vy, vz float64,
 	return it
 }
 
-func (s *Server) summonArrow(w *world.World, name string, x, y, z float64, tag nbt.Compound) (*arrowEntity, error) {
+func (s *Server) summonArrow(w *world.World, _ plugin.SpawnReason, name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
 	compound := summonTag(tag, name, x, y, z)
 	if woken, fresh := s.wakeChunkOnce(s.dimensionOfWorld(w),
 		world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}); fresh {
@@ -639,15 +639,15 @@ func (s *Server) summonArrow(w *world.World, name string, x, y, z float64, tag n
 	it := arrowOfTag(s, w, compound)
 	w.Release(pos)
 	if it == nil {
-		return nil, errNotSimulated
+		return 0, uuid.Nil, errNotSimulated
 	}
 	if s.summonDuplicate(it.uuid) {
-		return nil, command.ErrDuplicateUUID
+		return 0, uuid.Nil, command.ErrDuplicateUUID
 	}
 	it.arrow.OwnerID = s.resolveOwner(it.ownerUUID)
 	it.arrow.SetPos(x, y, z)
 	s.registerArrow(it)
-	return it, nil
+	return it.arrow.ID, it.uuid, nil
 }
 
 func (s *Server) registerArrow(it *arrowEntity) {
