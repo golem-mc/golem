@@ -2,9 +2,7 @@ package main
 
 import (
 	"bufio"
-	"errors"
 	"fmt"
-	"github.com/golem-mc/golem/tools/internal/rcon"
 	"io"
 	"net"
 	"net/http"
@@ -14,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/golem-mc/golem/tools/internal/rcon"
 )
 
 // serverProc is a server under test, started in a fresh directory and
@@ -146,9 +146,7 @@ func startServer(o *options, levelType, out string) (*serverProc, error) {
 }
 
 func (s *serverProc) waitRCON(timeout time.Duration) (*rcon.Client, error) {
-	exited := make(chan error, 1)
-	go func() { <-s.exit; exited <- errors.New(s.cmd.ProcessState.String()) }()
-	return rcon.Wait(s.rconAddr, "bench", timeout, exited)
+	return rcon.Wait(s.rconAddr, "bench", timeout, s.exit)
 }
 
 func (s *serverProc) stop(rc *rcon.Client) {

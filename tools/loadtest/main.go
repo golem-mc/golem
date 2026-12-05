@@ -18,11 +18,12 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"github.com/golem-mc/golem/tools/internal/rcon"
 	"os"
 	"path/filepath"
 	"sort"
 	"time"
+
+	"github.com/golem-mc/golem/tools/internal/rcon"
 )
 
 type options struct {

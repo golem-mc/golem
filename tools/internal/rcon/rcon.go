@@ -1,4 +1,3 @@
-// Package rcon is a Source RCON client and the helpers the tools use to start a server that speaks it.
 package rcon
 
 import (
@@ -42,7 +41,6 @@ func Dial(addr, password string) (*Client, error) {
 	return c, nil
 }
 
-// Run runs one command and returns the console's reply.
 func (c *Client) Run(cmd string) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -60,7 +58,7 @@ func (c *Client) roundTrip(kind int32, body string) (int32, string, error) {
 	pkt = binary.LittleEndian.AppendUint32(pkt, uint32(kind))
 	pkt = append(pkt, body...)
 	pkt = append(pkt, 0, 0)
-	// Generating a chunk on a loaded machine can hold a command for a while.
+	// Generating a chunk on a loaded machine can hold a command for minutes.
 	if err := c.conn.SetDeadline(time.Now().Add(5 * time.Minute)); err != nil {
 		return 0, "", err
 	}
@@ -82,13 +80,12 @@ func (c *Client) roundTrip(kind int32, body string) (int32, string, error) {
 	return int32(binary.LittleEndian.Uint32(head[4:8])), string(rest[:len(rest)-2]), nil
 }
 
-// Wait dials until the server has opened its rcon port, which both servers do once the world is loaded.
-func Wait(addr, password string, timeout time.Duration, exited <-chan error) (*Client, error) {
+func Wait(addr, password string, timeout time.Duration, exited <-chan struct{}) (*Client, error) {
 	deadline := time.Now().Add(timeout)
 	for {
 		select {
-		case err := <-exited:
-			return nil, fmt.Errorf("the server exited during startup (%v)", err)
+		case <-exited:
+			return nil, errors.New("the server exited during startup")
 		default:
 		}
 		c, err := Dial(addr, password)
@@ -102,9 +99,7 @@ func Wait(addr, password string, timeout time.Duration, exited <-chan error) (*C
 	}
 }
 
-// FreePorts returns n distinct TCP ports nothing listens on at the moment. All
-// listeners stay open until every port is read, so none repeats; another
-// process may still take one before the server binds it.
+// All listeners stay open until every port is read, so none repeats.
 func FreePorts(n int) ([]int, error) {
 	ports := make([]int, 0, n)
 	for len(ports) < n {

@@ -81,7 +81,6 @@ var keptRecipes = []string{
 // sets.
 type ingredientResolver struct{ itemTags }
 
-// itemTags resolves item names and #tags of the vanilla data pack into item IDs.
 type itemTags struct {
 	items map[string]int
 	dp    *vanilla.DataPack
@@ -121,7 +120,6 @@ func (r itemTags) expandTag(name string, seen []string) []int {
 	return ids
 }
 
-// expand is one item reference: an item, or an item list, or a #tag.
 func (r itemTags) expand(value any) []int {
 	switch v := value.(type) {
 	case []any:

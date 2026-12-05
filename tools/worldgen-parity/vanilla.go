@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/golem-mc/golem/tools/internal/rcon"
 	"hash"
 	"io"
 	"io/fs"
@@ -16,6 +15,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/golem-mc/golem/tools/internal/rcon"
 )
 
 // cacheConfig separates worlds generated with different server settings.
@@ -236,7 +237,8 @@ func generateVanilla(run vanillaRun, cacheDir string, d dimension, seed int64, r
 		return "", fmt.Errorf("start %s: %w", name, err)
 	}
 	exited := make(chan error, 1)
-	go func() { exited <- cmd.Wait() }()
+	done := make(chan struct{})
+	go func() { exited <- cmd.Wait(); close(done) }()
 	stopped := false
 	defer func() {
 		if !stopped {
@@ -247,7 +249,7 @@ func generateVanilla(run vanillaRun, cacheDir string, d dimension, seed int64, r
 		}
 	}()
 
-	rc, err := rcon.Wait(fmt.Sprintf("127.0.0.1:%d", rconPort), password, 10*time.Minute, exited)
+	rc, err := rcon.Wait(fmt.Sprintf("127.0.0.1:%d", rconPort), password, 10*time.Minute, done)
 	if err != nil {
 		return "", fmt.Errorf("%w; see console.log", err)
 	}

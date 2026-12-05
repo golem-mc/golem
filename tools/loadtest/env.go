@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"github.com/golem-mc/golem/tools/internal/rcon"
 	"math"
 	"os"
 	"os/exec"
@@ -14,6 +13,7 @@ import (
 	"time"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/tools/internal/rcon"
 )
 
 // env is one run: the server, its console, the observer and the bots.
