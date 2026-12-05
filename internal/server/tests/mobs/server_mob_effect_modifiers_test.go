@@ -65,49 +65,95 @@ func dataQuery(c *servertest.Client, command string) string {
 	return got
 }
 
-func TestHealthBoostRaisesAMobsMaximumHealth(t *testing.T) {
+func TestEffectModifiersFollowTheirCommands(t *testing.T) {
+	t.Parallel()
+	const pig = "@e[type=minecraft:pig,limit=1]"
+	const zombie = "@e[type=minecraft:zombie,limit=1]"
+	wantAttribute := func(selector, attribute, want string) func(*testing.T, *server.Server, *servertest.Client, int32) {
+		return func(t *testing.T, _ *server.Server, c *servertest.Client, _ int32) {
+			if got := attributeGet(c, selector, attribute); got != want {
+				t.Errorf("%s = %q, want %s", attribute, got, want)
+			}
+		}
+	}
+	tests := []struct {
+		name     string
+		freeze   bool
+		summon   string
+		kind     int32
+		commands []string
+		ticks    int
+		check    func(t *testing.T, srv *server.Server, c *servertest.Client, id int32)
+	}{
+		{name: "health boost raises a mob's maximum health", summon: "minecraft:pig 0.5 64 0.5 {NoAI:1b}", kind: protocol.EntityTypePig,
+			commands: []string{"effect give " + pig + " minecraft:health_boost 60 1", "effect give " + pig + " minecraft:regeneration 60 4"}, ticks: 22,
+			check: func(t *testing.T, srv *server.Server, _ *servertest.Client, id int32) {
+				if got, ok := srv.MobHealth(id); !ok || got != 18 {
+					t.Errorf("health = %v (%v), want 18", got, ok)
+				}
+			}},
+		{name: "strength shows as a modifier without a tick", freeze: true, summon: "minecraft:zombie 0.5 64 0.5 {NoAI:1b}", kind: protocol.EntityTypeZombie,
+			commands: []string{"effect give " + zombie + " minecraft:strength 30 1"}, ticks: -1,
+			check: wantAttribute(zombie, "minecraft:attack_damage", "9.0")},
+		{name: "a command modifier outlives no effect", summon: "minecraft:pig 0.5 64 0.5 {NoAI:1b}", kind: protocol.EntityTypePig,
+			commands: []string{"attribute " + pig + " minecraft:max_health modifier add minecraft:effect.health_boost 8 add_value"}, ticks: 1,
+			check: wantAttribute(pig, "minecraft:max_health", "18.0")},
+		{name: "a duration notice keeps a command modifier", summon: `minecraft:pig 0.5 64 0.5 {NoAI:1b,active_effects:[{id:"minecraft:health_boost",amplifier:1b,duration:601}]}`, kind: protocol.EntityTypePig,
+			commands: []string{"attribute " + pig + " minecraft:max_health modifier remove minecraft:effect.health_boost", "attribute " + pig + " minecraft:max_health modifier add minecraft:effect.health_boost 2 add_value"}, ticks: 1,
+			check: func(t *testing.T, srv *server.Server, c *servertest.Client, id int32) {
+				wantAttribute(pig, "minecraft:max_health", "12.0")(t, srv, c, id)
+				if got := dataQuery(c, "data get entity "+pig+" active_effects[0].duration"); got != "600" {
+					t.Errorf("duration = %q, want 600", got)
+				}
+			}},
+		{name: "a promoted effect rewrites its modifier", summon: "minecraft:pig 0.5 64 0.5 {NoAI:1b}", kind: protocol.EntityTypePig,
+			commands: []string{"effect give " + pig + " minecraft:health_boost 1 1", "effect give " + pig + " minecraft:health_boost 100 0"}, ticks: 20,
+			check: wantAttribute(pig, "minecraft:max_health", "14.0")},
+		{name: "a jump boost landing uses a command modifier", summon: "minecraft:pig 0.5 64 0.5 {fall_distance:10d}", kind: protocol.EntityTypePig,
+			commands: []string{"effect give " + pig + " minecraft:jump_boost 60 0", "attribute " + pig + " minecraft:safe_fall_distance modifier remove minecraft:effect.jump_boost", "attribute " + pig + " minecraft:safe_fall_distance modifier add minecraft:effect.jump_boost 8 add_value"}, ticks: 2,
+			check: func(t *testing.T, srv *server.Server, _ *servertest.Client, id int32) {
+				if got, ok := srv.MobHealth(id); !ok || got != 10 {
+					t.Errorf("health = %v (%v), want 10", got, ok)
+				}
+			}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			opts := []func(*server.Server){servertest.OpsListing(t, "Keeper")}
+			if tt.freeze {
+				opts = append(opts, func(s *server.Server) { servertest.FreezeUntilHeld(t, s) })
+			}
+			srv, c := servertest.Join(t, effectModifierConfig(), "Keeper", opts...)
+			servertest.HoldTicks(t, srv)
+
+			c.ChatCommand("summon " + tt.summon)
+			spawn := c.AwaitSpawn(tt.kind)
+			for _, line := range tt.commands {
+				c.ChatCommand(line)
+			}
+			if tt.ticks >= 0 {
+				c.Settle()
+				servertest.RunTicks(t, srv, tt.ticks)
+			}
+			tt.check(t, srv, c, spawn.EntityID)
+		})
+	}
+}
+
+func TestBabyPiglinKeepsItsSpeedWhenAnEffectInstallsTheMap(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, effectModifierConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
 	servertest.HoldTicks(t, srv)
 
-	c.ChatCommand("summon minecraft:pig 0.5 64 0.5 {NoAI:1b}")
-	pig := c.ExpectMobSpawn(protocol.EntityTypePig)
-	c.ChatCommand("effect give @e[type=minecraft:pig,limit=1] minecraft:health_boost 60 1")
-	c.ChatCommand("effect give @e[type=minecraft:pig,limit=1] minecraft:regeneration 60 4")
-	c.Settle()
-	servertest.RunTicks(t, srv, 22)
-	if got, ok := srv.MobHealth(pig.EntityID); !ok || got != 18 {
-		t.Errorf("health = %v (%v), want 18", got, ok)
-	}
-}
-
-func TestStrengthShowsAsAModifierWithoutATick(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, effectModifierConfig(), "Keeper", servertest.OpsListing(t, "Keeper"), func(s *server.Server) {
-		servertest.FreezeUntilHeld(t, s)
-	})
-	servertest.HoldTicks(t, srv)
-
-	c.ChatCommand("summon minecraft:zombie 0.5 64 0.5 {NoAI:1b}")
-	c.ExpectMobSpawn(protocol.EntityTypeZombie)
-	c.ChatCommand("effect give @e[type=minecraft:zombie,limit=1] minecraft:strength 30 1")
-	if got := attributeGet(c, "@e[type=minecraft:zombie,limit=1]", "minecraft:attack_damage"); got != "9.0" {
-		t.Errorf("attack_damage = %q, want 9.0", got)
-	}
-}
-
-func TestACommandModifierOutlivesNoEffect(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, effectModifierConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
-	servertest.HoldTicks(t, srv)
-
-	c.ChatCommand("summon minecraft:pig 0.5 64 0.5 {NoAI:1b}")
-	c.ExpectMobSpawn(protocol.EntityTypePig)
-	c.ChatCommand("attribute @e[type=minecraft:pig,limit=1] minecraft:max_health modifier add minecraft:effect.health_boost 8 add_value")
+	c.ChatCommand("summon minecraft:piglin 0.5 64 0.5 {NoAI:1b,IsBaby:1b}")
+	piglin := c.AwaitSpawn(protocol.EntityTypePiglin)
+	before := srv.MobPace(piglin.EntityID)
+	c.ChatCommand("effect give @e[type=minecraft:piglin,limit=1] minecraft:health_boost 60 1")
 	c.Settle()
 	servertest.RunTicks(t, srv, 1)
-	if got := attributeGet(c, "@e[type=minecraft:pig,limit=1]", "minecraft:max_health"); got != "18.0" {
-		t.Errorf("max_health = %q, want 18.0", got)
+	if got := srv.MobPace(piglin.EntityID); got != before {
+		t.Errorf("pace = %v, want %v", got, before)
 	}
 }
 
@@ -158,41 +204,6 @@ func TestEndedHealthBoostSendsTheTrimmedHealth(t *testing.T) {
 	servertest.RunTicks(t, srv, 1)
 	if got := servertest.ExpectMobHealth(c, pig.EntityID); got != 10 {
 		t.Errorf("health metadata = %v, want 10", got)
-	}
-}
-
-func TestDurationNoticeKeepsACommandModifier(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, effectModifierConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
-	servertest.HoldTicks(t, srv)
-
-	c.ChatCommand(`summon minecraft:pig 0.5 64 0.5 {NoAI:1b,active_effects:[{id:"minecraft:health_boost",amplifier:1b,duration:601}]}`)
-	c.AwaitSpawn(protocol.EntityTypePig)
-	c.ChatCommand("attribute @e[type=minecraft:pig,limit=1] minecraft:max_health modifier remove minecraft:effect.health_boost")
-	c.ChatCommand("attribute @e[type=minecraft:pig,limit=1] minecraft:max_health modifier add minecraft:effect.health_boost 2 add_value")
-	c.Settle()
-	servertest.RunTicks(t, srv, 1)
-	if got := attributeGet(c, "@e[type=minecraft:pig,limit=1]", "minecraft:max_health"); got != "12.0" {
-		t.Errorf("max_health = %q, want 12.0", got)
-	}
-	if got := dataQuery(c, "data get entity @e[type=minecraft:pig,limit=1] active_effects[0].duration"); got != "600" {
-		t.Errorf("duration = %q, want 600", got)
-	}
-}
-
-func TestPromotedEffectRewritesItsModifier(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, effectModifierConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
-	servertest.HoldTicks(t, srv)
-
-	c.ChatCommand("summon minecraft:pig 0.5 64 0.5 {NoAI:1b}")
-	c.ExpectMobSpawn(protocol.EntityTypePig)
-	c.ChatCommand("effect give @e[type=minecraft:pig,limit=1] minecraft:health_boost 1 1")
-	c.ChatCommand("effect give @e[type=minecraft:pig,limit=1] minecraft:health_boost 100 0")
-	c.Settle()
-	servertest.RunTicks(t, srv, 20)
-	if got := attributeGet(c, "@e[type=minecraft:pig,limit=1]", "minecraft:max_health"); got != "14.0" {
-		t.Errorf("max_health = %q, want 14.0", got)
 	}
 }
 
@@ -255,29 +266,12 @@ func TestFirstEffectApplicationMovesAnIdenticalModifierToTheEnd(t *testing.T) {
 	}
 }
 
-func TestBabyPiglinKeepsItsSpeedWhenAnEffectInstallsTheMap(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, effectModifierConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
-	servertest.HoldTicks(t, srv)
-
-	c.ChatCommand("summon minecraft:piglin 0.5 64 0.5 {NoAI:1b,IsBaby:1b}")
-	piglin := c.AwaitSpawn(protocol.EntityTypePiglin)
-	before := srv.MobPace(piglin.EntityID)
-	c.ChatCommand("effect give @e[type=minecraft:piglin,limit=1] minecraft:health_boost 60 1")
-	c.Settle()
-	servertest.RunTicks(t, srv, 1)
-	if got := srv.MobPace(piglin.EntityID); got != before {
-		t.Errorf("pace = %v, want %v", got, before)
-	}
-}
-
 // vanilla: Piglin.setBaby adds the baby modifier only when the state is written
 func TestBabyPiglinKeepsACommandsBabyModifier(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, effectModifierConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
 	servertest.HoldTicks(t, srv)
 
-	const piglin = "@e[type=minecraft:piglin,limit=1]"
 	const babyGet = "attribute " + piglin + " minecraft:movement_speed modifier value get minecraft:baby"
 	const valueKey = "commands.attribute.modifier.value.get.success"
 	c.ChatCommand("summon minecraft:piglin 0.5 64 0.5 {NoAI:1b,IsBaby:1b}")
@@ -292,24 +286,5 @@ func TestBabyPiglinKeepsACommandsBabyModifier(t *testing.T) {
 	servertest.RunTicks(t, srv, 1)
 	if got := attributeReply(c, babyGet, valueKey); got != "0.5" {
 		t.Errorf("baby modifier after a tick = %q, want 0.5", got)
-	}
-}
-
-// vanilla: LivingEntity.calculateFallPower reads the installed safe_fall_distance
-func TestJumpBoostLandingUsesACommandModifier(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, effectModifierConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
-	servertest.HoldTicks(t, srv)
-
-	const pig = "@e[type=minecraft:pig,limit=1]"
-	c.ChatCommand("summon minecraft:pig 0.5 64 0.5 {fall_distance:10d}")
-	p := c.ExpectMobSpawn(protocol.EntityTypePig)
-	c.ChatCommand("effect give " + pig + " minecraft:jump_boost 60 0")
-	c.ChatCommand("attribute " + pig + " minecraft:safe_fall_distance modifier remove minecraft:effect.jump_boost")
-	c.ChatCommand("attribute " + pig + " minecraft:safe_fall_distance modifier add minecraft:effect.jump_boost 8 add_value")
-	c.Settle()
-	servertest.RunTicks(t, srv, 2)
-	if got, ok := srv.MobHealth(p.EntityID); !ok || got != 10 {
-		t.Errorf("health = %v (%v), want 10", got, ok)
 	}
 }

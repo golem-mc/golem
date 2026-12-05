@@ -6,6 +6,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
@@ -15,63 +16,56 @@ func tpGroundConfig() *config.Config {
 	return cfg
 }
 
-// A /tp sets the ground flag, so a client sees a cube mob land on the target.
-// vanilla: TeleportCommand.performTeleport
-func TestTeleportCommandSetsMobOnGround(t *testing.T) {
+func TestTeleportCommandLandsCubeOnTheGround(t *testing.T) {
 	t.Parallel()
-	srv, c := servertest.Join(t, tpGroundConfig(), "Watcher")
-	servertest.HoldTicks(t, srv)
-	srv.RunLine(`summon magma_cube 0.5 100 0.5 {Tags:[c],NoAI:1b,Size:1}`)
-	id := srv.MobIDsOfKind("minecraft:magma_cube")[0]
-	servertest.RunTicks(t, srv, 1)
-	if srv.MobOnGround(id) {
-		t.Fatal("a NoAI cube in the air starts on the ground")
+	tests := []struct {
+		name         string
+		summon       string
+		target       string
+		ticks        int
+		wantGrounded bool
+		check        func(t *testing.T, srv *server.Server, id int32, sync servertest.EntityPositionSync)
+	}{
+		{"sets the mob on the ground", `summon magma_cube 0.5 100 0.5 {Tags:[c],NoAI:1b,Size:1}`, `tp @e[tag=c,limit=1] 0.5 105 0.5`, 5, false,
+			func(t *testing.T, srv *server.Server, id int32, sync servertest.EntityPositionSync) {
+				if !sync.OnGround || !srv.MobOnGround(id) {
+					t.Errorf("after /tp: packet on-ground %v, mob on ground %v, want both true", sync.OnGround, srv.MobOnGround(id))
+				}
+			}},
+		{"lands the cube on a stepped path", `summon magma_cube 0.5 106 0.5 {Size:1,NoAI:1b}`, `tp @e[type=magma_cube,limit=1] 0.5 101 0.5`, 10, true,
+			func(t *testing.T, srv *server.Server, id int32, sync servertest.EntityPositionSync) {
+				if !sync.Stepped || sync.Y != 101 || sync.StepTicks < 1 || sync.StepTicks > 3 {
+					t.Errorf("sync = %+v, want stepped at y 101 over 1-3 ticks", sync)
+				}
+			}},
 	}
-	c.Settle()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, tpGroundConfig(), "Watcher")
+			servertest.HoldTicks(t, srv)
+			srv.RunLine(tt.summon)
+			id := srv.MobIDsOfKind("minecraft:magma_cube")[0]
+			servertest.RunTicks(t, srv, 1)
+			if !tt.wantGrounded && srv.MobOnGround(id) {
+				t.Fatal("a NoAI cube in the air starts on the ground")
+			}
+			c.Settle()
 
-	srv.RunLine(`tp @e[tag=c,limit=1] 0.5 105 0.5`)
-	var sync servertest.EntityPositionSync
-	told := c.ReadTicks(srv, 5, func(pid int32, data []byte) bool {
-		if pid != protocol.IDPlayTeleportEntity {
-			return false
-		}
-		sync = servertest.ParseEntityPositionSync(data)
-		return sync.ID == id
-	})
-	if !told {
-		t.Fatal("no Teleport Entity for the teleported cube")
-	}
-	if !sync.OnGround || !srv.MobOnGround(id) {
-		t.Errorf("after /tp: packet on-ground %v, mob on ground %v, want both true", sync.OnGround, srv.MobOnGround(id))
-	}
-}
-
-// A cube landed by /tp reaches the client on a stepped path over the ticks
-// since the last update. NoAI: an AI cube hops on the landing tick, so no
-// sync carries the flag.
-// vanilla: SteppedInterpolationTracker, ServerEntity.sendChanges
-func TestTeleportCommandLandsCubeWithSteppedPath(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, tpGroundConfig(), "Watcher")
-	servertest.HoldTicks(t, srv)
-	srv.RunLine(`summon magma_cube 0.5 106 0.5 {Size:1,NoAI:1b}`)
-	id := srv.MobIDsOfKind("minecraft:magma_cube")[0]
-	servertest.RunTicks(t, srv, 1)
-	c.Settle()
-	srv.RunLine(`tp @e[type=magma_cube,limit=1] 0.5 101 0.5`)
-	var sync servertest.EntityPositionSync
-	seen := c.ReadTicks(srv, 10, func(pid int32, data []byte) bool {
-		if pid != protocol.IDPlayTeleportEntity {
-			return false
-		}
-		sync = servertest.ParseEntityPositionSync(data)
-		return sync.ID == id && sync.OnGround
-	})
-	if !seen {
-		t.Fatal("no grounded sync for the cube")
-	}
-	if !sync.Stepped || sync.Y != 101 || sync.StepTicks < 1 || sync.StepTicks > 3 {
-		t.Errorf("sync = %+v, want stepped at y 101 over 1-3 ticks", sync)
+			srv.RunLine(tt.target)
+			var sync servertest.EntityPositionSync
+			told := c.ReadTicks(srv, tt.ticks, func(pid int32, data []byte) bool {
+				if pid != protocol.IDPlayTeleportEntity {
+					return false
+				}
+				sync = servertest.ParseEntityPositionSync(data)
+				return sync.ID == id && (!tt.wantGrounded || sync.OnGround)
+			})
+			if !told {
+				t.Fatal("no Teleport Entity for the teleported cube")
+			}
+			tt.check(t, srv, id, sync)
+		})
 	}
 }
 

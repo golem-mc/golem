@@ -33,36 +33,35 @@ func huntsWithin(t *testing.T, srv *server.Server, mob, player int32, n int) boo
 	return false
 }
 
-func TestAPiglinHuntsAPlayerWithoutGoldArmour(t *testing.T) {
+func TestAPiglinHuntsAPlayerUnlessInGoldArmour(t *testing.T) {
 	t.Parallel()
-	_, playerID, srv := piglinWorld(t)
-	p := srv.SpawnMob(barterPiglin, 6.5, 64, 0.5)
-	srv.SetMobBaby(p, false) // the seeded spawn roll may make a baby, which hunts no one
-	if !huntsWithin(t, srv, p, playerID, 100) {
-		t.Fatal("the piglin never took the unarmoured player as its target")
+	tests := []struct {
+		name      string
+		command   string
+		kind      string
+		ticks     int
+		wantHunts bool
+	}{
+		{"piglin hunts an unarmoured player", "", barterPiglin, 100, true},
+		{"piglin ignores any gold armour", "item replace entity Slayer armor.feet with minecraft:golden_boots", barterPiglin, 200, false},
+		{"brute hunts a player in gold armour", "item replace entity Slayer armor.head with minecraft:golden_helmet", bruteKind, 100, true},
 	}
-}
-
-func TestAPiglinIgnoresAPlayerWearingAnyGoldArmour(t *testing.T) {
-	t.Parallel()
-	c, playerID, srv := piglinWorld(t)
-	c.ChatCommand("item replace entity Slayer armor.feet with minecraft:golden_boots")
-	c.Settle()
-	p := srv.SpawnMob(barterPiglin, 6.5, 64, 0.5)
-	srv.SetMobBaby(p, false) // the seeded spawn roll may make a baby, which hunts no one
-	if huntsWithin(t, srv, p, playerID, 200) {
-		t.Fatal("the piglin hunts a player wearing golden boots")
-	}
-}
-
-func TestAPiglinBruteHuntsAPlayerInGoldArmour(t *testing.T) {
-	t.Parallel()
-	c, playerID, srv := piglinWorld(t)
-	c.ChatCommand("item replace entity Slayer armor.head with minecraft:golden_helmet")
-	c.Settle()
-	b := srv.SpawnMob(bruteKind, 6.5, 64, 0.5)
-	if !huntsWithin(t, srv, b, playerID, 100) {
-		t.Fatal("the brute never took the gold-armoured player as its target")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c, playerID, srv := piglinWorld(t)
+			if tt.command != "" {
+				c.ChatCommand(tt.command)
+				c.Settle()
+			}
+			p := srv.SpawnMob(tt.kind, 6.5, 64, 0.5)
+			if tt.kind == barterPiglin {
+				srv.SetMobBaby(p, false) // the seeded spawn roll may make a baby, which hunts no one
+			}
+			if got := huntsWithin(t, srv, p, playerID, tt.ticks); got != tt.wantHunts {
+				t.Errorf("hunts = %v, want %v", got, tt.wantHunts)
+			}
+		})
 	}
 }
 
