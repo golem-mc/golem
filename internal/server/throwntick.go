@@ -512,8 +512,11 @@ func (s *Server) thrownHitTarget(fx *thrownEffects, in *thrownTickInputs, tw *th
 			fx.fireballs.strikes = append(fx.fireballs.strikes, b.strikeBullet())
 		}
 	case target.Type == protocol.EntityTypeEndCrystal:
-		fx.crystalHits = append(fx.crystalHits, crystalProjectileHit{w: it.w, crystalID: target.EntityID,
-			ownerID: t.OwnerID, ownerUUID: it.ownerUUID})
+		hit := crystalProjectileHit{w: it.w, crystalID: target.EntityID, ownerID: t.OwnerID, ownerUUID: it.ownerUUID}
+		if t.Kind.IsFireball() {
+			_, hit.damageType = entity.FireballDamage(t.Kind, t.OwnerID != 0, ownerMob || clients[t.OwnerID] != nil)
+		}
+		fx.crystalHits = append(fx.crystalHits, hit)
 	case target.Type == protocol.EntityTypeCushion:
 		fx.cushionHits = append(fx.cushionHits, cushionProjectileHit{w: it.w, id: target.EntityID,
 			shooter: clients[t.OwnerID], mob: ownerMob})

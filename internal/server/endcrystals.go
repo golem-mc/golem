@@ -329,9 +329,14 @@ type crystalProjectileHit struct {
 	crystalID int32
 	ownerID   int32
 	ownerUUID uuid.UUID
+
+	damageType registry.DamageType
 }
 
 func (s *Server) projectileHitEndCrystal(hit crystalProjectileHit) (landed, refused bool) {
+	if hit.damageType.InTag(registry.DamageTypeTagIDIsFire) {
+		return false, true
+	}
 	if s.entityDamageListened() {
 		s.endCrystalsMu.Lock()
 		ent := endCrystalTracker.byIDLocked(s, hit.w, hit.crystalID)
