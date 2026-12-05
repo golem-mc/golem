@@ -93,7 +93,7 @@ func (ws worldScope) summonMobTagged(name string, x, y, z float64, tag nbt.Compo
 	return id, snap.uuid, nil
 }
 
-func summonOrb(s *Server, w *world.World, reason plugin.SpawnReason, _ string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
+func summonOrb(s *Server, w *world.World, _ plugin.SpawnReason, _ string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
 	identity, tagged, err := s.summonIdentity(tag)
 	if err != nil {
 		return 0, uuid.Nil, err
@@ -112,7 +112,7 @@ func summonOrb(s *Server, w *world.World, reason plugin.SpawnReason, _ string, x
 	return it.orb.ID, it.uuid, nil
 }
 
-func summonTNT(s *Server, w *world.World, reason plugin.SpawnReason, _ string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
+func summonTNT(s *Server, w *world.World, _ plugin.SpawnReason, _ string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
 	identity, tagged, err := s.summonIdentity(tag)
 	if err != nil {
 		return 0, uuid.Nil, err
@@ -164,12 +164,4 @@ func summonItem(s *Server, w *world.World, reason plugin.SpawnReason, _ string, 
 	s.registerItem(it)
 	s.itemsSpawned(reason, it)
 	return it.item.ID, it.uuid, nil
-}
-
-func pair(err error, ident func() (int32, uuid.UUID)) (int32, uuid.UUID, error) {
-	if err != nil {
-		return 0, uuid.Nil, err
-	}
-	id, who := ident()
-	return id, who, nil
 }
