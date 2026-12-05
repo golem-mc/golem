@@ -778,9 +778,9 @@ func fluidEntry(name string, tag bool) []string {
 		return []string{name}
 	}
 	switch name {
-	case "minecraft:water":
+	case registry.BlockWater.Name():
 		return []string{"minecraft:water", "minecraft:flowing_water"}
-	case "minecraft:lava":
+	case registry.BlockLava.Name():
 		return []string{"minecraft:lava", "minecraft:flowing_lava"}
 	}
 	return nil
