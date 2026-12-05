@@ -50,6 +50,7 @@ type frameEntity struct {
 }
 
 var frameTracker = trackedKind[*frameEntity, struct{}]{
+	twinAt:       posTwin((*Server).frameTwinAt),
 	unlistOnKill: true,
 	unlisted:     (*Server).removeFrameCellsLocked,
 	setPos: func(s *Server, f *frameEntity, to player.Position) {

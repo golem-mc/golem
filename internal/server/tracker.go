@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"github.com/golem-mc/golem/internal/server/command"
 	"iter"
 	"slices"
 	"sync"
@@ -141,6 +142,7 @@ type trackedKind[B any, S any] struct {
 	id    func(B) int32
 	dead  func(B) bool
 
+	twinAt  func(*Server, B, *dimension, command.Move) B
 	crossed func(s *Server, twin B, at player.Position)
 
 	pose func(B) bodyPose

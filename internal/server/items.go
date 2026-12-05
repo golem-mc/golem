@@ -56,6 +56,7 @@ type itemEntity struct {
 }
 
 var itemTracker = trackedKind[*itemEntity, struct{}]{
+	twinAt:  posTwin((*Server).itemTwinAt),
 	setDead: func(it *itemEntity) { it.item.Dead, it.killed = true, true },
 	hasDead: func(s *Server) *bool { return &s.itemHasDead },
 	label:   "item",
@@ -1349,9 +1350,7 @@ func candleExtinguishSound(x, y, z float64) []byte {
 
 // Hold the item lock while saving a registered item.
 func (s *Server) itemTwinAt(it *itemEntity, to *dimension, pos player.Position) *itemEntity {
-	return tagTwin(itemOfTag(s, to.w, itemTag(it).Entries()), func(twin *itemEntity) {
-		twin.item.SetPos(pos.X, pos.Y+entity.ItemHalfSize, pos.Z)
-	})
+	return tagTwin(itemOfTag(s, to.w, itemTag(it).Entries()), func(twin *itemEntity) { twin.item.SetPos(pos.X, pos.Y+entity.ItemHalfSize, pos.Z) })
 }
 
 func (s *Server) setItemsLocked(items []*itemEntity) {

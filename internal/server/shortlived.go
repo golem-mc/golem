@@ -14,6 +14,7 @@ import (
 )
 
 var fangsTracker = trackedKind[*fangsEntity, struct{}]{
+	twinAt:           (*Server).fangsTwinAt,
 	setDead:          func(it *fangsEntity) { it.fangs.Dead = true },
 	unlistOnKill:     true,
 	invalidatePiston: func(dim *dimension) { dim.pistons.fangs.built = false },
@@ -39,6 +40,7 @@ var fangsTracker = trackedKind[*fangsEntity, struct{}]{
 }
 
 var boltTracker = trackedKind[*boltEntity, struct{}]{
+	twinAt:       (*Server).boltTwinAt,
 	unlistOnKill: true,
 	admitsType:   func(typ string) bool { return typ == boltEntityID },
 	rangeChunks:  registry.EntityTypeLightningBolt.Size().TrackingRange,

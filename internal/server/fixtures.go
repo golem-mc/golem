@@ -54,6 +54,7 @@ type fixtureEntity struct {
 }
 
 var fixtureTracker = trackedKind[*fixtureEntity, struct{}]{
+	twinAt:       posTwin((*Server).fixtureTwinAt),
 	unlistOnKill: true,
 	unlisted:     func(_ *Server, ent *fixtureEntity) { ent.dead = true },
 	admitsType:   entity.FixtureKind,

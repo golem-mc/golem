@@ -58,6 +58,7 @@ type thrownEntity struct {
 }
 
 var thrownTracker = trackedKind[*thrownEntity, struct{}]{
+	twinAt:  posTwin((*Server).thrownTwinAt),
 	isHeld:  func(it *thrownEntity) bool { return it.held },
 	label:   "thrown body",
 	setDead: func(it *thrownEntity) { it.throwable.Dead = true },

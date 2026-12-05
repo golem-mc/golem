@@ -36,6 +36,8 @@ type mannequinEntity struct {
 }
 
 var mannequinTracker = trackedKind[*mannequinEntity, struct{}]{
+	twinAt:           (*Server).mannequinTwinAt,
+	setDead:          func(ent *mannequinEntity) { ent.mannequin.Dead = true },
 	portal:           func(it *mannequinEntity) *rules.EntityPortal { return &it.portal },
 	gatewaySet:       func(_ *Server, it *mannequinEntity, to player.Position) { it.mannequin.SetPos(to.X, to.Y, to.Z) },
 	invalidatePiston: func(dim *dimension) { dim.pistons.mannequins.built = false },

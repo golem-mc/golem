@@ -58,6 +58,7 @@ type cloudShown struct {
 var cloudUnshown = cloudShown{radius: entity.CloudStartRadius}
 
 var cloudTracker = trackedKind[*cloudEntity, cloudShown]{
+	twinAt:       posTwin((*Server).cloudTwinAt),
 	setDead:      func(it *cloudEntity) { it.cloud.Dead = true },
 	unlistOnKill: true,
 	setPos: func(_ *Server, it *cloudEntity, to player.Position) {

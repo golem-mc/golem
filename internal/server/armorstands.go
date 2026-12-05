@@ -41,6 +41,7 @@ type armorStandEntity struct {
 }
 
 var standTracker = trackedKind[*armorStandEntity, *armorStandMeta]{
+	twinAt:           posTwin((*Server).armorStandTwinAt),
 	before:           func(s *Server, ent *armorStandEntity) { s.stopSeatRiding(ent) },
 	setDead:          func(ent *armorStandEntity) { ent.stand.Dead = true },
 	hasDead:          func(s *Server) *bool { return &s.standHasDead },
@@ -1004,9 +1005,7 @@ func (s *Server) summonArmorStand(w *world.World, x, y, z float64, tag nbt.Compo
 
 // Hold the stands lock while saving a registered stand.
 func (s *Server) armorStandTwinAt(ent *armorStandEntity, to *dimension, pos player.Position) *armorStandEntity {
-	return tagTwin(armorStandOfTag(s, to.w, armorStandTag(ent).Entries()), func(twin *armorStandEntity) {
-		twin.stand.SetPos(pos.X, pos.Y, pos.Z)
-	})
+	return tagTwin(armorStandOfTag(s, to.w, armorStandTag(ent).Entries()), func(twin *armorStandEntity) { twin.stand.SetPos(pos.X, pos.Y, pos.Z) })
 }
 
 func (s *Server) teleportArmorStand(ent *armorStandEntity, to player.Position, by string, command bool) {

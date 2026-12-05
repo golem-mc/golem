@@ -35,6 +35,7 @@ type fallingEntity struct {
 }
 
 var fallingTracker = trackedKind[*fallingEntity, struct{}]{
+	twinAt:  posTwin((*Server).fallingTwinAt),
 	setDead: func(it *fallingEntity) { it.fb.Dead = true },
 	hasDead: func(s *Server) *bool { return &s.fallingHasDead },
 	label:   "falling block",
@@ -445,7 +446,5 @@ func (s *Server) playFallingBroken(w *world.World, ev entity.FallingEvent) {
 
 // Hold the falling-block lock while saving a registered body.
 func (s *Server) fallingTwinAt(it *fallingEntity, to *dimension, pos player.Position) *fallingEntity {
-	return tagTwin(fallingOfTag(s, to.w, fallingTag(it).Entries()), func(twin *fallingEntity) {
-		twin.fb.SetPos(pos.X, pos.Y, pos.Z)
-	})
+	return tagTwin(fallingOfTag(s, to.w, fallingTag(it).Entries()), func(twin *fallingEntity) { twin.fb.SetPos(pos.X, pos.Y, pos.Z) })
 }

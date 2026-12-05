@@ -39,6 +39,7 @@ type tntEntity struct {
 }
 
 var tntTracker = trackedKind[*tntEntity, int]{
+	twinAt:  posTwin((*Server).tntTwinAt),
 	setDead: func(it *tntEntity) { it.tnt.Dead = true },
 	hasDead: func(s *Server) *bool { return &s.tntHasDead },
 	label:   "primed tnt",

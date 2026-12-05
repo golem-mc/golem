@@ -47,6 +47,7 @@ type paintingEntity struct {
 }
 
 var paintingTracker = trackedKind[*paintingEntity, struct{}]{
+	twinAt:       posTwin((*Server).paintingTwinAt),
 	unlistOnKill: true,
 	setPos: func(_ *Server, p *paintingEntity, to player.Position) {
 		x, y, z := int32(math.Floor(to.X)), int32(math.Floor(to.Y)), int32(math.Floor(to.Z))

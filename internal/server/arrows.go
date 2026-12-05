@@ -48,7 +48,8 @@ type arrowEntity struct {
 }
 
 var arrowTracker = trackedKind[*arrowEntity, arrowMetadataState]{
-	label: "arrow",
+	twinAt: posTwin((*Server).arrowTwinAt),
+	label:  "arrow",
 	setPos: func(_ *Server, it *arrowEntity, to player.Position) {
 		it.arrow.SetPos(to.X, to.Y, to.Z)
 		it.arrow.VX, it.arrow.VY, it.arrow.VZ = 0, 0, 0
@@ -769,9 +770,7 @@ func (s *Server) spendArrow(it *arrowEntity) {
 
 // Hold the arrow lock while saving a registered arrow.
 func (s *Server) arrowTwinAt(it *arrowEntity, to *dimension, pos player.Position) *arrowEntity {
-	return tagTwin(arrowOfTag(s, to.w, arrowTag(it).Entries()), func(twin *arrowEntity) {
-		twin.arrow.SetPos(pos.X, pos.Y, pos.Z)
-	})
+	return tagTwin(arrowOfTag(s, to.w, arrowTag(it).Entries()), func(twin *arrowEntity) { twin.arrow.SetPos(pos.X, pos.Y, pos.Z) })
 }
 
 type arrowCauldron struct {

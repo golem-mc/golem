@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
@@ -35,6 +36,9 @@ type endCrystalEntity struct {
 }
 
 var endCrystalTracker = trackedKind[*endCrystalEntity, struct{}]{
+	twinAt: func(s *Server, b *endCrystalEntity, to *dimension, m command.Move) *endCrystalEntity {
+		return s.endCrystalTwinAt(b, to.w, m.Pos)
+	},
 	setPos: func(_ *Server, ent *endCrystalEntity, to player.Position) {
 		ent.crystal.SetPos(to.X, to.Y, to.Z)
 		ent.look.yaw, ent.look.pitch = to.Yaw, to.Pitch
