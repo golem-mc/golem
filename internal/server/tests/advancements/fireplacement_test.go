@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: FlintAndSteelItem.useOn, FireChargeItem.useOn
 func TestFireStartingItemsObtainPlacedBlock(t *testing.T) {
 	for _, target := range []string{"fire", "nether_portal", "campfire"} {
 		for _, item := range []string{"flint_and_steel", "fire_charge"} {

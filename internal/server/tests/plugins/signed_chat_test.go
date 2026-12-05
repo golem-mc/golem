@@ -32,7 +32,6 @@ type pluginChatKeyFunc func(context.Context) (*chatsecurity.KeySet, error)
 
 func (f pluginChatKeyFunc) Keys(ctx context.Context) (*chatsecurity.KeySet, error) { return f(ctx) }
 
-// vanilla: SignedMessageChain.Decoder, PlayerList.broadcastChatMessage
 func TestPluginChatPreservesSignedChain(t *testing.T) {
 	t.Parallel()
 	profile := protocol.OfflineUUID("Signed")
@@ -148,7 +147,6 @@ func TestPluginChatPreservesSignedChain(t *testing.T) {
 		servertest.RunTicks(t, srv, 1)
 		var chatPacket []byte
 		if message == "replacement" {
-			// Read raw packet order: a new session before this relay invalidates its old-session signature.
 			for {
 				id, data, err := c.Read()
 				if err != nil {

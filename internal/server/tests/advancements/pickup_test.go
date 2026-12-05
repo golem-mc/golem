@@ -10,12 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// The triggers of a thrown item changing hands: the allay's delivery to its
-// player or onto a note block, and the piglin taking the gold a player threw.
-// vanilla: ServerPlayer.onItemPickup, LivingEntity.onItemPickup, AllayAi.throwItem
-
-// pickupWorld joins a survival player standing at (0.5, 64, 0.5) holding
-// count of item, with the loop held.
 func pickupWorld(t *testing.T, item string, count int32) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Thrower", func(s *server.Server) {
@@ -28,7 +22,6 @@ func pickupWorld(t *testing.T, item string, count int32) (*server.Server, *serve
 	return srv, c
 }
 
-// givenAllay spawns an allay beside the player and hands it the held item.
 func givenAllay(t *testing.T, srv *server.Server, c *servertest.Client) {
 	t.Helper()
 	id := srv.SpawnMob("minecraft:allay", 2.5, 65, 0.5)
@@ -39,9 +32,6 @@ func givenAllay(t *testing.T, srv *server.Server, c *servertest.Client) {
 	}
 }
 
-// TestAnAllayDeliveringToItsPlayerObtainsAllayDeliverItemToPlayer: the
-// player picking up what the allay threw is a thrown_item_picked_up_by_player
-// by an allay.
 func TestAnAllayDeliveringToItsPlayerObtainsAllayDeliverItemToPlayer(t *testing.T) {
 	t.Parallel()
 	srv, c := pickupWorld(t, "minecraft:diamond", 1)

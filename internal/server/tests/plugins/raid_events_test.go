@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Raids.createOrExtendRaid
 func TestPluginRaidTriggerEvent(t *testing.T) {
 	t.Parallel()
 	cancel := true

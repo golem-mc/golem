@@ -12,8 +12,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestListenOnIPv6ServerIP checks that an IPv6 server-ip binds and answers a
-// status ping.
 func TestListenOnIPv6ServerIP(t *testing.T) {
 	t.Parallel()
 	probe, err := net.Listen("tcp", "[::1]:0")

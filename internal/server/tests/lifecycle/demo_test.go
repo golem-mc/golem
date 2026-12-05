@@ -8,11 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestDemoWorldIntroAndLock joins a --demo player: the intro screen comes
-// within 30 ticks, /seed answers "North Carolina".hashCode(), and once the
-// world's game time is past 120500 a dig on an instantly breakable block
-// leaves it standing and demo.reminder follows the attempts.
-// vanilla: DemoMode, WorldOptions.DEMO_OPTIONS
 func TestDemoWorldIntroAndLock(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()

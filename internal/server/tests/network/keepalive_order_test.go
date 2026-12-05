@@ -7,12 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAKeepAliveFollowsTheTicksEntityUpdates checks that the keep-alive
-// exchange runs after the entity pass, so a ping is stamped just before the
-// flush that sends it and a slow entity pass does not count toward the
-// client's latency: in a tick that both pings and moves a falling chicken,
-// the move comes first.
-// vanilla: MinecraftServer.tickChildren (tickConnection after the levels)
 func TestAKeepAliveFollowsTheTicksEntityUpdates(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Pinger")

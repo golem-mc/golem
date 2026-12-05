@@ -133,7 +133,6 @@ func TestPluginItemEntityEventsCancelThenAllow(t *testing.T) {
 	})
 }
 
-// vanilla: ItemEntity.mergeWithNeighbours
 func TestItemMergeOrderAcrossWorldsAfterGroupShrinks(t *testing.T) {
 	t.Parallel()
 	var host plugin.Server
@@ -166,8 +165,6 @@ func TestItemMergeOrderAcrossWorldsAfterGroupShrinks(t *testing.T) {
 
 	foreign := drop(other, 1.9, 33)
 	scanner := drop(over, 1.9, 21)
-	// The first neighbour is in the next grid cell. The second is in the
-	// scanner's cell but was registered later. Only one can fit.
 	first := drop(over, 2.2, 33)
 	second := drop(over, 1.7, 33)
 	for range 40 {

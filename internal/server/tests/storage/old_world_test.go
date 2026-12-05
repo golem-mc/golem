@@ -17,19 +17,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// oldWorld copies a region file a vanilla server of an older version wrote
-// into a fresh world's root, where that version kept the overworld's
-// regions, and returns the world's directory and the copied file's path once
-// the server has moved it.
-//
-// The fixtures hold chunks (0,0) and (1,0) of a superflat world with these
-// commands run, Y being -60 for 1.18.2 and 4 for 1.16.5:
-//
-//	setblock 2 Y 2 oak_sign[rotation=0]{Text1:'{"text":"Hello"}',Text2:'{"text":"golem","color":"red"}',Color:"blue",GlowingText:1b}
-//	setblock 4 Y 2 chest[facing=north]{Items:[{Slot:0b,id:"minecraft:diamond",Count:5b},{Slot:3b,id:"minecraft:grass",Count:12b}]}
-//	setblock 6 Y 2 grass
-//	setblock 18 Y 2 chest[facing=north]{Items:[{Slot:0b,id:"minecraft:diamond_sword",Count:1b,tag:{Enchantments:[{id:"minecraft:sharpness",lvl:5s}]}}]}
-//	setblock 18 Y 4 stone
 func oldWorld(t *testing.T, fixture string) (level, region string) {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("testdata", fixture))
@@ -46,8 +33,6 @@ func oldWorld(t *testing.T, fixture string) (level, region string) {
 	return level, filepath.Join(level, "dimensions", "minecraft", "overworld", "region", "r.0.0.mca")
 }
 
-// signFront reads a sign's saved front text: its lines as stored, its dye
-// colour and its glow.
 func signFront(t *testing.T, tag nbt.Compound) (messages []string, color string, glowing bool) {
 	t.Helper()
 	front, ok := nbt.Get[nbt.Compound](tag, "front_text")
@@ -63,8 +48,6 @@ func signFront(t *testing.T, tag nbt.Compound) (messages []string, color string,
 	return messages, string(c), g != 0
 }
 
-// chestItems reads a chest's saved stacks as "id xCount [enchantment levels]"
-// by slot, read through /data get block.
 func chestItems(t *testing.T, srv *server.Server, x, y, z int32) map[int8]string {
 	t.Helper()
 	chest, ok := srv.BlockEntityTagAt(x, y, z)
@@ -87,14 +70,6 @@ func chestItems(t *testing.T, srv *server.Server, x, y, z int32) map[int8]string
 	return got
 }
 
-// A vanilla 26.3 server run over both fixtures (chunks forceloaded, read with
-// /data get block) reports these chests, and the stone at (18,y,4):
-//
-//	sign (2,y,2): front messages Hello, {color:red,text:golem}, "", ""; colour blue;
-//	              glowing 1 (1.18.2 only); short_grass at (6,y,2) over grass_block
-//
-//	(4,y,2):  [{Slot:0b,id:"minecraft:diamond",count:5},{Slot:3b,id:"minecraft:short_grass",count:12}]
-//	(18,y,2): [{Slot:0b,id:"minecraft:diamond_sword",count:1,components:{"minecraft:enchantments":{"minecraft:sharpness":5}}}]
 var (
 	wantPlainChest = map[int8]string{0: "minecraft:diamond x5", 3: "minecraft:short_grass x12"}
 	wantSwordChest = map[int8]string{0: "minecraft:diamond_sword x1 map[minecraft:enchantments:map[minecraft:sharpness:5]]"}
@@ -185,11 +160,6 @@ func TestAVanillaWorldLoadsItsChunks(t *testing.T) {
 	}
 }
 
-// TestAVanilla1_16_5WorldKeepsItsEntitiesAndSpawner loads a region file
-// vanilla 1.16.5 wrote with entities and a spawner in the chunk's own record:
-// the blocks load, the spawner holds its entity in the weighted shape, and
-// the entities reach the entity region upgraded, with the zombie as vanilla
-// 26.3 reads it: named, 40 max health, 30 health, speed II, sword and helmet.
 func TestAVanilla1_16_5WorldKeepsItsEntitiesAndSpawner(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -213,7 +183,6 @@ func TestAVanilla1_16_5WorldKeepsItsEntitiesAndSpawner(t *testing.T) {
 	if id, _ := nbt.Get[nbt.String](entity, "id"); id != "minecraft:zombie" {
 		t.Errorf("SpawnData.entity.id = %q, want minecraft:zombie (spawner %v)", id, spawner)
 	}
-	// Wake the entities so shutdown saves them from their live state.
 	servertest.RunTicks(t, srv, 1)
 	srv.Shutdown()
 
@@ -251,7 +220,6 @@ func TestAVanilla1_16_5WorldKeepsItsEntitiesAndSpawner(t *testing.T) {
 
 func checkBob(t *testing.T, e nbt.Compound) {
 	t.Helper()
-	// vanilla: ComponentSerialization.CODEC can collapse a plain component to a string.
 	if name := protocol.PlainTextOf(e["CustomName"]); name != "Bob" {
 		t.Errorf("CustomName = %q, want Bob (tag %v)", name, e["CustomName"])
 	}
@@ -289,9 +257,6 @@ func checkBob(t *testing.T, e nbt.Compound) {
 	}
 }
 
-// TestAVanilla1_16_5WorldDropsItsEntitiesFromTheChunk checks a loaded 1.16.5
-// chunk is rewritten without the entities list its record held, which the
-// entity region now owns, so a mob killed later is not moved in a second time.
 func TestAVanilla1_16_5WorldDropsItsEntitiesFromTheChunk(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()

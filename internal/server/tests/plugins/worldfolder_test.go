@@ -19,7 +19,6 @@ const folderSeed = 4242
 
 var folderKey = plugin.Key{Namespace: "test", Path: "folder"}
 
-// writeFixtureLevel writes a level.dat holding the seed and spawn.
 func writeFixtureLevel(t *testing.T, dir string) {
 	t.Helper()
 	data := nbt.Compound{
@@ -74,12 +73,10 @@ func column(srv *server.Server, dim string, x, z int32) (col [8]uint16) {
 	return col
 }
 
-// vanilla: LevelStorageSource.createAccess, PrimaryLevelData
 func TestPluginCreateWorldFromFolderCurrentLayout(t *testing.T) {
 	testWorldFromFolder(t, filepath.Join("dimensions", "minecraft", "overworld"))
 }
 
-// vanilla: LevelStorageSource.createAccess, DimensionStorageFileFix
 func TestPluginCreateWorldFromFolderLegacyLayout(t *testing.T) {
 	testWorldFromFolder(t, "")
 }
@@ -90,7 +87,6 @@ func testWorldFromFolder(t *testing.T, layout string) {
 	srv, h, run := worldPlugin(t, cfg)
 	goldState := uint16(registry.BlockGoldBlock.DefaultState())
 
-	// The fixture's chunk comes from a vanilla world of the same seed.
 	srcKey := plugin.Key{Namespace: "test", Path: "src"}
 	var src plugin.World
 	run(func() {
@@ -113,7 +109,6 @@ func testWorldFromFolder(t *testing.T, layout string) {
 	}
 	srcDir := filepath.Join(cfg.LevelName, "dimensions", "test", "src")
 
-	// A reference of the seed's terrain far from the fixture.
 	refKey := plugin.Key{Namespace: "test", Path: "ref"}
 	var ref plugin.World
 	run(func() {

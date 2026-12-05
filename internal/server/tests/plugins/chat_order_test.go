@@ -21,7 +21,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// vanilla: ServerGamePacketListenerImpl.chatMessageChain, SignedMessageValidator.KeyBased
 func TestPluginChatOrdersSignedCommandsAndFailures(t *testing.T) {
 	t.Parallel()
 	profile := protocol.OfflineUUID("Signed")

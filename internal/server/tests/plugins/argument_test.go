@@ -12,8 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: BlockPosArgument, Vec3Argument, BlockStateArgument, ItemArgument,
-// ComponentArgument, DimensionArgument, EntityArgument.
 func TestPluginWorldCommandArguments(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

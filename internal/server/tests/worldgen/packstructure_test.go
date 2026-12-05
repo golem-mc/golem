@@ -68,11 +68,6 @@ func packTemplate(t *testing.T) []byte {
 	return zipped.Bytes()
 }
 
-// TestPackJigsawStructureGenerates starts an overworld with a data pack that
-// defines a jigsaw structure with a one-template start pool and a
-// random_spread set of spacing 4 and separation 2, then checks /locate finds
-// it, its template stands in the located chunk and /place structure builds it.
-// The pack tables are process-wide, so the test is not parallel.
 func TestPackJigsawStructureGenerates(t *testing.T) {
 	t.Cleanup(func() { world.ApplyPackWorldgen(world.PackWorldgen{}) })
 	servertest.LimitGeneration(t)
@@ -111,8 +106,6 @@ func TestPackJigsawStructureGenerates(t *testing.T) {
 	servertest.AwaitChunksSettled(t, srv)
 	srv.StopTick()
 
-	// The chunk the player stands in is loaded; (1, 1) is not a start, so
-	// the slab appears only when placed.
 	if got := goldAround(srv, 32, 32); got != 0 {
 		t.Fatalf("%d gold blocks around (32, 32) before /place structure, want 0", got)
 	}
@@ -145,7 +138,6 @@ func TestPackJigsawStructureGenerates(t *testing.T) {
 		t.Fatal("/locate structure test:slab sent no coordinates")
 	}
 
-	// Generating the located chunk places the slab at its start.
 	c.ChatCommand("tp @s " + strconv.Itoa(int(x)) + " 120 " + strconv.Itoa(int(z)))
 	srv.StartTick()
 	servertest.UntilTicks(t, srv, 300, "the located structure's slab to generate", func() bool {
@@ -180,7 +172,6 @@ func TestPackJigsawStructureGenerates(t *testing.T) {
 	}
 }
 
-// goldAround counts the gold blocks at y 99 within 4 blocks of (x, z).
 func goldAround(srv *server.Server, x, z int32) int {
 	n := 0
 	for dx := int32(-4); dx <= 4; dx++ {

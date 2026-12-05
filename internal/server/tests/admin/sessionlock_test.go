@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 )
 
-// TestASecondServerCannotOpenAHeldWorldFolder checks that a server takes the
-// session lock on its world folder: a second server on the same folder fails
-// with the vanilla already-locked text rather than running beside the first,
-// and stopping the first lets the next one in.
 func TestASecondServerCannotOpenAHeldWorldFolder(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

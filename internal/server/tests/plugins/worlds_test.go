@@ -14,8 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// flatGen fills y 0..3 with stone and spawns at (8, 4, 8). Populate writes
-// one block inside the chunk and one 16 blocks away, which is dropped.
 type flatGen struct {
 	populated    atomic.Int32
 	panicOnChunk atomic.Bool
@@ -73,7 +71,6 @@ func unloadFlat(t *testing.T, run func(func()), h plugin.Server, w plugin.World,
 	return err
 }
 
-// vanilla: MinecraftServer.createLevels
 func TestPluginCreateWorldFlat(t *testing.T) {
 	t.Parallel()
 	_, h, run := worldPlugin(t, servertest.BlockTestConfig())
@@ -119,8 +116,6 @@ func TestPluginCreateWorldSeed(t *testing.T) {
 	})
 }
 
-// vanilla: ServerLevel.save
-// Not parallel: it flakes under the CPU contention of the parallel tests.
 func TestPluginWorldSaveReload(t *testing.T) {
 	cfg := servertest.BlockTestConfig()
 	srv, h, run := worldPlugin(t, cfg)
@@ -180,7 +175,6 @@ func TestPluginWorldSaveReload(t *testing.T) {
 	}
 }
 
-// vanilla: ServerPlayer.teleport, PlayerList.respawn
 func TestPluginWorldTravelAndUnload(t *testing.T) {
 	t.Parallel()
 	srv, h, run, c := worldEffectsPlugin(t)
@@ -265,8 +259,6 @@ func keepInventoryRule(t *testing.T, h plugin.Server) plugin.GameRule {
 	return id
 }
 
-// A rule set on a plugin world is that world's alone, and survives an unload.
-// vanilla: GameRules (per-world table here, copied from the overworld on creation)
 func TestPluginWorldOwnGameRules(t *testing.T) {
 	t.Parallel()
 	_, h, run := worldPlugin(t, servertest.BlockTestConfig())
@@ -305,8 +297,6 @@ func TestPluginWorldOwnGameRules(t *testing.T) {
 	})
 }
 
-// A death in a plugin world follows that world's keep_inventory.
-// vanilla: ServerPlayer.die
 func TestPluginWorldDeathKeepsOwnRule(t *testing.T) {
 	t.Parallel()
 	var h plugin.Server
@@ -339,9 +329,6 @@ func TestPluginWorldDeathKeepsOwnRule(t *testing.T) {
 	}
 }
 
-// /gamerule and execute-in target a plugin world's own table, reach only its
-// players, and dimension switches sync the three client-side rule flags.
-// vanilla: GameRuleCommand, MinecraftServer.onGameRuleChanged
 func TestPluginWorldGameRuleCommandAndClientFlags(t *testing.T) {
 	t.Parallel()
 	var h plugin.Server
@@ -366,7 +353,6 @@ func TestPluginWorldGameRuleCommandAndClientFlags(t *testing.T) {
 
 	w := createFlat(t, run, h, &flatGen{})
 
-	// execute in <plugin world> reads and writes that world's rules alone.
 	op.ChatCommand("execute in test:flat run gamerule keep_inventory true")
 	servertest.AwaitCommandFeedback(t, op, "commands.gamerule.set", "keep_inventory", "true")
 	op.ChatCommand("execute in test:flat run gamerule keep_inventory")
@@ -374,8 +360,6 @@ func TestPluginWorldGameRuleCommandAndClientFlags(t *testing.T) {
 	op.ChatCommand("gamerule keep_inventory")
 	servertest.AwaitCommandFeedback(t, op, "commands.gamerule.query", "keep_inventory", "false")
 
-	// Set all three client-side rules on the plugin world while both players
-	// are in the overworld, then move Op into the plugin world.
 	run(func() {
 		for _, name := range []string{"immediate_respawn", "limited_crafting", "reduced_debug_info"} {
 			id, ok := h.Registries().GameRule(plugin.MinecraftKey(name))
@@ -417,7 +401,6 @@ func TestPluginWorldGameRuleCommandAndClientFlags(t *testing.T) {
 			gotRespawn, gotCrafting, gotDebug)
 	}
 
-	// /gamerule run inside the plugin world updates its own clock and audience.
 	op.ChatCommand("gamerule advance_time false")
 	op.ExpectPlay(protocol.IDPlayUpdateTime)
 	servertest.AwaitCommandFeedback(t, op, "commands.gamerule.set", "advance_time", "false")
@@ -450,8 +433,6 @@ func TestPluginWorldGameRuleCommandAndClientFlags(t *testing.T) {
 		}
 	})
 
-	// Returning to the overworld resets the two flags that still differ and
-	// skips immediate_respawn, which now matches.
 	srv.MovePlayerToDimension("Op", "minecraft:overworld", 0.5, 4, 0.5)
 	var resetRespawn, resetCrafting, resetDebug bool
 	op.SettleAndCollect(func(id int32, data []byte) {
@@ -482,7 +463,6 @@ func TestPluginWorldGameRuleCommandAndClientFlags(t *testing.T) {
 	}
 }
 
-// vanilla: WorldPresets.Bootstrap (FLAT), FlatLevelGeneratorSettings.getDefault
 func TestPluginCreateWorldFlatType(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())
@@ -510,7 +490,6 @@ func TestPluginCreateWorldFlatType(t *testing.T) {
 	}
 }
 
-// vanilla: FlatLevelGeneratorSettings.CODEC
 func TestPluginCreateWorldFlatSettings(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())
@@ -531,7 +510,6 @@ func TestPluginCreateWorldFlatSettings(t *testing.T) {
 	}
 }
 
-// vanilla: FixedBiomeSource
 func TestPluginCreateWorldBiome(t *testing.T) {
 	t.Parallel()
 	_, h, run := worldPlugin(t, servertest.BlockTestConfig())
@@ -547,7 +525,6 @@ func TestPluginCreateWorldBiome(t *testing.T) {
 	})
 }
 
-// A reload with plain options rebuilds the world from the saved options.
 func TestPluginCreateWorldReloadKeepsOptions(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())
@@ -627,7 +604,6 @@ func TestPluginWorldFolder(t *testing.T) {
 	})
 }
 
-// vanilla: MinecraftServer.setInitialSpawn, BonusChestFeature.place
 func TestPluginCreateWorldBonusChest(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -701,8 +677,6 @@ func TestPluginCreateWorldBonusChest(t *testing.T) {
 		t.Errorf("plugin_world.dat BonusChest = %v (ok=%v), want true", meta.Gen.BonusChest, ok)
 	}
 
-	// Reloading an existing world with BonusChest: true must not add a second chest,
-	// and reloading with BonusChest: false preserves the saved meta flag.
 	if err := unloadFlat(t, run, h, w, true); err != nil {
 		t.Fatal(err)
 	}
@@ -737,7 +711,6 @@ func TestPluginCreateWorldBonusChest(t *testing.T) {
 		t.Errorf("plugin_world.dat BonusChest after plain reload = %v (ok=%v), want true", meta.Gen.BonusChest, ok)
 	}
 
-	// A new world without BonusChest gets no chest, and reloading it with BonusChest: true adds none.
 	plainKey := plugin.Key{Namespace: "test", Path: "nobonus"}
 	run(func() {
 		var err error
@@ -772,9 +745,6 @@ func TestPluginCreateWorldBonusChest(t *testing.T) {
 	}
 }
 
-// A bed in a plugin-created overworld-type world passes the night for the
-// sleepers there, though an awake player in the main overworld has no bearing.
-// vanilla: ServerLevel.tick (sleepStatus), ServerLevel.updateSleepingPlayerList
 func TestPluginWorldSleepSkipsNight(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -790,7 +760,6 @@ func TestPluginWorldSleepSkipsNight(t *testing.T) {
 	servertest.HoldTicks(t, srv)
 
 	w := createFlat(t, run, h, &flatGen{})
-	// Held ticks can finish before the chunk sender loads the arrival chunk.
 	run(func() { w.AddTicket(plugin.ChunkPos{}, 0) })
 	if !srv.SetBlockInDimension("test:flat", 10, 4, 9, servertest.BedStateName("red", "head", "south")) ||
 		!srv.SetBlockInDimension("test:flat", 10, 4, 8, servertest.BedStateName("red", "foot", "south")) {
@@ -816,8 +785,6 @@ func TestPluginWorldSleepSkipsNight(t *testing.T) {
 	}
 }
 
-// Opening a plugin world runs no overworld spawn search of its own: creation
-// searches once, a reopen not at all and keeps the plugin's spawn.
 func TestPluginNormalWorldReopenSkipsSpawnSearch(t *testing.T) {
 	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())
 	_ = srv

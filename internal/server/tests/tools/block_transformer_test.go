@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Item.useOn, BlockItem.useOn, HoneycombItem.useOn, ShearsItem.useOn,
-// CompassItem.useOn, MapItem.useOn
 func TestBlockTransformerRespectsUseOnOverrides(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Transformer", servertest.OpsListing(t, "Transformer"))
@@ -35,7 +33,6 @@ func TestBlockTransformerRespectsUseOnOverrides(t *testing.T) {
 		{"filled_map", "shovel", "grass_block", "dirt_path", "air", "air"},
 		{"dirt", "hoe", "grass_block", "grass_block", "air", "dirt"},
 		{"dirt", "axe", "oak_log", "oak_log", "air", "dirt"},
-		// A seed cannot place its crop on grass, so BlockItem calls Item.useOn.
 		{"wheat_seeds", "hoe", "grass_block", "farmland", "air", "air"},
 		{"dirt", "axe", "oak_log", "stripped_oak_log", "stone", "stone"},
 		{"shears", "axe", "weeping_vines", "weeping_vines", "air", "air"},
@@ -79,7 +76,6 @@ func TestBlockTransformerRespectsUseOnOverrides(t *testing.T) {
 	})
 }
 
-// vanilla: BoneMealItem.useOn, GrassBlock.performBonemeal
 func TestBlockTransformerBoneMealGrowsWithoutTilling(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gardener", servertest.OpsListing(t, "Gardener"))

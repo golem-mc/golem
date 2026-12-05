@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// TestRainDousesABurningPlayerInTheOpen is the control for the roof test: the
-// same rain puts the same fire out where the sky falls on the body.
 func TestRainDousesABurningPlayerInTheOpen(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.SurvivalTestConfig(), "Camper")

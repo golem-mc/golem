@@ -12,24 +12,16 @@ import (
 	"github.com/google/uuid"
 )
 
-// usercacheRecord is one line of usercache.json, in the shape the vanilla
-// server writes.
 type usercacheRecord struct {
 	UUID      string `json:"uuid"`
 	Name      string `json:"name"`
 	ExpiresOn string `json:"expiresOn"`
 }
 
-// usercacheStamp is the stamp vanilla's own adds write: a month out, in the
-// layout every server list file shares.
 func usercacheStamp() string {
 	return time.Now().AddDate(0, 1, 0).Format("2006-01-02 15:04:05 -0700")
 }
 
-// usercacheAt points the server's user cache at a file of the test's own,
-// seeded with the entries given, so that a test does not write usercache.json
-// into the working directory the package's tests share. The file is first read
-// when a join or a name lookup reaches for the cache.
 func usercacheAt(t *testing.T, records ...usercacheRecord) func(*server.Server) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "usercache.json")
@@ -37,9 +29,6 @@ func usercacheAt(t *testing.T, records ...usercacheRecord) func(*server.Server) 
 	return func(s *server.Server) { s.SetUsercacheFile(path) }
 }
 
-// TestUsercacheKeepsJoinedPlayers joins two players and reads usercache.json
-// back: both are kept, the one who joined last first, and each entry carries
-// their UUID, their name and a stamp a month out.
 func TestUsercacheKeepsJoinedPlayers(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -56,8 +45,6 @@ func TestUsercacheKeepsJoinedPlayers(t *testing.T) {
 	if records[1].Name != "Alice" || records[1].UUID != protocol.OfflineUUID("Alice").String() {
 		t.Errorf("second usercache entry = %+v, want Alice", records[1])
 	}
-	// A month is 28 to 31 days; AddDate would overflow Oct 31 into Dec 1,
-	// while the cache clamps to the end of the next month.
 	now := time.Now()
 	earliest, latest := now.AddDate(0, 0, 28), now.AddDate(0, 0, 31)
 	for _, record := range records {
@@ -72,12 +59,6 @@ func TestUsercacheKeepsJoinedPlayers(t *testing.T) {
 	}
 }
 
-// TestUsercacheResolvesPlayersWhoLeft runs the profile-argument commands on
-// Bob, who has joined and left, under a casing his name was not joined with:
-// the pair the cache kept answers, not an offline-UUID of the typed word —
-// which is the identity no command could find once Bob has left. In online
-// mode the offline fallback is not there at all, and the cache is the only
-// source.
 func TestUsercacheResolvesPlayersWhoLeft(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -95,8 +76,6 @@ func TestUsercacheResolvesPlayersWhoLeft(t *testing.T) {
 	alice.ExpectPlayerRemoved(bobID, "Bob")
 	alice.ExpectAnnouncement("multiplayer.player.left", "Bob")
 
-	// Op first: the operator list is not one a player argument reads, so the
-	// resolution reaches the cache on its own.
 	alice.ChatCommand("op bob")
 	alice.ExpectCommandFeedbackText("commands.op.success", protocol.Text{Text: "Bob"})
 	ops := servertest.ReadListFile[servertest.OpRecord](t, srv.OpsFile())
@@ -123,10 +102,6 @@ func TestUsercacheResolvesPlayersWhoLeft(t *testing.T) {
 	alice.Disconnect()
 }
 
-// TestUsercacheDropsUnreadableEntries seeds the file with an entry whose UUID
-// does not parse and one whose stamp does not, then joins a player: the next
-// write drops both, as vanilla's load would, rather than carrying them
-// forever and counting them against the MRU limit.
 func TestUsercacheDropsUnreadableEntries(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -141,15 +116,11 @@ func TestUsercacheDropsUnreadableEntries(t *testing.T) {
 	}
 }
 
-// TestUsercacheSurvivesRestart runs the second half of the cache's contract:
-// a restarted server reads usercache.json, and the runs' own joins and an
-// entry planted before the restart both still resolve through it.
 func TestUsercacheSurvivesRestart(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 
-	// A UUID no name derives offline, standing in for an authenticated join.
 	steve := uuid.Must(uuid.NewRandom())
 	dir := t.TempDir()
 	usercachePath := filepath.Join(dir, "usercache.json")
@@ -191,7 +162,6 @@ func TestUsercacheSurvivesRestart(t *testing.T) {
 	if len(ops) != 1 || ops[0].UUID != steve.String() || ops[0].Name != "Steve" {
 		t.Errorf("ops.json = %+v, want Steve under the UUID the cache holds", ops)
 	}
-	// The restart reads the cache without rewriting it: Steve's own stamp survives.
 	entries := servertest.ReadListFile[usercacheRecord](t, srv2.UsercacheFile())
 	if len(entries) != 2 || entries[0].Name != "Alice" || entries[1].Name != "Steve" ||
 		entries[1].ExpiresOn != seed[0].ExpiresOn {

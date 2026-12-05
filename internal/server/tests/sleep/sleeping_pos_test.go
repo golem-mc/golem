@@ -9,14 +9,12 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: AbstractBedBlock.useWithoutItem, LivingEntity.addAdditionalSaveData
 func TestSleepingPlayerDataNamesTheBedHeadUntilWake(t *testing.T) {
 	t.Parallel()
 	const name = "Actor"
 	cfg := servertest.SurvivalConfig()
 	cfg.LevelName = t.TempDir()
 	file := servertest.PlayerFile(cfg.LevelName, name)
-	// A rejoining player starts awake even if their previous save was taken in bed.
 	servertest.WritePlayerFile(t, file, nbt.Compound{"sleeping_pos": nbt.IntArray{3, 64, 2}})
 	srv, c := servertest.Join(t, cfg, name, servertest.OpsListing(t, name))
 	servertest.HoldTicks(t, srv)

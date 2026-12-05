@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// vanilla: Projectile.onHit, AbstractArrow.onHitEntity
 func TestPluginProjectileHitEvent(t *testing.T) {
 	t.Parallel()
 	cancel, asked := true, 0

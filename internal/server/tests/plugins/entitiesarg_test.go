@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// vanilla: EntityArgument, EntitySelector, CommandSourceStack.getEntity
 func TestPluginEntitiesArgument(t *testing.T) {
 	t.Parallel()
 	var many, single []plugin.Entity
@@ -90,8 +89,6 @@ func TestPluginEntitiesArgument(t *testing.T) {
 	}
 }
 
-// entitiesError expects a command failure carrying the translation key,
-// followed by its context line.
 func entitiesError(t *testing.T, srv *server.Server, c *servertest.Client, key string) {
 	t.Helper()
 	first, _ := protocol.ReadText(protocol.NewReader(c.ExpectWithinTicks(srv, 4, protocol.IDPlaySystemChat)))
@@ -102,8 +99,6 @@ func entitiesError(t *testing.T, srv *server.Server, c *servertest.Client, key s
 	c.ExpectWithinTicks(srv, 4, protocol.IDPlaySystemChat)
 }
 
-// hoverHasTranslation is textHasTranslation through hover texts, where a
-// syntax error carries its message.
 func hoverHasTranslation(text protocol.Text, key string) bool {
 	if textHasTranslation(text, key) || text.HoverText != nil && hoverHasTranslation(*text.HoverText, key) {
 		return true

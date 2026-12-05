@@ -11,12 +11,8 @@ import (
 
 const pipelineSeed = 12345
 
-// A 3x3 includes the initial chunk and all unfinished neighbours whose protos
-// must survive a restart, plus fluid cells crossing chunk borders.
 const pipelineReach = 1
 
-// holdWindow generates order's chunks one at a time, then holds them all;
-// the caller calls release.
 func holdWindow(w *world.World, order []world.ChunkPos) (release func()) {
 	for _, pos := range order {
 		w.Acquire(pos)
@@ -32,18 +28,6 @@ func holdWindow(w *world.World, order []world.ChunkPos) (release func()) {
 	}
 }
 
-// springCells are the fluid source cells of the chunks in the window, which
-// the caller holds; only springs and the aquifer fill write fluids into these
-// chunks' cave walls. A sea plant and a waterlogged glow lichen stand in
-// water, and ice is a frozen top cell, so all count as water: which of two
-// neighbouring chunks' features claims a cell, and so whether the sea freezes
-// there, depends on who decorated first. Whether a lush-cave patch is placed
-// at all depends on what neighbours wrote first, because its ground columns
-// read their blocks and one random serves all of a placed feature's attempts
-// in a chunk. So a fluid cell within two blocks of a pool block in this world
-// or in any of others is poolCell. The chunks holding mineshaft blocks are
-// returned too.
-// vanilla: WaterloggedVegetationPatchFeature, ChunkGenerator.applyBiomeDecoration
 func springCells(t *testing.T, w *world.World, window []world.ChunkPos, others ...*world.World) (map[[3]int32]uint16, map[world.ChunkPos]bool) {
 	t.Helper()
 	water, _ := registry.FindState("minecraft:water", nil)
@@ -79,26 +63,19 @@ func springCells(t *testing.T, w *world.World, window []world.ChunkPos, others .
 	return cells, mineshafts
 }
 
-// mineshaftOnly are blocks only a mineshaft writes. A piece reads the blocks
-// its chunk holds when it is placed, which depends on which neighbours
-// decorated into the chunk first, so a chunk with one is not compared.
-// vanilla: StructureStart.placeInChunk
 var mineshaftOnly = [registry.BlockCount]bool{
 	registry.BlockCobweb: true, registry.BlockRail: true,
 	registry.BlockSpawner: true, registry.BlockIronChain: true,
 }
 
-// poolCell marks a fluid cell touching a pool; no block state is 0 and fluid.
 const poolCell uint16 = 0
 
-// poolBlocks are what a waterlogged vegetation patch's pool is made of.
 var poolBlocks = [registry.BlockCount]bool{
 	registry.BlockClay: true, registry.BlockMossBlock: true,
 	registry.BlockBigDripleaf: true, registry.BlockBigDripleafStem: true,
 	registry.BlockSmallDripleaf: true,
 }
 
-// nearPool reports whether a pool block stands within two blocks of a cell.
 func nearPool(w *world.World, x, y, z int32) bool {
 	for dx := int32(-2); dx <= 2; dx++ {
 		for dy := int32(-2); dy <= 2; dy++ {
@@ -112,7 +89,6 @@ func nearPool(w *world.World, x, y, z int32) bool {
 	return false
 }
 
-// seaPlants are the blocks that stand in for a water cell.
 var seaPlants = [registry.BlockCount]bool{
 	registry.BlockSeagrass: true, registry.BlockTallSeagrass: true,
 	registry.BlockKelp: true, registry.BlockKelpPlant: true, registry.BlockSeaPickle: true,
@@ -136,8 +112,6 @@ func windowChunks(reverse bool) []world.ChunkPos {
 
 func openPipelineWorld(t *testing.T, dir string) *world.World {
 	t.Helper()
-	// These comparisons cover fluid decoration and proto persistence, without
-	// structures whose block writes depend on their neighbours' decoration order.
 	gen := world.NewOverworldGenerator(pipelineSeed)
 	gen.DisableStructures()
 	w, err := world.NewWorld(dir, gen)
@@ -147,11 +121,6 @@ func openPipelineWorld(t *testing.T, dir string) *world.World {
 	return w
 }
 
-// A chunk's decoration is the same in either order the chunks around it were
-// generated in, except around lush-cave pools, because each is decorated from its 3x3's shaped terrain and a
-// seed set from its own corner. Springs also reach across chunk borders, which
-// shows in a source standing on a border column.
-// vanilla: ChunkGenerator.applyBiomeDecoration
 func TestOverworldDecorationIsIndependentOfGenerationOrder(t *testing.T) {
 	t.Parallel()
 	forward := openPipelineWorld(t, t.TempDir())

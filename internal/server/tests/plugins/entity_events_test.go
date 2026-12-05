@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: PrimedTnt.explode, ServerExplosion.explode
 func TestPluginEntityExplosionEvents(t *testing.T) {
 	t.Parallel()
 	var primed, exploded int
@@ -43,7 +42,6 @@ func TestPluginEntityExplosionEvents(t *testing.T) {
 	}
 }
 
-// vanilla: ItemEntity.tick
 func TestPluginEntityRemoveEvent(t *testing.T) {
 	t.Parallel()
 	var got []plugin.RemoveCause
@@ -60,7 +58,6 @@ func TestPluginEntityRemoveEvent(t *testing.T) {
 	}
 }
 
-// vanilla: Animal.spawnChildFromBreeding
 func TestPluginEntityBreedEvent(t *testing.T) {
 	t.Parallel()
 	cancel, asked := true, 0
@@ -89,13 +86,11 @@ func TestPluginEntityBreedEvent(t *testing.T) {
 	srv.SetMobInLove(a, 600)
 	srv.SetMobInLoveBy(b, 600, "Victim")
 	ticksUntil(t, srv, "the calf is born", func() bool { srv.TickMobs(1); return srv.MobCount() == 3 })
-	// The first parent has no cause: the partner's online breeder is passed.
 	if breeder != "Victim" {
 		t.Errorf("breeder %q, want Victim", breeder)
 	}
 }
 
-// vanilla: PiglinAi.stopHoldingOffHandItem
 func TestPluginPiglinBarterEvent(t *testing.T) {
 	t.Parallel()
 	cancel, asked := true, 0
@@ -124,7 +119,6 @@ func TestPluginPiglinBarterEvent(t *testing.T) {
 	}
 }
 
-// vanilla: HangingEntityItem.useOn
 func TestPluginHangingPlaceEvent(t *testing.T) {
 	t.Parallel()
 	cancel, asked := true, 0
@@ -151,7 +145,6 @@ func TestPluginHangingPlaceEvent(t *testing.T) {
 	}
 }
 
-// vanilla: Villager.updateTrades
 func TestPluginVillagerAcquireTradeEvent(t *testing.T) {
 	t.Parallel()
 	asked := 0

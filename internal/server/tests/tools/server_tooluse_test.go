@@ -58,8 +58,6 @@ func TestToolUseTransformsABlock(t *testing.T) {
 	}
 }
 
-// TestAnAxeTakesTheWaxOff: waxed copper loses its wax and keeps its state
-// otherwise, with the wax-off sound and particles (level event 3004).
 func TestAnAxeTakesTheWaxOff(t *testing.T) {
 	t.Parallel()
 	srv, actor, watcher := servertest.ToolScene(t, "minecraft:iron_axe")
@@ -83,9 +81,6 @@ func TestAnAxeTakesTheWaxOff(t *testing.T) {
 	}
 }
 
-// TestAShieldInTheOffHandHoldsTheAxeBack: a main-hand axe with a shield
-// in the off hand is a block, not a strip, unless the player sneaks.
-// vanilla: AxeItem.playerHasBlockingItemUseIntent
 func TestAShieldInTheOffHandHoldsTheAxeBack(t *testing.T) {
 	t.Parallel()
 	srv, actor, _ := servertest.ToolScene(t, "minecraft:iron_axe")
@@ -111,9 +106,6 @@ func TestAShieldInTheOffHandHoldsTheAxeBack(t *testing.T) {
 	}
 }
 
-// shieldHoldsBack clicks grass with tool and a shield in the off hand: the
-// grass stays and the tool unworn, then a sneaking click turns it into the
-// block named into.
 func shieldHoldsBack(t *testing.T, tool, into string) {
 	t.Helper()
 	srv, actor, _ := servertest.ToolScene(t, tool)
@@ -139,8 +131,6 @@ func shieldHoldsBack(t *testing.T, tool, into string) {
 	}
 }
 
-// TestAShovelPutsOutACampfire: a lit campfire goes out, and everyone gets
-// the extinguish event (1009).
 func TestAShovelPutsOutACampfire(t *testing.T) {
 	t.Parallel()
 	srv, actor, watcher := servertest.ToolScene(t, "minecraft:iron_shovel")
@@ -158,9 +148,6 @@ func TestAShovelPutsOutACampfire(t *testing.T) {
 	}
 }
 
-// TestShearsCarveAPumpkin: the carved face turns to the clicked side, or to
-// the player on a top click; four seeds land out of that side and the
-// shears take one wear. vanilla: PumpkinBlock.useItemOn
 func TestShearsCarveAPumpkin(t *testing.T) {
 	t.Parallel()
 	srv, actor, watcher := servertest.ToolScene(t, "minecraft:shears")
@@ -186,8 +173,6 @@ func TestShearsCarveAPumpkin(t *testing.T) {
 		t.Errorf("the watcher heard %v, want one block.pumpkin.carve", h.Sounds)
 	}
 
-	// From the top, the face turns to the player: yaw 0 looks south, so the
-	// carving faces north.
 	srv.SetBlock(5, 64, 0, pumpkin)
 	actor.PlaceBlockAt(5, 64, 0, protocol.FaceTop, 1)
 	actor.Settle()
@@ -196,9 +181,6 @@ func TestShearsCarveAPumpkin(t *testing.T) {
 	}
 }
 
-// TestAHoneycombWaxesCopper: the waxed form keeps the state, the others get
-// the wax-on event (3003, which carries its own sound), and one honeycomb
-// is spent. vanilla: HoneycombItem.useOn
 func TestAHoneycombWaxesCopper(t *testing.T) {
 	t.Parallel()
 	srv, actor, watcher := servertest.ToolScene(t, "minecraft:honeycomb")
@@ -222,10 +204,6 @@ func TestAHoneycombWaxesCopper(t *testing.T) {
 	}
 }
 
-// TestRipeBerriesArePicked: a ripe sweet berry bush gives two or three
-// berries and drops back to age 1; a berried cave vine gives one glow berry
-// and loses its berries. vanilla: SweetBerryBushBlock.useWithoutItem,
-// CaveVines.use
 func TestRipeBerriesArePicked(t *testing.T) {
 	t.Parallel()
 	srv, actor, watcher := servertest.ToolScene(t, "minecraft:stick")
@@ -268,17 +246,11 @@ func TestRipeBerriesArePicked(t *testing.T) {
 	}
 }
 
-// toolRolls is what one pick and two carves rolled on a seeded scene: the
-// pitch the pick's sound went out at, and the motion each carve threw its
-// seeds with.
 type toolRolls struct {
 	pitch      float32
 	velocities [][3]float64
 }
 
-// rolledToolWork runs a ripe-berry pick and two pumpkin carves on a scene
-// of the test's own seed, reading the pick's pitch and the seeds' motion
-// off the watcher's wire.
 func rolledToolWork(t *testing.T) toolRolls {
 	t.Helper()
 	srv, actor, watcher := servertest.ToolScene(t, "minecraft:stick")
@@ -337,10 +309,6 @@ func rolledToolWork(t *testing.T) toolRolls {
 	return rolls
 }
 
-// TestAFireChargeLightsFireAndLightableBlocks: a charge used on a stone top
-// puts fire above it, lights a candle, an unlit campfire and a candle cake
-// in place, and each takes one charge and plays the fire charge sound.
-// vanilla: FireChargeItem.useOn
 func TestAFireChargeLightsFireAndLightableBlocks(t *testing.T) {
 	t.Parallel()
 	srv, actor, watcher := servertest.ToolScene(t, "minecraft:fire_charge")
@@ -388,11 +356,6 @@ func TestAFireChargeLightsFireAndLightableBlocks(t *testing.T) {
 	}
 }
 
-// TestAFireToolLightsAPortalFrameWithItsSound: a fire charge or a flint and
-// steel used on the floor of a complete obsidian frame fills it with portal
-// blocks and plays the tool's sound to the watcher; the fire charge's user
-// hears it too, the flint and steel's does not.
-// vanilla: FireChargeItem.useOn, FlintAndSteelItem.useOn
 func TestAFireToolLightsAPortalFrameWithItsSound(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -429,9 +392,6 @@ func TestAFireToolLightsAPortalFrameWithItsSound(t *testing.T) {
 	}
 }
 
-// TestShearsAndBottlesHarvestAFullHive: shears take three honeycomb and one
-// wear, a glass bottle becomes a honey bottle, both empty the hive, and a
-// hive below level 5 is left alone. vanilla: BeehiveBlock.useItemOn
 func TestShearsAndBottlesHarvestAFullHive(t *testing.T) {
 	t.Parallel()
 	srv, actor, _ := servertest.ToolScene(t, "minecraft:shears")

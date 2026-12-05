@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestBlastPushesFallingBlockFromEyeHeight checks the blast's push on a
-// falling block is directed from its eye, 0.833 above the feet.
-// vanilla: ServerExplosion.hurtEntities
 func TestBlastPushesFallingBlockFromEyeHeight(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()

@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestLocalCoordinates moves and summons with ^left ^up ^forwards positions,
-// which are measured from the source's anchor along its rotation; the
-// expected places are where a vanilla server put the same commands.
 func TestLocalCoordinates(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SpawningTestConfig()
@@ -23,8 +20,6 @@ func TestLocalCoordinates(t *testing.T) {
 	servertest.AwaitCommandFeedbackText(t, c, "commands.teleport.success.location.single",
 		servertest.PlayerDisplayComponent("Testificate"),
 		protocol.Text{Text: "0.500000"}, protocol.Text{Text: "64.000000"}, protocol.Text{Text: "1.500000"})
-	// The sine table's cosine of a right angle is not quite 0, here as in
-	// vanilla, so the x is only 0.5 to the feedback's six places.
 	if pos := servertest.ExpectTeleport(t, c); servertest.FormatCoordForTest(pos.X) != "0.500000" || pos.Y != 64 || pos.Z != 1.5 {
 		t.Errorf("teleport = %v, want (0.5, 64, 1.5)", pos)
 	}

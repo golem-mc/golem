@@ -8,13 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// The distance and block-entry triggers: the player moves through the world
-// and the criterion is read off the player's progress.
-
-// TestTravellingFarThroughTheNetherObtainsSubspaceBubble crosses into the
-// nether and back twice: a return 100 blocks from where the player left the
-// overworld does not obtain fast_travel, one over 7000 blocks away does.
-// vanilla: ServerPlayer.triggerDimensionChangeTriggers, DistanceTrigger
 func TestTravellingFarThroughTheNetherObtainsSubspaceBubble(t *testing.T) {
 	t.Parallel()
 	const fast = "minecraft:nether/fast_travel"
@@ -33,8 +26,6 @@ func TestTravellingFarThroughTheNetherObtainsSubspaceBubble(t *testing.T) {
 	}
 }
 
-// fallInto falls the player from above the build limit, in ten-block steps,
-// into water placed with its surface at landY.
 func fallInto(t *testing.T, name string, landY int32) *server.Server {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), name)
@@ -51,10 +42,6 @@ func fallInto(t *testing.T, name string, landY int32) *server.Server {
 	return srv
 }
 
-// TestFallingFromWorldHeightIntoWaterObtainsCavesAndCliffs falls from above
-// the build limit into water: landing at y 0 does not obtain
-// fall_from_world_height, landing at the bottom of the world does.
-// vanilla: ServerPlayer.resetFallDistance, DistanceTrigger
 func TestFallingFromWorldHeightIntoWaterObtainsCavesAndCliffs(t *testing.T) {
 	t.Parallel()
 	const cliffs = "minecraft:adventure/fall_from_world_height"

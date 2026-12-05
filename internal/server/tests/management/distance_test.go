@@ -10,13 +10,10 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// vanilla: DedicatedServer.setViewDistance, PlayerList.setViewDistance,
-// ChunkMap.setServerViewDistance, DedicatedServer.setSimulationDistance
 func TestServerSettingsDistances(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.ManagementConfig(offline()), servertest.WriteAdminFiles(t, nil, nil, nil))
 	c := servertest.ManagementClientFor(t, srv)
-	// The fake client asks for a render distance of 4.
 	alex := connect()
 	alex.JoinAs("Alex")
 	pos := alex.Pos()
@@ -37,8 +34,6 @@ func TestServerSettingsDistances(t *testing.T) {
 
 	sameJSON(t, "view_distance", result(t, c, "serversettings/view_distance", nil), `10`)
 	sameJSON(t, "view_distance/set 2", result(t, c, "serversettings/view_distance/set", []any{2}), `2`)
-	// A connection ping can beat the independent chunk sender. Read both the
-	// radius and the complete unload ring, without discarding either one's packets.
 	radiusSeen, far := false, 0
 	if !alex.ReadTicks(srv, 20, func(id int32, data []byte) bool {
 		switch id {

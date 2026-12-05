@@ -13,7 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// writeOldLevelDat writes a pre-1.16 level.dat naming generatorName in dir.
 func writeOldLevelDat(t *testing.T, dir, generatorName string, options nbt.Compound) {
 	t.Helper()
 	data := nbt.Compound{
@@ -36,7 +35,6 @@ func writeOldLevelDat(t *testing.T, dir, generatorName string, options nbt.Compo
 	}
 }
 
-// startOldWorld is the config of a server on dir with the default level-type.
 func startOldWorld(t *testing.T, dir string) (cfg *config.Config) {
 	cfg = config.Default()
 	cfg.OnlineMode = false
@@ -45,15 +43,10 @@ func startOldWorld(t *testing.T, dir string) (cfg *config.Config) {
 	return cfg
 }
 
-// TestAFlatWorldSavedBeforeThe116KeepsItsLayers loads a 1.15 superflat
-// level.dat with the default level-type: a chunk never generated is still
-// the saved layers, from y=0 as before 1.18.
-// vanilla: WorldGenSettingsFix.fix, WorldGenSettingsHeightAndBiomeFix
 func TestAFlatWorldSavedBeforeThe116KeepsItsLayers(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	layer := func(block string, height int8) nbt.Tag {
-		// 1.14 and 1.15 wrote the height as a byte.
 		return nbt.Compound{"block": nbt.String(block), "height": nbt.Byte(height)}
 	}
 	writeOldLevelDat(t, dir, "flat", nbt.Compound{

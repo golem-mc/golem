@@ -12,12 +12,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestCompressionOffJoinsWithoutSetCompression checks the negative end of
-// network-compression-threshold: the login is answered with Login Success
-// alone — no Set Compression packet in front of it, and its frame bare of the
-// size prefix the compressed format puts there — and the join that follows,
-// registries to chunks, travels the plain format both ends read without
-// being told to.
 func TestCompressionOffJoinsWithoutSetCompression(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -50,17 +44,10 @@ func TestCompressionOffJoinsWithoutSetCompression(t *testing.T) {
 	c.Configure()
 	c.EnterWorld("Testificate")
 
-	// A message both ways proves the connection still plays: the server
-	// reads what the client sends and relays its own back.
 	c.Chat("hello")
 	c.ExpectChat("Testificate", "hello")
 }
 
-// TestCompressionThresholdDeflatesPacketsPastIt checks what a positive
-// network-compression-threshold buys on the wire: the packets below it ride
-// with the compressed format's zero size prefix, and the first one past it —
-// the first registry list, which runs to hundreds of bytes — arrives
-// deflated, carrying its real size in front.
 func TestCompressionThresholdDeflatesPacketsPastIt(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -69,8 +56,6 @@ func TestCompressionThresholdDeflatesPacketsPastIt(t *testing.T) {
 	_, c := servertest.Dial(t, cfg)
 	c.SendLoginStart("Testificate")
 
-	// Set Compression itself is written before the switch, so it is a plain
-	// frame.
 	r := protocol.NewReader(c.RawFrame())
 	if got := r.ReadVarInt(); got != protocol.IDSetCompression {
 		t.Fatalf("first packet of the login = 0x%02X, want set compression", got)
@@ -80,8 +65,6 @@ func TestCompressionThresholdDeflatesPacketsPastIt(t *testing.T) {
 	}
 	c.Conn.EnableCompression(64)
 
-	// The login success is below the threshold: the size prefix says zero
-	// and the packet itself follows bare.
 	r = protocol.NewReader(c.RawFrame())
 	if got := r.ReadVarInt(); got != 0 {
 		t.Fatalf("login success size prefix = %d, want 0 (below the threshold)", got)
@@ -94,13 +77,8 @@ func TestCompressionThresholdDeflatesPacketsPastIt(t *testing.T) {
 		t.Errorf("login success name = %q, want %q", got, "Testificate")
 	}
 
-	// Everything the client writes from here on carries the size prefix
-	// too, so the connection has to agree with the compressed format.
 	c.Send(protocol.IDLoginAcknowledged, nil)
 
-	// The configuration opens with the brand and the known packs, both far
-	// below the threshold; the known pack is answered for the registries to
-	// start arriving.
 	var namespace, pack, version string
 	for {
 		r = protocol.NewReader(c.RawFrame())
@@ -128,8 +106,6 @@ func TestCompressionThresholdDeflatesPacketsPastIt(t *testing.T) {
 		b.PutString(version)
 	})
 
-	// The registries start with the biome list, hundreds of bytes: the first
-	// frame past the threshold, which has to be deflated.
 	for {
 		frame := c.RawFrame()
 		r = protocol.NewReader(frame)
@@ -161,9 +137,6 @@ func TestCompressionThresholdDeflatesPacketsPastIt(t *testing.T) {
 	}
 }
 
-// sendDeflated writes a compressed-format frame by hand that declares size
-// bytes for a payload it deflates from body, which Client.Conn cannot
-// produce: its writer declares the true size.
 func sendDeflated(c *servertest.Client, size int32, body []byte) {
 	c.T.Helper()
 	var z bytes.Buffer
@@ -185,11 +158,6 @@ func sendDeflated(c *servertest.Client, size int32, body []byte) {
 	}
 }
 
-// TestCompressedFrameBelowThresholdDisconnects checks that a deflated frame
-// declaring fewer bytes than the threshold ends the connection with the
-// decoder's message, where a size of zero would have been the way to send
-// it plain.
-// vanilla: CompressionDecoder.decode
 func TestCompressedFrameBelowThresholdDisconnects(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()

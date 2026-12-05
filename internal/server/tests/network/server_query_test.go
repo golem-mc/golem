@@ -16,9 +16,6 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 )
 
-// queryConfig is the configuration the query tests run in: the query
-// listener on, and a MOTD, port and address of their own so the stat
-// answers carry values a test can tell apart.
 func queryConfig() *config.Config {
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -30,10 +27,6 @@ func queryConfig() *config.Config {
 	return cfg
 }
 
-// startQueryConn opens a UDP socket on a free local port and runs the
-// server's query answering loop on it, the socket Listen opens when
-// enable-query is on. The test owns the socket the way the connection tests
-// own their listeners, and so knows the port it is answered on.
 func startQueryConn(t *testing.T, srv *server.Server) *net.UDPAddr {
 	t.Helper()
 	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
@@ -45,7 +38,6 @@ func startQueryConn(t *testing.T, srv *server.Server) *net.UDPAddr {
 	return conn.LocalAddr().(*net.UDPAddr)
 }
 
-// dialQuery dials the UDP socket a query client would use.
 func dialQuery(t *testing.T, addr *net.UDPAddr) *net.UDPConn {
 	t.Helper()
 	conn, err := net.DialUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)}, addr)
@@ -56,9 +48,6 @@ func dialQuery(t *testing.T, addr *net.UDPAddr) *net.UDPConn {
 	return conn
 }
 
-// queryReply reads one datagram within the wait, or returns nil when none
-// arrives: the answer to a request the server hears, the silence to one it
-// does not.
 func queryReply(t *testing.T, conn *net.UDPConn, wait time.Duration) []byte {
 	t.Helper()
 	if err := conn.SetReadDeadline(time.Now().Add(wait)); err != nil {
@@ -72,9 +61,6 @@ func queryReply(t *testing.T, conn *net.UDPConn, wait time.Duration) []byte {
 	return buf[:n]
 }
 
-// queryHandshake mints a challenge token and returns it. Every answer the
-// following stats get carries this handshake's session before its own: the
-// server files the session with the token, not with the stat.
 func queryHandshake(t *testing.T, conn *net.UDPConn, session [4]byte) int32 {
 	t.Helper()
 	if _, err := conn.Write(append([]byte{0xFE, 0xFD, 0x09}, session[:]...)); err != nil {
@@ -100,9 +86,6 @@ func queryHandshake(t *testing.T, conn *net.UDPConn, session [4]byte) int32 {
 	return int32(token)
 }
 
-// statRequest builds a stat datagram: the session, the challenge token it
-// must carry big-endian, and one NUL per byte of padding asked for. Four
-// bytes of it are a full stat; none is a basic one.
 func statRequest(session [4]byte, token int32, padding int) []byte {
 	b := make([]byte, 0, 15)
 	b = append(b, 0xFE, 0xFD, 0x00)
@@ -111,7 +94,6 @@ func statRequest(session [4]byte, token int32, padding int) []byte {
 	return append(b, make([]byte, padding)...)
 }
 
-// queryCString reads one NUL-terminated field off the front of data.
 func queryCString(t *testing.T, data []byte) (string, []byte) {
 	t.Helper()
 	end := bytes.IndexByte(data, 0)
@@ -121,8 +103,6 @@ func queryCString(t *testing.T, data []byte) (string, []byte) {
 	return string(data[:end]), data[end+1:]
 }
 
-// expectTypeAndSession fails unless the answer carries the stat type and the
-// session given, and returns the rest of it.
 func expectTypeAndSession(t *testing.T, reply []byte, session [4]byte) []byte {
 	t.Helper()
 	if reply[0] != 0x00 {
@@ -134,8 +114,6 @@ func expectTypeAndSession(t *testing.T, reply []byte, session [4]byte) []byte {
 	return reply[5:]
 }
 
-// TestQueryHandshakeReturnsChallengeToken checks the handshake: a token in
-// decimal digits, in vanilla's 24-bit range, with the session echoed.
 func TestQueryHandshakeReturnsChallengeToken(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Start(t, queryConfig())
@@ -148,10 +126,6 @@ func TestQueryHandshakeReturnsChallengeToken(t *testing.T) {
 	queryHandshake(t, q, [4]byte{4, 3, 2, 1})
 }
 
-// TestQueryBasicStat checks the basic stat answers: the MOTD, game type,
-// map, player counts, port and host address, in that order, the port alone
-// little endian. A datagram whose length is anything but fifteen bytes
-// still answers the basic form, the length vanilla tells the two apart by.
 func TestQueryBasicStat(t *testing.T) {
 	t.Parallel()
 	cfg := queryConfig()
@@ -193,7 +167,6 @@ func TestQueryBasicStat(t *testing.T) {
 		t.Errorf("basic stat carried %q after the host", rest)
 	}
 
-	// One byte too many is still the short form.
 	if _, err := q.Write(statRequest(session, token, 1)); err != nil {
 		t.Fatalf("send a padded basic stat: %v", err)
 	}
@@ -204,10 +177,6 @@ func TestQueryBasicStat(t *testing.T) {
 	}
 }
 
-// TestQueryFullStatListsThePlayerNames checks the full stat answers: the
-// rule set with the MOTD, map, counts, port and address the basic stat also
-// carries, and the names of everyone online. The four bytes that ask for
-// the full form are counted, not read: any four answer the same.
 func TestQueryFullStatListsThePlayerNames(t *testing.T) {
 	t.Parallel()
 	cfg := queryConfig()
@@ -299,7 +268,6 @@ func TestQueryFullStatListsThePlayerNames(t *testing.T) {
 		t.Errorf("full stat carried %q after the players", rest)
 	}
 
-	// The padding is a length, not content to check.
 	if _, err := q.Write(append(statRequest(session, token, 0), 1, 2, 3, 4)); err != nil {
 		t.Fatalf("send a full stat with other padding: %v", err)
 	}
@@ -312,16 +280,12 @@ func TestQueryFullStatListsThePlayerNames(t *testing.T) {
 	}
 }
 
-// TestQueryNeedsTheChallengeToken checks the silence: a stat is answered
-// only with the token the address's latest handshake minted, and a datagram
-// that is not a handshake or a stat is not answered at all.
 func TestQueryNeedsTheChallengeToken(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Start(t, queryConfig())
 	q := dialQuery(t, startQueryConn(t, srv))
 	session := [4]byte{1, 2, 3, 4}
 
-	// No handshake happened yet, so no token has been minted to carry.
 	if _, err := q.Write(statRequest(session, 1234, 0)); err != nil {
 		t.Fatalf("send a stat without a handshake: %v", err)
 	}
@@ -329,7 +293,6 @@ func TestQueryNeedsTheChallengeToken(t *testing.T) {
 		t.Errorf("a stat without a handshake answered: %q", got)
 	}
 
-	// An unknown type is not answered.
 	if _, err := q.Write(append([]byte{0xFE, 0xFD, 0x42}, session[:]...)); err != nil {
 		t.Fatalf("send an unknown type: %v", err)
 	}
@@ -340,8 +303,6 @@ func TestQueryNeedsTheChallengeToken(t *testing.T) {
 	token := queryHandshake(t, q, session)
 	now := queryHandshake(t, q, session) // replaces the token with a fresh one
 
-	// A datagram too short to carry a token is refused even though its
-	// address has a live one.
 	if _, err := q.Write(statRequest(session, now, 0)[:9]); err != nil {
 		t.Fatalf("send a short stat: %v", err)
 	}

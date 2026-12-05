@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestMineshaftCartWakesWithAnimalsAndKeepsLoot generates seed 3's cart and
-// surface herd in the same chunk, then reloads the pending loot before opening it.
 func TestMineshaftCartWakesWithAnimalsAndKeepsLoot(t *testing.T) {
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -55,7 +53,6 @@ func TestMineshaftCartWakesWithAnimalsAndKeepsLoot(t *testing.T) {
 			if tag["LootTable"] != nbt.String("minecraft:chests/abandoned_mineshaft") || tag["LootTableSeed"] != nbt.Long(lootSeed) {
 				t.Fatalf("pending loot: %v", tag)
 			}
-			// The first physics step settles the cart onto its rail.
 			if cy := float64(p.Items[1].(nbt.Double)); cy < y-0.6 || cy > y {
 				t.Fatalf("cart height %v", p)
 			}

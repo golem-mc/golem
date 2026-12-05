@@ -15,7 +15,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// sameJSON fails unless got and want decode to the same value.
 func sameJSON(t *testing.T, what string, got []byte, want string) {
 	t.Helper()
 	var g, w any
@@ -37,7 +36,6 @@ func newManagementServer(t *testing.T) *server.Server {
 	return servertest.NewTestServer(t, cfg)
 }
 
-// vanilla: AuthenticationHandler.performSecurityChecks, sendUnauthorizedResponse
 func TestTransportAuth(t *testing.T) {
 	t.Parallel()
 	srv := newManagementServer(t)
@@ -49,8 +47,6 @@ func TestTransportAuth(t *testing.T) {
 	}{
 		"no key":     {http.Header{}, "Missing API key"},
 		"bad bearer": {http.Header{"Authorization": {"Bearer nope"}}, "Invalid API key"},
-		// A Bearer header is checked alone: a good subprotocol key does not
-		// rescue a bad one.
 		"bad bearer, good subprotocol": {http.Header{"Authorization": {"Bearer nope"},
 			"Sec-Websocket-Protocol": {"minecraft-v1," + key}, "Origin": {servertest.ManagementOrigin}}, "Invalid API key"},
 		"subprotocol without origin": {http.Header{"Sec-Websocket-Protocol": {"minecraft-v1," + key}}, "Origin Not Allowed"},
@@ -65,7 +61,6 @@ func TestTransportAuth(t *testing.T) {
 			t.Errorf("%s: status %s, want 401", name, resp.Status)
 			continue
 		}
-		// ReadResponse moves Connection: close into resp.Close.
 		if ct := resp.Header.Get("Content-Type"); ct != "application/json" || !resp.Close {
 			t.Errorf("%s: Content-Type %q, Connection: close %v", name, ct, resp.Close)
 		}
@@ -96,7 +91,6 @@ func TestTransportAuth(t *testing.T) {
 	c.Barrier()
 }
 
-// vanilla: Connection.handleJsonObject, handleIncomingRequest, dispatchIncomingRequest
 func TestEnvelope(t *testing.T) {
 	t.Parallel()
 	srv := newManagementServer(t)
@@ -113,7 +107,6 @@ func TestEnvelope(t *testing.T) {
 			`{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request","data":"Invalid request id - only String, Number and NULL supported"}}`},
 		{`5`, `{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request"}}`},
 		{`{"jsonrpc":"2.0","id":3}`, `{"jsonrpc":"2.0","id":3,"error":{"code":-32600,"message":"Invalid Request"}}`},
-		// An explicit null id is a request, answered with id null.
 		{`{"jsonrpc":"2.0","id":null,"method":"minecraft:x"}`,
 			`{"jsonrpc":"2.0","id":null,"error":{"code":-32601,"message":"Method not found","data":"Method not found: minecraft:x"}}`},
 		{`{"jsonrpc":"2.0","id":"s","method":"minecraft:x"}`,
@@ -139,7 +132,6 @@ func TestEnvelope(t *testing.T) {
 		t.Errorf("not json: got %s, want a -32700 with id null and data", raw)
 	}
 
-	// A notification and an unasked response get no answer.
 	c.Send(`{"jsonrpc":"2.0","method":"minecraft:x"}`)
 	c.Send(`{"jsonrpc":"2.0","id":7,"result":true}`)
 	c.Barrier()
@@ -150,8 +142,6 @@ func TestEnvelope(t *testing.T) {
 	}
 }
 
-// TestListenServesManagement binds both ports on 127.0.0.1 through Listen.
-// vanilla: JsonRpc.create, ManagementServer.start
 func TestListenServesManagement(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.ManagementConfig(config.Default())
@@ -172,8 +162,6 @@ func TestListenServesManagement(t *testing.T) {
 	if c == nil {
 		t.Fatalf("dial %s: status %s, want 101", addr, resp.Status)
 	}
-	// A connection opened during startup is told the start, as vanilla's is:
-	// JsonRpc.create binds before DedicatedServer.initServer notifies.
 	c.BarrierAllowing("minecraft:notification/server/started")
 
 	srv.RequestStop()

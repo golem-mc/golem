@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: Frog.playStepSound, Parrot.playStepSound, Axolotl.getSwimSound
 func TestMobMovementUsesKindSounds(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -42,8 +41,6 @@ func TestMobMovementUsesKindSounds(t *testing.T) {
 			if tc.water {
 				y, motion = 65, 1
 			}
-			// An initial velocity drives real travel, including the parrot's
-			// separate control, without depending on a random wander goal.
 			c.ChatCommand(fmt.Sprintf("summon %s 2.5 %d 3.5 {Motion:[%gd,0d,0d],OnGround:1b,PersistenceRequired:1b}", tc.kind, y, motion))
 			mob := c.ExpectMobSpawn(tc.etype)
 			c.Settle()

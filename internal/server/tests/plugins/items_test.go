@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: ItemStack.CODEC, ItemParser, MaxStackSize.
 func TestPluginItemsParseFormat(t *testing.T) {
 	t.Parallel()
 	_, h, run := worldPlugin(t, servertest.BlockTestConfig())
@@ -71,7 +70,6 @@ func TestPluginItemsParseFormat(t *testing.T) {
 	})
 }
 
-// vanilla: EnchantmentHelper.enchantItem.
 func TestPluginItemsEnchant(t *testing.T) {
 	t.Parallel()
 	_, h, run := worldPlugin(t, servertest.BlockTestConfig())

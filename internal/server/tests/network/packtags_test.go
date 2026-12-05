@@ -11,10 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestConfigurationSendsPackTags checks that Update Tags carries a data pack's
-// block tag next to the built-in ones, with a replaced tag cut down to the
-// pack's entries.
-// vanilla: TagLoader, TagNetworkSerialization
 func TestConfigurationSendsPackTags(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -74,7 +70,6 @@ func containsID(ids []int32, id int32) bool {
 	return slices.Contains(ids, id)
 }
 
-// registryTagsOf reads one registry's section of an Update Tags payload.
 func registryTagsOf(t *testing.T, data []byte, want string) map[string][]int32 {
 	t.Helper()
 	r := protocol.NewReader(data)

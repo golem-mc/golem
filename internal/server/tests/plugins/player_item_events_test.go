@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: ServerPlayer.completeUsingItem
 func TestPluginItemConsumeCancelKeepsTheMeal(t *testing.T) {
 	t.Parallel()
 	var consumed int
@@ -57,7 +56,6 @@ func TestPluginItemConsumeCancelKeepsTheMeal(t *testing.T) {
 	}
 }
 
-// vanilla: BucketItem.use
 func TestPluginBucketCancelAndResult(t *testing.T) {
 	t.Parallel()
 	var events int
@@ -95,7 +93,6 @@ func TestPluginBucketCancelAndResult(t *testing.T) {
 	}
 }
 
-// vanilla: ServerPlayer.startSleepInBed
 func TestPluginBedEnterResultAndLeave(t *testing.T) {
 	t.Parallel()
 	var enters, leaves int
@@ -121,8 +118,6 @@ func TestPluginBedEnterResultAndLeave(t *testing.T) {
 	if result != plugin.BedNotPossibleNow || srv.Sleeping("Miner") {
 		t.Fatalf("by day: result %v, sleeping %v, want NotPossibleNow and awake", result, srv.Sleeping("Miner"))
 	}
-	// By night nothing refuses and the sleeper stays down, so the leave below
-	// is the only one.
 	cancel = false
 	srv.SetDayTime(14000)
 	c.UseBlock(2, 64, 1)
@@ -137,7 +132,6 @@ func TestPluginBedEnterResultAndLeave(t *testing.T) {
 	}
 }
 
-// useDown sends Use Item looking straight down.
 func useDown(c *servertest.Client) {
 	c.Send(protocol.IDPlayUseItem, func(b *protocol.Buffer) {
 		b.PutVarInt(protocol.HandMain)
@@ -147,7 +141,6 @@ func useDown(c *servertest.Client) {
 	})
 }
 
-// vanilla: Player.giveExperiencePoints, ServerPlayer.setExperienceLevels
 func TestPluginExpAndLevelChange(t *testing.T) {
 	t.Parallel()
 	var exps, levels int
@@ -172,7 +165,6 @@ func TestPluginExpAndLevelChange(t *testing.T) {
 	_ = srv
 }
 
-// vanilla: PlayerAdvancements.award
 func TestPluginAdvancementDoneEvent(t *testing.T) {
 	t.Parallel()
 	var done int
@@ -197,7 +189,6 @@ func TestPluginAdvancementDoneEvent(t *testing.T) {
 	}
 }
 
-// vanilla: ServerPlayerGameMode.handleBlockBreakAction
 func TestPluginLeftClickBlockAndAir(t *testing.T) {
 	t.Parallel()
 	var blocks, airs int
@@ -222,7 +213,6 @@ func TestPluginLeftClickBlockAndAir(t *testing.T) {
 	fired(t, srv, c, "left click in the air", &airs, 1)
 }
 
-// vanilla: ServerPlayer.drop
 func TestPluginDropItemCancelKeepsTheStack(t *testing.T) {
 	t.Parallel()
 	var drops int
@@ -250,7 +240,6 @@ func TestPluginDropItemCancelKeepsTheStack(t *testing.T) {
 	}
 }
 
-// editBook sends Edit Book for the hotbar slot 0.
 func editBook(c *servertest.Client, pages []string, title string) {
 	c.Send(protocol.IDPlayEditBook, func(b *protocol.Buffer) {
 		b.PutVarInt(0)
@@ -263,7 +252,6 @@ func editBook(c *servertest.Client, pages []string, title string) {
 	})
 }
 
-// vanilla: ServerGamePacketListenerImpl.handleEditBook
 func TestPluginEditBookCancelAndTitle(t *testing.T) {
 	t.Parallel()
 	var edits int
@@ -294,7 +282,6 @@ func TestPluginEditBookCancelAndTitle(t *testing.T) {
 	}
 }
 
-// vanilla: Sheep.shear
 func TestPluginShearEntityCancelAndDrops(t *testing.T) {
 	t.Parallel()
 	var shears int
@@ -324,9 +311,6 @@ func TestPluginShearEntityCancelAndDrops(t *testing.T) {
 	}
 }
 
-// A listener that swaps the target for a piston head before the pour lands
-// still gets the head's removal hook: the base behind it goes with it.
-// vanilla: BucketItem.emptyContents, PistonHeadBlock.affectNeighborsAfterRemoval
 func TestPluginBucketListenerReplacedTargetRunsRemovalHook(t *testing.T) {
 	t.Parallel()
 	var events int

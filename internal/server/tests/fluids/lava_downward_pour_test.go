@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: FlowingFluid.getNewLiquid, LavaFluid.canConvertToSource
 func TestSupportedDownwardLavaPourRespectsSourceConversion(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Actor",
@@ -24,15 +23,12 @@ func TestSupportedDownwardLavaPourRespectsSourceConversion(t *testing.T) {
 		y    = 64
 		z    = 4
 	)
-	// The harness flat world has stone at y=63, supporting both landing cells.
 	for _, x := range []int32{offX, onX} {
 		if name, _ := servertest.StateProps(srv.BlockAt(x, y-1, z)); name != "minecraft:stone" {
 			t.Fatalf("floor at (%d,%d,%d) = %s, want minecraft:stone", x, y-1, z, name)
 		}
 	}
 
-	// Stagger the upper sources by one tick and place the side sources one tick
-	// later so each landing cell pours before its side sources spread.
 	srv.SetGameRule("lava_source_conversion", false)
 	servertest.Setblock(t, c, offX, y+1, z, "lava")
 	servertest.RunTicks(t, srv, 1)

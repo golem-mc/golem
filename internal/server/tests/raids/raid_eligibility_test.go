@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: Raider.finalizeSpawn
 func TestOnlyNonNaturalWitchesJoinRaids(t *testing.T) {
 	t.Parallel()
 	srv, c, bell := village(t, rules.DifficultyNormal)

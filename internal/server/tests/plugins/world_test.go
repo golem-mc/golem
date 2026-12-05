@@ -68,8 +68,6 @@ func TestPluginWorldDiscovery(t *testing.T) {
 	})
 }
 
-// vanilla: Level.getDefaultClockTime, MinecraftServer.setWeatherParameters,
-// MinecraftServer.onGameRuleChanged, PlayerList.addWorldborderListener.
 func TestPluginWorldControlsAndPackets(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -102,7 +100,6 @@ func TestPluginWorldControlsAndPackets(t *testing.T) {
 		}
 	})
 	clocks := map[int32]int64{}
-	// A packet may carry only some clocks: read until both set ones arrived.
 	overClock, endClock := registry.MustID("minecraft:world_clock", "minecraft:overworld"), registry.MustID("minecraft:world_clock", "minecraft:the_end")
 	for range 8 {
 		if clocks[overClock] == 6000 && clocks[endClock] == 12345 {
@@ -299,7 +296,6 @@ func TestPluginWeatherAndWorldSaveReload(t *testing.T) {
 		w.SetGameRule(id, 1)
 		w.Save(true)
 	})
-	// Check the explicit save before shutdown gets a chance to save again.
 	level, err := world.LoadLevel(cfg.LevelName)
 	if err != nil || level.Spawn.X != 10 || level.Spawn.Yaw != 45 {
 		t.Fatalf("saved spawn: %v, %v", level, err)
@@ -338,7 +334,6 @@ func TestPluginWeatherAndWorldSaveReload(t *testing.T) {
 	})
 }
 
-// vanilla: DimensionType.logicalHeight
 func TestPluginWorldLogicalHeight(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

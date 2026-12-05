@@ -15,7 +15,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// nextBoardPacket also rejects out-of-order scoreboard traffic during a switch.
 func nextBoardPacket(t *testing.T, c *servertest.Client, srv *server.Server, want int32) []byte {
 	t.Helper()
 	var got []byte
@@ -34,7 +33,6 @@ func nextBoardPacket(t *testing.T, c *servertest.Client, srv *server.Server, wan
 	return got
 }
 
-// vanilla: ServerScoreboard.getStartTrackingPackets, PlayerList.updateEntireScoreboard
 func TestPluginScoreboards(t *testing.T) {
 	t.Parallel()
 	var host plugin.Server
@@ -219,7 +217,6 @@ func TestPluginScoreboards(t *testing.T) {
 	objective(c, 0, "Main", 0)
 	display(c)
 	score(c, 8, "")
-	// Both views use identical names, so stale definitions must leave before new ones arrive.
 	pt.Remove()
 	po.Remove()
 	c.ExpectNoneWithinTicks(srv, 0, servertest.PacketIs(protocol.IDPlayUpdateObjectives, protocol.IDPlaySetPlayerTeam))
@@ -231,7 +228,6 @@ func TestPluginScoreboards(t *testing.T) {
 	if n, ok := o.Score("entry"); !ok || n != 9 {
 		t.Fatal("command and plugin board differ")
 	}
-	// Only the main board is written to scoreboard.dat.
 	if _, err := private.AddTeam("unsaved"); err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +254,6 @@ func TestPluginScoreboards(t *testing.T) {
 	}
 }
 
-// vanilla: PlayerTeam setters and ServerScoreboard.onTeamChanged
 func TestPluginScoreboardTeamOptions(t *testing.T) {
 	t.Parallel()
 	var host plugin.Server
@@ -350,7 +345,6 @@ func TestPluginScoreboardTeamOptions(t *testing.T) {
 	if got, ok := board.Display(plugin.SlotSidebar); !ok || got.Name() != "health" {
 		t.Fatal("display getter")
 	}
-	// A read-only objective cannot be written by an explicit score setter.
 	objective.SetScore("entry", 100)
 	if score, _ := objective.Score("entry"); score != 0 {
 		t.Fatal("read-only score was written")
@@ -501,7 +495,6 @@ func TestPluginScoreboardHandleLifetimes(t *testing.T) {
 	}
 }
 
-// vanilla: ServerPlayer.doTick, awardStat, die
 func TestPluginPrivateScoreboardGameplayCriteria(t *testing.T) {
 	t.Parallel()
 	srv, host := pluginAdminServer(t)
@@ -548,7 +541,6 @@ func TestPluginPrivateScoreboardGameplayCriteria(t *testing.T) {
 	other.ExpectNoneWithinTicks(srv, 0, servertest.PacketIs(protocol.IDPlayUpdateScore))
 	servertest.RunTicks(t, srv, 1)
 	assert(private, "minecraft.custom:minecraft.play_time", 2)
-	// A newly created private board samples unchanged vitals on its first tick.
 	late := host.NewScoreboard()
 	lateHealth, _ := late.AddObjective("health", "health", plugin.Plain("Late"), plugin.RenderInteger)
 	servertest.RunTicks(t, srv, 1)

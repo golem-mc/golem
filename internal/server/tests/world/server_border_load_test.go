@@ -20,8 +20,6 @@ type joinBorder struct {
 
 func joinedBorder(t *testing.T, cfg *config.Config) joinBorder {
 	t.Helper()
-	// Held from the first tick: the border lerps on every tick, and a free
-	// loop would take some off the saved remainder before the join reads it.
 	_, connect := servertest.Start(t, cfg, func(srv *server.Server) { servertest.HoldTicks(t, srv) })
 	c := connect()
 	c.Login("Testificate")
@@ -49,8 +47,6 @@ func borderCompound(cx, cz, size float64, blocks, seconds int32) nbt.Compound {
 	}
 }
 
-// TestJoinSendsTheSavedWorldBorder checks that the overworld's
-// world_border.dat sets the centre, size and warnings of the join's border.
 func TestJoinSendsTheSavedWorldBorder(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -67,9 +63,6 @@ func TestJoinSendsTheSavedWorldBorder(t *testing.T) {
 	}
 }
 
-// TestWorldBorderSurvivesARestart checks that the commands' changes to the
-// border, a lerp in progress included, are in world_border.dat after a
-// shutdown and come back at the next servertest.Start.
 func TestWorldBorderSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -84,7 +77,6 @@ func TestWorldBorderSurvivesARestart(t *testing.T) {
 	} {
 		c.ChatCommand(cmd)
 	}
-	// Commands run in order, so the last one's feedback means all took effect.
 	servertest.AwaitCommandFeedback(t, c, "commands.worldborder.set.shrink", "100.0", "10.00")
 	for range 50 {
 		srv.RunTick()

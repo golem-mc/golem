@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// makeMap spends an empty map in the named player's hotbar and returns the
-// id of the filled map it became.
 func makeMap(t *testing.T, srv *server.Server, c *servertest.Client, name string) int32 {
 	t.Helper()
 	srv.GiveSlot(name, player.HotbarSlot, protocol.ItemStack{ItemID: servertest.ItemID(t, "minecraft:map"), Count: 1})
@@ -29,11 +27,6 @@ func makeMap(t *testing.T, srv *server.Server, c *servertest.Client, name string
 	return id
 }
 
-// TestAMapMadeBeforeAShutdownSurvivesIt makes a map and stops the server with
-// no save in between: the map's file and the id counter are written by the
-// shutdown, so the restarted server hands out the next id rather than the
-// same one again.
-// vanilla: MinecraftServer.stopServer, MinecraftServer.saveAllChunks
 func TestAMapMadeBeforeAShutdownSurvivesIt(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()

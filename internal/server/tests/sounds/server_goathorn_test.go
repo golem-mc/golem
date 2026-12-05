@@ -9,11 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// A goat horn's use plays the instrument's sound to the players in its
-// range, not to the player, and starts a cooldown of the instrument's use
-// duration, during which a second use does nothing.
-
-// hornCooldown is one Set Cooldown packet: its group and the ticks it runs for.
 type hornCooldown struct {
 	group string
 	ticks int32

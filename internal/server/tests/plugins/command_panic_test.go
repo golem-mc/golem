@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// A plugin command that panics fails with command.failed, and the console
-// names the plugin and prints the stack under the line, down to the
-// plugin's own frame. Not parallel: it swaps the process's default logger.
 func TestAPanickingPluginCommandLogsItsStack(t *testing.T) {
 	var log lockedBuffer
 	old := slog.Default()

@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestBlastPushesRocketAndMarker checks a blast pushes a firework rocket and an
-// eye of ender and adds its knockback to a marker's, a cloud's and fangs' motion.
-// vanilla: ServerExplosion.hurtEntities, Entity.push
 func TestBlastPushesRocketAndMarker(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()

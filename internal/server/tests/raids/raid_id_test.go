@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestARaiderSavesItsRaidId: an enrolled raider writes RaidId, and a raider
-// loaded from that compound after raids.dat reloads rejoins the same raid in
-// its wave.
-// vanilla: Raider.addAdditionalSaveData, Raider.readAdditionalSaveData
 func TestARaiderSavesItsRaidId(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := village(t, rules.DifficultyNormal)

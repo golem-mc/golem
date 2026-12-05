@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: ServerLevel.explode
 func TestExplosionPacketExcludesThe64BlockBoundary(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")
@@ -26,7 +25,6 @@ func TestExplosionPacketExcludesThe64BlockBoundary(t *testing.T) {
 	c.ExpectNoneWithinTicks(srv, 1, servertest.PacketIs(protocol.IDPlayExplosion))
 }
 
-// vanilla: ServerExplosion.getSeenPercent, AABB.clipPoint
 func TestBlastAtAStoneCornerKeepsFullPlayerKnockback(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
@@ -47,7 +45,6 @@ func TestBlastAtAStoneCornerKeepsFullPlayerKnockback(t *testing.T) {
 		t.Fatalf("unobstructed blast push = %v, want push away from blast", clearPush)
 	}
 
-	// Every ray meets this stone at the blast centre's corner.
 	if !srv.SetBlock(0, 64, 0, registry.BlockStone.DefaultState()) {
 		t.Fatal("failed to place stone")
 	}

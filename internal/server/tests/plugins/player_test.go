@@ -15,7 +15,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// vanilla: ClientboundSystemChatPacket, ClientboundTransferPacket
 func TestPluginPlayerMessaging(t *testing.T) {
 	t.Parallel()
 	var host plugin.Server
@@ -43,8 +42,6 @@ func TestPluginPlayerMessaging(t *testing.T) {
 	}
 }
 
-// vanilla: ClientboundSetTitlesAnimationPacket, ClientboundTabListPacket,
-// ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME
 func TestPluginPlayerControlPackets(t *testing.T) {
 	t.Parallel()
 	var host plugin.Server
@@ -309,7 +306,6 @@ func TestPluginPlayerLookupsAndStaleHandles(t *testing.T) {
 	next.ExpectNoneWithinTicks(srv, 1, servertest.PacketIs(protocol.IDPlayDisconnect, protocol.IDPlaySystemChat, protocol.IDPlayTransfer, protocol.IDPlayTabList, protocol.IDPlayCookieRequest, protocol.IDPlayPlayerInfoUpdate, protocol.IDPlayBlockUpdate, protocol.IDPlayActionBarText, protocol.IDPlayTitleText, protocol.IDPlayShowDialog, protocol.IDPlaySoundEffect, protocol.IDPlayStopSound, protocol.IDPlayLevelParticles, protocol.IDPlayPluginMessage, protocol.IDPlayResourcePackPush, protocol.IDPlayResourcePackPop, protocol.IDPlayStoreCookie))
 }
 
-// vanilla: ClientboundResourcePackPushPacket, ClientboundResourcePackPopPacket
 func TestPluginPlayerResourcePacks(t *testing.T) {
 	t.Parallel()
 	var host plugin.Server

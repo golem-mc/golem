@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestAPre1205PackDonkeyKeepsItsChest loads an entity record saved at data
-// version 3700, where a donkey's chest started at slot 2: the items come back
-// at slots 0 and 14 instead of being shifted out of range.
-// vanilla: ChestedHorsesInventoryZeroIndexingFix
 func TestAPre1205PackDonkeyKeepsItsChest(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()

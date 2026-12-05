@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Level.destroyBlock.
 func TestPluginBreakBlock(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())
@@ -43,7 +42,6 @@ func TestPluginBreakBlock(t *testing.T) {
 	})
 }
 
-// vanilla: Level.destroyBlock, Containers.dropContents.
 func TestPluginBreakBlockSpillsChest(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())

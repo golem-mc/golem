@@ -9,24 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The drop-decay rules of a blast: the switch ServerLevel.explode runs on
-// the ExplosionInteraction its caller passes. A mob's blast is the
-// mob_griefing rule's to veto whole — the world stands, though the
-// ray-cast's own count still rides the packet — and the mob decay rule's to
-// scale; a primed TNT's the tnt decay rule's; a block's own — the bed where
-// beds cannot work — the block decay rule's. A rule on leaves the drops
-// under the tables' explosion_decay, one chance in the blast radius; a rule
-// off drops everything whole, the loot context carrying no blast radius at
-// all. The tests turn each rule off, where the outcome is deterministic:
-// every destroyed stone gives its own stack, so the stacks dropped count
-// the stones destroyed.
-
-// collectBlast reads a watching client's packets until the blast's own
-// packet arrives — every drop it spawned is on the wire ahead of it, the
-// sends one runExplosion lays down in order — and hands the drops back with
-// it. A spawn that is not an item's is stepped over, and so is any metadata
-// that follows nothing of ours; a drop's own metadata is the packet right
-// behind its spawn, the two sends one registerItem makes.
 func collectBlast(srv *server.Server, c *servertest.Client, n int) ([]servertest.ItemDrop, servertest.Explosion, bool) {
 	c.T.Helper()
 	var col blastCollector
@@ -36,8 +18,6 @@ func collectBlast(srv *server.Server, c *servertest.Client, n int) ([]servertest
 	return col.drops, col.boom, col.exploded
 }
 
-// blastCollector is collectBlast's reader of one packet at a time, for a
-// caller that pumps the packets itself.
 type blastCollector struct {
 	drops    []servertest.ItemDrop
 	pending  *servertest.ItemDrop
@@ -45,7 +25,6 @@ type blastCollector struct {
 	exploded bool
 }
 
-// handle takes one packet and reports whether it was the blast's own.
 func (b *blastCollector) handle(c *servertest.Client, id int32, data []byte) bool {
 	switch id {
 	case protocol.IDPlaySpawnEntity:
@@ -78,24 +57,13 @@ func (b *blastCollector) handle(c *servertest.Client, id int32, data []byte) boo
 	return false
 }
 
-// stoneRing is the ring of stone a blast is stood beside to chew: eight
-// blocks around the cell a creeper's feet claim, one out to three along the
-// line the two of them stand on.
 var stoneRing = [][3]int32{
 	{1, 64, 0}, {3, 64, 0}, {2, 64, 1}, {2, 64, -1},
 	{1, 64, 1}, {1, 64, -1}, {3, 64, 1}, {3, 64, -1},
 }
 
-// stoneCells is the map of where stone stood before a blast ran, read over
-// a box wide enough to hold every cell the blast's rays reach — the flat
-// world's own ground is stone below the grass, so the count of what a blast
-// took has to cover the crater's chew into it, not only the blocks a test
-// laid out.
 type stoneCells map[[3]int32]struct{}
 
-// stoneCellsAround reads the stone cells in the box given through the block
-// reader handed in — the overworld's BlockAt, the nether's
-// BlockInDimension — the snapshot a blast is measured against.
 func stoneCellsAround(read func(x, y, z int32) uint16, x0, x1, y0, y1, z0, z1 int32) stoneCells {
 	stone, _ := registry.FindState("minecraft:stone", nil)
 	cells := stoneCells{}
@@ -111,8 +79,6 @@ func stoneCellsAround(read func(x, y, z int32) uint16, x0, x1, y0, y1, z0, z1 in
 	return cells
 }
 
-// destroyedNow counts how many of the snapshot's stones the world now reads
-// as air.
 func (cells stoneCells) destroyedNow(read func(x, y, z int32) uint16) int {
 	gone := 0
 	for pos := range cells {
@@ -123,7 +89,6 @@ func (cells stoneCells) destroyedNow(read func(x, y, z int32) uint16) int {
 	return gone
 }
 
-// cobbleDropped counts the cobblestone the drops carry, stack by stack.
 func cobbleDropped(t *testing.T, drops []servertest.ItemDrop) int {
 	t.Helper()
 	cobble, ok := registry.ItemID("minecraft:cobblestone")
@@ -139,11 +104,6 @@ func cobbleDropped(t *testing.T, drops []servertest.ItemDrop) int {
 	return got
 }
 
-// TestMobGriefingKeepsTheWorldFromTheCreeperBlast turns mob_griefing off
-// and stands a creeper beside a ring of stone: the blast is still the
-// creeper's — the packet arrives, the body is taken out — but the world
-// stands, no block chewed, nothing dropped, and the ray-cast's own count
-// still rides the packet the way the vanilla explode reports it.
 func TestMobGriefingKeepsTheWorldFromTheCreeperBlast(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()
@@ -151,8 +111,6 @@ func TestMobGriefingKeepsTheWorldFromTheCreeperBlast(t *testing.T) {
 	srv, c := servertest.Join(t, cfg, "Bystander")
 	servertest.HoldTicks(t, srv)
 
-	// The veto set before anything is stood up: the interaction is read
-	// when the blast is built, and the world it leaves is the rule's own.
 	srv.SetGameRule("mob_griefing", false)
 
 	stone, ok := registry.FindState("minecraft:stone", nil)
@@ -162,8 +120,6 @@ func TestMobGriefingKeepsTheWorldFromTheCreeperBlast(t *testing.T) {
 	for _, pos := range stoneRing {
 		srv.SetBlock(pos[0], pos[1], pos[2], stone)
 	}
-	// One corner is a TNT block instead: a blast that touches the world
-	// primes it, one that keeps it leaves the block standing.
 	tnt, ok := registry.FindState("minecraft:tnt", nil)
 	if !ok {
 		t.Fatal("the block registry has no tnt")
@@ -196,10 +152,6 @@ func TestMobGriefingKeepsTheWorldFromTheCreeperBlast(t *testing.T) {
 	}
 }
 
-// TestTheTNTDecayRuleDropsWhole turns the tnt decay rule off and drops a
-// primed body onto a patch of stone: the blast takes what it reaches and
-// every stone of it drops whole, the way DESTROY — no radius in the loot
-// context — leaves the tables' own decay unrolled.
 func TestTheTNTDecayRuleDropsWhole(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig() // creative, so the blast's drops stay behind
@@ -213,8 +165,6 @@ func TestTheTNTDecayRuleDropsWhole(t *testing.T) {
 	if !ok {
 		t.Fatal("the block registry has no stone")
 	}
-	// The ring around the cell the body lands in: it falls from seventy
-	// onto the flat world's surface, feet at sixty-four.
 	ring := [][3]int32{
 		{3, 64, 0}, {5, 64, 0}, {4, 64, 1}, {4, 64, -1},
 		{3, 64, 1}, {3, 64, -1}, {5, 64, 1}, {5, 64, -1},

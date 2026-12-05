@@ -17,9 +17,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestAnUnreadableEntityChunkIsNotSavedOver checks that a chunk whose
-// entities fail to read keeps its stored bytes through a save, even with a
-// new entity standing in it.
 func TestAnUnreadableEntityChunkIsNotSavedOver(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -62,10 +59,6 @@ func TestAnUnreadableEntityChunkIsNotSavedOver(t *testing.T) {
 	}
 }
 
-// TestAWorldInTheOldLayoutIsMovedOnStart checks that a world keeping the
-// overworld's entities at its root, as worlds before 26.1 and this server's
-// own older saves did, is moved into dimensions/minecraft/overworld on start
-// with its entities intact.
 func TestAWorldInTheOldLayoutIsMovedOnStart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -103,23 +96,15 @@ func TestAWorldInTheOldLayoutIsMovedOnStart(t *testing.T) {
 	servertest.ExpectUUID(t, back.Uuid, orb.Uuid, "orb")
 }
 
-// TestACorruptChunkSectionIsRefused checks that a chunk whose block_states
-// data array is too short does not bring the server down: the chunk is read
-// as unreadable, generated in its place, and a player can still join. The
-// stored bytes are left alone, since overwriting them would lose whatever the
-// file still holds.
 func TestACorruptChunkSectionIsRefused(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
 	cfg.LevelName = t.TempDir()
 
-	// A first run saves chunk (0,0) to its region file.
 	srv, _ := servertest.Start(t, cfg)
 	srv.SetLoadedBlock(5, 64, 5, registry.BlockStates["minecraft:torch"])
 	srv.Shutdown()
 
-	// The section's block_states array is cut down to one long, which cannot
-	// hold the section's 4096 entries.
 	pos := world.ChunkPos{}
 	path := servertest.ChunkRegionPath(cfg.LevelName, pos)
 	entry, record := servertest.EditChunkRecord(t, path, pos, func(record []byte) []byte {
@@ -172,9 +157,6 @@ func TestACorruptChunkSectionIsRefused(t *testing.T) {
 	}
 	at := len(damaged) - len(record)
 
-	// A world opened again over the corrupt chunk reads it as unreadable and
-	// generates in its place: the join reaches the world and the server is
-	// still serving.
 	restarted := *cfg
 	againSrv, again := servertest.Join(t, &restarted, "Reader")
 	if got := againSrv.PlayerCount(); got != 1 {
@@ -183,8 +165,6 @@ func TestACorruptChunkSectionIsRefused(t *testing.T) {
 	again.Disconnect()
 	againSrv.FlushSaves()
 
-	// The stored bytes are untouched: a save must not overwrite what it could
-	// not read.
 	after, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

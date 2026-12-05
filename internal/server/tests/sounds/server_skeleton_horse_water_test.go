@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// skeletonHorseInPool joins a creative listener and summons a tamed, saddled
-// skeleton horse standing in a 3-deep water pool, returning its entity ID.
 func skeletonHorseInPool(t *testing.T) (*server.Server, *servertest.Client, int32) {
 	srv, c := servertest.BreedingPlayer(t, "creative", "Listener", "", 0,
 		func(s *server.Server) { servertest.FreezeUntilHeld(t, s) })

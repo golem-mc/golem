@@ -12,8 +12,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// expectHealthWithin runs up to n held ticks until a Set Health arrives and
-// reads it.
 func expectHealthWithin(t *testing.T, srv *server.Server, c *servertest.Client, n int) servertest.HealthReport {
 	t.Helper()
 	r := protocol.NewReader(c.ExpectWithinTicks(srv, n, protocol.IDPlaySetHealth))
@@ -24,9 +22,6 @@ func expectHealthWithin(t *testing.T, srv *server.Server, c *servertest.Client, 
 	return h
 }
 
-// hungryPlayerFile writes a player file that arrives starving: no food, no
-// saturation, and whatever health the test asks for. It is the only way a
-// player can arrive hungry, since a living join starts full.
 func hungryPlayerFile(t *testing.T, level, name string, health float64) {
 	t.Helper()
 	root := nbt.Compound{
@@ -49,10 +44,6 @@ func hungryPlayerFile(t *testing.T, level, name string, health float64) {
 	}
 }
 
-// TestDifficultyCommandSetsTheWorld checks /difficulty hard: the runner is
-// told, every player in the world is sent the Change Difficulty that makes
-// their options menu agree, and the world's level.dat carries the new value
-// once it is saved.
 func TestDifficultyCommandSetsTheWorld(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -67,12 +58,9 @@ func TestDifficultyCommandSetsTheWorld(t *testing.T) {
 	c := connect().Join("Testificate")
 
 	c.ChatCommand("difficulty hard")
-	// The feedback names the difficulty by its display name, which is the
-	// translation the client renders in the language it plays in.
 	c.ExpectComponentFeedback("commands.difficulty.success",
 		protocol.Text{Translate: "options.difficulty.hard"})
 
-	// The change reaches the whole world, not only the runner.
 	event := protocol.NewReader(c.ExpectPlay(protocol.IDPlayDifficulty))
 	if got := event.ReadU8(); got != 3 {
 		t.Errorf("change difficulty = %d, want 3 (hard)", got)
@@ -81,7 +69,6 @@ func TestDifficultyCommandSetsTheWorld(t *testing.T) {
 		t.Error("difficulty is locked, want it free")
 	}
 
-	// And the world keeps it: a save writes the level.dat the game reads.
 	srv.Shutdown()
 	root := servertest.ReadSavedFile(t, filepath.Join(cfg.LevelName, "level.dat"), "Data")
 	if got, ok := nbt.Get[nbt.Byte](root, "Difficulty"); !ok || got != 3 {
@@ -89,8 +76,6 @@ func TestDifficultyCommandSetsTheWorld(t *testing.T) {
 	}
 }
 
-// TestStarvationKillsOnHard checks the hard floor, which is the ground: a
-// starving player on hard is bitten down to nothing and dies of it.
 func TestStarvationKillsOnHard(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -107,8 +92,6 @@ func TestStarvationKillsOnHard(t *testing.T) {
 	entityID := c.JoinAs("Hungry")
 	servertest.HoldTicks(t, srv)
 
-	// One bite is the end of them: the health was one half-heart above the
-	// floor, which on hard is nothing at all.
 	got := expectHealthWithin(t, srv, c, 180)
 	if got.Health != 0 {
 		t.Errorf("health after the bite = %v, want 0, hard starving to the end", got.Health)

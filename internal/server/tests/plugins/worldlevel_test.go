@@ -26,7 +26,6 @@ func createNamedWorld(t *testing.T, run func(func()), h plugin.Server, path stri
 	return w
 }
 
-// vanilla: ServerLevel.advanceWeatherCycle, MinecraftServer.setDifficulty
 func TestPluginWorldsKeepOwnLevel(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())
@@ -85,7 +84,6 @@ func TestPluginWorldsKeepOwnLevel(t *testing.T) {
 	})
 }
 
-// vanilla: ServerLevel.advanceWeatherCycle, PlayerList.broadcastAll(packet, dimension)
 func TestPluginWorldPlayersHearOwnLevel(t *testing.T) {
 	t.Parallel()
 	srv, h, run, c := worldEffectsPlugin(t)
@@ -124,7 +122,6 @@ func TestPluginWorldPlayersHearOwnLevel(t *testing.T) {
 	}
 }
 
-// vanilla: WeatherCommand, TimeCommand, DifficultyCommand
 func TestPluginWorldCommandsScopedToWorld(t *testing.T) {
 	t.Parallel()
 	srv, h, run, c := worldEffectsPlugin(t)
@@ -168,7 +165,6 @@ func TestPluginWorldCommandsScopedToWorld(t *testing.T) {
 		}
 	})
 
-	// Running the same commands in the overworld touches only the overworld group.
 	srv.MovePlayerToDimension("Effects", "minecraft:overworld", 0.5, 65, 0.5)
 	servertest.RunTicks(t, srv, 1)
 	c.SettleAndCollect(func(int32, []byte) {})
@@ -192,7 +188,6 @@ func TestPluginWorldCommandsScopedToWorld(t *testing.T) {
 	})
 }
 
-// vanilla: Player.hurtServer, DamageCommand.damage, SummonCommand
 func TestPluginWorldDifficultyScalesDamage(t *testing.T) {
 	t.Parallel()
 	srv, h, run, c := worldEffectsPlugin(t)
@@ -215,7 +210,6 @@ func TestPluginWorldDifficultyScalesDamage(t *testing.T) {
 		c.SettleAndCollect(func(int32, []byte) {})
 	}
 
-	// Hard plugin world: 4 * 1.5 = 6 damage -> health 14.
 	moveAndDrain("test:a", 8.5, 4, 8.5)
 	srv.SetHealth("Effects", 20)
 	c.ChatCommand("damage Effects 4 minecraft:explosion")
@@ -224,8 +218,6 @@ func TestPluginWorldDifficultyScalesDamage(t *testing.T) {
 		t.Errorf("hard plugin world health = %v, want 14", got)
 	}
 
-	// Peaceful plugin world: explosion scales to 0 -> health stays 20, and
-	// summoning a hostile mob is refused even though the overworld is normal.
 	moveAndDrain("test:b", 8.5, 4, 8.5)
 	srv.SetHealth("Effects", 20)
 	c.ChatCommand("damage Effects 4 minecraft:explosion")
@@ -236,7 +228,6 @@ func TestPluginWorldDifficultyScalesDamage(t *testing.T) {
 	c.ChatCommand("summon minecraft:zombie 8.5 4 8.5")
 	servertest.ExpectCommandError(t, c, "commands.summon.failed.peaceful")
 
-	// Overworld (normal): 4 * 1.0 = 4 damage -> health 16.
 	moveAndDrain("minecraft:overworld", 0.5, 65, 0.5)
 	srv.SetHealth("Effects", 20)
 	c.ChatCommand("damage Effects 4 minecraft:explosion")

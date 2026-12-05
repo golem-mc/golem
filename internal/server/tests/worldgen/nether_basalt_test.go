@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestNetherBasaltColumnsReplaceFlowingLava pins the two columns in seed 0
-// whose bases are flowing lava from a spring placed before the columns.
 func TestNetherBasaltColumnsReplaceFlowingLava(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

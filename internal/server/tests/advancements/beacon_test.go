@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: BeaconBlockEntity.tick, ConstructBeaconTrigger
 func TestALitBeaconObtainsItsConstructionForPlayersInReach(t *testing.T) {
 	t.Parallel()
 	const criterion = "beacon"

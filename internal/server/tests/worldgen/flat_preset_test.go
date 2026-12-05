@@ -16,12 +16,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestFlatLevelTypeIsTheVanillaDefaultPreset joins a server asked for
-// level-type minecraft:flat and reads the world it was given: the vanilla
-// default flat preset — bedrock, two dirt and a grass_block up from the
-// bottom of the world, open sky above — and a fresh player set down on the
-// grass at spawn. The stone ground the rest of this suite builds on comes
-// from the harness's own level-type, not from this one.
 func TestFlatLevelTypeIsTheVanillaDefaultPreset(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -38,8 +32,6 @@ func TestFlatLevelTypeIsTheVanillaDefaultPreset(t *testing.T) {
 		}
 		return n
 	}
-	// The ground is flat, so the spawn column and one away from it answer
-	// the same, and the sky over the grass stays open.
 	for _, x := range []int32{0, 5} {
 		for _, at := range []struct {
 			y    int32
@@ -67,19 +59,10 @@ func TestFlatLevelTypeIsTheVanillaDefaultPreset(t *testing.T) {
 	c.EnterWorld("Testificate")
 }
 
-// TestTheStoredFlatPresetReopensWithItsGround joins a server whose world
-// records a flat preset of its own — the stone up 128 a world this server
-// built before the vanilla default preset was kept does — and reads the
-// world back: the stored ground and its spawn above it, not the vanilla
-// default the level-type alone would make.
 func TestTheStoredFlatPresetReopensWithItsGround(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	// The file a vanilla server leaves behind, or an older build of this
-	// one did: the flat generator its layers make, without which the
-	// level-type's own default preset would open the world.
 	data, err := nbt.Encode("", nbt.Compound{
-		// Any data version: the reader takes the data compound.
 		"DataVersion": nbt.Int(4440),
 		"data": nbt.Compound{
 			"seed":                nbt.Long(0),
@@ -117,8 +100,6 @@ func TestTheStoredFlatPresetReopensWithItsGround(t *testing.T) {
 	cfg.LevelName = dir
 	srv, connect := servertest.Start(t, cfg)
 
-	// The ground is flat, so one column stands for all of them: stone to
-	// the top of the world's ground and sky above.
 	if got := srv.LoadBlockAt(0, 63, 0); got != registry.BlockStates["minecraft:stone"] {
 		t.Errorf("the ground under spawn is %d, want stone", got)
 	}
@@ -135,8 +116,6 @@ func TestTheStoredFlatPresetReopensWithItsGround(t *testing.T) {
 	c.EnterWorld("Testificate")
 }
 
-// startFlatWith starts a server on level-type levelType with generator-settings
-// settings in a fresh directory, and joins a player if join is set.
 func startFlatWith(t *testing.T, levelType, settings string, join bool) (*server.Server, string) {
 	t.Helper()
 	cfg := config.Default()
@@ -150,7 +129,6 @@ func startFlatWith(t *testing.T, levelType, settings string, join bool) (*server
 	if !join {
 		return srv, cfg.LevelName
 	}
-	// A joined player keeps the spawn chunks loaded for the biome read.
 	c := connect()
 	c.Login("Testificate")
 	c.Configure()
@@ -158,8 +136,6 @@ func startFlatWith(t *testing.T, levelType, settings string, join bool) (*server
 	return srv, cfg.LevelName
 }
 
-// storedGenerator reads the overworld generator compound of the
-// world_gen_settings.dat in dir.
 func storedGenerator(t *testing.T, dir string) nbt.Compound {
 	t.Helper()
 	data := servertest.ReadSavedFile(t, filepath.Join(dir, "data", "minecraft", "world_gen_settings.dat"), "data")
@@ -169,9 +145,6 @@ func storedGenerator(t *testing.T, dir string) nbt.Compound {
 	return gen
 }
 
-// TestFlatGeneratorSettingsBuildTheLayersAndBiome starts a flat world whose
-// generator-settings name layers and a biome, and reads them back from the
-// world and from world_gen_settings.dat.
 func TestFlatGeneratorSettingsBuildTheLayersAndBiome(t *testing.T) {
 	t.Parallel()
 	srv, dir := startFlatWith(t, "minecraft:flat",
@@ -207,7 +180,6 @@ func TestFlatGeneratorSettingsBuildTheLayersAndBiome(t *testing.T) {
 	}
 }
 
-// assertColumn checks the blocks at x=0, z=0 against want, keyed by y.
 func assertColumn(t *testing.T, srv *server.Server, label string, want map[int32]string) {
 	t.Helper()
 	for y, w := range want {
@@ -218,7 +190,6 @@ func assertColumn(t *testing.T, srv *server.Server, label string, want map[int32
 	}
 }
 
-// storedBiome reads the biome world_gen_settings.dat in dir records.
 func storedBiome(t *testing.T, dir string) nbt.String {
 	t.Helper()
 	settings, _ := nbt.Get[nbt.Compound](storedGenerator(t, dir), "settings")
@@ -226,10 +197,6 @@ func storedBiome(t *testing.T, dir string) nbt.String {
 	return b
 }
 
-// TestADefaultFlatWorldHasItsVillagesWhenStructuresGenerate joins a default
-// flat server with generate-structures on and off and asks /locate for a
-// plains village: found with it on, not found with it off.
-// vanilla: FlatLevelGeneratorSettings.getDefault, WorldOptions.generateStructures
 func TestADefaultFlatWorldHasItsVillagesWhenStructuresGenerate(t *testing.T) {
 	t.Parallel()
 	for _, generate := range []bool{true, false} {

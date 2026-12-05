@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestChangeGameModeAsOperator has an operator send the Change Game Mode
-// packet: the server applies it the way /gamemode does, so the game event,
-// abilities, tab-list update and "Set own game mode to ..." feedback all
-// arrive, and the mode is changed.
 func TestChangeGameModeAsOperator(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -30,9 +26,6 @@ func TestChangeGameModeAsOperator(t *testing.T) {
 	}
 }
 
-// TestChangeGameModeWithoutPermissionIsIgnored has a player who is not an
-// operator send the Change Game Mode packet: vanilla refuses it, so
-// the mode is left alone and nothing about it goes out to the client.
 func TestChangeGameModeWithoutPermissionIsIgnored(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

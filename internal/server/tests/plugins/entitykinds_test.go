@@ -93,7 +93,6 @@ func TestPluginEntityDataSaveReload(t *testing.T) {
 		e.Data().Set(key, "kept")
 	})
 	save()
-	// A storage opened on the saved files stands for a restarted server.
 	disk := world.NewCommandStorages(filepath.Join(srv.Config.LevelName, "plugin_entity_data"))
 	var got nbt.Tag
 	disk.Read("plugin:entity/"+uuid.UUID(id).String(), func(c nbt.CompoundTag) { got = c.Entries()["test:mark"] })
@@ -115,8 +114,6 @@ func TestPluginEntityDataSaveReload(t *testing.T) {
 	})
 }
 
-// A plugin's rocket rolls a life as CraftBukkit's item constructor does.
-// vanilla: FireworkRocketEntity.<init>(Level, double, double, double, ItemStack)
 func TestPluginSpawnedFireworkRocketFlies(t *testing.T) {
 	t.Parallel()
 	srv, w, run, _, _ := kindsFixture(t)

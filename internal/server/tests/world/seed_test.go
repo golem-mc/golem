@@ -12,13 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// seededKillDrops stands a server up on the test's seed, summons a cow and
-// kills it the same dispatch — the summon and the kill ride the one
-// command, so the cow dies before its goals have rolled — and reads the
-// stacks the death laid down off the wire, each with the spot the pop dice
-// scattered it to. The dice the drops come off are the ones the seed gave,
-// and the world runs no tick before the command but the held ones, so two
-// servers that agree on the seed agree here whatever pace their joins ran at.
 func seededKillDrops(t *testing.T) []servertest.ItemDrop {
 	t.Helper()
 	cfg := config.Default()
@@ -36,8 +29,6 @@ func seededKillDrops(t *testing.T) []servertest.ItemDrop {
 		pending     int32
 		pendingDrop servertest.ItemDrop
 	)
-	// The death is the tick pass's work, so the drops land a tick or two
-	// behind the command; the held ticks wait them out.
 	c.ReadTicks(srv, killDropTicks, func(id int32, data []byte) bool {
 		switch id {
 		case protocol.IDPlaySpawnEntity:
@@ -69,14 +60,8 @@ func seededKillDrops(t *testing.T) []servertest.ItemDrop {
 	return drops
 }
 
-// killDropTicks is how many ticks seededKillDrops reads the drops for, a
-// second of game time.
 const killDropTicks = 20
 
-// TestTheSameSeedDropsTheSameKill runs the same one-command kill on two
-// servers of the same seed and holds the two deaths' drops against each
-// other: the rolled stacks and the spots they were scattered to, none of it
-// anything a random source outside the seed could have moved.
 func TestTheSameSeedDropsTheSameKill(t *testing.T) {
 	t.Parallel()
 	first := seededKillDrops(t)
@@ -89,8 +74,6 @@ func TestTheSameSeedDropsTheSameKill(t *testing.T) {
 	}
 }
 
-// describeDrops reads a drop list back as the text a failure names it by:
-// what each stack held, how many of it, and where it was scattered to.
 func describeDrops(drops []servertest.ItemDrop) string {
 	var b bytes.Buffer
 	for _, d := range drops {

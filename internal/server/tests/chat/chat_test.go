@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// expectGone waits for the server to finish with a connection it ended and
-// checks the player is off the list.
 func expectGone(t *testing.T, srv *server.Server, c *servertest.Client) {
 	t.Helper()
 	c.AwaitServed()
@@ -39,13 +37,9 @@ func TestJoinAndChatReachTheOtherPlayers(t *testing.T) {
 		t.Fatalf("player count = %d, want 2", got)
 	}
 
-	// The player who was already there sees the newcomer, and is told about
-	// them.
 	joinerEntity := watcher.ExpectPlayerAdded("Joiner")
 	watcher.ExpectAnnouncement("multiplayer.player.joined", "Joiner")
 
-	// What the newcomer says reaches everyone, itself included, each copy
-	// with its own recipient's index.
 	joiner.Chat("hello everyone")
 	if got := expectPlayerChat(t, joiner, "minecraft:chat", "Joiner",
 		protocol.OfflineUUID("Joiner"), "hello everyone", "", servertest.ServerStampedChatTimestamp); got != 0 {
@@ -56,7 +50,6 @@ func TestJoinAndChatReachTheOtherPlayers(t *testing.T) {
 		t.Errorf("the watcher's copy's global index = %d, want 0", got)
 	}
 
-	// Leaving takes the body away and is announced to whoever is left.
 	joiner.Conn.Close()
 	watcher.ExpectPlayerRemoved(joinerEntity, "Joiner")
 	watcher.ExpectAnnouncement("multiplayer.player.left", "Joiner")
@@ -73,9 +66,6 @@ func TestChatRejectsIllegalCharacters(t *testing.T) {
 
 	srv, c := servertest.Join(t, cfg, "Testificate")
 
-	// The section sign starts a legacy formatting code. A vanilla server
-	// disconnects a client that sends one rather than relaying it, which was
-	// checked against a real vanilla server.
 	c.Chat("illegal §c colour")
 
 	reason := c.ExpectPlay(protocol.IDPlayDisconnect)
@@ -85,10 +75,6 @@ func TestChatRejectsIllegalCharacters(t *testing.T) {
 	expectGone(t, srv, c)
 }
 
-// TestChatOverTheLimitDisconnects sends a message past the 256-code-unit
-// limit in both shapes it can be crossed — ASCII one code unit each, and
-// emoji two. The read fails and the client is disconnected rather than
-// ignored.
 func TestChatOverTheLimitDisconnects(t *testing.T) {
 	t.Parallel()
 
@@ -96,15 +82,10 @@ func TestChatOverTheLimitDisconnects(t *testing.T) {
 		name    string
 		message string
 	}{
-		// 257 ASCII characters, one past the 256-character limit.
 		{"ASCII", strings.Repeat("a", 257)},
-		// 129 emoji are 258 code units, one pair past the limit.
 		{"emoji", strings.Repeat("\U0001F600", 129)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			// A config per subtest: start binds the default level name to
-			// its t's TempDir, so a shared one would put every sibling in
-			// the first subtest's directory.
 			cfg := config.Default()
 			cfg.OnlineMode = false
 			srv, c := servertest.Join(t, cfg, "Testificate")
@@ -124,11 +105,6 @@ func TestChatOverTheLimitDisconnects(t *testing.T) {
 	}
 }
 
-// TestSignedChatCommandRuns sends /me as a Signed Chat Command, which a
-// client with a chat session sends: it runs, and because the source carries
-// the signing context the action goes out as a Player Chat Message naming the
-// player by profile.
-// vanilla: ServerGamePacketListenerImpl.handleSignedChatCommand, MeCommand
 func TestSignedChatCommandRuns(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

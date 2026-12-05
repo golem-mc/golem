@@ -10,15 +10,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The physics-side block events, black-box: each is asked at the write the
-// engine is about to make, a cancel leaves the world as it was, and an edited
-// field is what gets written. The main loop is stopped and the test drives the
-// passes by hand, so the listeners fire on the goroutine that ticks.
-
 const physicsSeed = int64(11)
 
-// physicsScene is a server with the listeners from listen, one player to keep
-// the chunks loaded and the loop stopped.
 func physicsScene(t *testing.T, listen func(plugin.Server)) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv := servertest.NewTestServerWithPlugins(t, servertest.BlockTestConfig(), []plugin.Registration{{Name: "physics", Plugin: &testPlugin{enable: func(s plugin.Server) error {
@@ -48,7 +41,6 @@ func nameAt(srv *server.Server, x, y, z int32) string {
 	return name
 }
 
-// tickUntil runs physics one tick at a time until cond or n ticks.
 func tickUntil(srv *server.Server, n int, cond func() bool) bool {
 	for range n {
 		if cond() {
@@ -61,7 +53,6 @@ func tickUntil(srv *server.Server, n int, cond func() bool) bool {
 
 func pos(x, y, z int) plugin.BlockPos { return plugin.BlockPos{X: x, Y: y, Z: z} }
 
-// vanilla: FlowingFluid.spreadTo
 func TestPluginBlockFromToFiresAndCancels(t *testing.T) {
 	t.Parallel()
 	var flows []plugin.BlockFromToEvent
@@ -89,7 +80,6 @@ func TestPluginBlockFromToFiresAndCancels(t *testing.T) {
 	}
 }
 
-// vanilla: FlowingFluid.getSpread, spreadToSides
 func TestPluginFluidSpreadKeepsPlannedLevelsAndRereadsTargets(t *testing.T) {
 	t.Parallel()
 	source, north, east, south := pos(4, 64, 4), pos(4, 64, 3), pos(5, 64, 4), pos(4, 64, 5)
@@ -101,11 +91,9 @@ func TestPluginFluidSpreadKeepsPlannedLevelsAndRereadsTargets(t *testing.T) {
 				if e.From.Pos != source || e.To.Pos != north {
 					return
 				}
-				// Recomputing the east flow after this edit would make it fall.
 				if !e.To.World.SetBlockState(east.Offset(plugin.Up, 1), water, plugin.UpdateAll) {
 					t.Error("could not place water over the east target")
 				}
-				// A stale target state would make the south hook veto the write.
 				if !e.To.World.SetBlockState(south, cobweb, plugin.UpdateAll) {
 					t.Error("could not place a cobweb at the south target")
 				}
@@ -129,7 +117,6 @@ func TestPluginFluidSpreadKeepsPlannedLevelsAndRereadsTargets(t *testing.T) {
 	}
 }
 
-// vanilla: FlowingFluid.tick, FlowingFluid.spread
 func TestPluginFallingFluidRereadsFloorAfterLevelChange(t *testing.T) {
 	t.Parallel()
 	const x, y, z = 4, 70, 4
@@ -150,7 +137,6 @@ func TestPluginFallingFluidRereadsFloorAfterLevelChange(t *testing.T) {
 	}}, func(srv *server.Server) { servertest.FreezeUntilHeld(t, srv) })
 	servertest.DialServer(t, srv).Join("Builder")
 
-	// Give the scheduled falling cell a feeder and enough support to convert to a source.
 	srv.SetBlock(x, y-1, z, uint16(stone))
 	srv.SetBlock(x, y+1, z, uint16(source))
 	srv.SetBlock(x-1, y, z, uint16(source))
@@ -168,7 +154,6 @@ func TestPluginFallingFluidRereadsFloorAfterLevelChange(t *testing.T) {
 	}
 }
 
-// vanilla: LiquidBlock.shouldSpreadLiquid
 func TestPluginBlockFormLavaHardensCancelAndEdit(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"cancel", "edit"} {
@@ -198,8 +183,6 @@ func TestPluginBlockFormLavaHardensCancelAndEdit(t *testing.T) {
 			if mode == "edit" && got != "minecraft:glowstone" {
 				t.Errorf("the lava cell holds %s, want the edited glowstone", got)
 			}
-			// A refused hardening leaves the lava unhardened: the water beside
-			// it then flows over it.
 			if mode == "cancel" && (got == "minecraft:obsidian" || got == "minecraft:cobblestone") {
 				t.Errorf("the lava cell hardened to %s despite the cancel", got)
 			}
@@ -207,7 +190,6 @@ func TestPluginBlockFormLavaHardensCancelAndEdit(t *testing.T) {
 	}
 }
 
-// vanilla: Level.neighborChanged
 func TestPluginBlockPhysicsCancelStopsTheReaction(t *testing.T) {
 	t.Parallel()
 	for _, cancel := range []bool{false, true} {
@@ -236,9 +218,6 @@ func TestPluginBlockPhysicsCancelStopsTheReaction(t *testing.T) {
 	}
 }
 
-// A cancelled BlockPhysicsEvent for a double plant's half also stops its shape
-// update, and the event fires once for the write.
-// vanilla: DoublePlantBlock.updateShape, Level.neighborChanged
 func TestPluginBlockPhysicsCancelKeepsDoublePlant(t *testing.T) {
 	t.Parallel()
 	for _, cancel := range []bool{false, true} {
@@ -304,7 +283,6 @@ func TestPluginBlockPhysicsCancelKeepsLeafDistance(t *testing.T) {
 	}
 }
 
-// vanilla: RedStoneWireBlock.updatePowerStrength
 func TestPluginBlockRedstoneEditsPower(t *testing.T) {
 	t.Parallel()
 	var events []plugin.BlockRedstoneEvent
@@ -326,7 +304,6 @@ func TestPluginBlockRedstoneEditsPower(t *testing.T) {
 	}
 }
 
-// vanilla: PistonBaseBlock.moveBlocks
 func TestPluginBlockPistonExtendCancel(t *testing.T) {
 	t.Parallel()
 	for _, cancel := range []bool{false, true} {
@@ -424,7 +401,6 @@ func TestPluginRandomTickBlockEvents(t *testing.T) {
 	}
 }
 
-// vanilla: FireBlock.tick, checkBurnOut
 func TestPluginFireBurnIgniteSpread(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"burn-cancel", "ignite-cancel", "spread-edit"} {

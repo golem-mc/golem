@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAutoSaveWritesBesideTheTick holds an auto-save's chunk write open and
-// checks the main loop keeps ticking meanwhile, then that the change is on
-// disk once the write goes through. The ticks are stepped; the save goroutine
-// is the one thing running beside them.
 func TestAutoSaveWritesBesideTheTick(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -48,8 +44,6 @@ func TestAutoSaveWritesBesideTheTick(t *testing.T) {
 	case <-time.After(10 * time.Second): // a hang guard, not a wait
 		t.Fatal("the auto-save never reached the chunk write")
 	}
-	// The save is parked in its write: a loop saving inline would never get
-	// back from the tick that started it.
 	servertest.RunTicks(t, srv, 3*servertest.AutoSaveEvery)
 	if blockIsSaved(t, cfg, x, y, z, 0) {
 		t.Fatal("the chunk was on disk before its write was let through")

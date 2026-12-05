@@ -7,14 +7,8 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// sleepTicksAfterWake mirrors the server's own constant, the count a wake's
-// residue climbs to before it resets to nothing.
 const sleepTicksAfterWake = 110
 
-// TestTheSleepCounterIsSavedWhileTheBodyLiesInBed puts a player to sleep,
-// drives the count up to sixty and saves with the body still lying there, the
-// snapshot an auto-save takes, and checks the file carries the count under the
-// name the game stores it.
 func TestTheSleepCounterIsSavedWhileTheBodyLiesInBed(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// readDragonFightFile reads the End's saved fight from disk, or nil if absent.
 func readDragonFightFile(t *testing.T, level string) nbt.Compound {
 	t.Helper()
 	f, err := os.Open(filepath.Join(level, "dimensions", "minecraft", "the_end", "data", "minecraft", "ender_dragon_fight.dat"))

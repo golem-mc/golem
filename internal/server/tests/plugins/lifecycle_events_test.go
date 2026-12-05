@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: PlayerList.placeNewPlayer, remove; ServerGamePacketListenerImpl.onDisconnect
 func TestPluginJoinQuitMessages(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"edit", "suppress", "default"} {
@@ -88,8 +87,6 @@ func TestPluginJoinQuitMessages(t *testing.T) {
 				}
 			}
 			subject.Raw.Close()
-			// The free loop lets the connection enqueue its quit callback before
-			// we hold it again; its completion is the synchronization boundary.
 			servertest.ReleaseTicks(t, srv)
 			subject.AwaitServed()
 			servertest.HoldTicks(t, srv)
@@ -113,7 +110,6 @@ func TestPluginJoinQuitMessages(t *testing.T) {
 	}
 }
 
-// vanilla: PlayerList.disconnectAllPlayersWithProfile
 func TestPluginDuplicateLoginKickCancellation(t *testing.T) {
 	t.Parallel()
 	var cancel = true
@@ -163,7 +159,6 @@ func TestPluginDuplicateLoginKickCancellation(t *testing.T) {
 	}
 }
 
-// vanilla: ServerCommonPacketListenerImpl.disconnect
 func TestPluginKickCancellationAndMessages(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"edit", "suppress", "quit-edit"} {
@@ -188,7 +183,6 @@ func TestPluginKickCancellationAndMessages(t *testing.T) {
 						text := plugin.Plain("Removed Subject").Color("gold")
 						e.Message = &text
 					}
-					// A recursive kick must not emit a second event or disconnect.
 					e.Player.Kick(plugin.Plain("recursive"))
 				})
 				plugin.Listen(s, func(e *plugin.PlayerQuitEvent) {
@@ -306,7 +300,6 @@ func TestPluginConfigurationKickCancellation(t *testing.T) {
 	}
 }
 
-// lifecycleConfigureToFinish leaves the finish acknowledgement to the caller.
 func lifecycleConfigureToFinish(c *servertest.Client) {
 	c.T.Helper()
 	c.Send(protocol.IDKnownPacksIn, func(b *protocol.Buffer) {

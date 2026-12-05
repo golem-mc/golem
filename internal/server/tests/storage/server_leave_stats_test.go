@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestLeavingTheGameCountsLeaveGame: a player's departure adds one to
-// leave_game, and the count is in the stats file the departure saves.
-// vanilla: PlayerList.remove
 func TestLeavingTheGameCountsLeaveGame(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()

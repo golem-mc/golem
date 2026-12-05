@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestEndPortalInTheNetherLeadsToTheEnd stands a player in an end portal
-// block in the nether: it takes them to the end's arrival platform, as it
-// does from the overworld.
-// vanilla: EndPortalBlock.entityInside, EndPortalBlock.getPortalDestination
 func TestEndPortalInTheNetherLeadsToTheEnd(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.CrossingTestConfig(t)
@@ -26,7 +22,6 @@ func TestEndPortalInTheNetherLeadsToTheEnd(t *testing.T) {
 
 	const y = 40
 	for dy := range int32(3) {
-		// False when the cell is air already.
 		srv.SetBlockInDimension(world.NetherName, 8, y+dy, 8, 0)
 	}
 	if !srv.SetBlockInDimension(world.NetherName, 8, y, 8, srv.EndPortalState()) {

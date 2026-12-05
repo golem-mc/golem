@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: EnderDragonFight.tick, scanState, spawnExitPortal
 func TestEndPodiumWaitsForFirstFightScan(t *testing.T) {
 	for _, tc := range []struct {
 		seed string
@@ -22,7 +21,6 @@ func TestEndPodiumWaitsForFirstFightScan(t *testing.T) {
 			cfg := servertest.CrossingTestConfig(t)
 			cfg.LevelSeed = tc.seed
 			srv, c := servertest.Join(t, cfg, "DragonWatcher", servertest.OpsListing(t, "DragonWatcher"), func(s *server.Server) { servertest.FreezeUntilHeld(t, s) })
-			// The untouched surface heights come from the vanilla recordings.
 			if got := srv.LoadBlockInDimension(world.EndName, 0, tc.y, 0); got != registry.BlockEndStone.DefaultState() {
 				t.Fatalf("unvisited End origin = %d, want end stone before the fight scan", got)
 			}

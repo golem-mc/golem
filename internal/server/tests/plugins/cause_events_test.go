@@ -55,7 +55,6 @@ func TestPluginBlockIgniteSource(t *testing.T) {
 				}
 			})
 		})
-		// Surround lava at (4, 64, 0) with flammable planks so random ticks light one.
 		srv.SetBlockAndTell(4, 63, 0, servertest.BlockState(t, "minecraft:stone"))
 		srv.SetBlockAndTell(4, 64, 0, servertest.BlockState(t, "minecraft:lava"))
 		planks := servertest.BlockState(t, "minecraft:oak_planks")
@@ -171,7 +170,6 @@ func TestPluginEntityCombustSources(t *testing.T) {
 		})
 	})
 
-	// 1. Mob in fire -> ByBlock at the fire cell.
 	srv.SetBlockAndTell(6, 63, 0, servertest.BlockState(t, "minecraft:netherrack"))
 	srv.SetBlockAndTell(6, 64, 0, servertest.BlockState(t, "minecraft:fire"))
 	var fireCow plugin.Entity
@@ -192,7 +190,6 @@ func TestPluginEntityCombustSources(t *testing.T) {
 	srv.SetBlockAndTell(6, 64, 0, servertest.BlockState(t, "minecraft:air"))
 	clearEvents()
 
-	// 2. Mob in lava -> ByBlock at the lava cell.
 	srv.SetBlockAndTell(8, 63, 0, servertest.BlockState(t, "minecraft:stone"))
 	srv.SetBlockAndTell(8, 64, 0, servertest.BlockState(t, "minecraft:lava"))
 	var lavaCow plugin.Entity
@@ -212,7 +209,6 @@ func TestPluginEntityCombustSources(t *testing.T) {
 	srv.SetBlockAndTell(8, 64, 0, servertest.BlockState(t, "minecraft:air"))
 	clearEvents()
 
-	// 3. Fire Aspect melee hit -> ByEntity is the attacking player.
 	var targetCow plugin.Entity
 	var targetID int32
 	var attackerUUID plugin.UUID
@@ -247,8 +243,6 @@ func TestPluginEntityCombustSources(t *testing.T) {
 	run(func() { targetCow.Remove() })
 	clearEvents()
 
-	// 3b. Fire Aspect melee hit on a player -> exactly one EntityCombustEvent
-	// (no duplicate from pluginVitalsTick in the same tick).
 	var victimID int32
 	var victimUUID plugin.UUID
 	run(func() {
@@ -287,7 +281,6 @@ func TestPluginEntityCombustSources(t *testing.T) {
 	})
 	clearEvents()
 
-	// 4. Burning arrow -> ByEntity is the arrow.
 	var arrowTarget plugin.Entity
 	var arrowUUID plugin.UUID
 	run(func() {
@@ -316,7 +309,6 @@ func TestPluginEntityCombustSources(t *testing.T) {
 	run(func() { arrowTarget.Remove() })
 	clearEvents()
 
-	// 5. Player in fire -> ByBlock at the fire cell (players have a 20-tick fire-immune cooldown).
 	srv.SetBlockAndTell(2, 63, 2, servertest.BlockState(t, "minecraft:netherrack"))
 	srv.SetBlockAndTell(2, 64, 2, servertest.BlockState(t, "minecraft:fire"))
 	run(func() {
@@ -333,7 +325,6 @@ func TestPluginEntityCombustSources(t *testing.T) {
 	srv.SetBlockAndTell(2, 64, 2, servertest.BlockState(t, "minecraft:air"))
 	clearEvents()
 
-	// 6. Player in lava -> ByBlock at the lava cell.
 	srv.SetBlockAndTell(2, 63, 4, servertest.BlockState(t, "minecraft:stone"))
 	srv.SetBlockAndTell(2, 64, 4, servertest.BlockState(t, "minecraft:lava"))
 	run(func() {
@@ -350,7 +341,6 @@ func TestPluginEntityCombustSources(t *testing.T) {
 	srv.SetBlockAndTell(2, 64, 4, servertest.BlockState(t, "minecraft:air"))
 	clearEvents()
 
-	// 7. Mannequin in fire -> ByBlock at the fire cell.
 	srv.SetBlockAndTell(6, 63, 4, servertest.BlockState(t, "minecraft:netherrack"))
 	srv.SetBlockAndTell(6, 64, 4, servertest.BlockState(t, "minecraft:fire"))
 	var fireMannequin plugin.Entity
@@ -400,7 +390,6 @@ func TestPluginEntityOrigin(t *testing.T) {
 		b.PutBool(false)
 		b.PutVarInt(1)
 	})
-	// Wait for the client packet to prime the TNT, then tick so it hops away.
 	c.Settle()
 	servertest.UntilTicks(t, srv, 5, "TNT block to be primed", func() bool {
 		return srv.BlockAt(3, 64, 0) != servertest.BlockState(t, "minecraft:tnt")
@@ -434,7 +423,6 @@ func TestPluginEntityOrigin(t *testing.T) {
 		t.Errorf("primed TNT Origin().World = %v, want overworld", tntOrigin.World)
 	}
 
-	// Falling sand block spawned at (5, 70, 0) keeps its origin after falling.
 	srv.SetBlockAndTell(5, 70, 0, servertest.BlockState(t, "minecraft:sand"))
 	servertest.RunTicks(t, srv, 6)
 	var fbFound, fbOriginOK bool

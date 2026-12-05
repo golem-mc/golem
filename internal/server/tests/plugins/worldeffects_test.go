@@ -28,7 +28,6 @@ func worldEffectsPlugin(t *testing.T) (*server.Server, plugin.Server, func(func(
 	return srv, h, run, c
 }
 
-// vanilla: ServerLevel.playSeededSound/levelEvent/sendParticles.
 func TestPluginWorldEffects(t *testing.T) {
 	t.Parallel()
 	srv, h, run, c := worldEffectsPlugin(t)
@@ -66,8 +65,6 @@ func TestPluginWorldEffects(t *testing.T) {
 	}
 }
 
-// explodeSeen runs f on the tick and reports whether the client was sent an
-// explosion packet and a block change in that tick.
 func explodeSeen(srv *server.Server, c *servertest.Client, run func(func()), f func()) (explosion, blocks bool) {
 	run(f)
 	c.ReadTicks(srv, 0, func(id int32, _ []byte) bool {
@@ -82,7 +79,6 @@ func explodeSeen(srv *server.Server, c *servertest.Client, run func(func()), f f
 	return explosion, blocks
 }
 
-// fillCube sets the cube x0..x0+4, y0..y0+4, z0..z0+4 to state.
 func fillCube(srv *server.Server, x0, y0, z0 int32, state uint16) {
 	for x := x0; x < x0+5; x++ {
 		for y := y0; y < y0+5; y++ {
@@ -113,7 +109,6 @@ func droppedDirt(srv *server.Server) (n int) {
 	return n
 }
 
-// vanilla: Level.explode, ServerExplosion.explode, ServerLevel.explode.
 func TestPluginExplode(t *testing.T) {
 	t.Parallel()
 	srv, h, run, c := worldEffectsPlugin(t)
@@ -147,7 +142,6 @@ func TestPluginExplode(t *testing.T) {
 	}
 }
 
-// vanilla: ServerExplosion.createFire (explode, fire true).
 func TestPluginExplodeFire(t *testing.T) {
 	t.Parallel()
 	srv, h, run, _ := worldEffectsPlugin(t)

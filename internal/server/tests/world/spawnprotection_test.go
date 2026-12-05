@@ -13,9 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// spawnProtected stands a digger with shears and stone at servertest.DigTarget, an oak
-// leaves block there, and the world spawn dx blocks west of it; ops.json
-// names the given players.
 func spawnProtected(t *testing.T, cfg *config.Config, dx int32, ops ...string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, cfg, "Digger", servertest.OpsListing(t, ops...), servertest.SpawnProtectionRadius(cfg.SpawnProtection))
@@ -29,13 +26,10 @@ func spawnProtected(t *testing.T, cfg *config.Config, dx int32, ops ...string) (
 	return srv, c
 }
 
-// clickTally is what the server sent in the ticks after a click.
 type clickTally struct {
 	overlays, blockUpdates, acks int
 }
 
-// tallyAfterClick counts the overlay, Block Update and ack packets of the
-// next three ticks.
 func tallyAfterClick(t *testing.T, srv *server.Server, c *servertest.Client) clickTally {
 	t.Helper()
 	var tally clickTally
@@ -53,9 +47,6 @@ func tallyAfterClick(t *testing.T, srv *server.Server, c *servertest.Client) cli
 	return tally
 }
 
-// TestSpawnProtectionBreak: a non-op's break at or inside the radius is
-// refused with the overlay and the ack, no Block Update; past it, or by an
-// op, or with an empty ops.json, it goes through without the overlay.
 func TestSpawnProtectionBreak(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -94,10 +85,6 @@ func TestSpawnProtectionBreak(t *testing.T) {
 	}
 }
 
-// TestSpawnProtectionPlace: a non-op's placement inside the radius is
-// refused with the overlay, the two Block Updates of the clicked cell and the
-// cell beside it, and the ack; nothing is set. Outside, for an op and in the
-// nether it is placed.
 func TestSpawnProtectionPlace(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

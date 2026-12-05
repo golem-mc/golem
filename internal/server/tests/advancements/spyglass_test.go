@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestASpyglassLookedAtAGhastObtainsItsAdvancement: using a spyglass is a
-// using_item each tick, and only a look that meets a ghast passes
-// spyglass_at_ghast.
-// vanilla: UsingItemTrigger, PlayerPredicate looking_at
 func TestASpyglassLookedAtAGhastObtainsItsAdvancement(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "Watcher")

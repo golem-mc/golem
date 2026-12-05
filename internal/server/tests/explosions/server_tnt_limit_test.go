@@ -11,12 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// max-tnt-per-tick is a golem addition (Spigot's setting); vanilla's
-// PrimedTnt has no limit.
-
-// stepCubeOfTNT stands a 3x3x3 cube of TNT, fuse 4, and steps ticks until
-// none burns, returning the most fuses that advanced in one tick and the
-// ticks it took.
 func stepCubeOfTNT(t *testing.T, limit int) (maxAdvanced, ticks int) {
 	t.Helper()
 	clock := servertest.NewStepClock()

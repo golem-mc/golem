@@ -10,19 +10,12 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// The sea level the Login (play) and Respawn packets carry: each dimension's
-// own noise-settings level, which the client uses for fog and its horizon,
-// rather than the overworld's constant for every world.
-
-// loginTail is the tail of a Login (play) packet: its superflat flag, whether
-// a death location follows and its sea level.
 type loginTail struct {
 	superflat bool
 	hasDeath  bool
 	seaLevel  int32
 }
 
-// readLoginTail parses a Login (play) packet down to its tail.
 func readLoginTail(t *testing.T, data []byte) loginTail {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -55,9 +48,6 @@ func readLoginTail(t *testing.T, data []byte) loginTail {
 	return tail
 }
 
-// TestLoginSeaLevelFollowsTheDimension checks the Login (play) packet's sea
-// level against the world's own noise settings: the nether's 32 and a noise
-// overworld's 63.
 func TestLoginSeaLevelFollowsTheDimension(t *testing.T) {
 	t.Parallel()
 
@@ -68,8 +58,6 @@ func TestLoginSeaLevelFollowsTheDimension(t *testing.T) {
 		want      int32
 	}{
 		{"the nether", "", world.NetherName, 32},
-		// A level-type the harness does not fold into its flat test ground,
-		// so the join describes a noise overworld rather than a flat one.
 		{"a noise overworld", "minecraft:large_biomes", world.DimensionName, 63},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -11,10 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestBucketPourAtDimensionCeiling: a lava bucket poured onto a top face at
-// the Nether's build limit stays full and uses nothing; one level lower it
-// empties into a source.
-// vanilla: BucketItem.emptyContents, Level.setBlock
 func TestBucketPourAtDimensionCeiling(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.CrossingTestConfig(t)
@@ -22,8 +18,6 @@ func TestBucketPourAtDimensionCeiling(t *testing.T) {
 	cfg.SimulationDistance = config.MinDistance
 	srv, c := servertest.Join(t, cfg, "Pourer")
 	servertest.HoldTicks(t, srv)
-	// Only the target chunk is loaded in the nether: the sender is held and
-	// the chunk is pinned instead of the arrival's whole view.
 	release := srv.HoldChunkSenders()
 	t.Cleanup(release)
 	defer srv.HoldChunkInDimension(world.NetherName, 6, 0)()

@@ -20,9 +20,6 @@ type bedLayout struct {
 	tickHealth bool
 }
 
-// bodyView is the position a client decodes for one entity: the last absolute
-// position it was told plus every relative step since. Setting the pose into a
-// bed moves the drawn body there but not this base.
 type bodyView struct {
 	id      int32
 	x, y, z int64 // 1/4096 blocks
@@ -36,7 +33,6 @@ func (v *bodyView) absolute(x, y, z float64) {
 	v.told = true
 }
 
-// see applies a packet about the body and reports the position it leaves.
 func (v *bodyView) see(pid int32, data []byte) (moved bool) {
 	r := protocol.NewReader(data)
 	switch pid {
@@ -68,9 +64,6 @@ func (v *bodyView) see(pid int32, data []byte) (moved bool) {
 	return false
 }
 
-// watchSleeper records what b is told about the body of a for ticks ticks
-// of a's sleep, failing on any position but the bed's and on metadata that
-// does not name the bed head.
 func watchSleeper(t *testing.T, srv *server.Server, a, b *servertest.Client, view *bodyView, l bedLayout, ticks int) {
 	t.Helper()
 	wantX, wantY, wantZ := float64(l.hx)+0.5, 64+0.6875, float64(l.hz)+0.5
@@ -101,10 +94,6 @@ func watchSleeper(t *testing.T, srv *server.Server, a, b *servertest.Client, vie
 	}
 }
 
-// TestObserverSeesTheSleeperInTheBed has a second client watch a sleeper lie
-// in a bed of each facing, tracking before or only after the sleep, with the
-// sleeper's client reporting its position and turning every few ticks.
-// vanilla: LivingEntity.setPosToBed
 func TestObserverSeesTheSleeperInTheBed(t *testing.T) {
 	t.Parallel()
 	layouts := []bedLayout{
@@ -142,7 +131,6 @@ func TestObserverSeesTheSleeperInTheBed(t *testing.T) {
 				b = connect().JoinKeeping("Watcher")
 			}
 			servertest.HoldTicks(t, srv)
-			// A late watcher's spawn rides in the join's kept packets.
 			watchSleeper(t, srv, a, b, view, l, 200)
 		})
 	}

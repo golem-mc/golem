@@ -7,12 +7,9 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestATntCubeRelightsDrain checks that the relights a cube of TNT books
-// through its craters all finish and the loop keeps its pace while they run.
 func TestATntCubeRelightsDrain(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")
-	// The cube sits across the ground so its craters change lit columns.
 	for x := range 6 {
 		for y := range 6 {
 			for z := range 6 {

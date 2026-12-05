@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// panickingConn is a server-side connection whose reads panic once armed:
-// a bug on the connection's goroutine, wherever in its reading it is.
 type panickingConn struct {
 	net.Conn
 	armed atomic.Bool
@@ -25,10 +23,6 @@ func (c *panickingConn) Read(p []byte) (int, error) {
 	return c.Conn.Read(p)
 }
 
-// TestAPanicDropsOnlyItsConnection pins that a panic on one connection's
-// goroutine drops that client alone: it is sent vanilla's disconnect for an
-// exception in its pipeline, it leaves the player list, and the server goes
-// on taking joins.
 func TestAPanicDropsOnlyItsConnection(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()

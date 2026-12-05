@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// vanilla: Commands.fillUsableCommands; Brigadier CommandDispatcher.parseNodes.
 func TestPluginCommandRedirects(t *testing.T) {
 	t.Parallel()
 	var host plugin.Server
@@ -86,7 +85,6 @@ func TestPluginCommandRedirects(t *testing.T) {
 		t.Errorf("redirect to vanilla command = %+v", text)
 	}
 	c.CommandSuggestion(60, "/routes 1 2 3 h")
-	// Word arguments have no default completions; redirecting must still finish.
 	_, _, _, matches := registrationSuggestions(t, srv, c)
 	if len(matches) != 0 {
 		t.Errorf("word completions = %v", matches)

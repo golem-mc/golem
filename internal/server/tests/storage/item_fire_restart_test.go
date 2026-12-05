@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: Entity.saveWithoutId, Entity.load
 func TestABurningItemKeepsItsFireAcrossARestart(t *testing.T) {
 	t.Parallel()
 	again, _ := restartAround(t, func(srv *server.Server) {

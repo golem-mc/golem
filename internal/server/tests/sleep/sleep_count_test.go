@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// sleepPair joins two players with the main loop stopped and returns the
-// server and both clients.
 func sleepPair(t *testing.T, setup ...func(*server.Server)) (*server.Server, *servertest.Client, *servertest.Client) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig(), append([]func(*server.Server){servertest.NoTimeSync}, setup...)...)
@@ -21,8 +19,6 @@ func sleepPair(t *testing.T, setup ...func(*server.Server)) (*server.Server, *se
 	return srv, a, b
 }
 
-// expectSleepChatKey reads system chats until one names the translation key,
-// returning its payload.
 func expectSleepChatKey(t *testing.T, c *servertest.Client, key string) []byte {
 	t.Helper()
 	for {
@@ -33,7 +29,6 @@ func expectSleepChatKey(t *testing.T, c *servertest.Client, key string) []byte {
 	}
 }
 
-// passTheNight runs the sleeping pass long enough for a sleeper to be deep.
 func passTheNight(srv *server.Server) {
 	for range sleepTicksToSkip + 1 {
 		srv.TickSleeping()
@@ -47,9 +42,6 @@ func requireNightHeld(t *testing.T, srv *server.Server) {
 	}
 }
 
-// TestAJoinWhileSomeoneSleepsRaisesTheShareNeeded has a second player join
-// while the first lies: the recount makes the night need both, says so, and
-// the one sleeper no longer passes it.
 func TestAJoinWhileSomeoneSleepsRaisesTheShareNeeded(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig(), servertest.NoTimeSync)
@@ -70,9 +62,6 @@ func TestAJoinWhileSomeoneSleepsRaisesTheShareNeeded(t *testing.T) {
 	}
 }
 
-// TestAPlayerInTheNetherIsNotCountedForTheNight has the other player stand in
-// the nether: the overworld holds one player, who passes the night, and the
-// message does not reach the nether.
 func TestAPlayerInTheNetherIsNotCountedForTheNight(t *testing.T) {
 	t.Parallel()
 	srv, a, b := sleepPair(t)

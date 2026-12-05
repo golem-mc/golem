@@ -16,7 +16,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// vanilla: ServerLoginPacketListenerImpl.verifyLoginAndFinishConnectionSetup, PlayerList.canPlayerLogin
 func TestPluginPreLoginDenial(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -95,7 +94,6 @@ func TestPluginLoginResults(t *testing.T) {
 	}
 }
 
-// vanilla: ServerCommonPacketListenerImpl.handleCookieResponse, handleResourcePackResponse
 func TestPluginConfigureConnectionOperations(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -156,8 +154,6 @@ func TestPluginConfigureConnectionOperations(t *testing.T) {
 	packs := c.Expect(protocol.IDKnownPacks) // setup callbacks have finished
 	servertest.HoldTicks(t, srv)
 	c.Send(protocol.IDConfigCookieResponse, func(b *protocol.Buffer) { b.PutString(key.String()); b.PutBool(true); b.PutBytes([]byte{7}) })
-	// A response to the next packet proves the cookie callback is queued
-	// before held ticks can outrun the connection goroutine.
 	c.Send(protocol.IDKnownPacksIn, func(b *protocol.Buffer) { b.PutRaw(packs) })
 	c.Expect(protocol.IDFeatureFlags)
 	servertest.UntilTicks(t, srv, 20, "configuration cookie callback", func() bool {
@@ -173,7 +169,6 @@ func TestPluginConfigureConnectionOperations(t *testing.T) {
 	})
 	servertest.ReleaseTicks(t, srv)
 	c.Raw.Close()
-	// Wait for cleanup through the server's connection accounting, not a wall-clock sleep.
 	servertest.UntilTicks(t, srv, 20, "configuration handle invalidation", func() bool { return !saved.IsValid() })
 }
 

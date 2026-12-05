@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// vanilla: ServerConfigurationPacketListenerImpl.addOptionalTasks, handleResourcePackResponse
 func TestPluginConfigurationPacksHoldUntilResolved(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -71,8 +70,6 @@ func TestPluginConfigurationPacksHoldUntilResolved(t *testing.T) {
 					b.PutVarInt(int32(status))
 				})
 			}
-			// The tick-thread echo follows all earlier connection packets; an
-			// early Finish cannot hide behind a quiet-window timeout.
 			barrier := func() {
 				t.Helper()
 				c.Send(protocol.IDConfigPluginMessageIn, func(b *protocol.Buffer) {

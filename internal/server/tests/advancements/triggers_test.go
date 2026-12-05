@@ -8,18 +8,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// The criteria triggers the gameplay fires: each test does the thing in the
-// world and reads the criterion off the player's progress.
-
-// killWithSword plants a mob of the kind beside the player, who strikes it
-// down with one blow, and waits for the death to be handled.
 func killWithSword(t *testing.T, name, kind string, entityType int32) {
 	t.Helper()
 	srv, c := servertest.BreedingPlayer(t, "survival", name, "", 0)
 	srv.GiveSlot(name, player.HotbarSlot, servertest.EnchantedStack(t, "minecraft:netherite_sword", "minecraft:sharpness", 5))
 	srv.SpawnMob(kind, 1.5, 64, 2.5)
 	mob := c.ExpectMobSpawn(entityType)
-	// Twenty health takes two blows of the sword.
 	for range 2 {
 		servertest.AwaitFullSwing(t, srv, name)
 		c.Attack(mob.EntityID)
@@ -39,9 +33,6 @@ func killWithSword(t *testing.T, name, kind string, entityType int32) {
 	}
 }
 
-// TestKillingAMobObtainsItsCriteria: a cow's death is a kill for the root's
-// killed_something, a zombie's also for its own kill_a_mob criterion and no
-// other. vanilla: ServerPlayer.awardKillScore, KilledTrigger
 func TestKillingAMobObtainsItsCriteria(t *testing.T) {
 	t.Parallel()
 	t.Run("cow", func(t *testing.T) { t.Parallel(); killWithSword(t, "Butcher", "minecraft:cow", protocol.EntityTypeCow) })
@@ -51,9 +42,6 @@ func TestKillingAMobObtainsItsCriteria(t *testing.T) {
 	})
 }
 
-// TestEatingObtainsConsumeItemCriteria: a finished meal is a consume_item
-// for the root's any-item criterion and for the meal's own.
-// vanilla: Consumable.onConsume, ConsumeItemTrigger
 func TestEatingObtainsConsumeItemCriteria(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BowTestConfig(), "Eater")
@@ -76,9 +64,6 @@ func TestEatingObtainsConsumeItemCriteria(t *testing.T) {
 	}
 }
 
-// TestBreedingObtainsBredAnimals: two cows fed by the player breed into a
-// calf, for the root of the breeding and the cow's own criterion.
-// vanilla: Animal.finalizeSpawnChildFromBreeding, BredAnimalsTrigger
 func TestBreedingObtainsBredAnimals(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Rancher", "minecraft:wheat", 64)
@@ -104,9 +89,6 @@ func TestBreedingObtainsBredAnimals(t *testing.T) {
 	}
 }
 
-// TestStandingInABiomeObtainsItsLocationCriterion: once a second the biome
-// under the player is a location trigger.
-// vanilla: ServerPlayer.doTick, PlayerTrigger
 func TestStandingInABiomeObtainsItsLocationCriterion(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Walker")
@@ -124,9 +106,6 @@ func TestStandingInABiomeObtainsItsLocationCriterion(t *testing.T) {
 	}
 }
 
-// killBesideACatalyst strikes a zombie down within reach of a sculk catalyst
-// (or of bare stone) and reports whether the player got "Sculk Catalyst's
-// first kill". vanilla: CatalystListener.tryAwardItSpreadsAdvancement
 func killBesideACatalyst(t *testing.T, catalyst bool) bool {
 	t.Helper()
 	const name = "Sculker"

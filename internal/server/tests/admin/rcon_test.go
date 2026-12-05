@@ -15,11 +15,6 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 )
 
-// The RCON wire protocol: each frame is a little-endian length covering the
-// rest of it, the request id, the type, the payload and a null terminator
-// each for the payload and the frame. Type 3 logs in and type 2 runs a
-// command; the answers are type 2 for a login and type 0 for command output.
-// vanilla: net.minecraft.server.rcon.thread.RconClient
 const (
 	rconPacketAuth    = 3
 	rconPacketCommand = 2
@@ -27,15 +22,11 @@ const (
 	rconPacketOutput  = 0
 )
 
-// rconConn drives an RCON connection the way a remote console client does.
 type rconConn struct {
 	t    *testing.T
 	conn net.Conn
 }
 
-// dialRcon serves one RCON connection from srv and connects a client to it,
-// the listener-per-connection pattern the harness serves game connections
-// with.
 func dialRcon(t *testing.T, srv *server.Server) *rconConn {
 	t.Helper()
 
@@ -66,7 +57,6 @@ func dialRcon(t *testing.T, srv *server.Server) *rconConn {
 	return &rconConn{t: t, conn: conn}
 }
 
-// send writes one request whose request id the answer echoes.
 func (c *rconConn) send(id, typ int32, payload string) {
 	c.t.Helper()
 	frame := make([]byte, 0, 14+len(payload))
@@ -84,8 +74,6 @@ func (c *rconConn) send(id, typ int32, payload string) {
 	}
 }
 
-// sendShort writes the shortest frame vanilla accepts: a length field of 8
-// covering only the id and the type, with no payload and no terminator pair.
 func (c *rconConn) sendShort(id, typ int32) {
 	c.t.Helper()
 	frame := make([]byte, 0, 12)
@@ -99,16 +87,12 @@ func (c *rconConn) sendShort(id, typ int32) {
 	}
 }
 
-// rconPacket is one answer read off the wire.
 type rconPacket struct {
 	id      int32
 	typ     int32
 	payload string
 }
 
-// receive reads one answer and fails the test unless its shape is the
-// protocol's: the length covering exactly what arrives, the two trailing
-// nulls, and the payload ending at the first of them.
 func (c *rconConn) receive() rconPacket {
 	c.t.Helper()
 	if err := c.conn.SetReadDeadline(time.Now().Add(servertest.ExpectTimeout)); err != nil {
@@ -141,7 +125,6 @@ func (c *rconConn) receive() rconPacket {
 	return p
 }
 
-// byteIndex is strings.IndexByte for a byte slice.
 func byteIndex(b []byte, want byte) int {
 	for i, c := range b {
 		if c == want {
@@ -151,8 +134,6 @@ func byteIndex(b []byte, want byte) int {
 	return -1
 }
 
-// rconStart starts a server with the RCON password set, the way
-// enable-rcon and rcon.password do in server.properties.
 func rconStart(t *testing.T) (*server.Server, *rconConn) {
 	t.Helper()
 	cfg := config.Default()
@@ -210,12 +191,6 @@ func TestRconAnswersItsRequests(t *testing.T) {
 	}
 }
 
-// TestRconRunsCommandsAsTheRconSource has RCON run an operator's command
-// and a line the parse refuses, and checks both the level the commands ran
-// at — /op is beyond a plain player — and that a line with several lines of
-// console output has them back glued as RunLine answered them, nothing
-// between. The output matches the console's because both run as the owner
-// level; only the source's name differs.
 func TestRconRunsCommandsAsTheRconSource(t *testing.T) {
 	t.Parallel()
 	ops := filepath.Join(t.TempDir(), "ops.json")
@@ -231,7 +206,6 @@ func TestRconRunsCommandsAsTheRconSource(t *testing.T) {
 		t.Fatalf("login answered id %d, want 1", got.id)
 	}
 
-	// /op needs a level the connection only has as the console source.
 	c.send(2, rconPacketCommand, "op Steve")
 	if got := c.receive(); got.id != 2 || got.typ != rconPacketOutput || got.payload != "Made Steve a server operator" {
 		t.Errorf("op Steve answered %+v, want the console feedback", got)
@@ -244,8 +218,6 @@ func TestRconRunsCommandsAsTheRconSource(t *testing.T) {
 		t.Errorf("ops.json = %s, want Steve listed", list)
 	}
 
-	// A line the parse refuses answers with the same lines the console
-	// gets, glued: the message and its context line with nothing between.
 	c.send(3, rconPacketCommand, "nonsense")
 	var want strings.Builder
 	for _, out := range srv.RunLine("nonsense") {
@@ -258,17 +230,12 @@ func TestRconRunsCommandsAsTheRconSource(t *testing.T) {
 		t.Errorf("the refusal %q does not look like the unknown-command answer", want.String())
 	}
 
-	// A line that produced nothing is an empty answer, not silence.
 	c.send(4, rconPacketCommand, "say hi")
 	if got := c.receive(); got.id != 4 || got.typ != rconPacketOutput || got.payload != "" {
 		t.Errorf("say answered %+v, want an empty answer", got)
 	}
 }
 
-// TestRconAdminEchoFollowsTheProperty turns broadcast-rcon-to-ops off and
-// runs /op over RCON: the operator reads no admin echo, since the remote
-// console's shouldInformAdmins is that property.
-// vanilla: RconConsoleSource.shouldInformAdmins
 func TestRconAdminEchoFollowsTheProperty(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -292,9 +259,6 @@ func TestRconAdminEchoFollowsTheProperty(t *testing.T) {
 	servertest.AwaitNoSystemChat(t, alice)
 }
 
-// TestConsoleAdminEchoFollowsTheProperty turns broadcast-console-to-ops off
-// and runs /op from the console: the operator reads no admin echo.
-// vanilla: DedicatedServer.shouldInformAdmins
 func TestConsoleAdminEchoFollowsTheProperty(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

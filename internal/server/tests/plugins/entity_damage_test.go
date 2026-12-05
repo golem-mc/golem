@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// entityPlugin joins "Victim" to a server with one plugin and holds the loop.
 func entityPlugin(t *testing.T, listen func(plugin.Server)) (*server.Server, *servertest.Client) {
 	t.Helper()
 	cfg := servertest.SurvivalTestConfig()
@@ -26,7 +25,6 @@ func entityPlugin(t *testing.T, listen func(plugin.Server)) (*server.Server, *se
 	return srv, c
 }
 
-// vanilla: LivingEntity.hurtServer, actuallyHurt
 func TestPluginEntityDamageEvent(t *testing.T) {
 	t.Parallel()
 	var seen []*plugin.EntityDamageEvent
@@ -60,7 +58,6 @@ func TestPluginEntityDamageEvent(t *testing.T) {
 	if got := srv.PlayerHealth("Victim"); got != 20 {
 		t.Errorf("health after a cancelled hit = %v, want 20", got)
 	}
-	// Inside the hurt window the event carries only the excess.
 	mode = "watch"
 	srv.SetHealth("Victim", 20)
 	srv.Hurt("Victim", 3)
@@ -73,7 +70,6 @@ func TestPluginEntityDamageEvent(t *testing.T) {
 	}
 }
 
-// vanilla: ServerPlayer.die, Player.dropEquipment
 func TestPluginPlayerDeathEvent(t *testing.T) {
 	t.Parallel()
 	var got *plugin.PlayerDeathEvent
@@ -104,8 +100,6 @@ func TestPluginPlayerDeathEvent(t *testing.T) {
 		c.MarkLoaded()
 	}
 
-	// Edited drops and experience replace the defaults; no message means no
-	// chat broadcast.
 	items, orbs := srv.ItemCount(), srv.OrbCount()
 	edit = func(e *plugin.PlayerDeathEvent) {
 		if len(e.Drops) != 1 || e.Experience != 70 || e.Message == nil || e.Source.Type != registry.DamageTypeMobAttack ||
@@ -131,7 +125,6 @@ func TestPluginPlayerDeathEvent(t *testing.T) {
 		t.Errorf("level after respawn = %d, want 0", lvl)
 	}
 
-	// Keeping the inventory and level leaves both with the respawned body.
 	items, orbs = srv.ItemCount(), srv.OrbCount()
 	edit = func(e *plugin.PlayerDeathEvent) { e.KeepInventory, e.KeepLevel = true, true }
 	kill()
@@ -144,7 +137,6 @@ func TestPluginPlayerDeathEvent(t *testing.T) {
 	}
 }
 
-// vanilla: LivingEntity.die, dropAllDeathLoot
 func TestPluginEntityDeathEvent(t *testing.T) {
 	t.Parallel()
 	var got *plugin.EntityDeathEvent
@@ -175,7 +167,6 @@ func TestPluginEntityDeathEvent(t *testing.T) {
 	}
 }
 
-// vanilla: LivingEntity.checkTotemDeathProtection
 func TestPluginEntityResurrectEvent(t *testing.T) {
 	t.Parallel()
 	var got *plugin.EntityResurrectEvent
@@ -202,7 +193,6 @@ func TestPluginEntityResurrectEvent(t *testing.T) {
 	}
 }
 
-// vanilla: FoodData.tick
 func TestPluginFoodAndRegainEvents(t *testing.T) {
 	t.Parallel()
 	var regain *plugin.EntityRegainHealthEvent

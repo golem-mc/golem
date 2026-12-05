@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: BlockBehaviour.onExplosionHit
 func TestABlastRollsEachBlocksLootAtItsOwnOrigin(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
 	cfg := servertest.BlockTestConfig()

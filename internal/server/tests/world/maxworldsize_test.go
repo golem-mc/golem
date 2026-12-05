@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// readInitializeBorderAbsoluteMax joins a second client and reads the
-// absolute maximum its Initialize World Border carries.
 func readInitializeBorderAbsoluteMax(t *testing.T, connect func() *servertest.Client) int32 {
 	t.Helper()
 	c := connect()
@@ -34,9 +32,6 @@ func readInitializeBorderAbsoluteMax(t *testing.T, connect func() *servertest.Cl
 	return r.ReadVarInt()
 }
 
-// TestMaxWorldSizeBoundsTheBorder checks that max-world-size clamps the
-// border's edges: the join tells it, and a block past it is not broken.
-// vanilla: MinecraftServer.createLevels, WorldBorder.setAbsoluteMaxSize
 func TestMaxWorldSizeBoundsTheBorder(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

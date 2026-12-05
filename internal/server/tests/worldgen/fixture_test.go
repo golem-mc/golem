@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// copyRegion generates each seed's 5x5 once per process. Each reader gets its
-// own files, world and generator, so ticks, saves and unloads cannot change
-// another test's input. Order/restart tests deliberately build their own worlds.
-// These fixtures check natural features, so structures are disabled.
 func copyRegion(t *testing.T, seed int64) string {
 	t.Helper()
 	return originRegion(seed).Copy(t)
@@ -26,21 +22,16 @@ func originRegion(seed int64) servertest.RegionFixture {
 	}
 }
 
-// surfaceRegion covers the two taigas, dark forest and stony shore used by
-// the biome and surface comparisons, and the tall plants growing on them.
 var surfaceRegion = servertest.RegionFixture{
 	Seed: pipelineSeed,
 	Min:  world.ChunkPos{X: 13, Z: 5}, Max: world.ChunkPos{X: 18, Z: 7},
 }
 
-// check is one former top-level test of a shared server, run as a subtest
-// named after it.
 type check struct {
 	name string
 	run  func(*testing.T, *server.Server)
 }
 
-// runParallel runs read-only checks of one server side by side.
 func runParallel(t *testing.T, srv *server.Server, checks ...check) {
 	for _, c := range checks {
 		t.Run(c.name, func(t *testing.T) {
@@ -50,9 +41,6 @@ func runParallel(t *testing.T, srv *server.Server, checks ...check) {
 	}
 }
 
-// TestOverworldOfSeed12345 reads seed 12345's noise overworld, structures
-// on, through one server whose loop is stopped. The fluid checks tick it by
-// hand one after the other; Go runs them before the parallel scans start.
 func TestOverworldOfSeed12345(t *testing.T) {
 	t.Parallel()
 	srv := startFluidWorld(t)
@@ -63,8 +51,6 @@ func TestOverworldOfSeed12345(t *testing.T) {
 	)
 }
 
-// TestOverworldOresOfTheOriginRegion scans the structure-free 5x5 chunks of
-// seed 12345 around the origin through one server.
 func TestOverworldOresOfTheOriginRegion(t *testing.T) {
 	t.Parallel()
 	srv := servertest.StartOreWorld(t, func(cfg *config.Config) {
@@ -78,8 +64,6 @@ func TestOverworldOresOfTheOriginRegion(t *testing.T) {
 	)
 }
 
-// TestOverworldSurfaceRegion serves surfaceRegion, without structures
-// covering the ground, to the biome and surface checks.
 func TestOverworldSurfaceRegion(t *testing.T) {
 	t.Parallel()
 	srv := servertest.StartOreWorld(t, func(cfg *config.Config) {
@@ -92,7 +76,6 @@ func TestOverworldSurfaceRegion(t *testing.T) {
 	)
 }
 
-// TestTheNetherOfSeed12345 sweeps seed 12345's nether through one server.
 func TestTheNetherOfSeed12345(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

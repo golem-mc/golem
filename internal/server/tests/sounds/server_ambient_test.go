@@ -9,16 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The ambient sound tests: the idle mutter a mob plays while it lives, over a
-// real connection with the tick loop stopped so the test drives the mobs by
-// hand and waits out the ticks the ambient timer needs. The moan travels as a
-// Sound Effect in the kind's own category, at the kind's own volume and the
-// pitch the voice rolls: 1.0 ± 0.2, a baby's 1.5 ± 0.2.
-
-// ambientKind is one mob kind whose idle sound a test waits for: the kind to
-// plant, where to plant it, the entity type its spawn carries, the sound
-// event its moan travels as, the category the moan plays in and the volume
-// the kind's own voice carries.
 type ambientKind struct {
 	name       string
 	at         [3]float64
@@ -28,9 +18,6 @@ type ambientKind struct {
 	wantVolume float32
 }
 
-// ambientTestKinds is every kind this server simulates whose idle sound
-// plays: the four animals, whose idle sound travels in the neutral bracket,
-// and the zombie, whose own travels in the hostile one.
 var ambientTestKinds = []ambientKind{
 	{"cow", [3]float64{2.5, 64, 1.5}, protocol.EntityTypeCow,
 		"minecraft:entity.cow.ambient", protocol.SoundCategoryNeutral, 0.4},
@@ -44,9 +31,6 @@ var ambientTestKinds = []ambientKind{
 		"minecraft:entity.zombie.ambient", protocol.SoundCategoryHostile, 1.0},
 }
 
-// checkAmbient asserts one decoded moan against what its kind carries: the
-// category, the volume, the pitch within the voice's own spread, and the
-// position at the body's own height near where it was planted.
 func checkAmbient(t *testing.T, what string, k ambientKind, x, y, z, category int32, volume, pitch float32) {
 	t.Helper()
 	if category != k.category {
@@ -55,19 +39,12 @@ func checkAmbient(t *testing.T, what string, k ambientKind, x, y, z, category in
 	if volume != k.wantVolume {
 		t.Errorf("the %s's moan played at volume %v, want the kind's %v", what, volume, k.wantVolume)
 	}
-	// The voice's spread, LivingEntity.getVoicePitch: 1.0 ± 0.2, a hair
-	// either side left for the rounding.
 	if pitch < 0.79 || pitch > 1.21 {
 		t.Errorf("the %s's moan played at pitch %v, want the voice's own spread around one", what, pitch)
 	}
-	// The moan plays where the body stands: at the height of the floor it
-	// was planted on, wherever the walk since has carried it.
 	if y < 64*8-16 || y > 64*8+16 {
 		t.Errorf("the %s's moan played at y=%d eighths, want the floor it stands on", what, y)
 	}
-	// Sixty-four blocks of slack around the planting spot: the stroll
-	// carries a body about, and the zombie's hunt carries it toward the
-	// player, but neither out of the neighbourhood.
 	if dx := x - int32(k.at[0]*8); dx < -64*8 || dx > 64*8 {
 		t.Errorf("the %s's moan played %d eighths from where it was planted, want it near the body", what, dx)
 	}
@@ -76,10 +53,6 @@ func checkAmbient(t *testing.T, what string, k ambientKind, x, y, z, category in
 	}
 }
 
-// TestAPlantedAnimalMoansWithTheAmbientSoundOfItsKind plants every kind whose
-// idle sound plays, walks their ticks by hand and waits for each one's moan:
-// the sound event of its own, in the category its sort plays in, at the
-// volume its kind carries and the pitch its voice rolls.
 func TestAPlantedAnimalMoansWithTheAmbientSoundOfItsKind(t *testing.T) {
 	t.Parallel()
 
@@ -91,8 +64,6 @@ func TestAPlantedAnimalMoansWithTheAmbientSoundOfItsKind(t *testing.T) {
 
 	srv, connect := servertest.Start(t, servertest.MobTestConfig())
 	srv.StopTick()
-	// Midnight: a zombie in the noonday sun burns, and a landed hurt
-	// restarts the idle timer, so the burn would hold its moan off.
 	srv.SetDayTime(18000)
 	c := connect().Join("Shepherd")
 
@@ -100,15 +71,10 @@ func TestAPlantedAnimalMoansWithTheAmbientSoundOfItsKind(t *testing.T) {
 	for _, k := range ambientTestKinds {
 		id := srv.SpawnMob("minecraft:"+k.name, k.at[0], k.at[1], k.at[2])
 		c.ExpectMobSpawn(k.spawnType)
-		// The classic voice, whatever the finalize's dice chose; the
-		// variants get their own test.
 		srv.SetMobSoundVariant(id, "minecraft:classic")
 		pending[k.name] = true
 	}
 
-	// The wait: the mobs' ticks driven by hand, the moans read off the wire
-	// as they come, until every kind has been heard or the stretch the
-	// ambient timer needs has run out.
 	for tick := 0; tick < servertest.AmbientTicks && len(pending) > 0; tick += 10 {
 		srv.TickMobs(10)
 		c.ReadTicks(srv, 0, func(id int32, data []byte) bool {

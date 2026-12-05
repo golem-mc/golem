@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// sweepVegetation loads a shared region and calls visit for every block of
-// the layers plants grow in, with a reader for its neighbours. The origin
-// 5x5s have small plants and sea plants and surfaceRegion has tall pairs; the
-// presence assertions below keep every family represented.
 func sweepVegetation(t *testing.T, region servertest.RegionFixture, visit func(x, y, z int32, at func(dx, dy, dz int32) uint16)) {
 	t.Helper()
 	w := sharedVegetationWorld(t, region)
@@ -40,15 +36,9 @@ func sweepVegetation(t *testing.T, region servertest.RegionFixture, visit func(x
 	}
 }
 
-// Every plant a vegetation feature leaves stands on the footing its block
-// accepts, the two halves of a tall plant are both there, and the sweep finds
-// each family, so a feature that was never placed, or placed without asking
-// BlockState.canSurvive, fails.
-// vanilla: SimpleBlockFeature.place, BlockColumnFeature.place
 func TestOverworldVegetationStandsOnItsSoil(t *testing.T) {
 	t.Parallel()
 	counts := map[string]int{}
-	// Seed 0 supplies dry-land plants; seed 12345 supplies the ocean families.
 	for _, seed := range []int64{0, pipelineSeed} {
 		sweepVegetation(t, originRegion(seed), func(x, y, z int32, at func(dx, dy, dz int32) uint16) {
 			state := at(0, 0, 0)

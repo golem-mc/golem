@@ -13,15 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The bounds the wire input is held to, matching vanilla's: a field a
-// packet's format allows a small set of numbered values - statuses, counts -
-// and a value outside the set fails the packet's decode there and costs its
-// sender their connection alone, the server going on serving.
-// vanilla: FriendlyByteBuf.readEnum, ByteBufCodecs.map
-
-// wantDecodeFailed builds the disconnect reason a packet that did not read
-// is sent away with, the message vanilla's Connection.exceptionCaught
-// hands a client whose packet did not decode.
 func wantDecodeFailed(packet string) []byte {
 	var b protocol.Buffer
 	b.PutText(protocol.Text{
@@ -31,8 +22,6 @@ func wantDecodeFailed(packet string) []byte {
 	return b.Bytes()
 }
 
-// wantExtraBytes builds the disconnect reason vanilla's PacketDecoder hands a
-// client whose packet carried bytes past the fields it read.
 func wantExtraBytes(state, packet, class string, extra int) []byte {
 	var b protocol.Buffer
 	b.PutText(protocol.Text{
@@ -44,25 +33,18 @@ func wantExtraBytes(state, packet, class string, extra int) []byte {
 	return b.Bytes()
 }
 
-// wantDisconnect builds the disconnect reason a packet refused by a gameplay
-// rule is sent away with, a bare translation key.
 func wantDisconnect(key string) []byte {
 	var b protocol.Buffer
 	b.PutText(protocol.Text{Translate: key})
 	return b.Bytes()
 }
 
-// wantLoginDisconnect builds the login disconnect reason, whose component
-// travels in the JSON form the login Disconnect packet carries.
 func wantLoginDisconnect(key string) []byte {
 	var b protocol.Buffer
 	b.PutString(protocol.JSONText(protocol.Text{Translate: key}))
 	return b.Bytes()
 }
 
-// expectDecodeDisconnect fails unless the server's next word to the client
-// is a disconnect for a packet that did not read, carrying vanilla's own
-// reason for one, and waits for the player to have been put away.
 func expectDecodeDisconnect(t *testing.T, srv *server.Server, c *servertest.Client, packet string) {
 	t.Helper()
 	if reason := c.ExpectPlay(protocol.IDPlayDisconnect); !bytes.Equal(reason, wantDecodeFailed(packet)) {
@@ -71,11 +53,6 @@ func expectDecodeDisconnect(t *testing.T, srv *server.Server, c *servertest.Clie
 	servertest.WaitFor(t, srv, 100, func() bool { return srv.PlayerCount() == 0 })
 }
 
-// TestAWireValueTheDecoderRefusesDisconnectsItsSender sends, one case each,
-// a packet that carries a value outside what its format allows - a Player
-// Action status outside its enum, a changed-slots count past the codec's 128 or under zero - or a packet cut
-// short mid-field: a Use Item On, a Use Item, a Player Action.
-// Every one is a disconnect for its sender alone.
 func TestAWireValueTheDecoderRefusesDisconnectsItsSender(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -98,7 +75,6 @@ func TestAWireValueTheDecoderRefusesDisconnectsItsSender(t *testing.T) {
 		{
 			"a player action whose status is past the enum",
 			"player_action",
-			// 9 is one past vanilla's enum, whose last is the stab (8).
 			func(c *servertest.Client) { c.SendPlayerAction(9) },
 		},
 		{
@@ -143,8 +119,6 @@ func TestAWireValueTheDecoderRefusesDisconnectsItsSender(t *testing.T) {
 			tc.send(sender)
 			expectDecodeDisconnect(t, srv, sender, tc.packet)
 
-			// The disconnect cost its sender alone: the server serves
-			// whoever comes next.
 			keeper := connect().Join("Keeper")
 			keeper.Chat("still here")
 			keeper.ExpectChat("Keeper", "still here")
@@ -152,19 +126,6 @@ func TestAWireValueTheDecoderRefusesDisconnectsItsSender(t *testing.T) {
 	}
 }
 
-// The depth limit on the decode of a slot and its components: a container
-// component holds slots, and every one of those can carry a container
-// again, so a level of nesting costs a few bytes on the wire but a frame
-// of the decode. A Set Creative Mode Slot packet can nest a million levels
-// inside the decompressed packet cap, so a stack past the limit fails the
-// packet and ends the one connection that sent it.
-
-// nestedCreativeSlot writes a Set Creative Mode Slot packet setting a stack
-// whose every level carries one container entry holding a container again,
-// levels deep. The outer component's value travels inside the byte length
-// the untrusted slot shape prefixes it with; the nesting under it rides
-// bare, the way the entries inside a component do. Each level costs seven
-// bytes, so a nest a real client could never build still fits a packet.
 func nestedCreativeSlot(b *protocol.Buffer, slot int16, item, levels int32) {
 	b.PutI16(slot)
 	b.PutVarInt(1) // the count
@@ -188,10 +149,6 @@ func nestedCreativeSlot(b *protocol.Buffer, slot int16, item, levels int32) {
 	b.PutRaw(value.Bytes())
 }
 
-// TestDeeplyNestedCreativeSlotDisconnectsOnlyTheSender pins the whole fix:
-// a stack nested a million levels deep fails the packet — the decode runs
-// before the creative-mode gate, so the sender's game mode does not matter
-// — the sender alone is disconnected, and everyone else keeps playing.
 func TestDeeplyNestedCreativeSlotDisconnectsOnlyTheSender(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.SurvivalTestConfig())
@@ -202,7 +159,6 @@ func TestDeeplyNestedCreativeSlotDisconnectsOnlyTheSender(t *testing.T) {
 	bomberEntity := watcher.ExpectPlayerAdded("Bomber")
 	watcher.ExpectAnnouncement("multiplayer.player.joined", "Bomber")
 
-	// A million levels a few bytes apiece fill the 8 MiB decompressed cap.
 	bomber.Send(protocol.IDPlayCreativeSlot, func(b *protocol.Buffer) {
 		nestedCreativeSlot(b, 36, 1, 1_100_000)
 	})
@@ -217,19 +173,12 @@ func TestDeeplyNestedCreativeSlotDisconnectsOnlyTheSender(t *testing.T) {
 	}
 	servertest.WaitFor(t, srv, 100, func() bool { return srv.PlayerCount() == 1 })
 
-	// The others never stopped playing: the leaving is announced to
-	// whoever is left, and the player still there can keep talking.
 	watcher.ExpectPlayerRemoved(bomberEntity, "Bomber")
 	watcher.ExpectAnnouncement("multiplayer.player.left", "Bomber")
 	watcher.Chat("still here")
 	watcher.ExpectChat("Watcher", "still here")
 }
 
-// TestAPlayPacketThatFailsToDecodeDisconnectsItsSender drives every play
-// handler that reads a packet with input its decoder refuses - a string whose
-// length prefix exceeds 3 x its limit, or a packet cut off mid-field - and
-// checks each one disconnects its sender with vanilla's reason instead of
-// ignoring the packet. vanilla: Connection.exceptionCaught
 func TestAPlayPacketThatFailsToDecodeDisconnectsItsSender(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -462,11 +411,6 @@ func TestAPlayPacketThatFailsToDecodeDisconnectsItsSender(t *testing.T) {
 	}
 }
 
-// TestAConfigurationPacketThatFailsToDecodeDisconnectsItsSender sends a
-// client_information that ends after the skin parts while the configuration
-// phase is still running: the packet decodes on the read loop there too, so it
-// costs the sender the connection before the play phase begins.
-// vanilla: Connection.exceptionCaught
 func TestAConfigurationPacketThatFailsToDecodeDisconnectsItsSender(t *testing.T) {
 	t.Parallel()
 	_, connect := servertest.Start(t, servertest.BlockTestConfig())
@@ -474,7 +418,6 @@ func TestAConfigurationPacketThatFailsToDecodeDisconnectsItsSender(t *testing.T)
 	sender := connect()
 	sender.Login("Sender")
 
-	// The server introduces itself before it reads anything back.
 	brand := protocol.NewReader(sender.Expect(protocol.IDConfigPluginMessage))
 	if got := brand.ReadString(32767); got != "minecraft:brand" {
 		t.Errorf("first plugin message channel = %q, want minecraft:brand", got)
@@ -492,8 +435,6 @@ func TestAConfigurationPacketThatFailsToDecodeDisconnectsItsSender(t *testing.T)
 		t.Errorf("disconnect reason % X, want % X", reason, wantDecodeFailed("client_information"))
 	}
 
-	// The disconnect cost its sender alone: the server serves whoever
-	// comes next.
 	keeper := connect().Join("Keeper")
 	keeper.Chat("still here")
 	keeper.ExpectChat("Keeper", "still here")
@@ -541,9 +482,6 @@ func TestAnUnwantedConfigurationReplyDisconnectsItsSender(t *testing.T) {
 	}
 }
 
-// TestANaNMoveKicksWithInvalidPlayerMovement sends a move whose x is NaN,
-// the value vanilla ends the connection over.
-// vanilla: ServerGamePacketListenerImpl.handleMovePlayer
 func TestANaNMoveKicksWithInvalidPlayerMovement(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Mover")
@@ -556,10 +494,6 @@ func TestANaNMoveKicksWithInvalidPlayerMovement(t *testing.T) {
 	servertest.WaitFor(t, srv, 100, func() bool { return srv.PlayerCount() == 0 })
 }
 
-// TestAnInfiniteCoordinateIsClampedNotDropped sends a move with an infinite
-// x: vanilla only NaN-checks a coordinate, so the value is clamped to the
-// world border and the connection survives.
-// vanilla: ServerGamePacketListenerImpl.clampHorizontal
 func TestAnInfiniteCoordinateIsClampedNotDropped(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Mover")
@@ -575,10 +509,6 @@ func TestAnInfiniteCoordinateIsClampedNotDropped(t *testing.T) {
 	c.ExpectChat("Mover", "still here")
 }
 
-// TestAnUnknownConfigurationPacketIDDisconnectsItsSender sends a configuration
-// id past the serverbound range: vanilla's IdDispatchCodec has no packet for it
-// and ends the connection with its unknown-id reason, the way play does.
-// vanilla: IdDispatchCodec.decode
 func TestAnUnknownConfigurationPacketIDDisconnectsItsSender(t *testing.T) {
 	t.Parallel()
 	_, connect := servertest.Start(t, servertest.BlockTestConfig())
@@ -586,7 +516,6 @@ func TestAnUnknownConfigurationPacketIDDisconnectsItsSender(t *testing.T) {
 	sender := connect()
 	sender.Login("Sender")
 
-	// The server introduces itself before it reads anything back.
 	sender.Expect(protocol.IDConfigPluginMessage)
 	sender.Expect(protocol.IDKnownPacks)
 
@@ -607,10 +536,6 @@ func TestAnUnknownConfigurationPacketIDDisconnectsItsSender(t *testing.T) {
 	}
 }
 
-// TestAnUnknownPlayPacketIDDisconnectsItsSender sends a play id past the
-// serverbound range: vanilla's IdDispatchCodec has no packet for it and ends
-// the connection with its unknown-id reason.
-// vanilla: IdDispatchCodec.decode
 func TestAnUnknownPlayPacketIDDisconnectsItsSender(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Sender")
@@ -627,9 +552,6 @@ func TestAnUnknownPlayPacketIDDisconnectsItsSender(t *testing.T) {
 	servertest.WaitFor(t, srv, 100, func() bool { return srv.PlayerCount() == 0 })
 }
 
-// TestALegitimateCustomClickActionIsNotKicked sends Custom Click Action, play
-// id 0x44, the last of the serverbound range: vanilla's decoder has the
-// packet, so the top of the range is not an unknown id.
 func TestALegitimateCustomClickActionIsNotKicked(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Sender")
@@ -646,9 +568,6 @@ func TestALegitimateCustomClickActionIsNotKicked(t *testing.T) {
 	c.ExpectChat("Sender", "still here")
 }
 
-// TestAnOversizedCustomPayloadDisconnectsItsSender sends more than the 32767
-// bytes vanilla's DiscardedPayload allows on an unrecognized channel: the
-// overrun fails the packet and ends that one connection.
 func TestAnOversizedCustomPayloadDisconnectsItsSender(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Sender")
@@ -660,15 +579,6 @@ func TestAnOversizedCustomPayloadDisconnectsItsSender(t *testing.T) {
 	expectDecodeDisconnect(t, srv, c, "custom_payload")
 }
 
-// The server sends no Cookie Request and no Login Plugin Request, so an answer
-// to one is unsolicited wherever it arrives: vanilla disconnects its sender
-// with multiplayer.disconnect.unexpected_query_response.
-// vanilla: ServerCommonPacketListenerImpl.handleCookieResponse,
-// ServerLoginPacketListenerImpl.handleCustomQueryPacket
-
-// TestALoginCookieResponseWhereStartIsDueDisconnectsItsSender sends a Cookie
-// Response in place of Login Start: the server never sent a Cookie Request, so
-// the answer is unsolicited wherever it arrives, including before the name.
 func TestALoginCookieResponseWhereStartIsDueDisconnectsItsSender(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Dial(t, servertest.BlockTestConfig())

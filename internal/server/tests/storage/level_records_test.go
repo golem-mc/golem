@@ -29,10 +29,6 @@ func writeLevelDat(t *testing.T, root string, data nbt.Compound) {
 	}
 }
 
-// TestPre26_1LevelDatRecordsMoveToTheirFiles opens a 1.21.4 world whose
-// level.dat holds the dragon fight, a custom boss bar, a scheduled event and
-// the wandering trader's timer.
-// vanilla: LevelDatToSavedDataPreparationFix, LevelDatToSavedDataFileFix
 func TestPre26_1LevelDatRecordsMoveToTheirFiles(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

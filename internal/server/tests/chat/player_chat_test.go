@@ -10,11 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// expectPlayerChat reads packets until a Player Chat Message arrives, and
-// checks it: the chat type by its registry name, the sender's name and
-// offline UUID, the message, and who a direct message went to. It returns
-// the global index the packet carried. timestamp names the stamp expected or
-// ServerStampedChatTimestamp.
 func expectPlayerChat(t *testing.T, c *servertest.Client, chatType, sender string, senderID uuid.UUID, message, target string, timestamp int64) int32 {
 	t.Helper()
 	for packetID, data := range c.Stream() {
@@ -28,16 +23,12 @@ func expectPlayerChat(t *testing.T, c *servertest.Client, chatType, sender strin
 	return 0 // unreachable: Stream ends only by the caller or a failure
 }
 
-// chatValidationFailedText is the Disconnect payload a refused chat
-// acknowledgement carries.
 func chatValidationFailedText() []byte {
 	var b protocol.Buffer
 	b.PutText(protocol.Text{Translate: "multiplayer.disconnect.chat_validation_failed"})
 	return b.Bytes()
 }
 
-// expectChatValidationFailed reads the Disconnect a refused acknowledgement
-// brings and checks its reason.
 func expectChatValidationFailed(t *testing.T, c *servertest.Client) {
 	t.Helper()
 	reason := c.ExpectPlay(protocol.IDPlayDisconnect)
@@ -46,13 +37,6 @@ func expectChatValidationFailed(t *testing.T, c *servertest.Client) {
 	}
 }
 
-// TestChatNamesTheSenderByProfile checks the packet a player's chat arrives
-// in: a Player Chat Message carrying the sender's profile, so the client can
-// tie the message to the player and filter them by it. The message itself is
-// the packet's body under the timestamp it was sent with, and the sender sees
-// their own line in the same form.
-// vanilla: PlayerList.broadcastChatMessage,
-// ServerGamePacketListenerImpl.sendPlayerChatMessage
 func TestChatNamesTheSenderByProfile(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -66,10 +50,6 @@ func TestChatNamesTheSenderByProfile(t *testing.T) {
 	alice.ExpectPlayerAdded("Bob")
 	alice.ExpectAnnouncement("multiplayer.player.joined", "Bob")
 
-	// The message goes out carrying Alice's offline UUID, which is what
-	// tells the client the relay is Alice speaking. The client's own
-	// timestamp is dropped for the server's clock, as vanilla's unsigned
-	// decoder does.
 	alice.Send(protocol.IDPlayChatMessage, func(b *protocol.Buffer) {
 		b.PutString("hello bob")
 		b.PutI64(0x5EEDC0DE)
@@ -88,7 +68,6 @@ func TestChatNamesTheSenderByProfile(t *testing.T) {
 		t.Errorf("Alice's own echo's global index = %d, want 0", got)
 	}
 
-	// A second message counts up on each connection that hears it.
 	alice.Chat("hello again")
 	if got := expectPlayerChat(t, bob, "minecraft:chat", "Alice", aliceID, "hello again", "", servertest.ServerStampedChatTimestamp); got != 1 {
 		t.Errorf("Bob's second message's global index = %d, want 1", got)
@@ -101,11 +80,6 @@ func TestChatNamesTheSenderByProfile(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestPlayerChatIndexesCountPerRecipient checks that the global index of a
-// Player Chat Message is the recipient connection's own counter: every
-// message a client is sent steps it, whatever player sent it, and chat and
-// direct messages share one counter.
-// vanilla: ServerGamePacketListenerImpl.nextChatIndex
 func TestPlayerChatIndexesCountPerRecipient(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -126,10 +100,6 @@ func TestPlayerChatIndexesCountPerRecipient(t *testing.T) {
 
 	aliceID, bobID := protocol.OfflineUUID("Alice"), protocol.OfflineUUID("Bob")
 
-	// Two players speak, one twice. Each message is read back from every
-	// connection it reaches before the next goes out, so the counting lands
-	// in the order the test sent them: one counter per recipient, stepping
-	// on every message that connection is sent, whatever player sent it.
 	clients["Alice"].Chat("first")
 	if got := expectPlayerChat(t, clients["Carol"], "minecraft:chat", "Alice", aliceID, "first", "", servertest.ServerStampedChatTimestamp); got != 0 {
 		t.Errorf("Carol's message of Alice's first = %d, want 0", got)
@@ -163,8 +133,6 @@ func TestPlayerChatIndexesCountPerRecipient(t *testing.T) {
 		t.Errorf("Bob's message of Alice's third = %d, want 2", got)
 	}
 
-	// A whisper from a signed command afterwards takes the next number on
-	// Bob's connection, not a counter of its own.
 	clients["Alice"].SignedChatCommand("msg Bob the index counts on")
 	if got := expectPlayerChat(t, clients["Bob"], "minecraft:msg_command_incoming", "Alice", aliceID, "the index counts on", "", servertest.ServerStampedChatTimestamp); got != 3 {
 		t.Errorf("Bob's incoming whisper's global index = %d, want 3", got)
@@ -175,12 +143,6 @@ func TestPlayerChatIndexesCountPerRecipient(t *testing.T) {
 	}
 }
 
-// TestChatAckBeyondTheWindowDisconnects checks the offsets of the
-// acknowledgements a chat packet and a standalone Chat Ack carry: the
-// last-seen window holds nothing an unsigning server has sent it, so any
-// offset beyond zero is the validation failure that disconnects with
-// multiplayer.disconnect.chat_validation_failed, and zero is accepted.
-// vanilla: LastSeenMessagesValidator.applyOffset
 func TestChatAckBeyondTheWindowDisconnects(t *testing.T) {
 	t.Parallel()
 
@@ -208,18 +170,11 @@ func TestChatAckBeyondTheWindowDisconnects(t *testing.T) {
 	}
 }
 
-// TestSignedSayIsPlayerChat checks that a player's /say over the signed
-// command packet goes out as a Player Chat Message naming them by profile,
-// the form vanilla builds from the source's signing context; the same command
-// over the unsigned packet, which carries none, stays Disguised.
-// vanilla: SayCommand, MessageArgument.resolveChatMessage
 func TestSignedSayIsPlayerChat(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 
-	// /say is a gamemaster's command, so the runner is listed as an
-	// operator.
 	_, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 
 	c.SignedChatCommand("say hello world")

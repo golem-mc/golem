@@ -15,8 +15,6 @@ import (
 
 func awaitPluginIO(t *testing.T, srv *server.Server, what string, ready func() bool) {
 	t.Helper()
-	// Accelerated held ticks can exhaust the budget before background I/O
-	// gets CPU time. Await workers on the normal clock, then hold again.
 	servertest.ReleaseTicks(t, srv)
 	defer servertest.HoldTicks(t, srv)
 	servertest.UntilTicks(t, srv, 100, what, ready)
@@ -39,7 +37,6 @@ func loadPluginChunk(t *testing.T, srv *server.Server, h plugin.Server, run func
 	awaitPluginIO(t, srv, "plugin chunk callback", finished.Load)
 }
 
-// vanilla: ServerChunkCache.getChunk, LevelChunk's saved state and chunk holds.
 func TestPluginLoadChunkSaveReload(t *testing.T) {
 	t.Parallel()
 	srv, h, run, c := worldEffectsPlugin(t)
@@ -69,7 +66,6 @@ func TestPluginLoadChunkSaveReload(t *testing.T) {
 			t.Errorf("generated flat terrain=%v", got.Block())
 		}
 		chunk.Data().Set(key, int64(42))
-		// This also detects invoking callbacks while holding the world lock.
 		h.Overworld().Save(true)
 	})
 	awaitPluginIO(t, srv, "callback chunk release", func() bool { return !w.ChunkLoaded(native) })
@@ -127,7 +123,6 @@ func TestPluginLoadChunkLoadedAndInvalid(t *testing.T) {
 	}
 }
 
-// vanilla: ServerChunkCache.removeTicketWithRadius.
 func TestPluginChunkTicketsBelongToTheirPlugin(t *testing.T) {
 	t.Parallel()
 	var a, b, c plugin.Server
@@ -148,7 +143,6 @@ func TestPluginChunkTicketsBelongToTheirPlugin(t *testing.T) {
 	if w.ChunkTicketed(at(failed)) {
 		t.Fatal("a plugin that failed to enable kept its ticket")
 	}
-	// Unmatched removals, by a plugin that holds nothing or already released.
 	c.Overworld().RemoveTicket(shared, 1)
 	a.Overworld().RemoveTicket(shared, 1)
 	a.Overworld().RemoveTicket(shared, 1)

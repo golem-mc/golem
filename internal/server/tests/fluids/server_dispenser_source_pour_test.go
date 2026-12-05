@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestADispenserBucketFacingItsOwnSourceEmptiesIntoIt: a filled bucket
-// facing the same fluid's source keeps an empty bucket, drops nothing,
-// plays the empty sound and leaves the block as it was.
-// vanilla: BucketItem.emptyContents
 func TestADispenserBucketFacingItsOwnSourceEmptiesIntoIt(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

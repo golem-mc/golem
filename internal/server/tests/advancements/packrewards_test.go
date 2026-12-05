@@ -11,14 +11,10 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// rewardAdvancement is packAdvancement("stick") with a rewards object.
 func rewardAdvancement(rewards string) string {
 	return `{"rewards":` + rewards + `,"criteria":{"got":{"trigger":"minecraft:inventory_changed","conditions":{"items":[{"items":"minecraft:stick"}]}}}}`
 }
 
-// TestPackFunctionRewardRunsAsThePlayerAndMayRevoke: the reward function
-// runs as the player, and revoking its own advancement lets it fire again.
-// vanilla: AdvancementRewards.grant
 func TestPackFunctionRewardRunsAsThePlayerAndMayRevoke(t *testing.T) {
 	cfg, data := packConfig(t)
 	writePackFile(t, filepath.Join(data, "t", "advancement", "a.json"), rewardAdvancement(`{"function":"t:r"}`))
@@ -39,9 +35,6 @@ func TestPackFunctionRewardRunsAsThePlayerAndMayRevoke(t *testing.T) {
 	}
 }
 
-// TestPackLootRewardGivesTheTableAndDropsWhatDoesNotFit: a loot reward goes
-// into the inventory; with it full the stack is dropped at the player.
-// vanilla: AdvancementRewards.grant
 func TestPackLootRewardGivesTheTableAndDropsWhatDoesNotFit(t *testing.T) {
 	cfg, data := packConfig(t)
 	writePackFile(t, filepath.Join(data, "t", "advancement", "a.json"), rewardAdvancement(`{"loot":["t:l"]}`))
@@ -78,8 +71,6 @@ func TestPackLootRewardGivesTheTableAndDropsWhatDoesNotFit(t *testing.T) {
 	}
 }
 
-// TestPackRewardsGrantLootBeforeRecipes: one advancement's loot reaches the
-// inventory before its recipes reach the book. vanilla: AdvancementRewards.grant
 func TestPackRewardsGrantLootBeforeRecipes(t *testing.T) {
 	cfg, data := packConfig(t)
 	writePackFile(t, filepath.Join(data, "t", "advancement", "a.json"),
@@ -105,9 +96,6 @@ func TestPackRewardsGrantLootBeforeRecipes(t *testing.T) {
 	}
 }
 
-// TestPackFunctionRewardRunsAtThePlayer: `tp @s ~ ~1 ~` in a reward function
-// moves the player up from where they stood.
-// vanilla: AdvancementRewards.grant
 func TestPackFunctionRewardRunsAtThePlayer(t *testing.T) {
 	cfg, data := packConfig(t)
 	writePackFile(t, filepath.Join(data, "t", "advancement", "a.json"), rewardAdvancement(`{"function":"t:r"}`))

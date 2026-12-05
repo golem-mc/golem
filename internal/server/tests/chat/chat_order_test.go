@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// successFeedbackBytes is the System Chat payload a Feedback carries for a
-// translation key with no arguments.
 func successFeedbackBytes(key string) []byte {
 	var b protocol.Buffer
 	b.PutText(protocol.Text{Translate: key})
@@ -18,18 +16,11 @@ func successFeedbackBytes(key string) []byte {
 	return b.Bytes()
 }
 
-// TestCommandFailureKeepsItsPlaceBeforeASuccess has a player send a failing
-// command and then a succeeding one: both ride the mailbox, so the failure
-// queued first reaches them first. Written straight, the success could
-// overtake it.
 func TestCommandFailureKeepsItsPlaceBeforeASuccess(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 
-	// Both commands are the counter's to count, so the runner is listed as
-	// an operator, whom a kick spares; /banlist needs that level to run at
-	// all, and an empty ban list is what answers with the success line.
 	_, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 
 	failure := servertest.CommandErrorMessageForTest("command.unknown.command")

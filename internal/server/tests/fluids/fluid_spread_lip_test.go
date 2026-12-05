@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: FlowingFluid.getSpread, WaterFluid.getTickDelay
 func TestWaterSpreadsToBothAdjacentDrops(t *testing.T) {
 	t.Parallel()
 	testWaterSpreadsToBothAdjacentDrops(t, 4)
@@ -54,7 +53,6 @@ func testWaterSpreadsToBothAdjacentDrops(t *testing.T, x int32) {
 	}
 }
 
-// vanilla: FlowingFluid.getSpread, WaterFluid.canBeReplacedWith
 func TestWaterInAnAdjacentDropSuppressesFartherSpread(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder", servertest.OpsListing(t, "Builder"))
@@ -64,7 +62,6 @@ func TestWaterInAnAdjacentDropSuppressesFartherSpread(t *testing.T) {
 	servertest.Setblock(t, c, 6, y-1, 4, "air") // east drop, two steps away
 	servertest.Setblock(t, c, 4, y, 4, "water")
 	servertest.RunTicks(t, srv, 1)
-	// Book the already flowing side a tick later than the source.
 	servertest.Setblock(t, c, 3, y, 4, "water[level=1]")
 	servertest.RunTicks(t, srv, 4)
 	if name, _ := servertest.StateProps(srv.BlockAt(5, y, 4)); name != "minecraft:air" {

@@ -75,10 +75,6 @@ func TestChunkPacketCarriesHeightmaps(t *testing.T) {
 	}
 }
 
-// checkLightMasksConsistent walks the light section at the tail of the chunk
-// packet (empty block entities) and checks the masks vanilla's rules ask for:
-// no section in both a data mask and its empty mask, an array for every bit
-// set, and no uniformly lit sky section among them.
 func checkLightMasksConsistent(t *testing.T, r *protocol.Reader) {
 	t.Helper()
 	r.ReadBytes(1 << 24) // the chunk's sections
@@ -96,7 +92,6 @@ func checkLightMasksConsistent(t *testing.T, r *protocol.Reader) {
 	if blockMask&emptyBlock != 0 {
 		t.Error("a section is in both the block and the empty block masks")
 	}
-	// The above-world section is uniformly lit: in neither sky mask.
 	if skyMask&(1<<25) != 0 || emptySky&(1<<25) != 0 {
 		t.Error("uniformly lit above-world section is in a sky mask")
 	}

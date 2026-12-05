@@ -14,8 +14,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// onlineChatClient logs "Testificate" in against a stub session server and
-// returns the client in the world.
 func onlineChatClient(t *testing.T, cfg *config.Config, setup ...func(*server.Server)) *servertest.Client {
 	t.Helper()
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -35,10 +33,6 @@ func onlineChatClient(t *testing.T, cfg *config.Config, setup ...func(*server.Se
 	return c
 }
 
-// TestEnforceSecureProfileRefusesChatWithoutSession checks that with the
-// property on in online mode a player without a chat session gets the red
-// chat.disabled.missingProfileKey line and no broadcast.
-// vanilla: SignedMessageChain.Decoder.unsigned
 func TestEnforceSecureProfileRefusesChatWithoutSession(t *testing.T) {
 	t.Parallel()
 	c := onlineChatClient(t, config.Default())

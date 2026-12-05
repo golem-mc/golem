@@ -22,7 +22,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// commandChatPeer models the client's global index and twenty-slot last-seen tracker.
 type commandChatPeer struct {
 	c      *servertest.Client
 	global int32
@@ -148,12 +147,9 @@ func TestVerifiedMessageCommands(t *testing.T) {
 			c.ChatCommand("team add red")
 			c.ChatCommand("team join red Testificate")
 			c.ChatCommand("team join red Watcher")
-			// Both are on a team, so their names wear its (empty) prefix and suffix.
 			self := servertest.TeamPlayerDisplayComponent("Testificate", "", "")
 			watcherName := servertest.TeamPlayerDisplayComponent("Watcher", "", "")
 			team := protocol.Text{Translate: "chat.square_brackets", With: []protocol.Text{{Text: "red"}}, ClickCommand: "/teammsg ", HoverText: &protocol.Text{Translate: "chat.type.team.hover"}}
-			// More than twenty deliveries exercises real rolling acknowledgements, including
-			// duplicate echoes from msg @a and the sequence shared with typed chat.
 			for i := range 28 {
 				var input, argument, kind string
 				raw := fmt.Sprintf("  héllo  世界 %d ", i)
@@ -216,8 +212,6 @@ func TestVerifiedMessageCommands(t *testing.T) {
 					c.Send(protocol.IDPlayChatAck, func(b *protocol.Buffer) { b.PutVarInt(offset) })
 				}
 			}
-			// A later signed packet with no signable arguments gets no context,
-			// including nested execution forks. It cannot inherit the previous argument.
 			sendSignedCommand(sender, "execute as @a run execute run say later", chatsecurity.NewBody("", time.Now().UnixMilli(), 0, nil), nil)
 			for _, name := range []protocol.Text{self, watcherName} {
 				servertest.ExpectDisguisedChat(t, c, "minecraft:say_command", name, "later", "")
@@ -260,14 +254,12 @@ func TestSignedCommandFailures(t *testing.T) {
 				sendSignedCommand(peer, input, body, entries)
 			}
 			c.ExpectCommandFailure(servertest.CommandErrorMessageForTest(failure))
-			// If the refused message leaked, it would arrive before this feedback.
 			c.ChatCommand("list")
 			c.ExpectPlay(protocol.IDPlaySystemChat)
 			if kind == "missing session" {
 				installChatSession(c, session)
 				expectSessionUpdate(c, profile, session)
 			}
-			// A valid follow-up distinguishes broken-chain refusals from non-breaking ones.
 			signature := signCommandBody(t, key, profile, session, 0, body)
 			sendSignedCommand(peer, "say refused", body, []chatsecurity.ArgumentSignature{{Name: "message", Signature: signature}})
 			if kind == "unknown name" || kind == "tampered" {
@@ -279,8 +271,6 @@ func TestSignedCommandFailures(t *testing.T) {
 	}
 }
 
-// recordVanillaChat exports received wire data when CHAT_TRANSCRIPT is set, for
-// testdata/VerifyChat.java; normal Go tests require no Java installation.
 func recordVanillaChat(t *testing.T, peer *commandChatPeer, key *rsa.PrivateKey, profile, session uuid.UUID, index int32, body chatsecurity.Body, signature chatsecurity.Signature) {
 	t.Helper()
 	path := os.Getenv("CHAT_TRANSCRIPT")

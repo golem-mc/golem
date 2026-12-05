@@ -10,13 +10,8 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// lag is the wall time a lagging server spends in one tick, under the loop's
-// overload threshold so the backlog is kept.
 const lag = 1500 * time.Millisecond
 
-// TestAutoSaveCountsTicksNotTime has a tick take 1.5 s of wall time: the
-// auto-save is due after its tick count all the same, and not before.
-// vanilla: MinecraftServer.tickServer, ticksUntilAutosave
 func TestAutoSaveCountsTicksNotTime(t *testing.T) {
 	t.Parallel()
 	const every = 4
@@ -55,9 +50,6 @@ func blockIsSaved(t *testing.T, cfg *config.Config) bool {
 	return w.BlockAt(0, 63, 0) == 0
 }
 
-// TestRateLimitCountsTicksNotTime floods past rate-limit and has the
-// server lag 1.5 s: the check still comes twenty ticks after the last one.
-// vanilla: Connection.tick, tickSecond every 20 ticks
 func TestRateLimitCountsTicksNotTime(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

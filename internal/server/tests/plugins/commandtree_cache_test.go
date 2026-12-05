@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// TestFunctionSeesPluginCommandChanges checks that a function runs a plugin
-// command overriding a vanilla one once it is registered, and falls back to
-// vanilla's once it is unregistered or the sender's permission for it is
-// removed, though the command tree is cached between lines.
 func TestFunctionSeesPluginCommandChanges(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

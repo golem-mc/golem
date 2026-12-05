@@ -9,13 +9,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// A connection whose moves a plugin listens to keeps up with the client
-// while ticks overrun: a command sent behind 5 s of moves is answered within
-// about a tick, not behind a backlog of one move per tick, and the ping the
-// keep-alives measure leaves out the slow tick.
-// vanilla: MinecraftServer.tickServer runs every packet received since the
-// last tick; tickChildren pings after the levels
-// Slow by design: 5 s of moves at the client's rate is the scenario.
 func TestPluginMoveListenerKeepsUpWithSlowTicks(t *testing.T) {
 	var host plugin.Server
 	srv := servertest.NewTestServerWithPlugins(t, servertest.BlockTestConfig(),
@@ -26,7 +19,6 @@ func TestPluginMoveListenerKeepsUpWithSlowTicks(t *testing.T) {
 	ready := make(chan struct{})
 	host.Scheduler().RunTask(func() {
 		plugin.Listen(host, func(*plugin.PlayerMoveEvent) {})
-		// Every tick takes about 80 ms, past its 50 ms budget.
 		host.Scheduler().RunTimer(0, 1, func() { time.Sleep(80 * time.Millisecond) })
 		close(ready)
 	})
@@ -34,7 +26,6 @@ func TestPluginMoveListenerKeepsUpWithSlowTicks(t *testing.T) {
 	from := c.Pos()
 	for i := range 100 {
 		c.MoveToGrounded(from.X+0.1*float64(i%2), from.Y, from.Z, 0, 0, true)
-		// Reading paces the moves and answers keep-alives as a client does.
 		for range c.Packets(50 * time.Millisecond) {
 		}
 	}
@@ -49,7 +40,6 @@ func TestPluginMoveListenerKeepsUpWithSlowTicks(t *testing.T) {
 		}
 		ping := make(chan time.Duration, 1)
 		host.Scheduler().RunTask(func() { ping <- host.Players()[0].Ping() })
-		// A tick takes 80 ms; a ping timed from its start would show it.
 		if got := <-ping; got >= 40*time.Millisecond {
 			t.Errorf("ping = %v, want the round trip without the tick it was sent in", got)
 		}

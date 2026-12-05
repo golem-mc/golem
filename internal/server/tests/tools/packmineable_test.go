@@ -9,12 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// A pack that adds obsidian to #minecraft:mineable/axe gives a diamond axe
-// the speed 8 on it: 8 / 50 / 30 a tick, so the stop packet breaks it once
-// 0.7 of the block is dug (131 ticks' share), not at the 1/100 rate of the
-// built-in tags, and the axe, now the correct tool, makes it drop.
-// The tables are process-wide, so the test is not parallel.
-// vanilla: Tool.getMiningSpeed, ServerPlayerGameMode.handleBlockBreakAction
 func TestAPackMineableTagSpeedsUpAndDropsBlocks(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackTags(nil); registry.ApplyPackRegistries(nil) })
 	for _, tc := range []struct {

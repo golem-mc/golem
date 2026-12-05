@@ -15,10 +15,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestConsoleRunsCommandAsServer runs a setblock through a console wired to
-// a live server: the block is placed in the world the way a player's
-// command would place it, and the feedback the command sent comes back as
-// the plain text the console printed.
 func TestConsoleRunsCommandAsServer(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Start(t, config.Default())
@@ -27,10 +23,6 @@ func TestConsoleRunsCommandAsServer(t *testing.T) {
 	con := console.New(strings.NewReader("setblock 1 65 1 minecraft:stone\n"), &out, io.Discard, srv)
 	con.Serve()
 
-	// The command gives its chunk back as it returns and no player holds it,
-	// so it is saved and unloaded; read the block back the way a later
-	// command would, through the load path rather than BlockAt, which
-	// answers air for an unloaded chunk.
 	srv.FlushSaves()
 	if name, _, ok := registry.BlockStateName(srv.LoadBlockAt(1, 65, 1)); !ok || name != "minecraft:stone" {
 		t.Fatalf("block = %q, want minecraft:stone", name)
@@ -40,8 +32,6 @@ func TestConsoleRunsCommandAsServer(t *testing.T) {
 	}
 }
 
-// TestConsoleStopsTheServer has the console run /stop: the listener ends,
-// which is what the console's stop asks the server's Listen for.
 func TestConsoleStopsTheServer(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -64,9 +54,6 @@ func TestConsoleStopsTheServer(t *testing.T) {
 	}
 }
 
-// TestConsoleReportsAParseError has the console run a line that matches
-// nothing, whose error the client would render with the line and the
-// marker under it.
 func TestConsoleReportsAParseError(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Start(t, config.Default())
@@ -83,13 +70,6 @@ func TestConsoleReportsAParseError(t *testing.T) {
 	}
 }
 
-// TestAdminCommandsEchoToTheLog has an operator switch their game mode, have
-// a pig switch it through a forked execute, and stop the server from in
-// game: each success is echoed to the log as "[Name: message]", under the
-// executing entity's name for the execute, then the shutdown logs Stopping
-// server; with log_admin_commands off nothing is echoed. vanilla:
-// CommandSourceStack.broadcastToAdmins. Not parallel: it swaps the default
-// logger.
 func TestAdminCommandsEchoToTheLog(t *testing.T) {
 	logs := &servertest.SyncBuffer{}
 	prev := slog.Default()
@@ -103,9 +83,6 @@ func TestAdminCommandsEchoToTheLog(t *testing.T) {
 	srv.SetGameRule("log_admin_commands", false)
 	c.ChatCommand("gamemode creative")
 	c.ExpectSystemChat("commands.gamemode.success.self", false, protocol.Text{Translate: "gameMode.creative"})
-	// The admin echo reads the rule after the feedback is written, so the
-	// first command is only proven quiet once a later command's feedback has
-	// arrived: one connection's packets are handled in order.
 	c.ChatCommand("gamemode adventure")
 	c.ExpectSystemChat("commands.gamemode.success.self", false, protocol.Text{Translate: "gameMode.adventure"})
 	srv.SetGameRule("log_admin_commands", true)
@@ -117,14 +94,11 @@ func TestAdminCommandsEchoToTheLog(t *testing.T) {
 		return strings.Contains(logs.String(), `msg="[Pig: Set Probe's game mode to Creative Mode]"`)
 	})
 	c.ChatCommand("stop")
-	// The stop is requested after the command's echo, as main would see it.
 	select {
 	case <-srv.StopRequested():
 	case <-time.After(10 * time.Second):
 		t.Fatal("the in-game stop was not requested")
 	}
-	// Gone before the shutdown: a Shutdown with a player still connected
-	// races the connection's leave on the chunk set.
 	c.Disconnect()
 	srv.Shutdown()
 

@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// A cancelled TNTPrimeEvent leaves the powered TNT standing and is asked once
-// per power change, not in a loop.
-// vanilla: TntBlock.neighborChanged
 func TestPluginCancelledTNTPrimeKeepsTNT(t *testing.T) {
 	t.Parallel()
 	for _, size := range []int32{1, 4} {

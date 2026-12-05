@@ -15,10 +15,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestAPhantomSavedBefore1_21_5KeepsItsSize loads an entity file written at
-// DataVersion 4189, where a phantom's size was the key Size, and reads the
-// size back through /data.
-// vanilla: InlineBlockPosFormatFix
 func TestAPhantomSavedBefore1_21_5KeepsItsSize(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

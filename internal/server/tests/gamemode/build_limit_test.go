@@ -21,10 +21,6 @@ func buildLimitLine(key, limit string) []byte {
 	return want.Bytes()
 }
 
-// TestARefusedBlockAtTheBuildLimitSendsTheActionBarLine checks a block item
-// clicked against the top face at the world's top and the bottom face at its
-// floor: nothing is placed and the placer hears build.tooHigh or build.tooLow.
-// vanilla: ServerGamePacketListenerImpl.handleUseItemOn
 func TestARefusedBlockAtTheBuildLimitSendsTheActionBarLine(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder", servertest.OpsListing(t, "Builder"))

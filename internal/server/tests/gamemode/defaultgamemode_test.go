@@ -11,9 +11,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestDefaultGameModeSetsTheNextJoin runs /defaultgamemode creative: the next
-// player to join starts in creative while the one already online keeps their
-// mode, and the runner gets the success line.
 func TestDefaultGameModeSetsTheNextJoin(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.SurvivalTestConfig(), servertest.OpsListing(t, "Alice"))
@@ -42,9 +39,6 @@ func TestDefaultGameModeSetsTheNextJoin(t *testing.T) {
 	}
 }
 
-// TestForceGameModeOverridesASavedModeOnJoin joins a player whose file saved
-// creative: the default replaces it with force-gamemode on, and the saved mode
-// stays with it off.
 func TestForceGameModeOverridesASavedModeOnJoin(t *testing.T) {
 	t.Parallel()
 	for _, force := range []bool{true, false} {

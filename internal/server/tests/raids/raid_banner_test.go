@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// captainOf is the raider wearing the captain's banner.
 func captainOf(srv *server.Server) (int32, bool) {
 	banner := srv.OminousBanner()
 	for _, id := range raiderIDs(srv) {
@@ -19,7 +18,6 @@ func captainOf(srv *server.Server) (int32, bool) {
 	return 0, false
 }
 
-// bannersOnTheGround counts the captain's banners lying as items.
 func bannersOnTheGround(srv *server.Server) int {
 	banner, n := srv.OminousBanner(), 0
 	for _, it := range srv.ItemsInDimension("minecraft:overworld") {
@@ -30,10 +28,6 @@ func bannersOnTheGround(srv *server.Server) int {
 	return n
 }
 
-// firstWave starts a raid and runs it to its first wave. The wave spawns about
-// five chunks out; the harness's default simulation distance of 4 leaves a
-// raider on the edge of the ticking range unticked, so a kill or a walk to a
-// banner would wait until it strays in. 10 would read as unset, hence 8.
 func firstWave(t *testing.T) (*server.Server, func(n int)) {
 	t.Helper()
 	cfg := servertest.HostileTestConfig()
@@ -44,10 +38,6 @@ func firstWave(t *testing.T) (*server.Server, func(n int)) {
 	return srv, func(n int) { run(c, srv, n) }
 }
 
-// TestADeadCaptainDropsTheBanner: the banner on the captain's head is a
-// guaranteed drop, so it lies on the ground once he is dead, with the pickup
-// delay of a death drop.
-// vanilla: Raid.setLeader (drop chance 2.0), Mob.dropCustomDeathLoot
 func TestADeadCaptainDropsTheBanner(t *testing.T) {
 	t.Parallel()
 	srv, ticks := firstWave(t)
@@ -65,10 +55,6 @@ func TestADeadCaptainDropsTheBanner(t *testing.T) {
 	}
 }
 
-// TestARaiderTakesTheDeadCaptainsBanner: with the wave's captain dead the
-// raiders walk to the banner he dropped; one wears it, leads the wave, and
-// would drop it in turn.
-// vanilla: Raider.ObtainRaidLeaderBannerGoal, Raider.pickUpItem
 func TestARaiderTakesTheDeadCaptainsBanner(t *testing.T) {
 	t.Parallel()
 	srv, ticks := firstWave(t)
@@ -105,9 +91,6 @@ func TestARaiderTakesTheDeadCaptainsBanner(t *testing.T) {
 	}
 }
 
-// TestARaiderLeavesAStackOfTwoBanners: a stack of two ominous banners is not
-// the captain's banner, so with the captain dead nobody takes it.
-// vanilla: Raider.ObtainRaidLeaderBannerGoal, ItemStack.matches
 func TestARaiderLeavesAStackOfTwoBanners(t *testing.T) {
 	t.Parallel()
 	srv, ticks := firstWave(t)

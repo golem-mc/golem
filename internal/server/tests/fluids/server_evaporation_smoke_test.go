@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestWaterPouredInTheNetherSendsLargeSmoke: the evaporating pour sends eight
-// large smoke at the cell's corner, spread a block each way with ALTERNATIVE
-// randomization.
-// vanilla: BucketItem.emptyContents
 func TestWaterPouredInTheNetherSendsLargeSmoke(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

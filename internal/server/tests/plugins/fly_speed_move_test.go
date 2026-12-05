@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// A player a plugin made fly ten times faster covers ten times vanilla's
-// ground per move without the moved-too-quickly check sending them back,
-// and is still sent back past that. vanilla-bukkit: Spigot's
-// movedTooQuicklyMultiplier scaling
 func TestPluginFlySpeedWidensTheMoveCheck(t *testing.T) {
 	var host plugin.Server
 	srv := servertest.NewTestServerWithPlugins(t, servertest.SurvivalTestConfig(),
@@ -31,7 +27,6 @@ func TestPluginFlySpeedWidensTheMoveCheck(t *testing.T) {
 	<-done
 
 	from := c.Pos()
-	// 30 blocks is past vanilla's 10 a packet and within ten times that.
 	c.MoveToGrounded(from.X+30, from.Y+2, from.Z, 0, 0, false)
 	c.ReadTicks(srv, servertest.QuietTicks, func(id int32, _ []byte) bool {
 		if id == protocol.IDPlaySyncPosition {

@@ -14,23 +14,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The nether portals end to end: a flint and steel lighting a valid frame, a
-// frame broken while its portal stands, a player standing in the portal until
-// it takes them through, a portal built where there was none and found again
-// on the way back — and the end portal's two ways.
-
-// blockOfFloor is the block a coordinate is in, for reading the world under a
-// player standing at a block's centre; negative coordinates need the floor,
-// not the truncation.
 func blockOfFloor(coordinate float64) int32 {
 	return int32(math.Floor(coordinate))
 }
 
-// TestLightingAFilledFrameAndBreakingIt checks the making and the unmaking
-// of a portal: a flint and steel struck inside a valid obsidian frame fills
-// the interior with nether portal blocks — the fire's own cell included — and
-// breaking a frame block takes the whole portal out again, the frame having
-// lost what the portal stood on.
 func TestLightingAFilledFrameAndBreakingIt(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig() // creative, so the break drops nothing
@@ -39,14 +26,10 @@ func TestLightingAFilledFrameAndBreakingIt(t *testing.T) {
 	_, portalX, _, _ := servertest.PortalStates(t)
 	servertest.BuildFrame(t, srv)
 
-	// The steel is struck inside the frame: the top face of the floor
-	// obsidian, which is where the fire would have to start for the frame
-	// to light from within.
 	servertest.Flint(t, c)
 	c.PlaceBlock(servertest.PortalInnerX0, servertest.PortalFloorY-1, servertest.PortalInnerZ, protocol.FaceTop)
 	c.Settle()
 
-	// The interior is filled, with the axis the frame runs along.
 	for _, cell := range servertest.FrameInterior() {
 		if got := srv.BlockAt(cell[0], cell[1], cell[2]); got != portalX {
 			t.Errorf("interior block at (%d, %d, %d) = %d, want the portal's %d",
@@ -54,8 +37,6 @@ func TestLightingAFilledFrameAndBreakingIt(t *testing.T) {
 		}
 	}
 
-	// Breaking one block of the frame takes the whole portal with it: the
-	// interior goes back to air, however far it runs from the corner.
 	c.StartDigging(servertest.PortalInnerX0-1, servertest.PortalFloorY, servertest.PortalInnerZ)
 	c.Settle()
 
@@ -67,15 +48,10 @@ func TestLightingAFilledFrameAndBreakingIt(t *testing.T) {
 	}
 }
 
-// fireWithoutAFrame checks the other thing a flint and steel makes — plain
-// fire — as a helper's assertion: striking where no frame stands leaves the
-// fire, and nothing else.
 func TestFlintAndSteelLightsPlainFire(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
 	srv, c := servertest.Join(t, cfg, "Camper")
-	// Where the struck ground lies within the block interaction's reach of
-	// the hand: vanilla refuses a use past the reach.
 	c.MoveToGround(11.5, 64, 11.5, true)
 	c.Settle()
 
@@ -84,15 +60,12 @@ func TestFlintAndSteelLightsPlainFire(t *testing.T) {
 		t.Fatal("the block registry has no minecraft:fire")
 	}
 	servertest.Flint(t, c)
-	// On the flat stone out in the open, where no frame is standing: the
-	// target is the air above the clicked ground.
 	c.PlaceBlock(12, servertest.PortalFloorY-1, 12, protocol.FaceTop)
 	c.Settle()
 
 	if got := srv.BlockAt(12, servertest.PortalFloorY, 12); got != fire {
 		t.Errorf("the open ground lights %d, want the plain fire %d", got, fire)
 	}
-	// And striking where fire would not survive lights nothing.
 	c.PlaceBlock(20, servertest.PortalFloorY+5, 20, protocol.FaceWest)
 	c.Settle()
 	if got := srv.BlockAt(19, servertest.PortalFloorY+5, 20); got != 0 {
@@ -100,11 +73,6 @@ func TestFlintAndSteelLightsPlainFire(t *testing.T) {
 	}
 }
 
-// TestStandingInAPortalTravelsToTheNether checks what standing in a lit
-// portal does: the Respawn naming the nether with the client's data kept,
-// the arrival an eighth of the coordinates in, inside a portal the server
-// built where the nether can be stood on, over chunks the nether's own
-// generator made.
 func TestStandingInAPortalTravelsToTheNether(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.NetherTestConfig(t, servertest.BlockTestConfig())
@@ -117,8 +85,6 @@ func TestStandingInAPortalTravelsToTheNether(t *testing.T) {
 	c.PlaceBlock(servertest.PortalInnerX0, servertest.PortalFloorY-1, servertest.PortalInnerZ, protocol.FaceTop)
 	c.Settle()
 
-	// The first creative portal tick starts the crossing. The destination
-	// search and chunk sender run off the tick loop.
 	c.MoveTo(float64(servertest.PortalInnerX0)+0.5, servertest.PortalFloorY, servertest.PortalInnerZ+0.5, 0, 0)
 	c.Settle()
 	servertest.RunTicks(t, srv, 1)
@@ -139,7 +105,6 @@ func TestStandingInAPortalTravelsToTheNether(t *testing.T) {
 	r.ReadBool()
 	r.ReadBool()
 	r.ReadBool() // debug, superflat, death location
-	// The crossing tick arms the cooldown, and the held loop keeps it there.
 	if cooldown := r.ReadVarInt(); cooldown != 10 {
 		t.Errorf("respawn portal cooldown = %d, want 10", cooldown)
 	}
@@ -151,13 +116,8 @@ func TestStandingInAPortalTravelsToTheNether(t *testing.T) {
 		t.Fatalf("respawn: %v", err)
 	}
 
-	// The nether's own stream arrives around the place the crossing put the
-	// player, and is read through the way a client does — the arrival is
-	// not standing anywhere until it has.
 	servertest.AwaitViewSent(t, c)
 
-	// The arrival: in the nether, standing in a portal the server built
-	// where the nether can stand on something, an eighth of the way in.
 	if got := srv.PlayerDimension("Traveller"); got != world.NetherName {
 		t.Fatalf("dimension = %q, want the nether", got)
 	}
@@ -167,20 +127,15 @@ func TestStandingInAPortalTravelsToTheNether(t *testing.T) {
 	if feet != portalX && feet != portalZ {
 		t.Errorf("the nether arrival stands in block %d, want a nether portal's", feet)
 	}
-	// An eighth of the way in from x 4 lands around x 0, and wherever the
-	// standing room of the nether takes the portal, it stays within the
-	// safe-spot search of that.
 	if pos.X < -160 || pos.X > 160 || pos.Z < -160 || pos.Z > 160 {
 		t.Errorf("nether arrival = (%v, %v), want within the safe-spot search of x/8", pos.X, pos.Z)
 	}
 
-	// The chunk under the arrival is the nether's own: bedrock at y 0.
 	if got := srv.LoadBlockInDimension(world.NetherName, x, 0, z); got != bedrock {
 		t.Errorf("block under the Nether arrival at y=0 = %d, want bedrock", got)
 	}
 }
 
-// TestNetherPortalPreservesPlayerOffsetAndLook checks both exit axes and the return trip.
 func TestNetherPortalPreservesPlayerOffsetAndLook(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -198,8 +153,6 @@ func TestNetherPortalPreservesPlayerOffsetAndLook(t *testing.T) {
 			servertest.PortalFrame(t, srv)
 			releaseExit := srv.HoldChunkInDimension(world.NetherName, 0, 0)
 			obsidian, portalX, portalZ, _ := servertest.PortalStates(t)
-			// Clear only the exit's immediate surroundings, leaving the fixture's
-			// other chunks untouched.
 			for x := int32(2); x <= 7; x++ {
 				for y := int32(69); y <= 74; y++ {
 					for z := int32(2); z <= 7; z++ {
@@ -237,9 +190,6 @@ func TestNetherPortalPreservesPlayerOffsetAndLook(t *testing.T) {
 			c.Settle()
 			cross := func(trips int64, dimension string) {
 				t.Helper()
-				// The portal search and chunk sender run off the tick loop;
-				// one tick starts the crossing, then wait for its packets and
-				// completion without bounding background work by ticks.
 				servertest.RunTicks(t, srv, 1)
 				c.AwaitPacket(protocol.IDPlayRespawn)
 				c.AwaitPacket(protocol.IDPlaySyncPosition)
@@ -256,7 +206,6 @@ func TestNetherPortalPreservesPlayerOffsetAndLook(t *testing.T) {
 				want.X, want.Z, want.Yaw = 4.5, 4.6, 127
 			}
 			if tc.crouched {
-				// A 0.6x1.5 body maps from a 2x3 opening to a 3x4 one.
 				want.X, want.Y = 4.814285714285714, 70.41666666666667
 			}
 			assertArrival := func(want player.Position) {
@@ -269,8 +218,6 @@ func TestNetherPortalPreservesPlayerOffsetAndLook(t *testing.T) {
 			}
 			assertArrival(want)
 
-			// The loop is held: lift the cooldown and let the next portal tick
-			// take the same offset back through the original opening.
 			srv.SetPortalCooldown("Traveller", 0)
 			cross(2, world.DimensionName)
 			entry.Z = 4.5
@@ -282,11 +229,6 @@ func TestNetherPortalPreservesPlayerOffsetAndLook(t *testing.T) {
 	}
 }
 
-// TestReturningFindsTheExistingPortal checks the other leg of a crossing: the
-// player who walks back into the portal they arrived at is taken out at the
-// portal they came by — the portal standing within the search around the
-// destination, found rather than built — once the arrival's cooldown is out
-// of the way.
 func TestReturningFindsTheExistingPortal(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.NetherTestConfig(t, servertest.BlockTestConfig())
@@ -301,9 +243,6 @@ func TestReturningFindsTheExistingPortal(t *testing.T) {
 
 	c.MoveTo(float64(servertest.PortalInnerX0)+0.5, servertest.PortalFloorY, servertest.PortalInnerZ+0.5, 0, 0)
 	c.Settle()
-	// The crossing itself, and the nether's stream read through to its end
-	// the way a client does — the player is not standing anywhere in the
-	// nether until the chunks of it have arrived.
 	servertest.RunTicks(t, srv, 1)
 	c.AwaitPacket(protocol.IDPlayRespawn)
 	servertest.AwaitViewSent(t, c)
@@ -314,23 +253,14 @@ func TestReturningFindsTheExistingPortal(t *testing.T) {
 		t.Fatalf("dimension = %q, want %q", got, world.NetherName)
 	}
 
-	// The way back, once the cooldown is not in the way any more: the test
-	// lifts it rather than waiting out its 15 seconds. The player never
-	// stepped out of the portal they arrived in, so standing is standing.
 	srv.SetPortalCooldown("Returner", 0)
 	servertest.RunTicks(t, srv, 1)
-	// The way back's own stream, read through as well.
 	c.AwaitPacket(protocol.IDPlayRespawn)
 	servertest.AwaitViewSent(t, c)
 	if got := srv.PlayerDimension("Returner"); got != world.DimensionName {
 		t.Fatalf("dimension = %q, want %q", got, world.DimensionName)
 	}
 
-	// The way out ended inside the portal they came by — the one the search
-	// found standing within 128 blocks of the destination, rather than a
-	// new one built beside it. The overworld chunk around the origin has
-	// been unloaded and saved since everyone left it, so it is read back
-	// the way a returning player's own server does: by loading it.
 	pos := srv.PlayerPosition("Returner")
 	x, y, z := blockOfFloor(pos.X), int32(pos.Y), blockOfFloor(pos.Z)
 	if got := srv.LoadBlockInDimension(world.DimensionName, x, y, z); got != portalX {
@@ -343,11 +273,6 @@ func TestReturningFindsTheExistingPortal(t *testing.T) {
 	}
 }
 
-// crossIntoPreparedNether stands two-block lit portal columns (foot at
-// PortalFloorY) in the nether at the columns given, sends the player through
-// the overworld portal and returns the block their feet are in on arrival,
-// and whether it is a portal block. The arrival's search is centred on
-// (0, PortalFloorY, 0): the interior's x 4..5 and z 4 scaled by 1/8.
 func crossIntoPreparedNether(t *testing.T, name string, columns [][2]int32) (x, y, z int32, inPortal bool) {
 	t.Helper()
 	cfg := servertest.NetherTestConfig(t, servertest.BlockTestConfig())
@@ -462,13 +387,6 @@ func TestEndPortalGoesBothWays(t *testing.T) {
 	}
 }
 
-// TestTheEndsExitPortalShowsTheCreditsFirst checks the first exit by the
-// end's own portal: a player who has not seen the credits gets the WIN_GAME
-// event and stays in the end, out of the world until the Client Command the
-// credits end with respawns them — a living respawn, keeping everything — to
-// their respawn point.
-// vanilla: EndPortalBlock.entityInside, ServerPlayer.showEndCredits,
-// PlayerList.respawn(player, keepAllPlayerData=true)
 func TestTheEndsExitPortalShowsTheCreditsFirst(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.CrossingTestConfig(t)
@@ -477,7 +395,6 @@ func TestTheEndsExitPortalShowsTheCreditsFirst(t *testing.T) {
 	arrival := servertest.EnterTheEndByItsPortal(t, srv, c, "Ender")
 	endPortal := srv.EndPortalState()
 
-	// The exit portal goes into the cell the feet are standing in.
 	servertest.WaitFor(t, srv, 200, func() bool {
 		return srv.BlockInDimension(world.EndName, arrival.X, arrival.Y, arrival.Z) == 0
 	})
@@ -486,13 +403,10 @@ func TestTheEndsExitPortalShowsTheCreditsFirst(t *testing.T) {
 	}
 
 	servertest.ExpectEndCredits(t, c, srv)
-	// The player stays in the end: no Respawn crosses them out while the
-	// credits hold them.
 	c.ExpectNoneWithinTicks(srv, 40, servertest.PacketIs(protocol.IDPlayRespawn))
 	if got := srv.PlayerDimension("Ender"); got != world.EndName {
 		t.Errorf("dimension while the credits hold = %q, want %q", got, world.EndName)
 	}
-	// The body is out of the world, so its steps go nowhere.
 	c.MoveTo(60.5, servertest.PortalFloorY, 60.5, 0, 0)
 	servertest.AwaitTicks(t, srv, 2)
 	pos := srv.PlayerPosition("Ender")
@@ -501,8 +415,6 @@ func TestTheEndsExitPortalShowsTheCreditsFirst(t *testing.T) {
 			pos.X, pos.Y, pos.Z)
 	}
 
-	// The command that ends the credits is a respawn that keeps
-	// everything a living body holds, to the world spawn this player has.
 	c.PerformRespawn()
 	data, ok := servertest.ReadUntil(t, c, servertest.ExpectTimeout, protocol.IDPlayRespawn)
 	if !ok {
@@ -524,9 +436,6 @@ func TestTheEndsExitPortalShowsTheCreditsFirst(t *testing.T) {
 	}
 }
 
-// TestTheCreditsRespawnStartsADeathCounter: the credits' new body keeps the
-// old one's health but counts its own DeathTime from zero.
-// vanilla: ServerPlayer.restoreFrom, LivingEntity.deathTime
 func TestTheCreditsRespawnStartsADeathCounter(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.CrossingTestConfig(t)
@@ -554,7 +463,6 @@ func TestTheCreditsRespawnStartsADeathCounter(t *testing.T) {
 	c.Disconnect()
 
 	root := servertest.ReadPlayerFile(t, saved)
-	// Natural regeneration may have healed a little, never to a fresh 20.
 	if got, _ := nbt.Get[nbt.Float](root, "Health"); got < 12 || got >= 20 {
 		t.Errorf("Health = %v, want the 12 the credits carry over", got)
 	}
@@ -563,36 +471,20 @@ func TestTheCreditsRespawnStartsADeathCounter(t *testing.T) {
 	}
 }
 
-// TestPlayersAndItemsAcrossDimensions checks who sees what across a
-// dimensional divide: the players and the items are of the dimension they
-// are in, and only of it — another dimension's bodies do not arrive, its
-// items lie unseen and its steps are not reported — while the tab list stays
-// one for the whole server.
 func TestPlayersAndItemsAcrossDimensions(t *testing.T) {
 	t.Parallel()
-	// Entity visibility needs neither structures nor a large terrain view;
-	// bound generation so the other client's keep-alives do not wait on it.
 	cfg := servertest.CrossingTestConfig(t)
 	srv, connect := servertest.Start(t, cfg)
 
-	// The watcher, who stays in the overworld and sees who goes.
 	watcher := connect().Join("Watcher")
 
-	// The mover, whose arrival the watcher is told about.
 	mover := connect()
 	moverID := mover.JoinAs("Mover")
-	// The watcher hears the body first and the announcement after, the
-	// order the join sends them in.
 	if got := watcher.ExpectPlayerAdded("Mover"); got != moverID {
 		t.Fatalf("entity ID disagreement: watcher saw %d, mover is %d", got, moverID)
 	}
 	watcher.ExpectAnnouncement("multiplayer.player.joined", "Mover")
 
-	// Off to the nether. The watcher sees the body go — and the tab list
-	// keep the player, the removal arriving without the player-info removal
-	// that a departure from the server would have carried. The mover reads
-	// its own stream through, as a client does, so the server is not left
-	// holding chunks nobody is reading.
 	srv.MovePlayerToDimension("Mover", world.NetherName, 88, 40, 88)
 	if _, ok := servertest.ReadUntilViewSent(t, mover); !ok {
 		t.Fatal("the nether never arrived for the mover")
@@ -611,8 +503,6 @@ func TestPlayersAndItemsAcrossDimensions(t *testing.T) {
 	}
 	watcher.ExpectNoneWithinTicks(srv, 10, servertest.PacketIs(protocol.IDPlayPlayerInfoRemove))
 
-	// The mover moves and drops things, out of sight: no step of theirs is
-	// reported to the watcher, and no item of theirs arrives for them.
 	mover.MoveTo(88.5, 40, 88.5, 0, 0)
 	watcher.ExpectNoneWithinTicks(srv, 10, servertest.PacketIs(protocol.IDPlayEntityPosition))
 
@@ -622,16 +512,11 @@ func TestPlayersAndItemsAcrossDimensions(t *testing.T) {
 	}
 	mover.SetCreativeSlot(36, protocol.ItemStack{ItemID: stone, Count: 1})
 	servertest.DropHeld(mover, 88, 40, 88)
-	// The mover's own drop arrives for the mover — an item of the nether
-	// for the player in it — and is read before its absence elsewhere is
-	// asserted, so the check is not looking at what has not arrived yet.
 	if _, ok := servertest.ReadUntil(t, mover, servertest.ExpectTimeout, protocol.IDPlaySpawnEntity); !ok {
 		t.Fatal("the mover's own drop never arrived for the mover")
 	}
 	watcher.ExpectNoneWithinTicks(srv, 10, servertest.PacketIs(protocol.IDPlaySpawnEntity))
 
-	// And the other way round: what the watcher drops stays in the
-	// overworld, and the mover hears nothing of it.
 	watcher.SetCreativeSlot(36, protocol.ItemStack{ItemID: stone, Count: 1})
 	servertest.DropHeld(watcher, 2, 64, 2)
 	if _, ok := servertest.ReadUntil(t, watcher, servertest.ExpectTimeout, protocol.IDPlaySpawnEntity); !ok {
@@ -639,9 +524,6 @@ func TestPlayersAndItemsAcrossDimensions(t *testing.T) {
 	}
 	mover.ExpectNoneWithinTicks(srv, 10, servertest.PacketIs(protocol.IDPlaySpawnEntity))
 
-	// The mover comes home: the body comes back in front of the watcher,
-	// without a word to the tab list, which never lost them. Both sides
-	// read their streams through the way clients do.
 	srv.MovePlayerToDimension("Mover", world.DimensionName, 4, 64, 4)
 	if _, ok := servertest.ReadUntilViewSent(t, mover); !ok {
 		t.Fatal("the overworld never arrived for the mover's return")
@@ -657,9 +539,6 @@ func TestPlayersAndItemsAcrossDimensions(t *testing.T) {
 	watcher.ExpectNoneWithinTicks(srv, 10, servertest.PacketIs(protocol.IDPlayPlayerInfoUpdate))
 }
 
-// crossTo reads a crossing's Respawn and the destination's chunk stream
-// through, the way a client does, and waits for the player to be in the
-// dimension named.
 func crossTo(t *testing.T, srv *server.Server, c *servertest.Client, name, want string) {
 	t.Helper()
 	if srv.TickEnded() == nil {
@@ -674,12 +553,6 @@ func crossTo(t *testing.T, srv *server.Server, c *servertest.Client, name, want 
 	}
 }
 
-// stepOutThenBack crosses, steps one block out of the arrival portal, waits
-// the cooldown out, and steps back in: the portal must take them again.
-// Standing in the portal restarts the cooldown, so the crossing only happens
-// once the out wait has run out. The wait is 30 ticks: three times a player's
-// 10-tick cooldown, and a tenth of the 300 a non-player entity carries, which
-// is what makes the difference between the two the test pins.
 func stepOutThenBack(t *testing.T, srv *server.Server, c *servertest.Client, name string, standTicks int) {
 	t.Helper()
 	crossTo(t, srv, c, name, world.NetherName)
@@ -704,19 +577,12 @@ func stepOutThenBack(t *testing.T, srv *server.Server, c *servertest.Client, nam
 	crossTo(t, srv, c, name, world.DimensionName)
 }
 
-// TestSurvivalCrossesOnTheEightyFirstPortalTick pins the survival wait: a
-// player who stands in a nether portal crosses on the 81st tick inside, not
-// the 80th. vanilla: PortalProcessor.processPortalTeleportation compares the
-// count before its add (portalTime++ >= 80), and NetherPortalBlock gives a
-// survival player a transition of 80, a creative one 0.
 func TestSurvivalCrossesOnTheEightyFirstPortalTick(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.NetherTestConfig(t, servertest.SurvivalTestConfig())
 	srv, c := servertest.Join(t, cfg, "Returner")
 
 	servertest.PortalFrame(t, srv)
-	// The loop goes first, so no tick of its own counts a standing tick
-	// between the manual ones.
 	srv.StopTick()
 	c.MoveTo(float64(servertest.PortalInnerX0)+0.5, servertest.PortalFloorY, servertest.PortalInnerZ+0.5, 0, 0)
 	c.Settle()
@@ -735,12 +601,6 @@ func TestSurvivalCrossesOnTheEightyFirstPortalTick(t *testing.T) {
 	crossTo(t, srv, c, "Returner", world.NetherName)
 }
 
-// lookAroundInArrivalPortal keeps the player in the portal they arrived in
-// for n ticks, sending the two packets a client sends while it looks around
-// without walking: a rotation-only move on one tick and a position+rotation
-// move on the next, both staying on the arrival cell. The loop is stopped and
-// each tick run by hand once its packet has been read, so the stay costs no
-// wall-clock ticks and every tick sees exactly one look.
 func lookAroundInArrivalPortal(t *testing.T, srv *server.Server, c *servertest.Client, name string, n int) {
 	t.Helper()
 	srv.StopTick()
@@ -760,10 +620,6 @@ func lookAroundInArrivalPortal(t *testing.T, srv *server.Server, c *servertest.C
 	}
 }
 
-// TestABuiltPortalFramesItsCorners checks that the portal the server builds
-// at the destination is obsidian on all sixteen edge cells of the 4x5 frame,
-// the four corners included.
-// vanilla: PortalForcer.createPortal
 func TestABuiltPortalFramesItsCorners(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.NetherTestConfig(t, servertest.BlockTestConfig())
@@ -778,7 +634,6 @@ func TestABuiltPortalFramesItsCorners(t *testing.T) {
 	c.MoveTo(float64(servertest.PortalInnerX0)+0.5, servertest.PortalFloorY, servertest.PortalInnerZ+0.5, 0, 0)
 	c.Settle()
 	servertest.RunTicks(t, srv, 1)
-	// The portal search and chunk sender run separately from the tick loop.
 	c.AwaitPacket(protocol.IDPlayRespawn)
 	servertest.AwaitViewSent(t, c)
 
@@ -786,8 +641,6 @@ func TestABuiltPortalFramesItsCorners(t *testing.T) {
 	fx, fy, fz := blockOfFloor(pos.X), int32(pos.Y), blockOfFloor(pos.Z)
 	at := func(x, y, z int32) uint16 { return srv.BlockInDimension(world.NetherName, x, y, z) }
 	isPortal := func(s uint16) bool { return s == portalX || s == portalZ }
-	// The built portal runs along X: find its lowest interior cell by
-	// walking down and west from the feet.
 	for isPortal(at(fx, fy-1, fz)) {
 		fy--
 	}
@@ -806,8 +659,6 @@ func TestABuiltPortalFramesItsCorners(t *testing.T) {
 	}
 }
 
-// zPortal stands a lit portal along Z in the overworld: its interior x 4,
-// y 64..66, z 4..5, framed in obsidian.
 func zPortal(t *testing.T, srv *server.Server) {
 	t.Helper()
 	obsidian, _, portalZ, _ := servertest.PortalStates(t)
@@ -825,8 +676,6 @@ func zPortal(t *testing.T, srv *server.Server) {
 	}
 }
 
-// netherExit stands two lit portal blocks in the nether at (x, PortalFloorY,
-// 0), for a crossing that must find a portal there.
 func netherExit(t *testing.T, srv *server.Server, x int32) {
 	t.Helper()
 	_, portalX, _, _ := servertest.PortalStates(t)
@@ -838,8 +687,6 @@ func netherExit(t *testing.T, srv *server.Server, x int32) {
 	}
 }
 
-// spectatorBesidePortal joins an op, makes them a spectator and stops the
-// tick, with the portal frame built.
 func spectatorBesidePortal(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.NetherTestConfig(t, servertest.BlockTestConfig()), "Ghost", servertest.OpsListing(t, "Ghost"))
@@ -852,12 +699,6 @@ func spectatorBesidePortal(t *testing.T) (*server.Server, *servertest.Client) {
 	return srv, c
 }
 
-// TestNetherArrivalIsClampedIntoTheNetherBorder checks a crossing from far
-// out in the overworld into a nether with a small border: the exit position
-// x 1000/8 = 125 is pulled to the border's edge (x 31) before the search, so
-// the crossing finds the portal at x 20, near that edge, which a search
-// around x 125 would miss (and then build one of its own).
-// vanilla: NetherPortalBlock.getPortalDestination, WorldBorder.clampToBounds
 func TestNetherArrivalIsClampedIntoTheNetherBorder(t *testing.T) {
 	t.Parallel()
 	const name = "Borderer"
@@ -865,7 +706,6 @@ func TestNetherArrivalIsClampedIntoTheNetherBorder(t *testing.T) {
 	srv, c := servertest.Join(t, cfg, name, servertest.OpsListing(t, name))
 	obsidian, portalX, _, _ := servertest.PortalStates(t)
 
-	// A lit X-axis portal with its interior at x 1000..1001, y 64..66, z 4.
 	const x0, z = 1000, int32(servertest.PortalInnerZ)
 	t.Cleanup(srv.HoldChunk(x0, z))
 	for x := int32(x0 - 1); x <= x0+2; x++ {
@@ -880,8 +720,6 @@ func TestNetherArrivalIsClampedIntoTheNetherBorder(t *testing.T) {
 		}
 	}
 
-	// The nether's border spans x and z -32..32; its exit portal stands at
-	// x 20, 11 blocks in from the edge.
 	const exitX = 20
 	netherExit(t, srv, exitX)
 	c.ChatCommand("execute in minecraft:the_nether run worldborder set 64")

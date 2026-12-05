@@ -54,7 +54,6 @@ func trialTagBytes(t *testing.T, tag nbt.Compound) []byte {
 	return data
 }
 
-// vanilla: TrialSpawnerConfig.DIRECT_CODEC, TrialSpawner.FullConfig.
 func TestPluginTrialSpawnerSettings(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())
@@ -97,7 +96,6 @@ func TestPluginTrialSpawnerSettings(t *testing.T) {
 			t.Error("config is not a value snapshot")
 		}
 		b.SetConfig(false, normal)
-		// Invalid input must reject all fields before writing any of them.
 		before := pluginTrialTag(t, srv, p)
 		beforeBytes := trialTagBytes(t, before)
 		for field := range 6 {
@@ -152,7 +150,6 @@ func TestPluginTrialSpawnerSettings(t *testing.T) {
 				t.Error("valid codec boundary rejected")
 			}
 		}
-		// Read only the saved selection, without choosing from potentials.
 		named := nbt.String("minecraft:trial_chamber/melee/husk/ominous")
 		w.SetBlockEntityTag(4, 64, 2, world.KindTrialSpawner.Name(), nbt.Compound{"normal_config": named, "ominous_config": named})
 		w.SetBlockEntityTag(5, 64, 2, world.KindTrialSpawner.Name(), nbt.Compound{"normal_config": named, "ominous_config": named})
@@ -171,7 +168,6 @@ func TestPluginTrialSpawnerSettings(t *testing.T) {
 		if materialized["spawn_potentials"] == nil || materialized["loot_tables_to_eject"] == nil {
 			t.Error("named nested fields lost")
 		}
-		// Inline custom rules, equipment and unknown fields also survive edits.
 		potentials := nbt.Copy(materialized["spawn_potentials"]).(nbt.List)
 		customPotential, _ := nbt.CompoundView(potentials.Items[0])
 		customData := mustCompound(t, customPotential, "data")
@@ -211,8 +207,6 @@ func TestPluginTrialSpawnerSettings(t *testing.T) {
 			t.Error("missing numeric fields lack defaults")
 		}
 
-		// The override accepts registry entities even when the mob ticker cannot
-		// spawn that kind; validation is against the entity registry, not mob kinds.
 		b.SetEntityType(registry.EntityTypeItem)
 		tag := pluginTrialTag(t, srv, p)
 		for _, key := range []string{"normal_config", "ominous_config"} {
@@ -225,8 +219,6 @@ func TestPluginTrialSpawnerSettings(t *testing.T) {
 	})
 }
 
-// vanilla: TrialSpawnerState.ACTIVE, TrialSpawnerConfig.calculateTargetTotalMobs,
-// calculateTargetSimultaneousMobs, TrialSpawnerStateData.tryDetectPlayers.
 func TestPluginTrialSpawnerGameplay(t *testing.T) {
 	t.Parallel()
 	for _, ominous := range []bool{false, true} {
@@ -251,8 +243,6 @@ func TestPluginTrialSpawnerGameplay(t *testing.T) {
 			srv.SetPlayerGameMode("Trialist", 0)
 			srv.SetPlayerGameMode("SecondTrialist", 0)
 			w := srv.OverworldWorld()
-			// The room and potentials are fixtures; every numeric setting is edited
-			// through the test plugin, on its scheduled tick callback.
 			for x := int32(-4); x <= 12; x++ {
 				for z := int32(-6); z <= 10; z++ {
 					w.SetBlock(x, 63, z, registry.BlockGrassBlock.DefaultState())
@@ -380,7 +370,6 @@ func TestPluginTrialSpawnerGameplay(t *testing.T) {
 			if lastTotal != cap {
 				t.Fatalf("spawned %d, want simultaneous cap %d", lastTotal, cap)
 			}
-			// Wait past the selected interval without killing: the cap must hold.
 			step(2 * selected.TicksBetweenSpawn)
 			if lastTotal != cap || len(seen) != cap {
 				t.Fatal("simultaneous cap did not hold")
@@ -401,8 +390,6 @@ func TestPluginTrialSpawnerGameplay(t *testing.T) {
 			if lastTotal != total || len(seen) != total {
 				t.Fatalf("spawned %d distinct mobs, saved total %d, want floor target %d", len(seen), lastTotal, total)
 			}
-			// Leave the final mob alive: reaching the target must stop spawning even
-			// after a slot is freed, until the reward transition resets statistics.
 			step(2 * selected.TicksBetweenSpawn)
 			if len(seen) != total || lastTotal != total {
 				t.Error("extra spawns after target")
@@ -426,7 +413,6 @@ func TestPluginTrialSpawnerGameplay(t *testing.T) {
 					t.Error("extra spawn or missing reward transition after final kill")
 				}
 			}
-			// Old handles follow real ticker replacements, including private Data.
 			srv.SetTickFrozen(true)
 			var oldIDs []int32
 			for _, mob := range srv.Mobs() {
@@ -441,8 +427,6 @@ func TestPluginTrialSpawnerGameplay(t *testing.T) {
 				}
 				b.SetEntityType(registry.EntityTypeChicken)
 			})
-			// Keep the trial disabled while ticking mobs, proving override doesn't
-			// kill/discard any of the entities it previously tracked.
 			srv.SetDifficulty(0)
 			srv.SetTickFrozen(false)
 			servertest.RunTicks(t, srv, 25)

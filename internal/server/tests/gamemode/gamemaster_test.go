@@ -1,11 +1,5 @@
 package gamemode
 
-// The gamemaster block tests: the command block, structure block, jigsaw and
-// the two test block items are vanilla's GameMasterBlockItem, which refuses
-// placement unless the placer can use the gamemaster blocks - creative mode
-// and the gamemaster permission - while the block itself would stand for
-// anyone who got one.
-
 import (
 	"testing"
 
@@ -16,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// expectNothingPlaced reads whatever the client has queued and fails if it
-// carries a block update at the cell or any sound effect: the two the server
-// would have sent had the placement gone through.
 func expectNothingPlaced(t *testing.T, c *servertest.Client, x, y, z int32) {
 	t.Helper()
 	var updates []servertest.BlockChange
@@ -30,7 +21,6 @@ func expectNothingPlaced(t *testing.T, c *servertest.Client, x, y, z int32) {
 			ux, uy, uz := r.ReadPosition()
 			updates = append(updates, servertest.BlockChange{X: ux, Y: uy, Z: uz})
 		case protocol.IDPlaySoundEffect:
-			// The actor's footsteps into place are not the placement's.
 			if !servertest.IsPlayerMovementSound(data) {
 				sounds++
 			}
@@ -46,9 +36,6 @@ func expectNothingPlaced(t *testing.T, c *servertest.Client, x, y, z int32) {
 	}
 }
 
-// TestACreativeOperatorLaysAGameMasterBlock sets a command block down as a
-// creative operator: the block appears for the watcher, who hears the place
-// sound the placer's own client predicted.
 func TestACreativeOperatorLaysAGameMasterBlock(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig(), servertest.OpsListing(t, "Actor"))
@@ -72,7 +59,6 @@ func TestACreativeOperatorLaysAGameMasterBlock(t *testing.T) {
 	}
 	actor.ExpectUseEchoes(4, 63, 5, protocol.FaceTop)
 
-	// The sound goes out at once, the block with the tick's flush.
 	watcher.ExpectPlaceSound(t, rules.BlockPlaceSound(registry.BlockCommandBlock).Name(), 4, 64, 5)
 	if got := watcher.ExpectBlockUpdate(); got.X != 4 || got.Y != 64 || got.Z != 5 {
 		t.Errorf("command block update at (%d,%d,%d), want (4,64,5)", got.X, got.Y, got.Z)
@@ -83,9 +69,6 @@ func TestACreativeOperatorLaysAGameMasterBlock(t *testing.T) {
 	watcher.ExpectPlayerRemoved(entityID, "Actor")
 }
 
-// TestANonOperatorCannotLayAGameMasterBlock is the permission half: a player
-// in creative without the gamemaster permission has the placement refused too,
-// so the gate is the pairing, not either half alone.
 func TestANonOperatorCannotLayAGameMasterBlock(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Guest")
@@ -107,9 +90,6 @@ func TestANonOperatorCannotLayAGameMasterBlock(t *testing.T) {
 	}
 }
 
-// TestACreativeOperatorBreaksAGameMasterBlock is the other half: the same
-// break by a creative operator goes through, the block becoming air for the
-// world and the watcher.
 func TestACreativeOperatorBreaksAGameMasterBlock(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig(), servertest.OpsListing(t, "Actor"))

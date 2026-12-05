@@ -31,9 +31,6 @@ func forceloadConfig(t *testing.T) *config.Config {
 	return cfg
 }
 
-// TestForceloadKeepsAMobTickingWithNobodyOnline checks that a forced chunk
-// stays loaded with no player in the world, so a mob standing in it keeps
-// falling.
 func TestForceloadKeepsAMobTickingWithNobodyOnline(t *testing.T) {
 	t.Parallel()
 	cfg := forceloadConfig(t)
@@ -50,8 +47,6 @@ func TestForceloadKeepsAMobTickingWithNobodyOnline(t *testing.T) {
 	if !ok {
 		t.Fatal("the mob did not stand up")
 	}
-	// Held, the fall is counted in the loop's own ticks: a free fall of a
-	// block and more takes under ten.
 	servertest.HoldTicks(t, srv)
 	servertest.UntilTicks(t, srv, 40, "the cow falling in the forced chunk", func() bool {
 		_, y, _, ok := srv.MobPos(id)
@@ -94,9 +89,6 @@ func TestForceloadKeepsAMobTickingWithNobodyOnline(t *testing.T) {
 	}
 }
 
-// TestForceloadSurvivesARestart checks the ticket file: the forced chunk is
-// written in the shape a vanilla server reads, and a restarted server loads
-// it again without anyone joining.
 func TestForceloadSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	cfg := forceloadConfig(t)
@@ -129,7 +121,6 @@ func TestForceloadSurvivesARestart(t *testing.T) {
 		t.Errorf("list answered %q", out)
 	}
 
-	// A scheduled tick runs in the restored chunk: the sand's tick makes it fall.
 	sand, ok := registry.FindState("minecraft:sand", nil)
 	if !ok {
 		t.Fatal("no sand state")
@@ -141,9 +132,6 @@ func TestForceloadSurvivesARestart(t *testing.T) {
 	})
 }
 
-// TestForceloadReadsAVanillaTicketFile checks that the forced chunks a
-// vanilla server wrote are loaded, and that a ticket of another type is
-// written back when the file is rewritten.
 func TestForceloadReadsAVanillaTicketFile(t *testing.T) {
 	t.Parallel()
 	cfg := forceloadConfig(t)
@@ -175,7 +163,6 @@ func TestForceloadReadsAVanillaTicketFile(t *testing.T) {
 	}
 }
 
-// readTickets reads a chunk_tickets.dat's data compound.
 func readTickets(t *testing.T, path string) nbt.Compound {
 	t.Helper()
 	root, _, err := servertest.ReadPlayerFileData(path)
@@ -186,7 +173,6 @@ func readTickets(t *testing.T, path string) nbt.Compound {
 	return data
 }
 
-// copperBlock is the state a bare copper block is placed as.
 func copperBlock(t *testing.T) uint16 {
 	t.Helper()
 	id, ok := registry.FindState("minecraft:copper_block", nil)
@@ -196,8 +182,6 @@ func copperBlock(t *testing.T) uint16 {
 	return id
 }
 
-// TestForcedChunkRandomTicksWithNobodyOnline checks that a forced chunk takes
-// random ticks with no player in the dimension: a volume of copper weathers.
 func TestForcedChunkRandomTicksWithNobodyOnline(t *testing.T) {
 	t.Parallel()
 	srv := servertest.NewTestServer(t, forceloadConfig(t))

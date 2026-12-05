@@ -13,17 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The fluid tests: what the world's water and lava do to the things dropped
-// into them. An item the vanilla way floats up out of still water instead of
-// lying on the bottom of it, burns up in a pool of lava unless the stack it
-// carries is one of the unburnable ones, and an orb whose eyes are under
-// floats for the same reason. Each drives a real connection — the drop key
-// for the items, an operator's summon for the orb — and reads what the
-// server tells the client about where the body went and when it went away.
-
-// fluidPool is the one-deep pool the tests float and burn things in: the
-// fluid set into the flat world's surface block at the position, held there
-// by the level ground about it.
 func fluidPool(t *testing.T, srv *server.Server, x, z int32, block string) {
 	t.Helper()
 	state, ok := registry.FindState(block, nil)
@@ -35,10 +24,6 @@ func fluidPool(t *testing.T, srv *server.Server, x, z int32, block string) {
 	}
 }
 
-// fluidItem is one dropped item as the tests watch it travel: where it was
-// spawned, where it lies now, whether it has touched the bottom of the pool
-// it fell into and risen again since, and whether the server has taken it
-// away or played the fire's sounds about it.
 type fluidItem struct {
 	entityID     int32
 	spawnY       float64
@@ -51,11 +36,6 @@ type fluidItem struct {
 	extinguished bool
 }
 
-// fluidWatcher reads a connection for one item's life: the movement packets
-// that carry it upward or down, the removal that ends it, the sounds the
-// fire plays. Heights accumulate from the spawn's own, the relative moves
-// measured in the 1/4096 of a block they travel in and the absolute ones
-// taken as they come.
 type fluidWatcher struct {
 	t    *testing.T
 	c    *servertest.Client
@@ -63,14 +43,10 @@ type fluidWatcher struct {
 	item fluidItem
 }
 
-// newFluidWatcher begins watching for the next item spawned, or for the
-// entity ID given — zero meaning whichever item turns up first.
 func newFluidWatcher(t *testing.T, c *servertest.Client, id int32) *fluidWatcher {
 	return &fluidWatcher{t: t, c: c, id: id}
 }
 
-// watch reads the connection through the loop's next n ticks, filing
-// everything the watched item did, and answers the keep-alives on the way.
 func (w *fluidWatcher) watch(srv *server.Server, ticks uint64) {
 	w.t.Helper()
 	w.c.PumpTicks(srv, ticks, func(gotID int32, data []byte) bool {
@@ -79,8 +55,6 @@ func (w *fluidWatcher) watch(srv *server.Server, ticks uint64) {
 	})
 }
 
-// sawHeight files where the item was last seen: low enough to have reached
-// the pool's floor, and then any height above it is the float coming back.
 func (w *fluidWatcher) sawHeight() {
 	if w.item.y < w.item.lowestY {
 		w.item.lowestY = w.item.y
@@ -93,7 +67,6 @@ func (w *fluidWatcher) sawHeight() {
 	}
 }
 
-// read files one packet against the watched item.
 func (w *fluidWatcher) read(gotID int32, data []byte) {
 	w.t.Helper()
 	switch gotID {
@@ -155,11 +128,6 @@ func (w *fluidWatcher) read(gotID int32, data []byte) {
 	}
 }
 
-// dropIntoThePool hands the player a stack, stands them over the pool
-// looking straight down, and presses the drop key, which is how a stack
-// comes to be falling into the fluid below them. The thrower then steps two
-// blocks aside: a creative player picks drops up now, and standing over the
-// pool would take the item back once its pickup delay runs out.
 func dropIntoThePool(t *testing.T, c *servertest.Client, item string) {
 	t.Helper()
 	id, ok := registry.ItemID(item)
@@ -173,11 +141,6 @@ func dropIntoThePool(t *testing.T, c *servertest.Client, item string) {
 	c.MoveTo(2.5, 64, 0.5, 0, 0)
 }
 
-// TestAnItemDroppedIntoWaterFloatsUpToTheSurface drops a stone into a pool
-// of still water and watches it: the vanilla item does not lie on the
-// bottom of the pool it fell into, it floats — the drift carrying it back
-// up until it bobs about the surface, which is what its highest seen
-// height says.
 func TestAnItemDroppedIntoWaterFloatsUpToTheSurface(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Dropper")
@@ -202,10 +165,6 @@ func TestAnItemDroppedIntoWaterFloatsUpToTheSurface(t *testing.T) {
 	}
 }
 
-// TestAnItemDroppedIntoLavaBurnsUp drops a stone into a pool of lava and
-// watches it burn: the lava takes an item's five points of hurt two ticks
-// at a bite of four, and the body goes — the removal the client is told of,
-// the burn sound the hurt played before it.
 func TestAnItemDroppedIntoLavaBurnsUp(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Dropper")
@@ -227,8 +186,6 @@ func TestAnItemDroppedIntoLavaBurnsUp(t *testing.T) {
 	}
 }
 
-// orbTravel is one summoned orb as the tests watch it travel: where it was
-// spawned and the lowest and highest it has been seen since.
 type orbTravel struct {
 	id      int32
 	spawnY  float64
@@ -238,13 +195,6 @@ type orbTravel struct {
 	seen    bool
 }
 
-// The deep-water tests run below y=0, where a vanilla superflat world's
-// ground lies and every block top is negative (#82, #95). The main loop is
-// stopped and the entities ticked by hand, so the water stays as built.
-
-// stoneRoom builds a pocket in the flat world's stone over x and z 0..2 from
-// x0, z0: stone under floorY, water from floorY up to the given depth, air
-// above it to the stone roof at floorY+depth+3, walled in stone all round.
 func stoneRoom(t *testing.T, srv *server.Server, x0, z0, floorY, depth int32) {
 	t.Helper()
 	stone := servertest.BlockState(t, "minecraft:stone")
@@ -269,7 +219,6 @@ func stoneRoom(t *testing.T, srv *server.Server, x0, z0, floorY, depth int32) {
 	}
 }
 
-// itemFeet is the feet height of the item with the given entity ID.
 func itemFeet(t *testing.T, srv *server.Server, id int32) (x, y, z float64) {
 	t.Helper()
 	for _, it := range srv.ItemsInDimension(world.DimensionName) {
@@ -281,17 +230,12 @@ func itemFeet(t *testing.T, srv *server.Server, id int32) (x, y, z float64) {
 	return 0, 0, 0
 }
 
-// The surface of the deep pool is y=-60; vanilla's float holds a body's
-// feet between about 0.2 and 0.8 below it once the first rise has settled.
 const (
 	deepPoolSurface = -60.0
 	bobLow          = deepPoolSurface - 0.9
 	bobHigh         = deepPoolSurface - 0.1
 )
 
-// TestAnItemInFlowingWaterDriftsWithTheCurrent lays an item in a channel
-// whose water runs from a source at x=0 down to level 7 at x=7: the current
-// carries it along +x.
 func TestAnItemInFlowingWaterDriftsWithTheCurrent(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Dropper")
@@ -327,19 +271,10 @@ func TestAnItemInFlowingWaterDriftsWithTheCurrent(t *testing.T) {
 	}
 }
 
-// lavaFireSeed is the seed the lava fire test pins the dice with.
 const lavaFireSeed = int64(20261016)
 
-// lavaFireTickSpeed is the random tick rule the test runs at: fifty dice a
-// section a pass, against the default three, so the pass count below is
-// tens of hits on the one lava cell the test watches rather than single
-// ones.
 const lavaFireTickSpeed = 50
 
-// TestLavaLightsAFireBesideFlammableGround pins the dice on a one-deep lava
-// pool with a plank in the ground beside it and drives the random ticks: a
-// die that lands on the lava rolls vanilla's fire-lighting dice, and in the
-// end a fire stands over the planks.
 func TestLavaLightsAFireBesideFlammableGround(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Kindler")

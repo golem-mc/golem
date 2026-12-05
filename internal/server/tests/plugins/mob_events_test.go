@@ -15,7 +15,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: NearestAttackableTargetGoal, Mob.setTarget
 func TestPluginEntityTargetEvent(t *testing.T) {
 	t.Parallel()
 	cancel, asked := true, 0
@@ -51,7 +50,6 @@ func TestPluginEntityTargetEvent(t *testing.T) {
 	}
 }
 
-// vanilla: LivingEntity.addEffect
 func TestPluginEntityPotionEffectEvent(t *testing.T) {
 	t.Parallel()
 	cancel, asked := true, 0
@@ -148,7 +146,6 @@ func TestPluginEntitySpawnAndTransformEventsCancelThenAllow(t *testing.T) {
 	})
 }
 
-// vanilla: FarmlandBlock.fallOn
 func TestPluginEntityInteractEvent(t *testing.T) {
 	t.Parallel()
 	cancel, asked := true, 0
@@ -183,7 +180,6 @@ func TestPluginEntityInteractEvent(t *testing.T) {
 	}
 }
 
-// vanilla: SpawnEggItem.useOn, ThrownEgg.onHit, BaseSpawner.serverTick, TrialSpawner.spawnMob, Animal.spawnChildFromBreeding
 func TestPluginEntitySpawnReasonsAndPersistence(t *testing.T) {
 	t.Parallel()
 	type spawnRecord struct {
@@ -238,8 +234,6 @@ func TestPluginEntitySpawnReasonsAndPersistence(t *testing.T) {
 	c := servertest.DialServer(t, srv)
 	c.JoinAs("Rancher")
 
-	// 1. Spawn egg used on a block -> SpawnSpawnerEgg (before HoldTicks so the
-	// client goroutine's EntitySpawnEvent runs on the tick loop).
 	srv.RunLine("give Rancher minecraft:cow_spawn_egg 1")
 	c.Settle()
 	c.PlaceBlock(2, 63, 3, protocol.FaceTop)
@@ -250,8 +244,6 @@ func TestPluginEntitySpawnReasonsAndPersistence(t *testing.T) {
 		t.Fatalf("spawn-egg cow: ok=%v event=%v entity=%v, want SpawnSpawnerEgg", ok, eggCow.eventReason, eggCow.entityProp)
 	}
 
-	// 2. Thrown egg chick -> SpawnEgg (aim downward so it lands in chunk (0,0)
-	// and settle so the throw packet is processed before HoldTicks).
 	srv.RunLine("item replace entity Rancher hotbar.0 with minecraft:egg 1")
 	c.SendRotation(0, 45, true)
 	c.Settle()
@@ -277,7 +269,6 @@ func TestPluginEntitySpawnReasonsAndPersistence(t *testing.T) {
 		}
 	}
 
-	// 3. Monster spawner -> SpawnSpawner.
 	srv.RunLine("time set noon")
 	srv.RunLine("fill 2 63 2 6 63 6 minecraft:grass_block")
 	srv.RunLine(`setblock 4 64 2 minecraft:spawner{Delay:0s,MinSpawnDelay:1s,MaxSpawnDelay:2s,SpawnCount:1s,SpawnData:{entity:{id:"minecraft:pig"}}}`)
@@ -291,7 +282,6 @@ func TestPluginEntitySpawnReasonsAndPersistence(t *testing.T) {
 	}
 	srv.RunLine("setblock 4 64 2 minecraft:air")
 
-	// 4. Trial spawner -> SpawnTrialSpawner (requires a survival player in range).
 	srv.RunLine("gamemode survival Rancher")
 	srv.SetDifficulty(2)
 	srv.SetBlock(4, 64, 4, servertest.MustState(t, "minecraft:trial_spawner", map[string]string{"trial_spawner_state": "inactive"}))
@@ -320,7 +310,6 @@ func TestPluginEntitySpawnReasonsAndPersistence(t *testing.T) {
 	srv.RunLine("setblock 4 64 4 minecraft:air")
 	srv.RunLine("gamemode creative Rancher")
 
-	// 5. Dispenser spawn egg -> SpawnDispenser.
 	srv.RunLine("setblock 4 64 6 minecraft:dispenser[facing=south]")
 	if !srv.SetInventoryAt(4, 64, 6, 0, servertest.ItemStack(t, "minecraft:rabbit_spawn_egg", 1)) {
 		t.Fatal("dispenser has no block entity to fill")
@@ -332,7 +321,6 @@ func TestPluginEntitySpawnReasonsAndPersistence(t *testing.T) {
 	}
 	srv.RunLine("setblock 4 64 6 minecraft:air")
 
-	// 6. Cancelled tagged /summon with passengers -> SpawnCommand, mob and riders removed.
 	run(func() {
 		mu.Lock()
 		cancelSpider = true
@@ -350,7 +338,6 @@ func TestPluginEntitySpawnReasonsAndPersistence(t *testing.T) {
 		t.Fatalf("cancelled tagged summon left mobs behind: spiders=%d skeletons=%d", spiders, skeletons)
 	}
 
-	// 7. Breeding -> SpawnBreeding.
 	var cowA, cowB int32
 	run(func() {
 		cowA = srv.SpawnMob("minecraft:cow", 5.5, 64, 5.5)
@@ -367,7 +354,6 @@ func TestPluginEntitySpawnReasonsAndPersistence(t *testing.T) {
 		t.Fatalf("bred calf: ok=%v event=%v entity=%v, want SpawnBreeding", ok, bredCalf.eventReason, bredCalf.entityProp)
 	}
 
-	// 8. World.Spawn (mob cancel + allow, plus boat, minecart, armor stand) and summoned item.
 	var sheepID, boatID, cartID, standID, itemID plugin.UUID
 	run(func() {
 		w := host.Overworld()
@@ -419,7 +405,6 @@ func TestPluginEntitySpawnReasonsAndPersistence(t *testing.T) {
 		itemID = summonedItem.id
 	})
 
-	// 9. Persistence across chunk unload and reload.
 	pigRiderID := servertest.FixtureUUID(4, 3, 2, 1)
 	boatRiderID := servertest.FixtureUUID(4, 3, 2, 2)
 	run(func() {
@@ -466,7 +451,6 @@ func TestPluginEntitySpawnReasonsAndPersistence(t *testing.T) {
 	})
 }
 
-// vanilla: SummonCommand.createEntity, EntityType.loadPassengersRecursive
 func TestPluginSummonedVehicleRiderSpawnReasons(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

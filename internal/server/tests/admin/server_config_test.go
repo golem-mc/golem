@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestNumericGamemodeAndDifficultyInConfig loads a server.properties whose
-// gamemode and difficulty are numbers, and checks the running server: the
-// joining player is creative and the world is hard.
 func TestNumericGamemodeAndDifficultyInConfig(t *testing.T) {
 	t.Parallel()
 

@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// settleUnanswered is settle that leaves keep-alives unanswered: record sees
-// every packet before the answer to the ping, the keep-alives included.
 func settleUnanswered(c *servertest.Client, record func(id int32, data []byte)) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayPingRequest, func(b *protocol.Buffer) { b.PutI64(servertest.SettlePing) })
@@ -37,12 +35,6 @@ func disconnectTimeoutText() []byte {
 	return want.Bytes()
 }
 
-// TestAnUnansweredKeepAliveIsDroppedWithATimeoutMessage leaves a client's
-// keep-alives unanswered - it reads what the server sends, and sends back
-// nothing - and checks that the timeout drops it: the Disconnect carries
-// vanilla's timeout reason, and comes on the tick the timeout is reached
-// after the unanswered ping was sent (vanilla drops at >= 15000 ms), not one
-// tick later.
 func TestAnUnansweredKeepAliveIsDroppedWithATimeoutMessage(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -51,9 +43,6 @@ func TestAnUnansweredKeepAliveIsDroppedWithATimeoutMessage(t *testing.T) {
 	srv, c := servertest.Join(t, cfg, "Testificate")
 	servertest.HoldKeepAlive(t, srv, servertest.KeepAliveWaitTicks)
 
-	// Each tick is followed by a settle that records what it sent and
-	// answers nothing, so the tick that sends the ping and the tick that
-	// drops are told apart.
 	var pingTick uint64
 	servertest.RunTicks(t, srv, 1)
 	settleUnanswered(c, func(id int32, _ []byte) {
@@ -87,8 +76,6 @@ func TestAnUnansweredKeepAliveIsDroppedWithATimeoutMessage(t *testing.T) {
 		}
 		break
 	}
-	// One Disconnect, then the connection ends: nothing more is queued for a
-	// client already being dropped.
 	for {
 		packetID, _, err := c.ReadBy(time.Now().Add(servertest.ExpectTimeout))
 		if err != nil {
@@ -101,13 +88,6 @@ func TestAnUnansweredKeepAliveIsDroppedWithATimeoutMessage(t *testing.T) {
 	c.AwaitServed()
 }
 
-// TestAWrongKeepAliveIsDroppedAtOnce answers the server's ping with another
-// id and checks that the client is dropped at once with vanilla's timeout
-// reason, rather than at the ping's timeout. vanilla:
-// ServerCommonPacketListenerImpl.handleKeepAlive disconnects on any id that is
-// not the pending one. The loop is held, so no tick runs between the wrong
-// answer and the Disconnect: a server that only ignored the answer could not
-// produce it.
 func TestAWrongKeepAliveIsDroppedAtOnce(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -149,14 +129,6 @@ func TestAWrongKeepAliveIsDroppedAtOnce(t *testing.T) {
 	}
 }
 
-// TestAConfigurationClientIsPingedAndDroppedWhenItStopsAnswering leaves a
-// client in the configuration phase - it never reports the known packs, so it
-// never leaves - and checks that it is pinged on the configuration keep-alive
-// and, answering nothing, dropped with vanilla's timeout reason. vanilla:
-// ServerConfigurationPacketListenerImpl.tick calls keepConnectionAlive, the
-// same exchange the play listener runs. The exchange runs on the held loop's
-// clock, so the ping comes with the first tick and the drop with the tick
-// the timeout is reached.
 func TestAConfigurationClientIsPingedAndDroppedWhenItStopsAnswering(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -166,7 +138,6 @@ func TestAConfigurationClientIsPingedAndDroppedWhenItStopsAnswering(t *testing.T
 	servertest.HoldKeepAlive(t, srv, servertest.KeepAliveWaitTicks)
 	c.Login("Testificate")
 
-	// The configuration phase has begun; the client stops here.
 	c.Expect(protocol.IDConfigPluginMessage)
 	c.Expect(protocol.IDKnownPacks)
 
@@ -180,11 +151,6 @@ func TestAConfigurationClientIsPingedAndDroppedWhenItStopsAnswering(t *testing.T
 	c.AwaitServed()
 }
 
-// configFrame frames a serverbound configuration packet the way the
-// compression the login turned on wants it: a zero uncompressed size then the
-// packet, the form the packet takes below the threshold. The tests that split
-// a packet across a keep-alive event build it so they can write the halves by
-// hand.
 func configFrame(packetID int32, fill func(*protocol.Buffer)) []byte {
 	var body protocol.Buffer
 	body.PutVarInt(packetID)

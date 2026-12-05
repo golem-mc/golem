@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// potionOf is a stack of the item carrying the named brewing and nothing else.
 func potionOf(t *testing.T, item, potion string) protocol.ItemStack {
 	t.Helper()
 	var value protocol.Buffer
@@ -24,9 +23,6 @@ func potionOf(t *testing.T, item, potion string) protocol.ItemStack {
 		Raw: []protocol.RawComponent{{Type: protocol.DataComponentPotionContents, Data: value.Bytes()}}}
 }
 
-// throwAtFeet has Splasher throw the stack at their own feet, Bystander two
-// blocks east, and runs ticks until done holds or the potion has surely
-// landed.
 func throwAtFeet(t *testing.T, listen func(plugin.Server), item, potion string, done func() bool) (*server.Server, int32) {
 	t.Helper()
 	s := servertest.NewTestServerWithPlugins(t, servertest.MobTestConfig(), []plugin.Registration{{Name: "potions", Plugin: &testPlugin{enable: func(h plugin.Server) error {
@@ -59,7 +55,6 @@ func throwAtFeet(t *testing.T, listen func(plugin.Server), item, potion string, 
 	return s, cow
 }
 
-// vanilla: ThrownSplashPotion.onHitAsPotion
 func TestPluginPotionSplashEvent(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"all", "spare-bystander", "cancel"} {
@@ -105,7 +100,6 @@ func TestPluginPotionSplashEvent(t *testing.T) {
 	}
 }
 
-// vanilla: ThrownLingeringPotion.onHitAsPotion
 func TestPluginLingeringPotionSplashEvent(t *testing.T) {
 	t.Parallel()
 	for _, cancel := range []bool{false, true} {
@@ -122,7 +116,6 @@ func TestPluginLingeringPotionSplashEvent(t *testing.T) {
 	}
 }
 
-// vanilla: AreaEffectCloud.serverTick
 func TestPluginAreaEffectCloudApplyEvent(t *testing.T) {
 	t.Parallel()
 	var fired int

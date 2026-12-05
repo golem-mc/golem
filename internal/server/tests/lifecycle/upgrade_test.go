@@ -13,11 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestForceUpgradeRewritesOldChunks plants a 1.21.4 chunk (DataVersion 4189)
-// with a chain, cached heightmaps and section light, starts the server with
-// --forceUpgrade --eraseCache, and finds the stored chunk at the current
-// DataVersion under the new block name with no Heightmaps and no BlockLight.
-// vanilla: WorldUpgrader.work
 func TestForceUpgradeRewritesOldChunks(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -106,7 +101,6 @@ func TestForceUpgradeRewritesOldChunks(t *testing.T) {
 		bs, _ := nbt.Get[nbt.Compound](section, "block_states")
 		palette, _ := nbt.Get[nbt.List](bs, "palette")
 		for _, e := range palette.Items {
-			// The writer keeps a property-less entry as a bare string.
 			entry, ok := e.(nbt.Compound)
 			if !ok {
 				continue

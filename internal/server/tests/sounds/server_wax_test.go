@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestWaxingABlockSoundsToOthersNotTheWaxer: the wax-on level event is
-// particles only, so a honeycomb on copper also plays item.honeycomb.wax_on
-// to everyone but the player using it.
-// vanilla: HoneycombItem.useOn
 func TestWaxingABlockSoundsToOthersNotTheWaxer(t *testing.T) {
 	t.Parallel()
 	srv, actor, watcher := servertest.ToolScene(t, "minecraft:honeycomb")

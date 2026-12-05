@@ -22,9 +22,6 @@ func twoWindowed(t *testing.T) (*server.Server, plugin.Server, func(func()), *se
 	return srv, h, run, a, b
 }
 
-// vanilla: AnvilMenu, ContainerLevelAccess.NULL
-// Not parallel: opening a block-less station view is closed by the next server tick that sees it
-// invalid, and flakes when run beside other tests.
 func TestPluginStationMenus(t *testing.T) {
 	cases := []struct {
 		kind plugin.InventoryType
@@ -63,7 +60,6 @@ func TestPluginStationMenus(t *testing.T) {
 	}
 }
 
-// vanilla: ServerPlayer.openMenu with a ChestMenu over another player's inventory
 func TestPluginInvseeAndEnderChest(t *testing.T) {
 	t.Parallel()
 	srv, h, run, viewer, _ := twoWindowed(t)
@@ -86,7 +82,6 @@ func TestPluginInvseeAndEnderChest(t *testing.T) {
 	if slots[0].Count != 3 {
 		t.Fatalf("invsee slot 0 %+v", slots[0])
 	}
-	// The owner's later change reaches the viewer, and the viewer's reaches the owner.
 	run(func() { op.Inventory().SetItem(1, plugin.NewStack(registry.ItemStick, 1)) })
 	viewer.AwaitWindowSlot(1, servertest.ItemStack(t, "minecraft:stick", 1))
 	run(func() {
@@ -98,7 +93,6 @@ func TestPluginInvseeAndEnderChest(t *testing.T) {
 	})
 }
 
-// vanilla: HopperMenu, DispenserMenu, ShulkerBoxMenu over a SimpleContainer
 func TestPluginContainerKindMenus(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

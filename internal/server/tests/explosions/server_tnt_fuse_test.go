@@ -10,13 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// A primed TNT's stored fuse is kept as read, nought and below included, and
-// only an absent one is the default eighty; a fuse at or under nought goes
-// off on the body's first tick.
-// vanilla: PrimedTnt.readAdditionalSaveData, PrimedTnt.tick
-
-// summonTNTOnStepClock joins an operator on a step clock and summons a
-// primed TNT with the given compound, returning once the body stands.
 func summonTNTOnStepClock(t *testing.T, tag string) (*server.Server, *servertest.StepClock, *servertest.Client) {
 	t.Helper()
 	clock := servertest.NewStepClock()

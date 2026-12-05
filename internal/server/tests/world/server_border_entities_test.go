@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAttackAndInteractIgnoreATargetOutsideTheBorder checks that a player
-// inside a 10-block border can neither hit nor milk a cow whose block column
-// is outside it, while a cow inside takes the hit.
-// vanilla: ServerGamePacketListenerImpl.handleAttack, handleInteract
 func TestAttackAndInteractIgnoreATargetOutsideTheBorder(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -20,7 +16,6 @@ func TestAttackAndInteractIgnoreATargetOutsideTheBorder(t *testing.T) {
 		outside  bool
 		wantHurt bool
 	}{
-		// The border runs from -5 to 5, so block column 5 is outside.
 		{"outside", 5.5, true, false},
 		{"inside", 4.5, false, true},
 	} {

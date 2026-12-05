@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestCreativeSlotIgnoredOutsideCreative checks that a survival client cannot
-// conjure items with the creative inventory packet, which the vanilla server
-// only honours from a creative player.
 func TestCreativeSlotIgnoredOutsideCreative(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Cheater")
@@ -25,15 +22,10 @@ func TestCreativeSlotIgnoredOutsideCreative(t *testing.T) {
 	}
 }
 
-// TestCreativeSlotDropsRemovalsWithoutItemDefault checks that a creative stack
-// removing a component its item has no value for stores the plain item, so it
-// stacks with one; a removal of a component the item does have is kept.
-// vanilla: PatchedDataComponentMap.fromPatch
 func TestCreativeSlotDropsRemovalsWithoutItemDefault(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.ItemCreativeConfig(), "Builder")
 
-	// SetCreativeSlot carries no removals, so the packet is written by hand.
 	removing := func(item registry.Item, component int32) {
 		c.Send(protocol.IDPlayCreativeSlot, func(b *protocol.Buffer) {
 			b.PutI16(player.HotbarSlot)

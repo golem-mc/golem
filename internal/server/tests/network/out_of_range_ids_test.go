@@ -8,12 +8,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestAnOutOfRangeHandIsReadAsTheMainHand sends ids past the end of enums
-// vanilla decodes by id rather than by readEnum: none costs the connection.
-// Chat mode 3 wraps to full chat, Sign Update slot 5 falls to the back, and
-// Use Item hand 2 falls to the main hand, which throws the held snowball.
-// vanilla: ByIdMap.continuous, ChatVisiblity.BY_ID, SignTextSlot.BY_ID,
-// InteractionHand.BY_ID
 func TestAnOutOfRangeHandIsReadAsTheMainHand(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Player")
@@ -33,7 +27,6 @@ func TestAnOutOfRangeHandIsReadAsTheMainHand(t *testing.T) {
 	if got := c.ExpectMetadata(); got.MainHand != protocol.MainHandLeft {
 		t.Errorf("main hand = %d, want main hand 2 read as left", got.MainHand)
 	}
-	// A hidden or system-only chat would not hear a player's message.
 	c.Chat("still here")
 	c.ExpectChat("Player", "still here")
 
@@ -44,7 +37,6 @@ func TestAnOutOfRangeHandIsReadAsTheMainHand(t *testing.T) {
 	if _, _, _, front := c.AwaitOpenSignEditor(); !front {
 		t.Fatal("the placed sign's editor is for the back")
 	}
-	// Flush the placement's empty block entity data before writing the text.
 	c.ReadTicks(srv, 1, func(int32, []byte) bool { return false })
 	c.Send(protocol.IDPlaySignUpdateIn, func(b *protocol.Buffer) {
 		b.PutPosition(4, 64, 7)
@@ -72,8 +64,6 @@ func TestAnOutOfRangeHandIsReadAsTheMainHand(t *testing.T) {
 	}
 }
 
-// signMessages reads one side's four plain lines out of a sign's Block
-// Entity Data NBT.
 func signMessages(t *testing.T, data nbt.Compound, side string) (lines [4]string) {
 	t.Helper()
 	compound, ok := nbt.Get[nbt.Compound](data, side)

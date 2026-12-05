@@ -17,9 +17,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestInventorySurvivesRejoining checks that what a creative player puts in
-// their inventory is still there when they come back, and that it reached disk
-// in the shape a vanilla server writes.
 func TestInventorySurvivesRejoining(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -39,7 +36,6 @@ func TestInventorySurvivesRejoining(t *testing.T) {
 	c.Login("Testificate")
 	c.Configure()
 
-	// A new player carries nothing.
 	for slot, stack := range c.Inventory() {
 		if !stack.Empty() {
 			t.Errorf("a new player has %+v in slot %d", stack, slot)
@@ -47,14 +43,11 @@ func TestInventorySurvivesRejoining(t *testing.T) {
 	}
 	c.EnterWorld("Testificate")
 
-	// Slot 36 is the first hotbar slot, slot 9 the first of the main inventory.
 	c.SetCreativeSlot(36, protocol.ItemStack{ItemID: diamond, Count: 5})
 	c.SetCreativeSlot(9, protocol.ItemStack{ItemID: stone, Count: 64})
 	c.Send(protocol.IDPlayHeldItemIn, func(b *protocol.Buffer) { b.PutI16(3) })
 	c.Disconnect()
 
-	// On disk it is a list of the occupied slots, each naming its item, with
-	// the hotbar numbered from zero the way a player file numbers it.
 	root := servertest.ReadPlayerFile(t, servertest.PlayerFile(cfg.LevelName, "Testificate"))
 	items, ok := nbt.Get[nbt.List](root, "Inventory")
 	if !ok || len(items.Items) != 2 {
@@ -87,12 +80,10 @@ func TestInventorySurvivesRejoining(t *testing.T) {
 		t.Errorf("SelectedItemSlot = %v, %v; want 3", got, ok)
 	}
 
-	// And the next connection gets it all back.
 	again := connect()
 	again.Login("Testificate")
 	again.Configure()
 
-	// The hotbar selection comes first, where the vanilla server sends it.
 	if got := protocol.NewReader(again.AwaitPlay(protocol.IDPlayHeldItem)).ReadVarInt(); got != 3 {
 		t.Errorf("held hotbar slot = %d, want 3", got)
 	}
@@ -114,9 +105,6 @@ func TestInventorySurvivesRejoining(t *testing.T) {
 	}
 }
 
-// TestInventoryFallsBackToTheBackup checks the crash window between the two
-// renames in a save: with only the backup left on disk, the returning player
-// gets the inventory it holds rather than an empty one.
 func TestInventoryFallsBackToTheBackup(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -135,8 +123,6 @@ func TestInventoryFallsBackToTheBackup(t *testing.T) {
 	c.SetCreativeSlot(36, protocol.ItemStack{ItemID: diamond, Count: 5})
 	c.Disconnect()
 
-	// The current file is gone and only the previous save is left: what a
-	// crash between rotating the backup out and the temp file in leaves.
 	dat := servertest.PlayerFile(cfg.LevelName, "Testificate")
 	if err := os.Rename(dat, dat+"_old"); err != nil {
 		t.Fatalf("leave only the backup: %v", err)
@@ -152,9 +138,6 @@ func TestInventoryFallsBackToTheBackup(t *testing.T) {
 	again.Disconnect()
 }
 
-// TestCorruptPlayerFileKeepsACopy checks that a damaged current file is kept
-// under its timestamped corrupted name when the backup stands in, so the
-// evidence of the damage survives the next save.
 func TestCorruptPlayerFileKeepsACopy(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -173,8 +156,6 @@ func TestCorruptPlayerFileKeepsACopy(t *testing.T) {
 	c.SetCreativeSlot(36, protocol.ItemStack{ItemID: diamond, Count: 5})
 	c.Disconnect()
 
-	// A good previous save beside a current file cut short, what an
-	// interrupted write leaves.
 	dat := servertest.PlayerFile(cfg.LevelName, "Testificate")
 	if err := os.Rename(dat, dat+"_old"); err != nil {
 		t.Fatalf("leave a backup: %v", err)
@@ -187,8 +168,6 @@ func TestCorruptPlayerFileKeepsACopy(t *testing.T) {
 	again.Login("Testificate")
 	again.Configure()
 
-	// The player is loaded from the backup, and the damaged file is kept
-	// rather than overwritten or deleted.
 	if got := again.Inventory()[36]; got.ItemID != diamond || got.Count != 5 {
 		t.Errorf("slot 36 = %+v, want the 5 diamonds the backup holds", got)
 	}
@@ -202,10 +181,6 @@ func TestCorruptPlayerFileKeepsACopy(t *testing.T) {
 	again.Disconnect()
 }
 
-// TestEquipmentSurvivesRejoining checks the whole of what a player wearing
-// armour gets: putting it on reaches disk, and it is still on when they come
-// back. It was being dropped on every save, since a file keeps worn items apart
-// from the rest of the inventory.
 func TestEquipmentSurvivesRejoining(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -228,14 +203,11 @@ func TestEquipmentSurvivesRejoining(t *testing.T) {
 	c.Inventory()
 	c.EnterWorld("Testificate")
 
-	// Slots 5 to 8 are the armour, head first, and 45 the off hand. This is
-	// what a creative client sends when armour is dragged onto those slots.
 	c.SetCreativeSlot(5, protocol.ItemStack{ItemID: helmet, Count: 1})
 	c.SetCreativeSlot(8, protocol.ItemStack{ItemID: boots, Count: 1})
 	c.SetCreativeSlot(45, protocol.ItemStack{ItemID: shield, Count: 1})
 	c.Disconnect()
 
-	// On disk it is the equipment tag, named rather than numbered.
 	root := servertest.ReadPlayerFile(t, servertest.PlayerFile(cfg.LevelName, "Testificate"))
 	equipment, ok := nbt.Get[nbt.Compound](root, "equipment")
 	if !ok {
@@ -256,7 +228,6 @@ func TestEquipmentSurvivesRejoining(t *testing.T) {
 		}
 	}
 
-	// And it is still being worn on the way back in.
 	again := connect()
 	again.Login("Testificate")
 	again.Configure()
@@ -278,25 +249,16 @@ func TestEquipmentSurvivesRejoining(t *testing.T) {
 	}
 }
 
-// TestVanillaEquipmentIsRead checks this server against armour a real vanilla
-// server wrote: it is handed back to the player in the right slots, and
-// still in the file afterwards.
 func TestVanillaEquipmentIsRead(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	cfg.LevelName = t.TempDir()
 
-	// The fixture is the file a vanilla server wrote for the offline player
-	// "Knight", wearing a diamond helmet, an iron chestplate, leather leggings
-	// and golden boots, with a shield in the off hand.
 	const name = "Knight"
 	before := servertest.InstallPlayerFixture(t, cfg, name, "vanilla-equipment.dat")
 	saved := servertest.PlayerFile(cfg.LevelName, name)
 
-	// The file was written after the player died: left as it is, the join
-	// drops the chunk holds on its first tick and sends no chunks. Revive
-	// the player, which leaves the equipment as the file has it.
 	revived := maps.Clone(before)
 	revived["Health"] = nbt.Float(20)
 	revived["DeathTime"] = nbt.Short(0)
@@ -341,9 +303,6 @@ func TestVanillaEquipmentIsRead(t *testing.T) {
 	}
 }
 
-// TestPlayerPositionSurvivesRejoining checks the whole of what a player who
-// leaves and comes back gets: their step is saved when their connection ends,
-// and the next one starts where it stopped.
 func TestPlayerPositionSurvivesRejoining(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -356,7 +315,6 @@ func TestPlayerPositionSurvivesRejoining(t *testing.T) {
 	c.Login("Testificate")
 	c.Configure()
 
-	// Nobody has played here, so the player starts at spawn.
 	if got := c.SpawnedAt(); got.X != 0.5 || got.Z != 0.5 {
 		t.Errorf("first join put the player at (%g, %g, %g), want spawn", got.X, got.Y, got.Z)
 	}
@@ -365,7 +323,6 @@ func TestPlayerPositionSurvivesRejoining(t *testing.T) {
 	c.MoveTo(103.5, 70, -8.5, 90, -45)
 	c.Disconnect()
 
-	// The step reached disk, in the file and format the game uses.
 	root := servertest.ReadPlayerFile(t, servertest.PlayerFile(cfg.LevelName, "Testificate"))
 	pos, ok := nbt.Get[nbt.List](root, "Pos")
 	if !ok || len(pos.Items) != 3 {
@@ -383,7 +340,6 @@ func TestPlayerPositionSurvivesRejoining(t *testing.T) {
 		t.Errorf("OnGround = %v, %v; want 1", got, ok)
 	}
 
-	// And the next connection is put back there rather than at spawn.
 	again := connect()
 	again.Login("Testificate")
 	again.Configure()
@@ -397,9 +353,6 @@ func TestPlayerPositionSurvivesRejoining(t *testing.T) {
 	}
 }
 
-// TestAirAndFireSurviveRejoining checks that the breath and the burn a player
-// leaves with are written to their file and read back on the way in, so a
-// nearly drowned or still burning body is not reset by a relog.
 func TestAirAndFireSurviveRejoining(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -407,13 +360,10 @@ func TestAirAndFireSurviveRejoining(t *testing.T) {
 	cfg.LevelName = t.TempDir()
 
 	srv, connect := servertest.Start(t, cfg)
-	// The environmental tick would refill the breath and burn the fire down
-	// between the two sessions; the state is all this test is about.
 	servertest.StopTicking(t, srv)
 
 	c := connect().Join("Diver")
 
-	// Nearly out of breath and still alight as they leave.
 	srv.SetPlayerAir("Diver", 40)
 	srv.SetPlayerFire("Diver", 200)
 	c.Disconnect()
@@ -426,7 +376,6 @@ func TestAirAndFireSurviveRejoining(t *testing.T) {
 		t.Errorf("saved Fire = %v, %v; want 200, true", fire, ok)
 	}
 
-	// The next connection comes back with the same breath and the same fire.
 	again := connect().Join("Diver")
 
 	if got := srv.PlayerAir("Diver"); got != 40 {
@@ -438,11 +387,6 @@ func TestAirAndFireSurviveRejoining(t *testing.T) {
 	again.Disconnect()
 }
 
-// TestSavedRotationIsSnappedOnLoad checks that a player file whose rotation
-// sits outside the wrapped form reaches the join teleport with the yaw
-// unwrapped and the pitch clamped, and that the rotation the client's accept
-// carries back is wrapped before the next save writes it.
-// vanilla: ServerGamePacketListenerImpl.handlePlayerPositionChange
 func TestSavedRotationIsSnappedOnLoad(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -475,8 +419,6 @@ func TestSavedRotationIsSnappedOnLoad(t *testing.T) {
 			c.Login(name)
 			c.Configure()
 
-			// The join teleport carries the yaw as the file held it, the
-			// pitch clamped.
 			if got := c.SpawnedAt(); got.Yaw != tc.yaw || got.Pitch != tc.joinPitch {
 				t.Errorf("join teleport faces (%v, %v), want (%v, %v)", got.Yaw, got.Pitch, tc.yaw, tc.joinPitch)
 			}
@@ -497,10 +439,6 @@ func TestSavedRotationIsSnappedOnLoad(t *testing.T) {
 	}
 }
 
-// TestPlayerFlightSurvivesRejoining checks that a player who logs out flying
-// logs back in still flying: the flying flag is saved in the abilities compound
-// the way the game stores it, and sent back in the abilities packet on join.
-// Creative mode is where flight can be toggled, so this is a creative player.
 func TestPlayerFlightSurvivesRejoining(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -512,13 +450,11 @@ func TestPlayerFlightSurvivesRejoining(t *testing.T) {
 
 	c := connect().Join("Testificate")
 
-	// Toggle creative flight on, the way a client does with a double-jump.
 	c.Send(protocol.IDPlayPlayerAbilitiesIn, func(b *protocol.Buffer) {
 		b.PutI8(protocol.AbilityFlying)
 	})
 	c.Disconnect()
 
-	// The flying flag reached disk in the abilities compound.
 	root := servertest.ReadPlayerFile(t, servertest.PlayerFile(cfg.LevelName, "Testificate"))
 	abilities, ok := nbt.Get[nbt.Compound](root, "abilities")
 	if !ok {
@@ -529,8 +465,6 @@ func TestPlayerFlightSurvivesRejoining(t *testing.T) {
 		t.Errorf("abilities.flying = %v, %v; want 1", flying, ok)
 	}
 
-	// The next connection is told it is flying, in the abilities packet that
-	// join sends, rather than being dropped to the ground.
 	again := connect()
 	again.Login("Testificate")
 	again.Configure()
@@ -542,30 +476,18 @@ func TestPlayerFlightSurvivesRejoining(t *testing.T) {
 	}
 }
 
-// TestVanillaPlayerFileIsRead checks this server against a file a real vanilla
-// server wrote: the player is put back where that server left them, and
-// everything it saved about them that this server does not model yet is still
-// in the file after they have been here.
 func TestVanillaPlayerFileIsRead(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	cfg.LevelName = t.TempDir()
 
-	// The fixture is the file a vanilla server wrote for the offline player
-	// "Probe", copied out of a world it had been played in.
 	const name = "Probe"
 	before := servertest.InstallPlayerFixture(t, cfg, name, "vanilla-player.dat")
 	saved := servertest.PlayerFile(cfg.LevelName, name)
 
 	srv, connect := servertest.Start(t, cfg)
 
-	// The world the file came from had open air where the player stood; the
-	// flat stone world this server generates has stone there, and a body
-	// vanilla left at twelve and five-sixths hearts would be crushed by the
-	// wall the tick it loads. The cells it stands in and walks through are
-	// carved before it connects, so a slow join cannot outlast the join's
-	// load grace and the round-trip stays about the file, not the ground.
 	air := servertest.BlockState(t, "minecraft:air")
 	for y := int32(-62); y <= -57; y++ {
 		srv.SetLoadedBlock(103, y, 5, air)
@@ -577,7 +499,6 @@ func TestVanillaPlayerFileIsRead(t *testing.T) {
 	c.Login(name)
 	c.Configure()
 
-	// Where the vanilla server left the player standing.
 	if got := c.SpawnedAt(); got.X != 103.5 || got.Y != -60 || got.Z != 5.5 {
 		t.Errorf("joined at (%g, %g, %g), want (103.5, -60, 5.5)", got.X, got.Y, got.Z)
 	}
@@ -587,9 +508,6 @@ func TestVanillaPlayerFileIsRead(t *testing.T) {
 	c.MoveTo(103.5, -60, 6.5, 0, 0)
 	c.Disconnect()
 
-	// Everything the vanilla server saved that this one does not model is still
-	// there. Losing it would empty a player's pockets the first time they
-	// logged in here.
 	after := servertest.ReadPlayerFile(t, saved)
 	for _, field := range []string{
 		"Health", "foodLevel", "XpLevel", "Inventory", "EnderItems",
@@ -605,8 +523,6 @@ func TestVanillaPlayerFileIsRead(t *testing.T) {
 			continue
 		}
 		if field == "attributes" {
-			// Default player instances are also saved; each loaded base and
-			// modifier must survive alongside them, regardless of list order.
 			for _, entry := range want.(nbt.List).Items {
 				id := entry.(nbt.Compound)["id"]
 				i := slices.IndexFunc(got.(nbt.List).Items, func(tag nbt.Tag) bool {
@@ -619,7 +535,6 @@ func TestVanillaPlayerFileIsRead(t *testing.T) {
 			continue
 		}
 		if field == "warden_spawn_tracker" {
-			// The warning survives; its timer now advances while connected.
 			tracker := maps.Clone(want.(nbt.Compound))
 			oldTicks := tracker["ticks_since_last_warning"].(nbt.Int)
 			savedTracker, ok := got.(nbt.Compound)
@@ -638,28 +553,20 @@ func TestVanillaPlayerFileIsRead(t *testing.T) {
 		}
 	}
 
-	// And the position is the step this server saw.
 	pos, ok := nbt.Get[nbt.List](after, "Pos")
 	if !ok || len(pos.Items) != 3 || pos.Items[2] != nbt.Double(6.5) {
 		t.Errorf("Pos = %v, want the position the player walked to", pos)
 	}
 }
 
-// TestBedSpawnSurvivesRejoining checks the whole of what a player with a bed
-// spawn gets: the click that sets it puts it on disk in the compound vanilla
-// keeps it in, the next connection comes back carrying it, and the death they
-// then die returns them to the bed rather than to the world spawn.
 func TestBedSpawnSurvivesRejoining(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
 
-	// /kill is a gamemaster's command, so the player is listed as an operator.
 	srv, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Sleeper"))
 
 	c := connect().Join("Sleeper")
 
-	// A bed clicked by day: the spawn point is set and the sleep is refused,
-	// the spawn the click sets being the bed's head.
 	if !srv.SetBlock(5, 64, 0, servertest.BedStateName("red", "foot", "south")) ||
 		!srv.SetBlock(5, 64, 1, servertest.BedStateName("red", "head", "south")) {
 		t.Fatal("could not stand the bed")
@@ -677,9 +584,6 @@ func TestBedSpawnSurvivesRejoining(t *testing.T) {
 
 	c.Disconnect()
 
-	// On disk it is the compound the game writes: the position as an int
-	// array, the dimension beside it and the angles after, the forced flag
-	// left out the way a bed's spawn is.
 	root := servertest.ReadPlayerFile(t, servertest.PlayerFile(cfg.LevelName, "Sleeper"))
 	want := nbt.Compound{
 		"pos":       nbt.IntArray{5, 64, 1},
@@ -695,9 +599,6 @@ func TestBedSpawnSurvivesRejoining(t *testing.T) {
 		t.Errorf("respawn =\n%v\nwant\n%v", respawn, want)
 	}
 
-	// And the next connection comes back carrying it, unforced the way a
-	// bed's is, so the death they die then returns them to the bed rather
-	// than to the world spawn.
 	again := connect()
 	entityID := again.JoinAs("Sleeper")
 
@@ -714,8 +615,6 @@ func TestBedSpawnSurvivesRejoining(t *testing.T) {
 	again.Send(protocol.IDPlayClientCommandIn, func(b *protocol.Buffer) {
 		b.PutVarInt(protocol.ClientCommandPerformRespawn)
 	})
-	// The /kill feedback rides the mailbox behind the death, so it is
-	// stepped over rather than taken as the next packet.
 	again.AwaitPlay(protocol.IDPlayRespawn)
 	if got := again.ExpectHealth(); got.Health != 20 {
 		t.Errorf("health after the respawn = %v, want 20", got.Health)
@@ -729,10 +628,6 @@ func TestBedSpawnSurvivesRejoining(t *testing.T) {
 	again.Disconnect()
 }
 
-// TestBannerPatternsAndHeadProfilesSurviveRejoining checks that the
-// components a file can name with plain strings - a banner's layers and a
-// head's profile - go to disk in the shape a vanilla server writes and come
-// back whole beside the custom name.
 func TestBannerPatternsAndHeadProfilesSurviveRejoining(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -801,9 +696,6 @@ func TestBannerPatternsAndHeadProfilesSurviveRejoining(t *testing.T) {
 	again.Disconnect()
 }
 
-// TestBlockEntityComponentsSurviveRejoining checks that a decorated pot's
-// sherds, a head's note block sound and a hive's bees go to disk under their
-// component names and come back whole.
 func TestBlockEntityComponentsSurviveRejoining(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -818,8 +710,6 @@ func TestBlockEntityComponentsSurviveRejoining(t *testing.T) {
 		}
 		return id
 	}
-	// A bare back, a left sherd carrying a component, a plain right sherd and
-	// a bare front.
 	named := protocol.ItemStack{ItemID: itemID("minecraft:arms_up_pottery_sherd"), Count: 1,
 		CustomName: &protocol.Text{Text: "Marked"}}
 	pot := protocol.ItemStack{ItemID: itemID("minecraft:decorated_pot"), Count: 1}
@@ -902,9 +792,6 @@ func TestBlockEntityComponentsSurviveRejoining(t *testing.T) {
 	again.Disconnect()
 }
 
-// TestPlayerAttributesAreLoadedFromTheFile checks the file's attributes list
-// reaches the player: a saved entry comes back rewritten from the loaded
-// instance, with the modifier it could not read dropped.
 func TestPlayerAttributesAreLoadedFromTheFile(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

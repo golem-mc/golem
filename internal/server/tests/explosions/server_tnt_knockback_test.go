@@ -11,10 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// TestSameTickTNTBlastsPushSurvivorsInOrder checks that when multiple primed
-// TNT explode on the same tick (building the blast spatial index), surviving
-// TNT across a cell boundary receive knockback from every blast in list order.
-// vanilla: ServerExplosion.hurtEntities
 func TestSameTickTNTBlastsPushSurvivorsInOrder(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -22,8 +18,6 @@ func TestSameTickTNTBlastsPushSurvivorsInOrder(t *testing.T) {
 	srv, c := servertest.Join(t, cfg, "Watcher")
 	servertest.HoldTicks(t, srv)
 
-	// Place survivors in reverse cell order across the x=8 cell boundary
-	// (surv1 in cell 1, surv2 in cell 0) so cell order differs from list order.
 	surv1 := srv.SpawnTNT(9.5, 64, 0.5, 80)
 	surv2 := srv.SpawnTNT(6.5, 64, 0.5, 80)
 	exp1 := srv.SpawnTNT(8.0, 64, 0.5, 1)
@@ -72,14 +66,12 @@ func TestSameTickTNTBlastsPushSurvivorsInOrder(t *testing.T) {
 		t.Fatalf("motion order = %v, want %v (motions=%+v)", ids, wantIDs, got)
 	}
 
-	// Blast 1 at (8.0, 64, 0.5) pushes surv1 (+X) and surv2 (-X) symmetrically.
 	if got[0].vx <= 0 || got[1].vx >= 0 {
 		t.Fatalf("blast 1 horizontal push = (%v, %v), want (+, -)", got[0].vx, got[1].vx)
 	}
 	if math.Abs(got[0].vx+got[1].vx) > 0.01 {
 		t.Fatalf("blast 1 push asymmetric: surv1=%+v surv2=%+v", got[0], got[1])
 	}
-	// Blast 2 at (8.0, 64, 1.5) adds further +/-X and -Z knockback to both.
 	if got[2].vx <= got[0].vx || got[2].vz >= 0 {
 		t.Fatalf("blast 2 surv1 motion = %+v, want vx > %v and vz < 0", got[2], got[0].vx)
 	}

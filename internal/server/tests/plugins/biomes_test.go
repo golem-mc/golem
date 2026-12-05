@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: ChunkMap.resendBiomesForChunks; a regenerated chunk is the
-// generator's output for the same seed.
 func TestPluginSetBiomeAndRegenerate(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())

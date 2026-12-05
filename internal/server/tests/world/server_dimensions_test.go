@@ -13,22 +13,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The dimensions around a joined player: which one they are in, how the
-// packet that changes it reads, and what survives a log out and a log back
-// in there. The portals themselves are in server_portals_test.go; these are
-// the join, the persistence, the terrain of the world arrived at and the
-// death that comes home to the overworld.
-
-// crossingTicks bounds one crossing in game ticks, including its arrival.
 const (
 	crossingTicks = 400
 	arrivalTicks  = 200
 )
 
-// TestLoginNamesThreeDimensions checks the Login (play) packet offers all
-// three worlds the server runs, in the order vanilla names its own — the
-// client needs the list before any Respawn can name another of them, and a
-// player with no file joins the first.
 func TestLoginNamesThreeDimensions(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -51,8 +40,6 @@ func TestLoginNamesThreeDimensions(t *testing.T) {
 			t.Errorf("dimension = %q, want %q", got, want)
 		}
 	}
-	// The rest of the Login fields in order; the dimension the player joins
-	// is the overworld for someone with no file to say otherwise.
 	r.ReadVarInt() // max players
 	r.ReadVarInt() // view distance
 	r.ReadVarInt() // simulation distance
@@ -73,10 +60,6 @@ func TestLoginNamesThreeDimensions(t *testing.T) {
 	}
 }
 
-// TestDimensionPersistsAcrossRejoin checks that a player who logs out of the
-// nether logs back into it, standing where they left off: the dimension is a
-// field of the player file like the position is, and the join that follows
-// describes the world it names rather than the overworld for everyone.
 func TestDimensionPersistsAcrossRejoin(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -84,8 +67,6 @@ func TestDimensionPersistsAcrossRejoin(t *testing.T) {
 
 	srv, connect := servertest.Start(t, cfg)
 
-	// Into the nether, standing on a spot of it the test names. The spot is
-	// a block: the player stands at its centre.
 	c := connect().Join("Wanderer")
 	srv.MovePlayerToDimension("Wanderer", world.NetherName, 80, 40, -17)
 	if got := srv.PlayerDimension("Wanderer"); got != world.NetherName {
@@ -97,13 +78,11 @@ func TestDimensionPersistsAcrossRejoin(t *testing.T) {
 	}
 	c.Disconnect()
 
-	// The file says the nether, under the key a vanilla one keeps it in.
 	saved := servertest.ReadPlayerFile(t, servertest.PlayerFile(cfg.LevelName, "Wanderer"))
 	if got, ok := nbt.Get[nbt.String](saved, "Dimension"); !ok || string(got) != world.NetherName {
 		t.Errorf("saved Dimension = %v, %v; want %q, true", got, ok, world.NetherName)
 	}
 
-	// A rejoin starts in the nether, at the same spot.
 	again := connect()
 	again.Login("Wanderer")
 	again.Configure()
@@ -143,10 +122,6 @@ func TestDimensionPersistsAcrossRejoin(t *testing.T) {
 	}
 }
 
-// TestNetherChunksComeFromTheNetherGenerator checks that the world a nether
-// arrival streams is the nether generator's: bedrock underfoot at y=0 and
-// netherrack around it, not the overworld's stone with a purple ceiling
-// painted on.
 func TestNetherChunksComeFromTheNetherGenerator(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -155,15 +130,10 @@ func TestNetherChunksComeFromTheNetherGenerator(t *testing.T) {
 	srv, c := servertest.Join(t, cfg, "Caver")
 
 	srv.MovePlayerToDimension("Caver", world.NetherName, 8, 40, 8)
-	// The arrival's chunk stream is read through the way a client reads it —
-	// a connection that stops reading would hold the whole server's tick
-	// loop up on its socket, timing out everyone else's game.
 	if _, ok := servertest.ReadUntilViewSent(t, c); !ok {
 		t.Fatal("the nether never arrived around the moved player")
 	}
 
-	// The chunk under the player fills in from the nether's own generator:
-	// the bedrock floor, the bedrock ceiling, and the netherrack between.
 	bedrock, ok := registry.FindState("minecraft:bedrock", nil)
 	if !ok {
 		t.Fatal("the block registry has no minecraft:bedrock")
@@ -195,9 +165,6 @@ func TestNetherChunksComeFromTheNetherGenerator(t *testing.T) {
 	}
 }
 
-// TestTheNetherOfSeed3 sweeps seed 3's nether through one server. A flat
-// overworld keeps the spawn cheap, but its level-seed still settles the
-// nether's own generator.
 func TestTheNetherOfSeed3(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -216,23 +183,12 @@ func TestTheNetherOfSeed3(t *testing.T) {
 	}
 }
 
-// theNetherKeepsNetherrackUnderTheLavaSea sweeps the nether the server
-// generates under its sea's surface, y 6..28 — over the bedrock floor, below
-// the sea's top at y=31: the cavern noise decides rock and open cells there
-// as it does above the line, the sea filling only the open ones, so most
-// columns carry netherrack down there. The seed fixes the terrain the sweep
-// runs over.
-// vanilla: NoiseRouterData.nether
 func theNetherKeepsNetherrackUnderTheLavaSea(t *testing.T, srv *server.Server) {
 	netherrack, ok := registry.FindState("minecraft:netherrack", nil)
 	if !ok {
 		t.Fatal("the block registry has no minecraft:netherrack")
 	}
 	rock := map[uint16]bool{netherrack: true}
-	// The ore veins and blobs replace netherrack under the sea's top — the
-	// magma's band 27..36 dips into the sea itself, and the gravel,
-	// blackstone and soul sand blobs start as low as y 0..5 — so all of
-	// them count as the rock carrying on under the sea.
 	for _, name := range []string{
 		"minecraft:nether_quartz_ore", "minecraft:nether_gold_ore", "minecraft:magma_block", "minecraft:ancient_debris",
 		"minecraft:gravel", "minecraft:blackstone", "minecraft:soul_sand",
@@ -288,13 +244,6 @@ func theNetherKeepsNetherrackUnderTheLavaSea(t *testing.T, srv *server.Server) {
 	}
 }
 
-// theNetherSeamsItsLavaSeaWithMagmaAndLightsNetherrackFires sweeps the
-// nether the server generates for seed 3, wastes and a soul sand valley:
-// veins of magma in vanilla's band over the lava sea's shore — some of them
-// at the sea itself — fires standing on bare netherrack in at least some of
-// the chunks, soul fire on the soul soil of the soul sand valley, and the
-// wastes' mushrooms over solid ground.
-// vanilla: ore_magma, patch_fire, patch_soul_fire, brown_mushroom_nether, red_mushroom_nether
 func theNetherSeamsItsLavaSeaWithMagmaAndLightsNetherrackFires(t *testing.T, srv *server.Server) {
 	states := map[string]uint16{}
 	for _, name := range []string{
@@ -317,8 +266,6 @@ func theNetherSeamsItsLavaSeaWithMagmaAndLightsNetherrackFires(t *testing.T, srv
 	if !ok {
 		t.Fatal("the block registry has no minecraft:netherrack")
 	}
-	// A fire's ground was netherrack when the fire was lit; the ores run
-	// after the fires, so an ore or blob may stand there now.
 	fireGround := map[uint16]bool{netherrack: true}
 	for _, name := range []string{
 		"minecraft:nether_quartz_ore", "minecraft:nether_gold_ore", "minecraft:magma_block",
@@ -329,8 +276,6 @@ func theNetherSeamsItsLavaSeaWithMagmaAndLightsNetherrackFires(t *testing.T, srv
 
 	const bandLo, bandHi = int32(27), int32(36) // the band vanilla's ore_magma draws from
 	var magmaInBand, magmaAtSea, magmaAll, fires, soulFires, mushrooms, fireChunks int
-	// This 10x10 window includes wastes and soul-sand valley, and meets
-	// the original absolute magma, fire and mushroom coverage bounds.
 	const span = 10
 	for cz := range int32(span) {
 		for cx := range int32(span) {
@@ -348,9 +293,6 @@ func theNetherSeamsItsLavaSeaWithMagmaAndLightsNetherrackFires(t *testing.T, srv
 								continue
 							}
 							magmaInBand++
-							// The sea read is kept inside the chunk: an
-							// unloaded neighbour reads as air and would
-							// miss the sea beside the shore.
 							for _, d := range [][3]int32{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0, 0, -1}} {
 								nx, nz := x+d[0], z+d[2]
 								if nx >= 0 && nx < 16 && nz >= 0 && nz < 16 &&
@@ -404,11 +346,6 @@ func theNetherSeamsItsLavaSeaWithMagmaAndLightsNetherrackFires(t *testing.T, srv
 	}
 }
 
-// TestANetherDeathRespawnSendsTheRespawnBeforeTheKeptInventory checks the
-// order a death in another dimension respawns in with keep_inventory on: the
-// Respawn comes first, and the kept inventory and the fresh bars follow it.
-// Ahead of the Respawn they would fill the body the client is about to throw
-// away, leaving the new one empty and hurt. vanilla: PlayerList.respawn
 func TestANetherDeathRespawnSendsTheRespawnBeforeTheKeptInventory(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -423,9 +360,6 @@ func TestANetherDeathRespawnSendsTheRespawnBeforeTheKeptInventory(t *testing.T) 
 		srv.GiveSlot("Dier", slot, stack)
 	}
 
-	// Creative while the nether's chunks arrive: the arrival cell can be
-	// solid, and a survival body suffocates there on the ticks the stream
-	// takes, before the test's own death.
 	srv.SetPlayerGameMode("Dier", 1)
 	srv.MovePlayerToDimension("Dier", world.NetherName, 8, 40, 8)
 	if _, ok := servertest.ReadUntilViewSent(t, c); !ok {
@@ -443,9 +377,6 @@ func TestANetherDeathRespawnSendsTheRespawnBeforeTheKeptInventory(t *testing.T) 
 		b.PutVarInt(protocol.ClientCommandPerformRespawn)
 	})
 
-	// The death's own empty bar was read with its sequence above, so any
-	// state ahead of the Respawn now is the fresh body's, put in the wrong
-	// place.
 	var sawRespawn, contentBefore, barBefore bool
 	var kept []protocol.ItemStack
 	freshHealth := float32(-1)
@@ -488,8 +419,6 @@ func TestANetherDeathRespawnSendsTheRespawnBeforeTheKeptInventory(t *testing.T) 
 	c.Disconnect()
 }
 
-// theThingsStay checks the server's own copy of what was given: the crossing
-// hands the windows back and the inventory keeps the things.
 func theThingsStay(t *testing.T, srv *server.Server, given map[int]protocol.ItemStack) {
 	t.Helper()
 	for slot, want := range given {
@@ -501,9 +430,6 @@ func theThingsStay(t *testing.T, srv *server.Server, given map[int]protocol.Item
 	}
 }
 
-// crossingInventory reads what a crossing sends a client after its Respawn
-// to put their things back - the full window, then the held slot and the
-// experience - before the first chunk batch, then drains the complete view.
 func crossingInventory(t *testing.T, c *servertest.Client, srv *server.Server) []protocol.ItemStack {
 	t.Helper()
 	var content, held, experience []byte
@@ -534,8 +460,6 @@ func crossingInventory(t *testing.T, c *servertest.Client, srv *server.Server) [
 						content != nil, held != nil, experience != nil)
 				}
 			}
-			// A later crossing stops this sender. Drain its generation before
-			// sending the command and the reader's barrier behind it.
 			return chunks >= whole
 		}
 		return false
@@ -586,10 +510,6 @@ func crossingInventory(t *testing.T, c *servertest.Client, srv *server.Server) [
 	return slots
 }
 
-// crossAndCheck reads one crossing whole: the Respawn naming the dimension
-// arrived at, the inventory it sends behind it, and the arrival's complete
-// chunk view, and checks the inventory against what was given, server-side
-// and on the wire.
 func crossAndCheck(t *testing.T, c *servertest.Client, srv *server.Server, given map[int]protocol.ItemStack, dimensionType int32, dimension string, how string) {
 	t.Helper()
 	data := c.ExpectWithinTicks(srv, crossingTicks, protocol.IDPlayRespawn)
@@ -604,8 +524,6 @@ func crossAndCheck(t *testing.T, c *servertest.Client, srv *server.Server, given
 	theThingsStay(t, srv, given)
 }
 
-// expectTeleportFlags reads the next Synchronize Player Position and returns
-// its flags.
 func expectTeleportFlags(t *testing.T, c *servertest.Client) int32 {
 	t.Helper()
 	data, ok := servertest.ReadUntil(t, c, servertest.ExpectTimeout, protocol.IDPlaySyncPosition)
@@ -615,11 +533,6 @@ func expectTeleportFlags(t *testing.T, c *servertest.Client) int32 {
 	return servertest.SyncPositionFlags(data)
 }
 
-// TestATeleportToAPositionLeavesTheTargetsLook checks the form that names
-// another player and a position with no rotation: the target keeps the look
-// it has, and the Synchronize Player Position carries a zero turn rather than
-// the runner's angles.
-// vanilla: TeleportCommand.teleportToPos
 func TestATeleportToAPositionLeavesTheTargetsLook(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -629,12 +542,10 @@ func TestATeleportToAPositionLeavesTheTargetsLook(t *testing.T) {
 	srv, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Runner", "Other"))
 
 	other := connect().Join("Other")
-	// The target's own look, which the teleport must not change.
 	other.MoveTo(0.5, 64, 0.5, 45, 10)
 	other.Settle()
 
 	runner := connect().Join("Runner")
-	// The runner faces somewhere else entirely.
 	runner.MoveTo(0.5, 64, 0.5, 90, 30)
 	runner.Settle()
 
@@ -658,14 +569,10 @@ func TestATeleportToAPositionLeavesTheTargetsLook(t *testing.T) {
 	runner.Disconnect()
 }
 
-// TestACrossingRespawnDecodesEveryField checks both ends of a living crossing:
-// the nether's Respawn and the overworld's on the way home decode field by
-// field, with the data kept and each world's own sea level.
 func TestACrossingRespawnDecodesEveryField(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.NetherTestConfig(t, servertest.SurvivalTestConfig()), "Testificate", servertest.OpsListing(t, "Testificate"))
 
-	// The nether's arrival cell can be solid, so stay creative until the view arrives.
 	srv.SetPlayerGameMode("Testificate", 1)
 	c.ChatCommand("execute in minecraft:the_nether run tp @s 0 70 0")
 	nether := c.AwaitPacket(protocol.IDPlayRespawn)
@@ -685,9 +592,6 @@ func TestACrossingRespawnDecodesEveryField(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestLoginCarriesTheServersViewDistance checks the Login (play) view distance
-// is the server's setting, not the smaller render distance the client asked
-// for.
 func TestLoginCarriesTheServersViewDistance(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

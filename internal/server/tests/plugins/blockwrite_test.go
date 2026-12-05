@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Level.setBlock, LevelChunk.setBlockState.
 func TestPluginBlockWriteBoundsAndIdentity(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())
@@ -46,7 +45,6 @@ func TestPluginBlockWriteBoundsAndIdentity(t *testing.T) {
 		if w.ChunkLoaded(world.ChunkPos{X: 125000, Z: 125000}) {
 			t.Error("write loaded missing chunk")
 		}
-		// A property edit retains the live block entity and its private data.
 		sign := plugin.DefaultState(registry.BlockOakSign)
 		if !pw.SetBlockState(pos, sign, plugin.UpdateClients|plugin.UpdateKnownShape|plugin.UpdateSkipOnPlace) {
 			t.Error("sign write failed")
@@ -70,7 +68,6 @@ func TestPluginBlockWriteBoundsAndIdentity(t *testing.T) {
 		if _, ok := pw.BlockEntity(pos); ok {
 			t.Error("stone retained block entity")
 		}
-		// LevelChunk also creates a missing block entity on a property write.
 		missing := pos.Offset(plugin.North, 3)
 		w.SetBlock(int32(missing.X), int32(missing.Y), int32(missing.Z), uint16(sign))
 		pw.SetBlockState(missing, rotated, plugin.UpdateKnownShape|plugin.UpdateSkipOnPlace)
@@ -102,7 +99,6 @@ func TestPluginBlockWriteClientFlags(t *testing.T) {
 	srv, h, run, c := worldEffectsPlugin(t)
 	p := srv.PlayerPosition("Effects")
 	x, z := int(p.X), int(p.Z)
-	// Keep all writes in the chunk the client has actually received.
 	x, z = x&^15|7, z&^15|7
 	var visible = map[plugin.BlockPos]plugin.BlockState{}
 	var hidden = map[plugin.BlockPos]bool{}
@@ -165,7 +161,6 @@ func TestPluginBlockWritePlacementAndWireFlags(t *testing.T) {
 				t.Errorf("flags %d hopper enabled=%v", flags, got)
 			}
 		}
-		// Skip-on-place does not disable neighborChanged for adjacent blocks.
 		w.SetBlock(7, 100, 6, registry.BlockRedstoneLamp.DefaultState())
 		pw.SetBlockState(plugin.BlockPos{X: 6, Y: 100, Z: 6}, plugin.DefaultState(registry.BlockRedstoneBlock), plugin.UpdateAll|plugin.UpdateSkipOnPlace|plugin.UpdateKnownShape)
 		if !registry.StateBool(w.BlockAt(7, 100, 6), registry.PropLit) {
@@ -224,8 +219,6 @@ func TestPluginBlockWriteRemovalEffects(t *testing.T) {
 			t.Errorf("flags %d spilled %d diamonds, want %d", flags, count, want)
 		}
 	}
-	// Flag 32 is cleared before a neighbor shape's destroyBlock, so the
-	// unsupported torch still drops. No loot drops for the replaced stone.
 	run(func() {
 		w.SetBlock(10, 100, 10, registry.BlockStone.DefaultState())
 		w.SetBlock(10, 101, 10, registry.BlockTorch.DefaultState())

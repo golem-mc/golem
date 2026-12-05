@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// A plugin command named "/set" is typed "//set": the client tree has the
-// root literal "/set" and the leading slash of the line is stripped once.
 func TestPluginSlashCommand(t *testing.T) {
 	t.Parallel()
 	var bad []string

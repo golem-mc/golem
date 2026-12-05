@@ -14,16 +14,11 @@ func fluidAt(t *testing.T, x, z int32, srv interface{ BlockAt(x, y, z int32) uin
 	return name
 }
 
-// TestWaterBesideDiagonalLavaFlowsAtItsOwnDelay places lava and water on a
-// diagonal: the water's own visit, five ticks out, floods both corner cells
-// and turns the lava to obsidian.
-// vanilla: WaterFluid.getTickDelay, LiquidBlock.shouldSpreadLiquid
 func TestWaterBesideDiagonalLavaFlowsAtItsOwnDelay(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder", servertest.OpsListing(t, "Builder"))
 	servertest.HoldTicks(t, srv)
 	servertest.Setblock(t, c, 5, replaceY, 5, "lava")
-	// A lava visit pending at the water's position, replaced at once.
 	servertest.Setblock(t, c, 4, replaceY, 4, "lava")
 	servertest.Setblock(t, c, 4, replaceY, 4, "water")
 	servertest.RunTicks(t, srv, 4)
@@ -43,11 +38,6 @@ func TestWaterBesideDiagonalLavaFlowsAtItsOwnDelay(t *testing.T) {
 	}
 }
 
-// TestFreshWaterIgnoresTheVisitOfTheLavaItReplaced puts lava in a walled cell,
-// replaces it with water, then clears the cell, opens a side and places fresh
-// water at tick 27: the lava's visit due at tick 30 must neither spread the
-// water early nor spend its booking, so the side fills at tick 32.
-// vanilla: LiquidBlock.onPlace, ScheduledTick.UNIQUE_TICK_HASH, ServerLevel.tickFluid
 func TestFreshWaterIgnoresTheVisitOfTheLavaItReplaced(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder", servertest.OpsListing(t, "Builder"))

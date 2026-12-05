@@ -10,7 +10,6 @@ import (
 )
 
 func TestPackDimensionTypesEvaluateTimelines(t *testing.T) {
-	// Pack registries are process-wide; finish before the parallel tests start.
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil); registry.ApplyPackTags(nil) })
 	cfg := servertest.BlockTestConfig()
 	cfg.LevelName = t.TempDir()

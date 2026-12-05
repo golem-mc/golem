@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestABlastSpillsAChestAndKeepsAHeadsProfile detonates a primed body beside
-// a stocked chest and a profiled player head: the chest's stacks spill and
-// the head's drop carries the profile its block entity held.
-// vanilla: ServerExplosion.interactWithBlocks, SkullBlockEntity.collectImplicitComponents
 func TestABlastSpillsAChestAndKeepsAHeadsProfile(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")

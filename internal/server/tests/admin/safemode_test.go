@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestSafeModeEnablesOnlyVanilla restarts a world whose level.dat enables a
-// pack under datapacks/ in safe mode: /datapack lists only vanilla as enabled
-// and the world's pack as available.
-// vanilla: MinecraftServer.configurePackRepository
 func TestSafeModeEnablesOnlyVanilla(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -38,7 +34,6 @@ func TestSafeModeEnablesOnlyVanilla(t *testing.T) {
 	}
 }
 
-// listedPacks reads the ids out of a /datapack list line's pack list.
 func listedPacks(line protocol.Text) []string {
 	links := line.Extra
 	if len(links) == 0 {

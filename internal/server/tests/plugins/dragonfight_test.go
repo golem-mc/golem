@@ -17,7 +17,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: ServerLevel constructor, EnderDragonFight.tick
 func TestPluginEndWorldDragonFight(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -101,7 +100,6 @@ func TestPluginEndWorldDragonFight(t *testing.T) {
 		t.Fatalf("boss title=%+v", name)
 	}
 
-	// The vanilla End's fight state must be untouched.
 	for _, m := range srv.MobsInDimension(world.EndName) {
 		if m.Kind == "minecraft:ender_dragon" {
 			t.Fatal("vanilla End spawned a dragon while player was only in test:end")
@@ -115,7 +113,6 @@ func TestPluginEndWorldDragonFight(t *testing.T) {
 		t.Errorf("vanilla End dragon_uuid set: %v", vanillaFight["dragon_uuid"])
 	}
 
-	// Unloading test:end saves and drops its fight and removes the boss bar.
 	var unloadErr error
 	run(func() { unloadErr = h.UnloadWorld(endWorld, true) })
 	if unloadErr != nil {

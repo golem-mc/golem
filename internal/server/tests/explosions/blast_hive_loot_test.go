@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: BeehiveBlock.getDrops, BeehiveBlockEntity.releaseAllOccupants, CopyComponentsFunction.run
 func TestABlastCopiesOnlyHiveOccupantsThatDidNotLeave(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -38,7 +37,6 @@ func TestABlastCopiesOnlyHiveOccupantsThatDidNotLeave(t *testing.T) {
 				"min_ticks_in_hive": nbt.Int(600),
 			}}
 			if tc.retained {
-				// A valid entity type outside #minecraft:beehive_inhabitors cannot leave.
 				occupants = append(occupants, nbt.Compound{
 					"entity_data":       nbt.Compound{"id": nbt.String("minecraft:pig")},
 					"min_ticks_in_hive": nbt.Int(900),

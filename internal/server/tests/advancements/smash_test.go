@@ -8,13 +8,8 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// maceSwingRecovered is the count of ticks a mace's swing takes to wind up.
 const maceSwingRecovered = 34
 
-// TestAHugeMaceSmashObtainsOveroverkill smashes an iron golem with a mace
-// from a short fall and from a very long one: the first deals under 100
-// damage and does not obtain overoverkill, the second does.
-// vanilla: MaceItem.canSmashAttack, PlayerHurtEntityTrigger
 func TestAHugeMaceSmashObtainsOveroverkill(t *testing.T) {
 	t.Parallel()
 	const name, adv = "Smasher", "minecraft:adventure/overoverkill"

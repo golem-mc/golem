@@ -7,11 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestEveryPingIsAnsweredWithItsOwnPayload sends pings back to back, each
-// followed by another packet, and checks every answer echoes its own
-// payload. The answer is queued and written later on another goroutine, so
-// a payload still sharing the connection's read buffer would go out as the
-// bytes of whatever packet was read after it.
 func TestEveryPingIsAnsweredWithItsOwnPayload(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Pinger")

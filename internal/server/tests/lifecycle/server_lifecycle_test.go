@@ -14,8 +14,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// deadlineConn is a net.Conn that remembers the last read deadline it was
-// given, the backstop the play read loop arms.
 type deadlineConn struct {
 	net.Conn
 	mu       sync.Mutex
@@ -35,8 +33,6 @@ func (c *deadlineConn) readDeadline() time.Time {
 	return c.deadline
 }
 
-// dialThrough connects a client whose server side of the connection is
-// wrapped by wrap, and returns the wrapped connection the server saw.
 func dialThrough[C net.Conn](t *testing.T, srv *server.Server, wrap func(net.Conn) C) (*servertest.Client, C) {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -76,9 +72,6 @@ func dialThrough[C net.Conn](t *testing.T, srv *server.Server, wrap func(net.Con
 	}
 }
 
-// TestPlayerStaysConnected answers the keep-alives of a hundred held ticks and
-// checks the player stays, then stops answering and checks the first ping
-// left out is the one that drops them.
 func TestPlayerStaysConnected(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -87,9 +80,6 @@ func TestPlayerStaysConnected(t *testing.T) {
 	srv, c := servertest.Join(t, cfg, "Testificate")
 	servertest.HoldKeepAlive(t, srv, servertest.KeepAliveWaitTicks)
 
-	// Answering the keep-alives is all a client has to do to stay in the
-	// world; the ping interval is a tick and the timeout forty, so a hundred
-	// ticks cover several timeouts.
 	var answered int
 	reader := servertest.TickReader{T: c.T, Conn: c.Conn, ReadBy: c.ReadBy, Unread: c.Unread}
 	reader.AnswerKeepAlive = func(data []byte) {
@@ -104,7 +94,6 @@ func TestPlayerStaysConnected(t *testing.T) {
 		t.Errorf("player count = %d, want 1", got)
 	}
 
-	// A client that stops answering is dropped.
 	servertest.RunTicks(t, srv, servertest.KeepAliveWaitTicks+2)
 	servertest.AwaitServed(t, c.Served)
 	if got := srv.PlayerCount(); got != 0 {
@@ -133,10 +122,6 @@ func TestPlayerLeaves(t *testing.T) {
 	}
 }
 
-// TestStopCommandDisconnectsPlayers runs /stop the way the console does and
-// checks the player is told the server is closing, the shutdown the stop
-// request reaches being the same one a signal reaches.
-// vanilla: StopCommand, MinecraftServer.stopServer, PlayerList.removeAll
 func TestStopCommandDisconnectsPlayers(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -152,15 +137,10 @@ func TestStopCommandDisconnectsPlayers(t *testing.T) {
 	}
 	srv.Shutdown()
 
-	// The stop's own feedback, broadcast to the operator, is queued ahead of
-	// the Disconnect the shutdown sends behind it.
 	alice.ExpectPlay(protocol.IDPlaySystemChat)
 	servertest.ExpectDisconnect(t, alice, protocol.Text{Translate: "multiplayer.disconnect.server_shutdown"})
 }
 
-// stallingConn is a net.Conn whose writes stop once stall is called and block
-// until unblock or the write deadline they were given passes, standing in for
-// a client that stopped reading with its socket's send buffer full.
 type stallingConn struct {
 	net.Conn
 	mu       sync.Mutex
@@ -210,38 +190,16 @@ func (c *stallingConn) Write(p []byte) (int, error) {
 	}
 }
 
-// TestShutdownWhileAPlayerIsConnected shuts the server down under a player
-// who is still connected, and closes the client's connection while the
-// shutdown is held on their chunk sender: the shutdown's stop is the first
-// to wait, so the client's own deferred stop must wait beside it — one that
-// returns at once lets the leave that follows give the chunks up under the
-// take still running, and the take's next step lands on the nil world the
-// leave leaves behind. Not parallel: it parks a take and a shutdown across
-// a leave, whose one-second windows a sibling's share of the machine
-// narrows.
 func TestShutdownWhileAPlayerIsConnected(t *testing.T) {
 	cfg := config.Default()
 	cfg.OnlineMode = false
-	// A simulation distance above the render distance keeps the sender's
-	// paced takes of the queued holds going for a long while after the join,
-	// so the shutdown lands mid-fill rather than on a sender that has
-	// finished and gone quiet.
 	cfg.SimulationDistance = 16
 
 	srv, c := servertest.Join(t, cfg, "Testificate", func(s *server.Server) {
-		// No keep-alive or time-sync traffic: packets the read loop answers
-		// in the window only give its goroutine more chances to meet the
-		// sender's, which is the opposite of what the test is for.
 		s.SetKeepAlive(time.Hour, servertest.DefaultKeepAliveTimeout)
 		s.SetTimeSync(0)
 	})
 
-	// Armed once the join is over: the sender's batches and takes share one
-	// beat, so a take held earlier would hold the join's own batches.
-	// The sender writes the client's chunk bookkeeping a paced take at a
-	// time, outside every lock the leave's release takes. Holding it just
-	// after a take's writes is what places one of those writes beside the
-	// shutdown on every run, however fast or slow the run is.
 	held := make(chan struct{}, 1)
 	var taken, drop sync.Once
 	release := make(chan struct{})
@@ -262,9 +220,6 @@ func TestShutdownWhileAPlayerIsConnected(t *testing.T) {
 		t.Fatal("the chunk sender made no paced take")
 	}
 
-	// The shutdown stops the sender of a player who is still connected and
-	// waits for it; the seam says when that wait is reached, so the client
-	// leaves under it rather than at the scheduler's mercy.
 	reached, clientStop := make(chan struct{}), make(chan struct{})
 	var stops atomic.Int32
 	srv.WatchChunkStops(func() {
@@ -288,10 +243,6 @@ func TestShutdownWhileAPlayerIsConnected(t *testing.T) {
 		t.Fatal("the shutdown never reached the sender's stop")
 	}
 
-	// The client leaves while the shutdown still waits on the sender. Its
-	// own deferred stop is the second to reach the wait, and only one that
-	// waits for the sender holds the leave back; one that returns at once
-	// has the leave finished by the time the take is let go on below.
 	c.Conn.Close()
 	select {
 	case <-clientStop:

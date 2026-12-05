@@ -7,16 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// The observer watching a fire come and go: lava lighting it, a fire
-// spreading into the cell and a fire burning out are Level.setBlock writes
-// without flag 16, so the neighbour shape pass runs and an observer facing
-// the cell pulses, and so does the flag-260 aging write of a fire.
-// vanilla: LavaFluid.randomTick, FireBlock.tick; Level.setBlock,
-// ObserverBlock.updateShape.
-
-// fireWatchSetup joins an operator, stops the loop, pins the dice and lays
-// the observer at (ox, oy, oz) with the lamp at (lx, ly, lz) behind it, then
-// lets the placement's own pulse run out.
 func fireWatchSetup(t *testing.T, observer string, ox, oy, oz, lx, ly, lz int32) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.AttachActor(t)
@@ -32,9 +22,6 @@ func fireWatchSetup(t *testing.T, observer string, ox, oy, oz, lx, ly, lz int32)
 	return srv, c
 }
 
-// awaitFirePulse runs step until happened reports the change the observer
-// watches, then lets the pulse run its course and reports whether the
-// observer stood powered and the lamp lit.
 func awaitFirePulse(t *testing.T, srv *server.Server, step func(), happened func() bool, ox, oy, oz, lx, ly, lz int32) (pulsed, lampLit bool) {
 	t.Helper()
 	for range 4000 {
@@ -56,10 +43,6 @@ func awaitFirePulse(t *testing.T, srv *server.Server, step func(), happened func
 	return false, false
 }
 
-// TestAFireSpreadingIntoTheWatchedCellPulsesTheObserver puts a fire at
-// (6,64,3) on netherrack, which never lets it die, beside the empty watched
-// cell (7,64,3) with planks over it, and an observer[facing=west] at (8,64,3): the fire spreads into the cell, and the
-// write's shape pass pulses the observer.
 func TestAFireSpreadingIntoTheWatchedCellPulsesTheObserver(t *testing.T) {
 	t.Parallel()
 	srv, c := fireWatchSetup(t, "observer[facing=west]", 8, 64, 3, 9, 64, 3)
@@ -79,6 +62,4 @@ func TestAFireSpreadingIntoTheWatchedCellPulsesTheObserver(t *testing.T) {
 	}
 }
 
-// growthTickSpeed is the random tick rule the observer pulses run at: dice
-// enough that the lava's tick lands inside the test's wait.
 const growthTickSpeed = 4000

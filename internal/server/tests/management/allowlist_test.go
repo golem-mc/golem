@@ -12,8 +12,6 @@ import (
 
 var notifiedID atomic.Int64
 
-// callNotified calls method and returns its result with the params of every
-// notification of the named kind sent before the answer, which Call skips.
 func callNotified(t *testing.T, c *servertest.ManagementClient, method string, params any, kind string) (json.RawMessage, []json.RawMessage) {
 	t.Helper()
 	id := `"n` + strconv.FormatInt(notifiedID.Add(1), 10) + `"`
@@ -55,15 +53,11 @@ func playerJSON(name string) string {
 	return `{"id":"` + protocol.OfflineUUID(name).String() + `","name":"` + name + `"}`
 }
 
-// vanilla: AllowlistService, MinecraftAllowListServiceImpl, UserWhiteList.add,
-// remove, clear, MinecraftServer.kickUnlistedPlayers
 func TestAllowlistMethods(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.ManagementConfig(offline())
 	cfg.WhiteList = true
 	cfg.EnforceWhitelist = true
-	// Alice is an operator, which lets her past the login check but not the
-	// enforced list.
 	srv, connect := servertest.Start(t, cfg, servertest.WriteAdminFiles(t, nil, nil, nil), servertest.OpsListing(t, "Alice"))
 	c := servertest.ManagementClientFor(t, srv)
 

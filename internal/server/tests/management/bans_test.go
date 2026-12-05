@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: BanlistService, MinecraftBanListServiceImpl, UserBanList.add,
-// remove
 func TestBanMethods(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.ManagementConfig(offline()), servertest.WriteAdminFiles(t, nil, nil, nil))
@@ -25,7 +23,6 @@ func TestBanMethods(t *testing.T) {
 		t.Fatalf("add sent %d bans/added, want 1", len(added))
 	}
 	sameJSON(t, "added", added[0], `[`+ban+`]`)
-	// The file keeps the server's zone, as vanilla's SimpleDateFormat does.
 	wantExpires := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC).In(time.Local).Format("2006-01-02 15:04:05 -0700")
 	got := servertest.ReadListFile[servertest.BanRecord](t, srv.BannedPlayersFile())
 	if len(got) != 1 || got[0].Name != "Alice" || got[0].Expires != wantExpires || got[0].Reason != "griefing" {
@@ -40,8 +37,6 @@ func TestBanMethods(t *testing.T) {
 	sameJSON(t, "get", result(t, c, "bans", nil), `[]`)
 }
 
-// vanilla: IpBanlistService, MinecraftBanListServiceImpl, IpBanList.add,
-// remove
 func TestIPBanMethods(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.ManagementConfig(offline()), servertest.WriteAdminFiles(t, nil, nil, nil))
@@ -73,7 +68,6 @@ func TestIPBanMethods(t *testing.T) {
 	sameJSON(t, "clear", result(t, c, "ip_bans/clear", nil), `[]`)
 }
 
-// vanilla: PlayerService.kick
 func TestKickMethod(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.ManagementConfig(offline()))

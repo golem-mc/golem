@@ -14,8 +14,6 @@ const (
 	hatTestHatBit    = 0x40
 )
 
-// TestJoinTabEntryCarriesHat checks that the join Player Info Update names the
-// UPDATE_HAT action and each entry's hat bit.
 func TestJoinTabEntryCarriesHat(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -57,9 +55,6 @@ func TestJoinTabEntryCarriesHat(t *testing.T) {
 	}
 }
 
-// TestHatToggleBroadcastsUpdateHat checks that switching the hat layer sends
-// UPDATE_HAT to everyone, the sender included, and that changing another layer
-// does not.
 func TestHatToggleBroadcastsUpdateHat(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -87,7 +82,6 @@ func TestHatToggleBroadcastsUpdateHat(t *testing.T) {
 		}
 	}
 
-	// Another layer changing is not a hat change.
 	alpha.SetSkinParts(0x7F &^ 0x01)
 	alpha.SetSkinParts(0x7F &^ 0x01 &^ hatTestHatBit)
 	expectHat(alpha, false)

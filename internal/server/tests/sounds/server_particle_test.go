@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// runParticle runs one /particle line and returns the Level Particles packets
-// the runner was sent and the System Chat line it answered with.
 func runParticle(c *servertest.Client, command string) (particles [][]byte, chat []byte) {
 	c.T.Helper()
 	c.ChatCommand(command)
@@ -26,8 +24,6 @@ func runParticle(c *servertest.Client, command string) (particles [][]byte, chat
 	return particles, chat
 }
 
-// TestParticleCommandSendsToNearbyPlayers checks the packet a player within
-// range receives: the flame type, the count, the position and the flags.
 func TestParticleCommandSendsToNearbyPlayers(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "DJ", servertest.OpsListing(t, "DJ"))
@@ -70,8 +66,6 @@ func TestParticleCommandSendsToNearbyPlayers(t *testing.T) {
 	}
 }
 
-// TestParticleCommandRange checks that a player 40 blocks away gets nothing
-// unless the mode is force, and that force still stops at 512 blocks.
 func TestParticleCommandRange(t *testing.T) {
 	t.Parallel()
 	_, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "DJ", servertest.OpsListing(t, "DJ"))
@@ -107,8 +101,6 @@ func TestParticleCommandRange(t *testing.T) {
 	}
 }
 
-// particleData returns the particle type ID of a Level Particles packet and
-// the options after it, for a packet whose count is under 128.
 func particleData(t *testing.T, packet []byte) (int32, []byte) {
 	t.Helper()
 	const tail = 2 + 3*8 + 3*4 + 3*4 + 1 + 1 // flags, position, spread, speeds, count, randomization
@@ -118,8 +110,6 @@ func particleData(t *testing.T, packet []byte) (int32, []byte) {
 	return id, packet[start : len(packet)-tail]
 }
 
-// TestParticleCommandWritesOptions checks the data each option shape writes
-// after the particle type ID.
 func TestParticleCommandWritesOptions(t *testing.T) {
 	t.Parallel()
 	_, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "DJ", servertest.OpsListing(t, "DJ"))
@@ -188,8 +178,6 @@ func TestParticleCommandWritesOptions(t *testing.T) {
 	}
 }
 
-// TestParticleCommandRefusesBadOptions checks that options the codec
-// rejects, and a type that takes some but gets none, send nothing.
 func TestParticleCommandRefusesBadOptions(t *testing.T) {
 	t.Parallel()
 	_, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "DJ", servertest.OpsListing(t, "DJ"))
@@ -221,8 +209,6 @@ func TestParticleCommandRefusesBadOptions(t *testing.T) {
 	}
 }
 
-// A repeated /particle line keeps sending what its own options say, and a bad
-// options compound is refused each time it runs.
 func TestParticleCommandRepeatedOptions(t *testing.T) {
 	t.Parallel()
 	_, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "DJ", servertest.OpsListing(t, "DJ"))

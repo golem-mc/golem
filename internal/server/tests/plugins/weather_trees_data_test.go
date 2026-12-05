@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: ServerLevelData.setThundering, setThunderTime
 func TestPluginSetThunderingLeavesRain(t *testing.T) {
 	t.Parallel()
 	srv, w, run, _, _ := kindsFixture(t)

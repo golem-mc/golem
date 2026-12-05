@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestGrantGivesTheExperienceReward grants end/levitate, whose reward is 50
-// experience points.
-// vanilla: AdvancementRewards.grant, PlayerAdvancements.award
 func TestGrantGivesTheExperienceReward(t *testing.T) {
 	t.Parallel()
 	srv, c := startOp(t)
@@ -29,9 +26,6 @@ func TestGrantGivesTheExperienceReward(t *testing.T) {
 	}
 }
 
-// TestGrantUnlocksACookingRecipeReward grants recipes/food/baked_potato, whose
-// reward is a furnace recipe: the book gets its cooking display.
-// vanilla: AdvancementRewards.grant, ServerRecipeBook.addRecipes
 func TestGrantUnlocksACookingRecipeReward(t *testing.T) {
 	t.Parallel()
 	srv, c := startOp(t)

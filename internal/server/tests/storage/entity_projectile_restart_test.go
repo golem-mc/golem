@@ -12,9 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// restartAround runs fill against a first server with its ticks held, saves
-// and stops it, and starts a second server on the same level with a player
-// in the spawn chunk and its ticks held too.
 func restartAround(t *testing.T, fill func(srv *server.Server), saved func(level string)) (again *server.Server, level string) {
 	t.Helper()
 	cfg := servertest.BlockTestConfig()
@@ -33,16 +30,12 @@ func restartAround(t *testing.T, fill func(srv *server.Server), saved func(level
 
 	restarted := *cfg
 	again, reconnect := servertest.Start(t, &restarted)
-	// The saved bodies wake on the first held tick, not during the join.
 	servertest.FreezeUntilHeld(t, again)
 	reconnect().Join("Keeper")
 	servertest.HoldTicks(t, again)
 	return again, cfg.LevelName
 }
 
-// TestThrownBodiesSurviveARestart saves one of each thrown kind a chunk file
-// keeps, and finds them again, with the owner of a pearl, after a restart.
-// vanilla: ThrowableItemProjectile.addAdditionalSaveData
 func TestThrownBodiesSurviveARestart(t *testing.T) {
 	t.Parallel()
 	owner := uuid.New()
@@ -85,9 +78,6 @@ func TestThrownBodiesSurviveARestart(t *testing.T) {
 
 const pearlEntityID = "minecraft:ender_pearl"
 
-// TestACloudSurvivesARestart saves an aged cloud and finds it again with its
-// age, its shrunk radius and its potion contents.
-// vanilla: AreaEffectCloud.addAdditionalSaveData
 func TestACloudSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	var id uuid.UUID

@@ -35,7 +35,6 @@ func containerHandle(t *testing.T, w plugin.World, p plugin.BlockPos) plugin.Con
 	return c
 }
 
-// vanilla: BaseContainerBlockEntity, RandomizableContainerBlockEntity.
 func TestPluginContainerSettings(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())
@@ -186,7 +185,6 @@ func TestPluginContainerPersistence(t *testing.T) {
 		}
 		h.Overworld().Save(true)
 	})
-	// Read before shutdown to prove plugin edits marked the saved chunk dirty.
 	saved, err := world.NewWorld(cfg.LevelName, world.NewFlatGenerator())
 	if err != nil {
 		t.Fatal(err)
@@ -239,7 +237,6 @@ func TestPluginContainerPersistence(t *testing.T) {
 	})
 }
 
-// vanilla: AbstractFurnaceBlockEntity.dataAccess, serverTick.
 func TestPluginFurnaceSettings(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -314,7 +311,6 @@ func TestPluginFurnaceSettings(t *testing.T) {
 		f.SetCookTime(math.MinInt32 - 1)
 	})
 	c.ExpectNoneWithinTicks(srv, 1, servertest.PacketIs(protocol.IDPlayContainerProperty, protocol.IDPlayBlockEntityData, protocol.IDPlayOpenScreen, protocol.IDPlayCloseContainer))
-	// Ordinary ticking consumes the assigned burn time and completes the cook.
 	srv.SetTickFrozen(false)
 	servertest.RunTicks(t, srv, 1)
 	srv.SetTickFrozen(true)
@@ -328,7 +324,6 @@ func TestPluginFurnaceSettings(t *testing.T) {
 	c.CloseWindow()
 	c.ExpectWindowZero()
 	c.Settle()
-	// Let empty furnaces sleep, then prove an edit wakes the existing ticker.
 	run(func() {
 		e := w.BlockEntity(3, 64, 0)
 		e.Use(func(e *world.BlockEntity) { e.Put(0, protocol.ItemStack{}); e.Put(1, protocol.ItemStack{}) })

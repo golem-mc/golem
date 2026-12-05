@@ -18,7 +18,6 @@ func sendLockDifficulty(c *servertest.Client, locked bool) {
 	c.Send(protocol.IDPlayLockDifficulty, func(b *protocol.Buffer) { b.PutBool(locked) })
 }
 
-// expectDifficulty reads the next Change Difficulty and checks its fields.
 func expectDifficulty(c *servertest.Client, wantD uint8, wantLocked bool) {
 	c.T.Helper()
 	r := protocol.NewReader(c.ExpectPlay(protocol.IDPlayDifficulty))
@@ -39,10 +38,6 @@ func difficultyMenuWorld(t *testing.T) (*servertest.Client, *servertest.Client, 
 	return op, other, srv.Difficulty, srv.DifficultyLocked
 }
 
-// TestMenuChangeDifficultyReachesEveryone checks an op's difficulty button:
-// every client is sent the new difficulty with the lock flag. The id wraps
-// like Difficulty.BY_ID.
-// vanilla: ServerGamePacketListenerImpl.handleChangeDifficulty
 func TestMenuChangeDifficultyReachesEveryone(t *testing.T) {
 	t.Parallel()
 	op, other, difficulty, _ := difficultyMenuWorld(t)
@@ -57,8 +52,6 @@ func TestMenuChangeDifficultyReachesEveryone(t *testing.T) {
 	expectDifficulty(other, 2, false)
 }
 
-// TestMenuLockDifficulty checks the lock button sets the flag for everyone
-// and that a locked difficulty refuses the menu, but not /difficulty.
 func TestMenuLockDifficulty(t *testing.T) {
 	t.Parallel()
 	op, other, difficulty, locked := difficultyMenuWorld(t)
