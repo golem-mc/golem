@@ -307,6 +307,7 @@ func (s *Server) stepThrown(fx *thrownEffects, in *thrownTickInputs, it *thrownE
 		}
 		return true
 	}
+	s.recordImpact(it.w, thrownTracker.box(it))
 	s.endThrown(fx, in, tw, it, events, fromX, fromY, fromZ)
 	return false
 }

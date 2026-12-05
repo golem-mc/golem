@@ -84,3 +84,19 @@ func TestBatDoesNotPressPlates(t *testing.T) {
 		})
 	}
 }
+
+func TestSnowballBreakingOnPlatePressesIt(t *testing.T) {
+	t.Parallel()
+	for _, tc := range plateEntityCases {
+		t.Run(tc.plate, func(t *testing.T) {
+			t.Parallel()
+			srv, c := plateServer(t, tc.plate)
+			c.ChatCommand(fmt.Sprintf("summon minecraft:snowball %d.5 %d %d.5 {Motion:[0.0d,-0.6d,0.0d]}", plateX, plateY+3, plateZ))
+			c.Settle()
+			servertest.AwaitTicks(t, srv, 10)
+			if got := plateProps(srv)[tc.prop]; got != tc.want {
+				t.Errorf("%s = %q, want %q", tc.prop, got, tc.want)
+			}
+		})
+	}
+}

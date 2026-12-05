@@ -68,6 +68,9 @@ type dimension struct {
 	// Lock order: engine, collider grid, entity.
 	touch touchWindow
 
+	impactMu sync.Mutex
+	impacts  []touchBody
+
 	sulfur sulfurBodies
 
 	tickingBuf []*world.BlockEntity
