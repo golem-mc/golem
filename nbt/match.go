@@ -1,8 +1,6 @@
 package nbt
 
-// Matches reports whether actual contains expected's compound entries and list
-// elements, recursively; scalar and array tags must match exactly.
-// vanilla: NbtUtils.compareNbt (partialListMatches=true)
+// Matches reports whether actual contains expected's compound entries and list elements.
 func Matches(expected, actual Tag) bool {
 	if expected == nil {
 		return true

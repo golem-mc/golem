@@ -2,10 +2,7 @@ package plugin
 
 import "net"
 
-// PlayerPreLoginEvent fires once a connecting player's identity is known (after
-// authentication in online mode), before they join, on the connection's
-// goroutine: the place for slow checks such as a database ban lookup.
-// Bukkit: AsyncPlayerPreLoginEvent
+// PlayerPreLoginEvent fires once a connecting player's identity is known.
 type PlayerPreLoginEvent struct {
 	Base
 	Profile Profile
@@ -15,15 +12,12 @@ type PlayerPreLoginEvent struct {
 	Reason Text
 }
 
-// PlayerLoginEvent fires on the tick goroutine as the player is let in, after the
-// ban, whitelist and full checks; Result says which refused them, and a
-// listener may change it. Bukkit: PlayerLoginEvent
+// PlayerLoginEvent fires on the tick goroutine as the player is let in, after the ban.
 type PlayerLoginEvent struct {
 	Base
 	Player  Player
 	Address net.Addr
-	// Hostname is the server address from the client's handshake, as
-	// sent (host and port). Bukkit: getHostname
+	// Hostname is the server address from the client's handshake, as sent (host and port).
 	Hostname string
 	Result   LoginResult
 	// Reason is the disconnect message for a result other than Allowed.
@@ -41,33 +35,27 @@ const (
 	LoginOther
 )
 
-// PlayerConfigureEvent fires while a player is in the configuration phase,
-// before they enter the world: the place to send resource packs, store
-// cookies or transfer them. Paper: AsyncPlayerConnectionConfigureEvent
+// PlayerConfigureEvent fires while a player is in the configuration phase.
 type PlayerConfigureEvent struct {
 	Base
 	Player Player
 }
 
-// PlayerJoinEvent fires once the player is in the world and has their chunks;
-// Message is the join message every player is sent, nil for none.
-// Bukkit: PlayerJoinEvent
+// PlayerJoinEvent fires once the player is in the world and has their chunks.
 type PlayerJoinEvent struct {
 	Base
 	Player  Player
 	Message *Text
 }
 
-// PlayerQuitEvent fires as a player leaves, before they are saved; Message is
-// the quit message, nil for none. Bukkit: PlayerQuitEvent
+// PlayerQuitEvent fires as a player leaves, before they are saved.
 type PlayerQuitEvent struct {
 	Base
 	Player  Player
 	Message *Text
 }
 
-// PlayerKickEvent fires before a player is kicked; Reason and the broadcast
-// Message may be changed. Bukkit: PlayerKickEvent
+// PlayerKickEvent fires before a player is kicked.
 type PlayerKickEvent struct {
 	Cancellable
 	Player  Player
@@ -75,48 +63,38 @@ type PlayerKickEvent struct {
 	Message *Text
 }
 
-// PlayerChatEvent fires for a chat message, before it is sent. Recipients may be
-// trimmed. A changed Message is sent as an unsigned system message, since
-// the player's signature covers only what they typed. Bukkit:
-// AsyncPlayerChatEvent (here on the tick goroutine, where vanilla handles
-// chat)
+// PlayerChatEvent fires for a chat message, before it is sent.
 type PlayerChatEvent struct {
 	Cancellable
 	Player     Player
 	Message    string
 	Recipients []Player
-	// Format renders the line each recipient sees; nil for vanilla's chat
-	// type. Paper: ChatRenderer
+	// Format renders the line each recipient sees; nil for vanilla's chat type.
 	Format func(sender Player, message Text, viewer Player) Text
 }
 
-// PlayerCommandEvent fires for a command a player typed, before it is parsed;
-// Command (without its slash) may be changed. Bukkit:
-// PlayerCommandPreprocessEvent
+// PlayerCommandEvent fires for a command a player typed, before it is parsed.
 type PlayerCommandEvent struct {
 	Cancellable
 	Player  Player
 	Command string
 }
 
-// PlayerCommandSendEvent fires when a player is sent the command tree; Hide
-// removes root commands from what they see. Bukkit: PlayerCommandSendEvent
+// PlayerCommandSendEvent fires when a player is sent the command tree.
 type PlayerCommandSendEvent struct {
 	Base
 	Player Player
 	Hide   []string
 }
 
-// PlayerMoveEvent fires when a player's position or rotation changes. Cancelling
-// sends them back to From; To may be changed. Bukkit: PlayerMoveEvent
+// PlayerMoveEvent fires when a player's position or rotation changes.
 type PlayerMoveEvent struct {
 	Cancellable
 	Player   Player
 	From, To Location
 }
 
-// EntityTeleportEvent fires before an entity or player teleports; To may be
-// changed. Bukkit: PlayerTeleportEvent and EntityTeleportEvent
+// EntityTeleportEvent fires before an entity or player teleports; To may be changed.
 type EntityTeleportEvent struct {
 	Cancellable
 	Entity   Entity
@@ -132,12 +110,6 @@ type PlayerChangedWorldEvent struct {
 }
 
 // EntityPortalEvent fires before an entity uses a portal; To may be changed.
-// For a nether portal it fires before the exit is searched for, To being the
-// scaled target in the vanilla destination: the exit is then searched for
-// within SearchRadius of To, and built within CreationRadius of it when none
-// is found and CanCreatePortal is set. Cancelled, nothing is searched or built.
-// For an end portal To is the arrival.
-// Bukkit: PlayerPortalEvent and EntityPortalEvent
 type EntityPortalEvent struct {
 	Cancellable
 	Entity   Entity
@@ -149,7 +121,6 @@ type EntityPortalEvent struct {
 }
 
 // PlayerRespawnEvent fires as a player respawns; Location may be changed.
-// Bukkit: PlayerRespawnEvent
 type PlayerRespawnEvent struct {
 	Base
 	Player   Player
@@ -158,9 +129,7 @@ type PlayerRespawnEvent struct {
 	Bed, Anchor bool
 }
 
-// PlayerInteractEvent fires when a player clicks: a block or the air, with either
-// hand. Cancelling stops both the item's use and the block's. Bukkit:
-// PlayerInteractEvent
+// PlayerInteractEvent fires when a player clicks: a block or the air, with either hand.
 type PlayerInteractEvent struct {
 	Cancellable
 	Player Player
@@ -188,8 +157,7 @@ const (
 	Physical
 )
 
-// PlayerInteractEntityEvent fires when a player right-clicks an entity; Pos is
-// where on it, for armour stands. Bukkit: PlayerInteractEntityEvent
+// PlayerInteractEntityEvent fires when a player right-clicks an entity.
 type PlayerInteractEntityEvent struct {
 	Cancellable
 	Player Player
@@ -198,24 +166,21 @@ type PlayerInteractEntityEvent struct {
 	Pos    Vec3
 }
 
-// PlayerAttackEvent fires when a player attacks an entity, before damage is
-// worked out. Paper: PrePlayerAttackEntityEvent
+// PlayerAttackEvent fires when a player attacks an entity, before damage is worked out.
 type PlayerAttackEvent struct {
 	Cancellable
 	Player Player
 	Target Entity
 }
 
-// PlayerDropItemEvent fires when a player drops an item. Bukkit:
-// PlayerDropItemEvent
+// PlayerDropItemEvent fires when a player drops an item.
 type PlayerDropItemEvent struct {
 	Cancellable
 	Player Player
 	Item   ItemEntity
 }
 
-// EntityPickupItemEvent fires when a player or mob picks up an item entity; it
-// may pick up only Count of it. Bukkit: EntityPickupItemEvent
+// EntityPickupItemEvent fires when a player or mob picks up an item entity.
 type EntityPickupItemEvent struct {
 	Cancellable
 	Entity LivingEntity
@@ -224,23 +189,20 @@ type EntityPickupItemEvent struct {
 }
 
 // PlayerItemHeldEvent fires when a player selects another hotbar slot.
-// Bukkit: PlayerItemHeldEvent
 type PlayerItemHeldEvent struct {
 	Cancellable
 	Player        Player
 	Previous, New int
 }
 
-// PlayerSwapHandItemsEvent fires when a player swaps their hands' items; the two
-// stacks may be changed. Bukkit: PlayerSwapHandItemsEvent
+// PlayerSwapHandItemsEvent fires when a player swaps their hands' items.
 type PlayerSwapHandItemsEvent struct {
 	Cancellable
 	Player            Player
 	MainHand, OffHand ItemStack
 }
 
-// PlayerItemConsumeEvent fires when a player finishes eating or drinking; Item may
-// be changed. Bukkit: PlayerItemConsumeEvent
+// PlayerItemConsumeEvent fires when a player finishes eating or drinking; Item may be changed.
 type PlayerItemConsumeEvent struct {
 	Cancellable
 	Player Player
@@ -248,8 +210,7 @@ type PlayerItemConsumeEvent struct {
 	Hand   Hand
 }
 
-// PlayerItemDamageEvent fires when an item loses durability; Damage may be
-// changed. Bukkit: PlayerItemDamageEvent
+// PlayerItemDamageEvent fires when an item loses durability; Damage may be changed.
 type PlayerItemDamageEvent struct {
 	Cancellable
 	Player Player
@@ -257,16 +218,14 @@ type PlayerItemDamageEvent struct {
 	Damage int
 }
 
-// PlayerItemBreakEvent fires when an item breaks from use. Bukkit:
-// PlayerItemBreakEvent
+// PlayerItemBreakEvent fires when an item breaks from use.
 type PlayerItemBreakEvent struct {
 	Base
 	Player Player
 	Item   ItemStack
 }
 
-// PlayerToggleSneakEvent, PlayerToggleSprintEvent and PlayerToggleFlightEvent fire when a
-// player starts or stops sneaking, sprinting or flying.
+// PlayerToggleSneakEvent.
 type PlayerToggleSneakEvent struct {
 	Cancellable
 	Player Player
@@ -292,8 +251,7 @@ type PlayerGameModeChangeEvent struct {
 	New    GameMode
 }
 
-// PlayerBedEnterEvent fires when a player tries to sleep; Result says whether
-// vanilla lets them, and may be changed. Bukkit: PlayerBedEnterEvent
+// PlayerBedEnterEvent fires when a player tries to sleep.
 type PlayerBedEnterEvent struct {
 	Cancellable
 	Player Player
@@ -320,9 +278,7 @@ type PlayerBedLeaveEvent struct {
 	Bed    Block
 }
 
-// PlayerBucketEvent fires when a player fills or empties a bucket; Result is the
-// bucket afterwards and may be changed. Bukkit: PlayerBucketFillEvent,
-// PlayerBucketEmptyEvent
+// PlayerBucketEvent fires when a player fills or empties a bucket.
 type PlayerBucketEvent struct {
 	Cancellable
 	Player Player
@@ -333,8 +289,7 @@ type PlayerBucketEvent struct {
 	Result ItemStack
 }
 
-// PlayerExpChangeEvent fires when a player gains experience points; Amount may
-// be changed. Bukkit: PlayerExpChangeEvent
+// PlayerExpChangeEvent fires when a player gains experience points; Amount may be changed.
 type PlayerExpChangeEvent struct {
 	Base
 	Player Player
@@ -348,7 +303,7 @@ type PlayerLevelChangeEvent struct {
 	Old, New int
 }
 
-// PlayerFishEvent fires at each stage of fishing. Bukkit: PlayerFishEvent
+// PlayerFishEvent fires at each stage of fishing.
 type PlayerFishEvent struct {
 	Cancellable
 	Player Player
@@ -373,8 +328,7 @@ const (
 	FishReelIn
 )
 
-// PlayerEditBookEvent fires when a player edits or signs a book; the pages and
-// title may be changed. Bukkit: PlayerEditBookEvent
+// PlayerEditBookEvent fires when a player edits or signs a book.
 type PlayerEditBookEvent struct {
 	Cancellable
 	Player Player
@@ -382,8 +336,7 @@ type PlayerEditBookEvent struct {
 	Title  *string
 }
 
-// PlayerAdvancementDoneEvent fires when a player completes an advancement; Message
-// is the chat announcement, nil for none. Bukkit: PlayerAdvancementDoneEvent
+// PlayerAdvancementDoneEvent fires when a player completes an advancement.
 type PlayerAdvancementDoneEvent struct {
 	Base
 	Player      Player
@@ -391,11 +344,7 @@ type PlayerAdvancementDoneEvent struct {
 	Message     *Text
 }
 
-// PlayerAdvancementCriterionGrantEvent fires before a criterion is granted, by
-// a trigger, /advancement or a plugin; cancelling leaves it ungranted, with no
-// progress update, toast or reward. A listener runs while the player's
-// advancement progress is locked, so it must not read or change that progress.
-// Bukkit: PlayerAdvancementCriterionGrantEvent
+// PlayerAdvancementCriterionGrantEvent fires before a criterion is granted, by a trigger.
 type PlayerAdvancementCriterionGrantEvent struct {
 	Cancellable
 	Player      Player
@@ -403,8 +352,7 @@ type PlayerAdvancementCriterionGrantEvent struct {
 	Criterion   string
 }
 
-// PlayerResourcePackStatusEvent fires for each status a client reports for a
-// pack. Bukkit: PlayerResourcePackStatusEvent
+// PlayerResourcePackStatusEvent fires for each status a client reports for a pack.
 type PlayerResourcePackStatusEvent struct {
 	Base
 	Player Player
@@ -427,7 +375,6 @@ const (
 )
 
 // PlayerClientSettingsEvent fires when a player changes their client settings.
-// Paper: PlayerClientOptionsChangeEvent
 type PlayerClientSettingsEvent struct {
 	Base
 	Player       Player
@@ -435,16 +382,14 @@ type PlayerClientSettingsEvent struct {
 	ViewDistance int
 }
 
-// PlayerAnimationEvent fires when a player swings an arm. Bukkit:
-// PlayerAnimationEvent
+// PlayerAnimationEvent fires when a player swings an arm.
 type PlayerAnimationEvent struct {
 	Cancellable
 	Player Player
 	Hand   Hand
 }
 
-// PlayerShearEntityEvent fires when a player or dispenser shears a sheep, mooshroom,
-// snow golem or bogged; Drops may be changed. Bukkit: PlayerShearEntityEvent
+// PlayerShearEntityEvent fires when a player or dispenser shears a sheep, mooshroom.
 type PlayerShearEntityEvent struct {
 	Cancellable
 	Player Player // nil for a dispenser
@@ -453,7 +398,6 @@ type PlayerShearEntityEvent struct {
 }
 
 // PlayerArmorStandManipulateEvent fires when a player swaps an item with an armour stand.
-// Bukkit: PlayerArmorStandManipulateEvent
 type PlayerArmorStandManipulateEvent struct {
 	Cancellable
 	Player     Player
@@ -472,11 +416,7 @@ const (
 	PortalKindEndGateway
 )
 
-// EntityPortalEnterEvent fires each tick an entity's body is inside a nether
-// portal, end portal or end gateway block, even while its portal cooldown
-// holds it there. A player in spectator mode or riding another body does not
-// touch the block. It fires on the tick goroutine, after the tick's entity
-// passes. Bukkit: EntityPortalEnterEvent
+// EntityPortalEnterEvent fires each tick an entity's body is inside a nether portal.
 type EntityPortalEnterEvent struct {
 	Base
 	Entity Entity
@@ -484,9 +424,7 @@ type EntityPortalEnterEvent struct {
 	Kind   PortalKind
 }
 
-// EntityPortalExitEvent fires once an entity has arrived through a portal
-// (nether or end), with the place it left and where it now stands. Bukkit:
-// EntityPortalExitEvent
+// EntityPortalExitEvent fires once an entity has arrived through a portal.
 type EntityPortalExitEvent struct {
 	Base
 	Entity   Entity
@@ -494,8 +432,7 @@ type EntityPortalExitEvent struct {
 	Cause    TeleportCause
 }
 
-// PlayerTakeLecternBookEvent fires when a player takes a lectern's book; a
-// cancel leaves it there. Bukkit: PlayerTakeLecternBookEvent
+// PlayerTakeLecternBookEvent fires when a player takes a lectern's book; a cancel leaves it there.
 type PlayerTakeLecternBookEvent struct {
 	Cancellable
 	Player Player

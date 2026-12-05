@@ -7,12 +7,7 @@ import (
 	"strings"
 )
 
-// ParseSNBT reads text that names one compound and nothing after it, in the
-// vanilla grammar: typed arrays, quoted or bare strings, 0x/0b integers with
-// b, s, i or l suffixes, f/d floats, true and false as bytes, and trailing
-// commas where the grammar allows them. Suffixes are kept, so a compound
-// round-trips; an unsuffixed integer too wide for an int is refused rather
-// than widened. vanilla: SnbtGrammar, TagParser.parseCompoundAsArgument
+// ParseSNBT reads text that names one compound and nothing after it, in the vanilla grammar.
 func ParseSNBT(text string) (Compound, error) {
 	tag, err := parseSNBT(text, false)
 	if err != nil {
@@ -39,20 +34,16 @@ func parseSNBT(text string, ordered bool) (CompoundTag, error) {
 	}
 	r.skipSpace()
 	if r.pos < len(r.src) {
-		// The reading is done; the dispatcher's expected separator is the
-		// caller's complaint, at the offset the trailing data begins.
+		// The reading is done.
 		return nil, r.fail(ErrTrailing, "trailing data after the compound")
 	}
 	return compound, nil
 }
 
-// ErrTrailing marks text with data after the compound; the caller answers
-// the command dispatcher's own separator complaint at the error's offset.
+// ErrTrailing marks text with data after the compound.
 const ErrTrailing = "snbt.parser.trailing"
 
-// ParseValue reads one SNBT value at the start of text and returns the
-// offset just past it, even where what follows is no value. A failure is the
-// reading's own error at its furthest expectation.
+// ParseValue reads one SNBT value at the start of text and returns the offset just past it.
 func ParseValue(text string) (int, *ParseError) {
 	r := &snbtReader{src: text, far: -1}
 	r.skipSpace()
@@ -69,7 +60,6 @@ func ParseValueTag(text string) (Tag, int, *ParseError) {
 }
 
 // ParseOrderedValueTag is ParseValueTag retaining compound insertion history.
-// Callers must accept CompoundTag rather than just Compound.
 func ParseOrderedValueTag(text string) (Tag, int, *ParseError) {
 	return parseValueTag(text, true)
 }
@@ -85,9 +75,7 @@ func parseValueTag(text string, ordered bool) (Tag, int, *ParseError) {
 	return v, r.pos, nil
 }
 
-// The vanilla parser's error names, the keys the client renders a failure
-// with; structural failures (a missing comma or colon) have no key.
-// vanilla: SnbtGrammar
+// The vanilla parser's error names, the keys the client renders a failure with.
 const (
 	errEmptyKey           = "snbt.parser.empty_key"
 	errDecimalNumeral     = "snbt.parser.expected_decimal_numeral"
@@ -108,18 +96,14 @@ const (
 	errNoSuchOperation    = "snbt.parser.no_such_operation"
 	errNumberParseFailure = "snbt.parser.number_parse_failure"
 
-	// errTooDeep has no snbt.parser key of its own, vanilla's grammar
-	// having no depth limit; see snbtReader.value.
+	// errTooDeep has no snbt.parser key of its own, vanilla's grammar having no depth limit.
 	errTooDeep = "arguments.nbtpath.too_deep"
 )
 
-// literalIncorrect is the grammar's expectation of a literal; its argument
-// is the alternatives joined with '|'.
+// literalIncorrect is the grammar's expectation of a literal.
 const literalIncorrect = "argument.literal.incorrect"
 
-// ParseError is a SNBT failure: the byte offset, the vanilla error name
-// where the client has one, and the values of its %s placeholders.
-// vanilla: SnbtGrammar
+// ParseError is a SNBT failure.
 type ParseError struct {
 	Offset int
 	Key    string
@@ -131,11 +115,6 @@ type ParseError struct {
 func (e *ParseError) Error() string { return e.msg }
 
 // snbtReader walks SNBT text one rune at a time, building the tags it reads.
-//
-// Every expectation is recorded where it stood, and a failed parse reports
-// the first one at the furthest position: that is why a missing comma after
-// a number reads as the number's expected dot.
-// vanilla: Grammar.parseForCommands
 type snbtReader struct {
 	ordered    bool
 	completion *snbtCompletion
@@ -145,8 +124,7 @@ type snbtReader struct {
 	fark       string
 	farw       []string
 
-	// deferred is an array element failure held until the closing bracket,
-	// where vanilla validates array elements.
+	// deferred is an array element failure held until the closing bracket.
 	deferred *ParseError
 	// depth counts nesting as Decode does, the root at 0.
 	depth int
@@ -168,8 +146,7 @@ func (r *snbtReader) lookAt(pos int, key string, with ...string) {
 	}
 }
 
-// atFar is the first recorded expectation at or past pos, the one vanilla
-// reports.
+// atFar is the first recorded expectation at or past pos, the one vanilla reports.
 func (r *snbtReader) atFar(pos int) *ParseError {
 	if r.far >= pos {
 		return &ParseError{Offset: r.far, Key: r.fark, With: r.farw}
@@ -177,8 +154,7 @@ func (r *snbtReader) atFar(pos int) *ParseError {
 	return nil
 }
 
-// fail is the furthest recorded expectation at or past the reader's
-// position, or the failure itself.
+// fail is the furthest recorded expectation at or past the reader's position.
 func (r *snbtReader) fail(key, msg string, with ...string) *ParseError {
 	if far := r.atFar(r.pos); far != nil {
 		return far
@@ -205,12 +181,9 @@ func (r *snbtReader) skipSpace() {
 	}
 }
 
-// value reads one tag of whichever kind comes next. A numeral that cannot
-// complete returns without a value, and the caller retries the run as a
-// word; nothing readable is the unquoted string the grammar wanted.
+// value reads one tag of whichever kind comes next.
 func (r *snbtReader) value() (Tag, error) {
 	// Limit nesting to what Decode can read.
-	// vanilla: NbtPathArgument$NbtPath.isTooDeep
 	if r.depth > maxDepth {
 		return nil, &ParseError{Offset: r.pos, Key: errTooDeep, msg: "tags nested more than " + strconv.Itoa(maxDepth) + " deep"}
 	}
@@ -241,14 +214,11 @@ func (r *snbtReader) value() (Tag, error) {
 			r.look(errUnquoted)
 			return nil, r.fail("", "not a tag")
 		}
-		// A word followed by '(' names an operation, ahead of the booleans:
-		// true( is the operation true.
-		// vanilla: SnbtGrammar.unquoted_string_or_builtin
+		// A word followed by '(' names an operation, ahead of the booleans.
 		if r.pos < len(r.src) && r.src[r.pos] == '(' {
 			return r.operation(text)
 		}
-		// The parenthesis is expected past any whitespace, the separator
-		// right after the word.
+		// The parenthesis is expected past any whitespace, the separator right after the word.
 		end := r.pos
 		for end < len(r.src) && strings.IndexByte(" \t\n\r", r.src[end]) >= 0 {
 			end++
@@ -271,12 +241,7 @@ func wordChar(c byte) bool {
 		c == '_' || c == '.' || c == '-' || c == '+'
 }
 
-// operation reads the arguments of the tag operation the caller named: bool
-// (a number or boolean as a byte) and uuid (the dashed form as an int
-// array), one argument each. An unclosed argument list keeps what it read and
-// leaves the reader at the '('. An unknown operation is reported by name and
-// arity, a refused argument past the parenthesis.
-// vanilla: SnbtGrammar.booleanTag, SnbtGrammar.uuidTag
+// operation reads the arguments of the tag operation the caller named.
 func (r *snbtReader) operation(name string) (Tag, error) {
 	open := r.pos // the '('
 	r.pos++
@@ -288,8 +253,7 @@ func (r *snbtReader) operation(name string) (Tag, error) {
 		value, err := r.value()
 		if err != nil {
 			r.suggestAt(at, ")")
-			// The list ends on a value it could not read; a ')' here is the
-			// empty argument list.
+			// The list ends on a value it could not read; a ')' here is the empty argument list.
 			r.pos = at
 			if r.pos < len(r.src) && r.src[r.pos] == ')' {
 				r.pos++
@@ -312,8 +276,7 @@ func (r *snbtReader) operation(name string) (Tag, error) {
 		r.suggestAt(r.pos, ",", ")")
 		break
 	}
-	// Unclosed, the operation still runs, but the reader stands back at the
-	// parenthesis and the bytes after it are the caller's.
+	// Unclosed, the operation still runs.
 	if !closed {
 		defer func() { r.pos = open }()
 	}
@@ -346,8 +309,7 @@ func boolByte(v bool) Byte {
 	return 0
 }
 
-// uuidWords reads the 8-4-4-4-12 form of a UUID into four signed 32-bit
-// words, most significant first. vanilla: SnbtGrammar.uuidTag, UUIDUtil.fromString
+// uuidWords reads the 8-4-4-4-12 form of a UUID into four signed 32-bit words.
 func uuidWords(text string) (IntArray, error) {
 	if len(text) != 36 || text[8] != '-' || text[13] != '-' || text[18] != '-' || text[23] != '-' {
 		return nil, &ParseError{Key: errStringUUID, msg: "a UUID is 36 characters in the 8-4-4-4-12 form"}
@@ -419,8 +381,7 @@ func (r *snbtReader) compound() (Tag, error) {
 		if err != nil {
 			return nil, err
 		}
-		// An empty name fails after its value is read, before a trailing
-		// comma or the closing brace. vanilla: SnbtGrammar map_entry
+		// An empty name fails after its value is read.
 		if key == "" {
 			return nil, r.fail(errEmptyKey, "a compound's key is empty")
 		}
@@ -448,9 +409,7 @@ func (r *snbtReader) compound() (Tag, error) {
 	}
 }
 
-// key reads an entry's name, quoted or not. An empty quoted name fails
-// after its value, where the value's readings are the furthest recorded;
-// a name unreadable either way fails where it stood.
+// key reads an entry's name, quoted or not.
 func (r *snbtReader) key() (string, error) {
 	if r.src[r.pos] == '"' || r.src[r.pos] == '\'' {
 		return r.quoted()
@@ -463,10 +422,7 @@ func (r *snbtReader) key() (string, error) {
 	return text, nil
 }
 
-// list reads a '['-opened value: a typed array when the prefix letter and
-// ';' follow, else a plain list. A letter the array prefix could take is
-// recorded first, so it is reported before the value's expectations.
-// vanilla: SnbtGrammar.ArrayPrefix
+// list reads a '['-opened value.
 func (r *snbtReader) list() (Tag, error) {
 	r.pos++ // the '['
 	r.skipSpace()
@@ -497,8 +453,7 @@ func (r *snbtReader) list() (Tag, error) {
 	return List{Elem: elem, Items: items}, nil
 }
 
-// elements reads a plain list's values to its closing bracket. A mixed list
-// reports compound as its type, as it saves; an empty one has no type.
+// elements reads a plain list's values to its closing bracket.
 func (r *snbtReader) elements() ([]Tag, Type, error) {
 	r.depth++
 	defer func() { r.depth-- }()
@@ -511,7 +466,7 @@ func (r *snbtReader) elements() ([]Tag, Type, error) {
 			return nil, 0, r.fail("", "unclosed list")
 		}
 		if r.src[r.pos] == ']' {
-			// One trailing comma is allowed. vanilla: SnbtGrammar list_entries
+			// One trailing comma is allowed.
 			r.pos++
 			return items, listElem(items, elem), nil
 		}
@@ -545,8 +500,7 @@ func (r *snbtReader) elements() ([]Tag, Type, error) {
 	}
 }
 
-// listElem is the type a parsed list reports: its entries' shared type, or
-// compound for a mixed list.
+// listElem is the type a parsed list reports.
 func listElem(items []Tag, elem Type) Type {
 	if heterogeneous(items) {
 		return TypeCompound
@@ -554,11 +508,7 @@ func listElem(items []Tag, elem Type) Type {
 	return elem
 }
 
-// array reads a typed array's integers. An element's suffix may narrow it
-// below the array's width but not widen it, an unsuffixed element is of the
-// array's width, and a narrower value wraps into it. A range or width
-// failure is reported past the closing bracket, where vanilla validates.
-// vanilla: SnbtGrammar.ArrayPrefix.create
+// array reads a typed array's integers.
 func (r *snbtReader) array(kind byte) (Tag, error) {
 	var items []Tag
 	for {
@@ -623,9 +573,7 @@ func (r *snbtReader) closeArray() error {
 	return r.fail("", "an array element out of range")
 }
 
-// arrayElement reads one integer of the array, at the array's width. A
-// range or width failure is returned for closeArray to raise, not raised
-// here. vanilla: SnbtGrammar.ArrayPrefix.create
+// arrayElement reads one integer of the array, at the array's width.
 func (r *snbtReader) arrayElement(kind byte) (Tag, error) {
 	elemWidth := 32
 	switch kind {
@@ -656,8 +604,7 @@ func (r *snbtReader) arrayElement(kind byte) (Tag, error) {
 		r.look(errLeadingZero)
 		return nil, r.fail("", "a decimal number carries no leading zero")
 	}
-	// The suffix's width must fit the array's: [B;1s] is refused, [I;1s]
-	// narrows into the int array.
+	// The suffix's width must fit the array's.
 	v, width, err := r.integerSuffix(sign, base, digits, false, elemWidth)
 	if err != nil {
 		if pe, ok := err.(*ParseError); ok && (pe.Key == errNumberParseFailure || pe.Key == errArrayElement || pe.Key == errNonNegative) {
@@ -675,7 +622,6 @@ func (r *snbtReader) arrayElement(kind byte) (Tag, error) {
 		return dudElement, nil
 	}
 	// A dot, an exponent or a float suffix makes the element no integer.
-	// vanilla: SnbtGrammar.ArrayPrefix
 	if r.at(".eEfFdD") != 0 {
 		return nil, r.fail(errIntegerType, "an array element is an integer")
 	}
@@ -700,8 +646,7 @@ func (r *snbtReader) arrayElement(kind byte) (Tag, error) {
 	}
 }
 
-// dudElement is what a failed element reads as, so the array's brackets
-// stay in reach.
+// dudElement is what a failed element reads as, so the array's brackets stay in reach.
 var dudElement Tag = Int(0)
 
 // arrayTagOf wraps an array's numbers as the tag its kind names.
@@ -728,8 +673,7 @@ func arrayTagOf(kind byte, items []Tag) Tag {
 	}
 }
 
-// quoted reads a single- or double-quoted string with its escapes: control
-// characters, backslash, quotes, \x and \u code points and \N{NAME}.
+// quoted reads a single- or double-quoted string with its escapes.
 func (r *snbtReader) quoted() (string, error) {
 	quote := r.src[r.pos]
 	r.pos++
@@ -788,7 +732,6 @@ func (r *snbtReader) quoted() (string, error) {
 				out.WriteRune(rune(n))
 			case 'N':
 				// \N{NAME}: a character named by its Unicode name.
-				// vanilla: Character.codePointOf
 				if r.pos >= len(r.src) || r.src[r.pos] != '{' {
 					r.suggestNext(r.pos, "{")
 					return "", r.fail(literalIncorrect, "a character name needs its brace", "{")
@@ -823,14 +766,12 @@ func (r *snbtReader) quoted() (string, error) {
 	return "", r.fail(errStringContents, "unterminated string")
 }
 
-// unicodeNameChar reports whether c is in vanilla's \N{NAME} class
-// [-a-zA-Z0-9 ].
+// unicodeNameChar reports whether c is in vanilla's \N{NAME} class [-a-zA-Z0-9 ].
 func unicodeNameChar(c byte) bool {
 	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == ' '
 }
 
-// unquoted reads a bare token. It may not begin with a character a number
-// starts with; that is how the grammar tells the two apart.
+// unquoted reads a bare token.
 func (r *snbtReader) unquoted() (string, bool) {
 	if r.pos < len(r.src) && startsNumber(r.src[r.pos]) {
 		return "", false
@@ -853,22 +794,12 @@ func startsNumber(c byte) bool {
 	return c == '+' || c == '-' || c == '.' || c >= '0' && c <= '9'
 }
 
-// number reads one numeric tag: integers in decimal, 0x or 0b, '_' between
-// digits, an optional u and a b/s/i/l suffix; a dot or exponent makes a
-// float (f) or double (d or no suffix), falling back to the integer when the
-// float does not complete. A 0x without digits, a bare sign or a dangling
-// underscore returns no value with the reader past what it read, so the
-// caller retries the run as a word. Each rule's expectation is recorded.
-// vanilla: SnbtGrammar.createInteger, SnbtGrammar.createFloat
+// number reads one numeric tag.
 func (r *snbtReader) number() (Tag, error) {
 	start := r.pos
 	sign, base, cut := r.numberStart()
 	if cut != noCut {
-		// The grammar committed at the prefix letter and no digit came;
-		// it is expected where the digit belonged. Hex then falls back to
-		// a word, binary does not (0b before a decimal digit is a failed
-		// binary numeral). A bare 0b never gets here: its b is a suffix.
-		// vanilla: SnbtGrammar.integer_literal
+		// The grammar committed at the prefix letter and no digit came.
 		if cut == hexCut {
 			r.look(errHexNumeral)
 			r.wordRetryAt(start)
@@ -890,7 +821,6 @@ func (r *snbtReader) number() (Tag, error) {
 	}
 
 	// Decimal: digits, then a dot or an exponent.
-	// vanilla: SnbtGrammar.float_literal, integer_literal
 	whole, edge := r.digitRun(10)
 	if edge {
 		r.wordRetryAt(start)
@@ -901,14 +831,12 @@ func (r *snbtReader) number() (Tag, error) {
 		fractionStart := r.pos
 		fraction, edgeF := r.digitRun(10)
 		if edgeF {
-			// An underscore after the dot separates nothing: the fraction is
-			// not taken and the value is the whole number with its dot.
+			// An underscore after the dot separates nothing.
 			r.pos = fractionStart
 			fraction = ""
 		}
 		if whole == "" && fraction == "" {
-			// No digit on either side of the dot: expected here, before the
-			// run is retried as a word.
+			// No digit on either side of the dot.
 			r.lookAt(r.pos, errDecimalNumeral)
 			r.wordRetryAt(start)
 			return nil, r.fail("", "expected digits after the dot")
@@ -944,8 +872,7 @@ func (r *snbtReader) number() (Tag, error) {
 	return r.decimalInteger(start)
 }
 
-// decimalInteger reads a decimal integer from start, the fallback when a
-// float run does not complete.
+// decimalInteger reads a decimal integer from start.
 func (r *snbtReader) decimalInteger(start int) (Tag, error) {
 	r.pos = start
 	sign, _, _ := r.numberStart()
@@ -966,8 +893,7 @@ func (r *snbtReader) decimalInteger(start int) (Tag, error) {
 	r.look(literalIncorrect, "e|E")
 	r.suggestAlternatives(".", "eE", "fF", "dD")
 	if len(whole) > 1 && whole[0] == '0' {
-		// Leading zeros are the refused numeral, expected where the run
-		// ended. vanilla: SnbtGrammar.leading_zero
+		// Leading zeros are the refused numeral, expected where the run ended.
 		if r.completion != nil {
 			end := r.pos
 			r.wordRetryAt(start)
@@ -980,8 +906,7 @@ func (r *snbtReader) decimalInteger(start int) (Tag, error) {
 	return v, err
 }
 
-// record adds a failed reading's furthest expectation to the log, so the
-// fallback taken does not lose it.
+// record adds a failed reading's furthest expectation to the log.
 func (r *snbtReader) record(err error) {
 	pe, ok := err.(*ParseError)
 	if !ok || pe.Key == "" {
@@ -990,16 +915,15 @@ func (r *snbtReader) record(err error) {
 	r.lookAt(pe.Offset, pe.Key, pe.With...)
 }
 
-// The prefixes a numeral can be cut at: none, 0x without a digit, and 0b
-// followed by a non-binary digit. A bare 0b is the byte zero, b its suffix.
+// The prefixes a numeral can be cut at.
 const (
 	noCut = iota
 	hexCut
 	binaryCut
 )
 
-// wordRetryAt reads the word run from where a numeral failed and records
-// the '(' of the operation the grammar would have read there.
+// wordRetryAt reads the word run from where a numeral failed and records the '(' of the
+// operation the grammar would have read there.
 func (r *snbtReader) wordRetryAt(start int) {
 	r.pos = start
 	for r.pos < len(r.src) && wordChar(r.src[r.pos]) {
@@ -1040,10 +964,7 @@ func (r *snbtReader) numberStart() (string, int, int) {
 			base = next
 			r.pos += 2
 		} else if next == 16 || digit >= '0' && digit <= '9' {
-			// The grammar commits at a hex prefix, and at a binary one
-			// followed by a non-binary digit, leaving the reader where the
-			// digit belonged. A bare 0b is left for the suffix: the byte 0.
-			// vanilla: SnbtGrammar.integer_literal
+			// The grammar commits at a hex prefix.
 			r.pos += 2
 			return sign, 0, cut
 		}
@@ -1062,9 +983,7 @@ func isDigitOfBase(c byte, base int) bool {
 	return false
 }
 
-// digitRun takes the run of digits in base at the reader, '_' allowed only
-// between digits. The second result reports a misplaced underscore, which
-// is the numeral's own failure rather than missing digits.
+// digitRun takes the run of digits in base at the reader, '_' allowed only between digits.
 func (r *snbtReader) digitRun(base int) (string, bool) {
 	start := r.pos
 	digits := false
@@ -1097,14 +1016,10 @@ func (r *snbtReader) digitRun(base int) (string, bool) {
 	return run, edge
 }
 
-// integerSuffix reads an optional u and a b/s/i/l suffix after optional
-// whitespace and builds the value at that width, or at defaultWidth (too
-// wide is refused); the width answered is the one built at. f and d make a
-// float or double only for a decimal number. A u under a minus sign is
-// reported past the suffix. vanilla: SnbtGrammar.IntegerSuffix
+// integerSuffix reads an optional u and a b/s/i/l suffix after optional whitespace and builds
+// the value at that width, or at defaultWidth.
 func (r *snbtReader) integerSuffix(sign string, base int, digits string, decimal bool, defaultWidth int) (Tag, int, error) {
 	// Hex and binary default to unsigned; only an explicit s prefix signs them.
-	// vanilla: SnbtGrammar.IntegerLiteral.signedOrDefault
 	unsigned := base != 10
 	r.skipSpace()
 	r.suggestAlternatives("uU", "sS", "bB", "sS", "iI", "lL")
@@ -1161,10 +1076,7 @@ func (r *snbtReader) at(letters string) byte {
 	return 0
 }
 
-// integerOf parses digits at width, refusing an unsigned value under a minus
-// sign and reporting an overflow with the value and radix Java's parse
-// failure carries. vanilla: SnbtGrammar.IntegerLiteral.create,
-// NumberFormatException
+// integerOf parses digits at width.
 func (r *snbtReader) integerOf(sign string, base int, digits string, width int, unsigned bool) (Tag, error) {
 	if unsigned {
 		n, err := strconv.ParseUint(digits, base, width)
@@ -1182,8 +1094,7 @@ func (r *snbtReader) integerOf(sign string, base int, digits string, width int, 
 	return r.integerOfWidth(n, width), nil
 }
 
-// numberRangeMessage spells an overflow as Java's NumberFormatException
-// does: the value and the radix.
+// numberRangeMessage spells an overflow as Java's NumberFormatException does.
 func numberRangeMessage(sign, digits string, base int) string {
 	return "Value out of range. Value:\"" + sign + digits + "\" Radix:" + strconv.Itoa(base)
 }
@@ -1202,11 +1113,7 @@ func (r *snbtReader) integerOfWidth(n int64, width int) Tag {
 	}
 }
 
-// floatSuffix reads a float's optional exponent and f or d suffix (none is
-// a double). An exponent letter without digits is not taken, and only the
-// missing numeral is expected there. The exponent letter and f/d are
-// recorded, so a float's rules are reported before a missing separator.
-// vanilla: SnbtGrammar.createFloat, float_exponent_part
+// floatSuffix reads a float's optional exponent and f or d suffix (none is a double).
 func (r *snbtReader) floatSuffix(sign, whole, fraction string) (Tag, error) {
 	hadExponent := false
 	var text strings.Builder
@@ -1240,8 +1147,7 @@ func (r *snbtReader) floatSuffix(sign, whole, fraction string) (Tag, error) {
 			return nil, r.fail(errDecimalNumeral, "a numeral carries no underscore at its edge")
 		}
 		if digits == "" {
-			// No digits: the exponent is not taken, but the numeral is
-			// still expected here.
+			// No digits: the exponent is not taken, but the numeral is still expected here.
 			r.lookAt(r.pos, errDecimalNumeral)
 			r.pos = mark
 		} else {

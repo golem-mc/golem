@@ -5,8 +5,7 @@ import (
 	"unicode/utf16"
 )
 
-// StringSet retains Java HashSet iteration order, including collision trees
-// and capacity after Reset. The zero value is empty; copies share storage.
+// StringSet retains Java HashSet iteration order.
 type StringSet struct {
 	bins []stringBin
 	size int
@@ -69,7 +68,6 @@ func (s *StringSet) Reset(keys []string) {
 }
 
 // Add inserts key, reporting whether it was absent.
-// vanilla: HashMap.putVal, treeifyBin, TreeNode.putTreeVal
 func (s *StringSet) Add(key string) bool {
 	if len(s.bins) == 0 {
 		s.bins = make([]stringBin, 16)
@@ -105,7 +103,6 @@ func (s *StringSet) Add(key string) bool {
 }
 
 // Remove deletes key, reporting whether it was present.
-// vanilla: HashMap.removeNode, TreeNode.removeTreeNode
 func (s *StringSet) Remove(key string) bool {
 	if len(s.bins) == 0 {
 		return false
@@ -259,7 +256,6 @@ func (b *stringBin) balanceInsert(n *stringNode) {
 
 func (b *stringBin) removeTree(n *stringNode) {
 	// Swapping keys gives the same surviving tree as Java's linkage swap.
-	// Keep each surviving key at its original position in the iteration list.
 	if n.child[0] != nil && n.child[1] != nil {
 		next := n.child[1]
 		for next.child[0] != nil {

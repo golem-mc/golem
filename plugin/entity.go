@@ -5,11 +5,9 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Entity is any entity. Assert it to LivingEntity, Mob, Player and the
-// other interfaces for what its kind has. Bukkit: Entity
+// Entity is any entity.
 type Entity interface {
-	// ID is the entity's network ID, unique while it is loaded; UUID is its
-	// lasting identity.
+	// ID is the entity's network ID, unique while it is loaded; UUID is its lasting identity.
 	ID() int32
 	UUID() UUID
 	Type() registry.EntityType
@@ -19,8 +17,7 @@ type Entity interface {
 	World() World
 	Location() Location
 	Pos() Vec3
-	// Teleport moves the entity, across worlds too; false when an event
-	// cancelled it or the entity cannot move there.
+	// Teleport moves the entity, across worlds too.
 	Teleport(to Location, cause TeleportCause) bool
 	Velocity() Vec3
 	SetVelocity(Vec3)
@@ -39,8 +36,7 @@ type Entity interface {
 	SetNoGravity(bool)
 	Invulnerable() bool
 	SetInvulnerable(bool)
-	// FireTicks is how long it burns; FrozenTicks how long it has been in
-	// powder snow.
+	// FireTicks is how long it burns; FrozenTicks how long it has been in powder snow.
 	FireTicks() int
 	SetFireTicks(int)
 	FrozenTicks() int
@@ -59,21 +55,17 @@ type Entity interface {
 
 	// Nearby answers the entities whose boxes come within r of this one's.
 	Nearby(r float64) []Entity
-	// Remove removes the entity as /kill does without the death: no drops,
-	// no death event. A player is not removed: kick them instead.
+	// Remove removes the entity as /kill does without the death: no drops, no death event.
 	Remove()
 	// Data is the plugins' data saved with the entity.
 	Data() Data
-	// SpawnReason answers why the entity spawned, saved with it; SpawnDefault
-	// for an entity whose reason was not recorded.
-	// Paper: Entity.getEntitySpawnReason
+	// SpawnReason answers why the entity spawned, saved with it.
 	SpawnReason() SpawnReason
 	// Origin answers where the entity was spawned, false when unknown.
-	// Paper: Entity.getOrigin
 	Origin() (Location, bool)
 }
 
-// LivingEntity is a mob, an armour stand or a player. Bukkit: LivingEntity
+// LivingEntity is a mob, an armour stand or a player.
 type LivingEntity interface {
 	Entity
 	Health() float32
@@ -82,11 +74,9 @@ type LivingEntity interface {
 	MaxHealth() float32
 	Absorption() float32
 	SetAbsorption(float32)
-	// Attribute answers one of the entity's attributes, false when its
-	// kind has none.
+	// Attribute answers one of the entity's attributes, false when its kind has none.
 	Attribute(id registry.AttributeID) (AttributeInstance, bool)
-	// Damage hurts the entity as source would, with every rule vanilla's
-	// hurt applies; false when nothing was taken.
+	// Damage hurts the entity as source would, with every rule vanilla's hurt applies.
 	Damage(amount float32, source DamageSource) bool
 	// Heal adds health, firing EntityRegainHealthEvent.
 	Heal(amount float32, reason RegainReason)
@@ -97,29 +87,23 @@ type LivingEntity interface {
 
 	Effects() []EffectInstance
 	Effect(e Effect) (EffectInstance, bool)
-	// AddEffect applies e as a potion would; false when the entity is
-	// immune or has a stronger one.
+	// AddEffect applies e as a potion would.
 	AddEffect(e EffectInstance) bool
 	RemoveEffect(e Effect) bool
 	ClearEffects()
 
 	Equipment() Equipment
 	EyePos() Vec3
-	// HasLineOfSight reports whether the entity can see other, as mobs
-	// check before attacking.
+	// HasLineOfSight reports whether the entity can see other, as mobs check before attacking.
 	HasLineOfSight(other Entity) bool
-	// RayTrace answers the first block or entity within max blocks of the
-	// eyes along the look direction.
+	// RayTrace answers the first block or entity within max blocks of the eyes along the look
+	// direction.
 	RayTrace(max float64, fluids bool) (RayHit, bool)
-	// TargetBlock answers the block the eyes look at within max blocks,
-	// fluids ignored. Bukkit: getTargetBlockExact
+	// TargetBlock answers the block the eyes look at within max blocks, fluids ignored.
 	TargetBlock(max int) (Block, bool)
-	// LineOfSight answers the blocks from the eyes along the look direction,
-	// up to max blocks (capped at 120), ending with the first block passes
-	// rejects; nil passes lets air through only. Bukkit: getLineOfSight
+	// LineOfSight answers the blocks from the eyes along the look direction, up to max blocks.
 	LineOfSight(max int, passes func(BlockState) bool) []Block
-	// TargetBlockPassing answers the last block of LineOfSight: the one that
-	// stopped it, or the last one reached. Bukkit: getTargetBlock
+	// TargetBlockPassing answers the last block of LineOfSight.
 	TargetBlockPassing(max int, passes func(BlockState) bool) Block
 	// Air is the breath left, in ticks.
 	Air() int
@@ -137,12 +121,9 @@ type LivingEntity interface {
 	SetArrowsInBody(int)
 	// Active item use: a drawn bow, a raised shield, food being eaten.
 	ActiveItem() (ItemStack, Hand, bool)
-	// LaunchProjectile launches a projectile of type t as the entity
-	// shooting it, with velocity v (zero for the kind's own).
+	// LaunchProjectile launches a projectile of type t as the entity shooting it.
 	LaunchProjectile(t registry.EntityType, v Vec3) (Projectile, error)
-	// LaunchTippedArrow launches an arrow already tipped with the potion, so
-	// ProjectileLaunchEvent sees it; an unknown potion is an error and
-	// launches nothing.
+	// LaunchTippedArrow launches an arrow already tipped with the potion.
 	LaunchTippedArrow(potion Key, v Vec3) (Arrow, error)
 }
 
@@ -173,19 +154,11 @@ type EffectInstance struct {
 }
 
 // DamageSource is what hurt an entity: its type and what caused it.
-// The type is also the reason Bukkit calls a damage cause: Kill and
-// SetHealth(0) hurt with the generic_kill type (Bukkit's SUICIDE, the
-// "died" death message), and Damage with the generic type stands for
-// CUSTOM; any other type may be passed to Damage. Look a type up with
-// Registries().DamageType(MinecraftKey("generic_kill")).
-// vanilla: DamageSource
 type DamageSource struct {
 	Type DamageType
-	// Causing is the entity responsible (the shooter); Direct the one that
-	// hit (the arrow). Either may be nil.
+	// Causing is the entity responsible (the shooter); Direct the one that hit (the arrow).
 	Causing, Direct Entity
-	// Pos is where the damage came from, for damage with no entity (a bed
-	// exploding); nil when it has none.
+	// Pos is where the damage came from, for damage with no entity.
 	Pos *Vec3
 }
 
@@ -211,41 +184,34 @@ type RayHit struct {
 	Entity Entity
 }
 
-// Equipment is what an entity wears and holds. Bukkit: EntityEquipment
+// Equipment is what an entity wears and holds.
 type Equipment interface {
 	Get(s EquipmentSlot) ItemStack
 	Set(s EquipmentSlot, item ItemStack)
-	// DropChance is a mob's chance, 0 to 1, of dropping the slot's item
-	// (above 1: always, undamaged).
+	// DropChance is a mob's chance, 0 to 1, of dropping the slot's item.
 	DropChance(s EquipmentSlot) float32
 	SetDropChance(s EquipmentSlot, chance float32)
 }
 
-// Mob is a mob with AI. Bukkit: Mob
+// Mob is a mob with AI.
 type Mob interface {
 	LivingEntity
 	Target() (LivingEntity, bool)
-	// SetTarget sets the attack target, nil to clear it, firing
-	// EntityTargetEvent.
+	// SetTarget sets the attack target, nil to clear it, firing EntityTargetEvent.
 	SetTarget(LivingEntity)
 	// AI turns its goals and movement off (NoAI).
 	AI() bool
 	SetAI(bool)
-	// SavedData is a copy of the mob's saved compound, as /data get entity
-	// shows it; nil for a mob that is gone.
+	// SavedData is a copy of the mob's saved compound, as /data get entity shows it.
 	SavedData() nbt.Compound
-	// MergeData merges fields into the saved compound and loads it back, as
-	// /data merge entity does; it reports whether the mob took it. Typed
-	// setters cover the common fields; this one reaches the rest (shulker
-	// colour, fox type, panda genes, tropical fish pattern, ...).
+	// MergeData merges fields into the saved compound and loads it back.
 	MergeData(fields nbt.Compound) bool
 	// Persistent keeps it from despawning (PersistenceRequired).
 	Persistent() bool
 	SetPersistent(bool)
 	LeftHanded() bool
 	SetLeftHanded(bool)
-	// MoveTo paths to pos at speed times its movement speed; false when no
-	// path is found.
+	// MoveTo paths to pos at speed times its movement speed; false when no path is found.
 	MoveTo(pos Vec3, speed float64) bool
 	StopMoving()
 	LookAt(pos Vec3)
@@ -259,8 +225,7 @@ type Mob interface {
 // Ageable is a mob with a baby form.
 type Ageable interface {
 	Mob
-	// Age is negative while a baby (ticks to grow up), positive while it
-	// cannot breed again.
+	// Age is negative while a baby (ticks to grow up), positive while it cannot breed again.
 	Age() int
 	SetAge(int)
 	Baby() bool
@@ -283,9 +248,7 @@ type Tameable interface {
 	Owner() (UUID, bool)
 	// SetOwner tames it to owner; the zero UUID untames it.
 	SetOwner(owner UUID)
-	// SetTamed sets the tamed flag without touching the owner, so a mob can be
-	// tame with no owner. The flag is not saved without an owner (vanilla:
-	// TamableAnimal.readAdditionalSaveData). Bukkit: Tameable.setTamed
+	// SetTamed sets the tamed flag without touching the owner, so a mob can be tame with no owner.
 	SetTamed(bool)
 	Sitting() bool
 	SetSitting(bool)
@@ -294,8 +257,7 @@ type Tameable interface {
 // Villager is a villager or wandering trader's trading state.
 type Villager interface {
 	Ageable
-	// Profession, Type and Level are the villager's data; a wandering
-	// trader has none.
+	// Profession, Type and Level are the villager's data; a wandering trader has none.
 	Profession() Key
 	SetProfession(Key)
 	VillagerType() Key
@@ -319,7 +281,7 @@ type Trade struct {
 	RewardsExperience    bool
 }
 
-// ItemEntity is a dropped item. Bukkit: Item
+// ItemEntity is a dropped item.
 type ItemEntity interface {
 	Entity
 	Stack() ItemStack
@@ -336,7 +298,7 @@ type ItemEntity interface {
 	SetAge(int)
 }
 
-// Sheep is a sheep. Bukkit: Sheep
+// Sheep is a sheep.
 type Sheep interface {
 	Breedable
 	Color() DyeColor
@@ -345,25 +307,23 @@ type Sheep interface {
 	SetSheared(bool)
 }
 
-// VariantHolder is a mob with a registry variant: a cat, wolf, frog, pig,
-// cow or chicken. Bukkit: Cat.getCatType, Wolf.getVariant, Frog.getVariant
+// VariantHolder is a mob with a registry variant: a cat, wolf, frog, pig, cow or chicken.
 type VariantHolder interface {
 	Entity
-	// Variant answers the variant's key, e.g. minecraft:black for a cat; the
-	// zero Key when the mob has none saved.
+	// Variant answers the variant's key, e.g. minecraft:black for a cat.
 	Variant() Key
 	// SetVariant changes it; a key outside the variant's registry is ignored.
 	SetVariant(Key)
 }
 
-// Collared is a wolf or cat. Bukkit: Wolf.getCollarColor, Cat.getCollarColor
+// Collared is a wolf or cat.
 type Collared interface {
 	Tameable
 	CollarColor() DyeColor
 	SetCollarColor(DyeColor)
 }
 
-// Horse is a horse. Bukkit: Horse
+// Horse is a horse.
 type Horse interface {
 	Breedable
 	Color() HorseColor
@@ -396,7 +356,7 @@ const (
 	MarkingsBlackDots
 )
 
-// Creeper is a creeper. Bukkit: Creeper
+// Creeper is a creeper.
 type Creeper interface {
 	Mob
 	// Powered is whether lightning charged it.
@@ -404,20 +364,18 @@ type Creeper interface {
 	SetPowered(bool)
 }
 
-// Slime is a slime or magma cube. Bukkit: Slime
+// Slime is a slime or magma cube.
 type Slime interface {
 	Mob
-	// Size is 1 for the smallest, 2 for the middle, 4 for the largest;
-	// SetSize accepts 1 to 127 and keeps its health and attributes in step.
+	// Size is 1 for the smallest, 2 for the middle, 4 for the largest.
 	Size() int
 	SetSize(int)
 }
 
-// Firework is a firework rocket in flight. Bukkit: Firework
+// Firework is a firework rocket in flight.
 type Firework interface {
 	Projectile
-	// Item is the rocket item; its fireworks component gives the flight
-	// duration and explosions.
+	// Item is the rocket item; its fireworks component gives the flight duration and explosions.
 	Item() ItemStack
 	SetItem(ItemStack)
 }
@@ -429,8 +387,7 @@ type ExperienceOrb interface {
 	SetValue(int)
 }
 
-// Projectile is an arrow, trident, snowball, egg, pearl, potion, fireball
-// or another projectile.
+// Projectile is an arrow, trident, snowball, egg, pearl, potion, fireball or another projectile.
 type Projectile interface {
 	Entity
 	Shooter() (Entity, bool)
@@ -450,12 +407,9 @@ type Arrow interface {
 	Pickup() ArrowPickup
 	SetPickup(ArrowPickup)
 	InGround() bool
-	// Potion is the tipped arrow's potion and the effects it applies on a
-	// hit; the key is zero for an arrow with only custom effects, and ok is
-	// false for a plain arrow, a spectral arrow or a trident.
+	// Potion is the tipped arrow's potion and the effects it applies on a hit.
 	Potion() (Key, []EffectInstance, bool)
-	// SetPotion makes the arrow a tipped arrow of the potion; false for an
-	// unknown potion and for a spectral arrow or trident.
+	// SetPotion makes the arrow a tipped arrow of the potion.
 	SetPotion(Key) bool
 }
 
@@ -540,15 +494,13 @@ type ItemFrame interface {
 	SetVisible(bool)
 }
 
-// Display is a block, item or text display entity: the entities plugins
-// use for holograms and decorations. Bukkit: Display
+// Display is a block, item or text display entity.
 type Display interface {
 	Entity
 	// Transform is the model's translation, rotations and scale.
 	Transform() Transform
 	SetTransform(Transform)
-	// Interpolation runs the next transform change over duration ticks,
-	// starting delay ticks from now.
+	// Interpolation runs the next transform change over duration ticks.
 	SetInterpolation(delay, duration int)
 	Billboard() Billboard
 	SetBillboard(Billboard)
@@ -607,8 +559,7 @@ type TextDisplay interface {
 	SetSeeThrough(bool)
 }
 
-// Interaction is an invisible box that reports clicks; plugins pair it with
-// a display.
+// Interaction is an invisible box that reports clicks; plugins pair it with a display.
 type Interaction interface {
 	Entity
 	Size() (width, height float32)
@@ -642,7 +593,7 @@ const (
 	TeleportUnknown
 )
 
-// SpawnReason is why an entity spawned. Bukkit: CreatureSpawnEvent.SpawnReason
+// SpawnReason is why an entity spawned.
 type SpawnReason uint8
 
 const (
@@ -670,6 +621,5 @@ const (
 	SpawnTriggered
 	SpawnDefault
 	// SpawnSpawnerEgg is a spawn egg used on a block, liquid or mob.
-	// Bukkit: SPAWNER_EGG
 	SpawnSpawnerEgg
 )

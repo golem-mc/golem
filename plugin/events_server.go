@@ -2,12 +2,11 @@ package plugin
 
 import "net"
 
-// ServerLoadEvent fires once every plugin is enabled, before the listener
-// opens. Bukkit: ServerLoadEvent
+// ServerLoadEvent fires once every plugin is enabled, before the listener opens.
 type ServerLoadEvent struct{ Base }
 
-// PluginEnableEvent and PluginDisableEvent fire after a plugin is enabled
-// and before it is disabled.
+// PluginEnableEvent and PluginDisableEvent fire after a plugin is enabled and before it is
+// disabled.
 type PluginEnableEvent struct {
 	Base
 	Plugin Info
@@ -18,8 +17,7 @@ type PluginDisableEvent struct {
 	Plugin Info
 }
 
-// ServerTickStartEvent fires at the start of every server tick, ServerTickEndEvent at
-// its end with the time it took. Paper: ServerTickStartEvent
+// ServerTickStartEvent fires at the start of every server tick.
 type ServerTickStartEvent struct {
 	Base
 	Tick int64
@@ -32,8 +30,7 @@ type ServerTickEndEvent struct {
 	MSPT float64
 }
 
-// ServerListPingEvent fires for a server list ping, on the connection's
-// goroutine; its fields may be changed. Bukkit: ServerListPingEvent
+// ServerListPingEvent fires for a server list ping, on the connection's goroutine.
 type ServerListPingEvent struct {
 	Cancellable // closes the connection without an answer
 	Address     net.Addr
@@ -48,32 +45,27 @@ type ServerListPingEvent struct {
 	Favicon []byte
 }
 
-// ServerCommandEvent fires for a command typed at the console, before it
-// runs; Command (without its slash) may be changed. Bukkit:
-// ServerCommandEvent
+// ServerCommandEvent fires for a command typed at the console, before it runs.
 type ServerCommandEvent struct {
 	Cancellable
 	Command string
 }
 
-// RemoteServerCommandEvent fires for a command from RCON or the management
-// protocol. Bukkit: RemoteServerCommandEvent
+// RemoteServerCommandEvent fires for a command from RCON or the management protocol.
 type RemoteServerCommandEvent struct {
 	Cancellable
 	Address net.Addr
 	Command string
 }
 
-// BroadcastMessageEvent fires for a message sent to every player (Server.Broadcast,
-// /say); Message may be changed. Bukkit: BroadcastMessageEvent
+// BroadcastMessageEvent fires for a message sent to every player.
 type BroadcastMessageEvent struct {
 	Cancellable
 	Message Text
 }
 
-// PlayerCustomClickEvent fires when a player clicks a text or dialog button
-// with a custom action (the Custom Click Action packet). Paper:
-// PlayerCustomClickEvent
+// PlayerCustomClickEvent fires when a player clicks a text or dialog button with a custom
+// action.
 type PlayerCustomClickEvent struct {
 	Base
 	Player  Player

@@ -1,15 +1,12 @@
 package plugin
 
-// Scoreboard is a scoreboard: objectives, scores and teams. Bukkit:
-// Scoreboard
+// Scoreboard is a scoreboard: objectives, scores and teams.
 type Scoreboard interface {
 	Objective(name string) (Objective, bool)
 	Objectives() []Objective
-	// AddObjective adds an objective counting criterion (dummy, a
-	// statistic, health), as /scoreboard objectives add does.
+	// AddObjective adds an objective counting criterion.
 	AddObjective(name, criterion string, display Text, render RenderType) (Objective, error)
-	// Display answers the objective shown in a slot; SetDisplay shows one
-	// (nil clears the slot).
+	// Display answers the objective shown in a slot; SetDisplay shows one (nil clears the slot).
 	Display(slot DisplaySlot) (Objective, bool)
 	SetDisplay(slot DisplaySlot, o Objective)
 
@@ -33,8 +30,7 @@ type Objective interface {
 	// Score answers an entry's score, false when it has none.
 	Score(entry string) (int, bool)
 	SetScore(entry string, v int)
-	// SetScoreDisplay shows text in place of the entry's number; nil
-	// restores the number.
+	// SetScoreDisplay shows text in place of the entry's number; nil restores the number.
 	SetScoreDisplay(entry string, text *Text)
 	Remove()
 }
@@ -47,16 +43,14 @@ const (
 	RenderHearts
 )
 
-// DisplaySlot is where an objective shows: the list, the sidebar, below
-// names, or a team colour's sidebar.
+// DisplaySlot is where an objective shows.
 type DisplaySlot uint8
 
 const (
 	SlotList DisplaySlot = iota
 	SlotSidebar
 	SlotBelowName
-	// SlotSidebarTeam plus a colour index 0 to 15 is that team colour's
-	// sidebar.
+	// SlotSidebarTeam plus a colour index 0 to 15 is that team colour's sidebar.
 	SlotSidebarTeam
 )
 
@@ -76,8 +70,7 @@ type Team interface {
 	SetFriendlyFire(bool)
 	SeeInvisible() bool
 	SetSeeInvisible(bool)
-	// NameTags and Collision are "always", "never", "hideForOtherTeams",
-	// "hideForOwnTeam" (or "pushOtherTeams", "pushOwnTeam").
+	// NameTags and Collision are "always", "never", "hideForOtherTeams", "hideForOwnTeam".
 	NameTags() string
 	SetNameTags(string)
 	Collision() string
@@ -88,7 +81,7 @@ type Team interface {
 	Remove()
 }
 
-// BossBar is a boss bar shown to players. Bukkit: BossBar
+// BossBar is a boss bar shown to players.
 type BossBar interface {
 	Title() Text
 	SetTitle(Text)

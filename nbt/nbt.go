@@ -1,6 +1,4 @@
-// Package nbt reads and writes Named Binary Tag data, Minecraft's big-endian
-// tree of named, typed tags. The network form, without the root's name, is
-// EncodeNetwork and DecodeNetwork.
+// Package nbt reads and writes Named Binary Tag data, Minecraft's big-endian tree of named.
 package nbt
 
 import (
@@ -11,7 +9,7 @@ import (
 	"unicode/utf16"
 )
 
-// Type identifies what a tag holds. The numbers are the ones written to disk.
+// Type identifies what a tag holds.
 type Type uint8
 
 const (
@@ -48,8 +46,7 @@ type Tag interface {
 	Type() Type
 }
 
-// The scalar tags, typed as the format stores them so a value round-trips
-// byte for byte.
+// The scalar tags, typed as the format stores them so a value round-trips byte for byte.
 type (
 	Byte   int8
 	Short  int16
@@ -60,20 +57,17 @@ type (
 	String string
 )
 
-// The array tags. ByteArray is bytes rather than signed bytes: everything
-// that uses one (light data, UUIDs) treats it as a blob.
+// The array tags.
 type (
 	ByteArray []byte
 	IntArray  []int32
 	LongArray []int64
 )
 
-// Compound is a set of uniquely named tags. Encoding sorts the names, so a
-// tree always encodes to the same bytes.
+// Compound is a set of uniquely named tags.
 type Compound map[string]Tag
 
-// List is a sequence of tags of one type, Elem; an empty list has Elem
-// TypeEnd, as the game writes one.
+// List is a sequence of tags of one type, Elem.
 type List struct {
 	Elem  Type
 	Items []Tag
@@ -92,9 +86,7 @@ func (LongArray) Type() Type { return TypeLongArray }
 func (Compound) Type() Type  { return TypeCompound }
 func (List) Type() Type      { return TypeList }
 
-// Get returns the tag under name if it is of type T; a missing name or one
-// of another type (as another game version may write it) reads as absent.
-// An OrderedCompound may be read as a Compound view; add or remove keys only on the original compound.
+// Get returns the tag under name if it is of type T.
 func Get[T Tag](c Compound, name string) (T, bool) {
 	value, ok := c[name].(T)
 	if !ok {
@@ -107,19 +99,18 @@ func Get[T Tag](c Compound, name string) (T, bool) {
 }
 
 // Copy returns a deep copy of a tag, sharing no mutable state with it.
-// vanilla: Tag.copy
 func Copy(tag Tag) Tag {
 	return copyTag(tag, false, false)
 }
 
-// OrderedCopy is Copy with map compounds promoted to insertion-aware compounds
-// in their current HashOrderedKeys order, for subsequent command mutations.
+// OrderedCopy is Copy with map compounds promoted to insertion-aware compounds in their current
+// HashOrderedKeys order, for subsequent command mutations.
 func OrderedCopy(tag Tag) Tag {
 	return copyTag(tag, false, true)
 }
 
-// Snapshot returns a deep copy retaining compound table capacity and ordering
-// for reads that must outlive the source's lock.
+// Snapshot returns a deep copy retaining compound table capacity and ordering for reads that
+// must outlive the source's lock.
 func Snapshot(tag Tag) Tag {
 	return copyTag(tag, true, false)
 }
@@ -168,11 +159,7 @@ func copyTag(tag Tag, snapshot, orderMaps bool) Tag {
 	return tag
 }
 
-// IntValue narrows a numeric tag to an int: integers keep their low 32
-// bits, floats truncate toward zero and clamp, NaN is 0. ok is false for a
-// non-number, which the game reads as absent. This is a codec's read
-// (Codec.INT through NbtOps, Number.intValue); a compound's getIntOr floors
-// instead, see IntField.
+// IntValue narrows a numeric tag to an int.
 func IntValue(tag Tag) (int32, bool) {
 	switch v := tag.(type) {
 	case Byte:
@@ -210,9 +197,7 @@ func NumberValue(tag Tag) (float64, bool) {
 	return 0, false
 }
 
-// LongValue narrows a numeric tag to a long: a float truncates toward zero
-// but a double floors (FloatTag.longValue and DoubleTag.longValue differ),
-// both clamped, NaN is 0. ok is false for a non-number.
+// LongValue narrows a numeric tag to a long.
 func LongValue(tag Tag) (int64, bool) {
 	switch v := tag.(type) {
 	case Byte:
@@ -231,9 +216,7 @@ func LongValue(tag Tag) (int64, bool) {
 	return 0, false
 }
 
-// ShortValue narrows a numeric tag to a short: integers keep their low 16
-// bits, floats and doubles floor first (Mth.floor, so -1.5 is -2). ok is
-// false for a non-number.
+// ShortValue narrows a numeric tag to a short.
 func ShortValue(tag Tag) (int16, bool) {
 	switch v := tag.(type) {
 	case Byte:
@@ -252,9 +235,7 @@ func ShortValue(tag Tag) (int16, bool) {
 	return 0, false
 }
 
-// ByteValue narrows a numeric tag to a byte: integers keep their low 8
-// bits, floats and doubles floor first, NaN is 0. ok is false for a
-// non-number.
+// ByteValue narrows a numeric tag to a byte.
 func ByteValue(tag Tag) (int8, bool) {
 	switch v := tag.(type) {
 	case Byte:
@@ -301,12 +282,10 @@ func clampLong(f float64) int64 {
 	}
 }
 
-// maxDepth bounds nesting, of the same order as the game's limit; without
-// it a file of nothing but opening compounds would exhaust the stack.
+// maxDepth bounds nesting, of the same order as the game's limit.
 const maxDepth = 512
 
-// Decode reads an uncompressed NBT file, returning the root tag's name too
-// (empty in save files, but part of the format).
+// Decode reads an uncompressed NBT file, returning the root tag's name too.
 func Decode(data []byte) (name string, tag Tag, err error) {
 	return decode(data, false, nil)
 }
@@ -316,8 +295,7 @@ func DecodeOrdered(data []byte) (name string, tag Tag, err error) {
 	return decode(data, true, nil)
 }
 
-// DecodeOrderedFields retains history below the named root fields, leaving the
-// rest map-based for readers that do not need insertion history.
+// DecodeOrderedFields retains history below the named root fields.
 func DecodeOrderedFields(data []byte, fields ...string) (name string, tag Tag, err error) {
 	return decode(data, false, fields)
 }
@@ -341,8 +319,7 @@ func decode(data []byte, ordered bool, fields []string) (name string, tag Tag, e
 	return name, tag, nil
 }
 
-// decoder walks a file's bytes, keeping the first error; after it every
-// read yields zero, so a malformed file falls out of the recursion.
+// decoder walks a file's bytes, keeping the first error.
 type decoder struct {
 	ordered       bool
 	orderedFields []string
@@ -403,9 +380,8 @@ func (d *decoder) u64() uint64 {
 	return binary.BigEndian.Uint64(b)
 }
 
-// count reads an array or list length and checks the data can hold that
-// many elements of elemSize bytes, so a corrupt length cannot allocate for
-// data that is not there. elemSize 0 means variable, at least one byte.
+// count reads an array or list length and checks the data can hold that many elements of
+// elemSize bytes, so a corrupt length cannot allocate for data that is not there.
 func (d *decoder) count(elemSize int) int {
 	n := int32(d.u32())
 	if d.err != nil {
@@ -480,8 +456,7 @@ func (d *decoder) list(depth int) Tag {
 		return nil
 	}
 
-	// The game writes an empty list's type as end; a non-empty list of end
-	// tags is unreadable, an end tag having no payload.
+	// The game writes an empty list's type as end.
 	if elem == TypeEnd {
 		if n := d.count(0); n != 0 && d.err == nil {
 			d.fail("list of %d end tags at offset %d", n, d.pos)
@@ -491,8 +466,6 @@ func (d *decoder) list(depth int) Tag {
 
 	n := d.count(0)
 	// Not presized by n: four bytes can claim a count the data cannot back.
-	// vanilla: ListTag.load sizes its ArrayList after charging the
-	// accounter four bytes an entry.
 	var items []Tag
 	for range n {
 		item := d.payload(elem, depth+1)
@@ -501,11 +474,7 @@ func (d *decoder) list(depth int) Tag {
 		}
 		items = append(items, item)
 	}
-	// A list of compounds may be the game's wrapping of a heterogeneous
-	// list, each non-compound entry under a single empty key; unwrap them.
-	// Elem becomes the type the unwrapped entries share, or compound for a
-	// mixed list, which encode writes back the same.
-	// vanilla: ListTag.tryUnwrap
+	// A list of compounds may be the game's wrapping of a heterogeneous list.
 	if elem == TypeCompound {
 		unwrapped := false
 		for i, item := range items {
@@ -521,9 +490,7 @@ func (d *decoder) list(depth int) Tag {
 	return List{Elem: elem, Items: items}
 }
 
-// ListElement returns what a heterogeneous list's wrapper holds, or tag itself
-// when it is not such a wrapper.
-// vanilla: ListTag.tryUnwrap
+// ListElement returns what a heterogeneous list's wrapper holds.
 func ListElement(tag Tag) Tag {
 	if value, ok := unwrap(tag); ok {
 		return value
@@ -531,8 +498,7 @@ func ListElement(tag Tag) Tag {
 	return tag
 }
 
-// unwrap returns what a heterogeneous list's wrapper holds: the one field of
-// a compound whose only name is the empty string.
+// unwrap returns what a heterogeneous list's wrapper holds.
 func unwrap(tag Tag) (Tag, bool) {
 	compound, ok := tag.(Compound)
 	if !ok {
@@ -576,8 +542,7 @@ func (d *decoder) compound(depth int) Tag {
 	}
 }
 
-// string reads Java's modified UTF-8: NUL takes two bytes and runes outside
-// the basic plane are two surrogates.
+// string reads Java's modified UTF-8.
 func (d *decoder) string() string {
 	raw := d.take(int(d.u16()))
 	if d.err != nil {
@@ -608,8 +573,7 @@ func (d *decoder) string() string {
 	return string(utf16.Decode(units))
 }
 
-// isASCII reports whether no byte of b is 0x80 or above; such bytes are the
-// same in modified UTF-8 and Go's UTF-8, a raw NUL included.
+// isASCII reports whether no byte of b is 0x80 or above.
 func isASCII(b []byte) bool {
 	for _, c := range b {
 		if c >= 0x80 {
@@ -628,8 +592,7 @@ func Encode(name string, tag Tag) ([]byte, error) {
 	return data, nil
 }
 
-// AppendEncode appends Encode's bytes to dst, so a caller can reuse one
-// buffer across encodes. On an error dst comes back with its length unchanged.
+// AppendEncode appends Encode's bytes to dst, so a caller can reuse one buffer across encodes.
 func AppendEncode(dst []byte, name string, tag Tag) ([]byte, error) {
 	if tag == nil || tag.Type() == TypeEnd {
 		return dst, fmt.Errorf("nbt: cannot encode an empty root tag")
@@ -645,8 +608,7 @@ func AppendEncode(dst []byte, name string, tag Tag) ([]byte, error) {
 	return e.buf, nil
 }
 
-// EncodeNetwork writes NBT as packets carry it: Encode's bytes without the
-// root's name.
+// EncodeNetwork writes NBT as packets carry it: Encode's bytes without the root's name.
 func EncodeNetwork(tag Tag) ([]byte, error) {
 	data, err := Encode("", tag)
 	if err != nil {
@@ -655,8 +617,7 @@ func EncodeNetwork(tag Tag) ([]byte, error) {
 	return append(data[:1:1], data[3:]...), nil
 }
 
-// DecodeNetwork reads NBT as packets carry it, answering the bytes taken so
-// a caller reading a stream of values knows where this one ends.
+// DecodeNetwork reads NBT as packets carry it.
 func DecodeNetwork(data []byte) (tag Tag, n int, err error) {
 	return decodeNetwork(data, false)
 }
@@ -747,18 +708,14 @@ func (e *encoder) payload(tag Tag) {
 }
 
 func (e *encoder) list(l List) {
-	// An empty list is written as a list of end tags, whatever its Elem, as
-	// the game writes it.
+	// An empty list is written as a list of end tags, whatever its Elem, as the game writes it.
 	if len(l.Items) == 0 {
 		e.u8(uint8(TypeEnd))
 		e.u32(0)
 		return
 	}
 
-	// A heterogeneous list is saved as a list of compounds, each entry that
-	// is not a plain compound wrapped under a single empty key, and decode
-	// unwraps it again.
-	// vanilla: ListTag.write
+	// A heterogeneous list is saved as a list of compounds.
 	if heterogeneous(l.Items) {
 		e.u8(uint8(TypeCompound))
 		e.u32(uint32(len(l.Items)))
@@ -772,9 +729,7 @@ func (e *encoder) list(l List) {
 		return
 	}
 
-	// The type the entries share counts, not Elem, so a stale Elem still
-	// saves what the list holds.
-	// vanilla: ListTag.identifyRawElementType
+	// The type the entries share counts, not Elem.
 	elem := itemType(l.Items[0])
 	e.u8(uint8(elem))
 	e.u32(uint32(len(l.Items)))
@@ -787,13 +742,7 @@ func (e *encoder) list(l List) {
 	}
 }
 
-// compoundEntry writes one entry of a mixed list: a plain compound as is,
-// anything else (a wrapper-shaped compound included) under the empty name.
-//
-// Deliberately unlike vanilla, a list of only compounds is written as is
-// even where an entry looks like a wrapper: protocol's text components, the command SNBT reader and the sign encoder
-// build mixed lists already wrapped, and wrapping again would nest them.
-// vanilla: ListTag.wrapIfNeeded
+// compoundEntry writes one entry of a mixed list.
 func (e *encoder) compoundEntry(item Tag) {
 	if compound, ok := unwrappedCompound(item); ok {
 		e.payload(compound)
@@ -803,8 +752,7 @@ func (e *encoder) compoundEntry(item Tag) {
 	}
 }
 
-// heterogeneous reports whether a list's entries are not all one tag type;
-// any two sub-lists count as the same type, as the wire format names them.
+// heterogeneous reports whether a list's entries are not all one tag type.
 func heterogeneous(items []Tag) bool {
 	if len(items) < 2 {
 		return false
@@ -826,8 +774,7 @@ func itemType(tag Tag) Type {
 }
 
 func (e *encoder) compound(c Compound) {
-	// Sorted so the same tree always produces the same file; Go's map order
-	// is random.
+	// Sorted so the same tree always produces the same file; Go's map order is random.
 	var stack [16]string
 	names := stack[:0]
 	for name := range c {
@@ -863,16 +810,10 @@ func (e *encoder) string(s string) {
 	e.buf = buf
 }
 
-// MaxStringLen is the longest a string may be once encoded; the length in
-// front of it is an unsigned short.
+// MaxStringLen is the longest a string may be once encoded.
 const MaxStringLen = math.MaxUint16
 
-// AppendString appends s in NBT's string form: a big-endian uint16 byte
-// length, then Java's modified UTF-8, where NUL takes two bytes (no byte is
-// zero) and runes outside the basic plane are written as two surrogates.
-// A string longer than MaxStringLen encoded is not written: dst comes back
-// unchanged and the second result is false. Exported so the packets carrying NBT share
-// this encoding rather than a second copy that gets one rule wrong.
+// AppendString appends s in NBT's string form.
 func AppendString(dst []byte, s string) ([]byte, bool) {
 	// The length is filled in once the encoded size is known.
 	start := len(dst)
@@ -905,8 +846,7 @@ func AppendString(dst []byte, s string) ([]byte, bool) {
 	return dst, true
 }
 
-// appendThreeByteRune appends a code point in U+0800 to U+FFFF, including
-// the surrogate halves a well-formed UTF-8 encoder refuses to produce.
+// appendThreeByteRune appends a code point in U+0800 to U+FFFF.
 func appendThreeByteRune(dst []byte, r rune) []byte {
 	return append(dst, byte(0xE0|r>>12), byte(0x80|r>>6&0x3F), byte(0x80|r&0x3F))
 }

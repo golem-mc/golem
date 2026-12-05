@@ -2,14 +2,11 @@ package plugin
 
 import "github.com/golem-mc/golem/registry"
 
-// Text is a chat component: what messages, titles, item names, signs and
-// boss bars show. Build one with Plain or Translate and the methods below;
-// each answers a changed copy. vanilla: Component
+// Text is a chat component: what messages, titles, item names, signs and boss bars show.
 type Text struct {
 	// Literal is the text shown, unless Translate is set.
 	Literal string
-	// Translate is a translation key the client fills in from its own
-	// language files, with Args in its placeholders.
+	// Translate is a translation key the client fills in from its own language files.
 	Translate string
 	Args      []Text
 	// Fallback is shown by a client without the translation key.
@@ -50,18 +47,15 @@ const (
 	Custom
 )
 
-// Click is a component's click event; Value is the URL, command, page,
-// copied text, dialog key or custom payload ID its Action takes.
+// Click is a component's click event.
 type Click struct {
 	Action ClickAction
 	Value  string
-	// Payload is the custom action's data, sent back in a
-	// PlayerCustomClickEvent.
+	// Payload is the custom action's data, sent back in a PlayerCustomClickEvent.
 	Payload []byte
 }
 
-// Hover is a component's tooltip: text, an item or an entity, whichever is
-// set.
+// Hover is a component's tooltip: text, an item or an entity, whichever is set.
 type Hover struct {
 	Text   *Text
 	Item   *ItemStack
@@ -93,8 +87,7 @@ func (t Text) Color(c string) Text { t.Style.Color = c; return t }
 // Bold answers t in bold.
 func (t Text) Bold() Text { t.Style.Bold = new(true); return t }
 
-// Italic answers t in italics; item names and lore are italic unless
-// turned off with NotItalic.
+// Italic answers t in italics; item names and lore are italic unless turned off with NotItalic.
 func (t Text) Italic() Text { t.Style.Italic = new(true); return t }
 
 // NotItalic answers t explicitly upright.
@@ -112,8 +105,7 @@ func (t Text) OnClick(a ClickAction, value string) Text {
 // OnHover answers t with a text tooltip.
 func (t Text) OnHover(h Text) Text { t.Style.Hover = &Hover{Text: &h}; return t }
 
-// PlainString answers the literal text of t and its children, without
-// translations filled in; for logs and comparisons.
+// PlainString answers the literal text of t and its children, without translations filled in.
 func (t Text) PlainString() string {
 	s := t.Literal
 	if t.Translate != "" {

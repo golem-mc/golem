@@ -7,7 +7,6 @@ import (
 )
 
 // HashOrderedKeys returns compound keys in Java HashMap bucket order.
-// Map literals have no insertion history, so their bucket ties use strings.Compare.
 func HashOrderedKeys(compound CompoundTag) []string {
 	capacity := 16
 	ordered, retainOrder := compound.(*OrderedCompound)
@@ -57,7 +56,6 @@ func HashOrderedKeys(compound CompoundTag) []string {
 	return keys
 }
 
-// vanilla: String.hashCode, HashMap.hash
 func stringHash(key string) uint32 {
 	var hash uint32
 	for _, r := range key {
