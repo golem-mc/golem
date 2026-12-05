@@ -84,6 +84,9 @@ func TestTimeCommandFeedback(t *testing.T) {
 		{"time add 500", "commands.time.set.absolute", []protocol.Text{ow, longArg(1500)}, 1500, 0, wantDayTime(1500)},
 		{"time set noon", "commands.time.set.time_marker", []protocol.Text{ow, textArg("minecraft:noon")}, 6000, 0, wantDayTime(6000)},
 		{"time query time", "commands.time.query.absolute", []protocol.Text{ow, longArg(6000)}, -1, 0, nil},
+		{"time set 25000", "commands.time.set.absolute", []protocol.Text{ow, intArg(25000)}, 25000, 0, wantDayTime(25000)},
+		{"time of minecraft:overworld set roll_village_siege", "commands.time.set.time_marker", []protocol.Text{ow, textArg("minecraft:roll_village_siege")}, 42000, 0, wantDayTime(42000)},
+		{"time of minecraft:overworld set minecraft:wake_up_from_sleep", "commands.time.set.time_marker", []protocol.Text{ow, textArg("minecraft:wake_up_from_sleep")}, 48000, 0, wantDayTime(48000)},
 		{"time of minecraft:overworld set 1000", "commands.time.set.absolute", []protocol.Text{ow, intArg(1000)}, 1000, 0, wantDayTime(1000)},
 	}, false)
 
