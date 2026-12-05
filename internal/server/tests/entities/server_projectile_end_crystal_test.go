@@ -60,3 +60,25 @@ func TestAWindChargePassesThroughAnEndCrystal(t *testing.T) {
 		t.Errorf("removed=%v exploded=%v crystals left=%d, want the crystal standing", removed, exploded, left)
 	}
 }
+
+func TestOnlyFireLeavesAnEndCrystalStanding(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		kind  entity.ThrownKind
+		stand bool
+	}{
+		{"small fireball", entity.ThrownSmallFireball, true},
+		{"snowball", entity.ThrownSnowball, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			removed, exploded, left, _ := crystalFlight(t, 6, false, func(srv *server.Server) {
+				srv.ThrowThrown(tc.kind, 1.5, 70.5, 0.5, -90, 0, 0, 1)
+			})
+			if stood := !removed && !exploded && left == 1; stood != tc.stand {
+				t.Errorf("removed=%v exploded=%v crystals left=%d, want standing=%v", removed, exploded, left, tc.stand)
+			}
+		})
+	}
+}
