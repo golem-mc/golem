@@ -5311,3 +5311,14 @@ func (s *Server) ChunkIndexDrift() error {
 	}
 	return nil
 }
+
+func (s *Server) MannequinVelocityForTest(id int32) (vx, vy, vz float64) {
+	s.mannequinsMu.Lock()
+	defer s.mannequinsMu.Unlock()
+	for _, it := range s.mannequins {
+		if it.mannequin.ID == id {
+			return it.mannequin.VX, it.mannequin.VY, it.mannequin.VZ
+		}
+	}
+	return 0, 0, 0
+}

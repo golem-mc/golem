@@ -42,6 +42,13 @@ func smashFixtureOn(t *testing.T, cfg *config.Config) (srv *server.Server, attac
 
 func fallSixOnto(t *testing.T, srv *server.Server, attacker *servertest.Client, target int32) {
 	t.Helper()
+	fallSix(t, srv, attacker)
+	attacker.Attack(target)
+	attacker.Settle()
+}
+
+func fallSix(t *testing.T, srv *server.Server, attacker *servertest.Client) {
+	t.Helper()
 	attacker.MoveToGround(2.5, 72, 5.5, false)
 	attacker.MoveToGround(2.5, 69, 5.5, false)
 	attacker.MoveToGround(2.5, 66, 5.5, false)
@@ -49,8 +56,6 @@ func fallSixOnto(t *testing.T, srv *server.Server, attacker *servertest.Client, 
 	if got := srv.PlayerFallDistance("Fencer"); math.Abs(got-6) > 1e-9 {
 		t.Fatalf("the fall banked before the blow = %v, want 6", got)
 	}
-	attacker.Attack(target)
-	attacker.Settle()
 }
 
 func TestAMaceSmashAddsTheFallToTheBlow(t *testing.T) {
@@ -73,6 +78,50 @@ func TestAMaceSmashAddsTheFallToTheBlow(t *testing.T) {
 	attacker.Settle()
 	if got := srv.PlayerHealth("Fencer"); got != 20 {
 		t.Errorf("the attacker's health after landing = %v, want the whole 20", got)
+	}
+}
+
+func TestAMaceSmashOnAMannequin(t *testing.T) {
+	t.Parallel()
+	srv, attacker, watcher, golem := smashFixture(t)
+	bystander := srv.SpawnMannequinForTest(4.5, 64, 7.5)
+	victim := srv.SpawnMannequinForTest(2.5, 64, 5.5)
+	since := srv.TicksRun()
+	servertest.UntilTicks(t, srv, 100, "the mannequins land", func() bool { return srv.TicksRun() >= since+20 })
+	attacker.Settle()
+
+	heavy, _ := registry.SoundEventID(soundMaceSmashHeavy)
+	for _, tc := range []struct {
+		name   string
+		target int32
+	}{{"mannequin", victim}, {"golem", golem}} {
+		var lifted, heard, dust bool
+		fallSix(t, srv, attacker)
+		attacker.Attack(tc.target)
+		attacker.SettleAndCollect(func(id int32, data []byte) {
+			r := protocol.NewReader(data)
+			if id == protocol.IDPlaySetEntityMotion && r.ReadVarInt() == attacker.PlayerEntityID {
+				_, vy, _ := r.ReadLpVec3()
+				lifted = lifted || math.Abs(vy-0.01) < 1e-3
+			}
+		})
+		watcher.SettleAndCollect(func(id int32, data []byte) {
+			r := protocol.NewReader(data)
+			switch id {
+			case protocol.IDPlaySoundEffect:
+				heard = heard || r.ReadVarInt()-1 == heavy
+			case protocol.IDPlayWorldEvent:
+				dust = dust || r.ReadI32() == 2013
+			}
+		})
+		if tc.target == victim && (!lifted || !heard || !dust) {
+			t.Errorf("%s smash: attacker lifted %v, heavy sound %v, dust %v", tc.name, lifted, heard, dust)
+		}
+		if tc.target == golem {
+			if _, vy, _ := srv.MannequinVelocityForTest(bystander); vy < 0.5 {
+				t.Errorf("the mannequin beside the smashed golem rose at %v, want a smash's shove", vy)
+			}
+		}
 	}
 }
 
