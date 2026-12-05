@@ -27,9 +27,6 @@ var soundVariantRegistries = []string{
 	"minecraft:wolf_sound_variant",
 }
 
-// Inputs: each entry of the five registries is either flat (a cow's sounds) or
-// has adult_sounds and baby_sounds; every value is a sound event name. A
-// flat entry's sounds serve both ages. Any other shape stops the generation.
 func runSoundVariants(e *env) error {
 	dp, err := e.ref.DataPack()
 	if err != nil {

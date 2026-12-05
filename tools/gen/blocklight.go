@@ -19,28 +19,6 @@ func init() {
 	})
 }
 
-// Light emission and occlusion are set in the Blocks class of the client jar, not
-// in the reports, so it is decompiled and read as blocksounds does.
-//
-// Most blocks set .lightLevel(state -> N). The conditional forms handled are
-// litBlockEmission(N) (N when lit), CaveVines.emission (14 with berries), the
-// candle helper (3 * candles when lit), the respawn anchor (charges * N / 4),
-// the copper bulbs (15, 12, 8 or 4 by weathering, when lit), the sea pickle
-// (3 + 3 * pickles when waterlogged), the light block (its level property) and
-// the trial spawner and vault (by state, read from TrialSpawnerState and
-// VaultState). A block made with ofLegacyCopy/ofFullCopy and no lightLevel of its
-// own inherits the emission rule of the block it copies. Any other form prints a
-// warning so the gap shows.
-//
-// Occlusion comes from .noOcclusion() in the register call, the leaves, candle and
-// flower pot helpers, and the colour collections. Blocks with an empty collision
-// shape are transparent too, but NoCollision in registry/blocksupport_gen.go already has
-// them, so the Go accessor combines the two.
-
-// lightHelpers are the helpers whose body contributes noOcclusion and/or a
-// lightLevel to every block registered through them: whether blocks using the
-// helper are transparent, and whether they use the candle emission rule (lit ?
-// 3 * candles : 0).
 var lightHelpers = []struct {
 	name                  string
 	transparent, isCandle bool
@@ -50,23 +28,16 @@ var lightHelpers = []struct {
 	{"flowerPotProperties", true, false},
 }
 
-// occlusionExclude are the blocks whose noOcclusion flag should not make them
-// transparent for lighting. Tinted glass is the one vanilla block that calls
-// noOcclusion but blocks light fully; everything else that calls noOcclusion
-// lets light straight through.
 var occlusionExclude = map[string]bool{"tinted_glass": true}
 
-// lightFamilies are the ColorCollection fields that expand to one block per
-// dye colour.
 var lightFamilies = []string{"STAINED_GLASS", "STAINED_GLASS_PANE", "BED", "CARPET", "BANNER", "WALL_BANNER",
 	"DYED_CANDLE", "DYED_CANDLE_CAKE", "DYED_SHULKER_BOX"}
 
-// lightRule is how a block's emission is decided.
 type lightRule struct {
-	kind  string // const, lit, berries, candle, charge, pickle, level, trial, vault, unhandled
+	kind  string
 	value int
-	step  int    // pickle: emission per pickle
-	body  string // the unhandled form
+	step  int
+	body  string
 }
 
 var (
@@ -90,8 +61,6 @@ var (
 	bulbCase       = regexp.MustCompile(`case (\d+) -> (\d+);`)
 )
 
-// parseLightLevel reads the argument of .lightLevel(...) from a register call
-// body, or nil for no lightLevel.
 func parseLightLevel(args string) *lightRule {
 	loc := lightLevelCall.FindStringIndex(args)
 	if loc == nil {
@@ -135,12 +104,9 @@ func parseLightLevel(args string) *lightRule {
 	return &lightRule{kind: "unhandled", body: inner}
 }
 
-// lightOf reads the light rule and the transparency a declaration's body gives
-// its blocks, helpers included.
 func lightOf(body string) (*lightRule, bool) {
 	light := parseLightLevel(body)
 	transparent := strings.Contains(body, "noOcclusion()") || strings.Contains(body, "noCollision()")
-	// Helpers referenced by the body add their own light/occlusion.
 	for _, h := range lightHelpers {
 		if strings.Contains(body, h.name+"(") {
 			transparent = transparent || h.transparent
@@ -155,17 +121,14 @@ func lightOf(body string) (*lightRule, bool) {
 type lightEntry struct {
 	light       *lightRule
 	transparent bool
-	copyOf      string // the field an ofLegacyCopy/ofFullCopy declaration copies
+	copyOf      string
 }
 
-// parseDeclarations reads the (light rule, transparent) pair of every
-// declaration the pattern opens. A form the generator does not handle becomes
-// no rule, and the register calls report it.
 func parseDeclarations(text string, open *regexp.Regexp) (entries map[string]lightEntry, unhandled []string) {
 	entries = map[string]lightEntry{}
 	for _, loc := range open.FindAllStringSubmatchIndex(text, -1) {
 		name := text[loc[2]:loc[3]]
-		body := extractStatement(text, loc[1]-1) // from the open paren
+		body := extractStatement(text, loc[1]-1)
 		light, transparent := lightOf(body)
 		if light != nil && light.kind == "unhandled" {
 			unhandled = append(unhandled, name)
@@ -180,8 +143,6 @@ func parseDeclarations(text string, open *regexp.Regexp) (entries map[string]lig
 	return entries, unhandled
 }
 
-// inheritCopies gives every entry without a rule of its own the rule of the
-// field it copies, following chains of copies.
 func inheritCopies(entries ...map[string]lightEntry) {
 	find := func(field string) (lightEntry, bool) {
 		for _, m := range entries {
@@ -205,7 +166,6 @@ func inheritCopies(entries ...map[string]lightEntry) {
 	}
 }
 
-// parseTrialStates reads the light level of each TrialSpawnerState constant.
 func parseTrialStates(src string) (map[string]int, error) {
 	out := map[string]int{}
 	for _, m := range trialConst.FindAllStringSubmatch(src, -1) {
@@ -217,8 +177,6 @@ func parseTrialStates(src string) (map[string]int, error) {
 	return out, nil
 }
 
-// parseVaultStates reads the light level of each VaultState constant through
-// its LightLevel enum.
 func parseVaultStates(src string) (map[string]int, error) {
 	levels := map[string]int{}
 	for _, m := range vaultLevel.FindAllStringSubmatch(src, -1) {
@@ -238,9 +196,6 @@ func parseVaultStates(src string) (map[string]int, error) {
 	return out, nil
 }
 
-// parseCopperBulb reads the COPPER_BULB collection's weathering-dependent lit
-// emission: switch cases 1=unaffected, 2=exposed, 3=weathered, 4=oxidized. The
-// default branch throws, so only case N -> V is collected.
 func parseCopperBulb(text string) []int {
 	loc := copperBulbOpen.FindStringIndex(text)
 	if loc == nil {
@@ -253,8 +208,6 @@ func parseCopperBulb(text string) []int {
 	return []int{cases[1], cases[2], cases[3], cases[4]}
 }
 
-// familyMembers lists the names a ColorCollection field expands to, using the
-// block report as the source of truth for what exists.
 func familyMembers(field string, report vanilla.Blocks) []string {
 	base := strings.TrimPrefix(strings.ToLower(field), "dyed_")
 	var names []string
@@ -269,9 +222,6 @@ func familyMembers(field string, report vanilla.Blocks) []string {
 	return names
 }
 
-// weatheringMembers lists the names a WeatheringCopperCollection field expands
-// to: the base block, its weathering variants and the waxed versions of all
-// four.
 func weatheringMembers(base string, report vanilla.Blocks) []string {
 	var names []string
 	for _, prefix := range copperPrefixes() {
@@ -282,8 +232,6 @@ func weatheringMembers(base string, report vanilla.Blocks) []string {
 	return names
 }
 
-// weatheringOf is the weathering index (0 unaffected, 1 exposed, 2 weathered, 3
-// oxidized) of a copper bulb name, ignoring waxing.
 func weatheringOf(name string) int {
 	n := strings.TrimPrefix(strings.TrimPrefix(name, "minecraft:"), "waxed_")
 	for i, prefix := range weatheringPrefixes {
@@ -299,7 +247,6 @@ type lightTables struct {
 	transparent map[string]bool
 }
 
-// add records the light rule and transparency of every name.
 func (t lightTables) add(names []string, entry lightEntry) {
 	for _, name := range names {
 		if entry.light != nil {
@@ -361,8 +308,6 @@ func runBlockLight(e *env) error {
 			t.add(members(field), entries[field])
 		}
 	}
-	// A register call is one block; a few fields are ColorCollections that
-	// expand to a block per dye colour.
 	plainOrFamily := func(field string) []string {
 		if slices.Contains(lightFamilies, field) {
 			return familyMembers(field, report)
@@ -373,14 +318,12 @@ func runBlockLight(e *env) error {
 	forFields(collections, plainOrFamily)
 	forFields(weathering, func(field string) []string { return weatheringMembers(strings.ToLower(field), report) })
 
-	// Copper bulbs: lit emission depends on weathering.
 	if bulbLevels != nil {
 		for _, name := range weatheringMembers("copper_bulb", report) {
 			t.emission[name] = lightRule{kind: "lit", value: bulbLevels[weatheringOf(name)]}
 		}
 	}
 
-	// Split the emission rules into the tables the Go side reads.
 	tables := map[string]map[string]int{"const": {}, "lit": {}, "berries": {}, "charge": {}}
 	candles := map[string]bool{}
 	levelBlocks := map[string]bool{}

@@ -7,16 +7,11 @@ import (
 	"iter"
 )
 
-// Ordered is a JSON object that remembers the order of its keys. Several
-// generators write their output in the order the vanilla reports list things,
-// which a Go map would lose.
 type Ordered[V any] struct {
 	keys   []string
 	values map[string]V
 }
 
-// UnmarshalJSON reads an object, keeping the first position of a repeated key
-// and the last value.
 func (o *Ordered[V]) UnmarshalJSON(data []byte) error {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	tok, err := dec.Token()
@@ -50,19 +45,15 @@ func (o *Ordered[V]) UnmarshalJSON(data []byte) error {
 	return err
 }
 
-// Keys lists the keys in file order. The slice is shared; do not modify it.
 func (o Ordered[V]) Keys() []string { return o.keys }
 
-// Len is the number of keys.
 func (o Ordered[V]) Len() int { return len(o.keys) }
 
-// Get returns the value of a key.
 func (o Ordered[V]) Get(key string) (V, bool) {
 	v, ok := o.values[key]
 	return v, ok
 }
 
-// All iterates the pairs in file order.
 func (o Ordered[V]) All() iter.Seq2[string, V] {
 	return func(yield func(string, V) bool) {
 		for _, k := range o.keys {

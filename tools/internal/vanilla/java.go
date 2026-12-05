@@ -12,20 +12,13 @@ import (
 	"strings"
 )
 
-// quickJVM are the flags for a JVM that lives a few seconds: the C1 compiler
-// alone and one GC thread, so that several of them can start side by side
-// without fighting over the cores.
 var quickJVM = []string{"-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "-XX:-UsePerfData"}
 
-// JavaOptions tune one run of a Java helper.
 type JavaOptions struct {
-	// Xmx is the heap limit, such as "1g"; empty leaves the JVM's default.
-	Xmx string
-	// Args follow the source file on the command line.
+	Xmx  string
 	Args []string
 }
 
-// Classpath is the server jar followed by the library jars, as absolute paths.
 func (r Ref) Classpath() (string, error) {
 	jar, err := filepath.Abs(r.ServerJar())
 	if err != nil {
@@ -55,11 +48,6 @@ func (r Ref) Classpath() (string, error) {
 	return strings.Join(append([]string{jar}, jars...), string(os.PathListSeparator)), nil
 }
 
-// RunJava runs a single-file Java program against the server's classes and
-// returns what it printed. The server's bootstrap writes a logs/ directory
-// into wherever it runs, so the program runs in a throwaway one; its output
-// reaches standard output wrapped by the server's logger, as
-// "[time] [main/INFO]: [STDOUT]: <line>".
 func (r Ref) RunJava(source string, o JavaOptions) (string, error) {
 	if _, err := exec.LookPath("java"); err != nil {
 		return "", errors.New("java is not on the PATH; the gen tasks provide it through mise (java = temurin-25)")

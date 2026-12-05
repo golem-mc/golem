@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/tools/internal/vanilla"
 )
 
-// transformerTables reads the data-driven replacements of AxeItem and ShovelItem.
-// vanilla: BlockTransformer, RuleBasedBlockStateProvider, CopyPropertiesProvider
 func transformerTables(e *env) (map[string]map[string]string, bool) {
 	dp, err := e.ref.DataPack()
 	if err != nil {

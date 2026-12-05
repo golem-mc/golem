@@ -18,10 +18,6 @@ import (
 	"github.com/golem-mc/golem/tools/internal/vanilla"
 )
 
-// setup downloads the server, the client jar the generators read (without its
-// libraries or assets: client-setup fetches those) and the decompiler, and
-// writes the files that let a probe log in to the server: it runs offline and
-// unauthenticated, and is never meant to face the network.
 func setup(f *vanilla.Fetcher, cfg config, cfrURL, cfrSHA1 string, stdout io.Writer) error {
 	if err := os.MkdirAll(cfg.dir, 0o755); err != nil {
 		return err
@@ -56,7 +52,6 @@ func setup(f *vanilla.Fetcher, cfg config, cfrURL, cfrSHA1 string, stdout io.Wri
 	return nil
 }
 
-// javaIn runs java in the reference directory with the terminal attached.
 func javaIn(cfg config, stdout, stderr io.Writer, args ...string) error {
 	if _, err := os.Stat(cfg.serverJar()); err != nil {
 		return fmt.Errorf("%s is missing, run `mise run reference:setup` first", cfg.serverJar())
@@ -67,10 +62,6 @@ func javaIn(cfg config, stdout, stderr io.Writer, args ...string) error {
 	return runForwarding(cmd)
 }
 
-// runForwarding runs cmd and passes SIGINT and SIGTERM on to it. The JVM is
-// the last of mise, go run, this tool and java, so a signal sent to any of the
-// first three (a CI cancel, `kill`) would otherwise leave it running with its
-// port taken.
 func runForwarding(cmd *exec.Cmd) error {
 	if err := cmd.Start(); err != nil {
 		return err
@@ -82,8 +73,6 @@ func runForwarding(cmd *exec.Cmd) error {
 	return err
 }
 
-// forwardSignals sends the interrupts and terminations this process gets to
-// p until done is closed.
 func forwardSignals(p *os.Process, done <-chan struct{}) {
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
@@ -100,27 +89,15 @@ func forwardSignals(p *os.Process, done <-chan struct{}) {
 	}()
 }
 
-// runServer runs the server. The port is passed on the command line as well as
-// written to server.properties, so REFERENCE_PORT picks it at run time too:
-// several worktrees can each run their own reference server without editing
-// the server.properties setup wrote. extra goes to the server as it is.
 func runServer(cfg config, extra []string, stdout, stderr io.Writer) error {
 	args := append([]string{"-Xmx1G", "-jar", filepath.Base(cfg.serverJar()), "--port", strconv.Itoa(cfg.port)}, extra...)
 	return javaIn(cfg, stdout, stderr, append(args, "nogui")...)
 }
 
-// runReports runs the data generator built into the server jar, which writes
-// out the registries the client keeps to itself (entity types above all) and
-// every packet ID. The bundler unpacks the server's own jar and libraries on
-// the way, which is what the generators read.
 func runReports(cfg config, stdout, stderr io.Writer) error {
 	return javaIn(cfg, stdout, stderr, "-DbundlerMainClass=net.minecraft.data.Main", "-jar", filepath.Base(cfg.serverJar()), "--reports")
 }
 
-// dump starts the server, has the probe join it and save the registries and
-// tags the server sends, and stops it: the input of `gen registries`, written
-// to <dir>/registries.json. It has to come from a running server, not the data
-// pack in the jar (see tools/gen/registries.go).
 func dump(cfg config, stdout, stderr io.Writer) error {
 	if _, err := os.Stat(cfg.serverJar()); err != nil {
 		return fmt.Errorf("%s is missing, run `mise run reference:setup` first", cfg.serverJar())
@@ -134,8 +111,6 @@ func dump(cfg config, stdout, stderr io.Writer) error {
 		return err
 	}
 	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(cfg.port))
-	// waitForPort would take any listener for the server it starts, and the
-	// probe would dump that one while this one dies on "address already in use".
 	if c, err := net.DialTimeout("tcp", addr, time.Second); err == nil {
 		c.Close()
 		return fmt.Errorf("something already listens on %s: stop it, or set REFERENCE_PORT to a free port", addr)
@@ -156,14 +131,11 @@ func dump(cfg config, stdout, stderr io.Writer) error {
 	if err := server.Start(); err != nil {
 		return err
 	}
-	// exited closes when the server is gone, so that waitForPort and the
-	// cleanup below can both see it; exitErr is valid after that.
 	exited := make(chan struct{})
 	var exitErr error
 	go func() { exitErr = server.Wait(); close(exited) }()
 	forwardSignals(server.Process, exited)
 	defer func() {
-		// The console's stop saves the world and exits; kill it if it will not.
 		_, _ = io.WriteString(stdin, "stop\n")
 		select {
 		case <-exited:
@@ -182,8 +154,6 @@ func dump(cfg config, stdout, stderr io.Writer) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	// The probe writes nothing when it saw no registries, so a file left by an
-	// earlier run must not pass for this run's.
 	if err := os.Remove(out); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -205,8 +175,6 @@ func dump(cfg config, stdout, stderr io.Writer) error {
 	return nil
 }
 
-// waitForPort polls until addr accepts a connection, the server exits (an
-// error, with its exit status read from exitErr) or the time runs out.
 func waitForPort(addr string, limit time.Duration, exited <-chan struct{}, exitErr *error) error {
 	deadline := time.Now().Add(limit)
 	for time.Now().Before(deadline) {

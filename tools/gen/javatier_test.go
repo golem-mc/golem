@@ -8,9 +8,6 @@ import (
 	"testing"
 )
 
-// java installs a stand-in java that prints the given output for each helper
-// (name without .java), each line wrapped as the server's logger wraps it, and
-// the server jar the runner insists on.
 func (w *workspace) java(helpers map[string]string) {
 	w.t.Helper()
 	w.serverJar(nil)
@@ -29,7 +26,6 @@ func (w *workspace) java(helpers map[string]string) {
 	w.t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
-// blockNames lists n synthetic block names.
 func blockNames(n int) []string {
 	names := make([]string, n)
 	for i := range names {
@@ -38,7 +34,6 @@ func blockNames(n int) []string {
 	return names
 }
 
-// each prints a line per name.
 func each(names []string, format string) string {
 	var b strings.Builder
 	for _, n := range names {
@@ -47,8 +42,6 @@ func each(names []string, format string) string {
 	return b.String()
 }
 
-// oneStateBlocks is a block report of n blocks with one state each, the state
-// ID the block's index.
 func oneStateBlocks(n int) string {
 	blocks := map[string]any{}
 	for i, name := range blockNames(n) {

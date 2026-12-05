@@ -18,19 +18,6 @@ func init() {
 	})
 }
 
-// Inputs: the data pack's enchantment files, and the registry's entry list from
-// registry/registries_gen.go (the server's registration order, so the numeric IDs).
-//
-// The data pack ships more enchantment files than the server registers; only
-// registered ones are read, and the header names the rest. The components of each
-// "effects" map that this server evaluates become the typed tree of
-// registry/enchantments.go and the rest are named in the header. An effect or
-// condition type the tree cannot represent stops the generation: a version that
-// grew one needs the tree grown to fit it.
-
-// enchComponents are the components the tree carries, by their file names and
-// the fields of the generated struct they land in, in the order they are
-// written.
 var enchComponents = []struct{ name, field string }{
 	{"minecraft:damage", "Damage"},
 	{"minecraft:knockback", "Knockback"},
@@ -65,8 +52,6 @@ var enchComponents = []struct{ name, field string }{
 	{"minecraft:smash_damage_per_fallen_block", "SmashDamagePerFallenBlock"},
 }
 
-// enchEntityEffects are the entity effects the tree carries; omitted effects
-// are named in the generated header.
 var enchEntityEffects = map[string]bool{
 	"minecraft:ignite": true, "minecraft:apply_mob_effect": true,
 	"minecraft:damage_entity": true, "minecraft:change_item_damage": true,
@@ -97,8 +82,6 @@ var enchConditionKinds = map[string]bool{
 	"minecraft:enchantment_active_check": true,
 }
 
-// enchantmentWriter holds what the walk over one data pack collects on the
-// side: the effects the tree has no shape for.
 type enchantmentWriter struct {
 	skippedEffects []string
 	codec          lootCodec
@@ -109,7 +92,6 @@ func noShape(format string, args ...any) {
 	fail("%s; the generated tree has no shape for it", fmt.Sprintf(format, args...))
 }
 
-// enchNum is one float as a Go float32 literal, whole numbers whole.
 func enchNum(v any) string {
 	f, ok := asNum(v)
 	if !ok {
@@ -121,8 +103,6 @@ func enchNum(v any) string {
 	return gogen.Float(f)
 }
 
-// levelValue is one level-based value as Go, the bare number the constant
-// variant.
 func levelValue(v any) string {
 	if _, isNumber := asNum(v); isNumber {
 		return fmt.Sprintf("&EnchLevelValue{Kind: EnchValueConstant, Constant: %s}", enchNum(v))
@@ -158,12 +138,10 @@ func levelValue(v any) string {
 		return fmt.Sprintf("&EnchLevelValue{Kind: EnchValueLookup, Values: []float32{%s}, Fallback: %s}",
 			strings.Join(values, ", "), levelValue(o.field("fallback")))
 	}
-	// exponent
 	return fmt.Sprintf("&EnchLevelValue{Kind: EnchValueExponent, ExpBase: %s, ExpPower: %s}",
 		levelValue(o.field("base")), levelValue(o.field("power")))
 }
 
-// field is a required value of any shape.
 func (o obj) field(key string) any {
 	v, ok := o[key]
 	if !ok {
@@ -172,7 +150,6 @@ func (o obj) field(key string) any {
 	return v
 }
 
-// unknownKeys fails on a predicate carrying keys beyond the allowed ones.
 func unknownKeys(predicate obj, what string, allowed ...string) {
 	var unknown []string
 	for k := range predicate {
@@ -186,7 +163,6 @@ func unknownKeys(predicate obj, what string, allowed ...string) {
 	}
 }
 
-// condition is one condition as Go, the variants the tree carries.
 func enchCondition(c obj) string {
 	if c == nil {
 		return "nil"
@@ -331,9 +307,6 @@ func enchCondition(c obj) string {
 	return fmt.Sprintf("&EnchCondition{Kind: %s, Terms: []*EnchCondition{%s}}", name, strings.Join(terms, ", "))
 }
 
-// asksAfterBody reports whether an entity_properties predicate asks after
-// what only a snapshot of the wearer knows: movement, the block under it, its
-// age, or a flag besides the user-state ones.
 func asksAfterBody(predicate, flags obj) bool {
 	if slices.ContainsFunc([]string{"minecraft:movement_affected_by", "minecraft:movement", "minecraft:periodic_tick"}, predicate.has) {
 		return true
@@ -346,8 +319,6 @@ func asksAfterBody(predicate, flags obj) bool {
 	return false
 }
 
-// enchEntityState is the user-state predicate of an entity_properties
-// condition: vehicle, flags and player data. False when it asks for none.
 func enchEntityState(p obj) (string, bool) {
 	var fields []string
 	if v, ok := p.obj("minecraft:vehicle"); ok {
@@ -387,7 +358,6 @@ func enchEntityState(p obj) (string, bool) {
 	return "&EnchEntityState{" + strings.Join(fields, ", ") + "}", true
 }
 
-// enchLocation carries sky visibility and a block tag, refusing richer predicates.
 func enchLocation(p obj) string {
 	unknownKeys(p, "an enchantment location", "can_see_sky", "block")
 	var fields []string
@@ -405,8 +375,6 @@ func enchLocation(p obj) string {
 	return strings.Join(fields, ", ")
 }
 
-// valueEffect is one value effect as Go; remove_binomial's field is the
-// chance, multiply's the factor, the others' the value.
 func valueEffect(e obj) string {
 	kind, _ := e["type"].(string)
 	goKind, ok := enchEffectKinds[kind]
@@ -430,8 +398,6 @@ func valueEffect(e obj) string {
 	return fmt.Sprintf("EnchEffect{Kind: %s, Value: %s}", goKind, levelValue(e.field(field)))
 }
 
-// entityEffect is one entity effect's EnchEntityEffect fields as Go, or "" and
-// false for one the tree does not carry, named in the header.
 func (w *enchantmentWriter) entityEffect(e obj, where string) (string, bool) {
 	kind, _ := e["type"].(string)
 	if !enchEntityEffects[kind] {
@@ -440,7 +406,6 @@ func (w *enchantmentWriter) entityEffect(e obj, where string) (string, bool) {
 	}
 	switch kind {
 	case "minecraft:explode":
-		// Only the wind-burst shape is interpreted by the server adapter.
 		unknownKeys(e, "an explode effect", "type", "radius", "knockback_multiplier", "block_interaction", "immune_blocks", "small_particle", "large_particle", "sound")
 		if e.str("block_interaction") != "trigger" || e.str("immune_blocks") != "#minecraft:blocks_wind_charge_explosions" ||
 			e.str("sound") != "minecraft:entity.wind_charge.wind_burst" {
@@ -456,8 +421,6 @@ func (w *enchantmentWriter) entityEffect(e obj, where string) (string, bool) {
 		return fmt.Sprintf("Explode: &EnchExplode{Radius: %s, KnockbackMultiplier: %s, BlockInteraction: %q, ImmuneBlocks: %q}",
 			levelValue(e.field("radius")), levelValue(e.field("knockback_multiplier")), e.str("block_interaction"), strings.TrimPrefix(e.str("immune_blocks"), "#")), true
 	case "minecraft:all_of":
-		// The sub-effects land in one struct, each in the field of its own
-		// kind; two of a kind would overwrite one another.
 		var parts, fields []string
 		for _, x := range e.list("effects") {
 			if p, ok := w.entityEffect(asObj(x, "an entity effect"), where); ok {
@@ -485,7 +448,6 @@ func (w *enchantmentWriter) entityEffect(e obj, where string) (string, bool) {
 		return fmt.Sprintf("SummonEntity: %q", name), true
 	case "minecraft:play_sound":
 		unknownKeys(e, "a play sound effect", "type", "sound", "volume", "pitch")
-		// A list of sounds is picked by level.
 		var sound string
 		if names, ok := e["sound"].([]any); ok {
 			var quoted []string
@@ -516,7 +478,6 @@ func (w *enchantmentWriter) entityEffect(e obj, where string) (string, bool) {
 		return "ApplyExhaustion: " + levelValue(e.field("amount")), true
 	case "minecraft:apply_impulse":
 		unknownKeys(e, "an apply impulse effect", "type", "direction", "coordinate_scale", "magnitude")
-		// The tree carries only the look itself, direction (0, 0, 1) in the look's frame.
 		if d := vec3(e.list("direction")); d != "[3]float32{0, 0, 1}" {
 			noShape("an apply_impulse with direction %s", d)
 		}
@@ -530,8 +491,6 @@ func (w *enchantmentWriter) entityEffect(e obj, where string) (string, bool) {
 	case "minecraft:change_item_damage":
 		return "ChangeItemDamage: " + levelValue(e.field("amount")), true
 	}
-	// The one effect left on the body by name; a tag or a list of them is a
-	// shape the tree does not carry, so the generation stops on it.
 	toApply, ok := e["to_apply"].(string)
 	if !ok || strings.HasPrefix(toApply, "#") {
 		noShape("apply_mob_effect whose to_apply is %v", e["to_apply"])
@@ -541,7 +500,6 @@ func (w *enchantmentWriter) entityEffect(e obj, where string) (string, bool) {
 		levelValue(e.field("min_duration")), levelValue(e.field("max_duration"))), true
 }
 
-// vec3 is a three-number list as a Go [3]float32.
 func vec3(l []any) string {
 	if len(l) != 3 {
 		noShape("a vector of %d numbers", len(l))
@@ -549,8 +507,6 @@ func vec3(l []any) string {
 	return fmt.Sprintf("[3]float32{%s, %s, %s}", enchNum(l[0]), enchNum(l[1]), enchNum(l[2]))
 }
 
-// targeted is one post-attack effect as Go, or false for one whose effect the
-// tree does not carry.
 func (w *enchantmentWriter) targeted(entry obj, component string) (string, bool) {
 	effect, ok := w.entityEffect(asObj(entry.field("effect"), "an effect"), component)
 	if !ok {
@@ -561,8 +517,6 @@ func (w *enchantmentWriter) targeted(entry obj, component string) (string, bool)
 		entry.str("enchanted"), entry.str("affected"), effect, enchCondition(requirements)), true
 }
 
-// enchItems is the item registry's names, set by runEnchantments for the
-// match_tool check; nil skips it.
 var enchItems map[string]bool
 
 func runEnchantments(e *env) error {
@@ -687,8 +641,6 @@ func runEnchantments(e *env) error {
 				}
 				literal = "[]protocol.SoundHolder{" + strings.Join(kept, ", ") + "}"
 			case "minecraft:attributes":
-				// The id is required: the codec reads it with no default,
-				// and the equipment walk builds the modifier's own id from it.
 				var attrs []string
 				for _, x := range list {
 					a := asObj(x, "an attribute effect")

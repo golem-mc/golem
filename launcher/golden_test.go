@@ -14,14 +14,11 @@ import (
 
 var updateGolden = flag.Bool("update", false, "rewrite testdata/*.golden from the output")
 
-// stoppedClock never moves, so every step takes 0.0s.
 type stoppedClock struct{}
 
 func (stoppedClock) Now() time.Time                     { return time.Unix(0, 0) }
 func (stoppedClock) Every(time.Duration, func()) func() { return func() {} }
 
-// plainGolden runs each command line on f in plain mode and compares what
-// it printed with testdata/name.golden; the fixture's directory reads $DIR.
 func plainGolden(t *testing.T, f *fixture, name string, commands ...string) {
 	t.Helper()
 	t.Setenv("NO_COLOR", "")
@@ -104,8 +101,6 @@ func TestGoldenCacheClean(t *testing.T) {
 	plainGolden(t, f, "cache-clean", "cache clean", "cache clean -color=sometimes")
 }
 
-// TestGoldenRun builds a local checkout and hands over to the server after
-// one summary line.
 func TestGoldenRun(t *testing.T) {
 	f := newFixture(t, `{"server": "./srv", "plugins": ["example.com/shops@v1.2.0"]}`)
 	srv := filepath.Join(f.dir, "srv")
@@ -131,8 +126,6 @@ func TestGoldenRun(t *testing.T) {
 	}
 }
 
-// TestColorFlag checks -color=always paints a pipe, and that colour stays
-// off without it.
 func TestColorFlag(t *testing.T) {
 	f := newFixture(t, `{"server": "v1.0.0", "plugins": ["example.com/shops@v1.0.0"]}`)
 	latestServerOverride = func(context.Context) (string, error) { return "v1.5.0", nil }
@@ -172,8 +165,6 @@ func TestColorFlag(t *testing.T) {
 	}
 }
 
-// TestGoldenRunOutdated starts with a newer server and plugin out: the
-// notices print after the steps, before the summary.
 func TestGoldenRunOutdated(t *testing.T) {
 	f := newStartFixture(t, `{"server": "v1.0.0", "plugins": ["example.com/shops@v1.0.0"]}`, "v1.5.0", "v1.5.0")
 	plainGolden(t, f.fixture, "run-outdated", "")

@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// loggingHost is a host that logs through the console from inside its calls,
-// as the server's commands and shutdown do.
 type loggingHost struct {
 	session *Session
 	stopped chan struct{}
@@ -36,10 +34,6 @@ func (h *loggingHost) Stop() {
 	close(h.stopped)
 }
 
-// servedWithin runs an editing console over the input with a host that
-// logs from inside its calls, and fails if the console does not finish
-// reading it in time: a host call made while the console held its own lock
-// would wait forever on the log line it writes.
 func servedWithin(t *testing.T, input string) (*loggingHost, string) {
 	t.Helper()
 	var out bytes.Buffer
@@ -59,9 +53,6 @@ func servedWithin(t *testing.T, input string) (*loggingHost, string) {
 	return host, out.String()
 }
 
-// TestACommandThatLogsDoesNotHangTheConsole runs a line whose command logs,
-// the way /stop does, and holds that the console carries on and prints both
-// the log line and the answer.
 func TestACommandThatLogsDoesNotHangTheConsole(t *testing.T) {
 	_, out := servedWithin(t, "stop\r")
 	if !strings.Contains(out, "ran stop") || !strings.Contains(out, "done") {
@@ -69,9 +60,6 @@ func TestACommandThatLogsDoesNotHangTheConsole(t *testing.T) {
 	}
 }
 
-// TestCtrlCStopsTheServerFromATerminal presses Ctrl-C and holds that the
-// host is told to stop without the console hanging on the shutdown's own
-// log line.
 func TestCtrlCStopsTheServerFromATerminal(t *testing.T) {
 	host, _ := servedWithin(t, "\x03")
 	select {
@@ -81,7 +69,6 @@ func TestCtrlCStopsTheServerFromATerminal(t *testing.T) {
 	}
 }
 
-// TestTabCompletionThatLogsDoesNotHang completes while the host logs.
 func TestTabCompletionThatLogsDoesNotHang(t *testing.T) {
 	servedWithin(t, "st\t")
 }

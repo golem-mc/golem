@@ -1,13 +1,4 @@
 // Command release signs a release's SHA256SUMS for the launcher
-// (launcher/release.go) and makes the signing key:
-//
-//	go run ./tools/release sign SHA256SUMS SHA256SUMS.sig   # RELEASE_SIGNING_KEY signs
-//	go run ./tools/release keygen | gh secret set RELEASE_SIGNING_KEY
-//
-// GoReleaser (.goreleaser.yaml) builds the binaries and runs sign. keygen
-// writes the private key to standard output only, so it can be piped straight
-// into the secret, and the public key, which goes in the launcher's
-// releaseKey, to standard error.
 package main
 
 import (
@@ -35,8 +26,6 @@ func main() {
 	}
 }
 
-// sign writes the base64 Ed25519 signature of file, made with the base64 seed
-// in RELEASE_SIGNING_KEY, to sigFile.
 func sign(file, sigFile string) error {
 	seed := os.Getenv("RELEASE_SIGNING_KEY")
 	if seed == "" {

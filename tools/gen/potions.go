@@ -16,12 +16,6 @@ func init() {
 	})
 }
 
-// Potions and brewings are set in the server's Java code (Potions.java), in no
-// report or data pack file, so the helper boots the registries and asks every
-// potion. The report's minecraft:potion entries are the cross-check: IDs and names
-// must match, and the size must equal internal/protocol/ids.go's RegistrySizePotion, the
-// bound the raw component reader checks a potion ID against.
-
 type potionEffect struct {
 	id                           string
 	amplifier, duration          int

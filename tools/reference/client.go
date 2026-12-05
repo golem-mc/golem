@@ -13,13 +13,10 @@ import (
 	"github.com/google/uuid"
 )
 
-// assetHost serves the asset objects by hash. A variable so a test can point
-// it elsewhere.
 var assetHost = "https://resources.download.minecraft.net"
 
 func (c config) clientDir() string { return filepath.Join(c.dir, "client") }
 
-// clientMeta is the version metadata, kept beside the client's files.
 func clientMeta(f *vanilla.Fetcher, cfg config) (*vanilla.VersionMeta, error) {
 	path := filepath.Join(cfg.clientDir(), cfg.version+".json")
 	if raw, err := os.ReadFile(path); err == nil {
@@ -39,9 +36,6 @@ func clientMeta(f *vanilla.Fetcher, cfg config) (*vanilla.VersionMeta, error) {
 	return meta, os.WriteFile(path, meta.Raw, 0o644)
 }
 
-// clientSetup downloads the official client into <dir>/client: the jar, its
-// libraries and its assets, sounds left out (most of the assets by size and
-// nothing a smoke test needs; the client logs their absence and carries on).
 func clientSetup(f *vanilla.Fetcher, cfg config, stdout io.Writer) error {
 	meta, err := clientMeta(f, cfg)
 	if err != nil {
@@ -97,10 +91,6 @@ func clientSetup(f *vanilla.Fetcher, cfg config, stdout io.Writer) error {
 	return nil
 }
 
-// clientCommand is the command line that starts the client offline and has it
-// join address straight away. With CLIENTCTL=1 the clientctl agent rides along:
-// it answers HTTP on 127.0.0.1 with the client's own state and actions, so a
-// test can drive the game instead of typing keystrokes at it.
 func clientCommand(cfg config, meta *vanilla.VersionMeta, address, username string, env func(string) string) ([]string, error) {
 	dir, err := filepath.Abs(cfg.clientDir())
 	if err != nil {
@@ -113,8 +103,6 @@ func clientCommand(cfg config, meta *vanilla.VersionMeta, address, username stri
 		}
 	}
 	classpath = append(classpath, filepath.Join(dir, "client.jar"))
-	// The UUID an offline-mode server derives from the name, which the server
-	// uses whatever the client says; any UUID would do for the client itself.
 	id := uuid.NewMD5(uuid.NameSpaceDNS, []byte("OfflinePlayer:"+username))
 	cmd := []string{"java", "-Xmx2G"}
 	if env("CLIENTCTL") == "1" {
@@ -146,8 +134,6 @@ func clientCommand(cfg config, meta *vanilla.VersionMeta, address, username stri
 	return cmd, nil
 }
 
-// clientRun starts the client, which needs a display: on a machine without one
-// the client:run task starts Xvfb with Mesa's software OpenGL first.
 func clientRun(cfg config, address, username string) error {
 	meta, err := clientMeta(vanilla.NewFetcher(os.Stderr), cfg)
 	if err != nil {
@@ -164,18 +150,12 @@ func clientRun(cfg config, address, username string) error {
 	if err := os.MkdirAll(gameDir, 0o755); err != nil {
 		return err
 	}
-	// A first start shows an accessibility screen that holds up the quick join
-	// until someone clicks past it, and a window without focus (which one under
-	// Xvfb never has) pauses the game.
 	options := filepath.Join(gameDir, "options.txt")
 	if _, err := os.Stat(options); err != nil {
 		if err := os.WriteFile(options, []byte("onboardAccessibility:false\npauseOnLostFocus:false\n"), 0o644); err != nil {
 			return err
 		}
 	}
-	// The client writes its logs/ and crash reports into the directory it is
-	// started from, so it is started from its own game directory rather than
-	// the repository's root.
 	c := exec.Command(cmd[0], cmd[1:]...)
 	c.Dir = gameDir
 	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr

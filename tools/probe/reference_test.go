@@ -39,7 +39,6 @@ func configurationReference(t *testing.T) vanilla.Ref {
 	if err := os.MkdirAll(filepath.Dir(ref.ReportPath("packets.json")), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// 26.3's configuration IDs.
 	if err := os.WriteFile(ref.ReportPath("packets.json"), []byte(`{
 		"handshake":{"serverbound":{"minecraft:intention":{"protocol_id":0}}},
 		"login":{
@@ -71,8 +70,6 @@ func TestReferenceProfileUsesSelectedReleaseAndRejectsMissingPackets(t *testing.
 		t.Errorf("profile = %+v", p)
 	}
 
-	// A play probe still uses the implemented protocol even with reference
-	// variables set, since its play layouts have not been migrated yet.
 	t.Setenv("CONFIG_ONLY", "")
 	p, err = profileFromEnv()
 	if err != nil || p.protocol != protocol.Version || p.configuration || p.incoming(15) != 15 {

@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/tools/internal/vanilla"
 )
 
-// The generators here read facts that live in the server's Java code, in no
-// report or data pack file, by asking every block, item or table of the
-// booted registries (the programs under tools/java).
-
 func init() {
 	for _, g := range []generator{
 		{"blockresistance", "registry/blockresistance_gen.go: every block's explosion resistance", runBlockResistance},
@@ -46,9 +42,6 @@ var (
 	hardnessLine     = regexp.MustCompile(`(?m)(minecraft:[a-z0-9_]+) ([0-9.E+-]+)$`)
 	requiresToolLine = regexp.MustCompile(`(?m)(minecraft:[a-z0-9_]+) (true|false)$`)
 )
-
-// The server's registries hold the answers; what each helper prints is the
-// block or item name followed by the value.
 
 func runBlockResistance(e *env) error {
 	lines, err := e.asked("BlockResistance", resistanceLine)
@@ -221,7 +214,6 @@ var compostLayers = [ItemCount]LootNumber{
 	return e.emit("registry/blockuse_gen.go", f)
 }
 
-// toolConversionDocs name the four tables and say what each is.
 var toolConversionDocs = []struct{ kind, variable, doc string }{
 	{"STRIP", "AxeStrippables", "is AxeItem.STRIPPABLES: a log, wood, stem, hyphae or\n// bamboo block and its stripped form, which keeps only the axis."},
 	{"SCRAPE", "CopperScraped", "is WeatheringCopper.PREVIOUS_BY_BLOCK: an oxidised\n// copper block and the block one stage less oxidised."},
@@ -357,11 +349,6 @@ var fireBurnOdds = [BlockCount]int{
 	return e.emit("registry/flammability_gen.go", f)
 }
 
-// The flag is set on the block properties the vanilla blocks are built with, so
-// the helper asks every block's default state. LavaFluid's random tick reads it to
-// pick which blocks a fire may stand beside; FireBlock's flammability table is not
-// the same set (doors, chests and TNT carry the flag without ignite odds, flowers
-// and hay carry odds without the flag).
 func runIgnitedByLava(e *env) error {
 	lines, err := e.asked("BlockIgnitedByLava", blockNameLine)
 	if err != nil {
@@ -398,9 +385,6 @@ func runBlockItems(e *env) error {
 	if err := needAtLeast(len(states), 1000, "CLONE lines"); err != nil {
 		return err
 	}
-	// A block whose every state picks the same item is tabled by name; the
-	// ones that differ per state (the piston head: sticky or not) by block and
-	// props, in the sorted form registry.BlockStateName returns.
 	byBlock, byState := map[string]string{}, map[string]string{}
 	for block, entries := range states {
 		items := map[string]bool{}
@@ -450,8 +434,6 @@ var CloneItemStates = map[string]string{
 }
 
 func runBlockDrops(e *env) error {
-	// Hardness and the tool requirement are set in the server's Java code, in
-	// no report, so two helpers ask every block.
 	hardnessOut, err := e.java("BlockHardness", vanilla.JavaOptions{})
 	if err != nil {
 		return err

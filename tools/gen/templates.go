@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// packTemplates validates and packs a fixed set of gzipped data-pack templates.
 func packTemplates(e *env, glob string, want int, out string, check func(name string, tag nbt.Compound) error) error {
 	dp, err := e.ref.DataPack()
 	if err != nil {

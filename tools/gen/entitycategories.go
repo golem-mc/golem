@@ -14,8 +14,6 @@ func init() {
 	})
 }
 
-// entityCategoryDecl matches one registration in EntityTypes: the type's
-// EntityTypeIds constant and the MobCategory its builder names.
 var entityCategoryDecl = regexp.MustCompile(`register\(EntityTypeIds\.([A-Z0-9_]+), EntityType\.Builder\.(?:of\(.*?, |createNothing\()(?:\(MobCategory\))?MobCategory\.([A-Z_]+)\)`)
 
 func runEntityCategories(e *env) error {
@@ -53,7 +51,6 @@ func runEntityCategories(e *env) error {
 	return e.emit("registry/entitycategories_gen.go", f)
 }
 
-// camel turns MOB_CATEGORY into MobCategory.
 func camel(upper string) string {
 	var b strings.Builder
 	for part := range strings.SplitSeq(upper, "_") {

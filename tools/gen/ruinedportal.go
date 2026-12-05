@@ -19,16 +19,10 @@ func init() {
 	})
 }
 
-// ruinedPortalArchive is where the packed data pack files are written.
 const ruinedPortalArchive = "internal/server/world/ruinedportal.zip"
 
-// ruinedPortalStructures are the structure definitions the server generates,
-// under minecraft/worldgen/structure.
 var ruinedPortalStructures = []string{"ruined_portal", "ruined_portal_desert", "ruined_portal_jungle", "ruined_portal_mountain", "ruined_portal_nether", "ruined_portal_ocean", "ruined_portal_swamp"}
 
-// ruinedPortalTemplates are the templates RuinedPortalStructure picks from, in
-// the order of its two lists.
-// vanilla: RuinedPortalStructure.STRUCTURE_LOCATION_PORTALS, STRUCTURE_LOCATION_GIANT_PORTALS
 var ruinedPortalTemplates = func() []string {
 	var out []string
 	for i := 1; i <= 10; i++ {
@@ -40,8 +34,6 @@ var ruinedPortalTemplates = func() []string {
 	return out
 }()
 
-// runRuinedPortal packs the structure definitions and the templates, under the
-// data pack's own paths and formats, so the reader parses what vanilla does.
 func runRuinedPortal(e *env) error {
 	dp, err := e.ref.DataPack()
 	if err != nil {
@@ -65,8 +57,6 @@ func runRuinedPortal(e *env) error {
 				return fmt.Errorf("%s: %w", name, err)
 			}
 		}
-		// A template is gzip already; Store keeps the archive from deflating it
-		// again. The zero Modified time keeps the archive byte-stable.
 		method := zip.Deflate
 		if name[len(name)-4:] == ".nbt" {
 			method = zip.Store

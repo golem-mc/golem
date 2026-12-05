@@ -1,39 +1,4 @@
 // Command probe logs in to a Minecraft server and reports what it receives,
-// to compare the packet streams of two servers (usually vanilla and this).
-//
-//	go run ./tools/probe 127.0.0.1:25565            # transcribe a join
-//	DUMP=registries.json go run ./tools/probe ...   # also save every registry and tag
-//	CONFIG_ONLY=1 go run ./tools/probe ...         # capture reference configuration before porting play
-//	PLAY_SECONDS=70 go run ./tools/probe ...        # stay in the world longer
-//	PLAYER=Watcher go run ./tools/probe ...         # log in under another name
-//	CHAT="hello" go run ./tools/probe ...           # say something once in the world
-//	COMMAND="list" go run ./tools/probe ...         # run a command once in the world
-//	COMMAND_DELAY=5 COMMAND=kill ...                # ... that many seconds after joining
-//	SUGGEST="/l" go run ./tools/probe ...           # ask for tab completions
-//	WALK=3 go run ./tools/probe ...                 # walk that many chunks east
-//	ORDER_LIMIT=n go run ./tools/probe ...          # print more of the packet order
-//	GIVE=36:926:5 go run ./tools/probe ...          # put items in slots, as a creative client
-//	USE=1 go run ./tools/probe ...                  # right-click with whatever is in hand
-//	RESPAWN=1 COMMAND=kill go run ./tools/probe ... # die, respawn, and log what follows
-//	HEXDUMP=0x12,0x14 go run ./tools/probe ...      # print those packets as raw hex
-//	TIMES=1 go run ./tools/probe ...                # timestamp every packet sent and received
-//	DEBUG_SAMPLES=1 go run ./tools/probe ...        # subscribe to the F3 TPS chart's samples (ops only)
-//
-// The scripted scenarios, in scenarios.go:
-//
-//	SETUP="fill 64 199 64 68 199 68 stone|fill 70 197 64 98 197 68 stone"
-//	FALL=sprint2 go run ./tools/probe ...           # replay a jump off an edge
-//	BOUNCE=1 go run ./tools/probe ...               # land on a slime block, print the jump statistic
-//	EAT=1 go run ./tools/probe ...                  # hold a meal, three uses in a row
-//	ENCHANT=1 go run ./tools/probe ...              # stand a table in 30 shelves, enchant
-//	PISTON=1 go run ./tools/probe ...               # push and pull a block with a sticky piston
-//	PISTON=door go run ./tools/probe ...            # two facing pistons, the door geometry
-//	ENCHANT_ITEM=golden_pickaxe ENCHANT_BUTTONS="2,1" ... # a different item and presses
-//	ENCHANT_SHELVES=0 ...                           # a table with nothing around it
-//
-// Packets are parsed with internal/protocol/'s layouts and every line reports the
-// bytes left over: anything but leftover=0 means our layout disagrees with
-// the server.
 package main
 
 import (
@@ -68,7 +33,6 @@ func main() {
 	defer c.Close()
 	stamp("connected")
 
-	// Handshake, intent login.
 	handshake := protocol.Handshake{
 		ProtocolVersion: profile.protocol,
 		ServerAddress:   "localhost",
@@ -90,8 +54,6 @@ func handleLogin(c *protocol.Conn, handshake protocol.Handshake) error {
 	b.PutVarInt(handshake.NextState)
 	must(c.WritePacket(protocol.IDHandshake, b.Bytes()))
 
-	// Not NAME: some shells already export that, and logging in as the
-	// machine's hostname is a confusing way to find out.
 	name := os.Getenv("PLAYER")
 	if name == "" {
 		name = "Probe"
@@ -102,7 +64,6 @@ func handleLogin(c *protocol.Conn, handshake protocol.Handshake) error {
 	must(c.WritePacket(protocol.IDLoginStart, b.Bytes()))
 	stamp("sent login start")
 
-	// Login.
 	for {
 		id, data, err := read(c)
 		if err != nil {
@@ -141,7 +102,6 @@ func handleLogin(c *protocol.Conn, handshake protocol.Handshake) error {
 }
 
 func handleConfiguration(c *protocol.Conn, profile configurationProfile) error {
-	// Configuration.
 	var registries []string
 	tagCounts := map[string]int{}
 configuration:
@@ -201,7 +161,6 @@ configuration:
 					if profile.configuration {
 						return fmt.Errorf("reference registry %s has inline data; cannot capture its IDs", name)
 					}
-					// Skip the rest: NBT needs a parser we do not have here.
 					truncated = true
 					break
 				}
@@ -237,8 +196,6 @@ configuration:
 			}
 
 		case protocol.IDConfigServerLinks:
-			// Labels are Either VarInt Enum or Text Component: built-in
-			// kinds ride as the boolean-true half, custom ones as text.
 			r := protocol.NewReader(data)
 			for range r.ReadVarInt() {
 				var label string
@@ -289,11 +246,8 @@ configuration:
 	return nil
 }
 
-// respawned records that RESPAWN's one respawn has been asked for.
 var respawned bool
 
-// respawnOnce asks to respawn the way the client's respawn button does, once,
-// when RESPAWN is set, so what a server sends for a respawn can be compared.
 func respawnOnce(c *protocol.Conn) {
 	if os.Getenv("RESPAWN") == "" || respawned {
 		return
@@ -306,12 +260,9 @@ func respawnOnce(c *protocol.Conn) {
 }
 
 func handlePlay(c *protocol.Conn) {
-	// Play.
 	counts := map[int32]int{}
 	hexDump := dumpedPackets()
 	if os.Getenv("TRACE") != "" {
-		// TRACE=1 keeps the scenario trace up all session, for reading a
-		// death's packet run.
 		traceSurvivalPackets()
 		defer func() { traceScenarioPacket = nil }()
 	}
@@ -346,11 +297,8 @@ func handlePlay(c *protocol.Conn) {
 		case protocol.IDPlayPlayerInfoUpdate:
 			describeJoinPacket(id, data)
 		case protocol.IDPlayUpdateTime:
-			// All of them: placing other packets on a wall clock needs the
-			// world ages they arrived between.
 			describeJoinPacket(id, data)
 		case protocol.IDPlayGameEvent:
-			// Every one: the weather fades in one event per tick.
 			describeJoinPacket(id, data)
 		case protocol.IDPlayRecipeBookAdd:
 			describeJoinPacket(id, data)
@@ -364,24 +312,17 @@ func handlePlay(c *protocol.Conn) {
 				describeJoinPacket(id, data)
 			}
 		case protocol.IDPlaySetExperience:
-			// Every one of these, not only the first: the join sends one and
-			// so does every change to the experience it describes.
 			describeJoinPacket(id, data)
 		case protocol.IDPlayChunkBatchFinished:
-			// Vanilla sends no more chunks until a batch is acknowledged.
 			var ack protocol.Buffer
-			ack.PutF32(64) // chunks per tick, as fast as the server likes
+			ack.PutF32(64)
 			must(c.WritePacket(protocol.IDPlayChunkBatchReceived, ack.Bytes()))
 			fmt.Printf("PLAY chunk-batch-finished size=%d\n", protocol.NewReader(data).ReadVarInt())
 
 		case protocol.IDPlayCenterChunk, protocol.IDPlayUnloadChunk:
-			// Every one of these, rather than only the first: they are how a
-			// server follows a player who is walking.
 			describeJoinPacket(id, data)
 
 		case protocol.IDPlayMapData:
-			// A map's pixels are few in a session and worth reading whole:
-			// one packet is one whole map a player came to hold.
 			describeJoinPacket(id, data)
 
 		case protocol.IDPlaySpawnEntity, protocol.IDPlayPlayerInfoRemove,
@@ -389,28 +330,18 @@ func handlePlay(c *protocol.Conn) {
 			protocol.IDPlayDamageEvent, protocol.IDPlayHurtAnimation,
 			protocol.IDPlayEntityEvent, protocol.IDPlayUpdateAttributes,
 			protocol.IDPlayWorldEvent:
-			// The packets that make other players come, go and swing an
-			// arm, and the ones a fight produces: few enough to print all.
 			describeEntityPacket(id, data)
 
 		case protocol.IDPlayExplosion:
-			// An explosion is one packet in a session's worth of nothing
-			// else like it; every one of them is worth its line.
 			describeEntityPacket(id, data)
 
 		case protocol.IDPlaySoundEffect, protocol.IDPlaySetEntityMotion:
-			// Sent many times a second, so only the first few are printed
-			// (the counts at the end show all); the traced TNT's motion is
-			// printed every time.
 			if counts[id] <= 3 || (id == protocol.IDPlaySetEntityMotion &&
 				protocol.NewReader(data).ReadVarInt() == lastTNTID) {
 				describeEntityPacket(id, data)
 			}
 
 		case protocol.IDPlayEntityMetadata:
-			// Only the first few entities' metadata is printed, but always
-			// our own (how a client learns to draw itself), and the
-			// orb's and primed TNT's that follow their spawn.
 			if entityID := protocol.NewReader(data).ReadVarInt(); entityID == selfEntityID {
 				fmt.Printf("PLAY (self) ")
 				describeEntityPacket(id, data)
@@ -421,8 +352,6 @@ func handlePlay(c *protocol.Conn) {
 		case protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
 			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
 			protocol.IDPlayTeleportEntity:
-			// Only the first few are printed, but every move of
-			// TRACE_ENTITY, to compare an orb's drift between servers.
 			if counts[id] <= 3 || traceEntityMatches(data) {
 				describeEntityPacket(id, data)
 			}
@@ -440,8 +369,6 @@ func handlePlay(c *protocol.Conn) {
 			fmt.Printf("PLAY sync-position id=%d pos=(%.1f %.1f %.1f) yaw=%.1f pitch=%.1f flags=%d leftover=%d err=%v\n",
 				teleportID, x, y, z, yaw, pitch, flags, r.Remaining(), r.Err())
 
-			// Where the server says the player is, which is also where a walk
-			// carries on from after being teleported back.
 			position.Lock()
 			position.x, position.y, position.z = x, y, z
 			position.Unlock()
@@ -471,8 +398,6 @@ func handlePlay(c *protocol.Conn) {
 			fmt.Printf("PLAY combat-death (%d bytes)\n", len(data))
 			respawnOnce(c)
 		case protocol.IDPlaySetHealth:
-			// A player who joins dead is only told so by an empty health
-			// bar; the client shows its death screen off that alone.
 			if health := protocol.NewReader(data).ReadF32(); health <= 0 {
 				fmt.Println("PLAY set-health health=0")
 				respawnOnce(c)
@@ -515,7 +440,6 @@ func handlePlay(c *protocol.Conn) {
 	}
 }
 
-// playDuration is how long to stay in the world before reporting.
 func playDuration() time.Duration {
 	if v := os.Getenv("PLAY_SECONDS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
@@ -525,8 +449,6 @@ func playDuration() time.Duration {
 	return 20 * time.Second
 }
 
-// orderLimitEnv is ORDER_LIMIT, how many play packets the ORDER lines cover:
-// default 40 (a whole join), 0 unlimited.
 func orderLimitEnv() int {
 	if v := os.Getenv("ORDER_LIMIT"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
@@ -536,15 +458,12 @@ func orderLimitEnv() int {
 	return 40
 }
 
-// timing is what TIMES=1 stamps its lines with: the time since the probe
-// started, and the phase the packets belong to.
 var timing struct {
 	on    bool
 	start time.Time
 	phase string
 }
 
-// stamp prints a TIME line for a packet sent or received, when TIMES is set.
 func stamp(what string) {
 	if timing.on {
 		fmt.Printf("TIME %9.1fms %-6s %s\n", float64(time.Since(timing.start).Microseconds())/1000, timing.phase, what)

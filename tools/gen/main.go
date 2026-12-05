@@ -1,14 +1,4 @@
 // Command gen writes the tables generated from the vanilla server's data:
-//
-//	go run ./tools/gen [flags] name...
-//
-// Each name is a generator (-list shows them), run from a package with
-// `go generate` or through a `gen:<name>` mise task. Inputs come from the reference
-// directory (`mise run reference:setup`, `reference:reports`); -check regenerates
-// in memory and fails if a committed file would change.
-//
-// Generators never import registry or protocol: after a version bump those
-// packages may not compile, which is when this is needed.
 package main
 
 import (
@@ -32,10 +22,9 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
-// generator is one table maker.
 type generator struct {
 	name string
-	doc  string // one line for -list
+	doc  string
 	run  func(*env) error
 }
 
@@ -48,18 +37,16 @@ func register(g generator) {
 	generators[g.name] = g
 }
 
-// env is what a generator runs with.
 type env struct {
-	root    string // repository root; outputs are relative to it
+	root    string
 	ref     vanilla.Ref
 	check   bool
-	dump    string // the probe's registry dump, for the registries generator
+	dump    string
 	stdout  io.Writer
-	stale   []string     // outputs -check found different
-	sources *sourceCache // shared by the per-generator copies of env
+	stale   []string
+	sources *sourceCache
 }
 
-// sourceCache holds decompiled classes, by jar and class.
 type sourceCache struct {
 	mu sync.Mutex
 	m  map[string]*decompiled
@@ -71,15 +58,10 @@ type decompiled struct {
 	err  error
 }
 
-// decompile is vanilla.Ref.Decompile, run once per class even when generators
-// ask at the same time: a JVM start and a CFR pass cost seconds, and
-// blocklight and blocksounds both read Blocks.
 func (e *env) decompile(jar, class string) (string, error) {
 	return e.decompileWith(e.ref.Decompile, jar, class)
 }
 
-// decompileNested is decompile with the class's nested classes available to
-// CFR (vanilla.Ref.DecompileNested).
 func (e *env) decompileNested(jar, class string) (string, error) {
 	return e.decompileWith(e.ref.DecompileNested, jar, class)
 }
@@ -101,13 +83,10 @@ func (e *env) logf(format string, args ...any) {
 	fmt.Fprintf(e.stdout, format+"\n", args...)
 }
 
-// file starts a generated file; {version} in from is the Minecraft version.
 func (e *env) file(pkg, from string) *gogen.File {
 	return gogen.New(pkg, strings.ReplaceAll(from, "{version}", e.ref.Version))
 }
 
-// emit formats f and writes it to rel, or in -check mode compares it with
-// what is there.
 func (e *env) emit(rel string, f *gogen.File) error {
 	src, err := f.Source()
 	if err != nil {
@@ -165,7 +144,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fl.Usage()
 		return 2
 	}
-	seen := map[string]bool{} // one run per generator: two would write one file at once
+	seen := map[string]bool{}
 	names = slices.DeleteFunc(slices.Clone(names), func(n string) bool { dup := seen[n]; seen[n] = true; return dup })
 	for _, name := range names {
 		if _, ok := generators[name]; !ok {
@@ -196,7 +175,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 		sources: &sourceCache{m: map[string]*decompiled{}}}
 	if *all && slices.Contains(names, "registries") {
 		if _, err := os.Stat(e.dump); err != nil {
-			// A check that skips the file would let it go stale unnoticed.
 			if *check {
 				fmt.Fprintf(stderr, "gen registries: no dump at %s (`mise run reference:dump` writes one)\n", e.dump)
 				return 1
@@ -206,7 +184,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	failed := false
-	var stale []string // not e.stale: the generators are still copying e
+	var stale []string
 	for i, r := range runGenerators(e, names, max(*jobs, 1)) {
 		<-r.done
 		stdout.Write(r.out.Bytes())
@@ -226,18 +204,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// outcome is what one generator produced.
 type outcome struct {
-	out   bytes.Buffer // its log, printed in the order of names
+	out   bytes.Buffer
 	stale []string
 	err   error
-	done  chan struct{} // closed when the fields above are final
+	done  chan struct{}
 }
 
-// runGenerators starts the named generators, jobs at a time, and returns their
-// outcomes in the order of names, each final once its done is closed. Each
-// runs on a copy of e with a log of its own. Readers wait for selected generators
-// whose output they consume, before taking a worker slot.
 func runGenerators(e *env, names []string, jobs int) []*outcome {
 	outcomes := make([]*outcome, len(names))
 	slots := make(chan struct{}, jobs)
@@ -277,7 +250,6 @@ func runGenerators(e *env, names []string, jobs int) []*outcome {
 	return outcomes
 }
 
-// runGenerator runs g, turning a refusal raised with fail into an error.
 func runGenerator(g generator, e *env) (err error) {
 	defer func() {
 		switch r := recover().(type) {
@@ -291,8 +263,6 @@ func runGenerator(g generator, e *env) (err error) {
 	return g.run(e)
 }
 
-// allNames lists every generator, registries first: the ones that follow read
-// the file it writes.
 func allNames() []string {
 	names := sortedNames()
 	if i := slices.Index(names, "registries"); i > 0 {

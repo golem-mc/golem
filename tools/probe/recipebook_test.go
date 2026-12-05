@@ -9,11 +9,10 @@ import (
 
 func TestReadStewSlotDisplayConsumesComponentPatch(t *testing.T) {
 	var b protocol.Buffer
-	// vanilla: SlotDisplay.ItemStackSlotDisplay, ItemStackTemplate.STREAM_CODEC
 	for _, n := range []int32{5, 1492, 1, 1, 0, protocol.DataComponentSuspiciousStew, 1, 15, 100} {
 		b.PutVarInt(n)
 	}
-	b.PutBool(true) // the field after the slot display
+	b.PutBool(true)
 	r := protocol.NewReader(b.Bytes())
 	display, ok := readSlotDisplay(r)
 	if !ok || !strings.Contains(display, "stew=[{15 100}]") {
@@ -52,8 +51,6 @@ func TestReadRecipeBookDisplayVariantsStayAligned(t *testing.T) {
 		}
 	}
 	var b protocol.Buffer
-	// vanilla: FurnaceRecipeDisplay.STREAM_CODEC: ingredient, fuel, result,
-	// station, duration and experience.
 	for _, n := range []int32{2, 4, 1, 1, 5, 2, 1, 0, 0, 4, 3, 200} {
 		b.PutVarInt(n)
 	}

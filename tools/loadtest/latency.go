@@ -10,12 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// llamas summons n llamas in the pen and times a walking bot's round trips:
-// a command to its answer, a ping request to its response (golem answers it
-// in line with the bot's moves, vanilla on its network thread), and the
-// keep-alive round trip the server reports in the tab list. Run golem built
-// from ./tools/loadtest/movelistener to put a plugin listener behind every
-// move, as the Essentials plugin does.
 func llamas(n int) func(*env) error {
 	return func(e *env) error {
 		if err := e.flatStart("6000", ground+10); err != nil {
@@ -46,13 +40,11 @@ func llamas(n int) func(*env) error {
 	}
 }
 
-// latencies collects round trips; a command or ping still unanswered when
-// the next is due counts from its own send, so a backlog shows as growth.
 type latencies struct {
 	mu            sync.Mutex
 	command, ping []time.Duration
-	keepAlive     []time.Duration // as the server reports it
-	commandSent   []time.Time     // in order: a server answers commands in order
+	keepAlive     []time.Duration
+	commandSent   []time.Time
 }
 
 func (l *latencies) reset() {
@@ -61,7 +53,6 @@ func (l *latencies) reset() {
 	l.command, l.ping, l.keepAlive = nil, nil, nil
 }
 
-// answered records the round trip of the oldest command still unanswered.
 func (l *latencies) answered() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -83,14 +74,8 @@ func (l *latencies) summary(of *[]time.Duration) map[string]any {
 	return map[string]any{"n": len(d), "p50": ms(0.5), "p95": ms(0.95), "max": ms(1)}
 }
 
-// latencyOnly is a Player Info Update's action set when it carries only
-// latencies.
 const latencyOnly = 0x10
 
-// timedWalker walks every tick (20 moves a second), sends a ping once a
-// second and a command every 5 s: vanilla's spam throttle adds 20 a command
-// and takes 1 a tick, so a command a second gets the bot kicked once ticks
-// fall below 20 a second.
 type timedWalker struct {
 	walker
 	lat *latencies
@@ -112,8 +97,6 @@ func (w *timedWalker) step(b *bot, tick int) (float64, float64, float64, float32
 func (w *timedWalker) observe(b *bot, id int32, data []byte) {
 	switch id {
 	case protocol.IDPlayPlayerInfoUpdate:
-		// The tab list's latency refresh: the server's own smoothed
-		// keep-alive round trip, every 600 ticks.
 		r := protocol.NewReader(data)
 		if r.ReadU8() != latencyOnly {
 			return

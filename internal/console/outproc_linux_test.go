@@ -38,7 +38,6 @@ func TestEditingSessionKeepsNewlineReturningTheCarriage(t *testing.T) {
 	go s.Serve()
 	t.Cleanup(s.Close)
 
-	// Reads of a pty master take no deadline, so they run on a goroutine.
 	chunks := make(chan string)
 	go func() {
 		buf := make([]byte, 4096)
@@ -53,7 +52,6 @@ func TestEditingSessionKeepsNewlineReturningTheCarriage(t *testing.T) {
 		}
 	}()
 
-	// The first output is the prompt: raw mode is on once it is drawn.
 	select {
 	case <-chunks:
 	case <-time.After(5 * time.Second):

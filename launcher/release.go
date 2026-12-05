@@ -22,18 +22,10 @@ import (
 	"golang.org/x/mod/semver"
 )
 
-// releaseKey is the base64 Ed25519 public key release SHA256SUMS files are
-// signed with (tools/release keygen; the private key is the repository's
-// RELEASE_SIGNING_KEY secret). Empty, no release is trusted and every version
-// is built from source.
 var releaseKey = "4+7jY2i57NaUEZLzai5fhiP7Jmhf8Rqqi96YPuLbKww="
 
-// errNoRelease is a version with no signed release for this platform; the
-// launcher builds it instead. A release that fails its check is an error,
-// never a reason to fall back.
 var errNoRelease = errors.New("no signed release")
 
-// releaseAsset is the file name .goreleaser.yaml gives a binary.
 func releaseAsset(name, version, goos, goarch string) string {
 	s := fmt.Sprintf("%s_%s_%s_%s", name, version, goos, goarch)
 	if goos == "windows" {
@@ -42,10 +34,7 @@ func releaseAsset(name, version, goos, goarch string) string {
 	return s
 }
 
-// release answers the cached release binary of version, downloading and
-// checking it on first use.
 func (l *launcher) release(ctx context.Context, version string) (string, error) {
-	// A pseudo-version or a commit is never released.
 	if releaseKey == "" || !semver.IsValid(version) || module.IsPseudoVersion(version) {
 		return "", errNoRelease
 	}
@@ -96,8 +85,6 @@ func (l *launcher) release(ctx context.Context, version string) (string, error) 
 	return bin, writeFileAtomic(bin, data, 0o755)
 }
 
-// verifyRelease checks sig over sums with the base64 public key key, then
-// data's hash against the line sums gives name.
 func verifyRelease(key string, sums, sig []byte, name string, data []byte) error {
 	pub, err := base64.StdEncoding.DecodeString(key)
 	if err != nil || len(pub) != ed25519.PublicKeySize {
@@ -110,7 +97,6 @@ func verifyRelease(key string, sums, sig []byte, name string, data []byte) error
 	sum := sha256.Sum256(data)
 	sc := bufio.NewScanner(bytes.NewReader(sums))
 	for sc.Scan() {
-		// sha256sum's form: the hex hash, two spaces, the name.
 		h, file, ok := strings.Cut(sc.Text(), "  ")
 		if ok && file == name {
 			if h != hex.EncodeToString(sum[:]) {
@@ -122,7 +108,6 @@ func verifyRelease(key string, sums, sig []byte, name string, data []byte) error
 	return fmt.Errorf("SHA256SUMS does not list %s", name)
 }
 
-// releaseAssets answers the API URLs of a release's files by name.
 func (l *launcher) releaseAssets(ctx context.Context, version string) (map[string]string, error) {
 	repo := strings.TrimPrefix(serverModule, "github.com/")
 	data, err := l.fetch(ctx, "https://api.github.com/repos/"+repo+"/releases/tags/"+version, false)
@@ -147,14 +132,10 @@ func (l *launcher) releaseAssets(ctx context.Context, version string) (map[strin
 
 var errNotFound = errors.New("not found")
 
-// fetch GETs url; binary asks the GitHub API for an asset's bytes rather
-// than its description. GITHUB_TOKEN, when set, goes only to GitHub's API:
-// the asset download it redirects to drops the header.
 func (l *launcher) fetch(ctx context.Context, url string, binary bool) ([]byte, error) {
 	return l.get(ctx, url, binary, "")
 }
 
-// get is fetch showing the body's download as name, when name is not "".
 func (l *launcher) get(ctx context.Context, url string, binary bool, name string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -193,8 +174,6 @@ func (l *launcher) get(ctx context.Context, url string, binary bool, name string
 	return data, nil
 }
 
-// writeFileAtomic writes data to path with mode perm through a temporary
-// file, so a launcher stopped halfway leaves no partial file behind.
 func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
@@ -217,7 +196,6 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 	return os.Rename(tmp.Name(), path)
 }
 
-// latestRelease answers the tag of the newest published release.
 func (l *launcher) latestRelease(ctx context.Context) (string, error) {
 	repo := strings.TrimPrefix(serverModule, "github.com/")
 	data, err := l.fetch(ctx, "https://api.github.com/repos/"+repo+"/releases/latest", false)

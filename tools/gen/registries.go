@@ -19,14 +19,6 @@ func init() {
 	})
 }
 
-// A dump is what tools/probe saves when DUMP is set:
-//
-//	DUMP=registries.json go run ./tools/probe 127.0.0.1:25599
-//	DUMP=registries.json go run ./tools/gen registries
-//
-// Take it from a running vanilla server, not the data pack in the game's jar: they
-// disagree (the data pack ships 44 enchantment files, the server registers 43),
-// and an entry the client cannot resolve drops the connection.
 type registryDump struct {
 	Version    string `json:"version"`
 	Registries []struct {
@@ -70,9 +62,6 @@ func runRegistries(e *env) error {
 		byName[r.Name] = r.Entries
 	}
 
-	// Tags, and the registries that hold them, are sorted by name: a vanilla server
-	// sends both in hash order, which differs between runs, and nothing reads the
-	// order. Registry entries keep their arrival order, which is the numeric ID.
 	type taggedRegistry struct {
 		registry string
 		tags     []namedList
@@ -111,10 +100,6 @@ func runRegistries(e *env) error {
 	slices.SortFunc(tags, func(a, b taggedRegistry) int { return strings.Compare(a.registry, b.registry) })
 	slices.SortFunc(builtin, func(a, b builtinRegistry) int { return strings.Compare(a.registry, b.registry) })
 
-	// The block report names every block by the numeric ID the dump uses for tag
-	// members, which gives the block tags by name. A tag with an unknown ID
-	// stops the run instead of being emitted short: that means the dump and the
-	// report are from different versions, which a wrong tag would hide.
 	registries, err := e.ref.Registries()
 	if err != nil {
 		return err

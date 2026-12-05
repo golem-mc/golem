@@ -14,7 +14,6 @@ func (sounds soundHolders) sound(name string) string {
 	return ""
 }
 
-// registeredSoundHolders keeps generated component defaults free of name lookups.
 func registeredSoundHolders(registries vanilla.Registries) soundHolders {
 	names, err := registries.NamesByID("minecraft:sound_event")
 	if err != nil {

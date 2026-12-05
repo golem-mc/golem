@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/tools/internal/vanilla"
 )
 
-// fixture lays out a repository root and a reference directory holding the
-// given registries report.
 func fixture(t *testing.T, registries string) (root, ref string) {
 	t.Helper()
 	root, ref = t.TempDir(), t.TempDir()
@@ -99,8 +97,6 @@ func TestCheckShowsWhatDiffers(t *testing.T) {
 	}
 }
 
-// TestGeneratorsRunTogetherAndReportInOrder starts generators that finish in
-// the reverse of their order and expects their logs in the order of names.
 func TestGeneratorsRunTogetherAndReportInOrder(t *testing.T) {
 	defer restoreGenerators(snapshotGenerators())
 	names := []string{"g1", "g2", "g3", "g4"}
@@ -109,7 +105,7 @@ func TestGeneratorsRunTogetherAndReportInOrder(t *testing.T) {
 	for i, n := range names {
 		generators[n] = generator{name: n, run: func(e *env) error {
 			started.Done()
-			started.Wait() // returns only if all four run at once
+			started.Wait()
 			time.Sleep(time.Duration(len(names)-i) * 20 * time.Millisecond)
 			e.logf("done %s", n)
 			return nil
@@ -151,7 +147,6 @@ func TestIDsNameConstantsAndCheckStates(t *testing.T) {
 		t.Errorf("mobeffectids_gen.go:\n%s", m)
 	}
 
-	// A hole in a block's run of states stops the generation.
 	holey := `{"minecraft:stone": {"states": [{"id": 0, "default": true}]},
 		"minecraft:oak_log": {"states": [{"id": 1}, {"id": 3, "default": true}]}}`
 	if err := os.WriteFile(filepath.Join(ref, "generated", "reports", "blocks.json"), []byte(holey), 0o644); err != nil {

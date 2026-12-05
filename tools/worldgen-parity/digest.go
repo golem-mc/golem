@@ -10,12 +10,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// digestHeight is how many blocks up from y 0 a chunk's digest covers: the
-// nether's generated height, which is what testdata/nether_features.txt pins.
 const digestHeight = 128
 
-// chunkDigest is the SHA-256 of a chunk's blocks in y 0..digestHeight-1, each
-// as "name[properties]\n" in y, z, x order.
 func chunkDigest(c *chunkData) string {
 	h := sha256.New()
 	for y := range digestHeight {
@@ -34,7 +30,6 @@ func chunkDigest(c *chunkData) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// writeDigests writes one "seed x z vanilla ours" line per chunk of the range.
 func writeDigests(path string, seed int64, vanilla, ours map[[2]int32]*chunkData) error {
 	var keys [][2]int32
 	for k := range vanilla {

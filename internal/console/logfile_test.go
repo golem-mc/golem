@@ -17,10 +17,8 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// errRollFails is what the failing gzip the tests put in reports.
 var errRollFails = errors.New("the roll failed")
 
-// readLatest reads dir's latest.log back.
 func readLatest(t *testing.T, dir string) string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(dir, latestLog))
@@ -30,7 +28,6 @@ func readLatest(t *testing.T, dir string) string {
 	return string(b)
 }
 
-// gunzip reads a rolled log back.
 func gunzip(t *testing.T, path string) string {
 	t.Helper()
 	f, err := os.Open(path)
@@ -49,8 +46,6 @@ func gunzip(t *testing.T, path string) string {
 	return string(b)
 }
 
-// leaveLatest leaves a latest.log behind as a run before would have, last
-// written on the day given.
 func leaveLatest(t *testing.T, dir, content string, day time.Time) {
 	t.Helper()
 	path := filepath.Join(dir, latestLog)
@@ -62,9 +57,6 @@ func leaveLatest(t *testing.T, dir, content string, day time.Time) {
 	}
 }
 
-// TestLogFileTakesTheConsoleLines has the handler draw a line in colour on
-// the console and holds that the log file takes the same lines without the
-// colour codes.
 func TestLogFileTakesTheConsoleLines(t *testing.T) {
 	dir := t.TempDir()
 	logs, err := OpenLogFile(dir)
@@ -88,9 +80,6 @@ func TestLogFileTakesTheConsoleLines(t *testing.T) {
 	}
 }
 
-// TestLogFileRotatesTheRunBefore starts the log on a latest.log left by the
-// run before: the old lines are gzipped away under the day the file was
-// last written on and the fresh latest.log takes the new lines.
 func TestLogFileRotatesTheRunBefore(t *testing.T) {
 	dir := t.TempDir()
 	leaveLatest(t, dir, "the run before\n", time.Date(2024, 5, 1, 12, 0, 0, 0, time.Local))
@@ -115,9 +104,6 @@ func TestLogFileRotatesTheRunBefore(t *testing.T) {
 	}
 }
 
-// TestLogFileRollsWhenTheDayTurns has a line written after the day turned
-// move the file the day before's lines went into, named by the day they
-// were written on.
 func TestLogFileRollsWhenTheDayTurns(t *testing.T) {
 	dir := t.TempDir()
 	logs, err := OpenLogFile(dir)
@@ -129,8 +115,6 @@ func TestLogFileRollsWhenTheDayTurns(t *testing.T) {
 	if _, err := logs.Write([]byte("the day before\n")); err != nil {
 		t.Fatal(err)
 	}
-	// The rolled file is named by its last-modified day, read off before
-	// the clock is put past it.
 	info, err := os.Stat(filepath.Join(dir, latestLog))
 	if err != nil {
 		t.Fatal(err)
@@ -149,9 +133,6 @@ func TestLogFileRollsWhenTheDayTurns(t *testing.T) {
 	}
 }
 
-// TestLogFileSurvivesAFailedRoll has a roll that fails take the line into
-// the open file all the same, reported once, with the roll not retried on
-// every line after.
 func TestLogFileSurvivesAFailedRoll(t *testing.T) {
 	dir := t.TempDir()
 	logs, err := OpenLogFile(dir)
@@ -163,8 +144,6 @@ func TestLogFileSurvivesAFailedRoll(t *testing.T) {
 	if _, err := logs.Write([]byte("the day before\n")); err != nil {
 		t.Fatal(err)
 	}
-	// The rolled file would be named by latest.log's last-modified day, read
-	// off before the clock is put past it.
 	info, err := os.Stat(filepath.Join(dir, latestLog))
 	if err != nil {
 		t.Fatal(err)
@@ -192,8 +171,6 @@ func TestLogFileSurvivesAFailedRoll(t *testing.T) {
 	}
 }
 
-// TestLogFileTakesConcurrentWrites has writes from several goroutines land
-// whole and all of them there; under -race it is the log's lock at work.
 func TestLogFileTakesConcurrentWrites(t *testing.T) {
 	dir := t.TempDir()
 	logs, err := OpenLogFile(dir)
@@ -234,9 +211,6 @@ func TestLogFileTakesConcurrentWrites(t *testing.T) {
 	}
 }
 
-// TestLogFileCloseWaitsForARollInFlight has a Close that lands while a roll
-// is archiving the old file wait for it: the compression and the fresh open
-// finish before Close returns, so nothing of the roll writes behind the stop.
 func TestLogFileCloseWaitsForARollInFlight(t *testing.T) {
 	dir := t.TempDir()
 	logs, err := OpenLogFile(dir)
@@ -252,8 +226,6 @@ func TestLogFileCloseWaitsForARollInFlight(t *testing.T) {
 	}
 	logs.now = func() time.Time { return info.ModTime().AddDate(0, 0, 1) }
 
-	// The roll is held open in gzip until the test has called Close, so
-	// Close has to be waiting on it.
 	started := make(chan struct{})
 	release := make(chan struct{})
 	logs.gzip = func(d string) error {

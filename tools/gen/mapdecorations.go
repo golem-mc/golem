@@ -1,7 +1,5 @@
 package main
 
-// Decoration IDs come from the report; tints come from MapDecorationTypes'
-// bootstrapped entries, so registry reordering cannot silently shift wire IDs.
 import (
 	"fmt"
 	"regexp"

@@ -24,23 +24,13 @@ func init() {
 	})
 }
 
-// jigsawRoots are the jigsaw structures the server generates: the data pack
-// path of each structure, under minecraft/worldgen/structure.
 var jigsawRoots = []string{"abandoned_camp_bamboo_jungle", "abandoned_camp_birch_forest", "abandoned_camp_cherry_grove", "abandoned_camp_dappled_forest", "abandoned_camp_flower_forest", "abandoned_camp_forest", "abandoned_camp_meadow", "abandoned_camp_old_growth_birch_forest", "abandoned_camp_old_growth_pine_taiga", "abandoned_camp_old_growth_spruce_taiga", "abandoned_camp_pale_garden", "abandoned_camp_savanna", "abandoned_camp_snowy_taiga", "abandoned_camp_sparse_jungle", "abandoned_camp_swamp", "abandoned_camp_taiga", "abandoned_camp_windswept_forest", "abandoned_camp_wooded_badlands",
 	"ancient_city", "bastion_remnant", "pillager_outpost", "trail_ruins", "trial_chambers", "village_desert", "village_plains", "village_savanna", "village_snowy", "village_taiga"}
 
-// absentTemplate is a template a pool names that the data pack does not ship;
-// the server's jigsaw reader has the same id.
 const absentTemplate = "minecraft:ancient_city/walls/intact_horizontal_wall_stairs_5"
 
-// jigsawArchive is where the packed data pack files are written, one file per
-// data pack file under its data pack path.
 const jigsawArchive = "internal/server/world/jigsaw_bastion.zip"
 
-// runJigsaw packs the files a jigsaw structure reads: its definition, the
-// template pools reachable from its start pool and their fallbacks, the
-// processor lists of their elements and the templates. The archive keeps the
-// data pack's own paths and formats, so the reader parses what vanilla does.
 func runJigsaw(e *env) error {
 	dp, err := e.ref.DataPack()
 	if err != nil {
@@ -64,8 +54,6 @@ func runJigsaw(e *env) error {
 			queue = append(queue, pool)
 		}
 	}
-	// aliased are the pool names a structure's aliases stand for; they are
-	// not pools.
 	aliased := map[string]bool{}
 	for _, root := range jigsawRoots {
 		b, err := read(path.Join("minecraft/worldgen/structure", root+".json"))
@@ -160,8 +148,6 @@ func runJigsaw(e *env) error {
 	}
 	slices.Sort(names)
 	for _, name := range names {
-		// A template is gzip already; Store keeps the archive from deflating it
-		// again. The zero Modified time keeps the archive byte-stable.
 		method := zip.Deflate
 		if strings.HasSuffix(name, ".nbt") {
 			method = zip.Store
@@ -180,8 +166,6 @@ func runJigsaw(e *env) error {
 	return e.emitBytes(jigsawArchive, out.Bytes())
 }
 
-// templateJigsawPools lists the pool each jigsaw block of a gzipped template
-// connects to.
 func templateJigsawPools(gz []byte) ([]string, error) {
 	zr, err := gzip.NewReader(bytes.NewReader(gz))
 	if err != nil {
@@ -214,8 +198,6 @@ func templateJigsawPools(gz []byte) ([]string, error) {
 	return out, nil
 }
 
-// dataPath is the data pack path of a resource id: the namespace folder, the
-// kind and the id's path.
 func dataPath(kind, id, ext string) string {
 	ns, name, found := strings.Cut(id, ":")
 	if !found {
@@ -224,7 +206,6 @@ func dataPath(kind, id, ext string) string {
 	return path.Join(ns, kind, name+ext)
 }
 
-// aliasTargets lists the pools a pool alias binding can resolve to.
 func aliasTargets(raw json.RawMessage) []string {
 	var b struct {
 		Target  string `json:"target"`
@@ -253,7 +234,6 @@ func aliasTargets(raw json.RawMessage) []string {
 	return out
 }
 
-// aliasKeys lists the pool names a pool alias binding stands for.
 func aliasKeys(raw json.RawMessage) []string {
 	var b struct {
 		Alias  string `json:"alias"`
@@ -276,7 +256,6 @@ func aliasKeys(raw json.RawMessage) []string {
 	return out
 }
 
-// packElement is the part of a pool element the walk reads.
 type packElement struct {
 	Type       string        `json:"element_type"`
 	Location   string        `json:"location"`

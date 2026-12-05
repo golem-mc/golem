@@ -1,6 +1,4 @@
 // Command movelistener is golem with a plugin that listens to every
-// PlayerMoveEvent and does nothing, the load an AFK-detecting plugin such as
-// Essentials puts on a moving player's connection.
 package main
 
 import (

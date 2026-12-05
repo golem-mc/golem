@@ -21,9 +21,6 @@ func init() {
 	})
 }
 
-// runEnchantmentProviders writes each data pack enchantment_provider as a
-// registry.EnchantmentProvider literal. Only constant int providers and the
-// three vanilla types are modelled; anything else stops the run.
 func runEnchantmentProviders(e *env) error {
 	dp, err := e.ref.DataPack()
 	if err != nil {

@@ -10,13 +10,8 @@ import (
 	"github.com/golem-mc/golem/tools/internal/vanilla"
 )
 
-// lootCodec resolves holders into the condition and function shapes the table
-// writers consume. Keep this at the codec boundary: an item's component data
-// may use the same keys with unrelated meanings.
-// vanilla: LootItemCondition.CODEC, LootItemFunctions.CODEC
 type lootCodec struct{ dp *vanilla.DataPack }
 
-// singleRegistryName refuses a holder set the generated tree cannot represent.
 func singleRegistryName(o obj, key string) string {
 	v := o.field(key)
 	if list, ok := v.([]any); ok && len(list) == 1 {
@@ -44,17 +39,13 @@ func (r lootCodec) reference(kind, name string, stack []string, read func(any, [
 	return read(decodeValue(mustRead(r.dp, file), file), append(slices.Clone(stack), file))
 }
 
-// holders expands a holder set, preserving its order, including named tags.
-// vanilla: RegistryCodecs.holderSet
 func (r lootCodec) holders(kind string, v any, stack []string) []any {
 	if name, ok := v.(string); ok && strings.HasPrefix(name, "#") {
 		return r.reference("tags/"+kind, name[1:], stack, func(raw any, stack []string) any {
 			tag := asObj(raw, "a "+kind+" tag")
 			var out []any
-			seen := map[string]bool{} // vanilla: TagLoader.tryBuildTag (LinkedHashSet)
+			seen := map[string]bool{}
 			for _, value := range tag.list("values") {
-				// Optional entries need registry membership to decide whether
-				// they exist; refuse them rather than silently drop a condition.
 				name := asStr(value, "a "+kind+" tag member")
 				for _, member := range r.holders(kind, name, stack) {
 					id := qualified(asStr(member, "a "+kind+" tag member"))
@@ -80,7 +71,6 @@ func (r lootCodec) predicate(v any, stack []string) obj {
 		}).(obj)
 	}
 	c := maps.Clone(asObj(v, "a loot condition"))
-	// A condition already read carries condition instead of type.
 	if c.has("type") {
 		if c.has("condition") {
 			fail("a loot condition has both type and condition: %v", c)
@@ -109,8 +99,6 @@ func (r lootCodec) optionalPredicate(o obj, key string) obj {
 	return r.predicate(o[key], nil)
 }
 
-// context keeps conjunctions as lists for the advancement readers.
-// vanilla: SimpleCriterionTrigger.SimpleInstance, AllOfCondition
 func (r lootCodec) context(v any) []any {
 	if list, ok := v.([]any); ok {
 		out := make([]any, len(list))
@@ -126,8 +114,6 @@ func (r lootCodec) context(v any) []any {
 	return []any{map[string]any(c)}
 }
 
-// advancementConditions converts only context predicates, leaving item and
-// damage predicates to their own codecs.
 func (r lootCodec) advancementConditions(o obj) obj {
 	o = maps.Clone(o)
 	for _, key := range []string{"source", "player", "entity", "child", "parent", "partner", "projectile", "lightning", "bystander", "cause", "location"} {
@@ -145,8 +131,6 @@ func (r lootCodec) advancementConditions(o obj) obj {
 	return o
 }
 
-// conditions reads the condition holder of a pool, an entry or a modifier, or
-// the conditions list modifier leaves on a function it has already read.
 func (r lootCodec) conditions(o obj) []any {
 	if o.has("condition") {
 		if o.has("conditions") {
@@ -161,9 +145,6 @@ func (r lootCodec) conditions(o obj) []any {
 	return out
 }
 
-// modifier flattens only unconditional sequences; a conditional sequence must
-// keep its condition around the whole sequence, which the current tree cannot.
-// vanilla: SequenceFunction
 func (r lootCodec) modifier(v any, stack []string) []any {
 	if name, ok := v.(string); ok {
 		return r.reference("item_modifier", name, stack, func(raw any, stack []string) any {
@@ -178,7 +159,6 @@ func (r lootCodec) modifier(v any, stack []string) []any {
 		return out
 	}
 	f := maps.Clone(asObj(v, "an item modifier"))
-	// A modifier already read carries function instead of type.
 	if f.has("type") {
 		if f.has("function") {
 			fail("an item modifier has both type and function: %v", f)

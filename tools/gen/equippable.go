@@ -18,12 +18,6 @@ func init() {
 	})
 }
 
-// Every item whose minecraft:equippable component names a slot is written out with
-// the component's swappable flag. The flag separates the two ways an item goes on:
-// right-click equips only what the flag allows (a shield or carved pumpkin stays in
-// the hand), while shift-click and the armour slots go by the slot alone, as
-// InventoryMenu does. Body and saddle slots belong to animals and are included so a
-// mob can tell the slots its kind cannot use.
 func runEquippable(e *env) error {
 	registries, err := e.ref.Registries()
 	if err != nil {
@@ -42,8 +36,7 @@ func runEquippable(e *env) error {
 		sound     string
 		sheared   bool
 		shearing  string
-		// dispensable, damageOnHurt and equipOnInteract, in that order
-		flags [3]bool
+		flags     [3]bool
 	}
 	items := map[string]worn{}
 	bySlot := map[string]int{}
@@ -75,8 +68,6 @@ func runEquippable(e *env) error {
 		if err := json.Unmarshal(equippable["slot"], &slot); err != nil {
 			return fmt.Errorf("%s: equippable slot: %w", name, err)
 		}
-		// swappable defaults to true, and decides whether using the item puts
-		// it on rather than doing whatever else it does.
 		swappable := true
 		if raw, ok := equippable["swappable"]; ok {
 			if err := json.Unmarshal(raw, &swappable); err != nil {
@@ -87,14 +78,12 @@ func runEquippable(e *env) error {
 		if err != nil {
 			return fmt.Errorf("%s: equippable allowed_entities: %w", name, err)
 		}
-		// equip_sound defaults to the generic armor sound.
 		sound := "minecraft:item.armor.equip_generic"
 		if raw, ok := equippable["equip_sound"]; ok {
 			if err := json.Unmarshal(raw, &sound); err != nil {
 				return fmt.Errorf("%s: equippable equip_sound: %w", name, err)
 			}
 		}
-		// can_be_sheared defaults to false, shearing_sound to the shears' snip.
 		sheared := false
 		if raw, ok := equippable["can_be_sheared"]; ok {
 			if err := json.Unmarshal(raw, &sheared); err != nil {
@@ -107,8 +96,6 @@ func runEquippable(e *env) error {
 				return fmt.Errorf("%s: equippable shearing_sound: %w", name, err)
 			}
 		}
-		// dispensable and damage_on_hurt default to true, equip_on_interact
-		// to false.
 		flags := [3]bool{true, true, false}
 		for i, key := range []string{"dispensable", "damage_on_hurt", "equip_on_interact"} {
 			if raw, ok := equippable[key]; ok {
@@ -169,9 +156,6 @@ var Equippable = map[string]EquippableItem{
 	return e.emit("registry/equippable_gen.go", f)
 }
 
-// allowedEntities reads an equippable's allowed_entities, a single entry
-// (a type or a #tag) or a list of types, as one string; a missing field is
-// the empty string, which allows every entity.
 func allowedEntities(raw json.RawMessage) (string, error) {
 	if len(raw) == 0 {
 		return "", nil
