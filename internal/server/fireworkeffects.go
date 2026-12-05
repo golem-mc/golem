@@ -84,6 +84,29 @@ func (s *Server) burstMobsLocked(mobHits []thrownMobHit, burst fireworkBurst, cl
 	return mobHits
 }
 
+func (s *Server) burstMannequins(bursts []fireworkBurst) {
+	for _, burst := range bursts {
+		amount := rules.FireworkBurstDamage(burst.explosions)
+		if amount <= 0 {
+			continue
+		}
+		var dists []float64
+		for i, ent := range s.mannequinsWhere(burst.it.w, func(m *entity.Mannequin) bool {
+			d := math.Sqrt(entity.Dist2(burst.x, burst.y, burst.z, m.X, m.Y, m.Z))
+			minX, minY, minZ, maxX, maxY, maxZ := m.BlastBox()
+			if !rules.FireworkBurstInBurstRange(d) || !rules.FireworkBurstVisible(burst.it.w,
+				burst.x, burst.y, burst.z, minX, minY, minZ, maxX, maxY, maxZ) {
+				return false
+			}
+			dists = append(dists, d)
+			return true
+		}) {
+			s.hurtMannequinBy(ent, rules.FireworkBurstFalloffDamage(amount, dists[i]), rules.DamageTypeFireworks,
+				causeEntityID(&damageCause{entityID: burst.it.ownerID}), burst.it.rocket.ID+1, nil, false, &mannequinKnockback{x: burst.x, z: burst.z})
+		}
+	}
+}
+
 func (s *Server) burstArmorStands(bursts []fireworkBurst) {
 	// Read the creative source before taking each body kind's lock alone.
 	burstCreative := make([]bool, len(bursts))

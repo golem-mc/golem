@@ -5220,6 +5220,17 @@ func (s *Server) SpawnMannequinForTest(x, y, z float64) int32 {
 	return ent.mannequin.ID
 }
 
+func (s *Server) MannequinHealthForTest(id int32) float64 {
+	s.mannequinsMu.Lock()
+	defer s.mannequinsMu.Unlock()
+	for _, it := range s.mannequins {
+		if it.mannequin.ID == id {
+			return it.mannequin.Health
+		}
+	}
+	return -1
+}
+
 func (s *Server) MannequinHeadForTest(id int32) protocol.ItemStack {
 	s.mannequinsMu.Lock()
 	defer s.mannequinsMu.Unlock()

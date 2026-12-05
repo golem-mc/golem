@@ -705,6 +705,7 @@ func (s *Server) tickFireworks() {
 	applyEach(s, landings, (*Server).projectileLandEvent)
 
 	s.burstArmorStands(bursts)
+	s.burstMannequins(bursts)
 
 	for _, burst := range bursts {
 		amount := rules.FireworkBurstDamage(burst.explosions)
