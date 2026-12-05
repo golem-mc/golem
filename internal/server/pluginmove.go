@@ -150,7 +150,7 @@ func (s *Server) fireVehicleMoves() {
 	}
 	for _, mv := range moves {
 		s.plugins.Fire(&plugin.VehicleMoveEvent{
-			Vehicle: pendingVehicle{id: mv.id},
+			Vehicle: pluginVehicleHandle(mv.id),
 			From:    mv.from.location(s, mv.w), To: mv.to.location(s, mv.w),
 		})
 	}

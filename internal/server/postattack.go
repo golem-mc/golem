@@ -33,7 +33,7 @@ func (s *Server) attackBodyEntity(b attackBody) plugin.Entity {
 		return pluginPlayer{c: b.player}
 	case b.mob != nil:
 		if ent := s.mobEntityOf(b.mob); ent != nil {
-			return pendingMob{id: ent.uuid}
+			return pluginMobHandle(ent.uuid)
 		}
 	case b.mannequin != nil:
 		return pluginEntity{id: b.mannequin.uuid}
@@ -47,7 +47,7 @@ func (s *Server) attackBodyEntityLocked(w *world.World, b attackBody) plugin.Ent
 		return pluginPlayer{c: b.player}
 	case b.mob != nil:
 		if ent := s.herdOf(b.at(w)).book[b.mob]; ent != nil {
-			return pendingMob{id: ent.uuid}
+			return pluginMobHandle(ent.uuid)
 		}
 	case b.mannequin != nil:
 		return pluginEntity{id: b.mannequin.uuid}
@@ -353,7 +353,7 @@ func (s *Server) bindBlowLoot(w *world.World, ctx *rules.EnchContext, attacker, 
 		case b.mannequin != nil:
 			return func() *rules.LootEntity {
 				s.mannequinsMu.Lock()
-				snap := s.mannequinSnapshot(b.mannequin, nil)
+				snap := s.snapshotOf(&mannequinEntityOps, b.mannequin, nil)
 				s.mannequinsMu.Unlock()
 				if snap == nil {
 					return nil

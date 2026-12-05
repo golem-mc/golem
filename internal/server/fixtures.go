@@ -173,17 +173,9 @@ func fixtureTagWithMode(ent *fixtureEntity, id string, mode entityTagMode) *nbt.
 }
 
 func (s *Server) summonFixture(w *world.World, _ plugin.SpawnReason, name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
-	compound := summonTag(tag, name, x, y, z)
-	if woken, fresh := s.wakeChunkOnce(s.dimensionOfWorld(w),
-		world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}); fresh {
-		s.registerWake(woken)
-	}
-	ent := fixtureOfTag(s, w, compound)
-	if ent == nil {
-		return 0, uuid.Nil, errNotSimulated
-	}
-	if s.summonDuplicate(ent.uuid) {
-		return 0, uuid.Nil, command.ErrDuplicateUUID
+	ent, err := summonLoaded(s, w, x, z, summonTag(tag, name, x, y, z), fixtureOfTag, func(ent *fixtureEntity) uuid.UUID { return ent.uuid })
+	if err != nil {
+		return 0, uuid.Nil, err
 	}
 	s.registerFixture(ent)
 	return ent.id, ent.uuid, nil
@@ -233,30 +225,17 @@ func (s *Server) tickFixtureTracking() {
 	}
 }
 
-func (s *Server) fixtureSnapshot(ent *fixtureEntity, q *entityQuery) *entitySnapshot {
-	typ := ent.kind
-	if rejectsEntityHead(q, typ, ent.uuid, ent.tags) {
-		return nil
-	}
-	if ent.dead {
-		return nil
-	}
-	pos := player.Position{X: ent.x, Y: ent.y, Z: ent.z, Yaw: ent.yaw, Pitch: ent.pitch}
+func fixtureView(s *Server, ent *fixtureEntity) snapView {
 	minX, minY, minZ, maxX, maxY, maxZ := entity.FixtureBox(ent.kind, ent.tag, ent.x, ent.y, ent.z)
-	e := s.snapshot(q, ent.tags, ent, ent.id, typ, fixtureEnglishName(ent.kind), ent.uuid,
-		s.dimensionOfWorld(ent.w).name, pos, box6(minX, minY, minZ, maxX, maxY, maxZ))
-	if e == nil {
-		return nil
-	}
-	e.setCustomName(ent.tag["CustomName"])
-	e.bind(&s.fixturesMu, &ent.tags, &fixtureEntityOps)
-	return e
+	return snapView{dead: ent.dead, id: ent.id, w: ent.w, mu: &s.fixturesMu, tags: &ent.tags, uuid: ent.uuid, typ: ent.kind, plain: fixtureEnglishName(ent.kind),
+		custom: ent.tag["CustomName"], pos: player.Position{X: ent.x, Y: ent.y, Z: ent.z, Yaw: ent.yaw, Pitch: ent.pitch},
+		box: box6(minX, minY, minZ, maxX, maxY, maxZ)}
 }
 
 func (s *Server) fixtureLoot(ent *fixtureEntity) func() rules.LootEntity {
 	return func() rules.LootEntity {
 		s.fixturesMu.Lock()
-		snap := s.fixtureSnapshot(ent, nil)
+		snap := s.snapshotOf(&fixtureEntityOps, ent, nil)
 		s.fixturesMu.Unlock()
 		if snap == nil {
 			return rules.LootEntity{Type: ent.kind}

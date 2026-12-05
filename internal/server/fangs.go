@@ -401,26 +401,13 @@ func fangsTagAs(it *fangsEntity, id string) *nbt.OrderedCompound {
 	return tag
 }
 
-func (s *Server) fangsSnapshot(it *fangsEntity, q *entityQuery) *entitySnapshot {
-	typ := "minecraft:evoker_fangs"
-	if rejectsEntityHead(q, typ, it.uuid, it.tags) {
-		return nil
-	}
+func fangsView(s *Server, it *fangsEntity) snapView {
 	f := it.fangs
-	if f.Dead {
-		return nil
-	}
-	pos := player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: it.yaw, Pitch: it.pitch}
 	half := entity.FangsWidth / 2
 	height := float64(float32(entity.FangsHeight))
-	e := s.snapshot(q, it.tags, it, f.ID, typ, "Evoker Fangs", it.uuid,
-		s.dimensionOfWorld(it.w).name, pos,
-		box6(f.X-half, f.Y, f.Z-half, f.X+half, f.Y+height, f.Z+half))
-	if e != nil {
-		e.bind(&s.fangs.mu, &it.tags, &fangsEntityOps)
-		e.setCustomName(it.custom.tag())
-	}
-	return e
+	return snapView{dead: f.Dead, id: f.ID, w: it.w, mu: &s.fangs.mu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:evoker_fangs", plain: "Evoker Fangs",
+		custom: it.custom.tag(), pos: player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: it.yaw, Pitch: it.pitch},
+		box: box6(f.X-half, f.Y, f.Z-half, f.X+half, f.Y+height, f.Z+half)}
 }
 
 func (s *Server) killFangs(it *fangsEntity) {

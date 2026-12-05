@@ -131,6 +131,7 @@ var boatTracker = trackedKind[*boatEntity, boatShown]{
 	world:    func(it *boatEntity) *world.World { return it.w },
 	id:       func(it *boatEntity) int32 { return it.boat.ID },
 	dead:     func(it *boatEntity) bool { return it.boat.Dead },
+	box:      func(it *boatEntity) [6]float64 { return corners(it.boat.BlastBox()) },
 	pose: func(it *boatEntity) bodyPose {
 		b := it.boat
 		return bodyPose{x: b.X, y: b.Y, z: b.Z, yaw: b.Yaw, onGround: b.OnGround}
@@ -342,7 +343,7 @@ func (s *Server) tickBoats() {
 		s.notePortalTouch(nil, it.uuid, it.w, it.boat.X, it.boat.Y, it.boat.Z, state)
 		if kind, due := it.portal.Step(state, rules.PortalTransitionTime, vehiclePortalCooldownTicks); due && driver == nil {
 			boatTracker.unfile(it)
-			fx.travels = append(fx.travels, boatPortalTravel{it: it, kind: kind})
+			fx.travels = append(fx.travels, portalTravel[*boatEntity]{it: it, kind: kind})
 			continue
 		}
 		sx, sy, sz := it.boat.X, it.boat.Y, it.boat.Z
@@ -1142,19 +1143,9 @@ func (s *Server) newBoat(w *world.World, name string, x, y, z float64, yaw float
 func (s *Server) summonBoat(w *world.World, reason plugin.SpawnReason, name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
 	kind := entity.BoatKind(name)
 	compound := summonTag(tag, kind, x, y, z)
-	if woken, fresh := s.wakeChunkOnce(s.dimensionOfWorld(w),
-		world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}); fresh {
-		s.registerWake(woken)
-	}
-	pos := world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}
-	w.Acquire(pos)
-	it := boatOfTag(s, w, compound)
-	w.Release(pos)
-	if it == nil {
-		return 0, uuid.Nil, errNotSimulated
-	}
-	if s.summonDuplicate(it.uuid) {
-		return 0, uuid.Nil, command.ErrDuplicateUUID
+	it, err := summonLoaded(s, w, x, z, compound, boatOfTag, func(it *boatEntity) uuid.UUID { return it.uuid })
+	if err != nil {
+		return 0, uuid.Nil, err
 	}
 	it.boat.SetPos(x, y, z)
 	it.spawnReason = spawnReasonCode(reason)
@@ -2006,7 +1997,7 @@ func (c *client) attackBoat(target int32) {
 	pos := c.player.Position()
 	c.srv.boatsMu.Lock()
 	minX, minY, minZ, maxX, maxY, maxZ := it.boat.Box()
-	snap := c.srv.boatSnapshot(it, nil)
+	snap := c.srv.snapshotOf(&boatEntityOps, it, nil)
 	c.srv.boatsMu.Unlock()
 	if !c.withinAttackRange(minX, minY, minZ, maxX, maxY, maxZ) {
 		return

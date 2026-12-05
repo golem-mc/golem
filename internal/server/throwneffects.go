@@ -17,7 +17,7 @@ import (
 type thrownEffects struct {
 	hitAsks   []arrowHitAsk
 	blockHits []arrowBlockHit
-	travels   []thrownPortalTravel
+	travels   []portalTravel[*thrownEntity]
 	gateways  []gatewayTouch
 	track     trackSends
 
@@ -127,7 +127,25 @@ func (fx *thrownEffects) apply(s *Server) {
 	applyEach(s, fx.landings, (*Server).landPearl)
 	applyEach(s, fx.pearlHolds, (*Server).followPearlHold)
 	s.touchGateways(fx.gateways)
-	applyEach(s, fx.travels, func(s *Server, tr thrownPortalTravel) { s.finishThrownTravel(tr.it, tr.kind) })
+	applyEach(s, fx.travels, func(s *Server, tr portalTravel[*thrownEntity]) {
+		it := tr.it
+		if tr.kind == rules.PortalEnd && it.w.DimensionTypeName() == world.EndType && it.throwable.Kind == entity.ThrownEnderPearl {
+			if owner := s.clientByUUID(it.ownerUUID); owner != nil && !owner.player.SeenCredits() {
+				thrownTracker.putBack(s, it)
+				return
+			}
+		}
+		thrownTracker.crossPortalStanding(s, it, tr.kind, func(to *dimension, spot world.SpawnPos) *thrownEntity {
+			twin := s.thrownTwinAt(it, to, standingAt(spot))
+			if twin != nil {
+				twin.portal = rules.EntityPortal{Cooldown: projectileCooldownTicks}
+			}
+			return twin
+		}, func(twin *thrownEntity) {
+			twin.throwable.OwnerID = s.resolveOwner(twin.ownerUUID)
+			s.registerThrown(twin)
+		})
+	})
 }
 
 func (fx *thrownEffects) vanish(it *thrownEntity) bool {

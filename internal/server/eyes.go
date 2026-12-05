@@ -48,6 +48,7 @@ var eyeTracker = trackedKind[*eyeEntity, struct{}]{
 	world:            func(ent *eyeEntity) *world.World { return ent.w },
 	id:               func(ent *eyeEntity) int32 { return ent.eye.ID },
 	dead:             func(ent *eyeEntity) bool { return ent.eye.Dead },
+	box:              func(ent *eyeEntity) [6]float64 { return corners(ent.eye.BlastBox()) },
 	pose: func(ent *eyeEntity) bodyPose {
 		return ent.pose(ent.eye.X, ent.eye.Y, ent.eye.Z)
 	},
@@ -256,25 +257,12 @@ func isEndPortalFrameState(state uint16) bool {
 	return registry.BlockOf(state) == registry.BlockEndPortalFrame
 }
 
-func (s *Server) eyeSnapshot(it *eyeEntity, q *entityQuery) *entitySnapshot {
-	typ := eyeEntityID
-	if rejectsEntityHead(q, typ, it.uuid, it.tags) {
-		return nil
-	}
+func eyeView(s *Server, it *eyeEntity) snapView {
 	f := it.eye
-	if f.Dead {
-		return nil
-	}
-	pos := player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: it.yaw, Pitch: it.pitch}
-	e := s.snapshot(q, it.tags, it, f.ID, typ, "Eye of Ender", it.uuid,
-		s.dimensionOfWorld(it.w).name, pos,
-		box6(f.X-entity.EyeHalfWidth, f.Y, f.Z-entity.EyeHalfWidth,
-			f.X+entity.EyeHalfWidth, f.Y+entity.EyeHeight, f.Z+entity.EyeHalfWidth))
-	if e != nil {
-		e.bind(&s.eyesMu, &it.tags, &eyeEntityOps)
-		e.setCustomName(it.custom.tag())
-	}
-	return e
+	return snapView{dead: f.Dead, id: f.ID, w: it.w, mu: &s.eyesMu, tags: &it.tags, uuid: it.uuid, typ: eyeEntityID, plain: "Eye of Ender",
+		custom: it.custom.tag(), pos: player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: it.yaw, Pitch: it.pitch},
+		box: box6(f.X-entity.EyeHalfWidth, f.Y, f.Z-entity.EyeHalfWidth,
+			f.X+entity.EyeHalfWidth, f.Y+entity.EyeHeight, f.Z+entity.EyeHalfWidth)}
 }
 
 func (s *Server) killEye(it *eyeEntity) {

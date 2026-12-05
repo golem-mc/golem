@@ -162,7 +162,7 @@ var removeSpawned func(s *Server, id uuid.UUID)
 
 func init() {
 	removeSpawned = func(s *Server, id uuid.UUID) {
-		bindPluginEntity(pluginEntity{id: id, host: s.pluginAdapter}, s.pluginAdapter).Remove()
+		bindHandle[plugin.Entity](pluginEntity{id: id, host: s.pluginAdapter}, s.pluginAdapter).Remove()
 	}
 }
 

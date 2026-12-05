@@ -1,7 +1,6 @@
 package server
 
 import (
-	"log/slog"
 	"sync"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -48,9 +47,13 @@ var orbTracker = trackedKind[*orbEntity, struct{}]{
 	world:       func(it *orbEntity) *world.World { return it.w },
 	id:          func(it *orbEntity) int32 { return it.orb.ID },
 	dead:        func(it *orbEntity) bool { return it.orb.Dead },
+	box:         func(it *orbEntity) [6]float64 { return corners(it.orb.BlastBox()) },
 	pose:        func(it *orbEntity) bodyPose { return bodyPose{x: it.orb.X, y: it.orb.Y, z: it.orb.Z} },
 	pairing:     orbPairing,
 	seat:        (*orbEntity).riderSeat,
+
+	portal:     func(it *orbEntity) *rules.EntityPortal { return &it.portal },
+	gatewaySet: func(_ *Server, it *orbEntity, to player.Position) { it.orb.SetPos(to.X, to.Y, to.Z) },
 }
 
 type orbWatcher struct {
@@ -147,11 +150,7 @@ func (s *Server) tickOrbs() {
 	var held []*orbEntity
 	defer func() { orbTracker.dormantPass(s, held) }()
 	s.lockTick(&s.orbsMu)
-	type orbPortalTravel struct {
-		it   *orbEntity
-		kind rules.PortalKind
-	}
-	var travels []orbPortalTravel
+	var travels []portalTravel[*orbEntity]
 	var gates []gatewayTouch
 	portalAlive := s.orbs[:0]
 	for _, it := range s.orbs {
@@ -163,20 +162,10 @@ func (s *Server) tickOrbs() {
 			portalAlive = append(portalAlive, it)
 			continue
 		}
-		state, kind, due := gate.stepPortal(it.w, it.orb.X, it.orb.Y, it.orb.Z, &it.portal, portalCooldownTicks)
-		s.notePortalTouch(nil, it.uuid, it.w, it.orb.X, it.orb.Y, it.orb.Z, state)
-		if !due {
-			if state == rules.EndGatewayState {
-				gatewayTouchAt(&gates, it.w, it.orb.X, it.orb.Y, it.orb.Z, gatewayTouch{
-					mu: &s.orbsMu, portal: &it.portal, cooldown: portalCooldownTicks,
-					move: func(to player.Position) { s.gatewayMoveOrb(it, to) },
-				})
-			}
-			portalAlive = append(portalAlive, it)
+		if orbTracker.portalStep(s, gate, it, portalCooldownTicks, &gates, &travels) {
 			continue
 		}
-		orbTracker.unfile(it)
-		travels = append(travels, orbPortalTravel{it: it, kind: kind})
+		portalAlive = append(portalAlive, it)
 	}
 	s.orbs = portalAlive
 
@@ -317,7 +306,9 @@ func (s *Server) tickOrbs() {
 
 	s.touchGateways(gates)
 	for _, tr := range travels {
-		s.finishOrbTravel(tr.it, tr.kind)
+		orbTracker.crossPortalStanding(s, tr.it, tr.kind, func(to *dimension, spot world.SpawnPos) *orbEntity {
+			return s.orbTwinAt(tr.it, to, standingAt(spot))
+		}, s.registerOrb)
 	}
 }
 
@@ -513,25 +504,4 @@ func (s *Server) orbTwinAt(it *orbEntity, to *dimension, pos player.Position) *o
 	}
 	twin.orb.SetPos(pos.X, pos.Y, pos.Z)
 	return twin
-}
-
-func (s *Server) finishOrbTravel(it *orbEntity, kind rules.PortalKind) {
-	pos := player.Position{X: it.orb.X, Y: it.orb.Y, Z: it.orb.Z}
-	s.crossPortal(it.w, it.orb.ID, pos, kind, func(to *dimension, spot world.SpawnPos, _ [2]int32) func() {
-		twin := s.orbTwinAt(it, to, standingAt(spot))
-		if twin == nil {
-			slog.Error("could not carry an orb across a portal", "value", it.orb.Value)
-			return nil
-		}
-		return func() {
-			s.registerOrb(twin)
-			slog.Debug("orb travelled through a portal",
-				"to", to.name, "x", twin.orb.X, "y", twin.orb.Y, "z", twin.orb.Z)
-		}
-	}, func() {
-		s.orbsMu.Lock()
-		s.orbs = append(s.orbs, it)
-		orbTracker.file(s, it)
-		s.orbsMu.Unlock()
-	})
 }

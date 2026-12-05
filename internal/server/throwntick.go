@@ -199,11 +199,6 @@ func (in *thrownTickInputs) clientByUUID(id uuid.UUID) *client {
 	return in.byUUID[id]
 }
 
-type thrownPortalTravel struct {
-	it   *thrownEntity
-	kind rules.PortalKind
-}
-
 func (s *Server) crossThrownPortalsLocked(fx *thrownEffects, gate entityGate) {
 	portalAlive := s.thrown[:0]
 	for _, it := range s.thrown {
@@ -211,21 +206,10 @@ func (s *Server) crossThrownPortalsLocked(fx *thrownEffects, gate entityGate) {
 			thrownTracker.unfile(it)
 			continue
 		}
-		state, kind, due := gate.stepPortal(it.w, it.throwable.X, it.throwable.Y, it.throwable.Z, &it.portal, projectileCooldownTicks)
-		s.notePortalTouch(nil, it.uuid, it.w, it.throwable.X, it.throwable.Y, it.throwable.Z, state)
-		if !due {
-			t := it.throwable
-			if state == rules.EndGatewayState {
-				gatewayTouchAt(&fx.gateways, it.w, t.X, t.Y, t.Z, gatewayTouch{
-					mu: &s.arrowsMu, portal: &it.portal, cooldown: projectileCooldownTicks,
-					move: func(to player.Position) { s.gatewayMoveThrown(it, to) },
-				})
-			}
-			portalAlive = append(portalAlive, it)
+		if thrownTracker.portalStep(s, gate, it, projectileCooldownTicks, &fx.gateways, &fx.travels) {
 			continue
 		}
-		thrownTracker.unfile(it)
-		fx.travels = append(fx.travels, thrownPortalTravel{it: it, kind: kind})
+		portalAlive = append(portalAlive, it)
 	}
 	s.thrown = portalAlive
 }

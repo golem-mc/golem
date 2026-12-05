@@ -1,7 +1,6 @@
 package server
 
 import (
-	"log/slog"
 	"maps"
 	"math"
 	"math/rand"
@@ -59,6 +58,15 @@ type thrownEntity struct {
 }
 
 var thrownTracker = trackedKind[*thrownEntity, struct{}]{
+	portalYaw: func(it *thrownEntity) *float32 { return &it.throwable.Yaw },
+	portal:    func(it *thrownEntity) *rules.EntityPortal { return &it.portal },
+	gatewaySet: func(_ *Server, it *thrownEntity, to player.Position) {
+		t := it.throwable
+		t.SetPos(to.X, to.Y, to.Z)
+		if t.Kind == entity.ThrownEnderPearl {
+			t.VX, t.VY, t.VZ, t.Yaw, t.Pitch = 0, 0, 0, 0, 0
+		}
+	},
 	trackWorldChunks: true,
 	invalidatePiston: func(dim *dimension) { dim.pistons.thrown.built = false },
 	pistonBit:        pistonThrown,
@@ -83,6 +91,7 @@ var thrownTracker = trackedKind[*thrownEntity, struct{}]{
 	world:       func(it *thrownEntity) *world.World { return it.w },
 	id:          func(it *thrownEntity) int32 { return it.throwable.ID },
 	dead:        func(it *thrownEntity) bool { return it.throwable.Dead },
+	box:         func(it *thrownEntity) [6]float64 { return corners(it.throwable.BlastBox()) },
 	pose: func(it *thrownEntity) bodyPose {
 		return bodyPose{x: it.throwable.X, y: it.throwable.Y, z: it.throwable.Z}
 	},
@@ -363,7 +372,7 @@ func (s *Server) summonThrown(w *world.World, _ plugin.SpawnReason, name string,
 	if !live {
 		identity = uuid.New()
 	}
-	if s.summonDuplicate(identity) {
+	if s.liveEntityUUID(identity) {
 		return 0, uuid.Nil, command.ErrDuplicateUUID
 	}
 	it, err := s.thrownOfFields(w, kind, stackOf, identity, x, y, z, s.resolveOwner(entityUUIDFieldOf(tagged, "Owner")), tagged)
@@ -883,52 +892,6 @@ func (s *Server) thrownTwinAt(it *thrownEntity, to *dimension, pos player.Positi
 	twin.variant = it.variant
 	twin.targetUUID = it.targetUUID
 	return twin
-}
-
-func (s *Server) portalTwinOfThrown(it *thrownEntity, to *dimension, arrival world.SpawnPos, kind rules.PortalKind, exitAxis [2]int32) *thrownEntity {
-	twin := s.thrownTwinAt(it, to, player.Position{
-		X: float64(arrival.X) + 0.5,
-		Y: float64(arrival.Y),
-		Z: float64(arrival.Z) + 0.5,
-	})
-	if twin == nil {
-		return nil
-	}
-	twin.portal = rules.EntityPortal{Cooldown: projectileCooldownTicks}
-	if turn := portalTurnAt(it.w, kind, player.Position{X: it.throwable.X, Y: it.throwable.Y, Z: it.throwable.Z, Yaw: twin.throwable.Yaw}, exitAxis); turn != 0 {
-		twin.throwable.Yaw += turn
-	}
-	return twin
-}
-
-func (s *Server) finishThrownTravel(it *thrownEntity, kind rules.PortalKind) {
-	from := s.dimensionOfWorld(it.w)
-	pos := player.Position{X: it.throwable.X, Y: it.throwable.Y, Z: it.throwable.Z}
-	if kind == rules.PortalEnd && from.w.DimensionTypeName() == world.EndType && it.throwable.Kind == entity.ThrownEnderPearl {
-		if owner := s.clientByUUID(it.ownerUUID); owner != nil && !owner.player.SeenCredits() {
-			s.arrowsMu.Lock()
-			s.thrown = append(s.thrown, it)
-			thrownTracker.file(s, it)
-			s.arrowsMu.Unlock()
-			return
-		}
-	}
-	s.crossPortal(it.w, it.throwable.ID, pos, kind, func(to *dimension, spot world.SpawnPos, exitAxis [2]int32) func() {
-		twin := s.portalTwinOfThrown(it, to, spot, kind, exitAxis)
-		if twin == nil {
-			return nil
-		}
-		return func() {
-			twin.throwable.OwnerID = s.resolveOwner(twin.ownerUUID)
-			s.registerThrown(twin)
-			slog.Debug("thrown body travelled through a portal", "to", to.name, "x", twin.throwable.X, "y", twin.throwable.Y, "z", twin.throwable.Z)
-		}
-	}, func() {
-		s.arrowsMu.Lock()
-		defer s.arrowsMu.Unlock()
-		s.thrown = append(s.thrown, it)
-		thrownTracker.file(s, it)
-	})
 }
 
 func (t *mobDimTick) witchThrewPotion(fx *mobEffects, ev entity.MobEvent) {
