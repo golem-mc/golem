@@ -702,6 +702,8 @@ const (
 
 const meleePace = 1.0
 
+const ravagerAttackInset = 0.05
+
 const skeletonMeleePace = 1.2
 
 func (m *Mob) inMeleeReach(p *Player) bool {
@@ -713,8 +715,12 @@ func (m *Mob) inMeleeReach(p *Player) bool {
 	if r, ok := rules.StackAttackRange(m.MainHand); ok {
 		maxReach, minReach = float64(r.MaxReach*r.MobFactor), float64(r.MinReach*r.MobFactor)
 	}
+	inset := 0.0
+	if m.Type == TypeRavager {
+		inset = ravagerAttackInset
+	}
 	within := func(reach float64) bool {
-		edge := m.BbWidth()/2 + reach + w/2
+		edge := m.BbWidth()/2 - inset + reach + w/2
 		return math.Abs(m.X-p.X) < edge && math.Abs(m.Z-p.Z) < edge
 	}
 	return within(maxReach) && (minReach <= 0 || !within(minReach))

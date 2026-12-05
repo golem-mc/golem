@@ -17,6 +17,7 @@ func TestMeleeReachUsesTargetBox(t *testing.T) {
 	golem := NewMob(TypeIronGolem, 2, 1.7, 0, 0, 4)
 	wolf := NewMob(TypeWolf, 3, 0, 1, 0, 5)
 	rabbit := NewMob(TypeRabbit, 4, 0, 0, 0, 6)
+	ravager := NewMob(TypeRavager, 5, 0, 0, 0, 7)
 	for _, tc := range []struct {
 		name   string
 		mob    *Mob
@@ -27,6 +28,8 @@ func TestMeleeReachUsesTargetBox(t *testing.T) {
 		{"short target below attacker", wolf, rabbit.asTarget(), false},
 		{"default player inside reach", zombie, Player{X: 1.4}, true},
 		{"default player outside reach", zombie, Player{X: 1.5}, false},
+		{"ravager inside its inset box", ravager, Player{X: 2.04}, true},
+		{"ravager in the inset band", ravager, Player{X: 2.07}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := tc.mob.inMeleeReach(&tc.target); got != tc.want {
