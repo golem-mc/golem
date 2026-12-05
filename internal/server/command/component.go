@@ -252,6 +252,21 @@ func (r resolver) resolveCompound(c nbt.Compound, depth int) nbt.Tag {
 			delete(out, field)
 		}
 		out["text"] = nbt.String("")
+		if only, ok := soleResult(children); ok {
+			children = nil
+			if inner, ok := only["extra"].(nbt.List); ok {
+				for _, item := range inner.Items {
+					children = append(children, nbt.ListElement(item))
+				}
+			}
+			delete(only, "extra")
+			for k, v := range out {
+				if _, set := only[k]; !set && k != "extra" {
+					only[k] = v
+				}
+			}
+			out = only
+		}
 	}
 	var extra []nbt.Tag
 	extra = append(extra, children...)
@@ -275,6 +290,19 @@ func (r resolver) resolveCompound(c nbt.Compound, depth int) nbt.Tag {
 		out["hover_event"] = resolved
 	}
 	return out
+}
+
+func soleResult(children []nbt.Tag) (nbt.Compound, bool) {
+	if len(children) != 1 {
+		return nil, false
+	}
+	switch only := children[0].(type) {
+	case nbt.Compound:
+		return maps.Clone(only), true
+	case nbt.String:
+		return nbt.Compound{"text": only}, true
+	}
+	return nil, false
 }
 
 func stringField(c nbt.Compound, name string) string {
