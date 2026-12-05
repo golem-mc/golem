@@ -123,6 +123,9 @@ func (t *TNT) RideTick() []TNTEvent {
 	t.VX, t.VY, t.VZ = 0, 0, 0
 	t.OnGround = false
 	t.LandedFall = 0
+	if !t.NoGravity {
+		t.VY = -tntGravity * tntAirDrag
+	}
 	return t.burnFuse(nil)
 }
 

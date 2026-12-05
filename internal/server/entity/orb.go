@@ -198,7 +198,7 @@ func (o *Orb) stepTick(w World, players []OrbPlayer, near func(*Orb) []*Orb, rid
 	}
 
 	if riding {
-		o.VX, o.VY, o.VZ = 0, 0, 0
+		o.VX, o.VY, o.VZ = 0, -o.gravity()*0.98, 0
 		return o.ageAndTouch(players, events)
 	}
 

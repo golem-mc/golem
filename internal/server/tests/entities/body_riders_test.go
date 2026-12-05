@@ -318,6 +318,73 @@ func TestProjectileBodyRiders(t *testing.T) {
 	})
 }
 
+func TestRidersSaveAtVehicleXZ(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Join(t, livingSavedConfig(), "Observer")
+	servertest.HoldTicks(t, srv)
+
+	query := func(t *testing.T, selector, path string) string {
+		t.Helper()
+		got := srv.RunRconLine("data get entity " + selector + " " + path)
+		if len(got) != 1 || got[0].Translate != "commands.data.entity.query" {
+			t.Fatalf("data get %s %s = %v", selector, path, plainFeedback(got))
+		}
+		return got[0].With[1].Plain()
+	}
+	const tnt = `{id:"tnt",fuse:200s,Tags:["r1"]}`
+	const orb = `{id:"experience_orb",Value:1s,Tags:["r2"]}`
+	const item = `{id:"item",Item:{id:"minecraft:stone",count:1},PickupDelay:32767s,Tags:["r1"]}`
+	const stand = `{id:"armor_stand",Tags:["r2"]}`
+	const pigA = `{id:"pig",NoAI:1b,Tags:["r1"]}`
+	const pigB = `{id:"pig",NoAI:1b,Tags:["r2"]}`
+	for _, tc := range []struct {
+		name, vehicle, riders string
+		motion                map[string]string
+	}{
+		{"boat with pigs", "oak_boat", pigA + "," + pigB, nil},
+		{"boat with item and stand", "oak_boat", item + "," + stand, map[string]string{"@e[tag=r2,limit=1]": "-0.0784d"}},
+		{"pig with tnt and orb", "pig", tnt + "," + orb, map[string]string{"@e[tag=r1,limit=1]": "-0.0392d", "@e[tag=r2,limit=1]": "-0.0294d"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv.RunRconLine("kill @e[type=!player]")
+			srv.RunRconLine(fmt.Sprintf(`summon %s 8.5 68 8.5 {NoAI:1b,NoGravity:1b,Tags:["vehicle"],Passengers:[%s]}`, tc.vehicle, tc.riders))
+			servertest.RunTicks(t, srv, 21)
+			for _, selector := range []string{"@e[tag=r1,limit=1]", "@e[tag=r2,limit=1]"} {
+				for path, want := range map[string]string{"Pos[0]": "8.5d", "Pos[2]": "8.5d"} {
+					if got := query(t, selector, path); got != want {
+						t.Errorf("%s %s = %s, want %s", selector, path, got, want)
+					}
+				}
+			}
+			for selector, want := range tc.motion {
+				if got := query(t, selector, "Motion[1]"); got != want {
+					t.Errorf("%s Motion[1] = %s, want %s", selector, got, want)
+				}
+			}
+			if got := query(t, "@e[tag=vehicle,limit=1]", "Passengers[0].Pos[2]"); got != "8.5d" {
+				t.Errorf("Passengers[0].Pos[2] = %s, want 8.5d", got)
+			}
+		})
+	}
+
+	t.Run("nested rider saves at the direct vehicle", func(t *testing.T) {
+		srv.RunRconLine("kill @e[type=!player]")
+		srv.RunRconLine(`summon oak_boat 8.5 68 8.5 {NoAI:1b,NoGravity:1b,Passengers:[{id:"pig",NoAI:1b,Tags:["mid"]},{id:"pig",NoAI:1b}]}`)
+		srv.RunRconLine(`summon armor_stand 8.5 70 8.5 {Tags:["top"]}`)
+		srv.RunRconLine("ride @e[tag=top,limit=1] mount @e[tag=mid,limit=1]")
+		servertest.RunTicks(t, srv, 21)
+		if got := query(t, "@e[tag=mid,limit=1]", "Pos[2]"); got != "8.5d" {
+			t.Errorf("pig Pos[2] = %s, want the boat's 8.5d", got)
+		}
+		if got := query(t, "@e[tag=top,limit=1]", "Pos[2]"); got == "8.5d" {
+			t.Errorf("stand Pos[2] = %s, want the pig's live seat z, not the boat's", got)
+		}
+		if got := query(t, "@e[tag=mid,limit=1]", "Passengers[0].Pos[2]"); got == "8.5d" {
+			t.Errorf("Passengers[0].Pos[2] = %s, want the pig's live seat z, not the boat's", got)
+		}
+	})
+}
+
 func TestHangingAndShortLivedBodyRiders(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, livingSavedConfig(), "Observer")
@@ -333,8 +400,8 @@ func TestHangingAndShortLivedBodyRiders(t *testing.T) {
 		gone       int
 		snapX      string
 	}{
-		{"painting", `variant:"minecraft:kebab",facing:2b,`, 121, "2.5d"},
-		{"leash_knot", "", 121, "2.5d"},
+		{"painting", `variant:"minecraft:kebab",facing:2b,`, 121, "2.3d"},
+		{"leash_knot", "", 121, "2.3d"},
 		{"cushion", "", 121, ""},
 		{"evoker_fangs", "Warmup:100,", 0, ""},
 		{"eye_of_ender", "", 0, ""},
@@ -353,7 +420,7 @@ func TestHangingAndShortLivedBodyRiders(t *testing.T) {
 			if tc.snapX != "" {
 				got := srv.RunRconLine("data get entity @e[tag=rider,limit=1] Pos[0]")
 				if len(got) != 1 || len(got[0].With) < 2 || got[0].With[1].Plain() != tc.snapX {
-					t.Fatalf("%s Pos[0] = %v, want the block centre %s", tc.kind, plainFeedback(got), tc.snapX)
+					t.Fatalf("%s Pos[0] = %v, want the vehicle x %s", tc.kind, plainFeedback(got), tc.snapX)
 				}
 			}
 			if tc.gone > 0 {

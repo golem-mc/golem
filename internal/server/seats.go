@@ -818,6 +818,7 @@ func (s *Server) putBodyRiders(tag nbt.CompoundTag, identity uuid.UUID) {
 		for _, m := range s.bodyMountsOn(identity, nil) {
 			if saved := m.save(); saved != nil {
 				s.putBodyRiders(saved, m.rider)
+				copyTagXZ(saved, tag)
 				nested = append(nested, saved)
 			}
 		}
@@ -825,7 +826,9 @@ func (s *Server) putBodyRiders(tag nbt.CompoundTag, identity uuid.UUID) {
 	if len(mobs) > 0 {
 		s.mobsMu.Lock()
 		for _, m := range mobs {
-			nested = append(nested, mobPassengerTag(m, nil, commandEntityTag))
+			saved := mobPassengerTag(m, nil, commandEntityTag)
+			copyTagXZ(saved, tag)
+			nested = append(nested, saved)
 		}
 		s.mobsMu.Unlock()
 	}
