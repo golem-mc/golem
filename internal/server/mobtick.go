@@ -785,9 +785,6 @@ func (t *mobDimTick) advance(fx *mobEffects, in *mobTickInputs) (events []entity
 			})
 			m.TeamCollision = in.teamRules[m.Team]
 		}
-		if m.Type == entity.TypeVindicator && !m.Johnny && nameIsJohnny(ent.name) {
-			m.MarkJohnny()
-		}
 		if m.IsCreaking() {
 			m.CreakingOrphaned(creakingOrphaned(w, ent))
 		}

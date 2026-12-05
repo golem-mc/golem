@@ -3766,8 +3766,11 @@ func (s *Server) spawnTime() time.Time {
 	return time.Now()
 }
 
-func nameIsJohnny(name nbt.Tag) bool {
-	return name != nil && protocol.PlainTextOf(name) == "Johnny"
+func (ent *mobEntity) setName(name nbt.Tag) {
+	ent.name = name
+	if name != nil && ent.mob.Type == entity.TypeVindicator && !ent.mob.Johnny && protocol.PlainTextOf(name) == "Johnny" {
+		ent.mob.MarkJohnny()
+	}
 }
 
 func (s *Server) nextMobEntity(kind entity.MobType) int32 {

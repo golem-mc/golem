@@ -154,7 +154,7 @@ func (s *Server) standEggMob(dim *dimension, egg protocol.ItemStack, kind entity
 		m.SeedBodyYaw(m.Yaw)
 		applyEggComponents(m, egg)
 		if egg.CustomName != nil {
-			ent.name = protocol.TextTag(*egg.CustomName)
+			ent.setName(protocol.TextTag(*egg.CustomName))
 			m.Named = true
 		}
 		if data != nil {
@@ -267,7 +267,7 @@ func (c *client) spawnEggOnMob(ent *mobEntity, hand int32) bool {
 		}
 		s.mobsMu.Unlock()
 		if held.CustomName != nil {
-			ent.name = protocol.TextTag(*held.CustomName)
+			ent.setName(protocol.TextTag(*held.CustomName))
 			ent.mob.Named = true
 		}
 	})

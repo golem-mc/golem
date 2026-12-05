@@ -4439,7 +4439,7 @@ func (s *Server) SetMobNamed(id int32, name string, visible bool) {
 	defer s.mobsMu.Unlock()
 	for m, ent := range s.herdOf(s.world).book {
 		if m.ID == id {
-			ent.name = protocol.TextTag(protocol.Text{Text: name})
+			ent.setName(protocol.TextTag(protocol.Text{Text: name}))
 			ent.nameVisible = visible
 		}
 	}

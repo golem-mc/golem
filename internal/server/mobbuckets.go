@@ -91,7 +91,7 @@ func (s *Server) releaseBucketMob(dim *dimension, bucket protocol.ItemStack, bx,
 			m.SetMetadataTropicalVariant(entity.NormalizeTropicalVariant(bucket.TropicalFishVariant(m.TropicalVariant)))
 		}
 		if bucket.CustomName != nil {
-			ent.name = protocol.TextTag(*bucket.CustomName)
+			ent.setName(protocol.TextTag(*bucket.CustomName))
 			m.Named = true
 		}
 		m.LoadBucketTag(bucket.BucketEntityData())
