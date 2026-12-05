@@ -167,7 +167,7 @@ func TestItemModifyComponentFunctions(t *testing.T) {
 	c.ChatCommand("item replace block 2 64 3 container.0 with minecraft:diamond_sword")
 	awaitBarrelSlot(t, srv, 0, "a diamond sword", func(s protocol.ItemStack) bool { return s.Count == 1 })
 
-	c.ChatCommand(`item modify block 2 64 3 container.0 {type:"set_lore",lore:["one"],mode:"append"}`)
+	c.ChatCommand(`item modify block 2 64 3 container.0 {type:"set_lore",lore:["one"],mode:"append",zz:1}`)
 	awaitBarrelSlot(t, srv, 0, "one lore line", func(s protocol.ItemStack) bool {
 		lore := s.LoreOf()
 		return len(lore) == 1 && lore[0].Text == "one"
