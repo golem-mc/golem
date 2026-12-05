@@ -13,6 +13,8 @@ import (
 type invSlots interface {
 	size() int
 	get(i int) protocol.ItemStack
+	// each visits slots in order under one hold of the store's lock until fn returns false.
+	each(fn func(i int, s *protocol.ItemStack) bool)
 	set(i int, s protocol.ItemStack)
 }
 
@@ -58,9 +60,12 @@ func (i *pluginInv) SetItem(slot int, s plugin.ItemStack) {
 
 func (i *pluginInv) Contents() []plugin.ItemStack {
 	out := make([]plugin.ItemStack, i.Size())
-	for n := range out {
-		out[n] = pluginStack(i.slots.get(n))
-	}
+	i.slots.each(func(n int, s *protocol.ItemStack) bool {
+		if n < len(out) {
+			out[n] = pluginStack(*s)
+		}
+		return n+1 < len(out)
+	})
 	return out
 }
 
@@ -157,11 +162,12 @@ func pluginProtoCounted(s plugin.ItemStack) (protocol.ItemStack, bool) {
 
 func (i *pluginInv) Count(item registry.Item) int {
 	total := 0
-	for n := range i.Size() {
-		if cur := i.slots.get(n); !cur.Empty() && cur.ItemID == int32(item) {
+	i.slots.each(func(_ int, cur *protocol.ItemStack) bool {
+		if !cur.Empty() && cur.ItemID == int32(item) {
 			total += int(cur.Count)
 		}
-	}
+		return true
+	})
 	return total
 }
 
@@ -170,21 +176,28 @@ func (i *pluginInv) First(s plugin.ItemStack) int {
 	if !ok || st.Empty() {
 		return -1
 	}
-	for n := range i.Size() {
-		if cur := i.slots.get(n); !cur.Empty() && cur.Same(st) {
-			return n
+	found := -1
+	i.slots.each(func(n int, cur *protocol.ItemStack) bool {
+		if !cur.Empty() && cur.Same(st) {
+			found = n
 		}
-	}
-	return -1
+		return found < 0
+	})
+	return found
 }
 
 func (i *pluginInv) FirstEmpty() int {
-	for n := range i.room() {
-		if i.slots.get(n).Empty() {
-			return n
+	room, found := i.room(), -1
+	i.slots.each(func(n int, cur *protocol.ItemStack) bool {
+		if n >= room {
+			return false
 		}
-	}
-	return -1
+		if cur.Empty() {
+			found = n
+		}
+		return found < 0
+	})
+	return found
 }
 
 func (i *pluginInv) Clear() {
@@ -205,6 +218,15 @@ func (s playerSlots) size() int { return s.count }
 func (s playerSlots) get(i int) protocol.ItemStack {
 	stack, _ := s.c.ItemIn(s.base + command.ItemSlot(i))
 	return stack
+}
+func (s playerSlots) each(fn func(int, *protocol.ItemStack) bool) {
+	s.c.player.ReadInventory(func(inv *player.Inventory) {
+		for i := range s.count {
+			if !fn(i, &inv.Ender[i]) {
+				return
+			}
+		}
+	})
 }
 func (s playerSlots) set(i int, st protocol.ItemStack) { s.c.SetItemIn(s.base+command.ItemSlot(i), st) }
 
@@ -289,6 +311,19 @@ func (s blockSlots) size() int {
 func (s blockSlots) get(i int) protocol.ItemStack {
 	return pluginBlockEntityRead(s.b, func(e *world.BlockEntity) protocol.ItemStack {
 		return containerSlots(e, s.b.world.dim.w).Slot(i)
+	})
+}
+
+func (s blockSlots) each(fn func(int, *protocol.ItemStack) bool) {
+	pluginBlockEntityRead(s.b, func(e *world.BlockEntity) struct{} {
+		slots := containerSlots(e, s.b.world.dim.w)
+		for i := range e.Len() {
+			st := slots.Slot(i)
+			if !fn(i, &st) {
+				break
+			}
+		}
+		return struct{}{}
 	})
 }
 

@@ -36,8 +36,9 @@ type entitySnapshot struct {
 	uuid  uuid.UUID
 	typ   string
 
-	baseName *protocol.Text
-	nameOnce sync.Once
+	baseName   *protocol.Text
+	customName *protocol.Text
+	nameOnce   sync.Once
 
 	name  *protocol.Text
 	plain string
@@ -319,6 +320,7 @@ func (e *entitySnapshot) LootEntity() rules.LootEntity {
 	if !ok {
 		le := e.otherLootEntity()
 		le.NBT = e.lootNBT
+		le.Name = e.customName
 		return le
 	}
 	centers := e.srv.lootRaidCenters()
@@ -1285,7 +1287,7 @@ func (e *entitySnapshot) setCustomName(tag nbt.Tag) {
 	}
 	if custom, plain, ok := customNameTag(tag); ok {
 		c := custom // Copied to the heap only for a named entity.
-		e.baseName, e.plain = &c, plain
+		e.baseName, e.customName, e.plain = &c, &c, plain
 	}
 }
 

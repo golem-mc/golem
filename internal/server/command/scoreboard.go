@@ -343,7 +343,8 @@ func (r *scoreboardRun) component(i int) (nbt.Tag, protocol.Text, error) {
 	if !entry.ok {
 		return nil, protocol.Text{}, entry.invalid(text, start)
 	}
-	component, _ := protocol.RawTextOf(entry.tag)
+	tag, _ := resolveComponent(r.src, r.src.SelfEntity(), entry.tag)
+	component, _ := protocol.RawTextOf(tag)
 	return protocol.TextTag(component), component, nil
 }
 

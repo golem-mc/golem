@@ -154,6 +154,16 @@ func nbtJSON(tag nbt.Tag) any {
 			out[i] = nbtJSON(nbt.ListElement(e))
 		}
 		return out
+	case nbt.IntArray:
+		return numbersJSON(v)
+	case nbt.ByteArray:
+		signed := make([]int8, len(v))
+		for i, e := range v {
+			signed[i] = int8(e)
+		}
+		return numbersJSON(signed)
+	case nbt.LongArray:
+		return numbersJSON(v)
 	case nbt.String:
 		return string(v)
 	case nbt.Byte:
@@ -167,6 +177,14 @@ func nbtJSON(tag nbt.Tag) any {
 		return json.Number(strconv.FormatFloat(f, 'g', -1, 64))
 	}
 	return nbt.Stringify(tag)
+}
+
+func numbersJSON[T int8 | int32 | int64](values []T) []any {
+	out := make([]any, len(values))
+	for i, e := range values {
+		out[i] = json.Number(strconv.FormatInt(int64(e), 10))
+	}
+	return out
 }
 
 func patchComponent(stack *protocol.ItemStack, name, value string, remove bool) bool {
