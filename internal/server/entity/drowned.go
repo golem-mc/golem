@@ -24,7 +24,7 @@ func drownedGoals(m *Mob) []goalEntry {
 		{&lookAtPlayer{m: m}, hostileLookAt, GoalLook, goalBrainTicks},
 		{&randomLookAround{m: m}, hostileLookAround, GoalMove | GoalLook, goalEveryTick},
 	},
-		goalEntry{&mobTargetGoal{m: m, fromPrey: true, victim: TypeAxolotl, victimOnly: true}, 3, GoalTarget, goalAlternateTicks})
+		goalEntry{&mobTargetGoal{m: m, fromPrey: true, victim: TypeAxolotl}, 3, GoalTarget, goalAlternateTicks})
 }
 
 func drownedOkTarget(m *Mob) func(*tickView, *Player) bool {
