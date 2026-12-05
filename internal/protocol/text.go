@@ -1004,7 +1004,7 @@ func textOfCompound(fields nbt.Compound) (Text, bool) {
 		if content || !validObjectContent(fields) {
 			return Text{}, false
 		}
-		return Text{Raw: fields}, true
+		return Text{Raw: canonicalText(fields)}, true
 	}
 	if !content {
 		return Text{}, false
