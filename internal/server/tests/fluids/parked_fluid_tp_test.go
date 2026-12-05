@@ -2,6 +2,7 @@ package fluids
 
 import (
 	"testing"
+	"time"
 
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
@@ -25,7 +26,7 @@ func TestPlayerTeleportingNextToAParkedFluidTickLetsItFlow(t *testing.T) {
 		name, _ := servertest.StateProps(srv.BlockAt(71, 64, 8))
 		return name == "minecraft:water"
 	}
-	for range 400 {
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); {
 		if flowed() {
 			return
 		}
