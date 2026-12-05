@@ -418,3 +418,17 @@ func testEndFeatures(t *testing.T) {
 		}
 	}
 }
+
+// BenchmarkEndGenerateFronts measures many players loading fresh end chunks at once.
+func BenchmarkEndGenerateFronts(b *testing.B) {
+	for b.Loop() {
+		g := NewEndGenerator(5)
+		for round := range 20 {
+			for strip := range 25 {
+				for z := range 21 {
+					g.Generate(newChunk(int32(strip*200+round), int32(z)))
+				}
+			}
+		}
+	}
+}
