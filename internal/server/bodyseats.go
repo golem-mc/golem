@@ -7,6 +7,7 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/entity"
+	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
@@ -183,15 +184,26 @@ func (s *Server) newBodyMount(r bodyRider, vehicle uuid.UUID, id int32) *bodyMou
 			b.rocket.SetPos(x, y, z)
 		}, fireworkTag, nil)
 	case *frameEntity:
-		m := mountBody(s, &frameTracker, b, vehicle, id, func(b *frameEntity, x, y, z float64) {
+		return snappedBodyMount(mountBody(s, &frameTracker, b, vehicle, id, func(b *frameEntity, x, y, z float64) {
 			s.rehangFrameLocked(b, int32(x), int32(y), int32(z), b.dir)
 			b.Refile(frameTracker.chunkOf(b))
-		}, frameTag, nil)
-		place := m.place
-		m.place = func(x, y, z float64) bool {
-			return place(float64(rules.BlockOf(x)), float64(rules.BlockOf(y)), float64(rules.BlockOf(z)))
-		}
-		return m
+		}, frameTag, nil))
+	case *paintingEntity:
+		return snappedBodyMount(mountBody(s, &paintingTracker, b, vehicle, id, func(b *paintingEntity, x, y, z float64) {
+			paintingTracker.setPos(s, b, player.Position{X: x, Y: y, Z: z})
+		}, paintingTag, nil))
+	case *knotEntity:
+		return snappedBodyMount(mountBody(s, &knotTracker, b, vehicle, id, func(b *knotEntity, x, y, z float64) {
+			knotTracker.setPos(s, b, player.Position{X: x, Y: y, Z: z})
+		}, func(b *knotEntity) *nbt.OrderedCompound { return knotTagAs(b, knotEntityID) }, nil))
+	case *fangsEntity:
+		return mountBody(s, &fangsTracker, b, vehicle, id, func(b *fangsEntity, x, y, z float64) {
+			b.fangs.SetPos(x, y, z)
+		}, fangsTag, nil)
+	case *eyeEntity:
+		return mountBody(s, &eyeTracker, b, vehicle, id, func(b *eyeEntity, x, y, z float64) {
+			b.eye.SetPos(x, y, z)
+		}, eyeTag, nil)
 	case *endCrystalEntity:
 		return mountBody(s, &endCrystalTracker, b, vehicle, id, func(b *endCrystalEntity, x, y, z float64) {
 			b.crystal.SetPos(x, y, z)
@@ -216,6 +228,14 @@ func (s *Server) newBodyMount(r bodyRider, vehicle uuid.UUID, id int32) *bodyMou
 		}, cloudTag, nil)
 	}
 	return nil
+}
+
+func snappedBodyMount(m *bodyMount) *bodyMount {
+	place := m.place
+	m.place = func(x, y, z float64) bool {
+		return place(float64(rules.BlockOf(x)), float64(rules.BlockOf(y)), float64(rules.BlockOf(z)))
+	}
+	return m
 }
 
 func (s *Server) linkBodyRider(r bodyRider, vehicle uuid.UUID, id int32) *bodyMount {

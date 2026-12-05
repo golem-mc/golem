@@ -29,10 +29,11 @@ func ridingBodyKind(c nbt.CompoundTag, fromDisk bool) bool {
 	qualified := registry.Qualify(string(id))
 	switch qualified {
 	case entity.FixtureBlockDisplay, entity.FixtureItemDisplay, entity.FixtureTextDisplay,
-		entity.FixtureInteraction, entity.FixtureMarker, armorStandEntityID, mannequinEntityID,
+		entity.FixtureInteraction, entity.FixtureMarker, entity.FixtureCushion, entity.FixtureOminousItemSpawner, armorStandEntityID, mannequinEntityID,
 		endCrystalEntityID:
 		return true
-	case itemEntityID, orbEntityID, tntEntityID, arrowEntityID, spectralArrowEntityID, tridentEntityID, fireworkEntityID, fallingEntityID, frameEntityID, glowFrameEntityID, cloudEntityID:
+	case itemEntityID, orbEntityID, tntEntityID, arrowEntityID, spectralArrowEntityID, tridentEntityID, fireworkEntityID, fallingEntityID, frameEntityID, glowFrameEntityID, cloudEntityID,
+		paintingEntityID, knotEntityID, fangsEntityID, eyeEntityID:
 	default:
 		if _, cart := entity.MinecartKindOf(qualified); !cart && entity.BoatKind(string(id)) == "" && !thrownTracker.admitsType(qualified) {
 			return false
@@ -836,9 +837,6 @@ func (s *Server) putBodyRiders(tag nbt.CompoundTag, identity uuid.UUID) {
 }
 
 func (s *Server) startBodyRiding(rider *entitySnapshot, body bodyRider, vehicle *entitySnapshot) bool {
-	if f, ok := body.(*fixtureEntity); ok && f.kind == entity.FixtureCushion {
-		return false
-	}
 	if f, ok := vehicle.ref.(*fixtureEntity); ok && f.kind == entity.FixtureMarker {
 		return false
 	}
