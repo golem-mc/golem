@@ -922,6 +922,11 @@ func TestAShiftClickFeedsAnAnvilsInputs(t *testing.T) {
 	})
 }
 
+var containerNoise = servertest.Background.Or(servertest.ChunkStream).Or(servertest.BlockChanges).With(
+	protocol.IDPlayAckBlockChange,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlaySyncPosition)
+
 // awaitWindowClosed waits, within ticks ticks, for the window the server is
 // closing on its player: the Close Container naming the open window, and the
 // player's own window told hotbar slot 1 holds handedBack (an empty
@@ -940,17 +945,10 @@ func awaitWindowClosed(w *servertest.WindowedClient, srv *server.Server, ticks i
 		if w.Record(id, data) {
 			return false
 		}
+		if containerNoise.Has(id) {
+			return false
+		}
 		switch id {
-		case protocol.IDPlayUpdateTime, protocol.IDPlayBlockUpdate,
-			protocol.IDPlaySectionBlocks, protocol.IDPlayUpdateLight,
-			protocol.IDPlaySyncPosition, protocol.IDPlayAckBlockChange,
-			protocol.IDPlaySoundEffect, protocol.IDPlayCenterChunk,
-			protocol.IDPlayChunkBatchStart, protocol.IDPlayChunkData,
-			protocol.IDPlayChunkBatchFinished, protocol.IDPlayUnloadChunk:
-			// The tick's own time sync, the teleport's news of where the
-			// body now stands and the chunks around it, the block changes
-			// of the world, the ack and echoes a right-click leaves, and
-			// the sound a chest's lid falls with.
 		case protocol.IDPlayContainerSlot:
 			r := protocol.NewReader(data)
 			if window := r.ReadVarInt(); window != 0 {

@@ -1102,6 +1102,9 @@ func TestPickBlockFillsEmptySelectedSlot(t *testing.T) {
 	watcher.ExpectPlayerRemoved(entityID, "Actor")
 }
 
+var blockNoise = servertest.EntityMoves.With(
+	protocol.IDPlayUpdateTime)
+
 // TestPickBlockSurvivalSwapsTheHeldSlotForTheInventoryItem checks that
 // middle-clicking a block whose item a survival player keeps in the main
 // inventory swaps that stack into the slot the selection moved to: the
@@ -1134,13 +1137,10 @@ func TestPickBlockSurvivalSwapsTheHeldSlotForTheInventoryItem(t *testing.T) {
 	// slots the swap changed are told apart, in either order.
 	sawHeld, sawHotbar, sawMain := false, false, false
 	for gotID, data := range actor.Packets(servertest.ExpectTimeout) {
+		if blockNoise.Has(gotID) {
+			continue
+		}
 		switch gotID {
-		case protocol.IDPlayUpdateTime,
-			protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlayTeleportEntity:
-			// A time sync, or a nearby body moving, that fell between the
-			// pick block and this read; skip it.
 		case protocol.IDPlayHeldItem:
 			if got := protocol.NewReader(data).ReadVarInt(); got != 1 {
 				t.Errorf("held item = %d, want 1 (the empty slot the pick chose)", got)

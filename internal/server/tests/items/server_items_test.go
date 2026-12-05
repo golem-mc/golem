@@ -194,6 +194,17 @@ func TestDropKeyThrowsOneItem(t *testing.T) {
 	}
 }
 
+var itemNoise = servertest.Background.Or(servertest.ChunkLoad).With(
+	protocol.IDPlayCombatDeath,
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityEvent,
+	protocol.IDPlayEntityPosition,
+	protocol.IDPlayEntityPositionRot,
+	protocol.IDPlayRemoveEntities,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySystemChat,
+	protocol.IDPlayTeleportEntity)
+
 // TestDeathDropsTheInventory checks what a death leaves behind: everything
 // the player was carrying is scattered as item entities where they fell,
 // and the bars come back full with the inventory empty behind them.
@@ -238,24 +249,10 @@ func TestDeathDropsTheInventory(t *testing.T) {
 	})
 	var sawRespawn, sawHealth bool
 	for packetID, data := range c.Packets(servertest.ExpectTimeout) {
+		if itemNoise.Has(packetID) {
+			continue
+		}
 		switch packetID {
-		case protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight,
-			protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayTeleportEntity, protocol.IDPlayChunkData,
-			protocol.IDPlayChunkBatchStart, protocol.IDPlayChunkBatchFinished,
-			protocol.IDPlayCenterChunk, protocol.IDPlaySetEntityMotion:
-			// Mailbox traffic still in flight; read past it.
-		case protocol.IDPlayCombatDeath, protocol.IDPlayEntityEvent, protocol.IDPlaySystemChat:
-			// The death's own memorial traffic, still draining from the
-			// mailbox; read past it.
-		case protocol.IDPlayContainerSlot:
-			// The slots the death emptied, told to the dying client the way
-			// the vanilla server's container sync is; the emptying itself
-			// is the death-screen test's to check.
-		case protocol.IDPlayRemoveEntities:
-			// The bodies the client held, taken back out ahead of the
-			// Respawn, which leaves the client's world standing; the tick
-			// pairs whatever is in range at the spawn again.
 		case protocol.IDPlayRespawn:
 			sawRespawn = true
 		case protocol.IDPlaySetHealth:
