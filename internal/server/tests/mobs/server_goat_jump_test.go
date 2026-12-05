@@ -13,8 +13,11 @@ func goatPoses(c *servertest.Client, goat int32, data []byte) (pose int32, found
 	if !ok {
 		return 0, false
 	}
-	e, found := m.At(protocol.MetadataIndexPose)
-	return e.VarintVal, found
+	e := servertest.MetaOf(m, protocol.MetadataIndexPose)
+	if e == nil {
+		return 0, false
+	}
+	return e.VarintVal, true
 }
 
 // TestAGoatLongJumpsAcrossAGap: on a stone platform in the sky with another

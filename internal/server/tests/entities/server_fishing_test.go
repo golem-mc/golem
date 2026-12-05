@@ -68,10 +68,10 @@ func fishingRead(c *servertest.Client, srv *server.Server, ticks int) (sounds []
 				if !ok {
 					c.T.Fatalf("metadata for entity %d did not decode", id)
 				}
-				if e, ok := fields.At(protocol.MetadataIndexHookedEntity); ok && e.Typ == protocol.MetadataVarInt {
+				if e := servertest.MetaOf(fields, protocol.MetadataIndexHookedEntity); e != nil && e.Typ == protocol.MetadataVarInt {
 					meta.hooked, meta.hookedTold = e.VarintVal-1, true
 				}
-				if e, ok := fields.At(protocol.MetadataIndexBite); ok && e.Typ == protocol.MetadataBoolean {
+				if e := servertest.MetaOf(fields, protocol.MetadataIndexBite); e != nil && e.Typ == protocol.MetadataBoolean {
 					meta.biting, meta.bitingTold = e.FlagVal, true
 				}
 				metas = append(metas, meta)

@@ -1623,13 +1623,20 @@ func ParseMetadataWithHand(t *testing.T, r *protocol.Reader) (flags uint8, pose 
 	}
 	m.Only(t, protocol.MetadataIndexEntityFlags, protocol.MetadataIndexPose, protocol.MetadataIndexSkinParts, protocol.MetadataIndexMainHand)
 	mainHand = -1
-	if e, ok := m.At(protocol.MetadataIndexMainHand); ok {
+	if e := MetaOf(m, protocol.MetadataIndexMainHand); e != nil {
 		mainHand = e.VarintVal
 	}
-	e, _ := m.At(protocol.MetadataIndexEntityFlags)
-	p, _ := m.At(protocol.MetadataIndexPose)
-	sk, _ := m.At(protocol.MetadataIndexSkinParts)
-	return e.ByteVal, p.VarintVal, sk.ByteVal, mainHand
+	var fl, po, sk MetaEntry
+	if e := MetaOf(m, protocol.MetadataIndexEntityFlags); e != nil {
+		fl = *e
+	}
+	if e := MetaOf(m, protocol.MetadataIndexPose); e != nil {
+		po = *e
+	}
+	if e := MetaOf(m, protocol.MetadataIndexSkinParts); e != nil {
+		sk = *e
+	}
+	return fl.ByteVal, po.VarintVal, sk.ByteVal, mainHand
 }
 
 // Pos is where the client's body stands.

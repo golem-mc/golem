@@ -135,8 +135,11 @@ func MetadataPose(t *testing.T, data []byte) (int32, bool) {
 	}
 	m.Only(t, protocol.MetadataIndexEntityFlags, protocol.MetadataIndexSkinParts, protocol.MetadataIndexHandState,
 		protocol.MetadataIndexAir, protocol.MetadataIndexMainHand, protocol.MetadataIndexPose)
-	e, found := m.At(protocol.MetadataIndexPose)
-	return e.VarintVal, found
+	e := MetaOf(m, protocol.MetadataIndexPose)
+	if e == nil {
+		return 0, false
+	}
+	return e.VarintVal, true
 }
 
 // SoleItemY is the height of the one item standing in the overworld, failing

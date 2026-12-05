@@ -614,8 +614,8 @@ func TestADispenserPlacesItsMinecart(t *testing.T) {
 					t.Fatalf("cart at (%g,%g,%g), want (%g,%g,%g)", seen.X, seen.Y, seen.Z, x, y, z)
 				}
 				meta, ok := servertest.MetadataFor(t, w.ExpectPlay(protocol.IDPlayEntityMetadata), seen.EntityID)
-				name, has := meta.At(protocol.MetadataIndexCustomName)
-				if !ok || !has || name.Typ != protocol.MetadataOptionalText || len(meta) != 1 {
+				name := servertest.MetaOf(meta, protocol.MetadataIndexCustomName)
+				if !ok || name == nil || name.Typ != protocol.MetadataOptionalText || len(meta) != 1 {
 					t.Fatal("missing cart name metadata")
 				}
 				if name.TextVal != nbt.String("Rail rider") {

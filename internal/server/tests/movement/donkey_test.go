@@ -50,7 +50,7 @@ func chestFlag(data []byte) int {
 	r := protocol.NewReader(data)
 	r.ReadVarInt()
 	m, _ := servertest.ReadMetadata(r)
-	if e, ok := m.At(protocol.MetadataIndexChestedHorseChest); ok && e.Typ == protocol.MetadataBoolean {
+	if e := servertest.MetaOf(m, protocol.MetadataIndexChestedHorseChest); e != nil && e.Typ == protocol.MetadataBoolean {
 		if e.FlagVal {
 			return 1
 		}

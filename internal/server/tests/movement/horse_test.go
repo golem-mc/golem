@@ -64,10 +64,10 @@ func horseMetadata(c *servertest.Client, data []byte) (flags, variant int) {
 	r := protocol.NewReader(data)
 	r.ReadVarInt()
 	m, _ := servertest.ReadMetadata(r)
-	if e, ok := m.At(protocol.MetadataIndexHorseFlags); ok && e.Typ == protocol.MetadataByte {
+	if e := servertest.MetaOf(m, protocol.MetadataIndexHorseFlags); e != nil && e.Typ == protocol.MetadataByte {
 		flags = int(e.ByteVal)
 	}
-	if e, ok := m.At(protocol.MetadataIndexHorseVariant); ok && e.Typ == protocol.MetadataVarInt {
+	if e := servertest.MetaOf(m, protocol.MetadataIndexHorseVariant); e != nil && e.Typ == protocol.MetadataVarInt {
 		variant = int(e.VarintVal)
 	}
 	return flags, variant

@@ -42,7 +42,7 @@ func TestAWeakZombieVillagerEatsAnAppleAndCuresWithItsTrades(t *testing.T) {
 			return
 		}
 		if m, ok := servertest.MetadataFor(t, data, id); ok {
-			if e, ok := m.At(protocol.MetadataIndexZombieVillagerCuring); ok && e.Typ == protocol.MetadataBoolean {
+			if e := servertest.MetaOf(m, protocol.MetadataIndexZombieVillagerCuring); e != nil && e.Typ == protocol.MetadataBoolean {
 				curing = e.FlagVal
 			}
 		}
@@ -66,7 +66,7 @@ func TestAWeakZombieVillagerEatsAnAppleAndCuresWithItsTrades(t *testing.T) {
 			return
 		}
 		m, _ := servertest.MetadataFor(t, data, villager)
-		if e, ok := m.At(protocol.MetadataIndexVillagerVillagerData); ok && e.Typ == protocol.MetadataVillagerData {
+		if e := servertest.MetaOf(m, protocol.MetadataIndexVillagerVillagerData); e != nil && e.Typ == protocol.MetadataVillagerData {
 			profession, level = e.Ints[1], e.Ints[2]
 		}
 	})

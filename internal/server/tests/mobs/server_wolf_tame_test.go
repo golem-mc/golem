@@ -231,19 +231,19 @@ func readWolfMeta(t *testing.T, r *protocol.Reader) wolfMeta {
 		t.Fatal("wolf metadata did not decode")
 	}
 	m := wolfMeta{flags: -1, collar: -1}
-	if e, ok := entries.At(protocol.MetadataIndexTamableFlags); ok {
+	if e := servertest.MetaOf(entries, protocol.MetadataIndexTamableFlags); e != nil {
 		m.flags = int(e.ByteVal)
 	}
-	if e, ok := entries.At(protocol.MetadataIndexWolfCollar); ok {
+	if e := servertest.MetaOf(entries, protocol.MetadataIndexWolfCollar); e != nil {
 		m.collar = int(e.VarintVal)
 	}
-	if e, ok := entries.At(protocol.MetadataIndexWolfAngerEnd); ok {
+	if e := servertest.MetaOf(entries, protocol.MetadataIndexWolfAngerEnd); e != nil {
 		m.angerEnd, m.angerTold = e.LongVal, true
 	}
-	if e, ok := entries.At(protocol.MetadataIndexWolfBegging); ok {
+	if e := servertest.MetaOf(entries, protocol.MetadataIndexWolfBegging); e != nil {
 		m.begging, m.begTold = e.FlagVal, true
 	}
-	if e, ok := entries.At(protocol.MetadataIndexTamableOwner); ok {
+	if e := servertest.MetaOf(entries, protocol.MetadataIndexTamableOwner); e != nil {
 		m.hasOwner, m.owner = e.FlagVal, e.UUIDVal
 	}
 	return m

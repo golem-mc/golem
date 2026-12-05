@@ -336,10 +336,10 @@ func TestARiptideSpinIntoAWallEnds(t *testing.T) {
 // riptideMetadata records the fields of a player's Set Entity Metadata that
 // the spin changes.
 func riptideMetadata(m servertest.Metadata, seen *riptideSeen) {
-	if e, ok := m.At(protocol.MetadataIndexHandState); ok && e.Typ == protocol.MetadataByte {
+	if e := servertest.MetaOf(m, protocol.MetadataIndexHandState); e != nil && e.Typ == protocol.MetadataByte {
 		seen.handState, seen.handSeen = e.ByteVal, true
 	}
-	if e, ok := m.At(protocol.MetadataIndexPose); ok {
+	if e := servertest.MetaOf(m, protocol.MetadataIndexPose); e != nil {
 		seen.pose = e.VarintVal
 	}
 }

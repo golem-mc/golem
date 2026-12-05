@@ -92,7 +92,7 @@ func TestNautilusTamesEquipsAndCarriesRider(t *testing.T) {
 	c.SettleAndCollect(func(packet int32, data []byte) {
 		if packet == protocol.IDPlayEntityMetadata {
 			if m, ok := servertest.MetadataFor(t, data, id); ok {
-				if e, ok := m.At(protocol.MetadataIndexNautilusDash); ok {
+				if e := servertest.MetaOf(m, protocol.MetadataIndexNautilusDash); e != nil {
 					dash = e.FlagVal
 				}
 			}

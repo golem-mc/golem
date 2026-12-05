@@ -39,13 +39,13 @@ func readFrozenMetadata(t *testing.T, data []byte) frozenView {
 	if !ok {
 		t.Fatal("entity metadata did not decode")
 	}
-	if e, ok := m.At(protocol.MetadataIndexEntityFlags); ok {
+	if e := servertest.MetaOf(m, protocol.MetadataIndexEntityFlags); e != nil {
 		v.flags = e.ByteVal
 	}
-	if e, ok := m.At(protocol.MetadataIndexAir); ok {
+	if e := servertest.MetaOf(m, protocol.MetadataIndexAir); e != nil {
 		v.hasAir, v.air = true, e.VarintVal
 	}
-	if e, ok := m.At(protocol.MetadataIndexTicksFrozen); ok {
+	if e := servertest.MetaOf(m, protocol.MetadataIndexTicksFrozen); e != nil {
 		v.hasFrozen, v.frozen = true, e.VarintVal
 	}
 	return v

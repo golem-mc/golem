@@ -192,7 +192,7 @@ func TestAnEggBreaksIntoChicksShownAsBabies(t *testing.T) {
 			if !ok {
 				return false
 			}
-			if e, ok := m.At(protocol.MetadataIndexBaby); ok {
+			if e := servertest.MetaOf(m, protocol.MetadataIndexBaby); e != nil {
 				if e.Typ != protocol.MetadataBoolean {
 					t.Fatalf("the chick's baby field type = %d, want %d (a boolean)", e.Typ, protocol.MetadataBoolean)
 				}

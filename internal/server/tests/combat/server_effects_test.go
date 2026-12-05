@@ -24,8 +24,11 @@ func effectParticlesOf(c *servertest.Client, data []byte, entityID int32) ([][2]
 	if !ok {
 		return nil, false
 	}
-	e, ok := m.At(protocol.MetadataIndexEffectParticles)
-	return e.Particles, ok && e.Typ == protocol.MetadataParticles
+	e := servertest.MetaOf(m, protocol.MetadataIndexEffectParticles)
+	if e == nil {
+		return nil, false
+	}
+	return e.Particles, e.Typ == protocol.MetadataParticles
 }
 
 // writeEffectsPlayerFile writes a player file holding the given vitals.

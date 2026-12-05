@@ -84,10 +84,10 @@ func TestAZombieInfectsTheVillagerItKillsOnHard(t *testing.T) {
 						if !ok {
 							return
 						}
-						if e, ok := m.At(protocol.MetadataIndexVillagerData); ok && e.Typ == protocol.MetadataVillagerData {
+						if e := servertest.MetaOf(m, protocol.MetadataIndexVillagerData); e != nil && e.Typ == protocol.MetadataVillagerData {
 							metadata = [3]int32(e.Ints)
 						}
-						if e, ok := m.At(protocol.MetadataIndexVillagerDataFinalized); ok && e.Typ == protocol.MetadataBoolean {
+						if e := servertest.MetaOf(m, protocol.MetadataIndexVillagerDataFinalized); e != nil && e.Typ == protocol.MetadataBoolean {
 							finalized = e.FlagVal
 						}
 					}

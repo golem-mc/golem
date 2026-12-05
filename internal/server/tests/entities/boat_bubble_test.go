@@ -38,7 +38,7 @@ func boatOverColumn(t *testing.T, name string, drag bool) (bubbled bool, events 
 			if !ok {
 				return false
 			}
-			if e, ok := m.At(protocol.MetadataIndexBoatBubbleTime); ok && e.Typ == protocol.MetadataVarInt && e.VarintVal != 0 && len(events) == 0 {
+			if e := servertest.MetaOf(m, protocol.MetadataIndexBoatBubbleTime); e != nil && e.Typ == protocol.MetadataVarInt && e.VarintVal != 0 && len(events) == 0 {
 				bubbled = true
 			}
 		case protocol.IDPlayEntityEvent:

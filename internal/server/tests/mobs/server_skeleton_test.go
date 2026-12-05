@@ -161,7 +161,7 @@ func TestAFullyDrawnArrowHitsAMobInFront(t *testing.T) {
 			if !ok {
 				continue
 			}
-			if e, ok := m.At(protocol.MetadataIndexLivingHealth); ok && e.Typ == protocol.MetadataFloat && e.FloatVal < 10 {
+			if e := servertest.MetaOf(m, protocol.MetadataIndexLivingHealth); e != nil && e.Typ == protocol.MetadataFloat && e.FloatVal < 10 {
 				hurt = true
 			}
 		case protocol.IDPlayEntityEvent:

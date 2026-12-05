@@ -21,7 +21,7 @@ func striderBoostTime(c *servertest.Client, id int32, boost *int32) func(int32, 
 			return
 		}
 		if m, ok := servertest.MetadataFor(c.T, data, id); ok {
-			if e, ok := m.At(protocol.MetadataIndexStriderBoost); ok {
+			if e := servertest.MetaOf(m, protocol.MetadataIndexStriderBoost); e != nil {
 				*boost = e.VarintVal
 			}
 		}

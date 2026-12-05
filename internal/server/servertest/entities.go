@@ -553,10 +553,7 @@ func decodeText(r *protocol.Reader) (nbt.Tag, *protocol.Reader, bool) {
 }
 
 // ReadMetadata parses a Set Entity Metadata packet's fields. It reports
-// false for an array carrying a field type this reader does not know — the
-// four kinds carry bytes, varints, booleans, slots and a body-with-effects'
-// particles, and a stranger cannot be stepped over without knowing its
-// length.
+// false for an array carrying a field type this reader does not know.
 func ReadMetadata(r *protocol.Reader) (Metadata, bool) {
 	var entries Metadata
 	for r.Err() == nil {
@@ -576,7 +573,7 @@ func ReadMetadata(r *protocol.Reader) (Metadata, bool) {
 			protocol.MetadataDirection, protocol.MetadataPaintingVariant, protocol.MetadataBlockState, protocol.MetadataHumanoidArm,
 			protocol.MetadataOptionalVarInt, protocol.MetadataOptionalBlockState, protocol.MetadataZombieNautilusVariant,
 			protocol.MetadataCopperGolemState, protocol.MetadataWeatheringCopperState, protocol.MetadataSnifferState,
-			43: // DyeColor
+			protocol.MetadataDyeColor:
 			e.VarintVal = r.ReadVarInt()
 		case protocol.MetadataVillagerData:
 			e.Ints = []int32{r.ReadVarInt(), r.ReadVarInt(), r.ReadVarInt()}
@@ -608,9 +605,6 @@ func ReadMetadata(r *protocol.Reader) (Metadata, bool) {
 			e.TextVal, r = tag, rest
 		case protocol.MetadataBoolean:
 			e.FlagVal = r.ReadBool()
-			if e.FlagVal {
-				e.ByteVal = 1
-			}
 		case protocol.MetadataSlot:
 			e.SlotVal, _ = r.ReadSlot()
 		case protocol.MetadataFloat:
@@ -639,12 +633,12 @@ func ReadMetadata(r *protocol.Reader) (Metadata, bool) {
 			default:
 				return entries, false
 			}
-		case 39, 40: // Vector3, Quaternion
-			n := 3
-			if typ == 40 {
-				n = 4
+		case protocol.MetadataVector3:
+			for range 3 {
+				e.VecVal = append(e.VecVal, r.ReadF32())
 			}
-			for range n {
+		case protocol.MetadataQuaternion:
+			for range 4 {
 				e.VecVal = append(e.VecVal, r.ReadF32())
 			}
 		case protocol.MetadataRotations:
@@ -660,20 +654,8 @@ func ReadMetadata(r *protocol.Reader) (Metadata, bool) {
 	return entries, r.Err() == nil
 }
 
-// Metadata is the fields one Set Entity Metadata packet carries.
 type Metadata []MetaEntry
 
-// At finds the entry for one field index.
-func (m Metadata) At(index uint8) (MetaEntry, bool) {
-	for _, e := range m {
-		if e.Index == index {
-			return e, true
-		}
-	}
-	return MetaEntry{}, false
-}
-
-// Only fails the test on a field whose index is not among those given.
 func (m Metadata) Only(t testing.TB, indices ...uint8) {
 	t.Helper()
 	for _, e := range m {
@@ -683,8 +665,6 @@ func (m Metadata) Only(t testing.TB, indices ...uint8) {
 	}
 }
 
-// MetadataFor decodes a Set Entity Metadata packet, reporting false for one
-// about another entity; an undecodable one fails the test.
 func MetadataFor(t testing.TB, data []byte, entityID int32) (Metadata, bool) {
 	t.Helper()
 	r := protocol.NewReader(data)

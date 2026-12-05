@@ -369,10 +369,10 @@ func ReadBurningMetadata(t *testing.T, data []byte) BurningMetadataView {
 	}
 	fields.Only(t, protocol.MetadataIndexEntityFlags, protocol.MetadataIndexAir, protocol.MetadataIndexPose,
 		protocol.MetadataIndexSkinParts, protocol.MetadataIndexHandState, protocol.MetadataIndexMainHand)
-	if e, ok := fields.At(protocol.MetadataIndexEntityFlags); ok {
+	if e := MetaOf(fields, protocol.MetadataIndexEntityFlags); e != nil {
 		m.Flags = e.ByteVal
 	}
-	if e, ok := fields.At(protocol.MetadataIndexAir); ok {
+	if e := MetaOf(fields, protocol.MetadataIndexAir); e != nil {
 		m.HasAir, m.Air = true, e.VarintVal
 	}
 	return m

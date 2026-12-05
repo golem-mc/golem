@@ -16,6 +16,7 @@ import (
 type fixtureField struct {
 	typ    int32
 	byteV  uint8
+	flag   bool
 	intV   int32
 	floatV float32
 	text   nbt.Tag
@@ -37,7 +38,7 @@ func awaitFixtureMeta(c *servertest.Client, id int32) map[uint8]fixtureField {
 		}
 		fields := map[uint8]fixtureField{}
 		for _, e := range m {
-			fields[e.Index] = fixtureField{typ: e.Typ, byteV: e.ByteVal, intV: e.VarintVal, floatV: e.FloatVal, text: e.TextVal, slot: e.SlotVal, vec: e.VecVal}
+			fields[e.Index] = fixtureField{typ: e.Typ, byteV: e.ByteVal, flag: e.FlagVal, intV: e.VarintVal, floatV: e.FloatVal, text: e.TextVal, slot: e.SlotVal, vec: e.VecVal}
 		}
 		return fields
 	}
@@ -111,7 +112,7 @@ func TestASummonedInteractionCarriesItsSizeAndResponse(t *testing.T) {
 	if _, sent := f[9]; sent {
 		t.Error("the default height was sent")
 	}
-	if got := f[10]; got.typ != protocol.MetadataBoolean || got.byteV != 1 {
+	if got := f[10]; got.typ != protocol.MetadataBoolean || !got.flag {
 		t.Errorf("response = %+v, want true", got)
 	}
 }

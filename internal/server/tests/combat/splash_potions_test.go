@@ -279,7 +279,7 @@ func readThrownItemMeta(c *servertest.Client, data []byte, thrownIDs map[int32]b
 	if !ok {
 		c.T.Fatal("thrown body metadata did not decode")
 	}
-	if e, ok := fields.At(protocol.MetadataIndexItemSlot); ok && e.Typ == protocol.MetadataSlot {
+	if e := servertest.MetaOf(fields, protocol.MetadataIndexItemSlot); e != nil && e.Typ == protocol.MetadataSlot {
 		m.Count, m.Item = e.SlotVal.Count, e.SlotVal.ItemID
 	}
 	if r.Err() != nil {

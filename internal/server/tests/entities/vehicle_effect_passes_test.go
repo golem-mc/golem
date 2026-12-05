@@ -88,7 +88,7 @@ func TestVehicleBlockEffectPasses(t *testing.T) {
 								about := r.ReadVarInt()
 								m, _ := servertest.ReadMetadata(r)
 								if dropIDs[about] {
-									if e, ok := m.At(protocol.MetadataIndexItemSlot); ok {
+									if e := servertest.MetaOf(m, protocol.MetadataIndexItemSlot); e != nil {
 										stack = e.SlotVal
 									}
 									return
@@ -96,10 +96,10 @@ func TestVehicleBlockEffectPasses(t *testing.T) {
 								if about != id {
 									return
 								}
-								if e, ok := m.At(protocol.MetadataIndexVehicleShakeDamage); ok {
+								if e := servertest.MetaOf(m, protocol.MetadataIndexVehicleShakeDamage); e != nil {
 									damage = e.FloatVal
 								}
-								if e, ok := m.At(protocol.MetadataIndexVehicleShakeDirection); ok {
+								if e := servertest.MetaOf(m, protocol.MetadataIndexVehicleShakeDirection); e != nil {
 									dir = e.VarintVal
 								}
 							}

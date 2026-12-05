@@ -67,7 +67,7 @@ func awaitTippedShot(srv *server.Server, t *testing.T, c *servertest.Client, pla
 				return false
 			}
 			m, _ := servertest.MetadataFor(t, data, arrowID)
-			if e, ok := m.At(protocol.MetadataIndexArrowColor); ok {
+			if e := servertest.MetaOf(m, protocol.MetadataIndexArrowColor); e != nil {
 				colored = true
 				if e.VarintVal != wantColor {
 					t.Errorf("arrow colour = %#x, want %s's %#x", uint32(e.VarintVal), effectName, uint32(wantColor))

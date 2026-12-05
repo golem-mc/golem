@@ -31,7 +31,7 @@ func readMobAir(t *testing.T, data []byte) mobAir {
 	t.Helper()
 	m := mobAir{entityID: protocol.NewReader(data).ReadVarInt()}
 	meta, _ := servertest.MetadataFor(t, data, m.entityID)
-	if e, ok := meta.At(protocol.MetadataIndexAir); ok {
+	if e := servertest.MetaOf(meta, protocol.MetadataIndexAir); e != nil {
 		m.hasAir, m.air = true, e.VarintVal
 	}
 	return m

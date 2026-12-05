@@ -88,7 +88,7 @@ func (c *Client) AwaitEffectParticles(entityID int32) [][2]int32 {
 	deadline := time.Now().Add(ExpectTimeout)
 	for time.Now().Before(deadline) {
 		if m, ok := MetadataFor(c.T, c.AwaitPlay(protocol.IDPlayEntityMetadata), entityID); ok {
-			if e, ok := m.At(protocol.MetadataIndexEffectParticles); ok && e.Typ == protocol.MetadataParticles {
+			if e := MetaOf(m, protocol.MetadataIndexEffectParticles); e != nil && e.Typ == protocol.MetadataParticles {
 				return e.Particles
 			}
 		}
@@ -160,8 +160,11 @@ func (c *Client) AwaitEntityFlags(entityID int32) uint8 {
 // 0, reporting false when the array carries no flags entry.
 func ReadEntityFlags(r *protocol.Reader) (uint8, bool) {
 	m, ok := ReadMetadata(r)
-	e, found := m.At(protocol.MetadataIndexEntityFlags)
-	return e.ByteVal, ok && found
+	e := MetaOf(m, protocol.MetadataIndexEntityFlags)
+	if e == nil {
+		return 0, false
+	}
+	return e.ByteVal, ok
 }
 
 // HealthReports collects every Set Health that arrives, as a helper for the
@@ -339,17 +342,17 @@ func ReadSleepMetadata(t *testing.T, data []byte) SleepMetadataView {
 	}
 	fields.Only(t, protocol.MetadataIndexEntityFlags, protocol.MetadataIndexAir, protocol.MetadataIndexPose,
 		protocol.MetadataIndexSleepingPos, protocol.MetadataIndexHandState, protocol.MetadataIndexSkinParts, protocol.MetadataIndexMainHand)
-	if e, ok := fields.At(protocol.MetadataIndexEntityFlags); ok {
+	if e := MetaOf(fields, protocol.MetadataIndexEntityFlags); e != nil {
 		m.flags = e.ByteVal
 	}
-	if e, ok := fields.At(protocol.MetadataIndexPose); ok {
+	if e := MetaOf(fields, protocol.MetadataIndexPose); e != nil {
 		m.Pose, m.poseSet = e.VarintVal, true
 	}
-	if e, ok := fields.At(protocol.MetadataIndexSleepingPos); ok {
+	if e := MetaOf(fields, protocol.MetadataIndexSleepingPos); e != nil {
 		m.Sleeping = e.FlagVal
 		m.sleepX, m.sleepY, m.sleepZ = e.PosVal[0], e.PosVal[1], e.PosVal[2]
 	}
-	if e, ok := fields.At(protocol.MetadataIndexSkinParts); ok {
+	if e := MetaOf(fields, protocol.MetadataIndexSkinParts); e != nil {
 		m.skinParts = e.ByteVal
 	}
 	return m
@@ -901,7 +904,7 @@ func PlayerMetadataHealth(data []byte) (entity int32, health float32, hasHealth 
 	r := protocol.NewReader(data)
 	entity = r.ReadVarInt()
 	m, _ := ReadMetadata(r)
-	if e, ok := m.At(protocol.MetadataIndexLivingHealth); ok && e.Typ == protocol.MetadataFloat {
+	if e := MetaOf(m, protocol.MetadataIndexLivingHealth); e != nil && e.Typ == protocol.MetadataFloat {
 		return entity, e.FloatVal, true
 	}
 	return entity, 0, false

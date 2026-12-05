@@ -483,7 +483,8 @@ func (c *Client) ExpectHandState(entityID int32, flags uint8) {
 			}
 			m.Only(c.T, protocol.MetadataIndexEntityFlags, protocol.MetadataIndexPose, protocol.MetadataIndexSkinParts,
 				protocol.MetadataIndexMainHand, protocol.MetadataIndexHandState)
-			e, seen := m.At(protocol.MetadataIndexHandState)
+			e := MetaOf(m, protocol.MetadataIndexHandState)
+			seen := e != nil
 			if seen {
 				if e.Typ != protocol.MetadataByte {
 					c.T.Fatalf("hand state of type %d, want a byte", e.Typ)
@@ -553,7 +554,7 @@ func collectSounds(t *testing.T, read func(see func(id int32, data []byte))) ([]
 			r := protocol.NewReader(data)
 			entityID := r.ReadVarInt()
 			m, _ := ReadMetadata(r)
-			if e, ok := m.At(protocol.MetadataIndexHandState); ok && e.Typ == protocol.MetadataByte {
+			if e := MetaOf(m, protocol.MetadataIndexHandState); e != nil && e.Typ == protocol.MetadataByte {
 				handStates[entityID] = e.ByteVal
 			}
 		}

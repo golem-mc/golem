@@ -529,7 +529,7 @@ func TestATNTBlockCaughtInABlastPrimesInsteadOfDropping(t *testing.T) {
 			r := protocol.NewReader(data)
 			r.ReadVarInt() // the entity, which the stack's own arrival names
 			m, _ := servertest.ReadMetadata(r)
-			if e, ok := m.At(protocol.MetadataIndexItemSlot); ok && e.Typ == protocol.MetadataSlot &&
+			if e := servertest.MetaOf(m, protocol.MetadataIndexItemSlot); e != nil && e.Typ == protocol.MetadataSlot &&
 				!e.SlotVal.Empty() && e.SlotVal.ItemID == fuseID {
 				dropped = true
 			}

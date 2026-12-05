@@ -22,8 +22,11 @@ func hookedField(t *testing.T, payload string) (value int32, told bool) {
 	if !ok {
 		t.Fatalf("payload %q did not decode", payload)
 	}
-	e, told := m.At(protocol.MetadataIndexHookedEntity)
-	return e.VarintVal, told && e.Typ == protocol.MetadataVarInt
+	e := servertest.MetaOf(m, protocol.MetadataIndexHookedEntity)
+	if e == nil {
+		return 0, false
+	}
+	return e.VarintVal, e.Typ == protocol.MetadataVarInt
 }
 
 // TestAFreeHookTellsNoHookedBody checks the hooked-entity field of a hook

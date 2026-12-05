@@ -40,10 +40,10 @@ func TestFrogTongueAndDrops(t *testing.T) {
 					if !ok {
 						return false
 					}
-					if e, ok := m.At(protocol.MetadataIndexPose); ok {
+					if e := servertest.MetaOf(m, protocol.MetadataIndexPose); e != nil {
 						posed = posed || e.VarintVal == protocol.PoseUsingTongue
 					}
-					if e, ok := m.At(protocol.MetadataIndexFrogTongueTarget); ok {
+					if e := servertest.MetaOf(m, protocol.MetadataIndexFrogTongueTarget); e != nil {
 						if e.Typ != protocol.MetadataOptionalVarInt {
 							t.Fatalf("tongue serializer=%d", e.Typ)
 						}

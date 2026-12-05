@@ -32,10 +32,10 @@ func (w *traderWire) read(c *servertest.Client, id int32, packetID int32, data [
 			return
 		}
 		m, _ := servertest.ReadMetadata(r)
-		if e, ok := m.At(protocol.MetadataIndexEntityFlags); ok && e.Typ == protocol.MetadataByte {
+		if e := servertest.MetaOf(m, protocol.MetadataIndexEntityFlags); e != nil && e.Typ == protocol.MetadataByte {
 			w.flags = e.ByteVal
 		}
-		if e, ok := m.At(protocol.MetadataIndexHandState); ok && e.Typ == protocol.MetadataByte {
+		if e := servertest.MetaOf(m, protocol.MetadataIndexHandState); e != nil && e.Typ == protocol.MetadataByte {
 			w.hands = e.ByteVal
 		}
 	case protocol.IDPlayEntityEquipment:

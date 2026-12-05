@@ -101,19 +101,19 @@ func readFireworkTraffic(c *servertest.Client, srv *server.Server, ticks int) *f
 			id := protocol.NewReader(data).ReadVarInt()
 			fields, _ := servertest.MetadataFor(c.T, data, id)
 			m := fireworkMetadata{entityID: id, pose: -1, attached: -1}
-			if e, ok := fields.At(protocol.MetadataIndexItemSlot); ok && e.Typ == protocol.MetadataSlot {
+			if e := servertest.MetaOf(fields, protocol.MetadataIndexItemSlot); e != nil && e.Typ == protocol.MetadataSlot {
 				m.item = &e.SlotVal
 			}
-			if e, ok := fields.At(protocol.MetadataIndexFireworkAttachedTo); ok && e.Typ == protocol.MetadataOptionalVarInt {
+			if e := servertest.MetaOf(fields, protocol.MetadataIndexFireworkAttachedTo); e != nil && e.Typ == protocol.MetadataOptionalVarInt {
 				m.attached = e.VarintVal - 1
 			}
-			if e, ok := fields.At(protocol.MetadataIndexFireworkShotAtAngle); ok && e.Typ == protocol.MetadataBoolean {
+			if e := servertest.MetaOf(fields, protocol.MetadataIndexFireworkShotAtAngle); e != nil && e.Typ == protocol.MetadataBoolean {
 				m.shotAngle = e.FlagVal
 			}
-			if e, ok := fields.At(protocol.MetadataIndexPose); ok && e.Typ == protocol.MetadataPose {
+			if e := servertest.MetaOf(fields, protocol.MetadataIndexPose); e != nil && e.Typ == protocol.MetadataPose {
 				m.pose = e.VarintVal
 			}
-			if e, ok := fields.At(protocol.MetadataIndexLivingHealth); ok && e.Typ == protocol.MetadataFloat {
+			if e := servertest.MetaOf(fields, protocol.MetadataIndexLivingHealth); e != nil && e.Typ == protocol.MetadataFloat {
 				traffic.healths = append(traffic.healths, servertest.ThrownHealth{Id: id, Health: e.FloatVal})
 			}
 			traffic.metas = append(traffic.metas, m)

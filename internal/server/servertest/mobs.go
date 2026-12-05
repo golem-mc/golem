@@ -651,19 +651,19 @@ func ReadBodyMetadata(c *Client, data []byte, bodies map[int32]bool) (BodyMetada
 	if !ok || r.Remaining() != 0 {
 		c.T.Fatalf("body metadata did not decode: %v", r.Err())
 	}
-	if e, ok := fields.At(protocol.MetadataIndexEffectParticles); ok {
+	if e := MetaOf(fields, protocol.MetadataIndexEffectParticles); e != nil {
 		if e.Typ != protocol.MetadataParticles {
 			c.T.Fatalf("effect particles field type = %d, want %d", e.Typ, protocol.MetadataParticles)
 		}
 		m.Particles, m.HasParticles = e.Particles, true
 	}
-	if e, ok := fields.At(protocol.MetadataIndexEffectAmbient); ok {
+	if e := MetaOf(fields, protocol.MetadataIndexEffectAmbient); e != nil {
 		if e.Typ != protocol.MetadataBoolean {
 			c.T.Fatalf("effect ambient field type = %d, want %d", e.Typ, protocol.MetadataBoolean)
 		}
 		m.Ambient, m.HasAmbient = e.FlagVal, true
 	}
-	if e, ok := fields.At(protocol.MetadataIndexLivingHealth); ok {
+	if e := MetaOf(fields, protocol.MetadataIndexLivingHealth); e != nil {
 		if e.Typ != protocol.MetadataFloat {
 			c.T.Fatalf("health field type = %d, want %d", e.Typ, protocol.MetadataFloat)
 		}
@@ -1283,10 +1283,7 @@ func SeenMeta(mob SpawnedMob) bool {
 	return mob.EntityID != 0 && mob.Health == 0
 }
 
-// mobRule is one row of the table ReadMobMetadataInto reads a mob's metadata
-// by: the first row whose index (index..to, -1 for any), serializer (types,
-// nil for any) and kind (nil for any) match a field sets it on the mob. The
-// index is shared between kinds, so the order of the rows is the precedence.
+// The first matching row wins, so row order is precedence.
 type mobRule struct {
 	index, to int
 	types     []int32
@@ -1294,7 +1291,6 @@ type mobRule struct {
 	set       func(*SpawnedMob, MetaEntry)
 }
 
-// kindNamed matches the entity types of the given names.
 func kindNamed(names ...string) func(int32) bool {
 	return func(id int32) bool {
 		for _, name := range names {
@@ -1306,7 +1302,6 @@ func kindNamed(names ...string) func(int32) bool {
 	}
 }
 
-// kindOf matches the given entity type IDs.
 func kindOf(ids ...int32) func(int32) bool {
 	return func(id int32) bool { return slices.Contains(ids, id) }
 }
@@ -1331,8 +1326,6 @@ var (
 	axolotlKind = kindNamed("minecraft:axolotl")
 )
 
-// mobRules is read in order; the shared indices (16, 17 and 18, a kind's own
-// from 8 up) are told apart by serializer and kind.
 var mobRules = []mobRule{
 	{protocol.MetadataIndexHorseFlags, 0, byteType, llamaKinds, ignoreField},
 	{protocol.MetadataIndexChestedHorseChest, 0, boolType, llamaKinds, ignoreField},

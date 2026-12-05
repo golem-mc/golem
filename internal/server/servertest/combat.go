@@ -88,7 +88,7 @@ func ItemStackMetadata(data []byte) protocol.ItemStack {
 	r := protocol.NewReader(data)
 	r.ReadVarInt() // the entity, which the stack's own arrival names
 	m, _ := ReadMetadata(r)
-	if e, ok := m.At(protocol.MetadataIndexItemSlot); ok && e.Typ == protocol.MetadataSlot {
+	if e := MetaOf(m, protocol.MetadataIndexItemSlot); e != nil && e.Typ == protocol.MetadataSlot {
 		return e.SlotVal
 	}
 	return protocol.ItemStack{}
@@ -407,10 +407,10 @@ func FishingRead(c *Client, srv *server.Server, n int) (sounds []ThrownSound, sp
 			if !ok {
 				c.T.Fatalf("metadata for entity %d did not decode", id)
 			}
-			if e, ok := fields.At(protocol.MetadataIndexHookedEntity); ok && e.Typ == protocol.MetadataVarInt {
+			if e := MetaOf(fields, protocol.MetadataIndexHookedEntity); e != nil && e.Typ == protocol.MetadataVarInt {
 				meta.Hooked, meta.HookedTold = e.VarintVal-1, true
 			}
-			if e, ok := fields.At(protocol.MetadataIndexBite); ok && e.Typ == protocol.MetadataBoolean {
+			if e := MetaOf(fields, protocol.MetadataIndexBite); e != nil && e.Typ == protocol.MetadataBoolean {
 				meta.Biting, meta.BitingTold = e.FlagVal, true
 			}
 			metas = append(metas, meta)
@@ -770,10 +770,10 @@ func (t *ThrownTraffic) add(c *Client, gotID int32, data []byte) {
 		if !ok {
 			c.T.Fatalf("metadata for entity %d did not decode", id)
 		}
-		if e, ok := fields.At(protocol.MetadataIndexItemSlot); ok && e.Typ == protocol.MetadataSlot {
+		if e := MetaOf(fields, protocol.MetadataIndexItemSlot); e != nil && e.Typ == protocol.MetadataSlot {
 			t.metas = append(t.metas, ThrownMeta{Id: id, Count: e.SlotVal.Count, Item: e.SlotVal.ItemID})
 		}
-		if e, ok := fields.At(protocol.MetadataIndexLivingHealth); ok && e.Typ == protocol.MetadataFloat {
+		if e := MetaOf(fields, protocol.MetadataIndexLivingHealth); e != nil && e.Typ == protocol.MetadataFloat {
 			t.healths = append(t.healths, ThrownHealth{Id: id, Health: e.FloatVal})
 		}
 	case protocol.IDPlayEntityPosition:

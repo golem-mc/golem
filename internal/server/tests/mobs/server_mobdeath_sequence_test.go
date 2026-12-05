@@ -41,10 +41,10 @@ func TestADyingMobIsToldDyingWithZeroHealth(t *testing.T) {
 			if !ok {
 				return
 			}
-			if e, ok := m.At(protocol.MetadataIndexPose); ok && e.Typ == protocol.MetadataPose {
+			if e := servertest.MetaOf(m, protocol.MetadataIndexPose); e != nil && e.Typ == protocol.MetadataPose {
 				pose = e.VarintVal
 			}
-			if e, ok := m.At(protocol.MetadataIndexLivingHealth); ok && e.Typ == protocol.MetadataFloat {
+			if e := servertest.MetaOf(m, protocol.MetadataIndexLivingHealth); e != nil && e.Typ == protocol.MetadataFloat {
 				health = e.FloatVal
 			}
 		}
