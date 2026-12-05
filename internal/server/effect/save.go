@@ -5,9 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Encode is the entity file's active_effects list: defaults left out,
-// show_icon always written; nil for no effects, where vanilla writes no list.
-// vanilla: MobEffectInstance.CODEC
 func Encode(all []Instance) *nbt.List {
 	if len(all) == 0 {
 		return nil
@@ -22,7 +19,6 @@ func Encode(all []Instance) *nbt.List {
 	return list
 }
 
-// vanilla: MobEffectInstance.Details.MAP_CODEC
 func encodeDetails(tag nbt.CompoundTag, in *Instance) {
 	if in.Amplifier != 0 {
 		tag.Set("amplifier", nbt.Byte(int8(in.Amplifier)))
@@ -44,8 +40,6 @@ func encodeDetails(tag nbt.CompoundTag, in *Instance) {
 	}
 }
 
-// Decode reads an active_effects list into a fresh set, skipping entries
-// that name no effect.
 func Decode(list nbt.List) Set {
 	var s Set
 	for _, item := range list.Items {
@@ -89,8 +83,6 @@ func boolOr(tag nbt.Compound, name string, def bool) bool {
 	return numberOr(tag, name, 0) != 0
 }
 
-// numberOr reads a field of any numeric tag type.
-// vanilla: the numeric codecs over NbtOps
 func numberOr(tag nbt.Compound, name string, def int64) int64 {
 	switch v := tag[name].(type) {
 	case nbt.Byte:

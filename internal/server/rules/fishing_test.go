@@ -7,14 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The fishing loot as ordinary unit tests over the roll the whole catch
-// hangs on: which of the water's three kinds a hook pays, and what each
-// kind can hand back. The black-box tests in internal/server/server_fishing_test.go
-// remain the proof of the catch as the angler takes it.
-
-// fishingRolls runs the roll n times over a fixed source, giving every
-// catch the chance to land: truly deterministic per run of the suite, and
-// wide enough that a mis-weighted kind shows.
 func fishingRolls(n int, luck float64, openWater bool) map[string]int {
 	rng := rand.New(rand.NewSource(11))
 	ctx := LootContext{
@@ -31,9 +23,6 @@ func fishingRolls(n int, luck float64, openWater bool) map[string]int {
 	return caught
 }
 
-// TestTheFishingRollKeepsItsKinds rolls an open-water catch a thousand
-// times: the cod alone must outweigh the junk's every item put together,
-// and the junk's every item put together outweigh the treasure.
 func TestTheFishingRollKeepsItsKinds(t *testing.T) {
 	caught := fishingRolls(1000, 0, true)
 	cod := caught["minecraft:cod"]
@@ -51,9 +40,7 @@ func TestTheFishingRollKeepsItsKinds(t *testing.T) {
 	if cod == 0 || junk == 0 || treasure == 0 {
 		t.Fatalf("the roll gave cod=%d junk=%d treasure=%d, want all three kinds landing", cod, junk, treasure)
 	}
-	// The shares: fish 85, junk 10 and treasure 5 of a hundred — cod alone
-	// 60% of the fish's 85 — with the potion's roll dropped and a catch's
-	// thousand rolls still owing each kind its neighbourhood.
+
 	if cod < 400 || cod > 640 {
 		t.Errorf("cod caught %d times in a thousand, want its three-fifths-of-85 share's neighbourhood", cod)
 	}
@@ -65,9 +52,6 @@ func TestTheFishingRollKeepsItsKinds(t *testing.T) {
 	}
 }
 
-// TestLuckOfTheSeaWeighsTheRoll rolls a lucky catch and an unlucky plain
-// one against the same source: the quality the table folds its luck in
-// by moves the roll's kind toward the treasure and off the junk.
 func TestLuckOfTheSeaWeighsTheRoll(t *testing.T) {
 	plain := fishingRolls(1000, 0, true)
 	lucky := fishingRolls(1000, 3, true)
@@ -102,9 +86,6 @@ func TestLuckOfTheSeaWeighsTheRoll(t *testing.T) {
 	}
 }
 
-// TestTheTreasureIsEnchanted rolls the treasure table until its bow, rod
-// and book have each landed: the bow and the rod carry their enchantments,
-// the book the enchanted book's stored ones.
 func TestTheTreasureIsEnchanted(t *testing.T) {
 	rng := rand.New(rand.NewSource(3))
 	seen := map[string]int{}

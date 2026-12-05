@@ -5,9 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// EnchantByProvider enchants the stack by the provider, raising levels it
-// already has. special is the local difficulty's special multiplier.
-// vanilla: EnchantmentProvider.enchant, EnchantmentHelper.enchantItemFromProvider
 func EnchantByProvider(p registry.EnchantmentProvider, r EnchantRandom, stack *protocol.ItemStack, special float32) {
 	draw := func(v registry.IntRange) int {
 		if v.Max <= v.Min {
@@ -37,7 +34,7 @@ func EnchantByProvider(p registry.EnchantmentProvider, r EnchantRandom, stack *p
 		if p.Kind == registry.EnchProviderByCost {
 			cost = draw(p.Cost)
 		} else {
-			// Always a draw, even for a span of 0.
+
 			cost = int(p.MinCost + r.NextIntBound(int32(special*float32(p.MaxCostSpan))+1))
 		}
 		for _, offer := range SelectEnchantment(r, *stack, cost, p.Candidates()) {

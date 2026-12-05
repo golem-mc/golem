@@ -5,9 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// EditBookSlot maps the slot an Edit Book packet names to an inventory
-// index: 0-8 the hotbar, 40 the off hand. Any other slot is refused.
-// vanilla: ServerGamePacketListenerImpl.handleEditBook, Inventory.isHotbarSlot
 func EditBookSlot(slot int32) (index int32, offHand, ok bool) {
 	switch {
 	case slot == 40:
@@ -18,11 +15,6 @@ func EditBookSlot(slot int32) (index int32, offHand, ok bool) {
 	return 0, false, false
 }
 
-// EditBook applies an Edit Book packet to the stack in its slot: the pages
-// replace a book and quill's, or, when signing, the stack becomes a written
-// book by author with the title and pages. It reports false for a stack
-// without writable_book_content, which the packet leaves alone.
-// vanilla: ServerGamePacketListenerImpl.updateBookContents, signBook
 func EditBook(stack protocol.ItemStack, pages []string, title string, signing bool, author string) (protocol.ItemStack, bool) {
 	isWritable := registry.Item(stack.ItemID) == registry.ItemWritableBook && !stack.Empty()
 	_, hasContent := stack.WritableBookOf()
@@ -32,8 +24,7 @@ func EditBook(stack protocol.ItemStack, pages []string, title string, signing bo
 	if !signing {
 		edited := stack
 		if isWritable && len(pages) == 0 {
-			// The empty content is the book and quill's default, which a
-			// patch does not carry.
+
 			edited.RemoveWritableBook()
 			return edited, true
 		}
@@ -46,7 +37,7 @@ func EditBook(stack protocol.ItemStack, pages []string, title string, signing bo
 		}
 		return edited, true
 	}
-	// transmuteCopy: the count and the rest of the patch carry over.
+
 	signed := stack
 	signed.ItemID = int32(registry.ItemWrittenBook)
 	texts := make([]protocol.WrittenPage, 0, len(pages))
@@ -65,9 +56,6 @@ func EditBook(stack protocol.ItemStack, pages []string, title string, signing bo
 	return signed, true
 }
 
-// OpensBook reports whether using the stack opens the book screen: a written
-// book, or a book and quill, that carries written_book_content.
-// vanilla: WrittenBookItem.use, WritableBookItem.use, ServerPlayer.openItemGui
 func OpensBook(stack protocol.ItemStack) bool {
 	if _, ok := stack.WrittenBookOf(); stack.Empty() || !ok {
 		return false
@@ -75,9 +63,6 @@ func OpensBook(stack protocol.ItemStack) bool {
 	return registry.Item(stack.ItemID) == registry.ItemWrittenBook || registry.Item(stack.ItemID) == registry.ItemWritableBook
 }
 
-// ResolveBook runs every page of an unresolved written book through resolve
-// and marks it resolved; false for a stack that is not one, or already is.
-// vanilla: WrittenBookContent.resolveForItem
 func ResolveBook(stack protocol.ItemStack, resolve func(protocol.Text) protocol.Text) (protocol.ItemStack, bool) {
 	book, ok := stack.WrittenBookOf()
 	if !ok || book.Resolved {

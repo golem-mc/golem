@@ -2,12 +2,8 @@ package blocklogic
 
 import "github.com/golem-mc/golem/registry"
 
-// Opposite returns the opposite of a Direction.values index (0..5).
-// vanilla: Direction.getOpposite
 func Opposite(d int) int { return d ^ 1 }
 
-// Clockwise turns a horizontal Direction.values index ninety degrees clockwise.
-// vanilla: Direction.getClockWise
 func Clockwise(d int) int {
 	switch d {
 	case 2:
@@ -21,12 +17,8 @@ func Clockwise(d int) int {
 	}
 }
 
-// CounterClockwise turns a horizontal Direction.values index ninety degrees counterclockwise.
-// vanilla: Direction.getCounterClockWise
 func CounterClockwise(d int) int { return Opposite(Clockwise(d)) }
 
-// FaceName returns a Direction.values index's property name; unknown reads as east.
-// vanilla: Direction.getName
 func FaceName(d int) string {
 	switch d {
 	case 0:
@@ -44,7 +36,6 @@ func FaceName(d int) string {
 	}
 }
 
-// SideProp returns the connection property for a horizontal Direction.values index.
 func SideProp(d int) registry.Prop {
 	switch d {
 	case 2:
@@ -58,7 +49,6 @@ func SideProp(d int) registry.Prop {
 	}
 }
 
-// FaceProp returns the connection property for a Direction.values index (0..5).
 func FaceProp(d int) registry.Prop {
 	switch d {
 	case 0:
@@ -76,7 +66,6 @@ func FaceProp(d int) registry.Prop {
 	}
 }
 
-// WireSideIndex maps a horizontal Direction.values index to north, south, east, west order.
 func WireSideIndex(d int) int {
 	return [6]int{3, 3, 0, 1, 3, 2}[d]
 }

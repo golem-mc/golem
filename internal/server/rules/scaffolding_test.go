@@ -6,16 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// The extension walk as ordinary unit tests, on a world that is nothing but
-// the blocks each case sets: the direction each walk takes, the pieces it
-// steps over, the cells it refuses. The black-box tests in
-// internal/server/*_test.go hold the placement around these decisions, and the
-// pieces these cases stand in the walk's way carry whatever properties: the
-// walk asks the block's name alone.
-
-// TestScaffoldingExtendToWalksTheClicksVanillaMakes checks the walk's
-// direction and its reading of the cells along the way.
-// vanilla: ScaffoldingBlockItem.updatePlacementContext
 func TestScaffoldingExtendToWalksTheClicksVanillaMakes(t *testing.T) {
 	scaffold := mustState(t, "minecraft:scaffolding", nil)
 	stone := defaultState(t, "minecraft:stone")
@@ -28,7 +18,7 @@ func TestScaffoldingExtendToWalksTheClicksVanillaMakes(t *testing.T) {
 		want [3]int32
 		ok   bool
 	}{
-		// Any click but a top one walks the column up, whatever faces it.
+
 		{"a side click walks up",
 			PlacementContext{Face: protocol.FaceNorth},
 			func(w testWorld) { w.set(0, 1, 0, scaffold); w.set(0, 2, 0, scaffold) },
@@ -37,7 +27,7 @@ func TestScaffoldingExtendToWalksTheClicksVanillaMakes(t *testing.T) {
 			PlacementContext{Face: protocol.FaceBottom},
 			func(w testWorld) {},
 			[3]int32{0, 1, 0}, true},
-		// A top click walks out along the player's look.
+
 		{"a top click looking south walks south",
 			PlacementContext{Face: protocol.FaceTop},
 			func(w testWorld) {},
@@ -58,8 +48,7 @@ func TestScaffoldingExtendToWalksTheClicksVanillaMakes(t *testing.T) {
 			PlacementContext{Face: protocol.FaceTop},
 			func(w testWorld) { w.set(0, 0, 1, scaffold); w.set(0, 0, 2, stone) },
 			[3]int32{}, false},
-		// Sneaking walks the clicked face, out its far side for a click
-		// traced from inside the block.
+
 		{"sneaking walks the clicked face",
 			PlacementContext{Face: protocol.FaceEast, Sneaking: true},
 			func(w testWorld) {},

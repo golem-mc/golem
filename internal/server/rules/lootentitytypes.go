@@ -8,41 +8,33 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// LootPlayer is what a player predicate reads of a player. The funcs are
-// called only when the predicate asks.
 type LootPlayer struct {
 	Level      int32
 	Food       int32
 	Saturation float64
 	GameMode   string
-	// Stat is a statistic's count by its type and key names.
+
 	Stat func(statType, key string) int32
-	// KnowsRecipe says whether the recipe book holds the recipe.
+
 	KnowsRecipe func(recipe string) bool
-	// Advancement reads an advancement's progress; known is false for one
-	// the server has not loaded, and criterion reports false, false for a
-	// criterion the advancement does not have.
+
 	Advancement func(id string) (known, done bool, criterion func(name string) (obtained, exists bool))
-	// LookingAt is the entity on the player's view ray, as set by the
-	// caller that can build one.
+
 	LookingAt func() (LootEntity, bool)
-	// Input is the last player input's bits (protocol.Input*).
+
 	Input uint8
 }
 
-// LootLightning is a bolt's facts.
 type LootLightning struct {
 	BlocksSetOnFire int
-	// Struck lists the entities the bolt hurt.
+
 	Struck func() []LootEntity
 }
 
-// LootFishingHook is a bobber's facts.
 type LootFishingHook struct {
 	OpenWater bool
 }
 
-// Input bits of a player input, as protocol.Input* numbers them.
 const (
 	inputForward  = 0x01
 	inputBackward = 0x02
@@ -57,9 +49,6 @@ func boundsHold(v float64, lo, hi *float64) bool {
 	return (lo == nil || v >= *lo) && (hi == nil || v <= *hi)
 }
 
-// entityTypeSpecificMatch tests the player, lightning and fishing hook
-// predicates.
-// vanilla: PlayerPredicate.matches, LightningBoltPredicate.matches, FishingHookPredicate.matches
 func entityTypeSpecificMatch(p registry.LootEntityPredicate, e LootEntity, ctx *LootContext) bool {
 	if p.Player != nil && !playerMatches(*p.Player, e.Player, ctx) {
 		return false
@@ -86,7 +75,6 @@ func entityTypeSpecificMatch(p registry.LootEntityPredicate, e LootEntity, ctx *
 	return true
 }
 
-// playerMatches is PlayerPredicate.matches.
 func playerMatches(p registry.LootPlayerPredicate, pl *LootPlayer, ctx *LootContext) bool {
 	if pl == nil {
 		return false
@@ -154,8 +142,6 @@ func playerMatches(p registry.LootPlayerPredicate, pl *LootPlayer, ctx *LootCont
 	return true
 }
 
-// entityTagComponent reads a LootEntityTagComponents component from the
-// entity's saved compound; false where the kind does not hold it.
 func entityTagComponent(e LootEntity, name string) (nbt.Tag, bool) {
 	c, known := registry.LootEntityTagComponents[name]
 	if !known || e.NBT == nil || c.Types != nil && !slices.Contains(c.Types, e.Type) {
@@ -173,9 +159,6 @@ func entityTagComponent(e LootEntity, name string) (nbt.Tag, bool) {
 	return tag, tag != nil
 }
 
-// tagComponentEqual compares a predicate's value with a saved one; numbers
-// of different widths are equal when their values are, and a text component
-// equals the plain string of the same text.
 func tagComponentEqual(want, got nbt.Tag) bool {
 	if nbt.Equal(want, got) {
 		return true
@@ -190,7 +173,6 @@ func tagComponentEqual(want, got nbt.Tag) bool {
 	return (wantString || gotString) && w != "" && w == g
 }
 
-// tagNumber is a numeric tag's value.
 func tagNumber(tag nbt.Tag) (float64, bool) {
 	switch v := tag.(type) {
 	case nbt.Byte:
@@ -209,8 +191,6 @@ func tagNumber(tag nbt.Tag) (float64, bool) {
 	return 0, false
 }
 
-// potionOf is the potion a saved potion_contents names, "" for none; the
-// codec also reads a bare potion name.
 func potionOf(tag nbt.Tag) string {
 	if name, ok := tag.(nbt.String); ok {
 		return registry.Qualify(string(name))
@@ -223,8 +203,6 @@ func potionOf(tag nbt.Tag) string {
 	return ""
 }
 
-// entityComponentsMatch tests the exact and partial component predicates.
-// vanilla: EntityExactDataComponentsPredicate, EntityPartialComponentsPredicate
 func entityComponentsMatch(p registry.LootEntityPredicate, e LootEntity) bool {
 	for name, want := range p.Components {
 		if e.Component == nil {

@@ -8,21 +8,16 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// CachedBlocks memoises the cells around one explosion for the many
-// exposure rays its bodies cast. It reads like the reader it wraps; one
-// blast uses it from one goroutine.
 type CachedBlocks struct {
 	r          BlockReader
 	ox, oy, oz int32
 	side       int32
-	// states holds state+1 for a cell read, 0 for one not read yet.
+
 	states []uint32
 }
 
 var cachedBlocksPool = sync.Pool{New: func() any { return new(CachedBlocks) }}
 
-// NewCachedBlocks caches the cells within reach blocks of (cx, cy, cz).
-// Release it when the blast is done.
 func NewCachedBlocks(r BlockReader, cx, cy, cz, reach float64) *CachedBlocks {
 	c := cachedBlocksPool.Get().(*CachedBlocks)
 	half := int32(math.Ceil(reach)) + 2
@@ -38,13 +33,11 @@ func NewCachedBlocks(r BlockReader, cx, cy, cz, reach float64) *CachedBlocks {
 	return c
 }
 
-// Release returns the cache for reuse; it must not be read afterwards.
 func (c *CachedBlocks) Release() {
 	c.r = nil
 	cachedBlocksPool.Put(c)
 }
 
-// BlockAt reads a cell, from memory when it is read before.
 func (c *CachedBlocks) BlockAt(x, y, z int32) uint16 {
 	dx, dy, dz := x-c.ox, y-c.oy, z-c.oz
 	if uint32(dx) >= uint32(c.side) || uint32(dy) >= uint32(c.side) || uint32(dz) >= uint32(c.side) {
@@ -59,8 +52,6 @@ func (c *CachedBlocks) BlockAt(x, y, z int32) uint16 {
 	return s
 }
 
-// PrefilledBlocks holds a read-only snapshot of every cell in a box, safe to
-// read from several goroutines during one explosion.
 type PrefilledBlocks struct {
 	ox, oy, oz    int32
 	sx, sy, sz    int32
@@ -72,8 +63,6 @@ type PrefilledBlocks struct {
 
 var prefilledBlocksPool = sync.Pool{New: func() any { return new(PrefilledBlocks) }}
 
-// NewPrefilledBlocks reads every cell in [minX..maxX] x [minY..maxY] x [minZ..maxZ]
-// from r into a pooled read-only grid. Release it when the blast is done.
 func NewPrefilledBlocks(r BlockReader, minX, minY, minZ, maxX, maxY, maxZ int32) *PrefilledBlocks {
 	p := prefilledBlocksPool.Get().(*PrefilledBlocks)
 	sx, sy, sz := maxX-minX+1, maxY-minY+1, maxZ-minZ+1
@@ -116,14 +105,12 @@ func NewPrefilledBlocks(r BlockReader, minX, minY, minZ, maxX, maxY, maxZ int32)
 	return p
 }
 
-// Release returns the grid for reuse; it must not be read afterwards.
 func (p *PrefilledBlocks) Release() {
 	if cap(p.states) <= 1<<18 {
 		prefilledBlocksPool.Put(p)
 	}
 }
 
-// BlockAt reads a cell from the prefilled box, returning air outside it.
 func (p *PrefilledBlocks) BlockAt(x, y, z int32) uint16 {
 	if !p.containsCell(x, y, z) {
 		return 0

@@ -18,8 +18,6 @@ func thornsPiece(t *testing.T, level int32, slot string) EnchPiece {
 	return EnchPiece{Stack: protocol.ItemStack{ItemID: id, Count: 1, Enchantments: map[int32]int32{enchant: level}}, Slot: slot}
 }
 
-// TestThornsTriggersWithAChancePerLevel rolls the retaliation many times:
-// 15% per level, one to five damage, two wear.
 func TestThornsTriggersWithAChancePerLevel(t *testing.T) {
 	for _, c := range []struct {
 		level int32

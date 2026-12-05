@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// slabWorld is solid below y=0 and air above, with the floor block as given.
 type slabWorld struct{ floor uint16 }
 
 func (w slabWorld) BlockAt(_, y, _ int32) uint16 {

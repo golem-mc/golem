@@ -8,8 +8,7 @@ import (
 )
 
 func TestBlockReachMeasuresFromThePoseEye(t *testing.T) {
-	// The block at y 59 has its top face at 60: 4.4 below a swimming eye at
-	// 64.4, 5.62 below a standing one, past the 4.5 range plus the 1.0 buffer.
+
 	if !WithinBlockInteractionRange(4.5, 0, 64+PlayerEyeHeight(protocol.PoseSwimming), 0, 0, 59, 0) {
 		t.Error("a swimming eye 4.4 above the block is refused")
 	}

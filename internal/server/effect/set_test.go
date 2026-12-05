@@ -8,7 +8,7 @@ import (
 
 func TestSetRegistryOrderAndReuse(t *testing.T) {
 	var s Set
-	// Include bit 63 to catch signed shifts and boundary iteration mistakes.
+
 	ids := []int32{0, hunger, poison, 63}
 	for i, id := range slices.Backward(ids) {
 		s.Add(New(id, 1, int32(i), false, true, true))

@@ -2,16 +2,12 @@ package rules
 
 import "testing"
 
-// TestAnchorRefusesRespawn checks that only an empty anchor refuses, and a
-// forced point never.
 func TestAnchorRefusesRespawn(t *testing.T) {
 	if !AnchorRefusesRespawn(0, false) || AnchorRefusesRespawn(0, true) || AnchorRefusesRespawn(1, false) {
 		t.Error("only an empty anchor at an unforced point refuses")
 	}
 }
 
-// TestAnchorFlooded checks the water that braces the blast: any water above,
-// a horizontal source beside, and never flowing water that would not run.
 func TestAnchorFlooded(t *testing.T) {
 	source := mustState(t, "minecraft:water", map[string]string{"level": "0"})
 	w := stubBlocks{}
@@ -32,7 +28,6 @@ func TestAnchorFlooded(t *testing.T) {
 	}
 }
 
-// TestAnchorUse pins each branch of the click decision.
 func TestAnchorUse(t *testing.T) {
 	for _, tc := range []struct {
 		name                       string
@@ -54,7 +49,6 @@ func TestAnchorUse(t *testing.T) {
 	}
 }
 
-// anchorTestWorld is a stone floor at y 63 with the anchor at (0, 64, 0).
 func anchorTestWorld(t *testing.T) bedWorld {
 	t.Helper()
 	stone := stateOf(t, "minecraft:stone")
@@ -68,8 +62,6 @@ func anchorTestWorld(t *testing.T) bedWorld {
 	return bedWorld{blocks: blocks}
 }
 
-// TestAnchorStandUpSkipsADangerousCellWhileASafeOneExists checks that lava
-// in the first cell searched hands the body to the second, west, cell.
 func TestAnchorStandUpSkipsADangerousCellWhileASafeOneExists(t *testing.T) {
 	w := anchorTestWorld(t)
 	w.blocks[[3]int32{0, 64, -1}] = mustState(t, "minecraft:lava", map[string]string{"level": "0"})

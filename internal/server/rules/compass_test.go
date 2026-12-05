@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// lodestoneWorld is a stub LodestoneWorld holding the lodestones in its blocks.
 type lodestoneWorld struct {
 	stubBlocks
 }
@@ -16,7 +15,6 @@ func (w lodestoneWorld) LodestoneCached(x, y, z int32) (present, known bool) {
 	return registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockLodestone, true
 }
 
-// TestLodestoneLost checks when a tracked compass loses its target.
 func TestLodestoneLost(t *testing.T) {
 	const dim = "minecraft:overworld"
 	target := func(y int32) protocol.LodestoneTracker {

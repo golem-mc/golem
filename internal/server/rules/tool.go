@@ -5,14 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The digging rules read a held stack's own minecraft:tool when it carries
-// one and the item's default otherwise, since a stack's component replaces
-// the item's.
-// vanilla: ItemStack.getDestroySpeed, ItemStack.isCorrectToolForDrops
-
-// StackMiningSpeed is how fast the stack mines a block before enchantments
-// and effects.
-// vanilla: Tool.getMiningSpeed
 func StackMiningSpeed(stack protocol.ItemStack, b registry.Block) float32 {
 	if stack.Removes(protocol.DataComponentTool) {
 		return 1
@@ -29,9 +21,6 @@ func StackMiningSpeed(stack protocol.ItemStack, b registry.Block) float32 {
 	return tool.DefaultMiningSpeed
 }
 
-// StackCorrectForDrops reports whether the stack is the correct tool for a
-// block's drops.
-// vanilla: Tool.isCorrectForDrops
 func StackCorrectForDrops(stack protocol.ItemStack, b registry.Block) bool {
 	if stack.Removes(protocol.DataComponentTool) {
 		return false
@@ -48,9 +37,6 @@ func StackCorrectForDrops(stack protocol.ItemStack, b registry.Block) bool {
 	return false
 }
 
-// StackCanDestroyInCreative reports whether a creative player may break
-// blocks with the stack held.
-// vanilla: Item.canDestroyBlock
 func StackCanDestroyInCreative(stack protocol.ItemStack) bool {
 	if stack.Removes(protocol.DataComponentTool) {
 		return true
@@ -61,9 +47,6 @@ func StackCanDestroyInCreative(stack protocol.ItemStack) bool {
 	return registry.CanDestroyBlocksInCreative(stack.ItemID)
 }
 
-// StackIsTool reports whether the stack carries a tool component, which
-// Item.mineBlock answers true for whatever the block.
-// vanilla: Item.mineBlock
 func StackIsTool(stack protocol.ItemStack) bool {
 	if stack.Removes(protocol.DataComponentTool) {
 		return false
@@ -74,8 +57,6 @@ func StackIsTool(stack protocol.ItemStack) bool {
 	return registry.HasTool(stack.ItemID)
 }
 
-// StackDamagePerBlock is the wear breaking one block adds to the stack.
-// vanilla: Item.mineBlock
 func StackDamagePerBlock(stack protocol.ItemStack) int32 {
 	if stack.Removes(protocol.DataComponentTool) {
 		return 0

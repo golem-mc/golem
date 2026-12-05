@@ -19,9 +19,6 @@ func consumableOf(t *testing.T, name string) registry.Consumable {
 	return c
 }
 
-// TestGoldenAppleAbsorbsAndHoneyCures eats a golden apple - four extra
-// hearts' worth of absorption that a hit spends first - and drinks honey
-// against poison.
 func TestGoldenAppleAbsorbsAndHoneyCures(t *testing.T) {
 	v := FreshVitals(0)
 	var s effect.Set
@@ -32,7 +29,7 @@ func TestGoldenAppleAbsorbsAndHoneyCures(t *testing.T) {
 	if left := AbsorbDamage(&v, 6); left != 2 || v.Absorption != 0 {
 		t.Errorf("a hit of 6 left %v for the health and %v absorption, want 2 and 0", left, v.Absorption)
 	}
-	// With the hearts spent, the effect ends on its next tick.
+
 	var hurts []Hurt
 	tickEffects(&v, &s, nil, &hurts)
 	if _, ok := s.Get(effectAbsorption); ok {
@@ -46,24 +43,18 @@ func TestGoldenAppleAbsorbsAndHoneyCures(t *testing.T) {
 	}
 }
 
-// TestHungerAndRegenerationTicks runs the per-tick effects on the vitals.
 func TestHungerAndRegenerationTicks(t *testing.T) {
 	v := player.Vitals{Health: 10, Food: 20}
 	var s effect.Set
 	AddEffect(&v, &s, effect.New(effectHunger, 600, 1, false, true, true))
 	AddEffect(&v, &s, effect.New(effectRegeneration, 100, 0, false, true, true))
 	var hurts []Hurt
-	tickEffects(&v, &s, nil, &hurts) // regeneration is due at 100
+	tickEffects(&v, &s, nil, &hurts)
 	if v.Health != 11 || v.Exhaustion != float64(float32(0.005)*2) {
 		t.Errorf("after one tick: health %v, exhaustion %v; want 11 and 0.01", v.Health, v.Exhaustion)
 	}
 }
 
-// TestHealthBoostBarsAndClamps is Health Boost's side of the max-health
-// attribute: the four a level only raise the bar the heals cap at, and a
-// weaker hidden boost taking over, or the boost ending, takes the health
-// above the bar it leaves behind with it.
-// vanilla: MobEffects.HEALTH_BOOST, LivingEntity.onAttributeUpdated
 func TestHealthBoostBarsAndClamps(t *testing.T) {
 	v := FreshVitals(0)
 	var s effect.Set
@@ -79,8 +70,6 @@ func TestHealthBoostBarsAndClamps(t *testing.T) {
 		t.Errorf("a heal under Health Boost II reached %v, want the raised bar's 28", v.Health)
 	}
 
-	// A longer Health Boost I hides behind the active one; when the II runs
-	// out, the I takes over and the bar drops to 24 with the health above it.
 	AddEffect(&v, &s, effect.New(effectHealthBoost, 200, 0, false, true, true))
 	for range 105 {
 		tickEffects(&v, &s, nil, &hurts)
@@ -96,11 +85,6 @@ func TestHealthBoostBarsAndClamps(t *testing.T) {
 	}
 }
 
-// TestAirSupplyEffectRules checks the two effect predicates the breath
-// reads: water_breathing, conduit_power and breath_of_the_nautilus all spare
-// the drain, but the nautilus on its own freezes the breath instead of
-// letting it refill (vanilla: MobEffectUtil.hasWaterBreathing and
-// shouldEffectsRefillAirsupply).
 func TestAirSupplyEffectRules(t *testing.T) {
 	effectList := func(ids ...int32) []effect.Instance {
 		var out []effect.Instance
@@ -128,7 +112,6 @@ func TestAirSupplyEffectRules(t *testing.T) {
 	}
 }
 
-// TestResistanceAndFireResistance checks the damage pipeline's two effects.
 func TestResistanceAndFireResistance(t *testing.T) {
 	active := []effect.Instance{
 		effect.New(effectResistance, 100, 1, false, true, true),
@@ -145,12 +128,6 @@ func TestResistanceAndFireResistance(t *testing.T) {
 	}
 }
 
-// TestCanBeAffected checks the immunity a body of a type carries into the
-// effects it accepts: the undead — the ignores-poison-and-regen tag — keep
-// neither poison nor regeneration, the spider and the cave spider keep no
-// poison, the silverfish no infested, the slime no oozing, and every body
-// takes the rest, a cow every effect there is (vanilla:
-// LivingEntity.canBeAffected, Spider.canBeAffected).
 func TestCanBeAffected(t *testing.T) {
 	zombie, _ := registry.EntityTypeID("minecraft:zombie")
 	cow, _ := registry.EntityTypeID("minecraft:cow")
@@ -196,10 +173,6 @@ func TestCanBeAffected(t *testing.T) {
 	}
 }
 
-// TestHealOrHarm checks the instant pair's two directions: the
-// inverted-healing-and-harm tag swapping the way each lands on the undead, and
-// the amount following the outcome, four health or six harm a level
-// (vanilla: HealOrHarmMobEffect.applyEffectTick).
 func TestHealOrHarm(t *testing.T) {
 	zombie, _ := registry.EntityTypeID("minecraft:zombie")
 	for _, tc := range []struct {

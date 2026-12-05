@@ -5,7 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// openStats is OpenStat's table, built once from the per-block keys.
 var openStats = func() *[registry.BlockCount]registry.CustomStat {
 	t := new([registry.BlockCount]registry.CustomStat)
 	for b := range t {
@@ -40,12 +39,6 @@ var openStats = func() *[registry.BlockCount]registry.CustomStat {
 	return t
 }()
 
-// OpenStat is the minecraft:custom_stat key a player's use of the container
-// block b counts, or registry.NoCustomStat for a block that counts none.
-// vanilla: ChestBlock.getOpenChestStat, BarrelBlock.useWithoutItem,
-// ShulkerBoxBlock.useWithoutItem, EnderChestBlock.useWithoutItem,
-// DispenserBlock.openContainer, HopperBlock.useWithoutItem, and the
-// INTERACT_WITH_* awards of the crafting, cooking and workstation blocks
 func OpenStat(b registry.Block) registry.CustomStat {
 	switch {
 	case openStats[b] != registry.NoCustomStat:

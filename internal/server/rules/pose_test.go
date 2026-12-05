@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// vanillaOrderPlayerPose is PlayerPose in vanilla's order, swimming box first.
-// vanilla: Player.updatePlayerPose
 func vanillaOrderPlayerPose(desired Pose, free bool, fit func(Pose) bool) (Pose, bool) {
 	if !fit(protocol.PoseSwimming) {
 		return desired, false
@@ -21,14 +19,11 @@ func vanillaOrderPlayerPose(desired Pose, free bool, fit func(Pose) bool) (Pose,
 	return protocol.PoseSwimming, true
 }
 
-// TestPlayerPoseMatchesVanillaOrder checks that trying the desired box first
-// gives vanilla's pose for every desired pose and every fit answer a world can
-// give, where a box that contains the swimming box fits only if it does.
 func TestPlayerPoseMatchesVanillaOrder(t *testing.T) {
 	desiredPoses := []Pose{
 		protocol.PoseStanding, protocol.PoseSleeping, protocol.PoseFallFlying,
 		protocol.PoseSwimming, protocol.PoseSpinAttack, protocol.PoseSneaking,
-		protocol.PoseDying, // no entry in the table: the standing shape
+		protocol.PoseDying,
 	}
 	sw := PlayerDimensionsOf(protocol.PoseSwimming)
 	for _, desired := range desiredPoses {
@@ -43,7 +38,7 @@ func TestPlayerPoseMatchesVanillaOrder(t *testing.T) {
 				desiredFits = crouchFits
 			}
 			if covers && desiredFits && !swimFits {
-				continue // the desired box contains the swimming box
+				continue
 			}
 			fit := func(p Pose) bool {
 				switch p {

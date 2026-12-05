@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkEnchantmentDamageProtection measures the holder predicates on worn armour.
 func BenchmarkEnchantmentDamageProtection(b *testing.B) {
 	fire := registry.MustID("minecraft:enchantment", "minecraft:fire_protection")
 	var pieces []EnchPiece

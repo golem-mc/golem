@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// applyListOperation edits a list; an out-of-range offset or an overflow
-// leaves it as it was.
-// vanilla: ListOperation.apply
 func applyListOperation[T any](op registry.LootListOperation, original, replacement []T, maxSize int) []T {
 	n := len(original)
 	switch op.Mode {
@@ -46,8 +43,6 @@ func applyListOperation[T any](op registry.LootListOperation, original, replacem
 	return slices.Concat(original, replacement)
 }
 
-// setLore applies a set_lore.
-// vanilla: SetLoreFunction.run
 func (r *lootRoller) setLore(k registry.LootSetLore, s protocol.ItemStack) protocol.ItemStack {
 	lines := make([]protocol.Text, len(k.Lines))
 	for i, l := range k.Lines {
@@ -57,8 +52,6 @@ func (r *lootRoller) setLore(k registry.LootSetLore, s protocol.ItemStack) proto
 	return s
 }
 
-// resolveText resolves the selectors of t against the context entity.
-// vanilla: SetNameFunction.createResolver
 func (r *lootRoller) resolveText(entity string, t protocol.Text) protocol.Text {
 	if entity == "" || r.ctx.ResolveText == nil {
 		return t
@@ -66,9 +59,6 @@ func (r *lootRoller) resolveText(entity string, t protocol.Text) protocol.Text {
 	return r.ctx.ResolveText(entity, t)
 }
 
-// mergeCompound merges src into dst, compounds recursively and any other
-// value replaced.
-// vanilla: CompoundTag.merge
 func mergeCompound(dst, src nbt.CompoundTag) {
 	for _, key := range nbt.HashOrderedKeys(src) {
 		value := src.Entries()[key]
@@ -82,8 +72,6 @@ func mergeCompound(dst, src nbt.CompoundTag) {
 	}
 }
 
-// setCustomData merges the tag into the stack's custom data.
-// vanilla: SetCustomDataFunction.run
 func setCustomData(k registry.LootSetCustomData, s protocol.ItemStack) protocol.ItemStack {
 	var data nbt.CompoundTag = &nbt.OrderedCompound{}
 	if current := s.CustomDataTag(); current != nil {
@@ -94,8 +82,6 @@ func setCustomData(k registry.LootSetCustomData, s protocol.ItemStack) protocol.
 	return s
 }
 
-// toggleTooltips hides or shows the components named.
-// vanilla: ToggleTooltips.run, TooltipDisplay.withHidden
 func toggleTooltips(k registry.LootToggleTooltips, s protocol.ItemStack) protocol.ItemStack {
 	hide, hidden := s.HiddenTooltipOf()
 	hidden = slices.Clone(hidden)
@@ -116,9 +102,6 @@ func toggleTooltips(k registry.LootToggleTooltips, s protocol.ItemStack) protoco
 	return s
 }
 
-// setAttributes adds the modifiers, each replacing one of the same attribute
-// and id, or builds the list afresh when Replace is set.
-// vanilla: SetAttributesFunction.run
 func (r *lootRoller) setAttributes(k registry.LootSetAttributes, s protocol.ItemStack) protocol.ItemStack {
 	var entries []protocol.AttributeModifierEntry
 	if !k.Replace {
@@ -142,8 +125,6 @@ func (r *lootRoller) setAttributes(k registry.LootSetAttributes, s protocol.Item
 	return s
 }
 
-// setBannerPattern applies a set_banner_pattern.
-// vanilla: SetBannerPatternFunction.run
 func setBannerPattern(k registry.LootSetBannerPattern, s protocol.ItemStack) protocol.ItemStack {
 	layers := k.Patterns
 	if k.Append {
@@ -154,9 +135,6 @@ func setBannerPattern(k registry.LootSetBannerPattern, s protocol.ItemStack) pro
 	return s
 }
 
-// setBookCover applies a set_book_cover over the stack's written book
-// content, or an empty one.
-// vanilla: SetBookCoverFunction.run, WrittenBookContent.EMPTY
 func setBookCover(k registry.LootSetBookCover, s protocol.ItemStack) protocol.ItemStack {
 	book, ok := s.WrittenBookOf()
 	if !ok {
@@ -175,9 +153,6 @@ func setBookCover(k registry.LootSetBookCover, s protocol.ItemStack) protocol.It
 	return s
 }
 
-// setWrittenBookPages applies a set_written_book_pages, which leaves the
-// content unresolved.
-// vanilla: SetWrittenBookPagesFunction.run, WrittenBookContent.withReplacedPages
 func setWrittenBookPages(k registry.LootSetWrittenBookPages, s protocol.ItemStack) protocol.ItemStack {
 	book, ok := s.WrittenBookOf()
 	if !ok {
@@ -189,9 +164,6 @@ func setWrittenBookPages(k registry.LootSetWrittenBookPages, s protocol.ItemStac
 	return s
 }
 
-// setWritableBookPages applies a set_writable_book_pages; the book holds at
-// most 100 pages.
-// vanilla: SetWritableBookPagesFunction.run
 func setWritableBookPages(k registry.LootSetWritableBookPages, s protocol.ItemStack) protocol.ItemStack {
 	book, _ := s.WritableBookOf()
 	book.Pages = applyListOperation(k.Operation, book.Pages, k.Pages, 100)
@@ -199,9 +171,6 @@ func setWritableBookPages(k registry.LootSetWritableBookPages, s protocol.ItemSt
 	return s
 }
 
-// setFireworkExplosion applies a set_firework_explosion over the stack's
-// explosion, or a plain small ball.
-// vanilla: SetFireworkExplosionFunction.run
 func setFireworkExplosion(k registry.LootSetFireworkExplosion, s protocol.ItemStack) protocol.ItemStack {
 	e, _ := s.FireworkExplosionOf()
 	if k.Shape != nil {
@@ -223,9 +192,6 @@ func setFireworkExplosion(k registry.LootSetFireworkExplosion, s protocol.ItemSt
 	return s
 }
 
-// setFireworks applies a set_fireworks over the stack's fireworks, or the
-// item's default: a rocket's one flight, nothing for any other item.
-// vanilla: SetFireworksFunction.run
 func setFireworks(k registry.LootSetFireworks, s protocol.ItemStack) protocol.ItemStack {
 	flight, explosions, ok := s.FireworksComponentOf()
 	if !ok && registry.Item(s.ItemID) == registry.ItemFireworkRocket && !s.Removes(protocol.DataComponentFireworks) {
@@ -241,9 +207,6 @@ func setFireworks(k registry.LootSetFireworks, s protocol.ItemStack) protocol.It
 	return s
 }
 
-// setCustomModelData applies a set_custom_model_data, rolling each float and
-// colour provider.
-// vanilla: SetCustomModelDataFunction.run
 func (r *lootRoller) setCustomModelData(k registry.LootSetCustomModelData, s protocol.ItemStack) protocol.ItemStack {
 	d, _ := s.CustomModelDataOf()
 	if k.Floats != nil {
@@ -270,8 +233,6 @@ func (r *lootRoller) setCustomModelData(k registry.LootSetCustomModelData, s pro
 	return s
 }
 
-// fillPlayerHead gives a player head the profile of the context's player.
-// vanilla: FillPlayerHead.run
 func (r *lootRoller) fillPlayerHead(k registry.LootFillPlayerHead, s protocol.ItemStack) protocol.ItemStack {
 	if registry.Item(s.ItemID) != registry.ItemPlayerHead {
 		return s
@@ -282,10 +243,6 @@ func (r *lootRoller) fillPlayerHead(k registry.LootFillPlayerHead, s protocol.It
 	return s
 }
 
-// modifyContents runs the modifier over each non-empty stack the component
-// holds, capped at its stack size; a stack without the component is left as
-// it was.
-// vanilla: ContainerComponentManipulator.modifyItems
 func (r *lootRoller) modifyContents(k registry.LootModifyContents, s protocol.ItemStack, patch ComponentPatch) protocol.ItemStack {
 	each := func(items []protocol.ItemStack) []protocol.ItemStack {
 		out := make([]protocol.ItemStack, 0, len(items))

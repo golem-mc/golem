@@ -2,10 +2,6 @@ package rules
 
 import "github.com/golem-mc/golem/registry"
 
-// FenceGateStateInWall returns the fence gate state with in_wall set from the
-// walls beside it, on the axis across its facing. A block that is not a gate
-// is returned unchanged.
-// vanilla: FenceGateBlock.getStateForPlacement, FenceGateBlock.updateShape
 func FenceGateStateInWall(w BlockReader, b registry.Block, state uint16, x, y, z int32) uint16 {
 	if !b.IsFenceGate() {
 		return state

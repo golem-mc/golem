@@ -8,13 +8,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// fakeLevel is a LootLevel with fixed answers.
 type fakeLevel struct {
 	raining, thundering bool
 	ticks               int64
 	scores              map[string]int32
 	env                 float32
-	stored              map[string]nbt.Tag // by storage + "/" + path
+	stored              map[string]nbt.Tag
 }
 
 func (l fakeLevel) IsRaining() bool    { return l.raining }
@@ -67,7 +66,6 @@ func TestLootLevelConditions(t *testing.T) {
 	}
 }
 
-// fakeLevelWorld is a LevelWorld whose every attribute reads env.
 type fakeLevelWorld struct{ env float32 }
 
 func (fakeLevelWorld) IsRaining() bool    { return false }

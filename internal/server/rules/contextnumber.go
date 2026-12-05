@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// ArithmeticError is the ArithmeticException a context provider throws, its
-// message.
 type ArithmeticError string
 
 func (e ArithmeticError) Error() string { return string(e) }
@@ -21,34 +19,21 @@ const (
 	ErrDivideByZero    = ArithmeticError("/ by zero")
 )
 
-// ErrLookupIndex is the IndexOutOfBoundsException a lookup level-based value
-// throws below level 1. Neither getInt nor ComputeCommand catches it, so a
-// command answers command.failed.
-// vanilla: LevelBasedValue.Lookup.calculate
 var ErrLookupIndex = errors.New("lookup level-based value below level 1")
 
-// maxProviderRefDepth bounds how many registry entries one evaluation may
-// pass through, so that entries referring to each other end in an error
-// instead of a stack overflow.
 const maxProviderRefDepth = 64
 
-// EvalIntProvider is a context int provider's value, or the error vanilla's
-// getIntUnsafe throws.
 func EvalIntProvider(n registry.LootNumber, ctx *LootContext, rng LootRand) (int32, error) {
 	r := lootRoller{ctx: ctx, rng: rng}
 	return r.intOf(n)
 }
 
-// EvalFloatProvider is a context float provider's value, which may be
-// non-finite, or the error vanilla's getFloatUnsafe throws.
 func EvalFloatProvider(n registry.LootNumber, ctx *LootContext, rng LootRand) (float32, error) {
 	r := lootRoller{ctx: ctx, rng: rng}
 	v, err := r.floatOf(n)
 	return float32(v), err
 }
 
-// numInt reads a number provider as an integer; a provider that throws is 0.
-// vanilla: ContextIntProvider.getInt
 func (r *lootRoller) numInt(n registry.LootNumber) int32 {
 	v, err := r.intOf(n)
 	if err != nil {
@@ -57,9 +42,6 @@ func (r *lootRoller) numInt(n registry.LootNumber) int32 {
 	return v
 }
 
-// numFloat reads a number provider as a float; a provider that throws or is
-// not finite is 0.
-// vanilla: ContextFloatProvider.getFloat
 func (r *lootRoller) numFloat(n registry.LootNumber) float64 {
 	v, err := r.floatOf(n)
 	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
@@ -68,10 +50,6 @@ func (r *lootRoller) numFloat(n registry.LootNumber) float64 {
 	return v
 }
 
-// intOf evaluates a provider held in an int field: a constant rounded, a
-// uniform rolled between its bounds with both ends in, a binomial counted
-// out one coin a round. A nil provider is zero.
-// vanilla: ContextIntProvider.getIntUnsafe
 func (r *lootRoller) intOf(n registry.LootNumber) (int32, error) {
 	switch k := n.(type) {
 	case nil:
@@ -195,10 +173,6 @@ func (r *lootRoller) intOf(n registry.LootNumber) (int32, error) {
 	return 0, nil
 }
 
-// floatOf evaluates a provider held in a float field, in float32 arithmetic
-// widened to float64 (the generated tables' constants and uniforms are the
-// exception, read as written). A nil provider is zero.
-// vanilla: ContextFloatProvider.getFloatUnsafe
 func (r *lootRoller) floatOf(n registry.LootNumber) (float64, error) {
 	switch k := n.(type) {
 	case nil:
@@ -217,7 +191,7 @@ func (r *lootRoller) floatOf(n registry.LootNumber) (float64, error) {
 		if low >= high {
 			return low, nil
 		}
-		// vanilla: Mth.nextFloat, float32 arithmetic
+
 		return float64(r.rng.Float32()*(float32(high)-float32(low)) + float32(low)), nil
 	case registry.LootBinomial:
 		v, err := r.intOf(k)
@@ -323,8 +297,6 @@ func (r *lootRoller) floatsOf(ns []registry.LootNumber) ([]float32, error) {
 	return vals, nil
 }
 
-// ref evaluates the registry entry a holder names one entry deeper.
-// Resolving holders here keeps cyclic references within the depth limit.
 func (r *lootRoller) ref(k registry.LootProviderRef, eval func(registry.LootNumber) error) error {
 	if r.refDepth >= maxProviderRefDepth {
 		return ArithmeticError("context provider " + k.Name + " refers to itself")
@@ -338,9 +310,6 @@ func (r *lootRoller) ref(k registry.LootProviderRef, eval func(registry.LootNumb
 	return eval(n)
 }
 
-// score reads a score provider's holder's score; false when the holder, the
-// level or the score is absent.
-// vanilla: ScoreboardValue
 func (r *lootRoller) score(k registry.LootScore) (int32, bool) {
 	if r.ctx.Level == nil {
 		return 0, false
@@ -355,9 +324,6 @@ func (r *lootRoller) score(k registry.LootScore) (int32, bool) {
 	return r.ctx.Level.Score(holder, k.Objective)
 }
 
-// stored is the single number a storage provider's path selects, nil when
-// there is none.
-// vanilla: StoredNumberAccess
 func (r *lootRoller) stored(k registry.LootStorage) nbt.Tag {
 	if r.ctx.Level == nil {
 		return nil
@@ -512,11 +478,8 @@ func floatAggregate(op string, vals []float32) float32 {
 	return 0
 }
 
-// javaFloat renders a float32 value as Float.toString does.
 func javaFloat(v float64) string { return nbt.JavaFloatText(float64(float32(v)), 32) }
 
-// JavaF2I is Java's (int) cast of a floating value: truncation, saturating,
-// NaN to zero.
 func JavaF2I(v float64) int32 {
 	switch {
 	case math.IsNaN(v):
@@ -529,7 +492,6 @@ func JavaF2I(v float64) int32 {
 	return int32(v)
 }
 
-// narrowInt is ContextIntProvider.longToIntSafe.
 func narrowInt(v int64) (int32, error) {
 	if int64(int32(v)) != v {
 		return 0, ArithmeticError(fmt.Sprintf("Value %d can't be safely converted to int", v))
@@ -572,7 +534,6 @@ func floorMod(a, b int32) (int32, error) {
 	return m, nil
 }
 
-// powExact is Math.powExact(int, int).
 func powExact(base, exp int32) (int32, error) {
 	if base == 0 && exp == 0 {
 		return 0, ArithmeticError("Result of 0 to the power of 0 is undefined")
@@ -593,7 +554,6 @@ func powExact(base, exp int32) (int32, error) {
 	return int32(result), nil
 }
 
-// javaRound is Math.round(float) widened back to a float.
 func javaRound(v float32) float32 {
 	if v != v {
 		return 0
@@ -601,7 +561,6 @@ func javaRound(v float32) float32 {
 	return float32(JavaF2I(math.Floor(float64(v) + 0.5)))
 }
 
-// mthCeil is Mth.ceil(float), whose overflow wraps.
 func mthCeil(v float32) float32 {
 	i := JavaF2I(float64(v))
 	if v > float32(i) {

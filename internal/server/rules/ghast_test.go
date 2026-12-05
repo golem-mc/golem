@@ -6,10 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestAGhastDropsTearsAndGunpowderAndTheDiscOnlyForAFireballKill: the tear
-// and gunpowder need no killer; the music disc needs a player's kill by a
-// fireball.
-// vanilla: entities/ghast.json
 func TestAGhastDropsTearsAndGunpowderAndTheDiscOnlyForAFireballKill(t *testing.T) {
 	const table = "minecraft:entities/ghast"
 	disc := func(ctx LootContext, seed int64) int {

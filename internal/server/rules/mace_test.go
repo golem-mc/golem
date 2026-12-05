@@ -21,8 +21,7 @@ func TestSmashDamageBonus(t *testing.T) {
 }
 
 func TestSmashKnockback(t *testing.T) {
-	// One block off a light smash, then a heavy one, then a body that
-	// resists half.
+
 	for _, tc := range []struct{ fall, resist, wantX float64 }{
 		{4, 0, 2.5 * smashKnockbackPower},
 		{6, 0, 5 * smashKnockbackPower},

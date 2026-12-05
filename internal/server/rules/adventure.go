@@ -9,38 +9,21 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Adventure gates: a hand the mode keeps from building and digging may act
-// only where the held stack's minecraft:can_place_on and can_break (raw wire
-// bytes) allow.
-
-// AdventureTarget supplies the clicked state and lazily reads its block entity.
-// A nil reader or compound means the block has no entity.
 type AdventureTarget struct {
 	State   uint16
 	ReadNBT func() nbt.Compound
 }
 
-// CanPlaceOnInAdventureMode reports whether the stack's can_place_on names a
-// predicate the block fits, the gate for every use of the item by a hand that
-// may not build. No component, or an empty predicate list, matches nothing.
-// vanilla: ItemStack.useOn, AdventureModePredicate.test
 func CanPlaceOnInAdventureMode(stack protocol.ItemStack, target AdventureTarget) bool {
 	predicates, _ := stack.CanPlaceOn()
 	return predicatesMatch(predicates, target)
 }
 
-// CanBreakInAdventureMode reports whether the held stack may dig the block,
-// the minecraft:can_break half of the same rule.
-// vanilla: ItemStack.canBreakBlockInAdventureMode
 func CanBreakInAdventureMode(stack protocol.ItemStack, target AdventureTarget) bool {
 	predicates, _ := stack.CanBreak()
 	return predicatesMatch(predicates, target)
 }
 
-// BlockActionRestricted reports whether the mode keeps the player's hands off
-// the block: building modes never, spectator always, adventure unless the
-// main hand's can_break names it.
-// vanilla: Player.blockActionRestricted
 func BlockActionRestricted(mode int32, mainHand protocol.ItemStack, target AdventureTarget) bool {
 	switch {
 	case ModeMayBuild(mode):
@@ -52,10 +35,6 @@ func BlockActionRestricted(mode int32, mainHand protocol.ItemStack, target Adven
 	}
 }
 
-// MayUseItemAt reports whether an item may be used on the clicked block:
-// building modes freely, spectator never (its item use passes), adventure
-// where can_place_on names it. An empty hand may not.
-// vanilla: Player.mayUseItemAt, ServerPlayerGameMode.useItem
 func MayUseItemAt(mode int32, held protocol.ItemStack, target AdventureTarget) bool {
 	switch {
 	case mode == protocol.GameModeSpectator:
@@ -67,8 +46,6 @@ func MayUseItemAt(mode int32, held protocol.ItemStack, target AdventureTarget) b
 	}
 }
 
-// predicatesMatch reports whether one of the predicates fits the block state,
-// the any-of AdventureModePredicate.test answers.
 func predicatesMatch(predicates []protocol.BlockPredicate, target AdventureTarget) bool {
 	name, rawProps, ok := registry.BlockStateName(target.State)
 	if !ok {
@@ -97,8 +74,6 @@ func predicatesMatch(predicates []protocol.BlockPredicate, target AdventureTarge
 	return false
 }
 
-// predicateMatches tests the block set and properties before NBT is read.
-// vanilla: BlockPredicate.matches
 func predicateMatches(predicate protocol.BlockPredicate, name string, props map[string]string) bool {
 	if !blockSetMatches(predicate.Blocks, name) {
 		return false
@@ -111,11 +86,6 @@ func predicateMatches(predicate protocol.BlockPredicate, name string, props map[
 	return true
 }
 
-// blockSetMatches reports whether the block is in the predicate's block set:
-// by tag membership for a named set, by registry ID for an inline one. An
-// absent set passes every block; a present-but-empty inline set passes none.
-// A tag without a namespace takes the default namespace.
-// vanilla: BlockState.is(HolderSet)
 func blockSetMatches(set protocol.BlockPredicateSet, name string) bool {
 	if !set.Present {
 		return true
@@ -127,7 +97,6 @@ func blockSetMatches(set protocol.BlockPredicateSet, name string) bool {
 	return ok && slices.Contains(set.Inline, id)
 }
 
-// blockSetMatchesBlock is blockSetMatches for a block already resolved.
 func blockSetMatchesBlock(set protocol.BlockPredicateSet, b registry.Block) bool {
 	if !set.Present {
 		return true
@@ -138,8 +107,6 @@ func blockSetMatchesBlock(set protocol.BlockPredicateSet, b registry.Block) bool
 	return slices.Contains(set.Inline, int32(b))
 }
 
-// propKind is which of the game's property types a matcher's property is,
-// decided from the values the block's states carry.
 type propKind int
 
 const (
@@ -148,8 +115,6 @@ const (
 	propEnum
 )
 
-// classifyProperty names the property type from its values: the two booleans,
-// a run of numbers, and everything else an enum.
 func classifyProperty(values []string) propKind {
 	boolean, integer := true, true
 	for _, v := range values {
@@ -170,10 +135,6 @@ func classifyProperty(values []string) propKind {
 	}
 }
 
-// propertyRank is the rank vanilla compares a value by: the number for a
-// numbered property (so "07" is 7), false before true, else the state-list
-// position. false for a value the property rejects or outside its bounds.
-// vanilla: StatePropertiesPredicate.matches, IntegerProperty.getValue
 func propertyRank(kind propKind, values []string, value string) (int, bool) {
 	switch kind {
 	case propBoolean:
@@ -216,10 +177,6 @@ func propertyRank(kind propKind, values []string, value string) (int, bool) {
 	}
 }
 
-// propMatcherMatches reports whether the state's property matches, compared
-// by the property's type (numeric, false before true, enum order). A value
-// or bound the property rejects fits nothing.
-// vanilla: StatePropertiesPredicate.matches
 func propMatcherMatches(block string, matcher protocol.BlockPredicateProp, props map[string]string) bool {
 	value, has := props[matcher.Name]
 	if !has {

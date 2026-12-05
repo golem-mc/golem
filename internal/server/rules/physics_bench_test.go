@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkMovementBlockReads runs the per-cell block reads a body's tick
-// makes over a mix of ordinary and special states.
 func BenchmarkMovementBlockReads(b *testing.B) {
 	var states []uint16
 	for _, n := range []string{"minecraft:air", "minecraft:stone", "minecraft:water", "minecraft:ice",

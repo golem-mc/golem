@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// newAttachWorld is a flat world with the chunks around the origin loaded,
-// the SurvivalReader the placement walks ask.
 func newAttachWorld(t testing.TB) *world.World {
 	t.Helper()
 	w, err := world.NewWorld(t.TempDir(), world.NewFlatGenerator())

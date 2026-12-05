@@ -8,11 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// ChestPlacementState faces the player and pairs with a compatible single
-// chest beside it. Sneaking against a single chest's side takes its facing
-// and pairs; sneaking elsewhere places a single. The partner's half is its
-// shape update's.
-// vanilla: ChestBlock.getStateForPlacement
 func ChestPlacementState(w BlockReader, b registry.Block, ctx PlacementContext, x, y, z int32) (uint16, bool) {
 	facing := registry.FacingIndex(facingFromPlayer(ctx.Yaw))
 	typ := "single"
@@ -40,8 +35,7 @@ func ChestPlacementState(w BlockReader, b registry.Block, ctx PlacementContext, 
 		}
 	}
 	if havePartner {
-		// A copper chest placed against another stage becomes the least
-		// oxidized of the two.
+
 		b = world.LeastOxidizedCopperChest(b, partner)
 	}
 	return registry.WithProps(b.DefaultState(),
@@ -50,9 +44,6 @@ func ChestPlacementState(w BlockReader, b registry.Block, ctx PlacementContext, 
 		registry.PropValue{P: registry.PropWaterlogged, V: strconv.FormatBool(waterAt(w, x, y, z))})
 }
 
-// chestPartnerFacing reads the single chest a chest b pairs with one step
-// along d from (x, y, z): its block and facing, false where there is none.
-// vanilla: ChestBlock.candidatePartnerFacing
 func chestPartnerFacing(w BlockReader, b registry.Block, x, y, z int32, d int) (registry.Block, int, bool) {
 	state := w.BlockAt(x+dirDeltas[d][0], y+dirDeltas[d][1], z+dirDeltas[d][2])
 	if !world.ChestsConnect(b, registry.BlockOf(state)) || registry.StateValue(state, registry.PropType) != "single" {
@@ -61,5 +52,4 @@ func chestPartnerFacing(w BlockReader, b registry.Block, x, y, z int32, d int) (
 	return registry.BlockOf(state), registry.StateFacing(state), true
 }
 
-// horizontalAxis tells the north-south axis from the east-west one.
 func horizontalAxis(d int) bool { return d == dirNorth || d == dirSouth }

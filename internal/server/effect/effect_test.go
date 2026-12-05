@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestStrongerShorterHidesTheWeaker stacks a short strong effect over a long
-// weak one: the strong one shows, the weak one takes over when it runs out
-// with the time it had left (vanilla: MobEffectInstance.update).
 func TestStrongerShorterHidesTheWeaker(t *testing.T) {
 	var s Set
 	if ch, ok := s.Add(New(hunger, 600, 0, false, true, true)); !ok || ch.Kind != Added {
@@ -19,7 +16,7 @@ func TestStrongerShorterHidesTheWeaker(t *testing.T) {
 	if ch, ok := s.Add(New(hunger, 100, 2, false, true, true)); !ok || ch.Kind != Updated || ch.Instance.Amplifier != 2 {
 		t.Fatalf("stronger add = %+v, %v; want updated to amplifier 2", ch, ok)
 	}
-	// A longer weak one changes nothing shown: it is hidden behind.
+
 	if _, ok := s.Add(New(hunger, 900, 1, false, true, true)); ok {
 		t.Error("a longer weaker add changed what is shown")
 	}
@@ -36,7 +33,6 @@ func TestStrongerShorterHidesTheWeaker(t *testing.T) {
 	}
 }
 
-// TestShouldApplyRhythms checks the effects' own intervals, halved per level.
 func TestShouldApplyRhythms(t *testing.T) {
 	for _, c := range []struct {
 		name            string
@@ -45,8 +41,8 @@ func TestShouldApplyRhythms(t *testing.T) {
 	}{
 		{"minecraft:poison", 75, 0, true},
 		{"minecraft:poison", 74, 0, false},
-		{"minecraft:poison", 24, 1, true}, // every 12
-		{"minecraft:poison", 7, 5, true},  // 25 >> 5 is nothing: every tick
+		{"minecraft:poison", 24, 1, true},
+		{"minecraft:poison", 7, 5, true},
 		{"minecraft:regeneration", 50, 0, true},
 		{"minecraft:regeneration", 25, 0, false},
 		{"minecraft:wither", 40, 0, true},
@@ -61,13 +57,11 @@ func TestShouldApplyRhythms(t *testing.T) {
 	}
 }
 
-// TestEncodeIsVanillasCodec writes the shape the vanilla codec writes - the
-// defaults left out, show_icon always - and reads it back.
 func TestEncodeIsVanillasCodec(t *testing.T) {
 	var s Set
 	s.Add(New(hunger, 600, 0, false, true, true))
 	s.Add(New(poison, 100, 1, true, false, false))
-	s.Add(New(poison, 400, 0, true, false, false)) // hidden behind
+	s.Add(New(poison, 400, 0, true, false, false))
 	list := Encode(s.All())
 	want := []nbt.Tag{
 		nbt.Compound{"id": nbt.String("minecraft:hunger"), "duration": nbt.Int(600), "show_icon": nbt.Byte(1)},
@@ -88,8 +82,6 @@ func TestEncodeIsVanillasCodec(t *testing.T) {
 	}
 }
 
-// TestParticlesCarryTheEffectColour gives each visible effect a particle in
-// its colour, ambient ones nearly transparent.
 func TestParticlesCarryTheEffectColour(t *testing.T) {
 	particles, ambient := Particles([]Instance{
 		New(hunger, 600, 0, false, true, true),

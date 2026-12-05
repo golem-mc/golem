@@ -1,14 +1,5 @@
 package rules
 
-// The loot engine: rolls a table from registry/loot_gen.go (pools, entries,
-// conditions, functions as plain structs) and returns what came out. The
-// formulas are vanilla's: ApplyBonusCount's three bonuses,
-// EnchantedCountIncreaseFunction's looting, ExplosionCondition's
-// one-in-the-radius survival and its decay twin, LootItemRandomChance, and
-// the uniform and binomial providers with Mth.nextInt's inclusive roll.
-//
-// vanilla: LootContext
-
 import (
 	"maps"
 	"math"
@@ -21,26 +12,18 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// LootTool is the item in play (the breaking tool, the killing weapon) as a
-// table reads it. The zero value is no item: a bare hand, an explosion, or a
-// death with nobody behind it.
 type LootTool struct {
-	Item  string // the item's name, empty for no tool
-	Count int32  // how many of it there are, for the predicates that count
-	// Enchantments is the stack's enchantments by name and level, the
-	// fortune and silk touch and looting the tables' conditions and
-	// functions read.
+	Item  string
+	Count int32
+
 	Enchantments       map[string]int32
 	StoredEnchantments map[string]int32
 	HasDyedColor       bool
 	HasMapID           bool
-	// Stack is the stack itself, for the item predicates that read its
-	// components.
+
 	Stack protocol.ItemStack
 }
 
-// ToolOf reads a stack's item and enchantments by table name; an empty or
-// unknown stack is no tool.
 func ToolOf(stack protocol.ItemStack) LootTool {
 	if stack.Empty() {
 		return LootTool{}
@@ -67,12 +50,10 @@ func ToolOf(stack protocol.ItemStack) LootTool {
 	return tool
 }
 
-// LootGear is the equipment stacks of a LootEntity.
 type LootGear struct {
 	Mainhand, Head, Chest, Legs, Feet, Body, Offhand LootTool
 }
 
-// Equip returns the entity's gear for writing, allocating it on first use.
 func (e *LootEntity) Equip() *LootGear {
 	if e.Gear == nil {
 		e.Gear = new(LootGear)
@@ -80,7 +61,6 @@ func (e *LootEntity) Equip() *LootGear {
 	return e.Gear
 }
 
-// Held returns the main-hand tool, the zero tool for an empty hand.
 func (e *LootEntity) Held() LootTool {
 	if e.Gear == nil {
 		return LootTool{}
@@ -88,93 +68,65 @@ func (e *LootEntity) Held() LootTool {
 	return e.Gear.Mainhand
 }
 
-// LootEntity is a body as a table's entity conditions read it: the one
-// dying, the attacker, the thing the blow rode. The zero value is nobody, as
-// for an explosion's "this" or an old-age death's attacker.
 type LootEntity struct {
-	Type           string // the entity type's name, empty for nobody
+	Type           string
 	OnFire         bool
 	Baby           bool
-	Vehicle        string // the type of the body it rides, empty for none
-	Sheep          bool   // the body is a sheep, which the colour and fleece ask about
-	SheepColour    string // the sheep's colour, empty for none
-	Sheared        bool   // the sheep has lost its fleece
-	Raider         bool   // the body is a Raider subclass
-	Captain        bool   // the raider leads its wave under the ominous banner
-	HasRaid        bool   // the raider belongs to or stands near an active raid
-	Mooshroom      string // the mooshroom's variant, empty for none
-	ChickenVariant string // the chicken's variant, empty for none
+	Vehicle        string
+	Sheep          bool
+	SheepColour    string
+	Sheared        bool
+	Raider         bool
+	Captain        bool
+	HasRaid        bool
+	Mooshroom      string
+	ChickenVariant string
 	FrogVariant    string
-	CubeSize       int            // a slime's or magma cube's size, zero for any other body
-	Name           *protocol.Text // the custom name, nil for none; copy_name reads it
-	// ScoreHolder is the body's scoreboard name (a player's name, anything
-	// else's UUID), empty where the caller does not know it.
-	// vanilla: Entity.getScoreboardName
+	CubeSize       int
+	Name           *protocol.Text
+
 	ScoreHolder string
-	// Profile is a player's game profile, nil for any other body;
-	// fill_player_head reads it.
+
 	Profile *protocol.Profile
-	// NBT reads the body's saved compound, read by copy_custom_data; nil
-	// where the caller cannot write it. The result may be shared.
-	// vanilla: NbtPredicate.getEntityTagToCompare
+
 	NBT func() nbt.Compound
 
-	// Facts reads the live flags, effects and age; nil for none. It is called
-	// only when a predicate asks for one of them.
 	Facts func() LootFacts
-	// Gear is the equipment, nil when the body holds nothing: a LootTool is
-	// large, so empty slots must not cost their size in every context.
+
 	Gear *LootGear
-	// Tags are the scoreboard tags; Team the team's name, empty for none.
+
 	Tags []string
 	Team string
-	// VehicleOf, Passengers and TargetOf build the related bodies' snapshots
-	// when a predicate asks; nil where the caller cannot say.
+
 	VehicleOf  func() (LootEntity, bool)
 	Passengers func() []LootEntity
 	TargetOf   func() (LootEntity, bool)
 
-	// Player is the facts only a player has; nil for any other body.
 	Player *LootPlayer
-	// Lightning and FishingHook are set for a bolt and a bobber.
+
 	Lightning   *LootLightning
 	FishingHook *LootFishingHook
-	// Component reads an entity component's value; nil where the body holds
-	// none. vanilla: Entity.get
+
 	Component func(name string) (string, bool)
-	// Place is where the body stands, nil where the caller cannot say; a
-	// predicate asking after a position fails then.
+
 	Place *LootPlace
-	// Slot reads the stacks a slot range's name (as /item names it) spans,
-	// false for a name that is no range; nil where the caller cannot say.
-	// vanilla: SlotsPredicate.matches over Entity.getSlot
+
 	Slot func(name string) ([]LootTool, bool)
-	// SlotAccess returns the slots a range's name spans, empty slots included;
-	// nil where the caller cannot say.
-	// vanilla: SlotProvider.getSlotsFromRange
+
 	SlotAccess func(name string) []SlotAccess
 }
 
-// LootPlace is a body's position and the blocks under it.
 type LootPlace struct {
 	X, Y, Z float64
-	// OnPos is the block Entity.getOnPos names and AffectingPos the one
-	// getBlockPosBelowThatAffectsMyMovement does; OnGround is
-	// Entity.onGround, which SteppingOnPredicate asks first.
+
 	OnPos, AffectingPos [3]int32
 	OnGround            bool
 }
 
-// LootEntityFlags are the booleans of vanilla's EntityFlagsPredicate.
 type LootEntityFlags struct {
 	OnGround, Sneaking, Sprinting, Swimming, Flying, InWater, FallFlying bool
 }
 
-// Freeze reads the live facts and related bodies now, so the snapshot can
-// be tested later without the locks that read them. Related bodies are
-// frozen to their own relations too; a body already on the path from the
-// root (a rider and its vehicle name each other) keeps no relations, and a
-// body with no ScoreHolder to tell it by stops at lootFreezeDepth.
 func (e *LootEntity) Freeze() { e.freeze(map[string]bool{}, 0) }
 
 const lootFreezeDepth = 4
@@ -214,70 +166,51 @@ func (e *LootEntity) freeze(path map[string]bool, depth int) {
 	}
 }
 
-// LootFacts are the live facts of a body a command-side predicate tests:
-// the flags, the active effects and the ticks lived.
 type LootFacts struct {
 	Flags     LootEntityFlags
 	Effects   []LootEffect
 	TickCount int64
-	// Movement is the known movement in blocks per tick and FallDistance
-	// the blocks fallen.
-	// vanilla: Entity.getKnownMovement, Entity.fallDistance
+
 	Movement     [3]float64
 	FallDistance float64
 }
 
-// LootEffect is one active effect as an effects predicate reads it.
 type LootEffect struct {
 	Name                string
 	Amplifier, Duration int32
 	Ambient, Visible    bool
 }
 
-// LootLevel is the level a roll happens in, read by the conditions that ask
-// after the weather, a clock, the scoreboard or an environment attribute.
 type LootLevel interface {
-	// IsRaining and IsThundering are Level.isRaining and isThundering, the
-	// fading levels past their thresholds.
 	IsRaining() bool
 	IsThundering() bool
-	// ClockTicks is a world clock's total ticks; false for an unknown clock.
+
 	ClockTicks(clock string) (int64, bool)
-	// Score is the holder's score in the objective; false when either the
-	// objective or the score is missing.
+
 	Score(holder, objective string) (int32, bool)
-	// EnvironmentFloat is a float-convertible attribute's value at the
-	// roll's origin.
+
 	EnvironmentFloat(attribute string) float32
-	// StorageNumber is the single numeric tag the NBT path (its text)
-	// selects in a command storage; false when it selects anything else or
-	// does not parse.
+
 	StorageNumber(storage, path string) (nbt.Tag, bool)
-	// Storage is a command storage's compound, nil for an unknown storage;
-	// the result may be shared.
+
 	Storage(id string) nbt.Compound
 }
 
-// LocationReader is the part of a dimension a location predicate reads at an
-// absolute block position. A LevelWorld that also implements it lets a roll's
-// level answer the dimension, structure, light, sky, fluid, smoke and block
-// entity parts.
 type LocationReader interface {
 	DimensionName() string
-	// ChunkLoadedAt is whether the chunk holding the block column is loaded.
+
 	ChunkLoadedAt(x, z int32) bool
-	// MaxLocalRawLightAt is LevelReader.getMaxLocalRawBrightness.
+
 	MaxLocalRawLightAt(x, y, z int32) uint8
 	CanSeeSky(x, y, z int32) bool
-	// FluidAt is the fluid state's name, amount and falling flag.
+
 	FluidAt(x, y, z int32) (id string, amount int, falling bool)
 	SmokeyAt(x, y, z int32) bool
 	StructureHasPieceAt(x, y, z int32, ids []string) bool
-	// BlockEntityData is the block entity's saved compound, false at none.
+
 	BlockEntityData(x, y, z int32) (nbt.CompoundTag, bool)
 }
 
-// LevelWorld is the part of a dimension LevelAt reads.
 type LevelWorld interface {
 	IsRaining() bool
 	IsThundering() bool
@@ -285,27 +218,18 @@ type LevelWorld interface {
 	EnvironmentFloat(attribute string, x, y, z float64) float32
 }
 
-// LevelReads are the server-wide stores a level's rolls read: the scoreboard
-// and the command storages.
 type LevelReads interface {
-	// Score is LootLevel.Score.
 	Score(holder, objective string) (int32, bool)
-	// StorageNumber is LootLevel.StorageNumber.
+
 	StorageNumber(storage, path string) (nbt.Tag, bool)
-	// Storage is LootLevel.Storage.
+
 	Storage(id string) nbt.Compound
 }
 
-// LevelAt is w as the level of a roll at the origin (x, y, z), with reads
-// answering its scores and storages; nil reads find neither.
-// vanilla: LootParams.Builder(ServerLevel), LootContextParams.ORIGIN
 func LevelAt(w LevelWorld, reads LevelReads, x, y, z float64) LootLevel {
 	return &lootLevelAt{w: w, reads: reads, x: x, y: y, z: z, origin: true}
 }
 
-// LevelWithoutOrigin is w as the level of a roll with no origin: a positional
-// attribute reads its default.
-// vanilla: LootContextParamSets.EMPTY, EnvironmentAttributeReader.getValue(LootContext, EnvironmentAttribute)
 func LevelWithoutOrigin(w LevelWorld, reads LevelReads) LootLevel {
 	return &lootLevelAt{w: w, reads: reads}
 }
@@ -317,8 +241,6 @@ type lootLevelAt struct {
 	origin  bool
 }
 
-// Location is the level's dimension read at absolute positions, nil when w
-// cannot.
 func (l lootLevelAt) Location() LocationReader {
 	r, _ := l.w.(LocationReader)
 	return r
@@ -360,114 +282,67 @@ func (l lootLevelAt) Storage(id string) nbt.Compound {
 	return l.reads.Storage(id)
 }
 
-// LootContext is what a table rolls against: the block and state of a break,
-// the blast, a death's bodies, and the tool. Fields the table does not read
-// stay zero.
 type LootContext struct {
-	// Random is an explicit source, taking precedence over the table's sequence.
 	Random LootRand
-	// ExplorationMap searches from the roll's origin and, when it finds the
-	// destination, gives the stack a map leading there and reports true.
-	// Absence or a failed search leaves the input unchanged.
+
 	ExplorationMap func(registry.LootExplorationMap, *protocol.ItemStack) bool
-	// BlockState is the state a break rolls for, whose properties (the
-	// ripeness and crack) the block state conditions read. HasBlock false
-	// means no block is in play; state 0 is air.
+
 	BlockState uint16
 	HasBlock   bool
-	// Tool is the tool the break was made with. An explosion's roll
-	// carries none: no silk touch survives a blast.
+
 	Tool LootTool
-	// Radius is the explosion's unscaled radius (EXPLOSION_RADIUS), zero
-	// outside one; survives_explosion and the decay divide one by it.
+
 	Radius float64
-	// This, Attacker and DirectAttacker are a death's bodies: the dying,
-	// the one behind the blow, and what the blow rode (the swing, or the
-	// arrow). Looting and fire aspect read Attacker's main hand.
+
 	This, Attacker, DirectAttacker LootEntity
-	// Indirect is set when DirectAttacker is a projectile the Attacker
-	// launched, so is_direct fails.
-	// vanilla: DamageSource.isDirect
+
 	Indirect bool
-	// AttackingPlayer is the player a death credits (LAST_DAMAGE_PLAYER),
-	// whatever struck the blow, such as the player whose hit a fall or burn
-	// finished. An empty Type falls back to Attacker when a player is it.
-	// vanilla: LivingEntity.dropFromLootTable, lastHurtByPlayer
+
 	AttackingPlayer LootEntity
-	// Target is the entity interacted with; Interacting is the body using
-	// the tool in an entity or block interaction.
-	// vanilla: LootContextParams.TARGET_ENTITY, INTERACTING_ENTITY
+
 	Target, Interacting LootEntity
-	// DamageType is the damage type of the killing blow, read by the
-	// damage_source_properties tag test.
+
 	DamageType registry.DamageType
-	// EnchantmentActive is an enchantment effect's ENCHANTMENT_ACTIVE; nil
-	// outside one, where enchantment_active_check fails.
+
 	EnchantmentActive *bool
-	// Dimension is the name of the dimension the roll happens in, which a
-	// location check's dimension tests; empty where the caller does not know it.
+
 	Dimension string
-	// EnchantmentLevel is an enchantment effect's ENCHANTMENT_LEVEL.
+
 	EnchantmentLevel int32
-	// KilledByPlayer says a player's kill is what this death was: the
-	// hundred-tick memory of the last player's blow, which is what the
-	// vanilla tables' killed_by_player asks after.
+
 	KilledByPlayer bool
-	// Container is the block entity's slots, copied by copy_components'
-	// minecraft:container (a broken shulker box's contents); nil at no
-	// container.
+
 	Container []protocol.ItemStack
-	// ContainerSlots returns the slots a range's name spans off the container
-	// a command's slot source addresses; nil outside one.
-	// vanilla: LootContextParams.CONTAINER
+
 	ContainerSlots func(name string) []SlotAccess
-	// CustomName is the block entity's name, copied by copy_components'
-	// minecraft:custom_name; nil when unnamed.
+
 	CustomName *protocol.Text
-	// Lock and ContainerLoot are the block entity's lock and unresolved loot.
+
 	Lock          nbt.CompoundTag
 	ContainerLoot protocol.ContainerLoot
-	// Components are the block entity's raw, unmodelled components, copied
-	// by a copy_components include (a player head's minecraft:profile); nil
-	// when there are none.
+
 	Components []protocol.RawComponent
-	// Extra are the block entity's own leftover components by name, which a
-	// copy_components include of any other name copies; nil when none.
+
 	Extra nbt.Compound
-	// Dynamic is the stacks the thing being looted supplies for a dynamic
-	// drop by that drop's name - the decorated pot's sherds, one per face.
-	// Nil for a roll whose table asks after no dynamic drop.
+
 	Dynamic map[string][]protocol.ItemStack
-	// BlockAt reads the block at an offset from the roll's place, for the
-	// location checks that look past the block itself. Nil fails them.
+
 	BlockAt func(dx, dy, dz int32) uint16
-	// Origin is the roll's position, which the distance predicate measures
-	// from; HasOrigin is false for a roll without one.
+
 	Origin    [3]float64
 	HasOrigin bool
-	// BiomeAt reads the biome at an offset from the roll's place, its wire
-	// name, for the location checks that ask after biomes. Nil fails them.
+
 	BiomeAt func(dx, dy, dz int32) string
-	// BlockEntity reads the block entity's saved compound with its id and
-	// position, copy_custom_data's block_entity; nil at none. The result may
-	// be shared.
-	// vanilla: BlockEntity.saveWithFullMetadata
+
 	BlockEntity func() nbt.Compound
-	// ResolveText resolves a component's selectors against the named
-	// context entity (set_name's and set_lore's entity). Nil, or an entity
-	// the caller does not hold, leaves the text as it was.
-	// vanilla: ComponentUtils.updateForEntity
+
 	ResolveText func(entity string, t protocol.Text) protocol.Text
-	// Level is the level the roll happens in. Nil fails the conditions that
-	// read it.
+
 	Level LootLevel
-	// Luck is the roll's luck (a player's luck attribute, a fishing rod's
-	// Luck of the Sea added), which bonus rolls and entry quality scale by.
-	// vanilla: LootContext.getLuck
+
 	Luck float32
 }
 
-// SetBlockOrigin moves a roll and its level's positional reads to the block centre.
 func (c *LootContext) SetBlockOrigin(x, y, z int32) {
 	c.Origin = [3]float64{float64(x) + 0.5, float64(y) + 0.5, float64(z) + 0.5}
 	c.HasOrigin = true
@@ -477,61 +352,40 @@ func (c *LootContext) SetBlockOrigin(x, y, z int32) {
 	}
 }
 
-// lootStack is a stack in flight; functions may still change the item
-// (furnace smelt: beef to cooked beef).
 type lootStack struct {
-	// ready is a finished stack a fishing sub-table rolled; it skips the
-	// item, count and component fields below, and the entry's functions do
-	// not touch it.
 	ready *protocol.ItemStack
 	item  registry.Item
 	count int32
-	// container is the minecraft:container component a copy_components
-	// laid on the stack - the contents of the block entity the roll
-	// happened at. It rides to the resolved stack.
+
 	container []protocol.ItemStack
-	// customName is the minecraft:custom_name component a copy_components
-	// laid on the stack, the name of the block entity the roll happened
-	// at. It rides to the resolved stack.
+
 	customName *protocol.Text
-	// itemName is the minecraft:item_name a set_name laid on the stack; it
-	// rides every stack the count splits into.
+
 	itemName *protocol.Text
-	// components are the raw components a copy_components laid on the
-	// stack, the block entity's own that this server does not model. They
-	// ride to the resolved stack.
+
 	components []protocol.RawComponent
-	// modified carries item-function components on every split stack.
+
 	modified       []protocol.RawComponent
 	mapDecorations map[string]protocol.MapDecoration
-	// ominous is the amplifier a set_ominous_bottle_amplifier chose, and
-	// hasOminous says one was set.
+
 	ominous    int32
 	hasOminous bool
-	// instrument is a set_instrument's goat horn; hasInstrument says one
-	// was set. Both ride every stack the count splits into.
+
 	instrument    int32
 	hasInstrument bool
-	// damage, enchantments and stored are the wear and enchantments the
-	// item modifiers among a table's functions put on the stack; they ride
-	// every stack the count splits into.
+
 	damage       int32
 	enchantments map[int32]int32
 	stored       map[int32]int32
-	// trim is the minecraft:trim a set_components laid on the stack, as the
-	// trim material and pattern registry IDs; hasTrim says one was laid.
+
 	trimMaterial, trimPattern int32
 	hasTrim                   bool
-	// containerLoot is the minecraft:container_loot a set_loot_table laid
-	// on the stack; it rides every stack the count splits into.
+
 	containerLoot protocol.ContainerLoot
-	// rest holds the components an item function laid that no field above
-	// carries (unbreakable, repair cost, glint override, lock, ...); its
-	// fields the others carry are stale. It rides every split stack.
+
 	rest protocol.ItemStack
 }
 
-// lift is the stack as a protocol stack for an item function to run over.
 func (s lootStack) lift() protocol.ItemStack {
 	st := s.rest
 	st.ItemID, st.Count, st.Damage, st.Raw, st.MapDecorations = int32(s.item), s.count, s.damage, s.modified, s.mapDecorations
@@ -540,7 +394,6 @@ func (s lootStack) lift() protocol.ItemStack {
 	return st
 }
 
-// fold takes back an item function's changes to a lifted stack.
 func (s *lootStack) fold(st protocol.ItemStack) {
 	s.item = registry.Item(st.ItemID)
 	s.damage, s.enchantments, s.stored = st.Damage, st.Enchantments, st.StoredEnchantments
@@ -549,90 +402,59 @@ func (s *lootStack) fold(st protocol.ItemStack) {
 	s.rest = st
 }
 
-// LootKiller is what the server knows of a death's killer: the held
-// weapon and whether the blow was its swing rather than an arrow, and the
-// dying body's saved compound.
 type LootKiller struct {
-	// Weapon is the stack in the killer's main hand, which is where the
-	// looting and the fire aspect are read from. The zero value is no
-	// weapon: no killer, or a killer gone from the world.
 	Weapon LootTool
-	// AttackerPieces and CreditedPieces are every equipment slot of the
-	// killing attacker and of the credited player, for the equipment effects
-	// that walk them.
+
 	AttackerPieces, CreditedPieces []EnchPiece
-	// Player says a player struck the killing blow, whatever they held:
-	// an empty hand leaves Weapon at its zero value.
+
 	Player bool
-	// Melee is a swing of the weapon itself (the tables' direct attacker),
-	// which fire aspect's smelting checks; an arrow carries the shooter's
-	// weapon for looting but not this.
+
 	Melee bool
-	// AttackerType is the entity type of a mob that struck or shot the
-	// killing blow; zero where a player or no one did (type zero is no mob).
+
 	AttackerType    registry.EntityType
 	AttackerVariant string
-	// CreditedPlayer is the player the death credits within the memory
-	// window, empty Type for none; the context's AttackingPlayer.
+
 	CreditedPlayer LootEntity
-	// Luck is CreditedPlayer's luck, the roll's.
+
 	Luck float32
-	// Profile is the killing player's profile, which fill_player_head
-	// reads; nil where no player did.
+
 	Profile *protocol.Profile
-	// ThisFill adds what only the caller knows of the dying body to its
-	// snapshot; nil adds nothing.
+
 	ThisFill func(*LootEntity)
-	// AttackerFill adds the live facts, equipment, tags and team of the
-	// attacker (player or mob) to its snapshot; nil adds nothing.
+
 	AttackerFill func(*LootEntity)
-	// PlayerNBT reads the killing player's compound, the roll's attacker for
-	// copy_custom_data; nil reads none.
+
 	PlayerNBT func() nbt.Compound
-	// ThisNBT reads the dying body's saved compound, the roll's this for
-	// copy_custom_data, which the server holds parts of; nil reads none.
+
 	ThisNBT func() nbt.Compound
-	// ThisHasRaid is the dying raider's membership or proximity to a raid.
+
 	ThisHasRaid bool
 }
 
-// lootRoller is one roll of one table: the context it rolls against, the
-// dice it rolls with, and the tables it has already entered, which a
-// reference that loops back on itself must not enter twice.
 type lootRoller struct {
 	ctx     *LootContext
 	rng     LootRand
 	root    string
-	visited map[string]bool // sub-tables being rolled; made on the first reference
-	// predicates are the loaded predicates being evaluated, which a
-	// reference may not loop back to.
+	visited map[string]bool
+
 	predicates map[string]bool
-	// modifiers are the pack item modifiers a reference is running, which
-	// it may not loop back to.
+
 	modifiers map[string]bool
-	// additionalCost is present only in a villager trade context.
+
 	additionalCost *int32
-	// refDepth counts the context provider registry entries being
-	// evaluated, which a pack's entries can make refer to themselves.
+
 	refDepth int
 }
 
-// TestLootCondition answers a condition against the context with the one
-// random source, the way a table's own gate would.
 func TestLootCondition(c registry.LootCondition, ctx *LootContext, rng LootRand) bool {
 	r := lootRoller{ctx: ctx, rng: rng}
 	return r.condition(c)
 }
 
-// RollLoot rolls the named table (minecraft:blocks/<block>,
-// minecraft:entities/<mob>) against ctx with one random source. It returns
-// the stacks split at each item's maximum, without emptied stacks or items
-// this version lacks.
 func RollLoot(name string, ctx *LootContext, rng LootRand) []protocol.ItemStack {
 	return RollLootInto(nil, name, ctx, rng)
 }
 
-// RollLootInto appends a named table's drops to dst.
 func RollLootInto(dst []protocol.ItemStack, name string, ctx *LootContext, rng LootRand) []protocol.ItemStack {
 	table, ok := registry.FindLootTable(name)
 	if !ok {
@@ -641,15 +463,10 @@ func RollLootInto(dst []protocol.ItemStack, name string, ctx *LootContext, rng L
 	return rollLootTable(dst, name, table, ctx, ctx.RandomFor(table.RandomSequence, rng))
 }
 
-// RollLootTable rolls a table the caller holds, such as an inline one a
-// command carries; name is the table's own, which a reference entry may not
-// loop back to.
 func RollLootTable(name string, table registry.LootTable, ctx *LootContext, rng LootRand) []protocol.ItemStack {
 	return rollLootTable(nil, name, table, ctx, ctx.RandomFor(table.RandomSequence, rng))
 }
 
-// RandomFor selects the explicit source, named sequence or level random for a roll.
-// vanilla: LootContext.Builder.create
 func (ctx *LootContext) RandomFor(sequence string, fallback LootRand) LootRand {
 	if ctx.Random != nil {
 		return ctx.Random
@@ -669,9 +486,6 @@ func rollLootTable(dst []protocol.ItemStack, name string, table registry.LootTab
 	return dst
 }
 
-// lootOutput keeps the active modifiers in outermost-first order. A nested
-// roll can extend the list while its caller continues to use its own prefix.
-// vanilla: LootTable.getRandomItemsRaw
 type lootOutput struct {
 	functions [][]registry.LootFunction
 	stacks    *[]protocol.ItemStack
@@ -695,8 +509,6 @@ func (r *lootRoller) emit(s lootStack, out lootOutput) {
 	}
 }
 
-// appendSplitLootStack appends a stack in flight as stacks of at most the
-// item's stack size.
 func appendSplitLootStack(out []protocol.ItemStack, s lootStack) []protocol.ItemStack {
 	if s.ready != nil {
 		return append(out, *s.ready)
@@ -708,7 +520,7 @@ func appendSplitLootStack(out []protocol.ItemStack, s lootStack) []protocol.Item
 	}
 	for count := s.count; count > 0; {
 		n := min(count, max)
-		// vanilla: LootTable.createStackSplitter (copyWithCount)
+
 		stack := s.rest
 		stack.ItemID, stack.Count, stack.Container, stack.CustomName = id, n, slices.Clone(s.container), s.customName
 		stack.Raw, stack.Damage, stack.MapDecorations = append(slices.Clone(s.components), s.modified...), s.damage, s.mapDecorations
@@ -731,30 +543,26 @@ func appendSplitLootStack(out []protocol.ItemStack, s lootStack) []protocol.Item
 	return out
 }
 
-// pool rolls one pool of a table, applying its functions before the table's.
 func (r *lootRoller) pool(p *registry.LootPool, out lootOutput) {
 	if !r.conditions(p.Conditions) {
 		return
 	}
 	out = out.withFunctions(p.Functions)
-	// vanilla: LootPool.addRandomItems
+
 	rolls := r.numInt(p.Rolls) + int32(math.Floor(float64(float32(r.numFloat(p.BonusRolls))*r.ctx.Luck)))
 	for range rolls {
 		r.pickOne(p.Entries, out)
 	}
 }
 
-// A candidate with no entry is one raw item from an expanded tag.
 type lootCandidate struct {
 	entry  registry.LootEntry
 	item   registry.Item
 	weight int32
-	// wraps are the modifiers of the composite entries around it, outermost first.
+
 	wraps [][]registry.LootFunction
 }
 
-// pickOne makes one weighted choice across all expanded entries. A single
-// candidate rolls no dice.
 func (r *lootRoller) pickOne(entries []registry.LootEntry, out lootOutput) {
 	var small [4]lootCandidate
 	valid := small[:0]
@@ -786,9 +594,6 @@ func (r *lootRoller) pickOne(entries []registry.LootEntry, out lootOutput) {
 	}
 }
 
-// weight is an entry's share of the pool's choice: its quality scaled by
-// the roll's luck added, in float32, floored and never below zero.
-// vanilla: UniformContainerBase.EntryBase.getWeight
 func (r *lootRoller) weight(weight, quality int32) int32 {
 	return max(int32(math.Floor(float64(float32(weight)+float32(quality)*r.ctx.Luck))), 0)
 }
@@ -800,9 +605,6 @@ func (r *lootRoller) expandSingle(dst []lootCandidate, entry registry.LootEntry,
 	return true, append(dst, lootCandidate{entry: entry, weight: r.weight(weight, quality)})
 }
 
-// expand appends candidates even if the entry ultimately fails. A successful
-// entry can also produce no candidates.
-// vanilla: ComposableEntryContainer.expand
 func (r *lootRoller) expand(entry registry.LootEntry, dst []lootCandidate) (bool, []lootCandidate) {
 	var funcs []registry.LootFunction
 	switch k := entry.(type) {
@@ -816,7 +618,7 @@ func (r *lootRoller) expand(entry registry.LootEntry, dst []lootCandidate) (bool
 	if len(funcs) == 0 {
 		return r.expandRaw(entry, dst)
 	}
-	// vanilla: LootPoolEntryContainer.adjustOutput
+
 	start := len(dst)
 	ok, dst := r.expandRaw(entry, dst)
 	for i := start; i < len(dst); i++ {
@@ -876,7 +678,7 @@ func (r *lootRoller) expandRaw(entry registry.LootEntry, dst []lootCandidate) (b
 		if !r.conditions(k.Conditions) {
 			return false, dst
 		}
-		// vanilla: EntryGroup.compose (one child delegates, so its failure propagates)
+
 		if len(k.Children) == 1 {
 			return r.expand(k.Children[0], dst)
 		}
@@ -924,7 +726,6 @@ func (r *lootRoller) create(c lootCandidate, out lootOutput) {
 	}
 }
 
-// subTable protects the active path of named table references from cycles.
 func (r *lootRoller) subTable(name string, out lootOutput) {
 	if name == r.root || r.visited[name] {
 		return
@@ -948,8 +749,6 @@ func (r *lootRoller) rollTable(table *registry.LootTable, out lootOutput) {
 	}
 }
 
-// conditions says whether every condition of a list holds. An empty list
-// holds, the way an ungated drop is an ungated drop.
 func (r *lootRoller) conditions(cs []registry.LootCondition) bool {
 	for _, c := range cs {
 		if !r.condition(c) {
@@ -959,8 +758,6 @@ func (r *lootRoller) conditions(cs []registry.LootCondition) bool {
 	return true
 }
 
-// condition answers one condition of the tables: a question about the
-// tool, the blast, the block, the bodies, or the dice.
 func (r *lootRoller) condition(c registry.LootCondition) bool {
 	switch k := c.(type) {
 	case registry.LootMatchTool:
@@ -974,8 +771,7 @@ func (r *lootRoller) condition(c registry.LootCondition) bool {
 		chance := r.numFloat(k.Chance)
 		return float64(r.rng.Float32()) < float64(float32(chance))
 	case registry.LootEnchantedChance:
-		// The chance rides the enchantment's level on the attacker's
-		// weapon; nobody behind the blow rolls the unenchanted chance.
+
 		level := r.entityLevel(r.ctx.Attacker, k.Enchantment)
 		chance := k.Unenchanted
 		if level > 0 {
@@ -986,8 +782,7 @@ func (r *lootRoller) condition(c registry.LootCondition) bool {
 		}
 		return float64(r.rng.Float32()) < float64(float32(chance))
 	case registry.LootTableBonus:
-		// The chance is the enchantment level's place in the table, the
-		// top level holding the last entry down.
+
 		level := r.ctx.Tool.Enchantments[k.Enchantment]
 		chance := k.Chances[min(int(level), len(k.Chances)-1)]
 		return float64(r.rng.Float32()) < float64(float32(chance))
@@ -1009,8 +804,7 @@ func (r *lootRoller) condition(c registry.LootCondition) bool {
 	case registry.LootDamageSource:
 		return r.damageSource(k)
 	case registry.LootReferenceCondition:
-		// A predicate that refers back to itself fails rather than recursing.
-		// vanilla: ConditionReference.test
+
 		cond, ok := registry.FindPredicate(k.Name)
 		if !ok || r.predicates[k.Name] {
 			return false
@@ -1075,8 +869,6 @@ func (r *lootRoller) condition(c registry.LootCondition) bool {
 	return false
 }
 
-// intInRange tests an IntRangePredicate, rolling its bounds as integers.
-// vanilla: IntRangePredicate.test
 func (r *lootRoller) intInRange(rg registry.LootRange, v int32) bool {
 	if rg.Exact != nil {
 		return r.numInt(rg.Exact) == v
@@ -1084,8 +876,6 @@ func (r *lootRoller) intInRange(rg registry.LootRange, v int32) bool {
 	return (rg.Min == nil || v >= r.numInt(rg.Min)) && (rg.Max == nil || v <= r.numInt(rg.Max))
 }
 
-// floatInRange tests a FloatRangePredicate, rolling its bounds as floats.
-// vanilla: FloatRangePredicate.test
 func (r *lootRoller) floatInRange(rg registry.LootRange, v float32) bool {
 	if rg.Exact != nil {
 		return float32(r.numFloat(rg.Exact)) == v
@@ -1093,15 +883,10 @@ func (r *lootRoller) floatInRange(rg registry.LootRange, v float32) bool {
 	return (rg.Min == nil || v >= float32(r.numFloat(rg.Min))) && (rg.Max == nil || v <= float32(r.numFloat(rg.Max)))
 }
 
-// blockAtMatches tests the block part of k against the world at an offset
-// from the roll's origin; a roll without a world fails it.
 func blockAtMatches(ctx *LootContext, k registry.LootLocationCheck, dx, dy, dz int32) bool {
 	return ctx.BlockAt != nil && stateMatches(ctx.BlockAt(dx, dy, dz), k.Block, k.Properties)
 }
 
-// locationMatches tests a location check against the position at its offset
-// from the roll's origin; a zero offset reads the block in play itself.
-// vanilla: LocationCheck.test
 func (r *lootRoller) locationMatches(k registry.LootLocationCheck) bool {
 	o := r.ctx.Origin
 	if !r.ctx.HasOrigin {
@@ -1112,21 +897,15 @@ func (r *lootRoller) locationMatches(k registry.LootLocationCheck) bool {
 		[3]int32{k.OffsetX, k.OffsetY, k.OffsetZ}, inPlay)
 }
 
-// entity is the body an entity condition names, empty when the roll
-// carries none.
 func (r *lootRoller) entity(target string) LootEntity {
 	e, _ := r.ctx.entity(target)
 	return e
 }
 
-// blockMatches says whether the block in play is the named block in a
-// state that answers every exact property match.
 func (r *lootRoller) blockMatches(block string, props []registry.LootStateProperty) bool {
 	return r.ctx.HasBlock && stateMatches(r.ctx.BlockState, block, props)
 }
 
-// stateMatches says whether a state is the named block with every property
-// equal; a property the game has no name for fails.
 func stateMatches(state uint16, block string, props []registry.LootStateProperty) bool {
 	if tag, ok := strings.CutPrefix(block, "#"); ok {
 		return registry.BlockOf(state).InTag(registry.BlockTagOf(tag)) && propertiesMatch(state, props)
@@ -1134,7 +913,6 @@ func stateMatches(state uint16, block string, props []registry.LootStateProperty
 	return registry.BlockOf(state).Name() == block && propertiesMatch(state, props)
 }
 
-// propertiesMatch says whether a state has every property equal.
 func propertiesMatch(state uint16, props []registry.LootStateProperty) bool {
 	for _, p := range props {
 		prop, ok := registry.PropNamed(p.Key)
@@ -1145,8 +923,6 @@ func propertiesMatch(state uint16, props []registry.LootStateProperty) bool {
 	return true
 }
 
-// itemPredicate says whether a stack answers an item predicate: the item
-// it names, and every enchantment predicate the predicate carries.
 func itemPredicate(p registry.LootItemPredicate, stack LootTool) bool {
 	if p.Full != nil && !p.Full.Matches(stack.Stack) {
 		return false
@@ -1176,9 +952,6 @@ func itemPredicate(p registry.LootItemPredicate, stack LootTool) bool {
 	return true
 }
 
-// enchantmentsContain reports whether the enchantments match a predicate:
-// a named one at a level in range, or any in range when none are named. A
-// zero bound is no bound.
 func enchantmentsContain(e registry.LootEnchantments, ench map[string]int32) bool {
 	if len(e.Enchantments) > 0 {
 		for _, name := range e.Enchantments {
@@ -1196,8 +969,6 @@ func enchantmentsContain(e registry.LootEnchantments, ench map[string]int32) boo
 	return false
 }
 
-// levelInRange says whether a level sits in a predicate's range, the zero
-// bounds meaning no bound on that side.
 func levelInRange(e registry.LootEnchantments, level int32) bool {
 	if level < e.Min {
 		return false
@@ -1205,8 +976,6 @@ func levelInRange(e registry.LootEnchantments, level int32) bool {
 	return e.Max == 0 || level <= e.Max
 }
 
-// entityPredicate says whether a body answers an entity predicate: the
-// facts it carries, each asked only where the predicate asks it.
 func entityPredicate(p registry.LootEntityPredicate, e LootEntity, ctx *LootContext) bool {
 	if p.Type != "" && p.Type != e.Type {
 		return false
@@ -1263,7 +1032,7 @@ func entityPredicate(p registry.LootEntityPredicate, e LootEntity, ctx *LootCont
 	if p.Sheared != nil && (!e.Sheep || *p.Sheared != e.Sheared) {
 		return false
 	}
-	// vanilla: RaiderPredicate.matches; omitted flags both default to false.
+
 	if p.Captain != nil || p.HasRaid != nil {
 		captain := p.Captain != nil && *p.Captain
 		hasRaid := p.HasRaid != nil && *p.HasRaid
@@ -1292,8 +1061,6 @@ func entityPredicate(p registry.LootEntityPredicate, e LootEntity, ctx *LootCont
 	return true
 }
 
-// entityFlagsMatch tests the flags other than burning and babyhood.
-// vanilla: EntityFlagsPredicate.matches
 func entityFlagsMatch(p registry.LootEntityPredicate, f LootEntityFlags) bool {
 	for _, c := range [...]struct {
 		want *bool
@@ -1310,8 +1077,6 @@ func entityFlagsMatch(p registry.LootEntityPredicate, f LootEntityFlags) bool {
 	return true
 }
 
-// entityEquipmentMatch tests the equipment stacks besides the main hand.
-// vanilla: EntityEquipmentPredicate.matches
 func entityEquipmentMatch(p registry.LootEntityPredicate, e LootEntity) bool {
 	var g LootGear
 	if e.Gear != nil {
@@ -1328,9 +1093,6 @@ func entityEquipmentMatch(p registry.LootEntityPredicate, e LootEntity) bool {
 	return true
 }
 
-// EffectsMatch says whether every effect the predicate lists is active and
-// inside its ranges.
-// vanilla: MobEffectsPredicate.matches
 func EffectsMatch(want map[string]registry.LootEffectPredicate, have []LootEffect) bool {
 	inRange := func(v int32, lo, hi *float64) bool {
 		return (lo == nil || float64(v) >= *lo) && (hi == nil || float64(v) <= *hi)
@@ -1349,8 +1111,6 @@ func EffectsMatch(want map[string]registry.LootEffectPredicate, have []LootEffec
 	return true
 }
 
-// tagsMatch tests a body's scoreboard tags.
-// vanilla: EntityTagPredicate.matches
 func tagsMatch(p registry.LootEntityPredicate, tags []string) bool {
 	if p.TagsAny != nil && !slices.ContainsFunc(p.TagsAny, func(t string) bool { return slices.Contains(tags, t) }) {
 		return false
@@ -1366,9 +1126,6 @@ func tagsMatch(p registry.LootEntityPredicate, tags []string) bool {
 	return true
 }
 
-// entityRelatedMatch tests the nested vehicle, passenger and target
-// predicates against the related bodies' snapshots.
-// vanilla: VehiclePredicate, PassengerPredicate, TargetedEntityPredicate
 func entityRelatedMatch(p registry.LootEntityPredicate, e LootEntity, ctx *LootContext) bool {
 	if p.VehiclePredicate != nil {
 		var vehicle LootEntity
@@ -1400,9 +1157,6 @@ func entityRelatedMatch(p registry.LootEntityPredicate, e LootEntity, ctx *LootC
 	return true
 }
 
-// entityLevel is the level of one enchantment on a body's main hand, the
-// reading vanilla's EnchantmentHelper.getEnchantmentLevel gives the killer
-// of a death: the weapon's own enchantments.
 func (r *lootRoller) entityLevel(e LootEntity, enchantment string) int32 {
 	if e.Type == "" {
 		return 0
@@ -1410,14 +1164,10 @@ func (r *lootRoller) entityLevel(e LootEntity, enchantment string) int32 {
 	return e.Held().Enchantments[enchantment]
 }
 
-// roundInt rounds half up.
-// vanilla: Math.round, NumberProvider.getInt
 func roundInt(v float64) int32 {
 	return int32(math.Floor(v + 0.5))
 }
 
-// limitCount clamps a count to the bounds a limit_count function carries.
-// vanilla: LimitCount.run, IntLimit.clamp
 func (r *lootRoller) limitCount(count int32, lo, hi registry.LootNumber) int32 {
 	if lo != nil {
 		count = max(count, r.numInt(lo))
@@ -1428,8 +1178,6 @@ func (r *lootRoller) limitCount(count int32, lo, hi registry.LootNumber) int32 {
 	return count
 }
 
-// function runs one function of a table over a stack, its own conditions
-// first: a gate that refuses leaves the stack as it was.
 func (r *lootRoller) function(f registry.LootFunction, s lootStack) lootStack {
 	if !r.conditions(functionConditions(f)) {
 		return s
@@ -1442,8 +1190,7 @@ func (r *lootRoller) function(f registry.LootFunction, s lootStack) lootStack {
 		}
 		s.count = base + r.numInt(k.Count)
 	case registry.LootApplyBonus:
-		// A block roll always carries a tool, the empty stack at least, so its
-		// bonus runs at level 0 (vanilla: Block.getDrops, ApplyBonusCount.run).
+
 		if !r.ctx.HasBlock && r.ctx.Tool.Item == "" {
 			return s
 		}
@@ -1492,7 +1239,7 @@ func (r *lootRoller) function(f registry.LootFunction, s lootStack) lootStack {
 			s.count = smelted.Count
 		}
 	case registry.LootCopyComponents:
-		// vanilla: CopyComponentsFunction.run
+
 		if k.Source != "" && k.Source != "block_entity" {
 			return r.copyComponentsFrom(k, s)
 		}
@@ -1570,15 +1317,13 @@ func (r *lootRoller) function(f registry.LootFunction, s lootStack) lootStack {
 		registry.LootSetFireworkExplosion, registry.LootSetFireworks, registry.LootSetContainerLoot,
 		registry.LootSetWritableBookPages, registry.LootSetWrittenBookPages, registry.LootFillPlayerHead,
 		registry.LootSetItem, registry.LootCopyCustomData:
-		// One implementation with /item modify: the stack is lifted to a
-		// protocol stack, run through it and its changes folded back.
+
 		if s.count <= 0 {
 			return s
 		}
 		s.fold(r.apply(f, s.lift(), nil))
 	case registry.LootSetComponents:
-		// The trim rides its own fields; the other components go through
-		// the /item modify patch.
+
 		if text, ok := k.Set["minecraft:trim"]; ok {
 			s.trimMaterial, s.trimPattern, s.hasTrim = parseTrim(text)
 		}
@@ -1593,7 +1338,7 @@ func (r *lootRoller) function(f registry.LootFunction, s lootStack) lootStack {
 			s.fold(r.apply(rest, s.lift(), nil))
 		}
 	case registry.LootSetOminousBottleAmplifier:
-		// vanilla: SetOminousBottleAmplifierFunction.run
+
 		s.ominous, s.hasOminous = min(max(r.numInt(k.Amplifier), 0), 4), true
 	case registry.LootSetName:
 		name := k.Name
@@ -1603,14 +1348,12 @@ func (r *lootRoller) function(f registry.LootFunction, s lootStack) lootStack {
 			s.customName = &name
 		}
 	case registry.LootCopyName:
-		// vanilla: CopyNameFunction.run
+
 		if name, ok := r.ctx.copiedName(k.Source); ok {
 			s.customName = name
 		}
 	case registry.LootSetInstrument:
-		// One of the options becomes the goat horn's instrument; other
-		// items and names this version does not know are left alone.
-		// vanilla: SetInstrumentFunction.run
+
 		if s.item != registry.ItemGoatHorn || len(k.Options) == 0 {
 			return s
 		}
@@ -1622,9 +1365,6 @@ func (r *lootRoller) function(f registry.LootFunction, s lootStack) lootStack {
 	return s
 }
 
-// copyComponentsFrom copies the included components of the tool or a context
-// entity onto the stack. A source that is not in play leaves it unchanged.
-// vanilla: CopyComponentsFunction.run, LootContextArg
 func (r *lootRoller) copyComponentsFrom(k registry.LootCopyComponents, s lootStack) lootStack {
 	var entity LootEntity
 	switch k.Source {
@@ -1654,9 +1394,7 @@ func (r *lootRoller) copyComponentsFrom(k registry.LootCopyComponents, s lootSta
 	}
 	include := k.Include
 	if include == nil {
-		// An absent include copies every component of the source; for an
-		// entity, the ones this server models (Component's values are not
-		// enumerable).
+
 		if k.Source == "tool" {
 			include = slices.Sorted(maps.Keys(held))
 		} else {
@@ -1708,9 +1446,6 @@ func (r *lootRoller) copyComponentsFrom(k registry.LootCopyComponents, s lootSta
 	return s
 }
 
-// rawComponent returns the context's raw component of the given registry
-// name, the block entity's own that a copy_components includes and this
-// server does not model. A name with no modelled raw component answers false.
 func (c *LootContext) rawComponent(name string) (protocol.RawComponent, bool) {
 	var id int32
 	switch name {
@@ -1735,9 +1470,6 @@ func (c *LootContext) rawComponent(name string) (protocol.RawComponent, bool) {
 	return protocol.RawComponent{}, false
 }
 
-// functionConditions is the list of conditions a function carries, the
-// gate vanilla's LootItemConditionalFunction runs before it changes
-// anything.
 func functionConditions(f registry.LootFunction) []registry.LootCondition {
 	switch k := f.(type) {
 	case registry.LootSetCount:
@@ -1828,9 +1560,6 @@ func functionConditions(f registry.LootFunction) []registry.LootCondition {
 	return nil
 }
 
-// referencedModifier runs the pack item modifier name; an unknown one, or
-// one that refers back to itself, runs nothing.
-// vanilla: FunctionReference.run
 func (r *lootRoller) referencedModifier(name string, run func(registry.LootFunction)) {
 	fn, ok := registry.FindItemModifier(name)
 	if !ok || r.modifiers[name] {
@@ -1855,9 +1584,6 @@ var blockLootTables = func() (t [registry.BlockCount]string) {
 	return
 }()
 
-// BlockLootTable is a block's minecraft:blocks/<block> table; a wall
-// variant rolls its standing block's (WallTorchBlock and the others take
-// its loot).
 func BlockLootTable(b registry.Block) string {
 	if b >= registry.BlockCount {
 		return ""
@@ -1865,16 +1591,10 @@ func BlockLootTable(b registry.Block) string {
 	return blockLootTables[b]
 }
 
-// EntityLootTable is the name the entity loot table of a mob rolls under:
-// minecraft:entities/<mob>.
 func EntityLootTable(entityType string) string {
 	return "minecraft:entities/" + strings.TrimPrefix(entityType, "minecraft:")
 }
 
-// parseTrim reads minecraft:trim's SNBT value: the material and pattern
-// names as their registry IDs, false for a value that names a trim material
-// or pattern this version does not have.
-// vanilla: ArmorTrim.CODEC
 func parseTrim(text string) (material, pattern int32, ok bool) {
 	tag, _, err := nbt.ParseValueTag(text)
 	if err != nil {
@@ -1891,8 +1611,6 @@ func parseTrim(text string) (material, pattern int32, ok bool) {
 	return material, pattern, okM && okP
 }
 
-// registryEntryID is the ID of a name in a synchronized registry, the order
-// the registry lists its entries in.
 func registryEntryID(reg, name string) (int32, bool) {
 	r, _ := registry.Get(reg)
 	if i := r.ID(name); i >= 0 {
@@ -1901,10 +1619,6 @@ func registryEntryID(reg, name string) (int32, bool) {
 	return 0, false
 }
 
-// copiedName is the custom name copy_name copies from the source, and false
-// when the context holds no such source. A source without a name answers a
-// nil name, which clears the stack's.
-// vanilla: CopyNameFunction.run
 func (c *LootContext) copiedName(source string) (*protocol.Text, bool) {
 	if source == "block_entity" {
 		return c.CustomName, c.HasBlock
@@ -1913,9 +1627,6 @@ func (c *LootContext) copiedName(source string) (*protocol.Text, bool) {
 	return e.Name, ok
 }
 
-// nbtSource is the compound an NBT provider reads, nil when the roll holds
-// no such source.
-// vanilla: ContextNbtProvider.get, StorageNbtProvider.get
 func (c *LootContext) nbtSource(source registry.LootNBTSource) nbt.Compound {
 	read := c.BlockEntity
 	switch {
@@ -1934,10 +1645,6 @@ func (c *LootContext) nbtSource(source registry.LootNBTSource) nbt.Compound {
 	return read()
 }
 
-// entity is the body a LootContext.EntityTarget names, and false when the
-// context holds none. attacking_player (LAST_DAMAGE_PLAYER) is the credited
-// player, else the attacker when a player is it.
-// vanilla: LootContext.EntityTarget
 func (c *LootContext) entity(target string) (LootEntity, bool) {
 	var e LootEntity
 	switch target {
@@ -1960,9 +1667,6 @@ func (c *LootContext) entity(target string) (LootEntity, bool) {
 	return e, e.Type != ""
 }
 
-// entityPlaceMatch tests the location, stepping_on, movement_affected_by,
-// distance, movement and slots predicates.
-// vanilla: EntityLocationPredicate, SteppingOnPredicate, MovementAffectedByPredicate, DistanceToPlayerPredicate, MovementPredicate, EntitySlotsPredicate
 func entityPlaceMatch(p registry.LootEntityPredicate, e LootEntity, facts LootFacts, ctx *LootContext) bool {
 	if p.Location != nil || p.SteppingOn != nil || p.MovementAffectedBy != nil || p.Distance != nil {
 		pl := e.Place
@@ -1998,7 +1702,7 @@ func entityPlaceMatch(p registry.LootEntityPredicate, e LootEntity, facts LootFa
 		if e.Slot == nil {
 			return false
 		}
-		stacks, _ := e.Slot(s.Slots) // the decoder has refused an unknown name
+		stacks, _ := e.Slot(s.Slots)
 		if !slices.ContainsFunc(stacks, func(t LootTool) bool { return itemPredicate(s.Item, t) }) {
 			return false
 		}
@@ -2006,11 +1710,6 @@ func entityPlaceMatch(p registry.LootEntityPredicate, e LootEntity, facts LootFa
 	return true
 }
 
-// locationAt tests every part k asks after at the double position (x, y, z),
-// whose block is the offset off from the roll's origin; a roll without a
-// world fails the parts that read it. inPlay reads the block part from the
-// block being looted.
-// vanilla: LocationPredicate.matches
 func locationAt(k registry.LootLocationCheck, ctx *LootContext, x, y, z float64, off [3]int32, inPlay bool) bool {
 	if ctx == nil {
 		return false
@@ -2026,8 +1725,7 @@ func locationAt(k registry.LootLocationCheck, ctx *LootContext, x, y, z float64,
 		return false
 	}
 	bx, by, bz := BlockOf(x), BlockOf(y), BlockOf(z)
-	// loaded is false for a roll with no world; each part that vanilla tests
-	// only in a loaded chunk then fails.
+
 	loaded := loc != nil && loc.ChunkLoadedAt(bx, bz)
 	if len(k.Biomes) > 0 && (ctx.BiomeAt == nil || !slices.Contains(k.Biomes, ctx.BiomeAt(off[0], off[1], off[2]))) {
 		return false
@@ -2050,10 +1748,6 @@ func locationAt(k registry.LootLocationCheck, ctx *LootContext, x, y, z float64,
 	return k.CanSeeSky == nil || (loc != nil && loc.CanSeeSky(bx, by, bz) == *k.CanSeeSky)
 }
 
-// blockPartMatches tests the block predicate of k: the block and its state,
-// then the block entity's data. A loaded chunk is required when the world is
-// readable.
-// vanilla: BlockPredicate.matches
 func blockPartMatches(k registry.LootLocationCheck, ctx *LootContext, loc LocationReader, loaded bool, pos, off [3]int32, inPlay bool) bool {
 	if loc != nil && !loaded {
 		return false
@@ -2077,10 +1771,6 @@ func blockPartMatches(k registry.LootLocationCheck, ctx *LootContext, loc Locati
 	return ok && nbt.Matches(k.BlockNBT, data)
 }
 
-// fluidMatches tests a fluid predicate against the fluid state at a block:
-// the fluid name, then each exact property, which a source has none of but
-// falling.
-// vanilla: FluidPredicate.matches
 func fluidMatches(k registry.LootFluidCheck, loc LocationReader, x, y, z int32) bool {
 	id, amount, falling := loc.FluidAt(x, y, z)
 	if k.Fluids != nil && !slices.Contains(k.Fluids, id) {
@@ -2103,8 +1793,6 @@ func fluidMatches(k registry.LootFluidCheck, loc LocationReader, x, y, z int32) 
 	return true
 }
 
-// locationAtBlock tests k at an absolute position; the block and biome parts
-// read the world through the roll's origin-relative lookups.
 func locationAtBlock(k registry.LootLocationCheck, ctx *LootContext, x, y, z float64) bool {
 	if ctx == nil {
 		return false
@@ -2116,9 +1804,6 @@ func locationAtBlock(k registry.LootLocationCheck, ctx *LootContext, x, y, z flo
 	return locationAt(k, ctx, x, y, z, off, false)
 }
 
-// damageSource tests every part of a damage source predicate; the generated
-// tables write only the first two shapes.
-// vanilla: DamageSourcePredicate.matches
 func (r *lootRoller) damageSource(k registry.LootDamageSource) bool {
 	if k.DamageTypes != nil {
 		if !k.DamageTypes.Contains(r.ctx.DamageType) || k.DirectType != "" && r.ctx.DirectAttacker.Type != k.DirectType {

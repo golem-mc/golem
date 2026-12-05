@@ -8,14 +8,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// namedKiller is a killer behind a blow, named by a plain word and holding
-// nothing, the way most of these deaths come.
 func namedKiller(name string) *Killer {
 	return &Killer{Name: protocol.Text{Text: name}}
 }
 
-// itemID resolves one item by name, none of the combat and wear tests
-// willing to guess at a number the registry owns.
 func itemID(t *testing.T, name string) int32 {
 	t.Helper()
 	id, ok := registry.ItemID(name)
@@ -25,27 +21,20 @@ func itemID(t *testing.T, name string) int32 {
 	return id
 }
 
-// TestArmourReductionAgainstVanilla checks the formula by vanilla's own
-// arithmetic - the reduction is min(20, max(points/5, points -
-// 4*damage/(toughness+8))) of twenty-fifths - worked out by hand for a
-// spread of suits and blows.
 func TestArmourReductionAgainstVanilla(t *testing.T) {
 	cases := []struct {
 		what                            string
 		damage, points, toughness, want float64
 	}{
-		// A diamond suit against a sword's hit: the toughness side wins,
-		// 17.5 of twenty-fifths off.
+
 		{"a diamond suit against a sword", 10, 20, 8, 10 * (1 - 17.5/25)},
-		// Half a suit, no toughness: ten points take a straight fifth of
-		// the blow.
+
 		{"half a suit", 10, 10, 0, 10 * (1 - 5.0/25)},
-		// A light chestpiece against a heavy blow: the points term is the
-		// smaller, 1.6 of twenty-fifths.
+
 		{"light armour, heavy blow", 100, 20, 8, 100 * (1 - 4.0/25)},
-		// Points only, five of them, small damage: 3/25ths off a fistful.
+
 		{"a leather chestpiece", 4, 5, 0, 4 * (1 - 3.0/25)},
-		// Zero points reduce nothing, whatever the toughness beside them.
+
 		{"no armour at all", 7, 0, 3, 7},
 	}
 	for _, c := range cases {
@@ -57,11 +46,6 @@ func TestArmourReductionAgainstVanilla(t *testing.T) {
 	}
 }
 
-// TestArmourBypassedByDamage checks which of the hurts walk straight
-// through armour, the minecraft:bypasses_armor tag the registry's own tag
-// table carries: every member of it bypasses, the types this server deals
-// and the ones it only names alike — a magic blow is as much outside the
-// armour's business as a fall is — and a type outside it does not.
 func TestArmourBypassedByDamage(t *testing.T) {
 	bypassed := map[registry.DamageType]bool{
 		DamageTypeFall:         true,
@@ -86,10 +70,6 @@ func TestArmourBypassedByDamage(t *testing.T) {
 	}
 }
 
-// TestCriticalHit prices the falling attacker's critical: half again the
-// damage - the fist's one and a sword's six alike - and no critical for a
-// hit planted on the ground, nor for a swing recovered short of the nine
-// tenths the extras wait for.
 func TestCriticalHit(t *testing.T) {
 	sword := 1.0 + float64(registry.AttackDamage(itemID(t, "minecraft:iron_sword")))
 
@@ -110,15 +90,9 @@ func TestCriticalHit(t *testing.T) {
 	}
 }
 
-// TestKnockbackVector runs vanilla's push by where the two stand: away from
-// the attacker at the strength of 0.4, plus the same upward. A hit whose two
-// stand at the same x and z has no direction to push along, so vanilla's
-// knockback draws one.
 func TestKnockbackVector(t *testing.T) {
 	rng := dice()
 
-	// The victim three east and four south of the attacker: the unit of
-	// that line at the strength's four tenths.
 	vx, vy, vz := KnockbackExtra(3, 4, 0, 0, 1, true, rng)
 	if math.Abs(vx-0.24) > 1e-12 || math.Abs(vz-0.32) > 1e-12 || vy != 0.4 {
 		t.Errorf("the push is (%v, %v, %v), want (0.24, 0.4, 0.32)", vx, vy, vz)
@@ -127,20 +101,14 @@ func TestKnockbackVector(t *testing.T) {
 		t.Errorf("the push's horizontal speed is %v, want the strength's 0.4", got)
 	}
 
-	// Players at the same spot have no direction to be pushed along, so
-	// vanilla's knockback draws one, still with the upward half.
 	vx, vy, vz = KnockbackExtra(0, 0, 0, 0, 1, true, rng)
 	if math.Hypot(vx, vz) == 0 || vy != 0.4 {
 		t.Errorf("the push of a same-spot hit is (%v, %v, %v), want a random horizontal and the upward 0.4", vx, vy, vz)
 	}
 }
 
-// TestArrowPunchScalesOnlyItsHorizontal checks the Punch extra's shape under
-// partial knockback resistance: only the horizontal push is scaled by what
-// the resistance leaves, while the tenth of lift stays whole.
 func TestArrowPunchScalesOnlyItsHorizontal(t *testing.T) {
-	// Punch II west at half resistance: 2*0.6*0.5 of horizontal, the lift
-	// untouched.
+
 	vx, vy, vz := ArrowPunch(-2, 0, 2, 0.5)
 	if math.Abs(vx-(-0.6)) > 1e-12 {
 		t.Errorf("the punch push's x = %v, want the resistance-scaled -0.6", vx)
@@ -153,8 +121,6 @@ func TestArrowPunchScalesOnlyItsHorizontal(t *testing.T) {
 	}
 }
 
-// TestDeathMessageByType names each death: the victim by their killer, or
-// the fall, the void and the empty stomach by what they were.
 func TestDeathMessageByType(t *testing.T) {
 	if got := DeathMessage(DamageTypeFall, protocol.Text{Text: "Alex"}, nil); got.Translate != "death.fell.accident.generic" {
 		t.Errorf("a fall died as %q", got.Translate)
@@ -169,15 +135,12 @@ func TestDeathMessageByType(t *testing.T) {
 		t.Errorf("a kill died as %q", got.Translate)
 	}
 
-	// A hit names its killer after the victim.
 	got := DeathMessage(DamageTypePlayerAttack, protocol.Text{Text: "Alex"}, namedKiller("Steve"))
 	if got.Translate != "death.attack.player" || len(got.With) != 2 ||
 		got.With[0].Text != "Alex" || got.With[1].Text != "Steve" {
 		t.Errorf("a player attack died as %+v", got)
 	}
 
-	// A named weapon in the killer's hand swaps in the ".item" form, which
-	// names the weapon after the killer.
 	named := protocol.ItemStack{ItemID: itemID(t, "minecraft:diamond_sword"), Count: 1, CustomName: &protocol.Text{Text: "Excalibur"}}
 	got = DeathMessage(DamageTypePlayerAttack, protocol.Text{Text: "Alex"}, &Killer{Name: protocol.Text{Text: "Steve"}, Weapon: named})
 	if got.Translate != "death.attack.player.item" || len(got.With) != 3 ||
@@ -186,7 +149,6 @@ func TestDeathMessageByType(t *testing.T) {
 		t.Errorf("a player attack with a named sword died as %+v", got)
 	}
 
-	// The explosion and the fireworks name a killer's named weapon too.
 	killerWith := &Killer{Name: protocol.Text{Text: "Steve"}, Weapon: named}
 	got = DeathMessage(DamageTypeExplosion, protocol.Text{Text: "Alex"}, killerWith)
 	if got.Translate != "death.attack.explosion.player.item" || len(got.With) != 3 {
@@ -197,13 +159,11 @@ func TestDeathMessageByType(t *testing.T) {
 		t.Errorf("fireworks with a named weapon died as %+v", got)
 	}
 
-	// With nobody behind the blow, the key gets only the victim.
 	got = DeathMessage(DamageTypePlayerAttack, protocol.Text{Text: "Alex"}, nil)
 	if len(got.With) != 1 || got.With[0].Text != "Alex" {
 		t.Errorf("a killer-less attack died as %+v", got)
 	}
 
-	// An arrow names its shooter, or the shooter's named bow.
 	got = DeathMessage(DamageTypeArrow, protocol.Text{Text: "Alex"}, namedKiller("Steve"))
 	if got.Translate != "death.attack.arrow" || len(got.With) != 2 ||
 		got.With[0].Text != "Alex" || got.With[1].Text != "Steve" {
@@ -224,14 +184,11 @@ func TestDeathMessageByType(t *testing.T) {
 		t.Errorf("a thorns death died as %+v", got)
 	}
 
-	// The trident's ".item" form is the same one.
 	got = DeathMessage(DamageTypeTrident, protocol.Text{Text: "Alex"}, &Killer{Name: protocol.Text{Text: "Steve"}, Weapon: named})
 	if got.Translate != "death.attack.trident.item" || len(got.With) != 3 {
 		t.Errorf("a trident with a named weapon died as %+v", got)
 	}
 
-	// A monster's blow is said by the vanilla mob message, the killer's
-	// translated kind carried through as the component it was given.
 	got = DeathMessage(DamageTypeMobAttack, protocol.Text{Text: "Alex"}, &Killer{Name: protocol.Text{Translate: "entity.minecraft.zombie"}})
 	if got.Translate != "death.attack.mob" || len(got.With) != 2 ||
 		got.With[0].Text != "Alex" || got.With[1].Translate != "entity.minecraft.zombie" {
@@ -245,8 +202,6 @@ func TestDeathMessageByType(t *testing.T) {
 		t.Errorf("a mob attack with a named weapon died as %+v", got)
 	}
 
-	// A falling body's source is the body itself, so the message names the
-	// victim and the block both, though only the victim is ever shown.
 	got = DeathMessage(DamageTypeFallingAnvil, protocol.Text{Text: "Alex"}, namedKiller("Anvil"))
 	if got.Translate != "death.attack.anvil" || len(got.With) != 2 ||
 		got.With[0].Text != "Alex" || got.With[1].Text != "Anvil" {
@@ -262,10 +217,6 @@ func TestDeathMessageByType(t *testing.T) {
 	}
 }
 
-// TestMobAttackScalesByDifficulty checks the scaling Player.hurt applies to
-// a blow that comes scaled-with-difficulty off a living attacker: peaceful
-// lands nothing, easy folds the small blows whole and halves the rest, hard
-// adds half again, and normal leaves the blow as it came.
 func TestMobAttackScalesByDifficulty(t *testing.T) {
 	zombie := 3.0
 	if got := MobAttackAfterDifficulty(zombie, DifficultyPeaceful); got != 0 {
@@ -280,15 +231,12 @@ func TestMobAttackScalesByDifficulty(t *testing.T) {
 	if got := MobAttackAfterDifficulty(zombie, DifficultyHard); got != 4.5 {
 		t.Errorf("hard scaled a zombie's blow to %v, want 4.5", got)
 	}
-	// The small blows easy folds whole: a half-heart hit lands a
-	// half-heart, not a quarter.
+
 	if got := MobAttackAfterDifficulty(1, DifficultyEasy); got != 1 {
 		t.Errorf("easy scaled a small blow to %v, want it whole", got)
 	}
 }
 
-// TestBlowFeedback checks the choice of a blow's sounds and animations
-// against vanilla's Player.attack.
 func TestBlowFeedback(t *testing.T) {
 	cases := []struct {
 		what string
@@ -313,9 +261,6 @@ func TestBlowFeedback(t *testing.T) {
 	}
 }
 
-// TestSweepDamage checks the hurt a swept body takes against vanilla's
-// doSweepAttack: the plain one, and the raised share Sweeping Edge
-// carries of the blow itself.
 func TestSweepDamage(t *testing.T) {
 	if got := SweepDamage(0, 6); got != 1 {
 		t.Errorf("a sweep with no Sweeping Edge hurt %v, want the plain 1", got)
@@ -326,8 +271,7 @@ func TestSweepDamage(t *testing.T) {
 }
 
 func TestBreachMakesArmourLessEffective(t *testing.T) {
-	// 20 points against 10 damage and no toughness: 20 - 10/2 = 15 real
-	// points, a fraction of 0.6.
+
 	for _, c := range []struct{ delta, want float64 }{
 		{0, 4},
 		{-0.15, 5.5},

@@ -7,24 +7,20 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestFacingFromPlayer checks the facing of a 4-directional block from the
-// placing player's yaw: the block faces the player rather than the way they
-// look, and a yaw that wraps past 360 or below 0 still lands in a quadrant -
-// every quadrant is 90 degrees with its boundary at the 45-degree mark.
 func TestFacingFromPlayer(t *testing.T) {
 	cases := []struct {
 		yaw    float32
 		facing string
 	}{
-		{0, "north"},    // the player looks south, a furnace placed by them faces north
-		{44.9, "north"}, // the quadrant holds to its 45-degree boundary
-		{90, "east"},    // the player looks west
-		{180, "south"},  // the player looks north
-		{270, "west"},   // the player looks east
-		{315, "north"},  // the wrap back to the first quadrant
-		{-90, "west"},   // a negative yaw wraps, rather than missing a quadrant
+		{0, "north"},
+		{44.9, "north"},
+		{90, "east"},
+		{180, "south"},
+		{270, "west"},
+		{315, "north"},
+		{-90, "west"},
 		{-1, "north"},
-		{720.5, "north"}, // anything past a whole turn folds back
+		{720.5, "north"},
 	}
 	for _, c := range cases {
 		if got := facingFromPlayer(c.yaw); got != c.facing {
@@ -33,10 +29,6 @@ func TestFacingFromPlayer(t *testing.T) {
 	}
 }
 
-// TestHalfAndTypeFromFaceAndCursor checks the two height properties together,
-// them being the same rule for neighbouring names: the face decides on its
-// own when it is the floor or the ceiling, and a side face leaves it to the
-// cursor - the top half only for a click strictly above the middle, the bottom half below.
 func TestHalfAndTypeFromFaceAndCursor(t *testing.T) {
 	cases := []struct {
 		face    int32
@@ -62,10 +54,6 @@ func TestHalfAndTypeFromFaceAndCursor(t *testing.T) {
 	}
 }
 
-// TestPlacementOverridesPickRealBlocksProperties checks the overrides against
-// the real blocks each rule shows in: a log's axis, the two kinds of facing,
-// a slab's type, a stair's half. Each set of overrides must also resolve to a
-// state the registry knows, since that is what the server places by them.
 func TestPlacementOverridesPickRealBlocksProperties(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -84,14 +72,13 @@ func TestPlacementOverridesPickRealBlocksProperties(t *testing.T) {
 			want: map[string]string{"axis": "x"},
 		},
 		{
-			// A piston's facing is the player's look direction reversed —
-			// the head toward the placer — not the face clicked.
+
 			name: "minecraft:piston",
 			ctx:  PlacementContext{Face: protocol.FaceTop, Yaw: 90, CursorY: 0.2},
 			want: map[string]string{"facing": "east"},
 		},
 		{
-			// A furnace's facing runs four ways, so the player's yaw does.
+
 			name: "minecraft:furnace",
 			ctx:  PlacementContext{Face: protocol.FaceTop, Yaw: 90, CursorY: 0.2},
 			want: map[string]string{"facing": "east"},
@@ -107,16 +94,14 @@ func TestPlacementOverridesPickRealBlocksProperties(t *testing.T) {
 			want: map[string]string{"type": "bottom"},
 		},
 		{
-			// A chest carries a "type" too, but it is a chest's and not a
-			// slab's: the placement rules leave it at "single".
+
 			name:     "minecraft:chest",
 			ctx:      PlacementContext{Face: protocol.FaceNorth, Yaw: 0, CursorY: 0.7},
 			want:     map[string]string{"facing": "north"},
 			excluded: []string{"type"},
 		},
 		{
-			// A stair faces the way the player looks: the tall half stands
-			// toward the look, so a stair placed looking south climbs south.
+
 			name: "minecraft:oak_stairs",
 			ctx:  PlacementContext{Face: protocol.FaceTop, Yaw: 0, CursorY: 0.2},
 			want: map[string]string{"facing": "south", "half": "bottom"},
@@ -148,12 +133,6 @@ func TestPlacementOverridesPickRealBlocksProperties(t *testing.T) {
 	}
 }
 
-// TestDoorStateWithHinge checks DoorBlock.getHinge: a lower-half door standing
-// on either side of the placement mirrors the pair, the collision-full blocks
-// beside the placement's two halves tip the balance toward the side the hinge
-// swings against, and with neither deciding, the half of the face the click
-// landed on does — the sign of the look's step saying which half is the right
-// one. The door below is placed looking south, so the player's left is east.
 func TestDoorStateWithHinge(t *testing.T) {
 	stone := defaultState(t, "minecraft:stone")
 	door := defaultState(t, "minecraft:oak_door")
@@ -177,7 +156,7 @@ func TestDoorStateWithHinge(t *testing.T) {
 	cases := []struct {
 		name  string
 		walls [][3]int32
-		// wallState is what the walls stand as; unset means stone.
+
 		wallState uint16
 		doors     [][3]int32
 		ctx       PlacementContext
@@ -221,7 +200,7 @@ func TestDoorStateWithHinge(t *testing.T) {
 			want:      "right",
 		},
 		{
-			// Mud's lowered collision is not a full block, however it looks.
+
 			name:      "mud on the right leaves the hinge left",
 			walls:     [][3]int32{{-1, 64, 0}, {-1, 65, 0}},
 			wallState: mud,
@@ -229,7 +208,7 @@ func TestDoorStateWithHinge(t *testing.T) {
 			want:      "left",
 		},
 		{
-			// A grate does not occlude, yet its collision fills the cell.
+
 			name:      "a copper grate on the right tips the hinge right",
 			walls:     [][3]int32{{-1, 64, 0}, {-1, 65, 0}},
 			wallState: grate,
@@ -249,8 +228,7 @@ func TestDoorStateWithHinge(t *testing.T) {
 			want:  "right",
 		},
 		{
-			// The door on the right decides before the click half does, so
-			// the click near that side still reads the pair's mirror.
+
 			name:  "a door on the right makes the pair's mirror",
 			doors: [][3]int32{{-1, 64, 0}},
 			ctx:   PlacementContext{Face: protocol.FaceTop, Yaw: 0, CursorX: 0.2, CursorZ: 0.5},
@@ -263,9 +241,7 @@ func TestDoorStateWithHinge(t *testing.T) {
 			want:  "left",
 		},
 		{
-			// The click half runs along the look's own axis, its step's sign
-			// saying which half is the right one: a south look's right half
-			// is the west one, a north look's the east one.
+
 			name: "a click on the south look's west half is a right hinge",
 			ctx:  PlacementContext{Face: protocol.FaceTop, Yaw: 0, CursorX: 0.2, CursorZ: 0.5},
 			want: "right",
@@ -286,9 +262,7 @@ func TestDoorStateWithHinge(t *testing.T) {
 			want: "right",
 		},
 		{
-			// The cursor names the clicked block; against a wall's north face
-			// the click sits on the placement's own south edge, a block past
-			// the cursor's reach — a west look reads that edge as its left.
+
 			name: "a wall-face click reads the cursor off the face's block",
 			ctx:  PlacementContext{Face: protocol.FaceNorth, Yaw: 90, CursorX: 0.5, CursorZ: 0},
 			want: "left",
@@ -323,12 +297,6 @@ func TestDoorStateWithHinge(t *testing.T) {
 	}
 }
 
-// TestWaterloggedForPlacement checks the fluid read a waterloggable block's
-// placement makes: a source waterlogs and a flow of level 1-7 does not, the
-// coral family and the conduit are waterlogged by a falling column (level 8
-// and up) too, the campfire arrives unlit when the water waterlogs it, the
-// light and a block without the property are left alone, and a block placed
-// onto its own kind keeps the stacking rule's state.
 func TestWaterloggedForPlacement(t *testing.T) {
 	state := func(name string, props map[string]string) uint16 {
 		t.Helper()
@@ -394,13 +362,6 @@ func TestWaterloggedForPlacement(t *testing.T) {
 	}
 }
 
-// TestBlockStateFromItemComponent checks the state properties the placed
-// stack's minecraft:block_state component names as they are applied to the
-// placement's own state: a property the block carries takes the value the
-// stack names, a property or value the block does not take is passed by
-// without touching the rest, a block with no properties answers nothing,
-// and empty properties leave the state alone.
-// vanilla: BlockItem.updateBlockStateFromTag, BlockItemStateProperties.apply
 func TestBlockStateFromItemComponent(t *testing.T) {
 	state := func(name string, props map[string]string) uint16 {
 		t.Helper()
@@ -453,7 +414,6 @@ func TestBlockStateFromItemComponent(t *testing.T) {
 	}
 }
 
-// overrideMap reads placement overrides by property name.
 func overrideMap(pvs []registry.PropValue) map[string]string {
 	m := map[string]string{}
 	for _, pv := range pvs {

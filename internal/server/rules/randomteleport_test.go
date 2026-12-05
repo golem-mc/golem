@@ -8,15 +8,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// tpWorld is stone below y 64 and air above; loaded says whether any chunk is.
-// ground and above override the block at y 63 and at y 64-65 when non-zero;
-// logical overrides the logical height when non-zero.
 type tpWorld struct {
 	loaded        bool
 	ground, above uint16
 	logic         int32
-	roof          int32      // stone from this y up to 127 when non-zero
-	border        [4]float64 // minX, minZ, maxX, maxZ; all zero means no border
+	roof          int32
+	border        [4]float64
 }
 
 func (w tpWorld) BlockAt(_, y, _ int32) uint16 {
@@ -62,7 +59,7 @@ func TestRandomTeleportLandsOnTheGroundWithinTheDiameter(t *testing.T) {
 	if !ok {
 		t.Fatal("no spot found over open ground")
 	}
-	// The drop is in whole blocks from a fractional start, so y keeps its fraction.
+
 	if y < 64 || y >= 65 {
 		t.Errorf("y = %v, want within the block above the ground at 64", y)
 	}

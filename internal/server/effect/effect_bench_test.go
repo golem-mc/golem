@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkEffectSetTick measures the snapshots and countdown of a body's tick.
 func BenchmarkEffectSetTick(b *testing.B) {
 	for _, count := range []int{0, 3, len(registry.MobEffects)} {
 		b.Run(fmt.Sprintf("effects-%d", count), func(b *testing.B) {
