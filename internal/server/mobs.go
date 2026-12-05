@@ -1587,10 +1587,7 @@ func savedKindOf(id string) savedKind {
 	if k, ok := savedByType[id]; ok || id == "" {
 		return k
 	}
-	if k := savedByType[registry.Qualify(id)]; k == thrownSaved || k == boatSaved {
-		return k
-	}
-	return nil
+	return savedByType[registry.Qualify(id)]
 }
 
 func passengersOfTag(compound nbt.Compound) []uuid.UUID {

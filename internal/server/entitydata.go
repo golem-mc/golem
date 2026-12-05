@@ -1184,7 +1184,7 @@ func heldEquipmentOf(equipment nbt.Compound) (mainHand, offHand protocol.ItemSta
 
 func armorStandOfTag(s *Server, w *world.World, compound nbt.Compound) *armorStandEntity {
 	id, _ := nbt.Get[nbt.String](compound, "id")
-	if string(id) != armorStandEntityID {
+	if registry.Qualify(string(id)) != armorStandEntityID {
 		return nil
 	}
 	x, y, z, ok := entityPositionOfTag(compound)
