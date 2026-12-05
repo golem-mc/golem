@@ -73,7 +73,9 @@ func (g *NetherGenerator) SeaLevel() int32 {
 }
 
 func (g *NetherGenerator) Generate(c *Chunk) {
-	g.buildTerrain(c, true)
+	g.terrainOf(c.x, c.z, nil).restore(c)
+	q := g.quartBiomes(c.x, c.z)
+	g.fillBiomes(c, &q)
 	g.saveStructures(c)
 	g.decorateNether(c)
 }

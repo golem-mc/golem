@@ -492,6 +492,20 @@ func BenchmarkNetherGenerateRun(b *testing.B) {
 	}
 }
 
+// BenchmarkNetherGenerateStrip measures chunks generated in order, the shape of
+// a player flying over new ground.
+func BenchmarkNetherGenerateStrip(b *testing.B) {
+	b.ReportAllocs()
+	for b.Loop() {
+		g := NewNetherGenerator(5)
+		for cx := range int32(24) {
+			for cz := range int32(9) {
+				g.Generate(newChunk(cx, cz))
+			}
+		}
+	}
+}
+
 // BenchmarkNetherGenerateCold measures one chunk with nothing around it
 // generated yet.
 func BenchmarkNetherGenerateCold(b *testing.B) {
