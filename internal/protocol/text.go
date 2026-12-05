@@ -897,8 +897,16 @@ func withoutClickTag(tag nbt.Tag) nbt.Tag {
 func textOfCompound(fields nbt.Compound) (Text, bool) {
 	var t Text
 	content := false
+	object := false
 	for name, value := range fields {
 		switch name {
+		case "object", "sprite", "atlas", "player", "hat":
+			object = true
+		case "fallback":
+			if _, ok := textOf(value); !ok {
+				return Text{}, false
+			}
+			object = true
 		case "text":
 			s, ok := value.(nbt.String)
 			if !ok {
@@ -969,10 +977,65 @@ func textOfCompound(fields nbt.Compound) (Text, bool) {
 			return Text{}, false
 		}
 	}
+	if object {
+		if content || !validObjectContent(fields) {
+			return Text{}, false
+		}
+		return Text{Raw: fields}, true
+	}
 	if !content {
 		return Text{}, false
 	}
 	return t, true
+}
+
+func validObjectContent(fields nbt.Compound) bool {
+	if kind, ok := fields["object"]; ok {
+		name, _ := kind.(nbt.String)
+		switch name {
+		case "atlas":
+			return validAtlasSprite(fields)
+		case "player":
+			return validPlayerSprite(fields)
+		}
+		return false
+	}
+	return validAtlasSprite(fields) || validPlayerSprite(fields)
+}
+
+func validAtlasSprite(fields nbt.Compound) bool {
+	sprite, ok := fields["sprite"].(nbt.String)
+	if !ok || !ValidIdentifier(string(sprite)) {
+		return false
+	}
+	atlas, has := fields["atlas"]
+	if !has {
+		return true
+	}
+	name, ok := atlas.(nbt.String)
+	return ok && ValidIdentifier(string(name))
+}
+
+func validPlayerSprite(fields nbt.Compound) bool {
+	switch player := fields["player"].(type) {
+	case nbt.String:
+		if utf16Len(string(player)) > 16 || HasDisallowedNameChar(string(player)) {
+			return false
+		}
+	default:
+		profile, ok := nbt.CompoundView(player)
+		if !ok {
+			return false
+		}
+		if _, ok := ProfileFromTag(profile); !ok {
+			return false
+		}
+	}
+	if hat, has := fields["hat"]; has {
+		var ignored bool
+		return booleanTag(hat, &ignored)
+	}
+	return true
 }
 
 func parseClickEvent(value nbt.Tag, t *Text) bool {

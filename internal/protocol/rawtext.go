@@ -63,9 +63,6 @@ func StyledTextWithDialog(tag nbt.Tag, validDialog func(nbt.Tag) bool) (Text, bo
 		return Text{}, false
 	}
 	text, ok := TextOf(modelled)
-	if !ok && isObjectComponent(tag) && RawTextFits(tag) {
-		return Text{Raw: tag}, true
-	}
 	if !ok || !styled {
 		return text, ok
 	}
@@ -303,19 +300,6 @@ func FlagOn(v nbt.Tag) bool {
 var contentTypes = map[string]string{
 	"text": "text", "translatable": "translate", "score": "score",
 	"selector": "selector", "keybind": "keybind", "nbt": "nbt",
-}
-
-func isObjectComponent(tag nbt.Tag) bool {
-	c, ok := nbt.CompoundView(tag)
-	if !ok {
-		return false
-	}
-	for _, field := range []string{"object", "sprite", "player"} {
-		if _, has := c[field]; has {
-			return true
-		}
-	}
-	return false
 }
 
 func ComponentContent(c nbt.Compound) string {
